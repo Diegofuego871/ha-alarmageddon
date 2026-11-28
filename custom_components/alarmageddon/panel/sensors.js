@@ -756,7 +756,9 @@ export class SensorsUi {
 
   // ----- Voreinstellungen je Sensorart -----
 
-  presetsHtml() {
+  // wizard: derselbe Inhalt als Schritt "Voreinstellungen" im Einrichtungsassistenten (1.97.0, Wunsch des Nutzers 2026-11-28: genau die Ansicht des
+  // Fensters, ohne eigene Oberfläche), ohne Titel und ohne die Knöpfe des Fensters (gespeichert wird mit "Weiter")
+  presetsHtml(wizard = false) {
     const p = this.presetDraft;
     const rows = TYPES.map(([kind, icon, label]) => `<tr><td><div class="ag-nm"><span class="ag-av">${ic(icon, 18)}</span>${esc(this._t(label))}</div></td>
       ${PRESET_OPTIONS.map((o) => {
@@ -766,12 +768,27 @@ export class SensorsUi {
         const on = o.invert ? !(p[kind] || []).includes(o.key) : (p[kind] || []).includes(o.key);
         return `<td class="z"><button class="ag-box ${on ? "on" : ""}" data-sen="preset" data-kind="${kind}" data-key="${o.key}" role="checkbox" aria-checked="${on}" aria-label="${esc(`${this._t(label)}: ${this._t(o.name)}`)}">${on ? ic("check", 18) : ""}</button></td>`;
       }).join("")}</tr>`).join("");
-    return `<div class="ag-dlg-body"><h3>${esc(this._t("presetsTitle"))}</h3><div class="ag-t2">${esc(this._t("presetsText"))}</div>
-      <div class="ag-table-wrap"><table class="ag-table ag-ptable"><tr><th>${esc(this._t("colType"))}</th>${PRESET_OPTIONS.map((o) => `<th class="z">${esc(this._t(o.name))}</th>`).join("")}</tr>${rows}</table></div>
+    // Tabelle, Zeile "Auf Sensoren anwenden" und Fehlerzeile: gemeinsam für das Fenster und den Schritt des Assistenten (1.97.0)
+    const table = `<div class="ag-table-wrap"><table class="ag-table ag-ptable"><tr><th>${esc(this._t("colType"))}</th>${PRESET_OPTIONS.map((o) => `<th class="z">${esc(this._t(o.name))}</th>`).join("")}</tr>${rows}</table></div>
       ${this._applyRowHtml()}
-      <div class="ag-dlg-err" aria-live="polite"></div>
+      <div class="ag-dlg-err" aria-live="polite"></div>`;
+    if (wizard) return `<div class="ag-wz-presets"><div class="ag-t2">${esc(this._t("presetsText"))}</div>${table}
+      <div class="ag-btnrow"><button class="ag-btn" data-sen="presets-restore">${ic("restore", 18)}${esc(this._t("presetsRestore"))}</button></div></div>`;
+    return `<div class="ag-dlg-body"><h3>${esc(this._t("presetsTitle"))}</h3><div class="ag-t2">${esc(this._t("presetsText"))}</div>
+      ${table}
       <div class="ag-dlg-btns"><button class="ag-btn" data-sen="presets-restore" style="margin-right:auto">${esc(this._t("presetsRestore"))}</button>
         <button class="ag-btn" data-sen="presets-cancel">${esc(this._t("cancel"))}</button><button class="ag-btn primary" data-sen="presets-save">${esc(this._t("save"))}</button></div></div>`;
+  }
+
+  // Steht die Ansicht im Assistenten (Schritt "Voreinstellungen"), wird dort neu gezeichnet, sonst das Fenster
+  _inWizard() {
+    const w = this.host.wizard;
+    return Boolean(w?.active && w.step === "presets");
+  }
+
+  _repaintPresets() {
+    if (this._inWizard()) this.host.wizard.render(false);
+    else this.host._setHtml(this.host._root.getElementById("ag-presets"), this.presetsHtml());
   }
 
   openPresets() {
@@ -803,9 +820,12 @@ export class SensorsUi {
     Object.assign(dlg.style, { width: `${width}px`, maxWidth: `${width}px`, marginLeft: `${left}px`, marginRight: "auto" });
   }
 
-  async savePresets() {
+  // wizard: im Schritt "Voreinstellungen" des Assistenten (1.97.0): kein Fenster zu schliessen und keine Meldung, ein Fehler steht in presetError;
+  // gibt zurück, ob gespeichert wurde
+  async savePresets({ wizard = false } = {}) {
     const h = this.host;
-    const dlg = h._root.getElementById("ag-presets");
+    const dlg = wizard ? null : h._root.getElementById("ag-presets");
+    this.presetError = "";
     try {
       const msg = { type: "alarmageddon/save_presets", presets: this.presetDraft };
       // Gewählte Sensoren übernehmen die Voreinstellungen (1.91.0): ihre eigenen Werte werden gelöscht, je Anlage genannt
@@ -824,12 +844,21 @@ export class SensorsUi {
         this.draft = null;
       }
       this.applySel = null;
+      if (wizard) {
+        this.render();
+        await h._fetch();
+        return true;
+      }
       dlg.close();
       h._toast(chosen.length ? this._t(res?.reset === 1 ? "presetsSavedOne" : "presetsSavedApplied", { count: res?.reset ?? chosen.length }) : this._t("presetsSaved"));
       this.render();
       h._fetch();
+      return true;
     } catch (err) {
-      dlg.querySelector(".ag-dlg-err").textContent = this._t("saveFailed", { message: errText(err) });
+      const text = this._t("saveFailed", { message: errText(err) });
+      if (dlg) dlg.querySelector(".ag-dlg-err").textContent = text;
+      else this.presetError = text;
+      return false;
     }
   }
 
@@ -929,12 +958,12 @@ export class SensorsUi {
   }
 
   _refreshApplyRow() {
-    const dlg = this.host._root.getElementById("ag-presets");
-    const row = dlg?.querySelector(".ag-papplyrow");
+    const box = this._inWizard() ? this.host._content?.querySelector(".ag-wz-presets") : this.host._root.getElementById("ag-presets");
+    const row = box?.querySelector(".ag-papplyrow");
     const html = this._applyRowHtml();
     if (row && html) row.outerHTML = html;
     else if (row) row.remove();
-    else if (html) dlg?.querySelector(".ag-dlg-err")?.insertAdjacentHTML("beforebegin", html);
+    else if (html) box?.querySelector(".ag-dlg-err")?.insertAdjacentHTML("beforebegin", html);
   }
 
   // Fenster öffnen: alle vorgewählt, ausser es gibt schon eine Wahl ("Auswahl ändern")
@@ -1178,12 +1207,12 @@ export class SensorsUi {
       if (list.has(el.dataset.key)) list.delete(el.dataset.key);
       else list.add(el.dataset.key);
       this.presetDraft[el.dataset.kind] = OPTIONS.map((o) => o.key).filter((k) => list.has(k));
-      this.host._setHtml(this.host._root.getElementById("ag-presets"), this.presetsHtml());
+      this._repaintPresets();
     } else if (act?.startsWith("papply-")) {
       this._onApply(act, el);
     } else if (act === "presets-restore") {
       this.presetDraft = JSON.parse(JSON.stringify(DEFAULT_PRESETS));
-      this.host._setHtml(this.host._root.getElementById("ag-presets"), this.presetsHtml());
+      this._repaintPresets();
     } else if (act === "presets-cancel") {
       this.host._closeDialog("ag-presets");
     } else if (act === "presets-save") {

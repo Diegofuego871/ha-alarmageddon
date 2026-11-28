@@ -13,7 +13,7 @@ for (const lang of ["de", "en"]) {
     // ----- mit Bewegung -----
     let s = await open(browser, { mobile, lang, tab: "config", query: q });
     check(`${tag}: Seite "Fertig" offen`, await s.waitFor("return r.querySelector('.ag-wz')?.dataset.step === 'done'"));
-    check(`${tag}: der Schleier liegt über dem Fenster, fängt keine Klicks ab, zeigt den Text "${t.tag}" und sieben Striche`, await s.waitFor(`const v=r.querySelector('.ag-wzcel'); return !!v && getComputedStyle(v).pointerEvents === 'none' && v.querySelector('[data-k="tag"]').textContent === ${JSON.stringify(t.tag)} && v.querySelectorAll('.ag-wzcel-bar').length === 7 && v.querySelector('svg.ag-wzcel-shield')`));
+    check(`${tag}: der Schleier liegt über dem Fenster, fängt keine Klicks ab, zeigt den Text "${t.tag}" und einen Strich je Schritt`, await s.waitFor(`const v=r.querySelector('.ag-wzcel'); return !!v && getComputedStyle(v).pointerEvents === 'none' && v.querySelector('[data-k="tag"]').textContent === ${JSON.stringify(t.tag)} && v.querySelectorAll('.ag-wzcel-bar').length === r.host.wizard._numbered().length && v.querySelector('svg.ag-wzcel-shield')`));
     check(`${tag}: das Schild im Titel ist bis zur Landung unsichtbar (kein Springen), sein Platz ist da`, await s.ev("const c=r.querySelector('#ag-wz-chip'); const b=c.getBoundingClientRect(); return c.classList.contains('pending') && getComputedStyle(c).visibility === 'hidden' && b.width > 20 && b.height > 20"));
     check(`${tag}: die Striche behalten ihre Dicke (Höhe) beim Fallen`, await (async () => {
       const hs = [];

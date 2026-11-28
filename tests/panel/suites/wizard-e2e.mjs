@@ -7,14 +7,14 @@ import { check, done, launch, open } from "../lib.mjs";
 const T = {
   de: { moreTitles: ["Routinen", "Codes pro Person", "Eigene Töne", "HealthCheck", "Dashboard-Karte"], tAlarm: "Alarmmeldung", tMaint: "Wartungsmeldung", tMsgAlarm: "Testmeldung Alarm", tMsgMaint: "Testmeldung Wartung", monAdd: "Messwerte hinzufügen", monChosen: "gewählt", more: "Weitere Funktionen", openCfg: "Konfiguration öffnen", welcome: "Willkommen bei Alarmageddon", welcomeShort: "Willkommen", title: "Einrichtungsassistent", start: "Los geht's", next: "Weiter", finish: "Fertig", skipCode: "Ohne Code weiter",
     askTitle: "Assistent später fortsetzen?", later: "Später", stepOf: (n, total) => `Schritt ${n} von ${total}`, chapter: "Einrichtungsassistent", del: "Anlage löschen",
-    stDone: "Abgeschlossen", stLater: "Verschoben bis", stHidden: "Ausgeblendet, bei Schritt 3", run: "Assistent starten", resume: "Fortsetzen", restart: "Von vorn", hideNow: "Nicht mehr anzeigen",
-    dirty: "Ungespeicherte Änderungen", chosen: (n, total) => `${n} von ${total} gewählt`, codeSome: "Codes dieser Anlage: Diego", codeAnna: "Codes dieser Anlage: Anna", codeWhen: "Wann der Code verlangt wird", sumCode: "Diego",
+    stDone: "Abgeschlossen", stLater: "Verschoben bis", stHidden: "Ausgeblendet, bei Schritt 4", run: "Assistent starten", resume: "Fortsetzen", restart: "Von vorn", hideNow: "Nicht mehr anzeigen",
+    dirty: "Ungespeicherte Änderungen", chosen: (n, total) => `${n} von ${total} gewählt`, codeSome: "Codes dieser Anlage: Diego", codeAnna: "Codes dieser Anlage: Anna", codeWhen: "Wann der Code verlangt wird", sumPresets: "Standard-Voreinstellungen", sumCode: "Diego",
     siren: "Sirene 3 Minuten", sound: "Alarmton", sumZones: "3 Sensoren · Eingang: Haustür · Verlassen: 60 s · Deaktivieren: 45 s", sumNotify: "an diego · 8 von 9 Meldungen an",
     sumActions: "nur die Alarmmeldung", found: "Gefunden: 3 Sensoren", entry: "Eingangsverzögerung", modes: ["Anwesend", "Abwesend", "Nacht"] },
   en: { moreTitles: ["Routines", "Codes per person", "Your own sounds", "HealthCheck", "Dashboard card"], tAlarm: "Alarm notification", tMaint: "Maintenance notification", tMsgAlarm: "Test notification: alarm", tMsgMaint: "Test notification: maintenance", monAdd: "Add measurements", monChosen: "chosen", more: "More features", openCfg: "Open configuration", welcome: "Welcome to Alarmageddon", welcomeShort: "Welcome", title: "Setup assistant", start: "Let's go", next: "Next", finish: "Finish", skipCode: "Continue without code",
     askTitle: "Continue the assistant later?", later: "Later", stepOf: (n, total) => `Step ${n} of ${total}`, chapter: "Setup assistant", del: "Delete alarm system",
-    stDone: "Completed", stLater: "Postponed until", stHidden: "Hidden, at step 3", run: "Start assistant", resume: "Continue", restart: "Start over", hideNow: "Don't show again",
-    dirty: "Unsaved changes", chosen: (n, total) => `${n} of ${total} chosen`, codeSome: "Codes of this alarm system: Diego", codeAnna: "Codes of this alarm system: Anna", codeWhen: "When the code is needed", sumCode: "Diego",
+    stDone: "Completed", stLater: "Postponed until", stHidden: "Hidden, at step 4", run: "Start assistant", resume: "Continue", restart: "Start over", hideNow: "Don't show again",
+    dirty: "Unsaved changes", chosen: (n, total) => `${n} of ${total} chosen`, codeSome: "Codes of this alarm system: Diego", codeAnna: "Codes of this alarm system: Anna", codeWhen: "When the code is needed", sumPresets: "Standard presets", sumCode: "Diego",
     siren: "Siren 3 minutes", sound: "Alarm sound", sumZones: "3 sensors · entry: Haustür · leave: 60 s · disarm: 45 s", sumNotify: "to diego · 8 of 9 notifications on",
     sumActions: "only the alarm notification", found: "Found: 3 sensors", entry: "Entry delay", modes: ["Home", "Away", "Night"] },
 };
@@ -47,14 +47,14 @@ for (const lang of ["de", "en"]) {
     let H = helpers(s);
     check(`${tag}: fällig: öffnet sich von selbst beim Willkommen, statt Kopf und Reitern des Panels`, await s.waitFor(`const w=r.querySelector('.ag-wz'); return w?.dataset.step === 'welcome' && !r.querySelector('[data-seg="tabs"]')
       && r.querySelector('.ag-wz-head h2').textContent === ${J(mobile ? t.welcomeShort : t.welcome)} && r.querySelector('.ag-wz-lead').textContent.includes('"Haus"')`));
-    check(`${tag}: Willkommen: kein "Zurück", Knopf "${t.start}", Kacheln der sieben Schritte, Hinweis zu den Grenzen`, await s.waitFor(`return !r.querySelector('[data-wz="back"]') && r.querySelector('[data-wz="next"]').innerText.trim() === ${J(t.start)}
-      && r.querySelectorAll('.ag-wz-grid .ag-wz-tile').length === 7 && !!r.querySelector('.ag-wz-info')`));
+    check(`${tag}: Willkommen: kein "Zurück", Knopf "${t.start}", Kacheln der acht Schritte, Hinweis zu den Grenzen`, await s.waitFor(`return !r.querySelector('[data-wz="back"]') && r.querySelector('[data-wz="next"]').innerText.trim() === ${J(t.start)}
+      && r.querySelectorAll('.ag-wz-grid .ag-wz-tile').length === 8 && !!r.querySelector('.ag-wz-info')`));
     if (mobile) {
       check(`${tag}: Handy: keine Schrittliste, oben "${t.title}" und "Später"`, await s.ev(`return !r.querySelector('.ag-wz-side') && r.querySelector('.ag-wz-kicker').textContent === ${J(t.title)} && r.querySelector('[data-wz="later"]').innerText.trim() === ${J(t.later)}`));
       check(`${tag}: Handy: "Später" hat ein Uhr-Symbol davor (wie "Morgen wieder anzeigen")`, await s.ev("const b=r.querySelector('[data-wz=\"later\"]'); const v=b.querySelector('svg'); return !!v && v.getBoundingClientRect().right <= b.getBoundingClientRect().right && b.firstElementChild === v"));
       check(`${tag}: Handy: Fusszeile am unteren Rand, Knöpfe gross genug`, await s.ev("const f=r.querySelector('.ag-wz-foot').getBoundingClientRect(); const b=r.querySelector('[data-wz=\"next\"]').getBoundingClientRect(); return Math.abs(f.bottom - innerHeight) <= 1 && b.height >= 40 && b.right <= innerWidth"));
     } else {
-      check(`${tag}: Desktop: Schrittliste links mit allen Schritten (Überwachung: es gibt Messwerte), nur der aktuelle wählbar`, await s.waitFor(`const li=[...r.querySelectorAll('.ag-wz-steps li')]; return li.length === 9 && li[0].classList.contains('cur')
+      check(`${tag}: Desktop: Schrittliste links mit allen Schritten (Überwachung: es gibt Messwerte), nur der aktuelle wählbar`, await s.waitFor(`const li=[...r.querySelectorAll('.ag-wz-steps li')]; return li.length === 10 && li[0].classList.contains('cur')
         && li.slice(1).every((x) => x.querySelector('button').disabled) && li.some((x) => x.querySelector('[data-step="monitor"]'))`));
       // Fenster über dem Panel (1.89.0, Wünsche des Nutzers 2026-11-25): deckt das ganze Panel ab, deckender Hintergrund, vom Panel nichts zu sehen;
       // der Inhalt des Panels dahinter ist leer und inert; auf grossen Bildschirmen höchstens 1680 px breit und mittig wie das Panel
@@ -115,20 +115,20 @@ for (const lang of ["de", "en"]) {
     await s.ctx.close();
     s = await open(browser, { mobile, lang, query: "&wizard=later&wzuntil=2000-01-01&wzstep=notify" });
     H = helpers(s);
-    check(`${tag}: "später" ab dem Tag: der Assistent öffnet beim Schritt "Meldungen", ${t.stepOf(5, 7)}`, await H.waitStep("notify")
-      && (await s.waitFor(`return r.querySelector('.ag-wz-kicker').textContent.startsWith(${J(t.stepOf(5, 7))})`)));
+    check(`${tag}: "später" ab dem Tag: der Assistent öffnet beim Schritt "Meldungen", ${t.stepOf(6, 8)}`, await H.waitStep("notify")
+      && (await s.waitFor(`return r.querySelector('.ag-wz-kicker').textContent.startsWith(${J(t.stepOf(6, 8))})`)));
     if (mobile) {
-      check(`${tag}: Handy: Fortschritt mit 7 Strichen, 4 fertig, 1 aktuell`, await s.ev("const p=[...r.querySelectorAll('.ag-wz-prog button')]; return p.length === 7 && p.filter((x) => x.classList.contains('done')).length === 4 && p[4].classList.contains('cur')"));
-      check(`${tag}: Handy: die Striche der erledigten Schritte sind Knöpfe, aktueller und spätere gesperrt, Trefferfläche mindestens 28 px hoch`, await s.ev("const p=[...r.querySelectorAll('.ag-wz-prog button')]; const hit=(b) => { const x=getComputedStyle(b, '::after'); return parseFloat(x.height) >= 28; }; return p.slice(0, 4).every((b) => !b.disabled && b.dataset.step && hit(b)) && p.slice(4).every((b) => b.disabled)"));
+      check(`${tag}: Handy: Fortschritt mit 8 Strichen, 5 fertig, 1 aktuell`, await s.ev("const p=[...r.querySelectorAll('.ag-wz-prog button')]; return p.length === 8 && p.filter((x) => x.classList.contains('done')).length === 5 && p[5].classList.contains('cur')"));
+      check(`${tag}: Handy: die Striche der erledigten Schritte sind Knöpfe, aktueller und spätere gesperrt, Trefferfläche mindestens 28 px hoch`, await s.ev("const p=[...r.querySelectorAll('.ag-wz-prog button')]; const hit=(b) => { const x=getComputedStyle(b, '::after'); return parseFloat(x.height) >= 28; }; return p.slice(0, 5).every((b) => !b.disabled && b.dataset.step && hit(b)) && p.slice(5).every((b) => b.disabled)"));
       await s.tap('.ag-wz-prog button:nth-child(2)');
-      check(`${tag}: Handy: Tipp auf den zweiten Strich springt zu Schritt 2 (${t.stepOf(2, 7)})`, await s.waitFor(`return r.querySelector('.ag-wz-kicker').textContent.startsWith(${J(t.stepOf(2, 7))})`));
+      check(`${tag}: Handy: Tipp auf den zweiten Strich springt zu Schritt 2 (${t.stepOf(2, 8)})`, await s.waitFor(`return r.querySelector('.ag-wz-kicker').textContent.startsWith(${J(t.stepOf(2, 8))})`));
       await s.ev("r.querySelector('.ag-wz-prog button:nth-child(5)').click()");
       await s.page.waitForTimeout(300);
-      check(`${tag}: Handy: ein Strich nach vorn ist wirkungslos (gesperrt)`, await s.ev(`return r.querySelector('.ag-wz-kicker').textContent.startsWith(${J(t.stepOf(2, 7))})`));
-      for (let k = 0; k < 3; k++) { await s.tap('[data-wz="next"]'); await s.page.waitForTimeout(500); }
-      check(`${tag}: Handy: mit "Weiter" zurück bei Schritt 5`, await s.waitFor(`return r.querySelector('.ag-wz-kicker').textContent.startsWith(${J(t.stepOf(5, 7))})`));
+      check(`${tag}: Handy: ein Strich nach vorn ist wirkungslos (gesperrt)`, await s.ev(`return r.querySelector('.ag-wz-kicker').textContent.startsWith(${J(t.stepOf(2, 8))})`));
+      for (let k = 0; k < 4; k++) { await s.tap('[data-wz="next"]'); await s.page.waitForTimeout(500); }
+      check(`${tag}: Handy: mit "Weiter" zurück bei Schritt 6`, await s.waitFor(`return r.querySelector('.ag-wz-kicker').textContent.startsWith(${J(t.stepOf(6, 8))})`));
     } else {
-      check(`${tag}: Desktop: Schritte davor erledigt und wählbar, danach gesperrt`, await s.ev("const li=[...r.querySelectorAll('.ag-wz-steps li')]; const i=li.findIndex((x) => x.classList.contains('cur')); return i === 5 && li.slice(0, 5).every((x) => x.classList.contains('done') && !x.querySelector('button').disabled) && li.slice(6).every((x) => x.querySelector('button').disabled)"));
+      check(`${tag}: Desktop: Schritte davor erledigt und wählbar, danach gesperrt`, await s.ev("const li=[...r.querySelectorAll('.ag-wz-steps li')]; const i=li.findIndex((x) => x.classList.contains('cur')); return i === 6 && li.slice(0, 6).every((x) => x.classList.contains('done') && !x.querySelector('button').disabled) && li.slice(7).every((x) => x.querySelector('button').disabled)"));
     }
     check(`${tag}: Meldungen der Anlage vorgewählt: Empfänger der Alarme (diego), zwei Gruppen`, await s.waitFor("const g=r.querySelectorAll('.ag-recip'); return g.length === 2 && g[0].dataset.group === 'alarm_targets' && g[0].querySelector('.ag-rpill')?.innerText.includes('diego') && g[1].dataset.group === 'maintenance_targets'"));
     await s.ctx.close();
@@ -158,9 +158,9 @@ for (const lang of ["de", "en"]) {
     await H.waitStep("welcome");
     await s.page.waitForTimeout(600);
     check(`${tag}: ohne Messwerte: Kachel "Überwachung" abgeblendet`, await s.ev("return [...r.querySelectorAll('.ag-wz-tile')].filter((x) => x.classList.contains('dim')).length === 1"));
-    if (!mobile) check(`${tag}: ohne Messwerte: 8 Schritte, keine Überwachung`, await s.ev("return r.querySelectorAll('.ag-wz-steps li').length === 8 && !r.querySelector('.ag-wz-steps [data-step=\"monitor\"]')"));
+    if (!mobile) check(`${tag}: ohne Messwerte: 9 Schritte, keine Überwachung`, await s.ev("return r.querySelectorAll('.ag-wz-steps li').length === 9 && !r.querySelector('.ag-wz-steps [data-step=\"monitor\"]')"));
     await s.tap('[data-wz="next"]');
-    check(`${tag}: ohne Messwerte: ${t.stepOf(1, 6)}`, await H.waitStep("modes") && (await s.ev(`return r.querySelector('.ag-wz-kicker').textContent.startsWith(${J(t.stepOf(1, 6))})`)));
+    check(`${tag}: ohne Messwerte: ${t.stepOf(1, 7)}`, await H.waitStep("modes") && (await s.ev(`return r.querySelector('.ag-wz-kicker').textContent.startsWith(${J(t.stepOf(1, 7))})`)));
     // "Immer aktiv" aus: ein Rauchmelder kommt dann in jeden Modus (sonst löste er nie aus)
     await s.tap('[data-wz="always"]');
     await s.waitFor("return !r.querySelector('[data-wz=\"always\"]').classList.contains('on')");
@@ -186,7 +186,7 @@ for (const lang of ["de", "en"]) {
     check(`${tag}: Modi: Anwesend und Abwesend an, Nacht aus (Standard der neuen Anlage); der Server merkt den Schritt`, await H.waitStep("modes")
       && (await s.waitFor("const b=[...r.querySelectorAll('[data-wz=\"mode\"]')]; return b.length === 3 && b[0].classList.contains('on') && b[1].classList.contains('on') && !b[2].classList.contains('on')"))
       && (await H.calls()).at(-1)?.action === "step" && (await H.calls()).at(-1)?.step === "modes");
-    if (mobile) check(`${tag}: Handy: "${t.stepOf(1, 7)} · …" und Fortschritt`, await s.ev(`return r.querySelector('.ag-wz-kicker').textContent.startsWith(${J(t.stepOf(1, 7))} + ' · ') && r.querySelectorAll('.ag-wz-prog button').length === 7`));
+    if (mobile) check(`${tag}: Handy: "${t.stepOf(1, 8)} · …" und Fortschritt`, await s.ev(`return r.querySelector('.ag-wz-kicker').textContent.startsWith(${J(t.stepOf(1, 8))} + ' · ') && r.querySelectorAll('.ag-wz-prog button').length === 8`));
     await s.tap('[data-wz="mode"][data-mode="night"]');
     check(`${tag}: Schalter "Nacht" geht an (Entwurf)`, await s.waitFor("return r.querySelector('[data-wz=\"mode\"][data-mode=\"night\"]').classList.contains('on')"));
     await s.tap('[data-wz="next"]');
@@ -207,6 +207,8 @@ for (const lang of ["de", "en"]) {
     check(`${tag}: drei gewählt (Kästchen, Zähler)`, await s.waitFor(`return [...r.querySelectorAll('.ag-wz-list [data-wz="pick"]')].every((b) => b.getAttribute('aria-checked') === 'true') && r.querySelector('.ag-wz-count').textContent === ${J(t.chosen(3, 11))}`));
     await (await s.el('[data-wz="q"]')).fill(""); // nach dem Wählen neu gezeichnet: das Feld neu holen
     await s.waitFor("return r.querySelectorAll('.ag-wz-list [data-wz=\"pick\"]').length === 11");
+    await s.tap('[data-wz="next"]');
+    check(`${tag}: Voreinstellungen: gleiche Tabelle wie im Fenster, Schritt "presets" vom Server gemerkt`, await H.waitStep("presets") && (await s.waitFor("return !!r.querySelector('.ag-wz-slot .ag-wz-presets') && !!r.querySelector('.ag-wz-slot [data-sen]') || !!r.querySelector('.ag-wz-slot table')")));
     await s.tap('[data-wz="next"]');
     let sys = (await H.waitStep("zones")) && (await H.sys("e_ferienhaus"));
     check(`${tag}: gespeichert: die drei Sensoren, Vorschlag nach Art (Tür in jedem Modus, Bewegung bei Abwesend, Rauch in keiner Zone)`, !!sys && J([...sys.sensors].sort()) === J([MOTION, DOOR, SMOKE].sort())
@@ -361,9 +363,9 @@ for (const lang of ["de", "en"]) {
     await s.tap('[data-wz="next"]');
 
     // Fertig
-    check(`${tag}: Fertig: Zusammenfassung mit sechs Zeilen und "Ändern"`, await H.waitStep("done") && (await s.waitFor("return r.querySelectorAll('.ag-wz-sum .ag-setrow').length === 6 && r.querySelectorAll('.ag-wz-sum [data-wz=\"goto\"]').length === 6")));
+    check(`${tag}: Fertig: Zusammenfassung mit sieben Zeilen und "Ändern"`, await H.waitStep("done") && (await s.waitFor("return r.querySelectorAll('.ag-wz-sum .ag-setrow').length === 7 && r.querySelectorAll('.ag-wz-sum [data-wz=\"goto\"]').length === 7")));
     const sum = await s.ev("return [...r.querySelectorAll('.ag-wz-sum .ag-setrow small')].map((x) => x.textContent)");
-    check(`${tag}: Zusammenfassung: Modi, Sensoren mit Eingang und Zeiten, Code (seit 1.90.0 nur Codes pro Person), Meldungen, Aktionen`, sum[0].includes(t.modes[2]) && sum[1] === t.sumZones && sum[2] === t.sumCode && sum[3] === t.sumNotify && sum[4] === t.sumActions, J(sum));
+    check(`${tag}: Zusammenfassung: Modi, Sensoren mit Eingang und Zeiten, Voreinstellungen, Code (seit 1.90.0 nur Codes pro Person), Meldungen, Aktionen`, sum[0].includes(t.modes[2]) && sum[1] === t.sumZones && sum[2] === t.sumPresets && sum[3] === t.sumCode && sum[4] === t.sumNotify && sum[5] === t.sumActions, J(sum));
     check(`${tag}: Ausprobieren: Test der Aktionen, Testmeldung, Bereit zum Scharfschalten je Modus`, await s.ev("return !!r.querySelector('[data-wz=\"wf-test\"]') && !!r.querySelector('[data-wz=\"nt-test\"]') && r.querySelectorAll('.ag-wz-readyrow .ag-rchip').length === 3"));
     const tryRows = await s.ev("return [...r.querySelectorAll('[data-wz=\"nt-test\"]')].map((b) => { const row=b.closest('.ag-setrow'); return { g: b.dataset.group, b: row.querySelector('b').textContent, s: row.querySelector('small').textContent, off: b.disabled }; })");
     check(`${tag}: Ausprobieren: zwei Testmeldungen, "${t.tMsgAlarm}" an diego, "${t.tMsgMaint}" an partnerin`, J(tryRows.map((x) => [x.g, x.b, x.off])) === J([["alarm", t.tMsgAlarm, false], ["maintenance", t.tMsgMaint, false]])

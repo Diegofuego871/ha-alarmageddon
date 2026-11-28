@@ -799,6 +799,8 @@ dialog.ag-sheetdlg > .ag-side-body:focus, .ag-sheet > .ag-side-body:focus { outl
    springen beim Suchen und Filtern nicht. Auf dem Handy ist es ohnehin der ganze Bildschirm. */
 /* Voreinstellungen gezielt auf Sensoren anwenden (1.91.0, Mockup docs/mockups/voreinstellungen-anwenden-v1, Variante A): Zeile unter der Tabelle der
    Voreinstellungen (Symbol oben links, Text, Knopf; nach "Übernehmen" orange umrandet mit "Noch nicht gespeichert") und das Fenster #ag-papply */
+.ag-wz-presets > .ag-btnrow { display: flex; gap: 8px; margin-top: 12px; }
+:host([narrow]) .ag-wz-presets > .ag-btnrow > .ag-btn { flex: 0 0 calc(50% - 4px); justify-content: center; } /* ein einzelner Knopf: halbe Zeile wie jeder Knopf eines Paars */
 .ag-papplyrow { display: flex; gap: 12px; align-items: flex-start; padding: 14px 16px; margin-top: 14px; border: 1px solid var(--ag-divider); border-radius: 16px; background: var(--ag-card); }
 .ag-papplyrow > .ag-oav { flex: none; }
 .ag-papplyrow .ag-settx { flex: 1; min-width: 0; min-height: var(--ag-tile); display: flex; flex-direction: column; justify-content: center; }

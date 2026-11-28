@@ -407,7 +407,7 @@ Umsetzung:
   Empfänger der Gruppe geht nichts hinaus, nie an die Empfänger einer Art; `kind` und `group` schliessen sich aus). Knopf im Kopf (seit 1.71.0,
   Entscheide des Nutzers 11:48): rund neben dem Stift (`_wizardBtn`), nur solange der Assistent weder `done` noch `hidden` ("Nicht mehr anzeigen") ist (seit 1.83.0, Wunsch des Nutzers 2026-11-23, ersetzt den Entscheid von 1.71.0), führt beim gemerkten Schritt weiter
   (`data-wz="run"`, offene Änderungen fragen vorher); der Zauberstab schwingt einmal je Laden, `WAVE_MS` nach dem Erscheinen (`_waveLater`), **auch bei
-  "Bewegung reduzieren"** (Entscheid "immer animieren"); Suite `wzbtn-e2e.mjs`. Ein neuer Schritt ergänzt `WZ_STEPS` (Panel) und `WIZARD_STEPS` (Server), die Texte `wz*`
+  "Bewegung reduzieren"** (Entscheid "immer animieren"); Suite `wzbtn-e2e.mjs`. Der Schritt "Voreinstellungen" (seit 1.97.0, Wunsch des Nutzers 2026-11-28, nach "Sensoren") zeigt genau die Ansicht des Fensters (`SensorsUi.presetsHtml(true)`, kein eigener Editor; "Weiter" speichert nur bei Änderung über `savePresets({wizard:true})`; Suite `wzpresets-e2e.mjs`). Ein neuer Schritt ergänzt `WZ_STEPS` (Panel) und `WIZARD_STEPS` (Server), die Texte `wz*`
   und die Suite `wizard-e2e.mjs`; Tests `tests/test_wizard.py`, Zeilen "Assistent" in `scripts/mutation_check.py`.
 - Neustart und Absturz (seit 1.58.0, Code-Review): Der Zustand steht in einer eigenen Ablage (`controller._save_state`, `STATE_STORE_KEY`), sofort bei jedem
   Wechsel geschrieben; beim Start gilt der neuere von eigener Ablage und Restore-Stand von HA (`controller.newer_state`). Was beim Wiederherstellen

@@ -110,7 +110,7 @@ CODE_LOCKOUT_STEPS: Final = (CODE_LOCKOUT_SECONDS, 120, 240, 480, 900)
 MANUFACTURER: Final = "Alarmageddon"
 
 # Panel (eingebautes iframe-Panel, siehe LEARNINGS)
-PANEL_VERSION: Final = 318  # Cache-Buster: bei jeder Änderung unter panel/ erhöhen
+PANEL_VERSION: Final = 319  # Cache-Buster: bei jeder Änderung unter panel/ erhöhen
 PANEL_URL_PATH: Final = "alarmageddon"
 PANEL_STATIC_URL_PATH: Final = "/alarmageddon_panel"
 PANEL_DIR: Final = "panel"
@@ -238,7 +238,7 @@ SETTINGS_STORE_KEY: Final = f"{DOMAIN}.settings"
 # "open": erscheint beim Öffnen des Panels; "later": ab dem Datum "until" (Ortszeit von Home Assistant) wieder; "hidden": nur noch von Hand;
 # "done": abgeschlossen. "step": wo es weitergeht (Wunsch 21:05: "genau an der Stelle"). Eine Anlage ohne Eintrag ist neu, also "open";
 # beim Update auf 1.69.0 bekommen die bestehenden Anlagen "done" (settings.async_load), neue Anlagen aus einem Backup ebenfalls.
-WIZARD_STEPS: Final = ("welcome", "modes", "sensors", "zones", "code", "notify", "actions", "monitor", "done")
+WIZARD_STEPS: Final = ("welcome", "modes", "sensors", "presets", "zones", "code", "notify", "actions", "monitor", "done")
 WIZARD_STATES: Final = ("open", "later", "hidden", "done")
 WIZARD_ACTIONS: Final = ("start", "step", "later", "hide", "done")
 DATA_SETTINGS: Final = f"{DOMAIN}_settings"

@@ -29,7 +29,7 @@ for (const lang of ["de", "en"]) {
       return pen.nextElementSibling === b && Math.round(rc.width) === 40 && Math.round(rc.height) === 40 && cs.borderRadius === '50%' && b.querySelectorAll('.ag-wzstar').length === 3 && !!b.querySelector('.ag-wzstick')
         && !!dot && dot.offsetWidth > 0 && getComputedStyle(dot).backgroundColor === getComputedStyle(b).color && rc.left >= pen.getBoundingClientRect().right`));
     const tip = await s.ev(`const b=r.querySelector('${BTN}'); return [b.title, b.getAttribute('aria-label')]`);
-    check(`${tag}: Tooltip und Name: "${t.resume(5, t.notify)}"`, tip[0] === t.resume(5, t.notify) && tip[1] === tip[0], J(tip));
+    check(`${tag}: Tooltip und Name: "${t.resume(6, t.notify)}"`, tip[0] === t.resume(6, t.notify) && tip[1] === tip[0], J(tip));
     if (mobile) {
       check(`${tag}: Handy: "Bewegung reduzieren" ist eingeschaltet (Prüfung, dass der Schwung trotzdem kommt)`, await s.ev("return matchMedia('(prefers-reduced-motion: reduce)').matches"));
       check(`${tag}: Handy: der Kopf passt ins Bild, nichts überlappt`, await s.ev(`const kids=[...r.querySelector('.ag-headsys').children].filter((x) => x.offsetWidth).map((x) => x.getBoundingClientRect());
@@ -103,7 +103,7 @@ for (const lang of ["de", "en"]) {
 
     // ----- Später bei "Fertig": Klick, "Fertig" schliesst ab, danach kein Knopf mehr (auch nicht unter Konfiguration) -----
     s = await open(browser, { mobile, lang, query: "&wizard=later&wzuntil=2999-01-01&wzstep=done" });
-    check(`${tag}: später: Knopf mit "${t.resume(8, t.done)}"`, await s.waitFor(`return r.querySelector('${BTN}')?.title === ${J(t.resume(8, t.done))}`));
+    check(`${tag}: später: Knopf mit "${t.resume(9, t.done)}"`, await s.waitFor(`return r.querySelector('${BTN}')?.title === ${J(t.resume(9, t.done))}`));
     await s.tap(BTN);
     check(`${tag}: Klick öffnet den Schritt "${t.done}"`, await s.waitFor("return r.querySelector('.ag-wz')?.dataset.step === 'done' && !r.querySelector('.ag-wz-next[disabled]')", 8000));
     await s.tap('[data-wz="next"]');

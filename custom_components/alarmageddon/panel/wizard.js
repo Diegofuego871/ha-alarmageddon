@@ -6,14 +6,14 @@
 // "Weiter" speichert den Schritt; der Server merkt sich den Schritt, damit es nach "Später" genau dort weitergeht.
 
 const V = new URL(import.meta.url).search;
-const { ic, esc, onceBtn, DC, OPENINGS, MOTION, AIR, measureKind, MODE_KEY, MODE_ICON, errText, matchQuery, searchField, rowIcon } = await import(`./common.js${V}`);
+const { ic, esc, onceBtn, DC, DEFAULT_PRESETS, OPENINGS, MOTION, AIR, measureKind, MODE_KEY, MODE_ICON, errText, matchQuery, searchField, rowIcon } = await import(`./common.js${V}`);
 const { NOTIFY_ICON, NOTIFY_TONE } = await import(`./notify.js${V}`);
 const { celebrate, chipSvg, reducedMotion } = await import(`./celebrate.js${V}`);
 
-export const WZ_STEPS = ["welcome", "modes", "sensors", "zones", "code", "notify", "actions", "monitor", "done"];
+export const WZ_STEPS = ["welcome", "modes", "sensors", "presets", "zones", "code", "notify", "actions", "monitor", "done"];
 const ALL_MODES = ["home", "away", "night"];
 // Unterseite der Konfiguration je Schritt: ihre Ereignisse (Klicks, Eingaben, Ziehen) gelten im Assistenten weiter
-const SUB = { welcome: "system", modes: "system", sensors: "sensors", zones: "sensors", code: "system", notify: "notify", actions: "actions", monitor: "actions", done: "actions" };
+const SUB = { welcome: "system", modes: "system", sensors: "sensors", presets: "sensors", zones: "sensors", code: "system", notify: "notify", actions: "actions", monitor: "actions", done: "actions" };
 // Schritte, die eine Ansicht eines Reiters einbetten
 const EMBED = { zones: true, actions: true, monitor: true };
 // Rauch, Wasser, Gas und Hitze: lösen über "Immer aktiv" aus, nicht über eine Zone
@@ -259,6 +259,14 @@ export class WizardUi {
     // Schalter zum Code (1.89.0): Teil des Entwurfs der Seite Anlage
     if (step === "code") return this._save(h.systemUi);
     if (step === "sensors") return this._save(h.sensors);
+    // Voreinstellungen (1.97.0): nur wenn etwas geändert wurde, über dieselbe Funktion wie das Fenster; gelten für alle Anlagen
+    if (step === "presets") {
+      const ui = h.sensors;
+      if (!ui.presetDraft || (JSON.stringify(ui.presetDraft) === JSON.stringify(ui.presets) && !ui.applySel?.size)) return true;
+      if (await ui.savePresets({ wizard: true })) return true;
+      this.error = ui.presetError || this._t("wzInvalid");
+      return false;
+    }
     if (step === "zones") return (await this._save(h.sensors)) && this._save(h.systemUi);
     if (step === "notify") return this._save(h.notify);
     if (step === "actions" || step === "monitor") return this._save(h.actions);
@@ -377,6 +385,12 @@ export class WizardUi {
     if (!this.steps().includes(this.step)) this.step = this.step === "monitor" ? "done" : this.step;
     root.dataset.step = this.step;
     // Seite "Fertig": die Animation läuft einmal je Aufruf der Seite (nicht bei jedem Neuzeichnen), bei "Bewegung reduzieren" gar nicht
+    // Verlässt man den Schritt "Voreinstellungen", fällt der Entwurf des Schritts weg (das Fenster legt seinen beim Öffnen neu an)
+    if (this._presetsOwn && this.step !== "presets") {
+      this._presetsOwn = false;
+      h.sensors.presetDraft = null;
+      h.sensors.applySel = null;
+    }
     const firstDone = this.step === "done" && !this._doneShown;
     if (firstDone) this._celebrating = !reducedMotion();
     else if (this.step !== "done") this._stopCelebrate();
@@ -419,9 +433,9 @@ export class WizardUi {
         const head = root.querySelector(".ag-wz-head");
         const prog = [...root.querySelectorAll(".ag-wz-prog button")].map((b) => b.getBoundingClientRect());
         let bars = prog;
-        if (!bars.length && head) { // Computer: sieben Striche unter der Kopfzeile, wie der Fortschritt auf dem Handy
-          const r = head.getBoundingClientRect(), w = (r.width - 80 - 6 * 6) / 7;
-          bars = Array.from({ length: 7 }, (_, i) => ({ left: r.left + 40 + i * (w + 6), top: r.top + 58, width: w, height: 5 }));
+        if (!bars.length && head) { // Computer: ein Strich je Schritt unter der Kopfzeile, wie der Fortschritt auf dem Handy
+          const n = this._numbered().length, r = head.getBoundingClientRect(), w = (r.width - 80 - (n - 1) * 6) / n;
+          bars = Array.from({ length: n }, (_, i) => ({ left: r.left + 40 + i * (w + 6), top: r.top + 58, width: w, height: 5 }));
         }
         this._stopFn = celebrate(h._root, {
           chip, bars, label: this._t("wzCele"),
@@ -482,7 +496,7 @@ export class WizardUi {
     const n = list.indexOf(this.step) + 1;
     const kicker = this.step === "welcome" ? this._t("wzTitle") : this.step === "done" ? this._t("wzDoneKicker") : this._t("wzStepOf", { n, total: list.length });
     const title = this._t(this.step === "welcome" && narrow ? "wzH_welcomeShort" : `wzH_${this.step}`, { name: this.system?.title || "" });
-    const lead = { welcome: "wzL_welcome", modes: "wzL_modes", sensors: "wzL_sensors", zones: "wzL_zones", code: "wzL_code", notify: "wzL_notify", done: "wzL_done" }[this.step];
+    const lead = { welcome: "wzL_welcome", modes: "wzL_modes", sensors: "wzL_sensors", presets: "wzL_presets", zones: "wzL_zones", code: "wzL_code", notify: "wzL_notify", done: "wzL_done" }[this.step];
     const later = `<button class="ag-btn ag-wz-later" data-wz="later">${ic("clock", 18)}${esc(this._t("wzLater"))}</button>`;
     const prog = narrow && this.step !== "welcome" ? `<div class="ag-wz-prog">${list.map((x, i) => { const back = this.step === "done" || i < n - 1; return `<button type="button" class="${back ? "done" : i === n - 1 ? "cur" : ""}" data-wz="goto" data-step="${x}" aria-label="${esc(this._t(`wzS_${x}`))}" ${back ? "" : "disabled"}></button>`; }).join("")}</div>` : "";
     const label = narrow && this.step !== "welcome" && this.step !== "done" ? `${kicker} · ${this._t(`wzS_${this.step}`)}` : kicker;
@@ -521,6 +535,7 @@ export class WizardUi {
     if (this.step === "welcome") return this._welcomeHtml();
     if (this.step === "modes") return this._modesHtml();
     if (this.step === "sensors") return this._sensorsHtml();
+    if (this.step === "presets") return this._presetsHtml();
     if (this.step === "code") return this._codeHtml();
     if (this.step === "notify") return this._notifyHtml();
     if (this.step === "done") return this._doneHtml();
@@ -552,11 +567,23 @@ export class WizardUi {
   _welcomeHtml() {
     const narrow = this.host.hasAttribute("narrow");
     const steps = this._numbered();
-    const tiles = WZ_STEPS.filter((x) => x !== "welcome" && x !== "done").map((x) => `<div class="ag-card ag-wz-tile ${steps.includes(x) ? "" : "dim"}"><span class="ag-oav">${ic({ modes: "shieldAway", sensors: "sensor", zones: "door", code: "key", notify: "bell", actions: "power", monitor: "eye" }[x], 22)}</span>
+    const tiles = WZ_STEPS.filter((x) => x !== "welcome" && x !== "done").map((x) => `<div class="ag-card ag-wz-tile ${steps.includes(x) ? "" : "dim"}"><span class="ag-oav">${ic({ modes: "shieldAway", sensors: "sensor", presets: "tune", zones: "door", code: "key", notify: "bell", actions: "power", monitor: "eye" }[x], 22)}</span>
       <div><span class="ag-wz-num">${esc(this._t("wzStepNo", { n: this.number(x) }))}${x === "monitor" ? ` · ${esc(this._t("wzIfFitting"))}` : ""}</span><b>${esc(this._t(`wzS_${x}`))}</b><small>${esc(this._t(`wzW_${x}`))}</small></div></div>`).join("");
     const facts = `<div class="ag-wz-facts"><span>${ic("clock", 16)}${esc(this._t("wzFactTime"))}</span><span>${ic("check", 16)}${esc(this._t("wzFactSaved"))}</span><span>${ic("undo", 16)}${esc(this._t("wzFactChange"))}</span></div>`;
     return `${narrow ? facts : `<div class="ag-wz-hero"><img src="/alarmageddon_icon.png" alt="" width="86" height="86">${facts}</div>`}
       <div class="ag-wz-grid">${tiles}</div>${this._info("info", this._t("wzLimits"))}`;
+  }
+
+  // Schritt "Voreinstellungen" (1.97.0): dieselbe Ansicht wie das Fenster unter Konfiguration › Sensoren (SensorsUi.presetsHtml), mit dem Entwurf von
+  // SensorsUi; gespeichert wird mit "Weiter" (_saveStep). Die Voreinstellungen gelten für alle Anlagen (der Text der Ansicht sagt es).
+  _presetsHtml() {
+    const ui = this.host.sensors;
+    if (!ui.presetDraft) {
+      ui.presetDraft = JSON.parse(JSON.stringify(ui.presets));
+      ui.applySel = null;
+      this._presetsOwn = true;
+    }
+    return ui.presetsHtml(true);
   }
 
   _modesHtml() {
@@ -917,6 +944,11 @@ export class WizardUi {
     if (step === "modes") return this._t("wzSumModes", { modes: modes.map((m) => this._t(MODE_KEY[m])).join(", "), always: s.always_enabled !== false ? this._t("wzSumAlways") : "" });
     const count = new Set([...(s.sensors || []), ...Object.values(s.zones || {}).flat()]).size;
     if (step === "sensors") return this._t("wzSumCount", { n: count });
+    if (step === "presets") {
+      const p = h.sensors.presets || {};
+      const n = Object.keys(DEFAULT_PRESETS).filter((k) => JSON.stringify([...(p[k] || [])].sort()) !== JSON.stringify([...DEFAULT_PRESETS[k]].sort())).length;
+      return this._t(n ? "wzSumPresetsOwn" : "wzSumPresets", { n });
+    }
     if (step === "zones") {
       const n = count;
       const entry = (s.entry_sensors || []).map((id) => h._name(id)).join(", ") || this._t("wzSumNoEntry");
@@ -946,8 +978,8 @@ export class WizardUi {
   _doneHtml() {
     const h = this.host;
     const s = this.system;
-    const icons = { modes: "shieldAway", zones: "sensor", code: "key", notify: "bell", actions: "power", monitor: "eye" };
-    const rows = ["modes", "zones", "code", "notify", "actions", ...(this.steps().includes("monitor") ? ["monitor"] : [])].map((step) => `<div class="ag-setrow"><span class="ag-oav on ${{ modes: "ag-tint ag-tint-alarm", code: "ag-tint ag-tint-codes", monitor: "ag-tint ag-tint-monitor" }[step] || ""}">${ic(icons[step], 20)}</span>
+    const icons = { modes: "shieldAway", zones: "sensor", presets: "tune", code: "key", notify: "bell", actions: "power", monitor: "eye" };
+    const rows = ["modes", "zones", "presets", "code", "notify", "actions", ...(this.steps().includes("monitor") ? ["monitor"] : [])].map((step) => `<div class="ag-setrow"><span class="ag-oav on ${{ modes: "ag-tint ag-tint-alarm", code: "ag-tint ag-tint-codes", monitor: "ag-tint ag-tint-monitor" }[step] || ""}">${ic(icons[step], 20)}</span>
       <div class="ag-settx"><b>${esc(this._t(`wzS_${step === "zones" ? "sensors" : step}`))}</b><small>${esc(this._summary(step))}</small></div><button class="ag-link" data-wz="goto" data-step="${step}">${esc(this._t("wzChange"))}</button></div>`).join("");
     const trig = h.actions.trigger;
     // Wie jeder Play-Knopf (Vorgabe des Nutzers 2026-11-17): rot mit Stopp, solange der Test läuft; ohne Aktionen gesperrt

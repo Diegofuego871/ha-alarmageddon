@@ -7,7 +7,15 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.97.0] - 2026-11-28
+
+### Added
+
+- **Setup assistant: new step "Presets" after "Sensors":** the same view as the window "Presets per sensor type" (table with a box per option, "Apply to sensors", "Restore defaults"), as an own step. "Next" saves the presets (only if something changed), "Back" returns to the sensors. The presets apply to all alarm systems. The assistant now has eight numbered steps (the progress bars and the list of steps grow by one) and the summary on the last page shows the presets.
+
 ## [1.96.0] - 2026-11-28
+
+Not released; included in 1.97.0.
 
 ### Changed
 
@@ -2546,7 +2554,7 @@ First pre-release: the alarm core with Apple HomeKit support. The graphical setu
 - **Restart:** state, delays and alarm continue after a restart or when the options change. An entry delay that ran out during the restart becomes an alarm. A sensor that comes back from "unavailable" as open does not trigger.
 - **Languages:** English and German.
 
-[1.96.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.96.0
+[1.97.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.97.0
 [1.95.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.95.0
 [1.94.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.94.0
 [1.93.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.93.0
