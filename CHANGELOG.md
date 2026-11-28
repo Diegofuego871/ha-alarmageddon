@@ -7,6 +7,22 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.98.0] - 2026-11-28
+
+### Changed
+
+- **Reset asks a second time:** "Reset" in the window now opens one more warning with the name of the alarm system, what happens next (with or without a backup, log and shared data) and a red "Reset" button; only that one resets. "Cancel" there leaves the first window open.
+- **Reset window: texts:** "The log is not part of a backup." stands in its own line in bold under "Also delete log and recordings". "Also reset shared data" no longer says why it is offered; with several alarm systems it is shown greyed out (cannot be switched) with the note "Only available for the last remaining alarm system." instead of being hidden.
+- **Reset window: "What is in a backup?":** under the switch "Make a backup first" the same expandable list as in the window "Show backups" shows what a backup contains and what it does not (closed when the window opens).
+- **Reset window shorter and clearer:** the texts are cut down, the remark "(switch on below to remove them)" is gone, and under "What stays" the presets and notifications of all alarm systems, the HealthCheck services and your own sounds are listed as separate points (with their number).
+- **Delete window lists what stays point by point:** the other alarm systems, presets per sensor type, recipients and settings of the notifications, HealthCheck services, own sounds and backups, each as its own line (instead of several things in one sentence).
+- **Reset: type the name of the alarm system:** like "Delete", the window "Reset" has a chapter "Confirmation"; the red "Reset" button is free only when the name has been typed (spaces at the edges do not matter). The second warning follows after that.
+- **Page "Done" waits a little longer before the wave:** the check mark and the text "The system is ready" stand 0.7 seconds longer before the wave spreads out, so the text can be read.
+
+### Fixed
+
+- **Every step of the setup assistant starts at the top:** after scrolling far down on a long page and tapping "Next", the following page stayed scrolled down, and the animation on "Done" played in the wrong place. Content, parent elements and the page are now set back to the top, again after drawing (until you touch the content yourself).
+
 ## [1.97.0] - 2026-11-28
 
 ### Added
@@ -2554,6 +2570,7 @@ First pre-release: the alarm core with Apple HomeKit support. The graphical setu
 - **Restart:** state, delays and alarm continue after a restart or when the options change. An entry delay that ran out during the restart becomes an alarm. A sensor that comes back from "unavailable" as open does not trigger.
 - **Languages:** English and German.
 
+[1.98.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.98.0
 [1.97.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.97.0
 [1.95.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.95.0
 [1.94.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.94.0

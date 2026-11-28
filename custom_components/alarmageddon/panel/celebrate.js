@@ -4,9 +4,11 @@
 // Nur CSS-Animationen (@keyframes), keine Web-Animations-API: sie läuft auch in Umgebungen, die nur CSS abspielen. Läuft einmal je Aufruf der Seite,
 // hält nie etwas auf (pointer-events: none, endet von selbst nach TOTAL_MS) und fehlt bei "Bewegung reduzieren" ganz (das Schild steht sofort da).
 
-export const TOTAL_MS = 3900;
+// Pause nach dem Haken, bevor die Welle beginnt (Wunsch des Nutzers 2026-11-28): der Text "Die Anlage ist bereit" steht so lange lesbar da
+const HOLD = 700;
+export const TOTAL_MS = 3900 + HOLD;
 const T0 = 1750; // Beginn des Hakens
-const TF = 3150; // Beginn des Flugs zum Titel
+const TF = 3150 + HOLD; // Beginn des Flugs zum Titel
 const EASE = "cubic-bezier(.16,.7,.2,1)";
 const INOUT = "cubic-bezier(.65,0,.35,1)";
 const SH = "M60 12l36 14v26c0 24-15 42-36 52C39 94 24 76 24 52V26z";
@@ -79,8 +81,8 @@ export function celebrate(root, { chip, bars, label, onLand, onEnd }) {
     tl(bar, [[0, f(0, 0, 0, 1, 0)], [s, f(0, 0, 0, 1, 1), INOUT], [s + 520, f(bx * .55, by * .55 - 30, 200 * d, .8, 1), INOUT], [s + 950, f(bx, by, 420 * d, .3, 0)], [TOTAL_MS, f(bx, by, 420 * d, .3, 0)]]);
   });
   tl($("check"), [[0, "opacity:0; stroke-dashoffset:60; stroke-width:0"], [T0, "opacity:0; stroke-dashoffset:60; stroke-width:0"], [T0 + 40, "opacity:1; stroke-dashoffset:55; stroke-width:8", "cubic-bezier(.4,0,.2,1)"], [T0 + 480, "opacity:1; stroke-dashoffset:0; stroke-width:8"], [TOTAL_MS, "opacity:1; stroke-dashoffset:0; stroke-width:8"]]);
-  tl($("wave"), [[0, "opacity:0; transform:scale(1)"], [T0 + 350, "opacity:.75; transform:scale(1)", "cubic-bezier(.2,.6,.3,1)"], [T0 + 1250, "opacity:0; transform:scale(2.1)"], [TOTAL_MS, "opacity:0; transform:scale(2.1)"]]);
-  tl($("sheen"), [[0, "transform:translateX(0px) skewX(-18deg)"], [T0 + 420, "transform:translateX(0px) skewX(-18deg)", "ease-in-out"], [T0 + 1120, "transform:translateX(260px) skewX(-18deg)"], [TOTAL_MS, "transform:translateX(260px) skewX(-18deg)"]]);
+  tl($("wave"), [[0, "opacity:0; transform:scale(1)"], [T0 + HOLD + 350, "opacity:.75; transform:scale(1)", "cubic-bezier(.2,.6,.3,1)"], [T0 + HOLD + 1250, "opacity:0; transform:scale(2.1)"], [TOTAL_MS, "opacity:0; transform:scale(2.1)"]]);
+  tl($("sheen"), [[0, "transform:translateX(0px) skewX(-18deg)"], [T0 + HOLD + 420, "transform:translateX(0px) skewX(-18deg)", "ease-in-out"], [T0 + HOLD + 1120, "transform:translateX(260px) skewX(-18deg)"], [TOTAL_MS, "transform:translateX(260px) skewX(-18deg)"]]);
   tl($("tag"), [[0, "opacity:0; transform:translate(-50%,6px)"], [T0 + 200, "opacity:0; transform:translate(-50%,6px)", "ease-out"], [T0 + 650, "opacity:1; transform:translate(-50%,0px)"], [TF - 100, "opacity:1; transform:translate(-50%,0px)"], [TF + 250, "opacity:0; transform:translate(-50%,0px)"], [TOTAL_MS, "opacity:0; transform:translate(-50%,0px)"]]);
   const st = document.createElement("style");
   st.textContent = css;

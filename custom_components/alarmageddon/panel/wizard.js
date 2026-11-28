@@ -214,8 +214,32 @@ export class WizardUi {
     this._enter();
     this._persist(step);
     // Jeder Schritt beginnt oben (vor dem Aufbau: sonst stellte _keepScroll die Lage des vorigen Schritts wieder her)
-    if (h._content) h._content.scrollTop = 0;
+    this._toTop();
     h._render();
+    // Nach dem Aufbau noch einmal, auch im nächsten Bild: je nach Gerät (Companion App) scrollt nicht nur der Inhalt, sondern ein Elternelement
+    // oder die Seite, und der neue Inhalt ist höher oder niedriger als der alte. Fasst der Benutzer den Inhalt an, hört es auf.
+    this._toTop();
+    const id = (this._topId = (this._topId || 0) + 1);
+    let stop = false;
+    const halt = () => { stop = true; };
+    const c = h._content;
+    c?.addEventListener("wheel", halt, { once: true, passive: true });
+    c?.addEventListener("touchstart", halt, { once: true, passive: true });
+    const again = () => { if (!stop && this.active && id === this._topId) this._toTop(); };
+    window.requestAnimationFrame(again);
+    for (const ms of [80, 250, 600]) window.setTimeout(again, ms);
+  }
+
+  // Alles nach oben, was scrollen kann: der Inhalt, jedes Elternelement (auch über Shadow-Grenzen) und die Seite
+  _toTop() {
+    const c = this.host._content;
+    if (!c) return;
+    let el = c;
+    while (el) {
+      if (el.scrollTop) el.scrollTop = 0;
+      el = el.parentElement || el.getRootNode?.().host || null;
+    }
+    if (window.scrollY) window.scrollTo(0, 0);
   }
 
   async _persist(step) {

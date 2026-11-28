@@ -7,6 +7,22 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [1.98.0] - 2026-11-28
+
+### Geändert
+
+- **Zurücksetzen fragt ein zweites Mal:** "Zurücksetzen" im Fenster öffnet jetzt eine weitere Warnung mit dem Namen der Anlage, was als Nächstes geschieht (mit oder ohne Backup, Protokoll und gemeinsame Daten) und einem roten Knopf "Zurücksetzen"; erst dieser setzt zurück. "Abbrechen" dort lässt das erste Fenster offen.
+- **Fenster Zurücksetzen, Texte:** "Das Protokoll ist nicht Teil eines Backups." steht fett in einer eigenen Zeile unter "Auch Protokoll und Aufzeichnungen löschen". "Auch gemeinsame Daten zurücksetzen" sagt nicht mehr, warum es angeboten wird; bei mehreren Anlagen steht es ausgegraut (nicht schaltbar) mit dem Hinweis "Nur bei der letzten verbleibenden Anlage verfügbar." da, statt ausgeblendet zu sein.
+- **Fenster Zurücksetzen: "Was ist im Backup?":** unter dem Schalter "Vorher ein Backup erstellen" zeigt dieselbe aufklappbare Liste wie im Fenster "Backups anzeigen", was ein Backup enthält und was nicht (beim Öffnen zugeklappt).
+- **Fenster Zurücksetzen kürzer und klarer:** die Texte sind gekürzt, der Zusatz "(unten einschalten, um sie zu entfernen)" ist weg, und unter "Das bleibt" stehen die Voreinstellungen und Meldungen aller Anlagen, die HealthCheck-Dienste und die eigenen Töne als eigene Punkte (mit ihrer Anzahl).
+- **Fenster Löschen listet auf, was bleibt:** die anderen Anlagen, Voreinstellungen je Sensorart, Empfänger und Einstellungen der Meldungen, HealthCheck-Dienste, eigene Töne und Backups, je als eigener Punkt (statt mehrerer Dinge in einem Satz).
+- **Zurücksetzen: Name der Anlage eintippen:** wie beim Löschen hat das Fenster "Zurücksetzen" ein Kapitel "Bestätigung"; der rote Knopf "Zurücksetzen" ist erst frei, wenn der Name getippt ist (Leerzeichen am Rand zählen nicht). Danach folgt die zweite Warnung.
+- **Seite "Fertig" wartet etwas länger vor der Welle:** der Haken und der Text "Die Anlage ist bereit" stehen 0,7 Sekunden länger, bevor sich die Welle ausbreitet, damit man den Text lesen kann.
+
+### Behoben
+
+- **Jeder Schritt des Einrichtungsassistenten beginnt oben:** wer auf einer langen Seite weit nach unten scrollte und "Weiter" tippte, blieb auf der nächsten Seite unten, und die Animation auf "Fertig" lief an der falschen Stelle. Inhalt, Elternelemente und die Seite stehen jetzt wieder oben, nach dem Zeichnen noch einmal (bis man den Inhalt selbst anfasst).
+
 ## [1.97.0] - 2026-11-28
 
 ### Hinzugefügt
@@ -2554,6 +2570,7 @@ Erste Vorabversion: der Kern der Alarmanlage mit Unterstützung für Apple HomeK
 - **Neustart:** Zustand, Verzögerungen und Alarm laufen nach einem Neustart oder beim Ändern der Optionen weiter. Eine Eingangsverzögerung, die während des Neustarts abgelaufen ist, wird zum Alarm. Ein Sensor, der aus "nicht verfügbar" als offen zurückkommt, löst nicht aus.
 - **Sprachen:** Englisch und Deutsch.
 
+[1.98.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.98.0
 [1.97.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.97.0
 [1.95.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.95.0
 [1.94.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.94.0

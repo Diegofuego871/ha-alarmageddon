@@ -1437,7 +1437,7 @@ class AlarmageddonPanel extends HTMLElement {
       <h3 class="ag-deltitle">${ic("alert", 22)}<span>${esc(this._t("delDialogTitle", { name: s.title }))}</span></h3>
       <div class="ag-delwarn">${esc(this._t("delIrreversible"))}</div>
       <div class="ag-delbox"><b>${esc(this._t("delGoes"))}</b><ul>${li("delGoes1")}${li("delGoes2")}${li("delGoes3")}</ul>
-        <b>${esc(this._t("delStays"))}</b><ul>${li("delStays1")}${li("delStays2")}</ul></div>
+        <b>${esc(this._t("delStays"))}</b><ul>${this._systems().length > 1 ? li("delStays1") : ""}${li("delStays2")}${li("delStays3")}${(Array.isArray(this._data?.healthchecks) ? this._data.healthchecks.length : 0) > 0 ? `<li>${esc(this._t("rsSChecks", { n: this._data.healthchecks.length }))}</li>` : ""}${(Array.isArray(this._data?.custom_sounds) ? this._data.custom_sounds.length : 0) > 0 ? `<li>${esc(this._t("rsSSounds", { n: this._data.custom_sounds.length }))}</li>` : ""}${li("delStays4")}</ul></div>
       <div class="ag-t2 ag-small">${esc(this._t("delOutside", { entity: s.entity_id }))}</div>
       <label class="ag-orow ag-rename-ids"><div class="ag-otx"><b>${esc(this._t("delBackup"))}</b><small>${esc(this._t("delBackupHint"))}</small></div>
         <button type="button" class="ag-toggle on" data-act="delete-backup" role="switch" aria-checked="true" aria-label="${esc(this._t("delBackup"))}"></button></label>
@@ -1451,6 +1451,13 @@ class AlarmageddonPanel extends HTMLElement {
 
   // Zurücksetzen auf Werkseinstellungen (1.93.0, Wunsch des Nutzers 2026-11-26): Warnung, auf Wunsch vorher ein Backup ("Vor Reset · Zeit"), dann der Server.
   // Kein Namenseintippen wie beim Löschen: die Anlage selbst bleibt, nur ihre Einstellungen gehen, und ein Backup holt sie zurück.
+  // "Was ist im Backup?" zum Aufklappen, im Fenster zum Zurücksetzen unter dem Schalter "Vorher ein Backup erstellen" (Wunsch des Nutzers 2026-11-28):
+  // derselbe Text und dasselbe Element wie im Fenster "Backups anzeigen" (`systemUi._bkAbout`), hier ohne gemerkten Zustand (immer zu beim Öffnen)
+  _bkAboutHtml() {
+    const lines = this._t("bkAboutText").split("\n").filter(Boolean).map((line) => `<li>${esc(line)}</li>`).join("");
+    return `<details class="ag-st-about ag-bk-about ag-rs-about"><summary>${ic("info", 16)}<span>${esc(this._t("bkAbout"))}</span></summary><ul class="ag-st-ul">${lines}</ul></details>`;
+  }
+
   _openReset() {
     const s = this._system();
     if (!s) return;
@@ -1465,14 +1472,19 @@ class AlarmageddonPanel extends HTMLElement {
       <div class="ag-resetplan"></div>
       <label class="ag-orow ag-rename-ids"><div class="ag-otx"><b>${esc(this._t("rsBackup"))}</b><small>${esc(this._t("rsBackupHint"))}</small></div>
         <button type="button" class="ag-toggle on" data-act="reset-backup" role="switch" aria-checked="true" aria-label="${esc(this._t("rsBackup"))}"></button></label>
-      <label class="ag-orow ag-rename-ids"><div class="ag-otx"><b>${esc(this._t("rsClearLog"))}</b><small>${esc(this._t("rsClearLogHint"))}</small></div>
+      ${this._bkAboutHtml()}
+      <label class="ag-orow ag-rename-ids"><div class="ag-otx"><b>${esc(this._t("rsClearLog"))}</b><small>${esc(this._t("rsClearLogHint"))}<strong class="ag-rsnote">${esc(this._t("rsClearLogNote"))}</strong></small></div>
         <button type="button" class="ag-toggle" data-act="reset-log" role="switch" aria-checked="false" aria-label="${esc(this._t("rsClearLog"))}"></button></label>
-      ${this._systems().length === 1 ? `<label class="ag-orow ag-rename-ids"><div class="ag-otx"><b>${esc(this._t("rsClearShared"))}</b><small>${esc(this._t("rsClearSharedHint"))}</small></div>
-        <button type="button" class="ag-toggle" data-act="reset-shared" role="switch" aria-checked="false" aria-label="${esc(this._t("rsClearShared"))}"></button></label>` : ""}
+      <label class="ag-orow ag-rename-ids"><div class="ag-otx"><b>${esc(this._t("rsClearShared"))}</b><small>${esc(this._t("rsClearSharedHint"))}${this._systems().length === 1 ? "" : `<strong class="ag-rsnote">${esc(this._t("rsClearSharedOnlyLast"))}</strong>`}</small></div>
+        <button type="button" class="ag-toggle" data-act="reset-shared" role="switch" aria-checked="false" aria-label="${esc(this._t("rsClearShared"))}"${this._systems().length === 1 ? "" : " disabled"}></button></label>
+      <section class="ag-chap"><h3 class="ag-chap-t">${esc(this._t("delConfirmTitle"))}</h3><p class="ag-chap-h">${esc(this._t("delConfirmLabel"))} <b class="ag-delname">${esc(s.title)}</b></p>
+        <input class="ag-input" id="ag-reset-input" type="text" maxlength="60" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="${esc(this._t("delConfirmPlaceholder"))}" style="width:100%;box-sizing:border-box" aria-label="${esc(this._t("delConfirmTitle"))}"></section>
       <div class="ag-dlg-err" aria-live="polite"></div>
-      <div class="ag-dlg-btns"><button type="button" class="ag-btn" data-act="close-reset">${esc(this._t("cancel"))}</button><button class="ag-btn danger" type="submit">${ic("restore", 18)}${esc(this._t("rsConfirm"))}</button></div></form>`;
+      <div class="ag-dlg-btns"><button type="button" class="ag-btn" data-act="close-reset">${esc(this._t("cancel"))}</button><button class="ag-btn danger" type="submit" disabled>${ic("restore", 18)}${esc(this._t("rsConfirm"))}</button></div></form>`;
     this._resetPlan(dlg.querySelector("form"));
     dlg.showModal();
+    // Wie beim Löschen: erst der Name der Anlage, dann ist der Knopf frei (Wunsch des Nutzers 2026-11-28)
+    dlg.querySelector("#ag-reset-input").focus({ preventScroll: true });
   }
 
   // Der Text oben zeigt genau, was mit den gewählten Schaltern passiert: Zahlen aus den Daten dieser Anlage, nur was es gibt (Wunsch des Nutzers 2026-11-28)
@@ -1499,7 +1511,7 @@ class AlarmageddonPanel extends HTMLElement {
     const stays = [
       li("rsSName"), li("rsSBackups"),
       log ? "" : li("rsSLog"),
-      single && !shared ? li("rsSShared") : "",
+      shared ? "" : li("rsSShared") + li("rsSChecks", count(this._data?.healthchecks)) + li("rsSSounds", count(this._data?.custom_sounds)),
     ].join("");
     form.querySelector(".ag-resetplan").innerHTML = `<div class="ag-delwarn">${esc(t(backup ? "rsWarnBackup" : "rsWarnNoBackup"))}</div>
       <div class="ag-delbox"><b>${esc(t("rsGoes"))}</b><ul>${goes}</ul><b>${esc(t("rsStays"))}</b><ul>${stays}</ul>
@@ -1513,6 +1525,13 @@ class AlarmageddonPanel extends HTMLElement {
     if (submit.disabled) return;
     const on = (act) => !!form.querySelector(`[data-act="${act}"]`)?.classList.contains("on");
     const backup = on("reset-backup");
+    // Zweite Warnung vor dem Zurücksetzen (Wunsch des Nutzers 2026-11-28): nennt, was gleich geschieht, und lässt sich abbrechen
+    submit.disabled = true;
+    const t = (k, v) => this._t(k, v);
+    const sure = [t("rsSureText", { name: form.dataset.name }), t(backup ? "rsSureBackup" : "rsSureNoBackup"), on("reset-log") ? t("rsSureLog") : "", this._systems().length === 1 && on("reset-shared") ? t("rsSureShared") : ""].filter(Boolean).join(" ");
+    const ok = await this._confirm(t("rsSureTitle", { name: form.dataset.name }), sure, t("rsConfirm"), true);
+    submit.disabled = false;
+    if (!ok) return;
     const time = new Date().toLocaleString(this._lang || "en", { dateStyle: "medium", timeStyle: "short" });
     submit.disabled = true;
     try {
@@ -1874,11 +1893,11 @@ class AlarmageddonPanel extends HTMLElement {
   }
 
   // Einfache Rückfrage; löst mit true oder false auf
-  _confirm(title, text, okLabel) {
+  _confirm(title, text, okLabel, danger = false) {
     const dlg = this._root.getElementById("ag-confirm");
     return new Promise((resolve) => {
       dlg.innerHTML = `<div class="ag-dlg-body"><h3>${esc(title)}</h3><div class="ag-t2">${esc(text)}</div>
-        <div class="ag-dlg-btns"><button class="ag-btn" data-c="no">${esc(this._t("cancel"))}</button><button class="ag-btn primary" data-c="yes">${esc(okLabel)}</button></div></div>`;
+        <div class="ag-dlg-btns"><button class="ag-btn" data-c="no">${esc(this._t("cancel"))}</button><button class="ag-btn ${danger ? "danger" : "primary"}" data-c="yes">${esc(okLabel)}</button></div></div>`;
       let answer = false;
       dlg.onclick = (ev) => {
         const b = ev.target.closest("[data-c]");
@@ -2148,7 +2167,7 @@ class AlarmageddonPanel extends HTMLElement {
       this._previewAdd(el.value);
       return;
     }
-    if (el.id === "ag-del-input") {
+    if (el.id === "ag-del-input" || el.id === "ag-reset-input") {
       this._checkDelete(el);
       return;
     }

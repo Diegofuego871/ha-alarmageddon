@@ -32,14 +32,32 @@ for (const lang of ["de", "en"]) {
     check(`${tag}: deaktivierte Anlage: beide Knöpfe frei, roter Text`, await s.ev("const c=r.querySelector('.ag-dangerzone'); return [...c.querySelectorAll('button[data-sys]')].every((b) => !b.disabled && b.classList.contains('ag-btn-danger-text'))"));
     await s.tap('[data-sys="reset"]');
     check(`${tag}: Warn-Dialog nennt die Anlage, "${t.goes}" und "${t.stays}", Backup-Schalter ist an`, await s.waitFor(`const d=r.getElementById('ag-reset'); const x=d.innerText; const tg=d.querySelector('[data-act="reset-backup"]'); return d.open && x.includes('Garage') && x.includes(${JSON.stringify(t.goes)}) && x.includes(${JSON.stringify(t.stays)}) && x.includes(${JSON.stringify(t.backup)}) && tg.getAttribute('aria-checked') === 'true'`));
-    check(`${tag}: zwei Anlagen: "${t.clearLog}" (aus) da, "${t.clearShared}" gar nicht angezeigt (nicht ausgegraut)`, await s.ev(`const d=r.getElementById('ag-reset'); const l=d.querySelector('[data-act="reset-log"]'); return !!l && l.getAttribute('aria-checked') === 'false' && d.innerText.includes(${JSON.stringify(t.clearLog)}) && !d.querySelector('[data-act="reset-shared"]') && !d.innerText.includes(${JSON.stringify(t.clearShared)})`));
+    check(`${tag}: zwei Anlagen: "${t.clearLog}" (aus) da, mit fettem Hinweis in neuer Zeile; "${t.clearShared}" da, ausgegraut und nicht schaltbar, mit Hinweis "nur bei der letzten Anlage" (ohne "weil dies deine einzige Anlage ist")`, await s.ev(`const d=r.getElementById('ag-reset'); const l=d.querySelector('[data-act="reset-log"]'); const sh=d.querySelector('[data-act="reset-shared"]'); const n=d.querySelectorAll('.ag-rsnote'); const ln=l.closest('label').querySelector('.ag-rsnote'); const sn=sh?.closest('label').querySelector('.ag-rsnote'); return !!l && l.getAttribute('aria-checked') === 'false' && !!sh && sh.disabled && n.length === 2 && getComputedStyle(ln).display === 'block' && Number(getComputedStyle(ln).fontWeight) >= 600 && ln.getBoundingClientRect().top > l.closest('label').querySelector('small').firstChild.parentElement.getBoundingClientRect().top && !!sn && !d.innerText.includes('einzige Anlage') && !d.innerText.includes('only alarm system')`));
+    await s.ev("r.querySelector('#ag-reset [data-act=\"reset-shared\"]').click()");
+    check(`${tag}: zwei Anlagen: Tippen auf den ausgegrauten Schalter ändert nichts`, await s.ev("return r.querySelector('#ag-reset [data-act=\"reset-shared\"]').getAttribute('aria-checked') === 'false'"));
     check(`${tag}: der Text folgt den Schaltern: Backup aus -> "${t.noBackup}", Protokoll an -> unter "entfernt" statt unter "bleibt", Anlagenzahlen stehen drin`, await s.ev(`const d=r.getElementById('ag-reset'); const uls=() => [...d.querySelectorAll('.ag-resetplan ul')].map((u) => u.innerText); const w=() => d.querySelector('.ag-delwarn').innerText; const before = w().includes(${JSON.stringify(t.withBackup)}) && uls()[1].includes(${JSON.stringify(t.logLine)}) && !uls()[0].includes(${JSON.stringify(t.logLine)}) && /[0-9]/.test(uls()[0]); d.querySelector('[data-act="reset-backup"]').click(); d.querySelector('[data-act="reset-log"]').click(); const after = w().includes(${JSON.stringify(t.noBackup)}) && uls()[0].includes(${JSON.stringify(t.logLine)}) && !uls()[1].includes(${JSON.stringify(t.logLine)}); d.querySelector('[data-act="reset-backup"]').click(); d.querySelector('[data-act="reset-log"]').click(); return before && after && w().includes(${JSON.stringify(t.withBackup)})`));
     check(`${tag}: Schalter links, Text rechts (Grundregel)`, await s.ev("const l=r.querySelector('#ag-reset .ag-rename-ids'); const tg=l.querySelector('.ag-toggle').getBoundingClientRect(); const tx=l.querySelector('.ag-otx').getBoundingClientRect(); return tg.right <= tx.left"));
     if (mobile) check(`${tag}: Handy: Knöpfe des Dialogs liegen im Bild`, await s.ev("const d=r.getElementById('ag-reset'); const w=r.host.getBoundingClientRect(); return [...d.querySelectorAll('.ag-dlg-btns button')].every((x) => { const b=x.getBoundingClientRect(); return b.left >= w.left && b.right <= w.right && b.bottom <= w.bottom && b.top >= 0 })"));
 
+    check(`${tag}: "Was ist im Backup?" im Fenster: zugeklappt, klappt auf, zeigt dieselbe Liste wie unter "Backups anzeigen", Schalter bleibt unberührt`, await s.ev("const d=r.getElementById('ag-reset'); const x=d.querySelector('details.ag-bk-about'); const sum=x?.querySelector('summary'); return !!x && !x.open && !!sum && sum.getBoundingClientRect().height > 0 && x.querySelectorAll('li').length >= 3 && d.querySelector('[data-act=\"reset-backup\"]').getAttribute('aria-checked') === 'true'"));
+    await s.ev("r.querySelector('#ag-reset details.ag-bk-about summary').click()");
+    check(`${tag}: aufgeklappt: Liste sichtbar, Knöpfe des Dialogs bleiben im Bild`, await s.waitFor("const d=r.getElementById('ag-reset'); const x=d.querySelector('details.ag-bk-about'); const li=x.querySelector('li'); const w=r.host.getBoundingClientRect(); return x.open && li.getBoundingClientRect().height > 0 && [...d.querySelectorAll('.ag-dlg-btns .ag-btn')].every((b) => b.getBoundingClientRect().right <= w.right + 1)"));
+    await s.ev("r.querySelector('#ag-reset details.ag-bk-about summary').click()");
     // Fehler vom Server: im Dialog, Dialog bleibt, Knopf wieder frei
     await s.sim("window.__resetFail = true");
+    check(`${tag}: Namens-Bestätigung: Knopf ist anfangs gesperrt, Feld hat den Fokus`, await s.ev("const d=r.getElementById('ag-reset'); return d.querySelector('button[type=\"submit\"]').disabled && !!d.querySelector('#ag-reset-input') && d.querySelector('.ag-delname').textContent === 'Garage'"));
+    await (await s.el('#ag-reset-input')).fill('Garag');
+    check(`${tag}: falscher Name: Knopf bleibt gesperrt`, await s.ev("return r.querySelector('#ag-reset button[type=\"submit\"]').disabled"));
+    await (await s.el('#ag-reset-input')).fill('  Garage ');
+    check(`${tag}: richtiger Name (Leerzeichen am Rand egal): Knopf frei`, await s.ev("return !r.querySelector('#ag-reset button[type=\"submit\"]').disabled"));
+    await (await s.el('#ag-reset-input')).fill('Garage');
     await s.tap('#ag-reset button[type="submit"]');
+    check(`${tag}: zweite Warnung: Rückfrage mit Namen, Knopf "rot", noch nichts an den Server`, await s.waitFor("const d=r.getElementById('ag-confirm'); return d.open && d.querySelector('h3').textContent.includes('Garage') && !!d.querySelector('[data-c=\"yes\"].danger') && d.querySelector('.ag-t2').textContent.length > 40") && (await s.sim("return (window.__resets || []).length === 0")));
+    await s.tap('#ag-confirm [data-c="no"]');
+    check(`${tag}: "Abbrechen" in der Rückfrage: nur die Rückfrage schliesst, der Dialog bleibt, nichts zurückgesetzt, Knopf wieder frei`, await s.waitFor("return !r.getElementById('ag-confirm').open && r.getElementById('ag-reset').open && !r.querySelector('#ag-reset button[type=\"submit\"]').disabled") && (await s.sim("return (window.__resets || []).length === 0")));
+    await (await s.el('#ag-reset-input')).fill('Garage');
+    await s.tap('#ag-reset button[type="submit"]');
+    await s.tap('#ag-confirm [data-c="yes"]');
     check(`${tag}: Fehler vom Server steht im Dialog, Dialog bleibt, Knopf wieder frei`, await s.waitFor("const d=r.getElementById('ag-reset'); return d.open && d.querySelector('.ag-dlg-err').textContent.trim() !== '' && !d.querySelector('button[type=submit]').disabled"));
     await s.sim("window.__resetFail = false");
 
@@ -51,7 +69,9 @@ for (const lang of ["de", "en"]) {
     await toEnd();
     await s.tap('[data-sys="reset"]');
     await s.tap('#ag-reset [data-act="reset-log"]');
+    await (await s.el('#ag-reset-input')).fill('Garage');
     await s.tap('#ag-reset button[type="submit"]');
+    await s.tap('#ag-confirm [data-c="yes"]');
     check(`${tag}: Zurücksetzen schliesst den Dialog, Server bekam Backup "${t.prefix} · Zeit" und die Anlage bleibt`, await s.waitFor(`return !r.getElementById('ag-reset').open`) && (await s.sim(`const d=window.__resets || []; return d.length === 1 && d[0].title === 'Garage' && d[0].backup_name.startsWith(${JSON.stringify(t.prefix + " · ")}) && d[0].backup_name.length <= 60 && d[0].clear_log === true && d[0].clear_shared === false && !!window.__systems.find((x) => x.title === 'Garage')`)));
 
     check(`${tag}: keine Fehler der Seite`, s.errors.length === 0, s.errors.join(" | "));
@@ -70,7 +90,9 @@ for (const lang of ["de", "en"]) {
       await s2.tap('[data-sys="reset"]');
       await s2.tap('#ag-reset [data-act="reset-backup"]');
       check(`${tag}: Schalter aus: kein Backup`, await s2.ev("return r.querySelector('#ag-reset [data-act=\"reset-backup\"]').getAttribute('aria-checked') === 'false'"));
+      await (await s2.el('#ag-reset-input')).fill('Garage');
       await s2.tap('#ag-reset button[type="submit"]');
+      await s2.tap('#ag-confirm [data-c="yes"]');
       check(`${tag}: ohne Backup geht kein Name mit`, await s2.waitFor("return !r.getElementById('ag-reset').open") && (await s2.sim("const d=window.__resets || []; return d.length === 1 && d[0].backup_name === ''")));
       await s2.ctx.close();
     }
@@ -85,7 +107,9 @@ for (const lang of ["de", "en"]) {
       check(`${tag}: einzige Anlage: "${t.clearShared}" ist da und aus, Schalter links, Text rechts`, await s3.ev(`const d=r.getElementById('ag-reset'); const b=d.querySelector('[data-act="reset-shared"]'); if (!b) return false; const l=b.closest('label'); return b.getAttribute('aria-checked') === 'false' && d.innerText.includes(${JSON.stringify(t.clearShared)}) && b.getBoundingClientRect().right <= l.querySelector('.ag-otx').getBoundingClientRect().left`));
       await s3.tap('#ag-reset [data-act="reset-shared"]');
       check(`${tag}: Schalter an (aria-checked)`, await s3.ev("return r.querySelector('#ag-reset [data-act=\"reset-shared\"]').getAttribute('aria-checked') === 'true'"));
+      await (await s3.el('#ag-reset-input')).fill('Garage');
       await s3.tap('#ag-reset button[type="submit"]');
+      await s3.tap('#ag-confirm [data-c="yes"]');
       check(`${tag}: gemeinsame Daten gehen an den Server (clear_shared), Protokoll nicht`, await s3.waitFor("return !r.getElementById('ag-reset').open") && (await s3.sim("const d=window.__resets || []; return d.length === 1 && d[0].clear_shared === true && d[0].clear_log === false")));
       await s3.ctx.close();
     }

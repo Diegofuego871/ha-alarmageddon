@@ -696,7 +696,8 @@ async def test_wrong_codes_are_logged_and_a_lockout_is_reported(hass: HomeAssist
     locked = [p for p in pushes if "1 minutes" in p.data["message"] or "locked" in p.data["message"]]
     assert len(locked) == 1
     assert not any("0000" in str(p.data) or "1234" in str(p.data) for p in pushes), "nie der Code"
-    assert not any("0000" in str(e) for e in entry.runtime_data.events.events)
+    # Die Zeit "t" ist ein ISO-Text mit Mikrosekunden und enthält zufällig "0000" (CI-Fehler auf 2026.10): nur die übrigen Felder zählen
+    assert not any("0000" in str(v) for e in entry.runtime_data.events.events for k, v in e.items() if k != "t")
 
 
 # ----- M3: Wechsel des Modus verlangt den Code -----
