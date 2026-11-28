@@ -706,7 +706,7 @@ export class SystemUi {
   _renderAccent() {
     const dlg = this.accentDlg();
     const t = (k) => this._t(k);
-    this.host._setHtml(dlg, `<div class="ag-dlg-body ag-acc-pop">${iconTitle("palette", "ag-tint ag-tint-accent on", t("accTitle"))}
+    this.host._setHtml(dlg, `<div class="ag-dlg-body ag-acc-pop">${iconTitle("paletteDots", "ag-tint ag-tint-neutral on", t("accTitle"))}
       <p class="ag-t2">${esc(t("accHint"))}</p>
       ${accentGrid(this.accPick, 'data-sys="acc-pick"', t)}
       ${accentPreview(this.accPick, t, this.accPv)}

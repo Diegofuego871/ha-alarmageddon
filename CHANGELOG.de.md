@@ -17,6 +17,11 @@ die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 - **Fenster Zurücksetzen kürzer und klarer:** die Texte sind gekürzt, der Zusatz "(unten einschalten, um sie zu entfernen)" ist weg, und unter "Das bleibt" stehen die Voreinstellungen und Meldungen aller Anlagen, die HealthCheck-Dienste und die eigenen Töne als eigene Punkte (mit ihrer Anzahl).
 - **Fenster Löschen listet auf, was bleibt:** die anderen Anlagen, Voreinstellungen je Sensorart, Empfänger und Einstellungen der Meldungen, HealthCheck-Dienste, eigene Töne und Backups, je als eigener Punkt (statt mehrerer Dinge in einem Satz).
 - **Zurücksetzen: Name der Anlage eintippen:** wie beim Löschen hat das Fenster "Zurücksetzen" ein Kapitel "Bestätigung"; der rote Knopf "Zurücksetzen" ist erst frei, wenn der Name getippt ist (Leerzeichen am Rand zählen nicht). Danach folgt die zweite Warnung.
+- **Fenster Löschen bei der letzten Anlage:** unter "Das verschwindet" stehen zusätzlich die gemeinsamen Verläufe (Selbsttest, Protokoll der HealthCheck-Dienste, Wartung, Sensorstatistik, Empfang), die mit der letzten Anlage gelöscht werden.
+- **"Was ist im Backup?" ohne "Hauptcode":** den Hauptcode gibt es seit 1.90.0 nicht mehr; der Text nennt nur noch "Codes".
+- **Fenster Akzentfarbe mit dem Symbol seiner Zeile:** der Titel zeigt dieselbe neutrale Palette mit Farbpunkten wie die Zeile unter Konfiguration › Anlage, statt der orangen Palette.
+- **Fenster "Alarmanlage umbenennen" und "Alarmanlage hinzufügen" mit Symbol:** die Titel tragen die Symbolkachel und die Schrift der übrigen Fenster (Stift, Plus) statt schlichtem Text.
+- **Fenster "Zurücksetzen" und "Löschen" mit dem Symbol ihrer Zeile:** die Titel zeigen die rote Symbolkachel der Danger Zone (Kreispfeil, Papierkorb) in der Schrift der übrigen Fenster, statt eines kleinen Warndreiecks.
 - **Seite "Fertig" wartet etwas länger vor der Welle:** der Haken und der Text "Die Anlage ist bereit" stehen 0,7 Sekunden länger, bevor sich die Welle ausbreitet, damit man den Text lesen kann.
 
 ### Behoben

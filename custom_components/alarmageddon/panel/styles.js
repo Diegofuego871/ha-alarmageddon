@@ -458,7 +458,6 @@ dialog.ag-dlg[open] > .ag-dlg-body { overflow: auto; min-height: 0; overscroll-b
 .ag-tint-sounds { --ag-tint: #3f51b5; }
 .ag-tint-health { --ag-tint: #d81b60; }
 .ag-tint-backup { --ag-tint: #8d6e63; }
-.ag-tint-accent { --ag-tint: #ef6c00; }
 .ag-tint-name { --ag-tint: #039be5; }
 .ag-tint-neutral { --ag-tint: #78909c; }
 .ag-tint-exit { --ag-tint: #ef6c00; } /* Zeiten: Ausgangsverzögerung orange, Eingangsverzögerung blau, Bestätigungsfenster grün (1.95.0) */
@@ -472,7 +471,6 @@ dialog.ag-dlg[open] > .ag-dlg-body { overflow: auto; min-height: 0; overscroll-b
 :host([dark]) .ag-tint-sounds { --ag-tint: #9fa8da; }
 :host([dark]) .ag-tint-health { --ag-tint: #f48fb1; }
 :host([dark]) .ag-tint-backup { --ag-tint: #bcaaa4; }
-:host([dark]) .ag-tint-accent { --ag-tint: #ffb74d; }
 :host([dark]) .ag-tint-name { --ag-tint: #4fc3f7; }
 :host([dark]) .ag-tint-neutral { --ag-tint: #b0bec5; }
 :host([dark]) .ag-tint-exit { --ag-tint: #ffb74d; }
@@ -1269,8 +1267,7 @@ ${WAVE_STARS}
 .ag-btn-danger-text { background: transparent; border-color: color-mix(in srgb, var(--ag-error) 45%, var(--ag-divider)); color: var(--ag-error); }
 .ag-btn-danger-text:hover:not(:disabled) { background: color-mix(in srgb, var(--ag-error) 10%, var(--ag-card)); }
 .ag-btn-danger-text:disabled { opacity: .45; cursor: not-allowed; }
-.ag-deltitle { display: flex; align-items: flex-start; gap: 10px; color: var(--ag-error); }
-.ag-deltitle .ag-ic { flex: none; margin-top: 2px; }
+h3.ag-ttl.ag-ttl-danger { color: var(--ag-error); } /* Fenster Zurücksetzen und Löschen: Titel in Rot mit der Symbolkachel der Danger Zone (1.98.0) */
 .ag-delwarn { color: var(--ag-error); font-weight: 600; margin: 2px 0 10px; }
 .ag-delbox { display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; border-radius: 14px; background: color-mix(in srgb, var(--ag-error) 7%, var(--ag-card)); border: 1px solid color-mix(in srgb, var(--ag-error) 30%, var(--ag-divider)); font-size: 13.5px; }
 .ag-delbox ul { margin: 0 0 8px; padding-left: 20px; }

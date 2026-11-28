@@ -17,6 +17,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - **Reset window shorter and clearer:** the texts are cut down, the remark "(switch on below to remove them)" is gone, and under "What stays" the presets and notifications of all alarm systems, the HealthCheck services and your own sounds are listed as separate points (with their number).
 - **Delete window lists what stays point by point:** the other alarm systems, presets per sensor type, recipients and settings of the notifications, HealthCheck services, own sounds and backups, each as its own line (instead of several things in one sentence).
 - **Reset: type the name of the alarm system:** like "Delete", the window "Reset" has a chapter "Confirmation"; the red "Reset" button is free only when the name has been typed (spaces at the edges do not matter). The second warning follows after that.
+- **Delete window with the last alarm system:** under "What goes away" it also names the shared histories (self-test, HealthCheck log, maintenance, sensor statistics, reception), which are deleted with the last alarm system.
+- **"What is in a backup?" without "main code":** the main code has not existed since 1.90.0; the text now says only "codes".
+- **Accent colour window with the icon of its row:** the title shows the same neutral palette with colour dots as the row under Configuration › Alarm system, instead of the orange palette.
+- **Windows "Rename alarm system" and "Add alarm system" with an icon:** the titles have the symbol tile and the type of the other windows (pencil, plus) instead of plain text.
+- **Windows "Reset" and "Delete" with the symbol of their row:** the titles show the red symbol tile of the Danger Zone (circular arrow, bin) in the type of the other windows, instead of a small warning triangle.
 - **Page "Done" waits a little longer before the wave:** the check mark and the text "The system is ready" stand 0.7 seconds longer before the wave spreads out, so the text can be read.
 
 ### Fixed

@@ -42,7 +42,9 @@ for (const lang of ["de", "en"]) {
     // ----- Dialog -----
     await s.tap('[data-sys="delete"]');
     check(`${tag}: Warn-Dialog mit Titel, "${t.noUndo}", Listen "${t.goes}" und "${t.stays}"`, await s.waitFor(`const d=r.getElementById('ag-delete'); const x=d.innerText; return d.open && x.includes('Garage') && x.includes(${JSON.stringify(t.noUndo)}) && x.includes(${JSON.stringify(t.goes)}) && x.includes(${JSON.stringify(t.stays)}) && x.includes('alarm_control_panel.garage')`));
+    check(`${tag}: Fenster Löschen: Titel rot mit der roten Symbolkachel der Danger Zone (wie die Zeile vorne), nicht nur ein Warndreieck`, await s.ev("const h=r.getElementById('ag-delete').querySelector('h3.ag-ttl.ag-ttl-danger'); const av=h?.querySelector('.ag-ttl-av.ag-oav-danger'); return !!av && !!av.querySelector('svg') && av.getBoundingClientRect().width >= 34"));
     check(`${tag}: "Das bleibt" listet alles einzeln: andere Anlagen, Voreinstellungen, Meldungen, Backups (je ein Punkt, nichts in einem Satz gebündelt)`, await s.ev("const u=[...r.querySelectorAll('#ag-delete .ag-delbox ul')][1]; const li=[...u.querySelectorAll('li')].map((x) => x.textContent); return li.length >= 4 && li.every((x) => !x.includes(' und die ') && !x.includes(' and the ')) && li.some((x) => /Backups/.test(x))"));
+    check(`${tag}: zwei Anlagen: "${t.goes}" nennt die gemeinsamen Verläufe nicht (sie bleiben)`, await s.ev("const u=r.querySelector('#ag-delete .ag-delbox ul'); return u.querySelectorAll('li').length === 3 && !/Verläufe|histories/.test(u.innerText)"));
     check(`${tag}: Sicherung vorher ist ein Schalter und standardmässig an`, await s.ev(`const d=r.getElementById('ag-delete'); const tg=d.querySelector('[data-act="delete-backup"]'); return d.innerText.includes(${JSON.stringify(t.backup)}) && tg.getAttribute('aria-checked') === 'true'`));
     check(`${tag}: Namensfeld im Fokus, "${t.confirm}" gesperrt und rot`, await s.ev(`const d=r.getElementById('ag-delete'); const b=d.querySelector('button[type=submit]'); return r.activeElement === d.querySelector('#ag-del-input') && b.disabled && b.innerText.includes(${JSON.stringify(t.confirm)}) && b.classList.contains('danger')`));
     if (mobile) check(`${tag}: Handy: Dialog liegt im Bild, Knöpfe sichtbar`, await s.ev("const d=r.getElementById('ag-delete'); const w=r.host.getBoundingClientRect(); const b=[...d.querySelectorAll('.ag-dlg-btns button')].map((x) => x.getBoundingClientRect()); const q=d.getBoundingClientRect(); return q.left >= 0 && q.right <= w.width + 1 && b.length === 2 && b.every((x) => x.bottom <= window.innerHeight && x.height >= 38)"));
@@ -82,6 +84,7 @@ for (const lang of ["de", "en"]) {
     await s.waitFor("const b=r.querySelector('[data-sys=\"delete\"]'); return !!b && !b.disabled");
     await toEnd();
     await s.tap('[data-sys="delete"]');
+    check(`${tag}: letzte Anlage: "${t.goes}" nennt zusätzlich die gemeinsamen Verläufe`, await s.ev("const u=r.querySelector('#ag-delete .ag-delbox ul'); return u.querySelectorAll('li').length === 4 && /Verläufe|histories/.test(u.querySelectorAll('li')[3].textContent)"));
     await (await s.el("#ag-del-input")).fill("Haus");
     await s.tap('#ag-delete button[type="submit"]');
     check(`${tag}: letzte Anlage gelöscht: sofort die leere Seite, keine Ladeanzeige`, await s.waitFor("const root=r.querySelector('.ag-root'); return !!r.querySelector('.ag-empty') && !root.classList.contains('ag-ldwrap') && !r.querySelector('[data-sys=\"delete\"]')", 4000));
