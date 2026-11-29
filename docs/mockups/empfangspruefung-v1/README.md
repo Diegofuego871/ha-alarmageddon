@@ -16,12 +16,13 @@ Gebaut aus dem echten Panel im Nachbau (`src/mockup.mjs`), Desktop (1400 px) und
 | `5b-einstellungen-ha-*` | Stift bei einer Gruppe von Home Assistant: Name und Mitglieder nur lesbar, nur die Empfangsprüfung ist einstellbar |
 | `6b-liste-verwendet-*` | Das echte Fenster "Empfängergruppen": Stift auch bei Gruppen von Home Assistant, Kontrollkästchen "Nicht verwendete Gruppen anzeigen" aus (Voreinstellung) |
 | `6b-liste-alle-*` | Dasselbe mit angehaktem Kästchen: nicht verwendete Gruppen von Home Assistant erscheinen gedimmt mit der Marke "Nicht verwendet" |
+| `8-meldungen-handy` | Die Meldungen auf dem Handy (Stufe 2, Stufe 3, Meldung an die Wartung) mit Text und zeitlichem Ablauf |
 | `7-uebersicht-*` | Übersicht: Befund in der Statuskachel (Selbsttest: "Empfang: … nicht erreichbar") |
 
 ## Entscheide des Nutzers (2026-11-29)
 
 1. **Dreistufig:** Stufe 1 stiller Befehl (`request_location_update`, das Handy meldet sich von selbst), Stufe 2 Bild-Abruf (das Handy ruft ein Bild bei Home
-   Assistant ab), Stufe 3 Meldung mit der Taste "Habe ich erhalten". Bleibt alles ohne Antwort, ist das Gerät "nicht erreicht".
+   Assistant ab), Stufe 3 Push-Meldung mit der Push-Aktion "Habe ich erhalten" (so heisst es überall im Panel: Aktion einer Push-Meldung, nie "Taste"). Bleibt alles ohne Antwort, ist das Gerät "nicht erreicht".
 2. **Nur nach Zyklus**, nie beim Scharfschalten (sonst müsste man jedes Mal bestätigen, wenn Stufe 1 und 2 scheitern).
 3. **Rhythmus frei einstellbar**, Standard **monatlich, Sonntag** (zehn Uhr, Uhrzeit frei). Wöchentlich, monatlich, alle 3, alle 6 Monate, jährlich.
    Gelingt eine Prüfung nicht, folgt ein zweiter Versuch am nächsten Tag zur gleichen Uhrzeit.
@@ -45,7 +46,7 @@ Gebaut aus dem echten Panel im Nachbau (`src/mockup.mjs`), Desktop (1400 px) und
 - **Die Prüfung ist aus**, bis man sie je Gruppe einschaltet (wie die Überwachung).
 - **Tabs der Detailansicht wie beim HealthCheck:** "Verlauf", "Bestätigungszeit", "Gerät". Gewünscht waren "Gerät" und die Statistik; "Bestätigungszeit" ist die
   Entsprechung der "Antwortzeit" und lässt sich weglassen.
-- **Ein manueller Test** (Knopf im Kopf) führt alle drei Stufen aus, auch die Taste, denn man löst ihn selbst aus und ist anwesend; Auslöser "Test" im Protokoll.
+- **Ein manueller Test** (Knopf im Kopf) führt alle drei Stufen aus, auch die Push-Aktion, denn man löst ihn selbst aus und ist anwesend; Auslöser "Test" im Protokoll.
 - **Das Protokoll** (Laufzeit, nicht im Backup) hält je Prüfung Zeit, Mitglied, Stufe, Ergebnis, Dauer und Auslöser; **nie** die Webhook-Kennung, den Push-Schlüssel
   oder einen Code (Bild `4-geraet-info-*`: kopierbar sind nur Dienstname und Geräte-Kennung).
 - **Die Einstellungen** (aus, Rhythmus, Wochentag, Uhrzeit) gehören ins Backup und zu "Gemeinsame Daten zurücksetzen", das Protokoll nicht.
@@ -61,3 +62,35 @@ Gebaut aus dem echten Panel im Nachbau (`src/mockup.mjs`), Desktop (1400 px) und
 - **Datenschutz und Akku:** Der stille Befehl lässt das Handy seinen Standort melden; das geschieht ohnehin regelmässig und nur im eingestellten Rhythmus.
 - Die Prüfung **hält nie etwas auf:** kein Alarm, kein Scharfschalten und keine Aktion wartet auf sie (eigene Aufgabe, Zeitlimit je Aufruf, Fehler brechen nichts ab);
   Tests "scheitert" und "hängt" und eine Zeile in der Mutationsprobe wie bei jedem neuen Zuhörer.
+
+## Meldungen auf dem Handy: Texte, Verhalten, Zeiten (Bild `8-meldungen-handy`)
+
+| Stufe | Was die Person sieht | Verhalten |
+| --- | --- | --- |
+| 1 Stiller Befehl | nichts | Das Handy meldet sich selbst. Antwort innerhalb von 1 Minute: fertig. |
+| 2 Bild-Abruf | leise Meldung "Empfangsprüfung · Dieses Handy wird gerade geprüft (Gruppe Familie). Du musst nichts tun." mit dem Alarmageddon-Zeichen als Bild | ohne Ton, ohne Vibration, ohne den Bildschirm zu wecken; verschwindet von selbst, sobald das Handy das Bild geladen hat (oder nach dem Zeitlimit) |
+| 3 Push-Aktion | Meldung "Empfangsprüfung · Familie · Bitte bestätige, dass diese Meldung bei dir angekommen ist." mit der Push-Aktion "Habe ich erhalten" | gewöhnlicher Ton; bleibt, bis die Push-Aktion gewählt wird; ohne Antwort nach 30 Minuten gilt das Handy als nicht erreicht |
+| nicht erreicht | nichts auf dem betroffenen Handy; die Wartungs-Empfänger erhalten "⚠️ Selbsttest: 1 Problem · Empfang: … in der Gruppe … hat bei der letzten Prüfung nicht bestätigt" | erst nach dem zweiten Misserfolg (am nächsten Tag zur gleichen Uhrzeit), einmal je Befund |
+
+Zeiten (Vorschlag, fest, in v1 nicht einstellbar): Stufe 1 wartet 1 Minute, Stufe 2 wartet 3 Minuten, Stufe 3 wartet 30 Minuten.
+
+**Das Bild der Stufe 2** liefert Alarmageddon selbst (eine eigene Adresse mit einem **einmaligen, nicht erratbaren Code je Prüfung**, danach ungültig). Es zeigt das
+Alarmageddon-Zeichen, damit die Meldung nicht kaputt aussieht; der Abruf des Bildes ist der Beweis. Die Adresse ist ohne Anmeldung erreichbar (das Handy lädt
+das Bild ohne Zugangsdaten), darum der einmalige Code.
+
+### Nicht geprüft (ehrlich)
+
+- **Leise Meldung und Entfernen der Meldung** (iOS: Unterbrechungsstufe "passiv", Entfernen über `clear_notification` mit `tag`) entsprechen meinem Kenntnisstand der
+  Companion App, sind aber **nicht am iPhone des Nutzers getestet**. Vor dem Bau gibt es dafür einen kurzen Test (wie bei den ersten vier Tests); klappt es nicht,
+  bleibt die Meldung der Stufe 2 sichtbar stehen und verschwindet erst nach dem Zeitlimit. Auf **Android** ist nichts davon getestet.
+- Die Darstellung im Bild ist an iOS angelehnt, nicht pixelgenau.
+
+## Testknopf
+
+- **In der Liste der Gruppen** steht je Gruppe ein runder Play-Knopf (vor dem Stift): "Prüfung jetzt starten". Er ist nur bedienbar, wenn die Empfangsprüfung dieser
+  Gruppe an ist; sonst gedimmt und gesperrt (Hinweis im Titel: "Prüfung ist aus"). Er gilt auch für Gruppen von Home Assistant.
+- **Im Detailfenster** (Gruppe und Gerät) steht derselbe Knopf im Kopf, an der Stelle der Knöpfe im Protokoll der HealthCheck-Dienste (gleiche Bausteine, gleiche Abstände
+  zum X; auf dem Handy in der Zeile unter dem Titel). Beim Gerät prüft er nur dieses Gerät, bei der Gruppe alle Mitglieder.
+- **Verhalten wie jeder Play-Knopf im Panel:** beim Drücken rot mit Stopp-Symbol (pulsiert), bis die Prüfung fertig ist; Stopp bricht die laufende Prüfung ab (keine weitere
+  Stufe wird gestartet, ein schon gesendetes Bild oder eine Push-Aktion wird entfernt). Eine Prüfung kann bis zu 34 Minuten dauern, darum bleibt die Anzeige so lange rot.
+  Nur Administratoren; der Auslöser heisst im Protokoll "Test".
