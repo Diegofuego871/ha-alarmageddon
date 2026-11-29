@@ -33,6 +33,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 - The switch in the form was labelled "Switch device" (a text key was defined twice); it now says "Monitor whether messages reach these devices".
 - With the check off, the card showed two lines under the switch; now only the border.
+- Weekday and time of day are always two exactly equally wide halves, also on a narrow phone and whatever width the browser draws a time field with (the CI browser drew it wider).
 
 ## [1.103.0] - 2026-11-29
 

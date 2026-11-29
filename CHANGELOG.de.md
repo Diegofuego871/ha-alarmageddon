@@ -33,6 +33,7 @@ die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
 - Der Schalter im Formular hiess "Gerät wechseln" (ein Textschlüssel war doppelt vergeben); er heisst jetzt "Überwachen, ob Meldungen bei diesen Geräten ankommen".
 - Bei ausgeschalteter Prüfung zeigte die Karte zwei Striche unter dem Schalter; jetzt nur die Umrandung.
+- Wochentag und Uhrzeit sind immer zwei genau gleich breite Hälften, auch auf einem schmalen Handy und egal, wie breit der Browser ein Zeitfeld von sich aus zeichnet (der Browser der CI zeichnete es breiter).
 
 ## [1.103.0] - 2026-11-29
 

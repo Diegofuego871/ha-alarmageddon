@@ -2289,7 +2289,9 @@ button.ag-wf-prob { cursor: pointer; } button.ag-wf-prob:hover { background: col
 .ag-dl-grid input[type="time"] { width: 100%; box-sizing: border-box; }
 .ag-dl-grid input[type="time"]::-webkit-calendar-picker-indicator { display: none; }
 .ag-dl-grid.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.ag-dl-grid label { display: grid; gap: 4px; font-size: 13px; }
+/* Jede Spalte genau so breit wie ihre Hälfte, nie nach dem Inhalt des Feldes (die Breite eines Zeitfelds hängt vom Browser ab: in der CI war sie breiter) */
+.ag-dl-grid label { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; font-size: 13px; min-width: 0; }
+.ag-dl-grid label .ag-input { width: 100%; min-width: 0; box-sizing: border-box; margin: 0; }
 /* ausgegraut: Wochentag und Uhrzeit, wenn der Rhythmus sie nicht braucht */
 .ag-dl-grid label.off { opacity: .45; }
 .ag-dl-grid label.off .ag-input { cursor: not-allowed; }
