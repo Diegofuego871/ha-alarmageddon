@@ -1,0 +1,55 @@
+# Mockup "Empfangsprüfung" (v1, 2026-11-29)
+
+Wunsch des Nutzers: je Empfängergruppe regelmässig prüfen, ob eine Meldung bei jedem Mitglied wirklich ankommt, und das Ergebnis als Statistik zeigen, im Aufbau
+des Protokolls der HealthCheck-Dienste.
+
+Gebaut aus dem echten Panel im Nachbau (`src/mockup.mjs`), Desktop (1400 px) und Handy (390 px, Vollbild), erfundene Daten.
+
+| Bild | Inhalt |
+| --- | --- |
+| `1-gruppe-*` | Statistik einer Gruppe: alle Mitglieder in einem Raster (Monate × Mitglied), Farbe = Stufe, mit der das Handy bestätigt hat |
+| `2-geraet-verlauf-*` | Detailansicht eines Geräts, Tab "Verlauf": Grafik wie beim HealthCheck, darunter die einzelnen Prüfungen |
+| `3-geraet-zeit-*` | Tab "Bestätigungszeit" (wie "Antwortzeit" beim HealthCheck) |
+| `4-geraet-info-*` | Tab "Gerät": Angaben zum Gerät, Dienst und Geräte-Kennung mit Knopf zum Kopieren |
+| `5-einstellungen-*` | Gruppe bearbeiten: Schalter, Rhythmus, Wochentag, Uhrzeit, Erklärung der drei Stufen |
+| `6-liste-*` | Fenster "Empfängergruppen" mit dem Zustand der Prüfung je Gruppe |
+| `7-uebersicht-*` | Übersicht: Befund in der Statuskachel (Selbsttest: "Empfang: … nicht erreichbar") |
+
+## Entscheide des Nutzers (2026-11-29)
+
+1. **Dreistufig:** Stufe 1 stiller Befehl (`request_location_update`, das Handy meldet sich von selbst), Stufe 2 Bild-Abruf (das Handy ruft ein Bild bei Home
+   Assistant ab), Stufe 3 Meldung mit der Taste "Habe ich erhalten". Bleibt alles ohne Antwort, ist das Gerät "nicht erreicht".
+2. **Nur nach Zyklus**, nie beim Scharfschalten (sonst müsste man jedes Mal bestätigen, wenn Stufe 1 und 2 scheitern).
+3. **Rhythmus frei einstellbar**, Standard **monatlich, Sonntag** (zehn Uhr, Uhrzeit frei). Wöchentlich, monatlich, alle 3, alle 6 Monate, jährlich.
+   Gelingt eine Prüfung nicht, folgt ein zweiter Versuch am nächsten Tag zur gleichen Uhrzeit.
+4. **Wartungs-Empfänger genügen** (nie das betroffene Handy selbst); alles ist ein eigener, einstellbarer Punkt je Gruppe, gut beschrieben.
+5. **Statistik wie beim HealthCheck:** am Computer ein Fenster, auf dem Handy Vollbild, mit **Testknopf** (Prüfung jetzt starten); Detailansicht je Gerät mit
+   Tabs, Grafik 1:1 vom HealthCheck, darunter die einzelnen Aufrufe. **In der Grafik erkennbar:** Stufe 1, Stufe 2, Stufe 3 und "nicht erreicht" (dazu "Test").
+6. **Der Selbsttest liest das Ergebnis** (er prüft selbst nichts und ruft nie einen Dienst auf) und schlägt an, wenn ein Gerät im eingestellten Rhythmus nicht
+   erreichbar war ("nicht erreichbar") oder die Prüfung überfällig ist; die Meldung geht über die bestehende Meldung "Selbsttest" an die Wartungs-Empfänger.
+   Sichtbar in der Statuskachel der Übersicht, in der Statusentität und in der Infokarte fürs Dashboard.
+7. **Gruppen von Home Assistant** werden ebenso geprüft, sofern sie verwendet werden; jedes Mitglied einzeln, nie über die Gruppe. Verschachtelte Gruppen werden
+   aufgelöst (besuchte Dienste werden gemerkt, eine Schleife endet), ein Dienst, der mehrfach vorkommt, wird einmal geprüft.
+8. Dienste ohne Zustellnachweis (zum Beispiel Telegram) sind **"nicht prüfbar"**, nie ein Fehler und nie grün.
+
+## Vorschläge von Claude, bitte prüfen
+
+- **Die Prüfung ist aus**, bis man sie je Gruppe einschaltet (wie die Überwachung).
+- **Tabs der Detailansicht wie beim HealthCheck:** "Verlauf", "Bestätigungszeit", "Gerät". Gewünscht waren "Gerät" und die Statistik; "Bestätigungszeit" ist die
+  Entsprechung der "Antwortzeit" und lässt sich weglassen.
+- **Ein manueller Test** (Knopf im Kopf) führt alle drei Stufen aus, auch die Taste, denn man löst ihn selbst aus und ist anwesend; Auslöser "Test" im Protokoll.
+- **Das Protokoll** (Laufzeit, nicht im Backup) hält je Prüfung Zeit, Mitglied, Stufe, Ergebnis, Dauer und Auslöser; **nie** die Webhook-Kennung, den Push-Schlüssel
+  oder einen Code (Bild `4-geraet-info-*`: kopierbar sind nur Dienstname und Geräte-Kennung).
+- **Die Einstellungen** (aus, Rhythmus, Wochentag, Uhrzeit) gehören ins Backup und zu "Gemeinsame Daten zurücksetzen", das Protokoll nicht.
+
+## Technische Befunde und Risiken (ehrlich)
+
+- Getestet hat der Nutzer **nur ein iPhone**: Stufe 1 und Stufe 2 funktionieren dort zuverlässig, das Ereignis `mobile_app_notification_received` mit
+  `confirmation: true` lieferte auf dem iPhone nichts. **Android ist ungetestet** und wird als solches gekennzeichnet.
+- **Stufe 1** setzt voraus, dass die App Standortzugriff "Immer" hat und der Standort-Befehl nicht durch Energiesparen blockiert ist; sonst bleibt sie ohne Antwort
+  und die nächste Stufe greift (kein Fehler, nur Stufe 2 oder 3).
+- **Stufe 2** braucht eine **von aussen erreichbare Adresse** von Home Assistant; ohne sie entfällt diese Stufe. Der Abruf läuft über einen Webhook mit einem
+  **einmaligen, nicht erratbaren Code je Prüfung** (nie dauerhaft, nie in Protokoll oder Meldungen), der danach ungültig wird.
+- **Datenschutz und Akku:** Der stille Befehl lässt das Handy seinen Standort melden; das geschieht ohnehin regelmässig und nur im eingestellten Rhythmus.
+- Die Prüfung **hält nie etwas auf:** kein Alarm, kein Scharfschalten und keine Aktion wartet auf sie (eigene Aufgabe, Zeitlimit je Aufruf, Fehler brechen nichts ab);
+  Tests "scheitert" und "hängt" und eine Zeile in der Mutationsprobe wie bei jedem neuen Zuhörer.
