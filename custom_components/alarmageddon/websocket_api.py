@@ -111,8 +111,10 @@ from .const import (
     DATA_DELIVERY,
     DELIVERY_FAIL_MAX,
     DELIVERY_FAIL_MIN,
+    DELIVERY_EVERY_MAX,
+    DELIVERY_EVERY_MIN,
     DELIVERY_FAIL_UNITS,
-    DELIVERY_RETRY_CUSTOM_MIN,
+    DELIVERY_REPEAT_MAX,
     DELIVERY_RHYTHMS,
     HEALTHLOG_RANGES,
     HEALTHCHECK_NOTIFY_FAILS_RANGE,
@@ -1770,8 +1772,9 @@ DELIVERY_CONFIG = vol.Schema(
         vol.Required("time"): vol.All(str, vol.Match(r"^([01]\d|2[0-3]):[0-5]\d$")),
         vol.Required("stages"): vol.All([vol.In((1, 2, 3))], vol.Length(min=1, max=3)),
         vol.Required("fail_after"): {vol.Required("value"): vol.All(int, vol.Range(min=1, max=20160)), vol.Required("unit"): vol.In(tuple(DELIVERY_FAIL_UNITS))},
-        # Abstand der Wiederholung: None = automatisch, Zahl 0 = nie, sonst 1 Minute bis 14 Tage
-        vol.Required("retry"): vol.Any(None, {vol.Required("value"): vol.All(int, vol.Range(min=0, max=20160)), vol.Required("unit"): vol.In(tuple(DELIVERY_FAIL_UNITS))}),
+        vol.Optional("every"): {vol.Required("value"): vol.All(int, vol.Range(min=1, max=525600)), vol.Required("unit"): vol.In(tuple(DELIVERY_FAIL_UNITS))},
+        # Erneut versuchen (Wunsch des Nutzers 2026-11-29): Schalter und Anzahl; der Abstand ist immer automatisch
+        vol.Required("repeat"): {vol.Required("enabled"): bool, vol.Required("count"): vol.All(int, vol.Range(min=1, max=DELIVERY_REPEAT_MAX))},
     },
     extra=vol.PREVENT_EXTRA,
 )
@@ -1799,9 +1802,9 @@ async def ws_save_delivery(hass: HomeAssistant, connection, msg: dict[str, Any])
     if not DELIVERY_FAIL_MIN <= seconds <= DELIVERY_FAIL_MAX:
         connection.send_error(msg["id"], "invalid_delivery", "The limit must be between 1 minute and 14 days")
         return
-    retry = msg["config"]["retry"]
-    if retry is not None and retry["value"] > 0 and not DELIVERY_RETRY_CUSTOM_MIN <= retry["value"] * DELIVERY_FAIL_UNITS[retry["unit"]] <= DELIVERY_FAIL_MAX:
-        connection.send_error(msg["id"], "invalid_delivery", "The repeat interval must be 0 or between 1 minute and 14 days")
+    every = msg["config"].get("every")
+    if every is not None and not DELIVERY_EVERY_MIN <= every["value"] * DELIVERY_FAIL_UNITS[every["unit"]] <= DELIVERY_EVERY_MAX:
+        connection.send_error(msg["id"], "invalid_delivery", "The interval must be between 1 minute and 365 days")
         return
     cfg = await check.async_set_config(msg["service"], msg["config"])
     connection.send_result(msg["id"], {"config": cfg, "status": check.status(msg["service"])})

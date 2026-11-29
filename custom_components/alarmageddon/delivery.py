@@ -3,7 +3,8 @@ Empfangsprüfung (seit 1.102.0, Mockup `docs/mockups/empfangspruefung-v1`, Entsc
 Mitglied ankommen. Dreistufig, nach Zyklus (nie beim Scharfschalten), Standard aus.
 
   Stufe 1  stiller Befehl `request_location_update`: das Handy meldet sich von selbst (Standort oder "Last Update Trigger" ändert sich)
-  Stufe 2  Meldung mit einem Bild von einer eigenen Adresse (`DeliveryProbeView`): lädt das Handy das Bild, ist der Empfang bestätigt
+  Stufe 2  leise Meldung mit einem Bild von einer eigenen Adresse (`DeliveryProbeView`): lädt das Handy das Bild, ist der Empfang bestätigt. Sie geht passiv hinaus
+           (kein Banner, kein Ton) und wird nach der Bestätigung sofort abgeräumt: Absicht (Entscheid des Nutzers 2026-11-29), der Nutzer sieht sie nie
   Stufe 3  Push-Meldung mit der Push-Aktion "Habe ich erhalten": sie bleibt stehen und zählt, solange die Frist läuft
 
 Die Frist "Ausfall gilt nach" zählt ab dem Beginn der Prüfung; die Wartezeiten der Stufen werden auf die verbleibende Frist gekürzt. Innerhalb der Frist werden die
@@ -39,7 +40,7 @@ from homeassistant.util import slugify
 
 from .const import DATA_DELIVERY, DATA_RECIPIENT_GROUPS, DELIVERY_STAGE_WAIT, DELIVERY_STORE_KEY
 from .delivery_log import DeliveryLog
-from .delivery_schedule import DELIVERY_MAX_LATE, due_slot, fail_after_seconds, next_run, retry_interval, slots, valid_delivery_config
+from .delivery_schedule import DELIVERY_MAX_LATE, due_slot, fail_after_seconds, next_run, repeat_count, retry_interval, slots, valid_delivery_config
 from .recipient_groups import ha_groups, service_of
 
 _LOGGER = logging.getLogger(__name__)
@@ -49,6 +50,7 @@ SEND_TIMEOUT = 10  # ein hängender Dienst hält die Prüfung nie länger auf
 MAX_PARALLEL = 5  # Geräte, die zugleich geprüft werden
 WAITS: tuple[float, ...] = DELIVERY_STAGE_WAIT  # Wartezeit je Stufe (Tests setzen kürzere)
 COMPANION = "notify.mobile_app_"
+SUBTITLE = "Alarmageddon"  # Untertitel der Meldungen: der Absender; nie der Name der Gruppe (der stand doppelt da und sagt dem Empfänger nichts)
 PROBE_URL = "/api/alarmageddon/probe/{token}.png"
 ACTION_EVENTS = ("ios.notification_action_fired", "mobile_app_notification_action")
 STATES = ("ok", "failed", "na", "pending")
@@ -233,8 +235,8 @@ class DeliveryCheck:
         for service, name in names.items():
             cfg = self.config(service)
             group = self.groups.get(service)
-            if not cfg["enabled"] or group is None or service in self._runs:
-                continue
+            if not cfg["enabled"] or group is None or service in self._runs or cfg["rhythm"] == "interval":
+                continue  # ein eigener Abstand holt nichts nach: er hat nie eine "überfällige" Prüfung
             armed = _parse(group.get("armed_from"))
             done = _parse(group.get("done_slot"))
             if armed is None:
@@ -313,6 +315,8 @@ class DeliveryCheck:
         finally:
             self._pending.pop(service, None)
             group["last_run"] = dt_util.utcnow().isoformat()
+            if cfg["rhythm"] == "interval":
+                group["done_slot"] = group["last_run"]  # die Zeiten, die während der Prüfung verstrichen, gelten als bearbeitet: nie eine Prüfung gleich hinter der anderen
             self._save()
             self._changed()
 
@@ -435,7 +439,7 @@ class DeliveryCheck:
             payload = {
                 "title": _text(self.hass, "delivery_probe_title"),
                 "message": _text(self.hass, "delivery_probe_body"),
-                "data": {"image": url, "tag": tag + "-image", "subtitle": group_name, "push": {"interruption-level": "passive"}},
+                "data": {"image": url, "tag": tag + "-image", "subtitle": SUBTITLE, "push": {"interruption-level": "passive"}},
             }
             await self._notify(member, payload)
             await wait(WAITS[1])
@@ -444,9 +448,9 @@ class DeliveryCheck:
             mark(3)
             sent[3] = loop.time()
             payload = {
-                "title": _text(self.hass, "delivery_action_title", group=group_name),
+                "title": _text(self.hass, "delivery_action_title"),
                 "message": _text(self.hass, "delivery_action_body"),
-                "data": {"tag": tag + "-action", "subtitle": group_name, "actions": [{"action": action, "title": _text(self.hass, "delivery_action_button")}]},
+                "data": {"tag": tag + "-action", "subtitle": SUBTITLE, "actions": [{"action": action, "title": _text(self.hass, "delivery_action_button")}]},
             }
             await self._notify(member, payload)
             await wait(WAITS[2])
@@ -458,15 +462,20 @@ class DeliveryCheck:
                     break
                 await runners[stage]()
             quiet = [s for s in stages if s < 3]
-            interval = retry_interval(cfg)  # None: keine Wiederholung, nur die Frist läuft ab
+            interval = retry_interval(cfg)  # None: keine Wiederholung (Schalter aus), nur die Frist läuft ab
+            repeats, done = repeat_count(cfg), 0
             while not confirmed.is_set() and deadline - loop.time() > 0:
-                # Innerhalb der Frist: warten, dann die leisen Stufen wiederholen (nie die Push-Aktion mit Ton). Ohne leise Stufe läuft nur die Frist ab.
-                if await wait(interval if interval is not None else deadline - loop.time()) or deadline - loop.time() <= 0 or interval is None:
+                # Innerhalb der Frist: warten, dann die leisen Stufen wiederholen (nie die Push-Aktion mit Ton), höchstens `repeats` Mal; danach läuft nur noch die Frist ab.
+                if interval is None or not quiet or done >= repeats:
+                    await wait(deadline - loop.time())
+                    break
+                if await wait(interval) or deadline - loop.time() <= 0:
                     break
                 for stage in quiet:
                     if confirmed.is_set() or deadline - loop.time() <= 0:
                         break
                     await runners[stage]()
+                done += 1
         finally:
             for unsub in unsubs:
                 unsub()

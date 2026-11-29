@@ -76,7 +76,7 @@ class Phone:
 def fast(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(dv, "WAITS", (0.05, 0.05, 0.05))
     monkeypatch.setattr(dv, "fail_after_seconds", lambda cfg: 0.6)
-    monkeypatch.setattr(dv, "retry_interval", lambda cfg: 0.2)
+    monkeypatch.setattr(dv, "retry_interval", lambda cfg: 0.2 if cfg["repeat"]["enabled"] else None)
     monkeypatch.setattr(dv, "SEND_TIMEOUT", 0.2)
 
 
@@ -91,7 +91,7 @@ async def build(hass: HomeAssistant, members: list[str] | None = None, tracker: 
     phone = Phone(hass)
     await _group(hass, "Familie", members or [PHONE])
     check: dv.DeliveryCheck = hass.data[DATA_DELIVERY]
-    await check.async_set_config(GROUP, {"enabled": True, "rhythm": "monthly", "weekday": 6, "time": "10:00", "stages": [1, 2, 3], "fail_after": {"value": 3, "unit": "hours"}, "retry": None, **config})
+    await check.async_set_config(GROUP, {"enabled": True, "rhythm": "monthly", "weekday": 6, "time": "10:00", "stages": [1, 2, 3], "fail_after": {"value": 3, "unit": "hours"}, "repeat": {"enabled": True, "count": 3}, **config})
     return check, phone
 
 
@@ -130,7 +130,8 @@ async def test_stage_two_confirms_when_the_phone_loads_the_image(hass: HomeAssis
     assert phone.stages() == [1, 2]
     image = next(c for c in phone.calls if (c.get("data") or {}).get("image"))["data"]
     assert image["image"].startswith("https://alarm.example.test/api/alarmageddon/probe/") and image["image"].endswith(".png")
-    assert image["push"] == {"interruption-level": "passive"}
+    assert image["push"] == {"interruption-level": "passive"}  # leise: kein Banner, kein Ton (Entscheid des Nutzers 2026-11-29)
+    assert {c["data"]["tag"].rsplit("-", 1)[1] for c in phone.messages("clear_notification")} == {"image"}  # und nach der Bestätigung sofort wieder abgeräumt
 
 
 async def test_stage_three_confirms_with_the_push_action_and_clears_the_messages(hass: HomeAssistant) -> None:
@@ -142,6 +143,21 @@ async def test_stage_three_confirms_with_the_push_action_and_clears_the_messages
     assert phone.stages() == [1, 2, 3]
     clears = phone.messages("clear_notification")
     assert {c["data"]["tag"].rsplit("-", 1)[1] for c in clears} == {"image", "action"}  # beide Meldungen werden abgeräumt
+
+
+async def test_the_messages_name_the_sender_not_the_group_and_say_why_they_come(hass: HomeAssistant) -> None:
+    """1.104.0 (Meldung des Nutzers 2026-11-29): der Gruppenname stand doppelt in Titel und Untertitel und sagt dem Empfänger nichts."""
+    check, phone = await build(hass)
+    phone.answer["action"] = True
+    check.async_run(GROUP)
+    await finish(hass, check)
+    sent = [c for c in phone.calls if (c.get("data") or {}).get("image") or (c.get("data") or {}).get("actions")]
+    assert len(sent) >= 2
+    for call in sent:
+        assert call["data"]["subtitle"] == dv.SUBTITLE == "Alarmageddon"
+        assert GROUP not in call["title"] and GROUP not in call["message"] and "·" not in call["title"]
+    action = next(c for c in sent if c["data"].get("actions"))
+    assert "regelmässigen Abständen" in action["message"] or "regular intervals" in action["message"]
 
 
 async def test_the_android_action_event_confirms_too(hass: HomeAssistant) -> None:
@@ -245,12 +261,21 @@ async def test_the_whole_check_ends_with_the_limit(hass: HomeAssistant, monkeypa
     assert state_of(check)["state"] == "failed"
 
 
-async def test_a_repeat_interval_of_none_means_never_repeat(hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch) -> None:
-    check, phone = await build(hass)
-    monkeypatch.setattr(dv, "retry_interval", lambda cfg: None)
+async def test_the_switch_off_means_no_repeat(hass: HomeAssistant) -> None:
+    check, phone = await build(hass, repeat={"enabled": False, "count": 3})
     check.async_run(GROUP)
     await finish(hass, check)
     assert phone.stages() == [1, 2, 3] and state_of(check)["state"] == "failed"
+
+
+async def test_the_quiet_stages_repeat_at_most_the_chosen_number_of_times(hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Die Frist ist 1,5 s, der Abstand 0,2 s: ohne Obergrenze gäbe es etwa fünf Wiederholungen; mit 1 nur eine."""
+    monkeypatch.setattr(dv, "fail_after_seconds", lambda cfg: 1.5)
+    check, phone = await build(hass, repeat={"enabled": True, "count": 1})
+    check.async_run(GROUP)
+    await finish(hass, check)
+    stages = phone.stages()
+    assert stages.count(1) == 2 and stages.count(2) == 2 and stages.count(3) == 1  # erster Durchlauf plus genau eine Wiederholung
 
 
 async def test_a_phone_that_answers_late_inside_the_limit_is_confirmed(hass: HomeAssistant) -> None:
@@ -514,3 +539,50 @@ async def test_the_reception_finding_is_reported_only_once_until_it_was_fixed(ha
     selftest(hass).async_run()
     await hass.async_block_till_done()
     assert len(sent) == 1  # nichts Neues: dasselbe Gerät bleibt ausgefallen, kein zweites Mal
+
+
+# ----- Eigener Abstand (1.104.0, Wunsch des Nutzers 2026-11-29: "einmal in der Minute prüfen") -----
+
+
+async def test_an_interval_of_one_minute_starts_a_check_every_minute_but_never_two_at_once(hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch) -> None:
+    import datetime as dt
+
+    check, phone = await build(hass, rhythm="interval", every={"value": 1, "unit": "minutes"})
+    started: list[tuple[str, str]] = []
+    monkeypatch.setattr(check, "_start", lambda service, by, only: started.append((service, by)))
+    moment = {"now": dt.datetime(2026, 11, 29, 10, 0, 30, tzinfo=dt.timezone.utc)}
+    monkeypatch.setattr(dv.dt_util, "utcnow", lambda: moment["now"])
+    check.groups[GROUP]["armed_from"] = (moment["now"] - dt.timedelta(minutes=10)).isoformat()
+    check._tick()
+    assert started == [(GROUP, "cycle")]
+    check._tick()
+    assert len(started) == 1  # dieselbe Minute: nie zweimal
+    moment["now"] += dt.timedelta(minutes=1)
+    check._tick()
+    assert len(started) == 2  # die nächste Minute: die nächste Prüfung
+    check._runs[GROUP] = object()  # eine Prüfung läuft noch: keine zweite daneben
+    moment["now"] += dt.timedelta(minutes=1)
+    check._tick()
+    assert len(started) == 2
+
+
+async def test_an_interval_check_never_reports_itself_as_overdue(hass: HomeAssistant) -> None:
+    import datetime as dt
+
+    check, phone = await build(hass, rhythm="interval", every={"value": 1, "unit": "minutes"})
+    check.groups[GROUP]["armed_from"] = (dt_util_now() - dt.timedelta(days=3)).isoformat()
+    assert check.overdue() == []  # ein eigener Abstand holt nichts nach
+
+
+def dt_util_now():
+    from homeassistant.util import dt as dt_util
+
+    return dt_util.utcnow()
+
+
+async def test_after_a_long_check_the_slots_that_passed_are_treated_as_done(hass: HomeAssistant) -> None:
+    check, phone = await build(hass, rhythm="interval", every={"value": 1, "unit": "minutes"})
+    phone.answer["location"] = True
+    check.async_run(GROUP)
+    await finish(hass, check)
+    assert check.groups[GROUP]["done_slot"] == check.groups[GROUP]["last_run"]

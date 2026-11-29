@@ -4,7 +4,7 @@ Zeitplan der Empfangsprüfung (seit 1.102.0): reine Rechnung ohne Home Assistant
 Eine Gruppe wird nach Zyklus geprüft: wöchentlich am gewählten Wochentag, sonst am ersten gewählten Wochentag des Monats, in den Monaten Januar, April, Juli,
 Oktober (alle 3 Monate), Januar und Juli (alle 6 Monate) oder nur im Januar (jährlich). Die Uhrzeit gilt in der Ortszeit von Home Assistant. Nie eine Prüfung beim
 Scharfschalten und nie eine nachgeholte Prüfung nach langem Ausfall: eine Stelle, die `DELIVERY_MAX_LATE` Sekunden zurückliegt, wird übersprungen.
-Wiederholt wird nicht nach Zeitplan, sondern innerhalb der Frist ("Ausfall gilt nach"): `retry_interval`.
+Wiederholt wird nicht nach Zeitplan, sondern innerhalb der Frist ("Ausfall gilt nach"): `retry_interval` (immer automatisch), höchstens `repeat_count` Mal.
 """
 
 from __future__ import annotations
@@ -14,13 +14,15 @@ from typing import Any
 
 from .const import (
     DELIVERY_DEFAULT,
+    DELIVERY_EVERY_MAX,
+    DELIVERY_EVERY_MIN,
     DELIVERY_FAIL_MAX,
     DELIVERY_FAIL_MIN,
     DELIVERY_FAIL_UNITS,
     DELIVERY_MAX_GROUPS,
     DELIVERY_MAX_LATE,
     DELIVERY_MONTH_STEP,
-    DELIVERY_RETRY_CUSTOM_MIN,
+    DELIVERY_REPEAT_MAX,
     DELIVERY_RETRY_EVERY,
     DELIVERY_RETRY_MIN,
     DELIVERY_RHYTHMS,
@@ -30,7 +32,7 @@ from .const import (
 
 def default_delivery_config() -> dict[str, Any]:
     """Eine frische Kopie des Standards (die Liste der Stufen und die Frist nie gemeinsam benutzen)."""
-    return {**DELIVERY_DEFAULT, "stages": list(DELIVERY_DEFAULT["stages"]), "fail_after": dict(DELIVERY_DEFAULT["fail_after"]), "retry": None}
+    return {**DELIVERY_DEFAULT, "stages": list(DELIVERY_DEFAULT["stages"]), "fail_after": dict(DELIVERY_DEFAULT["fail_after"]), "repeat": dict(DELIVERY_DEFAULT["repeat"]), "every": dict(DELIVERY_DEFAULT["every"])}
 
 
 def valid_delivery_config(value: Any) -> dict[str, Any]:
@@ -42,6 +44,8 @@ def valid_delivery_config(value: Any) -> dict[str, Any]:
         cfg["enabled"] = True
     if value.get("rhythm") in DELIVERY_RHYTHMS:
         cfg["rhythm"] = value["rhythm"]
+    elif value.get("rhythm") in ("halfyear", "yearly"):
+        cfg["rhythm"] = "quarterly"  # bis 1.103.0 gab es "alle 6 Monate" und "jährlich": im Zweifel öfter prüfen, nie seltener
     weekday = value.get("weekday")
     if isinstance(weekday, int) and not isinstance(weekday, bool) and 0 <= weekday <= 6:
         cfg["weekday"] = weekday
@@ -56,13 +60,23 @@ def valid_delivery_config(value: Any) -> dict[str, Any]:
         number = fail.get("value")
         if isinstance(number, int) and not isinstance(number, bool) and DELIVERY_FAIL_MIN <= number * DELIVERY_FAIL_UNITS[fail["unit"]] <= DELIVERY_FAIL_MAX:
             cfg["fail_after"] = {"value": number, "unit": fail["unit"]}
-    retry = value.get("retry")
-    if isinstance(retry, dict) and retry.get("unit") in DELIVERY_FAIL_UNITS:
-        number = retry.get("value")
-        if isinstance(number, int) and not isinstance(number, bool) and number >= 0:
-            seconds = number * DELIVERY_FAIL_UNITS[retry["unit"]]
-            if number == 0 or DELIVERY_RETRY_CUSTOM_MIN <= seconds <= DELIVERY_FAIL_MAX:
-                cfg["retry"] = {"value": number, "unit": retry["unit"]}  # 0 = nie; sonst von 1 Minute bis 14 Tage
+    every = value.get("every")
+    if isinstance(every, dict) and every.get("unit") in DELIVERY_FAIL_UNITS:
+        number = every.get("value")
+        if isinstance(number, int) and not isinstance(number, bool) and DELIVERY_EVERY_MIN <= number * DELIVERY_FAIL_UNITS[every["unit"]] <= DELIVERY_EVERY_MAX:
+            cfg["every"] = {"value": number, "unit": every["unit"]}
+    repeat = value.get("repeat")
+    if isinstance(repeat, dict):
+        count = repeat.get("count")
+        if isinstance(repeat.get("enabled"), bool):
+            cfg["repeat"]["enabled"] = repeat["enabled"]
+        if isinstance(count, int) and not isinstance(count, bool) and 1 <= count <= DELIVERY_REPEAT_MAX:
+            cfg["repeat"]["count"] = count
+    elif "retry" in value:
+        # Form bis 1.103.0 (freier Abstand): 0 = nie wiederholen, sonst wurde ohne Obergrenze wiederholt; der Abstand ist jetzt immer automatisch
+        retry = value["retry"]
+        never = isinstance(retry, dict) and retry.get("value") == 0 and not isinstance(retry.get("value"), bool)
+        cfg["repeat"] = {"enabled": not never, "count": DELIVERY_REPEAT_MAX}
     return cfg
 
 
@@ -92,8 +106,36 @@ def _first_weekday(year: int, month: int, weekday: int) -> int:
     return 1 + (weekday - first) % 7
 
 
-def slots(cfg: dict[str, Any], start: datetime, end: datetime, tz: tzinfo) -> list[datetime]:
-    """Alle Prüfzeiten im Zeitraum (start, end], aufsteigend. start und end sind Zeitpunkte mit Zeitzone."""
+def _interval_slots(cfg: dict[str, Any], start: datetime, end: datetime, tz: tzinfo, limit: int | None) -> list[datetime]:
+    """
+    Eigener Abstand (Wunsch des Nutzers 2026-11-29): Minuten und Stunden fallen auf die Vielfachen des Abstands (ab 1970, nie vom Neustart abhängig);
+    Tage ("alle N Tage") auf die gewählte Uhrzeit der Tage, deren laufende Nummer durch N teilbar ist.
+    """
+    every = cfg["every"]
+    seconds = every["value"] * DELIVERY_FAIL_UNITS[every["unit"]]
+    found: list[datetime] = []
+    if every["unit"] == "days":
+        hour, minute = _parse_time(cfg["time"]) or _parse_time(DELIVERY_DEFAULT["time"])  # type: ignore[misc]
+        day = (start.astimezone(tz) - timedelta(days=1)).date()
+        last = (end.astimezone(tz) + timedelta(days=1)).date()
+        while day <= last and (limit is None or len(found) < limit):
+            if day.toordinal() % every["value"] == 0:
+                slot = _slot(datetime(day.year, day.month, day.day), hour, minute, tz)
+                if start < slot <= end:
+                    found.append(slot)
+            day += timedelta(days=1)
+        return found
+    t = (int(start.timestamp()) // seconds + 1) * seconds
+    while t <= end.timestamp() and (limit is None or len(found) < limit):
+        found.append(datetime.fromtimestamp(t, tz))
+        t += seconds
+    return found
+
+
+def slots(cfg: dict[str, Any], start: datetime, end: datetime, tz: tzinfo, limit: int | None = None) -> list[datetime]:
+    """Alle Prüfzeiten im Zeitraum (start, end], aufsteigend (höchstens `limit`). start und end sind Zeitpunkte mit Zeitzone."""
+    if cfg.get("rhythm") == "interval":
+        return _interval_slots(cfg, start, end, tz, limit)
     hour, minute = _parse_time(cfg["time"]) or _parse_time(DELIVERY_DEFAULT["time"])  # type: ignore[misc]
     weekday = cfg["weekday"]
     found: list[datetime] = []
@@ -133,21 +175,24 @@ def due_slot(cfg: dict[str, Any], state: dict[str, Any], now: datetime, tz: tzin
 
 def retry_interval(cfg: dict[str, Any]) -> int | None:
     """
-    Abstand der Wiederholungen der leisen Stufen innerhalb der Frist, in Sekunden; None = keine Wiederholung. Eigene Einstellung des Nutzers (Zahl und Einheit, 0 = nie);
-    ohne sie automatisch: alle 15 Minuten, bei einer kürzeren Frist die Hälfte der Frist (früher), nie unter 30 Sekunden.
+    Abstand der Wiederholungen der leisen Stufen innerhalb der Frist, in Sekunden; None = keine Wiederholung (Schalter aus). Der Abstand ist immer automatisch
+    (Wunsch des Nutzers 2026-11-29): alle 15 Minuten, bei einer kürzeren Frist die Hälfte der Frist (früher), nie unter 30 Sekunden.
     """
-    retry = cfg.get("retry")
-    if isinstance(retry, dict):
-        seconds = int(retry["value"]) * DELIVERY_FAIL_UNITS[retry["unit"]]
-        return seconds or None
+    if not cfg.get("repeat", {}).get("enabled"):
+        return None
     return int(max(DELIVERY_RETRY_MIN, min(DELIVERY_RETRY_EVERY, fail_after_seconds(cfg) / 2)))
+
+
+def repeat_count(cfg: dict[str, Any]) -> int:
+    """Wie oft die leisen Stufen höchstens wiederholt werden (nach dem ersten Durchlauf)."""
+    return int(cfg.get("repeat", {}).get("count", DELIVERY_DEFAULT["repeat"]["count"]))
 
 
 def next_run(cfg: dict[str, Any], now: datetime, tz: tzinfo) -> datetime | None:
     """Wann die nächste Prüfung stattfindet (Anzeige im Panel), None bei ausgeschalteter Prüfung."""
     if not cfg.get("enabled"):
         return None
-    found = slots(cfg, now, now + timedelta(days=400), tz)
+    found = slots(cfg, now, now + timedelta(days=400), tz, limit=1)
     return found[0] if found else None
 
 

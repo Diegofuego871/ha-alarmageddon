@@ -88,19 +88,18 @@ class DeliveryLog:
     def history(self, group: str, member: str | None, hours: int, now: float) -> dict[str, Any]:
         """
         Prüfungen einer Gruppe (oder eines Geräts) im Zeitraum, neueste zuerst. Die Zahlen folgen genau dem Zeitraum, die Listen höchstens `EVENTS_MAX` Zeilen.
-        `events`: Prüfungen, bei denen etwas war (Stufe 2 oder 3, ausgefallen, Test); `calls`: alle.
+        `calls`: alle Prüfungen; `notable_total`: die auffälligen darunter (ausgefallen oder erst mit Stufe 2 oder 3 bestätigt). Ein Test zählt wie jede Prüfung (Wunsch des Nutzers 2026-11-29).
         """
         since = now - hours * 3600
         rows = [e for e in self.entries if e["g"] == group and (member is None or e["m"] == member) and e["t"] >= since]
         rows.sort(key=lambda e: e["t"], reverse=True)
-        events = [e for e in rows if e["r"] == "failed" or e["s"] >= 2 or e["b"] == "test"]
+        notable = [e for e in rows if e["r"] == "failed" or (e["r"] == "ok" and e["s"] >= 2)]
         known = [e for e in rows if e["r"] != "na"]
         ok = [e for e in known if e["r"] == "ok"]
         durations = [e["d"] for e in ok if e["s"] == 1 and "d" in e]
         return {
             "points": [[e["t"], e["m"], e["r"], e["s"], e["b"]] for e in reversed(rows)][-DELIVERY_LOG_MAX:],
-            "events": events[:EVENTS_MAX],
-            "events_total": len(events),
+            "notable_total": len(notable),
             "calls": rows[:EVENTS_MAX],
             "calls_total": len(rows),
             "summary": {

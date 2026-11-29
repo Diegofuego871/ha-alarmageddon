@@ -15,7 +15,7 @@ from .test_delivery import GROUP, PHONE, build, finish
 from .test_reset_system import _reset
 from .test_reset_system import _ws as ws
 
-CFG = {"enabled": True, "rhythm": "weekly", "weekday": 2, "time": "08:30", "stages": [1, 3], "fail_after": {"value": 2, "unit": "hours"}, "retry": {"value": 20, "unit": "minutes"}}
+CFG = {"enabled": True, "rhythm": "weekly", "weekday": 2, "time": "08:30", "stages": [1, 3], "fail_after": {"value": 2, "unit": "hours"}, "repeat": {"enabled": True, "count": 5}, "every": {"value": 1, "unit": "days"}}
 
 
 async def test_save_test_stop_and_history_over_the_websocket(hass: HomeAssistant, hass_ws_client) -> None:
@@ -51,15 +51,29 @@ async def test_unknown_groups_and_wrong_numbers_are_refused(hass: HomeAssistant,
         {**CFG, "fail_after": {"value": 20161, "unit": "minutes"}},  # über 14 Tage
         {**CFG, "fail_after": {"value": 0, "unit": "minutes"}},
         {**CFG, "fail_after": {"value": 15, "unit": "days"}},  # passt in das Schema, liegt aber über 14 Tagen
-        {**CFG, "retry": {"value": 15, "unit": "days"}},
+        {**CFG, "repeat": {"enabled": True, "count": 21}},
+        {**CFG, "repeat": {"enabled": True, "count": 0}},
+        {**CFG, "repeat": {"enabled": "yes", "count": 3}},
+        {k: v for k, v in CFG.items() if k != "repeat"},  # fehlt
+        {**CFG, "retry": None},  # die alte Form nimmt der Befehl nicht mehr an
         {**CFG, "stages": []},
         {**CFG, "rhythm": "daily"},
+        {**CFG, "rhythm": "interval", "every": {"value": 30, "unit": "minutes"}, "bogus": 1},  # unbekannter Schlüssel
+        {**CFG, "rhythm": "interval", "every": {"value": 0, "unit": "minutes"}},  # unter 1 Minute
+        {**CFG, "rhythm": "interval", "every": {"value": 366, "unit": "days"}},  # über 365 Tage
+        {**CFG, "rhythm": "interval", "every": {"value": 600000, "unit": "days"}},  # über dem Schema
+        {**CFG, "rhythm": "interval", "every": {"value": 5, "unit": "seconds"}},
     ):
         result = await ws(client, type=f"{DOMAIN}/save_delivery", service=GROUP, config=bad)
         assert result["success"] is False, bad
     assert check.config(GROUP)["enabled"] is True and check.config(GROUP)["rhythm"] == "monthly"  # nichts davon wurde übernommen
+    # Eigener Abstand: einmal in der Minute ist erlaubt und wird gespeichert (1.104.0)
+    every = {**CFG, "rhythm": "interval", "every": {"value": 1, "unit": "minutes"}}
+    saved = await ws(client, type=f"{DOMAIN}/save_delivery", service=GROUP, config=every)
+    assert saved["success"] and saved["result"]["config"]["every"] == {"value": 1, "unit": "minutes"} and check.config(GROUP)["rhythm"] == "interval"
+    assert (await ws(client, type=f"{DOMAIN}/save_delivery", service=GROUP, config=CFG))["success"]  # zurück auf den Rhythmus der übrigen Tests
     # 0 = nie wiederholen ist erlaubt
-    assert (await ws(client, type=f"{DOMAIN}/save_delivery", service=GROUP, config={**CFG, "retry": {"value": 0, "unit": "minutes"}}))["success"]
+    assert (await ws(client, type=f"{DOMAIN}/save_delivery", service=GROUP, config={**CFG, "repeat": {"enabled": False, "count": 1}}))["success"]
 
 
 async def test_the_groups_list_carries_the_delivery_state_and_a_removed_group_takes_it_along(hass: HomeAssistant, hass_ws_client) -> None:
@@ -127,3 +141,18 @@ async def test_all_commands_need_an_admin(hass: HomeAssistant, hass_ws_client, h
         result = await ws(client, **msg)
         assert result["success"] is False and result["error"]["code"] == "unauthorized", msg
     assert isinstance(hass_admin_user, User)
+
+
+async def test_the_history_marks_notable_checks_and_a_test_counts_like_any_other_check(hass: HomeAssistant, hass_ws_client) -> None:
+    """1.104.0 (Wunsch des Nutzers 2026-11-29): keine Reiter "Ereignisse"/"Alle Prüfungen" mehr; ein Test ist nie auffällig, nur weil er ein Test ist."""
+    check, phone = await build(hass)
+    now = time.time()
+    check.log.record(GROUP, PHONE, "ok", 1, "test", now - 50, 1.0, [1])  # Test, Stufe 1: nicht auffällig
+    check.log.record(GROUP, PHONE, "ok", 1, "cycle", now - 40, 1.0, [1])
+    check.log.record(GROUP, PHONE, "ok", 2, "test", now - 30, 90.0, [1, 2])  # erst mit Stufe 2: auffällig
+    check.log.record(GROUP, PHONE, "failed", 0, "cycle", now - 20, None, [1, 2, 3])  # ausgefallen: auffällig
+    check.log.record(GROUP, PHONE, "na", 0, "cycle", now - 10, None, [])  # nicht prüfbar: nie auffällig
+    client = await hass_ws_client(hass)
+    result = (await ws(client, type=f"{DOMAIN}/delivery_history", service=GROUP, hours=24))["result"]
+    assert result["calls_total"] == 5 and result["notable_total"] == 2
+    assert "events" not in result and "events_total" not in result

@@ -2279,22 +2279,35 @@ button.ag-wf-prob { cursor: pointer; } button.ag-wf-prob:hover { background: col
 .ag-running { background: var(--ag-danger, #e53935); color: #fff; border-color: transparent; animation: ag-dl-pulse 1.4s ease-in-out infinite; }
 @keyframes ag-dl-pulse { 50% { opacity: .75; } }
 .ag-dl-form { margin: 0; }
+/* Ausgeschaltet: nur die Umrandung, kein Trennstrich unter dem Schalter (die verborgenen Felder machen ihn sonst zum "nicht letzten" Eintrag) */
+.ag-dl-form.off > .ag-setrow { border-bottom: 0; }
 .ag-dl-fields { display: grid; gap: 14px; padding: 4px 14px 14px; }
 .ag-dl-fields[hidden] { display: none; }
-.ag-dl-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
-.ag-dl-grid:not(.two) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+/* Gleich breite Hälften (Wunsch des Nutzers 2026-11-29): Eingabe links, Auswahl rechts, genau mittig; Rhythmus steht allein in der ersten Zeile */
+.ag-dl-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.ag-dl-grid.one { grid-template-columns: minmax(0, 1fr); }
 .ag-dl-grid input[type="time"] { width: 100%; box-sizing: border-box; }
 .ag-dl-grid input[type="time"]::-webkit-calendar-picker-indicator { display: none; }
-:host(:not([narrow])) .ag-dl-grid:not(.two) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .ag-dl-grid.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .ag-dl-grid label { display: grid; gap: 4px; font-size: 13px; }
-.ag-dl-pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(8.5em, auto); gap: 8px; align-items: center; }
+/* ausgegraut: Wochentag und Uhrzeit, wenn der Rhythmus sie nicht braucht */
+.ag-dl-grid label.off { opacity: .45; }
+.ag-dl-grid label.off .ag-input { cursor: not-allowed; }
+.ag-dl-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: center; }
 .ag-dl-pair input, .ag-dl-pair select { width: 100%; min-width: 0; box-sizing: border-box; margin: 0; }
 .ag-dl-pair.bad input { border-color: var(--ag-danger, #e53935); }
 .ag-dl-grid input[type="time"] { text-align: left; }
 .ag-dl-stages { display: grid; }
 .ag-dl-stage { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--ag-border, color-mix(in srgb, var(--ag-text) 14%, transparent)); }
 .ag-dl-stage:first-child { border-top: 0; }
+.ag-dl-stages .ag-dl-stage, .ag-dl-rep .ag-dl-stage { border-top: 0; }
+.ag-dl-rep { display: grid; gap: 14px; }
+.ag-dl-pair.one { grid-template-columns: minmax(0, 1fr); }
+/* Pfeil zwischen den Stufen: eine Linie unter den Schaltern, der Pfeil in der Mitte, daneben "Keine Antwort? Dann ..." */
+.ag-dl-then { display: flex; align-items: center; gap: 12px; margin: -2px 0; min-height: 28px; color: var(--ag-text2, color-mix(in srgb, var(--ag-text) 60%, transparent)); }
+.ag-dl-thenic { flex: none; width: 36px; display: inline-flex; justify-content: center; position: relative; }
+.ag-dl-thenic svg { background: var(--ag-card, transparent); border-radius: 50%; padding: 2px; border: 1px solid var(--ag-border, color-mix(in srgb, var(--ag-text) 22%, transparent)); box-sizing: content-box; }
+.ag-dl-then small { font-size: 12px; opacity: .85; }
 .ag-dl-stage .ag-toggle { flex: none; order: 0; margin: 0; position: relative; }
 .ag-dl-stage > * { margin: 0; }
 .ag-dl-stic { flex: none; display: inline-flex; opacity: .75; }
@@ -2302,12 +2315,11 @@ button.ag-wf-prob { cursor: pointer; } button.ag-wf-prob:hover { background: col
 .ag-dl-sttx small { opacity: .7; }
 .ag-dl-hint { margin-top: -6px; }
 :host([narrow]) .ag-dl-grid.two { grid-template-columns: minmax(0, 1fr); }
-/* Verlauf der Empfangsprüfung: Farben der Grafik (Stufe 1 grün, Stufe 2 türkis, Stufe 3 orange, nicht erreicht rot, Test blau, keine Prüfung grau) */
+/* Verlauf der Empfangsprüfung: Farben der Grafik (Stufe 1 grün, Stufe 2 blau, Stufe 3 orange, nicht erreicht rot, nicht prüfbar und keine Prüfung grau; ein Test hat nie eine eigene Farbe) */
 .ag-dl-c.s1, .ag-dl-pt.s1, .ag-dl-i.s1, .ag-dl-dot.s1 { fill: var(--ag-success); background: var(--ag-success); }
-.ag-dl-c.s2, .ag-dl-pt.s2, .ag-dl-i.s2, .ag-dl-dot.s2 { fill: #26a69a; background: #26a69a; }
+.ag-dl-c.s2, .ag-dl-pt.s2, .ag-dl-i.s2, .ag-dl-dot.s2 { fill: #2196f3; background: #2196f3; }
 .ag-dl-c.s3, .ag-dl-pt.s3, .ag-dl-i.s3, .ag-dl-dot.s3 { fill: var(--ag-warning); background: var(--ag-warning); }
 .ag-dl-c.fail, .ag-dl-pt.fail, .ag-dl-i.fail, .ag-dl-dot.fail { fill: var(--ag-error); background: var(--ag-error); }
-.ag-dl-c.test, .ag-dl-pt.test, .ag-dl-i.test, .ag-dl-dot.test { fill: var(--ag-primary); background: var(--ag-primary); }
 .ag-dl-c.na, .ag-dl-pt.na, .ag-dl-i.na, .ag-dl-dot.na { fill: var(--ag-text3); background: var(--ag-text3); }
 .ag-dl-c.none, .ag-dl-i.none { fill: var(--ag-text3); background: var(--ag-text3); opacity: .22; }
 .ag-dl-pt { stroke: var(--ag-surface, #fff); stroke-width: 1.5; }

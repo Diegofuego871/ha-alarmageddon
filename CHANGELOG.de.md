@@ -7,6 +7,33 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [1.104.0] - 2026-11-29
+
+### Hinzugefügt
+
+- **Empfangsprüfung, neue Rhythmen:** jede Minute, stündlich und täglich, dazu "Eigener Abstand" (1 Minute bis 365 Tage in Minuten, Stunden oder Tagen, zum Beispiel alle 5 Minuten). Wochentag und Uhrzeit bleiben stehen und sind ausgegraut, wenn sie nichts bewirken (bei jedem Abstand kein Wochentag, die Uhrzeit nur bei täglich oder Tagen). Ein eigener Abstand holt nichts nach, startet nie eine zweite Prüfung, solange eine läuft, und die Zeiten, die während einer langen Prüfung verstrichen, gelten als erledigt.
+- **Pfeile zwischen den Stufen:** im Formular sind die drei Stufen von oben nach unten verbunden ("Keine Antwort? Dann weiter mit:"), damit die Reihenfolge klar ist.
+- **Verlauf:** eine Liste aller Prüfungen mit der Pille "Nur Auffälliges" (ausgefallen oder erst mit Stufe 2 oder 3 bestätigt) statt der zwei Reiter "Ereignisse" und "Alle Prüfungen", die fast immer dasselbe zeigten.
+
+### Geändert
+
+- **"Bei fehlender Antwort erneut versuchen":** statt des freien Felds "Wiederholen alle" gibt es einen Schalter (Standard an) und die Anzahl der Wiederholungen (1 bis 20, Standard 3), allein in einer eigenen Zeile. Der Abstand ist immer automatisch (alle 15 Minuten, bei kurzer Frist früher). Einstellungen mit freiem Abstand werden übernommen: 0 = nie wird "aus", alles andere "an" mit 20 Wiederholungen.
+- **Meldung mit Bild ist leise, und die Texte sagen es:** Stufe 2 geht ohne Banner und Ton hinaus und wird sofort wieder entfernt, sobald das Handy das Bild geladen hat, du siehst sie also normalerweise nie (Entscheid des Nutzers). Formular, Erklärung und Handbuch nennen sie nicht mehr "sichtbar".
+- **Kurze Erklärung:** der Text "Was ist die Empfangsprüfung?" ist viel kürzer (Wozu, Stufen, keine Antwort, Gut zu wissen).
+- **Symbol vor dem Schalter:** im Formular beginnt jede Zeile mit der Symbolkachel, dann der Schalter, dann der Text, wie überall.
+- **Meldung auf dem Handy:** Absender ist "Alarmageddon" (Untertitel), der Gruppenname steht nicht mehr da (er stand doppelt und sagte dem Empfänger nichts), und der Text sagt, warum die Meldung kommt: in regelmässigen Abständen, damit Alarmageddon prüfen kann, ob das Handy noch erreichbar ist, mit der Bitte, "Habe ich erhalten" zu tippen. Das Symbol links in der Meldung ist immer das der Companion App, die App legt es fest.
+- **Ein Test sieht aus wie jede andere Prüfung:** keine eigene Farbe, keine Marke "Test" und keine Spalte "Auslöser" im Verlauf, damit die Grafik zeigt, welche Stufe (1, 2 oder 3) getestet wurde. Die Farben der Stufen unterscheiden sich stärker (grün, blau, orange, rot).
+- **Formular:** alle Felder sind zwei genau gleich breite Hälften (Eingabe links, Auswahl rechts); der Rhythmus steht allein in der ersten Zeile, darunter Wochentag und Uhrzeit nebeneinander.
+
+### Entfernt
+
+- **"Alle 6 Monate" und "Jährlich"** gibt es im Rhythmus nicht mehr (Entscheid des Nutzers). Eine gespeicherte Einstellung mit einem von beiden prüft ab jetzt alle 3 Monate, nie seltener.
+
+### Behoben
+
+- Der Schalter im Formular hiess "Gerät wechseln" (ein Textschlüssel war doppelt vergeben); er heisst jetzt "Überwachen, ob Meldungen bei diesen Geräten ankommen".
+- Bei ausgeschalteter Prüfung zeigte die Karte zwei Striche unter dem Schalter; jetzt nur die Umrandung.
+
 ## [1.103.0] - 2026-11-29
 
 ### Hinzugefügt
@@ -2664,6 +2691,7 @@ Erste Vorabversion: der Kern der Alarmanlage mit Unterstützung für Apple HomeK
 - **Neustart:** Zustand, Verzögerungen und Alarm laufen nach einem Neustart oder beim Ändern der Optionen weiter. Eine Eingangsverzögerung, die während des Neustarts abgelaufen ist, wird zum Alarm. Ein Sensor, der aus "nicht verfügbar" als offen zurückkommt, löst nicht aus.
 - **Sprachen:** Englisch und Deutsch.
 
+[1.104.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.104.0
 [1.103.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.103.0
 [1.102.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.102.0
 [1.101.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.101.0

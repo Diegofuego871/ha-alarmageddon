@@ -248,7 +248,7 @@
       : { own: [], ha: [] };
     // Empfangsprüfung (1.102.0): Einstellungen, Stand und Protokoll je Gruppe wie der Server (delivery.py, delivery_log.py, delivery_schedule.py); `?dl=sample`
     // schaltet die Gruppe "Familie" ein, mit einem erreichten und einem ausgefallenen Gerät und erfundenem Verlauf
-    var DL_DEFAULT = { enabled: false, rhythm: "monthly", weekday: 6, time: "10:00", stages: [1, 2, 3], fail_after: { value: 3, unit: "hours" }, retry: null };
+    var DL_DEFAULT = { enabled: false, rhythm: "monthly", weekday: 6, time: "10:00", stages: [1, 2, 3], fail_after: { value: 3, unit: "hours" }, repeat: { enabled: true, count: 3 } };
     window.__dl = { cfg: {}, members: {}, running: {}, last: {}, log: [], calls: [] };
     window.__dlStatus = (service) => {
       const cfg = window.__dl.cfg[service] || DL_DEFAULT;
@@ -274,11 +274,11 @@
     window.__dlHistory = (service, member, hours) => {
       const since = Date.now() / 1000 - hours * 3600;
       const rows = window.__dl.log.filter((e) => e.g === service && (!member || e.m === member) && e.t >= since).sort((a, b) => b.t - a.t);
-      const events = rows.filter((e) => e.r === "failed" || e.s >= 2 || e.b === "test");
+      const notable = rows.filter((e) => e.r === "failed" || (e.r === "ok" && e.s >= 2));
       const known = rows.filter((e) => e.r !== "na");
       const ok = known.filter((e) => e.r === "ok");
       const dur = ok.filter((e) => e.s === 1 && e.d !== undefined).map((e) => e.d);
-      return { points: [...rows].reverse().map((e) => [e.t, e.m, e.r, e.s, e.b]), events: events.slice(0, 300), events_total: events.length, calls: rows.slice(0, 300), calls_total: rows.length,
+      return { points: [...rows].reverse().map((e) => [e.t, e.m, e.r, e.s, e.b]), notable_total: notable.length, calls: rows.slice(0, 300), calls_total: rows.length,
         summary: { total: known.length, ok: ok.length, failed: known.filter((e) => e.r === "failed").length, later: ok.filter((e) => e.s >= 2).length, stage1_mean: dur.length ? Math.round(dur.reduce((a, b) => a + b, 0) / dur.length) : null }, status: window.__dlStatus(service), hours };
     };
     window.__healthchecks = params.get("hc") === "sample" ? sample : params.get("hc") === "one" ? [sample[0]] : params.get("hc") === "full" ? [...sample, ...extra] : [];
@@ -810,7 +810,8 @@
         const c = msg.config;
         const sec = (f) => f.value * { minutes: 60, hours: 3600, days: 86400 }[f.unit];
         if (sec(c.fail_after) < 60 || sec(c.fail_after) > 14 * 86400) throw err("invalid_delivery");
-        if (c.retry && c.retry.value > 0 && (sec(c.retry) < 60 || sec(c.retry) > 14 * 86400)) throw err("invalid_delivery");
+        if (!c.repeat || typeof c.repeat.enabled !== "boolean" || !Number.isInteger(c.repeat.count) || c.repeat.count < 1 || c.repeat.count > 20 || "retry" in c) throw err("invalid_delivery");
+        if (c.every && (sec(c.every) < 60 || sec(c.every) > 365 * 86400)) throw err("invalid_delivery");
         window.__dl.cfg[msg.service] = JSON.parse(JSON.stringify(c));
         if (!c.enabled) delete window.__dl.running[msg.service];
         return { config: c, status: window.__dlStatus(msg.service) };

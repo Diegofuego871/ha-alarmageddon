@@ -7,6 +7,33 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.104.0] - 2026-11-29
+
+### Added
+
+- **Reception check, new rhythms:** every minute, hourly and daily, plus "Custom interval" (1 minute to 365 days in minutes, hours or days, for example every 5 minutes). Weekday and time of day stay in place and are greyed out when they have no effect (no weekday with any interval, the time only with daily or days). A custom interval never catches up, never starts a second check while one is running, and the times that passed during a long check count as done.
+- **Arrows between the steps:** in the form the three steps are linked top to bottom ("No answer? Next:"), so the order is clear.
+- **History:** one list of all checks with the pill "Only notable" (failed or confirmed only by step 2 or 3) instead of the two tabs "Events" and "All checks", which almost always showed the same.
+
+### Changed
+
+- **"Try again if there is no answer":** instead of the free field "Repeat every" there is a switch (default on) and the number of repeats (1 to 20, default 3), alone in its own row. The interval is always automatic (every 15 minutes, earlier with a short limit). Settings with a free interval are taken over: 0 = never becomes "off", everything else "on" with 20 repeats.
+- **Message with image is silent, and the texts say so:** step 2 goes out without banner or sound and is removed again as soon as the phone has loaded the image, so it is normally never seen (decision of the user). The form, the explanation and the manual no longer call it "visible".
+- **Short explanation:** the text "What is the reception check?" is much shorter (purpose, steps, no answer, good to know).
+- **Icon before the switch:** in the form every row begins with the icon tile, then the switch, then the text, as everywhere else.
+- **Message on the phone:** the sender is "Alarmageddon" (subtitle), the group name no longer appears (it stood twice and told the recipient nothing), and the text says why the message comes: at regular intervals so that Alarmageddon can check that the phone is still reachable, with the request to tap "I received it". The icon at the left of the message is always the one of the Companion App, the app sets it.
+- **A test looks like any other check:** no own colour, no "Test" mark and no column "Trigger" in the history, so the grid shows which step (1, 2 or 3) was tested. The colours of the steps differ more (green, blue, orange, red).
+- **Form:** all fields are two exactly equally wide halves (input left, selection right); the rhythm stands alone in the first line, below it weekday and time side by side.
+
+### Removed
+
+- **"Every 6 months" and "Yearly"** are gone from the rhythm (decision of the user). A saved setting with one of them checks every 3 months from now on, never less often.
+
+### Fixed
+
+- The switch in the form was labelled "Switch device" (a text key was defined twice); it now says "Monitor whether messages reach these devices".
+- With the check off, the card showed two lines under the switch; now only the border.
+
 ## [1.103.0] - 2026-11-29
 
 ### Added
@@ -2664,6 +2691,7 @@ First pre-release: the alarm core with Apple HomeKit support. The graphical setu
 - **Restart:** state, delays and alarm continue after a restart or when the options change. An entry delay that ran out during the restart becomes an alarm. A sensor that comes back from "unavailable" as open does not trigger.
 - **Languages:** English and German.
 
+[1.104.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.104.0
 [1.103.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.103.0
 [1.102.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.102.0
 [1.101.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.101.0

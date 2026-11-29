@@ -8,7 +8,7 @@ from zoneinfo import ZoneInfo
 import pytest
 
 from custom_components.alarmageddon.const import DELIVERY_DEFAULT, DELIVERY_FAIL_MAX, DELIVERY_MAX_LATE
-from custom_components.alarmageddon.delivery_schedule import default_delivery_config, due_slot, fail_after_seconds, next_run, retry_interval, slots, valid_delivery_config
+from custom_components.alarmageddon.delivery_schedule import default_delivery_config, due_slot, fail_after_seconds, next_run, repeat_count, retry_interval, slots, valid_delivery_config
 
 TZ = ZoneInfo("Europe/Zurich")
 UTC = timezone.utc
@@ -23,7 +23,7 @@ def local(y, m, d, h=10, mi=0):
 
 
 def test_the_default_is_off_monthly_on_sunday_at_ten() -> None:
-    assert valid_delivery_config(None) == DELIVERY_DEFAULT == {"enabled": False, "rhythm": "monthly", "weekday": 6, "time": "10:00", "stages": [1, 2, 3], "fail_after": {"value": 3, "unit": "hours"}, "retry": None}
+    assert valid_delivery_config(None) == DELIVERY_DEFAULT == {"enabled": False, "rhythm": "monthly", "weekday": 6, "time": "10:00", "stages": [1, 2, 3], "fail_after": {"value": 3, "unit": "hours"}, "repeat": {"enabled": True, "count": 3}, "every": {"value": 1, "unit": "days"}}
     first, second = default_delivery_config(), default_delivery_config()
     first["stages"].append(9)
     first["fail_after"]["value"] = 99
@@ -46,7 +46,7 @@ def test_garbage_falls_back_to_the_default_and_never_raises(value) -> None:
 
 def test_a_valid_setting_is_kept() -> None:
     assert valid_delivery_config({"enabled": True, "rhythm": "weekly", "weekday": 2, "time": "07:45", "stages": [3, 2, 2], "fail_after": {"value": 90, "unit": "minutes"}, "extra": 1}) == {
-        "enabled": True, "rhythm": "weekly", "weekday": 2, "time": "07:45", "stages": [2, 3], "fail_after": {"value": 90, "unit": "minutes"}, "retry": None}
+        "enabled": True, "rhythm": "weekly", "weekday": 2, "time": "07:45", "stages": [2, 3], "fail_after": {"value": 90, "unit": "minutes"}, "repeat": {"enabled": True, "count": 3}, "every": {"value": 1, "unit": "days"}}
 
 
 def test_weekly_is_every_week_on_the_chosen_weekday() -> None:
@@ -65,8 +65,6 @@ def test_the_month_steps_start_in_january() -> None:
     assert [s.month for s in quarterly] == [4, 7, 10]  # der erste Sonntag im Januar 2026 ist der 4. und liegt vor dem Anfang des Zeitraums
     quarterly = slots(cfg(rhythm="quarterly"), local(2025, 12, 31), local(2026, 12, 31), TZ)
     assert [s.month for s in quarterly] == [1, 4, 7, 10]
-    assert [s.month for s in slots(cfg(rhythm="halfyear"), local(2025, 12, 31), local(2026, 12, 31), TZ)] == [1, 7]
-    assert [s.month for s in slots(cfg(rhythm="yearly"), local(2025, 12, 31), local(2027, 12, 31), TZ)] == [1, 1]
 
 
 def test_the_time_is_local_time_across_the_change_of_the_clocks() -> None:
@@ -154,32 +152,87 @@ def test_a_limit_outside_the_range_or_of_the_wrong_shape_falls_back_to_the_defau
     assert valid_delivery_config({"fail_after": fail_after})["fail_after"] == {"value": 3, "unit": "hours"}
 
 
-@pytest.mark.parametrize(
-    "retry, seconds",
-    [
-        ({"value": 1, "unit": "minutes"}, 60),
-        ({"value": 45, "unit": "minutes"}, 2700),
-        ({"value": 6, "unit": "hours"}, 21600),
-        ({"value": 2, "unit": "days"}, 172800),
-        ({"value": 14, "unit": "days"}, 14 * 86400),
-        ({"value": 0, "unit": "minutes"}, None),  # 0 = nie wiederholen
-        ({"value": 0, "unit": "days"}, None),
-    ],
-)
-def test_the_user_sets_the_repeat_interval_freely_and_zero_means_never(retry, seconds) -> None:
-    cfg = valid_delivery_config({"retry": retry})
-    assert cfg["retry"] == retry and retry_interval(cfg) == seconds
+def test_the_repeat_interval_is_always_automatic_and_the_switch_turns_it_off() -> None:
+    on = valid_delivery_config({"repeat": {"enabled": True, "count": 5}})
+    off = valid_delivery_config({"repeat": {"enabled": False, "count": 5}})
+    assert on["repeat"] == {"enabled": True, "count": 5} and retry_interval(on) == 900 and repeat_count(on) == 5
+    assert off["repeat"] == {"enabled": False, "count": 5} and retry_interval(off) is None  # Schalter aus: keine Wiederholung
+
+
+@pytest.mark.parametrize("count", [1, 3, 20])
+def test_the_number_of_repeats_is_one_to_twenty(count) -> None:
+    assert valid_delivery_config({"repeat": {"enabled": True, "count": count}})["repeat"]["count"] == count
+
+
+@pytest.mark.parametrize("repeat", [{"enabled": True, "count": 0}, {"enabled": True, "count": 21}, {"enabled": True, "count": -1}, {"enabled": True, "count": 1.5}, {"enabled": True, "count": True}, {"enabled": True, "count": "3"}, {"enabled": "yes", "count": 3}, {"enabled": 1}, "x", 5, []])
+def test_a_wrong_repeat_setting_falls_back_to_the_default_and_never_raises(repeat) -> None:
+    cfg = valid_delivery_config({"repeat": repeat})
+    assert cfg["repeat"]["count"] in (3,) or isinstance(repeat, dict)
+    assert isinstance(cfg["repeat"]["enabled"], bool) and 1 <= cfg["repeat"]["count"] <= 20
+    if not isinstance(repeat, dict):
+        assert cfg["repeat"] == {"enabled": True, "count": 3}
+    if isinstance(repeat, dict) and repeat.get("enabled") == "yes":
+        assert cfg["repeat"]["enabled"] is True  # nie ein Text als Schalter
+
+
+def test_the_older_form_with_a_free_interval_is_taken_over_without_a_change_of_behaviour() -> None:
+    """Bis 1.103.0 gab es einen freien Abstand (0 = nie, sonst ohne Obergrenze): 0 schaltet aus, alles andere ein mit der grössten Anzahl; der Abstand ist jetzt automatisch."""
+    assert valid_delivery_config({"retry": None})["repeat"] == {"enabled": True, "count": 20}
+    assert valid_delivery_config({"retry": {"value": 0, "unit": "minutes"}})["repeat"] == {"enabled": False, "count": 20}
+    assert valid_delivery_config({"retry": {"value": 20, "unit": "minutes"}})["repeat"] == {"enabled": True, "count": 20}
+    assert "retry" not in valid_delivery_config({"retry": None})
+    assert valid_delivery_config({"retry": None, "repeat": {"enabled": False, "count": 2}})["repeat"] == {"enabled": False, "count": 2}  # die neue Form gilt vor der alten
+
+
+# ----- Eigener Abstand (1.104.0, Wunsch des Nutzers 2026-11-29: "einmal in der Minute prüfen") -----
+
+
+def test_an_interval_of_one_minute_gives_a_slot_every_minute() -> None:
+    found = slots(cfg(rhythm="interval", every={"value": 1, "unit": "minutes"}), local(2026, 11, 29, 10, 0), local(2026, 11, 29, 10, 5), TZ)
+    assert [s.strftime("%H:%M") for s in found] == ["10:01", "10:02", "10:03", "10:04", "10:05"]
+
+
+def test_an_interval_in_hours_falls_on_multiples_of_the_interval_and_never_depends_on_the_start() -> None:
+    config = cfg(rhythm="interval", every={"value": 6, "unit": "hours"})
+    first = slots(config, local(2026, 11, 29, 0, 0), local(2026, 11, 30, 0, 0), TZ)
+    second = slots(config, local(2026, 11, 29, 7, 13), local(2026, 11, 30, 0, 0), TZ)
+    assert [s.astimezone(UTC).hour % 6 for s in first] == [0] * len(first) and len(first) == 4
+    assert second == first[-2:] and len(second) == 2  # derselbe Takt, egal wann man einschaltet
+
+
+def test_an_interval_in_days_runs_at_the_chosen_time_on_every_nth_day() -> None:
+    found = slots(cfg(rhythm="interval", every={"value": 3, "unit": "days"}, time="07:30"), local(2026, 11, 1), local(2026, 11, 30, 23), TZ)
+    assert all(s.hour == 7 and s.minute == 30 for s in found)
+    assert [(b.date() - a.date()).days for a, b in zip(found, found[1:])] == [3] * (len(found) - 1) and len(found) >= 9
+
+
+def test_next_run_of_an_interval_is_the_next_multiple() -> None:
+    assert next_run(cfg(rhythm="interval", every={"value": 10, "unit": "minutes"}), local(2026, 11, 29, 10, 3), TZ) == local(2026, 11, 29, 10, 10)
 
 
 @pytest.mark.parametrize(
-    "retry", [{"value": -1, "unit": "minutes"}, {"value": 30, "unit": "seconds"}, {"value": 15, "unit": "days"}, {"value": 1.5, "unit": "hours"}, {"value": True, "unit": "hours"},
-              {"unit": "hours"}, {"value": 5}, "5m", 5, [], {"value": 0}],
+    "every",
+    [{"value": 0, "unit": "minutes"}, {"value": -5, "unit": "minutes"}, {"value": 30, "unit": "seconds"}, {"value": 366, "unit": "days"}, {"value": 1.5, "unit": "hours"}, {"value": True, "unit": "hours"}, {"value": 1}, "x", None, []],
 )
-def test_a_wrong_repeat_interval_falls_back_to_automatic(retry) -> None:
-    cfg = valid_delivery_config({"retry": retry})
-    assert cfg["retry"] is None and retry_interval(cfg) == 900
+def test_a_wrong_interval_falls_back_to_the_default_and_never_raises(every) -> None:
+    assert valid_delivery_config({"rhythm": "interval", "every": every})["every"] == DELIVERY_DEFAULT["every"]
 
 
-def test_a_repeat_interval_longer_than_the_limit_is_allowed_and_simply_never_comes() -> None:
-    cfg = valid_delivery_config({"fail_after": {"value": 1, "unit": "hours"}, "retry": {"value": 1, "unit": "days"}})
-    assert retry_interval(cfg) == 86400 > fail_after_seconds(cfg)  # der Ablauf wartet dann nur bis zum Ende der Frist
+@pytest.mark.parametrize("every", [{"value": 1, "unit": "minutes"}, {"value": 90, "unit": "minutes"}, {"value": 365, "unit": "days"}, {"value": 8760, "unit": "hours"}])
+def test_an_interval_from_one_minute_to_365_days_is_kept(every) -> None:
+    assert valid_delivery_config({"rhythm": "interval", "every": every})["every"] == every
+
+
+def test_an_interval_never_catches_up_a_missed_slot_and_never_runs_twice_for_one_slot() -> None:
+    config = cfg(rhythm="interval", every={"value": 1, "unit": "minutes"})
+    start = datetime(2026, 11, 29, 9, 0, tzinfo=UTC)
+    now = start + timedelta(hours=2, seconds=10)
+    first = due_slot(config, {"armed_from": start.isoformat()}, now, TZ)
+    assert first is not None and now - first <= timedelta(minutes=1) + timedelta(seconds=10)  # höchstens die letzte Minute, nie zwei Stunden Rückstand
+    assert due_slot(config, {"armed_from": start.isoformat(), "done_slot": first.isoformat()}, now, TZ) is None
+
+
+@pytest.mark.parametrize("old", ["halfyear", "yearly"])
+def test_the_removed_rhythms_become_every_three_months_and_never_less_often(old) -> None:
+    """Bis 1.103.0 gab es "alle 6 Monate" und "jährlich" (Wunsch des Nutzers 2026-11-29: weg). Eine gespeicherte Einstellung prüft danach alle 3 Monate: nie seltener."""
+    assert valid_delivery_config({"rhythm": old})["rhythm"] == "quarterly"

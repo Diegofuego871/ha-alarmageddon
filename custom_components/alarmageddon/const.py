@@ -110,7 +110,7 @@ CODE_LOCKOUT_STEPS: Final = (CODE_LOCKOUT_SECONDS, 120, 240, 480, 900)
 MANUFACTURER: Final = "Alarmageddon"
 
 # Panel (eingebautes iframe-Panel, siehe LEARNINGS)
-PANEL_VERSION: Final = 348  # Cache-Buster: bei jeder Änderung unter panel/ erhöhen
+PANEL_VERSION: Final = 350  # Cache-Buster: bei jeder Änderung unter panel/ erhöhen
 PANEL_URL_PATH: Final = "alarmageddon"
 PANEL_STATIC_URL_PATH: Final = "/alarmageddon_panel"
 PANEL_DIR: Final = "panel"
@@ -547,17 +547,19 @@ MONITOR_NUMERIC_DOMAINS: Final = ("sensor", "number", "input_number")
 
 # Empfangsprüfung (seit 1.102.0, Mockup `empfangspruefung-v1`, Entscheide des Nutzers 2026-11-29): je Empfängergruppe prüfen, ob eine Meldung bei jedem Mitglied
 # ankommt. Dreistufig (1 stiller Befehl, 2 Bild-Abruf, 3 Push-Aktion), nur nach Zyklus, Standard aus, Standard monatlich am Sonntag.
-DELIVERY_RHYTHMS: Final = ("weekly", "monthly", "quarterly", "halfyear", "yearly")  # Reihenfolge wie im Panel
+DELIVERY_RHYTHMS: Final = ("interval", "weekly", "monthly", "quarterly")  # Reihenfolge wie im Panel; "interval" = eigener Abstand (Minuten, Stunden, Tage; Wunsch des Nutzers 2026-11-29)
 DELIVERY_STAGES: Final = (1, 2, 3)  # 1 stiller Befehl, 2 Bild-Abruf, 3 Push-Aktion; je Gruppe einzeln wählbar, mindestens eine
 DELIVERY_FAIL_UNITS: Final = {"minutes": 60, "hours": 3600, "days": 86400}  # Einheiten der Frist, Sekunden je Einheit
 DELIVERY_FAIL_MIN: Final = 60  # kürzeste Frist: 1 Minute
 DELIVERY_FAIL_MAX: Final = 14 * 86400  # längste Frist: 14 Tage
 # Frist, bis ein Gerät als ausgefallen gilt (Entscheid des Nutzers 2026-11-29): sie beginnt, wenn alle gewählten Stufen ohne Antwort blieben; erst danach ein Befund
-DELIVERY_DEFAULT: Final = {"enabled": False, "rhythm": "monthly", "weekday": 6, "time": "10:00", "stages": [1, 2, 3], "fail_after": {"value": 3, "unit": "hours"}, "retry": None}  # Wochentag 0 = Montag, 6 = Sonntag; retry None = automatisch
-DELIVERY_MONTH_STEP: Final = {"monthly": 1, "quarterly": 3, "halfyear": 6, "yearly": 12}  # Monate zwischen zwei Prüfungen, ab Januar
+DELIVERY_DEFAULT: Final = {"enabled": False, "rhythm": "monthly", "weekday": 6, "time": "10:00", "stages": [1, 2, 3], "fail_after": {"value": 3, "unit": "hours"}, "repeat": {"enabled": True, "count": 3}, "every": {"value": 1, "unit": "days"}}  # every: nur bei Rhythmus "interval"; Wochentag 0 = Montag, 6 = Sonntag; repeat: erneut versuchen, höchstens `count` Mal
+DELIVERY_EVERY_MIN: Final = 60  # eigener Abstand: mindestens 1 Minute ...
+DELIVERY_EVERY_MAX: Final = 365 * 86400  # ... höchstens 365 Tage
+DELIVERY_MONTH_STEP: Final = {"monthly": 1, "quarterly": 3}  # Monate zwischen zwei Prüfungen, ab Januar; "alle 6 Monate" und "jährlich" gibt es seit 1.104.0 nicht mehr (Wunsch des Nutzers 2026-11-29)
 DELIVERY_RETRY_EVERY: Final = 15 * 60  # automatisch: innerhalb der Frist werden die leisen Stufen alle 15 Minuten wiederholt (Entscheid des Nutzers 2026-11-29) ...
 DELIVERY_RETRY_MIN: Final = 30  # ... bei einer Frist unter 30 Minuten früher (die Hälfte der Frist), nie öfter als alle 30 Sekunden
-DELIVERY_RETRY_CUSTOM_MIN: Final = 60  # eigener Abstand: mindestens 1 Minute; 0 = keine Wiederholung (Wunsch des Nutzers: beides frei einstellbar)
+DELIVERY_REPEAT_MAX: Final = 20  # Wiederholungen: 1 bis 20 (Wunsch des Nutzers 2026-11-29: Schalter und Anzahl statt freiem Abstand; der Abstand ist immer automatisch)
 DELIVERY_MAX_LATE: Final = 12 * 3600  # war Home Assistant zur Zeit aus, läuft die Prüfung noch bis so viele Sekunden danach; später wird sie übersprungen
 DELIVERY_STAGE_WAIT: Final = (60, 180, 1800)  # Sekunden, die Stufe 1, 2 und 3 auf eine Antwort warten (Vorschlag aus dem Mockup, in v1 nicht einstellbar)
 DELIVERY_MAX_GROUPS: Final = 40  # Gruppen mit eigenen Einstellungen der Prüfung

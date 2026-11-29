@@ -15,15 +15,17 @@ const RANGES = [3, 12, 24, 168, 720, 4320, 8760];
 const RANGE_LABEL = { 3: "svR3h", 12: "svR12h", 24: "svR1d", 168: "svR7d", 720: "svR30d", 4320: "svR6m", 8760: "svR1y" };
 const TABS = ["history", "time", "device"];
 const TAB_ICON = { history: "history", time: "timer", device: "cellphoneCheck" };
-const SORT_DEFAULT = { events: { key: "time", dir: "desc" }, calls: { key: "time", dir: "desc" } };
+const SORT_DEFAULT = { calls: { key: "time", dir: "desc" } };
 // Rang einer Zelle der Grafik: der schlechteste Ausgang eines Abschnitts gewinnt
-const RANK = { na: 0, test: 1, s1: 2, s2: 3, s3: 4, fail: 5 };
+const RANK = { na: 0, s1: 2, s2: 3, s3: 4, fail: 5 };
 const CACHE_MS = 30000;
 const HOUR = 3600000;
 const DAY = 24 * HOUR;
 export const short = (service) => String(service || "").replace(/^notify\./, "");
-// Art eines Ausgangs: nicht erreicht, nicht prüfbar, Test, sonst die Stufe, mit der es geklappt hat
-const kindOf = (result, stage, by) => (result === "failed" ? "fail" : result === "na" ? "na" : by === "test" ? "test" : `s${Math.min(3, Math.max(1, stage || 1))}`);
+// Art eines Ausgangs: nicht erreicht, nicht prüfbar, sonst die Stufe, mit der es geklappt hat. Ein Test sieht aus wie jede Prüfung (Wunsch des Nutzers 2026-11-29: man will in der Grafik sehen, welche Stufe getestet wurde)
+const kindOf = (result, stage) => (result === "failed" ? "fail" : result === "na" ? "na" : `s${Math.min(3, Math.max(1, stage || 1))}`);
+// Auffällig: nicht erreicht oder erst mit einer späteren Stufe (2 oder 3) bestätigt
+const notable = (e) => e.r === "failed" || (e.r === "ok" && e.s >= 2);
 
 export class DeliveryView extends SensorView {
   constructor(host) {
@@ -37,9 +39,10 @@ export class DeliveryView extends SensorView {
   }
 
   resetList() {
-    this.pane = "events";
-    this.lq = { events: "", calls: "" };
-    this.lsort = { events: { ...SORT_DEFAULT.events }, calls: { ...SORT_DEFAULT.calls } };
+    this.pane = "calls";
+    this.onlyNotable = false;
+    this.lq = { calls: "" };
+    this.lsort = { calls: { ...SORT_DEFAULT.calls } };
   }
 
   get dlg() {
@@ -204,10 +207,10 @@ export class DeliveryView extends SensorView {
     this.host._setHtml(dlg, `<div class="ag-sv ag-hl ag-dl" data-tab="${this.tab}" ${body.busy ? "data-busy" : ""}>
       <div class="ag-sv-fix">
         <div class="ag-sv-head"><span class="ag-oav ag-tint ag-tint-groups on">${ic("signal", 24)}</span>
-          <div class="ag-sv-ttl">${several ? `<button type="button" class="ag-hl-pick" data-sv="menu" aria-haspopup="listbox" aria-expanded="${this.menu}" title="${esc(t("dlSwitch"))}"><b>${esc(title)}</b>${ic("arrowDown", 18)}</button>` : `<span class="ag-hl-pick one"><b>${esc(title)}</b></span>`}<small>${esc(this.member ? `${g.name} · ${short(g.service)}` : sub)}</small></div>
+          <div class="ag-sv-ttl">${several ? `<button type="button" class="ag-hl-pick" data-sv="menu" aria-haspopup="listbox" aria-expanded="${this.menu}" title="${esc(t("dlSwitchDevice"))}"><b>${esc(title)}</b>${ic("arrowDown", 18)}</button>` : `<span class="ag-hl-pick one"><b>${esc(title)}</b></span>`}<small>${esc(this.member ? `${g.name} · ${short(g.service)}` : sub)}</small></div>
           <span class="ag-sv-pill ${state.cls}">${esc(state.text)}</span>
           <div class="ag-wf-btns ag-hcbtns ag-sv-ha ag-hl-acts">${play}${edit}</div>
-          ${several ? `<div class="ag-hl-menu" role="listbox" aria-label="${esc(t("dlSwitch"))}" ${this.menu ? "" : "hidden"}>${menu}</div>` : ""}</div>
+          ${several ? `<div class="ag-hl-menu" role="listbox" aria-label="${esc(t("dlSwitchDevice"))}" ${this.menu ? "" : "hidden"}>${menu}</div>` : ""}</div>
         <div class="ag-seg ag-sv-tiles n3" data-seg="sv-tabs" role="tablist">${tiles}</div>
         ${body.fix}
       </div>
@@ -238,11 +241,11 @@ export class DeliveryView extends SensorView {
       const times = (d.calls || []).filter((c) => c.r === "ok" && c.d !== undefined && c.d !== null).map((c) => c.d);
       kpis = [[this._fmtDur(s.stage1_mean), t("dlKpiMean")], [this._fmtDur(times.length ? Math.max(...times) : null), t("dlKpiLongest")], [String(s.ok ?? 0), t("dlKpiOk")], !this.narrow && [String(s.later ?? 0), t("dlKpiLater")]];
       chart = this._timeChart(d, W);
-      legend = this._legend([["ag-dl-i s1", t("dlLegS1")], ["ag-dl-i s2", t("dlLegS2")], ["ag-dl-i s3", t("dlLegS3")], ["ag-dl-i test", t("dlLegTest")]]);
+      legend = this._legend([["ag-dl-i s1", t("dlLegS1")], ["ag-dl-i s2", t("dlLegS2")], ["ag-dl-i s3", t("dlLegS3")]]);
     } else {
       kpis = [[s.total ? `${Math.round((s.ok / s.total) * 100)} %` : "–", t("dlKpiRate")], [String(s.total ?? 0), t("dlKpiChecks")], [String(s.later ?? 0), t("dlKpiLater")], !this.narrow && [String(s.failed ?? 0), t("dlKpiFailed")]];
       chart = this._raster(d, g, W);
-      legend = this._legend([["ag-dl-i s1", t("dlLegS1")], ["ag-dl-i s2", t("dlLegS2")], ["ag-dl-i s3", t("dlLegS3")], ["ag-dl-i fail", t("dlLegFailed")], ["ag-dl-i test", t("dlLegTest")], ["ag-dl-i none", t("dlLegNone")]]);
+      legend = this._legend([["ag-dl-i s1", t("dlLegS1")], ["ag-dl-i s2", t("dlLegS2")], ["ag-dl-i s3", t("dlLegS3")], ["ag-dl-i fail", t("dlLegFailed")], ["ag-dl-i none", t("dlLegNone")]]);
     }
     return { fix: `${seg}${this._kpis(kpis)}<div class="ag-sv-chart">${chart}${busy ? this._loader() : ""}</div>${legend}`, list: this._listArea(this._paneSpec(d)), busy };
   }
@@ -317,7 +320,7 @@ export class DeliveryView extends SensorView {
         const c = cell.get(`${m}|${i}`);
         const x = L + i * cw;
         const w = Math.max(1, cw - (cw > 6 ? 2 : 0.6));
-        const tip = `${short(m)} · ${this._edgeLabel(a, d.hours)}${c ? ` · ${t(c.kind === "fail" ? "dlRes_failed" : c.kind === "na" ? "dlRes_na" : c.kind === "test" ? "dlBy_test" : `dlLegS${c.kind.slice(1)}`)}` : ""}`;
+        const tip = `${short(m)} · ${this._edgeLabel(a, d.hours)}${c ? ` · ${t(c.kind === "fail" ? "dlRes_failed" : c.kind === "na" ? "dlRes_na" : `dlLegS${c.kind.slice(1)}`)}` : ""}`;
         s += `<rect class="ag-dl-c ${c ? c.kind : "none"}" x="${x.toFixed(1)}" y="${y}" width="${w.toFixed(1)}" height="${rowH}" rx="${cw > 6 ? 3 : 1}"><title>${esc(tip)}</title></rect>`;
       });
     });
@@ -357,7 +360,7 @@ export class DeliveryView extends SensorView {
   // ----- Liste: Ereignisse und alle Prüfungen -----
 
   _paneSpec(d) {
-    return this.pane === "calls" ? this._callsSpec(d) : this._eventsSpec(d);
+    return this._callsSpec(d);
   }
 
   _rows(list) {
@@ -365,52 +368,42 @@ export class DeliveryView extends SensorView {
       const tt = e.t * 1000;
       const what = this._eventText(e);
       const dur = this._fmtDur(e.d ?? null);
-      const by = this._t(`dlBy_${e.b}`);
       const dev = short(e.m);
-      const dotc = kindOf(e.r, e.s, e.b);
+      const dotc = kindOf(e.r, e.s);
       const dot = `<span class="ag-dl-dot ${dotc}"></span>`;
-      const tag = `<span class="ag-sv-tag">${esc(by)}</span>`;
       return {
         t: tt,
-        sort: { time: tt, device: dev, event: what, duration: e.d ?? Infinity, by },
-        hay: [dev, what, by, dur, this._dayLabel(new Date(tt)), this._clock(tt), this._clockSec(tt)],
-        wide: (when) => `<tr data-kind="${dotc}"><td>${esc(when)}</td><td>${esc(dev)}</td><td><span class="ag-sv-ev">${dot}${esc(what)}</span></td><td>${esc(dur)}</td><td>${tag}</td></tr>`,
-        narrow: (when) => `<tr data-kind="${dotc}"><td>${esc(when)}</td><td><span class="ag-sv-ev">${dot}<span>${esc(what)}<small>${esc(e.d === undefined || e.d === null ? dev : `${dev} · ${dur}`)}</small></span></span></td><td class="r">${tag}</td></tr>`,
+        sort: { time: tt, device: dev, event: what, duration: e.d ?? Infinity },
+        hay: [dev, what, dur, this._dayLabel(new Date(tt)), this._clock(tt), this._clockSec(tt)],
+        wide: (when) => `<tr data-kind="${dotc}"><td>${esc(when)}</td><td>${esc(dev)}</td><td><span class="ag-sv-ev">${dot}${esc(what)}</span></td><td>${esc(dur)}</td></tr>`,
+        narrow: (when) => `<tr data-kind="${dotc}"><td>${esc(when)}</td><td><span class="ag-sv-ev">${dot}<span>${esc(what)}<small>${esc(e.d === undefined || e.d === null ? dev : `${dev} · ${dur}`)}</small></span></span></td></tr>`,
       };
     });
   }
 
   _cols() {
     return {
-      cols: [["time", "dlColTime", "c1"], ["device", "dlColDevice", ""], ["event", "dlColEvent", ""], ["duration", "dlColDuration", "c5"], ["by", "dlColBy", "c6"]],
-      ncols: [["time", "dlColTime", ""], ["event", "dlColEvent", ""], ["by", "dlColBy", "r"]],
+      cols: [["time", "dlColTime", "c1"], ["device", "dlColDevice", ""], ["event", "dlColEvent", ""], ["duration", "dlColDuration", "c5"]],
+      ncols: [["time", "dlColTime", ""], ["event", "dlColEvent", ""]],
     };
   }
 
-  _eventsSpec(d) {
-    const total = Number.isInteger(d.events_total) ? d.events_total : (d.events || []).length;
-    const notes = [];
-    if ((d.events || []).length < total) notes.push(this._t("svListTruncated", { shown: d.events.length, total }));
-    return { rows: this._rows(d.events || []), total, notes, seconds: true, ...this._cols(), empty: `<div class="ag-sv-msg ag-t2">${esc(this._t("dlNone"))}</div>` };
-  }
-
   _callsSpec(d) {
-    const total = Number.isInteger(d.calls_total) ? d.calls_total : (d.calls || []).length;
+    const all = d.calls || [];
+    const total = Number.isInteger(d.calls_total) ? d.calls_total : all.length;
     const notes = [];
-    if ((d.calls || []).length < total) notes.push(this._t("svListTruncated", { shown: d.calls.length, total }));
-    return { rows: this._rows(d.calls || []), total, notes, seconds: true, ...this._cols(), empty: `<div class="ag-sv-msg ag-t2">${esc(this._t("dlNone"))}</div>` };
+    if (all.length < total) notes.push(this._t("svListTruncated", { shown: all.length, total }));
+    const shown = this.onlyNotable ? all.filter(notable) : all;
+    return { rows: this._rows(shown), total: this.onlyNotable ? shown.length : total, notes, seconds: true, ...this._cols(), empty: `<div class="ag-sv-msg ag-t2">${esc(this._t("dlNone"))}</div>` };
   }
 
+  // Eine Liste aller Prüfungen (Wunsch des Nutzers 2026-11-29, ersetzt die Reiter "Ereignisse" und "Alle Prüfungen", die fast immer dasselbe zeigten);
+  // die Pille "Nur Auffälliges" blendet normale Prüfungen aus, die mit dem stillen Befehl geklappt haben
   _listArea(spec) {
-    const d = this.data;
-    const pane = this.pane;
-    const events = pane === "events" ? spec : this._eventsSpec(d);
-    const calls = pane === "calls" ? spec : this._callsSpec(d);
-    const btn = (key, label, icon, n) => `<button role="tab" data-sv="pane" data-pane="${key}" class="${pane === key ? "on" : ""}" aria-selected="${pane === key}">${ic(icon, 20)}<span>${esc(this._t(label))}<span class="ag-sv-n">${n}</span></span></button>`;
     const note = (n) => `<p class="ag-sv-note">${esc(n)}</p>`;
-    const search = searchField("data-sv", "lq", this.lq[pane], this._t(pane === "calls" ? "dlSearch" : "dlSearchEvents"), this._t("clearSearch"));
-    return `<div class="ag-sv-lbar"><div class="ag-seg small ag-sv-panes" role="tablist" data-seg="sv-panes">${btn("events", "dlPaneEvents", "alert", events.total)}${btn("calls", "dlPaneCalls", "history", calls.total)}</div>
-      ${search}</div><div class="ag-sv-rows">${this._rowsHtml(spec, true)}</div>${spec.notes.map(note).join("")}`;
+    const search = searchField("data-sv", "lq", this.lq.calls, this._t("dlSearch"), this._t("clearSearch"));
+    const pill = `<button type="button" class="ag-chip ${this.onlyNotable ? "on" : ""}" data-sv="notable" aria-pressed="${this.onlyNotable}">${ic("alert", 16)}<span>${esc(this._t("dlOnlyNotable"))}</span></button>`;
+    return `<div class="ag-sv-lbar"><div class="ag-sv-chips">${pill}<span class="ag-sv-n ag-t2">${spec.total}</span></div>${search}</div><div class="ag-sv-rows">${this._rowsHtml(spec, true)}</div>${spec.notes.map(note).join("")}`;
   }
 
   // ----- Gerät: nur zur Ansicht, Name und Dienst zum Kopieren (nie Adresse oder Schlüssel) -----
@@ -462,7 +455,10 @@ export class DeliveryView extends SensorView {
       const g = this.group();
       if (g) this.host.groups.openForm(g.id || "", g.id ? "" : g.service);
     } else if (act === "retry") this.load();
-    else if (["copy", "pane", "lsort", "lq-clear"].includes(act)) return super.onClick(el);
+    else if (act === "notable") {
+      this.onlyNotable = !this.onlyNotable;
+      this.render();
+    } else if (["copy", "lsort", "lq-clear"].includes(act)) return super.onClick(el);
     else return false;
     return true;
   }
