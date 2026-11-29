@@ -451,10 +451,10 @@ dialog.ag-dlg[open] > .ag-dlg-body { overflow: auto; min-height: 0; overscroll-b
 .ag-setlist > :has(+ .ag-rowsub) { border-bottom: 0; padding-bottom: 2px; }
 .ag-setrow.ag-rowsub { padding-left: calc(var(--ag-tile) + 64px); padding-top: 2px; }
 /* Kapitel unter Konfiguration › Anlage mit eigener Farbe (1.66.0, Wunsch des Nutzers 2026-11-19): nur das Symbol, in leichtem Pastell wie
-   die übrigen; ohne Inhalt bleibt es grau wie bisher. Der Selbsttest behält seine Farbe nach dem Ergebnis (.ag-st-av). */
+   die übrigen; ohne Inhalt bleibt es farbig (seit 1.99.0, nie grau neben einem farbigen Fenster). Der Selbsttest behält seine Farbe nach dem Ergebnis (.ag-st-av). */
 .ag-oav.ag-tint.on { background: color-mix(in srgb, var(--ag-tint) 15%, transparent); color: var(--ag-tint); }
 .ag-tint-routines { --ag-tint: #7e57c2; }
-.ag-tint-codes { --ag-tint: #00897b; }
+.ag-tint-codes { --ag-tint: #9c27b0; } /* Codes pro Person violett (Routinen bleiben blauviolett, jedes Symbol der Weiteren Funktionen hat seine eigene Farbe), überall gleich, auch ohne Codes (Wunsch des Nutzers 2026-11-29) */
 .ag-tint-sounds { --ag-tint: #3f51b5; }
 .ag-tint-health { --ag-tint: #d81b60; }
 .ag-tint-backup { --ag-tint: #8d6e63; }
@@ -467,7 +467,7 @@ dialog.ag-dlg[open] > .ag-dlg-body { overflow: auto; min-height: 0; overscroll-b
 .ag-tint-alarm { --ag-tint: var(--ag-seg-alarm); } /* Modi wie die Reiter der Aktionen (Wunsch des Nutzers 2026-11-28): Rot, Überwachung orange, ausgeschaltet grau */
 .ag-tint-monitor { --ag-tint: var(--ag-seg-monitor); }
 :host([dark]) .ag-tint-routines { --ag-tint: #b39ddb; }
-:host([dark]) .ag-tint-codes { --ag-tint: #4db6ac; }
+:host([dark]) .ag-tint-codes { --ag-tint: #ce93d8; }
 :host([dark]) .ag-tint-sounds { --ag-tint: #9fa8da; }
 :host([dark]) .ag-tint-health { --ag-tint: #f48fb1; }
 :host([dark]) .ag-tint-backup { --ag-tint: #bcaaa4; }
@@ -600,7 +600,6 @@ dialog.ag-sheetdlg > .ag-side-body:focus, .ag-sheet > .ag-side-body:focus { outl
 .ag-wf-btns { display: flex; gap: 10px; flex: none; }
 .ag-wf-btns .ag-iconbtn { width: 44px; height: 44px; border: 1px solid color-mix(in srgb, var(--ag-text2) 40%, transparent); background: var(--ag-card); color: var(--ag-text); }
 .ag-wf-btns .ag-iconbtn:hover { background: var(--ag-hover); }
-.ag-wf-btns .ag-iconbtn[data-wf="delete"] { color: var(--ag-error); }
 .ag-wf-btns .ag-iconbtn:disabled { opacity: .3; cursor: default; }
 /* Knöpfe, die eine Aktion auslösen (1.73.0, Wunsch des Nutzers 2026-11-20): "Lebenszeichen senden" leicht grün, "Fehler senden" leicht orange, "Alarm senden" leicht rötlich; Stift und Papierkorb
    bleiben neutral. Läuft der Test (ag-running), gilt der rote Stopp-Knopf. */
@@ -1826,6 +1825,8 @@ h3.ag-ttl > span:last-child { min-width: 0; overflow-wrap: anywhere; }
 .ag-st-about p { margin: 8px 0 0; }
 /* Backup: "Was ist im Backup?" über der Karte, sonst wie beim Selbsttest */
 .ag-bk-about { margin: 14px 0 4px; }
+.ag-bk-sub { display: block; margin: 10px 0 4px; font-weight: 600; } /* Zwischentitel in "Was ist im Alarmageddon-Backup?" */
+.ag-bk-sub:first-child { margin-top: 0; }
 .ag-hc-about { margin-top: 14px; }
 .ag-hc-about .ag-hc-exh { margin: 10px 0 4px; font-weight: 500; }
 .ag-hc-about a { color: var(--ag-primary); }

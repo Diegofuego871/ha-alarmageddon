@@ -9,7 +9,7 @@ const V = new URL(import.meta.url).search;
 // erschien erst nach einem Dutzend Anfragen hintereinander. panel.html meldet die Dateien zusätzlich vorab an (modulepreload).
 const [
   { pickLang, translate }, { CSS },
-  { ic, esc, MODE_ICON, MODE_KEY, ARMED, DC, GONE, POLL_MS, SOFT_MS, WS_TIMEOUT_MS, errText, isConnectionError, LOW_BATTERY, copyBtn, copyValue, chapter, iconTitle, accentColor, accentGrid },
+  { ic, esc, MODE_ICON, MODE_KEY, ARMED, DC, GONE, POLL_MS, SOFT_MS, WS_TIMEOUT_MS, errText, isConnectionError, LOW_BATTERY, copyBtn, copyValue, chapter, iconTitle, dangerTitle, bkAboutBody, accentColor, accentGrid },
   { ListUi }, { SensorsUi }, { SystemUi }, { ActionsUi }, { NotifyUi }, { LogUi }, { SensorView }, { loaderHtml, loaderStart }, { filePicked }, { SelfTestUi }, { HealthCheckUi }, { HealthLogView }, { WizardUi },
 ] = await Promise.all(["strings", "styles", "common", "list", "sensors", "system", "actions", "notify", "log", "sensorview", "loader", "customsounds", "selftest", "healthcheck", "healthlog", "wizard"].map((name) => import(`./${name}.js${V}`)));
 /** Nach so langer Abwesenheit startet das Panel wieder auf der Übersicht (Merkzettel für Reiter und Unterreiter) */
@@ -1434,7 +1434,7 @@ class AlarmageddonPanel extends HTMLElement {
     }
     const li = (key) => `<li>${esc(this._t(key))}</li>`;
     dlg.innerHTML = `<form class="ag-dlg-body" data-form="delete" data-entry="${esc(s.entry_id)}" data-name="${esc(s.title)}">
-      <h3 class="ag-ttl ag-ttl-danger"><span class="ag-oav ag-ttl-av ag-oav-danger" aria-hidden="true">${ic("trash", 24)}</span><span>${esc(this._t("delDialogTitle", { name: s.title }))}</span></h3>
+      ${dangerTitle("trash", this._t("delDialogTitle", { name: s.title }))}
       <div class="ag-delwarn">${esc(this._t("delIrreversible"))}</div>
       <div class="ag-delbox"><b>${esc(this._t("delGoes"))}</b><ul>${li("delGoes1")}${li("delGoes2")}${li("delGoes3")}${this._systems().length === 1 ? li("delGoes4") : ""}</ul>
         <b>${esc(this._t("delStays"))}</b><ul>${this._systems().length > 1 ? li("delStays1") : ""}${li("delStays2")}${li("delStays3")}${(Array.isArray(this._data?.healthchecks) ? this._data.healthchecks.length : 0) > 0 ? `<li>${esc(this._t("rsSChecks", { n: this._data.healthchecks.length }))}</li>` : ""}${(Array.isArray(this._data?.custom_sounds) ? this._data.custom_sounds.length : 0) > 0 ? `<li>${esc(this._t("rsSSounds", { n: this._data.custom_sounds.length }))}</li>` : ""}${li("delStays4")}</ul></div>
@@ -1454,8 +1454,7 @@ class AlarmageddonPanel extends HTMLElement {
   // "Was ist im Backup?" zum Aufklappen, im Fenster zum Zurücksetzen unter dem Schalter "Vorher ein Backup erstellen" (Wunsch des Nutzers 2026-11-28):
   // derselbe Text und dasselbe Element wie im Fenster "Backups anzeigen" (`systemUi._bkAbout`), hier ohne gemerkten Zustand (immer zu beim Öffnen)
   _bkAboutHtml() {
-    const lines = this._t("bkAboutText").split("\n").filter(Boolean).map((line) => `<li>${esc(line)}</li>`).join("");
-    return `<details class="ag-st-about ag-bk-about ag-rs-about"><summary>${ic("info", 16)}<span>${esc(this._t("bkAbout"))}</span></summary><ul class="ag-st-ul">${lines}</ul></details>`;
+    return `<details class="ag-st-about ag-bk-about ag-rs-about"><summary>${ic("info", 16)}<span>${esc(this._t("bkAbout"))}</span></summary>${bkAboutBody(this._t("bkAboutText"))}</details>`;
   }
 
   _openReset() {
@@ -1468,7 +1467,7 @@ class AlarmageddonPanel extends HTMLElement {
     const dlg = this._root.getElementById("ag-reset");
     const li = (key) => `<li>${esc(this._t(key))}</li>`;
     dlg.innerHTML = `<form class="ag-dlg-body" data-form="reset" data-entry="${esc(s.entry_id)}" data-name="${esc(s.title)}">
-      <h3 class="ag-ttl ag-ttl-danger"><span class="ag-oav ag-ttl-av ag-oav-danger" aria-hidden="true">${ic("restore", 24)}</span><span>${esc(this._t("rsDialogTitle", { name: s.title }))}</span></h3>
+      ${dangerTitle("restore", this._t("rsDialogTitle", { name: s.title }))}
       <div class="ag-resetplan"></div>
       <label class="ag-orow ag-rename-ids"><div class="ag-otx"><b>${esc(this._t("rsBackup"))}</b><small>${esc(this._t("rsBackupHint"))}</small></div>
         <button type="button" class="ag-toggle on" data-act="reset-backup" role="switch" aria-checked="true" aria-label="${esc(this._t("rsBackup"))}"></button></label>
@@ -1529,7 +1528,7 @@ class AlarmageddonPanel extends HTMLElement {
     submit.disabled = true;
     const t = (k, v) => this._t(k, v);
     const sure = [t("rsSureText", { name: form.dataset.name }), t(backup ? "rsSureBackup" : "rsSureNoBackup"), on("reset-log") ? t("rsSureLog") : "", this._systems().length === 1 && on("reset-shared") ? t("rsSureShared") : ""].filter(Boolean).join(" ");
-    const ok = await this._confirm(t("rsSureTitle", { name: form.dataset.name }), sure, t("rsConfirm"), true);
+    const ok = await this._confirm(t("rsSureTitle", { name: form.dataset.name }), sure, t("rsConfirm"), true, "restore");
     submit.disabled = false;
     if (!ok) return;
     const time = new Date().toLocaleString(this._lang || "en", { dateStyle: "medium", timeStyle: "short" });
@@ -1591,7 +1590,7 @@ class AlarmageddonPanel extends HTMLElement {
   _openAdd() {
     const dlg = this._root.getElementById("ag-add");
     dlg.innerHTML = `<form class="ag-dlg-body" data-form="add">
-      ${iconTitle("plus", "ag-tint ag-tint-name on", this._t("addTitle"))}
+      ${iconTitle("plus", "on", this._t("addTitle"))}
       <div class="ag-t2">${esc(this._t("addText"))}</div>
       ${chapter(this._t("addLabel"), `<input class="ag-input" id="ag-add-input" type="text" maxlength="60" required autocomplete="off" placeholder="${esc(this._t("addPlaceholder"))}" style="width:100%;box-sizing:border-box" aria-label="${esc(this._t("addLabel"))}">`)}
       <div class="ag-addprev" id="ag-addprev" aria-live="polite">${this._addPreviewHtml(null)}</div>
@@ -1767,7 +1766,7 @@ class AlarmageddonPanel extends HTMLElement {
     if (!this._dirty()) return action();
     this._pending = action;
     const dlg = this._root.getElementById("ag-discard");
-    dlg.innerHTML = `<div class="ag-dlg-body"><h3>${esc(this._t("discardTitle"))}</h3><div class="ag-t2">${esc(this._t("discardText"))}</div>
+    dlg.innerHTML = `<div class="ag-dlg-body">${iconTitle("alert", "ag-tint ag-tint-exit on", this._t("discardTitle"))}<div class="ag-t2">${esc(this._t("discardText"))}</div>
       <div class="ag-dlg-btns"><button class="ag-btn" data-act="discard">${esc(this._t("discard"))}</button><button class="ag-btn primary" data-act="keep">${esc(this._t("keepEditing"))}</button></div></div>`;
     dlg.showModal();
     dlg.querySelector('[data-act="keep"]').focus();
@@ -1893,10 +1892,10 @@ class AlarmageddonPanel extends HTMLElement {
   }
 
   // Einfache Rückfrage; löst mit true oder false auf
-  _confirm(title, text, okLabel, danger = false) {
+  _confirm(title, text, okLabel, danger = false, icon = "alert") {
     const dlg = this._root.getElementById("ag-confirm");
     return new Promise((resolve) => {
-      dlg.innerHTML = `<div class="ag-dlg-body"><h3>${esc(title)}</h3><div class="ag-t2">${esc(text)}</div>
+      dlg.innerHTML = `<div class="ag-dlg-body">${danger ? dangerTitle(icon, title) : iconTitle(icon, "ag-tint ag-tint-exit on", title)}<div class="ag-t2">${esc(text)}</div>
         <div class="ag-dlg-btns"><button class="ag-btn" data-c="no">${esc(this._t("cancel"))}</button><button class="ag-btn ${danger ? "danger" : "primary"}" data-c="yes">${esc(okLabel)}</button></div></div>`;
       let answer = false;
       dlg.onclick = (ev) => {
@@ -1988,7 +1987,7 @@ class AlarmageddonPanel extends HTMLElement {
     const dlg = this._root.getElementById("ag-code");
     const title = mode === "off" ? this._t("codeDisarm", { name: s.title }) : this._t("codeArm", { mode: this._t(MODE_KEY[mode]), name: s.title });
     dlg.innerHTML = `<form class="ag-dlg-body" data-form="code" data-entry="${esc(s.entry_id)}" data-mode="${mode}">
-      <h3>${esc(this._t("codeTitle"))}</h3><div class="ag-t2">${esc(title)}</div>
+      ${iconTitle("hand", "ag-tint ag-tint-codes on", this._t("codeTitle"))}<div class="ag-t2">${esc(title)}</div>
       <input class="ag-code" id="ag-code-input" type="password" inputmode="numeric" autocomplete="one-time-code" aria-label="${esc(this._t("codeLabel"))}" required>
       <div class="ag-dlg-err" aria-live="polite"></div>
       <div class="ag-dlg-btns"><button type="button" class="ag-btn" data-act="close-code">${esc(this._t("cancel"))}</button><button class="ag-btn primary" type="submit">${esc(this._t("ok"))}</button></div></form>`;

@@ -4,7 +4,7 @@
 // dem Optionsdialog auch hier. Einen Hauptcode gibt es seit 1.90.0 nicht mehr (Entscheid des Nutzers "Abschaffen"): nur noch Codes pro Person.
 
 const V = new URL(import.meta.url).search;
-const { ic, esc, MODE_KEY, MODE_ICON, errText, chapter, iconTitle, matchQuery, searchField, accentGrid, accentColor, accentPreview, ACC_PV, rowIcon, perModeIcon } = await import(`./common.js${V}`);
+const { ic, esc, MODE_KEY, MODE_ICON, errText, chapter, iconTitle, dangerTitle, bkAboutBody, matchQuery, searchField, accentGrid, accentColor, accentPreview, ACC_PV, rowIcon, perModeIcon } = await import(`./common.js${V}`);
 const { customList, uploadHtml, uploadError, uploadSound, usage, soundInfo, soundBadge } = await import(`./customsounds.js${V}`);
 const { RoutinesUi, normRoutines, canon } = await import(`./routines.js${V}`);
 
@@ -332,7 +332,7 @@ export class SystemUi {
     // Wie Routinen und eigene Töne (1.64.0, Wunsch des Nutzers): links "Code hinzufügen" (öffnet gleich das Formular), rechts "Codes anzeigen"
     // mit eigenem Symbol (Schlüssel)
     return chapter(t("sysCodes"), `<div class="ag-card ag-setlist ag-codes">
-      <div class="ag-setrow ag-rtsum ag-codesum"><span class="ag-oav ag-tint ag-tint-codes ${has ? "on" : ""}">${ic("hand", 20)}</span><div class="ag-settx"><b>${esc(summary)}</b>${sub ? `<small>${esc(sub)}</small>` : ""}</div>
+      <div class="ag-setrow ag-rtsum ag-codesum"><span class="ag-oav ag-tint ag-tint-codes on">${ic("hand", 20)}</span><div class="ag-settx"><b>${esc(summary)}</b>${sub ? `<small>${esc(sub)}</small>` : ""}</div>
         <div class="ag-btnrow"><button class="ag-btn" data-sys="code-add-page" ${n >= MAX_CODES ? "disabled" : ""}>${ic("plus", 18)}${esc(t("codeAdd"))}</button>
           <button class="ag-btn" data-sys="code-open">${ic("key", 18)}${esc(t("codesShow"))}</button></div></div>
       ${has ? this.codeSwitchesHtml(d) : ""}</div>`, t("sysCodesHint"));
@@ -446,7 +446,7 @@ export class SystemUi {
     const summary = n ? t(n === 1 ? "csSummaryOne" : "csSummary", { count: n }) : t("csNone");
     // Hochladen direkt von der Seite (1.58.0, Wunsch des Nutzers): nicht blau; öffnet das Fenster mit dem Formular
     const full = n >= (this.host._data?.custom_sound_limits?.max || 20);
-    return chapter(t("csTitle"), `<div class="ag-card ag-setlist ag-codes"><div class="ag-setrow ag-rtsum"><span class="ag-oav ag-tint ag-tint-sounds ${n ? "on" : ""}">${ic("speaker", 20)}</span>
+    return chapter(t("csTitle"), `<div class="ag-card ag-setlist ag-codes"><div class="ag-setrow ag-rtsum"><span class="ag-oav ag-tint ag-tint-sounds on">${ic("speaker", 20)}</span>
       <div class="ag-settx"><b>${esc(summary)}</b></div><div class="ag-btnrow"><button class="ag-btn" data-sys="cs-upload-page" ${full ? "disabled" : ""}>${ic("plus", 18)}${esc(t("csUpload"))}</button>
         <button class="ag-btn" data-sys="cs-open">${ic("speaker", 18)}${esc(t("csShow"))}</button></div></div></div>`, t("csHint"));
   }
@@ -623,7 +623,7 @@ export class SystemUi {
     // "Backups anzeigen"; der Hinweis steht über der Karte, darunter die automatischen Backups
     const has = Boolean(this.backups?.length);
     return chapter(this._t("bkTitle"), `<div class="ag-card ag-setlist ag-codes">
-      <div class="ag-setrow ag-rtsum ag-bklast"><span class="ag-oav ag-tint ag-tint-backup ${has ? "on" : ""}">${ic("archive", 20)}</span><div class="ag-settx ag-bklast-tx">${this._bkLastHtml()}</div>
+      <div class="ag-setrow ag-rtsum ag-bklast"><span class="ag-oav ag-tint ag-tint-backup on">${ic("archive", 20)}</span><div class="ag-settx ag-bklast-tx">${this._bkLastHtml()}</div>
         <div class="ag-btnrow"><button class="ag-btn" data-sys="bk-create">${ic("plus", 18)}${esc(this._t("bkSave"))}</button>
           <button class="ag-btn" data-sys="bk-open">${ic("archive", 18)}${esc(this._t("bkShow"))}</button></div></div>${autoRow}</div>`, this._t("bkHint"));
   }
@@ -631,7 +631,7 @@ export class SystemUi {
   // Was im Backup steht und was nicht (Wunsch des Nutzers 2026-11-19; seit 1.93.0 im Fenster "Backups anzeigen" unter der Liste, wie bei den HealthCheck-Diensten):
   // zum Aufklappen, offen bleibt es auch beim Neuzeichnen (bkAboutOpen, gesetzt beim Klick auf die Zeile)
   _bkAbout() {
-    return `<details class="ag-st-about ag-bk-about" ${this.bkAboutOpen ? "open" : ""}><summary data-sys="bk-about">${ic("info", 16)}<span>${esc(this._t("bkAbout"))}</span></summary><ul class="ag-st-ul">${this._t("bkAboutText").split("\n").filter(Boolean).map((line) => `<li>${esc(line)}</li>`).join("")}</ul></details>`;
+    return `<details class="ag-st-about ag-bk-about" ${this.bkAboutOpen ? "open" : ""}><summary data-sys="bk-about">${ic("info", 16)}<span>${esc(this._t("bkAbout"))}</span></summary>${bkAboutBody(this._t("bkAboutText"))}</details>`;
   }
 
   // "Letzte Sicherung: Datum, Name" (die Liste selbst steht im Popup)
@@ -778,7 +778,6 @@ export class SystemUi {
     if (tools) tools.hidden = !this.backups?.length;
     const last = this.host._view?.querySelector(".ag-bklast-tx");
     if (last) last.innerHTML = this._bkLastHtml();
-    this.host._view?.querySelector(".ag-bklast > .ag-oav")?.classList.toggle("on", Boolean(this.backups?.length));
     this.host._stickySync?.();
   }
 
@@ -856,7 +855,7 @@ export class SystemUi {
     if (!b) return;
     const lang = this.host._lang || "en";
     const dlg = this._codeDlg(false);
-    dlg.innerHTML = `<div class="ag-dlg-body"><h3>${esc(this._t("bkDeleteTitle"))}</h3><div class="ag-t2">${esc(b.created ? new Date(b.created).toLocaleString(lang, { dateStyle: "medium", timeStyle: "short" }) : "")}</div>
+    dlg.innerHTML = `<div class="ag-dlg-body">${dangerTitle("trash", this._t("bkDeleteTitle"))}<div class="ag-t2">${esc(b.created ? new Date(b.created).toLocaleString(lang, { dateStyle: "medium", timeStyle: "short" }) : "")}</div>
       <div class="ag-dlg-err" aria-live="polite"></div>
       <div class="ag-dlg-btns"><button class="ag-btn" data-sys="code-close">${esc(this._t("cancel"))}</button><button class="ag-btn primary" data-sys="bk-delete-go" data-id="${esc(id)}">${esc(this._t("bkDelete"))}</button></div></div>`;
     dlg.showModal();
@@ -1109,7 +1108,7 @@ export class SystemUi {
     const c = (this.system.codes || []).find((x) => x.id === id);
     if (!c) return;
     const dlg = this._codeDlg(false);
-    dlg.innerHTML = `<div class="ag-dlg-body"><h3>${esc(this._t("codeRemoveTitle"))}</h3><div class="ag-t2">${esc(this._t("codeRemoveText", { name: c.name }))}</div>
+    dlg.innerHTML = `<div class="ag-dlg-body">${dangerTitle("trash", this._t("codeRemoveTitle"))}<div class="ag-t2">${esc(this._t("codeRemoveText", { name: c.name }))}</div>
       <div class="ag-dlg-err" aria-live="polite"></div>
       <div class="ag-dlg-btns"><button class="ag-btn" data-sys="code-close">${esc(this._t("cancel"))}</button><button class="ag-btn danger" data-sys="code-remove" data-id="${esc(id)}">${ic("trash", 18)}${esc(this._t("remove"))}</button></div></div>`;
     dlg.showModal();

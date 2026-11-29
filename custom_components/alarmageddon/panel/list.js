@@ -2,7 +2,7 @@
 // Sortierung; zeigt Zustand, Batterie, Empfang, Firmware und mehr. Ansicht pro Browser gemerkt (localStorage).
 
 const V = new URL(import.meta.url).search;
-const { ic, esc, DC, GONE, TYPES, chapter } = await import(`./common.js${V}`);
+const { ic, esc, DC, GONE, TYPES, chapter, iconTitle } = await import(`./common.js${V}`);
 
 const COLUMNS = ["area", "systems", "state", "battery", "forecast", "signal", "firmware", "model", "integration", "changed"];
 // Ansicht je Gerätetyp (wie Device Panel): Desktop und Handy haben eigene Spalten (Liste), Angaben (Karten), Gruppierung und Sortierung.
@@ -448,7 +448,7 @@ export class ListUi {
         <button class="ag-iconbtn" data-list="mv" data-set="${set}" data-key="${k}" data-dir="-1" ${i === 0 ? "disabled" : ""} aria-label="${esc(this._t("stepUp"))}">${ic("arrowUp", 18)}</button>
         <button class="ag-iconbtn" data-list="mv" data-set="${set}" data-key="${k}" data-dir="1" ${i === all.length - 1 ? "disabled" : ""} aria-label="${esc(this._t("stepDown"))}">${ic("arrowDown", 18)}</button>
         <button class="ag-toggle ${on ? "on" : ""}" data-list="col" data-set="${set}" data-key="${k}" role="switch" aria-checked="${on}" aria-label="${esc(this._t(COL_LABEL[k]))}"></button></div>`).join("");
-    return `<div class="ag-dlg-body"><h3>${esc(this._t("viewTitle"))}</h3>
+    return `<div class="ag-dlg-body">${iconTitle("viewOptions", "on", this._t("viewTitle"))}
       <div class="ag-t2 ag-small">${esc(this._t(this.kind === "mobile" ? "viewForMobile" : "viewForDesktop"))}</div>
       ${chapter(this._t("viewLayout"), seg("layout", [["list", "layoutList", "groups"], ["cards", "layoutCards", "grid"]]))}
       ${chapter(this._t("viewGroup"), seg("group", [["area", "groupArea", "area"], ["type", "groupType", "sensor"], ["system", "groupSystem", "shield"], ["none", "groupNone", "minus"]]))}

@@ -3,7 +3,7 @@
 // Änderungen sind ein Entwurf mit "Abbrechen" und "Speichern" (Regel aus ha-device-panel).
 
 const V = new URL(import.meta.url).search;
-const { ic, esc, fmtDur, DC, MODE_KEY, MODE_ICON, OPTIONS, TYPES, DEFAULT_PRESETS, errText, sensorKind, sensorFilters, optionShown, perModeIcon, matchQuery, searchField } = await import(`./common.js${V}`);
+const { ic, esc, fmtDur, DC, MODE_KEY, MODE_ICON, OPTIONS, TYPES, DEFAULT_PRESETS, errText, sensorKind, sensorFilters, optionShown, perModeIcon, matchQuery, searchField, iconTitle } = await import(`./common.js${V}`);
 const { loaderHtml, loaderStart } = await import(`./loader.js${V}`);
 
 const ALL_MODES = ["home", "away", "night"];
@@ -736,7 +736,7 @@ export class SensorsUi {
 
   renderPick() {
     const dlg = this.host._root.getElementById("ag-pick");
-    this.host._setHtml(dlg, `<div class="ag-dlg-body"><h3>${esc(this._t("pickTitle"))}</h3><div class="ag-t2">${esc(this._t("pickHint"))}</div>
+    this.host._setHtml(dlg, `<div class="ag-dlg-body">${iconTitle("plus", "on", this._t("pickTitle"))}<div class="ag-t2">${esc(this._t("pickHint"))}</div>
       <label class="list-search" style="margin-top:12px">${ic("search", 18)}<input type="search" data-sen="pick-q" placeholder="${esc(this._t("search"))}" value="${esc(this.pick.q)}" aria-label="${esc(this._t("search"))}">
         <button class="ag-clear" data-sen="pick-clear" aria-label="${esc(this._t("clearSearch"))}" ${this.pick.q ? "" : "hidden"}>${ic("close", 16)}</button></label>
       <div class="ag-tools ag-pick-chips">${this._pickChips()}</div>
@@ -774,7 +774,7 @@ export class SensorsUi {
       <div class="ag-dlg-err" aria-live="polite"></div>`;
     if (wizard) return `<div class="ag-wz-presets"><div class="ag-t2">${esc(this._t("presetsText"))}</div>${table}
       <div class="ag-btnrow"><button class="ag-btn" data-sen="presets-restore">${ic("restore", 18)}${esc(this._t("presetsRestore"))}</button></div></div>`;
-    return `<div class="ag-dlg-body"><h3>${esc(this._t("presetsTitle"))}</h3><div class="ag-t2">${esc(this._t("presetsText"))}</div>
+    return `<div class="ag-dlg-body">${iconTitle("tune", "on", this._t("presetsTitle"))}<div class="ag-t2">${esc(this._t("presetsText"))}</div>
       ${table}
       <div class="ag-dlg-btns"><button class="ag-btn" data-sen="presets-restore" style="margin-right:auto">${esc(this._t("presetsRestore"))}</button>
         <button class="ag-btn" data-sen="presets-cancel">${esc(this._t("cancel"))}</button><button class="ag-btn primary" data-sen="presets-save">${esc(this._t("save"))}</button></div></div>`;

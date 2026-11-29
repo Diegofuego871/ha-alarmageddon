@@ -177,7 +177,7 @@ export class RoutinesUi {
     // gehört zum Entwurf der Seite: solange sie nicht gespeichert ist, steht ein dezenter orange Hinweis in der Zeile.
     const full = d.routines.length >= MAX_ROUTINES;
     const pending = this.unsaved().any ? `<small class="ag-unsaved">${esc(this._t("unsavedChanges"))}</small>` : "";
-    return chapter(this._t("rtTitle"), `<div class="ag-card ag-setlist ag-codes ag-rt"><div class="ag-setrow ag-rtsum"><span class="ag-oav ag-tint ag-tint-routines ${d.routines.length ? "on" : ""}">${ic("flash", 20)}</span>
+    return chapter(this._t("rtTitle"), `<div class="ag-card ag-setlist ag-codes ag-rt"><div class="ag-setrow ag-rtsum"><span class="ag-oav ag-tint ag-tint-routines on">${ic("flash", 20)}</span>
       <div class="ag-settx"><b>${esc(summary)}</b>${pending}</div><div class="ag-btnrow"><button class="ag-btn" data-sys="rt-add-page" ${full ? "disabled" : ""}>${ic("plus", 18)}${esc(this._t("rtAdd"))}</button>
         <button class="ag-btn" data-sys="rt-open">${ic("groups", 18)}${esc(this._t("rtShow"))}</button></div></div></div>`, this._t("rtHint"));
   }
@@ -614,7 +614,7 @@ export class RoutinesUi {
     const areas = [...new Set((this.ents?.list || []).map((e) => e.area).filter(Boolean))].sort((a, b) => a.localeCompare(b));
     const chips = FILTERS.map(([key, label]) => `<button class="ag-chip ${p.filter === key ? "on" : ""}" data-sys="rt-filter" data-value="${key}">${esc(this._t(label))}</button>`).join("");
     const areaSel = areas.length ? `<select class="ag-input ag-rtarea" data-sys="rt-area" aria-label="${esc(this._t("rtArea"))}"><option value="">${esc(this._t("rtAllAreas"))}</option>${areas.map((a) => `<option value="${esc(a)}" ${p.area === a ? "selected" : ""}>${esc(a)}</option>`).join("")}</select>` : "";
-    return `<div class="ag-dlg-body ag-rt-pick"><h3>${esc(this._t("rtPickTitle"))}</h3>
+    return `<div class="ag-dlg-body ag-rt-pick">${iconTitle("plus", RT_TINT, this._t("rtPickTitle"))}
       <div class="ag-t2">${esc(this._t("rtPickHint"))}</div>
       <label class="list-search" style="margin-top:12px">${ic("search", 18)}<input type="search" data-sys="rt-q" value="${esc(p.q)}" placeholder="${esc(this._t("rtSearch"))}" aria-label="${esc(this._t("rtSearch"))}" autocomplete="off">
         <button type="button" class="ag-clear" data-sys="rt-q-clear" aria-label="${esc(this._t("clearSearch"))}" ${p.q ? "" : "hidden"}>${ic("close", 16)}</button></label>

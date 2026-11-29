@@ -32,6 +32,21 @@ for (const lang of ["de", "en"]) {
       }
       await s.ev(`r.getElementById('${d.id}').close(); return 1`);
     }
+    // Rückfragen und kleine Fenster: Titel mit Symbolkachel (1.99.0, Meldung des Nutzers 2026-11-29), nicht schlichter Text
+    const TILES = [
+      { name: "Rückfrage (_confirm)", id: "ag-confirm", open: "r.host._confirm('Titel', 'Text', 'OK'); return 1", cls: "ag-tint-exit" },
+      { name: "Zweite Warnung (_confirm, rot)", id: "ag-confirm", open: "r.host._confirm('Titel', 'Text', 'OK', true, 'restore'); return 1", cls: "ag-oav-danger" },
+      { name: "Änderungen verwerfen", id: "ag-discard", open: "r.host._dirty = () => true; r.host._guard(() => 1); return 1", cls: "ag-tint-exit" },
+      { name: "Backup löschen", id: "ag-codes", open: "r.host.systemUi.backups = [{ id: 'b1', name: 'Test', created: new Date().toISOString() }]; r.host.systemUi.openDeleteBackup('b1'); return 1", cls: "ag-oav-danger" },
+      { name: "Code entfernen", id: "ag-codes", open: "r.host.systemUi.system = r.host.systemUi.system || {}; r.host.systemUi.system.codes = [{ id: 'c1', name: 'Test' }]; r.host.systemUi.openRemoveCode('c1'); return 1", cls: "ag-oav-danger" },
+      { name: "Code eingeben", id: "ag-code", open: "r.host._openCode(r.host._system(), 'off'); return 1", cls: "ag-tint-codes" },
+    ];
+    for (const d of TILES) {
+      await s.ev(d.open);
+      const t = await s.ev(`const d=r.getElementById('${d.id}'); const h=d.querySelector('h3.ag-ttl'); const av=h?.querySelector('.ag-ttl-av'); return { open: d.open, svg: !!av?.querySelector('svg'), tile: av ? Math.round(av.getBoundingClientRect().width) : 0, cls: !!av?.classList.contains('${d.cls}'), plain: !!d.querySelector('h3:not(.ag-ttl)') }`);
+      check(`${tag}: ${d.name}: Titel mit Symbolkachel (h3.ag-ttl, Klasse ${d.cls}), kein schlichter Titel`, t.open && t.svg && t.tile >= 34 && t.cls && !t.plain, JSON.stringify(t));
+      await s.ev(`const d=r.getElementById('${d.id}'); d.close(); return 1`);
+    }
     check(`${tag}: keine Fehler der Seite`, s.errors.length === 0, s.errors.join(" | "));
     await s.ctx.close();
   }

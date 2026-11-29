@@ -37,7 +37,7 @@ for (const lang of ["de", "en"]) {
 
     // ----- Kapitel -----
     const chap = await s.ev("const c=r.querySelector('.ag-health').closest('.ag-chap'); const sum=c.querySelector('.ag-hcsum'); return { title: c.querySelector('.ag-chap-t').textContent, sum: sum?.innerText || '', icon: !!sum?.querySelector('[data-hc=\"open\"] svg'), add: !!sum?.querySelector('[data-hc=\"add\"]:not([disabled])'), before: [...r.querySelectorAll('.ag-chap-t')].map((h) => h.textContent) }");
-    const bkIndex = chap.before.findIndex((x) => /Backup/.test(x));
+    const bkIndex = chap.before.findIndex((x) => /backup/i.test(x));
     check(`${tag}: Kapitel "${t.chapter}" vor dem Backup, Zeile "${t.none}" mit "${t.add}" und "${t.show}" (eigenes Symbol)`,
       chap.title === t.chapter && chap.sum.includes(t.none) && chap.sum.includes(t.add) && chap.sum.includes(t.show) && chap.icon && chap.add && chap.before.indexOf(t.chapter) < bkIndex, JSON.stringify(chap));
 

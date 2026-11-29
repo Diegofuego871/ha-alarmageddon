@@ -6,7 +6,7 @@
 // "Weiter" speichert den Schritt; der Server merkt sich den Schritt, damit es nach "Später" genau dort weitergeht.
 
 const V = new URL(import.meta.url).search;
-const { ic, esc, onceBtn, DC, DEFAULT_PRESETS, OPENINGS, MOTION, AIR, measureKind, MODE_KEY, MODE_ICON, errText, matchQuery, searchField, rowIcon } = await import(`./common.js${V}`);
+const { ic, esc, onceBtn, DC, DEFAULT_PRESETS, OPENINGS, MOTION, AIR, measureKind, MODE_KEY, MODE_ICON, errText, matchQuery, searchField, rowIcon, iconTitle } = await import(`./common.js${V}`);
 const { NOTIFY_ICON, NOTIFY_TONE } = await import(`./notify.js${V}`);
 const { celebrate, chipSvg, reducedMotion } = await import(`./celebrate.js${V}`);
 
@@ -752,7 +752,7 @@ export class WizardUi {
     const codes = s?.codes || [];
     const names = codes.map((c) => c.name).join(", ");
     const title = codes.length ? this._t("wzCodeSome", { names }) : this._t("wzCodePersonNone");
-    const card = `<div class="ag-card ag-setlist ag-codes"><div class="ag-setrow ag-rtsum ag-codesum"><span class="ag-oav ag-tint ag-tint-codes ${codes.length ? "on" : ""}">${ic("hand", 20)}</span>
+    const card = `<div class="ag-card ag-setlist ag-codes"><div class="ag-setrow ag-rtsum ag-codesum"><span class="ag-oav ag-tint ag-tint-codes on">${ic("hand", 20)}</span>
         <div class="ag-settx"><b>${esc(title)}</b></div>
         <div class="ag-btnrow"><button class="ag-btn ${this._hasCode(s) ? "" : "primary"}" data-wz="code-add">${ic("plus", 18)}${esc(this._t("codeAdd"))}</button></div></div></div>`;
     const switches = s?.has_code ? this._chap(this._t("wzCodeWhen"), `<div class="ag-card ag-setlist ag-codes">${h.systemUi.codeSwitchesHtml(h.systemUi.ensureDraft())}</div>`) : "";
@@ -787,7 +787,7 @@ export class WizardUi {
     const test = `<div class="ag-wz-testbtns">${this._groupTestBtn("alarm", "wzTestBtnAlarm", (d.alarm_targets || []).length)}${this._groupTestBtn("maintenance", "wzTestBtnMaint", (d.maintenance_targets || []).length)}</div>`;
     return `${this._chap(this._t("wzRecipients"), `<div class="ag-card ag-setlist">${group("alarm_targets", "ntAlarmTargets", "ntAlarmTargetsHint")}${group("maintenance_targets", "ntMaintTargets", "ntMaintTargetsHint")}</div>`, this._t("wzRecipientsHint"))}
       ${this._chap(this._t("wzKinds"), `<div class="ag-card ag-setlist ag-wz-kinds">${alarm}${KINDS.map(kind).join("")}</div><p class="ag-chap-h ag-wz-note">${esc(this._t("wzArmedNote"))}</p>`)}
-      <div class="ag-card ag-setlist"><div class="ag-setrow ag-wz-testrow">${rowIcon("cellphoneCheck")}<div class="ag-settx"><b>${esc(this._t("wzTestTitle"))}</b><small>${esc(this._t("wzTestHint"))}</small></div>${test}</div></div>`;
+      ${this._chap(this._t("wzTestChap"), `<div class="ag-card ag-setlist"><div class="ag-setrow ag-wz-testrow">${rowIcon("cellphoneCheck")}<div class="ag-settx"><b>${esc(this._t("wzTestTitle"))}</b><small>${esc(this._t("wzTestHint"))}</small></div>${test}</div></div>`)}`;
   }
 
   // Messwerte der Überwachung, die gewählt sind (Entwurf der Sensoren, sonst gespeichert)
@@ -904,7 +904,7 @@ export class WizardUi {
     const dlg = this._pickDlg();
     if (!p || !dlg) return;
     const ids = this._pickIds();
-    this.host._setHtml(dlg, `<div class="ag-dlg-body ag-wz-pick"><h3>${esc(this._t("wzMonPickTitle"))}</h3><div class="ag-t2">${esc(this._t("wzMonPickHint"))}</div>
+    this.host._setHtml(dlg, `<div class="ag-dlg-body ag-wz-pick">${iconTitle("plus", "ag-tint ag-tint-monitor on", this._t("wzMonPickTitle"))}<div class="ag-t2">${esc(this._t("wzMonPickHint"))}</div>
       <div class="ag-wz-tools">${searchField("data-wz", "mpick-q", p.q, this._t("search"), this._t("clearSearch"))}<div class="ag-wz-chips">${this._monChips(ids, p.f, "mpick-filter")}</div></div>
       <div class="ag-elist ag-wz-plist">${this._pickListHtml()}</div><div class="ag-dlg-err" aria-live="polite">${esc(p.error)}</div>
       <div class="ag-dlg-btns"><button class="ag-btn" data-wz="mpick-close">${esc(this._t("cancel"))}</button>
@@ -1048,9 +1048,9 @@ export class WizardUi {
     if (!dlg || !this.ask) return;
     const t = (k) => esc(this._t(k));
     dlg.innerHTML = this.ask.kind === "dirty"
-      ? `<div class="ag-dlg-body"><h3>${t("wzDirtyTitle")}</h3><div class="ag-t2">${t("wzDirtyText")}</div>
+      ? `<div class="ag-dlg-body">${iconTitle("alert", "ag-tint ag-tint-exit on", this._t("wzDirtyTitle"))}<div class="ag-t2">${t("wzDirtyText")}</div>
         <div class="ag-dlg-btns"><button class="ag-btn" data-wz="ask-close">${t("cancel")}</button><button class="ag-btn primary" data-wz="dirty-go">${t("wzDirtyGo")}</button></div></div>`
-      : `<div class="ag-dlg-body ag-wz-ask"><h3>${t("wzAskTitle")}</h3><div class="ag-t2">${t("wzAskText")}</div>
+      : `<div class="ag-dlg-body ag-wz-ask">${iconTitle("clock", "ag-tint ag-tint-wizard on", this._t("wzAskTitle"))}<div class="ag-t2">${t("wzAskText")}</div>
         <button class="ag-btn primary" data-wz="ask-later">${ic("clock", 18)}<span><b>${t("wzAskTomorrow")}</b><small>${t("wzAskTomorrowHint")}</small></span></button>
         <button class="ag-btn" data-wz="ask-hide">${ic("eyeOff", 18)}<span><b>${t("wzAskHide")}</b><small>${t("wzAskHideHint")}</small></span></button>
         <button class="ag-btn" data-wz="ask-close">${ic("undo", 18)}<span><b>${t("wzAskStay")}</b></span></button></div>`;

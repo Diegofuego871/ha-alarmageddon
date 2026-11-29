@@ -4,7 +4,7 @@
 // (workflow.py); Entwurf mit "Speichern". Schritte lassen sich am Griff ziehen und einzeln testen.
 
 const V = new URL(import.meta.url).search;
-const { ic, esc, fmtDur, MODE_ICON, MODE_KEY, errText, onceBtn, paintOnce, runOnce, copyBtn, copyValue, perModeIcon } = await import(`./common.js${V}`);
+const { ic, esc, fmtDur, MODE_ICON, MODE_KEY, errText, onceBtn, paintOnce, runOnce, copyBtn, copyValue, perModeIcon, iconTitle } = await import(`./common.js${V}`);
 const { MonitorUi } = await import(`./monitor.js${V}`);
 const { XferUi } = await import(`./xfer.js${V}`);
 const { suggest, applySuffix } = await import(`./healthcheck.js${V}`);
@@ -1175,7 +1175,7 @@ export class ActionsUi {
     // Ohne eingerichteten Dienst bleibt "HealthCheck melden" sichtbar, aber ausgegraut mit kurzem Hinweis (Wunsch des Nutzers, 1.83.0): so sieht man, dass es das gibt
     const noHc = !this._hcItems().length;
     const dlg = this._dlg();
-    this.host._setHtml(dlg, `<div class="ag-dlg-body"><h3>${esc(this._t("stepPick"))}</h3><div class="ag-kinds">${kinds.map((k) => (k.kind === "healthcheck" && noHc
+    this.host._setHtml(dlg, `<div class="ag-dlg-body">${iconTitle("plus", "on", this._t("stepPick"))}<div class="ag-kinds">${kinds.map((k) => (k.kind === "healthcheck" && noHc
       ? `<button class="ag-kind ag-kind-off" data-kind="healthcheck" disabled aria-disabled="true"><span class="ag-wf-icon k-${k.kind}">${ic(k.icon, 22)}</span><b>${esc(this._t(k.label))}</b><small>${esc(this._t(k.hint))}</small><em class="ag-kind-note">${esc(this._t("stepHealthcheckOff"))}</em></button>`
       : `<button class="ag-kind" data-wf="kind" data-kind="${k.kind}"><span class="ag-wf-icon k-${k.kind}">${ic(k.icon, 22)}</span><b>${esc(this._t(k.label))}</b><small>${esc(this._t(k.hint))}</small></button>`)).join("")}</div>
       <div class="ag-dlg-btns"><button class="ag-btn" data-wf="close">${esc(this._t("cancel"))}</button></div></div>`);

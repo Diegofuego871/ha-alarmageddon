@@ -5,7 +5,7 @@
 // (monitor.check_monitors, schemas.MONITORS).
 
 const V = new URL(import.meta.url).search;
-const { ic, esc, fmtDur, MODE_KEY, MODE_ICON, chapter, errText, onceBtn, paintOnce, runOnce } = await import(`./common.js${V}`);
+const { ic, esc, fmtDur, MODE_KEY, MODE_ICON, chapter, iconTitle, errText, onceBtn, paintOnce, runOnce } = await import(`./common.js${V}`);
 const { loaderHtml, loaderStart } = await import(`./loader.js${V}`);
 
 const ALL_MODES = ["home", "away", "night"];
@@ -619,7 +619,7 @@ export class MonitorUi {
       ${this._hasValue() ? `<div class="ag-setrow"><div class="ag-settx"><b>${esc(this._t("monMargin"))}</b><small>${esc(this._t("monMarginHint"))}</small></div>${this._num("margin", f.margin, this._marginUnit(), bad.has("margin"))}</div>
       <div class="ag-setrow ag-mon-marginrow"><div class="ag-mon-margin">${this._marginHtml()}</div></div>` : ""}
       <div class="ag-setrow"><div class="ag-settx"><b>${esc(this._t("monRemind"))}</b><small>${esc(this._t("monRemindHint"))}</small></div>${this._num("remind", f.remind, this._t("monUnitHours"), bad.has("remind"))}</div></div>`;
-    return `<div class="ag-dlg-body ag-rt-ed"><h3>${esc(this._t(this.index >= 0 ? "monEditTitle" : "monNewTitle"))}</h3>
+    return `<div class="ag-dlg-body ag-rt-ed">${iconTitle("eye", "ag-tint ag-tint-monitor on", this._t(this.index >= 0 ? "monEditTitle" : "monNewTitle"))}
       ${chapter(this._t("monName"), nameField)}
       ${chapter(this._t("monIfTitle"), this._treeHtml(bad), this._t("monIfHint"))}
       ${chapter(this._t("monTimingTitle"), rows)}
@@ -634,7 +634,7 @@ export class MonitorUi {
   pickHtml() {
     const p = this.pick;
     const chips = p.kind === "value" ? `<div class="ag-tools ag-pick-chips">${VALUE_FILTERS.map(([key, label]) => `<button class="ag-chip ${p.filter === key ? "on" : ""}" data-wf="mon-filter" data-value="${key}">${esc(this._t(label))}</button>`).join("")}</div>` : "";
-    return `<div class="ag-dlg-body ag-rt-pick"><h3>${esc(this._t(p.kind === "value" ? "monPickValue" : "monPickDevice"))}</h3>
+    return `<div class="ag-dlg-body ag-rt-pick">${iconTitle("search", "ag-tint ag-tint-monitor on", this._t(p.kind === "value" ? "monPickValue" : "monPickDevice"))}
       <div class="ag-t2">${esc(this._t(p.kind === "value" ? "monPickValueHint" : "monPickDeviceHint"))}</div>
       <label class="list-search" style="margin-top:12px">${ic("search", 18)}<input type="search" data-wf="mon-q" value="${esc(p.q)}" placeholder="${esc(this._t("search"))}" aria-label="${esc(this._t("search"))}" autocomplete="off">
         <button type="button" class="ag-clear" data-wf="mon-q-clear" aria-label="${esc(this._t("clearSearch"))}" ${p.q ? "" : "hidden"}>${ic("close", 16)}</button></label>${chips}
@@ -784,7 +784,7 @@ export class MonitorUi {
     if (this.step.pick) {
       const q = this.step.pick.q.trim().toLowerCase();
       const list = this._actionEntities().filter((e) => !q || `${e.name} ${e.id}`.toLowerCase().includes(q)).slice(0, 200);
-      return `<div class="ag-dlg-body ag-rt-pick"><h3>${esc(this._t("monPickAction"))}</h3>
+      return `<div class="ag-dlg-body ag-rt-pick">${iconTitle("plus", "ag-tint ag-tint-monitor on", this._t("monPickAction"))}
         <label class="list-search" style="margin-top:12px">${ic("search", 18)}<input type="search" data-wf="mon-sq" value="${esc(this.step.pick.q)}" placeholder="${esc(this._t("search"))}" aria-label="${esc(this._t("search"))}" autocomplete="off"></label>
         <div class="ag-elist ag-rtlist" style="margin-top:10px;max-height:min(46vh,380px)">${list.map((e) => `<button class="ag-rtent" data-wf="mon-schoose" data-id="${esc(e.id)}"><span class="ag-oav">${ic(DOMAIN_ICON[e.domain] || "power", 20)}</span><span class="ag-grow"><b>${esc(e.name)}</b></span></button>`).join("") || `<div class="ag-t2 ag-rtnone">${esc(this._t("monNoDevices"))}</div>`}</div>
         <div class="ag-dlg-btns"><button class="ag-btn" data-wf="mon-spick-back">${esc(this._t("rtBack"))}</button></div></div>`;
@@ -818,7 +818,7 @@ export class MonitorUi {
         <select class="ag-input ag-unit" data-wf="mon-sf" data-field="unit">${[["s", "monUnitSeconds"], ["m", "monUnitMinutes"]].map(([k, l]) => `<option value="${k}" ${form.unit === k ? "selected" : ""}>${esc(this._t(l))}</option>`).join("")}</select></span>
         <span class="ag-ef-h">${esc(this._t("monWaitHint"))}</span></div>`;
     }
-    return `<div class="ag-dlg-body"><h3>${esc(this._t(this.step.index >= 0 ? "monStepEditTitle" : "monStepNewTitle"))}</h3>
+    return `<div class="ag-dlg-body">${iconTitle(this.step.index >= 0 ? "pencil" : "plus", "ag-tint ag-tint-monitor on", this._t(this.step.index >= 0 ? "monStepEditTitle" : "monStepNewTitle"))}
       <div class="ag-t2 ag-small">${esc(this._t(zone === "out" ? "monStepZoneOut" : "monStepZoneOk"))}</div>
       <div style="margin-top:12px">${kinds}</div>${body}
       <div class="ag-dlg-err ${problem ? "show" : ""}" aria-live="polite">${esc(problem)}</div>

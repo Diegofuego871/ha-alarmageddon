@@ -7,6 +7,17 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.99.0] - 2026-11-29
+
+### Changed
+
+- **All questions and small windows with a symbol in the title:** "Discard changes?" and the other confirmation windows (test an action, move a group, copy, delete a service, delete the log, delete a sound) show a warning symbol on an orange tile; "Delete backup", "Remove code" and the second warning of "Reset" show the red tile of the Danger Zone (bin, circular arrow); the entry of the code when arming or disarming shows the key tile of the codes. Same type as all other windows.
+- **"Alarmageddon backup" in every title:** the titles of the chapter and the windows (Alarmageddon backup, create, restore, delete, list of backups, "What is in the Alarmageddon backup?") and the title of the notification "the automatic Alarmageddon backup failed" say so, to tell it apart from the backup of Home Assistant. In running text it stays "backup".
+- **"What is in the Alarmageddon backup?" as a list:** every item stands on its own line under the subtitles "Per alarm system", "For all alarm systems" and "Not included".
+- **Symbols of the chapters always coloured, windows with the same symbol and colour as their row:** the tiles of Codes, Your own sounds, Backup, Routines and HealthCheck no longer turn grey when there is nothing yet, so the row and the window it opens show the same symbol in the same colour. "View", "Presets per sensor type" and the windows for adding take the accent colour like their buttons. A new suite (`dlgicons-e2e`) compares ten pairs of row and window in both languages, on desktop and phone, light and dark.
+- **Codes in violet everywhere:** the symbol of the codes (row, windows, setup assistant, summary) is violet (purple, a little redder than the routines) in every state, also when there are no codes yet; it was grey or turquoise in places.
+
+
 ## [1.98.0] - 2026-11-28
 
 ### Changed
@@ -22,6 +33,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - **Accent colour window with the icon of its row:** the title shows the same neutral palette with colour dots as the row under Configuration › Alarm system, instead of the orange palette.
 - **Windows "Rename alarm system" and "Add alarm system" with an icon:** the titles have the symbol tile and the type of the other windows (pencil, plus) instead of plain text.
 - **Windows "Reset" and "Delete" with the symbol of their row:** the titles show the red symbol tile of the Danger Zone (circular arrow, bin) in the type of the other windows, instead of a small warning triangle.
+- **Every window with a symbol in its title:** "View", "Add sensors", "Presets per sensor type", "Add action", "Add routine", "Edit step" and the other windows of the monitoring, "Add measurements" and the two questions of the setup assistant ("Continue the assistant later?", "Discard changes?") now show the symbol tile and the type of the other windows. A test (`tests/test_panel_titles.py`) keeps plain titles out.
+- **Delete button on the action cards like the others:** the bin on the cards under Configuration › Actions is no longer red but has the colour of the other round buttons.
+- **Setup assistant, step "Notifications": chapter "Test notifications":** the card "Do the notifications arrive?" has a chapter title with the bar in front, like the other cards of the step.
 - **Page "Done" waits a little longer before the wave:** the check mark and the text "The system is ready" stand 0.7 seconds longer before the wave spreads out, so the text can be read.
 
 ### Fixed
@@ -2575,6 +2589,7 @@ First pre-release: the alarm core with Apple HomeKit support. The graphical setu
 - **Restart:** state, delays and alarm continue after a restart or when the options change. An entry delay that ran out during the restart becomes an alarm. A sensor that comes back from "unavailable" as open does not trigger.
 - **Languages:** English and German.
 
+[1.99.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.99.0
 [1.98.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.98.0
 [1.97.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.97.0
 [1.95.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.95.0

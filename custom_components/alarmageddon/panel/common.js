@@ -374,4 +374,19 @@ export const rowIcon = (name, on = false, cls = "") => `<span class="ag-oav ${on
 export const perModeIcon = (on) => rowIcon("tune", on);
 
 export const iconTitle = (icon, cls, text) => `<h3 class="ag-ttl"><span class="ag-oav ag-ttl-av ${cls}" aria-hidden="true">${ic(icon, 24)}</span><span>${esc(text)}</span></h3>`;
+// "Was ist im Alarmageddon-Backup?": Zeilen mit "# " sind Zwischentitel, mit "- " eigene Punkte, alles andere ein Absatz (1.99.0, Wunsch des Nutzers: Punkte einzeln aufzählen)
+export const bkAboutBody = (text) => {
+  let out = "";
+  let open = false;
+  for (const line of String(text).split("\n").filter(Boolean)) {
+    const bullet = line.startsWith("- ");
+    if (open && !bullet) { out += "</ul>"; open = false; }
+    if (line.startsWith("# ")) out += `<b class="ag-bk-sub">${esc(line.slice(2))}</b>`;
+    else if (bullet) { if (!open) { out += '<ul class="ag-st-ul">'; open = true; } out += `<li>${esc(line.slice(2))}</li>`; }
+    else out += `<p>${esc(line)}</p>`;
+  }
+  return open ? out + "</ul>" : out;
+};
+// Titel eines Fensters mit der roten Symbolkachel der Danger Zone (Zurücksetzen, Löschen, Entfernen; 1.99.0)
+export const dangerTitle = (icon, text) => `<h3 class="ag-ttl ag-ttl-danger"><span class="ag-oav ag-ttl-av ag-oav-danger" aria-hidden="true">${ic(icon, 24)}</span><span>${esc(text)}</span></h3>`;
 export const chapter = (title, body, hint = "", extra = "") => `<section class="ag-chap ${extra}"><h3 class="ag-chap-t">${esc(title)}</h3>${hint ? `<p class="ag-chap-h">${esc(hint)}</p>` : ""}${body}</section>`;

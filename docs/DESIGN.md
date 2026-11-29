@@ -108,7 +108,7 @@ Einstellungen des Sensors und ersetzt den Pfeil. Tests: `layout-e2e.mjs`, `pick-
 
 Farbe der Kapitel (seit 1.66.0, Wunsch des Nutzers 2026-11-19): das Symbol (`.ag-oav`) jedes Kapitels unter Konfiguration › Anlage hat eine
 eigene, leichte Farbe, damit sich die Kapitel abheben; sonst ändert sich nichts. Klasse `ag-tint ag-tint-<kapitel>` mit `--ag-tint`, Grund 15 %
-der Farbe, nur im Zustand `on` (ein leeres Kapitel bleibt grau): Routinen violett `#7e57c2`, Codes pro Person türkis `#00897b`, eigene Töne
+der Farbe, immer eingefärbt, auch ein leeres Kapitel (seit 1.99.0; bis 1.98.x blieb es grau, solange es nichts enthielt): Routinen violett `#7e57c2`, Codes pro Person violett `#9c27b0` (seit 1.99.0, immer eingefärbt, auch ohne Codes; Routinen bleiben das blauere Violett `#7e57c2`), eigene Töne
 indigo `#3f51b5`, HealthCheck-Dienste pink `#d81b60`, Backup (Letztes Backup und automatisches Backup) braun `#8d6e63`; im dunklen Thema hellere
 Töne. Nie Blau (Hauptfarbe), Grün, Gelb oder Rot (Zustände): der Selbsttest behält seine Farbe nach dem Ergebnis. Neue Kapitel bekommen eine
 eigene, noch freie Farbe. Test: `healthcheck-e2e.mjs`.

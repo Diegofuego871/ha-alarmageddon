@@ -6,8 +6,8 @@ import { readFileSync } from "node:fs";
 // Symbol "archive" aus dem Panel (seit 1.64.0 das eigene Symbol von "Sicherungen anzeigen")
 const ARCHIVE = readFileSync(new URL("../../../custom_components/alarmageddon/panel/common.js", import.meta.url), "utf8").match(/\barchive: "([^"]+)"/)[1];
 
-const T = { de: { auto: "Automatisch", every: ["Täglich", "Wöchentlich", "Monatlich"], about: "Was ist im Backup?", not: "Nicht enthalten:", log: "das Protokoll" },
-  en: { auto: "Automatic", every: ["Daily", "Weekly", "Monthly"], about: "What is in a backup?", not: "Not included:", log: "the log" } };
+const T = { de: { auto: "Automatisch", every: ["Täglich", "Wöchentlich", "Monatlich"], about: "Was ist im Alarmageddon-Backup?", not: "Nicht enthalten", log: "Das Protokoll" },
+  en: { auto: "Automatic", every: ["Daily", "Weekly", "Monthly"], about: "What is in the Alarmageddon backup?", not: "Not included", log: "The log" } };
 
 const browser = await launch();
 for (const lang of ["de", "en"]) {
@@ -26,8 +26,11 @@ for (const lang of ["de", "en"]) {
     check(`${tag}: Backup: "${t.about}" mit Info-Symbol unter der Liste, zu`, ab && !ab.open && ab.svg && ab.above && ab.text.includes(t.about), JSON.stringify(ab));
     await s.tap('.ag-bk-about summary');
     ab = await about();
-    const line = ab?.text.split("\n").find((l) => l.startsWith(t.not)) || "";
-    check(`${tag}: aufgeklappt: was dabei ist und "${t.not}" mit ${t.log}`, ab?.open && line.includes(t.log) && line.includes(lang === "de" ? "Codes" : "codes"), JSON.stringify(ab));
+    // Seit 1.99.0 steht jeder Punkt in einer eigenen Zeile unter den Zwischentiteln (Je Anlage / Für alle Anlagen / Nicht enthalten)
+    const rows = ab?.text.split("\n").map((l) => l.trim()).filter(Boolean) || [];
+    const from = rows.findIndex((l) => l.startsWith(t.not));
+    const notIncluded = from < 0 ? [] : rows.slice(from + 1);
+    check(`${tag}: aufgeklappt: Zwischentitel "${t.not}", darunter jeder Punkt einzeln, mit ${t.log} und Codes`, ab?.open && from > 0 && notIncluded.length >= 5 && notIncluded.some((l) => l.startsWith(t.log)) && notIncluded.some((l) => l.toLowerCase().startsWith("codes")), JSON.stringify(ab));
     await s.ev("r.host._lastHtml = new WeakMap(); r.host.systemUi.render(); return 1");
     check(`${tag}: bleibt offen, wenn die Seite neu gezeichnet wird`, await s.ev("return r.querySelector('.ag-bk-about')?.open === true"));
     await s.tap('.ag-bk-about summary');

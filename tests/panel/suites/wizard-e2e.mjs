@@ -273,6 +273,7 @@ for (const lang of ["de", "en"]) {
     // Meldungen: zwei Empfängergruppen, Schalter je Meldung
     check(`${tag}: Meldungen: Empfänger der Alarme und der Wartung, Alarmmeldung immer an, acht Schalter (mit HealthCheck; seit 1.87.0 mit weiterem Sensor im Alarm und Code-Sperre)`, await H.waitStep("notify") && (await s.waitFor(`const g=r.querySelectorAll('.ag-recip'); return g.length === 2 && !!g[1].querySelector('.ag-warntext')
       && !!r.querySelector('.ag-wz-lock') && r.querySelectorAll('[data-wz="kind"]').length === 8`)));
+    check(`${tag}: Meldungen: die Karte der Testmeldungen hat ein Kapitel "${lang === 'de' ? 'Meldungen testen' : 'Test notifications'}" mit Strich davor (wie die übrigen Karten des Schritts)`, await s.ev(`const row=r.querySelector('.ag-wz-testrow'); const chap=row?.closest('.ag-chap'); const h=chap?.querySelector(':scope > h3.ag-chap-t'); return !!h && h.textContent === ${JSON.stringify(lang === 'de' ? 'Meldungen testen' : 'Test notifications')} && parseInt(getComputedStyle(h, '::before').width) >= 3`));
     // Zwei Testknöpfe (Wunsch des Nutzers 2026-11-20, 11:40: die Empfänger von Alarmen und von Wartungsmeldungen können verschieden sein)
     const tbtns = () => s.ev("return [...r.querySelectorAll('[data-wz=\"nt-test\"]')].map((b) => ({ g: b.dataset.group, t: b.innerText.trim(), off: b.disabled }))");
     const tb0 = await tbtns();

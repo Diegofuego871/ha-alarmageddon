@@ -7,6 +7,17 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [1.99.0] - 2026-11-29
+
+### Geändert
+
+- **Alle Rückfragen und kleinen Fenster mit Symbol im Titel:** "Änderungen verwerfen?" und die übrigen Rückfragen (Aktion testen, Gruppe verschieben, Kopieren, Dienst löschen, Protokoll löschen, Ton löschen) zeigen ein Warnsymbol auf orangem Grund; "Backup löschen", "Code entfernen" und die zweite Warnung beim "Zurücksetzen" die rote Kachel der Danger Zone (Papierkorb, Kreispfeil); die Eingabe des Codes beim Scharf- und Deaktivieren die Kachel der Codes. Gleiche Schrift wie alle anderen Fenster.
+- **"Alarmageddon-Backup" in jedem Titel:** die Titel des Kapitels und der Fenster (Alarmageddon-Backup, erstellen, wiederherstellen, löschen, Liste der Backups, "Was ist im Alarmageddon-Backup?") und der Titel der Meldung "das automatische Alarmageddon-Backup ist gescheitert" nennen es so, zur Unterscheidung vom Backup von Home Assistant. Im Fliesstext bleibt es "Backup".
+- **"Was ist im Alarmageddon-Backup?" als Liste:** jeder Punkt steht in einer eigenen Zeile unter den Zwischentiteln "Je Anlage", "Für alle Anlagen" und "Nicht enthalten".
+- **Symbole der Kapitel immer eingefärbt, Fenster mit demselben Symbol in derselben Farbe wie ihre Zeile:** die Kacheln von Codes, Eigene Töne, Backup, Routinen und HealthCheck werden nicht mehr grau, solange es noch nichts gibt; Zeile und Fenster, das sie öffnet, zeigen dasselbe Symbol in derselben Farbe. "Ansicht", "Voreinstellungen je Sensorart" und die Fenster zum Hinzufügen nehmen wie ihre Knöpfe die Akzentfarbe. Eine neue Suite (`dlgicons-e2e`) vergleicht zehn Paare aus Zeile und Fenster in beiden Sprachen, am Computer und auf dem Handy, hell und dunkel.
+- **Codes überall violett:** das Symbol der Codes (Zeile, Fenster, Einrichtungsassistent, Zusammenfassung) ist in jedem Zustand violett (Purpur, etwas röter als die Routinen), auch wenn es noch keine Codes gibt; es war stellenweise grau oder türkis.
+
+
 ## [1.98.0] - 2026-11-28
 
 ### Geändert
@@ -22,6 +33,9 @@ die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 - **Fenster Akzentfarbe mit dem Symbol seiner Zeile:** der Titel zeigt dieselbe neutrale Palette mit Farbpunkten wie die Zeile unter Konfiguration › Anlage, statt der orangen Palette.
 - **Fenster "Alarmanlage umbenennen" und "Alarmanlage hinzufügen" mit Symbol:** die Titel tragen die Symbolkachel und die Schrift der übrigen Fenster (Stift, Plus) statt schlichtem Text.
 - **Fenster "Zurücksetzen" und "Löschen" mit dem Symbol ihrer Zeile:** die Titel zeigen die rote Symbolkachel der Danger Zone (Kreispfeil, Papierkorb) in der Schrift der übrigen Fenster, statt eines kleinen Warndreiecks.
+- **Jedes Fenster mit Symbol im Titel:** "Ansicht", "Sensoren hinzufügen", "Voreinstellungen je Sensorart", "Aktion hinzufügen", "Routine hinzufügen", "Schritt bearbeiten" und die übrigen Fenster der Überwachung, "Messwerte hinzufügen" und die beiden Rückfragen des Einrichtungsassistenten ("Assistent später fortsetzen?", "Änderungen verwerfen?") zeigen jetzt die Symbolkachel und die Schrift der übrigen Fenster. Ein Test (`tests/test_panel_titles.py`) hält schlichte Titel fern.
+- **Papierkorb an den Aktionskarten wie die übrigen Knöpfe:** der Papierkorb an den Karten unter Konfiguration › Aktionen ist nicht mehr rot, sondern hat die Farbe der anderen runden Knöpfe.
+- **Einrichtungsassistent, Schritt "Meldungen": Kapitel "Meldungen testen":** die Karte "Kommen die Meldungen an?" trägt einen Kapiteltitel mit Strich davor, wie die übrigen Karten des Schritts.
 - **Seite "Fertig" wartet etwas länger vor der Welle:** der Haken und der Text "Die Anlage ist bereit" stehen 0,7 Sekunden länger, bevor sich die Welle ausbreitet, damit man den Text lesen kann.
 
 ### Behoben
@@ -2575,6 +2589,7 @@ Erste Vorabversion: der Kern der Alarmanlage mit Unterstützung für Apple HomeK
 - **Neustart:** Zustand, Verzögerungen und Alarm laufen nach einem Neustart oder beim Ändern der Optionen weiter. Eine Eingangsverzögerung, die während des Neustarts abgelaufen ist, wird zum Alarm. Ein Sensor, der aus "nicht verfügbar" als offen zurückkommt, löst nicht aus.
 - **Sprachen:** Englisch und Deutsch.
 
+[1.99.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.99.0
 [1.98.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.98.0
 [1.97.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.97.0
 [1.95.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.95.0
