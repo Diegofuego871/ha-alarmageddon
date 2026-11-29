@@ -153,7 +153,20 @@ async function browserSetup(r) {
       pop("mk-device", true, body);
     },
     // 2. Einstellungen einer Gruppe: Rhythmus frei wählbar, Standard monatlich, Sonntag
-    form(ha) {
+    form(ha, stages) {
+      const st = stages || [1, 2, 3];
+      const WAIT = { 1: "1 Minute", 2: "3 Minuten", 3: "30 Minuten" };
+      const NAME = { 1: "ein stiller Befehl (unsichtbar)", 2: "eine leise Meldung mit Bild", 3: "die Push-Aktion mit Ton" };
+      const quiet = st.filter((x) => x < 3);
+      // Ablauf in Worten: ergänzt sich mit den gewählten Stufen (im Panel gleich berechnet, hier nur gezeigt)
+      const flow = [];
+      st.forEach((x, i) => flow.push(i === 0 ? "Zuerst " + NAME[x] + "." : "Antwortet das Handy nicht (Wartezeit " + WAIT[st[i - 1]] + "), folgt " + NAME[x] + "."));
+      flow.push("Antwortet es auch danach nicht (nach " + WAIT[st[st.length - 1]] + "), beginnt die Frist von 3 Stunden.");
+      flow.push(quiet.length ? "Während der Frist wiederholt Alarmageddon " + (quiet.length === 2 ? "die Stufen 1 und 2" : "Stufe " + quiet[0]) + " alle 15 Minuten." : "Es gibt keine automatische Wiederholung: die Frist läuft nur ab.");
+      if (st.includes(3)) flow.push("Die Push-Aktion bleibt stehen und zählt, wenn sie innerhalb der Frist gewählt wird.");
+      flow.push("Meldet sich das Handy bis dahin nicht, gilt es als ausgefallen.");
+      const only3 = st.length === 1 && st[0] === 3;
+      const row = (n, color, title, text) => '<li style="' + (st.includes(n) ? "" : "opacity:.5") + '"><span class="n" style="background:' + color + '">' + n + '</span><button class="ag-toggle ' + (st.includes(n) ? "on" : "") + '" role="switch" aria-checked="' + st.includes(n) + '" aria-label="Stufe ' + n + '"></button><div><b>' + title + (st.includes(n) ? "" : " (aus)") + "</b><small>" + text + "</small></div></li>";
       const seg = (items, on) => '<div class="ag-seg" style="margin-top:6px">' + items.map((x, i) => '<button type="button" class="' + (i === on ? "on" : "") + '">' + x + "</button>").join("") + "</div>";
       const body = '<div class="ag-dlg-body ag-codeform">' + iconTitle("peopleGroup", TINT, ha ? "Gruppe von Home Assistant" : "Gruppe bearbeiten")
         + chapter("Name", '<input class="ag-input" value="' + (ha ? "alle_handys" : "Familie") + '" disabled style="width:100%;box-sizing:border-box"><small class="ag-t2">' + (ha ? "Name und Mitglieder dieser Gruppe ändern sich nur in der Konfiguration von Home Assistant. Hier stellst du nur die Empfangsprüfung ein." : "Der Name ist der Dienstname und bleibt fest.") + "</small>")
@@ -161,10 +174,13 @@ async function browserSetup(r) {
         + chapter("Empfangsprüfung", '<div class="ag-card ag-setlist"><div class="ag-setrow"><span class="ag-oav ' + TINT + '">' + ic("signal", 20) + '</span><button class="ag-toggle on" role="switch" aria-checked="true" aria-label="Empfang prüfen"></button><div class="ag-settx"><b>Empfang prüfen</b><small>Prüft regelmässig, ob die Meldungen bei jedem Handy dieser Gruppe ankommen.</small></div></div></div>'
           + '<div class="mk-row"><label>Rhythmus<br><select class="ag-input"><option>Wöchentlich</option><option selected>Monatlich (Standard)</option><option>Alle 3 Monate</option><option>Alle 6 Monate</option><option>Jährlich</option></select></label><label>Wochentag<br><select class="ag-input"><option>Sonntag</option></select></label><label>Uhrzeit<br><input class="ag-input" type="time" value="10:00"></label></div>'
           + '<small class="ag-t2" style="display:block;margin-top:6px">Monatlich: am ersten Sonntag des Monats. Die Prüfung läuft nur nach diesem Zeitplan, nie beim Scharfschalten.</small>')
-        + chapter("Stufen", '<ol class="mk-steps"><li><span class="n" style="background:#43a047">1</span><button class="ag-toggle on" role="switch" aria-checked="true" aria-label="Stufe 1"></button><div><b>Stiller Befehl</b><small>Das Handy meldet sich von selbst, ohne dass jemand etwas sieht.</small></div></li>'
-          + '<li><span class="n" style="background:#26a69a">2</span><button class="ag-toggle on" role="switch" aria-checked="true" aria-label="Stufe 2"></button><div><b>Bild-Abruf</b><small>Antwortet es nicht, ruft es ein kleines Bild bei Home Assistant ab (leise Meldung).</small></div></li>'
-          + '<li><span class="n" style="background:#fb8c00">3</span><button class="ag-toggle on" role="switch" aria-checked="true" aria-label="Stufe 3"></button><div><b>Push-Aktion "Habe ich erhalten"</b><small>Hilft auch das nicht, geht eine Push-Meldung mit der Aktion "Habe ich erhalten" an das Handy.</small></div></li></ol>'
-          + '<small class="ag-t2" style="display:block;margin-top:10px">Mindestens eine Stufe bleibt an. Jede Stufe wartet auf eine Antwort, bevor die nächste folgt. Nur Stufe 3 allein heisst: Bei jeder Prüfung muss jemand bestätigen.</small>')
+        + chapter("Stufen", '<ol class="mk-steps">'
+          + row(1, "#43a047", "Stiller Befehl", "Das Handy meldet sich von selbst, ohne dass jemand etwas sieht.")
+          + row(2, "#26a69a", "Bild-Abruf", "Eine leise Meldung mit einem kleinen Bild: Lädt das Handy es, ist der Empfang bestätigt. Sie erscheint in der Mitteilungszentrale und verschwindet von selbst.")
+          + row(3, "#fb8c00", "Push-Aktion \"Habe ich erhalten\"", "Eine Push-Meldung mit Ton und der Aktion \"Habe ich erhalten\". Sie bleibt stehen, bis jemand die Aktion wählt.") + "</ol>"
+          + '<div class="mk-note" style="background:color-mix(in srgb,var(--ag-primary) 10%,transparent);color:var(--ag-text)">' + ic("info", 18) + "<span><b>So läuft es ab:</b> " + esc(flow.join(" ")) + "</span></div>"
+          + (only3 ? '<div class="mk-note">' + ic("alert", 18) + "<span>Nur Stufe 3: Bei jeder Prüfung muss jemand die Push-Aktion wählen. Ohne Wiederholung läuft nur die Frist ab.</span></div>" : "")
+          + '<small class="ag-t2" style="display:block;margin-top:10px">Mindestens eine Stufe bleibt an.</small>')
         + chapter("Ausfall gilt nach", '<div class="mk-row" style="margin-top:0"><input class="ag-input" type="number" min="1" value="3" style="width:90px" aria-label="Zeit"><select class="ag-input" aria-label="Einheit"><option>Minuten</option><option selected>Stunden</option><option>Tage</option></select></div>'
           + '<small class="ag-t2" style="display:block;margin-top:8px">So lange hat ein Handy nach den gewählten Stufen noch Zeit, sich zu melden (zum Beispiel, indem die Push-Aktion noch gewählt wird). Von 1 Minute bis 14 Tage. Danach gilt es als ausgefallen.</small>'
           + '<div class="mk-note">' + ic("alert", 18) + "<span>Ein ausgefallenes Handy löst dasselbe aus wie jeder andere Befund des Selbsttests: Der Selbsttest schlägt an, die Wartungs-Empfänger erhalten eine Meldung, und die HealthCheck-Dienste melden den Fehler. Dienste ohne Zustellnachweis (zum Beispiel Telegram) werden nicht geprüft und gelten nie als ausgefallen.</span></div>")
@@ -271,7 +287,7 @@ const LIST = (checked) => `return (${browserList.toString()})(r, ${checked})`;
 for (const mobile of [false, true]) {
   const dev = mobile ? "handy" : "desktop";
   const mk = () => open(browser, { lang: "de", tab: "config", prefs: { sub: "notify" }, mobile, size: mobile ? null : { width: 1400, height: 1000 } });
-  for (const [id, call, args, scroll] of [["1-gruppe", "stats", []], ["2-geraet-verlauf", "device", ["history"]], ["2b-geraet-verlauf-7tage", "device", ["history", "7d"]], ["3-geraet-zeit", "device", ["latency"]], ["4-geraet-info", "device", ["device"]], ["5-einstellungen", "form", []], ["5c-einstellungen-frist", "form", [], true], ["6-liste", "list", []]]) {
+  for (const [id, call, args, scroll] of [["1-gruppe", "stats", []], ["2-geraet-verlauf", "device", ["history"]], ["2b-geraet-verlauf-7tage", "device", ["history", "7d"]], ["3-geraet-zeit", "device", ["latency"]], ["4-geraet-info", "device", ["device"]], ["5-einstellungen", "form", []], ["5c-einstellungen-frist", "form", [], true], ["5d-einstellungen-ohne-stufe-1", "form", [false, [2, 3]], true], ["5e-einstellungen-nur-stufe-3", "form", [false, [3]], true], ["6-liste", "list", []]]) {
     const s = await mk();
     await s.page.waitForTimeout(1000);
     await s.ev(SETUP);

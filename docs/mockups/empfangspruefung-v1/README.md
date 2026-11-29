@@ -25,7 +25,7 @@ Gebaut aus dem echten Panel im Nachbau (`src/mockup.mjs`), Desktop (1400 px) und
    Assistant ab), Stufe 3 Push-Meldung mit der Push-Aktion "Habe ich erhalten" (so heisst es überall im Panel: Aktion einer Push-Meldung, nie "Taste"). Bleibt alles ohne Antwort, ist das Gerät "nicht erreicht".
 2. **Nur nach Zyklus**, nie beim Scharfschalten (sonst müsste man jedes Mal bestätigen, wenn Stufe 1 und 2 scheitern).
 3. **Rhythmus frei einstellbar**, Standard **monatlich, Sonntag** (zehn Uhr, Uhrzeit frei). Wöchentlich, monatlich, alle 3, alle 6 Monate, jährlich.
-   Gelingt eine Prüfung nicht, folgt ein zweiter Versuch am nächsten Tag zur gleichen Uhrzeit.
+   Gelingt eine Prüfung nicht, beginnt die Frist (siehe unten); innerhalb der Frist werden die leisen Stufen alle 15 Minuten wiederholt.
 4. **Wartungs-Empfänger genügen** (nie das betroffene Handy selbst); alles ist ein eigener, einstellbarer Punkt je Gruppe, gut beschrieben.
 5. **Statistik wie beim HealthCheck:** am Computer ein Fenster, auf dem Handy Vollbild, mit **Testknopf** (Prüfung jetzt starten); Detailansicht je Gerät mit
    Tabs, Grafik 1:1 vom HealthCheck, darunter die einzelnen Aufrufe. **In der Grafik erkennbar:** Stufe 1, Stufe 2, Stufe 3 und "nicht erreicht" (dazu "Test").
@@ -67,10 +67,10 @@ Gebaut aus dem echten Panel im Nachbau (`src/mockup.mjs`), Desktop (1400 px) und
 
 | Stufe | Was die Person sieht | Verhalten |
 | --- | --- | --- |
-| 1 Stiller Befehl | nichts | Das Handy meldet sich selbst. Antwort innerhalb von 1 Minute: fertig. |
-| 2 Bild-Abruf | leise Meldung "Empfangsprüfung · Dieses Handy wird gerade geprüft (Gruppe Familie). Du musst nichts tun." mit dem Alarmageddon-Zeichen als Bild | ohne Ton, ohne Vibration, ohne den Bildschirm zu wecken; verschwindet von selbst, sobald das Handy das Bild geladen hat (oder nach dem Zeitlimit) |
+| 1 Stiller Befehl | nichts (stille Hintergrund-Nachricht, **die einzige unsichtbare Stufe**) | Das Handy meldet sich selbst. Antwort innerhalb von 1 Minute: fertig. iOS kann solche Nachrichten drosseln. |
+| 2 Bild-Abruf | **eine sichtbare Meldung** "Empfangsprüfung · Dieses Handy wird gerade geprüft (Gruppe Familie). Du musst nichts tun." mit dem Alarmageddon-Zeichen als Bild; keine stille Nachricht | geplant leise (ohne Ton, ohne Vibration, ohne den Bildschirm zu wecken) und von selbst entfernt, sobald das Handy das Bild geladen hat; **die leise Form ist noch nicht am iPhone geprüft**, ohne sie erscheint die Meldung mit Banner und Ton wie bei Test 3 des Nutzers; wer das nicht will, schaltet Stufe 2 ab |
 | 3 Push-Aktion | Meldung "Empfangsprüfung · Familie · Bitte bestätige, dass diese Meldung bei dir angekommen ist." mit der Push-Aktion "Habe ich erhalten" | gewöhnlicher Ton; bleibt, bis die Push-Aktion gewählt wird; ohne Antwort nach 30 Minuten gilt das Handy als nicht erreicht |
-| nicht erreicht | nichts auf dem betroffenen Handy; die Wartungs-Empfänger erhalten "⚠️ Selbsttest: 1 Problem · Empfang: … in der Gruppe … hat bei der letzten Prüfung nicht bestätigt" | erst nach dem zweiten Misserfolg (am nächsten Tag zur gleichen Uhrzeit), einmal je Befund |
+| ausgefallen | nichts auf dem betroffenen Handy; die Wartungs-Empfänger erhalten "⚠️ Selbsttest: 1 Problem · Empfang: … in der Gruppe … hat bei der letzten Prüfung nicht bestätigt" | erst nach Ablauf der Frist "Ausfall gilt nach", einmal je Befund |
 
 Zeiten (Vorschlag, fest, in v1 nicht einstellbar): Stufe 1 wartet 1 Minute, Stufe 2 wartet 3 Minuten, Stufe 3 wartet 30 Minuten.
 
@@ -101,9 +101,9 @@ das Bild ohne Zugangsdaten), darum der einmalige Code.
   (in Minuten bis 20160, in Stunden bis 336, in Tagen bis 14), Standard **3 Stunden**. Sie beginnt, wenn **alle gewählten Stufen ohne Antwort** blieben. Bis dahin heisst der
   Zustand "nicht bestätigt"; **erst nach Ablauf der Frist gilt das Gerät als "ausgefallen"**.
 - **Wer sich in der Frist noch melden kann:** die Push-Aktion der Stufe 3 bleibt auf dem Handy stehen und zählt, wenn sie innerhalb der Frist gewählt wird; ebenso ein
-  Test (Play-Knopf). Vorschlag, bitte prüfen: Zusätzlich wiederholt Alarmageddon während der Frist die leisen Stufen (1 und 2, soweit gewählt) im Abstand von 15 Minuten,
-  nie die Push-Aktion mit Ton. Der feste "zweite Versuch am nächsten Tag" aus dem ersten Entwurf entfällt damit: bei einer Frist von einem Tag oder mehr ist er in der
-  Frist enthalten, bei einer kürzeren Frist entscheidet die Frist.
+  Test (Play-Knopf). **Entscheid des Nutzers:** Während der Frist wiederholt Alarmageddon die leisen Stufen (1 und 2, soweit gewählt) alle 15 Minuten, nie die Push-Aktion mit Ton.
+  Ist die Frist kürzer, wird früher wiederholt (Abstand = die Hälfte der Frist, nie unter 30 Sekunden). Der feste "zweite Versuch am nächsten Tag" aus dem ersten Entwurf
+  entfällt. Ist nur Stufe 3 gewählt, gibt es keine automatische Wiederholung.
 - **Stufen einzeln wählbar** (Schalter je Stufe, links vor dem Text): zum Beispiel Stufe 1 aus und nur 2 und 3. **Mindestens eine Stufe bleibt an** (der Server lehnt
   eine leere Wahl ab). Nur Stufe 3 allein heisst, dass bei jeder Prüfung jemand bestätigen muss; das steht als Hinweis im Formular.
 - **Folge eines Ausfalls = Befund des Selbsttests,** also genau wie jeder andere negative Befund: Statuskachel, Selbsttest-Fenster und Entität, Meldung "Selbsttest" an die
@@ -111,3 +111,10 @@ das Bild ohne Zugangsdaten), darum der einmalige Code.
   Probleme hat"). Ein Test dafür kommt mit dem Bau (Befund vorhanden: der HealthCheck meldet "Fehler"; Befund weg: wieder Lebenszeichen). Verschwindet der Befund, sobald das
   Gerät wieder bestätigt.
 - **Zustände im Panel:** bestätigt (grün, mit Stufe), nicht bestätigt (orange, "Frist bis 13:00"), ausgefallen (rot), nicht prüfbar (grau gestreift).
+
+## Ablauf-Text im Formular (Bilder `5c`, `5d`, `5e`)
+
+Unter den Schaltern der Stufen steht eine Zeile **"So läuft es ab"**, die sich mit der Wahl ergänzt: sie nennt nur die gewählten Stufen in ihrer Reihenfolge mit ihren Wartezeiten
+(1 Minute, 3 Minuten, 30 Minuten), die Frist, die Wiederholung (nur wenn Stufe 1 oder 2 an ist) und den Satz zur Push-Aktion (nur wenn Stufe 3 an ist). Eine abgeschaltete Stufe
+erscheint gedimmt mit "(aus)". Ist nur Stufe 3 gewählt, kommt eine orange Warnung dazu: bei jeder Prüfung muss jemand bestätigen. Die Zeile berechnet das Panel selbst aus den
+Einstellungen; das Mockup zeigt drei Zustände (alle Stufen, ohne Stufe 1, nur Stufe 3).

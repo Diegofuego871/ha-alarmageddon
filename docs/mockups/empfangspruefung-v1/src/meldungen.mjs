@@ -36,11 +36,11 @@ const card = (title, body, { thumb = false, cls = "" } = {}) => `<div class="n $
 
 const html = `<!doctype html><meta charset="utf-8"><style>${css}</style><body>
 <h2>Stufe 1 · Stiller Befehl <span class="tag q">unsichtbar</span></h2>
-<p class="cap">Das Handy meldet sich von selbst. Es gibt keine Meldung, keinen Ton und kein Licht. Antwortet es innerhalb von 1 Minute, ist die Prüfung hier zu Ende.</p>
+<p class="cap">Eine stille Hintergrund-Nachricht an die App (keine Meldung): Das Handy meldet sich von selbst. Es gibt keine Anzeige, keinen Ton und kein Licht. Antwortet es innerhalb von 1 Minute, ist die Prüfung hier zu Ende. Auf iOS kann das System solche Nachrichten drosseln; dann greift die nächste Stufe.</p>
 <div class="none">Auf dem Handy ist nichts zu sehen.</div>
 
-<h2>Stufe 2 · Bild-Abruf <span class="tag q">leise</span></h2>
-<p class="cap">Nur wenn Stufe 1 ohne Antwort blieb. Eine Meldung ohne Ton und ohne Vibration, ohne den Bildschirm zu wecken. Das Handy lädt dabei das kleine Bild; damit ist der Empfang bestätigt. Danach verschwindet die Meldung von selbst.</p>
+<h2>Stufe 2 · Bild-Abruf <span class="tag s">sichtbar, aber leise</span></h2>
+<p class="cap"><b>Keine stille Nachricht:</b> Es ist eine echte Meldung, die in der Mitteilungszentrale erscheint (Auslöser ist das Bild, das das Handy dazu lädt). Geplant ist die leise Form: ohne Ton, ohne Vibration, ohne den Bildschirm zu wecken, und sie verschwindet von selbst, sobald das Bild geladen ist. <b>Noch nicht am iPhone geprüft.</b> Ohne diese Einstellung erscheint sie wie jede Meldung, mit Banner und Ton, so wie bei deinem Test 3. Wer das nicht will, schaltet Stufe 2 ab.</p>
 ${card("Empfangsprüfung", "Dieses Handy wird gerade geprüft (Gruppe Familie). Du musst nichts tun.", { thumb: true, cls: "quiet" })}
 
 <h2>Stufe 3 · Push-Aktion <span class="tag s">fragt nach</span></h2>
