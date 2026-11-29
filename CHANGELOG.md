@@ -7,14 +7,29 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.103.0] - 2026-11-29
+
+### Added
+
+- **Own message type "Reception check":** under Configuration › Notifications › Maintenance messages, a card with switch, test (play) and pencil like the self-test and the HealthCheck message. A device that did not confirm goes out as this message (own recipients, text and "stays in Home Assistant", default on, not critical) and no longer as "Self-test"; the finding itself stays in the self-test. Each device once, again only after it confirmed.
+- **"What is the reception check?":** an expandable text under the list of recipient groups and in the form explains the steps, the sequence and the connection with the self-test, the maintenance message and the HealthCheck services.
+- **Sequence in the form:** a timeline "How it works" follows the chosen steps, the time limit and the repeat live.
+
+### Changed
+
+- **History window rebuilt like the HealthCheck log:** same building blocks (header with selection and round buttons, tabs and range with sliding capsule, key figures, grid with one row per device in the colours of the steps, list with search and sorting that scrolls while the header stays). Before, the window was a simplified own version.
+- **List of recipient groups:** the line with the service name (`notify.…`) is gone, name, mark and lock stand together, on the phone the buttons have their own row. The checkbox "Show unused groups" is now a large switch with a counter; it is greyed out and says so when there is nothing to show.
+- **Form:** the units of "Counts as failed after" and "Repeat every" are fully readable (minutes, hours, days), rhythm and weekday stand side by side.
+
+### Fixed
+
+- **CI:** the search field of the list of recipient groups was covered by the checkbox on wider fonts (test `groupsui`).
+
 ## [1.102.0] - 2026-11-29
 
 ### Added
 
-- **Reception check for recipient groups:** a group can check on a schedule whether messages reach each phone. Off by default; set per group under Configuration › Notifications › Recipient groups (pencil, also for groups of Home Assistant). Three steps, each can be switched on or off (at least one): a silent command (invisible on the phone), a message with an image (the phone loads the image, which confirms it) and a push action "I received it" (asks to confirm). It runs only on the schedule you choose (weekly, monthly, every 3 or 6 months, yearly; weekday and time; default monthly, Sunday, 10:00), never when arming. "Counts as failed after" (1 minute to 14 days, default 3 hours) starts with the check; the waits of the steps are shortened to the time left. Inside that time the quiet steps repeat (default automatic, every 15 minutes or earlier for a short limit; your own interval from 1 minute to 14 days, 0 = never); the push action is sent once. A device that does not confirm in time is a finding of the self-test (message "Self-test" to the maintenance recipients, error to the HealthCheck services like every finding) and goes away when the device confirms again. Services without proof of delivery (everything except `notify.mobile_app_*`) are "not checkable", never a failure. The list shows the state per group, a play button (check now, red while running, stops it), the history and the pencil; the switch "Show unused groups" (with a counter, greyed out when there is nothing to show) shows groups of Home Assistant that are no recipient anywhere (hidden by default). The window "History" shows history (a dot per check and device in four colours), confirmation time and device (name and service to copy) with ranges from 3 hours to 1 year, search and sorting. Part of the backup and of "Reset shared data". The image address contains a code that is valid only during the check; nothing secret is shown, logged or stored in the backup.
-- **Own message type "Reception check":** under Configuration › Notifications › Maintenance messages, a card with switch, test (play) and pencil like the self-test and the HealthCheck message. A device that did not confirm goes out as this message (own recipients, text and "stays in Home Assistant", default on, not critical) and no longer as "Self-test"; the finding itself stays in the self-test. Each device once, again only after it confirmed.
-- **"What is the reception check?":** an expandable text under the list of recipient groups and in the form explains the steps, the sequence and the connection with the self-test, the maintenance message and the HealthCheck services.
-- **Sequence in the form:** a timeline "How it works" follows the chosen steps, the time limit and the repeat live.
+- **Reception check for recipient groups:** a group can check on a schedule whether messages reach each phone. Off by default; set per group under Configuration › Notifications › Recipient groups (pencil, also for groups of Home Assistant). Three steps, each can be switched on or off (at least one): a silent command (invisible on the phone), a message with an image (the phone loads the image, which confirms it) and a push action "I received it" (asks to confirm). It runs only on the schedule you choose (weekly, monthly, every 3 or 6 months, yearly; weekday and time; default monthly, Sunday, 10:00), never when arming. "Counts as failed after" (1 minute to 14 days, default 3 hours) starts with the check; the waits of the steps are shortened to the time left. Inside that time the quiet steps repeat (default automatic, every 15 minutes or earlier for a short limit; your own interval from 1 minute to 14 days, 0 = never); the push action is sent once. A device that does not confirm in time is a finding of the self-test (message "Self-test" to the maintenance recipients, error to the HealthCheck services like every finding) and goes away when the device confirms again. Services without proof of delivery (everything except `notify.mobile_app_*`) are "not checkable", never a failure. The list shows the state per group, a play button (check now, red while running, stops it), the history and the pencil; the checkbox "Show unused groups" shows groups of Home Assistant that are no recipient anywhere (hidden by default). The window "History" shows history (a dot per check and device in four colours), confirmation time and device (name and service to copy) with ranges from 3 hours to 1 year, search and sorting. Part of the backup and of "Reset shared data". The image address contains a code that is valid only during the check; nothing secret is shown, logged or stored in the backup.
 
 ### Known limits
 
@@ -2649,6 +2664,7 @@ First pre-release: the alarm core with Apple HomeKit support. The graphical setu
 - **Restart:** state, delays and alarm continue after a restart or when the options change. An entry delay that ran out during the restart becomes an alarm. A sensor that comes back from "unavailable" as open does not trigger.
 - **Languages:** English and German.
 
+[1.103.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.103.0
 [1.102.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.102.0
 [1.101.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.101.0
 [1.100.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.100.1

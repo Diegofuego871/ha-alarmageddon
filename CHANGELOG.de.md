@@ -7,14 +7,29 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [1.103.0] - 2026-11-29
+
+### Hinzugefügt
+
+- **Eigene Meldungsart "Empfangsprüfung":** unter Konfiguration › Meldungen › Wartungsmeldungen eine Karte mit Schalter, Test (Play) und Stift wie bei Selbsttest und HealthCheck. Ein Gerät, das nicht bestätigt hat, geht als diese Meldung hinaus (eigene Empfänger, eigener Text und "bleibt in Home Assistant stehen", Standard an, nicht kritisch) und nicht mehr als "Selbsttest"; der Befund selbst bleibt im Selbsttest. Je Gerät einmal, erst nach einer Bestätigung wieder.
+- **"Was ist die Empfangsprüfung?":** ein aufklappbarer Text unter der Liste der Empfängergruppen und im Formular erklärt die Stufen, den Ablauf und den Zusammenhang mit Selbsttest, Wartungsmeldung und HealthCheck-Diensten.
+- **Ablauf im Formular:** eine Zeitleiste "So läuft es ab" folgt den gewählten Stufen, der Frist und der Wiederholung sofort.
+
+### Geändert
+
+- **Verlaufsfenster wie das Protokoll der HealthCheck-Dienste neu gebaut:** dieselben Bausteine (Kopf mit Auswahl und runden Knöpfen, Reiter und Zeitraum mit gleitender Kapsel, Kennzahlen, Raster mit einer Zeile je Gerät in den Farben der Stufen, Liste mit Suche und Sortierung, die scrollt, während der Kopf stehen bleibt). Vorher war das Fenster eine vereinfachte eigene Fassung.
+- **Liste der Empfängergruppen:** die Zeile mit dem Dienstnamen (`notify.…`) entfällt, Name, Marke und Schloss stehen zusammen, auf dem Handy haben die Knöpfe eine eigene Zeile. Das Kontrollkästchen "Nicht verwendete Gruppen anzeigen" ist jetzt ein grosser Schalter mit Zähler; gibt es nichts zu zeigen, ist er ausgegraut und sagt es.
+- **Formular:** die Einheiten von "Ausfall gilt nach" und "Wiederholen alle" sind vollständig lesbar (Minuten, Stunden, Tage), Rhythmus und Wochentag stehen nebeneinander.
+
+### Behoben
+
+- **CI:** das Suchfeld der Liste der Empfängergruppen wurde bei breiterer Schrift vom Kontrollkästchen überdeckt (Test `groupsui`).
+
 ## [1.102.0] - 2026-11-29
 
 ### Hinzugefügt
 
-- **Empfangsprüfung für Empfängergruppen:** eine Gruppe kann nach Zeitplan prüfen, ob Meldungen bei jedem Handy ankommen. Standardmässig aus; je Gruppe unter Konfiguration › Meldungen › Empfängergruppen einzustellen (Stift, auch bei Gruppen von Home Assistant). Drei Stufen, jede ein- und ausschaltbar (mindestens eine): ein stiller Befehl (auf dem Handy unsichtbar), eine Meldung mit Bild (das Handy lädt das Bild, das bestätigt es) und eine Push-Aktion "Habe ich erhalten" (fragt nach Bestätigung). Sie läuft nur nach dem gewählten Zeitplan (wöchentlich, monatlich, alle 3 oder 6 Monate, jährlich; Wochentag und Uhrzeit; Standard monatlich, Sonntag, 10:00), nie beim Scharfschalten. "Ausfall gilt nach" (1 Minute bis 14 Tage, Standard 3 Stunden) beginnt mit der Prüfung; die Wartezeiten der Stufen werden auf die verbleibende Zeit gekürzt. Innerhalb dieser Zeit werden die leisen Stufen wiederholt (Standard automatisch, alle 15 Minuten oder bei kurzer Frist früher; eigener Abstand von 1 Minute bis 14 Tagen, 0 = nie); die Push-Aktion geht einmal hinaus. Ein Gerät, das nicht rechtzeitig bestätigt, ist ein Befund des Selbsttests (Meldung "Selbsttest" an die Wartungs-Empfänger, Fehler an die HealthCheck-Dienste wie bei jedem Befund) und verschwindet, wenn das Gerät wieder bestätigt. Dienste ohne Zustellnachweis (alles ausser `notify.mobile_app_*`) sind "nicht prüfbar", nie ein Fehler. Die Liste zeigt den Stand je Gruppe, einen Play-Knopf (jetzt prüfen, rot während der Prüfung, bricht sie ab), den Verlauf und den Stift; der Schalter "Nicht verwendete Gruppen anzeigen" (mit Zähler, ausgegraut, wenn es nichts zu zeigen gibt) zeigt Gruppen von Home Assistant, die nirgends Empfänger sind (standardmässig ausgeblendet). Das Fenster "Verlauf" zeigt Verlauf (ein Punkt je Prüfung und Gerät in vier Farben), Bestätigungszeit und Gerät (Name und Dienst zum Kopieren) mit Zeiträumen von 3 Stunden bis 1 Jahr, Suche und Sortierung. Teil des Backups und von "Gemeinsame Daten zurücksetzen". Die Adresse des Bildes enthält einen Code, der nur während der Prüfung gilt; nichts Geheimes wird angezeigt, protokolliert oder im Backup abgelegt.
-- **Eigene Meldungsart "Empfangsprüfung":** unter Konfiguration › Meldungen › Wartungsmeldungen eine Karte mit Schalter, Test (Play) und Stift wie bei Selbsttest und HealthCheck. Ein Gerät, das nicht bestätigt hat, geht als diese Meldung hinaus (eigene Empfänger, eigener Text und "bleibt in Home Assistant stehen", Standard an, nicht kritisch) und nicht mehr als "Selbsttest"; der Befund selbst bleibt im Selbsttest. Je Gerät einmal, erst nach einer Bestätigung wieder.
-- **"Was ist die Empfangsprüfung?":** ein aufklappbarer Text unter der Liste der Empfängergruppen und im Formular erklärt die Stufen, den Ablauf und den Zusammenhang mit Selbsttest, Wartungsmeldung und HealthCheck-Diensten.
-- **Ablauf im Formular:** eine Zeitleiste "So läuft es ab" folgt den gewählten Stufen, der Frist und der Wiederholung sofort.
+- **Empfangsprüfung für Empfängergruppen:** eine Gruppe kann nach Zeitplan prüfen, ob Meldungen bei jedem Handy ankommen. Standardmässig aus; je Gruppe unter Konfiguration › Meldungen › Empfängergruppen einzustellen (Stift, auch bei Gruppen von Home Assistant). Drei Stufen, jede ein- und ausschaltbar (mindestens eine): ein stiller Befehl (auf dem Handy unsichtbar), eine Meldung mit Bild (das Handy lädt das Bild, das bestätigt es) und eine Push-Aktion "Habe ich erhalten" (fragt nach Bestätigung). Sie läuft nur nach dem gewählten Zeitplan (wöchentlich, monatlich, alle 3 oder 6 Monate, jährlich; Wochentag und Uhrzeit; Standard monatlich, Sonntag, 10:00), nie beim Scharfschalten. "Ausfall gilt nach" (1 Minute bis 14 Tage, Standard 3 Stunden) beginnt mit der Prüfung; die Wartezeiten der Stufen werden auf die verbleibende Zeit gekürzt. Innerhalb dieser Zeit werden die leisen Stufen wiederholt (Standard automatisch, alle 15 Minuten oder bei kurzer Frist früher; eigener Abstand von 1 Minute bis 14 Tagen, 0 = nie); die Push-Aktion geht einmal hinaus. Ein Gerät, das nicht rechtzeitig bestätigt, ist ein Befund des Selbsttests (Meldung "Selbsttest" an die Wartungs-Empfänger, Fehler an die HealthCheck-Dienste wie bei jedem Befund) und verschwindet, wenn das Gerät wieder bestätigt. Dienste ohne Zustellnachweis (alles ausser `notify.mobile_app_*`) sind "nicht prüfbar", nie ein Fehler. Die Liste zeigt den Stand je Gruppe, einen Play-Knopf (jetzt prüfen, rot während der Prüfung, bricht sie ab), den Verlauf und den Stift; das Kontrollkästchen "Nicht verwendete Gruppen anzeigen" zeigt Gruppen von Home Assistant, die nirgends Empfänger sind (standardmässig ausgeblendet). Das Fenster "Verlauf" zeigt Verlauf (ein Punkt je Prüfung und Gerät in vier Farben), Bestätigungszeit und Gerät (Name und Dienst zum Kopieren) mit Zeiträumen von 3 Stunden bis 1 Jahr, Suche und Sortierung. Teil des Backups und von "Gemeinsame Daten zurücksetzen". Die Adresse des Bildes enthält einen Code, der nur während der Prüfung gilt; nichts Geheimes wird angezeigt, protokolliert oder im Backup abgelegt.
 
 ### Bekannte Grenzen
 
@@ -2649,6 +2664,7 @@ Erste Vorabversion: der Kern der Alarmanlage mit Unterstützung für Apple HomeK
 - **Neustart:** Zustand, Verzögerungen und Alarm laufen nach einem Neustart oder beim Ändern der Optionen weiter. Eine Eingangsverzögerung, die während des Neustarts abgelaufen ist, wird zum Alarm. Ein Sensor, der aus "nicht verfügbar" als offen zurückkommt, löst nicht aus.
 - **Sprachen:** Englisch und Deutsch.
 
+[1.103.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.103.0
 [1.102.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.102.0
 [1.101.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.101.0
 [1.100.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.100.1
