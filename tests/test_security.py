@@ -99,6 +99,10 @@ COMMANDS: dict[str, dict[str, Any]] = {
     "healthcheck_ping": {"check_id": "x", "kind": "ok"},
     "healthcheck_history": {"check_id": "x", "hours": 24},
     "wizard": {"entry_id": "ENTRY", "action": "later"},
+    "preview_group": {"name": "Familie"},
+    "add_group": {"name": "Familie", "members": []},
+    "update_group": {"group_id": "x", "members": []},
+    "remove_group": {"group_id": "x"},
 }
 
 

@@ -7,7 +7,19 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [1.100.0] - 2026-11-29
+
+### Hinzugefügt
+
+- **Empfängergruppen:** mehrere Handys oder andere Benachrichtigungsdienste unter einem Namen. Eine Gruppe ist ein eigener Dienst `notify.<name>` (zum Beispiel `notify.familie`), der Titel, Nachricht und `data` (kritische Push-Meldungen, Aktionsknöpfe) unverändert an alle Mitglieder weitergibt. Er steht in ganz Home Assistant bereit, auch für eigene Automationen, und lässt sich wie jeder andere Dienst als Empfänger wählen. Unter Konfiguration › Meldungen steht ganz oben ein neues Kapitel "Empfängergruppen" (Zusammenfassung, "Gruppe hinzufügen", "Gruppen anzeigen", wie bei Routinen und Codes); das Fenster listet die Gruppen mit Suche, Filterpillen (Alle, Von Alarmageddon, Von Home Assistant) und einer Tabelle mit den Mitgliedern; Gruppen, die Home Assistant selbst mitbringt (Benachrichtigungsart `group`), stehen mit in der Liste, nur lesbar und mit der Marke "Home Assistant". Der Einrichtungsassistent hat oben im Schritt "Meldungen" eine Zeile mit einem Knopf, der dasselbe Fenster öffnet. Der Name wird zum Dienstnamen und lässt sich danach nicht mehr ändern (Automationen und Empfänger nutzen ihn); ein Name, den es als Dienst schon gibt, wird abgelehnt, ein vorhandener Dienst nie überschrieben. Ein Mitglied, das scheitert, hängt (Grenze 10 Sekunden) oder fehlt, hält die übrigen nie auf. Eine Gruppe kann keine andere Gruppe enthalten. Die Gruppen sind Teil des Backups und von "Gemeinsame Daten zurücksetzen". Warum nicht die Gruppen aus den Helfern von Home Assistant: sie bestehen aus Benachrichtigungs-Entitäten, die Companion App bietet aber nur den älteren Dienst `notify.mobile_app_*`.
+
+### Geändert
+
+- **Ein Code, der mit einem Benutzer von Home Assistant verknüpft ist, trägt dessen Namen:** im Formular "Code hinzufügen" ist das Feld "Name" gesperrt und zeigt den Namen des gewählten Benutzers ("Folgt dem Namen dieses Benutzers in Home Assistant"). Wird der Benutzer in Home Assistant umbenannt, gilt der neue Name sofort überall: in der Liste der Codes, bei "geändert von" und in den Protokolleinträgen ab dann, ob der Benutzer im Panel schaltet oder den Code tippt. Ohne Benutzer behält der Code seinen eigenen Namen, auch wenn der Benutzer in Home Assistant gelöscht wird (der letzte Name gilt als Rückfall). Ältere Protokolleinträge behalten den Namen, mit dem sie geschrieben wurden.
+
 ## [1.99.1] - 2026-11-29
+
+Nicht veröffentlicht; enthalten in 1.100.0.
 
 ### Geändert
 
@@ -2602,7 +2614,7 @@ Erste Vorabversion: der Kern der Alarmanlage mit Unterstützung für Apple HomeK
 - **Neustart:** Zustand, Verzögerungen und Alarm laufen nach einem Neustart oder beim Ändern der Optionen weiter. Eine Eingangsverzögerung, die während des Neustarts abgelaufen ist, wird zum Alarm. Ein Sensor, der aus "nicht verfügbar" als offen zurückkommt, löst nicht aus.
 - **Sprachen:** Englisch und Deutsch.
 
-[1.99.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.99.1
+[1.100.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.100.0
 [1.99.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.99.0
 [1.98.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.98.0
 [1.97.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.97.0

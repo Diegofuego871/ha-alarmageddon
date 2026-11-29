@@ -1039,14 +1039,30 @@ export class SystemUi {
     const dlg = this._codeDlg(true);
     const userBody = `<select class="ag-input" data-sys="cf" data-key="user_id" data-init="${esc(own)}" aria-label="${esc(this._t("codeUser"))}">
         <option value="">${esc(this._t("codeUserNone"))}</option>${gone}${options}</select>`;
-    const nameBody = `<input class="ag-input" data-sys="cf" data-key="name" maxlength="40" autocomplete="off" value="${esc(c?.name || mine?.name || "")}" data-init="${esc(c?.name || "")}" aria-label="${esc(this._t("codeName"))}">`;
+    const nameBody = `<input class="ag-input" data-sys="cf" data-key="name" maxlength="40" autocomplete="off" value="${esc(c?.name || mine?.name || "")}" data-init="${esc(c?.name || "")}" aria-label="${esc(this._t("codeName"))}">
+      <small class="ag-chap-h ag-codename-note" hidden>${esc(this._t("codeNameFollows"))}</small>`;
     dlg.innerHTML = `<div class="ag-dlg-body ag-codeform">${iconTitle("hand", TINT.codes, this._t(c ? "codeEdit" : "codeAdd"))}
       ${chapter(this._t("codeUser"), userBody, this._t("codeUserHint"))}
       ${chapter(this._t("codeName"), nameBody)}
       ${chapter(this._t("codeValue"), this._codeFields(), c ? this._t("codeKeepHint") : "")}
       ${this._codeFormEnd(`data-id="${esc(c?.id || "")}"`)}`;
+    this._syncCodeName(dlg);
     dlg.showModal();
     this._focusName(dlg);
+  }
+
+  // Mit einem Benutzer von Home Assistant verknüpft gilt immer dessen aktueller Name (1.100.0, Wunsch des Nutzers 2026-11-29): das Feld zeigt ihn gesperrt,
+  // der Server speichert ihn nur als Rückfall und liest ihn bei jeder Anzeige und jedem "geändert von" neu. Ohne Benutzer (oder mit einem, den Home
+  // Assistant nicht mehr listet) bleibt das Feld frei.
+  _syncCodeName(dlg) {
+    const sel = dlg.querySelector('[data-key="user_id"]');
+    const name = dlg.querySelector('[data-key="name"]');
+    if (!sel || !name) return;
+    const user = sel.value ? (this.host._data?.users || []).find((u) => u.id === sel.value) : null;
+    if (user) name.value = user.name;
+    name.disabled = !!user;
+    const note = dlg.querySelector(".ag-codename-note");
+    if (note) note.hidden = !user;
   }
 
   // Zwei Felder für den Code (Code und Wiederholung), je mit Auge
@@ -1634,11 +1650,7 @@ export class SystemUi {
       return true;
     }
     if (el.dataset.sys === "cf") {
-      // Benutzer gewählt und noch kein Name: Name des Benutzers vorschlagen
-      if (el.dataset.key === "user_id" && el.value) {
-        const name = this._codeDlg().querySelector('[data-key="name"]');
-        if (!name.value) name.value = (this.host._data?.users || []).find((u) => u.id === el.value)?.name || "";
-      }
+      if (el.dataset.key === "user_id") this._syncCodeName(this._codeDlg());
       this._codeError("");
       this.codeWarn();
       return true;

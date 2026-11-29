@@ -232,6 +232,18 @@
       { id: "d4e5f6a1b2c3", name: "Uptime Kuma", url: "https://status.example.org/api/push/Kp4Rz8Lm2N?status=up&msg=OK", fail_suffix: "?status=down", interval: 60, status: null },
       { id: "e5f6a1b2c3d4", name: "Garage", url: "https://ping.example.net/check/garage", fail_suffix: "", interval: 86400, status: st(5 * 3600e3, "ok", "ok", 204) },
     ];
+    // Empfängergruppen (1.100.0): Dienste, die es schon gibt, und die Gruppen (leer; `?groups=sample` mit erfundenen Beispielen)
+    var baseServices = ["notify.mobile_app_diego", "notify.mobile_app_partnerin", "notify.mobile_app_tablet"];
+    window.__groups = params.get("groups") === "sample"
+      ? {
+        own: [
+          { id: "g_familie", name: "Familie", service: "notify.familie", members: ["notify.mobile_app_diego", "notify.mobile_app_partnerin"], registered: true },
+          { id: "g_gaeste", name: "Gäste", service: "notify.gaste", members: ["notify.mobile_app_tablet"], registered: true },
+          { id: "g_wartung", name: "Wartung", service: "notify.wartung", members: ["notify.mobile_app_diego"], registered: false },
+        ],
+        ha: [{ name: "alle_handys", service: "notify.alle_handys", members: ["notify.mobile_app_diego", "notify.mobile_app_partnerin", "notify.mobile_app_tablet"] }],
+      }
+      : { own: [], ha: [] };
     window.__healthchecks = params.get("hc") === "sample" ? sample : params.get("hc") === "one" ? [sample[0]] : params.get("hc") === "full" ? [...sample, ...extra] : [];
     window.__hcCalls = [];
   }
@@ -507,7 +519,9 @@
         healthchecks: window.__systems.length ? window.__healthchecks.map((i) => ({ ...i, log: window.__hcLogBrief(i) })) : [], healthcheck_max: 5,
         // Letzte echte Änderung (offen <-> zu) vom Server; die meisten Sensoren haben (noch) keine
         last_changes: { "binary_sensor.haustuer": iso(5 * 86400e3), "binary_sensor.fenster_kueche": iso(2 * 3600e3) },
-        notify_services: ["notify.mobile_app_diego", "notify.mobile_app_partnerin", "notify.mobile_app_tablet"],
+        notify_services: [...baseServices, ...window.__groups.own.map((g) => g.service)].sort(),
+        // Empfängergruppen (1.100.0): eigene (mit Dienst) und die von Home Assistant (nur lesbar); `?groups=sample` füllt sie mit erfundenen Beispielen
+        recipient_groups: { own: JSON.parse(JSON.stringify(window.__groups.own)), ha: JSON.parse(JSON.stringify(window.__groups.ha)), max: 20, max_members: 20, name_max: 40 },
         custom_sounds: JSON.parse(JSON.stringify(window.__customSounds)), custom_sound_limits: { max: 20, seconds: 30, bytes: 8 * 1024 * 1024, total: 12 * 1024 * 1024, ffmpeg: params.get("ffmpeg") !== "0" },
         sounds: [["siren", 4], ["beep", 3], ["klaxon", 3], ["hilo", 3], ["yelp", 3]].map(([id, seconds]) => ({ id, seconds, url: `/alarmageddon_sounds/${id}.wav` })),
         prealarms: [["chime", 2], ["warning", 2], ["pre_beep", 1], ["pre_pulse", 1], ["pre_rising", 1]].map(([id, seconds]) => ({ id, seconds, url: `/alarmageddon_sounds/${id}.wav` })),
@@ -749,6 +763,51 @@
       return window.__hcLogHistory(item, msg.hours);
     }
     // HealthCheck (1.65.0): Prüfungen wie der Server (settings.valid_healthcheck_url, valid_fail_suffix, Grenzen)
+    // Empfängergruppen (1.100.0): wie der Server (recipient_groups.py, websocket_api.py): Dienstname aus dem Namen, Kollisionen, Mitglieder
+    if (/^alarmageddon\/(preview_group|add_group|update_group|remove_group)$/.test(msg.type)) {
+      window.__calls.push(msg);
+      const own = window.__groups.own;
+      const slug = (name) => /[\p{L}\p{N}]/u.test(name) ? name.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "") : "";
+      const taken = (service) => ["notify", "send_message", "persistent_notification"].includes(service) || baseServices.includes(`notify.${service}`) || window.__groups.ha.some((g) => g.service === `notify.${service}`) || own.some((g) => g.service === `notify.${service}`);
+      const clean = (name) => String(name || "").split(/\s+/).filter(Boolean).join(" ").slice(0, 40).trim();
+      if (msg.type === "alarmageddon/preview_group") {
+        const service = slug(clean(msg.name));
+        if (!service) return { error: "name_required" };
+        return taken(service) ? { service: `notify.${service}`, error: "name_taken" } : { service: `notify.${service}` };
+      }
+      const check = (members, current = []) => {
+        for (const m of members) {
+          if (!/^notify\.[a-z0-9_]+$/.test(m)) return "invalid_member";
+          if (own.some((g) => g.service === m)) return "group_member";
+          if (!current.includes(m) && !baseServices.includes(m)) return "unknown_member";
+        }
+        return null;
+      };
+      if (msg.type === "alarmageddon/add_group") {
+        const name = clean(msg.name);
+        const service = slug(name);
+        if (!service) throw err("name_required");
+        if (taken(service)) throw err("name_taken");
+        if (own.length >= 20) throw err("too_many");
+        const members = [...new Set(msg.members)];
+        const bad = check(members);
+        if (bad) throw err(bad);
+        const id = `g_${Date.now()}_${own.length}`;
+        own.push({ id, name, service: `notify.${service}`, members, registered: true });
+        return { id, service: `notify.${service}` };
+      }
+      const group = own.find((g) => g.id === msg.group_id);
+      if (!group) throw err("not_found");
+      if (msg.type === "alarmageddon/update_group") {
+        const members = [...new Set(msg.members)];
+        const bad = check(members, group.members);
+        if (bad) throw err(bad);
+        group.members = members;
+        return { ok: true };
+      }
+      window.__groups.own = own.filter((g) => g !== group);
+      return { ok: true };
+    }
     if (msg.type === "alarmageddon/healthcheck_save" || msg.type === "alarmageddon/healthcheck_delete" || msg.type === "alarmageddon/healthcheck_ping") {
       window.__hcCalls.push(JSON.parse(JSON.stringify(msg)));
       const list = window.__healthchecks;

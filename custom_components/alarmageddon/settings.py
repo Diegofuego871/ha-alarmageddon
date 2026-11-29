@@ -18,6 +18,7 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
+from .recipient_groups import valid_recipient_groups
 from .const import (
     AUTO_BACKUP_DAYS,
     AUTO_BACKUP_DEFAULT,
@@ -424,6 +425,8 @@ class Settings:
             "auto_backup": dict(AUTO_BACKUP_DEFAULT),
             # HealthCheck (1.65.0): Lebenszeichen an externe Dienste, für alle Anlagen; Teil des Backups (Entscheid des Nutzers)
             "healthchecks": [],
+            # Empfängergruppen (1.100.0): eigene Dienste notify.<name>, für alle Anlagen; Teil des Backups
+            "recipient_groups": [],
             # Letzte echte Änderung (offen <-> zu) je Sensor, ISO-Zeit; intern, nicht in der Sicherung (Laufzeitdaten)
             "last_changes": {},
             # Einrichtungsassistent je Anlage (1.69.0, const.WIZARD_STEPS); nicht im Backup
@@ -483,6 +486,7 @@ class Settings:
         self.data["names_with_device"] = self.data.get("names_with_device") is not False
         self.data["auto_backup"] = valid_auto_backup(self.data.get("auto_backup"))
         self.data["healthchecks"] = valid_healthchecks(self.data.get("healthchecks"))
+        self.data["recipient_groups"] = valid_recipient_groups(self.data.get("recipient_groups"))
         # Reste der früheren Update-Funktion (bis 0.27.0) beim Laden verwerfen
         self.data.pop("update", None)
         self.data.pop("update_notified", None)
@@ -584,6 +588,15 @@ class Settings:
         await self._async_write()
 
     @property
+    def recipient_groups(self) -> list[dict[str, Any]]:
+        return self.data["recipient_groups"]
+
+    async def async_set_recipient_groups(self, items: list[dict[str, Any]]) -> None:
+        # Gruppen ändern nichts an den Anlagen: speichern ohne sie neu zu laden (recipient_groups.async_sync meldet die Dienste neu an)
+        self.data["recipient_groups"] = valid_recipient_groups(items)
+        await self._async_write()
+
+    @property
     def names_with_device(self) -> bool:
         return self.data.get("names_with_device") is not False
 
@@ -615,13 +628,14 @@ class Settings:
     async def async_reset_shared(self) -> None:
         """
         Die gemeinsamen Einstellungen auf Werkseinstellungen zurücksetzen (1.94.0, Zurücksetzen der einzigen Anlage mit "Gemeinsame Daten zurücksetzen"):
-        Voreinstellungen je Sensorart, Benachrichtigungen, Anzeige der Namen und die HealthCheck-Dienste. Die automatische Sicherung, der Stand des
+        Voreinstellungen je Sensorart, Benachrichtigungen, Anzeige der Namen, die HealthCheck-Dienste und die Empfängergruppen. Die automatische Sicherung, der Stand des
         Einrichtungsassistenten und die gemerkten Änderungen bleiben (eigene Töne und Backups verwaltet der Aufrufer bzw. nie).
         """
         self.data["presets"] = valid_presets(copy.deepcopy(DEFAULT_PRESETS))
         self.data["notify"] = valid_notify({})
         self.data["names_with_device"] = True
         self.data["healthchecks"] = []
+        self.data["recipient_groups"] = []
         await self._async_write()
 
     @callback

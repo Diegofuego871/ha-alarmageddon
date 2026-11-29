@@ -10,8 +10,8 @@ const V = new URL(import.meta.url).search;
 const [
   { pickLang, translate }, { CSS },
   { ic, esc, MODE_ICON, MODE_KEY, ARMED, DC, GONE, POLL_MS, SOFT_MS, WS_TIMEOUT_MS, errText, isConnectionError, LOW_BATTERY, copyBtn, copyValue, chapter, iconTitle, dangerTitle, bkAboutBody, accentColor, accentGrid },
-  { ListUi }, { SensorsUi }, { SystemUi }, { ActionsUi }, { NotifyUi }, { LogUi }, { SensorView }, { loaderHtml, loaderStart }, { filePicked }, { SelfTestUi }, { HealthCheckUi }, { HealthLogView }, { WizardUi },
-] = await Promise.all(["strings", "styles", "common", "list", "sensors", "system", "actions", "notify", "log", "sensorview", "loader", "customsounds", "selftest", "healthcheck", "healthlog", "wizard"].map((name) => import(`./${name}.js${V}`)));
+  { ListUi }, { SensorsUi }, { SystemUi }, { ActionsUi }, { NotifyUi }, { LogUi }, { SensorView }, { loaderHtml, loaderStart }, { filePicked }, { SelfTestUi }, { HealthCheckUi }, { HealthLogView }, { WizardUi }, { GroupsUi },
+] = await Promise.all(["strings", "styles", "common", "list", "sensors", "system", "actions", "notify", "log", "sensorview", "loader", "customsounds", "selftest", "healthcheck", "healthlog", "wizard", "groups"].map((name) => import(`./${name}.js${V}`)));
 /** Nach so langer Abwesenheit startet das Panel wieder auf der Übersicht (Merkzettel für Reiter und Unterreiter) */
 const AWAY_MS = 30 * 60 * 1000;
 // Knopf des Einrichtungsassistenten im Kopf (1.71.0): der Zauberstab schwingt einmal, so lange nach dem Erscheinen (Wunsch des Nutzers: "nach 5 Sekunden")
@@ -52,6 +52,7 @@ class AlarmageddonPanel extends HTMLElement {
     this.sensorView = new SensorView(this);
     this.selftest = new SelfTestUi(this);
     this.healthcheck = new HealthCheckUi(this);
+    this.groups = new GroupsUi(this); // Empfängergruppen (1.100.0)
     this.hcLog = new HealthLogView(this); // Protokoll der HealthCheck-Dienste (1.68.0)
     this.wizard = new WizardUi(this); // Einrichtungsassistent (1.69.0)
   }
@@ -106,7 +107,7 @@ class AlarmageddonPanel extends HTMLElement {
   _init() {
     this._root.innerHTML = `<style>${CSS}</style><div class="ag-root"><div class="ag-content"></div>
       <dialog class="ag-dlg" id="ag-code"></dialog><dialog class="ag-dlg" id="ag-rename"></dialog><dialog class="ag-dlg" id="ag-add"></dialog><dialog class="ag-dlg ag-wide" id="ag-accent"></dialog><dialog class="ag-dlg" id="ag-reset"></dialog><dialog class="ag-dlg" id="ag-delete"></dialog><dialog class="ag-dlg" id="ag-discard"></dialog><dialog class="ag-dlg" id="ag-view"></dialog>
-      <dialog class="ag-dlg ag-wide" id="ag-presets"></dialog><dialog class="ag-dlg ag-wide" id="ag-papply"></dialog><dialog class="ag-dlg ag-wide" id="ag-rtlist"></dialog><dialog class="ag-dlg ag-wide" id="ag-bklist"></dialog><dialog class="ag-dlg ag-wide" id="ag-cslist"></dialog><dialog class="ag-dlg ag-wide" id="ag-codelist"></dialog><dialog class="ag-dlg ag-sheetdlg" id="ag-sheet"></dialog>
+      <dialog class="ag-dlg ag-wide" id="ag-presets"></dialog><dialog class="ag-dlg ag-wide" id="ag-papply"></dialog><dialog class="ag-dlg ag-wide" id="ag-rtlist"></dialog><dialog class="ag-dlg ag-wide" id="ag-bklist"></dialog><dialog class="ag-dlg ag-wide" id="ag-cslist"></dialog><dialog class="ag-dlg ag-wide" id="ag-codelist"></dialog><dialog class="ag-dlg ag-wide" id="ag-grouplist"></dialog><dialog class="ag-dlg" id="ag-group"></dialog><dialog class="ag-dlg ag-sheetdlg" id="ag-sheet"></dialog>
       <dialog class="ag-dlg ag-wide" id="ag-step"></dialog><dialog class="ag-dlg ag-wide" id="ag-xfer"></dialog><dialog class="ag-dlg ag-wide" id="ag-mon"></dialog><dialog class="ag-dlg ag-wide" id="ag-monstep"></dialog><dialog class="ag-dlg" id="ag-codes"></dialog><dialog class="ag-dlg" id="ag-confirm"></dialog><dialog class="ag-dlg ag-wide" id="ag-pick"></dialog><dialog class="ag-dlg ag-wide ag-svdlg" id="ag-sensor"></dialog><dialog class="ag-dlg ag-wide" id="ag-selftest"></dialog><dialog class="ag-dlg ag-wide" id="ag-stchecked"></dialog><dialog class="ag-dlg ag-wide" id="ag-hclist"></dialog><dialog class="ag-dlg ag-wide ag-svdlg" id="ag-hclog"></dialog><dialog class="ag-dlg ag-wide" id="ag-hcform"></dialog><dialog class="ag-dlg" id="ag-wzask"></dialog><dialog class="ag-dlg ag-wide" id="ag-ntkind"></dialog><dialog class="ag-dlg ag-wide" id="ag-wzpick"></dialog></div>`;
     this._content = this._root.querySelector(".ag-content");
     if (typeof ResizeObserver !== "undefined") new ResizeObserver(() => this._stickySync()).observe(this._content);
@@ -333,6 +334,7 @@ class AlarmageddonPanel extends HTMLElement {
       this._fetchForecast();
       this.selftest.render(); // offenes Fenster des Selbsttests mit den neuen Befunden
       this.healthcheck.renderList(); // und das Fenster der Lebenszeichen mit dem letzten Ergebnis
+      this.groups.refresh(); // und das Fenster der Empfängergruppen
       // Erstes Laden: alles; danach nur die Ansicht, damit Suchfeld und Fokus bleiben
       if (!this._loaded || !this._view) {
         this._loaded = true;
@@ -1451,7 +1453,7 @@ class AlarmageddonPanel extends HTMLElement {
       ${dangerTitle("trash", this._t("delDialogTitle", { name: s.title }))}
       <div class="ag-delwarn">${esc(this._t("delIrreversible"))}</div>
       <div class="ag-delbox"><b>${esc(this._t("delGoes"))}</b><ul>${li("delGoes1")}${li("delGoes2")}${li("delGoes3")}${this._systems().length === 1 ? li("delGoes4") : ""}</ul>
-        <b>${esc(this._t("delStays"))}</b><ul>${this._systems().length > 1 ? li("delStays1") : ""}${li("delStays2")}${li("delStays3")}${(Array.isArray(this._data?.healthchecks) ? this._data.healthchecks.length : 0) > 0 ? `<li>${esc(this._t("rsSChecks", { n: this._data.healthchecks.length }))}</li>` : ""}${(Array.isArray(this._data?.custom_sounds) ? this._data.custom_sounds.length : 0) > 0 ? `<li>${esc(this._t("rsSSounds", { n: this._data.custom_sounds.length }))}</li>` : ""}${li("delStays4")}</ul></div>
+        <b>${esc(this._t("delStays"))}</b><ul>${this._systems().length > 1 ? li("delStays1") : ""}${li("delStays2")}${li("delStays3")}${(Array.isArray(this._data?.healthchecks) ? this._data.healthchecks.length : 0) > 0 ? `<li>${esc(this._t("rsSChecks", { n: this._data.healthchecks.length }))}</li>` : ""}${(this._data?.recipient_groups?.own?.length || 0) > 0 ? `<li>${esc(this._t("rsSGroups", { n: this._data.recipient_groups.own.length }))}</li>` : ""}${(Array.isArray(this._data?.custom_sounds) ? this._data.custom_sounds.length : 0) > 0 ? `<li>${esc(this._t("rsSSounds", { n: this._data.custom_sounds.length }))}</li>` : ""}${li("delStays4")}</ul></div>
       <div class="ag-t2 ag-small">${esc(this._t("delOutside", { entity: s.entity_id }))}</div>
       <label class="ag-orow ag-rename-ids"><div class="ag-otx"><b>${esc(this._t("delBackup"))}</b><small>${esc(this._t("delBackupHint"))}</small></div>
         <button type="button" class="ag-toggle on" data-act="delete-backup" role="switch" aria-checked="true" aria-label="${esc(this._t("delBackup"))}"></button></label>
@@ -1537,12 +1539,12 @@ class AlarmageddonPanel extends HTMLElement {
       li("rsGSensors", count(s?.sensors)), li("rsGCodes", count(s?.codes)), li("rsGSteps", steps), li("rsGRoutines", count(s?.routines)),
       li("rsGMonitors", count(s?.monitors) + count(s?.monitor_sensors)), li("rsGSettings"),
       log ? li("rsGLog") : "",
-      shared ? li("rsGPresets") + li("rsGChecks", count(this._data?.healthchecks)) + li("rsGSounds", count(this._data?.custom_sounds)) : "",
+      shared ? li("rsGPresets") + li("rsGChecks", count(this._data?.healthchecks)) + li("rsGGroups", count(this._data?.recipient_groups?.own)) + li("rsGSounds", count(this._data?.custom_sounds)) : "",
     ].join("");
     const stays = [
       li("rsSName"), li("rsSBackups"),
       log ? "" : li("rsSLog"),
-      shared ? "" : li("rsSShared") + li("rsSChecks", count(this._data?.healthchecks)) + li("rsSSounds", count(this._data?.custom_sounds)),
+      shared ? "" : li("rsSShared") + li("rsSChecks", count(this._data?.healthchecks)) + li("rsSGroups", count(this._data?.recipient_groups?.own)) + li("rsSSounds", count(this._data?.custom_sounds)),
     ].join("");
     form.querySelector(".ag-resetplan").innerHTML = `<div class="ag-delwarn">${esc(t(backup ? "rsWarnBackup" : "rsWarnNoBackup"))}</div>
       <div class="ag-delbox"><b>${esc(t("rsGoes"))}</b><ul>${goes}</ul><b>${esc(t("rsStays"))}</b><ul>${stays}</ul>
@@ -2044,6 +2046,9 @@ class AlarmageddonPanel extends HTMLElement {
     // Einrichtungsassistent (1.69.0): eigene Knöpfe; die eingebetteten Ansichten laufen weiter über ihre Reiter (_tab/_sub stehen auf dem Schritt)
     const wz = ev.target.closest("[data-wz]");
     if (wz && this.wizard.onClick(wz)) return;
+    // Empfängergruppen (1.100.0): Kapitel, Zeile im Assistenten, Fenster mit Liste und Formular
+    const grp = ev.target.closest("[data-grp]");
+    if (grp && this.groups.onClick(grp)) return;
     // Protokoll der HealthCheck-Dienste (1.68.0): Bausteine der Sensoransicht in eigenem Fenster. Ein Tipp neben die offene Auswahl der Dienste
     // schliesst sie und tut trotzdem, was er soll (Kachel, Zeitraum, X)
     if (this.hcLog.menu && !ev.target.closest(".ag-hl-menu, #ag-hclog [data-sv='menu']")) this.hcLog.setMenu(false);
@@ -2196,6 +2201,7 @@ class AlarmageddonPanel extends HTMLElement {
   _onInput(ev) {
     const el = ev.target;
     if (el.dataset?.wz && this.wizard.onInput(el)) return;
+    if (el.dataset?.grp && this.groups.onInput(el)) return;
     if (el.dataset?.sv && el.closest("#ag-hclog") && this.hcLog.onInput(el)) return;
     if (el.dataset?.sv && this.sensorView.onInput(el)) return;
     if (el.dataset?.hc && this.healthcheck.onInput(el)) return;
@@ -2218,6 +2224,7 @@ class AlarmageddonPanel extends HTMLElement {
   _onChange(ev) {
     const el = ev.target;
     if (el.dataset?.wz && this.wizard.onChange(el)) return;
+    if (el.dataset?.grp && this.groups.onChange(el)) return;
     // Eigene Töne: Datei gewählt (im Fenster eines Tonschritts oder im Fenster "Eigene Töne"); der Name steht sofort neben dem Knopf
     if (el.dataset?.cs === "file") return filePicked(el, el.closest("#ag-step") ? this.actions.edit?.upload : this.systemUi.cs?.upload);
     // Codefeld verlassen: erst jetzt warnt "zu kurz" (1.63.0)

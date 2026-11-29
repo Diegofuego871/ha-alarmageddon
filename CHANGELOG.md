@@ -7,7 +7,19 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.100.0] - 2026-11-29
+
+### Added
+
+- **Recipient groups:** several phones or other notification services under one name. A group is an own service `notify.<name>` (for example `notify.family`) that passes title, message and `data` (critical pushes, action buttons) unchanged to all members. It is available in all of Home Assistant, also for your own automations, and can be chosen as a recipient like any other service. Under Configuration › Notifications a new chapter "Recipient groups" stands at the very top (summary, "Add group", "Show groups", like routines and codes); the window lists the groups with search, filter pills (All, From Alarmageddon, From Home Assistant) and a table with the members; groups that Home Assistant brings itself (notify platform `group`) are listed too, read-only and marked "Home Assistant". The setup assistant has one row with a button at the top of the step "Notifications" that opens the same window. The name becomes the service name and cannot be changed afterwards (automations and recipients use it); a name that already exists as a service is refused, an existing service is never overwritten. A member that fails, hangs (limit 10 seconds) or is missing never stops the others. A group cannot contain another group. The groups are part of the backup and of "Reset shared data". Why not the groups of the Home Assistant helpers: they consist of notification entities, and the Companion App only offers the older service `notify.mobile_app_*`.
+
+### Changed
+
+- **A code linked to a Home Assistant user takes the name of that user:** in the form "Add code" the field "Name" is locked and shows the name of the chosen user ("Follows the name of this user in Home Assistant"). Renaming the user in Home Assistant applies at once everywhere: the list of codes, "changed by" and the log entries made from then on, whether the user switches in the panel or types the code. Without a user the code keeps its own name, also when the user is deleted in Home Assistant (the last name serves as fallback). Older log entries keep the name they were written with.
+
 ## [1.99.1] - 2026-11-29
+
+Not released; included in 1.100.0.
 
 ### Changed
 
@@ -2602,7 +2614,7 @@ First pre-release: the alarm core with Apple HomeKit support. The graphical setu
 - **Restart:** state, delays and alarm continue after a restart or when the options change. An entry delay that ran out during the restart becomes an alarm. A sensor that comes back from "unavailable" as open does not trigger.
 - **Languages:** English and German.
 
-[1.99.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.99.1
+[1.100.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.100.0
 [1.99.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.99.0
 [1.98.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.98.0
 [1.97.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.97.0

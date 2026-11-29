@@ -323,12 +323,23 @@ class AlarmController:
         # Seit 1.90.0 gibt es nur noch Codes pro Person: ein Hauptcode früherer Versionen (bis 1.89.x) ist beim Laden einer geworden (__init__._migrate_main_code)
         return bool(self.codes)
 
-    def person_for_user(self, user_id: str | None) -> str | None:
-        """Name der Person, deren Code mit diesem HA-Benutzer verknüpft ist (für "geändert von")."""
-        return next((c["name"] for c in self.codes if user_id and c.get("user_id") == user_id), None)
+    async def async_code_name(self, code: dict[str, Any]) -> str | None:
+        """
+        Name der Person eines Codes (1.100.0, Wunsch des Nutzers 2026-11-29): ist der Code mit einem Benutzer von Home Assistant verknüpft, gilt immer
+        dessen aktueller Name, auch nach einer Umbenennung dort ("geändert von", Protokoll, Meldungen). Der gespeicherte Name ist nur der Rückfall
+        (Code ohne Benutzer, Benutzer in Home Assistant gelöscht oder ohne Namen). Nie ein Fehler: ein Name darf nichts aufhalten.
+        """
+        stored = code.get("name")
+        if not (user_id := code.get("user_id")):
+            return stored
+        try:
+            user = await self.hass.auth.async_get_user(user_id)
+        except Exception:  # noqa: BLE001 - der Name ist nur Anzeige
+            return stored
+        return (user.name if user and user.name else None) or stored
 
-    def _candidates(self) -> list[tuple[tuple[str, str], str | None]]:
-        return [((c["hash"], c["salt"]), c.get("name")) for c in self.codes]
+    def _candidates(self) -> list[tuple[tuple[str, str], dict[str, Any]]]:
+        return [((c["hash"], c["salt"]), c) for c in self.codes]
 
     @property
     def code_arm_required(self) -> bool:
@@ -994,7 +1005,7 @@ class AlarmController:
             self._lockouts = 0
             self._locked_until = None
             self._save_state()
-        return candidates[index][1]
+        return await self.async_code_name(candidates[index][1])
 
     # ----- Befehle -----
 

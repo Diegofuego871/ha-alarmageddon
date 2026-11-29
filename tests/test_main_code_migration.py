@@ -96,7 +96,7 @@ async def test_the_other_codes_stay_as_they_are(hass: HomeAssistant, hass_admin_
     entry = await setup_alarm(hass, exit_delay_away=0, codes=[anna, bert], **_legacy("1234"))
     assert entry.options["codes"][:2] == [anna, bert]
     assert [c["name"] for c in entry.options["codes"]] == ["Anna", "Bert", "Main code"]
-    for code, who in (("5678", "Anna"), ("2468", "Bert"), ("1234", "Main code")):
+    for code, who in (("5678", hass_admin_user.name), ("2468", "Bert"), ("1234", "Main code")):  # Anna ist verknüpft: der Name des Benutzers (1.100.0)
         await call(hass, "alarm_arm_away")
         await call(hass, "alarm_disarm", code=code)
         assert state(hass) == AlarmControlPanelState.DISARMED and hass.states.get(ALARM).attributes["changed_by"] == who

@@ -239,7 +239,7 @@ for (const lang of ["de", "en"]) {
     await s.waitFor("return !!r.querySelector('.ag-nt [data-nt=\"target-add\"]')");
     check(`${tag}: Benachrichtigungen: das Kapitel der Empfänger heisst "${t.recipients}"`, await s.ev(`return [...r.querySelectorAll('.ag-nt h3, .ag-nt .ag-chap-t, .ag-nt .ag-chapter h3')].some((h) => h.textContent.trim() === ${JSON.stringify(t.recipients)})`),
       await s.ev("return [...r.querySelectorAll('.ag-nt h3')].map((h) => h.textContent.trim()).join(' | ')"));
-    const chaps = await s.ev("return [...r.querySelectorAll('.ag-nt .ag-chap > h3, .ag-nt h3')].map((h) => h.textContent.trim()).filter((x, i, a) => a.indexOf(x) === i)");
+    const chaps = await s.ev("return [...r.querySelectorAll('.ag-nt .ag-chap:not(.ag-grpchap) > h3')].map((h) => h.textContent.trim()).filter((x, i, a) => a.indexOf(x) === i)");
     // Seit 1.69.0 ohne eigenes Kapitel der HealthCheck-Dienste: ihre Meldung steht bei den Wartungsmeldungen (Wunsch des Nutzers 2026-11-19, 22:17)
     check(`${tag}: Benachrichtigungen: drei Kapitel "${t.recipients}", "${t.faults}", "${t.maint}" (1.62.1: "Meldungen" heisst "${t.faults}"; seit 1.69.0 HealthCheck bei der Wartung)`, JSON.stringify(chaps) === JSON.stringify([t.recipients, t.faults, t.maint]) && !chaps.includes(t.hc), JSON.stringify(chaps));
     check(`${tag}: Benachrichtigungen: die vier Meldungen des Ablaufs stehen nicht mehr hier; ein Hinweis nennt "${t.moved}"`, await s.ev(`return ['sensor_report','pending','armed','disarmed'].every((k) => !r.querySelector('.ag-nt [data-kind="' + k + '"]'))

@@ -64,6 +64,7 @@ from .reception import STORE_KEY as RECEPTION_STORE_KEY
 from .reception import async_get_reception
 from .selftest import ISSUE_GLOBAL, async_get_selftest, async_note, async_resolve, async_stop_selftest
 from .healthcheck import async_get_healthcheck, async_stop_healthcheck
+from .recipient_groups import async_get_recipient_groups, async_stop_recipient_groups
 from .sensor_history import DATA_STATS, STATS_STORE_KEY, async_get_stats
 from .settings import async_get_settings, fold_bypass, sensor_type
 from .workflow import WorkflowRunner, async_remove_workflow_store
@@ -338,6 +339,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: AlarmageddonConfigEntry)
             healthcheck.async_start()
         except Exception:  # noqa: BLE001 - die Lebenszeichen sind Zusatz
             _LOGGER.exception("%s: starting the health check failed; the alarm system runs without it", entry.title)
+    # Empfängergruppen (1.100.0): eigene Dienste notify.<name>, für alle Anlagen einmal; Zusatz, ein Fehler hält die Anlage nie auf
+    groups = await _isolated(entry, async_get_recipient_groups(hass, settings), "loading the recipient groups", "recipient_groups", hass)
+    if groups is not None:
+        groups.async_sync()
     # Reste der früheren Update-Prüfung (bis 0.27.0): die Meldung unter "Reparaturen" verschwindet mit der Funktion
     ir.async_delete_issue(hass, DOMAIN, "update_available")
     # Erst nach gelungenem Start: scheitert das Laden, gibt es kein Entladen, das den Zeitgeber wieder abräumt
@@ -383,6 +388,7 @@ async def async_unload_entry(hass: HomeAssistant, entry: AlarmageddonConfigEntry
             cancel_cleanup()
         await _isolated(entry, async_stop_maintenance(hass), "stopping the maintenance check")
         await _isolated(entry, async_stop_healthcheck(hass), "stopping the health check")
+        async_stop_recipient_groups(hass)
         await _isolated(entry, async_stop_selftest(hass), "stopping the self-test")
         async_stop_auto_backup(hass)
     return True

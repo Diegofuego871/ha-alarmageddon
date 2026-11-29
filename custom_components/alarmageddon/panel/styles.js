@@ -454,6 +454,7 @@ dialog.ag-dlg[open] > .ag-dlg-body { overflow: auto; min-height: 0; overscroll-b
    die übrigen; ohne Inhalt bleibt es farbig (seit 1.99.0, nie grau neben einem farbigen Fenster). Der Selbsttest behält seine Farbe nach dem Ergebnis (.ag-st-av). */
 .ag-oav.ag-tint.on { background: color-mix(in srgb, var(--ag-tint) 15%, transparent); color: var(--ag-tint); }
 .ag-tint-routines { --ag-tint: #7e57c2; }
+.ag-tint-groups { --ag-tint: #00897b; } /* Empfängergruppen (1.100.0) türkis */
 .ag-tint-codes { --ag-tint: #9c27b0; } /* Codes pro Person violett (Routinen bleiben blauviolett, jedes Symbol der Weiteren Funktionen hat seine eigene Farbe), überall gleich, auch ohne Codes (Wunsch des Nutzers 2026-11-29) */
 .ag-tint-sounds { --ag-tint: #3f51b5; }
 .ag-tint-health { --ag-tint: #d81b60; }
@@ -467,6 +468,7 @@ dialog.ag-dlg[open] > .ag-dlg-body { overflow: auto; min-height: 0; overscroll-b
 .ag-tint-alarm { --ag-tint: var(--ag-seg-alarm); } /* Modi wie die Reiter der Aktionen (Wunsch des Nutzers 2026-11-28): Rot, Überwachung orange, ausgeschaltet grau */
 .ag-tint-monitor { --ag-tint: var(--ag-seg-monitor); }
 :host([dark]) .ag-tint-routines { --ag-tint: #b39ddb; }
+:host([dark]) .ag-tint-groups { --ag-tint: #4db6ac; }
 :host([dark]) .ag-tint-codes { --ag-tint: #ce93d8; }
 :host([dark]) .ag-tint-sounds { --ag-tint: #9fa8da; }
 :host([dark]) .ag-tint-health { --ag-tint: #f48fb1; }
@@ -2244,4 +2246,22 @@ button.ag-wf-prob { cursor: pointer; } button.ag-wf-prob:hover { background: col
 /* HealthCheck in Konfiguration › Anlage: der Zustand ist der Titel, mit etwas grösserem Punkt davor; die Zahl der Dienste steht klein darunter (2026-11-26) */
 .ag-hcsum .ag-hcnow { display: flex; align-items: center; gap: 8px; }
 .ag-hcsum .ag-hcnow .ag-sv-dot { width: 12px; height: 12px; flex: none; }
+
+/* Empfängergruppen (1.100.0): Liste wie die der Codes; Mitglieder als Pillen, Gruppen von Home Assistant mit Marke und ohne Knöpfe */
+.ag-grp-badge { display: inline-flex; align-items: center; gap: 4px; margin-left: 8px; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; vertical-align: middle; background: color-mix(in srgb, var(--ag-text) 8%, transparent); color: var(--ag-text-2, var(--ag-text)); white-space: nowrap; }
+.ag-grp-badge svg { width: 13px; height: 13px; }
+.ag-grp-badge.warn { background: color-mix(in srgb, var(--ag-warn, #e69500) 18%, transparent); color: var(--ag-warn, #b26a00); }
+.ag-grp-svc { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12.5px; opacity: .8; overflow-wrap: anywhere; font-weight: 400; }
+.ag-grp-mem { display: flex; flex-wrap: wrap; gap: 6px; }
+.ag-grp-under { display: none; margin-top: 6px; }
+.ag-grp-ha td { opacity: .85; }
+.ag-grptable td { padding-top: 8px; padding-bottom: 8px; vertical-align: middle; }
+.ag-grp-pre { margin: 8px 2px 0; font-size: 13px; min-height: 18px; }
+.ag-grp-ok { display: inline-flex; align-items: center; gap: 6px; }
+.ag-grp-ok svg { color: var(--ag-primary); }
+.ag-grp-members > .ag-rpills { margin-top: 10px; }
+.ag-grp-lock { display: block; margin-top: 8px; }
+:host([narrow]) .ag-grptable th.ag-grp-th-members, :host([narrow]) .ag-grptable td.ag-grp-memcol { display: none; }
+:host([narrow]) .ag-grp-under { display: block; }
+:host([narrow]) .ag-grptable td.ag-acts .ag-wf-btns { flex-direction: column; }
 `;

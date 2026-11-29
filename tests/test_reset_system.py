@@ -151,8 +151,13 @@ async def test_reset_can_reset_shared_settings_for_the_only_system(hass: HomeAss
     await settings.async_set_names_with_device(False)
     await settings.async_store_presets({**DEFAULT_PRESETS, "door": []})
     client = await hass_ws_client(hass)
+    # Eine Empfängergruppe (1.100.0): sie gehört zu den gemeinsamen Daten, auch ihr Dienst verschwindet
+    hass.services.async_register("notify", "mobile_app_anna", lambda call: None)
+    assert (await _ws(client, type=f"{DOMAIN}/add_group", name="Familie", members=["notify.mobile_app_anna"]))["success"]
+    assert hass.services.has_service("notify", "familie")
     assert (await _reset(client, entry, clear_shared=True, backup_name="Vor Reset"))["success"]
     await hass.async_block_till_done()
+    assert settings.recipient_groups == [] and not hass.services.has_service("notify", "familie")
     assert entry.state is ConfigEntryState.LOADED and dict(entry.options) == default_options()
     assert settings.names_with_device is True
     assert settings.data["presets"]["door"] == DEFAULT_PRESETS["door"]

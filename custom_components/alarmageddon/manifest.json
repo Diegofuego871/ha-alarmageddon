@@ -5,6 +5,7 @@
     "bluetooth",
     "ffmpeg",
     "matter",
+    "notify",
     "recorder",
     "zha"
   ],
@@ -22,5 +23,5 @@
   "iot_class": "calculated",
   "issue_tracker": "https://github.com/Diegofuego871/ha-alarmageddon/issues",
   "requirements": [],
-  "version": "1.99.1"
+  "version": "1.100.0"
 }

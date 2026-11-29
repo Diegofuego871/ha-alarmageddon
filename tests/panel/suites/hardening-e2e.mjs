@@ -182,7 +182,7 @@ for (const lang of ["de", "en"]) {
     // ----- Wartungsmeldungen -----
     await s.tap('[data-sub="notify"]');
     check(`${tag}: Wartung in Benachrichtigungen`, await s.waitFor(`return r.querySelector('.ag-nt')?.innerText.includes('${t.maint}')`));
-    check(`${tag}: "Sensor nicht erreichbar" (länger) unter Wartung, "im scharfen Zustand" bei den Meldungen`, await s.ev("const chaps=[...r.querySelectorAll('.ag-chap')]; const maint=chaps[2]; const alarm=chaps[1]; return !!maint.querySelector('[data-nt=\"enabled\"][data-kind=\"sensor_unavailable\"]') && !maint.querySelector('[data-kind=\"sensor_offline\"]') && !!alarm.querySelector('[data-nt=\"enabled\"][data-kind=\"sensor_offline\"]')"));
+    check(`${tag}: "Sensor nicht erreichbar" (länger) unter Wartung, "im scharfen Zustand" bei den Meldungen`, await s.ev("const chaps=[...r.querySelectorAll('.ag-chap:not(.ag-grpchap)')]; const maint=chaps[2]; const alarm=chaps[1]; return !!maint.querySelector('[data-nt=\"enabled\"][data-kind=\"sensor_unavailable\"]') && !maint.querySelector('[data-kind=\"sensor_offline\"]') && !!alarm.querySelector('[data-nt=\"enabled\"][data-kind=\"sensor_offline\"]')"));
     await s.page.screenshot({ path: `${outDir}notify-offline-${lang}-${mobile ? "mobile" : "desktop"}.png`, fullPage: true });
     // Seit 1.69.0 (Variante C) stehen die Zahlen im Fenster der Meldung (Stift auf der Karte), einheitlich: Beschriftung links, Feld und Einheit rechts
     const openKind = async (kind) => {

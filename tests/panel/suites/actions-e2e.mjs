@@ -324,7 +324,7 @@ for (const lang of ["de", "en"]) {
     // ----- Benachrichtigungen -----
     check(`${tag}: Benachrichtigungen offen`, await s.waitFor("return !!r.querySelector('.ag-nt [data-nt=\"target-add\"]')"));
     check(`${tag}: Empfänger als Dropdown, gewählte als Pille`, await s.ev("const sels=r.querySelectorAll('select[data-nt=\"target-add\"]'); return sels.length === 2 && sels[0].options.length === 3 && sels[1].options.length === 4 && r.querySelectorAll('.ag-nt .ag-recip .ag-rpill').length === 1 && r.querySelector('.ag-nt .ag-recip .ag-rpill').innerText.includes('diego')"));
-    check(`${tag}: Kapitel mit Titel (Standard-Empfänger, Störungsmeldungen, Wartungsmeldungen; seit 1.69.0 ohne Kapitel der HealthCheck-Dienste)`, await s.ev("return [...r.querySelectorAll('.ag-chap-t')].length === 3"));
+    check(`${tag}: Kapitel mit Titel (Standard-Empfänger, Störungsmeldungen, Wartungsmeldungen; seit 1.69.0 ohne Kapitel der HealthCheck-Dienste)`, await s.ev("return [...r.querySelectorAll('.ag-chap:not(.ag-grpchap) > .ag-chap-t')].length === 3"));
     // Seit 1.69.0 (Variante C) ist jede Meldung eine Karte mit Stift; die Einstellungen stehen im Fenster #ag-ntkind, "Übernehmen" ändert den Entwurf
     const edit = async (kind) => {
       await s.tap(`.ag-ntk[data-ntk="${kind}"]:not([data-mode]) [data-nt="edit"]`);

@@ -52,6 +52,10 @@ from .const import (
     CONF_CODE_MODE_REQUIRED,
     CONF_CODE_ARM_REQUIRED,
     CONF_CODES,
+    DATA_RECIPIENT_GROUPS,
+    GROUP_NAME_MAX,
+    MAX_GROUP_MEMBERS,
+    MAX_RECIPIENT_GROUPS,
     MAX_CODES,
     CONF_CONFIRM_WINDOW,
     CONF_ENTRY_DELAY,
@@ -127,6 +131,7 @@ from .monitor import check_monitors, number
 from .routines import LEAF_STATES, check_routines
 from .schemas import step_list, REALARM_SCOPES, END_NOTIFY_SCHEMA, EVENT_NOTICE_SCHEMA, valid_event_notify, valid_report_step, NOTIFY_TARGETS, MONITOR_STEP, MONITORS, ROUTINES, SENSOR_VALUES, SECONDS as _SECONDS, valid_after_step, valid_armed_step, valid_arming_step, valid_disarmed_step, valid_end, valid_entry_step, valid_step
 from .sensor_history import BATTERY_HOURS, STATE_HOURS, async_battery_forecasts, async_get_stats, async_measure_history, async_numeric_history, async_state_history
+from .recipient_groups import RESERVED as RECIPIENT_RESERVED, ha_groups, service_of as recipient_service, _member as recipient_member
 from .healthcheck import async_get_healthcheck
 from .selftest import async_get_selftest
 from .settings import async_get_settings, sensor_type, valid_fail_suffix, valid_healthcheck_name, valid_healthcheck_url
@@ -193,6 +198,10 @@ def async_register(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_healthcheck_ping)
     websocket_api.async_register_command(hass, ws_healthcheck_history)
     websocket_api.async_register_command(hass, ws_wizard)
+    websocket_api.async_register_command(hass, ws_preview_group)
+    websocket_api.async_register_command(hass, ws_add_group)
+    websocket_api.async_register_command(hass, ws_update_group)
+    websocket_api.async_register_command(hass, ws_remove_group)
 
 
 def _entry(hass: HomeAssistant, connection, msg: dict[str, Any]) -> ConfigEntry | None:
@@ -365,6 +374,8 @@ async def ws_data(hass: HomeAssistant, connection, msg: dict[str, Any]) -> None:
     settings = await async_get_settings(hass)
     systems = []
     chosen: set[str] = set()
+    # Namen der Benutzer von Home Assistant: ein mit einem Benutzer verknüpfter Code trägt dessen aktuellen Namen (1.100.0, Wunsch des Nutzers)
+    user_names = {u.id: u.name for u in await hass.auth.async_get_users() if u.name}
     for entry in hass.config_entries.async_entries(DOMAIN):
         if entry.state is not ConfigEntryState.LOADED:
             continue
@@ -432,7 +443,7 @@ async def ws_data(hass: HomeAssistant, connection, msg: dict[str, Any]) -> None:
                 # Der neueste Alarm, den noch niemand gesehen hat (roter Kreis im Kopf des Panels, 1.82.0): nur Kennung und ob er noch läuft
                 "alarm_unseen": ({"id": unseen["id"], "running": unseen.get("end") is None} if (unseen := entry.runtime_data.recorder.unseen if entry.runtime_data.recorder else None) else None),
                 # Codes nie zum Panel: nur Name und verknüpfter Benutzer
-                "codes": [{"id": c.get("id", ""), "name": c.get("name", ""), "user_id": c.get("user_id")} for c in ctl.codes],
+                "codes": [{"id": c.get("id", ""), "name": user_names.get(c.get("user_id")) or c.get("name", ""), "user_id": c.get("user_id")} for c in ctl.codes],
                 "code_arm_required": ctl.code_arm_required,
                 "code_ack_required": ctl.code_ack_required,
                 # Gespeicherter Wert (Standard an), unabhängig davon, ob schon ein Code gesetzt ist; wirksam ist er nur mit Code
@@ -465,6 +476,8 @@ async def ws_data(hass: HomeAssistant, connection, msg: dict[str, Any]) -> None:
         "healthchecks": (await async_get_healthcheck(hass, settings)).listing() if loaded else [],
         "healthcheck_max": MAX_HEALTHCHECKS,
         "notify_services": notify_services,
+        # Empfängergruppen (1.100.0): die eigenen (mit Dienst und ob er angemeldet ist) und die, die Home Assistant mitbringt (nur zum Anzeigen)
+        "recipient_groups": _recipient_groups_payload(hass),
         "users": sorted(
             ({"id": u.id, "name": u.name} for u in await hass.auth.async_get_users() if not u.system_generated and u.is_active and u.name),
             key=lambda u: u["name"].lower(),
@@ -756,6 +769,9 @@ async def ws_reset_system(hass: HomeAssistant, connection, msg: dict[str, Any]) 
         if msg["clear_shared"]:
             await async_erase_shared_history(hass)
             await settings.async_reset_shared()
+            # Die Empfängergruppen sind weg: ihre Dienste melden sich ab (1.100.0)
+            if (groups := hass.data.get(DATA_RECIPIENT_GROUPS)) is not None:
+                groups.async_sync()
             if (healthcheck := hass.data.get(DATA_HEALTHCHECK)) is not None:
                 healthcheck.async_reconfigure()
             if (registry := hass.data.get(DATA_CUSTOM_SOUNDS)) is not None:
@@ -1499,19 +1515,22 @@ async def ws_add_code(hass: HomeAssistant, connection, msg: dict[str, Any]) -> N
         if len(codes) >= MAX_CODES:
             connection.send_error(msg["id"], "too_many", "Too many codes")
             return
-        if any(str(c.get("name", "")).casefold() == msg["name"].casefold() for c in codes):
-            connection.send_error(msg["id"], "name_taken", "Name already used")
-            return
         user_id = msg.get("user_id") or None
-        if user_id and (await hass.auth.async_get_user(user_id) is None or any(c.get("user_id") == user_id for c in codes)):
+        user = await hass.auth.async_get_user(user_id) if user_id else None
+        if user_id and (user is None or any(c.get("user_id") == user_id for c in codes)):
             connection.send_error(msg["id"], "user_taken", "User unknown or already linked")
+            return
+        # Mit Benutzer gilt dessen Name (Wunsch des Nutzers 2026-11-29): der gespeicherte Name ist nur der Rückfall, nie ein eigener Name daneben
+        linked_name = (user.name if user and user.name else None)
+        if any(str(c.get("name", "")).casefold() == (linked_name or msg["name"]).casefold() for c in codes):
+            connection.send_error(msg["id"], "name_taken", "Name already used")
             return
         existing = [(c["hash"], c["salt"]) for c in codes]
         if await hass.async_add_executor_job(match_code, code, existing) is not None:
             connection.send_error(msg["id"], "code_taken", "Code already used")
             return
         code_hash, salt = await hass.async_add_executor_job(hash_code, code)
-        new = {"id": secrets.token_hex(6), "name": msg["name"], "user_id": user_id, "hash": code_hash, "salt": salt}
+        new = {"id": secrets.token_hex(6), "name": linked_name or msg["name"], "user_id": user_id, "hash": code_hash, "salt": salt}
         options = dict(entry.options)
         options[CONF_CODES] = [*(entry.options.get(CONF_CODES) or []), new]
         hass.config_entries.async_update_entry(entry, options=options)
@@ -1553,16 +1572,19 @@ async def ws_update_code(hass: HomeAssistant, connection, msg: dict[str, Any]) -
         if code and not re.fullmatch(CODE_PATTERN, code):
             connection.send_error(msg["id"], "invalid_code_format", "4 to 8 digits")
             return
-        if any(str(c.get("name", "")).casefold() == msg["name"].casefold() for c in others):
-            connection.send_error(msg["id"], "name_taken", "Name already used")
-            return
         user_id = msg.get("user_id") or None
+        user = await hass.auth.async_get_user(user_id) if user_id else None
+        # Mit Benutzer gilt dessen Name (Wunsch des Nutzers 2026-11-29); der gespeicherte Name ist nur der Rückfall, auch wenn das Panel einen anderen schickt
+        name = (user.name if user and user.name else None) or msg["name"]
         # Der bisher verknüpfte Benutzer darf bleiben, auch wenn es ihn in Home Assistant nicht mehr gibt; ein anderer muss existieren
         if user_id and (any(c.get("user_id") == user_id for c in others)
-                        or (user_id != current.get("user_id") and await hass.auth.async_get_user(user_id) is None)):
+                        or (user_id != current.get("user_id") and user is None)):
             connection.send_error(msg["id"], "user_taken", "User unknown or already linked")
             return
-        updated = {**current, "name": msg["name"], "user_id": user_id}
+        if any(str(c.get("name", "")).casefold() == name.casefold() for c in others):
+            connection.send_error(msg["id"], "name_taken", "Name already used")
+            return
+        updated = {**current, "name": name, "user_id": user_id}
         if code:
             existing = [(c.get("hash"), c.get("salt")) for c in others if c.get("hash") and c.get("salt")]
             if await hass.async_add_executor_job(match_code, code, existing) is not None:
@@ -1573,6 +1595,152 @@ async def ws_update_code(hass: HomeAssistant, connection, msg: dict[str, Any]) -
         changed = hass.config_entries.async_update_entry(entry, options={**entry.options, CONF_CODES: codes})
     # Wie beim Entfernen: "reload" sagt dem Panel, ob Home Assistant die Anlage neu lädt (unverändert: kein Neuladen)
     connection.send_result(msg["id"], {"ok": True, "reload": bool(changed)})
+
+# ----- Empfängergruppen (1.100.0, Wunsch des Nutzers 2026-11-29) -----
+
+
+def _group_error(hass: HomeAssistant, groups: Any, members: list[str], current: tuple[str, ...] = ()) -> str | None:
+    """Fehlercode, wenn ein Mitglied nicht gehen kann: kein "notify.<dienst>", eine Gruppe von Alarmageddon (Schleife) oder ein Dienst, den es nicht gibt."""
+    for member in members:
+        if recipient_member(member) is None:
+            return "invalid_member"
+        service = member[len("notify."):]
+        if service in groups.own_services:
+            return "group_member"
+        # Ein Mitglied, das schon in der Gruppe stand, darf bleiben, auch wenn der Dienst gerade fehlt (zum Beispiel ein Handy, das nicht geladen ist)
+        if member not in current and not hass.services.has_service("notify", service):
+            return "unknown_member"
+    return None
+
+
+def _group_members(msg: dict[str, Any]) -> list[str]:
+    seen: list[str] = []
+    for member in msg["members"]:
+        if member not in seen:
+            seen.append(member)
+    return seen
+
+
+@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/preview_group", vol.Required("name"): vol.All(str, vol.Length(max=GROUP_NAME_MAX * 3))})
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_preview_group(hass: HomeAssistant, connection, msg: dict[str, Any]) -> None:
+    """Vorschau beim Eintippen des Namens (wie preview_system): der Dienst, der daraus würde, oder warum es nicht geht. Ändert nichts."""
+    groups = hass.data.get(DATA_RECIPIENT_GROUPS)
+    name = " ".join(msg["name"].split())[:GROUP_NAME_MAX].strip()
+    service = recipient_service(name)
+    if groups is None or not name or not service:
+        connection.send_result(msg["id"], {"error": "name_required"})
+    elif service in RECIPIENT_RESERVED or service in groups.own_services or hass.services.has_service("notify", service):
+        connection.send_result(msg["id"], {"service": f"notify.{service}", "error": "name_taken"})
+    else:
+        connection.send_result(msg["id"], {"service": f"notify.{service}"})
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): f"{DOMAIN}/add_group",
+        vol.Required("name"): vol.All(str, vol.Length(max=GROUP_NAME_MAX * 3)),
+        vol.Required("members"): vol.All([vol.All(str, vol.Length(max=120))], vol.Length(max=MAX_GROUP_MEMBERS)),
+    }
+)
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_add_group(hass: HomeAssistant, connection, msg: dict[str, Any]) -> None:
+    """
+    Empfängergruppe anlegen: ein eigener Dienst `notify.<name>`, der an alle Mitglieder weitergibt. Der Name wird zum Dienstnamen und danach nicht mehr
+    geändert (Automationen und Empfänger verweisen darauf). Abgelehnt: leerer Name, ein Name, den es als Dienst schon gibt (nie ein fremder Dienst wird
+    überschrieben), zu viele Gruppen, ein Mitglied, das es nicht gibt oder selbst eine Gruppe von Alarmageddon ist.
+    """
+    if (groups := hass.data.get(DATA_RECIPIENT_GROUPS)) is None:
+        connection.send_error(msg["id"], "not_found", "No alarm system")
+        return
+    name = " ".join(msg["name"].split())[:GROUP_NAME_MAX].strip()
+    service = recipient_service(name)
+    if not name or not service:
+        connection.send_error(msg["id"], "name_required", "A name is required")
+        return
+    if service in RECIPIENT_RESERVED or service in groups.own_services or hass.services.has_service("notify", service):
+        connection.send_error(msg["id"], "name_taken", "A service with this name already exists")
+        return
+    settings = await async_get_settings(hass)
+    items = [dict(g) for g in settings.recipient_groups]
+    if len(items) >= MAX_RECIPIENT_GROUPS:
+        connection.send_error(msg["id"], "too_many", "Too many groups")
+        return
+    members = _group_members(msg)
+    if (error := _group_error(hass, groups, members)) is not None:
+        connection.send_error(msg["id"], error, "A member is not possible")
+        return
+    group = {"id": secrets.token_hex(6), "name": name, "members": members}
+    await settings.async_set_recipient_groups([*items, group])
+    groups.async_sync()
+    connection.send_result(msg["id"], {"id": group["id"], "service": f"notify.{service}"})
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): f"{DOMAIN}/update_group",
+        vol.Required("group_id"): vol.All(str, vol.Length(min=1, max=32)),
+        vol.Required("members"): vol.All([vol.All(str, vol.Length(max=120))], vol.Length(max=MAX_GROUP_MEMBERS)),
+    }
+)
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_update_group(hass: HomeAssistant, connection, msg: dict[str, Any]) -> None:
+    """Mitglieder einer Gruppe ändern; der Name (und damit der Dienst) bleibt. Dieselben Regeln wie beim Anlegen."""
+    if (groups := hass.data.get(DATA_RECIPIENT_GROUPS)) is None:
+        connection.send_error(msg["id"], "not_found", "No alarm system")
+        return
+    settings = await async_get_settings(hass)
+    items = [dict(g) for g in settings.recipient_groups]
+    index = next((i for i, g in enumerate(items) if g["id"] == msg["group_id"]), None)
+    if index is None:
+        connection.send_error(msg["id"], "not_found", "Unknown group")
+        return
+    members = _group_members(msg)
+    if (error := _group_error(hass, groups, members, tuple(items[index]["members"]))) is not None:
+        connection.send_error(msg["id"], error, "A member is not possible")
+        return
+    items[index]["members"] = members
+    await settings.async_set_recipient_groups(items)
+    groups.async_sync()
+    connection.send_result(msg["id"], {"ok": True})
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): f"{DOMAIN}/remove_group",
+        vol.Required("group_id"): vol.All(str, vol.Length(min=1, max=32)),
+    }
+)
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_remove_group(hass: HomeAssistant, connection, msg: dict[str, Any]) -> None:
+    """Eine Gruppe entfernen: ihr Dienst verschwindet. Empfänger und Automationen, die ihn nennen, behalten den Verweis (das Panel zeigt ihn als nicht mehr da)."""
+    if (groups := hass.data.get(DATA_RECIPIENT_GROUPS)) is None:
+        connection.send_error(msg["id"], "not_found", "No alarm system")
+        return
+    settings = await async_get_settings(hass)
+    items = [dict(g) for g in settings.recipient_groups]
+    rest = [g for g in items if g["id"] != msg["group_id"]]
+    if len(rest) == len(items):
+        connection.send_error(msg["id"], "not_found", "Unknown group")
+        return
+    await settings.async_set_recipient_groups(rest)
+    groups.async_sync()
+    connection.send_result(msg["id"], {"ok": True})
+
+
+def _recipient_groups_payload(hass: HomeAssistant) -> dict[str, Any]:
+    groups = hass.data.get(DATA_RECIPIENT_GROUPS)
+    own = []
+    if groups is not None:
+        for g in groups.groups:
+            service = recipient_service(g["name"])
+            own.append({"id": g["id"], "name": g["name"], "service": f"notify.{service}", "members": g["members"], "registered": g["id"] in groups._registered})
+    return {"own": own, "ha": ha_groups(hass), "max": MAX_RECIPIENT_GROUPS, "max_members": MAX_GROUP_MEMBERS, "name_max": GROUP_NAME_MAX}
+
 
 def _custom_listing(hass: HomeAssistant) -> list[dict[str, Any]]:
     registry = hass.data.get(DATA_CUSTOM_SOUNDS)

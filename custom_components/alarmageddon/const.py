@@ -110,7 +110,7 @@ CODE_LOCKOUT_STEPS: Final = (CODE_LOCKOUT_SECONDS, 120, 240, 480, 900)
 MANUFACTURER: Final = "Alarmageddon"
 
 # Panel (eingebautes iframe-Panel, siehe LEARNINGS)
-PANEL_VERSION: Final = 336  # Cache-Buster: bei jeder Änderung unter panel/ erhöhen
+PANEL_VERSION: Final = 338  # Cache-Buster: bei jeder Änderung unter panel/ erhöhen
 PANEL_URL_PATH: Final = "alarmageddon"
 PANEL_STATIC_URL_PATH: Final = "/alarmageddon_panel"
 PANEL_DIR: Final = "panel"
@@ -376,6 +376,12 @@ HEALTHLOG_SAVE_DELAY: Final = 600
 HEALTHLOG_GAP_DAY_MINUTES: Final = 30
 HEALTHLOG_RANGES: Final = (3, 12, 24, 168, 720, 4320, 8760)
 DATA_HEALTHCHECK: Final = f"{DOMAIN}_healthcheck"
+# Empfängergruppen (1.100.0): eigene Dienste notify.<name>, die an mehrere Benachrichtigungsdienste weitergeben
+DATA_RECIPIENT_GROUPS: Final = f"{DOMAIN}_recipient_groups"
+MAX_RECIPIENT_GROUPS: Final = 20
+MAX_GROUP_MEMBERS: Final = 20
+GROUP_NAME_MAX: Final = 40
+GROUP_SEND_TIMEOUT: Final = 10  # Sekunden je Mitglied: ein hängender Dienst hält die übrigen nie auf
 PUSH_ACTION_DISARM: Final = "ALARMAGEDDON_DISARM_"  # + entry_id
 PUSH_ACTION_OPEN: Final = "ALARMAGEDDON_OPEN"
 PUSH_ACTION_SILENCE: Final = "ALARMAGEDDON_SILENCE_"  # + entry_id

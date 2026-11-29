@@ -129,7 +129,7 @@ async def test_remove_code(hass: HomeAssistant, hass_ws_client) -> None:
 
 
 async def test_linked_user_name_without_code(hass: HomeAssistant, hass_ws_client, hass_admin_user) -> None:
-    """Mit einem HA-Benutzer verknüpft: Schaltet dieser Benutzer ohne Code scharf, steht der Name der Person da."""
+    """Mit einem HA-Benutzer verknüpft: Schaltet dieser Benutzer ohne Code scharf, steht sein Name da (seit 1.100.0 der des Benutzers, nicht ein eigener)."""
     entry, client = await _with_codes(hass, hass_ws_client, main=False)
     result = await _ws(client, type="alarmageddon/add_code", entry_id=entry.entry_id, name="Anna", code="5678", user_id=hass_admin_user.id)
     assert result["success"], result
@@ -137,7 +137,7 @@ async def test_linked_user_name_without_code(hass: HomeAssistant, hass_ws_client
     await hass.services.async_call("alarm_control_panel", "alarm_arm_away", {"entity_id": ALARM}, blocking=True,
                                    context=Context(user_id=hass_admin_user.id))
     await hass.async_block_till_done()
-    assert hass.states.get(ALARM).attributes["changed_by"] == "Anna"
+    assert hass.states.get(ALARM).attributes["changed_by"] == hass_admin_user.name
     # Derselbe Benutzer kann nicht zwei Codes haben
     again = await _ws(client, type="alarmageddon/add_code", entry_id=entry.entry_id, name="Bert", code="1357", user_id=hass_admin_user.id)
     assert again["error"]["code"] == "user_taken"
@@ -175,15 +175,15 @@ async def test_update_code_without_code_keeps_the_code(hass: HomeAssistant, hass
         assert result["success"], (empty, result)
         await hass.async_block_till_done()
         after = _code(entry, anna)
-        assert (after["hash"], after["salt"], after["name"], after["user_id"]) == (before["hash"], before["salt"], "Anna Muster", hass_admin_user.id)
+        assert (after["hash"], after["salt"], after["name"], after["user_id"]) == (before["hash"], before["salt"], hass_admin_user.name, hass_admin_user.id)  # mit Benutzer gilt dessen Name (1.100.0)
     # Unverändert: Home Assistant lädt die Anlage nicht neu
     assert result["result"] == {"ok": True, "reload": False}
     await call(hass, "alarm_arm_away")
     await call(hass, "alarm_disarm", code="5678")
     assert state(hass) == AlarmControlPanelState.DISARMED
-    assert hass.states.get(ALARM).attributes["changed_by"] == "Anna Muster"
+    assert hass.states.get(ALARM).attributes["changed_by"] == hass_admin_user.name
     # Die Reihenfolge der Codes bleibt
-    assert [c["name"] for c in entry.options["codes"]] == ["Main code", "Anna Muster", "Bert"]
+    assert [c["name"] for c in entry.options["codes"]] == ["Main code", hass_admin_user.name, "Bert"]
 
 
 async def test_update_code_with_a_new_code_replaces_the_old_one(hass: HomeAssistant, hass_ws_client, hass_admin_user) -> None:
@@ -201,7 +201,7 @@ async def test_update_code_with_a_new_code_replaces_the_old_one(hass: HomeAssist
         await call(hass, "alarm_disarm", code="5678")
     await call(hass, "alarm_disarm", code="24680")
     assert state(hass) == AlarmControlPanelState.DISARMED
-    assert hass.states.get(ALARM).attributes["changed_by"] == "Anna"
+    assert hass.states.get(ALARM).attributes["changed_by"] == hass_admin_user.name  # Anna ist mit dem Benutzer verknüpft (1.100.0)
     # Der eigene bisherige Code ist kein "vergebener" Code
     again = await _ws(client, type="alarmageddon/update_code", entry_id=entry.entry_id, code_id=anna, name="Anna", code="24680", user_id=hass_admin_user.id)
     assert again["success"], again
@@ -218,7 +218,7 @@ async def test_update_code_validation(hass: HomeAssistant, hass_ws_client, hass_
         ({"code": "123456789"}, "invalid_code_format"),
         ({"code": "5678"}, "code_taken"),  # Annas Code
         ({"code": "1234"}, "code_taken"),  # übertragener Hauptcode
-        ({"name": "anna"}, "name_taken"),
+        ({"name": hass_admin_user.name.lower()}, "name_taken"),  # Annas Name ist der des Benutzers (1.100.0)
         ({"user_id": hass_admin_user.id}, "user_taken"),  # schon mit Anna verknüpft
         ({"user_id": "gibt-es-nicht"}, "user_taken"),
         ({"code_id": "gibt-es-nicht"}, "not_found"),
@@ -302,3 +302,49 @@ async def test_editing_and_removing_at_the_same_time_lose_nothing(hass: HomeAssi
     await call(hass, "alarm_arm_away")
     await call(hass, "alarm_disarm", code="13579")
     assert state(hass) == AlarmControlPanelState.DISARMED
+
+
+# ----- 1.100.0 (Wunsch des Nutzers 2026-11-29): ein verknüpfter Code trägt immer den aktuellen Namen des Benutzers von Home Assistant -----
+
+
+async def _codes_of(client, entry) -> list[dict]:
+    data = (await _ws(client, type="alarmageddon/data"))["result"]
+    return next(s for s in data["systems"] if s["entry_id"] == entry.entry_id)["codes"]
+
+
+async def test_linked_code_follows_the_user_name(hass: HomeAssistant, hass_ws_client, hass_admin_user) -> None:
+    entry, client = await _with_codes(hass, hass_ws_client, main=False)
+    result = await _ws(client, type="alarmageddon/add_code", entry_id=entry.entry_id, name="Eigener Name", code="5678", user_id=hass_admin_user.id)
+    assert result["success"], result
+    # Der gespeicherte Name ist der des Benutzers, nie der mitgeschickte
+    assert [c["name"] for c in entry.options["codes"]] == [hass_admin_user.name]
+    assert [c["name"] for c in await _codes_of(client, entry)] == [hass_admin_user.name]
+    # Umbenennung in Home Assistant: Anzeige, Code-Eingabe und Aufruf ohne Code folgen sofort, ohne dass etwas gespeichert wird
+    await hass.auth.async_update_user(hass_admin_user, name="Neuer Name")
+    assert [c["name"] for c in await _codes_of(client, entry)] == ["Neuer Name"]
+    await call(hass, "alarm_arm_away")
+    await call(hass, "alarm_disarm", code="5678")
+    assert hass.states.get(ALARM).attributes["changed_by"] == "Neuer Name"
+    await hass.services.async_call("alarm_control_panel", "alarm_arm_home", {"entity_id": ALARM}, blocking=True, context=Context(user_id=hass_admin_user.id))
+    await hass.async_block_till_done()
+    assert hass.states.get(ALARM).attributes["changed_by"] == "Neuer Name"
+
+
+async def test_code_without_user_keeps_its_own_name(hass: HomeAssistant, hass_ws_client) -> None:
+    entry, client = await _with_codes(hass, hass_ws_client, main=False)
+    await _ws(client, type="alarmageddon/add_code", entry_id=entry.entry_id, name="Gast", code="5678")
+    assert [c["name"] for c in await _codes_of(client, entry)] == ["Gast"]
+    await call(hass, "alarm_arm_away")
+    await call(hass, "alarm_disarm", code="5678")
+    assert hass.states.get(ALARM).attributes["changed_by"] == "Gast"
+
+
+async def test_update_code_with_user_takes_the_user_name(hass: HomeAssistant, hass_ws_client, hass_admin_user) -> None:
+    entry, client = await _with_codes(hass, hass_ws_client, main=False)
+    added = await _ws(client, type="alarmageddon/add_code", entry_id=entry.entry_id, name="Gast", code="5678")
+    result = await _ws(client, type="alarmageddon/update_code", entry_id=entry.entry_id, code_id=added["result"]["id"], name="Anderer", user_id=hass_admin_user.id)
+    assert result["success"], result
+    assert [c["name"] for c in entry.options["codes"]] == [hass_admin_user.name]
+    # Der Benutzer wird in Home Assistant gelöscht: der zuletzt gespeicherte Name bleibt als Rückfall
+    await hass.auth.async_remove_user(hass_admin_user)
+    assert [c["name"] for c in await _codes_of(client, entry)] == [hass_admin_user.name]

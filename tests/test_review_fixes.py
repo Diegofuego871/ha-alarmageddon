@@ -135,7 +135,7 @@ async def test_disarming_works_with_a_damaged_main_code_and_a_personal_code(hass
     hass.config_entries.async_update_entry(entry, options={**entry.options, "code_hash": "abcd", "code_salt": ""})
     await hass.async_block_till_done()
     ctl = entry.runtime_data.controller
-    assert [name for _c, name in ctl._candidates()] == ["Anna"] and "code_hash" not in entry.options
+    assert [c["name"] for _h, c in ctl._candidates()] == ["Anna"] and "code_hash" not in entry.options
 
 
 # ----- Löschen: die Anlage wird zwischen Prüfung und Löschen nicht scharf -----
