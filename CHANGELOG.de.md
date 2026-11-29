@@ -7,6 +7,19 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [1.99.1] - 2026-11-29
+
+### Geändert
+
+- **Hinweise im Fenster "Zurücksetzen" fallen mehr auf:** "Das Protokoll ist nicht Teil eines Backups." beginnt mit einem gelben Warndreieck, "Nur bei der letzten verbleibenden Anlage verfügbar." mit einem roten Kreuz, beide in der Grösse der Schrift.
+
+### Behoben
+
+- **Die Akzentfarbe wechselt mit der Anlage:** beim Wechsel der Anlage im Auswahlfeld blieb die Farbe der vorigen Anlage stehen, bis man die Seite neu lud. Die Farbe folgt jetzt sofort der gewählten Anlage.
+- **Eine neu hinzugefügte Anlage erscheint sofort:** nach "Anlage hinzufügen" konnte die neue Anlage fehlen (der Assistent öffnete sich nicht), bis man das Panel verliess und neu öffnete, weil eine Anlage erst erscheint, wenn sie geladen ist. Der Server antwortet jetzt, wenn die Anlage geladen ist, und das Panel fragt einige Sekunden lang nach, falls sie noch fehlt.
+
+- **"Zurücksetzen" und "Löschen" öffnen auf dem Handy oben:** die Fenster standen ganz heruntergescrollt. Das Feld für den Namen liegt unten, und sein Fokus öffnet die Tastatur, worauf iOS zum Feld scrollt. Auf dem Handy bekommt das Feld jetzt keinen Fokus mehr (die Tastatur kommt beim Antippen), und das Fenster beginnt immer oben; am Computer behält das Feld den Fokus.
+
 ## [1.99.0] - 2026-11-29
 
 ### Geändert
@@ -2589,6 +2602,7 @@ Erste Vorabversion: der Kern der Alarmanlage mit Unterstützung für Apple HomeK
 - **Neustart:** Zustand, Verzögerungen und Alarm laufen nach einem Neustart oder beim Ändern der Optionen weiter. Eine Eingangsverzögerung, die während des Neustarts abgelaufen ist, wird zum Alarm. Ein Sensor, der aus "nicht verfügbar" als offen zurückkommt, löst nicht aus.
 - **Sprachen:** Englisch und Deutsch.
 
+[1.99.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.99.1
 [1.99.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.99.0
 [1.98.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.98.0
 [1.97.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.97.0

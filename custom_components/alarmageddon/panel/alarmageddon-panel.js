@@ -327,6 +327,7 @@ class AlarmageddonPanel extends HTMLElement {
       this._connError = false;
       this._fetchFails = 0;
       if (!this._systems().some((s) => s.entry_id === this._sel)) this._sel = this._systems()[0]?.entry_id || null;
+      if (!this.systemUi?.accPick) this._applyAccent(); // die Farbe der Anlage kann sich auch an anderer Stelle geändert haben (nie über die offene Vorschau)
       for (const ui of drafts) if (!ui.pinned?.() && (untouched.has(ui) || !ui.dirtyCount())) ui.draft = null;
       [this._sig, this._softSig] = this._stateSigs();
       this._fetchForecast();
@@ -599,6 +600,19 @@ class AlarmageddonPanel extends HTMLElement {
   }
 
   // Akzentfarbe der gewählten Anlage (1.75.0): überschreibt --ag-primary am Panel; "ha" lässt die Farbe des Themes gelten
+  // Die gewählte Anlage und ihre Akzentfarbe gehören zusammen (1.99.1, Meldungen des Nutzers 2026-11-29: nach dem Wechsel im Auswahlfeld und nach dem
+  // Löschen einer Anlage blieb die Farbe der vorigen stehen, bis ein Neuzeichnen sie nachholte). Darum setzt jede Zuweisung von `_sel` die Farbe
+  // mit, an jeder Stelle, nie von Hand je Fall.
+  get _sel() {
+    return this._selValue;
+  }
+
+  set _sel(value) {
+    const changed = this._selValue !== value;
+    this._selValue = value;
+    if (changed) this._applyAccent();
+  }
+
   _applyAccent(key = this._system()?.accent) {
     const hex = accentColor(key);
     if (hex) this.style.setProperty("--ag-primary", hex);
@@ -1446,7 +1460,25 @@ class AlarmageddonPanel extends HTMLElement {
       <div class="ag-dlg-err" aria-live="polite"></div>
       <div class="ag-dlg-btns"><button type="button" class="ag-btn" data-act="close-delete">${esc(this._t("cancel"))}</button><button class="ag-btn danger" type="submit" disabled>${ic("trash", 18)}${esc(this._t("delConfirm"))}</button></div></form>`;
     dlg.showModal();
-    dlg.querySelector("input").focus({ preventScroll: true }); // kein Runterscrollen beim Fokus (1.73.0)
+    this._focusEnd(dlg, dlg.querySelector("input"));
+  }
+
+  // Fenster mit dem Eingabefeld ganz unten (Löschen, Zurücksetzen; Meldung des Nutzers 2026-11-29: auf dem Handy öffnete sich das Fenster ganz
+  // heruntergescrollt). Der Fokus auf das Feld öffnet auf dem Handy die Tastatur, und iOS scrollt dann zum Feld, `preventScroll` hilft dort nicht.
+  // Darum: auf dem Handy kein Fokus (die Tastatur kommt beim Tippen aufs Feld), und das Fenster steht immer oben; am Computer bleibt der Fokus.
+  _focusEnd(dlg, input) {
+    const touch = this.hasAttribute("narrow") || !!window.matchMedia?.("(pointer: coarse)").matches;
+    const top = () => {
+      if (!dlg.open) return;
+      for (const el of [dlg, dlg.querySelector(".ag-dlg-body")]) if (el && el.scrollTop) el.scrollTop = 0;
+    };
+    if (touch) {
+      const a = this._root.activeElement;
+      if (a && dlg.contains(a)) a.blur?.();
+    } else input?.focus({ preventScroll: true });
+    top();
+    requestAnimationFrame(top);
+    setTimeout(top, 250);
   }
 
   // Zurücksetzen auf Werkseinstellungen (1.93.0, Wunsch des Nutzers 2026-11-26): Warnung, auf Wunsch vorher ein Backup ("Vor Reset · Zeit"), dann der Server.
@@ -1472,9 +1504,9 @@ class AlarmageddonPanel extends HTMLElement {
       <label class="ag-orow ag-rename-ids"><div class="ag-otx"><b>${esc(this._t("rsBackup"))}</b><small>${esc(this._t("rsBackupHint"))}</small></div>
         <button type="button" class="ag-toggle on" data-act="reset-backup" role="switch" aria-checked="true" aria-label="${esc(this._t("rsBackup"))}"></button></label>
       ${this._bkAboutHtml()}
-      <label class="ag-orow ag-rename-ids"><div class="ag-otx"><b>${esc(this._t("rsClearLog"))}</b><small>${esc(this._t("rsClearLogHint"))}<strong class="ag-rsnote">${esc(this._t("rsClearLogNote"))}</strong></small></div>
+      <label class="ag-orow ag-rename-ids"><div class="ag-otx"><b>${esc(this._t("rsClearLog"))}</b><small>${esc(this._t("rsClearLogHint"))}<strong class="ag-rsnote ag-rsnote-warn">${ic("alert", 16)}<span>${esc(this._t("rsClearLogNote"))}</span></strong></small></div>
         <button type="button" class="ag-toggle" data-act="reset-log" role="switch" aria-checked="false" aria-label="${esc(this._t("rsClearLog"))}"></button></label>
-      <label class="ag-orow ag-rename-ids"><div class="ag-otx"><b>${esc(this._t("rsClearShared"))}</b><small>${esc(this._t("rsClearSharedHint"))}${this._systems().length === 1 ? "" : `<strong class="ag-rsnote">${esc(this._t("rsClearSharedOnlyLast"))}</strong>`}</small></div>
+      <label class="ag-orow ag-rename-ids"><div class="ag-otx"><b>${esc(this._t("rsClearShared"))}</b><small>${esc(this._t("rsClearSharedHint"))}${this._systems().length === 1 ? "" : `<strong class="ag-rsnote ag-rsnote-no">${ic("close", 16)}<span>${esc(this._t("rsClearSharedOnlyLast"))}</span></strong>`}</small></div>
         <button type="button" class="ag-toggle" data-act="reset-shared" role="switch" aria-checked="false" aria-label="${esc(this._t("rsClearShared"))}"${this._systems().length === 1 ? "" : " disabled"}></button></label>
       <section class="ag-chap"><h3 class="ag-chap-t">${esc(this._t("delConfirmTitle"))}</h3><p class="ag-chap-h">${esc(this._t("delConfirmLabel"))} <b class="ag-delname">${esc(s.title)}</b></p>
         <input class="ag-input" id="ag-reset-input" type="text" maxlength="60" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="${esc(this._t("delConfirmPlaceholder"))}" style="width:100%;box-sizing:border-box" aria-label="${esc(this._t("delConfirmTitle"))}"></section>
@@ -1483,7 +1515,7 @@ class AlarmageddonPanel extends HTMLElement {
     this._resetPlan(dlg.querySelector("form"));
     dlg.showModal();
     // Wie beim Löschen: erst der Name der Anlage, dann ist der Knopf frei (Wunsch des Nutzers 2026-11-28)
-    dlg.querySelector("#ag-reset-input").focus({ preventScroll: true });
+    this._focusEnd(dlg, dlg.querySelector("#ag-reset-input"));
   }
 
   // Der Text oben zeigt genau, was mit den gewählten Schaltern passiert: Zahlen aus den Daten dieser Anlage, nur was es gibt (Wunsch des Nutzers 2026-11-28)
@@ -1662,6 +1694,12 @@ class AlarmageddonPanel extends HTMLElement {
     this._creating = true;
     try {
       await this._fetch();
+      // Die neue Anlage steht erst in den Daten, wenn sie geladen ist (1.99.1, Meldung des Nutzers 2026-11-29): der Server wartet darauf, doch
+      // ein langsamer Start darf nie zu einer Seite ohne die Anlage führen. Ein paar Versuche, dann gilt, was da ist.
+      for (let i = 0; i < 20 && !this._systems().some((s) => s.entry_id === entryId); i++) {
+        await new Promise((resolve) => setTimeout(resolve, 500));
+        await this._fetch();
+      }
     } finally {
       this._creating = false;
     }

@@ -7,6 +7,19 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.99.1] - 2026-11-29
+
+### Changed
+
+- **Notes in the "Reset" window stand out:** "The log is not part of a backup." starts with a yellow warning triangle, "Only available for the last remaining alarm system." with a red cross, both in the size of the text.
+
+### Fixed
+
+- **Accent color changes with the alarm system:** switching between systems in the selection field kept the color of the previous system until the page was reloaded. The color now follows the selected system at once.
+- **A newly added alarm system shows up right away:** after "Add alarm system" the new system could be missing (the wizard did not open) until the panel was left and opened again, because a system only appears once it is loaded. The server now answers when the system is loaded, and the panel asks again for a few seconds if it is still missing.
+
+- **"Reset" and "Delete" open at the top on the phone:** the windows started scrolled all the way down. The field for the name sits at the bottom, and focusing it opens the keyboard, which makes iOS scroll to it. On the phone the field no longer takes the focus (the keyboard appears when you tap it) and the window always starts at the top; on the computer the field keeps the focus.
+
 ## [1.99.0] - 2026-11-29
 
 ### Changed
@@ -2589,6 +2602,7 @@ First pre-release: the alarm core with Apple HomeKit support. The graphical setu
 - **Restart:** state, delays and alarm continue after a restart or when the options change. An entry delay that ran out during the restart becomes an alarm. A sensor that comes back from "unavailable" as open does not trigger.
 - **Languages:** English and German.
 
+[1.99.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.99.1
 [1.99.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.99.0
 [1.98.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.98.0
 [1.97.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.97.0

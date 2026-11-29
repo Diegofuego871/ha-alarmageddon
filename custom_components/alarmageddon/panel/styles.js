@@ -480,7 +480,10 @@ dialog.ag-dlg[open] > .ag-dlg-body { overflow: auto; min-height: 0; overscroll-b
 .ag-otx { flex: 1; min-width: 0; }
 .ag-otx b { font-weight: 500; display: block; }
 .ag-otx small { display: block; color: var(--ag-text2); font-size: 12.5px; margin-top: 2px; line-height: 1.35; }
-.ag-otx small .ag-rsnote { display: block; margin-top: 4px; font-weight: 700; color: var(--ag-text); } /* Hinweis in der Rückfrage zum Zurücksetzen: neue Zeile, fett */
+.ag-otx small .ag-rsnote { display: flex; align-items: flex-start; gap: 6px; margin-top: 4px; font-weight: 700; color: var(--ag-text); }
+.ag-rsnote svg { flex: none; width: 1.1em; height: 1.1em; margin-top: .1em; } /* Symbol in Schriftgrösse vor dem Hinweis (1.99.1, Wunsch des Nutzers 2026-11-29) */
+.ag-rsnote-warn svg { color: #f9a825; }
+.ag-rsnote-no svg { color: #e53935; } /* Hinweis in der Rückfrage zum Zurücksetzen: neue Zeile, fett */
 /* Einstellungen pro Modus: Schalter mit Text, daneben die Reiter; Punkt am Kästchen = eigener Wert dieses Modus */
 .ag-pmbar { display: flex; flex-direction: column; align-items: flex-start; gap: 14px; width: fit-content; max-width: 100%; margin: 22px 0; padding: 14px 18px; border: 1px solid var(--ag-divider); border-radius: 16px; background: var(--ag-card); }
 /* Kachel oben links, der Schalter auf ihrer Mitte, der Text beginnt oben (1.90.0; bis 1.89.x mittig ohne Kachel) */

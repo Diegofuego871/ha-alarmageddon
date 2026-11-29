@@ -598,6 +598,11 @@ def ws_preview_system(hass: HomeAssistant, connection, msg: dict[str, Any]) -> N
     connection.send_result(msg["id"], {"name": name, "error": error, "alarm_entity_id": alarm_id})
 
 
+# Anlegen wartet höchstens CREATE_LOADED_TRIES x CREATE_LOADED_STEP Sekunden (10 s), bis die neue Anlage geladen ist
+CREATE_LOADED_TRIES = 100
+CREATE_LOADED_STEP = 0.1
+
+
 @websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/create_system", vol.Required("name"): vol.All(str, vol.Length(max=60)), vol.Optional("accent"): vol.In(ACCENTS)})
 @websocket_api.require_admin
 @websocket_api.async_response
@@ -617,6 +622,13 @@ async def ws_create_system(hass: HomeAssistant, connection, msg: dict[str, Any])
     if "accent" in msg and msg["accent"] != "ha":
         # Farbe im selben Schritt wählbar (1.75.0): als Option der neuen Anlage
         hass.config_entries.async_update_entry(entry, options={**entry.options, CONF_ACCENT: msg["accent"]})
+    # Die Antwort kommt erst, wenn die Anlage geladen ist (1.99.1, Meldung des Nutzers 2026-11-29): `data` nennt nur geladene Anlagen, und die
+    # Änderung der Optionen lädt die Anlage im Hintergrund neu. Ohne Warten fehlte die neue Anlage im Panel bis zum nächsten Öffnen.
+    # Begrenzt, nie ein hängendes Anlegen; kein `async_block_till_done` (siehe systems.py).
+    for _ in range(CREATE_LOADED_TRIES):
+        if entry.state is ConfigEntryState.LOADED:
+            break
+        await asyncio.sleep(CREATE_LOADED_STEP)
     connection.send_result(msg["id"], {"entry_id": entry.entry_id})
 
 
