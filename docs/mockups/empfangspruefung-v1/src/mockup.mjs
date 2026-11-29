@@ -147,11 +147,11 @@ async function browserSetup(r) {
       pop("mk-device", true, body);
     },
     // 2. Einstellungen einer Gruppe: Rhythmus frei wählbar, Standard monatlich, Sonntag
-    form() {
+    form(ha) {
       const seg = (items, on) => '<div class="ag-seg" style="margin-top:6px">' + items.map((x, i) => '<button type="button" class="' + (i === on ? "on" : "") + '">' + x + "</button>").join("") + "</div>";
-      const body = '<div class="ag-dlg-body ag-codeform">' + iconTitle("peopleGroup", TINT, "Gruppe bearbeiten")
-        + chapter("Name", '<input class="ag-input" value="Familie" disabled style="width:100%;box-sizing:border-box"><small class="ag-t2">Der Name ist der Dienstname und bleibt fest.</small>')
-        + chapter("Mitglieder", '<div class="mk-row" style="margin-top:0">' + MEM.map(([n]) => '<span class="ag-rpill">' + ic("bell", 14) + "<span>" + esc(n) + "</span></span>").join("") + "</div>")
+      const body = '<div class="ag-dlg-body ag-codeform">' + iconTitle("peopleGroup", TINT, ha ? "Gruppe von Home Assistant" : "Gruppe bearbeiten")
+        + chapter("Name", '<input class="ag-input" value="' + (ha ? "alle_handys" : "Familie") + '" disabled style="width:100%;box-sizing:border-box"><small class="ag-t2">' + (ha ? "Name und Mitglieder dieser Gruppe ändern sich nur in der Konfiguration von Home Assistant. Hier stellst du nur die Empfangsprüfung ein." : "Der Name ist der Dienstname und bleibt fest.") + "</small>")
+        + chapter("Mitglieder", '<div class="mk-row" style="margin-top:0">' + (ha ? MEM.slice(0, 3) : MEM).map(([n]) => '<span class="ag-rpill">' + ic("bell", 14) + "<span>" + esc(n) + "</span></span>").join("") + "</div>" + (ha ? '<small class="ag-t2" style="display:flex;gap:6px;align-items:center;margin-top:8px">' + ic("lockClosed", 14) + "Nur lesbar</small>" : ""))
         + chapter("Empfangsprüfung", '<div class="ag-card ag-setlist"><div class="ag-setrow"><span class="ag-oav ' + TINT + '">' + ic("signal", 20) + '</span><button class="ag-toggle on" role="switch" aria-checked="true" aria-label="Empfang prüfen"></button><div class="ag-settx"><b>Empfang prüfen</b><small>Prüft regelmässig, ob die Meldungen bei jedem Handy dieser Gruppe ankommen. Ausgeschaltet ist die Standardeinstellung.</small></div></div></div>'
           + '<div class="mk-row"><label>Rhythmus<br><select class="ag-input"><option>Wöchentlich</option><option selected>Monatlich (Standard)</option><option>Alle 3 Monate</option><option>Alle 6 Monate</option><option>Jährlich</option></select></label><label>Wochentag<br><select class="ag-input"><option>Sonntag</option></select></label><label>Uhrzeit<br><input class="ag-input" type="time" value="10:00"></label></div>'
           + '<small class="ag-t2" style="display:block;margin-top:6px">Monatlich: am ersten Sonntag des Monats. Gelingt die Prüfung nicht, folgt ein zweiter Versuch am nächsten Tag zur gleichen Uhrzeit.</small>')
@@ -189,10 +189,58 @@ async function browserSetup(r) {
   return 1;
 }
 
+
+// Läuft im Browser: das echte Fenster "Empfängergruppen" ergänzen (Stift bei Gruppen von Home Assistant, Kontrollkästchen für nicht verwendete Gruppen)
+async function browserList(r, checked) {
+  const { ic } = await import(new URL("/alarmageddon_panel/common.js", location.href).href);
+  const d = r.getElementById("ag-grouplist");
+  const css = document.createElement("style");
+  css.textContent = ".mk-check{display:flex;align-items:center;gap:10px;margin:2px 4px 0;padding:6px 0;cursor:pointer;font-size:14px;width:100%}.mk-check .ag-box{flex:none}.mk-unused{opacity:.72}";
+  r.appendChild(css);
+  // Stift: derselbe Knopf wie bei den eigenen Gruppen, bei Gruppen von Home Assistant ohne Papierkorb (sie lassen sich dort nicht entfernen)
+  const pencil = d.querySelector('tr[data-group="g_familie"] [data-grp="edit"]');
+  const acts = (td, title) => { td.innerHTML = '<div class="ag-wf-btns ag-codebtns"></div>'; const b = pencil.cloneNode(true); b.title = title; b.setAttribute("aria-label", title); td.firstChild.appendChild(b); };
+  const ha = d.querySelector('tr[data-group="ha:alle_handys"]');
+  acts(ha.querySelector("td.ag-acts"), "Empfangsprüfung einstellen: alle_handys");
+  // Eine zweite Gruppe von Home Assistant, die niemand als Empfänger verwendet: nur mit dem Kontrollkästchen sichtbar
+  if (checked) {
+    const un = ha.cloneNode(true);
+    un.dataset.group = "ha:telegram_alarm";
+    un.classList.add("mk-unused");
+    un.querySelector("b").textContent = "telegram_alarm";
+    un.querySelector(".ag-grp-svc").textContent = "notify.telegram_alarm";
+    un.querySelectorAll(".ag-grp-mem").forEach((m) => { m.innerHTML = '<span class="ag-rpill">' + ic("bell", 14) + "<span>telegram_familie</span></span>"; });
+    const badge = document.createElement("span");
+    badge.className = "ag-grp-badge";
+    badge.textContent = "Nicht verwendet";
+    un.querySelector(".ag-grp-lock-ic").after(badge);
+    acts(un.querySelector("td.ag-acts"), "Empfangsprüfung einstellen: telegram_alarm");
+    ha.after(un);
+  }
+  // Kontrollkästchen unter den Pillen (kein Filter): aus ist die Voreinstellung
+  const tools = d.querySelector(".ag-pop-tools");
+  const lab = document.createElement("button");
+  lab.type = "button";
+  lab.className = "ag-erow mk-check " + (checked ? "on" : "");
+  lab.setAttribute("role", "checkbox");
+  lab.setAttribute("aria-checked", String(checked));
+  lab.style.cssText = "border:0;background:transparent;text-align:left";
+  lab.innerHTML = '<span class="ag-box ' + (checked ? "on" : "") + '">' + (checked ? ic("check", 18) : "") + "</span><span>Nicht verwendete Gruppen anzeigen</span>";
+  tools.insertAdjacentElement("afterend", lab);
+  if (checked) {
+    const chips = [...tools.querySelectorAll(".ag-chip")];
+    const n = (c, v) => { const t = [...c.childNodes].find((x) => x.nodeType === 3 && /\d/.test(x.textContent)); if (t) t.textContent = t.textContent.replace(/\d+/, v); };
+    n(chips[0], 5);
+    n(chips[2], 2);
+  }
+  return 1;
+}
+
 const server = await startServer(PORT);
 const browser = await launch();
 const shots = [];
 const SETUP = `return (${browserSetup.toString()})(r)`;
+const LIST = (checked) => `return (${browserList.toString()})(r, ${checked})`;
 
 for (const mobile of [false, true]) {
   const dev = mobile ? "handy" : "desktop";
@@ -207,6 +255,28 @@ for (const mobile of [false, true]) {
     await s.page.screenshot({ path: `${out}${id}-${dev}.png` });
     shots.push(`${id}-${dev}`);
     await s.ctx.close();
+  }
+  // 6b. Das echte Fenster mit Stift und Kontrollkästchen (aus und an), 5b. Formular einer Gruppe von Home Assistant
+  for (const checked of [false, true]) {
+    const l = await open(browser, { lang: "de", tab: "config", prefs: { sub: "notify" }, query: "&groups=sample", mobile, size: mobile ? null : { width: 1400, height: 1000 } });
+    await l.page.waitForTimeout(1200);
+    await l.ev("r.querySelector('[data-grp=\"open\"]').click(); return 1");
+    await l.page.waitForTimeout(700);
+    await l.ev(LIST(checked));
+    await l.page.waitForTimeout(400);
+    await l.page.screenshot({ path: `${out}6b-liste-${checked ? "alle" : "verwendet"}-${dev}.png` });
+    shots.push(`6b-liste-${checked ? "alle" : "verwendet"}-${dev}`);
+    await l.ctx.close();
+  }
+  {
+    const f = await mk();
+    await f.page.waitForTimeout(1000);
+    await f.ev(SETUP);
+    await f.ev("window.__mk.form(true); window.__mk.show('mk-form'); return 1");
+    await f.page.waitForTimeout(500);
+    await f.page.screenshot({ path: `${out}5b-einstellungen-ha-${dev}.png` });
+    shots.push(`5b-einstellungen-ha-${dev}`);
+    await f.ctx.close();
   }
   // 4. Übersicht mit dem Befund (der Nachbau zeigt die Statuskachel auf der Übersicht)
   const o = await open(browser, { lang: "de", tab: "overview", mobile, size: mobile ? null : { width: 1400, height: 1000 } });

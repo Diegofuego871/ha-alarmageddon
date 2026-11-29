@@ -13,6 +13,9 @@ Gebaut aus dem echten Panel im Nachbau (`src/mockup.mjs`), Desktop (1400 px) und
 | `4-geraet-info-*` | Tab "Gerät": Angaben zum Gerät, Dienst und Geräte-Kennung mit Knopf zum Kopieren |
 | `5-einstellungen-*` | Gruppe bearbeiten: Schalter, Rhythmus, Wochentag, Uhrzeit, Erklärung der drei Stufen |
 | `6-liste-*` | Fenster "Empfängergruppen" mit dem Zustand der Prüfung je Gruppe |
+| `5b-einstellungen-ha-*` | Stift bei einer Gruppe von Home Assistant: Name und Mitglieder nur lesbar, nur die Empfangsprüfung ist einstellbar |
+| `6b-liste-verwendet-*` | Das echte Fenster "Empfängergruppen": Stift auch bei Gruppen von Home Assistant, Kontrollkästchen "Nicht verwendete Gruppen anzeigen" aus (Voreinstellung) |
+| `6b-liste-alle-*` | Dasselbe mit angehaktem Kästchen: nicht verwendete Gruppen von Home Assistant erscheinen gedimmt mit der Marke "Nicht verwendet" |
 | `7-uebersicht-*` | Übersicht: Befund in der Statuskachel (Selbsttest: "Empfang: … nicht erreichbar") |
 
 ## Entscheide des Nutzers (2026-11-29)
@@ -30,7 +33,12 @@ Gebaut aus dem echten Panel im Nachbau (`src/mockup.mjs`), Desktop (1400 px) und
    Sichtbar in der Statuskachel der Übersicht, in der Statusentität und in der Infokarte fürs Dashboard.
 7. **Gruppen von Home Assistant** werden ebenso geprüft, sofern sie verwendet werden; jedes Mitglied einzeln, nie über die Gruppe. Verschachtelte Gruppen werden
    aufgelöst (besuchte Dienste werden gemerkt, eine Schleife endet), ein Dienst, der mehrfach vorkommt, wird einmal geprüft.
-8. Dienste ohne Zustellnachweis (zum Beispiel Telegram) sind **"nicht prüfbar"**, nie ein Fehler und nie grün.
+8. **Liste der Gruppen (Wunsch des Nutzers 2026-11-29, Handy-Bildschirmfoto):** auch bei Gruppen von Home Assistant steht ein **Stift** (ohne Papierkorb), er öffnet
+   dasselbe Formular mit gesperrtem Namen und nur lesbaren Mitgliedern, einstellbar ist nur die Empfangsprüfung. Statt eines Filters steht unter den Pillen ein
+   **Kontrollkästchen "Nicht verwendete Gruppen anzeigen"**: ohne Haken erscheinen nur die Gruppen von Home Assistant, die irgendwo als Empfänger verwendet werden;
+   mit Haken alle verfügbaren, die nicht verwendeten gedimmt und mit der Marke "Nicht verwendet". Eigene Gruppen von Alarmageddon stehen immer da (Vorschlag:
+   man hat sie selbst angelegt und muss sie ändern können). Die Zähler der Pillen folgen dem, was angezeigt wird.
+9. Dienste ohne Zustellnachweis (zum Beispiel Telegram) sind **"nicht prüfbar"**, nie ein Fehler und nie grün.
 
 ## Vorschläge von Claude, bitte prüfen
 
