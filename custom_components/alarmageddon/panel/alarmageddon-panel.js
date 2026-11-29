@@ -1766,7 +1766,7 @@ class AlarmageddonPanel extends HTMLElement {
   // Sprung an eine Stelle der Konfiguration (Selbsttest, 1.65.0): Aktionen (mit Auslöser), Routinen (die Liste öffnet sich), Sensoren,
   // Benachrichtigungen. Bei einer anderen Anlage fragt das Panel wie überall zuerst nach ungespeicherten Änderungen.
   openPlace(kind, entry, trigger) {
-    const sub = { actions: "actions", routines: "system", codes: "system", sounds: "system", healthcheck: "system", sensors: "sensors", notify: "notify" }[kind] || "sensors";
+    const sub = { actions: "actions", routines: "system", codes: "system", sounds: "system", healthcheck: "system", sensors: "sensors", notify: "notify", groups: "notify" }[kind] || "sensors";
     const go = () => {
       if (entry && this._sel !== entry) {
         this._sel = entry;
@@ -1788,6 +1788,8 @@ class AlarmageddonPanel extends HTMLElement {
       // Codes pro Person und Eigene Töne (1.73.0, Sprung aus "Weitere Funktionen" im Einrichtungsassistenten)
       if (kind === "codes") window.requestAnimationFrame(() => this.systemUi.openCodeList());
       if (kind === "sounds") window.requestAnimationFrame(() => this.systemUi.openCsList());
+      // Empfängergruppen (1.101.0, Sprung aus einem Befund des Selbsttests): Konfiguration › Meldungen, das Fenster mit der Liste
+      if (kind === "groups") window.requestAnimationFrame(() => this.groups.open());
     };
     if (entry && this._sel !== entry) this._guard(go);
     else go();

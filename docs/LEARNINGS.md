@@ -114,6 +114,8 @@ hat dort einen echten Fehler oder Umweg gekostet.
   überträgt die Theme-Variablen (siehe `panel/panel.html`).
 - **Cache-Buster:** `panel.html?v=PANEL_VERSION`, die Seite reicht `?v=` an
   alle JS-Importe weiter. Bei jeder Panel-Änderung erhöhen.
+  Nie ein statisches `import ... from "./x.js"` in einem Modul (seit 1.101.0 Test `test_panel_preload.py`): es holt eine unversionierte zweite Kopie,
+  die die App bis zu 31 Tage zwischenspeichert (Meldung des Nutzers: Symbol fehlte). Immer `const V = new URL(import.meta.url).search;` und `await import(`./x.js${V}`)`.
 - **WebSocket-Befehle** statt REST: `websocket_api.websocket_command` +
   `require_admin`, einmal pro Instanz registrieren (Flag in `hass.data`).
   Jeden Befehl, der eine Config-Entry-ID annimmt, auf `entry.domain ==

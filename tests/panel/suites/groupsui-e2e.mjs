@@ -54,6 +54,10 @@ for (const lang of ["de", "en"]) {
     check(`${tag}: Suche nach einem Mitglied ("tablet") findet die Gruppen, die es enthalten; das Feld behält den Fokus`, await s.waitFor("const d=r.getElementById('ag-grouplist'); const ids=[...d.querySelectorAll('tr[data-group]')].map((x) => x.dataset.group); return ids.length === 2 && ids.includes('g_gaeste') && d.getRootNode().activeElement === d.querySelector('input[type=search]')"));
     await (await s.el('#ag-grouplist input[type=search]')).fill("zzz");
     check(`${tag}: Suche ohne Treffer: "${t.noMatch}"`, await s.waitFor(`return r.getElementById('ag-grouplist').innerText.includes(${JSON.stringify(t.noMatch)})`));
+    // Grundregel (Meldung des Nutzers 2026-11-29): jedes Suchfeld zeigt mit der Eingabe den X-Knopf, er leert das Feld und verschwindet wieder
+    check(`${tag}: Suche: der Knopf zum Leeren (X) erscheint beim Tippen`, await s.ev("const b=r.querySelector('#ag-grouplist [data-grp=\"search-clear\"]'); return !!b && !b.hidden && b.getBoundingClientRect().width > 0"));
+    await s.tap('#ag-grouplist [data-grp="search-clear"]');
+    check(`${tag}: Suche: der X-Knopf leert das Feld, zeigt alle Gruppen und verschwindet`, await s.ev("const d=r.getElementById('ag-grouplist'); const b=d.querySelector('[data-grp=\"search-clear\"]'); return d.querySelector('input[type=search]').value === '' && b.hidden && d.querySelectorAll('tr[data-group]').length >= 4"));
     await (await s.el('#ag-grouplist input[type=search]')).fill("");
     // Sortieren nach Mitgliedern
     if (!mobile) {
@@ -79,6 +83,22 @@ for (const lang of ["de", "en"]) {
     await s.tap('#ag-group [data-grp="save"]');
     check(`${tag}: Speichern sendet add_group (Name, Mitglieder), schliesst das Formular, die Liste zeigt die neue Gruppe, das Kapitel zählt 4`, await s.waitFor("const d=r.getElementById('ag-grouplist'); return !r.getElementById('ag-group').open && d.open && d.querySelectorAll('tr[data-group]').length === 5 && d.innerText.includes('notify.gaste_nord')") && await s.sim("const c=window.__calls.filter((x) => x.type === 'alarmageddon/add_group').at(-1); return c && c.name === 'Gäste Nord' && c.members.length === 2 && c.members.includes('notify.mobile_app_partnerin')"));
     check(`${tag}: die neue Gruppe steht als Empfänger zur Wahl (Dienst in der Liste der Benachrichtigungsdienste)`, await s.ev("return (r.host._data.notify_services || []).includes('notify.gaste_nord')"));
+
+    // ----- Gruppe von Home Assistant als Mitglied: wird in ihre Handys aufgelöst (Entscheid des Nutzers 2026-11-29, "Ok b") -----
+    await s.tap('#ag-grouplist .ag-dlg-btns [data-grp="add"]');
+    await s.waitFor("return r.getElementById('ag-group').open");
+    await (await s.el('#ag-group [data-key="name"]')).fill("Alle Handys");
+    check(`${tag}: die Auswahl nennt die Gruppe von Home Assistant mit ihrer Mitgliederzahl (3)`, await s.ev("return [...r.querySelectorAll('#ag-group select[data-grp=\"member-add\"] option')].some((o) => o.value === 'notify.alle_handys' && o.textContent.includes('3'))"));
+    await (await s.el('#ag-group select[data-grp="member-add"]')).selectOption("notify.alle_handys");
+    check(`${tag}: die Gruppe von Home Assistant steht nicht als Mitglied da, ihre drei Handys einzeln, dazu der orange Hinweis`, await s.ev(`const d=r.getElementById('ag-group'); const pills=[...d.querySelectorAll('.ag-rpill span:not(.ag-rx)')].map((x) => x.textContent); const note=d.querySelector('.ag-grp-note');
+      return pills.length === 3 && !pills.includes('alle_handys') && ['mobile_app_diego','mobile_app_partnerin','mobile_app_tablet'].every((m) => pills.includes(m)) && !!note && note.innerText.includes('alle_handys') && getComputedStyle(note).color !== getComputedStyle(d).color`));
+    await (await s.el('#ag-group select[data-grp="member-add"]')).selectOption("notify.alle_handys");
+    check(`${tag}: ein zweites Hinzufügen doppelt nichts (weiter drei Mitglieder), der Hinweis nennt, dass alle schon dabei waren`, await s.ev("const d=r.getElementById('ag-group'); return d.querySelectorAll('.ag-rpill').length === 3 && !!d.querySelector('.ag-grp-note')"));
+    await s.tap('#ag-group .ag-rx');
+    check(`${tag}: jedes aufgelöste Mitglied lässt sich einzeln entfernen`, await s.ev("return r.getElementById('ag-group').querySelectorAll('.ag-rpill').length === 2"));
+    await (await s.el('#ag-group select[data-grp="member-add"]')).selectOption("notify.mobile_app_diego");
+    check(`${tag}: ein gewöhnlicher Dienst als Mitglied blendet den Hinweis wieder aus`, await s.ev("return !r.getElementById('ag-group').querySelector('.ag-grp-note')"));
+    await s.tap('#ag-group [data-grp="form-close"]');
 
     // ----- Bearbeiten -----
     await s.tap('#ag-grouplist tr[data-group="g_familie"] [data-grp="edit"]');

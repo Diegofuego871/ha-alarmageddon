@@ -943,6 +943,18 @@ MUTATIONS = [
      "tests/test_selftest.py -k reported_once"),
     ("Selbsttest: ein Aufruf, der wieder klappt, hebt den Befund nicht auf", "workflow.py",
      "        self._selftest(True, label, targets)\n", "", "tests/test_selftest.py -k clears_when_it_works"),
+    # Selbsttest der Empfängergruppen (1.101.0)
+    ("Selbsttest Gruppen: auch Gruppen, die niemand verwendet, werden geprüft", "selftest.py",
+     '        if group["service"] not in used:\n            continue', '        if False:\n            continue', "tests/test_selftest_groups.py -k nobody_uses"),
+    ("Selbsttest Gruppen: ein fehlendes Mitglied wird nicht gefunden", "selftest.py",
+     "        missing = [m for m in group[\"members\"] if not _notify_exists(hass, m)]", "        missing = []", "tests/test_selftest_groups.py -k missing_member"),
+    ("Selbsttest Gruppen: eine Gruppe ohne bestehendes Mitglied gilt nicht als leer", "selftest.py",
+     '        if not group["members"] or len(missing) == len(group["members"]):', '        if False:', "tests/test_selftest_groups.py -k without_any_existing"),
+    ("Selbsttest Gruppen: ein Fehler bei den Gruppen hält die übrige Prüfung auf", "selftest.py",
+     "        except Exception:  # noqa: BLE001 - die Gruppen sind Zusatz, ein Fehler hier hält die übrige Prüfung nie auf",
+     "        except ZeroDivisionError:  # noqa: BLE001 - die Gruppen sind Zusatz, ein Fehler hier hält die übrige Prüfung nie auf", "tests/test_selftest_groups.py -k only_reads"),
+    ("Selbsttest Gruppen: eine Gruppe innerhalb einer verwendeten Gruppe wird nicht mitgeprüft", "selftest.py",
+     "            if member in by_service and member not in used:", "            if False:", "tests/test_selftest_groups.py -k inside_a_used_group"),
     # Empfängergruppen (1.100.0)
     ("Empfängergruppe: ein Mitglied, das scheitert oder hängt, hält die übrigen auf", "recipient_groups.py",
      "        except Exception as err:  # noqa: BLE001 - ein Mitglied hält nie die übrigen auf; nie der Inhalt der Meldung ins Log\n            _LOGGER.warning(\"Recipient group %s: notify.%s failed (%s)\", group, service, type(err).__name__)",

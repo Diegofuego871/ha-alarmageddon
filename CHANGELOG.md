@@ -7,6 +7,18 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.101.0] - 2026-11-29
+
+### Added
+
+- **A group of Home Assistant as a member is resolved:** when you choose a group that Home Assistant brings itself as a member of a recipient group, its phones are added individually (state of that moment; later changes to that group are not applied) and an orange note says so. Duplicates are added once, nested groups are followed (a loop ends), each phone can be removed on its own. The choice names such a group with its number of members.
+- **Self-test checks the members of recipient groups:** a group that is used somewhere as a recipient (default recipients, notification types, actions, "Alarm ends", fixed notifications, monitoring rules) is checked for its members. A missing service gives a finding (one per service, naming every group that uses it); if no member exists any more (or the group has none), the group is empty and the finding is more serious, because the notification would reach nobody. Groups that Home Assistant brings itself are checked too (they can only be fixed there). Groups nobody uses are not checked; a group inside a used group counts as used (nested groups are followed, a loop ends). The status tile counts the findings, the members appear in the list "Checked". The check only reads and never calls a service. In the window "Recipient groups", a note points to own groups with findings.
+
+### Fixed
+
+- **Home Assistant logo missing in the window "Recipient groups" (phone):** the module of the groups loaded `common.js` without the cache buster of the page, so the app could use an older copy from its cache (an empty space instead of the logo). It now loads like all other modules; a test checks that no module imports another without the cache buster.
+- **Search fields without the clear button (X):** in the window "Recipient groups" the X did not appear while typing; the search of the sensors in the setup assistant and the search in the choice of the action of a monitoring rule step had none at all. Every search field now shows the X once something is typed (basic rule), and a test checks that no search field is built without it.
+
 ## [1.100.1] - 2026-11-29
 
 ### Changed
@@ -2624,6 +2636,7 @@ First pre-release: the alarm core with Apple HomeKit support. The graphical setu
 - **Restart:** state, delays and alarm continue after a restart or when the options change. An entry delay that ran out during the restart becomes an alarm. A sensor that comes back from "unavailable" as open does not trigger.
 - **Languages:** English and German.
 
+[1.101.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.101.0
 [1.100.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.100.1
 [1.100.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.100.0
 [1.99.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.99.0

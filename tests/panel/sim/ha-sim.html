@@ -519,7 +519,7 @@
         healthchecks: window.__systems.length ? window.__healthchecks.map((i) => ({ ...i, log: window.__hcLogBrief(i) })) : [], healthcheck_max: 5,
         // Letzte echte Änderung (offen <-> zu) vom Server; die meisten Sensoren haben (noch) keine
         last_changes: { "binary_sensor.haustuer": iso(5 * 86400e3), "binary_sensor.fenster_kueche": iso(2 * 3600e3) },
-        notify_services: [...baseServices, ...window.__groups.own.map((g) => g.service)].sort(),
+        notify_services: [...baseServices, ...window.__groups.own.map((g) => g.service), ...window.__groups.ha.map((g) => g.service)].sort(),
         // Empfängergruppen (1.100.0): eigene (mit Dienst) und die von Home Assistant (nur lesbar); `?groups=sample` füllt sie mit erfundenen Beispielen
         recipient_groups: { own: JSON.parse(JSON.stringify(window.__groups.own)), ha: JSON.parse(JSON.stringify(window.__groups.ha)), max: 20, max_members: 20, name_max: 40 },
         custom_sounds: JSON.parse(JSON.stringify(window.__customSounds)), custom_sound_limits: { max: 20, seconds: 30, bytes: 8 * 1024 * 1024, total: 12 * 1024 * 1024, ffmpeg: params.get("ffmpeg") !== "0" },

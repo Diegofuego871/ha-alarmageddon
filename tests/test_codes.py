@@ -339,12 +339,14 @@ async def test_code_without_user_keeps_its_own_name(hass: HomeAssistant, hass_ws
     assert hass.states.get(ALARM).attributes["changed_by"] == "Gast"
 
 
-async def test_update_code_with_user_takes_the_user_name(hass: HomeAssistant, hass_ws_client, hass_admin_user) -> None:
+async def test_update_code_with_user_takes_the_user_name(hass: HomeAssistant, hass_ws_client) -> None:
     entry, client = await _with_codes(hass, hass_ws_client, main=False)
+    # Ein eigener Benutzer, nicht der des Test-Clients: neuere Versionen von Home Assistant trennen beim Löschen eines Benutzers dessen WebSocket
+    user = await hass.auth.async_create_user("Karin", group_ids=["system-users"])
     added = await _ws(client, type="alarmageddon/add_code", entry_id=entry.entry_id, name="Gast", code="5678")
-    result = await _ws(client, type="alarmageddon/update_code", entry_id=entry.entry_id, code_id=added["result"]["id"], name="Anderer", user_id=hass_admin_user.id)
+    result = await _ws(client, type="alarmageddon/update_code", entry_id=entry.entry_id, code_id=added["result"]["id"], name="Anderer", user_id=user.id)
     assert result["success"], result
-    assert [c["name"] for c in entry.options["codes"]] == [hass_admin_user.name]
+    assert [c["name"] for c in entry.options["codes"]] == [user.name]
     # Der Benutzer wird in Home Assistant gelöscht: der zuletzt gespeicherte Name bleibt als Rückfall
-    await hass.auth.async_remove_user(hass_admin_user)
-    assert [c["name"] for c in await _codes_of(client, entry)] == [hass_admin_user.name]
+    await hass.auth.async_remove_user(user)
+    assert [c["name"] for c in await _codes_of(client, entry)] == [user.name]

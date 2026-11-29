@@ -64,6 +64,7 @@ from .const import (
     CUSTOM_SOUND_ID_RE,
     DATA_CUSTOM_SOUNDS,
     DATA_HEALTHCHECK,
+    DATA_RECIPIENT_GROUPS,
     DATA_SELFTEST,
     DATA_SELFTEST_LOCK,
     DOMAIN,
@@ -83,6 +84,7 @@ from .const import (
     WORKFLOW_ALWAYS,
 )
 from .devices import display_name
+from .recipient_groups import service_of
 from .settings import valid_fail_suffix
 
 _LOGGER = logging.getLogger(__name__)
@@ -90,7 +92,7 @@ _LOGGER = logging.getLogger(__name__)
 # Befunde der Konfiguration (bei jeder Prüfung neu) und der Laufzeit (festgehalten, bis behoben oder erledigt)
 CONFIG_CODES = (
     "entity_missing", "entity_unavailable", "service_missing", "recipient_missing", "no_recipients", "sound_missing", "no_url",
-    "rule_damaged", "system_not_loaded", "healthcheck_missing",
+    "rule_damaged", "system_not_loaded", "healthcheck_missing", "group_member_missing", "group_empty",
 )
 RUNTIME_CODES = ("step_failed", "step_hung", "notify_failed", "start_failed", "backup_failed", "ping_failed")
 # Listen der Aktionen einer Anlage: Name im Befund und Schlüssel in den Optionen
@@ -128,7 +130,7 @@ CHECKED_TYPES = ("entity", "service", "recipient")
 CHECKED_ROLES = ("sensor", "watch", "output", "player", "trigger", "")
 CHECKED_MAX = 2000
 # Befunde, die einen geprüften Eintrag betreffen (dann steht er nicht grün in der Liste)
-CHECKED_PROBLEMS = {"entity": ("entity_missing", "entity_unavailable"), "service": ("service_missing",), "recipient": ("recipient_missing",)}
+CHECKED_PROBLEMS = {"entity": ("entity_missing", "entity_unavailable"), "service": ("service_missing",), "recipient": ("recipient_missing", "group_member_missing")}
 
 
 class _Collector:
@@ -355,6 +357,73 @@ def check_entry(hass: HomeAssistant, entry: ConfigEntry, cfg: dict[str, Any], no
     return list(c.items.values())
 
 
+def _strings(value: Any):
+    """Alle Zeichenketten in verschachtelten Listen und Wörterbüchern (für "wird dieser Dienst irgendwo verwendet?")."""
+    if isinstance(value, str):
+        yield value
+    elif isinstance(value, dict):
+        for item in value.values():
+            yield from _strings(item)
+    elif isinstance(value, (list, tuple)):
+        for item in value:
+            yield from _strings(item)
+
+
+def _used_recipients(hass: HomeAssistant, cfg: dict[str, Any]) -> set[str]:
+    """
+    Alle Dienste, die irgendwo als Empfänger vorkommen: Standard-Empfänger und Meldungsarten (gemeinsame Einstellungen) und in jeder Anlage die Schritte
+    der Aktionen, die Meldung "Alarm endet", die festen Meldungen und die Regeln der Überwachung. Nur Zeichenketten werden gesammelt, nie ein Code.
+    """
+    used: set[str] = set(_strings(cfg))
+    keys = (*(key for _name, key in LISTS), CONF_WORKFLOW_END, CONF_EVENT_NOTIFY, CONF_MONITORS)
+    for entry in hass.config_entries.async_entries(DOMAIN):
+        for key in keys:
+            used.update(_strings(entry.options.get(key)))
+    return used
+
+
+def check_groups(hass: HomeAssistant, cfg: dict[str, Any], now: datetime, checked: dict[str, dict[str, Any]] | None = None) -> list[dict[str, Any]]:
+    """
+    Empfängergruppen, die irgendwo als Empfänger verwendet werden (1.101.0, Wunsch des Nutzers 2026-11-29): gibt es die Mitglieder noch? Fehlt eines,
+    ein Befund je fehlendem Dienst mit allen Gruppen, die ihn nennen; fehlen alle (oder gibt es keine), ist die Gruppe leer, ein schwererer Befund:
+    die Meldung ginge an niemanden. Gruppen von Home Assistant werden ebenso geprüft (nur beheben lassen sie sich dort). Eine Gruppe, die niemand
+    verwendet, wird nicht geprüft. Liest nur.
+    """
+    from .recipient_groups import ha_groups  # noqa: PLC0415
+
+    c = _Collector(hass, None, now, checked)
+    own = hass.data.get(DATA_RECIPIENT_GROUPS)
+    groups = [
+        {"ident": g["id"], "name": g["name"], "service": f"notify.{service_of(g['name'])}", "members": g["members"], "role": "own", "id": g["id"]}
+        for g in (own.groups if own is not None else [])
+    ] + [{"ident": f"ha:{g['name']}", "name": g["name"], "service": g["service"], "members": g["members"], "role": "ha", "id": ""} for g in ha_groups(hass)]
+    if not groups:
+        return []
+    used = _used_recipients(hass, cfg)
+    # Verschachtelt (eine Gruppe von Home Assistant nennt den Dienst einer anderen Gruppe): wer in einer verwendeten Gruppe steckt, wird ebenfalls
+    # verwendet. Fixpunkt statt Rekursion: endet auch bei einer Schleife (A nennt B, B nennt A), jede Gruppe kommt höchstens einmal dazu.
+    by_service = {g["service"]: g for g in groups}
+    pending = [g for g in groups if g["service"] in used]
+    while pending:
+        for member in pending.pop()["members"]:
+            if member in by_service and member not in used:
+                used.add(member)
+                pending.append(by_service[member])
+    for group in groups:
+        if group["service"] not in used:
+            continue
+        place = {"area": "recipient_group", "id": group["id"], "name": group["name"]}
+        for member in group["members"]:
+            c.seen("recipient", member)
+        missing = [m for m in group["members"] if not _notify_exists(hass, m)]
+        if not group["members"] or len(missing) == len(group["members"]):
+            c.add("group_empty", group["ident"], place, name=group["name"], service=group["service"], role=group["role"], reason="no_members" if not group["members"] else "all_missing")
+            continue
+        for member in missing:
+            c.add("group_member_missing", member, place, service=member, role=group["role"])
+    return list(c.items.values())
+
+
 def check_global(hass: HomeAssistant, cfg: dict[str, Any], now: datetime, checked: dict[str, dict[str, Any]] | None = None) -> list[dict[str, Any]]:
     """Befunde für alle Anlagen: Empfänger der Benachrichtigungen, Anlagen, die nicht geladen werden konnten."""
     c = _Collector(hass, None, now, checked)
@@ -571,6 +640,11 @@ class SelfTest:
                 found[item["key"]] = item
         except Exception:  # noqa: BLE001
             _LOGGER.exception("The self-test could not check the notification settings")
+        try:
+            for item in check_groups(self.hass, cfg, now, checked):
+                found[item["key"]] = item
+        except Exception:  # noqa: BLE001 - die Gruppen sind Zusatz, ein Fehler hier hält die übrige Prüfung nie auf
+            _LOGGER.exception("The self-test could not check the recipient groups")
         # Laufzeitbefunde entfernter Anlagen sind erledigt
         known = {e.entry_id for e in entries}
         for key in [k for k, v in self.incidents.items() if v.get("entry_id") and v["entry_id"] not in known]:

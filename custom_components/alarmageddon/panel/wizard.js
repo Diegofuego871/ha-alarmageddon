@@ -666,7 +666,8 @@ export class WizardUi {
             <span class="ag-box ${on ? "on" : ""}">${on ? ic("check", 18) : ""}</span><span class="ag-av">${ic(icon, 18)}</span>
             <span style="flex:1;min-width:0"><b style="font-weight:500">${esc(r.name)}</b><small class="ag-t2">${esc([this._t(label), r.info.integration].filter(Boolean).join(" · "))}</small></span></button>`;
         }).join("");
-    return `<div class="ag-wz-tools"><label class="list-search">${ic("search", 18)}<input type="search" data-wz="q" placeholder="${esc(this._t("search"))}" value="${esc(this.q)}" aria-label="${esc(this._t("search"))}"></label>
+    return `<div class="ag-wz-tools"><label class="list-search">${ic("search", 18)}<input type="search" data-wz="q" placeholder="${esc(this._t("search"))}" value="${esc(this.q)}" aria-label="${esc(this._t("search"))}">
+          <button type="button" class="ag-clear" data-wz="q-clear" aria-label="${esc(this._t("clearSearch"))}" ${this.q ? "" : "hidden"}>${ic("close", 16)}</button></label>
         <div class="ag-wz-chips">${chips}</div>${narrow ? "" : count}</div>
       ${narrow ? `<div class="ag-wz-quick">${count}</div>` : ""}
       <div class="ag-card ag-wz-list"><div class="ag-elist">${list}</div></div>
@@ -1153,7 +1154,7 @@ export class WizardUi {
       this.mf = el.dataset.f;
       el.parentElement.querySelectorAll("[data-wz]").forEach((b) => b.classList.toggle("on", b === el));
       this._renderMonList();
-    } else if (act === "mon-q-clear" || act === "mpick-q-clear") {
+    } else if (act === "q-clear" || act === "mon-q-clear" || act === "mpick-q-clear") {
       const input = el.parentElement.querySelector("input");
       input.value = "";
       input.dispatchEvent(new Event("input", { bubbles: true }));
@@ -1201,6 +1202,7 @@ export class WizardUi {
     const h = this.host;
     if (act === "q") {
       this.q = el.value;
+      el.parentElement.querySelector(".ag-clear")?.toggleAttribute("hidden", !el.value);
       // Nur die Liste neu (das Suchfeld behält den Fokus)
       const list = h._content?.querySelector(".ag-wz-list .ag-elist");
       const html = this._sensorsHtml();

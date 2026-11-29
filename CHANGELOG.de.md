@@ -7,6 +7,18 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [1.101.0] - 2026-11-29
+
+### Hinzugefügt
+
+- **Eine Gruppe von Home Assistant als Mitglied wird aufgelöst:** wählst du eine Gruppe, die Home Assistant selbst mitbringt, als Mitglied einer Empfängergruppe, werden ihre Handys einzeln hinzugefügt (Stand von jetzt; spätere Änderungen an dieser Gruppe werden nicht übernommen), und ein oranger Hinweis sagt es. Doppelte werden einmal übernommen, verschachtelte Gruppen werden verfolgt (eine Schleife endet), jedes Handy lässt sich einzeln entfernen. Die Auswahl nennt eine solche Gruppe mit ihrer Mitgliederzahl.
+- **Der Selbsttest prüft die Mitglieder der Empfängergruppen:** eine Gruppe, die irgendwo als Empfänger verwendet wird (Standard-Empfänger, Meldungsarten, Aktionen, "Alarm endet", feste Meldungen, Regeln der Überwachung), wird auf ihre Mitglieder geprüft. Fehlt ein Dienst, gibt es einen Befund (einen je Dienst, mit allen Gruppen, die ihn nennen); gibt es kein Mitglied mehr (oder hat die Gruppe keines), ist die Gruppe leer und der Befund schwerer, denn die Meldung ginge an niemanden. Gruppen, die Home Assistant mitbringt, werden ebenso geprüft (beheben lässt sich dort). Gruppen, die niemand verwendet, werden nicht geprüft; eine Gruppe innerhalb einer verwendeten Gruppe gilt als verwendet (Verschachtelung wird verfolgt, eine Schleife endet). Die Statuskachel zählt die Befunde, die Mitglieder stehen in der Liste "Geprüft". Die Prüfung liest nur und ruft nie einen Dienst auf. Im Fenster "Empfängergruppen" weist ein Hinweis auf eigene Gruppen mit Befunden hin.
+
+### Behoben
+
+- **Home-Assistant-Logo fehlte im Fenster "Empfängergruppen" (Handy):** das Modul der Gruppen lud `common.js` ohne den Cache-Buster der Seite, deshalb konnte die App eine ältere Kopie aus ihrem Zwischenspeicher nehmen (leere Stelle statt Logo). Es lädt jetzt wie alle anderen Module; ein Test prüft, dass kein Modul ein anderes ohne Cache-Buster importiert.
+- **Suchfelder ohne Knopf zum Leeren (X):** im Fenster "Empfängergruppen" erschien das X beim Tippen nicht; die Sensorsuche im Einrichtungsassistenten und die Suche bei der Wahl der Aktion eines Schritts der Überwachung hatten keines. Jedes Suchfeld zeigt jetzt das X, sobald etwas getippt ist (Grundregel); ein Test prüft, dass kein Suchfeld ohne es gebaut wird.
+
 ## [1.100.1] - 2026-11-29
 
 ### Geändert
@@ -2624,6 +2636,7 @@ Erste Vorabversion: der Kern der Alarmanlage mit Unterstützung für Apple HomeK
 - **Neustart:** Zustand, Verzögerungen und Alarm laufen nach einem Neustart oder beim Ändern der Optionen weiter. Eine Eingangsverzögerung, die während des Neustarts abgelaufen ist, wird zum Alarm. Ein Sensor, der aus "nicht verfügbar" als offen zurückkommt, löst nicht aus.
 - **Sprachen:** Englisch und Deutsch.
 
+[1.101.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.101.0
 [1.100.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.100.1
 [1.100.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.100.0
 [1.99.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.99.0

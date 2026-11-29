@@ -785,7 +785,8 @@ export class MonitorUi {
       const q = this.step.pick.q.trim().toLowerCase();
       const list = this._actionEntities().filter((e) => !q || `${e.name} ${e.id}`.toLowerCase().includes(q)).slice(0, 200);
       return `<div class="ag-dlg-body ag-rt-pick">${iconTitle("plus", "ag-tint ag-tint-monitor on", this._t("monPickAction"))}
-        <label class="list-search" style="margin-top:12px">${ic("search", 18)}<input type="search" data-wf="mon-sq" value="${esc(this.step.pick.q)}" placeholder="${esc(this._t("search"))}" aria-label="${esc(this._t("search"))}" autocomplete="off"></label>
+        <label class="list-search" style="margin-top:12px">${ic("search", 18)}<input type="search" data-wf="mon-sq" value="${esc(this.step.pick.q)}" placeholder="${esc(this._t("search"))}" aria-label="${esc(this._t("search"))}" autocomplete="off">
+          <button type="button" class="ag-clear" data-wf="mon-sq-clear" aria-label="${esc(this._t("clearSearch"))}" ${this.step.pick.q ? "" : "hidden"}>${ic("close", 16)}</button></label>
         <div class="ag-elist ag-rtlist" style="margin-top:10px;max-height:min(46vh,380px)">${list.map((e) => `<button class="ag-rtent" data-wf="mon-schoose" data-id="${esc(e.id)}"><span class="ag-oav">${ic(DOMAIN_ICON[e.domain] || "power", 20)}</span><span class="ag-grow"><b>${esc(e.name)}</b></span></button>`).join("") || `<div class="ag-t2 ag-rtnone">${esc(this._t("monNoDevices"))}</div>`}</div>
         <div class="ag-dlg-btns"><button class="ag-btn" data-wf="mon-spick-back">${esc(this._t("rtBack"))}</button></div></div>`;
     }
@@ -958,6 +959,11 @@ export class MonitorUi {
     } else if (act === "mon-filter") {
       this.pick.filter = el.dataset.value;
       this.renderDlg();
+    } else if (act === "mon-sq-clear") {
+      const input = this.sdlg.querySelector('[data-wf="mon-sq"]');
+      input.value = "";
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+      input.focus();
     } else if (act === "mon-q-clear") {
       const input = this.dlg.querySelector('[data-wf="mon-q"]');
       input.value = "";

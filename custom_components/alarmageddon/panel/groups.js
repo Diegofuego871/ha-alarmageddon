@@ -8,7 +8,10 @@
 //
 // Gespeichert wird sofort auf dem Server (anders als die Meldungen der Seite hat eine Gruppe keinen Entwurf mit "Speichern" der Seite: sie ist ein
 // eigener Dienst, den Automationen nutzen). Ein Knopf, der etwas an den Server schickt, nimmt bis zur Antwort keinen zweiten Druck an.
-import { chapter, dangerTitle, errText, esc, iconTitle, ic, matchQuery, searchField } from "./common.js";
+// Mit dem Cache-Buster der Seite laden wie alle Module (LEARNINGS): ein gewöhnlicher `import ... from "./common.js"` holte eine zweite, unversionierte
+// Kopie, die die App bis zu 31 Tage zwischenspeichert; war sie älter, fehlten Symbole (leere Stelle statt Home-Assistant-Logo, Meldung des Nutzers 2026-11-29)
+const V = new URL(import.meta.url).search;
+const { chapter, dangerTitle, errText, esc, iconTitle, ic, matchQuery, searchField } = await import(`./common.js${V}`);
 
 const TINT = "ag-tint ag-tint-groups on";
 const SERVER_ERRORS = ["name_taken", "name_required", "too_many", "invalid_member", "group_member", "unknown_member", "not_found"];
@@ -133,7 +136,9 @@ export class GroupsUi {
     const add = (cls) => `<button class="ag-btn ${cls}" data-grp="add" ${this.data.own.length >= this.data.max ? "disabled" : ""}>${ic("plus", 18)}${esc(t("groupAdd"))}</button>`;
     const tools = rows.length ? `<div class="ag-tools ag-pop-tools">${searchField("data-grp", "search", this.q, t("groupFilter"), t("clearSearch"))}${this._chips()}</div>` : "";
     const body = rows.length ? `<div class="ag-grpbody">${this._table()}</div>` : `<div class="ag-card ag-rtempty"><span class="ag-t2">${esc(t("groupsEmpty"))}</span>${add("primary")}</div>`;
-    return `<div class="ag-dlg-body ag-code-pop"><div class="ag-pop-head">${iconTitle("peopleGroup", TINT, t("groupsTitle"))}${tools}</div>${body}
+    // Hinweis (1.101.0, Wunsch des Nutzers 2026-11-29): nur wenn es Gruppen von Home Assistant gibt, unter der Liste
+    const tip = this.data.ha.length ? `<p class="ag-t2 ag-small ag-grp-tip">${ic("info", 14)} <span>${esc(t("groupsTip"))}</span></p>` : "";
+    return `<div class="ag-dlg-body ag-code-pop"><div class="ag-pop-head">${iconTitle("peopleGroup", TINT, t("groupsTitle"))}${tools}</div>${body}${rows.length ? tip : ""}
       <div class="ag-dlg-btns"><button class="ag-btn" data-grp="list-close">${esc(t("close"))}</button>${rows.length ? add("primary") : ""}</div></div>`;
   }
 
@@ -180,6 +185,12 @@ export class GroupsUi {
     return (this.host._data?.notify_services || []).filter((s) => !own.has(s));
   }
 
+  // Eine Gruppe von Home Assistant trägt in der Auswahl ihre Mitgliederzahl: sie wird beim Hinzufügen aufgelöst
+  _optionLabel(service) {
+    const g = this.data.ha.find((x) => x.service === service);
+    return g ? this._t("groupOptHa", { name: short(service), count: g.members.length }) : short(service);
+  }
+
   _membersHtml() {
     const e = this.edit;
     const services = this._services();
@@ -187,10 +198,10 @@ export class GroupsUi {
     const pills = e.members.map((m) => `<span class="ag-rpill ${services.includes(m) ? "" : "gone"}">${ic("bell", 14)}<span>${esc(short(m))}</span><button type="button" class="ag-rx" data-grp="member-del" data-member="${esc(m)}" aria-label="${esc(this._t("ntRemove", { name: short(m) }))}">${ic("close", 14)}</button></span>`).join("");
     const select = services.length
       ? `<select class="ag-input ag-rsel" data-grp="member-add" aria-label="${esc(this._t("groupAddMember"))}" ${free.length && e.members.length < this.data.max_members ? "" : "disabled"}>
-          <option value="">${esc(this._t(free.length ? "groupAddMember" : "groupAllChosen"))}</option>${free.map((s) => `<option value="${esc(s)}">${esc(short(s))}</option>`).join("")}</select>`
+          <option value="">${esc(this._t(free.length ? "groupAddMember" : "groupAllChosen"))}</option>${free.map((s) => `<option value="${esc(s)}">${esc(this._optionLabel(s))}</option>`).join("")}</select>`
       : `<div class="ag-t2 ag-small">${esc(this._t("ntNoServices"))}</div>`;
     const none = !e.members.length && services.length ? `<small class="ag-warntext">${ic("alert", 14)} ${esc(this._t("groupNoMembers"))}</small>` : "";
-    return `${select}${pills ? `<div class="ag-rpills">${pills}</div>` : ""}${none}`;
+    return `${select}${pills ? `<div class="ag-rpills">${pills}</div>` : ""}${none}${this._noteHtml()}`;
   }
 
   _previewHtml() {
@@ -378,6 +389,7 @@ export class GroupsUi {
   onInput(el) {
     if (el.dataset.grp === "search") {
       this.q = el.value;
+      el.closest(".list-search")?.querySelector(".ag-clear")?.toggleAttribute("hidden", !el.value); // der X-Knopf erscheint mit der Eingabe (Grundregel)
       this.refresh();
       return true;
     }
@@ -390,11 +402,50 @@ export class GroupsUi {
 
   onChange(el) {
     if (el.dataset.grp !== "member-add") return false;
-    if (el.value && this.edit && !this.edit.members.includes(el.value)) {
-      this.edit.members.push(el.value);
+    if (el.value && this.edit) {
+      this._addMember(el.value);
       this._formError("");
     }
     this._redrawMembers();
     return true;
+  }
+
+  // Eine Gruppe von Home Assistant wird nicht als Mitglied angelegt, sondern in ihre Dienste aufgelöst (Entscheid des Nutzers 2026-11-29, "Ok b"): die
+  // Mitglieder stehen einzeln da (Stand von jetzt), jedes lässt sich einzeln prüfen und entfernen. Verschachtelte Gruppen werden mit einer Menge
+  // schon besuchter Dienste aufgelöst, eine Schleife endet. Nur was es als Dienst gibt und keine Gruppe von Alarmageddon ist, wird übernommen.
+  _addMember(service) {
+    const e = this.edit;
+    const ha = new Map(this.data.ha.map((g) => [g.service, g]));
+    if (!ha.has(service)) {
+      if (!e.members.includes(service)) e.members.push(service);
+      e.note = null;
+      return;
+    }
+    const usable = new Set(this._services());
+    const seen = new Set([service]);
+    const found = [];
+    const walk = (svc) => {
+      for (const m of ha.get(svc).members) {
+        if (seen.has(m)) continue;
+        seen.add(m);
+        if (ha.has(m)) walk(m);
+        else if (usable.has(m)) found.push(m);
+      }
+    };
+    walk(service);
+    const fresh = found.filter((m) => !e.members.includes(m));
+    const room = Math.max(0, this.data.max_members - e.members.length);
+    const added = fresh.slice(0, room);
+    e.members.push(...added);
+    e.note = { name: short(service), added: added.length, present: found.length - fresh.length, cut: fresh.length - added.length, max: this.data.max_members };
+  }
+
+  _noteHtml() {
+    const n = this.edit?.note;
+    if (!n) return "";
+    const t = (k, v) => this._t(k, v);
+    const text = n.added ? t("groupExpanded", { name: n.name, count: n.added }) : t("groupExpandedNone", { name: n.name });
+    const more = (n.present ? ` ${t("groupExpandedPresent", { count: n.present })}` : "") + (n.cut ? ` ${t("groupExpandedCut", { count: n.cut, max: n.max })}` : "");
+    return `<small class="ag-warntext ag-grp-note">${ic("alert", 14)} ${esc(text + more)}</small>`;
   }
 }

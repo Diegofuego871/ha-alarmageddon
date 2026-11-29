@@ -2263,6 +2263,8 @@ button.ag-wf-prob { cursor: pointer; } button.ag-wf-prob:hover { background: col
 .ag-grp-ok svg { color: var(--ag-primary); }
 .ag-grp-members > .ag-rpills { margin-top: 10px; }
 .ag-grp-lock { display: block; margin-top: 8px; }
+.ag-grp-tip { display: flex; gap: 8px; align-items: flex-start; margin: 10px 4px 0; }
+.ag-grp-tip svg { flex: none; width: 14px; height: 14px; margin-top: 2px; }
 :host([narrow]) .ag-grptable th.ag-grp-th-members, :host([narrow]) .ag-grptable td.ag-grp-memcol { display: none; }
 :host([narrow]) .ag-grp-under { display: block; }
 /* Handy (Meldung des Nutzers 2026-11-29): Stift und Papierkorb immer in einer Zeile, der Papierkorb rechts; reicht der Platz neben dem Text nicht, beginnen sie eine Zeile darunter

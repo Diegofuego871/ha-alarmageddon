@@ -11,8 +11,8 @@ const CHECKED_GROUPS = [["entity", "sensor"], ["entity", "watch"], ["entity", "o
 // Befunde, die einen Alarm verhindern oder stumm machen können: rot statt gelb
 // Symbol je Art des Befunds (Liste im Fenster und Marken an den Karten der Aktionen)
 const CODE_ICON = { entity_missing: "close", entity_unavailable: "offline", service_missing: "script", recipient_missing: "bell", no_recipients: "bellOff", sound_missing: "tone",
-      no_url: "speaker", rule_damaged: "alert", system_not_loaded: "shieldOff", step_failed: "alert", healthcheck_missing: "heartPulse", step_hung: "timer", notify_failed: "bellOff", start_failed: "powerOff", backup_failed: "archive", ping_failed: "heartPulse" };
-const RED_CODES = new Set(["system_not_loaded", "start_failed", "no_recipients", "no_url"]);
+      no_url: "speaker", rule_damaged: "alert", system_not_loaded: "shieldOff", step_failed: "alert", healthcheck_missing: "heartPulse", step_hung: "timer", notify_failed: "bellOff", start_failed: "powerOff", backup_failed: "archive", ping_failed: "heartPulse", group_member_missing: "peopleGroup", group_empty: "peopleGroup" };
+const RED_CODES = new Set(["system_not_loaded", "start_failed", "no_recipients", "no_url", "group_empty"]);
 
 export class SelfTestUi {
   constructor(host) {
@@ -310,7 +310,8 @@ export class SelfTestUi {
     else if (place.area === "notify") {
       const what = place.group ? this._t(place.group === "alarm" ? "stP_alarmGroup" : "stP_maintGroup") : this._t(`ntT_${place.type}`);
       parts = [this._t("stP_notify"), what, place.mode ? this._t(MODE_KEY[place.mode] || "modeAway") : ""];
-    } else if (place.area === "healthcheck") parts = [this._t("stP_healthcheck"), p.name || p.service || ""];
+    } else if (place.area === "recipient_group") parts = [this._t("stP_notify"), this._t("stP_group", { name: place.name || "" })];
+    else if (place.area === "healthcheck") parts = [this._t("stP_healthcheck"), p.name || p.service || ""];
     else if (place.area === "run") parts = [system, this._t("stP_actions"), place.trigger ? this._trigger(place.trigger) : "", this._t(`stL_${place.list}`), place.test ? this._t("stP_test") : ""];
     else parts = [system];
     return parts.filter(Boolean).join(" › ");
@@ -324,6 +325,7 @@ export class SelfTestUi {
     if (place.area === "routine" && entry) return { kind: "routines", entry };
     if (place.area === "sensors" && entry) return { kind: "sensors", entry };
     if (place.area === "notify") return { kind: "notify" };
+    if (place.area === "recipient_group") return { kind: "groups" };
     if (place.area === "healthcheck") return { kind: "healthcheck" };
     return null;
   }
