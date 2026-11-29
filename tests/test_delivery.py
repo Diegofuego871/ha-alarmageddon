@@ -466,3 +466,51 @@ async def test_the_image_does_not_confirm_before_stage_two_was_sent(hass: HomeAs
     check.async_run(GROUP)
     await finish(hass, check)
     assert state_of(check)["state"] == "failed"
+
+
+# ----- Meldungsart "Empfangsprüfung" (1.102.0): eigene Karte unter den Wartungsmeldungen -----
+
+
+async def _fail_once(hass: HomeAssistant, **types: Any) -> tuple[dv.DeliveryCheck, list[Any]]:
+    from pytest_homeassistant_custom_component.common import async_mock_service
+
+    from .test_selftest import notify_settings
+
+    check, phone = await build(hass)
+    sent = async_mock_service(hass, "notify", "wartung")
+    await notify_settings(hass, maintenance_targets=["notify.wartung"], types=types)
+    check.async_run(GROUP)
+    await finish(hass, check)
+    selftest(hass).async_run()
+    await hass.async_block_till_done()
+    return check, sent
+
+
+async def test_a_failed_device_goes_out_as_its_own_message_type_to_the_maintenance_recipients(hass: HomeAssistant) -> None:
+    _, sent = await _fail_once(hass)
+    assert len(sent) == 1
+    assert "📡" in sent[0].data["title"] and "anna" in sent[0].data["message"]
+    assert "Self-test" not in sent[0].data["title"] and "Selbsttest" not in sent[0].data["title"]
+
+
+async def test_the_reception_message_has_its_own_switch_independent_of_the_self_test(hass: HomeAssistant) -> None:
+    _, sent = await _fail_once(hass, delivery={"enabled": False})
+    assert sent == []  # aus: keine Meldung; der Befund steht trotzdem im Selbsttest
+    assert ("delivery_failed", PHONE) in codes(hass)
+
+
+async def test_the_reception_message_goes_out_even_when_the_self_test_message_is_off(hass: HomeAssistant) -> None:
+    _, sent = await _fail_once(hass, selftest={"enabled": False})
+    assert len(sent) == 1 and "📡" in sent[0].data["title"]
+
+
+async def test_the_reception_finding_is_reported_only_once_until_it_was_fixed(hass: HomeAssistant) -> None:
+    check, sent = await _fail_once(hass)
+    selftest(hass).async_run()
+    await hass.async_block_till_done()
+    assert len(sent) == 1
+    check.async_run(GROUP)
+    await finish(hass, check)
+    selftest(hass).async_run()
+    await hass.async_block_till_done()
+    assert len(sent) == 1  # nichts Neues: dasselbe Gerät bleibt ausgefallen, kein zweites Mal

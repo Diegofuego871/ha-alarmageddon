@@ -110,7 +110,7 @@ CODE_LOCKOUT_STEPS: Final = (CODE_LOCKOUT_SECONDS, 120, 240, 480, 900)
 MANUFACTURER: Final = "Alarmageddon"
 
 # Panel (eingebautes iframe-Panel, siehe LEARNINGS)
-PANEL_VERSION: Final = 341  # Cache-Buster: bei jeder Änderung unter panel/ erhöhen
+PANEL_VERSION: Final = 348  # Cache-Buster: bei jeder Änderung unter panel/ erhöhen
 PANEL_URL_PATH: Final = "alarmageddon"
 PANEL_STATIC_URL_PATH: Final = "/alarmageddon_panel"
 PANEL_DIR: Final = "panel"
@@ -257,12 +257,14 @@ NOTIFY_TYPES: Final = {
     # HealthCheck-Dienst antwortet nicht (seit 1.69.0 eine Wartungsmeldung wie der Selbsttest, Wunsch des Nutzers 2026-11-19, 22:16/22:17;
     # in 1.68.0 zwei feste Meldungen mit eigenem Text unter "healthcheck"): healthcheck.py
     "healthcheck": "maintenance",
+    # Empfangsprüfung (1.102.0, Wunsch des Nutzers 2026-11-29): eigene Wartungsmeldung für Geräte, die nicht bestätigt haben (selftest.py `_report`)
+    "delivery": "maintenance",
 }
 # Standard je Art: (an, kritisch). Im Zweifel melden: Alarm und Ausfall eines Sensors im scharfen Zustand sind kritisch.
 NOTIFY_TYPE_DEFAULTS: Final = {
     "triggered": (True, True), "pending": (False, False), "armed": (False, False), "disarmed": (False, False),
     "arm_failed": (True, False), "sensor_offline": (True, True), "sensor_report": (True, True), "alarm_again": (True, True), "code_locked": (True, False),
-    "battery_low": (True, False), "sensor_unavailable": (True, False), "selftest": (True, False), "healthcheck": (True, False),
+    "battery_low": (True, False), "sensor_unavailable": (True, False), "selftest": (True, False), "healthcheck": (True, False), "delivery": (True, False),
 }
 # Meldungsarten, die nur im scharfen Zustand vorkommen und je Modus eigene Werte haben können (0.29.0): Stiller Alarm, Eingangsverzögerung,
 # Scharf geschaltet, Sensorausfall im scharfen Zustand. notify["modes"][modus][art] = {enabled, critical, volume}, nur abweichende Werte.

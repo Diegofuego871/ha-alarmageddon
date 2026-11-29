@@ -86,9 +86,9 @@ for (const lang of ["de", "en"]) {
       await geo(s, "notify", 12);
       const wz = await s.ev(SVG(".ag-wz-kind[data-kind]"));
       const kinds = Object.keys(setIcons);
-      check(`${tag}: Meldungen: dieselben Symbole wie unter Benachrichtigungen (${kinds.length})`, kinds.length === 8 && kinds.every((k) => wz[k] && wz[k] === setIcons[k]), J({ missing: kinds.filter((k) => wz[k] !== setIcons[k]) }));
+      check(`${tag}: Meldungen: dieselben Symbole wie unter Benachrichtigungen (${kinds.length})`, kinds.length === 9 && kinds.every((k) => wz[k] && wz[k] === setIcons[k]), J({ missing: kinds.filter((k) => wz[k] !== setIcons[k]) }));
       const tone = await s.ev("const m = {}; for (const x of r.querySelectorAll('.ag-wz-kind[data-kind]:not(.off)')) m[x.dataset.kind] = getComputedStyle(x.querySelector(':scope > .ag-oav')).color; return m");
-      check(`${tag}: Meldungen: Farbe der Kachel wie die Karte (Störung rot, Wartung orange)`, Object.keys(setTone).length === 8 && Object.keys(setTone).every((k) => tone[k] === setTone[k]), J({ tone, setTone }));
+      check(`${tag}: Meldungen: Farbe der Kachel wie die Karte (Störung rot, Wartung orange)`, Object.keys(setTone).length === 9 && Object.keys(setTone).every((k) => tone[k] === setTone[k]), J({ tone, setTone }));
       const recip = await s.ev("return [...r.querySelectorAll('.ag-wz .ag-recip')].map((x) => x.querySelector(':scope > .ag-oav svg')?.innerHTML || '')");
       check(`${tag}: Empfänger: Symbole in der Farbe der Meldungen (Alarme rot, Wartung orange)`, await s.ev("const k=[...r.querySelectorAll('.ag-wz .ag-recip')].map((x) => x.querySelector(':scope > .ag-oav')); return k.length === 2 && k[0].classList.contains('ag-ntone') && k[0].classList.contains('fault') && k[1].classList.contains('maint')"));
       check(`${tag}: Empfänger: Glocke und Zahnrad wie unter Benachrichtigungen`, recip.length === 2 && J(recip) === J(setRecip), J({ recip: recip.map(Boolean), same: J(recip) === J(setRecip) }));

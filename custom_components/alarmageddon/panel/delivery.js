@@ -1,46 +1,57 @@
 // Empfangsprüfung (1.102.0, Wunsch und Entscheide des Nutzers 2026-11-29, Mockup docs/mockups/empfangspruefung-v1): das Fenster mit Verlauf, Bestätigungszeit
-// und Geräten einer Gruppe, im Aufbau wie das Protokoll der HealthCheck-Dienste (Zeiträume 3 Std. bis 1 Jahr, Reiter, Suche, Sortierung nach jeder Spalte,
-// Testknopf im Kopf). Am Computer ein Fenster, auf dem Handy Vollbild (wie jedes Fenster der Konfiguration).
+// und Gerät einer Gruppe. "Genau gleich wie das Protokoll der HealthCheck-Dienste": darum eine Unterklasse der Sensoransicht (`SensorView`, wie
+// `HealthLogView`) mit denselben Bausteinen: Kopf mit Auswahl und runden Knöpfen, drei Kacheln als Reiter mit gleitender Kapsel, Zeitraum, Kennzahlen, Grafik,
+// Legende und darunter die Liste mit Reitern, Suche und Sortierung. Am Computer ein Fenster, auf dem Handy Vollbild; die Liste scrollt, der Kopf bleibt stehen.
 //
-// Die Daten kommen ausgewertet vom Server (delivery_log.py, `alarmageddon/delivery_history`); hier wird nur gezeichnet. Vier Farben in der Grafik: erreicht mit
-// dem stillen Befehl (grün), erst mit einer späteren Stufe (orange), ausgefallen (rot), nicht prüfbar (grau). Im Reiter "Gerät" stehen nur der Name des Dienstes
-// und seine Kennung zum Kopieren, nie die Adresse des Bildes oder ein Schlüssel (der Server kennt sie dem Panel gegenüber nicht).
+// Die Daten kommen ausgewertet vom Server (`alarmageddon/delivery_history`, delivery_log.py); hier wird nur gezeichnet. Farben der Grafik (Wunsch des Nutzers):
+// Stufe 1 (grün), Stufe 2 (türkis), Stufe 3 (orange), nicht erreicht (rot), dazu "Test" (blau) und "keine Prüfung" (grau). Im Reiter "Gerät" stehen nur der Name
+// des Dienstes und seine Kennung zum Kopieren, nie die Adresse des Bildes oder ein Schlüssel (das Panel bekommt sie nie).
 const V = new URL(import.meta.url).search;
-const { copyBtn, copyValue, errText, esc, ic, iconTitle, matchQuery, searchField } = await import(`./common.js${V}`);
+const { copyBtn, errText, esc, ic, searchField } = await import(`./common.js${V}`);
+const { loaderStart } = await import(`./loader.js${V}`);
+const { SensorView } = await import(`./sensorview.js${V}`);
 
 const RANGES = [3, 12, 24, 168, 720, 4320, 8760];
 const RANGE_LABEL = { 3: "svR3h", 12: "svR12h", 24: "svR1d", 168: "svR7d", 720: "svR30d", 4320: "svR6m", 8760: "svR1y" };
 const TABS = ["history", "time", "device"];
 const TAB_ICON = { history: "history", time: "timer", device: "cellphoneCheck" };
-const COLOR = { ok: "#43a047", later: "#fb8c00", failed: "#e53935", na: "#9e9e9e" };
+const SORT_DEFAULT = { events: { key: "time", dir: "desc" }, calls: { key: "time", dir: "desc" } };
+// Rang einer Zelle der Grafik: der schlechteste Ausgang eines Abschnitts gewinnt
+const RANK = { na: 0, test: 1, s1: 2, s2: 3, s3: 4, fail: 5 };
 const CACHE_MS = 30000;
+const HOUR = 3600000;
+const DAY = 24 * HOUR;
 export const short = (service) => String(service || "").replace(/^notify\./, "");
-// Farbe eines Punktes: erreicht mit Stufe 1 grün, mit Stufe 2 oder 3 orange, ausgefallen rot, nicht prüfbar grau
-const kindOf = (result, stage) => (result === "failed" ? "failed" : result === "na" ? "na" : stage >= 2 ? "later" : "ok");
+// Art eines Ausgangs: nicht erreicht, nicht prüfbar, Test, sonst die Stufe, mit der es geklappt hat
+const kindOf = (result, stage, by) => (result === "failed" ? "fail" : result === "na" ? "na" : by === "test" ? "test" : `s${Math.min(3, Math.max(1, stage || 1))}`);
 
-export class DeliveryView {
+export class DeliveryView extends SensorView {
   constructor(host) {
-    this.host = host;
+    super(host);
     this.service = null;
     this.member = ""; // leer = alle Geräte der Gruppe
     this.tab = "history";
     this.range = 168;
-    this.pane = "events";
-    this.q = "";
-    this.sort = { key: "time", dir: "desc" };
-    this.data = null;
-    this.error = null;
-    this.loading = false;
-    this.seq = 0;
+    this.menu = false;
     this.cache = new Map();
   }
 
-  _t(key, vars) {
-    return this.host._t(key, vars);
+  resetList() {
+    this.pane = "events";
+    this.lq = { events: "", calls: "" };
+    this.lsort = { events: { ...SORT_DEFAULT.events }, calls: { ...SORT_DEFAULT.calls } };
   }
 
   get dlg() {
     return this.host._root.getElementById("ag-dlview");
+  }
+
+  tabs() {
+    return TABS;
+  }
+
+  withPanes() {
+    return true;
   }
 
   // Die Gruppe in den Daten des Panels (eigene oder von Home Assistant)
@@ -52,19 +63,19 @@ export class DeliveryView {
   open(service, member = "") {
     if (!this.group(service)) return;
     if (service !== this.service) {
-      this.q = "";
+      this.resetList();
       this.data = null;
     }
-    Object.assign(this, { service, member, tab: member ? "device" : "history", error: null });
+    Object.assign(this, { service, member, tab: member ? "device" : "history", error: null, menu: false });
     if (!this._bound) {
       this._bound = true;
       this.dlg.addEventListener("close", () => {
         this.seq++;
         this.service = null;
+        this.menu = false;
       });
     }
-    const cached = this._cached();
-    if (cached) this.data = cached;
+    this.data = this._cached() || (service === this.data?.service ? this.data : null);
     this.render();
     if (!this.dlg.open) this.dlg.showModal();
     this.load();
@@ -74,8 +85,8 @@ export class DeliveryView {
     this.dlg?.close();
   }
 
-  _cached() {
-    const hit = this.cache.get(`${this.service}|${this.member}|${this.range}`);
+  _cached(hours = this.range) {
+    const hit = this.cache.get(`${this.service}|${this.member}|${hours}`);
     return hit && Date.now() - hit.at < CACHE_MS ? hit.data : null;
   }
 
@@ -97,8 +108,8 @@ export class DeliveryView {
       if (this.member) msg.member = this.member;
       const res = await this.host._hass.callWS(msg);
       if (seq !== this.seq) return;
-      this.data = res;
-      this.cache.set(`${this.service}|${this.member}|${this.range}`, { at: Date.now(), data: res });
+      this.data = { ...res, service: this.service, member: this.member, at: Date.now() };
+      this.cache.set(`${this.service}|${this.member}|${this.range}`, { at: Date.now(), data: this.data });
     } catch (err) {
       if (seq !== this.seq) return;
       this.data = null;
@@ -108,219 +119,351 @@ export class DeliveryView {
     this.render();
   }
 
-  // Nach dem Speichern oder einer Prüfung: neu holen, sobald das Fenster offen ist
+  // Nach einer Änderung der Gruppe oder einer Prüfung: neu holen, sobald das Fenster offen ist; eine entfernte Gruppe schliesst es
   refresh() {
     if (!this.dlg?.open || !this.service) return;
     this.cache.clear();
-    if (!this.group()) return this.close();
+    if (!this.group()) {
+      this.close();
+      return;
+    }
     this.load();
   }
 
-  _fmt(ms) {
-    return new Date(ms).toLocaleString(this.host._lang || "en", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+  setMenu(open) {
+    this.menu = open;
+    const menu = this.dlg?.querySelector(".ag-hl-menu");
+    if (menu) menu.hidden = !open;
+    this.dlg?.querySelector('[data-sv="menu"]')?.setAttribute("aria-expanded", String(open));
+    this.host._lastHtml?.delete(this.dlg);
   }
 
-  _dur(seconds) {
-    if (seconds === null || seconds === undefined) return "–";
-    if (seconds < 60) return `${Math.round(seconds)} s`;
-    if (seconds < 3600) return `${Math.floor(seconds / 60)} min ${Math.round(seconds % 60)} s`;
-    return `${Math.floor(seconds / 3600)} h ${Math.round((seconds % 3600) / 60)} min`;
+  // ----- Formate -----
+
+  _stateOf(g) {
+    const d = g?.delivery;
+    if (!d) return { text: this._t("dlState_none"), cls: "off" };
+    const m = this.member ? { [this.member]: d.members?.[this.member] || {} } : d.members || {};
+    const states = Object.values(m).map((x) => x.state);
+    if (d.running) return { text: this._t("dlState_pending"), cls: "act" };
+    if (states.includes("failed")) return { text: this._t(this.member ? "dlState_failed" : "dlCount_failed", { n: states.filter((s) => s === "failed").length }), cls: "err" };
+    if (states.includes("ok")) return { text: this._t("dlState_ok"), cls: "" };
+    return { text: this._t("dlState_none"), cls: "off" };
   }
 
-  // ----- Zeichnen -----
+  _eventText(e) {
+    if (e.r === "failed") return this._t("dlEv_failed");
+    if (e.r === "na") return this._t("dlEv_na");
+    return this._t(`dlEv_ok${Math.min(3, Math.max(1, e.s || 1))}`);
+  }
+
+  _fmtDur(seconds) {
+    return seconds === null || seconds === undefined ? "–" : this._dur(seconds);
+  }
+
+  // ----- Rahmen -----
 
   render() {
     const dlg = this.dlg;
     if (!dlg || !this.service) return;
     const g = this.group();
-    if (!g) return;
-    const top = dlg.querySelector(".ag-sv-scroll")?.scrollTop || 0;
-    const t = (k, v) => this._t(k, v);
-    const d = g.delivery;
-    const running = Boolean(d?.running);
-    const members = d?.members || {};
-    const options = [`<option value="">${esc(t("dlAllDevices"))}</option>`, ...g.members.map((m) => `<option value="${esc(m)}" ${m === this.member ? "selected" : ""}>${esc(short(m))}</option>`)].join("");
-    const ranges = `<div class="ag-seg ag-sv-range" role="tablist">${RANGES.map((h) => `<button type="button" role="tab" class="${h === this.range ? "on" : ""}" data-grp="dl-range" data-hours="${h}" data-seg="${h}">${esc(t(RANGE_LABEL[h]))}</button>`).join("")}</div>`;
-    const play = `<button type="button" class="ag-btn ${running ? "ag-running" : ""}" data-grp="dl-test" data-service="${esc(g.service)}" data-member="${esc(this.member)}" ${d?.config?.enabled ? "" : "disabled"} title="${esc(d?.config?.enabled ? t(running ? "dlStop" : "dlTest") : t("dlTestOff"))}">${ic(running ? "stop" : "play", 16)}${esc(t(running ? "dlStop" : "dlTest"))}</button>`;
-    const counts = d?.counts || {};
-    const tiles = TABS.map((k) => `<button type="button" class="ag-sv-tile ${this.tab === k ? "on" : ""}" data-grp="dl-tab" data-tab="${k}" role="tab" aria-selected="${this.tab === k}">${ic(TAB_ICON[k], 20)}<span>${esc(t(`dlTab_${k}`))}</span></button>`).join("");
-    const total = (counts.ok || 0) + (counts.failed || 0) + (counts.pending || 0) + (counts.na || 0);
-    const head = `<div class="ag-pop-head ag-dl-head">${iconTitle("signal", "ag-tint ag-tint-groups on", g.name)}<div class="ag-t2 ag-small ag-dl-svc">${esc(g.service)}${total ? ` · ${esc(t("dlDevices", { n: total }))}` : ""}</div>
-      <div class="ag-dl-tools"><select class="ag-input ag-dl-device" data-grp="dl-member" aria-label="${esc(t("dlColDevice"))}">${options}</select>${play}</div>${ranges}</div>`;
-    let body;
-    if (this.error) body = `<div class="ag-card ag-popempty"><span class="ag-warntext">${esc(this.error)}</span></div>`;
-    else if (!this.data) body = `<div class="ag-card ag-popempty"><span class="ag-t2">…</span></div>`;
-    else if (this.tab === "history") body = this._historyHtml(g);
-    else if (this.tab === "time") body = this._timeHtml();
-    else body = this._deviceHtml(g, members);
-    dlg.innerHTML = `<div class="ag-dlg-body ag-sv-body ag-dl-body">${head}<div class="ag-sv-tiles ag-dl-tabs" role="tablist">${tiles}</div>
-      <div class="ag-sv-scroll ${this.loading ? "ag-dim" : ""}">${body}</div>
-      <div class="ag-dlg-btns"><button class="ag-btn" data-grp="dl-close">${esc(t("close"))}</button></div></div>`;
-    const again = dlg.querySelector(".ag-sv-scroll");
-    if (again && top) again.scrollTop = top;
-  }
-
-  // Verlauf: die Grafik (ein Punkt je Prüfung und Gerät, vier Farben) und darunter die Liste
-  _historyHtml(g) {
-    const t = (k, v) => this._t(k, v);
-    const s = this.data.summary || {};
-    const kpi = (label, value) => `<div class="ag-kpi"><b>${esc(String(value))}</b><span>${esc(label)}</span></div>`;
-    const kpis = `<div class="ag-kpis">${kpi(t("dlKpiChecks"), s.total ?? 0)}${kpi(t("dlKpiOk"), s.ok ?? 0)}${kpi(t("dlKpiLater"), s.later ?? 0)}${kpi(t("dlKpiFailed"), s.failed ?? 0)}</div>`;
-    return `${kpis}${this._graphHtml(g)}${this._legendHtml()}${this._listHtml()}`;
-  }
-
-  _legendHtml() {
-    const t = (k) => this._t(k);
-    return `<div class="ag-dl-legend">${["ok", "later", "failed", "na"].map((k) => `<span><i style="background:${COLOR[k]}"></i>${esc(t(`dlLeg_${k}`))}</span>`).join("")}</div>`;
-  }
-
-  // Eine Zeile je Gerät, ein Punkt je Prüfung auf der Zeitachse des Zeitraums
-  _graphHtml(g) {
-    const points = this.data.points || [];
-    const now = Date.now();
-    const start = now - this.range * 3600000;
-    const devices = [...new Set([...(this.member ? [this.member] : g.members), ...points.map((p) => p[1])])].filter((m) => !this.member || m === this.member);
-    if (!points.length) return `<div class="ag-card ag-dl-graph ag-popempty"><span class="ag-t2">${esc(this._t("dlNone"))}</span></div>`;
-    const rowH = 26;
-    const labelW = 120;
-    const W = 640;
-    const H = devices.length * rowH + 28;
-    const x = (ms) => labelW + ((ms - start) / (now - start)) * (W - labelW - 10);
-    let svg = `<svg class="ag-dl-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="${esc(this._t("dlTab_history"))}">`;
-    devices.forEach((m, i) => {
-      const y = 14 + i * rowH;
-      svg += `<line x1="${labelW}" x2="${W - 10}" y1="${y}" y2="${y}" stroke="currentColor" stroke-opacity=".12"/><text x="4" y="${y + 4}" font-size="11" fill="currentColor" fill-opacity=".7">${esc(short(m).slice(0, 18))}</text>`;
-    });
-    for (const [at, member, result, stage, by] of points) {
-      const i = devices.indexOf(member);
-      if (i < 0) continue;
-      const ms = at * 1000;
-      if (ms < start) continue;
-      svg += `<circle cx="${x(ms).toFixed(1)}" cy="${14 + i * rowH}" r="5" fill="${COLOR[kindOf(result, stage)]}" ${by === "test" ? 'stroke="currentColor" stroke-width="1.5"' : ""}><title>${esc(`${short(member)} · ${this._fmt(ms)} · ${this._t(`dlRes_${result}`)}`)}</title></circle>`;
+    if (!g) {
+      this.close();
+      return;
     }
-    svg += `<text x="${labelW}" y="${H - 4}" font-size="10" fill="currentColor" fill-opacity=".6">${esc(this._fmt(start))}</text><text x="${W - 10}" y="${H - 4}" font-size="10" text-anchor="end" fill="currentColor" fill-opacity=".6">${esc(this._fmt(now))}</text></svg>`;
-    return `<div class="ag-card ag-dl-graph">${svg}</div>`;
-  }
-
-  // Bestätigungszeit: wie lange die Geräte mit dem stillen Befehl brauchten (nur erreichte Prüfungen); Linie mit Punkten
-  _timeHtml() {
-    const rows = (this.data.calls || []).filter((c) => c.r === "ok" && c.d !== undefined).sort((a, b) => a.t - b.t);
-    if (!rows.length) return `<div class="ag-card ag-dl-graph ag-popempty"><span class="ag-t2">${esc(this._t("dlNone"))}</span></div>`;
-    const mean = this.data.summary?.stage1_mean;
-    const max = Math.max(...rows.map((r) => r.d), 1);
-    const W = 640;
-    const H = 180;
-    const x = (i) => 30 + (rows.length === 1 ? (W - 40) / 2 : (i / (rows.length - 1)) * (W - 40));
-    const y = (v) => H - 24 - (v / max) * (H - 44);
-    const line = rows.map((r, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(r.d).toFixed(1)}`).join(" ");
-    const dots = rows.map((r, i) => `<circle cx="${x(i).toFixed(1)}" cy="${y(r.d).toFixed(1)}" r="4" fill="${COLOR[kindOf(r.r, r.s)]}"><title>${esc(`${short(r.m)} · ${this._fmt(r.t * 1000)} · ${this._dur(r.d)}`)}</title></circle>`).join("");
-    const svg = `<svg class="ag-dl-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none"><path d="${line}" fill="none" stroke="${COLOR.ok}" stroke-width="2"/>${dots}
-      <text x="4" y="${y(max) + 4}" font-size="10" fill="currentColor" fill-opacity=".6">${esc(this._dur(max))}</text><text x="4" y="${H - 20}" font-size="10" fill="currentColor" fill-opacity=".6">0</text></svg>`;
-    return `<div class="ag-kpis"><div class="ag-kpi"><b>${esc(mean === null || mean === undefined ? "–" : this._dur(mean))}</b><span>${esc(this._t("dlKpiMean"))}</span></div></div><div class="ag-card ag-dl-graph">${svg}</div>${this._legendHtml()}`;
-  }
-
-  // Gerät: Zustand je Gerät, Name des Dienstes und seine Kennung zum Kopieren (nie eine Adresse oder ein Schlüssel)
-  _deviceHtml(g, members) {
     const t = (k, v) => this._t(k, v);
-    const list = this.member ? [this.member] : g.members;
-    if (!list.length) return `<div class="ag-card ag-popempty"><span class="ag-t2">${esc(t("groupNoMembersShort"))}</span></div>`;
-    const rows = list.map((m) => {
-      const st = members[m] || {};
-      const state = st.state || "none";
-      const kind = state === "ok" ? kindOf("ok", st.stage || 1) : state === "failed" ? "failed" : state === "na" ? "na" : "";
-      const when = st.since ? this._fmt(new Date(st.since).getTime()) : "–";
-      const last = st.last_ok ? this._fmt(new Date(st.last_ok).getTime()) : "–";
-      return `<tr><td><b>${esc(short(m))}</b></td><td>${kind ? `<span class="ag-dl-state"><i style="background:${COLOR[kind]}"></i>${esc(t(`dlState_${state}`))}</span>` : `<span class="ag-t2">${esc(t("dlState_none"))}</span>`}</td>
-        <td>${esc(when)}</td><td>${esc(last)}</td><td class="ag-acts">${copyBtn(short(m), t("dlCopyName"), 'data-grp="dl-copy"')}${copyBtn(m, t("dlCopyId"), 'data-grp="dl-copy"')}</td></tr>`;
-    }).join("");
-    const th = (label) => `<th>${esc(label)}</th>`;
-    return `<div class="ag-card ag-codewrap"><table class="ag-table ag-codetable ag-dl-table"><tr>${th(t("dlColDevice"))}${th(t("dlColResult"))}${th(t("dlColSince"))}${th(t("dlColLastOk"))}<th></th></tr>${rows}</table></div>`;
-  }
-
-  // Liste unter der Grafik: "Ereignisse" (Prüfungen, bei denen etwas war) und "Alle Prüfungen", nach dem Zeitraum gefiltert, Zahl = Zahl der Liste
-  _listHtml() {
-    const t = (k, v) => this._t(k, v);
-    const data = this.data;
-    const key = this.pane;
-    const all = key === "events" ? data.events || [] : data.calls || [];
-    const total = key === "events" ? data.events_total : data.calls_total;
-    const rows = all.filter((r) => matchQuery(this.q, short(r.m), t(`dlRes_${r.r}`), t(`dlBy_${r.b}`), this._fmt(r.t * 1000)));
-    const dir = this.sort.dir === "desc" ? -1 : 1;
-    const val = (r) => ({ time: r.t, device: short(r.m), result: r.r, stage: r.s, duration: r.d ?? -1, by: r.b }[this.sort.key]);
-    rows.sort((a, b) => {
-      const x = val(a);
-      const y = val(b);
-      return (typeof x === "string" ? x.localeCompare(y) : x - y) * dir;
-    });
-    const pane = (k, label, n) => `<button type="button" role="tab" class="${this.pane === k ? "on" : ""}" data-grp="dl-pane" data-pane="${k}" data-seg="${k}">${esc(label)} ${n}</button>`;
-    const panes = `<div class="ag-seg" role="tablist">${pane("events", t("dlPaneEvents"), data.events_total ?? 0)}${pane("calls", t("dlPaneCalls"), data.calls_total ?? 0)}</div>`;
-    const th = (k, label) => {
-      const on = this.sort.key === k;
-      return `<th aria-sort="${on ? (this.sort.dir === "desc" ? "descending" : "ascending") : "none"}"><button type="button" class="ag-sortbtn ${on ? "on" : ""}" data-grp="dl-sort" data-key="${k}">${esc(label)}${on ? ic(this.sort.dir === "desc" ? "arrowDown" : "arrowUp", 14) : ""}</button></th>`;
+    const d = this.data?.service === this.service && this.data?.member === this.member ? this.data : null;
+    const cfg = g.delivery?.config;
+    const running = Boolean(g.delivery?.running);
+    const state = this._stateOf(g);
+    const members = g.members || [];
+    const sub = [g.service, t(members.length === 1 ? "dlDevicesOne" : "dlDevices", { n: members.length })].join(" · ");
+    const s = d?.summary || {};
+    const tileValue = {
+      history: s.total ? `${Math.round((s.ok / s.total) * 100)} %` : "–",
+      time: s.stage1_mean === null || s.stage1_mean === undefined ? "–" : this._fmtDur(s.stage1_mean),
+      device: this.member ? short(this.member) : t(members.length === 1 ? "dlDevicesOne" : "dlDevices", { n: members.length }),
     };
-    const lines = rows.map((r) => `<tr><td>${esc(this._fmt(r.t * 1000))}</td><td>${esc(short(r.m))}</td><td><span class="ag-dl-state"><i style="background:${COLOR[kindOf(r.r, r.s)]}"></i>${esc(t(`dlRes_${r.r}`))}</span></td><td>${r.s ? esc(t(`dlStage${r.s}`)) : "–"}</td><td>${esc(this._dur(r.d ?? null))}</td><td>${esc(t(`dlBy_${r.b}`))}</td></tr>`).join("");
-    const table = rows.length
-      ? `<div class="ag-card ag-codewrap"><table class="ag-table ag-codetable ag-dl-table"><tr>${th("time", t("dlColTime"))}${th("device", t("dlColDevice"))}${th("result", t("dlColResult"))}${th("stage", t("dlColStage"))}${th("duration", t("dlColDuration"))}${th("by", t("dlColBy"))}</tr>${lines}</table></div>`
-      : `<div class="ag-card ag-popempty"><span class="ag-t2">${esc(t("dlNone"))}</span></div>`;
-    const more = total > all.length ? `<p class="ag-t2 ag-small">${esc(t("dlTruncated", { n: all.length, total }))}</p>` : "";
-    return `<div class="ag-dl-list"><div class="ag-tools ag-dl-listtools">${panes}${searchField("data-grp", "dl-search", this.q, t("dlSearch"), t("clearSearch"))}</div>${table}${more}</div>`;
+    const tiles = TABS.map((tab) => `<button type="button" class="ag-sv-tile ${tab === this.tab ? "on" : ""}" data-sv="tab" data-tab="${tab}" role="tab" aria-selected="${tab === this.tab}">
+        <span class="ag-sv-ti">${ic(TAB_ICON[tab], 22)}</span><span class="ag-sv-tx"><small>${esc(t(`dlTab_${tab}`))}</small><b>${esc(tileValue[tab])}</b></span></button>`).join("");
+    const several = members.length > 1;
+    const dot = (m) => {
+      const st = g.delivery?.members?.[m]?.state;
+      return `<span class="ag-sv-dot ${st === "ok" ? "ok" : st === "failed" ? "fail" : "none"}"></span>`;
+    };
+    const menu = !several ? "" : [["", t("dlAllDevices"), ""], ...members.map((m) => [m, short(m), g.delivery?.members?.[m]?.state ? t(`dlState_${g.delivery.members[m].state}`) : t("dlState_none")])].map(([m, name, note]) => {
+      const on = m === this.member;
+      return `<button type="button" class="ag-hl-mi ${on ? "on" : ""}" role="option" aria-selected="${on}" data-sv="pick" data-member="${esc(m)}">${m ? dot(m) : `<span class="ag-sv-dot none"></span>`}
+        <span class="ag-hl-mt"><b>${esc(name)}</b>${note ? `<small>${esc(note)}</small>` : ""}</span>${on ? ic("check", 20) : ""}</button>`;
+    }).join("");
+    const title = this.member ? short(this.member) : g.name;
+    const play = `<button type="button" class="ag-iconbtn ${running ? "ag-running" : ""}" data-sv="dl-test" data-service="${esc(g.service)}" data-member="${esc(this.member)}" ${cfg?.enabled ? "" : "disabled"}
+      title="${esc(cfg?.enabled ? t(running ? "dlStop" : "dlTest") : t("dlTestOff"))}" aria-label="${esc(cfg?.enabled ? t(running ? "dlStop" : "dlTest") : t("dlTestOff"))}">${ic(running ? "stop" : "play", 18)}</button>`;
+    const edit = `<button type="button" class="ag-iconbtn" data-sv="dl-edit" title="${esc(t("groupEdit"))}" aria-label="${esc(t("groupEdit"))}">${ic("pencil", 18)}</button>`;
+    const body = this.tab === "device" ? this._deviceHtml(g) : this._chartHtml(g);
+    this.host._setHtml(dlg, `<div class="ag-sv ag-hl ag-dl" data-tab="${this.tab}" ${body.busy ? "data-busy" : ""}>
+      <div class="ag-sv-fix">
+        <div class="ag-sv-head"><span class="ag-oav ag-tint ag-tint-groups on">${ic("signal", 24)}</span>
+          <div class="ag-sv-ttl">${several ? `<button type="button" class="ag-hl-pick" data-sv="menu" aria-haspopup="listbox" aria-expanded="${this.menu}" title="${esc(t("dlSwitch"))}"><b>${esc(title)}</b>${ic("arrowDown", 18)}</button>` : `<span class="ag-hl-pick one"><b>${esc(title)}</b></span>`}<small>${esc(this.member ? `${g.name} · ${short(g.service)}` : sub)}</small></div>
+          <span class="ag-sv-pill ${state.cls}">${esc(state.text)}</span>
+          <div class="ag-wf-btns ag-hcbtns ag-sv-ha ag-hl-acts">${play}${edit}</div>
+          ${several ? `<div class="ag-hl-menu" role="listbox" aria-label="${esc(t("dlSwitch"))}" ${this.menu ? "" : "hidden"}>${menu}</div>` : ""}</div>
+        <div class="ag-seg ag-sv-tiles n3" data-seg="sv-tabs" role="tablist">${tiles}</div>
+        ${body.fix}
+      </div>
+      <div class="ag-sv-list">${body.list}</div></div>`);
+    if (body.busy) loaderStart(this.host._root, this.host);
+    this.host._placePills?.();
+  }
+
+  _rangeSeg() {
+    return `<div class="ag-seg ag-sv-range" data-seg="sv-range" role="group">${RANGES.map((h) => `<button type="button" data-sv="range" data-hours="${h}" class="${h === this.range ? "on" : ""}" aria-pressed="${h === this.range}">${esc(this._t(RANGE_LABEL[h]))}</button>`).join("")}</div>`;
+  }
+
+  // Verlauf und Bestätigungszeit: Zeitraum, Kennzahlen, Grafik, Legende; darunter die Liste. Mit alten Daten bleibt alles gedimmt stehen, die Ladeanzeige liegt
+  // über der Grafik (Design-Regel "Ladeanzeige bei Grafiken"); beim ersten Laden steht sie in einer leeren Fläche.
+  _chartHtml(g) {
+    const seg = this._rangeSeg();
+    const t = (k, v) => this._t(k, v);
+    if (this.error) return { fix: `${seg}<div class="ag-sv-msg">${esc(t("svError"))} <span class="ag-t2">${esc(this.error)}</span><br><button type="button" class="ag-btn" data-sv="retry">${esc(t("svRetry"))}</button></div>`, list: "" };
+    const d = this.data?.service === this.service && this.data?.member === this.member ? this.data : null;
+    if (!d) return { fix: `${seg}<div class="ag-sv-chart ag-sv-wait">${this._loader()}</div>`, list: "", busy: true };
+    const busy = d.hours !== this.range;
+    const s = d.summary || {};
+    const W = this.narrow ? 358 : 832;
+    let kpis;
+    let chart;
+    let legend;
+    if (this.tab === "time") {
+      const times = (d.calls || []).filter((c) => c.r === "ok" && c.d !== undefined && c.d !== null).map((c) => c.d);
+      kpis = [[this._fmtDur(s.stage1_mean), t("dlKpiMean")], [this._fmtDur(times.length ? Math.max(...times) : null), t("dlKpiLongest")], [String(s.ok ?? 0), t("dlKpiOk")], !this.narrow && [String(s.later ?? 0), t("dlKpiLater")]];
+      chart = this._timeChart(d, W);
+      legend = this._legend([["ag-dl-i s1", t("dlLegS1")], ["ag-dl-i s2", t("dlLegS2")], ["ag-dl-i s3", t("dlLegS3")], ["ag-dl-i test", t("dlLegTest")]]);
+    } else {
+      kpis = [[s.total ? `${Math.round((s.ok / s.total) * 100)} %` : "–", t("dlKpiRate")], [String(s.total ?? 0), t("dlKpiChecks")], [String(s.later ?? 0), t("dlKpiLater")], !this.narrow && [String(s.failed ?? 0), t("dlKpiFailed")]];
+      chart = this._raster(d, g, W);
+      legend = this._legend([["ag-dl-i s1", t("dlLegS1")], ["ag-dl-i s2", t("dlLegS2")], ["ag-dl-i s3", t("dlLegS3")], ["ag-dl-i fail", t("dlLegFailed")], ["ag-dl-i test", t("dlLegTest")], ["ag-dl-i none", t("dlLegNone")]]);
+    }
+    return { fix: `${seg}${this._kpis(kpis)}<div class="ag-sv-chart">${chart}${busy ? this._loader() : ""}</div>${legend}`, list: this._listArea(this._paneSpec(d)), busy };
+  }
+
+  // ----- Grafiken -----
+
+  // Abschnitte des Zeitraums: Halbstunden (3 Std.), Stunden (12 Std., 1 Tag), Tage (7 und 30 Tage), Wochen (6 Monate), Kalendermonate (1 Jahr)
+  _edges(hours, now) {
+    const end = now;
+    if (hours >= 8760) {
+      const out = [];
+      const first = new Date(end);
+      first.setDate(1);
+      first.setHours(0, 0, 0, 0);
+      for (let i = 11; i >= 0; i--) {
+        const a = new Date(first.getFullYear(), first.getMonth() - i, 1).getTime();
+        const b = new Date(first.getFullYear(), first.getMonth() - i + 1, 1).getTime();
+        out.push([a, b]);
+      }
+      return out;
+    }
+    const step = hours <= 3 ? HOUR / 2 : hours <= 24 ? HOUR : hours <= 720 ? DAY : 7 * DAY;
+    let last = end;
+    if (step >= DAY && hours < 4320) {
+      const mid = new Date(end);
+      mid.setHours(24, 0, 0, 0);
+      last = mid.getTime(); // Tage enden um Mitternacht, der letzte ist der heutige
+    } else if (step < DAY) last = Math.ceil(end / step) * step;
+    const n = Math.round((hours * HOUR) / step);
+    return Array.from({ length: n }, (_v, i) => [last - (n - i) * step, last - (n - i - 1) * step]);
+  }
+
+  _edgeLabel(ms, hours) {
+    const loc = this._locale();
+    if (hours <= 24) return this._clock(ms);
+    if (hours >= 8760) return new Date(ms).toLocaleDateString(loc, { month: "short" });
+    return new Date(ms).toLocaleDateString(loc, { day: "numeric", month: "short" });
+  }
+
+  // Raster: eine Zeile je Gerät (nur ein Gerät gewählt: eine hohe Zeile), eine Zelle je Abschnitt in der Farbe des schlechtesten Ausgangs darin;
+  // Abschnitte ohne Prüfung grau. Wie im Mockup "Monate × Mitglied".
+  _raster(d, g, W) {
+    const t = (k) => this._t(k);
+    if (!d.points?.length) return `<div class="ag-sv-msg ag-t2">${esc(t("dlNone"))}</div>`;
+    const now = Date.now();
+    const edges = this._edges(d.hours, now);
+    const members = this.member ? [this.member] : [...new Set([...(g.members || []), ...d.points.map((p) => p[1])])];
+    const L = this.narrow ? 94 : 150;
+    const R = W - 4;
+    const single = members.length === 1;
+    const rowH = single ? 84 : 22;
+    const gapY = single ? 0 : 6;
+    const top = 6;
+    const H = top + members.length * (rowH + gapY) + 22;
+    const cw = (R - L) / edges.length;
+    const cell = new Map();
+    for (const [at, m, result, stage, by] of d.points) {
+      const ms = at * 1000;
+      const i = edges.findIndex(([a, b]) => ms >= a && ms < b);
+      if (i < 0) continue;
+      const key = `${m}|${i}`;
+      const kind = kindOf(result, stage, by);
+      const cur = cell.get(key);
+      if (!cur || RANK[kind] > RANK[cur.kind]) cell.set(key, { kind, n: (cur?.n || 0) + 1 });
+      else cur.n += 1;
+    }
+    let s = "";
+    members.forEach((m, r) => {
+      const y = top + r * (rowH + gapY);
+      s += this._txt(L - 8, y + rowH / 2 + 4, short(m).replace(/^mobile_app_/, "").slice(0, this.narrow ? 13 : 22), "end");
+      edges.forEach(([a, b], i) => {
+        const c = cell.get(`${m}|${i}`);
+        const x = L + i * cw;
+        const w = Math.max(1, cw - (cw > 6 ? 2 : 0.6));
+        const tip = `${short(m)} · ${this._edgeLabel(a, d.hours)}${c ? ` · ${t(c.kind === "fail" ? "dlRes_failed" : c.kind === "na" ? "dlRes_na" : c.kind === "test" ? "dlBy_test" : `dlLegS${c.kind.slice(1)}`)}` : ""}`;
+        s += `<rect class="ag-dl-c ${c ? c.kind : "none"}" x="${x.toFixed(1)}" y="${y}" width="${w.toFixed(1)}" height="${rowH}" rx="${cw > 6 ? 3 : 1}"><title>${esc(tip)}</title></rect>`;
+      });
+    });
+    const axis = H - 6;
+    for (const [i, anchor] of [[0, "start"], [Math.floor(edges.length / 2), "middle"], [edges.length - 1, "end"]]) {
+      const x = anchor === "start" ? L : anchor === "end" ? R : L + (i + 0.5) * cw;
+      s += this._txt(x, axis, this._edgeLabel(edges[i][0], d.hours), anchor);
+    }
+    return this._svg(W, H, s, this._t("dlTab_history"));
+  }
+
+  // Bestätigungszeit: Linie mit Punkten, ein Punkt je erreichter Prüfung in der Farbe der Stufe; Achse in Sekunden oder Minuten
+  _timeChart(d, W) {
+    const rows = (d.calls || []).filter((c) => c.r === "ok" && c.d !== undefined && c.d !== null).sort((a, b) => a.t - b.t);
+    if (!rows.length) return `<div class="ag-sv-msg ag-t2">${esc(this._t("dlNone"))}</div>`;
+    const now = Date.now();
+    const start = now - d.hours * HOUR;
+    const H = 170;
+    const L = 52;
+    const R = W - 8;
+    const top = 12;
+    const bottom = H - 24;
+    const maxRaw = Math.max(...rows.map((r) => r.d), 10);
+    const nice = [10, 30, 60, 120, 300, 600, 1800, 3600, 7200, 21600, 86400];
+    const max = nice.find((v) => v >= maxRaw) || Math.ceil(maxRaw / 3600) * 3600;
+    const x = (ms) => L + ((ms - start) / (now - start)) * (R - L);
+    const y = (v) => bottom - (Math.min(max, v) / max) * (bottom - top);
+    let s = "";
+    for (const v of [0, max / 2, max]) s += `<line class="sv-grid" x1="${L}" y1="${y(v).toFixed(1)}" x2="${R}" y2="${y(v).toFixed(1)}"/>${this._txt(L - 6, y(v) + 4, v ? this._dur(v) : "0", "end")}`;
+    const pts = rows.map((r) => [x(r.t * 1000), y(r.d), r]);
+    if (pts.length > 1) s += `<path class="sv-line" d="${pts.map(([px, py], i) => `${i ? "L" : "M"}${px.toFixed(1)},${py.toFixed(1)}`).join(" ")}"/>`;
+    for (const [px, py, r] of pts) s += `<circle class="ag-dl-pt ${kindOf(r.r, r.s, r.b)}" cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="4.5"><title>${esc(`${short(r.m)} · ${this._edgeLabel(r.t * 1000, 24)} · ${this._dur(r.d)}`)}</title></circle>`;
+    for (const [ms, anchor, px] of [[start, "start", L], [(start + now) / 2, "middle", (L + R) / 2], [now, "end", R]]) s += this._txt(px, H - 6, this._edgeLabel(ms, d.hours), anchor);
+    return this._svg(W, H, s, this._t("dlTab_time"));
+  }
+
+  // ----- Liste: Ereignisse und alle Prüfungen -----
+
+  _paneSpec(d) {
+    return this.pane === "calls" ? this._callsSpec(d) : this._eventsSpec(d);
+  }
+
+  _rows(list) {
+    return list.map((e) => {
+      const tt = e.t * 1000;
+      const what = this._eventText(e);
+      const dur = this._fmtDur(e.d ?? null);
+      const by = this._t(`dlBy_${e.b}`);
+      const dev = short(e.m);
+      const dotc = kindOf(e.r, e.s, e.b);
+      const dot = `<span class="ag-dl-dot ${dotc}"></span>`;
+      const tag = `<span class="ag-sv-tag">${esc(by)}</span>`;
+      return {
+        t: tt,
+        sort: { time: tt, device: dev, event: what, duration: e.d ?? Infinity, by },
+        hay: [dev, what, by, dur, this._dayLabel(new Date(tt)), this._clock(tt), this._clockSec(tt)],
+        wide: (when) => `<tr data-kind="${dotc}"><td>${esc(when)}</td><td>${esc(dev)}</td><td><span class="ag-sv-ev">${dot}${esc(what)}</span></td><td>${esc(dur)}</td><td>${tag}</td></tr>`,
+        narrow: (when) => `<tr data-kind="${dotc}"><td>${esc(when)}</td><td><span class="ag-sv-ev">${dot}<span>${esc(what)}<small>${esc(e.d === undefined || e.d === null ? dev : `${dev} · ${dur}`)}</small></span></span></td><td class="r">${tag}</td></tr>`,
+      };
+    });
+  }
+
+  _cols() {
+    return {
+      cols: [["time", "dlColTime", "c1"], ["device", "dlColDevice", ""], ["event", "dlColEvent", ""], ["duration", "dlColDuration", "c5"], ["by", "dlColBy", "c6"]],
+      ncols: [["time", "dlColTime", ""], ["event", "dlColEvent", ""], ["by", "dlColBy", "r"]],
+    };
+  }
+
+  _eventsSpec(d) {
+    const total = Number.isInteger(d.events_total) ? d.events_total : (d.events || []).length;
+    const notes = [];
+    if ((d.events || []).length < total) notes.push(this._t("svListTruncated", { shown: d.events.length, total }));
+    return { rows: this._rows(d.events || []), total, notes, seconds: true, ...this._cols(), empty: `<div class="ag-sv-msg ag-t2">${esc(this._t("dlNone"))}</div>` };
+  }
+
+  _callsSpec(d) {
+    const total = Number.isInteger(d.calls_total) ? d.calls_total : (d.calls || []).length;
+    const notes = [];
+    if ((d.calls || []).length < total) notes.push(this._t("svListTruncated", { shown: d.calls.length, total }));
+    return { rows: this._rows(d.calls || []), total, notes, seconds: true, ...this._cols(), empty: `<div class="ag-sv-msg ag-t2">${esc(this._t("dlNone"))}</div>` };
+  }
+
+  _listArea(spec) {
+    const d = this.data;
+    const pane = this.pane;
+    const events = pane === "events" ? spec : this._eventsSpec(d);
+    const calls = pane === "calls" ? spec : this._callsSpec(d);
+    const btn = (key, label, icon, n) => `<button role="tab" data-sv="pane" data-pane="${key}" class="${pane === key ? "on" : ""}" aria-selected="${pane === key}">${ic(icon, 20)}<span>${esc(this._t(label))}<span class="ag-sv-n">${n}</span></span></button>`;
+    const note = (n) => `<p class="ag-sv-note">${esc(n)}</p>`;
+    const search = searchField("data-sv", "lq", this.lq[pane], this._t(pane === "calls" ? "dlSearch" : "dlSearchEvents"), this._t("clearSearch"));
+    return `<div class="ag-sv-lbar"><div class="ag-seg small ag-sv-panes" role="tablist" data-seg="sv-panes">${btn("events", "dlPaneEvents", "alert", events.total)}${btn("calls", "dlPaneCalls", "history", calls.total)}</div>
+      ${search}</div><div class="ag-sv-rows">${this._rowsHtml(spec, true)}</div>${spec.notes.map(note).join("")}`;
+  }
+
+  // ----- Gerät: nur zur Ansicht, Name und Dienst zum Kopieren (nie Adresse oder Schlüssel) -----
+
+  _deviceHtml(g) {
+    const t = (k, v) => this._t(k, v);
+    const list = this.member ? [this.member] : g.members || [];
+    if (!list.length) return { fix: "", list: `<div class="ag-sv-msg ag-t2">${esc(t("groupNoMembersShort"))}</div>` };
+    const row = (label, value, copy = "") => (value ? `<div class="ag-sv-drow"><span class="ag-t2">${esc(label)}</span><b>${esc(value)}</b>${copy ? copyBtn(copy, t("svCopy", { name: label }), 'data-sv="copy"', "ag-sv-copy") : ""}</div>` : "");
+    const cards = list.map((m) => {
+      const st = g.delivery?.members?.[m] || {};
+      const stateText = st.state ? t(`dlState_${st.state}`) : t("dlState_none");
+      const since = st.since ? this.host._fmtTime(st.since) : "";
+      const last = st.last_ok ? this.host._fmtTime(st.last_ok) : "";
+      const stage = st.state === "ok" && st.stage ? t(`dlStage${st.stage}`) : "";
+      return `<div class="ag-label">${esc(short(m))}</div><div class="ag-card ag-sv-dcard">${row(t("dlColDevice"), short(m), short(m))}${row(t("dlRowService"), m, m)}${row(t("dlColResult"), stateText)}${row(t("dlColStage"), stage)}${row(t("dlColSince"), since)}${row(t("dlColLastOk"), last)}</div>`;
+    }).join("");
+    return { fix: "", list: `<div class="ag-sv-device">${cards}</div>` };
   }
 
   // ----- Ereignisse -----
 
   onClick(el) {
-    const act = el.dataset.grp;
-    if (act === "dl-close") this.close();
-    else if (act === "dl-range") {
-      this.range = Number(el.dataset.hours);
-      this.load(false);
-    } else if (act === "dl-tab") {
+    const act = el.dataset.sv;
+    if (act === "menu") {
+      this.setMenu(!this.menu);
+      return true;
+    }
+    if (this.menu) this.setMenu(false);
+    if (act === "pick") {
+      if ((el.dataset.member || "") !== this.member) {
+        this.member = el.dataset.member || "";
+        this.data = this._cached() || null;
+        if (this.member) this.tab = this.tab === "history" || this.tab === "time" ? this.tab : "device";
+        this.render();
+        this.load(false);
+      }
+    } else if (act === "tab") {
+      if (el.dataset.tab === this.tab) return true;
       this.tab = el.dataset.tab;
       this.render();
-    } else if (act === "dl-pane") {
-      this.pane = el.dataset.pane;
-      this.render();
-    } else if (act === "dl-sort") {
-      const key = el.dataset.key;
-      this.sort = { key, dir: this.sort.key === key && this.sort.dir === "desc" ? "asc" : "desc" };
-      this.render();
-    } else if (act === "dl-search-clear") {
-      this.q = "";
-      this._rowsOnly();
-      this.dlg.querySelector('[data-grp="dl-search"]')?.focus();
-    } else if (act === "dl-copy") copyValue(el, this.host._root.ownerDocument);
+    } else if (act === "range") {
+      const hours = Number(el.dataset.hours);
+      if (hours === this.range && this.data?.hours === hours) return true;
+      this.range = hours;
+      this.load(false);
+    } else if (act === "dl-test") this.host.groups._dlTest(el);
+    else if (act === "dl-edit") {
+      const g = this.group();
+      if (g) this.host.groups.openForm(g.id || "", g.id ? "" : g.service);
+    } else if (act === "retry") this.load();
+    else if (["copy", "pane", "lsort", "lq-clear"].includes(act)) return super.onClick(el);
     else return false;
-    return true;
-  }
-
-  onInput(el) {
-    if (el.dataset.grp !== "dl-search") return false;
-    this.q = el.value;
-    el.closest(".list-search")?.querySelector(".ag-clear")?.toggleAttribute("hidden", !el.value);
-    this._rowsOnly();
-    return true;
-  }
-
-  // Beim Tippen nur die Liste neu zeichnen: das Suchfeld behält Fokus und Text
-  _rowsOnly() {
-    const box = this.dlg?.querySelector(".ag-dl-list");
-    if (!box || !this.data) return;
-    const input = box.querySelector('[data-grp="dl-search"]');
-    const caret = input?.selectionStart;
-    box.outerHTML = this._listHtml();
-    const next = this.dlg.querySelector('[data-grp="dl-search"]');
-    if (next && this.q) {
-      next.value = this.q;
-      next.focus();
-      if (caret !== undefined && caret !== null) next.setSelectionRange(caret, caret);
-    }
-  }
-
-  onChange(el) {
-    if (el.dataset.grp !== "dl-member") return false;
-    this.member = el.value;
-    this.tab = this.member && this.tab === "history" ? this.tab : this.tab;
-    this.load(false);
     return true;
   }
 }

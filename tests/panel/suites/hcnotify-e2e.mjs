@@ -29,11 +29,11 @@ for (const lang of ["de", "en"]) {
 
     // ----- Platz: im Kapitel "Wartungsmeldungen", nach "Selbsttest"; kein eigenes Kapitel mehr -----
     const place = await s.ev(`const card=r.querySelector('${CARD}'); const chap=card.closest('.ag-chap'); const all=[...chap.querySelectorAll('.ag-ntk')];
-      return { chap: chap.querySelector('.ag-chap-t').textContent, last: all.at(-1) === card, before: all.at(-2)?.dataset.ntk,
+      return { chap: chap.querySelector('.ag-chap-t').textContent, last: all.at(-2) === card && all.at(-1).dataset.ntk === 'delivery', before: all.at(-3)?.dataset.ntk,
         chapters: [...r.querySelectorAll('.ag-nt .ag-chap-t')].map((x) => x.textContent), title: card.querySelector('.ag-wf-text b').textContent, sum: card.querySelector('.ag-wf-text small').textContent,
         on: card.querySelector('[data-nt="enabled"]').classList.contains('on'), maint: card.classList.contains('maint'), stHint: [...r.querySelectorAll('.ag-ntk .ag-wf-text small')].map((x) => x.textContent).join(' '),
         wide: r.querySelector('.ag-nt').scrollWidth - r.querySelector('.ag-nt').clientWidth, editor: !!r.querySelector('[data-nt="hc-edit"], [data-nt="hc-play"], .ag-hcnotices') }`);
-    check(`${tag}: "${t.name}" ist die letzte der ${t.maint}, nach "Selbsttest", an, orange; kein Kapitel "${t.oldChap}", kein Fenster mit eigenem Text`,
+    check(`${tag}: "${t.name}" steht in den ${t.maint} nach "Selbsttest", vor der Empfangsprüfung, an, orange; kein Kapitel "${t.oldChap}", kein Fenster mit eigenem Text`,
       place.chap === t.maint && place.last && place.before === "selftest" && place.title === t.name && place.on && place.maint && !place.chapters.includes(t.oldChap) && !place.editor && place.wide <= 1, JSON.stringify(place));
     check(`${tag}: Kurzfassung "${t.sum} · ${t.upSum}"`, place.sum.includes(t.sum) && place.sum.includes(t.upSum), place.sum);
     check(`${tag}: die Meldung "Selbsttest" nennt gescheiterte Lebenszeichen nicht mehr`, !place.stHint.includes(t.stOld), place.stHint.slice(0, 200));

@@ -1493,6 +1493,8 @@ MUTATIONS = [
      '            group["armed_from"] = dt_util.utcnow().isoformat()', "            pass", "tests/test_delivery.py -k switching_on"),
     ("Empfangsprüfung: ein eigener Abstand der Wiederholung ausserhalb von 1 Minute bis 14 Tagen wird angenommen", "websocket_api.py",
      '    if retry is not None and retry["value"] > 0 and not', "    if False and not", "tests/test_delivery_api.py -k wrong_numbers"),
+    ("Empfangsprüfung: ein nicht bestätigtes Gerät geht nicht als eigene Meldungsart \"Empfangsprüfung\" hinaus", "selftest.py",
+     '            new = [p for p in fresh if (p.get("code") in DELIVERY_CODES) == own]', "            new = [p for p in fresh if not own]", "tests/test_delivery.py -k own_message_type"),
     ("Empfangsprüfung: eine Frist ausserhalb von 1 Minute bis 14 Tagen wird angenommen", "websocket_api.py",
      "    if not DELIVERY_FAIL_MIN <= seconds <= DELIVERY_FAIL_MAX:", "    if False:", "tests/test_delivery_api.py -k wrong_numbers"),
     ("Empfangsprüfung: Einstellungen und Prüfungen ohne Administratorrecht", "websocket_api.py",

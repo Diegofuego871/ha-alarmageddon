@@ -20,7 +20,7 @@ const EMBED = { zones: true, actions: true, monitor: true };
 const SAFETY = new Set(["smoke", "gas", "carbon_monoxide", "moisture", "heat"]);
 // Meldungen mit Schalter im Assistenten (die Alarmmeldung ist immer an; "Scharf geschaltet" und "Deaktiviert" stehen bei den Aktionen). Seit 1.91.0
 // mit Symbol und Farbe wie unter Konfiguration › Benachrichtigungen (NOTIFY_ICON, NOTIFY_TONE; bis 1.90.0 eigene, teils andere Symbole)
-const KINDS = ["arm_failed", "sensor_offline", "alarm_again", "code_locked", "battery_low", "sensor_unavailable", "selftest", "healthcheck"];
+const KINDS = ["arm_failed", "sensor_offline", "alarm_again", "code_locked", "battery_low", "sensor_unavailable", "selftest", "healthcheck", "delivery"];
 // Messwerte der Überwachung nach Art (Filter im Fenster "Messwerte hinzufügen" und in der Liste der gewählten; Wunsch des Nutzers 2026-11-20,
 // 08:31: statt aller Messwerte als Knöpfe eine leere Liste, ein Fenster mit Suche und Filtern wie "Sensoren hinzufügen", die gewählten wieder
 // mit Suche und Filtern)

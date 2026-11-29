@@ -95,6 +95,7 @@ CONFIG_CODES = (
     "entity_missing", "entity_unavailable", "service_missing", "recipient_missing", "no_recipients", "sound_missing", "no_url",
     "rule_damaged", "system_not_loaded", "healthcheck_missing", "group_member_missing", "group_empty", "delivery_failed", "delivery_overdue",
 )
+DELIVERY_CODES = ("delivery_failed", "delivery_overdue")  # eigene Meldungsart "delivery" (Empfangsprüfung)
 RUNTIME_CODES = ("step_failed", "step_hung", "notify_failed", "start_failed", "backup_failed", "ping_failed")
 # Listen der Aktionen einer Anlage: Name im Befund und Schlüssel in den Optionen
 LISTS = (
@@ -859,25 +860,30 @@ class SelfTest:
             del self.reported[key]  # behoben: kommt er wieder, meldet er sich neu
             changed = True
         cfg = self._settings.notify
-        setting = cfg["types"].get("selftest") or {}
         # Ein gescheitertes Lebenszeichen meldet seit 1.68.0 die eigene Meldung "HealthCheck-Dienst antwortet nicht" (nach der eingestellten Zahl
         # gescheiterter Aufrufe, mit "antwortet wieder"); hier nicht noch einmal. Im Selbsttest und in der Statuskachel bleibt es ein Problem.
-        new = [p for p in problems if p["key"] not in self.reported and p.get("code") != "ping_failed"]
-        if new and setting.get("enabled"):
+        # Geräte, die die Empfangsprüfung nicht bestätigt haben, haben seit 1.102.0 eine eigene Meldungsart "delivery" (eigener Schalter, eigene Empfänger)
+        fresh = [p for p in problems if p["key"] not in self.reported and p.get("code") != "ping_failed"]
+        for kind, tag, own in (("selftest", "alarmageddon_selftest", False), ("delivery", "alarmageddon_delivery", True)):
+            new = [p for p in fresh if (p.get("code") in DELIVERY_CODES) == own]
+            setting = cfg["types"].get(kind) or {}
+            if not (new and setting.get("enabled")):
+                continue
             targets = list(setting.get("targets") or cfg["maintenance_targets"])
-            if targets or setting.get("persistent"):
-                title = text(self.hass, "selftest_title_one") if len(new) == 1 else text(self.hass, "selftest_title", count=len(new))
-                message = self._lines(new).replace("- ", "", 1) if len(new) == 1 else self._lines(new)
-                try:
-                    async_persist(self.hass, cfg, "selftest", title, message, "alarmageddon_selftest")
-                except Exception:  # noqa: BLE001 - die Benachrichtigung in Home Assistant ist Zusatz
-                    _LOGGER.exception("The self-test could not create the persistent notification")
-                payload = build_payload(cfg, "selftest", title, message, tag="alarmageddon_selftest")
-                if async_send(self.hass, targets, payload) or setting.get("persistent"):
-                    stamp = dt_util.utcnow().isoformat()
-                    for problem in new:
-                        self.reported[problem["key"]] = stamp
-                    changed = True
+            if not (targets or setting.get("persistent")):
+                continue
+            title = text(self.hass, f"{kind}_title_one") if len(new) == 1 else text(self.hass, f"{kind}_title", count=len(new))
+            message = self._lines(new).replace("- ", "", 1) if len(new) == 1 else self._lines(new)
+            try:
+                async_persist(self.hass, cfg, kind, title, message, tag)
+            except Exception:  # noqa: BLE001 - die Benachrichtigung in Home Assistant ist Zusatz
+                _LOGGER.exception("The self-test could not create the persistent notification")
+            payload = build_payload(cfg, kind, title, message, tag=tag)
+            if async_send(self.hass, targets, payload) or setting.get("persistent"):
+                stamp = dt_util.utcnow().isoformat()
+                for problem in new:
+                    self.reported[problem["key"]] = stamp
+                changed = True
         if changed:
             self._store.async_delay_save(self._data, 2)
 

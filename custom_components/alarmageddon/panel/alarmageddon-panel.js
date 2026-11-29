@@ -2056,6 +2056,11 @@ class AlarmageddonPanel extends HTMLElement {
     if (this.hcLog.menu && !ev.target.closest(".ag-hl-menu, #ag-hclog [data-sv='menu']")) this.hcLog.setMenu(false);
     const hl = ev.target.closest("#ag-hclog [data-sv]");
     if (hl && this.hcLog.onClick(hl)) return;
+    // Verlauf der Empfangsprüfung (1.102.0): dieselben Bausteine, eigenes Fenster
+    const dv = this.groups.view;
+    if (dv.menu && !ev.target.closest(".ag-hl-menu, #ag-dlview [data-sv='menu']")) dv.setMenu(false);
+    const dl = ev.target.closest("#ag-dlview [data-sv]");
+    if (dl && dv.onClick(dl)) return;
     const sv = ev.target.closest("[data-sv]");
     if (sv && this.sensorView.onClick(sv)) return;
     // Selbsttest (1.65.0): Zeile der Statuskachel, Fenster, "Jetzt prüfen" (auch im Reiter Benachrichtigungen)
@@ -2205,6 +2210,7 @@ class AlarmageddonPanel extends HTMLElement {
     if (el.dataset?.wz && this.wizard.onInput(el)) return;
     if (el.dataset?.grp && this.groups.onInput(el)) return;
     if (el.dataset?.sv && el.closest("#ag-hclog") && this.hcLog.onInput(el)) return;
+    if (el.dataset?.sv && el.closest("#ag-dlview") && this.groups.view.onInput(el)) return;
     if (el.dataset?.sv && this.sensorView.onInput(el)) return;
     if (el.dataset?.hc && this.healthcheck.onInput(el)) return;
     if (el.dataset?.st && this.selftest.onInput(el)) return;

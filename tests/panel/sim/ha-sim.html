@@ -174,7 +174,7 @@
   const T = (enabled, critical) => ({ enabled, critical, volume: 0.8 });
   window.__notify = { alarm_targets: ["notify.mobile_app_diego"], maintenance_targets: [], disarm_action: false, open_action: true, silence_action: false, battery_threshold: 20, battery_checks: 3, offline_minutes: 60, selftest_minutes: 360, selftest_minutes_armed: 60,
     types: { triggered: T(true, true), pending: T(false, false), armed: T(false, false), disarmed: T(false, false), arm_failed: T(true, false), sensor_offline: T(true, true),
-      sensor_report: T(true, true), alarm_again: T(true, true), code_locked: T(true, false), battery_low: T(true, false), sensor_unavailable: T(true, false), selftest: T(true, false), healthcheck: T(true, false) },
+      sensor_report: T(true, true), alarm_again: T(true, true), code_locked: T(true, false), battery_low: T(true, false), sensor_unavailable: T(true, false), selftest: T(true, false), healthcheck: T(true, false), delivery: T(true, false) },
     // HealthCheck-Dienst antwortet nicht (seit 1.69.0 eine Wartungsmeldung wie der Selbsttest) wie der Server (const.py DEFAULT_NOTIFY)
     healthcheck_fails: 2, healthcheck_up: true };
   // ?mtargets=1: Empfänger der Wartungsmeldungen vorbelegt (Testknöpfe des Assistenten, 1.71.0)

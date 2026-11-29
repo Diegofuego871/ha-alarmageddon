@@ -122,7 +122,7 @@ for (const lang of ["de", "en"]) {
       // Seit 1.62.0 ohne "Stiller Alarm", "Eingangsverzögerung", "Scharf geschaltet" und "Deaktiviert" (feste Elemente im Reiter Aktionen);
       // seit 1.65.0 mit "Selbsttest", seit 1.69.0 mit "HealthCheck-Dienst antwortet nicht" (Wartungsmeldungen, ohne Modus); seit 1.87.0 mit
       // "Weiterer Sensor während eines Alarms" und "Codes nach Fehleingaben gesperrt" (Störungsmeldungen, ohne Modus)
-      const all = ["sensor_offline", "arm_failed", "alarm_again", "code_locked", "battery_low", "sensor_unavailable", "selftest", "healthcheck"];
+      const all = ["sensor_offline", "arm_failed", "alarm_again", "code_locked", "battery_low", "sensor_unavailable", "selftest", "healthcheck", "delivery"];
       const off = await kinds();
       check(`${tag}: Schalter aus: eine Liste mit allen Arten, ohne Modus`, all.every((k) => off.includes(k)) && off.every((k) => !k.includes(":")) && off.length === all.length, off.join(","));
       await s.tap('[data-nt="permode"]');

@@ -11,7 +11,7 @@
 // Mit dem Cache-Buster der Seite laden wie alle Module (LEARNINGS): ein gewöhnlicher `import ... from "./common.js"` holte eine zweite, unversionierte
 // Kopie, die die App bis zu 31 Tage zwischenspeichert; war sie älter, fehlten Symbole (leere Stelle statt Home-Assistant-Logo, Meldung des Nutzers 2026-11-29)
 const V = new URL(import.meta.url).search;
-const { chapter, dangerTitle, errText, esc, iconTitle, ic, matchQuery, searchField } = await import(`./common.js${V}`);
+const { bkAboutBody, chapter, dangerTitle, errText, esc, fmtDur, iconTitle, ic, matchQuery, searchField } = await import(`./common.js${V}`);
 const { DeliveryView } = await import(`./delivery.js${V}`);
 
 const TINT = "ag-tint ag-tint-groups on";
@@ -133,7 +133,7 @@ export class GroupsUi {
       const hist = `<button class="ag-iconbtn" data-grp="dl-open" data-service="${esc(g.service)}" ${on || dl?.last_run ? "" : "disabled"} title="${esc(t("dlHistory"))}" aria-label="${esc(`${t("dlHistory")}: ${g.name}`)}">${ic("chartBox", 18)}</button>`;
       const edit = g.ha ? `<button class="ag-iconbtn" data-grp="edit" data-service="${esc(g.service)}" title="${esc(`${t("groupEdit")}: ${g.name}`)}" aria-label="${esc(`${t("groupEdit")}: ${g.name}`)}">${ic("pencil", 18)}</button>` : btn("edit", "pencil", `${t("groupEdit")}: ${g.name}`, g.id);
       const acts = `<div class="ag-wf-btns ag-codebtns">${dl ? play + hist : ""}${edit}${g.ha ? "" : btn("del", "trash", `${t("remove")}: ${g.name}`, g.id)}</div>`;
-      return `<tr data-group="${esc(g.id || `ha:${g.name}`)}" class="${g.ha ? "ag-grp-ha" : ""}"><td class="ag-codename ag-grp-name"><b>${esc(g.name)}</b>${badge}<div class="ag-grp-svc">${esc(g.service)}</div>${this._statusHtml(g)}
+      return `<tr data-group="${esc(g.id || `ha:${g.name}`)}" class="${g.ha ? "ag-grp-ha" : ""}"><td class="ag-codename ag-grp-name"><div class="ag-grp-title"><b>${esc(g.name)}</b>${badge ? `<span class="ag-grp-tags">${badge}</span>` : ""}</div>${this._statusHtml(g)}
         <div class="ag-grp-under">${this._pills(g.members)}</div></td><td class="ag-grp-memcol">${this._pills(g.members)}</td><td class="ag-acts">${acts}</td></tr>`;
     }).join("");
     const th = (k, label) => {
@@ -166,7 +166,16 @@ export class GroupsUi {
   _unusedHtml() {
     const hidden = this.data.ha.filter((g) => !g.used).length;
     if (!this.data.ha.length) return "";
-    return `<label class="ag-dl-unused"><input type="checkbox" data-grp="unused" ${this.showUnused ? "checked" : ""}><span>${esc(this._t("dlShowUnused"))}${hidden ? ` (${hidden})` : ""}</span></label>`;
+    // Ein Schalter links, Text rechts (Grundregel). Gibt es keine nicht verwendete Gruppe, ist er aus und gesperrt und sagt es: nie ein Schalter ohne Wirkung
+    const none = hidden === 0;
+    return `<div class="ag-dl-unused ${none ? "off" : ""}"><button type="button" class="ag-toggle ${this.showUnused && !none ? "on" : ""}" data-grp="unused" role="switch" aria-checked="${this.showUnused && !none}" aria-label="${esc(this._t("dlShowUnused"))}" ${none ? "disabled" : ""}></button>
+      <span>${esc(this._t("dlShowUnused"))} <b>(${hidden})</b>${none ? `<small>${esc(this._t("dlUnusedNone"))}</small>` : ""}</span></div>`;
+  }
+
+  // "Was ist die Empfangsprüfung?" zum Aufklappen, wie "Was ist im Backup?" (Wunsch des Nutzers 2026-11-29): was sie tut, die Stufen, der Ablauf und der
+  // Zusammenhang mit Selbsttest und HealthCheck. Steht unter der Liste und im Formular.
+  _aboutHtml() {
+    return `<details class="ag-st-about ag-bk-about ag-dl-about"><summary>${ic("info", 16)}<span>${esc(this._t("dlAbout"))}</span></summary>${bkAboutBody(this._t("dlAboutText"))}</details>`;
   }
 
   listHtml() {
@@ -177,7 +186,7 @@ export class GroupsUi {
     const body = rows.length ? `<div class="ag-grpbody">${this._table()}</div>` : `<div class="ag-card ag-rtempty"><span class="ag-t2">${esc(t("groupsEmpty"))}</span>${add("primary")}</div>`;
     // Hinweis (1.101.0, Wunsch des Nutzers 2026-11-29): nur wenn es Gruppen von Home Assistant gibt, unter der Liste
     const tip = this.data.ha.length ? `<p class="ag-t2 ag-small ag-grp-tip">${ic("info", 14)} <span>${esc(t("groupsTip"))}</span></p>` : "";
-    return `<div class="ag-dlg-body ag-code-pop"><div class="ag-pop-head">${iconTitle("peopleGroup", TINT, t("groupsTitle"))}${tools}</div>${body}${rows.length ? tip : ""}
+    return `<div class="ag-dlg-body ag-code-pop"><div class="ag-pop-head">${iconTitle("peopleGroup", TINT, t("groupsTitle"))}${tools}</div>${body}${rows.length ? tip : ""}${this._aboutHtml()}
       <div class="ag-dlg-btns"><button class="ag-btn" data-grp="list-close">${esc(t("close"))}</button>${rows.length ? add("primary") : ""}</div></div>`;
   }
 
@@ -214,7 +223,7 @@ export class GroupsUi {
   async _changed() {
     await this.host._fetch();
     this.refresh();
-    this.view.render();
+    this.view.refresh();
     this.host._renderView(true);
   }
 
@@ -267,7 +276,7 @@ export class GroupsUi {
   }
 
   _numField(which, value, unit, ariaKey, extra = "") {
-    return `<span class="ag-num ${extra}"><input type="number" min="0" step="1" inputmode="numeric" data-grp="dl-num" data-which="${which}" value="${esc(value === null || value === undefined ? "" : value)}" aria-label="${esc(this._t(ariaKey))}" ${which === "retry" ? `placeholder="${esc(this._t("dlAuto"))}"` : ""}>
+    return `<span class="ag-dl-pair ${extra}"><input class="ag-input" type="number" min="0" step="1" inputmode="numeric" data-grp="dl-num" data-which="${which}" value="${esc(value === null || value === undefined ? "" : value)}" aria-label="${esc(this._t(ariaKey))}" ${which === "retry" ? `placeholder="${esc(this._t("dlAuto"))}"` : ""}>
       <select class="ag-input ag-unit" data-grp="dl-unit" data-which="${which}" aria-label="${esc(`${this._t(ariaKey)}: ${this._t("hcUnit")}`)}">${Object.keys(DL_UNITS).map((u) => `<option value="${u}" ${u === unit ? "selected" : ""}>${esc(this._t(`dlUnit_${u}`))}</option>`).join("")}</select></span>`;
   }
 
@@ -279,8 +288,8 @@ export class GroupsUi {
     const locale = this.host._lang || "en";
     const days = [0, 1, 2, 3, 4, 5, 6].map((i) => `<option value="${i}" ${c.weekday === i ? "selected" : ""}>${esc(new Date(2024, 0, 1 + i).toLocaleDateString(locale, { weekday: "long" }))}</option>`).join("");
     const rhythms = DL_RHYTHMS.map((r) => `<option value="${r}" ${c.rhythm === r ? "selected" : ""}>${esc(t(`dlRhythm_${r}`))}</option>`).join("");
-    const stage = (n, icon) => `<div class="ag-setrow ag-rowsub"><button type="button" class="ag-toggle ${c.stages.includes(n) ? "on" : ""}" data-grp="dl-stage" data-stage="${n}" role="switch" aria-checked="${c.stages.includes(n)}" aria-label="${esc(t(`dlStage${n}`))}"></button>
-      <div class="ag-settx"><b>${ic(icon, 16)} ${esc(t(`dlStage${n}`))}</b><small>${esc(t(`dlStage${n}Tip`))}</small></div></div>`;
+    const stage = (n, icon) => `<div class="ag-dl-stage"><button type="button" class="ag-toggle ${c.stages.includes(n) ? "on" : ""}" data-grp="dl-stage" data-stage="${n}" role="switch" aria-checked="${c.stages.includes(n)}" aria-label="${esc(t(`dlStage${n}`))}"></button>
+      <span class="ag-dl-stic">${ic(icon, 18)}</span><div class="ag-dl-sttx"><b>${esc(t(`dlStage${n}`))}</b><small>${esc(t(`dlStage${n}Tip`))}</small></div></div>`;
     const failBad = !dlFailOk(c.fail_after);
     const retry = c.retry;
     const fields = `<div class="ag-dl-fields" ${c.enabled ? "" : "hidden"}>
@@ -291,9 +300,49 @@ export class GroupsUi {
       <div class="ag-dl-grid two"><label class="ag-dl-num ${failBad ? "bad" : ""}"><span>${esc(t("dlFailAfter"))}</span>${this._numField("fail", c.fail_after.value, c.fail_after.unit, "dlFailAfter", failBad ? "bad" : "")}</label>
         <label class="ag-dl-num ${dlRetryOk(retry) ? "" : "bad"}"><span>${esc(t("dlRetry"))}</span>${this._numField("retry", retry ? retry.value : null, e.retryUnit || (retry ? retry.unit : "minutes"), "dlRetry", dlRetryOk(retry) ? "" : "bad")}</label></div>
       <small class="ag-t2 ag-dl-hint">${esc(t("dlRetryHint"))}</small></div>`;
+    const flow = `<div class="ag-dl-flowwrap" ${c.enabled ? "" : "hidden"}><div class="ag-dl-flowt">${esc(t("dlFlow"))}</div><div class="ag-dl-flow-box">${this._flowHtml()}</div></div>`;
     const on = `<div class="ag-setrow"><button type="button" class="ag-toggle ${c.enabled ? "on" : ""}" data-grp="dl-enabled" role="switch" aria-checked="${c.enabled}" aria-label="${esc(t("dlSwitch"))}"></button>
       <div class="ag-settx"><b>${esc(t("dlSwitch"))}</b></div></div>`;
-    return `<div class="ag-card ag-setlist ag-dl-form">${on}${fields}</div>`;
+    return `<div class="ag-card ag-setlist ag-dl-form">${on}${fields}${flow}</div>`;
+  }
+
+  // "So läuft es ab": eine Zeitleiste, die sich nach den Einstellungen richtet (gewählte Stufen, Frist, Wiederholung). Gerechnet wie der Server
+  // (delivery.py `_check_member`): jede Stufe wartet ihre feste Zeit (1, 3, 30 Minuten), höchstens bis zum Ende der Frist; danach werden die leisen
+  // Stufen im Abstand der Wiederholung erneut gesendet, die Push-Aktion nie. Wer bis zum Ende der Frist nicht bestätigt, ist ausgefallen.
+  _flowHtml() {
+    const c = this.edit.dl;
+    const t = (k, v) => this._t(k, v);
+    const fail = dlSeconds(c.fail_after);
+    if (!Number.isFinite(fail) || fail < 60) return `<p class="ag-t2 ag-small">${esc(t("dlFlowInvalid"))}</p>`;
+    const waits = { 1: 60, 2: 180, 3: 1800 };
+    const icons = { 1: "eyeOff", 2: "eye", 3: "bell" };
+    const rows = [];
+    const locale = this.host._lang || "en";
+    const day = new Date(2024, 0, 1 + c.weekday).toLocaleDateString(locale, { weekday: "long" });
+    rows.push({ at: null, cls: "start", icon: "calendar", title: t("dlFlowStart", { rhythm: t(`dlRhythm_${c.rhythm}`), day, time: c.time }), note: "" });
+    let elapsed = 0;
+    for (const n of c.stages) {
+      if (elapsed >= fail) {
+        rows.push({ at: elapsed, cls: "skip", icon: icons[n], title: t(`dlStage${n}`), note: t("dlFlowSkipped") });
+        continue;
+      }
+      rows.push({ at: elapsed, cls: `s${n}`, icon: icons[n], title: t(`dlFlowStep${n}`), note: t("dlFlowIfAnswered") });
+      elapsed += Math.min(waits[n], fail - elapsed);
+    }
+    const quiet = c.stages.filter((n) => n < 3);
+    const retry = c.retry === null ? Math.max(30, Math.min(900, fail / 2)) : dlSeconds(c.retry);
+    if (quiet.length && retry > 0 && Number.isFinite(retry) && elapsed < fail) {
+      rows.push({ at: null, cls: "again", icon: "history", title: t("dlFlowAgain", { every: fmtDur(retry), steps: quiet.map((n) => t(`dlStageShort${n}`)).join(" + ") }), note: "" });
+    } else if (c.stages.length) rows.push({ at: null, cls: "again", icon: "history", title: t("dlFlowNoAgain"), note: "" });
+    rows.push({ at: fail, cls: "fail", icon: "alert", title: t("dlFlowEnd"), note: t("dlFlowEndNote") });
+    const line = (r) => `<li class="ag-dl-fl ${r.cls}"><span class="ag-dl-flt">${r.at === null ? "" : r.at === 0 ? esc(t("dlFlowNow")) : esc(fmtDur(r.at))}</span><span class="ag-dl-fld">${r.icon ? ic(r.icon, 14) : ""}</span>
+      <span class="ag-dl-flx"><b>${esc(r.title)}</b>${r.note ? `<small>${esc(r.note)}</small>` : ""}</span></li>`;
+    return `<ol class="ag-dl-fl-list">${rows.map(line).join("")}</ol>`;
+  }
+
+  _redrawFlow() {
+    const box = this._formDlg()?.querySelector(".ag-dl-flow-box");
+    if (box && this.edit) box.innerHTML = this._flowHtml();
   }
 
   _redrawDl() {
@@ -317,7 +366,7 @@ export class GroupsUi {
       dlg.classList.remove("ag-wide");
       dlg.innerHTML = `<div class="ag-dlg-body ag-codeform">${iconTitle("peopleGroup", TINT, t("groupEdit"))}
         <div class="ag-t2 ag-small">${esc(g.name)} · ${esc(g.service)} · ${esc(t("groupHaTip"))}</div>
-        ${chapter(t("dlTitle"), dlChapter)}
+        ${chapter(t("dlTitle"), dlChapter)}${this._aboutHtml()}
         <div class="ag-dlg-err" aria-live="polite"></div>
         <div class="ag-dlg-btns"><button type="button" class="ag-btn" data-grp="form-close">${esc(t("cancel"))}</button><button class="ag-btn primary" data-grp="save" ${this._canSave() ? "" : "disabled"}>${ic("check", 18)}${esc(t("save"))}</button></div></div>`;
       dlg.showModal();
@@ -331,7 +380,7 @@ export class GroupsUi {
     dlg.innerHTML = `<div class="ag-dlg-body ag-codeform">${iconTitle("peopleGroup", TINT, t(g ? "groupEdit" : "groupAdd"))}
       ${chapter(t("groupName"), name)}
       ${chapter(t("groupMembers"), `<div class="ag-grp-members">${this._membersHtml()}</div>`, t("groupMembersHint"))}
-      ${chapter(t("dlTitle"), dlChapter)}
+      ${chapter(t("dlTitle"), dlChapter)}${this._aboutHtml()}
       <div class="ag-dlg-err" aria-live="polite"></div>
       <div class="ag-dlg-btns"><button type="button" class="ag-btn" data-grp="form-close">${esc(t("cancel"))}</button><button class="ag-btn primary" data-grp="save" ${this._canSave() ? "" : "disabled"}>${ic("check", 18)}${esc(t("save"))}</button></div></div>`;
     dlg.showModal();
@@ -404,7 +453,8 @@ export class GroupsUi {
     const running = Boolean(g?.delivery?.running);
     await this._sendOnce(`dl:${service}`, el, async () => {
       try {
-        await this.host._hass.callWS(running ? { type: "alarmageddon/stop_delivery", service } : { type: "alarmageddon/test_delivery", service });
+        const member = el.dataset.member || "";
+        await this.host._hass.callWS(running ? { type: "alarmageddon/stop_delivery", service } : { type: "alarmageddon/test_delivery", service, ...(member ? { member } : {}) });
       } catch (err) {
         this.host._toast?.(this._errText(err));
       }
@@ -501,9 +551,12 @@ export class GroupsUi {
       input.focus();
       return true;
     }
-    if (act === "dl-search") return true;
-    if (act?.startsWith("dl-") && act !== "dl-test" && act !== "dl-open" && act !== "dl-enabled" && act !== "dl-stage") return this.view.onClick(el);
-    if (act === "dl-test") this._dlTest(el);
+    if (act === "unused") {
+      if (!el.disabled) {
+        this.showUnused = !this.showUnused;
+        this.refresh(true);
+      }
+    } else if (act === "dl-test") this._dlTest(el);
     else if (act === "dl-open") this.view.open(el.dataset.service);
     else if (act === "dl-enabled") {
       this.edit.dl.enabled = !this.edit.dl.enabled;
@@ -537,13 +590,13 @@ export class GroupsUi {
   }
 
   onInput(el) {
-    if (el.dataset.grp?.startsWith("dl-") && this.view.onInput(el)) return true;
     if (el.dataset.grp === "dl-num" && this.edit) {
       this._setNum(el);
       return true;
     }
     if (el.dataset.grp === "dl-time" && this.edit) {
       if (/^([01]\d|2[0-3]):[0-5]\d$/.test(el.value)) this.edit.dl.time = el.value;
+      this._redrawFlow();
       return true;
     }
     if (el.dataset.grp === "search") {
@@ -569,18 +622,13 @@ export class GroupsUi {
     if (which === "fail") e.dl.fail_after = { value: Number.isNaN(value) || value === null ? NaN : value, unit };
     else e.dl.retry = value === null ? null : { value: Number.isNaN(value) ? NaN : value, unit };
     const okay = which === "fail" ? dlFailOk(e.dl.fail_after) : dlRetryOk(e.dl.retry);
-    el.closest(".ag-num")?.classList.toggle("bad", !okay);
+    el.closest(".ag-dl-pair")?.classList.toggle("bad", !okay);
     const save = this._formDlg().querySelector('[data-grp="save"]');
     if (save) save.disabled = !this._canSave();
+    this._redrawFlow();
   }
 
   onChange(el) {
-    if (el.dataset.grp?.startsWith("dl-") && this.view.onChange(el)) return true;
-    if (el.dataset.grp === "unused") {
-      this.showUnused = el.checked;
-      this.refresh();
-      return true;
-    }
     if (this.edit && ["dl-rhythm", "dl-weekday", "dl-unit"].includes(el.dataset.grp)) {
       const e = this.edit;
       if (el.dataset.grp === "dl-rhythm") e.dl.rhythm = el.value;
