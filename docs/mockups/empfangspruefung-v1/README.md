@@ -94,3 +94,20 @@ das Bild ohne Zugangsdaten), darum der einmalige Code.
 - **Verhalten wie jeder Play-Knopf im Panel:** beim Drücken rot mit Stopp-Symbol (pulsiert), bis die Prüfung fertig ist; Stopp bricht die laufende Prüfung ab (keine weitere
   Stufe wird gestartet, ein schon gesendetes Bild oder eine Push-Aktion wird entfernt). Eine Prüfung kann bis zu 34 Minuten dauern, darum bleibt die Anzeige so lange rot.
   Nur Administratoren; der Auslöser heisst im Protokoll "Test".
+
+## Frist, Stufen und Folgen (Wünsche des Nutzers, 2026-11-29, nach dem Mockup)
+
+- **Frist "Ausfall gilt nach"** je Gruppe (Pflichtfeld, Bild `5-einstellungen-*`): Zahl und Einheit (Minuten, Stunden, Tage), **kürzeste Frist 1 Minute, längste 14 Tage**
+  (in Minuten bis 20160, in Stunden bis 336, in Tagen bis 14), Standard **3 Stunden**. Sie beginnt, wenn **alle gewählten Stufen ohne Antwort** blieben. Bis dahin heisst der
+  Zustand "nicht bestätigt"; **erst nach Ablauf der Frist gilt das Gerät als "ausgefallen"**.
+- **Wer sich in der Frist noch melden kann:** die Push-Aktion der Stufe 3 bleibt auf dem Handy stehen und zählt, wenn sie innerhalb der Frist gewählt wird; ebenso ein
+  Test (Play-Knopf). Vorschlag, bitte prüfen: Zusätzlich wiederholt Alarmageddon während der Frist die leisen Stufen (1 und 2, soweit gewählt) im Abstand von 15 Minuten,
+  nie die Push-Aktion mit Ton. Der feste "zweite Versuch am nächsten Tag" aus dem ersten Entwurf entfällt damit: bei einer Frist von einem Tag oder mehr ist er in der
+  Frist enthalten, bei einer kürzeren Frist entscheidet die Frist.
+- **Stufen einzeln wählbar** (Schalter je Stufe, links vor dem Text): zum Beispiel Stufe 1 aus und nur 2 und 3. **Mindestens eine Stufe bleibt an** (der Server lehnt
+  eine leere Wahl ab). Nur Stufe 3 allein heisst, dass bei jeder Prüfung jemand bestätigen muss; das steht als Hinweis im Formular.
+- **Folge eines Ausfalls = Befund des Selbsttests,** also genau wie jeder andere negative Befund: Statuskachel, Selbsttest-Fenster und Entität, Meldung "Selbsttest" an die
+  Wartungs-Empfänger, **und die HealthCheck-Dienste melden den Fehler** (Fehler-Adresse, solange der Befund besteht; das ist die bestehende Regel "solange der Selbsttest
+  Probleme hat"). Ein Test dafür kommt mit dem Bau (Befund vorhanden: der HealthCheck meldet "Fehler"; Befund weg: wieder Lebenszeichen). Verschwindet der Befund, sobald das
+  Gerät wieder bestätigt.
+- **Zustände im Panel:** bestätigt (grün, mit Stufe), nicht bestätigt (orange, "Frist bis 13:00"), ausgefallen (rot), nicht prüfbar (grau gestreift).

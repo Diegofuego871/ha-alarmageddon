@@ -28,7 +28,7 @@ async function browserSetup(r) {
     .mk-leg { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 8px 0 0; font-size: 12.5px; color: var(--ag-text2); }
     .mk-leg span { display: inline-flex; align-items: center; gap: 6px; } .mk-leg i { width: 12px; height: 12px; border-radius: 4px; display: inline-block; }
     .mk-steps { margin: 6px 0 0; padding: 0; list-style: none; display: grid; gap: 10px; }
-    .mk-steps li { display: grid; grid-template-columns: 30px 1fr; gap: 10px; align-items: start; }
+    .mk-steps li { display: grid; grid-template-columns: 30px auto 1fr; gap: 10px; align-items: start; }
     .mk-steps .n { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; color: #fff; }
     .mk-steps small { display: block; color: var(--ag-text2); margin-top: 2px; }
     .mk-note { display: flex; gap: 8px; align-items: flex-start; margin: 12px 0 0; padding: 10px 12px; border-radius: 12px; background: color-mix(in srgb, var(--ag-warning) 14%, transparent); color: var(--ag-warning-text); font-size: 13.5px; }
@@ -69,7 +69,7 @@ async function browserSetup(r) {
     const cols = narrow ? WEEKS.slice(-6) : WEEKS;
     const cells = MEM.map(([n, c]) => '<div class="mk-name" title="' + esc(n) + '">' + esc(n.replace("mobile_app_", "")) + "</div>" + c.slice(-cols.length).map((k) => '<div class="mk-c ' + k + '"></div>').join("")).join("");
     return '<div class="mk-grid" style="grid-template-columns:' + (narrow ? "104px" : "190px") + " repeat(" + cols.length + ',1fr)"><div></div>' + cols.map((w) => '<div class="mk-colh">' + w + "</div>").join("") + cells + "</div>"
-      + '<div class="mk-leg"><span><i style="background:#43a047"></i>Stiller Befehl</span><span><i style="background:#26a69a"></i>Bild-Abruf</span><span><i style="background:#fb8c00"></i>Push-Aktion</span><span><i style="background:#e53935"></i>nicht erreichbar</span><span><i style="background:#cfd4da"></i>nicht prüfbar</span></div>';
+      + '<div class="mk-leg"><span><i style="background:#43a047"></i>Stiller Befehl</span><span><i style="background:#26a69a"></i>Bild-Abruf</span><span><i style="background:#fb8c00"></i>Push-Aktion</span><span><i style="background:#e53935"></i>ausgefallen</span><span><i style="background:#cfd4da"></i>nicht prüfbar</span></div>';
   };
   const dot = (k) => '<span class="ag-sv-dot ' + k + '"></span>';
   const tr = (t, who, m, res, kind, by) => '<tr><td>' + t + '</td><td><span class="ag-sv-ev">' + dot(kind) + esc(who) + "</span></td><td>" + m + "</td><td>" + res + '</td><td><span class="ag-sv-tag">' + by + "</span></td></tr>";
@@ -79,11 +79,11 @@ async function browserSetup(r) {
     // 1. Statistik: Aufbau des Protokolls der HealthCheck-Dienste, Kopf mit Testknopf
     stats() {
       const body = X + '<div class="ag-sv ag-hl"><div class="ag-sv-fix"><div class="ag-sv-head"><span class="ag-oav ' + TINT + '">' + ic("peopleGroup", 24) + "</span>"
-        + '<div class="ag-sv-ttl"><b>Familie</b><small>notify.familie · 5 Mitglieder · monatlich, am ersten Sonntag 10:00</small></div><span class="ag-sv-pill err">1 nicht erreichbar</span>'
+        + '<div class="ag-sv-ttl"><b>Familie</b><small>notify.familie · 5 Mitglieder · monatlich, am ersten Sonntag 10:00</small></div><span class="ag-sv-pill err">1 ausgefallen</span>'
         + '<div class="ag-wf-btns ag-hcbtns ag-sv-ha ag-hl-acts"><button type="button" class="ag-iconbtn" title="Prüfung jetzt starten" aria-label="Prüfung jetzt starten">' + ic("play", 20) + '</button><button type="button" class="ag-iconbtn" title="Bearbeiten" aria-label="Bearbeiten">' + ic("pencil", 20) + "</button></div></div>"
         + '<div class="ag-seg ag-sv-tiles n3">' + tile("history", "Zuletzt geprüft", "So, 1. Nov. 10:00", true) + tile("calendar", "Nächste Prüfung", "So, 6. Dez. 10:00", false) + tile("signal", "Erreichbar", "3 von 4 prüfbaren", false) + "</div>"
         + '<div class="ag-seg ag-sv-range">' + RANGES.map((x) => '<button type="button" class="' + (x === (window.__rng || "1 Jahr") ? "on" : "") + '">' + x + "</button>").join("") + "</div>"
-        + '<div class="ag-sv-kpis"><div class="ag-sv-kpi"><b>83 %</b><span>bestätigt</span></div><div class="ag-sv-kpi"><b>48</b><span>Prüfungen</span></div><div class="ag-sv-kpi"><b>10</b><span>Stufe 2 oder 3</span></div><div class="ag-sv-kpi"><b>7</b><span>nicht erreichbar</span></div></div>'
+        + '<div class="ag-sv-kpis"><div class="ag-sv-kpi"><b>83 %</b><span>bestätigt</span></div><div class="ag-sv-kpi"><b>48</b><span>Prüfungen</span></div><div class="ag-sv-kpi"><b>10</b><span>Stufe 2 oder 3</span></div><div class="ag-sv-kpi"><b>7</b><span>ausgefallen</span></div></div>'
         + '<div class="ag-sv-chart">' + grid() + "</div></div>"
         + '<div class="ag-sv-list"><div class="ag-sv-lbar"><div class="ag-seg small ag-sv-panes"><button class="on"><span>Ereignisse<span class="ag-sv-n">9</span></span></button><button><span>Alle Prüfungen<span class="ag-sv-n">48</span></span></button></div>'
         + '<label class="list-search">' + ic("search", 18) + '<input type="search" placeholder="Ereignisse durchsuchen" autocomplete="off"></label></div>'
@@ -91,9 +91,9 @@ async function browserSetup(r) {
         + tr("10:00:03", "diegos_iphone", "1 Stiller Befehl", "bestätigt nach 4 s", "ok", "Zyklus")
         + tr("10:00:03", "sandras_iphone", "2 Bild-Abruf", "bestätigt nach 14 s", "back", "Zyklus")
         + tr("10:00:03", "ipad_wohnzimmer", "3 Push-Aktion", "bestätigt nach 6 min", "report", "Zyklus")
-        + tr("10:00:03", "gastzimmer", "1, 2, 3", "nicht bestätigt, neuer Versuch morgen 10:00", "fail", "Zyklus")
+        + tr("10:00:03", "gastzimmer", "1, 2, 3", "nicht bestätigt, Frist bis 13:00", "fail", "Zyklus")
         + tr("10:00:03", "telegram_familie", "–", "nicht prüfbar (kein Zustellnachweis)", "start", "Zyklus")
-        + '<tr class="day"><td colspan="5">Mo, 2. Nov.</td></tr>' + tr("10:00:02", "gastzimmer", "1, 2, 3", "nicht bestätigt, Meldung an die Wartung gesendet", "fail", "Wiederholung")
+        + '<tr class="day"><td colspan="5">Mo, 2. Nov.</td></tr>' + tr("10:00:02", "gastzimmer", "1, 2, 3", "ausgefallen: Frist abgelaufen, Meldung an die Wartung gesendet", "fail", "Frist")
         + tr("09:41:10", "ipad_wohnzimmer", "1 Stiller Befehl", "bestätigt nach 5 s", "test", "Test")
         + "</tbody></table></div></div></div>";
       pop("mk-stats", true, body);
@@ -114,7 +114,7 @@ async function browserSetup(r) {
       const axis = '<line x1="56" x2="' + W + '" y1="140" y2="140" stroke="currentColor" opacity=".25"/><text x="0" y="144" font-size="12" fill="currentColor" opacity=".6">0</text>';
       const svgV = '<svg viewBox="0 0 ' + W + " " + H + '" style="width:100%;height:auto;color:var(--ag-text)">' + verlauf + "</svg>";
       const svgL = '<svg viewBox="0 0 ' + W + " " + H + '" style="width:100%;height:auto;color:var(--ag-text)"><text x="0" y="24" font-size="12" fill="currentColor" opacity=".6">60 s</text><line x1="56" x2="' + W + '" y1="20" y2="20" stroke="currentColor" opacity=".15" stroke-dasharray="4 4"/>' + axis + lat + "</svg>";
-      const legend = '<div class="mk-leg" style="margin:8px 0 0"><span><i style="background:#43a047"></i>Stufe 1 · Stiller Befehl</span><span><i style="background:#26a69a"></i>Stufe 2 · Bild-Abruf</span><span><i style="background:#fb8c00"></i>Stufe 3 · Push-Aktion</span><span><i style="background:#e53935"></i>nicht erreicht</span><span><i style="background:#1e88e5"></i>Test</span><span><i style="background:#e4e7eb"></i>keine Prüfung</span></div>';
+      const legend = '<div class="mk-leg" style="margin:8px 0 0"><span><i style="background:#43a047"></i>Stufe 1 · Stiller Befehl</span><span><i style="background:#26a69a"></i>Stufe 2 · Bild-Abruf</span><span><i style="background:#fb8c00"></i>Stufe 3 · Push-Aktion</span><span><i style="background:#e53935"></i>ausgefallen</span><span><i style="background:#1e88e5"></i>Test</span><span><i style="background:#e4e7eb"></i>keine Prüfung</span></div>';
       const info = (label, value, copy) => '<div class="ag-setrow"><div class="ag-settx"><small>' + label + "</small><b style=\"font-family:ui-monospace,Menlo,monospace;font-size:13.5px;overflow-wrap:anywhere\">" + esc(value) + "</b></div>" + (copy ? copyBtn(value, label + " kopieren") : "") + "</div>";
       const infoCard = '<div class="ag-card ag-setlist" style="margin-top:14px">'
         + info("Dienst", "notify.mobile_app_ipad_wohnzimmer", true) + info("Gerät in Home Assistant", "iPad Wohnzimmer", false) + info("Geräte-Kennung", "9c40e7b1d35a42f6a8d1e02b5f7c3a96", true)
@@ -131,9 +131,9 @@ async function browserSetup(r) {
         + '<tr class="day"><td colspan="5">So, 4. Okt.</td></tr>'
         + ev("10:00:03", "#fb8c00", "Bestätigt, Stufe 1 und 2 ohne Antwort", "3 Push-Aktion", "6 min", "Zyklus")
         + '<tr class="day"><td colspan="5">Mo, 7. Sep.</td></tr>'
-        + ev("10:00:02", "#e53935", "Nicht erreicht, Meldung an die Wartung gesendet", "1, 2, 3", "–", "Wiederholung")
+        + ev("10:00:02", "#e53935", "Ausgefallen: Frist abgelaufen, Meldung an die Wartung gesendet", "1, 2, 3", "–", "Frist")
         + '<tr class="day"><td colspan="5">So, 6. Sep.</td></tr>'
-        + ev("10:00:03", "#e53935", "Nicht erreicht, neuer Versuch morgen 10:00", "1, 2, 3", "–", "Zyklus")
+        + ev("10:00:03", "#e53935", "Nicht bestätigt, Frist bis 13:00", "1, 2, 3", "–", "Zyklus")
         + '<tr class="day"><td colspan="5">So, 7. Juni</td></tr>'
         + ev("10:00:03", "#26a69a", "Bestätigt, Stufe 1 ohne Antwort", "2 Bild-Abruf", "14 s", "Zyklus")
         + '<tr class="day"><td colspan="5">Mi, 21. Okt.</td></tr>'
@@ -147,7 +147,7 @@ async function browserSetup(r) {
         + '<div class="ag-seg ag-sv-tiles n3">' + t("history", "Verlauf", "bestätigt seit So, 1. Nov.", "history") + t("timer", "Bestätigungszeit", "6 min", "latency") + t("cellphoneCheck", "Gerät", "iPad Wohnzimmer", "device") + "</div>"
         + (tab === "device" ? infoCard
           : '<div class="ag-seg ag-sv-range">' + RANGES.map((x) => '<button type="button" class="' + (x === (window.__rng || "1 Jahr") ? "on" : "") + '">' + x + "</button>").join("") + "</div>"
-          + (week ? '<div class="ag-sv-kpis"><div class="ag-sv-kpi"><b>100 %</b><span>bestätigt</span></div><div class="ag-sv-kpi"><b>2</b><span>Prüfungen (Tests)</span></div><div class="ag-sv-kpi"><b>0</b><span>nicht erreicht</span></div><div class="ag-sv-kpi"><b>5 s</b><span>im Mittel</span></div></div>' : '<div class="ag-sv-kpis"><div class="ag-sv-kpi"><b>83 %</b><span>bestätigt</span></div><div class="ag-sv-kpi"><b>12</b><span>Prüfungen</span></div><div class="ag-sv-kpi"><b>3</b><span>Stufe 2 oder 3</span></div><div class="ag-sv-kpi"><b>2</b><span>nicht erreicht</span></div><div class="ag-sv-kpi"><b>4 s</b><span>Stufe 1 im Mittel</span></div></div>')
+          + (week ? '<div class="ag-sv-kpis"><div class="ag-sv-kpi"><b>100 %</b><span>bestätigt</span></div><div class="ag-sv-kpi"><b>2</b><span>Prüfungen (Tests)</span></div><div class="ag-sv-kpi"><b>0</b><span>ausgefallen</span></div><div class="ag-sv-kpi"><b>5 s</b><span>im Mittel</span></div></div>' : '<div class="ag-sv-kpis"><div class="ag-sv-kpi"><b>83 %</b><span>bestätigt</span></div><div class="ag-sv-kpi"><b>12</b><span>Prüfungen</span></div><div class="ag-sv-kpi"><b>3</b><span>Stufe 2 oder 3</span></div><div class="ag-sv-kpi"><b>2</b><span>ausgefallen</span></div><div class="ag-sv-kpi"><b>4 s</b><span>Stufe 1 im Mittel</span></div></div>')
           + '<div class="ag-sv-chart">' + (tab === "latency" ? svgL : svgV) + "</div>" + legend)
         + "</div>" + (tab === "device" ? "" : list) + "</div>";
       pop("mk-device", true, body);
@@ -160,11 +160,14 @@ async function browserSetup(r) {
         + chapter("Mitglieder", '<div class="mk-row" style="margin-top:0">' + (ha ? MEM.slice(0, 3) : MEM).map(([n]) => '<span class="ag-rpill">' + ic("bell", 14) + "<span>" + esc(n) + "</span></span>").join("") + "</div>" + (ha ? '<small class="ag-t2" style="display:flex;gap:6px;align-items:center;margin-top:8px">' + ic("lockClosed", 14) + "Nur lesbar</small>" : ""))
         + chapter("Empfangsprüfung", '<div class="ag-card ag-setlist"><div class="ag-setrow"><span class="ag-oav ' + TINT + '">' + ic("signal", 20) + '</span><button class="ag-toggle on" role="switch" aria-checked="true" aria-label="Empfang prüfen"></button><div class="ag-settx"><b>Empfang prüfen</b><small>Prüft regelmässig, ob die Meldungen bei jedem Handy dieser Gruppe ankommen.</small></div></div></div>'
           + '<div class="mk-row"><label>Rhythmus<br><select class="ag-input"><option>Wöchentlich</option><option selected>Monatlich (Standard)</option><option>Alle 3 Monate</option><option>Alle 6 Monate</option><option>Jährlich</option></select></label><label>Wochentag<br><select class="ag-input"><option>Sonntag</option></select></label><label>Uhrzeit<br><input class="ag-input" type="time" value="10:00"></label></div>'
-          + '<small class="ag-t2" style="display:block;margin-top:6px">Monatlich: am ersten Sonntag des Monats. Gelingt die Prüfung nicht, folgt ein zweiter Versuch am nächsten Tag zur gleichen Uhrzeit.</small>')
-        + chapter("So läuft eine Prüfung", '<ol class="mk-steps"><li><span class="n" style="background:#43a047">1</span><div><b>Stiller Befehl</b><small>Das Handy meldet sich von selbst, ohne dass jemand etwas sieht.</small></div></li>'
-          + '<li><span class="n" style="background:#26a69a">2</span><div><b>Bild-Abruf</b><small>Antwortet es nicht, ruft es ein kleines Bild bei Home Assistant ab.</small></div></li>'
-          + '<li><span class="n" style="background:#fb8c00">3</span><div><b>Push-Aktion "Habe ich erhalten"</b><small>Hilft auch das nicht, geht eine Push-Meldung mit der Aktion "Habe ich erhalten" an das Handy.</small></div></li></ol>'
-          + '<div class="mk-note">' + ic("alert", 18) + "<span>Bleibt alles ohne Antwort, schlägt der Selbsttest an und die Wartungs-Empfänger erhalten eine Meldung. Dienste ohne Zustellnachweis (zum Beispiel Telegram) werden nicht geprüft und gelten nie als Fehler.</span></div>")
+          + '<small class="ag-t2" style="display:block;margin-top:6px">Monatlich: am ersten Sonntag des Monats. Die Prüfung läuft nur nach diesem Zeitplan, nie beim Scharfschalten.</small>')
+        + chapter("Stufen", '<ol class="mk-steps"><li><span class="n" style="background:#43a047">1</span><button class="ag-toggle on" role="switch" aria-checked="true" aria-label="Stufe 1"></button><div><b>Stiller Befehl</b><small>Das Handy meldet sich von selbst, ohne dass jemand etwas sieht.</small></div></li>'
+          + '<li><span class="n" style="background:#26a69a">2</span><button class="ag-toggle on" role="switch" aria-checked="true" aria-label="Stufe 2"></button><div><b>Bild-Abruf</b><small>Antwortet es nicht, ruft es ein kleines Bild bei Home Assistant ab (leise Meldung).</small></div></li>'
+          + '<li><span class="n" style="background:#fb8c00">3</span><button class="ag-toggle on" role="switch" aria-checked="true" aria-label="Stufe 3"></button><div><b>Push-Aktion "Habe ich erhalten"</b><small>Hilft auch das nicht, geht eine Push-Meldung mit der Aktion "Habe ich erhalten" an das Handy.</small></div></li></ol>'
+          + '<small class="ag-t2" style="display:block;margin-top:10px">Mindestens eine Stufe bleibt an. Jede Stufe wartet auf eine Antwort, bevor die nächste folgt. Nur Stufe 3 allein heisst: Bei jeder Prüfung muss jemand bestätigen.</small>')
+        + chapter("Ausfall gilt nach", '<div class="mk-row" style="margin-top:0"><input class="ag-input" type="number" min="1" value="3" style="width:90px" aria-label="Zeit"><select class="ag-input" aria-label="Einheit"><option>Minuten</option><option selected>Stunden</option><option>Tage</option></select></div>'
+          + '<small class="ag-t2" style="display:block;margin-top:8px">So lange hat ein Handy nach den gewählten Stufen noch Zeit, sich zu melden (zum Beispiel, indem die Push-Aktion noch gewählt wird). Von 1 Minute bis 14 Tage. Danach gilt es als ausgefallen.</small>'
+          + '<div class="mk-note">' + ic("alert", 18) + "<span>Ein ausgefallenes Handy löst dasselbe aus wie jeder andere Befund des Selbsttests: Der Selbsttest schlägt an, die Wartungs-Empfänger erhalten eine Meldung, und die HealthCheck-Dienste melden den Fehler. Dienste ohne Zustellnachweis (zum Beispiel Telegram) werden nicht geprüft und gelten nie als ausgefallen.</span></div>")
         + '<div class="ag-dlg-btns"><button class="ag-btn">Abbrechen</button><button class="ag-btn primary">' + ic("check", 18) + "Speichern</button></div></div>";
       pop("mk-form", true, body);
     },
@@ -173,7 +176,7 @@ async function browserSetup(r) {
       const row = (n, mem, st, sub) => '<div class="ag-card" style="padding:12px 14px;display:grid;grid-template-columns:auto 1fr auto;gap:2px 12px;align-items:center;margin-bottom:10px"><span class="ag-oav ' + TINT + '" style="grid-row:1/span 2">' + ic("peopleGroup", 20) + "</span><b>" + n + "</b>" + st
         + '<small class="ag-t2" style="grid-column:2/span 2">' + mem + "</small>" + (sub ? '<small class="ag-t2" style="grid-column:2/span 2">' + sub + "</small>" : "") + "</div>";
       const okp = '<span class="mk-st ok">' + ic("check", 14) + "alle erreichbar</span>";
-      const bad = '<span class="mk-st bad">' + ic("alert", 14) + "1 nicht erreichbar</span>";
+      const bad = '<span class="mk-st bad">' + ic("alert", 14) + "1 ausgefallen</span>";
       const off = '<span class="mk-st na">Prüfung aus</span>';
       const body = '<div class="ag-dlg-body ag-code-pop"><div class="ag-pop-head">' + iconTitle("peopleGroup", TINT, "Empfängergruppen") + "</div>"
         + row("Familie", "4 Handys · 1 ohne Zustellnachweis", bad, "Zuletzt geprüft heute 10:00 · nächste Prüfung So, 6. Dez. · monatlich")
@@ -186,7 +189,7 @@ async function browserSetup(r) {
       const hit = [...r.querySelectorAll("*")].find((e) => e.children.length < 6 && /Selbsttest/.test(e.textContent || "") && e.closest(".ag-card") && e.tagName !== "STYLE" && (e.textContent || "").length < 80);
       if (!hit) return 0;
       const row = hit.closest("button, .ag-stat-row, .ag-row, div");
-      row.innerHTML = row.innerHTML.replace(/Selbsttest[^<]*/, "Selbsttest: 1 Problem").replace(/geprüft vor[^<]*/, "Empfang: Gastzimmer in der Gruppe Familie nicht erreichbar");
+      row.innerHTML = row.innerHTML.replace(/Selbsttest[^<]*/, "Selbsttest: 1 Problem").replace(/geprüft vor[^<]*/, "Empfang: Gastzimmer in der Gruppe Familie ausgefallen");
       row.querySelectorAll(".ag-oav").forEach((o) => { o.style.background = "color-mix(in srgb, var(--ag-error) 16%, transparent)"; o.style.color = "var(--ag-error)"; });
       return 1;
     },
@@ -268,13 +271,17 @@ const LIST = (checked) => `return (${browserList.toString()})(r, ${checked})`;
 for (const mobile of [false, true]) {
   const dev = mobile ? "handy" : "desktop";
   const mk = () => open(browser, { lang: "de", tab: "config", prefs: { sub: "notify" }, mobile, size: mobile ? null : { width: 1400, height: 1000 } });
-  for (const [id, call, args] of [["1-gruppe", "stats", []], ["2-geraet-verlauf", "device", ["history"]], ["2b-geraet-verlauf-7tage", "device", ["history", "7d"]], ["3-geraet-zeit", "device", ["latency"]], ["4-geraet-info", "device", ["device"]], ["5-einstellungen", "form", []], ["6-liste", "list", []]]) {
+  for (const [id, call, args, scroll] of [["1-gruppe", "stats", []], ["2-geraet-verlauf", "device", ["history"]], ["2b-geraet-verlauf-7tage", "device", ["history", "7d"]], ["3-geraet-zeit", "device", ["latency"]], ["4-geraet-info", "device", ["device"]], ["5-einstellungen", "form", []], ["5c-einstellungen-frist", "form", [], true], ["6-liste", "list", []]]) {
     const s = await mk();
     await s.page.waitForTimeout(1000);
     await s.ev(SETUP);
     const win = call === "stats" ? "stats" : call === "device" ? "device" : call;
     await s.ev(`window.__mk.${call}(${args.map((x) => JSON.stringify(x)).join(",")}); window.__mk.show('mk-${win}'); return 1`);
     await s.page.waitForTimeout(500);
+    if (scroll) {
+      await s.ev("const d=r.getElementById('mk-" + win + "'); [d, ...d.querySelectorAll('*')].forEach((e) => { if (e.scrollHeight > e.clientHeight + 4) e.scrollTop = e.scrollHeight; }); return 1");
+      await s.page.waitForTimeout(300);
+    }
     await s.page.screenshot({ path: `${out}${id}-${dev}.png` });
     shots.push(`${id}-${dev}`);
     await s.ctx.close();
