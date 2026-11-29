@@ -2,16 +2,14 @@
 
 Wunsch des Nutzers: unter Konfiguration › Meldungen ganz oben ein Kapitel für Benachrichtigungsgruppen (kurzer Text, Anzahl, "hinzufügen" und
 "anzeigen", mittig geteilt, wie bei den Routinen); die Gruppen stehen in einem Fenster wie die Codes (Titel mit Symbol, Suche, Filterpillen, Tabelle);
-im Einrichtungsassistenten (Schritt 6) öffnet ein Knopf oben dasselbe Fenster. Gruppen aus der YAML-Konfiguration von Home Assistant stehen mit in der
-Liste, nur lesbar.
+im Einrichtungsassistenten (Schritt 6) öffnet ein Knopf oben dasselbe Fenster. Gruppen, die Home Assistant mitbringt, stehen mit in der Liste, nur lesbar.
 
 Gebaut aus dem echten Panel im Nachbau (`src/mockup.mjs`), Desktop (1400 px) und Handy (390 px), erfundene Daten.
 
 | Bild | Inhalt |
 | --- | --- |
 | `1-meldungen-*` | Konfiguration › Meldungen: neues Kapitel ganz oben, darunter die Standard-Empfänger |
-| `2A-liste-*` | Fenster, **Variante A (Empfehlung)**: Tabelle wie bei den Codes, YAML-Gruppen in derselben Liste mit Marke "YAML" und ohne Knöpfe, Filterpillen "Alle / Von Alarmageddon / Aus YAML" |
-| `2B-liste-*` | Fenster, Variante B: Karten, YAML-Gruppen in einem eigenen Abschnitt darunter |
+| `2A-liste-*` | Fenster, **Variante A (gewählt)**: Tabelle wie bei den Codes, Gruppen von Home Assistant in derselben Liste mit Marke "Home Assistant" und ohne Knöpfe, Filterpillen "Alle / Von Alarmageddon / Von Home Assistant" |
 | `3-formular-*` | Gruppe hinzufügen und bearbeiten: Name (mit Vorschau des Dienstnamens), Mitglieder |
 | `4-assistent-*` | Schritt 6 des Assistenten: eine Zeile oben mit einem Knopf, der dasselbe Fenster öffnet |
 
@@ -25,9 +23,11 @@ Gebaut aus dem echten Panel im Nachbau (`src/mockup.mjs`), Desktop (1400 px) und
    Das ist eine interne Schnittstelle: mit `try` gelesen, fehlt sie, bleibt die Liste ohne diese Zeilen (nie ein Fehler).
 3. Gruppen in Gruppen sind nicht erlaubt (Schleifen); ein Name, den es als Dienst schon gibt, wird abgelehnt.
 
-## Offene Entscheide
+## Entscheide des Nutzers (2026-11-29)
 
-- Name: "Benachrichtigungsgruppen" (lang, bricht auf dem Handy im Titel um) oder kürzer, zum Beispiel "Empfängergruppen".
-- Dienstname: `notify.<name>` frei gewählt oder mit Vorsatz (`notify.alarmageddon_<name>`).
-- Variante A (Tabelle) oder B (Karten).
-- Auch Gruppen des Oberflächen-Helfers (Entitäten) nur lesbar mit auflisten.
+1. Name: **"Empfängergruppen"** (kürzer als "Benachrichtigungsgruppen", bricht auf dem Handy nicht um).
+2. Dienst: `notify.<name>`, frei gewählt, ein Name, den es als Dienst schon gibt, wird abgelehnt (Vermeidung von Kollisionen).
+3. Liste: **Variante A** (Tabelle).
+4. Gruppen des Oberflächen-Helfers (Entitäten): **weglassen**.
+5. Beschriftung der Gruppen, die Home Assistant mitbringt: **"Home Assistant"** statt "YAML" (generischer; woher eine solche Gruppe stammt, ist nicht sicher bekannt).
+6. Knöpfe "Gruppe hinzufügen" und "Gruppen anzeigen": auf dem Handy **nebeneinander**, genau wie bei Routinen, Tönen und Codes (`.ag-rtsum .ag-btnrow`); die Texte sind nicht länger als "Routine hinzufügen" und "Routinen anzeigen". Im Nachbau mit schmalerer Schrift gezeichnet (die Schrift des iPhones ist schmaler als die des Nachbaus, dort stapeln auch die Routinen).
