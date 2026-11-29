@@ -44,12 +44,12 @@ const html = `<!doctype html><meta charset="utf-8"><style>${css}</style><body>
 ${card("Empfangsprüfung", "Dieses Handy wird gerade geprüft (Gruppe Familie). Du musst nichts tun.", { thumb: true, cls: "quiet" })}
 
 <h2>Stufe 3 · Push-Aktion <span class="tag s">fragt nach</span></h2>
-<p class="cap">Nur wenn auch Stufe 2 ohne Antwort blieb (nach 3 Minuten). Eine gewöhnliche Meldung mit Ton. Sie bleibt stehen, bis jemand die Push-Aktion wählt (Meldung lange drücken oder nach unten ziehen). Danach verschwindet sie. Antwortet niemand innerhalb von 30 Minuten, gilt das Handy als nicht erreicht.</p>
+<p class="cap">Nur wenn auch Stufe 2 ohne Antwort blieb (nach 3 Minuten). Eine gewöhnliche Meldung mit Ton. Sie bleibt stehen, bis jemand die Push-Aktion wählt (Meldung lange drücken oder nach unten ziehen). Danach verschwindet sie. Wartezeiten werden auf die Restfrist gekürzt; antwortet niemand bis zum Ende der Frist, gilt das Handy als nicht erreicht.</p>
 ${card("Empfangsprüfung · Familie", "Bitte bestätige, dass diese Meldung bei dir angekommen ist.")}
 <div class="act">Habe ich erhalten</div>
 
 <h2>Wenn alles ohne Antwort bleibt <span class="tag e">an die Wartung</span></h2>
-<p class="cap">Geht nie an das betroffene Handy, sondern an die Wartungs-Empfänger (die bestehende Meldung "Selbsttest", einmal je Befund, nicht kritisch). Am nächsten Tag zur gleichen Uhrzeit folgt ein zweiter Versuch; die Meldung geht erst nach dem zweiten Misserfolg hinaus.</p>
+<p class="cap">Geht nie an das betroffene Handy, sondern an die Wartungs-Empfänger (die bestehende Meldung "Selbsttest", einmal je Befund, nicht kritisch). Sie geht erst hinaus, wenn das Gerät bis zum Ende der Frist ("Ausfall gilt nach") nicht bestätigt hat.</p>
 ${card("⚠️ Selbsttest: 1 Problem", "Empfang: mobile_app_gastzimmer in der Gruppe Familie hat bei der letzten Prüfung nicht bestätigt (1. Nov., 10:00).")}
 
 <h2>Zeitlicher Ablauf einer Prüfung</h2>
@@ -57,8 +57,8 @@ ${card("⚠️ Selbsttest: 1 Problem", "Empfang: mobile_app_gastzimmer in der Gr
   <div><b>0 s</b><span><i class="dot" style="background:#43a047"></i>Stufe 1: stiller Befehl</span></div>
   <div><b>1 min</b><span><i class="dot" style="background:#26a69a"></i>Stufe 2: leise Meldung mit Bild</span></div>
   <div><b>4 min</b><span><i class="dot" style="background:#fb8c00"></i>Stufe 3: Meldung mit der Push-Aktion</span></div>
-  <div><b>34 min</b><span><i class="dot" style="background:#e53935"></i>nicht bestätigt: zweiter Versuch am nächsten Tag</span></div>
-  <div><b>Tag 2</b><span><i class="dot" style="background:#e53935"></i>wieder nicht bestätigt: Befund und Meldung an die Wartung</span></div>
+  <div><b>alle 15 min</b><span><i class="dot" style="background:#26a69a"></i>Stufe 1 und 2 wiederholen (einstellbar, 0 = nie)</span></div>
+  <div><b>3 Std.</b><span><i class="dot" style="background:#e53935"></i>Frist abgelaufen (einstellbar): Befund und Meldung an die Wartung</span></div>
 </div>
 </body>`;
 

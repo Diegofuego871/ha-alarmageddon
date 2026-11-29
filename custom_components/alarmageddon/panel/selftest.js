@@ -11,7 +11,7 @@ const CHECKED_GROUPS = [["entity", "sensor"], ["entity", "watch"], ["entity", "o
 // Befunde, die einen Alarm verhindern oder stumm machen können: rot statt gelb
 // Symbol je Art des Befunds (Liste im Fenster und Marken an den Karten der Aktionen)
 const CODE_ICON = { entity_missing: "close", entity_unavailable: "offline", service_missing: "script", recipient_missing: "bell", no_recipients: "bellOff", sound_missing: "tone",
-      no_url: "speaker", rule_damaged: "alert", system_not_loaded: "shieldOff", step_failed: "alert", healthcheck_missing: "heartPulse", step_hung: "timer", notify_failed: "bellOff", start_failed: "powerOff", backup_failed: "archive", ping_failed: "heartPulse", group_member_missing: "peopleGroup", group_empty: "peopleGroup" };
+      no_url: "speaker", rule_damaged: "alert", system_not_loaded: "shieldOff", step_failed: "alert", healthcheck_missing: "heartPulse", step_hung: "timer", notify_failed: "bellOff", start_failed: "powerOff", backup_failed: "archive", ping_failed: "heartPulse", group_member_missing: "peopleGroup", group_empty: "peopleGroup", delivery_failed: "signal", delivery_overdue: "timer" };
 const RED_CODES = new Set(["system_not_loaded", "start_failed", "no_recipients", "no_url", "group_empty"]);
 
 export class SelfTestUi {

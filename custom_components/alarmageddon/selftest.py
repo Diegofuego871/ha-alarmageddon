@@ -64,6 +64,7 @@ from .const import (
     CUSTOM_SOUND_ID_RE,
     DATA_CUSTOM_SOUNDS,
     DATA_HEALTHCHECK,
+    DATA_DELIVERY,
     DATA_RECIPIENT_GROUPS,
     DATA_SELFTEST,
     DATA_SELFTEST_LOCK,
@@ -92,7 +93,7 @@ _LOGGER = logging.getLogger(__name__)
 # Befunde der Konfiguration (bei jeder Prüfung neu) und der Laufzeit (festgehalten, bis behoben oder erledigt)
 CONFIG_CODES = (
     "entity_missing", "entity_unavailable", "service_missing", "recipient_missing", "no_recipients", "sound_missing", "no_url",
-    "rule_damaged", "system_not_loaded", "healthcheck_missing", "group_member_missing", "group_empty",
+    "rule_damaged", "system_not_loaded", "healthcheck_missing", "group_member_missing", "group_empty", "delivery_failed", "delivery_overdue",
 )
 RUNTIME_CODES = ("step_failed", "step_hung", "notify_failed", "start_failed", "backup_failed", "ping_failed")
 # Listen der Aktionen einer Anlage: Name im Befund und Schlüssel in den Optionen
@@ -130,7 +131,7 @@ CHECKED_TYPES = ("entity", "service", "recipient")
 CHECKED_ROLES = ("sensor", "watch", "output", "player", "trigger", "")
 CHECKED_MAX = 2000
 # Befunde, die einen geprüften Eintrag betreffen (dann steht er nicht grün in der Liste)
-CHECKED_PROBLEMS = {"entity": ("entity_missing", "entity_unavailable"), "service": ("service_missing",), "recipient": ("recipient_missing", "group_member_missing")}
+CHECKED_PROBLEMS = {"entity": ("entity_missing", "entity_unavailable"), "service": ("service_missing",), "recipient": ("recipient_missing", "group_member_missing", "delivery_failed")}
 
 
 class _Collector:
@@ -369,7 +370,7 @@ def _strings(value: Any):
             yield from _strings(item)
 
 
-def _used_recipients(hass: HomeAssistant, cfg: dict[str, Any]) -> set[str]:
+def used_recipients(hass: HomeAssistant, cfg: dict[str, Any]) -> set[str]:
     """
     Alle Dienste, die irgendwo als Empfänger vorkommen: Standard-Empfänger und Meldungsarten (gemeinsame Einstellungen) und in jeder Anlage die Schritte
     der Aktionen, die Meldung "Alarm endet", die festen Meldungen und die Regeln der Überwachung. Nur Zeichenketten werden gesammelt, nie ein Code.
@@ -380,6 +381,9 @@ def _used_recipients(hass: HomeAssistant, cfg: dict[str, Any]) -> set[str]:
         for key in keys:
             used.update(_strings(entry.options.get(key)))
     return used
+
+
+_used_recipients = used_recipients  # frühere Schreibweise (Tests)
 
 
 def check_groups(hass: HomeAssistant, cfg: dict[str, Any], now: datetime, checked: dict[str, dict[str, Any]] | None = None) -> list[dict[str, Any]]:
@@ -399,7 +403,7 @@ def check_groups(hass: HomeAssistant, cfg: dict[str, Any], now: datetime, checke
     ] + [{"ident": f"ha:{g['name']}", "name": g["name"], "service": g["service"], "members": g["members"], "role": "ha", "id": ""} for g in ha_groups(hass)]
     if not groups:
         return []
-    used = _used_recipients(hass, cfg)
+    used = used_recipients(hass, cfg)
     # Verschachtelt (eine Gruppe von Home Assistant nennt den Dienst einer anderen Gruppe): wer in einer verwendeten Gruppe steckt, wird ebenfalls
     # verwendet. Fixpunkt statt Rekursion: endet auch bei einer Schleife (A nennt B, B nennt A), jede Gruppe kommt höchstens einmal dazu.
     by_service = {g["service"]: g for g in groups}
@@ -422,6 +426,43 @@ def check_groups(hass: HomeAssistant, cfg: dict[str, Any], now: datetime, checke
         for member in missing:
             c.add("group_member_missing", member, place, service=member, role=group["role"])
     return list(c.items.values())
+
+
+def _short_time(hass: HomeAssistant, value: Any) -> str:
+    """Eine ISO-Zeit kurz in Ortszeit ("1. Nov., 10:00") für die Zeile eines Befunds; Unbrauchbares bleibt leer."""
+    stamp = dt_util.parse_datetime(value) if isinstance(value, str) else None
+    return dt_util.as_local(stamp).strftime("%d.%m. %H:%M") if stamp is not None else ""
+
+
+def check_delivery(hass: HomeAssistant, now: datetime, checked: dict[str, dict[str, Any]] | None = None) -> list[dict[str, Any]]:
+    """
+    Der Stand der Empfangsprüfung (1.102.0, Entscheid des Nutzers 2026-11-29): ein Gerät, das nach der Frist nicht bestätigt hat, ist ein Befund wie jeder andere (Meldung
+    an die Wartung, Fehler an die HealthCheck-Dienste); ebenso eine Prüfung, die nicht rechtzeitig lief. **Liest nur** den gespeicherten Stand: nie ein Dienst, nie eine
+    Meldung, nie eine Prüfung. Der Befund verschwindet, sobald das Gerät wieder bestätigt hat.
+    """
+    check = hass.data.get(DATA_DELIVERY)
+    if check is None:
+        return []
+    c = _Collector(hass, None, now, checked)
+    own = hass.data.get(DATA_RECIPIENT_GROUPS)
+    ids = {f"notify.{service_of(g['name'])}": g["id"] for g in (own.groups if own is not None else [])}
+    for item in check.problems():
+        place = {"area": "recipient_group", "id": ids.get(item["group"], ""), "name": item["name"]}
+        c.add("delivery_failed", item["member"], place, name=item["name"], service=item["member"], since=item.get("since"), role="own" if item["own"] else "ha")
+    for item in check.overdue(now):
+        place = {"area": "recipient_group", "id": ids.get(item["group"], ""), "name": item["name"]}
+        c.add("delivery_overdue", item["group"], place, name=item["name"], role="own" if item["own"] else "ha")
+    return list(c.items.values())
+
+
+@callback
+def async_changed(hass: HomeAssistant) -> None:
+    """Die Empfangsprüfung hat einen neuen Stand: der Selbsttest liest ihn bald (gebündelt). Nie ein Fehler."""
+    try:
+        if (selftest := hass.data.get(DATA_SELFTEST)) is not None:
+            selftest.async_schedule()
+    except Exception:  # noqa: BLE001
+        _LOGGER.exception("The self-test could not be told about the delivery check")
 
 
 def check_global(hass: HomeAssistant, cfg: dict[str, Any], now: datetime, checked: dict[str, dict[str, Any]] | None = None) -> list[dict[str, Any]]:
@@ -645,6 +686,11 @@ class SelfTest:
                 found[item["key"]] = item
         except Exception:  # noqa: BLE001 - die Gruppen sind Zusatz, ein Fehler hier hält die übrige Prüfung nie auf
             _LOGGER.exception("The self-test could not check the recipient groups")
+        try:
+            for item in check_delivery(self.hass, now, checked):
+                found[item["key"]] = item
+        except Exception:  # noqa: BLE001 - die Empfangsprüfung ist Zusatz: ihr Stand wird nur gelesen, ein Fehler hier hält die übrige Prüfung nie auf
+            _LOGGER.exception("The self-test could not read the delivery check")
         # Laufzeitbefunde entfernter Anlagen sind erledigt
         known = {e.entry_id for e in entries}
         for key in [k for k, v in self.incidents.items() if v.get("entry_id") and v["entry_id"] not in known]:
@@ -769,7 +815,8 @@ class SelfTest:
         entity = problem.get("entity_id")
         name = display_name(self.hass, entity) if entity else str(problem.get("name") or problem.get("subject") or "")
         return text(self.hass, f"st_{key}", system=self._system(problem.get("entry_id")), name=name, service=problem.get("service") or "",
-                    label=problem.get("label") or "", part=problem.get("part") or "")
+                    label=problem.get("label") or "", part=problem.get("part") or "", device=str(problem.get("service") or "").removeprefix("notify.mobile_app_"),
+                    since=_short_time(self.hass, problem.get("since")))
 
     def _lines(self, problems: list[dict[str, Any]]) -> str:
         from .notify import text  # noqa: PLC0415

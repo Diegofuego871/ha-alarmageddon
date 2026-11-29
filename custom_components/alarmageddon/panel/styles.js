@@ -2265,6 +2265,46 @@ button.ag-wf-prob { cursor: pointer; } button.ag-wf-prob:hover { background: col
 .ag-grp-lock { display: block; margin-top: 8px; }
 .ag-grp-tip { display: flex; gap: 8px; align-items: flex-start; margin: 10px 4px 0; }
 .ag-grp-tip svg { flex: none; width: 14px; height: 14px; margin-top: 2px; }
+/* Empfangsprüfung (1.102.0): Statuszeile in der Liste der Gruppen, Formular, Fenster mit Verlauf. Vier Farben: erreicht, spätere Stufe, ausgefallen, nicht prüfbar. */
+.ag-dl-line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 4px; font-size: 12.5px; }
+.ag-dl-line.off { opacity: .65; }
+.ag-dl-line svg { width: 14px; height: 14px; flex: none; }
+.ag-dl-pill { display: inline-flex; align-items: center; gap: 5px; padding: 1px 8px; border-radius: 999px; font-weight: 600; background: color-mix(in srgb, var(--ag-text) 7%, transparent); }
+.ag-dl-pill i { width: 8px; height: 8px; border-radius: 50%; background: #9e9e9e; }
+.ag-dl-pill.ok i { background: #43a047; } .ag-dl-pill.failed i { background: #e53935; } .ag-dl-pill.pending i { background: #1e88e5; }
+.ag-dl-unused { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; cursor: pointer; padding: 4px 2px; }
+.ag-dl-unused input { width: 18px; height: 18px; accent-color: var(--ag-primary); }
+.ag-running { background: var(--ag-danger, #e53935); color: #fff; border-color: transparent; animation: ag-dl-pulse 1.4s ease-in-out infinite; }
+@keyframes ag-dl-pulse { 50% { opacity: .75; } }
+.ag-dl-form { margin: 0; }
+.ag-dl-fields { display: grid; gap: 14px; padding: 4px 14px 14px; }
+.ag-dl-fields[hidden] { display: none; }
+.ag-dl-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.ag-dl-grid.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.ag-dl-grid label { display: grid; gap: 4px; font-size: 13px; }
+.ag-dl-grid .ag-num { display: flex; gap: 6px; }
+.ag-dl-grid .ag-num input { width: 100%; min-width: 0; }
+.ag-dl-grid .ag-num.bad input { border-color: var(--ag-danger, #e53935); }
+.ag-dl-stages { display: grid; gap: 2px; }
+.ag-dl-hint { margin-top: -6px; }
+:host([narrow]) .ag-dl-grid, :host([narrow]) .ag-dl-grid.two { grid-template-columns: minmax(0, 1fr); }
+.ag-dl-head { display: grid; gap: 8px; }
+.ag-dl-tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.ag-dl-device { max-width: 100%; min-width: 0; }
+.ag-dl-tabs { display: flex; gap: 8px; margin: 8px 0; }
+.ag-dl-tabs .ag-sv-tile { flex: 1 1 0; min-width: 0; display: flex; align-items: center; justify-content: center; gap: 8px; }
+.ag-dl-graph { padding: 8px; margin-bottom: 8px; }
+.ag-dl-svg { width: 100%; height: auto; max-height: 360px; color: var(--ag-text); }
+.ag-dl-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12.5px; margin: 0 2px 10px; }
+.ag-dl-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.ag-dl-legend i, .ag-dl-state i { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+.ag-dl-state { display: inline-flex; align-items: center; gap: 6px; }
+.ag-dl-listtools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 8px; }
+.ag-dl-table th, .ag-dl-table td { white-space: nowrap; }
+:host([narrow]) .ag-dl-table th, :host([narrow]) .ag-dl-table td { white-space: normal; }
+.ag-kpis { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
+.ag-kpis .ag-kpi { display: grid; padding: 8px 14px; border-radius: 12px; background: color-mix(in srgb, var(--ag-text) 6%, transparent); min-width: 90px; }
+.ag-kpis .ag-kpi b { font-size: 20px; } .ag-kpis .ag-kpi span { font-size: 12px; opacity: .75; }
 :host([narrow]) .ag-grptable th.ag-grp-th-members, :host([narrow]) .ag-grptable td.ag-grp-memcol { display: none; }
 :host([narrow]) .ag-grp-under { display: block; }
 /* Handy (Meldung des Nutzers 2026-11-29): Stift und Papierkorb immer in einer Zeile, der Papierkorb rechts; reicht der Platz neben dem Text nicht, beginnen sie eine Zeile darunter

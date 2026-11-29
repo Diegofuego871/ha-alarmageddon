@@ -234,16 +234,53 @@
     ];
     // Empfängergruppen (1.100.0): Dienste, die es schon gibt, und die Gruppen (leer; `?groups=sample` mit erfundenen Beispielen)
     var baseServices = ["notify.mobile_app_diego", "notify.mobile_app_partnerin", "notify.mobile_app_tablet"];
-    window.__groups = params.get("groups") === "sample"
+    window.__groups = params.get("groups") === "sample" || params.get("groups") === "unused"
       ? {
         own: [
           { id: "g_familie", name: "Familie", service: "notify.familie", members: ["notify.mobile_app_diego", "notify.mobile_app_partnerin"], registered: true },
           { id: "g_gaeste", name: "Gäste", service: "notify.gaste", members: ["notify.mobile_app_tablet"], registered: true },
           { id: "g_wartung", name: "Wartung", service: "notify.wartung", members: ["notify.mobile_app_diego"], registered: false },
         ],
-        ha: [{ name: "alle_handys", service: "notify.alle_handys", members: ["notify.mobile_app_diego", "notify.mobile_app_partnerin", "notify.mobile_app_tablet"] }],
+        ha: [{ name: "alle_handys", service: "notify.alle_handys", used: true, members: ["notify.mobile_app_diego", "notify.mobile_app_partnerin", "notify.mobile_app_tablet"] },
+          // `?groups=unused`: eine Gruppe von Home Assistant, die nirgends Empfänger ist (standardmässig ausgeblendet)
+          ...(params.get("groups") === "unused" ? [{ name: "reserve", service: "notify.reserve", used: false, members: ["notify.mobile_app_tablet"] }] : [])],
       }
       : { own: [], ha: [] };
+    // Empfangsprüfung (1.102.0): Einstellungen, Stand und Protokoll je Gruppe wie der Server (delivery.py, delivery_log.py, delivery_schedule.py); `?dl=sample`
+    // schaltet die Gruppe "Familie" ein, mit einem erreichten und einem ausgefallenen Gerät und erfundenem Verlauf
+    var DL_DEFAULT = { enabled: false, rhythm: "monthly", weekday: 6, time: "10:00", stages: [1, 2, 3], fail_after: { value: 3, unit: "hours" }, retry: null };
+    window.__dl = { cfg: {}, members: {}, running: {}, last: {}, log: [], calls: [] };
+    window.__dlStatus = (service) => {
+      const cfg = window.__dl.cfg[service] || DL_DEFAULT;
+      const members = JSON.parse(JSON.stringify(window.__dl.members[service] || {}));
+      if (window.__dl.running[service]) for (const m of Object.keys(members)) members[m] = { ...members[m], state: "pending" };
+      const counts = { ok: 0, failed: 0, na: 0, pending: 0 };
+      for (const m of Object.values(members)) if (m.state in counts) counts[m.state] += 1;
+      return { config: JSON.parse(JSON.stringify(cfg)), running: Boolean(window.__dl.running[service]), next_run: cfg.enabled ? new Date(Date.now() + 5 * 86400e3).toISOString() : null, last_run: window.__dl.last[service] || null, members, counts };
+    };
+    if (params.get("dl") === "sample") {
+      const now = Date.now() / 1000;
+      window.__dl.cfg["notify.familie"] = { ...DL_DEFAULT, enabled: true, rhythm: "weekly", weekday: 6, time: "10:00" };
+      window.__dl.members["notify.familie"] = {
+        "notify.mobile_app_diego": { state: "ok", since: new Date(Date.now() - 2 * 86400e3).toISOString(), last_ok: new Date(Date.now() - 2 * 86400e3).toISOString(), stage: 1 },
+        "notify.mobile_app_partnerin": { state: "failed", since: new Date(Date.now() - 86400e3).toISOString(), last_ok: new Date(Date.now() - 9 * 86400e3).toISOString() },
+      };
+      window.__dl.last["notify.familie"] = new Date(Date.now() - 86400e3).toISOString();
+      for (let i = 12; i >= 1; i--) {
+        window.__dl.log.push({ t: now - i * 86400, g: "notify.familie", m: "notify.mobile_app_diego", r: "ok", s: i % 5 === 0 ? 2 : 1, b: "cycle", d: 4 + (i * 7) % 40, tr: [1] });
+        window.__dl.log.push({ t: now - i * 86400 + 5, g: "notify.familie", m: "notify.mobile_app_partnerin", r: i <= 2 ? "failed" : "ok", s: i <= 2 ? 0 : i % 4 === 0 ? 3 : 1, b: i === 6 ? "test" : "cycle", d: i <= 2 ? undefined : 9 + (i * 11) % 90, tr: [1, 2] });
+      }
+    }
+    window.__dlHistory = (service, member, hours) => {
+      const since = Date.now() / 1000 - hours * 3600;
+      const rows = window.__dl.log.filter((e) => e.g === service && (!member || e.m === member) && e.t >= since).sort((a, b) => b.t - a.t);
+      const events = rows.filter((e) => e.r === "failed" || e.s >= 2 || e.b === "test");
+      const known = rows.filter((e) => e.r !== "na");
+      const ok = known.filter((e) => e.r === "ok");
+      const dur = ok.filter((e) => e.s === 1 && e.d !== undefined).map((e) => e.d);
+      return { points: [...rows].reverse().map((e) => [e.t, e.m, e.r, e.s, e.b]), events: events.slice(0, 300), events_total: events.length, calls: rows.slice(0, 300), calls_total: rows.length,
+        summary: { total: known.length, ok: ok.length, failed: known.filter((e) => e.r === "failed").length, later: ok.filter((e) => e.s >= 2).length, stage1_mean: dur.length ? Math.round(dur.reduce((a, b) => a + b, 0) / dur.length) : null }, status: window.__dlStatus(service), hours };
+    };
     window.__healthchecks = params.get("hc") === "sample" ? sample : params.get("hc") === "one" ? [sample[0]] : params.get("hc") === "full" ? [...sample, ...extra] : [];
     window.__hcCalls = [];
   }
@@ -521,7 +558,7 @@
         last_changes: { "binary_sensor.haustuer": iso(5 * 86400e3), "binary_sensor.fenster_kueche": iso(2 * 3600e3) },
         notify_services: [...baseServices, ...window.__groups.own.map((g) => g.service), ...window.__groups.ha.map((g) => g.service)].sort(),
         // Empfängergruppen (1.100.0): eigene (mit Dienst) und die von Home Assistant (nur lesbar); `?groups=sample` füllt sie mit erfundenen Beispielen
-        recipient_groups: { own: JSON.parse(JSON.stringify(window.__groups.own)), ha: JSON.parse(JSON.stringify(window.__groups.ha)), max: 20, max_members: 20, name_max: 40 },
+        recipient_groups: { own: window.__groups.own.map((g) => ({ ...JSON.parse(JSON.stringify(g)), used: true, delivery: window.__dlStatus(g.service) })), ha: window.__groups.ha.map((g) => ({ ...JSON.parse(JSON.stringify(g)), delivery: window.__dlStatus(g.service) })), max: 20, max_members: 20, name_max: 40 },
         custom_sounds: JSON.parse(JSON.stringify(window.__customSounds)), custom_sound_limits: { max: 20, seconds: 30, bytes: 8 * 1024 * 1024, total: 12 * 1024 * 1024, ffmpeg: params.get("ffmpeg") !== "0" },
         sounds: [["siren", 4], ["beep", 3], ["klaxon", 3], ["hilo", 3], ["yelp", 3]].map(([id, seconds]) => ({ id, seconds, url: `/alarmageddon_sounds/${id}.wav` })),
         prealarms: [["chime", 2], ["warning", 2], ["pre_beep", 1], ["pre_pulse", 1], ["pre_rising", 1]].map(([id, seconds]) => ({ id, seconds, url: `/alarmageddon_sounds/${id}.wav` })),
@@ -763,6 +800,42 @@
       return window.__hcLogHistory(item, msg.hours);
     }
     // HealthCheck (1.65.0): Prüfungen wie der Server (settings.valid_healthcheck_url, valid_fail_suffix, Grenzen)
+    // Empfangsprüfung (1.102.0): wie der Server (websocket_api.py): Grenzen, Fehlercodes, ein Lauf im Hintergrund
+    if (/^alarmageddon\/(save_delivery|test_delivery|stop_delivery|delivery_history)$/.test(msg.type)) {
+      window.__dl.calls.push(JSON.parse(JSON.stringify(msg)));
+      const all = [...window.__groups.own, ...window.__groups.ha];
+      const group = all.find((g) => g.service === msg.service);
+      if (!group) throw err("unknown_group");
+      if (msg.type === "alarmageddon/save_delivery") {
+        const c = msg.config;
+        const sec = (f) => f.value * { minutes: 60, hours: 3600, days: 86400 }[f.unit];
+        if (sec(c.fail_after) < 60 || sec(c.fail_after) > 14 * 86400) throw err("invalid_delivery");
+        if (c.retry && c.retry.value > 0 && (sec(c.retry) < 60 || sec(c.retry) > 14 * 86400)) throw err("invalid_delivery");
+        window.__dl.cfg[msg.service] = JSON.parse(JSON.stringify(c));
+        if (!c.enabled) delete window.__dl.running[msg.service];
+        return { config: c, status: window.__dlStatus(msg.service) };
+      }
+      if (msg.type === "alarmageddon/stop_delivery") { delete window.__dl.running[msg.service]; return { ok: true }; }
+      if (msg.type === "alarmageddon/delivery_history") return window.__dlHistory(msg.service, msg.member, msg.hours);
+      if (msg.member && !group.members.includes(msg.member)) throw err("unknown_member");
+      if (!(window.__dl.cfg[msg.service] || DL_DEFAULT).enabled) throw err("off");
+      if (window.__dl.running[msg.service]) throw err("running");
+      window.__dl.running[msg.service] = true;
+      // Nach 1,5 s fertig: jedes Gerät mit Stufe 1 erreicht (ein Gerät mit "fail" im Namen fällt aus)
+      setTimeout(() => {
+        if (!window.__dl.running[msg.service]) return;
+        delete window.__dl.running[msg.service];
+        const store = window.__dl.members[msg.service] || (window.__dl.members[msg.service] = {});
+        const now = Date.now() / 1000;
+        for (const m of group.members.filter((x) => !msg.member || x === msg.member)) {
+          const bad = /fail/.test(m);
+          store[m] = bad ? { state: "failed", since: new Date().toISOString() } : { state: "ok", since: new Date().toISOString(), last_ok: new Date().toISOString(), stage: 1 };
+          window.__dl.log.push({ t: now, g: msg.service, m, r: bad ? "failed" : "ok", s: bad ? 0 : 1, b: "test", d: bad ? undefined : 6, tr: [1] });
+        }
+        window.__dl.last[msg.service] = new Date().toISOString();
+      }, window.__dlDelay ?? 1500);
+      return { status: window.__dlStatus(msg.service) };
+    }
     // Empfängergruppen (1.100.0): wie der Server (recipient_groups.py, websocket_api.py): Dienstname aus dem Namen, Kollisionen, Mitglieder
     if (/^alarmageddon\/(preview_group|add_group|update_group|remove_group)$/.test(msg.type)) {
       window.__calls.push(msg);

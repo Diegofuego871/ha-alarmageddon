@@ -12,9 +12,21 @@
 // Kopie, die die App bis zu 31 Tage zwischenspeichert; war sie älter, fehlten Symbole (leere Stelle statt Home-Assistant-Logo, Meldung des Nutzers 2026-11-29)
 const V = new URL(import.meta.url).search;
 const { chapter, dangerTitle, errText, esc, iconTitle, ic, matchQuery, searchField } = await import(`./common.js${V}`);
+const { DeliveryView } = await import(`./delivery.js${V}`);
 
 const TINT = "ag-tint ag-tint-groups on";
 const SERVER_ERRORS = ["name_taken", "name_required", "too_many", "invalid_member", "group_member", "unknown_member", "not_found"];
+// Empfangsprüfung (1.102.0): Standard wie der Server (const.py DELIVERY_DEFAULT); die Einheiten und Grenzen prüft der Server
+const DL_DEFAULT = { enabled: false, rhythm: "monthly", weekday: 6, time: "10:00", stages: [1, 2, 3], fail_after: { value: 3, unit: "hours" }, retry: null };
+const DL_RHYTHMS = ["weekly", "monthly", "quarterly", "halfyear", "yearly"];
+const DL_UNITS = { minutes: 60, hours: 3600, days: 86400 };
+const DL_ERRORS = ["off", "running", "unknown_group", "unknown_member", "invalid_delivery"];
+const dlClone = (cfg) => ({ ...DL_DEFAULT, ...(cfg || {}), stages: [...(cfg?.stages || DL_DEFAULT.stages)], fail_after: { ...(cfg?.fail_after || DL_DEFAULT.fail_after) }, retry: cfg?.retry ? { ...cfg.retry } : null });
+// Sekunden einer Angabe (Zahl und Einheit); NaN bei einer ungültigen Zahl
+const dlSeconds = (f) => (Number.isInteger(f?.value) && DL_UNITS[f.unit] ? f.value * DL_UNITS[f.unit] : NaN);
+// Grenzen wie der Server: Frist 1 Minute bis 14 Tage; Wiederholung 0 (nie) oder 1 Minute bis 14 Tage
+const dlFailOk = (f) => dlSeconds(f) >= 60 && dlSeconds(f) <= 14 * 86400;
+const dlRetryOk = (f) => f === null || (Number.isInteger(f?.value) && f.value >= 0 && (f.value === 0 || (dlSeconds(f) >= 60 && dlSeconds(f) <= 14 * 86400)));
 export const short = (service) => String(service || "").replace(/^notify\./, "");
 
 export class GroupsUi {
@@ -26,6 +38,8 @@ export class GroupsUi {
     this.edit = null; // Formular: { id, name, members, current, service, error }
     this._sending = new Set();
     this._seq = 0;
+    this.showUnused = false; // Gruppen von Home Assistant, die nirgends Empfänger sind (1.102.0, Wunsch des Nutzers 2026-11-29): Standard ausgeblendet
+    this.view = new DeliveryView(host); // Fenster mit Verlauf, Bestätigungszeit und Geräten
   }
 
   _t(key, vars) {
@@ -42,7 +56,7 @@ export class GroupsUi {
     const d = this.data;
     return [
       ...d.own.map((g) => ({ ...g, ha: false })),
-      ...d.ha.map((g) => ({ ...g, id: "", ha: true, registered: true })),
+      ...d.ha.filter((g) => this.showUnused || g.used).map((g) => ({ ...g, id: "", ha: true, registered: true })),
     ];
   }
 
@@ -112,8 +126,14 @@ export class GroupsUi {
         : g.registered === false
           ? `<span class="ag-grp-badge warn" title="${esc(t("groupInactiveTip"))}">${ic("alert", 13)}${esc(t("groupInactive"))}</span>`
           : "";
-      const acts = g.ha ? "" : `<div class="ag-wf-btns ag-codebtns">${btn("edit", "pencil", `${t("groupEdit")}: ${g.name}`, g.id)}${btn("del", "trash", `${t("remove")}: ${g.name}`, g.id)}</div>`;
-      return `<tr data-group="${esc(g.id || `ha:${g.name}`)}" class="${g.ha ? "ag-grp-ha" : ""}"><td class="ag-codename ag-grp-name"><b>${esc(g.name)}</b>${badge}<div class="ag-grp-svc">${esc(g.service)}</div>
+      const dl = g.delivery;
+      const on = Boolean(dl?.config?.enabled);
+      const running = Boolean(dl?.running);
+      const play = `<button class="ag-iconbtn ${running ? "ag-running" : ""}" data-grp="dl-test" data-service="${esc(g.service)}" ${on ? "" : "disabled"} title="${esc(on ? t(running ? "dlStop" : "dlTest") : t("dlTestOff"))}" aria-label="${esc(`${t(running ? "dlStop" : "dlTest")}: ${g.name}`)}">${ic(running ? "stop" : "play", 18)}</button>`;
+      const hist = `<button class="ag-iconbtn" data-grp="dl-open" data-service="${esc(g.service)}" ${on || dl?.last_run ? "" : "disabled"} title="${esc(t("dlHistory"))}" aria-label="${esc(`${t("dlHistory")}: ${g.name}`)}">${ic("chartBox", 18)}</button>`;
+      const edit = g.ha ? `<button class="ag-iconbtn" data-grp="edit" data-service="${esc(g.service)}" title="${esc(`${t("groupEdit")}: ${g.name}`)}" aria-label="${esc(`${t("groupEdit")}: ${g.name}`)}">${ic("pencil", 18)}</button>` : btn("edit", "pencil", `${t("groupEdit")}: ${g.name}`, g.id);
+      const acts = `<div class="ag-wf-btns ag-codebtns">${dl ? play + hist : ""}${edit}${g.ha ? "" : btn("del", "trash", `${t("remove")}: ${g.name}`, g.id)}</div>`;
+      return `<tr data-group="${esc(g.id || `ha:${g.name}`)}" class="${g.ha ? "ag-grp-ha" : ""}"><td class="ag-codename ag-grp-name"><b>${esc(g.name)}</b>${badge}<div class="ag-grp-svc">${esc(g.service)}</div>${this._statusHtml(g)}
         <div class="ag-grp-under">${this._pills(g.members)}</div></td><td class="ag-grp-memcol">${this._pills(g.members)}</td><td class="ag-acts">${acts}</td></tr>`;
     }).join("");
     const th = (k, label) => {
@@ -130,11 +150,30 @@ export class GroupsUi {
     return chip("all", "", this._t("groupFilterAll")) + chip("own", "shield", this._t("groupFilterOwn")) + (n.ha ? chip("ha", "homeAssistant", this._t("groupFilterHa")) : "");
   }
 
+  // Status der Empfangsprüfung unter dem Namen: aus, oder die Zahl der Geräte je Zustand (nur was es gibt)
+  _statusHtml(g) {
+    const dl = g.delivery;
+    const t = (k, v) => this._t(k, v);
+    if (!dl) return "";
+    if (!dl.config?.enabled) return `<div class="ag-dl-line off">${ic("signal", 14)}<span>${esc(t("dlOffLine"))}</span></div>`;
+    const c = dl.counts || {};
+    const parts = [["ok", c.ok], ["failed", c.failed], ["pending", c.pending], ["na", c.na]].filter(([, n]) => n > 0).map(([k, n]) => `<span class="ag-dl-pill ${k}" title="${esc(t(`dlCount_${k}`, { n }))}"><i></i>${esc(t(`dlCount_${k}`, { n }))}</span>`);
+    const next = dl.next_run ? `<span class="ag-t2 ag-small">${esc(t("dlNext", { when: new Date(dl.next_run).toLocaleString(this.host._lang || "en", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) }))}</span>` : "";
+    return `<div class="ag-dl-line">${parts.join("") || `<span class="ag-t2 ag-small">${esc(t("dlNoResult"))}</span>`}${next}</div>`;
+  }
+
+  // Gruppen von Home Assistant, die nirgends Empfänger sind, sind ausgeblendet; das Kontrollkästchen zeigt sie (eigene Gruppen immer)
+  _unusedHtml() {
+    const hidden = this.data.ha.filter((g) => !g.used).length;
+    if (!this.data.ha.length) return "";
+    return `<label class="ag-dl-unused"><input type="checkbox" data-grp="unused" ${this.showUnused ? "checked" : ""}><span>${esc(this._t("dlShowUnused"))}${hidden ? ` (${hidden})` : ""}</span></label>`;
+  }
+
   listHtml() {
     const t = (k, v) => this._t(k, v);
     const rows = this.rows();
     const add = (cls) => `<button class="ag-btn ${cls}" data-grp="add" ${this.data.own.length >= this.data.max ? "disabled" : ""}>${ic("plus", 18)}${esc(t("groupAdd"))}</button>`;
-    const tools = rows.length ? `<div class="ag-tools ag-pop-tools">${searchField("data-grp", "search", this.q, t("groupFilter"), t("clearSearch"))}${this._chips()}</div>` : "";
+    const tools = rows.length || this.data.ha.length ? `<div class="ag-tools ag-pop-tools">${searchField("data-grp", "search", this.q, t("groupFilter"), t("clearSearch"))}${this._chips()}${this._unusedHtml()}</div>` : "";
     const body = rows.length ? `<div class="ag-grpbody">${this._table()}</div>` : `<div class="ag-card ag-rtempty"><span class="ag-t2">${esc(t("groupsEmpty"))}</span>${add("primary")}</div>`;
     // Hinweis (1.101.0, Wunsch des Nutzers 2026-11-29): nur wenn es Gruppen von Home Assistant gibt, unter der Liste
     const tip = this.data.ha.length ? `<p class="ag-t2 ag-small ag-grp-tip">${ic("info", 14)} <span>${esc(t("groupsTip"))}</span></p>` : "";
@@ -175,6 +214,7 @@ export class GroupsUi {
   async _changed() {
     await this.host._fetch();
     this.refresh();
+    this.view.render();
     this.host._renderView(true);
   }
 
@@ -214,14 +254,75 @@ export class GroupsUi {
 
   _canSave() {
     const e = this.edit;
-    return Boolean(e) && (e.id ? true : Boolean(e.name.trim()) && Boolean(e.service) && !e.error);
+    if (!e) return false;
+    if (!dlFailOk(e.dl.fail_after) || !dlRetryOk(e.dl.retry) || !e.dl.stages.length) return false;
+    return e.ha || e.id ? true : Boolean(e.name.trim()) && Boolean(e.service) && !e.error;
   }
 
-  openForm(id = "") {
-    const g = id ? this.data.own.find((x) => x.id === id) : null;
-    if (id && !g) return;
-    this.edit = { id, name: g?.name || "", members: [...(g?.members || [])], current: new Set(g?.members || []), service: g?.service || "", error: "" };
+  // ----- Formular: Empfangsprüfung -----
+
+  _dlChanged() {
+    const e = this.edit;
+    return JSON.stringify(e.dl) !== JSON.stringify(e.dlStart);
+  }
+
+  _numField(which, value, unit, ariaKey, extra = "") {
+    return `<span class="ag-num ${extra}"><input type="number" min="0" step="1" inputmode="numeric" data-grp="dl-num" data-which="${which}" value="${esc(value === null || value === undefined ? "" : value)}" aria-label="${esc(this._t(ariaKey))}" ${which === "retry" ? `placeholder="${esc(this._t("dlAuto"))}"` : ""}>
+      <select class="ag-input ag-unit" data-grp="dl-unit" data-which="${which}" aria-label="${esc(`${this._t(ariaKey)}: ${this._t("hcUnit")}`)}">${Object.keys(DL_UNITS).map((u) => `<option value="${u}" ${u === unit ? "selected" : ""}>${esc(this._t(`dlUnit_${u}`))}</option>`).join("")}</select></span>`;
+  }
+
+  // Die Einstellungen der Prüfung: Schalter, Rhythmus (Wochentag, Uhrzeit), Stufen, Frist, Wiederholung. Kurz gehalten: die Erklärung steht im Handbuch.
+  _dlHtml() {
+    const e = this.edit;
+    const c = e.dl;
     const t = (k, v) => this._t(k, v);
+    const locale = this.host._lang || "en";
+    const days = [0, 1, 2, 3, 4, 5, 6].map((i) => `<option value="${i}" ${c.weekday === i ? "selected" : ""}>${esc(new Date(2024, 0, 1 + i).toLocaleDateString(locale, { weekday: "long" }))}</option>`).join("");
+    const rhythms = DL_RHYTHMS.map((r) => `<option value="${r}" ${c.rhythm === r ? "selected" : ""}>${esc(t(`dlRhythm_${r}`))}</option>`).join("");
+    const stage = (n, icon) => `<div class="ag-setrow ag-rowsub"><button type="button" class="ag-toggle ${c.stages.includes(n) ? "on" : ""}" data-grp="dl-stage" data-stage="${n}" role="switch" aria-checked="${c.stages.includes(n)}" aria-label="${esc(t(`dlStage${n}`))}"></button>
+      <div class="ag-settx"><b>${ic(icon, 16)} ${esc(t(`dlStage${n}`))}</b><small>${esc(t(`dlStage${n}Tip`))}</small></div></div>`;
+    const failBad = !dlFailOk(c.fail_after);
+    const retry = c.retry;
+    const fields = `<div class="ag-dl-fields" ${c.enabled ? "" : "hidden"}>
+      <div class="ag-dl-grid"><label><span>${esc(t("dlRhythm"))}</span><select class="ag-input" data-grp="dl-rhythm">${rhythms}</select></label>
+        <label><span>${esc(t("dlWeekday"))}</span><select class="ag-input" data-grp="dl-weekday">${days}</select></label>
+        <label><span>${esc(t("dlTime"))}</span><input class="ag-input" type="time" data-grp="dl-time" value="${esc(c.time)}"></label></div>
+      <div class="ag-dl-stages">${stage(1, "eyeOff")}${stage(2, "eye")}${stage(3, "bell")}</div>
+      <div class="ag-dl-grid two"><label class="ag-dl-num ${failBad ? "bad" : ""}"><span>${esc(t("dlFailAfter"))}</span>${this._numField("fail", c.fail_after.value, c.fail_after.unit, "dlFailAfter", failBad ? "bad" : "")}</label>
+        <label class="ag-dl-num ${dlRetryOk(retry) ? "" : "bad"}"><span>${esc(t("dlRetry"))}</span>${this._numField("retry", retry ? retry.value : null, e.retryUnit || (retry ? retry.unit : "minutes"), "dlRetry", dlRetryOk(retry) ? "" : "bad")}</label></div>
+      <small class="ag-t2 ag-dl-hint">${esc(t("dlRetryHint"))}</small></div>`;
+    const on = `<div class="ag-setrow"><button type="button" class="ag-toggle ${c.enabled ? "on" : ""}" data-grp="dl-enabled" role="switch" aria-checked="${c.enabled}" aria-label="${esc(t("dlSwitch"))}"></button>
+      <div class="ag-settx"><b>${esc(t("dlSwitch"))}</b></div></div>`;
+    return `<div class="ag-card ag-setlist ag-dl-form">${on}${fields}</div>`;
+  }
+
+  _redrawDl() {
+    const box = this._formDlg().querySelector(".ag-dl-box");
+    if (box) box.innerHTML = this._dlHtml();
+    const save = this._formDlg().querySelector('[data-grp="save"]');
+    if (save) save.disabled = !this._canSave();
+  }
+
+  // `haService`: eine Gruppe von Home Assistant (nur die Prüfung lässt sich einstellen, Name und Mitglieder bleiben dort)
+  openForm(id = "", haService = "") {
+    const ha = haService ? this.data.ha.find((x) => x.service === haService) : null;
+    const g = id ? this.data.own.find((x) => x.id === id) : ha || null;
+    if ((id || haService) && !g) return;
+    const dl = dlClone(g?.delivery?.config);
+    this.edit = { id, ha: Boolean(ha), name: g?.name || "", members: [...(g?.members || [])], current: new Set(g?.members || []), service: g?.service || "", error: "", dl, dlStart: dlClone(dl) };
+    const t = (k, v) => this._t(k, v);
+    const dlChapter = `<div class="ag-dl-box">${this._dlHtml()}</div>`;
+    if (ha) {
+      const dlg = this._formDlg();
+      dlg.classList.remove("ag-wide");
+      dlg.innerHTML = `<div class="ag-dlg-body ag-codeform">${iconTitle("peopleGroup", TINT, t("groupEdit"))}
+        <div class="ag-t2 ag-small">${esc(g.name)} · ${esc(g.service)} · ${esc(t("groupHaTip"))}</div>
+        ${chapter(t("dlTitle"), dlChapter)}
+        <div class="ag-dlg-err" aria-live="polite"></div>
+        <div class="ag-dlg-btns"><button type="button" class="ag-btn" data-grp="form-close">${esc(t("cancel"))}</button><button class="ag-btn primary" data-grp="save" ${this._canSave() ? "" : "disabled"}>${ic("check", 18)}${esc(t("save"))}</button></div></div>`;
+      dlg.showModal();
+      return;
+    }
     const name = g
       ? `<input class="ag-input" data-grp="name" data-key="name" value="${esc(g.name)}" disabled aria-label="${esc(t("groupName"))}"><small class="ag-chap-h ag-grp-lock">${esc(t("groupNameLocked", { service: g.service }))}</small>`
       : `<input class="ag-input" data-grp="name" data-key="name" maxlength="${this.data.name_max}" autocomplete="off" aria-label="${esc(t("groupName"))}"><div class="ag-grp-pre" aria-live="polite"></div>`;
@@ -230,6 +331,7 @@ export class GroupsUi {
     dlg.innerHTML = `<div class="ag-dlg-body ag-codeform">${iconTitle("peopleGroup", TINT, t(g ? "groupEdit" : "groupAdd"))}
       ${chapter(t("groupName"), name)}
       ${chapter(t("groupMembers"), `<div class="ag-grp-members">${this._membersHtml()}</div>`, t("groupMembersHint"))}
+      ${chapter(t("dlTitle"), dlChapter)}
       <div class="ag-dlg-err" aria-live="polite"></div>
       <div class="ag-dlg-btns"><button type="button" class="ag-btn" data-grp="form-close">${esc(t("cancel"))}</button><button class="ag-btn primary" data-grp="save" ${this._canSave() ? "" : "disabled"}>${ic("check", 18)}${esc(t("save"))}</button></div></div>`;
     dlg.showModal();
@@ -291,7 +393,37 @@ export class GroupsUi {
   }
 
   _errText(err) {
+    if (DL_ERRORS.includes(err?.code)) return this._t(`dlErr_${err.code}`);
     return SERVER_ERRORS.includes(err?.code) ? this._t(`groupErr_${err.code}`) : this._t("errGeneric", { message: errText(err) });
+  }
+
+  // Testknopf einer Gruppe: startet die Prüfung (alle Geräte, im Hintergrund) oder bricht die laufende ab. Der Stand folgt, solange etwas läuft.
+  async _dlTest(el) {
+    const service = el.dataset.service;
+    const g = [...this.data.own, ...this.data.ha].find((x) => x.service === service);
+    const running = Boolean(g?.delivery?.running);
+    await this._sendOnce(`dl:${service}`, el, async () => {
+      try {
+        await this.host._hass.callWS(running ? { type: "alarmageddon/stop_delivery", service } : { type: "alarmageddon/test_delivery", service });
+      } catch (err) {
+        this.host._toast?.(this._errText(err));
+      }
+      await this._changed();
+      this._followRun();
+    });
+  }
+
+  // Solange eine Prüfung läuft, den Stand alle 3 Sekunden holen (Fenster der Liste oder des Verlaufs offen), danach einmal zum Schluss
+  _followRun() {
+    clearTimeout(this._follow);
+    const running = [...this.data.own, ...this.data.ha].some((g) => g.delivery?.running);
+    const open = this._dlg()?.open || this.view.dlg?.open;
+    if (!running || !open) return;
+    this._follow = setTimeout(async () => {
+      await this._changed();
+      this.view.refresh();
+      this._followRun();
+    }, 3000);
   }
 
   async save() {
@@ -300,10 +432,16 @@ export class GroupsUi {
     const dlg = this._formDlg();
     await this._sendOnce("save", dlg.querySelector('[data-grp="save"]'), async () => {
       try {
-        const msg = e.id
-          ? { type: "alarmageddon/update_group", group_id: e.id, members: e.members }
-          : { type: "alarmageddon/add_group", name: e.name.trim(), members: e.members };
-        await this.host._hass.callWS(msg);
+        let service = e.service;
+        if (!e.ha) {
+          const msg = e.id
+            ? { type: "alarmageddon/update_group", group_id: e.id, members: e.members }
+            : { type: "alarmageddon/add_group", name: e.name.trim(), members: e.members };
+          const res = await this.host._hass.callWS(msg);
+          service = res?.service || service;
+        }
+        // Die Prüfung: nur senden, was sich geändert hat (oder bei einer neuen Gruppe eingeschaltet ist)
+        if (service && (this._dlChanged() || (!e.id && !e.ha && e.dl.enabled))) await this.host._hass.callWS({ type: "alarmageddon/save_delivery", service, config: e.dl });
       } catch (err) {
         this._formError(this._errText(err));
         return;
@@ -363,9 +501,21 @@ export class GroupsUi {
       input.focus();
       return true;
     }
-    if (act === "open") this.open();
+    if (act === "dl-search") return true;
+    if (act?.startsWith("dl-") && act !== "dl-test" && act !== "dl-open" && act !== "dl-enabled" && act !== "dl-stage") return this.view.onClick(el);
+    if (act === "dl-test") this._dlTest(el);
+    else if (act === "dl-open") this.view.open(el.dataset.service);
+    else if (act === "dl-enabled") {
+      this.edit.dl.enabled = !this.edit.dl.enabled;
+      this._redrawDl();
+    } else if (act === "dl-stage") {
+      const n = Number(el.dataset.stage);
+      const on = this.edit.dl.stages.includes(n);
+      if (!(on && this.edit.dl.stages.length === 1)) this.edit.dl.stages = (on ? this.edit.dl.stages.filter((x) => x !== n) : [...this.edit.dl.stages, n]).sort();
+      this._redrawDl();
+    } else if (act === "open") this.open();
     else if (act === "add") this.openForm();
-    else if (act === "edit") this.openForm(el.dataset.id);
+    else if (act === "edit") this.openForm(el.dataset.id, el.dataset.service || "");
     else if (act === "del") this.openRemove(el.dataset.id);
     else if (act === "list-close") this._dlg().close();
     else if (act === "form-close") {
@@ -387,6 +537,15 @@ export class GroupsUi {
   }
 
   onInput(el) {
+    if (el.dataset.grp?.startsWith("dl-") && this.view.onInput(el)) return true;
+    if (el.dataset.grp === "dl-num" && this.edit) {
+      this._setNum(el);
+      return true;
+    }
+    if (el.dataset.grp === "dl-time" && this.edit) {
+      if (/^([01]\d|2[0-3]):[0-5]\d$/.test(el.value)) this.edit.dl.time = el.value;
+      return true;
+    }
     if (el.dataset.grp === "search") {
       this.q = el.value;
       el.closest(".list-search")?.querySelector(".ag-clear")?.toggleAttribute("hidden", !el.value); // der X-Knopf erscheint mit der Eingabe (Grundregel)
@@ -400,7 +559,40 @@ export class GroupsUi {
     return false;
   }
 
+  // Zahl und Einheit von Frist und Wiederholung: eine ungültige Zahl färbt das Feld rot und sperrt "Speichern" (der Server prüft dieselben Grenzen)
+  _setNum(el) {
+    const e = this.edit;
+    const which = el.dataset.which;
+    const raw = el.value.trim();
+    const unit = which === "fail" ? e.dl.fail_after.unit : e.retryUnit || e.dl.retry?.unit || "minutes";
+    const value = raw === "" ? null : /^\d+$/.test(raw) ? Number(raw) : NaN;
+    if (which === "fail") e.dl.fail_after = { value: Number.isNaN(value) || value === null ? NaN : value, unit };
+    else e.dl.retry = value === null ? null : { value: Number.isNaN(value) ? NaN : value, unit };
+    const okay = which === "fail" ? dlFailOk(e.dl.fail_after) : dlRetryOk(e.dl.retry);
+    el.closest(".ag-num")?.classList.toggle("bad", !okay);
+    const save = this._formDlg().querySelector('[data-grp="save"]');
+    if (save) save.disabled = !this._canSave();
+  }
+
   onChange(el) {
+    if (el.dataset.grp?.startsWith("dl-") && this.view.onChange(el)) return true;
+    if (el.dataset.grp === "unused") {
+      this.showUnused = el.checked;
+      this.refresh();
+      return true;
+    }
+    if (this.edit && ["dl-rhythm", "dl-weekday", "dl-unit"].includes(el.dataset.grp)) {
+      const e = this.edit;
+      if (el.dataset.grp === "dl-rhythm") e.dl.rhythm = el.value;
+      else if (el.dataset.grp === "dl-weekday") e.dl.weekday = Number(el.value);
+      else if (el.dataset.which === "fail") e.dl.fail_after = { ...e.dl.fail_after, unit: el.value };
+      else {
+        e.retryUnit = el.value; // ohne Zahl bleibt die Wiederholung "automatisch" (nie stillschweigend 0 = nie)
+        if (e.dl.retry) e.dl.retry = { ...e.dl.retry, unit: el.value };
+      }
+      this._redrawDl();
+      return true;
+    }
     if (el.dataset.grp !== "member-add") return false;
     if (el.value && this.edit) {
       this._addMember(el.value);

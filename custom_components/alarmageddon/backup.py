@@ -39,6 +39,7 @@ from .monitor import check_monitors
 from .routines import check_routines, migrate_options
 from .schemas import SYSTEM_OPTIONS_SCHEMA
 from .selftest import async_note, async_resolve
+from .delivery_schedule import valid_delivery_map
 from .recipient_groups import valid_recipient_groups
 from .settings import async_get_settings, fold_bypass, sensor_type, stored_presets, valid_healthchecks, valid_notify, valid_presets, with_reachable
 from .systems import async_create_system, new_system_name
@@ -67,7 +68,7 @@ async def async_export(hass: HomeAssistant, integration_version: str | None) -> 
         "created": dt_util.utcnow().isoformat(),
         # Eigene Töne (1.39.0): die Schritte verweisen nur auf die Kennung, die Datei steckt hier (Base64), damit ein Wiederherstellen nichts vermisst
         # HealthCheck (1.65.0): die Lebenszeichen mit ihren URLs gehören ins Backup (Entscheid des Nutzers 2026-11-18)
-        "settings": {"presets": settings.presets, "presets_reachable": True, "notify": settings.notify, "names_with_device": settings.names_with_device, "healthchecks": settings.healthchecks, "recipient_groups": settings.recipient_groups,
+        "settings": {"presets": settings.presets, "presets_reachable": True, "notify": settings.notify, "names_with_device": settings.names_with_device, "healthchecks": settings.healthchecks, "recipient_groups": settings.recipient_groups, "delivery": settings.delivery,
                      "custom_sounds": await registry.async_export() if (registry := hass.data.get(DATA_CUSTOM_SOUNDS)) is not None else []},
         "systems": systems,
     }
@@ -117,6 +118,7 @@ def validate(data: Any, hass: HomeAssistant) -> dict[str, Any]:
         "healthchecks": valid_healthchecks(settings["healthchecks"]) if isinstance(settings.get("healthchecks"), list) else None,
         # Empfängergruppen (1.100.0); ältere Backups kennen sie nicht, dann bleiben die Gruppen, wie sie sind
         "recipient_groups": valid_recipient_groups(settings["recipient_groups"]) if isinstance(settings.get("recipient_groups"), list) else None,
+        "delivery": valid_delivery_map(settings["delivery"]) if isinstance(settings.get("delivery"), dict) else None,
     }
 
 
@@ -142,7 +144,7 @@ def plan(hass: HomeAssistant, backup: dict[str, Any]) -> dict[str, Any]:
         for i, s in enumerate(backup["systems"])
     ]
     targets = [{"entry_id": e.entry_id, "title": e.title} for e in entries]
-    return {"systems": found, "missing": missing, "settings": any(backup.get(k) is not None for k in ("presets", "notify", "names_with_device", "healthchecks", "recipient_groups")), "items": items, "targets": targets, "sounds": len(backup.get("custom_sounds") or [])}
+    return {"systems": found, "missing": missing, "settings": any(backup.get(k) is not None for k in ("presets", "notify", "names_with_device", "healthchecks", "recipient_groups", "delivery")), "items": items, "targets": targets, "sounds": len(backup.get("custom_sounds") or [])}
 
 
 def _resolve(hass: HomeAssistant, backup: dict[str, Any], mapping: list[dict[str, Any]] | None) -> list[tuple[dict[str, Any], ConfigEntry | str]]:
@@ -218,6 +220,8 @@ async def async_restore(hass: HomeAssistant, backup: dict[str, Any], mapping: li
         await settings.async_set_recipient_groups(backup["recipient_groups"])
         if (groups := hass.data.get(DATA_RECIPIENT_GROUPS)) is not None:
             groups.async_sync()
+    if restore_settings and backup.get("delivery") is not None:
+        await settings.async_set_delivery(backup["delivery"])
     # Voreinstellungen zuerst und ohne Benachrichtigung: die Anlagen, deren Optionen sich gleich ändern, laden darüber neu
     # und sehen schon die neuen Voreinstellungen; die übrigen werden am Ende benachrichtigt. Jede Anlage lädt genau einmal.
     presets_changed = restore_settings and backup["presets"] is not None and await settings.async_store_presets(backup["presets"])

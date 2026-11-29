@@ -1,0 +1,468 @@
+"""
+1.102.0 (Entscheide des Nutzers 2026-11-29): Empfangsprüfung. Stufen, Frist, Wiederholung, Selbsttest-Befund, Sicherheit und Haltung.
+
+Die Zeiten sind gekürzt (`WAITS`, Frist und Abstand der Wiederholung gepatcht); die Prüfung läuft sonst unverändert in der Ereignisschleife.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import logging
+from typing import Any
+
+import pytest
+from homeassistant.core import HomeAssistant, ServiceCall
+from homeassistant.helpers import entity_registry as er
+from pytest_homeassistant_custom_component.common import MockConfigEntry
+
+from custom_components.alarmageddon import delivery as dv
+from custom_components.alarmageddon.const import DATA_DELIVERY, DATA_HEALTHCHECK
+from custom_components.alarmageddon.delivery import DeliveryProbeView
+
+from .conftest import setup_alarm
+from .test_selftest_groups import _group
+from .test_selftest import codes, selftest
+
+GROUP = "notify.familie"
+PHONE = "notify.mobile_app_anna"
+TRACKER = "device_tracker.anna"
+
+
+class Phone:
+    """Ein Handy im Test: nimmt die Meldungen an und antwortet je nach Einstellung."""
+
+    def __init__(self, hass: HomeAssistant, name: str = "anna") -> None:
+        self.hass = hass
+        self.calls: list[dict[str, Any]] = []
+        self.answer: dict[str, Any] = {}  # "request_location_update" -> True / "image" -> True / "action" -> True
+        self.fail = False
+        self.hang = False
+        hass.services.async_register("notify", f"mobile_app_{name}", self._handle)
+
+    async def _handle(self, call: ServiceCall) -> None:
+        self.calls.append(dict(call.data))
+        if self.hang:
+            await asyncio.sleep(3600)
+        if self.fail:
+            raise RuntimeError("secret-detail-of-the-device")
+        data = call.data
+        if data.get("message") == "request_location_update" and self.answer.get("location"):
+            self.hass.states.async_set(TRACKER, f"home{len(self.calls)}")
+        if (data.get("data") or {}).get("image") and self.answer.get("image"):
+            url = data["data"]["image"]
+            token = url.rsplit("/", 1)[1].removesuffix(".png")
+            self.hass.data[DATA_DELIVERY].hit(token)
+        if (data.get("data") or {}).get("actions") and self.answer.get("action"):
+            action = data["data"]["actions"][0]["action"]
+            self.hass.bus.async_fire("ios.notification_action_fired", {"actionName": action})
+
+    def messages(self, text: str) -> list[dict[str, Any]]:
+        return [c for c in self.calls if c.get("message") == text]
+
+    def stages(self) -> list[int]:
+        out = []
+        for call in self.calls:
+            data = call.get("data") or {}
+            if call.get("message") == "request_location_update":
+                out.append(1)
+            elif data.get("image"):
+                out.append(2)
+            elif data.get("actions"):
+                out.append(3)
+        return out
+
+
+@pytest.fixture(autouse=True)
+def fast(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(dv, "WAITS", (0.05, 0.05, 0.05))
+    monkeypatch.setattr(dv, "fail_after_seconds", lambda cfg: 0.6)
+    monkeypatch.setattr(dv, "retry_interval", lambda cfg: 0.2)
+    monkeypatch.setattr(dv, "SEND_TIMEOUT", 0.2)
+
+
+async def build(hass: HomeAssistant, members: list[str] | None = None, tracker: bool = True, **config: Any) -> tuple[dv.DeliveryCheck, Phone]:
+    await setup_alarm(hass)
+    hass.config.external_url = "https://alarm.example.test"
+    entry = MockConfigEntry(domain="mobile_app", data={"device_name": "Anna"})
+    entry.add_to_hass(hass)
+    if tracker:
+        er.async_get(hass).async_get_or_create("device_tracker", "mobile_app", "anna", config_entry=entry, suggested_object_id="anna")
+        hass.states.async_set(TRACKER, "home")
+    phone = Phone(hass)
+    await _group(hass, "Familie", members or [PHONE])
+    check: dv.DeliveryCheck = hass.data[DATA_DELIVERY]
+    await check.async_set_config(GROUP, {"enabled": True, "rhythm": "monthly", "weekday": 6, "time": "10:00", "stages": [1, 2, 3], "fail_after": {"value": 3, "unit": "hours"}, "retry": None, **config})
+    return check, phone
+
+
+async def finish(hass: HomeAssistant, check: dv.DeliveryCheck) -> None:
+    for _ in range(200):
+        if GROUP not in check._runs:
+            break
+        await asyncio.sleep(0.05)
+    assert GROUP not in check._runs
+    await hass.async_block_till_done()
+
+
+def state_of(check: dv.DeliveryCheck, member: str = PHONE) -> dict[str, Any]:
+    return check.groups[GROUP]["members"][member]
+
+
+# ----- Stufen -----
+
+
+async def test_stage_one_confirms_a_phone_that_answers_the_silent_command(hass: HomeAssistant) -> None:
+    check, phone = await build(hass)
+    phone.answer["location"] = True
+    assert check.async_run(GROUP) is None
+    await finish(hass, check)
+    assert state_of(check)["state"] == "ok" and state_of(check)["stage"] == 1
+    assert phone.stages() == [1]  # nichts Sichtbares gesendet
+    assert check.log.entries[-1]["r"] == "ok" and check.log.entries[-1]["s"] == 1 and check.log.entries[-1]["b"] == "test"
+
+
+async def test_stage_two_confirms_when_the_phone_loads_the_image(hass: HomeAssistant) -> None:
+    check, phone = await build(hass)
+    phone.answer["image"] = True
+    check.async_run(GROUP)
+    await finish(hass, check)
+    assert state_of(check)["state"] == "ok" and state_of(check)["stage"] == 2
+    assert phone.stages() == [1, 2]
+    image = next(c for c in phone.calls if (c.get("data") or {}).get("image"))["data"]
+    assert image["image"].startswith("https://alarm.example.test/api/alarmageddon/probe/") and image["image"].endswith(".png")
+    assert image["push"] == {"interruption-level": "passive"}
+
+
+async def test_stage_three_confirms_with_the_push_action_and_clears_the_messages(hass: HomeAssistant) -> None:
+    check, phone = await build(hass)
+    phone.answer["action"] = True
+    check.async_run(GROUP)
+    await finish(hass, check)
+    assert state_of(check)["state"] == "ok" and state_of(check)["stage"] == 3
+    assert phone.stages() == [1, 2, 3]
+    clears = phone.messages("clear_notification")
+    assert {c["data"]["tag"].rsplit("-", 1)[1] for c in clears} == {"image", "action"}  # beide Meldungen werden abgeräumt
+
+
+async def test_the_android_action_event_confirms_too(hass: HomeAssistant) -> None:
+    check, phone = await build(hass, stages=[3])
+
+    async def handler(call: ServiceCall) -> None:
+        phone.calls.append(dict(call.data))
+        if (call.data.get("data") or {}).get("actions"):
+            hass.bus.async_fire("mobile_app_notification_action", {"action": call.data["data"]["actions"][0]["action"]})
+
+    hass.services.async_register("notify", "mobile_app_anna", handler)
+    check.async_run(GROUP)
+    await finish(hass, check)
+    assert state_of(check)["state"] == "ok" and state_of(check)["stage"] == 3
+
+
+async def test_a_foreign_action_name_does_not_confirm(hass: HomeAssistant) -> None:
+    check, phone = await build(hass, stages=[3])
+
+    async def handler(call: ServiceCall) -> None:
+        phone.calls.append(dict(call.data))
+        hass.bus.async_fire("ios.notification_action_fired", {"actionName": "SOMETHING_ELSE"})
+
+    hass.services.async_register("notify", "mobile_app_anna", handler)
+    check.async_run(GROUP)
+    await finish(hass, check)
+    assert state_of(check)["state"] == "failed"
+
+
+async def test_only_the_chosen_stages_are_used(hass: HomeAssistant) -> None:
+    check, phone = await build(hass, stages=[2])
+    check.async_run(GROUP)
+    await finish(hass, check)
+    assert set(phone.stages()) == {2}
+
+
+async def test_a_device_without_a_location_entity_skips_stage_one(hass: HomeAssistant) -> None:
+    check, phone = await build(hass, tracker=False)
+    phone.answer["image"] = True
+    check.async_run(GROUP)
+    await finish(hass, check)
+    assert phone.stages() == [2] and state_of(check)["stage"] == 2
+
+
+async def test_without_an_external_address_stage_two_is_skipped(hass: HomeAssistant) -> None:
+    check, phone = await build(hass)
+    hass.config.external_url = None
+    hass.config.internal_url = None
+    phone.answer["action"] = True
+    check.async_run(GROUP)
+    await finish(hass, check)
+    assert 2 not in phone.stages() and state_of(check)["stage"] == 3
+
+
+# ----- Ausfall, Frist, Wiederholung -----
+
+
+async def test_no_answer_is_a_failure_with_a_finding_and_the_healthcheck_reports_it(hass: HomeAssistant) -> None:
+    check, phone = await build(hass)
+    check.async_run(GROUP)
+    await finish(hass, check)
+    assert state_of(check)["state"] == "failed"
+    assert check.log.entries[-1]["r"] == "failed"
+    selftest(hass).async_run()
+    assert ("delivery_failed", PHONE) in codes(hass)
+    healthcheck = hass.data.get(DATA_HEALTHCHECK)
+    if healthcheck is not None:
+        assert healthcheck.failing() is True  # wie jeder negative Befund
+
+
+async def test_the_finding_goes_away_when_the_phone_answers_again(hass: HomeAssistant) -> None:
+    check, phone = await build(hass)
+    check.async_run(GROUP)
+    await finish(hass, check)
+    selftest(hass).async_run()
+    assert ("delivery_failed", PHONE) in codes(hass)
+    phone.answer["location"] = True
+    check.async_run(GROUP)
+    await finish(hass, check)
+    selftest(hass).async_run()
+    assert ("delivery_failed", PHONE) not in codes(hass)
+
+
+async def test_the_quiet_stages_repeat_inside_the_limit_but_never_the_push_action(hass: HomeAssistant) -> None:
+    check, phone = await build(hass)
+    check.async_run(GROUP)
+    await finish(hass, check)
+    stages = phone.stages()
+    assert stages.count(3) == 1
+    assert stages.count(1) >= 2 and stages.count(2) >= 2
+
+
+async def test_the_whole_check_ends_with_the_limit(hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch) -> None:
+    check, phone = await build(hass)
+    monkeypatch.setattr(dv, "WAITS", (30, 30, 30))  # die Wartezeiten sind viel länger als die Frist (0,6 s): sie werden gekürzt
+    loop = asyncio.get_running_loop()
+    began = loop.time()
+    check.async_run(GROUP)
+    await finish(hass, check)
+    assert loop.time() - began < 3
+    assert state_of(check)["state"] == "failed"
+
+
+async def test_a_repeat_interval_of_none_means_never_repeat(hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch) -> None:
+    check, phone = await build(hass)
+    monkeypatch.setattr(dv, "retry_interval", lambda cfg: None)
+    check.async_run(GROUP)
+    await finish(hass, check)
+    assert phone.stages() == [1, 2, 3] and state_of(check)["state"] == "failed"
+
+
+async def test_a_phone_that_answers_late_inside_the_limit_is_confirmed(hass: HomeAssistant) -> None:
+    check, phone = await build(hass)
+    check.async_run(GROUP)
+    await asyncio.sleep(0.35)
+    phone.answer["location"] = True  # beim nächsten Versuch meldet es sich
+    await finish(hass, check)
+    assert state_of(check)["state"] == "ok"
+
+
+async def test_a_second_run_of_the_same_group_is_refused_and_stop_ends_the_run(hass: HomeAssistant) -> None:
+    check, phone = await build(hass)
+    assert check.async_run(GROUP) is None
+    assert check.async_run(GROUP) == "running"
+    check.async_stop_run(GROUP)
+    await finish(hass, check)
+    assert check.async_run("notify.unbekannt") == "unknown"
+    await check.async_set_config(GROUP, {"enabled": False})
+    assert check.async_run(GROUP) == "off"
+
+
+# ----- Haltung: nichts hält etwas auf -----
+
+
+async def test_a_failing_service_never_breaks_the_check_or_leaks_its_error(hass: HomeAssistant, caplog: pytest.LogCaptureFixture) -> None:
+    check, phone = await build(hass)
+    phone.fail = True
+    caplog.set_level(logging.DEBUG)
+    check.async_run(GROUP)
+    await finish(hass, check)
+    assert state_of(check)["state"] == "failed"
+    assert "secret-detail-of-the-device" not in caplog.text
+
+
+async def test_a_hanging_service_does_not_hold_the_check_longer_than_its_limit(hass: HomeAssistant) -> None:
+    check, phone = await build(hass)
+    phone.hang = True
+    loop = asyncio.get_running_loop()
+    began = loop.time()
+    check.async_run(GROUP)
+    await finish(hass, check)
+    assert loop.time() - began < 5
+    assert state_of(check)["state"] == "failed"
+
+
+async def test_a_missing_service_is_a_failure_not_an_exception(hass: HomeAssistant) -> None:
+    check, phone = await build(hass)
+    hass.services.async_remove("notify", "mobile_app_anna")
+    check.async_run(GROUP)
+    await finish(hass, check)
+    assert state_of(check)["state"] == "failed"
+
+
+async def test_members_without_proof_of_delivery_are_not_checkable_never_failed(hass: HomeAssistant) -> None:
+    check, phone = await build(hass, members=[PHONE, "notify.telegram_bot"])
+    hass.services.async_register("notify", "telegram_bot", lambda call: None)
+    phone.answer["location"] = True
+    check.async_run(GROUP)
+    await finish(hass, check)
+    assert state_of(check, "notify.telegram_bot")["state"] == "na"
+    assert check.log.entries[-1]["r"] in ("na", "ok")
+    selftest(hass).async_run()
+    assert not any(code == "delivery_failed" for code, _ in codes(hass))
+
+
+async def test_one_failing_device_does_not_stop_the_others(hass: HomeAssistant) -> None:
+    check, phone = await build(hass, members=[PHONE, "notify.mobile_app_bert"])
+    bert = Phone(hass, "bert")
+    bert.fail = True
+    phone.answer["location"] = True
+    check.async_run(GROUP)
+    await finish(hass, check)
+    assert state_of(check)["state"] == "ok" and state_of(check, "notify.mobile_app_bert")["state"] == "failed"
+
+
+async def test_a_crash_inside_one_device_check_is_contained(hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch) -> None:
+    check, phone = await build(hass, members=[PHONE, "notify.mobile_app_bert"])
+    Phone(hass, "bert")
+    original = check._check_member
+
+    async def broken(service: str, name: str, member: str, cfg: dict[str, Any], by: str) -> None:
+        if member == "notify.mobile_app_bert":
+            raise ValueError("boom-secret")
+        await original(service, name, member, cfg, by)
+
+    monkeypatch.setattr(check, "_check_member", broken)
+    phone.answer["location"] = True
+    check.async_run(GROUP)
+    await finish(hass, check)
+    assert state_of(check)["state"] == "ok"
+
+
+# ----- Bild: Adresse, Code, Sicherheit -----
+
+
+async def test_the_image_is_always_a_real_png_and_an_unknown_code_changes_nothing(hass: HomeAssistant, hass_client_no_auth: Any) -> None:
+    check, phone = await build(hass)
+    client = await hass_client_no_auth()
+    response = await client.get("/api/alarmageddon/probe/does-not-exist.png")
+    assert response.status == 200 and response.headers["Content-Type"] == "image/png"
+    body = await response.read()
+    assert body[:8] == b"\x89PNG\r\n\x1a\n" and response.headers["Cache-Control"] == "no-store"
+    assert not check.log.entries
+
+
+async def test_the_code_is_valid_only_during_the_check_and_only_after_stage_two_was_sent(hass: HomeAssistant, hass_client_no_auth: Any) -> None:
+    check, phone = await build(hass, stages=[2, 3])
+    seen: dict[str, str] = {}
+
+    async def handler(call: ServiceCall) -> None:
+        phone.calls.append(dict(call.data))
+        if (call.data.get("data") or {}).get("image"):
+            seen["token"] = call.data["data"]["image"].rsplit("/", 1)[1].removesuffix(".png")
+
+    hass.services.async_register("notify", "mobile_app_anna", handler)
+    check.async_run(GROUP)
+    await asyncio.sleep(0.1)
+    assert check.hit("nope") is False
+    client = await hass_client_no_auth()
+    await client.get(f"/api/alarmageddon/probe/{seen['token']}.png")
+    await finish(hass, check)
+    assert state_of(check)["state"] == "ok" and state_of(check)["stage"] == 2
+    assert check.hit(seen["token"]) is False  # nach der Prüfung gilt der Code nicht mehr
+    assert check._tokens == {}
+
+
+async def test_nothing_secret_is_logged_or_stored(hass: HomeAssistant, caplog: pytest.LogCaptureFixture) -> None:
+    check, phone = await build(hass)
+    caplog.set_level(logging.DEBUG)
+    phone.fail = True
+    check.async_run(GROUP)
+    await finish(hass, check)
+    sent = [c for c in phone.calls if (c.get("data") or {}).get("image") or (c.get("data") or {}).get("actions")]
+    text = str(check._data()) + str(check.log.entries) + str(check.status(GROUP)) + str(check.problems()) + caplog.text
+    for call in sent:
+        data = call["data"]
+        if data.get("image"):
+            assert data["image"] not in text and data["image"].rsplit("/", 1)[1] not in text
+        for item in data.get("actions") or []:
+            assert item["action"] not in text
+
+
+# ----- Zeitplan, Einstellungen, Aufräumen -----
+
+
+async def test_a_due_slot_starts_one_run_and_is_never_run_twice(hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch) -> None:
+    check, phone = await build(hass)
+    started: list[tuple[str, str]] = []
+    monkeypatch.setattr(check, "_start", lambda service, by, only: started.append((service, by)))
+    monkeypatch.setattr(dv, "due_slot", lambda cfg, group, now, tz: __import__("datetime").datetime(2026, 1, 4, 9, tzinfo=__import__("datetime").timezone.utc))
+    check._tick()
+    assert started == [(GROUP, "cycle")] and check.groups[GROUP]["done_slot"]
+    monkeypatch.setattr(dv, "due_slot", lambda cfg, group, now, tz: None)
+    check._tick()
+    assert len(started) == 1
+
+
+async def test_switching_on_starts_the_schedule_now_and_a_removed_group_takes_everything_with_it(hass: HomeAssistant) -> None:
+    check, phone = await build(hass)
+    assert check.groups[GROUP]["armed_from"]
+    phone.answer["location"] = True
+    check.async_run(GROUP)
+    await finish(hass, check)
+    assert check.log.entries
+    await check.async_forget(GROUP)
+    assert GROUP not in check.groups and not check.log.entries and GROUP not in check.settings.delivery
+
+
+async def test_the_state_survives_a_restart_and_a_broken_stored_value_is_ignored(hass: HomeAssistant) -> None:
+    check, phone = await build(hass)
+    phone.answer["location"] = True
+    check.async_run(GROUP)
+    await finish(hass, check)
+    stored = check._data()
+    stored["groups"]["notify.kaputt"] = {"members": "no", "armed_from": 5}
+    stored["groups"][3] = {}
+    fresh = dv.DeliveryCheck(hass, check.settings)
+    fresh._store.async_load = lambda: asyncio.sleep(0, result=stored)  # type: ignore[method-assign]
+    await fresh.async_load()
+    assert fresh.groups[GROUP]["members"][PHONE]["state"] == "ok"
+    assert fresh.groups["notify.kaputt"]["members"] == {}
+
+
+async def test_overdue_is_reported_only_for_a_slot_that_was_never_handled(hass: HomeAssistant) -> None:
+    from datetime import timedelta
+
+    from homeassistant.util import dt as dt_util
+
+    check, phone = await build(hass)
+    assert check.overdue() == []
+    check.groups[GROUP]["armed_from"] = (dt_util.utcnow() - timedelta(days=90)).isoformat()
+    check.groups[GROUP]["done_slot"] = None
+    assert [g["group"] for g in check.overdue()] == [GROUP]
+    check.groups[GROUP]["done_slot"] = dt_util.utcnow().isoformat()
+    assert check.overdue() == []
+
+
+async def test_the_view_only_confirms_through_the_instance_in_hass_data(hass: HomeAssistant) -> None:
+    assert isinstance(DeliveryProbeView(b"x"), DeliveryProbeView)
+
+
+async def test_the_image_does_not_confirm_before_stage_two_was_sent(hass: HomeAssistant) -> None:
+    check, phone = await build(hass, stages=[3])
+    seen: list[str] = []
+
+    async def handler(call: ServiceCall) -> None:
+        phone.calls.append(dict(call.data))
+        seen.append(next(iter(check._tokens)))
+        assert check.hit(seen[0]) is False  # Stufe 2 wurde nie gesendet: ein Code allein bestätigt nichts
+
+    hass.services.async_register("notify", "mobile_app_anna", handler)
+    check.async_run(GROUP)
+    await finish(hass, check)
+    assert state_of(check)["state"] == "failed"

@@ -156,7 +156,7 @@ async function browserSetup(r) {
     form(ha, stages) {
       const st = stages || [1, 2, 3];
       const WAIT = { 1: "1 Minute", 2: "3 Minuten", 3: "30 Minuten" };
-      const NAME = { 1: "ein stiller Befehl (unsichtbar)", 2: "eine leise Meldung mit Bild", 3: "die Push-Aktion mit Ton" };
+      const NAME = { 1: "ein stiller Befehl (unsichtbar)", 2: "eine Meldung mit Bild (wenn möglich ohne Ton)", 3: "die Push-Aktion mit Ton" };
       const quiet = st.filter((x) => x < 3);
       // Ablauf in Worten: ergänzt sich mit den gewählten Stufen (im Panel gleich berechnet, hier nur gezeigt)
       const flow = [];
@@ -176,7 +176,7 @@ async function browserSetup(r) {
           + '<small class="ag-t2" style="display:block;margin-top:6px">Monatlich: am ersten Sonntag des Monats. Die Prüfung läuft nur nach diesem Zeitplan, nie beim Scharfschalten.</small>')
         + chapter("Stufen", '<ol class="mk-steps">'
           + row(1, "#43a047", "Stiller Befehl", "Das Handy meldet sich von selbst, ohne dass jemand etwas sieht.")
-          + row(2, "#26a69a", "Bild-Abruf", "Eine leise Meldung mit einem kleinen Bild: Lädt das Handy es, ist der Empfang bestätigt. Sie erscheint in der Mitteilungszentrale und verschwindet von selbst.")
+          + row(2, "#26a69a", "Bild-Abruf", "Eine sichtbare Meldung mit einem kleinen Bild (wenn möglich ohne Ton): Lädt das Handy das Bild, ist der Empfang bestätigt. Sie verschwindet danach von selbst.")
           + row(3, "#fb8c00", "Push-Aktion \"Habe ich erhalten\"", "Eine Push-Meldung mit Ton und der Aktion \"Habe ich erhalten\". Sie bleibt stehen, bis jemand die Aktion wählt.") + "</ol>"
           + '<div class="mk-note" style="background:color-mix(in srgb,var(--ag-primary) 10%,transparent);color:var(--ag-text)">' + ic("info", 18) + "<span><b>So läuft es ab:</b> " + esc(flow.join(" ")) + "</span></div>"
           + (only3 ? '<div class="mk-note">' + ic("alert", 18) + "<span>Nur Stufe 3: Bei jeder Prüfung muss jemand die Push-Aktion wählen. Ohne Wiederholung läuft nur die Frist ab.</span></div>" : "")

@@ -108,6 +108,12 @@ from .const import (
     DATA_SELFTEST,
     DOMAIN,
     HEALTHCHECK_INTERVAL_RANGE,
+    DATA_DELIVERY,
+    DELIVERY_FAIL_MAX,
+    DELIVERY_FAIL_MIN,
+    DELIVERY_FAIL_UNITS,
+    DELIVERY_RETRY_CUSTOM_MIN,
+    DELIVERY_RHYTHMS,
     HEALTHLOG_RANGES,
     HEALTHCHECK_NOTIFY_FAILS_RANGE,
     HEALTHCHECK_NAME_MAX,
@@ -202,6 +208,10 @@ def async_register(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_add_group)
     websocket_api.async_register_command(hass, ws_update_group)
     websocket_api.async_register_command(hass, ws_remove_group)
+    websocket_api.async_register_command(hass, ws_save_delivery)
+    websocket_api.async_register_command(hass, ws_test_delivery)
+    websocket_api.async_register_command(hass, ws_stop_delivery)
+    websocket_api.async_register_command(hass, ws_delivery_history)
 
 
 def _entry(hass: HomeAssistant, connection, msg: dict[str, Any]) -> ConfigEntry | None:
@@ -477,7 +487,7 @@ async def ws_data(hass: HomeAssistant, connection, msg: dict[str, Any]) -> None:
         "healthcheck_max": MAX_HEALTHCHECKS,
         "notify_services": notify_services,
         # Empfängergruppen (1.100.0): die eigenen (mit Dienst und ob er angemeldet ist) und die, die Home Assistant mitbringt (nur zum Anzeigen)
-        "recipient_groups": _recipient_groups_payload(hass),
+        "recipient_groups": _recipient_groups_payload(hass, settings),
         "users": sorted(
             ({"id": u.id, "name": u.name} for u in await hass.auth.async_get_users() if not u.system_generated and u.is_active and u.name),
             key=lambda u: u["name"].lower(),
@@ -1727,19 +1737,120 @@ async def ws_remove_group(hass: HomeAssistant, connection, msg: dict[str, Any]) 
     if len(rest) == len(items):
         connection.send_error(msg["id"], "not_found", "Unknown group")
         return
+    removed = next(g for g in items if g["id"] == msg["group_id"])
     await settings.async_set_recipient_groups(rest)
+    if (delivery := hass.data.get(DATA_DELIVERY)) is not None:
+        await delivery.async_forget(f"notify.{recipient_service(removed['name'])}")  # die Prüfung der Gruppe geht mit ihr
     groups.async_sync()
     connection.send_result(msg["id"], {"ok": True})
 
 
-def _recipient_groups_payload(hass: HomeAssistant) -> dict[str, Any]:
+def _recipient_groups_payload(hass: HomeAssistant, settings: Any) -> dict[str, Any]:
+    from .selftest import used_recipients  # noqa: PLC0415
+
     groups = hass.data.get(DATA_RECIPIENT_GROUPS)
+    delivery = hass.data.get(DATA_DELIVERY)
+    used = used_recipients(hass, settings.notify)
     own = []
     if groups is not None:
         for g in groups.groups:
-            service = recipient_service(g["name"])
-            own.append({"id": g["id"], "name": g["name"], "service": f"notify.{service}", "members": g["members"], "registered": g["id"] in groups._registered})
-    return {"own": own, "ha": ha_groups(hass), "max": MAX_RECIPIENT_GROUPS, "max_members": MAX_GROUP_MEMBERS, "name_max": GROUP_NAME_MAX}
+            service = f"notify.{recipient_service(g['name'])}"
+            own.append({"id": g["id"], "name": g["name"], "service": service, "members": g["members"], "registered": g["id"] in groups._registered, "used": service in used,
+                        "delivery": delivery.status(service) if delivery is not None else None})
+    ha = [{**g, "used": g["service"] in used, "delivery": delivery.status(g["service"]) if delivery is not None else None} for g in ha_groups(hass)]
+    return {"own": own, "ha": ha, "max": MAX_RECIPIENT_GROUPS, "max_members": MAX_GROUP_MEMBERS, "name_max": GROUP_NAME_MAX}
+
+
+# Empfangsprüfung (1.102.0): Einstellungen je Gruppe speichern, eine Prüfung jetzt starten oder abbrechen, das Protokoll abrufen. Nur Administratoren.
+DELIVERY_CONFIG = vol.Schema(
+    {
+        vol.Required("enabled"): bool,
+        vol.Required("rhythm"): vol.In(DELIVERY_RHYTHMS),
+        vol.Required("weekday"): vol.All(int, vol.Range(min=0, max=6)),
+        vol.Required("time"): vol.All(str, vol.Match(r"^([01]\d|2[0-3]):[0-5]\d$")),
+        vol.Required("stages"): vol.All([vol.In((1, 2, 3))], vol.Length(min=1, max=3)),
+        vol.Required("fail_after"): {vol.Required("value"): vol.All(int, vol.Range(min=1, max=20160)), vol.Required("unit"): vol.In(tuple(DELIVERY_FAIL_UNITS))},
+        # Abstand der Wiederholung: None = automatisch, Zahl 0 = nie, sonst 1 Minute bis 14 Tage
+        vol.Required("retry"): vol.Any(None, {vol.Required("value"): vol.All(int, vol.Range(min=0, max=20160)), vol.Required("unit"): vol.In(tuple(DELIVERY_FAIL_UNITS))}),
+    },
+    extra=vol.PREVENT_EXTRA,
+)
+
+
+def _delivery(hass: HomeAssistant, connection, msg: dict[str, Any]) -> Any:
+    check = hass.data.get(DATA_DELIVERY)
+    if check is None:
+        connection.send_error(msg["id"], "not_found", "The delivery check is not running")
+        return None
+    if msg["service"] not in check.known_groups():
+        connection.send_error(msg["id"], "unknown_group", "Unknown group")
+        return None
+    return check
+
+
+@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/save_delivery", vol.Required("service"): vol.All(str, vol.Length(min=8, max=80)), vol.Required("config"): DELIVERY_CONFIG})
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_save_delivery(hass: HomeAssistant, connection, msg: dict[str, Any]) -> None:
+    """Die Einstellungen der Prüfung einer Gruppe speichern (auch einer Gruppe von Home Assistant). Beim Einschalten beginnt der Zeitplan jetzt."""
+    if (check := _delivery(hass, connection, msg)) is None:
+        return
+    seconds = msg["config"]["fail_after"]["value"] * DELIVERY_FAIL_UNITS[msg["config"]["fail_after"]["unit"]]
+    if not DELIVERY_FAIL_MIN <= seconds <= DELIVERY_FAIL_MAX:
+        connection.send_error(msg["id"], "invalid_delivery", "The limit must be between 1 minute and 14 days")
+        return
+    retry = msg["config"]["retry"]
+    if retry is not None and retry["value"] > 0 and not DELIVERY_RETRY_CUSTOM_MIN <= retry["value"] * DELIVERY_FAIL_UNITS[retry["unit"]] <= DELIVERY_FAIL_MAX:
+        connection.send_error(msg["id"], "invalid_delivery", "The repeat interval must be 0 or between 1 minute and 14 days")
+        return
+    cfg = await check.async_set_config(msg["service"], msg["config"])
+    connection.send_result(msg["id"], {"config": cfg, "status": check.status(msg["service"])})
+
+
+@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/test_delivery", vol.Required("service"): vol.All(str, vol.Length(min=8, max=80)), vol.Optional("member"): vol.All(str, vol.Length(min=8, max=120))})
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_test_delivery(hass: HomeAssistant, connection, msg: dict[str, Any]) -> None:
+    """Eine Prüfung jetzt starten (Testknopf): für die ganze Gruppe oder ein Gerät. Nur bei eingeschalteter Prüfung; läuft im Hintergrund und hält nichts auf."""
+    if (check := _delivery(hass, connection, msg)) is None:
+        return
+    if (member := msg.get("member")) is not None and member not in check.known_groups()[msg["service"]]["members"]:
+        connection.send_error(msg["id"], "unknown_member", "Unknown device")
+        return
+    if (reason := check.async_run(msg["service"], member)) is not None:
+        connection.send_error(msg["id"], reason, "The check cannot start")
+        return
+    connection.send_result(msg["id"], {"status": check.status(msg["service"])})
+
+
+@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/stop_delivery", vol.Required("service"): vol.All(str, vol.Length(min=8, max=80))})
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_stop_delivery(hass: HomeAssistant, connection, msg: dict[str, Any]) -> None:
+    """Die laufende Prüfung einer Gruppe abbrechen (Stopp am Testknopf): keine weitere Stufe, der Stand der Geräte bleibt wie vorher."""
+    if (check := _delivery(hass, connection, msg)) is None:
+        return
+    check.async_stop_run(msg["service"])
+    connection.send_result(msg["id"], {"ok": True})
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): f"{DOMAIN}/delivery_history",
+        vol.Required("service"): vol.All(str, vol.Length(min=8, max=80)),
+        vol.Optional("member"): vol.All(str, vol.Length(min=8, max=120)),
+        vol.Required("hours"): vol.In(HEALTHLOG_RANGES),
+    }
+)
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_delivery_history(hass: HomeAssistant, connection, msg: dict[str, Any]) -> None:
+    """Das Protokoll der Prüfungen einer Gruppe oder eines Geräts im Zeitraum (nur auf Anfrage, nie in `data`)."""
+    if (check := _delivery(hass, connection, msg)) is None:
+        return
+    import time as _time  # noqa: PLC0415
+
+    connection.send_result(msg["id"], {**check.log.history(msg["service"], msg.get("member"), msg["hours"], _time.time()), "status": check.status(msg["service"]), "hours": msg["hours"]})
 
 
 def _custom_listing(hass: HomeAssistant) -> list[dict[str, Any]]:

@@ -1,0 +1,129 @@
+"""1.102.0: Empfangsprüfung über WebSocket, Backup, Zurücksetzen und Aufräumen."""
+
+from __future__ import annotations
+
+import time
+from typing import Any
+
+from homeassistant.core import HomeAssistant
+
+from custom_components.alarmageddon import backup
+from custom_components.alarmageddon.const import DATA_DELIVERY, DOMAIN
+from custom_components.alarmageddon.settings import async_get_settings
+
+from .test_delivery import GROUP, PHONE, build, finish
+from .test_reset_system import _reset
+from .test_reset_system import _ws as ws
+
+CFG = {"enabled": True, "rhythm": "weekly", "weekday": 2, "time": "08:30", "stages": [1, 3], "fail_after": {"value": 2, "unit": "hours"}, "retry": {"value": 20, "unit": "minutes"}}
+
+
+async def test_save_test_stop_and_history_over_the_websocket(hass: HomeAssistant, hass_ws_client) -> None:
+    check, phone = await build(hass, enabled=False)
+    client = await hass_ws_client(hass)
+    saved = await ws(client, type=f"{DOMAIN}/save_delivery", service=GROUP, config=CFG)
+    assert saved["success"], saved
+    assert saved["result"]["config"] == CFG and check.config(GROUP) == CFG
+    assert saved["result"]["status"]["next_run"]
+    # Test nur bei eingeschalteter Prüfung und nur für bekannte Geräte
+    assert (await ws(client, type=f"{DOMAIN}/test_delivery", service=GROUP, member="notify.mobile_app_nobody"))["error"]["code"] == "unknown_member"
+    started = await ws(client, type=f"{DOMAIN}/test_delivery", service=GROUP, member=PHONE)
+    assert started["success"], started
+    assert (await ws(client, type=f"{DOMAIN}/test_delivery", service=GROUP))["error"]["code"] == "running"  # das Handy antwortet nicht: die Prüfung läuft noch
+    assert (await ws(client, type=f"{DOMAIN}/stop_delivery", service=GROUP))["success"]
+    await finish(hass, check)
+    phone.answer["location"] = True
+    assert (await ws(client, type=f"{DOMAIN}/test_delivery", service=GROUP, member=PHONE))["success"]
+    await finish(hass, check)
+    history = await ws(client, type=f"{DOMAIN}/delivery_history", service=GROUP, hours=24)
+    assert history["success"] and history["result"]["calls_total"] == 1 and history["result"]["summary"]["ok"] == 1  # abgebrochene Prüfungen zählen nicht
+    assert (await ws(client, type=f"{DOMAIN}/stop_delivery", service=GROUP))["success"]
+    off = await ws(client, type=f"{DOMAIN}/save_delivery", service=GROUP, config={**CFG, "enabled": False})
+    assert off["success"]
+    assert (await ws(client, type=f"{DOMAIN}/test_delivery", service=GROUP))["error"]["code"] == "off"
+
+
+async def test_unknown_groups_and_wrong_numbers_are_refused(hass: HomeAssistant, hass_ws_client) -> None:
+    check, phone = await build(hass)
+    client = await hass_ws_client(hass)
+    assert (await ws(client, type=f"{DOMAIN}/save_delivery", service="notify.unbekannt", config=CFG))["error"]["code"] == "unknown_group"
+    for bad in (
+        {**CFG, "fail_after": {"value": 20161, "unit": "minutes"}},  # über 14 Tage
+        {**CFG, "fail_after": {"value": 0, "unit": "minutes"}},
+        {**CFG, "fail_after": {"value": 15, "unit": "days"}},  # passt in das Schema, liegt aber über 14 Tagen
+        {**CFG, "retry": {"value": 15, "unit": "days"}},
+        {**CFG, "stages": []},
+        {**CFG, "rhythm": "daily"},
+    ):
+        result = await ws(client, type=f"{DOMAIN}/save_delivery", service=GROUP, config=bad)
+        assert result["success"] is False, bad
+    assert check.config(GROUP)["enabled"] is True and check.config(GROUP)["rhythm"] == "monthly"  # nichts davon wurde übernommen
+    # 0 = nie wiederholen ist erlaubt
+    assert (await ws(client, type=f"{DOMAIN}/save_delivery", service=GROUP, config={**CFG, "retry": {"value": 0, "unit": "minutes"}}))["success"]
+
+
+async def test_the_groups_list_carries_the_delivery_state_and_a_removed_group_takes_it_along(hass: HomeAssistant, hass_ws_client) -> None:
+    check, phone = await build(hass)
+    client = await hass_ws_client(hass)
+    listing = await ws(client, type=f"{DOMAIN}/data")
+    assert listing["success"], listing
+    own = next(g for g in listing["result"]["recipient_groups"]["own"] if g["service"] == GROUP)
+    assert own["delivery"]["config"]["enabled"] is True
+    check.log.record(GROUP, PHONE, "ok", 1, "test", time.time(), 3.0, [1])
+    removed = await ws(client, type=f"{DOMAIN}/remove_group", group_id="g_familie")
+    assert removed["success"], removed
+    assert GROUP not in check.settings.delivery and not check.log.entries
+
+
+async def test_backup_carries_the_delivery_settings_and_restores_them(hass: HomeAssistant) -> None:
+    check, phone = await build(hass)
+    await check.async_set_config(GROUP, CFG)
+    saved = await backup.async_create_backup(hass, None, "mit Prüfung")
+    assert saved is not None
+    settings = await async_get_settings(hass)
+    await settings.async_set_delivery({})
+    assert check.config(GROUP)["enabled"] is False
+    full = backup.validate(await backup.async_get_backup(hass, saved["id"]), hass)
+    assert full["delivery"][GROUP] == CFG
+    await backup.async_restore(hass, full)
+    assert check.config(GROUP) == CFG
+
+
+async def test_a_broken_delivery_map_in_a_backup_falls_back_and_never_fails(hass: HomeAssistant) -> None:
+    from custom_components.alarmageddon.delivery_schedule import valid_delivery_map
+
+    assert valid_delivery_map("x") == {}
+    cleaned = valid_delivery_map({"notify.a": 3, 5: {}, "kein_dienst": {}})
+    assert list(cleaned) == ["notify.a"] and cleaned["notify.a"]["enabled"] is False  # Unbrauchbares wird zum Standard (aus), nie ein Fehler
+
+
+async def test_reset_of_shared_data_removes_the_delivery_check(hass: HomeAssistant, hass_ws_client) -> None:
+    check, phone = await build(hass)
+    entry = hass.config_entries.async_entries(DOMAIN)[0]
+    phone.answer["location"] = True
+    check.async_run(GROUP)
+    await finish(hass, check)
+    assert check.log.entries
+    client = await hass_ws_client(hass)
+    assert (await _reset(client, entry, clear_shared=True))["success"]
+    await hass.async_block_till_done()
+    settings = await async_get_settings(hass)
+    assert settings.delivery == {}
+    assert hass.data.get(DATA_DELIVERY) is None or not hass.data[DATA_DELIVERY].log.entries
+
+
+async def test_all_commands_need_an_admin(hass: HomeAssistant, hass_ws_client, hass_admin_user: Any) -> None:
+    from homeassistant.auth.models import User
+
+    check, phone = await build(hass)
+    hass_admin_user.groups = []  # kein Administrator mehr
+    client = await hass_ws_client(hass)
+    for msg in (
+        {"type": f"{DOMAIN}/save_delivery", "service": GROUP, "config": CFG},
+        {"type": f"{DOMAIN}/test_delivery", "service": GROUP},
+        {"type": f"{DOMAIN}/stop_delivery", "service": GROUP},
+        {"type": f"{DOMAIN}/delivery_history", "service": GROUP, "hours": 24},
+    ):
+        result = await ws(client, **msg)
+        assert result["success"] is False and result["error"]["code"] == "unauthorized", msg
+    assert isinstance(hass_admin_user, User)

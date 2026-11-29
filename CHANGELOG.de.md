@@ -7,6 +7,16 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [1.102.0] - 2026-11-29
+
+### Hinzugefügt
+
+- **Empfangsprüfung für Empfängergruppen:** eine Gruppe kann nach Zeitplan prüfen, ob Meldungen bei jedem Handy ankommen. Standardmässig aus; je Gruppe unter Konfiguration › Meldungen › Empfängergruppen einzustellen (Stift, auch bei Gruppen von Home Assistant). Drei Stufen, jede ein- und ausschaltbar (mindestens eine): ein stiller Befehl (auf dem Handy unsichtbar), eine Meldung mit Bild (das Handy lädt das Bild, das bestätigt es) und eine Push-Aktion "Habe ich erhalten" (fragt nach Bestätigung). Sie läuft nur nach dem gewählten Zeitplan (wöchentlich, monatlich, alle 3 oder 6 Monate, jährlich; Wochentag und Uhrzeit; Standard monatlich, Sonntag, 10:00), nie beim Scharfschalten. "Ausfall gilt nach" (1 Minute bis 14 Tage, Standard 3 Stunden) beginnt mit der Prüfung; die Wartezeiten der Stufen werden auf die verbleibende Zeit gekürzt. Innerhalb dieser Zeit werden die leisen Stufen wiederholt (Standard automatisch, alle 15 Minuten oder bei kurzer Frist früher; eigener Abstand von 1 Minute bis 14 Tagen, 0 = nie); die Push-Aktion geht einmal hinaus. Ein Gerät, das nicht rechtzeitig bestätigt, ist ein Befund des Selbsttests (Meldung "Selbsttest" an die Wartungs-Empfänger, Fehler an die HealthCheck-Dienste wie bei jedem Befund) und verschwindet, wenn das Gerät wieder bestätigt. Dienste ohne Zustellnachweis (alles ausser `notify.mobile_app_*`) sind "nicht prüfbar", nie ein Fehler. Die Liste zeigt den Stand je Gruppe, einen Play-Knopf (jetzt prüfen, rot während der Prüfung, bricht sie ab), den Verlauf und den Stift; das Kontrollkästchen "Nicht verwendete Gruppen anzeigen" zeigt Gruppen von Home Assistant, die nirgends Empfänger sind (standardmässig ausgeblendet). Das Fenster "Verlauf" zeigt Verlauf (ein Punkt je Prüfung und Gerät in vier Farben), Bestätigungszeit und Gerät (Name und Dienst zum Kopieren) mit Zeiträumen von 3 Stunden bis 1 Jahr, Suche und Sortierung. Teil des Backups und von "Gemeinsame Daten zurücksetzen". Die Adresse des Bildes enthält einen Code, der nur während der Prüfung gilt; nichts Geheimes wird angezeigt, protokolliert oder im Backup abgelegt.
+
+### Bekannte Grenzen
+
+- Am iPhone getestet: Stufe 1 und Stufe 2. Nicht getestet: Stufe 3, die leise Form der Stufe 2 und Android.
+
 ## [1.101.0] - 2026-11-29
 
 ### Hinzugefügt
@@ -2636,6 +2646,7 @@ Erste Vorabversion: der Kern der Alarmanlage mit Unterstützung für Apple HomeK
 - **Neustart:** Zustand, Verzögerungen und Alarm laufen nach einem Neustart oder beim Ändern der Optionen weiter. Eine Eingangsverzögerung, die während des Neustarts abgelaufen ist, wird zum Alarm. Ein Sensor, der aus "nicht verfügbar" als offen zurückkommt, löst nicht aus.
 - **Sprachen:** Englisch und Deutsch.
 
+[1.102.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.102.0
 [1.101.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.101.0
 [1.100.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.100.1
 [1.100.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.100.0

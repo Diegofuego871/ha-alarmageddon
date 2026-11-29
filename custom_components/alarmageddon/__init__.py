@@ -38,7 +38,10 @@ from .const import (
     CONF_SENSOR_OPTIONS,
     CONF_SENSORS,
     CONF_ZONE_PREFIX,
+    DATA_DELIVERY,
     DATA_RECEPTION,
+    DELIVERY_LOG_STORE_KEY,
+    DELIVERY_STORE_KEY,
     DATA_SELFTEST,
     DATA_STATE_STORES,
     DOMAIN,
@@ -64,6 +67,7 @@ from .reception import STORE_KEY as RECEPTION_STORE_KEY
 from .reception import async_get_reception
 from .selftest import ISSUE_GLOBAL, async_get_selftest, async_note, async_resolve, async_stop_selftest
 from .healthcheck import async_get_healthcheck, async_stop_healthcheck
+from .delivery import async_get_delivery, async_stop_delivery
 from .recipient_groups import async_get_recipient_groups, async_stop_recipient_groups
 from .sensor_history import DATA_STATS, STATS_STORE_KEY, async_get_stats
 from .settings import async_get_settings, fold_bypass, sensor_type
@@ -343,6 +347,13 @@ async def async_setup_entry(hass: HomeAssistant, entry: AlarmageddonConfigEntry)
     groups = await _isolated(entry, async_get_recipient_groups(hass, settings), "loading the recipient groups", "recipient_groups", hass)
     if groups is not None:
         groups.async_sync()
+    # Empfangsprüfung (1.102.0): prüft je Gruppe, ob Meldungen ankommen; Zusatz, ein Fehler hält die Anlage nie auf
+    delivery = await _isolated(entry, async_get_delivery(hass, settings), "loading the delivery check", "delivery", hass)
+    if delivery is not None:
+        try:
+            delivery.async_start()
+        except Exception:  # noqa: BLE001 - die Empfangsprüfung ist Zusatz
+            _LOGGER.exception("%s: starting the delivery check failed; the alarm system runs without it", entry.title)
     # Reste der früheren Update-Prüfung (bis 0.27.0): die Meldung unter "Reparaturen" verschwindet mit der Funktion
     ir.async_delete_issue(hass, DOMAIN, "update_available")
     # Erst nach gelungenem Start: scheitert das Laden, gibt es kein Entladen, das den Zeitgeber wieder abräumt
@@ -389,6 +400,7 @@ async def async_unload_entry(hass: HomeAssistant, entry: AlarmageddonConfigEntry
         await _isolated(entry, async_stop_maintenance(hass), "stopping the maintenance check")
         await _isolated(entry, async_stop_healthcheck(hass), "stopping the health check")
         async_stop_recipient_groups(hass)
+        await _isolated(entry, async_stop_delivery(hass), "stopping the delivery check")
         await _isolated(entry, async_stop_selftest(hass), "stopping the self-test")
         async_stop_auto_backup(hass)
     return True
@@ -433,6 +445,10 @@ async def async_erase_shared_history(hass: HomeAssistant) -> None:
     """
     await Store(hass, 1, SELFTEST_STORE_KEY).async_remove()
     await Store(hass, 1, HEALTHCHECK_STORE_KEY).async_remove()
+    if (delivery := hass.data.pop(DATA_DELIVERY, None)) is not None:
+        delivery.async_discard()  # die Empfangsprüfung: Instanz zuerst weg, dann ihre Ablagen
+    for key in (DELIVERY_STORE_KEY, DELIVERY_LOG_STORE_KEY):
+        await Store(hass, 1, key).async_remove()
     if (log := hass.data.pop(DATA_RECEPTION, None)) is not None:
         log.async_discard()
     hass.data.pop(DATA_STATS, None)

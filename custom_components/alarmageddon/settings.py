@@ -18,6 +18,7 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
+from .delivery_schedule import valid_delivery_map
 from .recipient_groups import valid_recipient_groups
 from .const import (
     AUTO_BACKUP_DAYS,
@@ -427,6 +428,8 @@ class Settings:
             "healthchecks": [],
             # Empfängergruppen (1.100.0): eigene Dienste notify.<name>, für alle Anlagen; Teil des Backups
             "recipient_groups": [],
+            # Empfangsprüfung (1.102.0): Einstellungen je Gruppe (Dienst der Gruppe -> Einstellungen), auch für Gruppen von Home Assistant; Teil des Backups
+            "delivery": {},
             # Letzte echte Änderung (offen <-> zu) je Sensor, ISO-Zeit; intern, nicht in der Sicherung (Laufzeitdaten)
             "last_changes": {},
             # Einrichtungsassistent je Anlage (1.69.0, const.WIZARD_STEPS); nicht im Backup
@@ -487,6 +490,7 @@ class Settings:
         self.data["auto_backup"] = valid_auto_backup(self.data.get("auto_backup"))
         self.data["healthchecks"] = valid_healthchecks(self.data.get("healthchecks"))
         self.data["recipient_groups"] = valid_recipient_groups(self.data.get("recipient_groups"))
+        self.data["delivery"] = valid_delivery_map(self.data.get("delivery"))
         # Reste der früheren Update-Funktion (bis 0.27.0) beim Laden verwerfen
         self.data.pop("update", None)
         self.data.pop("update_notified", None)
@@ -597,6 +601,14 @@ class Settings:
         await self._async_write()
 
     @property
+    def delivery(self) -> dict[str, dict[str, Any]]:
+        return self.data["delivery"]
+
+    async def async_set_delivery(self, value: dict[str, Any]) -> None:
+        self.data["delivery"] = valid_delivery_map(value)
+        await self._async_write()
+
+    @property
     def names_with_device(self) -> bool:
         return self.data.get("names_with_device") is not False
 
@@ -636,6 +648,7 @@ class Settings:
         self.data["names_with_device"] = True
         self.data["healthchecks"] = []
         self.data["recipient_groups"] = []
+        self.data["delivery"] = {}
         await self._async_write()
 
     @callback

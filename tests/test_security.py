@@ -103,6 +103,10 @@ COMMANDS: dict[str, dict[str, Any]] = {
     "add_group": {"name": "Familie", "members": []},
     "update_group": {"group_id": "x", "members": []},
     "remove_group": {"group_id": "x"},
+    "save_delivery": {"service": "notify.family", "config": {"enabled": True, "rhythm": "monthly", "weekday": 6, "time": "10:00", "stages": [1, 2, 3], "fail_after": {"value": 3, "unit": "hours"}, "retry": None}},
+    "test_delivery": {"service": "notify.family"},
+    "stop_delivery": {"service": "notify.family"},
+    "delivery_history": {"service": "notify.family", "hours": 24},
 }
 
 

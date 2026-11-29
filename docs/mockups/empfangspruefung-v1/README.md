@@ -118,3 +118,12 @@ Unter den Schaltern der Stufen steht eine Zeile **"So läuft es ab"**, die sich 
 (1 Minute, 3 Minuten, 30 Minuten), die Frist, die Wiederholung (nur wenn Stufe 1 oder 2 an ist) und den Satz zur Push-Aktion (nur wenn Stufe 3 an ist). Eine abgeschaltete Stufe
 erscheint gedimmt mit "(aus)". Ist nur Stufe 3 gewählt, kommt eine orange Warnung dazu: bei jeder Prüfung muss jemand bestätigen. Die Zeile berechnet das Panel selbst aus den
 Einstellungen; das Mockup zeigt drei Zustände (alle Stufen, ohne Stufe 1, nur Stufe 3).
+
+## Umgesetzt in 1.102.0 (Abweichungen vom Mockup)
+
+- **Frist und Wiederholung sind frei einstellbar** (Entscheid des Nutzers, 2026-11-29): "Ausfall gilt nach" (Zahl und Einheit, 1 Minute bis 14 Tage, Standard 3 Stunden)
+  und "Wiederholen alle" (leer = automatisch, 15 Minuten oder bei kurzer Frist früher; Zahl mit Einheit; 0 = nie). Der "zweite Versuch am nächsten Tag" entfällt. Die festen
+  Wartezeiten der Stufen (1, 3, 30 Minuten) werden auf die Restfrist gekürzt.
+- **Stufe 2 ist keine stille Nachricht**, sondern eine sichtbare Meldung (nur Stufe 1 ist unsichtbar). Die Adresse des Bildes trägt einen Code je Prüfung (kein Webhook).
+- **Formular kurz gehalten:** Schalter, Rhythmus/Wochentag/Uhrzeit, drei Stufen mit je einer Kurzzeile, Frist, Wiederholung; die Erklärung steht im Handbuch.
+- Nicht geprüft: Stufe 3, die leise Form von Stufe 2 und Android (im Handbuch vermerkt).

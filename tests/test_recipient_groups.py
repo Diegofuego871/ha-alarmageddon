@@ -228,7 +228,10 @@ async def test_groups_of_home_assistant_are_listed_read_only_and_failures_never_
 
     hass.data.setdefault(legacy.NOTIFY_SERVICES, {})["group"] = [Fake()]
     data = (await ws(client, type=f"{DOMAIN}/data"))["result"]["recipient_groups"]
-    assert data["ha"] == [{"name": "alle_handys", "service": "notify.alle_handys", "members": ["notify.mobile_app_anna", "notify.mobile_app_bert"]}]
+    assert [{k: g[k] for k in ("name", "service", "members", "used")} for g in data["ha"]] == [
+        {"name": "alle_handys", "service": "notify.alle_handys", "members": ["notify.mobile_app_anna", "notify.mobile_app_bert"], "used": False}
+    ]
+    assert data["ha"][0]["delivery"]["config"]["enabled"] is False  # die Prüfung ist standardmässig aus (1.102.0)
     # Eine Änderung der internen Schnittstelle: die Liste bleibt leer, die Übersicht läuft weiter
     hass.data[legacy.NOTIFY_SERVICES]["group"] = 5
     result = await ws(client, type=f"{DOMAIN}/data")
