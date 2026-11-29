@@ -7,6 +7,16 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [1.100.1] - 2026-11-29
+
+### Geändert
+
+- **Klarere Symbole im Fenster "Empfängergruppen":** die Pille "Von Alarmageddon" zeigt das Schild, die Pille "Von Home Assistant" das Logo von Home Assistant (kein Schloss mehr). In der Tabelle trägt die Marke "Home Assistant" das Logo; das Schloss steht getrennt daneben und bedeutet nur "nur lesbar".
+
+### Behoben
+
+- **Knöpfe Bearbeiten und Entfernen einer Gruppe (Handy):** Stift und Papierkorb stehen immer in einer Zeile, der Papierkorb rechts. Reicht der Platz neben dem Text nicht, beginnen sie eine Zeile darunter, und der Eintrag wächst nach unten (vorher standen sie untereinander).
+
 ## [1.100.0] - 2026-11-29
 
 ### Hinzugefügt
@@ -2614,6 +2624,7 @@ Erste Vorabversion: der Kern der Alarmanlage mit Unterstützung für Apple HomeK
 - **Neustart:** Zustand, Verzögerungen und Alarm laufen nach einem Neustart oder beim Ändern der Optionen weiter. Eine Eingangsverzögerung, die während des Neustarts abgelaufen ist, wird zum Alarm. Ein Sensor, der aus "nicht verfügbar" als offen zurückkommt, löst nicht aus.
 - **Sprachen:** Englisch und Deutsch.
 
+[1.100.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.100.1
 [1.100.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.100.0
 [1.99.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.99.0
 [1.98.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.98.0

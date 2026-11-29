@@ -105,7 +105,7 @@ export class GroupsUi {
     const btn = (act, icon, label, id) => `<button class="ag-iconbtn" data-grp="${act}" data-id="${esc(id)}" title="${esc(label)}" aria-label="${esc(label)}">${ic(icon, 18)}</button>`;
     const rows = list.map((g) => {
       const badge = g.ha
-        ? `<span class="ag-grp-badge" title="${esc(t("groupHaTip"))}">${ic("lockClosed", 13)}${esc(t("groupHaBadge"))}</span>`
+        ? `<span class="ag-grp-badge" title="${esc(t("groupHaTip"))}">${ic("homeAssistant", 13)}${esc(t("groupHaBadge"))}</span><span class="ag-grp-lock-ic" title="${esc(t("groupHaTip"))}">${ic("lockClosed", 13)}</span>`
         : g.registered === false
           ? `<span class="ag-grp-badge warn" title="${esc(t("groupInactiveTip"))}">${ic("alert", 13)}${esc(t("groupInactive"))}</span>`
           : "";
@@ -124,7 +124,7 @@ export class GroupsUi {
     const rows = this.rows();
     const n = { all: rows.length, own: rows.filter((g) => !g.ha).length, ha: rows.filter((g) => g.ha).length };
     const chip = (k, icon, label) => `<button type="button" class="ag-chip ${this.filter === k ? "on" : ""}" data-grp="filter" data-filter="${k}" aria-pressed="${this.filter === k}">${icon ? ic(icon, 16) : ""}${esc(label)} ${n[k]}</button>`;
-    return chip("all", "", this._t("groupFilterAll")) + chip("own", "bell", this._t("groupFilterOwn")) + (n.ha ? chip("ha", "lockClosed", this._t("groupFilterHa")) : "");
+    return chip("all", "", this._t("groupFilterAll")) + chip("own", "shield", this._t("groupFilterOwn")) + (n.ha ? chip("ha", "homeAssistant", this._t("groupFilterHa")) : "");
   }
 
   listHtml() {

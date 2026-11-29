@@ -2250,6 +2250,8 @@ button.ag-wf-prob { cursor: pointer; } button.ag-wf-prob:hover { background: col
 /* Empfängergruppen (1.100.0): Liste wie die der Codes; Mitglieder als Pillen, Gruppen von Home Assistant mit Marke und ohne Knöpfe */
 .ag-grp-badge { display: inline-flex; align-items: center; gap: 4px; margin-left: 8px; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; vertical-align: middle; background: color-mix(in srgb, var(--ag-text) 8%, transparent); color: var(--ag-text-2, var(--ag-text)); white-space: nowrap; }
 .ag-grp-badge svg { width: 13px; height: 13px; }
+.ag-grp-lock-ic { display: inline-flex; vertical-align: middle; margin-left: 6px; opacity: .6; }
+.ag-grp-lock-ic svg { width: 13px; height: 13px; }
 .ag-grp-badge.warn { background: color-mix(in srgb, var(--ag-warn, #e69500) 18%, transparent); color: var(--ag-warn, #b26a00); }
 .ag-grp-svc { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12.5px; opacity: .8; overflow-wrap: anywhere; font-weight: 400; }
 .ag-grp-mem { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -2263,5 +2265,18 @@ button.ag-wf-prob { cursor: pointer; } button.ag-wf-prob:hover { background: col
 .ag-grp-lock { display: block; margin-top: 8px; }
 :host([narrow]) .ag-grptable th.ag-grp-th-members, :host([narrow]) .ag-grptable td.ag-grp-memcol { display: none; }
 :host([narrow]) .ag-grp-under { display: block; }
-:host([narrow]) .ag-grptable td.ag-acts .ag-wf-btns { flex-direction: column; }
+/* Handy (Meldung des Nutzers 2026-11-29): Stift und Papierkorb immer in einer Zeile, der Papierkorb rechts; reicht der Platz neben dem Text nicht, beginnen sie eine Zeile darunter
+   (der Eintrag wächst nach unten). Dafür sind die Zeilen Flex-Zeilen mit Umbruch statt Tabellenzeilen. */
+:host([narrow]) .ag-grptable, :host([narrow]) .ag-grptable tbody { display: block; }
+:host([narrow]) .ag-grptable tr { display: flex; flex-wrap: wrap; align-items: flex-start; }
+:host([narrow]) .ag-grptable tr[data-group] { border-bottom: 1px solid var(--ag-divider); }
+:host([narrow]) .ag-grptable tr[data-group]:last-child { border-bottom: 0; }
+:host([narrow]) .ag-grptable th, :host([narrow]) .ag-grptable td { display: block; }
+:host([narrow]) .ag-grptable td { border-bottom: 0; height: auto; }
+:host([narrow]) .ag-grptable td.ag-grp-name { flex: 1 1 170px; min-width: 0; }
+:host([narrow]) .ag-grptable td.ag-acts { flex: 0 0 auto; width: auto; min-width: max-content; margin-left: auto; padding: 10px 12px 0 6px; }
+:host([narrow]) .ag-grptable td.ag-acts:empty { display: none; }
+:host([narrow]) .ag-grptable td.ag-acts .ag-wf-btns { flex-direction: row; flex-wrap: nowrap; gap: 8px; justify-content: flex-end; }
+:host([narrow]) .ag-grptable th.ag-codeacts { display: none; }
+:host([narrow]) .ag-grptable th.ag-grp-th-name { flex: 1 1 100%; }
 `;

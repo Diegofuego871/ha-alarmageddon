@@ -7,6 +7,16 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.100.1] - 2026-11-29
+
+### Changed
+
+- **Clearer symbols in the window "Recipient groups":** the pill "From Alarmageddon" shows the shield, the pill "From Home Assistant" the Home Assistant logo (no lock any more). In the table the mark "Home Assistant" carries the logo; the lock stands apart next to it and only means "read-only".
+
+### Fixed
+
+- **Edit and remove buttons of a group (phone):** pencil and bin always stand in one row, the bin on the right. If there is no room next to the text, they start one row below and the entry grows downwards (before, they stood one above the other).
+
 ## [1.100.0] - 2026-11-29
 
 ### Added
@@ -2614,6 +2624,7 @@ First pre-release: the alarm core with Apple HomeKit support. The graphical setu
 - **Restart:** state, delays and alarm continue after a restart or when the options change. An entry delay that ran out during the restart becomes an alarm. A sensor that comes back from "unavailable" as open does not trigger.
 - **Languages:** English and German.
 
+[1.100.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.100.1
 [1.100.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.100.0
 [1.99.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.99.0
 [1.98.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.98.0
