@@ -7,11 +7,22 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [1.109.0] - 2026-11-30
+
+### Hinzugefügt
+
+- **Empfangsprüfung, Expertenmodus: eine Vorschlags-Pille.** Zur roten Meldung (Wartezeiten länger als die Frist oder Wiederholungen, die nicht hineinpassen) gehört eine Pille mit dem berechneten Maximum, das gerade noch passt: die Anzahl der Wiederholungen oder die Wartezeit vor der letzten Stufe ("Wartezeit nach Stufe 1 auf 44 h 59 min setzen"). Ein Klick übernimmt es.
+
+### Behoben
+
+- **Empfangsprüfung, Expertenmodus: das Warnsymbol blieb ohne Text stehen.** Ohne Problem war die rote Meldung ausgeblendet, ihr Warnsymbol blieb aber sichtbar. Es verschwindet jetzt ganz.
+- **Empfangsprüfung auf dem Handy:** "Anzahl Wiederholungen" steht jetzt über dem Feld, das Wort war abgeschnitten.
+
 ## [1.108.0] - 2026-11-30
 
 ### Hinzugefügt
 
-- **Empfangsprüfung: Expertenmodus.** Der Schalter "Expertenmodus" steht im Formular unten links, neben Abbrechen und Speichern. Ist er an, wird der berechnete Wartetext zwischen den Stufen zu Feldern (Zahl mit Minuten, Stunden oder Tagen, 1 Minute bis 14 Tage): "Keine Antwort? Nächste Stufe nach" zwischen den gewählten Stufen und, bei eingeschaltetem "Bei fehlender Antwort erneut versuchen", "Keine Antwort? Von vorne beginnen nach" unter den Stufen mit einem Pfeil zurück nach oben. Beim Einschalten stehen in den Feldern die Werte der Automatik. Passen die Wartezeiten nicht in die Frist ("Ausfall gilt nach") oder die Wiederholungen nicht hinein, erscheint eine rote Meldung und "Speichern" bleibt gesperrt; nichts wird still gekürzt (der Server prüft dasselbe). Zur roten Meldung gehört eine Pille mit dem berechneten Maximum, das gerade noch passt (Wiederholungen oder die Wartezeit vor der letzten Stufe); ein Klick übernimmt es. Die Einstellungen tragen `expert` und `wait_after` und sind Teil des Backups.
+- **Empfangsprüfung: Expertenmodus.** Der Schalter "Expertenmodus" steht im Formular unten links, neben Abbrechen und Speichern. Ist er an, wird der berechnete Wartetext zwischen den Stufen zu Feldern (Zahl mit Minuten, Stunden oder Tagen, 1 Minute bis 14 Tage): "Keine Antwort? Nächste Stufe nach" zwischen den gewählten Stufen und, bei eingeschaltetem "Bei fehlender Antwort erneut versuchen", "Keine Antwort? Von vorne beginnen nach" unter den Stufen mit einem Pfeil zurück nach oben. Beim Einschalten stehen in den Feldern die Werte der Automatik. Passen die Wartezeiten nicht in die Frist ("Ausfall gilt nach") oder die Wiederholungen nicht hinein, erscheint eine rote Meldung und "Speichern" bleibt gesperrt; nichts wird still gekürzt (der Server prüft dasselbe). Die Einstellungen tragen `expert` und `wait_after` und sind Teil des Backups.
 
 ### Geändert
 
@@ -2773,6 +2784,7 @@ Erste Vorabversion: der Kern der Alarmanlage mit Unterstützung für Apple HomeK
 - **Neustart:** Zustand, Verzögerungen und Alarm laufen nach einem Neustart oder beim Ändern der Optionen weiter. Eine Eingangsverzögerung, die während des Neustarts abgelaufen ist, wird zum Alarm. Ein Sensor, der aus "nicht verfügbar" als offen zurückkommt, löst nicht aus.
 - **Sprachen:** Englisch und Deutsch.
 
+[1.109.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.109.0
 [1.108.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.108.0
 [1.107.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.107.0
 [1.106.2]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.106.2
