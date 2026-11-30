@@ -7,6 +7,12 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.111.0] - 2026-11-30
+
+### Changed
+
+- **Reception check: the buttons are in the same order and look as at the HealthCheck services.** In the list of recipient groups the history button stands at the far left, then the test button, then the pencil. The test button is the green check mark (no play symbol any more; while a check runs it is the red stop button). The window "History" shows the same green check at the top right.
+
 ## [1.110.0] - 2026-11-30
 
 ### Changed
@@ -2790,6 +2796,7 @@ First pre-release: the alarm core with Apple HomeKit support. The graphical setu
 - **Restart:** state, delays and alarm continue after a restart or when the options change. An entry delay that ran out during the restart becomes an alarm. A sensor that comes back from "unavailable" as open does not trigger.
 - **Languages:** English and German.
 
+[1.111.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.111.0
 [1.110.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.110.0
 [1.109.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.109.0
 [1.108.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.108.0

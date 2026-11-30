@@ -201,7 +201,7 @@ export class DeliveryView extends SensorView {
     }).join("");
     const title = this.member ? short(this.member) : g.name;
     const play = `<button type="button" class="ag-iconbtn ${running ? "ag-running" : ""}" data-sv="dl-test" data-service="${esc(g.service)}" data-member="${esc(this.member)}" ${cfg?.enabled ? "" : "disabled"}
-      title="${esc(cfg?.enabled ? t(running ? "dlStop" : "dlTest") : t("dlTestOff"))}" aria-label="${esc(cfg?.enabled ? t(running ? "dlStop" : "dlTest") : t("dlTestOff"))}">${ic(running ? "stop" : "play", 18)}</button>`;
+      title="${esc(cfg?.enabled ? t(running ? "dlStop" : "dlTest") : t("dlTestOff"))}" aria-label="${esc(cfg?.enabled ? t(running ? "dlStop" : "dlTest") : t("dlTestOff"))}">${ic(running ? "stop" : "check", 18)}</button>`;
     const edit = `<button type="button" class="ag-iconbtn" data-sv="dl-edit" title="${esc(t("groupEdit"))}" aria-label="${esc(t("groupEdit"))}">${ic("pencil", 18)}</button>`;
     const body = this.tab === "device" ? this._deviceHtml(g) : this._chartHtml(g);
     this.host._setHtml(dlg, `<div class="ag-sv ag-hl ag-dl" data-tab="${this.tab}" ${body.busy ? "data-busy" : ""}>
