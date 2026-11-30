@@ -4,7 +4,7 @@ Mitglied ankommen. Dreistufig, nach Zyklus (nie beim Scharfschalten), Standard a
 
   Stufe 1  stiller Befehl `request_location_update`: das Handy meldet sich von selbst (Standort oder "Last Update Trigger" ändert sich)
   Stufe 2  Meldung mit einem Bild von einer eigenen Adresse (`DeliveryProbeView`): lädt das Handy das Bild, ist der Empfang bestätigt. Sie geht passiv hinaus (kein Banner, kein Ton),
-           ist aber im Mitteilungszentrum sichtbar; nach dem Ende wird sie abgeräumt, sofort und noch zweimal später (`CLEAR_AGAIN`), ob das Handy es zulässt, entscheidet iOS
+           ist aber im Mitteilungszentrum sichtbar; am Ende ersetzt eine leise Meldung unter demselben Tag sie (`_finish_messages`), danach wird abgeräumt, sofort und noch zweimal später (`CLEAR_AGAIN`), ob iOS das zulässt, entscheidet iOS
   Stufe 3  Push-Meldung mit der Push-Aktion "Habe ich erhalten": sie bleibt stehen und zählt, solange die Frist läuft
 
 Die Frist "Ausfall gilt nach" zählt ab dem Beginn der Prüfung; die Wartezeiten der Stufen werden auf die verbleibende Frist gekürzt. Innerhalb der Frist werden die
@@ -20,6 +20,7 @@ Adresse des Bildes, die Kennung einer Push-Aktion oder der Text einer Ausnahme i
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import logging
 import secrets
 import time
@@ -80,6 +81,7 @@ class DeliveryCheck:
         self._tokens: dict[str, dict[str, Any]] = {}  # Code des Bildes -> Lauf eines Geräts (nur im Speicher)
         self._unsubs: list[Any] = []
         self._later: set[asyncio.Task[Any]] = set()  # späteres Abräumen (CLEAR_AGAIN)
+        self._later_for: dict[str, asyncio.Task[Any]] = {}  # je Gruppe und Gerät das laufende spätere Abräumen: eine neue Prüfung beendet es
         self._pending: dict[str, set[str]] = {}  # Dienst der Gruppe -> Geräte, die gerade geprüft werden
         self.started = False
 
@@ -129,6 +131,7 @@ class DeliveryCheck:
         self._unsubs.clear()
         for task in list(self._later):
             task.cancel()
+        self._later_for.clear()
         for task in list(self._runs.values()):
             task.cancel()
         if self._runs:
@@ -390,7 +393,10 @@ class DeliveryCheck:
         tried: list[int] = []
         token = secrets.token_urlsafe(16)
         action = f"ALARMAGEDDON_RECEIVED_{secrets.token_hex(6)}"
-        tag = f"alarmageddon-delivery-{secrets.token_hex(4)}"
+        # Der Tag ist je Gruppe und Gerät fest (Meldung des Nutzers 2026-11-30): die Meldungen der nächsten Prüfung und der Hinweis am Ende ersetzen so die vorigen, statt sich zu sammeln.
+        # Ein Hash, nie der Name des Geräts oder der Gruppe.
+        tag = "alarmageddon-delivery-" + hashlib.sha256(f"{service}|{member}".encode()).hexdigest()[:10]
+        self._stop_later(f"{service}|{member}")  # das späte Abräumen der vorigen Prüfung würde sonst die neuen Meldungen mit demselben Tag entfernen
         entities = self._device_entities(member)
 
         def confirm(stage: int) -> None:
@@ -497,11 +503,7 @@ class DeliveryCheck:
             secs = max(0.0, how["at"] - sent.get(stage, started))
             group["members"][member] = {"state": "ok", "since": stamp, "last_ok": stamp, "stage": stage}
             self.log.record(service, member, "ok", stage, by, now, secs, tried)
-            if 2 in tried or 3 in tried:
-                tags = [tag + "-image"] + ([tag + "-action"] if stage == 3 else [])
-                for one in tags:
-                    await self._notify(member, {"message": "clear_notification", "data": {"tag": one}})
-                self._clear_later(member, tags)
+            await self._finish_messages(member, tag, tried, f"{service}|{member}")
         else:
             previous = group["members"].get(member, {})
             failed = {"state": "failed", "since": previous.get("since") if previous.get("state") == "failed" else stamp}
@@ -509,13 +511,37 @@ class DeliveryCheck:
                 failed["last_ok"] = previous["last_ok"]
             group["members"][member] = failed
             self.log.record(service, member, "failed", 0, by, now, None, tried)
-            for one in (tag + "-image", tag + "-action"):
-                await self._notify(member, {"message": "clear_notification", "data": {"tag": one}})
-            self._clear_later(member, [tag + "-image", tag + "-action"])
+            await self._finish_messages(member, tag, tried, f"{service}|{member}")
         self._save()
 
+    async def _finish_messages(self, member: str, tag: str, tried: Any, key: str) -> None:
+        """
+        Die Meldungen von Stufe 2 und 3 am Ende der Prüfung loswerden (Wunsch des Nutzers 2026-11-30): iOS führt den Befehl "clear_notification" nur mit Hintergrundzeit aus
+        und lässt die Meldung oft stehen. Darum zuerst eine leise Meldung unter demselben Tag, die die erste ersetzt (das tut jede sichtbare Meldung zuverlässig; es bleibt
+        höchstens eine je Gerät, ohne Bild und ohne Knopf), danach das Abräumen wie bisher (sofort und später noch zweimal): klappt es, ist auch sie weg. Nie etwas, das die Prüfung aufhält.
+        """
+        tags = [t for stage, t in ((2, tag + "-image"), (3, tag + "-action")) if stage in tried]
+        for one in tags:
+            payload = {
+                "title": _text(self.hass, "delivery_done_title"),
+                "message": _text(self.hass, "delivery_done_body"),
+                "data": {"tag": one, "subtitle": SUBTITLE, "icon_url": ICON_URL_PATH, "push": {"interruption-level": "passive"}},
+            }
+            await self._notify(member, payload)
+        for one in tags:
+            await self._notify(member, {"message": "clear_notification", "data": {"tag": one}})
+        if tags:
+            self._clear_later(member, tags, key)
+
     @callback
-    def _clear_later(self, member: str, tags: list[str]) -> None:
+    def _stop_later(self, key: str) -> None:
+        """Das spätere Abräumen einer früheren Prüfung dieses Geräts beenden (eine neue Prüfung nutzt dieselben Tags)."""
+        task = self._later_for.pop(key, None)
+        if task is not None:
+            task.cancel()
+
+    @callback
+    def _clear_later(self, member: str, tags: list[str], key: str) -> None:
         """Das Abräumen nach `CLEAR_AGAIN` wiederholen; eine Hintergrundaufgabe, die nie etwas aufhält und mit dem Beenden der Prüfung endet."""
 
         async def again() -> None:
@@ -527,6 +553,8 @@ class DeliveryCheck:
         task = self.hass.async_create_background_task(again(), "alarmageddon delivery clear again")
         self._later.add(task)
         task.add_done_callback(self._later.discard)
+        self._stop_later(key)
+        self._later_for[key] = task
 
     # ----- Bestätigung durch das Bild -----
 

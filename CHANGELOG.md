@@ -7,6 +7,12 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.107.0] - 2026-11-30
+
+### Changed
+
+- **Reception check: the messages of steps 2 and 3 are replaced at the end.** On the iPhone the instruction to clear a message ("clear_notification") often runs only with background time, and the message stayed. After the check a quiet note with the same tag now replaces the message with image and the push action ("The check is over, you can delete this message", no image, no button, no banner and no sound), so at most one message stays on a phone, and the next check replaces it again. The clearing as before (at once, after 30 seconds and after 5 minutes) still follows: if it works, the note is gone too. The tag of the messages is now fixed per group and device (a hash, never a name; before it was random for each check), so the messages and the note of the next check replace the ones of the previous check instead of piling up, and the late clearing of a previous check ends when a new one starts. A check with only step 1 sends nothing. Not yet checked on the iPhone.
+
 ## [1.106.2] - 2026-11-30
 
 ### Changed
@@ -2757,6 +2763,7 @@ First pre-release: the alarm core with Apple HomeKit support. The graphical setu
 - **Restart:** state, delays and alarm continue after a restart or when the options change. An entry delay that ran out during the restart becomes an alarm. A sensor that comes back from "unavailable" as open does not trigger.
 - **Languages:** English and German.
 
+[1.107.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.107.0
 [1.106.2]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.106.2
 [1.106.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.106.1
 [1.106.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.106.0

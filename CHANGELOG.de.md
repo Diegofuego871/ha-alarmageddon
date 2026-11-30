@@ -7,6 +7,12 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [1.107.0] - 2026-11-30
+
+### Geändert
+
+- **Empfangsprüfung: die Meldungen von Stufe 2 und 3 werden am Ende ersetzt.** Am iPhone läuft die Anweisung zum Abräumen ("clear_notification") oft nur mit Hintergrundzeit, die Meldung blieb stehen. Nach der Prüfung ersetzt jetzt ein leiser Hinweis unter demselben Tag die Meldung mit Bild und die Push-Aktion ("Die Prüfung ist vorbei, du kannst diese Meldung löschen", ohne Bild, ohne Knopf, ohne Banner und Ton), so bleibt höchstens eine Meldung je Handy stehen, und die nächste Prüfung ersetzt sie wieder. Das Abräumen wie bisher (sofort, nach 30 Sekunden und nach 5 Minuten) folgt weiter: klappt es, ist auch der Hinweis weg. Der Tag der Meldungen ist jetzt je Gruppe und Gerät fest (ein Hash, nie ein Name; bisher war er je Prüfung zufällig), so ersetzen die Meldungen und der Hinweis der nächsten Prüfung die der vorigen, statt sich zu sammeln, und das späte Abräumen einer vorigen Prüfung endet, wenn eine neue beginnt. Eine Prüfung nur mit Stufe 1 sendet nichts. Am iPhone noch nicht geprüft.
+
 ## [1.106.2] - 2026-11-30
 
 ### Geändert
@@ -2757,6 +2763,7 @@ Erste Vorabversion: der Kern der Alarmanlage mit Unterstützung für Apple HomeK
 - **Neustart:** Zustand, Verzögerungen und Alarm laufen nach einem Neustart oder beim Ändern der Optionen weiter. Eine Eingangsverzögerung, die während des Neustarts abgelaufen ist, wird zum Alarm. Ein Sensor, der aus "nicht verfügbar" als offen zurückkommt, löst nicht aus.
 - **Sprachen:** Englisch und Deutsch.
 
+[1.107.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.107.0
 [1.106.2]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.106.2
 [1.106.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.106.1
 [1.106.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.106.0

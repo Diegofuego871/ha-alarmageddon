@@ -612,6 +612,97 @@ async def test_after_a_long_check_the_slots_that_passed_are_treated_as_done(hass
     assert check.groups[GROUP]["done_slot"] == check.groups[GROUP]["last_run"]
 
 
+async def test_the_messages_are_replaced_first_by_a_quiet_one_so_at_most_one_stays_when_ios_ignores_the_clearing(hass: HomeAssistant) -> None:
+    """
+    Wunsch des Nutzers 2026-11-30: iOS führt "clear_notification" oft nicht aus (die Meldung blieb stehen). Darum geht vor dem Abräumen eine leise Meldung unter demselben Tag hinaus, die
+    die erste ersetzt: ohne Bild und ohne Knopf, mit dem Hinweis, dass man sie löschen kann. So bleibt höchstens eine Meldung je Gerät stehen.
+    """
+    check, phone = await build(hass)
+    phone.answer["action"] = True
+    check.async_run(GROUP)
+    await finish(hass, check)
+    done = [c for c in phone.calls if "delivery" not in str(c.get("message")) and c.get("title") and not (c.get("data") or {}).get("image") and not (c.get("data") or {}).get("actions")]
+    tags = sorted(c["data"]["tag"].rsplit("-", 1)[1] for c in done)
+    assert tags == ["action", "image"], phone.calls  # je eine Ersatzmeldung für die Meldung mit Bild und für die Push-Aktion
+    for call in done:
+        assert call["data"]["push"] == {"interruption-level": "passive"} and "image" not in call["data"] and "actions" not in call["data"]
+        assert "löschen" in call["message"] or "delete" in call["message"]
+    # Reihenfolge: erst ersetzen, dann abräumen (klappt das Abräumen nicht, bleibt die Ersatzmeldung)
+    order = [("clear" if c.get("message") == "clear_notification" else "send") for c in phone.calls if c.get("message") == "clear_notification" or c in done]
+    assert order[:2] == ["send", "send"] and order[2] == "clear"
+
+
+async def test_the_tag_of_the_messages_is_the_same_in_every_check_so_the_next_check_replaces_the_note(hass: HomeAssistant) -> None:
+    """
+    Meldung des Nutzers 2026-11-30: war der Tag je Prüfung zufällig, ersetzte die nächste Prüfung den Hinweis am Ende nicht, die Hinweise hätten sich gesammelt. Der Tag ist je Gruppe und
+    Gerät fest (ein Hash, nie ein Name) und gleich für die Meldung mit Bild, den Hinweis und die Meldung der nächsten Prüfung.
+    """
+    check, phone = await build(hass)
+    phone.answer["image"] = True
+    check.async_run(GROUP)
+    await finish(hass, check)
+    first = {c["data"]["tag"] for c in phone.calls if (c.get("data") or {}).get("tag")}
+    phone.calls.clear()
+    check.async_run(GROUP)
+    await finish(hass, check)
+    second = {c["data"]["tag"] for c in phone.calls if (c.get("data") or {}).get("tag")}
+    assert first == second and len(first) == 1, (first, second)  # Bild, Hinweis und Abräumen: ein Tag, in jeder Prüfung derselbe
+    tag = next(iter(first))
+    assert tag.endswith("-image") and "Familie" not in tag and "anna" not in tag.lower() and "familie" not in tag  # nie der Name der Gruppe oder des Geräts
+
+
+async def test_two_groups_with_the_same_phone_use_different_tags(hass: HomeAssistant) -> None:
+    check, phone = await build(hass)
+    await _group(hass, "Zweite", [PHONE])
+    other = "notify.zweite"
+    phone.answer["image"] = True
+    check.async_run(GROUP)
+    await finish(hass, check)
+    one = {c["data"]["tag"] for c in phone.calls if (c.get("data") or {}).get("tag") and c.get("message") != "clear_notification"}
+    phone.calls.clear()
+    await check.async_set_config(other, {"enabled": True, "rhythm": "monthly", "weekday": 6, "time": "10:00", "stages": [1, 2, 3], "fail_after": {"value": 3, "unit": "hours"}, "repeat": {"enabled": True, "count": 3}})
+    assert check.async_run(other) is None
+    for _ in range(200):
+        if other not in check._runs:
+            break
+        await asyncio.sleep(0.05)
+    two = {c["data"]["tag"] for c in phone.calls if (c.get("data") or {}).get("tag") and c.get("message") != "clear_notification"}  # ohne das späte Abräumen der ersten Gruppe
+    assert one and two and one.isdisjoint(two)
+
+
+async def test_a_new_check_ends_the_late_clearing_of_the_previous_one(hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Das späte Abräumen (30 s, 5 min) nutzt denselben Tag: es würde sonst die Meldungen der neuen Prüfung entfernen."""
+    monkeypatch.setattr(dv, "CLEAR_AGAIN", (30.0, 300.0))
+    check, phone = await build(hass)
+    phone.answer["image"] = True
+    check.async_run(GROUP)
+    await finish(hass, check)
+    previous = list(check._later)
+    assert len(previous) == 1
+    check.async_run(GROUP)
+    await asyncio.sleep(0.01)
+    assert GROUP in check._runs and (previous[0].cancelled() or previous[0].done())  # schon beim Beginn der neuen Prüfung, nicht erst an ihrem Ende
+    await finish(hass, check)
+    await asyncio.sleep(0)
+    assert len([t for t in check._later if not t.done()]) == 1 and len(check._later_for) == 1  # nur das späte Abräumen der neuen Prüfung läuft
+
+
+async def test_a_check_without_stage_two_or_three_sends_no_replacement(hass: HomeAssistant) -> None:
+    check, phone = await build(hass, stages=[1])
+    phone.answer["location"] = True
+    check.async_run(GROUP)
+    await finish(hass, check)
+    assert phone.messages("clear_notification") == [] and not any(c.get("title") for c in phone.calls)
+
+
+async def test_a_failed_check_also_replaces_the_messages(hass: HomeAssistant) -> None:
+    check, phone = await build(hass)
+    check.async_run(GROUP)
+    await finish(hass, check)
+    replaced = sorted(c["data"]["tag"].rsplit("-", 1)[1] for c in phone.calls if c.get("title") and (c.get("data") or {}).get("push") and not (c["data"].get("image") or c["data"].get("actions")))
+    assert state_of(check)["state"] == "failed" and replaced == ["action", "image"]
+
+
 async def test_the_messages_are_cleared_again_later_in_case_the_first_attempt_came_too_early(hass: HomeAssistant) -> None:
     """Meldung des Nutzers 2026-11-30: die Meldung mit Bild blieb stehen. Die erste Anweisung zum Abräumen kommt sofort nach der Bestätigung; sie wird noch zweimal wiederholt."""
     check, phone = await build(hass)
