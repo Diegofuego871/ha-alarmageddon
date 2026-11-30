@@ -11,7 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Added
 
-- **Reception check: expert mode.** The switch "Expert mode" sits at the bottom left of the form, next to Cancel and Save. When on, the computed wait text between the steps becomes fields (number with minutes, hours or days, 1 minute to 14 days): "No answer? Next step after" between the chosen steps, and, with "Try again if there is no answer" on, "No answer? Start over after" below the steps with an arrow back to the top. When switched on, the fields hold what the automatic mode did. If the waits do not fit into the limit ("Counts as failed after") or the repeats do not fit, a red message appears and Save stays disabled; nothing is shortened silently (the server checks the same). The settings carry `expert` and `wait_after` and are part of the backup.
+- **Reception check: expert mode.** The switch "Expert mode" sits at the bottom left of the form, next to Cancel and Save. When on, the computed wait text between the steps becomes fields (number with minutes, hours or days, 1 minute to 14 days): "No answer? Next step after" between the chosen steps, and, with "Try again if there is no answer" on, "No answer? Start over after" below the steps with an arrow back to the top. When switched on, the fields hold what the automatic mode did. If the waits do not fit into the limit ("Counts as failed after") or the repeats do not fit, a red message appears and Save stays disabled; nothing is shortened silently (the server checks the same). The red message offers a pill with the computed maximum that still fits (repeats or the wait before the last step); a click applies it. The settings carry `expert` and `wait_after` and are part of the backup.
 
 ### Changed
 

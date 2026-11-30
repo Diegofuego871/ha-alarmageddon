@@ -315,6 +315,37 @@ export class GroupsUi {
     return c.expert ? Number(c.repeat.count) : DL_AUTO_COUNT;
   }
 
+  // Vorschlag zur roten Meldung (Wunsch des Nutzers 2026-11-30): immer das berechnete Maximum, das gerade noch passt; ein Klick übernimmt es
+  // Wiederholungen: grösste Anzahl, deren letzte Runde noch vor dem Ende der Frist beginnt; Wartezeiten: die späteste Zeit vor der letzten Stufe, die allein noch passt
+  _expertFix(c) {
+    const problem = this._expertProblem(c);
+    const fail = dlSeconds(c.fail_after);
+    if (!problem || !Number.isFinite(fail)) return null;
+    if (problem === "dlExpertRepeats") {
+      const count = Math.ceil(fail / this._cycle(c)) - 1;
+      return count >= 1 ? { kind: "count", count } : null;
+    }
+    const w = this._stageWaits(c);
+    const st = [...c.stages].sort().slice(0, -1);
+    if (!w || !st.length) return null;
+    // Von der letzten Zeit zur ersten: die erste, die mit einem Wert von mindestens 1 Minute noch passt, bekommt das Maximum (die anderen bleiben, wie sie sind)
+    for (const key of [...st].reverse()) {
+      const others = st.filter((n) => n !== key).reduce((a, n) => a + w[n], 0);
+      const seconds = Math.floor((fail - others - 1) / 60) * 60;
+      if (seconds >= 60) return { kind: "wait", key, seconds };
+    }
+    return null;
+  }
+
+  // Inhalt der roten Meldung: Symbol, Text und, wenn es ein Maximum gibt, die Pille mit dem Vorschlag
+  _problemInner(c) {
+    const problem = this._expertProblem(c);
+    if (!problem) return "";
+    const fix = this._expertFix(c);
+    const label = !fix ? "" : fix.kind === "count" ? this._t("dlFixCount", { count: fix.count }) : this._t("dlFixWait", { n: fix.key, time: fmtDur(fix.seconds) });
+    return `${ic("alert", 14)} <span>${esc(this._t(problem, { count: this._count(c), cycle: fmtDur(this._cycle(c)) }))}</span>${label ? `<button type="button" class="ag-chip ag-dl-fix" data-grp="dl-fix">${esc(label)}</button>` : ""}`;
+  }
+
   _expertBlock(c) {
     return c.expert && (!this._waitKeys(c).every((n) => dlWaitOk(c.wait_after[n])) || Boolean(this._expertProblem(c)));
   }
@@ -347,8 +378,8 @@ export class GroupsUi {
 
   // Eine Zeile des Formulars (Variante B des Mockups empfangspruefung-felder-v1, Wunsch des Nutzers 2026-11-30): Beschriftung rechtsbündig dicht vor dem Feld,
   // alle Felder gleich breit und rechtsbündig; Zahlfelder sind alle gleich klein und stehen genau übereinander
-  _frow(label, inner, bad = false) {
-    return `<label class="ag-dl-frow"><span class="ag-dl-lab">${esc(label)}</span><span class="ag-dl-fc ag-dl-pair ${bad ? "bad" : ""}">${inner}</span></label>`;
+  _frow(label, inner, bad = false, cls = "") {
+    return `<label class="ag-dl-frow ${cls}"><span class="ag-dl-lab">${esc(label)}</span><span class="ag-dl-fc ag-dl-pair ${bad ? "bad" : ""}">${inner}</span></label>`;
   }
 
   // Die Einstellungen der Prüfung: Schalter, Rhythmus (Wochentag, Uhrzeit), Stufen, Frist, Wiederholung. Kurz gehalten: die Erklärung steht im Handbuch.
@@ -376,7 +407,7 @@ export class GroupsUi {
     const countBad = !dlCountFine(c);
     const repeat = `<div class="ag-dl-rep"><div class="ag-dl-stage">${rowIcon("history", c.repeat.enabled)}<button type="button" class="ag-toggle ${c.repeat.enabled ? "on" : ""}" data-grp="dl-repeat" role="switch" aria-checked="${c.repeat.enabled}" aria-label="${esc(t("dlRepeat"))}"></button>
       <div class="ag-dl-sttx"><b>${esc(t("dlRepeat"))}</b><small>${esc(t("dlRepeatTip"))}</small></div></div>
-      ${c.repeat.enabled && c.expert ? this._frow(t("dlRepeatCount"), `<input class="ag-input small" type="number" min="1" max="500" step="1" inputmode="numeric" data-grp="dl-count" value="${esc(Number.isNaN(c.repeat.count) ? "" : c.repeat.count)}" aria-label="${esc(t("dlRepeatCount"))}"><span class="ag-dl-gap"></span>`, countBad) : ""}</div>`;
+      ${c.repeat.enabled && c.expert ? this._frow(t("dlRepeatCount"), `<input class="ag-input small" type="number" min="1" max="500" step="1" inputmode="numeric" data-grp="dl-count" value="${esc(Number.isNaN(c.repeat.count) ? "" : c.repeat.count)}" aria-label="${esc(t("dlRepeatCount"))}"><span class="ag-dl-gap"></span>`, countBad, "stack") : ""}</div>`;
     // Zeilen je nach Rhythmus (Wunsch des Nutzers 2026-11-30): minütlich und stündlich: nur "Alle [Zahl] Minuten/Stunden", kein Wochentag, keine Uhrzeit; täglich: "Alle [Zahl] Tage" und die
     // Uhrzeit, kein Wochentag; wöchentlich, monatlich, alle 3 Monate: Wochentag und Uhrzeit
     const everyBad = !dlEveryOk(c.every);
@@ -388,7 +419,7 @@ export class GroupsUi {
     const lastStage = [...c.stages].sort().slice(-1)[0];
     const restart = c.expert && wkeys.includes(lastStage) ? `<div class="ag-dl-restart"><span class="ag-dl-loop" aria-hidden="true">${ic("arrowUp", 18)}</span>${waitRow(lastStage, "dlWaitRestart")}</div>` : "";
     const problem = this._expertProblem(c);
-    const expert = `<div class="ag-dl-rep"><small class="ag-warntext ag-dl-problem" ${problem ? "" : "hidden"}>${ic("alert", 14)} <span>${problem ? esc(t(problem, { count: this._count(c), cycle: fmtDur(this._cycle(c)) })) : ""}</span></small></div>`;
+    const expert = `<div class="ag-dl-rep"><small class="ag-warntext ag-dl-problem" ${problem ? "" : "hidden"}>${this._problemInner(c)}</small></div>`;
     const fields = `<div class="ag-dl-fields" ${c.enabled ? "" : "hidden"}>
       ${rows.join("")}
       <div class="ag-dl-stages">${stage(1, "eyeOff")}${then(1)}${stage(2, "eye")}${then(2)}${stage(3, "bell")}</div>
@@ -470,8 +501,7 @@ export class GroupsUi {
     const pe = this._formDlg().querySelector(".ag-dl-problem");
     if (pe) {
       pe.hidden = !problem;
-      const tx = pe.querySelector("span");
-      if (tx) tx.textContent = problem ? this._t(problem, { count: this._count(c), cycle: fmtDur(this._cycle(c)) }) : "";
+      pe.innerHTML = this._problemInner(c);
     }
     if (c.expert) return;
     this._formDlg().querySelectorAll(".ag-dl-then small").forEach((el, i) => {
@@ -719,6 +749,11 @@ export class GroupsUi {
     } else if (act === "dl-repeat") {
       this.edit.dl.repeat = { ...this.edit.dl.repeat, enabled: !this.edit.dl.repeat.enabled };
       if (this.edit.dl.expert) this._fillWaits();
+      this._redrawDl();
+    } else if (act === "dl-fix") {
+      const fix = this._expertFix(this.edit.dl);
+      if (fix?.kind === "count") this.edit.dl.repeat = { ...this.edit.dl.repeat, count: fix.count };
+      else if (fix?.kind === "wait") this.edit.dl.wait_after[fix.key] = dlSplit(fix.seconds);
       this._redrawDl();
     } else if (act === "dl-expert") {
       this.edit.dl.expert = !this.edit.dl.expert;
