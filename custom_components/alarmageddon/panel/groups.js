@@ -141,7 +141,7 @@ export class GroupsUi {
       const play = `<button class="ag-iconbtn ${running ? "ag-running" : ""}" data-grp="dl-test" data-service="${esc(g.service)}" ${on ? "" : "disabled"} title="${esc(on ? t(running ? "dlStop" : "dlTest") : t("dlTestOff"))}" aria-label="${esc(`${t(running ? "dlStop" : "dlTest")}: ${g.name}`)}">${ic(running ? "stop" : "play", 18)}</button>`;
       const hist = `<button class="ag-iconbtn" data-grp="dl-open" data-service="${esc(g.service)}" ${on || dl?.last_run ? "" : "disabled"} title="${esc(t("dlHistory"))}" aria-label="${esc(`${t("dlHistory")}: ${g.name}`)}">${ic("chartBox", 18)}</button>`;
       const edit = g.ha ? `<button class="ag-iconbtn" data-grp="edit" data-service="${esc(g.service)}" title="${esc(`${t("groupEdit")}: ${g.name}`)}" aria-label="${esc(`${t("groupEdit")}: ${g.name}`)}">${ic("pencil", 18)}</button>` : btn("edit", "pencil", `${t("groupEdit")}: ${g.name}`, g.id);
-      const acts = `<div class="ag-wf-btns ag-codebtns">${dl ? play + hist : ""}${edit}${g.ha ? "" : btn("del", "trash", `${t("remove")}: ${g.name}`, g.id)}</div>`;
+      const acts = `<div class="ag-wf-btns ag-codebtns">${dl ? play + hist : ""}${edit}${g.ha ? `<span class="ag-btn-gap" aria-hidden="true"></span>` : btn("del", "trash", `${t("remove")}: ${g.name}`, g.id)}</div>`; // eine Gruppe von Home Assistant lässt den Platz des Papierkorbs leer: alle Knöpfe stehen in jeder Zeile an derselben Stelle (Wunsch des Nutzers 2026-11-30)
       return `<tr data-group="${esc(g.id || `ha:${g.name}`)}" class="${g.ha ? "ag-grp-ha" : ""}"><td class="ag-codename ag-grp-name"><div class="ag-grp-title"><b>${esc(g.name)}</b>${badge ? `<span class="ag-grp-tags">${badge}</span>` : ""}</div>${this._statusHtml(g)}
         <div class="ag-grp-under">${this._pills(g.members)}</div></td><td class="ag-grp-memcol">${this._pills(g.members)}</td><td class="ag-acts">${acts}</td></tr>`;
     }).join("");
@@ -326,7 +326,7 @@ export class GroupsUi {
     const rows = [this._frow(t("dlRhythm"), `<select class="ag-input" data-grp="dl-rhythm">${rhythms}</select>`)];
     if (isInterval) rows.push(this._frow(t("dlEvery"), `<input class="ag-input small" type="number" min="1" step="1" inputmode="numeric" data-grp="dl-num" data-which="every" value="${esc(Number.isNaN(c.every.value) ? "" : c.every.value)}" aria-label="${esc(t("dlEvery"))}"><span class="ag-dl-unitw">${esc(t(`dlUnit_${c.every.unit}`))}</span>`, everyBad));
     else rows.push(this._frow(t("dlWeekday"), `<select class="ag-input" data-grp="dl-weekday">${days}</select>`));
-    if (!isInterval || c.every.unit === "days") rows.push(this._frow(t("dlTime"), `<input class="ag-input" type="time" data-grp="dl-time" value="${esc(c.time)}">`));
+    if (!isInterval || c.every.unit === "days") rows.push(this._frow(t("dlTime"), `<span class="ag-dl-time"><span class="ag-input ag-dl-timev" aria-hidden="true">${esc(c.time)}</span><input class="ag-input" type="time" data-grp="dl-time" value="${esc(c.time)}"></span>`));
     const fields = `<div class="ag-dl-fields" ${c.enabled ? "" : "hidden"}>
       ${rows.join("")}
       <div class="ag-dl-stages">${stage(1, "eyeOff")}${then(1)}${stage(2, "eye")}${then(2)}${stage(3, "bell")}</div>
@@ -680,6 +680,8 @@ export class GroupsUi {
     }
     if (el.dataset.grp === "dl-time" && this.edit) {
       if (/^([01]\d|2[0-3]):[0-5]\d$/.test(el.value)) this.edit.dl.time = el.value;
+      const shown = el.closest(".ag-dl-time")?.querySelector(".ag-dl-timev");
+      if (shown) shown.textContent = el.value;
       this._redrawFlow();
       return true;
     }

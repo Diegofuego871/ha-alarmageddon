@@ -1753,6 +1753,7 @@ h3.ag-ttl > span:last-child { min-width: 0; overflow-wrap: anywhere; }
 .ag-codetable th.ag-codeacts { width: 1%; }
 .ag-codetable td.ag-acts { padding-right: 12px; }
 .ag-codebtns { justify-content: flex-end; gap: 8px; }
+.ag-btn-gap { width: 44px; height: 44px; flex: none; }
 :host([narrow]) .ag-codetable td { padding-left: 6px; padding-right: 6px; }
 :host([narrow]) .ag-codetable td:first-child { padding-left: 12px; }
 :host([narrow]) .ag-codetable th { padding: 0; }
@@ -2299,14 +2300,16 @@ button.ag-wf-prob { cursor: pointer; } button.ag-wf-prob:hover { background: col
 .ag-dl-fc > .ag-input { width: 100%; min-width: 0; max-width: 100%; box-sizing: border-box; margin: 0; }
 .ag-dl-fc > .ag-input.small { width: 72px; flex: none; }
 .ag-dl-fc > .ag-input.rest { width: auto; flex: 1; padding-left: 10px; padding-right: 30px; font-size: 14px; text-overflow: clip; }
-.ag-dl-fc > input[type="time"] { display: block; -webkit-appearance: none; appearance: none; text-align: left; }
-.ag-dl-fc > input[type="time"]::-webkit-calendar-picker-indicator { display: none; }
-/* iOS/WebKit zentriert den Wert eines Zeitfelds von sich aus (Meldung des Nutzers 2026-11-30, 10:00 stand mittig und zu hoch): wie jedes andere Feld links und mittig in der Zeile */
-.ag-dl-fc > input[type="time"]::-webkit-date-and-time-value { text-align: left; min-height: 1.4em; margin: 0; }
-.ag-dl-fc > input[type="time"]::-webkit-datetime-edit { padding: 0; text-align: left; }
-.ag-dl-fc > input[type="time"]::-webkit-datetime-edit-fields-wrapper { padding: 0; }
-.ag-dl-gap { flex: 1; }
-.ag-dl-unitw { flex: 1; min-width: 0; color: var(--ag-text2); }
+/* Uhrzeit (Meldung des Nutzers 2026-11-30: am iPhone stand sie mitten im Feld und zu hoch, das Zeitfeld von iOS lässt sich nicht gestalten): ein schmales Feld; auf Geräten mit Touch zeigt ein normales Feld
+   den Wert links und mittig, das echte Zeitfeld liegt unsichtbar darüber und öffnet beim Tippen die Auswahl von iOS; am Computer steht das echte Feld selbst da */
+.ag-dl-fc > .ag-dl-time { position: relative; width: 96px; flex: none; display: block; }
+.ag-dl-time > input[type="time"] { display: block; width: 100%; min-width: 0; box-sizing: border-box; margin: 0; -webkit-appearance: none; appearance: none; text-align: left; }
+.ag-dl-time > input[type="time"]::-webkit-calendar-picker-indicator { display: none; }
+.ag-dl-timev { display: none; }
+@media (pointer: coarse) {
+  .ag-dl-timev { display: flex; align-items: center; justify-content: flex-start; width: 100%; box-sizing: border-box; margin: 0; pointer-events: none; }
+  .ag-dl-time > input[type="time"] { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; }
+}
 .ag-dl-fc.bad > input { border-color: var(--ag-danger, #e53935); }
 /* Gleich breite Hälften (Wunsch des Nutzers 2026-11-29): Eingabe links, Auswahl rechts, genau mittig; Rhythmus steht allein in der ersten Zeile */
 /* iOS (WKWebView) zeichnet ein Zeitfeld mit eigener Breite und lässt es über den Rand ragen (Bildschirmfoto des Nutzers 2026-11-30): ohne eigenes Aussehen des Systems, mit fester Breite der Spalte */

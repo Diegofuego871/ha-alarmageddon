@@ -7,6 +7,13 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [1.106.1] - 2026-11-30
+
+### Behoben
+
+- **Empfängergruppen: die Knöpfe stehen in jeder Zeile an derselben Stelle.** Eine Gruppe von Home Assistant lässt den Platz des Papierkorbs leer, so stehen Play, Verlauf und Stift in allen Zeilen genau übereinander (auf dem Handy und am Computer).
+- **Empfangsprüfung, Uhrzeit am iPhone:** die Uhrzeit stand noch immer mitten im Feld. Das iPhone zeichnet sein eigenes Zeitfeld und zentriert es, das lässt sich nicht ändern. Auf Geräten mit Touch zeigt jetzt ein gewöhnliches Feld die Zeit links und in der Zeilenmitte, und das echte Zeitfeld liegt unsichtbar darüber und öffnet beim Tippen die Auswahl des iPhones. Das Feld ist ausserdem schmaler (96 px). Am Computer bleibt es das echte Feld (am iPhone noch nicht geprüft).
+
 ## [1.106.0] - 2026-11-30
 
 ### Geändert
@@ -2744,6 +2751,7 @@ Erste Vorabversion: der Kern der Alarmanlage mit Unterstützung für Apple HomeK
 - **Neustart:** Zustand, Verzögerungen und Alarm laufen nach einem Neustart oder beim Ändern der Optionen weiter. Eine Eingangsverzögerung, die während des Neustarts abgelaufen ist, wird zum Alarm. Ein Sensor, der aus "nicht verfügbar" als offen zurückkommt, löst nicht aus.
 - **Sprachen:** Englisch und Deutsch.
 
+[1.106.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.106.1
 [1.106.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.106.0
 [1.105.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.105.1
 [1.105.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.105.0

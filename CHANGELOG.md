@@ -7,6 +7,13 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.106.1] - 2026-11-30
+
+### Fixed
+
+- **Recipient groups: the buttons stand in the same place in every row.** A group of Home Assistant leaves the place of the bin empty, so play, history and pencil stand exactly below each other in all rows (on the phone and on the computer).
+- **Reception check, time of day on the iPhone:** the time still stood in the middle of the field. The iPhone draws its own time field and centres it, which cannot be changed. On devices with touch an ordinary field now shows the time on the left and in the middle of the row, and the real time field lies invisibly on top and opens the picker of the iPhone on a tap. The field is also narrower (96 px). On the computer it stays the real field (not yet checked on the iPhone).
+
 ## [1.106.0] - 2026-11-30
 
 ### Changed
@@ -2744,6 +2751,7 @@ First pre-release: the alarm core with Apple HomeKit support. The graphical setu
 - **Restart:** state, delays and alarm continue after a restart or when the options change. An entry delay that ran out during the restart becomes an alarm. A sensor that comes back from "unavailable" as open does not trigger.
 - **Languages:** English and German.
 
+[1.106.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.106.1
 [1.106.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.106.0
 [1.105.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.105.1
 [1.105.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.105.0
