@@ -7,7 +7,24 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.105.0] - 2026-11-30
+
+### Changed
+
+- **Reception check, rhythm:** the choice is now minutely, hourly, daily, weekly, monthly, every 3 months. For minutely, hourly and daily a field appears to say how often: "every 5 minutes", "every 10 hours", "every 3 days" (1 minute to 365 days). Weekday and time of day appear only where they matter: minutely and hourly have neither, daily has only the time of day, weekly and longer have both. "Custom interval" is gone (the number is in every interval).
+- **History grid finer, like the HealthCheck log:** one cell per 5 minutes (3 hours, 36 cells), 15 minutes (12 hours, 48), 30 minutes (1 day, 48), 1 hour (7 days, 168), 6 hours (30 days, 120); so checks every minute or every few minutes are visible. 6 months (weeks) and 1 year (months) as before. A cell names day and time from 7 days on.
+- **Form of the reception check:** the labels stand right-aligned close in front of their field, all fields are equally wide (176 px) and end on the same right edge, and the number fields (interval, limit, number of repeats) are equally small and stand exactly one below the other (variant B of the mockup `empfangspruefung-felder-v1`). The time field can no longer stick out over the edge.
+
+### Fixed
+
+- **Texts about the message with image corrected:** step 2 does not go out invisibly. On the iPhone it arrives without banner and sound but is visible in the notification center; the statement in 1.104.0 that it is removed at once and normally never seen was wrong. The form, the explanation and the manual say so now, and the manual says that the silent command (step 1) often works on the iPhone only when the Companion App is opened.
+- **Messages of the reception check are cleared again later:** the first instruction to clear comes right after the confirmation, often before the message is shown. It is now repeated after 30 seconds and after 5 minutes (a background task that never holds a check). Whether the phone follows is up to iOS (not yet checked on the iPhone).
+- **History of the reception check updates itself during a check on schedule:** until now the open window did not notice a check that started or ended without a click (header "Being checked", play/stop button, grid, list). Every refresh of the data (every 30 seconds) now brings the open history up to date, and while a check runs the state is fetched every 3 seconds.
+- **The form of a group opens as wide as the windows behind it** (the list and the history) on the computer.
+
 ## [1.104.1] - 2026-11-30
+
+Not released; included in 1.105.0.
 
 ### Fixed
 
@@ -26,7 +43,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
-- **"Try again if there is no answer":** instead of the free field "Repeat every" there is a switch (default on) and the number of repeats (1 to 20, default 3), alone in its own row. The interval is always automatic (every 15 minutes, earlier with a short limit). Settings with a free interval are taken over: 0 = never becomes "off", everything else "on" with 20 repeats.
+- **"Try again if there is no answer":** instead of the free field "Repeat every" there is a switch (default on) and the number of repeats (1 to 20, default 3), alone in its own row. The interval is always automatic: the repeats are spread evenly over the limit (limit divided by repeats + 1, never faster than every 30 seconds), and the waits of the steps are shares of one round (25 %, 25 %, 50 %) instead of fixed 1, 3 and 30 minutes. Before, the repeats ended after the chosen number at 15-minute intervals (with 20 repeats after 5 hours of a 3-day limit); now they cover the whole limit. Settings with a free interval are taken over: 0 = never becomes "off", everything else "on" with 20 repeats.
 - **Message with image is silent, and the texts say so:** step 2 goes out without banner or sound and is removed again as soon as the phone has loaded the image, so it is normally never seen (decision of the user). The form, the explanation and the manual no longer call it "visible".
 - **Short explanation:** the text "What is the reception check?" is much shorter (purpose, steps, no answer, good to know).
 - **Icon before the switch:** in the form every row begins with the icon tile, then the switch, then the text, as everywhere else.
@@ -2701,7 +2718,7 @@ First pre-release: the alarm core with Apple HomeKit support. The graphical setu
 - **Restart:** state, delays and alarm continue after a restart or when the options change. An entry delay that ran out during the restart becomes an alarm. A sensor that comes back from "unavailable" as open does not trigger.
 - **Languages:** English and German.
 
-[1.104.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.104.1
+[1.105.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.105.0
 [1.104.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.104.0
 [1.103.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.103.0
 [1.102.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.102.0

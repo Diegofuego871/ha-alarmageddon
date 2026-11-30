@@ -2281,31 +2281,30 @@ button.ag-wf-prob { cursor: pointer; } button.ag-wf-prob:hover { background: col
 .ag-dl-form { margin: 0; }
 /* Ausgeschaltet: nur die Umrandung, kein Trennstrich unter dem Schalter (die verborgenen Felder machen ihn sonst zum "nicht letzten" Eintrag) */
 .ag-dl-form.off > .ag-setrow { border-bottom: 0; }
-.ag-dl-fields { display: grid; gap: 14px; padding: 4px 14px 14px; }
+.ag-dl-fields { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; padding: 4px 14px 14px; }
 .ag-dl-fields[hidden] { display: none; }
+/* Zeilen des Formulars (Variante B des Mockups empfangspruefung-felder-v1, Wunsch des Nutzers 2026-11-30): Beschriftung rechtsbündig dicht vor dem Feld, alle Felder gleich breit (176 px)
+   und rechtsbündig; die Zahlfelder (Abstand, Frist, Anzahl) sind alle gleich klein und stehen genau übereinander. Feste Breiten, nie nach dem Inhalt (ein Zeitfeld zeichnet jeder Browser anders) */
+.ag-dl-frow { min-width: 0; display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 14px; max-width: 460px; }
+.ag-dl-lab { flex: 1; min-width: 0; text-align: right; }
+.ag-dl-fc { width: 176px; flex: none; display: flex; align-items: center; gap: 8px; }
+.ag-dl-fc > .ag-input { width: 100%; min-width: 0; max-width: 100%; box-sizing: border-box; margin: 0; }
+.ag-dl-fc > .ag-input.small { width: 72px; flex: none; }
+.ag-dl-fc > .ag-input.rest { width: auto; flex: 1; padding-left: 10px; padding-right: 30px; font-size: 14px; text-overflow: clip; }
+.ag-dl-fc > input[type="time"] { display: block; -webkit-appearance: none; appearance: none; text-align: left; }
+.ag-dl-fc > input[type="time"]::-webkit-calendar-picker-indicator { display: none; }
+.ag-dl-gap { flex: 1; }
+.ag-dl-unitw { flex: 1; min-width: 0; color: var(--ag-text2); }
+.ag-dl-fc.bad > input { border-color: var(--ag-danger, #e53935); }
 /* Gleich breite Hälften (Wunsch des Nutzers 2026-11-29): Eingabe links, Auswahl rechts, genau mittig; Rhythmus steht allein in der ersten Zeile */
-.ag-dl-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-.ag-dl-grid.one { grid-template-columns: minmax(0, 1fr); }
 /* iOS (WKWebView) zeichnet ein Zeitfeld mit eigener Breite und lässt es über den Rand ragen (Bildschirmfoto des Nutzers 2026-11-30): ohne eigenes Aussehen des Systems, mit fester Breite der Spalte */
-.ag-dl-grid input[type="time"] { width: 100%; max-width: 100%; min-width: 0; display: block; box-sizing: border-box; -webkit-appearance: none; appearance: none; }
-.ag-dl-grid input[type="time"]::-webkit-calendar-picker-indicator { display: none; }
-.ag-dl-grid.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 /* Jede Spalte genau so breit wie ihre Hälfte, nie nach dem Inhalt des Feldes (die Breite eines Zeitfelds hängt vom Browser ab: in der CI war sie breiter) */
-.ag-dl-grid label { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; font-size: 13px; min-width: 0; }
-.ag-dl-grid label .ag-input { width: 100%; min-width: 0; box-sizing: border-box; margin: 0; }
 /* ausgegraut: Wochentag und Uhrzeit, wenn der Rhythmus sie nicht braucht */
-.ag-dl-grid label.off { opacity: .45; }
-.ag-dl-grid label.off .ag-input { cursor: not-allowed; }
-.ag-dl-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: center; }
-.ag-dl-pair input, .ag-dl-pair select { width: 100%; min-width: 0; box-sizing: border-box; margin: 0; }
-.ag-dl-pair.bad input { border-color: var(--ag-danger, #e53935); }
-.ag-dl-grid input[type="time"] { text-align: left; }
 .ag-dl-stages { display: grid; }
 .ag-dl-stage { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--ag-border, color-mix(in srgb, var(--ag-text) 14%, transparent)); }
 .ag-dl-stage:first-child { border-top: 0; }
 .ag-dl-stages .ag-dl-stage, .ag-dl-rep .ag-dl-stage { border-top: 0; }
 .ag-dl-rep { display: grid; gap: 14px; }
-.ag-dl-pair.one { grid-template-columns: minmax(0, 1fr); }
 /* Pfeil zwischen den Stufen (Variante A des Mockups empfangspruefung-stufen-v1): eine dünne Linie mit Pfeilspitze genau unter der Kachel, daneben "Keine Antwort? Dann ..."; kein Kreis, kein Rahmen, nichts sieht anklickbar aus */
 .ag-dl-then { display: flex; align-items: center; gap: 12px; height: 30px; margin: -4px 0; color: var(--ag-text2, color-mix(in srgb, var(--ag-text) 60%, transparent)); pointer-events: none; }
 .ag-dl-thenln { flex: none; width: var(--ag-tile, 40px); height: 100%; position: relative; }
@@ -2317,8 +2316,6 @@ button.ag-wf-prob { cursor: pointer; } button.ag-wf-prob:hover { background: col
 .ag-dl-stic { flex: none; display: inline-flex; opacity: .75; }
 .ag-dl-sttx { display: grid; min-width: 0; }
 .ag-dl-sttx small { opacity: .7; }
-.ag-dl-hint { margin-top: -6px; }
-:host([narrow]) .ag-dl-grid.two { grid-template-columns: minmax(0, 1fr); }
 /* Verlauf der Empfangsprüfung: Farben der Grafik (Stufe 1 grün, Stufe 2 blau, Stufe 3 orange, nicht erreicht rot, nicht prüfbar und keine Prüfung grau; ein Test hat nie eine eigene Farbe) */
 .ag-dl-c.s1, .ag-dl-pt.s1, .ag-dl-i.s1, .ag-dl-dot.s1 { fill: var(--ag-success); background: var(--ag-success); }
 .ag-dl-c.s2, .ag-dl-pt.s2, .ag-dl-i.s2, .ag-dl-dot.s2 { fill: #2196f3; background: #2196f3; }

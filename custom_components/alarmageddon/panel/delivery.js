@@ -252,7 +252,8 @@ export class DeliveryView extends SensorView {
 
   // ----- Grafiken -----
 
-  // Abschnitte des Zeitraums: Halbstunden (3 Std.), Stunden (12 Std., 1 Tag), Tage (7 und 30 Tage), Wochen (6 Monate), Kalendermonate (1 Jahr)
+  // Abschnitte des Zeitraums, fein wie beim HealthCheck-Protokoll (Wunsch des Nutzers 2026-11-30: minütliche Prüfungen sollen man sehen): 5 Minuten (3 Std., 36 Zellen), 15 Minuten
+  // (12 Std., 48), 30 Minuten (1 Tag, 48), Stunden (7 Tage, 168), 6 Stunden (30 Tage, 120), Wochen (6 Monate), Kalendermonate (1 Jahr)
   _edges(hours, now) {
     const end = now;
     if (hours >= 8760) {
@@ -267,7 +268,7 @@ export class DeliveryView extends SensorView {
       }
       return out;
     }
-    const step = hours <= 3 ? HOUR / 2 : hours <= 24 ? HOUR : hours <= 720 ? DAY : 7 * DAY;
+    const step = hours <= 3 ? HOUR / 12 : hours <= 12 ? HOUR / 4 : hours <= 24 ? HOUR / 2 : hours <= 168 ? HOUR : hours <= 720 ? 6 * HOUR : 7 * DAY;
     let last = end;
     if (step >= DAY && hours < 4320) {
       const mid = new Date(end);
@@ -276,6 +277,11 @@ export class DeliveryView extends SensorView {
     } else if (step < DAY) last = Math.ceil(end / step) * step;
     const n = Math.round((hours * HOUR) / step);
     return Array.from({ length: n }, (_v, i) => [last - (n - i) * step, last - (n - i - 1) * step]);
+  }
+
+  // Beschriftung eines Abschnitts: Uhrzeit bis 1 Tag; bei 7 und 30 Tagen Tag und Uhrzeit (die Zellen sind kürzer als ein Tag)
+  _cellLabel(ms, hours) {
+    return hours > 24 && hours <= 720 ? `${this._edgeLabel(ms, hours)} ${this._clock(ms)}` : this._edgeLabel(ms, hours);
   }
 
   _edgeLabel(ms, hours) {
@@ -320,7 +326,7 @@ export class DeliveryView extends SensorView {
         const c = cell.get(`${m}|${i}`);
         const x = L + i * cw;
         const w = Math.max(1, cw - (cw > 6 ? 2 : 0.6));
-        const tip = `${short(m)} · ${this._edgeLabel(a, d.hours)}${c ? ` · ${t(c.kind === "fail" ? "dlRes_failed" : c.kind === "na" ? "dlRes_na" : `dlLegS${c.kind.slice(1)}`)}` : ""}`;
+        const tip = `${short(m)} · ${this._cellLabel(a, d.hours)}${c ? ` · ${t(c.kind === "fail" ? "dlRes_failed" : c.kind === "na" ? "dlRes_na" : `dlLegS${c.kind.slice(1)}`)}` : ""}`;
         s += `<rect class="ag-dl-c ${c ? c.kind : "none"}" x="${x.toFixed(1)}" y="${y}" width="${w.toFixed(1)}" height="${rowH}" rx="${cw > 6 ? 3 : 1}"><title>${esc(tip)}</title></rect>`;
       });
     });

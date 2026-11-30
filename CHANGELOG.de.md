@@ -7,7 +7,24 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [1.105.0] - 2026-11-30
+
+### Geändert
+
+- **Empfangsprüfung, Rhythmus:** zur Wahl stehen minütlich, stündlich, täglich, wöchentlich, monatlich, alle 3 Monate. Bei minütlich, stündlich und täglich erscheint ein Feld, wie oft: "alle 5 Minuten", "alle 10 Stunden", "alle 3 Tage" (1 Minute bis 365 Tage). Wochentag und Uhrzeit erscheinen nur, wo sie etwas bewirken: minütlich und stündlich haben keines von beiden, täglich nur die Uhrzeit, wöchentlich und länger beides. "Eigener Abstand" gibt es nicht mehr (die Zahl steckt in jedem Abstand).
+- **Raster des Verlaufs feiner, wie beim HealthCheck-Protokoll:** eine Zelle je 5 Minuten (3 Stunden, 36 Zellen), 15 Minuten (12 Stunden, 48), 30 Minuten (1 Tag, 48), 1 Stunde (7 Tage, 168), 6 Stunden (30 Tage, 120); so sieht man auch Prüfungen jede Minute oder alle paar Minuten. 6 Monate (Wochen) und 1 Jahr (Monate) wie bisher. Ab 7 Tagen nennt eine Zelle Tag und Uhrzeit.
+- **Formular der Empfangsprüfung:** die Beschriftungen stehen rechtsbündig dicht vor ihrem Feld, alle Felder sind gleich breit (176 px) und enden am selben rechten Rand, die Zahlfelder (Abstand, Frist, Anzahl der Wiederholungen) sind gleich klein und stehen genau übereinander (Variante B des Mockups `empfangspruefung-felder-v1`). Das Zeitfeld kann nicht mehr über den Rand ragen.
+
+### Behoben
+
+- **Texte zur Meldung mit Bild berichtigt:** Stufe 2 geht nicht unsichtbar hinaus. Am iPhone kommt sie ohne Banner und Ton an, ist aber im Mitteilungszentrum sichtbar; die Aussage in 1.104.0, sie werde sofort entfernt und man sehe sie normalerweise nie, war falsch. Formular, Erklärung und Handbuch sagen es jetzt, und das Handbuch nennt, dass der stille Befehl (Stufe 1) am iPhone oft nur klappt, wenn die Companion App geöffnet wird.
+- **Meldungen der Empfangsprüfung werden später noch einmal abgeräumt:** die erste Anweisung zum Abräumen kommt gleich nach der Bestätigung, oft bevor die Meldung angezeigt ist. Sie wird jetzt nach 30 Sekunden und nach 5 Minuten wiederholt (eine Hintergrundaufgabe, die nie eine Prüfung aufhält). Ob das Handy folgt, entscheidet iOS (am iPhone noch nicht geprüft).
+- **Der Verlauf der Empfangsprüfung aktualisiert sich bei einer Prüfung nach Zeitplan von selbst:** bisher merkte das offene Fenster nichts, wenn eine Prüfung ohne Klick begann oder endete (Kopf "Wird geprüft", Knopf Play/Stopp, Raster, Liste). Jeder Abruf der Daten (alle 30 Sekunden) zieht den offenen Verlauf jetzt nach, und solange eine Prüfung läuft, wird der Stand alle 3 Sekunden geholt.
+- **Das Formular einer Gruppe öffnet sich am Computer so breit wie die Fenster dahinter** (die Liste und der Verlauf).
+
 ## [1.104.1] - 2026-11-30
+
+Nicht veröffentlicht; enthalten in 1.105.0.
 
 ### Behoben
 
@@ -26,7 +43,7 @@ die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
 ### Geändert
 
-- **"Bei fehlender Antwort erneut versuchen":** statt des freien Felds "Wiederholen alle" gibt es einen Schalter (Standard an) und die Anzahl der Wiederholungen (1 bis 20, Standard 3), allein in einer eigenen Zeile. Der Abstand ist immer automatisch (alle 15 Minuten, bei kurzer Frist früher). Einstellungen mit freiem Abstand werden übernommen: 0 = nie wird "aus", alles andere "an" mit 20 Wiederholungen.
+- **"Bei fehlender Antwort erneut versuchen":** statt des freien Felds "Wiederholen alle" gibt es einen Schalter (Standard an) und die Anzahl der Wiederholungen (1 bis 20, Standard 3), allein in einer eigenen Zeile. Der Abstand ist immer automatisch: die Wiederholungen verteilen sich gleichmässig über die Frist (Frist geteilt durch Wiederholungen + 1, nie schneller als alle 30 Sekunden), und die Wartezeiten der Stufen sind Anteile einer Runde (25 %, 25 %, 50 %) statt fester 1, 3 und 30 Minuten. Bisher endeten die Wiederholungen nach der gewählten Anzahl im Abstand von 15 Minuten (mit 20 Wiederholungen nach 5 Stunden einer Frist von 3 Tagen); jetzt decken sie die ganze Frist ab. Einstellungen mit freiem Abstand werden übernommen: 0 = nie wird "aus", alles andere "an" mit 20 Wiederholungen.
 - **Meldung mit Bild ist leise, und die Texte sagen es:** Stufe 2 geht ohne Banner und Ton hinaus und wird sofort wieder entfernt, sobald das Handy das Bild geladen hat, du siehst sie also normalerweise nie (Entscheid des Nutzers). Formular, Erklärung und Handbuch nennen sie nicht mehr "sichtbar".
 - **Kurze Erklärung:** der Text "Was ist die Empfangsprüfung?" ist viel kürzer (Wozu, Stufen, keine Antwort, Gut zu wissen).
 - **Symbol vor dem Schalter:** im Formular beginnt jede Zeile mit der Symbolkachel, dann der Schalter, dann der Text, wie überall.
@@ -2701,7 +2718,7 @@ Erste Vorabversion: der Kern der Alarmanlage mit Unterstützung für Apple HomeK
 - **Neustart:** Zustand, Verzögerungen und Alarm laufen nach einem Neustart oder beim Ändern der Optionen weiter. Eine Eingangsverzögerung, die während des Neustarts abgelaufen ist, wird zum Alarm. Ein Sensor, der aus "nicht verfügbar" als offen zurückkommt, löst nicht aus.
 - **Sprachen:** Englisch und Deutsch.
 
-[1.104.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.104.1
+[1.105.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.105.0
 [1.104.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.104.0
 [1.103.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.103.0
 [1.102.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.102.0

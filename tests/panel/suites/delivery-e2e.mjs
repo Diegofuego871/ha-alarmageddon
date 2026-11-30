@@ -40,50 +40,62 @@ for (const lang of ["de", "en"]) {
 
     // ----- Formular einer Gruppe von Home Assistant -----
     await s.tap('#ag-grouplist tr.ag-grp-ha [data-grp="edit"]');
+    if (!mobile) check(`${tag}: Desktop: das Formular ist so breit wie das Fenster dahinter (die Liste der Gruppen)`, await s.ev("const w=(id) => Math.round(r.getElementById(id).getBoundingClientRect().width); return w('ag-group') > 600 && w('ag-group') === w('ag-grouplist')"));
     check(`${tag}: Gruppe von Home Assistant bearbeiten: unter dem Titel stehen nur der Name und der Hinweis, nie der Dienstname (notify.…)`, await s.waitFor("const sub=r.querySelector('#ag-group .ag-codeform > .ag-t2.ag-small'); return !!sub && !/notify\\./.test(sub.innerText) && sub.innerText.split(' · ').length === 2"));
     check(`${tag}: Gruppe von Home Assistant bearbeiten: nur das Kapitel "${t.title}", kein Name- oder Mitgliederfeld`, await s.waitFor(`const d=r.getElementById('ag-group'); const ch=[...d.querySelectorAll('.ag-chap-t')].map((x) => x.textContent.trim()); return d.open && ch.length === 1 && ch[0] === ${JSON.stringify(t.title)} && !d.querySelector('[data-key="name"]') && !d.querySelector('[data-grp="member-add"]')`));
     check(`${tag}: Prüfung aus: die Felder sind verborgen`, await s.ev("return r.querySelector('#ag-group .ag-dl-fields').hidden"));
     check(`${tag}: Prüfung aus: nur die Umrandung, kein Trennstrich unter dem Schalter`, await s.ev("const row=r.querySelector('#ag-group .ag-dl-form.off > .ag-setrow'); return !!row && parseFloat(getComputedStyle(row).borderBottomWidth) === 0"));
     await s.tap('#ag-group [data-grp="dl-enabled"]');
     check(`${tag}: Schalter an: Rhythmus, Wochentag, Uhrzeit, drei Stufen, Frist und Wiederholung stehen da; Standard monatlich, Sonntag, 10:00, Frist 3 Stunden`, await s.ev(`const d=r.getElementById('ag-group'); const f=d.querySelector('.ag-dl-fields'); return !f.hidden && f.querySelector('[data-grp="dl-rhythm"]').value === 'monthly' && f.querySelector('[data-grp="dl-weekday"]').value === '6' && f.querySelector('[data-grp="dl-time"]').value === '10:00' && f.querySelectorAll('[data-grp="dl-stage"]').length === 3 && f.querySelector('[data-which="fail"]').value === '3' && f.querySelector('select[data-which="fail"]').value === 'hours' && f.querySelector('[data-grp="dl-repeat"]').getAttribute('aria-checked') === 'true' && f.querySelector('[data-grp="dl-count"]').value === '3' && !f.querySelector('[data-which="retry"]')`));
-    // ----- Anordnung (1.104.0, Wunsch des Nutzers 2026-11-29): gleich breite Hälften, Rhythmus allein, darunter Tag und Uhrzeit; Rhythmus "Eigener Abstand" -----
+    // ----- Anordnung (1.105.0, Wunsch des Nutzers 2026-11-30, Variante B des Mockups empfangspruefung-felder-v1): Beschriftung rechtsbündig dicht vor dem Feld, alle Felder gleich breit
+    // und rechtsbündig, die Zahlfelder (Abstand, Frist, Anzahl) gleich klein und genau übereinander -----
+    const geo = () => s.ev("const d=r.getElementById('ag-group'); const w=(e) => e.getBoundingClientRect(); const rows=[...d.querySelectorAll('.ag-dl-frow')].map((row) => { const f=row.querySelector('.ag-dl-fc'); const l=row.querySelector('.ag-dl-lab'); return { lab: (l.textContent || '').trim(), left: w(f).left, right: w(f).right, width: w(f).width, labRight: w(l).right, small: [...row.querySelectorAll('.ag-input.small')].map((x) => ({ left: w(x).left, width: w(x).width })) }; }); return { rows, box: w(d.querySelector('.ag-dl-fields')).right }");
     {
-      // Zahlen im Fehlertext (die CI-Umgebung hat einen anderen Browser als die lokale: bei einem Fehler sieht man sofort, welche Breite abweicht)
-      const m = await s.ev("const d=r.getElementById('ag-group'); const w=(e) => e.getBoundingClientRect(); const rh=d.querySelector('select[data-grp=dl-rhythm]'); const wd=d.querySelector('select[data-grp=dl-weekday]'); const tm=d.querySelector('input[data-grp=dl-time]'); return { rh: w(rh).width, wd: w(wd).width, tm: w(tm).width, wdTop: w(wd).top, tmTop: w(tm).top, rhBottom: w(rh).bottom }");
-      check(`${tag}: Rhythmus steht allein in der ersten Zeile (volle Breite), darunter Wochentag und Uhrzeit nebeneinander in zwei genau gleich breiten Hälften`, m.rh > m.wd * 1.8 && Math.abs(m.wd - m.tm) < 1.5 && Math.abs(m.wdTop - m.tmTop) < 2 && m.wdTop > m.rhBottom, JSON.stringify(m));
+      const m = await geo();
+      const sel = m.rows.filter((x) => /Rhythmus|Rhythm|Wochentag|Weekday|Uhrzeit|Time/.test(x.lab));
+      check(`${tag}: Rhythmus, Wochentag und Uhrzeit: gleich breite Felder (176 px), alle am selben rechten Rand, die Beschriftung endet dicht davor`, sel.length === 3 && sel.every((x) => Math.abs(x.width - 176) < 1.5 && Math.abs(x.right - sel[0].right) < 1 && x.left - x.labRight >= 6 && x.left - x.labRight <= 16), JSON.stringify(m.rows));
+      const small = m.rows.flatMap((x) => x.small);
+      check(`${tag}: die Zahlfelder (Frist, Anzahl) sind gleich gross (72 px) und beginnen am selben linken Rand, genau übereinander`, small.length === 2 && small.every((x) => Math.abs(x.width - 72) < 1.5 && Math.abs(x.left - small[0].left) < 1), JSON.stringify(small));
+      check(`${tag}: kein Feld ragt über den rechten Rand des Formulars`, m.rows.every((x) => x.right <= m.box + 0.5), JSON.stringify({ box: m.box, rights: m.rows.map((x) => x.right) }));
       if (mobile) {
-        // Auch auf einem schmalen Handy (320 px) bleiben die Hälften gleich breit, egal wie breit der Browser ein Zeitfeld von sich aus zeichnet
+        // Auch auf einem schmalen Handy (320 px) bleiben die Felder in ihrer Breite und laufen nicht über den Rand, egal wie breit der Browser ein Zeitfeld von sich aus zeichnet
         await s.page.setViewportSize({ width: 320, height: 700 });
-        const n = await s.ev("const d=r.getElementById('ag-group'); const w=(e) => e.getBoundingClientRect(); const wd=d.querySelector('select[data-grp=dl-weekday]'); const tm=d.querySelector('input[data-grp=dl-time]'); return { wd: w(wd).width, tm: w(tm).width, left: w(wd).left, right: w(tm).right, box: w(d.querySelector('.ag-dl-fields')).right }");
-        check(`${tag}: schmales Handy (320 px): Wochentag und Uhrzeit sind weiter gleich breit und laufen nicht über den Rand`, Math.abs(n.wd - n.tm) < 1.5 && n.right <= n.box + 1, JSON.stringify(n));
+        const n = await geo();
+        check(`${tag}: schmales Handy (320 px): Felder weiter gleich breit und innerhalb des Formulars`, n.rows.every((x) => Math.abs(x.width - 176) < 1.5 && x.right <= n.box + 0.5), JSON.stringify(n.rows));
         await s.page.setViewportSize({ width: 390, height: 844 });
       }
     }
-    check(`${tag}: Zahl und Einheit der Frist sind genau gleich breit und liegen genau mittig`, await s.ev("const d=r.getElementById('ag-group'); return ['fail'].every((k) => { const n=d.querySelector('input[data-which=' + k + ']').getBoundingClientRect(); const u=d.querySelector('select[data-which=' + k + ']').getBoundingClientRect(); return Math.abs(n.width - u.width) < 1.5 && Math.abs(n.top - u.top) < 2; })"));
+
     check(`${tag}: zwischen den Stufen steht ein Pfeil "von oben nach unten" (zwei Pfeile, drei Stufen)`, await s.ev("const d=r.getElementById('ag-group'); return d.querySelectorAll('.ag-dl-then').length === 2 && d.querySelectorAll('.ag-dl-stages .ag-dl-stage').length === 3 && !!d.querySelector('.ag-dl-then .ag-dl-thenln')"));
     check(`${tag}: der Pfeil ist eine Linie mit Pfeilspitze genau unter der Kachel (Mitte auf Mitte), kein runder Knopf, kein Rahmen, nicht anklickbar`, await s.ev("const d=r.getElementById('ag-group'); const th=d.querySelector('.ag-dl-then'); const ln=th.querySelector('.ag-dl-thenln'); const tile=d.querySelector('.ag-dl-stages .ag-dl-stage .ag-oav'); const a=ln.getBoundingClientRect(); const b=tile.getBoundingClientRect(); const cs=getComputedStyle(th); return !th.querySelector('svg') && !th.querySelector('button') && cs.pointerEvents === 'none' && getComputedStyle(ln).borderTopWidth === '0px' && Math.abs((a.left + a.right) / 2 - (b.left + b.right) / 2) < 1.5 && a.height >= 24"));
     check(`${tag}: das Symbol steht immer vor dem Schalter, auf derselben Zeile (Schalter der Prüfung, drei Stufen, erneut versuchen)`, await s.ev("const d=r.getElementById('ag-group'); const rows=[...d.querySelectorAll('.ag-dl-form > .ag-setrow, .ag-dl-stage')]; return rows.length === 5 && rows.every((row) => { const ic=row.querySelector('.ag-oav'); const sw=row.querySelector('.ag-toggle'); if (!ic || !sw) return false; const a=ic.getBoundingClientRect(); const b=sw.getBoundingClientRect(); return a.right <= b.left + 1 && Math.abs((a.top + a.bottom) / 2 - (b.top + b.bottom) / 2) < a.height; })"));
-    check(`${tag}: Auswahl "Rhythmus": minütlich, stündlich, täglich, eigener Abstand, wöchentlich, monatlich, alle 3 Monate; kein "alle 6 Monate", kein "jährlich"`, await s.ev("const o=[...r.querySelectorAll('#ag-group select[data-grp=dl-rhythm] option')].map((x) => x.value); return o.join() === 'minutely,hourly,daily,interval,weekly,monthly,quarterly'"));
-    const grey = (which) => s.ev(`const d=r.getElementById('ag-group'); const w=d.querySelector('select[data-grp=dl-weekday]'); const t=d.querySelector('input[data-grp=dl-time]'); const off=(e) => e.disabled && parseFloat(getComputedStyle(e.closest('label')).opacity) < 0.6; return ${which}`);
-    check(`${tag}: monatlich: Wochentag und Uhrzeit sind frei`, await grey("!w.disabled && !t.disabled"));
+    // ----- Rhythmus (Wunsch des Nutzers 2026-11-30): minütlich und stündlich: nur "Alle [Zahl] Minuten/Stunden"; täglich: "Alle [Zahl] Tage" und die Uhrzeit; wöchentlich und länger: Wochentag und Uhrzeit -----
+    check(`${tag}: Auswahl "Rhythmus": minütlich, stündlich, täglich, wöchentlich, monatlich, alle 3 Monate; kein "Eigener Abstand", kein "alle 6 Monate", kein "jährlich"`, await s.ev("const o=[...r.querySelectorAll('#ag-group select[data-grp=dl-rhythm] option')].map((x) => x.value); return o.join() === 'minutely,hourly,daily,weekly,monthly,quarterly'"));
+    const rows = () => s.ev("const d=r.getElementById('ag-group'); const lab=[...d.querySelectorAll('.ag-dl-frow .ag-dl-lab')].map((x) => x.textContent.trim()); return { n: lab.length, weekday: !!d.querySelector('select[data-grp=dl-weekday]'), time: !!d.querySelector('input[data-grp=dl-time]'), every: d.querySelector('input[data-which=every]')?.value ?? null, unit: d.querySelector('.ag-dl-unitw')?.textContent.trim() ?? null, flow: d.querySelector('.ag-dl-fl.start')?.innerText.trim() ?? '', save: !d.querySelector('[data-grp=save]').disabled, rhythm: d.querySelector('select[data-grp=dl-rhythm]').value }");
+    let st = await rows();
+    check(`${tag}: monatlich: Wochentag und Uhrzeit stehen da, keine Zeile "Alle"`, st.weekday && st.time && st.every === null);
     await (await s.el('#ag-group select[data-grp="dl-rhythm"]')).selectOption("minutely");
-    check(`${tag}: "Jede Minute": Wochentag und Uhrzeit bleiben stehen, sind aber ausgegraut (nichts davon wirkt), keine Zeile für Zahl und Einheit, die Zeitleiste beginnt mit "Jede Minute"`, await grey("off(w) && off(t) && !d.querySelector('input[data-which=every]') && /Jede Minute|Every minute/.test(d.querySelector('.ag-dl-fl.start').innerText)"));
+    st = await rows();
+    check(`${tag}: minütlich: Wochentag und Uhrzeit sind weg, dafür "Alle [1] Minuten"; die Zeitleiste sagt "Minütlich"`, !st.weekday && !st.time && st.every === "1" && /Minuten|minutes/i.test(st.unit) && /Minütlich|Minutely/.test(st.flow), JSON.stringify(st));
+    await (await s.el('#ag-group input[data-which="every"]')).fill("5");
+    st = await rows();
+    check(`${tag}: minütlich, alle 5 Minuten: die Auswahl bleibt, die Zeitleiste sagt "Alle 5 Minuten", Speichern frei`, st.rhythm === "minutely" && /5 (Minuten|minutes)/.test(st.flow) && st.save, JSON.stringify(st));
     await (await s.el('#ag-group select[data-grp="dl-rhythm"]')).selectOption("hourly");
-    check(`${tag}: "Stündlich": Wochentag und Uhrzeit ausgegraut`, await grey("off(w) && off(t) && /Stündlich|Hourly/.test(d.querySelector('.ag-dl-fl.start').innerText)"));
+    await (await s.el('#ag-group input[data-which="every"]')).fill("10");
+    st = await rows();
+    check(`${tag}: stündlich, alle 10 Stunden: keine Uhrzeit, kein Wochentag, Einheit "Stunden", Zeitleiste "Alle 10 Stunden"`, !st.weekday && !st.time && st.every === "10" && /Stunden|hours/i.test(st.unit) && /10 (Stunden|hours)/.test(st.flow), JSON.stringify(st));
     await (await s.el('#ag-group select[data-grp="dl-rhythm"]')).selectOption("daily");
-    check(`${tag}: "Täglich": nur der Wochentag ist ausgegraut, die Uhrzeit ist frei; Zeitleiste "Täglich um 10:00"`, await grey("off(w) && !t.disabled && /10:00/.test(d.querySelector('.ag-dl-fl.start').innerText)"));
-    await (await s.el('#ag-group select[data-grp="dl-rhythm"]')).selectOption("interval");
-    check(`${tag}: "Eigener Abstand": Zahl und Einheit stehen da (Standard 5 Minuten), Wochentag und Uhrzeit ausgegraut; Zeitleiste "Alle 5 min"`, await grey("off(w) && off(t) && d.querySelector('input[data-which=every]').value === '5' && d.querySelector('select[data-which=every]').value === 'minutes' && /5 min/.test(d.querySelector('.ag-dl-fl.start').innerText)"));
-    await (await s.el('#ag-group select[data-which="every"]')).selectOption("days");
-    check(`${tag}: eigener Abstand in Tagen: die Uhrzeit wird frei, der Wochentag bleibt ausgegraut`, await grey("off(w) && !t.disabled && /10:00/.test(d.querySelector('.ag-dl-fl.start').innerText)"));
-    await (await s.el('#ag-group select[data-which="every"]')).selectOption("minutes");
-    await (await s.el('#ag-group input[data-which="every"]')).fill("1");
-    check(`${tag}: tippt man 1 in "Eigener Abstand", springt die Auswahl nicht auf "Jede Minute" um; Speichern frei`, await s.ev("const d=r.getElementById('ag-group'); return d.querySelector('select[data-grp=dl-rhythm]').value === 'interval' && !!d.querySelector('input[data-which=every]') && !d.querySelector('[data-grp=save]').disabled"));
+    st = await rows();
+    check(`${tag}: täglich: nur der Wochentag fehlt, die Uhrzeit bleibt; die Zahl bleibt beim Wechsel (10); Einheit "Tage"`, !st.weekday && st.time && st.every === "10" && /Tage|days/i.test(st.unit) && /10:00/.test(st.flow), JSON.stringify(st));
+    await (await s.el('#ag-group input[data-which="every"]')).fill("3");
+    st = await rows();
+    check(`${tag}: täglich, alle 3 Tage um 10:00 (Zeitleiste "Alle 3 Tage um 10:00")`, st.every === "3" && /3 (Tage|days)/.test(st.flow) && /10:00/.test(st.flow), JSON.stringify(st));
     await (await s.el('#ag-group input[data-which="every"]')).fill("0");
-    check(`${tag}: Abstand 0: Feld rot, Speichern gesperrt (der Server prüft 1 Minute bis 365 Tage)`, await s.ev("const d=r.getElementById('ag-group'); return d.querySelector('input[data-which=every]').closest('.ag-dl-pair').classList.contains('bad') && d.querySelector('[data-grp=save]').disabled"));
+    check(`${tag}: Abstand 0: Feld rot, Speichern gesperrt (der Server prüft 1 Minute bis 365 Tage)`, await s.ev("const d=r.getElementById('ag-group'); return d.querySelector('input[data-which=every]').closest('.ag-dl-fc').classList.contains('bad') && d.querySelector('[data-grp=save]').disabled"));
     await (await s.el('#ag-group input[data-which="every"]')).fill("1");
     await (await s.el('#ag-group select[data-grp="dl-rhythm"]')).selectOption("weekly");
-    check(`${tag}: wöchentlich: Wochentag und Uhrzeit wieder frei`, await grey("!w.disabled && !t.disabled"));
+    st = await rows();
+    check(`${tag}: wöchentlich: Wochentag und Uhrzeit wieder da, keine Zeile "Alle"`, st.weekday && st.time && st.every === null, JSON.stringify(st));
     await (await s.el('#ag-group select[data-grp="dl-rhythm"]')).selectOption("monthly");
     await (await s.el('#ag-group input[data-which="fail"]')).fill("0");
     check(`${tag}: Frist 0: Feld rot, Speichern gesperrt`, await s.ev("const d=r.getElementById('ag-group'); return d.querySelector('input[data-which=\"fail\"]').closest('.ag-dl-pair').classList.contains('bad') && d.querySelector('[data-grp=\"save\"]').disabled"));
@@ -93,11 +105,13 @@ for (const lang of ["de", "en"]) {
     await (await s.el('#ag-group input[data-which="fail"]')).fill("2");
     check(`${tag}: Frist 2 Tage: gültig, Speichern frei`, await s.ev("return !r.querySelector('#ag-group [data-grp=\"save\"]').disabled"));
     // Erneut versuchen (1.104.0, Wunsch des Nutzers 2026-11-29): Schalter und Anzahl, die Anzahl steht allein in einer eigenen Zeile; der Abstand ist immer automatisch
-    check(`${tag}: "${t.repeat}": Schalter links an, Anzahl 3 allein in einer Zeile (volle Breite, so breit wie die Frist-Zeile), keine Einheit und keine Zahl "Wiederholen alle"`, await s.ev("const d=r.getElementById('ag-group'); const sw=d.querySelector('[data-grp=dl-repeat]'); const n=d.querySelector('input[data-grp=dl-count]'); const rh=d.querySelector('select[data-grp=dl-rhythm]'); const b=(e) => e.getBoundingClientRect(); const tx=d.querySelector('.ag-dl-rep .ag-dl-sttx'); return sw.classList.contains('on') && b(sw).right <= b(tx).left && Math.abs(b(n).width - b(rh).width) < 1.5 && !d.querySelector('.ag-dl-rep select')"));
+    check(`${tag}: "${t.repeat}": Schalter links an, die Anzahl 3 ist so gross wie das Zahlfeld der Frist (72 px) und steht genau darunter (gleicher linker Rand); keine Einheit`, await s.ev("const d=r.getElementById('ag-group'); const sw=d.querySelector('[data-grp=dl-repeat]'); const n=d.querySelector('input[data-grp=dl-count]'); const f=d.querySelector('input[data-which=fail]'); const b=(e) => e.getBoundingClientRect(); const tx=d.querySelector('.ag-dl-rep .ag-dl-sttx'); return sw.classList.contains('on') && b(sw).right <= b(tx).left && Math.abs(b(n).width - 72) < 1.5 && Math.abs(b(n).width - b(f).width) < 1.5 && Math.abs(b(n).left - b(f).left) < 1 && !d.querySelector('.ag-dl-rep select')"));
     await (await s.el('#ag-group input[data-grp="dl-count"]')).fill("0");
     check(`${tag}: Anzahl 0: Feld rot, Speichern gesperrt; 21 ebenso`, await s.ev("const d=r.getElementById('ag-group'); return d.querySelector('input[data-grp=dl-count]').closest('.ag-dl-pair').classList.contains('bad') && d.querySelector('[data-grp=save]').disabled") && (await (await s.el('#ag-group input[data-grp="dl-count"]')).fill("21"), await s.ev("return r.querySelector('#ag-group [data-grp=save]').disabled")));
     await (await s.el('#ag-group input[data-grp="dl-count"]')).fill("5");
     check(`${tag}: Anzahl 5: gültig; die Zeitleiste nennt "bis zu 5 Mal"`, await s.ev("const d=r.getElementById('ag-group'); return !d.querySelector('[data-grp=save]').disabled && /5/.test(d.querySelector('.ag-dl-fl.again').innerText)"));
+    const spread = await s.ev("const d=r.getElementById('ag-group'); return { text: d.querySelector('.ag-dl-fl.again').innerText, times: [...d.querySelectorAll('.ag-dl-fl .ag-dl-flt')].map((x) => x.innerText.trim()).join('|') }");
+    check(`${tag}: Anzahl 5, Frist 48 Stunden (vorher im Formular gesetzt): die Wiederholungen verteilen sich über die Frist, die Zeitleiste sagt "alle 8 h" (48 h / 6) und die Stufen warten Anteile davon (Stufe 2 nach 2 h, Stufe 3 nach 4 h)`, / 8 h/.test(spread.text) && /\|2 h\|4 h\|/.test(spread.times), JSON.stringify(spread));
     await s.tap('#ag-group [data-grp="dl-repeat"]');
     check(`${tag}: Schalter aus: die Anzahl verschwindet, die Zeitleiste sagt "${t.noAgain}", Speichern bleibt frei`, await s.ev("const d=r.getElementById('ag-group'); return !d.querySelector('input[data-grp=dl-count]') && !d.querySelector('[data-grp=save]').disabled && d.querySelector('.ag-dl-fl.again').innerText.trim().length > 0 && !/\\d+ (Mal|times)/.test(d.querySelector('.ag-dl-fl.again').innerText)"));
     await s.tap('#ag-group [data-grp="dl-stage"][data-stage="3"]');
@@ -107,6 +121,12 @@ for (const lang of ["de", "en"]) {
     // ----- Verlauf: Bausteine der Sensoransicht wie das Protokoll der HealthCheck-Dienste -----
     await s.tap('#ag-grouplist tr[data-group=\"g_familie\"] [data-grp=\"dl-open\"]');
     check(`${tag}: Verlauf: Kopf mit Gruppenname und Auswahl, Zustand, Play und Stift, drei Kacheln (${t.tabs.join(", ")}), sieben Zeiträume`, await s.waitFor(`const d=r.getElementById('ag-dlview'); const tabs=[...d.querySelectorAll('.ag-sv-tiles .ag-sv-tile small')].map((x) => x.textContent.trim()); return d.open && !!d.querySelector('.ag-sv-head .ag-hl-pick') && d.querySelector('.ag-sv-head').innerText.includes('Familie') && !!d.querySelector('.ag-sv-pill') && !!d.querySelector('[data-sv=\"dl-test\"]') && !!d.querySelector('[data-sv=\"dl-edit\"]') && tabs.join('|') === ${JSON.stringify(t.tabs.join("|"))} && d.querySelectorAll('.ag-sv-range button').length === 7`));
+    // Prüfung nach Zeitplan (Meldung des Nutzers 2026-11-30): ohne Knopfdruck ändert sich der Zustand auf dem Server; der offene Verlauf folgt beim nächsten Abruf, Kopf und Knopf mit
+    await s.sim("window.__dl.running['notify.familie'] = true");
+    await s.ev("return r.host._fetch().then(() => true)");
+    check(`${tag}: Prüfung nach Zeitplan beginnt: der Kopf des offenen Verlaufs zeigt "Wird geprüft" und der Knopf ist rot (Stopp), ohne dass jemand etwas drückt`, await s.waitFor("const d=r.getElementById('ag-dlview'); return /Wird geprüft|Checking/.test(d.querySelector('.ag-sv-pill').innerText) && d.querySelector('[data-sv=\"dl-test\"]').classList.contains('ag-running')"));
+    await s.sim("window.__dl.running['notify.familie'] = false; window.__dl.last['notify.familie'] = new Date().toISOString()");
+    check(`${tag}: Prüfung nach Zeitplan endet: der Kopf folgt von selbst (alle 3 Sekunden, solange sie lief), die Marke "Wird geprüft" ist weg, der Knopf wieder Play`, await s.waitFor("const d=r.getElementById('ag-dlview'); return !/Wird geprüft|Checking/.test(d.querySelector('.ag-sv-pill').innerText) && !d.querySelector('[data-sv=\"dl-test\"]').classList.contains('ag-running')", 9000));
     check(`${tag}: Verlauf: Kennzahlen, Raster mit einer Zeile je Gerät und fünf Einträge in der Legende (kein "Test")`, await s.waitFor("const d=r.getElementById('ag-dlview'); return d.querySelectorAll('.ag-sv-kpi').length >= 3 && d.querySelectorAll('.ag-sv-chart .ag-dl-c').length >= 14 && d.querySelectorAll('.ag-sv-legend i').length === 5 && !/Test/.test(d.querySelector('.ag-sv-legend').innerText)"));
     check(`${tag}: das Raster zeigt die Stufen in ihren Farben (grün, blau, orange, rot; ein Test hat nie eine eigene Farbe) und kein Name ist abgeschnitten`, await s.ev("const d=r.getElementById('ag-dlview'); const fills=new Set([...d.querySelectorAll('.ag-sv-chart .ag-dl-c')].map((c) => c.getAttribute('class').split(' ')[1])); const labels=[...d.querySelectorAll('.ag-sv-chart text')].map((x) => x.textContent); return ['s1','s2','s3','fail'].every((k) => fills.has(k)) && !fills.has('test') && labels.includes('diego') && labels.includes('partnerin')"));
     // Tabs und Zeitraum gleiten (Kapsel am gewählten Knopf, wie überall)
@@ -114,6 +134,12 @@ for (const lang of ["de", "en"]) {
     await s.tap('#ag-dlview [data-sv=\"range\"][data-hours=\"720\"]');
     check(`${tag}: Zeitraum 30 Tage: mehr Zellen, die Zahl neben "${t.notable}" folgt dem Zeitraum (26 Prüfungen in der Liste)`, await s.waitFor("const d=r.getElementById('ag-dlview'); const n=d.querySelector('.ag-sv-chips .ag-sv-n'); return d.querySelectorAll('.ag-sv-chart .ag-dl-c').length >= 60 && n && n.innerText.trim() === '26' && d.querySelectorAll('.ag-sv-table tbody tr:not(.day)').length === 26"));
     // Die Liste scrollt, der Kopf bleibt stehen (Vorgabe: nur die Zeilen scrollen)
+    // Feines Raster wie beim HealthCheck (1.105.0, Wunsch des Nutzers 2026-11-30): je Zeitraum mehr Zellen, damit auch minütliche Prüfungen zu sehen sind (zwei Geräte, also je zweimal so viele Rechtecke)
+    for (const [hours, cells] of [[3, 36], [12, 48], [24, 48], [168, 168], [720, 120]]) {
+      await s.tap(`#ag-dlview [data-sv=\"range\"][data-hours=\"${hours}\"]`);
+      check(`${tag}: Raster ${hours} Stunden: ${cells} Zellen je Gerät`, await s.waitFor(`const d=r.getElementById('ag-dlview'); return d.querySelectorAll('.ag-sv-chart .ag-dl-c').length === ${cells * 2}`));
+    }
+    check(`${tag}: die Zelle nennt bei 30 Tagen Tag und Uhrzeit (die Zellen sind kürzer als ein Tag)`, await s.ev("const d=r.getElementById('ag-dlview'); return /\\d{1,2}[:.]\\d{2}/.test(d.querySelector('.ag-sv-chart .ag-dl-c title').textContent)"));
     // Eine Liste statt zwei Reiter (1.104.0): die Pille blendet normale Prüfungen aus; ein Test ist nie auffällig, nur weil er ein Test ist
     check(`${tag}: keine Reiter "Ereignisse"/"Alle Prüfungen" mehr, dafür die Pille "${t.notable}" (aus) und keine Spalte "Auslöser" und nie ein Wort "Test" in der Liste`, await s.ev("const d=r.getElementById('ag-dlview'); const pill=d.querySelector('[data-sv=\"notable\"]'); return !d.querySelector('[data-sv=\"pane\"]') && pill && !pill.classList.contains('on') && !/Auslöser|Trigger/.test(d.querySelector('.ag-sv-table thead').innerText) && !/\\bTest\\b/.test(d.querySelector('.ag-sv-table').innerText)"));
     await s.tap('#ag-dlview [data-sv=\"notable\"]');

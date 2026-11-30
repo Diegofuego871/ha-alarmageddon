@@ -78,6 +78,7 @@ def fast(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(dv, "fail_after_seconds", lambda cfg: 0.6)
     monkeypatch.setattr(dv, "retry_interval", lambda cfg: 0.2 if cfg["repeat"]["enabled"] else None)
     monkeypatch.setattr(dv, "SEND_TIMEOUT", 0.2)
+    monkeypatch.setattr(dv, "CLEAR_AGAIN", (0.05, 0.1))
 
 
 async def build(hass: HomeAssistant, members: list[str] | None = None, tracker: bool = True, **config: Any) -> tuple[dv.DeliveryCheck, Phone]:
@@ -277,6 +278,28 @@ async def test_the_quiet_stages_repeat_at_most_the_chosen_number_of_times(hass: 
     await finish(hass, check)
     stages = phone.stages()
     assert stages.count(1) == 2 and stages.count(2) == 2 and stages.count(3) == 1  # erster Durchlauf plus genau eine Wiederholung
+
+
+async def test_the_rounds_start_at_fixed_distances_and_never_drift_by_the_waits(hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Die Wiederholungen verteilen sich über die Frist (Entscheid 2026-11-30): Runde k beginnt k Abstände nach dem Start, nicht nach dem Ende der vorigen Runde."""
+    monkeypatch.setattr(dv, "fail_after_seconds", lambda cfg: 1.3)
+    monkeypatch.setattr(dv, "retry_interval", lambda cfg: 0.4)
+    check, phone = await build(hass, repeat={"enabled": True, "count": 2})
+    loop = asyncio.get_running_loop()
+    times: list[float] = []
+    original = check._notify
+
+    async def spy(member: str, payload: dict[str, Any]) -> bool:
+        if payload.get("message") == "request_location_update":
+            times.append(loop.time())
+        return await original(member, payload)
+
+    monkeypatch.setattr(check, "_notify", spy)
+    check.async_run(GROUP)
+    await finish(hass, check)
+    assert len(times) == 3
+    gaps = [b - a for a, b in zip(times, times[1:])]
+    assert all(0.35 < g < 0.5 for g in gaps), gaps  # je 0,4 s, nicht 0,4 s plus die Wartezeiten der Stufen (0,15 s)
 
 
 async def test_a_phone_that_answers_late_inside_the_limit_is_confirmed(hass: HomeAssistant) -> None:
@@ -587,3 +610,39 @@ async def test_after_a_long_check_the_slots_that_passed_are_treated_as_done(hass
     check.async_run(GROUP)
     await finish(hass, check)
     assert check.groups[GROUP]["done_slot"] == check.groups[GROUP]["last_run"]
+
+
+async def test_the_messages_are_cleared_again_later_in_case_the_first_attempt_came_too_early(hass: HomeAssistant) -> None:
+    """Meldung des Nutzers 2026-11-30: die Meldung mit Bild blieb stehen. Die erste Anweisung zum Abräumen kommt sofort nach der Bestätigung; sie wird noch zweimal wiederholt."""
+    check, phone = await build(hass)
+    phone.answer["action"] = True
+    check.async_run(GROUP)
+    await finish(hass, check)
+    await asyncio.sleep(0.4)
+    clears = [c["data"]["tag"].rsplit("-", 1)[1] for c in phone.messages("clear_notification")]
+    assert clears.count("image") == 3 and clears.count("action") == 3  # sofort und zweimal später
+
+
+async def test_a_failed_check_clears_both_messages_again_later_too(hass: HomeAssistant) -> None:
+    check, phone = await build(hass)
+    check.async_run(GROUP)
+    await finish(hass, check)
+    await asyncio.sleep(0.4)
+    clears = [c["data"]["tag"].rsplit("-", 1)[1] for c in phone.messages("clear_notification")]
+    assert state_of(check)["state"] == "failed" and clears.count("image") == 3 and clears.count("action") == 3
+
+
+async def test_the_later_clearing_never_holds_the_check_and_stops_with_it(hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(dv, "CLEAR_AGAIN", (30.0, 300.0))  # lange Wartezeit: das Ende der Prüfung wartet nie darauf
+    check, phone = await build(hass)
+    phone.answer["action"] = True
+    loop = asyncio.get_running_loop()
+    began = loop.time()
+    check.async_run(GROUP)
+    await finish(hass, check)
+    assert loop.time() - began < 3 and check._later  # die Prüfung ist fertig, das spätere Abräumen wartet noch
+    pending = list(check._later)
+    await check.async_stop()
+    await asyncio.sleep(0)
+    assert all(task.cancelled() or task.done() for task in pending)
+    assert len(phone.messages("clear_notification")) == 2  # nur das sofortige Abräumen (Bild und Aktion), nichts nach dem Beenden

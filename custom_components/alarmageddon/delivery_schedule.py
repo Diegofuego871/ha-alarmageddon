@@ -23,8 +23,8 @@ from .const import (
     DELIVERY_MAX_LATE,
     DELIVERY_MONTH_STEP,
     DELIVERY_REPEAT_MAX,
-    DELIVERY_RETRY_EVERY,
     DELIVERY_RETRY_MIN,
+    DELIVERY_STAGE_SHARE,
     DELIVERY_RHYTHMS,
     DELIVERY_STAGES,
 )
@@ -175,12 +175,23 @@ def due_slot(cfg: dict[str, Any], state: dict[str, Any], now: datetime, tz: tzin
 
 def retry_interval(cfg: dict[str, Any]) -> int | None:
     """
-    Abstand der Wiederholungen der leisen Stufen innerhalb der Frist, in Sekunden; None = keine Wiederholung (Schalter aus). Der Abstand ist immer automatisch
-    (Wunsch des Nutzers 2026-11-29): alle 15 Minuten, bei einer kürzeren Frist die Hälfte der Frist (früher), nie unter 30 Sekunden.
+    Abstand der Wiederholungen der leisen Stufen innerhalb der Frist, in Sekunden; None = keine Wiederholung (Schalter aus). Der Abstand ist immer automatisch:
+    die Wiederholungen verteilen sich gleichmässig über die Frist (Frist geteilt durch Anzahl + 1, Entscheid des Nutzers 2026-11-30), nie unter 30 Sekunden.
     """
     if not cfg.get("repeat", {}).get("enabled"):
         return None
-    return int(max(DELIVERY_RETRY_MIN, min(DELIVERY_RETRY_EVERY, fail_after_seconds(cfg) / 2)))
+    return int(max(DELIVERY_RETRY_MIN, fail_after_seconds(cfg) / (repeat_count(cfg) + 1)))
+
+
+def round_seconds(cfg: dict[str, Any]) -> float:
+    """Länge einer Runde: der Abstand der Wiederholungen, ohne Wiederholung die ganze Frist. Die Wartezeiten der Stufen sind Anteile davon."""
+    return float(retry_interval(cfg) or fail_after_seconds(cfg))
+
+
+def stage_waits(cfg: dict[str, Any]) -> tuple[float, ...]:
+    """Wie lange Stufe 1, 2 und 3 auf eine Antwort warten (Anteile einer Runde, `DELIVERY_STAGE_SHARE`)."""
+    length = round_seconds(cfg)
+    return tuple(length * share for share in DELIVERY_STAGE_SHARE)
 
 
 def repeat_count(cfg: dict[str, Any]) -> int:

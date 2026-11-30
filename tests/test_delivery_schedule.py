@@ -97,20 +97,33 @@ def test_a_slot_is_due_only_while_armed_not_done_and_not_too_late() -> None:
 
 
 @pytest.mark.parametrize(
-    "fail_after, seconds",
+    "fail_after, count, seconds",
     [
-        ({"value": 1, "unit": "minutes"}, 30),  # Frist 1 Minute: früher, die Hälfte
-        ({"value": 40, "unit": "seconds"}, None),
-        ({"value": 10, "unit": "minutes"}, 300),
-        ({"value": 30, "unit": "minutes"}, 900),
-        ({"value": 3, "unit": "hours"}, 900),  # Standard: alle 15 Minuten
-        ({"value": 14, "unit": "days"}, 900),
+        ({"value": 1, "unit": "minutes"}, 3, 30),  # nie schneller als alle 30 Sekunden
+        ({"value": 10, "unit": "minutes"}, 4, 120),
+        ({"value": 3, "unit": "hours"}, 3, 2700),  # Standard: 3 Stunden, 3 Wiederholungen = alle 45 Minuten
+        ({"value": 3, "unit": "days"}, 20, 12342),  # 72 h / 21: die Wiederholungen decken die ganze Frist ab (Meldung des Nutzers 2026-11-30)
+        ({"value": 14, "unit": "days"}, 1, 604800),
     ],
 )
-def test_the_automatic_retry_is_every_fifteen_minutes_or_earlier_inside_a_short_limit(fail_after, seconds) -> None:
-    if seconds is None:
-        return  # eine unbekannte Einheit fällt auf den Standard (3 Stunden): siehe den Test der Frist
-    assert retry_interval(valid_delivery_config({"fail_after": fail_after})) == seconds
+def test_the_repeats_are_spread_evenly_over_the_limit(fail_after, count, seconds) -> None:
+    cfg = valid_delivery_config({"fail_after": fail_after, "repeat": {"enabled": True, "count": count}})
+    assert retry_interval(cfg) == seconds
+
+
+def test_the_last_repeat_starts_inside_the_limit_and_the_repeats_cover_it() -> None:
+    cfg = valid_delivery_config({"fail_after": {"value": 3, "unit": "days"}, "repeat": {"enabled": True, "count": 20}})
+    interval, limit = retry_interval(cfg), fail_after_seconds(cfg)
+    assert interval * 21 <= limit + 21 and interval * 20 < limit  # nie über die Frist hinaus, und die letzte Runde liegt nahe am Ende
+
+
+def test_the_waits_of_the_steps_are_shares_of_one_round() -> None:
+    from custom_components.alarmageddon.delivery_schedule import round_seconds, stage_waits
+
+    on = valid_delivery_config({"fail_after": {"value": 3, "unit": "hours"}, "repeat": {"enabled": True, "count": 3}})
+    assert round_seconds(on) == 2700 and stage_waits(on) == (675, 675, 1350)
+    off = valid_delivery_config({"fail_after": {"value": 3, "unit": "hours"}, "repeat": {"enabled": False, "count": 3}})
+    assert round_seconds(off) == 10800 and stage_waits(off) == (2700, 2700, 5400)  # ohne Wiederholung ist die Runde die Frist: Stufe 3 endet mit ihr
 
 
 def test_next_run_is_empty_when_off() -> None:
@@ -155,7 +168,7 @@ def test_a_limit_outside_the_range_or_of_the_wrong_shape_falls_back_to_the_defau
 def test_the_repeat_interval_is_always_automatic_and_the_switch_turns_it_off() -> None:
     on = valid_delivery_config({"repeat": {"enabled": True, "count": 5}})
     off = valid_delivery_config({"repeat": {"enabled": False, "count": 5}})
-    assert on["repeat"] == {"enabled": True, "count": 5} and retry_interval(on) == 900 and repeat_count(on) == 5
+    assert on["repeat"] == {"enabled": True, "count": 5} and retry_interval(on) == 1800 and repeat_count(on) == 5
     assert off["repeat"] == {"enabled": False, "count": 5} and retry_interval(off) is None  # Schalter aus: keine Wiederholung
 
 

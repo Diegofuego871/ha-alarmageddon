@@ -3,12 +3,12 @@ Empfangsprüfung (seit 1.102.0, Mockup `docs/mockups/empfangspruefung-v1`, Entsc
 Mitglied ankommen. Dreistufig, nach Zyklus (nie beim Scharfschalten), Standard aus.
 
   Stufe 1  stiller Befehl `request_location_update`: das Handy meldet sich von selbst (Standort oder "Last Update Trigger" ändert sich)
-  Stufe 2  leise Meldung mit einem Bild von einer eigenen Adresse (`DeliveryProbeView`): lädt das Handy das Bild, ist der Empfang bestätigt. Sie geht passiv hinaus
-           (kein Banner, kein Ton) und wird nach der Bestätigung sofort abgeräumt: Absicht (Entscheid des Nutzers 2026-11-29), der Nutzer sieht sie nie
+  Stufe 2  Meldung mit einem Bild von einer eigenen Adresse (`DeliveryProbeView`): lädt das Handy das Bild, ist der Empfang bestätigt. Sie geht passiv hinaus (kein Banner, kein Ton),
+           ist aber im Mitteilungszentrum sichtbar; nach dem Ende wird sie abgeräumt, sofort und noch zweimal später (`CLEAR_AGAIN`), ob das Handy es zulässt, entscheidet iOS
   Stufe 3  Push-Meldung mit der Push-Aktion "Habe ich erhalten": sie bleibt stehen und zählt, solange die Frist läuft
 
 Die Frist "Ausfall gilt nach" zählt ab dem Beginn der Prüfung; die Wartezeiten der Stufen werden auf die verbleibende Frist gekürzt. Innerhalb der Frist werden die
-leisen Stufen (1 und 2) alle 15 Minuten wiederholt (bei kurzer Frist früher), nie die Push-Aktion. Meldet sich das Gerät bis zum Ende der Frist nicht, gilt es als
+leisen Stufen (1 und 2) wiederholt, gleichmässig über die Frist verteilt (`retry_interval`), nie die Push-Aktion. Meldet sich das Gerät bis zum Ende der Frist nicht, gilt es als
 ausgefallen: ein Befund des Selbsttests (`selftest.check_delivery`), mit Meldung an die Wartung und Fehler an die HealthCheck-Dienste wie bei jedem Befund.
 
 Sicherheit und Haltung: nichts hier hält einen Alarm, das Scharfschalten oder eine Aktion auf (eigene Aufgaben, Zeitgrenzen, jeder Fehler steht im `try`); nie die
@@ -38,9 +38,9 @@ from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 from homeassistant.util import slugify
 
-from .const import DATA_DELIVERY, DATA_RECIPIENT_GROUPS, DELIVERY_STAGE_WAIT, DELIVERY_STORE_KEY, ICON_URL_PATH
+from .const import DATA_DELIVERY, DATA_RECIPIENT_GROUPS, DELIVERY_STORE_KEY, ICON_URL_PATH
 from .delivery_log import DeliveryLog
-from .delivery_schedule import DELIVERY_MAX_LATE, due_slot, fail_after_seconds, next_run, repeat_count, retry_interval, slots, valid_delivery_config
+from .delivery_schedule import DELIVERY_MAX_LATE, due_slot, fail_after_seconds, next_run, repeat_count, retry_interval, slots, stage_waits, valid_delivery_config
 from .recipient_groups import ha_groups, service_of
 
 _LOGGER = logging.getLogger(__name__)
@@ -48,7 +48,10 @@ _LOGGER = logging.getLogger(__name__)
 TICK = 30  # Sekunden zwischen zwei Blicken auf den Zeitplan
 SEND_TIMEOUT = 10  # ein hängender Dienst hält die Prüfung nie länger auf
 MAX_PARALLEL = 5  # Geräte, die zugleich geprüft werden
-WAITS: tuple[float, ...] = DELIVERY_STAGE_WAIT  # Wartezeit je Stufe (Tests setzen kürzere)
+WAITS: tuple[float, ...] | None = None  # Wartezeit je Stufe; None = Anteile einer Runde (`stage_waits`), Tests setzen feste, kürzere
+# Abräumen nach dem Ende noch zweimal wiederholen (Meldung des Nutzers 2026-11-30: die Meldung mit Bild blieb stehen): die erste Anweisung kommt sofort nach der Bestätigung, oft bevor die Meldung
+# angezeigt ist, und ein iPhone führt so einen stillen Befehl nur aus, wenn es der App Zeit gibt; Sekunden nach dem Ende
+CLEAR_AGAIN: tuple[float, ...] = (30.0, 300.0)
 COMPANION = "notify.mobile_app_"
 SUBTITLE = "Alarmageddon"  # Untertitel der Meldungen: der Absender; nie der Name der Gruppe (der stand doppelt da und sagt dem Empfänger nichts)
 PROBE_URL = "/api/alarmageddon/probe/{token}.png"
@@ -76,6 +79,7 @@ class DeliveryCheck:
         self._runs: dict[str, asyncio.Task] = {}
         self._tokens: dict[str, dict[str, Any]] = {}  # Code des Bildes -> Lauf eines Geräts (nur im Speicher)
         self._unsubs: list[Any] = []
+        self._later: set[asyncio.Task[Any]] = set()  # späteres Abräumen (CLEAR_AGAIN)
         self._pending: dict[str, set[str]] = {}  # Dienst der Gruppe -> Geräte, die gerade geprüft werden
         self.started = False
 
@@ -114,6 +118,8 @@ class DeliveryCheck:
         for task in self._runs.values():
             task.cancel()
         self._runs.clear()
+        for task in list(self._later):
+            task.cancel()
         self._tokens.clear()
 
     async def async_stop(self) -> None:
@@ -121,6 +127,8 @@ class DeliveryCheck:
         for unsub in self._unsubs:
             unsub()
         self._unsubs.clear()
+        for task in list(self._later):
+            task.cancel()
         for task in list(self._runs.values()):
             task.cancel()
         if self._runs:
@@ -422,13 +430,15 @@ class DeliveryCheck:
                 return False
             return True
 
+        waits = WAITS if WAITS is not None else stage_waits(cfg)
+
         async def stage_one() -> None:
             if not entities:
                 return  # ohne Standort-Entität lässt sich die Antwort nicht erkennen: diese Stufe entfällt
             mark(1)
             sent[1] = loop.time()
             await self._notify(member, {"message": "request_location_update"})
-            await wait(WAITS[0])
+            await wait(waits[0])
 
         async def stage_two() -> None:
             url = self._probe_url(token)
@@ -442,7 +452,7 @@ class DeliveryCheck:
                 "data": {"image": url, "tag": tag + "-image", "subtitle": SUBTITLE, "icon_url": ICON_URL_PATH, "push": {"interruption-level": "passive"}},
             }
             await self._notify(member, payload)
-            await wait(WAITS[1])
+            await wait(waits[1])
 
         async def stage_three() -> None:
             mark(3)
@@ -453,7 +463,7 @@ class DeliveryCheck:
                 "data": {"tag": tag + "-action", "subtitle": SUBTITLE, "icon_url": ICON_URL_PATH, "actions": [{"action": action, "title": _text(self.hass, "delivery_action_button")}]},
             }
             await self._notify(member, payload)
-            await wait(WAITS[2])
+            await wait(waits[2])
 
         runners = {1: stage_one, 2: stage_two, 3: stage_three}
         try:
@@ -465,11 +475,12 @@ class DeliveryCheck:
             interval = retry_interval(cfg)  # None: keine Wiederholung (Schalter aus), nur die Frist läuft ab
             repeats, done = repeat_count(cfg), 0
             while not confirmed.is_set() and deadline - loop.time() > 0:
-                # Innerhalb der Frist: warten, dann die leisen Stufen wiederholen (nie die Push-Aktion mit Ton), höchstens `repeats` Mal; danach läuft nur noch die Frist ab.
+                # Die Wiederholungen verteilen sich gleichmässig über die Frist: Runde k beginnt nach k Abständen (nie nach dem Ende der vorigen Runde, sonst verschöbe sich
+                # alles um die Wartezeiten). Die leisen Stufen werden wiederholt (nie die Push-Aktion mit Ton), höchstens `repeats` Mal; danach läuft nur noch die Frist ab.
                 if interval is None or not quiet or done >= repeats:
                     await wait(deadline - loop.time())
                     break
-                if await wait(interval) or deadline - loop.time() <= 0:
+                if await wait(max(0.0, started + interval * (done + 1) - loop.time())) or deadline - loop.time() <= 0:
                     break
                 for stage in quiet:
                     if confirmed.is_set() or deadline - loop.time() <= 0:
@@ -487,9 +498,10 @@ class DeliveryCheck:
             group["members"][member] = {"state": "ok", "since": stamp, "last_ok": stamp, "stage": stage}
             self.log.record(service, member, "ok", stage, by, now, secs, tried)
             if 2 in tried or 3 in tried:
-                await self._notify(member, {"message": "clear_notification", "data": {"tag": tag + "-image"}})
-                if stage == 3:
-                    await self._notify(member, {"message": "clear_notification", "data": {"tag": tag + "-action"}})
+                tags = [tag + "-image"] + ([tag + "-action"] if stage == 3 else [])
+                for one in tags:
+                    await self._notify(member, {"message": "clear_notification", "data": {"tag": one}})
+                self._clear_later(member, tags)
         else:
             previous = group["members"].get(member, {})
             failed = {"state": "failed", "since": previous.get("since") if previous.get("state") == "failed" else stamp}
@@ -497,9 +509,24 @@ class DeliveryCheck:
                 failed["last_ok"] = previous["last_ok"]
             group["members"][member] = failed
             self.log.record(service, member, "failed", 0, by, now, None, tried)
-            await self._notify(member, {"message": "clear_notification", "data": {"tag": tag + "-image"}})
-            await self._notify(member, {"message": "clear_notification", "data": {"tag": tag + "-action"}})
+            for one in (tag + "-image", tag + "-action"):
+                await self._notify(member, {"message": "clear_notification", "data": {"tag": one}})
+            self._clear_later(member, [tag + "-image", tag + "-action"])
         self._save()
+
+    @callback
+    def _clear_later(self, member: str, tags: list[str]) -> None:
+        """Das Abräumen nach `CLEAR_AGAIN` wiederholen; eine Hintergrundaufgabe, die nie etwas aufhält und mit dem Beenden der Prüfung endet."""
+
+        async def again() -> None:
+            for delay in CLEAR_AGAIN:
+                await asyncio.sleep(delay)
+                for one in tags:
+                    await self._notify(member, {"message": "clear_notification", "data": {"tag": one}})
+
+        task = self.hass.async_create_background_task(again(), "alarmageddon delivery clear again")
+        self._later.add(task)
+        task.add_done_callback(self._later.discard)
 
     # ----- Bestätigung durch das Bild -----
 

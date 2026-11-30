@@ -110,7 +110,7 @@ CODE_LOCKOUT_STEPS: Final = (CODE_LOCKOUT_SECONDS, 120, 240, 480, 900)
 MANUFACTURER: Final = "Alarmageddon"
 
 # Panel (eingebautes iframe-Panel, siehe LEARNINGS)
-PANEL_VERSION: Final = 354  # Cache-Buster: bei jeder Änderung unter panel/ erhöhen
+PANEL_VERSION: Final = 361  # Cache-Buster: bei jeder Änderung unter panel/ erhöhen
 PANEL_URL_PATH: Final = "alarmageddon"
 PANEL_STATIC_URL_PATH: Final = "/alarmageddon_panel"
 PANEL_DIR: Final = "panel"
@@ -557,11 +557,10 @@ DELIVERY_DEFAULT: Final = {"enabled": False, "rhythm": "monthly", "weekday": 6, 
 DELIVERY_EVERY_MIN: Final = 60  # eigener Abstand: mindestens 1 Minute ...
 DELIVERY_EVERY_MAX: Final = 365 * 86400  # ... höchstens 365 Tage
 DELIVERY_MONTH_STEP: Final = {"monthly": 1, "quarterly": 3}  # Monate zwischen zwei Prüfungen, ab Januar; "alle 6 Monate" und "jährlich" gibt es seit 1.104.0 nicht mehr (Wunsch des Nutzers 2026-11-29)
-DELIVERY_RETRY_EVERY: Final = 15 * 60  # automatisch: innerhalb der Frist werden die leisen Stufen alle 15 Minuten wiederholt (Entscheid des Nutzers 2026-11-29) ...
-DELIVERY_RETRY_MIN: Final = 30  # ... bei einer Frist unter 30 Minuten früher (die Hälfte der Frist), nie öfter als alle 30 Sekunden
+DELIVERY_RETRY_MIN: Final = 30  # Die Wiederholungen verteilen sich gleichmässig über die Frist (Frist geteilt durch Anzahl + 1, Entscheid des Nutzers 2026-11-30), nie öfter als alle 30 Sekunden
 DELIVERY_REPEAT_MAX: Final = 20  # Wiederholungen: 1 bis 20 (Wunsch des Nutzers 2026-11-29: Schalter und Anzahl statt freiem Abstand; der Abstand ist immer automatisch)
 DELIVERY_MAX_LATE: Final = 12 * 3600  # war Home Assistant zur Zeit aus, läuft die Prüfung noch bis so viele Sekunden danach; später wird sie übersprungen
-DELIVERY_STAGE_WAIT: Final = (60, 180, 1800)  # Sekunden, die Stufe 1, 2 und 3 auf eine Antwort warten (Vorschlag aus dem Mockup, in v1 nicht einstellbar)
+DELIVERY_STAGE_SHARE: Final = (0.25, 0.25, 0.5)  # Anteil einer Runde (Abstand der Wiederholungen, ohne Wiederholung die Frist), den Stufe 1, 2 und 3 auf eine Antwort warten (Entscheid des Nutzers 2026-11-30)
 DELIVERY_MAX_GROUPS: Final = 40  # Gruppen mit eigenen Einstellungen der Prüfung
 DELIVERY_STORE_KEY: Final = f"{DOMAIN}.delivery"
 DELIVERY_LOG_STORE_KEY: Final = f"{DOMAIN}.delivery_log"

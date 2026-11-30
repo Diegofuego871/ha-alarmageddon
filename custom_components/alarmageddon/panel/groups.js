@@ -18,16 +18,13 @@ const TINT = "ag-tint ag-tint-groups on";
 const SERVER_ERRORS = ["name_taken", "name_required", "too_many", "invalid_member", "group_member", "unknown_member", "not_found"];
 // Empfangsprüfung (1.102.0): Standard wie der Server (const.py DELIVERY_DEFAULT); die Einheiten und Grenzen prüft der Server
 const DL_DEFAULT = { enabled: false, rhythm: "monthly", weekday: 6, time: "10:00", stages: [1, 2, 3], fail_after: { value: 3, unit: "hours" }, repeat: { enabled: true, count: 3 }, every: { value: 1, unit: "days" } };
-// Auswahl "Rhythmus" (Wunsch des Nutzers 2026-11-29): minütlich, stündlich und täglich sind Kurzformen des eigenen Abstands (Server: Rhythmus "interval" mit
-// einem Abstand von 1 Minute, 1 Stunde, 1 Tag), "Eigener Abstand" bleibt für alles andere ("alle 5 Minuten"); "alle 6 Monate" und "jährlich" gibt es nicht mehr
-const DL_RHYTHMS = ["minutely", "hourly", "daily", "interval", "weekly", "monthly", "quarterly"];
-const DL_PRESET_EVERY = { minutely: { value: 1, unit: "minutes" }, hourly: { value: 1, unit: "hours" }, daily: { value: 1, unit: "days" } };
-// Was die Auswahl zeigt: eine Kurzform nur, solange der Entwurf nicht als "Eigener Abstand" gewählt wurde (sonst spränge die Auswahl beim Tippen einer 1 um)
-const dlRhythmKey = (c, custom) => {
-  if (c.rhythm !== "interval") return c.rhythm;
-  if (custom) return "interval";
-  return Object.keys(DL_PRESET_EVERY).find((k) => c.every.value === DL_PRESET_EVERY[k].value && c.every.unit === DL_PRESET_EVERY[k].unit) || "interval";
-};
+// Auswahl "Rhythmus" (Wunsch des Nutzers 2026-11-30): minütlich, stündlich und täglich sind Abstände (Server: Rhythmus "interval" mit Zahl und Einheit): "Alle 5 Minuten",
+// "Alle 10 Stunden", "Alle 3 Tage" (nur täglich mit Uhrzeit); wöchentlich, monatlich und alle 3 Monate haben Wochentag und Uhrzeit. "Alle 6 Monate", "jährlich" und
+// "Eigener Abstand" gibt es nicht mehr (die Zahl steckt in jedem Abstand)
+const DL_RHYTHMS = ["minutely", "hourly", "daily", "weekly", "monthly", "quarterly"];
+const DL_UNIT_OF = { minutely: "minutes", hourly: "hours", daily: "days" };
+const DL_KEY_OF = { minutes: "minutely", hours: "hourly", days: "daily" };
+const dlRhythmKey = (c) => (c.rhythm === "interval" ? DL_KEY_OF[c.every.unit] || "daily" : c.rhythm);
 const DL_UNITS = { minutes: 60, hours: 3600, days: 86400 };
 const DL_ERRORS = ["off", "running", "unknown_group", "unknown_member", "invalid_delivery"];
 const dlClone = (cfg) => ({ ...DL_DEFAULT, ...(cfg || {}), stages: [...(cfg?.stages || DL_DEFAULT.stages)], fail_after: { ...(cfg?.fail_after || DL_DEFAULT.fail_after) }, repeat: { ...DL_DEFAULT.repeat, ...(cfg?.repeat || {}) }, every: { ...(cfg?.every || DL_DEFAULT.every) } });
@@ -287,9 +284,16 @@ export class GroupsUi {
     return JSON.stringify(e.dl) !== JSON.stringify(e.dlStart);
   }
 
-  _numField(which, value, unit, ariaKey, extra = "") {
-    return `<span class="ag-dl-pair ${extra}"><input class="ag-input" type="number" min="0" step="1" inputmode="numeric" data-grp="dl-num" data-which="${which}" value="${esc(value === null || value === undefined ? "" : value)}" aria-label="${esc(this._t(ariaKey))}">
-      <select class="ag-input ag-unit" data-grp="dl-unit" data-which="${which}" aria-label="${esc(`${this._t(ariaKey)}: ${this._t("hcUnit")}`)}">${Object.keys(DL_UNITS).map((u) => `<option value="${u}" ${u === unit ? "selected" : ""}>${esc(this._t(`dlUnit_${u}`))}</option>`).join("")}</select></span>`;
+  // Zahl und Einheit der Frist (Zahl links, Einheit rechts); die Zeile mit Beschriftung baut `_frow`
+  _numUnit(which, value, unit, ariaKey) {
+    return `<input class="ag-input small" type="number" min="0" step="1" inputmode="numeric" data-grp="dl-num" data-which="${which}" value="${esc(value === null || value === undefined ? "" : value)}" aria-label="${esc(this._t(ariaKey))}">
+      <select class="ag-input rest ag-unit" data-grp="dl-unit" data-which="${which}" aria-label="${esc(`${this._t(ariaKey)}: ${this._t("hcUnit")}`)}">${Object.keys(DL_UNITS).map((u) => `<option value="${u}" ${u === unit ? "selected" : ""}>${esc(this._t(`dlUnit_${u}`))}</option>`).join("")}</select>`;
+  }
+
+  // Eine Zeile des Formulars (Variante B des Mockups empfangspruefung-felder-v1, Wunsch des Nutzers 2026-11-30): Beschriftung rechtsbündig dicht vor dem Feld,
+  // alle Felder gleich breit und rechtsbündig; Zahlfelder sind alle gleich klein und stehen genau übereinander
+  _frow(label, inner, bad = false) {
+    return `<label class="ag-dl-frow"><span class="ag-dl-lab">${esc(label)}</span><span class="ag-dl-fc ag-dl-pair ${bad ? "bad" : ""}">${inner}</span></label>`;
   }
 
   // Die Einstellungen der Prüfung: Schalter, Rhythmus (Wochentag, Uhrzeit), Stufen, Frist, Wiederholung. Kurz gehalten: die Erklärung steht im Handbuch.
@@ -299,7 +303,7 @@ export class GroupsUi {
     const t = (k, v) => this._t(k, v);
     const locale = this.host._lang || "en";
     const days = [0, 1, 2, 3, 4, 5, 6].map((i) => `<option value="${i}" ${c.weekday === i ? "selected" : ""}>${esc(new Date(2024, 0, 1 + i).toLocaleDateString(locale, { weekday: "long" }))}</option>`).join("");
-    const rhythmKey = dlRhythmKey(c, e.customEvery);
+    const rhythmKey = dlRhythmKey(c);
     const rhythms = DL_RHYTHMS.map((r) => `<option value="${r}" ${rhythmKey === r ? "selected" : ""}>${esc(t(`dlRhythm_${r}`))}</option>`).join("");
     // Symbol immer vor dem Schalter, auf derselben Zeile (Grundregel [Symbol][Schalter][Text], Vorgabe des Nutzers; auch hier die Kachel `rowIcon`)
     const stage = (n, icon) => `<div class="ag-dl-stage">${rowIcon(icon, c.stages.includes(n))}<button type="button" class="ag-toggle ${c.stages.includes(n) ? "on" : ""}" data-grp="dl-stage" data-stage="${n}" role="switch" aria-checked="${c.stages.includes(n)}" aria-label="${esc(t(`dlStage${n}`))}"></button>
@@ -312,22 +316,19 @@ export class GroupsUi {
     const countBad = !dlCountOk(c.repeat);
     const repeat = `<div class="ag-dl-rep"><div class="ag-dl-stage">${rowIcon("history", c.repeat.enabled)}<button type="button" class="ag-toggle ${c.repeat.enabled ? "on" : ""}" data-grp="dl-repeat" role="switch" aria-checked="${c.repeat.enabled}" aria-label="${esc(t("dlRepeat"))}"></button>
       <div class="ag-dl-sttx"><b>${esc(t("dlRepeat"))}</b><small>${esc(t("dlRepeatTip"))}</small></div></div>
-      ${c.repeat.enabled ? `<div class="ag-dl-grid one"><label class="ag-dl-num ${countBad ? "bad" : ""}"><span>${esc(t("dlRepeatCount"))}</span><span class="ag-dl-pair one ${countBad ? "bad" : ""}"><input class="ag-input" type="number" min="1" max="20" step="1" inputmode="numeric" data-grp="dl-count" value="${esc(Number.isNaN(c.repeat.count) ? "" : c.repeat.count)}" aria-label="${esc(t("dlRepeatCount"))}"></span></label></div>` : ""}</div>`;
-    // Zweite Zeile je nach Rhythmus (Wunsch des Nutzers 2026-11-29): Tag und Uhrzeit nebeneinander, bei "Eigener Abstand" Zahl und Einheit (die Uhrzeit nur bei Tagen)
+      ${c.repeat.enabled ? this._frow(t("dlRepeatCount"), `<input class="ag-input small" type="number" min="1" max="20" step="1" inputmode="numeric" data-grp="dl-count" value="${esc(Number.isNaN(c.repeat.count) ? "" : c.repeat.count)}" aria-label="${esc(t("dlRepeatCount"))}"><span class="ag-dl-gap"></span>`, countBad) : ""}</div>`;
+    // Zeilen je nach Rhythmus (Wunsch des Nutzers 2026-11-30): minütlich und stündlich: nur "Alle [Zahl] Minuten/Stunden", kein Wochentag, keine Uhrzeit; täglich: "Alle [Zahl] Tage" und die
+    // Uhrzeit, kein Wochentag; wöchentlich, monatlich, alle 3 Monate: Wochentag und Uhrzeit
     const everyBad = !dlEveryOk(c.every);
-    const timeField = `<label class="${c.rhythm === "interval" && c.every.unit !== "days" ? "off" : ""}"><span>${esc(t("dlTime"))}</span><input class="ag-input" type="time" data-grp="dl-time" value="${esc(c.time)}" ${c.rhythm === "interval" && c.every.unit !== "days" ? "disabled" : ""}></label>`;
-    // Wochentag und Uhrzeit stehen immer da und sind ausgegraut, wenn sie nichts bewirken (Wunsch des Nutzers 2026-11-29): bei jedem Abstand gilt kein Wochentag, die
-    // Uhrzeit nur bei Tagen (täglich, "alle N Tage")
     const isInterval = c.rhythm === "interval";
-    const weekdayOff = isInterval;
-    const timeOff = isInterval && c.every.unit !== "days";
-    const customRow = rhythmKey === "interval" ? `<div class="ag-dl-grid one"><label class="ag-dl-num ${everyBad ? "bad" : ""}"><span>${esc(t("dlEvery"))}</span>${this._numField("every", c.every.value, c.every.unit, "dlEvery", everyBad ? "bad" : "")}</label></div>` : "";
-    const when = `${customRow}<div class="ag-dl-grid"><label class="${weekdayOff ? "off" : ""}"><span>${esc(t("dlWeekday"))}</span><select class="ag-input" data-grp="dl-weekday" ${weekdayOff ? "disabled" : ""}>${days}</select></label>${timeField}</div>`;
+    const rows = [this._frow(t("dlRhythm"), `<select class="ag-input" data-grp="dl-rhythm">${rhythms}</select>`)];
+    if (isInterval) rows.push(this._frow(t("dlEvery"), `<input class="ag-input small" type="number" min="1" step="1" inputmode="numeric" data-grp="dl-num" data-which="every" value="${esc(Number.isNaN(c.every.value) ? "" : c.every.value)}" aria-label="${esc(t("dlEvery"))}"><span class="ag-dl-unitw">${esc(t(`dlUnit_${c.every.unit}`))}</span>`, everyBad));
+    else rows.push(this._frow(t("dlWeekday"), `<select class="ag-input" data-grp="dl-weekday">${days}</select>`));
+    if (!isInterval || c.every.unit === "days") rows.push(this._frow(t("dlTime"), `<input class="ag-input" type="time" data-grp="dl-time" value="${esc(c.time)}">`));
     const fields = `<div class="ag-dl-fields" ${c.enabled ? "" : "hidden"}>
-      <div class="ag-dl-grid one"><label><span>${esc(t("dlRhythm"))}</span><select class="ag-input" data-grp="dl-rhythm">${rhythms}</select></label></div>
-      ${when}
+      ${rows.join("")}
       <div class="ag-dl-stages">${stage(1, "eyeOff")}${then}${stage(2, "eye")}${then}${stage(3, "bell")}</div>
-      <div class="ag-dl-grid one"><label class="ag-dl-num ${failBad ? "bad" : ""}"><span>${esc(t("dlFailAfter"))}</span>${this._numField("fail", c.fail_after.value, c.fail_after.unit, "dlFailAfter", failBad ? "bad" : "")}</label></div>
+      ${this._frow(t("dlFailAfter"), this._numUnit("fail", c.fail_after.value, c.fail_after.unit, "dlFailAfter"), failBad)}
       ${repeat}</div>`;
     const flow = `<div class="ag-dl-flowwrap" ${c.enabled ? "" : "hidden"}><div class="ag-dl-flowt">${esc(t("dlFlow"))}</div><div class="ag-dl-flow-box">${this._flowHtml()}</div></div>`;
     const on = `<div class="ag-setrow">${rowIcon("cellphoneCheck", c.enabled)}<button type="button" class="ag-toggle ${c.enabled ? "on" : ""}" data-grp="dl-enabled" role="switch" aria-checked="${c.enabled}" aria-label="${esc(t("dlSwitch"))}"></button>
@@ -336,22 +337,26 @@ export class GroupsUi {
   }
 
   // "So läuft es ab": eine Zeitleiste, die sich nach den Einstellungen richtet (gewählte Stufen, Frist, Wiederholung). Gerechnet wie der Server
-  // (delivery.py `_check_member`): jede Stufe wartet ihre feste Zeit (1, 3, 30 Minuten), höchstens bis zum Ende der Frist; danach werden die leisen
+  // (delivery.py `_check_member`): jede Stufe wartet einen Anteil einer Runde (25 %, 25 %, 50 %), höchstens bis zum Ende der Frist; danach werden die leisen
   // Stufen im Abstand der Wiederholung erneut gesendet, die Push-Aktion nie. Wer bis zum Ende der Frist nicht bestätigt, ist ausgefallen.
   _flowHtml() {
     const c = this.edit.dl;
     const t = (k, v) => this._t(k, v);
     const fail = dlSeconds(c.fail_after);
     if (!Number.isFinite(fail) || fail < 60) return `<p class="ag-t2 ag-small">${esc(t("dlFlowInvalid"))}</p>`;
-    const waits = { 1: 60, 2: 180, 3: 1800 };
+    // Wie der Server (retry_interval, stage_waits): die Wiederholungen verteilen sich gleichmässig über die Frist (Frist / (Anzahl + 1), nie unter 30 Sekunden);
+    // die Stufen warten Anteile einer Runde (25 %, 25 %, 50 %), ohne Wiederholung ist die Runde die ganze Frist.
+    const repeating = c.repeat.enabled && dlCountOk(c.repeat);
+    const round = repeating ? Math.max(30, fail / (Number(c.repeat.count) + 1)) : fail;
+    const waits = { 1: round * 0.25, 2: round * 0.25, 3: round * 0.5 };
     const icons = { 1: "eyeOff", 2: "eye", 3: "bell" };
     const rows = [];
     const locale = this.host._lang || "en";
     const day = new Date(2024, 0, 1 + c.weekday).toLocaleDateString(locale, { weekday: "long" });
-    const every = fmtDur(dlSeconds(c.every));
-    const key = dlRhythmKey(c, this.edit.customEvery);
+    const every = `${c.every.value} ${t(`dlUnit_${c.every.unit}`)}`; // "5 Minuten", "10 Stunden", "3 Tage" (nie "72 h")
+    const key = dlRhythmKey(c);
     const startTitle = c.rhythm !== "interval" ? t("dlFlowStart", { rhythm: t(`dlRhythm_${c.rhythm}`), day, time: c.time })
-      : key === "minutely" || key === "hourly" ? t(`dlRhythm_${key}`) : key === "daily" ? t("dlFlowDaily", { time: c.time }) : c.every.unit === "days" ? t("dlFlowEveryAt", { every, time: c.time }) : t("dlFlowEvery", { every });
+      : c.every.value === 1 ? (key === "daily" ? t("dlFlowDaily", { time: c.time }) : t(`dlRhythm_${key}`)) : c.every.unit === "days" ? t("dlFlowEveryAt", { every, time: c.time }) : t("dlFlowEvery", { every });
     rows.push({ at: null, cls: "start", icon: "calendar", title: startTitle, note: "" });
     let elapsed = 0;
     for (const n of c.stages) {
@@ -363,9 +368,8 @@ export class GroupsUi {
       elapsed += Math.min(waits[n], fail - elapsed);
     }
     const quiet = c.stages.filter((n) => n < 3);
-    // Abstand immer automatisch wie der Server (retry_interval): 15 Minuten, bei kurzer Frist die Hälfte, nie unter 30 Sekunden; höchstens "Anzahl" Mal
-    const retry = Math.max(30, Math.min(900, fail / 2));
-    if (quiet.length && c.repeat.enabled && dlCountOk(c.repeat) && elapsed < fail) {
+    const retry = round;
+    if (quiet.length && repeating && elapsed < fail) {
       rows.push({ at: null, cls: "again", icon: "history", title: t("dlFlowAgain", { every: fmtDur(retry), count: c.repeat.count, steps: quiet.map((n) => t(`dlStageShort${n}`)).join(" + ") }), note: "" });
     } else if (c.stages.length) rows.push({ at: null, cls: "again", icon: "history", title: t("dlFlowNoAgain"), note: "" });
     rows.push({ at: fail, cls: "fail", icon: "alert", title: t("dlFlowEnd"), note: t("dlFlowEndNote") });
@@ -397,7 +401,7 @@ export class GroupsUi {
     const dlChapter = `<div class="ag-dl-box">${this._dlHtml()}</div>`;
     if (ha) {
       const dlg = this._formDlg();
-      dlg.classList.remove("ag-wide");
+      dlg.classList.add("ag-wide"); // Formular so breit wie die Fenster dahinter (Liste, Verlauf), Wunsch des Nutzers 2026-11-30; die Rückfrage zum Entfernen bleibt schmal
       dlg.innerHTML = `<div class="ag-dlg-body ag-codeform">${iconTitle("peopleGroup", TINT, t("groupEdit"))}
         <div class="ag-t2 ag-small">${esc(g.name)} · ${esc(t("groupHaTip"))}</div>
         ${chapter(t("dlTitle"), dlChapter)}${this._aboutHtml()}
@@ -410,8 +414,8 @@ export class GroupsUi {
       ? `<input class="ag-input" data-grp="name" data-key="name" value="${esc(g.name)}" disabled aria-label="${esc(t("groupName"))}"><small class="ag-chap-h ag-grp-lock">${esc(t("groupNameLocked", { service: g.service }))}</small>`
       : `<input class="ag-input" data-grp="name" data-key="name" maxlength="${this.data.name_max}" autocomplete="off" aria-label="${esc(t("groupName"))}"><div class="ag-grp-pre" aria-live="polite"></div>`;
     const dlg = this._formDlg();
-    dlg.classList.remove("ag-wide");
-    dlg.innerHTML = `<div class="ag-dlg-body ag-codeform">${iconTitle("peopleGroup", TINT, t(g ? "groupEdit" : "groupAdd"))}
+    dlg.classList.add("ag-wide"); // Formular so breit wie die Fenster dahinter (Liste, Verlauf), Wunsch des Nutzers 2026-11-30; die Rückfrage zum Entfernen bleibt schmal
+      dlg.innerHTML = `<div class="ag-dlg-body ag-codeform">${iconTitle("peopleGroup", TINT, t(g ? "groupEdit" : "groupAdd"))}
       ${chapter(t("groupName"), name)}
       ${chapter(t("groupMembers"), `<div class="ag-grp-members">${this._membersHtml()}</div>`, t("groupMembersHint"))}
       ${chapter(t("dlTitle"), dlChapter)}${this._aboutHtml()}
@@ -497,6 +501,19 @@ export class GroupsUi {
     });
   }
 
+  // Automatische Prüfung (Zeitplan, Meldung des Nutzers 2026-11-30: der Kopf des Verlaufs aktualisierte sich nicht): jeder Abruf der Daten (alle 30 Sekunden) zieht auch den offenen Verlauf nach,
+  // wenn sich Lauf oder letzte Prüfung geändert haben (Zustand, Knopf Test/Stopp, Grafik und Liste); läuft eine Prüfung, wird der Stand alle 3 Sekunden geholt (`_followRun`)
+  syncRun() {
+    const open = Boolean(this.view.dlg?.open && this.view.service);
+    const g = open ? this.view.group() : null;
+    const sig = g ? `${g.delivery?.running ? 1 : 0}|${g.delivery?.last_run || ""}` : null;
+    const prev = this._viewSig;
+    this._viewSig = sig;
+    if (g && prev !== undefined && prev !== null && prev !== sig) this.view.refresh();
+    else if (g && prev == null) this.view.render();
+    this._followRun();
+  }
+
   // Solange eine Prüfung läuft, den Stand alle 3 Sekunden holen (Fenster der Liste oder des Verlaufs offen), danach einmal zum Schluss
   _followRun() {
     clearTimeout(this._follow);
@@ -504,8 +521,7 @@ export class GroupsUi {
     const open = this._dlg()?.open || this.view.dlg?.open;
     if (!running || !open) return;
     this._follow = setTimeout(async () => {
-      await this._changed();
-      this.view.refresh();
+      await this.host._fetch(); // zieht Liste und Verlauf über `refresh` und `syncRun` nach
       this._followRun();
     }, 3000);
   }
@@ -634,7 +650,7 @@ export class GroupsUi {
     if (el.dataset.grp === "dl-count" && this.edit) {
       const raw = el.value.trim();
       this.edit.dl.repeat = { ...this.edit.dl.repeat, count: /^\d+$/.test(raw) ? Number(raw) : NaN };
-      el.closest(".ag-dl-pair")?.classList.toggle("bad", !dlCountOk(this.edit.dl.repeat));
+      el.closest(".ag-dl-fc")?.classList.toggle("bad", !dlCountOk(this.edit.dl.repeat));
       const save = this._formDlg().querySelector('[data-grp="save"]');
       if (save) save.disabled = !this._canSave();
       this._redrawFlow();
@@ -668,7 +684,7 @@ export class GroupsUi {
     if (which === "fail") e.dl.fail_after = { value: Number.isNaN(value) || value === null ? NaN : value, unit };
     else e.dl.every = { value: Number.isNaN(value) || value === null ? NaN : value, unit };
     const okay = which === "fail" ? dlFailOk(e.dl.fail_after) : dlEveryOk(e.dl.every);
-    el.closest(".ag-dl-pair")?.classList.toggle("bad", !okay);
+    el.closest(".ag-dl-fc")?.classList.toggle("bad", !okay);
     const save = this._formDlg().querySelector('[data-grp="save"]');
     if (save) save.disabled = !this._canSave();
     this._redrawFlow();
@@ -678,23 +694,14 @@ export class GroupsUi {
     if (this.edit && ["dl-rhythm", "dl-weekday", "dl-unit"].includes(el.dataset.grp)) {
       const e = this.edit;
       if (el.dataset.grp === "dl-rhythm") {
-        if (DL_PRESET_EVERY[el.value]) {
+        if (DL_UNIT_OF[el.value]) {
+          // Abstand: die Zahl bleibt, wenn man zwischen minütlich, stündlich und täglich wechselt (sonst 1)
+          const keep = e.dl.rhythm === "interval" && Number.isFinite(e.dl.every.value) ? e.dl.every.value : 1;
           e.dl.rhythm = "interval";
-          e.dl.every = { ...DL_PRESET_EVERY[el.value] };
-          e.customEvery = false;
-        } else if (el.value === "interval") {
-          // "Eigener Abstand": wer von einer Kurzform kommt, beginnt mit 5 Minuten (nie mit demselben Wert wie die Kurzform, die Auswahl bliebe sonst auf ihr)
-          if (dlRhythmKey(e.dl, false) !== "interval") e.dl.every = { value: 5, unit: "minutes" };
-          e.dl.rhythm = "interval";
-          e.customEvery = true;
-        } else {
-          e.dl.rhythm = el.value;
-          e.customEvery = false;
-        }
-      }
-      else if (el.dataset.grp === "dl-weekday") e.dl.weekday = Number(el.value);
-      else if (el.dataset.which === "fail") e.dl.fail_after = { ...e.dl.fail_after, unit: el.value };
-      else e.dl.every = { ...e.dl.every, unit: el.value };
+          e.dl.every = { value: keep, unit: DL_UNIT_OF[el.value] };
+        } else e.dl.rhythm = el.value;
+      } else if (el.dataset.grp === "dl-weekday") e.dl.weekday = Number(el.value);
+      else e.dl.fail_after = { ...e.dl.fail_after, unit: el.value };
       this._redrawDl();
       return true;
     }
