@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 ### Fixed
 
 - **Reception check: the messages now carry the Alarmageddon icon** at the left, like every other message of Alarmageddon (the step 2 message with image and the step 3 push message had none). A statement in 1.104.0 that the icon cannot be changed on the iPhone was wrong and is removed.
+- **Arrows between the steps:** a thin line with an arrowhead under the tile instead of a round button with a chevron, which looked like an expand button.
 - **Form of the reception check:** the time field no longer sticks out over the right edge on the iPhone (it is drawn without the system look and with the width of its column; not yet checked on the iPhone).
 
 ## [1.104.0] - 2026-11-29

@@ -12,6 +12,7 @@ die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 ### Behoben
 
 - **Empfangsprüfung: die Meldungen tragen jetzt das Symbol von Alarmageddon** links, wie jede andere Meldung von Alarmageddon (die Meldung mit Bild der Stufe 2 und die Push-Meldung der Stufe 3 hatten keines). Die Aussage in 1.104.0, das Symbol lasse sich am iPhone nicht ändern, war falsch und ist entfernt.
+- **Pfeile zwischen den Stufen:** eine dünne Linie mit Pfeilspitze unter der Kachel statt eines runden Knopfes mit Winkel, der wie ein Aufklapp-Knopf aussah.
 - **Formular der Empfangsprüfung:** das Zeitfeld ragt am iPhone nicht mehr über den rechten Rand (es wird ohne das Aussehen des Systems und mit der Breite seiner Spalte gezeichnet; am iPhone noch nicht geprüft).
 
 ## [1.104.0] - 2026-11-29

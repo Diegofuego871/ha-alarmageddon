@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Felder der Empfangsprüfung: Varianten</title>
+<style>
+:root { --bg:#161616; --card:#1e1e1e; --line:#34363a; --text:#ececec; --text2:#9a9ea4; --green:#5a9a6a; --greenSoft:#233229; --field:#121212; --fieldLine:#2c2e31; }
+* { box-sizing:border-box; }
+body { margin:0; background:var(--bg); color:var(--text); font:15px/1.35 -apple-system,"Segoe UI",Roboto,sans-serif; padding:20px 16px; }
+.wrap { max-width:620px; margin:0 auto; }
+.chap { font-weight:700; font-size:18px; margin:0 0 12px; padding-left:12px; border-left:4px solid var(--green); }
+.card { background:var(--card); border:1px solid var(--line); border-radius:22px; padding:6px 18px 16px; }
+.main { display:flex; align-items:center; gap:12px; padding:12px 0; border-bottom:1px solid var(--line); }
+.tile { width:40px; height:40px; border-radius:12px; background:var(--greenSoft); color:var(--green); display:grid; place-items:center; flex:none; font-size:13px; }
+.tog { width:46px; height:26px; border-radius:13px; background:var(--green); position:relative; flex:none; }
+.tog::after { content:""; position:absolute; right:3px; top:3px; width:20px; height:20px; border-radius:50%; background:#fff; }
+.tx b { font-weight:600; }
+.field { height:40px; border-radius:12px; background:var(--field); border:1px solid var(--fieldLine); display:flex; align-items:center; padding:0 12px; font-size:15px; width:100%; justify-content:space-between; }
+.field .dd { width:0; height:0; border:5px solid transparent; border-top:6px solid var(--text2); border-bottom:0; }
+.field.num { justify-content:flex-start; }
+.lab { font-size:13px; color:var(--text); margin:0 0 4px; display:block; }
+.muted { color:var(--text2); font-size:13px; padding:10px 0; border-top:1px solid var(--line); margin-top:12px; }
+.stages { margin:12px 0 4px; }
+.stage { display:flex; align-items:center; gap:12px; padding:8px 0; }
+.stage .tx small { color:var(--text2); display:block; font-size:13px; }
+.link { height:30px; margin:-4px 0; display:flex; align-items:center; gap:12px; color:var(--text2); font-size:12px; }
+.link .ln { width:40px; height:100%; position:relative; flex:none; }
+.link .ln::before { content:""; position:absolute; left:50%; top:0; bottom:9px; width:2px; margin-left:-1px; background:var(--green); opacity:.55; }
+.link .ln::after { content:""; position:absolute; left:50%; bottom:1px; margin-left:-6px; border:6px solid transparent; border-top:8px solid var(--green); border-bottom:0; opacity:.8; }
+.stagehint { display:none; }
+.stagehint div { display:flex; gap:10px; align-items:center; color:var(--text2); font-size:13px; }
+.stagehint i { width:28px; height:28px; border-radius:8px; background:var(--greenSoft); flex:none; display:block; }
+.stagehint u { width:36px; height:20px; border-radius:10px; background:var(--green); opacity:.6; flex:none; display:block; }
+/* Heute: Rhythmus voll, Wochentag und Uhrzeit je Hälfte (die Uhrzeit ragt am iPhone über den Rand) */
+.g { display:grid; gap:12px; margin-top:12px; }
+.now .row1 { grid-template-columns:1fr; }
+.now .row2 { grid-template-columns:1fr 1fr; }
+.now .over { margin-right:-26px; }
+/* Variante A: zwei gleiche Spalten, links Rhythmus, Uhrzeit, Zahl, Anzahl; rechts Wochentag, Einheit */
+.a .cols { display:grid; grid-template-columns:1fr 1fr; gap:12px 14px; margin-top:12px; align-items:end; }
+.a .cols > div { min-width:0; }
+/* Variante B: Beschriftung links, Feld rechts, alle Felder gleich breit und rechtsbündig */
+.b .frow { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-top:12px; }
+.b .frow .lab { margin:0; }
+.b .fld { width:176px; flex:none; display:flex; gap:8px; }
+.b .fld .field.small { width:72px; flex:none; }
+.b .fld .field.rest { flex:1; }
+.cap { color:var(--text2); font-size:12px; margin:0 0 12px; }
+</style></head>
+<body><div class="wrap" id="app"></div>
+<script>
+const v = new URLSearchParams(location.search).get("v") || "a";
+const dd = '<span class="dd"></span>';
+const head = `<div class="main"><span class="tile">▯</span><span class="tog"></span><span class="tx"><b>Überwachen, ob Meldungen bei diesen Geräten ankommen</b></span></div>`;
+const ST = [["Stiller Befehl","Auf dem Handy unsichtbar"],["Meldung mit Bild","Leise Meldung, sofort wieder entfernt"],["Push-Aktion","Fragt nach Bestätigung"]];
+const stg = (x) => `<div class="stage"><span class="tile">◉</span><span class="tog"></span><div class="tx"><b>${x[0]}</b><small>${x[1]}</small></div></div>`;
+const link = `<div class="link"><span class="ln"></span>Keine Antwort? Dann weiter mit:</div>`;
+const stages = `<div class="stages">${stg(ST[0])}${link}${stg(ST[1])}${link}${stg(ST[2])}</div>`;
+let body = "";
+if (v === "now") {
+  body = `<div class="now">
+    <div class="g row1"><div><span class="lab">Rhythmus</span><div class="field">Monatlich ${dd}</div></div></div>
+    <div class="g row2"><div><span class="lab">Wochentag</span><div class="field">Sonntag ${dd}</div></div><div><span class="lab">Uhrzeit</span><div class="field over num">10:00</div></div></div>
+    ${stages}
+    <div class="g row2"><div><span class="lab">Ausfall gilt nach</span><div class="field num">3</div></div><div><span class="lab">&nbsp;</span><div class="field">Stunden ${dd}</div></div></div>
+    <div class="g row1"><div><span class="lab">Anzahl Wiederholungen</span><div class="field num">3</div></div></div></div>`;
+} else if (v === "a") {
+  body = `<div class="a">
+    <div class="cols"><div><span class="lab">Rhythmus</span><div class="field">Monatlich ${dd}</div></div><div></div>
+      <div><span class="lab">Uhrzeit</span><div class="field num">10:00</div></div><div><span class="lab">Wochentag</span><div class="field">Sonntag ${dd}</div></div></div>
+    ${stages}
+    <div class="cols"><div><span class="lab">Ausfall gilt nach</span><div class="field num">3</div></div><div><span class="lab">Einheit</span><div class="field">Stunden ${dd}</div></div>
+      <div><span class="lab">Anzahl Wiederholungen</span><div class="field num">3</div></div><div></div></div></div>`;
+} else {
+  body = `<div class="b">
+    <div class="frow"><span class="lab">Rhythmus</span><div class="fld"><div class="field">Monatlich ${dd}</div></div></div>
+    <div class="frow"><span class="lab">Wochentag</span><div class="fld"><div class="field">Sonntag ${dd}</div></div></div>
+    <div class="frow"><span class="lab">Uhrzeit</span><div class="fld"><div class="field num">10:00</div></div></div>
+    ${stages}
+    <div class="frow"><span class="lab">Ausfall gilt nach</span><div class="fld"><div class="field small num">3</div><div class="field rest">Std. ${dd}</div></div></div>
+    <div class="frow"><span class="lab">Anzahl Wiederholungen</span><div class="fld"><div class="field num">3</div></div></div></div>`;
+}
+const cap = { now: "Heute (Bildschirmfoto nachgebaut)", a: "Variante A: zwei gleiche Spalten", b: "Variante B: Beschriftung links, Felder rechtsbündig" }[v];
+document.getElementById("app").innerHTML = `<p class="cap">${cap}</p><p class="chap">Empfangsprüfung</p><div class="card">${head}${body}</div>`;
+</script></body></html>

@@ -304,8 +304,9 @@ export class GroupsUi {
     // Symbol immer vor dem Schalter, auf derselben Zeile (Grundregel [Symbol][Schalter][Text], Vorgabe des Nutzers; auch hier die Kachel `rowIcon`)
     const stage = (n, icon) => `<div class="ag-dl-stage">${rowIcon(icon, c.stages.includes(n))}<button type="button" class="ag-toggle ${c.stages.includes(n) ? "on" : ""}" data-grp="dl-stage" data-stage="${n}" role="switch" aria-checked="${c.stages.includes(n)}" aria-label="${esc(t(`dlStage${n}`))}"></button>
       <div class="ag-dl-sttx"><b>${esc(t(`dlStage${n}`))}</b><small>${esc(t(`dlStage${n}Tip`))}</small></div></div>`;
-    // Pfeil zwischen den Stufen (Wunsch des Nutzers 2026-11-29): die Stufen laufen von oben nach unten, die nächste nur ohne Antwort
-    const then = `<div class="ag-dl-then" aria-hidden="true"><span class="ag-dl-thenic">${ic("arrowDown", 16)}</span><small>${esc(t("dlThen"))}</small></div>`;
+    // Pfeil zwischen den Stufen (Wunsch des Nutzers 2026-11-29): die Stufen laufen von oben nach unten, die nächste nur ohne Antwort. Linie mit Pfeilspitze unter der Kachel, nie ein runder Knopf
+    // mit Winkel (er sah aus wie ein Aufklapp-Knopf, Meldung des Nutzers 2026-11-30; Mockup `empfangspruefung-stufen-v1`, Variante A)
+    const then = `<div class="ag-dl-then" aria-hidden="true"><span class="ag-dl-thenln"></span><small>${esc(t("dlThen"))}</small></div>`;
     const failBad = !dlFailOk(c.fail_after);
     // Erneut versuchen (Wunsch des Nutzers 2026-11-29): Schalter links, Text rechts; die Anzahl steht allein in einer eigenen Zeile und nur bei eingeschaltetem Schalter
     const countBad = !dlCountOk(c.repeat);

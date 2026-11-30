@@ -2306,10 +2306,11 @@ button.ag-wf-prob { cursor: pointer; } button.ag-wf-prob:hover { background: col
 .ag-dl-stages .ag-dl-stage, .ag-dl-rep .ag-dl-stage { border-top: 0; }
 .ag-dl-rep { display: grid; gap: 14px; }
 .ag-dl-pair.one { grid-template-columns: minmax(0, 1fr); }
-/* Pfeil zwischen den Stufen: eine Linie unter den Schaltern, der Pfeil in der Mitte, daneben "Keine Antwort? Dann ..." */
-.ag-dl-then { display: flex; align-items: center; gap: 12px; margin: -2px 0; min-height: 28px; color: var(--ag-text2, color-mix(in srgb, var(--ag-text) 60%, transparent)); }
-.ag-dl-thenic { flex: none; width: 36px; display: inline-flex; justify-content: center; position: relative; }
-.ag-dl-thenic svg { background: var(--ag-card, transparent); border-radius: 50%; padding: 2px; border: 1px solid var(--ag-border, color-mix(in srgb, var(--ag-text) 22%, transparent)); box-sizing: content-box; }
+/* Pfeil zwischen den Stufen (Variante A des Mockups empfangspruefung-stufen-v1): eine dünne Linie mit Pfeilspitze genau unter der Kachel, daneben "Keine Antwort? Dann ..."; kein Kreis, kein Rahmen, nichts sieht anklickbar aus */
+.ag-dl-then { display: flex; align-items: center; gap: 12px; height: 30px; margin: -4px 0; color: var(--ag-text2, color-mix(in srgb, var(--ag-text) 60%, transparent)); pointer-events: none; }
+.ag-dl-thenln { flex: none; width: var(--ag-tile, 40px); height: 100%; position: relative; }
+.ag-dl-thenln::before { content: ""; position: absolute; left: 50%; top: 0; bottom: 9px; width: 2px; margin-left: -1px; background: var(--ag-primary); opacity: .55; }
+.ag-dl-thenln::after { content: ""; position: absolute; left: 50%; bottom: 1px; margin-left: -6px; border: 6px solid transparent; border-top: 8px solid var(--ag-primary); border-bottom: 0; opacity: .8; }
 .ag-dl-then small { font-size: 12px; opacity: .85; }
 .ag-dl-stage .ag-toggle { flex: none; order: 0; margin: 0; position: relative; }
 .ag-dl-stage > * { margin: 0; }
