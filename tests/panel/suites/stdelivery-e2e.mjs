@@ -19,6 +19,11 @@ for (const lang of ["de", "en"]) {
     const tile = () => s.ev("const d=r.getElementById('ag-selftest'); const c=d.querySelector('.ag-st-dl'); const about=d.querySelector('.ag-st-about'); return c ? { text: c.innerText, after: Boolean(about && (about.compareDocumentPosition(c) & Node.DOCUMENT_POSITION_FOLLOWING)), arrow: c.querySelector('.ag-cbtn[data-st=\"dl-open\"]')?.getAttribute('aria-label') || '', tone: c.querySelector('.ag-mini').className } : null");
     let x = await tile();
     check(`${tag}: ohne eingeschaltete Prüfung steht die Kachel "${t.off}" unter "Was prüft der Selbsttest?", mit rundem Pfeil "${t.open}"`, x && x.text.includes(t.off) && x.after && x.arrow === t.open, JSON.stringify(x));
+    // Die ganze Fläche der Karte "Keine Probleme gefunden" ist ein Knopf (Wunsch des Nutzers 2026-11-30): ein Tipp auf ihren Text öffnet die Liste "Geprüft"
+    await (await s.el('#ag-selftest .ag-st-ok:not(.ag-st-dl) b')).hover();
+    check(`${tag}: mit der Maus über der Karte wird sie grau, genau wie die Zeile eines Befunds (Farbe "--ag-hover")`, await s.ev("const d=r.getElementById('ag-selftest'); const c=d.querySelector('.ag-st-ok:not(.ag-st-dl)'); const probe=document.createElement('div'); probe.style.background='var(--ag-hover)'; d.appendChild(probe); const want=getComputedStyle(probe).backgroundColor; probe.remove(); return getComputedStyle(c).backgroundColor === want && want !== 'rgba(0, 0, 0, 0)'"));
+    await s.tap('#ag-selftest .ag-st-ok:not(.ag-st-dl) b');
+    check(`${tag}: ein Tipp auf den Text der Karte "Keine Probleme" öffnet die Liste des Geprüften`, await s.waitFor("return r.getElementById('ag-stchecked').open"));
     await s.ctx.close();
 
     // Mit Ergebnis (1 erreicht, 1 ausgefallen): rot, mit den Zahlen; der Pfeil öffnet die Übersicht der Gruppen und schliesst den Selbsttest
@@ -27,8 +32,8 @@ for (const lang of ["de", "en"]) {
     await s.waitFor("return r.getElementById('ag-selftest').open");
     x = await tile();
     check(`${tag}: mit einem ausgefallenen Gerät: "${t.fail}" mit "${t.reached}" und "${t.failed}", rotes Zeichen`, x && x.text.includes(t.fail) && x.text.includes(t.reached) && x.text.includes(t.failed) && /\berr\b/.test(x.tone), JSON.stringify(x));
-    await s.tap('#ag-selftest [data-st="dl-open"]');
-    check(`${tag}: der Pfeil öffnet "${t.groups}" und schliesst den Selbsttest`, await s.waitFor("return r.getElementById('ag-grouplist').open && !r.getElementById('ag-selftest').open"));
+    await s.tap('#ag-selftest .ag-st-dl b');
+    check(`${tag}: ein Tipp auf den Text der Kachel (nicht nur auf den Pfeil) öffnet "${t.groups}" und schliesst den Selbsttest`, await s.waitFor("return r.getElementById('ag-grouplist').open && !r.getElementById('ag-selftest').open"));
     await s.ctx.close();
   }
 }

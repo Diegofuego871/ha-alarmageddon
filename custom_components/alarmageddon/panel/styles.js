@@ -1323,6 +1323,7 @@ dialog.ag-svdlg[open] { height: min(92vh, 860px); }
 .ag-sv-ttl b { display: block; font-size: 19px; font-weight: 600; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ag-sv-ttl small { color: var(--ag-text2); font-size: 13px; }
 .ag-sv-pill { height: 26px; padding: 0 11px; border-radius: 999px; display: inline-flex; align-items: center; font-size: 12.5px; font-weight: 500; white-space: nowrap; background: var(--ag-success-soft); color: var(--ag-success); flex: none; }
+.ag-dl-state { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 4px 10px; min-width: 0; }
 .ag-sv-pill.act { background: var(--ag-warning-soft); color: var(--ag-warning-text); }
 .ag-sv-pill.off { background: var(--ag-subtle); color: var(--ag-text2); }
 .ag-sv-ha { flex: none; }
@@ -1462,6 +1463,10 @@ button.ag-sv-tag.alarm { background: var(--ag-error-soft); color: var(--ag-error
 :host([narrow]) .ag-sv-ttl { grid-column: 2 / 4; padding-right: 52px; }
 :host([narrow]) .ag-sv-ttl b { font-size: 18px; }
 :host([narrow]) .ag-sv-pill { grid-column: 1 / 3; justify-self: start; }
+:host([narrow]) .ag-dl-state { display: contents; }
+:host([narrow]) .ag-dl-state .ag-sv-pill { grid-row: 2; }
+:host([narrow]) .ag-dl-state ~ .ag-sv-ha { grid-row: 2; }
+:host([narrow]) .ag-dl-nextrun { grid-column: 1 / 4; grid-row: 3; }
 :host([narrow]) .ag-sv-ha { grid-column: 3; min-height: 44px; }
 :host([narrow]) .ag-hl-acts { width: auto; margin-top: 0; gap: 10px; } /* drei runde Knöpfe im Kopf des Protokolls (1.69.0) */
 :host([narrow]) .ag-seg.ag-sv-tiles { display: grid; margin: 12px 0 0; }
@@ -1967,6 +1972,9 @@ h3.ag-ttl > span:last-child { min-width: 0; overflow-wrap: anywhere; }
 .ag-hcpresets { padding: 2px 0 0; }
 /* Liste "Geprüft" des Selbsttests (Wunsch des Nutzers 2026-11-19): runder Pfeil in der Karte, Fenster mit Gruppen, je Eintrag grünes Häkchen */
 .ag-st-ok .ag-st-checkedgo { margin-left: auto; align-self: center; }
+.ag-st-tap { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.ag-st-tap:hover { background: var(--ag-hover); }
+.ag-st-tap:focus-visible { outline: 2px solid var(--ag-primary); outline-offset: 2px; }
 .ag-st-checkedrow { margin-top: 4px; }
 .ag-st-chkbody { display: flex; flex-direction: column; gap: 8px; }
 .ag-st-chklist { padding: 0; overflow: hidden; }
@@ -2293,6 +2301,10 @@ button.ag-wf-prob { cursor: pointer; } button.ag-wf-prob:hover { background: col
 .ag-dl-fc > .ag-input.rest { width: auto; flex: 1; padding-left: 10px; padding-right: 30px; font-size: 14px; text-overflow: clip; }
 .ag-dl-fc > input[type="time"] { display: block; -webkit-appearance: none; appearance: none; text-align: left; }
 .ag-dl-fc > input[type="time"]::-webkit-calendar-picker-indicator { display: none; }
+/* iOS/WebKit zentriert den Wert eines Zeitfelds von sich aus (Meldung des Nutzers 2026-11-30, 10:00 stand mittig und zu hoch): wie jedes andere Feld links und mittig in der Zeile */
+.ag-dl-fc > input[type="time"]::-webkit-date-and-time-value { text-align: left; min-height: 1.4em; margin: 0; }
+.ag-dl-fc > input[type="time"]::-webkit-datetime-edit { padding: 0; text-align: left; }
+.ag-dl-fc > input[type="time"]::-webkit-datetime-edit-fields-wrapper { padding: 0; }
 .ag-dl-gap { flex: 1; }
 .ag-dl-unitw { flex: 1; min-width: 0; color: var(--ag-text2); }
 .ag-dl-fc.bad > input { border-color: var(--ag-danger, #e53935); }

@@ -208,7 +208,7 @@ export class DeliveryView extends SensorView {
       <div class="ag-sv-fix">
         <div class="ag-sv-head"><span class="ag-oav ag-tint ag-tint-groups on">${ic("signal", 24)}</span>
           <div class="ag-sv-ttl">${several ? `<button type="button" class="ag-hl-pick" data-sv="menu" aria-haspopup="listbox" aria-expanded="${this.menu}" title="${esc(t("dlSwitchDevice"))}"><b>${esc(title)}</b>${ic("arrowDown", 18)}</button>` : `<span class="ag-hl-pick one"><b>${esc(title)}</b></span>`}<small>${esc(this.member ? `${g.name} · ${short(g.service)}` : sub)}</small></div>
-          <span class="ag-sv-pill ${state.cls}">${esc(state.text)}</span>
+          <span class="ag-dl-state"><span class="ag-sv-pill ${state.cls}">${esc(state.text)}</span>${this._nextHtml(g)}</span>
           <div class="ag-wf-btns ag-hcbtns ag-sv-ha ag-hl-acts">${play}${edit}</div>
           ${several ? `<div class="ag-hl-menu" role="listbox" aria-label="${esc(t("dlSwitchDevice"))}" ${this.menu ? "" : "hidden"}>${menu}</div>` : ""}</div>
         <div class="ag-seg ag-sv-tiles n3" data-seg="sv-tabs" role="tablist">${tiles}</div>
@@ -217,6 +217,19 @@ export class DeliveryView extends SensorView {
       <div class="ag-sv-list">${body.list}</div></div>`);
     if (body.busy) loaderStart(this.host._root, this.host);
     this.host._placePills?.();
+  }
+
+  // Wann die nächste Prüfung geplant ist (Wunsch des Nutzers 2026-11-30), rechts neben dem Zustand: "Heute, 10:00", "Morgen, 10:00", sonst Wochentag und Datum; nur bei eingeschalteter Prüfung
+  _nextHtml(g) {
+    const next = g.delivery?.config?.enabled ? g.delivery.next_run : null;
+    const at = next ? new Date(next) : null;
+    if (!at || Number.isNaN(at.getTime())) return "";
+    const locale = this.host._hass?.locale?.language || this.host._lang || "en";
+    const time = at.toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" });
+    const midnight = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+    const days = Math.round((midnight(at) - midnight(new Date())) / 86400000);
+    const day = days === 0 ? this._t("svToday") : days === 1 ? this._t("dlTomorrow") : at.toLocaleDateString(locale, { weekday: "short", day: "numeric", month: "short" });
+    return `<span class="ag-t2 ag-small ag-dl-nextrun">${esc(this._t("dlNextRun", { when: `${day}, ${time}` }))}</span>`;
   }
 
   _rangeSeg() {

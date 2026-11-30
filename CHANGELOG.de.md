@@ -7,6 +7,21 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [1.106.0] - 2026-11-30
+
+### Geändert
+
+- **Einrichtungsassistent: die Animation auf der letzten Seite läuft auch bei "Bewegung reduzieren"** (wie der Zauberstab), sie fehlt also an einem Computer mit dieser Einstellung nicht mehr.
+- **Fenster des Selbsttests: die ganze Fläche einer Kachel ist ein Knopf.** Ein Tipp irgendwo auf "Keine Probleme gefunden", "… Einträge geprüft" und "Empfangsprüfung" öffnet die Liste (Enter und Leertaste gehen mit der Tastatur); der runde Pfeil bleibt als Zeichen.
+
+### Behoben
+
+- **Empfangsprüfung, Zeitfeld am iPhone:** die Uhrzeit ("10:00") stand mitten im Feld und zu hoch; sie steht jetzt links wie in den anderen Feldern (das iPhone zentriert sie von sich aus; am iPhone noch nicht geprüft).
+
+### Hinzugefügt
+
+- **Empfangsprüfung: der Verlauf zeigt, wann die nächste Prüfung geplant ist** ("Nächste Prüfung: Heute, 10:00", "Morgen, …", sonst Wochentag und Datum), rechts neben dem Zustand im Kopf, auf dem Handy darunter. Nur bei eingeschalteter Prüfung.
+
 ## [1.105.1] - 2026-11-30
 
 ### Hinzugefügt
@@ -2729,6 +2744,7 @@ Erste Vorabversion: der Kern der Alarmanlage mit Unterstützung für Apple HomeK
 - **Neustart:** Zustand, Verzögerungen und Alarm laufen nach einem Neustart oder beim Ändern der Optionen weiter. Eine Eingangsverzögerung, die während des Neustarts abgelaufen ist, wird zum Alarm. Ein Sensor, der aus "nicht verfügbar" als offen zurückkommt, löst nicht aus.
 - **Sprachen:** Englisch und Deutsch.
 
+[1.106.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.106.0
 [1.105.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.105.1
 [1.105.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.105.0
 [1.104.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.104.0

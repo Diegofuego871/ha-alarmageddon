@@ -148,6 +148,12 @@ class AlarmageddonPanel extends HTMLElement {
         this.wizard.askLater();
         return;
       }
+      // Ganze Fläche einer Kachel im Selbsttest ist ein Knopf (Wunsch des Nutzers 2026-11-30): Enter und Leertaste wie ein Tipp
+      if ((ev.key === "Enter" || ev.key === " ") && ev.target?.classList?.contains("ag-st-tap")) {
+        ev.preventDefault();
+        ev.target.click();
+        return;
+      }
       if (this._tab === "config" && this._sub === "actions") this.actions.onKeyDown(ev);
     });
     this._root.addEventListener("focusin", (ev) => this.actions.onFocus(ev.target, true));

@@ -7,6 +7,21 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.106.0] - 2026-11-30
+
+### Changed
+
+- **Setup assistant: the animation on the last page also plays with "Reduce motion"** (like the wand), so it is no longer left out on a computer with that setting.
+- **Self-test window: the whole area of a tile is a button.** A tap anywhere on "No problems found", "… entries checked" and "Reception check" opens the list (Enter and space work on the keyboard); the round arrow stays as the sign.
+
+### Fixed
+
+- **Reception check, time field on the iPhone:** the time of day ("10:00") stood in the middle of the field and too high; it now stands on the left like the other fields (the iPhone centres it by itself; not yet checked on the iPhone).
+
+### Added
+
+- **Reception check: the history shows when the next check is planned** ("Next check: Today, 10:00", "Tomorrow, …", otherwise weekday and date), right of the state in the header; on the phone under it. Only while the check is on.
+
 ## [1.105.1] - 2026-11-30
 
 ### Added
@@ -2729,6 +2744,7 @@ First pre-release: the alarm core with Apple HomeKit support. The graphical setu
 - **Restart:** state, delays and alarm continue after a restart or when the options change. An entry delay that ran out during the restart becomes an alarm. A sensor that comes back from "unavailable" as open does not trigger.
 - **Languages:** English and German.
 
+[1.106.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.106.0
 [1.105.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.105.1
 [1.105.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.105.0
 [1.104.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.104.0

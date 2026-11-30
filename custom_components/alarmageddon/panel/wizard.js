@@ -8,7 +8,7 @@
 const V = new URL(import.meta.url).search;
 const { ic, esc, onceBtn, DC, DEFAULT_PRESETS, OPENINGS, MOTION, AIR, measureKind, MODE_KEY, MODE_ICON, errText, matchQuery, searchField, rowIcon, iconTitle } = await import(`./common.js${V}`);
 const { NOTIFY_ICON, NOTIFY_TONE } = await import(`./notify.js${V}`);
-const { celebrate, chipSvg, reducedMotion } = await import(`./celebrate.js${V}`);
+const { celebrate, chipSvg } = await import(`./celebrate.js${V}`);
 
 export const WZ_STEPS = ["welcome", "modes", "sensors", "presets", "zones", "code", "notify", "actions", "monitor", "done"];
 const ALL_MODES = ["home", "away", "night"];
@@ -408,7 +408,7 @@ export class WizardUi {
     }
     if (!this.steps().includes(this.step)) this.step = this.step === "monitor" ? "done" : this.step;
     root.dataset.step = this.step;
-    // Seite "Fertig": die Animation läuft einmal je Aufruf der Seite (nicht bei jedem Neuzeichnen), bei "Bewegung reduzieren" gar nicht
+    // Seite "Fertig": die Animation läuft einmal je Aufruf der Seite (nicht bei jedem Neuzeichnen), auch bei "Bewegung reduzieren"
     // Verlässt man den Schritt "Voreinstellungen", fällt der Entwurf des Schritts weg (das Fenster legt seinen beim Öffnen neu an)
     if (this._presetsOwn && this.step !== "presets") {
       this._presetsOwn = false;
@@ -416,7 +416,7 @@ export class WizardUi {
       h.sensors.applySel = null;
     }
     const firstDone = this.step === "done" && !this._doneShown;
-    if (firstDone) this._celebrating = !reducedMotion();
+    if (firstDone) this._celebrating = true; // auch bei "Bewegung reduzieren" (Wunsch des Nutzers 2026-11-30, wie der Zauberstab)
     else if (this.step !== "done") this._stopCelebrate();
     const side = root.querySelector(".ag-wz-side");
     if (side) h._setHtml(side, this._sideHtml());

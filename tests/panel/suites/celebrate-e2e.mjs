@@ -37,9 +37,10 @@ for (const lang of ["de", "en"]) {
     check(`${tag}: ohne Fehler im Browser`, s.errors.length === 0, s.errors.join(" | "));
     await s.ctx.close();
 
-    // ----- Bewegung reduzieren: sofort das Schild, keine Animation -----
+    // ----- Bewegung reduzieren: die Animation läuft trotzdem (Wunsch des Nutzers 2026-11-30, wie der Zauberstab) und endet mit dem Schild vor dem Titel -----
     s = await open(browser, { mobile, lang, tab: "config", query: q, context: { reducedMotion: "reduce" } });
-    check(`${tag}: "Bewegung reduzieren": keine Animation, das Schild steht sofort vor dem Titel`, await s.waitFor("const c=r.querySelector('#ag-wz-chip'); return r.querySelector('.ag-wz')?.dataset.step === 'done' && !r.querySelector('.ag-wzcel') && !!c && !c.classList.contains('pending') && getComputedStyle(c).visibility === 'visible'"));
+    check(`${tag}: "Bewegung reduzieren": die Animation läuft trotzdem (Schleier mit dem Text "${t.tag}")`, await s.waitFor(`const v=r.querySelector('.ag-wzcel'); return r.querySelector('.ag-wz')?.dataset.step === 'done' && !!v && v.querySelector('[data-k="tag"]').textContent === ${JSON.stringify(t.tag)}`));
+    check(`${tag}: "Bewegung reduzieren": nach dem Ende ist der Schleier weg und das Schild steht sichtbar vor dem Titel`, await s.waitFor("const c=r.querySelector('#ag-wz-chip'); return !r.querySelector('.ag-wzcel') && !!c && !c.classList.contains('pending') && getComputedStyle(c).visibility === 'visible'", 9000));
     await s.ctx.close();
   }
 }

@@ -182,8 +182,8 @@ export class SelfTestUi {
       : [this._t("stLast", { time: this._when(d.last) }), d.next ? this._t("stNext", { time: this._when(d.next) }) : "", `${this._every(d.minutes)}${d.armed ? ` (${this._t("stArmedNow")})` : ""}`].filter(Boolean).join(" · ");
     // Runder Pfeil zur Liste "Geprüft" (Wunsch des Nutzers 2026-11-19): ohne Befunde in der Karte "Keine Probleme", mit Befunden als eigene Karte
     const go = d?.last ? `<button type="button" class="ag-cbtn ag-st-checkedgo" data-st="checked-open" aria-label="${esc(this._t("stCheckedOpen"))}" title="${esc(this._t("stCheckedOpen"))}">${ic("chevRight", 16)}</button>` : "";
-    const okCard = `<div class="ag-card ag-st-ok"><span class="ag-mini ok">${ic("check", 18)}</span><div class="ag-grow"><b>${esc(this._t("stOkTitle"))}</b><small class="ag-t2 ag-block">${esc(this._t("stOkText"))}</small>${d?.checked ? `<small class="ag-t2 ag-block">${esc(this._t("stCheckedRow", { count: d.checked }))}</small>` : ""}</div>${go}</div>`;
-    const checkedCard = d?.last ? `<div class="ag-card ag-st-ok ag-st-checkedrow"><span class="ag-mini">${ic("check", 18)}</span><div class="ag-grow"><b>${esc(this._t("stCheckedRow", { count: d.checked || 0 }))}</b><small class="ag-t2 ag-block">${esc(this._t("stCheckedHint"))}</small></div>${go}</div>` : "";
+    const okCard = `<div class="ag-card ag-st-ok ag-st-tap" data-st="checked-open" role="button" tabindex="0" aria-label="${esc(this._t("stCheckedOpen"))}"><span class="ag-mini ok">${ic("check", 18)}</span><div class="ag-grow"><b>${esc(this._t("stOkTitle"))}</b><small class="ag-t2 ag-block">${esc(this._t("stOkText"))}</small>${d?.checked ? `<small class="ag-t2 ag-block">${esc(this._t("stCheckedRow", { count: d.checked }))}</small>` : ""}</div>${go}</div>`;
+    const checkedCard = d?.last ? `<div class="ag-card ag-st-ok ag-st-checkedrow ag-st-tap" data-st="checked-open" role="button" tabindex="0" aria-label="${esc(this._t("stCheckedOpen"))}"><span class="ag-mini">${ic("check", 18)}</span><div class="ag-grow"><b>${esc(this._t("stCheckedRow", { count: d.checked || 0 }))}</b><small class="ag-t2 ag-block">${esc(this._t("stCheckedHint"))}</small></div>${go}</div>` : "";
     const body = list.length ? `${this._groups(list)}${checkedCard}` : okCard;
     const about = `<details class="ag-st-about"><summary>${ic("info", 16)}<span>${esc(this._t("stAbout"))}</span></summary>${this._lines(this._t("stAboutText"))}<p class="ag-t2 ag-small">${esc(this._t("stWhen", { every: this._every(d?.minutes_disarmed || d?.minutes || 360), armed: this._every(d?.minutes_armed || 60) }))}</p></details>`;
     const dlTile = this._deliveryTile();
@@ -215,7 +215,7 @@ export class SelfTestUi {
       else title = "stDlNoneTitle";
     }
     const label = this._t("stDlOpen");
-    return `<div class="ag-card ag-st-ok ag-st-dl"><span class="ag-mini ${tone}">${ic(icon, 18)}</span><div class="ag-grow"><b>${esc(this._t(title))}</b><small class="ag-t2 ag-block">${esc(text)}</small></div><button type="button" class="ag-cbtn ag-st-checkedgo" data-st="dl-open" aria-label="${esc(label)}" title="${esc(label)}">${ic("chevRight", 16)}</button></div>`;
+    return `<div class="ag-card ag-st-ok ag-st-dl ag-st-tap" data-st="dl-open" role="button" tabindex="0" aria-label="${esc(label)}"><span class="ag-mini ${tone}">${ic(icon, 18)}</span><div class="ag-grow"><b>${esc(this._t(title))}</b><small class="ag-t2 ag-block">${esc(text)}</small></div><button type="button" class="ag-cbtn ag-st-checkedgo" data-st="dl-open" aria-label="${esc(label)}" title="${esc(label)}">${ic("chevRight", 16)}</button></div>`;
   }
 
   // Abstand in Worten (seit 1.67.0 in Minuten): ganze Stunden als Stunden, sonst Minuten
