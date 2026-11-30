@@ -2341,8 +2341,8 @@ button.ag-wf-prob { cursor: pointer; } button.ag-wf-prob:hover { background: col
 .ag-dl-expfoot { margin-right: auto; display: flex; align-items: center; gap: 10px; font-size: 14px; cursor: pointer; min-width: 0; }
 .ag-dl-expfoot[hidden] { display: none; }
 /* Handy: die Felder in den Pfeilen und unter den Stufen haben wenig Breite, die Beschriftung steht darum über dem Feld; der Schalter der Fusszeile hat eine eigene Zeile */
-:host([narrow]) .ag-dl-then.ex .ag-dl-frow, :host([narrow]) .ag-dl-restart .ag-dl-frow, :host([narrow]) .ag-dl-frow.stack { flex-wrap: wrap; justify-content: flex-end; row-gap: 4px; }
-:host([narrow]) .ag-dl-then.ex .ag-dl-lab, :host([narrow]) .ag-dl-restart .ag-dl-lab, :host([narrow]) .ag-dl-frow.stack .ag-dl-lab { flex: 1 1 100%; text-align: left; font-size: 13px; opacity: .85; }
+:host([narrow]) .ag-dl-then.ex .ag-dl-frow, :host([narrow]) .ag-dl-restart .ag-dl-frow { flex-wrap: wrap; justify-content: flex-end; row-gap: 4px; }
+:host([narrow]) .ag-dl-then.ex .ag-dl-lab, :host([narrow]) .ag-dl-restart .ag-dl-lab { flex: 1 1 100%; text-align: left; font-size: 13px; opacity: .85; }
 :host([narrow]) .ag-dl-expfoot { flex: 1 1 100%; margin-right: 0; }
 .ag-dl-expfoot .ag-toggle { flex: none; margin: 0; }
 .ag-dl-stage .ag-toggle { flex: none; order: 0; margin: 0; position: relative; }

@@ -378,8 +378,8 @@ export class GroupsUi {
 
   // Eine Zeile des Formulars (Variante B des Mockups empfangspruefung-felder-v1, Wunsch des Nutzers 2026-11-30): Beschriftung rechtsbündig dicht vor dem Feld,
   // alle Felder gleich breit und rechtsbündig; Zahlfelder sind alle gleich klein und stehen genau übereinander
-  _frow(label, inner, bad = false, cls = "") {
-    return `<label class="ag-dl-frow ${cls}"><span class="ag-dl-lab">${esc(label)}</span><span class="ag-dl-fc ag-dl-pair ${bad ? "bad" : ""}">${inner}</span></label>`;
+  _frow(label, inner, bad = false) {
+    return `<label class="ag-dl-frow"><span class="ag-dl-lab">${esc(label)}</span><span class="ag-dl-fc ag-dl-pair ${bad ? "bad" : ""}">${inner}</span></label>`;
   }
 
   // Die Einstellungen der Prüfung: Schalter, Rhythmus (Wochentag, Uhrzeit), Stufen, Frist, Wiederholung. Kurz gehalten: die Erklärung steht im Handbuch.
@@ -407,7 +407,7 @@ export class GroupsUi {
     const countBad = !dlCountFine(c);
     const repeat = `<div class="ag-dl-rep"><div class="ag-dl-stage">${rowIcon("history", c.repeat.enabled)}<button type="button" class="ag-toggle ${c.repeat.enabled ? "on" : ""}" data-grp="dl-repeat" role="switch" aria-checked="${c.repeat.enabled}" aria-label="${esc(t("dlRepeat"))}"></button>
       <div class="ag-dl-sttx"><b>${esc(t("dlRepeat"))}</b><small>${esc(t("dlRepeatTip"))}</small></div></div>
-      ${c.repeat.enabled && c.expert ? this._frow(t("dlRepeatCount"), `<input class="ag-input small" type="number" min="1" max="500" step="1" inputmode="numeric" data-grp="dl-count" value="${esc(Number.isNaN(c.repeat.count) ? "" : c.repeat.count)}" aria-label="${esc(t("dlRepeatCount"))}"><span class="ag-dl-gap"></span>`, countBad, "stack") : ""}</div>`;
+      ${c.repeat.enabled && c.expert ? this._frow(t("dlRepeatMax"), `<input class="ag-input small" type="number" min="1" max="500" step="1" inputmode="numeric" data-grp="dl-count" value="${esc(Number.isNaN(c.repeat.count) ? "" : c.repeat.count)}" aria-label="${esc(t("dlRepeatCount"))}"><span class="ag-dl-unitw">${esc(t("dlRepeatTimes"))}</span>`, countBad) : ""}</div>`;
     // Zeilen je nach Rhythmus (Wunsch des Nutzers 2026-11-30): minütlich und stündlich: nur "Alle [Zahl] Minuten/Stunden", kein Wochentag, keine Uhrzeit; täglich: "Alle [Zahl] Tage" und die
     // Uhrzeit, kein Wochentag; wöchentlich, monatlich, alle 3 Monate: Wochentag und Uhrzeit
     const everyBad = !dlEveryOk(c.every);

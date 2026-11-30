@@ -7,6 +7,12 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.110.0] - 2026-11-30
+
+### Changed
+
+- **Reception check, expert mode: the row of the repeats reads "At most [20] times".** The label stands next to the field like all other rows, also on the phone (before, the long word "Number of repeats" was cut off or moved above the field).
+
 ## [1.109.0] - 2026-11-30
 
 ### Added
@@ -2784,6 +2790,7 @@ First pre-release: the alarm core with Apple HomeKit support. The graphical setu
 - **Restart:** state, delays and alarm continue after a restart or when the options change. An entry delay that ran out during the restart becomes an alarm. A sensor that comes back from "unavailable" as open does not trigger.
 - **Languages:** English and German.
 
+[1.110.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.110.0
 [1.109.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.109.0
 [1.108.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.108.0
 [1.107.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.107.0
