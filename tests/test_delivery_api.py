@@ -15,7 +15,7 @@ from .test_delivery import GROUP, PHONE, build, finish
 from .test_reset_system import _reset
 from .test_reset_system import _ws as ws
 
-CFG = {"enabled": True, "rhythm": "weekly", "weekday": 2, "time": "08:30", "stages": [1, 3], "fail_after": {"value": 2, "unit": "hours"}, "repeat": {"enabled": True, "count": 5}, "every": {"value": 1, "unit": "days"}}
+CFG = {"enabled": True, "rhythm": "weekly", "weekday": 2, "time": "08:30", "stages": [1, 3], "fail_after": {"value": 2, "unit": "hours"}, "repeat": {"enabled": True, "count": 5}, "every": {"value": 1, "unit": "days"}, "expert": False, "wait_after": {}}
 
 
 async def test_save_test_stop_and_history_over_the_websocket(hass: HomeAssistant, hass_ws_client) -> None:
@@ -63,6 +63,15 @@ async def test_unknown_groups_and_wrong_numbers_are_refused(hass: HomeAssistant,
         {**CFG, "rhythm": "interval", "every": {"value": 366, "unit": "days"}},  # über 365 Tage
         {**CFG, "rhythm": "interval", "every": {"value": 600000, "unit": "days"}},  # über dem Schema
         {**CFG, "rhythm": "interval", "every": {"value": 5, "unit": "seconds"}},
+        {**CFG, "expert": "yes"},  # Expertenmodus (1.108.0)
+        {**CFG, "expert": True, "wait_after": {"4": {"value": 5, "unit": "minutes"}}},  # nur Stufe 1 bis 3
+        {**CFG, "expert": True, "wait_after": {"1": {"value": 0, "unit": "minutes"}}},
+        {**CFG, "expert": True, "wait_after": {"1": {"value": 20161, "unit": "minutes"}}},  # über dem Schema
+        {**CFG, "expert": True, "wait_after": {"1": {"value": 5, "unit": "seconds"}}},
+        {**CFG, "expert": True, "wait_after": {"1": {"value": 14, "unit": "days"}, "2": {"value": 15, "unit": "days"}}},  # über 14 Tage
+        {**CFG, "stages": [1, 3], "expert": True, "wait_after": {"3": {"value": 15, "unit": "days"}}},  # über 14 Tage, nur diese Zeit ist falsch (der Server nimmt sie nie still als Automatik)
+        {**CFG, "stages": [1, 3], "expert": True, "wait_after": {"1": {"value": 3, "unit": "hours"}}},  # Stufe 3 begänne nach der Frist (2 Stunden)
+        {**CFG, "stages": [1, 3], "expert": True, "wait_after": {"1": {"value": 30, "unit": "minutes"}, "3": {"value": 1, "unit": "hours"}}},  # 5 Wiederholungen à 90 Minuten reichen nicht
     ):
         result = await ws(client, type=f"{DOMAIN}/save_delivery", service=GROUP, config=bad)
         assert result["success"] is False, bad
@@ -72,6 +81,11 @@ async def test_unknown_groups_and_wrong_numbers_are_refused(hass: HomeAssistant,
     saved = await ws(client, type=f"{DOMAIN}/save_delivery", service=GROUP, config=every)
     assert saved["success"] and saved["result"]["config"]["every"] == {"value": 1, "unit": "minutes"} and check.config(GROUP)["rhythm"] == "interval"
     assert (await ws(client, type=f"{DOMAIN}/save_delivery", service=GROUP, config=CFG))["success"]  # zurück auf den Rhythmus der übrigen Tests
+    # Expertenmodus: eigene Wartezeiten werden gespeichert (1.108.0)
+    expert = {**CFG, "expert": True, "wait_after": {"1": {"value": 10, "unit": "minutes"}, "3": {"value": 5, "unit": "minutes"}}}
+    saved = await ws(client, type=f"{DOMAIN}/save_delivery", service=GROUP, config=expert)
+    assert saved["success"] and saved["result"]["config"]["expert"] is True and saved["result"]["config"]["wait_after"] == expert["wait_after"]
+    assert (await ws(client, type=f"{DOMAIN}/save_delivery", service=GROUP, config=CFG))["success"]
     # 0 = nie wiederholen ist erlaubt
     assert (await ws(client, type=f"{DOMAIN}/save_delivery", service=GROUP, config={**CFG, "repeat": {"enabled": False, "count": 1}}))["success"]
 

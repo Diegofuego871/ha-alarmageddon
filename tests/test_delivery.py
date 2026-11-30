@@ -273,7 +273,7 @@ async def test_the_switch_off_means_no_repeat(hass: HomeAssistant) -> None:
 async def test_the_quiet_stages_repeat_at_most_the_chosen_number_of_times(hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch) -> None:
     """Die Frist ist 1,5 s, der Abstand 0,2 s: ohne Obergrenze gäbe es etwa fünf Wiederholungen; mit 1 nur eine."""
     monkeypatch.setattr(dv, "fail_after_seconds", lambda cfg: 1.5)
-    check, phone = await build(hass, repeat={"enabled": True, "count": 1})
+    check, phone = await build(hass, expert=True, repeat={"enabled": True, "count": 1})
     check.async_run(GROUP)
     await finish(hass, check)
     stages = phone.stages()
@@ -284,7 +284,7 @@ async def test_the_rounds_start_at_fixed_distances_and_never_drift_by_the_waits(
     """Die Wiederholungen verteilen sich über die Frist (Entscheid 2026-11-30): Runde k beginnt k Abstände nach dem Start, nicht nach dem Ende der vorigen Runde."""
     monkeypatch.setattr(dv, "fail_after_seconds", lambda cfg: 1.3)
     monkeypatch.setattr(dv, "retry_interval", lambda cfg: 0.4)
-    check, phone = await build(hass, repeat={"enabled": True, "count": 2})
+    check, phone = await build(hass, expert=True, repeat={"enabled": True, "count": 2})
     loop = asyncio.get_running_loop()
     times: list[float] = []
     original = check._notify

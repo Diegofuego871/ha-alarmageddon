@@ -7,6 +7,16 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.108.0] - 2026-11-30
+
+### Added
+
+- **Reception check: expert mode.** The switch "Expert mode" sits at the bottom left of the form, next to Cancel and Save. When on, the computed wait text between the steps becomes fields (number with minutes, hours or days, 1 minute to 14 days): "No answer? Next step after" between the chosen steps, and, with "Try again if there is no answer" on, "No answer? Start over after" below the steps with an arrow back to the top. When switched on, the fields hold what the automatic mode did. If the waits do not fit into the limit ("Counts as failed after") or the repeats do not fit, a red message appears and Save stays disabled; nothing is shortened silently (the server checks the same). The settings carry `expert` and `wait_after` and are part of the backup.
+
+### Changed
+
+- **Reception check: the number of repeats appears only in the expert mode.** Otherwise there are always 20 repeats, spread evenly over the limit as before. A saved number counts only in the expert mode.
+
 ## [1.107.0] - 2026-11-30
 
 ### Changed
@@ -2763,6 +2773,7 @@ First pre-release: the alarm core with Apple HomeKit support. The graphical setu
 - **Restart:** state, delays and alarm continue after a restart or when the options change. An entry delay that ran out during the restart becomes an alarm. A sensor that comes back from "unavailable" as open does not trigger.
 - **Languages:** English and German.
 
+[1.108.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.108.0
 [1.107.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.107.0
 [1.106.2]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.106.2
 [1.106.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.106.1

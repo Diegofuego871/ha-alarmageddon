@@ -26,6 +26,7 @@ from .const import (
     DELIVERY_REPEAT_MAX,
     DELIVERY_RETRY_MIN,
     DELIVERY_STAGE_SHARE,
+    DELIVERY_WAIT_MIN,
     DELIVERY_RHYTHMS,
     DELIVERY_STAGES,
 )
@@ -33,7 +34,7 @@ from .const import (
 
 def default_delivery_config() -> dict[str, Any]:
     """Eine frische Kopie des Standards (die Liste der Stufen und die Frist nie gemeinsam benutzen)."""
-    return {**DELIVERY_DEFAULT, "stages": list(DELIVERY_DEFAULT["stages"]), "fail_after": dict(DELIVERY_DEFAULT["fail_after"]), "repeat": dict(DELIVERY_DEFAULT["repeat"]), "every": dict(DELIVERY_DEFAULT["every"])}
+    return {**DELIVERY_DEFAULT, "stages": list(DELIVERY_DEFAULT["stages"]), "fail_after": dict(DELIVERY_DEFAULT["fail_after"]), "repeat": dict(DELIVERY_DEFAULT["repeat"]), "every": dict(DELIVERY_DEFAULT["every"]), "wait_after": {}}
 
 
 def valid_delivery_config(value: Any) -> dict[str, Any]:
@@ -66,6 +67,17 @@ def valid_delivery_config(value: Any) -> dict[str, Any]:
         number = every.get("value")
         if isinstance(number, int) and not isinstance(number, bool) and DELIVERY_EVERY_MIN <= number * DELIVERY_FAIL_UNITS[every["unit"]] <= DELIVERY_EVERY_MAX:
             cfg["every"] = {"value": number, "unit": every["unit"]}
+    if value.get("expert") is True:
+        cfg["expert"] = True
+    waits = value.get("wait_after")
+    if isinstance(waits, dict):
+        # Expertenmodus (1.108.0): Wartezeit nach Stufe 1, 2 und 3 (bis zur nächsten Stufe, nach der letzten bis zum Neustart); Unbrauchbares wird weggelassen und durch den automatischen Wert ersetzt
+        for key in ("1", "2", "3"):
+            entry = waits.get(key)
+            if isinstance(entry, dict) and entry.get("unit") in DELIVERY_FAIL_UNITS:
+                number = entry.get("value")
+                if isinstance(number, int) and not isinstance(number, bool) and DELIVERY_WAIT_MIN <= number * DELIVERY_FAIL_UNITS[entry["unit"]] <= DELIVERY_FAIL_MAX:
+                    cfg["wait_after"][key] = {"value": number, "unit": entry["unit"]}
     repeat = value.get("repeat")
     if isinstance(repeat, dict):
         count = repeat.get("count")
@@ -174,29 +186,71 @@ def due_slot(cfg: dict[str, Any], state: dict[str, Any], now: datetime, tz: tzin
     return due[-1] if due else None
 
 
+def _auto_round(cfg: dict[str, Any]) -> float:
+    """Die automatische Rundenlänge: Frist geteilt durch Anzahl + 1 (nie unter 30 Sekunden), ohne Wiederholung die ganze Frist."""
+    if not cfg.get("repeat", {}).get("enabled"):
+        return float(fail_after_seconds(cfg))
+    return float(max(DELIVERY_RETRY_MIN, fail_after_seconds(cfg) / (repeat_count(cfg) + 1)))
+
+
+def wait_after_seconds(cfg: dict[str, Any], stage: int) -> float:
+    """
+    Wie lange nach Stufe `stage` gewartet wird: im Expertenmodus der eingestellte Wert (bis zur nächsten Stufe, nach der letzten bis zum Neustart), fehlt er oder ist der Modus aus, der
+    automatische Anteil einer Runde (`DELIVERY_STAGE_SHARE`).
+    """
+    entry = cfg.get("wait_after", {}).get(str(stage)) if cfg.get("expert") else None
+    if isinstance(entry, dict) and entry.get("unit") in DELIVERY_FAIL_UNITS:
+        return float(int(entry["value"]) * DELIVERY_FAIL_UNITS[entry["unit"]])
+    return _auto_round(cfg) * DELIVERY_STAGE_SHARE[stage - 1]
+
+
 def retry_interval(cfg: dict[str, Any]) -> int | None:
     """
-    Abstand der Wiederholungen der leisen Stufen innerhalb der Frist, in Sekunden; None = keine Wiederholung (Schalter aus). Der Abstand ist immer automatisch:
-    die Wiederholungen verteilen sich gleichmässig über die Frist (Frist geteilt durch Anzahl + 1, Entscheid des Nutzers 2026-11-30), nie unter 30 Sekunden.
+    Abstand der Wiederholungen der leisen Stufen in Sekunden; None = keine Wiederholung (Schalter aus). Automatisch verteilen sich die Wiederholungen gleichmässig über die Frist (Frist geteilt
+    durch Anzahl + 1, Entscheid des Nutzers 2026-11-30), nie unter 30 Sekunden. Im Expertenmodus (1.108.0) ist es die Länge eines Durchlaufs: die Wartezeiten nach allen gewählten Stufen zusammen,
+    die letzte ist die Zeit bis zum Neustart.
     """
     if not cfg.get("repeat", {}).get("enabled"):
         return None
-    return int(max(DELIVERY_RETRY_MIN, fail_after_seconds(cfg) / (repeat_count(cfg) + 1)))
+    if cfg.get("expert"):
+        return int(max(DELIVERY_RETRY_MIN, sum(wait_after_seconds(cfg, n) for n in cfg["stages"])))
+    return int(_auto_round(cfg))
+
+
+def expert_problem(cfg: dict[str, Any]) -> str | None:
+    """
+    Passen die eigenen Wartezeiten in die Frist? Nichts wird still gekürzt (Wunsch des Nutzers 2026-11-30: "Wir editieren nicht selbst"): `waits_exceed_limit`, wenn die letzte gewählte Stufe
+    erst nach dem Ende der Frist begänne, `repeats_exceed_limit`, wenn die letzte Wiederholung nach der Frist läge. Ausserhalb des Expertenmodus immer None (die Automatik passt immer).
+    """
+    if not cfg.get("expert"):
+        return None
+    fail = fail_after_seconds(cfg)
+    stages = sorted(cfg["stages"])
+    if sum(wait_after_seconds(cfg, n) for n in stages[:-1]) >= fail:
+        return "waits_exceed_limit"
+    interval = retry_interval(cfg)
+    if interval is not None and any(n < 3 for n in stages) and repeat_count(cfg) * interval >= fail:
+        return "repeats_exceed_limit"
+    return None
 
 
 def round_seconds(cfg: dict[str, Any]) -> float:
-    """Länge einer Runde: der Abstand der Wiederholungen, ohne Wiederholung die ganze Frist. Die Wartezeiten der Stufen sind Anteile davon."""
-    return float(retry_interval(cfg) or fail_after_seconds(cfg))
+    """Länge einer automatischen Runde (Abstand der Wiederholungen, ohne Wiederholung die ganze Frist); die automatischen Wartezeiten der Stufen sind Anteile davon."""
+    return _auto_round(cfg)
 
 
 def stage_waits(cfg: dict[str, Any]) -> tuple[float, ...]:
-    """Wie lange Stufe 1, 2 und 3 auf eine Antwort warten (Anteile einer Runde, `DELIVERY_STAGE_SHARE`)."""
-    length = round_seconds(cfg)
-    return tuple(length * share for share in DELIVERY_STAGE_SHARE)
+    """Wie lange Stufe 1, 2 und 3 auf eine Antwort warten (`wait_after_seconds`): automatisch Anteile einer Runde, im Expertenmodus die eingestellten Zeiten."""
+    return tuple(wait_after_seconds(cfg, n) for n in (1, 2, 3))
 
 
 def repeat_count(cfg: dict[str, Any]) -> int:
-    """Wie oft die leisen Stufen höchstens wiederholt werden (nach dem ersten Durchlauf)."""
+    """
+    Wie oft die leisen Stufen höchstens wiederholt werden (nach dem ersten Durchlauf). Die Anzahl wählt nur der Expertenmodus; sonst gelten immer `DELIVERY_REPEAT_LEGACY` (20) Wiederholungen,
+    gleichmässig über die Frist verteilt (Wunsch des Nutzers 2026-11-30).
+    """
+    if not cfg.get("expert"):
+        return DELIVERY_REPEAT_LEGACY
     return int(cfg.get("repeat", {}).get("count", DELIVERY_DEFAULT["repeat"]["count"]))
 
 

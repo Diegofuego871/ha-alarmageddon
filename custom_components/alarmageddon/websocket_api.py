@@ -113,6 +113,7 @@ from .const import (
     DELIVERY_FAIL_MIN,
     DELIVERY_EVERY_MAX,
     DELIVERY_EVERY_MIN,
+    DELIVERY_WAIT_MIN,
     DELIVERY_FAIL_UNITS,
     DELIVERY_REPEAT_MAX,
     DELIVERY_RHYTHMS,
@@ -137,6 +138,7 @@ from .const import (
 from .devices import battery_of, device_field, device_sensors, display_name, free_entity_id, main_device, system_device
 from .monitor import check_monitors, number
 from .routines import LEAF_STATES, check_routines
+from .delivery_schedule import expert_problem, valid_delivery_config
 from .schemas import step_list, REALARM_SCOPES, END_NOTIFY_SCHEMA, EVENT_NOTICE_SCHEMA, valid_event_notify, valid_report_step, NOTIFY_TARGETS, MONITOR_STEP, MONITORS, ROUTINES, SENSOR_VALUES, SECONDS as _SECONDS, valid_after_step, valid_armed_step, valid_arming_step, valid_disarmed_step, valid_end, valid_entry_step, valid_step
 from .sensor_history import BATTERY_HOURS, STATE_HOURS, async_battery_forecasts, async_get_stats, async_measure_history, async_numeric_history, async_state_history
 from .recipient_groups import RESERVED as RECIPIENT_RESERVED, ha_groups, service_of as recipient_service, _member as recipient_member
@@ -1775,6 +1777,11 @@ DELIVERY_CONFIG = vol.Schema(
         vol.Optional("every"): {vol.Required("value"): vol.All(int, vol.Range(min=1, max=525600)), vol.Required("unit"): vol.In(tuple(DELIVERY_FAIL_UNITS))},
         # Erneut versuchen (Wunsch des Nutzers 2026-11-29): Schalter und Anzahl; der Abstand ist immer automatisch
         vol.Required("repeat"): {vol.Required("enabled"): bool, vol.Required("count"): vol.All(int, vol.Range(min=1, max=DELIVERY_REPEAT_MAX))},
+        # Expertenmodus (1.108.0): eigene Wartezeiten nach Stufe 1, 2 und 3 (nach der letzten gewählten bis zum Neustart)
+        vol.Optional("expert"): bool,
+        vol.Optional("wait_after"): {
+            vol.Optional(key): {vol.Required("value"): vol.All(int, vol.Range(min=1, max=20160)), vol.Required("unit"): vol.In(tuple(DELIVERY_FAIL_UNITS))} for key in ("1", "2", "3")
+        },
     },
     extra=vol.PREVENT_EXTRA,
 )
@@ -1805,6 +1812,13 @@ async def ws_save_delivery(hass: HomeAssistant, connection, msg: dict[str, Any])
     every = msg["config"].get("every")
     if every is not None and not DELIVERY_EVERY_MIN <= every["value"] * DELIVERY_FAIL_UNITS[every["unit"]] <= DELIVERY_EVERY_MAX:
         connection.send_error(msg["id"], "invalid_delivery", "The interval must be between 1 minute and 365 days")
+        return
+    for wait in msg["config"].get("wait_after", {}).values():
+        if not DELIVERY_WAIT_MIN <= wait["value"] * DELIVERY_FAIL_UNITS[wait["unit"]] <= DELIVERY_FAIL_MAX:
+            connection.send_error(msg["id"], "invalid_delivery", "A wait must be between 1 minute and 14 days")
+            return
+    if (problem := expert_problem(valid_delivery_config(msg["config"]))) is not None:
+        connection.send_error(msg["id"], "invalid_delivery", f"The waits do not fit the limit ({problem})")
         return
     cfg = await check.async_set_config(msg["service"], msg["config"])
     connection.send_result(msg["id"], {"config": cfg, "status": check.status(msg["service"])})

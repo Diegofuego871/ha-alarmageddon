@@ -2326,6 +2326,24 @@ button.ag-wf-prob { cursor: pointer; } button.ag-wf-prob:hover { background: col
 .ag-dl-thenln::before { content: ""; position: absolute; left: 50%; top: 0; bottom: 9px; width: 2px; margin-left: -1px; background: var(--ag-primary); opacity: .55; }
 .ag-dl-thenln::after { content: ""; position: absolute; left: 50%; bottom: 1px; margin-left: -6px; border: 6px solid transparent; border-top: 8px solid var(--ag-primary); border-bottom: 0; opacity: .8; }
 .ag-dl-then small { font-size: 12px; opacity: .85; }
+/* Expertenmodus (1.108.0): im Pfeil zwischen den Stufen steht die Wartezeit als Feld, ausgerichtet wie die übrigen Felder */
+.ag-dl-then.ex { height: auto; min-height: 44px; margin: 0; padding: 4px 0; pointer-events: auto; color: inherit; }
+.ag-dl-then.ex .ag-dl-thenln { align-self: stretch; height: auto; }
+.ag-dl-then.ex { min-width: 0; box-sizing: border-box; }
+.ag-dl-then.ex .ag-dl-frow { flex: 1 1 0; min-width: 0; max-width: calc(460px - var(--ag-tile, 40px) - 12px); } /* rechter Rand wie die Felder der übrigen Zeilen (der Pfeil rückt die Zeile ein) */
+.ag-dl-restart { display: flex; align-items: center; gap: 12px; margin-top: 2px; }
+.ag-dl-loop { flex: none; width: var(--ag-tile, 40px); display: grid; place-items: center; color: var(--ag-primary); }
+.ag-dl-restart { min-width: 0; }
+.ag-dl-restart .ag-dl-frow { flex: 1 1 0; min-width: 0; max-width: calc(460px - var(--ag-tile, 40px) - 12px); }
+.ag-dl-problem { display: flex; align-items: flex-start; gap: 6px; margin-top: 6px; color: var(--ag-danger, #e53935); }
+.ag-dl-problem[hidden] { display: none; }
+.ag-dl-expfoot { margin-right: auto; display: flex; align-items: center; gap: 10px; font-size: 14px; cursor: pointer; min-width: 0; }
+.ag-dl-expfoot[hidden] { display: none; }
+/* Handy: die Felder in den Pfeilen und unter den Stufen haben wenig Breite, die Beschriftung steht darum über dem Feld; der Schalter der Fusszeile hat eine eigene Zeile */
+:host([narrow]) .ag-dl-then.ex .ag-dl-frow, :host([narrow]) .ag-dl-restart .ag-dl-frow { flex-wrap: wrap; justify-content: flex-end; row-gap: 4px; }
+:host([narrow]) .ag-dl-then.ex .ag-dl-lab, :host([narrow]) .ag-dl-restart .ag-dl-lab { flex: 1 1 100%; text-align: left; font-size: 13px; opacity: .85; }
+:host([narrow]) .ag-dl-expfoot { flex: 1 1 100%; margin-right: 0; }
+.ag-dl-expfoot .ag-toggle { flex: none; margin: 0; }
 .ag-dl-stage .ag-toggle { flex: none; order: 0; margin: 0; position: relative; }
 .ag-dl-stage > * { margin: 0; }
 .ag-dl-stic { flex: none; display: inline-flex; opacity: .75; }

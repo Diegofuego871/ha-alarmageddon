@@ -8,7 +8,7 @@ from zoneinfo import ZoneInfo
 import pytest
 
 from custom_components.alarmageddon.const import DELIVERY_DEFAULT, DELIVERY_FAIL_MAX, DELIVERY_MAX_LATE
-from custom_components.alarmageddon.delivery_schedule import default_delivery_config, due_slot, fail_after_seconds, next_run, repeat_count, retry_interval, slots, valid_delivery_config
+from custom_components.alarmageddon.delivery_schedule import default_delivery_config, due_slot, fail_after_seconds, next_run, repeat_count, retry_interval, slots, stage_waits, valid_delivery_config
 
 TZ = ZoneInfo("Europe/Zurich")
 UTC = timezone.utc
@@ -23,7 +23,7 @@ def local(y, m, d, h=10, mi=0):
 
 
 def test_the_default_is_off_monthly_on_sunday_at_ten() -> None:
-    assert valid_delivery_config(None) == DELIVERY_DEFAULT == {"enabled": False, "rhythm": "monthly", "weekday": 6, "time": "10:00", "stages": [1, 2, 3], "fail_after": {"value": 3, "unit": "hours"}, "repeat": {"enabled": True, "count": 3}, "every": {"value": 1, "unit": "days"}}
+    assert valid_delivery_config(None) == DELIVERY_DEFAULT == {"enabled": False, "rhythm": "monthly", "weekday": 6, "time": "10:00", "stages": [1, 2, 3], "fail_after": {"value": 3, "unit": "hours"}, "repeat": {"enabled": True, "count": 3}, "every": {"value": 1, "unit": "days"}, "expert": False, "wait_after": {}}
     first, second = default_delivery_config(), default_delivery_config()
     first["stages"].append(9)
     first["fail_after"]["value"] = 99
@@ -46,7 +46,7 @@ def test_garbage_falls_back_to_the_default_and_never_raises(value) -> None:
 
 def test_a_valid_setting_is_kept() -> None:
     assert valid_delivery_config({"enabled": True, "rhythm": "weekly", "weekday": 2, "time": "07:45", "stages": [3, 2, 2], "fail_after": {"value": 90, "unit": "minutes"}, "extra": 1}) == {
-        "enabled": True, "rhythm": "weekly", "weekday": 2, "time": "07:45", "stages": [2, 3], "fail_after": {"value": 90, "unit": "minutes"}, "repeat": {"enabled": True, "count": 3}, "every": {"value": 1, "unit": "days"}}
+        "enabled": True, "rhythm": "weekly", "weekday": 2, "time": "07:45", "stages": [2, 3], "fail_after": {"value": 90, "unit": "minutes"}, "repeat": {"enabled": True, "count": 3}, "every": {"value": 1, "unit": "days"}, "expert": False, "wait_after": {}}
 
 
 def test_weekly_is_every_week_on_the_chosen_weekday() -> None:
@@ -107,7 +107,7 @@ def test_a_slot_is_due_only_while_armed_not_done_and_not_too_late() -> None:
     ],
 )
 def test_the_repeats_are_spread_evenly_over_the_limit(fail_after, count, seconds) -> None:
-    cfg = valid_delivery_config({"fail_after": fail_after, "repeat": {"enabled": True, "count": count}})
+    cfg = valid_delivery_config({"expert": True, "fail_after": fail_after, "repeat": {"enabled": True, "count": count}})  # die Anzahl gilt nur im Expertenmodus
     assert retry_interval(cfg) == seconds
 
 
@@ -120,7 +120,7 @@ def test_the_last_repeat_starts_inside_the_limit_and_the_repeats_cover_it() -> N
 def test_the_waits_of_the_steps_are_shares_of_one_round() -> None:
     from custom_components.alarmageddon.delivery_schedule import round_seconds, stage_waits
 
-    on = valid_delivery_config({"fail_after": {"value": 3, "unit": "hours"}, "repeat": {"enabled": True, "count": 3}})
+    on = valid_delivery_config({"expert": True, "fail_after": {"value": 3, "unit": "hours"}, "repeat": {"enabled": True, "count": 3}})
     assert round_seconds(on) == 2700 and stage_waits(on) == (675, 675, 1350)
     off = valid_delivery_config({"fail_after": {"value": 3, "unit": "hours"}, "repeat": {"enabled": False, "count": 3}})
     assert round_seconds(off) == 10800 and stage_waits(off) == (2700, 2700, 5400)  # ohne Wiederholung ist die Runde die Frist: Stufe 3 endet mit ihr
@@ -166,8 +166,8 @@ def test_a_limit_outside_the_range_or_of_the_wrong_shape_falls_back_to_the_defau
 
 
 def test_the_repeat_interval_is_always_automatic_and_the_switch_turns_it_off() -> None:
-    on = valid_delivery_config({"repeat": {"enabled": True, "count": 5}})
-    off = valid_delivery_config({"repeat": {"enabled": False, "count": 5}})
+    on = valid_delivery_config({"expert": True, "repeat": {"enabled": True, "count": 5}})
+    off = valid_delivery_config({"expert": True, "repeat": {"enabled": False, "count": 5}})
     assert on["repeat"] == {"enabled": True, "count": 5} and retry_interval(on) == 1800 and repeat_count(on) == 5
     assert off["repeat"] == {"enabled": False, "count": 5} and retry_interval(off) is None  # Schalter aus: keine Wiederholung
 
@@ -249,3 +249,50 @@ def test_an_interval_never_catches_up_a_missed_slot_and_never_runs_twice_for_one
 def test_the_removed_rhythms_become_every_three_months_and_never_less_often(old) -> None:
     """Bis 1.103.0 gab es "alle 6 Monate" und "jährlich" (Wunsch des Nutzers 2026-11-29: weg). Eine gespeicherte Einstellung prüft danach alle 3 Monate: nie seltener."""
     assert valid_delivery_config({"rhythm": old})["rhythm"] == "quarterly"
+
+
+# Expertenmodus (1.108.0): eigene Wartezeiten statt der automatischen Anteile
+def test_expert_waits_replace_the_automatic_shares() -> None:
+    auto = cfg(fail_after={"value": 2, "unit": "hours"}, repeat={"enabled": False, "count": 1})
+    assert stage_waits(auto) == (1800.0, 1800.0, 3600.0)
+    expert = cfg(expert=True, stages=[1, 2, 3], wait_after={"1": {"value": 10, "unit": "minutes"}, "2": {"value": 1, "unit": "hours"}, "3": {"value": 1, "unit": "days"}})
+    assert stage_waits(expert) == (600.0, 3600.0, 86400.0)
+    # ohne den Schalter gelten die eingestellten Zeiten nie
+    assert stage_waits({**expert, "expert": False}) != stage_waits(expert)
+
+
+def test_expert_cycle_is_the_sum_of_the_waits_of_the_chosen_stages() -> None:
+    wa = {"1": {"value": 10, "unit": "minutes"}, "2": {"value": 20, "unit": "minutes"}, "3": {"value": 2, "unit": "hours"}}
+    both = cfg(expert=True, stages=[1, 3], wait_after=wa, repeat={"enabled": True, "count": 4})
+    assert retry_interval(both) == 600 + 7200  # Stufe 2 zählt nicht
+    assert retry_interval({**both, "repeat": {"enabled": False, "count": 4}}) is None
+    assert retry_interval(cfg(expert=True, stages=[2], wait_after={"2": {"value": 1, "unit": "minutes"}}, repeat={"enabled": True, "count": 2})) == 60
+
+
+@pytest.mark.parametrize("bad", [{"value": 0, "unit": "minutes"}, {"value": 20161, "unit": "minutes"}, {"value": 1, "unit": "seconds"}, {"value": True, "unit": "minutes"}, "x", None])
+def test_expert_waits_are_validated_one_by_one(bad) -> None:
+    out = cfg(expert=True, wait_after={"1": bad, "2": {"value": 5, "unit": "minutes"}, "9": {"value": 5, "unit": "minutes"}})
+    assert out["wait_after"] == {"2": {"value": 5, "unit": "minutes"}}
+
+
+def test_expert_is_off_unless_true() -> None:
+    assert cfg(expert="yes")["expert"] is False and cfg()["expert"] is False and cfg(expert=True)["expert"] is True
+
+
+def test_expert_problem_names_waits_and_repeats_that_do_not_fit_the_limit() -> None:
+    from custom_components.alarmageddon.delivery_schedule import expert_problem
+
+    one = {"value": 1, "unit": "hours"}
+    base = {"expert": True, "stages": [1, 2, 3], "fail_after": {"value": 3, "unit": "hours"}, "wait_after": {"1": one, "2": one, "3": one}}
+    assert expert_problem(cfg(**{**base, "repeat": {"enabled": False, "count": 1}})) is None
+    assert expert_problem(cfg(**{**base, "wait_after": {**base["wait_after"], "2": {"value": 2, "unit": "hours"}}, "repeat": {"enabled": False, "count": 1}})) == "waits_exceed_limit"  # Stufe 3 begänne nach der Frist
+    assert expert_problem(cfg(**{**base, "repeat": {"enabled": True, "count": 1}})) == "repeats_exceed_limit"  # 1 x 3 h Durchlauf = Ende der Frist
+    assert expert_problem(cfg(**{**base, "stages": [3], "repeat": {"enabled": True, "count": 9}})) is None  # Stufe 3 wird nie wiederholt
+    assert expert_problem(cfg(**{**base, "expert": False, "repeat": {"enabled": True, "count": 1}})) is None  # Automatik passt immer
+
+
+def test_without_the_expert_mode_there_are_always_twenty_repeats_spread_over_the_limit() -> None:
+    """Wunsch des Nutzers 2026-11-30: die Anzahl wählt nur der Expertenmodus; sonst 20, gleichmässig über die Frist."""
+    plain = valid_delivery_config({"fail_after": {"value": 3, "unit": "days"}, "repeat": {"enabled": True, "count": 3}})
+    assert repeat_count(plain) == 20 and retry_interval(plain) == 12342  # 72 h / 21
+    assert repeat_count({**plain, "expert": True}) == 3 and retry_interval({**plain, "expert": True}) == 64800  # 72 h / 4
