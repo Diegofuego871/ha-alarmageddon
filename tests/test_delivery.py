@@ -16,7 +16,7 @@ from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.alarmageddon import delivery as dv
-from custom_components.alarmageddon.const import DATA_DELIVERY, DATA_HEALTHCHECK
+from custom_components.alarmageddon.const import DATA_DELIVERY, DATA_HEALTHCHECK, ICON_URL_PATH
 from custom_components.alarmageddon.delivery import DeliveryProbeView
 
 from .conftest import setup_alarm
@@ -155,6 +155,7 @@ async def test_the_messages_name_the_sender_not_the_group_and_say_why_they_come(
     assert len(sent) >= 2
     for call in sent:
         assert call["data"]["subtitle"] == dv.SUBTITLE == "Alarmageddon"
+        assert call["data"]["icon_url"] == ICON_URL_PATH  # wie jede Meldung der Integration: das Symbol von Alarmageddon links (Meldung des Nutzers 2026-11-30)
         assert GROUP not in call["title"] and GROUP not in call["message"] and "·" not in call["title"]
     action = next(c for c in sent if c["data"].get("actions"))
     assert "regelmässigen Abständen" in action["message"] or "regular intervals" in action["message"]

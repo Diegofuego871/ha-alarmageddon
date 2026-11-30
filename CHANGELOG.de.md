@@ -7,6 +7,13 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [1.104.1] - 2026-11-30
+
+### Behoben
+
+- **Empfangsprüfung: die Meldungen tragen jetzt das Symbol von Alarmageddon** links, wie jede andere Meldung von Alarmageddon (die Meldung mit Bild der Stufe 2 und die Push-Meldung der Stufe 3 hatten keines). Die Aussage in 1.104.0, das Symbol lasse sich am iPhone nicht ändern, war falsch und ist entfernt.
+- **Formular der Empfangsprüfung:** das Zeitfeld ragt am iPhone nicht mehr über den rechten Rand (es wird ohne das Aussehen des Systems und mit der Breite seiner Spalte gezeichnet; am iPhone noch nicht geprüft).
+
 ## [1.104.0] - 2026-11-29
 
 ### Hinzugefügt
@@ -21,7 +28,7 @@ die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 - **Meldung mit Bild ist leise, und die Texte sagen es:** Stufe 2 geht ohne Banner und Ton hinaus und wird sofort wieder entfernt, sobald das Handy das Bild geladen hat, du siehst sie also normalerweise nie (Entscheid des Nutzers). Formular, Erklärung und Handbuch nennen sie nicht mehr "sichtbar".
 - **Kurze Erklärung:** der Text "Was ist die Empfangsprüfung?" ist viel kürzer (Wozu, Stufen, keine Antwort, Gut zu wissen).
 - **Symbol vor dem Schalter:** im Formular beginnt jede Zeile mit der Symbolkachel, dann der Schalter, dann der Text, wie überall.
-- **Meldung auf dem Handy:** Absender ist "Alarmageddon" (Untertitel), der Gruppenname steht nicht mehr da (er stand doppelt und sagte dem Empfänger nichts), und der Text sagt, warum die Meldung kommt: in regelmässigen Abständen, damit Alarmageddon prüfen kann, ob das Handy noch erreichbar ist, mit der Bitte, "Habe ich erhalten" zu tippen. Das Symbol links in der Meldung ist immer das der Companion App, die App legt es fest.
+- **Meldung auf dem Handy:** Absender ist "Alarmageddon" (Untertitel), der Gruppenname steht nicht mehr da (er stand doppelt und sagte dem Empfänger nichts), und der Text sagt, warum die Meldung kommt: in regelmässigen Abständen, damit Alarmageddon prüfen kann, ob das Handy noch erreichbar ist, mit der Bitte, "Habe ich erhalten" zu tippen.
 - **Ein Test sieht aus wie jede andere Prüfung:** keine eigene Farbe, keine Marke "Test" und keine Spalte "Auslöser" im Verlauf, damit die Grafik zeigt, welche Stufe (1, 2 oder 3) getestet wurde. Die Farben der Stufen unterscheiden sich stärker (grün, blau, orange, rot).
 - **Formular:** alle Felder sind zwei genau gleich breite Hälften (Eingabe links, Auswahl rechts); der Rhythmus steht allein in der ersten Zeile, darunter Wochentag und Uhrzeit nebeneinander.
 
@@ -2692,6 +2699,7 @@ Erste Vorabversion: der Kern der Alarmanlage mit Unterstützung für Apple HomeK
 - **Neustart:** Zustand, Verzögerungen und Alarm laufen nach einem Neustart oder beim Ändern der Optionen weiter. Eine Eingangsverzögerung, die während des Neustarts abgelaufen ist, wird zum Alarm. Ein Sensor, der aus "nicht verfügbar" als offen zurückkommt, löst nicht aus.
 - **Sprachen:** Englisch und Deutsch.
 
+[1.104.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.104.1
 [1.104.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.104.0
 [1.103.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.103.0
 [1.102.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.102.0

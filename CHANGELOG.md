@@ -7,6 +7,13 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.104.1] - 2026-11-30
+
+### Fixed
+
+- **Reception check: the messages now carry the Alarmageddon icon** at the left, like every other message of Alarmageddon (the step 2 message with image and the step 3 push message had none). A statement in 1.104.0 that the icon cannot be changed on the iPhone was wrong and is removed.
+- **Form of the reception check:** the time field no longer sticks out over the right edge on the iPhone (it is drawn without the system look and with the width of its column; not yet checked on the iPhone).
+
 ## [1.104.0] - 2026-11-29
 
 ### Added
@@ -21,7 +28,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - **Message with image is silent, and the texts say so:** step 2 goes out without banner or sound and is removed again as soon as the phone has loaded the image, so it is normally never seen (decision of the user). The form, the explanation and the manual no longer call it "visible".
 - **Short explanation:** the text "What is the reception check?" is much shorter (purpose, steps, no answer, good to know).
 - **Icon before the switch:** in the form every row begins with the icon tile, then the switch, then the text, as everywhere else.
-- **Message on the phone:** the sender is "Alarmageddon" (subtitle), the group name no longer appears (it stood twice and told the recipient nothing), and the text says why the message comes: at regular intervals so that Alarmageddon can check that the phone is still reachable, with the request to tap "I received it". The icon at the left of the message is always the one of the Companion App, the app sets it.
+- **Message on the phone:** the sender is "Alarmageddon" (subtitle), the group name no longer appears (it stood twice and told the recipient nothing), and the text says why the message comes: at regular intervals so that Alarmageddon can check that the phone is still reachable, with the request to tap "I received it".
 - **A test looks like any other check:** no own colour, no "Test" mark and no column "Trigger" in the history, so the grid shows which step (1, 2 or 3) was tested. The colours of the steps differ more (green, blue, orange, red).
 - **Form:** all fields are two exactly equally wide halves (input left, selection right); the rhythm stands alone in the first line, below it weekday and time side by side.
 
@@ -2692,6 +2699,7 @@ First pre-release: the alarm core with Apple HomeKit support. The graphical setu
 - **Restart:** state, delays and alarm continue after a restart or when the options change. An entry delay that ran out during the restart becomes an alarm. A sensor that comes back from "unavailable" as open does not trigger.
 - **Languages:** English and German.
 
+[1.104.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.104.1
 [1.104.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.104.0
 [1.103.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.103.0
 [1.102.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.102.0

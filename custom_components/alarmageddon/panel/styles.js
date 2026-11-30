@@ -2286,7 +2286,8 @@ button.ag-wf-prob { cursor: pointer; } button.ag-wf-prob:hover { background: col
 /* Gleich breite Hälften (Wunsch des Nutzers 2026-11-29): Eingabe links, Auswahl rechts, genau mittig; Rhythmus steht allein in der ersten Zeile */
 .ag-dl-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .ag-dl-grid.one { grid-template-columns: minmax(0, 1fr); }
-.ag-dl-grid input[type="time"] { width: 100%; box-sizing: border-box; }
+/* iOS (WKWebView) zeichnet ein Zeitfeld mit eigener Breite und lässt es über den Rand ragen (Bildschirmfoto des Nutzers 2026-11-30): ohne eigenes Aussehen des Systems, mit fester Breite der Spalte */
+.ag-dl-grid input[type="time"] { width: 100%; max-width: 100%; min-width: 0; display: block; box-sizing: border-box; -webkit-appearance: none; appearance: none; }
 .ag-dl-grid input[type="time"]::-webkit-calendar-picker-indicator { display: none; }
 .ag-dl-grid.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 /* Jede Spalte genau so breit wie ihre Hälfte, nie nach dem Inhalt des Feldes (die Breite eines Zeitfelds hängt vom Browser ab: in der CI war sie breiter) */

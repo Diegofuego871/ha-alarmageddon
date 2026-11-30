@@ -38,7 +38,7 @@ from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 from homeassistant.util import slugify
 
-from .const import DATA_DELIVERY, DATA_RECIPIENT_GROUPS, DELIVERY_STAGE_WAIT, DELIVERY_STORE_KEY
+from .const import DATA_DELIVERY, DATA_RECIPIENT_GROUPS, DELIVERY_STAGE_WAIT, DELIVERY_STORE_KEY, ICON_URL_PATH
 from .delivery_log import DeliveryLog
 from .delivery_schedule import DELIVERY_MAX_LATE, due_slot, fail_after_seconds, next_run, repeat_count, retry_interval, slots, valid_delivery_config
 from .recipient_groups import ha_groups, service_of
@@ -439,7 +439,7 @@ class DeliveryCheck:
             payload = {
                 "title": _text(self.hass, "delivery_probe_title"),
                 "message": _text(self.hass, "delivery_probe_body"),
-                "data": {"image": url, "tag": tag + "-image", "subtitle": SUBTITLE, "push": {"interruption-level": "passive"}},
+                "data": {"image": url, "tag": tag + "-image", "subtitle": SUBTITLE, "icon_url": ICON_URL_PATH, "push": {"interruption-level": "passive"}},
             }
             await self._notify(member, payload)
             await wait(WAITS[1])
@@ -450,7 +450,7 @@ class DeliveryCheck:
             payload = {
                 "title": _text(self.hass, "delivery_action_title"),
                 "message": _text(self.hass, "delivery_action_body"),
-                "data": {"tag": tag + "-action", "subtitle": SUBTITLE, "actions": [{"action": action, "title": _text(self.hass, "delivery_action_button")}]},
+                "data": {"tag": tag + "-action", "subtitle": SUBTITLE, "icon_url": ICON_URL_PATH, "actions": [{"action": action, "title": _text(self.hass, "delivery_action_button")}]},
             }
             await self._notify(member, payload)
             await wait(WAITS[2])

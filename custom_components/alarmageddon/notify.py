@@ -492,7 +492,7 @@ def build_payload(cfg: dict[str, Any], kind: str, title: str, message: str, *, t
     setting = effective_type(cfg, kind, mode)
     is_critical = setting["critical"] if critical is None else critical
     group = "alarmageddon" if NOTIFY_TYPES.get(kind) == "alarm" else "alarmageddon_monitor" if kind == "monitor" else "alarmageddon_maintenance"
-    # icon_url: Symbol der Integration (Android); iOS zeigt immer das Symbol der App, das lässt sich nicht ersetzen
+    # icon_url: Symbol der Integration; Android und iOS zeigen es links in der Meldung (iOS mit dem Symbol der App als kleines Zeichen darauf, am iPhone des Nutzers geprüft 2026-11-30). Jede Meldung der Integration trägt es, auch die der Empfangsprüfung
     data: dict[str, Any] = {"group": group, "url": url or "/alarmageddon", "clickAction": url or "/alarmageddon", "icon_url": ICON_URL_PATH}
     if tag:
         data["tag"] = tag
