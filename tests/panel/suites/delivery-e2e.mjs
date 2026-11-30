@@ -40,6 +40,7 @@ for (const lang of ["de", "en"]) {
 
     // ----- Formular einer Gruppe von Home Assistant -----
     await s.tap('#ag-grouplist tr.ag-grp-ha [data-grp="edit"]');
+    check(`${tag}: Gruppe von Home Assistant bearbeiten: unter dem Titel stehen nur der Name und der Hinweis, nie der Dienstname (notify.…)`, await s.waitFor("const sub=r.querySelector('#ag-group .ag-codeform > .ag-t2.ag-small'); return !!sub && !/notify\\./.test(sub.innerText) && sub.innerText.split(' · ').length === 2"));
     check(`${tag}: Gruppe von Home Assistant bearbeiten: nur das Kapitel "${t.title}", kein Name- oder Mitgliederfeld`, await s.waitFor(`const d=r.getElementById('ag-group'); const ch=[...d.querySelectorAll('.ag-chap-t')].map((x) => x.textContent.trim()); return d.open && ch.length === 1 && ch[0] === ${JSON.stringify(t.title)} && !d.querySelector('[data-key="name"]') && !d.querySelector('[data-grp="member-add"]')`));
     check(`${tag}: Prüfung aus: die Felder sind verborgen`, await s.ev("return r.querySelector('#ag-group .ag-dl-fields').hidden"));
     check(`${tag}: Prüfung aus: nur die Umrandung, kein Trennstrich unter dem Schalter`, await s.ev("const row=r.querySelector('#ag-group .ag-dl-form.off > .ag-setrow'); return !!row && parseFloat(getComputedStyle(row).borderBottomWidth) === 0"));

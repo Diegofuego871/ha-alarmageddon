@@ -399,7 +399,7 @@ export class GroupsUi {
       const dlg = this._formDlg();
       dlg.classList.remove("ag-wide");
       dlg.innerHTML = `<div class="ag-dlg-body ag-codeform">${iconTitle("peopleGroup", TINT, t("groupEdit"))}
-        <div class="ag-t2 ag-small">${esc(g.name)} · ${esc(g.service)} · ${esc(t("groupHaTip"))}</div>
+        <div class="ag-t2 ag-small">${esc(g.name)} · ${esc(t("groupHaTip"))}</div>
         ${chapter(t("dlTitle"), dlChapter)}${this._aboutHtml()}
         <div class="ag-dlg-err" aria-live="polite"></div>
         <div class="ag-dlg-btns"><button type="button" class="ag-btn" data-grp="form-close">${esc(t("cancel"))}</button><button class="ag-btn primary" data-grp="save" ${this._canSave() ? "" : "disabled"}>${ic("check", 18)}${esc(t("save"))}</button></div></div>`;
