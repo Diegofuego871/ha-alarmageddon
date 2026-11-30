@@ -2302,7 +2302,7 @@ button.ag-wf-prob { cursor: pointer; } button.ag-wf-prob:hover { background: col
 .ag-dl-fc > .ag-input.rest { width: auto; flex: 1; padding-left: 10px; padding-right: 30px; font-size: 14px; text-overflow: clip; }
 /* Uhrzeit (Meldung des Nutzers 2026-11-30: am iPhone stand sie mitten im Feld und zu hoch, das Zeitfeld von iOS lässt sich nicht gestalten): ein schmales Feld; auf Geräten mit Touch zeigt ein normales Feld
    den Wert links und mittig, das echte Zeitfeld liegt unsichtbar darüber und öffnet beim Tippen die Auswahl von iOS; am Computer steht das echte Feld selbst da */
-.ag-dl-fc > .ag-dl-time { position: relative; width: 96px; flex: none; display: block; }
+.ag-dl-fc > .ag-dl-time { position: relative; width: 72px; flex: none; display: block; }
 .ag-dl-time > input[type="time"] { display: block; width: 100%; min-width: 0; box-sizing: border-box; margin: 0; -webkit-appearance: none; appearance: none; text-align: left; }
 .ag-dl-time > input[type="time"]::-webkit-calendar-picker-indicator { display: none; }
 .ag-dl-timev { display: none; }
