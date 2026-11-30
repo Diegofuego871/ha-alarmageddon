@@ -51,7 +51,7 @@ async def test_unknown_groups_and_wrong_numbers_are_refused(hass: HomeAssistant,
         {**CFG, "fail_after": {"value": 20161, "unit": "minutes"}},  # über 14 Tage
         {**CFG, "fail_after": {"value": 0, "unit": "minutes"}},
         {**CFG, "fail_after": {"value": 15, "unit": "days"}},  # passt in das Schema, liegt aber über 14 Tagen
-        {**CFG, "repeat": {"enabled": True, "count": 21}},
+        {**CFG, "repeat": {"enabled": True, "count": 501}},
         {**CFG, "repeat": {"enabled": True, "count": 0}},
         {**CFG, "repeat": {"enabled": "yes", "count": 3}},
         {k: v for k, v in CFG.items() if k != "repeat"},  # fehlt

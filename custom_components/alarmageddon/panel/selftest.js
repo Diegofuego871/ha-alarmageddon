@@ -186,9 +186,36 @@ export class SelfTestUi {
     const checkedCard = d?.last ? `<div class="ag-card ag-st-ok ag-st-checkedrow"><span class="ag-mini">${ic("check", 18)}</span><div class="ag-grow"><b>${esc(this._t("stCheckedRow", { count: d.checked || 0 }))}</b><small class="ag-t2 ag-block">${esc(this._t("stCheckedHint"))}</small></div>${go}</div>` : "";
     const body = list.length ? `${this._groups(list)}${checkedCard}` : okCard;
     const about = `<details class="ag-st-about"><summary>${ic("info", 16)}<span>${esc(this._t("stAbout"))}</span></summary>${this._lines(this._t("stAboutText"))}<p class="ag-t2 ag-small">${esc(this._t("stWhen", { every: this._every(d?.minutes_disarmed || d?.minutes || 360), armed: this._every(d?.minutes_armed || 60) }))}</p></details>`;
+    const dlTile = this._deliveryTile();
     this.host._setHtml(dlg, `<div class="ag-dlg-body ag-st-pop"><div class="ag-pop-head">${iconTitle("stethoscope", `ag-st-av ${this.tone()}`, this._t("stTitle"))}<div class="ag-t2 ag-small ag-st-meta">${esc(meta)}</div></div>
-      <div class="ag-st-list">${body}${about}</div>
+      <div class="ag-st-list">${body}${about}${dlTile}</div>
       <div class="ag-dlg-btns"><button class="ag-btn" data-st="close">${esc(this._t("close"))}</button><button class="ag-btn primary" data-st="run" ${this.busy ? "disabled" : ""}>${ic("refresh", 18)}${esc(this._t("stRun"))}</button></div></div>`);
+  }
+
+  // Kachel "Empfangsprüfung" unter "Was prüft der Selbsttest?" (Wunsch des Nutzers 2026-11-30): zeigt auf einen Blick, ob bei allen Handys alles ankommt, und führt über den runden Pfeil
+  // zur Übersicht der Empfängergruppen. Rechnet nur aus den Daten der Gruppen (`recipient_groups`), nie ein eigener Abruf; ohne eine einzige Gruppe gibt es sie nicht.
+  _deliveryTile() {
+    const g = this.host.groups;
+    const rows = g ? [...g.data.own, ...g.data.ha] : [];
+    if (!rows.length) return "";
+    const on = rows.filter((x) => x.delivery?.config?.enabled);
+    const sum = { ok: 0, failed: 0, pending: 0, na: 0 };
+    for (const x of on) for (const k of Object.keys(sum)) sum[k] += Number(x.delivery?.counts?.[k]) || 0;
+    const running = on.some((x) => x.delivery?.running);
+    let tone = "";
+    let icon = "signal";
+    let title = "stDlOffTitle";
+    let text = this._t("stDlOffText");
+    if (on.length) {
+      const parts = ["ok", "failed", "pending", "na"].filter((k) => sum[k] > 0).map((k) => this._t(`dlCount_${k}`, { n: sum[k] }));
+      text = parts.join(" · ") || this._t("stDlNoneText");
+      if (sum.failed) [tone, icon, title] = ["err", "alert", "stDlFailTitle"];
+      else if (running || sum.pending) [tone, icon, title] = ["warn", "signal", "stDlRunTitle"];
+      else if (sum.ok) [tone, icon, title] = ["ok", "check", "stDlOkTitle"];
+      else title = "stDlNoneTitle";
+    }
+    const label = this._t("stDlOpen");
+    return `<div class="ag-card ag-st-ok ag-st-dl"><span class="ag-mini ${tone}">${ic(icon, 18)}</span><div class="ag-grow"><b>${esc(this._t(title))}</b><small class="ag-t2 ag-block">${esc(text)}</small></div><button type="button" class="ag-cbtn ag-st-checkedgo" data-st="dl-open" aria-label="${esc(label)}" title="${esc(label)}">${ic("chevRight", 16)}</button></div>`;
   }
 
   // Abstand in Worten (seit 1.67.0 in Minuten): ganze Stunden als Stunden, sonst Minuten
@@ -452,6 +479,10 @@ export class SelfTestUi {
     if (act === "open") this.open();
     else if (act === "close") this.dlg?.close();
     else if (act === "checked-open") this.openChecked();
+    else if (act === "dl-open") {
+      this.dlg?.close();
+      this.host.groups?.open();
+    }
     else if (act === "checked-close") this.checkedDlg?.close();
     else if (act === "checked-search") return true;
     else if (act === "checked-search-clear") {

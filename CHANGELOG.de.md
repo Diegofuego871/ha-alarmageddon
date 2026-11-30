@@ -7,6 +7,17 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [1.105.1] - 2026-11-30
+
+### Hinzugefügt
+
+- **Kachel "Empfangsprüfung" im Fenster des Selbsttests:** unter "Was prüft der Selbsttest?" zeigt eine Kachel auf einen Blick, ob die Empfangsprüfung in Ordnung ist (aus, erreicht, keine Bestätigung, läuft, noch kein Ergebnis), mit den Zahlen aller Gruppen; der runde Pfeil öffnet die Empfängergruppen. Ohne eine Gruppe gibt es die Kachel nicht.
+
+### Geändert
+
+- **Empfangsprüfung: bis zu 500 Wiederholungen** (bisher 20). Bei Fristen von Tagen waren 20 Wiederholungen zu wenig; der Abstand ist automatisch und nie unter 30 Sekunden, 500 deckt also stündliche Prüfungen über 14 Tage.
+- **Empfangsprüfung: die Wartezeit steht zwischen den Stufen.** Die Zeile unter einer Stufe nennt jetzt, wie lange die Prüfung auf eine Antwort wartet, bevor die nächste Stufe folgt ("Keine Antwort nach 7 min 30 s? Dann weiter mit:"), gerechnet wie auf dem Server aus Frist und Anzahl der Wiederholungen; sie folgt beim Tippen.
+
 ## [1.105.0] - 2026-11-30
 
 ### Geändert
@@ -2718,6 +2729,7 @@ Erste Vorabversion: der Kern der Alarmanlage mit Unterstützung für Apple HomeK
 - **Neustart:** Zustand, Verzögerungen und Alarm laufen nach einem Neustart oder beim Ändern der Optionen weiter. Eine Eingangsverzögerung, die während des Neustarts abgelaufen ist, wird zum Alarm. Ein Sensor, der aus "nicht verfügbar" als offen zurückkommt, löst nicht aus.
 - **Sprachen:** Englisch und Deutsch.
 
+[1.105.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.105.1
 [1.105.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.105.0
 [1.104.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.104.0
 [1.103.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.103.0

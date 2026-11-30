@@ -35,7 +35,7 @@ const dlFailOk = (f) => dlSeconds(f) >= 60 && dlSeconds(f) <= 14 * 86400;
 // Eigener Abstand (1.104.0): 1 Minute bis 365 Tage, wie der Server (DELIVERY_EVERY_MIN/MAX)
 const dlEveryOk = (f) => dlSeconds(f) >= 60 && dlSeconds(f) <= 365 * 86400;
 // Erneut versuchen (1.104.0): Schalter und Anzahl 1 bis 20 (der Abstand ist immer automatisch); bei ausgeschaltetem Schalter zählt die Anzahl nicht
-const dlCountOk = (r) => !r.enabled || (Number.isInteger(r.count) && r.count >= 1 && r.count <= 20);
+const dlCountOk = (r) => !r.enabled || (Number.isInteger(r.count) && r.count >= 1 && r.count <= 500);
 export const short = (service) => String(service || "").replace(/^notify\./, "");
 
 export class GroupsUi {
@@ -310,13 +310,15 @@ export class GroupsUi {
       <div class="ag-dl-sttx"><b>${esc(t(`dlStage${n}`))}</b><small>${esc(t(`dlStage${n}Tip`))}</small></div></div>`;
     // Pfeil zwischen den Stufen (Wunsch des Nutzers 2026-11-29): die Stufen laufen von oben nach unten, die nächste nur ohne Antwort. Linie mit Pfeilspitze unter der Kachel, nie ein runder Knopf
     // mit Winkel (er sah aus wie ein Aufklapp-Knopf, Meldung des Nutzers 2026-11-30; Mockup `empfangspruefung-stufen-v1`, Variante A)
-    const then = `<div class="ag-dl-then" aria-hidden="true"><span class="ag-dl-thenln"></span><small>${esc(t("dlThen"))}</small></div>`;
+    // Die Wartezeit steht dabei (Wunsch des Nutzers 2026-11-30): "Keine Antwort nach 7 min 30 s? Dann weiter mit:", gerechnet wie der Server (`_stageWaits`); ist die Stufe davor aus oder die Frist ungültig, steht der Text ohne Zeit
+    const waits = this._stageWaits(c);
+    const then = (n) => `<div class="ag-dl-then" aria-hidden="true"><span class="ag-dl-thenln"></span><small>${esc(waits && c.stages.includes(n) ? t("dlThenIn", { time: fmtDur(waits[n]) }) : t("dlThen"))}</small></div>`;
     const failBad = !dlFailOk(c.fail_after);
     // Erneut versuchen (Wunsch des Nutzers 2026-11-29): Schalter links, Text rechts; die Anzahl steht allein in einer eigenen Zeile und nur bei eingeschaltetem Schalter
     const countBad = !dlCountOk(c.repeat);
     const repeat = `<div class="ag-dl-rep"><div class="ag-dl-stage">${rowIcon("history", c.repeat.enabled)}<button type="button" class="ag-toggle ${c.repeat.enabled ? "on" : ""}" data-grp="dl-repeat" role="switch" aria-checked="${c.repeat.enabled}" aria-label="${esc(t("dlRepeat"))}"></button>
       <div class="ag-dl-sttx"><b>${esc(t("dlRepeat"))}</b><small>${esc(t("dlRepeatTip"))}</small></div></div>
-      ${c.repeat.enabled ? this._frow(t("dlRepeatCount"), `<input class="ag-input small" type="number" min="1" max="20" step="1" inputmode="numeric" data-grp="dl-count" value="${esc(Number.isNaN(c.repeat.count) ? "" : c.repeat.count)}" aria-label="${esc(t("dlRepeatCount"))}"><span class="ag-dl-gap"></span>`, countBad) : ""}</div>`;
+      ${c.repeat.enabled ? this._frow(t("dlRepeatCount"), `<input class="ag-input small" type="number" min="1" max="500" step="1" inputmode="numeric" data-grp="dl-count" value="${esc(Number.isNaN(c.repeat.count) ? "" : c.repeat.count)}" aria-label="${esc(t("dlRepeatCount"))}"><span class="ag-dl-gap"></span>`, countBad) : ""}</div>`;
     // Zeilen je nach Rhythmus (Wunsch des Nutzers 2026-11-30): minütlich und stündlich: nur "Alle [Zahl] Minuten/Stunden", kein Wochentag, keine Uhrzeit; täglich: "Alle [Zahl] Tage" und die
     // Uhrzeit, kein Wochentag; wöchentlich, monatlich, alle 3 Monate: Wochentag und Uhrzeit
     const everyBad = !dlEveryOk(c.every);
@@ -327,7 +329,7 @@ export class GroupsUi {
     if (!isInterval || c.every.unit === "days") rows.push(this._frow(t("dlTime"), `<input class="ag-input" type="time" data-grp="dl-time" value="${esc(c.time)}">`));
     const fields = `<div class="ag-dl-fields" ${c.enabled ? "" : "hidden"}>
       ${rows.join("")}
-      <div class="ag-dl-stages">${stage(1, "eyeOff")}${then}${stage(2, "eye")}${then}${stage(3, "bell")}</div>
+      <div class="ag-dl-stages">${stage(1, "eyeOff")}${then(1)}${stage(2, "eye")}${then(2)}${stage(3, "bell")}</div>
       ${this._frow(t("dlFailAfter"), this._numUnit("fail", c.fail_after.value, c.fail_after.unit, "dlFailAfter"), failBad)}
       ${repeat}</div>`;
     const flow = `<div class="ag-dl-flowwrap" ${c.enabled ? "" : "hidden"}><div class="ag-dl-flowt">${esc(t("dlFlow"))}</div><div class="ag-dl-flow-box">${this._flowHtml()}</div></div>`;
@@ -347,8 +349,8 @@ export class GroupsUi {
     // Wie der Server (retry_interval, stage_waits): die Wiederholungen verteilen sich gleichmässig über die Frist (Frist / (Anzahl + 1), nie unter 30 Sekunden);
     // die Stufen warten Anteile einer Runde (25 %, 25 %, 50 %), ohne Wiederholung ist die Runde die ganze Frist.
     const repeating = c.repeat.enabled && dlCountOk(c.repeat);
-    const round = repeating ? Math.max(30, fail / (Number(c.repeat.count) + 1)) : fail;
-    const waits = { 1: round * 0.25, 2: round * 0.25, 3: round * 0.5 };
+    const round = this._round(c, fail);
+    const waits = this._stageWaits(c);
     const icons = { 1: "eyeOff", 2: "eye", 3: "bell" };
     const rows = [];
     const locale = this.host._lang || "en";
@@ -378,9 +380,29 @@ export class GroupsUi {
     return `<ol class="ag-dl-fl-list">${rows.map(line).join("")}</ol>`;
   }
 
+  // Länge einer Runde wie der Server (`round_seconds`): Frist / (Anzahl + 1), nie unter 30 Sekunden; ohne Wiederholung die ganze Frist
+  _round(c, fail) {
+    return c.repeat.enabled && dlCountOk(c.repeat) ? Math.max(30, fail / (Number(c.repeat.count) + 1)) : fail;
+  }
+
+  // Wartezeit je Stufe in Sekunden (Anteile einer Runde, `stage_waits`); null bei ungültiger Frist
+  _stageWaits(c) {
+    const fail = dlSeconds(c.fail_after);
+    if (!Number.isFinite(fail) || fail < 60) return null;
+    const round = this._round(c, fail);
+    return { 1: round * 0.25, 2: round * 0.25, 3: round * 0.5 };
+  }
+
   _redrawFlow() {
     const box = this._formDlg()?.querySelector(".ag-dl-flow-box");
     if (box && this.edit) box.innerHTML = this._flowHtml();
+    // Die Wartezeit an den Pfeilen zwischen den Stufen folgt beim Tippen (Frist und Anzahl ändern nur die Zeitleiste, nicht das ganze Formular)
+    const c = this.edit?.dl;
+    if (!c) return;
+    const waits = this._stageWaits(c);
+    this._formDlg().querySelectorAll(".ag-dl-then small").forEach((el, i) => {
+      el.textContent = waits && c.stages.includes(i + 1) ? this._t("dlThenIn", { time: fmtDur(waits[i + 1]) }) : this._t("dlThen");
+    });
   }
 
   _redrawDl() {

@@ -22,6 +22,7 @@ from .const import (
     DELIVERY_MAX_GROUPS,
     DELIVERY_MAX_LATE,
     DELIVERY_MONTH_STEP,
+    DELIVERY_REPEAT_LEGACY,
     DELIVERY_REPEAT_MAX,
     DELIVERY_RETRY_MIN,
     DELIVERY_STAGE_SHARE,
@@ -76,7 +77,7 @@ def valid_delivery_config(value: Any) -> dict[str, Any]:
         # Form bis 1.103.0 (freier Abstand): 0 = nie wiederholen, sonst wurde ohne Obergrenze wiederholt; der Abstand ist jetzt immer automatisch
         retry = value["retry"]
         never = isinstance(retry, dict) and retry.get("value") == 0 and not isinstance(retry.get("value"), bool)
-        cfg["repeat"] = {"enabled": not never, "count": DELIVERY_REPEAT_MAX}
+        cfg["repeat"] = {"enabled": not never, "count": DELIVERY_REPEAT_LEGACY}
     return cfg
 
 

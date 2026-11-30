@@ -7,6 +7,17 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.105.1] - 2026-11-30
+
+### Added
+
+- **Reception check tile in the window of the self-test:** under "What does the self-test check?" a tile shows at a glance whether the reception check is fine (off, reached, no answer, running, no result yet) with the numbers of all groups, and the round arrow opens the recipient groups. Without any group the tile is not shown.
+
+### Changed
+
+- **Reception check: up to 500 repeats** (before 20). With limits of days, 20 repeats were too few; the spacing is automatic and never below 30 seconds, so 500 covers hourly checks over 14 days.
+- **Reception check: the waiting time is shown between the steps.** The line under a step now says how long the check waits for an answer before the next step ("No answer after 7 min 30 s? Next:"), calculated like the server from the limit and the number of repeats, and it follows while you type.
+
 ## [1.105.0] - 2026-11-30
 
 ### Changed
@@ -2718,6 +2729,7 @@ First pre-release: the alarm core with Apple HomeKit support. The graphical setu
 - **Restart:** state, delays and alarm continue after a restart or when the options change. An entry delay that ran out during the restart becomes an alarm. A sensor that comes back from "unavailable" as open does not trigger.
 - **Languages:** English and German.
 
+[1.105.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.105.1
 [1.105.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.105.0
 [1.104.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.104.0
 [1.103.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.103.0
