@@ -10,7 +10,7 @@ Quelle: `src/felder.html` (Parameter `?v=now|a|b`), Bilder mit `src/render.mjs`.
 |---|---|
 | `0-heute-handy.png`, `0-heute-desktop.png` | Stand heute (nachgebaut, ohne den Fehler des Zeitfelds am iPhone) |
 | `a-handy.png`, `a-desktop.png` | **Variante A:** zwei gleich breite Spalten. Links Rhythmus, Uhrzeit, Zahl, Anzahl; rechts Wochentag und Einheit. Jedes linke Feld beginnt am selben Rand, jedes rechte endet am selben Rand, nichts geht über die Hälfte. |
-| `b-handy.png`, `b-desktop.png` | **Variante B:** Beschriftung links, Feld rechts, alle Felder gleich breit (176 px) und rechtsbündig, wie die Einstellungen von iOS. Die Frist ist Zahl plus Einheit in derselben Breite. |
+| `b-handy.png`, `b-desktop.png` | **Variante B:** Beschriftung rechtsbündig dicht vor dem Feld, alle Felder gleich breit (176 px) und rechtsbündig, wie die Einstellungen von iOS. Die Frist ist Zahl plus Einheit in derselben Breite; das Feld "Anzahl Wiederholungen" ist so gross wie das Zahlfeld der Frist und steht genau darunter (Anpassung nach Rückmeldung 2026-11-30). |
 
 ## Vergleich
 

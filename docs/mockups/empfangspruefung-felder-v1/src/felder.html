@@ -39,9 +39,10 @@ body { margin:0; background:var(--bg); color:var(--text); font:15px/1.35 -apple-
 .a .cols > div { min-width:0; }
 /* Variante B: Beschriftung links, Feld rechts, alle Felder gleich breit und rechtsbündig */
 .b .frow { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-top:12px; }
-.b .frow .lab { margin:0; }
+.b .frow .lab { margin:0; flex:1; text-align:right; }  /* Beschriftung rechtsbündig: der Text steht dicht vor dem Feld */
 .b .fld { width:176px; flex:none; display:flex; gap:8px; }
 .b .fld .field.small { width:72px; flex:none; }
+.b .fld .gap { flex:1; }
 .b .fld .field.rest { flex:1; }
 .cap { color:var(--text2); font-size:12px; margin:0 0 12px; }
 </style></head>
@@ -76,8 +77,8 @@ if (v === "now") {
     <div class="frow"><span class="lab">Uhrzeit</span><div class="fld"><div class="field num">10:00</div></div></div>
     ${stages}
     <div class="frow"><span class="lab">Ausfall gilt nach</span><div class="fld"><div class="field small num">3</div><div class="field rest">Std. ${dd}</div></div></div>
-    <div class="frow"><span class="lab">Anzahl Wiederholungen</span><div class="fld"><div class="field num">3</div></div></div></div>`;
+    <div class="frow"><span class="lab">Anzahl Wiederholungen</span><div class="fld"><div class="field small num">3</div><div class="gap"></div></div></div></div>`;
 }
-const cap = { now: "Heute (Bildschirmfoto nachgebaut)", a: "Variante A: zwei gleiche Spalten", b: "Variante B: Beschriftung links, Felder rechtsbündig" }[v];
+const cap = { now: "Heute (Bildschirmfoto nachgebaut)", a: "Variante A: zwei gleiche Spalten", b: "Variante B: Beschriftung dicht vor dem Feld, Felder rechtsbündig" }[v];
 document.getElementById("app").innerHTML = `<p class="cap">${cap}</p><p class="chap">Empfangsprüfung</p><div class="card">${head}${body}</div>`;
 </script></body></html>
