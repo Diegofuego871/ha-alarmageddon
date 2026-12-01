@@ -1476,6 +1476,13 @@ MUTATIONS = [
     ("Nachalarm pro Modus: Speichern eines Auslösers löscht die übrigen", "websocket_api.py",
      '{**(dict(own) if isinstance(own, dict) else {}), **msg["realarm_scopes"]}', 'dict(msg["realarm_scopes"])',
      "tests/test_realarm_per_mode.py -k panel_saves"),
+    # Empfang: ein Gerät ohne Wert hält nie die Übersicht auf (Vorfall im Device Panel, Issue 6)
+    ("Empfang: ein Fehler der Matter-Schnittstelle bricht die Übersicht aller Sensoren ab", "reception.py",
+     "    except Exception:  # noqa: BLE001 - interne Schnittstelle von Matter\n        return None", "    except ZeroDivisionError:\n        return None",
+     "tests/test_reception.py -k one_device_without"),
+    ("Empfang: ein Fehler der ZHA-Schnittstelle bricht die Übersicht aller Sensoren ab", "reception.py",
+     "    except Exception:  # noqa: BLE001 - interne Schnittstelle von ZHA\n        return None", "    except ZeroDivisionError:\n        return None",
+     "tests/test_reception.py -k failing_zha"),
     # Empfangsprüfung: Expertenmodus (1.108.0)
     ("Empfangsprüfung Expertenmodus: die eigenen Wartezeiten gelten nicht", "delivery_schedule.py",
      '    entry = cfg.get("wait_after", {}).get(str(stage)) if cfg.get("expert") else None', "    entry = None", "tests/test_delivery_schedule.py -k expert_waits_replace"),

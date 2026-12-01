@@ -18,7 +18,7 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry
 from custom_components.alarmageddon import reception
 from custom_components.alarmageddon.const import DATA_BLE_BEST, DATA_RECEPTION
 
-from .conftest import WINDOW, setup_alarm
+from .conftest import FRONT_DOOR, MOTION, WINDOW, setup_alarm
 
 ADDRESS = "AA:BB:CC:DD:EE:FF"
 
@@ -119,6 +119,20 @@ def test_zha_comes_directly_from_the_device_and_bluetooth_wins_over_it_only_when
     assert reception.live_signal(hass, device) == {"kind": "dbm", "value": -70}
     zha.async_get_zha_device_proxy = lambda _hass, _id: SimpleNamespace(device=SimpleNamespace(lqi=0, rssi=0))  # kein Messwert
     assert reception.live_signal(hass, device) is None or reception.live_signal(hass, device)["value"] is not None
+
+
+def test_a_failing_zha_interface_leaves_the_value_empty_and_never_raises(hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Wie bei Matter (Vorfall im Device Panel, Issue 6): die interne Schnittstelle von ZHA wirft einen Fehler, die Übersicht aller Sensoren läuft weiter."""
+    device = _bt_device(hass, with_address=False, domain="zha")
+    hass.config.components.add("zha")
+    zha = types.ModuleType("homeassistant.components.zha.helpers")
+
+    def broken(_hass, _id):
+        raise RuntimeError("ZHA ist gerade nicht bereit")
+
+    zha.async_get_zha_device_proxy = broken
+    monkeypatch.setitem(sys.modules, "homeassistant.components.zha.helpers", zha)
+    assert reception.live_signal(hass, device) is None
 
 
 def test_the_log_writes_blocks_and_hours_and_answers_with_points(hass: HomeAssistant) -> None:
@@ -307,3 +321,48 @@ async def test_a_damaged_reception_history_never_stops_the_recording(hass: HomeA
     log = hass.data[DATA_RECEPTION]
     assert log._unsub_tick is not None and log._unsub_stop is not None
     assert log.record("dev_b", reception.KIND_DBM, -60.0, time.time())
+
+
+async def test_one_device_without_a_value_never_takes_the_others_with_it(hass: HomeAssistant, hass_ws_client, ble, thread, monkeypatch: pytest.MonkeyPatch) -> None:
+    """
+    Vorfall im Device Panel (Issue 6, 2026-11-25): ein Matter-Gerät mit leerer Batterie lieferte keinen Empfangswert, ein Vergleich mit "nichts" liess die Aktualisierung
+    für alle Sensoren scheitern. Hier: ein nicht erreichbares Thread-Gerät, ein Gerät, dessen Matter-Schnittstelle einen Fehler wirft, und ein Bluetooth-Gerät mit Wert in
+    derselben Übersicht. Die Übersicht kommt, jedes Gerät hat seinen Wert oder keinen, das mit Wert bleibt, und der Verlauf eines Geräts ohne Wert antwortet leer oder mit einem sauberen "nicht gefunden".
+    """
+    registry, entities = dr.async_get(hass), er.async_get(hass)
+    matter, test = MockConfigEntry(domain="matter"), MockConfigEntry(domain="test")
+    matter.add_to_hass(hass), test.add_to_hass(hass)
+    dead = registry.async_get_or_create(config_entry_id=matter.entry_id, identifiers={("matter", "dead")})  # Batterie leer: Matter erreicht es nicht
+    broken = registry.async_get_or_create(config_entry_id=matter.entry_id, identifiers={("matter", "broken")})  # die Schnittstelle wirft einen Fehler
+    heard = registry.async_get_or_create(config_entry_id=test.entry_id, identifiers={("test", "heard")}, connections={(dr.CONNECTION_BLUETOOTH, ADDRESS)})
+    for device, entity, name in ((dead, WINDOW, "fenster_kueche"), (broken, FRONT_DOOR, "haustuer"), (heard, MOTION, "bewegung_flur")):
+        entities.async_get_or_create("binary_sensor", "test", name, device_id=device.id, suggested_object_id=name)
+    thread.node_data.attributes["0/53/7"] = [{"6": -64}]
+    thread.available = False
+    unreachable = thread
+
+    def lookup(_hass, device_id):
+        if device_id == broken.id:
+            raise RuntimeError("Matter ist gerade nicht bereit")
+        return unreachable
+
+    monkeypatch.setattr(sys.modules["homeassistant.components.matter.helpers"], "node_from_ha_device_id", lookup)
+    ble.heard = [("proxy", -63)]
+    await setup_alarm(hass)
+    client = await hass_ws_client(hass)
+    await client.send_json({"id": 1, "type": "alarmageddon/data"})
+    response = await client.receive_json()
+    assert response["success"], "ein Gerät ohne Wert hält die Übersicht nie auf"
+    sensors = response["result"]["sensors"]
+    assert sensors[WINDOW]["signal_live"] == {"kind": "dbm", "value": None}, "nicht erreichbar: der Reiter bleibt, der Wert fehlt"
+    assert sensors[FRONT_DOOR]["signal_live"] is None, "die Schnittstelle wirft: kein Wert, nie ein Fehler"
+    assert sensors[MOTION]["signal_live"] == {"kind": "dbm", "value": -63}, "das Gerät mit Wert bleibt, wie es ist"
+    # Der Verlauf: ohne Wert, aber mit Reiter antwortet er leer; ohne jede Quelle ein sauberes "nicht gefunden" (das Panel zeigt dann keinen Reiter), nie ein innerer Fehler
+    await client.send_json({"id": 2, "type": "alarmageddon/sensor_history", "entity_id": WINDOW, "kind": "signal", "hours": 3})
+    answer = await client.receive_json()
+    assert answer["success"] and answer["result"]["points"] == [] and answer["result"]["summary"]["current"] is None
+    await client.send_json({"id": 3, "type": "alarmageddon/sensor_history", "entity_id": FRONT_DOOR, "kind": "signal", "hours": 3})
+    answer = await client.receive_json()
+    assert not answer["success"] and answer["error"]["code"] == "not_found"
+    await client.send_json({"id": 4, "type": "alarmageddon/sensor_history", "entity_id": MOTION, "kind": "signal", "hours": 3})
+    assert (await client.receive_json())["success"]

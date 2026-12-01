@@ -178,7 +178,7 @@ Umsetzung:
 - Empfang (seit 1.41.0, `reception.py`): Der Nutzer sieht nur Wert und Verlauf, nie Empfänger, Proxy oder Technik (Vorgabe des Nutzers, 2026-11-15). Bei Bluetooth
   zählt der stärkste Empfänger, der bisherige bleibt bis `BLE_KEEP_DB` dB Unterschied (kein Hin und Her); ungültige Werte (0 dBm) und veraltete Empfänger
   zählen nie. Interne Schnittstellen von HA und ZHA sind mit `try` gelesen: fehlt etwas, bleibt der Wert leer, nie ein Fehler in der Liste. Ausgefallene
-  Geräte werden nicht aufgezeichnet. Thread (seit 1.42.0): stärkster Nachbar der Matter-Nachbartabelle, nicht erreichbares Gerät ohne Wert. Tests in `tests/test_reception.py`, Zeilen in `scripts/mutation_check.py`.
+  Geräte werden nicht aufgezeichnet. Thread (seit 1.42.0): stärkster Nachbar der Matter-Nachbartabelle, nicht erreichbares Gerät ohne Wert. **Ein Gerät ohne Wert oder mit einer werfenden Schnittstelle hält nie die Übersicht auf** (Vorfall im Device Panel, Issue 6, 2026-11-25: ein Vergleich mit `None` liess die Aktualisierung aller Sensoren scheitern; wir vergleichen Empfangswerte nirgends mit Grenzen, jeder Wert wird vorher auf `None` geprüft, das Panel rechnet mit `?? NaN`). Tests in `tests/test_reception.py` (`-k one_device_without`, `-k failing_zha`), Zeilen in `scripts/mutation_check.py`.
 - Aktions-Gruppe (seit 1.59.0, Schritt `group`; Entscheide des Nutzers, 2026-11-17): wiederholt ihre Schritte eine Anzahl Durchläufe, für eine Dauer oder
   bis deaktiviert wird (`mode`: `count`, `duration`, `until_disarmed`). In allen Listen der Aktionen (nicht in der Überwachung), mit den Schritten, die dort
   erlaubt sind (`schemas._valid_group` prüft die Schritte mit der Prüfung ihrer Liste); "bis deaktiviert" nur im Ablauf des Alarms; nie eine Gruppe in der
