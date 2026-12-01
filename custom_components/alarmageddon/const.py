@@ -110,7 +110,7 @@ CODE_LOCKOUT_STEPS: Final = (CODE_LOCKOUT_SECONDS, 120, 240, 480, 900)
 MANUFACTURER: Final = "Alarmageddon"
 
 # Panel (eingebautes iframe-Panel, siehe LEARNINGS)
-PANEL_VERSION: Final = 380  # Cache-Buster: bei jeder Änderung unter panel/ erhöhen
+PANEL_VERSION: Final = 381  # Cache-Buster: bei jeder Änderung unter panel/ erhöhen
 PANEL_URL_PATH: Final = "alarmageddon"
 PANEL_STATIC_URL_PATH: Final = "/alarmageddon_panel"
 PANEL_DIR: Final = "panel"
@@ -506,6 +506,13 @@ MAX_CUSTOM_NAME: Final = 40
 # `alarmageddon_plans` der Konfiguration und sind nur mit Anmeldung und als Administrator abrufbar (ein Grundriss verrät, wo Sensoren fehlen).
 PLANS_STORE_KEY: Final = f"{DOMAIN}.plans"
 DATA_PLANS: Final = f"{DOMAIN}_plans"
+# Backup-Datei in Teilen hochladen (seit 1.113.0): eine WebSocket-Nachricht darf höchstens 4 MiB gross sein, eine Datei mit Tönen
+# und Planbildern ist oft grösser. Nur im Speicher, nie persistent.
+DATA_BACKUP_UPLOADS: Final = f"{DOMAIN}_backup_uploads"
+BACKUP_UPLOAD_MAX_BYTES: Final = 64 * 1024 * 1024  # gesamte Datei
+BACKUP_UPLOAD_CHUNK_MAX: Final = 500_000  # Zeichen je Teil (bis 2 MB als UTF-8, weit unter der Grenze von 4 MiB)
+BACKUP_UPLOAD_MAX_ACTIVE: Final = 2  # gleichzeitig angefangene oder fertige, noch nicht angewendete Uploads
+BACKUP_UPLOAD_TTL: Final = 15 * 60  # Sekunden ohne Zugriff, dann verfällt der Upload
 PLAN_IMAGE_ID_RE: Final = r"^plan_[0-9a-f]{12}$"
 PLAN_FLOOR_ID_RE: Final = r"^fl_[0-9a-f]{12}$"
 PLAN_ROOM_ID_RE: Final = r"^rm_[0-9a-f]{12}$"

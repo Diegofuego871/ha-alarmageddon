@@ -7,6 +7,12 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [1.113.0] - 2026-12-01
+
+### Geändert
+
+- **Backup: Wiederherstellen und Importieren hängen nicht mehr von der Grösse einer Nachricht ab.** Home Assistant nimmt über den WebSocket höchstens 4 MB je Nachricht an; eine Backup-Datei mit eigenen Tönen und Planbildern ist oft grösser und liess sich nicht importieren. Ein abgelegtes Backup wird jetzt über seine Kennung wiederhergestellt (`restore_backup`): der Inhalt bleibt auf dem Server und geht nie durch den Browser. Eine importierte Datei geht in Teilen zu höchstens 400'000 Zeichen zum Server (`backup_upload_start`, `_chunk`, `_finish`, `_cancel`), insgesamt bis 64 MB. Der Server liest die Datei einmal, Vorschau und Wiederherstellen nehmen sie über die Kennung, genau wie "import" (das für bestehende Aufrufe bleibt). Ein Upload gehört dem Administrator, der ihn begonnen hat, liegt nur im Speicher (nie auf der Platte, nie im Log), höchstens zwei gleichzeitig, und verfällt nach 15 Minuten ohne Zugriff; Abbrechen des Fensters gibt ihn sofort frei.
+
 ## [1.112.1] - 2026-12-01
 
 ### Behoben
@@ -2826,6 +2832,7 @@ Erste Vorabversion: der Kern der Alarmanlage mit Unterstützung für Apple HomeK
 - **Neustart:** Zustand, Verzögerungen und Alarm laufen nach einem Neustart oder beim Ändern der Optionen weiter. Eine Eingangsverzögerung, die während des Neustarts abgelaufen ist, wird zum Alarm. Ein Sensor, der aus "nicht verfügbar" als offen zurückkommt, löst nicht aus.
 - **Sprachen:** Englisch und Deutsch.
 
+[1.113.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.113.0
 [1.112.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.112.1
 [1.112.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.112.0
 [1.111.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.111.0

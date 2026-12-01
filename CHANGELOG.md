@@ -7,6 +7,12 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.113.0] - 2026-12-01
+
+### Changed
+
+- **Backup: restoring and importing no longer depend on the size of one message.** Home Assistant accepts at most 4 MB per WebSocket message; a backup file with your own sounds and floor plan images is often larger and could not be imported. A stored backup is now restored by its ID (`restore_backup`): the content stays on the server and never travels through the browser. An imported file goes to the server in parts of at most 400,000 characters (`backup_upload_start`, `_chunk`, `_finish`, `_cancel`), up to 64 MB in total. The server reads the file once and the preview and the restore use it by ID, exactly like "import" (which remains for existing integrations). An upload belongs to the administrator who started it, lives only in memory (never on disk, never in the log), at most two at the same time, and expires after 15 minutes without access; cancelling the window releases it at once.
+
 ## [1.112.1] - 2026-12-01
 
 ### Fixed
@@ -2826,6 +2832,7 @@ First pre-release: the alarm core with Apple HomeKit support. The graphical setu
 - **Restart:** state, delays and alarm continue after a restart or when the options change. An entry delay that ran out during the restart becomes an alarm. A sensor that comes back from "unavailable" as open does not trigger.
 - **Languages:** English and German.
 
+[1.113.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.113.0
 [1.112.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.112.1
 [1.112.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.112.0
 [1.111.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.111.0

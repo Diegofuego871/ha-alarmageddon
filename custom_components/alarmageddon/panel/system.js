@@ -844,7 +844,8 @@ export class SystemUi {
 
   async restoreBackup(id) {
     try {
-      await this.askRestore(await this.host._hass.callWS({ type: "alarmageddon/backup_get", backup_id: id }));
+      // Seit 1.113.0 bleibt der Inhalt auf dem Server: nur die Kennung geht hin (kein Hin- und Hertragen von Tönen und Planbildern)
+      await this.askRestore({ backup_id: id });
     } catch (err) {
       this.host._toast(this._backupErr(err));
     }
@@ -882,7 +883,7 @@ export class SystemUi {
   }
 
   _backupErr(err) {
-    const key = { not_a_backup: "errNotABackup", newer_version: "errNewerVersion", invalid_backup: "errInvalidBackup" }[err?.code];
+    const key = { not_a_backup: "errNotABackup", newer_version: "errNewerVersion", invalid_backup: "errInvalidBackup", invalid: "errNotABackup", too_large: "errUploadTooLarge", busy: "errUploadBusy", not_found: "errUploadGone", incomplete: "errUploadFailed", out_of_order: "errUploadFailed", chunk_too_large: "errUploadFailed" }[err?.code];
     return key ? this._t(key) : this._t("errGeneric", { message: errText(err) });
   }
 
@@ -890,24 +891,56 @@ export class SystemUi {
     const file = input.files?.[0];
     input.value = "";
     if (!file) return;
-    let data;
+    let upload;
     try {
-      data = JSON.parse(await file.text());
-    } catch {
-      return this.host._toast(this._t("errNotABackup"));
+      upload = await this._upload(file);
+    } catch (err) {
+      return this.host._toast(this._backupErr(err));
     }
     try {
-      await this.askRestore(data);
+      await this.askRestore({ upload_id: upload });
     } catch (err) {
       this.host._toast(this._backupErr(err));
+      this._cancelUpload(upload);
     }
+  }
+
+  // Datei in Teilen zum Server (seit 1.113.0): Home Assistant nimmt über den WebSocket höchstens 4 MiB je Nachricht an, eine Datei mit
+  // Tönen und Planbildern ist oft grösser. Der Inhalt wird hier nie gelesen oder geprüft: das macht allein der Server.
+  async _upload(file) {
+    const text = await file.text();
+    const size = new TextEncoder().encode(text).length;
+    const ws = (msg) => this.host._hass.callWS(msg);
+    const started = await ws({ type: "alarmageddon/backup_upload_start", size });
+    const id = started.upload_id;
+    const step = Math.min(started.chunk_max || 500000, 400000);
+    try {
+      let at = 0;
+      for (let i = 0; at < text.length; i += 1) {
+        // Ein Teil darf nie mitten in ein Ersatzzeichenpaar schneiden (Emoji): sonst wäre das UTF-8 des Teils ungültig
+        let end = Math.min(text.length, at + step);
+        const last = text.charCodeAt(end - 1);
+        if (end < text.length && last >= 0xd800 && last <= 0xdbff) end -= 1;
+        await ws({ type: "alarmageddon/backup_upload_chunk", upload_id: id, index: i, data: text.slice(at, end) });
+        at = end;
+      }
+      await ws({ type: "alarmageddon/backup_upload_finish", upload_id: id });
+    } catch (err) {
+      this._cancelUpload(id);
+      throw err;
+    }
+    return id;
+  }
+
+  _cancelUpload(id) {
+    if (id) this.host._hass.callWS({ type: "alarmageddon/backup_upload_cancel", upload_id: id }).catch(() => {});
   }
 
   // Wiederherstellen (1.33.0): je Anlage der Sicherung wählt man das Ziel, der Name spielt keine Rolle. Vorgeschlagen: gleicher Name
   // (ersetzt diese Anlage), sonst eine neue Anlage mit dem Namen aus der Sicherung. Der Server prüft alles noch einmal.
-  async askRestore(data) {
-    const plan = await this.host._hass.callWS({ type: "alarmageddon/import", data, dry_run: true });
-    this._pendingBackup = data;
+  async askRestore(source) {
+    const plan = await this.host._hass.callWS({ type: "alarmageddon/restore_backup", ...source, dry_run: true });
+    this._pendingBackup = source;
     this._plan = plan;
     this._choices = plan.items.map((i) => ({ index: i.index, title: i.title, target: i.default || "new", name: i.title, error: "" }));
     this._restoreSettings = true;
@@ -921,6 +954,12 @@ export class SystemUi {
       <div class="ag-t2 ag-small">${esc(this._t("bkCodesStay"))}</div>
       <div class="ag-dlg-err" aria-live="polite"></div>
       <div class="ag-dlg-btns"><button class="ag-btn" data-sys="code-close">${esc(this._t("cancel"))}</button><button class="ag-btn primary" data-sys="import-go" disabled>${esc(this._t("bkRestore"))}</button></div></div>`;
+    // Ein verworfener Upload (Abbrechen, X, Escape) wird auf dem Server gleich freigegeben; nach dem Wiederherstellen ist `_pendingBackup` leer
+    dlg.addEventListener("close", () => {
+      const left = this._pendingBackup;
+      this._pendingBackup = null;
+      if (left?.upload_id) this._cancelUpload(left.upload_id);
+    }, { once: true });
     dlg.showModal();
     this._checkRestore();
   }
@@ -1001,7 +1040,7 @@ export class SystemUi {
   async _importGo() {
     const mapping = this._choices.map((c) => ({ index: c.index, target: c.target, ...(c.target === "new" ? { name: c.name } : {}) }));
     try {
-      await this.host._hass.callWS({ type: "alarmageddon/import", data: this._pendingBackup, mapping, restore_settings: !!this._restoreSettings });
+      await this.host._hass.callWS({ type: "alarmageddon/restore_backup", ...this._pendingBackup, mapping, restore_settings: !!this._restoreSettings });
       this._pendingBackup = null;
       this._choices = null;
       this._codeDlg().close();

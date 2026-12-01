@@ -28,10 +28,11 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.loader import async_get_integrations
 from homeassistant.util import slugify
 
-from . import backup, custom_sounds, last_change, plans, reception
+from . import backup, backup_upload, custom_sounds, last_change, plans, reception
 from .code import hash_code, match_code
 from .systems import async_create_system, new_system_name
 from .const import (
+    BACKUP_UPLOAD_CHUNK_MAX,
     CONF_REALARM_COUNT,
     CONF_REALARM_ENABLED,
     CONF_REALARM_PER_MODE,
@@ -192,6 +193,11 @@ def async_register(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_log)
     websocket_api.async_register_command(hass, ws_export)
     websocket_api.async_register_command(hass, ws_import)
+    websocket_api.async_register_command(hass, ws_restore_backup)
+    websocket_api.async_register_command(hass, ws_backup_upload_start)
+    websocket_api.async_register_command(hass, ws_backup_upload_chunk)
+    websocket_api.async_register_command(hass, ws_backup_upload_finish)
+    websocket_api.async_register_command(hass, ws_backup_upload_cancel)
     websocket_api.async_register_command(hass, ws_backups)
     websocket_api.async_register_command(hass, ws_backup_create)
     websocket_api.async_register_command(hass, ws_backup_get)
@@ -2141,8 +2147,13 @@ async def ws_export(hass: HomeAssistant, connection, msg: dict[str, Any]) -> Non
 @websocket_api.async_response
 async def ws_import(hass: HomeAssistant, connection, msg: dict[str, Any]) -> None:
     """Sicherung einlesen. Mit dry_run nur prüfen und zeigen, welche Anlagen gefunden werden."""
+    await _restore_flow(hass, connection, msg, msg["data"])
+
+
+async def _restore_flow(hass: HomeAssistant, connection, msg: dict[str, Any], raw: Any, on_done: Any = None) -> None:
+    """Gemeinsamer Weg von "import", "restore_backup": prüfen, Vorschau oder wiederherstellen. `on_done` läuft nach dem Wiederherstellen."""
     try:
-        data = backup.validate(msg["data"], hass)
+        data = backup.validate(raw, hass)
     except vol.Invalid as err:
         connection.send_error(msg["id"], str(err.msg), "Invalid backup")
         return
@@ -2154,7 +2165,101 @@ async def ws_import(hass: HomeAssistant, connection, msg: dict[str, Any]) -> Non
     except backup.RestoreError as err:
         connection.send_error(msg["id"], err.code, "Invalid choice of alarm systems")
         return
+    if on_done is not None:
+        on_done()
     connection.send_result(msg["id"], result)
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): f"{DOMAIN}/restore_backup",
+        # Entweder ein Backup in der Integration (Kennung) oder eine hochgeladene Datei (Kennung des Uploads), nie beides
+        vol.Exclusive("backup_id", "source"): str,
+        vol.Exclusive("upload_id", "source"): str,
+        vol.Optional("dry_run", default=False): bool,
+        vol.Optional("mapping"): [{vol.Required("index"): int, vol.Required("target"): str, vol.Optional("name", default=""): vol.All(str, vol.Length(max=60))}],
+        vol.Optional("restore_settings", default=True): bool,
+    }
+)
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_restore_backup(hass: HomeAssistant, connection, msg: dict[str, Any]) -> None:
+    """
+    Wiederherstellen ohne den Inhalt durch den Browser zu schicken (1.113.0): der Server nimmt ihn aus seiner eigenen Ablage
+    oder aus einem fertigen Upload. Prüfung und Wiederherstellen sind dieselben wie bei "import".
+    """
+    if ("backup_id" in msg) == ("upload_id" in msg):
+        connection.send_error(msg["id"], "invalid_format", "Give either backup_id or upload_id")
+        return
+    upload_id = msg.get("upload_id")
+    if upload_id is not None:
+        try:
+            raw = backup_upload.get_data(hass, connection.user.id, upload_id)
+        except backup_upload.UploadError as err:
+            connection.send_error(msg["id"], err.code, "Upload not available")
+            return
+        await _restore_flow(hass, connection, msg, raw, lambda: backup_upload.discard(hass, upload_id))
+        return
+    raw = await backup.async_get_backup(hass, msg["backup_id"])
+    if raw is None:
+        connection.send_error(msg["id"], "not_found", "Unknown backup")
+        return
+    await _restore_flow(hass, connection, msg, raw)
+
+
+@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/backup_upload_start", vol.Required("size"): vol.All(int, vol.Range(min=1))})
+@websocket_api.require_admin
+@callback
+def ws_backup_upload_start(hass: HomeAssistant, connection, msg: dict[str, Any]) -> None:
+    try:
+        upload_id = backup_upload.start(hass, connection.user.id, msg["size"])
+    except backup_upload.UploadError as err:
+        connection.send_error(msg["id"], err.code, "Upload refused")
+        return
+    connection.send_result(msg["id"], {"upload_id": upload_id, "chunk_max": BACKUP_UPLOAD_CHUNK_MAX})
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): f"{DOMAIN}/backup_upload_chunk",
+        vol.Required("upload_id"): str,
+        vol.Required("index"): vol.All(int, vol.Range(min=0)),
+        vol.Required("data"): str,
+    }
+)
+@websocket_api.require_admin
+@callback
+def ws_backup_upload_chunk(hass: HomeAssistant, connection, msg: dict[str, Any]) -> None:
+    try:
+        received = backup_upload.add_chunk(hass, connection.user.id, msg["upload_id"], msg["index"], msg["data"])
+    except backup_upload.UploadError as err:
+        connection.send_error(msg["id"], err.code, "Upload refused")
+        return
+    connection.send_result(msg["id"], {"received": received})
+
+
+@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/backup_upload_finish", vol.Required("upload_id"): str})
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_backup_upload_finish(hass: HomeAssistant, connection, msg: dict[str, Any]) -> None:
+    try:
+        await backup_upload.async_finish(hass, connection.user.id, msg["upload_id"])
+    except backup_upload.UploadError as err:
+        connection.send_error(msg["id"], err.code, "Upload refused")
+        return
+    connection.send_result(msg["id"], {})
+
+
+@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/backup_upload_cancel", vol.Required("upload_id"): str})
+@websocket_api.require_admin
+@callback
+def ws_backup_upload_cancel(hass: HomeAssistant, connection, msg: dict[str, Any]) -> None:
+    try:
+        backup_upload.cancel(hass, connection.user.id, msg["upload_id"])
+    except backup_upload.UploadError as err:
+        connection.send_error(msg["id"], err.code, "Upload not available")
+        return
+    connection.send_result(msg["id"], {})
 
 
 @websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/backups"})

@@ -656,6 +656,61 @@
       }
       return list();
     }
+    // 1.113.0: Backup-Datei in Teilen hochladen und Wiederherstellen per Kennung (rechnet wie der Server, Grenzen wie in const.py)
+    if (msg.type === "alarmageddon/backup_upload_start") {
+      window.__uploads = window.__uploads || {};
+      if (msg.size > 64 * 1024 * 1024) throw err("too_large");
+      if (Object.keys(window.__uploads).length >= 2) throw err("busy");
+      const id = "u" + Math.random().toString(36).slice(2, 10);
+      window.__uploads[id] = { size: msg.size, parts: [], bytes: 0, data: null };
+      window.__uploadLog = (window.__uploadLog || []).concat([{ start: msg.size }]);
+      return { upload_id: id, chunk_max: 500000 };
+    }
+    if (msg.type === "alarmageddon/backup_upload_chunk") {
+      const u = (window.__uploads || {})[msg.upload_id];
+      if (!u) throw err("not_found");
+      if (msg.index !== u.parts.length) throw err("out_of_order");
+      if (msg.data.length > 500000) throw err("chunk_too_large");
+      // Eine Nachricht von Home Assistant darf höchstens 4 MiB gross sein: das Panel muss darunter bleiben
+      if (JSON.stringify(msg).length > 4 * 1024 * 1024) throw err("message_too_big");
+      u.parts.push(msg.data);
+      u.bytes += new TextEncoder().encode(msg.data).length;
+      if (u.bytes > u.size) { delete window.__uploads[msg.upload_id]; throw err("too_large"); }
+      window.__uploadLog.push({ chunk: msg.index, chars: msg.data.length });
+      return { received: u.bytes };
+    }
+    if (msg.type === "alarmageddon/backup_upload_finish") {
+      const u = (window.__uploads || {})[msg.upload_id];
+      if (!u) throw err("not_found");
+      if (u.bytes !== u.size) throw err("incomplete");
+      try { u.data = JSON.parse(u.parts.join("")); } catch { delete window.__uploads[msg.upload_id]; throw err("invalid"); }
+      if (!u.data || typeof u.data !== "object" || Array.isArray(u.data)) { delete window.__uploads[msg.upload_id]; throw err("invalid"); }
+      u.parts = [];
+      window.__uploadLog.push({ finish: msg.upload_id });
+      return {};
+    }
+    if (msg.type === "alarmageddon/backup_upload_cancel") {
+      if (!(window.__uploads || {})[msg.upload_id]) throw err("not_found");
+      delete window.__uploads[msg.upload_id];
+      window.__uploadLog = (window.__uploadLog || []).concat([{ cancel: msg.upload_id }]);
+      return {};
+    }
+    if (msg.type === "alarmageddon/restore_backup") {
+      let data;
+      if (msg.upload_id) {
+        const u = (window.__uploads || {})[msg.upload_id];
+        if (!u || !u.data) throw err(u ? "incomplete" : "not_found");
+        data = u.data;
+      } else {
+        const found = (window.__backups || []).find((b) => b.id === msg.backup_id);
+        if (!found) throw err("not_found");
+        data = found.data;
+      }
+      window.__restoreSources = (window.__restoreSources || []).concat([{ backup_id: msg.backup_id || null, upload_id: msg.upload_id ? "upload" : null, dry_run: !!msg.dry_run }]);
+      const result = await callWS({ ...msg, type: "alarmageddon/import", data, backup_id: undefined, upload_id: undefined });
+      if (!msg.dry_run && msg.upload_id) delete window.__uploads[msg.upload_id];
+      return result;
+    }
     if (msg.type === "alarmageddon/import") {
       const d = msg.data;
       if (!d || d.format !== "alarmageddon") throw err("not_a_backup");
