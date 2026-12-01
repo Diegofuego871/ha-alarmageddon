@@ -2077,7 +2077,7 @@ class AlarmageddonPanel extends HTMLElement {
     if (wz && this.wizard.onClick(wz)) return;
     // Plan der Übersicht (1.112.0): Ansicht (data-pv) und Bearbeiten (data-pe)
     const pv = ev.target.closest("[data-pv]");
-    if (pv && this.plan.onClick(pv)) return;
+    if (pv && this.plan.onClick(pv, ev)) return;
     const pe = ev.target.closest("[data-pe]");
     if (pe && this.planEdit.onClick(pe, ev)) return;
     // Empfängergruppen (1.100.0): Kapitel, Zeile im Assistenten, Fenster mit Liste und Formular

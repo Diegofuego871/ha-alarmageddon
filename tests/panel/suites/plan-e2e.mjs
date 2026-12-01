@@ -257,6 +257,18 @@ for (const lang of ["de", "en"]) {
       // Raum antippen zeigt seine Sensoren
       await s.click('.ag-pl-stage:not(.edit) .ag-pl-room[data-id="rm_aaaaaaaa0022"]');
       check(`${tag}: Raum antippen: Karte mit seinen Sensoren`, await s.waitFor("return r.querySelectorAll('.ag-pl-side .ag-pl-row').length >= 1 && !!r.querySelector('.ag-pl-room.pick')"));
+      // Leere Stelle abwählen (Wunsch des Nutzers 2026-12-01: in der Ansicht liess sich ein Raum nicht mehr abwählen)
+      await s.click('.ag-pl-legend');
+      check(`${tag}: Klick auf eine leere Stelle der Karte (Legende) hebt die Raumauswahl auf`, await s.waitFor("return !r.querySelector('.ag-pl-room.pick') && !r.querySelector('.ag-pl-side .ag-pl-boxhead [data-pv=room-close]')"));
+      await s.click('.ag-pl-stage:not(.edit) .ag-pl-room[data-id="rm_aaaaaaaa0022"]');
+      await s.waitFor("return !!r.querySelector('.ag-pl-room.pick')");
+      const corner = await s.ev("const b=r.querySelector('.ag-pl-stage:not(.edit)').getBoundingClientRect(); return {x:b.left+4,y:b.top+4}");
+      const frame = await s.page.evaluate(() => { const b = document.getElementById("panel-frame").getBoundingClientRect(); return { x: b.left, y: b.top }; });
+      await s.page.mouse.click(frame.x + corner.x, frame.y + corner.y);
+      check(`${tag}: Klick auf die leere Planfläche (ausserhalb der Räume) hebt die Raumauswahl auf`, await s.waitFor("return !r.querySelector('.ag-pl-room.pick')"));
+      await s.click('.ag-pl-stage:not(.edit) .ag-pl-room[data-id="rm_aaaaaaaa0022"]');
+      await s.waitFor("return !!r.querySelector('.ag-pl-room.pick')");
+      // Ein Marker behält sein Verhalten: öffnet die Sensoransicht und lässt die Auswahl in Ruhe
       // Marker öffnet die Sensoransicht
       await s.click('.ag-pl-stage:not(.edit) .ag-pl-mk[data-entity="binary_sensor.fenster_kueche"]');
       check(`${tag}: Sensor antippen öffnet seine Ansicht`, await s.waitFor("return !!r.querySelector('dialog[open]')"));

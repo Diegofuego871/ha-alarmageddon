@@ -352,7 +352,8 @@ export class PlanUi {
       : `<button class="ag-btn" data-pv="edit">${ic("pencil", 18)}${t("plEdit")}</button>`;
     const missing = floor.image && this.img(floor.image) === "error" ? `<div class="ag-pl-note warn">${ic("alert", 18)}<span>${t("plMissingImage")}</span></div>` : "";
     const empty = !floor.marks.length && !floor.rooms.length ? `<div class="ag-pl-note">${ic("info", 18)}<span><b>${t("plFloorEmpty")}</b> ${t("plFloorEmptyText")}</span></div>` : "";
-    const main = `<div class="ag-card ag-pl-card"><div class="ag-pl-head"><div class="ag-pl-floors"><span class="ag-oav on" aria-hidden="true">${ic("layers", 20)}</span>${strip}</div>${edit}</div>
+    // data-pv="card": ein Klick auf eine leere Stelle der Karte hebt die Auswahl eines Raums auf (Wunsch des Nutzers 2026-12-01)
+    const main = `<div class="ag-card ag-pl-card" data-pv="card"><div class="ag-pl-head"><div class="ag-pl-floors"><span class="ag-oav on" aria-hidden="true">${ic("layers", 20)}</span>${strip}</div>${edit}</div>
       ${this.stageHtml(floor, { model })}${missing}${empty}${this._legend()}</div>`;
     return `<div class="ag-pl-grid">${main}<div class="ag-pl-side">${this._roomCard(floor, model)}${this._activeCard(rows, model)}</div></div>`;
   }
@@ -395,9 +396,14 @@ export class PlanUi {
 
   // ----- Ereignisse; true = erledigt -----
 
-  onClick(el) {
+  onClick(el, ev) {
     const act = el.dataset.pv;
-    if (act === "edit") {
+    if (act === "card") {
+      // Nur eine leere Stelle: Sensoren (data-act) und Knöpfe behalten ihr eigenes Verhalten; ohne gewählten Raum bleibt alles beim Alten
+      if (!this.roomId || ev?.target?.closest?.("button, [data-act], a, input, select")) return false;
+      this.roomId = null;
+      this.host._renderList();
+    } else if (act === "edit") {
       this.host.planEdit.open();
     } else if (act === "floor") {
       this.pickFloor(el.dataset.id);

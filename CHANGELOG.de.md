@@ -7,6 +7,12 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [1.113.1] - 2026-12-01
+
+### Behoben
+
+- **Plan-Ansicht: ein gewählter Raum liess sich nicht mehr abwählen.** Ein Klick oder Tipp auf eine leere Stelle der Plan-Karte (der Plan ausserhalb der Räume, die Legende, die Ränder) hebt die Raumauswahl jetzt auf. Sensoren und Knöpfe behalten ihr Verhalten: ein Klick auf einen Sensor öffnet weiter seine Ansicht und lässt die Auswahl unberührt.
+
 ## [1.113.0] - 2026-12-01
 
 ### Geändert
@@ -2832,6 +2838,7 @@ Erste Vorabversion: der Kern der Alarmanlage mit Unterstützung für Apple HomeK
 - **Neustart:** Zustand, Verzögerungen und Alarm laufen nach einem Neustart oder beim Ändern der Optionen weiter. Eine Eingangsverzögerung, die während des Neustarts abgelaufen ist, wird zum Alarm. Ein Sensor, der aus "nicht verfügbar" als offen zurückkommt, löst nicht aus.
 - **Sprachen:** Englisch und Deutsch.
 
+[1.113.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.113.1
 [1.113.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.113.0
 [1.112.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.112.1
 [1.112.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.112.0
