@@ -554,6 +554,7 @@
         users: [{ id: "u_anna", name: "Anna" }, { id: "u_diego", name: "Diego" }, { id: "u_gast", name: "Gast" }], presets: window.__presets, notify: window.__notify, display: { names_with_device: window.__namesWithDevice !== false }, auto_backup: window.__autoBackup || { enabled: true, every: "weekly" },
         selftest: window.__systems.length ? selftestPayload() : null,
         healthchecks: window.__systems.length ? window.__healthchecks.map((i) => ({ ...i, log: window.__hcLogBrief(i) })) : [], healthcheck_max: 5,
+        plans: window.__planPayload(),
         // Letzte echte Änderung (offen <-> zu) vom Server; die meisten Sensoren haben (noch) keine
         last_changes: { "binary_sensor.haustuer": iso(5 * 86400e3), "binary_sensor.fenster_kueche": iso(2 * 3600e3) },
         notify_services: [...baseServices, ...window.__groups.own.map((g) => g.service), ...window.__groups.ha.map((g) => g.service)].sort(),
@@ -566,6 +567,7 @@
         dechimes: [["off_fall", 2], ["off_confirm", 1.5], ["off_bell", 2], ["off_soft", 1.5], ["off_double", 1]].map(([id, seconds]) => ({ id, seconds, url: `/alarmageddon_sounds/${id}.wav` })),
       }));
     }
+    if (msg.type === "alarmageddon/save_plans") return window.__savePlans(msg);
     if (msg.type === "alarmageddon/alarm_seen") {
       const sys = window.__systems.find((s) => s.entry_id === msg.entry_id);
       const seen = msg.seen !== false;
@@ -1270,6 +1272,7 @@
   window.__uploads = [];
   const reply = (status, body) => ({ ok: status < 400, status, json: async () => body });
   window.hass_fetchWithAuth = async (path, init) => {
+    if (path.startsWith("/api/alarmageddon/plan_images")) return window.__planFetch(path, init);
     if (path !== "/api/alarmageddon/sounds" || init?.method !== "POST") return reply(404, {});
     const name = String(init.body.get("name") || "").trim().replace(/\s+/g, " ");
     const file = init.body.get("file");
@@ -1287,6 +1290,109 @@
     window.__customSounds = [...window.__customSounds, sound];
     return reply(200, { sound });
   };
+  // ----- Plan der Übersicht (1.112.0): Stockwerke, Räume, Sensoren und Bilder wie der Server (plans.py), in klein -----
+  // ?plan=sample: Beispielplan (Keller, Erdgeschoss mit gezeichnetem Grundriss, Garage); sonst leer. Tests: window.__setPlans(floors) ändert den Plan
+  // "von einem anderen Gerät" (Revision steigt), window.__planUploadFail = { status, error } lässt den nächsten Upload scheitern.
+  const PL = { rev: 0, floors: [], images: {}, blobs: {} };
+  const PLAN_LIMITS = { floors: 12, rooms: 60, points: 64, marks: 400, name: 40, short: 4, image_bytes: 3 * 1024 * 1024, total_bytes: 12 * 1024 * 1024, side: 4096, width: 1000, height: 750 };
+  const planSvg = () => {
+    const k = 1.6; const L = (x1, y1, x2, y2, w = 5) => `<line x1="${x1 * k}" y1="${y1 * k}" x2="${x2 * k}" y2="${y2 * k}" stroke-width="${w}"/>`;
+    return `<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1100" viewBox="0 0 1600 1100"><rect width="1600" height="1100" fill="#fbfaf6"/>
+      <g stroke="#3a3f46" stroke-linecap="square" fill="none">${L(40, 40, 960, 40, 12)}${L(960, 40, 960, 648, 12)}${L(960, 648, 40, 648, 12)}${L(40, 648, 40, 40, 12)}
+      ${L(300, 40, 300, 648)}${L(300, 300, 560, 300)}${L(560, 40, 560, 300)}${L(560, 300, 740, 300)}${L(740, 300, 740, 460)}${L(740, 460, 960, 460)}${L(40, 360, 300, 360)}</g>
+      <g stroke="#9aa1a9" stroke-width="3" fill="none"><rect x="${600 * k}" y="${80 * k}" width="${200 * k}" height="${90 * k}" rx="12"/><rect x="${70 * k}" y="${400 * k}" width="${90 * k}" height="${150 * k}" rx="10"/><circle cx="${400 * k}" cy="${180 * k}" r="${44 * k}"/></g></svg>`;
+  };
+  const sampleFloors = () => [
+    { id: "fl_aaaaaaaa0001", name: "Keller", short: "KG", image: null, h: 750, marks: [{ e: "binary_sensor.wasser_keller", x: 300, y: 300 }],
+      rooms: [{ id: "rm_aaaaaaaa0011", name: "Heizraum", pts: [[100, 100], [500, 100], [500, 500], [100, 500]], sensors: ["binary_sensor.wasser_keller"] }] },
+    { id: "fl_aaaaaaaa0002", name: "Erdgeschoss", short: "EG", image: "plan_aaaaaaaa0001", h: 688,
+      marks: [{ e: "binary_sensor.haustuer", x: 45, y: 220 }, { e: "binary_sensor.bewegung_flur", x: 170, y: 150 }, { e: "binary_sensor.rauchmelder_flur", x: 250, y: 80 }, { e: "binary_sensor.fenster_kueche", x: 430, y: 40 },
+        { e: "binary_sensor.fenster_wohnzimmer", x: 960, y: 200 }, { e: "binary_sensor.terrassentuer", x: 960, y: 380 }, { e: "binary_sensor.bewegung_wohnzimmer", x: 780, y: 130 }, { e: "binary_sensor.fenster_bad", x: 170, y: 648 }],
+      rooms: [
+        { id: "rm_aaaaaaaa0021", name: "Flur", pts: [[40, 40], [300, 40], [300, 360], [40, 360]], sensors: ["binary_sensor.haustuer", "binary_sensor.bewegung_flur", "binary_sensor.rauchmelder_flur"] },
+        { id: "rm_aaaaaaaa0022", name: "Küche", pts: [[300, 40], [560, 40], [560, 300], [300, 300]], sensors: ["binary_sensor.fenster_kueche"] },
+        { id: "rm_aaaaaaaa0023", name: "Wohnzimmer", pts: [[560, 40], [960, 40], [960, 460], [740, 460], [740, 300], [560, 300]], sensors: ["binary_sensor.fenster_wohnzimmer", "binary_sensor.terrassentuer", "binary_sensor.bewegung_wohnzimmer"] },
+        { id: "rm_aaaaaaaa0024", name: "Bad", pts: [[40, 360], [300, 360], [300, 648], [40, 648]], sensors: ["binary_sensor.fenster_bad"] }] },
+    { id: "fl_aaaaaaaa0003", name: "Garage", short: "GA", image: null, h: 750, marks: [{ e: "binary_sensor.garagentor", x: 500, y: 90 }, { e: "binary_sensor.bewegung_garage", x: 500, y: 330 }],
+      rooms: [{ id: "rm_aaaaaaaa0031", name: "Garage", pts: [[150, 120], [850, 120], [850, 640], [150, 640]], sensors: ["binary_sensor.garagentor", "binary_sensor.bewegung_garage"] }] },
+  ];
+  if (params.get("plan") === "sample") {
+    const svg = planSvg();
+    PL.floors = sampleFloors();
+    PL.images.plan_aaaaaaaa0001 = { w: 1600, h: 1100, size: svg.length, ext: "svg" };
+    PL.blobs.plan_aaaaaaaa0001 = new Blob([svg], { type: "image/svg+xml" });
+    PL.rev = 3;
+    // Der Plan soll etwas zeigen: Bewegung im Flur, Küchenfenster offen (das Garagentor ist ohnehin offen)
+    set("binary_sensor.bewegung_flur", "on", { device_class: "motion" }, now - 20e3);
+    set("binary_sensor.fenster_kueche", "on", { device_class: "window" }, now - 4 * 60e3);
+  }
+  const pending = {};
+  const used = () => new Set(PL.floors.map((f) => f.image).filter(Boolean));
+  window.__planPayload = () => ({ rev: PL.rev, floors: JSON.parse(JSON.stringify(PL.floors)),
+    images: Object.fromEntries(Object.entries(PL.images).filter(([id]) => used().has(id)).map(([id, i]) => [id, { w: i.w, h: i.h, size: i.size, url: `/api/alarmageddon/plan_images/${id}` }])),
+    limits: { ...PLAN_LIMITS, used_bytes: [...used()].reduce((n, id) => n + (PL.images[id]?.size || 0), 0) } });
+  window.__setPlans = (floors) => { PL.floors = JSON.parse(JSON.stringify(floors)); PL.rev += 1; };
+  window.__planGet = () => JSON.parse(JSON.stringify(PL));
+  window.__planUploads = [];
+  window.__planFetch = async (path, init) => {
+    if (init?.method === "POST") {
+      const file = init.body.get("file");
+      window.__planUploads.push({ file: file?.name, size: file?.size, type: file?.type });
+      if (window.__planUploadFail) { const f = window.__planUploadFail; window.__planUploadFail = null; if (f.network) throw new TypeError("Load failed"); return reply(f.status, f.error ? { error: f.error } : {}); }
+      if (!file || file.size < 8) return reply(400, { error: "invalid_image" });
+      if (file.size > PLAN_LIMITS.image_bytes) return reply(413, { error: "too_big" });
+      let bmp;
+      try { bmp = await createImageBitmap(file); } catch { return reply(400, { error: "invalid_image" }); }
+      if (!/^image\/(png|jpeg|webp)$/.test(file.type)) return reply(400, { error: "invalid_image" });
+      if (Math.min(bmp.width, bmp.height) < 64) return reply(400, { error: "too_small" });
+      if (Object.keys(pending).length >= 12) return reply(400, { error: "too_many" });
+      const id = `plan_${(Object.keys(PL.images).length + Object.keys(pending).length + 16).toString(16).padStart(12, "0")}`;
+      pending[id] = { w: bmp.width, h: bmp.height, size: file.size, blob: file };
+      return reply(200, { image: { id, w: bmp.width, h: bmp.height, size: file.size, url: `/api/alarmageddon/plan_images/${id}` } });
+    }
+    const id = path.split("/").pop();
+    const blob = PL.blobs[id] || pending[id]?.blob;
+    if (!blob) return reply(404, {});
+    return { ok: true, status: 200, blob: async () => blob };
+  };
+  window.__savePlans = (msg) => {
+    if (msg.base_rev !== PL.rev) throw err("rev_conflict", "The plan was changed elsewhere");
+    const floors = msg.floors;
+    if (!Array.isArray(floors) || floors.length > PLAN_LIMITS.floors) throw err("limit_reached");
+    const names = new Set();
+    const marked = new Set();
+    for (const f of floors) {
+      if (!/^fl_[0-9a-f]{12}$/.test(f.id)) throw err("invalid_plan");
+      const n = String(f.name || "").trim();
+      if (!n || n.length > 40) throw err("name_invalid");
+      if (names.has(n.toLowerCase())) throw err("name_taken");
+      names.add(n.toLowerCase());
+      if (f.image && !PL.images[f.image] && !pending[f.image]) throw err("image_missing");
+      const info = f.image ? (PL.images[f.image] || pending[f.image]) : null;
+      const h = info ? Math.round((1000 * info.h) / info.w) : f.h;
+      if (!(h >= 100 && h <= 4000)) throw err("invalid_plan");
+      const rn = new Set();
+      for (const r of f.rooms) {
+        if (!/^rm_[0-9a-f]{12}$/.test(r.id) || r.pts.length < 3 || r.pts.length > PLAN_LIMITS.points) throw err("invalid_room");
+        if (r.pts.some(([x, y]) => !(x >= 0 && x <= 1000 && y >= 0 && y <= h))) throw err("invalid_room");
+        if (rn.has(r.name.toLowerCase())) throw err("name_taken");
+        rn.add(r.name.toLowerCase());
+        const area = Math.abs(r.pts.reduce((a, p, i) => a + p[0] * r.pts[(i + 1) % r.pts.length][1] - r.pts[(i + 1) % r.pts.length][0] * p[1], 0));
+        if (!area) throw err("invalid_room");
+      }
+      for (const m of f.marks) {
+        if (!/^binary_sensor\.[a-z0-9_]+$/.test(m.e) || marked.has(m.e)) throw err("invalid_plan");
+        if (!(m.x >= 0 && m.x <= 1000 && m.y >= 0 && m.y <= h)) throw err("invalid_plan");
+        marked.add(m.e);
+      }
+    }
+    PL.floors = floors.map((f) => ({ ...JSON.parse(JSON.stringify(f)), h: f.image ? Math.round((1000 * (PL.images[f.image] || pending[f.image]).h) / (PL.images[f.image] || pending[f.image]).w) : f.h }));
+    for (const f of PL.floors) if (f.image && pending[f.image]) { PL.images[f.image] = { w: pending[f.image].w, h: pending[f.image].h, size: pending[f.image].size }; PL.blobs[f.image] = pending[f.image].blob; delete pending[f.image]; }
+    PL.rev += 1;
+    window.__planSaves = (window.__planSaves || 0) + 1;
+    return { plans: window.__planPayload() };
+  };
+
   window.hass = makeHass();
   document.querySelector("home-assistant").hass = window.hass;
   document.getElementById("panel-frame").src = "/alarmageddon_panel/panel.html?v=sim";

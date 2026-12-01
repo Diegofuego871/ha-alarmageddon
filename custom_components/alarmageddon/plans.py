@@ -1,0 +1,637 @@
+"""
+Plan der Übersicht (1.112.0): Stockwerke mit Bild (Grundriss), darauf die Sensoren als Symbole und gezeichnete Räume, die sich nach dem Zustand der
+Sensoren einfärben. Ein Plan für alle Anlagen (ein Haus, mehrere Anlagen möglich), wie die eigenen Töne und die Empfängergruppen.
+
+Der Plan zeigt nur an: nie Auslösung, Quittieren oder Meldung hängen an ihm, und ein Fehler hier berührt die Alarmanlage nicht.
+
+Aufbau der Ablage: die Daten (Stockwerke, Symbole, Räume, Revision) in einer `Store`, die Bilder als Dateien im Verzeichnis `alarmageddon_plans` der
+Konfiguration. Koordinaten sind ganze Zahlen im Verhältnis zum Bild: die Breite ist immer `PLAN_WIDTH` Einheiten, die Höhe folgt dem Seitenverhältnis.
+
+Alles, was hochgeladen wird, ist Eingabe von aussen: Grösse, Pixelzahl und Anzahl sind begrenzt, das Format kommt aus den ersten Bytes (nie aus der
+Endung), und der Server dekodiert nie ein Bild: er liest nur den Kopf (mit begrenzten Schleifen). Der Browser wandelt Bilder vor dem Hochladen in
+PNG, JPEG oder WebP um; SVG und PDF nimmt der Server nie an.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import base64
+import binascii
+import logging
+from pathlib import Path
+import re
+import time
+from typing import Any
+import uuid
+
+from aiohttp import web
+from homeassistant.components.http import HomeAssistantView
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers.storage import Store
+
+from .const import (
+    DATA_PLANS,
+    MAX_PLAN_FLOORS,
+    MAX_PLAN_IMAGE_BYTES,
+    MAX_PLAN_MARKS,
+    MAX_PLAN_NAME,
+    MAX_PLAN_PENDING,
+    MAX_PLAN_PIXELS,
+    MAX_PLAN_POINTS,
+    MAX_PLAN_ROOM_SENSORS,
+    MAX_PLAN_ROOMS,
+    MAX_PLAN_SHORT,
+    MAX_PLAN_SIDE,
+    MAX_PLAN_TOTAL_BYTES,
+    MIN_PLAN_SIDE,
+    PLAN_DEFAULT_HEIGHT,
+    PLAN_FLOOR_ID_RE,
+    PLAN_IMAGE_GRACE,
+    PLAN_IMAGE_ID_RE,
+    PLAN_IMAGES_URL,
+    PLAN_MAX_HEIGHT,
+    PLAN_MIN_HEIGHT,
+    PLAN_ROOM_ID_RE,
+    PLAN_SENSOR_RE,
+    PLAN_WIDTH,
+    PLANS_STORE_KEY,
+)
+
+_LOGGER = logging.getLogger(__name__)
+IMAGE_ID = re.compile(PLAN_IMAGE_ID_RE)
+FLOOR_ID = re.compile(PLAN_FLOOR_ID_RE)
+ROOM_ID = re.compile(PLAN_ROOM_ID_RE)
+SENSOR = re.compile(PLAN_SENSOR_RE)
+EXTENSIONS = {"png": "image/png", "jpg": "image/jpeg", "webp": "image/webp"}
+# JPEG: Kennzeichen des Rahmens mit den Massen (alle Verfahren ausser der Tabelle DHT, dem Zähler und der Erweiterung)
+_JPEG_SOF = frozenset(range(0xC0, 0xD0)) - {0xC4, 0xC8, 0xCC}
+_JPEG_MAX_SEGMENTS = 256
+_PNG_END = b"\x00\x00\x00\x00IEND\xaeB`\x82"
+
+
+class PlanError(Exception):
+    """Fehler beim Prüfen oder Speichern; `code` ist der Schlüssel für das Panel, `path` die Stelle (zum Beispiel "floors[1].rooms[0].pts")."""
+
+    def __init__(self, code: str, path: str = "") -> None:
+        super().__init__(code)
+        self.code = code
+        self.path = path
+
+
+# ----- Bilder: Format und Masse aus dem Kopf -----
+
+
+def _le(raw: bytes, start: int, size: int) -> int:
+    return int.from_bytes(raw[start:start + size], "little")
+
+
+def _png_size(raw: bytes) -> tuple[int, int] | None:
+    if raw[:8] != b"\x89PNG\r\n\x1a\n" or raw[8:16] != b"\x00\x00\x00\rIHDR" or len(raw) < 33:
+        return None
+    if not raw.endswith(_PNG_END):
+        return None  # abgeschnitten: der Browser könnte das Bild nicht zeigen
+    return int.from_bytes(raw[16:20], "big"), int.from_bytes(raw[20:24], "big")
+
+
+def _jpeg_size(raw: bytes) -> tuple[int, int] | None:
+    if raw[:3] != b"\xff\xd8\xff" or not raw.rstrip(b"\x00").endswith(b"\xff\xd9"):
+        return None
+    pos, end = 2, len(raw)
+    for _ in range(_JPEG_MAX_SEGMENTS):
+        while pos < end and raw[pos] != 0xFF:
+            pos += 1
+        while pos < end and raw[pos] == 0xFF:
+            pos += 1
+        if pos >= end:
+            return None
+        marker = raw[pos]
+        pos += 1
+        if marker in (0x01, 0xD8) or 0xD0 <= marker <= 0xD7:
+            continue  # Marken ohne Länge
+        if marker in (0xD9, 0xDA) or pos + 2 > end:
+            return None  # Ende oder Bilddaten vor dem Rahmen mit den Massen
+        length = int.from_bytes(raw[pos:pos + 2], "big")
+        if length < 2:
+            return None
+        if marker in _JPEG_SOF:
+            if pos + 7 > end:
+                return None
+            return int.from_bytes(raw[pos + 5:pos + 7], "big"), int.from_bytes(raw[pos + 3:pos + 5], "big")
+        pos += length
+    return None
+
+
+def _webp_size(raw: bytes) -> tuple[int, int] | None:
+    if raw[:4] != b"RIFF" or raw[8:12] != b"WEBP" or len(raw) < 30:
+        return None
+    if abs(len(raw) - (_le(raw, 4, 4) + 8)) > 1:
+        return None  # abgeschnitten oder mit Anhang
+    kind = raw[12:16]
+    if kind == b"VP8 " and raw[23:26] == b"\x9d\x01\x2a":
+        return _le(raw, 26, 2) & 0x3FFF, _le(raw, 28, 2) & 0x3FFF
+    if kind == b"VP8L" and raw[20] == 0x2F:
+        bits = _le(raw, 21, 4)
+        return (bits & 0x3FFF) + 1, ((bits >> 14) & 0x3FFF) + 1
+    if kind == b"VP8X":
+        return _le(raw, 24, 3) + 1, _le(raw, 27, 3) + 1
+    return None
+
+
+def what_is_it(raw: bytes) -> str | None:
+    """Was eine Datei ist, die kein erlaubtes Bild ist, für eine verständliche Fehlermeldung: "is_document" (PDF), "is_svg" oder None."""
+    head = raw[:1024].lstrip()
+    if raw[:5] == b"%PDF-":
+        return "is_document"
+    if head[:5].lower() == b"<?xml" or head[:4].lower() == b"<svg" or b"<svg" in head.lower():
+        return "is_svg"
+    return None
+
+
+def sniff_image(raw: bytes) -> tuple[str, int, int]:
+    """
+    Format und Masse eines Bildes: ("png" | "jpg" | "webp", Breite, Höhe). Aus den ersten Bytes, nie aus der Endung. Wirft PlanError:
+    "invalid_image" (kein erlaubtes oder beschädigtes Bild), "is_document", "is_svg", "too_big", "too_small", "too_large_pixels".
+    """
+    if not raw or len(raw) > MAX_PLAN_IMAGE_BYTES:
+        raise PlanError("too_big")
+    kind = size = None
+    if raw[:8] == b"\x89PNG\r\n\x1a\n":
+        kind, size = "png", _png_size(raw)
+    elif raw[:3] == b"\xff\xd8\xff":
+        kind, size = "jpg", _jpeg_size(raw)
+    elif raw[:4] == b"RIFF" and raw[8:12] == b"WEBP":
+        kind, size = "webp", _webp_size(raw)
+    if kind is None or size is None:
+        raise PlanError(what_is_it(raw) or "invalid_image")
+    width, height = size
+    if min(width, height) < MIN_PLAN_SIDE:
+        raise PlanError("too_small")
+    if max(width, height) > MAX_PLAN_SIDE or width * height > MAX_PLAN_PIXELS:
+        raise PlanError("too_large_pixels")
+    return kind, width, height
+
+
+def mime_of(ext: str) -> str:
+    return EXTENSIONS[ext]
+
+
+# ----- Plan prüfen (streng: alles Unbekannte oder Ungültige lehnt ab) -----
+
+
+def _int(value: Any) -> bool:
+    return isinstance(value, int) and not isinstance(value, bool)
+
+
+def clean_name(value: Any, path: str, limit: int = MAX_PLAN_NAME) -> str:
+    text = " ".join(str(value or "").split()) if isinstance(value, str) else ""
+    if not text or len(text) > limit:
+        raise PlanError("name_invalid", path)
+    return text
+
+
+def _short_of(value: Any, name: str, path: str) -> str:
+    """Kurzname (höchstens 4 Zeichen); fehlt er, nimmt der Server die ersten Buchstaben des Namens."""
+    if value is None or value == "":
+        return name[:2].upper()
+    return clean_name(value, path, MAX_PLAN_SHORT)
+
+
+def _area(points: list[tuple[int, int]]) -> int:
+    """Doppelte Fläche (Gauss), nur um ein Vieleck ohne Fläche (alle Punkte auf einer Linie) zu erkennen."""
+    return abs(sum(points[i][0] * points[(i + 1) % len(points)][1] - points[(i + 1) % len(points)][0] * points[i][1] for i in range(len(points))))
+
+
+def _room(raw: Any, path: str, width: int, height: int, seen_rooms: set[str], names: set[str]) -> dict[str, Any]:
+    if not isinstance(raw, dict):
+        raise PlanError("invalid_plan", path)
+    room_id = raw.get("id")
+    if not isinstance(room_id, str) or not ROOM_ID.match(room_id) or room_id in seen_rooms:
+        raise PlanError("invalid_plan", f"{path}.id")
+    seen_rooms.add(room_id)
+    name = clean_name(raw.get("name"), f"{path}.name")
+    if name.casefold() in names:
+        raise PlanError("name_taken", f"{path}.name")
+    names.add(name.casefold())
+    pts_raw = raw.get("pts")
+    if not isinstance(pts_raw, list) or len(pts_raw) > MAX_PLAN_POINTS + 1:
+        raise PlanError("invalid_room", f"{path}.pts")
+    points: list[tuple[int, int]] = []
+    for point in pts_raw:
+        if not isinstance(point, (list, tuple)) or len(point) != 2 or not _int(point[0]) or not _int(point[1]):
+            raise PlanError("invalid_room", f"{path}.pts")
+        x, y = point
+        if not 0 <= x <= width or not 0 <= y <= height:
+            raise PlanError("invalid_room", f"{path}.pts")
+        if not points or points[-1] != (x, y):  # zwei gleiche Punkte hintereinander sind einer
+            points.append((x, y))
+    if len(points) > 1 and points[0] == points[-1]:
+        points.pop()
+    if not 3 <= len(points) <= MAX_PLAN_POINTS or _area(points) == 0:
+        raise PlanError("invalid_room", f"{path}.pts")
+    sensors_raw = raw.get("sensors", [])
+    if not isinstance(sensors_raw, list) or len(sensors_raw) > MAX_PLAN_ROOM_SENSORS:
+        raise PlanError("invalid_plan", f"{path}.sensors")
+    sensors: list[str] = []
+    for sensor in sensors_raw:
+        if not isinstance(sensor, str) or not SENSOR.match(sensor) or sensor in sensors:
+            raise PlanError("invalid_plan", f"{path}.sensors")
+        sensors.append(sensor)
+    return {"id": room_id, "name": name, "pts": [[x, y] for x, y in points], "sensors": sensors}
+
+
+def validate_floors(raw: Any, images: dict[str, dict[str, Any]]) -> list[dict[str, Any]]:
+    """
+    Stockwerke prüfen und in die gespeicherte Form bringen (Reihenfolge der Schlüssel fest, Höhe aus dem Bild). `images`: die bekannten Bilder mit
+    ihren Massen. Wirft PlanError mit Schlüssel und Stelle; es gibt keinen Teil-Erfolg.
+    """
+    if not isinstance(raw, list):
+        raise PlanError("invalid_plan", "floors")
+    if len(raw) > MAX_PLAN_FLOORS:
+        raise PlanError("limit_reached", "floors")
+    floors: list[dict[str, Any]] = []
+    seen_floors: set[str] = set()
+    floor_names: set[str] = set()
+    seen_rooms: set[str] = set()
+    seen_marks: set[str] = set()
+    for fi, item in enumerate(raw):
+        path = f"floors[{fi}]"
+        if not isinstance(item, dict):
+            raise PlanError("invalid_plan", path)
+        floor_id = item.get("id")
+        if not isinstance(floor_id, str) or not FLOOR_ID.match(floor_id) or floor_id in seen_floors:
+            raise PlanError("invalid_plan", f"{path}.id")
+        seen_floors.add(floor_id)
+        name = clean_name(item.get("name"), f"{path}.name")
+        if name.casefold() in floor_names:
+            raise PlanError("name_taken", f"{path}.name")
+        floor_names.add(name.casefold())
+        short = _short_of(item.get("short"), name, f"{path}.short")
+        image = item.get("image")
+        if image is not None:
+            if not isinstance(image, str) or not IMAGE_ID.match(image):
+                raise PlanError("invalid_plan", f"{path}.image")
+            if image not in images:
+                raise PlanError("image_missing", f"{path}.image")
+            height = round(PLAN_WIDTH * images[image]["h"] / images[image]["w"])
+        else:
+            height = item.get("h", PLAN_DEFAULT_HEIGHT)
+            if not _int(height) or not PLAN_MIN_HEIGHT <= height <= PLAN_MAX_HEIGHT:
+                raise PlanError("invalid_plan", f"{path}.h")
+        marks_raw = item.get("marks", [])
+        if not isinstance(marks_raw, list) or len(seen_marks) + len(marks_raw) > MAX_PLAN_MARKS:
+            raise PlanError("limit_reached", f"{path}.marks")
+        marks: list[dict[str, Any]] = []
+        for mi, mark in enumerate(marks_raw):
+            mpath = f"{path}.marks[{mi}]"
+            if not isinstance(mark, dict) or not isinstance(mark.get("e"), str) or not SENSOR.match(mark["e"]) or mark["e"] in seen_marks:
+                raise PlanError("invalid_plan", mpath)
+            x, y = mark.get("x"), mark.get("y")
+            if not _int(x) or not _int(y) or not 0 <= x <= PLAN_WIDTH or not 0 <= y <= height:
+                raise PlanError("invalid_plan", mpath)
+            seen_marks.add(mark["e"])
+            marks.append({"e": mark["e"], "x": x, "y": y})
+        rooms_raw = item.get("rooms", [])
+        if not isinstance(rooms_raw, list) or len(rooms_raw) > MAX_PLAN_ROOMS:
+            raise PlanError("limit_reached", f"{path}.rooms")
+        room_names: set[str] = set()
+        rooms = [_room(room, f"{path}.rooms[{ri}]", PLAN_WIDTH, height, seen_rooms, room_names) for ri, room in enumerate(rooms_raw)]
+        floors.append({"id": floor_id, "name": name, "short": short, "image": image, "h": height, "marks": marks, "rooms": rooms})
+    return floors
+
+
+def counts(floors: list[dict[str, Any]]) -> dict[str, int]:
+    """Nur Zahlen (Diagnose, Vorschau beim Wiederherstellen), nie Namen."""
+    return {"floors": len(floors), "marks": sum(len(f["marks"]) for f in floors), "rooms": sum(len(f["rooms"]) for f in floors)}
+
+
+# ----- Backup -----
+
+
+def _decode_images(items: Any) -> dict[str, tuple[bytes, str, int, int]]:
+    """Die Bilder eines Backups lesen und prüfen (Base64, Format, Masse): Kennung -> (Bytes, Endung, Breite, Höhe). Wirft PlanError."""
+    if not isinstance(items, list) or len(items) > MAX_PLAN_FLOORS:
+        raise PlanError("invalid_plan", "plans.images")
+    decoded: dict[str, tuple[bytes, str, int, int]] = {}
+    for item in items:
+        if not isinstance(item, dict) or not isinstance(item.get("id"), str) or not IMAGE_ID.match(item["id"]) or item["id"] in decoded or not isinstance(item.get("data"), str):
+            raise PlanError("invalid_plan", "plans.images")
+        if len(item["data"]) > MAX_PLAN_IMAGE_BYTES * 4 // 3 + 16:
+            raise PlanError("too_big", "plans.images")
+        try:
+            raw = base64.b64decode(item["data"], validate=True)
+        except (binascii.Error, ValueError) as err:
+            raise PlanError("invalid_image", "plans.images") from err
+        ext, width, height = sniff_image(raw)
+        decoded[item["id"]] = (raw, ext, width, height)
+    if sum(len(raw) for raw, *_ in decoded.values()) > MAX_PLAN_TOTAL_BYTES:
+        raise PlanError("no_space", "plans.images")
+    return decoded
+
+
+def valid_backup_plans(raw: Any) -> dict[str, Any] | None:
+    """
+    Der Plan eines Backups, ganz geprüft (Bilder gelesen, Stockwerke wie beim Speichern). Fehlt der Schlüssel (ältere Backups, oder es gab keinen Plan),
+    bleibt der vorhandene Plan, wie er ist (None). Ein beschädigter Plan lehnt das ganze Backup ab (PlanError), nie ein halber Plan.
+    """
+    if raw is None:
+        return None
+    if not isinstance(raw, dict):
+        raise PlanError("invalid_plan", "plans")
+    decoded = _decode_images(raw.get("images", []))
+    floors = validate_floors(raw.get("floors", []), {key: {"w": width, "h": height} for key, (_raw, _ext, width, height) in decoded.items()})
+    return {"floors": floors, "images": [{"id": item["id"], "data": item["data"]} for item in raw.get("images", [])]}
+
+
+# ----- Die Ablage -----
+
+
+class Plans:
+    """Der Plan: Daten in einer `Store`, Bilder im Verzeichnis `alarmageddon_plans` der Konfiguration."""
+
+    def __init__(self, hass: HomeAssistant) -> None:
+        self.hass = hass
+        self._store = Store(hass, 1, PLANS_STORE_KEY)
+        self.dir = Path(hass.config.path("alarmageddon_plans"))
+        self.rev = 0
+        self.floors: list[dict[str, Any]] = []
+        # Alle bekannten Bilder (auch noch nicht gespeicherte): Kennung -> {ext, w, h, size, created}
+        self.images: dict[str, dict[str, Any]] = {}
+        self._lock = asyncio.Lock()
+
+    # ----- Laden -----
+
+    async def async_load(self) -> None:
+        data = await self._store.async_load()
+        data = data if isinstance(data, dict) else {}
+        raw_images = data.get("images") if isinstance(data.get("images"), dict) else {}
+        valid = {
+            key: item for key, item in raw_images.items()
+            if isinstance(key, str) and IMAGE_ID.match(key) and isinstance(item, dict) and item.get("ext") in EXTENSIONS
+            and _int(item.get("w")) and _int(item.get("h")) and item["w"] > 0 and item["h"] > 0 and _int(item.get("size"))
+        }
+        # Ob die Dateien da sind und welche ohne Eintrag herumliegen, im Executor (nie im Event-Loop)
+        present, stray = await self.hass.async_add_executor_job(self._scan, valid)
+        self.images = {key: {"ext": item["ext"], "w": item["w"], "h": item["h"], "size": item["size"], "created": float(item.get("created") or 0)} for key, item in valid.items() if key in present}
+        self.rev = data["rev"] if _int(data.get("rev")) and data["rev"] >= 0 else 0
+        raw_floors = data.get("floors", [])
+        if isinstance(raw_floors, list):
+            # Ein Stockwerk, dessen Bilddatei fehlt, bleibt ohne Bild stehen (Raster), statt den ganzen Plan zu sperren
+            raw_floors = [
+                {**f, "image": None} if isinstance(f, dict) and isinstance(f.get("image"), str) and IMAGE_ID.match(f["image"]) and f["image"] not in self.images else f
+                for f in raw_floors
+            ]
+        try:
+            self.floors = validate_floors(raw_floors, self.images)
+        except PlanError as err:
+            # Eine beschädigte Ablage lässt den Plan leer: der Alarm läuft immer weiter
+            _LOGGER.warning("The stored floor plan is invalid (%s at %s) and is ignored", err.code, err.path or "-")
+            self.floors = []
+        if stray:
+            await self.hass.async_add_executor_job(self._delete_files, stray)
+        await self._gc_unused(set())
+
+    def _scan(self, valid: dict[str, Any]) -> tuple[set[str], list[Path]]:
+        present = {key for key, item in valid.items() if self._file(key, item["ext"]).exists()}
+        stray: list[Path] = []
+        if self.dir.is_dir():
+            now = time.time()
+            known = {self._file(key, item["ext"]).name for key, item in valid.items()}
+            for path in self.dir.iterdir():
+                # Dateien ohne Eintrag (ein Hochladen brach zwischen Datei und Ablage ab); frische bleiben, ihr Eintrag kann noch folgen
+                if path.is_file() and path.name not in known and now - path.stat().st_mtime > PLAN_IMAGE_GRACE:
+                    stray.append(path)
+        return present, stray
+
+    @staticmethod
+    def _delete_files(paths: list[Path]) -> None:
+        for path in paths:
+            path.unlink(missing_ok=True)
+
+    def _file(self, image_id: str, ext: str) -> Path:
+        if not IMAGE_ID.match(image_id) or ext not in EXTENSIONS:
+            raise PlanError("not_found")
+        return self.dir / f"{image_id}.{ext}"
+
+    async def _save(self) -> None:
+        await self._store.async_save({"rev": self.rev, "floors": self.floors, "images": self.images})
+
+    # ----- Abfragen -----
+
+    def referenced(self) -> set[str]:
+        return {f["image"] for f in self.floors if f["image"]}
+
+    def total_bytes(self) -> int:
+        return sum(int(item.get("size") or 0) for item in self.images.values())
+
+    def payload(self) -> dict[str, Any]:
+        """Für das Panel (in `data`): Stockwerke, Masse der Bilder und die Grenzen. Nie ein Dateiname oder Pfad."""
+        used = self.referenced()
+        return {
+            "rev": self.rev,
+            "floors": self.floors,
+            "images": {key: {"w": item["w"], "h": item["h"], "size": item["size"], "url": f"{PLAN_IMAGES_URL}/{key}"} for key, item in self.images.items() if key in used},
+            "limits": {
+                "floors": MAX_PLAN_FLOORS, "rooms": MAX_PLAN_ROOMS, "points": MAX_PLAN_POINTS, "marks": MAX_PLAN_MARKS, "name": MAX_PLAN_NAME, "short": MAX_PLAN_SHORT,
+                "image_bytes": MAX_PLAN_IMAGE_BYTES, "total_bytes": MAX_PLAN_TOTAL_BYTES, "side": MAX_PLAN_SIDE, "width": PLAN_WIDTH,
+                "height": PLAN_DEFAULT_HEIGHT, "used_bytes": sum(item["size"] for key, item in self.images.items() if key in used),
+            },
+        }
+
+    def read(self, image_id: str) -> tuple[bytes, str] | None:
+        """Die Bytes und den Typ eines Bildes (im Executor aufrufen); None, wenn es das Bild nicht gibt."""
+        item = self.images.get(image_id)
+        if item is None:
+            return None
+        try:
+            return self._file(image_id, item["ext"]).read_bytes(), EXTENSIONS[item["ext"]]
+        except (OSError, PlanError):
+            return None
+
+    # ----- Bilder -----
+
+    async def async_add_image(self, raw: bytes) -> dict[str, Any]:
+        """Ein hochgeladenes Bild annehmen: prüfen und ablegen. Es gehört zu keinem Stockwerk, bis ein gespeicherter Plan es nennt."""
+        async with self._lock:
+            ext, width, height = sniff_image(raw)
+            await self._gc_unused(self.referenced())
+            pending = [key for key in self.images if key not in self.referenced()]
+            if len(pending) >= MAX_PLAN_PENDING:
+                raise PlanError("too_many")
+            if self.total_bytes() + len(raw) > MAX_PLAN_TOTAL_BYTES:
+                raise PlanError("no_space")
+            key = f"plan_{uuid.uuid4().hex[:12]}"
+            await self.hass.async_add_executor_job(self._write, key, ext, raw)
+            self.images[key] = {"ext": ext, "w": width, "h": height, "size": len(raw), "created": time.time()}
+            await self._save()
+            return {"id": key, "w": width, "h": height, "size": len(raw), "url": f"{PLAN_IMAGES_URL}/{key}"}
+
+    def _write(self, key: str, ext: str, raw: bytes) -> None:
+        self.dir.mkdir(parents=True, exist_ok=True)
+        self._file(key, ext).write_bytes(raw)
+
+    async def _gc_unused(self, keep: set[str], forget: set[str] = frozenset()) -> None:
+        """
+        Bilder aufräumen: `forget` (vom gerade ersetzten Stand genannt, jetzt von keinem Stockwerk mehr) gehen sofort, sonst nur Bilder, die kein
+        Stockwerk nennt und die älter sind als `PLAN_IMAGE_GRACE` (ein offener Entwurf auf einem anderen Gerät hat sie vielleicht gerade hochgeladen).
+        Ein Bild, das der gespeicherte Stand nennt, bleibt immer.
+        """
+        keep = keep | self.referenced()
+        now = time.time()
+        gone = [key for key, item in self.images.items() if key not in keep and (key in forget or now - float(item.get("created") or 0) > PLAN_IMAGE_GRACE)]
+        if not gone:
+            return
+        paths = [self._file(key, self.images[key]["ext"]) for key in gone]
+        await self.hass.async_add_executor_job(self._delete_files, paths)
+        for key in gone:
+            del self.images[key]
+
+    # ----- Speichern -----
+
+    async def async_save(self, floors_raw: Any, base_rev: int) -> dict[str, Any]:
+        """Den ganzen Plan ersetzen (Entwurf des Panels). `base_rev`: die Revision, auf der der Entwurf beruht; ein anderes Gerät war schneller: "rev_conflict"."""
+        async with self._lock:
+            if base_rev != self.rev:
+                raise PlanError("rev_conflict")
+            floors = validate_floors(floors_raw, self.images)
+            if floors == self.floors:
+                return self.payload()
+            before = self.referenced()
+            self.floors = floors
+            self.rev += 1
+            await self._gc_unused(set(), before - self.referenced())
+            await self._save()
+            return self.payload()
+
+    # ----- Zurücksetzen -----
+
+    async def async_reset(self) -> None:
+        """Den Plan samt Bildern löschen ("Gemeinsame Daten zurücksetzen"). Die Revision zählt weiter, ein offener Entwurf auf einem anderen Gerät läuft in den Konflikt."""
+        async with self._lock:
+            paths = [self._file(key, item["ext"]) for key, item in self.images.items()]
+            await self.hass.async_add_executor_job(self._delete_files, paths)
+            self.images = {}
+            self.floors = []
+            self.rev += 1
+            await self._save()
+
+    # ----- Backup -----
+
+    async def async_export(self) -> dict[str, Any] | None:
+        """Der Plan mit den Bildern (Base64) für das Backup; None, wenn es keinen Plan gibt (dann steht kein Schlüssel im Backup)."""
+        if not self.floors:
+            return None
+
+        def read() -> list[dict[str, str]]:
+            out = []
+            for key in sorted(self.referenced()):
+                item = self.images.get(key)
+                if item is not None:
+                    out.append({"id": key, "mime": EXTENSIONS[item["ext"]], "data": base64.b64encode(self._file(key, item["ext"]).read_bytes()).decode()})
+            return out
+
+        return {"floors": self.floors, "images": await self.hass.async_add_executor_job(read)}
+
+    async def async_import(self, plan: dict[str, Any]) -> None:
+        """
+        Den Plan aus einem Backup zurückholen: er ersetzt den vorhandenen. Erst wird alles geprüft (jedes Bild gelesen, dann die Stockwerke), erst danach
+        wird etwas geschrieben: ein beschädigtes Backup ändert nichts. Wirft PlanError.
+        """
+        decoded = _decode_images(plan.get("images", []))
+        floors = validate_floors(plan.get("floors", []), {key: {"w": width, "h": height} for key, (_raw, _ext, width, height) in decoded.items()})
+        async with self._lock:
+            before = self.referenced()
+            await self.hass.async_add_executor_job(lambda: [self._write(key, ext, raw) for key, (raw, ext, _w, _h) in decoded.items()])
+            for key, (raw, ext, width, height) in decoded.items():
+                self.images[key] = {"ext": ext, "w": width, "h": height, "size": len(raw), "created": time.time()}
+            self.floors = floors
+            self.rev += 1
+            # Was der ersetzte Plan nannte und der neue nicht, geht sofort; Bilder anderer, noch offener Entwürfe bleiben ihre Frist
+            await self._gc_unused(set(), before - self.referenced())
+            await self._save()
+
+
+# ----- Adressen -----
+
+
+def _admin(request: web.Request) -> bool:
+    user = request.get("hass_user")
+    return user is not None and user.is_admin
+
+
+class PlanImageView(HomeAssistantView):
+    """Ein Bild des Plans: nur mit Anmeldung und nur für Administratoren (anders als die Töne: ein Grundriss ist vertraulich)."""
+
+    url = PLAN_IMAGES_URL + "/{image_id}"
+    name = "api:alarmageddon:plan_image"
+    requires_auth = True
+
+    async def get(self, request: web.Request, image_id: str) -> web.Response:
+        if not _admin(request):
+            return web.json_response({"error": "unauthorized"}, status=401)
+        hass: HomeAssistant = request.app["hass"]
+        registry: Plans | None = hass.data.get(DATA_PLANS)
+        if registry is None or not IMAGE_ID.match(image_id):
+            return web.Response(status=404)
+        found = await hass.async_add_executor_job(registry.read, image_id)
+        if found is None:
+            return web.Response(status=404)
+        body, mime = found
+        # Feste Art, kein Raten des Browsers, nie ausführbar (auch wenn jemand die Adresse direkt öffnet), nie zwischengespeichert
+        return web.Response(body=body, content_type=mime, headers={
+            "X-Content-Type-Options": "nosniff",
+            "Content-Security-Policy": "default-src 'none'; sandbox",
+            "Cache-Control": "private, no-store",
+        })
+
+
+class PlanUploadView(HomeAssistantView):
+    """Hochladen (Administratoren): Formular mit "file". Antwort: das neue Bild (Kennung, Masse) oder ein Fehlerschlüssel."""
+
+    url = PLAN_IMAGES_URL
+    name = "api:alarmageddon:plan_images"
+    requires_auth = True
+
+    async def post(self, request: web.Request) -> web.Response:
+        if not _admin(request):
+            return web.json_response({"error": "unauthorized"}, status=401)
+        hass: HomeAssistant = request.app["hass"]
+        registry: Plans | None = hass.data.get(DATA_PLANS)
+        if registry is None:
+            return web.json_response({"error": "unavailable"}, status=503)
+        if request.content_length and request.content_length > MAX_PLAN_IMAGE_BYTES + 64 * 1024:
+            return web.json_response({"error": "too_big"}, status=413)
+        raw = b""
+        try:
+            reader = await request.multipart()
+            while (part := await reader.next()) is not None:
+                if part.name == "file":
+                    chunks: list[bytes] = []
+                    size = 0
+                    while chunk := await part.read_chunk(64 * 1024):
+                        size += len(chunk)
+                        if size > MAX_PLAN_IMAGE_BYTES:
+                            return web.json_response({"error": "too_big"}, status=413)  # nie ganz gelesen
+                        chunks.append(chunk)
+                    raw = b"".join(chunks)
+        except (web.HTTPException, ValueError, AssertionError):
+            return web.json_response({"error": "invalid_image"}, status=400)
+        try:
+            image = await registry.async_add_image(raw)
+        except PlanError as err:
+            return web.json_response({"error": err.code}, status=400)
+        except Exception:  # noqa: BLE001 - das Panel bekommt immer eine lesbare Antwort, die Einzelheiten stehen im Protokoll
+            _LOGGER.exception("Saving an uploaded floor plan image failed")
+            return web.json_response({"error": "server"}, status=500)
+        return web.json_response({"image": image})
+
+
+async def async_setup(hass: HomeAssistant) -> Plans:
+    """Einmal je Home Assistant: Ablage laden und die Adressen anmelden."""
+    registry = hass.data.get(DATA_PLANS)
+    if registry is None:
+        registry = Plans(hass)
+        await registry.async_load()
+        hass.data[DATA_PLANS] = registry
+        hass.http.register_view(PlanUploadView())
+        hass.http.register_view(PlanImageView())
+    return registry

@@ -1,0 +1,704 @@
+"""
+Plan der Übersicht (1.112.0): Stockwerke mit Bild, Sensoren und Räumen, ein gemeinsamer Plan für alle Anlagen.
+
+Ein hochgeladenes Bild ist Eingabe von aussen: das Format kommt aus den ersten Bytes (nie aus der Endung), Grösse, Pixelzahl und Anzahl sind begrenzt, der
+Server dekodiert nie ein Bild, und nur Administratoren dürfen hochladen und abrufen (ein Grundriss verrät, wo Sensoren fehlen). Der Plan zeigt nur an:
+ein Fehler darin berührt die Alarmanlage nie.
+"""
+
+from __future__ import annotations
+
+import base64
+import copy
+import json
+from pathlib import Path
+import struct
+import time
+import zlib
+
+import aiohttp
+import pytest
+import voluptuous as vol
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers.storage import Store
+
+from custom_components.alarmageddon import backup, plans as pl
+from custom_components.alarmageddon.const import (
+    BACKUPS_STORE_KEY,
+    DATA_PLANS,
+    DOMAIN,
+    MAX_PLAN_FLOORS,
+    MAX_PLAN_IMAGE_BYTES,
+    MAX_PLAN_MARKS,
+    MAX_PLAN_PENDING,
+    MAX_PLAN_POINTS,
+    MAX_PLAN_ROOM_SENSORS,
+    MAX_PLAN_ROOMS,
+    PLAN_IMAGE_GRACE,
+    PLANS_STORE_KEY,
+)
+from custom_components.alarmageddon.diagnostics import async_get_config_entry_diagnostics
+
+from .conftest import setup_alarm
+
+
+# ----- Bilder, nur so weit gebaut, wie der Server sie liest (Kopf und Ende) -----
+
+
+def png(width: int = 1000, height: int = 700, pad: int = 0) -> bytes:
+    def chunk(kind: bytes, body: bytes) -> bytes:
+        return struct.pack(">I", len(body)) + kind + body + struct.pack(">I", zlib.crc32(kind + body))
+
+    return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0)) + chunk(b"IDAT", b"\x00" * pad) + chunk(b"IEND", b"")
+
+
+def jpeg(width: int = 1000, height: int = 700) -> bytes:
+    app0 = b"\xff\xe0\x00\x10JFIF\x00\x01\x01\x00\x00\x01\x00\x01\x00\x00"
+    sof = b"\xff\xc0\x00\x11\x08" + struct.pack(">HH", height, width) + b"\x03\x01\x22\x00\x02\x11\x01\x03\x11\x01"
+    return b"\xff\xd8" + app0 + sof + b"\xff\xda\x00\x08\x01\x01\x00\x00\x3f\x00\x00" + b"\xff\xd9"
+
+
+def webp_x(width: int = 1000, height: int = 700) -> bytes:
+    body = b"WEBP" + b"VP8X" + struct.pack("<I", 10) + b"\x00\x00\x00\x00" + (width - 1).to_bytes(3, "little") + (height - 1).to_bytes(3, "little")
+    return b"RIFF" + struct.pack("<I", len(body)) + body
+
+
+def webp_l(width: int = 1000, height: int = 700) -> bytes:
+    bits = (width - 1) | ((height - 1) << 14)
+    chunk = b"\x2f" + struct.pack("<I", bits) + b"\x00" * 12  # dahinter folgen im echten Bild die Daten
+    body = b"WEBP" + b"VP8L" + struct.pack("<I", len(chunk)) + chunk
+    return b"RIFF" + struct.pack("<I", len(body)) + body
+
+
+def webp_lossy(width: int = 1000, height: int = 700) -> bytes:
+    chunk = b"\x10\x02\x00" + b"\x9d\x01\x2a" + struct.pack("<HH", width, height) + b"\x00" * 4
+    body = b"WEBP" + b"VP8 " + struct.pack("<I", len(chunk)) + chunk
+    return b"RIFF" + struct.pack("<I", len(body)) + body
+
+
+@pytest.fixture(autouse=True)
+def _config_dir(hass: HomeAssistant, tmp_path: Path) -> None:
+    """Die Dateien liegen in einer eigenen Ablage dieses Tests, nie im Verzeichnis der Testkonfiguration."""
+    hass.config.config_dir = str(tmp_path)
+
+
+async def upload(client, data: bytes, filename: str = "plan.png", **extra):
+    form = aiohttp.FormData()
+    form.add_field("file", data, filename=filename, content_type="application/octet-stream")
+    return await client.post("/api/alarmageddon/plan_images", data=form, **extra)
+
+
+def floor(fid: str = "fl_000000000001", name: str = "Erdgeschoss", **kw) -> dict:
+    return {"id": fid, "name": name, "short": kw.pop("short", "EG"), "image": kw.pop("image", None), "h": kw.pop("h", 700), "marks": kw.pop("marks", []), "rooms": kw.pop("rooms", []), **kw}
+
+
+def room(rid: str = "rm_000000000001", name: str = "Wohnzimmer", pts=None, sensors=None) -> dict:
+    return {"id": rid, "name": name, "pts": pts or [[40, 40], [480, 40], [480, 300], [40, 300]], "sensors": sensors or []}
+
+
+SENSOR = "binary_sensor.fenster_kueche"
+
+
+# ----- Format: aus dem Inhalt, nie aus der Endung -----
+
+
+@pytest.mark.parametrize(
+    ("data", "expected"),
+    [
+        (png(1000, 700), ("png", 1000, 700)),
+        (png(64, 4096, pad=10), ("png", 64, 4096)),
+        (jpeg(1200, 800), ("jpg", 1200, 800)),
+        (webp_x(1000, 700), ("webp", 1000, 700)),
+        (webp_l(640, 480), ("webp", 640, 480)),
+        (webp_lossy(800, 600), ("webp", 800, 600)),
+    ],
+    ids=["PNG", "PNG schmal", "JPEG", "WebP VP8X", "WebP VP8L", "WebP VP8"],
+)
+def test_the_format_and_size_come_from_the_header(data: bytes, expected: tuple[str, int, int]) -> None:
+    assert pl.sniff_image(data) == expected
+
+
+@pytest.mark.parametrize(
+    ("data", "code"),
+    [
+        (b"", "too_big"),
+        (b"GIF89a" + b"\x00" * 40, "invalid_image"),
+        (b"%PDF-1.7\n" + b"x" * 40, "is_document"),
+        (b'<?xml version="1.0"?><svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"></svg>', "is_svg"),
+        (b"<svg xmlns='http://www.w3.org/2000/svg'><script>alert(1)</script></svg>", "is_svg"),
+        (b"<html><body>Hallo</body></html>", "invalid_image"),
+        (b"PK\x03\x04" + b"\x00" * 40, "invalid_image"),
+        (png()[:-12], "invalid_image"),  # abgeschnitten: ohne Ende
+        (png()[:20], "invalid_image"),
+        (jpeg()[:-2], "invalid_image"),  # ohne Ende
+        (b"\xff\xd8\xff\xe0\x00\x10JFIF" + b"\x00" * 30 + b"\xff\xd9", "invalid_image"),  # ohne Rahmen mit den Massen
+        (webp_x()[:-3], "invalid_image"),
+        (png(63, 700), "too_small"),
+        (png(700, 63), "too_small"),
+        (png(4097, 700), "too_large_pixels"),
+        (png(4096, 3000), "too_large_pixels"),  # über 12 Megapixel
+        (png(0, 0), "too_small"),
+        (b"\x89PNG\r\n\x1a\n" + b"\x00" * 100, "invalid_image"),
+    ],
+    ids=["leer", "GIF", "PDF", "SVG", "SVG mit Skript", "HTML", "ZIP", "PNG abgeschnitten", "PNG Kopf", "JPEG ohne Ende", "JPEG ohne Rahmen", "WebP abgeschnitten",
+         "zu schmal", "zu niedrig", "zu breit", "zu viele Pixel", "null", "PNG ohne IHDR"],
+)
+def test_a_file_that_is_not_a_usable_image_is_refused_with_a_key(data: bytes, code: str) -> None:
+    with pytest.raises(pl.PlanError) as err:
+        pl.sniff_image(data)
+    assert err.value.code == code
+
+
+def test_a_file_over_the_limit_is_refused_before_anything_is_read() -> None:
+    with pytest.raises(pl.PlanError) as err:
+        pl.sniff_image(png(pad=MAX_PLAN_IMAGE_BYTES))
+    assert err.value.code == "too_big"
+
+
+def test_a_jpeg_with_endless_segments_ends_within_the_loop_limit() -> None:
+    """Ein Kopf, der nie zum Rahmen mit den Massen kommt, hält den Server nicht auf: die Schleife ist begrenzt."""
+    segment = b"\xff\xe1\x00\x04ab"
+    start = time.monotonic()
+    with pytest.raises(pl.PlanError):
+        pl.sniff_image(b"\xff\xd8" + segment * 100_000 + b"\xff\xd9")
+    assert time.monotonic() - start < 1
+
+
+def test_a_jpeg_whose_frame_comes_after_too_many_segments_is_refused() -> None:
+    """Die Schleife über die Segmente ist begrenzt (`_JPEG_MAX_SEGMENTS`): ein Kopf mit hunderten Segmenten vor dem Rahmen ist kein Plan."""
+    sof = b"\xff\xc0\x00\x11\x08" + struct.pack(">HH", 700, 1000) + b"\x03\x01\x22\x00\x02\x11\x01\x03\x11\x01"
+    segment = b"\xff\xe1\x00\x04ab"
+    assert pl.sniff_image(b"\xff\xd8" + segment * 10 + sof + b"\xff\xd9") == ("jpg", 1000, 700)
+    with pytest.raises(pl.PlanError) as err:
+        pl.sniff_image(b"\xff\xd8" + segment * (pl._JPEG_MAX_SEGMENTS + 44) + sof + b"\xff\xd9")
+    assert err.value.code == "invalid_image"
+
+
+# ----- Plan prüfen -----
+
+
+def test_a_valid_plan_is_kept_as_it_is_and_the_height_follows_the_image() -> None:
+    images = {"plan_000000000001": {"w": 2000, "h": 1000}}
+    given = [floor(image="plan_000000000001", h=1, marks=[{"e": SENSOR, "x": 10, "y": 500}], rooms=[room(sensors=[SENSOR])])]
+    got = pl.validate_floors(given, images)
+    assert got[0]["h"] == 500 and got[0]["marks"] == [{"e": SENSOR, "x": 10, "y": 500}] and got[0]["rooms"][0]["sensors"] == [SENSOR]
+    assert pl.validate_floors(got, images) == got, "die gespeicherte Form ist stabil"
+
+
+def test_a_floor_without_image_keeps_its_height_and_gets_a_short_name() -> None:
+    got = pl.validate_floors([floor(short="", name="Keller", h=750)], {})
+    assert got[0]["h"] == 750 and got[0]["short"] == "KE" and got[0]["image"] is None
+
+
+def test_names_are_cleaned_and_must_be_unique_without_regard_to_case() -> None:
+    assert pl.validate_floors([floor(name="  Erdgeschoss   Nord ")], {})[0]["name"] == "Erdgeschoss Nord"
+    with pytest.raises(pl.PlanError) as err:
+        pl.validate_floors([floor(), floor("fl_000000000002", name="erdgeschoss")], {})
+    assert (err.value.code, err.value.path) == ("name_taken", "floors[1].name")
+    with pytest.raises(pl.PlanError) as err:
+        pl.validate_floors([floor(rooms=[room(), room("rm_000000000002", name="WOHNZIMMER")])], {})
+    assert (err.value.code, err.value.path) == ("name_taken", "floors[0].rooms[1].name")
+
+
+def test_the_same_room_name_on_two_floors_is_fine() -> None:
+    pl.validate_floors([floor(rooms=[room()]), floor("fl_000000000002", name="Obergeschoss", rooms=[room("rm_000000000002")])], {})
+
+
+@pytest.mark.parametrize(
+    ("change", "code", "path"),
+    [
+        (lambda f: f.update(id="x"), "invalid_plan", "floors[0].id"),
+        (lambda f: f.update(id="FL_000000000001"), "invalid_plan", "floors[0].id"),
+        (lambda f: f.update(id="fl_../../etc/pw"), "invalid_plan", "floors[0].id"),
+        (lambda f: f.update(name=""), "name_invalid", "floors[0].name"),
+        (lambda f: f.update(name="x" * 41), "name_invalid", "floors[0].name"),
+        (lambda f: f.update(name=5), "name_invalid", "floors[0].name"),
+        (lambda f: f.update(short="ABCDE"), "name_invalid", "floors[0].short"),
+        (lambda f: f.update(image="plan_000000000009"), "image_missing", "floors[0].image"),
+        (lambda f: f.update(image="../plan"), "invalid_plan", "floors[0].image"),
+        (lambda f: f.update(image=5), "invalid_plan", "floors[0].image"),
+        (lambda f: f.update(h=50), "invalid_plan", "floors[0].h"),
+        (lambda f: f.update(h=4001), "invalid_plan", "floors[0].h"),
+        (lambda f: f.update(h=700.5), "invalid_plan", "floors[0].h"),
+        (lambda f: f.update(h=True), "invalid_plan", "floors[0].h"),
+        (lambda f: f.update(marks="x"), "limit_reached", "floors[0].marks"),
+        (lambda f: f.update(marks=[{"e": "binary_sensor.a", "x": 1001, "y": 5}]), "invalid_plan", "floors[0].marks[0]"),
+        (lambda f: f.update(marks=[{"e": "binary_sensor.a", "x": -1, "y": 5}]), "invalid_plan", "floors[0].marks[0]"),
+        (lambda f: f.update(marks=[{"e": "binary_sensor.a", "x": 5, "y": 701}]), "invalid_plan", "floors[0].marks[0]"),
+        (lambda f: f.update(marks=[{"e": "binary_sensor.a", "x": 5.5, "y": 5}]), "invalid_plan", "floors[0].marks[0]"),
+        (lambda f: f.update(marks=[{"e": "binary_sensor.a", "x": "5", "y": 5}]), "invalid_plan", "floors[0].marks[0]"),
+        (lambda f: f.update(marks=[{"e": "sensor.temperatur", "x": 5, "y": 5}]), "invalid_plan", "floors[0].marks[0]"),
+        (lambda f: f.update(marks=[{"e": "binary_sensor.Gross", "x": 5, "y": 5}]), "invalid_plan", "floors[0].marks[0]"),
+        (lambda f: f.update(marks=[{"e": "binary_sensor.a", "x": 5, "y": 5}, {"e": "binary_sensor.a", "x": 6, "y": 6}]), "invalid_plan", "floors[0].marks[1]"),
+        (lambda f: f.update(rooms=[{**room(), "id": "x"}]), "invalid_plan", "floors[0].rooms[0].id"),
+        (lambda f: f.update(rooms=[{**room(), "name": ""}]), "name_invalid", "floors[0].rooms[0].name"),
+        (lambda f: f.update(rooms=[room(pts=[[0, 0], [10, 10]])]), "invalid_room", "floors[0].rooms[0].pts"),
+        (lambda f: f.update(rooms=[room(pts=[[0, 0], [10, 10], [20, 20]])]), "invalid_room", "floors[0].rooms[0].pts"),  # keine Fläche
+        (lambda f: f.update(rooms=[room(pts=[[0, 0], [10, 0], [10, 0], [0, 0]])]), "invalid_room", "floors[0].rooms[0].pts"),  # nur zwei verschiedene
+        (lambda f: f.update(rooms=[room(pts=[[0, 0], [1001, 0], [10, 10]])]), "invalid_room", "floors[0].rooms[0].pts"),
+        (lambda f: f.update(rooms=[room(pts=[[0, 0], [10, 0], [10, 701]])]), "invalid_room", "floors[0].rooms[0].pts"),
+        (lambda f: f.update(rooms=[room(pts=[[0, 0], [10, 0], [10, 10.5]])]), "invalid_room", "floors[0].rooms[0].pts"),
+        (lambda f: f.update(rooms=[room(pts=[[0, 0, 0], [10, 0], [10, 10]])]), "invalid_room", "floors[0].rooms[0].pts"),
+        (lambda f: f.update(rooms=[room(pts="x")]), "invalid_room", "floors[0].rooms[0].pts"),
+        (lambda f: f.update(rooms=[room(sensors=["sensor.x"])]), "invalid_plan", "floors[0].rooms[0].sensors"),
+        (lambda f: f.update(rooms=[room(sensors=[SENSOR, SENSOR])]), "invalid_plan", "floors[0].rooms[0].sensors"),
+        (lambda f: f.update(rooms=[room(sensors="x")]), "invalid_plan", "floors[0].rooms[0].sensors"),
+        (lambda f: f.update(rooms=[room(), room()]), "invalid_plan", "floors[0].rooms[1].id"),
+    ],
+)
+def test_every_wrong_field_of_a_plan_is_refused_with_key_and_place(change, code: str, path: str) -> None:
+    item = floor()
+    change(item)
+    with pytest.raises(pl.PlanError) as err:
+        pl.validate_floors([item], {})
+    assert (err.value.code, err.value.path) == (code, path)
+
+
+def test_the_shape_of_the_whole_plan_is_checked() -> None:
+    for bad in ("x", {"id": "fl_000000000001"}, None, [1], [[]]):
+        with pytest.raises(pl.PlanError):
+            pl.validate_floors(bad, {})
+    with pytest.raises(pl.PlanError) as err:
+        pl.validate_floors([floor(f"fl_{i:012d}", name=f"E{i}") for i in range(MAX_PLAN_FLOORS + 1)], {})
+    assert err.value.code == "limit_reached"
+    pl.validate_floors([floor(f"fl_{i:012d}", name=f"E{i}") for i in range(MAX_PLAN_FLOORS)], {})
+    with pytest.raises(pl.PlanError):
+        pl.validate_floors([floor(f"fl_{i:012d}", name=f"E{i}") for i in range(2)] + [floor("fl_000000000000", name="E0")], {})
+
+
+def test_the_numbers_of_rooms_points_and_marks_are_limited() -> None:
+    rooms = [room(f"rm_{i:012d}", name=f"R{i}") for i in range(MAX_PLAN_ROOMS)]
+    pl.validate_floors([floor(rooms=rooms)], {})
+    with pytest.raises(pl.PlanError) as err:
+        pl.validate_floors([floor(rooms=[*rooms, room("rm_999999999999", name="Zu viel")])], {})
+    assert err.value.code == "limit_reached"
+    ring = [[(i * 7) % 1000, (i * 13) % 700] for i in range(MAX_PLAN_POINTS)]
+    pl.validate_floors([floor(rooms=[room(pts=ring)])], {})
+    with pytest.raises(pl.PlanError) as err:
+        pl.validate_floors([floor(rooms=[room(pts=[*ring, [1, 2], [3, 4]])])], {})
+    assert err.value.code == "invalid_room"
+    marks = [{"e": f"binary_sensor.s{i}", "x": 1, "y": 1} for i in range(MAX_PLAN_MARKS)]
+    pl.validate_floors([floor(marks=marks)], {})
+    with pytest.raises(pl.PlanError) as err:
+        pl.validate_floors([floor(marks=[*marks, {"e": "binary_sensor.zu_viel", "x": 1, "y": 1}])], {})
+    assert err.value.code == "limit_reached"
+
+
+def test_the_sensors_of_a_room_are_limited() -> None:
+    many = [f"binary_sensor.s{i}" for i in range(MAX_PLAN_ROOM_SENSORS)]
+    pl.validate_floors([floor(rooms=[room(sensors=many)])], {})
+    with pytest.raises(pl.PlanError) as err:
+        pl.validate_floors([floor(rooms=[room(sensors=[*many, "binary_sensor.eins_zu_viel"])])], {})
+    assert (err.value.code, err.value.path) == ("invalid_plan", "floors[0].rooms[0].sensors")
+
+
+def test_a_sensor_stands_on_one_floor_only() -> None:
+    with pytest.raises(pl.PlanError) as err:
+        pl.validate_floors([floor(marks=[{"e": SENSOR, "x": 1, "y": 1}]), floor("fl_000000000002", name="OG", marks=[{"e": SENSOR, "x": 1, "y": 1}])], {})
+    assert (err.value.code, err.value.path) == ("invalid_plan", "floors[1].marks[0]")
+
+
+def test_a_room_that_closes_on_its_first_point_and_repeated_points_are_cleaned() -> None:
+    got = pl.validate_floors([floor(rooms=[room(pts=[[0, 0], [0, 0], [100, 0], [100, 100], [0, 100], [0, 0]])])], {})
+    assert got[0]["rooms"][0]["pts"] == [[0, 0], [100, 0], [100, 100], [0, 100]]
+
+
+def test_the_counts_name_nothing() -> None:
+    got = pl.validate_floors([floor(marks=[{"e": SENSOR, "x": 1, "y": 1}], rooms=[room()])], {})
+    assert pl.counts(got) == {"floors": 1, "marks": 1, "rooms": 1}
+
+
+# ----- Hochladen und Abrufen -----
+
+
+async def test_an_administrator_uploads_and_fetches_the_image_with_safe_headers(hass: HomeAssistant, hass_client) -> None:
+    await setup_alarm(hass)
+    client = await hass_client()
+    reply = await upload(client, png(1000, 700, pad=20), filename="grundriss.png")
+    assert reply.status == 200
+    image = (await reply.json())["image"]
+    assert image["id"].startswith("plan_") and (image["w"], image["h"]) == (1000, 700)
+    got = await client.get(image["url"])
+    assert got.status == 200 and await got.read() == png(1000, 700, pad=20)
+    assert got.headers["Content-Type"] == "image/png"
+    assert got.headers["X-Content-Type-Options"] == "nosniff"
+    assert got.headers["Content-Security-Policy"] == "default-src 'none'; sandbox"
+    assert "no-store" in got.headers["Cache-Control"]
+    assert (await client.get("/api/alarmageddon/plan_images/plan_ffffffffffff")).status == 404
+    assert (await client.get("/api/alarmageddon/plan_images/..%2Fx")).status in (400, 404)
+
+
+@pytest.mark.parametrize(
+    ("name", "data", "status", "code"),
+    [
+        ("plan.png", b"", 400, "too_big"),
+        ("plan.png", b'<svg xmlns="http://www.w3.org/2000/svg"/>', 400, "is_svg"),
+        ("plan.png", b"%PDF-1.4 " + b"x" * 100, 400, "is_document"),
+        ("plan.svg", png(), 200, None),  # die Endung zählt nie: das Bild ist ein PNG
+        ("plan.png", b"<html>\n<script>alert(1)</script></html>", 400, "invalid_image"),
+        ("plan.png", png(5000, 5000), 400, "too_large_pixels"),
+        ("plan.png", png(pad=MAX_PLAN_IMAGE_BYTES), 413, "too_big"),
+    ],
+    ids=["leer", "SVG", "PDF", "falsche Endung", "HTML als PNG", "zu gross in Pixeln", "zu gross in Bytes"],
+)
+async def test_bad_uploads_are_refused_with_a_key(hass: HomeAssistant, hass_client, name: str, data: bytes, status: int, code: str | None) -> None:
+    await setup_alarm(hass)
+    reply = await upload(await hass_client(), data, name)
+    assert reply.status == status
+    if code:
+        assert (await reply.json())["error"] == code
+
+
+async def test_only_administrators_may_upload_or_fetch(hass: HomeAssistant, hass_client, hass_client_no_auth, hass_read_only_access_token) -> None:
+    await setup_alarm(hass)
+    image = (await (await upload(await hass_client(), png())).json())["image"]
+    anonymous = await hass_client_no_auth()
+    reader = {"Authorization": f"Bearer {hass_read_only_access_token}"}
+    assert (await upload(anonymous, png())).status == 401
+    assert (await upload(anonymous, png(), headers=reader)).status == 401
+    assert (await anonymous.get(image["url"])).status == 401
+    assert (await anonymous.get(image["url"], headers=reader)).status == 401
+    registry = hass.data[DATA_PLANS]
+    assert len(registry.images) == 1, "kein Bild des Nutzers ohne Rechte ist abgelegt worden"
+
+
+async def test_the_number_of_waiting_images_is_limited(hass: HomeAssistant, hass_client) -> None:
+    await setup_alarm(hass)
+    client = await hass_client()
+    for i in range(MAX_PLAN_PENDING):
+        assert (await upload(client, png(pad=i))).status == 200
+    reply = await upload(client, png(pad=999))
+    assert reply.status == 400 and (await reply.json())["error"] == "too_many"
+
+
+async def test_the_total_size_of_all_images_is_limited(hass: HomeAssistant, hass_client, monkeypatch: pytest.MonkeyPatch) -> None:
+    await setup_alarm(hass)
+    client = await hass_client()
+    one = len(png(pad=1))
+    monkeypatch.setattr(pl, "MAX_PLAN_TOTAL_BYTES", one * 2 + 5)
+    assert (await upload(client, png(pad=1))).status == 200
+    assert (await upload(client, png(pad=2))).status == 200
+    reply = await upload(client, png(pad=3))
+    assert reply.status == 400 and (await reply.json())["error"] == "no_space"
+    assert len(hass.data[DATA_PLANS].images) == 2
+
+
+async def test_a_failure_while_saving_an_image_answers_with_a_readable_key(hass: HomeAssistant, hass_client, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture) -> None:
+    await setup_alarm(hass)
+
+    async def broken(self, raw):
+        raise RuntimeError("Platte voll")
+
+    monkeypatch.setattr(pl.Plans, "async_add_image", broken)
+    reply = await upload(await hass_client(), png())
+    assert reply.status == 500 and (await reply.json())["error"] == "server"
+    assert "Saving an uploaded floor plan image failed" in caplog.text
+
+
+# ----- Speichern über den WebSocket -----
+
+
+async def _save(client, floors, base_rev):
+    await client.send_json_auto_id({"type": f"{DOMAIN}/save_plans", "floors": floors, "base_rev": base_rev})
+    return await client.receive_json()
+
+
+async def test_saving_stores_the_plan_counts_the_revision_and_delivers_it_with_the_data(hass: HomeAssistant, hass_client, hass_ws_client) -> None:
+    await setup_alarm(hass)
+    client = await hass_client()
+    ws = await hass_ws_client(hass)
+    image = (await (await upload(client, png(2000, 1000))).json())["image"]
+    floors = [floor(image=image["id"], marks=[{"e": SENSOR, "x": 100, "y": 200}], rooms=[room(sensors=[SENSOR])])]
+    reply = await _save(ws, floors, 0)
+    assert reply["success"], reply
+    plans = reply["result"]["plans"]
+    assert plans["rev"] == 1 and plans["floors"][0]["h"] == 500 and plans["images"][image["id"]]["w"] == 2000
+    await ws.send_json_auto_id({"type": f"{DOMAIN}/data"})
+    data = (await ws.receive_json())["result"]
+    assert data["plans"]["floors"] == plans["floors"] and data["plans"]["limits"]["floors"] == MAX_PLAN_FLOORS
+    stored = await Store(hass, 1, PLANS_STORE_KEY).async_load()
+    assert stored["rev"] == 1 and stored["floors"][0]["name"] == "Erdgeschoss"
+    # Derselbe Plan nochmal: nichts ändert sich, die Revision bleibt
+    again = await _save(ws, plans["floors"], 1)
+    assert again["success"] and again["result"]["plans"]["rev"] == 1
+
+
+async def test_a_second_device_with_an_old_revision_gets_a_conflict_and_changes_nothing(hass: HomeAssistant, hass_ws_client) -> None:
+    await setup_alarm(hass)
+    ws = await hass_ws_client(hass)
+    assert (await _save(ws, [floor()], 0))["success"]
+    reply = await _save(ws, [floor(name="Überschrieben")], 0)
+    assert not reply["success"] and reply["error"]["code"] == "rev_conflict"
+    assert hass.data[DATA_PLANS].floors[0]["name"] == "Erdgeschoss"
+    assert (await _save(ws, [floor(name="Neu")], 1))["success"]
+
+
+@pytest.mark.parametrize(
+    ("floors", "code", "place"),
+    [
+        ([floor(image="plan_000000000009")], "image_missing", "floors[0].image"),
+        ([floor(name="")], "name_invalid", "floors[0].name"),
+        ([floor(rooms=[room(pts=[[0, 0], [1, 1]])])], "invalid_room", "floors[0].rooms[0].pts"),
+        ([floor(marks=[{"e": "light.kueche", "x": 1, "y": 1}])], "invalid_plan", "floors[0].marks[0]"),
+        ("kein Plan", "invalid_plan", None),
+    ],
+)
+async def test_an_invalid_plan_is_refused_as_a_whole_with_key_and_place(hass: HomeAssistant, hass_ws_client, floors, code: str, place: str | None) -> None:
+    await setup_alarm(hass)
+    ws = await hass_ws_client(hass)
+    assert (await _save(ws, [floor(name="Vorher")], 0))["success"]
+    reply = await _save(ws, floors, 1)
+    if place is None:
+        assert not reply["success"]  # schon das Schema des Befehls lehnt ab
+    else:
+        assert not reply["success"] and reply["error"]["code"] == code and reply["error"]["message"] == place
+    assert hass.data[DATA_PLANS].floors[0]["name"] == "Vorher" and hass.data[DATA_PLANS].rev == 1
+
+
+# ----- Aufräumen der Bilder -----
+
+
+async def test_an_image_that_no_floor_names_any_more_goes_but_one_that_is_named_never(hass: HomeAssistant, hass_client, hass_ws_client) -> None:
+    await setup_alarm(hass)
+    client, ws = await hass_client(), await hass_ws_client(hass)
+    registry = hass.data[DATA_PLANS]
+    one = (await (await upload(client, png(pad=1))).json())["image"]
+    two = (await (await upload(client, png(pad=2))).json())["image"]
+    assert (await _save(ws, [floor(image=one["id"]), floor("fl_000000000002", name="OG", image=two["id"])], 0))["success"]
+    assert (registry.dir / f"{one['id']}.png").exists() and (registry.dir / f"{two['id']}.png").exists()
+    # Das zweite Stockwerk fällt weg: sein Bild geht sofort, das genannte bleibt
+    assert (await _save(ws, [floor(image=one["id"])], 1))["success"]
+    assert (registry.dir / f"{one['id']}.png").exists() and not (registry.dir / f"{two['id']}.png").exists()
+    assert set(registry.images) == {one["id"]}
+    # Ein Speichern ohne Bild an diesem Stockwerk: auch dieses Bild geht
+    assert (await _save(ws, [floor()], 2))["success"]
+    assert registry.images == {} and not list(registry.dir.iterdir())
+
+
+async def test_a_waiting_image_stays_for_the_grace_period_and_goes_after_it(hass: HomeAssistant, hass_client, hass_ws_client) -> None:
+    await setup_alarm(hass)
+    client, ws = await hass_client(), await hass_ws_client(hass)
+    registry = hass.data[DATA_PLANS]
+    waiting = (await (await upload(client, png(pad=3))).json())["image"]
+    assert (await _save(ws, [floor()], 0))["success"]
+    assert waiting["id"] in registry.images, "ein Entwurf auf einem anderen Gerät hat es vielleicht gerade hochgeladen"
+    registry.images[waiting["id"]]["created"] = time.time() - PLAN_IMAGE_GRACE - 5
+    assert (await _save(ws, [floor(name="Neu")], 1))["success"]
+    assert waiting["id"] not in registry.images and not (registry.dir / f"{waiting['id']}.png").exists()
+
+
+async def test_an_image_that_a_floor_names_stays_however_old_it_is(hass: HomeAssistant, hass_client, hass_ws_client) -> None:
+    """Die Frist gilt nur für Bilder ohne Stockwerk: ein gespeichertes Bild geht nie, auch nicht nach Tagen und nicht beim Laden nach einem Neustart."""
+    await setup_alarm(hass)
+    client, ws = await hass_client(), await hass_ws_client(hass)
+    registry = hass.data[DATA_PLANS]
+    image = (await (await upload(client, png(pad=7))).json())["image"]
+    assert (await _save(ws, [floor(image=image["id"])], 0))["success"]
+    registry.images[image["id"]]["created"] = time.time() - 10 * PLAN_IMAGE_GRACE
+    assert (await _save(ws, [floor(image=image["id"], name="Umbenannt")], 1))["success"]
+    assert (registry.dir / f"{image['id']}.png").exists() and image["id"] in registry.images
+    await registry.async_load()
+    assert (registry.dir / f"{image['id']}.png").exists() and registry.floors[0]["image"] == image["id"]
+
+
+async def test_loading_forgets_entries_whose_file_is_gone_and_removes_old_strays(hass: HomeAssistant, hass_client, hass_ws_client) -> None:
+    await setup_alarm(hass)
+    client, ws = await hass_client(), await hass_ws_client(hass)
+    registry = hass.data[DATA_PLANS]
+    image = (await (await upload(client, png())).json())["image"]
+    assert (await _save(ws, [floor(image=image["id"], marks=[{"e": SENSOR, "x": 5, "y": 5}])], 0))["success"]
+    stray_old, stray_new = registry.dir / "plan_aaaaaaaaaaaa.png", registry.dir / "plan_bbbbbbbbbbbb.png"
+    stray_old.write_bytes(b"x")
+    stray_new.write_bytes(b"x")
+    import os
+
+    old = time.time() - PLAN_IMAGE_GRACE - 60
+    os.utime(stray_old, (old, old))
+    (registry.dir / f"{image['id']}.png").unlink()
+    await registry.async_load()
+    assert registry.images == {} and not stray_old.exists() and stray_new.exists()
+    assert registry.floors[0]["image"] is None and registry.floors[0]["marks"], "das Stockwerk bleibt, ohne Bild (Raster), mit seinen Symbolen"
+
+
+async def test_a_damaged_store_leaves_the_plan_empty_and_the_alarm_runs(hass: HomeAssistant, hass_storage, caplog: pytest.LogCaptureFixture) -> None:
+    hass_storage[PLANS_STORE_KEY] = {"version": 1, "key": PLANS_STORE_KEY, "data": {"rev": 4, "floors": [{"id": "kaputt"}], "images": "x"}}
+    entry = await setup_alarm(hass)
+    registry = hass.data[DATA_PLANS]
+    assert registry.floors == [] and registry.rev == 4 and entry.state.name == "LOADED"
+    assert "stored floor plan is invalid" in caplog.text
+
+
+async def test_the_alarm_system_loads_even_when_the_plan_cannot(hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture) -> None:
+    async def boom(hass):
+        raise RuntimeError("kaputt")
+
+    monkeypatch.setattr(pl, "async_setup", boom)
+    entry = await setup_alarm(hass)
+    assert entry.state.name == "LOADED" and "floor plan could not be loaded" in caplog.text
+
+
+# ----- Backup -----
+
+
+async def _with_plan(hass: HomeAssistant, hass_client, hass_ws_client):
+    client, ws = await hass_client(), await hass_ws_client(hass)
+    image = (await (await upload(client, png(2000, 1000, pad=50))).json())["image"]
+    floors = [floor(image=image["id"], marks=[{"e": SENSOR, "x": 100, "y": 200}], rooms=[room(sensors=[SENSOR])]), floor("fl_000000000002", name="Obergeschoss", short="OG")]
+    assert (await _save(ws, floors, 0))["success"]
+    return client, ws, image
+
+
+async def test_a_backup_carries_the_plan_with_its_images_and_restores_it(hass: HomeAssistant, hass_client, hass_ws_client) -> None:
+    entry = await setup_alarm(hass)
+    client, ws, image = await _with_plan(hass, hass_client, hass_ws_client)
+    registry = hass.data[DATA_PLANS]
+    data = await backup.async_export(hass, "1.112.0")
+    exported = data["settings"]["plans"]
+    assert [f["name"] for f in exported["floors"]] == ["Erdgeschoss", "Obergeschoss"]
+    assert [i["id"] for i in exported["images"]] == [image["id"]] and base64.b64decode(exported["images"][0]["data"]) == png(2000, 1000, pad=50)
+    checked = backup.validate(json.loads(json.dumps(data)), hass)
+    assert backup.plan(hass, checked)["plans"] == {"floors": 2, "marks": 1, "rooms": 1}
+    assert backup.plan(hass, checked)["settings"] is True
+    # Plan ändern, dann zurückholen: das Backup ersetzt den Plan
+    assert (await _save(ws, [floor("fl_000000000009", name="Anderes")], registry.rev))["success"]
+    await backup.async_restore(hass, checked)
+    assert [f["name"] for f in registry.floors] == ["Erdgeschoss", "Obergeschoss"]
+    assert (registry.dir / f"{image['id']}.png").read_bytes() == png(2000, 1000, pad=50)
+    assert (await client.get(image["url"])).status == 200 and entry.title == "Haus"
+
+
+async def test_a_backup_without_a_plan_has_no_key_and_leaves_a_plan_as_it_is(hass: HomeAssistant, hass_ws_client) -> None:
+    await setup_alarm(hass)
+    data = await backup.async_export(hass, "1.112.0")
+    assert "plans" not in data["settings"]
+    ws = await hass_ws_client(hass)
+    assert (await _save(ws, [floor()], 0))["success"]
+    checked = backup.validate(data, hass)
+    assert checked["plans"] is None and backup.plan(hass, checked)["plans"] is None
+    await backup.async_restore(hass, checked)
+    assert hass.data[DATA_PLANS].floors[0]["name"] == "Erdgeschoss"
+
+
+async def test_restoring_without_the_settings_switch_leaves_the_plan_alone(hass: HomeAssistant, hass_client, hass_ws_client) -> None:
+    await setup_alarm(hass)
+    _client, ws, _image = await _with_plan(hass, hass_client, hass_ws_client)
+    registry = hass.data[DATA_PLANS]
+    checked = backup.validate(json.loads(json.dumps(await backup.async_export(hass, "1.112.0"))), hass)
+    assert (await _save(ws, [floor("fl_000000000009", name="Anderes")], registry.rev))["success"]
+    await backup.async_restore(hass, checked, restore_settings=False)
+    assert [f["name"] for f in registry.floors] == ["Anderes"]
+
+
+@pytest.mark.parametrize(
+    "damage",
+    [
+        lambda p: p["images"][0].update(data="***"),
+        lambda p: p["images"][0].update(data=base64.b64encode(b"<svg xmlns='http://www.w3.org/2000/svg'/>").decode()),
+        lambda p: p["images"][0].update(data=base64.b64encode(png(3, 3)).decode()),
+        lambda p: p["images"][0].update(id="../x"),
+        lambda p: p["images"].append(dict(p["images"][0])),  # doppelte Kennung
+        lambda p: p["floors"][0].update(image="plan_000000000009"),
+        lambda p: p["floors"][0].update(name=""),
+        lambda p: p.update(images="x"),
+        lambda p: p["floors"][1].update(id=p["floors"][0]["id"]),
+    ],
+    ids=["Base64", "SVG", "zu klein", "Pfad", "doppelt", "Bild fehlt", "Name", "Form", "Kennung doppelt"],
+)
+async def test_a_damaged_plan_in_a_backup_refuses_the_whole_backup(hass: HomeAssistant, hass_client, hass_ws_client, damage) -> None:
+    await setup_alarm(hass)
+    await _with_plan(hass, hass_client, hass_ws_client)
+    data = json.loads(json.dumps(await backup.async_export(hass, "1.112.0")))
+    damage(data["settings"]["plans"])
+    with pytest.raises(vol.Invalid) as err:
+        backup.validate(data, hass)
+    assert str(err.value) == "invalid_backup"
+
+
+async def test_a_plan_with_an_unreadable_image_changes_nothing_when_restored(hass: HomeAssistant, hass_client, hass_ws_client) -> None:
+    await setup_alarm(hass)
+    _client, ws, _image = await _with_plan(hass, hass_client, hass_ws_client)
+    registry = hass.data[DATA_PLANS]
+    with pytest.raises(pl.PlanError):
+        await registry.async_import({"floors": [floor(image="plan_000000000001")], "images": [{"id": "plan_000000000001", "data": base64.b64encode(b"nur Text").decode()}]})
+    assert [f["name"] for f in registry.floors] == ["Erdgeschoss", "Obergeschoss"] and registry.rev == 1
+
+
+async def test_the_backups_in_the_integration_keep_each_plan_image_once(hass: HomeAssistant, hass_client, hass_ws_client) -> None:
+    await setup_alarm(hass)
+    _client, _ws, image = await _with_plan(hass, hass_client, hass_ws_client)
+    first = await backup.async_create_backup(hass, "1.112.0", "eins")
+    second = await backup.async_create_backup(hass, "1.112.0", "zwei")
+    stored = await Store(hass, 1, BACKUPS_STORE_KEY).async_load()
+    assert len(stored["blobs"]) == 1 and all("data" not in i for b in stored["backups"] for i in b["data"]["settings"]["plans"]["images"])
+    got = await backup.async_get_backup(hass, first["id"])
+    assert [i["id"] for i in got["settings"]["plans"]["images"]] == [image["id"]] and got["settings"]["plans"]["images"][0]["data"]
+    await backup.async_delete_backup(hass, first["id"])
+    assert len((await Store(hass, 1, BACKUPS_STORE_KEY).async_load())["blobs"]) == 1
+    await backup.async_delete_backup(hass, second["id"])
+    assert (await Store(hass, 1, BACKUPS_STORE_KEY).async_load())["blobs"] == {}
+    restored = backup.validate(json.loads(json.dumps(got)), hass)
+    assert restored["plans"]["floors"][0]["image"] == image["id"]
+
+
+async def test_sounds_and_plan_images_share_the_blob_store_without_mixing(hass: HomeAssistant, hass_client, hass_ws_client) -> None:
+    from .test_custom_sounds import make_wav, upload as upload_sound
+
+    await setup_alarm(hass)
+    client, _ws, _image = await _with_plan(hass, hass_client, hass_ws_client)
+    sound = (await (await upload_sound(client, "Haus", make_wav(1.0))).json())["sound"]
+    item = await backup.async_create_backup(hass, "1.112.0", "beides")
+    stored = await Store(hass, 1, BACKUPS_STORE_KEY).async_load()
+    assert len(stored["blobs"]) == 2
+    got = await backup.async_get_backup(hass, item["id"])
+    assert got["settings"]["custom_sounds"][0]["id"] == sound["id"] and got["settings"]["custom_sounds"][0]["wav"][:6] == base64.b64encode(make_wav(1.0)).decode()[:6]
+    assert got["settings"]["plans"]["images"][0]["data"][:6] == base64.b64encode(png(2000, 1000, pad=50)).decode()[:6]
+
+
+# ----- Zurücksetzen, Löschen, Diagnose -----
+
+
+async def test_resetting_the_shared_data_deletes_the_plan_with_its_images(hass: HomeAssistant, hass_client, hass_ws_client) -> None:
+    entry = await setup_alarm(hass)
+    _client, ws, _image = await _with_plan(hass, hass_client, hass_ws_client)
+    registry = hass.data[DATA_PLANS]
+    rev = registry.rev
+    await ws.send_json_auto_id({"type": f"{DOMAIN}/reset_system", "entry_id": entry.entry_id, "clear_shared": True})
+    assert (await ws.receive_json())["success"]
+    assert registry.floors == [] and registry.images == {} and not list(registry.dir.iterdir())
+    assert registry.rev > rev, "ein offener Entwurf auf einem anderen Gerät läuft in den Konflikt"
+    stored = await Store(hass, 1, PLANS_STORE_KEY).async_load()
+    assert stored["floors"] == [] and stored["images"] == {}
+
+
+async def test_resetting_without_the_shared_data_keeps_the_plan(hass: HomeAssistant, hass_client, hass_ws_client) -> None:
+    entry = await setup_alarm(hass)
+    _client, ws, _image = await _with_plan(hass, hass_client, hass_ws_client)
+    await ws.send_json_auto_id({"type": f"{DOMAIN}/reset_system", "entry_id": entry.entry_id})
+    assert (await ws.receive_json())["success"]
+    assert len(hass.data[DATA_PLANS].floors) == 2
+
+
+async def test_removing_the_last_system_keeps_the_plan_like_the_custom_sounds(hass: HomeAssistant, hass_client, hass_ws_client) -> None:
+    entry = await setup_alarm(hass)
+    _client, _ws, image = await _with_plan(hass, hass_client, hass_ws_client)
+    registry = hass.data[DATA_PLANS]
+    assert await hass.config_entries.async_remove(entry.entry_id)
+    await hass.async_block_till_done()
+    assert len(registry.floors) == 2 and (registry.dir / f"{image['id']}.png").exists()
+
+
+async def test_the_diagnostics_hold_only_numbers_of_the_plan(hass: HomeAssistant, hass_client, hass_ws_client) -> None:
+    entry = await setup_alarm(hass)
+    await _with_plan(hass, hass_client, hass_ws_client)
+    result = await async_get_config_entry_diagnostics(hass, hass.config_entries.async_get_entry(entry.entry_id))
+    assert result["plans"] == {"floors": 2, "marks": 1, "rooms": 1}
+    text = json.dumps(result, default=str)
+    for secret in ("Erdgeschoss", "Obergeschoss", "Wohnzimmer", "plan_", "iVBOR", "alarmageddon_plans"):
+        assert secret not in text
+    assert SENSOR not in json.dumps(result["plans"]), "der Sensor steht legitim in den Zonen, nie im Plan der Diagnose"
+
+
+def test_the_stored_form_of_a_floor_does_not_depend_on_the_order_of_the_keys() -> None:
+    mixed = {"rooms": [], "marks": [], "h": 700, "image": None, "short": "EG", "name": "Erdgeschoss", "id": "fl_000000000001"}
+    assert list(pl.validate_floors([mixed], {})[0]) == ["id", "name", "short", "image", "h", "marks", "rooms"]
+    assert pl.validate_floors([copy.deepcopy(mixed)], {}) == pl.validate_floors([mixed], {})

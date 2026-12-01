@@ -33,6 +33,7 @@
 - **No automations, no YAML.** Zones per mode, entry and exit delay, siren and alarm sound, routines by time or by device, a code per person: all built in and set up graphically.
 - **Push notifications by themselves.** Alarm, armed, disarmed, sensor unreachable, battery low (only when it stays low over several checks, never on a single outlier): you only choose the recipients. The alarm notification brings its buttons along ("Acknowledge", "Disarm"), critical if you like.
 - **Sensors under observation.** Battery with a forecast, signal, last change and the history of every sensor over 30 days. If a sensor drops out while armed, you are told.
+- **See where it happens.** A floor plan for every floor of your house with the sensors on it: a room turns orange when something in it is open or moving, red on an alarm. Upload the plan, place the sensors, draw the rooms and fine-tune them with an on-screen arrow pad, on the computer and on the phone.
 - **More than burglary.** Monitoring rules for the fridge, the cellar or the air report when a value leaves its limits, separate from the alarm and never with the siren.
 - **Watches itself.** A self-test checks regularly (every few hours by default, as often as every 5 minutes if you like) whether everything the alarm systems use is still there and reachable. A HealthCheck service outside (Healthchecks.io, Cronitor, Better Stack …) gets a regular life sign and alerts you when Home Assistant falls silent; Alarmageddon logs every life sign and tells you when a service stops answering.
 - **Traceable.** Every alarm is recorded with a timeline: which sensor, which steps, which notifications, who acknowledged.
@@ -84,6 +85,12 @@ A tap on a sensor shows what it did: a chart for each kind of sensor over 3 hour
 
 <p align="center"><img src="https://raw.githubusercontent.com/Diegofuego871/ha-alarmageddon/main/docs/img/sensor-en.png" alt="Sensor view of a door: history over 7 days with key figures and the list of events" width="100%"></p>
 
+### Floor plan
+
+A third layout of the overview next to "List" and "Cards": your plan for every floor, the sensors as symbols and the rooms you drew. A room is orange while something in it is open or moving, red during an alarm or with smoke, water or gas, grey while a sensor in it is unreachable. A tap on a symbol opens the sensor view. "Edit" opens the editor: add floors, upload the plan image (PNG, JPEG or WebP; your browser converts other formats), tap to place the sensors, draw rooms as a rectangle or polygon and fine-tune every point with the arrow pad. The plan only displays: it never triggers, acknowledges or changes anything, and it is part of the backup.
+
+<p align="center"><img src="https://raw.githubusercontent.com/Diegofuego871/ha-alarmageddon/main/docs/img/plan-en.png" alt="The overview as a floor plan: the ground floor with two orange rooms, the floor strip with counters and the card Active now" width="100%"></p>
+
 ### Monitoring
 
 Next to the alarm, off by default: rules for what has nothing to do with burglars. A fridge that gets too warm, a damp cellar, bad air. They report "Outside the limits" and "Back to normal" and never trigger the siren.
@@ -121,7 +128,7 @@ An alarm system has to work when something else does not. This is built in and c
 - **Saving while armed:** every save reloads the alarm system; a sensor that opens or drops out in that moment is evaluated afterwards, never lost.
 - **Self-test:** checks regularly whether everything the alarm uses is there and reachable, and records what failed; it only reads and never holds up an alarm.
 - **HealthCheck:** life signs to a service outside report a silent Home Assistant. The ping URL appears in full only in the panel and in backups, never in the log or a notification; a life sign waits at most 10 seconds.
-- **Tested:** more than 1,700 automated tests against a real Home Assistant (in two versions), about 9,500 checks of the interface, and a mutation check that removes each of 491 safeguards and requires a test to fail.
+- **Tested:** more than 2,100 automated tests against a real Home Assistant (in two versions), about 11,500 checks of the interface, and a mutation check that removes each of 626 safeguards and requires a test to fail.
 
 ### Limits
 

@@ -88,9 +88,42 @@ const toElement = (frame, selector, index = 0, gap = 12) => frame.evaluate(([sel
     r.host._content.scrollTop += el.getBoundingClientRect().top - (bottom + space);
   }
 }, [selector, index, gap]);
+// Die Übersicht so rollen, dass die klebende Leiste (Suche, Filter, Schalter) oben steht und der Plan gleich darunter beginnt
+const toTools = (frame) => frame.evaluate(() => {
+  const r = document.querySelector("alarmageddon-panel").shadowRoot;
+  for (let pass = 0; pass < 3; pass++) r.host._content.scrollTop += r.querySelector(".ag-ov-tools").getBoundingClientRect().top;
+});
 const click = (sel) => ({ frame }) => frame.evaluate((s) => document.querySelector("alarmageddon-panel").shadowRoot.querySelector(s)?.click(), sel);
 for (const lang of ["en", "de"]) {
   await shot(lang, "overview");
+  // Plan (1.112.0): Ansicht mit gefärbten Räumen, Bearbeiten mit gewähltem Raum und Steuerkreuz, Ansicht auf dem Handy. Die Namen des Beispielplans sind
+  // deutsch; im englischen Bild stehen englische (der Nachbau ändert den Plan wie ein anderes Gerät: `__setPlans`).
+  const planNames = (l) => async ({ page, frame }) => {
+    // Nur Sensoren, die der Nachbau kennt (sonst stünde auf dem Plan ein Symbol "nicht mehr in einer Anlage"); englische Namen im englischen Bild
+    const known = await frame.evaluate(() => [...document.querySelector("alarmageddon-panel").list.members().keys()]);
+    const names = { fl_aaaaaaaa0001: ["Basement", "B"], fl_aaaaaaaa0002: ["Ground floor", "GF"], fl_aaaaaaaa0003: ["Garage", "GA"] };
+    const rooms = { Heizraum: "Boiler room", Flur: "Hall", "Küche": "Kitchen", Wohnzimmer: "Living room", Bad: "Bathroom" };
+    await page.evaluate(([n, r, k, en]) => {
+      const have = new Set(k);
+      const floors = window.__planGet().floors.map((f) => ({ ...f, name: en ? n[f.id][0] : f.name, short: en ? n[f.id][1] : f.short,
+        marks: f.marks.filter((m) => have.has(m.e)), rooms: f.rooms.map((x) => ({ ...x, name: en ? r[x.name] || x.name : x.name, sensors: x.sensors.filter((e) => have.has(e)) })) }));
+      window.__setPlans(floors);
+    }, [names, rooms, known, l !== "de"]);
+  };
+  const planOpen = (l, edit) => async (ctx) => {
+    await planNames(l)(ctx);
+    await ctx.frame.evaluate(() => { const p = document.querySelector("alarmageddon-panel"); p._fetch(); p.shadowRoot.querySelector('[data-list-layout="plan"]')?.click(); });
+    await ctx.page.waitForTimeout(900);
+    if (!edit) return;
+    await ctx.frame.evaluate(() => document.querySelector("alarmageddon-panel").shadowRoot.querySelector('[data-pv="edit"]')?.click());
+    await ctx.page.waitForTimeout(700);
+    // Den Raum "Küche" wählen: wie ein Tipp darauf (Zustand des Entwurfs, dann neu zeichnen)
+    await ctx.frame.evaluate(() => { const ed = document.querySelector("alarmageddon-panel").planEdit; const room = ed.draft.floors.find((f) => f.id === ed.floorId).rooms.find((x) => x.id === "rm_aaaaaaaa0022"); ed.sel = { kind: "room", id: room.id, corner: null }; ed.render(); });
+    await ctx.page.waitForTimeout(500);
+  };
+  await shot(lang, "plan", { height: 900, query: "&plan=sample", prepare: async (ctx) => { await planOpen(lang, false)(ctx); await toTools(ctx.frame); } });
+  await shot(lang, "plan-edit", { height: 1000, query: "&plan=sample", prepare: planOpen(lang, true) });
+  await shot(lang, "plan-mobile", { mobile: true, query: "&plan=sample", prepare: async (ctx) => { await planOpen(lang, false)(ctx); await toTools(ctx.frame); } });
   await shot(lang, "sensors", { tab: "config" });
   // Der Ablauf des Alarms (seit 1.58.0 nur das Kapitel "Bei einem Alarm": die README ist kurz, das Bild auch)
   await shot(lang, "actions", { tab: "config", height: 1280, prepare: async ({ page, frame }) => {

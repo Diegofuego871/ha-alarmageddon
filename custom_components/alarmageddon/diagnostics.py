@@ -12,7 +12,8 @@ from typing import Any
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 
-from .const import CONF_CODE_HASH, CONF_CODE_SALT, CONF_CODES
+from .const import CONF_CODE_HASH, CONF_CODE_SALT, CONF_CODES, DATA_PLANS
+from .plans import counts as plan_counts
 
 TO_REDACT = {CONF_CODE_HASH, CONF_CODE_SALT, CONF_CODES, "hash", "salt", "code"}
 
@@ -44,10 +45,13 @@ async def async_get_config_entry_diagnostics(hass: HomeAssistant, entry: ConfigE
             "personal_codes": len(controller.codes),
         }
     running = workflow.running if workflow is not None else None
+    registry = hass.data.get(DATA_PLANS)
     return {
         "version": getattr(runtime, "version", None),
         "options": _redact(dict(entry.options)),
         "controller": state,
+        # Plan der Übersicht (1.112.0): nur Zahlen, nie Namen der Stockwerke und Räume oder die Bilder
+        "plans": plan_counts(registry.floors) if registry is not None else None,
         "workflow": {"running": running is not None, "trigger": (running or {}).get("trigger"), "index": (running or {}).get("index"),
                      "test": bool((running or {}).get("test")), "phase": (running or {}).get("phase")},
     }

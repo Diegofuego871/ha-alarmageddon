@@ -1,0 +1,1470 @@
+// Plan bearbeiten (1.112.0): Stockwerke anlegen und ordnen, ein Planbild hochladen, Sensoren setzen, Räume als Rechteck oder Vieleck zeichnen.
+// Das Fenster (#ag-planedit) arbeitet an einem Entwurf: erst "Speichern" schickt den ganzen Plan an den Server (alarmageddon/save_plans), der ihn
+// vollständig prüft. Abbrechen und Escape fragen bei offenen Änderungen. Neben dem Zeigen und Ziehen gibt es das Steuerkreuz: Pfeile, die den
+// gewählten Sensor, die gewählte Ecke oder das Fadenkreuz in kleinen Schritten bewegen (Handy: Finger verdecken die Stelle, die man trifft).
+// Das Bild bereitet der Browser vor (Format, Grösse) und lädt es mit der Anmeldung von Home Assistant hoch; erst der gespeicherte Plan nennt es.
+
+const V = new URL(import.meta.url).search;
+const { ic, esc, DC, iconTitle, chapter, matchQuery, searchField } = await import(`./common.js${V}`);
+const { inPoly } = await import(`./plan.js${V}`);
+
+const W = 1000; // Breite jedes Plans in Einheiten (wie auf dem Server)
+const DEFAULT_H = 750;
+const STEPS = [1, 5, 20];
+const SNAP = 10; // Raster in Einheiten (1 % der Breite)
+const UNDO_MAX = 100;
+const TAP_PX = 6; // Bewegung auf dem Bildschirm, ab der ein Tippen ein Ziehen ist
+const COALESCE_MS = 900; // Pfeile hintereinander am selben Ziel sind ein Schritt für "Rückgängig"
+const HOLD_MS = 350; // Pfeil gedrückt halten: nach dieser Zeit wiederholt er
+const REPEAT_MS = 60;
+const MAX_SIDE = 2400; // der Browser verkleinert grosse Bilder darauf (Server: höchstens 4096)
+const MAX_BYTES = 3 * 1024 * 1024;
+const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+const clone = (x) => JSON.parse(JSON.stringify(x));
+const snapOf = (floors) => JSON.stringify(floors);
+const newId = (kind) => `${kind}_${[...crypto.getRandomValues(new Uint8Array(6))].map((b) => b.toString(16).padStart(2, "0")).join("")}`;
+const rectPts = ([ax, ay], [bx, by]) => [[Math.min(ax, bx), Math.min(ay, by)], [Math.max(ax, bx), Math.min(ay, by)], [Math.max(ax, bx), Math.max(ay, by)], [Math.min(ax, bx), Math.max(ay, by)]];
+const areaOf = (pts) => Math.abs(pts.reduce((s, p, i) => s + p[0] * pts[(i + 1) % pts.length][1] - pts[(i + 1) % pts.length][0] * p[1], 0));
+const BINARY = /^binary_sensor\./;
+
+// ----- Bild vorbereiten (im Browser) -----
+
+const toBlob = (canvas, type, quality) => new Promise((ok) => canvas.toBlob(ok, type, quality));
+
+async function decode(file) {
+  try {
+    return await createImageBitmap(file);
+  } catch {
+    /* SVG und manches andere kennt createImageBitmap nicht: über ein Bild-Element, das nie Skripte ausführt */
+  }
+  const url = URL.createObjectURL(file);
+  try {
+    const img = new Image();
+    img.src = url;
+    await img.decode();
+    if (!img.naturalWidth || !img.naturalHeight) throw new Error("size");
+    return img;
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
+// Ergebnis: { blob, w, h }. Wirft { code } mit dem Schlüssel des Fehlertextes (plErr_<code>).
+export async function prepareImage(file) {
+  if (file.type === "application/pdf" || /\.pdf$/i.test(file.name || "")) throw { code: "is_document" };
+  let bmp;
+  try {
+    bmp = await decode(file);
+  } catch {
+    throw { code: "unreadable" };
+  }
+  const w = bmp.width || bmp.naturalWidth;
+  const h = bmp.height || bmp.naturalHeight;
+  if (Math.min(w, h) < 64) throw { code: "too_small" };
+  const scale = Math.min(1, MAX_SIDE / Math.max(w, h));
+  // PNG und WebP in Ordnung bleiben unverändert; JPEG immer neu (die Drehung aus den Angaben der Kamera wird so eingerechnet: der Server liest die Masse
+  // des Rohbildes, der Browser zeigt es gedreht), alles andere (SVG, GIF, BMP) wird PNG
+  if ((file.type === "image/png" || file.type === "image/webp") && scale === 1 && file.size <= MAX_BYTES) return { blob: file, w, h };
+  let tw = Math.round(w * scale);
+  let th = Math.round(h * scale);
+  const canvas = document.createElement("canvas");
+  const draw = () => {
+    canvas.width = tw;
+    canvas.height = th;
+    const ctx = canvas.getContext("2d");
+    ctx.fillStyle = "#fff"; // transparente Stellen werden weiss (ein Plan ist Papier)
+    ctx.fillRect(0, 0, tw, th);
+    ctx.drawImage(bmp, 0, 0, tw, th);
+  };
+  draw();
+  const png = file.type !== "image/jpeg" && file.type !== "image/webp";
+  let blob = await toBlob(canvas, png ? "image/png" : "image/jpeg", 0.9);
+  for (const q of [0.85, 0.75, 0.65]) {
+    if (blob && blob.size <= MAX_BYTES) break;
+    blob = await toBlob(canvas, "image/jpeg", q);
+  }
+  while (blob && blob.size > MAX_BYTES && Math.max(tw, th) > 1000) {
+    tw = Math.round(tw * 0.8);
+    th = Math.round(th * 0.8);
+    draw();
+    blob = await toBlob(canvas, "image/jpeg", 0.75);
+  }
+  if (!blob) throw { code: "unreadable" };
+  if (blob.size > MAX_BYTES) throw { code: "too_big" };
+  return { blob, w: tw, h: th };
+}
+
+export class PlanEditUi {
+  constructor(host) {
+    this.host = host;
+    this.active = false;
+    this.draft = null; // { floors }
+    this.base = ""; // Stand des Servers beim Öffnen (Text)
+    this.baseRev = 0;
+    this.imgs = {}; // hochgeladene Bilder, die noch kein gespeicherter Plan nennt: Kennung -> { w, h, size, url }
+    this.floorId = "";
+    this.tool = "select";
+    this.sel = null; // { kind: "mark", e } | { kind: "room", id, corner }
+    this.pick = null; // Sensor aus der Liste, der mit dem nächsten Tipp gesetzt wird
+    this.step = 5;
+    this.grid = false;
+    this.drawing = null; // { rect, pts, cur, a }
+    this.undoStack = [];
+    this.redoStack = [];
+    this.q = "";
+    this.all = false; // Liste: alle Sensoren statt nur die nicht platzierten
+    this.busy = false;
+    this.error = "";
+    this.conflict = false;
+    this.form = null; // Stockwerk anlegen oder ändern
+    this.roomForm = null; // Raum anlegen oder ändern
+    this.g = null; // laufende Geste (Ziehen)
+    this._rep = null;
+    this._raf = 0;
+  }
+
+  // Einzahl und Mehrzahl: "1 Sensor", "3 Sensoren", "1 Raum", "2 Räume"
+  _nSensors(n) {
+    return this._t(n === 1 ? "plActive1" : "plRoomSensors", { count: n });
+  }
+
+  _nRooms(n) {
+    return this._t(n === 1 ? "plRooms1" : "plRoomsN", { count: n });
+  }
+
+  _t(key, vars) {
+    return this.host._t(key, vars);
+  }
+
+  get dlg() {
+    return this.host._root.getElementById("ag-planedit");
+  }
+
+  get plan() {
+    return this.host.plan;
+  }
+
+  get limits() {
+    return this.plan.data.limits || {};
+  }
+
+  floor() {
+    return this.draft?.floors.find((f) => f.id === this.floorId) || this.draft?.floors[0] || null;
+  }
+
+  imgInfo(id) {
+    return this.imgs[id] || this.plan.data.images?.[id] || null;
+  }
+
+  dirty() {
+    return this.active && Boolean(this.draft) && snapOf(this.draft.floors) !== this.base;
+  }
+
+  // Zahl der Änderungen: die Schritte seit dem Öffnen, die "Rückgängig" kennt (ein Pfeil, den man hält, ist ein Schritt)
+  changes() {
+    return this.dirty() ? Math.max(1, this.undoStack.length) : 0;
+  }
+
+  // ----- Öffnen, Schliessen -----
+
+  open() {
+    const data = this.plan.data;
+    this.draft = { floors: clone(data.floors) };
+    this.base = snapOf(this.draft.floors);
+    this.baseRev = data.rev;
+    this.imgs = {};
+    this.floorId = this.plan.current()?.id || this.draft.floors[0]?.id || "";
+    this.tool = "select";
+    this.sel = null;
+    this.pick = null;
+    this.drawing = null;
+    this.undoStack = [];
+    this.redoStack = [];
+    this.q = "";
+    this.all = false;
+    this.busy = false;
+    this.error = "";
+    this.conflict = false;
+    this.form = null;
+    this.roomForm = null;
+    this.active = true;
+    const dlg = this.dlg;
+    if (!dlg._plBound) {
+      dlg._plBound = true;
+      dlg.addEventListener("close", () => this._closed());
+    }
+    this.host._lastHtml.delete(dlg);
+    this.render();
+    dlg.showModal();
+    if (!this.draft.floors.length) this.openFloorForm(null);
+  }
+
+  close() {
+    for (const id of ["ag-plroom", "ag-plfloor", "ag-plfloors"]) this.host._closeDialog(id);
+    this.host._closeDialog("ag-planedit");
+  }
+
+  _closed() {
+    this._stopRepeat();
+    cancelAnimationFrame(this._raf);
+    this.active = false;
+    this.draft = null;
+    this.g = null;
+    this.drawing = null;
+    this.sel = null;
+    this.pick = null;
+    this.imgs = {};
+    this.host._lastHtml.delete(this.dlg);
+    this.plan.gc();
+    this.host._renderList?.();
+  }
+
+  // Escape: zuerst das Zeichnen eines Raumes oder die Auswahl beenden, dann erst das Fenster (true = verbraucht)
+  onEscape() {
+    if (this.drawing) {
+      this.drawing = null;
+      this.render();
+      return true;
+    }
+    if (this.sel || this.pick) {
+      this.sel = null;
+      this.pick = null;
+      this.render();
+      return true;
+    }
+    return false;
+  }
+
+  // Neue Daten vom Server (1.91.0): ein unberührter Entwurf folgt ihnen, ein veränderter meldet den Konflikt (der Server lehnt das Speichern ohnehin ab)
+  onData() {
+    if (!this.active) return;
+    const now = this.plan.data;
+    if (now.rev === this.baseRev) return;
+    if (!this.dirty()) {
+      this._rebase();
+      this.render();
+    } else if (!this.conflict) {
+      this.conflict = true;
+      this.renderFoot();
+    }
+  }
+
+  _rebase() {
+    const now = this.plan.data;
+    this.draft = { floors: clone(now.floors) };
+    this.base = snapOf(this.draft.floors);
+    this.baseRev = now.rev;
+    this.undoStack = [];
+    this.redoStack = [];
+    this.conflict = false;
+    this._fixSel();
+  }
+
+  _fixSel() {
+    const f = this.floor();
+    if (f && this.floorId !== f.id) this.floorId = f.id;
+    if (!f) this.floorId = "";
+    if (this.sel?.kind === "mark" && !f?.marks.some((m) => m.e === this.sel.e)) this.sel = null;
+    if (this.sel?.kind === "room") {
+      const room = f?.rooms.find((r) => r.id === this.sel.id);
+      if (!room) this.sel = null;
+      else if (this.sel.corner !== null && this.sel.corner >= room.pts.length) this.sel.corner = null;
+    }
+  }
+
+  // ----- Änderungen am Entwurf -----
+
+  _pushUndo(before) {
+    if (before === snapOf(this.draft.floors)) return;
+    this.undoStack.push(before);
+    if (this.undoStack.length > UNDO_MAX) this.undoStack.shift();
+    this.redoStack = [];
+  }
+
+  // Eine Änderung mit einem Schritt für "Rückgängig"
+  _edit(fn) {
+    const before = snapOf(this.draft.floors);
+    fn();
+    this._pushUndo(before);
+    this._fixSel();
+  }
+
+  undo() {
+    if (!this.undoStack.length) return;
+    this.redoStack.push(snapOf(this.draft.floors));
+    this.draft.floors = JSON.parse(this.undoStack.pop());
+    this._fixSel();
+    this.render();
+  }
+
+  redo() {
+    if (!this.redoStack.length) return;
+    this.undoStack.push(snapOf(this.draft.floors));
+    this.draft.floors = JSON.parse(this.redoStack.pop());
+    this._fixSel();
+    this.render();
+  }
+
+  _placed(e) {
+    for (const f of this.draft.floors) if (f.marks.some((m) => m.e === e)) return f;
+    return null;
+  }
+
+  _markCount() {
+    return this.draft.floors.reduce((n, f) => n + f.marks.length, 0);
+  }
+
+  // Sensor auf dieses Stockwerk setzen; stand er woanders, zieht er um (jeder Sensor steht höchstens einmal auf dem Plan)
+  _placeMark(e, x, y) {
+    const f = this.floor();
+    if (!this._placed(e) && this._markCount() >= (this.limits.marks || 400)) {
+      this.host._toast(this._t("plErr_limit_reached"));
+      return false;
+    }
+    for (const fl of this.draft.floors) fl.marks = fl.marks.filter((m) => m.e !== e);
+    f.marks.push({ e, x: clamp(x, 0, W), y: clamp(y, 0, f.h) });
+    return true;
+  }
+
+  _removeMark(e) {
+    this._edit(() => {
+      for (const fl of this.draft.floors) fl.marks = fl.marks.filter((m) => m.e !== e);
+    });
+    this.sel = null;
+    this.render();
+  }
+
+  // ----- Koordinaten -----
+
+  // Die Fläche wird beim Zeichnen neu aufgebaut (die Seitenleiste ändert sich): immer die aktuelle fragen, nie das Element vom Beginn der Geste
+  _at(ev) {
+    const stage = this.dlg.querySelector("[data-pe-stage]");
+    const r = stage.getBoundingClientRect();
+    const f = this.floor();
+    return [clamp(Math.round(((ev.clientX - r.left) / r.width) * W), 0, W), clamp(Math.round(((ev.clientY - r.top) / r.height) * f.h), 0, f.h)];
+  }
+
+  _snap([x, y]) {
+    if (!this.grid) return [x, y];
+    const f = this.floor();
+    return [clamp(Math.round(x / SNAP) * SNAP, 0, W), clamp(Math.round(y / SNAP) * SNAP, 0, f.h)];
+  }
+
+  // ----- Zeigen und Ziehen -----
+
+  onPointerDown(ev) {
+    if (!this.active) return;
+    const rep = ev.target.closest?.('[data-pe="nudge"]');
+    if (rep && (ev.pointerType !== "mouse" || ev.button === 0)) {
+      this._startRepeat(Number(rep.dataset.dx), Number(rep.dataset.dy));
+      return;
+    }
+    const stage = ev.target.closest?.("[data-pe-stage]");
+    if (!stage || (ev.pointerType === "mouse" && ev.button !== 0) || this.g) return;
+    const f = this.floor();
+    if (!f) return;
+    const raw = this._at(ev);
+    const p = this._snap(raw);
+    const mark = ev.target.closest("[data-pe-mark]");
+    const handle = ev.target.closest("[data-pe-handle]");
+    const mid = ev.target.closest("[data-pe-mid]");
+    const roomEl = ev.target.closest("[data-pe-room]");
+    const g = { id: ev.pointerId, stage, raw, sx: ev.clientX, sy: ev.clientY, moved: false, before: snapOf(this.draft.floors), kind: "tap" };
+    this.g = g;
+    ev.preventDefault();
+    // Das Fenster hält den Zeiger fest: die Fläche und das Ziel der Geste werden beim Zeichnen neu aufgebaut, ein Finger meldet sein Ende sonst an
+    // das entfernte Element, und die Geste bliebe offen
+    try {
+      this.dlg.setPointerCapture(ev.pointerId);
+    } catch {
+      /* ohne Festhalten läuft es über das Fenster des Browsers weiter */
+    }
+    const d = this.drawing;
+    if (d) {
+      if (d.rect) {
+        if (d.a === null) {
+          d.a = p;
+          d.cur = p;
+          g.kind = "rect";
+        } else {
+          d.cur = p;
+          g.kind = "rect";
+        }
+      } else if (handle && handle.dataset.peHandle === "0" && d.pts.length >= 3) {
+        g.kind = "close";
+      } else {
+        d.cur = p;
+        g.kind = "cross";
+      }
+      this._soon();
+      return;
+    }
+    if (this.tool === "rect" || this.tool === "poly") {
+      this.sel = null;
+      this.pick = null;
+      this.drawing = { rect: this.tool === "rect", pts: [], cur: p, a: this.tool === "rect" ? p : null };
+      g.kind = this.tool === "rect" ? "rect" : "cross";
+      this.render();
+      return;
+    }
+    if (handle && this.sel?.kind === "room") {
+      this.sel.corner = Number(handle.dataset.peHandle);
+      g.kind = "corner";
+      this._soon();
+      return;
+    }
+    if (mid && this.sel?.kind === "room") {
+      g.kind = "mid";
+      g.index = Number(mid.dataset.peMid);
+      return;
+    }
+    if (mark) {
+      const m = f.marks.find((x) => x.e === mark.dataset.peMark);
+      if (m) {
+        this.sel = { kind: "mark", e: m.e };
+        this.pick = null;
+        g.kind = "mark";
+        g.off = [raw[0] - m.x, raw[1] - m.y];
+        this._soon();
+        return;
+      }
+    }
+    if (this.tool === "sensor" && this.pick) {
+      const e = this.pick;
+      if (this._placeMark(e, p[0], p[1])) {
+        this.pick = null;
+        this.sel = { kind: "mark", e };
+        const m = this.floor().marks.find((x) => x.e === e);
+        g.kind = "mark";
+        g.off = [raw[0] - m.x, raw[1] - m.y];
+        this.tool = "select";
+        this.render();
+      }
+      return;
+    }
+    if (roomEl) {
+      const id = roomEl.dataset.peRoom;
+      if (this.sel?.kind === "room" && this.sel.id === id) {
+        g.kind = "room";
+        g.orig = clone(f.rooms.find((r) => r.id === id).pts);
+      } else {
+        this.sel = { kind: "room", id, corner: null };
+        g.kind = "select";
+        this.render();
+      }
+      return;
+    }
+    g.kind = "empty";
+  }
+
+  onPointerMove(ev) {
+    const g = this.g;
+    if (!this.active || !g || ev.pointerId !== g.id) return;
+    if (!g.moved && Math.hypot(ev.clientX - g.sx, ev.clientY - g.sy) > TAP_PX) g.moved = true;
+    if (!g.moved) return;
+    const f = this.floor();
+    const raw = this._at(ev);
+    const p = this._snap(raw);
+    const d = this.drawing;
+    if (g.kind === "cross" && d) d.cur = p;
+    else if (g.kind === "rect" && d) d.cur = p;
+    else if (g.kind === "mark") {
+      const m = f.marks.find((x) => x.e === this.sel?.e);
+      if (m) [m.x, m.y] = this._snap([clamp(raw[0] - g.off[0], 0, W), clamp(raw[1] - g.off[1], 0, f.h)]);
+    } else if (g.kind === "corner") {
+      const room = f.rooms.find((r) => r.id === this.sel?.id);
+      if (room && this.sel.corner !== null) room.pts[this.sel.corner] = p;
+    } else if (g.kind === "room") {
+      const room = f.rooms.find((r) => r.id === this.sel?.id);
+      if (room) {
+        const dx = this._clampDelta(g.orig, raw[0] - g.raw[0], raw[1] - g.raw[1], f.h);
+        room.pts = g.orig.map(([x, y]) => this._snap([x + dx[0], y + dx[1]]));
+      }
+    } else return;
+    this._soon();
+  }
+
+  _clampDelta(pts, dx, dy, h) {
+    const xs = pts.map((p) => p[0]);
+    const ys = pts.map((p) => p[1]);
+    return [clamp(dx, -Math.min(...xs), W - Math.max(...xs)), clamp(dy, -Math.min(...ys), h - Math.max(...ys))];
+  }
+
+  onPointerEnd(ev) {
+    this._stopRepeat();
+    const g = this.g;
+    if (!this.active || !g || (ev?.pointerId !== undefined && ev.pointerId !== g.id)) return;
+    this.g = null;
+    const f = this.floor();
+    if (g.kind === "close" && !g.moved) {
+      this.finishDrawing();
+      return;
+    }
+    // Vieleck mit der Maus: ein Klick (oder das Loslassen nach dem Ziehen des Fadenkreuzes) setzt den Punkt sofort, die Maus trifft genau;
+    // beim Finger bleibt es beim Fadenkreuz, das das Steuerkreuz feinjustiert (der Finger verdeckt die Stelle), die Mitte setzt den Punkt
+    if (g.kind === "cross" && ev?.pointerType === "mouse" && this.drawing && !this.drawing.rect) {
+      this._centre();
+      return;
+    }
+    if (g.kind === "mid" && !g.moved && f) {
+      const room = f.rooms.find((r) => r.id === this.sel?.id);
+      if (room && room.pts.length < (this.limits.points || 64)) {
+        this._edit(() => {
+          const a = room.pts[g.index];
+          const b = room.pts[(g.index + 1) % room.pts.length];
+          room.pts.splice(g.index + 1, 0, [Math.round((a[0] + b[0]) / 2), Math.round((a[1] + b[1]) / 2)]);
+        });
+        this.sel.corner = g.index + 1;
+      }
+    }
+    if (g.kind === "empty" && !g.moved && this.tool === "select") {
+      this.sel = null;
+    }
+    if (g.kind === "corner" && f) this._normalise(f);
+    this._pushUndo(g.before);
+    this.render();
+  }
+
+  // Doppelte Punkte hintereinander gibt es nicht (der Server fasst sie zusammen); hier wird nichts verworfen, die Ecke bleibt, wo sie ist
+  _normalise() {}
+
+  _soon() {
+    if (this._raf) return;
+    this._raf = requestAnimationFrame(() => {
+      this._raf = 0;
+      this.renderStage();
+    });
+  }
+
+  // ----- Pfeile (Steuerkreuz) -----
+
+  _startRepeat(dx, dy) {
+    this._stopRepeat();
+    this._nudge(dx, dy);
+    this._rep = { t: setTimeout(() => (this._rep.i = setInterval(() => this._nudge(dx, dy), REPEAT_MS)), HOLD_MS) };
+  }
+
+  _stopRepeat() {
+    if (!this._rep) return;
+    clearTimeout(this._rep.t);
+    clearInterval(this._rep.i);
+    this._rep = null;
+    if (this.active) this.render(); // Seitenleiste und Fusszeile erst am Ende neu zeichnen (nicht bei jedem Schritt)
+  }
+
+  _nudge(dx, dy) {
+    const f = this.floor();
+    if (!f || !this.active) return;
+    const s = this.step;
+    const d = this.drawing;
+    if (d) {
+      d.cur ||= [Math.round(W / 2), Math.round(f.h / 2)];
+      d.cur = [clamp(d.cur[0] + dx * s, 0, W), clamp(d.cur[1] + dy * s, 0, f.h)];
+      this._soon();
+      return;
+    }
+    if (!this.sel) return;
+    const before = snapOf(this.draft.floors);
+    if (this.sel.kind === "mark") {
+      const m = f.marks.find((x) => x.e === this.sel.e);
+      if (!m) return;
+      m.x = clamp(m.x + dx * s, 0, W);
+      m.y = clamp(m.y + dy * s, 0, f.h);
+    } else {
+      const room = f.rooms.find((r) => r.id === this.sel.id);
+      if (!room) return;
+      if (this.sel.corner !== null) {
+        const c = room.pts[this.sel.corner];
+        room.pts[this.sel.corner] = [clamp(c[0] + dx * s, 0, W), clamp(c[1] + dy * s, 0, f.h)];
+      } else {
+        const delta = this._clampDelta(room.pts, dx * s, dy * s, f.h);
+        room.pts = room.pts.map(([x, y]) => [x + delta[0], y + delta[1]]);
+      }
+    }
+    const key = JSON.stringify(this.sel);
+    const now = Date.now();
+    if (!(this._nudgeKey === key && now - this._nudgeAt < COALESCE_MS && this.undoStack.length)) this._pushUndo(before);
+    this._nudgeKey = key;
+    this._nudgeAt = now;
+    this._soon();
+  }
+
+  // Die Mitte des Steuerkreuzes: beim Zeichnen den Punkt setzen, sonst die Auswahl beenden
+  _centre() {
+    const d = this.drawing;
+    if (!d) {
+      this.sel = null;
+      this.pick = null;
+      this.render();
+      return;
+    }
+    if (!d.cur) return;
+    if (d.rect) {
+      if (d.a === null) d.a = d.cur;
+    } else if (d.pts.length < (this.limits.points || 64) && !(d.pts.length && d.pts[d.pts.length - 1].join() === d.cur.join())) {
+      d.pts.push([...d.cur]);
+    }
+    this.render();
+  }
+
+  // ----- Tastatur -----
+
+  onKeyDown(ev) {
+    if (!this.active || !this.dlg?.open) return false;
+    const target = ev.target;
+    const inName = target?.matches?.("input[data-pe]");
+    if (ev.key === "Enter" && inName) {
+      if (target.closest("#ag-plfloor")) {
+        ev.preventDefault();
+        this.floorOk();
+        return true;
+      }
+      if (target.closest("#ag-plroom")) {
+        ev.preventDefault();
+        this.roomOk();
+        return true;
+      }
+    }
+    if (!target?.closest?.("#ag-planedit") || target.closest("#ag-plfloor, #ag-plroom, #ag-plfloors, #ag-confirm")) return false;
+    if (target.matches?.("input, textarea, select")) return false;
+    const k = ev.key;
+    const arrows = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+    if (arrows[k] && (this.drawing || this.sel)) {
+      ev.preventDefault();
+      this._nudge(...arrows[k]);
+      if (!ev.repeat) this.renderSoon?.();
+      return true;
+    }
+    if (k === "Enter" && this.drawing && !target.closest("button")) {
+      ev.preventDefault();
+      this._centre();
+      return true;
+    }
+    if ((k === "Delete" || k === "Backspace") && this.sel && !this.drawing && !target.closest("button")) {
+      ev.preventDefault();
+      if (this.sel.kind === "mark") this._removeMark(this.sel.e);
+      else if (this.sel.corner !== null) this._deleteCorner();
+      return true;
+    }
+    if ((ev.ctrlKey || ev.metaKey) && k.toLowerCase() === "z") {
+      ev.preventDefault();
+      if (ev.shiftKey) this.redo();
+      else this.undo();
+      return true;
+    }
+    if ((ev.ctrlKey || ev.metaKey) && k.toLowerCase() === "y") {
+      ev.preventDefault();
+      this.redo();
+      return true;
+    }
+    return false;
+  }
+
+  // ----- Räume -----
+
+  _deleteCorner() {
+    const f = this.floor();
+    const room = f?.rooms.find((r) => r.id === this.sel?.id);
+    if (!room || this.sel.corner === null || room.pts.length <= 3) return;
+    this._edit(() => room.pts.splice(this.sel.corner, 1));
+    this.sel.corner = null;
+    this.render();
+  }
+
+  _drawPoints() {
+    const d = this.drawing;
+    if (!d) return [];
+    return d.rect ? (d.a && d.cur ? rectPts(d.a, d.cur) : []) : d.pts;
+  }
+
+  _canFinish() {
+    const pts = this._drawPoints();
+    return pts.length >= 3 && areaOf(pts) > 0;
+  }
+
+  // Raum abschliessen: Name und Sensoren im Fenster abfragen
+  finishDrawing() {
+    if (!this._canFinish()) return;
+    const f = this.floor();
+    if (f.rooms.length >= (this.limits.rooms || 60)) {
+      this.host._toast(this._t("plErr_limit_reached"));
+      return;
+    }
+    const pts = this._drawPoints().map(([x, y]) => [x, y]);
+    const names = new Set(f.rooms.map((r) => r.name.toLowerCase()));
+    let n = f.rooms.length + 1;
+    while (names.has(this._t("plRoomNameDefault", { n }).toLowerCase())) n++;
+    const inside = new Set(f.marks.filter((m) => inPoly([m.x, m.y], pts)).map((m) => m.e));
+    this.roomForm = { id: null, name: this._t("plRoomNameDefault", { n }), sensors: inside, pts, snap: "", error: "", q: "" };
+    this.roomForm.snap = this._roomSnap();
+    this.renderRoom();
+    this.host._root.getElementById("ag-plroom").showModal();
+    this._focus("#ag-plroom [data-pe=rm-name]", true);
+  }
+
+  openRoomForm(id) {
+    const f = this.floor();
+    const room = f?.rooms.find((r) => r.id === id);
+    if (!room) return;
+    this.roomForm = { id, name: room.name, sensors: new Set(room.sensors), pts: null, snap: "", error: "", q: "" };
+    this.roomForm.snap = this._roomSnap();
+    this.renderRoom();
+    this.host._root.getElementById("ag-plroom").showModal();
+    this._focus("#ag-plroom [data-pe=rm-name]", true);
+  }
+
+  _roomSnap() {
+    const r = this.roomForm;
+    return r ? JSON.stringify([r.name, [...r.sensors].sort()]) : "";
+  }
+
+  roomDirty() {
+    return Boolean(this.roomForm) && this._roomSnap() !== this.roomForm.snap;
+  }
+
+  roomOk() {
+    const r = this.roomForm;
+    const f = this.floor();
+    if (!r || !f) return;
+    const dlg = this.host._root.getElementById("ag-plroom");
+    const input = dlg.querySelector("[data-pe=rm-name]");
+    if (input) r.name = input.value;
+    const name = r.name.replace(/\s+/g, " ").trim();
+    const problem = !name || name.length > (this.limits.name || 40) ? "plNameEmpty" : f.rooms.some((x) => x.id !== r.id && x.name.toLowerCase() === name.toLowerCase()) ? "plNameTaken" : "";
+    if (problem) {
+      r.error = problem;
+      this.renderRoom();
+      this._focus("#ag-plroom [data-pe=rm-name]");
+      return;
+    }
+    const sensors = [...r.sensors];
+    if (r.id) {
+      this._edit(() => {
+        const room = f.rooms.find((x) => x.id === r.id);
+        room.name = name;
+        room.sensors = sensors;
+      });
+    } else {
+      const id = newId("rm");
+      this._edit(() => f.rooms.push({ id, name, pts: r.pts, sensors }));
+      this.drawing = null;
+      this.tool = "select";
+      this.sel = { kind: "room", id, corner: null };
+    }
+    this.roomForm = null;
+    this.host._closeDialog("ag-plroom");
+    this.render();
+  }
+
+  _deleteRoom(id) {
+    this._edit(() => {
+      const f = this.floor();
+      f.rooms = f.rooms.filter((r) => r.id !== id);
+    });
+    if (this.sel?.kind === "room" && this.sel.id === id) this.sel = null;
+    this.render();
+  }
+
+  // ----- Stockwerke -----
+
+  _suggest() {
+    return this._t("plSuggest").split("|");
+  }
+
+  // Kurznamen zu den Vorschlägen (gleiche Reihenfolge, je Sprache: KG, EG, OG … / B, GF, 1F …)
+  _shorts() {
+    return this._t("plSuggestShort").split("|");
+  }
+
+  // Kurzname zu einem Namen: bei einem der Vorschläge sein fester Kurzname (KG, EG, OG …), sonst die ersten zwei Buchstaben
+  _shortOf(name) {
+    const n = name.replace(/\s+/g, " ").trim();
+    const i = this._suggest().findIndex((x) => x.toLowerCase() === n.toLowerCase());
+    return (i >= 0 ? this._shorts()[i] : n.slice(0, 2).toUpperCase()).slice(0, this.limits.short || 4);
+  }
+
+  openFloorsDialog() {
+    this.renderFloors();
+    this.host._root.getElementById("ag-plfloors").showModal();
+  }
+
+  openFloorForm(id) {
+    const f = id ? this.draft.floors.find((x) => x.id === id) : null;
+    this.form = { id, name: f?.name || "", short: f?.short || "", shortTouched: Boolean(f), image: f?.image || null, busy: false, error: "", problem: "", snap: "" };
+    this.form.snap = this._formSnap();
+    this.renderForm();
+    this.host._root.getElementById("ag-plfloor").showModal();
+    this._focus("#ag-plfloor [data-pe=fl-name]", true);
+  }
+
+  _formSnap() {
+    const f = this.form;
+    return f ? JSON.stringify([f.name.trim(), f.short.trim(), f.image]) : "";
+  }
+
+  floorDirty() {
+    return Boolean(this.form) && this._formSnap() !== this.form.snap;
+  }
+
+  floorOk() {
+    const form = this.form;
+    if (!form || form.busy) return;
+    const dlg = this.host._root.getElementById("ag-plfloor");
+    form.name = dlg.querySelector("[data-pe=fl-name]")?.value ?? form.name;
+    form.short = dlg.querySelector("[data-pe=fl-short]")?.value ?? form.short;
+    const name = form.name.replace(/\s+/g, " ").trim();
+    const taken = this.draft.floors.some((x) => x.id !== form.id && x.name.toLowerCase() === name.toLowerCase());
+    form.problem = !name || name.length > (this.limits.name || 40) ? "plNameEmpty" : taken ? "plNameTaken" : "";
+    if (form.problem) {
+      this.renderForm();
+      this._focus("#ag-plfloor [data-pe=fl-name]");
+      return;
+    }
+    if (!form.id && this.draft.floors.length >= (this.limits.floors || 12)) {
+      form.problem = "plFloorLimit";
+      this.renderForm();
+      return;
+    }
+    const short = (form.short.replace(/\s+/g, " ").trim() || this._shortOf(name)).slice(0, this.limits.short || 4);
+    const info = form.image ? this.imgInfo(form.image) : null;
+    let createdId = form.id;
+    this._edit(() => {
+      let fl = form.id ? this.draft.floors.find((x) => x.id === form.id) : null;
+      if (!fl) {
+        createdId = newId("fl");
+        fl = { id: createdId, name, short, image: null, h: DEFAULT_H, marks: [], rooms: [] };
+        this.draft.floors.push(fl);
+      }
+      fl.name = name;
+      fl.short = short;
+      const oldH = fl.h;
+      fl.image = form.image;
+      if (info) fl.h = clamp(Math.round((W * info.h) / info.w), 100, 4000);
+      // Anderes Seitenverhältnis: Sensoren und Räume bleiben im Verhältnis zum Bild an ihrem Platz
+      if (fl.h !== oldH && oldH > 0) {
+        const k = fl.h / oldH;
+        for (const m of fl.marks) m.y = clamp(Math.round(m.y * k), 0, fl.h);
+        for (const room of fl.rooms) room.pts = room.pts.map(([x, y]) => [x, clamp(Math.round(y * k), 0, fl.h)]);
+      }
+    });
+    this.floorId = createdId;
+    this.sel = null;
+    this.drawing = null;
+    this.form = null;
+    this.host._closeDialog("ag-plfloor");
+    this.render();
+    this.renderFloors();
+  }
+
+  async _deleteFloor(id) {
+    const fl = this.draft.floors.find((x) => x.id === id);
+    if (!fl) return;
+    if (fl.marks.length || fl.rooms.length) {
+      const ok = await this.host._confirm(this._t("plDeleteTitle"), this._t("plDeleteText", { rooms: this._nRooms(fl.rooms.length), sensors: this._nSensors(fl.marks.length) }), this._t("plDelete"), true, "trash");
+      if (!ok) return;
+    }
+    this._edit(() => (this.draft.floors = this.draft.floors.filter((x) => x.id !== id)));
+    this.drawing = null;
+    this.sel = null;
+    this._fixSel();
+    this.render();
+    this.renderFloors();
+  }
+
+  _moveFloor(id, dir) {
+    const list = this.draft.floors;
+    const i = list.findIndex((x) => x.id === id);
+    const j = i + dir;
+    if (i < 0 || j < 0 || j >= list.length) return;
+    this._edit(() => [list[i], list[j]] = [list[j], list[i]]);
+    this.render();
+    this.renderFloors();
+  }
+
+  // Bild für das Formular: vorbereiten, hochladen, merken
+  async pickImage(file) {
+    const form = this.form;
+    if (!form || !file) return;
+    form.busy = true;
+    form.error = "";
+    this.renderForm();
+    try {
+      const prep = await prepareImage(file);
+      const body = new FormData();
+      body.append("file", prep.blob, prep.blob.type === "image/jpeg" ? "plan.jpg" : prep.blob.type === "image/webp" ? "plan.webp" : "plan.png");
+      let res;
+      try {
+        res = await this.host._hass.fetchWithAuth("/api/alarmageddon/plan_images", { method: "POST", body });
+      } catch {
+        throw { code: "network" };
+      }
+      let json = null;
+      try {
+        json = await res.json();
+      } catch {
+        /* keine lesbare Antwort */
+      }
+      if (!res.ok || !json?.image) throw { code: res.status === 401 ? "unauthorized" : json?.error || "server" };
+      const img = json.image;
+      this.imgs[img.id] = { w: img.w, h: img.h, size: img.size, url: img.url };
+      this.plan.setBlob(img.id, prep.blob);
+      form.image = img.id;
+      form.fileName = file.name || "";
+    } catch (err) {
+      form.error = err?.code || "unreadable";
+    } finally {
+      form.busy = false;
+      if (this.form === form) this.renderForm();
+    }
+  }
+
+  // ----- Speichern -----
+
+  async save() {
+    if (this.busy || !this.dirty()) return;
+    const h = this.host;
+    this.busy = true;
+    this.error = "";
+    this.renderFoot();
+    try {
+      const res = await h._hass.callWS({ type: "alarmageddon/save_plans", floors: this.draft.floors, base_rev: this.baseRev });
+      h._data.plans = res.plans;
+      this.busy = false;
+      this.base = snapOf(this.draft.floors);
+      this.close();
+      h._toast(this._t("plSaved"));
+    } catch (err) {
+      this.busy = false;
+      if (err?.code === "rev_conflict") this.conflict = true;
+      else {
+        const key = `plErr_${err?.code}`;
+        const text = this._t(key);
+        this.error = text !== key ? text : this._t("plSaveFailed", { message: String(err?.message || err?.code || err) });
+      }
+      this.renderFoot();
+    }
+  }
+
+  async reload() {
+    await this.host._fetch();
+    this._rebase();
+    this.error = "";
+    this.render();
+  }
+
+  // ----- Darstellung -----
+
+  // Der Fokus bleibt auf dem Knopf, den man gerade benutzt hat (das Fenster wird neu gezeichnet): sonst gingen die Pfeiltasten ins Leere
+  _focusKey(el) {
+    if (!el?.dataset?.pe) return "";
+    const d = el.dataset;
+    return `[data-pe="${d.pe}"]${["id", "tool", "step", "dx", "dy", "v", "i"].filter((k) => d[k] !== undefined).map((k) => `[data-${k}="${CSS.escape(d[k])}"]`).join("")}`;
+  }
+
+  render() {
+    if (!this.active) return;
+    const dlg = this.dlg;
+    if (!dlg) return;
+    const had = this.host._root.activeElement;
+    const key = had && dlg.contains(had) ? this._focusKey(had) : "";
+    this.host._setHtml(dlg, this._html());
+    this.host._placePills?.(true);
+    if (key && !dlg.contains(this.host._root.activeElement)) dlg.querySelector(key)?.focus({ preventScroll: true });
+  }
+
+  // Nur die Fläche (beim Ziehen und mit den Pfeilen): nie das ganze Fenster, sonst reisst eine Geste ab
+  renderStage() {
+    const part = this.dlg?.querySelector("[data-pe-part=stage]");
+    const f = this.floor();
+    if (!part || !f) return;
+    this.host._lastHtml.delete(this.dlg);
+    part.innerHTML = this._stageHtml(f);
+  }
+
+  renderFoot() {
+    const foot = this.dlg?.querySelector("[data-pe-part=foot]");
+    if (!foot) return;
+    this.host._lastHtml.delete(this.dlg);
+    foot.innerHTML = this._footHtml();
+  }
+
+  renderTray() {
+    const rows = this.dlg?.querySelector("[data-pe-part=trayrows]");
+    if (!rows) return;
+    this.host._lastHtml.delete(this.dlg);
+    rows.innerHTML = this._trayRows();
+  }
+
+  renderFloors() {
+    const dlg = this.host._root.getElementById("ag-plfloors");
+    if (dlg) this.host._setHtml(dlg, this._floorsHtml());
+  }
+
+  renderForm() {
+    const dlg = this.host._root.getElementById("ag-plfloor");
+    if (dlg && this.form) this.host._setHtml(dlg, this._formHtml());
+  }
+
+  renderRoom() {
+    const dlg = this.host._root.getElementById("ag-plroom");
+    if (dlg && this.roomForm) this.host._setHtml(dlg, this._roomHtml());
+  }
+
+  // Auf dem Handy liegt die Liste unter der Fläche: nach der Wahl eines Sensors die Fläche in den Blick holen (dort wird getippt)
+  _showStage() {
+    if (!this.host.hasAttribute("narrow")) return;
+    requestAnimationFrame(() => this.dlg?.querySelector("[data-pe-stage]")?.scrollIntoView({ block: "center", behavior: "smooth" }));
+  }
+
+  _focus(selector, select = false) {
+    requestAnimationFrame(() => {
+      const el = this.host._root.querySelector(selector);
+      if (!el) return;
+      el.focus({ preventScroll: true });
+      if (select) el.select?.();
+    });
+  }
+
+  _name(id) {
+    return this.host._name(id);
+  }
+
+  _fmtPct(v, base) {
+    return ((v / base) * 100).toLocaleString(this.host._hass?.locale?.language || this.host._lang, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  }
+
+  _html() {
+    const t = (k, v) => esc(this._t(k, v));
+    const f = this.floor();
+    const tools = [["select", "plToolSelect", "cursor"], ["sensor", "plToolSensor", "sensor"], ["rect", "plToolRect", "rect"], ["poly", "plToolPoly", "poly"]];
+    const toolbar = `<div class="ag-seg small ag-pl-tools" role="tablist" data-seg="pltool">${tools.map(([k, label, icon]) => `<button role="tab" data-pe="tool" data-tool="${k}" class="${this.tool === k ? "on" : ""}" aria-selected="${this.tool === k}" title="${t(label)}" aria-label="${t(label)}">${ic(icon, 20)}<span>${t(label)}</span></button>`).join("")}</div>`;
+    const redoIc = `<span style="display:grid;transform:scaleX(-1)">${ic("undo", 20)}</span>`;
+    const bar = `<div class="ag-pl-bar">${toolbar}<span class="ag-grow"></span>
+      <button class="ag-iconbtn" data-pe="undo" title="${t("plUndo")}" aria-label="${t("plUndo")}" ${this.undoStack.length ? "" : "disabled"}>${ic("undo", 20)}</button>
+      <button class="ag-iconbtn" data-pe="redo" title="${t("plRedo")}" aria-label="${t("plRedo")}" ${this.redoStack.length ? "" : "disabled"}>${redoIc}</button></div>`;
+    const strip = `<div class="ag-pl-bar"><div class="ag-pl-floors"><span class="ag-oav on" aria-hidden="true">${ic("layers", 20)}</span>
+      <div class="ag-seg small ag-pl-strip" role="tablist" data-seg="plfloor">${this.draft.floors.map((x) => `<button role="tab" data-pe="floor" data-id="${esc(x.id)}" class="${f && x.id === f.id ? "on" : ""}" aria-selected="${Boolean(f && x.id === f.id)}" title="${esc(x.name)}"><span>${esc(this.host.hasAttribute("narrow") ? x.short : x.name)}</span></button>`).join("")}</div>
+      <button class="ag-btn ag-pl-addfloor" data-pe="floor-add" title="${t("plAddFloorTip")}" aria-label="${t("plAddFloorTip")}">${ic("plus", 18)}<span>${t("plAddFloor")}</span></button>
+      <button class="ag-iconbtn" data-pe="floors" title="${t("plManageFloors")}" aria-label="${t("plManageFloors")}">${ic("pencil", 20)}</button></div></div>`;
+    const body = f
+      ? `<div class="ag-pl-grid"><div class="ag-pl-main" data-pe-part="stage">${this._stageHtml(f)}</div><div class="ag-pl-side" data-pe-part="side">${this._sideHtml(f)}</div></div>`
+      : `<div class="ag-card ag-pl-empty"><span class="ag-oav on" style="width:56px;height:56px;border-radius:18px" aria-hidden="true">${ic("layers", 30)}</span><h2>${t("plNoPlanTitle")}</h2><p class="ag-t2">${t("plNoPlanText")}</p>
+        <button class="ag-btn primary" data-pe="floor-add">${ic("plus", 18)}${t("plAddFloor")}</button></div>`;
+    return `<div class="ag-dlg-body ag-pl-ed">${iconTitle("pencil", "on", this._t("plEditTitle"))}<div class="ag-pl-sub">${t("plEditHint")}</div>
+      ${f ? bar : ""}${strip}${body}<div class="ag-pl-foot" data-pe-part="foot">${this._footHtml()}</div></div>`;
+  }
+
+  _footHtml() {
+    const t = (k, v) => esc(this._t(k, v));
+    const n = this.changes();
+    const left = n ? `<span class="ag-pl-cnt dirty">${t(n === 1 ? "plChanges1" : "plChangesN", { count: n })}</span>` : `<span class="ag-pl-cnt ag-t2">${t("plNoChanges")}</span>`;
+    const note = this.conflict
+      ? `<span class="ag-err"><b>${t("plConflictTitle")}</b> ${t("plConflictText")} <button class="ag-btn" data-pe="reload">${ic("refresh", 18)}${t("plReload")}</button></span>`
+      : this.error ? `<span class="ag-err">${esc(this.error)}</span>` : "";
+    return `${note}${left}<span class="ag-grow"></span><span class="ag-pl-fbtns"><button class="ag-btn" data-pe="cancel">${t(n ? "cancel" : "close")}</button>
+      <button class="ag-btn primary" data-pe="save" ${n && !this.busy && !this.conflict ? "" : "disabled"}>${ic("check", 18)}${t("save")}</button></span>`;
+  }
+
+  _stageHtml(f) {
+    const H = f.h;
+    const pct = ([x, y]) => `left:${x / 10}%;top:${(y / H) * 100}%`;
+    const d = this.drawing;
+    let svg = "";
+    let extra = "";
+    if (d) {
+      const pts = this._drawPoints();
+      const poly = d.rect ? pts : d.cur ? [...d.pts, d.cur] : d.pts;
+      const attr = poly.map((p) => p.join(",")).join(" ");
+      if (poly.length >= 3) svg += `<polygon class="ag-pl-draw" points="${attr}"/>`;
+      else if (poly.length === 2) svg += `<polyline class="ag-pl-draw" style="fill:none" points="${attr}"/>`;
+      if (!d.rect) extra += d.pts.map((p, i) => `<span class="ag-pl-h ${i === 0 ? "first" : ""}" data-pe-handle="${i}" style="${pct(p)}"></span>`).join("");
+      else if (d.a) extra += `<span class="ag-pl-h on" style="${pct(d.a)}"></span>`;
+      if (d.cur) extra += this._cross(d.cur, H, this._t("plCoord", { n: d.rect ? (d.a ? 2 : 1) : d.pts.length + 1, x: this._fmtPct(d.cur[0], W), y: this._fmtPct(d.cur[1], H) }));
+    } else if (this.sel?.kind === "room") {
+      const room = f.rooms.find((r) => r.id === this.sel.id);
+      if (room) {
+        extra += room.pts.map((p, i) => `<span class="ag-pl-h ${this.sel.corner === i ? "on" : ""}" data-pe-handle="${i}" style="${pct(p)}"></span>`).join("");
+        extra += room.pts.map((p, i) => {
+          const q = room.pts[(i + 1) % room.pts.length];
+          return `<span class="ag-pl-h mid" data-pe-mid="${i}" style="${pct([(p[0] + q[0]) / 2, (p[1] + q[1]) / 2])}"></span>`;
+        }).join("");
+        if (this.sel.corner !== null) {
+          const c = room.pts[this.sel.corner];
+          extra += this._chip(c, H, this._t("plCoord", { n: this.sel.corner + 1, x: this._fmtPct(c[0], W), y: this._fmtPct(c[1], H) }));
+        }
+      }
+    }
+    return this.plan.stageHtml(f, {
+      edit: true, tool: this.tool, drawing: Boolean(d), grid: this.grid, svgExtra: svg, extra,
+      markCls: (e) => `${d ? "dim" : ""} ${this.sel?.kind === "mark" && this.sel.e === e ? "sel" : ""}`,
+      roomCls: (id) => (this.sel?.kind === "room" && this.sel.id === id ? "sel" : ""),
+    });
+  }
+
+  // Die Angabe neben dem Punkt: reicht rechts der Platz nicht (Breite des Textes im Verhältnis zur Fläche), steht sie links, unten darüber
+  _chip([x, y], H, text) {
+    const width = this.dlg?.querySelector("[data-pe-stage]")?.getBoundingClientRect().width || 700;
+    const units = ((text.length * 6.8 + 28) / width) * W;
+    const flip = `${x + units + 20 > W ? "flip-x" : ""} ${y > H - 70 ? "flip-y" : ""}`;
+    return `<span class="ag-pl-coord ${flip}" style="left:${x / 10}%;top:${(y / H) * 100}%">${esc(text)}</span>`;
+  }
+
+  _cross(cur, H, text) {
+    return `<span class="ag-pl-cx" style="left:${cur[0] / 10}%"></span><span class="ag-pl-cy" style="top:${(cur[1] / H) * 100}%"></span><span class="ag-pl-cc" style="left:${cur[0] / 10}%;top:${(cur[1] / H) * 100}%"></span>${this._chip(cur, H, text)}`;
+  }
+
+  _sideHtml(f) {
+    const t = (k, v) => esc(this._t(k, v));
+    const parts = [];
+    const d = this.drawing;
+    if (d) {
+      const n = d.rect ? (d.a ? 1 : 0) : d.pts.length;
+      parts.push(`<div class="ag-card ag-pl-box"><div class="ag-pl-boxhead"><span class="ag-oav on" aria-hidden="true">${ic(d.rect ? "rect" : "poly", 20)}</span><b>${t("plNewRoom")}</b></div>
+        <div class="ag-pl-note">${ic("crosshairs", 18)}<span>${t(d.rect ? "plRectHint" : "plDrawHint")}</span></div>
+        <div class="ag-pl-btns"><button class="ag-btn" data-pe="draw-back" ${n ? "" : "disabled"}>${ic("undo", 18)}${t("plPointBack")}</button><button class="ag-btn" data-pe="draw-cancel">${t("plCancelDraw")}</button>
+        <button class="ag-btn primary" data-pe="draw-done" ${this._canFinish() ? "" : "disabled"}>${ic("check", 18)}${t("plDone")}</button></div></div>`);
+      parts.push(this._padCard(true));
+      return parts.join("");
+    }
+    if (this.pick) parts.push(`<div class="ag-pl-note">${ic("info", 18)}<span>${t("plPickHint", { name: this._name(this.pick) })}</span></div>`);
+    if (this.sel?.kind === "mark") {
+      const e = this.sel.e;
+      const [icon] = DC[this.host._sensor(e).device_class] || ["sensor"];
+      parts.push(`<div class="ag-card ag-pl-box"><div class="ag-pl-boxhead"><span class="ag-av">${ic(icon, 18)}</span><b title="${esc(this._name(e))}">${esc(this._name(e))}</b></div>
+        <div class="ag-pl-note">${ic("cursor", 18)}<span>${t("plMarkSelected", { name: this._name(e) })}</span></div>
+        <div class="ag-pl-btns"><button class="ag-btn" data-pe="mark-remove">${ic("trash", 18)}${t("plRemoveMark")}</button></div></div>`);
+      parts.push(this._padCard(false));
+    } else if (this.sel?.kind === "room") {
+      const room = f.rooms.find((r) => r.id === this.sel.id);
+      if (room) {
+        const c = this.sel.corner;
+        parts.push(`<div class="ag-card ag-pl-box"><div class="ag-pl-boxhead"><span class="ag-oav on" aria-hidden="true">${ic("rect", 20)}</span><b title="${esc(room.name)}">${esc(room.name)}</b></div>
+          <div class="ag-pl-note">${ic("cursor", 18)}<span>${c === null ? t("plRoomMoveHint") : t("plCornerHint", { n: c + 1 })}</span></div>
+          <div class="ag-pl-btns"><button class="ag-btn" data-pe="room-edit" data-id="${esc(room.id)}">${ic("pencil", 18)}${t("plRoomEdit")}</button>
+          ${c !== null && room.pts.length > 3 ? `<button class="ag-btn" data-pe="corner-del">${ic("minus", 18)}${t("plCornerDel")}</button>` : ""}
+          <button class="ag-btn" data-pe="room-del" data-id="${esc(room.id)}">${ic("trash", 18)}${t("plRoomDelete")}</button></div></div>`);
+        parts.push(this._padCard(false));
+      }
+    }
+    parts.push(this._trayCard(f), this._roomsCard(f));
+    return parts.join("");
+  }
+
+  // Steuerkreuz: vier Pfeile, die Mitte setzt den Punkt (beim Zeichnen) oder beendet die Auswahl; darüber der Schritt und das Raster
+  _padCard(drawing) {
+    const t = (k, v) => esc(this._t(k, v));
+    const can = !drawing || Boolean(this.drawing?.cur);
+    const arrow = (cls, dx, dy, label) => `<button class="${cls}" data-pe="nudge" data-dx="${dx}" data-dy="${dy}" title="${t(label)}" aria-label="${t(label)}">${ic("chevRight", 24)}</button>`;
+    return `<div class="ag-card ag-pl-box" data-pe-pad><div class="ag-pl-boxhead"><span class="ag-oav on" aria-hidden="true">${ic("crosshairs", 20)}</span><div style="min-width:0"><b>${t("plPad")}</b><div class="ag-t2 ag-small">${t("plPadHint")}</div></div></div>
+      <div class="ag-pl-pad"><div class="col"><div class="ag-t2 ag-small">${t("plStep")}</div>
+        <div class="ag-seg small" role="tablist" data-seg="plstep">${STEPS.map((s) => `<button role="tab" data-pe="step" data-step="${s}" class="${this.step === s ? "on" : ""}" aria-selected="${this.step === s}"><span>${s}</span></button>`).join("")}</div>
+        <button class="ag-chip ${this.grid ? "on" : ""}" data-pe="grid" aria-pressed="${this.grid}">${t("plGrid")}</button></div>
+        <div class="ag-pl-dpad" role="group" aria-label="${t("plPad")}"><span></span>${arrow("up", 0, -1, "plUp")}<span></span>${arrow("lf", -1, 0, "plLeft")}
+          <button class="mid" data-pe="point" ${can ? "" : "disabled"} title="${t(drawing ? "plSetPoint" : "done")}" aria-label="${t(drawing ? "plSetPoint" : "done")}">${ic("check", 24)}</button>${arrow("rt", 1, 0, "plRight")}<span></span>${arrow("dn", 0, 1, "plDown")}<span></span></div></div></div>`;
+  }
+
+  // Sensoren, die einer Anlage zugeordnet sind (nur Ja/Nein-Sensoren: der Plan zeigt keine Messwerte)
+  _sensors() {
+    return [...this.host.list.members().keys()].filter((id) => BINARY.test(id));
+  }
+
+  _trayRows() {
+    const t = (k, v) => esc(this._t(k, v));
+    const cur = this.floor();
+    const all = this._sensors();
+    if (!all.length) return `<div class="ag-pl-none ag-t2">${t("plTrayNone")}</div>`;
+    const info = (id) => this.host._sensor(id);
+    const rows = all.map((id) => ({ id, name: this._name(id), area: info(id).area || "", at: this._placed(id) }))
+      .filter((r) => (this.all || !r.at) && matchQuery(this.q, r.name, r.id, r.area))
+      .sort((a, b) => Number(Boolean(a.at)) - Number(Boolean(b.at)) || a.name.localeCompare(b.name));
+    if (!rows.length) return `<div class="ag-pl-none ag-t2">${t(this.q ? "noSensors" : "plTrayEmpty")}</div>`;
+    return rows.map((r) => {
+      const here = r.at && r.at.id === cur.id;
+      const sub = [r.area, here ? this._t("plPlaced") : r.at ? this._t("plPlacedOn", { floor: r.at.name }) : ""].filter(Boolean).join(" · ");
+      const [icon] = DC[info(r.id).device_class] || ["sensor"];
+      const sel = this.pick === r.id || (this.sel?.kind === "mark" && this.sel.e === r.id);
+      return `<div class="ag-pl-row hit ${sel ? "pick" : ""} ${here ? "done" : ""}" data-pe="tray" data-id="${esc(r.id)}" role="button" tabindex="0"><span class="ag-av">${ic(icon, 18)}</span>
+        <span class="tx"><b title="${esc(r.name)}">${esc(r.name)}</b><small>${esc(sub)}</small></span><span style="color:${here ? "var(--ag-success)" : "var(--ag-text3)"}">${ic(here ? "check" : "grip", 20)}</span></div>`;
+    }).join("");
+  }
+
+  _trayCard() {
+    const t = (k, v) => esc(this._t(k, v));
+    const all = this._sensors();
+    const open = all.filter((id) => !this._placed(id)).length;
+    return `<div class="ag-card ag-pl-box" data-pe-tray><div class="ag-pl-boxhead"><b>${t("plTray")}</b><span class="ag-t2">${t("plTrayCount", { count: open })}</span></div>
+      <div class="ag-t2 ag-small">${t("plTrayTap")}</div>
+      ${searchField("data-pe", "tray-search", this.q, this._t("plSearch"), this._t("clearSearch"))}
+      <div class="ag-pl-btns"><button class="ag-chip ${this.all ? "" : "on"}" data-pe="tray-filter" data-v="open">${t("plNotPlaced")} <span class="ag-t2">${open}</span></button>
+        <button class="ag-chip ${this.all ? "on" : ""}" data-pe="tray-filter" data-v="all">${t("plAll")} <span class="ag-t2">${all.length}</span></button></div>
+      <div class="ag-pl-trayrows" data-pe-part="trayrows">${this._trayRows()}</div></div>`;
+  }
+
+  _roomsCard(f) {
+    const t = (k, v) => esc(this._t(k, v));
+    const rows = f.rooms.map((r) => `<div class="ag-pl-row hit ${this.sel?.kind === "room" && this.sel.id === r.id ? "pick" : ""}" data-pe="room-pick" data-id="${esc(r.id)}"><span class="ag-av">${ic("rect", 18)}</span>
+      <span class="tx"><b title="${esc(r.name)}">${esc(r.name)}</b><small>${esc(this._nSensors(r.sensors.length))}</small></span>
+      <button class="ag-iconbtn" data-pe="room-edit" data-id="${esc(r.id)}" title="${t("plRoomEdit")}" aria-label="${t("plRoomEdit")}">${ic("pencil", 18)}</button>
+      <button class="ag-iconbtn" data-pe="room-del" data-id="${esc(r.id)}" title="${t("plRoomDelete")}" aria-label="${t("plRoomDelete")}">${ic("trash", 18)}</button></div>`).join("");
+    return `<div class="ag-card ag-pl-box"><div class="ag-pl-boxhead"><b>${t("plRooms")}</b><span class="ag-t2">${f.rooms.length}</span></div>${rows || `<div class="ag-pl-none ag-t2">${t("plRoomsNone")}</div>`}</div>`;
+  }
+
+  _floorsHtml() {
+    const t = (k, v) => esc(this._t(k, v));
+    const list = [...this.draft.floors].reverse(); // oben das höchste Stockwerk, wie im Haus
+    const size = (n) => (n >= 1048576 ? `${(n / 1048576).toLocaleString(undefined, { maximumFractionDigits: 1 })} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
+    const rows = list.map((f, i) => {
+      const info = f.image ? this.imgInfo(f.image) : null;
+      const sub = [this._t("plFloorCounts", { sensors: this._nSensors(f.marks.length), rooms: this._nRooms(f.rooms.length) }), info ? this._t("plFloorImage", { size: size(info.size || 0) }) : this._t("plFloorNoImage")].join(" · ");
+      return `<div class="ag-pl-floorrow">${this.host.hasAttribute("narrow") ? "" : `<span style="color:var(--ag-text3)">${ic("grip", 20)}</span>`}<span class="ag-av">${ic("layers", 18)}</span>
+        <span class="tx"><b>${esc(f.name)} <span class="ag-t2" style="font-weight:400">· ${esc(f.short)}</span></b><small>${esc(sub)}</small></span>
+        <span class="acts"><button class="ag-iconbtn" data-pe="floor-up" data-id="${esc(f.id)}" ${i === 0 ? "disabled" : ""} title="${esc(this._t("stepUp"))}" aria-label="${esc(this._t("stepUp"))}">${ic("arrowUp", 18)}</button>
+        <button class="ag-iconbtn" data-pe="floor-down" data-id="${esc(f.id)}" ${i === list.length - 1 ? "disabled" : ""} title="${esc(this._t("stepDown"))}" aria-label="${esc(this._t("stepDown"))}">${ic("arrowDown", 18)}</button>
+        <button class="ag-iconbtn" data-pe="floor-edit" data-id="${esc(f.id)}" title="${t("plFloorEdit")}" aria-label="${t("plFloorEdit")}">${ic("pencil", 18)}</button>
+        <button class="ag-iconbtn" data-pe="floor-del" data-id="${esc(f.id)}" title="${t("plFloorDelete")}" aria-label="${t("plFloorDelete")}">${ic("trash", 18)}</button></span></div>`;
+    }).join("");
+    return `<div class="ag-dlg-body">${iconTitle("layers", "on", this._t("plFloorsTitle"))}<div class="ag-t2 ag-small">${t("plFloorsHint")}</div>
+      <div class="ag-rtsum"><button class="ag-btn" data-pe="floor-add">${ic("plus", 18)}${t("plAddFloorTip")}</button></div><div>${rows}</div>
+      <div class="ag-dlg-btns"><button class="ag-btn primary" data-pe="floors-close">${t("done")}</button></div></div>`;
+  }
+
+  _formHtml() {
+    const t = (k, v) => esc(this._t(k, v));
+    const f = this.form;
+    const adding = !f.id;
+    const info = f.image ? this.imgInfo(f.image) : null;
+    const url = f.image ? this.plan.img(f.image, info) : null;
+    const thumb = url && url !== "loading" && url !== "error" ? `<img src="${esc(url)}" alt="">` : ic("plan", 28);
+    const size = info ? (info.size >= 1048576 ? `${(info.size / 1048576).toLocaleString(undefined, { maximumFractionDigits: 1 })} MB` : `${Math.max(1, Math.round(info.size / 1024))} KB`) : "";
+    const problem = f.problem ? `<div class="ag-err ag-small" role="alert">${t(f.problem, { max: this.limits.floors || 12 })}</div>` : "";
+    const imgError = f.error ? `<div class="ag-err ag-small" role="alert">${esc(this._t(`plErr_${f.error}`) === `plErr_${f.error}` ? this._t("plErr_server") : this._t(`plErr_${f.error}`))}</div>` : "";
+    const drop = `<div class="ag-pl-drop"><div class="thumb">${thumb}</div><div class="tx">${f.busy ? `<b>${t("plUploading")}</b>` : info ? `<b>${esc(f.fileName || this._t("plImage"))}</b><small>${t("plImageInfo", { w: info.w, h: info.h, size })}</small>` : `<b>${t("plNoImage")}</b>`}
+      <small>${t("plImageShrunk")}</small>${info && !adding ? `<small>${t("plImageKeep")}</small>` : ""}</div></div>
+      <div class="ag-pl-btns" style="margin-top:8px"><button class="ag-btn" data-pe="fl-pick" ${f.busy ? "disabled" : ""}>${ic("upload", 18)}${t(info ? "plChangeImage" : "plPickImage")}</button>${info ? `<button class="ag-btn" data-pe="fl-noimg" ${f.busy ? "disabled" : ""}>${t("plRemoveImage")}</button>` : ""}</div>
+      <input type="file" hidden data-pe="fl-file" accept="image/png,image/jpeg,image/webp,image/svg+xml,image/gif,image/*">${imgError}`;
+    const sug = adding ? `<div class="ag-pl-sug">${this._suggest().map((s, i) => `<button class="ag-chip" data-pe="fl-sug" data-i="${i}">${esc(s)}</button>`).join("")}</div>` : "";
+    return `<div class="ag-dlg-body">${iconTitle(adding ? "plus" : "pencil", "on", this._t(adding ? "plFloorAddTitle" : "plFloorEditTitle"))}
+      ${chapter(this._t("plName"), `<input class="ag-input" data-pe="fl-name" maxlength="${this.limits.name || 40}" value="${esc(f.name)}" autocomplete="off" aria-label="${t("plName")}">${sug}${problem}`)}
+      ${chapter(this._t("plShort"), `<input class="ag-input" data-pe="fl-short" maxlength="${this.limits.short || 4}" value="${esc(f.short)}" autocomplete="off" aria-label="${t("plShort")}">`, this._t("plShortHint"))}
+      ${chapter(this._t("plImage"), drop, this._t("plImageHint"))}
+      <div class="ag-dlg-btns"><button class="ag-btn" data-pe="floor-cancel">${t("cancel")}</button><button class="ag-btn primary" data-pe="floor-ok" ${f.busy ? "disabled" : ""}>${ic(adding ? "plus" : "check", 18)}${t(adding ? "plAddBtn" : "apply")}</button></div></div>`;
+  }
+
+  // Sensoren, die in einem Raum zur Wahl stehen: die auf diesem Stockwerk gesetzten und die, die der Raum schon nennt
+  _roomChoices() {
+    const f = this.floor();
+    const r = this.roomForm;
+    const ids = new Set([...f.marks.map((m) => m.e), ...r.sensors]);
+    return [...ids].map((id) => ({ id, name: this._name(id) })).sort((a, b) => a.name.localeCompare(b.name));
+  }
+
+  _roomHtml() {
+    const t = (k, v) => esc(this._t(k, v));
+    const r = this.roomForm;
+    const adding = !r.id;
+    const rows = this._roomChoices().map(({ id, name }) => {
+      const on = r.sensors.has(id);
+      const [icon] = DC[this.host._sensor(id).device_class] || ["sensor"];
+      return `<div class="ag-pl-row" data-pe="rm-sensor" data-id="${esc(id)}" role="checkbox" aria-checked="${on}" tabindex="0"><span class="ag-box ${on ? "on" : ""}">${on ? ic("check", 16) : ""}</span>
+        <span class="ag-av">${ic(icon, 18)}</span><span class="tx"><b title="${esc(name)}">${esc(name)}</b></span></div>`;
+    }).join("");
+    const problem = r.error ? `<div class="ag-err ag-small" role="alert">${t(r.error)}</div>` : "";
+    return `<div class="ag-dlg-body">${iconTitle(adding ? "poly" : "pencil", "on", this._t(adding ? "plNewRoom" : "plRoomEdit"))}
+      ${chapter(this._t("plRoomName"), `<input class="ag-input" data-pe="rm-name" maxlength="${this.limits.name || 40}" value="${esc(r.name)}" autocomplete="off" aria-label="${t("plRoomName")}">${problem}`)}
+      ${chapter(this._t("plRoomSensorsTitle"), rows ? `<div class="ag-pl-sensorpick">${rows}</div>` : `<div class="ag-t2">${t("plRoomNone")}</div>`, adding ? this._t("plSuggestSensors") : "")}
+      <div class="ag-dlg-btns"><button class="ag-btn" data-pe="room-cancel">${t("cancel")}</button><button class="ag-btn primary" data-pe="room-ok">${ic(adding ? "plus" : "check", 18)}${t(adding ? "plAddBtn" : "apply")}</button></div></div>`;
+  }
+
+  // ----- Ereignisse; true = erledigt -----
+
+  onClick(el, ev) {
+    const act = el.dataset.pe;
+    const id = el.dataset.id;
+    const f = this.floor();
+    switch (act) {
+      case "tool":
+        this.tool = el.dataset.tool;
+        if (this.drawing && this.tool !== (this.drawing.rect ? "rect" : "poly")) this.drawing = null;
+        if (this.tool === "rect" || this.tool === "poly") {
+          this.sel = null;
+          this.pick = null;
+        }
+        this.render();
+        return true;
+      case "undo": this.undo(); return true;
+      case "redo": this.redo(); return true;
+      case "floor":
+        this.floorId = id;
+        this.sel = null;
+        this.pick = null;
+        this.drawing = null;
+        this.render();
+        return true;
+      case "floor-add": this.openFloorForm(null); return true;
+      case "floors": this.openFloorsDialog(); return true;
+      case "floors-close": this.host._closeDialog("ag-plfloors"); return true;
+      case "floor-edit": this.openFloorForm(id); return true;
+      case "floor-del": this._deleteFloor(id); return true;
+      case "floor-up": this._moveFloor(id, 1); return true; // oben = später in der Liste
+      case "floor-down": this._moveFloor(id, -1); return true;
+      case "floor-cancel":
+        this.form = null;
+        this.host._closeDialog("ag-plfloor");
+        return true;
+      case "floor-ok": this.floorOk(); return true;
+      case "fl-pick": this.host._root.querySelector("#ag-plfloor [data-pe=fl-file]")?.click(); return true;
+      case "fl-noimg":
+        this.form.image = null;
+        this.form.fileName = "";
+        this.renderForm();
+        return true;
+      case "fl-sug": {
+        const dlg = this.host._root.getElementById("ag-plfloor");
+        const name = this._suggest()[Number(el.dataset.i)];
+        this.form.name = name;
+        this.form.problem = "";
+        if (!this.form.shortTouched) this.form.short = this._shorts()[Number(el.dataset.i)] || "";
+        this.renderForm();
+        this._focus("#ag-plfloor [data-pe=fl-name]");
+        void dlg;
+        return true;
+      }
+      case "step":
+        this.step = Number(el.dataset.step);
+        this.render();
+        return true;
+      case "grid":
+        this.grid = !this.grid;
+        this.render();
+        return true;
+      case "nudge":
+        if (ev?.detail === 0) this._nudge(Number(el.dataset.dx), Number(el.dataset.dy)); // Tastatur; Maus und Finger laufen über pointerdown
+        if (ev?.detail === 0) this.render();
+        return true;
+      case "point": this._centre(); return true;
+      case "draw-back": {
+        const d = this.drawing;
+        if (d) {
+          if (d.rect) {
+            d.a = null;
+            d.cur = null;
+          } else {
+            d.pts.pop();
+            d.cur = null;
+          }
+          this.render();
+        }
+        return true;
+      }
+      case "draw-cancel":
+        this.drawing = null;
+        this.render();
+        return true;
+      case "draw-done": this.finishDrawing(); return true;
+      case "mark-remove": if (this.sel?.kind === "mark") this._removeMark(this.sel.e); return true;
+      case "corner-del": this._deleteCorner(); return true;
+      case "room-pick":
+        if (ev?.target?.closest?.(".ag-iconbtn")) return false;
+        this.sel = { kind: "room", id, corner: null };
+        this.pick = null;
+        this.tool = "select";
+        this.drawing = null;
+        this.render();
+        return true;
+      case "room-edit": this.openRoomForm(id); return true;
+      case "room-del": this._deleteRoom(id); return true;
+      case "room-cancel":
+        this.roomForm = null;
+        this.host._closeDialog("ag-plroom");
+        return true;
+      case "room-ok": this.roomOk(); return true;
+      case "rm-sensor": {
+        const r = this.roomForm;
+        if (!r) return true;
+        if (r.sensors.has(id)) r.sensors.delete(id);
+        else r.sensors.add(id);
+        el.setAttribute("aria-checked", String(r.sensors.has(id)));
+        const box = el.querySelector(".ag-box");
+        box.classList.toggle("on", r.sensors.has(id));
+        box.innerHTML = r.sensors.has(id) ? ic("check", 16) : "";
+        return true;
+      }
+      case "tray": {
+        if (!f) return true;
+        const at = this._placed(id);
+        this.drawing = null;
+        if (at && at.id === f.id) {
+          this.sel = { kind: "mark", e: id };
+          this.pick = null;
+          this.tool = "select";
+        } else {
+          this.pick = id;
+          this.sel = null;
+          this.tool = "sensor";
+        }
+        this.render();
+        this._showStage();
+        return true;
+      }
+      case "tray-filter":
+        this.all = el.dataset.v === "all";
+        this.render();
+        return true;
+      case "tray-search-clear": {
+        const input = this.host._root.querySelector("#ag-planedit [data-pe=tray-search]");
+        this.q = "";
+        if (input) {
+          input.value = "";
+          input.focus();
+        }
+        el.hidden = true;
+        this.renderTray();
+        return true;
+      }
+      case "save": this.save(); return true;
+      case "reload": this.reload(); return true;
+      case "cancel": this.close(); return true;
+      default: return false;
+    }
+  }
+
+  onInput(el) {
+    const act = el.dataset.pe;
+    if (act === "tray-search") {
+      this.q = el.value;
+      const clear = this.host._root.querySelector("#ag-planedit [data-pe=tray-search-clear]");
+      if (clear) clear.hidden = !this.q;
+      this.renderTray();
+      return true;
+    }
+    if (act === "fl-name" && this.form) {
+      this.form.name = el.value;
+      if (!this.form.shortTouched) {
+        this.form.short = this._shortOf(el.value);
+        const short = this.host._root.querySelector("#ag-plfloor [data-pe=fl-short]");
+        if (short) short.value = this.form.short;
+      }
+      return true;
+    }
+    if (act === "fl-short" && this.form) {
+      this.form.short = el.value;
+      this.form.shortTouched = true;
+      return true;
+    }
+    if (act === "rm-name" && this.roomForm) {
+      this.roomForm.name = el.value;
+      return true;
+    }
+    return false;
+  }
+
+  onChange(el) {
+    if (el.dataset.pe === "fl-file") {
+      const file = el.files?.[0];
+      el.value = "";
+      this.pickImage(file);
+      return true;
+    }
+    return false;
+  }
+}

@@ -917,6 +917,7 @@ export class SystemUi {
       <div class="ag-rmap">${this._restoreRows()}</div>
       ${plan.settings ? `<label class="ag-orow ag-rename-ids"><div class="ag-otx"><b>${esc(this._t("bkSettingsSwitch"))}</b><small>${esc(this._t("bkSettingsHint"))}</small></div>
         <button type="button" class="ag-toggle on" data-sys="rs" role="switch" aria-checked="true" aria-label="${esc(this._t("bkSettingsSwitch"))}"></button></label>` : ""}
+      ${plan.settings && plan.plans ? `<div class="ag-t2 ag-small ag-rs-plan">${ic("plan", 16)} ${esc(this._t("plRestoreLine", plan.plans))}</div>` : ""}
       <div class="ag-t2 ag-small">${esc(this._t("bkCodesStay"))}</div>
       <div class="ag-dlg-err" aria-live="polite"></div>
       <div class="ag-dlg-btns"><button class="ag-btn" data-sys="code-close">${esc(this._t("cancel"))}</button><button class="ag-btn primary" data-sys="import-go" disabled>${esc(this._t("bkRestore"))}</button></div></div>`;

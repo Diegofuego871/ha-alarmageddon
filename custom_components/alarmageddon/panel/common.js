@@ -99,6 +99,14 @@ export const P = {
   cellphoneCheck: "M14.54 23H7C5.9 23 5 22.11 5 21V3C5 1.89 5.89 1 7 1H17C18.1 1 19 1.89 19 3V13C18.3 13 17.63 13.13 17 13.35V5H7V19H13C13 20.54 13.58 21.94 14.54 23M17.75 22.16L15 19.16L16.16 18L17.75 19.59L21.34 16L22.5 17.41L17.75 22.16",
   shieldCheck: "M10,17L6,13L7.41,11.59L10,14.17L16.59,7.58L18,9M12,1L3,5V11C3,16.55 6.84,21.74 12,23C17.16,21.74 21,16.55 21,11V5L12,1Z",
   wand: "M7.5,5.6L5,7L6.4,4.5L5,2L7.5,3.4L10,2L8.6,4.5L10,7L7.5,5.6M19.5,15.4L22,14L20.6,16.5L22,19L19.5,17.6L17,19L18.4,16.5L17,14L19.5,15.4M22,2L20.6,4.5L22,7L19.5,5.6L17,7L18.4,4.5L17,2L19.5,3.4L22,2M13.34,12.78L15.78,10.34L13.66,8.22L11.22,10.66L13.34,12.78M14.37,7.29L16.71,9.63C17.1,10 17.1,10.65 16.71,11.04L5.04,22.71C4.65,23.1 4,23.1 3.63,22.71L1.29,20.37C0.9,20 0.9,19.35 1.29,18.96L12.96,7.29C13.35,6.9 14,6.9 14.37,7.29Z",
+  // Plan der Übersicht (1.112.0): eigene, einfache Formen im Stil der übrigen. plan: Rahmen mit Wänden, layers: Stockwerke, cursor: Auswahlpfeil,
+  // rect: Rechteck, poly: Vieleck (Umriss), crosshairs: Fadenkreuz (Steuerkreuz)
+  plan: "M3,3H21V21H3ZM5,5V19H19V5ZM11,5H13V13H11ZM5,11H11V13H5ZM13,12H19V14H13ZM16,14H18V19H16Z",
+  layers: "M12,16L19.36,10.27L21,9L12,2L3,9L4.63,10.27M12,18.54L4.62,12.81L3,14.07L12,21.07L21,14.07L19.37,12.8L12,18.54Z",
+  cursor: "M6,3L18,11L12.5,12.5L14.5,18.5L12,19.5L10,13.5L6,17Z",
+  rect: "M4,6H20V18H4ZM6,8V16H18V8Z",
+  poly: "M4.5,18.5L6.0,6.5L14.5,3.5L20.0,11.5L14.0,20.0ZM13.2,17.0L16.9,11.7L13.5,6.7L8.2,8.6L7.3,16.0Z",
+  crosshairs: "M3.05,13H1V11H3.05C3.5,6.83 6.83,3.5 11,3.05V1H13V3.05C17.17,3.5 20.5,6.83 20.95,11H23V13H20.95C20.5,17.17 17.17,20.5 13,20.95V23H11V20.95C6.83,20.5 3.5,17.17 3.05,13M12,5A7,7 0 0,0 5,12A7,7 0 0,0 12,19A7,7 0 0,0 19,12A7,7 0 0,0 12,5Z",
 };
 // Symbole aus mehreren Teilen: "Ansicht" ist ein Auge mit Zahnrad (das Zahnrad schneidet eine Lücke in das Auge, damit beide lesbar bleiben)
 const RAW = {
@@ -353,6 +361,8 @@ export const TYPES = [
 ];
 export const DEFAULT_PRESETS = { door: ["reachable", "arm_on_close"], window: ["reachable"], motion: ["open_ok", "reachable"], environment: ["always"], tamper: ["offline_alarm"], other: [] };
 export const GONE = new Set(["unavailable", "unknown"]);
+// Plan der Übersicht (1.112.0): Dauer des Nachleuchtens einer Bewegung in Sekunden (0 = aus); der Server kennt sie nicht, sie gehört zur Ansicht des Geräts
+export const PLAN_GLOWS = [0, 30, 60, 300];
 
 // Suche in den Listen der Fenster (Routinen, eigene Töne, Sicherungen; 1.60.0): jedes Wort der Eingabe muss in einem der Texte vorkommen,
 // Gross- und Kleinschreibung zählen nicht. Die Texte sind alles, was die Zeile zeigt, dazu, was man kennt, aber nicht sieht (Entitäts-IDs).

@@ -110,7 +110,7 @@ CODE_LOCKOUT_STEPS: Final = (CODE_LOCKOUT_SECONDS, 120, 240, 480, 900)
 MANUFACTURER: Final = "Alarmageddon"
 
 # Panel (eingebautes iframe-Panel, siehe LEARNINGS)
-PANEL_VERSION: Final = 378  # Cache-Buster: bei jeder Änderung unter panel/ erhöhen
+PANEL_VERSION: Final = 379  # Cache-Buster: bei jeder Änderung unter panel/ erhöhen
 PANEL_URL_PATH: Final = "alarmageddon"
 PANEL_STATIC_URL_PATH: Final = "/alarmageddon_panel"
 PANEL_DIR: Final = "panel"
@@ -502,6 +502,33 @@ MAX_CUSTOM_SECONDS: Final = 30  # Länge eines eigenen Tons; er wird für die ge
 MAX_CUSTOM_RATE: Final = 48000
 MAX_CUSTOM_TOTAL_BYTES: Final = 12 * 1024 * 1024  # alle eigenen Töne zusammen
 MAX_CUSTOM_NAME: Final = 40
+# Plan der Übersicht (1.112.0): Stockwerke mit Bild, Sensoren und Räumen, ein gemeinsamer Plan für alle Anlagen. Bilder liegen im Verzeichnis
+# `alarmageddon_plans` der Konfiguration und sind nur mit Anmeldung und als Administrator abrufbar (ein Grundriss verrät, wo Sensoren fehlen).
+PLANS_STORE_KEY: Final = f"{DOMAIN}.plans"
+DATA_PLANS: Final = f"{DOMAIN}_plans"
+PLAN_IMAGE_ID_RE: Final = r"^plan_[0-9a-f]{12}$"
+PLAN_FLOOR_ID_RE: Final = r"^fl_[0-9a-f]{12}$"
+PLAN_ROOM_ID_RE: Final = r"^rm_[0-9a-f]{12}$"
+PLAN_SENSOR_RE: Final = r"^binary_sensor\.[a-z0-9_]{1,200}$"
+PLAN_IMAGES_URL: Final = "/api/alarmageddon/plan_images"
+PLAN_WIDTH: Final = 1000  # Breite jedes Plans in Einheiten; die Höhe folgt dem Seitenverhältnis des Bildes
+PLAN_DEFAULT_HEIGHT: Final = 750  # ohne Bild (Raster 4:3)
+PLAN_MIN_HEIGHT: Final = 100
+PLAN_MAX_HEIGHT: Final = 4000
+MAX_PLAN_FLOORS: Final = 12
+MAX_PLAN_ROOMS: Final = 60  # je Stockwerk
+MAX_PLAN_POINTS: Final = 64  # Ecken je Raum (mindestens 3)
+MAX_PLAN_MARKS: Final = 400  # Sensoren auf dem Plan, alle Stockwerke zusammen
+MAX_PLAN_ROOM_SENSORS: Final = 100
+MAX_PLAN_IMAGE_BYTES: Final = 3 * 1024 * 1024  # ein Bild
+MAX_PLAN_TOTAL_BYTES: Final = 12 * 1024 * 1024  # alle Bilder zusammen, auch noch nicht gespeicherte
+MAX_PLAN_PENDING: Final = 12  # hochgeladene Bilder, die noch kein gespeicherter Plan nennt
+MIN_PLAN_SIDE: Final = 64
+MAX_PLAN_SIDE: Final = 4096
+MAX_PLAN_PIXELS: Final = 12_000_000
+MAX_PLAN_NAME: Final = 40
+MAX_PLAN_SHORT: Final = 4
+PLAN_IMAGE_GRACE: Final = 3600  # Sekunden, die ein hochgeladenes, nie gespeichertes Bild bleibt (offener Entwurf auf einem anderen Gerät)
 PREALARM_MAX_SECONDS: Final = 600
 SOUNDS_URL_PATH: Final = "/alarmageddon_sounds"
 DATA_SOUNDS: Final = f"{DOMAIN}_sounds_registered"

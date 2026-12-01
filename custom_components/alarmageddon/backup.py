@@ -33,8 +33,9 @@ from homeassistant.helpers.event import async_call_later, async_track_time_chang
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
-from .const import AUTO_BACKUP_DAYS, AUTO_BACKUP_START_DELAY, BACKUPS_STORE_KEY, DATA_AUTO_BACKUP, DATA_HEALTHCHECK, DATA_SETTINGS, DEFAULT_PRESETS, CONF_CODE_ACK_REQUIRED, CONF_CODES, CONF_MONITORS, CONF_ROUTINES, CONF_CODE_ARM_REQUIRED, DATA_CUSTOM_SOUNDS, DATA_RECIPIENT_GROUPS, DOMAIN, MAX_BACKUPS, MODE_ENABLED_DEFAULT, MODE_ENABLED_KEY
+from .const import AUTO_BACKUP_DAYS, AUTO_BACKUP_START_DELAY, BACKUPS_STORE_KEY, DATA_AUTO_BACKUP, DATA_HEALTHCHECK, DATA_SETTINGS, DEFAULT_PRESETS, CONF_CODE_ACK_REQUIRED, CONF_CODES, CONF_MONITORS, CONF_ROUTINES, CONF_CODE_ARM_REQUIRED, DATA_CUSTOM_SOUNDS, DATA_PLANS, DATA_RECIPIENT_GROUPS, DOMAIN, MAX_BACKUPS, MODE_ENABLED_DEFAULT, MODE_ENABLED_KEY
 from .custom_sounds import valid_backup_sounds
+from .plans import PlanError, counts as plan_counts, valid_backup_plans
 from .monitor import check_monitors
 from .routines import check_routines, migrate_options
 from .schemas import SYSTEM_OPTIONS_SCHEMA
@@ -61,6 +62,11 @@ async def async_export(hass: HomeAssistant, integration_version: str | None) -> 
         # Nur bekannte Schlüssel: so kommt nie ein Code-Hash in die Datei. Geprüft wird beim Einlesen.
         options = {k: v for k, v in entry.options.items() if k in ALLOWED}
         systems.append({"title": entry.title, "options": options})
+    shared = {"presets": settings.presets, "presets_reachable": True, "notify": settings.notify, "names_with_device": settings.names_with_device, "healthchecks": settings.healthchecks, "recipient_groups": settings.recipient_groups, "delivery": settings.delivery,
+              "custom_sounds": await registry.async_export() if (registry := hass.data.get(DATA_CUSTOM_SOUNDS)) is not None else []}
+    # Plan der Übersicht (1.112.0): mit seinen Bildern (Base64). Ohne Plan steht kein Schlüssel da: ein Wiederherstellen lässt dann einen vorhandenen Plan, wie er ist
+    if (floor_plans := hass.data.get(DATA_PLANS)) is not None and (exported := await floor_plans.async_export()) is not None:
+        shared["plans"] = exported
     return {
         "format": FORMAT,
         "version": VERSION,
@@ -68,8 +74,7 @@ async def async_export(hass: HomeAssistant, integration_version: str | None) -> 
         "created": dt_util.utcnow().isoformat(),
         # Eigene Töne (1.39.0): die Schritte verweisen nur auf die Kennung, die Datei steckt hier (Base64), damit ein Wiederherstellen nichts vermisst
         # HealthCheck (1.65.0): die Lebenszeichen mit ihren URLs gehören ins Backup (Entscheid des Nutzers 2026-11-18)
-        "settings": {"presets": settings.presets, "presets_reachable": True, "notify": settings.notify, "names_with_device": settings.names_with_device, "healthchecks": settings.healthchecks, "recipient_groups": settings.recipient_groups, "delivery": settings.delivery,
-                     "custom_sounds": await registry.async_export() if (registry := hass.data.get(DATA_CUSTOM_SOUNDS)) is not None else []},
+        "settings": shared,
         "systems": systems,
     }
 
@@ -119,7 +124,16 @@ def validate(data: Any, hass: HomeAssistant) -> dict[str, Any]:
         # Empfängergruppen (1.100.0); ältere Backups kennen sie nicht, dann bleiben die Gruppen, wie sie sind
         "recipient_groups": valid_recipient_groups(settings["recipient_groups"]) if isinstance(settings.get("recipient_groups"), list) else None,
         "delivery": valid_delivery_map(settings["delivery"]) if isinstance(settings.get("delivery"), dict) else None,
+        # Plan der Übersicht (1.112.0); ältere Backups und Backups ohne Plan kennen ihn nicht, dann bleibt der vorhandene Plan, wie er ist
+        "plans": _valid_plans(settings.get("plans")),
     }
+
+
+def _valid_plans(raw: Any) -> dict[str, Any] | None:
+    try:
+        return valid_backup_plans(raw)
+    except PlanError as err:
+        raise vol.Invalid("invalid_backup") from err
 
 
 class RestoreError(Exception):
@@ -144,7 +158,8 @@ def plan(hass: HomeAssistant, backup: dict[str, Any]) -> dict[str, Any]:
         for i, s in enumerate(backup["systems"])
     ]
     targets = [{"entry_id": e.entry_id, "title": e.title} for e in entries]
-    return {"systems": found, "missing": missing, "settings": any(backup.get(k) is not None for k in ("presets", "notify", "names_with_device", "healthchecks", "recipient_groups", "delivery")), "items": items, "targets": targets, "sounds": len(backup.get("custom_sounds") or [])}
+    return {"systems": found, "missing": missing, "settings": any(backup.get(k) is not None for k in ("presets", "notify", "names_with_device", "healthchecks", "recipient_groups", "delivery", "plans")), "items": items, "targets": targets, "sounds": len(backup.get("custom_sounds") or []),
+            "plans": plan_counts(backup["plans"]["floors"]) if backup.get("plans") else None}
 
 
 def _resolve(hass: HomeAssistant, backup: dict[str, Any], mapping: list[dict[str, Any]] | None) -> list[tuple[dict[str, Any], ConfigEntry | str]]:
@@ -204,6 +219,13 @@ async def async_restore(hass: HomeAssistant, backup: dict[str, Any], mapping: li
     targets = _resolve(hass, backup, mapping)
     _check_active_modes(targets)
     settings = await async_get_settings(hass)
+    # Der Plan der Übersicht (1.112.0) vor allem anderen: er prüft alles, bevor er etwas schreibt, ein beschädigtes Backup ändert dann nichts. Er ersetzt den
+    # vorhandenen Plan (ein Plan ist ein Ganzes), wie die übrigen gemeinsamen Einstellungen, und folgt demselben Schalter
+    if restore_settings and backup.get("plans") is not None and (floor_plans := hass.data.get(DATA_PLANS)) is not None:
+        try:
+            await floor_plans.async_import(backup["plans"])
+        except PlanError as err:
+            raise RestoreError("invalid_backup") from err
     # Eigene Töne zuerst: die Schritte der Anlagen verweisen auf sie (nur was fehlt wird zurückgeholt, Vorhandenes bleibt)
     registry = hass.data.get(DATA_CUSTOM_SOUNDS)
     if registry is not None and backup.get("custom_sounds"):
@@ -294,9 +316,21 @@ def _sounds_of(data: dict[str, Any]) -> list[dict[str, Any]]:
     return [s for s in sounds if isinstance(s, dict)] if isinstance(sounds, list) else []
 
 
+def _plan_images_of(data: dict[str, Any]) -> list[dict[str, Any]]:
+    settings = data.get("settings")
+    plans = settings.get("plans") if isinstance(settings, dict) else None
+    images = plans.get("images") if isinstance(plans, dict) else None
+    return [i for i in images if isinstance(i, dict)] if isinstance(images, list) else []
+
+
+def _blobs_of(data: dict[str, Any]) -> list[tuple[dict[str, Any], str]]:
+    """Alles in einem Backup, das als grosse Datei einmal in der Ablage steht (nach Prüfsumme): eigene Töne (`wav`) und Bilder des Plans (`data`)."""
+    return [*((s, "wav") for s in _sounds_of(data)), *((i, "data") for i in _plan_images_of(data))]
+
+
 async def _save_store(hass: HomeAssistant, items: list[dict[str, Any]], blobs: dict[str, str]) -> None:
     # Töne, die keine Sicherung mehr nennt, fallen aus der Ablage: jede Datei steht nur einmal da, auch in zehn Sicherungen
-    used = {s.get("sha256") for b in items for s in _sounds_of(b["data"])}
+    used = {item.get("sha256") for b in items for item, _field in _blobs_of(b["data"])}
     await _store(hass).async_save({"backups": items, "blobs": {k: v for k, v in blobs.items() if k in used}})
 
 
@@ -319,10 +353,10 @@ async def _create_backup(hass: HomeAssistant, integration_version: str | None, n
     name = " ".join(name.split())[:60]
     # Die Töne stehen einmal in der Ablage (nach ihrer Prüfsumme), die Sicherung nennt nur die Prüfsumme
     stored = copy.deepcopy(data)
-    for sound in _sounds_of(stored):
-        digest = hashlib.sha256(sound["wav"].encode()).hexdigest()
-        blobs[digest] = sound.pop("wav")
-        sound["sha256"] = digest
+    for item, field in _blobs_of(stored):
+        digest = hashlib.sha256(item[field].encode()).hexdigest()
+        blobs[digest] = item.pop(field)
+        item["sha256"] = digest
     if auto and (newest := next((b for b in items if b.get("auto")), None)) is not None and _same(newest["data"], stored):
         return None  # nichts hat sich geändert: keine zweite gleiche Sicherung (die fünf sollen verschiedene Stände zeigen)
     item = {"id": uuid.uuid4().hex[:12], "name": name, "created": data["created"], "auto": auto, "data": stored}
@@ -398,6 +432,10 @@ async def async_get_backup(hass: HomeAssistant, backup_id: str) -> dict[str, Any
             if wav:
                 restored.append({"id": sound.get("id"), "name": sound.get("name"), "wav": wav})
         settings["custom_sounds"] = restored
+    plans = settings.get("plans") if isinstance(settings, dict) else None
+    if isinstance(plans, dict) and isinstance(plans.get("images"), list):
+        # Bilder des Plans aus der Ablage zurückholen; fehlt eines, fehlt es im Backup (das Zurückholen meldet es als ungültig)
+        plans["images"] = [{"id": i.get("id"), "mime": i.get("mime"), "data": blob} for i in _plan_images_of(data) if (blob := i.get("data") or blobs.get(str(i.get("sha256"))))]
     return data
 
 

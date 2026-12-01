@@ -7,6 +7,29 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.112.0] - 2026-12-01
+
+### Added
+
+- **Floor plan: a third layout of the overview.** Next to "List" and "Cards" there is now "Plan" (switch in the row of the overview; on the phone in a row of its own). It shows one floor at a time with its plan image, the sensors as symbols (the same tile as in the list, tap opens the sensor view) and the rooms you drew. A room is **orange** while a sensor in it is open or detects motion, **red** while an alarm triggered by a sensor of the room is running or a danger sensor of the room is on (smoke, gas, carbon monoxide, heat, water leak, glass break, tamper), and **grey and dashed** while a sensor of the room is unreachable (never orange: a failed sensor is not an open one). A tap on a room opens a sheet with its sensors. The floor strip on top shows a counter on every floor where something is active; the floor opens by itself on the one with an alarm, otherwise on the most active one. The card "Active now" lists every sensor that is orange or red, with its room and floor. The filters of the overview dim the symbols that do not match, they never empty the plan. In this layout the cards of the alarm systems scroll away (in the list they stay in place on a tall window), so the plan keeps the height.
+- **Edit mode for the plan.** "Edit" opens a large window (full screen on the phone) with a draft, "Cancel" and "Save" like everywhere else; the footer counts the unsaved changes and closing asks first. In it you add, rename, reorder and delete floors ("Manage floors", the highest floor on top), upload the plan image per floor, place sensors (select one in the tray and tap the plan, or drag it; the tray shows which sensors are not placed yet and has a search and a filter) and draw rooms as a **rectangle** (drag from corner to corner) or a **polygon** (3 to 64 corners). The **arrow pad** (four arrows and a button that sets the point, the arrow keys of the keyboard work too) moves the crosshair, a selected corner, a selected sensor or the whole room by one step; the step (1, 5 or 20 units of 1000 across the plan) is chosen next to it. A coordinate label shows where the point is. Undo and redo cover every step. A room gets a name; the sensors inside it are suggested by their position, you can change the list. Floors work without an image too (drawing on a grid).
+- **Plan images.** PNG, JPEG and WebP; your browser reduces large images to at most 2400 pixels, recodes photos as JPEG and turns SVG and GIF into PNG before uploading. PDF is refused with a clear message (export the plan as an image or take a photo of it). A floor can have its own image, the plan keeps the proportions of the image, and sensors and rooms keep their place relative to it.
+- **View options for the plan.** In the window "View": names below the symbols, colour the rooms (on by default), adapt the plan to the dark theme (inverts light plans so they do not glare, on by default) and **"Keep rooms lit after motion"** (off, 30 seconds, 1 minute, 5 minutes; default 1 minute): many motion sensors report for a few seconds only, so the room stays orange for the chosen time afterwards (display only).
+- **Several people at the same time.** Saving the plan checks a revision: if another device saved a newer version in the meantime, the footer says so, "Save" is locked and "Reload" shows the newer plan. A draft you did not touch follows the plan of the server without any question.
+- **Backup, reset and diagnostics.** The plan (floors, symbols, rooms, images) is part of the Alarmageddon backup and replaces the existing plan on restoring (with the switch "Restore the shared settings too"); the preview before restoring shows floors, sensors and rooms. "Reset shared data" removes the plan with its images. The diagnostics contain only counts, never names or images.
+- Tests: `tests/test_plans.py` (119 tests: format, limits, image sniffing, upload and download views, saving, conflicts, backup, reset, diagnostics), 40 new lines in the mutation check, the suite `plan-e2e.mjs` (view, edit, upload, conflict, backup preview; both languages, computer and phone).
+
+### Changed
+
+- **Texts of the backup:** "What is in the backup?" and the hint under the backup settings name the floor plan. The line "Reset shared data" names it as well.
+
+### Security
+
+- **The plan only displays.** Nothing of it triggers an alarm, acknowledges, arms or disarms, and an error in the plan never touches the alarm system. The sensors on the plan are only read.
+- **Plan images are only for administrators.** Upload and download need a logged-in administrator (`/api/alarmageddon/plan_images`); a floor plan shows where sensors are missing, so there is no unauthenticated access. The panel loads an image with the login of the panel and shows it as a local image (`blob:`).
+- **The server never decodes an image.** The format comes from the first bytes (never from the file name), only the header is read (with bounded loops) to get the size; SVG and PDF are refused on the server whatever the file is called. Limits: 3 MB per image, 12 MB for all images, 4096 pixels per side, 12 megapixels, 12 images waiting. The image is delivered with `Content-Security-Policy: default-src 'none'; sandbox`, `X-Content-Type-Options: nosniff` and `Cache-Control: private, no-store`.
+- **The format of the plan is checked strictly** on saving and on restoring a backup: ids, names (no duplicates), at most 12 floors, 60 rooms per floor, 64 corners per room, 400 sensors on the plan, 100 per room, only `binary_sensor` entities, whole numbers inside the plan.
+
 ## [1.111.0] - 2026-11-30
 
 ### Changed
@@ -2796,6 +2819,7 @@ First pre-release: the alarm core with Apple HomeKit support. The graphical setu
 - **Restart:** state, delays and alarm continue after a restart or when the options change. An entry delay that ran out during the restart becomes an alarm. A sensor that comes back from "unavailable" as open does not trigger.
 - **Languages:** English and German.
 
+[1.112.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.112.0
 [1.111.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.111.0
 [1.110.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.110.0
 [1.109.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.109.0

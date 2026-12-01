@@ -33,6 +33,7 @@
 - **Keine Automationen, kein YAML.** Zonen je Modus, Ein- und Ausgangsverzögerung, Sirene und Alarmton, Routinen nach Zeit oder Gerät, Codes pro Person: alles eingebaut und grafisch eingestellt.
 - **Push-Meldungen von selbst.** Alarm, scharf, deaktiviert, Sensor nicht erreichbar, Batterie schwach (erst, wenn sie über mehrere Prüfungen schwach bleibt, nie bei einem einzelnen Ausreisser): Du wählst nur die Empfänger. Die Alarmmeldung bringt ihre Knöpfe mit ("Quittieren", "Deaktivieren"), auf Wunsch kritisch.
 - **Sensoren unter Beobachtung.** Batterie mit Prognose, Empfang, letzte Änderung und der Verlauf jedes Sensors über 30 Tage. Fällt ein Sensor im scharfen Zustand aus, erfährst du es.
+- **Sehen, wo es geschieht.** Ein Plan für jedes Stockwerk des Hauses mit den Sensoren darauf: ein Raum wird orange, wenn etwas darin offen ist oder sich bewegt, rot bei einem Alarm. Plan hochladen, Sensoren setzen, Räume zeichnen und mit einem Steuerkreuz auf dem Bildschirm genau einstellen, am Computer und auf dem Handy.
 - **Mehr als Einbruch.** Regeln der Überwachung für Kühlschrank, Keller oder Luft melden, wenn ein Wert seine Grenzen verlässt, getrennt vom Alarm und nie mit der Sirene.
 - **Behält sich selbst im Blick.** Ein Selbsttest prüft regelmässig (standardmässig alle paar Stunden, auf Wunsch bis alle 5 Minuten), ob alles, was die Anlagen brauchen, noch da und erreichbar ist. Ein HealthCheck-Dienst draussen (Healthchecks.io, Cronitor, Better Stack …) bekommt regelmässig ein Lebenszeichen und meldet sich, wenn Home Assistant verstummt; Alarmageddon protokolliert jedes Lebenszeichen und sagt dir, wenn ein Dienst nicht mehr antwortet.
 - **Nachvollziehbar.** Jeder Alarm wird mit Zeitachse aufgezeichnet: welcher Sensor, welche Schritte, welche Meldungen, wer quittiert hat.
@@ -84,6 +85,12 @@ Ein Tipp auf einen Sensor zeigt, was er getan hat: eine Grafik je Sensorart übe
 
 <p align="center"><img src="https://raw.githubusercontent.com/Diegofuego871/ha-alarmageddon/main/docs/img/sensor-de.png" alt="Sensoransicht einer Tür: Verlauf über 7 Tage mit Kennzahlen und Ereignisliste" width="100%"></p>
 
+### Plan
+
+Eine dritte Ansicht der Übersicht neben "Liste" und "Karten": dein Plan für jedes Stockwerk, die Sensoren als Symbole und die Räume, die du gezeichnet hast. Ein Raum ist orange, solange etwas darin offen ist oder sich bewegt, rot bei einem Alarm oder bei Rauch, Wasser und Gas, grau, solange ein Sensor darin nicht erreichbar ist. Ein Tipp auf ein Symbol öffnet die Sensoransicht. "Bearbeiten" öffnet den Editor: Stockwerke hinzufügen, das Planbild hochladen (PNG, JPEG oder WebP; andere Formate wandelt dein Browser um), Sensoren antippen und setzen, Räume als Rechteck oder Vieleck zeichnen und jeden Punkt mit dem Steuerkreuz genau einstellen. Der Plan zeigt nur an: er löst nie etwas aus, quittiert nichts und ändert nichts, und er gehört zum Backup.
+
+<p align="center"><img src="https://raw.githubusercontent.com/Diegofuego871/ha-alarmageddon/main/docs/img/plan-de.png" alt="Die Übersicht als Plan: das Erdgeschoss mit zwei orangen Räumen, die Stockwerkleiste mit Zählern und die Karte Jetzt aktiv" width="100%"></p>
+
 ### Überwachung
 
 Neben dem Alarm, standardmässig aus: Regeln für das, was nichts mit Einbrechern zu tun hat. Ein Kühlschrank, der zu warm wird, ein feuchter Keller, schlechte Luft. Sie melden "Ausserhalb der Grenzen" und "Wieder in Ordnung" und lösen nie die Sirene aus.
@@ -121,7 +128,7 @@ Eine Alarmanlage muss funktionieren, wenn etwas anderes es nicht tut. Das ist ei
 - **Speichern im scharfen Zustand:** Jedes Speichern lädt die Anlage neu; ein Sensor, der in diesem Moment öffnet oder ausfällt, wird danach ausgewertet, nie vergessen.
 - **Selbsttest:** prüft regelmässig, ob alles, was der Alarm braucht, da und erreichbar ist, und hält fest, was scheiterte; er liest nur und hält nie einen Alarm auf.
 - **HealthCheck:** Lebenszeichen an einen Dienst draussen melden ein verstummtes Home Assistant. Die Ping-URL steht ganz nur im Panel und im Backup, nie im Log oder in einer Meldung; ein Lebenszeichen wartet höchstens 10 Sekunden.
-- **Getestet:** über 1700 automatische Tests gegen ein echtes Home Assistant (in zwei Versionen), rund 9500 Prüfungen der Oberfläche und eine Mutationsprobe, die jede von 491 Schutzmassnahmen ausbaut und verlangt, dass ein Test scheitert.
+- **Getestet:** über 2100 automatische Tests gegen ein echtes Home Assistant (in zwei Versionen), rund 11 500 Prüfungen der Oberfläche und eine Mutationsprobe, die jede von 626 Schutzmassnahmen ausbaut und verlangt, dass ein Test scheitert.
 
 ### Grenzen
 

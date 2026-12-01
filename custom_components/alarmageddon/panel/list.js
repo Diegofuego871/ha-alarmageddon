@@ -2,7 +2,7 @@
 // Sortierung; zeigt Zustand, Batterie, Empfang, Firmware und mehr. Ansicht pro Browser gemerkt (localStorage).
 
 const V = new URL(import.meta.url).search;
-const { ic, esc, DC, GONE, TYPES, chapter, iconTitle } = await import(`./common.js${V}`);
+const { ic, esc, DC, GONE, TYPES, chapter, iconTitle, PLAN_GLOWS } = await import(`./common.js${V}`);
 
 const COLUMNS = ["area", "systems", "state", "battery", "forecast", "signal", "firmware", "model", "integration", "changed"];
 // Ansicht je Gerätetyp (wie Device Panel): Desktop und Handy haben eigene Spalten (Liste), Angaben (Karten), Gruppierung und Sortierung.
@@ -20,8 +20,13 @@ const FIELD_ON = {
 // Gruppierung der Sensorliste (Liste und Karten): nach Bereich, nach Sensorart, nach Anlage oder gar nicht
 const GROUPS = ["area", "type", "system", "none"];
 const GROUP_LABEL = { area: "groupedArea", type: "groupedType", system: "groupedSystem", none: "groupedNone" };
+// Optionen der Ansicht "Plan" (1.112.0): Namen an den Sensoren, Räume einfärben, Plan an das dunkle Design anpassen, Nachleuchten der Bewegung (Sekunden)
+const sanitizePlan = (raw) => {
+  const r = raw && typeof raw === "object" ? raw : {};
+  return { names: r.names === true, rooms: r.rooms !== false, dark: r.dark !== false, glow: PLAN_GLOWS.includes(r.glow) ? r.glow : 60 };
+};
 const defaultView = (kind) => ({
-  layout: "list", group: "area", sort: "name", dir: "asc",
+  layout: "list", group: "area", sort: "name", dir: "asc", plan: sanitizePlan(null),
   cols: COLUMNS.map((k) => [k, COL_ON[kind].includes(k)]),
   fields: COLUMNS.filter((k) => k !== "state").map((k) => [k, FIELD_ON[kind].includes(k)]),
 });
@@ -39,7 +44,8 @@ function sanitizeView(raw, kind) {
     return out;
   };
   return {
-    layout: raw.layout === "cards" ? "cards" : "list",
+    layout: ["cards", "plan"].includes(raw.layout) ? raw.layout : "list",
+    plan: sanitizePlan(raw.plan),
     group: GROUPS.includes(raw.group) ? raw.group : d.group,
     sort: ["name", ...COLUMNS].includes(raw.sort) ? raw.sort : d.sort,
     dir: raw.dir === "desc" ? "desc" : "asc",
@@ -296,7 +302,7 @@ export class ListUi {
           <button class="ag-clear" data-list="clear" aria-label="${esc(this._t("clearSearch"))}" ${this.q ? "" : "hidden"}>${ic("close", 16)}</button></label>
         <span class="ag-lchips"></span>${sysSel}${areaSel}${typeSel}<span class="ag-grow"></span>
         ${this.host.hasAttribute("narrow") ? "" : `<select class="ag-select" data-list="group" aria-label="${esc(this._t("viewGroup"))}">${GROUPS.map((g) => `<option value="${g}" ${this.view.group === g ? "selected" : ""}>${esc(this._t(GROUP_LABEL[g]))}</option>`).join("")}</select>`}
-        ${this.host.hasAttribute("narrow") ? "" : this.host._segHtml("layout", [["list", this._t("layoutList"), "groups"], ["cards", this._t("layoutCards"), "grid"]], this.view.layout, "data-list-layout", "small")}
+        ${this.host._segHtml("layout", [["list", this._t("layoutList"), "groups"], ["cards", this._t("layoutCards"), "grid"], ["plan", this._t("layoutPlan"), "plan"]], this.view.layout, "data-list-layout", "small")}
         <button class="ag-btn ag-toolbtn" data-list="view" title="${esc(this._t("view"))}" aria-label="${esc(this._t("view"))}">${ic("viewOptions", 20)}${esc(this._t("view"))}</button></div>`;
   }
 
@@ -311,6 +317,8 @@ export class ListUi {
 
   bodyHtml(rows, narrow) {
     if (!this.members().size) return `<div class="ag-card ag-empty"><span class="ag-t2">${esc(this._t("noMembers"))}</span></div>`;
+    // Plan (1.112.0): die Filter blenden Sensoren auf dem Plan nur aus, sie leeren ihn nie
+    if (this.view.layout === "plan") return this.host.plan.bodyHtml(rows, narrow);
     const shown = this._sorted(rows.filter((r) => this._matches(r)));
     if (!shown.length) return `<div class="ag-card ag-empty"><span class="ag-t2">${esc(this._t("noSensors"))}</span></div>`;
     const groups = this._groups(shown);
@@ -450,14 +458,24 @@ export class ListUi {
         <button class="ag-toggle ${on ? "on" : ""}" data-list="col" data-set="${set}" data-key="${k}" role="switch" aria-checked="${on}" aria-label="${esc(this._t(COL_LABEL[k]))}"></button></div>`).join("");
     return `<div class="ag-dlg-body">${iconTitle("viewOptions", "on", this._t("viewTitle"))}
       <div class="ag-t2 ag-small">${esc(this._t(this.kind === "mobile" ? "viewForMobile" : "viewForDesktop"))}</div>
-      ${chapter(this._t("viewLayout"), seg("layout", [["list", "layoutList", "groups"], ["cards", "layoutCards", "grid"]]))}
-      ${chapter(this._t("viewGroup"), seg("group", [["area", "groupArea", "area"], ["type", "groupType", "sensor"], ["system", "groupSystem", "shield"], ["none", "groupNone", "minus"]]))}
+      ${chapter(this._t("viewLayout"), seg("layout", [["list", "layoutList", "groups"], ["cards", "layoutCards", "grid"], ["plan", "layoutPlan", "plan"]]))}
+      ${this.view.layout === "plan" ? this._planHtml() : `${chapter(this._t("viewGroup"), seg("group", [["area", "groupArea", "area"], ["type", "groupType", "sensor"], ["system", "groupSystem", "shield"], ["none", "groupNone", "minus"]]))}
       ${chapter(this._t("viewSort"), `<select class="ag-input" data-list="vsort" aria-label="${esc(this._t("viewSort"))}">${["name", ...COLUMNS].map((k) => `<option value="${k}" ${this.view.sort === k ? "selected" : ""}>${esc(this._t(k === "name" ? "colName" : COL_LABEL[k]))}</option>`).join("")}</select>
       <div style="margin-top:8px">${seg("dir", [["asc", "dirAsc", "orderUp"], ["desc", "dirDesc", "orderDown"]])}</div>`)}
       ${chapter(this._t("viewColumns"), `<div class="ag-colist">${rows("cols")}</div>`)}
-      ${chapter(this._t("viewFields"), `<div class="ag-colist">${rows("fields")}</div>`)}
+      ${chapter(this._t("viewFields"), `<div class="ag-colist">${rows("fields")}</div>`)}`}
       ${this._namesHtml()}
       <div class="ag-dlg-btns"><button class="ag-btn" data-list="vreset" style="margin-right:auto">${esc(this._t("viewReset"))}</button><button class="ag-btn primary" data-list="vdone">${esc(this._t("done"))}</button></div></div>`;
+  }
+
+  // Optionen der Ansicht "Plan" (1.112.0): gelten je Gerät wie der Rest der Ansicht; Gruppierung, Sortierung, Spalten und Angaben gehören nur zu Liste und Karten
+  _planHtml() {
+    const p = this.view.plan;
+    const row = (key, label, hint) => `<div class="ag-colrow ag-namesrow"><span class="ag-settx"><b>${esc(this._t(label))}</b><small>${esc(this._t(hint))}</small></span>
+        <button class="ag-toggle ${p[key] ? "on" : ""}" data-list="vplan" data-key="${key}" role="switch" aria-checked="${p[key]}" aria-label="${esc(this._t(label))}"></button></div>`;
+    const glow = `<div class="ag-seg small" data-seg="view-glow">${PLAN_GLOWS.map((v) => `<button data-list="vplan" data-key="glow" data-value="${v}" class="${p.glow === v ? "on" : ""}"><span>${esc(this._t(`plGlow_${v}`))}</span></button>`).join("")}</div>`;
+    return `${chapter(this._t("viewPlan"), `<div class="ag-colist">${row("names", "plOptNames", "plOptNamesHint")}${row("rooms", "plOptRooms", "plOptRoomsHint")}${row("dark", "plOptDark", "plOptDarkHint")}</div>`)}
+      ${chapter(this._t("plOptGlow"), glow, this._t("plOptGlowHint"))}`;
   }
 
   // Namen der Sensoren (1.12.0): "Gerät - Sensor" (an, Standard) oder nur der Name des Sensors. Anders als der Rest der Ansicht gilt das
@@ -533,6 +551,12 @@ export class ListUi {
       this.host._renderList();
     } else if (act === "vset") {
       this.view[el.dataset.key] = el.dataset.value;
+      this._applyView();
+    } else if (act === "vplan") {
+      const plan = { ...this.view.plan };
+      if (el.dataset.key === "glow") plan.glow = Number(el.dataset.value);
+      else plan[el.dataset.key] = !plan[el.dataset.key];
+      this.view.plan = sanitizePlan(plan);
       this._applyView();
     } else if (act === "names") {
       this._setNames(!this._withDevice());

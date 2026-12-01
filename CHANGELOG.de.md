@@ -7,6 +7,29 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [1.112.0] - 2026-12-01
+
+### Hinzugefügt
+
+- **Plan: eine dritte Ansicht der Übersicht.** Neben "Liste" und "Karten" gibt es jetzt "Plan" (Schalter in der Zeile der Übersicht, auf dem Handy in einer eigenen Zeile). Er zeigt ein Stockwerk nach dem anderen mit seinem Planbild, den Sensoren als Symbolen (dieselbe Kachel wie in der Liste, ein Tipp öffnet die Sensoransicht) und den Räumen, die du gezeichnet hast. Ein Raum ist **orange**, solange ein Sensor darin offen ist oder Bewegung meldet, **rot**, solange ein Alarm läuft, den ein Sensor des Raums ausgelöst hat, oder ein Gefahrensensor des Raums an ist (Rauch, Gas, Kohlenmonoxid, Hitze, Wasser, Glasbruch, Sabotage), und **grau gestrichelt**, solange ein Sensor des Raums nicht erreichbar ist (nie orange: ein ausgefallener Sensor ist kein offener). Ein Tipp auf einen Raum öffnet ein Blatt mit seinen Sensoren. Die Stockwerkleiste oben zeigt an jedem Stockwerk mit Aktivität einen Zähler; beim Öffnen steht der Plan auf dem Stockwerk mit einem Alarm, sonst auf dem mit der meisten Aktivität. Die Karte "Jetzt aktiv" nennt jeden Sensor, der orange oder rot ist, mit Raum und Stockwerk. Die Filter der Übersicht blenden Symbole, die nicht passen, nur ab, sie leeren den Plan nie. In dieser Ansicht scrollen die Karten der Anlagen weg (in der Liste bleiben sie bei einem hohen Fenster stehen), damit der Plan die Höhe behält.
+- **Bearbeitungsmodus für den Plan.** "Bearbeiten" öffnet ein grosses Fenster (auf dem Handy Vollbild) mit Entwurf, "Abbrechen" und "Speichern" wie überall; die Fusszeile zählt die ungespeicherten Änderungen, beim Schliessen wird zuerst gefragt. Darin legst du Stockwerke an, benennst, ordnest und löschst sie ("Stockwerke verwalten", das oberste Stockwerk oben), lädst das Planbild je Stockwerk hoch, setzt Sensoren (in der Ablage einen wählen und den Plan antippen, oder ziehen; die Ablage zeigt, welche Sensoren noch nicht gesetzt sind, mit Suche und Filter) und zeichnest Räume als **Rechteck** (von Ecke zu Ecke ziehen) oder **Vieleck** (3 bis 64 Ecken). Das **Steuerkreuz** (vier Pfeile und eine Taste, die den Punkt setzt; die Pfeiltasten der Tastatur gehen auch) bewegt das Fadenkreuz, eine gewählte Ecke, einen gewählten Sensor oder den ganzen Raum um einen Schritt; den Schritt (1, 5 oder 20 von 1000 Einheiten über den Plan) wählst du daneben. Eine Koordinatenanzeige nennt die Stelle des Punktes. Rückgängig und Wiederholen gelten für jeden Schritt. Ein Raum bekommt einen Namen; die Sensoren darin werden nach ihrer Lage vorgeschlagen, die Liste kannst du ändern. Stockwerke gehen auch ohne Bild (Zeichnen auf einem Raster).
+- **Planbilder.** PNG, JPEG und WebP; dein Browser verkleinert grosse Bilder auf höchstens 2400 Pixel, kodiert Fotos als JPEG und macht aus SVG und GIF ein PNG, bevor er hochlädt. PDF wird mit klarem Hinweis abgelehnt (den Plan als Bild exportieren oder fotografieren). Jedes Stockwerk kann ein eigenes Bild haben, der Plan behält das Seitenverhältnis des Bildes, und Sensoren und Räume behalten ihre Stelle im Verhältnis dazu.
+- **Ansichtsoptionen für den Plan.** Im Fenster "Ansicht": Namen unter den Symbolen, Räume einfärben (Standard an), Plan an das dunkle Design anpassen (kehrt helle Pläne um, damit sie nicht blenden, Standard an) und **"Bewegung nachleuchten"** (aus, 30 Sekunden, 1 Minute, 5 Minuten; Standard 1 Minute): viele Bewegungsmelder melden nur wenige Sekunden lang, der Raum bleibt danach für die gewählte Zeit orange (nur Anzeige).
+- **Mehrere Personen gleichzeitig.** Beim Speichern des Plans wird eine Revision geprüft: hat ein anderes Gerät inzwischen eine neuere Fassung gespeichert, sagt es die Fusszeile, "Speichern" ist gesperrt und "Neu laden" zeigt den neueren Plan. Ein Entwurf, den du nicht angefasst hast, folgt dem Plan des Servers ohne Rückfrage.
+- **Backup, Zurücksetzen und Diagnose.** Der Plan (Stockwerke, Symbole, Räume, Bilder) gehört zum Alarmageddon-Backup und ersetzt beim Zurückholen den vorhandenen Plan (mit dem Schalter "Gemeinsame Einstellungen auch wiederherstellen"); die Vorschau vor dem Zurückholen nennt Stockwerke, Sensoren und Räume. "Gemeinsame Daten zurücksetzen" entfernt den Plan samt Bildern. Die Diagnose enthält nur Zahlen, nie Namen oder Bilder.
+- Tests: `tests/test_plans.py` (119 Tests: Format, Grenzen, Erkennung der Bilder, Hochladen und Abrufen, Speichern, Konflikte, Backup, Zurücksetzen, Diagnose), 40 neue Zeilen der Mutationsprobe, die Suite `plan-e2e.mjs` (Ansicht, Bearbeiten, Hochladen, Konflikt, Backup-Vorschau; beide Sprachen, Computer und Handy).
+
+### Geändert
+
+- **Texte des Backups:** "Was ist im Backup?" und der Hinweis unter den Backup-Einstellungen nennen den Plan. Die Zeile "Gemeinsame Daten zurücksetzen" nennt ihn ebenfalls.
+
+### Sicherheit
+
+- **Der Plan zeigt nur an.** Nichts daran löst einen Alarm aus, quittiert, schaltet scharf oder deaktiviert, und ein Fehler im Plan berührt die Alarmanlage nie. Die Sensoren auf dem Plan werden nur gelesen.
+- **Planbilder sind nur für Administratoren.** Hochladen und Abrufen brauchen einen angemeldeten Administrator (`/api/alarmageddon/plan_images`); ein Grundriss zeigt, wo Sensoren fehlen, darum gibt es keinen Zugriff ohne Anmeldung. Das Panel lädt ein Bild mit der Anmeldung des Panels und zeigt es als lokales Bild (`blob:`).
+- **Der Server dekodiert nie ein Bild.** Das Format kommt aus den ersten Bytes (nie aus dem Dateinamen), zur Grösse wird nur der Kopf gelesen (mit begrenzten Schleifen); SVG und PDF lehnt der Server ab, wie die Datei auch heisst. Grenzen: 3 MB je Bild, 12 MB für alle Bilder, 4096 Pixel je Seite, 12 Megapixel, 12 wartende Bilder. Das Bild geht mit `Content-Security-Policy: default-src 'none'; sandbox`, `X-Content-Type-Options: nosniff` und `Cache-Control: private, no-store` hinaus.
+- **Das Format des Plans wird streng geprüft**, beim Speichern und beim Zurückholen eines Backups: Kennungen, Namen (keine doppelten), höchstens 12 Stockwerke, 60 Räume je Stockwerk, 64 Ecken je Raum, 400 Sensoren auf dem Plan, 100 je Raum, nur `binary_sensor`-Entitäten, ganze Zahlen innerhalb des Plans.
+
 ## [1.111.0] - 2026-11-30
 
 ### Geändert
@@ -2796,6 +2819,7 @@ Erste Vorabversion: der Kern der Alarmanlage mit Unterstützung für Apple HomeK
 - **Neustart:** Zustand, Verzögerungen und Alarm laufen nach einem Neustart oder beim Ändern der Optionen weiter. Eine Eingangsverzögerung, die während des Neustarts abgelaufen ist, wird zum Alarm. Ein Sensor, der aus "nicht verfügbar" als offen zurückkommt, löst nicht aus.
 - **Sprachen:** Englisch und Deutsch.
 
+[1.112.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.112.0
 [1.111.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.111.0
 [1.110.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.110.0
 [1.109.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.109.0

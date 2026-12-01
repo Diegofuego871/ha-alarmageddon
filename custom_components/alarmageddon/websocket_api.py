@@ -28,7 +28,7 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.loader import async_get_integrations
 from homeassistant.util import slugify
 
-from . import backup, custom_sounds, last_change, reception
+from . import backup, custom_sounds, last_change, plans, reception
 from .code import hash_code, match_code
 from .systems import async_create_system, new_system_name
 from .const import (
@@ -81,6 +81,7 @@ from .const import (
     CONF_WORKFLOWS_AFTER,
     CHIMES,
     DATA_CUSTOM_SOUNDS,
+    DATA_PLANS,
     DATA_RECEPTION,
     DECHIMES,
     MAX_CUSTOM_SECONDS,
@@ -200,6 +201,7 @@ def async_register(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_remove_code)
     websocket_api.async_register_command(hass, ws_rename_sound)
     websocket_api.async_register_command(hass, ws_delete_sound)
+    websocket_api.async_register_command(hass, ws_save_plans)
     websocket_api.async_register_command(hass, ws_selftest_run)
     websocket_api.async_register_command(hass, ws_selftest_dismiss)
     websocket_api.async_register_command(hass, ws_selftest_checked)
@@ -503,6 +505,8 @@ async def ws_data(hass: HomeAssistant, connection, msg: dict[str, Any]) -> None:
         "prealarms": [{"id": key, "seconds": seconds, "url": f"{SOUNDS_URL_PATH}/{key}.wav"} for key, seconds in PREALARMS.items()],
         # Eigene Töne des Nutzers (1.39.0): für alle Anlagen und alle Arten von Tönen wählbar
         "custom_sounds": _custom_listing(hass),
+        # Plan der Übersicht (1.112.0): Stockwerke, Symbole, Räume und Grenzen; ohne Plan leer
+        "plans": _plans_payload(hass),
         "custom_sound_limits": {"max": MAX_CUSTOM_SOUNDS, "seconds": MAX_CUSTOM_SECONDS, "bytes": MAX_UPLOAD_BYTES, "total": MAX_CUSTOM_TOTAL_BYTES, "ffmpeg": custom_sounds.converter_available(hass)},
     })
 
@@ -791,6 +795,9 @@ async def ws_reset_system(hass: HomeAssistant, connection, msg: dict[str, Any]) 
             if (registry := hass.data.get(DATA_CUSTOM_SOUNDS)) is not None:
                 for sound in registry.listing():
                     await registry.async_delete(sound["id"])
+            # Der Plan der Übersicht samt Bildern (1.112.0)
+            if (floor_plans := hass.data.get(DATA_PLANS)) is not None:
+                await floor_plans.async_reset()
     finally:
         # Auch bei einem Fehler beim Löschen läuft die Anlage mit den Werkseinstellungen weiter, nie halb zurückgesetzt und ausgeschaltet
         hass.config_entries.async_update_entry(entry, options=default_options())
@@ -1873,6 +1880,32 @@ async def ws_delivery_history(hass: HomeAssistant, connection, msg: dict[str, An
 def _custom_listing(hass: HomeAssistant) -> list[dict[str, Any]]:
     registry = hass.data.get(DATA_CUSTOM_SOUNDS)
     return registry.listing() if registry is not None else []
+
+
+def _plans_payload(hass: HomeAssistant) -> dict[str, Any]:
+    registry = hass.data.get(DATA_PLANS)
+    return registry.payload() if registry is not None else {"rev": 0, "floors": [], "images": {}, "limits": {}}
+
+
+@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/save_plans", vol.Required("floors"): list, vol.Required("base_rev"): vol.All(int, vol.Range(min=0))})
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_save_plans(hass: HomeAssistant, connection, msg: dict[str, Any]) -> None:
+    """
+    Den Plan der Übersicht speichern (1.112.0): der ganze Entwurf auf einmal, vom Server vollständig geprüft. `base_rev` ist die Revision, auf der der
+    Entwurf beruht; hat ein anderes Gerät inzwischen gespeichert, antwortet der Server mit "rev_conflict" und ändert nichts. Der Plan ist nur Anzeige:
+    nie hängen Auslösung, Quittieren oder Meldungen an ihm.
+    """
+    registry = hass.data.get(DATA_PLANS)
+    if registry is None:
+        connection.send_error(msg["id"], "unavailable", "The floor plan is not available")
+        return
+    try:
+        result = await registry.async_save(msg["floors"], msg["base_rev"])
+    except plans.PlanError as err:
+        connection.send_error(msg["id"], err.code, err.path or "Invalid floor plan")
+        return
+    connection.send_result(msg["id"], {"plans": result})
 
 
 @websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/rename_sound", vol.Required("sound_id"): str, vol.Required("name"): vol.All(str, vol.Length(max=200))})

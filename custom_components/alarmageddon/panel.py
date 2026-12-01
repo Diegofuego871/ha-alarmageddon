@@ -10,7 +10,7 @@ from homeassistant.components import frontend
 from homeassistant.components.http import StaticPathConfig
 from homeassistant.core import HomeAssistant
 
-from . import custom_sounds, sound_loop
+from . import custom_sounds, plans, sound_loop
 from .const import (
     DATA_CARDS,
     DATA_PANEL,
@@ -63,6 +63,11 @@ async def _register(hass: HomeAssistant) -> None:
         hass.data[DATA_SOUNDS] = True
     sound_loop.async_register(hass)
     await custom_sounds.async_setup(hass)
+    # Der Plan der Übersicht (1.112.0): ein Fehler hier darf die Anlage und das Panel nie aufhalten
+    try:
+        await plans.async_setup(hass)
+    except Exception:  # noqa: BLE001 - der Plan ist Zusatz
+        _LOGGER.exception("The floor plan could not be loaded; the alarm system and the panel run without it")
     if not hass.data.get(DATA_ICON):
         # Das Symbol der Meldungen: Das Handy holt es ohne Token vom Pfad der Integration
         icon = Path(__file__).parent / "brand" / "icon.png"

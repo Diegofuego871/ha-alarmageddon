@@ -1,0 +1,416 @@
+// Plan der Übersicht (1.112.0): dritte Ansicht neben Liste und Karten. Stockwerke mit Planbild, Sensoren an ihrem Platz, Räume als Flächen, die bei
+// offenem Fenster, offener Tür oder Bewegung orange werden und bei Alarm und Gefahrmeldern rot. Der Plan ist nur Anzeige: er löst nie etwas aus.
+// Dieses Modul zeichnet die Ansicht und die Bausteine der Fläche (stageHtml), die das Bearbeiten (planedit.js) mitnutzt; die Daten kommen vom Server
+// (alarmageddon/data, "plans"), das Bild lädt das Panel mit der Anmeldung von Home Assistant (hass.fetchWithAuth) und zeigt es als blob-Adresse:
+// die Adresse des Bildes verlangt einen Administrator, ein Grundriss ist vertraulich.
+
+const V = new URL(import.meta.url).search;
+const { ic, esc, DC } = await import(`./common.js${V}`);
+
+// Melder, die Gefahr melden: ihr Zustand färbt den Raum rot, nie nur orange
+export const DANGER = new Set(["smoke", "gas", "carbon_monoxide", "heat", "moisture", "glass_break", "tamper"]);
+const MOTION = new Set(["motion", "occupancy", "presence", "moving"]);
+const EMPTY = { rev: 0, floors: [], images: {}, limits: {} };
+const RETRY_MS = 60000; // ein Bild, das nicht ladbar war, wird frühestens nach dieser Zeit wieder geholt
+
+// ----- Geometrie (Einheiten des Plans: Breite 1000, Höhe je Stockwerk) -----
+
+// Liegt der Punkt im Vieleck? (Strahlverfahren)
+export function inPoly([x, y], pts) {
+  let inside = false;
+  for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+    const [xi, yi] = pts[i];
+    const [xj, yj] = pts[j];
+    if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside;
+  }
+  return inside;
+}
+
+function edgeDist([x, y], [ax, ay], [bx, by]) {
+  const dx = bx - ax;
+  const dy = by - ay;
+  const len = dx * dx + dy * dy;
+  const t = len ? Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / len)) : 0;
+  return Math.hypot(x - (ax + t * dx), y - (ay + t * dy));
+}
+
+const LABELS = new Map();
+// Ort der Beschriftung: der Punkt im Innern mit dem grössten Abstand zum Rand (Gittersuche; der Schwerpunkt läge bei einem L-förmigen Raum oft draussen)
+export function labelPoint(pts) {
+  const key = pts.join(";");
+  if (LABELS.has(key)) return LABELS.get(key);
+  const xs = pts.map((p) => p[0]);
+  const ys = pts.map((p) => p[1]);
+  const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+  let best = [(x0 + x1) / 2, (y0 + y1) / 2];
+  let dist = -1;
+  const n = 16;
+  for (let i = 0; i < n; i++) {
+    for (let j = 0; j < n; j++) {
+      const p = [x0 + ((x1 - x0) * (i + 0.5)) / n, y0 + ((y1 - y0) * (j + 0.5)) / n];
+      if (!inPoly(p, pts)) continue;
+      const d = Math.min(...pts.map((q, k) => edgeDist(p, q, pts[(k + 1) % pts.length])));
+      if (d > dist) {
+        dist = d;
+        best = p;
+      }
+    }
+  }
+  if (LABELS.size > 400) LABELS.clear();
+  LABELS.set(key, best);
+  return best;
+}
+
+export class PlanUi {
+  constructor(host) {
+    this.host = host;
+    this.blobs = new Map(); // Kennung des Bildes -> blob-Adresse | "loading" | { error, at }
+    this.floorId = host._loadPref("planfloor", "");
+    this.roomId = null; // angetippter Raum (zeigt seine Sensoren)
+    this._prev = new Map(); // letzter gesehener Zustand je Sensor
+    this._offSeen = new Map(); // wann das Panel ein "an -> aus" sah (Nachleuchten der Bewegung)
+    this._glowTimer = 0;
+    this._glowAt = 0;
+  }
+
+  _t(key, vars) {
+    return this.host._t(key, vars);
+  }
+
+  get data() {
+    return this.host._data?.plans || EMPTY;
+  }
+
+  get floors() {
+    return this.data.floors;
+  }
+
+  // Das gewählte Stockwerk; ohne gültige Wahl das erste mit Sensoren, sonst das erste
+  current() {
+    const floors = this.floors;
+    const found = floors.find((f) => f.id === this.floorId);
+    if (found) return found;
+    return floors.find((f) => f.marks.length) || floors[0] || null;
+  }
+
+  pickFloor(id) {
+    this.floorId = id;
+    this.roomId = null;
+    this.host._savePref("planfloor", id);
+  }
+
+  // ----- Bilder -----
+
+  // blob-Adresse des Bildes, "loading" oder "error"; holt das Bild beim ersten Mal (mit der Anmeldung, nie über eine offene Adresse)
+  img(id, info = null) {
+    const cached = this.blobs.get(id);
+    if (typeof cached === "string") return cached === "loading" ? "loading" : cached;
+    if (cached && Date.now() - cached.at < RETRY_MS) return "error";
+    const known = info || this.data.images?.[id] || this.host.planEdit?.imgs?.[id];
+    if (!known?.url) return "error";
+    this.blobs.set(id, "loading");
+    this._load(id, known.url);
+    return "loading";
+  }
+
+  async _load(id, url) {
+    try {
+      const res = await this.host._hass.fetchWithAuth(url);
+      if (!res.ok) throw new Error(String(res.status));
+      this.blobs.set(id, URL.createObjectURL(await res.blob()));
+    } catch {
+      this.blobs.set(id, { error: true, at: Date.now() });
+    }
+    this.host._renderList?.();
+    this.host.planEdit?.render?.(true);
+  }
+
+  // Ein Bild, das auf dem Server (und im Entwurf) nirgends mehr vorkommt, gibt seinen Speicher frei
+  gc() {
+    const used = new Set(this.floors.map((f) => f.image).filter(Boolean));
+    for (const f of this.host.planEdit?.draft?.floors || []) if (f.image) used.add(f.image);
+    for (const [id, value] of this.blobs) {
+      if (used.has(id)) continue;
+      if (typeof value === "string" && value !== "loading") URL.revokeObjectURL(value);
+      this.blobs.delete(id);
+    }
+  }
+
+  // Das Bild kommt direkt aus der Datei, die hochgeladen wurde (kein zweiter Abruf)
+  setBlob(id, blob) {
+    const old = this.blobs.get(id);
+    if (typeof old === "string" && old !== "loading") URL.revokeObjectURL(old);
+    this.blobs.set(id, URL.createObjectURL(blob));
+  }
+
+  // ----- Zustände -----
+
+  // Zeitpunkt, an dem eine ruhige Bewegung zuletzt aufhörte (für das Nachleuchten): das Panel sah "an -> aus", oder Server und Home Assistant nennen
+  // dieselbe echte Änderung. Nie allein `last_changed`: es springt bei jedem Neustart von Home Assistant (CLAUDE.md, "Seit" der Kachel "Verlauf").
+  _offAt(r, st) {
+    if (!st || st.state !== "off" || !MOTION.has(r.info.device_class)) return 0;
+    const live = Date.parse(st.last_changed);
+    const real = Date.parse(this.host._data?.last_changes?.[r.id] || "");
+    const same = Number.isFinite(live) && Number.isFinite(real) && Math.abs(live - real) < 10000 ? live : 0;
+    return Math.max(this._offSeen.get(r.id) || 0, same);
+  }
+
+  _track(rows) {
+    for (const r of rows) {
+      const cur = this.host._state(r.id)?.state;
+      if (this._prev.get(r.id) === "on" && cur === "off") this._offSeen.set(r.id, Date.now());
+      if (cur === "on") this._offSeen.delete(r.id);
+      this._prev.set(r.id, cur);
+    }
+  }
+
+  // Alles, was die Ansicht braucht: Zustand je Sensor ("alarm", "warn", "gone", ""), je Raum und je Stockwerk
+  model(rows) {
+    const h = this.host;
+    const opts = h.list.view.plan;
+    const byId = new Map(rows.map((r) => [r.id, r]));
+    const trig = { alarm: new Set(), warn: new Set() };
+    for (const s of h._systems()) {
+      const st = h._state(s.entity_id);
+      const by = st?.attributes?.triggered_by;
+      if (!by) continue;
+      if (st.state === "triggered") trig.alarm.add(by);
+      else if (st.state === "pending") trig.warn.add(by);
+    }
+    this._track(rows);
+    const glowMs = (opts.glow || 0) * 1000;
+    const now = Date.now();
+    let nextEnd = 0;
+    const state = new Map();
+    for (const r of rows) {
+      const st = h._state(r.id);
+      let kind = "";
+      let glow = false;
+      if (r.gone) kind = "gone";
+      else if (st?.state === "on" && DANGER.has(r.info.device_class)) kind = "alarm";
+      else if (trig.alarm.has(r.id)) kind = "alarm";
+      else if (r.open || r.occupied || trig.warn.has(r.id)) kind = "warn";
+      else if (glowMs) {
+        const off = this._offAt(r, st);
+        const end = off + glowMs;
+        if (off && end > now) {
+          kind = "warn";
+          glow = true;
+          nextEnd = nextEnd ? Math.min(nextEnd, end) : end;
+        }
+      }
+      state.set(r.id, { kind, glow });
+    }
+    this._scheduleGlow(nextEnd);
+    const roomKind = (room) => {
+      let any = false;
+      let allGone = true;
+      let warn = false;
+      for (const e of room.sensors) {
+        const s = state.get(e);
+        if (!s) continue;
+        any = true;
+        if (s.kind === "alarm") return "alarm";
+        if (s.kind === "warn") warn = true;
+        if (s.kind !== "gone") allGone = false;
+      }
+      return warn ? "warn" : any && allGone ? "gone" : "";
+    };
+    const floorActive = new Map();
+    const placed = new Map(); // Sensor -> { floor, room }
+    for (const f of this.floors) {
+      let n = 0;
+      let alarm = false;
+      for (const m of f.marks) {
+        const k = state.get(m.e)?.kind;
+        if (k === "warn" || k === "alarm") {
+          n++;
+          alarm ||= k === "alarm";
+        }
+        placed.set(m.e, { floor: f, room: f.rooms.find((room) => room.sensors.includes(m.e)) || null });
+      }
+      floorActive.set(f.id, { n, alarm });
+    }
+    return { byId, state, roomKind, floorActive, placed, opts };
+  }
+
+  // Ein Zeitgeber löst das Neuzeichnen aus, sobald das Nachleuchten des nächsten Sensors endet (Zustände ändern sich dann nicht, es gibt kein Ereignis)
+  _scheduleGlow(end) {
+    if (end === this._glowAt) return;
+    clearTimeout(this._glowTimer);
+    this._glowAt = end;
+    if (!end) return;
+    this._glowTimer = setTimeout(() => {
+      this._glowAt = 0;
+      const h = this.host;
+      if (h._tab === "overview" && h.list.view.layout === "plan" && !h.wizard?.active) h._renderList();
+    }, Math.max(500, end - Date.now() + 250));
+  }
+
+  // ----- Darstellung -----
+
+  markIcon(id, gone = false) {
+    const info = this.host._sensor(id);
+    const [icon] = DC[info.device_class] || ["sensor"];
+    return gone ? "offline" : icon;
+  }
+
+  // Fläche mit Bild (oder Raster), Räumen, Beschriftungen und Sensoren. o:
+  //   edit: Bearbeiten (neutral, mit data-pe-*), model: Zustände (nur Ansicht), tool, drawing, grid, sel (Auswahl: { kind, e|id }),
+  //   svgExtra / extra: Zeichnung der Bearbeitung (Entwurf, Griffe, Fadenkreuz), markCls(id) und roomCls(id): zusätzliche Klassen
+  stageHtml(floor, o = {}) {
+    const h = this.host;
+    const H = floor.h || 750;
+    const opts = h.list.view.plan;
+    const img = floor.image ? this.img(floor.image) : null;
+    const noImg = !floor.image || img === "error";
+    const url = img && img !== "loading" && img !== "error" ? img : "";
+    const pct = (x, y) => `left:${x / 10}%;top:${(y / H) * 100}%`;
+    const m = o.model;
+    const uid = o.edit ? "e" : "v";
+    const grid = noImg || o.grid
+      ? `<defs><pattern id="ag-plgrid-${uid}" width="50" height="50" patternUnits="userSpaceOnUse"><path d="M50 0H0V50" fill="none" stroke="color-mix(in srgb, var(--ag-text2) ${noImg ? 18 : 30}%, transparent)" stroke-width="1" vector-effect="non-scaling-stroke"/></pattern></defs><rect width="1000" height="${H}" fill="url(#ag-plgrid-${uid})"/>`
+      : "";
+    const showRooms = o.edit || opts.rooms;
+    const rooms = showRooms
+      ? floor.rooms.map((room) => {
+        const kind = o.edit ? "" : m?.roomKind(room) || "";
+        const cls = `ag-pl-room ${kind} ${o.roomCls?.(room.id) || ""} ${!o.edit && this.roomId === room.id ? "pick" : ""}`;
+        const attr = o.edit ? `data-pe-room="${esc(room.id)}"` : `data-pv="room" data-id="${esc(room.id)}"`;
+        return `<polygon class="${cls}" ${attr} points="${room.pts.map((p) => p.join(",")).join(" ")}"><title>${esc(room.name)}</title></polygon>`;
+      }).join("")
+      : "";
+    // Der Name des Raumes steht an der Stelle am weitesten vom Rand; liegt dort ein Sensor, rückt er nach oben oder unten, solange es im Raum bleibt
+    const taken = floor.marks.map((mk) => [mk.x, mk.y]);
+    const labels = showRooms
+      ? floor.rooms.map((room) => {
+        let [x, y] = labelPoint(room.pts);
+        const hit = (px, py) => taken.some(([mx, my]) => Math.abs(mx - px) < 60 && Math.abs(my - py) < 42);
+        if (hit(x, y)) {
+          const spot = [[0, 50], [0, -50], [0, 100], [0, -100], [70, 0], [-70, 0]].map(([dx, dy]) => [x + dx, y + dy]).find(([px, py]) => inPoly([px, py], room.pts) && !hit(px, py));
+          if (spot) [x, y] = spot;
+        }
+        return `<span class="ag-pl-rlab" style="${pct(x, y)}">${esc(room.name)}</span>`;
+      }).join("")
+      : "";
+    const marks = floor.marks.map((mk) => {
+      const r = m?.byId.get(mk.e);
+      const name = h._name(mk.e);
+      const kind = o.edit ? "" : r ? m.state.get(mk.e)?.kind || "" : "orphan";
+      const dim = !o.edit && r && !h.list._matches(r) ? "dim" : "";
+      const bat = !o.edit && r?.low ? `<span class="ag-pl-bat" aria-hidden="true">${ic("battery", 10)}</span>` : "";
+      const icon = ic(this.markIcon(mk.e, kind === "gone" || kind === "orphan"), 18);
+      const label = !o.edit && kind === "orphan" ? this._t("plMarkGone") : "";
+      const state = !o.edit && r ? h.list._stateLabel(r) : "";
+      const text = [name, state, label].filter(Boolean).join(", ");
+      const cls = `ag-pl-mk ${kind} ${dim} ${o.markCls?.(mk.e) || ""}`;
+      const attr = o.edit ? `data-pe-mark="${esc(mk.e)}"` : r ? `data-act="more" data-entity="${esc(mk.e)}"` : "disabled";
+      const labelHtml = opts.names ? `<span class="ag-pl-mlab" style="${pct(mk.x, mk.y)}">${esc(name)}</span>` : "";
+      return `<button type="button" class="${cls}" style="${pct(mk.x, mk.y)}" ${attr} aria-label="${esc(text)}" title="${esc(text)}">${icon}${bat}</button>${labelHtml}`;
+    }).join("");
+    const load = floor.image && img === "loading" ? `<span class="ag-pl-load" aria-hidden="true">${ic("refresh", 22)}</span>` : "";
+    const stageCls = `ag-pl-stage ${opts.dark ? "dk" : ""} ${noImg ? "noimg" : ""} ${o.edit ? `edit t-${o.tool || "select"} ${o.drawing ? "drawing" : ""}` : ""}`;
+    return `<div class="${stageCls}" style="aspect-ratio: 1000 / ${H}; --plh: ${H}" ${o.edit ? "data-pe-stage" : ""} role="group" aria-label="${esc(this._t("plStageLabel", { floor: floor.name }))}">
+      ${url ? `<img class="ag-pl-img" src="${esc(url)}" alt="" draggable="false">` : ""}${load}
+      <svg viewBox="0 0 1000 ${H}" preserveAspectRatio="none" aria-hidden="true">${grid}${rooms}${o.svgExtra || ""}</svg>${labels}${marks}${o.extra || ""}</div>`;
+  }
+
+  _legend() {
+    const t = (k) => esc(this._t(k));
+    return `<div class="ag-pl-legend"><span><i class="l0"></i>${t("plLegendCalm")}</span><span><i class="l1"></i>${t("plLegendWarn")}</span><span><i class="l2"></i>${t("plLegendAlarm")}</span><span><i class="l3"></i>${t("plLegendGone")}</span></div>`;
+  }
+
+  _emptyHtml() {
+    const t = (k) => esc(this._t(k));
+    return `<div class="ag-card ag-pl-empty"><span class="ag-oav on" style="width:56px;height:56px;border-radius:18px" aria-hidden="true">${ic("plan", 30)}</span><h2>${t("plNoPlanTitle")}</h2>
+      <p class="ag-t2">${t("plNoPlanText")}</p><button class="ag-btn primary" data-pv="edit">${ic("pencil", 18)}${t("plSetup")}</button></div>`;
+  }
+
+  // Körper der Übersicht: links das Stockwerk, rechts (auf dem Handy darunter) "Jetzt aktiv" und der angetippte Raum
+  bodyHtml(rows, narrow) {
+    this.gc();
+    const floors = this.floors;
+    if (!floors.length) return this._emptyHtml();
+    const t = (k, v) => esc(this._t(k, v));
+    const model = this.model(rows);
+    // Ohne gültige Wahl (nie gewählt oder das Stockwerk gibt es nicht mehr): das Stockwerk mit Alarm, sonst mit den meisten aktiven Sensoren, sonst das
+    // erste mit Sensoren; nur für diese Sitzung gemerkt (nie gespeichert), damit die Ansicht nicht von selbst zwischen Stockwerken springt
+    if (!floors.some((f) => f.id === this.floorId)) {
+      const best = [...floors].sort((a, b) => Number(model.floorActive.get(b.id).alarm) - Number(model.floorActive.get(a.id).alarm) || model.floorActive.get(b.id).n - model.floorActive.get(a.id).n)[0];
+      const a = model.floorActive.get(best.id);
+      if (a.n || a.alarm) this.floorId = best.id;
+    }
+    const floor = this.current();
+    if (this.roomId && !floor.rooms.some((room) => room.id === this.roomId)) this.roomId = null;
+    const strip = `<div class="ag-seg small ag-pl-strip" role="tablist" data-seg="planfloor">${floors.map((f) => {
+      const a = model.floorActive.get(f.id);
+      const badge = a.n ? `<span class="ag-pl-badge ${a.alarm ? "alarm" : ""}" aria-label="${t("plFloorBadge", { count: a.n, floor: f.name })}">${a.n}</span>` : "";
+      return `<button role="tab" data-pv="floor" data-id="${esc(f.id)}" class="${f.id === floor.id ? "on" : ""}" aria-selected="${f.id === floor.id}" title="${esc(f.name)}"><span>${esc(narrow ? f.short : f.name)}</span>${badge}</button>`;
+    }).join("")}</div>`;
+    const edit = narrow
+      ? `<button class="ag-iconbtn" data-pv="edit" title="${t("plEdit")}" aria-label="${t("plEdit")}">${ic("pencil", 20)}</button>`
+      : `<button class="ag-btn" data-pv="edit">${ic("pencil", 18)}${t("plEdit")}</button>`;
+    const missing = floor.image && this.img(floor.image) === "error" ? `<div class="ag-pl-note warn">${ic("alert", 18)}<span>${t("plMissingImage")}</span></div>` : "";
+    const empty = !floor.marks.length && !floor.rooms.length ? `<div class="ag-pl-note">${ic("info", 18)}<span><b>${t("plFloorEmpty")}</b> ${t("plFloorEmptyText")}</span></div>` : "";
+    const main = `<div class="ag-card ag-pl-card"><div class="ag-pl-head"><div class="ag-pl-floors"><span class="ag-oav on" aria-hidden="true">${ic("layers", 20)}</span>${strip}</div>${edit}</div>
+      ${this.stageHtml(floor, { model })}${missing}${empty}${this._legend()}</div>`;
+    return `<div class="ag-pl-grid">${main}<div class="ag-pl-side">${this._roomCard(floor, model)}${this._activeCard(rows, model)}</div></div>`;
+  }
+
+  // Zeile eines Sensors in den Karten rechts: Symbol im Zustand, Name, Zustand und Ort, Pfeil zur Sensoransicht
+  _row(r, model, sub = "") {
+    const s = model.state.get(r.id) || { kind: "" };
+    const cls = s.kind === "alarm" ? "missing" : s.kind === "warn" ? "open" : "";
+    const label = s.glow ? this._t("plRecent") : this.host.list._stateLabel(r);
+    const since = r.changed && !s.glow ? this._t("plSince", { time: this.host._fmtTime(r.changed) }) : "";
+    const [icon] = DC[r.info.device_class] || ["sensor"];
+    return `<div class="ag-pl-row hit" data-act="more" data-entity="${esc(r.id)}"><span class="ag-av ${cls}">${ic(r.gone ? "offline" : icon, 18)}</span>
+      <span class="tx"><b title="${esc(r.name)}">${esc(r.name)}</b><small>${esc([sub, label, since].filter(Boolean).join(" · "))}</small></span>
+      <span class="ag-iconbtn" aria-hidden="true">${ic("chevRight", 18)}</span></div>`;
+  }
+
+  _activeCard(rows, model) {
+    const t = (k, v) => esc(this._t(k, v));
+    const active = rows.filter((r) => ["warn", "alarm"].includes(model.state.get(r.id)?.kind)).sort((a, b) => (model.state.get(a.id).kind === "alarm" ? 0 : 1) - (model.state.get(b.id).kind === "alarm" ? 0 : 1) || a.name.localeCompare(b.name));
+    const trigger = new Set(this.host._systems().map((s) => this.host._state(s.entity_id)).filter((st) => st?.state === "triggered").map((st) => st.attributes?.triggered_by));
+    const body = active.length
+      ? active.map((r) => {
+        const at = model.placed.get(r.id);
+        const where = at ? [at.room?.name, at.floor.name].filter(Boolean).join(" · ") : this._t("plNotPlaced");
+        return this._row(r, model, trigger.has(r.id) ? `${where} · ${this._t("plAlarmTrigger")}` : where);
+      }).join("")
+      : `<div class="ag-pl-none ag-t2">${t("plNothingActive")}</div>`;
+    return `<div class="ag-card ag-pl-box"><div class="ag-pl-boxhead"><b>${t("plActiveTitle")}</b><span class="ag-t2">${esc(this._t(active.length === 1 ? "plActive1" : "plActiveN", { count: active.length }))}</span></div>${body}</div>`;
+  }
+
+  _roomCard(floor, model) {
+    const room = floor.rooms.find((x) => x.id === this.roomId);
+    if (!room) return "";
+    const t = (k, v) => esc(this._t(k, v));
+    const rows = room.sensors.map((e) => model.byId.get(e)).filter(Boolean);
+    const body = rows.length ? rows.map((r) => this._row(r, model)).join("") : `<div class="ag-pl-none ag-t2">${t("plRoomNone")}</div>`;
+    return `<div class="ag-card ag-pl-box"><div class="ag-pl-boxhead"><span class="ag-oav on" aria-hidden="true">${ic("poly", 20)}</span><b title="${esc(room.name)}">${esc(room.name)}</b>
+      <button class="ag-iconbtn" data-pv="room-close" title="${t("close")}" aria-label="${t("close")}">${ic("close", 18)}</button></div><div class="ag-t2 ag-small">${t("plRoomSheetText")}</div>${body}</div>`;
+  }
+
+  // ----- Ereignisse; true = erledigt -----
+
+  onClick(el) {
+    const act = el.dataset.pv;
+    if (act === "edit") {
+      this.host.planEdit.open();
+    } else if (act === "floor") {
+      this.pickFloor(el.dataset.id);
+      this.host._renderList();
+    } else if (act === "room") {
+      this.roomId = this.roomId === el.dataset.id ? null : el.dataset.id;
+      this.host._renderList();
+    } else if (act === "room-close") {
+      this.roomId = null;
+      this.host._renderList();
+    } else {
+      return false;
+    }
+    return true;
+  }
+}
