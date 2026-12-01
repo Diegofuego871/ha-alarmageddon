@@ -7,6 +7,13 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.112.1] - 2026-12-01
+
+### Fixed
+
+- **Floor plan editor: the "Sensor" tool did nothing on the phone.** Without a chosen sensor the tool gave no sign: the tray lies below the plan on the phone, so tapping the plan did nothing visible. Now a note says "Choose a sensor in the tray first, then tap the plan." (on the phone with a button "Show tray"), choosing the tool or tapping the plan without a sensor scrolls to the tray, and nothing is placed by mistake.
+- **Floor plan editor: switching the tool could stall on large plan images.** Every change of tool redrew the whole window and rebuilt the plan image; the image is now kept.
+
 ## [1.112.0] - 2026-12-01
 
 ### Added
@@ -2819,6 +2826,7 @@ First pre-release: the alarm core with Apple HomeKit support. The graphical setu
 - **Restart:** state, delays and alarm continue after a restart or when the options change. An entry delay that ran out during the restart becomes an alarm. A sensor that comes back from "unavailable" as open does not trigger.
 - **Languages:** English and German.
 
+[1.112.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.112.1
 [1.112.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.112.0
 [1.111.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.111.0
 [1.110.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.110.0

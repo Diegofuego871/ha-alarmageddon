@@ -2491,6 +2491,8 @@ svg .ag-dl-i { background: none; }
 .ag-pl-row.pick { background: var(--ag-primary-soft); border-radius: 12px; border-bottom-color: transparent; padding: 8px; }
 .ag-pl-row.done { opacity: .62; }
 .ag-pl-row .ag-iconbtn { width: 34px; height: 34px; flex: none; }
+.ag-pl-note.ag-pl-toolhint { margin: 0 0 10px; align-items: center; flex-wrap: wrap; }
+.ag-pl-note.ag-pl-toolhint .ag-btn { margin-left: auto; }
 .ag-pl-note { display: flex; gap: 8px; align-items: flex-start; padding: 10px 12px; border-radius: 12px; background: var(--ag-primary-soft); color: var(--ag-text); font-size: 13px; line-height: 1.35; }
 .ag-pl-note > .ag-ic { flex: none; margin-top: 1px; color: var(--ag-primary); }
 .ag-pl-note.warn { background: var(--ag-warning-soft); }

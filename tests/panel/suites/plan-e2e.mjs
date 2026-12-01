@@ -108,6 +108,32 @@ for (const lang of ["de", "en"]) {
       const mk = draft[0].marks[0];
       check(`${tag}: Tippen auf die Fläche setzt den Sensor dorthin`, draft[0].marks.length === 1 && mk.e === "binary_sensor.haustuer" && Math.abs(mk.x - 200) <= 6 && Math.abs(mk.y - 200) <= 6, JSON.stringify(mk));
       check(`${tag}: danach wieder "Verschieben", der Sensor ist gewählt`, await s.ev("return r.querySelector('#ag-planedit [data-pe=tool].on')?.dataset.tool") === "select" && await s.ev("return !!r.querySelector('#ag-planedit .ag-pl-mk.sel')"));
+      // Werkzeug "Sensor" direkt antippen (Meldung des Nutzers 2026-12-01: am Handy geschah nichts, die Ablage liegt dort unter der Fläche)
+      await s.click('#ag-planedit [data-pe="tool"][data-tool="sensor"]');
+      await s.wait(700);
+      check(`${tag}: Werkzeug "Sensor" ohne gewählten Sensor: ein Hinweis sagt, was zu tun ist (nie stilles Umschalten)`, await s.ev("const n=r.querySelector('#ag-planedit .ag-pl-toolhint'); return !!n && n.innerText.trim().length > 20 && r.querySelector('#ag-planedit [data-pe=tool].on')?.dataset.tool === 'sensor'"));
+      const trayInView = () => s.ev("const b=r.querySelector('#ag-planedit .ag-pl-side').getBoundingClientRect(); return b.top < innerHeight - 120 && b.bottom > 120");
+      if (mobile) {
+        check(`${tag}: Handy: der Knopf "Ablage zeigen" ist da und die Ablage der Sensoren kommt beim Antippen des Werkzeugs in den Blick`, (await s.ev("return !!r.querySelector('#ag-planedit [data-pe=show-tray]')")) && (await trayInView()));
+        [x, y] = await s.at(500, 500);
+        await s.wait(500);
+        await s.pressAt(x, y);
+        await s.wait(900);
+        check(`${tag}: Handy: Tippen auf die Fläche ohne gewählten Sensor führt zur Ablage statt nichts zu tun, und setzt nichts`, (await trayInView()) && (await s.draft())[0].marks.length === 1);
+        await s.ev("r.querySelector('#ag-planedit [data-pe-stage]').scrollIntoView({block:'center'})");
+        await s.wait(400);
+        await s.click('#ag-planedit [data-pe="show-tray"]');
+        await s.wait(900);
+        check(`${tag}: Handy: "Ablage zeigen" holt die Ablage in den Blick`, await trayInView());
+      } else {
+        check(`${tag}: Computer: kein Knopf "Ablage zeigen" (die Ablage steht neben der Fläche)`, await s.ev("return !r.querySelector('#ag-planedit [data-pe=show-tray]')"));
+        [x, y] = await s.at(500, 500);
+        await s.pressAt(x, y);
+        await s.wait(250);
+        check(`${tag}: Computer: Tippen auf die Fläche ohne gewählten Sensor setzt nichts`, (await s.draft())[0].marks.length === 1);
+      }
+      await s.click('#ag-planedit [data-pe="tool"][data-tool="select"]');
+      check(`${tag}: zurück auf "Verschieben": der Hinweis ist weg`, await s.waitFor("return !r.querySelector('#ag-planedit .ag-pl-toolhint')"));
       check(`${tag}: Liste: platzierte Sensoren stehen nicht mehr unter "Nicht platziert"`, await s.ev("return !r.querySelector('#ag-planedit [data-pe=tray][data-id=\"binary_sensor.haustuer\"]')"));
 
       // Steuerkreuz
@@ -332,6 +358,12 @@ for (const lang of ["de", "en"]) {
       check(`${tag}: nach einem Fehler bleibt das Bild des Stockwerks unverändert`, (await s.draft()).find((f) => f.id === "fl_aaaaaaaa0001").image === fl.image);
       await s.click('#ag-plfloor [data-pe="floor-cancel"]');
       await s.click('#ag-plfloors [data-pe="floors-close"]');
+      // Werkzeugwechsel zeichnet das Fenster neu: das grosse Planbild darf dabei nicht neu aufgebaut werden (Meldung "Hänger" des Nutzers 2026-12-01)
+      check(`${tag}: Planbild im Editor geladen`, await s.waitFor("const i=r.querySelector('#ag-planedit .ag-pl-img'); if(!i||!i.complete) return false; window.__plImg=i; return true"));
+      await s.click('#ag-planedit [data-pe="tool"][data-tool="sensor"]');
+      await s.wait(300);
+      check(`${tag}: Werkzeugwechsel baut das Planbild nicht neu auf (kein Hänger bei grossen Bildern)`, await s.ev("const i=r.querySelector('#ag-planedit .ag-pl-img'); return !!i && i === window.__plImg"));
+      await s.click('#ag-planedit [data-pe="tool"][data-tool="select"]');
 
       // Speichern mit Bild
       await s.click('#ag-planedit [data-pe="save"]');

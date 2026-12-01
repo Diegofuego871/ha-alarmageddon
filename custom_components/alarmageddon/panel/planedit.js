@@ -442,6 +442,10 @@ export class PlanEditUi {
       }
       return;
     }
+    if (this.tool === "sensor") {
+      this._showTray(); // noch kein Sensor gewählt: zur Ablage führen statt nichts zu tun
+      return;
+    }
     if (roomEl) {
       const id = roomEl.dataset.peRoom;
       if (this.sel?.kind === "room" && this.sel.id === id) {
@@ -967,7 +971,13 @@ export class PlanEditUi {
     if (!dlg) return;
     const had = this.host._root.activeElement;
     const key = had && dlg.contains(had) ? this._focusKey(had) : "";
+    // Das grosse Planbild nicht bei jedem Neuzeichnen neu aufbauen (Hänger beim Werkzeugwechsel): das alte Element kommt an die Stelle des neuen
+    const oldImg = dlg.querySelector(".ag-pl-img");
     this.host._setHtml(dlg, this._html());
+    try {
+      const fresh = dlg.querySelector(".ag-pl-img");
+      if (oldImg && fresh && oldImg !== fresh && oldImg.getAttribute("src") === fresh.getAttribute("src")) fresh.replaceWith(oldImg);
+    } catch { /* nur Zugabe: bleibt das neue Bild, ist nur der Aufbau langsamer */ }
     this.host._placePills?.(true);
     if (key && !dlg.contains(this.host._root.activeElement)) dlg.querySelector(key)?.focus({ preventScroll: true });
   }
@@ -1016,6 +1026,12 @@ export class PlanEditUi {
     requestAnimationFrame(() => this.dlg?.querySelector("[data-pe-stage]")?.scrollIntoView({ block: "center", behavior: "smooth" }));
   }
 
+  // Auf dem Handy die Ablage der Sensoren in den Blick holen (sie liegt unter der Fläche)
+  _showTray() {
+    if (!this.host.hasAttribute("narrow")) return;
+    requestAnimationFrame(() => this.dlg?.querySelector("[data-pe-part=side]")?.scrollIntoView({ block: "start", behavior: "smooth" }));
+  }
+
   _focus(selector, select = false) {
     requestAnimationFrame(() => {
       const el = this.host._root.querySelector(selector);
@@ -1046,12 +1062,16 @@ export class PlanEditUi {
       <div class="ag-seg small ag-pl-strip" role="tablist" data-seg="plfloor">${this.draft.floors.map((x) => `<button role="tab" data-pe="floor" data-id="${esc(x.id)}" class="${f && x.id === f.id ? "on" : ""}" aria-selected="${Boolean(f && x.id === f.id)}" title="${esc(x.name)}"><span>${esc(this.host.hasAttribute("narrow") ? x.short : x.name)}</span></button>`).join("")}</div>
       <button class="ag-btn ag-pl-addfloor" data-pe="floor-add" title="${t("plAddFloorTip")}" aria-label="${t("plAddFloorTip")}">${ic("plus", 18)}<span>${t("plAddFloor")}</span></button>
       <button class="ag-iconbtn" data-pe="floors" title="${t("plManageFloors")}" aria-label="${t("plManageFloors")}">${ic("pencil", 20)}</button></div></div>`;
+    // Werkzeug "Sensor" ohne gewählten Sensor (Meldung des Nutzers 2026-12-01: "geht am Handy nicht"): nie still bleiben, sondern sagen, was zu tun ist; auf dem Handy liegt die Ablage unter der Fläche
+    const toolHint = f && this.tool === "sensor" && !this.pick
+      ? `<div class="ag-pl-note ag-pl-toolhint" role="status">${ic("info", 18)}<span>${t("plToolSensorHint")}</span>${this.host.hasAttribute("narrow") ? `<button class="ag-btn" data-pe="show-tray">${t("plShowTray")}</button>` : ""}</div>`
+      : "";
     const body = f
       ? `<div class="ag-pl-grid"><div class="ag-pl-main" data-pe-part="stage">${this._stageHtml(f)}</div><div class="ag-pl-side" data-pe-part="side">${this._sideHtml(f)}</div></div>`
       : `<div class="ag-card ag-pl-empty"><span class="ag-oav on" style="width:56px;height:56px;border-radius:18px" aria-hidden="true">${ic("layers", 30)}</span><h2>${t("plNoPlanTitle")}</h2><p class="ag-t2">${t("plNoPlanText")}</p>
         <button class="ag-btn primary" data-pe="floor-add">${ic("plus", 18)}${t("plAddFloor")}</button></div>`;
     return `<div class="ag-dlg-body ag-pl-ed">${iconTitle("pencil", "on", this._t("plEditTitle"))}<div class="ag-pl-sub">${t("plEditHint")}</div>
-      ${f ? bar : ""}${strip}${body}<div class="ag-pl-foot" data-pe-part="foot">${this._footHtml()}</div></div>`;
+      ${f ? bar : ""}${toolHint}${strip}${body}<div class="ag-pl-foot" data-pe-part="foot">${this._footHtml()}</div></div>`;
   }
 
   _footHtml() {
@@ -1290,7 +1310,9 @@ export class PlanEditUi {
           this.pick = null;
         }
         this.render();
+        if (this.tool === "sensor" && !this.pick) this._showTray();
         return true;
+      case "show-tray": this._showTray(); return true;
       case "undo": this.undo(); return true;
       case "redo": this.redo(); return true;
       case "floor":
