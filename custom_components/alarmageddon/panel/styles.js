@@ -2410,6 +2410,12 @@ svg .ag-dl-i { background: none; }
 .ag-pl-grid { display: grid; grid-template-columns: minmax(0, 1fr) 330px; gap: 16px; align-items: start; }
 :host([compact]) .ag-pl-grid { grid-template-columns: minmax(0, 1fr) 280px; }
 :host([narrow]) .ag-pl-grid { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+/* 1.114.0 (Meldung des Nutzers 2026-12-01, 36-Zoll-Monitor: "der Plan ist viel zu gross"): am Computer folgt der Plan der sichtbaren Höhe unter den festen
+   Kopfzeilen (--ag-th-top, --ag-ch aus _stickySync), nicht mehr der Breite der Spalte; ein hoher Plan ist nie höher als das Fenster und braucht kein Scrollen.
+   Die Karten rechts kleben darunter. Auf dem Handy bleibt es bei der Breite (Wunsch des Nutzers: dort stimmt die Grösse). */
+:host(:not([narrow])) .ag-pl-card { --pl-vh: max(340px, calc(var(--ag-ch, 100vh) - var(--ag-th-top, 0px) - 190px)); }
+:host(:not([narrow])) .ag-pl-card .ag-pl-stage:not(.edit) { width: min(100%, calc(var(--pl-vh) * 1000 / var(--plh, 700))); margin: 0 auto; }
+:host(:not([narrow])) .ag-pl-grid > .ag-pl-side { position: sticky; top: calc(var(--ag-th-top, 0px) + 12px); max-height: calc(var(--ag-ch, 100vh) - var(--ag-th-top, 0px) - 24px); overflow: auto; scrollbar-width: thin; }
 .ag-pl-head { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .ag-pl-floors { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1 1 auto; }
 .ag-pl-floors > .ag-oav { flex: none; width: 36px; height: 36px; border-radius: 12px; }
@@ -2441,6 +2447,8 @@ svg .ag-dl-i { background: none; }
 .ag-pl-gridline { stroke: color-mix(in srgb, var(--ag-text2) 22%, transparent); stroke-width: 1; vector-effect: non-scaling-stroke; }
 .ag-pl-rlab { position: absolute; transform: translate(-50%, -50%); font-size: 12px; font-weight: 500; color: color-mix(in srgb, var(--ag-text) 75%, transparent); text-shadow: 0 0 4px var(--ag-pl-paper), 0 0 4px var(--ag-pl-paper); pointer-events: none; white-space: nowrap; max-width: 30%; overflow: hidden; text-overflow: ellipsis; }
 :host([narrow]) .ag-pl-rlab { font-size: 10px; }
+.ag-pl-rlab.a-start { transform: translate(0, -50%); }
+.ag-pl-rlab.a-end { transform: translate(-100%, -50%); }
 .ag-pl-mk { position: absolute; transform: translate(-50%, -50%); width: 32px; height: 32px; border-radius: 10px; padding: 0; display: grid; place-items: center; cursor: pointer; font: inherit;
   background: color-mix(in srgb, var(--ag-text) 7%, var(--ag-card)); color: var(--ag-text2); border: 2px solid var(--ag-card); box-shadow: 0 2px 7px rgba(0,0,0,.3); }
 .ag-pl-mk:focus-visible { outline: 2px solid var(--ag-primary); outline-offset: 3px; }
@@ -2516,6 +2524,35 @@ dialog.ag-dlg.ag-pl-dlg[open] { height: calc(100vh - 32px); max-height: calc(100
 :host([narrow]) .ag-pl-addfloor { padding: 0; width: 44px; justify-content: center; }
 :host([narrow]) .ag-pl-addfloor > span { display: none; }
 .ag-pl-main { position: relative; min-width: 0; }
+/* ----- Plan bearbeiten am Computer (1.114.0, Variante A des Mockups docs/mockups/plan-bearbeiten-v1; Wunsch des Nutzers 2026-12-01: "der Plan wirkt so gross,
+   die Sensoren haben zu wenig Platz"): Werkzeugleiste links, die Fläche in fester Höhe mit Zoom und Verschieben, ziehbarer Trenner, rechts die Seitenleiste.
+   Auf dem Handy bleibt das bisherige Raster (.ag-pl-grid). ----- */
+.ag-pl-work { display: grid; grid-template-columns: 60px minmax(0, 1fr) 10px var(--pl-side, 420px); gap: 8px; height: clamp(420px, calc(100vh - 300px), 1200px); min-height: 0; }
+.ag-pl-rail { display: flex; flex-direction: column; gap: 6px; padding: 6px; border: 1px solid var(--ag-divider); border-radius: 16px; align-self: start; background: var(--ag-card); }
+.ag-pl-rail .ag-iconbtn { width: 46px; height: 46px; border-radius: 12px; }
+.ag-pl-rail .ag-iconbtn.on { background: var(--ag-primary-soft); color: var(--ag-primary); }
+.ag-pl-rail hr { border: 0; border-top: 1px solid var(--ag-divider); margin: 2px 8px; width: auto; }
+.ag-pl-vp { position: relative; min-width: 0; min-height: 0; border: 1px solid var(--ag-divider); border-radius: 16px; overflow: hidden; background: color-mix(in srgb, var(--ag-text2) 9%, var(--ag-card)); touch-action: none; cursor: grab; }
+.ag-pl-vp.space, .ag-pl-vp.panning { cursor: grabbing; }
+.ag-pl-vp .ag-pl-main { position: absolute; inset: 0; }
+.ag-pl-vp .ag-pl-stage { position: absolute; width: 400px; margin: 0; aspect-ratio: auto; max-width: none; box-shadow: 0 2px 14px rgba(0, 0, 0, .12); }
+.ag-pl-vp.space .ag-pl-stage, .ag-pl-vp.panning .ag-pl-stage { pointer-events: none; }
+.ag-pl-zoom { position: absolute; right: 12px; bottom: 12px; z-index: 3; display: flex; align-items: center; gap: 2px; padding: 4px; border-radius: 999px; background: var(--ag-card); border: 1px solid var(--ag-divider); box-shadow: 0 2px 10px rgba(0, 0, 0, .14); cursor: default; }
+.ag-pl-zoom .ag-iconbtn { width: 34px; height: 34px; }
+.ag-pl-zoom b { min-width: 54px; text-align: center; font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.ag-pl-vphint { position: absolute; left: 12px; bottom: 12px; z-index: 3; padding: 6px 12px; border-radius: 999px; font-size: 12px; color: var(--ag-text2); background: var(--ag-card); border: 1px solid var(--ag-divider); pointer-events: none; }
+.ag-pl-grip { position: relative; align-self: stretch; cursor: col-resize; touch-action: none; border-radius: 4px; }
+.ag-pl-grip::before { content: ""; position: absolute; left: 3px; right: 3px; top: 0; bottom: 0; border-radius: 3px; background: var(--ag-divider); }
+.ag-pl-grip::after { content: ""; position: absolute; left: 1px; right: 1px; top: 50%; height: 56px; transform: translateY(-50%); border-radius: 4px; background: var(--ag-text3); opacity: .55; }
+.ag-pl-grip:hover::before, .ag-pl-grip:focus-visible::before { background: var(--ag-primary); }
+.ag-pl-work > .ag-pl-side { overflow: auto; min-height: 0; scrollbar-width: thin; padding-right: 2px; }
+.ag-pl-work .ag-pl-trayrows { max-height: none; }
+.ag-pl-work .ag-pl-row .tx b { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.ag-pl-work .ag-pl-row .tx small { white-space: normal; }
+.ag-pl-sidetabs { width: 100%; display: flex; flex: none; }
+.ag-pl-sidetabs > button { flex: 1 1 0; justify-content: center; }
+.ag-pl-work .ag-pl-box .ag-pl-btns { flex-wrap: wrap; }
+:host([compact]) .ag-pl-work { grid-template-columns: 60px minmax(0, 1fr) 10px min(var(--pl-side, 420px), 340px); }
 /* Beim Bearbeiten passt die ganze Fläche ins Fenster: ihre Breite folgt der verfügbaren Höhe (Seitenverhältnis des Plans), nie höher als der Bildschirm */
 :host(:not([narrow])) .ag-pl-ed .ag-pl-stage.edit { width: min(100%, max(360px, calc((100vh - 370px) * 1000 / var(--plh, 750)))); margin-inline: auto; }
 .ag-pl-pad { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
@@ -2559,6 +2596,21 @@ dialog.ag-dlg.ag-pl-dlg[open] { height: calc(100vh - 32px); max-height: calc(100
 .ag-pl-floorrow .tx small { display: block; color: var(--ag-text2); font-size: 12px; }
 .ag-pl-floorrow .acts { display: flex; gap: 2px; margin-left: auto; }
 .ag-pl-floorrow .ag-iconbtn { width: 36px; height: 36px; }
+/* Fenster im Plan-Editor (1.114.0, Meldung des Nutzers 2026-12-01: "das Popup im Popup grösser und übersichtlicher"): so breit wie das Fenster "Plan bearbeiten",
+   das Raum-Fenster mit fester Höhe (nur die Liste der Sensoren scrollt, Suche und Knöpfe springen nie). Auf dem Handy bleiben sie Vollbild. */
+dialog.ag-dlg#ag-plroom, dialog.ag-dlg#ag-plfloors, dialog.ag-dlg#ag-plfloor { width: min(1480px, calc(100vw - 32px)); }
+:host(:not([narrow])) dialog#ag-plroom[open] { height: min(92vh, 900px); }
+:host(:not([narrow])) #ag-plroom > .ag-dlg-body { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 14px; }
+.ag-pl-roomtop > .ag-chap { margin-top: 0; }
+.ag-pl-roomtop { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px 28px; align-items: start; }
+:host([narrow]) .ag-pl-roomtop { grid-template-columns: minmax(0, 1fr); }
+:host(:not([narrow])) #ag-plroom .ag-pl-roombody > .ag-chap:last-of-type { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; gap: 10px; }
+:host(:not([narrow])) #ag-plroom .ag-pl-sensorpick { flex: 1 1 0; min-height: 120px; max-height: none; }
+#ag-plroom .ag-pl-sensorpick .ag-pl-row .tx b { white-space: normal; }
+#ag-plroom .ag-pl-sensorpick .ag-pl-row .tx small { white-space: normal; }
+.ag-pl-lblrow { margin: 0; }
+.ag-pl-lblpos { margin-top: 10px; width: 100%; display: flex; }
+.ag-pl-lblpos > button { flex: 1 1 0; justify-content: center; }
 .ag-pl-sensorpick { display: flex; flex-direction: column; max-height: 280px; overflow: auto; border: 1px solid var(--ag-divider); border-radius: 12px; padding: 2px 10px; }
 .ag-pl-sensorpick .ag-pl-row { cursor: pointer; }
 .ag-pl-sensorpick .ag-box { margin: 0; flex: none; width: 24px; height: 24px; }

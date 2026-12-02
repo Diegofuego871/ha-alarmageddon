@@ -1679,6 +1679,12 @@ MUTATIONS = [
     ("Wiederherstellen per Kennung: beide Quellen gleichzeitig werden angenommen", "websocket_api.py",
      '    if ("backup_id" in msg) == ("upload_id" in msg):', '    if False:',
      "tests/test_backup_upload.py -k unknown_id_and_both"),
+    ("Plan: eine unbekannte Lage des Raumnamens wird angenommen (freier Text vom Browser im Plan)", "plans.py",
+     '    if label not in ROOM_LABELS:\n        raise PlanError("invalid_room", f"{path}.label")\n', "",
+     "tests/test_plans.py -k unknown_room_name_position"),
+    ("Plan: die Standard-Lage \"center\" wird gespeichert (ältere Pläne änderten sich)", "plans.py",
+     '    if label != "center":\n        room["label"] = label\n', '    room["label"] = label\n',
+     "tests/test_plans.py -k room_name_position_is_kept"),
 ]
 
 

@@ -62,6 +62,7 @@ IMAGE_ID = re.compile(PLAN_IMAGE_ID_RE)
 FLOOR_ID = re.compile(PLAN_FLOOR_ID_RE)
 ROOM_ID = re.compile(PLAN_ROOM_ID_RE)
 SENSOR = re.compile(PLAN_SENSOR_RE)
+ROOM_LABELS = ("off", "center", "top", "bottom", "left", "right")  # Raumname: aus oder Lage im Raum
 EXTENSIONS = {"png": "image/png", "jpg": "image/jpeg", "webp": "image/webp"}
 # JPEG: Kennzeichen des Rahmens mit den Massen (alle Verfahren ausser der Tabelle DHT, dem Zähler und der Erweiterung)
 _JPEG_SOF = frozenset(range(0xC0, 0xD0)) - {0xC4, 0xC8, 0xCC}
@@ -236,7 +237,14 @@ def _room(raw: Any, path: str, width: int, height: int, seen_rooms: set[str], na
         if not isinstance(sensor, str) or not SENSOR.match(sensor) or sensor in sensors:
             raise PlanError("invalid_plan", f"{path}.sensors")
         sensors.append(sensor)
-    return {"id": room_id, "name": name, "pts": [[x, y] for x, y in points], "sensors": sensors}
+    # Lage des Raumnamens auf dem Plan (1.114.0): nur diese Werte; "center" ist der Standard und wird nie gespeichert (ältere Pläne bleiben unverändert)
+    label = raw.get("label", "center")
+    if label not in ROOM_LABELS:
+        raise PlanError("invalid_room", f"{path}.label")
+    room = {"id": room_id, "name": name, "pts": [[x, y] for x, y in points], "sensors": sensors}
+    if label != "center":
+        room["label"] = label
+    return room
 
 
 def validate_floors(raw: Any, images: dict[str, dict[str, Any]]) -> list[dict[str, Any]]:

@@ -7,6 +7,19 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [1.114.0] - 2026-12-01
+
+### Hinzugefügt
+
+- **Plan-Editor am Computer neu gestaltet (Mockup "Plan bearbeiten", Variante A).** Die Werkzeuge stehen in einer Leiste links, der Plan liegt in einer Fläche mit fester Höhe, die den ganzen Plan zeigt, und rechts hat die Seitenleiste die Reiter "Sensoren" und "Räume". **Zoom und Verschieben** des Plans (nur im Editor, nie gespeichert, die Ansicht zeigt weiter den ganzen Plan): Mausrad um den Zeiger, die Knöpfe "+", "−" und "Ganzen Plan einpassen", Ziehen auf dem Hintergrund, die mittlere Maustaste oder die Leertaste mit Ziehen; ein Rest des Plans bleibt immer sichtbar. **Trenner ziehen** ändert die Breite der Seitenleiste (300 bis 640 px, im Browser gemerkt). Die Ablage hat neben "Nicht platziert" und "Alle" Filter nach Art, eine Suche, und lange Namen laufen auf zwei Zeilen. Auf dem Handy bleibt der Editor wie bisher.
+- **Raumname pro Raum.** Im Raum-Fenster ein Schalter "Raumname anzeigen" (standardmässig an) und die Lage: Mitte, oben, unten, links oder rechts. Der Server prüft die sechs Werte (`label`: `off`, `center`, `top`, `bottom`, `left`, `right`; `center` wird nie gespeichert, ältere Pläne bleiben unverändert); sie gehört zum Plan und damit ins Backup.
+- **Raum-Fenster neu gestaltet.** So breit wie der Editor mit fester Höhe (nur die Liste scrollt): oben Name des Raums und Lage des Raumnamens, darunter eine Suche und die Filter Alle, Gewählt, Hier platziert, Nicht platziert und nach Art. Die Liste bietet die Sensoren des Stockwerks und alle Sensoren, die noch nicht platziert sind, egal wo sie später stehen. Die Fenster "Stockwerke verwalten" und "Stockwerk hinzufügen" sind gleich breit.
+
+### Geändert
+
+- **Bessere Symbole für Rauchmelder, Hitze und Luftfeuchte** (Meldung eines Nutzers: das Symbol des Rauchmelders ist schlecht). Das Symbol "smoke" war ein Wassertropfen mit Prozentzeichen und stand für Rauch, Gas, Kohlenmonoxid, Hitze und Luftfeuchte zugleich. Rauch-, Gas- und Kohlenmonoxidmelder zeigen jetzt einen Melder (Ring mit Rauchwolke), Hitze eine Flamme, und die Luftfeuchte behält den Tropfen mit dem Prozentzeichen.
+- **Plan-Ansicht am Computer: der Plan folgt der sichtbaren Höhe, nicht der Breite der Spalte** (Meldung eines Nutzers mit 36-Zoll-Monitor: "der Plan ist viel zu gross"). Ein hoher Plan ist nie höher als das Fenster und braucht kein Scrollen; die Filterzeile scrollt im Plan-Layout weg, damit der Plan die Höhe bekommt, und die Karten rechts bleiben im Bild. Auf dem Handy ändert sich nichts.
+
 ## [1.113.1] - 2026-12-01
 
 ### Behoben
@@ -2838,6 +2851,7 @@ Erste Vorabversion: der Kern der Alarmanlage mit Unterstützung für Apple HomeK
 - **Neustart:** Zustand, Verzögerungen und Alarm laufen nach einem Neustart oder beim Ändern der Optionen weiter. Eine Eingangsverzögerung, die während des Neustarts abgelaufen ist, wird zum Alarm. Ein Sensor, der aus "nicht verfügbar" als offen zurückkommt, löst nicht aus.
 - **Sprachen:** Englisch und Deutsch.
 
+[1.114.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.114.0
 [1.113.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.113.1
 [1.113.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.113.0
 [1.112.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.112.1

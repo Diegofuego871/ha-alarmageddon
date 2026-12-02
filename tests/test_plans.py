@@ -185,6 +185,25 @@ def test_a_valid_plan_is_kept_as_it_is_and_the_height_follows_the_image() -> Non
     assert pl.validate_floors(got, images) == got, "die gespeicherte Form ist stabil"
 
 
+@pytest.mark.parametrize("label", ["off", "top", "bottom", "left", "right"])
+def test_the_room_name_position_is_kept_and_the_default_is_never_stored(label: str) -> None:
+    """Lage des Raumnamens (1.114.0): jeder erlaubte Wert bleibt stehen; "center" ist der Standard und fehlt in der gespeicherten Form."""
+    got = pl.validate_floors([floor(rooms=[{**room(), "label": label}])], {})
+    assert got[0]["rooms"][0]["label"] == label
+    assert pl.validate_floors(got, {}) == got, "die gespeicherte Form ist stabil"
+    centred = pl.validate_floors([floor(rooms=[{**room(), "label": "center"}])], {})
+    assert "label" not in centred[0]["rooms"][0], "ältere Pläne bleiben unverändert"
+    assert "label" not in pl.validate_floors([floor(rooms=[room()])], {})[0]["rooms"][0]
+
+
+@pytest.mark.parametrize("label", ["", "middle", "TOP", 1, None, True, ["top"], "<b>x</b>", "center "])
+def test_an_unknown_room_name_position_is_refused(label) -> None:
+    """Nur die sechs Werte: nie ein freier Text vom Browser im Plan."""
+    with pytest.raises(pl.PlanError) as err:
+        pl.validate_floors([floor(rooms=[{**room(), "label": label}])], {})
+    assert err.value.code == "invalid_room" and "label" in err.value.path
+
+
 def test_a_floor_without_image_keeps_its_height_and_gets_a_short_name() -> None:
     got = pl.validate_floors([floor(short="", name="Keller", h=750)], {})
     assert got[0]["h"] == 750 and got[0]["short"] == "KE" and got[0]["image"] is None
@@ -567,6 +586,22 @@ async def test_a_backup_carries_the_plan_with_its_images_and_restores_it(hass: H
     assert (await client.get(image["url"])).status == 200 and entry.title == "Haus"
 
 
+async def test_a_backup_carries_the_position_of_the_room_name(hass: HomeAssistant, hass_client, hass_ws_client) -> None:
+    """Lage des Raumnamens (1.114.0): gehört zum Plan, also ins Backup und von dort zurück."""
+    await setup_alarm(hass)
+    client, ws, image = await _with_plan(hass, hass_client, hass_ws_client)
+    registry = hass.data[DATA_PLANS]
+    floors = [dict(f) for f in registry.floors]
+    floors[0] = {**floors[0], "rooms": [{**floors[0]["rooms"][0], "label": "bottom"}]}
+    assert (await _save(ws, floors, registry.rev))["success"]
+    data = json.loads(json.dumps(await backup.async_export(hass, "1.114.0")))
+    assert data["settings"]["plans"]["floors"][0]["rooms"][0]["label"] == "bottom"
+    checked = backup.validate(data, hass)
+    assert (await _save(ws, [floor("fl_000000000009", name="Anderes")], registry.rev))["success"]
+    await backup.async_restore(hass, checked)
+    assert registry.floors[0]["rooms"][0]["label"] == "bottom"
+
+
 async def test_a_backup_without_a_plan_has_no_key_and_leaves_a_plan_as_it_is(hass: HomeAssistant, hass_ws_client) -> None:
     await setup_alarm(hass)
     data = await backup.async_export(hass, "1.112.0")
@@ -601,8 +636,9 @@ async def test_restoring_without_the_settings_switch_leaves_the_plan_alone(hass:
         lambda p: p["floors"][0].update(name=""),
         lambda p: p.update(images="x"),
         lambda p: p["floors"][1].update(id=p["floors"][0]["id"]),
+        lambda p: p["floors"][0]["rooms"][0].update(label="middle"),  # Lage des Raumnamens (1.114.0)
     ],
-    ids=["Base64", "SVG", "zu klein", "Pfad", "doppelt", "Bild fehlt", "Name", "Form", "Kennung doppelt"],
+    ids=["Base64", "SVG", "zu klein", "Pfad", "doppelt", "Bild fehlt", "Name", "Form", "Kennung doppelt", "Lage des Raumnamens"],
 )
 async def test_a_damaged_plan_in_a_backup_refuses_the_whole_backup(hass: HomeAssistant, hass_client, hass_ws_client, damage) -> None:
     await setup_alarm(hass)

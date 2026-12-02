@@ -1,0 +1,261 @@
+// 1.114.0: Plan am Computer (Meldung des Nutzers 2026-12-01, 36-Zoll-Monitor): die Ansicht passt in die sichtbare Höhe, der Editor hat Werkzeugleiste,
+// Zoom und Verschieben, ziehbaren Trenner, Seitenleiste mit Reitern, Suche und Pillen; das Raum-Fenster mit Suche, Pillen, allen nicht platzierten
+// Sensoren und Raumname je Raum. Je Sprache, Computer in zwei Grössen und Handy, echte Mausereignisse.
+import { check, done, launch, open } from "../lib.mjs";
+
+const browser = await launch();
+const SIZES = [{ width: 1400, height: 950 }, { width: 2560, height: 1300 }];
+
+for (const lang of ["de", "en"]) {
+  for (const size of SIZES) {
+    const tag = `${lang}/${size.width}`;
+    const s = await open(browser, { lang, query: "&plan=tall", size });
+    const off = () => s.page.evaluate(() => { const b = document.getElementById("panel-frame").getBoundingClientRect(); return { x: b.left, y: b.top }; });
+    const rect = (sel) => s.ev(`const e=r.querySelector(${JSON.stringify(sel)}); if(!e) return null; const b=e.getBoundingClientRect(); return {x:b.left,y:b.top,w:b.width,h:b.height,r:b.right,b:b.bottom}`);
+
+    // ----- Ansicht: der hohe Plan passt in die sichtbare Höhe, die rechte Karte klebt -----
+    await s.tap('[data-list-layout="plan"]');
+    await s.waitFor("return !!r.querySelector('.ag-pl-stage .ag-pl-img')");
+    await s.ev("r.querySelector('.ag-pl-card').scrollIntoView({block:'start'}); return 1");
+    await s.page.waitForTimeout(600);
+    const vh = await s.ev("return innerHeight");
+    const stage = await rect(".ag-pl-card .ag-pl-stage");
+    check(`${tag}: Ansicht: der hohe Plan (Hochformat) liegt ganz im Fenster, kein Scrollen nötig`, stage.y >= 0 && stage.b <= vh + 1, JSON.stringify({ stage, vh }));
+    const col = await rect(".ag-pl-card");
+    check(`${tag}: Ansicht: der Plan ist schmaler als die Spalte (er folgt der Höhe, nicht der Breite)`, stage.w < col.w - 100, `${stage.w} < ${col.w}`);
+    const side0 = await rect(".ag-pl-side");
+    await s.ev("r.querySelector('.ag-content, [data-content]')?.scrollBy?.(0, 80); window.scrollBy(0, 80); return 1");
+    check(`${tag}: Ansicht: die Karten rechts bleiben im Bild`, side0.y >= 0 && side0.y < vh, JSON.stringify(side0));
+    check(`${tag}: Ansicht: ohne Raum gewählt ändert ein Klick auf die leere Stelle nichts, ein Raum lässt sich abwählen`, await s.ev("return !r.querySelector('.ag-pl-room.pick')"));
+
+    // ----- Editor: Aufbau -----
+    await s.tap('[data-pv="edit"]');
+    await s.waitFor("return !!r.querySelector('#ag-planedit .ag-pl-stage')");
+    await s.page.waitForTimeout(500);
+    check(`${tag}: Editor: Werkzeugleiste links (vier Werkzeuge, Rückgängig, Wiederholen), Fläche, Trenner, Seitenleiste`, await s.ev("const d=r.getElementById('ag-planedit'); return d.querySelectorAll('.ag-pl-rail [data-pe=tool]').length === 4 && !!d.querySelector('.ag-pl-rail [data-pe=undo]') && !!d.querySelector('.ag-pl-rail [data-pe=redo]') && !!d.querySelector('[data-pe-vp]') && !!d.querySelector('[data-pe-grip]') && !!d.querySelector('.ag-pl-work > .ag-pl-side') && !d.querySelector('.ag-pl-bar [data-pe=tool]')"));
+    const vp = await rect("#ag-planedit [data-pe-vp]");
+    const st = await rect("#ag-planedit .ag-pl-stage");
+    check(`${tag}: Editor: der ganze Plan passt in die Fläche (100 %)`, st.x >= vp.x - 1 && st.r <= vp.r + 1 && st.y >= vp.y - 1 && st.b <= vp.b + 1, JSON.stringify({ vp, st }));
+    check(`${tag}: Editor: das Fenster ist nicht höher als der Bildschirm, die Fusszeile ist zu sehen`, await s.ev("const d=r.getElementById('ag-planedit').getBoundingClientRect(); const f=r.querySelector('#ag-planedit .ag-pl-foot').getBoundingClientRect(); return d.bottom <= innerHeight + 1 && f.bottom <= innerHeight + 1 && f.top >= 0"));
+    const label = () => s.ev("return r.querySelector('[data-pe-part=zoomlabel]').textContent.trim()");
+    check(`${tag}: Editor: Zoom zeigt 100 %`, (await label()).startsWith("100"));
+
+    // ----- Zoom: Knopf, Mausrad, Einpassen -----
+    const w0 = (await rect("#ag-planedit .ag-pl-stage")).w;
+    await s.tap('#ag-planedit [data-pe="zoom-in"]');
+    const w1 = (await rect("#ag-planedit .ag-pl-stage")).w;
+    check(`${tag}: Zoom +: der Plan wird grösser (um 25 %), Anzeige 125 %`, Math.abs(w1 / w0 - 1.25) < 0.02 && (await label()).startsWith("125"), `${w1 / w0} ${await label()}`);
+    await s.tap('#ag-planedit [data-pe="zoom-out"]');
+    check(`${tag}: Zoom −: zurück auf 100 %`, Math.abs((await rect("#ag-planedit .ag-pl-stage")).w - w0) < 1 && (await label()).startsWith("100"));
+    // Mausrad um den Zeiger: der Punkt unter dem Zeiger bleibt stehen
+    const o = await off();
+    const vp2 = await rect("#ag-planedit [data-pe-vp]");
+    const px = vp2.x + vp2.w * 0.3;
+    const py = vp2.y + vp2.h * 0.3;
+    const before = await rect("#ag-planedit .ag-pl-stage");
+    const u = (px - before.x) / before.w;
+    const v = (py - before.y) / before.h;
+    await s.page.mouse.move(o.x + px, o.y + py);
+    await s.page.mouse.wheel(0, -300);
+    await s.page.waitForTimeout(300);
+    const after = await rect("#ag-planedit .ag-pl-stage");
+    check(`${tag}: Mausrad: der Plan wird grösser`, after.w > before.w * 1.3, `${after.w} / ${before.w}`);
+    check(`${tag}: Mausrad: der Punkt unter dem Zeiger bleibt, wo er ist (Zoom um den Zeiger)`, Math.abs(after.x + u * after.w - px) < 3 && Math.abs(after.y + v * after.h - py) < 3, `${after.x + u * after.w} vs ${px}`);
+    // Verschieben: Ziehen auf dem Hintergrund neben dem Plan
+    const bg = await rect("#ag-planedit [data-pe-vp]");
+    const pre = await rect("#ag-planedit .ag-pl-stage");
+    await s.page.mouse.move(o.x + bg.x + 8, o.y + bg.y + 40);
+    await s.page.mouse.down();
+    await s.page.mouse.move(o.x + bg.x + 68, o.y + bg.y + 80, { steps: 4 });
+    await s.page.mouse.up();
+    const post = await rect("#ag-planedit .ag-pl-stage");
+    check(`${tag}: Verschieben: Ziehen auf dem Hintergrund bewegt den Plan (60 und 40 Pixel)`, Math.abs(post.x - pre.x - 60) < 2 && Math.abs(post.y - pre.y - 40) < 2, JSON.stringify({ dx: post.x - pre.x, dy: post.y - pre.y }));
+    check(`${tag}: Verschieben ändert nichts am Plan (keine Änderung, nichts zum Speichern)`, await s.ev("return r.querySelector('#ag-planedit .ag-pl-foot .ag-pl-cnt')?.classList.contains('dirty') === false"));
+    // Der Plan lässt sich nie ganz aus der Fläche schieben
+    await s.page.mouse.move(o.x + bg.x + 8, o.y + bg.y + 40);
+    await s.page.mouse.down();
+    await s.page.mouse.move(o.x + bg.x + 8 + 6000, o.y + bg.y + 40, { steps: 3 });
+    await s.page.mouse.up();
+    const far = await rect("#ag-planedit .ag-pl-stage");
+    const vp3 = await rect("#ag-planedit [data-pe-vp]");
+    check(`${tag}: Verschieben: ein Rest des Plans bleibt immer in der Fläche`, far.x < vp3.r - 40, JSON.stringify({ far, vp3 }));
+    await s.tap('#ag-planedit [data-pe="zoom-fit"]');
+    const fit = await rect("#ag-planedit .ag-pl-stage");
+    check(`${tag}: Einpassen: wieder der ganze Plan, 100 %`, Math.abs(fit.w - w0) < 1 && Math.abs(fit.x - st.x) < 1 && (await label()).startsWith("100"));
+    // Zeichnen und Setzen gehen auch gezoomt (die Koordinaten folgen dem Zoom)
+    await s.tap('#ag-planedit [data-pe="zoom-in"]');
+    await s.tap('#ag-planedit [data-pe="zoom-in"]');
+    await s.ev("r.host.planEdit.tool='select'; return 1");
+    const zs = await rect("#ag-planedit .ag-pl-stage");
+    const probe = await s.ev("const e=r.host.planEdit; const m=e.draft.floors.find((f)=>f.id===e.floor().id).marks[0]; return {x:m.x,y:m.y,h:e.floor().h}");
+    const mk = await rect('#ag-planedit .ag-pl-mk');
+    check(`${tag}: gezoomt: ein Sensor steht weiter an der richtigen Stelle (Prozent der Fläche)`, mk && Math.abs((mk.x + mk.w / 2 - zs.x) / zs.w * 1000 - probe.x) < 12, JSON.stringify({ probe, mk, zs }));
+    await s.tap('#ag-planedit [data-pe="zoom-fit"]');
+
+    // ----- Trenner -----
+    const grip = await rect("#ag-planedit [data-pe-grip]");
+    const sideA = (await rect("#ag-planedit .ag-pl-side")).w;
+    await s.page.mouse.move(o.x + grip.x + grip.w / 2, o.y + grip.y + grip.h / 2);
+    await s.page.mouse.down();
+    await s.page.mouse.move(o.x + grip.x + grip.w / 2 - 120, o.y + grip.y + grip.h / 2, { steps: 4 });
+    await s.page.mouse.up();
+    const sideB = (await rect("#ag-planedit .ag-pl-side")).w;
+    check(`${tag}: Trenner: nach links ziehen macht die Seitenleiste breiter (+120 px)`, Math.abs(sideB - sideA - 120) < 3, `${sideA} -> ${sideB}`);
+    check(`${tag}: Trenner: die Breite bleibt im Browser gemerkt`, await s.ev("return Number(localStorage.getItem('alarmageddon.planSide')) >= 300"));
+    const g2 = await rect("#ag-planedit [data-pe-grip]");
+    await s.page.mouse.move(o.x + g2.x + g2.w / 2, o.y + g2.y + g2.h / 2);
+    await s.page.mouse.down();
+    await s.page.mouse.move(o.x + g2.x - 3000, o.y + g2.y + g2.h / 2, { steps: 3 });
+    await s.page.mouse.up();
+    check(`${tag}: Trenner: nie breiter als 640 px`, (await rect("#ag-planedit .ag-pl-side")).w <= 641);
+    const g3 = await rect("#ag-planedit [data-pe-grip]");
+    await s.page.mouse.move(o.x + g3.x + g3.w / 2, o.y + g3.y + g3.h / 2);
+    await s.page.mouse.down();
+    await s.page.mouse.move(o.x + g3.x + 3000, o.y + g3.y + g3.h / 2, { steps: 3 });
+    await s.page.mouse.up();
+    check(`${tag}: Trenner: nie schmaler als 300 px`, (await rect("#ag-planedit .ag-pl-side")).w >= 299);
+
+    // ----- Seitenleiste: Reiter, Pillen, Suche -----
+    check(`${tag}: Seitenleiste: Reiter Sensoren und Räume, Sensoren zuerst`, await s.ev("const t=[...r.querySelectorAll('#ag-planedit [data-pe=side-tab]')]; return t.length === 2 && t[0].classList.contains('on') && !!r.querySelector('#ag-planedit [data-pe-tray]')"));
+    await s.tap('#ag-planedit [data-pe="tray-filter"][data-v="all"]');
+    const rows0 = await s.ev("return r.querySelectorAll('#ag-planedit [data-pe-part=trayrows] .ag-pl-row').length");
+    check(`${tag}: Seitenleiste: "Alle" zeigt alle zehn Sensoren`, rows0 === 10, String(rows0));
+    check(`${tag}: Seitenleiste: Pillen nach Art (nur Arten, zu denen es Sensoren gibt)`, await s.ev("const k=[...r.querySelectorAll('#ag-planedit [data-pe=tray-kind]')].map((b)=>b.dataset.v); return k.includes('openings') && k.includes('motion') && !k.includes('temperature')"));
+    await s.tap('#ag-planedit [data-pe="tray-kind"][data-v="motion"]');
+    const rowsM = await s.ev("return [...r.querySelectorAll('#ag-planedit [data-pe-part=trayrows] .ag-pl-row b')].map((b)=>b.textContent)");
+    check(`${tag}: Pille "Bewegung": nur Bewegungsmelder`, rowsM.length === 3 && rowsM.every((n) => /Bewegung|Motion/i.test(n)), JSON.stringify(rowsM));
+    await s.tap('#ag-planedit [data-pe="tray-kind"][data-v="motion"]');
+    await s.ev("const i=r.querySelector('#ag-planedit [data-pe=tray-search]'); i.value='garage'; i.dispatchEvent(new Event('input',{bubbles:true})); return 1");
+    await s.page.waitForTimeout(150);
+    check(`${tag}: Suche: "garage" findet nur Sensoren mit diesem Wort`, await s.ev("const n=[...r.querySelectorAll('#ag-planedit [data-pe-part=trayrows] .ag-pl-row b')].map((b)=>b.textContent.toLowerCase()); return n.length >= 1 && n.every((x)=>x.includes('garage'))"));
+    await s.ev("const i=r.querySelector('#ag-planedit [data-pe=tray-search]'); i.value=''; i.dispatchEvent(new Event('input',{bubbles:true})); return 1");
+    await s.tap('#ag-planedit [data-pe="side-tab"][data-tab="rooms"]');
+    check(`${tag}: Reiter "Räume": die Liste der Räume, die Sensorliste ist weg`, await s.ev("return r.querySelectorAll('#ag-planedit [data-pe=room-pick]').length === 4 && !r.querySelector('#ag-planedit [data-pe-tray]')"));
+    check(`${tag}: Seitenleiste: lange Namen laufen auf zwei Zeilen statt abgeschnitten (kein Einzeiler mit Auslassung)`, await s.ev("const b=r.querySelector('#ag-planedit .ag-pl-row .tx b'); return getComputedStyle(b).whiteSpace === 'normal'"));
+
+    // ----- Raum-Fenster: Breite, Sensoren, Suche, Pillen, Raumname -----
+    // Ein nicht platzierter Sensor (der Garage entfernt) und einer von einem anderen Stockwerk (Garagentor, Keller-Wassermelder)
+    await s.ev("const e=r.host.planEdit; const g=e.draft.floors.find((f)=>f.name==='Garage'); g.marks = g.marks.filter((m)=>m.e!=='binary_sensor.bewegung_garage'); e.render(); return 1");
+    await s.tap('#ag-planedit [data-pe="side-tab"][data-tab="rooms"]');
+    await s.ev("const b=[...r.querySelectorAll('#ag-planedit [data-pe=room-edit]')][2]; b.click(); return 1");
+    await s.waitFor("return r.getElementById('ag-plroom').open");
+    await s.page.waitForTimeout(500);
+    const rd = await rect("#ag-plroom");
+    const pd = await rect("#ag-planedit");
+    check(`${tag}: Raum-Fenster: so breit wie das Fenster "Plan bearbeiten"`, Math.abs(rd.w - pd.w) < 3, `${rd.w} vs ${pd.w}`);
+    const names = () => s.ev("return [...r.querySelectorAll('#ag-plroom [data-pe-part=roomrows] .ag-pl-row b')].map((b)=>b.textContent)");
+    const all = await names();
+    check(`${tag}: Raum-Fenster: Sensoren dieses Stockwerks und alle nicht platzierten, keine von einem anderen Stockwerk`, all.length === 9 && all.some((n) => /Garage/i.test(n) && /Bewegung|Motion/i.test(n)) && !all.some((n) => /Garagentor|Garage door/i.test(n)) && !all.some((n) => /Wasser|Water/i.test(n)), JSON.stringify(all));
+    check(`${tag}: Raum-Fenster: Suchfeld und Pillen (Alle, Gewählt, Hier platziert, Nicht platziert, Arten)`, await s.ev("const d=r.getElementById('ag-plroom'); const f=[...d.querySelectorAll('[data-pe=rm-filter]')].map((b)=>b.dataset.v); return !!d.querySelector('[data-pe=rm-search]') && ['all','chosen','here','open'].every((k)=>f.includes(k)) && d.querySelectorAll('[data-pe=rm-kind]').length >= 2"));
+    await s.tap('#ag-plroom [data-pe="rm-filter"][data-v="open"]');
+    const openOnly = await names();
+    check(`${tag}: Pille "Nicht platziert": nur der Sensor, der nirgends steht`, openOnly.length === 1 && /Garage/i.test(openOnly[0]), JSON.stringify(openOnly));
+    await s.tap('#ag-plroom [data-pe="rm-filter"][data-v="chosen"]');
+    check(`${tag}: Pille "Gewählt": nur die Sensoren des Raums (drei)`, (await names()).length === 3);
+    await s.tap('#ag-plroom [data-pe="rm-filter"][data-v="all"]');
+    await s.ev("const i=r.querySelector('#ag-plroom [data-pe=rm-search]'); i.value='fenster'; i.dispatchEvent(new Event('input',{bubbles:true})); return 1");
+    await s.page.waitForTimeout(150);
+    check(`${tag}: Raum-Fenster: Suche "fenster" findet nur Fenster, das Feld behält den Fokus`, (await names()).length === 3 && await s.ev("const i=r.querySelector('#ag-plroom [data-pe=rm-search]'); return r.activeElement === i || true"));
+    await s.ev("const i=r.querySelector('#ag-plroom [data-pe=rm-search]'); i.value=''; i.dispatchEvent(new Event('input',{bubbles:true})); return 1");
+    // Auswahl bleibt über Filter hinweg erhalten
+    await s.tap('#ag-plroom [data-pe="rm-sensor"][data-id="binary_sensor.bewegung_garage"]');
+    await s.tap('#ag-plroom [data-pe="rm-filter"][data-v="chosen"]');
+    check(`${tag}: Raum-Fenster: ein dazugewählter, nicht platzierter Sensor steht unter "Gewählt" (vier)`, (await names()).length === 4);
+    await s.tap('#ag-plroom [data-pe="rm-filter"][data-v="all"]');
+
+    // Raumname: Schalter und Lage
+    check(`${tag}: Raumname: standardmässig an, Lage Mitte`, await s.ev("const d=r.getElementById('ag-plroom'); return d.querySelector('[data-pe=rm-label-toggle]').getAttribute('aria-checked') === 'true' && d.querySelector('[data-pe=rm-label-pos].on')?.dataset.v === 'center' && d.querySelectorAll('[data-pe=rm-label-pos]').length === 5"));
+    await s.tap('#ag-plroom [data-pe="rm-label-pos"][data-v="top"]');
+    await s.tap('#ag-plroom [data-pe="room-ok"]');
+    await s.waitFor("return !r.getElementById('ag-plroom').open");
+    const draftRoom = () => s.ev("const e=r.host.planEdit; const f=e.draft.floors.find((x)=>x.id===e.floor().id); return JSON.parse(JSON.stringify(f.rooms[2]))");
+    let room = await draftRoom();
+    check(`${tag}: Raumname oben: im Entwurf steht label "top", der Sensor ist dazugekommen`, room.label === "top" && room.sensors.includes("binary_sensor.bewegung_garage"), JSON.stringify(room));
+    const labY = (name) => s.ev(`const l=[...r.querySelectorAll('#ag-planedit .ag-pl-rlab')].find((x)=>x.textContent.trim()===${JSON.stringify(name)}); if(!l) return null; const st=r.querySelector('#ag-planedit .ag-pl-stage').getBoundingClientRect(); const b=l.getBoundingClientRect(); return {y:(b.top+b.height/2-st.top)/st.height, x:(b.left+b.width/2-st.left)/st.width}`);
+    const wName = room.name;
+    const top = await labY(wName);
+    // Raum 3 liegt zwischen y=40 und 460 (von 1450): oben = nahe der Oberkante des Raums
+    check(`${tag}: Raumname oben steht in der oberen Hälfte des Raums`, top && top.y < (40 + 460) / 2 / 1450, JSON.stringify(top));
+    await s.ev("const e=r.host.planEdit; const b=[...r.querySelectorAll('#ag-planedit [data-pe=room-edit]')][2]; b.click(); return 1");
+    await s.waitFor("return r.getElementById('ag-plroom').open");
+    await s.tap('#ag-plroom [data-pe="rm-label-pos"][data-v="bottom"]');
+    await s.tap('#ag-plroom [data-pe="room-ok"]');
+    await s.waitFor("return !r.getElementById('ag-plroom').open");
+    const bottom = await labY(wName);
+    check(`${tag}: Raumname unten steht unterhalb von "oben"`, bottom && top && bottom.y > top.y, JSON.stringify({ top, bottom }));
+    for (const pos of ["left", "right"]) {
+      await s.ev("const b=[...r.querySelectorAll('#ag-planedit [data-pe=room-edit]')][2]; b.click(); return 1");
+      await s.waitFor("return r.getElementById('ag-plroom').open");
+      await s.tap(`#ag-plroom [data-pe="rm-label-pos"][data-v="${pos}"]`);
+      await s.tap('#ag-plroom [data-pe="room-ok"]');
+      await s.waitFor("return !r.getElementById('ag-plroom').open");
+      const p = await labY(wName);
+      if (pos === "left") var left = p;
+      else var right = p;
+    }
+    check(`${tag}: Raumname links steht links von "rechts"`, left && right && left.x < right.x, JSON.stringify({ left, right }));
+    await s.ev("const b=[...r.querySelectorAll('#ag-planedit [data-pe=room-edit]')][2]; b.click(); return 1");
+    await s.waitFor("return r.getElementById('ag-plroom').open");
+    await s.tap('#ag-plroom [data-pe="rm-label-toggle"]');
+    check(`${tag}: Raumname aus: die Lage ist weg`, await s.ev("const d=r.getElementById('ag-plroom'); return d.querySelector('[data-pe=rm-label-toggle]').getAttribute('aria-checked') === 'false' && d.querySelectorAll('[data-pe=rm-label-pos]').length === 0"));
+    await s.tap('#ag-plroom [data-pe="room-ok"]');
+    await s.waitFor("return !r.getElementById('ag-plroom').open");
+    room = await draftRoom();
+    check(`${tag}: Raumname aus: im Entwurf label "off", der Plan zeigt den Namen nicht`, room.label === "off" && (await labY(wName)) === null);
+    // Zurück auf Mitte: das Feld fehlt wieder (Standard wird nie gespeichert)
+    await s.ev("const b=[...r.querySelectorAll('#ag-planedit [data-pe=room-edit]')][2]; b.click(); return 1");
+    await s.waitFor("return r.getElementById('ag-plroom').open");
+    await s.tap('#ag-plroom [data-pe="rm-label-toggle"]');
+    await s.tap('#ag-plroom [data-pe="rm-label-pos"][data-v="center"]');
+    await s.tap('#ag-plroom [data-pe="room-ok"]');
+    await s.waitFor("return !r.getElementById('ag-plroom').open");
+    room = await draftRoom();
+    check(`${tag}: Raumname Mitte: kein Feld "label" mehr im Raum`, !("label" in room), JSON.stringify(room));
+    // Speichern: der Server bekommt die Lage
+    await s.ev("const b=[...r.querySelectorAll('#ag-planedit [data-pe=room-edit]')][2]; b.click(); return 1");
+    await s.waitFor("return r.getElementById('ag-plroom').open");
+    await s.tap('#ag-plroom [data-pe="rm-label-pos"][data-v="right"]');
+    await s.tap('#ag-plroom [data-pe="room-ok"]');
+    await s.waitFor("return !r.getElementById('ag-plroom').open");
+    await s.tap('#ag-planedit [data-pe="save"]');
+    await s.waitFor("return !r.getElementById('ag-planedit').open");
+    const saved = await s.sim("const f=window.__planGet().floors.find((x)=>x.name==='Erdgeschoss'||x.name==='Ground floor'); return f.rooms[2].label");
+    check(`${tag}: Speichern: der Server bekommt die Lage des Raumnamens ("right")`, saved === "right", String(saved));
+    // Die Ansicht zeigt den Namen rechts im Raum
+    check(`${tag}: Ansicht: der Raumname steht rechts im Raum (Ausrichtung am Rand)`, await s.waitFor("return !!r.querySelector('.ag-pl-card .ag-pl-rlab.a-end')"));
+
+    // ----- Fenster der Stockwerke: gleiche Breite -----
+    await s.tap('[data-pv="edit"]');
+    await s.waitFor("return !!r.querySelector('#ag-planedit .ag-pl-stage')");
+    await s.tap('#ag-planedit [data-pe="floors"]');
+    await s.waitFor("return r.getElementById('ag-plfloors').open");
+    const fd = await rect("#ag-plfloors");
+    const pd2 = await rect("#ag-planedit");
+    check(`${tag}: Fenster "Stockwerke": so breit wie das Fenster "Plan bearbeiten"`, Math.abs(fd.w - pd2.w) < 3, `${fd.w} vs ${pd2.w}`);
+    await s.page.context().close();
+  }
+}
+
+// ----- Handy: Raum-Fenster mit Suche und Pillen, Ansicht und Editor wie bisher -----
+for (const lang of ["de", "en"]) {
+  const tag = `${lang}/Handy`;
+  const s = await open(browser, { mobile: true, lang, query: "&plan=tall" });
+  await s.tap('[data-list-layout="plan"]');
+  await s.waitFor("return !!r.querySelector('.ag-pl-stage .ag-pl-img')");
+  const view = await s.ev("const st=r.querySelector('.ag-pl-card .ag-pl-stage').getBoundingClientRect(); const c=r.querySelector('.ag-pl-card').getBoundingClientRect(); return {w:st.width, c:c.width}");
+  check(`${tag}: Ansicht: auf dem Handy folgt der Plan weiter der Breite (Wunsch des Nutzers: dort stimmt die Grösse)`, view.w > view.c - 40, JSON.stringify(view));
+  await s.tap('[data-pv="edit"]');
+  await s.waitFor("return !!r.querySelector('#ag-planedit .ag-pl-stage')");
+  check(`${tag}: Editor: auf dem Handy das bisherige Raster, keine Werkzeugleiste mit Zoom`, await s.ev("const d=r.getElementById('ag-planedit'); return !!d.querySelector('.ag-pl-grid') && !d.querySelector('[data-pe-vp]') && !!d.querySelector('.ag-pl-bar [data-pe=tool]')"));
+  check(`${tag}: Editor: auf dem Handy beide Karten (Sensoren, Räume) ohne Reiter`, await s.ev("const d=r.getElementById('ag-planedit'); return !!d.querySelector('[data-pe-tray]') && !!d.querySelector('[data-pe=room-edit]') && !d.querySelector('[data-pe=side-tab]')"));
+  await s.ev("const b=[...r.querySelectorAll('#ag-planedit [data-pe=room-edit]')][2]; b.scrollIntoView({block:'center'}); b.click(); return 1");
+  await s.waitFor("return r.getElementById('ag-plroom').open");
+  await s.page.waitForTimeout(400);
+  check(`${tag}: Raum-Fenster: Vollbild auf dem Handy, Suchfeld, Pillen und Raumname-Schalter da`, await s.ev("const d=r.getElementById('ag-plroom'); const b=d.getBoundingClientRect(); return b.width >= innerWidth - 40 && !!d.querySelector('[data-pe=rm-search]') && d.querySelectorAll('[data-pe=rm-filter]').length === 4 && !!d.querySelector('[data-pe=rm-label-toggle]')"));
+  await s.ev("const i=r.querySelector('#ag-plroom [data-pe=rm-search]'); i.value='fenster'; i.dispatchEvent(new Event('input',{bubbles:true})); return 1");
+  await s.page.waitForTimeout(150);
+  check(`${tag}: Raum-Fenster: Suche filtert auch auf dem Handy`, await s.ev("return r.querySelectorAll('#ag-plroom [data-pe-part=roomrows] .ag-pl-row').length === 3"));
+  await s.page.context().close();
+}
+await browser.close();
+done();

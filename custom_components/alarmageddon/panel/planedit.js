@@ -5,7 +5,7 @@
 // Das Bild bereitet der Browser vor (Format, Grösse) und lädt es mit der Anmeldung von Home Assistant hoch; erst der gespeicherte Plan nennt es.
 
 const V = new URL(import.meta.url).search;
-const { ic, esc, DC, iconTitle, chapter, matchQuery, searchField } = await import(`./common.js${V}`);
+const { ic, esc, DC, iconTitle, chapter, matchQuery, searchField, sensorKind, sensorFilters } = await import(`./common.js${V}`);
 const { inPoly } = await import(`./plan.js${V}`);
 
 const W = 1000; // Breite jedes Plans in Einheiten (wie auf dem Server)
@@ -17,6 +17,13 @@ const TAP_PX = 6; // Bewegung auf dem Bildschirm, ab der ein Tippen ein Ziehen i
 const COALESCE_MS = 900; // Pfeile hintereinander am selben Ziel sind ein Schritt für "Rückgängig"
 const HOLD_MS = 350; // Pfeil gedrückt halten: nach dieser Zeit wiederholt er
 const REPEAT_MS = 60;
+const ZOOM_MIN = 0.5; // Zoom der Fläche am Computer (1.114.0): 100 % = der ganze Plan passt in die Fläche
+const ZOOM_MAX = 10;
+const SIDE_MIN = 300; // Breite der Seitenleiste am Computer, mit der Maus ziehbar
+const SIDE_MAX = 640;
+const SIDE_DEFAULT = 420;
+const SIDE_KEY = "alarmageddon.planSide";
+const LABEL_POS = ["center", "top", "bottom", "left", "right"]; // Lage des Raumnamens auf dem Plan (wie auf dem Server); "off" = kein Name
 const MAX_SIDE = 2400; // der Browser verkleinert grosse Bilder darauf (Server: höchstens 4096)
 const MAX_BYTES = 3 * 1024 * 1024;
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
@@ -113,12 +120,19 @@ export class PlanEditUi {
     this.redoStack = [];
     this.q = "";
     this.all = false; // Liste: alle Sensoren statt nur die nicht platzierten
+    this.kind = "all"; // Liste: nur diese Art (Pillen wie in "Sensoren hinzufügen")
+    this.sideTab = "sensors"; // Seitenleiste am Computer: "sensors" | "rooms"
     this.busy = false;
     this.error = "";
     this.conflict = false;
     this.form = null; // Stockwerk anlegen oder ändern
     this.roomForm = null; // Raum anlegen oder ändern
     this.g = null; // laufende Geste (Ziehen)
+    this.view = { z: 1, x: 0, y: 0 }; // Ansicht der Fläche am Computer: Zoom und Verschiebung in Pixeln (nie im Plan gespeichert)
+    this._viewFloor = "";
+    this._space = false; // Leertaste gehalten: Ziehen verschiebt die Fläche
+    this._ro = null;
+    this.sideW = this._loadSide();
     this._rep = null;
     this._raf = 0;
   }
@@ -182,6 +196,8 @@ export class PlanEditUi {
     this.redoStack = [];
     this.q = "";
     this.all = false;
+    this.kind = "all";
+    this.sideTab = "sensors";
     this.busy = false;
     this.error = "";
     this.conflict = false;
@@ -334,6 +350,115 @@ export class PlanEditUi {
     this.render();
   }
 
+  // ----- Ansicht der Fläche am Computer (1.114.0): Zoom und Verschieben, nie im Plan gespeichert -----
+
+  _loadSide() {
+    try {
+      const v = Number(localStorage.getItem(SIDE_KEY));
+      return Number.isFinite(v) && v >= SIDE_MIN && v <= SIDE_MAX ? Math.round(v) : SIDE_DEFAULT;
+    } catch {
+      return SIDE_DEFAULT; // ohne Speicher des Browsers bleibt es beim Standard
+    }
+  }
+
+  _saveSide() {
+    try {
+      localStorage.setItem(SIDE_KEY, String(this.sideW));
+    } catch {
+      /* nur eine Annehmlichkeit */
+    }
+  }
+
+  _zoomHtml() {
+    const t = (k) => esc(this._t(k));
+    return `<div class="ag-pl-zoom" data-pe-zoom role="group" aria-label="${t("plZoom")}"><button class="ag-iconbtn" data-pe="zoom-out" title="${t("plZoomOut")}" aria-label="${t("plZoomOut")}">${ic("minus", 20)}</button>
+      <b data-pe-part="zoomlabel">${Math.round(this.view.z * 100)} %</b><button class="ag-iconbtn" data-pe="zoom-in" title="${t("plZoomIn")}" aria-label="${t("plZoomIn")}">${ic("plus", 20)}</button>
+      <button class="ag-iconbtn" data-pe="zoom-fit" title="${t("plZoomFit")}" aria-label="${t("plZoomFit")}">${ic("fit", 20)}</button></div><div class="ag-pl-vphint">${t("plZoomHint")}</div>`;
+  }
+
+  // Die Grösse und Lage der Fläche in der Ansicht: 100 % = der ganze Plan passt hinein; das Bild und alles darauf folgt (alles steht in Prozent)
+  _applyView() {
+    const vp = this.dlg?.querySelector("[data-pe-vp]");
+    const stage = vp?.querySelector("[data-pe-stage]");
+    const f = this.floor();
+    if (!vp || !stage || !f) return;
+    if (this._viewFloor !== f.id) {
+      this.view = { z: 1, x: 0, y: 0 };
+      this._viewFloor = f.id;
+    }
+    // Ändert sich die Grösse der Fläche (Fenster, Trenner), neu einpassen
+    if (typeof ResizeObserver !== "undefined" && this._roEl !== vp) {
+      this._ro?.disconnect();
+      this._ro = new ResizeObserver(() => this._applyView());
+      this._ro.observe(vp);
+      this._roEl = vp;
+    }
+    // Mausrad auf der Fläche: Zoom. Der Zuhörer hängt am Element selbst und ist nicht passiv (am Shadow-Root erkennt ihn der Browser nicht
+    // zuverlässig als Handler, und die Seite würde mitrollen)
+    if (!vp.__agWheel) {
+      vp.__agWheel = true;
+      vp.addEventListener("wheel", (ev) => this.onWheel(ev), { passive: false });
+    }
+    const vw = vp.clientWidth;
+    const vh = vp.clientHeight;
+    if (!vw || !vh) return;
+    const pad = 16;
+    const fit = Math.max(60, Math.min(vw - pad * 2, ((vh - pad * 2) * W) / f.h));
+    const w = fit * this.view.z;
+    const h = (w * f.h) / W;
+    // Der Plan bleibt immer zum Teil sichtbar: er lässt sich nie ganz aus der Fläche schieben
+    const lim = (size, room) => Math.max(0, (size + room) / 2 - 80);
+    this.view.x = clamp(this.view.x, -lim(w, vw), lim(w, vw));
+    this.view.y = clamp(this.view.y, -lim(h, vh), lim(h, vh));
+    stage.style.setProperty("width", `${w}px`);
+    stage.style.setProperty("height", `${h}px`);
+    stage.style.setProperty("left", `${(vw - w) / 2 + this.view.x}px`);
+    stage.style.setProperty("top", `${(vh - h) / 2 + this.view.y}px`);
+    const label = this.dlg.querySelector("[data-pe-part=zoomlabel]");
+    if (label) label.textContent = `${Math.round(this.view.z * 100)} %`;
+  }
+
+  // Zoom um einen Punkt (Mauszeiger oder Mitte der Fläche): der Punkt unter dem Zeiger bleibt, wo er ist
+  _zoomAt(factor, cx, cy) {
+    const vp = this.dlg?.querySelector("[data-pe-vp]");
+    const stage = vp?.querySelector("[data-pe-stage]");
+    if (!vp || !stage) return;
+    const r = vp.getBoundingClientRect();
+    const sr = stage.getBoundingClientRect();
+    const px = (cx ?? r.left + r.width / 2) - r.left;
+    const py = (cy ?? r.top + r.height / 2) - r.top;
+    const z0 = this.view.z;
+    const z1 = clamp(z0 * factor, ZOOM_MIN, ZOOM_MAX);
+    if (z1 === z0) return;
+    const k = z1 / z0;
+    const u = (px - (sr.left - r.left)) / sr.width;
+    const v = (py - (sr.top - r.top)) / sr.height;
+    const w1 = sr.width * k;
+    const h1 = sr.height * k;
+    this.view.z = z1;
+    this.view.x = px - u * w1 - (r.width - w1) / 2;
+    this.view.y = py - v * h1 - (r.height - h1) / 2;
+    this._applyView();
+  }
+
+  _zoomFit() {
+    this.view = { z: 1, x: 0, y: 0 };
+    this._applyView();
+  }
+
+  onWheel(ev) {
+    if (!this.active || !this.dlg?.open || !ev.target?.closest?.("[data-pe-vp]")) return;
+    ev.preventDefault();
+    // Mausrad und Zwei-Finger-Geste am Trackpad (Strg): Zoom um den Zeiger; ohne Strg verschiebt das Trackpad die Fläche
+    if (ev.ctrlKey || ev.deltaMode === 1 || Math.abs(ev.deltaY) >= 40) {
+      this._zoomAt(Math.exp(-ev.deltaY * (ev.ctrlKey ? 0.01 : 0.0016)), ev.clientX, ev.clientY);
+    } else {
+      this.view.x -= ev.deltaX;
+      this.view.y -= ev.deltaY;
+      this._applyView();
+    }
+  }
+
   // ----- Koordinaten -----
 
   // Die Fläche wird beim Zeichnen neu aufgebaut (die Seitenleiste ändert sich): immer die aktuelle fragen, nie das Element vom Beginn der Geste
@@ -357,6 +482,31 @@ export class PlanEditUi {
     const rep = ev.target.closest?.('[data-pe="nudge"]');
     if (rep && (ev.pointerType !== "mouse" || ev.button === 0)) {
       this._startRepeat(Number(rep.dataset.dx), Number(rep.dataset.dy));
+      return;
+    }
+    // Trenner ziehen: Breite der Seitenleiste
+    const grip = ev.target.closest?.("[data-pe-grip]");
+    if (grip && !this.g && (ev.pointerType !== "mouse" || ev.button === 0)) {
+      this.g = { id: ev.pointerId, kind: "grip", sx: ev.clientX, w0: this.sideW, moved: true };
+      ev.preventDefault();
+      try {
+        this.dlg.setPointerCapture(ev.pointerId);
+      } catch {
+        /* ohne Festhalten läuft es über das Fenster des Browsers weiter */
+      }
+      return;
+    }
+    // Fläche verschieben: mittlere Maustaste, Leertaste gehalten oder Ziehen auf dem Hintergrund neben dem Plan
+    const vp = ev.target.closest?.("[data-pe-vp]");
+    if (vp && !this.g && !ev.target.closest("[data-pe-zoom]") && (!ev.target.closest("[data-pe-stage]") || ev.button === 1 || this._space)) {
+      this.g = { id: ev.pointerId, kind: "pan", sx: ev.clientX, sy: ev.clientY, x0: this.view.x, y0: this.view.y, moved: true };
+      ev.preventDefault();
+      vp.classList.add("panning");
+      try {
+        this.dlg.setPointerCapture(ev.pointerId);
+      } catch {
+        /* ohne Festhalten läuft es über das Fenster des Browsers weiter */
+      }
       return;
     }
     const stage = ev.target.closest?.("[data-pe-stage]");
@@ -464,6 +614,17 @@ export class PlanEditUi {
   onPointerMove(ev) {
     const g = this.g;
     if (!this.active || !g || ev.pointerId !== g.id) return;
+    if (g.kind === "pan") {
+      this.view.x = g.x0 + (ev.clientX - g.sx);
+      this.view.y = g.y0 + (ev.clientY - g.sy);
+      this._applyView();
+      return;
+    }
+    if (g.kind === "grip") {
+      this.sideW = clamp(Math.round(g.w0 - (ev.clientX - g.sx)), SIDE_MIN, SIDE_MAX);
+      this.dlg.querySelector(".ag-pl-work")?.style.setProperty("--pl-side", `${this.sideW}px`);
+      return;
+    }
     if (!g.moved && Math.hypot(ev.clientX - g.sx, ev.clientY - g.sy) > TAP_PX) g.moved = true;
     if (!g.moved) return;
     const f = this.floor();
@@ -499,6 +660,14 @@ export class PlanEditUi {
     const g = this.g;
     if (!this.active || !g || (ev?.pointerId !== undefined && ev.pointerId !== g.id)) return;
     this.g = null;
+    if (g.kind === "pan") {
+      this.dlg?.querySelector("[data-pe-vp]")?.classList.remove("panning");
+      return;
+    }
+    if (g.kind === "grip") {
+      this._saveSide();
+      return;
+    }
     const f = this.floor();
     if (g.kind === "close" && !g.moved) {
       this.finishDrawing();
@@ -613,6 +782,13 @@ export class PlanEditUi {
 
   // ----- Tastatur -----
 
+  onKeyUp(ev) {
+    if (ev.key === " " && this._space) {
+      this._space = false;
+      this.dlg?.querySelector("[data-pe-vp]")?.classList.remove("space");
+    }
+  }
+
   onKeyDown(ev) {
     if (!this.active || !this.dlg?.open) return false;
     const target = ev.target;
@@ -632,6 +808,13 @@ export class PlanEditUi {
     if (!target?.closest?.("#ag-planedit") || target.closest("#ag-plfloor, #ag-plroom, #ag-plfloors, #ag-confirm")) return false;
     if (target.matches?.("input, textarea, select")) return false;
     const k = ev.key;
+    // Leertaste gehalten: Ziehen verschiebt die Fläche (nicht, wenn sie einen Knopf bedient)
+    if (k === " " && !target.closest("button, a, [role=button]")) {
+      this._space = true;
+      this.dlg?.querySelector("[data-pe-vp]")?.classList.add("space");
+      ev.preventDefault();
+      return true;
+    }
     const arrows = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
     if (arrows[k] && (this.drawing || this.sel)) {
       ev.preventDefault();
@@ -699,7 +882,7 @@ export class PlanEditUi {
     let n = f.rooms.length + 1;
     while (names.has(this._t("plRoomNameDefault", { n }).toLowerCase())) n++;
     const inside = new Set(f.marks.filter((m) => inPoly([m.x, m.y], pts)).map((m) => m.e));
-    this.roomForm = { id: null, name: this._t("plRoomNameDefault", { n }), sensors: inside, pts, snap: "", error: "", q: "" };
+    this.roomForm = { id: null, name: this._t("plRoomNameDefault", { n }), sensors: inside, pts, snap: "", error: "", q: "", filter: "all", kind: "all", label: "center" };
     this.roomForm.snap = this._roomSnap();
     this.renderRoom();
     this.host._root.getElementById("ag-plroom").showModal();
@@ -710,7 +893,7 @@ export class PlanEditUi {
     const f = this.floor();
     const room = f?.rooms.find((r) => r.id === id);
     if (!room) return;
-    this.roomForm = { id, name: room.name, sensors: new Set(room.sensors), pts: null, snap: "", error: "", q: "" };
+    this.roomForm = { id, name: room.name, sensors: new Set(room.sensors), pts: null, snap: "", error: "", q: "", filter: "all", kind: "all", label: room.label || "center" };
     this.roomForm.snap = this._roomSnap();
     this.renderRoom();
     this.host._root.getElementById("ag-plroom").showModal();
@@ -719,7 +902,7 @@ export class PlanEditUi {
 
   _roomSnap() {
     const r = this.roomForm;
-    return r ? JSON.stringify([r.name, [...r.sensors].sort()]) : "";
+    return r ? JSON.stringify([r.name, [...r.sensors].sort(), r.label]) : "";
   }
 
   roomDirty() {
@@ -747,10 +930,12 @@ export class PlanEditUi {
         const room = f.rooms.find((x) => x.id === r.id);
         room.name = name;
         room.sensors = sensors;
+        if (r.label === "center") delete room.label;
+        else room.label = r.label;
       });
     } else {
       const id = newId("rm");
-      this._edit(() => f.rooms.push({ id, name, pts: r.pts, sensors }));
+      this._edit(() => f.rooms.push({ id, name, pts: r.pts, sensors, ...(r.label === "center" ? {} : { label: r.label }) }));
       this.drawing = null;
       this.tool = "select";
       this.sel = { kind: "room", id, corner: null };
@@ -979,6 +1164,7 @@ export class PlanEditUi {
       if (oldImg && fresh && oldImg !== fresh && oldImg.getAttribute("src") === fresh.getAttribute("src")) fresh.replaceWith(oldImg);
     } catch { /* nur Zugabe: bleibt das neue Bild, ist nur der Aufbau langsamer */ }
     this.host._placePills?.(true);
+    this._applyView();
     if (key && !dlg.contains(this.host._root.activeElement)) dlg.querySelector(key)?.focus({ preventScroll: true });
   }
 
@@ -989,6 +1175,7 @@ export class PlanEditUi {
     if (!part || !f) return;
     this.host._lastHtml.delete(this.dlg);
     part.innerHTML = this._stageHtml(f);
+    this._applyView();
   }
 
   renderFoot() {
@@ -1013,6 +1200,26 @@ export class PlanEditUi {
   renderForm() {
     const dlg = this.host._root.getElementById("ag-plfloor");
     if (dlg && this.form) this.host._setHtml(dlg, this._formHtml());
+  }
+
+  // Nur Pillen und Zeilen (beim Tippen und Filtern): das Suchfeld behält den Fokus, ein offenes Formular seinen Inhalt
+  _renderRoomList() {
+    const dlg = this.host._root.getElementById("ag-plroom");
+    if (!dlg || !this.roomForm) return;
+    this.host._lastHtml.delete(dlg);
+    const chips = dlg.querySelector("[data-pe-part=roomchips]");
+    const rows = dlg.querySelector("[data-pe-part=roomrows]");
+    if (chips) chips.innerHTML = this._roomChips();
+    if (rows) rows.innerHTML = this._roomRows();
+  }
+
+  _renderRoomLabel() {
+    const dlg = this.host._root.getElementById("ag-plroom");
+    if (!dlg || !this.roomForm) return;
+    this.host._lastHtml.delete(dlg);
+    // Nur das Kapitel (Schalter und Lage) neu zeichnen: der Rest des Formulars bleibt unberührt
+    const target = dlg.querySelector("[data-pe-part=roomlabel]");
+    if (target) target.innerHTML = this._roomLabelHtml();
   }
 
   renderRoom() {
@@ -1066,12 +1273,20 @@ export class PlanEditUi {
     const toolHint = f && this.tool === "sensor" && !this.pick
       ? `<div class="ag-pl-note ag-pl-toolhint" role="status">${ic("info", 18)}<span>${t("plToolSensorHint")}</span>${this.host.hasAttribute("narrow") ? `<button class="ag-btn" data-pe="show-tray">${t("plShowTray")}</button>` : ""}</div>`
       : "";
+    const wide = !this.host.hasAttribute("narrow");
+    // Am Computer (1.114.0, Variante A des Mockups "Plan bearbeiten"): Werkzeuge links, die Fläche in fester Höhe mit Zoom, ziehbarer Trenner, rechts die Seitenleiste
+    const rail = `<div class="ag-pl-rail" role="toolbar">${tools.map(([k, label, icon]) => `<button class="ag-iconbtn ${this.tool === k ? "on" : ""}" data-pe="tool" data-tool="${k}" title="${t(label)}" aria-label="${t(label)}" aria-pressed="${this.tool === k}">${ic(icon, 22)}</button>`).join("")}<hr>
+      <button class="ag-iconbtn" data-pe="undo" title="${t("plUndo")}" aria-label="${t("plUndo")}" ${this.undoStack.length ? "" : "disabled"}>${ic("undo", 22)}</button>
+      <button class="ag-iconbtn" data-pe="redo" title="${t("plRedo")}" aria-label="${t("plRedo")}" ${this.redoStack.length ? "" : "disabled"}>${`<span style="display:grid;transform:scaleX(-1)">${ic("undo", 22)}</span>`}</button></div>`;
     const body = f
-      ? `<div class="ag-pl-grid"><div class="ag-pl-main" data-pe-part="stage">${this._stageHtml(f)}</div><div class="ag-pl-side" data-pe-part="side">${this._sideHtml(f)}</div></div>`
+      ? (wide
+        ? `<div class="ag-pl-work" style="--pl-side:${this.sideW}px">${rail}<div class="ag-pl-vp" data-pe-vp><div class="ag-pl-main" data-pe-part="stage">${this._stageHtml(f)}</div>${this._zoomHtml()}</div>
+          <div class="ag-pl-grip" data-pe-grip role="separator" aria-orientation="vertical" tabindex="0" title="${t("plGripTip")}" aria-label="${t("plGripTip")}"></div><div class="ag-pl-side" data-pe-part="side">${this._sideHtml(f)}</div></div>`
+        : `<div class="ag-pl-grid"><div class="ag-pl-main" data-pe-part="stage">${this._stageHtml(f)}</div><div class="ag-pl-side" data-pe-part="side">${this._sideHtml(f)}</div></div>`)
       : `<div class="ag-card ag-pl-empty"><span class="ag-oav on" style="width:56px;height:56px;border-radius:18px" aria-hidden="true">${ic("layers", 30)}</span><h2>${t("plNoPlanTitle")}</h2><p class="ag-t2">${t("plNoPlanText")}</p>
         <button class="ag-btn primary" data-pe="floor-add">${ic("plus", 18)}${t("plAddFloor")}</button></div>`;
     return `<div class="ag-dlg-body ag-pl-ed">${iconTitle("pencil", "on", this._t("plEditTitle"))}<div class="ag-pl-sub">${t("plEditHint")}</div>
-      ${f ? bar : ""}${toolHint}${strip}${body}<div class="ag-pl-foot" data-pe-part="foot">${this._footHtml()}</div></div>`;
+      ${f && !wide ? bar : ""}${toolHint}${strip}${body}<div class="ag-pl-foot" data-pe-part="foot">${this._footHtml()}</div></div>`;
   }
 
   _footHtml() {
@@ -1166,7 +1381,15 @@ export class PlanEditUi {
         parts.push(this._padCard(false));
       }
     }
-    parts.push(this._trayCard(f), this._roomsCard(f));
+    if (this.host.hasAttribute("narrow")) {
+      parts.push(this._trayCard(f), this._roomsCard(f));
+    } else {
+      // Am Computer (1.114.0): Reiter Sensoren / Räume statt zwei Karten untereinander
+      const tab = this.sideTab === "rooms" ? "rooms" : "sensors";
+      const tabs = [["sensors", t("plTray")], ["rooms", `${t("plRooms")} ${f.rooms.length}`]];
+      parts.push(`<div class="ag-seg small ag-pl-sidetabs" role="tablist" data-seg="plside">${tabs.map(([k, label]) => `<button role="tab" data-pe="side-tab" data-tab="${k}" class="${tab === k ? "on" : ""}" aria-selected="${tab === k}"><span>${label}</span></button>`).join("")}</div>`);
+      parts.push(tab === "rooms" ? this._roomsCard(f) : this._trayCard(f));
+    }
     return parts.join("");
   }
 
@@ -1195,7 +1418,7 @@ export class PlanEditUi {
     if (!all.length) return `<div class="ag-pl-none ag-t2">${t("plTrayNone")}</div>`;
     const info = (id) => this.host._sensor(id);
     const rows = all.map((id) => ({ id, name: this._name(id), area: info(id).area || "", at: this._placed(id) }))
-      .filter((r) => (this.all || !r.at) && matchQuery(this.q, r.name, r.id, r.area))
+      .filter((r) => (this.all || !r.at) && (this.kind === "all" || sensorKind(info(r.id)) === this.kind) && matchQuery(this.q, r.name, r.id, r.area))
       .sort((a, b) => Number(Boolean(a.at)) - Number(Boolean(b.at)) || a.name.localeCompare(b.name));
     if (!rows.length) return `<div class="ag-pl-none ag-t2">${t(this.q ? "noSensors" : "plTrayEmpty")}</div>`;
     return rows.map((r) => {
@@ -1208,6 +1431,13 @@ export class PlanEditUi {
     }).join("");
   }
 
+  // Pillen nach Art des Sensors (wie im Fenster "Sensoren hinzufügen"): nur Arten, zu denen es Sensoren gibt
+  _kindChips(all) {
+    const kinds = sensorFilters(all.map((id) => this.host._sensor(id))).filter(([k]) => k !== "all");
+    if (this.kind !== "all" && !kinds.some(([k]) => k === this.kind)) this.kind = "all";
+    return kinds.map(([k, label]) => `<button class="ag-chip ${this.kind === k ? "on" : ""}" data-pe="tray-kind" data-v="${k}">${esc(this._t(label))}</button>`).join("");
+  }
+
   _trayCard() {
     const t = (k, v) => esc(this._t(k, v));
     const all = this._sensors();
@@ -1216,7 +1446,7 @@ export class PlanEditUi {
       <div class="ag-t2 ag-small">${t("plTrayTap")}</div>
       ${searchField("data-pe", "tray-search", this.q, this._t("plSearch"), this._t("clearSearch"))}
       <div class="ag-pl-btns"><button class="ag-chip ${this.all ? "" : "on"}" data-pe="tray-filter" data-v="open">${t("plNotPlaced")} <span class="ag-t2">${open}</span></button>
-        <button class="ag-chip ${this.all ? "on" : ""}" data-pe="tray-filter" data-v="all">${t("plAll")} <span class="ag-t2">${all.length}</span></button></div>
+        <button class="ag-chip ${this.all ? "on" : ""}" data-pe="tray-filter" data-v="all">${t("plAll")} <span class="ag-t2">${all.length}</span></button>${this._kindChips(all)}</div>
       <div class="ag-pl-trayrows" data-pe-part="trayrows">${this._trayRows()}</div></div>`;
   }
 
@@ -1270,28 +1500,71 @@ export class PlanEditUi {
       <div class="ag-dlg-btns"><button class="ag-btn" data-pe="floor-cancel">${t("cancel")}</button><button class="ag-btn primary" data-pe="floor-ok" ${f.busy ? "disabled" : ""}>${ic(adding ? "plus" : "check", 18)}${t(adding ? "plAddBtn" : "apply")}</button></div></div>`;
   }
 
-  // Sensoren, die in einem Raum zur Wahl stehen: die auf diesem Stockwerk gesetzten und die, die der Raum schon nennt
+  // Sensoren, die in einem Raum zur Wahl stehen (1.114.0, Entscheid des Nutzers 2026-12-01): die auf diesem Stockwerk gesetzten, alle noch nicht
+  // platzierten (egal, wo sie später stehen) und die, die der Raum schon nennt; ein Sensor auf einem anderen Stockwerk erscheint nicht
   _roomChoices() {
     const f = this.floor();
     const r = this.roomForm;
-    const ids = new Set([...f.marks.map((m) => m.e), ...r.sensors]);
-    return [...ids].map((id) => ({ id, name: this._name(id) })).sort((a, b) => a.name.localeCompare(b.name));
+    const here = new Set(f.marks.map((m) => m.e));
+    const ids = new Set([...here, ...this._sensors().filter((id) => !this._placed(id)), ...r.sensors]);
+    return [...ids].map((id) => ({ id, name: this._name(id), area: this.host._sensor(id).area || "", here: here.has(id) })).sort((a, b) => a.name.localeCompare(b.name));
+  }
+
+  _roomRows() {
+    const t = (k, v) => esc(this._t(k, v));
+    const r = this.roomForm;
+    const all = this._roomChoices();
+    const rows = all.filter((c) => {
+      if (r.filter === "chosen" && !r.sensors.has(c.id)) return false;
+      if (r.filter === "here" && !c.here) return false;
+      if (r.filter === "open" && c.here) return false;
+      if (r.kind !== "all" && sensorKind(this.host._sensor(c.id)) !== r.kind) return false;
+      return matchQuery(r.q, c.name, c.id, c.area);
+    });
+    if (!rows.length) return `<div class="ag-pl-none ag-t2">${t(r.q || r.filter !== "all" || r.kind !== "all" ? "noSensors" : "plRoomNone")}</div>`;
+    return rows.map(({ id, name, area, here }) => {
+      const on = r.sensors.has(id);
+      const [icon] = DC[this.host._sensor(id).device_class] || ["sensor"];
+      const sub = [area, this._t(here ? "plRowHere" : "plRowOpen")].filter(Boolean).join(" · ");
+      return `<div class="ag-pl-row" data-pe="rm-sensor" data-id="${esc(id)}" role="checkbox" aria-checked="${on}" tabindex="0"><span class="ag-box ${on ? "on" : ""}">${on ? ic("check", 16) : ""}</span>
+        <span class="ag-av">${ic(icon, 18)}</span><span class="tx"><b title="${esc(name)}">${esc(name)}</b><small>${esc(sub)}</small></span></div>`;
+    }).join("");
+  }
+
+  // Pillen des Raum-Fensters: Alle, Gewählt, Hier platziert, Nicht platziert und die Arten (wie in "Sensoren hinzufügen")
+  _roomChips() {
+    const t = (k) => esc(this._t(k));
+    const r = this.roomForm;
+    const all = this._roomChoices();
+    const kinds = sensorFilters(all.map((c) => this.host._sensor(c.id))).filter(([k]) => k !== "all");
+    if (r.kind !== "all" && !kinds.some(([k]) => k === r.kind)) r.kind = "all";
+    const chip = (attr, v, on, label, n) => `<button type="button" class="ag-chip ${on ? "on" : ""}" data-pe="${attr}" data-v="${v}">${label}${n === undefined ? "" : ` <span class="ag-t2">${n}</span>`}</button>`;
+    return [chip("rm-filter", "all", r.filter === "all", t("plAll"), all.length), chip("rm-filter", "chosen", r.filter === "chosen", t("plChosen"), r.sensors.size),
+      chip("rm-filter", "here", r.filter === "here", t("plPlacedHere"), all.filter((c) => c.here).length), chip("rm-filter", "open", r.filter === "open", t("plNotPlaced"), all.filter((c) => !c.here).length),
+      ...kinds.map(([k, label]) => chip("rm-kind", k, r.kind === k, esc(this._t(label))))].join("");
+  }
+
+  // Beschriftung des Raums auf dem Plan: Schalter und Lage (Mitte, oben, unten, links, rechts)
+  _roomLabelHtml() {
+    const t = (k) => esc(this._t(k));
+    const r = this.roomForm;
+    const on = r.label !== "off";
+    const pos = on ? r.label : "center";
+    return `<label class="ag-orow ag-pl-lblrow"><span class="ag-oav on" aria-hidden="true">${ic("text", 20)}</span><div class="ag-otx"><b>${t("plLabelShow")}</b><small>${t("plLabelShowHint")}</small></div>
+        <button type="button" class="ag-toggle ${on ? "on" : ""}" data-pe="rm-label-toggle" role="switch" aria-checked="${on}" aria-label="${t("plLabelShow")}"></button></label>
+      ${on ? `<div class="ag-seg small ag-pl-lblpos" role="tablist" data-seg="pllabel" aria-label="${t("plLabelPos")}">${LABEL_POS.map((k) => `<button type="button" role="tab" data-pe="rm-label-pos" data-v="${k}" class="${pos === k ? "on" : ""}" aria-selected="${pos === k}"><span>${t(`plLabel_${k}`)}</span></button>`).join("")}</div>` : ""}`;
   }
 
   _roomHtml() {
     const t = (k, v) => esc(this._t(k, v));
     const r = this.roomForm;
     const adding = !r.id;
-    const rows = this._roomChoices().map(({ id, name }) => {
-      const on = r.sensors.has(id);
-      const [icon] = DC[this.host._sensor(id).device_class] || ["sensor"];
-      return `<div class="ag-pl-row" data-pe="rm-sensor" data-id="${esc(id)}" role="checkbox" aria-checked="${on}" tabindex="0"><span class="ag-box ${on ? "on" : ""}">${on ? ic("check", 16) : ""}</span>
-        <span class="ag-av">${ic(icon, 18)}</span><span class="tx"><b title="${esc(name)}">${esc(name)}</b></span></div>`;
-    }).join("");
     const problem = r.error ? `<div class="ag-err ag-small" role="alert">${t(r.error)}</div>` : "";
-    return `<div class="ag-dlg-body">${iconTitle(adding ? "poly" : "pencil", "on", this._t(adding ? "plNewRoom" : "plRoomEdit"))}
-      ${chapter(this._t("plRoomName"), `<input class="ag-input" data-pe="rm-name" maxlength="${this.limits.name || 40}" value="${esc(r.name)}" autocomplete="off" aria-label="${t("plRoomName")}">${problem}`)}
-      ${chapter(this._t("plRoomSensorsTitle"), rows ? `<div class="ag-pl-sensorpick">${rows}</div>` : `<div class="ag-t2">${t("plRoomNone")}</div>`, adding ? this._t("plSuggestSensors") : "")}
+    return `<div class="ag-dlg-body ag-pl-roombody">${iconTitle(adding ? "poly" : "pencil", "on", this._t(adding ? "plNewRoom" : "plRoomEdit"))}
+      <div class="ag-pl-roomtop">${chapter(this._t("plRoomName"), `<input class="ag-input" data-pe="rm-name" maxlength="${this.limits.name || 40}" value="${esc(r.name)}" autocomplete="off" aria-label="${t("plRoomName")}">${problem}`)}
+        ${chapter(this._t("plLabelTitle"), `<div data-pe-part="roomlabel">${this._roomLabelHtml()}</div>`)}</div>
+      ${chapter(this._t("plRoomSensorsTitle"), `${searchField("data-pe", "rm-search", r.q, this._t("plSearch"), this._t("clearSearch"))}<div class="ag-pl-btns ag-pl-roomchips" data-pe-part="roomchips">${this._roomChips()}</div>
+        <div class="ag-pl-sensorpick" data-pe-part="roomrows">${this._roomRows()}</div>`, adding ? this._t("plSuggestSensors") : "")}
       <div class="ag-dlg-btns"><button class="ag-btn" data-pe="room-cancel">${t("cancel")}</button><button class="ag-btn primary" data-pe="room-ok">${ic(adding ? "plus" : "check", 18)}${t(adding ? "plAddBtn" : "apply")}</button></div></div>`;
   }
 
@@ -1313,6 +1586,9 @@ export class PlanEditUi {
         if (this.tool === "sensor" && !this.pick) this._showTray();
         return true;
       case "show-tray": this._showTray(); return true;
+      case "zoom-in": this._zoomAt(1.25); return true;
+      case "zoom-out": this._zoomAt(1 / 1.25); return true;
+      case "zoom-fit": this._zoomFit(); return true;
       case "undo": this.undo(); return true;
       case "redo": this.redo(); return true;
       case "floor":
@@ -1400,6 +1676,31 @@ export class PlanEditUi {
         this.host._closeDialog("ag-plroom");
         return true;
       case "room-ok": this.roomOk(); return true;
+      case "rm-filter":
+        if (this.roomForm) {
+          this.roomForm.filter = el.dataset.v || "all";
+          this._renderRoomList();
+        }
+        return true;
+      case "rm-kind":
+        if (this.roomForm) {
+          this.roomForm.kind = this.roomForm.kind === el.dataset.v ? "all" : el.dataset.v;
+          this._renderRoomList();
+        }
+        return true;
+      case "rm-label-toggle":
+        if (this.roomForm) {
+          this.roomForm.label = this.roomForm.label === "off" ? (this.roomForm._lastPos || "center") : "off";
+          this._renderRoomLabel();
+        }
+        return true;
+      case "rm-label-pos":
+        if (this.roomForm && LABEL_POS.includes(el.dataset.v)) {
+          this.roomForm.label = el.dataset.v;
+          this.roomForm._lastPos = el.dataset.v;
+          this._renderRoomLabel();
+        }
+        return true;
       case "rm-sensor": {
         const r = this.roomForm;
         if (!r) return true;
@@ -1428,6 +1729,14 @@ export class PlanEditUi {
         this._showStage();
         return true;
       }
+      case "side-tab":
+        this.sideTab = el.dataset.tab === "rooms" ? "rooms" : "sensors";
+        this.render();
+        return true;
+      case "tray-kind":
+        this.kind = el.dataset.v || "all";
+        this.render();
+        return true;
       case "tray-filter":
         this.all = el.dataset.v === "all";
         this.render();
@@ -1471,6 +1780,13 @@ export class PlanEditUi {
     if (act === "fl-short" && this.form) {
       this.form.short = el.value;
       this.form.shortTouched = true;
+      return true;
+    }
+    if (act === "rm-search" && this.roomForm) {
+      this.roomForm.q = el.value;
+      const clear = this.host._root.querySelector("#ag-plroom [data-pe=rm-search-clear]");
+      if (clear) clear.hidden = !this.roomForm.q;
+      this._renderRoomList();
       return true;
     }
     if (act === "rm-name" && this.roomForm) {

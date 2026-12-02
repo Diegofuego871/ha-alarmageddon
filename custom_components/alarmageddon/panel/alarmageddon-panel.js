@@ -161,6 +161,7 @@ class AlarmageddonPanel extends HTMLElement {
       }
       if (this._tab === "config" && this._sub === "actions") this.actions.onKeyDown(ev);
     });
+    this._root.addEventListener("keyup", (ev) => this.planEdit.onKeyUp(ev));
     this._root.addEventListener("focusin", (ev) => this.actions.onFocus(ev.target, true));
     this._root.addEventListener("focusout", (ev) => this.actions.onFocus(ev.target, false));
     this._root.addEventListener("submit", (ev) => this._onSubmit(ev));
@@ -880,7 +881,8 @@ class AlarmageddonPanel extends HTMLElement {
         stickyOverview && tall && this.list.view.layout !== "plan" ? v.querySelector(":scope > .ag-ov-top") : null,
         // Handy (Sensoren, Aktionen): die Filter bzw. die Leiste mit dem Schalter scrollen weg, damit Kopfzeile und Tabellenkopf fest bleiben und genug Platz für die Zeilen bleibt
         this.hasAttribute("narrow") && !stickyOverview && this._tab === "config" && ["sensors", "actions"].includes(this._sub) ? null
-          : stickyOverview ? v.querySelector(":scope > .ag-ov-tools") : v?.querySelector(".ag-pane .ag-tools:not(.ag-pick-chips), :scope > .ag-tools"),
+          // Plan am Computer (1.114.0): auch die Filterzeile scrollt weg, damit der Plan die Höhe bekommt (Meldung des Nutzers 2026-12-01: "der Plan ist viel zu gross")
+          : stickyOverview ? (this.list.view.layout === "plan" && !narrowOv ? null : v.querySelector(":scope > .ag-ov-tools")) : v?.querySelector(".ag-pane .ag-tools:not(.ag-pick-chips), :scope > .ag-tools"),
         // Sensoren am Computer: Schalter und Reiter der Modi bleiben über der Tabelle stehen (auf dem Handy scrollen sie samt Erklärung weg)
         this._tab === "config" && this._sub === "sensors" && !this.hasAttribute("narrow") ? v?.querySelector(".ag-pmstick") : null,
       ].filter(Boolean);

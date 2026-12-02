@@ -7,6 +7,19 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.114.0] - 2026-12-01
+
+### Added
+
+- **Floor plan editor on the computer, redesigned (mockup "Plan bearbeiten", variant A).** The tools stand in a bar on the left, the plan sits in a surface of fixed height that shows the whole plan, and on the right the side panel has the tabs "Sensors" and "Rooms". **Zoom and move** the plan (editor only, never saved, the view still shows the whole plan): mouse wheel around the pointer, buttons "+", "−" and "Fit the whole plan", dragging the background, the middle mouse button or the space bar with dragging; a rest of the plan always stays visible. **Drag the divider** to change the width of the side panel (300 to 640 px, remembered in the browser). The tray has filters by type next to "Not placed" and "All", a search, and long names run over two lines. On the phone the editor stays as before.
+- **Room name per room.** In the room window a switch "Show the room name" (on by default) and the position: centre, top, bottom, left or right. The server checks the six values (`label`: `off`, `center`, `top`, `bottom`, `left`, `right`; `center` is never stored, so older plans stay unchanged); it is part of the plan and therefore of the backup.
+- **Room window redesigned.** As wide as the editor with a fixed height (only the list scrolls): room name and room name position on top, below a search and the filters All, Chosen, Placed here, Not placed and by type. The list offers the sensors of the floor and all sensors that are not placed yet, wherever they end up. The windows "Manage floors" and "Add floor" have the same width.
+
+### Changed
+
+- **Better symbols for smoke detectors, heat and humidity** (report of a user: the smoke detector symbol is bad). The symbol "smoke" was a water drop with a percent sign and stood for smoke, gas, carbon monoxide, heat and humidity alike. Smoke, gas and carbon monoxide detectors now show a detector (ring with a smoke cloud), heat shows a flame, and humidity keeps the drop with the percent sign.
+- **Floor plan view on the computer: the plan follows the visible height, not the width of the column** (report of a user on a 36-inch monitor: "the plan is far too big"). A tall plan is never taller than the window and needs no scrolling; the filter row scrolls away in the plan layout so the plan gets the height, and the cards on the right stay in view. On the phone nothing changes.
+
 ## [1.113.1] - 2026-12-01
 
 ### Fixed
@@ -2838,6 +2851,7 @@ First pre-release: the alarm core with Apple HomeKit support. The graphical setu
 - **Restart:** state, delays and alarm continue after a restart or when the options change. An entry delay that ran out during the restart becomes an alarm. A sensor that comes back from "unavailable" as open does not trigger.
 - **Languages:** English and German.
 
+[1.114.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.114.0
 [1.113.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.113.1
 [1.113.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.113.0
 [1.112.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.112.1

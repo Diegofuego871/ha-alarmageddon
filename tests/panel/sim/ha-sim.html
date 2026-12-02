@@ -1371,9 +1371,11 @@
     { id: "fl_aaaaaaaa0003", name: "Garage", short: "GA", image: null, h: 750, marks: [{ e: "binary_sensor.garagentor", x: 500, y: 90 }, { e: "binary_sensor.bewegung_garage", x: 500, y: 330 }],
       rooms: [{ id: "rm_aaaaaaaa0031", name: "Garage", pts: [[150, 120], [850, 120], [850, 640], [150, 640]], sensors: ["binary_sensor.garagentor", "binary_sensor.bewegung_garage"] }] },
   ];
-  if (params.get("plan") === "sample") {
+  // ?plan=tall: wie "sample", aber das Erdgeschoss im Hochformat (1000 x 1450), wie ein hoher Grundriss auf einem grossen Bildschirm
+  if (params.get("plan") === "sample" || params.get("plan") === "tall") {
     const svg = planSvg();
     PL.floors = sampleFloors();
+    if (params.get("plan") === "tall") PL.floors[1].h = 1450;
     PL.images.plan_aaaaaaaa0001 = { w: 1600, h: 1100, size: svg.length, ext: "svg" };
     PL.blobs.plan_aaaaaaaa0001 = new Blob([svg], { type: "image/svg+xml" });
     PL.rev = 3;

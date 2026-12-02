@@ -61,6 +61,33 @@ export function labelPoint(pts) {
   return best;
 }
 
+// Lage des Raumnamens (1.114.0, Wunsch des Nutzers 2026-12-01): "center" ist der Punkt am weitesten vom Rand (wie bisher), sonst oben, unten, links oder
+// rechts im Raum. Gerechnet wird mit Zeilen, die im Raum liegen (auch bei einem Vieleck), nie ausserhalb; findet sich nichts, gilt "center".
+// Gibt [x, y, Ausrichtung] zurück: "mid" (Text mittig am Punkt), "start" (Text beginnt am Punkt) oder "end" (Text endet am Punkt).
+export function labelSpot(pts, pos) {
+  const [cx, cy] = labelPoint(pts);
+  if (!pos || pos === "center") return [cx, cy, "mid"];
+  const xs = pts.map((p) => p[0]);
+  const ys = pts.map((p) => p[1]);
+  const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+  const PAD = 26;
+  const STEP = 8;
+  if (pos === "top" || pos === "bottom") {
+    const dir = pos === "top" ? 1 : -1;
+    let y = pos === "top" ? y0 + PAD : y1 - PAD;
+    for (let i = 0; i < 80 && y >= y0 && y <= y1; i++, y += dir * STEP) {
+      const hit = [];
+      for (let x = x0; x <= x1; x += STEP) if (inPoly([x, y], pts)) hit.push(x);
+      if (hit.length) return [(hit[0] + hit[hit.length - 1]) / 2, y, "mid"];
+    }
+  } else if (pos === "left" || pos === "right") {
+    const hit = [];
+    for (let x = x0; x <= x1; x += STEP) if (inPoly([x, cy], pts)) hit.push(x);
+    if (hit.length) return pos === "left" ? [hit[0] + 10, cy, "start"] : [hit[hit.length - 1] - 10, cy, "end"];
+  }
+  return [cx, cy, "mid"];
+}
+
 export class PlanUi {
   constructor(host) {
     this.host = host;
@@ -284,13 +311,14 @@ export class PlanUi {
     const taken = floor.marks.map((mk) => [mk.x, mk.y]);
     const labels = showRooms
       ? floor.rooms.map((room) => {
-        let [x, y] = labelPoint(room.pts);
+        if (room.label === "off") return "";
+        let [x, y, anchor] = labelSpot(room.pts, room.label);
         const hit = (px, py) => taken.some(([mx, my]) => Math.abs(mx - px) < 60 && Math.abs(my - py) < 42);
         if (hit(x, y)) {
           const spot = [[0, 50], [0, -50], [0, 100], [0, -100], [70, 0], [-70, 0]].map(([dx, dy]) => [x + dx, y + dy]).find(([px, py]) => inPoly([px, py], room.pts) && !hit(px, py));
           if (spot) [x, y] = spot;
         }
-        return `<span class="ag-pl-rlab" style="${pct(x, y)}">${esc(room.name)}</span>`;
+        return `<span class="ag-pl-rlab ${anchor === "mid" ? "" : `a-${anchor}`}" style="${pct(x, y)}">${esc(room.name)}</span>`;
       }).join("")
       : "";
     const marks = floor.marks.map((mk) => {
