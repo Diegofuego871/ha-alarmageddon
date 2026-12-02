@@ -28,6 +28,7 @@ const SIDE_MIN = 300; // Breite der Seitenleiste am Computer, mit der Maus ziehb
 const SIDE_MAX = 640;
 const SIDE_DEFAULT = 420;
 const SIDE_KEY = "alarmageddon.planSide";
+const LABEL_SIZES = ["s", "m", "l", "xl"]; // Schriftgrösse des Raumnamens (wie auf dem Server: plans.ROOM_SIZES); "m" = Standard
 const LABEL_POS = ["center", "top", "bottom", "left", "right"]; // Lage des Raumnamens auf dem Plan (wie auf dem Server); "off" = kein Name
 const MAX_SIDE = 2400; // der Browser verkleinert grosse Bilder darauf (Server: höchstens 4096)
 const MAX_BYTES = 3 * 1024 * 1024;
@@ -126,6 +127,9 @@ export class PlanEditUi {
     this.q = "";
     this.all = false; // Liste: alle Sensoren statt nur die nicht platzierten
     this.kind = "all"; // Liste: nur diese Art (Pillen wie in "Sensoren hinzufügen")
+    this.redraw = null; // Raum, dessen Form gerade neu gezeichnet wird (Name und Sensoren bleiben)
+    this._touch = new Map(); // Finger auf der Fläche (Zwei-Finger-Zoom)
+    this._pinch = null;
     this.sideTab = "sensors"; // Seitenleiste am Computer: "sensors" | "rooms"
     this.busy = false;
     this.error = "";
@@ -407,7 +411,11 @@ export class PlanEditUi {
     const vw = vp.clientWidth;
     const vh = vp.clientHeight;
     if (!vw || !vh) return;
-    const pad = 16;
+    const narrow = this.host.hasAttribute("narrow");
+    const pad = narrow ? 3 : 16;
+    // Auf dem Handy (seit 1.116.0, Meldung des Nutzers 2026-12-02: "ich kann nicht scrollen, wenn ich auf den Plan tippe"): mit dem Werkzeug
+    // "Verschieben" und ohne Zoom scrollt ein Wischen auf dem Plan die Seite; Sensoren, Griffe und der gewählte Raum bleiben ziehbar (CSS)
+    vp.classList.toggle("scrolly", narrow && this.tool === "select" && !this.drawing && this.view.z <= 1.001);
     const fit = Math.max(60, Math.min(vw - pad * 2, ((vh - pad * 2) * W) / f.h));
     const w = fit * this.view.z;
     const h = (w * f.h) / W;
@@ -480,6 +488,23 @@ export class PlanEditUi {
 
   onPointerDown(ev) {
     if (!this.active) return;
+    // Zwei Finger auf der Fläche: Zoom (die laufende Geste wird verworfen, nichts bleibt halb verschoben)
+    if (ev.pointerType === "touch" && ev.target.closest?.("[data-pe-vp]") && !ev.target.closest("[data-pe-zoom]")) {
+      this._touch.set(ev.pointerId, [ev.clientX, ev.clientY]);
+      if (this._touch.size === 2) {
+        const g = this.g;
+        if (g?.before && g.before !== snapOf(this.draft.floors)) this.draft.floors = JSON.parse(g.before);
+        this.g = null;
+        this.dlg?.querySelector("[data-pe-vp]")?.classList.remove("panning");
+        const [a, b] = [...this._touch.values()];
+        this._pinch = { d: Math.max(1, Math.hypot(a[0] - b[0], a[1] - b[1])) };
+        this._fixSel();
+        this.renderStage();
+        ev.preventDefault();
+        return;
+      }
+      if (this._touch.size > 2) return;
+    }
     const rep = ev.target.closest?.('[data-pe="nudge"]');
     if (rep && (ev.pointerType !== "mouse" || ev.button === 0)) {
       this._startRepeat(Number(rep.dataset.dx), Number(rep.dataset.dy));
@@ -603,9 +628,9 @@ export class PlanEditUi {
         g.kind = "room";
         g.orig = clone(f.rooms.find((r) => r.id === id).pts);
       } else {
-        this.sel = { kind: "room", id, corner: null };
-        g.kind = "select";
-        this.render();
+        // Gewählt wird erst beim Loslassen ohne Bewegung: ein Wischen (Seite scrollen, Fläche verschieben) wählt nichts
+        g.kind = "pick-room";
+        g.room = id;
       }
       return;
     }
@@ -613,6 +638,16 @@ export class PlanEditUi {
   }
 
   onPointerMove(ev) {
+    if (this.active && this._touch.has(ev.pointerId)) {
+      this._touch.set(ev.pointerId, [ev.clientX, ev.clientY]);
+      if (this._pinch && this._touch.size === 2) {
+        const [a, b] = [...this._touch.values()];
+        const d = Math.max(1, Math.hypot(a[0] - b[0], a[1] - b[1]));
+        this._zoomAt(d / this._pinch.d, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2);
+        this._pinch.d = d;
+        return;
+      }
+    }
     const g = this.g;
     if (!this.active || !g || ev.pointerId !== g.id) return;
     if (g.kind === "pan") {
@@ -629,6 +664,32 @@ export class PlanEditUi {
     if (!g.moved && Math.hypot(ev.clientX - g.sx, ev.clientY - g.sy) > TAP_PX) g.moved = true;
     if (!g.moved) return;
     const f = this.floor();
+    if (g.kind === "pick-room" || g.kind === "empty") {
+      // Reiter "Bild" am Computer: Ziehen bewegt das Bild; sonst die Fläche
+      if (f?.image && this.sideTab === "image" && !this.host.hasAttribute("narrow") && this.tool === "select") {
+        g.kind = "img";
+        g.tf0 = { ...TF_DEFAULT, ...(f.tf || {}) };
+      } else {
+        g.kind = "pan";
+        g.sx = ev.clientX;
+        g.sy = ev.clientY;
+        g.x0 = this.view.x;
+        g.y0 = this.view.y;
+        this.dlg?.querySelector("[data-pe-vp]")?.classList.add("panning");
+        return;
+      }
+    }
+    if (g.kind === "img") {
+      const r = this.dlg.querySelector("[data-pe-stage]").getBoundingClientRect();
+      const dx = Math.round(((ev.clientX - g.sx) / r.width) * W);
+      const dy = Math.round(((ev.clientY - g.sy) / r.height) * f.h);
+      this._tfSet(f, "x", clamp(g.tf0.x + dx, TF_RANGE.x[0], TF_RANGE.x[1]));
+      this._tfSet(f, "y", clamp(g.tf0.y + dy, TF_RANGE.y[0], TF_RANGE.y[1]));
+      const img = this.dlg.querySelector(".ag-pl-img");
+      if (img) img.style.cssText = this.host.plan.constructor.tfStyle(f.tf, f.h);
+      for (const k of ["x", "y"]) for (const el of this.dlg.querySelectorAll(`[data-pe=tf][data-k="${k}"]`)) el.value = String((f.tf?.[k] ?? 0) / TF_SCALE[k]);
+      return;
+    }
     const raw = this._at(ev);
     const p = this._snap(raw);
     const d = this.drawing;
@@ -658,6 +719,10 @@ export class PlanEditUi {
 
   onPointerEnd(ev) {
     this._stopRepeat();
+    if (ev?.pointerId !== undefined && this._touch.delete(ev.pointerId) && this._pinch) {
+      if (this._touch.size < 2) this._pinch = null;
+      return;
+    }
     const g = this.g;
     if (!this.active || !g || (ev?.pointerId !== undefined && ev.pointerId !== g.id)) return;
     this.g = null;
@@ -670,6 +735,9 @@ export class PlanEditUi {
       return;
     }
     const f = this.floor();
+    // Der Browser hat die Geste übernommen (die Seite scrollt): nichts wählen, nichts abwählen
+    if (ev?.type === "pointercancel" && (g.kind === "pick-room" || g.kind === "empty")) return;
+    if (g.kind === "pick-room" && !g.moved && f?.rooms.some((r) => r.id === g.room)) this.sel = { kind: "room", id: g.room, corner: null };
     if (g.kind === "close" && !g.moved) {
       this.finishDrawing();
       return;
@@ -874,6 +942,20 @@ export class PlanEditUi {
   finishDrawing() {
     if (!this._canFinish()) return;
     const f = this.floor();
+    // Raum neu zeichnen (seit 1.116.0, Wunsch des Nutzers 2026-12-02): nur die Form wird ersetzt, Name, Sensoren und Lage des Namens bleiben
+    const again = this.redraw && f.rooms.find((r) => r.id === this.redraw);
+    if (again) {
+      const shape = this._drawPoints().map(([x, y]) => [x, y]);
+      this._edit(() => { again.pts = shape; });
+      this.drawing = null;
+      this.redraw = null;
+      this.tool = "select";
+      this.sel = { kind: "room", id: again.id, corner: null };
+      this.render();
+      this.host._toast(this._t("plRedrawDone", { name: again.name }));
+      return;
+    }
+    this.redraw = null;
     if (f.rooms.length >= (this.limits.rooms || 60)) {
       this.host._toast(this._t("plErr_limit_reached"));
       return;
@@ -883,7 +965,7 @@ export class PlanEditUi {
     let n = f.rooms.length + 1;
     while (names.has(this._t("plRoomNameDefault", { n }).toLowerCase())) n++;
     const inside = new Set(f.marks.filter((m) => inPoly([m.x, m.y], pts)).map((m) => m.e));
-    this.roomForm = { id: null, name: this._t("plRoomNameDefault", { n }), sensors: inside, pts, snap: "", error: "", q: "", filter: "all", kind: "all", label: "center" };
+    this.roomForm = { id: null, name: this._t("plRoomNameDefault", { n }), sensors: inside, pts, snap: "", error: "", q: "", filter: "all", kind: "all", label: "center", size: "m" };
     this.roomForm.snap = this._roomSnap();
     this.renderRoom();
     this.host._root.getElementById("ag-plroom").showModal();
@@ -894,7 +976,7 @@ export class PlanEditUi {
     const f = this.floor();
     const room = f?.rooms.find((r) => r.id === id);
     if (!room) return;
-    this.roomForm = { id, name: room.name, sensors: new Set(room.sensors), pts: null, snap: "", error: "", q: "", filter: "all", kind: "all", label: room.label || "center" };
+    this.roomForm = { id, name: room.name, sensors: new Set(room.sensors), pts: null, snap: "", error: "", q: "", filter: "all", kind: "all", label: room.label || "center", size: LABEL_SIZES.includes(room.size) ? room.size : "m" };
     this.roomForm.snap = this._roomSnap();
     this.renderRoom();
     this.host._root.getElementById("ag-plroom").showModal();
@@ -903,7 +985,7 @@ export class PlanEditUi {
 
   _roomSnap() {
     const r = this.roomForm;
-    return r ? JSON.stringify([r.name, [...r.sensors].sort(), r.label]) : "";
+    return r ? JSON.stringify([r.name, [...r.sensors].sort(), r.label, r.size]) : "";
   }
 
   roomDirty() {
@@ -933,10 +1015,12 @@ export class PlanEditUi {
         room.sensors = sensors;
         if (r.label === "center") delete room.label;
         else room.label = r.label;
+        if (r.size === "m") delete room.size;
+        else room.size = r.size;
       });
     } else {
       const id = newId("rm");
-      this._edit(() => f.rooms.push({ id, name, pts: r.pts, sensors, ...(r.label === "center" ? {} : { label: r.label }) }));
+      this._edit(() => f.rooms.push({ id, name, pts: r.pts, sensors, ...(r.label === "center" ? {} : { label: r.label }), ...(r.size === "m" ? {} : { size: r.size }) }));
       this.drawing = null;
       this.tool = "select";
       this.sel = { kind: "room", id, corner: null };
@@ -1286,11 +1370,11 @@ export class PlanEditUi {
       ? (wide
         ? `<div class="ag-pl-work" style="--pl-side:${this.sideW}px">${rail}<div class="ag-pl-vp" data-pe-vp><div class="ag-pl-main" data-pe-part="stage">${this._stageHtml(f)}</div>${this._zoomHtml()}</div>
           <div class="ag-pl-grip" data-pe-grip role="separator" aria-orientation="vertical" tabindex="0" title="${t("plGripTip")}" aria-label="${t("plGripTip")}"></div><div class="ag-pl-side" data-pe-part="side">${this._sideHtml(f)}</div></div>`
-        : `<div class="ag-pl-grid"><div class="ag-pl-main" data-pe-part="stage">${this._stageHtml(f)}</div><div class="ag-pl-side" data-pe-part="side">${this._sideHtml(f)}</div></div>`)
+        : `<div class="ag-pl-grid"><div class="ag-pl-vpwrap"><div class="ag-pl-vp" data-pe-vp style="--plh:${f.h}"><div class="ag-pl-main" data-pe-part="stage">${this._stageHtml(f)}</div></div><div class="ag-pl-zoomrow"><span class="ag-t2 ag-small">${t("plZoomHintTouch")}</span>${this._zoomHtml()}</div></div><div class="ag-pl-side" data-pe-part="side">${this._sideHtml(f)}</div></div>`)
       : `<div class="ag-card ag-pl-empty"><span class="ag-oav on" style="width:56px;height:56px;border-radius:18px" aria-hidden="true">${ic("layers", 30)}</span><h2>${t("plNoPlanTitle")}</h2><p class="ag-t2">${t("plNoPlanText")}</p>
         <button class="ag-btn primary" data-pe="floor-add">${ic("plus", 18)}${t("plAddFloor")}</button></div>`;
     return `<div class="ag-dlg-body ag-pl-ed">${iconTitle("pencil", "on", this._t("plEditTitle"))}<div class="ag-pl-sub">${t("plEditHint")}</div>
-      ${f && !wide ? bar : ""}${toolHint}${strip}${body}<div class="ag-pl-foot" data-pe-part="foot">${this._footHtml()}</div></div>`;
+      ${f && !wide ? bar : ""}${toolHint}${strip}${body}</div><div class="ag-pl-foot" data-pe-part="foot">${this._footHtml()}</div>`;
   }
 
   _footHtml() {
@@ -1358,12 +1442,16 @@ export class PlanEditUi {
     const d = this.drawing;
     if (d) {
       const n = d.rect ? (d.a ? 1 : 0) : d.pts.length;
-      parts.push(`<div class="ag-card ag-pl-box"><div class="ag-pl-boxhead"><span class="ag-oav on" aria-hidden="true">${ic(d.rect ? "rect" : "poly", 20)}</span><b>${t("plNewRoom")}</b></div>
+      parts.push(`<div class="ag-card ag-pl-box"><div class="ag-pl-boxhead"><span class="ag-oav on" aria-hidden="true">${ic(d.rect ? "rect" : "poly", 20)}</span><b>${this._redrawName() ? t("plRedrawTitle", { name: this._redrawName() }) : t("plNewRoom")}</b></div>
         <div class="ag-pl-note">${ic("crosshairs", 18)}<span>${t(d.rect ? "plRectHint" : "plDrawHint")}</span></div>
-        <div class="ag-pl-btns"><button class="ag-btn" data-pe="draw-back" ${n ? "" : "disabled"}>${ic("undo", 18)}${t("plPointBack")}</button><button class="ag-btn" data-pe="draw-cancel">${t("plCancelDraw")}</button>
+        <div class="ag-pl-btns"><button class="ag-btn" data-pe="draw-back" ${n ? "" : "disabled"}>${ic("undo", 18)}${t("plPointBack")}</button><button class="ag-btn" data-pe="draw-cancel">${t(this._redrawName() ? "cancel" : "plCancelDraw")}</button>
         <button class="ag-btn primary" data-pe="draw-done" ${this._canFinish() ? "" : "disabled"}>${ic("check", 18)}${t("plDone")}</button></div></div>`);
       parts.push(this._padCard(true));
       return parts.join("");
+    }
+    if (this._redrawName()) {
+      parts.push(`<div class="ag-card ag-pl-box" data-pe-part="redraw"><div class="ag-pl-boxhead"><span class="ag-oav on" aria-hidden="true">${ic("poly", 20)}</span><b>${t("plRedrawTitle", { name: this._redrawName() })}</b></div>
+        <div class="ag-pl-note">${ic("crosshairs", 18)}<span>${t("plRedrawHint")}</span></div><div class="ag-pl-btns"><button class="ag-btn" data-pe="draw-cancel">${t("cancel")}</button></div></div>`);
     }
     if (this.pick) parts.push(`<div class="ag-pl-note">${ic("info", 18)}<span>${t("plPickHint", { name: this._name(this.pick) })}</span></div>`);
     if (this.sel?.kind === "mark") {
@@ -1380,6 +1468,7 @@ export class PlanEditUi {
         parts.push(`<div class="ag-card ag-pl-box"><div class="ag-pl-boxhead"><span class="ag-oav on" aria-hidden="true">${ic("rect", 20)}</span><b title="${esc(room.name)}">${esc(room.name)}</b></div>
           <div class="ag-pl-note">${ic("cursor", 18)}<span>${c === null ? t("plRoomMoveHint") : t("plCornerHint", { n: c + 1 })}</span></div>
           <div class="ag-pl-btns"><button class="ag-btn" data-pe="room-edit" data-id="${esc(room.id)}">${ic("pencil", 18)}${t("plRoomEdit")}</button>
+          <button class="ag-btn" data-pe="room-redraw" data-id="${esc(room.id)}">${ic("poly", 18)}${t("plRedraw")}</button>
           ${c !== null && room.pts.length > 3 ? `<button class="ag-btn" data-pe="corner-del">${ic("minus", 18)}${t("plCornerDel")}</button>` : ""}
           <button class="ag-btn" data-pe="room-del" data-id="${esc(room.id)}">${ic("trash", 18)}${t("plRoomDelete")}</button></div></div>`);
         parts.push(this._padCard(false));
@@ -1441,6 +1530,10 @@ export class PlanEditUi {
     const tf = { ...TF_DEFAULT, ...(f.tf || {}), [k]: v };
     if (JSON.stringify(tf) === JSON.stringify(TF_DEFAULT)) delete f.tf;
     else f.tf = tf;
+  }
+
+  _redrawName() {
+    return (this.redraw && this.floor()?.rooms.find((r) => r.id === this.redraw)?.name) || "";
   }
 
   // Steuerkreuz: vier Pfeile, die Mitte setzt den Punkt (beim Zeichnen) oder beendet die Auswahl; darüber der Schritt und das Raster
@@ -1524,7 +1617,7 @@ export class PlanEditUi {
         <button class="ag-iconbtn" data-pe="floor-del" data-id="${esc(f.id)}" title="${t("plFloorDelete")}" aria-label="${t("plFloorDelete")}">${ic("trash", 18)}</button></span></div>`;
     }).join("");
     return `<div class="ag-dlg-body">${iconTitle("layers", "on", this._t("plFloorsTitle"))}<div class="ag-t2 ag-small">${t("plFloorsHint")}</div>
-      <div class="ag-rtsum"><button class="ag-btn" data-pe="floor-add">${ic("plus", 18)}${t("plAddFloorTip")}</button></div><div>${rows}</div>
+      <div class="ag-rtsum"><button class="ag-btn" data-pe="floor-add">${ic("plus", 18)}${t("plAddFloorTip")}</button></div>${chapter(this._t("plFloorsList"), `<div class="ag-pl-floorlist">${rows || `<div class="ag-pl-none ag-t2">${t("plFloorsNone")}</div>`}</div>`)}
       <div class="ag-dlg-btns"><button class="ag-btn primary" data-pe="floors-close">${t("done")}</button></div></div>`;
   }
 
@@ -1602,7 +1695,8 @@ export class PlanEditUi {
     const pos = on ? r.label : "center";
     return `<label class="ag-orow ag-pl-lblrow"><span class="ag-oav on" aria-hidden="true">${ic("text", 20)}</span><div class="ag-otx"><b>${t("plLabelShow")}</b><small>${t("plLabelShowHint")}</small></div>
         <button type="button" class="ag-toggle ${on ? "on" : ""}" data-pe="rm-label-toggle" role="switch" aria-checked="${on}" aria-label="${t("plLabelShow")}"></button></label>
-      ${on ? `<div class="ag-seg small ag-pl-lblpos" role="tablist" data-seg="pllabel" aria-label="${t("plLabelPos")}">${LABEL_POS.map((k) => `<button type="button" role="tab" data-pe="rm-label-pos" data-v="${k}" class="${pos === k ? "on" : ""}" aria-selected="${pos === k}"><span>${t(`plLabel_${k}`)}</span></button>`).join("")}</div>` : ""}`;
+      ${on ? `<div class="ag-seg small ag-pl-lblpos" role="tablist" data-seg="pllabel" aria-label="${t("plLabelPos")}">${LABEL_POS.map((k) => `<button type="button" role="tab" data-pe="rm-label-pos" data-v="${k}" class="${pos === k ? "on" : ""}" aria-selected="${pos === k}"><span>${t(`plLabel_${k}`)}</span></button>`).join("")}</div>` : ""}
+      ${on ? `<div class="ag-pl-lblsize"><span class="ag-t2 ag-small">${t("plLabelSize")}</span><div class="ag-seg small" role="tablist" data-seg="pllabelsize" aria-label="${t("plLabelSize")}">${LABEL_SIZES.map((k) => `<button type="button" role="tab" data-pe="rm-label-size" data-v="${k}" class="${r.size === k ? "on" : ""}" aria-selected="${r.size === k}"><span>${t(`plLabelSize_${k}`)}</span></button>`).join("")}</div></div>` : ""}`;
   }
 
   _roomHtml() {
@@ -1615,7 +1709,7 @@ export class PlanEditUi {
         ${chapter(this._t("plLabelTitle"), `<div data-pe-part="roomlabel">${this._roomLabelHtml()}</div>`)}</div>
       ${chapter(this._t("plRoomSensorsTitle"), `${searchField("data-pe", "rm-search", r.q, this._t("plSearch"), this._t("clearSearch"))}<div class="ag-pl-btns ag-pl-roomchips" data-pe-part="roomchips">${this._roomChips()}</div>
         <div class="ag-pl-sensorpick" data-pe-part="roomrows">${this._roomRows()}</div>`, adding ? this._t("plSuggestSensors") : "")}
-      <div class="ag-dlg-btns"><button class="ag-btn" data-pe="room-cancel">${t("cancel")}</button><button class="ag-btn primary" data-pe="room-ok">${ic(adding ? "plus" : "check", 18)}${t(adding ? "plAddBtn" : "apply")}</button></div></div>`;
+      <div class="ag-dlg-btns ag-pl-roombtns">${adding ? "" : `<button class="ag-btn" data-pe="room-redraw" data-id="${esc(this.roomForm.id)}">${ic("poly", 18)}${t("plRedraw")}</button><button class="ag-btn" data-pe="room-del-form">${ic("trash", 18)}${t("plRoomDelete")}</button><span class="ag-grow"></span>`}<button class="ag-btn" data-pe="room-cancel">${t("cancel")}</button><button class="ag-btn primary" data-pe="room-ok">${ic(adding ? "plus" : "check", 18)}${t(adding ? "plAddBtn" : "apply")}</button></div></div>`;
   }
 
   // ----- Ereignisse; true = erledigt -----
@@ -1627,6 +1721,7 @@ export class PlanEditUi {
     switch (act) {
       case "tool":
         this.tool = el.dataset.tool;
+        if (this.tool !== "rect" && this.tool !== "poly") this.redraw = null;
         if (this.drawing && this.tool !== (this.drawing.rect ? "rect" : "poly")) this.drawing = null;
         if (this.tool === "rect" || this.tool === "poly") {
           this.sel = null;
@@ -1706,7 +1801,35 @@ export class PlanEditUi {
       }
       case "draw-cancel":
         this.drawing = null;
+        if (this.redraw) {
+          this.redraw = null;
+          this.tool = "select";
+        }
         this.render();
+        return true;
+      case "room-redraw": {
+        const room = f?.rooms.find((r) => r.id === id);
+        if (!room) return true;
+        if (this.roomForm) {
+          this.roomForm = null;
+          this.host._closeDialog("ag-plroom");
+        }
+        this.redraw = room.id;
+        this.drawing = null;
+        this.sel = null;
+        this.pick = null;
+        this.tool = "poly";
+        this.render();
+        this._showStage();
+        return true;
+      }
+      case "room-del-form":
+        if (this.roomForm?.id) {
+          const rid = this.roomForm.id;
+          this.roomForm = null;
+          this.host._closeDialog("ag-plroom");
+          this._deleteRoom(rid);
+        }
         return true;
       case "draw-done": this.finishDrawing(); return true;
       case "mark-remove": if (this.sel?.kind === "mark") this._removeMark(this.sel.e); return true;
@@ -1741,6 +1864,12 @@ export class PlanEditUi {
       case "rm-label-toggle":
         if (this.roomForm) {
           this.roomForm.label = this.roomForm.label === "off" ? (this.roomForm._lastPos || "center") : "off";
+          this._renderRoomLabel();
+        }
+        return true;
+      case "rm-label-size":
+        if (this.roomForm && LABEL_SIZES.includes(el.dataset.v)) {
+          this.roomForm.size = el.dataset.v;
           this._renderRoomLabel();
         }
         return true;

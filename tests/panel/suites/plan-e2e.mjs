@@ -271,7 +271,10 @@ for (const lang of ["de", "en"]) {
       // Ein Marker behält sein Verhalten: öffnet die Sensoransicht und lässt die Auswahl in Ruhe
       // Marker öffnet die Sensoransicht
       await s.click('.ag-pl-stage:not(.edit) .ag-pl-mk[data-entity="binary_sensor.fenster_kueche"]');
-      check(`${tag}: Sensor antippen öffnet seine Ansicht`, await s.waitFor("return !!r.querySelector('dialog[open]')"));
+      // Seit 1.116.0: zuerst das Mini-Fenster auf dem Plan, "Öffnen" führt zur Sensoransicht
+      await s.waitFor("return !!r.querySelector('.ag-pl-tip')");
+      await s.click(".ag-pl-tip [data-pv-tipopen]");
+      check(`${tag}: Sensor antippen zeigt das Mini-Fenster, "Öffnen" seine Ansicht`, await s.waitFor("return !!r.querySelector('dialog[open]')"));
       await s.ev("r.querySelector('dialog[open] [data-dlg-x]')?.click()");
       await s.wait(200);
 

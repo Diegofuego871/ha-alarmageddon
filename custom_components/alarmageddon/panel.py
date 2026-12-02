@@ -4,10 +4,13 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import re
 from pathlib import Path
 
+from aiohttp import web
+
 from homeassistant.components import frontend
-from homeassistant.components.http import StaticPathConfig
+from homeassistant.components.http import KEY_HASS, HomeAssistantView, StaticPathConfig
 from homeassistant.core import HomeAssistant
 
 from . import custom_sounds, plans, sound_loop
@@ -34,6 +37,34 @@ PANEL_PAGE_URL = f"{PANEL_STATIC_URL_PATH}/{PANEL_HTML_FILE}?v={PANEL_VERSION}"
 CARD_URL = f"{PANEL_STATIC_URL_PATH}/card.js?v={PANEL_VERSION}"
 
 
+# Dateien des Panels: nur einfache Namen mit diesen Endungen (nie ein Pfad)
+_PANEL_FILE = re.compile(r"^[A-Za-z0-9_-]+\.(?:js|html)$")
+
+
+class PanelFilesView(HomeAssistantView):
+    """
+    Liefert die Dateien des Panels mit "Cache-Control: no-cache" (seit 1.116.0): der Browser fragt bei jedem Laden nach und bekommt meist nur
+    "nicht geändert" (ETag). Mit dem langen Cache der statischen Pfade von Home Assistant mischten sich nach einem Update ohne Neustart neue und
+    alte Dateien unter derselben Versionsnummer: der Editor des Plans stand ohne sein Layout da (Meldung des Nutzers 2026-12-02). Ohne Anmeldung
+    wie bisher (das iframe lädt ohne Token); die Dateien enthalten nichts Vertrauliches.
+    """
+
+    url = PANEL_STATIC_URL_PATH + "/{name}"
+    name = "api:alarmageddon:panel_files"
+    requires_auth = False
+
+    def __init__(self, directory: Path) -> None:
+        self._dir = directory
+
+    async def get(self, request: web.Request, name: str) -> web.StreamResponse:
+        if not _PANEL_FILE.match(name):
+            raise web.HTTPNotFound
+        path = self._dir / name
+        if not await request.app[KEY_HASS].async_add_executor_job(path.is_file):
+            raise web.HTTPNotFound
+        return web.FileResponse(path, headers={"Cache-Control": "no-cache"})
+
+
 async def async_register_panel(hass: HomeAssistant) -> None:
     """
     iframe-Panel statt Custom Panel (LEARNINGS aus ha-device-panel): HA rendert
@@ -54,7 +85,7 @@ async def _register(hass: HomeAssistant) -> None:
     if not hass.data.get(DATA_STATIC):
         # Statische Pfade lassen sich nicht abmelden: nur einmal pro Lauf von HA
         panel_dir = Path(__file__).parent / PANEL_DIR
-        await hass.http.async_register_static_paths([StaticPathConfig(PANEL_STATIC_URL_PATH, str(panel_dir), True)])
+        hass.http.register_view(PanelFilesView(panel_dir))
         hass.data[DATA_STATIC] = True
     if not hass.data.get(DATA_SOUNDS):
         # Alarmtöne ohne Anmeldung: Medienplayer holen die Datei selbst und haben kein Token

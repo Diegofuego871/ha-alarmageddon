@@ -1694,6 +1694,18 @@ MUTATIONS = [
     ("Plan: eine Lage ohne Bild wird angenommen", "plans.py",
      'or not has_image or set(raw)', 'or set(raw)',
      "tests/test_plans.py -k image_position_without_an_image"),
+    ("Plan: eine unbekannte Schriftgrösse des Raumnamens wird angenommen (freier Wert vom Browser im Plan)", "plans.py",
+     '    if not isinstance(size, str) or size not in ROOM_SIZES:\n        raise PlanError("invalid_room", f"{path}.size")\n', "",
+     "tests/test_plans.py -k unknown_room_name_size"),
+    ("Plan: die Standard-Schriftgrösse wird gespeichert (ältere Pläne änderten sich)", "plans.py",
+     '    if size != "m":\n        room["size"] = size\n', '    room["size"] = size\n',
+     "tests/test_plans.py -k room_name_size_is_kept"),
+    ("Panel-Dateien: wieder ohne \"no-cache\" (nach einem Update mischten sich alte und neue Dateien)", "panel.py",
+     'return web.FileResponse(path, headers={"Cache-Control": "no-cache"})', 'return web.FileResponse(path)',
+     "tests/test_panel_preload.py -k never_cached"),
+    ("Panel-Dateien: jede Datei des Ordners geht hinaus, nicht nur .js und .html", "panel.py",
+     '        if not _PANEL_FILE.match(name):\n            raise web.HTTPNotFound\n', "",
+     "tests/test_panel_preload.py -k other_file_types"),
 ]
 
 

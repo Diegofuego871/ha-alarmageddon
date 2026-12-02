@@ -142,6 +142,7 @@ class AlarmageddonPanel extends HTMLElement {
     this._root.addEventListener("focusin", (ev) => this._caretToEnd(ev.target));
     this._root.addEventListener("pointerdown", (ev) => {
       this.planEdit.onPointerDown(ev);
+      this.plan.onPointerDown(ev);
       this.sensors.onPointerDown(ev);
       if (this._tab === "config" && this._sub === "actions") this.actions.onPointerDown(ev);
     });
@@ -162,6 +163,7 @@ class AlarmageddonPanel extends HTMLElement {
       if (this._tab === "config" && this._sub === "actions") this.actions.onKeyDown(ev);
     });
     this._root.addEventListener("keyup", (ev) => this.planEdit.onKeyUp(ev));
+    this._root.addEventListener("pointerover", (ev) => this.plan.onPointerOver(ev));
     this._root.addEventListener("focusin", (ev) => this.actions.onFocus(ev.target, true));
     this._root.addEventListener("focusout", (ev) => this.actions.onFocus(ev.target, false));
     this._root.addEventListener("submit", (ev) => this._onSubmit(ev));
@@ -169,11 +171,13 @@ class AlarmageddonPanel extends HTMLElement {
     // Ziehen über mehrere Felder: Zuhörer am Fenster, nicht am Element (LEARNINGS)
     win.addEventListener("pointermove", (ev) => {
       this.planEdit.onPointerMove(ev);
+      this.plan.onPointerMove(ev);
       this.sensors.onPointerMove(ev);
       this.actions.onPointerMove(ev);
     });
     const end = (ev) => {
       this.planEdit.onPointerEnd(ev);
+      this.plan.onPointerEnd(ev);
       this.sensors.endPaint();
       this.actions.onPointerEnd();
     };

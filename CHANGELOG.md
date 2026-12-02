@@ -7,6 +7,27 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.116.0] - 2026-12-02
+
+### Added
+
+- **Floor plan view: a lock for zoom and position.** A lock button next to "Edit". Unlocked, you zoom (buttons "+", "−", "Fit the whole plan", mouse wheel, two fingers) and drag the plan; locked again, the plan stays exactly like that. The section is remembered per floor on this device (browser or app), never on the server and not in the backup: a section that fits the monitor rarely fits the phone. It does not replace the basic position of the image set in the editor.
+- **Floor plan view: a small window per sensor.** A click or tap on a sensor on the plan opens a small window on the plan: name, state, battery and reception (only where the device has them), last change, and a button "Open" for the sensor view. Never on hover; a click on an empty spot or the X closes it.
+- **Font size of the room name.** In the room window, below the position: small, normal, large or very large, per room. The server accepts only these four values; "normal" is never stored, so existing plans stay unchanged; part of the backup.
+- **Redraw a room.** A selected room and the room window have a button "Redraw": draw the new shape with the polygon or the rectangle; name, sensors and the position of the name stay, the old shape is replaced when you finish (one step for "Undo", "Cancel" leaves the room as it was). The room window also has "Delete room" now, next to the trash in the list and the button at the selected room.
+- **Plan editor on the phone: zoom.** The plan sits in its own surface with "+", "−" and "Fit the whole plan" below it; two fingers zoom. Zoomed in, dragging moves the plan.
+- **Plan editor, tab "Plan image": drag the image.** With the tab "Plan image" open on the computer, dragging in the plan moves the image; the number fields follow, one drag is one step for "Undo".
+
+### Changed
+
+- **Plan editor on the phone: swiping on the plan scrolls the page** (report of a user: "I cannot scroll when I touch the plan, it feels as if the app hangs"). With the tool "Select" and without zoom a swipe on the plan scrolls; sensors, corner handles and the selected room are still dragged directly. A room is selected when the finger lifts, so a swipe selects nothing. While drawing (sensor, rectangle, polygon) the surface stays fixed.
+- **Plan editor on the phone: the bottom bar is one line and closes flush.** Counter on the left, "Close" and "Save" on the right. The bar is now a part of the window below the scroll area; before, a strip remained below it through which the content showed (report of a user). The window fills the screen to the bottom.
+- **Room names stay where their position says.** A name no longer moves on its own when a sensor lies at its place (wish of a user). Switch "Show the room name" and position per room as before.
+- **Dragging on an empty spot or on a room that is not selected moves the plan in the editor** (zoomed in), like a map.
+- **Panel files are no longer cached for a long time.** The browser asks on every load whether a file changed and usually gets the short answer "not modified". Before, after an update without a restart of Home Assistant, new and old files could mix under the same version number: the plan editor appeared without its layout (report of a user). Needs one restart of Home Assistant to take effect.
+- **The tab "Image" of the plan editor is called "Plan image"** (wish of a user).
+- **Window "Manage floors"**: the list stands in a chapter like in the other windows.
+
 ## [1.115.0] - 2026-12-02
 
 ### Added
@@ -2861,6 +2882,7 @@ First pre-release: the alarm core with Apple HomeKit support. The graphical setu
 - **Restart:** state, delays and alarm continue after a restart or when the options change. An entry delay that ran out during the restart becomes an alarm. A sensor that comes back from "unavailable" as open does not trigger.
 - **Languages:** English and German.
 
+[1.116.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.116.0
 [1.115.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.115.0
 [1.114.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.114.0
 [1.113.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.113.1

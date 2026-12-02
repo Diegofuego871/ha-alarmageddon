@@ -1436,6 +1436,7 @@
       for (const r of f.rooms) {
         if (!/^rm_[0-9a-f]{12}$/.test(r.id) || r.pts.length < 3 || r.pts.length > PLAN_LIMITS.points) throw err("invalid_room");
         if (r.pts.some(([x, y]) => !(x >= 0 && x <= 1000 && y >= 0 && y <= h))) throw err("invalid_room");
+        if (r.size !== undefined && !["s", "m", "l", "xl"].includes(r.size)) throw err("invalid_room");
         if (rn.has(r.name.toLowerCase())) throw err("name_taken");
         rn.add(r.name.toLowerCase());
         const area = Math.abs(r.pts.reduce((a, p, i) => a + p[0] * r.pts[(i + 1) % r.pts.length][1] - r.pts[(i + 1) % r.pts.length][0] * p[1], 0));

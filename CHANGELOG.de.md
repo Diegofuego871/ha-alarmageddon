@@ -7,6 +7,27 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [1.116.0] - 2026-12-02
+
+### Hinzugefügt
+
+- **Plan-Ansicht: ein Schloss für Zoom und Lage.** Ein Schloss-Knopf neben "Bearbeiten". Entsperrt zoomt man (Knöpfe "+", "−", "Ganzen Plan einpassen", Mausrad, zwei Finger) und zieht den Plan; wieder gesperrt bleibt der Plan genau so stehen. Der Ausschnitt wird je Stockwerk auf diesem Gerät gemerkt (Browser oder App), nie auf dem Server und nicht im Backup: ein Ausschnitt für den Monitor passt am Handy selten. Er ersetzt nicht die Grundlage des Bildes aus dem Editor.
+- **Plan-Ansicht: ein kleines Fenster je Sensor.** Ein Klick oder Tippen auf einen Sensor im Plan öffnet ein kleines Fenster auf dem Plan: Name, Zustand, Batterie und Empfang (nur wo das Gerät sie hat), letzte Änderung und ein Knopf "Öffnen" für die Sensoransicht. Nie beim Überfahren; ein Klick auf eine leere Stelle oder das X schliesst es.
+- **Schriftgrösse des Raumnamens.** Im Raum-Fenster unter der Lage: klein, normal, gross oder sehr gross, je Raum. Der Server nimmt nur diese vier Werte an; "normal" wird nie gespeichert, ältere Pläne bleiben also unverändert; gehört ins Backup.
+- **Raum neu zeichnen.** Ein gewählter Raum und das Raum-Fenster haben den Knopf "Neu zeichnen": die neue Form mit dem Vieleck oder dem Rechteck zeichnen; Name, Sensoren und die Lage des Namens bleiben, die alte Form wird beim Abschliessen ersetzt (ein Schritt für "Rückgängig", "Abbrechen" lässt den Raum, wie er war). Das Raum-Fenster hat jetzt auch "Raum löschen", neben dem Papierkorb in der Liste und dem Knopf am gewählten Raum.
+- **Plan-Editor am Handy: Zoom.** Der Plan steht in einer eigenen Fläche, darunter "+", "−" und "Ganzen Plan einpassen"; zwei Finger zoomen. Gezoomt verschiebt Ziehen den Plan.
+- **Plan-Editor, Reiter "Planbild": das Bild ziehen.** Ist am Computer der Reiter "Planbild" offen, verschiebt Ziehen im Plan das Bild; die Zahlenfelder folgen, ein Ziehen ist ein Schritt für "Rückgängig".
+
+### Geändert
+
+- **Plan-Editor am Handy: Wischen auf dem Plan scrollt die Seite** (Meldung eines Nutzers: "ich kann nicht scrollen, wenn ich auf den Plan tippe, es fühlt sich an, als würde die App hängen"). Mit dem Werkzeug "Verschieben" und ohne Zoom scrollt ein Wischen auf dem Plan; Sensoren, Eckgriffe und der gewählte Raum werden weiter direkt gezogen. Ein Raum wird beim Loslassen des Fingers gewählt, ein Wischen wählt also nichts. Beim Zeichnen (Sensor, Rechteck, Vieleck) bleibt die Fläche fest.
+- **Plan-Editor am Handy: die Fusszeile ist eine Zeile und schliesst bündig ab.** Zähler links, "Schliessen" und "Speichern" rechts. Die Zeile ist jetzt ein Teil des Fensters unter dem Rollbereich; vorher blieb darunter ein Streifen, durch den der Inhalt schien (Meldung eines Nutzers). Das Fenster füllt den Bildschirm bis unten.
+- **Raumnamen bleiben, wo ihre Lage es sagt.** Ein Name rückt nicht mehr von selbst weg, wenn an seiner Stelle ein Sensor liegt (Wunsch eines Nutzers). Schalter "Raumname anzeigen" und Lage je Raum wie bisher.
+- **Ziehen auf einer leeren Stelle oder auf einem nicht gewählten Raum verschiebt im Editor den Plan** (gezoomt), wie auf einer Karte.
+- **Die Dateien des Panels werden nicht mehr lange zwischengespeichert.** Der Browser fragt bei jedem Laden nach, ob sich eine Datei geändert hat, und bekommt meist die kurze Antwort "nicht geändert". Vorher konnten sich nach einem Update ohne Neustart von Home Assistant neue und alte Dateien unter derselben Versionsnummer mischen: der Plan-Editor stand ohne sein Layout da (Meldung eines Nutzers). Braucht einmal einen Neustart von Home Assistant, damit es wirkt.
+- **Der Reiter "Bild" des Plan-Editors heisst "Planbild"** (Wunsch eines Nutzers).
+- **Fenster "Stockwerke verwalten"**: die Liste steht in einem Kapitel wie in den übrigen Fenstern.
+
 ## [1.115.0] - 2026-12-02
 
 ### Hinzugefügt
@@ -2861,6 +2882,7 @@ Erste Vorabversion: der Kern der Alarmanlage mit Unterstützung für Apple HomeK
 - **Neustart:** Zustand, Verzögerungen und Alarm laufen nach einem Neustart oder beim Ändern der Optionen weiter. Eine Eingangsverzögerung, die während des Neustarts abgelaufen ist, wird zum Alarm. Ein Sensor, der aus "nicht verfügbar" als offen zurückkommt, löst nicht aus.
 - **Sprachen:** Englisch und Deutsch.
 
+[1.116.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.116.0
 [1.115.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.115.0
 [1.114.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.114.0
 [1.113.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.113.1

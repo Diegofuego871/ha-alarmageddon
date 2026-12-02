@@ -2414,7 +2414,30 @@ svg .ag-dl-i { background: none; }
    Kopfzeilen (--ag-th-top, --ag-ch aus _stickySync), nicht mehr der Breite der Spalte; ein hoher Plan ist nie höher als das Fenster und braucht kein Scrollen.
    Die Karten rechts kleben darunter. Auf dem Handy bleibt es bei der Breite (Wunsch des Nutzers: dort stimmt die Grösse). */
 :host(:not([narrow])) .ag-pl-card { --pl-vh: max(340px, calc(var(--ag-ch, 100vh) - var(--ag-th-top, 0px) - 190px)); }
-:host(:not([narrow])) .ag-pl-card .ag-pl-stage:not(.edit) { width: min(100%, calc(var(--pl-vh) * 1000 / var(--plh, 700))); margin: 0 auto; }
+:host(:not([narrow])) .ag-pl-card .ag-pl-viewbox { width: min(100%, calc(var(--pl-vh) * 1000 / var(--plh, 700))); margin: 0 auto; }
+/* Ansicht (1.116.0): der Rahmen hat die Grösse des ganzen Plans; die Fläche darin ist bei gemerktem Ausschnitt grösser und verschoben. Das Mini-Fenster
+   eines Sensors darf über den Rahmen hinausragen, darum schneidet der Rahmen nur, wenn gezoomt ist oder das Schloss offen steht. */
+.ag-pl-viewbox { position: relative; min-width: 0; }
+.ag-pl-view { position: relative; width: 100%; border-radius: 14px; }
+.ag-pl-view > .ag-pl-stage { position: absolute; left: 0; top: 0; width: 100%; height: 100%; aspect-ratio: auto; }
+.ag-pl-view.zoomed, .ag-pl-view.free { overflow: hidden; }
+.ag-pl-view.free { touch-action: none; cursor: grab; outline: 2px dashed var(--ag-primary); outline-offset: 2px; }
+.ag-pl-view.free .ag-pl-room { cursor: grab; }
+.ag-pl-viewbox > .ag-pl-zoom { right: 10px; bottom: 10px; }
+.ag-pl-lock.on { background: var(--ag-primary-soft); color: var(--ag-primary); }
+.ag-pl-tip { position: absolute; z-index: 6; transform: translate(14px, 14px); width: max-content; min-width: 190px; max-width: min(260px, 72vw); padding: 10px 12px 12px; border-radius: 14px; background: var(--ag-card); color: var(--ag-text); border: 1px solid var(--ag-divider); box-shadow: 0 6px 22px rgba(0, 0, 0, .22); display: flex; flex-direction: column; gap: 6px; font-size: 13px; cursor: default; }
+.ag-pl-tip.flip-x { transform: translate(calc(-100% - 14px), 14px); }
+.ag-pl-tip.flip-y { transform: translate(14px, calc(-100% - 14px)); }
+.ag-pl-tip.flip-x.flip-y { transform: translate(calc(-100% - 14px), calc(-100% - 14px)); }
+.ag-pl-tiphead { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.ag-pl-tiphead > b { flex: 1; min-width: 0; font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
+.ag-pl-tiphead > .ag-iconbtn { flex: none; width: 30px; height: 30px; margin: -4px -6px -4px 0; }
+.ag-pl-tipline { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 22px; }
+.ag-pl-tip > .ag-btn { margin-top: 4px; justify-content: center; height: 36px; }
+/* Handy: das Mini-Fenster steht mittig im Rahmen, unter oder über dem Sensor (neben dem Sensor reicht der Platz nicht) */
+:host([narrow]) .ag-pl-tip { left: 50% !important; transform: translate(-50%, 20px); max-width: min(300px, calc(100% - 12px)); }
+:host([narrow]) .ag-pl-tip.flip-y, :host([narrow]) .ag-pl-tip.flip-x.flip-y { transform: translate(-50%, calc(-100% - 20px)); }
+:host([narrow]) .ag-pl-tip.flip-x { transform: translate(-50%, 20px); }
 :host(:not([narrow])) .ag-pl-grid > .ag-pl-side { position: sticky; top: calc(var(--ag-th-top, 0px) + 12px); max-height: calc(var(--ag-ch, 100vh) - var(--ag-th-top, 0px) - 24px); overflow: auto; scrollbar-width: thin; }
 .ag-pl-head { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .ag-pl-floors { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1 1 auto; }
@@ -2447,6 +2470,16 @@ svg .ag-dl-i { background: none; }
 .ag-pl-gridline { stroke: color-mix(in srgb, var(--ag-text2) 22%, transparent); stroke-width: 1; vector-effect: non-scaling-stroke; }
 .ag-pl-rlab { position: absolute; transform: translate(-50%, -50%); font-size: 12px; font-weight: 500; color: color-mix(in srgb, var(--ag-text) 75%, transparent); text-shadow: 0 0 4px var(--ag-pl-paper), 0 0 4px var(--ag-pl-paper); pointer-events: none; white-space: nowrap; max-width: 30%; overflow: hidden; text-overflow: ellipsis; }
 :host([narrow]) .ag-pl-rlab { font-size: 10px; }
+/* Schriftgrösse des Raumnamens je Raum (1.116.0): klein, normal, gross, sehr gross */
+.ag-pl-rlab.z-s { font-size: 10px; }
+.ag-pl-rlab.z-l { font-size: 15px; font-weight: 600; }
+.ag-pl-rlab.z-xl { font-size: 19px; font-weight: 600; }
+:host([narrow]) .ag-pl-rlab.z-s { font-size: 8.5px; }
+:host([narrow]) .ag-pl-rlab.z-l { font-size: 12.5px; }
+:host([narrow]) .ag-pl-rlab.z-xl { font-size: 15px; }
+.ag-pl-lblsize { margin-top: 10px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.ag-pl-lblsize > .ag-seg { flex: 1 1 220px; display: flex; }
+.ag-pl-lblsize > .ag-seg > button { flex: 1 1 0; justify-content: center; }
 .ag-pl-rlab.a-start { transform: translate(0, -50%); }
 .ag-pl-rlab.a-end { transform: translate(-100%, -50%); }
 .ag-pl-mk { position: absolute; transform: translate(-50%, -50%); width: 32px; height: 32px; border-radius: 10px; padding: 0; display: grid; place-items: center; cursor: pointer; font: inherit;
@@ -2511,7 +2544,7 @@ svg .ag-dl-i { background: none; }
 .ag-pl-none { padding: 16px 4px; text-align: center; }
 /* Bearbeiten: grosses Fenster am Computer, Vollbild auf dem Handy */
 dialog.ag-dlg.ag-pl-dlg { width: min(1480px, calc(100vw - 32px)); }
-dialog.ag-dlg.ag-pl-dlg[open] { height: calc(100vh - 32px); max-height: calc(100vh - 32px); }
+:host(:not([narrow])) dialog.ag-dlg.ag-pl-dlg[open] { height: calc(100vh - 32px); max-height: calc(100vh - 32px); }
 .ag-pl-ed { padding-bottom: 0; gap: 12px; }
 .ag-pl-sub { color: var(--ag-text2); font-size: 13px; margin-top: -6px; }
 .ag-pl-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
@@ -2534,6 +2567,18 @@ dialog.ag-dlg.ag-pl-dlg[open] { height: calc(100vh - 32px); max-height: calc(100
 .ag-pl-rail hr { border: 0; border-top: 1px solid var(--ag-divider); margin: 2px 8px; width: auto; }
 .ag-pl-vp { position: relative; min-width: 0; min-height: 0; border: 1px solid var(--ag-divider); border-radius: 16px; overflow: hidden; background: color-mix(in srgb, var(--ag-text2) 9%, var(--ag-card)); touch-action: none; cursor: grab; }
 .ag-pl-vp.space, .ag-pl-vp.panning { cursor: grabbing; }
+/* Handy (1.116.0): die Fläche hat eine eigene Höhe (der ganze Plan in der Breite, höchstens 58 % der Höhe); im Rollmodus scrollt ein Wischen die Seite */
+:host([narrow]) .ag-pl-vpwrap { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.ag-pl-roombtns { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.ag-pl-roombtns .ag-grow { flex: 1 1 auto; }
+.ag-pl-zoomrow { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.ag-pl-zoomrow .ag-pl-zoom { position: static; padding: 2px; box-shadow: none; }
+.ag-pl-zoomrow .ag-pl-zoom .ag-iconbtn { width: 36px; height: 36px; }
+:host([narrow]) .ag-pl-vpwrap > .ag-pl-vp { height: clamp(200px, calc((100vw - 34px) * var(--plh, 750) / 1000 + 8px), 58dvh); cursor: default; }
+:host([narrow]) .ag-pl-vphint { display: none; }
+.ag-pl-vp.scrolly, .ag-pl-vp.scrolly .ag-pl-stage.edit { touch-action: pan-y; }
+.ag-pl-vp.scrolly .ag-pl-mk, .ag-pl-vp.scrolly .ag-pl-h, .ag-pl-vp.scrolly .ag-pl-room.sel { touch-action: none; }
+:host([narrow]) .ag-pl-ed > .ag-pl-sub { display: none; }
 .ag-pl-vp .ag-pl-main { position: absolute; inset: 0; }
 .ag-pl-vp .ag-pl-stage { position: absolute; width: 400px; margin: 0; aspect-ratio: auto; max-width: none; box-shadow: 0 2px 14px rgba(0, 0, 0, .12); }
 .ag-pl-vp.space .ag-pl-stage, .ag-pl-vp.panning .ag-pl-stage { pointer-events: none; }
@@ -2568,14 +2613,18 @@ dialog.ag-dlg.ag-pl-dlg[open] { height: calc(100vh - 32px); max-height: calc(100
 .ag-pl-dpad .dn .ag-ic { transform: rotate(90deg); }
 .ag-pl-dpad .lf .ag-ic { transform: rotate(180deg); }
 .ag-pl-btns { display: flex; gap: 8px; flex-wrap: wrap; }
-.ag-pl-foot { position: sticky; bottom: 0; z-index: 4; margin: 0 -22px; padding: 12px 22px calc(12px + env(safe-area-inset-bottom, 0px)); display: flex; align-items: center; gap: 10px; flex-wrap: wrap; background: var(--ag-card); border-top: 1px solid var(--ag-divider); }
-:host([narrow]) .ag-pl-foot { margin: 0 -16px; padding: 10px 16px calc(10px + env(safe-area-inset-bottom, 0px)); }
+/* Fusszeile: eigenes Kind des Fensters unter dem Rollbereich (seit 1.116.0; als klebende Zeile im Rollbereich blieb auf dem Handy darunter ein Spalt,
+   durch den der Inhalt schien, Meldung des Nutzers 2026-12-02). Auf dem Handy eine einzige Zeile: Zähler links, Knöpfe rechts. */
+.ag-pl-foot { flex: none; z-index: 4; padding: 12px 22px calc(12px + env(safe-area-inset-bottom, 0px)); display: flex; align-items: center; gap: 10px; flex-wrap: wrap; background: var(--ag-card); border-top: 1px solid var(--ag-divider); }
+:host([narrow]) .ag-pl-foot { padding: 8px 12px calc(8px + env(safe-area-inset-bottom, 0px)); gap: 8px; flex-wrap: nowrap; }
 .ag-pl-foot .ag-pl-cnt { min-width: 0; font-size: 13.5px; }
 .ag-pl-fbtns { display: inline-flex; gap: 10px; }
+:host([narrow]) .ag-pl-foot .ag-pl-cnt { flex: 1 1 0; font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 :host([narrow]) .ag-pl-foot .ag-grow { display: none; }
-:host([narrow]) .ag-pl-foot .ag-pl-cnt { flex: 1 1 100%; }
-:host([narrow]) .ag-pl-fbtns { flex: 1 1 100%; }
-:host([narrow]) .ag-pl-fbtns > .ag-btn { flex: 1 1 0; justify-content: center; }
+:host([narrow]) .ag-pl-fbtns { flex: none; gap: 8px; }
+:host([narrow]) .ag-pl-fbtns > .ag-btn { height: 40px; padding: 0 14px; }
+:host([narrow]) .ag-pl-foot:has(.ag-err) { flex-wrap: wrap; }
+dialog#ag-planedit[open] > .ag-pl-ed { flex: 1 1 auto; padding-bottom: 14px; }
 .ag-pl-foot .ag-pl-cnt.dirty { display: inline-flex; align-items: center; gap: 8px; }
 .ag-pl-foot .ag-pl-cnt.dirty::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--ag-warning); }
 .ag-pl-foot .ag-err { color: var(--ag-error); flex: 1 1 100%; font-size: 13px; }

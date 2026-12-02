@@ -10,6 +10,7 @@ const { ic, esc, DC } = await import(`./common.js${V}`);
 // Melder, die Gefahr melden: ihr Zustand färbt den Raum rot, nie nur orange
 export const DANGER = new Set(["smoke", "gas", "carbon_monoxide", "heat", "moisture", "glass_break", "tamper"]);
 const MOTION = new Set(["motion", "occupancy", "presence", "moving"]);
+const VIEW_ZOOM_MAX = 8; // grösster Zoom der Ansicht bei offenem Schloss
 const EMPTY = { rev: 0, floors: [], images: {}, limits: {} };
 const RETRY_MS = 60000; // ein Bild, das nicht ladbar war, wird frühestens nach dieser Zeit wieder geholt
 
@@ -98,6 +99,180 @@ export class PlanUi {
     this._offSeen = new Map(); // wann das Panel ein "an -> aus" sah (Nachleuchten der Bewegung)
     this._glowTimer = 0;
     this._glowAt = 0;
+    // Ausschnitt der Ansicht je Stockwerk (seit 1.116.0, Wunsch des Nutzers 2026-12-02): Zoom und Lage, je Gerät gemerkt (nie auf dem Server:
+    // ein Ausschnitt für den Monitor passt am Handy selten). Geändert wird er nur bei offenem Schloss; die Lage des Bildes im Editor bleibt davon unberührt.
+    this.views = this._loadViews();
+    this.unlocked = false;
+    this.tip = null; // Sensor, dessen Mini-Fenster offen ist
+    this.g = null; // laufende Geste (Verschieben)
+    this._touch = new Map();
+    this._pinch = null;
+  }
+
+  _loadViews() {
+    try {
+      const raw = JSON.parse(this.host._loadPref("planview", "") || "{}");
+      const out = {};
+      for (const [id, v] of Object.entries(raw && typeof raw === "object" ? raw : {})) {
+        if (v && [v.z, v.x, v.y].every(Number.isFinite)) out[id] = this._clampView(v);
+      }
+      return out;
+    } catch {
+      return {};
+    }
+  }
+
+  // z: 1 = ganzer Plan; x, y: linke obere Ecke der Fläche als Anteil des Rahmens (0 bis -(z - 1)): der Rahmen ist immer ganz gefüllt
+  _clampView(v) {
+    const z = Math.min(VIEW_ZOOM_MAX, Math.max(1, v.z));
+    const lim = (n) => Math.min(0, Math.max(-(z - 1), n));
+    return { z, x: lim(v.x), y: lim(v.y) };
+  }
+
+  viewOf(floor) {
+    return this.views[floor.id] || { z: 1, x: 0, y: 0 };
+  }
+
+  _setView(floor, v, save = false) {
+    const c = this._clampView(v);
+    if (c.z <= 1.0005) delete this.views[floor.id];
+    else this.views[floor.id] = c;
+    const el = this.host._root.querySelector(".ag-pl-card [data-pv-view] > .ag-pl-stage");
+    if (el) el.style.cssText = `${el.style.cssText.split("/*v*/")[0]}/*v*/${PlanUi.viewStyle(c)}`;
+    this._frame()?.classList.toggle("zoomed", c.z > 1.0005);
+    const label = this.host._root.querySelector(".ag-pl-card [data-pv-part=zoomlabel]");
+    if (label) label.textContent = `${Math.round(c.z * 100)} %`;
+    if (save) this._saveViews();
+  }
+
+  _saveViews() {
+    this.host._savePref("planview", JSON.stringify(this.views));
+  }
+
+  static viewStyle(v) {
+    return `width:${(v.z * 100).toFixed(3)}%;height:${(v.z * 100).toFixed(3)}%;left:${(v.x * 100).toFixed(3)}%;top:${(v.y * 100).toFixed(3)}%;`;
+  }
+
+  // Zoom um einen Punkt des Rahmens (Anteile 0 bis 1): der Punkt unter dem Zeiger bleibt, wo er ist
+  _zoomView(floor, factor, fx = 0.5, fy = 0.5, save = false) {
+    const v = this.viewOf(floor);
+    const z = Math.min(VIEW_ZOOM_MAX, Math.max(1, v.z * factor));
+    const k = z / v.z;
+    this._setView(floor, { z, x: fx - (fx - v.x) * k, y: fy - (fy - v.y) * k }, save);
+  }
+
+  _frame() {
+    return this.host._root.querySelector(".ag-pl-card [data-pv-view]");
+  }
+
+  // ----- Zeiger in der Ansicht (nur bei offenem Schloss): Ziehen verschiebt, zwei Finger und das Mausrad zoomen -----
+
+  onPointerDown(ev) {
+    const frame = ev.target.closest?.(".ag-pl-card [data-pv-view]");
+    if (!frame) return;
+    if (!frame.__agWheel) {
+      // Am Element selbst und nicht passiv (wie im Editor): nur bei offenem Schloss zoomt das Mausrad, sonst scrollt die Seite
+      frame.__agWheel = true;
+      frame.addEventListener("wheel", (e) => this.onWheel(e), { passive: false });
+    }
+    if (!this.unlocked || ev.target.closest("[data-pv-zoom]") || (ev.pointerType === "mouse" && ev.button !== 0)) return;
+    const floor = this.current();
+    if (!floor) return;
+    if (ev.pointerType === "touch") {
+      this._touch.set(ev.pointerId, [ev.clientX, ev.clientY]);
+      if (this._touch.size === 2) {
+        const [a, b] = [...this._touch.values()];
+        this._pinch = { d: Math.max(1, Math.hypot(a[0] - b[0], a[1] - b[1])) };
+        this.g = null;
+        return;
+      }
+    }
+    const v = this.viewOf(floor);
+    this.g = { id: ev.pointerId, sx: ev.clientX, sy: ev.clientY, x0: v.x, y0: v.y, z: v.z, moved: false };
+  }
+
+  onPointerOver(ev) {
+    const frame = ev.target.closest?.(".ag-pl-card [data-pv-view]");
+    if (frame && !frame.__agWheel) {
+      frame.__agWheel = true;
+      frame.addEventListener("wheel", (e) => this.onWheel(e), { passive: false });
+    }
+  }
+
+  onPointerMove(ev) {
+    if (!this.unlocked) return;
+    const floor = this.current();
+    const frame = this._frame();
+    if (!floor || !frame) return;
+    const r = frame.getBoundingClientRect();
+    if (this._touch.has(ev.pointerId)) {
+      this._touch.set(ev.pointerId, [ev.clientX, ev.clientY]);
+      if (this._pinch && this._touch.size === 2) {
+        const [a, b] = [...this._touch.values()];
+        const d = Math.max(1, Math.hypot(a[0] - b[0], a[1] - b[1]));
+        this._zoomView(floor, d / this._pinch.d, ((a[0] + b[0]) / 2 - r.left) / r.width, ((a[1] + b[1]) / 2 - r.top) / r.height);
+        this._pinch.d = d;
+        return;
+      }
+    }
+    const g = this.g;
+    if (!g || ev.pointerId !== g.id) return;
+    if (!g.moved && Math.hypot(ev.clientX - g.sx, ev.clientY - g.sy) > 6) g.moved = true;
+    if (!g.moved) return;
+    this._setView(floor, { z: g.z, x: g.x0 + (ev.clientX - g.sx) / r.width, y: g.y0 + (ev.clientY - g.sy) / r.height });
+  }
+
+  onPointerEnd(ev) {
+    if (ev?.pointerId !== undefined && this._touch.delete(ev.pointerId) && this._pinch) {
+      if (this._touch.size < 2) this._pinch = null;
+      this._saveViews();
+      return;
+    }
+    const g = this.g;
+    if (!g || (ev?.pointerId !== undefined && ev.pointerId !== g.id)) return;
+    this.g = null;
+    if (g.moved) {
+      this._saveViews();
+      this._dragged = Date.now(); // der Klick nach dem Ziehen öffnet nichts
+    }
+  }
+
+  onWheel(ev) {
+    if (!this.unlocked) return;
+    const floor = this.current();
+    const frame = this._frame();
+    if (!floor || !frame) return;
+    ev.preventDefault();
+    const r = frame.getBoundingClientRect();
+    this._zoomView(floor, Math.exp(-ev.deltaY * (ev.ctrlKey ? 0.01 : ev.deltaMode === 1 ? 0.05 : 0.0016)), (ev.clientX - r.left) / r.width, (ev.clientY - r.top) / r.height, true);
+  }
+
+  // Mini-Fenster eines Sensors auf dem Plan (seit 1.116.0, Wunsch des Nutzers 2026-12-02): Name, Zustand, Batterie und Empfang (nur wo vorhanden),
+  // letzte Änderung, Knopf "Öffnen" zur Sensoransicht. Nur per Klick oder Tippen, nie beim Überfahren.
+  _tipHtml(floor, model) {
+    const mk = floor.marks.find((m) => m.e === this.tip);
+    const r = mk && model?.byId.get(mk.e);
+    if (!r) return "";
+    const t = (k, v) => esc(this._t(k, v));
+    const h = this.host;
+    const H = floor.h || 750;
+    const s = model.state.get(r.id) || { kind: "" };
+    const cls = s.kind === "alarm" ? "missing" : s.kind === "warn" ? "open" : "";
+    const [icon] = DC[r.info.device_class] || ["sensor"];
+    const line = (label, value) => `<div class="ag-pl-tipline"><span class="ag-t2">${label}</span><span>${value}</span></div>`;
+    const rows = [line(t("colState"), esc(s.glow ? this._t("plRecent") : h.list._stateLabel(r)))];
+    if (r.battery !== null && r.battery !== undefined) rows.push(line(t("colBattery"), h.list._batteryHtml(r)));
+    if (r.signal) rows.push(line(t("colSignal"), h.list._signalHtml(r)));
+    rows.push(line(t("colChanged"), r.changed ? esc(h._fmtTime(r.changed)) : "–"));
+    // Lage im Rahmen (der Ausschnitt verschiebt und vergrössert die Fläche): das Fenster steht neben dem Sensor und klappt zur Mitte hin
+    const v = this.viewOf(floor);
+    const fx = v.x + (mk.x / 1000) * v.z;
+    const fy = v.y + (mk.y / H) * v.z;
+    const flip = `${fx > 0.5 ? "flip-x" : ""} ${fy > 0.55 ? "flip-y" : ""}`;
+    return `<div class="ag-pl-tip ${flip}" data-pv="tip" role="dialog" aria-label="${esc(r.name)}" style="left:${(fx * 100).toFixed(2)}%;top:${(fy * 100).toFixed(2)}%">
+      <div class="ag-pl-tiphead"><span class="ag-av ${cls}">${ic(r.gone ? "offline" : icon, 18)}</span><b>${esc(r.name)}</b>
+      <button class="ag-iconbtn" data-pv="tip-close" title="${t("close")}" aria-label="${t("close")}">${ic("close", 18)}</button></div>
+      ${rows.join("")}<button class="ag-btn primary" data-act="more" data-entity="${esc(r.id)}" data-pv-tipopen>${t("plTipOpen")}</button></div>`;
   }
 
   _t(key, vars) {
@@ -316,18 +491,12 @@ export class PlanUi {
         return `<polygon class="${cls}" ${attr} points="${room.pts.map((p) => p.join(",")).join(" ")}"><title>${esc(room.name)}</title></polygon>`;
       }).join("")
       : "";
-    // Der Name des Raumes steht an der Stelle am weitesten vom Rand; liegt dort ein Sensor, rückt er nach oben oder unten, solange es im Raum bleibt
-    const taken = floor.marks.map((mk) => [mk.x, mk.y]);
+    // Der Name steht genau dort, wo die Lage des Raums es sagt (seit 1.116.0, Wunsch des Nutzers 2026-12-02: nie mehr selbsttätig vor Sensoren ausweichen)
     const labels = showRooms
       ? floor.rooms.map((room) => {
         if (room.label === "off") return "";
-        let [x, y, anchor] = labelSpot(room.pts, room.label);
-        const hit = (px, py) => taken.some(([mx, my]) => Math.abs(mx - px) < 60 && Math.abs(my - py) < 42);
-        if (hit(x, y)) {
-          const spot = [[0, 50], [0, -50], [0, 100], [0, -100], [70, 0], [-70, 0]].map(([dx, dy]) => [x + dx, y + dy]).find(([px, py]) => inPoly([px, py], room.pts) && !hit(px, py));
-          if (spot) [x, y] = spot;
-        }
-        return `<span class="ag-pl-rlab ${anchor === "mid" ? "" : `a-${anchor}`}" style="${pct(x, y)}">${esc(room.name)}</span>`;
+        const [x, y, anchor] = labelSpot(room.pts, room.label);
+        return `<span class="ag-pl-rlab ${anchor === "mid" ? "" : `a-${anchor}`} ${["s", "l", "xl"].includes(room.size) ? `z-${room.size}` : ""}" style="${pct(x, y)}">${esc(room.name)}</span>`;
       }).join("")
       : "";
     const marks = floor.marks.map((mk) => {
@@ -341,13 +510,13 @@ export class PlanUi {
       const state = !o.edit && r ? h.list._stateLabel(r) : "";
       const text = [name, state, label].filter(Boolean).join(", ");
       const cls = `ag-pl-mk ${kind} ${dim} ${o.markCls?.(mk.e) || ""}`;
-      const attr = o.edit ? `data-pe-mark="${esc(mk.e)}"` : r ? `data-act="more" data-entity="${esc(mk.e)}"` : "disabled";
+      const attr = o.edit ? `data-pe-mark="${esc(mk.e)}"` : r ? `data-pv="mark" data-entity="${esc(mk.e)}" aria-haspopup="dialog" aria-expanded="${this.tip === mk.e}"` : "disabled";
       const labelHtml = opts.names ? `<span class="ag-pl-mlab" style="${pct(mk.x, mk.y)}">${esc(name)}</span>` : "";
       return `<button type="button" class="${cls}" style="${pct(mk.x, mk.y)}" ${attr} aria-label="${esc(text)}" title="${esc(text)}">${icon}${bat}</button>${labelHtml}`;
     }).join("");
     const load = floor.image && img === "loading" ? `<span class="ag-pl-load" aria-hidden="true">${ic("refresh", 22)}</span>` : "";
     const stageCls = `ag-pl-stage ${opts.dark ? "dk" : ""} ${noImg ? "noimg" : ""} ${o.edit ? `edit t-${o.tool || "select"} ${o.drawing ? "drawing" : ""}` : ""}`;
-    return `<div class="${stageCls}" style="aspect-ratio: 1000 / ${H}; --plh: ${H}" ${o.edit ? "data-pe-stage" : ""} role="group" aria-label="${esc(this._t("plStageLabel", { floor: floor.name }))}">
+    return `<div class="${stageCls}" style="aspect-ratio: 1000 / ${H}; --plh: ${H};${o.view ? `/*v*/${PlanUi.viewStyle(o.view)}` : ""}" ${o.edit ? "data-pe-stage" : ""} role="group" aria-label="${esc(this._t("plStageLabel", { floor: floor.name }))}">
       ${url ? `<img class="ag-pl-img" src="${esc(url)}" alt="" draggable="false" style="${PlanUi.tfStyle(floor.tf, H)}">` : ""}${load}
       <svg viewBox="0 0 1000 ${H}" preserveAspectRatio="none" aria-hidden="true">${grid}${rooms}${o.svgExtra || ""}</svg>${labels}${marks}${o.extra || ""}</div>`;
   }
@@ -387,11 +556,20 @@ export class PlanUi {
     const edit = narrow
       ? `<button class="ag-iconbtn" data-pv="edit" title="${t("plEdit")}" aria-label="${t("plEdit")}">${ic("pencil", 20)}</button>`
       : `<button class="ag-btn" data-pv="edit">${ic("pencil", 18)}${t("plEdit")}</button>`;
+    if (this.tip && !floor.marks.some((mk) => mk.e === this.tip)) this.tip = null;
+    const view = this.viewOf(floor);
+    const lock = `<button class="ag-iconbtn ag-pl-lock ${this.unlocked ? "on" : ""}" data-pv="lock" aria-pressed="${this.unlocked}" title="${t(this.unlocked ? "plLockClose" : "plLockOpen")}" aria-label="${t(this.unlocked ? "plLockClose" : "plLockOpen")}">${ic(this.unlocked ? "lockOpen" : "lockClosed", 20)}</button>`;
+    const zoom = this.unlocked
+      ? `<div class="ag-pl-zoom" data-pv-zoom role="group" aria-label="${t("plZoom")}"><button class="ag-iconbtn" data-pv="zoom-out" title="${t("plZoomOut")}" aria-label="${t("plZoomOut")}">${ic("minus", 20)}</button>
+        <b data-pv-part="zoomlabel">${Math.round(view.z * 100)} %</b><button class="ag-iconbtn" data-pv="zoom-in" title="${t("plZoomIn")}" aria-label="${t("plZoomIn")}">${ic("plus", 20)}</button>
+        <button class="ag-iconbtn" data-pv="zoom-fit" title="${t("plZoomFit")}" aria-label="${t("plZoomFit")}">${ic("fit", 20)}</button></div>`
+      : "";
+    const unlockedNote = this.unlocked ? `<div class="ag-pl-note" role="status">${ic("lockOpen", 18)}<span>${t("plLockHint")}</span></div>` : "";
     const missing = floor.image && this.img(floor.image) === "error" ? `<div class="ag-pl-note warn">${ic("alert", 18)}<span>${t("plMissingImage")}</span></div>` : "";
     const empty = !floor.marks.length && !floor.rooms.length ? `<div class="ag-pl-note">${ic("info", 18)}<span><b>${t("plFloorEmpty")}</b> ${t("plFloorEmptyText")}</span></div>` : "";
     // data-pv="card": ein Klick auf eine leere Stelle der Karte hebt die Auswahl eines Raums auf (Wunsch des Nutzers 2026-12-01)
-    const main = `<div class="ag-card ag-pl-card" data-pv="card"><div class="ag-pl-head"><div class="ag-pl-floors"><span class="ag-oav on" aria-hidden="true">${ic("layers", 20)}</span>${strip}</div>${edit}</div>
-      ${this.stageHtml(floor, { model })}${missing}${empty}${this._legend()}</div>`;
+    const main = `<div class="ag-card ag-pl-card" data-pv="card"><div class="ag-pl-head"><div class="ag-pl-floors"><span class="ag-oav on" aria-hidden="true">${ic("layers", 20)}</span>${strip}</div>${lock}${edit}</div>${unlockedNote}
+      <div class="ag-pl-viewbox" style="--plh: ${floor.h || 750}"><div class="ag-pl-view ${this.unlocked ? "free" : ""} ${view.z > 1 ? "zoomed" : ""}" data-pv-view style="aspect-ratio: 1000 / ${floor.h || 750}">${this.stageHtml(floor, { model, view })}</div>${this._tipHtml(floor, model)}${zoom}</div>${missing}${empty}${this._legend()}</div>`;
     return `<div class="ag-pl-grid">${main}<div class="ag-pl-side">${this._roomCard(floor, model)}${this._activeCard(rows, model)}</div></div>`;
   }
 
@@ -435,14 +613,43 @@ export class PlanUi {
 
   onClick(el, ev) {
     const act = el.dataset.pv;
+    // Nach dem Verschieben des Ausschnitts kommt noch ein Klick: er wählt und öffnet nichts
+    if (this._dragged && Date.now() - this._dragged < 350 && ["card", "mark", "room", "tip"].includes(act)) return true;
     if (act === "card") {
-      // Nur eine leere Stelle: Sensoren (data-act) und Knöpfe behalten ihr eigenes Verhalten; ohne gewählten Raum bleibt alles beim Alten
-      if (!this.roomId || ev?.target?.closest?.("button, [data-act], a, input, select")) return false;
+      // Nur eine leere Stelle: Sensoren und Knöpfe behalten ihr eigenes Verhalten; sie schliesst das Mini-Fenster und hebt die Wahl des Raums auf
+      if ((!this.roomId && !this.tip) || ev?.target?.closest?.("button, [data-act], a, input, select")) return false;
       this.roomId = null;
+      this.tip = null;
       this.host._renderList();
+    } else if (act === "mark") {
+      if (this.unlocked) return true; // bei offenem Schloss wird nur der Ausschnitt eingestellt
+      this.tip = this.tip === el.dataset.entity ? null : el.dataset.entity;
+      this.host._renderList();
+    } else if (act === "tip") {
+      // Klick ins Mini-Fenster: bleibt offen; "Öffnen" geht an die Sensoransicht weiter (data-act) und schliesst es
+      if (ev?.target?.closest?.("[data-act]")) {
+        this.tip = null;
+        return false;
+      }
+      return true;
+    } else if (act === "tip-close") {
+      this.tip = null;
+      this.host._renderList();
+    } else if (act === "lock") {
+      this.unlocked = !this.unlocked;
+      this.tip = null;
+      this._saveViews();
+      this.host._renderList();
+    } else if (act === "zoom-in" || act === "zoom-out" || act === "zoom-fit") {
+      const floor = this.current();
+      if (floor && this.unlocked) {
+        if (act === "zoom-fit") this._setView(floor, { z: 1, x: 0, y: 0 }, true);
+        else this._zoomView(floor, act === "zoom-in" ? 1.25 : 0.8, 0.5, 0.5, true);
+      }
     } else if (act === "edit") {
       this.host.planEdit.open();
     } else if (act === "floor") {
+      this.tip = null;
       this.pickFloor(el.dataset.id);
       this.host._renderList();
     } else if (act === "room") {

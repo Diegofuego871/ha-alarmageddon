@@ -63,6 +63,7 @@ FLOOR_ID = re.compile(PLAN_FLOOR_ID_RE)
 ROOM_ID = re.compile(PLAN_ROOM_ID_RE)
 SENSOR = re.compile(PLAN_SENSOR_RE)
 ROOM_LABELS = ("off", "center", "top", "bottom", "left", "right")  # Raumname: aus oder Lage im Raum
+ROOM_SIZES = ("s", "m", "l", "xl")  # Schriftgrösse des Raumnamens (seit 1.116.0); "m" ist der Standard
 EXTENSIONS = {"png": "image/png", "jpg": "image/jpeg", "webp": "image/webp"}
 # JPEG: Kennzeichen des Rahmens mit den Massen (alle Verfahren ausser der Tabelle DHT, dem Zähler und der Erweiterung)
 _JPEG_SOF = frozenset(range(0xC0, 0xD0)) - {0xC4, 0xC8, 0xCC}
@@ -244,6 +245,12 @@ def _room(raw: Any, path: str, width: int, height: int, seen_rooms: set[str], na
     room = {"id": room_id, "name": name, "pts": [[x, y] for x, y in points], "sensors": sensors}
     if label != "center":
         room["label"] = label
+    # Schriftgrösse des Raumnamens (1.116.0): nur diese Werte (nie ein freier Wert vom Browser: er käme als CSS ins Panel); "m" wird nie gespeichert
+    size = raw.get("size", "m")
+    if not isinstance(size, str) or size not in ROOM_SIZES:
+        raise PlanError("invalid_room", f"{path}.size")
+    if size != "m":
+        room["size"] = size
     return room
 
 

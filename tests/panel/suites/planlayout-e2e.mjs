@@ -252,7 +252,7 @@ for (const lang of ["de", "en"]) {
   check(`${tag}: Ansicht: auf dem Handy folgt der Plan weiter der Breite (Wunsch des Nutzers: dort stimmt die Grösse)`, view.w > view.c - 40, JSON.stringify(view));
   await s.tap('[data-pv="edit"]');
   await s.waitFor("return !!r.querySelector('#ag-planedit .ag-pl-stage')");
-  check(`${tag}: Editor: auf dem Handy das bisherige Raster, keine Werkzeugleiste mit Zoom`, await s.ev("const d=r.getElementById('ag-planedit'); return !!d.querySelector('.ag-pl-grid') && !d.querySelector('[data-pe-vp]') && !!d.querySelector('.ag-pl-bar [data-pe=tool]')"));
+  check(`${tag}: Editor: auf dem Handy das Raster untereinander, Werkzeuge in der Leiste oben, keine Werkzeugleiste am Rand (seit 1.116.0 mit Fläche und Zoom)`, await s.ev("const d=r.getElementById('ag-planedit'); return !!d.querySelector('.ag-pl-grid') && !!d.querySelector('[data-pe-vp]') && !d.querySelector('.ag-pl-rail') && !!d.querySelector('.ag-pl-bar [data-pe=tool]')"));
   check(`${tag}: Editor: auf dem Handy beide Karten (Sensoren, Räume) ohne Reiter`, await s.ev("const d=r.getElementById('ag-planedit'); return !!d.querySelector('[data-pe-tray]') && !!d.querySelector('[data-pe=room-edit]') && !d.querySelector('[data-pe=side-tab]')"));
   await s.ev("const b=[...r.querySelectorAll('#ag-planedit [data-pe=room-edit]')][2]; b.scrollIntoView({block:'center'}); b.click(); return 1");
   await s.waitFor("return r.getElementById('ag-plroom').open");

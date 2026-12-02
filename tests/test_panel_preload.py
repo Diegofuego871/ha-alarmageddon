@@ -8,6 +8,8 @@ from __future__ import annotations
 import pathlib
 import re
 
+import pytest
+
 PANEL = pathlib.Path(__file__).resolve().parents[1] / "custom_components" / "alarmageddon" / "panel"
 
 
@@ -63,3 +65,47 @@ def test_every_search_field_has_a_clear_button() -> None:
                 continue
             tail = text[match.end(): match.end() + 400]
             assert 'class="ag-clear"' in tail.split("</label>")[0], f"{path.name}: Suchfeld ohne X-Knopf: {match.group(0)[:90]}"
+
+
+async def test_panel_files_are_never_cached_for_long(hass, hass_client) -> None:
+    """
+    Seit 1.116.0: die Dateien des Panels tragen keinen langen Cache. Nach einem Update ohne Neustart von Home Assistant blieb die Versionsnummer
+    gleich, der Browser mischte neue und alte Dateien (Editor des Plans ohne sein Layout, Meldung des Nutzers 2026-12-02).
+    """
+    from .conftest import setup_alarm
+
+    await setup_alarm(hass)
+    client = await hass_client()
+    for name in ("panel.html", "styles.js", "strings.js", "planedit.js", "card.js"):
+        response = await client.get(f"/alarmageddon_panel/{name}?v=1")
+        assert response.status == 200, name
+        assert response.headers.get("Cache-Control") == "no-cache", f"{name}: {response.headers.get('Cache-Control')}"
+        assert response.headers.get("Etag"), name
+        again = await client.get(f"/alarmageddon_panel/{name}?v=1", headers={"If-None-Match": response.headers["Etag"]})
+        assert again.status == 304, f"{name}: unverändert kommt nur die kurze Antwort"
+
+
+@pytest.mark.parametrize("name", ["..%2Fconst.py", "%2e%2e%2fmanifest.json", "nix.js", "panel.html.bak", "strings.json", ".js", "a/b.js"])
+async def test_the_panel_view_serves_only_its_own_files(hass, hass_client, name) -> None:
+    """Nur einfache Namen mit .js oder .html aus dem Ordner des Panels: nie ein Pfad, nie eine andere Datei der Integration."""
+    from .conftest import setup_alarm
+
+    await setup_alarm(hass)
+    client = await hass_client()
+    response = await client.get(f"/alarmageddon_panel/{name}")
+    assert response.status in (400, 404)  # verdächtige Pfade weist schon Home Assistant ab (400)
+
+
+async def test_the_panel_view_refuses_other_file_types_in_its_folder(hass, hass_client) -> None:
+    """Auch eine Datei, die im Ordner des Panels läge, geht nur mit .js oder .html hinaus (nie eine abgelegte Notiz, ein Schlüssel, eine Sicherung)."""
+    from .conftest import setup_alarm
+
+    await setup_alarm(hass)
+    client = await hass_client()
+    stray = PANEL / "zz_test_note.txt"
+    stray.write_text("nicht für draussen", encoding="utf-8")
+    try:
+        response = await client.get("/alarmageddon_panel/zz_test_note.txt")
+        assert response.status == 404
+    finally:
+        stray.unlink()
