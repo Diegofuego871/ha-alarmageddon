@@ -196,17 +196,37 @@ def test_the_room_name_position_is_kept_and_the_default_is_never_stored(label: s
     assert "label" not in pl.validate_floors([floor(rooms=[room()])], {})[0]["rooms"][0]
 
 
-@pytest.mark.parametrize("size", ["s", "l", "xl"])
-def test_the_room_name_size_is_kept_and_the_default_is_never_stored(size: str) -> None:
-    """Schriftgrösse des Raumnamens (1.116.0): jeder erlaubte Wert bleibt stehen; "m" ist der Standard und fehlt in der gespeicherten Form."""
+@pytest.mark.parametrize("size", ["s", "m", "l", "xl"])
+def test_the_room_name_size_is_kept_and_a_room_without_one_follows_the_floor(size: str) -> None:
+    """
+    Schriftgrösse des Raumnamens: ein eigener Wert des Raums bleibt stehen, auch "m" (er überschreibt die Schriftgrösse des Stockwerks, 1.117.0);
+    ohne Angabe fehlt das Feld (der Raum folgt dem Stockwerk, ältere Pläne bleiben unverändert).
+    """
     got = pl.validate_floors([floor(rooms=[{**room(), "size": size}])], {})
     assert got[0]["rooms"][0]["size"] == size
     assert pl.validate_floors(got, {}) == got, "die gespeicherte Form ist stabil"
-    assert "size" not in pl.validate_floors([floor(rooms=[{**room(), "size": "m"}])], {})[0]["rooms"][0], "ältere Pläne bleiben unverändert"
     assert "size" not in pl.validate_floors([floor(rooms=[room()])], {})[0]["rooms"][0]
 
 
-@pytest.mark.parametrize("size", ["", "xxl", "L", 14, None, True, ["l"], "20px", "l;color:red", "m "])
+@pytest.mark.parametrize("size", ["s", "l", "xl"])
+def test_the_floor_name_size_is_kept_and_the_default_is_never_stored(size: str) -> None:
+    """Schriftgrösse der Raumnamen je Stockwerk (1.117.0): jeder erlaubte Wert bleibt stehen; "m" ist der Standard und fehlt in der gespeicherten Form."""
+    got = pl.validate_floors([floor(size=size, rooms=[room()])], {})
+    assert got[0]["size"] == size and "size" not in got[0]["rooms"][0]
+    assert pl.validate_floors(got, {}) == got, "die gespeicherte Form ist stabil"
+    assert "size" not in pl.validate_floors([floor(size="m")], {})[0], "ältere Pläne bleiben unverändert"
+    assert "size" not in pl.validate_floors([floor()], {})[0]
+
+
+@pytest.mark.parametrize("size", ["", "xxl", "L", 14, None, True, ["l"], "20px", "l;color:red"])
+def test_an_unknown_floor_name_size_is_refused(size) -> None:
+    """Nur die vier Werte, auch je Stockwerk: nie eine freie Grösse vom Browser."""
+    with pytest.raises(pl.PlanError) as err:
+        pl.validate_floors([floor(size=size)], {})
+    assert err.value.code == "invalid_plan" and "size" in err.value.path
+
+
+@pytest.mark.parametrize("size", ["", "xxl", "L", 14, True, ["l"], "20px", "l;color:red", "m "])
 def test_an_unknown_room_name_size_is_refused(size) -> None:
     """Nur die vier Werte: nie eine freie Grösse vom Browser (sie käme als CSS ins Panel)."""
     with pytest.raises(pl.PlanError) as err:
@@ -644,7 +664,7 @@ async def test_a_backup_carries_the_position_of_the_room_name(hass: HomeAssistan
     client, ws, image = await _with_plan(hass, hass_client, hass_ws_client)
     registry = hass.data[DATA_PLANS]
     floors = [dict(f) for f in registry.floors]
-    floors[0] = {**floors[0], "rooms": [{**floors[0]["rooms"][0], "label": "bottom", "size": "xl"}]}
+    floors[0] = {**floors[0], "size": "l", "rooms": [{**floors[0]["rooms"][0], "label": "bottom", "size": "xl"}]}
     assert (await _save(ws, floors, registry.rev))["success"]
     data = json.loads(json.dumps(await backup.async_export(hass, "1.114.0")))
     assert data["settings"]["plans"]["floors"][0]["rooms"][0]["label"] == "bottom"
@@ -653,6 +673,7 @@ async def test_a_backup_carries_the_position_of_the_room_name(hass: HomeAssistan
     await backup.async_restore(hass, checked)
     assert registry.floors[0]["rooms"][0]["label"] == "bottom"
     assert data["settings"]["plans"]["floors"][0]["rooms"][0]["size"] == "xl" and registry.floors[0]["rooms"][0]["size"] == "xl"
+    assert data["settings"]["plans"]["floors"][0]["size"] == "l" and registry.floors[0]["size"] == "l"
 
 
 async def test_a_backup_carries_the_image_position(hass: HomeAssistant, hass_client, hass_ws_client) -> None:

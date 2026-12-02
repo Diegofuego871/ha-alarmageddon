@@ -11,6 +11,8 @@ const { ic, esc, DC } = await import(`./common.js${V}`);
 export const DANGER = new Set(["smoke", "gas", "carbon_monoxide", "heat", "moisture", "glass_break", "tamper"]);
 const MOTION = new Set(["motion", "occupancy", "presence", "moving"]);
 const VIEW_ZOOM_MAX = 8; // grösster Zoom der Ansicht bei offenem Schloss
+const VIEW_ZOOM_MIN = 0.5; // kleinster (wie im Editor)
+const VIEW_KEEP = 0.15; // so viel der Fläche bleibt mindestens im Rahmen (Anteil des Rahmens)
 const EMPTY = { rev: 0, floors: [], images: {}, limits: {} };
 const RETRY_MS = 60000; // ein Bild, das nicht ladbar war, wird frühestens nach dieser Zeit wieder geholt
 
@@ -122,11 +124,16 @@ export class PlanUi {
     }
   }
 
-  // z: 1 = ganzer Plan; x, y: linke obere Ecke der Fläche als Anteil des Rahmens (0 bis -(z - 1)): der Rahmen ist immer ganz gefüllt
+  // z: 1 = ganzer Plan; x, y: linke obere Ecke der Fläche als Anteil des Rahmens. Wie im Editor (seit 1.117.0, Wunsch des Nutzers 2026-12-02:
+  // "so wie es im Edit-Mode funktioniert, ist es perfekt"): frei verschieben und auch kleiner als 100 %, ein Teil des Plans bleibt immer im Rahmen.
   _clampView(v) {
-    const z = Math.min(VIEW_ZOOM_MAX, Math.max(1, v.z));
-    const lim = (n) => Math.min(0, Math.max(-(z - 1), n));
+    const z = Math.min(VIEW_ZOOM_MAX, Math.max(VIEW_ZOOM_MIN, v.z));
+    const lim = (n) => Math.min(1 - VIEW_KEEP, Math.max(VIEW_KEEP - z, n));
     return { z, x: lim(v.x), y: lim(v.y) };
+  }
+
+  static viewIsDefault(v) {
+    return Math.abs(v.z - 1) < 0.0005 && Math.abs(v.x) < 0.0005 && Math.abs(v.y) < 0.0005;
   }
 
   viewOf(floor) {
@@ -135,18 +142,29 @@ export class PlanUi {
 
   _setView(floor, v, save = false) {
     const c = this._clampView(v);
-    if (c.z <= 1.0005) delete this.views[floor.id];
+    if (PlanUi.viewIsDefault(c)) delete this.views[floor.id];
     else this.views[floor.id] = c;
     const el = this.host._root.querySelector(".ag-pl-card [data-pv-view] > .ag-pl-stage");
     if (el) el.style.cssText = `${el.style.cssText.split("/*v*/")[0]}/*v*/${PlanUi.viewStyle(c)}`;
-    this._frame()?.classList.toggle("zoomed", c.z > 1.0005);
+    this._frame()?.classList.toggle("zoomed", !PlanUi.viewIsDefault(c));
     const label = this.host._root.querySelector(".ag-pl-card [data-pv-part=zoomlabel]");
     if (label) label.textContent = `${Math.round(c.z * 100)} %`;
     if (save) this._saveViews();
+    this._paintKeep();
   }
 
   _saveViews() {
     this.host._savePref("planview", JSON.stringify(this.views));
+  }
+
+  // Weicht der Ausschnitt vom gemerkten ab? (Knopf "Ansicht fixieren" ist nur dann frei)
+  viewChanged() {
+    return JSON.stringify(this.views) !== JSON.stringify(this._loadViews());
+  }
+
+  _paintKeep() {
+    const btn = this.host._root.querySelector(".ag-pl-card [data-pv=view-keep]");
+    if (btn) btn.disabled = !this.viewChanged();
   }
 
   static viewStyle(v) {
@@ -156,7 +174,7 @@ export class PlanUi {
   // Zoom um einen Punkt des Rahmens (Anteile 0 bis 1): der Punkt unter dem Zeiger bleibt, wo er ist
   _zoomView(floor, factor, fx = 0.5, fy = 0.5, save = false) {
     const v = this.viewOf(floor);
-    const z = Math.min(VIEW_ZOOM_MAX, Math.max(1, v.z * factor));
+    const z = Math.min(VIEW_ZOOM_MAX, Math.max(VIEW_ZOOM_MIN, v.z * factor));
     const k = z / v.z;
     this._setView(floor, { z, x: fx - (fx - v.x) * k, y: fy - (fy - v.y) * k }, save);
   }
@@ -184,11 +202,23 @@ export class PlanUi {
         const [a, b] = [...this._touch.values()];
         this._pinch = { d: Math.max(1, Math.hypot(a[0] - b[0], a[1] - b[1])) };
         this.g = null;
+        this._capture(ev);
         return;
       }
     }
     const v = this.viewOf(floor);
     this.g = { id: ev.pointerId, sx: ev.clientX, sy: ev.clientY, x0: v.x, y0: v.y, z: v.z, moved: false };
+    this._capture(ev);
+  }
+
+  // Das Panel hält den Zeiger fest (wie der Editor am Fenster): die Übersicht wird laufend neu gezeichnet, ein Finger meldet sonst an das
+  // entfernte Element und die Geste reisst ab (Meldung des Nutzers 2026-12-02: "funktioniert vorne nicht so gut wie im Edit-Mode")
+  _capture(ev) {
+    try {
+      this.host.setPointerCapture(ev.pointerId);
+    } catch {
+      /* ohne Festhalten läuft es über das Fenster des Browsers weiter */
+    }
   }
 
   onPointerOver(ev) {
@@ -225,14 +255,12 @@ export class PlanUi {
   onPointerEnd(ev) {
     if (ev?.pointerId !== undefined && this._touch.delete(ev.pointerId) && this._pinch) {
       if (this._touch.size < 2) this._pinch = null;
-      this._saveViews();
       return;
     }
     const g = this.g;
     if (!g || (ev?.pointerId !== undefined && ev.pointerId !== g.id)) return;
     this.g = null;
     if (g.moved) {
-      this._saveViews();
       this._dragged = Date.now(); // der Klick nach dem Ziehen öffnet nichts
     }
   }
@@ -244,7 +272,7 @@ export class PlanUi {
     if (!floor || !frame) return;
     ev.preventDefault();
     const r = frame.getBoundingClientRect();
-    this._zoomView(floor, Math.exp(-ev.deltaY * (ev.ctrlKey ? 0.01 : ev.deltaMode === 1 ? 0.05 : 0.0016)), (ev.clientX - r.left) / r.width, (ev.clientY - r.top) / r.height, true);
+    this._zoomView(floor, Math.exp(-ev.deltaY * (ev.ctrlKey ? 0.01 : ev.deltaMode === 1 ? 0.05 : 0.0016)), (ev.clientX - r.left) / r.width, (ev.clientY - r.top) / r.height);
   }
 
   // Mini-Fenster eines Sensors auf dem Plan (seit 1.116.0, Wunsch des Nutzers 2026-12-02): Name, Zustand, Batterie und Empfang (nur wo vorhanden),
@@ -266,8 +294,9 @@ export class PlanUi {
     rows.push(line(t("colChanged"), r.changed ? esc(h._fmtTime(r.changed)) : "–"));
     // Lage im Rahmen (der Ausschnitt verschiebt und vergrössert die Fläche): das Fenster steht neben dem Sensor und klappt zur Mitte hin
     const v = this.viewOf(floor);
-    const fx = v.x + (mk.x / 1000) * v.z;
-    const fy = v.y + (mk.y / H) * v.z;
+    const [sx, sy] = PlanUi.tfMap(floor.tf, H).fwd([mk.x, mk.y]);
+    const fx = v.x + (sx / 1000) * v.z;
+    const fy = v.y + (sy / H) * v.z;
     const flip = `${fx > 0.5 ? "flip-x" : ""} ${fy > 0.55 ? "flip-y" : ""}`;
     return `<div class="ag-pl-tip ${flip}" data-pv="tip" role="dialog" aria-label="${esc(r.name)}" style="left:${(fx * 100).toFixed(2)}%;top:${(fy * 100).toFixed(2)}%">
       <div class="ag-pl-tiphead"><span class="ag-av ${cls}">${ic(r.gone ? "offline" : icon, 18)}</span><b>${esc(r.name)}</b>
@@ -466,6 +495,26 @@ export class PlanUi {
     return `transform: translate(${x / 10}%, ${((y / H) * 100).toFixed(4)}%) rotate(${r / 10}deg) scale(${sc / 1000});`;
   }
 
+  // Lage des Inhalts (seit 1.117.0, Wunsch des Nutzers 2026-12-02): `tf` gilt für das Bild samt Räumen und Sensoren, sie gehen immer mit dem
+  // Bild mit. Die Daten bleiben, wie sie sind (Koordinaten auf dem Bild); die Ebene trägt die Verschiebung, Drehung und den Massstab, Symbole
+  // und Texte bekommen die Gegendrehung und den Kehrwert (CSS-Variablen), damit sie aufrecht und gleich gross bleiben.
+  static layerStyle(tf, H) {
+    const t = PlanUi.tfStyle(tf, H);
+    if (!t) return "";
+    return `${t}--pl-ir:${-(tf.r || 0) / 10}deg;--pl-is:${(1000 / (tf.s || 1000)).toFixed(5)};`;
+  }
+
+  // Punkt des Plans (Daten) -> Punkt der Fläche und zurück, in Planeinheiten: Drehung und Massstab um die Mitte, dann die Verschiebung
+  static tfMap(tf, H) {
+    const n = (v, d) => (Number.isFinite(v) ? v : d);
+    const x = n(tf?.x, 0), y = n(tf?.y, 0), k = n(tf?.s, 1000) / 1000, a = (n(tf?.r, 0) / 10) * (Math.PI / 180);
+    const cx = 500, cy = H / 2, cos = Math.cos(a), sin = Math.sin(a);
+    return {
+      fwd: ([px, py]) => { const dx = (px - cx) * k, dy = (py - cy) * k; return [cx + dx * cos - dy * sin + x, cy + dx * sin + dy * cos + y]; },
+      inv: ([px, py]) => { const dx = px - cx - x, dy = py - cy - y; return [cx + (dx * cos + dy * sin) / k, cy + (-dx * sin + dy * cos) / k]; },
+    };
+  }
+
   // Fläche mit Bild (oder Raster), Räumen, Beschriftungen und Sensoren. o:
   //   edit: Bearbeiten (neutral, mit data-pe-*), model: Zustände (nur Ansicht), tool, drawing, grid, sel (Auswahl: { kind, e|id }),
   //   svgExtra / extra: Zeichnung der Bearbeitung (Entwurf, Griffe, Fadenkreuz), markCls(id) und roomCls(id): zusätzliche Klassen
@@ -496,7 +545,7 @@ export class PlanUi {
       ? floor.rooms.map((room) => {
         if (room.label === "off") return "";
         const [x, y, anchor] = labelSpot(room.pts, room.label);
-        return `<span class="ag-pl-rlab ${anchor === "mid" ? "" : `a-${anchor}`} ${["s", "l", "xl"].includes(room.size) ? `z-${room.size}` : ""}" style="${pct(x, y)}">${esc(room.name)}</span>`;
+        return `<span class="ag-pl-rlab ${anchor === "mid" ? "" : `a-${anchor}`} ${["s", "l", "xl"].includes(room.size || floor.size) ? `z-${room.size || floor.size}` : ""}" style="${pct(x, y)}">${esc(room.name)}</span>`;
       }).join("")
       : "";
     const marks = floor.marks.map((mk) => {
@@ -517,8 +566,8 @@ export class PlanUi {
     const load = floor.image && img === "loading" ? `<span class="ag-pl-load" aria-hidden="true">${ic("refresh", 22)}</span>` : "";
     const stageCls = `ag-pl-stage ${opts.dark ? "dk" : ""} ${noImg ? "noimg" : ""} ${o.edit ? `edit t-${o.tool || "select"} ${o.drawing ? "drawing" : ""}` : ""}`;
     return `<div class="${stageCls}" style="aspect-ratio: 1000 / ${H}; --plh: ${H};${o.view ? `/*v*/${PlanUi.viewStyle(o.view)}` : ""}" ${o.edit ? "data-pe-stage" : ""} role="group" aria-label="${esc(this._t("plStageLabel", { floor: floor.name }))}">
-      ${url ? `<img class="ag-pl-img" src="${esc(url)}" alt="" draggable="false" style="${PlanUi.tfStyle(floor.tf, H)}">` : ""}${load}
-      <svg viewBox="0 0 1000 ${H}" preserveAspectRatio="none" aria-hidden="true">${grid}${rooms}${o.svgExtra || ""}</svg>${labels}${marks}${o.extra || ""}</div>`;
+      ${load}<div class="ag-pl-layer ${PlanUi.tfStyle(floor.tf, H) ? "tf" : ""}" data-pl-layer style="${PlanUi.layerStyle(floor.tf, H)}">${url ? `<img class="ag-pl-img" src="${esc(url)}" alt="" draggable="false">` : ""}
+      <svg viewBox="0 0 1000 ${H}" preserveAspectRatio="none" aria-hidden="true">${grid}${rooms}${o.svgExtra || ""}</svg>${labels}${marks}${o.extra || ""}</div></div>`;
   }
 
   _legend() {
@@ -564,12 +613,14 @@ export class PlanUi {
         <b data-pv-part="zoomlabel">${Math.round(view.z * 100)} %</b><button class="ag-iconbtn" data-pv="zoom-in" title="${t("plZoomIn")}" aria-label="${t("plZoomIn")}">${ic("plus", 20)}</button>
         <button class="ag-iconbtn" data-pv="zoom-fit" title="${t("plZoomFit")}" aria-label="${t("plZoomFit")}">${ic("fit", 20)}</button></div>`
       : "";
-    const unlockedNote = this.unlocked ? `<div class="ag-pl-note" role="status">${ic("lockOpen", 18)}<span>${t("plLockHint")}</span></div>` : "";
+    const unlockedNote = this.unlocked
+      ? `<div class="ag-pl-note" role="status">${ic("lockOpen", 18)}<span>${t("plLockHint")}</span><button class="ag-btn primary" data-pv="view-keep" ${this.viewChanged() ? "" : "disabled"}>${ic("check", 18)}${t("plViewKeep")}</button></div>`
+      : "";
     const missing = floor.image && this.img(floor.image) === "error" ? `<div class="ag-pl-note warn">${ic("alert", 18)}<span>${t("plMissingImage")}</span></div>` : "";
     const empty = !floor.marks.length && !floor.rooms.length ? `<div class="ag-pl-note">${ic("info", 18)}<span><b>${t("plFloorEmpty")}</b> ${t("plFloorEmptyText")}</span></div>` : "";
     // data-pv="card": ein Klick auf eine leere Stelle der Karte hebt die Auswahl eines Raums auf (Wunsch des Nutzers 2026-12-01)
-    const main = `<div class="ag-card ag-pl-card" data-pv="card"><div class="ag-pl-head"><div class="ag-pl-floors"><span class="ag-oav on" aria-hidden="true">${ic("layers", 20)}</span>${strip}</div>${lock}${edit}</div>${unlockedNote}
-      <div class="ag-pl-viewbox" style="--plh: ${floor.h || 750}"><div class="ag-pl-view ${this.unlocked ? "free" : ""} ${view.z > 1 ? "zoomed" : ""}" data-pv-view style="aspect-ratio: 1000 / ${floor.h || 750}">${this.stageHtml(floor, { model, view })}</div>${this._tipHtml(floor, model)}${zoom}</div>${missing}${empty}${this._legend()}</div>`;
+    const main = `<div class="ag-card ag-pl-card" data-pv="card"><div class="ag-pl-head"><div class="ag-pl-floors"><span class="ag-oav on" aria-hidden="true">${ic("layers", 20)}</span>${strip}</div><span class="ag-wf-btns ag-pl-headbtns">${lock}${edit}</span></div>${unlockedNote}
+      <div class="ag-pl-viewbox" style="--plh: ${floor.h || 750}"><div class="ag-pl-view ${this.unlocked ? "free" : ""} ${PlanUi.viewIsDefault(view) ? "" : "zoomed"}" data-pv-view style="aspect-ratio: 1000 / ${floor.h || 750}">${this.stageHtml(floor, { model, view })}</div>${this._tipHtml(floor, model)}${zoom}</div>${missing}${empty}${this._legend()}</div>`;
     return `<div class="ag-pl-grid">${main}<div class="ag-pl-side">${this._roomCard(floor, model)}${this._activeCard(rows, model)}</div></div>`;
   }
 
@@ -636,15 +687,22 @@ export class PlanUi {
       this.tip = null;
       this.host._renderList();
     } else if (act === "lock") {
+      // Seit 1.117.0 (Wunsch des Nutzers 2026-12-02): das Schloss allein merkt nichts. Wer nur umherfährt und es wieder schliesst, bekommt die
+      // gemerkte Ansicht zurück; nur "Ansicht fixieren" speichert den Ausschnitt.
       this.unlocked = !this.unlocked;
       this.tip = null;
-      this._saveViews();
+      this.views = this._loadViews();
       this.host._renderList();
+    } else if (act === "view-keep") {
+      this._saveViews();
+      this.unlocked = false;
+      this.host._renderList();
+      this.host._toast(this._t("plViewKept"));
     } else if (act === "zoom-in" || act === "zoom-out" || act === "zoom-fit") {
       const floor = this.current();
       if (floor && this.unlocked) {
-        if (act === "zoom-fit") this._setView(floor, { z: 1, x: 0, y: 0 }, true);
-        else this._zoomView(floor, act === "zoom-in" ? 1.25 : 0.8, 0.5, 0.5, true);
+        if (act === "zoom-fit") this._setView(floor, { z: 1, x: 0, y: 0 });
+        else this._zoomView(floor, act === "zoom-in" ? 1.25 : 0.8, 0.5, 0.5);
       }
     } else if (act === "edit") {
       this.host.planEdit.open();

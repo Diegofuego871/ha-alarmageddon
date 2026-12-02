@@ -7,6 +7,22 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.117.0] - 2026-12-02
+
+### Added
+
+- **Font size of the room names per floor.** In the floor window: small, normal, large or very large, for every room of the floor. A room can override it: its own setting "Default" follows the floor, any other value is its own. Part of the backup; existing plans stay unchanged.
+- **Floor plan view: "Keep this view".** With the lock open a button "Keep this view" appears. Only this button saves the section on this device. If you just look around and close the lock again, the saved view comes back.
+- **Plan editor: "Keep this view".** Next to the zoom buttons. The section you set in the editor with zoom and moving becomes the view of this floor on this device; the editor starts with the saved section.
+- **Text fields in the plan windows have an X to clear them** (floor name, short name, room name).
+
+### Changed
+
+- **Aligning the plan image moves rooms and sensors along** (wish of a user: "exactly like the image"). Moving, zooming and rotating in the tab "Plan image" now applies to the whole content of the floor: image, rooms and sensors stay together. Sensor symbols and room names stay upright and keep their size. A sensor or a corner you drag still lands under the pointer, and the control pad moves in the direction you see. Note: if you aligned an image with 1.115.0 or 1.116.0 after placing rooms and sensors, they now move along with that alignment; check the floor once.
+- **The floor plan view zooms and moves like the editor** (wish of a user: "the way it works in the edit mode is perfect"). With the lock open you can also zoom out to 50 % and move the plan freely; a part always stays in the frame. The panel now holds the finger during the gesture, so it no longer breaks off when the overview redraws.
+- **Plan editor in the style of the other settings** (report of a user: "a different design language"). Sensors, rooms, plan image and control pad are chapters with the title and the bar in the accent colour; pencil, trash and lock are the round buttons with a border used everywhere.
+- **Room window on the phone:** fills the width, search, filters and list have space between them, the five positions and the five font sizes stand in one row each, the four buttons at the bottom in two equal columns. The floor windows fill the width as well.
+
 ## [1.116.0] - 2026-12-02
 
 ### Added
@@ -2882,6 +2898,7 @@ First pre-release: the alarm core with Apple HomeKit support. The graphical setu
 - **Restart:** state, delays and alarm continue after a restart or when the options change. An entry delay that ran out during the restart becomes an alarm. A sensor that comes back from "unavailable" as open does not trigger.
 - **Languages:** English and German.
 
+[1.117.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.117.0
 [1.116.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.116.0
 [1.115.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.115.0
 [1.114.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.114.0

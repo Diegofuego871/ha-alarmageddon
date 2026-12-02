@@ -2452,9 +2452,13 @@ svg .ag-dl-i { background: none; }
 .ag-pl-badge.alarm { background: var(--ag-error); }
 .ag-pl-stage { --ag-pl-paper: #fbfaf6; position: relative; width: 100%; border-radius: 14px; overflow: hidden; background: var(--ag-pl-paper); border: 1px solid var(--ag-divider); user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 :host([dark]) .ag-pl-stage.dk { --ag-pl-paper: #1f2125; }
-:host([dark]) .ag-pl-stage.dk > .ag-pl-img { filter: invert(.9) hue-rotate(180deg); }
-.ag-pl-stage > .ag-pl-img { position: absolute; inset: 0; width: 100%; height: 100%; display: block; object-fit: fill; pointer-events: none; -webkit-user-drag: none; }
-.ag-pl-stage > svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; overflow: visible; }
+:host([dark]) .ag-pl-stage.dk .ag-pl-img { filter: invert(.9) hue-rotate(180deg); }
+/* Ebene mit dem ganzen Inhalt (1.117.0): Bild, Räume und Sensoren gehen bei der Lage des Planbilds gemeinsam mit. Symbole, Texte und Griffe
+   drehen und skalieren um ihren Ankerpunkt zurück (Variablen der Ebene), damit sie aufrecht und gleich gross bleiben. */
+.ag-pl-layer { position: absolute; inset: 0; transform-origin: 50% 50%; }
+.ag-pl-layer.tf > :is(.ag-pl-mk, .ag-pl-rlab, .ag-pl-mlab, .ag-pl-h, .ag-pl-cc, .ag-pl-coord) { transform-origin: 0 0; rotate: var(--pl-ir, 0deg); scale: var(--pl-is, 1); }
+.ag-pl-layer > .ag-pl-img { position: absolute; inset: 0; width: 100%; height: 100%; display: block; object-fit: fill; pointer-events: none; -webkit-user-drag: none; }
+.ag-pl-layer > svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; overflow: visible; }
 .ag-pl-stage.edit { touch-action: none; cursor: crosshair; }
 .ag-pl-stage.edit.t-select { cursor: default; }
 .ag-pl-load { position: absolute; inset: 0; display: grid; place-items: center; color: var(--ag-text3); }
@@ -2477,6 +2481,26 @@ svg .ag-dl-i { background: none; }
 :host([narrow]) .ag-pl-rlab.z-s { font-size: 8.5px; }
 :host([narrow]) .ag-pl-rlab.z-l { font-size: 12.5px; }
 :host([narrow]) .ag-pl-rlab.z-xl { font-size: 15px; }
+/* Karten des Editors als Kapitel (1.117.0, Meldung des Nutzers 2026-12-02: "eine andere Designsprache als sonst die Einstellungen"): Titel mit
+   Strich wie überall; runde Knöpfe mit Rand (.ag-wf-btns) für Stift, Papierkorb, Schloss */
+.ag-pl-field { position: relative; display: block; min-width: 0; }
+.ag-pl-field > input.ag-input { width: 100%; box-sizing: border-box; padding-right: 42px; }
+.ag-pl-field > .ag-clear { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); }
+.ag-pl-field:has(> [data-pe="fl-short"]) { width: 170px; max-width: 100%; }
+.ag-pl-chap { margin: 0; min-width: 0; }
+.ag-pl-chap > .ag-chap-t > .ag-t2 { margin-left: auto; font-size: 13px; font-weight: 400; }
+.ag-iconbtn.ag-pl-round { flex: none; width: 40px; height: 40px; border: 1px solid color-mix(in srgb, var(--ag-text2) 40%, transparent); background: var(--ag-card); color: var(--ag-text); }
+.ag-iconbtn.ag-pl-round:hover { background: var(--ag-hover); }
+.ag-pl-ed .ag-wf-btns, .ag-pl-headbtns, #ag-plfloors .ag-wf-btns { gap: 8px; align-items: center; }
+.ag-pl-ed .ag-wf-btns .ag-iconbtn, .ag-pl-headbtns .ag-iconbtn, #ag-plfloors .ag-wf-btns .ag-iconbtn { width: 40px; height: 40px; }
+.ag-pl-headbtns .ag-btn { height: 40px; }
+:host([narrow]) .ag-pl-ed .ag-wf-btns, :host([narrow]) .ag-pl-headbtns, :host([narrow]) #ag-plfloors .ag-wf-btns { width: auto; margin-top: 0; gap: 8px; flex: none; }
+.ag-pl-note > .ag-btn { flex: none; margin-left: auto; }
+:host([narrow]) .ag-pl-note:has(> .ag-btn) { flex-wrap: wrap; }
+:host([narrow]) .ag-pl-note > .ag-btn { flex: 1 1 100%; justify-content: center; margin-left: 0; }
+.ag-seg.ag-pl-flsize { display: flex; width: 100%; }
+.ag-seg.ag-pl-flsize > button { flex: 1 1 0; justify-content: center; }
+:host([narrow]) .ag-seg.ag-pl-flsize { display: grid !important; grid-template-columns: repeat(4, minmax(0, 1fr)) !important; }
 .ag-pl-lblsize { margin-top: 10px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .ag-pl-lblsize > .ag-seg { flex: 1 1 220px; display: flex; }
 .ag-pl-lblsize > .ag-seg > button { flex: 1 1 0; justify-content: center; }
@@ -2571,6 +2595,9 @@ dialog.ag-dlg.ag-pl-dlg { width: min(1480px, calc(100vw - 32px)); }
 :host([narrow]) .ag-pl-vpwrap { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .ag-pl-roombtns { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .ag-pl-roombtns .ag-grow { flex: 1 1 auto; }
+.ag-pl-zoom .ag-pl-keep { height: 34px; padding: 0 12px; margin-left: 4px; font-size: 13px; gap: 6px; }
+:host([narrow]) .ag-pl-zoomrow .ag-pl-zoom { width: 100%; justify-content: flex-end; border-radius: 16px; }
+:host([narrow]) .ag-pl-zoomrow .ag-pl-zoom .ag-pl-keep { margin-left: 0; margin-right: auto; order: -1; height: 36px; }
 .ag-pl-zoomrow { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .ag-pl-zoomrow .ag-pl-zoom { position: static; padding: 2px; box-shadow: none; }
 .ag-pl-zoomrow .ag-pl-zoom .ag-iconbtn { width: 36px; height: 36px; }
@@ -2647,7 +2674,18 @@ dialog#ag-planedit[open] > .ag-pl-ed { flex: 1 1 auto; padding-bottom: 14px; }
 .ag-pl-floorrow .ag-iconbtn { width: 36px; height: 36px; }
 /* Fenster im Plan-Editor (1.114.0, Meldung des Nutzers 2026-12-01: "das Popup im Popup grösser und übersichtlicher"): so breit wie das Fenster "Plan bearbeiten",
    das Raum-Fenster mit fester Höhe (nur die Liste der Sensoren scrollt, Suche und Knöpfe springen nie). Auf dem Handy bleiben sie Vollbild. */
-dialog.ag-dlg#ag-plroom, dialog.ag-dlg#ag-plfloors, dialog.ag-dlg#ag-plfloor { width: min(1480px, calc(100vw - 32px)); }
+:host(:not([narrow])) dialog.ag-dlg#ag-plroom, :host(:not([narrow])) dialog.ag-dlg#ag-plfloors, :host(:not([narrow])) dialog.ag-dlg#ag-plfloor { width: min(1480px, calc(100vw - 32px)); }
+/* Handy (1.117.0, Meldung des Nutzers 2026-12-02: "die Pillen berühren das Textfenster"): die Fenster füllen die Breite, Suche, Pillen und Liste
+   haben Abstand, Lage und Schriftgrösse stehen je in einer Zeile, die vier Knöpfe unten in zwei gleichen Spalten */
+:host([narrow]) #ag-plroom .ag-pl-roomchips { margin-top: 10px; }
+:host([narrow]) #ag-plroom .ag-pl-sensorpick { margin-top: 10px; }
+:host([narrow]) .ag-seg.ag-pl-lblpos { display: grid !important; grid-template-columns: repeat(5, minmax(0, 1fr)) !important; }
+:host([narrow]) .ag-seg.ag-pl-lblpos > button, :host([narrow]) .ag-pl-lblsize > .ag-seg > button { font-size: 12.5px; padding: 0 2px; min-width: 0; }
+:host([narrow]) .ag-pl-lblsize > .ag-t2 { flex: 1 1 100%; }
+:host([narrow]) .ag-pl-lblsize > .ag-seg { flex: 1 1 100%; display: grid !important; grid-template-columns: repeat(5, minmax(0, 1fr)) !important; }
+:host([narrow]) .ag-dlg-btns.ag-pl-roombtns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+:host([narrow]) .ag-pl-roombtns .ag-grow { display: none; }
+:host([narrow]) .ag-pl-roombtns > .ag-btn { justify-content: center; min-width: 0; }
 :host(:not([narrow])) dialog#ag-plroom[open] { height: min(92vh, 900px); }
 :host(:not([narrow])) #ag-plroom > .ag-dlg-body { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 14px; }
 .ag-pl-roomtop > .ag-chap { margin-top: 0; }

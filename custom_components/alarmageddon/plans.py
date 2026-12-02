@@ -245,11 +245,12 @@ def _room(raw: Any, path: str, width: int, height: int, seen_rooms: set[str], na
     room = {"id": room_id, "name": name, "pts": [[x, y] for x, y in points], "sensors": sensors}
     if label != "center":
         room["label"] = label
-    # Schriftgrösse des Raumnamens (1.116.0): nur diese Werte (nie ein freier Wert vom Browser: er käme als CSS ins Panel); "m" wird nie gespeichert
-    size = raw.get("size", "m")
-    if not isinstance(size, str) or size not in ROOM_SIZES:
-        raise PlanError("invalid_room", f"{path}.size")
-    if size != "m":
+    # Schriftgrösse des Raumnamens: nur diese Werte (nie ein freier Wert vom Browser: er käme als CSS ins Panel). Seit 1.117.0 gilt ohne Angabe
+    # die Schriftgrösse des Stockwerks; ein eigener Wert des Raums überschreibt sie und wird gespeichert, auch "m"
+    size = raw.get("size")
+    if size is not None:
+        if not isinstance(size, str) or size not in ROOM_SIZES:
+            raise PlanError("invalid_room", f"{path}.size")
         room["size"] = size
     return room
 
@@ -314,6 +315,10 @@ def validate_floors(raw: Any, images: dict[str, dict[str, Any]]) -> list[dict[st
             if not _int(height) or not PLAN_MIN_HEIGHT <= height <= PLAN_MAX_HEIGHT:
                 raise PlanError("invalid_plan", f"{path}.h")
         tf = _image_tf(item.get("tf"), image is not None, f"{path}.tf")
+        # Schriftgrösse der Raumnamen dieses Stockwerks (1.117.0): Standard für alle Räume ohne eigenen Wert; "m" wird nie gespeichert
+        floor_size = item.get("size", "m")
+        if not isinstance(floor_size, str) or floor_size not in ROOM_SIZES:
+            raise PlanError("invalid_plan", f"{path}.size")
         marks_raw = item.get("marks", [])
         if not isinstance(marks_raw, list) or len(seen_marks) + len(marks_raw) > MAX_PLAN_MARKS:
             raise PlanError("limit_reached", f"{path}.marks")
@@ -335,6 +340,8 @@ def validate_floors(raw: Any, images: dict[str, dict[str, Any]]) -> list[dict[st
         floor = {"id": floor_id, "name": name, "short": short, "image": image, "h": height, "marks": marks, "rooms": rooms}
         if tf:
             floor["tf"] = tf
+        if floor_size != "m":
+            floor["size"] = floor_size
         floors.append(floor)
     return floors
 

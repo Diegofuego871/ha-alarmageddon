@@ -7,6 +7,22 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [1.117.0] - 2026-12-02
+
+### Hinzugefügt
+
+- **Schriftgrösse der Raumnamen je Stockwerk.** Im Stockwerk-Fenster: klein, normal, gross oder sehr gross, für jeden Raum des Stockwerks. Ein Raum kann sie überschreiben: seine Einstellung "Standard" folgt dem Stockwerk, jeder andere Wert ist sein eigener. Gehört ins Backup; ältere Pläne bleiben unverändert.
+- **Plan-Ansicht: "Ansicht fixieren".** Bei offenem Schloss erscheint der Knopf "Ansicht fixieren". Nur dieser Knopf merkt den Ausschnitt auf diesem Gerät. Wer nur umherfährt und das Schloss wieder schliesst, bekommt die gemerkte Ansicht zurück.
+- **Plan-Editor: "Ansicht fixieren".** Bei den Zoomknöpfen. Der Ausschnitt, den man im Editor mit Zoom und Verschieben eingestellt hat, wird zur Ansicht dieses Stockwerks auf diesem Gerät; der Editor beginnt mit dem gemerkten Ausschnitt.
+- **Textfelder in den Fenstern des Plans haben ein X zum Leeren** (Name und Kurzname des Stockwerks, Raumname).
+
+### Geändert
+
+- **Beim Ausrichten des Planbilds gehen Räume und Sensoren mit** (Wunsch eines Nutzers: "genau gleich wie das Bild"). Verschieben, Zoomen und Drehen im Reiter "Planbild" gelten jetzt für den ganzen Inhalt des Stockwerks: Bild, Räume und Sensoren bleiben zusammen. Die Symbole der Sensoren und die Raumnamen bleiben aufrecht und gleich gross. Ein gezogener Sensor oder eine gezogene Ecke landet weiter unter dem Zeiger, und das Steuerkreuz bewegt in die Richtung, die man sieht. Hinweis: wer mit 1.115.0 oder 1.116.0 ein Bild ausgerichtet hat, nachdem Räume und Sensoren gesetzt waren, sieht sie jetzt mit dieser Ausrichtung mitgehen; das Stockwerk einmal prüfen.
+- **Die Plan-Ansicht zoomt und verschiebt wie der Editor** (Wunsch eines Nutzers: "so wie es im Edit-Mode funktioniert, ist es perfekt"). Bei offenem Schloss lässt sich auch bis 50 % herauszoomen und der Plan frei verschieben; ein Teil bleibt immer im Rahmen. Das Panel hält den Finger während der Geste fest, sie reisst also nicht mehr ab, wenn die Übersicht neu zeichnet.
+- **Plan-Editor im Stil der übrigen Einstellungen** (Meldung eines Nutzers: "eine andere Designsprache"). Sensoren, Räume, Planbild und Steuerkreuz sind Kapitel mit Titel und Strich in der Akzentfarbe; Stift, Papierkorb und Schloss sind die runden Knöpfe mit Rand wie überall.
+- **Raum-Fenster am Handy:** füllt die Breite, Suche, Pillen und Liste haben Abstand, die fünf Lagen und die fünf Schriftgrössen stehen je in einer Zeile, die vier Knöpfe unten in zwei gleichen Spalten. Auch die Stockwerk-Fenster füllen die Breite.
+
 ## [1.116.0] - 2026-12-02
 
 ### Hinzugefügt
@@ -2882,6 +2898,7 @@ Erste Vorabversion: der Kern der Alarmanlage mit Unterstützung für Apple HomeK
 - **Neustart:** Zustand, Verzögerungen und Alarm laufen nach einem Neustart oder beim Ändern der Optionen weiter. Eine Eingangsverzögerung, die während des Neustarts abgelaufen ist, wird zum Alarm. Ein Sensor, der aus "nicht verfügbar" als offen zurückkommt, löst nicht aus.
 - **Sprachen:** Englisch und Deutsch.
 
+[1.117.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.117.0
 [1.116.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.116.0
 [1.115.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.115.0
 [1.114.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.114.0

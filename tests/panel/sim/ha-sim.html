@@ -1432,6 +1432,7 @@
         const R = { x: [-2000, 2000], y: [-2000, 2000], s: [200, 5000], r: [-1800, 1800] };
         if (!f.image || !f.tf || typeof f.tf !== "object" || Object.keys(f.tf).some((k) => !R[k] || !Number.isInteger(f.tf[k]) || f.tf[k] < R[k][0] || f.tf[k] > R[k][1])) throw err("invalid_plan");
       }
+      if (f.size !== undefined && !["s", "m", "l", "xl"].includes(f.size)) throw err("invalid_plan");
       const rn = new Set();
       for (const r of f.rooms) {
         if (!/^rm_[0-9a-f]{12}$/.test(r.id) || r.pts.length < 3 || r.pts.length > PLAN_LIMITS.points) throw err("invalid_room");
