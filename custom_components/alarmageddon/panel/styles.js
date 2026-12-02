@@ -2609,6 +2609,12 @@ dialog.ag-dlg#ag-plroom, dialog.ag-dlg#ag-plfloors, dialog.ag-dlg#ag-plfloor { w
 #ag-plroom .ag-pl-sensorpick .ag-pl-row .tx b { white-space: normal; }
 #ag-plroom .ag-pl-sensorpick .ag-pl-row .tx small { white-space: normal; }
 .ag-pl-lblrow { margin: 0; }
+.ag-pl-imgrow { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 10px; align-items: center; }
+.ag-pl-imglab { grid-column: 1 / -1; font-size: 13px; color: var(--ag-text2); }
+.ag-pl-imgrange { width: 100%; min-width: 0; min-height: 28px; accent-color: var(--ag-primary); touch-action: pan-y; }
+.ag-pl-imgnum { display: inline-flex; align-items: center; gap: 4px; }
+.ag-pl-imgnum input { width: 84px; height: 36px; box-sizing: border-box; padding: 0 8px; border-radius: 10px; border: 1px solid var(--ag-divider); background: var(--ag-card, transparent); color: var(--ag-text); font: inherit; text-align: right; }
+.ag-pl-imgnum small { width: 14px; color: var(--ag-text3); }
 .ag-pl-lblpos { margin-top: 10px; width: 100%; display: flex; }
 .ag-pl-lblpos > button { flex: 1 1 0; justify-content: center; }
 .ag-pl-sensorpick { display: flex; flex-direction: column; max-height: 280px; overflow: auto; border: 1px solid var(--ag-divider); border-radius: 12px; padding: 2px 10px; }

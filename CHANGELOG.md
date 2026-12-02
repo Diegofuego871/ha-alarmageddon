@@ -7,6 +7,16 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.115.0] - 2026-12-02
+
+### Added
+
+- **Align the plan image (editor only).** A new tab "Image" in the side panel of the plan editor (on the phone a card below the rooms) moves, zooms and rotates the image of the floor, all continuous: zoom 20 to 500 % in steps of 0.1 %, rotation -180° to 180° in steps of 0.1°, two shifts across and up and down, each as a slider and as a number field, plus "Turn 90° left/right" and "Reset". The change shows at once on the surface; one gesture is one step for "Undo". The view shows the result fixed, with no controls. Rooms and sensors stay where they are, only the image moves. The position is saved per floor (`tf`: `x`, `y` in plan units, `s` in per mille, `r` in tenths of a degree); the server checks keys, whole numbers and limits and refuses a position for a floor without an image. The default is never stored, so existing plans stay unchanged; the position is part of the backup.
+
+### Changed
+
+- **Plan editor: the mouse wheel no longer zooms.** Scrolling over the plan scrolled the page and zoomed the plan at the same time (report of a user). Zoom now needs Ctrl (or Cmd) with the wheel, a pinch on the trackpad, or the buttons "+" and "−"; a plain wheel scrolls the page as everywhere else.
+
 ## [1.114.0] - 2026-12-01
 
 ### Added
@@ -2851,6 +2861,7 @@ First pre-release: the alarm core with Apple HomeKit support. The graphical setu
 - **Restart:** state, delays and alarm continue after a restart or when the options change. An entry delay that ran out during the restart becomes an alarm. A sensor that comes back from "unavailable" as open does not trigger.
 - **Languages:** English and German.
 
+[1.115.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.115.0
 [1.114.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.114.0
 [1.113.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.113.1
 [1.113.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.113.0

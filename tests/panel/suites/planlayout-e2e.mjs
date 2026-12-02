@@ -58,9 +58,15 @@ for (const lang of ["de", "en"]) {
     await s.page.mouse.move(o.x + px, o.y + py);
     await s.page.mouse.wheel(0, -300);
     await s.page.waitForTimeout(300);
+    const plain = await rect("#ag-planedit .ag-pl-stage");
+    check(`${tag}: Mausrad ohne Taste: der Plan zoomt nie (die Seite scrollt wie überall)`, Math.abs(plain.w - before.w) < 1 && Math.abs(plain.x - before.x) < 1, `${plain.w} / ${before.w}`);
+    await s.page.keyboard.down("Control");
+    await s.page.mouse.wheel(0, -48);
+    await s.page.keyboard.up("Control");
+    await s.page.waitForTimeout(300);
     const after = await rect("#ag-planedit .ag-pl-stage");
-    check(`${tag}: Mausrad: der Plan wird grösser`, after.w > before.w * 1.3, `${after.w} / ${before.w}`);
-    check(`${tag}: Mausrad: der Punkt unter dem Zeiger bleibt, wo er ist (Zoom um den Zeiger)`, Math.abs(after.x + u * after.w - px) < 3 && Math.abs(after.y + v * after.h - py) < 3, `${after.x + u * after.w} vs ${px}`);
+    check(`${tag}: Strg + Mausrad: der Plan wird grösser`, after.w > before.w * 1.3, `${after.w} / ${before.w}`);
+    check(`${tag}: Strg + Mausrad: der Punkt unter dem Zeiger bleibt, wo er ist (Zoom um den Zeiger)`, Math.abs(after.x + u * after.w - px) < 3 && Math.abs(after.y + v * after.h - py) < 3, `${after.x + u * after.w} vs ${px}`);
     // Verschieben: Ziehen auf dem Hintergrund neben dem Plan
     const bg = await rect("#ag-planedit [data-pe-vp]");
     const pre = await rect("#ag-planedit .ag-pl-stage");
@@ -116,7 +122,7 @@ for (const lang of ["de", "en"]) {
     check(`${tag}: Trenner: nie schmaler als 300 px`, (await rect("#ag-planedit .ag-pl-side")).w >= 299);
 
     // ----- Seitenleiste: Reiter, Pillen, Suche -----
-    check(`${tag}: Seitenleiste: Reiter Sensoren und Räume, Sensoren zuerst`, await s.ev("const t=[...r.querySelectorAll('#ag-planedit [data-pe=side-tab]')]; return t.length === 2 && t[0].classList.contains('on') && !!r.querySelector('#ag-planedit [data-pe-tray]')"));
+    check(`${tag}: Seitenleiste: Reiter Sensoren, Räume und Bild (das Stockwerk hat ein Bild), Sensoren zuerst`, await s.ev("const t=[...r.querySelectorAll('#ag-planedit [data-pe=side-tab]')]; return t.length === 3 && t[0].classList.contains('on') && !!r.querySelector('#ag-planedit [data-pe-tray]')"));
     await s.tap('#ag-planedit [data-pe="tray-filter"][data-v="all"]');
     const rows0 = await s.ev("return r.querySelectorAll('#ag-planedit [data-pe-part=trayrows] .ag-pl-row').length");
     check(`${tag}: Seitenleiste: "Alle" zeigt alle zehn Sensoren`, rows0 === 10, String(rows0));

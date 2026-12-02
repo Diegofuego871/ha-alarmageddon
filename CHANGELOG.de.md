@@ -7,6 +7,16 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [1.115.0] - 2026-12-02
+
+### Hinzugefügt
+
+- **Planbild ausrichten (nur im Editor).** Ein neuer Reiter "Bild" in der Seitenleiste des Plan-Editors (auf dem Handy eine Karte unter den Räumen) verschiebt, zoomt und dreht das Bild des Stockwerks, alles stufenlos: Zoom 20 bis 500 % in Schritten von 0,1 %, Drehung -180° bis 180° in Schritten von 0,1°, zwei Verschiebungen seitlich und hoch/runter, je als Regler und als Zahlenfeld, dazu "90° nach links/rechts" und "Zurücksetzen". Die Änderung ist sofort auf der Fläche zu sehen; eine Geste ist ein Schritt für "Rückgängig". Die Ansicht zeigt das Ergebnis fest, ohne Bedienelemente. Räume und Sensoren bleiben, wo sie sind, nur das Bild bewegt sich. Die Lage wird je Stockwerk gespeichert (`tf`: `x`, `y` in Planeinheiten, `s` in Promille, `r` in Zehntelgrad); der Server prüft Schlüssel, ganze Zahlen und Grenzen und lehnt eine Lage bei einem Stockwerk ohne Bild ab. Der Standard wird nie gespeichert, ältere Pläne bleiben also unverändert; die Lage gehört ins Backup.
+
+### Geändert
+
+- **Plan-Editor: das Mausrad zoomt nicht mehr.** Beim Scrollen über dem Plan scrollte die Seite und der Plan zoomte zugleich (Meldung eines Nutzers). Zoom braucht jetzt Strg (oder Cmd) mit dem Mausrad, die Zwei-Finger-Geste am Trackpad oder die Knöpfe "+" und "−"; ein Mausrad ohne Taste scrollt die Seite wie überall.
+
 ## [1.114.0] - 2026-12-01
 
 ### Hinzugefügt
@@ -2851,6 +2861,7 @@ Erste Vorabversion: der Kern der Alarmanlage mit Unterstützung für Apple HomeK
 - **Neustart:** Zustand, Verzögerungen und Alarm laufen nach einem Neustart oder beim Ändern der Optionen weiter. Eine Eingangsverzögerung, die während des Neustarts abgelaufen ist, wird zum Alarm. Ein Sensor, der aus "nicht verfügbar" als offen zurückkommt, löst nicht aus.
 - **Sprachen:** Englisch und Deutsch.
 
+[1.115.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.115.0
 [1.114.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.114.0
 [1.113.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.113.1
 [1.113.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.113.0

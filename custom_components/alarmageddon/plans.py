@@ -247,6 +247,27 @@ def _room(raw: Any, path: str, width: int, height: int, seen_rooms: set[str], na
     return room
 
 
+# Lage des Planbilds (seit 1.115.0): Verschiebung in Planeinheiten, Massstab in Promille (1000 = Bild füllt den Plan), Drehung in Zehntelgrad.
+# Nur Abweichungen vom Standard werden gespeichert (ältere Pläne bleiben unverändert).
+IMAGE_TF_DEFAULT = {"x": 0, "y": 0, "s": 1000, "r": 0}
+IMAGE_TF_RANGES = {"x": (-2000, 2000), "y": (-2000, 2000), "s": (200, 5000), "r": (-1800, 1800)}
+
+
+def _image_tf(raw: Any, has_image: bool, path: str) -> dict[str, int] | None:
+    """Lage des Bildes prüfen; None = Standard (wird nicht gespeichert). Unbekannte Schlüssel und Werte ausserhalb der Grenzen werden abgelehnt."""
+    if raw is None:
+        return None
+    if not isinstance(raw, dict) or not has_image or set(raw) - set(IMAGE_TF_DEFAULT):
+        raise PlanError("invalid_plan", path)
+    tf = dict(IMAGE_TF_DEFAULT)
+    for key, value in raw.items():
+        low, high = IMAGE_TF_RANGES[key]
+        if not _int(value) or not low <= value <= high:
+            raise PlanError("invalid_plan", f"{path}.{key}")
+        tf[key] = value
+    return None if tf == IMAGE_TF_DEFAULT else tf
+
+
 def validate_floors(raw: Any, images: dict[str, dict[str, Any]]) -> list[dict[str, Any]]:
     """
     Stockwerke prüfen und in die gespeicherte Form bringen (Reihenfolge der Schlüssel fest, Höhe aus dem Bild). `images`: die bekannten Bilder mit
@@ -285,6 +306,7 @@ def validate_floors(raw: Any, images: dict[str, dict[str, Any]]) -> list[dict[st
             height = item.get("h", PLAN_DEFAULT_HEIGHT)
             if not _int(height) or not PLAN_MIN_HEIGHT <= height <= PLAN_MAX_HEIGHT:
                 raise PlanError("invalid_plan", f"{path}.h")
+        tf = _image_tf(item.get("tf"), image is not None, f"{path}.tf")
         marks_raw = item.get("marks", [])
         if not isinstance(marks_raw, list) or len(seen_marks) + len(marks_raw) > MAX_PLAN_MARKS:
             raise PlanError("limit_reached", f"{path}.marks")
@@ -303,7 +325,10 @@ def validate_floors(raw: Any, images: dict[str, dict[str, Any]]) -> list[dict[st
             raise PlanError("limit_reached", f"{path}.rooms")
         room_names: set[str] = set()
         rooms = [_room(room, f"{path}.rooms[{ri}]", PLAN_WIDTH, height, seen_rooms, room_names) for ri, room in enumerate(rooms_raw)]
-        floors.append({"id": floor_id, "name": name, "short": short, "image": image, "h": height, "marks": marks, "rooms": rooms})
+        floor = {"id": floor_id, "name": name, "short": short, "image": image, "h": height, "marks": marks, "rooms": rooms}
+        if tf:
+            floor["tf"] = tf
+        floors.append(floor)
     return floors
 
 

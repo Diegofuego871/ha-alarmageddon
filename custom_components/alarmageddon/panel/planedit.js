@@ -11,6 +11,11 @@ const { inPoly } = await import(`./plan.js${V}`);
 const W = 1000; // Breite jedes Plans in Einheiten (wie auf dem Server)
 const DEFAULT_H = 750;
 const STEPS = [1, 5, 20];
+// Lage des Planbilds (seit 1.115.0, Grenzen wie auf dem Server: plans.IMAGE_TF_RANGES); Regler enger als die Zahlenfelder
+const TF_DEFAULT = { x: 0, y: 0, s: 1000, r: 0 };
+const TF_RANGE = { x: [-2000, 2000], y: [-2000, 2000], s: [200, 5000], r: [-1800, 1800] };
+const TF_SLIDER = { x: [-1000, 1000], y: [-1000, 1000], s: [200, 3000], r: [-1800, 1800] };
+const TF_SCALE = { x: 1, y: 1, s: 10, r: 10 }; // Anzeige = gespeicherter Wert / Faktor (Prozent, Grad, Planeinheiten)
 const SNAP = 10; // Raster in Einheiten (1 % der Breite)
 const UNDO_MAX = 100;
 const TAP_PX = 6; // Bewegung auf dem Bildschirm, ab der ein Tippen ein Ziehen ist
@@ -448,15 +453,11 @@ export class PlanEditUi {
 
   onWheel(ev) {
     if (!this.active || !this.dlg?.open || !ev.target?.closest?.("[data-pe-vp]")) return;
+    // Zoom nur mit Strg (oder Cmd, oder Pinch am Trackpad, der als Strg ankommt): ein Mausrad ohne Taste scrollt wie überall die Seite
+    // (Meldung des Nutzers 2026-12-02: beim Runterscrollen zoomte der Plan ungewollt)
+    if (!ev.ctrlKey && !ev.metaKey) return;
     ev.preventDefault();
-    // Mausrad und Zwei-Finger-Geste am Trackpad (Strg): Zoom um den Zeiger; ohne Strg verschiebt das Trackpad die Fläche
-    if (ev.ctrlKey || ev.deltaMode === 1 || Math.abs(ev.deltaY) >= 40) {
-      this._zoomAt(Math.exp(-ev.deltaY * (ev.ctrlKey ? 0.01 : 0.0016)), ev.clientX, ev.clientY);
-    } else {
-      this.view.x -= ev.deltaX;
-      this.view.y -= ev.deltaY;
-      this._applyView();
-    }
+    this._zoomAt(Math.exp(-ev.deltaY * (ev.deltaMode === 1 ? 0.05 : 0.01)), ev.clientX, ev.clientY);
   }
 
   // ----- Koordinaten -----
@@ -1161,7 +1162,10 @@ export class PlanEditUi {
     this.host._setHtml(dlg, this._html());
     try {
       const fresh = dlg.querySelector(".ag-pl-img");
-      if (oldImg && fresh && oldImg !== fresh && oldImg.getAttribute("src") === fresh.getAttribute("src")) fresh.replaceWith(oldImg);
+      if (oldImg && fresh && oldImg !== fresh && oldImg.getAttribute("src") === fresh.getAttribute("src")) {
+        oldImg.style.cssText = fresh.style.cssText; // die Lage des Bildes kann sich geändert haben (Rückgängig, Zurücksetzen)
+        fresh.replaceWith(oldImg);
+      }
     } catch { /* nur Zugabe: bleibt das neue Bild, ist nur der Aufbau langsamer */ }
     this.host._placePills?.(true);
     this._applyView();
@@ -1383,14 +1387,60 @@ export class PlanEditUi {
     }
     if (this.host.hasAttribute("narrow")) {
       parts.push(this._trayCard(f), this._roomsCard(f));
+      if (f.image) parts.push(this._imageCard(f));
     } else {
       // Am Computer (1.114.0): Reiter Sensoren / Räume statt zwei Karten untereinander
-      const tab = this.sideTab === "rooms" ? "rooms" : "sensors";
-      const tabs = [["sensors", t("plTray")], ["rooms", `${t("plRooms")} ${f.rooms.length}`]];
+      const tab = this.sideTab === "rooms" ? "rooms" : this.sideTab === "image" && f.image ? "image" : "sensors";
+      const tabs = [["sensors", t("plTray")], ["rooms", `${t("plRooms")} ${f.rooms.length}`], ...(f.image ? [["image", t("plImgTab")]] : [])];
       parts.push(`<div class="ag-seg small ag-pl-sidetabs" role="tablist" data-seg="plside">${tabs.map(([k, label]) => `<button role="tab" data-pe="side-tab" data-tab="${k}" class="${tab === k ? "on" : ""}" aria-selected="${tab === k}"><span>${label}</span></button>`).join("")}</div>`);
-      parts.push(tab === "rooms" ? this._roomsCard(f) : this._trayCard(f));
+      parts.push(tab === "rooms" ? this._roomsCard(f) : tab === "image" ? this._imageCard(f) : this._trayCard(f));
     }
     return parts.join("");
+  }
+
+  // Lage des Bildes: nur im Bearbeitungsmodus; die Ansicht zeigt das Ergebnis fest (Sensoren und Räume bleiben, wo sie sind)
+  _imageCard(f) {
+    const t = (k, v) => esc(this._t(k, v));
+    const tf = { ...TF_DEFAULT, ...(f.tf || {}) };
+    const rows = [["s", "plImgZoom", "%"], ["r", "plImgRotate", "°"], ["x", "plImgX", ""], ["y", "plImgY", ""]].map(([k, label, unit]) => {
+      const sc = TF_SCALE[k];
+      const val = tf[k] / sc;
+      const [lo, hi] = TF_SLIDER[k];
+      const [nlo, nhi] = TF_RANGE[k];
+      return `<div class="ag-pl-imgrow"><label class="ag-pl-imglab" for="ag-pl-tf-${k}">${t(label)}</label>
+        <input type="range" class="ag-pl-imgrange" data-pe="tf" data-k="${k}" min="${lo / sc}" max="${hi / sc}" step="${1 / sc}" value="${val}" aria-label="${t(label)}">
+        <span class="ag-pl-imgnum"><input id="ag-pl-tf-${k}" type="number" inputmode="decimal" data-pe="tf" data-k="${k}" min="${nlo / sc}" max="${nhi / sc}" step="${1 / sc}" value="${val}" aria-label="${t(label)}">${unit ? `<small>${unit}</small>` : ""}</span></div>`;
+    }).join("");
+    const moved = JSON.stringify({ ...TF_DEFAULT, ...(f.tf || {}) }) !== JSON.stringify(TF_DEFAULT);
+    return `<div class="ag-card ag-pl-box" data-pe-part="image"><div class="ag-pl-boxhead"><span class="ag-oav on" aria-hidden="true">${ic("fit", 20)}</span><div style="min-width:0"><b>${t("plImgTab")}</b><div class="ag-t2 ag-small">${t("plImgHint")}</div></div></div>
+      ${rows}
+      <div class="ag-pl-btns"><button class="ag-btn" data-pe="tf-turn" data-v="-900">${ic("undo", 18)}${t("plImgTurnL")}</button><button class="ag-btn" data-pe="tf-turn" data-v="900">${t("plImgTurnR")}</button>
+        <button class="ag-btn" data-pe="tf-reset" ${moved ? "" : "disabled"}>${ic("reset", 18)}${t("plImgReset")}</button></div></div>`;
+  }
+
+  // Ein Regler oder ein Zahlenfeld wurde bewegt: sofort am Entwurf und an der Fläche zeigen; ein Schritt für "Rückgängig" erst beim Loslassen (onChange)
+  _tfInput(el) {
+    const f = this.floor();
+    const k = el.dataset.k;
+    if (!f?.image || !(k in TF_DEFAULT)) return;
+    const raw = Number(el.value);
+    if (el.value === "" || !Number.isFinite(raw)) return;
+    const [lo, hi] = TF_RANGE[k];
+    const v = clamp(Math.round(raw * TF_SCALE[k]), lo, hi);
+    if (this._tfBefore == null) this._tfBefore = snapOf(this.draft.floors);
+    this._tfSet(f, k, v);
+    for (const other of this.dlg?.querySelectorAll(`[data-pe=tf][data-k="${k}"]`) || []) {
+      if (other !== el && other.type === "range") other.value = String(v / TF_SCALE[k]);
+      else if (other !== el) other.value = String(v / TF_SCALE[k]);
+    }
+    const img = this.dlg?.querySelector(".ag-pl-img");
+    if (img) img.style.cssText = this.host.plan.constructor.tfStyle(f.tf, f.h);
+  }
+
+  _tfSet(f, k, v) {
+    const tf = { ...TF_DEFAULT, ...(f.tf || {}), [k]: v };
+    if (JSON.stringify(tf) === JSON.stringify(TF_DEFAULT)) delete f.tf;
+    else f.tf = tf;
   }
 
   // Steuerkreuz: vier Pfeile, die Mitte setzt den Punkt (beim Zeichnen) oder beendet die Auswahl; darüber der Schritt und das Raster
@@ -1729,8 +1779,24 @@ export class PlanEditUi {
         this._showStage();
         return true;
       }
+      case "tf-turn": {
+        if (!f?.image) return true;
+        this._edit(() => {
+          let r = (f.tf?.r ?? 0) + Number(el.dataset.v);
+          if (r > 1800) r -= 3600;
+          if (r < -1800) r += 3600;
+          this._tfSet(f, "r", r);
+        });
+        this.render();
+        return true;
+      }
+      case "tf-reset":
+        if (!f?.image) return true;
+        this._edit(() => { delete f.tf; });
+        this.render();
+        return true;
       case "side-tab":
-        this.sideTab = el.dataset.tab === "rooms" ? "rooms" : "sensors";
+        this.sideTab = ["rooms", "image"].includes(el.dataset.tab) ? el.dataset.tab : "sensors";
         this.render();
         return true;
       case "tray-kind":
@@ -1761,6 +1827,10 @@ export class PlanEditUi {
 
   onInput(el) {
     const act = el.dataset.pe;
+    if (act === "tf") {
+      this._tfInput(el);
+      return true;
+    }
     if (act === "tray-search") {
       this.q = el.value;
       const clear = this.host._root.querySelector("#ag-planedit [data-pe=tray-search-clear]");
@@ -1797,6 +1867,12 @@ export class PlanEditUi {
   }
 
   onChange(el) {
+    if (el.dataset.pe === "tf") {
+      if (this._tfBefore != null) this._pushUndo(this._tfBefore);
+      this._tfBefore = null;
+      this.render(); // Zahlenfeld auf den gültigen Wert, Knopf "Zurücksetzen" und Zähler der Änderungen
+      return true;
+    }
     if (el.dataset.pe === "fl-file") {
       const file = el.files?.[0];
       el.value = "";

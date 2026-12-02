@@ -196,6 +196,40 @@ def test_the_room_name_position_is_kept_and_the_default_is_never_stored(label: s
     assert "label" not in pl.validate_floors([floor(rooms=[room()])], {})[0]["rooms"][0]
 
 
+IMG = {"plan_000000000001": {"w": 2000, "h": 1000}}
+
+
+def test_the_image_position_is_kept_and_the_default_is_never_stored() -> None:
+    """Lage des Planbilds (1.115.0): verschoben, gezoomt und gedreht bleibt stehen; der Standard fehlt in der gespeicherten Form (ältere Pläne bleiben gleich)."""
+    tf = {"x": -120, "y": 35, "s": 1250, "r": -47}
+    got = pl.validate_floors([floor(image="plan_000000000001", tf=tf)], IMG)
+    assert got[0]["tf"] == tf
+    assert pl.validate_floors(got, IMG) == got, "die gespeicherte Form ist stabil"
+    partial = pl.validate_floors([floor(image="plan_000000000001", tf={"r": 900})], IMG)
+    assert partial[0]["tf"] == {"x": 0, "y": 0, "s": 1000, "r": 900}
+    for default in ({}, {"x": 0, "y": 0, "s": 1000, "r": 0}, None):
+        assert "tf" not in pl.validate_floors([floor(image="plan_000000000001", tf=default)], IMG)[0]
+    assert "tf" not in pl.validate_floors([floor(image="plan_000000000001")], IMG)[0]
+
+
+@pytest.mark.parametrize(
+    "tf",
+    [{"x": 2001}, {"x": -2001}, {"y": 2001}, {"s": 199}, {"s": 5001}, {"r": 1801}, {"r": -1801}, {"x": 1.5}, {"s": "1000"}, {"r": True}, {"x": None},
+     {"z": 1}, [], "x", 5],
+)
+def test_an_invalid_image_position_is_refused(tf) -> None:
+    """Grenzen und Form prüft der Server allein: nie ein Wert vom Browser, der das Bild aus der Fläche oder ins Nichts schiebt."""
+    with pytest.raises(pl.PlanError) as err:
+        pl.validate_floors([floor(image="plan_000000000001", tf=tf)], IMG)
+    assert err.value.code == "invalid_plan" and "tf" in err.value.path
+
+
+def test_an_image_position_without_an_image_is_refused() -> None:
+    with pytest.raises(pl.PlanError) as err:
+        pl.validate_floors([floor(tf={"x": 5})], {})
+    assert err.value.code == "invalid_plan"
+
+
 @pytest.mark.parametrize("label", ["", "middle", "TOP", 1, None, True, ["top"], "<b>x</b>", "center "])
 def test_an_unknown_room_name_position_is_refused(label) -> None:
     """Nur die sechs Werte: nie ein freier Text vom Browser im Plan."""
@@ -602,6 +636,22 @@ async def test_a_backup_carries_the_position_of_the_room_name(hass: HomeAssistan
     assert registry.floors[0]["rooms"][0]["label"] == "bottom"
 
 
+async def test_a_backup_carries_the_image_position(hass: HomeAssistant, hass_client, hass_ws_client) -> None:
+    """Lage des Planbilds (1.115.0): gehört zum Plan, also ins Backup und von dort zurück."""
+    await setup_alarm(hass)
+    client, ws, image = await _with_plan(hass, hass_client, hass_ws_client)
+    registry = hass.data[DATA_PLANS]
+    floors = [dict(f) for f in registry.floors]
+    floors[0] = {**floors[0], "tf": {"x": 40, "y": -10, "s": 1100, "r": 25}}
+    assert (await _save(ws, floors, registry.rev))["success"]
+    data = json.loads(json.dumps(await backup.async_export(hass, "1.115.0")))
+    assert data["settings"]["plans"]["floors"][0]["tf"] == {"x": 40, "y": -10, "s": 1100, "r": 25}
+    checked = backup.validate(data, hass)
+    assert (await _save(ws, [floor("fl_000000000009", name="Anderes")], registry.rev))["success"]
+    await backup.async_restore(hass, checked)
+    assert registry.floors[0]["tf"] == {"x": 40, "y": -10, "s": 1100, "r": 25}
+
+
 async def test_a_backup_without_a_plan_has_no_key_and_leaves_a_plan_as_it_is(hass: HomeAssistant, hass_ws_client) -> None:
     await setup_alarm(hass)
     data = await backup.async_export(hass, "1.112.0")
@@ -637,8 +687,9 @@ async def test_restoring_without_the_settings_switch_leaves_the_plan_alone(hass:
         lambda p: p.update(images="x"),
         lambda p: p["floors"][1].update(id=p["floors"][0]["id"]),
         lambda p: p["floors"][0]["rooms"][0].update(label="middle"),  # Lage des Raumnamens (1.114.0)
+        lambda p: p["floors"][0].update(tf={"s": 9999}),  # Lage des Planbilds (1.115.0)
     ],
-    ids=["Base64", "SVG", "zu klein", "Pfad", "doppelt", "Bild fehlt", "Name", "Form", "Kennung doppelt", "Lage des Raumnamens"],
+    ids=["Base64", "SVG", "zu klein", "Pfad", "doppelt", "Bild fehlt", "Name", "Form", "Kennung doppelt", "Lage des Raumnamens", "Lage des Planbilds"],
 )
 async def test_a_damaged_plan_in_a_backup_refuses_the_whole_backup(hass: HomeAssistant, hass_client, hass_ws_client, damage) -> None:
     await setup_alarm(hass)

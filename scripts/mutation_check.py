@@ -1685,6 +1685,15 @@ MUTATIONS = [
     ("Plan: die Standard-Lage \"center\" wird gespeichert (ältere Pläne änderten sich)", "plans.py",
      '    if label != "center":\n        room["label"] = label\n', '    room["label"] = label\n',
      "tests/test_plans.py -k room_name_position_is_kept"),
+    ("Plan: die Grenzen der Lage des Planbilds werden nicht geprüft (Bild aus der Fläche geschoben)", "plans.py",
+     '        if not _int(value) or not low <= value <= high:\n            raise PlanError("invalid_plan", f"{path}.{key}")\n', "",
+     "tests/test_plans.py -k invalid_image_position"),
+    ("Plan: die Standard-Lage des Planbilds wird gespeichert (ältere Pläne änderten sich)", "plans.py",
+     '    return None if tf == IMAGE_TF_DEFAULT else tf\n', '    return tf\n',
+     "tests/test_plans.py -k image_position_is_kept"),
+    ("Plan: eine Lage ohne Bild wird angenommen", "plans.py",
+     'or not has_image or set(raw)', 'or set(raw)',
+     "tests/test_plans.py -k image_position_without_an_image"),
 ]
 
 

@@ -282,6 +282,15 @@ export class PlanUi {
     return gone ? "offline" : icon;
   }
 
+  // Lage des Bildes (seit 1.115.0): Verschiebung in Planeinheiten, Massstab in Promille, Drehung in Zehntelgrad um die Bildmitte; leer = Standard
+  static tfStyle(tf, H) {
+    if (!tf) return "";
+    const n = (v, d) => (Number.isFinite(v) ? v : d);
+    const x = n(tf.x, 0), y = n(tf.y, 0), sc = n(tf.s, 1000), r = n(tf.r, 0);
+    if (!x && !y && sc === 1000 && !r) return "";
+    return `transform: translate(${x / 10}%, ${((y / H) * 100).toFixed(4)}%) rotate(${r / 10}deg) scale(${sc / 1000});`;
+  }
+
   // Fläche mit Bild (oder Raster), Räumen, Beschriftungen und Sensoren. o:
   //   edit: Bearbeiten (neutral, mit data-pe-*), model: Zustände (nur Ansicht), tool, drawing, grid, sel (Auswahl: { kind, e|id }),
   //   svgExtra / extra: Zeichnung der Bearbeitung (Entwurf, Griffe, Fadenkreuz), markCls(id) und roomCls(id): zusätzliche Klassen
@@ -339,7 +348,7 @@ export class PlanUi {
     const load = floor.image && img === "loading" ? `<span class="ag-pl-load" aria-hidden="true">${ic("refresh", 22)}</span>` : "";
     const stageCls = `ag-pl-stage ${opts.dark ? "dk" : ""} ${noImg ? "noimg" : ""} ${o.edit ? `edit t-${o.tool || "select"} ${o.drawing ? "drawing" : ""}` : ""}`;
     return `<div class="${stageCls}" style="aspect-ratio: 1000 / ${H}; --plh: ${H}" ${o.edit ? "data-pe-stage" : ""} role="group" aria-label="${esc(this._t("plStageLabel", { floor: floor.name }))}">
-      ${url ? `<img class="ag-pl-img" src="${esc(url)}" alt="" draggable="false">` : ""}${load}
+      ${url ? `<img class="ag-pl-img" src="${esc(url)}" alt="" draggable="false" style="${PlanUi.tfStyle(floor.tf, H)}">` : ""}${load}
       <svg viewBox="0 0 1000 ${H}" preserveAspectRatio="none" aria-hidden="true">${grid}${rooms}${o.svgExtra || ""}</svg>${labels}${marks}${o.extra || ""}</div>`;
   }
 
