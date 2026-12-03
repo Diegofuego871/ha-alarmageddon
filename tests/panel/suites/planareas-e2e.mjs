@@ -131,7 +131,14 @@ for (const mobile of [false, true]) {
     await s.tap('#ag-planedit [data-pe="mark-edit"][data-id="binary_sensor.fenster_kueche"]');
     await s.waitFor("return r.getElementById('ag-plmark').open");
     check(`${tag}: Sensor-Fenster: \"Name auf dem Plan anzeigen\" mit Symbol je Reiter (1.121.0)`, await s.ev("const b=[...r.querySelectorAll('#ag-plmark [data-pe=mk-label]')]; return b.length >= 3 && b.every((x) => !!x.querySelector('svg') && x.scrollWidth <= x.clientWidth + 1)"));
-    check(`${tag}: Fenster des Sensors: Titel mit seinem Namen, Feld "Anzeigename" leer mit dem Namen als Platzhalter, Wahl "wie in Ansicht"`, await s.ev("const d=r.getElementById('ag-plmark'); const i=d.querySelector('[data-pe=mk-name]'); return /Küche|kitchen/i.test(d.querySelector('.ag-ttl').textContent) && i.value === '' && /Küche|kitchen/i.test(i.placeholder) && d.querySelector('[data-pe=mk-label].on').dataset.v === '' && d.querySelectorAll('[data-pe=mk-label]').length === 3"));
+    check(`${tag}: Fenster des Sensors: Titel mit seinem Namen, Feld "Anzeigename" mit dem Namen des Sensors vorausgefüllt (1.122.0), Wahl "wie in Ansicht"`, await s.ev("const d=r.getElementById('ag-plmark'); const i=d.querySelector('[data-pe=mk-name]'); return /Küche|kitchen/i.test(d.querySelector('.ag-ttl').textContent) && i.value === r.host._name('binary_sensor.fenster_kueche') && d.querySelector('[data-pe=mk-label].on').dataset.v === '' && d.querySelectorAll('[data-pe=mk-label]').length === 3"));
+    // Unverändert übernommen: kein eigener Anzeigename im Entwurf, nichts gilt als geändert
+    check(`${tag}: der vorausgefüllte Name allein gilt nicht als Änderung`, await s.ev("return r.host.planEdit.markDirty() === false"));
+    await s.tap('#ag-plmark [data-pe="mark-ok"]');
+    await s.waitFor("return !r.getElementById('ag-plmark').open");
+    check(`${tag}: unverändert übernommen: kein Anzeigename gespeichert (der Plan folgt weiter dem Sensor)`, await s.ev("const m=r.host.planEdit.floor().marks.find((x) => x.e === 'binary_sensor.fenster_kueche'); return !('name' in m) && !('label' in m)"));
+    await s.tap('#ag-planedit [data-pe="mark-edit"][data-id="binary_sensor.fenster_kueche"]');
+    await s.waitFor("return r.getElementById('ag-plmark').open");
     await s.ev("const i=r.querySelector('#ag-plmark [data-pe=mk-name]'); i.value='Kü-Fe'; i.dispatchEvent(new Event('input',{bubbles:true})); return 1");
     await s.tap('#ag-plmark [data-pe="mk-label"][data-v="on"]');
     check(`${tag}: die Wahl "Immer" behält den getippten Anzeigenamen`, await s.ev("return r.querySelector('#ag-plmark [data-pe=mk-name]').value === 'Kü-Fe' && r.querySelector('#ag-plmark [data-pe=mk-label].on').dataset.v === 'on'"));

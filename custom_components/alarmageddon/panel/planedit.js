@@ -1218,11 +1218,18 @@ export class PlanEditUi {
   openMarkForm(e) {
     const m = this._markOf(e);
     if (!m) return;
-    this.markForm = { e, name: m.name || "", label: MARK_LABELS.includes(m.label) ? m.label : "", error: "", snap: "" };
+    // Ohne eigenen Anzeigenamen steht der Name des Sensors schon im Feld (1.122.0, Wunsch des Nutzers 2026-12-03: so lässt er sich einfach
+    // anpassen statt neu tippen). Bleibt er unverändert, wird kein Anzeigename gespeichert (markOk): der Plan folgt weiter dem Sensor.
+    this.markForm = { e, name: m.name || this._markDefault(e), label: MARK_LABELS.includes(m.label) ? m.label : "", error: "", snap: "" };
     this.markForm.snap = this._markSnap();
     this.renderMark();
     this.host._root.getElementById("ag-plmark").showModal();
     this._focus("#ag-plmark [data-pe=mk-name]", true);
+  }
+
+  // Der Name des Sensors, wie er ins Feld passt (höchstens so lang wie ein Anzeigename sein darf)
+  _markDefault(e) {
+    return String(this._name(e) || "").replace(/\s+/g, " ").trim().slice(0, this.limits.name || 40).trim();
   }
 
   _markSnap() {
@@ -1257,7 +1264,8 @@ export class PlanEditUi {
     if (!f || !m) return;
     const input = this.host._root.querySelector("#ag-plmark [data-pe=mk-name]");
     if (input) f.name = input.value;
-    const name = f.name.replace(/\s+/g, " ").trim();
+    let name = f.name.replace(/\s+/g, " ").trim();
+    if (name === this._markDefault(f.e)) name = ""; // unverändert vorausgefüllt: kein eigener Anzeigename
     if (name.length > (this.limits.name || 40)) {
       f.error = "plNameEmpty";
       this.renderMark();
