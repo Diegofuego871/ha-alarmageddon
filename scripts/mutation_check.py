@@ -1614,7 +1614,7 @@ MUTATIONS = [
     ("Plan: Speichern mit alter Revision überschreibt den Stand eines anderen Geräts", "plans.py",
      '            if base_rev != self.rev:\n                raise PlanError("rev_conflict")', '            if False:\n                raise PlanError("rev_conflict")', "tests/test_plans.py -k old_revision"),
     ("Plan: Speichern prüft den Entwurf nicht ganz (Teil-Erfolg)", "plans.py",
-     "            floors = validate_floors(floors_raw, self.images)\n            if floors == self.floors:", "            floors = floors_raw\n            if floors == self.floors:", "tests/test_plans.py -k invalid_plan_is_refused"),
+     "            floors = sync_areas(validate_floors(floors_raw, self.images), self.area_names())\n            if floors == self.floors:", "            floors = floors_raw\n            if floors == self.floors:", "tests/test_plans.py -k invalid_plan_is_refused"),
     ("Plan: ein ersetztes Bild bleibt liegen", "plans.py",
      "            self.rev += 1\n            await self._gc_unused(set(), before - self.referenced())\n            await self._save()\n            return self.payload()",
      "            self.rev += 1\n            await self._gc_unused(set(), set())\n            await self._save()\n            return self.payload()", "tests/test_plans.py -k no_floor_names_any_more"),
