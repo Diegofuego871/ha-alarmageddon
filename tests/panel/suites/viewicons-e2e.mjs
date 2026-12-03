@@ -12,10 +12,13 @@ for (const lang of ["de", "en"]) {
     await s.tap('[data-list="view"]');
     await s.waitFor("return r.getElementById('ag-view').open");
     const segs = await s.ev("return [...r.querySelectorAll('#ag-view [data-seg^=\"view-\"]')].map((g) => ({ name: g.dataset.seg, buttons: [...g.querySelectorAll('button')].map((b) => ({ icon: !!b.querySelector(':scope > svg:first-child'), label: b.querySelector('span')?.textContent.trim() || '', d: b.querySelector('path')?.getAttribute('d') || '', size: Math.round(b.querySelector('svg')?.getBoundingClientRect().width || 0) })) }))");
-    check(`${tag}: vier Auswahlleisten (Darstellung, Gruppieren, Richtung)`, segs.map((x) => x.name).join() === "view-layout,view-group,view-dir", JSON.stringify(segs.map((x) => x.name)));
+    check(`${tag}: vier Auswahlleisten (Darstellung, Gruppieren, Richtung, Standardansicht)`, segs.map((x) => x.name).join() === "view-layout,view-group,view-dir,view-home", JSON.stringify(segs.map((x) => x.name)));
     check(`${tag}: jeder Knopf hat ein Symbol vor dem Text und einen Text`, segs.every((g) => g.buttons.every((b) => b.icon && b.label && b.size === 20)), JSON.stringify(segs));
-    const all = segs.flatMap((g) => g.buttons.map((b) => b.d));
+    // Die Standardansicht (1.131.0) nennt Ziele, die es oben schon gibt, und darf deren Symbole tragen: verschieden sind die Symbole der drei
+    // Leisten darüber und die Symbole innerhalb jeder Leiste.
+    const all = segs.filter((g) => g.name !== "view-home").flatMap((g) => g.buttons.map((b) => b.d));
     check(`${tag}: alle Symbole sind verschieden`, new Set(all).size === all.length, String(all.length));
+    check(`${tag}: je Leiste verschiedene Symbole`, segs.every((g) => new Set(g.buttons.map((b) => b.d)).size === g.buttons.length), JSON.stringify(segs.map((g) => g.name)));
     if (toolbar) check(`${tag}: Liste und Karten wie in der Werkzeugleiste`, segs[0].buttons.map((b) => b.d).join("|") === toolbar.join("|"), JSON.stringify(toolbar));
     const wide = await s.ev("const d=r.getElementById('ag-view'); return d.scrollWidth <= d.clientWidth + 1 && [...d.querySelectorAll('.ag-seg button')].every((b) => b.scrollWidth <= b.clientWidth + 1)");
     check(`${tag}: nichts läuft über`, wide);
