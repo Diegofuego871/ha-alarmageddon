@@ -717,7 +717,7 @@ Gelten, sobald der jeweilige Teil existiert:
 - README und CHANGELOG EN/DE gleich aufgebaut (Test)
 - `python -m pytest` in beiden Testumgebungen: Python 3.13 mit `pip install -r requirements_test.txt` (Home Assistant 2026.2.3) und Python 3.14 mit
   `pip install -r requirements_test_current.txt` (Home Assistant 2026.10.4)
-- `python scripts/mutation_check.py` (Mutationsprobe der Sicherheitstests, siehe "Sicherheitstests")
+- `python scripts/mutation_check.py` (Mutationsprobe der Sicherheitstests, siehe "Sicherheitstests"); keine Argumente, jeder Aufruf startet die Probe. In der CI laufen Mutationsprobe und Panel-Suiten seit 2026-12-03 in je vier parallelen Teilen (`MUTATION_SHARD`, `PANEL_SHARD`, `.github/workflows/tests.yml`)
 - Panel-Tests mit HA-Nachbau und Playwright, je Sprache, Desktop und Handy
   (390 × 844), echte Klicks/Taps.
 

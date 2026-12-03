@@ -5,7 +5,8 @@ Wozu: Ein Test, der auch ohne die Schutzmassnahme besteht, schützt nichts. Abde
 läuft, aber niemand prüft ihre Wirkung). Jede Zeile der Liste unten steht für eine Zusage der Alarmanlage; "ÜBERSEHEN"
 heisst: diese Zusage ist nicht mehr durch einen Test gesichert.
 
-Aufruf im Wurzelverzeichnis: `python scripts/mutation_check.py` (rund eine halbe Minute). Endet mit Fehler, wenn eine
+Aufruf im Wurzelverzeichnis: `python scripts/mutation_check.py` (lokal rund 25 Minuten; es gibt keine Argumente, jeder Aufruf
+startet die Probe). In der CI läuft sie in parallelen Teilen (`MUTATION_SHARD="2/4"`). Endet mit Fehler, wenn eine
 Mutation übersehen wird oder ihr Muster im Code nicht mehr oder mehrfach vorkommt (dann wurde die Stelle umgebaut: Muster
 nachführen, nicht löschen). Die Dateien werden nach jeder Probe zurückgesetzt, auch bei einem Abbruch.
 
@@ -15,6 +16,7 @@ sie sichert. Regel aus CLAUDE.md, Abschnitt "Sicherheitstests".
 
 from __future__ import annotations
 
+import os
 import pathlib
 import subprocess
 import sys
@@ -1732,9 +1734,28 @@ MUTATIONS = [
 ALL_PLACES = {"Speichern meldet immer ein Neuladen (Panel wartet 25 Sekunden vergeblich)"}
 
 
+def chosen() -> list[tuple[str, str, str, str, str]]:
+    """Teil eines Laufs (CI, parallele Jobs): MUTATION_SHARD="2/4" nimmt jede vierte Zeile ab der zweiten, reihum verteilt.
+
+    Ohne die Angabe alle Zeilen (lokal). Ein ungültiger Wert bricht ab, statt still nichts oder alles zu prüfen.
+    """
+    shard = os.environ.get("MUTATION_SHARD", "")
+    if not shard:
+        return list(MUTATIONS)
+    try:
+        part, parts = (int(value) for value in shard.split("/"))
+    except ValueError:
+        part, parts = 0, 0
+    if not 1 <= part <= parts:
+        raise SystemExit(f"MUTATION_SHARD ungültig: {shard}")
+    print(f"Teil {part} von {parts}")
+    return [row for index, row in enumerate(MUTATIONS) if index % parts == part - 1]
+
+
 def main() -> int:
     killed, problems = 0, 0
-    for name, file, old, new, tests in MUTATIONS:
+    rows = chosen()
+    for name, file, old, new, tests in rows:
         path = BASE / file
         original = path.read_text(encoding="utf-8")
         count = original.count(old)
@@ -1755,7 +1776,7 @@ def main() -> int:
         killed += detected
         problems += not detected
         print(f"{'ERKANNT  ' if detected else 'ÜBERSEHEN'} {name}")
-    print(f"{killed} von {len(MUTATIONS)} erkannt")
+    print(f"{killed} von {len(rows)} erkannt")
     return 1 if problems else 0
 
 
