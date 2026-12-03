@@ -7,6 +7,13 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.120.0] - 2026-12-03
+
+### Changed
+
+- **Plan: "Take the sensors of this area" stands out** when sensors of the area are not selected yet: the button in the accent colour, the note next to it larger and in the accent colour.
+- **Plan: the window of an area or zone names the shape in its title** ("Edit area: Living room"), also while you switch between zone and area or type a name (wish of a user).
+
 ## [1.119.0] - 2026-12-03
 
 ### Added
@@ -2943,6 +2950,7 @@ First pre-release: the alarm core with Apple HomeKit support. The graphical setu
 - **Restart:** state, delays and alarm continue after a restart or when the options change. An entry delay that ran out during the restart becomes an alarm. A sensor that comes back from "unavailable" as open does not trigger.
 - **Languages:** English and German.
 
+[1.120.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.120.0
 [1.119.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.119.0
 [1.118.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.118.0
 [1.117.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.117.0

@@ -1822,6 +1822,17 @@ export class PlanEditUi {
       <div class="ag-pl-lblsize"><span class="ag-t2 ag-small">${t("plLabelSize")}</span><div class="ag-seg small" role="tablist" data-seg="pllabelsize" aria-label="${t("plLabelSize")}">${["", ...LABEL_SIZES].map((k) => `<button type="button" role="tab" data-pe="rm-label-size" data-v="${k}" class="${r.size === k ? "on" : ""}" aria-selected="${r.size === k}" title="${k ? "" : esc(this._t("plLabelSizeFloorTip", { size: this._t(`plLabelSize_${this.floor()?.size || "m"}`) }))}"><span>${t(k ? `plLabelSize_${k}` : "plLabelSize_floor")}</span></button>`).join("")}</div></div></div>` : ""}`;
   }
 
+  // Titel des Fensters mit dem Namen der Form (seit 1.120.0, Wunsch des Nutzers 2026-12-03: "ich kann nicht mehr sehen, auf welchem Raum ich
+  // bin"): bei einem Bereich der Name des gewählten Bereichs, solange keiner gewählt ist der bisherige Name der Form; bei einer Zone der
+  // Name im Feld, live beim Tippen
+  _roomTitle() {
+    const r = this.roomForm;
+    const area = r.mode === "area";
+    const base = this._t(r.id ? (area ? "plAreaEdit" : "plZoneEdit") : area ? "plNewArea" : "plNewZone");
+    const name = ((area && this._areaName(r.area)) || r.name || "").replace(/\s+/g, " ").trim();
+    return name ? `${base}: ${name}` : base;
+  }
+
   _roomHtml() {
     const t = (k, v) => esc(this._t(k, v));
     const r = this.roomForm;
@@ -1838,9 +1849,9 @@ export class PlanEditUi {
     const fits = area && r.area ? this._areaSensors(r.area).filter((id) => !r.sensors.has(id)).length : 0;
     const ident = area
       ? chapter(this._t("plAreaPick"), `${known.length ? `<select class="ag-input" data-pe="rm-area" aria-label="${t("plAreaPick")}">${options}</select>` : `<div class="ag-pl-note">${ic("info", 18)}<span>${t("plAreaNoAreas")}</span></div>`}${problem}
-          <div class="ag-pl-btns ag-pl-areabtn"><button type="button" class="ag-btn" data-pe="rm-area-sensors" ${fits ? "" : "disabled"}>${ic("plus", 18)}${t("plAreaSensors")}</button><span class="ag-t2 ag-small" data-pe-part="areafits">${t(!r.area ? "plAreaSensorsPick" : fits ? (fits === 1 ? "plAreaSensorsFit1" : "plAreaSensorsFitN") : "plAreaSensorsNone", { count: fits })}</span></div>`)
+          <div class="ag-pl-btns ag-pl-areabtn"><button type="button" class="ag-btn ${fits ? "primary" : ""}" data-pe="rm-area-sensors" ${fits ? "" : "disabled"}>${ic("plus", 18)}${t("plAreaSensors")}</button><span class="ag-pl-fits ${fits ? "on" : "ag-t2"}" data-pe-part="areafits">${t(!r.area ? "plAreaSensorsPick" : fits ? (fits === 1 ? "plAreaSensorsFit1" : "plAreaSensorsFitN") : "plAreaSensorsNone", { count: fits })}</span></div>`)
       : chapter(this._t("plRoomName"), `<label class="ag-pl-field"><input class="ag-input" data-pe="rm-name" maxlength="${this.limits.name || 40}" value="${esc(r.name)}" autocomplete="off" aria-label="${t("plRoomName")}"><button type="button" class="ag-clear" data-pe="field-clear" data-for="rm-name" aria-label="${t("plClearField")}" title="${t("plClearField")}" ${r.name ? "" : "hidden"}>${ic("close", 16)}</button></label>${problem}`);
-    return `<div class="ag-dlg-body ag-pl-roombody">${iconTitle(adding ? "poly" : "pencil", "on", this._t(adding ? (area ? "plNewArea" : "plNewZone") : area ? "plAreaEdit" : "plZoneEdit"))}
+    return `<div class="ag-dlg-body ag-pl-roombody">${iconTitle(adding ? "poly" : "pencil", "on", this._roomTitle())}
       <div class="ag-pl-roomtop">${mode}${ident}</div>
       ${chapter(this._t(area ? "plAreaSensorsTitle" : "plZoneSensorsTitle"), `${searchField("data-pe", "rm-search", r.q, this._t("plSearch"), this._t("clearSearch"))}<div class="ag-pl-btns ag-pl-roomchips" data-pe-part="roomchips">${this._roomChips()}</div>
         <div class="ag-pl-sensorpick" data-pe-part="roomrows">${this._roomRows()}</div>`, adding ? this._t("plSuggestSensors") : "")}
@@ -2207,6 +2218,9 @@ export class PlanEditUi {
     }
     if (act === "rm-name" && this.roomForm) {
       this.roomForm.name = el.value;
+      // Der Titel nennt die Form und schreibt beim Tippen mit (ohne das Fenster neu zu zeichnen: das Feld behält den Fokus)
+      const title = this.host._root.querySelector("#ag-plroom .ag-ttl > span:last-child");
+      if (title) title.textContent = this._roomTitle();
       return true;
     }
     return false;

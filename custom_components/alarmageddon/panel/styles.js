@@ -2477,6 +2477,9 @@ svg .ag-dl-i { background: none; }
 .ag-pl-mode { width: fit-content; max-width: 100%; }
 #ag-plroom select.ag-input { width: 100%; }
 .ag-pl-areabtn { margin-top: 10px; align-items: center; }
+/* Sensoren des Bereichs sind noch nicht gewählt (seit 1.120.0, Wunsch des Nutzers 2026-12-03): Knopf und Hinweis in der Akzentfarbe, gut lesbar */
+.ag-pl-fits { font-size: 14px; }
+.ag-pl-fits.on { color: var(--ag-primary); font-weight: 600; }
 .ag-pl-room.gone { fill: color-mix(in srgb, var(--ag-text3) 25%, transparent); stroke-dasharray: 6 4; }
 .ag-pl-room.pick { stroke: var(--ag-primary); stroke-width: 3; }
 .ag-pl-stage.edit .ag-pl-room { fill: color-mix(in srgb, var(--ag-text) 3%, transparent); stroke: color-mix(in srgb, var(--ag-text2) 45%, transparent); stroke-width: 1.5; cursor: default; }

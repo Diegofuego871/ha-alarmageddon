@@ -7,6 +7,13 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [1.120.0] - 2026-12-03
+
+### Geändert
+
+- **Plan: "Sensoren dieses Bereichs übernehmen" fällt auf**, solange Sensoren des Bereichs noch nicht gewählt sind: der Knopf in der Akzentfarbe, der Hinweis daneben grösser und in der Akzentfarbe.
+- **Plan: das Fenster eines Bereichs oder einer Zone nennt die Form im Titel** ("Bereich bearbeiten: Wohnzimmer"), auch während du zwischen Zone und Bereich umstellst oder einen Namen tippst (Wunsch eines Nutzers).
+
 ## [1.119.0] - 2026-12-03
 
 ### Hinzugefügt
@@ -2943,6 +2950,7 @@ Erste Vorabversion: der Kern der Alarmanlage mit Unterstützung für Apple HomeK
 - **Neustart:** Zustand, Verzögerungen und Alarm laufen nach einem Neustart oder beim Ändern der Optionen weiter. Eine Eingangsverzögerung, die während des Neustarts abgelaufen ist, wird zum Alarm. Ein Sensor, der aus "nicht verfügbar" als offen zurückkommt, löst nicht aus.
 - **Sprachen:** Englisch und Deutsch.
 
+[1.120.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.120.0
 [1.119.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.119.0
 [1.118.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.118.0
 [1.117.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.117.0
