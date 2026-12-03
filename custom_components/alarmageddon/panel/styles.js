@@ -1576,6 +1576,14 @@ button.ag-sv-tag.alarm { background: var(--ag-error-soft); color: var(--ag-error
 .ag-namesrow .ag-settx b { font-weight: 500; }
 .ag-namesrow .ag-settx small { color: var(--ag-text2); font-size: 12.5px; overflow-wrap: anywhere; }
 .ag-namesnote { margin-top: 6px; }
+/* Standardansicht (1.131.0) */
+.ag-home-row { display: flex; align-items: center; gap: 10px; }
+.ag-home-row > .ag-seg { flex: 1; min-width: 0; }
+.ag-home-info { flex: none; }
+.ag-home-row > .ag-seg > button { flex: 1 1 0; min-width: 0; }
+:host([narrow]) .ag-home-row > .ag-seg > button { flex-direction: column; gap: 3px; padding: 8px 4px; font-size: 13px; line-height: 1.15; white-space: normal; text-align: center; }
+.ag-home-text { margin-top: 8px; }
+.ag-home-sub { margin-top: 12px; display: flex; flex-direction: column; gap: 6px; }
 /* Protokoll (1.13.0): zwei Reiter "Alarme" und "Alle Ereignisse" unter Zeitraum und Anlage (fest wie diese), je eine Liste */
 .ag-log-fields { display: flex; flex-direction: column; gap: 10px; }
 .ag-log-pane[hidden] { display: none; }

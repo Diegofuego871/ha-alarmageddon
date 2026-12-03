@@ -7,7 +7,20 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.131.0] - 2026-12-03
+
+### Added
+
+- **Default view** (wish of a user): a new chapter at the bottom of the window "View". Choose where the panel returns to when it was not open for more than 10 minutes: "Remember last page" (default; always stays exactly where you were, also in the configuration), "Overview" with its layout ("Last used", list, cards or plan), or "Log". A round info button explains it. The choice applies per device like the rest of the view. Unsaved changes, an open window and the setup wizard are never interrupted.
+
+### Changed
+
+- **Returning to the overview after half an hour is gone**: until now the panel always went back to the overview after 30 minutes. With the default "Remember last page" it now stays where it was; choose "Overview" as the default view to get the earlier behaviour (after 10 minutes).
+- The note below the switches for the names in "View" now says what applies to notifications: the device name does, display names never do.
+
 ## [1.130.0] - 2026-12-03
+
+Not released; included in 1.131.0.
 
 ### Added
 
@@ -17,6 +30,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - Incidents are kept for one year (at most 200 per alarm system), are part of the backup together with the log, and are removed with "Delete log and recordings".
 
 ## [1.129.0] - 2026-12-03
+
+Not released; included in 1.131.0.
 
 ### Changed
 
@@ -3056,8 +3071,7 @@ First pre-release: the alarm core with Apple HomeKit support. The graphical setu
 - **Restart:** state, delays and alarm continue after a restart or when the options change. An entry delay that ran out during the restart becomes an alarm. A sensor that comes back from "unavailable" as open does not trigger.
 - **Languages:** English and German.
 
-[1.130.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.130.0
-[1.129.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.129.0
+[1.131.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.131.0
 [1.128.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.128.0
 [1.126.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.126.0
 [1.124.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.124.0

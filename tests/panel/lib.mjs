@@ -36,7 +36,8 @@ export async function open(browser, { mobile = false, lang = "de", theme = "ligh
     try {
       localStorage.setItem("alarmageddon.tab", t);
       // Weitere Merkzettel des Panels (zum Beispiel "sub", "seen" in Millisekunden); Werte, die eine Zahl vor "ago:" tragen, sind Minuten vor jetzt
-      for (const [k, v] of Object.entries(extra)) localStorage.setItem(`alarmageddon.${k}`, typeof v === "string" && v.startsWith("ago:") ? String(Date.now() - Number(v.slice(4)) * 60000) : v);
+      // Ein Schlüssel mit "@" davor steht ohne Vorsatz da (zum Beispiel "@alarmageddon_view" für die gespeicherte Ansicht)
+      for (const [k, v] of Object.entries(extra)) localStorage.setItem(k.startsWith("@") ? k.slice(1) : `alarmageddon.${k}`, typeof v === "string" && v.startsWith("ago:") ? String(Date.now() - Number(v.slice(4)) * 60000) : v);
     } catch {}
   }, [tab, prefs]);
   await page.goto(`http://127.0.0.1:${PORT}/ha-sim.html?lang=${lang}&theme=${theme}${query}`);

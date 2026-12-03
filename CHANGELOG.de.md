@@ -7,7 +7,20 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [1.131.0] - 2026-12-03
+
+### Hinzugefügt
+
+- **Standardansicht** (Wunsch eines Nutzers): ein neues Kapitel ganz unten im Fenster "Ansicht". Wähle, wohin das Panel zurückkehrt, wenn es länger als 10 Minuten nicht offen war: "Letzte Seite merken" (Standard; bleibt immer genau dort, wo du warst, auch in der Konfiguration), "Übersicht" mit ihrer Darstellung ("Zuletzt gewählt", Liste, Karten oder Plan) oder "Protokoll". Ein runder Info-Knopf erklärt es. Die Wahl gilt je Gerät wie der Rest der Ansicht. Ungespeicherte Änderungen, ein offenes Fenster und der Einrichtungsassistent werden nie unterbrochen.
+
+### Geändert
+
+- **Die Rückkehr zur Übersicht nach einer halben Stunde entfällt**: bisher ging das Panel nach 30 Minuten immer zur Übersicht zurück. Mit dem Standard "Letzte Seite merken" bleibt es jetzt, wo es war; wer das frühere Verhalten möchte, wählt "Übersicht" als Standardansicht (nach 10 Minuten).
+- Der Hinweis unter den Schaltern für die Namen in "Ansicht" sagt jetzt, was für Meldungen gilt: der Gerätename ja, Anzeigenamen nie.
+
 ## [1.130.0] - 2026-12-03
+
+Nicht veröffentlicht; enthalten in 1.131.0.
 
 ### Hinzugefügt
 
@@ -17,6 +30,8 @@ die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 - Vorfälle bleiben ein Jahr (höchstens 200 je Anlage), gehören mit dem Protokoll zum Backup und verschwinden mit "Protokoll und Aufzeichnungen löschen".
 
 ## [1.129.0] - 2026-12-03
+
+Nicht veröffentlicht; enthalten in 1.131.0.
 
 ### Geändert
 
@@ -3056,8 +3071,7 @@ Erste Vorabversion: der Kern der Alarmanlage mit Unterstützung für Apple HomeK
 - **Neustart:** Zustand, Verzögerungen und Alarm laufen nach einem Neustart oder beim Ändern der Optionen weiter. Eine Eingangsverzögerung, die während des Neustarts abgelaufen ist, wird zum Alarm. Ein Sensor, der aus "nicht verfügbar" als offen zurückkommt, löst nicht aus.
 - **Sprachen:** Englisch und Deutsch.
 
-[1.130.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.130.0
-[1.129.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.129.0
+[1.131.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.131.0
 [1.128.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.128.0
 [1.126.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.126.0
 [1.124.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.124.0

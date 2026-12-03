@@ -13,7 +13,7 @@ const [
   { ListUi }, { SensorsUi }, { SystemUi }, { ActionsUi }, { NotifyUi }, { LogUi }, { SensorView }, { loaderHtml, loaderStart }, { filePicked }, { SelfTestUi }, { HealthCheckUi }, { HealthLogView }, { WizardUi }, { GroupsUi }, { PlanUi }, { PlanEditUi }, { ReplayUi },
 ] = await Promise.all(["strings", "styles", "common", "list", "sensors", "system", "actions", "notify", "log", "sensorview", "loader", "customsounds", "selftest", "healthcheck", "healthlog", "wizard", "groups", "plan", "planedit", "replay"].map((name) => import(`./${name}.js${V}`)));
 /** Nach so langer Abwesenheit startet das Panel wieder auf der Übersicht (Merkzettel für Reiter und Unterreiter) */
-const AWAY_MS = 30 * 60 * 1000;
+const AWAY_MS = 10 * 60 * 1000; // nach so langer Abwesenheit gilt die Standardansicht (1.131.0; bis 1.130.0 eine halbe Stunde, immer zur Übersicht)
 // Knopf des Einrichtungsassistenten im Kopf (1.71.0): der Zauberstab schwingt einmal, so lange nach dem Erscheinen (Wunsch des Nutzers: "nach 5 Sekunden")
 const WAVE_MS = 5000; // erste Welle: so lange nach dem Erscheinen des Knopfes
 const AL_WAVE_MS = 400; // erste Welle, wenn der rote Kreis nach einem Alarm erscheint (nicht erst nach 5 s)
@@ -34,7 +34,7 @@ class AlarmageddonPanel extends HTMLElement {
     this._root = this.attachShadow({ mode: "open" });
     this._hass = null;
     this._data = null;
-    this._forgetPlaceIfAway();
+    this._awayAtStart = this._awayLong(); // die Standardansicht gilt, sobald die Ansicht des Geräts bekannt ist (connectedCallback)
     this._tab = this._loadPref("tab", "overview");
     if (!["overview", "log", "config"].includes(this._tab)) this._tab = "overview";
     this._sub = this._loadPref("sub", "sensors");
@@ -200,6 +200,7 @@ class AlarmageddonPanel extends HTMLElement {
       this._placePills(true);
     }).observe(this);
     this._checkNarrow(true);
+    this._homeAtStart();
     this._render();
     this._fetch();
     this._markSeen();
@@ -266,24 +267,40 @@ class AlarmageddonPanel extends HTMLElement {
     this._savePref("seen", String(Date.now()));
   }
 
-  // Beim Start: abgelaufene Merkzettel löschen, bevor der Reiter geladen wird
-  _forgetPlaceIfAway() {
-    if (!this._awayLong()) return;
-    for (const key of ["tab", "sub", "trigger"]) this._savePref(key, "");
+  // Standardansicht (1.131.0, Wunsch des Nutzers 2026-12-03, Fenster "Ansicht"): war das Panel länger als AWAY_MS nicht zu sehen, kehrt es dorthin
+  // zurück. "Letzte Seite merken" bleibt immer, wo es war. Ungespeicherte Änderungen, ein offenes Fenster und der Einrichtungsassistent gehen vor.
+  _goHome(render) {
+    const home = this.list.view.home || { mode: "keep", layout: "last" };
+    if (home.mode === "keep") return;
+    if ([this.sensors, this.systemUi, this.actions, this.notify].some((ui) => ui.dirtyCount() > 0)) return;
+    if (this.wizard?.active || this._root.querySelector("dialog[open]")) return;
+    const tab = home.mode === "log" ? "log" : "overview";
+    let changed = this._tab !== tab || this._sub !== "sensors";
+    this._tab = tab;
+    this._sub = "sensors";
+    this.actions.trigger = "away";
+    for (const key of ["sub", "trigger"]) this._savePref(key, "");
+    this._savePref("tab", tab);
+    if (tab === "overview" && home.layout !== "last" && this.list.view.layout !== home.layout) {
+      this.list.view.layout = home.layout;
+      this.list._saveView();
+      changed = true;
+    }
+    if (render && changed) this._render();
   }
 
-  // Panel blieb offen (Handy im Hintergrund) und ist nach über einer halben Stunde wieder da. Ungespeicherte Änderungen gehen vor:
-  // wer mitten in einer Bearbeitung war, bleibt dort.
+  // Beim Start (das iframe wurde neu geladen): vor dem ersten Zeichnen
+  _homeAtStart() {
+    const away = this._awayAtStart;
+    this._awayAtStart = false;
+    if (away) this._goHome(false);
+  }
+
+  // Panel blieb offen (Handy im Hintergrund) und ist nach längerer Zeit wieder da
   _backToOverviewIfAway() {
     const away = this._awayLong();
     this._markSeen();
-    if (!away || [this.sensors, this.systemUi, this.actions, this.notify].some((ui) => ui.dirtyCount() > 0)) return;
-    if (this._tab === "overview" && this._sub === "sensors") return;
-    this._tab = "overview";
-    this._sub = "sensors";
-    this.actions.trigger = "away";
-    for (const key of ["tab", "sub", "trigger"]) this._savePref(key, "");
-    this._render();
+    if (away) this._goHome(true);
   }
 
   _savePref(key, value) {

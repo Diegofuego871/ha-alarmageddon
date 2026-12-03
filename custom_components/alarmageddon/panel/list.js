@@ -25,8 +25,16 @@ const sanitizePlan = (raw) => {
   const r = raw && typeof raw === "object" ? raw : {};
   return { names: r.names === true, rooms: r.rooms !== false, dark: r.dark !== false, glow: PLAN_GLOWS.includes(r.glow) ? r.glow : 60 };
 };
+// Standardansicht (1.131.0, Wunsch des Nutzers 2026-12-03): wohin das Panel nach längerer Abwesenheit zurückkehrt. "keep" = letzte Seite merken
+// (bleibt immer, wo es war), "overview" mit der Darstellung ("last" = zuletzt gewählte) oder "log". Nur diese Schlüssel, nie ein freier Wert.
+export const HOME_MODES = ["keep", "overview", "log"];
+export const HOME_LAYOUTS = ["last", "list", "cards", "plan"];
+const sanitizeHome = (raw) => {
+  const r = raw && typeof raw === "object" ? raw : {};
+  return { mode: HOME_MODES.includes(r.mode) ? r.mode : "keep", layout: HOME_LAYOUTS.includes(r.layout) ? r.layout : "last" };
+};
 const defaultView = (kind) => ({
-  layout: "list", group: "area", sort: "name", dir: "asc", plan: sanitizePlan(null),
+  layout: "list", group: "area", sort: "name", dir: "asc", plan: sanitizePlan(null), home: sanitizeHome(null),
   cols: COLUMNS.map((k) => [k, COL_ON[kind].includes(k)]),
   fields: COLUMNS.filter((k) => k !== "state").map((k) => [k, FIELD_ON[kind].includes(k)]),
 });
@@ -46,6 +54,7 @@ function sanitizeView(raw, kind) {
   return {
     layout: ["cards", "plan"].includes(raw.layout) ? raw.layout : "list",
     plan: sanitizePlan(raw.plan),
+    home: sanitizeHome(raw.home),
     group: GROUPS.includes(raw.group) ? raw.group : d.group,
     sort: ["name", ...COLUMNS].includes(raw.sort) ? raw.sort : d.sort,
     dir: raw.dir === "desc" ? "desc" : "asc",
@@ -465,6 +474,7 @@ export class ListUi {
       ${chapter(this._t("viewColumns"), `<div class="ag-colist">${rows("cols")}</div>`)}
       ${chapter(this._t("viewFields"), `<div class="ag-colist">${rows("fields")}</div>`)}`}
       ${this._namesHtml()}
+      ${this._homeHtml()}
       <div class="ag-dlg-btns"><button class="ag-btn" data-list="vreset" style="margin-right:auto">${esc(this._t("viewReset"))}</button><button class="ag-btn primary" data-list="vdone">${esc(this._t("done"))}</button></div></div>`;
   }
 
@@ -498,6 +508,18 @@ export class ListUi {
       <div class="ag-colrow ag-namesrow"><span class="ag-settx"><b>${esc(this._t("viewNamesDevice"))}</b><small>${esc(this._t(on ? "viewNamesOn" : "viewNamesOff"))}</small></span>
         <button class="ag-toggle ${on ? "on" : ""}" data-list="names" role="switch" aria-checked="${on}" aria-label="${esc(this._t("viewNamesDevice"))}" ${busy}></button></div></div>
       <div class="ag-t2 ag-small ag-namesnote">${esc(this._t("viewNamesAll"))}</div>`);
+  }
+
+  // Kapitel "Standardansicht" (1.131.0): ganz unten im Fenster; die Erklärung steht hinter dem runden Info-Knopf, damit es wenig Text braucht
+  _homeHtml() {
+    const home = this.view.home;
+    const t = (k) => esc(this._t(k));
+    const seg = (name, key, items, cur) => `<div class="ag-seg small" data-seg="view-${name}">${items.map(([v, label, icon]) => `<button data-list="vhome" data-key="${key}" data-value="${v}" class="${cur === v ? "on" : ""}" aria-pressed="${cur === v}">${icon ? ic(icon, 20) : ""}<span>${t(label)}</span></button>`).join("")}</div>`;
+    const info = `<button type="button" class="ag-iconbtn ag-pl-round ag-home-info ${this.homeInfo ? "on" : ""}" data-list="vhome-info" aria-expanded="${Boolean(this.homeInfo)}" aria-label="${t("homeInfoLabel")}" title="${t("homeInfoLabel")}">${ic("info", 18)}</button>`;
+    const layouts = home.mode === "overview"
+      ? `<div class="ag-home-sub"><div class="ag-t2 ag-small">${t("homeLayout")}</div>${seg("homelayout", "layout", [["last", "homeLast", "history"], ["list", "layoutList", "groups"], ["cards", "layoutCards", "grid"], ["plan", "layoutPlan", "plan"]], home.layout)}</div>` : "";
+    return chapter(this._t("homeTitle"), `<div class="ag-home-row">${seg("home", "mode", [["keep", "homeKeep", "restore"], ["overview", "tabOverview", "shieldHome"], ["log", "tabLog", "groups"]], home.mode)}${info}</div>
+      ${this.homeInfo ? `<div class="ag-t2 ag-small ag-home-text" data-home-text>${t("homeInfoText")}</div>` : ""}${layouts}`);
   }
 
   _redrawView() {
@@ -583,6 +605,16 @@ export class ListUi {
       if (i >= 0 && j >= 0 && j < list.length) [list[i], list[j]] = [list[j], list[i]];
       this.view[set] = list;
       this._applyView();
+    } else if (act === "vhome") {
+      const key = el.dataset.key === "layout" ? "layout" : "mode";
+      const allowed = key === "layout" ? HOME_LAYOUTS : HOME_MODES;
+      if (!allowed.includes(el.dataset.value)) return true;
+      this.view.home = { ...this.view.home, [key]: el.dataset.value };
+      this._saveView();
+      this._redrawView();
+    } else if (act === "vhome-info") {
+      this.homeInfo = !this.homeInfo;
+      this._redrawView();
     } else if (act === "vreset") {
       this.view = defaultView(this.kind);
       this._applyView();
