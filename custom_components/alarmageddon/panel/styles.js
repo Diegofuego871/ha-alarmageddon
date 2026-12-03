@@ -397,6 +397,14 @@ dialog.ag-dlg[open] > .ag-dlg-body { overflow: auto; min-height: 0; overscroll-b
 .ag-iconbtn:disabled { opacity: .3; cursor: default; }
 .ag-colrow:last-child { border-bottom: 0; }
 .ag-colrow .ag-toggle { margin: 0 8px 0 0; }
+/* Umordnen am Greifer (1.132.0): die gezogene Zeile ist hervorgehoben, eine Linie in der Akzentfarbe zeigt die Stelle; nichts bewegt sich vor dem Loslassen */
+.ag-colist { position: relative; }
+.ag-colrow .ag-colgrip { width: 44px; height: 40px; cursor: grab; touch-action: none; color: var(--ag-text2); }
+.ag-colist.sorting, .ag-colist.sorting * { cursor: grabbing !important; user-select: none; -webkit-user-select: none; }
+.ag-colrow.drag { background: var(--ag-primary-soft); border-radius: 10px; box-shadow: 0 0 0 6px var(--ag-primary-soft); }
+.ag-colrow.drag .ag-colgrip { color: var(--ag-primary); }
+.ag-col-drop { position: absolute; left: 6px; right: 6px; height: 3px; margin-top: -2px; border-radius: 2px; background: var(--ag-primary); pointer-events: none; z-index: 2; }
+.ag-col-drop::before { content: ""; position: absolute; left: -5px; top: -4px; width: 11px; height: 11px; border-radius: 50%; background: var(--ag-primary); }
 .ag-ready { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 13px; padding: 10px 2px; border-bottom: 1px solid var(--ag-divider); }
 .ag-ready:last-child { border-bottom: 0; }
 .ag-rchip { display: inline-flex; gap: 5px; align-items: center; height: 26px; padding: 0 10px; border-radius: 999px; font-size: 12.5px; font-weight: 500; }
@@ -1576,6 +1584,8 @@ button.ag-sv-tag.alarm { background: var(--ag-error-soft); color: var(--ag-error
 .ag-namesrow .ag-settx b { font-weight: 500; }
 .ag-namesrow .ag-settx small { color: var(--ag-text2); font-size: 12.5px; overflow-wrap: anywhere; }
 .ag-namesnote { margin-top: 6px; }
+/* Nachleuchten (seit 1.132.0 sechs Stufen): am Handy drei je Zeile, gleich breit */
+:host([narrow]) #ag-view .ag-seg[data-seg="view-glow"] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 /* Standardansicht (1.131.0) */
 .ag-home-row { display: flex; align-items: center; gap: 10px; }
 .ag-home-row > .ag-seg { flex: 1; min-width: 0; }

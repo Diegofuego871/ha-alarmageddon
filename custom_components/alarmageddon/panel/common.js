@@ -380,7 +380,7 @@ export const TYPES = [
 export const DEFAULT_PRESETS = { door: ["reachable", "arm_on_close"], window: ["reachable"], motion: ["open_ok", "reachable"], environment: ["always"], tamper: ["offline_alarm"], other: [] };
 export const GONE = new Set(["unavailable", "unknown"]);
 // Plan der Übersicht (1.112.0): Dauer des Nachleuchtens einer Bewegung in Sekunden (0 = aus); der Server kennt sie nicht, sie gehört zur Ansicht des Geräts
-export const PLAN_GLOWS = [0, 30, 60, 300];
+export const PLAN_GLOWS = [0, 5, 10, 30, 60, 300]; // 5 und 10 Sekunden seit 1.132.0 (Wunsch des Nutzers: 30 s sind lang, um eine Bewegung zu verfolgen)
 
 // Suche in den Listen der Fenster (Routinen, eigene Töne, Sicherungen; 1.60.0): jedes Wort der Eingabe muss in einem der Texte vorkommen,
 // Gross- und Kleinschreibung zählen nicht. Die Texte sind alles, was die Zeile zeigt, dazu, was man kennt, aber nicht sieht (Entitäts-IDs).

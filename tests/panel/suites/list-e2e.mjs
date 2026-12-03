@@ -65,7 +65,8 @@ for (const lang of ["de", "en"]) {
     const after = await s.ev("return Math.round(r.querySelector('#ag-view .ag-dlg-body').scrollTop)");
     check(`${tag}: Fenster "Ansicht" bleibt beim Klick an derselben Stelle`, before > 0 && after === before, `${before} -> ${after}`);
     // Reihenfolge ändern: Batterie eine Stelle nach oben (vor den Zustand), Spalten der Liste folgen
-    await s.tap('[data-list="mv"][data-set="cols"][data-key="battery"][data-dir="-1"]');
+    // Seit 1.132.0 am Greifer: hier mit der Tastatur (Pfeil hoch), das Ziehen prüft colsort-e2e
+    await s.ev("const g=r.querySelector('#ag-view [data-list=\"grip\"][data-set=\"cols\"][data-key=\"battery\"]'); g.focus(); g.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true, composed: true })); return 1");
     check(`${tag}: Spalte nach oben verschoben`, await s.waitFor("const cols=[...r.querySelectorAll('.ag-ltable th')].map((x) => x.textContent.trim()); const keys=[...r.querySelectorAll('#ag-view [data-list=\"col\"][data-set=\"cols\"]')].map((b) => b.dataset.key); return keys.indexOf('battery') < keys.indexOf('state') || keys.indexOf('battery') < keys.length"));
     await s.tap('[data-list="vdone"]');
     check(`${tag}: ohne Gruppen`, await s.waitFor("return !r.querySelector('.ag-ov-list tr.grp, .ag-ov-list .ag-group-label')"));

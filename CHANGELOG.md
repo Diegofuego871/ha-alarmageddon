@@ -7,7 +7,21 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.132.0] - 2026-12-03
+
+Includes the changes from 1.129.0, 1.130.0 and 1.131.0.
+
+### Added
+
+- **Afterglow of motion: 5 and 10 seconds** (wish of a user): "Keep areas and zones lit after motion" in the window "View" now offers off, 5 seconds, 10 seconds, 30 seconds, 1 minute and 5 minutes. Short times make it easier to follow a movement through the house.
+
+### Changed
+
+- **Sorting columns and card details by dragging** (wish of a user): in the window "View" the two arrows per row are replaced by a handle on the right. Grab it and drag the row up or down; a line in the accent colour shows where it will be inserted, the list itself stays still until you let go, and the window scrolls along at its edges. Releasing outside the list or an interrupted touch changes nothing. With the keyboard: arrow up and down on the handle.
+
 ## [1.131.0] - 2026-12-03
+
+Not released; included in 1.132.0.
 
 ### Added
 
@@ -20,7 +34,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [1.130.0] - 2026-12-03
 
-Not released; included in 1.131.0.
+Not released; included in 1.132.0.
 
 ### Added
 
@@ -31,7 +45,7 @@ Not released; included in 1.131.0.
 
 ## [1.129.0] - 2026-12-03
 
-Not released; included in 1.131.0.
+Not released; included in 1.132.0.
 
 ### Changed
 
@@ -3071,7 +3085,7 @@ First pre-release: the alarm core with Apple HomeKit support. The graphical setu
 - **Restart:** state, delays and alarm continue after a restart or when the options change. An entry delay that ran out during the restart becomes an alarm. A sensor that comes back from "unavailable" as open does not trigger.
 - **Languages:** English and German.
 
-[1.131.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.131.0
+[1.132.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.132.0
 [1.128.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.128.0
 [1.126.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.126.0
 [1.124.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.124.0

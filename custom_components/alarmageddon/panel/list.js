@@ -461,9 +461,10 @@ export class ListUi {
   viewDialogHtml() {
     const seg = (key, items) => `<div class="ag-seg small" data-seg="view-${key}">${items.map(([v, label, icon]) => `<button data-list="vset" data-key="${key}" data-value="${v}" class="${this.view[key] === v ? "on" : ""}">${icon ? ic(icon, 20) : ""}<span>${esc(this._t(label))}</span></button>`).join("")}</div>`;
     // Spalten und Angaben: Schalter und Pfeile zum Umordnen, je Gerät (Handy, Desktop) eigene Einstellung
-    const rows = (set) => this.view[set].map(([k, on], i, all) => `<div class="ag-colrow"><span>${esc(this._t(COL_LABEL[k]))}</span>
-        <button class="ag-iconbtn" data-list="mv" data-set="${set}" data-key="${k}" data-dir="-1" ${i === 0 ? "disabled" : ""} aria-label="${esc(this._t("stepUp"))}">${ic("arrowUp", 18)}</button>
-        <button class="ag-iconbtn" data-list="mv" data-set="${set}" data-key="${k}" data-dir="1" ${i === all.length - 1 ? "disabled" : ""} aria-label="${esc(this._t("stepDown"))}">${ic("arrowDown", 18)}</button>
+    // Spalten und Angaben: Schalter links, rechts der Greifer zum Umordnen (1.132.0, Wunsch des Nutzers 2026-12-03: ziehen statt Pfeile; mit der
+    // Tastatur die Pfeiltasten am Greifer). Je Gerät (Handy, Desktop) eigene Einstellung
+    const rows = (set) => this.view[set].map(([k, on]) => `<div class="ag-colrow" data-col-row data-set="${set}" data-key="${k}"><span>${esc(this._t(COL_LABEL[k]))}</span>
+        <button type="button" class="ag-iconbtn ag-colgrip" data-list="grip" data-set="${set}" data-key="${k}" aria-label="${esc(this._t("colGrip", { name: this._t(COL_LABEL[k]) }))}" title="${esc(this._t("colGripTitle"))}">${ic("grip", 20)}</button>
         <button class="ag-toggle ${on ? "on" : ""}" data-list="col" data-set="${set}" data-key="${k}" role="switch" aria-checked="${on}" aria-label="${esc(this._t(COL_LABEL[k]))}"></button></div>`).join("");
     return `<div class="ag-dlg-body">${iconTitle("viewOptions", "on", this._t("viewTitle"))}
       <div class="ag-t2 ag-small">${esc(this._t(this.kind === "mobile" ? "viewForMobile" : "viewForDesktop"))}</div>
@@ -597,14 +598,8 @@ export class ListUi {
       const set = el.dataset.set;
       this.view[set] = this.view[set].map(([k, on]) => [k, k === el.dataset.key ? !on : on]);
       this._applyView();
-    } else if (act === "mv") {
-      const set = el.dataset.set;
-      const list = [...this.view[set]];
-      const i = list.findIndex(([k]) => k === el.dataset.key);
-      const j = i + Number(el.dataset.dir);
-      if (i >= 0 && j >= 0 && j < list.length) [list[i], list[j]] = [list[j], list[i]];
-      this.view[set] = list;
-      this._applyView();
+    } else if (act === "grip") {
+      return true; // der Greifer wird gezogen (onPointerDown) oder mit den Pfeiltasten bedient (onKeyDown); ein Klick tut nichts
     } else if (act === "vhome") {
       const key = el.dataset.key === "layout" ? "layout" : "mode";
       const allowed = key === "layout" ? HOME_LAYOUTS : HOME_MODES;
@@ -622,6 +617,132 @@ export class ListUi {
       this.host._closeDialog("ag-view");
     } else {
       return false;
+    }
+    return true;
+  }
+
+  // ----- Spalten und Angaben umordnen (1.132.0): am Greifer ziehen. Während des Ziehens wird nichts neu gezeichnet (nichts flackert): die Zeile
+  // ist hervorgehoben, eine Linie in der Akzentfarbe zeigt die Stelle; erst beim Loslassen wird umgeordnet. Zeiger-Ereignisse am Fenster (LEARNINGS). -----
+
+  _move(set, from, slot) {
+    const list = [...this.view[set]];
+    if (from < 0 || from >= list.length || slot === from || slot === from + 1) return false;
+    const [item] = list.splice(from, 1);
+    list.splice(slot > from ? slot - 1 : slot, 0, item);
+    this.view[set] = list;
+    return true;
+  }
+
+  onPointerDown(ev) {
+    const grip = ev.target?.closest?.('#ag-view [data-list="grip"]');
+    if (!grip || this.drag || (ev.pointerType === "mouse" && ev.button !== 0)) return false;
+    const row = grip.closest(".ag-colrow");
+    const box = row?.parentElement;
+    if (!box) return false;
+    ev.preventDefault(); // kein Markieren von Text, kein Scrollen der Seite
+    const line = box.ownerDocument.createElement("i");
+    line.className = "ag-col-drop";
+    line.hidden = true;
+    line.setAttribute("aria-hidden", "true");
+    box.appendChild(line);
+    row.classList.add("drag");
+    box.classList.add("sorting");
+    try {
+      grip.setPointerCapture(ev.pointerId);
+    } catch {
+      /* ohne Zeigerfang: die Zuhörer am Fenster reichen */
+    }
+    this.drag = { set: grip.dataset.set, key: grip.dataset.key, row, box, line, grip, id: ev.pointerId, y: ev.clientY, slot: null, raf: 0 };
+    this._dragPlace();
+    return true;
+  }
+
+  onPointerMove(ev) {
+    const d = this.drag;
+    if (!d || ev.pointerId !== d.id) return;
+    d.y = ev.clientY;
+    this._dragPlace();
+    this._dragScroll();
+  }
+
+  // Die Stelle unter dem Zeiger: vor welcher Zeile eingefügt würde (0 bis Anzahl); an der eigenen Stelle gibt es keine Linie
+  _dragPlace() {
+    const d = this.drag;
+    const rows = [...d.box.querySelectorAll(":scope > .ag-colrow")];
+    const from = rows.indexOf(d.row);
+    let slot = 0;
+    for (const r of rows) {
+      const b = r.getBoundingClientRect();
+      if (d.y > b.top + b.height / 2) slot += 1;
+    }
+    d.from = from;
+    if (slot === from || slot === from + 1) {
+      d.slot = null;
+      d.line.hidden = true;
+      return;
+    }
+    d.slot = slot;
+    const at = slot < rows.length ? rows[slot].offsetTop : rows[rows.length - 1].offsetTop + rows[rows.length - 1].offsetHeight;
+    d.line.style.top = `${at}px`;
+    d.line.hidden = false;
+  }
+
+  // Am Rand des Fensters rollt die Liste mit, solange gezogen wird
+  _dragScroll() {
+    const d = this.drag;
+    if (!d || d.raf) return;
+    const body = d.box.closest(".ag-dlg-body");
+    if (!body) return;
+    const step = () => {
+      d.raf = 0;
+      if (this.drag !== d) return;
+      const b = body.getBoundingClientRect();
+      const edge = 56;
+      const speed = d.y < b.top + edge ? -Math.ceil((b.top + edge - d.y) / 6) : d.y > b.bottom - edge ? Math.ceil((d.y - (b.bottom - edge)) / 6) : 0;
+      if (!speed) return;
+      const before = body.scrollTop;
+      body.scrollTop = before + Math.max(-18, Math.min(18, speed));
+      if (body.scrollTop === before) return;
+      this._dragPlace();
+      d.raf = window.requestAnimationFrame(step);
+    };
+    d.raf = window.requestAnimationFrame(step);
+  }
+
+  onPointerEnd(ev) {
+    const d = this.drag;
+    if (!d || (ev && ev.pointerId !== undefined && ev.pointerId !== d.id)) return;
+    this.drag = null;
+    window.cancelAnimationFrame(d.raf);
+    try {
+      d.grip.releasePointerCapture(d.id);
+    } catch {
+      /* schon frei */
+    }
+    d.line.remove();
+    d.row.classList.remove("drag");
+    d.box.classList.remove("sorting");
+    if (ev?.type === "pointercancel" || d.slot === null) return;
+    if (this._move(d.set, d.from, d.slot)) {
+      this._applyView();
+      this._focusGrip(d.set, d.key);
+    }
+  }
+
+  _focusGrip(set, key) {
+    this.host._root.querySelector(`#ag-view [data-list="grip"][data-set="${set}"][data-key="${key}"]`)?.focus({ preventScroll: true });
+  }
+
+  // Tastatur-Ersatz: Pfeil hoch und runter am Greifer verschieben die Zeile um eine Stelle
+  onKeyDown(ev) {
+    const grip = ev.target?.closest?.('#ag-view [data-list="grip"]');
+    if (!grip || !["ArrowUp", "ArrowDown"].includes(ev.key)) return false;
+    ev.preventDefault();
+    const set = grip.dataset.set;
+    const from = this.view[set].findIndex(([k]) => k === grip.dataset.key);
+    if (this._move(set, from, ev.key === "ArrowUp" ? from - 1 : from + 2)) {
+      this._applyView();
+      this._focusGrip(set, grip.dataset.key);
     }
     return true;
   }

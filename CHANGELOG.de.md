@@ -7,7 +7,21 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [1.132.0] - 2026-12-03
+
+Enthält die Änderungen aus 1.129.0, 1.130.0 und 1.131.0.
+
+### Hinzugefügt
+
+- **Bewegung nachleuchten: 5 und 10 Sekunden** (Wunsch eines Nutzers): "Bewegung nachleuchten" im Fenster "Ansicht" bietet jetzt Aus, 5 Sekunden, 10 Sekunden, 30 Sekunden, 1 Minute und 5 Minuten. Mit kurzen Zeiten lässt sich eine Bewegung durchs Haus besser verfolgen.
+
+### Geändert
+
+- **Spalten und Angaben auf den Karten durch Ziehen sortieren** (Wunsch eines Nutzers): im Fenster "Ansicht" ersetzt ein Greifer rechts die zwei Pfeile je Zeile. Greifer fassen und die Zeile nach oben oder unten ziehen; eine Linie in der Akzentfarbe zeigt, wo sie eingefügt wird, die Liste selbst bleibt bis zum Loslassen ruhig, und das Fenster rollt an seinen Rändern mit. Loslassen ausserhalb der Liste oder eine unterbrochene Berührung ändert nichts. Mit der Tastatur: Pfeil nach oben und unten am Greifer.
+
 ## [1.131.0] - 2026-12-03
+
+Nicht veröffentlicht; enthalten in 1.132.0.
 
 ### Hinzugefügt
 
@@ -20,7 +34,7 @@ die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
 ## [1.130.0] - 2026-12-03
 
-Nicht veröffentlicht; enthalten in 1.131.0.
+Nicht veröffentlicht; enthalten in 1.132.0.
 
 ### Hinzugefügt
 
@@ -31,7 +45,7 @@ Nicht veröffentlicht; enthalten in 1.131.0.
 
 ## [1.129.0] - 2026-12-03
 
-Nicht veröffentlicht; enthalten in 1.131.0.
+Nicht veröffentlicht; enthalten in 1.132.0.
 
 ### Geändert
 
@@ -3071,7 +3085,7 @@ Erste Vorabversion: der Kern der Alarmanlage mit Unterstützung für Apple HomeK
 - **Neustart:** Zustand, Verzögerungen und Alarm laufen nach einem Neustart oder beim Ändern der Optionen weiter. Eine Eingangsverzögerung, die während des Neustarts abgelaufen ist, wird zum Alarm. Ein Sensor, der aus "nicht verfügbar" als offen zurückkommt, löst nicht aus.
 - **Sprachen:** Englisch und Deutsch.
 
-[1.131.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.131.0
+[1.132.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.132.0
 [1.128.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.128.0
 [1.126.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.126.0
 [1.124.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.124.0

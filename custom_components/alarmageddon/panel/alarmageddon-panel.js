@@ -142,6 +142,7 @@ class AlarmageddonPanel extends HTMLElement {
     this._root.addEventListener("pointerdown", (ev) => { this._tapAt = Date.now(); this._tapEl = ev.target; }, true);
     this._root.addEventListener("focusin", (ev) => this._caretToEnd(ev.target));
     this._root.addEventListener("pointerdown", (ev) => {
+      if (this.list.onPointerDown(ev)) return; // Spalten im Fenster "Ansicht" umordnen (1.132.0)
       this.planEdit.onPointerDown(ev);
       this.plan.onPointerDown(ev);
       this.sensors.onPointerDown(ev);
@@ -149,6 +150,7 @@ class AlarmageddonPanel extends HTMLElement {
     });
     this._root.addEventListener("keydown", (ev) => {
       if (this.planEdit.onKeyDown(ev)) return;
+      if (this.list.onKeyDown(ev)) return;
       // Einrichtungsassistent: Escape fragt "Später?" (nur ohne offenes Fenster, das Escape selbst schliesst)
       if (ev.key === "Escape" && this.wizard.active && !this._root.querySelector("dialog[open]")) {
         ev.preventDefault();
@@ -171,12 +173,14 @@ class AlarmageddonPanel extends HTMLElement {
     const win = this.ownerDocument.defaultView;
     // Ziehen über mehrere Felder: Zuhörer am Fenster, nicht am Element (LEARNINGS)
     win.addEventListener("pointermove", (ev) => {
+      this.list.onPointerMove(ev);
       this.planEdit.onPointerMove(ev);
       this.plan.onPointerMove(ev);
       this.sensors.onPointerMove(ev);
       this.actions.onPointerMove(ev);
     });
     const end = (ev) => {
+      this.list.onPointerEnd(ev);
       this.planEdit.onPointerEnd(ev);
       this.plan.onPointerEnd(ev);
       this.sensors.endPaint();
