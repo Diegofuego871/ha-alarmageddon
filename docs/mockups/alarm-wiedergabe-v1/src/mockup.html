@@ -1,0 +1,88 @@
+<!doctype html><html lang="de"><head><meta charset="utf-8"><title>Alarm auf dem Plan abspielen</title>
+<style>
+:root{--bg:#f4f5f7;--card:#fff;--text:#1c1f24;--t2:#5b636e;--t3:#9aa1ab;--line:#e1e4e9;--paper:#fbfaf6;--wall:#3a3f46;--pri:#0ea5e9;--soft:#e0f2fe;--warn:#f59e0b;--err:#e5484d;--ok:#2f9e63}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:14px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.wrap{padding:26px;width:1320px}.wrap.m{width:390px;padding:12px}
+h1{font-size:21px;margin:0 0 4px}.sub{color:var(--t2);margin:0 0 16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px}
+.head{display:flex;align-items:center;gap:12px}.av{width:40px;height:40px;border-radius:12px;background:#fde8e8;color:var(--err);display:grid;place-items:center;flex:none}
+.head b{font-size:15px;font-weight:600}.head small{display:block;color:var(--t2);font-size:12px}.grow{flex:1}
+.pill{font-size:12px;font-weight:600;padding:3px 10px;border-radius:999px;background:#e3f4ea;color:var(--ok)}
+.btn{display:inline-flex;align-items:center;gap:8px;height:38px;padding:0 16px;border-radius:999px;border:1px solid var(--line);background:var(--card);font:inherit;font-weight:500}
+.btn.pri{background:var(--pri);border-color:var(--pri);color:#fff}.round{width:38px;height:38px;border-radius:50%;border:1px solid var(--line);background:var(--card);display:grid;place-items:center;flex:none}
+.round.pri{background:var(--pri);border-color:var(--pri);color:#fff;width:46px;height:46px}
+svg.i{width:20px;height:20px;fill:currentColor}
+.seg{display:inline-flex;background:#eceef1;border-radius:12px;padding:3px;gap:2px}.seg span{padding:6px 14px;border-radius:9px;font-weight:500;color:var(--t2);display:flex;gap:6px;align-items:center}
+.seg span.on{background:#fff;color:var(--pri);box-shadow:0 1px 2px #0002}.dot{min-width:18px;height:18px;border-radius:9px;background:var(--warn);color:#fff;font-size:11px;font-weight:700;display:grid;place-items:center;padding:0 5px}.dot.r{background:var(--err)}
+.plan{position:relative;background:var(--paper);border:1px solid var(--line);border-radius:14px;aspect-ratio:1000/688;overflow:hidden}
+.plan svg{position:absolute;inset:0;width:100%;height:100%}
+.room{fill:rgba(28,31,36,.03);stroke:rgba(91,99,110,.35);stroke-width:1.5}
+.room.warn{fill:rgba(245,158,11,.40);stroke:var(--warn);stroke-width:2.5}.room.soft{fill:rgba(245,158,11,.13);stroke:rgba(245,158,11,.55)}
+.room.alarm{fill:rgba(229,72,77,.40);stroke:var(--err);stroke-width:3}.room.past{fill:rgba(245,158,11,.10);stroke:rgba(245,158,11,.45);stroke-dasharray:5 4}
+.wall{stroke:var(--wall);stroke-width:7;fill:none;stroke-linecap:square}.wall.t{stroke-width:3}
+.trail{fill:none;stroke:var(--err);stroke-width:3;stroke-dasharray:2 9;stroke-linecap:round;opacity:.75}
+.mk{position:absolute;transform:translate(-50%,-50%);width:32px;height:32px;border-radius:10px;background:#fff;border:1px solid var(--line);box-shadow:0 1px 3px #0003;display:grid;place-items:center;color:var(--t2)}
+.mk svg{width:18px;height:18px;fill:currentColor}.mk.warn{background:#fdecc8;border-color:var(--warn);color:#b45309}.mk.alarm{background:#fbd5d6;border-color:var(--err);color:var(--err)}
+.mk.past{border-color:rgba(245,158,11,.6);color:#b45309}.mk .n{position:absolute;top:-9px;right:-9px;width:18px;height:18px;border-radius:50%;background:var(--err);color:#fff;font-size:11px;font-weight:700;display:grid;place-items:center}
+.wrap.m .mk{width:26px;height:26px;border-radius:8px}.wrap.m .mk svg{width:15px;height:15px}
+.lab{position:absolute;transform:translate(-50%,-50%);font-size:12px;font-weight:500;color:rgba(28,31,36,.75)}.wrap.m .lab{font-size:10px}
+.tl{margin-top:14px}.bar{position:relative;height:34px}.track{position:absolute;left:0;right:0;top:15px;height:5px;border-radius:3px;background:#e4e7eb}
+.fill{position:absolute;left:0;top:15px;height:5px;border-radius:3px;background:var(--pri)}
+.tick{position:absolute;top:8px;width:3px;height:19px;border-radius:2px;background:var(--warn)}.tick.r{background:var(--err)}.tick.g{background:var(--ok)}
+.knob{position:absolute;top:6px;width:22px;height:22px;border-radius:50%;background:#fff;border:3px solid var(--pri);transform:translateX(-50%);box-shadow:0 1px 4px #0004}
+.times{display:flex;justify-content:space-between;color:var(--t2);font-size:12px;margin-top:2px}
+.ctl{display:flex;align-items:center;gap:10px;margin-top:8px}.now{font-weight:600;font-variant-numeric:tabular-nums}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:18px;margin-top:14px}
+.ev{display:flex;gap:10px;align-items:center;padding:9px 8px;border-radius:12px}.ev + .ev{border-top:1px solid var(--line)}.ev.cur{background:var(--soft);border-top-color:transparent}
+.ev.fut{opacity:.42}.ev .a{width:30px;height:30px;border-radius:9px;display:grid;place-items:center;background:#fde8e8;color:var(--err);flex:none}.ev .a.w{background:#fdecc8;color:#b45309}.ev .a.g{background:#e3f4ea;color:var(--ok)}
+.ev .tx{flex:1;min-width:0}.ev .tx b{font-weight:500;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ev small{color:var(--t2);font-size:12px}
+.ev .tm{font-size:12px;color:var(--t2);font-variant-numeric:tabular-nums}
+.legend{display:flex;gap:16px;flex-wrap:wrap;color:var(--t2);font-size:12px;margin-top:10px}.sw{display:inline-block;width:14px;height:14px;border-radius:4px;vertical-align:-2px;margin-right:6px}
+.note{margin-top:16px;color:var(--t2);font-size:13px}
+.vt{font-size:13px;font-weight:700;color:var(--pri);margin:0 0 8px}
+.rows .r{display:grid;grid-template-columns:190px 1fr;gap:10px;align-items:center;font-size:12px;margin-top:6px}.rows .b{position:relative;height:12px;border-radius:4px;background:#eef0f3}.rows .b i{position:absolute;top:0;bottom:0;border-radius:4px;background:var(--err)}
+</style></head><body><div id="out"></div>
+<script>
+const P={run:"M13.5,5.5C14.59,5.5 15.5,4.58 15.5,3.5C15.5,2.38 14.59,1.5 13.5,1.5C12.39,1.5 11.5,2.38 11.5,3.5C11.5,4.58 12.39,5.5 13.5,5.5M9.89,19.38L10.89,15L13,17V23H15V15.5L12.89,13.5L13.5,10.5C14.79,12 16.79,13 19,13V11C17.09,11 15.5,10 14.69,8.58L13.69,7C13.29,6.38 12.69,6 12,6C11.69,6 11.5,6.08 11.19,6.08L6,8.28V13H8V9.58L9.79,8.88L8.19,17L3.29,16L2.89,18L9.89,19.38Z",
+door:"M8,3C6.89,3 6,3.89 6,5V21H18V5C18,3.89 17.11,3 16,3H8M8,5H16V19H8V5M13,11V13H15V11H13Z",win:"M4,3H20V19H4V3M6,5V10H11V5H6M13,5V10H18V5H13M6,12V17H11V12H6M13,12V17H18V12H13M2,20H22V22H2V20Z",
+play:"M8,5.14V19.14L19,12.14L8,5.14Z",pause:"M14,19H18V5H14M6,19H10V5H6V19Z",alert:"M13,14H11V10H13M13,18H11V16H13M1,21H23L12,2L1,21Z",back:"M11,18V6L2.5,12M12,6V18L20.5,12",fwd:"M13,6V18L21.5,12M4,18L12.5,12L4,6V18Z",
+shield:"M12,1L3,5V11C3,16.55 6.84,21.74 12,23C17.16,21.74 21,16.55 21,11V5L12,1Z",close:"M19,6.41L17.59,5L12,10.59L6.41,5L5,6.41L10.59,12L5,17.59L6.41,19L12,13.41L17.59,19L19,17.59L13.41,12L19,6.41Z",plan:"M3,3H21V21H3V3M5,5V19H11V13H19V5H5M13,15V19H19V15H13Z"};
+const ic=(k)=>`<svg class="i" viewBox="0 0 24 24"><path fill-rule="evenodd" d="${P[k]}"/></svg>`;
+const pct=(x,y)=>`left:${x/10}%;top:${y/6.88}%`;
+// Erfundener Alarm: 13:22:20 Terrassentür, +4 s Bewegung Wohnzimmer, +11 s Bewegung Flur, +19 s Bewegung Küche, +23 s deaktiviert. Stand der Wiedergabe: +12 s
+const plan=(m)=>`<div class="plan"><svg viewBox="0 0 1000 688" preserveAspectRatio="none">
+ <polygon class="room past" points="560,40 960,40 960,460 740,460 740,300 560,300"/>
+ <polygon class="room warn" points="40,40 300,40 300,360 40,360"/>
+ <polygon class="room" points="300,40 560,40 560,300 300,300"/><polygon class="room" points="40,360 300,360 300,648 40,648"/>
+ <path class="wall" d="M40,40H960V648H40Z"/><path class="wall t" d="M300,40V648M300,300H560M560,40V300M560,300H740V460H960M40,360H300"/>
+ <path class="trail" d="M960,380 C900,300 840,200 780,130 C600,150 380,150 170,150"/></svg>
+ <span class="lab" style="${pct(170,240)}">Flur</span><span class="lab" style="${pct(430,180)}">Küche</span><span class="lab" style="${pct(800,250)}">Wohnzimmer</span><span class="lab" style="${pct(170,520)}">Bad</span>
+ <span class="mk alarm" style="${pct(960,380)}">${ic("door")}<span class="n">1</span></span><span class="mk past" style="${pct(780,130)}">${ic("run")}<span class="n">2</span></span>
+ <span class="mk warn" style="${pct(170,150)}">${ic("run")}<span class="n">3</span></span><span class="mk" style="${pct(430,110)}">${ic("run")}</span>
+ <span class="mk" style="${pct(45,220)}">${ic("door")}</span><span class="mk" style="${pct(430,40)}">${ic("win")}</span><span class="mk" style="${pct(170,648)}">${ic("win")}</span></div>`;
+const tl=()=>`<div class="tl"><div class="bar"><div class="track"></div><div class="fill" style="width:52%"></div>
+ <span class="tick r" style="left:0%"></span><span class="tick" style="left:17.4%"></span><span class="tick" style="left:47.8%"></span><span class="tick" style="left:82.6%"></span><span class="tick g" style="left:99.6%"></span>
+ <span class="knob" style="left:52%"></span></div><div class="times"><span>13:22:20</span><span>13:22:31</span><span>13:22:43</span></div></div>`;
+const ctl=(m)=>`<div class="ctl"><span class="round">${ic("back")}</span><span class="round pri">${ic("pause")}</span><span class="round">${ic("fwd")}</span>
+ <span class="now">13:22:32 <span style="color:var(--t2);font-weight:400">· +12 s von 23 s</span></span><span class="grow"></span>${m?"":`<span class="seg"><span>0,5×</span><span class="on">1×</span><span>2×</span><span>4×</span></span>`}</div>`;
+const floors=`<span class="seg"><span>Keller</span><span class="on">Erdgeschoss <i class="dot r">3</i></span><span>Obergeschoss</span></span>`;
+const evs=[["a","door","Terrassentür geöffnet","Auslöser · Eingangsverzögerung","13:22:20",""],["a w","run","Bewegung Wohnzimmer","Wohnzimmer","+4 s",""],["a w","run","Bewegung Flur","Flur","+11 s","cur"],["a w","run","Bewegung Küche","Küche","+19 s","fut"],["a g","shield","Deaktiviert · Diego","","+23 s","fut"]];
+const list=`<div class="vt" style="color:var(--text)">Ablauf</div>${evs.map(([c,i,t,s,tm,k])=>`<div class="ev ${k}"><span class="${c}">${ic(i)}</span><span class="tx"><b>${t}</b><small>${s}</small></span><span class="tm">${tm}</span></div>`).join("")}`;
+const legend=`<div class="legend"><span><i class="sw" style="background:rgba(245,158,11,.45)"></i>gerade aktiv</span><span><i class="sw" style="background:rgba(245,158,11,.12);border:1px dashed var(--warn)"></i>vorher aktiv</span><span><i class="sw" style="background:#fbd5d6;border:1px solid var(--err)"></i>Auslöser</span><span><b style="color:var(--err)">1 2 3</b>&nbsp; Reihenfolge · gepunktete Linie = Weg</span></div>`;
+const head=(btn)=>`<div class="head"><span class="av">${ic("alert")}</span><div><b>Alarmanlage · 30. Nov.</b><small>Zuerst: Terrassentür · 23 s</small></div><span class="grow"></span><span class="pill">Quittiert von Diego</span>${btn}</div>`;
+const V=location.hash.slice(1)||"a";
+let h="";
+if(V==="a") h=`<div class="wrap"><h1>Variante A · Wiedergabe im Protokoll</h1><p class="sub">Der Alarm klappt wie heute auf; über den Balken der Sensoren steht neu der Plan mit Zeitleiste. Kein eigenes Fenster.</p>
+ <div class="card">${head("")}<div class="cols"><div><div style="display:flex;align-items:center;gap:10px;margin-bottom:10px">${floors}<span class="grow"></span><span class="btn">${ic("plan")}Nur Balken zeigen</span></div>${plan()}${tl()}${ctl()}${legend}</div><div>${list}</div></div>
+ <div class="rows" style="margin-top:16px"><div class="r"><span>Terrassentür</span><span class="b"><i style="left:0;right:0"></i></span></div><div class="r"><span>Bewegung Wohnzimmer</span><span class="b"><i style="left:17.4%;width:38%"></i></span></div><div class="r"><span>Bewegung Flur</span><span class="b"><i style="left:47.8%;right:0"></i></span></div></div></div>
+ <p class="note">Vorteil: alles an einem Ort, der Plan steht neben dem Ablauf. Nachteil: die Karte im Protokoll wird hoch, der Plan bleibt mittelgross.</p></div>`;
+if(V==="b") h=`<div class="wrap"><h1>Variante B · Eigenes Fenster "Auf dem Plan abspielen" <span style="font-size:12px;font-weight:600;padding:2px 9px;border-radius:999px;background:var(--soft);color:var(--pri);vertical-align:3px">Empfehlung</span></h1><p class="sub">Im Protokoll bleibt der Alarm, wie er ist, mit einem neuen Knopf. Der Knopf öffnet ein grosses Fenster: Plan gross, Zeitleiste darunter, Ablauf rechts.</p>
+ <div class="card" style="margin-bottom:16px">${head(`<span class="btn pri">${ic("play")}Auf dem Plan abspielen</span>`)}</div>
+ <div class="card" style="box-shadow:0 18px 50px #0003"><div class="head" style="margin-bottom:12px"><span class="av" style="background:var(--soft);color:var(--pri)">${ic("plan")}</span><div><b style="font-size:17px">Alarm vom 30. Nov., 13:22</b><small>Aufgezeichnet mit dem Plan von damals · 3 Stockwerke</small></div><span class="grow"></span>${floors}<span class="round">${ic("close")}</span></div>
+ <div class="cols" style="grid-template-columns:minmax(0,1fr) 330px;margin-top:0"><div>${plan()}${tl()}${ctl()}${legend}</div><div>${list}</div></div></div>
+ <p class="note">Vorteil: der Plan hat Platz, das Protokoll bleibt schlank, dasselbe Fenster dient auf dem Handy als Vollbild. Ein Stockwerk mit Geschehen trägt eine Marke; "Mitgehen" wechselt beim Abspielen von selbst zum Stockwerk, auf dem gerade etwas geschieht.</p></div>`;
+if(V==="m") h=`<div class="wrap m"><div class="head" style="margin-bottom:10px"><span class="av" style="background:var(--soft);color:var(--pri)">${ic("plan")}</span><div><b>Alarm vom 30. Nov., 13:22</b><small>23 s · 3 Stockwerke</small></div><span class="grow"></span><span class="round">${ic("close")}</span></div>
+ <div style="margin-bottom:10px"><span class="seg"><span>KG</span><span class="on">EG <i class="dot r">3</i></span><span>OG</span></span></div>${plan(1)}${tl()}${ctl(1)}
+ <div class="card" style="margin-top:12px;padding:8px 10px">${evs.slice(1,4).map(([c,i,t,s,tm,k])=>`<div class="ev ${k}"><span class="${c}">${ic(i)}</span><span class="tx"><b>${t}</b><small>${s}</small></span><span class="tm">${tm}</span></div>`).join("")}</div></div>`;
+document.getElementById("out").innerHTML=h;
+</script></body></html>
