@@ -41,7 +41,12 @@ for (const mobile of [false, true]) {
     check(`${tag}: Verschieben seitlich und hoch/runter wirkt (translate)`, await s.ev("const t=r.querySelector('#ag-planedit [data-pl-layer]').style.transform; return t.includes('translate(-8.5%') && /, 5\\.\\d+%\\)/.test(t)"));
     // Seit 1.117.0 (Wunsch des Nutzers 2026-12-02): Räume und Sensoren gehen mit dem Bild mit (verschieben, zoomen, drehen), genau wie das Bild
     const rel = () => s.ev("const d=r.getElementById('ag-planedit'); const im=d.querySelector('.ag-pl-img').getBoundingClientRect(); const c=(e)=>{const b=e.getBoundingClientRect(); return [b.left+b.width/2, b.top+b.height/2]}; const ic=c(d.querySelector('.ag-pl-img')); const mk=c(d.querySelector('[data-pe-mark]')); const rm=c(d.querySelector('.ag-pl-room')); const dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]); const mb=d.querySelector('[data-pe-mark]').getBoundingClientRect(); return JSON.stringify({ mk: dist(mk, ic), rm: dist(rm, ic), size: Math.round(mb.width), up: Math.round(mb.width) === Math.round(mb.height) })");
-    const moved = JSON.parse(await rel());
+    // Auf dem Runner der CI stand die Fläche einmal noch nicht (en/Handy, 1.118.0: Verhältnis 1,22 statt 1,505): warten, bis die Lage steht
+    let moved = JSON.parse(await rel());
+    for (let i = 0; i < 20 && Math.abs(moved.mk / rel0.mk - 1.505) >= 0.03; i += 1) {
+      await s.page.waitForTimeout(150);
+      moved = JSON.parse(await rel());
+    }
     check(`${tag}: Sensoren und Räume gehen mit dem Bild mit: ihr Abstand zur Bildmitte wächst mit dem Zoom (150,5 %)`, Math.abs(moved.mk / rel0.mk - 1.505) < 0.03 && Math.abs(moved.rm / rel0.rm - 1.505) < 0.03, JSON.stringify({ rel0, moved }));
     check(`${tag}: die Symbole der Sensoren bleiben gleich gross und aufrecht (sie zoomen und drehen nicht mit)`, Math.abs(moved.size - rel0.size) <= 1 && moved.up, JSON.stringify({ rel0, moved }));
     check(`${tag}: der Zähler der Änderungen zeigt Änderungen, Zurücksetzen ist frei`, await s.ev("return !r.querySelector('#ag-planedit [data-pe=tf-reset]').disabled && !r.querySelector('#ag-planedit [data-pe=save]').disabled"));
