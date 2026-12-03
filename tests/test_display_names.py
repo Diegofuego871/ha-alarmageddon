@@ -14,7 +14,7 @@ from homeassistant.core import HomeAssistant
 from pytest_homeassistant_custom_component.common import async_mock_service
 
 from custom_components.alarmageddon import backup, display_names
-from custom_components.alarmageddon.const import DATA_PLANS, MAX_DISPLAY_NAMES, MAX_PLAN_NAME, PLANS_STORE_KEY
+from custom_components.alarmageddon.const import DATA_PLANS, MAX_DISPLAY_NAME, MAX_DISPLAY_NAMES, PLANS_STORE_KEY
 from custom_components.alarmageddon.settings import async_get_settings, valid_display_names
 
 from .conftest import setup_alarm
@@ -72,7 +72,7 @@ async def test_an_empty_name_removes_the_display_name(hass: HomeAssistant, hass_
 
 
 @pytest.mark.parametrize(("entity", "name", "code"), [
-    (SENSOR, "x" * (MAX_PLAN_NAME + 1), "name_invalid"),
+    (SENSOR, "x" * (MAX_DISPLAY_NAME + 1), "name_invalid"),
     ("light.kueche", "Küche", "invalid_entity"),
     ("binary_sensor.Fenster", "Küche", "invalid_entity"),
     ("binary_sensor.a b", "Küche", "invalid_entity"),
@@ -87,7 +87,7 @@ async def test_set_display_name_rejects_invalid_input_and_changes_nothing(hass: 
 
 
 def test_stored_display_names_drop_everything_invalid_and_are_limited() -> None:
-    raw = {SENSOR: " Küche ", "light.x": "Licht", OTHER: "", "sensor.temp": "x" * (MAX_PLAN_NAME + 1), "binary_sensor.ok": 5, 7: "Zahl", "sensor.luft": "Luft"}
+    raw = {SENSOR: " Küche ", "light.x": "Licht", OTHER: "", "sensor.temp": "x" * (MAX_DISPLAY_NAME + 1), "binary_sensor.ok": 5, 7: "Zahl", "sensor.luft": "Luft"}
     assert valid_display_names(raw) == {SENSOR: "Küche", "sensor.luft": "Luft"}
     assert valid_display_names(None) == {} and valid_display_names(["a"]) == {}
     many = {f"binary_sensor.s{i}": "Name" for i in range(MAX_DISPLAY_NAMES + 50)}
@@ -217,3 +217,18 @@ async def test_a_failing_takeover_of_the_names_never_fails_saving_the_plan(hass:
     monkeypatch.setattr(display_names, "async_from_plan", boom)
     reply = await _save(ws, [floor(marks=[{"e": SENSOR, "x": 10, "y": 20, "name": "Küche"}])], registry.rev)
     assert reply["success"] and registry.floors[0]["marks"][0]["name"] == "Küche"
+
+
+async def test_a_display_name_may_be_longer_than_a_name_of_the_plan(hass: HomeAssistant, hass_ws_client) -> None:
+    """1.127.0 (Wunsch des Nutzers): bis MAX_DISPLAY_NAME Zeichen, im Sensor-Blatt und an der Marke des Plans; ein Zeichen mehr wird abgelehnt."""
+    await _system(hass)
+    ws = await hass_ws_client(hass)
+    registry = hass.data[DATA_PLANS]
+    long = "Küche " + "x" * (MAX_DISPLAY_NAME - 6)
+    assert len(long) == MAX_DISPLAY_NAME == 80
+    assert (await _save(ws, [floor(marks=[{"e": SENSOR, "x": 10, "y": 20}])], registry.rev))["success"]
+    assert (await _set(ws, SENSOR, long))["success"] and registry.floors[0]["marks"][0]["name"] == long
+    assert (await _save(ws, [floor(marks=[{"e": SENSOR, "x": 10, "y": 20, "name": long[:-1]}])], registry.rev))["success"]
+    assert (await async_get_settings(hass)).display_names == {SENSOR: long[:-1]}
+    too_long = await _save(ws, [floor(marks=[{"e": SENSOR, "x": 10, "y": 20, "name": long + "x"}])], registry.rev)
+    assert not too_long["success"] and too_long["error"]["code"] == "name_invalid"

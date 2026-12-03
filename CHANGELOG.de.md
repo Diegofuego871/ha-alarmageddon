@@ -7,6 +7,12 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [1.127.0] - 2026-12-03
+
+### Geändert
+
+- **Ein Anzeigename darf bis zu 80 Zeichen lang sein** statt 40 (Wunsch eines Nutzers: 40 waren teilweise knapp), in den Sensor-Einstellungen und im Plan-Editor. Namen von Stockwerken, Bereichen und Zonen bleiben bei 40.
+
 ## [1.126.0] - 2026-12-03
 
 ### Hinzugefügt
@@ -3023,6 +3029,7 @@ Erste Vorabversion: der Kern der Alarmanlage mit Unterstützung für Apple HomeK
 - **Neustart:** Zustand, Verzögerungen und Alarm laufen nach einem Neustart oder beim Ändern der Optionen weiter. Eine Eingangsverzögerung, die während des Neustarts abgelaufen ist, wird zum Alarm. Ein Sensor, der aus "nicht verfügbar" als offen zurückkommt, löst nicht aus.
 - **Sprachen:** Englisch und Deutsch.
 
+[1.127.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.127.0
 [1.126.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.126.0
 [1.124.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.124.0
 [1.123.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.123.0

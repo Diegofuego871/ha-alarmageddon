@@ -797,7 +797,7 @@
       (window.__aliasCalls = window.__aliasCalls || []).push({ entity_id: msg.entity_id, name: msg.name });
       if (window.__failAlias) throw err("unknown_error", "kaputt");
       const name = String(msg.name || "").replace(/\s+/g, " ").trim();
-      if (name.length > 40) throw err("name_invalid", "Invalid display name");
+      if (name.length > 80) throw err("name_invalid", "Invalid display name");
       window.__aliases = window.__aliases || {};
       if (name) window.__aliases[msg.entity_id] = name; else delete window.__aliases[msg.entity_id];
       window.__aliasesToPlan();
@@ -1397,7 +1397,7 @@
   // ?plan=sample: Beispielplan (Keller, Erdgeschoss mit gezeichnetem Grundriss, Garage); sonst leer. Tests: window.__setPlans(floors) ändert den Plan
   // "von einem anderen Gerät" (Revision steigt), window.__planUploadFail = { status, error } lässt den nächsten Upload scheitern.
   const PL = { rev: 0, floors: [], images: {}, blobs: {} };
-  const PLAN_LIMITS = { floors: 12, rooms: 60, points: 64, marks: 400, name: 40, short: 4, image_bytes: 3 * 1024 * 1024, total_bytes: 12 * 1024 * 1024, side: 4096, width: 1000, height: 750 };
+  const PLAN_LIMITS = { floors: 12, rooms: 60, points: 64, marks: 400, name: 40, alias: 80, short: 4, image_bytes: 3 * 1024 * 1024, total_bytes: 12 * 1024 * 1024, side: 4096, width: 1000, height: 750 };
   const planSvg = () => {
     const k = 1.6; const L = (x1, y1, x2, y2, w = 5) => `<line x1="${x1 * k}" y1="${y1 * k}" x2="${x2 * k}" y2="${y2 * k}" stroke-width="${w}"/>`;
     return `<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1100" viewBox="0 0 1600 1100"><rect width="1600" height="1100" fill="#fbfaf6"/>

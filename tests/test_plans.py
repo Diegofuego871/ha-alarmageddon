@@ -1198,7 +1198,7 @@ def test_the_display_name_and_the_label_of_a_sensor_are_kept_and_a_plain_mark_ha
     assert pl.validate_floors(got, {}) == got, "die gespeicherte Form ist stabil"
 
 
-@pytest.mark.parametrize("extra", [{"label": "auto"}, {"label": "ON"}, {"label": True}, {"label": ["on"]}, {"name": ""}, {"name": "   "}, {"name": "x" * 41}, {"name": 5}], ids=str)
+@pytest.mark.parametrize("extra", [{"label": "auto"}, {"label": "ON"}, {"label": True}, {"label": ["on"]}, {"name": ""}, {"name": "   "}, {"name": "x" * 81}, {"name": 5}], ids=str)
 def test_an_unknown_label_or_an_unusable_display_name_of_a_sensor_is_refused(extra) -> None:
     """Die Wahl nur aus der Liste, der Anzeigename wie jeder Name des Plans (nicht leer, höchstens 40 Zeichen)."""
     with pytest.raises(pl.PlanError):

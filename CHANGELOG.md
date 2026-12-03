@@ -7,6 +7,12 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.127.0] - 2026-12-03
+
+### Changed
+
+- **A display name may be up to 80 characters long** instead of 40 (wish of a user: 40 were sometimes tight), in the sensor settings and in the plan editor. Names of floors, areas and zones stay at 40.
+
 ## [1.126.0] - 2026-12-03
 
 ### Added
@@ -3023,6 +3029,7 @@ First pre-release: the alarm core with Apple HomeKit support. The graphical setu
 - **Restart:** state, delays and alarm continue after a restart or when the options change. An entry delay that ran out during the restart becomes an alarm. A sensor that comes back from "unavailable" as open does not trigger.
 - **Languages:** English and German.
 
+[1.127.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.127.0
 [1.126.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.126.0
 [1.124.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.124.0
 [1.123.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.123.0

@@ -7,7 +7,7 @@ const { ic, esc, fmtDur, DC, MODE_KEY, MODE_ICON, OPTIONS, TYPES, DEFAULT_PRESET
 const { loaderHtml, loaderStart } = await import(`./loader.js${V}`);
 
 const ALL_MODES = ["home", "away", "night"];
-const ALIAS_MAX = 40; // wie ein Name im Plan (MAX_PLAN_NAME)
+const ALIAS_MAX = 80; // wie der Server (MAX_DISPLAY_NAME)
 const SCOPES = [...ALL_MODES, "always"]; // Bereiche mit eigenen Werten: die Modi und der Reiter "Immer aktiv" (deaktivierter Zustand)
 // "Immer aktiv" selbst hängt nie an einem Modus: sein Wert steht immer im Bereich "always"
 // Schalter "Immer aktiv ignorieren" (1.4.0): nur für Sensoren mit "Immer aktiv", die zugleich in der Zone des scharfen Modus stehen; Standard aus.

@@ -28,7 +28,7 @@ from .const import (
     CONF_SENSOR_OPTIONS,
     DATA_SETTINGS,
     MAX_DISPLAY_NAMES,
-    MAX_PLAN_NAME,
+    MAX_DISPLAY_NAME,
     DATA_SETTINGS_LOCK,
     BATTERY_CHECKS_RANGE,
     BATTERY_THRESHOLD_RANGE,
@@ -707,11 +707,11 @@ DISPLAY_ENTITY_RE = re.compile(r"^(?:binary_sensor|sensor)\.[a-z0-9_]{1,200}$")
 
 
 def clean_display_name(value: Any) -> str | None:
-    """Ein Anzeigename: Leerraum zusammengezogen, 1 bis MAX_PLAN_NAME Zeichen; sonst None."""
+    """Ein Anzeigename: Leerraum zusammengezogen, 1 bis MAX_DISPLAY_NAME Zeichen; sonst None."""
     if not isinstance(value, str):
         return None
     text = " ".join(value.split())
-    return text if 0 < len(text) <= MAX_PLAN_NAME else None
+    return text if 0 < len(text) <= MAX_DISPLAY_NAME else None
 
 
 def valid_display_names(raw: Any) -> dict[str, str]:

@@ -36,6 +36,7 @@ from .const import (
     MAX_PLAN_FLOORS,
     MAX_PLAN_IMAGE_BYTES,
     MAX_PLAN_MARKS,
+    MAX_DISPLAY_NAME,
     MAX_PLAN_NAME,
     MAX_PLAN_PENDING,
     MAX_PLAN_PIXELS,
@@ -375,7 +376,7 @@ def validate_floors(raw: Any, images: dict[str, dict[str, Any]]) -> list[dict[st
             seen_marks.add(mark["e"])
             placed: dict[str, Any] = {"e": mark["e"], "x": x, "y": y}
             if mark.get("name") is not None:
-                placed["name"] = clean_name(mark["name"], f"{mpath}.name")
+                placed["name"] = clean_name(mark["name"], f"{mpath}.name", MAX_DISPLAY_NAME)
             if mark.get("label") is not None:
                 if not isinstance(mark["label"], str) or mark["label"] not in MARK_LABELS:
                     raise PlanError("invalid_plan", f"{mpath}.label")
@@ -692,7 +693,7 @@ class Plans:
             "areas": sorted(({"id": key, "name": name} for key, name in self._areas_safe().items()), key=lambda item: (item["name"].casefold(), item["id"])),
             "images": {key: {"w": item["w"], "h": item["h"], "size": item["size"], "url": f"{PLAN_IMAGES_URL}/{key}"} for key, item in self.images.items() if key in used},
             "limits": {
-                "floors": MAX_PLAN_FLOORS, "rooms": MAX_PLAN_ROOMS, "points": MAX_PLAN_POINTS, "marks": MAX_PLAN_MARKS, "name": MAX_PLAN_NAME, "short": MAX_PLAN_SHORT,
+                "floors": MAX_PLAN_FLOORS, "rooms": MAX_PLAN_ROOMS, "points": MAX_PLAN_POINTS, "marks": MAX_PLAN_MARKS, "name": MAX_PLAN_NAME, "alias": MAX_DISPLAY_NAME, "short": MAX_PLAN_SHORT,
                 "image_bytes": MAX_PLAN_IMAGE_BYTES, "total_bytes": MAX_PLAN_TOTAL_BYTES, "side": MAX_PLAN_SIDE, "width": PLAN_WIDTH,
                 "height": PLAN_DEFAULT_HEIGHT, "used_bytes": sum(item["size"] for key, item in self.images.items() if key in used),
             },

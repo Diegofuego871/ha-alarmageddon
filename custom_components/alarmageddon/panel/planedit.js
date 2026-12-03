@@ -1231,7 +1231,7 @@ export class PlanEditUi {
 
   // Der Name des Sensors, wie er ins Feld passt (höchstens so lang wie ein Anzeigename sein darf)
   _markDefault(e) {
-    return String(this.host._realName(e) || "").replace(/\s+/g, " ").trim().slice(0, this.limits.name || 40).trim();
+    return String(this.host._realName(e) || "").replace(/\s+/g, " ").trim().slice(0, this.limits.alias || 80).trim();
   }
 
   _markSnap() {
@@ -1255,7 +1255,7 @@ export class PlanEditUi {
     const problem = f.error ? `<div class="ag-err ag-small" role="alert">${t(f.error)}</div>` : "";
     const opts = [["", "plMarkLabel_auto", "viewOptions"], ["on", "plMarkLabel_on", "eye"], ["off", "plMarkLabel_off", "eyeOff"]];
     return `<div class="ag-dlg-body">${iconTitle("pencil", "on", `${this._t("plMarkTitle")}: ${real}`)}
-      ${chapter(this._t("plMarkAlias"), `<label class="ag-pl-field"><input class="ag-input" data-pe="mk-name" maxlength="${this.limits.name || 40}" value="${esc(f.name)}" placeholder="${esc(real)}" autocomplete="off" aria-label="${t("plMarkAlias")}"><button type="button" class="ag-clear" data-pe="field-clear" data-for="mk-name" aria-label="${t("plClearField")}" title="${t("plClearField")}" ${f.name ? "" : "hidden"}>${ic("close", 16)}</button></label>${problem}`, this._t("plMarkAliasHint"))}
+      ${chapter(this._t("plMarkAlias"), `<label class="ag-pl-field"><input class="ag-input" data-pe="mk-name" maxlength="${this.limits.alias || 80}" value="${esc(f.name)}" placeholder="${esc(real)}" autocomplete="off" aria-label="${t("plMarkAlias")}"><button type="button" class="ag-clear" data-pe="field-clear" data-for="mk-name" aria-label="${t("plClearField")}" title="${t("plClearField")}" ${f.name ? "" : "hidden"}>${ic("close", 16)}</button></label>${problem}`, this._t("plMarkAliasHint"))}
       ${chapter(this._t("plMarkLabel"), `<div class="ag-seg small ag-pl-marklabel ag-pl-stack" role="tablist" data-seg="plmarklabel" aria-label="${t("plMarkLabel")}">${opts.map(([k, label, icon]) => `<button type="button" role="tab" data-pe="mk-label" data-v="${k}" class="${f.label === k ? "on" : ""}" aria-selected="${f.label === k}">${ic(icon, 20)}<span>${t(label)}</span></button>`).join("")}</div>`, this._t("plMarkLabelHint"))}
       <div class="ag-dlg-btns"><button class="ag-btn" data-pe="mark-cancel">${t("cancel")}</button><button class="ag-btn primary" data-pe="mark-ok">${ic("check", 18)}${t("apply")}</button></div></div>`;
   }
@@ -1268,7 +1268,7 @@ export class PlanEditUi {
     if (input) f.name = input.value;
     let name = f.name.replace(/\s+/g, " ").trim();
     if (name === this._markDefault(f.e)) name = ""; // unverändert vorausgefüllt: kein eigener Anzeigename
-    if (name.length > (this.limits.name || 40)) {
+    if (name.length > (this.limits.alias || 80)) {
       f.error = "plNameEmpty";
       this.renderMark();
       return;
