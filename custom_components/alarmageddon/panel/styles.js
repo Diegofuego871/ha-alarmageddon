@@ -2437,7 +2437,9 @@ svg .ag-dl-i { background: none; }
 .ag-pl-tip.flip-y { transform: translate(14px, calc(-100% - 14px)); }
 .ag-pl-tip.flip-x.flip-y { transform: translate(calc(-100% - 14px), calc(-100% - 14px)); }
 .ag-pl-tiphead { display: flex; align-items: center; gap: 8px; min-width: 0; }
-.ag-pl-tiphead > b { flex: 1; min-width: 0; font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
+.ag-pl-tipname { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.ag-pl-tipname > b { font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
+.ag-pl-tipname > small { font-size: 12px; overflow-wrap: anywhere; }
 .ag-pl-tiphead > .ag-iconbtn { flex: none; width: 30px; height: 30px; margin: -4px -6px -4px 0; }
 .ag-pl-tipline { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 22px; }
 .ag-pl-tip > .ag-btn { margin-top: 4px; justify-content: center; height: 36px; }

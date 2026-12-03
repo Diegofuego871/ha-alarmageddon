@@ -33,6 +33,12 @@ for (const mobile of [false, true]) {
     check(`${tag}: das Mini-Fenster liegt ganz in der Karte und ist lesbar breit`, tip.x >= card.x - 1 && tip.r <= card.r + 1 && tip.w >= 180, JSON.stringify({ tip, card }));
     await s.tap('.ag-pl-tip [data-pv="tip-close"]');
     check(`${tag}: das X schliesst das Mini-Fenster`, await s.waitFor("return !r.querySelector('.ag-pl-tip')"));
+    // 1.122.0 (Wunsch des Nutzers 2026-12-03): das Mini-Fenster nennt den Anzeigenamen des Plans, den Namen des Sensors klein darunter
+    const tipE = await s.ev("const m=r.host.plan.current().marks[0]; m.name='Kurzname'; r.host._renderList(); return m.e");
+    await s.ev(`r.querySelector('.ag-pl-card [data-pv=mark][data-entity="${tipE}"]').click(); return 1`);
+    check(`${tag}: Mini-Fenster: der Anzeigename steht als Titel, der Name des Sensors klein darunter`, await s.waitFor(`const t=r.querySelector('.ag-pl-tip'); return !!t && t.querySelector('.ag-pl-tipname b').textContent === 'Kurzname' && t.querySelector('.ag-pl-tipname small')?.textContent === r.host._name(${JSON.stringify("__E__")}.replace('__E__', '${tipE}'))`));
+    await s.ev("delete r.host.plan.current().marks[0].name; r.host.plan.tip = null; r.host._renderList(); return 1");
+    await s.waitFor("return !r.querySelector('.ag-pl-tip')");
     await s.tap(MARK);
     await s.waitFor("return !!r.querySelector('.ag-pl-tip')");
     await s.tap(".ag-pl-tip [data-pv-tipopen]");
