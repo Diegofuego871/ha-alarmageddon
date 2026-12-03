@@ -12,6 +12,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 ### Changed
 
 - **Automatic backups carry the log and the alarms too** (wish of a user): both kinds of backup now contain the same. If only the log has changed since the last automatic backup and the settings have not, no further backup is created; the newest automatic one gets the log of now and the time of now, so the kept backups still show different states of the settings. Backups get larger by the log (at most one year, 5000 events and 200 alarms per alarm system).
+- **The main navigation "Overview / Log / Configuration" is taller, with the icon above the text** (wish of a user), so that it stands out as the main switch from the tab bars below it. On the phone the icon was already above the text; there the bar is taller with a larger icon.
+- **Plan editor: the tabs "Sensors", "Areas & zones" and "Plan image" are always pinned at the top of the side panel** (wish of a user). With a selected shape or sensor they used to slide below its cards and jump around; now they are the first element and stay in place while the panel scrolls.
 - **Play an alarm on the plan: the notes are one collapsed line** (wish of a user). "3 notes on this playback" opens a list; they no longer take the room of the plan, on a large screen and on the phone. A failed request colours the line orange.
 
 ## [1.121.0] - 2026-12-03

@@ -1690,7 +1690,9 @@ export class PlanEditUi {
       const tab = this.sideTab === "rooms" ? "rooms" : this.sideTab === "image" && f.image ? "image" : "sensors";
       // Je Reiter ein Symbol, bei den Bereichen und Zonen keine Zahl mehr (seit 1.119.0, Wunsch des Nutzers 2026-12-03)
       const tabs = [["sensors", t("plTray"), "sensor"], ["rooms", t("plRoomsTab"), "poly"], ...(f.image ? [["image", t("plImgTab"), "plan"]] : [])];
-      parts.push(`<div class="ag-seg small ag-pl-sidetabs" role="tablist" data-seg="plside">${tabs.map(([k, label, icon]) => `<button role="tab" data-pe="side-tab" data-tab="${k}" class="${tab === k ? "on" : ""}" aria-selected="${tab === k}">${ic(icon, 16)}<span>${label}</span></button>`).join("")}</div>`);
+      // Die Reiter stehen immer zuoberst und bleiben beim Rollen stehen (1.122.0, Wunsch des Nutzers 2026-12-03: mit einer gewählten Form oder
+      // einem gewählten Sensor rutschten sie unter deren Karten und sprangen umher)
+      parts.unshift(`<div class="ag-seg small ag-pl-sidetabs" role="tablist" data-seg="plside">${tabs.map(([k, label, icon]) => `<button role="tab" data-pe="side-tab" data-tab="${k}" class="${tab === k ? "on" : ""}" aria-selected="${tab === k}">${ic(icon, 16)}<span>${label}</span></button>`).join("")}</div>`);
       parts.push(tab === "rooms" ? this._roomsCard(f) : tab === "image" ? this._imageCard(f) : this._trayCard(f));
     }
     return parts.join("");

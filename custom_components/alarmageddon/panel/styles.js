@@ -1566,6 +1566,12 @@ button.ag-sv-tag.alarm { background: var(--ag-error-soft); color: var(--ag-error
 /* Hauptreiter am Computer: das Symbol links vom Text, etwas kleiner als auf dem Handy (dort steht es über dem Text) */
 :host(:not([narrow])) .ag-tabs > button > svg { width: 18px; height: 18px; flex: none; }
 :host(:not([narrow])) .ag-tabs > button { gap: 7px; }
+/* Hauptnavigation (1.122.0, Wunsch des Nutzers 2026-12-03): höher als jede andere Reiterleiste, das Symbol über dem Text, damit sie sich als
+   Hauptschalter von den Leisten darunter abhebt. Am Handy stand das Symbol schon oben; dort ist sie nur höher, mit grösserem Symbol. */
+:host(:not([narrow])) .ag-tabs > button { flex-direction: column; gap: 4px; min-height: 62px; padding: 6px 26px; font-size: 14px; }
+:host(:not([narrow])) .ag-tabs > button > svg { width: 24px; height: 24px; }
+:host([narrow]) .ag-tabs > button { min-height: 66px; gap: 4px; font-size: 13px; }
+:host([narrow]) .ag-tabs > button > svg { width: 26px; height: 26px; }
 /* Ladeanzeige in Sensoransicht und Protokoll (1.13.2): dieselbe wie im ganzen Panel (.ag-ld), mitten in der Grafik und etwas kleiner.
    Mit alten Daten bleiben Kennzahlen, Grafik und Liste gedimmt stehen; beim ersten Laden steht sie in einer leeren Fläche. */
 .ag-sv-chart { position: relative; }
@@ -2662,6 +2668,8 @@ dialog.ag-dlg.ag-pl-dlg { width: min(1480px, calc(100vw - 32px)); }
 .ag-pl-work .ag-pl-row .tx b { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
 .ag-pl-work .ag-pl-row .tx small { white-space: normal; }
 .ag-pl-sidetabs { width: 100%; display: flex; flex: none; }
+/* Immer zuoberst angeheftet; der Schatten in der Farbe des Fensters deckt, was darunter durchrollt */
+.ag-pl-side > .ag-pl-sidetabs { position: sticky; top: 0; z-index: 4; box-shadow: 0 -12px 0 12px var(--ag-card), 0 6px 8px -4px rgba(0,0,0,.18); }
 .ag-pl-sidetabs > button { flex: 1 1 auto; justify-content: center; gap: 6px; padding: 0 8px; min-width: 0; }
 .ag-pl-sidetabs > button > svg { flex: none; }
 .ag-pl-sidetabs > button > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

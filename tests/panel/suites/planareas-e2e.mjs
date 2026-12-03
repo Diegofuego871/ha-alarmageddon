@@ -44,6 +44,10 @@ for (const mobile of [false, true]) {
     if (!mobile) {
       const tabs = await s.ev("return [...r.querySelectorAll('#ag-planedit [data-pe=side-tab]')].map((b) => ({ text: b.textContent.trim(), icon: !!b.querySelector('svg'), w: b.scrollWidth <= b.clientWidth + 1 }))");
       check(`${tag}: Seitenleiste: jeder Reiter trägt ein Symbol, "${t.tab}" ohne Zahl, nichts abgeschnitten`, tabs.length === 3 && tabs.every((x) => x.icon && x.w) && tabs[1].text === t.tab, JSON.stringify(tabs));
+      // 1.122.0 (Wunsch des Nutzers 2026-12-03): die Reiter stehen immer zuoberst, auch mit einer gewählten Form, und bleiben beim Rollen stehen
+      await s.ev("const p=r.host.planEdit; p.sel={ kind: 'room', id: p.floor().rooms[0].id, corner: null }; p.render(); return 1");
+      const top = await s.ev("const side=r.querySelector('#ag-planedit .ag-pl-side'); const tabs=side.querySelector('.ag-pl-sidetabs'); const first=side.firstElementChild === tabs; side.scrollTop = 400; const a=side.getBoundingClientRect(), b=tabs.getBoundingClientRect(); const out={ first, scrolled: side.scrollTop > 50, stuck: Math.abs(b.top - a.top) < 2, sel: !!side.querySelector('[data-pe-part=sellabel]') }; side.scrollTop = 0; p0: r.host.planEdit.sel = null; r.host.planEdit.render(); return out");
+      check(`${tag}: Seitenleiste: die Reiter sind das oberste Element, auch mit gewählter Form, und bleiben beim Rollen oben stehen`, top.first && top.sel && top.scrolled && top.stuck, JSON.stringify(top));
       await s.tap('#ag-planedit [data-pe="side-tab"][data-tab="rooms"]');
     }
     check(`${tag}: Liste: jede Form nennt ihre Art, alle vier sind Zonen`, await s.waitFor(`const l=[...r.querySelectorAll('#ag-planedit [data-pe=room-pick]')]; return l.length === 4 && l.every((x) => x.dataset.kind === 'zone' && x.querySelector('small').textContent.startsWith(${JSON.stringify(t.zone)}))`));

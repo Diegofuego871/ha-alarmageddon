@@ -12,6 +12,8 @@ die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 ### Geändert
 
 - **Auch automatische Backups tragen Protokoll und Alarme** (Wunsch eines Nutzers): beide Arten von Backup enthalten jetzt dasselbe. Hat sich seit dem letzten automatischen Backup nur das Protokoll geändert und nicht die Einstellungen, entsteht kein weiteres Backup; das neueste automatische bekommt das Protokoll und den Zeitpunkt von jetzt, damit die aufbewahrten Backups weiterhin verschiedene Stände der Einstellungen zeigen. Backups werden um das Protokoll grösser (höchstens ein Jahr, 5000 Ereignisse und 200 Alarme je Anlage).
+- **Die Hauptnavigation "Übersicht / Protokoll / Konfiguration" ist höher, mit dem Symbol über dem Text** (Wunsch eines Nutzers), damit sie sich als Hauptschalter von den Reiterleisten darunter abhebt. Am Handy stand das Symbol schon über dem Text; dort ist die Leiste höher, mit grösserem Symbol.
+- **Plan-Editor: die Reiter "Sensoren", "Bereiche & Zonen" und "Planbild" stehen immer zuoberst in der Seitenleiste angeheftet** (Wunsch eines Nutzers). Mit einer gewählten Form oder einem gewählten Sensor rutschten sie bisher unter deren Karten und sprangen umher; jetzt sind sie das erste Element und bleiben beim Rollen stehen.
 - **Alarm auf dem Plan abspielen: die Hinweise sind eine zugeklappte Zeile** (Wunsch eines Nutzers). "3 Hinweise zu dieser Wiedergabe" öffnet eine Liste; sie nehmen dem Plan keinen Platz mehr weg, am grossen Bildschirm und am Handy. Ein gescheiterter Abruf färbt die Zeile orange.
 
 ## [1.121.0] - 2026-12-03
