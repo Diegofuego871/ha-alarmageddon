@@ -476,11 +476,14 @@ export class SensorsUi {
     const typeLabel = this._t((TYPES.find(([k]) => k === (info.type || "other")) || TYPES[5])[2]);
     const d = this.draft;
     const r = { id, name: h._name(id) };
-    const meta = [this._t(label), info.area, info.integration].filter(Boolean).join(" · ");
     // Anzeigename (1.126.0): der Kopf nennt immer den Sensor, der Anzeigename steht in "" dahinter; die Zeile darunter öffnet das Fenster dazu
     const real = h._realName(id);
     const alias = h._alias(id);
-    const aliasTag = alias ? ` <span class="ag-alias" data-alias>${esc(this._t("aliasQuoted", { name: alias }))}</span>` : "";
+    // Kopf wie die Sensoransicht (1.129.0, Variante A): Anzeigename als Titel, Name des Sensors klein darunter, Angaben als Marken
+    const useAlias = Boolean(alias) && h._data?.display?.use_display_names !== false;
+    const headTitle = useAlias ? alias : real;
+    const headSecond = !alias ? "" : useAlias ? `<span class="ag-sv-real" data-real title="${esc(real)}">${esc(real)}</span>` : `<span class="ag-alias ag-sv-alias" data-alias>${esc(this._t("aliasQuoted", { name: alias }))}</span>`;
+    const headChips = `<div class="ag-sv-meta">${[this._t(label), info.area, info.integration].filter(Boolean).map((p) => `<span class="ag-sv-mchip">${esc(p)}</span>`).join('<i aria-hidden="true"> · </i>')}</div>`;
     const aliasRow = `<div class="ag-orow ag-aliasrow"><span class="ag-oav ${alias ? "on" : ""}">${ic("label", 20)}</span><span class="ag-tgap" aria-hidden="true"></span><div class="ag-otx"><b>${esc(this._t("aliasTitle"))}</b><small data-alias-value>${esc(alias ? this._t("aliasQuoted", { name: alias }) : this._t("aliasNone"))}</small></div>
       <button type="button" class="ag-iconbtn ag-pl-round ag-aliasbtn" data-sen="alias" data-ent="${esc(id)}" title="${esc(this._t("aliasEdit"))}" aria-label="${esc(this._t("aliasEdit"))}">${ic("pencil", 18)}</button></div>`;
     if (info.kind === "value") {
@@ -488,7 +491,7 @@ export class SensorsUi {
       const st = h._state(id)?.state;
       const now = st === undefined || ["unavailable", "unknown"].includes(st) ? "–" : `${st} ${unit}`.trim();
       return `<div class="ag-side-head"><span class="ag-shield" style="width:46px;height:46px;border-radius:14px;background:var(--ag-primary-soft);color:var(--ag-primary)">${ic(icon === "sensor" ? "gauge" : icon, 24)}</span>
-        <div style="flex:1;min-width:0"><h3>${esc(real)}${aliasTag}</h3><div class="ag-t2 ag-small">${esc(meta)}</div></div>
+        <div style="flex:1;min-width:0"><h3>${esc(headTitle)}</h3>${headSecond}${headChips}</div>
         <button class="ag-iconbtn" data-sen="close-detail" aria-label="${esc(this._t("cancel"))}">${ic("close", 22)}</button></div>
         <div class="ag-side-body">${aliasRow}<div class="ag-label" style="margin-top:14px">${esc(this._t("measureNow"))}</div><div class="ag-measure"><b>${esc(now)}</b></div>
           <div class="ag-t2 ag-small" style="margin-top:8px">${esc(this._t("measureSheetHint"))}</div>
@@ -531,7 +534,7 @@ export class SensorsUi {
     }
     const banner = this._scopeBanner(id, mode);
     return `<div class="ag-side-head"><span class="ag-shield" style="width:46px;height:46px;border-radius:14px;background:var(--ag-primary-soft);color:var(--ag-primary)">${ic(icon, 24)}</span>
-        <div style="flex:1;min-width:0"><h3>${esc(real)}${aliasTag}</h3><div class="ag-t2 ag-small">${esc(meta)}</div></div>
+        <div style="flex:1;min-width:0"><h3>${esc(headTitle)}</h3>${headSecond}${headChips}</div>
         <button class="ag-iconbtn" data-sen="close-detail" aria-label="${esc(this._t("cancel"))}">${ic("close", 22)}</button></div>
       <div class="ag-side-body">${aliasRow}<div class="ag-label" style="margin-top:14px">${esc(this._t("behaviour"))}</div>${banner}${offBlock}${entryRow}${delayRow}${opts}
         <button class="ag-btn" data-sen="remove" data-ent="${esc(id)}" style="margin-top:16px">${ic("trash", 18)}${esc(this._t("removeSensor"))}</button>

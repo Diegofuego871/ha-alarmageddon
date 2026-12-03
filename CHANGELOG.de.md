@@ -13,6 +13,10 @@ die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
 - **Messwerte auf dem Plan** (Wunsch eines Nutzers). Die Messwerte der Anlagen (Temperatur, Luftfeuchtigkeit, CO2 und ähnliche, unter Sensoren bei eingeschalteter Überwachung hinzugefügt) lassen sich wie jeder Sensor auf ein Stockwerk setzen: ziehen, mit einem Anzeigenamen benennen und Bereichen und Zonen zuweisen. Auf dem Plan zeigt ein Messwert statt eines Symbols seinen **aktuellen Wert im Rahmen**. Ein Tipp öffnet das kleine Fenster mit dem Wert, wann er aktualisiert wurde, Batterie und Empfang, wo vorhanden, und "Öffnen" zur Sensoransicht. Der Rahmen wird orange, solange eine Regel der Überwachung für den Messwert ausgelöst ist, und grau gestrichelt, wenn er nicht erreichbar ist; ein Messwert wird nie rot. In der Wiedergabe eines Alarms steht ein Messwert als Symbol da, ohne den Wert von damals.
 
+### Geändert
+
+- **Aufgeräumter Kopf der Sensoransicht und des Sensor-Blatts** (Wunsch eines Nutzers): der Anzeigename ist der fette Titel, der Name des Sensors steht klein darunter, Art, Bereich und Integration sind kleine Marken. Ohne Anzeigenamen ist der Name des Sensors der Titel. Mit ausgeschaltetem "Anzeigenamen verwenden" ist der Sensor der Titel und der Anzeigename steht in Anführungszeichen darunter.
+
 ## [1.127.0] - 2026-12-03
 
 Nicht veröffentlicht; enthalten in 1.128.0.

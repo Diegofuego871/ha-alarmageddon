@@ -8,4 +8,6 @@ Drei Varianten (`kopf-varianten.png`, Quelle `src/kopf.html`, erfundene Daten):
 - **B:** Anzeigename als Titel, Angaben als beschriftete Zeilen (Sensor, Art, Bereich).
 - **C:** Anzeigename als Titel, eine graue Zeile; der Name des Sensors nur im Reiter "Gerät".
 
+**Entscheid des Nutzers (2026-12-03): A**, gebaut in 1.128.0 (Sensoransicht und Sensor-Blatt).
+
 Ohne Anzeigenamen bleibt der Name des Sensors der Titel.

@@ -14,7 +14,7 @@ PANEL = Path(__file__).resolve().parent.parent / "custom_components" / "alarmage
 ALLOWED = [
     ("actions.js", 'class="ag-wf-icon k-${k.kind}"'),
     ("notify.js", 'class="ag-ntk-icon ${tone}"'),
-    ("sensors.js", "<h3>${esc(real)}${aliasTag}</h3>"),
+    ("sensors.js", "<h3>${esc(headTitle)}</h3>"),
     ("sensors.js", 'class="ag-papply-head"'),
     ("card.js", '<h3>${esc(this._t("codeTitle"))}</h3>'),
 ]

@@ -245,7 +245,16 @@ export class SensorView {
     const [stateText, stateCls] = this._stateText();
     const [icon] = DC[info.device_class] || ["sensor"];
     const typeKey = TYPES.find(([k]) => k === (info.type || "other"))?.[2];
-    const sub = [typeKey ? this._t(typeKey) : "", info.area, info.integration || info.platform].filter(Boolean).join(" · ");
+    const subParts = [typeKey ? this._t(typeKey) : "", info.area, info.integration || info.platform].filter(Boolean);
+    // Kopf (1.129.0, Wunsch des Nutzers 2026-12-03, Mockup sensoransicht-kopf-v1 Variante A): der Anzeigename ist der Titel, der Name des Sensors
+    // steht klein darunter (der Bezug bleibt), Art, Bereich und Integration als Marken. Mit ausgeschaltetem "Anzeigenamen verwenden" ist der
+    // Sensor der Titel und der Anzeigename steht in "" darunter
+    const sensorName = info.sensor_name || info.name || this.id;
+    const useAlias = Boolean(info.alias) && this.host._data?.display?.use_display_names !== false;
+    const second = !info.alias ? "" : useAlias
+      ? `<span class="ag-sv-real" data-real title="${esc(sensorName)}">${esc(sensorName)}</span>`
+      : `<span class="ag-alias ag-sv-alias" data-alias>${esc(this._t("aliasQuoted", { name: info.alias }))}</span>`;
+    const chips = subParts.map((p) => `<span class="ag-sv-mchip">${esc(p)}</span>`).join('<i aria-hidden="true"> · </i>');
     const st = this.host._state(this.id);
     const tileValue = {
       value: () => stateText,
@@ -263,7 +272,7 @@ export class SensorView {
     this.host._setHtml(dlg, `<div class="ag-sv" data-flavor="${this.flavor()}" ${body.busy ? "data-busy" : ""}>
       <div class="ag-sv-fix">
         <div class="ag-sv-head"><span class="ag-av ${stateCls === "act" ? "open" : stateCls === "off" ? "missing" : ""}">${ic(icon, 22)}</span>
-          <div class="ag-sv-ttl"><b>${esc(info.sensor_name || info.name || this.id)}</b>${info.alias ? `<span class="ag-alias ag-sv-alias" data-alias>${esc(this._t("aliasQuoted", { name: info.alias }))}</span>` : ""}<small>${esc(sub)}</small></div>
+          <div class="ag-sv-ttl"><b title="${esc(useAlias ? info.alias : sensorName)}">${esc(useAlias ? info.alias : sensorName)}</b>${second}<small class="ag-sv-meta">${chips}</small></div>
           <span class="ag-sv-pill ${stateCls}">${esc(stateText)}</span>
           <button type="button" class="ag-btn ag-sv-ha" data-sv="ha">${ic("external", 18)}${esc(this._t("svOpenHa"))}</button></div>
         <div class="ag-seg ag-sv-tiles n${this.tabs().length}" data-seg="sv-tabs" role="tablist">${tiles}</div>

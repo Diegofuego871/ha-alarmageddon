@@ -13,6 +13,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 - **Measurements on the plan** (wish of a user). The measurements of the alarm systems (temperature, humidity, CO2 and the like, added under Sensors with monitoring switched on) can be placed on a floor like every sensor: dragged, named with a display name, and assigned to areas and zones. On the plan a measurement shows its **current value in a frame** instead of a symbol. A tap opens the small window with the value, when it was updated, battery and reception where available, and "Open" to the sensor view. The frame turns orange while a rule of monitoring is triggered for the measurement, and grey and dashed when it is unavailable; a measurement never turns red. In the playback of an alarm a measurement appears as a symbol without the value of that time.
 
+### Changed
+
+- **Tidier head of the sensor view and of the sheet of a sensor** (wish of a user): the display name is the bold title, the name of the sensor stands small below it, and type, area and integration are small tags. Without a display name the name of the sensor is the title. With "Use display names" switched off, the sensor is the title and the display name stands in quotation marks below it.
+
 ## [1.127.0] - 2026-12-03
 
 Not released; included in 1.128.0.

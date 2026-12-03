@@ -1327,6 +1327,12 @@ dialog.ag-svdlg[open] { height: min(92vh, 860px); }
 .ag-alias { color: var(--ag-text2); font-weight: 500; overflow-wrap: anywhere; }
 .ag-sv-alias { display: block; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ag-side-head h3 .ag-alias { font-size: 14px; }
+/* Kopf der Sensoransicht und des Sensor-Blatts (1.129.0, Variante A): Name des Sensors klein unter dem Anzeigenamen, Angaben als Marken */
+.ag-sv-real { display: block; color: var(--ag-text2); font-size: 13px; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ag-sv-ttl small.ag-sv-meta, .ag-sv-meta { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 7px; }
+.ag-sv-meta > i { display: none; }
+.ag-sv-mchip { font-size: 12px; line-height: 1.2; padding: 3px 9px; border-radius: 8px; background: color-mix(in srgb, var(--ag-text2) 14%, transparent); color: var(--ag-text); white-space: nowrap; }
+.ag-side-head h3 { overflow-wrap: anywhere; }
 .ag-aliasrow .ag-aliasbtn { margin-left: auto; }
 :host(:not([narrow])) dialog.ag-dlg#ag-senalias { width: min(560px, calc(100vw - 24px)); }
 .ag-sv-pill { height: 26px; padding: 0 11px; border-radius: 999px; display: inline-flex; align-items: center; font-size: 12.5px; font-weight: 500; white-space: nowrap; background: var(--ag-success-soft); color: var(--ag-success); flex: none; }
