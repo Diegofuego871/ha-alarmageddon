@@ -2861,7 +2861,7 @@ dialog.ag-dlg.ag-rp-dlg[open] { display: flex; flex-direction: column; overflow:
 .ag-seg.ag-pl-stack > button .ag-ic { flex: none; }
 .ag-seg.ag-pl-mode > button { gap: 6px; }
 /* Der erste Reiter ("Wie in Ansicht") ist länger als die anderen: die Breite folgt dem Text */
-.ag-seg.ag-pl-marklabel.ag-pl-stack > button { flex: 1 1 auto; padding: 6px 8px; font-size: 13px; }
+.ag-seg.ag-pl-marklabel.ag-pl-stack > button { flex: 1 1 auto; min-width: 0; padding: 6px 6px; font-size: 13px; white-space: normal; text-align: center; }
 .ag-pl-lblpos { width: 100%; display: flex; }
 .ag-pl-lblpos > button { flex: 1 1 0; justify-content: center; }
 .ag-pl-sensorpick { display: flex; flex-direction: column; max-height: 280px; overflow: auto; border: 1px solid var(--ag-divider); border-radius: 12px; padding: 2px 10px; }

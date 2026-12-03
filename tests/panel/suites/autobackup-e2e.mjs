@@ -6,8 +6,8 @@ import { readFileSync } from "node:fs";
 // Symbol "archive" aus dem Panel (seit 1.64.0 das eigene Symbol von "Sicherungen anzeigen")
 const ARCHIVE = readFileSync(new URL("../../../custom_components/alarmageddon/panel/common.js", import.meta.url), "utf8").match(/\barchive: "([^"]+)"/)[1];
 
-const T = { de: { auto: "Automatisch", every: ["Täglich", "Wöchentlich", "Monatlich"], about: "Was ist im Alarmageddon-Backup?", not: "Nicht enthalten", log: "Das Protokoll" },
-  en: { auto: "Automatic", every: ["Daily", "Weekly", "Monthly"], about: "What is in the Alarmageddon backup?", not: "Not included", log: "The log" } };
+const T = { de: { auto: "Automatisch", every: ["Täglich", "Wöchentlich", "Monatlich"], about: "Was ist im Alarmageddon-Backup?", not: "Nicht enthalten", log: "Protokoll und Alarme" },
+  en: { auto: "Automatic", every: ["Daily", "Weekly", "Monthly"], about: "What is in the Alarmageddon backup?", not: "Not included", log: "The log and the alarms" } };
 
 const browser = await launch();
 for (const lang of ["de", "en"]) {
@@ -17,7 +17,7 @@ for (const lang of ["de", "en"]) {
     const s = await open(browser, { mobile, lang, tab: "config" });
     await s.tap('[data-sub="system"]');
     check(`${tag}: Schalter "Automatisch sichern" steht an, Abstand wöchentlich`, await s.waitFor("return r.querySelector('[data-sys=\"ab-on\"]')?.getAttribute('aria-checked') === 'true' && r.querySelector('[data-sys=\"ab-every\"]').value === 'weekly' && !r.querySelector('[data-sys=\"ab-every\"]').disabled"));
-    // "Was ist im Backup?" (Wunsch des Nutzers 2026-11-19): Info-Zeile unter der Liste im Fenster, zu; ein Klick klappt auf, das Protokoll steht unter "Nicht enthalten"
+    // "Was ist im Backup?" (Wunsch des Nutzers 2026-11-19): Info-Zeile unter der Liste im Fenster, zu; ein Klick klappt auf; die Codes stehen unter "Nicht enthalten"
     // Seit 1.93.0 im Fenster "Backups anzeigen", unter der Liste (Wunsch des Nutzers 2026-11-28, wie bei den HealthCheck-Diensten)
     await s.tap('[data-sys="bk-open"]');
     check(`${tag}: nicht mehr auf der Seite, nur im Fenster`, await s.ev("return r.querySelectorAll('.ag-bk-about').length === 1 && !!r.querySelector('#ag-bklist .ag-bk-about')"));
@@ -30,7 +30,8 @@ for (const lang of ["de", "en"]) {
     const rows = ab?.text.split("\n").map((l) => l.trim()).filter(Boolean) || [];
     const from = rows.findIndex((l) => l.startsWith(t.not));
     const notIncluded = from < 0 ? [] : rows.slice(from + 1);
-    check(`${tag}: aufgeklappt: Zwischentitel "${t.not}", darunter jeder Punkt einzeln, mit ${t.log} und Codes`, ab?.open && from > 0 && notIncluded.length >= 5 && notIncluded.some((l) => l.startsWith(t.log)) && notIncluded.some((l) => l.toLowerCase().startsWith("codes")), JSON.stringify(ab));
+    // Seit 1.121.0 gehören Protokoll und Alarme zum Backup: sie stehen unter "Je Anlage", nicht mehr unter "Nicht enthalten"
+    check(`${tag}: aufgeklappt: Zwischentitel "${t.not}", darunter jeder Punkt einzeln, mit Codes; "${t.log}" steht bei den Anlagen`, ab?.open && from > 0 && notIncluded.length >= 4 && !notIncluded.some((l) => l.startsWith(t.log)) && rows.slice(0, from).some((l) => l.startsWith(t.log)) && notIncluded.some((l) => l.toLowerCase().startsWith("codes")), JSON.stringify(ab));
     await s.ev("r.host._lastHtml = new WeakMap(); r.host.systemUi.render(); return 1");
     check(`${tag}: bleibt offen, wenn die Seite neu gezeichnet wird`, await s.ev("return r.querySelector('.ag-bk-about')?.open === true"));
     await s.tap('.ag-bk-about summary');
