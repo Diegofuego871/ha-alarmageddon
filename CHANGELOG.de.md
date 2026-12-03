@@ -7,6 +7,26 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [1.119.0] - 2026-12-03
+
+### Hinzugefügt
+
+- **Plan: Bereiche und Zonen statt Räume** (Wunsch eines Nutzers). Eine Form auf dem Plan ist entweder ein **Bereich**, verknüpft mit einem Bereich von Home Assistant (der Name kommt von dort und folgt jeder Umbenennung; mehrere Formen dürfen denselben Bereich tragen), oder eine **Zone** mit eigenem Namen, zum Beispiel eine Sofa-Ecke in einem Bereich. Im Fenster der Form stellst du jederzeit zwischen beiden um. Wird ein Bereich in Home Assistant gelöscht, wird die Form zu einer Zone mit dem letzten Namen; Form und Sensoren bleiben. Bestehende Räume sind nach dem Update Zonen, am Plan ändert sich nichts.
+- **Plan: "Sensoren dieses Bereichs übernehmen"** wählt im Fenster der Form die Sensoren, die in Home Assistant zum gewählten Bereich gehören. Es gilt erst mit "Übernehmen" und ändert den Plan nie von selbst.
+- **Plan: eine Zone im Bereich leuchtet heller.** Ein Sensor gehört zu jeder Form, in der er liegt; die kleinste leuchtet voll, jede grössere darum herum nur schwach.
+- **Plan: die Ansicht eines Stockwerks für alle Geräte.** Der Knopf im Editor, jetzt "Ansicht festlegen", legt den Ausschnitt für alle Geräte und Nutzer fest. Er gehört zum Plan (ein Rückgängig-Schritt, gilt nach "Speichern", Teil des Backups). Das Schloss der Ansicht merkt weiterhin nur auf diesem Gerät; eine später im Editor festgelegte Ansicht gilt wieder überall.
+- **Plan: ein Symbol je Stockwerk**, im Stockwerk-Fenster aus 14 Symbolen gewählt und in der Leiste der Stockwerke zu sehen.
+
+### Geändert
+
+- **Plan: der Name auf dem Plan wird in der Seitenleiste der gewählten Form eingestellt** (Schalter, Lage, Schriftgrösse) statt im Fenster, damit man den Plan beim Verstellen sieht. Jede Wahl ändert den Entwurf sofort (je ein Rückgängig-Schritt); gespeichert wird mit "Speichern" des Editors. Beide Reiterleisten sind gleich breit.
+- **Plan: der Schalter "Für alle Bereiche und Zonen dieses Stockwerks übernehmen" erscheint immer, sobald eine Form eine abweichende eigene Schriftgrösse hat**, nicht erst nach dem Verstellen der Grösse des Stockwerks. Das Kapitel heisst "Standard-Schriftgrösse Bereiche & Zonen" und hat mehr Luft darunter.
+- **Plan: die Reiter der Seitenleiste tragen je ein Symbol**, und der Reiter der Bereiche und Zonen zeigt keine Zahl mehr.
+- **Plan: die Pille "Hier platziert" heisst "Auf diesem Stockwerk"**, die Pille der gewählten Sensoren "In der Zone" oder "Im Bereich".
+- **Übersicht: das Dropdown zum Gruppieren steht zwischen den Reitern der Ansicht und "Ansicht"**, damit die Reiter beim Wechsel zum Plan nicht mehr springen (Wunsch eines Nutzers).
+- **Plan: der Info-Knopf der entsperrten Ansicht steht am Computer direkt neben "Ansicht fixieren"**, in der Akzentfarbe.
+- **Tests: Mutationsprobe und Panel-Suiten laufen auf GitHub in parallelen Jobs** (rund 10 bis 15 statt 45 Minuten).
+
 ## [1.118.0] - 2026-12-02
 
 Enthält die Änderungen aus 1.117.1.
@@ -2923,6 +2943,7 @@ Erste Vorabversion: der Kern der Alarmanlage mit Unterstützung für Apple HomeK
 - **Neustart:** Zustand, Verzögerungen und Alarm laufen nach einem Neustart oder beim Ändern der Optionen weiter. Eine Eingangsverzögerung, die während des Neustarts abgelaufen ist, wird zum Alarm. Ein Sensor, der aus "nicht verfügbar" als offen zurückkommt, löst nicht aus.
 - **Sprachen:** Englisch und Deutsch.
 
+[1.119.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.119.0
 [1.118.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.118.0
 [1.117.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.117.0
 [1.116.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.116.0

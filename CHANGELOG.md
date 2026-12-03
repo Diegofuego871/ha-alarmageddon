@@ -7,6 +7,26 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.119.0] - 2026-12-03
+
+### Added
+
+- **Plan: areas and zones instead of rooms** (wish of a user). A shape on the plan is either an **area**, linked to an area of Home Assistant (its name comes from there and follows every renaming; several shapes may carry the same area), or a **zone** with its own name, for example a sofa corner inside an area. You switch between the two in the window of the shape at any time. If an area is deleted in Home Assistant, the shape becomes a zone with its last name; shape and sensors stay. Existing rooms are zones after the update, nothing changes on the plan.
+- **Plan: "Take the sensors of this area"** selects the sensors that belong to the chosen area in Home Assistant, in the window of the shape. It applies with "Apply" only and never changes the plan by itself.
+- **Plan: a zone inside an area lights up brighter.** A sensor belongs to every shape it lies in; the smallest one lights up fully, every larger one around it only faintly.
+- **Plan: the view of a floor for all devices.** The button in the editor, now called "Set view", sets the section for all devices and users. It belongs to the plan (one undo step, applies after "Save", part of the backup). The lock of the view still remembers on this device only; a view set later in the editor applies again everywhere.
+- **Plan: an icon per floor**, chosen from 14 icons in the floor window and shown in the bar of the floors.
+
+### Changed
+
+- **Plan: the name on the plan is set in the side panel of the selected shape** (switch, position, font size) instead of the window, so that you see the plan while adjusting. Every choice changes the draft at once (one undo step each); it is saved with "Save" of the editor. Both tab bars are equally wide.
+- **Plan: the switch "Apply to all areas and zones of this floor" appears whenever a shape has a differing font size of its own**, not only after changing the size of the floor. The chapter is called "Default font size of areas & zones", with more space below it.
+- **Plan: the tabs of the side panel carry an icon each**, and the tab of the areas and zones no longer shows a count.
+- **Plan: the pill "Placed here" is called "On this floor"**, the pill of the selected sensors "In the zone" or "In the area".
+- **Overview: the grouping dropdown stands between the layout tabs and "View"**, so the tabs no longer jump when you switch to the plan (wish of a user).
+- **Plan: the info button of the unlocked view stands right next to "Keep this view"** on the computer, in the accent colour.
+- **Tests: the mutation probe and the panel suites run in parallel jobs** on GitHub (about 10 to 15 minutes instead of 45).
+
 ## [1.118.0] - 2026-12-02
 
 Includes the changes from 1.117.1.
@@ -2923,6 +2943,7 @@ First pre-release: the alarm core with Apple HomeKit support. The graphical setu
 - **Restart:** state, delays and alarm continue after a restart or when the options change. An entry delay that ran out during the restart becomes an alarm. A sensor that comes back from "unavailable" as open does not trigger.
 - **Languages:** English and German.
 
+[1.119.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.119.0
 [1.118.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.118.0
 [1.117.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.117.0
 [1.116.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.116.0

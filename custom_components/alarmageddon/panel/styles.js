@@ -2466,6 +2466,17 @@ svg .ag-dl-i { background: none; }
 .ag-pl-room { fill: color-mix(in srgb, var(--ag-text) 3%, transparent); stroke: color-mix(in srgb, var(--ag-text2) 35%, transparent); stroke-width: 1.5; vector-effect: non-scaling-stroke; pointer-events: all; cursor: pointer; }
 .ag-pl-room.warn { fill: color-mix(in srgb, var(--ag-warning) 40%, transparent); stroke: var(--ag-warning); stroke-width: 2.5; }
 .ag-pl-room.alarm { fill: color-mix(in srgb, var(--ag-error) 42%, transparent); stroke: var(--ag-error); stroke-width: 3; }
+/* Eine Zone im Bereich (seit 1.119.0): der Sensor gehört zu beiden, die kleinere Form leuchtet voll, die grössere nur schwach */
+.ag-pl-room.warn.soft { fill: color-mix(in srgb, var(--ag-warning) 13%, transparent); stroke: color-mix(in srgb, var(--ag-warning) 55%, transparent); stroke-width: 1.5; }
+.ag-pl-room.alarm.soft { fill: color-mix(in srgb, var(--ag-error) 15%, transparent); stroke: color-mix(in srgb, var(--ag-error) 60%, transparent); stroke-width: 2; }
+.ag-pl-kind { flex: none; font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: var(--ag-primary-soft); color: var(--ag-primary); }
+/* Name auf dem Plan in der Seitenleiste der gewählten Form: Beschriftung über der Leiste, beide Leisten gleich breit */
+.ag-pl-sellabel .ag-pl-lblgrid { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+.ag-pl-sellabel .ag-pl-lblgrid > .ag-seg { margin-bottom: 6px; }
+.ag-pl-sellabel .ag-seg > button { font-size: 12.5px; padding: 0 2px; min-width: 0; flex: 1 1 0; justify-content: center; }
+.ag-pl-mode { width: fit-content; max-width: 100%; }
+#ag-plroom select.ag-input { width: 100%; }
+.ag-pl-areabtn { margin-top: 10px; align-items: center; }
 .ag-pl-room.gone { fill: color-mix(in srgb, var(--ag-text3) 25%, transparent); stroke-dasharray: 6 4; }
 .ag-pl-room.pick { stroke: var(--ag-primary); stroke-width: 3; }
 .ag-pl-stage.edit .ag-pl-room { fill: color-mix(in srgb, var(--ag-text) 3%, transparent); stroke: color-mix(in srgb, var(--ag-text2) 45%, transparent); stroke-width: 1.5; cursor: default; }
@@ -2502,8 +2513,10 @@ svg .ag-dl-i { background: none; }
 .ag-seg.ag-pl-flsize { display: flex; width: 100%; }
 .ag-seg.ag-pl-flsize > button { flex: 1 1 0; justify-content: center; }
 :host([narrow]) .ag-seg.ag-pl-flsize { display: grid !important; grid-template-columns: repeat(4, minmax(0, 1fr)) !important; }
-.ag-pl-lblsize { margin-top: 10px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-.ag-pl-lblsize > .ag-seg { flex: 1 1 220px; display: flex; }
+/* Lage und Schriftgrösse des Namens (seit 1.119.0, Wunsch des Nutzers 2026-12-03): Beschriftung links in einer Flucht, beide Leisten gleich breit */
+.ag-pl-lblgrid { margin-top: 12px; display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 10px 12px; align-items: center; }
+.ag-pl-lblsize { display: contents; }
+.ag-pl-lblsize > .ag-seg { display: flex; width: 100%; }
 .ag-pl-lblsize > .ag-seg > button { flex: 1 1 0; justify-content: center; }
 .ag-pl-rlab.a-start { transform: translate(0, -50%); }
 .ag-pl-rlab.a-end { transform: translate(-100%, -50%); }
@@ -2563,9 +2576,17 @@ svg .ag-dl-i { background: none; }
 .ag-pl-keeprow > .ag-btn { flex: 1 1 auto; justify-content: center; }
 :host(:not([narrow])) .ag-pl-keeprow > .ag-btn { flex: 0 0 auto; }
 .ag-pl-keeprow > .ag-wf-btns { width: auto; flex: none; margin-left: auto; }
+/* Am Computer steht der Info-Knopf direkt neben "Ansicht fixieren", in der Akzentfarbe (Wunsch des Nutzers 2026-12-03) */
+:host(:not([narrow])) .ag-pl-keeprow > .ag-wf-btns { margin-left: 0; }
+.ag-pl-keeprow .ag-iconbtn.ag-pl-round { color: var(--ag-primary); border-color: color-mix(in srgb, var(--ag-primary) 55%, transparent); background: var(--ag-primary-soft); }
 .ag-pl-keeprow + .ag-pl-note { margin-bottom: 10px; }
 .ag-pl-round.on { color: var(--ag-primary); border-color: var(--ag-primary); }
 .ag-pl-sizeall { margin-top: 10px; }
+.ag-pl-icons { display: flex; flex-wrap: wrap; gap: 8px; }
+.ag-pl-icons > .ag-pl-round.on { background: var(--ag-primary-soft); color: var(--ag-primary); border-color: var(--ag-primary); }
+/* Mehr Luft unter dem letzten Kapitel des Stockwerk-Fensters (Wunsch des Nutzers 2026-12-03) */
+#ag-plfloor .ag-dlg-body > .ag-chap:last-of-type { margin-bottom: 26px; }
+.ag-pl-strip > button > svg, .ag-pl-floors .ag-seg > button > svg { flex: none; margin-right: 6px; }
 .ag-pl-note { display: flex; gap: 8px; align-items: flex-start; padding: 10px 12px; border-radius: 12px; background: var(--ag-primary-soft); color: var(--ag-text); font-size: 13px; line-height: 1.35; }
 .ag-pl-note > .ag-ic { flex: none; margin-top: 1px; color: var(--ag-primary); }
 .ag-pl-note.warn { background: var(--ag-warning-soft); }
@@ -2630,7 +2651,9 @@ dialog.ag-dlg.ag-pl-dlg { width: min(1480px, calc(100vw - 32px)); }
 .ag-pl-work .ag-pl-row .tx b { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
 .ag-pl-work .ag-pl-row .tx small { white-space: normal; }
 .ag-pl-sidetabs { width: 100%; display: flex; flex: none; }
-.ag-pl-sidetabs > button { flex: 1 1 0; justify-content: center; }
+.ag-pl-sidetabs > button { flex: 1 1 auto; justify-content: center; gap: 6px; padding: 0 8px; min-width: 0; }
+.ag-pl-sidetabs > button > svg { flex: none; }
+.ag-pl-sidetabs > button > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ag-pl-work .ag-pl-box .ag-pl-btns { flex-wrap: wrap; }
 :host([compact]) .ag-pl-work { grid-template-columns: 60px minmax(0, 1fr) 10px min(var(--pl-side, 420px), 340px); }
 /* Beim Bearbeiten passt die ganze Fläche ins Fenster: ihre Breite folgt der verfügbaren Höhe (Seitenverhältnis des Plans), nie höher als der Bildschirm */
@@ -2689,8 +2712,9 @@ dialog#ag-planedit[open] > .ag-pl-ed { flex: 1 1 auto; padding-bottom: 14px; }
 :host([narrow]) #ag-plroom .ag-pl-sensorpick { margin-top: 10px; }
 :host([narrow]) .ag-seg.ag-pl-lblpos { display: grid !important; grid-template-columns: repeat(5, minmax(0, 1fr)) !important; }
 :host([narrow]) .ag-seg.ag-pl-lblpos > button, :host([narrow]) .ag-pl-lblsize > .ag-seg > button { font-size: 12.5px; padding: 0 2px; min-width: 0; }
-:host([narrow]) .ag-pl-lblsize > .ag-t2 { flex: 1 1 100%; }
-:host([narrow]) .ag-pl-lblsize > .ag-seg { flex: 1 1 100%; display: grid !important; grid-template-columns: repeat(5, minmax(0, 1fr)) !important; }
+:host([narrow]) .ag-pl-lblgrid { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+:host([narrow]) .ag-pl-lblgrid > .ag-seg, :host([narrow]) .ag-pl-lblsize > .ag-seg { margin-bottom: 6px; }
+:host([narrow]) .ag-pl-lblsize > .ag-seg { display: grid !important; grid-template-columns: repeat(5, minmax(0, 1fr)) !important; }
 :host([narrow]) .ag-dlg-btns.ag-pl-roombtns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 :host([narrow]) .ag-pl-roombtns .ag-grow { display: none; }
 :host([narrow]) .ag-pl-roombtns > .ag-btn { justify-content: center; min-width: 0; }
@@ -2710,7 +2734,7 @@ dialog#ag-planedit[open] > .ag-pl-ed { flex: 1 1 auto; padding-bottom: 14px; }
 .ag-pl-imgnum { display: inline-flex; align-items: center; gap: 4px; }
 .ag-pl-imgnum input { width: 84px; height: 36px; box-sizing: border-box; padding: 0 8px; border-radius: 10px; border: 1px solid var(--ag-divider); background: var(--ag-card, transparent); color: var(--ag-text); font: inherit; text-align: right; }
 .ag-pl-imgnum small { width: 14px; color: var(--ag-text3); }
-.ag-pl-lblpos { margin-top: 10px; width: 100%; display: flex; }
+.ag-pl-lblpos { width: 100%; display: flex; }
 .ag-pl-lblpos > button { flex: 1 1 0; justify-content: center; }
 .ag-pl-sensorpick { display: flex; flex-direction: column; max-height: 280px; overflow: auto; border: 1px solid var(--ag-divider); border-radius: 12px; padding: 2px 10px; }
 .ag-pl-sensorpick .ag-pl-row { cursor: pointer; }

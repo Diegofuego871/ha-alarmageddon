@@ -15,8 +15,8 @@ function png(w, h) {
 }
 
 const T = {
-  de: { floor: "Erdgeschoss", fshort: "EG", sug0: "KG", saved: "Plan gespeichert", empty: "Bitte einen Namen eingeben.", taken: "Dieser Name ist schon vergeben.", room1: "Raum 1", changes: "Änderung", pdf: "PDF-Dateien werden nicht unterstützt", unreadable: "Dein Browser konnte dieses Bild nicht lesen.", small: "Das Bild ist zu klein", server: "Der Server konnte das Bild nicht speichern.", network: "Es besteht keine Verbindung zu Home Assistant.", conflict: "Der Plan wurde inzwischen geändert", delTitle: "Stockwerk löschen?" },
-  en: { floor: "Ground floor", fshort: "GF", sug0: "B", saved: "Plan saved", empty: "Please enter a name.", taken: "This name is already used.", room1: "Room 1", changes: "change", pdf: "PDF files are not supported", unreadable: "Your browser could not read this image.", small: "The image is too small", server: "The server could not store the image.", network: "There is no connection to Home Assistant.", conflict: "The plan has changed in the meantime", delTitle: "Delete floor?" },
+  de: { floor: "Erdgeschoss", fshort: "EG", sug0: "KG", saved: "Plan gespeichert", empty: "Bitte einen Namen eingeben.", taken: "Dieser Name ist schon vergeben.", room1: "Zone 1", changes: "Änderung", pdf: "PDF-Dateien werden nicht unterstützt", unreadable: "Dein Browser konnte dieses Bild nicht lesen.", small: "Das Bild ist zu klein", server: "Der Server konnte das Bild nicht speichern.", network: "Es besteht keine Verbindung zu Home Assistant.", conflict: "Der Plan wurde inzwischen geändert", delTitle: "Stockwerk löschen?" },
+  en: { floor: "Ground floor", fshort: "GF", sug0: "B", saved: "Plan saved", empty: "Please enter a name.", taken: "This name is already used.", room1: "Zone 1", changes: "change", pdf: "PDF files are not supported", unreadable: "Your browser could not read this image.", small: "The image is too small", server: "The server could not store the image.", network: "There is no connection to Home Assistant.", conflict: "The plan has changed in the meantime", delTitle: "Delete floor?" },
 };
 
 const browser = await launch();
@@ -326,7 +326,7 @@ for (const lang of ["de", "en"]) {
       // Stockwerke verwalten
       await s.click('#ag-planedit [data-pe="floors"]');
       check(`${tag}: Stockwerke: Liste mit dem höchsten oben`, await s.waitFor("const d=r.getElementById('ag-plfloors'); return d.open && [...d.querySelectorAll('[data-pe=floor-edit]')].map((b) => b.dataset.id).join() === 'fl_aaaaaaaa0003,fl_aaaaaaaa0002,fl_aaaaaaaa0001'"));
-      const one = lang === "de" ? "1 Sensor · 1 Raum" : "1 sensor · 1 room";
+      const one = lang === "de" ? "1 Sensor · 1 Zone" : "1 sensor · 1 zone";
       check(`${tag}: Stockwerke: Einzahl bei einem Sensor und einem Raum ("${one}")`, await s.ev(`return [...r.querySelectorAll('#ag-plfloors .ag-pl-floorrow small')].some((e) => e.textContent.startsWith(${JSON.stringify(one)}))`));
       await s.click('#ag-plfloors [data-pe="floor-down"][data-id="fl_aaaaaaaa0003"]');
       check(`${tag}: Stockwerk nach unten: Reihenfolge ändert sich`, (await s.draft()).map((f) => f.id).join() === "fl_aaaaaaaa0001,fl_aaaaaaaa0003,fl_aaaaaaaa0002");

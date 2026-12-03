@@ -27,7 +27,8 @@ import uuid
 
 from aiohttp import web
 from homeassistant.components.http import HomeAssistantView
-from homeassistant.core import HomeAssistant
+from homeassistant.core import Event, HomeAssistant, callback
+from homeassistant.helpers import area_registry as ar
 from homeassistant.helpers.storage import Store
 
 from .const import (
@@ -53,6 +54,7 @@ from .const import (
     PLAN_MAX_HEIGHT,
     PLAN_MIN_HEIGHT,
     PLAN_ROOM_ID_RE,
+    PLAN_AREA_RE,
     PLAN_SENSOR_RE,
     PLAN_WIDTH,
     PLANS_STORE_KEY,
@@ -63,7 +65,11 @@ IMAGE_ID = re.compile(PLAN_IMAGE_ID_RE)
 FLOOR_ID = re.compile(PLAN_FLOOR_ID_RE)
 ROOM_ID = re.compile(PLAN_ROOM_ID_RE)
 SENSOR = re.compile(PLAN_SENSOR_RE)
+AREA = re.compile(PLAN_AREA_RE)
 ROOM_LABELS = ("off", "center", "top", "bottom", "left", "right")  # Raumname: aus oder Lage im Raum
+# Symbol eines Stockwerks in der Leiste der Stockwerke (seit 1.119.0, Wunsch des Nutzers 2026-12-03): nur diese Schlüssel, nie ein freier Wert
+# (er käme als Symbol ins Panel); dieselbe Liste wie `FLOOR_ICONS` in panel/plan.js
+FLOOR_ICONS = ("home", "stairs", "arrowUp", "arrowDown", "garage", "archive", "door", "window", "moon", "bulb", "water", "person", "peopleGroup", "key")
 ROOM_SIZES = ("s", "m", "l", "xl")  # Schriftgrösse des Raumnamens (seit 1.116.0); "m" ist der Standard
 EXTENSIONS = {"png": "image/png", "jpg": "image/jpeg", "webp": "image/webp"}
 # JPEG: Kennzeichen des Rahmens mit den Massen (alle Verfahren ausser der Tabelle DHT, dem Zähler und der Erweiterung)
@@ -212,9 +218,16 @@ def _room(raw: Any, path: str, width: int, height: int, seen_rooms: set[str], na
         raise PlanError("invalid_plan", f"{path}.id")
     seen_rooms.add(room_id)
     name = clean_name(raw.get("name"), f"{path}.name")
-    if name.casefold() in names:
-        raise PlanError("name_taken", f"{path}.name")
-    names.add(name.casefold())
+    # Bereich von Home Assistant (seit 1.119.0): nur die Kennung, nie ein freier Text. Ohne Angabe ist die Form eine Zone mit eigenem Namen.
+    # Mehrere Formen dürfen denselben Bereich tragen (sie heissen dann gleich); nur Zonen brauchen untereinander verschiedene Namen.
+    area = raw.get("area")
+    if area is not None:
+        if not isinstance(area, str) or not AREA.match(area):
+            raise PlanError("invalid_room", f"{path}.area")
+    else:
+        if name.casefold() in names:
+            raise PlanError("name_taken", f"{path}.name")
+        names.add(name.casefold())
     pts_raw = raw.get("pts")
     if not isinstance(pts_raw, list) or len(pts_raw) > MAX_PLAN_POINTS + 1:
         raise PlanError("invalid_room", f"{path}.pts")
@@ -244,6 +257,8 @@ def _room(raw: Any, path: str, width: int, height: int, seen_rooms: set[str], na
     if label not in ROOM_LABELS:
         raise PlanError("invalid_room", f"{path}.label")
     room = {"id": room_id, "name": name, "pts": [[x, y] for x, y in points], "sensors": sensors}
+    if area is not None:
+        room["area"] = area
     if label != "center":
         room["label"] = label
     # Schriftgrösse des Raumnamens: nur diese Werte (nie ein freier Wert vom Browser: er käme als CSS ins Panel). Seit 1.117.0 gilt ohne Angabe
@@ -275,6 +290,24 @@ def _image_tf(raw: Any, has_image: bool, path: str) -> dict[str, int] | None:
             raise PlanError("invalid_plan", f"{path}.{key}")
         tf[key] = value
     return None if tf == IMAGE_TF_DEFAULT else tf
+
+
+# Ansicht eines Stockwerks für alle Geräte (seit 1.119.0, Wunsch des Nutzers 2026-12-03): der Ausschnitt, den "Ansicht fixieren" im Editor
+# festlegt. Zoom in Promille (1000 = ganzer Plan), linke obere Ecke der Fläche in Promille des Rahmens. Der Standard wird nie gespeichert.
+FLOOR_VIEW_DEFAULT = {"z": 1000, "x": 0, "y": 0}
+FLOOR_VIEW_RANGES = {"z": (500, 8000), "x": (-8000, 1000), "y": (-8000, 1000)}
+
+
+def _floor_view(raw: Any, path: str) -> dict[str, int] | None:
+    if raw is None:
+        return None
+    if not isinstance(raw, dict) or set(raw) != set(FLOOR_VIEW_RANGES):
+        raise PlanError("invalid_plan", path)
+    for key, (low, high) in FLOOR_VIEW_RANGES.items():
+        if not _int(raw[key]) or not low <= raw[key] <= high:
+            raise PlanError("invalid_plan", f"{path}.{key}")
+    view = {key: raw[key] for key in FLOOR_VIEW_RANGES}
+    return None if view == FLOOR_VIEW_DEFAULT else view
 
 
 def validate_floors(raw: Any, images: dict[str, dict[str, Any]]) -> list[dict[str, Any]]:
@@ -316,6 +349,10 @@ def validate_floors(raw: Any, images: dict[str, dict[str, Any]]) -> list[dict[st
             if not _int(height) or not PLAN_MIN_HEIGHT <= height <= PLAN_MAX_HEIGHT:
                 raise PlanError("invalid_plan", f"{path}.h")
         tf = _image_tf(item.get("tf"), image is not None, f"{path}.tf")
+        view = _floor_view(item.get("view"), f"{path}.view")
+        icon = item.get("icon")
+        if icon is not None and (not isinstance(icon, str) or icon not in FLOOR_ICONS):
+            raise PlanError("invalid_plan", f"{path}.icon")
         # Schriftgrösse der Raumnamen dieses Stockwerks (1.117.0): Standard für alle Räume ohne eigenen Wert; "m" wird nie gespeichert
         floor_size = item.get("size", "m")
         if not isinstance(floor_size, str) or floor_size not in ROOM_SIZES:
@@ -343,6 +380,10 @@ def validate_floors(raw: Any, images: dict[str, dict[str, Any]]) -> list[dict[st
             floor["tf"] = tf
         if floor_size != "m":
             floor["size"] = floor_size
+        if view:
+            floor["view"] = view
+        if icon:
+            floor["icon"] = icon
         floors.append(floor)
     return floors
 
@@ -389,6 +430,53 @@ def content_onto_image(floors: list[dict[str, Any]], images: dict[str, dict[str,
             _LOGGER.warning("A floor of the floor plan could not be converted to the new image position (%s at %s) and stays as it is", err.code, err.path or "-")
             out.append(floor)
     return out
+
+
+def _free_name(name: str, taken: set[str]) -> str:
+    """Ein Name, den noch keine Zone des Stockwerks trägt: der Name selbst oder mit einer Zahl dahinter, nie länger als erlaubt."""
+    if name.casefold() not in taken:
+        return name
+    for number in range(2, MAX_PLAN_ROOMS + 3):
+        tail = f" {number}"
+        candidate = f"{name[: MAX_PLAN_NAME - len(tail)].rstrip()}{tail}"
+        if candidate.casefold() not in taken:
+            return candidate
+    return name
+
+
+def sync_areas(floors: list[dict[str, Any]], areas: dict[str, str]) -> list[dict[str, Any]]:
+    """
+    Formen mit einem Bereich von Home Assistant nachführen (seit 1.119.0, Wunsch des Nutzers 2026-12-03). `areas`: Kennung -> Name der Bereiche,
+    die es gibt. Gibt es den Bereich, trägt die Form seinen Namen (er folgt jeder Umbenennung); gibt es ihn nicht mehr, wird die Form zur Zone:
+    die Verknüpfung fällt weg, der zuletzt bekannte Name bleibt (mit einer Zahl dahinter, wenn eine Zone des Stockwerks schon so heisst: zwei
+    gleich benannte Zonen liessen die Ablage beim nächsten Laden als ungültig gelten). Form, Sensoren und alles Übrige bleiben. Ändert die
+    übergebenen Stockwerke nie; ohne Änderung kommt dieselbe Liste zurück.
+    """
+    out: list[dict[str, Any]] = []
+    changed = False
+    for floor in floors:
+        taken = {room["name"].casefold() for room in floor["rooms"] if "area" not in room}
+        rooms: list[dict[str, Any]] = []
+        for room in floor["rooms"]:
+            area = room.get("area")
+            if area is None:
+                rooms.append(room)
+                continue
+            known = areas.get(area)
+            if known is not None:
+                # Ein Name, der nicht in den Plan passt (leer, zu lang), wird gekürzt; bleibt nichts, gilt der bisherige
+                name = " ".join(str(known).split())[:MAX_PLAN_NAME].rstrip() or room["name"]
+                if name != room["name"]:
+                    changed = True
+                    room = {**room, "name": name}
+            else:
+                changed = True
+                room = {key: value for key, value in room.items() if key != "area"}
+                room["name"] = _free_name(room["name"], taken)
+                taken.add(room["name"].casefold())
+            rooms.append(room)
+        out.append({**floor, "rooms": rooms})
+    return out if changed else floors
 
 
 def counts(floors: list[dict[str, Any]]) -> dict[str, int]:
@@ -489,9 +577,46 @@ class Plans:
                 self.floors = converted
                 self.rev += 1
             await self._save()
+        # Bereiche von Home Assistant (1.119.0): beim Start nachführen, was sich inzwischen geändert hat (umbenannt, gelöscht)
+        if self._sync_areas():
+            self.rev += 1
+            await self._save()
         if stray:
             await self.hass.async_add_executor_job(self._delete_files, stray)
         await self._gc_unused(set())
+
+    # ----- Bereiche von Home Assistant (seit 1.119.0) -----
+
+    def area_names(self) -> dict[str, str]:
+        """Kennung -> Name aller Bereiche von Home Assistant."""
+        return {area.id: area.name for area in ar.async_get(self.hass).async_list_areas()}
+
+    def _sync_areas(self) -> bool:
+        """Namen und Verknüpfungen nachführen; True, wenn sich der Plan geändert hat. Ein Fehler darin lässt den Plan, wie er ist."""
+        try:
+            floors = sync_areas(self.floors, self.area_names())
+        except Exception:  # noqa: BLE001 - der Plan zeigt nur an: nie ein Fehler nach aussen
+            _LOGGER.exception("Updating the areas of the floor plan failed")
+            return False
+        if floors is self.floors:
+            return False
+        self.floors = floors
+        return True
+
+    @callback
+    def async_on_areas(self, _event: Event | None = None) -> None:
+        """Ein Bereich wurde angelegt, umbenannt oder gelöscht: den Plan in einer eigenen Aufgabe nachführen."""
+        self.hass.async_create_task(self._async_areas_changed())
+
+    async def _async_areas_changed(self) -> None:
+        try:
+            async with self._lock:
+                if self._sync_areas():
+                    # Die Revision zählt weiter: ein offener Entwurf läuft in den Konflikt, statt die alte Verknüpfung zurückzuschreiben
+                    self.rev += 1
+                    await self._save()
+        except Exception:  # noqa: BLE001
+            _LOGGER.exception("Saving the floor plan after a change of the areas failed")
 
     def _scan(self, valid: dict[str, Any]) -> tuple[set[str], list[Path]]:
         present = {key for key, item in valid.items() if self._file(key, item["ext"]).exists()}
@@ -532,6 +657,8 @@ class Plans:
         return {
             "rev": self.rev,
             "floors": self.floors,
+            # Bereiche von Home Assistant zur Auswahl im Editor (Kennung und Name, nach Name sortiert)
+            "areas": sorted(({"id": key, "name": name} for key, name in self._areas_safe().items()), key=lambda item: (item["name"].casefold(), item["id"])),
             "images": {key: {"w": item["w"], "h": item["h"], "size": item["size"], "url": f"{PLAN_IMAGES_URL}/{key}"} for key, item in self.images.items() if key in used},
             "limits": {
                 "floors": MAX_PLAN_FLOORS, "rooms": MAX_PLAN_ROOMS, "points": MAX_PLAN_POINTS, "marks": MAX_PLAN_MARKS, "name": MAX_PLAN_NAME, "short": MAX_PLAN_SHORT,
@@ -539,6 +666,12 @@ class Plans:
                 "height": PLAN_DEFAULT_HEIGHT, "used_bytes": sum(item["size"] for key, item in self.images.items() if key in used),
             },
         }
+
+    def _areas_safe(self) -> dict[str, str]:
+        try:
+            return self.area_names()
+        except Exception:  # noqa: BLE001 - die Übersicht darf daran nie scheitern
+            return {}
 
     def read(self, image_id: str) -> tuple[bytes, str] | None:
         """Die Bytes und den Typ eines Bildes (im Executor aufrufen); None, wenn es das Bild nicht gibt."""
@@ -595,7 +728,8 @@ class Plans:
         async with self._lock:
             if base_rev != self.rev:
                 raise PlanError("rev_conflict")
-            floors = validate_floors(floors_raw, self.images)
+            # Der Name einer Form mit Bereich kommt immer von Home Assistant, nie vom Browser; ein unbekannter Bereich wird zur Zone
+            floors = sync_areas(validate_floors(floors_raw, self.images), self.area_names())
             if floors == self.floors:
                 return self.payload()
             before = self.referenced()
@@ -644,6 +778,8 @@ class Plans:
         floors = validate_floors(plan.get("floors", []), sizes)
         if plan.get("layout") != PLAN_LAYOUT:
             floors = content_onto_image(floors, sizes)
+        # Ein Backup von einem anderen Home Assistant nennt Bereiche, die es hier nicht gibt: sie werden Zonen mit ihrem gespeicherten Namen
+        floors = sync_areas(floors, self.area_names())
         async with self._lock:
             before = self.referenced()
             await self.hass.async_add_executor_job(lambda: [self._write(key, ext, raw) for key, (raw, ext, _w, _h) in decoded.items()])
@@ -738,6 +874,7 @@ async def async_setup(hass: HomeAssistant) -> Plans:
         registry = Plans(hass)
         await registry.async_load()
         hass.data[DATA_PLANS] = registry
+        hass.bus.async_listen(ar.EVENT_AREA_REGISTRY_UPDATED, registry.async_on_areas)
         hass.http.register_view(PlanUploadView())
         hass.http.register_view(PlanImageView())
     return registry

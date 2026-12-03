@@ -160,22 +160,29 @@ for (const mobile of [false, true]) {
     check(`${tag}: Schriftgrösse des Stockwerks "Gross": alle Raumnamen sind grösser, die Räume selbst tragen keinen eigenen Wert`, fz1.all && fz1.px > fz0 * 1.15 && fz1.size === "l" && !fz1.rooms, JSON.stringify({ fz0, fz1 }));
     await s.ev("r.host.planEdit.openRoomForm('rm_aaaaaaaa0022'); return 1");
     await s.waitFor("return r.getElementById('ag-plroom').open");
-    check(`${tag}: Raum-Fenster: "Standard" ist gewählt (der Raum folgt dem Stockwerk), der Raumname hat ein X`, await s.ev("const d=r.getElementById('ag-plroom'); return d.querySelector('[data-pe=rm-label-size].on')?.dataset.v === '' && d.querySelectorAll('[data-pe=rm-label-size]').length === 5 && !!d.querySelector('.ag-pl-field > [data-pe=field-clear][data-for=rm-name]:not([hidden])')"));
-    await s.tap('#ag-plroom [data-pe="rm-label-size"][data-v="s"]');
-    await s.tap('#ag-plroom [data-pe="room-ok"]');
+    check(`${tag}: Fenster der Zone: der Name hat ein X`, await s.ev("const d=r.getElementById('ag-plroom'); return !!d.querySelector('.ag-pl-field > [data-pe=field-clear][data-for=rm-name]:not([hidden])')"));
+    await s.ev("r.querySelector('#ag-plroom [data-pe=room-cancel]').click(); return 1");
     await s.waitFor("return !r.getElementById('ag-plroom').open");
+    // Seit 1.119.0 steht die Schriftgrösse in der Seitenleiste der gewählten Form
+    await s.ev("const e=r.host.planEdit; e.sel={kind:'room',id:'rm_aaaaaaaa0022',corner:null}; e.render(); return 1");
+    check(`${tag}: gewählte Form: "Standard" ist gewählt (sie folgt dem Stockwerk), fünf Stufen`, await s.waitFor("const d=r.querySelector('#ag-planedit [data-pe-part=sellabel]'); return !!d && d.querySelector('[data-pe=rm-label-size].on')?.dataset.v === '' && d.querySelectorAll('[data-pe=rm-label-size]').length === 5"));
+    await s.tap('#ag-planedit [data-pe-part=sellabel] [data-pe="rm-label-size"][data-v="s"]');
+    await s.ev("const e=r.host.planEdit; e.sel=null; e.render(); return 1");
     check(`${tag}: der eigene Wert des Raums ("Klein") überschreibt die Schriftgrösse des Stockwerks, die anderen Räume bleiben gross`, await s.ev("const l=[...r.querySelectorAll('#ag-planedit .ag-pl-rlab')]; const k=l.find((x) => x.textContent === 'Küche'); return k.classList.contains('z-s') && !k.classList.contains('z-l') && l.filter((x) => x !== k).every((x) => x.classList.contains('z-l'))"));
     // 1.118.0 (Wunsch des Nutzers 2026-12-02): Schriftgrösse des Stockwerks für alle Räume übernehmen
     await s.ev("r.host.planEdit.openFloorForm('fl_aaaaaaaa0002'); return 1");
     await s.waitFor("return r.getElementById('ag-plfloor').open");
-    check(`${tag}: Stockwerk-Fenster: ohne verstellte Schriftgrösse gibt es keinen Schalter "für alle Räume"`, await s.ev("return !r.querySelector('#ag-plfloor [data-pe=fl-size-all]')"));
+    // Seit 1.119.0 (Meldung des Nutzers 2026-12-03) erscheint der Schalter auch ohne Verstellen, sobald eine Form eine abweichende eigene Grösse hat
+    check(`${tag}: Stockwerk-Fenster: eine Form hat eine eigene Grösse: der Schalter steht schon da, aus`, await s.ev("return r.querySelector('#ag-plfloor [data-pe=fl-size-all]')?.getAttribute('aria-checked') === 'false'"));
+    await s.tap('#ag-plfloor [data-pe="fl-size"][data-v="s"]');
+    check(`${tag}: Stockwerk auf dieselbe Grösse wie die Form gestellt: nichts weicht ab, kein Schalter`, await s.ev("return !r.querySelector('#ag-plfloor [data-pe=fl-size-all]')"));
     await s.tap('#ag-plfloor [data-pe="fl-size"][data-v="xl"]');
     const all = await s.ev("const b=r.querySelector('#ag-plfloor [data-pe=fl-size-all]'); if (!b) return null; const row=b.closest('.ag-orow'); const x=b.getBoundingClientRect(); const tx=row.querySelector('.ag-otx').getBoundingClientRect(); return { on: b.getAttribute('aria-checked'), left: x.right <= tx.left + 1, text: row.textContent }");
     check(`${tag}: Schriftgrösse verstellt und ein Raum hat eine eigene: der Schalter erscheint, aus, links vom Text, und nennt die Zahl der Räume`, all && all.on === "false" && all.left && /1 /.test(all.text), JSON.stringify(all));
     await s.tap('#ag-plfloor [data-pe="fl-size-all"]');
     check(`${tag}: der Schalter lässt sich einschalten`, await s.ev("return r.querySelector('#ag-plfloor [data-pe=fl-size-all]').getAttribute('aria-checked') === 'true'"));
-    await s.tap('#ag-plfloor [data-pe="fl-size"][data-v="l"]');
-    check(`${tag}: zurück auf die bisherige Grösse: der Schalter ist weg und nicht heimlich an`, await s.ev("return !r.querySelector('#ag-plfloor [data-pe=fl-size-all]') && r.host.planEdit.form.sizeAll === false"));
+    await s.tap('#ag-plfloor [data-pe="fl-size"][data-v="s"]');
+    check(`${tag}: keine Abweichung mehr: der Schalter ist weg und nicht heimlich an`, await s.ev("return !r.querySelector('#ag-plfloor [data-pe=fl-size-all]') && r.host.planEdit.form.sizeAll === false"));
     await s.tap('#ag-plfloor [data-pe="fl-size"][data-v="xl"]');
     await s.tap('#ag-plfloor [data-pe="floor-ok"]');
     await s.waitFor("return !r.getElementById('ag-plfloor').open");
@@ -224,7 +231,6 @@ for (const mobile of [false, true]) {
       const chips = await rect("#ag-plroom .ag-pl-roomchips");
       const list = await rect("#ag-plroom .ag-pl-sensorpick");
       check(`${tag}: Raum-Fenster: die Pillen berühren das Suchfeld nicht (mindestens 8 Pixel Abstand), die Liste nicht die Pillen`, chips.y - srch.b >= 6 && list.y - chips.b >= 8, JSON.stringify({ srch, chips, list }));
-      check(`${tag}: Raum-Fenster: die fünf Lagen und die vier Schriftgrössen stehen je in einer Zeile`, await s.ev("const row=(sel)=>new Set([...r.querySelectorAll(sel)].map((b)=>Math.round(b.getBoundingClientRect().top))).size; return row('#ag-plroom [data-pe=rm-label-pos]') === 1 && row('#ag-plroom [data-pe=rm-label-size]') === 1"));
       check(`${tag}: Raum-Fenster: die vier Knöpfe unten stehen in zwei gleich breiten Spalten`, await s.ev("const b=[...r.querySelectorAll('#ag-plroom .ag-pl-roombtns > .ag-btn')].map((x)=>x.getBoundingClientRect()); return b.length === 4 && Math.abs(b[0].width - b[1].width) < 2 && Math.abs(b[0].top - b[1].top) < 2 && b[2].top > b[0].top + 20"));
       await s.ev("r.querySelector('#ag-plroom [data-pe=room-cancel]').click(); return 1");
       await s.waitFor("return !r.getElementById('ag-plroom').open");
@@ -312,20 +318,13 @@ for (const mobile of [false, true]) {
       await s.tap('#ag-planedit [data-pe=undo]');
       await s.ev("r.host.planEdit.sel = null; r.host.planEdit.render(); return 1");
       // Schriftgrösse des Raumnamens je Raum
-      await s.tap('#ag-planedit [data-pe="room-edit"][data-id="rm_aaaaaaaa0022"]');
-      await s.waitFor("return r.getElementById('ag-plroom').open");
-      check(`${tag}: Raum-Fenster: Schriftgrösse mit "Standard" und vier Stufen, "Standard" ist gewählt`, await s.ev("const b=[...r.querySelectorAll('#ag-plroom [data-pe=rm-label-size]')]; return b.length === 5 && b.find((x) => x.classList.contains('on'))?.dataset.v === ''"));
+      await s.ev("const e=r.host.planEdit; e.sel={kind:'room',id:'rm_aaaaaaaa0022',corner:null}; e.render(); return 1");
+      check(`${tag}: gewählte Form: Schriftgrösse mit "Standard" und vier Stufen, "Standard" ist gewählt, Lagen und Grössen je in einer Zeile`, await s.waitFor("const row=(sel)=>new Set([...r.querySelectorAll(sel)].map((b)=>Math.round(b.getBoundingClientRect().top))).size; const b=[...r.querySelectorAll('#ag-planedit [data-pe-part=sellabel] [data-pe=rm-label-size]')]; return b.length === 5 && b.find((x) => x.classList.contains('on'))?.dataset.v === '' && row('#ag-planedit [data-pe-part=sellabel] [data-pe=rm-label-pos]') === 1 && row('#ag-planedit [data-pe-part=sellabel] [data-pe=rm-label-size]') === 1"));
       const f0 = await s.ev("return parseFloat(getComputedStyle([...r.querySelectorAll('#ag-planedit .ag-pl-rlab')].find((x) => x.textContent === 'Küche')).fontSize)");
-      await s.tap('#ag-plroom [data-pe="rm-label-size"][data-v="xl"]');
-      await s.tap('#ag-plroom [data-pe="room-ok"]');
-      await s.waitFor("return !r.getElementById('ag-plroom').open");
+      await s.tap('#ag-planedit [data-pe-part=sellabel] [data-pe="rm-label-size"][data-v="xl"]');
       const f1 = await s.ev("const l=[...r.querySelectorAll('#ag-planedit .ag-pl-rlab')].find((x) => x.textContent === 'Küche'); return { px: parseFloat(getComputedStyle(l).fontSize), cls: l.classList.contains('z-xl') }");
       check(`${tag}: "Sehr gross": der Raumname auf dem Plan ist deutlich grösser, im Entwurf steht size "xl"`, f1.cls && f1.px >= f0 * 1.4 && await s.ev("return r.host.planEdit.floor().rooms.find((x) => x.id === 'rm_aaaaaaaa0022').size === 'xl'"), JSON.stringify({ f0, f1 }));
-      await s.tap('#ag-planedit [data-pe="room-edit"][data-id="rm_aaaaaaaa0022"]');
-      await s.waitFor("return r.getElementById('ag-plroom').open");
-      await s.tap('#ag-plroom [data-pe="rm-label-size"][data-v=""]');
-      await s.tap('#ag-plroom [data-pe="room-ok"]');
-      await s.waitFor("return !r.getElementById('ag-plroom').open");
+      await s.tap('#ag-planedit [data-pe-part=sellabel] [data-pe="rm-label-size"][data-v=""]');
       check(`${tag}: zurück auf "Standard": das Feld fehlt wieder im Entwurf (der Raum folgt dem Stockwerk)`, await s.ev("return !('size' in r.host.planEdit.floor().rooms.find((x) => x.id === 'rm_aaaaaaaa0022'))"));
       // Im Raum-Fenster: "Neu zeichnen" und "Raum löschen"
       await s.tap('#ag-planedit [data-pe="room-edit"][data-id="rm_aaaaaaaa0024"]');
@@ -349,20 +348,29 @@ for (const mobile of [false, true]) {
     // 1.117.1 (Meldung des Nutzers 2026-12-02: "löst nicht ein Speichern aus"): die Bestätigung stand hinter dem Fenster, also unsichtbar
     const seen = await s.ev(`const m=r.querySelector('.ag-toast'); if (!m) return null; const b=m.getBoundingClientRect(); const f=r.querySelector('#ag-planedit > .ag-pl-foot').getBoundingClientRect();
       const hit=r.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2); return { text: m.textContent, top: !!hit?.closest('.ag-toast'), in: !!m.closest('#ag-planedit'), above: b.bottom <= f.top, inside: b.left >= 0 && b.right <= innerWidth }`);
-    check(`${tag}: Editor: "Ansicht fixieren" bestätigt sichtbar im Fenster, über der Fusszeile`, seen && seen.text.includes(lang === "de" ? "gemerkt" : "saved") && seen.top && seen.in && seen.above && seen.inside, JSON.stringify(seen));
+    check(`${tag}: Editor: "Ansicht fixieren" bestätigt sichtbar im Fenster, über der Fusszeile`, seen && seen.text.includes(lang === "de" ? "alle Geräte" : "all devices") && seen.top && seen.in && seen.above && seen.inside, JSON.stringify(seen));
     const frame = await s.ev(`const b=r.querySelector('#ag-planedit [data-pe=view-keep]'); const z=b.closest('.ag-pl-zoom'); const w=(e) => parseFloat(getComputedStyle(e).borderTopWidth) || 0; return { btn: w(b), box: w(z) }`);
     check(`${tag}: Editor: der Knopf "Ansicht fixieren" steht nie mit eigenem Rahmen in einem Rahmen`, !(frame.btn > 0 && frame.box > 0), JSON.stringify(frame));
     await s.ev("r.querySelector('.ag-toast')?.remove(); return 1");
-    const kept = await s.ev("return localStorage.getItem('alarmageddon.planview')");
-    check(`${tag}: Editor: "Ansicht fixieren" merkt den Ausschnitt (80 %) für dieses Stockwerk im Browser, der Entwurf des Plans bleibt unberührt`, kept && Math.abs(Object.values(JSON.parse(kept))[0].z - 0.8) < 0.01 && await s.ev("return !window.parent.__planSaves"), kept);
+    // Seit 1.119.0 (Wunsch des Nutzers 2026-12-03): der Ausschnitt gilt für alle Geräte. Er steht im Entwurf des Plans (ein Rückgängig-Schritt,
+    // gespeichert erst mit "Speichern"); was dieses Gerät selbst gemerkt hatte, fällt für dieses Stockwerk weg
+    const kept = await s.ev("const e=r.host.planEdit; const f=e.floor(); return JSON.stringify({ view: f.view || null, own: JSON.parse(localStorage.getItem('alarmageddon.planview') || '{}')[f.id] || null, saves: window.parent.__planSaves || 0, id: f.id })");
+    const k = JSON.parse(kept);
+    check(`${tag}: Editor: "Ansicht fixieren" legt den Ausschnitt (80 %) im Entwurf des Stockwerks fest, nichts Eigenes bleibt im Browser, gespeichert ist noch nichts`, k.view && k.view.z === 800 && k.own === null && k.saves === 0, kept);
+    await s.tap('#ag-planedit [data-pe=undo]');
+    check(`${tag}: Editor: "Rückgängig" nimmt die Ansicht wieder aus dem Entwurf`, await s.ev("return !r.host.planEdit.floor().view"));
     await s.ev("r.host.planEdit.draft = null; r.host.planEdit.undoStack = []; return 1").catch(() => 0);
     await s.ev("const d=r.getElementById('ag-planedit'); d.close(); return 1");
     await s.page.waitForTimeout(400);
     await s.ev("r.querySelector('dialog[open] [data-confirm=ok], dialog[open] .ag-btn.danger')?.click(); return 1");
     await s.waitFor("return !r.getElementById('ag-planedit')?.open");
+    // Der Plan des Servers trägt die Ansicht (wie nach "Speichern" auf einem anderen Gerät): dieses Gerät zeigt sie ohne eigenes Zutun
+    await s.sim(`const p=window.__planGet(); const f=p.floors.find((x) => x.id === ${JSON.stringify(k.id)}); f.view = { z: 800, x: 100, y: 100 }; window.__setPlans(p.floors); return 1`);
+    await s.ev("r.host._fetch(); return 1");
+    await s.waitFor(`return r.host._data.plans.floors.find((x) => x.id === ${JSON.stringify(k.id)})?.view?.z === 800`);
     await s.ev("r.host._renderList(); return 1");
     const small = await s.ev("const st=r.querySelector('.ag-pl-card .ag-pl-view > .ag-pl-stage').getBoundingClientRect(); const f=r.querySelector('.ag-pl-card [data-pv-view]').getBoundingClientRect(); return { k: st.width / f.width, cx: (st.left + st.width / 2 - f.left) / f.width }");
-    check(`${tag}: Ansicht: zeigt den im Editor fixierten Ausschnitt (80 %, mittig), also auch kleiner als 100 %`, Math.abs(small.k - 0.8) < 0.01 && Math.abs(small.cx - 0.5) < 0.02, JSON.stringify(small));
+    check(`${tag}: Ansicht: zeigt den im Plan festgelegten Ausschnitt (80 %, mittig) ohne etwas im Browser, also auch kleiner als 100 %`, Math.abs(small.k - 0.8) < 0.01 && Math.abs(small.cx - 0.5) < 0.02, JSON.stringify(small));
     await s.tap('.ag-pl-card [data-pv="lock"]');
     await s.tap('.ag-pl-card [data-pv="zoom-out"]');
     await s.tap('.ag-pl-card [data-pv="zoom-out"]');

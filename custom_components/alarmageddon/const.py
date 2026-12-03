@@ -110,7 +110,7 @@ CODE_LOCKOUT_STEPS: Final = (CODE_LOCKOUT_SECONDS, 120, 240, 480, 900)
 MANUFACTURER: Final = "Alarmageddon"
 
 # Panel (eingebautes iframe-Panel, siehe LEARNINGS)
-PANEL_VERSION: Final = 388  # Cache-Buster: bei jeder Änderung unter panel/ erhöhen
+PANEL_VERSION: Final = 389  # Cache-Buster: bei jeder Änderung unter panel/ erhöhen
 PANEL_URL_PATH: Final = "alarmageddon"
 PANEL_STATIC_URL_PATH: Final = "/alarmageddon_panel"
 PANEL_DIR: Final = "panel"
@@ -517,6 +517,7 @@ PLAN_IMAGE_ID_RE: Final = r"^plan_[0-9a-f]{12}$"
 PLAN_FLOOR_ID_RE: Final = r"^fl_[0-9a-f]{12}$"
 PLAN_ROOM_ID_RE: Final = r"^rm_[0-9a-f]{12}$"
 PLAN_SENSOR_RE: Final = r"^binary_sensor\.[a-z0-9_]{1,200}$"
+PLAN_AREA_RE: Final = r"^[a-z0-9_]{1,100}$"  # Kennung eines Bereichs von Home Assistant (seit 1.119.0)
 PLAN_IMAGES_URL: Final = "/api/alarmageddon/plan_images"
 PLAN_WIDTH: Final = 1000  # Breite jedes Plans in Einheiten; die Höhe folgt dem Seitenverhältnis des Bildes
 PLAN_DEFAULT_HEIGHT: Final = 750  # ohne Bild (Raster 4:3)

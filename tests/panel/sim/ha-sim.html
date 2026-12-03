@@ -43,6 +43,10 @@
     "sensor.keller_luftfeuchtigkeit": { name: "Keller Luftfeuchtigkeit", device_class: "humidity", area: "Keller", platform: "zha", integration: "Zigbee Home Automation", battery: "sensor.keller_luftfeuchtigkeit_batterie", kind: "value", unit: "%" },
     "sensor.wohnzimmer_co2": { name: "Wohnzimmer CO2", device_class: "carbon_dioxide", area: "Wohnzimmer", platform: "esphome", integration: "ESPHome", battery: null, kind: "value", unit: "ppm" },
   };
+  // Bereiche von Home Assistant (Plan, seit 1.119.0): aus den Bereichen der Sensoren, dazu einer ohne Sensoren; die Kennung wie in HA aus dem Namen
+  const areaSlug = (name) => name.toLowerCase().replace(/ä/g, "a").replace(/ö/g, "o").replace(/ü/g, "u").replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "");
+  for (const info of Object.values(SENSORS)) info.area_id = info.area ? areaSlug(info.area) : null;
+  window.__areas = Object.fromEntries([...new Set(Object.values(SENSORS).map((i) => i.area).filter(Boolean)), "Büro"].map((name) => [areaSlug(name), name]));
   // ?house=N (1.60.0): ein grosses Haus, um die Geschwindigkeit zu messen und zu sichern (Suite perf-e2e): N weitere Messwert-Sensoren, wie sie
   // ein echtes Haus hat (jedes Gerät bringt eine Temperatur mit). Sie sind Kandidaten der Überwachung; die ersten ?housechosen=K davon gehören
   // zur Überwachung der ersten Anlage. ?churn=ms ändert alle ms Millisekunden den Wert eines dieser Sensoren, wie es echte Messwerte laufend tun.
@@ -1385,7 +1389,20 @@
   }
   const pending = {};
   const used = () => new Set(PL.floors.map((f) => f.image).filter(Boolean));
+  // Wie der Server (plans.sync_areas): eine Form mit Bereich trägt dessen Namen; gibt es den Bereich nicht mehr, wird sie zur Zone
+  const syncAreas = () => {
+    let changed = false;
+    for (const f of PL.floors) for (const r of f.rooms) {
+      if (!r.area) continue;
+      const name = window.__areas[r.area];
+      if (name === undefined) { delete r.area; changed = true; } else if (r.name !== name) { r.name = name; changed = true; }
+    }
+    return changed;
+  };
+  // Ein Bereich wird in Home Assistant umbenannt (name) oder gelöscht (name = null)
+  window.__setArea = (id, name) => { if (name === null) delete window.__areas[id]; else window.__areas[id] = name; if (syncAreas()) PL.rev += 1; };
   window.__planPayload = () => ({ rev: PL.rev, floors: JSON.parse(JSON.stringify(PL.floors)),
+    areas: Object.entries(window.__areas).map(([id, name]) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name)),
     images: Object.fromEntries(Object.entries(PL.images).filter(([id]) => used().has(id)).map(([id, i]) => [id, { w: i.w, h: i.h, size: i.size, url: `/api/alarmageddon/plan_images/${id}` }])),
     limits: { ...PLAN_LIMITS, used_bytes: [...used()].reduce((n, id) => n + (PL.images[id]?.size || 0), 0) } });
   window.__setPlans = (floors) => { PL.floors = JSON.parse(JSON.stringify(floors)); PL.rev += 1; };
@@ -1438,8 +1455,10 @@
         if (!/^rm_[0-9a-f]{12}$/.test(r.id) || r.pts.length < 3 || r.pts.length > PLAN_LIMITS.points) throw err("invalid_room");
         if (r.pts.some(([x, y]) => !(x >= 0 && x <= 1000 && y >= 0 && y <= h))) throw err("invalid_room");
         if (r.size !== undefined && !["s", "m", "l", "xl"].includes(r.size)) throw err("invalid_room");
-        if (rn.has(r.name.toLowerCase())) throw err("name_taken");
-        rn.add(r.name.toLowerCase());
+        if (r.area !== undefined) { if (typeof r.area !== "string" || !/^[a-z0-9_]{1,100}$/.test(r.area)) throw err("invalid_room"); } else {
+          if (rn.has(r.name.toLowerCase())) throw err("name_taken");
+          rn.add(r.name.toLowerCase());
+        }
         const area = Math.abs(r.pts.reduce((a, p, i) => a + p[0] * r.pts[(i + 1) % r.pts.length][1] - r.pts[(i + 1) % r.pts.length][0] * p[1], 0));
         if (!area) throw err("invalid_room");
       }
@@ -1451,6 +1470,7 @@
     }
     PL.floors = floors.map((f) => ({ ...JSON.parse(JSON.stringify(f)), h: f.image ? Math.round((1000 * (PL.images[f.image] || pending[f.image]).h) / (PL.images[f.image] || pending[f.image]).w) : f.h }));
     for (const f of PL.floors) if (f.image && pending[f.image]) { PL.images[f.image] = { w: pending[f.image].w, h: pending[f.image].h, size: pending[f.image].size }; PL.blobs[f.image] = pending[f.image].blob; delete pending[f.image]; }
+    syncAreas();
     PL.rev += 1;
     window.__planSaves = (window.__planSaves || 0) + 1;
     return { plans: window.__planPayload() };

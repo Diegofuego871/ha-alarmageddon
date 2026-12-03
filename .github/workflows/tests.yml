@@ -49,7 +49,8 @@ jobs:
         run: python -m pyflakes custom_components/alarmageddon/*.py tests/*.py scripts/*.py
 
       - name: Tests
-        run: python -m pytest -q
+        # Auf alle Kerne des Runners verteilt (pytest-xdist kommt mit pytest-homeassistant-custom-component; seit 2026-12-03); lokal genügt `python -m pytest`
+        run: python -m pytest -q -n auto
 
   mutation:
     name: Mutationsprobe (${{ matrix.part }}/4)
@@ -85,16 +86,16 @@ jobs:
         run: python scripts/mutation_check.py
 
   panel:
-    name: Panel (Playwright, ${{ matrix.part }}/4)
+    name: Panel (Playwright, ${{ matrix.part }}/6)
     runs-on: ubuntu-latest
     # Die 110 Suiten brauchten in einem Job rund 45 Minuten (die Grenzen von 20 und von 45 Minuten brachen den Lauf ab, zuletzt bei
-    # 1.118.0). Seit 2026-12-03 (Wunsch des Nutzers) laufen sie in vier parallelen Teilen (PANEL_SHARD in run.mjs, reihum verteilt);
+    # 1.118.0). Seit 2026-12-03 (Wunsch des Nutzers) laufen sie in sechs parallelen Teilen (PANEL_SHARD in run.mjs, reihum verteilt);
     # wer die Zahl der Teile ändert, ändert sie hier dreimal: Name, Matrix, PANEL_SHARD
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        part: [1, 2, 3, 4]
+        part: [1, 2, 3, 4, 5, 6]
     defaults:
       run:
         working-directory: tests/panel
@@ -125,7 +126,7 @@ jobs:
 
       - name: Suiten
         env:
-          PANEL_SHARD: ${{ matrix.part }}/4
+          PANEL_SHARD: ${{ matrix.part }}/6
         run: node run.mjs
 
       - name: Bildschirmfotos bei Fehlern

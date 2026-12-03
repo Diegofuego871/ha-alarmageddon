@@ -6,7 +6,7 @@
 
 const V = new URL(import.meta.url).search;
 const { ic, esc, DC, iconTitle, chapter, matchQuery, searchField, sensorKind, sensorFilters } = await import(`./common.js${V}`);
-const { inPoly } = await import(`./plan.js${V}`);
+const { inPoly, FLOOR_ICONS, floorIcon } = await import(`./plan.js${V}`);
 
 const W = 1000; // Breite jedes Plans in Einheiten (wie auf dem Server)
 const DEFAULT_H = 750;
@@ -127,6 +127,7 @@ export class PlanEditUi {
     this.q = "";
     this.all = false; // Liste: alle Sensoren statt nur die nicht platzierten
     this.kind = "all"; // Liste: nur diese Art (Pillen wie in "Sensoren hinzufügen")
+    this._lastPos = new Map(); // Form -> Lage des Namens, bevor er ausgeschaltet wurde
     this.redraw = null; // Raum, dessen Form gerade neu gezeichnet wird (Name und Sensoren bleiben)
     this._touch = new Map(); // Finger auf der Fläche (Zwei-Finger-Zoom)
     this._pinch = null;
@@ -151,8 +152,23 @@ export class PlanEditUi {
     return this._t(n === 1 ? "plActive1" : "plRoomSensors", { count: n });
   }
 
-  _nRooms(n) {
-    return this._t(n === 1 ? "plRooms1" : "plRoomsN", { count: n });
+  // "2 Bereiche, 3 Zonen" (seit 1.119.0); ohne Formen "0 Zonen"
+  _nRooms(rooms) {
+    const areas = rooms.filter((r) => r.area).length;
+    const zones = rooms.length - areas;
+    const parts = [];
+    if (areas) parts.push(this._t(areas === 1 ? "plAreas1" : "plAreasN", { count: areas }));
+    if (zones || !areas) parts.push(this._t(zones === 1 ? "plZones1" : "plZonesN", { count: zones }));
+    return parts.join(", ");
+  }
+
+  // Bereiche von Home Assistant zur Auswahl (Kennung und Name, vom Server nach Name sortiert)
+  get areas() {
+    return this.host._data?.plans?.areas || [];
+  }
+
+  _areaName(id) {
+    return this.areas.find((a) => a.id === id)?.name || "";
   }
 
   _t(key, vars) {
@@ -351,19 +367,17 @@ export class PlanEditUi {
     return true;
   }
 
-  // Ein Sensor, der in einem Raum steht, gehört zu diesem Raum (seit 1.118.0, Wunsch des Nutzers 2026-12-02): beim Platzieren und
-  // Verschieben, gleich ob Sensor oder Raum zuerst da war. Liegen Räume übereinander, gilt der kleinste; aus anderen Räumen fällt
-  // er dann weg. Steht er in keinem Raum, bleibt seine Zuordnung, wie sie ist (von Hand im Raum-Fenster gewählt).
+  // Ein Sensor, der in einer Form steht, gehört zu ihr (seit 1.118.0, Wunsch des Nutzers 2026-12-02): beim Platzieren und Verschieben,
+  // gleich ob Sensor oder Form zuerst da war. Seit 1.119.0 (Entscheid des Nutzers 2026-12-03) gehört er zu jeder Form, in der er liegt
+  // (eine Zone im Bereich: zu beiden; welche heller leuchtet, entscheidet die Ansicht); aus Formen, in denen er nicht liegt, fällt er weg.
+  // Steht er in keiner Form, bleibt seine Zuordnung, wie sie ist (von Hand im Fenster gewählt).
   _adopt(f, e) {
     const m = f?.marks.find((x) => x.e === e);
     if (!m) return;
-    const room = f.rooms.filter((r) => inPoly([m.x, m.y], r.pts)).sort((a, b) => areaOf(a.pts) - areaOf(b.pts))[0];
-    if (!room) return;
-    if (!room.sensors.includes(e)) {
-      if (room.sensors.length >= (this.limits.room_sensors || 100)) return;
-      room.sensors.push(e);
-    }
-    for (const fl of this.draft.floors) for (const r of fl.rooms) if (r !== room) r.sensors = r.sensors.filter((x) => x !== e);
+    const inside = new Set(f.rooms.filter((r) => inPoly([m.x, m.y], r.pts)));
+    if (!inside.size) return;
+    for (const room of inside) if (!room.sensors.includes(e) && room.sensors.length < (this.limits.room_sensors || 100)) room.sensors.push(e);
+    for (const fl of this.draft.floors) for (const r of fl.rooms) if (!inside.has(r)) r.sensors = r.sensors.filter((x) => x !== e);
   }
 
   _removeMark(e) {
@@ -398,7 +412,7 @@ export class PlanEditUi {
     return `<div class="ag-pl-zoom" data-pe-zoom role="group" aria-label="${t("plZoom")}"><button class="ag-iconbtn" data-pe="zoom-out" title="${t("plZoomOut")}" aria-label="${t("plZoomOut")}">${ic("minus", 20)}</button>
       <b data-pe-part="zoomlabel">${Math.round(this.view.z * 100)} %</b><button class="ag-iconbtn" data-pe="zoom-in" title="${t("plZoomIn")}" aria-label="${t("plZoomIn")}">${ic("plus", 20)}</button>
       <button class="ag-iconbtn" data-pe="zoom-fit" title="${t("plZoomFit")}" aria-label="${t("plZoomFit")}">${ic("fit", 20)}</button>
-      <button class="ag-btn ag-pl-keep" data-pe="view-keep" title="${t("plViewKeepTip")}">${ic("lockClosed", 18)}<span>${t("plViewKeep")}</span></button></div><div class="ag-pl-vphint">${t("plZoomHint")}</div>`;
+      <button class="ag-btn ag-pl-keep" data-pe="view-keep" title="${t("plViewKeepAllTip")}">${ic("fit", 18)}<span>${t("plViewKeepAll")}</span></button></div><div class="ag-pl-vphint">${t("plZoomHint")}</div>`;
   }
 
   // Die Grösse und Lage der Fläche in der Ansicht: 100 % = der ganze Plan passt hinein; das Bild und alles darauf folgt (alles steht in Prozent)
@@ -410,7 +424,8 @@ export class PlanEditUi {
     if (this._viewFloor !== f.id) {
       this.view = { z: 1, x: 0, y: 0 };
       this._viewFloor = f.id;
-      this._viewInit = this.plan.views[f.id] || null; // der Editor beginnt mit dem Ausschnitt, den die Ansicht auf diesem Gerät gemerkt hat
+      const start = this.plan.viewOf(f); // der Editor beginnt mit dem Ausschnitt der Ansicht (des Plans oder auf diesem Gerät gemerkt)
+      this._viewInit = this.plan.constructor.viewIsDefault(start) ? null : start;
     }
     // Ändert sich die Grösse der Fläche (Fenster, Trenner), neu einpassen
     if (typeof ResizeObserver !== "undefined" && this._roEl !== vp) {
@@ -477,18 +492,27 @@ export class PlanEditUi {
     this._applyView();
   }
 
-  // "Ansicht fixieren" im Editor (1.117.0, Wunsch des Nutzers 2026-12-02): der Ausschnitt, den man hier mit Zoom und Verschieben eingestellt hat,
-  // wird zur Ansicht dieses Stockwerks auf diesem Gerät (derselbe Speicher wie das Schloss der Ansicht; nie auf dem Server, kein Teil des Entwurfs)
+  // "Ansicht fixieren" im Editor: der Ausschnitt, den man hier mit Zoom und Verschieben eingestellt hat, wird zur Ansicht dieses Stockwerks.
+  // Seit 1.119.0 (Wunsch des Nutzers 2026-12-03) für alle Geräte und Nutzer: er steht im Plan (`view`, Promille), ist ein Schritt des Entwurfs
+  // (Rückgängig, zählt als Änderung) und gilt nach "Speichern". Was dieses Gerät mit dem Schloss selbst gemerkt hatte, fällt weg.
   keepView() {
     const f = this.floor();
     const fit = this._fit;
     if (!f || !fit) return;
     const z = this.view.z;
     const v = this.plan._clampView({ z, x: 0.5 - z / 2 + this.view.x / fit, y: 0.5 - z / 2 + this.view.y / ((fit * f.h) / W) });
-    if (this.plan.constructor.viewIsDefault(v)) delete this.plan.views[f.id];
-    else this.plan.views[f.id] = v;
+    const view = { z: Math.round(v.z * 1000), x: Math.round(v.x * 1000), y: Math.round(v.y * 1000) };
+    const plain = view.z === 1000 && view.x === 0 && view.y === 0;
+    if (JSON.stringify(f.view || null) !== JSON.stringify(plain ? null : view)) {
+      this._edit(() => {
+        if (plain) delete f.view;
+        else f.view = view;
+      });
+    }
+    delete this.plan.views[f.id];
     this.plan._saveViews();
-    this.host._toast(this._t("plViewKept"));
+    this.render();
+    this.host._toast(this._t("plViewKeptAll"));
   }
 
   _zoomFit() {
@@ -1020,11 +1044,11 @@ export class PlanEditUi {
       return;
     }
     const pts = this._drawPoints().map(([x, y]) => [x, y]);
-    const names = new Set(f.rooms.map((r) => r.name.toLowerCase()));
-    let n = f.rooms.length + 1;
+    const names = new Set(f.rooms.filter((r) => !r.area).map((r) => r.name.toLowerCase()));
+    let n = f.rooms.filter((r) => !r.area).length + 1;
     while (names.has(this._t("plRoomNameDefault", { n }).toLowerCase())) n++;
     const inside = new Set(f.marks.filter((m) => inPoly([m.x, m.y], pts)).map((m) => m.e));
-    this.roomForm = { id: null, name: this._t("plRoomNameDefault", { n }), sensors: inside, pts, snap: "", error: "", q: "", filter: "all", kind: "all", label: "center", size: "" };
+    this.roomForm = { id: null, mode: "zone", area: "", name: this._t("plRoomNameDefault", { n }), sensors: inside, pts, snap: "", error: "", q: "", filter: "all", kind: "all" };
     this.roomForm.snap = this._roomSnap();
     this.renderRoom();
     this.host._root.getElementById("ag-plroom").showModal();
@@ -1035,7 +1059,7 @@ export class PlanEditUi {
     const f = this.floor();
     const room = f?.rooms.find((r) => r.id === id);
     if (!room) return;
-    this.roomForm = { id, name: room.name, sensors: new Set(room.sensors), pts: null, snap: "", error: "", q: "", filter: "all", kind: "all", label: room.label || "center", size: LABEL_SIZES.includes(room.size) ? room.size : "" };
+    this.roomForm = { id, mode: room.area ? "area" : "zone", area: room.area || "", name: room.name, sensors: new Set(room.sensors), pts: null, snap: "", error: "", q: "", filter: "all", kind: "all" };
     this.roomForm.snap = this._roomSnap();
     this.renderRoom();
     this.host._root.getElementById("ag-plroom").showModal();
@@ -1044,7 +1068,7 @@ export class PlanEditUi {
 
   _roomSnap() {
     const r = this.roomForm;
-    return r ? JSON.stringify([r.name, [...r.sensors].sort(), r.label, r.size]) : "";
+    return r ? JSON.stringify([r.mode, r.mode === "area" ? r.area : r.name, [...r.sensors].sort()]) : "";
   }
 
   roomDirty() {
@@ -1058,12 +1082,17 @@ export class PlanEditUi {
     const dlg = this.host._root.getElementById("ag-plroom");
     const input = dlg.querySelector("[data-pe=rm-name]");
     if (input) r.name = input.value;
-    const name = r.name.replace(/\s+/g, " ").trim();
-    const problem = !name || name.length > (this.limits.name || 40) ? "plNameEmpty" : f.rooms.some((x) => x.id !== r.id && x.name.toLowerCase() === name.toLowerCase()) ? "plNameTaken" : "";
+    const area = r.mode === "area";
+    // Bereich: der Name kommt von Home Assistant (der Server setzt ihn beim Speichern noch einmal); mehrere Formen dürfen denselben Bereich
+    // tragen. Zone: eigener Name, unter den Zonen des Stockwerks nur einmal
+    const name = area ? this._areaName(r.area).slice(0, this.limits.name || 40).trim() : r.name.replace(/\s+/g, " ").trim();
+    const problem = area
+      ? (name ? "" : "plAreaMissing")
+      : !name || name.length > (this.limits.name || 40) ? "plNameEmpty" : f.rooms.some((x) => x.id !== r.id && !x.area && x.name.toLowerCase() === name.toLowerCase()) ? "plNameTaken" : "";
     if (problem) {
       r.error = problem;
       this.renderRoom();
-      this._focus("#ag-plroom [data-pe=rm-name]");
+      this._focus(area ? "#ag-plroom [data-pe=rm-area]" : "#ag-plroom [data-pe=rm-name]");
       return;
     }
     const sensors = [...r.sensors];
@@ -1071,15 +1100,13 @@ export class PlanEditUi {
       this._edit(() => {
         const room = f.rooms.find((x) => x.id === r.id);
         room.name = name;
+        if (area) room.area = r.area;
+        else delete room.area;
         room.sensors = sensors;
-        if (r.label === "center") delete room.label;
-        else room.label = r.label;
-        if (!r.size) delete room.size; // ohne eigenen Wert gilt die Schriftgrösse des Stockwerks
-        else room.size = r.size;
       });
     } else {
       const id = newId("rm");
-      this._edit(() => f.rooms.push({ id, name, pts: r.pts, sensors, ...(r.label === "center" ? {} : { label: r.label }), ...(r.size ? { size: r.size } : {}) }));
+      this._edit(() => f.rooms.push({ id, name, pts: r.pts, sensors, ...(area ? { area: r.area } : {}) }));
       this.drawing = null;
       this.tool = "select";
       this.sel = { kind: "room", id, corner: null };
@@ -1123,7 +1150,7 @@ export class PlanEditUi {
 
   openFloorForm(id) {
     const f = id ? this.draft.floors.find((x) => x.id === id) : null;
-    this.form = { id, name: f?.name || "", short: f?.short || "", shortTouched: Boolean(f), image: f?.image || null, size: LABEL_SIZES.includes(f?.size) ? f.size : "m", size0: LABEL_SIZES.includes(f?.size) ? f.size : "m", sizeAll: false, busy: false, error: "", problem: "", snap: "" };
+    this.form = { id, name: f?.name || "", short: f?.short || "", shortTouched: Boolean(f), image: f?.image || null, size: LABEL_SIZES.includes(f?.size) ? f.size : "m", icon: FLOOR_ICONS.includes(f?.icon) ? f.icon : "", sizeAll: false, busy: false, error: "", problem: "", snap: "" };
     this.form.snap = this._formSnap();
     this.renderForm();
     this.host._root.getElementById("ag-plfloor").showModal();
@@ -1133,7 +1160,8 @@ export class PlanEditUi {
   // Räume des Stockwerks im Formular mit eigener Schriftgrösse, die von der gewählten des Stockwerks abweicht. Der Schalter "Für alle Räume
   // übernehmen" erscheint nur, wenn die Grösse verstellt wurde und es solche Räume gibt (Wunsch des Nutzers 2026-12-02)
   _ownSizes(form) {
-    if (!form?.id || form.size === form.size0) return 0;
+    // Seit 1.119.0 (Meldung des Nutzers 2026-12-03) auch ohne Verstellen: jede Form mit einer eigenen, abweichenden Grösse zählt
+    if (!form?.id) return 0;
     const fl = this.draft.floors.find((x) => x.id === form.id);
     return fl ? fl.rooms.filter((room) => room.size && room.size !== form.size).length : 0;
   }
@@ -1148,7 +1176,7 @@ export class PlanEditUi {
 
   _formSnap() {
     const f = this.form;
-    return f ? JSON.stringify([f.name.trim(), f.short.trim(), f.image, f.size, Boolean(f.sizeAll)]) : "";
+    return f ? JSON.stringify([f.name.trim(), f.short.trim(), f.image, f.size, Boolean(f.sizeAll), f.icon]) : "";
   }
 
   floorDirty() {
@@ -1188,6 +1216,8 @@ export class PlanEditUi {
       fl.short = short;
       if (form.size === "m") delete fl.size;
       else fl.size = form.size;
+      if (form.icon) fl.icon = form.icon;
+      else delete fl.icon;
       // "Für alle Räume übernehmen" (1.118.0): die Räume verlieren ihre eigene Grösse und folgen wieder dem Stockwerk
       if (form.sizeAll && this._ownSizes(form) > 0) for (const room of fl.rooms) delete room.size;
       const oldH = fl.h;
@@ -1213,7 +1243,7 @@ export class PlanEditUi {
     const fl = this.draft.floors.find((x) => x.id === id);
     if (!fl) return;
     if (fl.marks.length || fl.rooms.length) {
-      const ok = await this.host._confirm(this._t("plDeleteTitle"), this._t("plDeleteText", { rooms: this._nRooms(fl.rooms.length), sensors: this._nSensors(fl.marks.length) }), this._t("plDelete"), true, "trash");
+      const ok = await this.host._confirm(this._t("plDeleteTitle"), this._t("plDeleteText", { rooms: this._nRooms(fl.rooms), sensors: this._nSensors(fl.marks.length) }), this._t("plDelete"), true, "trash");
       if (!ok) return;
     }
     this._edit(() => (this.draft.floors = this.draft.floors.filter((x) => x.id !== id)));
@@ -1380,13 +1410,8 @@ export class PlanEditUi {
     if (rows) rows.innerHTML = this._roomRows();
   }
 
-  _renderRoomLabel() {
-    const dlg = this.host._root.getElementById("ag-plroom");
-    if (!dlg || !this.roomForm) return;
-    this.host._lastHtml.delete(dlg);
-    // Nur das Kapitel (Schalter und Lage) neu zeichnen: der Rest des Formulars bleibt unberührt
-    const target = dlg.querySelector("[data-pe-part=roomlabel]");
-    if (target) target.innerHTML = this._roomLabelHtml();
+  _selRoom() {
+    return this.sel?.kind === "room" ? this.floor()?.rooms.find((r) => r.id === this.sel.id) || null : null;
   }
 
   renderRoom() {
@@ -1433,7 +1458,7 @@ export class PlanEditUi {
       <button class="ag-iconbtn" data-pe="undo" title="${t("plUndo")}" aria-label="${t("plUndo")}" ${this.undoStack.length ? "" : "disabled"}>${ic("undo", 20)}</button>
       <button class="ag-iconbtn" data-pe="redo" title="${t("plRedo")}" aria-label="${t("plRedo")}" ${this.redoStack.length ? "" : "disabled"}>${redoIc}</button></div>`;
     const strip = `<div class="ag-pl-bar"><div class="ag-pl-floors"><span class="ag-oav on" aria-hidden="true">${ic("layers", 20)}</span>
-      <div class="ag-seg small ag-pl-strip" role="tablist" data-seg="plfloor">${this.draft.floors.map((x) => `<button role="tab" data-pe="floor" data-id="${esc(x.id)}" class="${f && x.id === f.id ? "on" : ""}" aria-selected="${Boolean(f && x.id === f.id)}" title="${esc(x.name)}"><span>${esc(this.host.hasAttribute("narrow") ? x.short : x.name)}</span></button>`).join("")}</div>
+      <div class="ag-seg small ag-pl-strip" role="tablist" data-seg="plfloor">${this.draft.floors.map((x) => `<button role="tab" data-pe="floor" data-id="${esc(x.id)}" class="${f && x.id === f.id ? "on" : ""}" aria-selected="${Boolean(f && x.id === f.id)}" title="${esc(x.name)}">${floorIcon(x)}<span>${esc(this.host.hasAttribute("narrow") ? x.short : x.name)}</span></button>`).join("")}</div>
       <button class="ag-btn ag-pl-addfloor" data-pe="floor-add" title="${t("plAddFloorTip")}" aria-label="${t("plAddFloorTip")}">${ic("plus", 18)}<span>${t("plAddFloor")}</span></button>
       <button class="ag-iconbtn ag-pl-round" data-pe="floors" title="${t("plManageFloors")}" aria-label="${t("plManageFloors")}">${ic("pencil", 18)}</button></div></div>`;
     // Werkzeug "Sensor" ohne gewählten Sensor (Meldung des Nutzers 2026-12-01: "geht am Handy nicht"): nie still bleiben, sondern sagen, was zu tun ist; auf dem Handy liegt die Ablage unter der Fläche
@@ -1524,7 +1549,7 @@ export class PlanEditUi {
     const d = this.drawing;
     if (d) {
       const n = d.rect ? (d.a ? 1 : 0) : d.pts.length;
-      parts.push(`<div class="ag-card ag-pl-box"><div class="ag-pl-boxhead"><span class="ag-oav on" aria-hidden="true">${ic(d.rect ? "rect" : "poly", 20)}</span><b>${this._redrawName() ? t("plRedrawTitle", { name: this._redrawName() }) : t("plNewRoom")}</b></div>
+      parts.push(`<div class="ag-card ag-pl-box"><div class="ag-pl-boxhead"><span class="ag-oav on" aria-hidden="true">${ic(d.rect ? "rect" : "poly", 20)}</span><b>${this._redrawName() ? t("plRedrawTitle", { name: this._redrawName() }) : t("plNewShape")}</b></div>
         <div class="ag-pl-note">${ic("crosshairs", 18)}<span>${t(d.rect ? "plRectHint" : "plDrawHint")}</span></div>
         <div class="ag-pl-btns"><button class="ag-btn" data-pe="draw-back" ${n ? "" : "disabled"}>${ic("undo", 18)}${t("plPointBack")}</button><button class="ag-btn" data-pe="draw-cancel">${t(this._redrawName() ? "cancel" : "plCancelDraw")}</button>
         <button class="ag-btn primary" data-pe="draw-done" ${this._canFinish() ? "" : "disabled"}>${ic("check", 18)}${t("plDone")}</button></div></div>`);
@@ -1547,12 +1572,13 @@ export class PlanEditUi {
       const room = f.rooms.find((r) => r.id === this.sel.id);
       if (room) {
         const c = this.sel.corner;
-        parts.push(`<div class="ag-card ag-pl-box"><div class="ag-pl-boxhead"><span class="ag-oav on" aria-hidden="true">${ic("rect", 20)}</span><b title="${esc(room.name)}">${esc(room.name)}</b></div>
+        parts.push(`<div class="ag-card ag-pl-box"><div class="ag-pl-boxhead"><span class="ag-oav on" aria-hidden="true">${ic(room.area ? "area" : "rect", 20)}</span><b title="${esc(room.name)}">${esc(room.name)}</b><span class="ag-pl-kind">${t(room.area ? "plKindArea" : "plKindZone")}</span></div>
           <div class="ag-pl-note">${ic("cursor", 18)}<span>${c === null ? t("plRoomMoveHint") : t("plCornerHint", { n: c + 1 })}</span></div>
-          <div class="ag-pl-btns"><button class="ag-btn" data-pe="room-edit" data-id="${esc(room.id)}">${ic("pencil", 18)}${t("plRoomEdit")}</button>
+          <div class="ag-pl-btns"><button class="ag-btn" data-pe="room-edit" data-id="${esc(room.id)}">${ic("pencil", 18)}${t(room.area ? "plAreaEdit" : "plZoneEdit")}</button>
           <button class="ag-btn" data-pe="room-redraw" data-id="${esc(room.id)}">${ic("poly", 18)}${t("plRedraw")}</button>
           ${c !== null && room.pts.length > 3 ? `<button class="ag-btn" data-pe="corner-del">${ic("minus", 18)}${t("plCornerDel")}</button>` : ""}
-          <button class="ag-btn" data-pe="room-del" data-id="${esc(room.id)}">${ic("trash", 18)}${t("plRoomDelete")}</button></div></div>`);
+          <button class="ag-btn" data-pe="room-del" data-id="${esc(room.id)}">${ic("trash", 18)}${t(room.area ? "plAreaDelete" : "plZoneDelete")}</button></div></div>`);
+        parts.push(`<section class="ag-chap ag-pl-chap" data-pe-part="sellabel"><h3 class="ag-chap-t">${t("plLabelTitle")}</h3><div class="ag-card ag-pl-box ag-pl-sellabel">${this._roomLabelHtml(room)}</div></section>`);
         parts.push(this._padCard(false));
       }
     }
@@ -1562,8 +1588,9 @@ export class PlanEditUi {
     } else {
       // Am Computer (1.114.0): Reiter Sensoren / Räume statt zwei Karten untereinander
       const tab = this.sideTab === "rooms" ? "rooms" : this.sideTab === "image" && f.image ? "image" : "sensors";
-      const tabs = [["sensors", t("plTray")], ["rooms", `${t("plRooms")} ${f.rooms.length}`], ...(f.image ? [["image", t("plImgTab")]] : [])];
-      parts.push(`<div class="ag-seg small ag-pl-sidetabs" role="tablist" data-seg="plside">${tabs.map(([k, label]) => `<button role="tab" data-pe="side-tab" data-tab="${k}" class="${tab === k ? "on" : ""}" aria-selected="${tab === k}"><span>${label}</span></button>`).join("")}</div>`);
+      // Je Reiter ein Symbol, bei den Bereichen und Zonen keine Zahl mehr (seit 1.119.0, Wunsch des Nutzers 2026-12-03)
+      const tabs = [["sensors", t("plTray"), "sensor"], ["rooms", t("plRoomsTab"), "poly"], ...(f.image ? [["image", t("plImgTab"), "plan"]] : [])];
+      parts.push(`<div class="ag-seg small ag-pl-sidetabs" role="tablist" data-seg="plside">${tabs.map(([k, label, icon]) => `<button role="tab" data-pe="side-tab" data-tab="${k}" class="${tab === k ? "on" : ""}" aria-selected="${tab === k}">${ic(icon, 16)}<span>${label}</span></button>`).join("")}</div>`);
       parts.push(tab === "rooms" ? this._roomsCard(f) : tab === "image" ? this._imageCard(f) : this._trayCard(f));
     }
     return parts.join("");
@@ -1684,10 +1711,10 @@ export class PlanEditUi {
 
   _roomsCard(f) {
     const t = (k, v) => esc(this._t(k, v));
-    const rows = f.rooms.map((r) => `<div class="ag-pl-row hit ${this.sel?.kind === "room" && this.sel.id === r.id ? "pick" : ""}" data-pe="room-pick" data-id="${esc(r.id)}"><span class="ag-av">${ic("rect", 18)}</span>
-      <span class="tx"><b title="${esc(r.name)}">${esc(r.name)}</b><small>${esc(this._nSensors(r.sensors.length))}</small></span>
-      <span class="ag-wf-btns"><button class="ag-iconbtn" data-pe="room-edit" data-id="${esc(r.id)}" title="${t("plRoomEdit")}" aria-label="${t("plRoomEdit")}">${ic("pencil", 18)}</button>
-      <button class="ag-iconbtn" data-pe="room-del" data-id="${esc(r.id)}" title="${t("plRoomDelete")}" aria-label="${t("plRoomDelete")}">${ic("trash", 18)}</button></span></div>`).join("");
+    const rows = f.rooms.map((r) => `<div class="ag-pl-row hit ${this.sel?.kind === "room" && this.sel.id === r.id ? "pick" : ""}" data-pe="room-pick" data-id="${esc(r.id)}" data-kind="${r.area ? "area" : "zone"}"><span class="ag-av">${ic(r.area ? "area" : "rect", 18)}</span>
+      <span class="tx"><b title="${esc(r.name)}">${esc(r.name)}</b><small>${esc(`${this._t(r.area ? "plKindArea" : "plKindZone")} · ${this._nSensors(r.sensors.length)}`)}</small></span>
+      <span class="ag-wf-btns"><button class="ag-iconbtn" data-pe="room-edit" data-id="${esc(r.id)}" title="${t(r.area ? "plAreaEdit" : "plZoneEdit")}" aria-label="${t(r.area ? "plAreaEdit" : "plZoneEdit")}">${ic("pencil", 18)}</button>
+      <button class="ag-iconbtn" data-pe="room-del" data-id="${esc(r.id)}" title="${t(r.area ? "plAreaDelete" : "plZoneDelete")}" aria-label="${t(r.area ? "plAreaDelete" : "plZoneDelete")}">${ic("trash", 18)}</button></span></div>`).join("");
     return `<section class="ag-chap ag-pl-chap"><h3 class="ag-chap-t">${t("plRooms")}<span class="ag-t2">${f.rooms.length}</span></h3><div class="ag-card ag-pl-box">${rows || `<div class="ag-pl-none ag-t2">${t("plRoomsNone")}</div>`}</div></section>`;
   }
 
@@ -1697,7 +1724,7 @@ export class PlanEditUi {
     const size = (n) => (n >= 1048576 ? `${(n / 1048576).toLocaleString(undefined, { maximumFractionDigits: 1 })} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
     const rows = list.map((f, i) => {
       const info = f.image ? this.imgInfo(f.image) : null;
-      const sub = [this._t("plFloorCounts", { sensors: this._nSensors(f.marks.length), rooms: this._nRooms(f.rooms.length) }), info ? this._t("plFloorImage", { size: size(info.size || 0) }) : this._t("plFloorNoImage")].join(" · ");
+      const sub = [this._t("plFloorCounts", { sensors: this._nSensors(f.marks.length), rooms: this._nRooms(f.rooms) }), info ? this._t("plFloorImage", { size: size(info.size || 0) }) : this._t("plFloorNoImage")].join(" · ");
       return `<div class="ag-pl-floorrow">${this.host.hasAttribute("narrow") ? "" : `<span style="color:var(--ag-text3)">${ic("grip", 20)}</span>`}<span class="ag-av">${ic("layers", 18)}</span>
         <span class="tx"><b>${esc(f.name)} <span class="ag-t2" style="font-weight:400">· ${esc(f.short)}</span></b><small>${esc(sub)}</small></span>
         <span class="acts ag-wf-btns"><button class="ag-iconbtn" data-pe="floor-up" data-id="${esc(f.id)}" ${i === 0 ? "disabled" : ""} title="${esc(this._t("stepUp"))}" aria-label="${esc(this._t("stepUp"))}">${ic("arrowUp", 18)}</button>
@@ -1728,6 +1755,7 @@ export class PlanEditUi {
     return `<div class="ag-dlg-body">${iconTitle(adding ? "plus" : "pencil", "on", this._t(adding ? "plFloorAddTitle" : "plFloorEditTitle"))}
       ${chapter(this._t("plName"), `<label class="ag-pl-field"><input class="ag-input" data-pe="fl-name" maxlength="${this.limits.name || 40}" value="${esc(f.name)}" autocomplete="off" aria-label="${t("plName")}"><button type="button" class="ag-clear" data-pe="field-clear" data-for="fl-name" aria-label="${t("plClearField")}" title="${t("plClearField")}" ${f.name ? "" : "hidden"}>${ic("close", 16)}</button></label>${sug}${problem}`)}
       ${chapter(this._t("plShort"), `<label class="ag-pl-field"><input class="ag-input" data-pe="fl-short" maxlength="${this.limits.short || 4}" value="${esc(f.short)}" autocomplete="off" aria-label="${t("plShort")}"><button type="button" class="ag-clear" data-pe="field-clear" data-for="fl-short" aria-label="${t("plClearField")}" title="${t("plClearField")}" ${f.short ? "" : "hidden"}>${ic("close", 16)}</button></label>`, this._t("plShortHint"))}
+      ${chapter(this._t("plFloorIcon"), `<div class="ag-pl-icons" role="radiogroup" aria-label="${t("plFloorIcon")}">${["", ...FLOOR_ICONS].map((k) => `<button type="button" class="ag-iconbtn ag-pl-round ${f.icon === k ? "on" : ""}" role="radio" aria-checked="${f.icon === k}" data-pe="fl-icon" data-v="${k}" title="${k ? "" : t("plFloorIconNone")}" aria-label="${k ? esc(k) : t("plFloorIconNone")}">${ic(k || "close", 20)}</button>`).join("")}</div>`, this._t("plFloorIconHint"))}
       ${chapter(this._t("plImage"), drop, this._t("plImageHint"))}
       ${chapter(this._t("plFloorSize"), `<div class="ag-seg small ag-pl-flsize" role="tablist" data-seg="plfloorsize" aria-label="${t("plFloorSize")}">${LABEL_SIZES.map((k) => `<button type="button" role="tab" data-pe="fl-size" data-v="${k}" class="${f.size === k ? "on" : ""}" aria-selected="${f.size === k}"><span>${t(`plLabelSize_${k}`)}</span></button>`).join("")}</div>${this._sizeAllHtml(f)}`, this._t("plFloorSizeHint"))}
       <div class="ag-dlg-btns"><button class="ag-btn" data-pe="floor-cancel">${t("cancel")}</button><button class="ag-btn primary" data-pe="floor-ok" ${f.busy ? "disabled" : ""}>${ic(adding ? "plus" : "check", 18)}${t(adding ? "plAddBtn" : "apply")}</button></div></div>`;
@@ -1741,6 +1769,11 @@ export class PlanEditUi {
     const here = new Set(f.marks.map((m) => m.e));
     const ids = new Set([...here, ...this._sensors().filter((id) => !this._placed(id)), ...r.sensors]);
     return [...ids].map((id) => ({ id, name: this._name(id), area: this.host._sensor(id).area || "", here: here.has(id) })).sort((a, b) => a.name.localeCompare(b.name));
+  }
+
+  // Sensoren der Anlagen, die in Home Assistant zu diesem Bereich gehören und im Fenster zur Wahl stehen (nie die eines anderen Stockwerks)
+  _areaSensors(area) {
+    return area ? this._roomChoices().map((c) => c.id).filter((id) => this.host._sensor(id).area_id === area) : [];
   }
 
   _roomRows() {
@@ -1772,21 +1805,21 @@ export class PlanEditUi {
     const kinds = sensorFilters(all.map((c) => this.host._sensor(c.id))).filter(([k]) => k !== "all");
     if (r.kind !== "all" && !kinds.some(([k]) => k === r.kind)) r.kind = "all";
     const chip = (attr, v, on, label, n) => `<button type="button" class="ag-chip ${on ? "on" : ""}" data-pe="${attr}" data-v="${v}">${label}${n === undefined ? "" : ` <span class="ag-t2">${n}</span>`}</button>`;
-    return [chip("rm-filter", "all", r.filter === "all", t("plAll"), all.length), chip("rm-filter", "chosen", r.filter === "chosen", t("plChosen"), r.sensors.size),
+    return [chip("rm-filter", "all", r.filter === "all", t("plAll"), all.length), chip("rm-filter", "chosen", r.filter === "chosen", t(r.mode === "area" ? "plChosenArea" : "plChosenZone"), r.sensors.size),
       chip("rm-filter", "here", r.filter === "here", t("plPlacedHere"), all.filter((c) => c.here).length), chip("rm-filter", "open", r.filter === "open", t("plNotPlaced"), all.filter((c) => !c.here).length),
       ...kinds.map(([k, label]) => chip("rm-kind", k, r.kind === k, esc(this._t(label))))].join("");
   }
 
   // Beschriftung des Raums auf dem Plan: Schalter und Lage (Mitte, oben, unten, links, rechts)
-  _roomLabelHtml() {
+  _roomLabelHtml(room) {
     const t = (k) => esc(this._t(k));
-    const r = this.roomForm;
+    const r = { label: room.label || "center", size: LABEL_SIZES.includes(room.size) ? room.size : "" };
     const on = r.label !== "off";
     const pos = on ? r.label : "center";
     return `<label class="ag-orow ag-pl-lblrow"><span class="ag-oav on" aria-hidden="true">${ic("text", 20)}</span><div class="ag-otx"><b>${t("plLabelShow")}</b><small>${t("plLabelShowHint")}</small></div>
         <button type="button" class="ag-toggle ${on ? "on" : ""}" data-pe="rm-label-toggle" role="switch" aria-checked="${on}" aria-label="${t("plLabelShow")}"></button></label>
-      ${on ? `<div class="ag-seg small ag-pl-lblpos" role="tablist" data-seg="pllabel" aria-label="${t("plLabelPos")}">${LABEL_POS.map((k) => `<button type="button" role="tab" data-pe="rm-label-pos" data-v="${k}" class="${pos === k ? "on" : ""}" aria-selected="${pos === k}"><span>${t(`plLabel_${k}`)}</span></button>`).join("")}</div>` : ""}
-      ${on ? `<div class="ag-pl-lblsize"><span class="ag-t2 ag-small">${t("plLabelSize")}</span><div class="ag-seg small" role="tablist" data-seg="pllabelsize" aria-label="${t("plLabelSize")}">${["", ...LABEL_SIZES].map((k) => `<button type="button" role="tab" data-pe="rm-label-size" data-v="${k}" class="${r.size === k ? "on" : ""}" aria-selected="${r.size === k}" title="${k ? "" : esc(this._t("plLabelSizeFloorTip", { size: this._t(`plLabelSize_${this.floor()?.size || "m"}`) }))}"><span>${t(k ? `plLabelSize_${k}` : "plLabelSize_floor")}</span></button>`).join("")}</div></div>` : ""}`;
+      ${on ? `<div class="ag-pl-lblgrid"><span class="ag-t2 ag-small">${t("plLabelPosShort")}</span><div class="ag-seg small ag-pl-lblpos" role="tablist" data-seg="pllabel" aria-label="${t("plLabelPos")}">${LABEL_POS.map((k) => `<button type="button" role="tab" data-pe="rm-label-pos" data-v="${k}" class="${pos === k ? "on" : ""}" aria-selected="${pos === k}"><span>${t(`plLabel_${k}`)}</span></button>`).join("")}</div>
+      <div class="ag-pl-lblsize"><span class="ag-t2 ag-small">${t("plLabelSize")}</span><div class="ag-seg small" role="tablist" data-seg="pllabelsize" aria-label="${t("plLabelSize")}">${["", ...LABEL_SIZES].map((k) => `<button type="button" role="tab" data-pe="rm-label-size" data-v="${k}" class="${r.size === k ? "on" : ""}" aria-selected="${r.size === k}" title="${k ? "" : esc(this._t("plLabelSizeFloorTip", { size: this._t(`plLabelSize_${this.floor()?.size || "m"}`) }))}"><span>${t(k ? `plLabelSize_${k}` : "plLabelSize_floor")}</span></button>`).join("")}</div></div></div>` : ""}`;
   }
 
   _roomHtml() {
@@ -1794,12 +1827,24 @@ export class PlanEditUi {
     const r = this.roomForm;
     const adding = !r.id;
     const problem = r.error ? `<div class="ag-err ag-small" role="alert">${t(r.error)}</div>` : "";
-    return `<div class="ag-dlg-body ag-pl-roombody">${iconTitle(adding ? "poly" : "pencil", "on", this._t(adding ? "plNewRoom" : "plRoomEdit"))}
-      <div class="ag-pl-roomtop">${chapter(this._t("plRoomName"), `<label class="ag-pl-field"><input class="ag-input" data-pe="rm-name" maxlength="${this.limits.name || 40}" value="${esc(r.name)}" autocomplete="off" aria-label="${t("plRoomName")}"><button type="button" class="ag-clear" data-pe="field-clear" data-for="rm-name" aria-label="${t("plClearField")}" title="${t("plClearField")}" ${r.name ? "" : "hidden"}>${ic("close", 16)}</button></label>${problem}`)}
-        ${chapter(this._t("plLabelTitle"), `<div data-pe-part="roomlabel">${this._roomLabelHtml()}</div>`)}</div>
-      ${chapter(this._t("plRoomSensorsTitle"), `${searchField("data-pe", "rm-search", r.q, this._t("plSearch"), this._t("clearSearch"))}<div class="ag-pl-btns ag-pl-roomchips" data-pe-part="roomchips">${this._roomChips()}</div>
+    const area = r.mode === "area";
+    // Zone oder Bereich (seit 1.119.0, Wunsch des Nutzers 2026-12-03): jederzeit in beide Richtungen umstellbar. Bereich: mit einem Bereich
+    // von Home Assistant verknüpft, der Name kommt von dort; Zone: eigener Name
+    const modes = [["zone", "plKindZone"], ["area", "plKindArea"]];
+    const mode = chapter(this._t("plKind"), `<div class="ag-seg small ag-pl-mode" role="tablist" data-seg="plmode" aria-label="${t("plKind")}">${modes.map(([k, label]) => `<button type="button" role="tab" data-pe="rm-mode" data-v="${k}" class="${r.mode === k ? "on" : ""}" aria-selected="${r.mode === k}"><span>${t(label)}</span></button>`).join("")}</div>`, this._t(area ? "plKindAreaHint" : "plKindZoneHint"));
+    const known = this.areas;
+    // Ein Bereich, den es nicht mehr gibt, steht nicht zur Wahl; die Form wird beim Speichern ohnehin zur Zone
+    const options = [`<option value="" ${known.some((a) => a.id === r.area) ? "" : "selected"}>${t("plAreaChoose")}</option>`, ...known.map((a) => `<option value="${esc(a.id)}" ${a.id === r.area ? "selected" : ""}>${esc(a.name)}</option>`)].join("");
+    const fits = area && r.area ? this._areaSensors(r.area).filter((id) => !r.sensors.has(id)).length : 0;
+    const ident = area
+      ? chapter(this._t("plAreaPick"), `${known.length ? `<select class="ag-input" data-pe="rm-area" aria-label="${t("plAreaPick")}">${options}</select>` : `<div class="ag-pl-note">${ic("info", 18)}<span>${t("plAreaNoAreas")}</span></div>`}${problem}
+          <div class="ag-pl-btns ag-pl-areabtn"><button type="button" class="ag-btn" data-pe="rm-area-sensors" ${fits ? "" : "disabled"}>${ic("plus", 18)}${t("plAreaSensors")}</button><span class="ag-t2 ag-small" data-pe-part="areafits">${t(!r.area ? "plAreaSensorsPick" : fits ? (fits === 1 ? "plAreaSensorsFit1" : "plAreaSensorsFitN") : "plAreaSensorsNone", { count: fits })}</span></div>`)
+      : chapter(this._t("plRoomName"), `<label class="ag-pl-field"><input class="ag-input" data-pe="rm-name" maxlength="${this.limits.name || 40}" value="${esc(r.name)}" autocomplete="off" aria-label="${t("plRoomName")}"><button type="button" class="ag-clear" data-pe="field-clear" data-for="rm-name" aria-label="${t("plClearField")}" title="${t("plClearField")}" ${r.name ? "" : "hidden"}>${ic("close", 16)}</button></label>${problem}`);
+    return `<div class="ag-dlg-body ag-pl-roombody">${iconTitle(adding ? "poly" : "pencil", "on", this._t(adding ? (area ? "plNewArea" : "plNewZone") : area ? "plAreaEdit" : "plZoneEdit"))}
+      <div class="ag-pl-roomtop">${mode}${ident}</div>
+      ${chapter(this._t(area ? "plAreaSensorsTitle" : "plZoneSensorsTitle"), `${searchField("data-pe", "rm-search", r.q, this._t("plSearch"), this._t("clearSearch"))}<div class="ag-pl-btns ag-pl-roomchips" data-pe-part="roomchips">${this._roomChips()}</div>
         <div class="ag-pl-sensorpick" data-pe-part="roomrows">${this._roomRows()}</div>`, adding ? this._t("plSuggestSensors") : "")}
-      <div class="ag-dlg-btns ag-pl-roombtns">${adding ? "" : `<button class="ag-btn" data-pe="room-redraw" data-id="${esc(this.roomForm.id)}">${ic("poly", 18)}${t("plRedraw")}</button><button class="ag-btn" data-pe="room-del-form">${ic("trash", 18)}${t("plRoomDelete")}</button><span class="ag-grow"></span>`}<button class="ag-btn" data-pe="room-cancel">${t("cancel")}</button><button class="ag-btn primary" data-pe="room-ok">${ic(adding ? "plus" : "check", 18)}${t(adding ? "plAddBtn" : "apply")}</button></div></div>`;
+      <div class="ag-dlg-btns ag-pl-roombtns">${adding ? "" : `<button class="ag-btn" data-pe="room-redraw" data-id="${esc(this.roomForm.id)}">${ic("poly", 18)}${t("plRedraw")}</button><button class="ag-btn" data-pe="room-del-form">${ic("trash", 18)}${t(area ? "plAreaDelete" : "plZoneDelete")}</button><span class="ag-grow"></span>`}<button class="ag-btn" data-pe="room-cancel">${t("cancel")}</button><button class="ag-btn primary" data-pe="room-ok">${ic(adding ? "plus" : "check", 18)}${t(adding ? "plAddBtn" : "apply")}</button></div></div>`;
   }
 
   // ----- Ereignisse; true = erledigt -----
@@ -1862,6 +1907,15 @@ export class PlanEditUi {
           this.form.name = dlg.querySelector("[data-pe=fl-name]")?.value ?? this.form.name;
           this.form.short = dlg.querySelector("[data-pe=fl-short]")?.value ?? this.form.short;
           this.form.sizeAll = !this.form.sizeAll;
+          this.renderForm();
+        }
+        return true;
+      case "fl-icon":
+        if (this.form && (el.dataset.v === "" || FLOOR_ICONS.includes(el.dataset.v))) {
+          const dlg = this.host._root.getElementById("ag-plfloor");
+          this.form.name = dlg.querySelector("[data-pe=fl-name]")?.value ?? this.form.name;
+          this.form.short = dlg.querySelector("[data-pe=fl-short]")?.value ?? this.form.short;
+          this.form.icon = el.dataset.v;
           this.renderForm();
         }
         return true;
@@ -1968,6 +2022,25 @@ export class PlanEditUi {
         this.host._closeDialog("ag-plroom");
         return true;
       case "room-ok": this.roomOk(); return true;
+      case "rm-mode":
+        if (this.roomForm && ["zone", "area"].includes(el.dataset.v) && this.roomForm.mode !== el.dataset.v) {
+          const r = this.roomForm;
+          const input = this.host._root.querySelector("#ag-plroom [data-pe=rm-name]");
+          if (input) r.name = input.value; // der getippte Name bleibt, falls man zurück zur Zone wechselt
+          r.mode = el.dataset.v;
+          r.error = "";
+          this.renderRoom();
+        }
+        return true;
+      case "rm-area-sensors": {
+        const r = this.roomForm;
+        if (!r || r.mode !== "area") return true;
+        const add = this._areaSensors(r.area).filter((x) => !r.sensors.has(x));
+        for (const x of add) r.sensors.add(x);
+        this.renderRoom();
+        this.host._toast(this._t(add.length === 1 ? "plAreaSensorsDone1" : "plAreaSensorsDoneN", { count: add.length }));
+        return true;
+      }
       case "rm-filter":
         if (this.roomForm) {
           this.roomForm.filter = el.dataset.v || "all";
@@ -1980,25 +2053,47 @@ export class PlanEditUi {
           this._renderRoomList();
         }
         return true;
-      case "rm-label-toggle":
-        if (this.roomForm) {
-          this.roomForm.label = this.roomForm.label === "off" ? (this.roomForm._lastPos || "center") : "off";
-          this._renderRoomLabel();
+      // Name auf dem Plan (seit 1.119.0 in der Seitenleiste der gewählten Form, Wunsch des Nutzers 2026-12-03: "damit man den Plan beim
+      // Verstellen gleichzeitig sehen kann"): jede Wahl ändert den Entwurf sofort (ein Rückgängig-Schritt), gespeichert wird im Editor
+      case "rm-label-toggle": {
+        const room = this._selRoom();
+        if (room) {
+          this._edit(() => {
+            if (room.label === "off") {
+              const last = this._lastPos.get(room.id) || "center";
+              if (last === "center") delete room.label;
+              else room.label = last;
+            } else {
+              this._lastPos.set(room.id, room.label || "center");
+              room.label = "off";
+            }
+          });
+          this.render();
         }
         return true;
-      case "rm-label-size":
-        if (this.roomForm && (el.dataset.v === "" || LABEL_SIZES.includes(el.dataset.v))) {
-          this.roomForm.size = el.dataset.v;
-          this._renderRoomLabel();
+      }
+      case "rm-label-size": {
+        const room = this._selRoom();
+        if (room && (el.dataset.v === "" || LABEL_SIZES.includes(el.dataset.v)) && (room.size || "") !== el.dataset.v) {
+          this._edit(() => {
+            if (el.dataset.v) room.size = el.dataset.v;
+            else delete room.size; // ohne eigenen Wert gilt die Schriftgrösse des Stockwerks
+          });
+          this.render();
         }
         return true;
-      case "rm-label-pos":
-        if (this.roomForm && LABEL_POS.includes(el.dataset.v)) {
-          this.roomForm.label = el.dataset.v;
-          this.roomForm._lastPos = el.dataset.v;
-          this._renderRoomLabel();
+      }
+      case "rm-label-pos": {
+        const room = this._selRoom();
+        if (room && LABEL_POS.includes(el.dataset.v) && (room.label || "center") !== el.dataset.v) {
+          this._edit(() => {
+            if (el.dataset.v === "center") delete room.label;
+            else room.label = el.dataset.v;
+          });
+          this.render();
         }
         return true;
+      }
       case "rm-sensor": {
         const r = this.roomForm;
         if (!r) return true;
@@ -2118,6 +2213,12 @@ export class PlanEditUi {
   }
 
   onChange(el) {
+    if (el.dataset.pe === "rm-area" && this.roomForm) {
+      this.roomForm.area = this.areas.some((a) => a.id === el.value) ? el.value : "";
+      this.roomForm.error = "";
+      this.renderRoom();
+      return true;
+    }
     if (el.dataset.pe === "tf") {
       if (this._tfBefore != null) this._pushUndo(this._tfBefore);
       this._tfBefore = null;

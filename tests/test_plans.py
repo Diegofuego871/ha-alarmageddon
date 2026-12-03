@@ -932,3 +932,257 @@ async def test_a_backup_from_before_the_change_is_converted_and_a_new_one_is_not
     checked = backup.validate(json.loads(json.dumps(data)), hass)
     await backup.async_restore(hass, checked)
     assert registry.floors == pl.content_onto_image(current, registry.images) and registry.floors != current
+
+
+# ----- Bereiche von Home Assistant und Zonen (1.119.0, Wunsch des Nutzers 2026-12-03) -----
+
+
+def area_room(rid: str = "rm_00000000000a", name: str = "Wohnen", area: str = "wohnzimmer", **kw) -> dict:
+    return {**room(rid, name, **kw), "area": area}
+
+
+def test_a_shape_with_an_area_keeps_it_and_a_zone_has_none() -> None:
+    got = pl.validate_floors([floor(rooms=[area_room(), room()])], {})
+    assert got[0]["rooms"][0]["area"] == "wohnzimmer" and "area" not in got[0]["rooms"][1]
+    assert pl.validate_floors(got, {}) == got, "die gespeicherte Form ist stabil"
+
+
+@pytest.mark.parametrize("area", ["", "Wohnzimmer", "wohn zimmer", "a;color:red", "a" * 101, 5, True, ["wohnzimmer"], {"id": "x"}], ids=str)
+def test_an_area_that_is_not_an_identifier_is_refused(area) -> None:
+    """Nur die Kennung eines Bereichs, nie ein freier Text vom Browser."""
+    with pytest.raises(pl.PlanError) as err:
+        pl.validate_floors([floor(rooms=[{**room(), "area": area}])], {})
+    assert err.value.code == "invalid_room"
+
+
+def test_several_shapes_may_carry_the_same_area_but_two_zones_never_the_same_name() -> None:
+    same = [area_room("rm_00000000000a", "Wohnen"), area_room("rm_00000000000b", "Wohnen"), room("rm_00000000000c", "Wohnen")]
+    assert len(pl.validate_floors([floor(rooms=same)], {})[0]["rooms"]) == 3
+    with pytest.raises(pl.PlanError) as err:
+        pl.validate_floors([floor(rooms=[room("rm_00000000000c", "Sofa"), room("rm_00000000000d", "sofa")])], {})
+    assert err.value.code == "name_taken"
+
+
+def test_the_name_of_a_linked_shape_follows_the_area() -> None:
+    floors = pl.validate_floors([floor(rooms=[area_room(name="Alt"), room()])], {})
+    before = copy.deepcopy(floors)
+    got = pl.sync_areas(floors, {"wohnzimmer": "  Wohnzimmer   gross "})
+    assert got[0]["rooms"][0] == {**floors[0]["rooms"][0], "name": "Wohnzimmer gross"} and got[0]["rooms"][1] == floors[0]["rooms"][1]
+    assert floors == before, "die übergebenen Stockwerke bleiben unverändert"
+    assert pl.sync_areas(got, {"wohnzimmer": "Wohnzimmer gross"}) is got, "ohne Änderung dieselbe Liste"
+    assert pl.validate_floors(got, {}) == got
+
+
+def test_an_area_name_that_does_not_fit_is_shortened_and_an_empty_one_keeps_the_old() -> None:
+    floors = pl.validate_floors([floor(rooms=[area_room(name="Alt")])], {})
+    long = pl.sync_areas(floors, {"wohnzimmer": "W" * 80})[0]["rooms"][0]["name"]
+    assert long == "W" * 40 and pl.validate_floors(pl.sync_areas(floors, {"wohnzimmer": "W" * 80}), {})
+    assert pl.sync_areas(floors, {"wohnzimmer": "   "})[0]["rooms"][0]["name"] == "Alt"
+
+
+def test_a_deleted_area_becomes_a_zone_with_its_last_name() -> None:
+    """Der Bereich ist weg: die Verknüpfung fällt, Name, Form, Sensoren und Lage des Namens bleiben."""
+    linked = {**area_room(name="Wohnzimmer", sensors=[SENSOR]), "label": "top", "size": "l"}
+    floors = pl.validate_floors([floor(marks=[{"e": SENSOR, "x": 100, "y": 100}], rooms=[linked])], {})
+    got = pl.sync_areas(floors, {})
+    assert got[0]["rooms"][0] == {key: value for key, value in floors[0]["rooms"][0].items() if key != "area"}
+    assert pl.validate_floors(got, {}) == got
+
+
+def test_a_deleted_area_never_leaves_two_zones_with_the_same_name() -> None:
+    """Zwei gleich benannte Zonen gälten beim nächsten Laden als ungültige Ablage: der ganze Plan wäre weg."""
+    rooms = [room("rm_000000000001", "Wohnen"), area_room("rm_00000000000a", "Wohnen", "a"), area_room("rm_00000000000b", "Wohnen", "a"), room("rm_000000000002", "Wohnen 2")]
+    got = pl.sync_areas(pl.validate_floors([floor(rooms=rooms)], {}), {})
+    assert [item["name"] for item in got[0]["rooms"]] == ["Wohnen", "Wohnen 3", "Wohnen 4", "Wohnen 2"]
+    assert pl.validate_floors(got, {}) == got
+    full = pl.sync_areas(pl.validate_floors([floor(rooms=[room("rm_000000000001", "W" * 40), area_room("rm_00000000000a", "W" * 40, "a")])], {}), {})
+    assert full[0]["rooms"][1]["name"] == "W" * 38 + " 2" and pl.validate_floors(full, {}) == full
+
+
+async def test_saving_takes_the_name_from_home_assistant_and_an_unknown_area_becomes_a_zone(hass: HomeAssistant, hass_ws_client) -> None:
+    from homeassistant.helpers import area_registry as ar
+
+    await setup_alarm(hass)
+    ws = await hass_ws_client(hass)
+    area = ar.async_get(hass).async_create("Wohnzimmer")
+    await hass.async_block_till_done()
+    registry = hass.data[DATA_PLANS]
+    rooms = [area_room("rm_00000000000a", "Vom Browser", area.id), area_room("rm_00000000000b", "Gibt es nicht", "nirgends")]
+    result = await _save(ws, [floor(rooms=rooms)], registry.rev)
+    assert result["success"]
+    saved = result["result"]["plans"]["floors"][0]["rooms"]
+    assert saved[0]["name"] == "Wohnzimmer" and saved[0]["area"] == area.id
+    assert saved[1]["name"] == "Gibt es nicht" and "area" not in saved[1]
+    assert {"id": area.id, "name": "Wohnzimmer"} in result["result"]["plans"]["areas"]
+
+
+async def test_renaming_and_deleting_an_area_updates_the_plan(hass: HomeAssistant, hass_ws_client, hass_storage) -> None:
+    from homeassistant.helpers import area_registry as ar
+
+    await setup_alarm(hass)
+    ws = await hass_ws_client(hass)
+    areas = ar.async_get(hass)
+    area = areas.async_create("Wohnzimmer")
+    await hass.async_block_till_done()
+    registry = hass.data[DATA_PLANS]
+    assert (await _save(ws, [floor(rooms=[area_room("rm_00000000000a", "x", area.id, sensors=[SENSOR]), room()], marks=[{"e": SENSOR, "x": 100, "y": 100}])], registry.rev))["success"]
+    rev = registry.rev
+    # Ein anderer Bereich ändert nichts am Plan (keine neue Revision: ein offener Entwurf bliebe sonst grundlos hängen)
+    areas.async_create("Keller")
+    await hass.async_block_till_done()
+    assert registry.rev == rev
+    areas.async_update(area.id, name="Stube")
+    await hass.async_block_till_done()
+    assert registry.floors[0]["rooms"][0]["name"] == "Stube" and registry.floors[0]["rooms"][0]["area"] == area.id and registry.rev == rev + 1
+    assert hass_storage[PLANS_STORE_KEY]["data"]["floors"] == registry.floors
+    areas.async_delete(area.id)
+    await hass.async_block_till_done()
+    gone = registry.floors[0]["rooms"][0]
+    assert gone["name"] == "Stube" and "area" not in gone and gone["sensors"] == [SENSOR] and registry.rev == rev + 2
+    assert hass_storage[PLANS_STORE_KEY]["data"]["floors"] == registry.floors
+    # Ein Entwurf von vorher läuft in den Konflikt, statt die alte Verknüpfung zurückzuschreiben
+    assert (await _save(ws, [floor()], rev))["error"]["code"] == "rev_conflict"
+
+
+async def test_loading_drops_an_area_that_was_deleted_while_home_assistant_was_off(hass: HomeAssistant, hass_ws_client, hass_storage) -> None:
+    await setup_alarm(hass)
+    registry = hass.data[DATA_PLANS]
+    stored = pl.validate_floors([floor(rooms=[area_room(name="Stube"), room("rm_000000000001", "Stube")])], {})
+    hass_storage[PLANS_STORE_KEY] = {"version": 1, "key": PLANS_STORE_KEY, "data": {"rev": 4, "layout": pl.PLAN_LAYOUT, "floors": stored, "images": {}}}
+    await registry.async_load()
+    await hass.async_block_till_done()
+    assert [(item["name"], "area" in item) for item in registry.floors[0]["rooms"]] == [("Stube 2", False), ("Stube", False)] and registry.rev == 5
+    await registry.async_load()
+    assert registry.rev == 5, "nie ein zweites Mal"
+
+
+async def test_a_failing_area_registry_never_breaks_the_plan(hass: HomeAssistant, hass_ws_client, monkeypatch) -> None:
+    """Der Plan zeigt nur an: wirft die Liste der Bereiche, bleibt der Plan, wie er ist, und die Übersicht kommt weiter."""
+    await setup_alarm(hass)
+    ws = await hass_ws_client(hass)
+    registry = hass.data[DATA_PLANS]
+    assert (await _save(ws, [floor(rooms=[room()])], registry.rev))["success"]
+    before = copy.deepcopy(registry.floors)
+
+    def boom() -> dict:
+        raise RuntimeError("kaputt")
+
+    monkeypatch.setattr(registry, "area_names", boom)
+    registry.async_on_areas()
+    await hass.async_block_till_done()
+    assert registry.floors == before and registry.payload()["areas"] == []
+    await ws.send_json_auto_id({"type": f"{DOMAIN}/data"})
+    assert (await ws.receive_json())["success"]
+
+
+async def test_a_backup_with_an_area_from_another_home_assistant_restores_zones(hass: HomeAssistant, hass_ws_client) -> None:
+    from homeassistant.helpers import area_registry as ar
+
+    await setup_alarm(hass)
+    ws = await hass_ws_client(hass)
+    areas = ar.async_get(hass)
+    area = areas.async_create("Wohnzimmer")
+    await hass.async_block_till_done()
+    registry = hass.data[DATA_PLANS]
+    assert (await _save(ws, [floor(rooms=[area_room("rm_00000000000a", "x", area.id)])], registry.rev))["success"]
+    data = json.loads(json.dumps(await backup.async_export(hass, "1.119.0")))
+    assert data["settings"]["plans"]["floors"][0]["rooms"][0]["area"] == area.id, "die Verknüpfung steht im Backup"
+    # Hier gibt es den Bereich: die Verknüpfung bleibt
+    await backup.async_restore(hass, backup.validate(json.loads(json.dumps(data)), hass))
+    assert registry.floors[0]["rooms"][0]["area"] == area.id
+    # Auf einem Home Assistant ohne diesen Bereich: eine Zone mit dem gespeicherten Namen
+    areas.async_delete(area.id)
+    await hass.async_block_till_done()
+    await backup.async_restore(hass, backup.validate(json.loads(json.dumps(data)), hass))
+    assert registry.floors[0]["rooms"][0]["name"] == "Wohnzimmer" and "area" not in registry.floors[0]["rooms"][0]
+
+
+async def test_the_sensors_of_the_data_name_the_identifier_of_their_area(hass: HomeAssistant, hass_ws_client) -> None:
+    """Für "Sensoren dieses Bereichs übernehmen": die Kennung des Bereichs je Sensor, nicht nur sein Name."""
+    from homeassistant.helpers import area_registry as ar, entity_registry as er
+
+    entry = await setup_alarm(hass)
+    ws = await hass_ws_client(hass)
+    await ws.send_json_auto_id({"type": f"{DOMAIN}/data"})
+    sensors = (await ws.receive_json())["result"]["sensors"]
+    assert sensors and all("area_id" in item for item in sensors.values())
+    entity_id = next(iter(sensors))
+    area = ar.async_get(hass).async_create("Wohnzimmer")
+    registry = er.async_get(hass)
+    # Der Sensor des Tests ist nur ein Zustand: für einen Bereich braucht er einen Eintrag im Entitäts-Register unter derselben Kennung
+    value = hass.states.get(entity_id).state
+    hass.states.async_remove(entity_id)
+    await hass.async_block_till_done()
+    assert registry.async_get_or_create("binary_sensor", "test", "plan_area", suggested_object_id=entity_id.split(".", 1)[1]).entity_id == entity_id
+    registry.async_update_entity(entity_id, area_id=area.id)
+    hass.states.async_set(entity_id, value)
+    await hass.async_block_till_done()
+    await ws.send_json_auto_id({"type": f"{DOMAIN}/data"})
+    assert (await ws.receive_json())["result"]["sensors"][entity_id]["area_id"] == area.id
+    assert entry is not None
+
+
+# ----- Ansicht eines Stockwerks für alle Geräte (1.119.0, Wunsch des Nutzers 2026-12-03) -----
+
+
+def test_the_view_of_a_floor_is_kept_and_the_default_is_never_stored() -> None:
+    view = {"z": 1323, "x": -160, "y": 46}
+    got = pl.validate_floors([floor(view=view)], {})
+    assert got[0]["view"] == view and pl.validate_floors(got, {}) == got, "die gespeicherte Form ist stabil"
+    assert "view" not in pl.validate_floors([floor(view={"z": 1000, "x": 0, "y": 0})], {})[0]
+    assert "view" not in pl.validate_floors([floor()], {})[0], "ältere Pläne bleiben unverändert"
+
+
+@pytest.mark.parametrize(
+    "view",
+    [{"z": 499, "x": 0, "y": 0}, {"z": 8001, "x": 0, "y": 0}, {"z": 1000, "x": 1001, "y": 0}, {"z": 1000, "x": 0, "y": -8001}, {"z": 1.5, "x": 0, "y": 0}, {"z": "1000", "x": 0, "y": 0},
+     {"z": True, "x": 0, "y": 0}, {"z": 1000, "x": 0}, {"z": 1000, "x": 0, "y": 0, "css": "red"}, [1000, 0, 0], "gross", 5],
+    ids=str,
+)
+def test_a_view_outside_the_limits_or_with_other_fields_is_refused(view) -> None:
+    """Nur drei ganze Zahlen in festen Grenzen, nie ein freier Wert: er käme als Stil ins Panel jedes Geräts."""
+    with pytest.raises(pl.PlanError) as err:
+        pl.validate_floors([floor(view=view)], {})
+    assert err.value.code == "invalid_plan"
+
+
+async def test_the_view_is_saved_with_the_plan_and_is_part_of_the_backup(hass: HomeAssistant, hass_ws_client) -> None:
+    await setup_alarm(hass)
+    ws = await hass_ws_client(hass)
+    registry = hass.data[DATA_PLANS]
+    view = {"z": 2000, "x": -500, "y": -250}
+    result = await _save(ws, [floor(view=view)], registry.rev)
+    assert result["success"] and result["result"]["plans"]["floors"][0]["view"] == view
+    data = json.loads(json.dumps(await backup.async_export(hass, "1.119.0")))
+    assert data["settings"]["plans"]["floors"][0]["view"] == view
+    assert (await _save(ws, [floor()], registry.rev))["success"] and "view" not in registry.floors[0]
+    await backup.async_restore(hass, backup.validate(json.loads(json.dumps(data)), hass))
+    assert registry.floors[0]["view"] == view
+
+
+# ----- Symbol eines Stockwerks (1.119.0, Wunsch des Nutzers 2026-12-03) -----
+
+
+@pytest.mark.parametrize("icon", pl.FLOOR_ICONS)
+def test_the_icon_of_a_floor_is_kept_and_a_floor_without_one_has_no_field(icon: str) -> None:
+    got = pl.validate_floors([floor(icon=icon)], {})
+    assert got[0]["icon"] == icon and pl.validate_floors(got, {}) == got
+    assert "icon" not in pl.validate_floors([floor()], {})[0]
+
+
+@pytest.mark.parametrize("icon", ["", "sofa", "HOME", "home;x", "<svg>", 5, True, ["home"]], ids=str)
+def test_an_unknown_floor_icon_is_refused(icon) -> None:
+    """Nur die Schlüssel der Liste, nie ein freier Wert vom Browser: er käme als Symbol ins Panel jedes Geräts."""
+    with pytest.raises(pl.PlanError) as err:
+        pl.validate_floors([floor(icon=icon)], {})
+    assert err.value.code == "invalid_plan"
+
+
+def test_the_floor_icons_are_the_same_in_the_panel_and_on_the_server() -> None:
+    import re
+
+    source = (Path(pl.__file__).parent / "panel" / "plan.js").read_text(encoding="utf-8")
+    listed = re.search(r"export const FLOOR_ICONS = \[(.*?)\];", source).group(1)
+    assert tuple(re.findall(r'"([A-Za-z]+)"', listed)) == pl.FLOOR_ICONS
+    icons = (Path(pl.__file__).parent / "panel" / "common.js").read_text(encoding="utf-8")
+    assert all(re.search(rf"^  {name}: \"M", icons, re.M) for name in pl.FLOOR_ICONS), "jedes Symbol gibt es im Panel"

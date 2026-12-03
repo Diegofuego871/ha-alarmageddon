@@ -314,6 +314,7 @@ async def _sensor_info(hass: HomeAssistant, extra: set[str], measures: bool = Tr
             "kind": "value" if measure else "state",
             "unit": state.attributes.get("unit_of_measurement") if measure else None,
             "area": area.name if area else None,
+            "area_id": area.id if area else None,  # für "Sensoren dieses Bereichs übernehmen" im Plan (1.119.0)
             "platform": reg.platform if reg else None,
             "battery": batteries.get(reg.device_id) if reg and reg.device_id else None,
             "signal": signals.get(reg.device_id) if reg and reg.device_id else None,
@@ -1890,7 +1891,7 @@ def _custom_listing(hass: HomeAssistant) -> list[dict[str, Any]]:
 
 def _plans_payload(hass: HomeAssistant) -> dict[str, Any]:
     registry = hass.data.get(DATA_PLANS)
-    return registry.payload() if registry is not None else {"rev": 0, "floors": [], "images": {}, "limits": {}}
+    return registry.payload() if registry is not None else {"rev": 0, "floors": [], "areas": [], "images": {}, "limits": {}}
 
 
 @websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/save_plans", vol.Required("floors"): list, vol.Required("base_rev"): vol.All(int, vol.Range(min=0))})

@@ -169,64 +169,53 @@ for (const lang of ["de", "en"]) {
     check(`${tag}: Raum-Fenster: ein dazugewählter, nicht platzierter Sensor steht unter "Im Raum" (vier)`, (await names()).length === 4);
     await s.tap('#ag-plroom [data-pe="rm-filter"][data-v="all"]');
 
-    // Raumname: Schalter und Lage
-    check(`${tag}: Raumname: standardmässig an, Lage Mitte`, await s.ev("const d=r.getElementById('ag-plroom'); return d.querySelector('[data-pe=rm-label-toggle]').getAttribute('aria-checked') === 'true' && d.querySelector('[data-pe=rm-label-pos].on')?.dataset.v === 'center' && d.querySelectorAll('[data-pe=rm-label-pos]').length === 5"));
-    await s.tap('#ag-plroom [data-pe="rm-label-pos"][data-v="top"]');
+    // Name auf dem Plan: seit 1.119.0 (Wunsch des Nutzers 2026-12-03) in der Seitenleiste der gewählten Form, damit man den Plan beim Verstellen sieht
+    check(`${tag}: Fenster: keine Einstellungen zum Namen auf dem Plan mehr`, await s.ev("const d=r.getElementById('ag-plroom'); return !d.querySelector('[data-pe=rm-label-toggle]') && !d.querySelector('[data-pe=rm-label-pos]') && !d.querySelector('[data-pe=rm-label-size]')"));
     await s.tap('#ag-plroom [data-pe="room-ok"]');
     await s.waitFor("return !r.getElementById('ag-plroom').open");
     const draftRoom = () => s.ev("const e=r.host.planEdit; const f=e.draft.floors.find((x)=>x.id===e.floor().id); return JSON.parse(JSON.stringify(f.rooms[2]))");
     let room = await draftRoom();
-    check(`${tag}: Raumname oben: im Entwurf steht label "top", der Sensor ist dazugekommen`, room.label === "top" && room.sensors.includes("binary_sensor.bewegung_garage"), JSON.stringify(room));
+    check(`${tag}: Fenster übernommen: der Sensor ist dazugekommen`, room.sensors.includes("binary_sensor.bewegung_garage"), JSON.stringify(room));
+    await s.ev("const e=r.host.planEdit; e.sel={kind:'room',id:e.floor().rooms[2].id,corner:null}; e.render(); return 1");
+    const SIDE = "#ag-planedit [data-pe-part=sellabel]";
+    check(`${tag}: gewählte Form: Kapitel "Name auf dem Plan" in der Seitenleiste, standardmässig an, Lage Mitte, fünf Lagen`, await s.waitFor(`const d=r.querySelector(${JSON.stringify(SIDE)}); return !!d && d.querySelector('[data-pe=rm-label-toggle]').getAttribute('aria-checked') === 'true' && d.querySelector('[data-pe=rm-label-pos].on')?.dataset.v === 'center' && d.querySelectorAll('[data-pe=rm-label-pos]').length === 5`));
+    const bars = await s.ev(`const d=r.querySelector(${JSON.stringify(SIDE)}); const a=d.querySelector('.ag-pl-lblpos').getBoundingClientRect(); const b=d.querySelector('.ag-pl-lblsize .ag-seg').getBoundingClientRect(); return {a:[a.left,a.width], b:[b.left,b.width]}`);
+    check(`${tag}: die Leisten "Lage" und "Schriftgrösse" sind gleich breit und stehen in einer Flucht`, Math.abs(bars.a[0] - bars.b[0]) < 1.5 && Math.abs(bars.a[1] - bars.b[1]) < 1.5, JSON.stringify(bars));
+    const undo0 = await s.ev("return r.host.planEdit.undoStack.length");
+    await s.tap(`${SIDE} [data-pe="rm-label-pos"][data-v="top"]`);
+    room = await draftRoom();
+    check(`${tag}: Name oben: sofort im Entwurf (label "top"), ein Rückgängig-Schritt, das Fenster "Plan bearbeiten" bleibt offen`, room.label === "top" && (await s.ev("return r.host.planEdit.undoStack.length")) === undo0 + 1 && await s.ev("return r.getElementById('ag-planedit').open && !r.getElementById('ag-plroom').open"), JSON.stringify(room));
     const labY = (name) => s.ev(`const l=[...r.querySelectorAll('#ag-planedit .ag-pl-rlab')].find((x)=>x.textContent.trim()===${JSON.stringify(name)}); if(!l) return null; const st=r.querySelector('#ag-planedit .ag-pl-stage').getBoundingClientRect(); const b=l.getBoundingClientRect(); return {y:(b.top+b.height/2-st.top)/st.height, x:(b.left+b.width/2-st.left)/st.width}`);
     const wName = room.name;
     const top = await labY(wName);
-    // Raum 3 liegt zwischen y=40 und 460 (von 1450): oben = nahe der Oberkante des Raums
-    check(`${tag}: Raumname oben steht in der oberen Hälfte des Raums`, top && top.y < (40 + 460) / 2 / 1450, JSON.stringify(top));
-    await s.ev("const e=r.host.planEdit; const b=[...r.querySelectorAll('#ag-planedit [data-pe=room-edit]')][2]; b.click(); return 1");
-    await s.waitFor("return r.getElementById('ag-plroom').open");
-    await s.tap('#ag-plroom [data-pe="rm-label-pos"][data-v="bottom"]');
-    await s.tap('#ag-plroom [data-pe="room-ok"]');
-    await s.waitFor("return !r.getElementById('ag-plroom').open");
+    // Form 3 liegt zwischen y=40 und 460 (von 1450): oben = nahe der Oberkante
+    check(`${tag}: Name oben steht in der oberen Hälfte der Form`, top && top.y < (40 + 460) / 2 / 1450, JSON.stringify(top));
+    await s.tap(`${SIDE} [data-pe="rm-label-pos"][data-v="bottom"]`);
     const bottom = await labY(wName);
-    check(`${tag}: Raumname unten steht unterhalb von "oben"`, bottom && top && bottom.y > top.y, JSON.stringify({ top, bottom }));
-    for (const pos of ["left", "right"]) {
-      await s.ev("const b=[...r.querySelectorAll('#ag-planedit [data-pe=room-edit]')][2]; b.click(); return 1");
-      await s.waitFor("return r.getElementById('ag-plroom').open");
-      await s.tap(`#ag-plroom [data-pe="rm-label-pos"][data-v="${pos}"]`);
-      await s.tap('#ag-plroom [data-pe="room-ok"]');
-      await s.waitFor("return !r.getElementById('ag-plroom').open");
-      const p = await labY(wName);
-      if (pos === "left") var left = p;
-      else var right = p;
-    }
-    check(`${tag}: Raumname links steht links von "rechts"`, left && right && left.x < right.x, JSON.stringify({ left, right }));
-    await s.ev("const b=[...r.querySelectorAll('#ag-planedit [data-pe=room-edit]')][2]; b.click(); return 1");
-    await s.waitFor("return r.getElementById('ag-plroom').open");
-    await s.tap('#ag-plroom [data-pe="rm-label-toggle"]');
-    check(`${tag}: Raumname aus: die Lage ist weg`, await s.ev("const d=r.getElementById('ag-plroom'); return d.querySelector('[data-pe=rm-label-toggle]').getAttribute('aria-checked') === 'false' && d.querySelectorAll('[data-pe=rm-label-pos]').length === 0"));
-    await s.tap('#ag-plroom [data-pe="room-ok"]');
-    await s.waitFor("return !r.getElementById('ag-plroom').open");
+    check(`${tag}: Name unten steht unterhalb von "oben"`, bottom && top && bottom.y > top.y, JSON.stringify({ top, bottom }));
+    await s.tap(`${SIDE} [data-pe="rm-label-pos"][data-v="left"]`);
+    const left = await labY(wName);
+    await s.tap(`${SIDE} [data-pe="rm-label-pos"][data-v="right"]`);
+    const right = await labY(wName);
+    check(`${tag}: Name links steht links von "rechts"`, left && right && left.x < right.x, JSON.stringify({ left, right }));
+    await s.tap(`${SIDE} [data-pe="rm-label-toggle"]`);
+    check(`${tag}: Name aus: Lage und Schriftgrösse sind weg`, await s.ev(`const d=r.querySelector(${JSON.stringify(SIDE)}); return d.querySelector('[data-pe=rm-label-toggle]').getAttribute('aria-checked') === 'false' && d.querySelectorAll('[data-pe=rm-label-pos], [data-pe=rm-label-size]').length === 0`));
     room = await draftRoom();
-    check(`${tag}: Raumname aus: im Entwurf label "off", der Plan zeigt den Namen nicht`, room.label === "off" && (await labY(wName)) === null);
+    check(`${tag}: Name aus: im Entwurf label "off", der Plan zeigt den Namen nicht`, room.label === "off" && (await labY(wName)) === null);
+    await s.tap(`${SIDE} [data-pe="rm-label-toggle"]`);
+    room = await draftRoom();
+    check(`${tag}: Name wieder an: die Lage von vorher ("right") ist zurück`, room.label === "right", JSON.stringify(room));
     // Zurück auf Mitte: das Feld fehlt wieder (Standard wird nie gespeichert)
-    await s.ev("const b=[...r.querySelectorAll('#ag-planedit [data-pe=room-edit]')][2]; b.click(); return 1");
-    await s.waitFor("return r.getElementById('ag-plroom').open");
-    await s.tap('#ag-plroom [data-pe="rm-label-toggle"]');
-    await s.tap('#ag-plroom [data-pe="rm-label-pos"][data-v="center"]');
-    await s.tap('#ag-plroom [data-pe="room-ok"]');
-    await s.waitFor("return !r.getElementById('ag-plroom').open");
+    await s.tap(`${SIDE} [data-pe="rm-label-pos"][data-v="center"]`);
     room = await draftRoom();
-    check(`${tag}: Raumname Mitte: kein Feld "label" mehr im Raum`, !("label" in room), JSON.stringify(room));
-    // Speichern: der Server bekommt die Lage
-    await s.ev("const b=[...r.querySelectorAll('#ag-planedit [data-pe=room-edit]')][2]; b.click(); return 1");
-    await s.waitFor("return r.getElementById('ag-plroom').open");
-    await s.tap('#ag-plroom [data-pe="rm-label-pos"][data-v="right"]');
-    await s.tap('#ag-plroom [data-pe="room-ok"]');
-    await s.waitFor("return !r.getElementById('ag-plroom').open");
+    check(`${tag}: Name Mitte: kein Feld "label" mehr`, !("label" in room), JSON.stringify(room));
+    // Speichern: der Server bekommt die Lage erst mit "Speichern" des Editors
+    await s.tap(`${SIDE} [data-pe="rm-label-pos"][data-v="right"]`);
+    check(`${tag}: vor dem Speichern ist nichts beim Server`, (await s.sim("const f=window.__planGet().floors.find((x)=>x.name==='Erdgeschoss'||x.name==='Ground floor'); return f.rooms[2].label || ''")) === "");
     await s.tap('#ag-planedit [data-pe="save"]');
     await s.waitFor("return !r.getElementById('ag-planedit').open");
     const saved = await s.sim("const f=window.__planGet().floors.find((x)=>x.name==='Erdgeschoss'||x.name==='Ground floor'); return f.rooms[2].label");
-    check(`${tag}: Speichern: der Server bekommt die Lage des Raumnamens ("right")`, saved === "right", String(saved));
+    check(`${tag}: Speichern: der Server bekommt die Lage des Namens ("right")`, saved === "right", String(saved));
     // Die Ansicht zeigt den Namen rechts im Raum
     check(`${tag}: Ansicht: der Raumname steht rechts im Raum (Ausrichtung am Rand)`, await s.waitFor("return !!r.querySelector('.ag-pl-card .ag-pl-rlab.a-end')"));
 
@@ -257,7 +246,7 @@ for (const lang of ["de", "en"]) {
   await s.ev("const b=[...r.querySelectorAll('#ag-planedit [data-pe=room-edit]')][2]; b.scrollIntoView({block:'center'}); b.click(); return 1");
   await s.waitFor("return r.getElementById('ag-plroom').open");
   await s.page.waitForTimeout(400);
-  check(`${tag}: Raum-Fenster: Vollbild auf dem Handy, Suchfeld, Pillen und Raumname-Schalter da`, await s.ev("const d=r.getElementById('ag-plroom'); const b=d.getBoundingClientRect(); return b.width >= innerWidth - 40 && !!d.querySelector('[data-pe=rm-search]') && d.querySelectorAll('[data-pe=rm-filter]').length === 4 && !!d.querySelector('[data-pe=rm-label-toggle]')"));
+  check(`${tag}: Raum-Fenster: Vollbild auf dem Handy, Suchfeld, Pillen und Auswahl Zone oder Bereich da`, await s.ev("const d=r.getElementById('ag-plroom'); const b=d.getBoundingClientRect(); return b.width >= innerWidth - 40 && !!d.querySelector('[data-pe=rm-search]') && d.querySelectorAll('[data-pe=rm-filter]').length === 4 && d.querySelectorAll('[data-pe=rm-mode]').length === 2"));
   await s.ev("const i=r.querySelector('#ag-plroom [data-pe=rm-search]'); i.value='fenster'; i.dispatchEvent(new Event('input',{bubbles:true})); return 1");
   await s.page.waitForTimeout(150);
   check(`${tag}: Raum-Fenster: Suche filtert auch auf dem Handy`, await s.ev("return r.querySelectorAll('#ag-plroom [data-pe-part=roomrows] .ag-pl-row').length === 3"));

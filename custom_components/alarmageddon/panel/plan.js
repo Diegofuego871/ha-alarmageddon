@@ -9,6 +9,9 @@ const { ic, esc, DC } = await import(`./common.js${V}`);
 
 // Melder, die Gefahr melden: ihr Zustand färbt den Raum rot, nie nur orange
 export const DANGER = new Set(["smoke", "gas", "carbon_monoxide", "heat", "moisture", "glass_break", "tamper"]);
+// Symbole, die ein Stockwerk in der Leiste tragen kann (wie auf dem Server: plans.FLOOR_ICONS); ein anderer Wert zeigt kein Symbol
+export const FLOOR_ICONS = ["home", "stairs", "arrowUp", "arrowDown", "garage", "archive", "door", "window", "moon", "bulb", "water", "person", "peopleGroup", "key"];
+export const floorIcon = (floor, size = 16) => (FLOOR_ICONS.includes(floor?.icon) ? ic(floor.icon, size) : "");
 const MOTION = new Set(["motion", "occupancy", "presence", "moving"]);
 const VIEW_ZOOM_MAX = 8; // grösster Zoom der Ansicht bei offenem Schloss
 const VIEW_ZOOM_MIN = 0.5; // kleinster (wie im Editor)
@@ -35,6 +38,11 @@ function edgeDist([x, y], [ax, ay], [bx, by]) {
   const len = dx * dx + dy * dy;
   const t = len ? Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / len)) : 0;
   return Math.hypot(x - (ax + t * dx), y - (ay + t * dy));
+}
+
+// Doppelte Fläche eines Vielecks (Gauss): nur zum Vergleichen, welche Form die kleinere ist
+export function polyArea(pts) {
+  return Math.abs(pts.reduce((sum, p, i) => sum + p[0] * pts[(i + 1) % pts.length][1] - pts[(i + 1) % pts.length][0] * p[1], 0));
 }
 
 const LABELS = new Map();
@@ -116,7 +124,7 @@ export class PlanUi {
       const raw = JSON.parse(this.host._loadPref("planview", "") || "{}");
       const out = {};
       for (const [id, v] of Object.entries(raw && typeof raw === "object" ? raw : {})) {
-        if (v && [v.z, v.x, v.y].every(Number.isFinite)) out[id] = this._clampView(v);
+        if (v && [v.z, v.x, v.y].every(Number.isFinite)) out[id] = { ...this._clampView(v), ...(typeof v.b === "string" && v.b ? { b: v.b } : {}) };
       }
       return out;
     } catch {
@@ -136,14 +144,31 @@ export class PlanUi {
     return Math.abs(v.z - 1) < 0.0005 && Math.abs(v.x) < 0.0005 && Math.abs(v.y) < 0.0005;
   }
 
+  // Ansicht für alle Geräte (seit 1.119.0, Wunsch des Nutzers 2026-12-03): "Ansicht fixieren" im Editor legt sie im Plan fest (`floor.view`,
+  // Promille). Das Schloss der Ansicht merkt weiterhin nur auf diesem Gerät und gilt dort, solange der Plan seither keine neue Ansicht
+  // bekommen hat (`b`: die Ansicht des Plans, auf der die gemerkte beruht): legt jemand im Editor eine neue fest, gilt wieder sie
+  static viewSig(floor) {
+    const v = floor?.view;
+    return v ? `${v.z},${v.x},${v.y}` : "";
+  }
+
+  baseView(floor) {
+    const v = floor?.view;
+    return v && [v.z, v.x, v.y].every(Number.isFinite) ? this._clampView({ z: v.z / 1000, x: v.x / 1000, y: v.y / 1000 }) : { z: 1, x: 0, y: 0 };
+  }
+
   viewOf(floor) {
-    return this.views[floor.id] || { z: 1, x: 0, y: 0 };
+    const own = this.views[floor.id];
+    return own && (own.b || "") === PlanUi.viewSig(floor) ? own : this.baseView(floor);
   }
 
   _setView(floor, v, save = false) {
     const c = this._clampView(v);
-    if (PlanUi.viewIsDefault(c)) delete this.views[floor.id];
-    else this.views[floor.id] = c;
+    const base = this.baseView(floor);
+    const sig = PlanUi.viewSig(floor);
+    // Wie die Ansicht des Plans: nichts Eigenes merken
+    if (Math.abs(c.z - base.z) < 0.0005 && Math.abs(c.x - base.x) < 0.0005 && Math.abs(c.y - base.y) < 0.0005) delete this.views[floor.id];
+    else this.views[floor.id] = sig ? { ...c, b: sig } : c;
     const el = this.host._root.querySelector(".ag-pl-card [data-pv-view] > .ag-pl-stage");
     if (el) el.style.cssText = `${el.style.cssText.split("/*v*/")[0]}/*v*/${PlanUi.viewStyle(c)}`;
     this._frame()?.classList.toggle("zoomed", !PlanUi.viewIsDefault(c));
@@ -433,19 +458,34 @@ export class PlanUi {
       state.set(r.id, { kind, glow });
     }
     this._scheduleGlow(nextEnd);
+    // Ein Sensor kann zu mehreren Formen gehören (eine Zone im Bereich, seit 1.119.0, Entscheid des Nutzers 2026-12-03): die kleinste davon
+    // leuchtet voll, jede grössere nur schwach ("soft"), damit man sieht, wo im Bereich etwas los ist. `inner`: Sensor -> kleinste Fläche
+    // unter den Formen seines Stockwerks, die ihn nennen
+    const inner = new Map();
+    const sizes = new Map();
+    for (const f of this.floors) {
+      for (const room of f.rooms) {
+        const size = polyArea(room.pts);
+        sizes.set(room.id, size);
+        for (const e of room.sensors) if (!inner.has(e) || size < inner.get(e)) inner.set(e, size);
+      }
+    }
     const roomKind = (room) => {
+      const size = sizes.get(room.id) ?? polyArea(room.pts);
       let any = false;
       let allGone = true;
-      let warn = false;
+      const own = { warn: false, alarm: false }; // von einem Sensor, der in keiner kleineren Form liegt
+      const far = { warn: false, alarm: false }; // nur von Sensoren, die auch zu einer kleineren Form gehören
       for (const e of room.sensors) {
         const s = state.get(e);
         if (!s) continue;
         any = true;
-        if (s.kind === "alarm") return "alarm";
-        if (s.kind === "warn") warn = true;
+        if (s.kind === "alarm" || s.kind === "warn") (size <= (inner.get(e) ?? size) ? own : far)[s.kind] = true;
         if (s.kind !== "gone") allGone = false;
       }
-      return warn ? "warn" : any && allGone ? "gone" : "";
+      const kind = own.alarm || far.alarm ? "alarm" : own.warn || far.warn ? "warn" : "";
+      if (kind) return own[kind] ? kind : `${kind} soft`;
+      return any && allGone ? "gone" : "";
     };
     const floorActive = new Map();
     const placed = new Map(); // Sensor -> { floor, room }
@@ -458,7 +498,7 @@ export class PlanUi {
           n++;
           alarm ||= k === "alarm";
         }
-        placed.set(m.e, { floor: f, room: f.rooms.find((room) => room.sensors.includes(m.e)) || null });
+        placed.set(m.e, { floor: f, room: f.rooms.filter((room) => room.sensors.includes(m.e)).sort((a, b) => sizes.get(a.id) - sizes.get(b.id))[0] || null });
       }
       floorActive.set(f.id, { n, alarm });
     }
@@ -533,9 +573,9 @@ export class PlanUi {
       : "";
     const showRooms = o.edit || opts.rooms;
     const rooms = showRooms
-      ? floor.rooms.map((room) => {
+      ? [...floor.rooms].sort((a, b) => polyArea(b.pts) - polyArea(a.pts)).map((room) => {
         const kind = o.edit ? "" : m?.roomKind(room) || "";
-        const cls = `ag-pl-room ${kind} ${o.roomCls?.(room.id) || ""} ${!o.edit && this.roomId === room.id ? "pick" : ""}`;
+        const cls = `ag-pl-room ${kind} ${room.area ? "area" : "zone"} ${o.roomCls?.(room.id) || ""} ${!o.edit && this.roomId === room.id ? "pick" : ""}`;
         const attr = o.edit ? `data-pe-room="${esc(room.id)}"` : `data-pv="room" data-id="${esc(room.id)}"`;
         return `<polygon class="${cls}" ${attr} points="${room.pts.map((p) => p.join(",")).join(" ")}"><title>${esc(room.name)}</title></polygon>`;
       }).join("")
@@ -600,7 +640,7 @@ export class PlanUi {
     const strip = `<div class="ag-seg small ag-pl-strip" role="tablist" data-seg="planfloor">${floors.map((f) => {
       const a = model.floorActive.get(f.id);
       const badge = a.n ? `<span class="ag-pl-badge ${a.alarm ? "alarm" : ""}" aria-label="${t("plFloorBadge", { count: a.n, floor: f.name })}">${a.n}</span>` : "";
-      return `<button role="tab" data-pv="floor" data-id="${esc(f.id)}" class="${f.id === floor.id ? "on" : ""}" aria-selected="${f.id === floor.id}" title="${esc(f.name)}"><span>${esc(narrow ? f.short : f.name)}</span>${badge}</button>`;
+      return `<button role="tab" data-pv="floor" data-id="${esc(f.id)}" class="${f.id === floor.id ? "on" : ""}" aria-selected="${f.id === floor.id}" title="${esc(f.name)}">${floorIcon(f)}<span>${esc(narrow ? f.short : f.name)}</span>${badge}</button>`;
     }).join("")}</div>`;
     const edit = narrow
       ? `<button class="ag-iconbtn" data-pv="edit" title="${t("plEdit")}" aria-label="${t("plEdit")}">${ic("pencil", 20)}</button>`
@@ -656,7 +696,7 @@ export class PlanUi {
     const t = (k, v) => esc(this._t(k, v));
     const rows = room.sensors.map((e) => model.byId.get(e)).filter(Boolean);
     const body = rows.length ? rows.map((r) => this._row(r, model)).join("") : `<div class="ag-pl-none ag-t2">${t("plRoomNone")}</div>`;
-    return `<div class="ag-card ag-pl-box"><div class="ag-pl-boxhead"><span class="ag-oav on" aria-hidden="true">${ic("poly", 20)}</span><b title="${esc(room.name)}">${esc(room.name)}</b>
+    return `<div class="ag-card ag-pl-box"><div class="ag-pl-boxhead"><span class="ag-oav on" aria-hidden="true">${ic(room.area ? "area" : "poly", 20)}</span><b title="${esc(room.name)}">${esc(room.name)}</b><span class="ag-pl-kind">${t(room.area ? "plKindArea" : "plKindZone")}</span>
       <button class="ag-iconbtn" data-pv="room-close" title="${t("close")}" aria-label="${t("close")}">${ic("close", 18)}</button></div><div class="ag-t2 ag-small">${t("plRoomSheetText")}</div>${body}</div>`;
   }
 
