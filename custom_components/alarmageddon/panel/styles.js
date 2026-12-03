@@ -2479,6 +2479,8 @@ svg .ag-dl-i { background: none; }
 .ag-pl-areabtn { margin-top: 10px; align-items: center; }
 /* Sensoren des Bereichs sind noch nicht gewählt (seit 1.120.0, Wunsch des Nutzers 2026-12-03): Knopf und Hinweis in der Akzentfarbe, gut lesbar */
 .ag-pl-fits { font-size: 14px; }
+.ag-pl-selsens { display: flex; flex-wrap: wrap; gap: 6px; }
+.ag-pl-selsens > .ag-chip { cursor: default; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; pointer-events: none; }
 .ag-pl-fits.on { color: var(--ag-primary); font-weight: 600; }
 .ag-pl-room.gone { fill: color-mix(in srgb, var(--ag-text3) 25%, transparent); stroke-dasharray: 6 4; }
 .ag-pl-room.pick { stroke: var(--ag-primary); stroke-width: 3; }
@@ -2513,7 +2515,13 @@ svg .ag-dl-i { background: none; }
 .ag-pl-note > .ag-btn { flex: none; margin-left: auto; }
 :host([narrow]) .ag-pl-note:has(> .ag-btn) { flex-wrap: wrap; }
 :host([narrow]) .ag-pl-note > .ag-btn { flex: 1 1 100%; justify-content: center; margin-left: 0; }
-.ag-seg.ag-pl-flsize { display: flex; width: 100%; }
+/* Kompakter (Wunsch des Nutzers 2026-12-03): Schriftgrösse und Planbild nicht über die ganze Breite des Fensters */
+.ag-seg.ag-pl-flsize { display: flex; width: 100%; max-width: 520px; }
+#ag-plfloor .ag-pl-drop, #ag-plfloor .ag-pl-sizeall { max-width: 720px; }
+.ag-pl-marklabel { display: flex; width: 100%; }
+.ag-pl-marklabel > button { flex: 1 1 0; justify-content: center; }
+dialog.ag-dlg#ag-plmark { width: min(560px, calc(100vw - 24px)); }
+.ag-pl-row .ag-pl-placed { flex: none; width: 20px; display: grid; place-items: center; }
 .ag-seg.ag-pl-flsize > button { flex: 1 1 0; justify-content: center; }
 :host([narrow]) .ag-seg.ag-pl-flsize { display: grid !important; grid-template-columns: repeat(4, minmax(0, 1fr)) !important; }
 /* Lage und Schriftgrösse des Namens (seit 1.119.0, Wunsch des Nutzers 2026-12-03): Beschriftung links in einer Flucht, beide Leisten gleich breit */

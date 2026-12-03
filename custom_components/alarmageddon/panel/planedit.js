@@ -28,6 +28,7 @@ const SIDE_MIN = 300; // Breite der Seitenleiste am Computer, mit der Maus ziehb
 const SIDE_MAX = 640;
 const SIDE_DEFAULT = 420;
 const SIDE_KEY = "alarmageddon.planSide";
+const MARK_LABELS = ["on", "off"]; // Name eines Sensors auf dem Plan: immer oder nie (wie auf dem Server: plans.MARK_LABELS); ohne Angabe gilt die Ansicht
 const LABEL_SIZES = ["s", "m", "l", "xl"]; // Schriftgrösse des Raumnamens (wie auf dem Server: plans.ROOM_SIZES); "m" = Standard
 const LABEL_POS = ["center", "top", "bottom", "left", "right"]; // Lage des Raumnamens auf dem Plan (wie auf dem Server); "off" = kein Name
 const MAX_SIDE = 2400; // der Browser verkleinert grosse Bilder darauf (Server: höchstens 4096)
@@ -137,6 +138,7 @@ export class PlanEditUi {
     this.conflict = false;
     this.form = null; // Stockwerk anlegen oder ändern
     this.roomForm = null; // Raum anlegen oder ändern
+    this.markForm = null; // Anzeigename und Name eines Sensors auf dem Plan
     this.g = null; // laufende Geste (Ziehen)
     this.view = { z: 1, x: 0, y: 0 }; // Ansicht der Fläche am Computer: Zoom und Verschiebung in Pixeln (nie im Plan gespeichert)
     this._viewFloor = "";
@@ -241,7 +243,7 @@ export class PlanEditUi {
   }
 
   close() {
-    for (const id of ["ag-plroom", "ag-plfloor", "ag-plfloors"]) this.host._closeDialog(id);
+    for (const id of ["ag-plroom", "ag-plfloor", "ag-plfloors", "ag-plmark"]) this.host._closeDialog(id);
     this.host._closeDialog("ag-planedit");
   }
 
@@ -378,6 +380,18 @@ export class PlanEditUi {
     if (!inside.size) return;
     for (const room of inside) if (!room.sensors.includes(e) && room.sensors.length < (this.limits.room_sensors || 100)) room.sensors.push(e);
     for (const fl of this.draft.floors) for (const r of fl.rooms) if (!inside.has(r)) r.sensors = r.sensors.filter((x) => x !== e);
+  }
+
+  // Eine Form, die über Sensoren gezogen, vergrössert oder neu gezeichnet wird, nimmt sie auf (seit 1.120.0, Wunsch des Nutzers 2026-12-03:
+  // "sollte die Sensoren automatisch in dieser Zone erscheinen"): im selben Rückgängig-Schritt, schon im Entwurf zu sehen. Sensoren, die
+  // danach ausserhalb liegen, bleiben zugeordnet (sie können von Hand gewählt sein)
+  _adoptInto(f, room) {
+    if (!f || !room) return;
+    for (const m of f.marks) {
+      if (room.sensors.includes(m.e) || !inPoly([m.x, m.y], room.pts)) continue;
+      if (room.sensors.length >= (this.limits.room_sensors || 100)) break;
+      room.sensors.push(m.e);
+    }
   }
 
   _removeMark(e) {
@@ -826,6 +840,7 @@ export class PlanEditUi {
     }
     if (g.kind === "corner" && f) this._normalise(f);
     if (g.kind === "mark" && f && this.sel?.kind === "mark") this._adopt(f, this.sel.e);
+    if ((g.kind === "corner" || g.kind === "room") && g.moved && f) this._adoptInto(f, this._selRoom());
     this._pushUndo(g.before);
     this.render();
   }
@@ -888,6 +903,7 @@ export class PlanEditUi {
         const delta = this._clampDelta(room.pts, dx * s, dy * s, f.h);
         room.pts = room.pts.map(([x, y]) => [x + delta[0], y + delta[1]]);
       }
+      this._adoptInto(f, room);
     }
     const key = JSON.stringify(this.sel);
     const now = Date.now();
@@ -939,8 +955,13 @@ export class PlanEditUi {
         this.roomOk();
         return true;
       }
+      if (target.closest("#ag-plmark")) {
+        ev.preventDefault();
+        this.markOk();
+        return true;
+      }
     }
-    if (!target?.closest?.("#ag-planedit") || target.closest("#ag-plfloor, #ag-plroom, #ag-plfloors, #ag-confirm")) return false;
+    if (!target?.closest?.("#ag-planedit") || target.closest("#ag-plfloor, #ag-plroom, #ag-plfloors, #ag-plmark, #ag-confirm")) return false;
     if (target.matches?.("input, textarea, select")) return false;
     const k = ev.key;
     // Leertaste gehalten: Ziehen verschiebt die Fläche (nicht, wenn sie einen Knopf bedient)
@@ -1029,6 +1050,7 @@ export class PlanEditUi {
           m.y = clamp(Math.round(a.h > 0 ? b.y + ((m.y - a.y) / a.h) * b.h : m.y + b.y - a.y), 0, f.h);
         }
         again.pts = shape;
+        this._adoptInto(f, again);
       });
       this.drawing = null;
       this.redraw = null;
@@ -1163,13 +1185,14 @@ export class PlanEditUi {
     // Seit 1.119.0 (Meldung des Nutzers 2026-12-03) auch ohne Verstellen: jede Form mit einer eigenen, abweichenden Grösse zählt
     if (!form?.id) return 0;
     const fl = this.draft.floors.find((x) => x.id === form.id);
-    return fl ? fl.rooms.filter((room) => room.size && room.size !== form.size).length : 0;
+    return fl ? fl.rooms.filter((room) => room.size).length : 0;
   }
 
   _sizeAllHtml(f) {
     const n = this._ownSizes(f);
-    if (!n) return "";
     const t = (k, v) => esc(this._t(k, v));
+    // Ohne eigene Grössen sagt eine Zeile, dass alle folgen (Meldung des Nutzers 2026-12-03: es war nicht zu sehen, ob etwas zu vererben ist)
+    if (!n) return f.id ? `<div class="ag-t2 ag-small ag-pl-sizeall" data-pe-part="sizenote">${t("plFloorSizeAllNone")}</div>` : "";
     return `<label class="ag-orow ag-pl-sizeall"><div class="ag-otx"><b>${t("plFloorSizeAll")}</b><small>${n === 1 ? t("plFloorSizeAllHint1") : t("plFloorSizeAllHint", { count: n })}</small></div>
       <button type="button" class="ag-toggle ${f.sizeAll ? "on" : ""}" data-pe="fl-size-all" role="switch" aria-checked="${Boolean(f.sizeAll)}" aria-label="${t("plFloorSizeAll")}"></button></label>`;
   }
@@ -1177,6 +1200,77 @@ export class PlanEditUi {
   _formSnap() {
     const f = this.form;
     return f ? JSON.stringify([f.name.trim(), f.short.trim(), f.image, f.size, Boolean(f.sizeAll), f.icon]) : "";
+  }
+
+  // ----- Sensor auf dem Plan: Anzeigename und "Name anzeigen" (seit 1.120.0, Wunsch des Nutzers 2026-12-03) -----
+
+  _markOf(e) {
+    for (const f of this.draft?.floors || []) {
+      const m = f.marks.find((x) => x.e === e);
+      if (m) return m;
+    }
+    return null;
+  }
+
+  openMarkForm(e) {
+    const m = this._markOf(e);
+    if (!m) return;
+    this.markForm = { e, name: m.name || "", label: MARK_LABELS.includes(m.label) ? m.label : "", error: "", snap: "" };
+    this.markForm.snap = this._markSnap();
+    this.renderMark();
+    this.host._root.getElementById("ag-plmark").showModal();
+    this._focus("#ag-plmark [data-pe=mk-name]", true);
+  }
+
+  _markSnap() {
+    const f = this.markForm;
+    return f ? JSON.stringify([f.name.replace(/\s+/g, " ").trim(), f.label]) : "";
+  }
+
+  markDirty() {
+    return Boolean(this.markForm) && this._markSnap() !== this.markForm.snap;
+  }
+
+  renderMark() {
+    const dlg = this.host._root.getElementById("ag-plmark");
+    if (dlg && this.markForm) this.host._setHtml(dlg, this._markHtml());
+  }
+
+  _markHtml() {
+    const t = (k, v) => esc(this._t(k, v));
+    const f = this.markForm;
+    const real = this._name(f.e);
+    const problem = f.error ? `<div class="ag-err ag-small" role="alert">${t(f.error)}</div>` : "";
+    const opts = [["", "plMarkLabel_auto"], ["on", "plMarkLabel_on"], ["off", "plMarkLabel_off"]];
+    return `<div class="ag-dlg-body">${iconTitle("pencil", "on", `${this._t("plMarkTitle")}: ${real}`)}
+      ${chapter(this._t("plMarkAlias"), `<label class="ag-pl-field"><input class="ag-input" data-pe="mk-name" maxlength="${this.limits.name || 40}" value="${esc(f.name)}" placeholder="${esc(real)}" autocomplete="off" aria-label="${t("plMarkAlias")}"><button type="button" class="ag-clear" data-pe="field-clear" data-for="mk-name" aria-label="${t("plClearField")}" title="${t("plClearField")}" ${f.name ? "" : "hidden"}>${ic("close", 16)}</button></label>${problem}`, this._t("plMarkAliasHint"))}
+      ${chapter(this._t("plMarkLabel"), `<div class="ag-seg small ag-pl-marklabel" role="tablist" data-seg="plmarklabel" aria-label="${t("plMarkLabel")}">${opts.map(([k, label]) => `<button type="button" role="tab" data-pe="mk-label" data-v="${k}" class="${f.label === k ? "on" : ""}" aria-selected="${f.label === k}"><span>${t(label)}</span></button>`).join("")}</div>`, this._t("plMarkLabelHint"))}
+      <div class="ag-dlg-btns"><button class="ag-btn" data-pe="mark-cancel">${t("cancel")}</button><button class="ag-btn primary" data-pe="mark-ok">${ic("check", 18)}${t("apply")}</button></div></div>`;
+  }
+
+  markOk() {
+    const f = this.markForm;
+    const m = f && this._markOf(f.e);
+    if (!f || !m) return;
+    const input = this.host._root.querySelector("#ag-plmark [data-pe=mk-name]");
+    if (input) f.name = input.value;
+    const name = f.name.replace(/\s+/g, " ").trim();
+    if (name.length > (this.limits.name || 40)) {
+      f.error = "plNameEmpty";
+      this.renderMark();
+      return;
+    }
+    if ((m.name || "") !== name || (m.label || "") !== f.label) {
+      this._edit(() => {
+        if (name) m.name = name;
+        else delete m.name;
+        if (f.label) m.label = f.label;
+        else delete m.label;
+      });
+    }
+    this.markForm = null;
+    this.host._closeDialog("ag-plmark");
+    this.render();
   }
 
   floorDirty() {
@@ -1566,7 +1660,7 @@ export class PlanEditUi {
       const [icon] = DC[this.host._sensor(e).device_class] || ["sensor"];
       parts.push(`<div class="ag-card ag-pl-box"><div class="ag-pl-boxhead"><span class="ag-av">${ic(icon, 18)}</span><b title="${esc(this._name(e))}">${esc(this._name(e))}</b></div>
         <div class="ag-pl-note">${ic("cursor", 18)}<span>${t("plMarkSelected", { name: this._name(e) })}</span></div>
-        <div class="ag-pl-btns"><button class="ag-btn" data-pe="mark-remove">${ic("trash", 18)}${t("plRemoveMark")}</button></div></div>`);
+        <div class="ag-pl-btns"><button class="ag-btn" data-pe="mark-edit" data-id="${esc(e)}">${ic("pencil", 18)}${t("plMarkEdit")}</button><button class="ag-btn" data-pe="mark-remove">${ic("trash", 18)}${t("plRemoveMark")}</button></div></div>`);
       parts.push(this._padCard(false));
     } else if (this.sel?.kind === "room") {
       const room = f.rooms.find((r) => r.id === this.sel.id);
@@ -1578,6 +1672,9 @@ export class PlanEditUi {
           <button class="ag-btn" data-pe="room-redraw" data-id="${esc(room.id)}">${ic("poly", 18)}${t("plRedraw")}</button>
           ${c !== null && room.pts.length > 3 ? `<button class="ag-btn" data-pe="corner-del">${ic("minus", 18)}${t("plCornerDel")}</button>` : ""}
           <button class="ag-btn" data-pe="room-del" data-id="${esc(room.id)}">${ic("trash", 18)}${t(room.area ? "plAreaDelete" : "plZoneDelete")}</button></div></div>`);
+        // Welche Sensoren zur Form gehören, steht schon im Entwurf da (vor dem Speichern)
+        const own = room.sensors.map((e) => this._name(e)).sort((a, b) => a.localeCompare(b));
+        parts.push(`<section class="ag-chap ag-pl-chap" data-pe-part="selsensors"><h3 class="ag-chap-t">${t(room.area ? "plAreaSensorsTitle" : "plZoneSensorsTitle")}<span class="ag-t2">${own.length}</span></h3><div class="ag-card ag-pl-box ag-pl-selsens">${own.length ? own.map((n) => `<span class="ag-chip" title="${esc(n)}">${esc(n)}</span>`).join("") : `<span class="ag-t2 ag-small">${t("plRoomNone")}</span>`}</div></section>`);
         parts.push(`<section class="ag-chap ag-pl-chap" data-pe-part="sellabel"><h3 class="ag-chap-t">${t("plLabelTitle")}</h3><div class="ag-card ag-pl-box ag-pl-sellabel">${this._roomLabelHtml(room)}</div></section>`);
         parts.push(this._padCard(false));
       }
@@ -1687,7 +1784,7 @@ export class PlanEditUi {
       const [icon] = DC[info(r.id).device_class] || ["sensor"];
       const sel = this.pick === r.id || (this.sel?.kind === "mark" && this.sel.e === r.id);
       return `<div class="ag-pl-row hit ${sel ? "pick" : ""} ${here ? "done" : ""}" data-pe="tray" data-id="${esc(r.id)}" role="button" tabindex="0"><span class="ag-av">${ic(icon, 18)}</span>
-        <span class="tx"><b title="${esc(r.name)}">${esc(r.name)}</b><small>${esc(sub)}</small></span><span style="color:${here ? "var(--ag-success)" : "var(--ag-text3)"}">${ic(here ? "check" : "grip", 20)}</span></div>`;
+        <span class="tx"><b title="${esc(r.name)}">${esc(r.name)}</b><small>${esc(sub)}</small></span>${r.at ? `<span class="ag-pl-placed" style="color:var(--ag-success)" aria-hidden="true">${here ? ic("check", 20) : ""}</span><span class="ag-wf-btns"><button type="button" class="ag-iconbtn" data-pe="mark-edit" data-id="${esc(r.id)}" title="${t("plMarkEdit")}" aria-label="${t("plMarkEdit")}">${ic("pencil", 18)}</button></span>` : ""}</div>`;
     }).join("");
   }
 
@@ -2002,7 +2099,7 @@ export class PlanEditUi {
         this.drawing = null;
         this.sel = null;
         this.pick = null;
-        this.tool = "poly";
+        this.tool = "rect"; // die meisten Formen sind Rechtecke (Wunsch des Nutzers 2026-12-03); das Vieleck bleibt wählbar
         this.render();
         this._showStage();
         return true;
@@ -2017,6 +2114,20 @@ export class PlanEditUi {
         return true;
       case "draw-done": this.finishDrawing(); return true;
       case "mark-remove": if (this.sel?.kind === "mark") this._removeMark(this.sel.e); return true;
+      case "mark-edit": this.openMarkForm(id); return true;
+      case "mark-ok": this.markOk(); return true;
+      case "mark-cancel":
+        this.markForm = null;
+        this.host._closeDialog("ag-plmark");
+        return true;
+      case "mk-label":
+        if (this.markForm && ["", ...MARK_LABELS].includes(el.dataset.v)) {
+          const input = this.host._root.querySelector("#ag-plmark [data-pe=mk-name]");
+          if (input) this.markForm.name = input.value;
+          this.markForm.label = el.dataset.v;
+          this.renderMark();
+        }
+        return true;
       case "corner-del": this._deleteCorner(); return true;
       case "room-pick":
         if (ev?.target?.closest?.(".ag-iconbtn")) return false;
@@ -2214,6 +2325,10 @@ export class PlanEditUi {
       const clear = this.host._root.querySelector("#ag-plroom [data-pe=rm-search-clear]");
       if (clear) clear.hidden = !this.roomForm.q;
       this._renderRoomList();
+      return true;
+    }
+    if (act === "mk-name" && this.markForm) {
+      this.markForm.name = el.value;
       return true;
     }
     if (act === "rm-name" && this.roomForm) {

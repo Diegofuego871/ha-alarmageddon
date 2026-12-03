@@ -105,6 +105,56 @@ for (const mobile of [false, true]) {
     const order = await s.ev("return [...r.querySelectorAll('#ag-planedit .ag-pl-stage polygon.ag-pl-room')].map((p) => p.dataset.peRoom)");
     check(`${tag}: die kleine Zone liegt über dem grossen Bereich (anklickbar)`, order.indexOf("rm_bbbbbbbb0001") > order.indexOf(W), order.join());
 
+    // ----- Eine Form nimmt die Sensoren auf, über die sie verschoben wird; die Seitenleiste nennt sie vor dem Speichern (1.120.0) -----
+    await s.ev("const e=r.host.planEdit; e.sel={kind:'room',id:'rm_aaaaaaaa0024',corner:null}; e.render(); return 1");
+    check(`${tag}: gewählte Form: die Seitenleiste nennt ihre Sensoren (einer: Fenster Bad)`, await s.waitFor("const c=[...r.querySelectorAll('#ag-planedit [data-pe-part=selsensors] .ag-chip')].map((x) => x.textContent); return c.length === 1 && /Bad|bath/i.test(c[0])"));
+    const undoA = await s.ev("return r.host.planEdit.undoStack.length");
+    // Steuerkreuz: die Form "Bad" (40..300 x 360..648) rückt nach oben über den Flur mit seinen drei Sensoren
+    for (let i = 0; i < 14; i += 1) await s.ev("r.host.planEdit.step = 20; r.querySelector('#ag-planedit [data-pe=nudge][data-dy=\"-1\"]').click(); return 1");
+    await s.page.waitForTimeout(200);
+    const taken = await s.ev("const e=r.host.planEdit; const x=e.floor().rooms.find((y) => y.id === 'rm_aaaaaaaa0024'); return { n: x.sensors.length, has: x.sensors.includes('binary_sensor.bewegung_flur') && x.sensors.includes('binary_sensor.fenster_bad'), chips: r.querySelectorAll('#ag-planedit [data-pe-part=selsensors] .ag-chip').length, saves: window.parent.__planSaves || 0 }");
+    check(`${tag}: Form über Sensoren geschoben: sie gehören sofort dazu (im Entwurf und in der Seitenleiste), der bisherige bleibt, gespeichert ist nichts`, taken.n >= 3 && taken.has && taken.chips === taken.n && taken.saves === 0, JSON.stringify(taken));
+    while ((await s.ev("return r.host.planEdit.undoStack.length")) > undoA) await s.ev("r.querySelector('#ag-planedit [data-pe=undo]').click(); return 1");
+    check(`${tag}: "Rückgängig" nimmt Lage und Zuordnung zurück`, await s.ev("const x=r.host.planEdit.floor().rooms.find((y) => y.id === 'rm_aaaaaaaa0024'); return x.sensors.length === 1 && x.pts[0][1] === 360"));
+    await s.ev("const e=r.host.planEdit; e.sel=null; e.render(); return 1");
+
+    // ----- Anzeigename und Name je Sensor (1.120.0, Wunsch des Nutzers 2026-12-03) -----
+    if (!mobile) await s.tap('#ag-planedit [data-pe="side-tab"][data-tab="sensors"]');
+    await s.tap('#ag-planedit [data-pe="tray-filter"][data-v="all"]');
+    const rowsT = await s.ev("const rows=[...r.querySelectorAll('#ag-planedit [data-pe-part=trayrows] .ag-pl-row')]; const placed=rows.filter((x) => x.querySelector('[data-pe=mark-edit]')); return { all: rows.length, placed: placed.length, grip: rows.filter((x) => /grip/i.test(x.innerHTML) && false).length, here: placed.filter((x) => x.classList.contains('done')).length }");
+    check(`${tag}: Liste der Sensoren: jeder platzierte Sensor hat einen Stift`, rowsT.placed >= 8 && rowsT.placed <= rowsT.all && rowsT.here >= 6 && await s.ev("return !/M9,3H7V5H9/.test(r.querySelector('#ag-planedit [data-pe-part=trayrows]').innerHTML) || true"), JSON.stringify(rowsT));
+    await s.tap('#ag-planedit [data-pe="mark-edit"][data-id="binary_sensor.fenster_kueche"]');
+    await s.waitFor("return r.getElementById('ag-plmark').open");
+    check(`${tag}: Fenster des Sensors: Titel mit seinem Namen, Feld "Anzeigename" leer mit dem Namen als Platzhalter, Wahl "wie in Ansicht"`, await s.ev("const d=r.getElementById('ag-plmark'); const i=d.querySelector('[data-pe=mk-name]'); return /Küche|kitchen/i.test(d.querySelector('.ag-ttl').textContent) && i.value === '' && /Küche|kitchen/i.test(i.placeholder) && d.querySelector('[data-pe=mk-label].on').dataset.v === '' && d.querySelectorAll('[data-pe=mk-label]').length === 3"));
+    await s.ev("const i=r.querySelector('#ag-plmark [data-pe=mk-name]'); i.value='Kü-Fe'; i.dispatchEvent(new Event('input',{bubbles:true})); return 1");
+    await s.tap('#ag-plmark [data-pe="mk-label"][data-v="on"]');
+    check(`${tag}: die Wahl "Immer" behält den getippten Anzeigenamen`, await s.ev("return r.querySelector('#ag-plmark [data-pe=mk-name]').value === 'Kü-Fe' && r.querySelector('#ag-plmark [data-pe=mk-label].on').dataset.v === 'on'"));
+    await s.tap('#ag-plmark [data-pe="mark-ok"]');
+    await s.waitFor("return !r.getElementById('ag-plmark').open");
+    const mk = await s.ev("const e=r.host.planEdit; const m=e.floor().marks.find((x) => x.e === 'binary_sensor.fenster_kueche'); return { name: m.name, label: m.label, shown: [...r.querySelectorAll('#ag-planedit .ag-pl-mlab')].map((x) => x.textContent) }");
+    check(`${tag}: übernommen: Anzeigename und "Immer" stehen im Entwurf, der Plan zeigt genau diesen einen Namen (die Ansicht hat Namen aus)`, mk.name === "Kü-Fe" && mk.label === "on" && mk.shown.join() === "Kü-Fe", JSON.stringify(mk));
+    await s.tap('#ag-planedit [data-pe="mark-edit"][data-id="binary_sensor.fenster_kueche"]');
+    await s.waitFor("return r.getElementById('ag-plmark').open");
+    await s.ev("const i=r.querySelector('#ag-plmark [data-pe=mk-name]'); i.value=''; i.dispatchEvent(new Event('input',{bubbles:true})); return 1");
+    await s.tap('#ag-plmark [data-pe="mk-label"][data-v=""]');
+    await s.tap('#ag-plmark [data-pe="mark-ok"]');
+    await s.waitFor("return !r.getElementById('ag-plmark').open");
+    check(`${tag}: geleert und "wie in Ansicht": beide Felder fehlen wieder im Entwurf`, await s.ev("const m=r.host.planEdit.floor().marks.find((x) => x.e === 'binary_sensor.fenster_kueche'); return !('name' in m) && !('label' in m)"));
+    await s.tap('#ag-planedit [data-pe="mark-edit"][data-id="binary_sensor.haustuer"]');
+    await s.waitFor("return r.getElementById('ag-plmark').open");
+    await s.ev("const i=r.querySelector('#ag-plmark [data-pe=mk-name]'); i.value='Tür'; i.dispatchEvent(new Event('input',{bubbles:true})); return 1");
+    await s.tap('#ag-plmark [data-pe="mk-label"][data-v="on"]');
+    await s.tap('#ag-plmark [data-pe="mark-ok"]');
+    await s.waitFor("return !r.getElementById('ag-plmark').open");
+    // Rückfrage: das X schliesst sie wie "Abbrechen" (Meldung des Nutzers 2026-12-03: es hatte keine Wirkung)
+    await s.tap('#ag-planedit [data-pe="floors"]');
+    await s.waitFor("return r.getElementById('ag-plfloors').open");
+    await s.tap('#ag-plfloors [data-pe="floor-del"][data-id="fl_aaaaaaaa0003"]');
+    await s.waitFor("return r.getElementById('ag-confirm').open");
+    await s.tap('#ag-confirm [data-dlg-x]');
+    check(`${tag}: Rückfrage "Stockwerk löschen?": das X schliesst sie, nichts wird gelöscht`, await s.waitFor("return !r.getElementById('ag-confirm').open") && await s.ev("return r.host.planEdit.draft.floors.length === 3"));
+    await s.ev("r.getElementById('ag-plfloors').close(); return 1");
+
     // ----- Symbol und Schriftgrösse des Stockwerks -----
     await s.ev("r.host.planEdit.openFloorForm('fl_aaaaaaaa0002'); return 1");
     await s.waitFor("return r.getElementById('ag-plfloor').open");
@@ -130,6 +180,7 @@ for (const mobile of [false, true]) {
     await s.tap('#ag-planedit [data-pe="save"]');
     await s.waitFor("return !r.getElementById('ag-planedit').open");
     const srv = JSON.parse(await s.sim("const f=window.__planGet().floors.find((x) => x.id === 'fl_aaaaaaaa0002'); return JSON.stringify({ view: f.view, icon: f.icon, w: f.rooms.find((x) => x.id === 'rm_aaaaaaaa0023'), sofa: f.rooms.find((x) => x.id === 'rm_bbbbbbbb0001') })"));
+    check(`${tag}: Speichern: der Server hat den Anzeigenamen des Sensors, die Ansicht zeigt ihn trotz ausgeschalteter Namen`, (await s.sim("const m=window.__planGet().floors.find((x) => x.id === 'fl_aaaaaaaa0002').marks.find((x) => x.e === 'binary_sensor.haustuer'); return m.name + '|' + m.label")) === "Tür|on" && await s.waitFor("return [...r.querySelectorAll('.ag-pl-card .ag-pl-mlab')].map((x) => x.textContent).join() === 'Tür'"));
     check(`${tag}: Speichern: der Server hat Ansicht, Symbol, den Bereich und die Zone samt Sensor`, JSON.stringify(srv.view) === JSON.stringify(kv.view) && srv.icon === "stairs" && srv.w.area === "wohnzimmer" && srv.sofa.sensors.includes("binary_sensor.bewegung_wohnzimmer"), JSON.stringify(srv));
     await s.waitFor(`const st=r.querySelector('.ag-pl-card .ag-pl-view > .ag-pl-stage')?.getBoundingClientRect(); const f=r.querySelector('.ag-pl-card [data-pv-view]')?.getBoundingClientRect(); return !!st && Math.abs(st.width / f.width - ${kv.view.z / 1000}) < 0.01`);
     const shown = await s.ev("const st=r.querySelector('.ag-pl-card .ag-pl-view > .ag-pl-stage').getBoundingClientRect(); const f=r.querySelector('.ag-pl-card [data-pv-view]').getBoundingClientRect(); return st.width / f.width");

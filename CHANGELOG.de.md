@@ -9,10 +9,23 @@ die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
 ## [1.120.0] - 2026-12-03
 
+### Hinzugefügt
+
+- **Plan: Anzeigename und "Name anzeigen" je Sensor** (Wunsch eines Nutzers). Jeder platzierte Sensor hat in der Liste des Editors einen Stift: ein Anzeigename nur für den Plan (zum Beispiel ein kürzerer) und ob sein Name gezeigt wird: wie in "Ansicht", immer oder nie. Das übersteuert die Option "Namen an den Sensoren" für diesen Sensor.
+
 ### Geändert
 
+- **Neue Symbole für Fenster und Rauchmelder**, in der kleinen Grösse auf dem Plan besser zu erkennen (Wunsch eines Nutzers); sie gelten überall, wo der Sensor erscheint.
+- **Plan: das Stockwerk-Fenster ist kompakter**: die Leiste der Schriftgrösse und die Fläche des Planbilds gehen nicht mehr über die ganze Breite. Eine Zeile sagt, wenn alle Bereiche und Zonen der Grösse des Stockwerks folgen; der Schalter zum Übernehmen erscheint, sobald eine Form eine eigene Grösse hat.
+- **Plan: die Liste der Sensoren zeigt kein Greifer-Symbol mehr**; platzierte Sensoren tragen den Haken und den Stift.
+- **Plan: eine Form nimmt die Sensoren auf, über die sie verschoben, vergrössert oder neu gezeichnet wird**, im selben Rückgängig-Schritt, und die Seitenleiste der gewählten Form nennt ihre Sensoren: so siehst du, was du speicherst (Wunsch eines Nutzers). Sensoren, die danach ausserhalb liegen, bleiben zugeordnet.
+- **Plan: "Neu zeichnen" beginnt mit dem Rechteck** statt mit dem Vieleck; das Vieleck bleibt wählbar.
 - **Plan: "Sensoren dieses Bereichs übernehmen" fällt auf**, solange Sensoren des Bereichs noch nicht gewählt sind: der Knopf in der Akzentfarbe, der Hinweis daneben grösser und in der Akzentfarbe.
 - **Plan: das Fenster eines Bereichs oder einer Zone nennt die Form im Titel** ("Bereich bearbeiten: Wohnzimmer"), auch während du zwischen Zone und Bereich umstellst oder einen Namen tippst (Wunsch eines Nutzers).
+
+### Behoben
+
+- **Das X einer Rückfrage hatte keine Wirkung** (Meldung eines Nutzers). Es schliesst die Rückfrage jetzt wie "Abbrechen".
 
 ## [1.119.0] - 2026-12-03
 

@@ -174,15 +174,16 @@ for (const mobile of [false, true]) {
     await s.waitFor("return r.getElementById('ag-plfloor').open");
     // Seit 1.119.0 (Meldung des Nutzers 2026-12-03) erscheint der Schalter auch ohne Verstellen, sobald eine Form eine abweichende eigene Grösse hat
     check(`${tag}: Stockwerk-Fenster: eine Form hat eine eigene Grösse: der Schalter steht schon da, aus`, await s.ev("return r.querySelector('#ag-plfloor [data-pe=fl-size-all]')?.getAttribute('aria-checked') === 'false'"));
+    // Seit 1.120.0 zählt jede eigene Grösse, auch eine gleiche (sie folgte späteren Änderungen sonst nicht)
     await s.tap('#ag-plfloor [data-pe="fl-size"][data-v="s"]');
-    check(`${tag}: Stockwerk auf dieselbe Grösse wie die Form gestellt: nichts weicht ab, kein Schalter`, await s.ev("return !r.querySelector('#ag-plfloor [data-pe=fl-size-all]')"));
+    check(`${tag}: Stockwerk auf dieselbe Grösse wie die Form gestellt: der Schalter bleibt (die Form hat weiter eine eigene Grösse)`, await s.ev("return !!r.querySelector('#ag-plfloor [data-pe=fl-size-all]')"));
     await s.tap('#ag-plfloor [data-pe="fl-size"][data-v="xl"]');
     const all = await s.ev("const b=r.querySelector('#ag-plfloor [data-pe=fl-size-all]'); if (!b) return null; const row=b.closest('.ag-orow'); const x=b.getBoundingClientRect(); const tx=row.querySelector('.ag-otx').getBoundingClientRect(); return { on: b.getAttribute('aria-checked'), left: x.right <= tx.left + 1, text: row.textContent }");
     check(`${tag}: Schriftgrösse verstellt und ein Raum hat eine eigene: der Schalter erscheint, aus, links vom Text, und nennt die Zahl der Räume`, all && all.on === "false" && all.left && /1 /.test(all.text), JSON.stringify(all));
     await s.tap('#ag-plfloor [data-pe="fl-size-all"]');
     check(`${tag}: der Schalter lässt sich einschalten`, await s.ev("return r.querySelector('#ag-plfloor [data-pe=fl-size-all]').getAttribute('aria-checked') === 'true'"));
-    await s.tap('#ag-plfloor [data-pe="fl-size"][data-v="s"]');
-    check(`${tag}: keine Abweichung mehr: der Schalter ist weg und nicht heimlich an`, await s.ev("return !r.querySelector('#ag-plfloor [data-pe=fl-size-all]') && r.host.planEdit.form.sizeAll === false"));
+    await s.tap('#ag-plfloor [data-pe="fl-size-all"]');
+    check(`${tag}: und wieder ausschalten`, await s.ev("return r.querySelector('#ag-plfloor [data-pe=fl-size-all]').getAttribute('aria-checked') === 'false'"));
     await s.tap('#ag-plfloor [data-pe="fl-size"][data-v="xl"]');
     await s.tap('#ag-plfloor [data-pe="floor-ok"]');
     await s.waitFor("return !r.getElementById('ag-plfloor').open");
@@ -262,7 +263,7 @@ for (const mobile of [false, true]) {
       await s.tap('#ag-planedit [data-pe="room-pick"][data-id="rm_aaaaaaaa0024"]');
       check(`${tag}: gewählter Raum: Knöpfe "Raum bearbeiten", "Neu zeichnen" und "Raum löschen"`, await s.ev("const d=r.getElementById('ag-planedit'); return ['room-edit','room-redraw','room-del'].every((k) => d.querySelector(`.ag-pl-box [data-pe=${k}][data-id=rm_aaaaaaaa0024]`))"));
       await s.tap('#ag-planedit .ag-pl-box [data-pe="room-redraw"]');
-      check(`${tag}: "Neu zeichnen": Hinweis mit dem Namen des Raums, das Vieleck ist gewählt, der Raum ist noch da`, await s.ev("const d=r.getElementById('ag-planedit'); return !!d.querySelector('[data-pe-part=redraw]') && d.querySelector('[data-pe-part=redraw]').textContent.includes('Bad') && r.host.planEdit.tool === 'poly' && r.host.planEdit.floor().rooms.length === 4"));
+      check(`${tag}: "Neu zeichnen": Hinweis mit dem Namen der Form, das Rechteck ist gewählt (seit 1.120.0), die Form ist noch da`, await s.ev("const d=r.getElementById('ag-planedit'); return !!d.querySelector('[data-pe-part=redraw]') && d.querySelector('[data-pe-part=redraw]').textContent.includes('Bad') && r.host.planEdit.tool === 'rect' && r.host.planEdit.floor().rooms.length === 4"));
       // 1.118.0 (Wunsch des Nutzers 2026-12-02): die alte Form ist beim Neuzeichnen ausgeblendet, die Sensoren wandern mit
       const shapes = () => s.ev("return r.querySelectorAll('#ag-planedit [data-pe-part=stage] .ag-pl-rlab').length");
       check(`${tag}: beim Neuzeichnen ist die alte Form des Raums ausgeblendet (drei Namen statt vier), im Entwurf bleibt er`, (await shapes()) === 3, String(await shapes()));

@@ -70,7 +70,10 @@ ROOM_LABELS = ("off", "center", "top", "bottom", "left", "right")  # Raumname: a
 # Symbol eines Stockwerks in der Leiste der Stockwerke (seit 1.119.0, Wunsch des Nutzers 2026-12-03): nur diese Schlüssel, nie ein freier Wert
 # (er käme als Symbol ins Panel); dieselbe Liste wie `FLOOR_ICONS` in panel/plan.js
 FLOOR_ICONS = ("home", "stairs", "arrowUp", "arrowDown", "garage", "archive", "door", "window", "moon", "bulb", "water", "person", "peopleGroup", "key")
-ROOM_SIZES = ("s", "m", "l", "xl")  # Schriftgrösse des Raumnamens (seit 1.116.0); "m" ist der Standard
+ROOM_SIZES = ("s", "m", "l", "xl")
+# Name eines Sensors auf dem Plan (seit 1.120.0, Wunsch des Nutzers 2026-12-03): "on" zeigt ihn immer, "off" nie; ohne Angabe gilt die
+# Einstellung "Namen an den Sensoren" der Ansicht. Dazu ein freiwilliger Anzeigename (`name`), nur für den Plan
+MARK_LABELS = ("on", "off")  # Schriftgrösse des Raumnamens (seit 1.116.0); "m" ist der Standard
 EXTENSIONS = {"png": "image/png", "jpg": "image/jpeg", "webp": "image/webp"}
 # JPEG: Kennzeichen des Rahmens mit den Massen (alle Verfahren ausser der Tabelle DHT, dem Zähler und der Erweiterung)
 _JPEG_SOF = frozenset(range(0xC0, 0xD0)) - {0xC4, 0xC8, 0xCC}
@@ -369,7 +372,14 @@ def validate_floors(raw: Any, images: dict[str, dict[str, Any]]) -> list[dict[st
             if not _int(x) or not _int(y) or not 0 <= x <= PLAN_WIDTH or not 0 <= y <= height:
                 raise PlanError("invalid_plan", mpath)
             seen_marks.add(mark["e"])
-            marks.append({"e": mark["e"], "x": x, "y": y})
+            placed: dict[str, Any] = {"e": mark["e"], "x": x, "y": y}
+            if mark.get("name") is not None:
+                placed["name"] = clean_name(mark["name"], f"{mpath}.name")
+            if mark.get("label") is not None:
+                if not isinstance(mark["label"], str) or mark["label"] not in MARK_LABELS:
+                    raise PlanError("invalid_plan", f"{mpath}.label")
+                placed["label"] = mark["label"]
+            marks.append(placed)
         rooms_raw = item.get("rooms", [])
         if not isinstance(rooms_raw, list) or len(rooms_raw) > MAX_PLAN_ROOMS:
             raise PlanError("limit_reached", f"{path}.rooms")

@@ -9,10 +9,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [1.120.0] - 2026-12-03
 
+### Added
+
+- **Plan: a display name and "show the name" per sensor** (wish of a user). Every placed sensor has a pencil in the list of the editor: a display name for the plan only (for example a shorter one) and whether its name is shown: as in "View", always or never. This overrides the option "Names at the sensors" for this sensor.
+
 ### Changed
 
+- **New icons for windows and smoke detectors**, easier to recognise at the small size on the plan (wish of a user); they apply everywhere the sensor appears.
+- **Plan: the floor window is more compact**: the font size bar and the image area no longer span the whole width. A line says when all areas and zones follow the size of the floor; the switch to apply it appears as soon as one has a size of its own.
+- **Plan: the list of sensors no longer shows a grip icon**; placed sensors carry the check mark and the pencil.
+- **Plan: a shape takes up the sensors it is moved, enlarged or redrawn over**, in the same undo step, and the side panel of the selected shape lists its sensors, so that you see what you save (wish of a user). Sensors that end up outside keep their assignment.
+- **Plan: "Redraw" starts with the rectangle** instead of the polygon; the polygon stays selectable.
 - **Plan: "Take the sensors of this area" stands out** when sensors of the area are not selected yet: the button in the accent colour, the note next to it larger and in the accent colour.
 - **Plan: the window of an area or zone names the shape in its title** ("Edit area: Living room"), also while you switch between zone and area or type a name (wish of a user).
+
+### Fixed
+
+- **The X of a confirmation had no effect** (report of a user). It now closes the confirmation like "Cancel".
 
 ## [1.119.0] - 2026-12-03
 

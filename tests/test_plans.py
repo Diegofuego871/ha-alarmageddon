@@ -1186,3 +1186,32 @@ def test_the_floor_icons_are_the_same_in_the_panel_and_on_the_server() -> None:
     assert tuple(re.findall(r'"([A-Za-z]+)"', listed)) == pl.FLOOR_ICONS
     icons = (Path(pl.__file__).parent / "panel" / "common.js").read_text(encoding="utf-8")
     assert all(re.search(rf"^  {name}: \"M", icons, re.M) for name in pl.FLOOR_ICONS), "jedes Symbol gibt es im Panel"
+
+
+# ----- Anzeigename und Name je Sensor auf dem Plan (1.120.0, Wunsch des Nutzers 2026-12-03) -----
+
+
+def test_the_display_name_and_the_label_of_a_sensor_are_kept_and_a_plain_mark_has_neither() -> None:
+    marks = [{"e": SENSOR, "x": 10, "y": 20, "name": "  Fenster   links ", "label": "on"}, {"e": "binary_sensor.haustuer", "x": 30, "y": 40, "label": "off"}, {"e": "binary_sensor.flur", "x": 50, "y": 60}]
+    got = pl.validate_floors([floor(marks=marks)], {})
+    assert got[0]["marks"] == [{"e": SENSOR, "x": 10, "y": 20, "name": "Fenster links", "label": "on"}, {"e": "binary_sensor.haustuer", "x": 30, "y": 40, "label": "off"}, {"e": "binary_sensor.flur", "x": 50, "y": 60}]
+    assert pl.validate_floors(got, {}) == got, "die gespeicherte Form ist stabil"
+
+
+@pytest.mark.parametrize("extra", [{"label": "auto"}, {"label": "ON"}, {"label": True}, {"label": ["on"]}, {"name": ""}, {"name": "   "}, {"name": "x" * 41}, {"name": 5}], ids=str)
+def test_an_unknown_label_or_an_unusable_display_name_of_a_sensor_is_refused(extra) -> None:
+    """Die Wahl nur aus der Liste, der Anzeigename wie jeder Name des Plans (nicht leer, höchstens 40 Zeichen)."""
+    with pytest.raises(pl.PlanError):
+        pl.validate_floors([floor(marks=[{"e": SENSOR, "x": 10, "y": 20, **extra}])], {})
+
+
+async def test_the_display_name_of_a_sensor_is_saved_and_part_of_the_backup(hass: HomeAssistant, hass_ws_client) -> None:
+    await setup_alarm(hass)
+    ws = await hass_ws_client(hass)
+    registry = hass.data[DATA_PLANS]
+    mark = {"e": SENSOR, "x": 10, "y": 20, "name": "Küche", "label": "on"}
+    assert (await _save(ws, [floor(marks=[mark])], registry.rev))["success"] and registry.floors[0]["marks"] == [mark]
+    data = json.loads(json.dumps(await backup.async_export(hass, "1.120.0")))
+    assert (await _save(ws, [floor()], registry.rev))["success"]
+    await backup.async_restore(hass, backup.validate(json.loads(json.dumps(data)), hass))
+    assert registry.floors[0]["marks"] == [mark]

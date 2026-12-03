@@ -600,7 +600,9 @@ export class PlanUi {
       const text = [name, state, label].filter(Boolean).join(", ");
       const cls = `ag-pl-mk ${kind} ${dim} ${o.markCls?.(mk.e) || ""}`;
       const attr = o.edit ? `data-pe-mark="${esc(mk.e)}"` : r ? `data-pv="mark" data-entity="${esc(mk.e)}" aria-haspopup="dialog" aria-expanded="${this.tip === mk.e}"` : "disabled";
-      const labelHtml = opts.names ? `<span class="ag-pl-mlab" style="${pct(mk.x, mk.y)}">${esc(name)}</span>` : "";
+      // Name am Sensor (seit 1.120.0): der Anzeigename des Plans, sonst der Name des Sensors; "on"/"off" am Sensor übersteuert die Einstellung der Ansicht
+      const showName = mk.label === "on" || (mk.label !== "off" && opts.names);
+      const labelHtml = showName ? `<span class="ag-pl-mlab" style="${pct(mk.x, mk.y)}">${esc(mk.name || name)}</span>` : "";
       return `<button type="button" class="${cls}" style="${pct(mk.x, mk.y)}" ${attr} aria-label="${esc(text)}" title="${esc(text)}">${icon}${bat}</button>${labelHtml}`;
     }).join("");
     const load = floor.image && img === "loading" ? `<span class="ag-pl-load" aria-hidden="true">${ic("refresh", 22)}</span>` : "";
