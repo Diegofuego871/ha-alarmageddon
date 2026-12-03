@@ -829,3 +829,106 @@ def test_the_stored_form_of_a_floor_does_not_depend_on_the_order_of_the_keys() -
     mixed = {"rooms": [], "marks": [], "h": 700, "image": None, "short": "EG", "name": "Erdgeschoss", "id": "fl_000000000001"}
     assert list(pl.validate_floors([mixed], {})[0]) == ["id", "name", "short", "image", "h", "marks", "rooms"]
     assert pl.validate_floors([copy.deepcopy(mixed)], {}) == pl.validate_floors([mixed], {})
+
+
+# ----- Umrechnung der Pläne bis 1.117.0 (1.117.1) -----
+# Bis 1.116.0 galt `tf` nur für das Bild, seit 1.117.0 für den ganzen Inhalt. 1.117.0 rechnete vorhandene Pläne nicht um: mit einem ausgerichteten
+# Bild standen Räume und Sensoren nach dem Update verschoben da (Meldung des Nutzers 2026-12-02).
+
+
+def _shown(tf: dict, height: int, x: float, y: float) -> tuple[float, float]:
+    """Wo ein Punkt der Daten auf der Fläche steht (wie `PlanUi.tfMap(...).fwd` im Panel)."""
+    import math
+
+    k, a = tf["s"] / 1000, math.radians(tf["r"] / 10)
+    dx, dy = (x - 500) * k, (y - height / 2) * k
+    return 500 + dx * math.cos(a) - dy * math.sin(a) + tf["x"], height / 2 + dx * math.sin(a) + dy * math.cos(a) + tf["y"]
+
+
+OLD_TF = {"x": 60, "y": -25, "s": 800, "r": 150}
+OLD_PTS = [[380, 190], [600, 190], [600, 320], [380, 320]]
+OLD_MARK = {"e": SENSOR, "x": 420, "y": 260}
+
+
+def _old_floor(image: str = "plan_000000000001", **kw) -> dict:
+    return floor(image=image, tf=OLD_TF, marks=[dict(OLD_MARK)], rooms=[room(pts=[list(p) for p in OLD_PTS])], **kw)
+
+
+def test_converting_an_old_plan_keeps_every_room_and_sensor_where_it_was_shown() -> None:
+    old = pl.validate_floors([_old_floor()], IMG)
+    new = pl.content_onto_image(old, IMG)
+    height = new[0]["h"]
+    assert new[0]["tf"] == OLD_TF and new[0]["rooms"][0]["pts"] != OLD_PTS
+    for (ox, oy), (nx, ny) in zip(OLD_PTS, new[0]["rooms"][0]["pts"]):
+        sx, sy = _shown(OLD_TF, height, nx, ny)
+        assert abs(sx - ox) <= 1 and abs(sy - oy) <= 1, "der Raum steht auf der Fläche, wo er vor dem Update stand (ganze Zahlen: höchstens 1 Einheit)"
+    sx, sy = _shown(OLD_TF, height, new[0]["marks"][0]["x"], new[0]["marks"][0]["y"])
+    assert abs(sx - OLD_MARK["x"]) <= 1 and abs(sy - OLD_MARK["y"]) <= 1
+    assert pl.validate_floors(new, IMG) == new, "das Ergebnis ist ein gültiger Plan"
+
+
+def test_converting_leaves_floors_without_an_image_position_untouched() -> None:
+    plain = pl.validate_floors([floor(marks=[dict(OLD_MARK)], rooms=[room()]), floor("fl_000000000002", name="OG", short="OG", image="plan_000000000001")], IMG)
+    assert pl.content_onto_image(plain, IMG) == plain
+
+
+def test_a_floor_that_cannot_be_converted_stays_as_it_is_and_the_others_are_converted(caplog: pytest.LogCaptureFixture) -> None:
+    """Ein Raum am Rand fiele bei der Umrechnung zu einer Linie zusammen: dieses Stockwerk bleibt, nie geht ein Plan verloren."""
+    tf = {"x": 0, "y": 0, "s": 5000, "r": 0}  # Bild fünffach vergrössert: alles ausserhalb der Mitte läge weit ausserhalb des Bildes
+    far = floor(image="plan_000000000001", tf={"x": 2000, "y": 0, "s": 1000, "r": 0}, rooms=[room(pts=[[10, 10], [200, 10], [200, 200], [10, 200]])])
+    fine = floor("fl_000000000002", name="OG", short="OG", image="plan_000000000001", tf=tf, rooms=[room("rm_000000000002", pts=[[400, 200], [600, 200], [600, 300], [400, 300]])])
+    old = pl.validate_floors([far, fine], IMG)
+    new = pl.content_onto_image(old, IMG)
+    assert new[0] == old[0] and "could not be converted" in caplog.text
+    assert new[1]["rooms"][0]["pts"] == [[480, 240], [520, 240], [520, 260], [480, 260]]
+
+
+async def test_loading_an_old_store_converts_once_writes_the_mark_and_counts_the_revision(hass: HomeAssistant, hass_client, hass_ws_client, hass_storage) -> None:
+    await setup_alarm(hass)
+    client, ws = await hass_client(), await hass_ws_client(hass)
+    registry = hass.data[DATA_PLANS]
+    image = (await (await upload(client, png(2000, 1000))).json())["image"]
+    assert (await _save(ws, [floor(image=image["id"])], 0))["success"]
+    await hass.async_block_till_done()
+    stored = hass_storage[PLANS_STORE_KEY]["data"]
+    assert stored["layout"] == pl.PLAN_LAYOUT, "jede neue Ablage trägt den Vermerk"
+    # Ablage wie bis 1.117.0: ohne Vermerk, Koordinaten der Fläche
+    old = pl.validate_floors([_old_floor(image["id"])], registry.images)
+    hass_storage[PLANS_STORE_KEY]["data"] = {"rev": 7, "floors": old, "images": stored["images"]}
+    await registry.async_load()
+    converted = registry.floors
+    assert converted == pl.content_onto_image(old, registry.images) and converted != old
+    assert registry.rev == 8, "ein offener Entwurf mit den alten Koordinaten läuft in den Konflikt"
+    await hass.async_block_till_done()
+    assert hass_storage[PLANS_STORE_KEY]["data"]["layout"] == pl.PLAN_LAYOUT and hass_storage[PLANS_STORE_KEY]["data"]["floors"] == converted
+    await registry.async_load()
+    assert registry.floors == converted and registry.rev == 8, "nie ein zweites Mal"
+
+
+async def test_loading_an_old_store_without_an_image_position_changes_nothing_but_the_mark(hass: HomeAssistant, hass_ws_client, hass_storage) -> None:
+    await setup_alarm(hass)
+    registry = hass.data[DATA_PLANS]
+    plain = pl.validate_floors([floor(marks=[dict(OLD_MARK)], rooms=[room()])], {})
+    hass_storage[PLANS_STORE_KEY] = {"version": 1, "key": PLANS_STORE_KEY, "data": {"rev": 3, "floors": plain, "images": {}}}
+    await registry.async_load()
+    await hass.async_block_till_done()
+    assert registry.floors == plain and registry.rev == 3 and hass_storage[PLANS_STORE_KEY]["data"]["layout"] == pl.PLAN_LAYOUT
+
+
+async def test_a_backup_from_before_the_change_is_converted_and_a_new_one_is_not(hass: HomeAssistant, hass_client, hass_ws_client) -> None:
+    await setup_alarm(hass)
+    client, ws, image = await _with_plan(hass, hass_client, hass_ws_client)
+    registry = hass.data[DATA_PLANS]
+    current = pl.validate_floors([_old_floor(image["id"])], registry.images)
+    assert (await _save(ws, current, registry.rev))["success"]
+    data = json.loads(json.dumps(await backup.async_export(hass, "1.117.1")))
+    assert data["settings"]["plans"]["layout"] == pl.PLAN_LAYOUT
+    # Neues Backup: die Koordinaten liegen schon auf dem Bild, nichts wird umgerechnet
+    assert (await _save(ws, [floor("fl_000000000009", name="Anderes")], registry.rev))["success"]
+    await backup.async_restore(hass, backup.validate(json.loads(json.dumps(data)), hass))
+    assert registry.floors == current
+    # Dasselbe Backup ohne Vermerk (bis 1.117.0): Koordinaten der Fläche, einmal umgerechnet, auch beim zweiten Prüfen nicht doppelt
+    del data["settings"]["plans"]["layout"]
+    checked = backup.validate(json.loads(json.dumps(data)), hass)
+    await backup.async_restore(hass, checked)
+    assert registry.floors == pl.content_onto_image(current, registry.images) and registry.floors != current

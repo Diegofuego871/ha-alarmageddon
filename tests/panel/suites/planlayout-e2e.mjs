@@ -152,12 +152,12 @@ for (const lang of ["de", "en"]) {
     const names = () => s.ev("return [...r.querySelectorAll('#ag-plroom [data-pe-part=roomrows] .ag-pl-row b')].map((b)=>b.textContent)");
     const all = await names();
     check(`${tag}: Raum-Fenster: Sensoren dieses Stockwerks und alle nicht platzierten, keine von einem anderen Stockwerk`, all.length === 9 && all.some((n) => /Garage/i.test(n) && /Bewegung|Motion/i.test(n)) && !all.some((n) => /Garagentor|Garage door/i.test(n)) && !all.some((n) => /Wasser|Water/i.test(n)), JSON.stringify(all));
-    check(`${tag}: Raum-Fenster: Suchfeld und Pillen (Alle, Gewählt, Hier platziert, Nicht platziert, Arten)`, await s.ev("const d=r.getElementById('ag-plroom'); const f=[...d.querySelectorAll('[data-pe=rm-filter]')].map((b)=>b.dataset.v); return !!d.querySelector('[data-pe=rm-search]') && ['all','chosen','here','open'].every((k)=>f.includes(k)) && d.querySelectorAll('[data-pe=rm-kind]').length >= 2"));
+    check(`${tag}: Raum-Fenster: Suchfeld und Pillen (Alle, Im Raum, Hier platziert, Nicht platziert, Arten)`, await s.ev("const d=r.getElementById('ag-plroom'); const f=[...d.querySelectorAll('[data-pe=rm-filter]')].map((b)=>b.dataset.v); return !!d.querySelector('[data-pe=rm-search]') && ['all','chosen','here','open'].every((k)=>f.includes(k)) && d.querySelectorAll('[data-pe=rm-kind]').length >= 2"));
     await s.tap('#ag-plroom [data-pe="rm-filter"][data-v="open"]');
     const openOnly = await names();
     check(`${tag}: Pille "Nicht platziert": nur der Sensor, der nirgends steht`, openOnly.length === 1 && /Garage/i.test(openOnly[0]), JSON.stringify(openOnly));
     await s.tap('#ag-plroom [data-pe="rm-filter"][data-v="chosen"]');
-    check(`${tag}: Pille "Gewählt": nur die Sensoren des Raums (drei)`, (await names()).length === 3);
+    check(`${tag}: Pille "Im Raum": nur die Sensoren des Raums (drei)`, (await names()).length === 3);
     await s.tap('#ag-plroom [data-pe="rm-filter"][data-v="all"]');
     await s.ev("const i=r.querySelector('#ag-plroom [data-pe=rm-search]'); i.value='fenster'; i.dispatchEvent(new Event('input',{bubbles:true})); return 1");
     await s.page.waitForTimeout(150);
@@ -166,7 +166,7 @@ for (const lang of ["de", "en"]) {
     // Auswahl bleibt über Filter hinweg erhalten
     await s.tap('#ag-plroom [data-pe="rm-sensor"][data-id="binary_sensor.bewegung_garage"]');
     await s.tap('#ag-plroom [data-pe="rm-filter"][data-v="chosen"]');
-    check(`${tag}: Raum-Fenster: ein dazugewählter, nicht platzierter Sensor steht unter "Gewählt" (vier)`, (await names()).length === 4);
+    check(`${tag}: Raum-Fenster: ein dazugewählter, nicht platzierter Sensor steht unter "Im Raum" (vier)`, (await names()).length === 4);
     await s.tap('#ag-plroom [data-pe="rm-filter"][data-v="all"]');
 
     // Raumname: Schalter und Lage

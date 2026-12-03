@@ -351,6 +351,21 @@ export class PlanEditUi {
     return true;
   }
 
+  // Ein Sensor, der in einem Raum steht, gehört zu diesem Raum (seit 1.118.0, Wunsch des Nutzers 2026-12-02): beim Platzieren und
+  // Verschieben, gleich ob Sensor oder Raum zuerst da war. Liegen Räume übereinander, gilt der kleinste; aus anderen Räumen fällt
+  // er dann weg. Steht er in keinem Raum, bleibt seine Zuordnung, wie sie ist (von Hand im Raum-Fenster gewählt).
+  _adopt(f, e) {
+    const m = f?.marks.find((x) => x.e === e);
+    if (!m) return;
+    const room = f.rooms.filter((r) => inPoly([m.x, m.y], r.pts)).sort((a, b) => areaOf(a.pts) - areaOf(b.pts))[0];
+    if (!room) return;
+    if (!room.sensors.includes(e)) {
+      if (room.sensors.length >= (this.limits.room_sensors || 100)) return;
+      room.sensors.push(e);
+    }
+    for (const fl of this.draft.floors) for (const r of fl.rooms) if (r !== room) r.sensors = r.sensors.filter((x) => x !== e);
+  }
+
   _removeMark(e) {
     this._edit(() => {
       for (const fl of this.draft.floors) fl.marks = fl.marks.filter((m) => m.e !== e);
@@ -786,6 +801,7 @@ export class PlanEditUi {
       this.sel = null;
     }
     if (g.kind === "corner" && f) this._normalise(f);
+    if (g.kind === "mark" && f && this.sel?.kind === "mark") this._adopt(f, this.sel.e);
     this._pushUndo(g.before);
     this.render();
   }
@@ -837,6 +853,7 @@ export class PlanEditUi {
       if (!m) return;
       m.x = clamp(m.x + dx * s, 0, W);
       m.y = clamp(m.y + dy * s, 0, f.h);
+      this._adopt(f, m.e);
     } else {
       const room = f.rooms.find((r) => r.id === this.sel.id);
       if (!room) return;
@@ -971,7 +988,24 @@ export class PlanEditUi {
     const again = this.redraw && f.rooms.find((r) => r.id === this.redraw);
     if (again) {
       const shape = this._drawPoints().map(([x, y]) => [x, y]);
-      this._edit(() => { again.pts = shape; });
+      // Die Sensoren des Raums wandern mit (seit 1.118.0, Wunsch des Nutzers 2026-12-02): ihre Lage im Rechteck um die alte Form
+      // gilt im Rechteck um die neue (verschoben und in der Grösse angepasst), im selben Rückgängig-Schritt
+      const box = (pts) => {
+        const xs = pts.map((q) => q[0]);
+        const ys = pts.map((q) => q[1]);
+        return { x: Math.min(...xs), y: Math.min(...ys), w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys) };
+      };
+      const a = box(again.pts);
+      const b = box(shape);
+      const own = new Set(again.sensors);
+      this._edit(() => {
+        for (const m of f.marks) {
+          if (!own.has(m.e)) continue;
+          m.x = clamp(Math.round(a.w > 0 ? b.x + ((m.x - a.x) / a.w) * b.w : m.x + b.x - a.x), 0, W);
+          m.y = clamp(Math.round(a.h > 0 ? b.y + ((m.y - a.y) / a.h) * b.h : m.y + b.y - a.y), 0, f.h);
+        }
+        again.pts = shape;
+      });
       this.drawing = null;
       this.redraw = null;
       this.tool = "select";
@@ -1089,16 +1123,32 @@ export class PlanEditUi {
 
   openFloorForm(id) {
     const f = id ? this.draft.floors.find((x) => x.id === id) : null;
-    this.form = { id, name: f?.name || "", short: f?.short || "", shortTouched: Boolean(f), image: f?.image || null, size: LABEL_SIZES.includes(f?.size) ? f.size : "m", busy: false, error: "", problem: "", snap: "" };
+    this.form = { id, name: f?.name || "", short: f?.short || "", shortTouched: Boolean(f), image: f?.image || null, size: LABEL_SIZES.includes(f?.size) ? f.size : "m", size0: LABEL_SIZES.includes(f?.size) ? f.size : "m", sizeAll: false, busy: false, error: "", problem: "", snap: "" };
     this.form.snap = this._formSnap();
     this.renderForm();
     this.host._root.getElementById("ag-plfloor").showModal();
     this._focus("#ag-plfloor [data-pe=fl-name]", true);
   }
 
+  // Räume des Stockwerks im Formular mit eigener Schriftgrösse, die von der gewählten des Stockwerks abweicht. Der Schalter "Für alle Räume
+  // übernehmen" erscheint nur, wenn die Grösse verstellt wurde und es solche Räume gibt (Wunsch des Nutzers 2026-12-02)
+  _ownSizes(form) {
+    if (!form?.id || form.size === form.size0) return 0;
+    const fl = this.draft.floors.find((x) => x.id === form.id);
+    return fl ? fl.rooms.filter((room) => room.size && room.size !== form.size).length : 0;
+  }
+
+  _sizeAllHtml(f) {
+    const n = this._ownSizes(f);
+    if (!n) return "";
+    const t = (k, v) => esc(this._t(k, v));
+    return `<label class="ag-orow ag-pl-sizeall"><div class="ag-otx"><b>${t("plFloorSizeAll")}</b><small>${n === 1 ? t("plFloorSizeAllHint1") : t("plFloorSizeAllHint", { count: n })}</small></div>
+      <button type="button" class="ag-toggle ${f.sizeAll ? "on" : ""}" data-pe="fl-size-all" role="switch" aria-checked="${Boolean(f.sizeAll)}" aria-label="${t("plFloorSizeAll")}"></button></label>`;
+  }
+
   _formSnap() {
     const f = this.form;
-    return f ? JSON.stringify([f.name.trim(), f.short.trim(), f.image, f.size]) : "";
+    return f ? JSON.stringify([f.name.trim(), f.short.trim(), f.image, f.size, Boolean(f.sizeAll)]) : "";
   }
 
   floorDirty() {
@@ -1138,6 +1188,8 @@ export class PlanEditUi {
       fl.short = short;
       if (form.size === "m") delete fl.size;
       else fl.size = form.size;
+      // "Für alle Räume übernehmen" (1.118.0): die Räume verlieren ihre eigene Grösse und folgen wieder dem Stockwerk
+      if (form.sizeAll && this._ownSizes(form) > 0) for (const room of fl.rooms) delete room.size;
       const oldH = fl.h;
       fl.image = form.image;
       if (info) fl.h = clamp(Math.round((W * info.h) / info.w), 100, 4000);
@@ -1444,7 +1496,10 @@ export class PlanEditUi {
         }
       }
     }
-    return this.plan.stageHtml(f, {
+    // Beim Neuzeichnen ist die alte Form schon weg (seit 1.118.0, Wunsch des Nutzers 2026-12-02): nur in der Anzeige, der Entwurf
+    // behält den Raum bis "Fertig"; "Abbrechen" zeigt ihn wieder
+    const shown = this.redraw ? { ...f, rooms: f.rooms.filter((r) => r.id !== this.redraw) } : f;
+    return this.plan.stageHtml(shown, {
       edit: true, tool: this.tool, drawing: Boolean(d), grid: this.grid, svgExtra: svg, extra,
       markCls: (e) => `${d ? "dim" : ""} ${this.sel?.kind === "mark" && this.sel.e === e ? "sel" : ""}`,
       roomCls: (id) => (this.sel?.kind === "room" && this.sel.id === id ? "sel" : ""),
@@ -1674,7 +1729,7 @@ export class PlanEditUi {
       ${chapter(this._t("plName"), `<label class="ag-pl-field"><input class="ag-input" data-pe="fl-name" maxlength="${this.limits.name || 40}" value="${esc(f.name)}" autocomplete="off" aria-label="${t("plName")}"><button type="button" class="ag-clear" data-pe="field-clear" data-for="fl-name" aria-label="${t("plClearField")}" title="${t("plClearField")}" ${f.name ? "" : "hidden"}>${ic("close", 16)}</button></label>${sug}${problem}`)}
       ${chapter(this._t("plShort"), `<label class="ag-pl-field"><input class="ag-input" data-pe="fl-short" maxlength="${this.limits.short || 4}" value="${esc(f.short)}" autocomplete="off" aria-label="${t("plShort")}"><button type="button" class="ag-clear" data-pe="field-clear" data-for="fl-short" aria-label="${t("plClearField")}" title="${t("plClearField")}" ${f.short ? "" : "hidden"}>${ic("close", 16)}</button></label>`, this._t("plShortHint"))}
       ${chapter(this._t("plImage"), drop, this._t("plImageHint"))}
-      ${chapter(this._t("plFloorSize"), `<div class="ag-seg small ag-pl-flsize" role="tablist" data-seg="plfloorsize" aria-label="${t("plFloorSize")}">${LABEL_SIZES.map((k) => `<button type="button" role="tab" data-pe="fl-size" data-v="${k}" class="${f.size === k ? "on" : ""}" aria-selected="${f.size === k}"><span>${t(`plLabelSize_${k}`)}</span></button>`).join("")}</div>`, this._t("plFloorSizeHint"))}
+      ${chapter(this._t("plFloorSize"), `<div class="ag-seg small ag-pl-flsize" role="tablist" data-seg="plfloorsize" aria-label="${t("plFloorSize")}">${LABEL_SIZES.map((k) => `<button type="button" role="tab" data-pe="fl-size" data-v="${k}" class="${f.size === k ? "on" : ""}" aria-selected="${f.size === k}"><span>${t(`plLabelSize_${k}`)}</span></button>`).join("")}</div>${this._sizeAllHtml(f)}`, this._t("plFloorSizeHint"))}
       <div class="ag-dlg-btns"><button class="ag-btn" data-pe="floor-cancel">${t("cancel")}</button><button class="ag-btn primary" data-pe="floor-ok" ${f.busy ? "disabled" : ""}>${ic(adding ? "plus" : "check", 18)}${t(adding ? "plAddBtn" : "apply")}</button></div></div>`;
   }
 
@@ -1801,12 +1856,22 @@ export class PlanEditUi {
         }
         return true;
       }
+      case "fl-size-all":
+        if (this.form) {
+          const dlg = this.host._root.getElementById("ag-plfloor");
+          this.form.name = dlg.querySelector("[data-pe=fl-name]")?.value ?? this.form.name;
+          this.form.short = dlg.querySelector("[data-pe=fl-short]")?.value ?? this.form.short;
+          this.form.sizeAll = !this.form.sizeAll;
+          this.renderForm();
+        }
+        return true;
       case "fl-size":
         if (this.form && LABEL_SIZES.includes(el.dataset.v)) {
           const dlg = this.host._root.getElementById("ag-plfloor");
           this.form.name = dlg.querySelector("[data-pe=fl-name]")?.value ?? this.form.name;
           this.form.short = dlg.querySelector("[data-pe=fl-short]")?.value ?? this.form.short;
           this.form.size = el.dataset.v;
+          if (!this._ownSizes(this.form)) this.form.sizeAll = false; // der Schalter ist weg: nie ein unsichtbarer Schalter, der noch an ist
           this.renderForm();
         }
         return true;

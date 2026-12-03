@@ -18,6 +18,7 @@ import asyncio
 import base64
 import binascii
 import logging
+import math
 from pathlib import Path
 import re
 import time
@@ -346,6 +347,50 @@ def validate_floors(raw: Any, images: dict[str, dict[str, Any]]) -> list[dict[st
     return floors
 
 
+# Stand der Koordinaten (seit 1.117.1). Bis 1.116.0 galt `tf` nur für das Bild: Räume und Sensoren standen in Koordinaten der Fläche. Seit 1.117.0
+# gilt `tf` für den ganzen Inhalt, die Koordinaten liegen auf dem Bild. 1.117.0 rechnete vorhandene Pläne nicht um: bei einem ausgerichteten Bild
+# standen alle Räume und Sensoren verschoben da (Meldung des Nutzers 2026-12-02). Ablage und Backup tragen darum diesen Vermerk; fehlt er, werden
+# die Koordinaten einmal umgerechnet, damit der Plan aussieht wie vor dem Update.
+PLAN_LAYOUT = 2
+
+
+def _to_image(tf: dict[str, int], height: int, x: int, y: int) -> tuple[int, int]:
+    """Punkt der Fläche -> Punkt auf dem Bild (Umkehrung von `tf`, wie `PlanUi.tfMap(...).inv` im Panel), auf den Plan begrenzt."""
+    k = tf["s"] / 1000
+    angle = math.radians(tf["r"] / 10)
+    cx, cy = PLAN_WIDTH / 2, height / 2
+    dx, dy = x - cx - tf["x"], y - cy - tf["y"]
+    cos, sin = math.cos(angle), math.sin(angle)
+    px, py = cx + (dx * cos + dy * sin) / k, cy + (-dx * sin + dy * cos) / k
+    return min(PLAN_WIDTH, max(0, round(px))), min(height, max(0, round(py)))
+
+
+def content_onto_image(floors: list[dict[str, Any]], images: dict[str, dict[str, Any]]) -> list[dict[str, Any]]:
+    """
+    Geprüfte Stockwerke im Stand bis 1.116.0 in den Stand seit 1.117.0 bringen: Räume und Sensoren eines Stockwerks mit ausgerichtetem Bild bekommen
+    die Umkehrung von `tf`, danach stehen sie auf der Fläche, wo sie vorher standen. Stockwerke ohne `tf` bleiben, wie sie sind. Ergibt die Umrechnung
+    etwas Ungültiges (ein Raum fällt am Rand zu einer Linie zusammen), bleibt dieses Stockwerk unverändert: nie geht ein Plan dabei verloren.
+    """
+    out: list[dict[str, Any]] = []
+    for floor in floors:
+        tf = floor.get("tf")
+        if not tf:
+            out.append(floor)
+            continue
+        height = floor["h"]
+        moved = {
+            **floor,
+            "marks": [{**mark, **dict(zip(("x", "y"), _to_image(tf, height, mark["x"], mark["y"])))} for mark in floor["marks"]],
+            "rooms": [{**room, "pts": [list(_to_image(tf, height, x, y)) for x, y in room["pts"]]} for room in floor["rooms"]],
+        }
+        try:
+            out.append(validate_floors([moved], images)[0])
+        except PlanError as err:
+            _LOGGER.warning("A floor of the floor plan could not be converted to the new image position (%s at %s) and stays as it is", err.code, err.path or "-")
+            out.append(floor)
+    return out
+
+
 def counts(floors: list[dict[str, Any]]) -> dict[str, int]:
     """Nur Zahlen (Diagnose, Vorschau beim Wiederherstellen), nie Namen."""
     return {"floors": len(floors), "marks": sum(len(f["marks"]) for f in floors), "rooms": sum(len(f["rooms"]) for f in floors)}
@@ -385,8 +430,11 @@ def valid_backup_plans(raw: Any) -> dict[str, Any] | None:
     if not isinstance(raw, dict):
         raise PlanError("invalid_plan", "plans")
     decoded = _decode_images(raw.get("images", []))
-    floors = validate_floors(raw.get("floors", []), {key: {"w": width, "h": height} for key, (_raw, _ext, width, height) in decoded.items()})
-    return {"floors": floors, "images": [{"id": item["id"], "data": item["data"]} for item in raw.get("images", [])]}
+    sizes = {key: {"w": width, "h": height} for key, (_raw, _ext, width, height) in decoded.items()}
+    floors = validate_floors(raw.get("floors", []), sizes)
+    if raw.get("layout") != PLAN_LAYOUT:  # Backup bis 1.117.0: Koordinaten einmal umrechnen (siehe PLAN_LAYOUT)
+        floors = content_onto_image(floors, sizes)
+    return {"layout": PLAN_LAYOUT, "floors": floors, "images": [{"id": item["id"], "data": item["data"]} for item in raw.get("images", [])]}
 
 
 # ----- Die Ablage -----
@@ -433,6 +481,14 @@ class Plans:
             # Eine beschädigte Ablage lässt den Plan leer: der Alarm läuft immer weiter
             _LOGGER.warning("The stored floor plan is invalid (%s at %s) and is ignored", err.code, err.path or "-")
             self.floors = []
+        # Ablage bis 1.117.0 (ohne Vermerk): Räume und Sensoren einmal auf das Bild umrechnen (siehe PLAN_LAYOUT) und sofort schreiben. Die Revision
+        # zählt weiter: ein Entwurf, der auf einem anderen Gerät noch offen ist, läuft in den Konflikt, statt die alten Koordinaten zurückzuschreiben
+        if data and data.get("layout") != PLAN_LAYOUT:
+            converted = content_onto_image(self.floors, self.images)
+            if converted != self.floors:
+                self.floors = converted
+                self.rev += 1
+            await self._save()
         if stray:
             await self.hass.async_add_executor_job(self._delete_files, stray)
         await self._gc_unused(set())
@@ -460,7 +516,7 @@ class Plans:
         return self.dir / f"{image_id}.{ext}"
 
     async def _save(self) -> None:
-        await self._store.async_save({"rev": self.rev, "floors": self.floors, "images": self.images})
+        await self._store.async_save({"rev": self.rev, "layout": PLAN_LAYOUT, "floors": self.floors, "images": self.images})
 
     # ----- Abfragen -----
 
@@ -576,7 +632,7 @@ class Plans:
                     out.append({"id": key, "mime": EXTENSIONS[item["ext"]], "data": base64.b64encode(self._file(key, item["ext"]).read_bytes()).decode()})
             return out
 
-        return {"floors": self.floors, "images": await self.hass.async_add_executor_job(read)}
+        return {"layout": PLAN_LAYOUT, "floors": self.floors, "images": await self.hass.async_add_executor_job(read)}
 
     async def async_import(self, plan: dict[str, Any]) -> None:
         """
@@ -584,7 +640,10 @@ class Plans:
         wird etwas geschrieben: ein beschädigtes Backup ändert nichts. Wirft PlanError.
         """
         decoded = _decode_images(plan.get("images", []))
-        floors = validate_floors(plan.get("floors", []), {key: {"w": width, "h": height} for key, (_raw, _ext, width, height) in decoded.items()})
+        sizes = {key: {"w": width, "h": height} for key, (_raw, _ext, width, height) in decoded.items()}
+        floors = validate_floors(plan.get("floors", []), sizes)
+        if plan.get("layout") != PLAN_LAYOUT:
+            floors = content_onto_image(floors, sizes)
         async with self._lock:
             before = self.referenced()
             await self.hass.async_add_executor_job(lambda: [self._write(key, ext, raw) for key, (raw, ext, _w, _h) in decoded.items()])

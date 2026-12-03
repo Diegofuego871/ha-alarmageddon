@@ -7,6 +7,31 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.118.0] - 2026-12-02
+
+Includes the changes from 1.117.1.
+
+### Added
+
+- **Plan: a sensor placed inside a room belongs to that room** (wish of a user). Placing or moving a sensor into a room in the plan editor assigns it to that room, no matter whether the room or the sensor was there first; it leaves any other room. Where rooms overlap, the smallest one counts. A sensor outside every room keeps its assignment. One undo step restores position and assignment.
+- **Plan: apply the font size of a floor to all its rooms** (wish of a user). When you change the font size in the floor window and rooms of the floor have a size of their own, a switch "Apply to all rooms of this floor" appears. Switched on, "Apply" removes the own sizes; saved is only with "Save" of the editor.
+
+### Changed
+
+- **Plan: "Redraw" hides the old shape while you draw** (wish of a user). "Cancel" brings it back, "Done" replaces it. The sensors of the room now move with it: their position inside the frame of the old shape applies inside the frame of the new one, in the same undo step.
+- **Plan: the hint of the unlocked view sits behind a round info button** next to "Keep this view" instead of taking a whole block (wish of a user).
+- **Plan: the pill in the room window is called "In the room"** instead of "Chosen" (wish of a user).
+
+## [1.117.1] - 2026-12-02
+
+Not released; included in 1.118.0.
+
+### Fixed
+
+- **Rooms and sensors stood shifted after the update to 1.117.0** (report of a user). Since 1.117.0 the position of the plan image applies to the whole content of a floor. Plans from 1.115.0 and 1.116.0 with an aligned image were not converted, so their rooms and sensors moved away from the image. They are now converted once when Home Assistant starts and stand where they stood before the update; the same happens with backups from those versions when they are restored. Floors without an aligned image were never affected. A point that would end up outside the image is placed on its edge. If you already corrected rooms by hand in 1.117.0, check that floor once after the update.
+- **"Keep this view" in the plan editor seemed to do nothing.** The view was saved, but the confirmation appeared behind the window. Messages now appear inside an open window, above its footer; this also applies to the other messages of the plan editor ("room redrawn", limit reached).
+- **"Keep this view" in the plan editor: no frame within a frame.** On the phone the zoom buttons no longer have their own border around the button; on the computer the button is tinted without a border.
+
 ## [1.117.0] - 2026-12-02
 
 ### Added
@@ -2898,6 +2923,7 @@ First pre-release: the alarm core with Apple HomeKit support. The graphical setu
 - **Restart:** state, delays and alarm continue after a restart or when the options change. An entry delay that ran out during the restart becomes an alarm. A sensor that comes back from "unavailable" as open does not trigger.
 - **Languages:** English and German.
 
+[1.118.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.118.0
 [1.117.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.117.0
 [1.116.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.116.0
 [1.115.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.115.0

@@ -939,6 +939,7 @@ class AlarmageddonPanel extends HTMLElement {
   // Meldung unten; mit `action` ({ label, run }) steht ein Knopf daneben (zum Beispiel "Rückgängig" nach dem Verschieben einer Aktion) und die Meldung bleibt länger
   _toast(text, action = null) {
     clearTimeout(this._toastTimer);
+    this._toastKeep?.disconnect();
     this._root.querySelector(".ag-toast")?.remove();
     const el = document.createElement("div");
     el.className = "ag-toast";
@@ -962,6 +963,28 @@ class AlarmageddonPanel extends HTMLElement {
     const foot = [this.wizard?.active ? this._content?.querySelector(".ag-wz-foot") : null, this._view?.querySelector(".ag-foot")]
       .find((x) => x && x.getBoundingClientRect().height > 0);
     if (foot) el.style.bottom = `${Math.ceil(foot.getBoundingClientRect().height) + 16}px`;
+    // Ein offenes Fenster (<dialog>, oberste Ebene des Browsers) verdeckt alles im Panel, auch die Meldung (Meldung des Nutzers 2026-12-02:
+    // "Ansicht fixieren" im Plan-Editor schien nichts zu tun, die Meldung stand unsichtbar dahinter). Darum steht sie im obersten offenen Fenster,
+    // über dessen Fusszeile.
+    const top = [...this._root.querySelectorAll("dialog[open]")].filter((d) => d.matches(":modal")).pop();
+    if (top) {
+      el.classList.add("ag-toast-top");
+      const dfoot = [...top.querySelectorAll(":scope > .ag-pl-foot, :scope > .ag-foot, :scope > .ag-dlg-foot")].find((x) => x.getBoundingClientRect().height > 0);
+      el.style.bottom = `${dfoot ? Math.ceil(innerHeight - dfoot.getBoundingClientRect().top) + 12 : 24}px`;
+      top.appendChild(el);
+      // Viele Fenster zeichnen ihren Inhalt neu (innerHTML) und nähmen die Meldung dabei mit: sie kommt dann wieder ins Fenster
+      const keep = new MutationObserver(() => {
+        if (!el.isConnected && top.open) top.appendChild(el);
+      });
+      keep.observe(top, { childList: true });
+      this._toastKeep?.disconnect();
+      this._toastKeep = keep;
+      this._toastTimer = setTimeout(() => {
+        keep.disconnect();
+        el.remove();
+      }, action ? 10000 : 5000);
+      return;
+    }
     this._root.querySelector(".ag-root").appendChild(el);
     this._toastTimer = setTimeout(() => el.remove(), action ? 10000 : 5000);
   }

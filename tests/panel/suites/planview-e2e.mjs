@@ -96,6 +96,13 @@ for (const mobile of [false, true]) {
     check(`${tag}: Schloss ohne "Ansicht fixieren" geschlossen: der ganze Plan ist wieder da, nichts ist gemerkt`, await s.ev("const st=r.querySelector('.ag-pl-card .ag-pl-view > .ag-pl-stage').getBoundingClientRect(); const f=r.querySelector('.ag-pl-card [data-pv-view]').getBoundingClientRect(); return Math.abs(st.width / f.width - 1) < 0.01 && !localStorage.getItem('alarmageddon.planview') && !r.querySelector('.ag-pl-card [data-pv=view-keep]')"));
     await s.tap('.ag-pl-card [data-pv="lock"]');
     check(`${tag}: frisch entsperrt, nichts verändert: "Ansicht fixieren" ist gesperrt`, await s.ev("return r.querySelector('.ag-pl-card [data-pv=view-keep]').disabled"));
+    // 1.118.0 (Wunsch des Nutzers 2026-12-02: "braucht mir zu viel Platz"): der Hinweis steht hinter dem runden Info-Knopf
+    const row = await s.ev("const k=r.querySelector('.ag-pl-card .ag-pl-keeprow'); const i=k?.querySelector('[data-pv=lock-info]'); return k && i ? { h: k.getBoundingClientRect().height, hint: !!r.querySelector('.ag-pl-card [data-pv-lockhint]'), border: parseFloat(getComputedStyle(i).borderTopWidth), round: getComputedStyle(i).borderRadius } : null");
+    check(`${tag}: entsperrt: nur eine Zeile mit "Ansicht fixieren" und rundem Info-Knopf, kein Hinweistext`, row && !row.hint && row.h <= 56 && row.border >= 1, JSON.stringify(row));
+    await s.tap('.ag-pl-card [data-pv="lock-info"]');
+    check(`${tag}: der Info-Knopf zeigt den Hinweis`, await s.waitFor("return (r.querySelector('.ag-pl-card [data-pv-lockhint]')?.textContent || '').length > 40 && r.querySelector('.ag-pl-card [data-pv=lock-info]').getAttribute('aria-expanded') === 'true'"));
+    await s.tap('.ag-pl-card [data-pv="lock-info"]');
+    check(`${tag}: und blendet ihn wieder aus`, await s.waitFor("return !r.querySelector('.ag-pl-card [data-pv-lockhint]')"));
     await s.tap('.ag-pl-card [data-pv="zoom-in"]');
     await s.tap('.ag-pl-card [data-pv="zoom-in"]');
     await s.tap('.ag-pl-card [data-pv="view-keep"]');
@@ -158,6 +165,31 @@ for (const mobile of [false, true]) {
     await s.tap('#ag-plroom [data-pe="room-ok"]');
     await s.waitFor("return !r.getElementById('ag-plroom').open");
     check(`${tag}: der eigene Wert des Raums ("Klein") überschreibt die Schriftgrösse des Stockwerks, die anderen Räume bleiben gross`, await s.ev("const l=[...r.querySelectorAll('#ag-planedit .ag-pl-rlab')]; const k=l.find((x) => x.textContent === 'Küche'); return k.classList.contains('z-s') && !k.classList.contains('z-l') && l.filter((x) => x !== k).every((x) => x.classList.contains('z-l'))"));
+    // 1.118.0 (Wunsch des Nutzers 2026-12-02): Schriftgrösse des Stockwerks für alle Räume übernehmen
+    await s.ev("r.host.planEdit.openFloorForm('fl_aaaaaaaa0002'); return 1");
+    await s.waitFor("return r.getElementById('ag-plfloor').open");
+    check(`${tag}: Stockwerk-Fenster: ohne verstellte Schriftgrösse gibt es keinen Schalter "für alle Räume"`, await s.ev("return !r.querySelector('#ag-plfloor [data-pe=fl-size-all]')"));
+    await s.tap('#ag-plfloor [data-pe="fl-size"][data-v="xl"]');
+    const all = await s.ev("const b=r.querySelector('#ag-plfloor [data-pe=fl-size-all]'); if (!b) return null; const row=b.closest('.ag-orow'); const x=b.getBoundingClientRect(); const tx=row.querySelector('.ag-otx').getBoundingClientRect(); return { on: b.getAttribute('aria-checked'), left: x.right <= tx.left + 1, text: row.textContent }");
+    check(`${tag}: Schriftgrösse verstellt und ein Raum hat eine eigene: der Schalter erscheint, aus, links vom Text, und nennt die Zahl der Räume`, all && all.on === "false" && all.left && /1 /.test(all.text), JSON.stringify(all));
+    await s.tap('#ag-plfloor [data-pe="fl-size-all"]');
+    check(`${tag}: der Schalter lässt sich einschalten`, await s.ev("return r.querySelector('#ag-plfloor [data-pe=fl-size-all]').getAttribute('aria-checked') === 'true'"));
+    await s.tap('#ag-plfloor [data-pe="fl-size"][data-v="l"]');
+    check(`${tag}: zurück auf die bisherige Grösse: der Schalter ist weg und nicht heimlich an`, await s.ev("return !r.querySelector('#ag-plfloor [data-pe=fl-size-all]') && r.host.planEdit.form.sizeAll === false"));
+    await s.tap('#ag-plfloor [data-pe="fl-size"][data-v="xl"]');
+    await s.tap('#ag-plfloor [data-pe="floor-ok"]');
+    await s.waitFor("return !r.getElementById('ag-plfloor').open");
+    check(`${tag}: ohne den Schalter behält der Raum seine eigene Grösse`, await s.ev("const f=r.host.planEdit.floor(); return f.size === 'xl' && f.rooms.find((x) => x.id === 'rm_aaaaaaaa0022').size === 's'"));
+    await s.ev("r.querySelector('#ag-planedit [data-pe=undo]').click(); return 1");
+    await s.ev("r.host.planEdit.openFloorForm('fl_aaaaaaaa0002'); return 1");
+    await s.waitFor("return r.getElementById('ag-plfloor').open");
+    await s.tap('#ag-plfloor [data-pe="fl-size"][data-v="xl"]');
+    await s.tap('#ag-plfloor [data-pe="fl-size-all"]');
+    await s.tap('#ag-plfloor [data-pe="floor-ok"]');
+    await s.waitFor("return !r.getElementById('ag-plfloor').open");
+    check(`${tag}: mit dem Schalter folgen alle Räume dem Stockwerk ("Sehr gross"), gespeichert ist noch nichts`, await s.ev("const f=r.host.planEdit.floor(); const l=[...r.querySelectorAll('#ag-planedit .ag-pl-rlab')]; return f.size === 'xl' && f.rooms.every((x) => !('size' in x)) && l.every((x) => x.classList.contains('z-xl')) && !window.parent.__planSaves"));
+    await s.ev("r.querySelector('#ag-planedit [data-pe=undo]').click(); return 1");
+    check(`${tag}: "Rückgängig" stellt die eigene Grösse des Raums wieder her (ein Schritt)`, await s.ev("const f=r.host.planEdit.floor(); return f.size === 'l' && f.rooms.find((x) => x.id === 'rm_aaaaaaaa0022').size === 's'"));
     for (let i = 0; i < 2; i += 1) await s.ev("r.querySelector('#ag-planedit [data-pe=undo]').click(); return 1");
     await s.page.waitForTimeout(200);
     const dlg = await rect("#ag-planedit");
@@ -225,6 +257,11 @@ for (const mobile of [false, true]) {
       check(`${tag}: gewählter Raum: Knöpfe "Raum bearbeiten", "Neu zeichnen" und "Raum löschen"`, await s.ev("const d=r.getElementById('ag-planedit'); return ['room-edit','room-redraw','room-del'].every((k) => d.querySelector(`.ag-pl-box [data-pe=${k}][data-id=rm_aaaaaaaa0024]`))"));
       await s.tap('#ag-planedit .ag-pl-box [data-pe="room-redraw"]');
       check(`${tag}: "Neu zeichnen": Hinweis mit dem Namen des Raums, das Vieleck ist gewählt, der Raum ist noch da`, await s.ev("const d=r.getElementById('ag-planedit'); return !!d.querySelector('[data-pe-part=redraw]') && d.querySelector('[data-pe-part=redraw]').textContent.includes('Bad') && r.host.planEdit.tool === 'poly' && r.host.planEdit.floor().rooms.length === 4"));
+      // 1.118.0 (Wunsch des Nutzers 2026-12-02): die alte Form ist beim Neuzeichnen ausgeblendet, die Sensoren wandern mit
+      const shapes = () => s.ev("return r.querySelectorAll('#ag-planedit [data-pe-part=stage] .ag-pl-rlab').length");
+      check(`${tag}: beim Neuzeichnen ist die alte Form des Raums ausgeblendet (drei Namen statt vier), im Entwurf bleibt er`, (await shapes()) === 3, String(await shapes()));
+      const marksOf = () => s.ev("const f=r.host.planEdit.floor(); const own=new Set(f.rooms.find((x) => x.id === 'rm_aaaaaaaa0024').sensors); return JSON.stringify(f.marks.filter((m) => own.has(m.e)).map((m) => [m.e, m.x, m.y]))");
+      const marksBefore = JSON.parse(await marksOf());
       await s.tap('#ag-planedit [data-pe="tool"][data-tool="rect"]');
       const sr = await rect("#ag-planedit .ag-pl-stage");
       const o4 = await s.page.evaluate(() => { const b = document.getElementById("panel-frame").getBoundingClientRect(); return { x: b.left, y: b.top }; });
@@ -242,13 +279,38 @@ for (const mobile of [false, true]) {
       const xs = after.pts.map((p) => p[0]);
       check(`${tag}: neu gezeichnet: der Raum hat die neue Form (rund 60 bis 260), kein Fenster für einen neuen Raum`, Math.abs(Math.min(...xs) - 60) <= 12 && Math.abs(Math.max(...xs) - 260) <= 12 && !(await s.ev("return r.getElementById('ag-plroom').open")), JSON.stringify(after.pts));
       check(`${tag}: neu gezeichnet: Name, Kennung und Sensoren des Raums sind geblieben, es gibt weiter vier Räume`, after.name === before.name && after.id === before.id && JSON.stringify(after.sensors) === JSON.stringify(before.sensors) && await s.ev("return r.host.planEdit.floor().rooms.length === 4 && r.host.planEdit.redraw === null && r.host.planEdit.tool === 'select'"));
+      const marksAfter = JSON.parse(await marksOf());
+      check(`${tag}: neu gezeichnet: die Form ist wieder zu sehen (vier Namen), die Sensoren des Raums liegen in der neuen Form`, (await shapes()) === 4 && marksBefore.length > 0 && marksAfter.every(([, x, y]) => x >= 48 && x <= 272 && y >= 388 && y <= 612) && JSON.stringify(marksAfter) !== JSON.stringify(marksBefore), JSON.stringify([marksBefore, marksAfter]));
       await s.tap('#ag-planedit [data-pe=undo]');
       check(`${tag}: Rückgängig stellt die alte Form wieder her (ein Schritt)`, JSON.stringify(JSON.parse(await roomOf()).pts) === JSON.stringify(before.pts));
+      check(`${tag}: derselbe Rückgängig-Schritt stellt auch die Sensoren zurück`, (await marksOf()) === JSON.stringify(marksBefore));
       // Abbrechen des Neuzeichnens lässt den Raum, wie er war
       await s.tap('#ag-planedit [data-pe="room-pick"][data-id="rm_aaaaaaaa0024"]');
       await s.tap('#ag-planedit .ag-pl-box [data-pe="room-redraw"]');
       await s.tap('#ag-planedit [data-pe-part="redraw"] [data-pe="draw-cancel"]');
       check(`${tag}: Abbrechen beim Neuzeichnen: der Raum bleibt unverändert, Werkzeug wieder "Verschieben"`, JSON.stringify(JSON.parse(await roomOf()).pts) === JSON.stringify(before.pts) && await s.ev("return r.host.planEdit.redraw === null && r.host.planEdit.tool === 'select'"));
+      check(`${tag}: nach dem Abbrechen ist die alte Form wieder da, die Sensoren liegen wie vorher`, (await shapes()) === 4 && (await marksOf()) === JSON.stringify(marksBefore));
+      // 1.118.0 (Wunsch des Nutzers 2026-12-02): ein Sensor, der in einen Raum gesetzt wird, gehört zu diesem Raum
+      const owner = () => s.ev("const f=r.host.planEdit.floor(); return f.rooms.filter((x) => x.sensors.includes('binary_sensor.fenster_kueche')).map((x) => x.name).join(',')");
+      const dragMark = async (x, y) => {
+        const m = await rect('#ag-planedit [data-pe-mark="binary_sensor.fenster_kueche"]');
+        const [tx, ty] = at(x, y);
+        await s.page.mouse.move(o4.x + m.x + m.w / 2, o4.y + m.y + m.h / 2);
+        await s.page.mouse.down();
+        await s.page.mouse.move(tx, ty, { steps: 6 });
+        await s.page.mouse.up();
+        await s.page.waitForTimeout(250);
+      };
+      await s.ev("r.host.planEdit.sel = null; r.host.planEdit.render(); return 1");
+      check(`${tag}: Ausgangslage: der Sensor gehört zur Küche`, (await owner()) === "Küche", await owner());
+      await dragMark(860, 600);
+      check(`${tag}: Sensor neben alle Räume gezogen: die Zuordnung bleibt, wie sie war`, (await owner()) === "Küche", await owner());
+      await dragMark(170, 500);
+      check(`${tag}: Sensor in einen anderen Raum gezogen: er gehört nur noch zu diesem ("Bad")`, (await owner()) === "Bad", await owner());
+      await s.tap('#ag-planedit [data-pe=undo]');
+      check(`${tag}: ein Rückgängig-Schritt stellt Lage und Zuordnung zurück`, (await owner()) === "Küche" && await s.ev("const m=r.host.planEdit.floor().marks.find((x) => x.e === 'binary_sensor.fenster_kueche'); return m.y > 500"), await owner());
+      await s.tap('#ag-planedit [data-pe=undo]');
+      await s.ev("r.host.planEdit.sel = null; r.host.planEdit.render(); return 1");
       // Schriftgrösse des Raumnamens je Raum
       await s.tap('#ag-planedit [data-pe="room-edit"][data-id="rm_aaaaaaaa0022"]');
       await s.waitFor("return r.getElementById('ag-plroom').open");
@@ -284,6 +346,13 @@ for (const mobile of [false, true]) {
     await s.tap('#ag-planedit [data-pe="zoom-out"]');
     check(`${tag}: Editor: der Knopf "Ansicht fixieren" steht bei den Zoomknöpfen`, await s.ev("return !!r.querySelector('#ag-planedit [data-pe-zoom] [data-pe=view-keep]')"));
     await s.tap('#ag-planedit [data-pe="view-keep"]');
+    // 1.117.1 (Meldung des Nutzers 2026-12-02: "löst nicht ein Speichern aus"): die Bestätigung stand hinter dem Fenster, also unsichtbar
+    const seen = await s.ev(`const m=r.querySelector('.ag-toast'); if (!m) return null; const b=m.getBoundingClientRect(); const f=r.querySelector('#ag-planedit > .ag-pl-foot').getBoundingClientRect();
+      const hit=r.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2); return { text: m.textContent, top: !!hit?.closest('.ag-toast'), in: !!m.closest('#ag-planedit'), above: b.bottom <= f.top, inside: b.left >= 0 && b.right <= innerWidth }`);
+    check(`${tag}: Editor: "Ansicht fixieren" bestätigt sichtbar im Fenster, über der Fusszeile`, seen && seen.text.includes(lang === "de" ? "gemerkt" : "saved") && seen.top && seen.in && seen.above && seen.inside, JSON.stringify(seen));
+    const frame = await s.ev(`const b=r.querySelector('#ag-planedit [data-pe=view-keep]'); const z=b.closest('.ag-pl-zoom'); const w=(e) => parseFloat(getComputedStyle(e).borderTopWidth) || 0; return { btn: w(b), box: w(z) }`);
+    check(`${tag}: Editor: der Knopf "Ansicht fixieren" steht nie mit eigenem Rahmen in einem Rahmen`, !(frame.btn > 0 && frame.box > 0), JSON.stringify(frame));
+    await s.ev("r.querySelector('.ag-toast')?.remove(); return 1");
     const kept = await s.ev("return localStorage.getItem('alarmageddon.planview')");
     check(`${tag}: Editor: "Ansicht fixieren" merkt den Ausschnitt (80 %) für dieses Stockwerk im Browser, der Entwurf des Plans bleibt unberührt`, kept && Math.abs(Object.values(JSON.parse(kept))[0].z - 0.8) < 0.01 && await s.ev("return !window.parent.__planSaves"), kept);
     await s.ev("r.host.planEdit.draft = null; r.host.planEdit.undoStack = []; return 1").catch(() => 0);

@@ -7,6 +7,31 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [1.118.0] - 2026-12-02
+
+Enthält die Änderungen aus 1.117.1.
+
+### Hinzugefügt
+
+- **Plan: ein Sensor, der in einen Raum gesetzt wird, gehört zu diesem Raum** (Wunsch eines Nutzers). Platzieren oder Verschieben eines Sensors in einen Raum im Plan-Editor ordnet ihn dem Raum zu, gleich ob Raum oder Sensor zuerst da war; aus einem anderen Raum fällt er weg. Liegen Räume übereinander, gilt der kleinste. Ein Sensor ausserhalb aller Räume behält seine Zuordnung. Ein Rückgängig-Schritt stellt Lage und Zuordnung zurück.
+- **Plan: Schriftgrösse eines Stockwerks für alle seine Räume übernehmen** (Wunsch eines Nutzers). Wer im Stockwerk-Fenster die Schriftgrösse verstellt, während Räume des Stockwerks eine eigene Grösse haben, sieht den Schalter "Für alle Räume dieses Stockwerks übernehmen". Eingeschaltet entfernt "Übernehmen" die eigenen Grössen; gespeichert wird erst mit "Speichern" des Editors.
+
+### Geändert
+
+- **Plan: "Neu zeichnen" blendet die alte Form beim Zeichnen aus** (Wunsch eines Nutzers). "Abbrechen" holt sie zurück, "Fertig" ersetzt sie. Die Sensoren des Raums wandern jetzt mit: ihre Lage im Rahmen der alten Form gilt im Rahmen der neuen, im selben Rückgängig-Schritt.
+- **Plan: der Hinweis der entsperrten Ansicht steht hinter einem runden Info-Knopf** neben "Ansicht fixieren" und braucht keinen eigenen Block mehr (Wunsch eines Nutzers).
+- **Plan: die Pille im Raum-Fenster heisst "Im Raum"** statt "Gewählt" (Wunsch eines Nutzers).
+
+## [1.117.1] - 2026-12-02
+
+Nicht veröffentlicht; enthalten in 1.118.0.
+
+### Behoben
+
+- **Räume und Sensoren standen nach dem Update auf 1.117.0 verschoben da** (Meldung eines Nutzers). Seit 1.117.0 gilt die Lage des Planbilds für den ganzen Inhalt eines Stockwerks. Pläne aus 1.115.0 und 1.116.0 mit ausgerichtetem Bild wurden nicht umgerechnet, ihre Räume und Sensoren rückten darum vom Bild weg. Sie werden jetzt beim Start von Home Assistant einmal umgerechnet und stehen wieder, wo sie vor dem Update standen; dasselbe geschieht mit Backups aus diesen Versionen beim Wiederherstellen. Stockwerke ohne ausgerichtetes Bild waren nie betroffen. Ein Punkt, der ausserhalb des Bildes läge, kommt an dessen Rand. Wer Räume in 1.117.0 schon von Hand korrigiert hat, prüft dieses Stockwerk nach dem Update einmal.
+- **"Ansicht fixieren" im Plan-Editor schien nichts zu tun.** Die Ansicht wurde gemerkt, die Bestätigung erschien aber hinter dem Fenster. Meldungen erscheinen jetzt in einem offenen Fenster, über dessen Fusszeile; das gilt auch für die übrigen Meldungen des Plan-Editors ("Raum neu gezeichnet", Grenze erreicht).
+- **"Ansicht fixieren" im Plan-Editor: kein Rahmen im Rahmen.** Auf dem Handy haben die Zoomknöpfe keinen eigenen Rand mehr um den Knopf; am Computer ist der Knopf eingefärbt und ohne Rand.
+
 ## [1.117.0] - 2026-12-02
 
 ### Hinzugefügt
@@ -2898,6 +2923,7 @@ Erste Vorabversion: der Kern der Alarmanlage mit Unterstützung für Apple HomeK
 - **Neustart:** Zustand, Verzögerungen und Alarm laufen nach einem Neustart oder beim Ändern der Optionen weiter. Eine Eingangsverzögerung, die während des Neustarts abgelaufen ist, wird zum Alarm. Ein Sensor, der aus "nicht verfügbar" als offen zurückkommt, löst nicht aus.
 - **Sprachen:** Englisch und Deutsch.
 
+[1.118.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.118.0
 [1.117.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.117.0
 [1.116.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.116.0
 [1.115.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.115.0

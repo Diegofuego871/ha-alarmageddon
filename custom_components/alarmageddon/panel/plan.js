@@ -614,7 +614,7 @@ export class PlanUi {
         <button class="ag-iconbtn" data-pv="zoom-fit" title="${t("plZoomFit")}" aria-label="${t("plZoomFit")}">${ic("fit", 20)}</button></div>`
       : "";
     const unlockedNote = this.unlocked
-      ? `<div class="ag-pl-note" role="status">${ic("lockOpen", 18)}<span>${t("plLockHint")}</span><button class="ag-btn primary" data-pv="view-keep" ${this.viewChanged() ? "" : "disabled"}>${ic("check", 18)}${t("plViewKeep")}</button></div>`
+      ? `<div class="ag-pl-keeprow"><button class="ag-btn primary" data-pv="view-keep" ${this.viewChanged() ? "" : "disabled"}>${ic("check", 18)}${t("plViewKeep")}</button><span class="ag-wf-btns"><button class="ag-iconbtn ag-pl-round ${this.lockInfo ? "on" : ""}" data-pv="lock-info" aria-expanded="${Boolean(this.lockInfo)}" title="${t("plLockInfo")}" aria-label="${t("plLockInfo")}">${ic("info", 18)}</button></span></div>${this.lockInfo ? `<div class="ag-pl-note" role="status" data-pv-lockhint>${ic("lockOpen", 18)}<span>${t("plLockHint")}</span></div>` : ""}`
       : "";
     const missing = floor.image && this.img(floor.image) === "error" ? `<div class="ag-pl-note warn">${ic("alert", 18)}<span>${t("plMissingImage")}</span></div>` : "";
     const empty = !floor.marks.length && !floor.rooms.length ? `<div class="ag-pl-note">${ic("info", 18)}<span><b>${t("plFloorEmpty")}</b> ${t("plFloorEmptyText")}</span></div>` : "";
@@ -683,6 +683,10 @@ export class PlanUi {
         return false;
       }
       return true;
+    } else if (act === "lock-info") {
+      // Der Hinweis zum Schloss steht hinter dem Info-Knopf (1.118.0, Wunsch des Nutzers 2026-12-02: "braucht mir zu viel Platz")
+      this.lockInfo = !this.lockInfo;
+      this.host._renderList();
     } else if (act === "tip-close") {
       this.tip = null;
       this.host._renderList();
@@ -690,6 +694,7 @@ export class PlanUi {
       // Seit 1.117.0 (Wunsch des Nutzers 2026-12-02): das Schloss allein merkt nichts. Wer nur umherfährt und es wieder schliesst, bekommt die
       // gemerkte Ansicht zurück; nur "Ansicht fixieren" speichert den Ausschnitt.
       this.unlocked = !this.unlocked;
+      this.lockInfo = false;
       this.tip = null;
       this.views = this._loadViews();
       this.host._renderList();

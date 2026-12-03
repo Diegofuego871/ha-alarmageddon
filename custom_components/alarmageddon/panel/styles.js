@@ -315,6 +315,7 @@ dialog.ag-dlg[open] > .ag-dlg-body { overflow: auto; min-height: 0; overscroll-b
 .ag-addhint .ag-ic { flex: none; margin-top: 2px; }
 /* z-index 50: auch über dem Fenster des Einrichtungsassistenten (.ag-wzpop, 40), sonst blieben seine Meldungen (Testmeldung) verdeckt */
 .ag-toast { display: flex; align-items: center; gap: 14px; position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(24px + env(safe-area-inset-bottom, 0px)); width: max-content; max-width: calc(100% - 32px); background: #323232; color: #fff; padding: 12px 18px; border-radius: 12px; box-shadow: var(--ag-shadow); z-index: 50; font-size: 14px; }
+.ag-toast.ag-toast-top { position: fixed; max-width: calc(100vw - 32px); z-index: 60; }
 .ag-toast-act { flex: none; padding: 4px 4px; border: 0; background: none; color: #8ecbff; font: inherit; font-weight: 600; cursor: pointer; text-transform: none; }
 .ag-toast-act:hover { text-decoration: underline; }
 .ag-root { position: relative; display: flex; flex-direction: column; height: 100%; }
@@ -2558,6 +2559,13 @@ svg .ag-dl-i { background: none; }
 .ag-pl-row .ag-iconbtn { width: 34px; height: 34px; flex: none; }
 .ag-pl-note.ag-pl-toolhint { margin: 0 0 10px; align-items: center; flex-wrap: wrap; }
 .ag-pl-note.ag-pl-toolhint .ag-btn { margin-left: auto; }
+.ag-pl-keeprow { display: flex; align-items: center; gap: 10px; margin: 0 0 10px; }
+.ag-pl-keeprow > .ag-btn { flex: 1 1 auto; justify-content: center; }
+:host(:not([narrow])) .ag-pl-keeprow > .ag-btn { flex: 0 0 auto; }
+.ag-pl-keeprow > .ag-wf-btns { width: auto; flex: none; margin-left: auto; }
+.ag-pl-keeprow + .ag-pl-note { margin-bottom: 10px; }
+.ag-pl-round.on { color: var(--ag-primary); border-color: var(--ag-primary); }
+.ag-pl-sizeall { margin-top: 10px; }
 .ag-pl-note { display: flex; gap: 8px; align-items: flex-start; padding: 10px 12px; border-radius: 12px; background: var(--ag-primary-soft); color: var(--ag-text); font-size: 13px; line-height: 1.35; }
 .ag-pl-note > .ag-ic { flex: none; margin-top: 1px; color: var(--ag-primary); }
 .ag-pl-note.warn { background: var(--ag-warning-soft); }
@@ -2595,8 +2603,8 @@ dialog.ag-dlg.ag-pl-dlg { width: min(1480px, calc(100vw - 32px)); }
 :host([narrow]) .ag-pl-vpwrap { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .ag-pl-roombtns { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .ag-pl-roombtns .ag-grow { flex: 1 1 auto; }
-.ag-pl-zoom .ag-pl-keep { height: 34px; padding: 0 12px; margin-left: 4px; font-size: 13px; gap: 6px; }
-:host([narrow]) .ag-pl-zoomrow .ag-pl-zoom { width: 100%; justify-content: flex-end; border-radius: 16px; }
+.ag-pl-zoom .ag-pl-keep { height: 34px; padding: 0 12px; margin-left: 4px; font-size: 13px; gap: 6px; border: 0; background: var(--ag-primary-soft); color: var(--ag-primary); }
+:host([narrow]) .ag-pl-zoomrow .ag-pl-zoom { width: 100%; justify-content: flex-end; border: 0; background: none; padding: 0; }
 :host([narrow]) .ag-pl-zoomrow .ag-pl-zoom .ag-pl-keep { margin-left: 0; margin-right: auto; order: -1; height: 36px; }
 .ag-pl-zoomrow { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .ag-pl-zoomrow .ag-pl-zoom { position: static; padding: 2px; box-shadow: none; }
