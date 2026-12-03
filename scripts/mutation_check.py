@@ -1803,7 +1803,7 @@ MUTATIONS = [
      '                if not isinstance(mark["label"], str) or mark["label"] not in MARK_LABELS:\n                    raise PlanError("invalid_plan", f"{mpath}.label")\n', "",
      "tests/test_plans.py -k unknown_label_or_an_unusable"),
     ("Plan: der Anzeigename eines Sensors wird ungeprüft übernommen (leer oder beliebig lang, 1.120.0)", "plans.py",
-     '                placed["name"] = clean_name(mark["name"], f"{mpath}.name")', '                placed["name"] = mark["name"]',
+     '                placed["name"] = clean_name(mark["name"], f"{mpath}.name", MAX_DISPLAY_NAME)', '                placed["name"] = mark["name"]',
      "tests/test_plans.py -k unknown_label_or_an_unusable"),
     ("Panel-Dateien: wieder ohne \"no-cache\" (nach einem Update mischten sich alte und neue Dateien)", "panel.py",
      'return web.FileResponse(path, headers={"Cache-Control": "no-cache"})', 'return web.FileResponse(path)',
