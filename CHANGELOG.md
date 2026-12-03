@@ -11,6 +11,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- **Play an alarm on the plan: a sensor without a place of its own lights its area or zone** (wish of a user). If a sensor of the alarm is not placed on the plan but belongs to a shape (it is in its list, or the shape is linked to the area of Home Assistant the sensor is in), that shape lights up and the sensor stands as a dashed symbol in its middle, with its state and its number in the order. Only sensors that belong to no shape remain "not on the plan".
+- **Plan editor: every tab of the side panel shows only its own content** (wish of a user). Selecting an area or zone brings "Areas & zones" to the front, selecting a sensor brings "Sensors" to the front; switching to another tab clears the selection. "Plan image" shows only the plan image.
 - **Plan: the small sensor window shows the display name of the plan** (wish of a user), with the name of the sensor in small print below it.
 
 ## [1.122.0] - 2026-12-03

@@ -2780,6 +2780,8 @@ dialog.ag-dlg.ag-rp-dlg[open] { display: flex; flex-direction: column; overflow:
 .ag-rp-stage .ag-pl-room { cursor: default; }
 .ag-pl-room.past { fill: color-mix(in srgb, var(--ag-warning) 10%, transparent); stroke: color-mix(in srgb, var(--ag-warning) 50%, transparent); stroke-width: 1.5; stroke-dasharray: 5 4; }
 .ag-pl-mk.past { border-color: color-mix(in srgb, var(--ag-warning) 65%, var(--ag-divider)); border-style: dashed; color: var(--ag-warning-text); }
+/* Sensor des Alarms ohne eigenen Platz: gestrichelt in der Mitte seiner Form */
+.ag-pl-mk.ag-rp-ghost { border-style: dashed; border-width: 2px; }
 .ag-rp-trail { fill: none; stroke: var(--ag-error); stroke-width: 3; stroke-dasharray: 2 9; stroke-linecap: round; opacity: .8; pointer-events: none; }
 .ag-rp-n { position: absolute; top: -9px; right: -9px; min-width: 18px; height: 18px; padding: 0 4px; box-sizing: border-box; border-radius: 9px; background: var(--ag-error); color: #fff; font-size: 11px; font-weight: 700; line-height: 18px; text-align: center; box-shadow: 0 0 0 2px var(--ag-card); }
 .ag-rp-n.in { position: static; flex: none; display: inline-block; box-shadow: none; }

@@ -13,7 +13,7 @@
 
 const V = new URL(import.meta.url).search;
 const { ic, esc, iconTitle, errText } = await import(`./common.js${V}`);
-const { polyArea } = await import(`./plan.js${V}`);
+const { polyArea, labelPoint } = await import(`./plan.js${V}`);
 
 const SPEEDS = [0.5, 1, 2, 4];
 const TICK_MS = 60; // Takt der Wiedergabe
@@ -46,7 +46,7 @@ export class ReplayUi {
     if (!dlg || !record) return;
     this._stop();
     this.notesOpen = false; // die Hinweise beginnen zugeklappt
-    const s = { record, loading: true, error: "", floors: [], own: false, pre: null, ev: [], t0: 0, t1: 1, start: 0, trig: 0, T: 0, playing: false, floorId: null, order: new Map(), small: new Map(), where: new Map() };
+    const s = { record, loading: true, error: "", floors: [], own: false, pre: null, ev: [], t0: 0, t1: 1, start: 0, trig: 0, T: 0, playing: false, floorId: null, order: new Map(), small: new Map(), where: new Map(), ghost: new Map() };
     this.s = s;
     this._build();
     this.render();
@@ -125,6 +125,32 @@ export class ReplayUi {
         for (const e of room.sensors || []) if (!s.small.has(e)) s.small.set(e, room.id);
       }
     }
+    // Sensoren des Alarms ohne eigenen Platz auf dem Plan (1.123.0, Wunsch des Nutzers 2026-12-03): gehört einer zu einer Form (in ihrer Liste,
+    // oder die Form ist mit dem Bereich von Home Assistant verknüpft, in dem der Sensor liegt), leuchtet diese Form, und er steht als
+    // gestricheltes Symbol in ihrer Mitte. Die kleinste passende Form zählt; mehrere solche Sensoren stehen nebeneinander.
+    s.ghost = new Map();
+    const perRoom = new Map();
+    const unplaced = [...new Set(ev.filter((x) => x.kind === "sensor" && !s.where.has(x.sensor)).map((x) => x.sensor))];
+    for (const e of unplaced) {
+      const area = this.host._sensor(e)?.area_id || null;
+      let best = null;
+      for (const f of s.floors) {
+        for (const room of f.rooms) {
+          if (!(room.sensors || []).includes(e) && !(area && room.area === area)) continue;
+          const size = polyArea(room.pts);
+          if (!best || size < best.size) best = { floor: f, room, size };
+        }
+      }
+      if (!best) continue;
+      const n = perRoom.get(best.room.id) || 0;
+      perRoom.set(best.room.id, n + 1);
+      const [cx, cy] = labelPoint(best.room.pts);
+      const H = best.floor.h || 750;
+      const spot = { floor: best.floor.id, x: Math.min(985, Math.max(15, Math.round(cx + n * 46))), y: Math.min(H - 15, Math.max(15, Math.round(cy + 34))), room: best.room.id };
+      s.where.set(e, spot);
+      s.ghost.set(e, spot);
+      if (!s.small.has(e)) s.small.set(e, best.room.id);
+    }
     if (!s.floors.some((f) => f.id === s.floorId)) {
       const home = s.where.get(rec.sensor)?.floor;
       s.floorId = home || s.floors.find((f) => f.marks.length)?.id || s.floors[0]?.id || null;
@@ -181,7 +207,8 @@ export class ReplayUi {
     const room = (r) => {
       let best = "";
       let soft = true;
-      for (const e of r.sensors || []) {
+      const members = [...(r.sensors || []), ...[...s.ghost].filter(([e, g]) => g.room === r.id && !(r.sensors || []).includes(e)).map(([e]) => e)];
+      for (const e of members) {
         const k = kinds.get(e) ?? this._kind(e, st, T);
         if (k === "gone" || !k) continue;
         if (rank[k] > rank[best]) {
@@ -211,7 +238,15 @@ export class ReplayUi {
       if (a?.floor === f.id && b?.floor === f.id) trail += `M${Number(a.x) || 0},${Number(a.y) || 0}L${Number(b.x) || 0},${Number(b.y) || 0}`;
     }
     const svgExtra = trail ? `<path class="ag-rp-trail" d="${trail}" vector-effect="non-scaling-stroke"/>` : "";
-    return this.host.plan.stageHtml(f, { replay: { room, mark: (e) => kinds.get(e) || "", label, badge }, svgExtra });
+    // Sensoren ohne eigenen Platz: gestricheltes Symbol in ihrer Form, mit Zustand und Zahl wie die platzierten
+    const H = f.h || 750;
+    const ghosts = [...s.ghost].filter(([, g]) => g.floor === f.id).map(([e, g]) => {
+      const k = this._kind(e, st, T);
+      kinds.set(e, k);
+      const text = [this.host._name(e), this._t("rpGhost"), label(e)].filter(Boolean).join(", ");
+      return `<span class="ag-pl-mk ag-rp-ghost ${k}" style="left:${g.x / 10}%;top:${(g.y / H) * 100}%" data-rp-mark="${esc(e)}" data-rp-ghost role="img" aria-label="${esc(text)}" title="${esc(text)}">${ic(this.host.plan.markIcon(e, k === "gone"), 18)}${badge(e)}</span>`;
+    }).join("");
+    return this.host.plan.stageHtml(f, { replay: { room, mark: (e) => kinds.get(e) || "", label, badge }, svgExtra, extra: ghosts });
   }
 
   _floorsHtml() {
@@ -303,6 +338,7 @@ export class ReplayUi {
     if (f?.image && this.host.plan.img(f.image) === "error") out.push(["info", this._t("rpNoImage")]);
     const off = [...new Set(s.ev.filter((x) => x.kind === "sensor" && !s.where.has(x.sensor)).map((x) => x.sensor))];
     if (!s.loading && s.floors.length && off.length) out.push(["info", this._t("rpNotOnPlan", { sensors: off.map((e) => this.host._name(e)).join(", ") })]);
+    if (!s.loading && s.ghost.size) out.push(["info", this._t("rpGhostNote", { sensors: [...s.ghost.keys()].map((e) => this.host._name(e)).join(", ") })]);
     if (!s.loading && !s.pre && !s.error) out.push(["info", this._t("rpNoLeadIn")]);
     if (!out.length) return "";
     // Alle Hinweise in einer Zeile, zugeklappt (Wunsch des Nutzers 2026-12-03: sie nahmen dem Plan den Platz); ein Fehler färbt die Zeile orange

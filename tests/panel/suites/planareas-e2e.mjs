@@ -48,6 +48,18 @@ for (const mobile of [false, true]) {
       await s.ev("const p=r.host.planEdit; p.sel={ kind: 'room', id: p.floor().rooms[0].id, corner: null }; p.render(); return 1");
       const top = await s.ev("const side=r.querySelector('#ag-planedit .ag-pl-side'); const tabs=side.querySelector('.ag-pl-sidetabs'); const first=side.firstElementChild === tabs; side.scrollTop = 400; const a=side.getBoundingClientRect(), b=tabs.getBoundingClientRect(); const out={ first, scrolled: side.scrollTop > 50, stuck: Math.abs(b.top - a.top) < 2, sel: !!side.querySelector('[data-pe-part=sellabel]') }; side.scrollTop = 0; p0: r.host.planEdit.sel = null; r.host.planEdit.render(); return out");
       check(`${tag}: Seitenleiste: die Reiter sind das oberste Element, auch mit gewählter Form, und bleiben beim Rollen oben stehen`, top.first && top.sel && top.scrolled && top.stuck, JSON.stringify(top));
+      // 1.123.0 (Wunsch des Nutzers 2026-12-03): jeder Reiter zeigt nur das Seine. Eine gewählte Form holt "Bereiche & Zonen" nach vorn,
+      // der Wechsel auf einen anderen Reiter hebt die Auswahl auf; ein gewählter Sensor gehört zu "Sensoren"
+      const tabOn = () => s.ev("return r.querySelector('#ag-planedit [data-pe=side-tab].on')?.dataset.tab");
+      await s.tap('#ag-planedit [data-pe="side-tab"][data-tab="image"]');
+      await s.ev("const p=r.host.planEdit; p.sel={ kind: 'room', id: p.floor().rooms[0].id, corner: null }; p.render(); return 1");
+      check(`${tag}: eine Form wählen (auf "Planbild"): der Reiter springt auf "Bereiche & Zonen", die Karten der Form stehen da`, (await tabOn()) === "rooms" && await s.ev("return !!r.querySelector('#ag-planedit [data-pe-part=sellabel]')"));
+      await s.tap('#ag-planedit [data-pe="side-tab"][data-tab="image"]');
+      check(`${tag}: Wechsel auf "Planbild": die Auswahl ist aufgehoben, nur das Planbild steht da`, await s.ev("const p=r.host.planEdit; const side=r.querySelector('#ag-planedit .ag-pl-side'); return p.sel === null && !side.querySelector('[data-pe-part=sellabel]') && !side.querySelector('[data-pe=step]') && !!side.querySelector('[data-pe=tf]') && !r.querySelector('#ag-planedit .ag-pl-room.sel')"));
+      await s.ev("const p=r.host.planEdit; p.sel={ kind: 'mark', e: p.floor().marks[0].e }; p.render(); return 1");
+      check(`${tag}: einen Sensor wählen: der Reiter springt auf "Sensoren"`, (await tabOn()) === "sensors" && await s.ev("return !!r.querySelector('#ag-planedit .ag-pl-side [data-pe=mark-remove]')"));
+      await s.tap('#ag-planedit [data-pe="side-tab"][data-tab="rooms"]');
+      check(`${tag}: Wechsel auf "Bereiche & Zonen": der Sensor ist nicht mehr gewählt, nur die Liste der Formen steht da`, await s.ev("const p=r.host.planEdit; const side=r.querySelector('#ag-planedit .ag-pl-side'); return p.sel === null && !side.querySelector('[data-pe=mark-remove]') && !!side.querySelector('[data-pe=room-pick]')"));
       await s.tap('#ag-planedit [data-pe="side-tab"][data-tab="rooms"]');
     }
     check(`${tag}: Liste: jede Form nennt ihre Art, alle vier sind Zonen`, await s.waitFor(`const l=[...r.querySelectorAll('#ag-planedit [data-pe=room-pick]')]; return l.length === 4 && l.every((x) => x.dataset.kind === 'zone' && x.querySelector('small').textContent.startsWith(${JSON.stringify(t.zone)}))`));

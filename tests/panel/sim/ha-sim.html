@@ -623,12 +623,14 @@
         { t: p(4), kind: "sensor", sensor: "binary_sensor.bewegung_wohnzimmer", to: "on" },
         { t: p(11), kind: "sensor", sensor: "binary_sensor.bewegung_flur", to: "on" },
         { t: p(14), kind: "sensor", sensor: "binary_sensor.bewegung_wohnzimmer", to: "off" },
+        { t: p(16), kind: "sensor", sensor: "binary_sensor.fenster_bad", to: "on" },
         { t: p(19), kind: "sensor", sensor: "binary_sensor.bewegung_garage", to: "on" },
         { t: p(21), kind: "sensor", sensor: "binary_sensor.fenster_gast", to: "on" },
         { t: p(23), kind: "state", state: "disarmed", by: "Diego" },
       ] };
       window.__replayOf = { [replayed.id]: () => ({
-        plan: { floors: window.__sampleFloors().map((f) => (f.id === "fl_aaaaaaaa0002" ? { ...f, marks: f.marks.map((m) => (m.e === "binary_sensor.bewegung_flur" ? { ...m, x: 200, y: 250 } : m)) } : f)) },
+        plan: { floors: window.__sampleFloors().map((f) => (f.id === "fl_aaaaaaaa0002" ? { ...f, marks: f.marks.filter((m) => m.e !== "binary_sensor.fenster_bad").map((m) => (m.e === "binary_sensor.bewegung_flur" ? { ...m, x: 200, y: 250 } : m)),
+          rooms: f.rooms.map((r) => (r.name === "Bad" ? { ...r, sensors: [], area: SENSORS["binary_sensor.fenster_bad"].area_id } : r)) } : f)) },
         pre: { from: p(-60), entries: [{ t: p(-60), sensor: "binary_sensor.fenster_kueche", to: "on", init: true }, { t: p(-30), sensor: "binary_sensor.haustuer", to: "on" }, { t: p(-25), sensor: "binary_sensor.haustuer", to: "off" }] },
       }) };
       const open = params.get("alarm") === "open";

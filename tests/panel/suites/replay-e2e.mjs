@@ -35,25 +35,28 @@ for (const mobile of [false, true]) {
     check(`${tag}: Abbild und Vorlauf kommen einmal auf Abruf vom Server`, (await s.sim("return (window.__replayCalls || []).length")) === 1);
     check(`${tag}: Untertitel nennt den Plan von damals`, (await dlgText()).includes(t.then) && !(await dlgText()).includes(t.today));
     const floors = await s.ev("return [...r.querySelectorAll('#ag-replay [data-rp=floor]')].map((b) => ({ on: b.classList.contains('on'), dot: b.querySelector('.ag-rp-dot')?.textContent || '', red: !!b.querySelector('.ag-rp-dot.r') }))");
-    check(`${tag}: drei Stockwerke, gewählt ist das des Auslösers, mit roter Marke 3; die Garage trägt 1`, floors.length === 3 && floors[1].on && floors[1].dot === "3" && floors[1].red && floors[2].dot === "1" && !floors[2].red && !floors[0].dot, JSON.stringify(floors));
+    check(`${tag}: drei Stockwerke, gewählt ist das des Auslösers, mit roter Marke 4; die Garage trägt 1`, floors.length === 3 && floors[1].on && floors[1].dot === "4" && floors[1].red && floors[2].dot === "1" && !floors[2].red && !floors[0].dot, JSON.stringify(floors));
     const end = { a: await mark(TERR), b: await mark(WOHN), c: await mark(FLUR), d: await mark(TUER) };
     check(`${tag}: am Ende: Auslöser rot mit 1, Bewegung Wohnzimmer "vorher aktiv" mit 2, Bewegung Flur aktiv mit 3, Haustür "vorher aktiv" ohne Zahl`,
       /\balarm\b/.test(end.a.cls) && end.a.n === "1" && /\bpast\b/.test(end.b.cls) && end.b.n === "2" && /\bwarn\b/.test(end.c.cls) && end.c.n === "3" && /\bpast\b/.test(end.d.cls) && end.d.n === "", JSON.stringify(end));
     check(`${tag}: der Sensor steht, wo er damals lag (Abbild), nicht wo er heute liegt`, end.c.left === "20%", end.c.left);
-    check(`${tag}: gepunktete Linie durch die Zahlen (zwei Strecken auf diesem Stockwerk)`, await s.ev("const p=r.querySelector('#ag-replay .ag-rp-trail'); return !!p && (p.getAttribute('d').match(/M/g) || []).length === 2 && getComputedStyle(p).strokeDasharray !== 'none'"));
+    check(`${tag}: gepunktete Linie durch die Zahlen (drei Strecken auf diesem Stockwerk)`, await s.ev("const p=r.querySelector('#ag-replay .ag-rp-trail'); return !!p && (p.getAttribute('d').match(/M/g) || []).length === 3 && getComputedStyle(p).strokeDasharray !== 'none'"));
     const rooms = await s.ev("return [...r.querySelectorAll('#ag-replay .ag-pl-room')].map((p) => [p.querySelector('title').textContent, [...p.classList].filter((c) => ['alarm','warn','past','soft'].includes(c)).join(' ')])");
-    check(`${tag}: Formen: Wohnzimmer rot, Flur und Küche aktiv, Bad ruhig`, (({ Wohnzimmer, Flur, Bad, ...rest }) => Wohnzimmer === "alarm" && Flur === "warn" && rest["Küche"] === "warn" && Bad === "")(Object.fromEntries(rooms)), JSON.stringify(rooms));
+    check(`${tag}: Formen: Wohnzimmer rot, Flur und Küche aktiv, Bad aktiv (sein Fenster ist nicht platziert, liegt aber im verknüpften Bereich)`, (({ Wohnzimmer, Flur, Bad, ...rest }) => Wohnzimmer === "alarm" && Flur === "warn" && rest["Küche"] === "warn" && Bad === "warn")(Object.fromEntries(rooms)), JSON.stringify(rooms));
     const list = await s.ev("return [...r.querySelectorAll('#ag-replay .ag-rp-ev')].map((b) => ({ pre: b.classList.contains('pre'), cur: b.classList.contains('cur'), fut: b.classList.contains('fut'), n: b.querySelector('.ag-rp-n')?.textContent || '' }))");
-    check(`${tag}: Ablauf: elf Einträge, drei aus dem Vorlauf, Zahlen 1 bis 5 in der Reihenfolge, der letzte ist der laufende`, list.length === 11 && list.filter((x) => x.pre).length === 3 && list.map((x) => x.n).join("") === "12345" && list[10].cur && !list.some((x) => x.fut), JSON.stringify(list));
+    check(`${tag}: Ablauf: zwölf Einträge, drei aus dem Vorlauf, Zahlen 1 bis 6 in der Reihenfolge, der letzte ist der laufende`, list.length === 12 && list.filter((x) => x.pre).length === 3 && list.map((x) => x.n).join("") === "123456" && list[11].cur && !list.some((x) => x.fut), JSON.stringify(list));
     // Hinweise: eine Zeile, zugeklappt (Wunsch des Nutzers 2026-12-03); aufgeklappt eine Liste
     const notes = await s.ev("const n=r.querySelector('#ag-replay .ag-rp-notes'); const b=n.querySelector('[data-rp=notes]'); return { one: r.querySelectorAll('#ag-replay .ag-rp-notes').length === 1, closed: b.getAttribute('aria-expanded') === 'false' && !n.querySelector('ul'), h: n.getBoundingClientRect().height }");
     check(`${tag}: Hinweise stehen als eine zugeklappte Zeile da (höchstens 44 px hoch)`, notes.one && notes.closed && notes.h <= 44 && !(await dlgText()).includes(t.off), JSON.stringify(notes));
     await s.tap('#ag-replay [data-rp="notes"]');
-    check(`${tag}: aufgeklappt: Liste mit dem Hinweis, dass ein Sensor nicht auf dem Plan liegt`, await s.waitFor("return r.querySelectorAll('#ag-replay .ag-rp-notes li').length === 1") && (await dlgText()).includes(t.off));
+    check(`${tag}: aufgeklappt: Liste mit den Hinweisen (ein Sensor liegt nicht auf dem Plan, einer steht in seiner Form)`, await s.waitFor("return r.querySelectorAll('#ag-replay .ag-rp-notes li').length === 2") && (await dlgText()).includes(t.off));
     await seek("u.s.trig + 1000");
     check(`${tag}: die Hinweise bleiben beim Wechsel der Zeit aufgeklappt`, await s.ev("return !!r.querySelector('#ag-replay .ag-rp-notes ul')"));
     await s.tap('#ag-replay [data-rp="notes"]');
     await seek("u.s.t1");
+    // 1.123.0 (Wunsch des Nutzers 2026-12-03): ein Sensor des Alarms ohne eigenen Platz steht gestrichelt in seiner Form (hier über den Bereich von Home Assistant)
+    const ghost = await s.ev("const g=r.querySelector('#ag-replay [data-rp-ghost]'); if (!g) return null; const b=g.getBoundingClientRect(); const room=[...r.querySelectorAll('#ag-replay .ag-pl-room')].find((p) => p.querySelector('title').textContent === 'Bad').getBoundingClientRect(); return { e: g.dataset.rpMark, n: g.querySelector('.ag-rp-n')?.textContent || '', dashed: getComputedStyle(g).borderStyle === 'dashed', warn: g.classList.contains('warn'), inside: b.left >= room.left && b.right <= room.right && b.top >= room.top && b.bottom <= room.bottom }");
+    check(`${tag}: nicht platzierter Sensor: gestricheltes Symbol in seiner Form, aktiv, mit der Zahl 4`, ghost && ghost.e === "binary_sensor.fenster_bad" && ghost.n === "4" && ghost.dashed && ghost.warn && ghost.inside, JSON.stringify(ghost));
     check(`${tag}: Zeitleiste: Vorlauf schraffiert bis zum Alarm, Marken für die Ereignisse`, await s.ev("const d=r.getElementById('ag-replay'); const l=d.querySelector('.ag-rp-lead'); return !!l && parseFloat(l.style.width) > 60 && d.querySelectorAll('.ag-rp-tick').length >= 6 && !!d.querySelector('.ag-rp-tick.r') && !!d.querySelector('.ag-rp-tick.g')"));
     const follow = await s.ev("const f=r.querySelector('#ag-replay .ag-rp-follow'); const a=f.querySelector('.ag-toggle').getBoundingClientRect(); const b=f.querySelector('b').getBoundingClientRect(); return { left: a.right <= b.left, near: b.left - a.right < 30 }");
     check(`${tag}: "Mitgehen": Schalter links, Text rechts und nahe dabei`, follow.left && follow.near, JSON.stringify(follow));
@@ -103,8 +106,8 @@ for (const mobile of [false, true]) {
     check(`${tag}: Abspielen am Ende beginnt von vorn`, await s.waitFor("const u=r.host.replay; return u.s.playing && u.s.T < u.s.t0 + 20000"));
     await s.tap('#ag-replay [data-rp="play"]');
     // Ein Eintrag des Ablaufs springt dorthin, auch auf ein anderes Stockwerk
-    await s.ev("r.querySelectorAll('#ag-replay .ag-rp-ev')[8].click(); return 1");
-    check(`${tag}: Tipp auf einen Eintrag des Ablaufs springt zu Zeit und Stockwerk`, await s.waitFor("const u=r.host.replay; return u.s.floorId === 'fl_aaaaaaaa0003' && Math.abs(u.s.T - (u.s.start + 19000)) < 100 && r.querySelectorAll('#ag-replay .ag-rp-ev')[8].classList.contains('cur')"));
+    await s.ev("r.querySelectorAll('#ag-replay .ag-rp-ev')[9].click(); return 1");
+    check(`${tag}: Tipp auf einen Eintrag des Ablaufs springt zu Zeit und Stockwerk`, await s.waitFor("const u=r.host.replay; return u.s.floorId === 'fl_aaaaaaaa0003' && Math.abs(u.s.T - (u.s.start + 19000)) < 100 && r.querySelectorAll('#ag-replay .ag-rp-ev')[9].classList.contains('cur')"));
 
     // ----- Fenster -----
     const box = await s.ev("const d=r.getElementById('ag-replay').getBoundingClientRect(); const b=r.querySelector('#ag-replay .ag-rp-body'); return { w: d.width, vw: innerWidth, h: d.height, vh: innerHeight, over: b.scrollWidth - b.clientWidth }");

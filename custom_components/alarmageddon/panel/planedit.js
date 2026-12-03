@@ -1649,6 +1649,10 @@ export class PlanEditUi {
   }
 
   _sideHtml(f) {
+    // Eine neue Auswahl holt ihren Reiter nach vorn (nur am Computer, am Handy gibt es keine Reiter): Form -> "Bereiche & Zonen", Sensor -> "Sensoren"
+    const selKey = this.sel ? `${this.sel.kind}:${this.sel.kind === "room" ? this.sel.id : this.sel.e}` : "";
+    if (selKey && selKey !== this._selTabKey) this.sideTab = this.sel.kind === "room" ? "rooms" : "sensors";
+    this._selTabKey = selKey;
     const t = (k, v) => esc(this._t(k, v));
     const parts = [];
     const d = this.drawing;
@@ -2275,6 +2279,9 @@ export class PlanEditUi {
         return true;
       case "side-tab":
         this.sideTab = ["rooms", "image"].includes(el.dataset.tab) ? el.dataset.tab : "sensors";
+        // Jeder Reiter zeigt nur das Seine (1.123.0, Wunsch des Nutzers 2026-12-03): eine gewählte Form gehört zu "Bereiche & Zonen", ein gewählter
+        // Sensor zu "Sensoren"; der Wechsel auf einen anderen Reiter hebt die Auswahl auf
+        if (this.sel && (this.sel.kind === "room" ? "rooms" : "sensors") !== this.sideTab) this.sel = null;
         this.render();
         return true;
       case "tray-kind":

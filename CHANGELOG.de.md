@@ -11,6 +11,8 @@ die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
 ### Geändert
 
+- **Alarm auf dem Plan abspielen: ein Sensor ohne eigenen Platz lässt seinen Bereich oder seine Zone leuchten** (Wunsch eines Nutzers). Ist ein Sensor des Alarms nicht auf dem Plan platziert, gehört aber zu einer Form (er steht in ihrer Liste, oder die Form ist mit dem Bereich von Home Assistant verknüpft, in dem der Sensor liegt), leuchtet diese Form, und der Sensor steht als gestricheltes Symbol in ihrer Mitte, mit Zustand und Zahl der Reihenfolge. Nur Sensoren, die zu keiner Form gehören, bleiben "nicht auf dem Plan".
+- **Plan-Editor: jeder Reiter der Seitenleiste zeigt nur das Seine** (Wunsch eines Nutzers). Einen Bereich oder eine Zone zu wählen, holt "Bereiche & Zonen" nach vorn, einen Sensor zu wählen "Sensoren"; der Wechsel auf einen anderen Reiter hebt die Auswahl auf. "Planbild" zeigt nur das Planbild.
 - **Plan: das kleine Sensorfenster zeigt den Anzeigenamen des Plans** (Wunsch eines Nutzers), den Namen des Sensors klein darunter.
 
 ## [1.122.0] - 2026-12-03

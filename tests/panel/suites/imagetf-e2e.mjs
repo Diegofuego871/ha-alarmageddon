@@ -68,6 +68,9 @@ for (const mobile of [false, true]) {
       const mkData = await s.ev("return JSON.stringify(r.host.planEdit.floor().marks.find((m) => m.e === 'binary_sensor.bewegung_wohnzimmer'))");
       check(`${tag}: mit gedrehtem und gezoomtem Inhalt: ein gezogener Sensor landet unter dem Zeiger (der Sensor selbst wurde verschoben, nicht die Fläche)`, Math.abs(got.x - to.x) < 4 && Math.abs(got.y - to.y) < 4 && mkData !== JSON.stringify({ e: "binary_sensor.bewegung_wohnzimmer", x: 780, y: 130 }) && await s.ev("return r.host.planEdit.view.x === 0 && r.host.planEdit.view.y === 0"), JSON.stringify({ to, got, mkData }));
       await s.tap('#ag-planedit [data-pe=undo]');
+      // Seit 1.123.0 holt ein gewählter Sensor den Reiter "Sensoren" nach vorn; zurück zum Planbild (das hebt die Auswahl auf)
+      check(`${tag}: der gezogene Sensor ist gewählt, der Reiter steht auf "Sensoren"`, await s.ev("return r.querySelector('#ag-planedit [data-pe=side-tab].on')?.dataset.tab === 'sensors'"));
+      await s.tap('#ag-planedit [data-pe="side-tab"][data-tab="image"]');
     }
     // Rückgängig: je Geste ein Schritt (vier Gesten), danach ist das Bild wieder am Standardplatz
     for (let i = 0; i < 3; i += 1) await s.tap('#ag-planedit [data-pe=undo]');
