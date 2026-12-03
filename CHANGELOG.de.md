@@ -7,6 +7,13 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [1.122.0] - 2026-12-03
+
+### Geändert
+
+- **Auch automatische Backups tragen Protokoll und Alarme** (Wunsch eines Nutzers): beide Arten von Backup enthalten jetzt dasselbe. Hat sich seit dem letzten automatischen Backup nur das Protokoll geändert und nicht die Einstellungen, entsteht kein weiteres Backup; das neueste automatische bekommt das Protokoll und den Zeitpunkt von jetzt, damit die aufbewahrten Backups weiterhin verschiedene Stände der Einstellungen zeigen. Backups werden um das Protokoll grösser (höchstens ein Jahr, 5000 Ereignisse und 200 Alarme je Anlage).
+- **Alarm auf dem Plan abspielen: die Hinweise sind eine zugeklappte Zeile** (Wunsch eines Nutzers). "3 Hinweise zu dieser Wiedergabe" öffnet eine Liste; sie nehmen dem Plan keinen Platz mehr weg, am grossen Bildschirm und am Handy. Ein gescheiterter Abruf färbt die Zeile orange.
+
 ## [1.121.0] - 2026-12-03
 
 ### Hinzugefügt
@@ -2979,6 +2986,7 @@ Erste Vorabversion: der Kern der Alarmanlage mit Unterstützung für Apple HomeK
 - **Neustart:** Zustand, Verzögerungen und Alarm laufen nach einem Neustart oder beim Ändern der Optionen weiter. Eine Eingangsverzögerung, die während des Neustarts abgelaufen ist, wird zum Alarm. Ein Sensor, der aus "nicht verfügbar" als offen zurückkommt, löst nicht aus.
 - **Sprachen:** Englisch und Deutsch.
 
+[1.122.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.122.0
 [1.121.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.121.0
 [1.120.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.120.0
 [1.119.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.119.0

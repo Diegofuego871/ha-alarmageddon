@@ -7,6 +7,13 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.122.0] - 2026-12-03
+
+### Changed
+
+- **Automatic backups carry the log and the alarms too** (wish of a user): both kinds of backup now contain the same. If only the log has changed since the last automatic backup and the settings have not, no further backup is created; the newest automatic one gets the log of now and the time of now, so the kept backups still show different states of the settings. Backups get larger by the log (at most one year, 5000 events and 200 alarms per alarm system).
+- **Play an alarm on the plan: the notes are one collapsed line** (wish of a user). "3 notes on this playback" opens a list; they no longer take the room of the plan, on a large screen and on the phone. A failed request colours the line orange.
+
 ## [1.121.0] - 2026-12-03
 
 ### Added
@@ -2979,6 +2986,7 @@ First pre-release: the alarm core with Apple HomeKit support. The graphical setu
 - **Restart:** state, delays and alarm continue after a restart or when the options change. An entry delay that ran out during the restart becomes an alarm. A sensor that comes back from "unavailable" as open does not trigger.
 - **Languages:** English and German.
 
+[1.122.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.122.0
 [1.121.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.121.0
 [1.120.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.120.0
 [1.119.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.119.0

@@ -2765,7 +2765,7 @@ dialog.ag-dlg.ag-rp-dlg[open] { display: flex; flex-direction: column; overflow:
 /* Der Plan folgt am Computer der Höhe des Fensters (wie die Ansicht), nie breiter als die Spalte */
 .ag-rp-stage { display: flex; justify-content: center; }
 .ag-rp-stage .ag-pl-stage { width: 100%; border: 1px solid var(--ag-divider); border-radius: 14px; overflow: hidden; }
-:host(:not([narrow])) .ag-rp-stage .ag-pl-stage { width: min(100%, calc((100vh - 480px) * 1000 / var(--plh, 750))); min-width: 320px; }
+:host(:not([narrow])) .ag-rp-stage .ag-pl-stage { width: min(100%, calc((100vh - 500px) * 1000 / var(--plh, 750))); min-width: 320px; }
 .ag-rp-stage .ag-pl-mk { cursor: default; }
 .ag-rp-stage .ag-pl-room { cursor: default; }
 .ag-pl-room.past { fill: color-mix(in srgb, var(--ag-warning) 10%, transparent); stroke: color-mix(in srgb, var(--ag-warning) 50%, transparent); stroke-width: 1.5; stroke-dasharray: 5 4; }
@@ -2777,6 +2777,18 @@ dialog.ag-dlg.ag-rp-dlg[open] { display: flex; flex-direction: column; overflow:
 .ag-rp-hint .ag-ic { flex: none; margin-top: 1px; color: var(--ag-primary); }
 .ag-rp-hint.warn { background: var(--ag-warning-soft, color-mix(in srgb, var(--ag-warning) 14%, transparent)); }
 .ag-rp-hint.warn .ag-ic { color: var(--ag-warning); }
+.ag-rp-notes { margin: 0 0 10px; border-radius: 12px; background: var(--ag-subtle); color: var(--ag-text2); font-size: 13px; }
+.ag-rp-notes.warn { background: color-mix(in srgb, var(--ag-warning) 14%, transparent); }
+.ag-rp-notesbtn { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 36px; padding: 4px 8px 4px 12px; border: 0; border-radius: 12px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.ag-rp-notesbtn > span:first-of-type { flex: 1 1 auto; min-width: 0; }
+.ag-rp-notesbtn > .ag-ic { flex: none; color: var(--ag-primary); }
+.ag-rp-notes.warn .ag-rp-notesbtn > .ag-ic { color: var(--ag-warning); }
+.ag-rp-notesbtn .ag-cbtn { flex: none; transition: transform .15s; }
+.ag-rp-notes.open .ag-rp-notesbtn .ag-cbtn { transform: rotate(90deg); }
+.ag-rp-notesbtn:focus-visible { outline: 2px solid var(--ag-primary); outline-offset: -2px; }
+.ag-rp-notes ul { margin: 0; padding: 2px 14px 10px 36px; line-height: 1.4; }
+.ag-rp-notes li + li { margin-top: 4px; }
+.ag-rp-notes li.warn { color: var(--ag-warning-text); }
 .ag-rp-tl { margin-top: 14px; }
 .ag-rp-bar { position: relative; height: 34px; }
 .ag-rp-track { position: absolute; left: 0; right: 0; top: 15px; height: 5px; border-radius: 3px; background: color-mix(in srgb, var(--ag-text2) 22%, transparent); }

@@ -395,9 +395,8 @@ async def async_create_backup(hass: HomeAssistant, integration_version: str | No
 
 
 async def _create_backup(hass: HomeAssistant, integration_version: str | None, name: str, auto: bool) -> dict[str, Any] | None:
-    # Automatische Backups ohne Protokoll und Alarme (1.121.0): sie zeigen Stände der Einstellungen, liegen auf derselben Platte wie das Protokoll
-    # selbst und wären sonst jedes Mal "geändert" und um ein Vielfaches grösser
-    data = await async_export(hass, integration_version, include_log=not auto)
+    # Auch automatische Backups tragen Protokoll und Alarme (1.122.0, Wunsch des Nutzers 2026-12-03: beide Arten sollen dasselbe enthalten)
+    data = await async_export(hass, integration_version)
     items, blobs = await _load_store(hass)
     name = " ".join(name.split())[:60]
     # Die Töne stehen einmal in der Ablage (nach ihrer Prüfsumme), die Sicherung nennt nur die Prüfsumme
@@ -407,7 +406,13 @@ async def _create_backup(hass: HomeAssistant, integration_version: str | None, n
         blobs[digest] = item.pop(field)
         item["sha256"] = digest
     if auto and (newest := next((b for b in items if b.get("auto")), None)) is not None and _same(newest["data"], stored):
-        return None  # nichts hat sich geändert: keine zweite gleiche Sicherung (die fünf sollen verschiedene Stände zeigen)
+        # Die Einstellungen haben sich nicht geändert: keine zweite gleiche Sicherung (die fünf sollen verschiedene Stände zeigen). Das Protokoll
+        # läuft aber weiter: das neueste automatische Backup bekommt den heutigen Stand von Protokoll und Alarmen und den Zeitpunkt von jetzt.
+        if newest["data"] != stored:
+            newest["data"] = stored
+            newest["created"] = data["created"]
+            await _save_store(hass, items, blobs)
+        return None
     item = {"id": uuid.uuid4().hex[:12], "name": name, "created": data["created"], "auto": auto, "data": stored}
     items = [item, *items]
     # Eigene und automatische Sicherungen zählen getrennt: zehn eigene und dazu die letzten automatischen (Standard fünf, höchstens 50, die Wahl des Nutzers)
@@ -420,9 +425,16 @@ async def _create_backup(hass: HomeAssistant, integration_version: str | None, n
 
 
 def _same(old: dict[str, Any], new: dict[str, Any]) -> bool:
-    """Gleicher Inhalt, ohne Zeitpunkt und Version der Integration."""
+    """Gleiche Einstellungen: ohne Zeitpunkt, Version der Integration und ohne Protokoll und Alarme der Anlagen (sie ändern sich laufend)."""
     skip = ("created", "integration_version")
-    return {k: v for k, v in old.items() if k not in skip} == {k: v for k, v in new.items() if k not in skip}
+
+    def settings_of(data: dict[str, Any]) -> dict[str, Any]:
+        out = {k: v for k, v in data.items() if k not in skip}
+        if isinstance(out.get("systems"), list):
+            out["systems"] = [{k: v for k, v in s.items() if k != "log"} if isinstance(s, dict) else s for s in out["systems"]]
+        return out
+
+    return settings_of(old) == settings_of(new)
 
 
 async def async_run_auto_backup(hass: HomeAssistant) -> None:

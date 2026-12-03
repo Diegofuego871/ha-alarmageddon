@@ -45,6 +45,7 @@ export class ReplayUi {
     const dlg = this.dlg();
     if (!dlg || !record) return;
     this._stop();
+    this.notesOpen = false; // die Hinweise beginnen zugeklappt
     const s = { record, loading: true, error: "", floors: [], own: false, pre: null, ev: [], t0: 0, t1: 1, start: 0, trig: 0, T: 0, playing: false, floorId: null, order: new Map(), small: new Map(), where: new Map() };
     this.s = s;
     this._build();
@@ -303,7 +304,12 @@ export class ReplayUi {
     const off = [...new Set(s.ev.filter((x) => x.kind === "sensor" && !s.where.has(x.sensor)).map((x) => x.sensor))];
     if (!s.loading && s.floors.length && off.length) out.push(["info", this._t("rpNotOnPlan", { sensors: off.map((e) => this.host._name(e)).join(", ") })]);
     if (!s.loading && !s.pre && !s.error) out.push(["info", this._t("rpNoLeadIn")]);
-    return out.map(([tone, text]) => `<p class="ag-rp-hint ${tone}">${ic("info", 16)}<span>${esc(text)}</span></p>`).join("");
+    if (!out.length) return "";
+    // Alle Hinweise in einer Zeile, zugeklappt (Wunsch des Nutzers 2026-12-03: sie nahmen dem Plan den Platz); ein Fehler färbt die Zeile orange
+    const warn = out.some(([tone]) => tone === "warn");
+    const open = this.notesOpen === true;
+    return `<div class="ag-rp-notes ${warn ? "warn" : ""} ${open ? "open" : ""}"><button type="button" class="ag-rp-notesbtn" data-rp="notes" aria-expanded="${open}">${ic("info", 16)}<span>${esc(this._t(out.length === 1 ? "rpNotesOne" : "rpNotes", { n: out.length }))}</span><span class="ag-cbtn" aria-hidden="true">${ic("chevRight", 16)}</span></button>
+      ${open ? `<ul>${out.map(([tone, text]) => `<li class="${tone}">${esc(text)}</li>`).join("")}</ul>` : ""}</div>`;
   }
 
   _legendHtml() {
@@ -474,6 +480,10 @@ export class ReplayUi {
     } else if (act === "floor") {
       if (s.floors.some((f) => f.id === el.dataset.id)) s.floorId = el.dataset.id;
       this._paintTime(true);
+    } else if (act === "notes") {
+      this.notesOpen = !this.notesOpen;
+      const hints = this._part("hints");
+      if (hints) hints.innerHTML = this._hintsHtml();
     } else if (act === "follow") {
       this.follow = !this.follow;
       el.classList.toggle("on", this.follow);

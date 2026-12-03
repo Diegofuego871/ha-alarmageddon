@@ -45,7 +45,15 @@ for (const mobile of [false, true]) {
     check(`${tag}: Formen: Wohnzimmer rot, Flur und Küche aktiv, Bad ruhig`, (({ Wohnzimmer, Flur, Bad, ...rest }) => Wohnzimmer === "alarm" && Flur === "warn" && rest["Küche"] === "warn" && Bad === "")(Object.fromEntries(rooms)), JSON.stringify(rooms));
     const list = await s.ev("return [...r.querySelectorAll('#ag-replay .ag-rp-ev')].map((b) => ({ pre: b.classList.contains('pre'), cur: b.classList.contains('cur'), fut: b.classList.contains('fut'), n: b.querySelector('.ag-rp-n')?.textContent || '' }))");
     check(`${tag}: Ablauf: elf Einträge, drei aus dem Vorlauf, Zahlen 1 bis 5 in der Reihenfolge, der letzte ist der laufende`, list.length === 11 && list.filter((x) => x.pre).length === 3 && list.map((x) => x.n).join("") === "12345" && list[10].cur && !list.some((x) => x.fut), JSON.stringify(list));
-    check(`${tag}: Hinweis: ein Sensor des Alarms liegt nicht auf dem Plan`, (await dlgText()).includes(t.off));
+    // Hinweise: eine Zeile, zugeklappt (Wunsch des Nutzers 2026-12-03); aufgeklappt eine Liste
+    const notes = await s.ev("const n=r.querySelector('#ag-replay .ag-rp-notes'); const b=n.querySelector('[data-rp=notes]'); return { one: r.querySelectorAll('#ag-replay .ag-rp-notes').length === 1, closed: b.getAttribute('aria-expanded') === 'false' && !n.querySelector('ul'), h: n.getBoundingClientRect().height }");
+    check(`${tag}: Hinweise stehen als eine zugeklappte Zeile da (höchstens 44 px hoch)`, notes.one && notes.closed && notes.h <= 44 && !(await dlgText()).includes(t.off), JSON.stringify(notes));
+    await s.tap('#ag-replay [data-rp="notes"]');
+    check(`${tag}: aufgeklappt: Liste mit dem Hinweis, dass ein Sensor nicht auf dem Plan liegt`, await s.waitFor("return r.querySelectorAll('#ag-replay .ag-rp-notes li').length === 1") && (await dlgText()).includes(t.off));
+    await seek("u.s.trig + 1000");
+    check(`${tag}: die Hinweise bleiben beim Wechsel der Zeit aufgeklappt`, await s.ev("return !!r.querySelector('#ag-replay .ag-rp-notes ul')"));
+    await s.tap('#ag-replay [data-rp="notes"]');
+    await seek("u.s.t1");
     check(`${tag}: Zeitleiste: Vorlauf schraffiert bis zum Alarm, Marken für die Ereignisse`, await s.ev("const d=r.getElementById('ag-replay'); const l=d.querySelector('.ag-rp-lead'); return !!l && parseFloat(l.style.width) > 60 && d.querySelectorAll('.ag-rp-tick').length >= 6 && !!d.querySelector('.ag-rp-tick.r') && !!d.querySelector('.ag-rp-tick.g')"));
     const follow = await s.ev("const f=r.querySelector('#ag-replay .ag-rp-follow'); const a=f.querySelector('.ag-toggle').getBoundingClientRect(); const b=f.querySelector('b').getBoundingClientRect(); return { left: a.right <= b.left, near: b.left - a.right < 30 }");
     check(`${tag}: "Mitgehen": Schalter links, Text rechts und nahe dabei`, follow.left && follow.near, JSON.stringify(follow));
@@ -109,6 +117,7 @@ for (const mobile of [false, true]) {
     // ----- Alarm ohne Abbild: heutiger Plan mit Hinweis -----
     await s.ev("r.querySelectorAll('[data-log=replay]')[0].click(); return 1");
     await s.waitFor("const d=r.getElementById('ag-replay'); return d.open && !!d.querySelector('[data-rp-mark]') && !r.host.replay.s.loading");
+    await s.tap('#ag-replay [data-rp="notes"]');
     const old = await dlgText();
     check(`${tag}: Alarm ohne eigenes Abbild: heutiger Plan mit Hinweis, kein Vorlauf (auch das steht da)`, old.includes(t.today) && old.includes(t.nolead) && !old.includes(t.then), old.slice(0, 300));
     const bad = await mark("binary_sensor.fenster_bad");
@@ -129,6 +138,8 @@ for (const lang of ["de", "en"]) {
   await s.ev("r.querySelectorAll('[data-log=toggle]').forEach((b) => b.getAttribute('aria-expanded') === 'false' && b.click()); return 1");
   await s.ev("[...r.querySelectorAll('[data-log=replay]')].pop().click(); return 1");
   await s.waitFor("return r.getElementById('ag-replay').open && r.host.replay.s && !r.host.replay.s.loading");
+  check(`${lang}: der Abruf scheitert: die Zeile der Hinweise ist orange`, await s.ev("return r.querySelector('#ag-replay .ag-rp-notes').classList.contains('warn')"));
+  await s.tap('#ag-replay [data-rp="notes"]');
   const text = await s.ev("return r.getElementById('ag-replay').innerText");
   check(`${lang}: der Abruf scheitert: Hinweis, der heutige Plan trägt die Wiedergabe trotzdem`, text.includes(t.err) && text.includes(t.today) && await s.ev("return !!r.querySelector('#ag-replay [data-rp-mark=\"binary_sensor.terrassentuer\"].alarm')"), text.slice(0, 200));
   await s.page.close();
