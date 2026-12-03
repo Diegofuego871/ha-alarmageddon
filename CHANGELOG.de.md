@@ -7,13 +7,18 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [1.123.0] - 2026-12-03
+
+### Geändert
+
+- **Plan: das kleine Sensorfenster zeigt den Anzeigenamen des Plans** (Wunsch eines Nutzers), den Namen des Sensors klein darunter.
+
 ## [1.122.0] - 2026-12-03
 
 ### Geändert
 
 - **Auch automatische Backups tragen Protokoll und Alarme** (Wunsch eines Nutzers): beide Arten von Backup enthalten jetzt dasselbe. Hat sich seit dem letzten automatischen Backup nur das Protokoll geändert und nicht die Einstellungen, entsteht kein weiteres Backup; das neueste automatische bekommt das Protokoll und den Zeitpunkt von jetzt, damit die aufbewahrten Backups weiterhin verschiedene Stände der Einstellungen zeigen. Backups werden um das Protokoll grösser (höchstens ein Jahr, 5000 Ereignisse und 200 Alarme je Anlage).
 - **Die Hauptnavigation "Übersicht / Protokoll / Konfiguration" ist höher, mit dem Symbol über dem Text** (Wunsch eines Nutzers), damit sie sich als Hauptschalter von den Reiterleisten darunter abhebt. Am Handy stand das Symbol schon über dem Text; dort ist die Leiste höher, mit grösserem Symbol.
-- **Plan: das kleine Sensorfenster zeigt den Anzeigenamen des Plans** (Wunsch eines Nutzers), den Namen des Sensors klein darunter.
 - **Plan: das Fenster eines platzierten Sensors zeigt seinen Namen schon vorausgefüllt** als Anzeigenamen (Wunsch eines Nutzers), damit du ihn einfach anpassen kannst. Bleibt er unverändert, wird kein Anzeigename gespeichert und der Plan folgt weiter dem Namen des Sensors.
 - **Plan-Editor: die Reiter "Sensoren", "Bereiche & Zonen" und "Planbild" stehen immer zuoberst in der Seitenleiste angeheftet** (Wunsch eines Nutzers). Mit einer gewählten Form oder einem gewählten Sensor rutschten sie bisher unter deren Karten und sprangen umher; jetzt sind sie das erste Element und bleiben beim Rollen stehen.
 - **Alarm auf dem Plan abspielen: die Hinweise sind eine zugeklappte Zeile** (Wunsch eines Nutzers). "3 Hinweise zu dieser Wiedergabe" öffnet eine Liste; sie nehmen dem Plan keinen Platz mehr weg, am grossen Bildschirm und am Handy. Ein gescheiterter Abruf färbt die Zeile orange.
@@ -2990,6 +2995,7 @@ Erste Vorabversion: der Kern der Alarmanlage mit Unterstützung für Apple HomeK
 - **Neustart:** Zustand, Verzögerungen und Alarm laufen nach einem Neustart oder beim Ändern der Optionen weiter. Eine Eingangsverzögerung, die während des Neustarts abgelaufen ist, wird zum Alarm. Ein Sensor, der aus "nicht verfügbar" als offen zurückkommt, löst nicht aus.
 - **Sprachen:** Englisch und Deutsch.
 
+[1.123.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.123.0
 [1.122.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.122.0
 [1.121.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.121.0
 [1.120.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.120.0
