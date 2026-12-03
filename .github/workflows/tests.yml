@@ -61,8 +61,9 @@ jobs:
   panel:
     name: Panel (Playwright)
     runs-on: ubuntu-latest
-    # Die 59 Suiten brauchen auf dem Runner rund 20 bis 25 Minuten (die Grenze von 20 Minuten brach den Lauf ab); jede neue Suite verlängert sie
-    timeout-minutes: 45
+    # Die 110 Suiten brauchen auf dem Runner rund 45 Minuten (die Grenzen von 20 und von 45 Minuten brachen den Lauf ab, zuletzt bei 1.118.0);
+    # jede neue Suite verlängert sie
+    timeout-minutes: 75
     defaults:
       run:
         working-directory: tests/panel
