@@ -59,11 +59,16 @@ jobs:
         run: python scripts/mutation_check.py
 
   panel:
-    name: Panel (Playwright)
+    name: Panel (Playwright, ${{ matrix.part }}/4)
     runs-on: ubuntu-latest
-    # Die 110 Suiten brauchen auf dem Runner rund 45 Minuten (die Grenzen von 20 und von 45 Minuten brachen den Lauf ab, zuletzt bei 1.118.0);
-    # jede neue Suite verlängert sie
-    timeout-minutes: 75
+    # Die 110 Suiten brauchten in einem Job rund 45 Minuten (die Grenzen von 20 und von 45 Minuten brachen den Lauf ab, zuletzt bei
+    # 1.118.0). Seit 2026-12-03 (Wunsch des Nutzers) laufen sie in vier parallelen Teilen (PANEL_SHARD in run.mjs, reihum verteilt);
+    # wer die Zahl der Teile ändert, ändert sie hier dreimal: Name, Matrix, PANEL_SHARD
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4]
     defaults:
       run:
         working-directory: tests/panel
@@ -93,11 +98,13 @@ jobs:
           node -e "const {chromium}=require('playwright-core');chromium.launch().then(b=>b.close()).then(()=>console.log('Chromium startet'))" || npx playwright-core install --with-deps chromium
 
       - name: Suiten
+        env:
+          PANEL_SHARD: ${{ matrix.part }}/4
         run: node run.mjs
 
       - name: Bildschirmfotos bei Fehlern
         if: failure()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: panel-screenshots
+          name: panel-screenshots-${{ matrix.part }}
           path: tests/panel/output
