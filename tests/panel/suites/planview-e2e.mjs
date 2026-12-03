@@ -152,7 +152,7 @@ for (const mobile of [false, true]) {
     await s.tap('#ag-planedit [data-pe="zoom-in"]');
     check(`${tag}: Editor gezoomt: Räume, Bild und Sensoren bleiben zueinander genau, wo sie waren`, same(await relIn("#ag-planedit"), relEd0), `${relEd0} / ${await relIn("#ag-planedit")}`);
     await s.tap('#ag-planedit [data-pe="zoom-fit"]');
-    check(`${tag}: Editor: Sensoren, Räume${mobile ? " und Planbild" : ""} sind Kapitel mit Titel und Strich (wie in den Einstellungen)`, await s.ev("const d=r.getElementById('ag-planedit'); const t=[...d.querySelectorAll('.ag-pl-chap > .ag-chap-t')]; return t.length >= " + (mobile ? 3 : 1) + " && t.every((x) => getComputedStyle(x, '::before').width === '4px')"));
+    check(`${tag}: Editor: die Karten der Seitenleiste sind Kapitel mit Titel und Strich (wie in den Einstellungen)`, await s.ev("const d=r.getElementById('ag-planedit'); const t=[...d.querySelectorAll('.ag-pl-chap > .ag-chap-t')]; return t.length >= 1 && t.every((x) => getComputedStyle(x, '::before').width === '4px')"));
     // Schriftgrösse der Raumnamen je Stockwerk, der Raum überschreibt; Felder mit X
     await s.tap('#ag-planedit [data-pe="floors"]');
     await s.waitFor("return r.getElementById('ag-plfloors').open");

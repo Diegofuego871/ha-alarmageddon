@@ -242,7 +242,9 @@ for (const lang of ["de", "en"]) {
   await s.tap('[data-pv="edit"]');
   await s.waitFor("return !!r.querySelector('#ag-planedit .ag-pl-stage')");
   check(`${tag}: Editor: auf dem Handy das Raster untereinander, Werkzeuge in der Leiste oben, keine Werkzeugleiste am Rand (seit 1.116.0 mit Fläche und Zoom)`, await s.ev("const d=r.getElementById('ag-planedit'); return !!d.querySelector('.ag-pl-grid') && !!d.querySelector('[data-pe-vp]') && !d.querySelector('.ag-pl-rail') && !!d.querySelector('.ag-pl-bar [data-pe=tool]')"));
-  check(`${tag}: Editor: auf dem Handy beide Karten (Sensoren, Räume) ohne Reiter`, await s.ev("const d=r.getElementById('ag-planedit'); return !!d.querySelector('[data-pe-tray]') && !!d.querySelector('[data-pe=room-edit]') && !d.querySelector('[data-pe=side-tab]')"));
+  check(`${tag}: Editor: auf dem Handy dieselben Reiter wie am Computer (seit 1.123.0), zuerst die Sensoren`, await s.ev("const d=r.getElementById('ag-planedit'); return !!d.querySelector('[data-pe-tray]') && !d.querySelector('[data-pe=room-edit]') && d.querySelectorAll('[data-pe=side-tab]').length >= 2"));
+  await s.tap('#ag-planedit [data-pe="side-tab"][data-tab="rooms"]');
+  await s.waitFor("return r.querySelectorAll('#ag-planedit [data-pe=room-edit]').length > 2");
   await s.ev("const b=[...r.querySelectorAll('#ag-planedit [data-pe=room-edit]')][2]; b.scrollIntoView({block:'center'}); b.click(); return 1");
   await s.waitFor("return r.getElementById('ag-plroom').open");
   await s.page.waitForTimeout(400);

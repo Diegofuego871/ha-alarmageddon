@@ -2671,7 +2671,10 @@ dialog.ag-dlg.ag-pl-dlg { width: min(1480px, calc(100vw - 32px)); }
 .ag-pl-work .ag-pl-row .tx small { white-space: normal; }
 .ag-pl-sidetabs { width: 100%; display: flex; flex: none; }
 /* Immer zuoberst angeheftet; der Schatten in der Farbe des Fensters deckt, was darunter durchrollt */
-.ag-pl-side > .ag-pl-sidetabs { position: sticky; top: 0; z-index: 4; box-shadow: 0 -12px 0 12px var(--ag-card), 0 6px 8px -4px rgba(0,0,0,.18); }
+/* Am Handy (1.123.0): drei gleich breite Reiter unter dem Plan, der Text darf umbrechen */
+:host([narrow]) .ag-pl-sidetabs > button { flex: 1 1 0; padding: 6px 4px; font-size: 12.5px; }
+:host([narrow]) .ag-pl-sidetabs > button > span { white-space: normal; overflow: visible; text-align: center; }
+:host(:not([narrow])) .ag-pl-side > .ag-pl-sidetabs { position: sticky; top: 0; z-index: 4; box-shadow: 0 -12px 0 12px var(--ag-card), 0 6px 8px -4px rgba(0,0,0,.18); }
 .ag-pl-sidetabs > button { flex: 1 1 auto; justify-content: center; gap: 6px; padding: 0 8px; min-width: 0; }
 .ag-pl-sidetabs > button > svg { flex: none; }
 .ag-pl-sidetabs > button > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

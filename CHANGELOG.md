@@ -7,6 +7,12 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.124.0] - 2026-12-03
+
+### Changed
+
+- **Plan editor on the phone: the tabs "Sensors", "Areas & zones" and "Plan image"** (wish of a user). They sit directly below the plan, as on the computer; only one part is shown at a time instead of one long list. Selecting an area, a zone or a sensor brings its tab to the front, switching the tab clears the selection.
+
 ## [1.123.0] - 2026-12-03
 
 ### Changed
@@ -2997,6 +3003,7 @@ First pre-release: the alarm core with Apple HomeKit support. The graphical setu
 - **Restart:** state, delays and alarm continue after a restart or when the options change. An entry delay that ran out during the restart becomes an alarm. A sensor that comes back from "unavailable" as open does not trigger.
 - **Languages:** English and German.
 
+[1.124.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.124.0
 [1.123.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.123.0
 [1.122.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.122.0
 [1.121.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.121.0

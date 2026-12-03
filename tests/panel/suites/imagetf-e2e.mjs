@@ -16,7 +16,7 @@ for (const mobile of [false, true]) {
     check(`${tag}: Ansicht: kein Regler und kein Zahlenfeld für das Bild (nur im Editor)`, await s.ev("return !r.querySelector('.ag-pl-card [data-pe=tf]')"));
     await s.tap('[data-pv="edit"]');
     await s.waitFor("return !!r.querySelector('#ag-planedit .ag-pl-img')");
-    if (!mobile) {
+    {  // seit 1.123.0 auch am Handy: Reiter statt aller Karten untereinander
       check(`${tag}: Editor: ein dritter Reiter "Bild" neben Sensoren und Räumen`, await s.ev("const t=[...r.querySelectorAll('#ag-planedit [data-pe=side-tab]')]; return t.length === 3 && t[2].dataset.tab === 'image'"));
       await s.tap('#ag-planedit [data-pe="side-tab"][data-tab="image"]');
     }
@@ -101,7 +101,7 @@ for (const mobile of [false, true]) {
     // Zurücksetzen
     await s.tap('[data-pv="edit"]');
     await s.waitFor("return !!r.querySelector('#ag-planedit .ag-pl-img')");
-    if (!mobile) await s.tap('#ag-planedit [data-pe="side-tab"][data-tab="image"]');
+    await s.tap('#ag-planedit [data-pe="side-tab"][data-tab="image"]');
     await s.tap('#ag-planedit [data-pe=tf-reset]');
     check(`${tag}: Zurücksetzen stellt das Bild auf den Standard (keine Lage mehr)`, await s.ev("return !r.querySelector('#ag-planedit [data-pl-layer]').style.transform && r.querySelector('#ag-planedit [data-pe=tf-reset]').disabled"));
     await s.page.context().close();

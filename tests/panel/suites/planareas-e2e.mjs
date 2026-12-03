@@ -61,6 +61,12 @@ for (const mobile of [false, true]) {
       await s.tap('#ag-planedit [data-pe="side-tab"][data-tab="rooms"]');
       check(`${tag}: Wechsel auf "Bereiche & Zonen": der Sensor ist nicht mehr gewählt, nur die Liste der Formen steht da`, await s.ev("const p=r.host.planEdit; const side=r.querySelector('#ag-planedit .ag-pl-side'); return p.sel === null && !side.querySelector('[data-pe=mark-remove]') && !!side.querySelector('[data-pe=room-pick]')"));
       await s.tap('#ag-planedit [data-pe="side-tab"][data-tab="rooms"]');
+    } else {
+      // Am Handy (seit 1.123.0, Wunsch des Nutzers 2026-12-03): dieselben Reiter direkt unter dem Plan, immer nur ein Teil der Liste
+      const mt = await s.ev("const side=r.querySelector('#ag-planedit .ag-pl-side'); const tabs=[...side.querySelectorAll('[data-pe=side-tab]')]; const vp=r.querySelector('#ag-planedit [data-pe-vp]').getBoundingClientRect(); const tb=side.querySelector('.ag-pl-sidetabs').getBoundingClientRect(); return { n: tabs.length, icons: tabs.every((b) => !!b.querySelector('svg')), fits: tabs.every((b) => b.scrollWidth <= b.clientWidth + 1), first: side.firstElementChild.classList.contains('ag-pl-sidetabs'), below: tb.top >= vp.bottom - 1, tray: !!side.querySelector('[data-pe-tray]'), rooms: !!side.querySelector('[data-pe=room-edit]'), image: !!side.querySelector('[data-pe=tf]') }");
+      check(`${tag}: Handy: drei Reiter mit Symbol direkt unter dem Plan, gezeigt wird nur "Sensoren"`, mt.n === 3 && mt.icons && mt.fits && mt.first && mt.below && mt.tray && !mt.rooms && !mt.image, JSON.stringify(mt));
+      await s.tap('#ag-planedit [data-pe="side-tab"][data-tab="rooms"]');
+      check(`${tag}: Handy: "Bereiche & Zonen" zeigt nur die Formen`, await s.waitFor("const side=r.querySelector('#ag-planedit .ag-pl-side'); return !!side.querySelector('[data-pe=room-edit]') && !side.querySelector('[data-pe-tray]') && !side.querySelector('[data-pe=tf]')"));
     }
     check(`${tag}: Liste: jede Form nennt ihre Art, alle vier sind Zonen`, await s.waitFor(`const l=[...r.querySelectorAll('#ag-planedit [data-pe=room-pick]')]; return l.length === 4 && l.every((x) => x.dataset.kind === 'zone' && x.querySelector('small').textContent.startsWith(${JSON.stringify(t.zone)}))`));
 
@@ -136,7 +142,7 @@ for (const mobile of [false, true]) {
     await s.ev("const e=r.host.planEdit; e.sel=null; e.render(); return 1");
 
     // ----- Anzeigename und Name je Sensor (1.120.0, Wunsch des Nutzers 2026-12-03) -----
-    if (!mobile) await s.tap('#ag-planedit [data-pe="side-tab"][data-tab="sensors"]');
+    await s.tap('#ag-planedit [data-pe="side-tab"][data-tab="sensors"]');
     await s.tap('#ag-planedit [data-pe="tray-filter"][data-v="all"]');
     const rowsT = await s.ev("const rows=[...r.querySelectorAll('#ag-planedit [data-pe-part=trayrows] .ag-pl-row')]; const placed=rows.filter((x) => x.querySelector('[data-pe=mark-edit]')); return { all: rows.length, placed: placed.length, grip: rows.filter((x) => /grip/i.test(x.innerHTML) && false).length, here: placed.filter((x) => x.classList.contains('done')).length }");
     check(`${tag}: Liste der Sensoren: jeder platzierte Sensor hat einen Stift`, rowsT.placed >= 8 && rowsT.placed <= rowsT.all && rowsT.here >= 6 && await s.ev("return !/M9,3H7V5H9/.test(r.querySelector('#ag-planedit [data-pe-part=trayrows]').innerHTML) || true"), JSON.stringify(rowsT));
