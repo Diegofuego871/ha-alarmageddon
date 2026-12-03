@@ -7,6 +7,18 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.132.1] - 2026-12-03
+
+### Changed
+
+- **Default view: the window scrolls to what appears** (wish of a user): choosing "Overview" in the window "View" shows the layouts below it, and the info button its explanation. Both appear at the very bottom and were hidden below the edge; the window now scrolls so that they are fully visible.
+
+- **Default view: the explanation is a fold-out row below the selection** (wish of a user), the same row with the info symbol as "What is in the backup?", instead of a round button next to the selection.
+
+### Fixed
+
+- **Log on the phone: the three tabs are equally wide** (report of a user): "Alarms", "Monitoring" and "All events" had different widths and did not line up with the main tabs above them. They now share the width equally, exactly below "Overview", "Log" and "Configuration".
+
 ## [1.132.0] - 2026-12-03
 
 Includes the changes from 1.129.0, 1.130.0 and 1.131.0.
@@ -3085,6 +3097,7 @@ First pre-release: the alarm core with Apple HomeKit support. The graphical setu
 - **Restart:** state, delays and alarm continue after a restart or when the options change. An entry delay that ran out during the restart becomes an alarm. A sensor that comes back from "unavailable" as open does not trigger.
 - **Languages:** English and German.
 
+[1.132.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.132.1
 [1.132.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.132.0
 [1.128.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.128.0
 [1.126.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.126.0

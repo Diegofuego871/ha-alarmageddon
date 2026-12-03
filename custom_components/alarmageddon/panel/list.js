@@ -516,11 +516,25 @@ export class ListUi {
     const home = this.view.home;
     const t = (k) => esc(this._t(k));
     const seg = (name, key, items, cur) => `<div class="ag-seg small" data-seg="view-${name}">${items.map(([v, label, icon]) => `<button data-list="vhome" data-key="${key}" data-value="${v}" class="${cur === v ? "on" : ""}" aria-pressed="${cur === v}">${icon ? ic(icon, 20) : ""}<span>${t(label)}</span></button>`).join("")}</div>`;
-    const info = `<button type="button" class="ag-iconbtn ag-pl-round ag-home-info ${this.homeInfo ? "on" : ""}" data-list="vhome-info" aria-expanded="${Boolean(this.homeInfo)}" aria-label="${t("homeInfoLabel")}" title="${t("homeInfoLabel")}">${ic("info", 18)}</button>`;
+    // Dieselbe aufklappbare Zeile wie "Was ist im Backup?" (1.132.1, Wunsch des Nutzers), unter der Auswahl, nie daneben
+    const info = `<details class="ag-st-about ag-home-about" ${this.homeInfo ? "open" : ""}><summary data-list="vhome-info">${ic("info", 16)}<span>${t("homeInfoLabel")}</span></summary><p data-home-text>${t("homeInfoText")}</p></details>`;
     const layouts = home.mode === "overview"
       ? `<div class="ag-home-sub"><div class="ag-t2 ag-small">${t("homeLayout")}</div>${seg("homelayout", "layout", [["last", "homeLast", "history"], ["list", "layoutList", "groups"], ["cards", "layoutCards", "grid"], ["plan", "layoutPlan", "plan"]], home.layout)}</div>` : "";
-    return chapter(this._t("homeTitle"), `<div class="ag-home-row">${seg("home", "mode", [["keep", "homeKeep", "restore"], ["overview", "tabOverview", "shieldHome"], ["log", "tabLog", "groups"]], home.mode)}${info}</div>
-      ${this.homeInfo ? `<div class="ag-t2 ag-small ag-home-text" data-home-text>${t("homeInfoText")}</div>` : ""}${layouts}`);
+    return chapter(this._t("homeTitle"), `<div class="ag-home-row">${seg("home", "mode", [["keep", "homeKeep", "restore"], ["overview", "tabOverview", "shieldHome"], ["log", "tabLog", "groups"]], home.mode)}</div>${info}${layouts}`);
+  }
+
+  // Was im Kapitel "Standardansicht" neu erscheint (Darstellung der Übersicht, Erklärung), steht ganz unten im Fenster und läge sonst unter
+  // dem Rand: das Fenster rollt so weit, dass es ganz zu sehen ist (1.132.1, Wunsch des Nutzers). Nie zurück nach oben.
+  _revealHome(selector) {
+    const dlg = this.host._root.getElementById("ag-view");
+    const el = dlg?.querySelector(selector);
+    const box = el?.closest(".ag-dlg-body");
+    if (!el || !box) return;
+    // Die Fusszeile klebt im Rollbereich unten (Handy): sichtbar ist nur, was über ihr liegt
+    const foot = dlg.querySelector(".ag-dlg-btns");
+    const limit = Math.min(box.getBoundingClientRect().bottom, foot ? foot.getBoundingClientRect().top : Infinity);
+    const over = el.getBoundingClientRect().bottom + 12 - limit;
+    if (over > 0) box.scrollTo({ top: box.scrollTop + over, behavior: "smooth" });
   }
 
   _redrawView() {
@@ -607,9 +621,11 @@ export class ListUi {
       this.view.home = { ...this.view.home, [key]: el.dataset.value };
       this._saveView();
       this._redrawView();
+      if (key === "mode" && el.dataset.value === "overview") this._revealHome(".ag-home-sub");
     } else if (act === "vhome-info") {
-      this.homeInfo = !this.homeInfo;
-      this._redrawView();
+      // Das <details> klappt selbst auf und zu (wie "Was ist im Backup?"); hier nur merken und das Aufgeklappte ins Bild rollen
+      this.homeInfo = !el.closest("details")?.open;
+      if (this.homeInfo) requestAnimationFrame(() => this._revealHome("[data-home-text]"));
     } else if (act === "vreset") {
       this.view = defaultView(this.kind);
       this._applyView();

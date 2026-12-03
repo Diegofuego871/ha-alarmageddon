@@ -7,6 +7,18 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [1.132.1] - 2026-12-03
+
+### Geändert
+
+- **Standardansicht: das Fenster rollt zu dem, was erscheint** (Wunsch eines Nutzers): die Wahl "Übersicht" im Fenster "Ansicht" zeigt darunter die Darstellungen, der Info-Knopf seine Erklärung. Beides erscheint ganz unten und lag unter dem Rand; das Fenster rollt jetzt so weit, dass es ganz zu sehen ist.
+
+- **Standardansicht: die Erklärung ist eine aufklappbare Zeile unter der Auswahl** (Wunsch eines Nutzers), dieselbe Zeile mit dem Info-Symbol wie "Was ist im Backup?", statt eines runden Knopfs neben der Auswahl.
+
+### Behoben
+
+- **Protokoll am Handy: die drei Reiter sind gleich breit** (Meldung eines Nutzers): "Alarme", "Überwachung" und "Alle Ereignisse" waren verschieden breit und standen nicht in der Flucht der Hauptreiter darüber. Sie teilen sich die Breite jetzt zu gleichen Teilen, genau unter "Übersicht", "Protokoll" und "Konfiguration".
+
 ## [1.132.0] - 2026-12-03
 
 Enthält die Änderungen aus 1.129.0, 1.130.0 und 1.131.0.
@@ -3085,6 +3097,7 @@ Erste Vorabversion: der Kern der Alarmanlage mit Unterstützung für Apple HomeK
 - **Neustart:** Zustand, Verzögerungen und Alarm laufen nach einem Neustart oder beim Ändern der Optionen weiter. Eine Eingangsverzögerung, die während des Neustarts abgelaufen ist, wird zum Alarm. Ein Sensor, der aus "nicht verfügbar" als offen zurückkommt, löst nicht aus.
 - **Sprachen:** Englisch und Deutsch.
 
+[1.132.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.132.1
 [1.132.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.132.0
 [1.128.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.128.0
 [1.126.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.126.0

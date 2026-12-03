@@ -1589,10 +1589,10 @@ button.ag-sv-tag.alarm { background: var(--ag-error-soft); color: var(--ag-error
 /* Standardansicht (1.131.0) */
 .ag-home-row { display: flex; align-items: center; gap: 10px; }
 .ag-home-row > .ag-seg { flex: 1; min-width: 0; }
-.ag-home-info { flex: none; }
 .ag-home-row > .ag-seg > button { flex: 1 1 0; min-width: 0; }
 :host([narrow]) .ag-home-row > .ag-seg > button { flex-direction: column; gap: 3px; padding: 8px 4px; font-size: 13px; line-height: 1.15; white-space: normal; text-align: center; }
-.ag-home-text { margin-top: 8px; }
+.ag-home-about { margin-top: 12px; }
+.ag-home-about p { margin: 0; }
 .ag-home-sub { margin-top: 12px; display: flex; flex-direction: column; gap: 6px; }
 /* Protokoll (1.13.0): zwei Reiter "Alarme" und "Alle Ereignisse" unter Zeitraum und Anlage (fest wie diese), je eine Liste */
 .ag-log-fields { display: flex; flex-direction: column; gap: 10px; }
@@ -1634,6 +1634,8 @@ button.ag-sv-tag.alarm { background: var(--ag-error-soft); color: var(--ag-error
 :host([narrow]) .ag-subs:not(:has(> button:nth-child(3))) { grid-auto-columns: minmax(0, 1fr); }
 :host([narrow]) .ag-subs > button { gap: 3px; padding: 0 4px; font-size: 13px; }
 :host([narrow]) .ag-subs > button > svg { width: 15px; height: 15px; }
+/* Protokoll (1.132.1, Wunsch des Nutzers): die drei Reiter sind auch am Handy genau gleich breit, in der Flucht der Hauptreiter darüber */
+:host([narrow]) .ag-log-seg { grid-auto-columns: minmax(0, 1fr); }
 /* Feste Punkte des Ablaufs (1.14.0): "Anlage scharf geschaltet", "Alarm beginnt", "Alarm endet (quittiert)". Grösser und kräftiger als
    bisher, damit die drei Abschnitte auf einen Blick zu erkennen sind. Scharf ist rot (weich), der Alarm rot (voll), das Ende grün. */
 .ag-wf-start { gap: 12px; padding: 6px 20px 0 calc(var(--wf-x) - 18px); font-size: 16px; font-weight: 600; }
