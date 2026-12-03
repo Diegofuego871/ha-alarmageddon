@@ -232,7 +232,11 @@ export class PlanUi {
       }
     }
     const v = this.viewOf(floor);
-    this.g = { id: ev.pointerId, sx: ev.clientX, sy: ev.clientY, x0: v.x, y0: v.y, z: v.z, moved: false };
+    // Ein Tipp auf einen Sensor ohne Ziehen öffnet auch bei offenem Schloss das Mini-Fenster (1.121.0, Wunsch des Nutzers 2026-12-03: wer
+    // heranzoomt, will den Sensor dann auch antippen). Gemerkt wird der Sensor beim Aufsetzen: das Panel hält den Zeiger fest, der Klick
+    // danach trifft den Knopf nicht mehr zuverlässig.
+    const mark = ev.target.closest?.('[data-pv="mark"]')?.dataset.entity || null;
+    this.g = { id: ev.pointerId, sx: ev.clientX, sy: ev.clientY, x0: v.x, y0: v.y, z: v.z, moved: false, mark };
     this._capture(ev);
   }
 
@@ -287,6 +291,10 @@ export class PlanUi {
     this.g = null;
     if (g.moved) {
       this._dragged = Date.now(); // der Klick nach dem Ziehen öffnet nichts
+    } else if (g.mark && ev?.type !== "pointercancel") {
+      this._tapped = Date.now(); // der Klick, der vielleicht noch folgt, schaltet nicht ein zweites Mal um
+      this.tip = this.tip === g.mark ? null : g.mark;
+      this.host._renderList();
     }
   }
 
@@ -379,12 +387,14 @@ export class PlanUi {
     }
     this.host._renderList?.();
     this.host.planEdit?.render?.(true);
+    this.host.replay?.onImage?.();
   }
 
   // Ein Bild, das auf dem Server (und im Entwurf) nirgends mehr vorkommt, gibt seinen Speicher frei
   gc() {
     const used = new Set(this.floors.map((f) => f.image).filter(Boolean));
     for (const f of this.host.planEdit?.draft?.floors || []) if (f.image) used.add(f.image);
+    for (const f of this.host.replay?.s?.floors || []) if (f.image) used.add(f.image);
     for (const [id, value] of this.blobs) {
       if (used.has(id)) continue;
       if (typeof value === "string" && value !== "loading") URL.revokeObjectURL(value);
@@ -567,16 +577,17 @@ export class PlanUi {
     const url = img && img !== "loading" && img !== "error" ? img : "";
     const pct = (x, y) => `left:${x / 10}%;top:${(y / H) * 100}%`;
     const m = o.model;
-    const uid = o.edit ? "e" : "v";
+    const rp = o.replay; // Wiedergabe eines Alarms (replay.js): Zustände von damals, nichts ist anklickbar
+    const uid = o.edit ? "e" : rp ? "r" : "v";
     const grid = noImg || o.grid
       ? `<defs><pattern id="ag-plgrid-${uid}" width="50" height="50" patternUnits="userSpaceOnUse"><path d="M50 0H0V50" fill="none" stroke="color-mix(in srgb, var(--ag-text2) ${noImg ? 18 : 30}%, transparent)" stroke-width="1" vector-effect="non-scaling-stroke"/></pattern></defs><rect width="1000" height="${H}" fill="url(#ag-plgrid-${uid})"/>`
       : "";
-    const showRooms = o.edit || opts.rooms;
+    const showRooms = o.edit || rp || opts.rooms;
     const rooms = showRooms
       ? [...floor.rooms].sort((a, b) => polyArea(b.pts) - polyArea(a.pts)).map((room) => {
-        const kind = o.edit ? "" : m?.roomKind(room) || "";
+        const kind = o.edit ? "" : rp ? rp.room(room) : m?.roomKind(room) || "";
         const cls = `ag-pl-room ${kind} ${room.area ? "area" : "zone"} ${o.roomCls?.(room.id) || ""} ${!o.edit && this.roomId === room.id ? "pick" : ""}`;
-        const attr = o.edit ? `data-pe-room="${esc(room.id)}"` : `data-pv="room" data-id="${esc(room.id)}"`;
+        const attr = o.edit ? `data-pe-room="${esc(room.id)}"` : rp ? "" : `data-pv="room" data-id="${esc(room.id)}"`;
         return `<polygon class="${cls}" ${attr} points="${room.pts.map((p) => p.join(",")).join(" ")}"><title>${esc(room.name)}</title></polygon>`;
       }).join("")
       : "";
@@ -589,8 +600,15 @@ export class PlanUi {
       }).join("")
       : "";
     const marks = floor.marks.map((mk) => {
-      const r = m?.byId.get(mk.e);
       const name = h._name(mk.e);
+      if (rp) {
+        const kind = rp.mark(mk.e);
+        const showName = mk.label === "on" || (mk.label !== "off" && opts.names);
+        const labelHtml = showName ? `<span class="ag-pl-mlab" style="${pct(mk.x, mk.y)}">${esc(mk.name || name)}</span>` : "";
+        const text = [mk.name || name, rp.label(mk.e)].filter(Boolean).join(", ");
+        return `<span class="ag-pl-mk ${kind}" style="${pct(mk.x, mk.y)}" data-rp-mark="${esc(mk.e)}" role="img" aria-label="${esc(text)}" title="${esc(text)}">${ic(this.markIcon(mk.e, kind === "gone"), 18)}${rp.badge(mk.e)}</span>${labelHtml}`;
+      }
+      const r = m?.byId.get(mk.e);
       const kind = o.edit ? "" : r ? m.state.get(mk.e)?.kind || "" : "orphan";
       const dim = !o.edit && r && !h.list._matches(r) ? "dim" : "";
       const bat = !o.edit && r?.low ? `<span class="ag-pl-bat" aria-hidden="true">${ic("battery", 10)}</span>` : "";
@@ -708,6 +726,7 @@ export class PlanUi {
     const act = el.dataset.pv;
     // Nach dem Verschieben des Ausschnitts kommt noch ein Klick: er wählt und öffnet nichts
     if (this._dragged && Date.now() - this._dragged < 350 && ["card", "mark", "room", "tip"].includes(act)) return true;
+    if (this._tapped && Date.now() - this._tapped < 350 && act === "card") return true; // derselbe Tipp, der das Mini-Fenster eben geöffnet hat
     if (act === "card") {
       // Nur eine leere Stelle: Sensoren und Knöpfe behalten ihr eigenes Verhalten; sie schliesst das Mini-Fenster und hebt die Wahl des Raums auf
       if ((!this.roomId && !this.tip) || ev?.target?.closest?.("button, [data-act], a, input, select")) return false;
@@ -715,7 +734,7 @@ export class PlanUi {
       this.tip = null;
       this.host._renderList();
     } else if (act === "mark") {
-      if (this.unlocked) return true; // bei offenem Schloss wird nur der Ausschnitt eingestellt
+      if (this._tapped && Date.now() - this._tapped < 350) return true; // bei offenem Schloss hat das Loslassen schon umgeschaltet
       this.tip = this.tip === el.dataset.entity ? null : el.dataset.entity;
       this.host._renderList();
     } else if (act === "tip") {

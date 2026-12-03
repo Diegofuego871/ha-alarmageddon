@@ -944,12 +944,15 @@ export class SystemUi {
     this._plan = plan;
     this._choices = plan.items.map((i) => ({ index: i.index, title: i.title, target: i.default || "new", name: i.title, error: "" }));
     this._restoreSettings = true;
+    this._restoreLog = true; // Protokoll und Alarme des Backups dazunehmen (1.121.0)
     const dlg = this._codeDlg(true);
     dlg.innerHTML = `<div class="ag-dlg-body">${iconTitle("archive", TINT.backup, this._t("bkConfirmTitle"))}
       <div class="ag-t2">${esc(this._t("bkMapIntro"))}</div>
       <div class="ag-rmap">${this._restoreRows()}</div>
       ${plan.settings ? `<label class="ag-orow ag-rename-ids"><div class="ag-otx"><b>${esc(this._t("bkSettingsSwitch"))}</b><small>${esc(this._t("bkSettingsHint"))}</small></div>
         <button type="button" class="ag-toggle on" data-sys="rs" role="switch" aria-checked="true" aria-label="${esc(this._t("bkSettingsSwitch"))}"></button></label>` : ""}
+      ${plan.log ? `<label class="ag-orow ag-rename-ids"><div class="ag-otx"><b>${esc(this._t("bkLogSwitch"))}</b><small>${esc(this._t("bkLogHint", plan.log))}</small></div>
+        <button type="button" class="ag-toggle on" data-sys="rl" role="switch" aria-checked="true" aria-label="${esc(this._t("bkLogSwitch"))}"></button></label>` : ""}
       ${plan.settings && plan.plans ? `<div class="ag-t2 ag-small ag-rs-plan">${ic("plan", 16)} ${esc(this._t("plRestoreLine", plan.plans))}</div>` : ""}
       <div class="ag-t2 ag-small">${esc(this._t("bkCodesStay"))}</div>
       <div class="ag-dlg-err" aria-live="polite"></div>
@@ -1040,7 +1043,7 @@ export class SystemUi {
   async _importGo() {
     const mapping = this._choices.map((c) => ({ index: c.index, target: c.target, ...(c.target === "new" ? { name: c.name } : {}) }));
     try {
-      await this.host._hass.callWS({ type: "alarmageddon/restore_backup", ...this._pendingBackup, mapping, restore_settings: !!this._restoreSettings });
+      await this.host._hass.callWS({ type: "alarmageddon/restore_backup", ...this._pendingBackup, mapping, restore_settings: !!this._restoreSettings, restore_log: !!this._restoreLog });
       this._pendingBackup = null;
       this._choices = null;
       this._codeDlg().close();
@@ -1556,6 +1559,10 @@ export class SystemUi {
       el.classList.toggle("on", this._restoreSettings);
       el.setAttribute("aria-checked", String(this._restoreSettings));
       this._checkRestore();
+    } else if (act === "rl") {
+      this._restoreLog = !this._restoreLog;
+      el.classList.toggle("on", this._restoreLog);
+      el.setAttribute("aria-checked", String(this._restoreLog));
     } else if (act === "import-go") {
       this.importGo();
     } else if (act === "import") {

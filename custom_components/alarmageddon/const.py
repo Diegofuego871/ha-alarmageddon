@@ -110,7 +110,7 @@ CODE_LOCKOUT_STEPS: Final = (CODE_LOCKOUT_SECONDS, 120, 240, 480, 900)
 MANUFACTURER: Final = "Alarmageddon"
 
 # Panel (eingebautes iframe-Panel, siehe LEARNINGS)
-PANEL_VERSION: Final = 390  # Cache-Buster: bei jeder Änderung unter panel/ erhöhen
+PANEL_VERSION: Final = 391  # Cache-Buster: bei jeder Änderung unter panel/ erhöhen
 PANEL_URL_PATH: Final = "alarmageddon"
 PANEL_STATIC_URL_PATH: Final = "/alarmageddon_panel"
 PANEL_DIR: Final = "panel"
@@ -133,6 +133,14 @@ EVENTS_KEEP: Final = 5000  # Obergrenze der Ereignisse je Anlage (Protokoll mit 
 RECORDINGS_STORE_KEY: Final = f"{DOMAIN}.recordings"
 RECORDINGS_KEEP: Final = 200  # Obergrenze der Alarme je Anlage
 RECORDINGS_ENTRIES_KEEP: Final = 300  # Einträge je Alarm
+# Wiedergabe auf dem Plan (1.121.0): je Alarm ein Abbild des Plans und die Zustände der Sensoren kurz vor dem Auslöser (aus dem Verlauf von Home Assistant)
+RECORDING_PLAN_MAX: Final = 200_000  # Zeichen des Abbilds als JSON; ein grösserer Plan wird nicht abgelegt (die Wiedergabe nimmt dann den heutigen)
+RECORDING_PRE_SECONDS: Final = 60  # Vorlauf vor dem Beginn des Alarms
+RECORDING_PRE_MAX: Final = 200  # Einträge des Vorlaufs je Alarm
+RECORDING_PRE_DELAY: Final = 10  # Sekunden bis zum Lesen: der Recorder schreibt in Abständen, die letzten Wechsel stehen sonst noch nicht im Verlauf
+RECORDING_PRE_TIMEOUT: Final = 30  # so lange darf das Lesen des Verlaufs höchstens dauern
+# Protokoll und Alarme im Backup (1.121.0): Texte und Verschachtelung eines Eintrags sind begrenzt
+LOG_BACKUP_TEXT_MAX: Final = 300
 
 # Messwert-Sensoren, die das Panel für die Überwachung anbietet (Geräteklassen von sensor, 1.48.0)
 MEASURE_CLASSES: Final = (

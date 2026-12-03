@@ -22,6 +22,9 @@ for (const mobile of [false, true]) {
     }
     check(`${tag}: Karte "Bild": Zoom, Drehung, zwei Verschiebungen als Regler und Zahlenfeld`, await s.ev("const d=r.getElementById('ag-planedit'); return ['s','r','x','y'].every((k) => d.querySelectorAll(`[data-pe=tf][data-k=${k}]`).length === 2)"));
     check(`${tag}: Zurücksetzen ist ohne Änderung gesperrt`, await s.ev("return r.querySelector('#ag-planedit [data-pe=tf-reset]').disabled"));
+    // 1.121.0 (Wunsch des Nutzers 2026-12-03): die vier Zahlfelder stehen links und rechts in einer Flucht, mit und ohne Einheit
+    const cols = await s.ev("return [...r.querySelectorAll('#ag-planedit .ag-pl-imgnum input')].map((i) => { const b=i.getBoundingClientRect(); return [Math.round(b.left), Math.round(b.right)]; })");
+    check(`${tag}: Zahlfelder beim Planbild bündig (links und rechts gleich)`, cols.length === 4 && new Set(cols.map((c) => c[0])).size === 1 && new Set(cols.map((c) => c[1])).size === 1, JSON.stringify(cols));
     const set = (k, v, type) => s.ev(`const i=r.querySelector('#ag-planedit input[type=${type}][data-k=${k}]'); i.value=${JSON.stringify(String(v))}; i.dispatchEvent(new Event('input',{bubbles:true})); return 1`);
     const commit = (k, type) => s.ev(`r.querySelector('#ag-planedit input[type=${type}][data-k=${k}]').dispatchEvent(new Event('change',{bubbles:true})); return 1`);
 

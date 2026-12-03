@@ -299,7 +299,13 @@ export class LogUi {
         <span class="ag-inc-text"><b>${dot}${esc(record.system)} · ${esc(this._day(record.start))}</b>
           <span class="ag-t2 ag-small">${esc(this._t("logFirst", { sensor: first }))} · ${esc(this._dur(end - new Date(record.start).getTime()))}</span></span>
         ${tag}<span class="ag-cbtn ag-inc-arrow">${ic("chevRight", 16)}</span></button>
-      ${expanded ? `<div class="ag-inc-body">${this._chart(record)}${this._sequence(record)}<div class="ag-inc-foot">${this._seenBtn(record)}${open ? "" : `<button class="ag-btn ag-inc-del" data-log="delete" data-id="${esc(record.id)}" data-entry="${esc(record.entry_id || "")}">${ic("trash", 18)}${esc(this._t("logDelete"))}</button>`}</div></div>` : ""}</div>`;
+      ${expanded ? `<div class="ag-inc-body">${this._replayBtn(record)}${this._chart(record)}${this._sequence(record)}<div class="ag-inc-foot">${this._seenBtn(record)}${open ? "" : `<button class="ag-btn ag-inc-del" data-log="delete" data-id="${esc(record.id)}" data-entry="${esc(record.entry_id || "")}">${ic("trash", 18)}${esc(this._t("logDelete"))}</button>`}</div></div>` : ""}</div>`;
+  }
+
+  // Auf dem Plan abspielen (1.121.0, replay.js): nur, wenn der Alarm ein Abbild des Plans trägt oder es heute einen Plan gibt
+  _replayBtn(record) {
+    if (!this.host.replay?.available(record)) return "";
+    return `<div class="ag-inc-top"><button class="ag-btn primary ag-inc-replay" data-log="replay" data-id="${esc(record.id)}">${ic("plan", 18)}${esc(this._t("rpBtn"))}</button></div>`;
   }
 
   // Wechsel zwischen "gelesen" und "ungelesen" (Wunsch des Nutzers 2026-11-22): Beschriftung und Symbol wechseln mit; "ungelesen" lässt den roten Kreis im Kopf als Erinnerung wieder erscheinen
@@ -548,6 +554,7 @@ export class LogUi {
       return true;
     }
     if (el?.dataset?.log === "delete") return this.deleteAlarm(el.dataset.entry, el.dataset.id), true;
+    if (el?.dataset?.log === "replay") return this.host.replay.open(this.incidents().find((r) => r.id === el.dataset.id)), true;
     if (el?.dataset?.log === "seen") return this.toggleSeen(el.dataset.entry, el.dataset.id), true;
     if (!el || el.dataset.log !== "toggle") return false;
     if (!this.touched) {

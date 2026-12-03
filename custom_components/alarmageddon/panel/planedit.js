@@ -30,6 +30,9 @@ const SIDE_DEFAULT = 420;
 const SIDE_KEY = "alarmageddon.planSide";
 const MARK_LABELS = ["on", "off"]; // Name eines Sensors auf dem Plan: immer oder nie (wie auf dem Server: plans.MARK_LABELS); ohne Angabe gilt die Ansicht
 const LABEL_SIZES = ["s", "m", "l", "xl"]; // Schriftgrösse des Raumnamens (wie auf dem Server: plans.ROOM_SIZES); "m" = Standard
+// Symbole der Reiter (1.121.0, Wunsch des Nutzers 2026-12-03): je Schriftgrösse ein "A", das wächst, je Lage der Balken an seiner Stelle im Rahmen
+const SIZE_ICON = { s: "sizeS", m: "sizeM", l: "sizeL", xl: "sizeXL" };
+const POS_ICON = { center: "posCenter", top: "posTop", bottom: "posBottom", left: "posLeft", right: "posRight" };
 const LABEL_POS = ["center", "top", "bottom", "left", "right"]; // Lage des Raumnamens auf dem Plan (wie auf dem Server); "off" = kein Name
 const MAX_SIDE = 2400; // der Browser verkleinert grosse Bilder darauf (Server: höchstens 4096)
 const MAX_BYTES = 3 * 1024 * 1024;
@@ -1241,10 +1244,10 @@ export class PlanEditUi {
     const f = this.markForm;
     const real = this._name(f.e);
     const problem = f.error ? `<div class="ag-err ag-small" role="alert">${t(f.error)}</div>` : "";
-    const opts = [["", "plMarkLabel_auto"], ["on", "plMarkLabel_on"], ["off", "plMarkLabel_off"]];
+    const opts = [["", "plMarkLabel_auto", "viewOptions"], ["on", "plMarkLabel_on", "eye"], ["off", "plMarkLabel_off", "eyeOff"]];
     return `<div class="ag-dlg-body">${iconTitle("pencil", "on", `${this._t("plMarkTitle")}: ${real}`)}
       ${chapter(this._t("plMarkAlias"), `<label class="ag-pl-field"><input class="ag-input" data-pe="mk-name" maxlength="${this.limits.name || 40}" value="${esc(f.name)}" placeholder="${esc(real)}" autocomplete="off" aria-label="${t("plMarkAlias")}"><button type="button" class="ag-clear" data-pe="field-clear" data-for="mk-name" aria-label="${t("plClearField")}" title="${t("plClearField")}" ${f.name ? "" : "hidden"}>${ic("close", 16)}</button></label>${problem}`, this._t("plMarkAliasHint"))}
-      ${chapter(this._t("plMarkLabel"), `<div class="ag-seg small ag-pl-marklabel" role="tablist" data-seg="plmarklabel" aria-label="${t("plMarkLabel")}">${opts.map(([k, label]) => `<button type="button" role="tab" data-pe="mk-label" data-v="${k}" class="${f.label === k ? "on" : ""}" aria-selected="${f.label === k}"><span>${t(label)}</span></button>`).join("")}</div>`, this._t("plMarkLabelHint"))}
+      ${chapter(this._t("plMarkLabel"), `<div class="ag-seg small ag-pl-marklabel ag-pl-stack" role="tablist" data-seg="plmarklabel" aria-label="${t("plMarkLabel")}">${opts.map(([k, label, icon]) => `<button type="button" role="tab" data-pe="mk-label" data-v="${k}" class="${f.label === k ? "on" : ""}" aria-selected="${f.label === k}">${ic(icon, 20)}<span>${t(label)}</span></button>`).join("")}</div>`, this._t("plMarkLabelHint"))}
       <div class="ag-dlg-btns"><button class="ag-btn" data-pe="mark-cancel">${t("cancel")}</button><button class="ag-btn primary" data-pe="mark-ok">${ic("check", 18)}${t("apply")}</button></div></div>`;
   }
 
@@ -1704,7 +1707,7 @@ export class PlanEditUi {
       const [nlo, nhi] = TF_RANGE[k];
       return `<div class="ag-pl-imgrow"><label class="ag-pl-imglab" for="ag-pl-tf-${k}">${t(label)}</label>
         <input type="range" class="ag-pl-imgrange" data-pe="tf" data-k="${k}" min="${lo / sc}" max="${hi / sc}" step="${1 / sc}" value="${val}" aria-label="${t(label)}">
-        <span class="ag-pl-imgnum"><input id="ag-pl-tf-${k}" type="number" inputmode="decimal" data-pe="tf" data-k="${k}" min="${nlo / sc}" max="${nhi / sc}" step="${1 / sc}" value="${val}" aria-label="${t(label)}">${unit ? `<small>${unit}</small>` : ""}</span></div>`;
+        <span class="ag-pl-imgnum"><input id="ag-pl-tf-${k}" type="number" inputmode="decimal" data-pe="tf" data-k="${k}" min="${nlo / sc}" max="${nhi / sc}" step="${1 / sc}" value="${val}" aria-label="${t(label)}"><small aria-hidden="true">${unit}</small></span></div>`;
     }).join("");
     const moved = JSON.stringify({ ...TF_DEFAULT, ...(f.tf || {}) }) !== JSON.stringify(TF_DEFAULT);
     return `<section class="ag-chap ag-pl-chap"><h3 class="ag-chap-t">${t("plImgTab")}</h3><p class="ag-chap-h">${t("plImgHint")}</p><div class="ag-card ag-pl-box" data-pe-part="image">
@@ -1854,7 +1857,7 @@ export class PlanEditUi {
       ${chapter(this._t("plShort"), `<label class="ag-pl-field"><input class="ag-input" data-pe="fl-short" maxlength="${this.limits.short || 4}" value="${esc(f.short)}" autocomplete="off" aria-label="${t("plShort")}"><button type="button" class="ag-clear" data-pe="field-clear" data-for="fl-short" aria-label="${t("plClearField")}" title="${t("plClearField")}" ${f.short ? "" : "hidden"}>${ic("close", 16)}</button></label>`, this._t("plShortHint"))}
       ${chapter(this._t("plFloorIcon"), `<div class="ag-pl-icons" role="radiogroup" aria-label="${t("plFloorIcon")}">${["", ...FLOOR_ICONS].map((k) => `<button type="button" class="ag-iconbtn ag-pl-round ${f.icon === k ? "on" : ""}" role="radio" aria-checked="${f.icon === k}" data-pe="fl-icon" data-v="${k}" title="${k ? "" : t("plFloorIconNone")}" aria-label="${k ? esc(k) : t("plFloorIconNone")}">${ic(k || "close", 20)}</button>`).join("")}</div>`, this._t("plFloorIconHint"))}
       ${chapter(this._t("plImage"), drop, this._t("plImageHint"))}
-      ${chapter(this._t("plFloorSize"), `<div class="ag-seg small ag-pl-flsize" role="tablist" data-seg="plfloorsize" aria-label="${t("plFloorSize")}">${LABEL_SIZES.map((k) => `<button type="button" role="tab" data-pe="fl-size" data-v="${k}" class="${f.size === k ? "on" : ""}" aria-selected="${f.size === k}"><span>${t(`plLabelSize_${k}`)}</span></button>`).join("")}</div>${this._sizeAllHtml(f)}`, this._t("plFloorSizeHint"))}
+      ${chapter(this._t("plFloorSize"), `<div class="ag-seg small ag-pl-flsize ag-pl-stack" role="tablist" data-seg="plfloorsize" aria-label="${t("plFloorSize")}">${LABEL_SIZES.map((k) => `<button type="button" role="tab" data-pe="fl-size" data-v="${k}" class="${f.size === k ? "on" : ""}" aria-selected="${f.size === k}">${ic(SIZE_ICON[k], 20)}<span>${t(`plLabelSize_${k}`)}</span></button>`).join("")}</div>${this._sizeAllHtml(f)}`, this._t("plFloorSizeHint"))}
       <div class="ag-dlg-btns"><button class="ag-btn" data-pe="floor-cancel">${t("cancel")}</button><button class="ag-btn primary" data-pe="floor-ok" ${f.busy ? "disabled" : ""}>${ic(adding ? "plus" : "check", 18)}${t(adding ? "plAddBtn" : "apply")}</button></div></div>`;
   }
 
@@ -1915,8 +1918,8 @@ export class PlanEditUi {
     const pos = on ? r.label : "center";
     return `<label class="ag-orow ag-pl-lblrow"><span class="ag-oav on" aria-hidden="true">${ic("text", 20)}</span><div class="ag-otx"><b>${t("plLabelShow")}</b><small>${t("plLabelShowHint")}</small></div>
         <button type="button" class="ag-toggle ${on ? "on" : ""}" data-pe="rm-label-toggle" role="switch" aria-checked="${on}" aria-label="${t("plLabelShow")}"></button></label>
-      ${on ? `<div class="ag-pl-lblgrid"><span class="ag-t2 ag-small">${t("plLabelPosShort")}</span><div class="ag-seg small ag-pl-lblpos" role="tablist" data-seg="pllabel" aria-label="${t("plLabelPos")}">${LABEL_POS.map((k) => `<button type="button" role="tab" data-pe="rm-label-pos" data-v="${k}" class="${pos === k ? "on" : ""}" aria-selected="${pos === k}"><span>${t(`plLabel_${k}`)}</span></button>`).join("")}</div>
-      <div class="ag-pl-lblsize"><span class="ag-t2 ag-small">${t("plLabelSize")}</span><div class="ag-seg small" role="tablist" data-seg="pllabelsize" aria-label="${t("plLabelSize")}">${["", ...LABEL_SIZES].map((k) => `<button type="button" role="tab" data-pe="rm-label-size" data-v="${k}" class="${r.size === k ? "on" : ""}" aria-selected="${r.size === k}" title="${k ? "" : esc(this._t("plLabelSizeFloorTip", { size: this._t(`plLabelSize_${this.floor()?.size || "m"}`) }))}"><span>${t(k ? `plLabelSize_${k}` : "plLabelSize_floor")}</span></button>`).join("")}</div></div></div>` : ""}`;
+      ${on ? `<div class="ag-pl-lblgrid"><span class="ag-t2 ag-small">${t("plLabelPosShort")}</span><div class="ag-seg small ag-pl-lblpos ag-pl-stack" role="tablist" data-seg="pllabel" aria-label="${t("plLabelPos")}">${LABEL_POS.map((k) => `<button type="button" role="tab" data-pe="rm-label-pos" data-v="${k}" class="${pos === k ? "on" : ""}" aria-selected="${pos === k}">${ic(POS_ICON[k], 20)}<span>${t(`plLabel_${k}`)}</span></button>`).join("")}</div>
+      <div class="ag-pl-lblsize"><span class="ag-t2 ag-small">${t("plLabelSize")}</span><div class="ag-seg small ag-pl-stack" role="tablist" data-seg="pllabelsize" aria-label="${t("plLabelSize")}">${["", ...LABEL_SIZES].map((k) => `<button type="button" role="tab" data-pe="rm-label-size" data-v="${k}" class="${r.size === k ? "on" : ""}" aria-selected="${r.size === k}" title="${k ? "" : esc(this._t("plLabelSizeFloorTip", { size: this._t(`plLabelSize_${this.floor()?.size || "m"}`) }))}">${ic(k ? SIZE_ICON[k] : "layers", 20)}<span>${t(k ? `plLabelSize_${k}` : "plLabelSize_floor")}</span></button>`).join("")}</div></div></div>` : ""}`;
   }
 
   // Titel des Fensters mit dem Namen der Form (seit 1.120.0, Wunsch des Nutzers 2026-12-03: "ich kann nicht mehr sehen, auf welchem Raum ich
@@ -1938,8 +1941,8 @@ export class PlanEditUi {
     const area = r.mode === "area";
     // Zone oder Bereich (seit 1.119.0, Wunsch des Nutzers 2026-12-03): jederzeit in beide Richtungen umstellbar. Bereich: mit einem Bereich
     // von Home Assistant verknüpft, der Name kommt von dort; Zone: eigener Name
-    const modes = [["zone", "plKindZone"], ["area", "plKindArea"]];
-    const mode = chapter(this._t("plKind"), `<div class="ag-seg small ag-pl-mode" role="tablist" data-seg="plmode" aria-label="${t("plKind")}">${modes.map(([k, label]) => `<button type="button" role="tab" data-pe="rm-mode" data-v="${k}" class="${r.mode === k ? "on" : ""}" aria-selected="${r.mode === k}"><span>${t(label)}</span></button>`).join("")}</div>`, this._t(area ? "plKindAreaHint" : "plKindZoneHint"));
+    const modes = [["zone", "plKindZone", "poly"], ["area", "plKindArea", "home"]];
+    const mode = chapter(this._t("plKind"), `<div class="ag-seg small ag-pl-mode" role="tablist" data-seg="plmode" aria-label="${t("plKind")}">${modes.map(([k, label, icon]) => `<button type="button" role="tab" data-pe="rm-mode" data-v="${k}" class="${r.mode === k ? "on" : ""}" aria-selected="${r.mode === k}">${ic(icon, 18)}<span>${t(label)}</span></button>`).join("")}</div>`, this._t(area ? "plKindAreaHint" : "plKindZoneHint"));
     const known = this.areas;
     // Ein Bereich, den es nicht mehr gibt, steht nicht zur Wahl; die Form wird beim Speichern ohnehin zur Zone
     const options = [`<option value="" ${known.some((a) => a.id === r.area) ? "" : "selected"}>${t("plAreaChoose")}</option>`, ...known.map((a) => `<option value="${esc(a.id)}" ${a.id === r.area ? "selected" : ""}>${esc(a.name)}</option>`)].join("");

@@ -7,6 +7,22 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [1.121.0] - 2026-12-03
+
+### Hinzugefügt
+
+- **Alarm auf dem Plan abspielen** (Wunsch eines Nutzers). Jeder aufgezeichnete Alarm im Protokoll hat den Knopf "Auf dem Plan abspielen". Er öffnet ein grosses Fenster (auf dem Handy Vollbild) mit dem Plan und den Zuständen von damals: eine Zeitleiste mit einer Marke je Ereignis, Abspielen und Anhalten, voriges und nächstes Ereignis, das Tempo (0,5× bis 4×) und daneben der Ablauf; ein Tipp auf einen Eintrag des Ablaufs springt dorthin. Was gerade aktiv ist, ist kräftig orange, was vorher aktiv war, schwach und gestrichelt, der Auslöser rot. Jeder Sensor bekommt beim ersten Ansprechen ab dem Auslöser eine Zahl, und eine gepunktete Linie verbindet die Zahlen auf demselben Stockwerk: der Weg durchs Haus. Bei mehreren Stockwerken trägt ein Stockwerk mit Geschehen eine Marke, und "Mitgehen" wechselt beim Abspielen zum Stockwerk, auf dem gerade etwas geschieht. Es ist kein Video: die Aufzeichnung trägt schon jeden Wechsel jedes Sensors der Anlage; das Fenster zeichnet nur daraus und ändert nichts.
+- **Jeder Alarm behält den Plan von damals.** Ab dieser Version legt ein Alarm den Plan ab, wie er war (Formen, Lage und Namen der Sensoren), damit eine spätere Änderung am Plan einen alten Alarm nicht verfälscht. Planbilder werden nicht kopiert: gibt es ein Bild von damals nicht mehr, stehen Bereiche, Zonen und Sensoren ohne Bild da, mit Hinweis. Alarme aus früheren Versionen laufen auf dem heutigen Plan, mit Hinweis.
+- **Vorlauf vor dem Auslöser.** Das Fenster zeigt auch, was die Sensoren der Anlage in der Minute vor dem Alarm taten (aus dem Verlauf von Home Assistant, kurz nach dem Auslösen im Hintergrund gelesen): auf der Zeitleiste schraffiert, ohne Zahlen. Ohne Recorder, oder wenn der Verlauf nichts hat, hat der Alarm einfach keinen Vorlauf.
+- **Protokoll und Alarme gehören zum Backup** (Wunsch eines Nutzers). Ein Backup, das du erstellst oder herunterlädst, trägt je Anlage neu die Ereignisse und die beendeten Alarme mit ihren Aufzeichnungen: was die Anlage ohnehin aufbewahrt, also höchstens ein Jahr (höchstens 5000 Ereignisse und 200 Alarme). Beim Wiederherstellen nimmt der Schalter "Protokoll und Alarme auch dazunehmen" (standardmässig an) nur dazu, was in den gewählten Anlagen fehlt; nichts wird dort ersetzt oder gelöscht, und ein zurückgeholter Alarm lässt den roten Kreis nicht erscheinen. Automatische Backups bleiben ohne Protokoll: sie zeigen Stände der Einstellungen, liegen auf derselben Platte wie das Protokoll selbst und wären sonst jedes Mal "geändert". Codes sind nie enthalten.
+- **Plan: Symbole an den Reitern des Editors** (Wunsch eines Nutzers): Zone und Bereich, die Lage des Namens (ein Balken an seiner Stelle im Rahmen), die Schriftgrösse (ein "A", das wächst) und "Name auf dem Plan anzeigen" tragen je Reiter ein Symbol.
+
+### Geändert
+
+- **Plan: bei offenem Schloss öffnet ein Tipp auf einen Sensor das kleine Sensorfenster** (Wunsch eines Nutzers): wer heranzoomt, kann den Sensor dann auch antippen; Ziehen verschiebt weiterhin die Ansicht.
+- **Plan: die Zahlfelder des Planbilds stehen in einer Flucht**, links und rechts, mit und ohne Einheit (Wunsch eines Nutzers).
+- "Was ist im Backup?" nennt Protokoll und Alarme.
+
 ## [1.120.0] - 2026-12-03
 
 ### Hinzugefügt
@@ -2963,6 +2979,7 @@ Erste Vorabversion: der Kern der Alarmanlage mit Unterstützung für Apple HomeK
 - **Neustart:** Zustand, Verzögerungen und Alarm laufen nach einem Neustart oder beim Ändern der Optionen weiter. Eine Eingangsverzögerung, die während des Neustarts abgelaufen ist, wird zum Alarm. Ein Sensor, der aus "nicht verfügbar" als offen zurückkommt, löst nicht aus.
 - **Sprachen:** Englisch und Deutsch.
 
+[1.121.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.121.0
 [1.120.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.120.0
 [1.119.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.119.0
 [1.118.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.118.0

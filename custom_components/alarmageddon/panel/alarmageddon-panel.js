@@ -10,8 +10,8 @@ const V = new URL(import.meta.url).search;
 const [
   { pickLang, translate }, { CSS },
   { ic, esc, MODE_ICON, MODE_KEY, ARMED, DC, GONE, POLL_MS, SOFT_MS, WS_TIMEOUT_MS, errText, isConnectionError, LOW_BATTERY, copyBtn, copyValue, chapter, iconTitle, dangerTitle, bkAboutBody, accentColor, accentGrid },
-  { ListUi }, { SensorsUi }, { SystemUi }, { ActionsUi }, { NotifyUi }, { LogUi }, { SensorView }, { loaderHtml, loaderStart }, { filePicked }, { SelfTestUi }, { HealthCheckUi }, { HealthLogView }, { WizardUi }, { GroupsUi }, { PlanUi }, { PlanEditUi },
-] = await Promise.all(["strings", "styles", "common", "list", "sensors", "system", "actions", "notify", "log", "sensorview", "loader", "customsounds", "selftest", "healthcheck", "healthlog", "wizard", "groups", "plan", "planedit"].map((name) => import(`./${name}.js${V}`)));
+  { ListUi }, { SensorsUi }, { SystemUi }, { ActionsUi }, { NotifyUi }, { LogUi }, { SensorView }, { loaderHtml, loaderStart }, { filePicked }, { SelfTestUi }, { HealthCheckUi }, { HealthLogView }, { WizardUi }, { GroupsUi }, { PlanUi }, { PlanEditUi }, { ReplayUi },
+] = await Promise.all(["strings", "styles", "common", "list", "sensors", "system", "actions", "notify", "log", "sensorview", "loader", "customsounds", "selftest", "healthcheck", "healthlog", "wizard", "groups", "plan", "planedit", "replay"].map((name) => import(`./${name}.js${V}`)));
 /** Nach so langer Abwesenheit startet das Panel wieder auf der Übersicht (Merkzettel für Reiter und Unterreiter) */
 const AWAY_MS = 30 * 60 * 1000;
 // Knopf des Einrichtungsassistenten im Kopf (1.71.0): der Zauberstab schwingt einmal, so lange nach dem Erscheinen (Wunsch des Nutzers: "nach 5 Sekunden")
@@ -26,7 +26,7 @@ const WAND_STARS = ["M7.5,5.6L5,7L6.4,4.5L5,2L7.5,3.4L10,2L8.6,4.5L10,7L7.5,5.6Z
 const SUBS = ["sensors", "actions", "notify", "system"];
 
 // Knöpfe, die einen Dialog ohne Speichern schliessen (das X löst den ersten gefundenen aus)
-const DLG_CANCEL = '[data-wf="close"],[data-sen="pick-close"],[data-sen="presets-cancel"],[data-sen="papply-cancel"],[data-sys="code-close"],[data-sys="rt-cancel"],[data-wf="mon-cancel-form"],[data-wf="mon-step-cancel"],[data-act="close-code"],[data-c="no"],[data-sen="close-detail"],[data-list="vdone"],[data-nt="kind-cancel"],[data-wz="mpick-close"],[data-pe="cancel"],[data-pe="floors-close"],[data-pe="floor-cancel"],[data-pe="room-cancel"]';
+const DLG_CANCEL = '[data-wf="close"],[data-sen="pick-close"],[data-sen="presets-cancel"],[data-sen="papply-cancel"],[data-sys="code-close"],[data-sys="rt-cancel"],[data-wf="mon-cancel-form"],[data-wf="mon-step-cancel"],[data-act="close-code"],[data-c="no"],[data-sen="close-detail"],[data-list="vdone"],[data-nt="kind-cancel"],[data-wz="mpick-close"],[data-pe="cancel"],[data-pe="floors-close"],[data-pe="floor-cancel"],[data-pe="room-cancel"],[data-rp="close"]';
 
 class AlarmageddonPanel extends HTMLElement {
   constructor() {
@@ -57,6 +57,7 @@ class AlarmageddonPanel extends HTMLElement {
     this.wizard = new WizardUi(this); // Einrichtungsassistent (1.69.0)
     this.plan = new PlanUi(this); // Plan der Übersicht (1.112.0)
     this.planEdit = new PlanEditUi(this);
+    this.replay = new ReplayUi(this); // Alarm auf dem Plan abspielen (1.121.0)
   }
 
   // Ansicht des gewählten Reiters unter Konfiguration
@@ -111,7 +112,7 @@ class AlarmageddonPanel extends HTMLElement {
       <dialog class="ag-dlg" id="ag-code"></dialog><dialog class="ag-dlg" id="ag-rename"></dialog><dialog class="ag-dlg" id="ag-add"></dialog><dialog class="ag-dlg ag-wide" id="ag-accent"></dialog><dialog class="ag-dlg" id="ag-reset"></dialog><dialog class="ag-dlg" id="ag-delete"></dialog><dialog class="ag-dlg" id="ag-discard"></dialog><dialog class="ag-dlg" id="ag-view"></dialog>
       <dialog class="ag-dlg ag-wide" id="ag-presets"></dialog><dialog class="ag-dlg ag-wide" id="ag-papply"></dialog><dialog class="ag-dlg ag-wide" id="ag-rtlist"></dialog><dialog class="ag-dlg ag-wide" id="ag-bklist"></dialog><dialog class="ag-dlg ag-wide" id="ag-cslist"></dialog><dialog class="ag-dlg ag-wide" id="ag-codelist"></dialog><dialog class="ag-dlg ag-wide" id="ag-grouplist"></dialog><dialog class="ag-dlg ag-wide" id="ag-group"></dialog><dialog class="ag-dlg ag-wide ag-svdlg" id="ag-dlview"></dialog><dialog class="ag-dlg ag-sheetdlg" id="ag-sheet"></dialog>
       <dialog class="ag-dlg ag-wide" id="ag-step"></dialog><dialog class="ag-dlg ag-wide" id="ag-xfer"></dialog><dialog class="ag-dlg ag-wide" id="ag-mon"></dialog><dialog class="ag-dlg ag-wide" id="ag-monstep"></dialog><dialog class="ag-dlg" id="ag-codes"></dialog><dialog class="ag-dlg" id="ag-confirm"></dialog><dialog class="ag-dlg ag-wide" id="ag-pick"></dialog><dialog class="ag-dlg ag-wide ag-svdlg" id="ag-sensor"></dialog><dialog class="ag-dlg ag-wide" id="ag-selftest"></dialog><dialog class="ag-dlg ag-wide" id="ag-stchecked"></dialog><dialog class="ag-dlg ag-wide" id="ag-hclist"></dialog><dialog class="ag-dlg ag-wide ag-svdlg" id="ag-hclog"></dialog><dialog class="ag-dlg ag-wide" id="ag-hcform"></dialog><dialog class="ag-dlg" id="ag-wzask"></dialog><dialog class="ag-dlg ag-wide" id="ag-ntkind"></dialog><dialog class="ag-dlg ag-wide" id="ag-wzpick"></dialog>
-      <dialog class="ag-dlg ag-pl-dlg" id="ag-planedit"></dialog><dialog class="ag-dlg ag-wide" id="ag-plfloors"></dialog><dialog class="ag-dlg ag-wide" id="ag-plfloor"></dialog><dialog class="ag-dlg ag-wide" id="ag-plroom"></dialog><dialog class="ag-dlg" id="ag-plmark"></dialog></div>`;
+      <dialog class="ag-dlg ag-pl-dlg" id="ag-planedit"></dialog><dialog class="ag-dlg ag-pl-dlg ag-rp-dlg" id="ag-replay"></dialog><dialog class="ag-dlg ag-wide" id="ag-plfloors"></dialog><dialog class="ag-dlg ag-wide" id="ag-plfloor"></dialog><dialog class="ag-dlg ag-wide" id="ag-plroom"></dialog><dialog class="ag-dlg" id="ag-plmark"></dialog></div>`;
     this._content = this._root.querySelector(".ag-content");
     if (typeof ResizeObserver !== "undefined") new ResizeObserver(() => this._stickySync()).observe(this._content);
     this._initSeg(this._root);
@@ -2116,6 +2117,9 @@ class AlarmageddonPanel extends HTMLElement {
     if (pv && this.plan.onClick(pv, ev)) return;
     const pe = ev.target.closest("[data-pe]");
     if (pe && this.planEdit.onClick(pe, ev)) return;
+    // Alarm auf dem Plan abspielen (1.121.0)
+    const rp = ev.target.closest("[data-rp]");
+    if (rp && this.replay.onClick(rp)) return;
     // Empfängergruppen (1.100.0): Kapitel, Zeile im Assistenten, Fenster mit Liste und Formular
     const grp = ev.target.closest("[data-grp]");
     if (grp && this.groups.onClick(grp)) return;
@@ -2275,6 +2279,7 @@ class AlarmageddonPanel extends HTMLElement {
 
   _onInput(ev) {
     const el = ev.target;
+    if (el.dataset?.rp && this.replay.onInput(el)) return;
     if (el.dataset?.pe && this.planEdit.onInput(el)) return;
     if (el.dataset?.wz && this.wizard.onInput(el)) return;
     if (el.dataset?.grp && this.groups.onInput(el)) return;

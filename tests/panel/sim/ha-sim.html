@@ -572,6 +572,11 @@
       }));
     }
     if (msg.type === "alarmageddon/save_plans") return window.__savePlans(msg);
+    if (msg.type === "alarmageddon/recording_replay") {
+      (window.__replayCalls = window.__replayCalls || []).push(msg.recording);
+      if (params.get("replay") === "fail") throw { code: "unknown_error", message: "Fehler im Test" };
+      return window.__replayOf?.[msg.recording]?.() || { plan: null, pre: null };
+    }
     if (msg.type === "alarmageddon/alarm_seen") {
       const sys = window.__systems.find((s) => s.entry_id === msg.entry_id);
       const seen = msg.seen !== false;
@@ -610,10 +615,27 @@
         { t: r(61), kind: "notified", type: "triggered" },
         { t: r(61), kind: "step", step: "action", action: "siren.turn_on", targets: ["siren.flur"], test: false },
       ] };
+      // Wiedergabe auf dem Plan (1.121.0, ?replay=sample): ein Alarm mit Abbild des Plans und Vorlauf, über zwei Stockwerke
+      const p = ago(200);
+      const replayed = { id: p(0), start: p(0), end: p(23), ended_by: "Diego", mode: "away", sensor: "binary_sensor.terrassentuer", replay: { plan: true, pre: true }, entries: [
+        { t: p(-0.4), kind: "sensor", sensor: "binary_sensor.terrassentuer", to: "on" },
+        { t: p(0), kind: "state", state: "triggered", sensor: "binary_sensor.terrassentuer" },
+        { t: p(4), kind: "sensor", sensor: "binary_sensor.bewegung_wohnzimmer", to: "on" },
+        { t: p(11), kind: "sensor", sensor: "binary_sensor.bewegung_flur", to: "on" },
+        { t: p(14), kind: "sensor", sensor: "binary_sensor.bewegung_wohnzimmer", to: "off" },
+        { t: p(19), kind: "sensor", sensor: "binary_sensor.bewegung_garage", to: "on" },
+        { t: p(21), kind: "sensor", sensor: "binary_sensor.fenster_gast", to: "on" },
+        { t: p(23), kind: "state", state: "disarmed", by: "Diego" },
+      ] };
+      window.__replayOf = { [replayed.id]: () => ({
+        plan: { floors: window.__sampleFloors().map((f) => (f.id === "fl_aaaaaaaa0002" ? { ...f, marks: f.marks.map((m) => (m.e === "binary_sensor.bewegung_flur" ? { ...m, x: 200, y: 250 } : m)) } : f)) },
+        pre: { from: p(-60), entries: [{ t: p(-60), sensor: "binary_sensor.fenster_kueche", to: "on", init: true }, { t: p(-30), sensor: "binary_sensor.haustuer", to: "on" }, { t: p(-25), sensor: "binary_sensor.haustuer", to: "off" }] },
+      }) };
       const open = params.get("alarm") === "open";
       // Tests können weitere Alarme vorgeben (window.__moreRecordings) und Alarme löschen (delete_recording, window.__deleted)
       const gone = window.__deleted || [];
-      const list = [...(open ? [running, closed] : [closed]), ...(window.__moreRecordings || [])].filter((r) => !gone.includes(r.id));
+      const list = [...(open ? [running, closed] : [closed]), ...(params.get("replay") ? [replayed] : []), ...(window.__moreRecordings || [])].filter((r) => !gone.includes(r.id));
+      for (const r of list) r.replay = r.replay || { plan: false, pre: false };
       // "Gelesen" (1.82.0): vom Test gesetzt (alarm_seen); mit ?alarmunseen ist der neueste Alarm zunächst ungelesen
       const seenMap = window.__seenMap || {};
       list.forEach((r, i) => { r.seen = r.id in seenMap ? seenMap[r.id] : !(params.get("alarmunseen") && i === 0 && !(window.__alarmSeen || []).length); });
@@ -644,7 +666,7 @@
     }
     if (msg.type === "alarmageddon/export") {
       return { format: "alarmageddon", version: 1, integration_version: "0.5.0", created: new Date().toISOString(), settings: { presets: window.__presets, notify: window.__notify },
-        systems: window.__systems.map((s) => ({ title: s.title, options: { workflows: s.workflows, sensor_options: s.sensor_options } })) };
+        systems: window.__systems.map((s) => ({ title: s.title, options: { workflows: s.workflows, sensor_options: s.sensor_options }, ...(params.get("backuplog") ? { log: { events: s.events, recordings: [{ id: "x" }] } } : {}) })) };
     }
     if (msg.type === "alarmageddon/backups" || msg.type === "alarmageddon/backup_create" || msg.type === "alarmageddon/backup_get" || msg.type === "alarmageddon/backup_delete") {
       window.__backups = window.__backups || [];
@@ -724,9 +746,12 @@
       const missing = (d.systems || []).filter((s) => !titles.has(s.title.toLowerCase())).map((s) => s.title);
       const items = (d.systems || []).map((s, index) => ({ index, title: s.title, default: titles.get(s.title.toLowerCase())?.entry_id || null }));
       const targets = window.__systems.map((s) => ({ entry_id: s.entry_id, title: s.title })).sort((a, b) => a.title.localeCompare(b.title));
-      if (msg.dry_run) return { systems: found, missing, settings: !!d.settings, items, targets };
+      // Protokoll und Alarme im Backup (1.121.0): Zahlen für den Schalter, null ohne
+      const withLog = (d.systems || []).filter((s) => s.log);
+      const log = withLog.length ? { events: withLog.reduce((n, s) => n + (s.log.events || []).length, 0), alarms: withLog.reduce((n, s) => n + (s.log.recordings || []).length, 0) } : null;
+      if (msg.dry_run) return { systems: found, missing, settings: !!d.settings, items, targets, log };
       // 1.33.0: Wahl je Anlage der Sicherung (ohne Wahl wie bisher über den Namen)
-      window.__importCalls = (window.__importCalls || []).concat([JSON.parse(JSON.stringify({ mapping: msg.mapping ?? null, restore_settings: msg.restore_settings ?? true }))]);
+      window.__importCalls = (window.__importCalls || []).concat([JSON.parse(JSON.stringify({ mapping: msg.mapping ?? null, restore_settings: msg.restore_settings ?? true, restore_log: msg.restore_log ?? true }))]);
       const mapping = msg.mapping ?? items.filter((i) => i.default).map((i) => ({ index: i.index, target: i.default }));
       const seen = new Set();
       for (const m of mapping) {
@@ -1375,6 +1400,7 @@
     { id: "fl_aaaaaaaa0003", name: "Garage", short: "GA", image: null, h: 750, marks: [{ e: "binary_sensor.garagentor", x: 500, y: 90 }, { e: "binary_sensor.bewegung_garage", x: 500, y: 330 }],
       rooms: [{ id: "rm_aaaaaaaa0031", name: "Garage", pts: [[150, 120], [850, 120], [850, 640], [150, 640]], sensors: ["binary_sensor.garagentor", "binary_sensor.bewegung_garage"] }] },
   ];
+  window.__sampleFloors = sampleFloors;
   // ?plan=tall: wie "sample", aber das Erdgeschoss im Hochformat (1000 x 1450), wie ein hoher Grundriss auf einem grossen Bildschirm
   if (params.get("plan") === "sample" || params.get("plan") === "tall") {
     const svg = planSvg();

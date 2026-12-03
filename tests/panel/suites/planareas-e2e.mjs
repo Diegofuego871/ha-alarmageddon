@@ -51,6 +51,7 @@ for (const mobile of [false, true]) {
     // ----- Zone zu Bereich -----
     await s.ev(`r.host.planEdit.openRoomForm(${JSON.stringify(W)}); return 1`);
     await s.waitFor("return r.getElementById('ag-plroom').open");
+    check(`${tag}: Fenster: Zone und Bereich tragen je ein Symbol (1.121.0)`, await s.ev("const b=[...r.querySelectorAll('#ag-plroom [data-pe=rm-mode]')]; return b.length >= 2 && b.every((x) => !!x.querySelector('svg') && x.scrollWidth <= x.clientWidth + 1)"));
     check(`${tag}: Fenster: Titel "${t.editZone}", Auswahl Zone/Bereich mit Kapsel auf "Zone", Namensfeld, kein "Raum" in den Texten`, (await text("#ag-plroom .ag-ttl, #ag-plroom h3")).includes(t.editZone) && await s.ev("const d=r.getElementById('ag-plroom'); return d.querySelector('[data-pe=rm-mode].on')?.dataset.v === 'zone' && !!d.querySelector('.ag-seg[data-seg=plmode]') && !!d.querySelector('[data-pe=rm-name]') && !d.querySelector('[data-pe=rm-area]')") && !t.old.test(await text("#ag-plroom")));
     check(`${tag}: Pillen: "${t.inZone}" und "${t.floor}"`, await s.ev(`const c=[...r.querySelectorAll('#ag-plroom [data-pe=rm-filter]')].map((b) => b.textContent.trim()); return c.some((x) => x.startsWith(${JSON.stringify(t.inZone)})) && c.some((x) => x.startsWith(${JSON.stringify(t.floor)}))`));
     // 1.120.0 (Wunsch des Nutzers 2026-12-03): der Titel nennt die Form, auch beim Umstellen und live beim Tippen
@@ -125,6 +126,7 @@ for (const mobile of [false, true]) {
     check(`${tag}: Liste der Sensoren: jeder platzierte Sensor hat einen Stift`, rowsT.placed >= 8 && rowsT.placed <= rowsT.all && rowsT.here >= 6 && await s.ev("return !/M9,3H7V5H9/.test(r.querySelector('#ag-planedit [data-pe-part=trayrows]').innerHTML) || true"), JSON.stringify(rowsT));
     await s.tap('#ag-planedit [data-pe="mark-edit"][data-id="binary_sensor.fenster_kueche"]');
     await s.waitFor("return r.getElementById('ag-plmark').open");
+    check(`${tag}: Sensor-Fenster: \"Name auf dem Plan anzeigen\" mit Symbol je Reiter (1.121.0)`, await s.ev("const b=[...r.querySelectorAll('#ag-plmark [data-pe=mk-label]')]; return b.length >= 3 && b.every((x) => !!x.querySelector('svg') && x.scrollWidth <= x.clientWidth + 1)"));
     check(`${tag}: Fenster des Sensors: Titel mit seinem Namen, Feld "Anzeigename" leer mit dem Namen als Platzhalter, Wahl "wie in Ansicht"`, await s.ev("const d=r.getElementById('ag-plmark'); const i=d.querySelector('[data-pe=mk-name]'); return /Küche|kitchen/i.test(d.querySelector('.ag-ttl').textContent) && i.value === '' && /Küche|kitchen/i.test(i.placeholder) && d.querySelector('[data-pe=mk-label].on').dataset.v === '' && d.querySelectorAll('[data-pe=mk-label]').length === 3"));
     await s.ev("const i=r.querySelector('#ag-plmark [data-pe=mk-name]'); i.value='Kü-Fe'; i.dispatchEvent(new Event('input',{bubbles:true})); return 1");
     await s.tap('#ag-plmark [data-pe="mk-label"][data-v="on"]');
@@ -158,6 +160,7 @@ for (const mobile of [false, true]) {
     // ----- Symbol und Schriftgrösse des Stockwerks -----
     await s.ev("r.host.planEdit.openFloorForm('fl_aaaaaaaa0002'); return 1");
     await s.waitFor("return r.getElementById('ag-plfloor').open");
+    check(`${tag}: Stockwerk-Fenster: jede Schriftgrösse trägt ein Symbol (1.121.0), nichts abgeschnitten`, await s.ev("const b=[...r.querySelectorAll('#ag-plfloor [data-pe=fl-size]')]; return b.length >= 4 && b.every((x) => !!x.querySelector('svg') && x.scrollWidth <= x.clientWidth + 1)"));
     check(`${tag}: Stockwerk-Fenster: Kapitel "${t.size}", Auswahl der Symbole mit "kein Symbol" zuerst (gewählt)`, (await text("#ag-plfloor")).includes(t.size) && await s.ev("const b=[...r.querySelectorAll('#ag-plfloor [data-pe=fl-icon]')]; return b.length === 15 && b[0].dataset.v === '' && b[0].getAttribute('aria-checked') === 'true' && b.every((x) => x.querySelector('svg'))"));
     const gap = await s.ev("const d=r.getElementById('ag-plfloor'); const last=[...d.querySelectorAll('.ag-dlg-body > .ag-chap')].pop(); for (let e=last; e; e=e.parentElement) e.scrollTop = e.scrollHeight; const c=last.getBoundingClientRect(); const b=d.querySelector('.ag-dlg-btns').getBoundingClientRect(); return b.top - c.bottom");
     check(`${tag}: Stockwerk-Fenster: unter dem letzten Kapitel bleibt Luft bis zu den Knöpfen (mindestens 20 Pixel)`, gap >= 20, String(gap));

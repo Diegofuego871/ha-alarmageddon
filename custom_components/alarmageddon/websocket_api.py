@@ -181,6 +181,7 @@ def async_register(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_stop_workflow)
     websocket_api.async_register_command(hass, ws_acknowledge)
     websocket_api.async_register_command(hass, ws_delete_recording)
+    websocket_api.async_register_command(hass, ws_recording_replay)
     websocket_api.async_register_command(hass, ws_alarm_seen)
     websocket_api.async_register_command(hass, ws_routine_entities)
     websocket_api.async_register_command(hass, ws_monitor_entities)
@@ -1483,6 +1484,26 @@ async def ws_delete_recording(hass: HomeAssistant, connection, msg: dict[str, An
 
 
 @websocket_api.websocket_command(
+    {vol.Required("type"): f"{DOMAIN}/recording_replay", vol.Required("entry_id"): str, vol.Required("recording"): vol.All(str, vol.Length(min=1, max=64))}
+)
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_recording_replay(hass: HomeAssistant, connection, msg: dict[str, Any]) -> None:
+    """
+    Wiedergabe eines Alarms auf dem Plan (1.121.0): das Abbild des Plans von damals und der Vorlauf vor dem Auslöser, nur auf Abruf (nie in der Antwort `log`, die bei offenem Protokoll alle 5 Sekunden geprüft wird).
+    Fehlt eines (Alarm aus einer früheren Version, kein Plan, kein Verlauf), steht dort null: das Panel nimmt dann den heutigen Plan.
+    """
+    if (entry := _entry(hass, connection, msg)) is None:
+        return
+    recorder = entry.runtime_data.recorder
+    result = recorder.replay_data(msg["recording"]) if recorder else None
+    if result is None:
+        connection.send_error(msg["id"], "not_found", "No such alarm")
+        return
+    connection.send_result(msg["id"], result)
+
+
+@websocket_api.websocket_command(
     {vol.Required("type"): f"{DOMAIN}/alarm_seen", vol.Required("entry_id"): str, vol.Required("recording"): vol.All(str, vol.Length(min=1, max=64)), vol.Optional("seen", default=True): bool}
 )
 @websocket_api.require_admin
@@ -2142,6 +2163,8 @@ async def ws_export(hass: HomeAssistant, connection, msg: dict[str, Any]) -> Non
         # ohne Angabe gilt wie bisher der gleiche Name
         vol.Optional("mapping"): [{vol.Required("index"): int, vol.Required("target"): str, vol.Optional("name", default=""): vol.All(str, vol.Length(max=60))}],
         vol.Optional("restore_settings", default=True): bool,
+        # Protokoll und Alarme des Backups dazunehmen (1.121.0); ein Backup ohne sie ändert nichts
+        vol.Optional("restore_log", default=True): bool,
     }
 )
 @websocket_api.require_admin
@@ -2162,7 +2185,7 @@ async def _restore_flow(hass: HomeAssistant, connection, msg: dict[str, Any], ra
         connection.send_result(msg["id"], backup.plan(hass, data))
         return
     try:
-        result = await backup.async_restore(hass, data, msg.get("mapping"), msg["restore_settings"])
+        result = await backup.async_restore(hass, data, msg.get("mapping"), msg["restore_settings"], msg["restore_log"])
     except backup.RestoreError as err:
         connection.send_error(msg["id"], err.code, "Invalid choice of alarm systems")
         return
@@ -2180,6 +2203,8 @@ async def _restore_flow(hass: HomeAssistant, connection, msg: dict[str, Any], ra
         vol.Optional("dry_run", default=False): bool,
         vol.Optional("mapping"): [{vol.Required("index"): int, vol.Required("target"): str, vol.Optional("name", default=""): vol.All(str, vol.Length(max=60))}],
         vol.Optional("restore_settings", default=True): bool,
+        # Protokoll und Alarme des Backups dazunehmen (1.121.0); ein Backup ohne sie ändert nichts
+        vol.Optional("restore_log", default=True): bool,
     }
 )
 @websocket_api.require_admin
@@ -2400,7 +2425,7 @@ async def ws_log(hass: HomeAssistant, connection, msg: dict[str, Any]) -> None:
             "entry_id": entry.entry_id,
             "title": entry.title,
             "events": rt.events.events,
-            "recordings": rt.recorder.recordings if rt.recorder else [],
+            "recordings": rt.recorder.public() if rt.recorder else [],
             "recording": bool(rt.recorder and rt.recorder.current),
         })
     systems.sort(key=lambda s: s["title"].lower())

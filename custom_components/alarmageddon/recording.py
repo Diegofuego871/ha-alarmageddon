@@ -11,8 +11,12 @@ Texte: das Panel formuliert sie in der Sprache von HA.
 
 from __future__ import annotations
 
-from datetime import timedelta
-
+import asyncio
+import copy
+import json
+import logging
+from datetime import datetime, timedelta
+from functools import partial
 from typing import Any
 
 from homeassistant.components.alarm_control_panel import AlarmControlPanelState
@@ -22,8 +26,26 @@ from homeassistant.helpers.event import async_track_state_change_event
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
-from .const import KEEP_DAYS, RECORDINGS_ENTRIES_KEEP, RECORDINGS_KEEP, RECORDINGS_STORE_KEY
+from .const import (
+    DATA_PLANS,
+    KEEP_DAYS,
+    RECORDING_PLAN_MAX,
+    RECORDING_PRE_DELAY,
+    RECORDING_PRE_MAX,
+    RECORDING_PRE_SECONDS,
+    RECORDING_PRE_TIMEOUT,
+    RECORDINGS_ENTRIES_KEEP,
+    RECORDINGS_KEEP,
+    RECORDINGS_STORE_KEY,
+)
 from .controller import AlarmController
+from .events import iso_time, plain
+from .last_change import _item
+from .plans import PLAN_SENSOR_RE_C, valid_snapshot
+
+_LOGGER = logging.getLogger(__name__)
+# Was die Wiedergabe auf dem Plan braucht (1.121.0): nur auf Abruf beim Panel, nie in der Antwort `log`
+_REPLAY_KEYS = ("plan", "pre")
 
 _ACTIVE = (AlarmControlPanelState.PENDING, AlarmControlPanelState.TRIGGERED)
 # Einträge, die ein flatternder Sensor beliebig oft erzeugen kann: sie unterliegen der Grenze je Alarm
@@ -50,6 +72,9 @@ class AlarmRecorder:
         self._unsubs: list[CALLBACK_TYPE] = []
         self._unsub_sensors: CALLBACK_TYPE | None = None
         self._save_pending = False  # ein verzögertes Schreiben steht aus (siehe _save)
+        self._pre_task: asyncio.Task | None = None  # liest den Vorlauf des laufenden Alarms aus dem Verlauf
+        self._public: list[dict[str, Any]] = []
+        self._public_rev = -1
 
     @property
     def current(self) -> dict[str, Any] | None:
@@ -71,6 +96,43 @@ class AlarmRecorder:
         """Alarme, die vor mehr als einem Jahr begannen, verwerfen; ein laufender bleibt immer (neueste zuerst, Zeiten ISO in UTC)."""
         limit = (dt_util.utcnow() - timedelta(days=KEEP_DAYS)).isoformat()
         self.recordings[:] = [r for r in self.recordings if r.get("end") is None or str(r.get("start") or limit) >= limit][:RECORDINGS_KEEP]
+
+    def public(self) -> list[dict[str, Any]]:
+        """
+        Die Alarme für das Panel: ohne Abbild des Plans und Vorlauf (die holt die Wiedergabe auf Abruf, `replay_data`), dafür mit `replay`, was vorhanden
+        ist. Je Stand nur einmal gebaut: die Antwort läuft bei offenem Panel laufend.
+        """
+        if self._public_rev != self.rev:
+            self._public = [
+                {**{k: v for k, v in r.items() if k not in _REPLAY_KEYS}, "replay": {"plan": isinstance(r.get("plan"), dict), "pre": isinstance(r.get("pre"), dict)}}
+                for r in self.recordings
+            ]
+            self._public_rev = self.rev
+        return self._public
+
+    def replay_data(self, record_id: str) -> dict[str, Any] | None:
+        """Abbild des Plans und Vorlauf eines Alarms (None: den Alarm gibt es nicht)."""
+        record = next((r for r in self.recordings if r.get("id") == record_id), None)
+        if record is None:
+            return None
+        return {"plan": record.get("plan"), "pre": record.get("pre")}
+
+    @callback
+    def async_import(self, records: list[dict[str, Any]]) -> int:
+        """
+        Alarme aus einem Backup dazunehmen (1.121.0): nur, was es hier noch nicht gibt (Kennung = Beginn); ein vorhandener oder laufender Alarm bleibt
+        unberührt. Zurückgeholte Alarme gelten als gesehen (kein roter Kreis für alte Alarme). Ergebnis: Zahl der neuen Alarme.
+        """
+        known = {r.get("id") for r in self.recordings}
+        new = [{**r, "seen": True} for r in records if r.get("id") not in known and r.get("end") is not None]
+        if not new:
+            return 0
+        # Neueste zuerst; ein laufender Alarm bleibt an erster Stelle (`current`)
+        self.recordings = sorted([*self.recordings, *new], key=lambda r: (r.get("end") is None, str(r.get("start") or "")), reverse=True)
+        self._prune()
+        self.rev += 1
+        self._save()
+        return len(new)
 
     @callback
     def async_delete(self, record_id: str) -> str:
@@ -170,6 +232,63 @@ class AlarmRecorder:
             record["entries"].append({"t": st.last_changed.isoformat(), "kind": "sensor", "sensor": sensor, "to": st.state})
         self._add({"kind": "state", "state": str(self._ctl.state), **({"sensor": sensor} if sensor else {})})
         self._watch_sensors()
+        # Wiedergabe auf dem Plan (1.121.0): Abbild des Plans von jetzt und der Vorlauf aus dem Verlauf. Beides ist Zusatz und steht im `try`:
+        # nichts davon darf die Aufzeichnung, die Alarmaktionen oder die Meldung aufhalten oder verhindern.
+        try:
+            if (snapshot := self._plan_snapshot()) is not None:
+                record["plan"] = snapshot
+        except Exception:  # noqa: BLE001 - nie ein Fehler in den Alarm
+            _LOGGER.exception("The plan could not be stored with the alarm recording")
+        try:
+            self._stop_pre()
+            self._pre_task = self.hass.async_create_background_task(self._async_pre(record, dt_util.utcnow()), "alarmageddon recording lead-in")
+        except Exception:  # noqa: BLE001 - nie ein Fehler in den Alarm
+            _LOGGER.exception("The lead-in of the alarm recording could not be started")
+
+    def _plan_snapshot(self) -> dict[str, Any] | None:
+        """Der Plan, wie er jetzt ist (Formen, Sensoren, Kennungen der Bilder; nie ein Bild selbst); None ohne Plan oder bei einem zu grossen."""
+        plans = self.hass.data.get(DATA_PLANS)
+        floors = getattr(plans, "floors", None)
+        if not floors:
+            return None
+        if len(json.dumps(floors)) > RECORDING_PLAN_MAX:
+            return None
+        return {"floors": copy.deepcopy(floors)}
+
+    @callback
+    def _stop_pre(self) -> None:
+        if self._pre_task is not None and not self._pre_task.done():
+            self._pre_task.cancel()
+        self._pre_task = None
+
+    async def _async_pre(self, record: dict[str, Any], start: datetime) -> None:
+        """
+        Vorlauf: was die Sensoren der Anlage in den Sekunden vor dem Alarm taten, aus dem Verlauf von Home Assistant. Eine Hintergrundaufgabe mit
+        Zeitgrenze; ohne Recorder, bei einem Fehler oder wenn der Verlauf nicht antwortet, bleibt der Alarm ohne Vorlauf.
+        """
+        try:
+            sensors = sorted(self._ctl.all_sensors())
+            if not sensors or "recorder" not in self.hass.config.components:
+                return
+            await asyncio.sleep(RECORDING_PRE_DELAY)
+            from homeassistant.components.recorder import get_instance, history  # noqa: PLC0415 - nur mit Recorder
+
+            begin = start - timedelta(seconds=RECORDING_PRE_SECONDS)
+            async with asyncio.timeout(RECORDING_PRE_TIMEOUT):
+                states = await get_instance(self.hass).async_add_executor_job(
+                    partial(history.get_significant_states, self.hass, begin, start, sensors,
+                            significant_changes_only=False, minimal_response=True, no_attributes=True, include_start_time_state=True)
+                )
+            entries = pre_entries(states, begin, start, record.get("entries") or [])
+            if record not in self.recordings:
+                return  # inzwischen gelöscht
+            record["pre"] = {"from": begin.isoformat(), "entries": entries}
+            self.rev += 1
+            self._save()
+        except asyncio.CancelledError:
+            raise
+        except Exception:  # noqa: BLE001 - der Vorlauf ist Zusatz
+            _LOGGER.warning("The lead-in of the alarm recording could not be read from the history")
 
     @callback
     def _watch_sensors(self) -> None:
@@ -267,8 +386,106 @@ class AlarmRecorder:
             unsub()
         self._unsubs = []
         self._unwatch()
+        self._stop_pre()
         self._save_pending = False  # sofort schreiben verwirft den geplanten Termin
         await self._store.async_save(self.recordings)
+
+
+def _to(state: str) -> str:
+    return state if state in (STATE_ON, STATE_OFF) else "gone"
+
+
+def pre_entries(states: dict[str, list[Any]], begin: datetime, start: datetime, recorded: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """
+    Aus den Zuständen des Verlaufs die Einträge des Vorlaufs: je Sensor der Stand zu Beginn (`init`, nur wenn er nicht "zu" war) und jeder Wechsel
+    bis zum Alarm, aufsteigend. Was die Aufzeichnung selbst schon trägt (der Auslöser mit seinem echten Zeitpunkt), steht nicht noch einmal da.
+    """
+    have: list[tuple[str, str, datetime]] = []
+    for e in recorded:
+        if e.get("kind") == "sensor" and (when := dt_util.parse_datetime(str(e.get("t") or ""))) is not None:
+            have.append((str(e.get("sensor")), str(e.get("to")), when))
+    first: list[dict[str, Any]] = []
+    changes: list[dict[str, Any]] = []
+    for sensor, items in states.items():
+        last: str | None = None
+        opened = False  # der Stand zu Beginn ist festgehalten
+        for when, state in sorted(p for item in items if (p := _item(item))):
+            to = _to(state)
+            if when <= begin:
+                last = to
+                continue
+            if when >= start + timedelta(seconds=1):
+                break
+            if not opened:
+                opened = True
+                if last is not None and last != "off":
+                    first.append({"t": begin.isoformat(), "sensor": sensor, "to": last, "init": True})
+            # Der Recorder rundet Zeiten anders als der Zustand im Speicher: derselbe Wechsel liegt höchstens eine Sekunde daneben
+            known = any(s == sensor and t == to and abs((w - when).total_seconds()) < 1 for s, t, w in have)
+            if to != last and not known:
+                changes.append({"t": when.isoformat(), "sensor": sensor, "to": to})
+            last = to
+        if not opened and last is not None and last != "off":
+            first.append({"t": begin.isoformat(), "sensor": sensor, "to": last, "init": True})  # den ganzen Vorlauf über offen oder ausgefallen
+    changes.sort(key=lambda e: e["t"])
+    room = max(0, RECORDING_PRE_MAX - len(first))
+    return [*first[:RECORDING_PRE_MAX], *(changes[-room:] if room else [])]
+
+
+def _valid_pre(raw: Any) -> dict[str, Any] | None:
+    if not isinstance(raw, dict) or not iso_time(raw.get("from")) or not isinstance(raw.get("entries"), list):
+        return None
+    entries = []
+    for item in raw["entries"][:RECORDING_PRE_MAX]:
+        if not isinstance(item, dict) or not iso_time(item.get("t")) or not isinstance(item.get("sensor"), str) or not PLAN_SENSOR_RE_C.match(item["sensor"]) or item.get("to") not in ("on", "off", "gone"):
+            continue
+        entries.append({"t": item["t"], "sensor": item["sensor"], "to": item["to"], **({"init": True} if item.get("init") is True else {})})
+    return {"from": raw["from"], "entries": entries}
+
+
+def valid_backup_recordings(raw: Any) -> list[dict[str, Any]]:
+    """
+    Alarme aus einem Backup (1.121.0): nur beendete, mit geprüften Werten; ein ungültiger Alarm oder Eintrag fällt weg (die Aufzeichnungen sind
+    Zusatz, ein Backup scheitert nie daran). Das Abbild des Plans wird wie ein Plan geprüft.
+    """
+    out: list[dict[str, Any]] = []
+    seen: set[str] = set()
+    for item in raw if isinstance(raw, list) else []:
+        if len(out) >= RECORDINGS_KEEP:
+            break
+        if not isinstance(item, dict) or not iso_time(item.get("id")) or item["id"] in seen or not iso_time(item.get("start")) or not iso_time(item.get("end")):
+            continue
+        if not isinstance(item.get("entries"), list):
+            continue
+        entries = []
+        for entry in item["entries"][: 2 * RECORDINGS_ENTRIES_KEEP + 20]:
+            if not isinstance(entry, dict) or not iso_time(entry.get("t")) or not isinstance(entry.get("kind"), str):
+                continue
+            try:
+                entries.append(plain(entry))
+            except (ValueError, RecursionError):
+                continue
+        try:
+            record: dict[str, Any] = {
+                "id": item["id"], "start": item["start"], "end": item["end"],
+                "ended_by": plain(item.get("ended_by")) if isinstance(item.get("ended_by"), (str, type(None))) else None,
+                "mode": plain(item.get("mode")) if isinstance(item.get("mode"), (str, type(None))) else None,
+                "sensor": plain(item.get("sensor")) if isinstance(item.get("sensor"), (str, type(None))) else None,
+                "entries": entries, "seen": True,
+            }
+            if isinstance(item.get("reason"), str):
+                record["reason"] = plain(item["reason"])
+        except ValueError:
+            continue
+        if item.get("truncated") is True:
+            record["truncated"] = True
+        if (snapshot := valid_snapshot(item.get("plan"))) is not None:
+            record["plan"] = snapshot
+        if (pre := _valid_pre(item.get("pre"))) is not None:
+            record["pre"] = pre
+        seen.add(item["id"])
+        out.append(record)
+    return out
 
 
 async def async_remove_recordings(hass: HomeAssistant, entry_id: str) -> None:

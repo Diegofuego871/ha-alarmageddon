@@ -35,6 +35,8 @@ from homeassistant.util import dt as dt_util
 
 from .const import AUTO_BACKUP_DAYS, AUTO_BACKUP_START_DELAY, BACKUPS_STORE_KEY, DATA_AUTO_BACKUP, DATA_HEALTHCHECK, DATA_SETTINGS, DEFAULT_PRESETS, CONF_CODE_ACK_REQUIRED, CONF_CODES, CONF_MONITORS, CONF_ROUTINES, CONF_CODE_ARM_REQUIRED, DATA_CUSTOM_SOUNDS, DATA_PLANS, DATA_RECIPIENT_GROUPS, DOMAIN, MAX_BACKUPS, MODE_ENABLED_DEFAULT, MODE_ENABLED_KEY
 from .custom_sounds import valid_backup_sounds
+from .events import valid_backup_events
+from .recording import valid_backup_recordings
 from .plans import PlanError, counts as plan_counts, valid_backup_plans
 from .monitor import check_monitors
 from .routines import check_routines, migrate_options
@@ -55,13 +57,32 @@ def loaded_entries(hass: HomeAssistant) -> list[ConfigEntry]:
     return [e for e in hass.config_entries.async_entries(DOMAIN) if e.state is ConfigEntryState.LOADED]
 
 
-async def async_export(hass: HomeAssistant, integration_version: str | None) -> dict[str, Any]:
+def _log_of(entry: ConfigEntry) -> dict[str, Any] | None:
+    """
+    Protokoll und Alarme einer Anlage für das Backup (1.121.0, Wunsch des Nutzers 2026-12-03): was die Anlage aufbewahrt, also höchstens ein Jahr
+    (KEEP_DAYS) und die Grenzen EVENTS_KEEP und RECORDINGS_KEEP; ein laufender Alarm fehlt (er wird noch geschrieben). Kopien: die Listen ändern sich weiter.
+    """
+    runtime = getattr(entry, "runtime_data", None)
+    events = getattr(runtime, "events", None)
+    recorder = getattr(runtime, "recorder", None)
+    if events is None and recorder is None:
+        return None
+    return {
+        "events": copy.deepcopy(events.events) if events is not None else [],
+        "recordings": copy.deepcopy([r for r in recorder.recordings if r.get("end") is not None]) if recorder is not None else [],
+    }
+
+
+async def async_export(hass: HomeAssistant, integration_version: str | None, include_log: bool = True) -> dict[str, Any]:
     settings = await async_get_settings(hass)
     systems = []
     for entry in sorted(loaded_entries(hass), key=lambda e: e.title.lower()):
         # Nur bekannte Schlüssel: so kommt nie ein Code-Hash in die Datei. Geprüft wird beim Einlesen.
         options = {k: v for k, v in entry.options.items() if k in ALLOWED}
-        systems.append({"title": entry.title, "options": options})
+        item: dict[str, Any] = {"title": entry.title, "options": options}
+        if include_log and (log := _log_of(entry)) is not None:
+            item["log"] = log
+        systems.append(item)
     shared = {"presets": settings.presets, "presets_reachable": True, "notify": settings.notify, "names_with_device": settings.names_with_device, "healthchecks": settings.healthchecks, "recipient_groups": settings.recipient_groups, "delivery": settings.delivery,
               "custom_sounds": await registry.async_export() if (registry := hass.data.get(DATA_CUSTOM_SOUNDS)) is not None else []}
     # Plan der Übersicht (1.112.0): mit seinen Bildern (Base64). Ohne Plan steht kein Schlüssel da: ein Wiederherstellen lässt dann einen vorhandenen Plan, wie er ist
@@ -109,7 +130,11 @@ def validate(data: Any, hass: HomeAssistant) -> dict[str, Any]:
                 check_monitors(hass, options[CONF_MONITORS])
         except vol.Invalid as err:
             raise vol.Invalid("invalid_backup") from err
-        systems.append({"title": item["title"], "options": options})
+        system: dict[str, Any] = {"title": item["title"], "options": options}
+        # Protokoll und Alarme (1.121.0): Zusatz. Ungültige Einträge fallen weg, das Backup bleibt gültig; ältere Backups kennen sie nicht
+        if isinstance(item.get("log"), dict):
+            system["log"] = {"events": valid_backup_events(item["log"].get("events")), "recordings": valid_backup_recordings(item["log"].get("recordings"))}
+        systems.append(system)
     return {
         "systems": systems,
         # Backups vor 1.87.0 kennen "Muss erreichbar sein" nicht: wie beim Laden der Einstellungen ergänzt (settings.with_reachable)
@@ -159,6 +184,9 @@ def plan(hass: HomeAssistant, backup: dict[str, Any]) -> dict[str, Any]:
     ]
     targets = [{"entry_id": e.entry_id, "title": e.title} for e in entries]
     return {"systems": found, "missing": missing, "settings": any(backup.get(k) is not None for k in ("presets", "notify", "names_with_device", "healthchecks", "recipient_groups", "delivery", "plans")), "items": items, "targets": targets, "sounds": len(backup.get("custom_sounds") or []),
+            # Protokoll und Alarme im Backup (1.121.0): Zahlen für den Schalter im Fenster; None, wenn das Backup keine trägt
+            "log": {"events": sum(len(s["log"]["events"]) for s in backup["systems"] if s.get("log")), "alarms": sum(len(s["log"]["recordings"]) for s in backup["systems"] if s.get("log"))}
+            if any(s.get("log") for s in backup["systems"]) else None,
             "plans": plan_counts(backup["plans"]["floors"]) if backup.get("plans") else None}
 
 
@@ -214,7 +242,7 @@ def _check_active_modes(targets: list[tuple[dict[str, Any], ConfigEntry | str]])
             raise RestoreError("mode_active")
 
 
-async def async_restore(hass: HomeAssistant, backup: dict[str, Any], mapping: list[dict[str, Any]] | None = None, restore_settings: bool = True) -> dict[str, Any]:
+async def async_restore(hass: HomeAssistant, backup: dict[str, Any], mapping: list[dict[str, Any]] | None = None, restore_settings: bool = True, restore_log: bool = True) -> dict[str, Any]:
     result = plan(hass, backup)
     targets = _resolve(hass, backup, mapping)
     _check_active_modes(targets)
@@ -260,6 +288,8 @@ async def async_restore(hass: HomeAssistant, backup: dict[str, Any], mapping: li
             await settings.async_set_wizard(entry.entry_id, "done")
         else:
             entry = target
+        if restore_log and item.get("log"):
+            _restore_log(entry, item["log"])
         options = {**entry.options, **item["options"]}
         # Code zum Scharfschalten nur, wenn die Zielanlage überhaupt einen Code hat. Aus den Optionen gelesen (1.63.0), nicht vom Automaten:
         # ist die Einrichtung einer neuen Anlage gescheitert (Eintrag angelegt, nicht geladen), gibt es keinen, und das Wiederherstellen brach
@@ -273,6 +303,23 @@ async def async_restore(hass: HomeAssistant, backup: dict[str, Any], mapping: li
     if presets_changed:
         settings.async_notify_listeners(skip=reloading)
     return {**result, "created": created}
+
+
+def _restore_log(entry: ConfigEntry, log: dict[str, Any]) -> None:
+    """
+    Protokoll und Alarme des Backups zur Anlage nehmen (1.121.0): nur, was dort fehlt; nichts Vorhandenes wird ersetzt oder gelöscht. Zusatz: ein
+    Fehler steht im Log und hält das Wiederherstellen der Einstellungen nie auf. Nur bei geladener Anlage (dort leben Protokoll und Aufzeichnung).
+    """
+    try:
+        if entry.state is not ConfigEntryState.LOADED:
+            return
+        runtime = entry.runtime_data
+        if runtime.events is not None:
+            runtime.events.async_import(log["events"])
+        if runtime.recorder is not None:
+            runtime.recorder.async_import(log["recordings"])
+    except Exception:  # noqa: BLE001 - Zusatz, nie ein Fehler nach aussen
+        _LOGGER.exception("The log of the backup could not be restored")
 
 
 def _has_code(entry: ConfigEntry) -> bool:
@@ -348,7 +395,9 @@ async def async_create_backup(hass: HomeAssistant, integration_version: str | No
 
 
 async def _create_backup(hass: HomeAssistant, integration_version: str | None, name: str, auto: bool) -> dict[str, Any] | None:
-    data = await async_export(hass, integration_version)
+    # Automatische Backups ohne Protokoll und Alarme (1.121.0): sie zeigen Stände der Einstellungen, liegen auf derselben Platte wie das Protokoll
+    # selbst und wären sonst jedes Mal "geändert" und um ein Vielfaches grösser
+    data = await async_export(hass, integration_version, include_log=not auto)
     items, blobs = await _load_store(hass)
     name = " ".join(name.split())[:60]
     # Die Töne stehen einmal in der Ablage (nach ihrer Prüfsumme), die Sicherung nennt nur die Prüfsumme

@@ -7,6 +7,22 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.121.0] - 2026-12-03
+
+### Added
+
+- **Play an alarm on the plan** (wish of a user). Every recorded alarm in the log has the button "Play on the plan". It opens a large window (full screen on the phone) with the floor plan and the states of that time: a timeline with a mark per event, play and stop, previous and next event, the speed (0.5× to 4×) and the sequence next to it; a tap on an entry of the sequence jumps there. What is active right now is strong orange, what was active before is faint and dashed, the trigger is red. Every sensor gets a number when it first responds from the trigger on, and a dotted line connects the numbers on the same floor: the path through the house. With several floors, a floor with activity carries a mark, and "Follow along" switches to the floor where something is happening while it plays. It is not a video: the recording already holds every change of every sensor of the alarm system; the window only draws from it and changes nothing.
+- **Every alarm keeps the plan of its time.** From this version on an alarm stores the plan as it was (shapes, positions and names of the sensors), so a later change to the plan does not falsify an old alarm. Plan images are not copied: if an image of that time no longer exists, the areas, zones and sensors are shown without it, with a note. Alarms recorded before this version play on today's plan, with a note.
+- **Lead-in before the trigger.** The window also shows what the sensors of the alarm system did in the minute before the alarm (from the history of Home Assistant, read in the background shortly after the trigger): hatched on the timeline, without numbers. Without the recorder, or when the history has nothing, the alarm simply has no lead-in.
+- **The log and the alarms are part of the backup** (wish of a user). A backup you create or download now carries, per alarm system, the events and the finished alarms with their recordings: what the alarm system keeps anyway, so at most one year (at most 5000 events and 200 alarms). When restoring, the switch "Add the log and the alarms too" (on by default) adds only what is missing in the chosen alarm systems; nothing there is replaced or deleted, and an alarm that comes back does not light the red circle. Automatic backups stay without the log: they show states of the settings, lie on the same disk as the log itself and would otherwise be "changed" every time. Codes are never included.
+- **Plan: symbols on the tabs of the editor** (wish of a user): zone and area, the position of the name (a bar at its place in the frame), the font size (an "A" that grows) and "Show the name on the plan" each carry a symbol per tab.
+
+### Changed
+
+- **Plan: with the lock open, a tap on a sensor opens the small sensor window** (wish of a user): whoever zooms in can then tap the sensor; dragging still moves the view.
+- **Plan: the number fields of the plan image are aligned** on the left and the right, with and without a unit (wish of a user).
+- "What is in the backup?" lists the log and the alarms.
+
 ## [1.120.0] - 2026-12-03
 
 ### Added
@@ -2963,6 +2979,7 @@ First pre-release: the alarm core with Apple HomeKit support. The graphical setu
 - **Restart:** state, delays and alarm continue after a restart or when the options change. An entry delay that ran out during the restart becomes an alarm. A sensor that comes back from "unavailable" as open does not trigger.
 - **Languages:** English and German.
 
+[1.121.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.121.0
 [1.120.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.120.0
 [1.119.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.119.0
 [1.118.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.118.0

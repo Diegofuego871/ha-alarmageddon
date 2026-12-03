@@ -65,6 +65,7 @@ IMAGE_ID = re.compile(PLAN_IMAGE_ID_RE)
 FLOOR_ID = re.compile(PLAN_FLOOR_ID_RE)
 ROOM_ID = re.compile(PLAN_ROOM_ID_RE)
 SENSOR = re.compile(PLAN_SENSOR_RE)
+PLAN_SENSOR_RE_C = SENSOR  # für andere Module (Vorlauf einer Alarm-Aufzeichnung)
 AREA = re.compile(PLAN_AREA_RE)
 ROOM_LABELS = ("off", "center", "top", "bottom", "left", "right")  # Raumname: aus oder Lage im Raum
 # Symbol eines Stockwerks in der Leiste der Stockwerke (seit 1.119.0, Wunsch des Nutzers 2026-12-03): nur diese Schlüssel, nie ein freier Wert
@@ -487,6 +488,26 @@ def sync_areas(floors: list[dict[str, Any]], areas: dict[str, str]) -> list[dict
             rooms.append(room)
         out.append({**floor, "rooms": rooms})
     return out if changed else floors
+
+
+def valid_snapshot(raw: Any) -> dict[str, Any] | None:
+    """
+    Abbild des Plans in einer Alarm-Aufzeichnung aus einem Backup (1.121.0): geprüft wie ein Plan (nie ein freier Wert, der als CSS ins Panel käme).
+    Die Höhe eines Stockwerks mit Bild steht im Abbild selbst (das Bild von damals muss es nicht mehr geben). Ungültig: None, die Aufzeichnung bleibt
+    ohne Abbild.
+    """
+    floors = raw.get("floors") if isinstance(raw, dict) else None
+    if not isinstance(floors, list):
+        return None
+    images = {
+        f["image"]: {"w": PLAN_WIDTH, "h": f["h"]}
+        for f in floors
+        if isinstance(f, dict) and isinstance(f.get("image"), str) and _int(f.get("h")) and PLAN_MIN_HEIGHT <= f["h"] <= PLAN_MAX_HEIGHT
+    }
+    try:
+        return {"floors": validate_floors(floors, images)}
+    except PlanError:
+        return None
 
 
 def counts(floors: list[dict[str, Any]]) -> dict[str, int]:

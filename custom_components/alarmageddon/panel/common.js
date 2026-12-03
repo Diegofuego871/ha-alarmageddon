@@ -117,6 +117,16 @@ export const P = {
 };
 // Symbole aus mehreren Teilen: "Ansicht" ist ein Auge mit Zahnrad (das Zahnrad schneidet eine Lücke in das Auge, damit beide lesbar bleiben)
 const RAW = {
+  // Schriftgrösse (ein "A", das wächst) und Lage des Namens in der Form (Balken an seiner Stelle im Rahmen): Reiter im Plan-Editor (1.121.0, Wunsch des Nutzers 2026-12-03)
+  sizeS: `<text x="12" y="19.5" text-anchor="middle" font-size="10" font-weight="700" font-family="inherit" fill="currentColor">A</text>`,
+  sizeM: `<text x="12" y="19.5" text-anchor="middle" font-size="13.5" font-weight="700" font-family="inherit" fill="currentColor">A</text>`,
+  sizeL: `<text x="12" y="19.5" text-anchor="middle" font-size="17.5" font-weight="700" font-family="inherit" fill="currentColor">A</text>`,
+  sizeXL: `<text x="12" y="19.5" text-anchor="middle" font-size="22" font-weight="700" font-family="inherit" fill="currentColor">A</text>`,
+  posCenter: `<rect x="3.5" y="3.5" width="17" height="17" rx="3" fill="none" stroke="currentColor" stroke-width="1.6" opacity=".55"/><rect x="7" y="10.5" width="10" height="3" rx="1.2" fill="currentColor"/>`,
+  posTop: `<rect x="3.5" y="3.5" width="17" height="17" rx="3" fill="none" stroke="currentColor" stroke-width="1.6" opacity=".55"/><rect x="7" y="6" width="10" height="3" rx="1.2" fill="currentColor"/>`,
+  posBottom: `<rect x="3.5" y="3.5" width="17" height="17" rx="3" fill="none" stroke="currentColor" stroke-width="1.6" opacity=".55"/><rect x="7" y="15" width="10" height="3" rx="1.2" fill="currentColor"/>`,
+  posLeft: `<rect x="3.5" y="3.5" width="17" height="17" rx="3" fill="none" stroke="currentColor" stroke-width="1.6" opacity=".55"/><rect x="6" y="10.5" width="7" height="3" rx="1.2" fill="currentColor"/>`,
+  posRight: `<rect x="3.5" y="3.5" width="17" height="17" rx="3" fill="none" stroke="currentColor" stroke-width="1.6" opacity=".55"/><rect x="11" y="10.5" width="7" height="3" rx="1.2" fill="currentColor"/>`,
   paletteDots: `<path fill="currentColor" fill-rule="evenodd" d="M12,3A9,9 0 0,0 3,12A9,9 0 0,0 12,21A1.5,1.5 0 0,0 13.5,19.5C13.5,19.11 13.35,18.76 13.11,18.5C12.88,18.23 12.73,17.88 12.73,17.5A1.5,1.5 0 0,1 14.23,16H16A5,5 0 0,0 21,11C21,6.58 16.97,3 12,3Z"/>
     <circle cx="17.5" cy="10.5" r="1.5" fill="#e53935"/><circle cx="14.5" cy="6.5" r="1.5" fill="#fbc02d"/><circle cx="9.5" cy="6.5" r="1.5" fill="#43a047"/><circle cx="6.5" cy="10.5" r="1.5" fill="#1e88e5"/>`,
   viewOptions: `<mask id="ag-vo"><rect width="24" height="24" fill="#fff"/><circle cx="18" cy="18" r="5.4" fill="#000"/></mask>

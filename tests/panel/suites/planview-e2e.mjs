@@ -67,6 +67,13 @@ for (const mobile of [false, true]) {
     const relView0 = await relIn(".ag-pl-card");
     await s.tap('.ag-pl-card [data-pv="lock"]');
     check(`${tag}: entsperrt: Hinweis, Zoomknöpfe und gedrückter Schloss-Knopf`, await s.ev("return !!r.querySelector('.ag-pl-card [data-pv-zoom]') && r.querySelector('.ag-pl-card [data-pv=lock]').getAttribute('aria-pressed') === 'true' && !!r.querySelector('.ag-pl-card .ag-pl-view.free')"));
+    // 1.121.0 (Wunsch des Nutzers 2026-12-03): auch bei offenem Schloss öffnet ein Tipp auf einen Sensor das Mini-Fenster
+    await s.tap('.ag-pl-card [data-pv="mark"]');
+    check(`${tag}: entsperrt: ein Tipp auf einen Sensor öffnet das Mini-Fenster`, await s.waitFor("return !!r.querySelector('.ag-pl-tip')"));
+    await s.page.waitForTimeout(450);
+    check(`${tag}: entsperrt: das Mini-Fenster bleibt offen (der Klick danach schliesst es nicht wieder)`, await s.ev("return !!r.querySelector('.ag-pl-tip')"));
+    await s.ev("r.querySelector('.ag-pl-tip [data-pv=tip-close]').click(); return 1");
+    await s.waitFor("return !r.querySelector('.ag-pl-tip')");
     await s.tap('.ag-pl-card [data-pv="zoom-in"]');
     await s.tap('.ag-pl-card [data-pv="zoom-in"]');
     const fr1 = await rect(".ag-pl-card [data-pv-view]");
