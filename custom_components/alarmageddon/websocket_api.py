@@ -10,6 +10,7 @@ Texte liefert der Server keine: Fehler kommen als Schlüssel
 from __future__ import annotations
 
 import asyncio
+import logging
 import re
 import secrets
 from typing import Any
@@ -28,7 +29,9 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.loader import async_get_integrations
 from homeassistant.util import slugify
 
-from . import backup, backup_upload, custom_sounds, last_change, plans, reception
+_LOGGER = logging.getLogger(__name__)
+
+from . import backup, backup_upload, custom_sounds, display_names, last_change, plans, reception
 from .code import hash_code, match_code
 from .systems import async_create_system, new_system_name
 from .const import (
@@ -83,6 +86,7 @@ from .const import (
     CHIMES,
     DATA_CUSTOM_SOUNDS,
     DATA_PLANS,
+    DATA_SETTINGS,
     DATA_RECEPTION,
     DECHIMES,
     MAX_CUSTOM_SECONDS,
@@ -146,7 +150,7 @@ from .sensor_history import BATTERY_HOURS, STATE_HOURS, async_battery_forecasts,
 from .recipient_groups import RESERVED as RECIPIENT_RESERVED, ha_groups, service_of as recipient_service, _member as recipient_member
 from .healthcheck import async_get_healthcheck
 from .selftest import async_get_selftest
-from .settings import async_get_settings, sensor_type, valid_fail_suffix, valid_healthcheck_name, valid_healthcheck_url
+from .settings import DISPLAY_ENTITY_RE, async_get_settings, clean_display_name, sensor_type, valid_fail_suffix, valid_healthcheck_name, valid_healthcheck_url
 
 # So lange wartet die Antwort von "data" höchstens auf den Verlauf für "Letzte Änderung" (Sekunden)
 LAST_CHANGE_WAIT = 1.5
@@ -173,6 +177,7 @@ def async_register(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_save_system)
     websocket_api.async_register_command(hass, ws_save_notify)
     websocket_api.async_register_command(hass, ws_save_display)
+    websocket_api.async_register_command(hass, ws_set_display_name)
     websocket_api.async_register_command(hass, ws_save_auto_backup)
     websocket_api.async_register_command(hass, ws_test_notify)
     websocket_api.async_register_command(hass, ws_test_end_notify)
@@ -287,6 +292,7 @@ async def _sensor_info(hass: HomeAssistant, extra: set[str], measures: bool = Tr
         states = [*hass.states.async_all("binary_sensor"), *hass.states.async_all("sensor")]
     else:
         states = [state for state in (hass.states.get(entity_id) for entity_id in sorted(extra)) if state is not None and state.domain in ("binary_sensor", "sensor")]
+    settings = hass.data.get(DATA_SETTINGS)
     for state in states:
         # Messwerte (Temperatur, Luftfeuchtigkeit, CO2 ...) für die Überwachung (1.48.0): nur Sensoren mit Zahl und Einheit. Zuerst die
         # billige Prüfung am Zustand: ein Haus hat oft Tausende "sensor"-Entitäten, die Liste wird bei jeder Abfrage des Panels gebaut.
@@ -331,6 +337,15 @@ async def _sensor_info(hass: HomeAssistant, extra: set[str], measures: bool = Tr
         out[entity_id] = {"name": entity_id, "device_class": None, "type": "measure" if entity_id.startswith("sensor.") else "other",
                           "kind": "value" if entity_id.startswith("sensor.") else "state", "unit": None, "area": None, "platform": None, "battery": None,
                           "signal": None, "signal_live": None, "manufacturer": None, "model": None, "sw_version": None, "device_id": None, "missing": True}
+    # Anzeigenamen (1.126.0): `name` ist, was das Panel zeigt (mit eingeschaltetem Schalter der Anzeigename), `sensor_name` immer der Name des
+    # Sensors, `alias` der Anzeigename unabhängig vom Schalter (der Plan zeigt ihn immer). Meldungen nehmen weiter devices.display_name
+    aliases = settings.display_names if settings is not None else {}
+    use = settings.use_display_names if settings is not None else True
+    for entity_id, info in out.items():
+        info["sensor_name"] = info["name"]
+        info["alias"] = aliases.get(entity_id)
+        if use and info["alias"]:
+            info["name"] = info["alias"]
     return out
 
 
@@ -491,7 +506,7 @@ async def ws_data(hass: HomeAssistant, connection, msg: dict[str, Any]) -> None:
         "last_changes": await _last_changes(hass, settings, sorted(chosen)),
         "notify": settings.notify,
         # Anzeige der Namen (für alle Geräte und die Meldungen): "Gerät - Sensor" oder nur der Name des Sensors
-        "display": {"names_with_device": settings.names_with_device},
+        "display": _display(settings),
         # Automatische Sicherung (1.47.0): an/aus und Abstand
         "auto_backup": settings.auto_backup,
         # Selbsttest (1.65.0): letzte und nächste Prüfung, Befunde (nur Kennungen und Namen, nie Geheimnisse; die Texte formuliert das Panel)
@@ -1356,14 +1371,55 @@ async def ws_save_auto_backup(hass: HomeAssistant, connection, msg: dict[str, An
     connection.send_result(msg["id"], {"auto_backup": settings.auto_backup})
 
 
-@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/save_display", vol.Required("names_with_device"): bool})
+def _panel_name(hass: HomeAssistant, entity_id: str) -> str:
+    """Name eines Sensors, wie ihn das Panel zeigt: mit eingeschaltetem Schalter sein Anzeigename (1.126.0), sonst devices.display_name."""
+    settings = hass.data.get(DATA_SETTINGS)
+    if settings is not None and settings.use_display_names and (alias := settings.display_names.get(entity_id)):
+        return alias
+    return display_name(hass, entity_id)
+
+
+def _display(settings) -> dict[str, Any]:
+    return {"names_with_device": settings.names_with_device, "use_display_names": settings.use_display_names}
+
+
+@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/save_display", vol.Optional("names_with_device"): bool, vol.Optional("use_display_names"): bool})
 @websocket_api.require_admin
 @websocket_api.async_response
 async def ws_save_display(hass: HomeAssistant, connection, msg: dict[str, Any]) -> None:
-    """Namen der Sensoren: "Gerät - Sensor" (an) oder nur der Name des Sensors (aus). Gilt für Panel, Protokoll und Meldungen."""
+    """
+    Namen der Sensoren. `names_with_device`: "Gerät - Sensor" (an) oder nur der Name des Sensors (aus), gilt für Panel, Protokoll und Meldungen.
+    `use_display_names` (1.126.0): das Panel zeigt den Anzeigenamen eines Sensors statt seines Namens (der Plan zeigt ihn immer, Meldungen nie).
+    """
     settings = await async_get_settings(hass)
-    await settings.async_set_names_with_device(msg["names_with_device"])
-    connection.send_result(msg["id"], {"display": {"names_with_device": settings.names_with_device}})
+    if "names_with_device" in msg:
+        await settings.async_set_names_with_device(msg["names_with_device"])
+    if "use_display_names" in msg:
+        await settings.async_set_use_display_names(msg["use_display_names"])
+    connection.send_result(msg["id"], {"display": _display(settings)})
+
+
+@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/set_display_name", vol.Required("entity_id"): str, vol.Required("name"): vol.All(str, vol.Length(max=200))})
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_set_display_name(hass: HomeAssistant, connection, msg: dict[str, Any]) -> None:
+    """
+    Anzeigename eines Sensors (1.126.0): ein Name je Sensor für das ganze Panel und den Plan; ein leerer Name entfernt ihn. Nur Anzeige: Meldungen
+    und Entitäten nennen weiter den Namen des Sensors. Der Name wird geprüft wie ein Name im Plan (Länge), die Kennung muss ein Sensor sein.
+    """
+    entity_id = msg["entity_id"]
+    if not DISPLAY_ENTITY_RE.match(entity_id):
+        connection.send_error(msg["id"], "invalid_entity", "Not a sensor")
+        return
+    name = None
+    if msg["name"].strip():
+        name = clean_display_name(msg["name"])
+        if name is None:
+            connection.send_error(msg["id"], "name_invalid", "Invalid display name")
+            return
+    await display_names.async_set(hass, entity_id, name)
+    settings = await async_get_settings(hass)
+    connection.send_result(msg["id"], {"entity_id": entity_id, "name": settings.display_names.get(entity_id), "plans": _plans_payload(hass)})
 
 
 @websocket_api.websocket_command(
@@ -1933,6 +1989,12 @@ async def ws_save_plans(hass: HomeAssistant, connection, msg: dict[str, Any]) ->
     except plans.PlanError as err:
         connection.send_error(msg["id"], err.code, err.path or "Invalid floor plan")
         return
+    # Anzeigenamen (1.126.0): der Name einer Marke gilt für den Sensor im ganzen Panel. Zusatz: ein Fehler darin lässt den gespeicherten Plan stehen
+    try:
+        await display_names.async_from_plan(hass)
+        result = registry.payload()
+    except Exception:  # noqa: BLE001
+        _LOGGER.exception("Taking over the display names of the floor plan failed")
     connection.send_result(msg["id"], {"plans": result})
 
 
@@ -2078,7 +2140,7 @@ async def ws_monitor_entities(hass: HomeAssistant, connection, msg: dict[str, An
         area = area_reg.async_get_area(area_id) if area_id else None
         out.append({
             "entity_id": state.entity_id,
-            "name": display_name(hass, state.entity_id),
+            "name": _panel_name(hass, state.entity_id),
             "kind": "value" if numeric else "state",
             "area": area.name if area else "",
             "device_class": str(state.attributes.get("device_class") or ""),
@@ -2115,7 +2177,7 @@ async def ws_routine_entities(hass: HomeAssistant, connection, msg: dict[str, An
         area = area_reg.async_get_area(area_id) if area_id else None
         out.append({
             "entity_id": state.entity_id,
-            "name": display_name(hass, state.entity_id),
+            "name": _panel_name(hass, state.entity_id),
             "domain": domain,
             "area": area.name if area else "",
             "device_class": str(state.attributes.get("device_class") or ""),

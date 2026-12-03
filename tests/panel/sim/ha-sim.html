@@ -549,13 +549,17 @@
         // Namen wie der Server (devices.display_name): Tests geben einem Sensor über window.__deviceNames ein Gerät und einen eigenen Namen
         const named = window.__deviceNames?.[id];
         if (named) Object.assign(sensors[id], { device_name: named.device, name: window.__namesWithDevice === false ? named.own : `${named.device} - ${named.own}` });
+        // Anzeigenamen (1.126.0) wie der Server: `name` ist, was das Panel zeigt, `sensor_name` der Name des Sensors, `alias` der Anzeigename
+        const alias = (window.__aliases || {})[id] || null;
+        Object.assign(sensors[id], { sensor_name: sensors[id].name, alias });
+        if (alias && window.__useAliases !== false) sensors[id].name = alias;
       }
       if (all) return JSON.parse(JSON.stringify({ sensors }));
       return JSON.parse(JSON.stringify({
         // Nach dem Speichern lädt HA die Anlage neu: sie fehlt kurz in der Antwort und hat danach eine neue Kennung (instance)
         version: "1.20.0",
         systems: window.__systems.filter((s) => !(window.__reload && window.__reload.id === s.entry_id && Date.now() < window.__reload.until)).map(({ code, pcodes, instance, event_notify_own, ...s }) => ({ ...s, instance: instance || "i0", event_notify: eventNotify(event_notify_own), wizard: wzPayload(s.wizard) })), sensors,
-        users: [{ id: "u_anna", name: "Anna" }, { id: "u_diego", name: "Diego" }, { id: "u_gast", name: "Gast" }], presets: window.__presets, notify: window.__notify, display: { names_with_device: window.__namesWithDevice !== false }, auto_backup: window.__autoBackup || { enabled: true, every: "weekly" },
+        users: [{ id: "u_anna", name: "Anna" }, { id: "u_diego", name: "Diego" }, { id: "u_gast", name: "Gast" }], presets: window.__presets, notify: window.__notify, display: { names_with_device: window.__namesWithDevice !== false, use_display_names: window.__useAliases !== false }, auto_backup: window.__autoBackup || { enabled: true, every: "weekly" },
         selftest: window.__systems.length ? selftestPayload() : null,
         healthchecks: window.__systems.length ? window.__healthchecks.map((i) => ({ ...i, log: window.__hcLogBrief(i) })) : [], healthcheck_max: 5,
         plans: window.__planPayload(),
@@ -783,8 +787,21 @@
     }
     if (msg.type === "alarmageddon/save_display") {
       if (window.__failDisplay) throw err("unknown_error", "kaputt");
-      window.__namesWithDevice = msg.names_with_device;
-      return { display: { names_with_device: msg.names_with_device } };
+      if ("names_with_device" in msg) window.__namesWithDevice = msg.names_with_device;
+      if ("use_display_names" in msg) window.__useAliases = msg.use_display_names;
+      (window.__displayCalls = window.__displayCalls || []).push(msg);
+      return { display: { names_with_device: window.__namesWithDevice !== false, use_display_names: window.__useAliases !== false } };
+    }
+    if (msg.type === "alarmageddon/set_display_name") {
+      // Anzeigename eines Sensors (1.126.0): geprüft wie der Server, die Marke des Plans folgt und die Revision zählt weiter
+      (window.__aliasCalls = window.__aliasCalls || []).push({ entity_id: msg.entity_id, name: msg.name });
+      if (window.__failAlias) throw err("unknown_error", "kaputt");
+      const name = String(msg.name || "").replace(/\s+/g, " ").trim();
+      if (name.length > 40) throw err("name_invalid", "Invalid display name");
+      window.__aliases = window.__aliases || {};
+      if (name) window.__aliases[msg.entity_id] = name; else delete window.__aliases[msg.entity_id];
+      window.__aliasesToPlan();
+      return { entity_id: msg.entity_id, name: name || null, plans: window.__planPayload() };
     }
     if (msg.type === "alarmageddon/sensor_history") {
       // Sensoransicht (1.9.0): erfundener Verlauf. Tests können die Antwort mit window.__sensorHistory ersetzen (auch als abgelehntes Promise).
@@ -1403,11 +1420,25 @@
       rooms: [{ id: "rm_aaaaaaaa0031", name: "Garage", pts: [[150, 120], [850, 120], [850, 640], [150, 640]], sensors: ["binary_sensor.garagentor", "binary_sensor.bewegung_garage"] }] },
   ];
   window.__sampleFloors = sampleFloors;
+  // Anzeigenamen (1.126.0): Einstellungen und Marken tragen dieselben Namen (wie display_names.async_reconcile und Plans.async_apply_names)
+  window.__aliases = window.__aliases || {};
+  window.__aliasesToPlan = () => {
+    let changed = false;
+    for (const f of PL.floors) for (const m of f.marks) {
+      const want = window.__aliases[m.e];
+      if ((m.name || undefined) === (want || undefined)) continue;
+      changed = true;
+      if (want) m.name = want; else delete m.name;
+    }
+    if (changed) PL.rev += 1;
+  };
+  window.__aliasesFromPlan = () => { for (const f of PL.floors) for (const m of f.marks) if (m.name && !window.__aliases[m.e]) window.__aliases[m.e] = m.name; };
   // ?plan=tall: wie "sample", aber das Erdgeschoss im Hochformat (1000 x 1450), wie ein hoher Grundriss auf einem grossen Bildschirm
   if (params.get("plan") === "sample" || params.get("plan") === "tall") {
     const svg = planSvg();
     PL.floors = sampleFloors();
     if (params.get("plan") === "tall") PL.floors[1].h = 1450;
+    window.__aliasesFromPlan();
     PL.images.plan_aaaaaaaa0001 = { w: 1600, h: 1100, size: svg.length, ext: "svg" };
     PL.blobs.plan_aaaaaaaa0001 = new Blob([svg], { type: "image/svg+xml" });
     PL.rev = 3;
@@ -1433,7 +1464,7 @@
     areas: Object.entries(window.__areas).map(([id, name]) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name)),
     images: Object.fromEntries(Object.entries(PL.images).filter(([id]) => used().has(id)).map(([id, i]) => [id, { w: i.w, h: i.h, size: i.size, url: `/api/alarmageddon/plan_images/${id}` }])),
     limits: { ...PLAN_LIMITS, used_bytes: [...used()].reduce((n, id) => n + (PL.images[id]?.size || 0), 0) } });
-  window.__setPlans = (floors) => { PL.floors = JSON.parse(JSON.stringify(floors)); PL.rev += 1; };
+  window.__setPlans = (floors) => { PL.floors = JSON.parse(JSON.stringify(floors)); PL.rev += 1; window.__aliasesFromPlan(); };
   window.__planGet = () => JSON.parse(JSON.stringify(PL));
   window.__planUploads = [];
   window.__planFetch = async (path, init) => {
@@ -1500,6 +1531,9 @@
     for (const f of PL.floors) if (f.image && pending[f.image]) { PL.images[f.image] = { w: pending[f.image].w, h: pending[f.image].h, size: pending[f.image].size }; PL.blobs[f.image] = pending[f.image].blob; delete pending[f.image]; }
     syncAreas();
     PL.rev += 1;
+    // Anzeigenamen (1.126.0): der Name einer Marke gilt für den Sensor überall, eine Marke ohne Namen nimmt ihn weg
+    window.__aliases = window.__aliases || {};
+    for (const f of PL.floors) for (const m of f.marks) { if (m.name) window.__aliases[m.e] = m.name; else delete window.__aliases[m.e]; }
     window.__planSaves = (window.__planSaves || 0) + 1;
     return { plans: window.__planPayload() };
   };

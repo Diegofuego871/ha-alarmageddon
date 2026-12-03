@@ -101,6 +101,7 @@ for (const lang of ["de", "en"]) {
     const spm = await s.ev(PMSW);
     check(`${tag}: Sensoren: "Einstellungen pro Modus" mit Symbol`, spm.length === 1 && spm[0], J(spm));
     await geo("Sensoren", ".ag-pmsw", 1);
+    // Seit 1.126.0 hat auch die Zeile "Anzeigename" keinen Schalter (zwei Zeilen mit Leerraum).
     // Einstellungen eines Sensors: dieselbe Reihenfolge. Seit 1.92.0 (Wunsch des Nutzers 2026-11-26) steht der Text der Zeile "Eigene
     // Eingangsverzögerung" (ohne Schalter) in der Flucht der anderen Texte, an der Stelle des Schalters bleibt Leerraum; "Umgehen" gibt es nicht mehr
     await s.tap('[data-sen="detail"][data-ent="binary_sensor.haustuer"]');
@@ -115,7 +116,7 @@ for (const lang of ["de", "en"]) {
         noToggle: !delay.querySelector(':scope > .ag-toggle'), gap: gap ? [Math.round(gap.getBoundingClientRect().left), Math.round(gap.getBoundingClientRect().width), gap.getAttribute('aria-hidden'), gap.textContent] : null,
         tg: [Math.round(tg.getBoundingClientRect().left), Math.round(tg.getBoundingClientRect().width)], bypass: !!sh.querySelector('[data-key="bypass"], .ag-osub') }`);
     check(`${tag}: Haustür: Text von "Eigene Eingangsverzögerung" in der Flucht der anderen Texte, Leerraum an der Stelle des Schalters, kein "Umgehen"`,
-      flush.n >= 6 && flush.toggles === flush.n - 1 && flush.noToggle && flush.lefts.length === 1 && flush.gap && flush.gap[0] === flush.tg[0] && flush.gap[1] === flush.tg[1]
+      flush.n >= 6 && flush.toggles === flush.n - 2 && flush.noToggle && flush.lefts.length === 1 && flush.gap && flush.gap[0] === flush.tg[0] && flush.gap[1] === flush.tg[1]
         && flush.gap[2] === "true" && flush.gap[3] === "" && !flush.bypass, J(flush));
     if (mobile) { await s.tap('#ag-sheet .ag-dlg-btns [data-sen="close-detail"]'); await s.waitFor("return !r.getElementById('ag-sheet').open", 5000); }
     else await s.tap('.ag-side [data-sen="close-detail"]');

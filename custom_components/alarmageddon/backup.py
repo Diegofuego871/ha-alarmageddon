@@ -44,7 +44,8 @@ from .schemas import SYSTEM_OPTIONS_SCHEMA
 from .selftest import async_note, async_resolve
 from .delivery_schedule import valid_delivery_map
 from .recipient_groups import valid_recipient_groups
-from .settings import async_get_settings, fold_bypass, sensor_type, stored_presets, valid_healthchecks, valid_notify, valid_presets, with_reachable
+from . import display_names
+from .settings import async_get_settings, valid_display_names, fold_bypass, sensor_type, stored_presets, valid_healthchecks, valid_notify, valid_presets, with_reachable
 from .systems import async_create_system, new_system_name
 
 _LOGGER = logging.getLogger(__name__)
@@ -83,7 +84,7 @@ async def async_export(hass: HomeAssistant, integration_version: str | None, inc
         if include_log and (log := _log_of(entry)) is not None:
             item["log"] = log
         systems.append(item)
-    shared = {"presets": settings.presets, "presets_reachable": True, "notify": settings.notify, "names_with_device": settings.names_with_device, "healthchecks": settings.healthchecks, "recipient_groups": settings.recipient_groups, "delivery": settings.delivery,
+    shared = {"presets": settings.presets, "presets_reachable": True, "notify": settings.notify, "names_with_device": settings.names_with_device, "display_names": settings.display_names, "use_display_names": settings.use_display_names, "healthchecks": settings.healthchecks, "recipient_groups": settings.recipient_groups, "delivery": settings.delivery,
               "custom_sounds": await registry.async_export() if (registry := hass.data.get(DATA_CUSTOM_SOUNDS)) is not None else []}
     # Plan der Übersicht (1.112.0): mit seinen Bildern (Base64). Ohne Plan steht kein Schlüssel da: ein Wiederherstellen lässt dann einen vorhandenen Plan, wie er ist
     if (floor_plans := hass.data.get(DATA_PLANS)) is not None and (exported := await floor_plans.async_export()) is not None:
@@ -143,6 +144,9 @@ def validate(data: Any, hass: HomeAssistant) -> dict[str, Any]:
         "notify": valid_notify(settings["notify"]) if "notify" in settings else None,
         # Anzeige der Namen (1.12.0); ältere Sicherungen kennen sie nicht, dann bleibt die Einstellung, wie sie ist
         "names_with_device": settings["names_with_device"] if isinstance(settings.get("names_with_device"), bool) else None,
+        # Anzeigenamen der Sensoren (1.126.0); ältere Backups kennen sie nicht, dann bleiben sie, wie sie sind (Namen aus dem Plan des Backups kommen dazu)
+        "display_names": valid_display_names(settings["display_names"]) if isinstance(settings.get("display_names"), dict) else None,
+        "use_display_names": settings["use_display_names"] if isinstance(settings.get("use_display_names"), bool) else None,
         "custom_sounds": valid_backup_sounds(settings.get("custom_sounds")),
         # HealthCheck (1.65.0); ältere Backups kennen sie nicht, dann bleiben die Einträge, wie sie sind
         "healthchecks": valid_healthchecks(settings["healthchecks"]) if isinstance(settings.get("healthchecks"), list) else None,
@@ -183,7 +187,7 @@ def plan(hass: HomeAssistant, backup: dict[str, Any]) -> dict[str, Any]:
         for i, s in enumerate(backup["systems"])
     ]
     targets = [{"entry_id": e.entry_id, "title": e.title} for e in entries]
-    return {"systems": found, "missing": missing, "settings": any(backup.get(k) is not None for k in ("presets", "notify", "names_with_device", "healthchecks", "recipient_groups", "delivery", "plans")), "items": items, "targets": targets, "sounds": len(backup.get("custom_sounds") or []),
+    return {"systems": found, "missing": missing, "settings": any(backup.get(k) is not None for k in ("presets", "notify", "names_with_device", "display_names", "healthchecks", "recipient_groups", "delivery", "plans")), "items": items, "targets": targets, "sounds": len(backup.get("custom_sounds") or []),
             # Protokoll und Alarme im Backup (1.121.0): Zahlen für den Schalter im Fenster; None, wenn das Backup keine trägt
             "log": {"events": sum(len(s["log"]["events"]) for s in backup["systems"] if s.get("log")), "alarms": sum(len(s["log"]["recordings"]) for s in backup["systems"] if s.get("log"))}
             if any(s.get("log") for s in backup["systems"]) else None,
@@ -262,6 +266,17 @@ async def async_restore(hass: HomeAssistant, backup: dict[str, Any], mapping: li
         await settings.async_set_notify(backup["notify"])
     if restore_settings and backup.get("names_with_device") is not None:
         await settings.async_set_names_with_device(backup["names_with_device"])
+    if restore_settings and backup.get("use_display_names") is not None:
+        await settings.async_set_use_display_names(backup["use_display_names"])
+    if restore_settings:
+        # Anzeigenamen (1.126.0): die des Backups ersetzen die vorhandenen; danach tragen Plan und Einstellungen dieselben Namen. Zusatz: ein Fehler
+        # darin hält das Wiederherstellen nie auf
+        try:
+            if backup.get("display_names") is not None:
+                await settings.async_set_display_names(backup["display_names"])
+            await display_names.async_reconcile(hass)
+        except Exception:  # noqa: BLE001
+            _LOGGER.exception("Restoring the display names failed")
     if restore_settings and backup.get("healthchecks") is not None:
         await settings.async_set_healthchecks(backup["healthchecks"])
         if (healthcheck := hass.data.get(DATA_HEALTHCHECK)) is not None:

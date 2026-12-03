@@ -263,7 +263,7 @@ export class SensorView {
     this.host._setHtml(dlg, `<div class="ag-sv" data-flavor="${this.flavor()}" ${body.busy ? "data-busy" : ""}>
       <div class="ag-sv-fix">
         <div class="ag-sv-head"><span class="ag-av ${stateCls === "act" ? "open" : stateCls === "off" ? "missing" : ""}">${ic(icon, 22)}</span>
-          <div class="ag-sv-ttl"><b>${esc(info.name || this.id)}</b><small>${esc(sub)}</small></div>
+          <div class="ag-sv-ttl"><b>${esc(info.sensor_name || info.name || this.id)}</b>${info.alias ? `<span class="ag-alias ag-sv-alias" data-alias>${esc(this._t("aliasQuoted", { name: info.alias }))}</span>` : ""}<small>${esc(sub)}</small></div>
           <span class="ag-sv-pill ${stateCls}">${esc(stateText)}</span>
           <button type="button" class="ag-btn ag-sv-ha" data-sv="ha">${ic("external", 18)}${esc(this._t("svOpenHa"))}</button></div>
         <div class="ag-seg ag-sv-tiles n${this.tabs().length}" data-seg="sv-tabs" role="tablist">${tiles}</div>

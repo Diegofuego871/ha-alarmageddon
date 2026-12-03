@@ -368,7 +368,9 @@ export class PlanEditUi {
       return false;
     }
     for (const fl of this.draft.floors) fl.marks = fl.marks.filter((m) => m.e !== e);
-    f.marks.push({ e, x: clamp(x, 0, W), y: clamp(y, 0, f.h) });
+    // Ein Sensor mit Anzeigenamen bringt ihn auf den Plan mit (1.126.0): es ist überall derselbe
+    const alias = this.host._alias(e);
+    f.marks.push({ e, x: clamp(x, 0, W), y: clamp(y, 0, f.h), ...(alias ? { name: alias } : {}) });
     return true;
   }
 
@@ -1229,7 +1231,7 @@ export class PlanEditUi {
 
   // Der Name des Sensors, wie er ins Feld passt (höchstens so lang wie ein Anzeigename sein darf)
   _markDefault(e) {
-    return String(this._name(e) || "").replace(/\s+/g, " ").trim().slice(0, this.limits.name || 40).trim();
+    return String(this.host._realName(e) || "").replace(/\s+/g, " ").trim().slice(0, this.limits.name || 40).trim();
   }
 
   _markSnap() {
@@ -1249,7 +1251,7 @@ export class PlanEditUi {
   _markHtml() {
     const t = (k, v) => esc(this._t(k, v));
     const f = this.markForm;
-    const real = this._name(f.e);
+    const real = this.host._realName(f.e);
     const problem = f.error ? `<div class="ag-err ag-small" role="alert">${t(f.error)}</div>` : "";
     const opts = [["", "plMarkLabel_auto", "viewOptions"], ["on", "plMarkLabel_on", "eye"], ["off", "plMarkLabel_off", "eyeOff"]];
     return `<div class="ag-dlg-body">${iconTitle("pencil", "on", `${this._t("plMarkTitle")}: ${real}`)}
@@ -1675,7 +1677,7 @@ export class PlanEditUi {
       const [icon] = DC[this.host._sensor(e).device_class] || ["sensor"];
       // Der Anzeigename des Plans steht gleich unter dem Namen des Sensors (1.125.0, Wunsch des Nutzers 2026-12-03: beide Namen auf einen Blick)
       const alias = this._markOf(e)?.name || "";
-      parts.push(`<div class="ag-card ag-pl-box"><div class="ag-pl-boxhead"><span class="ag-av">${ic(icon, 18)}</span><span class="ag-pl-boxname"><b title="${esc(this._name(e))}">${esc(this._name(e))}</b>${alias ? `<small class="ag-t2" data-pe-alias title="${esc(alias)}">${t("plMarkAliasLine", { name: alias })}</small>` : ""}</span></div>
+      parts.push(`<div class="ag-card ag-pl-box"><div class="ag-pl-boxhead"><span class="ag-av">${ic(icon, 18)}</span><span class="ag-pl-boxname"><b title="${esc(this.host._realName(e))}">${esc(this.host._realName(e))}</b>${alias ? `<small class="ag-t2" data-pe-alias title="${esc(alias)}">${t("plMarkAliasLine", { name: alias })}</small>` : ""}</span></div>
         <div class="ag-pl-note">${ic("cursor", 18)}<span>${t("plMarkSelected", { name: this._name(e) })}</span></div>
         <div class="ag-pl-btns"><button class="ag-btn" data-pe="mark-edit" data-id="${esc(e)}">${ic("pencil", 18)}${t("plMarkEdit")}</button><button class="ag-btn" data-pe="mark-remove">${ic("trash", 18)}${t("plRemoveMark")}</button></div></div>`);
       parts.push(this._padCard(false));

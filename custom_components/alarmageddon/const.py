@@ -110,7 +110,7 @@ CODE_LOCKOUT_STEPS: Final = (CODE_LOCKOUT_SECONDS, 120, 240, 480, 900)
 MANUFACTURER: Final = "Alarmageddon"
 
 # Panel (eingebautes iframe-Panel, siehe LEARNINGS)
-PANEL_VERSION: Final = 401  # Cache-Buster: bei jeder Änderung unter panel/ erhöhen
+PANEL_VERSION: Final = 402  # Cache-Buster: bei jeder Änderung unter panel/ erhöhen
 PANEL_URL_PATH: Final = "alarmageddon"
 PANEL_STATIC_URL_PATH: Final = "/alarmageddon_panel"
 PANEL_DIR: Final = "panel"
@@ -543,6 +543,8 @@ MIN_PLAN_SIDE: Final = 64
 MAX_PLAN_SIDE: Final = 4096
 MAX_PLAN_PIXELS: Final = 12_000_000
 MAX_PLAN_NAME: Final = 40
+# Anzeigenamen der Sensoren (1.126.0): höchstens so viele Einträge, jeder so lang wie ein Name im Plan (MAX_PLAN_NAME)
+MAX_DISPLAY_NAMES: Final = 2000
 MAX_PLAN_SHORT: Final = 4
 PLAN_IMAGE_GRACE: Final = 3600  # Sekunden, die ein hochgeladenes, nie gespeichertes Bild bleibt (offener Entwurf auf einem anderen Gerät)
 PREALARM_MAX_SECONDS: Final = 600

@@ -27,6 +27,8 @@ from .const import (
     CONF_SENSOR_MODES,
     CONF_SENSOR_OPTIONS,
     DATA_SETTINGS,
+    MAX_DISPLAY_NAMES,
+    MAX_PLAN_NAME,
     DATA_SETTINGS_LOCK,
     BATTERY_CHECKS_RANGE,
     BATTERY_THRESHOLD_RANGE,
@@ -422,6 +424,9 @@ class Settings:
             # Namen der Sensoren (1.12.0): an (Standard) = "Gerät - Sensor", aus = nur der Name des Sensors. Gilt überall, wo ein
             # Sensor genannt wird (Panel, Protokoll, Meldungen), siehe devices.display_name
             "names_with_device": True,
+            # Anzeigenamen der Sensoren (1.126.0): ein Name je Sensor für Panel und Plan (nie für Meldungen); der Schalter gilt für das Panel ausser dem Plan
+            "display_names": {},
+            "use_display_names": True,
             # Automatische Sicherung (1.47.0): an (Standard), wöchentlich; gilt für alle Anlagen, nicht Teil der Sicherung selbst
             "auto_backup": dict(AUTO_BACKUP_DEFAULT),
             # HealthCheck (1.65.0): Lebenszeichen an externe Dienste, für alle Anlagen; Teil des Backups (Entscheid des Nutzers)
@@ -487,6 +492,8 @@ class Settings:
             self.data["presets_no_bypass"] = True
         self.data["notify"] = valid_notify(self.data.get("notify"))
         self.data["names_with_device"] = self.data.get("names_with_device") is not False
+        self.data["display_names"] = valid_display_names(self.data.get("display_names"))
+        self.data["use_display_names"] = self.data.get("use_display_names") is not False
         self.data["auto_backup"] = valid_auto_backup(self.data.get("auto_backup"))
         self.data["healthchecks"] = valid_healthchecks(self.data.get("healthchecks"))
         self.data["recipient_groups"] = valid_recipient_groups(self.data.get("recipient_groups"))
@@ -609,6 +616,35 @@ class Settings:
         await self._async_write()
 
     @property
+    def display_names(self) -> dict[str, str]:
+        """Anzeigenamen der Sensoren (1.126.0): Kennung -> Name. Nur fürs Panel und den Plan; Meldungen nennen weiter den Namen des Sensors."""
+        return self.data.get("display_names") or {}
+
+    @property
+    def use_display_names(self) -> bool:
+        return self.data.get("use_display_names") is not False
+
+    async def async_set_use_display_names(self, value: bool) -> None:
+        self.data["use_display_names"] = bool(value)
+        await self._async_write()
+
+    async def async_merge_display_names(self, names: Mapping[str, Any], remove: set[str] | frozenset[str] = frozenset()) -> bool:
+        """Anzeigenamen setzen und entfernen; geschrieben wird nur bei einer Änderung. Ungültiges fällt weg (valid_display_names)."""
+        merged = {key: value for key, value in self.display_names.items() if key not in remove}
+        merged.update(names)
+        merged = valid_display_names(merged)
+        if merged == self.display_names:
+            return False
+        self.data["display_names"] = merged
+        await self._async_write()
+        return True
+
+    async def async_set_display_names(self, names: Any) -> None:
+        """Alle Anzeigenamen ersetzen (Backup)."""
+        self.data["display_names"] = valid_display_names(names)
+        await self._async_write()
+
+    @property
     def names_with_device(self) -> bool:
         return self.data.get("names_with_device") is not False
 
@@ -646,6 +682,8 @@ class Settings:
         self.data["presets"] = valid_presets(copy.deepcopy(DEFAULT_PRESETS))
         self.data["notify"] = valid_notify({})
         self.data["names_with_device"] = True
+        self.data["display_names"] = {}
+        self.data["use_display_names"] = True
         self.data["healthchecks"] = []
         self.data["recipient_groups"] = []
         self.data["delivery"] = {}
@@ -663,6 +701,30 @@ class Settings:
         item = (key, listener)
         self._listeners.append(item)
         return lambda: self._listeners.remove(item)
+
+
+DISPLAY_ENTITY_RE = re.compile(r"^(?:binary_sensor|sensor)\.[a-z0-9_]{1,200}$")
+
+
+def clean_display_name(value: Any) -> str | None:
+    """Ein Anzeigename: Leerraum zusammengezogen, 1 bis MAX_PLAN_NAME Zeichen; sonst None."""
+    if not isinstance(value, str):
+        return None
+    text = " ".join(value.split())
+    return text if 0 < len(text) <= MAX_PLAN_NAME else None
+
+
+def valid_display_names(raw: Any) -> dict[str, str]:
+    """Anzeigenamen aus Ablage, Backup oder Aufruf: nur Sensoren mit gültiger Kennung und gültigem Namen, höchstens MAX_DISPLAY_NAMES. Ungültiges fällt weg."""
+    out: dict[str, str] = {}
+    if not isinstance(raw, Mapping):
+        return out
+    for key, value in raw.items():
+        if len(out) >= MAX_DISPLAY_NAMES:
+            break
+        if isinstance(key, str) and DISPLAY_ENTITY_RE.match(key) and (name := clean_display_name(value)) is not None:
+            out[key] = name
+    return out
 
 
 async def async_get_settings(hass: HomeAssistant) -> Settings:

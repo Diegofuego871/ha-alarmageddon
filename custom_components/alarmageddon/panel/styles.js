@@ -1323,6 +1323,12 @@ dialog.ag-svdlg[open] { height: min(92vh, 860px); }
 .ag-sv-ttl { min-width: 0; flex: 1; }
 .ag-sv-ttl b { display: block; font-size: 19px; font-weight: 600; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ag-sv-ttl small { color: var(--ag-text2); font-size: 13px; }
+/* Anzeigename (1.126.0): steht in "" beim Namen des Sensors, damit der Bezug bleibt (Wunsch des Nutzers 2026-12-03) */
+.ag-alias { color: var(--ag-text2); font-weight: 500; overflow-wrap: anywhere; }
+.ag-sv-alias { display: block; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ag-side-head h3 .ag-alias { font-size: 14px; }
+.ag-aliasrow .ag-aliasbtn { margin-left: auto; }
+:host(:not([narrow])) dialog.ag-dlg#ag-senalias { width: min(560px, calc(100vw - 24px)); }
 .ag-sv-pill { height: 26px; padding: 0 11px; border-radius: 999px; display: inline-flex; align-items: center; font-size: 12.5px; font-weight: 500; white-space: nowrap; background: var(--ag-success-soft); color: var(--ag-success); flex: none; }
 .ag-dl-state { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 4px 10px; min-width: 0; }
 .ag-sv-pill.act { background: var(--ag-warning-soft); color: var(--ag-warning-text); }

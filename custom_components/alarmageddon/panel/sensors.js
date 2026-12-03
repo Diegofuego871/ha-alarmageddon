@@ -3,10 +3,11 @@
 // Änderungen sind ein Entwurf mit "Abbrechen" und "Speichern" (Regel aus ha-device-panel).
 
 const V = new URL(import.meta.url).search;
-const { ic, esc, fmtDur, DC, MODE_KEY, MODE_ICON, OPTIONS, TYPES, DEFAULT_PRESETS, errText, sensorKind, sensorFilters, optionShown, perModeIcon, matchQuery, searchField, iconTitle } = await import(`./common.js${V}`);
+const { ic, esc, fmtDur, DC, MODE_KEY, MODE_ICON, OPTIONS, TYPES, DEFAULT_PRESETS, errText, sensorKind, sensorFilters, optionShown, perModeIcon, matchQuery, searchField, iconTitle, chapter } = await import(`./common.js${V}`);
 const { loaderHtml, loaderStart } = await import(`./loader.js${V}`);
 
 const ALL_MODES = ["home", "away", "night"];
+const ALIAS_MAX = 40; // wie ein Name im Plan (MAX_PLAN_NAME)
 const SCOPES = [...ALL_MODES, "always"]; // Bereiche mit eigenen Werten: die Modi und der Reiter "Immer aktiv" (deaktivierter Zustand)
 // "Immer aktiv" selbst hängt nie an einem Modus: sein Wert steht immer im Bereich "always"
 // Schalter "Immer aktiv ignorieren" (1.4.0): nur für Sensoren mit "Immer aktiv", die zugleich in der Zone des scharfen Modus stehen; Standard aus.
@@ -476,14 +477,20 @@ export class SensorsUi {
     const d = this.draft;
     const r = { id, name: h._name(id) };
     const meta = [this._t(label), info.area, info.integration].filter(Boolean).join(" · ");
+    // Anzeigename (1.126.0): der Kopf nennt immer den Sensor, der Anzeigename steht in "" dahinter; die Zeile darunter öffnet das Fenster dazu
+    const real = h._realName(id);
+    const alias = h._alias(id);
+    const aliasTag = alias ? ` <span class="ag-alias" data-alias>${esc(this._t("aliasQuoted", { name: alias }))}</span>` : "";
+    const aliasRow = `<div class="ag-orow ag-aliasrow"><span class="ag-oav ${alias ? "on" : ""}">${ic("label", 20)}</span><span class="ag-tgap" aria-hidden="true"></span><div class="ag-otx"><b>${esc(this._t("aliasTitle"))}</b><small data-alias-value>${esc(alias ? this._t("aliasQuoted", { name: alias }) : this._t("aliasNone"))}</small></div>
+      <button type="button" class="ag-iconbtn ag-pl-round ag-aliasbtn" data-sen="alias" data-ent="${esc(id)}" title="${esc(this._t("aliasEdit"))}" aria-label="${esc(this._t("aliasEdit"))}">${ic("pencil", 18)}</button></div>`;
     if (info.kind === "value") {
       const unit = h._state(id)?.attributes?.unit_of_measurement || info.unit || "";
       const st = h._state(id)?.state;
       const now = st === undefined || ["unavailable", "unknown"].includes(st) ? "–" : `${st} ${unit}`.trim();
       return `<div class="ag-side-head"><span class="ag-shield" style="width:46px;height:46px;border-radius:14px;background:var(--ag-primary-soft);color:var(--ag-primary)">${ic(icon === "sensor" ? "gauge" : icon, 24)}</span>
-        <div style="flex:1;min-width:0"><h3>${esc(r.name)}</h3><div class="ag-t2 ag-small">${esc(meta)}</div></div>
+        <div style="flex:1;min-width:0"><h3>${esc(real)}${aliasTag}</h3><div class="ag-t2 ag-small">${esc(meta)}</div></div>
         <button class="ag-iconbtn" data-sen="close-detail" aria-label="${esc(this._t("cancel"))}">${ic("close", 22)}</button></div>
-        <div class="ag-side-body"><div class="ag-label">${esc(this._t("measureNow"))}</div><div class="ag-measure"><b>${esc(now)}</b></div>
+        <div class="ag-side-body">${aliasRow}<div class="ag-label" style="margin-top:14px">${esc(this._t("measureNow"))}</div><div class="ag-measure"><b>${esc(now)}</b></div>
           <div class="ag-t2 ag-small" style="margin-top:8px">${esc(this._t("measureSheetHint"))}</div>
           <button class="ag-btn" data-sen="remove" data-ent="${esc(id)}" style="margin-top:16px">${ic("trash", 18)}${esc(this._t("removeSensor"))}</button></div>`;
     }
@@ -524,9 +531,9 @@ export class SensorsUi {
     }
     const banner = this._scopeBanner(id, mode);
     return `<div class="ag-side-head"><span class="ag-shield" style="width:46px;height:46px;border-radius:14px;background:var(--ag-primary-soft);color:var(--ag-primary)">${ic(icon, 24)}</span>
-        <div style="flex:1;min-width:0"><h3>${esc(r.name)}</h3><div class="ag-t2 ag-small">${esc(meta)}</div></div>
+        <div style="flex:1;min-width:0"><h3>${esc(real)}${aliasTag}</h3><div class="ag-t2 ag-small">${esc(meta)}</div></div>
         <button class="ag-iconbtn" data-sen="close-detail" aria-label="${esc(this._t("cancel"))}">${ic("close", 22)}</button></div>
-      <div class="ag-side-body"><div class="ag-label">${esc(this._t("behaviour"))}</div>${banner}${offBlock}${entryRow}${delayRow}${opts}
+      <div class="ag-side-body">${aliasRow}<div class="ag-label" style="margin-top:14px">${esc(this._t("behaviour"))}</div>${banner}${offBlock}${entryRow}${delayRow}${opts}
         <button class="ag-btn" data-sen="remove" data-ent="${esc(id)}" style="margin-top:16px">${ic("trash", 18)}${esc(this._t("removeSensor"))}</button>
         <div class="ag-t2 ag-small" style="margin-top:6px">${esc(this._t("removeSensorHint"))}</div></div>`;
   }
@@ -1105,6 +1112,72 @@ export class SensorsUi {
 
   // ----- Ereignisse; true = erledigt -----
 
+  // ----- Anzeigename eines Sensors (1.126.0): ein Name für das ganze Panel und den Plan, sofort gespeichert (kein Entwurf der Seite) -----
+
+  openAlias(id) {
+    const h = this.host;
+    const alias = h._alias(id);
+    const start = alias || this._aliasDefault(id);
+    this.aliasForm = { id, name: start, start, error: "", busy: false };
+    this.renderAlias();
+    const dlg = h._root.getElementById("ag-senalias");
+    if (!dlg.open) dlg.showModal();
+    const input = dlg.querySelector('[data-sen="alias-name"]');
+    input?.focus({ preventScroll: true });
+    input?.select();
+  }
+
+  // Vorbelegung: der Name des Sensors, so lang ein Anzeigename sein darf
+  _aliasDefault(id) {
+    return String(this.host._realName(id) || "").replace(/\s+/g, " ").trim().slice(0, ALIAS_MAX).trim();
+  }
+
+  aliasDirty() {
+    const f = this.aliasForm;
+    return Boolean(f) && f.name.replace(/\s+/g, " ").trim() !== f.start;
+  }
+
+  renderAlias() {
+    const h = this.host;
+    const f = this.aliasForm;
+    const dlg = h._root.getElementById("ag-senalias");
+    if (!dlg || !f) return;
+    const t = (k, v) => esc(this._t(k, v));
+    const real = h._realName(f.id);
+    h._setHtml(dlg, `<div class="ag-dlg-body">${iconTitle("label", "on", `${this._t("aliasTitle")}: ${real}`)}
+      ${chapter(this._t("aliasTitle"), `<label class="ag-pl-field"><input class="ag-input" data-sen="alias-name" maxlength="${ALIAS_MAX}" value="${esc(f.name)}" placeholder="${esc(real)}" autocomplete="off" aria-label="${t("aliasTitle")}"><button type="button" class="ag-clear" data-sen="alias-clear" aria-label="${t("plClearField")}" title="${t("plClearField")}" ${f.name ? "" : "hidden"}>${ic("close", 16)}</button></label>${f.error ? `<div class="ag-err ag-small" role="alert">${t(f.error)}</div>` : ""}`, this._t("aliasHint"))}
+      <div class="ag-dlg-btns"><button class="ag-btn" data-sen="alias-cancel">${t("cancel")}</button><button class="ag-btn primary" data-sen="alias-save" ${f.busy ? "disabled" : ""}>${ic("check", 18)}${t("save")}</button></div></div>`);
+  }
+
+  async saveAlias() {
+    const h = this.host;
+    const f = this.aliasForm;
+    if (!f || f.busy) return;
+    const input = h._root.querySelector('#ag-senalias [data-sen="alias-name"]');
+    if (input) f.name = input.value;
+    let name = f.name.replace(/\s+/g, " ").trim();
+    // Der Name des Sensors selbst ist kein Anzeigename (unverändert vorausgefüllt oder zurückgestellt)
+    if (name === this._aliasDefault(f.id)) name = "";
+    if (name === h._alias(f.id)) {
+      this.aliasForm = null;
+      h._closeDialog("ag-senalias");
+      return;
+    }
+    f.busy = true;
+    this.renderAlias();
+    try {
+      await h._hass.callWS({ type: "alarmageddon/set_display_name", entity_id: f.id, name });
+      this.aliasForm = null;
+      h._closeDialog("ag-senalias");
+      await h._fetch(); // Namen und Plan kommen vom Server: Liste, Karten und Blatt zeichnen danach neu
+      h._toast(this._t(name ? "aliasSaved" : "aliasRemoved"));
+    } catch (err) {
+      f.busy = false;
+      f.error = err?.code === "name_invalid" ? "plNameEmpty" : "aliasFailed";
+      this.renderAlias();
+    }
+  }
+
   onClick(el, ev) {
     if (ev.target.closest("[data-box]") && !el?.dataset.sen) {
       // Tastatur (Enter, Leertaste) löst nur click aus; Maus und Finger laufen über pointerdown, ihr click wird darum verworfen. Ein click der
@@ -1171,6 +1244,21 @@ export class SensorsUi {
     } else if (act === "detail") {
       this.detail = this.detail === id && !this.host.hasAttribute("narrow") && !this.host.hasAttribute("medium") ? null : id;
       this.render();
+    } else if (act === "alias") {
+      this.openAlias(id);
+    } else if (act === "alias-save") {
+      this.saveAlias();
+    } else if (act === "alias-cancel") {
+      this.aliasForm = null;
+      this.host._closeDialog("ag-senalias");
+    } else if (act === "alias-clear") {
+      const input = this.host._root.querySelector('#ag-senalias [data-sen="alias-name"]');
+      if (input && this.aliasForm) {
+        input.value = "";
+        this.aliasForm.name = "";
+        el.hidden = true;
+        input.focus({ preventScroll: true });
+      }
     } else if (act === "close-detail") {
       this.detail = null;
       this.render();
@@ -1224,6 +1312,12 @@ export class SensorsUi {
   }
 
   onInput(el) {
+    if (el.dataset.sen === "alias-name" && this.aliasForm) {
+      this.aliasForm.name = el.value;
+      const clear = this.host._root.querySelector('#ag-senalias [data-sen="alias-clear"]');
+      if (clear) clear.hidden = !el.value;
+      return true;
+    }
     if (el.dataset.sen === "papply-q" && this.applyPick) {
       this.applyPick.q = el.value;
       const clear = this.host._root.querySelector('#ag-papply [data-sen="papply-q-clear"]');

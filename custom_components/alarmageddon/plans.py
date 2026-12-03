@@ -770,6 +770,34 @@ class Plans:
             await self._save()
             return self.payload()
 
+    # ----- Anzeigenamen (1.126.0) -----
+
+    def mark_names(self) -> dict[str, str | None]:
+        """Je platziertem Sensor sein Anzeigename auf dem Plan (None = keiner)."""
+        return {mark["e"]: mark.get("name") for floor in self.floors for mark in floor["marks"]}
+
+    async def async_apply_names(self, names: dict[str, str]) -> bool:
+        """
+        Die Anzeigenamen der Einstellungen in die Marken schreiben: der Plan zeigt je Sensor denselben Namen wie das übrige Panel. Die Revision zählt
+        bei einer Änderung weiter: ein offener Entwurf läuft in den Konflikt, statt den alten Namen zurückzuschreiben.
+        """
+        async with self._lock:
+            changed = False
+            for floor in self.floors:
+                for mark in floor["marks"]:
+                    wanted = names.get(mark["e"])
+                    if mark.get("name") == wanted:
+                        continue
+                    changed = True  # Name der Marke folgt den Einstellungen
+                    if wanted is None:
+                        mark.pop("name", None)
+                    else:
+                        mark["name"] = wanted
+            if changed:
+                self.rev += 1
+                await self._save()
+            return changed
+
     # ----- Zurücksetzen -----
 
     async def async_reset(self) -> None:

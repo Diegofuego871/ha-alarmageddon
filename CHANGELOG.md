@@ -7,7 +7,21 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.126.0] - 2026-12-03
+
+### Added
+
+- **One display name per sensor, for the whole panel and the plan** (wish of a user). Configuration › Sensors: the sheet of a sensor has the new row "Display name" with a pencil; the window is prefilled with the current name, so that it only needs adjusting. A sensor with a display name is shown under it in lists, cards, the log, the playback of an alarm and the sensor view. It is the same name as the display name on the plan: set on either side, it applies on both. Names that were set on the plan before this version are taken over. Notifications keep the name of the sensor. The display names are part of the backup and of "Reset shared data".
+- **View: switch "Use display names"** (on by default), above "Device name before the sensor name", which applies to sensors without a display name. The plan always shows the display name.
+
+### Changed
+
+- **The sensor view and the sheet of a sensor name the sensor and, in quotation marks, its display name**, so that the reference to the sensor is never lost.
+- **A sensor with a display name brings it along when it is placed on the plan.**
+
 ## [1.125.0] - 2026-12-03
+
+Not released; included in 1.126.0.
 
 ### Changed
 
@@ -3009,7 +3023,7 @@ First pre-release: the alarm core with Apple HomeKit support. The graphical setu
 - **Restart:** state, delays and alarm continue after a restart or when the options change. An entry delay that ran out during the restart becomes an alarm. A sensor that comes back from "unavailable" as open does not trigger.
 - **Languages:** English and German.
 
-[1.125.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.125.0
+[1.126.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.126.0
 [1.124.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.124.0
 [1.123.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.123.0
 [1.122.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.122.0

@@ -76,6 +76,7 @@ COMMANDS: dict[str, dict[str, Any]] = {
     "test_monitor_step": {"entry_id": "ENTRY", "kind": "out", "step": {"type": "notify"}},
     "sensor_history": {"entity_id": "binary_sensor.fenster_kueche"},
     "save_display": {"names_with_device": False},
+    "set_display_name": {"entity_id": "binary_sensor.fenster_kueche", "name": "Küche"},
     "save_auto_backup": {"enabled": False, "every": "daily"},
     "delete_recording": {"entry_id": "ENTRY", "recording": "2026-01-01T00:00:00+00:00"},
     "alarm_seen": {"entry_id": "ENTRY", "recording": "2026-01-01T00:00:00+00:00"},

@@ -333,7 +333,8 @@ export class PlanUi {
     const flip = `${fx > 0.5 ? "flip-x" : ""} ${fy > 0.55 ? "flip-y" : ""}`;
     // Der Anzeigename des Plans gilt auch hier (1.122.0, Wunsch des Nutzers 2026-12-03); der Name des Sensors steht dann klein darunter
     const shown = mk.name || r.name;
-    const real = mk.name && mk.name !== r.name ? `<small class="ag-t2">${esc(r.name)}</small>` : "";
+    const sensorName = this.host._realName(r.id);
+    const real = shown !== sensorName ? `<small class="ag-t2">${esc(sensorName)}</small>` : "";
     return `<div class="ag-pl-tip ${flip}" data-pv="tip" role="dialog" aria-label="${esc(shown)}" style="left:${(fx * 100).toFixed(2)}%;top:${(fy * 100).toFixed(2)}%">
       <div class="ag-pl-tiphead"><span class="ag-av ${cls}">${ic(r.gone ? "offline" : icon, 18)}</span><span class="ag-pl-tipname"><b>${esc(shown)}</b>${real}</span>
       <button class="ag-iconbtn" data-pv="tip-close" title="${t("close")}" aria-label="${t("close")}">${ic("close", 18)}</button></div>

@@ -131,13 +131,13 @@ async def test_setting_is_saved_by_the_panel_and_changes_panel_and_messages_alik
         return (await client.receive_json())["result"]
 
     first = await data()
-    assert first["display"] == {"names_with_device": True}
+    assert first["display"] == {"names_with_device": True, "use_display_names": True}
     assert first["sensors"][entity]["name"] == f"{DEVICE} - Wohnzimmer Belegung" and first["sensors"][entity]["device_name"] == DEVICE
     await client.send_json_auto_id({"type": "alarmageddon/save_display", "names_with_device": False})
-    assert (await client.receive_json())["result"] == {"display": {"names_with_device": False}}
+    assert (await client.receive_json())["result"] == {"display": {"names_with_device": False, "use_display_names": True}}
     await hass.async_block_till_done()
     second = await data()
-    assert second["display"] == {"names_with_device": False} and second["sensors"][entity]["name"] == "Wohnzimmer Belegung"
+    assert second["display"]["names_with_device"] is False and second["sensors"][entity]["name"] == "Wohnzimmer Belegung"
     assert hass_storage["alarmageddon.settings"]["data"]["names_with_device"] is False
     await call(hass, "alarm_arm_home")
     await open_sensor(hass, entity)

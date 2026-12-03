@@ -484,10 +484,19 @@ export class ListUi {
     return this.host._data?.display?.names_with_device !== false;
   }
 
+  _useAlias() {
+    return this.host._data?.display?.use_display_names !== false;
+  }
+
+  // Zwei Schalter (1.126.0, Entscheid des Nutzers): "Anzeigenamen verwenden" und, für Sensoren ohne Anzeigenamen, "Gerätename vor dem Sensornamen"
   _namesHtml() {
     const on = this._withDevice();
-    return chapter(this._t("viewNames"), `<div class="ag-colist"><div class="ag-colrow ag-namesrow"><span class="ag-settx"><b>${esc(this._t("viewNamesDevice"))}</b><small>${esc(this._t(on ? "viewNamesOn" : "viewNamesOff"))}</small></span>
-        <button class="ag-toggle ${on ? "on" : ""}" data-list="names" role="switch" aria-checked="${on}" aria-label="${esc(this._t("viewNamesDevice"))}" ${this.namesBusy ? "disabled" : ""}></button></div></div>
+    const alias = this._useAlias();
+    const busy = this.namesBusy ? "disabled" : "";
+    return chapter(this._t("viewNames"), `<div class="ag-colist"><div class="ag-colrow ag-namesrow"><span class="ag-settx"><b>${esc(this._t("viewNamesAlias"))}</b><small>${esc(this._t(alias ? "viewNamesAliasOn" : "viewNamesAliasOff"))}</small></span>
+        <button class="ag-toggle ${alias ? "on" : ""}" data-list="alias" role="switch" aria-checked="${alias}" aria-label="${esc(this._t("viewNamesAlias"))}" ${busy}></button></div>
+      <div class="ag-colrow ag-namesrow"><span class="ag-settx"><b>${esc(this._t("viewNamesDevice"))}</b><small>${esc(this._t(on ? "viewNamesOn" : "viewNamesOff"))}</small></span>
+        <button class="ag-toggle ${on ? "on" : ""}" data-list="names" role="switch" aria-checked="${on}" aria-label="${esc(this._t("viewNamesDevice"))}" ${busy}></button></div></div>
       <div class="ag-t2 ag-small ag-namesnote">${esc(this._t("viewNamesAll"))}</div>`);
   }
 
@@ -498,15 +507,15 @@ export class ListUi {
     this.host._placePills();
   }
 
-  async _setNames(on) {
+  async _setNames(on, key = "names_with_device") {
     const h = this.host;
     if (this.namesBusy || !h._data) return;
     const before = h._data.display;
     this.namesBusy = true;
-    h._data.display = { ...(before || {}), names_with_device: on };
+    h._data.display = { ...(before || {}), [key]: on };
     this._redrawView();
     try {
-      await h._hass.callWS({ type: "alarmageddon/save_display", names_with_device: on });
+      await h._hass.callWS({ type: "alarmageddon/save_display", [key]: on });
       await h._fetch(); // die Namen kommen vom Server: Liste, Karten und Kacheln zeichnen danach neu
     } catch (err) {
       if (h._data) h._data.display = before;
@@ -558,6 +567,8 @@ export class ListUi {
       else plan[el.dataset.key] = !plan[el.dataset.key];
       this.view.plan = sanitizePlan(plan);
       this._applyView();
+    } else if (act === "alias") {
+      this._setNames(!this._useAlias(), "use_display_names");
     } else if (act === "names") {
       this._setNames(!this._withDevice());
     } else if (act === "col") {

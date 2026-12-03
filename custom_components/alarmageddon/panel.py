@@ -13,7 +13,7 @@ from homeassistant.components import frontend
 from homeassistant.components.http import KEY_HASS, HomeAssistantView, StaticPathConfig
 from homeassistant.core import HomeAssistant
 
-from . import custom_sounds, plans, sound_loop
+from . import custom_sounds, display_names, plans, sound_loop
 from .const import (
     DATA_CARDS,
     DATA_PANEL,
@@ -99,6 +99,11 @@ async def _register(hass: HomeAssistant) -> None:
         await plans.async_setup(hass)
     except Exception:  # noqa: BLE001 - der Plan ist Zusatz
         _LOGGER.exception("The floor plan could not be loaded; the alarm system and the panel run without it")
+    # Anzeigenamen (1.126.0): Plan und Einstellungen tragen je Sensor denselben Namen; Namen aus Plänen bis 1.125.0 werden übernommen
+    try:
+        await display_names.async_reconcile(hass)
+    except Exception:  # noqa: BLE001 - nur Anzeige
+        _LOGGER.exception("The display names could not be aligned with the floor plan")
     if not hass.data.get(DATA_ICON):
         # Das Symbol der Meldungen: Das Handy holt es ohne Token vom Pfad der Integration
         icon = Path(__file__).parent / "brand" / "icon.png"

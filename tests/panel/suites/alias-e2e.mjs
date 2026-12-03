@@ -1,0 +1,114 @@
+// 1.126.0: Anzeigename eines Sensors. Ein Name je Sensor für das ganze Panel und den Plan, bearbeitbar in den Sensor-Einstellungen (und im Plan);
+// in der Ansicht schaltbar ("Anzeigenamen verwenden"), der Plan zeigt ihn immer. Der Kopf der Sensoransicht nennt den Sensor und den Anzeigenamen in "".
+import { check, done, launch, open, outDir } from "../lib.mjs";
+
+const T = {
+  de: { title: "Anzeigename", none: "Keiner", sw: "Anzeigenamen verwenden", dev: "Gerätename vor dem Sensornamen", saved: "Anzeigename gespeichert", removed: "Anzeigename entfernt" },
+  en: { title: "Display name", none: "None", sw: "Use display names", dev: "Device name before the sensor name", saved: "Display name saved", removed: "Display name removed" },
+};
+const WIN = "binary_sensor.fenster_kueche";
+const REAL = "Fenster Küche";
+const ALIAS = "Küche links";
+const Q = `"${ALIAS}"`;
+const J = JSON.stringify;
+
+const browser = await launch();
+for (const lang of ["de", "en"]) {
+  for (const mobile of [false, true]) {
+    const tag = `${lang}/${mobile ? "Handy" : "Desktop"}`;
+    const t = T[lang];
+    const s = await open(browser, { mobile, lang, tab: "config", prefs: { sub: "sensors" }, query: "&plan=sample" });
+    const SHEET = mobile ? "#ag-sheet" : ".ag-side";
+    const calls = () => s.sim("return (window.__aliasCalls || []).map((c) => c.name)");
+    const openSheet = async () => {
+      await s.waitFor(`return !!r.querySelector('[data-sen="detail"][data-ent="${WIN}"]')`);
+      // Am Computer bleibt das Blatt neben der Tabelle offen; ein zweiter Klick schlösse es
+      if (!(await s.ev(`const el=r.querySelector('${SHEET} .ag-aliasrow'); return !!el && el.getBoundingClientRect().width > 0`))) await s.tap(`[data-sen="detail"][data-ent="${WIN}"]`);
+      await s.waitFor(`const el=r.querySelector('${SHEET} .ag-aliasrow'); return !!el && el.getBoundingClientRect().width > 0`);
+    };
+    const sheet = () => s.ev(`const el=r.querySelector('${SHEET}'); const row=el.querySelector('.ag-aliasrow'); const h=el.querySelector('.ag-side-head h3'); const kids=[...row.children].map((c) => c.getBoundingClientRect().left);
+      return { head: h.childNodes[0].textContent.trim(), tag: h.querySelector('[data-alias]')?.textContent || '', label: row.querySelector('b').textContent, value: row.querySelector('[data-alias-value]').textContent, iconFirst: kids[0] < kids[2], btn: !!row.querySelector('[data-sen="alias"]') }`);
+    const openDlg = async () => {
+      await s.tap(`${SHEET} [data-sen="alias"]`);
+      await s.waitFor("return r.getElementById('ag-senalias').open && !!r.querySelector('#ag-senalias [data-sen=\"alias-name\"]')");
+    };
+    const type = (v) => s.ev(`const i=r.querySelector('#ag-senalias [data-sen="alias-name"]'); i.value=${J(v)}; i.dispatchEvent(new Event('input', { bubbles: true })); return 1`);
+
+    // ----- Sensor-Blatt: Zeile "Anzeigename" -----
+    await openSheet();
+    const first = await sheet();
+    check(`${tag}: das Blatt hat die Zeile "${t.title}" mit Stift, ohne Anzeigenamen steht "${t.none}" da`, first.label === t.title && first.value.startsWith(t.none) && first.btn && first.iconFirst && first.head === REAL && !first.tag, J(first));
+    await openDlg();
+    const dlg = await s.ev("const d=r.getElementById('ag-senalias'); const i=d.querySelector('[data-sen=\"alias-name\"]'); return { value: i.value, title: d.querySelector('h3')?.textContent || '', kachel: !!d.querySelector('h3 .ag-oav, h3 .ag-av, h3 svg'), chapter: !!d.querySelector('.ag-chapter, .ag-chap, [class*=chap]'), x: !d.querySelector('[data-sen=\"alias-clear\"]').hidden }");
+    check(`${tag}: das Fenster ist mit dem Namen des Sensors vorausgefüllt, der Titel nennt den Sensor, das Feld hat ein X`, dlg.value === REAL && dlg.title.includes(REAL) && dlg.title.includes(t.title) && dlg.kachel && dlg.x, J(dlg));
+    await s.page.screenshot({ path: `${outDir}alias-dialog-${lang}-${mobile ? "mobile" : "desktop"}.png` });
+    await s.ev("r.querySelector('#ag-senalias [data-sen=\"alias-save\"]').click(); return 1");
+    check(`${tag}: unverändert gespeichert: nichts geht an den Server, das Fenster schliesst`, await s.waitFor("return !r.getElementById('ag-senalias').open") && (await calls()).length === 0, J(await calls()));
+
+    // ----- Setzen -----
+    await openDlg();
+    await type(`  ${ALIAS}  `);
+    await s.ev("r.querySelector('#ag-senalias [data-sen=\"alias-save\"]').click(); return 1");
+    check(`${tag}: gespeichert: der Server bekommt den Namen, die Meldung erscheint`, await s.waitFor(`return !r.getElementById('ag-senalias').open && (r.querySelector('.ag-toast')?.textContent || '').includes(${J(t.saved)})`) && J(await calls()) === J([ALIAS]), J(await calls()));
+    await s.waitFor(`return (r.querySelector('${SHEET} [data-alias-value]')?.textContent || '') === ${J(Q)}`);
+    const set = await sheet();
+    check(`${tag}: das Blatt nennt den Sensor und den Anzeigenamen in ""`, set.head === REAL && set.tag === Q && set.value === Q, J(set));
+    check(`${tag}: die Tabelle der Sensoren zeigt den Anzeigenamen`, await s.waitFor(`return [...r.querySelectorAll('[data-sen="detail"][data-ent="${WIN}"]')].some((b) => (b.closest('tr, .ag-senrow, [data-row]')?.innerText || '').includes(${J(ALIAS)}))`));
+    const mark = () => s.sim(`const p=window.__planPayload(); const m=p.floors.flatMap((f) => f.marks).find((m) => m.e === "${WIN}"); return { name: m?.name || null, rev: p.rev }`);
+    const m1 = await mark();
+    check(`${tag}: die Marke des Sensors auf dem Plan trägt denselben Namen`, m1.name === ALIAS, J(m1));
+    await s.page.screenshot({ path: `${outDir}alias-sheet-${lang}-${mobile ? "mobile" : "desktop"}.png` });
+
+    // ----- Fenster: mit dem Anzeigenamen vorausgefüllt; Abbrechen mit Änderung fragt nach -----
+    await openDlg();
+    check(`${tag}: erneut geöffnet: das Feld zeigt den Anzeigenamen`, (await s.ev("return r.querySelector('#ag-senalias [data-sen=\"alias-name\"]').value")) === ALIAS);
+    await s.ev("r.querySelector('#ag-senalias [data-sen=\"alias-cancel\"]').click(); return 1");
+    await s.waitFor("return !r.getElementById('ag-senalias').open");
+    if (mobile) await s.tap('#ag-sheet .ag-dlg-btns [data-sen="close-detail"]');
+
+    // ----- Übersicht und Sensoransicht -----
+    await s.tap('[data-tab="overview"]');
+    check(`${tag}: die Übersicht nennt den Sensor mit dem Anzeigenamen`, await s.waitFor(`return (r.querySelector('[data-act="more"][data-entity="${WIN}"]')?.innerText || '').includes(${J(ALIAS)})`), await s.ev(`return r.querySelector('[data-act="more"][data-entity="${WIN}"]')?.innerText || ''`));
+    await s.tap(`[data-act="more"][data-entity="${WIN}"]`);
+    await s.waitFor("return r.getElementById('ag-sensor').open && !!r.querySelector('#ag-sensor .ag-sv-ttl b')");
+    const sv = await s.ev("const tt=r.querySelector('#ag-sensor .ag-sv-ttl'); const b=tt.querySelector('b').getBoundingClientRect(); const a=tt.querySelector('[data-alias]'); return { b: tt.querySelector('b').textContent, a: a?.textContent || '', below: a ? a.getBoundingClientRect().top >= b.bottom - 1 : false }");
+    check(`${tag}: der Kopf der Sensoransicht nennt den Sensor und darunter den Anzeigenamen in ""`, sv.b === REAL && sv.a === Q && sv.below, J(sv));
+    await s.page.screenshot({ path: `${outDir}alias-sensorview-${lang}-${mobile ? "mobile" : "desktop"}.png` });
+    await s.ev("r.querySelector('#ag-sensor > .ag-dlg-x').click(); return 1");
+    await s.waitFor("return !r.getElementById('ag-sensor').open");
+
+    // ----- Ansicht: zwei Schalter -----
+    await s.tap('[data-list="view"]');
+    await s.waitFor("return r.getElementById('ag-view').open && !!r.querySelector('#ag-view [data-list=\"alias\"]')");
+    const sw = await s.ev("const d=r.getElementById('ag-view'); const a=d.querySelector('[data-list=\"alias\"]'); const n=d.querySelector('[data-list=\"names\"]'); const row=a.closest('.ag-colrow'); return { label: row.querySelector('b').textContent, on: a.getAttribute('aria-checked'), above: a.getBoundingClientRect().top < n.getBoundingClientRect().top, left: a.getBoundingClientRect().left < row.querySelector('b').getBoundingClientRect().left, dev: n.closest('.ag-colrow').querySelector('b').textContent }");
+    check(`${tag}: Ansicht: "${t.sw}" (an) steht über "${t.dev}", Schalter links vom Text`, sw.label === t.sw && sw.on === "true" && sw.above && sw.left && sw.dev === t.dev, J(sw));
+    await s.page.screenshot({ path: `${outDir}alias-view-${lang}-${mobile ? "mobile" : "desktop"}.png` });
+    await s.ev("r.querySelector('#ag-view [data-list=\"alias\"]').click(); return 1");
+    check(`${tag}: ausgeschaltet: gespeichert, die Übersicht nennt wieder den Sensor`, await s.waitFor(`const t=r.querySelector('[data-act="more"][data-entity="${WIN}"]')?.innerText || ''; return t.includes(${J(REAL)}) && !t.includes(${J(ALIAS)}) && r.querySelector('#ag-view [data-list="alias"]').getAttribute('aria-checked') === 'false'`), J(await s.sim("return window.__displayCalls")));
+    check(`${tag}: nur dieser Schalter ging an den Server`, J(await s.sim("return window.__displayCalls")) === J([{ type: "alarmageddon/save_display", use_display_names: false }].map((c) => c)) || (await s.sim("return window.__displayCalls.every((c) => c.use_display_names === false && !('names_with_device' in c))")));
+    const m2 = await mark();
+    check(`${tag}: der Plan behält den Anzeigenamen (er zeigt ihn immer)`, m2.name === ALIAS && m2.rev === m1.rev, J(m2));
+    await s.ev("r.querySelector('#ag-view [data-list=\"alias\"]').click(); return 1");
+    await s.waitFor(`return (r.querySelector('[data-act="more"][data-entity="${WIN}"]')?.innerText || '').includes(${J(ALIAS)})`);
+    await s.ev("r.querySelector('#ag-view [data-list=\"vdone\"]').click(); return 1");
+    await s.waitFor("return !r.getElementById('ag-view').open");
+
+    // ----- Fehler beim Speichern und Entfernen -----
+    await s.tap('[data-tab="config"]');
+    await openSheet();
+    await openDlg();
+    await s.sim("window.__failAlias = true");
+    await type("Anders");
+    await s.ev("r.querySelector('#ag-senalias [data-sen=\"alias-save\"]').click(); return 1");
+    check(`${tag}: Speichern scheitert: das Fenster bleibt offen mit einer Meldung, der Name bleibt`, await s.waitFor("return r.getElementById('ag-senalias').open && !!r.querySelector('#ag-senalias .ag-err') && !r.querySelector('#ag-senalias [data-sen=\"alias-save\"]').disabled") && (await mark()).name === ALIAS);
+    await s.sim("window.__failAlias = false");
+    await s.ev("r.querySelector('#ag-senalias [data-sen=\"alias-clear\"]').click(); return 1");
+    check(`${tag}: das X leert das Feld und verschwindet`, await s.ev("const d=r.getElementById('ag-senalias'); return d.querySelector('[data-sen=\"alias-name\"]').value === '' && d.querySelector('[data-sen=\"alias-clear\"]').hidden"));
+    await s.ev("r.querySelector('#ag-senalias [data-sen=\"alias-save\"]').click(); return 1");
+    check(`${tag}: leer gespeichert: der Anzeigename ist entfernt, Blatt und Plan nennen wieder den Sensor`, await s.waitFor(`return !r.getElementById('ag-senalias').open && (r.querySelector('${SHEET} [data-alias-value]')?.textContent || '').startsWith(${J(t.none)}) && !r.querySelector('${SHEET} .ag-side-head [data-alias]')`) && (await mark()).name === null, J(await mark()));
+    check(`${tag}: keine Fehler in der Konsole`, s.errors.length === 0, s.errors.join(" | "));
+    await s.page.context().close();
+  }
+}
+await browser.close();
+done();
