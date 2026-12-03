@@ -62,6 +62,7 @@ from .maintenance import async_start_maintenance, async_stop_maintenance
 from .notify import Notifier
 from .panel import async_register_panel, async_remove_panel
 from .monitor import MonitorEngine, async_remove_monitor_store
+from .monitor_incidents import MonitorIncidents, async_remove_incidents
 from .routines import RoutineEngine, migrate_options
 from .reception import STORE_KEY as RECEPTION_STORE_KEY
 from .reception import async_get_reception
@@ -89,6 +90,7 @@ class RuntimeData:
     workflow: WorkflowRunner | None = None
     recorder: AlarmRecorder | None = None
     monitor: MonitorEngine | None = None
+    incidents: MonitorIncidents | None = None
     routines: RoutineEngine | None = None
 
 
@@ -215,7 +217,7 @@ async def _isolated(entry: ConfigEntry, awaitable: Awaitable[Any], what: str, pa
 CLEANUP_DELAY = 300  # Sekunden nach dem Start (alle Anlagen sind dann längst geladen)
 CLEANUP_EVERY = timedelta(hours=24)
 DATA_CLEANUP = f"{DOMAIN}_cleanup"
-_PER_ENTRY_STORE = re.compile(r"^" + re.escape(DOMAIN) + r"\.(events|recordings|workflow|monitor|state)\.([A-Za-z0-9]+)$")
+_PER_ENTRY_STORE = re.compile(r"^" + re.escape(DOMAIN) + r"\.(events|recordings|workflow|monitor|incidents|state)\.([A-Za-z0-9]+)$")
 
 
 def _storage_names(path: str) -> list[str]:
@@ -313,7 +315,11 @@ async def async_setup_entry(hass: HomeAssistant, entry: AlarmageddonConfigEntry)
     routines.async_start()
     entry.async_on_unload(routines.async_stop)
     # Die Überwachung ist Zusatz zur Anlage: scheitert ihr Start, läuft die Anlage trotzdem
-    monitors = MonitorEngine(hass, entry, controller, notifier)
+    # Vorfälle der Überwachung (1.130.0): Zusatz; scheitert das Laden, läuft die Überwachung ohne sie
+    incidents = MonitorIncidents(hass, entry.entry_id)
+    await _isolated(entry, incidents.async_load(), "loading the monitoring incidents")
+    entry.runtime_data.incidents = incidents
+    monitors = MonitorEngine(hass, entry, controller, notifier, incidents)
     entry.runtime_data.monitor = monitors
     entry.async_on_unload(monitors.async_stop)
     await _isolated(entry, monitors.async_start(), "starting the monitoring", "monitor", hass)
@@ -386,6 +392,7 @@ async def async_unload_entry(hass: HomeAssistant, entry: AlarmageddonConfigEntry
         ("saving the event log", runtime.events.async_stop),
         ("saving the alarm recordings", runtime.recorder.async_stop if runtime.recorder else None),
         ("stopping the alarm actions", runtime.workflow.async_unload if runtime.workflow else None),
+        ("saving the monitoring incidents", runtime.incidents.async_flush if runtime.incidents else None),
     ):
         if stop is not None:
             await _isolated(entry, stop(), what)
@@ -433,6 +440,7 @@ async def async_erase_entry_log(hass: HomeAssistant, entry: ConfigEntry) -> None
     await async_remove_recordings(hass, entry.entry_id)
     await async_remove_workflow_store(hass, entry.entry_id)
     await async_remove_monitor_store(hass, entry.entry_id)
+    await async_remove_incidents(hass, entry.entry_id)
     # Dieselbe Ablage wie die der Anlage (1.87.0): ein ausstehender Schreibvorgang legte die Datei sonst nach dem Löschen wieder an
     await (hass.data.get(DATA_STATE_STORES, {}).pop(entry.entry_id, None) or Store(hass, 1, f"{STATE_STORE_KEY}.{entry.entry_id}")).async_remove()
 

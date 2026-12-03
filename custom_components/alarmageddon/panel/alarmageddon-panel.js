@@ -1304,6 +1304,42 @@ class AlarmageddonPanel extends HTMLElement {
     return `<button class="ag-wzbtn ag-albtn" data-act="alarm-open" title="${esc(tip)}" aria-label="${esc(tip)}"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true">${ic("alert", 22).replace(/^<svg[^>]*>|<\/svg>$/g, "")}</svg><span class="ag-wzbtn-dot"></span></button>`;
   }
 
+  // Oranger Kreis im Kopf nach einem Vorfall der Überwachung (1.130.0, Wunsch des Nutzers 2026-12-03): wie der rote Kreis des Alarms aufgebaut, aber
+  // orange und mit dem Auge; er steht für die ganze Anlage, bis jemand ihn antippt oder den Vorfall im Protokoll öffnet (`incident_unseen`)
+  _watchBtn(cur) {
+    const unseen = cur.incident_unseen;
+    if (!unseen) return "";
+    const tip = this._t(unseen.running ? "wtBtnRunning" : "wtBtnNew");
+    return `<button class="ag-wzbtn ag-albtn ag-wtbtn" data-act="watch-open" title="${esc(tip)}" aria-label="${esc(tip)}"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true">${ic("eye", 22).replace(/^<svg[^>]*>|<\/svg>$/g, "")}</svg><span class="ag-wzbtn-dot"></span></button>`;
+  }
+
+  _openWatch() {
+    const unseen = this._system()?.incident_unseen;
+    this.log.watchOpen = new Set(unseen ? [unseen.id] : []);
+    this.log.pane = "watch";
+    if (unseen) this.log.range = "all"; // der Vorfall ist zu sehen, auch wenn er vor dem gewählten Zeitraum liegt (die gemerkte Wahl bleibt)
+    this._tab = "log";
+    this._savePref("tab", "log");
+    this._render();
+    if (unseen) this._markWatchSeen(this._sel, unseen.id);
+  }
+
+  async _markWatchSeen(entryId, incidentId, seen = true) {
+    const sys = (this._data?.systems || []).find((s) => s.entry_id === entryId);
+    try {
+      await this._hass.callWS({ type: "alarmageddon/incident_seen", entry_id: entryId, incident: incidentId, seen });
+      if (seen) {
+        if (sys?.incident_unseen && String(sys.incident_unseen.id) <= String(incidentId)) sys.incident_unseen = null;
+      } else if (sys && (!sys.incident_unseen || String(sys.incident_unseen.id) < String(incidentId))) {
+        sys.incident_unseen = { id: incidentId, running: false };
+      }
+      this._fillHeadSys();
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
   // Tippen auf den Kreis: Protokoll › Alarme mit dem neuesten Alarm aufgeklappt; er gilt damit als gesehen
   _openAlarm() {
     const unseen = this._system()?.alarm_unseen;
@@ -1403,7 +1439,7 @@ class AlarmageddonPanel extends HTMLElement {
     const text = this.hasAttribute("narrow") ? "" : esc(add);
     // Den Bleistift zum Umbenennen gibt es seit 1.94.0 nicht mehr (Wunsch des Nutzers 2026-11-28: selten gebraucht, aber ein fester Platz in jeder Ansicht):
     // "Umbenennen" steht unter Konfiguration › Anlage › Allgemein
-    return `${title}${this._alarmBtn(cur)}${this._wizardBtn(cur)}<span class="ag-grow"></span>
+    return `${title}${this._alarmBtn(cur)}${this._watchBtn(cur)}${this._wizardBtn(cur)}<span class="ag-grow"></span>
       <button class="ag-btn ${text ? "" : "ag-btn-ic"}" data-act="add" aria-label="${esc(add)}" title="${esc(add)}">${ic("plus", 18)}${text}</button>`;
   }
 
@@ -2241,6 +2277,8 @@ class AlarmageddonPanel extends HTMLElement {
       el.setAttribute("aria-checked", String(on));
     } else if (act === "alarm-open") {
       this._openAlarm();
+    } else if (act === "watch-open") {
+      this._openWatch();
     } else if (act === "rename") {
       this._openRename();
     } else if (act === "rename-ids") {

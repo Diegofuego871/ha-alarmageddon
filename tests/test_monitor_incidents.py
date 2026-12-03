@@ -1,0 +1,200 @@
+"""
+Vorfälle der Überwachung (1.130.0, Wunsch und Entscheide des Nutzers vom 2026-12-03).
+
+Eine ausgelöste Regel der Überwachung wird als Vorfall festgehalten (Beginn, Ende, Werte, Grafikpunkte), mit eigenem "gelesen/ungelesen". Ein
+Vorfall ist nie ein Alarm, und das Festhalten hält nie eine Regel auf.
+"""
+
+from __future__ import annotations
+
+import json
+
+import pytest
+from homeassistant.core import HomeAssistant
+
+from custom_components.alarmageddon import backup
+from custom_components.alarmageddon.const import INCIDENT_SAMPLES_MAX, INCIDENTS_KEEP, INCIDENTS_STORE_KEY
+from custom_components.alarmageddon.monitor_incidents import MonitorIncidents, valid_backup_incidents, valid_incident
+
+from .test_alarm import state
+from .test_monitor import DOOR, TEMP, _is, _rule, _setup, _value, set_temp, settle
+
+
+def _incidents(entry) -> MonitorIncidents:
+    return entry.runtime_data.incidents
+
+
+async def test_a_triggered_rule_becomes_an_incident_with_values_and_ends_when_it_recovers(hass: HomeAssistant) -> None:
+    entry, pushes = await _setup(hass, [_rule(_value(), hold=0)])
+    assert _incidents(entry).incidents == [] and _incidents(entry).unseen is None
+    await set_temp(hass, "9.5")
+    (incident,) = _incidents(entry).incidents
+    assert incident["rule"] == "Kühlschrank" and incident["rule_id"] == "m1" and incident["entity_id"] == TEMP
+    assert incident["kind"] == "value" and incident["unit"] == "°C" and incident["limit"] == "8" and incident["value"] == "9.5"
+    assert incident["end"] is None and incident["seen"] is False and incident["high"] == incident["low"] == 9.5
+    assert _incidents(entry).unseen is incident
+    await set_temp(hass, "12")
+    await set_temp(hass, "8.4")
+    assert incident["high"] == 12 and incident["low"] == 8.4 and [v for _t, v in incident["samples"]] == [9.5, 12, 8.4]
+    await set_temp(hass, "6")
+    assert incident["end"] is not None and incident["reason"] == "ok" and incident["value_end"] == "6" and incident["samples"][-1][1] == 6
+    # Nie ein Alarm: die Anlage bleibt, wie sie ist, und die Aufzeichnung der Alarme kennt den Vorfall nicht
+    assert state(hass) == "disarmed" and entry.runtime_data.recorder.recordings == []
+    assert len(pushes) == 2  # die Schritte der Regel liefen wie immer
+
+
+async def test_a_rule_with_the_switch_off_records_no_incident(hass: HomeAssistant) -> None:
+    entry, pushes = await _setup(hass, [{**_rule(_value(), hold=0), "incident": False}])
+    await set_temp(hass, "9.5")
+    assert _incidents(entry).incidents == [] and len(pushes) == 1
+
+
+async def test_a_yes_no_rule_becomes_an_incident_without_numbers(hass: HomeAssistant) -> None:
+    hass.states.async_set(DOOR, "off", {"friendly_name": "Kühlschrank Tür"})
+    entry, _pushes = await _setup(hass, [_rule(_is(DOOR, "on"), hold=0)])
+    hass.states.async_set(DOOR, "on", {"friendly_name": "Kühlschrank Tür"})
+    await settle(hass)
+    (incident,) = _incidents(entry).incidents
+    assert incident["kind"] == "state" and incident["samples"] == [] and incident["high"] is None and incident["value"] == "on"
+
+
+async def test_recording_an_incident_that_fails_never_stops_the_rule(hass: HomeAssistant, monkeypatch) -> None:
+    """Zusatz: scheitert das Festhalten, laufen Schritte, Ereignis und Rückkehr der Regel wie immer."""
+    entry, pushes = await _setup(hass, [_rule(_value(), hold=0)])
+
+    def boom(*_args, **_kw):
+        raise RuntimeError("kaputt")
+
+    for name in ("insert",):
+        monkeypatch.setattr(_incidents(entry), "incidents", _Boom())
+    await set_temp(hass, "9.5")
+    await set_temp(hass, "11")
+    await set_temp(hass, "6")
+    assert len(pushes) == 2 and entry.runtime_data.monitor._active == {}
+    monkeypatch.setattr(_incidents(entry), "sample", boom)
+    monkeypatch.setattr(_incidents(entry), "incidents", [])
+    await set_temp(hass, "9.5")
+    await set_temp(hass, "11")
+    assert len(pushes) == 3
+
+
+class _Boom(list):
+    def insert(self, *_a):
+        raise RuntimeError("kaputt")
+
+    def __iter__(self):
+        raise RuntimeError("kaputt")
+
+
+async def test_an_incident_survives_a_reload_and_a_removed_rule_closes_it(hass: HomeAssistant) -> None:
+    entry, _pushes = await _setup(hass, [_rule(_value(), hold=0)])
+    await set_temp(hass, "9.5")
+    first = _incidents(entry).incidents[0]["id"]
+    await hass.config_entries.async_reload(entry.entry_id)
+    await settle(hass)
+    (incident,) = _incidents(entry).incidents
+    assert incident["id"] == first and incident["end"] is None  # derselbe Vorfall, kein zweiter
+    hass.config_entries.async_update_entry(entry, options={**entry.options, "monitors": []})
+    await settle(hass)
+    (incident,) = _incidents(entry).incidents
+    assert incident["end"] is not None and incident["reason"] == "removed"
+
+
+def test_the_points_of_a_long_incident_are_limited(hass: HomeAssistant) -> None:
+    incidents = MonitorIncidents(hass, "x")
+    incidents.begin({"id": "m1", "name": "R"}, {"kind": "value", "number": 1.0, "entity": TEMP}, "2026-12-03T10:00:00+00:00")
+    for i in range(INCIDENT_SAMPLES_MAX * 3):
+        incidents.sample("m1", float(i), f"2026-12-03T10:{i // 60:02d}:{i % 60:02d}+00:00")
+    incident = incidents.incidents[0]
+    assert len(incident["samples"]) <= INCIDENT_SAMPLES_MAX and incident["samples"][0][1] == 1.0 and incident["samples"][-1][1] == INCIDENT_SAMPLES_MAX * 3 - 1
+    assert incident["high"] == INCIDENT_SAMPLES_MAX * 3 - 1 and incident["low"] == 0
+
+
+def test_seen_applies_to_the_incident_and_older_ones_and_unseen_to_one(hass: HomeAssistant) -> None:
+    incidents = MonitorIncidents(hass, "x")
+    for i in (1, 2, 3):
+        incidents.begin({"id": f"m{i}", "name": "R"}, {}, f"2026-12-0{i}T10:00:00+00:00")
+        incidents.end(f"m{i}", None, f"2026-12-0{i}T11:00:00+00:00")
+    ids = [i["id"] for i in incidents.incidents]
+    assert ids == ["2026-12-03T10:00:00+00:00", "2026-12-02T10:00:00+00:00", "2026-12-01T10:00:00+00:00"]
+    assert incidents.async_mark_seen(ids[1]) == "ok" and [i["seen"] for i in incidents.incidents] == [False, True, True]
+    assert incidents.unseen["id"] == ids[0]
+    assert incidents.async_mark_seen(ids[2], False) == "ok" and [i["seen"] for i in incidents.incidents] == [False, True, False]
+    assert incidents.async_mark_seen("nichts") == "not_found"
+
+
+def test_a_running_incident_cannot_be_deleted_and_the_number_is_limited(hass: HomeAssistant) -> None:
+    incidents = MonitorIncidents(hass, "x")
+    incidents.begin({"id": "m1", "name": "R"}, {}, "2026-12-03T10:00:00+00:00")
+    running = incidents.incidents[0]["id"]
+    assert incidents.async_delete(running) == "running" and incidents.async_delete("nichts") == "not_found"
+    incidents.end("m1", None, "2026-12-03T11:00:00+00:00")
+    assert incidents.async_delete(running) == "ok" and incidents.incidents == []
+    for i in range(INCIDENTS_KEEP + 20):
+        incidents.begin({"id": "m1", "name": "R"}, {}, f"2026-12-03T10:00:00.{i:06d}+00:00")
+        incidents.end("m1", None, f"2026-12-03T10:00:01.{i:06d}+00:00")
+    assert len(incidents.incidents) == INCIDENTS_KEEP
+
+
+@pytest.mark.parametrize("raw", [None, 5, [], {}, {"id": "x"}, {"id": "", "start": "2026-12-03T10:00:00+00:00"}, {"id": "x", "start": "gestern"}, {"id": "x" * 65, "start": "2026-12-03T10:00:00+00:00"}], ids=str)
+def test_a_damaged_incident_is_dropped(raw) -> None:
+    assert valid_incident(raw) is None
+
+
+def test_an_incident_from_a_file_keeps_only_checked_values() -> None:
+    raw = {"id": "a", "start": "2026-12-03T10:00:00+00:00", "end": "2026-12-03T11:00:00+00:00", "rule": "R" * 5000, "kind": "<b>", "unit": 5, "high": "9", "low": float("inf"),
+           "samples": [["2026-12-03T10:00:00+00:00", 1], ["nie", 2], ["2026-12-03T10:01:00+00:00", "3"], "x", ["2026-12-03T10:02:00+00:00", True]], "seen": "nein", "reason": "<script>", "style": "color:red"}
+    incident = valid_incident(raw)
+    assert incident["kind"] == "state" and incident["unit"] == "" and incident["high"] is None and incident["low"] is None and incident["reason"] is None
+    assert incident["samples"] == [["2026-12-03T10:00:00+00:00", 1.0]] and incident["seen"] is True and "style" not in incident and len(incident["rule"]) < 5000
+    # Ein laufender Vorfall gehört nie ins Backup
+    assert valid_backup_incidents([raw, {**raw, "id": "b", "end": None}, "x"]) == [incident]
+
+
+async def test_incidents_are_stored_and_part_of_the_backup_and_come_back_as_seen(hass: HomeAssistant, hass_storage) -> None:
+    entry, _pushes = await _setup(hass, [_rule(_value(), hold=0)])
+    await set_temp(hass, "9.5")
+    await set_temp(hass, "6")
+    await _incidents(entry).async_flush()
+    stored = hass_storage[f"{INCIDENTS_STORE_KEY}.{entry.entry_id}"]["data"]
+    assert len(stored) == 1 and stored[0]["rule"] == "Kühlschrank"
+    data = json.loads(json.dumps(await backup.async_export(hass, "1.130.0")))
+    (exported,) = data["systems"][0]["log"]["incidents"]
+    assert exported["rule"] == "Kühlschrank" and exported["end"] is not None
+    assert _incidents(entry).async_delete(exported["id"]) == "ok"
+    await backup.async_restore(hass, backup.validate(json.loads(json.dumps(data)), hass))
+    await settle(hass)
+    entry = hass.config_entries.async_get_entry(entry.entry_id)
+    (back,) = _incidents(entry).incidents
+    assert back["id"] == exported["id"] and back["seen"] is True
+    # Ein zweites Mal nimmt nichts doppelt dazu
+    assert _incidents(entry).async_import(backup.validate(json.loads(json.dumps(data)), hass)["systems"][0]["log"]["incidents"]) == 0
+
+
+async def test_the_log_and_the_overview_carry_the_incidents_and_the_commands_work(hass: HomeAssistant, hass_ws_client) -> None:
+    entry, _pushes = await _setup(hass, [_rule(_value(), hold=0)])
+    ws = await hass_ws_client(hass)
+
+    async def ask(kind: str, **kw) -> dict:
+        await ws.send_json_auto_id({"type": f"alarmageddon/{kind}", **kw})
+        return await ws.receive_json()
+
+    log = (await ask("log"))["result"]
+    assert log["systems"][0]["incidents"] == []
+    await set_temp(hass, "9.5")
+    again = (await ask("log", rev=log["rev"]))["result"]
+    assert "unchanged" not in again and len(again["systems"][0]["incidents"]) == 1  # ein neuer Vorfall ändert den Stand des Protokolls
+    incident = again["systems"][0]["incidents"][0]["id"]
+    system = (await ask("data"))["result"]["systems"][0]
+    assert system["incident_unseen"] == {"id": incident, "running": True}
+    assert not (await ask("delete_incident", entry_id=entry.entry_id, incident=incident))["success"]
+    assert (await ask("incident_seen", entry_id=entry.entry_id, incident=incident))["success"]
+    assert (await ask("data"))["result"]["systems"][0]["incident_unseen"] is None
+    assert (await ask("incident_seen", entry_id=entry.entry_id, incident=incident, seen=False))["success"]
+    assert (await ask("data"))["result"]["systems"][0]["incident_unseen"]["id"] == incident
+    assert (await ask("incident_seen", entry_id=entry.entry_id, incident="nichts"))["error"]["code"] == "not_found"
+    await set_temp(hass, "6")
+    assert (await ask("delete_incident", entry_id=entry.entry_id, incident=incident))["success"]
+    assert (await ask("log"))["result"]["systems"][0]["incidents"] == []
+    # Die Aufzeichnung der Alarme und der rote Kreis bleiben unberührt
+    assert (await ask("data"))["result"]["systems"][0]["alarm_unseen"] is None

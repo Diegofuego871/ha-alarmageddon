@@ -1213,6 +1213,23 @@ dialog.ag-sheetdlg > .ag-dlg-btns { margin: 0; bottom: 0; }
 /* Roter Kreis nach einem Alarm (1.82.0): dieselben Stile und Zeitleisten wie der Zauberstab-Knopf, nur rot (die Farbe des Kometen, des Punktes und des Aufblitzens kommt aus --ag-primary,
    hier lokal die Fehlerfarbe) und ohne Stab und Sterne */
 .ag-albtn { --ag-primary: var(--ag-error); --ag-primary-soft: color-mix(in srgb, var(--ag-error) 14%, transparent); }
+/* Reiter des Protokolls (seit 1.130.0 drei): am Computer gleich breit; am Handy so breit wie ihr Text, damit auch "Alle Ereignisse" Platz hat */
+:host(:not([narrow])) .ag-log-seg > button { flex: 1 1 0; min-width: 0; }
+/* Vorfall der Überwachung (1.130.0): derselbe Kreis in Orange, nie rot */
+.ag-albtn.ag-wtbtn { --ag-primary: var(--ag-warning); --ag-primary-soft: color-mix(in srgb, var(--ag-warning) 16%, transparent); }
+.ag-unread-dot.ag-wt-dot { background: var(--ag-warning); }
+.ag-wt-icon { background: color-mix(in srgb, var(--ag-warning) 18%, transparent); color: var(--ag-warning-text, var(--ag-warning)); }
+.ag-wt-facts { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px 18px; margin-bottom: 14px; }
+.ag-wt-fact { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.ag-wt-fact > span { font-size: 12.5px; }
+.ag-wt-fact > b { font-weight: 600; overflow-wrap: anywhere; }
+.ag-wt-chart { margin-bottom: 14px; }
+.ag-wt-chart svg { display: block; width: 100%; height: 130px; border-radius: 10px; background: color-mix(in srgb, var(--ag-text2) 8%, transparent); }
+.ag-wt-line { fill: none; stroke: var(--ag-warning); stroke-width: 2.5; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+.ag-wt-limit { stroke: var(--ag-text2); stroke-width: 1.5; stroke-dasharray: 6 5; vector-effect: non-scaling-stroke; }
+.ag-wt-lt { font-size: 11px; fill: var(--ag-text2); }
+.ag-wt-axis { display: flex; justify-content: space-between; font-size: 12px; color: var(--ag-text2); margin-top: 4px; }
+:host([narrow]) .ag-wt-facts { grid-template-columns: 1fr 1fr; }
 .ag-wzbtn:hover { background: color-mix(in srgb, var(--ag-primary) 22%, transparent); }
 .ag-wzbtn svg { display: block; overflow: visible; }
 .ag-wzbtn g { transform-box: view-box; }

@@ -7,6 +7,15 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [1.130.0] - 2026-12-03
+
+### Hinzugefügt
+
+- **Vorfälle der Überwachung im Protokoll** (Wunsch eines Nutzers). Jedes Mal, wenn eine Regel der Überwachung auslöst, hält die Anlage das als Vorfall in einem neuen Reiter "Überwachung" des Protokolls fest, zwischen "Alarme" und "Alle Ereignisse": Beginn, Ende, Dauer, Sensor, Grenze, der Wert beim Auslösen, der höchste und der tiefste Wert, der Wert am Ende und ein kleiner Verlauf der Werte während des Vorfalls mit der Grenze als Linie. Ein Vorfall ist nie ein Alarm: er steht nicht unter den Alarmen und löst nichts aus.
+- **Gelesen und ungelesen, mit einem orangen Kreis im Kopf**: ein neuer Vorfall ist ungelesen und zeigt neben dem Namen der Anlage einen orangen Kreis mit Auge (nie den roten eines Alarms). Ein Tipp öffnet den Vorfall im Protokoll; dort geöffnet, gilt er als gelesen, und er lässt sich wieder als ungelesen markieren. Beendete Vorfälle lassen sich nach einer Rückfrage löschen.
+- **Je Regel: "Als Vorfall festhalten"** (Standard an). Ausgeschaltet schreibt eine Regel nur den gewöhnlichen Protokolleintrag, für Regeln, die oft auslösen und keine Aufmerksamkeit brauchen.
+- Vorfälle bleiben ein Jahr (höchstens 200 je Anlage), gehören mit dem Protokoll zum Backup und verschwinden mit "Protokoll und Aufzeichnungen löschen".
+
 ## [1.129.0] - 2026-12-03
 
 ### Geändert
@@ -3047,6 +3056,7 @@ Erste Vorabversion: der Kern der Alarmanlage mit Unterstützung für Apple HomeK
 - **Neustart:** Zustand, Verzögerungen und Alarm laufen nach einem Neustart oder beim Ändern der Optionen weiter. Eine Eingangsverzögerung, die während des Neustarts abgelaufen ist, wird zum Alarm. Ein Sensor, der aus "nicht verfügbar" als offen zurückkommt, löst nicht aus.
 - **Sprachen:** Englisch und Deutsch.
 
+[1.130.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.130.0
 [1.129.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.129.0
 [1.128.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.128.0
 [1.126.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.126.0

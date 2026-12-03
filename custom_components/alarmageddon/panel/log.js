@@ -24,7 +24,9 @@ const STATE_COLOR = { pending: "warn", triggered: "err", disarmed: "ok", restart
 
 export class LogUi {
   constructor(host) {
-    this.pane = "alarms"; // gewählter Reiter: "alarms" (Standard) oder "events"
+    this.pane = "alarms"; // gewählter Reiter: "alarms" (Standard), "watch" (Vorfälle der Überwachung, 1.130.0) oder "events"
+    this.watchOpen = new Set(); // aufgeklappte Vorfälle der Überwachung
+    this.shownWatch = SHOWN_ALARMS;
     this.shownEvents = SHOWN;
     this.shownAlarms = SHOWN_ALARMS;
     this.host = host;
@@ -152,6 +154,125 @@ export class LogUi {
       // Ein Alarm gehört dazu, wenn er sich mit dem Zeitraum überschneidet
       .filter((r) => (hi === null || new Date(r.start).getTime() < hi) && (lo === null || new Date(r.end || Date.now()).getTime() >= lo))
       .sort((a, b) => String(b.start).localeCompare(String(a.start)));
+  }
+
+  // ----- Vorfälle der Überwachung (1.130.0, Wunsch des Nutzers 2026-12-03): eigener Reiter, nie unter den Alarmen -----
+
+  watch() {
+    const [lo, hi] = this.window();
+    return this._sys()
+      .flatMap((s) => (s.incidents || []).map((w) => ({ ...w, system: s.title, entry_id: s.entry_id })))
+      .filter((w) => (hi === null || new Date(w.start).getTime() < hi) && (lo === null || new Date(w.end || Date.now()).getTime() >= lo))
+      .sort((a, b) => String(b.start).localeCompare(String(a.start)));
+  }
+
+  // Grenzen aus dem Text des Vorfalls ("8" oder "5–9"): nur Zahlen, für die Linien der Grafik
+  _watchLimits(w) {
+    return String(w.limit || "").split("–").map((x) => Number(x)).filter((x) => Number.isFinite(x));
+  }
+
+  _num(v, unit) {
+    if (!Number.isFinite(v)) return "–";
+    const text = v.toLocaleString(this.host._hass?.locale?.language || this.host._lang, { maximumFractionDigits: Math.abs(v) >= 100 ? 0 : 1 });
+    return `${text}${unit ? ` ${unit}` : ""}`;
+  }
+
+  // Kleiner Werteverlauf des Vorfalls: Stufenlinie der festgehaltenen Werte, die Grenze gestrichelt. Nur bei Messwerten mit mindestens zwei Punkten
+  _watchChart(w) {
+    const pts = (w.samples || []).map(([t, v]) => [new Date(t).getTime(), Number(v)]).filter(([t, v]) => Number.isFinite(t) && Number.isFinite(v));
+    if (w.kind !== "value" || pts.length < 2) return "";
+    const W = 600, H = 130, L = 8, R = 8, T = 10, B = 18;
+    const limits = this._watchLimits(w);
+    const t0 = pts[0][0];
+    const t1 = Math.max(pts[pts.length - 1][0], w.end ? new Date(w.end).getTime() : Date.now(), t0 + 1);
+    let lo = Math.min(...pts.map((p) => p[1]), ...limits);
+    let hi = Math.max(...pts.map((p) => p[1]), ...limits);
+    if (hi - lo < 1e-9) { lo -= 1; hi += 1; }
+    const pad = (hi - lo) * 0.12;
+    lo -= pad; hi += pad;
+    const x = (t) => L + ((t - t0) / (t1 - t0)) * (W - L - R);
+    const y = (v) => T + (1 - (v - lo) / (hi - lo)) * (H - T - B);
+    let d = `M${x(pts[0][0]).toFixed(1)},${y(pts[0][1]).toFixed(1)}`;
+    for (let i = 1; i < pts.length; i++) d += `H${x(pts[i][0]).toFixed(1)}V${y(pts[i][1]).toFixed(1)}`;
+    d += `H${x(t1).toFixed(1)}`;
+    const lines = limits.map((v) => `<line class="ag-wt-limit" x1="${L}" x2="${W - R}" y1="${y(v).toFixed(1)}" y2="${y(v).toFixed(1)}"/><text class="ag-wt-lt" x="${W - R}" y="${(y(v) - 4).toFixed(1)}" text-anchor="end">${esc(this._num(v, w.unit))}</text>`).join("");
+    const label = this._t("wtChartLabel", { sensor: this._watchSensor(w) });
+    return `<div class="ag-wt-chart" data-wt-chart><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="${esc(label)}">${lines}<path class="ag-wt-line" d="${d}"/></svg>
+      <div class="ag-wt-axis"><span>${esc(this._clock(w.start))}</span><span>${esc(w.end ? this._clock(w.end) : this._t("wtNow"))}</span></div></div>`;
+  }
+
+  _watchSensor(w) {
+    return w.entity_id && this.host._sensor(w.entity_id)?.name ? this.host._name(w.entity_id) : w.sensor || w.entity_id || "–";
+  }
+
+  _watchCard(w, expanded) {
+    const t = (k, v) => esc(this._t(k, v));
+    const open = !w.end;
+    const end = open ? Date.now() : new Date(w.end).getTime();
+    const dur = this._dur(end - new Date(w.start).getTime());
+    const tag = open ? `<span class="ag-tag warn">${t("logRunning")}</span>` : `<span class="ag-tag ${w.reason === "ok" ? "ok" : "none"}">${t(w.reason === "ok" ? "wtEndedOk" : "wtEndedOther")}</span>`;
+    const dot = w.seen === false ? `<i class="ag-unread-dot ag-wt-dot" role="img" aria-label="${t("wtUnread")}" title="${t("wtUnread")}"></i>` : "";
+    const value = (text) => (text === "" || text === null || text === undefined ? "–" : `${text}${w.kind === "value" && w.unit ? ` ${w.unit}` : ""}`);
+    const fact = (label, text) => `<div class="ag-wt-fact"><span class="ag-t2">${t(label)}</span><b>${esc(text)}</b></div>`;
+    const facts = [
+      fact("wtStart", `${this._day(w.start)}`), fact("wtEnd", open ? this._t("logRunning") : this._day(w.end)), fact("wtDuration", dur),
+      fact("wtSensor", this._watchSensor(w)), fact("wtLimit", value(w.limit)), fact("wtValueStart", value(w.value)),
+      ...(w.kind === "value" ? [fact("wtHigh", this._num(w.high, w.unit)), fact("wtLow", this._num(w.low, w.unit))] : []),
+      ...(open ? [] : [fact("wtValueEnd", value(w.value_end))]),
+    ].join("");
+    const unread = w.seen === false;
+    const foot = `<div class="ag-inc-foot"><button class="ag-btn ag-inc-seen" data-log="wt-seen" data-id="${esc(w.id)}" data-entry="${esc(w.entry_id)}" data-unread="${unread}">${ic(unread ? "eye" : "eyeOff", 18)}${t(unread ? "logMarkRead" : "logMarkUnread")}</button>
+      ${w.entity_id && this.host._sensor(w.entity_id)?.name ? `<button class="ag-btn" data-act="more" data-entity="${esc(w.entity_id)}">${ic("chartBox", 18)}${t("wtOpenSensor")}</button>` : ""}
+      ${open ? "" : `<button class="ag-btn ag-inc-del" data-log="wt-delete" data-id="${esc(w.id)}" data-entry="${esc(w.entry_id)}">${ic("trash", 18)}${t("wtDelete")}</button>`}</div>`;
+    return `<div class="ag-card ag-inc ag-wt ${expanded ? "open" : ""}" data-wt="${esc(w.id)}">
+      <button class="ag-inc-head" data-log="wt-toggle" data-id="${esc(w.id)}" aria-expanded="${expanded}">
+        <span class="ag-wf-icon ag-wt-icon">${ic("eye", 20)}</span>
+        <span class="ag-inc-text"><b>${dot}${esc(w.rule || "?")} · ${esc(this._day(w.start))}</b>
+          <span class="ag-t2 ag-small">${esc(w.system)} · ${esc(this._watchSensor(w))} · ${esc(dur)}</span></span>
+        ${tag}<span class="ag-cbtn ag-inc-arrow">${ic("chevRight", 16)}</span></button>
+      ${expanded ? `<div class="ag-inc-body"><div class="ag-wt-facts">${facts}</div>${this._watchChart(w)}${foot}</div>` : ""}</div>`;
+  }
+
+  _setWatchSeen(entryId, id, seen) {
+    for (const sys of this.systems || []) {
+      if (sys.entry_id !== entryId) continue;
+      const own = (sys.incidents || []).find((w) => w.id === id);
+      for (const w of sys.incidents || []) if (seen ? own && String(w.start) <= String(own.start) : w.id === id) w.seen = seen;
+    }
+  }
+
+  async toggleWatchSeen(entryId, id, force) {
+    const w = this.watch().find((x) => x.id === id);
+    if (!w || !entryId) return;
+    const seen = force === undefined ? w.seen === false : force;
+    if (!(await this.host._markWatchSeen(entryId, id, seen))) return;
+    this._setWatchSeen(entryId, id, seen);
+    this.rev = null;
+    this.render();
+    this.load();
+  }
+
+  async deleteWatch(entryId, id) {
+    const h = this.host;
+    const w = this.watch().find((x) => x.id === id);
+    if (!w || this.deleting) return;
+    if (!(await h._confirm(this._t("wtDeleteTitle"), this._t("wtDeleteText", { rule: w.rule || "?", time: this._day(w.start) }), this._t("logDeleteOk"), true, "trash"))) return;
+    this.deleting = true;
+    try {
+      await h._hass.callWS({ type: "alarmageddon/delete_incident", entry_id: entryId, incident: id });
+      this.watchOpen.delete(id);
+      this.rev = null;
+      await this.load();
+      // Der orange Kreis im Kopf folgt dem, was noch ungelesen ist (der gelöschte Vorfall war es vielleicht)
+      const sys = (h._data?.systems || []).find((x) => x.entry_id === entryId);
+      const left = ((this.systems || []).find((x) => x.entry_id === entryId)?.incidents || []).filter((x) => x.seen === false).sort((a, b) => String(b.start).localeCompare(String(a.start)))[0];
+      if (sys) sys.incident_unseen = left ? { id: left.id, running: !left.end } : null;
+      h._fillHeadSys();
+    } catch (err) {
+      h._toast(this._t("errGeneric", { message: errText(err) }));
+    } finally {
+      this.deleting = false;
+    }
   }
 
   events() {
@@ -410,7 +531,7 @@ export class LogUi {
     // Listen untereinander endlos, und die Ereignisse rutschten mit jedem Alarm weiter nach unten. Zeitraum und Anlage gelten für
     // beide. Beide Listen stehen im Dokument (die nicht gewählte ist ausgeblendet): so bleiben aufgeklappte Alarme und Filter beim Wechsel.
     this._applyReveal();
-    const more = (kind, rest) => (rest > 0 ? `<button class="ag-btn ag-log-more" data-log="more" data-kind="${kind}">${esc(this._t("logShowMore", { count: Math.min(rest, kind === "alarms" ? SHOWN_ALARMS : SHOWN) }))}</button>` : "");
+    const more = (kind, rest) => (rest > 0 ? `<button class="ag-btn ag-log-more" data-log="more" data-kind="${kind}">${esc(this._t("logShowMore", { count: Math.min(rest, kind === "events" ? SHOWN : SHOWN_ALARMS) }))}</button>` : "");
     const incidents = this.incidents();
     const initial = this._initialOpen(incidents);
     const expanded = (r) => (this.touched ? this.open.has(r.id) : initial.has(r.id));
@@ -438,15 +559,20 @@ export class LogUi {
     const rows = events.length
       ? events.slice(0, this.shownEvents).map((e) => `<div class="ag-row"><time>${esc(this.host._fmtTime(e.t))}</time><span class="ag-grow"><b style="font-weight:500">${esc(e.system)}</b> · ${esc(this.host._eventText(e))}</span></div>`).join("")
       : `<div class="ag-row ag-t2">${esc(this._t("logNoEventsRange"))}</div>`;
-    const on = this.pane === "events" ? "events" : "alarms";
+    const on = ["events", "watch"].includes(this.pane) ? this.pane : "alarms";
+    const watched = this.watch();
+    const watchHtml = watched.length
+      ? watched.slice(0, this.shownWatch).map((w) => this._watchCard(w, this.watchOpen.has(w.id))).join("") + more("watch", watched.length - this.shownWatch)
+      : `<div class="ag-card ag-empty"><span class="ag-t2">${esc(this._t(this.range === "all" && this.system === "all" ? "wtNone" : "wtNoneRange"))}</span></div>`;
     return `<div class="ag-log-pane" data-pane="alarms" role="tabpanel" ${on === "alarms" ? "" : "hidden"}><p class="ag-t2 ag-small ag-log-hint">${esc(this._t("logAlarmsHint"))}</p>${alarms}</div>
+      <div class="ag-log-pane" data-pane="watch" role="tabpanel" ${on === "watch" ? "" : "hidden"}><p class="ag-t2 ag-small ag-log-hint">${esc(this._t("wtHint"))}</p>${watchHtml}</div>
       <div class="ag-log-pane" data-pane="events" role="tabpanel" ${on === "events" ? "" : "hidden"}>${chips}<div class="ag-card ag-log"><div class="ag-rows" style="border-top:0">${rows}</div></div>${more("events", events.length - this.shownEvents)}</div>`;
   }
 
   // Reiter über der Liste; ohne Anzahl (Entscheid des Nutzers, 1.17.2)
   _panesHtml() {
     const tab = (key, label, icon) => `<button data-log="pane" data-pane="${key}" class="${this.pane === key ? "on" : ""}" role="tab" aria-selected="${this.pane === key}">${ic(icon, 20)}<span>${esc(this._t(label))}</span></button>`;
-    return `<div class="ag-seg small ag-subs ag-log-seg" data-seg="log-pane" role="tablist">${tab("alarms", "logAlarms", "alert")}${tab("events", "logEvents", "history")}</div>`;
+    return `<div class="ag-seg small ag-subs ag-log-seg" data-seg="log-pane" role="tablist">${tab("alarms", "logAlarms", "alert")}${tab("watch", "wtTab", "eye")}${tab("events", "logEvents", "history")}</div>`;
   }
 
   render() {
@@ -548,8 +674,23 @@ export class LogUi {
       return true;
     }
     if (el?.dataset?.log === "more") {
-      if (el.dataset.kind === "alarms") this.shownAlarms += SHOWN_ALARMS;
+      if (el.dataset.kind === "watch") this.shownWatch += SHOWN_ALARMS;
+      else if (el.dataset.kind === "alarms") this.shownAlarms += SHOWN_ALARMS;
       else this.shownEvents += SHOWN;
+      this.render();
+      return true;
+    }
+    if (el?.dataset?.log === "wt-seen") return this.toggleWatchSeen(el.dataset.entry, el.dataset.id), true;
+    if (el?.dataset?.log === "wt-delete") return this.deleteWatch(el.dataset.entry, el.dataset.id), true;
+    if (el?.dataset?.log === "wt-toggle") {
+      const id = el.dataset.id;
+      if (this.watchOpen.has(id)) this.watchOpen.delete(id);
+      else {
+        this.watchOpen.add(id);
+        // Einen Vorfall von Hand öffnen gilt als gesehen (oranger Kreis im Kopf)
+        const w = this.watch().find((x) => x.id === id);
+        if (w?.seen === false) this.toggleWatchSeen(w.entry_id, id, true);
+      }
       this.render();
       return true;
     }

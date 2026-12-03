@@ -45,6 +45,7 @@ from .selftest import async_note, async_resolve
 from .delivery_schedule import valid_delivery_map
 from .recipient_groups import valid_recipient_groups
 from . import display_names
+from .monitor_incidents import valid_backup_incidents
 from .settings import async_get_settings, valid_display_names, fold_bypass, sensor_type, stored_presets, valid_healthchecks, valid_notify, valid_presets, with_reachable
 from .systems import async_create_system, new_system_name
 
@@ -66,11 +67,14 @@ def _log_of(entry: ConfigEntry) -> dict[str, Any] | None:
     runtime = getattr(entry, "runtime_data", None)
     events = getattr(runtime, "events", None)
     recorder = getattr(runtime, "recorder", None)
+    incidents = getattr(runtime, "incidents", None)
     if events is None and recorder is None:
         return None
     return {
         "events": copy.deepcopy(events.events) if events is not None else [],
         "recordings": copy.deepcopy([r for r in recorder.recordings if r.get("end") is not None]) if recorder is not None else [],
+        # Vorfälle der Überwachung (1.130.0): nur beendete, wie bei den Alarmen
+        "incidents": incidents.export() if incidents is not None else [],
     }
 
 
@@ -134,7 +138,8 @@ def validate(data: Any, hass: HomeAssistant) -> dict[str, Any]:
         system: dict[str, Any] = {"title": item["title"], "options": options}
         # Protokoll und Alarme (1.121.0): Zusatz. Ungültige Einträge fallen weg, das Backup bleibt gültig; ältere Backups kennen sie nicht
         if isinstance(item.get("log"), dict):
-            system["log"] = {"events": valid_backup_events(item["log"].get("events")), "recordings": valid_backup_recordings(item["log"].get("recordings"))}
+            system["log"] = {"events": valid_backup_events(item["log"].get("events")), "recordings": valid_backup_recordings(item["log"].get("recordings")),
+                             "incidents": valid_backup_incidents(item["log"].get("incidents"))}
         systems.append(system)
     return {
         "systems": systems,
@@ -333,6 +338,8 @@ def _restore_log(entry: ConfigEntry, log: dict[str, Any]) -> None:
             runtime.events.async_import(log["events"])
         if runtime.recorder is not None:
             runtime.recorder.async_import(log["recordings"])
+        if getattr(runtime, "incidents", None) is not None:
+            runtime.incidents.async_import(log.get("incidents") or [])
     except Exception:  # noqa: BLE001 - Zusatz, nie ein Fehler nach aussen
         _LOGGER.exception("The log of the backup could not be restored")
 

@@ -511,6 +511,8 @@ MONITOR_SCHEMA = vol.Schema({
     vol.Optional("margin", default=0): vol.All(NUMBER, vol.Range(min=0, max=100000)),
     # Erinnerung alle N Stunden, solange es anhält (0 = keine)
     vol.Optional("remind", default=0): vol.All(vol.Coerce(int), vol.Range(min=0, max=MONITOR_REMIND_MAX)),
+    # Als Vorfall festhalten (1.130.0): eigener Eintrag im Protokoll mit "gelesen/ungelesen"; ohne Angabe an, nur False schaltet ab
+    vol.Optional("incident"): bool,
     vol.Optional("steps_out", default=list): MONITOR_STEPS,
     vol.Optional("steps_ok", default=list): MONITOR_STEPS,
 })

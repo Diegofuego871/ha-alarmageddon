@@ -22,11 +22,11 @@ for (const lang of ["de", "en"]) {
     // ----- Reiter -----
     const t0 = await tabs();
     const p0 = await panes();
-    check(`${tag}: zwei Reiter, "${t.alarms}" gewählt, ohne Anzahl im Reiter`, t0.length === 2 && t0[0].label === t.alarms && t0[1].label === t.events && t0[0].on && t0[0].sel === "true" && !t0[1].on && !t0.some((x) => x.digits) && p0.cards === 2 && p0.rows >= 3, JSON.stringify([t0, p0]));
+    check(`${tag}: drei Reiter (seit 1.130.0 mit "Überwachung" in der Mitte), "${t.alarms}" gewählt, ohne Anzahl im Reiter`, t0.length === 3 && t0[0].label === t.alarms && t0[2].label === t.events && t0[0].on && t0[0].sel === "true" && !t0[1].on && !t0[2].on && !t0.some((x) => x.digits) && p0.cards === 2 && p0.rows >= 3, JSON.stringify([t0, p0]));
     check(`${tag}: zu sehen sind nur die Alarme; die Ereignisse stehen nicht mehr darunter`, p0.alarms && !p0.events && p0.cards === 2, JSON.stringify(p0));
     const place = await s.ev("const seg=r.querySelector('.ag-log-seg').getBoundingClientRect(); const bar=r.querySelector('.ag-log-panes'); const main=r.querySelector('.ag-tabs').getBoundingClientRect(); const sel=r.querySelector('[data-log=\"range\"]').getBoundingClientRect(); return { underMain: seg.top >= main.bottom, abovePeriod: seg.bottom <= sel.top, cfg: bar.classList.contains('ag-cfg') && bar.classList.contains('ag-stk'), sticky: getComputedStyle(bar).position, top: Math.round(seg.top), left: Math.round(seg.left), h: Math.round(seg.height), w: Math.round(seg.width), vw: innerWidth, icons: [...r.querySelectorAll('.ag-log-seg > button')].map((b) => { const i=b.querySelector('svg'), l=b.querySelector('span'); return !!i && i.getBoundingClientRect().right <= l.getBoundingClientRect().left && b.scrollWidth <= b.clientWidth + 1; }) }");
     check(`${tag}: die Reiter des Protokolls stehen als zweite Zeile direkt unter den Hauptreitern, über Zeitraum und Anlage, im festen Teil${mobile ? ", über die ganze Breite" : ""}`, place.underMain && place.abovePeriod && place.cfg && place.sticky === "sticky" && (!mobile || place.w >= place.vw - 40), JSON.stringify(place));
-    check(`${tag}: beide Reiter tragen ein Symbol links vom Text`, place.icons.length === 2 && place.icons.every(Boolean), JSON.stringify(place.icons));
+    check(`${tag}: alle Reiter tragen ein Symbol links vom Text`, place.icons.length === 3 && place.icons.every(Boolean), JSON.stringify(place.icons));
     // Derselbe Aufbau wie in der Konfiguration: die zweite Zeile steht dort an derselben Stelle und ist gleich hoch
     await s.tap('[data-tab="config"]');
     await s.waitFor("return !!r.querySelector('.ag-cfg .ag-subs [data-sub]')");
@@ -65,7 +65,7 @@ for (const lang of ["de", "en"]) {
     // ----- Reiter "Alle Ereignisse", lange Liste -----
     await s.tap('[data-log="pane"][data-pane="events"]');
     const p1 = await panes();
-    check(`${tag}: Reiter "${t.events}": nur die Ereignisse mit ihren Filtern, oben beginnend`, !p1.alarms && p1.events && (await tabs())[1].on && (await s.ev("return !!r.querySelector('.ag-evchips') && r.host._content.scrollTop === 0")), JSON.stringify(p1));
+    check(`${tag}: Reiter "${t.events}": nur die Ereignisse mit ihren Filtern, oben beginnend`, !p1.alarms && p1.events && (await tabs())[2].on && (await s.ev("return !!r.querySelector('.ag-evchips') && r.host._content.scrollTop === 0")), JSON.stringify(p1));
     await s.sim("const now=Date.now(); window.__systems[0].events.unshift(...Array.from({ length: 450 }, (_x, i) => ({ t: new Date(now - (i + 1) * 60000).toISOString(), state: i % 2 ? 'disarmed' : 'armed_home', mode: i % 2 ? null : 'home', by: 'Marco' })))");
     await reload();
     await s.waitFor("return r.querySelectorAll('.ag-log .ag-row').length === 200");
@@ -83,7 +83,7 @@ for (const lang of ["de", "en"]) {
     const t3 = await tabs();
     const p3 = await panes();
     const n3 = await s.ev("return r.host.log.events().length");
-    check(`${tag}: Zeitraum "letzte 3 Stunden" gilt für beide Reiter (Anzahl und Listen)`, n3 >= 170 && n3 <= 190 && !t3.some((x) => x.digits) && t3[1].on, JSON.stringify([t3, p3, n3]));
+    check(`${tag}: Zeitraum "letzte 3 Stunden" gilt für beide Reiter (Anzahl und Listen)`, n3 >= 170 && n3 <= 190 && !t3.some((x) => x.digits) && t3[2].on, JSON.stringify([t3, p3, n3]));
     await s.tap('[data-log="pane"][data-pane="alarms"]');
     check(`${tag}: zurück zu den Alarmen: der aufgeklappte Alarm ist noch aufgeklappt`, await s.waitFor("const a=r.querySelector('[data-pane=\"alarms\"].ag-log-pane'); return !a.hidden && a.querySelectorAll('.ag-inc').length === 1 && !!a.querySelector('.ag-inc-body')"));
     check(`${tag}: kein Überlauf, keine Fehler im Browser`, (await s.ev("return document.documentElement.scrollWidth <= window.innerWidth")) && s.errors.filter((e) => !e.includes("running alarm")).length === 0, s.errors.join(" | "));

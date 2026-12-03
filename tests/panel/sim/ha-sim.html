@@ -132,6 +132,18 @@
   // (?wzstep=zones: bei diesem Schritt), neue Anlagen (create_system) bekommen ihn. "Heute" lässt sich mit window.__wzToday ("JJJJ-MM-TT") setzen.
   for (const sys of window.__systems) sys.wizard = { state: "done", until: null, step: "welcome" };
   // Roter Kreis im Kopf nach einem Alarm (1.82.0): ?alarmunseen=1 (beendeter Alarm) oder =running; Kennung wie die des neuesten Alarms im Protokoll
+  // ?watch=sample (1.130.0): zwei Vorfälle der Überwachung, der neuere läuft und ist ungelesen (erfundene Daten)
+  if (params.get("watch") === "sample" && window.__systems[0]) {
+    const at = (min) => iso(min * 60e3);
+    const curve = (from, to, values) => values.map((v, i) => [at(from - ((from - to) * i) / (values.length - 1)), v]);
+    window.__watch = [
+      { id: at(40), rule_id: "m_kuehl", rule: "Kühlschrank zu warm", entity_id: "sensor.kuehlschrank_temperatur", sensor: "Kühlschrank Temperatur", kind: "value", unit: "°C", limit: "8", start: at(40), end: null, reason: null,
+        value: "8.6", value_end: "", high: 11.2, low: 8.6, samples: curve(40, 2, [8.6, 9.1, 9.8, 10.4, 11.2, 10.9]), seen: false },
+      { id: at(3000), rule_id: "m_keller", rule: "Keller feucht", entity_id: "sensor.keller_luftfeuchtigkeit", sensor: "Keller Luftfeuchtigkeit", kind: "value", unit: "%", limit: "70", start: at(3000), end: at(2820), reason: "ok",
+        value: "71", value_end: "66", high: 78, low: 66, samples: curve(3000, 2820, [71, 74, 78, 76, 72, 66]), seen: true },
+    ];
+    window.__systems[0].incident_unseen = { id: window.__watch[0].id, running: true };
+  }
   if (params.get("alarmunseen") && window.__systems[0]) window.__systems[0].alarm_unseen = { id: iso((params.get("alarmunseen") === "running" ? 2 : 95) * 60e3), running: params.get("alarmunseen") === "running" };
   if (params.get("wizard") && window.__systems[0]) window.__systems[0].wizard = { state: params.get("wizard"), until: params.get("wzuntil") || null, step: params.get("wzstep") || "welcome" };
   window.__wzCalls = [];
@@ -645,7 +657,24 @@
       // "Gelesen" (1.82.0): vom Test gesetzt (alarm_seen); mit ?alarmunseen ist der neueste Alarm zunächst ungelesen
       const seenMap = window.__seenMap || {};
       list.forEach((r, i) => { r.seen = r.id in seenMap ? seenMap[r.id] : !(params.get("alarmunseen") && i === 0 && !(window.__alarmSeen || []).length); });
-      return { rev, systems: window.__systems.map((s) => ({ entry_id: s.entry_id, title: s.title, events: s.events, recordings: s.entry_id === "e_haus" ? list : [], recording: s.entry_id === "e_haus" && open })) };
+      return { rev: `${rev}|w${window.__watchRev || 0}`, systems: window.__systems.map((s) => ({ entry_id: s.entry_id, title: s.title, events: s.events, recordings: s.entry_id === "e_haus" ? list : [], recording: s.entry_id === "e_haus" && open,
+        incidents: s.entry_id === "e_haus" ? window.__watch || [] : [] })) };
+    }
+    // Vorfälle der Überwachung (1.130.0): wie der Server, "gelesen" gilt für den Vorfall und die älteren
+    if (msg.type === "alarmageddon/incident_seen" || msg.type === "alarmageddon/delete_incident") {
+      (window.__watchCalls = window.__watchCalls || []).push({ type: msg.type.split("/")[1], incident: msg.incident, seen: msg.seen });
+      const sys = window.__systems.find((x) => x.entry_id === msg.entry_id);
+      const own = (window.__watch || []).find((w) => w.id === msg.incident);
+      if (!own) throw err("not_found", "No such incident");
+      if (msg.type.endsWith("delete_incident")) {
+        if (!own.end) throw err("incident_running", "A running incident cannot be deleted");
+        window.__watch = window.__watch.filter((w) => w !== own);
+      } else if (msg.seen === false) own.seen = false;
+      else for (const w of window.__watch) if (w.start <= own.start) w.seen = true;
+      const unseen = (window.__watch || []).find((w) => w.seen === false);
+      if (sys) sys.incident_unseen = unseen ? { id: unseen.id, running: !unseen.end } : null;
+      window.__watchRev = (window.__watchRev || 0) + 1;
+      return { ok: true };
     }
     if (msg.type === "frontend/get_translations") {
       // Wie HA: Namen der Dienste und Felder je Sprache, flach mit Pfad als Schlüssel

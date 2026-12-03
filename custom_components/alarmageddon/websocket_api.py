@@ -188,6 +188,8 @@ def async_register(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_delete_recording)
     websocket_api.async_register_command(hass, ws_recording_replay)
     websocket_api.async_register_command(hass, ws_alarm_seen)
+    websocket_api.async_register_command(hass, ws_incident_seen)
+    websocket_api.async_register_command(hass, ws_delete_incident)
     websocket_api.async_register_command(hass, ws_routine_entities)
     websocket_api.async_register_command(hass, ws_monitor_entities)
     websocket_api.async_register_command(hass, ws_sensor_candidates)
@@ -455,6 +457,8 @@ async def ws_data(hass: HomeAssistant, connection, msg: dict[str, Any]) -> None:
                 "accent": entry.options.get(CONF_ACCENT, "ha"),
                 "monitors": entry.options.get(CONF_MONITORS) or [],
                 # Regeln, die gerade ausserhalb ihrer Grenzen sind: id -> seit wann und welcher Sensor
+                # Vorfälle der Überwachung (1.130.0): der neueste ungelesene, für den orangen Kreis im Kopf
+                "incident_unseen": ({"id": inc["id"], "running": inc["end"] is None} if (inc := entry.runtime_data.incidents.unseen if entry.runtime_data.incidents else None) else None),
                 "monitor_active": {rid: {"since": a.get("since"), "entity_id": a.get("entity")} for rid, a in hass.data.get(DATA_MONITOR, {}).get(entry.entry_id, {}).items()},
                 "sensor_options": ctl.sensor_overrides,
                 "per_mode_sensors": bool(entry.options.get(CONF_PER_MODE_SENSORS)),
@@ -1575,6 +1579,39 @@ async def ws_alarm_seen(hass: HomeAssistant, connection, msg: dict[str, Any]) ->
     connection.send_result(msg["id"], {"ok": True})
 
 
+@websocket_api.websocket_command(
+    {vol.Required("type"): f"{DOMAIN}/incident_seen", vol.Required("entry_id"): str, vol.Required("incident"): vol.All(str, vol.Length(min=1, max=64)), vol.Optional("seen", default=True): bool}
+)
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_incident_seen(hass: HomeAssistant, connection, msg: dict[str, Any]) -> None:
+    """Einen Vorfall der Überwachung als gesehen oder ungelesen markieren (oranger Kreis im Kopf, 1.130.0): gilt für die ganze Anlage."""
+    if (entry := _entry(hass, connection, msg)) is None:
+        return
+    incidents = entry.runtime_data.incidents
+    if (incidents.async_mark_seen(msg["incident"], msg["seen"]) if incidents else "not_found") != "ok":
+        connection.send_error(msg["id"], "not_found", "No such incident")
+        return
+    connection.send_result(msg["id"], {"ok": True})
+
+
+@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/delete_incident", vol.Required("entry_id"): str, vol.Required("incident"): vol.All(str, vol.Length(min=1, max=64))})
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_delete_incident(hass: HomeAssistant, connection, msg: dict[str, Any]) -> None:
+    """Einen beendeten Vorfall der Überwachung aus dem Protokoll löschen (nach Rückfrage im Panel). Ein laufender bleibt."""
+    if (entry := _entry(hass, connection, msg)) is None:
+        return
+    incidents = entry.runtime_data.incidents
+    result = incidents.async_delete(msg["incident"]) if incidents else "not_found"
+    if result == "running":
+        connection.send_error(msg["id"], "incident_running", "A running incident cannot be deleted")
+    elif result != "ok":
+        connection.send_error(msg["id"], "not_found", "No such incident")
+    else:
+        connection.send_result(msg["id"], {"ok": True})
+
+
 @websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/stop_workflow", vol.Required("entry_id"): str})
 @websocket_api.require_admin
 @websocket_api.async_response
@@ -2474,7 +2511,7 @@ async def ws_log(hass: HomeAssistant, connection, msg: dict[str, Any]) -> None:
     loaded = [e for e in hass.config_entries.async_entries(DOMAIN) if e.state is ConfigEntryState.LOADED]
     # Stand aller Anlagen: Kennung des Laufs (ändert sich beim Neuladen) und die Zähler von Ereignissen und Aufzeichnungen
     rev = "|".join(
-        f"{e.entry_id}:{e.runtime_data.controller.instance}:{e.runtime_data.events.rev}:{e.runtime_data.recorder.rev if e.runtime_data.recorder else 0}:{e.title}"
+        f"{e.entry_id}:{e.runtime_data.controller.instance}:{e.runtime_data.events.rev}:{e.runtime_data.recorder.rev if e.runtime_data.recorder else 0}:{e.runtime_data.incidents.rev if e.runtime_data.incidents else 0}:{e.title}"
         for e in sorted(loaded, key=lambda e: e.entry_id)
     )
     if msg.get("rev") == rev:
@@ -2489,6 +2526,7 @@ async def ws_log(hass: HomeAssistant, connection, msg: dict[str, Any]) -> None:
             "events": rt.events.events,
             "recordings": rt.recorder.public() if rt.recorder else [],
             "recording": bool(rt.recorder and rt.recorder.current),
+            "incidents": rt.incidents.public() if rt.incidents else [],
         })
     systems.sort(key=lambda s: s["title"].lower())
     connection.send_result(msg["id"], {"systems": systems, "rev": rev})

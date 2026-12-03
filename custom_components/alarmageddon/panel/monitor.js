@@ -59,6 +59,7 @@ const normLeaf = (l) => {
 const normTree = (t) => ({ op: t.op, items: (t.items || []).map((i) => (i.items ? { op: i.op, items: i.items.map(normLeaf) } : normLeaf(i))) });
 export const normMonitor = (m) => ({
   id: m.id, name: m.name, enabled: m.enabled !== false, ...(m.color ? { color: m.color } : {}), tree: normTree(m.tree), hold: Number(m.hold) || 0, margin: Number(m.margin) || 0, remind: Number(m.remind) || 0,
+  ...(m.incident === false ? { incident: false } : {}), // Als Vorfall festhalten (1.130.0): ohne Angabe an
   steps_out: (m.steps_out || []).map(normStep), steps_ok: (m.steps_ok || []).map(normStep),
 });
 const sortKeys = (x) => (Array.isArray(x) ? x.map(sortKeys) : x && typeof x === "object" ? Object.fromEntries(Object.keys(x).sort().map((k) => [k, sortKeys(x[k])])) : x);
@@ -466,7 +467,7 @@ export class MonitorUi {
 
   build() {
     const f = this.form;
-    return normMonitor({ id: f.id, name: f.name.trim(), enabled: f.enabled !== false, color: f.color || "", tree: f.tree, hold: this.holdSeconds(), margin: this._hasValue() ? num(f.margin) : 0, remind: num(f.remind), steps_out: f.steps_out, steps_ok: f.steps_ok });
+    return normMonitor({ id: f.id, name: f.name.trim(), enabled: f.enabled !== false, color: f.color || "", tree: f.tree, hold: this.holdSeconds(), margin: this._hasValue() ? num(f.margin) : 0, remind: num(f.remind), incident: f.incident, steps_out: f.steps_out, steps_ok: f.steps_ok });
   }
 
   _hasValue() {
@@ -618,7 +619,9 @@ export class MonitorUi {
         <span class="ag-num ${bad.has("hold") ? "bad" : ""}"><input type="number" min="0" step="any" inputmode="decimal" data-wf="mon-field" data-field="holdN" value="${esc(f.holdN)}" aria-label="${esc(this._t("monHold"))}">${unitSel}</span></div>
       ${this._hasValue() ? `<div class="ag-setrow"><div class="ag-settx"><b>${esc(this._t("monMargin"))}</b><small>${esc(this._t("monMarginHint"))}</small></div>${this._num("margin", f.margin, this._marginUnit(), bad.has("margin"))}</div>
       <div class="ag-setrow ag-mon-marginrow"><div class="ag-mon-margin">${this._marginHtml()}</div></div>` : ""}
-      <div class="ag-setrow"><div class="ag-settx"><b>${esc(this._t("monRemind"))}</b><small>${esc(this._t("monRemindHint"))}</small></div>${this._num("remind", f.remind, this._t("monUnitHours"), bad.has("remind"))}</div></div>`;
+      <div class="ag-setrow"><div class="ag-settx"><b>${esc(this._t("monRemind"))}</b><small>${esc(this._t("monRemindHint"))}</small></div>${this._num("remind", f.remind, this._t("monUnitHours"), bad.has("remind"))}</div>
+      <div class="ag-setrow ag-mon-incrow"><div class="ag-settx"><b>${esc(this._t("monIncident"))}</b><small>${esc(this._t("monIncidentHint"))}</small></div>
+        <button type="button" class="ag-toggle ${f.incident === false ? "" : "on"}" data-wf="mon-incident" role="switch" aria-checked="${f.incident !== false}" aria-label="${esc(this._t("monIncident"))}"></button></div></div>`;
     return `<div class="ag-dlg-body ag-rt-ed">${iconTitle("eye", "ag-tint ag-tint-monitor on", this._t(this.index >= 0 ? "monEditTitle" : "monNewTitle"))}
       ${chapter(this._t("monName"), nameField)}
       ${chapter(this._t("monIfTitle"), this._treeHtml(bad), this._t("monIfHint"))}
@@ -925,6 +928,9 @@ export class MonitorUi {
       list.push(leaf);
       const path = el.dataset.path === "" ? String(list.length - 1) : `${el.dataset.path}.${list.length - 1}`;
       if (kind === "value" || kind === "state") this.pick = { path, kind, q: "", filter: "all" };
+      this.renderDlg();
+    } else if (act === "mon-incident") {
+      this.form.incident = this.form.incident === false ? undefined : false;
       this.renderDlg();
     } else if (act === "mon-color") {
       this.form.color = el.dataset.value;

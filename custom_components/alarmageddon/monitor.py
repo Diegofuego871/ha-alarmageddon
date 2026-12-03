@@ -168,8 +168,10 @@ def _format(value: float) -> str:
 class MonitorEngine:
     """Wertet die Regeln einer Anlage aus und führt ihre Abläufe aus; je Anlage eine."""
 
-    def __init__(self, hass: HomeAssistant, entry: Any, controller: AlarmController, notifier: Any) -> None:
+    def __init__(self, hass: HomeAssistant, entry: Any, controller: AlarmController, notifier: Any, incidents: Any = None) -> None:
         self.hass = hass
+        # Vorfälle (1.130.0, monitor_incidents.MonitorIncidents): Zusatz, jede Methode dort fängt alles ab
+        self._incidents = incidents
         self.entry = entry
         self._ctl = controller
         self._notifier = notifier
@@ -208,6 +210,9 @@ class MonitorEngine:
             for rid in [rid for rid in self._active if rid not in ids]:
                 del self._active[rid]
             self._save()
+        if self._incidents is not None:
+            # Ein offener Vorfall, dessen Regel nicht mehr läuft (gelöscht, ausgeschaltet, Überwachung aus), ist zu Ende
+            self._incidents.close_except(set(self._active), dt_util.utcnow().isoformat(), "removed")
         for rule in rules:
             try:
                 self._start_rule(rule)
@@ -258,7 +263,20 @@ class MonitorEngine:
     @callback
     def _on_state(self, rid: str, _event: Any) -> None:
         if (rule := self._rule(rid)) is not None:
+            running = rid in self._active  # der Wert, der die Regel auslöst, steht schon am Beginn des Vorfalls
             self._evaluate(rule)
+            if running:
+                self._sample(rid)
+
+    def _sample(self, rid: str) -> None:
+        """Vorfall (1.130.0): der Wert des auslösenden Sensors, solange die Regel läuft. Zusatz, hält nie die Auswertung auf."""
+        active = self._active.get(rid)
+        if self._incidents is None or active is None or not active.get("entity"):
+            return
+        try:
+            self._incidents.sample(rid, number(self.hass.states.get(active["entity"])), dt_util.utcnow().isoformat())
+        except Exception:  # noqa: BLE001
+            _LOGGER.exception("%s: recording a value of a monitoring incident failed", self.entry.title)
 
     @callback
     def _on_edge(self, rid: str, _now: Any) -> None:
@@ -317,6 +335,7 @@ class MonitorEngine:
             if chosen["kind"] == "value":
                 current = number(state)
                 values["value"] = _format(current) if current is not None else ""
+                values["number"] = current  # die Zahl selbst, für den Vorfall (1.130.0)
                 limit = float(chosen["limit"])
                 values["limit"] = f"{_format(limit)}–{_format(float(chosen['upper']))}" if chosen["op"] == "outside" else _format(limit)
             else:
@@ -344,6 +363,8 @@ class MonitorEngine:
         self._active[rid] = {"since": now, "last": now, "entity": values.get("entity", "")}
         self._save()
         self._ctl.emit("monitor_out", monitor=rule["name"], entity_id=values.get("entity", ""), value=values.get("value", ""), unit=values.get("unit", ""))
+        if self._incidents is not None and rule.get("incident") is not False:
+            self._incidents.begin(rule, values, now)
         self._schedule_reminder(rule)
         self._start_flow(rule, rule.get("steps_out") or [], "out", now)
 
@@ -356,6 +377,8 @@ class MonitorEngine:
             reminder()
         back = self._context(rule, active.get("entity", ""))
         self._ctl.emit("monitor_ok", monitor=rule["name"], entity_id=active.get("entity", ""), value=back.get("value", ""), unit=back.get("unit", ""))
+        if self._incidents is not None:
+            self._incidents.end(rid, back, dt_util.utcnow().isoformat())
         # Der Ablauf "ausserhalb" endet mit der Rückkehr: seine übrigen Schritte (Warten, dann Push) wären überholt
         self._start_flow(rule, rule.get("steps_ok") or [], "ok", active.get("since") or dt_util.utcnow().isoformat(), active.get("entity", ""))
 

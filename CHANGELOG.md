@@ -7,6 +7,15 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.130.0] - 2026-12-03
+
+### Added
+
+- **Incidents of monitoring in the log** (wish of a user). Every time a rule of monitoring is triggered, the alarm system keeps it as an incident in a new tab "Monitoring" of the log, between "Alarms" and "All events": start, end, duration, sensor, limit, the value when triggered, the highest and lowest value, the value at the end, and a small chart of the values during the incident with the limit as a line. An incident is never an alarm: it does not appear under the alarms and triggers nothing.
+- **Read and unread, with an orange circle in the header**: a new incident is unread and shows an orange circle with an eye next to the name of the alarm system (never the red one of an alarm). Tapping it opens the incident in the log; opening it there counts as read, and it can be marked as unread again. Ended incidents can be deleted after a confirmation.
+- **Per rule: "Keep as an incident"** (on by default). Switched off, a rule only writes the ordinary log entry, for rules that trigger often and do not need attention.
+- Incidents are kept for one year (at most 200 per alarm system), are part of the backup together with the log, and are removed with "Delete log and recordings".
+
 ## [1.129.0] - 2026-12-03
 
 ### Changed
@@ -3047,6 +3056,7 @@ First pre-release: the alarm core with Apple HomeKit support. The graphical setu
 - **Restart:** state, delays and alarm continue after a restart or when the options change. An entry delay that ran out during the restart becomes an alarm. A sensor that comes back from "unavailable" as open does not trigger.
 - **Languages:** English and German.
 
+[1.130.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.130.0
 [1.129.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.129.0
 [1.128.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.128.0
 [1.126.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.126.0
