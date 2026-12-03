@@ -56,6 +56,7 @@ from .const import (
     PLAN_MIN_HEIGHT,
     PLAN_ROOM_ID_RE,
     PLAN_AREA_RE,
+    PLAN_BINARY_RE,
     PLAN_SENSOR_RE,
     PLAN_WIDTH,
     PLANS_STORE_KEY,
@@ -66,7 +67,7 @@ IMAGE_ID = re.compile(PLAN_IMAGE_ID_RE)
 FLOOR_ID = re.compile(PLAN_FLOOR_ID_RE)
 ROOM_ID = re.compile(PLAN_ROOM_ID_RE)
 SENSOR = re.compile(PLAN_SENSOR_RE)
-PLAN_SENSOR_RE_C = SENSOR  # für andere Module (Vorlauf einer Alarm-Aufzeichnung)
+PLAN_SENSOR_RE_C = re.compile(PLAN_BINARY_RE)  # für den Vorlauf einer Alarm-Aufzeichnung: dort nur Ja/Nein-Sensoren
 AREA = re.compile(PLAN_AREA_RE)
 ROOM_LABELS = ("off", "center", "top", "bottom", "left", "right")  # Raumname: aus oder Lage im Raum
 # Symbol eines Stockwerks in der Leiste der Stockwerke (seit 1.119.0, Wunsch des Nutzers 2026-12-03): nur diese Schlüssel, nie ein freier Wert

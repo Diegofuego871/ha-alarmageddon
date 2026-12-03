@@ -7,7 +7,15 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [1.128.0] - 2026-12-03
+
+### Hinzugefügt
+
+- **Messwerte auf dem Plan** (Wunsch eines Nutzers). Die Messwerte der Anlagen (Temperatur, Luftfeuchtigkeit, CO2 und ähnliche, unter Sensoren bei eingeschalteter Überwachung hinzugefügt) lassen sich wie jeder Sensor auf ein Stockwerk setzen: ziehen, mit einem Anzeigenamen benennen und Bereichen und Zonen zuweisen. Auf dem Plan zeigt ein Messwert statt eines Symbols seinen **aktuellen Wert im Rahmen**. Ein Tipp öffnet das kleine Fenster mit dem Wert, wann er aktualisiert wurde, Batterie und Empfang, wo vorhanden, und "Öffnen" zur Sensoransicht. Der Rahmen wird orange, solange eine Regel der Überwachung für den Messwert ausgelöst ist, und grau gestrichelt, wenn er nicht erreichbar ist; ein Messwert wird nie rot. In der Wiedergabe eines Alarms steht ein Messwert als Symbol da, ohne den Wert von damals.
+
 ## [1.127.0] - 2026-12-03
+
+Nicht veröffentlicht; enthalten in 1.128.0.
 
 ### Geändert
 
@@ -3029,7 +3037,7 @@ Erste Vorabversion: der Kern der Alarmanlage mit Unterstützung für Apple HomeK
 - **Neustart:** Zustand, Verzögerungen und Alarm laufen nach einem Neustart oder beim Ändern der Optionen weiter. Eine Eingangsverzögerung, die während des Neustarts abgelaufen ist, wird zum Alarm. Ein Sensor, der aus "nicht verfügbar" als offen zurückkommt, löst nicht aus.
 - **Sprachen:** Englisch und Deutsch.
 
-[1.127.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.127.0
+[1.128.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.128.0
 [1.126.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.126.0
 [1.124.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.124.0
 [1.123.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.123.0

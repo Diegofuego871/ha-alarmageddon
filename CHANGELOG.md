@@ -7,7 +7,15 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.128.0] - 2026-12-03
+
+### Added
+
+- **Measurements on the plan** (wish of a user). The measurements of the alarm systems (temperature, humidity, CO2 and the like, added under Sensors with monitoring switched on) can be placed on a floor like every sensor: dragged, named with a display name, and assigned to areas and zones. On the plan a measurement shows its **current value in a frame** instead of a symbol. A tap opens the small window with the value, when it was updated, battery and reception where available, and "Open" to the sensor view. The frame turns orange while a rule of monitoring is triggered for the measurement, and grey and dashed when it is unavailable; a measurement never turns red. In the playback of an alarm a measurement appears as a symbol without the value of that time.
+
 ## [1.127.0] - 2026-12-03
+
+Not released; included in 1.128.0.
 
 ### Changed
 
@@ -3029,7 +3037,7 @@ First pre-release: the alarm core with Apple HomeKit support. The graphical setu
 - **Restart:** state, delays and alarm continue after a restart or when the options change. An entry delay that ran out during the restart becomes an alarm. A sensor that comes back from "unavailable" as open does not trigger.
 - **Languages:** English and German.
 
-[1.127.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.127.0
+[1.128.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.128.0
 [1.126.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.126.0
 [1.124.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.124.0
 [1.123.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.123.0

@@ -42,7 +42,7 @@ const snapOf = (floors) => JSON.stringify(floors);
 const newId = (kind) => `${kind}_${[...crypto.getRandomValues(new Uint8Array(6))].map((b) => b.toString(16).padStart(2, "0")).join("")}`;
 const rectPts = ([ax, ay], [bx, by]) => [[Math.min(ax, bx), Math.min(ay, by)], [Math.max(ax, bx), Math.min(ay, by)], [Math.max(ax, bx), Math.max(ay, by)], [Math.min(ax, bx), Math.max(ay, by)]];
 const areaOf = (pts) => Math.abs(pts.reduce((s, p, i) => s + p[0] * pts[(i + 1) % pts.length][1] - pts[(i + 1) % pts.length][0] * p[1], 0));
-const BINARY = /^binary_sensor\./;
+const PLACEABLE = /^(?:binary_sensor|sensor)\./; // seit 1.128.0 auch Messwerte der Anlagen (Wunsch des Nutzers 2026-12-03)
 
 // ----- Bild vorbereiten (im Browser) -----
 
@@ -1783,9 +1783,9 @@ export class PlanEditUi {
           <button class="mid" data-pe="point" ${can ? "" : "disabled"} title="${t(drawing ? "plSetPoint" : "done")}" aria-label="${t(drawing ? "plSetPoint" : "done")}">${ic("check", 24)}</button>${arrow("rt", 1, 0, "plRight")}<span></span>${arrow("dn", 0, 1, "plDown")}<span></span></div></div></div></section>`;
   }
 
-  // Sensoren, die einer Anlage zugeordnet sind (nur Ja/Nein-Sensoren: der Plan zeigt keine Messwerte)
+  // Sensoren, die einer Anlage zugeordnet sind: Ja/Nein-Sensoren und (seit 1.128.0) die Messwerte der Überwachung
   _sensors() {
-    return [...this.host.list.members().keys()].filter((id) => BINARY.test(id));
+    return [...this.host.list.members().keys()].filter((id) => PLACEABLE.test(id));
   }
 
   _trayRows() {

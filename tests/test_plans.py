@@ -318,7 +318,7 @@ def test_the_same_room_name_on_two_floors_is_fine() -> None:
         (lambda f: f.update(marks=[{"e": "binary_sensor.a", "x": 5, "y": 701}]), "invalid_plan", "floors[0].marks[0]"),
         (lambda f: f.update(marks=[{"e": "binary_sensor.a", "x": 5.5, "y": 5}]), "invalid_plan", "floors[0].marks[0]"),
         (lambda f: f.update(marks=[{"e": "binary_sensor.a", "x": "5", "y": 5}]), "invalid_plan", "floors[0].marks[0]"),
-        (lambda f: f.update(marks=[{"e": "sensor.temperatur", "x": 5, "y": 5}]), "invalid_plan", "floors[0].marks[0]"),
+        (lambda f: f.update(marks=[{"e": "switch.temperatur", "x": 5, "y": 5}]), "invalid_plan", "floors[0].marks[0]"),
         (lambda f: f.update(marks=[{"e": "binary_sensor.Gross", "x": 5, "y": 5}]), "invalid_plan", "floors[0].marks[0]"),
         (lambda f: f.update(marks=[{"e": "binary_sensor.a", "x": 5, "y": 5}, {"e": "binary_sensor.a", "x": 6, "y": 6}]), "invalid_plan", "floors[0].marks[1]"),
         (lambda f: f.update(rooms=[{**room(), "id": "x"}]), "invalid_plan", "floors[0].rooms[0].id"),
@@ -331,7 +331,7 @@ def test_the_same_room_name_on_two_floors_is_fine() -> None:
         (lambda f: f.update(rooms=[room(pts=[[0, 0], [10, 0], [10, 10.5]])]), "invalid_room", "floors[0].rooms[0].pts"),
         (lambda f: f.update(rooms=[room(pts=[[0, 0, 0], [10, 0], [10, 10]])]), "invalid_room", "floors[0].rooms[0].pts"),
         (lambda f: f.update(rooms=[room(pts="x")]), "invalid_room", "floors[0].rooms[0].pts"),
-        (lambda f: f.update(rooms=[room(sensors=["sensor.x"])]), "invalid_plan", "floors[0].rooms[0].sensors"),
+        (lambda f: f.update(rooms=[room(sensors=["switch.x"])]), "invalid_plan", "floors[0].rooms[0].sensors"),
         (lambda f: f.update(rooms=[room(sensors=[SENSOR, SENSOR])]), "invalid_plan", "floors[0].rooms[0].sensors"),
         (lambda f: f.update(rooms=[room(sensors="x")]), "invalid_plan", "floors[0].rooms[0].sensors"),
         (lambda f: f.update(rooms=[room(), room()]), "invalid_plan", "floors[0].rooms[1].id"),
@@ -1215,3 +1215,16 @@ async def test_the_display_name_of_a_sensor_is_saved_and_part_of_the_backup(hass
     assert (await _save(ws, [floor()], registry.rev))["success"]
     await backup.async_restore(hass, backup.validate(json.loads(json.dumps(data)), hass))
     assert registry.floors[0]["marks"] == [mark]
+
+
+def test_measurements_can_be_placed_and_belong_to_areas_and_zones_like_sensors() -> None:
+    """1.128.0 (Wunsch des Nutzers): Messwerte (sensor.*) stehen auf dem Plan und in Formen wie Ja/Nein-Sensoren; alles andere bleibt abgelehnt."""
+    measure = "sensor.wohnzimmer_temperatur"
+    marks = [{"e": SENSOR, "x": 10, "y": 20}, {"e": measure, "x": 30, "y": 40, "name": "Stube", "label": "on"}]
+    out = pl.validate_floors([floor(marks=marks, rooms=[room(sensors=[SENSOR, measure])])], {})
+    assert out[0]["marks"] == marks and out[0]["rooms"][0]["sensors"] == [SENSOR, measure]
+    for other in ("light.kueche", "switch.x", "alarm_control_panel.haus", "sensor.Gross", "sensor.a b"):
+        with pytest.raises(pl.PlanError):
+            pl.validate_floors([floor(marks=[{"e": other, "x": 1, "y": 1}])], {})
+    # Der Vorlauf einer Alarm-Aufzeichnung kennt weiter nur Ja/Nein-Sensoren
+    assert pl.PLAN_SENSOR_RE_C.match(SENSOR) and not pl.PLAN_SENSOR_RE_C.match(measure)

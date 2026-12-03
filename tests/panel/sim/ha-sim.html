@@ -1438,6 +1438,12 @@
     const svg = planSvg();
     PL.floors = sampleFloors();
     if (params.get("plan") === "tall") PL.floors[1].h = 1450;
+    // ?planmeasure=1 (1.128.0): zwei Messwerte der Überwachung stehen auf dem Plan, einer gehört zu einer Form (mit ?monitor=1)
+    if (params.get("planmeasure") === "1") {
+      PL.floors[0].marks.push({ e: "sensor.keller_luftfeuchtigkeit", x: 400, y: 400 });
+      PL.floors[0].rooms[0].sensors.push("sensor.keller_luftfeuchtigkeit");
+      PL.floors[1].marks.push({ e: "sensor.kuehlschrank_temperatur", x: 520, y: 120 });
+    }
     window.__aliasesFromPlan();
     PL.images.plan_aaaaaaaa0001 = { w: 1600, h: 1100, size: svg.length, ext: "svg" };
     PL.blobs.plan_aaaaaaaa0001 = new Blob([svg], { type: "image/svg+xml" });
@@ -1522,7 +1528,7 @@
         if (!area) throw err("invalid_room");
       }
       for (const m of f.marks) {
-        if (!/^binary_sensor\.[a-z0-9_]+$/.test(m.e) || marked.has(m.e)) throw err("invalid_plan");
+        if (!/^(?:binary_sensor|sensor)\.[a-z0-9_]+$/.test(m.e) || marked.has(m.e)) throw err("invalid_plan");
         if (!(m.x >= 0 && m.x <= 1000 && m.y >= 0 && m.y <= h)) throw err("invalid_plan");
         marked.add(m.e);
       }

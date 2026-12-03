@@ -1,0 +1,45 @@
+<!doctype html><html lang="de"><meta charset="utf-8"><title>Sensoransicht: Kopf</title>
+<style>
+body{margin:0;background:#0d0d0d;font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#e8e8e8;padding:28px;display:flex;gap:28px;align-items:flex-start}
+.col{width:390px}.cap{font-size:15px;font-weight:700;margin:0 0 4px}.why{font-size:12.5px;color:#9a9a9a;margin:0 0 12px;line-height:1.4;min-height:54px}
+.ph{background:#1c1c1c;border-radius:26px;border:1px solid #2c2c2c;padding:16px 14px 18px;overflow:hidden}
+.av{width:40px;height:40px;border-radius:12px;background:#2a2a2a;display:grid;place-items:center;flex:none;color:#bdbdbd}
+.x{width:38px;height:38px;border-radius:50%;border:1px solid #3a3a3a;display:grid;place-items:center;flex:none;color:#cfcfcf;font-size:18px}
+.pill{font-size:12px;padding:3px 10px;border-radius:999px;background:#1f3a24;color:#6fcf7f;font-weight:600;flex:none}
+.t2{color:#9a9a9a}.row{display:flex;gap:12px;align-items:flex-start}.grow{flex:1;min-width:0}
+h1{font-size:19px;line-height:1.2;margin:0;font-weight:650}
+.ell{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ha{margin-left:auto;border:1px solid #3a3a3a;border-radius:999px;padding:8px 14px;font-size:14px;display:inline-flex;gap:8px;align-items:center}
+.tiles{margin-top:14px;background:#262626;border-radius:16px;display:grid;grid-template-columns:repeat(4,1fr);padding:4px;font-size:12.5px;font-weight:600;text-align:center}
+.tiles div{padding:14px 0 10px;border-radius:12px}.tiles .on{background:#141414}
+.chip{font-size:12px;padding:3px 9px;border-radius:8px;background:#272727;color:#c9c9c9;display:inline-flex;gap:5px;align-items:center}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.kv{display:grid;grid-template-columns:62px 1fr;gap:3px 10px;font-size:13px;margin-top:10px;padding-top:10px;border-top:1px solid #2c2c2c}
+.kv span:nth-child(odd){color:#8d8d8d}
+.rec{display:inline-block;font-size:11px;font-weight:700;background:#0ea5e9;color:#fff;border-radius:6px;padding:2px 7px;margin-left:8px;vertical-align:2px}
+svg{width:22px;height:22px;fill:currentColor}
+</style>
+<body>
+<div class="col"><p class="cap">A · Anzeigename gross, Sensor klein, Angaben als Marken<span class="rec">Empfehlung</span></p>
+<p class="why">Der Anzeigename ist der Titel. Darunter der Name des Sensors in einer Zeile (gekürzt, voll im Reiter "Gerät"), dann Art, Bereich und Integration als kleine Marken. Zustand und "In HA öffnen" in einer Zeile.</p>
+<div class="ph"><div class="row"><span class="av"><svg viewBox="0 0 24 24"><path d="M3,3H21V21H3V3M5,5V11H11V5H5M13,5V11H19V5H13M5,13V19H11V13H5M13,13V19H19V13H13Z"/></svg></span>
+<div class="grow"><h1>Fenster - Büro</h1><div class="t2 ell" style="font-size:13px;margin-top:3px">Aqara Fenster Büro - Fenster links</div>
+<div class="chips"><span class="chip">Fenster</span><span class="chip">Büro</span><span class="chip">Matter</span></div></div><span class="x">✕</span></div>
+<div class="row" style="margin-top:14px;align-items:center"><span class="pill">zu</span><span class="ha">↗ In HA öffnen</span></div>
+<div class="tiles"><div class="on">Verlauf</div><div>100 %</div><div>-68 dBm</div><div>Gerät</div></div></div></div>
+
+<div class="col"><p class="cap">B · Anzeigename gross, Angaben als beschriftete Zeilen</p>
+<p class="why">Titel mit Zustand daneben. Darunter eine ruhige Tabelle: "Sensor", "Art", "Bereich" je mit Beschriftung links. Am klarsten zu lesen, braucht aber am meisten Höhe.</p>
+<div class="ph"><div class="row" style="align-items:center"><span class="av"><svg viewBox="0 0 24 24"><path d="M3,3H21V21H3V3M5,5V11H11V5H5M13,5V11H19V5H13M5,13V19H11V13H5M13,13V19H19V13H13Z"/></svg></span>
+<div class="grow"><h1>Fenster - Büro</h1></div><span class="pill">zu</span><span class="x">✕</span></div>
+<div class="kv"><span>Sensor</span><span>Aqara Fenster Büro - Fenster links</span><span>Art</span><span>Fenster</span><span>Bereich</span><span>Büro · Matter</span></div>
+<div class="row" style="margin-top:12px"><span class="ha" style="margin-left:0;flex:1;justify-content:center">↗ In HA öffnen</span></div>
+<div class="tiles"><div class="on">Verlauf</div><div>100 %</div><div>-68 dBm</div><div>Gerät</div></div></div></div>
+
+<div class="col"><p class="cap">C · Zwei Zeilen, so knapp wie möglich</p>
+<p class="why">Titel = Anzeigename, darunter nur eine graue Zeile "Fenster · Büro · Matter". Der Name des Sensors steht nicht mehr im Kopf, sondern im Reiter "Gerät". Am saubersten, der Bezug zum Sensor ist einen Tipp entfernt.</p>
+<div class="ph"><div class="row" style="align-items:center"><span class="av"><svg viewBox="0 0 24 24"><path d="M3,3H21V21H3V3M5,5V11H11V5H5M13,5V11H19V5H13M5,13V19H11V13H5M13,13V19H19V13H13Z"/></svg></span>
+<div class="grow"><h1>Fenster - Büro</h1><div class="t2" style="font-size:13px;margin-top:3px">Fenster · Büro · Matter</div></div><span class="pill">zu</span><span class="x">✕</span></div>
+<div class="row" style="margin-top:14px"><span class="ha" style="margin-left:0;flex:1;justify-content:center">↗ In HA öffnen</span></div>
+<div class="tiles"><div class="on">Verlauf</div><div>100 %</div><div>-68 dBm</div><div>Gerät</div></div></div></div>
+</body></html>

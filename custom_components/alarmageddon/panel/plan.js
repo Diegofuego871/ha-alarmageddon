@@ -321,10 +321,15 @@ export class PlanUi {
     const cls = s.kind === "alarm" ? "missing" : s.kind === "warn" ? "open" : "";
     const [icon] = DC[r.info.device_class] || ["sensor"];
     const line = (label, value) => `<div class="ag-pl-tipline"><span class="ag-t2">${label}</span><span>${value}</span></div>`;
-    const rows = [line(t("colState"), esc(s.glow ? this._t("plRecent") : h.list._stateLabel(r)))];
+    // Messwert (1.128.0): aktueller Wert, eine ausgelöste Regel der Überwachung und wann der Wert zuletzt kam
+    const st = h._state(r.id);
+    const updated = r.measure ? st?.last_reported || st?.last_updated || st?.last_changed : null;
+    const rows = r.measure
+      ? [line(t("plTipValue"), `<b data-pl-tipval>${esc(r.gone ? this._t("stUnavailable") : this.valueText(r.id))}</b>`), ...(r.alarm ? [line(t("plTipRule"), `<span class="ag-tag warn">${t("plTipRuleOn")}</span>`)] : [])]
+      : [line(t("colState"), esc(s.glow ? this._t("plRecent") : h.list._stateLabel(r)))];
     if (r.battery !== null && r.battery !== undefined) rows.push(line(t("colBattery"), h.list._batteryHtml(r)));
     if (r.signal) rows.push(line(t("colSignal"), h.list._signalHtml(r)));
-    rows.push(line(t("colChanged"), r.changed ? esc(h._fmtTime(r.changed)) : "–"));
+    rows.push(r.measure ? line(t("plTipUpdated"), updated ? `<span data-pl-tipupd>${esc(h._fmtTime(updated))}</span>` : "–") : line(t("colChanged"), r.changed ? esc(h._fmtTime(r.changed)) : "–"));
     // Lage im Rahmen (der Ausschnitt verschiebt und vergrössert die Fläche): das Fenster steht neben dem Sensor und klappt zur Mitte hin
     const v = this.viewOf(floor);
     const [sx, sy] = PlanUi.tfMap(floor.tf, H).fwd([mk.x, mk.y]);
@@ -459,7 +464,8 @@ export class PlanUi {
       if (r.gone) kind = "gone";
       else if (st?.state === "on" && DANGER.has(r.info.device_class)) kind = "alarm";
       else if (trig.alarm.has(r.id)) kind = "alarm";
-      else if (r.open || r.occupied || trig.warn.has(r.id)) kind = "warn";
+      // Messwert (1.128.0): orange, solange eine Regel der Überwachung für ihn ausgelöst ist; nie rot
+      else if (r.open || r.occupied || r.alarm || trig.warn.has(r.id)) kind = "warn";
       else if (glowMs) {
         const off = this._offAt(r, st);
         const end = off + glowMs;
@@ -533,6 +539,21 @@ export class PlanUi {
   }
 
   // ----- Darstellung -----
+
+  // Messwert auf dem Plan (1.128.0, Wunsch des Nutzers 2026-12-03): kein Symbol, sondern der aktuelle Wert im Rahmen. Gelesen wird nur der Zustand
+  static isMeasure(id) {
+    return String(id).startsWith("sensor.");
+  }
+
+  valueText(id) {
+    const h = this.host;
+    const st = h._state(id);
+    const num = st && !["unavailable", "unknown", ""].includes(st.state) ? Number(st.state) : NaN;
+    if (!Number.isFinite(num)) return "–";
+    const unit = h._sensor(id).unit || st.attributes?.unit_of_measurement || "";
+    const text = num.toLocaleString(h._hass?.locale?.language || h._lang, { maximumFractionDigits: Math.abs(num) >= 100 ? 0 : 1 });
+    return `${text}${unit ? ` ${unit}` : ""}`;
+  }
 
   markIcon(id, gone = false) {
     const info = this.host._sensor(id);
@@ -616,11 +637,12 @@ export class PlanUi {
       const kind = o.edit ? "" : r ? m.state.get(mk.e)?.kind || "" : "orphan";
       const dim = !o.edit && r && !h.list._matches(r) ? "dim" : "";
       const bat = !o.edit && r?.low ? `<span class="ag-pl-bat" aria-hidden="true">${ic("battery", 10)}</span>` : "";
-      const icon = ic(this.markIcon(mk.e, kind === "gone" || kind === "orphan"), 18);
+      const measure = PlanUi.isMeasure(mk.e) && kind !== "orphan";
+      const icon = measure ? `<span class="ag-pl-val" data-pl-val>${esc(this.valueText(mk.e))}</span>` : ic(this.markIcon(mk.e, kind === "gone" || kind === "orphan"), 18);
       const label = !o.edit && kind === "orphan" ? this._t("plMarkGone") : "";
       const state = !o.edit && r ? h.list._stateLabel(r) : "";
       const text = [name, state, label].filter(Boolean).join(", ");
-      const cls = `ag-pl-mk ${kind} ${dim} ${o.markCls?.(mk.e) || ""}`;
+      const cls = `ag-pl-mk ${measure ? "val" : ""} ${kind} ${dim} ${o.markCls?.(mk.e) || ""}`;
       const attr = o.edit ? `data-pe-mark="${esc(mk.e)}"` : r ? `data-pv="mark" data-entity="${esc(mk.e)}" aria-haspopup="dialog" aria-expanded="${this.tip === mk.e}"` : "disabled";
       // Name am Sensor (seit 1.120.0): der Anzeigename des Plans, sonst der Name des Sensors; "on"/"off" am Sensor übersteuert die Einstellung der Ansicht
       const showName = mk.label === "on" || (mk.label !== "off" && opts.names);

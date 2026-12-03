@@ -2554,6 +2554,11 @@ dialog.ag-dlg#ag-plmark { width: min(560px, calc(100vw - 24px)); }
 .ag-pl-mk.alarm { background: var(--ag-error); color: #fff; border-color: #fff; box-shadow: 0 0 0 6px color-mix(in srgb, var(--ag-error) 32%, transparent), 0 2px 7px rgba(0,0,0,.35); }
 .ag-pl-mk.gone, .ag-pl-mk.orphan { border-style: dashed; border-color: var(--ag-text3); color: var(--ag-text3); }
 .ag-pl-mk.dim { opacity: .35; }
+/* Messwert auf dem Plan (1.128.0): der Wert im Rahmen statt eines Symbols, so hoch wie nötig, nie umbrochen */
+.ag-pl-mk.val { width: auto; min-width: 34px; height: 26px; padding: 0 8px; border-radius: 9px; }
+.ag-pl-val { font-size: 12px; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; line-height: 1; }
+:host([narrow]) .ag-pl-mk.val { width: auto; min-width: 28px; height: 22px; padding: 0 6px; border-radius: 7px; }
+:host([narrow]) .ag-pl-val { font-size: 11px; }
 .ag-pl-mk.sel { outline: 2.5px solid var(--ag-primary); outline-offset: 3px; cursor: grab; }
 .ag-pl-stage.edit .ag-pl-mk { cursor: grab; }
 .ag-pl-bat { position: absolute; top: -7px; right: -7px; width: 15px; height: 15px; border-radius: 50%; background: var(--ag-warning); color: #fff; display: grid; place-items: center; border: 1.5px solid var(--ag-card); }
