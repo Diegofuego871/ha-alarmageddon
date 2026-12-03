@@ -2578,6 +2578,9 @@ dialog.ag-dlg#ag-plmark { width: min(560px, calc(100vw - 24px)); }
 .ag-pl-box { padding: 14px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 .ag-pl-boxhead { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .ag-pl-boxhead > b { font-size: 15px; font-weight: 500; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ag-pl-boxname { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.ag-pl-boxname > b { font-size: 15px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ag-pl-boxname > small { font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ag-pl-boxhead > .ag-oav { flex: none; width: 36px; height: 36px; border-radius: 12px; }
 .ag-pl-row { display: flex; align-items: center; gap: 10px; padding: 8px 4px; border-bottom: 1px solid var(--ag-divider); min-width: 0; }
 .ag-pl-row:last-child { border-bottom: 0; }

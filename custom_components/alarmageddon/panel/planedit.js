@@ -1673,7 +1673,9 @@ export class PlanEditUi {
     if (this.sel?.kind === "mark") {
       const e = this.sel.e;
       const [icon] = DC[this.host._sensor(e).device_class] || ["sensor"];
-      parts.push(`<div class="ag-card ag-pl-box"><div class="ag-pl-boxhead"><span class="ag-av">${ic(icon, 18)}</span><b title="${esc(this._name(e))}">${esc(this._name(e))}</b></div>
+      // Der Anzeigename des Plans steht gleich unter dem Namen des Sensors (1.125.0, Wunsch des Nutzers 2026-12-03: beide Namen auf einen Blick)
+      const alias = this._markOf(e)?.name || "";
+      parts.push(`<div class="ag-card ag-pl-box"><div class="ag-pl-boxhead"><span class="ag-av">${ic(icon, 18)}</span><span class="ag-pl-boxname"><b title="${esc(this._name(e))}">${esc(this._name(e))}</b>${alias ? `<small class="ag-t2" data-pe-alias title="${esc(alias)}">${t("plMarkAliasLine", { name: alias })}</small>` : ""}</span></div>
         <div class="ag-pl-note">${ic("cursor", 18)}<span>${t("plMarkSelected", { name: this._name(e) })}</span></div>
         <div class="ag-pl-btns"><button class="ag-btn" data-pe="mark-edit" data-id="${esc(e)}">${ic("pencil", 18)}${t("plMarkEdit")}</button><button class="ag-btn" data-pe="mark-remove">${ic("trash", 18)}${t("plRemoveMark")}</button></div></div>`);
       parts.push(this._padCard(false));

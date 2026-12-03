@@ -3,6 +3,7 @@
 Einstieg für jede neue Claude-Code-Session. Zuerst diese Datei lesen, dann
 `CLAUDE.md`, `docs/CONCEPT.md`, `docs/LEARNINGS.md`, `docs/DESIGN.md`.
 
+- 1.125.0 (2026-12-03, Basis `77833ba` = 1.124.0, Tag `v1.124.0` gesetzt): die Karte eines gewählten Sensors im Plan-Editor nennt unter dem Namen den Anzeigenamen (`planedit._sideHtml`, `.ag-pl-boxname`, Text `plMarkAliasLine`).
 - 1.124.0 (2026-12-03, Basis `2b2aa71` = 1.123.0, Tag `v1.123.0` gesetzt): Plan-Editor am Handy mit denselben Reitern wie am Computer (`planedit._sideHtml`, `.ag-pl-sidetabs.ag-pl-stack`); Suite `celebrate-e2e.mjs` wartet auf den Zustand statt auf feste Zeiten (ein Lauf der CI war deswegen rot).
 - 1.123.0 (2026-12-03, Basis `60e340f` = 1.122.0, Tag `v1.122.0` gesetzt): das Mini-Fenster je Sensor im Plan zeigt den Anzeigenamen (`plan.js _tipHtml`, `.ag-pl-tipname`), den Namen des Sensors klein darunter.
 - 1.122.0 (2026-12-03, Basis `4ebc28b` = 1.121.0, Tag `v1.121.0` gesetzt): automatische Backups tragen Protokoll und Alarme (`backup._same` ohne `log`, das neueste automatische wird aufgefrischt); Hinweise der Wiedergabe als eine zugeklappte Zeile (`replay.js _hintsHtml`, `notesOpen`).

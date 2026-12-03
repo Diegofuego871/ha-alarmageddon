@@ -162,6 +162,12 @@ for (const mobile of [false, true]) {
     check(`${tag}: die Wahl "Immer" behält den getippten Anzeigenamen`, await s.ev("return r.querySelector('#ag-plmark [data-pe=mk-name]').value === 'Kü-Fe' && r.querySelector('#ag-plmark [data-pe=mk-label].on').dataset.v === 'on'"));
     await s.tap('#ag-plmark [data-pe="mark-ok"]');
     await s.waitFor("return !r.getElementById('ag-plmark').open");
+    // 1.125.0 (Wunsch des Nutzers 2026-12-03): die Karte des gewählten Sensors nennt unter seinem Namen den Anzeigenamen
+    await s.ev("const p=r.host.planEdit; p.sel={ kind: 'mark', e: 'binary_sensor.fenster_kueche' }; p.render(); return 1");
+    check(`${tag}: gewählter Sensor: unter dem Namen steht der Anzeigename in Anführungszeichen`, await s.waitFor("const a=r.querySelector('#ag-planedit .ag-pl-side [data-pe-alias]'); return !!a && a.textContent.includes('\\\"Kü-Fe\\\"') && a.getBoundingClientRect().top >= a.parentElement.querySelector('b').getBoundingClientRect().bottom - 1"));
+    await s.ev("const p=r.host.planEdit; p.sel={ kind: 'mark', e: 'binary_sensor.haustuer' }; p.render(); return 1");
+    check(`${tag}: ein Sensor ohne Anzeigenamen trägt die Zeile nicht`, await s.ev("return !r.querySelector('#ag-planedit .ag-pl-side [data-pe-alias]')"));
+    await s.ev("const p=r.host.planEdit; p.sel=null; p.render(); return 1");
     const mk = await s.ev("const e=r.host.planEdit; const m=e.floor().marks.find((x) => x.e === 'binary_sensor.fenster_kueche'); return { name: m.name, label: m.label, shown: [...r.querySelectorAll('#ag-planedit .ag-pl-mlab')].map((x) => x.textContent) }");
     check(`${tag}: übernommen: Anzeigename und "Immer" stehen im Entwurf, der Plan zeigt genau diesen einen Namen (die Ansicht hat Namen aus)`, mk.name === "Kü-Fe" && mk.label === "on" && mk.shown.join() === "Kü-Fe", JSON.stringify(mk));
     await s.tap('#ag-planedit [data-pe="mark-edit"][data-id="binary_sensor.fenster_kueche"]');
