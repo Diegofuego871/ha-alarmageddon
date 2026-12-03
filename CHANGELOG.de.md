@@ -7,6 +7,12 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [1.129.0] - 2026-12-03
+
+### Geändert
+
+- **Plan: Sensoren und Messwerte wachsen beim Hineinzoomen mit** (Meldung eines Nutzers: bei starkem Zoom blieben sie gleich gross, wirkten neben dem Plan winzig und waren schwer zu treffen). Sie wachsen jetzt gedämpft mit, weniger stark als der Plan selbst (bei 200 % rund 1,4-fach, bei 400 % rund 1,9-fach, höchstens 2,2-fach), in der Ansicht und im Editor. Beim Herauszoomen bleiben sie, wie sie sind.
+
 ## [1.128.0] - 2026-12-03
 
 ### Hinzugefügt
@@ -3041,6 +3047,7 @@ Erste Vorabversion: der Kern der Alarmanlage mit Unterstützung für Apple HomeK
 - **Neustart:** Zustand, Verzögerungen und Alarm laufen nach einem Neustart oder beim Ändern der Optionen weiter. Eine Eingangsverzögerung, die während des Neustarts abgelaufen ist, wird zum Alarm. Ein Sensor, der aus "nicht verfügbar" als offen zurückkommt, löst nicht aus.
 - **Sprachen:** Englisch und Deutsch.
 
+[1.129.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.129.0
 [1.128.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.128.0
 [1.126.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.126.0
 [1.124.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.124.0

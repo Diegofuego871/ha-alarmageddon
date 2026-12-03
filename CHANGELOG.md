@@ -7,6 +7,12 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.129.0] - 2026-12-03
+
+### Changed
+
+- **Plan: sensors and measurements grow when zooming in** (report of a user: at a high zoom they stayed the same size and seemed tiny next to the plan and were hard to hit). They now grow along in a damped way, less than the plan itself (about 1.4 times at 200 %, about 1.9 times at 400 %, at most 2.2 times), in the view and in the editor. When zooming out they stay as they are.
+
 ## [1.128.0] - 2026-12-03
 
 ### Added
@@ -3041,6 +3047,7 @@ First pre-release: the alarm core with Apple HomeKit support. The graphical setu
 - **Restart:** state, delays and alarm continue after a restart or when the options change. An entry delay that ran out during the restart becomes an alarm. A sensor that comes back from "unavailable" as open does not trigger.
 - **Languages:** English and German.
 
+[1.129.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.129.0
 [1.128.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.128.0
 [1.126.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.126.0
 [1.124.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.124.0

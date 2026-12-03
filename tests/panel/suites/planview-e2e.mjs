@@ -80,8 +80,12 @@ for (const mobile of [false, true]) {
     check(`${tag}: entsperrt: das Mini-Fenster bleibt offen (der Klick danach schliesst es nicht wieder)`, await s.ev("return !!r.querySelector('.ag-pl-tip')"));
     await s.ev("r.querySelector('.ag-pl-tip [data-pv=tip-close]').click(); return 1");
     await s.waitFor("return !r.querySelector('.ag-pl-tip')");
+    const mk0 = await rect(".ag-pl-card .ag-pl-stage .ag-pl-mk");
     await s.tap('.ag-pl-card [data-pv="zoom-in"]');
     await s.tap('.ag-pl-card [data-pv="zoom-in"]');
+    // Seit 1.129.0 (Meldung des Nutzers 2026-12-03): beim Hineinzoomen wachsen die Sensoren gedämpft mit, weniger stark als der Plan
+    const mk1 = await rect(".ag-pl-card .ag-pl-stage .ag-pl-mk");
+    check(`${tag}: hineingezoomt (156 %): die Sensoren wachsen mit, aber weniger als der Plan`, mk1.w / mk0.w > 1.15 && mk1.w / mk0.w < 1.45 && Math.abs(mk1.w / mk0.w - mk1.h / mk0.h) < 0.02, `${mk0.w} -> ${mk1.w}`);
     const fr1 = await rect(".ag-pl-card [data-pv-view]");
     const st1 = await rect(".ag-pl-card .ag-pl-view > .ag-pl-stage");
     check(`${tag}: "+" vergrössert die Fläche im Rahmen (156 %), der Rahmen bleibt gleich gross`, Math.abs(st1.w / fr1.w - 1.5625) < 0.01 && Math.abs(fr1.w - fr.w) < 2, `${st1.w / fr1.w}`);

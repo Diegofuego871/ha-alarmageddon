@@ -484,6 +484,7 @@ export class PlanEditUi {
     stage.style.setProperty("height", `${h}px`);
     stage.style.setProperty("left", `${(vw - w) / 2 + this.view.x}px`);
     stage.style.setProperty("top", `${(vh - h) / 2 + this.view.y}px`);
+    stage.style.setProperty("--pl-mz", this.plan.constructor.markZoom(this.view.z).toFixed(4)); // Sensoren wachsen gedämpft mit, wie in der Ansicht
     const label = this.dlg.querySelector("[data-pe-part=zoomlabel]");
     if (label) label.textContent = `${Math.round(this.view.z * 100)} %`;
   }

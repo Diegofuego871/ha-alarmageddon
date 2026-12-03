@@ -15,6 +15,8 @@ export const floorIcon = (floor, size = 16) => (FLOOR_ICONS.includes(floor?.icon
 const MOTION = new Set(["motion", "occupancy", "presence", "moving"]);
 const VIEW_ZOOM_MAX = 8; // grösster Zoom der Ansicht bei offenem Schloss
 const VIEW_ZOOM_MIN = 0.5; // kleinster (wie im Editor)
+const MARK_ZOOM_POW = 0.45; // Sensoren wachsen beim Hineinzoomen gedämpft mit: bei 200 % rund 1,4-fach, bei 400 % rund 1,9-fach
+const MARK_ZOOM_MAX = 2.2;
 const VIEW_KEEP = 0.15; // so viel der Fläche bleibt mindestens im Rahmen (Anteil des Rahmens)
 const EMPTY = { rev: 0, floors: [], images: {}, limits: {} };
 const RETRY_MS = 60000; // ein Bild, das nicht ladbar war, wird frühestens nach dieser Zeit wieder geholt
@@ -192,8 +194,14 @@ export class PlanUi {
     if (btn) btn.disabled = !this.viewChanged();
   }
 
+  // Grösse der Sensoren und Messwerte beim Zoomen (1.129.0, Meldung des Nutzers 2026-12-03: beim Hineinzoomen blieben sie gleich gross und
+  // wirkten gegenüber dem Plan winzig): sie wachsen gedämpft mit (Wurzel-ähnlich, höchstens MARK_ZOOM_MAX), beim Herauszoomen bleiben sie, wie sie sind
+  static markZoom(z) {
+    return z > 1 ? Math.min(MARK_ZOOM_MAX, z ** MARK_ZOOM_POW) : 1;
+  }
+
   static viewStyle(v) {
-    return `width:${(v.z * 100).toFixed(3)}%;height:${(v.z * 100).toFixed(3)}%;left:${(v.x * 100).toFixed(3)}%;top:${(v.y * 100).toFixed(3)}%;`;
+    return `--pl-mz:${PlanUi.markZoom(v.z).toFixed(4)};width:${(v.z * 100).toFixed(3)}%;height:${(v.z * 100).toFixed(3)}%;left:${(v.x * 100).toFixed(3)}%;top:${(v.y * 100).toFixed(3)}%;`;
   }
 
   // Zoom um einen Punkt des Rahmens (Anteile 0 bis 1): der Punkt unter dem Zeiger bleibt, wo er ist

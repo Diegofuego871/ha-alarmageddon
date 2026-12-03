@@ -2478,6 +2478,9 @@ svg .ag-dl-i { background: none; }
    drehen und skalieren um ihren Ankerpunkt zurück (Variablen der Ebene), damit sie aufrecht und gleich gross bleiben. */
 .ag-pl-layer { position: absolute; inset: 0; transform-origin: 50% 50%; }
 .ag-pl-layer.tf > :is(.ag-pl-mk, .ag-pl-rlab, .ag-pl-mlab, .ag-pl-h, .ag-pl-cc, .ag-pl-coord) { transform-origin: 0 0; rotate: var(--pl-ir, 0deg); scale: var(--pl-is, 1); }
+/* Sensoren und ihre Namen wachsen beim Hineinzoomen gedämpft mit (1.129.0, --pl-mz aus PlanUi.markZoom); der Anker bleibt der gesetzte Punkt */
+.ag-pl-layer > :is(.ag-pl-mk, .ag-pl-mlab) { transform-origin: 0 0; scale: var(--pl-mz, 1); }
+.ag-pl-layer.tf > :is(.ag-pl-mk, .ag-pl-mlab) { scale: calc(var(--pl-is, 1) * var(--pl-mz, 1)); }
 .ag-pl-layer > .ag-pl-img { position: absolute; inset: 0; width: 100%; height: 100%; display: block; object-fit: fill; pointer-events: none; -webkit-user-drag: none; }
 .ag-pl-layer > svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; overflow: visible; }
 .ag-pl-stage.edit { touch-action: none; cursor: crosshair; }
@@ -2569,8 +2572,8 @@ dialog.ag-dlg#ag-plmark { width: min(560px, calc(100vw - 24px)); }
 .ag-pl-stage.edit .ag-pl-mk { cursor: grab; }
 .ag-pl-bat { position: absolute; top: -7px; right: -7px; width: 15px; height: 15px; border-radius: 50%; background: var(--ag-warning); color: #fff; display: grid; place-items: center; border: 1.5px solid var(--ag-card); }
 .ag-pl-bat .ag-ic { width: 9px; height: 9px; }
-.ag-pl-mlab { position: absolute; transform: translate(-50%, 0); margin-top: 22px; font-size: 11px; padding: 1px 6px; border-radius: 6px; background: color-mix(in srgb, var(--ag-card) 88%, transparent); color: var(--ag-text); white-space: nowrap; pointer-events: none; box-shadow: 0 1px 3px rgba(0,0,0,.18); max-width: 40%; overflow: hidden; text-overflow: ellipsis; }
-:host([narrow]) .ag-pl-mlab { margin-top: 18px; font-size: 10px; }
+.ag-pl-mlab { position: absolute; transform: translate(-50%, 0); margin-top: calc(22px * var(--pl-mz, 1)); font-size: 11px; padding: 1px 6px; border-radius: 6px; background: color-mix(in srgb, var(--ag-card) 88%, transparent); color: var(--ag-text); white-space: nowrap; pointer-events: none; box-shadow: 0 1px 3px rgba(0,0,0,.18); max-width: 40%; overflow: hidden; text-overflow: ellipsis; }
+:host([narrow]) .ag-pl-mlab { margin-top: calc(18px * var(--pl-mz, 1)); font-size: 10px; }
 .ag-pl-h { position: absolute; transform: translate(-50%, -50%); width: 16px; height: 16px; border-radius: 50%; background: #fff; border: 2.5px solid var(--ag-primary); box-shadow: 0 1px 4px rgba(0,0,0,.3); box-sizing: border-box; cursor: grab; touch-action: none; }
 .ag-pl-h::after { content: ""; position: absolute; inset: -12px; }
 .ag-pl-h.on { width: 22px; height: 22px; background: var(--ag-primary); border-color: #fff; box-shadow: 0 0 0 4px color-mix(in srgb, var(--ag-primary) 30%, transparent); }
