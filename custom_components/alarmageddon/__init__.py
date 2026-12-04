@@ -317,10 +317,18 @@ async def async_setup_entry(hass: HomeAssistant, entry: AlarmageddonConfigEntry)
     recorder.async_start()
     notifier.async_start()
     entry.async_on_unload(notifier.async_stop)
+    # Erst jetzt hören Protokoll, Aufzeichnung und Meldungen zu: eine wiederhergestellte Verzögerung läuft ab hier bis zu ihrer Frist weiter, eine
+    # während des Neustarts abgelaufene endet jetzt (vorher stand der Alarm nur im Zustand, ohne Meldung). Vor dem Start der Aktionen, nie danach
+    # (1.141.1, Code-Review C): der wartet, bis die Geräte eines gespeicherten Laufs zurückgestellt sind, und die Verzögerung verlängerte sich um
+    # diese Zeit (mit hängenden Lautsprechern um Minuten). Die Aktionen versäumen nichts: siehe controller.async_listeners_ready.
+    controller.async_listeners_ready()
     # Die Aktionen sind Zusatz zur Anlage selbst: scheitert ihr Start (Ablage), hört die Anlage trotzdem auf ihre Sensoren und meldet
     await _isolated(entry, workflow.async_start(), "starting the alarm actions", "workflow", hass)
-    # Erst jetzt hören Protokoll, Aufzeichnung, Meldungen und Aktionen zu: eine während des Neustarts abgelaufene Eingangsverzögerung
-    # wird hier zum Alarm (vorher stand der Alarm nur im Zustand, ohne Sirene und ohne Meldung)
+    # Scharf geworden, bevor die Aktionen zuhörten (Ausgangsverzögerung während des Neustarts abgelaufen): ihr Start holt nur einen Alarm nach, die
+    # Aktionen beim Scharfschalten laufen hier, wie bei jedem Scharfwerden im Hintergrund
+    if (armed := controller.take_armed_before_actions()) is not None:
+        hass.async_create_task(_isolated(entry, workflow.async_run_armed(armed), "running the actions on arming"), "alarmageddon actions on arming")
+    # Wechsel der Sensoren während des Neuladens: erst jetzt, wenn auch die Aktionen zuhören, und nach dem Ende einer abgelaufenen Verzögerung
     controller.async_finish_restore()
     routines = RoutineEngine(hass, entry, controller)
     entry.runtime_data.routines = routines
