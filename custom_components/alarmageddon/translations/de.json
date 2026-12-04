@@ -134,6 +134,9 @@
     "mode_not_enabled": {
       "message": "Der Modus \"{mode}\" ist für diese Alarmanlage nicht eingeschaltet."
     },
+    "system_reloading": {
+      "message": "Die Anlage lädt gerade neu, bitte erneut versuchen."
+    },
     "not_triggered": {
       "message": "Es läuft kein Alarm."
     }

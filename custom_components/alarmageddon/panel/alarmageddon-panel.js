@@ -1262,6 +1262,8 @@ class AlarmageddonPanel extends HTMLElement {
     const sensor = e.sensor ? this._name(e.sensor) : "";
     let text;
     if (e.kind === "sensor_offline") text = this._t("evOffline", { sensor });
+    // 1.141.0 (Code-Review M4): in der Ausgangsverzögerung geöffnet, beim Scharfwerden noch offen
+    else if (e.kind === "sensor_open_armed") text = this._t("evOpenArmed", { sensor });
     else if (e.kind === "sensor_report") text = this._t("evReported", { sensor });
     else if (e.kind === "acknowledged") text = this._t("evAcknowledged", { by: e.by || "?" });
     else if (e.kind === "silenced") text = this._t("evSilenced", { by: e.by || "?" });

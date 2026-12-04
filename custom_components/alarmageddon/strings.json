@@ -134,6 +134,9 @@
     "mode_not_enabled": {
       "message": "The mode \"{mode}\" is not enabled for this alarm system."
     },
+    "system_reloading": {
+      "message": "The alarm system is reloading, please try again."
+    },
     "not_triggered": {
       "message": "There is no running alarm."
     }
