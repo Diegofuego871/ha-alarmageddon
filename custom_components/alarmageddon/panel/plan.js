@@ -6,6 +6,9 @@
 
 const V = new URL(import.meta.url).search;
 const { ic, esc, DC } = await import(`./common.js${V}`);
+const { normMonitor } = await import(`./monitor.js${V}`);
+const TIP_RULES_MAX = 3; // so viele Regeln stehen im Mini-Fenster, der Rest über "+N weitere" in der Sensoransicht
+const RULE_ORDER = { out: 0, on: 1, off: 2 };
 
 // Melder, die Gefahr melden: ihr Zustand färbt den Raum rot, nie nur orange
 export const DANGER = new Set(["smoke", "gas", "carbon_monoxide", "heat", "moisture", "glass_break", "tamper"]);
@@ -348,7 +351,7 @@ export class PlanUi {
     const st = h._state(r.id);
     const updated = r.measure ? st?.last_reported || st?.last_updated || st?.last_changed : null;
     const rows = r.measure
-      ? [line(t("plTipValue"), `<b data-pl-tipval>${esc(r.gone ? this._t("stUnavailable") : this.valueText(r.id))}</b>`), ...(r.alarm ? [line(t("plTipRule"), `<span class="ag-tag warn">${t("plTipRuleOn")}</span>`)] : [])]
+      ? [line(t("plTipValue"), `<b data-pl-tipval>${esc(r.gone ? this._t("stUnavailable") : this.valueText(r.id))}</b>`)]
       : [line(t("colState"), esc(s.glow ? this._t("plRecent") : h.list._stateLabel(r)))];
     if (r.battery !== null && r.battery !== undefined) rows.push(line(t("colBattery"), h.list._batteryHtml(r)));
     if (r.signal) rows.push(line(t("colSignal"), h.list._signalHtml(r)));
@@ -366,7 +369,44 @@ export class PlanUi {
     return `<div class="ag-pl-tip ${flip}" data-pv="tip" role="dialog" aria-label="${esc(shown)}" style="left:${(fx * 100).toFixed(2)}%;top:${(fy * 100).toFixed(2)}%">
       <div class="ag-pl-tiphead"><span class="ag-av ${cls}">${ic(r.gone ? "offline" : icon, 18)}</span><span class="ag-pl-tipname"><b>${esc(shown)}</b>${real}</span>
       <button class="ag-iconbtn" data-pv="tip-close" title="${t("close")}" aria-label="${t("close")}">${ic("close", 18)}</button></div>
-      ${rows.join("")}<button class="ag-btn primary" data-act="more" data-entity="${esc(r.id)}" data-pv-tipopen>${t("plTipOpen")}</button></div>`;
+      ${rows.join("")}${this._tipRulesHtml(r.id)}<button class="ag-btn primary" data-act="more" data-entity="${esc(r.id)}" data-pv-tipopen>${t("plTipOpen")}</button></div>`;
+  }
+
+  // Regeln der Überwachung mit diesem Sensor (1.140.0, Wunsch des Nutzers 2026-12-04): aus allen Anlagen wie die Sensoransicht, je Regel die Grenze für
+  // diesen Sensor (ohne den Rest der Bedingung) und der Zustand. Ausgelöste zuerst, dann laufende, dann ausgeschaltete. Ein Fehler in einer Regel lässt
+  // nur diese weg: das Mini-Fenster öffnet sich immer.
+  tipRules(id) {
+    const mon = this.host.actions?.mon;
+    const out = [];
+    for (const sys of this.host._systems()) {
+      for (const raw of sys.monitors || []) {
+        try {
+          const m = normMonitor(raw);
+          const leaves = m.tree.items.flatMap((i) => (i.items ? i.items : [i])).filter((l) => l.entity_id === id && (l.kind === "value" || l.kind === "state"));
+          if (!leaves.length) continue;
+          const running = sys.monitor_enabled === true && m.enabled;
+          const state = running && sys.monitor_active?.[m.id] ? "out" : running ? "on" : "off";
+          const limit = mon ? leaves.map((l) => mon.leafShort(l)).join(" · ") : "";
+          out.push({ entry: sys.entry_id, id: m.id, name: m.name || "", state, limit });
+        } catch {
+          continue;
+        }
+      }
+    }
+    return out.sort((a, b) => RULE_ORDER[a.state] - RULE_ORDER[b.state] || a.name.localeCompare(b.name));
+  }
+
+  _tipRulesHtml(id) {
+    const rules = this.tipRules(id);
+    if (!rules.length) return "";
+    const t = (k, v) => esc(this._t(k, v));
+    const TAG = { out: ["warn", "plTipRuleOut"], on: ["ok", "plTipRuleOk"], off: ["none", "plTipRuleOff"] };
+    const rows = rules.slice(0, TIP_RULES_MAX).map((r) => `<button type="button" class="ag-pl-tiprule ${r.state}" data-act="mon-rule" data-entry="${esc(r.entry)}" data-rule="${esc(r.id)}" title="${t("plTipRuleGo")}">
+      <span class="ag-pl-tiprtop"><b>${esc(r.name)}</b><span class="ag-tag ${TAG[r.state][0]}">${t(TAG[r.state][1])}</span></span><span class="ag-pl-tiprlim">${esc(r.limit)}</span></button>`);
+    const more = rules.length > TIP_RULES_MAX
+      ? `<button type="button" class="ag-pl-tipmore" data-act="more-rules" data-entity="${esc(id)}">${t("plTipRuleMore", { n: rules.length - TIP_RULES_MAX })}</button>`
+      : "";
+    return `<div class="ag-pl-tiprules" data-pl-tiprules><div class="ag-t2 ag-pl-tiprhd">${t(rules.length > 1 ? "plTipLimits" : "plTipLimit")}</div>${rows.join("")}${more}</div>`;
   }
 
   _t(key, vars) {

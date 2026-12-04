@@ -2512,6 +2512,17 @@ svg .ag-dl-i { background: none; }
 .ag-pl-tipname > b { font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
 .ag-pl-tipname > small { font-size: 12px; overflow-wrap: anywhere; }
 .ag-pl-tiphead > .ag-iconbtn { flex: none; width: 30px; height: 30px; margin: -4px -6px -4px 0; }
+/* Grenzwerte im Mini-Fenster (1.140.0): je Regel Name und Zustand, darunter die Grenze; ein Tipp führt zur Regel */
+.ag-pl-tiprules { display: flex; flex-direction: column; gap: 4px; margin: 6px 0 2px; padding-top: 8px; border-top: 1px solid var(--ag-divider); }
+.ag-pl-tiprhd { font-size: 12px; }
+.ag-pl-tiprule { display: flex; flex-direction: column; align-items: stretch; gap: 2px; width: 100%; padding: 6px 8px; border: 0; border-radius: 10px; background: var(--ag-subtle); color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.ag-pl-tiprule.out { background: var(--ag-warning-soft); }
+.ag-pl-tiprtop { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; }
+.ag-pl-tiprtop > b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
+.ag-pl-tiprtop > .ag-tag { flex: none; height: 20px; padding: 0 8px; font-size: 11px; }
+.ag-pl-tiprlim { font-size: 13px; color: var(--ag-text2); }
+.ag-pl-tiprule.out .ag-pl-tiprlim { color: var(--ag-warning-text); font-weight: 600; }
+.ag-pl-tipmore { align-self: flex-start; padding: 4px 2px; border: 0; background: none; color: var(--ag-primary); font: inherit; font-size: 13px; cursor: pointer; }
 .ag-pl-tipline { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 22px; }
 .ag-pl-tip > .ag-btn { margin-top: 4px; justify-content: center; height: 36px; }
 /* Handy: das Mini-Fenster steht mittig im Rahmen, unter oder über dem Sensor (neben dem Sensor reicht der Platz nicht) */

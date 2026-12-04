@@ -7,6 +7,12 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.140.0] - 2026-12-04
+
+### Added
+
+- **Plan: limits in the small sensor window** (wish of a user): when a sensor is part of a monitoring rule, the small window on the plan shows the limit for this sensor (for example "above 14 °C", or the condition such as "is wet" for a yes/no sensor) with the rule name and its state: "triggered" (orange), "OK" or "off". With several rules on the same sensor, triggered ones come first, then running, then switched-off ones; at most three are shown, "+N more" opens the sensor view on the tab "Rules". A tap on a rule opens it under Configuration › Actions › Monitoring.
+
 ## [1.139.1] - 2026-12-04
 
 ### Changed
@@ -3183,6 +3189,7 @@ First pre-release: the alarm core with Apple HomeKit support. The graphical setu
 - **Restart:** state, delays and alarm continue after a restart or when the options change. An entry delay that ran out during the restart becomes an alarm. A sensor that comes back from "unavailable" as open does not trigger.
 - **Languages:** English and German.
 
+[1.140.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.140.0
 [1.139.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.139.1
 [1.139.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.139.0
 [1.138.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.138.0

@@ -192,6 +192,17 @@ export class MonitorUi {
     return `${this.deviceName(l.entity_id)} ${this._t("monIs")} ${this.stateText(l.entity_id, l.state)}`;
   }
 
+  // Bedingung eines Blatts ohne den Namen des Geräts ("über 14 °C", "ist nass"): für das Mini-Fenster des Plans (1.140.0), wo der Sensor schon im Titel steht
+  leafShort(l) {
+    if (l.kind === "value") {
+      const u = this.unitOf(l.entity_id);
+      const lim = (n) => `${fmt(n)}${u ? ` ${u}` : ""}`;
+      const range = l.op === "outside" ? this._t("monOutsideOf", { from: fmt(l.limit), to: lim(l.upper) }) : `${lim(l.limit)}`;
+      return `${this._t(`monOp_${l.op}`)} ${range}`.trim();
+    }
+    return `${this._t("monIs")} ${this.stateText(l.entity_id, l.state)}`;
+  }
+
   treeText(tree) {
     const join = ` ${this._t(tree.op === "or" ? "monOr" : "monAnd")} `;
     return tree.items.map((i) => (i.items ? `(${i.items.map((l) => this.leafText(l)).join(` ${this._t(i.op === "or" ? "monOr" : "monAnd")} `)})` : this.leafText(i))).join(join);

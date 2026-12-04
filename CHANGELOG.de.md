@@ -7,6 +7,12 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [1.140.0] - 2026-12-04
+
+### Hinzugefügt
+
+- **Plan: Grenzwerte im kleinen Sensorfenster** (Wunsch eines Nutzers): gehört ein Sensor zu einer Regel der Überwachung, zeigt das kleine Fenster auf dem Plan die Grenze für diesen Sensor (zum Beispiel "über 14 °C", bei einem Ja/Nein-Sensor die Bedingung wie "ist nass") mit dem Namen der Regel und ihrem Zustand: "ausgelöst" (orange), "in Ordnung" oder "aus". Bei mehreren Regeln am selben Sensor stehen ausgelöste zuerst, dann laufende, dann ausgeschaltete; höchstens drei, "+N weitere" öffnet die Sensoransicht im Reiter "Regeln". Ein Tipp auf eine Regel öffnet sie unter Konfiguration › Aktionen › Überwachung.
+
 ## [1.139.1] - 2026-12-04
 
 ### Geändert
@@ -3183,6 +3189,7 @@ Erste Vorabversion: der Kern der Alarmanlage mit Unterstützung für Apple HomeK
 - **Neustart:** Zustand, Verzögerungen und Alarm laufen nach einem Neustart oder beim Ändern der Optionen weiter. Eine Eingangsverzögerung, die während des Neustarts abgelaufen ist, wird zum Alarm. Ein Sensor, der aus "nicht verfügbar" als offen zurückkommt, löst nicht aus.
 - **Sprachen:** Englisch und Deutsch.
 
+[1.140.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.140.0
 [1.139.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.139.1
 [1.139.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.139.0
 [1.138.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.138.0

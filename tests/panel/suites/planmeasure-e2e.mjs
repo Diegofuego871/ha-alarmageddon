@@ -5,7 +5,8 @@ import { check, done, launch, open, outDir } from "../lib.mjs";
 const HUM = "sensor.keller_luftfeuchtigkeit";
 const TEMP = "sensor.kuehlschrank_temperatur";
 const J = JSON.stringify;
-const T = { de: { value: "Wert", updated: "Aktualisiert", rule: "Regel ausgelöst", gone: "nicht erreichbar" }, en: { value: "Value", updated: "Updated", rule: "Rule triggered", gone: "unavailable" } };
+const T = { de: { value: "Wert", updated: "Aktualisiert", gone: "nicht erreichbar", limit: "Grenzwert", limits: "Grenzwerte", out: "ausgelöst", ok: "in Ordnung", off: "aus", above: "über 8 °C", more: "+1 weitere" },
+  en: { value: "Value", updated: "Updated", gone: "unavailable", limit: "Limit", limits: "Limits", out: "triggered", ok: "OK", off: "off", above: "above 8 °C", more: "+1 more" } };
 
 const browser = await launch();
 for (const lang of ["de", "en"]) {
@@ -38,13 +39,48 @@ for (const lang of ["de", "en"]) {
     await s.ev("r.querySelector('.ag-pl-tip [data-pv=\"tip-close\"]')?.click(); return 1");
 
     // ----- Regel der Überwachung ausgelöst: orange, nie rot -----
-    await s.sim(`window.__systems[0].monitor_active = { ...(window.__systems[0].monitor_active || {}), m_test: { since: new Date().toISOString(), entity_id: "${TEMP}" } }`);
+    // Grenzwert im Mini-Fenster (1.140.0, Wunsch des Nutzers 2026-12-04): die Regel mit ihrer Grenze für diesen Sensor und ihrem Zustand
+    const tipRules = () => s.ev("const x=r.querySelector('.ag-pl-tip [data-pl-tiprules]'); if(!x) return null; return { head: x.querySelector('.ag-pl-tiprhd').textContent, rows: [...x.querySelectorAll('.ag-pl-tiprule')].map((b) => ({ name: b.querySelector('b').textContent, tag: b.querySelector('.ag-tag').textContent, lim: b.querySelector('.ag-pl-tiprlim').textContent, rule: b.dataset.rule })), more: x.querySelector('.ag-pl-tipmore')?.textContent || '' }");
+    await s.tap(`.ag-pl-stage [data-pv="mark"][data-entity="${TEMP}"]`);
+    await s.waitFor("return !!r.querySelector('.ag-pl-tip')");
+    const one = await tipRules();
+    check(`${tag}: eine Regel: "${t.limit}" mit Name, Grenze "${t.above}" und Zustand "${t.ok}"`, one && one.head === t.limit && one.rows.length === 1 && one.rows[0].name === "Kühlschrank zu warm" && one.rows[0].lim === t.above && one.rows[0].tag === t.ok && !one.more, J(one));
+    await s.ev("r.querySelector('.ag-pl-tip [data-pv=\"tip-close\"]')?.click(); return 1");
+    check(`${tag}: ein Sensor ohne Regel hat keinen Abschnitt Grenzwert, ein Ja/Nein-Sensor in einer Regel zeigt die Bedingung`, await s.ev(`const p=r.host.plan; return p._tipRulesHtml(${J(HUM)}) === '' && p.tipRules('binary_sensor.garagentor')[0]?.limit.length > 3`));
+    await s.sim(`window.__systems[0].monitor_active = { ...(window.__systems[0].monitor_active || {}), m_kuehl: { since: new Date().toISOString(), entity_id: "${TEMP}" } }`);
     await s.frame.evaluate(() => document.querySelector("alarmageddon-panel")._fetch());
     check(`${tag}: mit ausgelöster Regel ist der Rahmen orange wie die Überwachung (seit 1.135.0 Klasse rule, nie die Farbe der Bewegung, nie rot)`, await s.waitFor(`const c=r.querySelector('.ag-pl-stage [data-pv="mark"][data-entity="${TEMP}"]')?.className || ''; return / rule /.test(' ' + c + ' ') && !/ warn /.test(' ' + c + ' ') && !/ alarm /.test(' ' + c + ' ')`), J(await mark(TEMP)));
     await s.tap(`.ag-pl-stage [data-pv="mark"][data-entity="${TEMP}"]`);
     await s.waitFor("return !!r.querySelector('.ag-pl-tip')");
-    check(`${tag}: das Mini-Fenster nennt die ausgelöste Regel`, await s.ev(`return r.querySelector('.ag-pl-tip').textContent.includes(${J(t.rule)})`));
+    const fired = await tipRules();
+    check(`${tag}: ausgelöste Regel: Zustand "${t.out}", orange hinterlegt`, fired && fired.rows[0].tag === t.out && await s.ev("return r.querySelector('.ag-pl-tip .ag-pl-tiprule').classList.contains('out')"), J(fired));
     await s.ev("r.querySelector('.ag-pl-tip [data-pv=\"tip-close\"]')?.click(); return 1");
+    // Mehrere Regeln am selben Messwert: ausgelöste zuerst, dann laufende, dann ausgeschaltete; höchstens drei, der Rest über "+N weitere"
+    await s.sim(`const sys=window.__systems[0]; const leaf=(op, limit) => ({ op: "and", items: [{ kind: "value", entity_id: "${TEMP}", op, limit }] });
+      sys.monitors = [...sys.monitors, { id: "m_frost", name: "Frost", enabled: true, hold: 0, margin: 0, remind: 0, tree: leaf("below", 1), steps_out: [], steps_ok: [] },
+        { id: "m_aus", name: "Abgeschaltet", enabled: false, hold: 0, margin: 0, remind: 0, tree: leaf("above", 20), steps_out: [], steps_ok: [] },
+        { id: "m_warm", name: "Sehr warm", enabled: true, hold: 0, margin: 0, remind: 0, tree: leaf("above", 12), steps_out: [], steps_ok: [] }]; return 1`);
+    await s.frame.evaluate(() => document.querySelector("alarmageddon-panel")._fetch());
+    await s.page.waitForTimeout(400);
+    await s.tap(`.ag-pl-stage [data-pv="mark"][data-entity="${TEMP}"]`);
+    await s.waitFor("return !!r.querySelector('.ag-pl-tip [data-pl-tiprules]')");
+    const many = await tipRules();
+    check(`${tag}: mehrere Regeln: "${t.limits}", ausgelöste zuerst, höchstens drei, ausgeschaltete fallen unter "${t.more}"`, many.head === t.limits && many.rows.length === 3 && many.rows[0].rule === "m_kuehl" && many.rows.every((x) => x.rule !== "m_aus") && many.more === t.more, J(many));
+    // "+N weitere" öffnet die Sensoransicht mit dem Reiter "Regeln"
+    await s.tap(".ag-pl-tip .ag-pl-tipmore");
+    check(`${tag}: "${t.more}" öffnet die Sensoransicht im Reiter Regeln`, await s.waitFor(`return r.host.sensorView.id === ${J(TEMP)} && r.host.sensorView.pane === 'rules'`));
+    await s.ev("r.host._closeDialog?.('ag-sensorview'); r.host.sensorView.close?.(); return 1");
+    await s.page.keyboard.press("Escape");
+    await s.page.waitForTimeout(300);
+    // Ein Tipp auf eine Regel führt zur Regel unter Konfiguration › Aktionen › Überwachung
+    await s.ev("r.querySelector('.ag-pl-tip [data-pv=\"tip-close\"]')?.click(); return 1");
+    await s.tap(`.ag-pl-stage [data-pv="mark"][data-entity="${TEMP}"]`);
+    await s.waitFor("return !!r.querySelector('.ag-pl-tip .ag-pl-tiprule')");
+    await s.tap('.ag-pl-tip .ag-pl-tiprule[data-rule="m_frost"]');
+    check(`${tag}: ein Tipp auf eine Regel öffnet sie in der Überwachung`, await s.waitFor("return r.host._tab === 'config' && r.host._sub === 'actions' && r.host.actions.trigger === 'monitor' && r.host.actions.mon.opened.has('m_frost')"));
+    await s.sim(`const sys=window.__systems[0]; sys.monitors = sys.monitors.filter((m) => !['m_frost', 'm_aus', 'm_warm'].includes(m.id)); return 1`);
+    await s.ev("r.host._tab = 'overview'; r.host._render(); return 1");
+    await s.waitFor(`return !!r.querySelector('.ag-pl-stage [data-pv="mark"][data-entity="${TEMP}"]')`);
 
     // ----- Nicht erreichbar: grau gestrichelt, kein Wert -----
     await s.sim(`window.__setState("${TEMP}", "unavailable", { device_class: "temperature", unit_of_measurement: "°C", friendly_name: "Kühlschrank Temperatur" })`);

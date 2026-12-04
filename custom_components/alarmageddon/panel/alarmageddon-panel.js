@@ -2299,6 +2299,14 @@ class AlarmageddonPanel extends HTMLElement {
       // der Pfeil an der Kachel der Anlage öffnet weiter die Alarm-Entität in Home Assistant
       if (el.dataset.entity.startsWith("binary_sensor.") || this._sensor(el.dataset.entity).type === "measure") this.sensorView.open(el.dataset.entity); // Messwerte (1.54.0) haben dieselbe Ansicht
       else this._moreInfo(el.dataset.entity);
+    } else if (act === "mon-rule") {
+      // Regel aus dem Mini-Fenster des Plans (1.140.0): direkt zur Regel unter Konfiguration › Aktionen › Überwachung
+      this.openMonitorRule(el.dataset.entry, el.dataset.rule);
+    } else if (act === "more-rules") {
+      // "+N weitere" im Mini-Fenster: die Sensoransicht mit dem Reiter "Regeln"
+      this.sensorView.open(el.dataset.entity);
+      this.sensorView.pane = "rules";
+      this.sensorView.render();
     } else if (act === "add") {
       this._openAdd();
     } else if (act === "add-accent") {
