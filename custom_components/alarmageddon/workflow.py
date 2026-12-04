@@ -54,7 +54,7 @@ from .const import (
     UNDO_SERVICES,
     WORKFLOW_STORE_KEY,
 )
-from .controller import ARMED_STATE, AlarmController
+from .controller import ARMED_STATE, AlarmController, _as_time
 from . import selftest
 from .sound_loop import LOOP_MAX_SECONDS, loop_url
 
@@ -304,6 +304,10 @@ class WorkflowRunner:
         läuft der Ablauf ab dem gespeicherten Schritt weiter; ist der Alarm
         inzwischen vorbei (deaktiviert), wird der Zustand vor dem Alarm
         wiederhergestellt.
+
+        Der Automat ist schon vorher in Betrieb (controller.async_listeners_ready, seit 1.141.1): ein Alarm, das Scharfschalten oder eine Verzögerung
+        kann beginnen, während dieser Start die Ablage liest oder einen gespeicherten Lauf zurückstellt. Ein Lauf, der so begonnen hat, bleibt der
+        laufende (1.142.0, Code-Review S): der gespeicherte ersetzt ihn nie, er endet für sich (_retire).
         """
         self._last_state = str(self._ctl.state)
         self._mode_seen = self._ctl.mode
@@ -312,11 +316,11 @@ class WorkflowRunner:
         saved = await self._store.async_load()
         # "Alarmton stumm" hat den Ablauf dieses Alarms beendet (async_silence): er beginnt nach einem Neustart nicht von vorn
         silenced = isinstance(saved, dict) and bool(saved.get("silenced"))
+        old: dict[str, Any] | None = None  # gespeicherter Lauf, der nicht weiterläuft
+        pending: list[dict[str, Any]] = []
         if isinstance(saved, dict) and saved.get("trigger"):
-            self._run = saved
-            # Fortgesetzt wird nur der Ablauf eines Alarms. Ein Lauf neben dem Alarm (Töne einer Verzögerung, Aktivierungston: "after")
-            # ist kein Alarmablauf: bis 1.57.0 liefen nach einem Neustart im Alarm seine Schritte weiter statt der Alarmaktionen.
-            if self._ctl.state == AlarmControlPanelState.TRIGGERED and not saved.get("test") and not saved.get("after"):
+            if self._resumes(saved):
+                self._run = saved
                 self._begun = saved
                 # Die Gegendienste vor den Schritten: ein Schritt "Warten, bis zurückgeschaltet", an dem der Ablauf steht, wartet auf den vorgemerkten
                 # Gegendienst (1.141.1); die Schritte beginnen sofort (die Aufgaben starten ohne Umweg), er muss schon da sein
@@ -331,27 +335,100 @@ class WorkflowRunner:
             else:
                 # Ein Lauf neben dem Alarm endet mit dem Neuladen, seine Schritte laufen nicht weiter. Seine vorgemerkten Gegendienste ("Rückgängig nach
                 # einer Zeit") gelten aber über Neuladen und Neustart: sie gehen mit ihrer Restzeit weiter (1.141.0, Code-Review M7; bis 1.140.x schaltete
-                # das Neuladen sofort zurück). Alles andere des Stopps (Zurückstellen, Ablage) geschieht wie bisher.
+                # das Neuladen sofort zurück). Alles andere des Stopps (Zurückstellen, Ablage) geschieht wie bei jedem gespeicherten Lauf, der nicht
+                # weitergeht (Test, früherer Alarm): in _retire.
                 pending = self._side_undos(saved)
                 if pending:
                     saved["undo"] = []
-                await self.async_stop()
-                if pending:
-                    self._hold_undos(saved, pending)
-        if self._ctl.state == AlarmControlPanelState.TRIGGERED and (self._run is None or self._run.get("held")) and not silenced:
-            # Alarm ohne gespeicherten Ablauf (Home Assistant fiel aus, bevor der Stand geschrieben war, oder nur ein Lauf neben dem Alarm
-            # war gespeichert): die Alarmaktionen beginnen jetzt, unter derselben Aufsicht wie beim Auslösen (im Zweifel alarmieren)
+                old = saved
+        # Alarm ohne gespeicherten Ablauf (Home Assistant fiel aus, bevor der Stand geschrieben war, nur ein Lauf neben dem Alarm oder ein Test war
+        # gespeichert, oder der Lauf eines früheren Alarms): die Alarmaktionen beginnen jetzt, unter derselben Aufsicht wie beim Auslösen (im Zweifel
+        # alarmieren). Vor dem Zurückstellen des gespeicherten Laufs (1.142.0, Code-Review S, W1): bis 1.141.x begannen sie erst danach, mit hängenden
+        # Lautsprechern bis Geräte mal Aufrufe mal SERVICE_TIMEOUT später. Was der Alarm schaltet, gibt das Zurückstellen ihm ab (_retire). Und vor dem
+        # Weiterführen der Gegendienste: ein Lauf ohne Schritte, der sie hält, darf den Alarm nicht verhindern (1.141.0, M7).
+        if self._ctl.state == AlarmControlPanelState.TRIGGERED and self._run is None and not silenced:
+            self._catch_up()
+        if old is not None:
             try:
-                self._plan = list(self._ctl.alarm_plan())
-                trigger = self._plan[0]
-                if self.steps(trigger):
-                    self._watch_start(trigger)
-                    self.hass.async_create_task(self._start(trigger))
-            except Exception:  # noqa: BLE001 - der Start der Anlage geht in jedem Fall weiter
-                _LOGGER.exception("%s: the alarm actions could not be started after the restart", self.entry.title)
+                await self._retire(old)
+            except Exception:  # noqa: BLE001 - die Gegendienste und die Töne einer Verzögerung gehen in jedem Fall weiter
+                _LOGGER.exception("%s: cleaning up the saved alarm actions failed", self.entry.title)
+            if pending:
+                self._hold_undos(old, pending)
         if str(self._ctl.state) in DELAY_PHASES and (self._run is None or self._run.get("held")):
             # Neuladen oder Neustart mitten in einer Verzögerung: ihre Töne laufen für die Restzeit weiter
             self.hass.async_create_task(self._start_delay(self._ctl.mode, resumed=True))
+
+    def _resumes(self, saved: dict[str, Any]) -> bool:
+        """Geht ein gespeicherter Lauf nach Neustart oder Neuladen weiter (ab seinem Schritt)? Jeder andere wird zurückgestellt (_retire)."""
+        if self._run is not None:
+            # Während des Lesens der Ablage hat schon ein Lauf begonnen (Alarm, Scharfschalten): er bleibt der laufende (1.142.0, Code-Review S, W2). Bis
+            # 1.141.x ersetzte ihn der gespeicherte Lauf: der neue Alarm startete ein zweites Mal, die Aktionen beim Scharfschalten brachen ab.
+            return False
+        if self._ctl.state != AlarmControlPanelState.TRIGGERED:
+            return False
+        # Fortgesetzt wird nur der Ablauf eines Alarms. Ein Lauf neben dem Alarm (Töne einer Verzögerung, Aktivierungston: "after")
+        # ist kein Alarmablauf: bis 1.57.0 liefen nach einem Neustart im Alarm seine Schritte weiter statt der Alarmaktionen.
+        if saved.get("test") or saved.get("after"):
+            return False
+        return self._same_alarm(saved)
+
+    def _same_alarm(self, saved: dict[str, Any]) -> bool:
+        """
+        Gehört ein gespeicherter Alarmlauf zum Alarm, der jetzt läuft (1.142.0, Code-Review S, W5)? Der Lauf nennt den Beginn seines Alarms
+        (`alarm_since`, _mark_alarm), der Automat den Beginn des laufenden (state_since, über Neustart und Neuladen gespeichert). Bis 1.141.x setzte der
+        Lauf eines früheren Alarms ab seinem Schritt fort (Absturz oder Neuladen, während ein quittierter Alarm zurückstellte, und ein neuer Alarm ohne
+        eigenen Stand): die ersten Schritte des laufenden Alarms, etwa die Sirene, liefen nie. Ein älterer Stand ohne die Angabe oder ein Automat ohne
+        Zeit: wie bisher fortsetzen. Eine unlesbare Angabe: nicht fortsetzen, die Aktionen beginnen von vorn (im Zweifel alarmieren).
+        """
+        mine = saved.get("alarm_since")
+        since = self._ctl.state_since
+        if mine is None or since is None:
+            return True
+        return _as_time(mine) == since
+
+    @callback
+    def _mark_alarm(self, run: dict[str, Any]) -> None:
+        """Einen Alarmlauf mit dem Beginn seines Alarms versehen: nach einem Neustart geht nur der Lauf des laufenden Alarms weiter (_same_alarm)."""
+        since = self._ctl.state_since
+        if since is not None and self._ctl.state == AlarmControlPanelState.TRIGGERED:
+            run["alarm_since"] = since.isoformat()
+
+    @callback
+    def _catch_up(self) -> None:
+        """Die Alarmaktionen eines Alarms starten, der vor diesem Start begann (siehe async_start). Nie ein Fehler: die Anlage startet in jedem Fall."""
+        try:
+            self._plan = list(self._ctl.alarm_plan())
+            trigger = self._plan[0]
+            if self.steps(trigger):
+                self._watch_start(trigger)
+                self.hass.async_create_task(self._start(trigger))
+        except Exception:  # noqa: BLE001 - der Start der Anlage geht in jedem Fall weiter
+            _LOGGER.exception("%s: the alarm actions could not be started after the restart", self.entry.title)
+
+    async def _retire(self, old: dict[str, Any]) -> None:
+        """
+        Ein gespeicherter Lauf, der nach Neustart oder Neuladen nicht weiterläuft (Test, Lauf neben dem Alarm, Lauf eines früheren Alarms oder eines
+        Alarms, der inzwischen deaktiviert ist): Gegendienste sofort ausführen und Geräte auf den Stand vor ihm zurückstellen, wie bei jedem Ende eines
+        Laufs. Er war in dieser Instanz nie der laufende Lauf und hat keine Aufgaben: ein Lauf, der inzwischen begonnen hat, bleibt unberührt (1.142.0,
+        Code-Review S, W2; bis 1.141.x wurde der gespeicherte Lauf zum laufenden und mit async_stop beendet, das brach einen solchen Lauf ab).
+
+        Wie das Ende eines Alarms (_end_alarm) gibt er einem Alarm, der läuft oder währenddessen beginnt, dessen Geräte samt Zustand von vorher ab, statt
+        sie zurückzustellen (K1, _owned_by_alarm), und der Alarm wartet kurz auf ein Gerät, das gerade zurückgestellt wird (_await_free). Bis 1.141.x
+        schaltete das Zurückstellen eines gespeicherten Tests die Sirene eines Alarms wieder aus, der währenddessen begann (W4).
+        """
+        old["yield"] = True
+        self._stopping.append(old)
+        try:
+            await self._flush_undos(old)
+            await self._restore(old)
+        finally:
+            self._stopping = [run for run in self._stopping if run is not old]
+        # Hat inzwischen ein Lauf begonnen, gehört die Ablage ihm (jeder Lauf schreibt sie spätestens mit seinem ersten Schritt, _execute)
+        if self._run is None:
+            await self._store.async_remove()
+            if self._ctl.state != AlarmControlPanelState.TRIGGERED:
+                await self._restore_handover()
 
     @staticmethod
     def _side_undos(saved: dict[str, Any]) -> list[dict[str, Any]]:
@@ -375,7 +452,7 @@ class WorkflowRunner:
         try:
             current = self._run
             if current is not None:
-                # Während des Aufräumens (async_stop wartet auf die Ablage) hat schon ein neuer Lauf begonnen: Sensoren und Zuhörer sind da schon aktiv
+                # Während des Aufräumens (_retire wartet auf Geräte und Ablage) hat schon ein neuer Lauf begonnen: Sensoren und Zuhörer sind da schon aktiv
                 # (Tür geöffnet, deaktiviert, Alarm). Er bleibt der laufende Lauf (1.141.1, Code-Review W5): bis 1.141.0 ersetzte ihn hier der Lauf ohne
                 # Schritte, seine Aufgaben liefen verwaist weiter (ohne Ablage, ohne Ende, ohne Übergabe seiner Töne an einen Alarm), ein Alarm startete
                 # seine Aktionen ein zweites Mal. Die Gegendienste gehen wie bei jedem anderen Ende des Laufs weiter.
@@ -879,6 +956,8 @@ class WorkflowRunner:
         if not steps:
             return False
         run: dict[str, Any] = {"trigger": trigger, "index": 0, "test": test, "snapshot": {}, "sonos": [], "steps": override}
+        if not test:
+            self._mark_alarm(run)
         also = None if test else self._also(trigger)
         if also:
             # Zweiter Ablauf neben dem Hauptablauf, mit eigenem Stand (Schritt, Ende einer Wartezeit) für den Neustart
@@ -1141,6 +1220,7 @@ class WorkflowRunner:
             taken, taken_sonos = self._taken_over([])
             run = {"trigger": trigger, "index": 0, "test": False, "snapshot": {**dict(inherited.get("snapshot") or {}), **taken},
                    "sonos": sorted({*(inherited.get("sonos") or []), *taken_sonos}), "steps": None, "prepared": True}
+            self._mark_alarm(run)
             also = self._also(trigger)
             if also:
                 run["also"] = {"trigger": also, "index": 0}
