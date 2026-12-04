@@ -2699,7 +2699,9 @@ dialog.ag-dlg#ag-plmark { width: min(560px, calc(100vw - 24px)); }
 :host([narrow]) .ag-pl-head.unl { flex-wrap: wrap; row-gap: 10px; column-gap: 8px; }
 /* Die Stockwerke werden nie zusammengedrückt: passen sie mit den Knöpfen nicht auf eine Zeile, rutschen die Knöpfe darunter (rechtsbündig) */
 :host([narrow]) .ag-pl-head.unl > .ag-pl-floors { flex: 1 0 auto; }
-:host([narrow]) .ag-pl-head.unl > .ag-pl-headbtns { margin-left: auto; gap: 6px; }
+:host([narrow]) .ag-pl-head.unl > .ag-pl-headbtns { margin-left: auto; gap: 12px; }
+/* Schloss und Stift am Handy mit 12 px Abstand (Wunsch des Nutzers 2026-12-04; vorher 6 px entsperrt, 8 px gesperrt: die Knöpfe waren zu nah, man traf leicht den falschen) */
+:host([narrow]) .ag-pl-head:not(.unl) .ag-pl-headbtns { gap: 12px; }
 :host([narrow]) .ag-pl-head.unl .ag-pl-headbtns .ag-iconbtn { width: 38px; height: 38px; }
 .ag-pl-keeprow { display: flex; align-items: center; gap: 10px; margin: 0 0 10px; }
 .ag-pl-keeprow > .ag-btn { flex: 1 1 auto; justify-content: center; }

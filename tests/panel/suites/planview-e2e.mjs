@@ -133,6 +133,14 @@ for (const mobile of [false, true]) {
       await s.waitFor("return r.querySelectorAll('.ag-pl-card [data-pv=floor]').length === 2");
       const two = await s.ev("const h=r.querySelector('.ag-pl-card .ag-pl-head'); const k=h.querySelector('[data-pv=view-keep]').getBoundingClientRect(); const l=h.querySelector('[data-pv=lock]').getBoundingClientRect(); return { same: Math.abs(k.top - l.top) < 4, gap: l.left - k.right }");
       check(`${tag}: zwei Stockwerke: Diskette, Schloss und Stift auf einer Zeile, mit mindestens 30 px Abstand zwischen Diskette und Schloss`, two.same && two.gap >= 30, JSON.stringify(two));
+      // 1.139.1 (Wunsch des Nutzers 2026-12-04): Schloss und Stift stehen am Handy mit mindestens 12 px Abstand, entsperrt und gesperrt
+      const gapLE = "const h=r.querySelector('.ag-pl-card .ag-pl-head'); const l=h.querySelector('[data-pv=lock]').getBoundingClientRect(); const e=h.querySelector('[data-pv=edit]').getBoundingClientRect(); return Math.round((e.left - l.right) * 10) / 10";
+      const unlGap = await s.ev(gapLE);
+      check(`${tag}: entsperrt: Schloss und Stift mit mindestens 12 px Abstand`, unlGap >= 11.5, String(unlGap));
+      await s.tap('.ag-pl-card [data-pv="lock"]');
+      const lockGap = await s.ev(gapLE);
+      check(`${tag}: gesperrt: Schloss und Stift mit mindestens 12 px Abstand`, lockGap >= 11.5, String(lockGap));
+      await s.tap('.ag-pl-card [data-pv="lock"]');
       await s.sim("window.__setPlans(window.__sampleFloors()); return 1");
       await s.ev("r.host._fetch(); return 1");
       await s.waitFor("return r.querySelectorAll('.ag-pl-card [data-pv=floor]').length === 3");
