@@ -7,6 +7,19 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.133.0] - 2026-12-04
+
+### Added
+
+- **Plan editor: type the zoom as a number** (wish of a user): the percentage between − and + is now a field. Tap it, type any whole number (50 to 1000) and press Enter; anything that is not a number leaves the zoom as it is.
+
+### Changed
+
+- **Plan editor: finer steps for + and −**: they now go to the next step of ten (56 % → 60 % → 70 %) instead of 25 % per press.
+- **Plan: smaller sensors on medium-sized screens** (report of a user: on an 11-inch tablet they looked too large): up to a width of 1366 px sensors, measurements and their names are 20 % smaller, in the view, the editor and the playback of an alarm. Phones and large screens stay as they were.
+- **Log on the computer: the three tabs line up with the main tabs** (report of a user): "Alarms", "Monitoring" and "All events" are now exactly as wide as "Overview", "Log" and "Configuration" above them, tab below tab. On the phone this was already the case.
+- **Default view: the explanation stands above the selection** (wish of a user), directly below the chapter title.
+
 ## [1.132.1] - 2026-12-03
 
 ### Changed
@@ -3097,6 +3110,7 @@ First pre-release: the alarm core with Apple HomeKit support. The graphical setu
 - **Restart:** state, delays and alarm continue after a restart or when the options change. An entry delay that ran out during the restart becomes an alarm. A sensor that comes back from "unavailable" as open does not trigger.
 - **Languages:** English and German.
 
+[1.133.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.133.0
 [1.132.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.132.1
 [1.132.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.132.0
 [1.128.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.128.0

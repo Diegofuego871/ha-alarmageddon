@@ -893,7 +893,20 @@ class AlarmageddonPanel extends HTMLElement {
     this._segMO.observe(root, { childList: true, subtree: true, attributes: true, attributeFilter: ["class"] });
   }
 
+  // Protokoll am Computer (1.133.0, Meldung des Nutzers): die drei Reiter darunter sind genau so breit wie die Hauptreiter darüber und liegen
+  // Reiter für Reiter in ihrer Flucht. Beide Leisten sind Raster mit gleich breiten Spalten; es genügt, der unteren die Breite der oberen zu geben.
+  // Am Handy füllen beide ohnehin die Zeile.
+  _alignLogTabs() {
+    const seg = this._root.querySelector(".ag-log-seg");
+    if (!seg) return;
+    const tabs = this._root.querySelector(".ag-tabs");
+    const w = !this.hasAttribute("narrow") && tabs ? tabs.getBoundingClientRect().width : 0;
+    seg.style.boxSizing = w ? "border-box" : "";
+    seg.style.width = w ? `${w}px` : "";
+  }
+
   _placePills(still = false) {
+    try { this._alignLogTabs(); } catch (_e) { /* nur Anzeige */ }
     this._segSync?.(still);
     this._stickySync();
   }

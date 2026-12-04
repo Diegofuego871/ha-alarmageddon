@@ -234,7 +234,7 @@ for (const mobile of [false, true]) {
       await s.tap('#ag-planedit [data-pe="zoom-in"]');
       check(`${tag}: Editor: gezoomt hält die Fläche das Wischen selbst (verschiebt den Plan)`, await s.ev("const vp=r.querySelector('#ag-planedit [data-pe-vp]'); return !vp.classList.contains('scrolly') && getComputedStyle(vp).touchAction === 'none'"));
       const z = await rect("#ag-planedit .ag-pl-stage");
-      check(`${tag}: Editor: "+" vergrössert den Plan`, z.w > st.w * 1.1, `${z.w} / ${st.w}`);
+      check(`${tag}: Editor: "+" vergrössert den Plan`, z.w > st.w * 1.08, `${z.w} / ${st.w}`);
       await s.tap('#ag-planedit [data-pe="zoom-fit"]');
       await s.tap('#ag-planedit [data-pe="tool"][data-tool="rect"]');
       check(`${tag}: Editor: beim Zeichnen (Rechteck) bleibt die Fläche fest`, await s.ev("const vp=r.querySelector('#ag-planedit [data-pe-vp]'); return !vp.classList.contains('scrolly') && getComputedStyle(r.querySelector('#ag-planedit .ag-pl-stage')).touchAction === 'none'"));
@@ -361,6 +361,7 @@ for (const mobile of [false, true]) {
     await s.ev("for (const id of ['ag-plfloors','ag-plfloor','ag-plroom']) { const d=r.getElementById(id); if (d?.open) d.close(); } return 1");
     await s.tap('#ag-planedit [data-pe="zoom-fit"]');
     await s.tap('#ag-planedit [data-pe="zoom-out"]');
+    await s.tap('#ag-planedit [data-pe="zoom-out"]'); // seit 1.133.0 je 10 Prozentpunkte: zweimal bis 80 %
     check(`${tag}: Editor: der Knopf "Ansicht fixieren" steht bei den Zoomknöpfen`, await s.ev("return !!r.querySelector('#ag-planedit [data-pe-zoom] [data-pe=view-keep]')"));
     await s.tap('#ag-planedit [data-pe="view-keep"]');
     // 1.117.1 (Meldung des Nutzers 2026-12-02: "löst nicht ein Speichern aus"): die Bestätigung stand hinter dem Fenster, also unsichtbar

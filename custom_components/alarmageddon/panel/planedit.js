@@ -24,6 +24,7 @@ const HOLD_MS = 350; // Pfeil gedrückt halten: nach dieser Zeit wiederholt er
 const REPEAT_MS = 60;
 const ZOOM_MIN = 0.5; // Zoom der Fläche am Computer (1.114.0): 100 % = der ganze Plan passt in die Fläche
 const ZOOM_MAX = 10;
+const ZOOM_STEP = 10; // Prozentpunkte je Druck auf + oder −
 const SIDE_MIN = 300; // Breite der Seitenleiste am Computer, mit der Maus ziehbar
 const SIDE_MAX = 640;
 const SIDE_DEFAULT = 420;
@@ -429,7 +430,7 @@ export class PlanEditUi {
   _zoomHtml() {
     const t = (k) => esc(this._t(k));
     return `<div class="ag-pl-zoom" data-pe-zoom role="group" aria-label="${t("plZoom")}"><button class="ag-iconbtn" data-pe="zoom-out" title="${t("plZoomOut")}" aria-label="${t("plZoomOut")}">${ic("minus", 20)}</button>
-      <b data-pe-part="zoomlabel">${Math.round(this.view.z * 100)} %</b><button class="ag-iconbtn" data-pe="zoom-in" title="${t("plZoomIn")}" aria-label="${t("plZoomIn")}">${ic("plus", 20)}</button>
+      <label class="ag-pl-zoomin" title="${t("plZoomValue")}"><input type="text" inputmode="numeric" maxlength="4" autocomplete="off" data-pe="zoom-value" data-pe-part="zoomlabel" value="${Math.round(this.view.z * 100)}" aria-label="${t("plZoomValue")}"><span>%</span></label><button class="ag-iconbtn" data-pe="zoom-in" title="${t("plZoomIn")}" aria-label="${t("plZoomIn")}">${ic("plus", 20)}</button>
       <button class="ag-iconbtn" data-pe="zoom-fit" title="${t("plZoomFit")}" aria-label="${t("plZoomFit")}">${ic("fit", 20)}</button>
       <button class="ag-btn ag-pl-keep" data-pe="view-keep" title="${t("plViewKeepAllTip")}">${ic("fit", 18)}<span>${t("plViewKeepAll")}</span></button></div><div class="ag-pl-vphint">${t("plZoomHint")}</div>`;
   }
@@ -486,7 +487,22 @@ export class PlanEditUi {
     stage.style.setProperty("top", `${(vh - h) / 2 + this.view.y}px`);
     stage.style.setProperty("--pl-mz", this.plan.constructor.markZoom(this.view.z).toFixed(4)); // Sensoren wachsen gedämpft mit, wie in der Ansicht
     const label = this.dlg.querySelector("[data-pe-part=zoomlabel]");
-    if (label) label.textContent = `${Math.round(this.view.z * 100)} %`;
+    // Solange jemand im Feld tippt, bleibt stehen, was er tippt
+    if (label && !label.matches(":focus")) label.value = String(Math.round(this.view.z * 100));
+  }
+
+  // Zoom als Zahl (1.133.0, Wunsch des Nutzers): das Feld nimmt ganze Prozent an, alles andere stellt den Stand von jetzt wieder her
+  _zoomTo(percent) {
+    const p = Number(percent);
+    if (Number.isFinite(p) && p > 0) this._zoomAt(clamp(Math.round(p) / 100, ZOOM_MIN, ZOOM_MAX) / this.view.z);
+    const label = this.dlg?.querySelector("[data-pe-part=zoomlabel]");
+    if (label) label.value = String(Math.round(this.view.z * 100));
+  }
+
+  // + und −: zur nächsten Zehnerstufe (56 % → 60 % → 70 %; bis 1.132.x je 25 %, das war zu grob)
+  _zoomStep(dir) {
+    const p = Math.round(this.view.z * 100);
+    this._zoomTo(dir > 0 ? (Math.floor(p / ZOOM_STEP) + 1) * ZOOM_STEP : (Math.ceil(p / ZOOM_STEP) - 1) * ZOOM_STEP);
   }
 
   // Zoom um einen Punkt (Mauszeiger oder Mitte der Fläche): der Punkt unter dem Zeiger bleibt, wo er ist
@@ -951,6 +967,11 @@ export class PlanEditUi {
     const target = ev.target;
     const inName = target?.matches?.("input[data-pe]");
     if (ev.key === "Enter" && inName) {
+      if (target.dataset.pe === "zoom-value") {
+        ev.preventDefault();
+        target.blur(); // übernimmt den Wert (onChange)
+        return true;
+      }
       if (target.closest("#ag-plfloor")) {
         ev.preventDefault();
         this.floorOk();
@@ -1996,8 +2017,9 @@ export class PlanEditUi {
         return true;
       case "show-tray": this._showTray(); return true;
       case "view-keep": this.keepView(); return true;
-      case "zoom-in": this._zoomAt(1.25); return true;
-      case "zoom-out": this._zoomAt(1 / 1.25); return true;
+      case "zoom-in": this._zoomStep(1); return true;
+      case "zoom-out": this._zoomStep(-1); return true;
+      case "zoom-value": el.select?.(); return true;
       case "zoom-fit": this._zoomFit(); return true;
       case "undo": this.undo(); return true;
       case "redo": this.redo(); return true;
@@ -2366,6 +2388,10 @@ export class PlanEditUi {
   }
 
   onChange(el) {
+    if (el.dataset.pe === "zoom-value") {
+      this._zoomTo(el.value.replace(/[^0-9]/g, ""));
+      return true;
+    }
     if (el.dataset.pe === "rm-area" && this.roomForm) {
       this.roomForm.area = this.areas.some((a) => a.id === el.value) ? el.value : "";
       this.roomForm.error = "";

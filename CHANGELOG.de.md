@@ -7,6 +7,19 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [1.133.0] - 2026-12-04
+
+### Hinzugefügt
+
+- **Plan-Editor: Zoom als Zahl eintippen** (Wunsch eines Nutzers): die Prozentzahl zwischen − und + ist jetzt ein Feld. Antippen, eine ganze Zahl (50 bis 1000) eintippen und Enter drücken; was keine Zahl ist, lässt den Zoom, wie er ist.
+
+### Geändert
+
+- **Plan-Editor: feinere Schritte für + und −**: sie gehen jetzt zur nächsten Zehnerstufe (56 % → 60 % → 70 %) statt 25 % je Druck.
+- **Plan: kleinere Sensoren auf mittelgrossen Anzeigen** (Meldung eines Nutzers: auf einem 11-Zoll-Tablet wirkten sie zu gross): bis 1366 px Breite sind Sensoren, Messwerte und ihre Namen 20 % kleiner, in der Ansicht, im Editor und in der Wiedergabe eines Alarms. Handy und grosse Bildschirme bleiben, wie sie waren.
+- **Protokoll am Computer: die drei Reiter liegen in der Flucht der Hauptreiter** (Meldung eines Nutzers): "Alarme", "Überwachung" und "Alle Ereignisse" sind jetzt genau so breit wie "Übersicht", "Protokoll" und "Konfiguration" darüber, Reiter unter Reiter. Am Handy war das schon so.
+- **Standardansicht: die Erklärung steht über der Auswahl** (Wunsch eines Nutzers), direkt unter dem Kapiteltitel.
+
 ## [1.132.1] - 2026-12-03
 
 ### Geändert
@@ -3097,6 +3110,7 @@ Erste Vorabversion: der Kern der Alarmanlage mit Unterstützung für Apple HomeK
 - **Neustart:** Zustand, Verzögerungen und Alarm laufen nach einem Neustart oder beim Ändern der Optionen weiter. Eine Eingangsverzögerung, die während des Neustarts abgelaufen ist, wird zum Alarm. Ein Sensor, der aus "nicht verfügbar" als offen zurückkommt, löst nicht aus.
 - **Sprachen:** Englisch und Deutsch.
 
+[1.133.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.133.0
 [1.132.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.132.1
 [1.132.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.132.0
 [1.128.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.128.0

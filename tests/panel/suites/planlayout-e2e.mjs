@@ -37,16 +37,38 @@ for (const lang of ["de", "en"]) {
     const st = await rect("#ag-planedit .ag-pl-stage");
     check(`${tag}: Editor: der ganze Plan passt in die Fläche (100 %)`, st.x >= vp.x - 1 && st.r <= vp.r + 1 && st.y >= vp.y - 1 && st.b <= vp.b + 1, JSON.stringify({ vp, st }));
     check(`${tag}: Editor: das Fenster ist nicht höher als der Bildschirm, die Fusszeile ist zu sehen`, await s.ev("const d=r.getElementById('ag-planedit').getBoundingClientRect(); const f=r.querySelector('#ag-planedit .ag-pl-foot').getBoundingClientRect(); return d.bottom <= innerHeight + 1 && f.bottom <= innerHeight + 1 && f.top >= 0"));
-    const label = () => s.ev("return r.querySelector('[data-pe-part=zoomlabel]').textContent.trim()");
+    const label = () => s.ev("return r.querySelector('[data-pe-part=zoomlabel]').value.trim()");
     check(`${tag}: Editor: Zoom zeigt 100 %`, (await label()).startsWith("100"));
 
     // ----- Zoom: Knopf, Mausrad, Einpassen -----
     const w0 = (await rect("#ag-planedit .ag-pl-stage")).w;
     await s.tap('#ag-planedit [data-pe="zoom-in"]');
     const w1 = (await rect("#ag-planedit .ag-pl-stage")).w;
-    check(`${tag}: Zoom +: der Plan wird grösser (um 25 %), Anzeige 125 %`, Math.abs(w1 / w0 - 1.25) < 0.02 && (await label()).startsWith("125"), `${w1 / w0} ${await label()}`);
+    check(`${tag}: Zoom +: der Plan wird grösser (um 10 Prozentpunkte, seit 1.133.0), Anzeige 110`, Math.abs(w1 / w0 - 1.1) < 0.02 && (await label()) === "110", `${w1 / w0} ${await label()}`);
     await s.tap('#ag-planedit [data-pe="zoom-out"]');
     check(`${tag}: Zoom −: zurück auf 100 %`, Math.abs((await rect("#ag-planedit .ag-pl-stage")).w - w0) < 1 && (await label()).startsWith("100"));
+    // Zoom als Zahl (1.133.0, Wunsch des Nutzers): eintippen und Enter, auch krumme Werte; + und − gehen zur nächsten Zehnerstufe
+    const typeZoom = async (text) => {
+      await s.tap('#ag-planedit [data-pe="zoom-value"]');
+      await s.waitFor("const i=r.querySelector('#ag-planedit [data-pe=\"zoom-value\"]'); return i.matches(':focus') && i.selectionEnd - i.selectionStart === i.value.length");
+      await s.page.keyboard.type(text);
+      await s.page.keyboard.press("Enter");
+    };
+    await typeZoom("137");
+    check(`${tag}: Zoom 137 eingetippt: der Plan ist 1,37-mal so gross, das Feld zeigt 137 und hat den Fokus abgegeben`, Math.abs((await rect("#ag-planedit .ag-pl-stage")).w / w0 - 1.37) < 0.02 && (await label()) === "137" && (await s.ev("return !r.querySelector('[data-pe=\"zoom-value\"]').matches(':focus')")), await label());
+    await s.tap('#ag-planedit [data-pe="zoom-in"]');
+    check(`${tag}: + von 137: nächste Zehnerstufe 140`, (await label()) === "140", await label());
+    await typeZoom("137");
+    await s.tap('#ag-planedit [data-pe="zoom-out"]');
+    check(`${tag}: − von 137: Zehnerstufe 130`, (await label()) === "130", await label());
+    await typeZoom("abc");
+    check(`${tag}: keine Zahl eingetippt: der Zoom bleibt, das Feld zeigt wieder 130`, (await label()) === "130" && Math.abs((await rect("#ag-planedit .ag-pl-stage")).w / w0 - 1.3) < 0.02, await label());
+    await typeZoom("99999");
+    check(`${tag}: zu grosse Zahl: begrenzt auf 1000`, (await label()) === "1000", await label());
+    await typeZoom("1");
+    check(`${tag}: zu kleine Zahl: begrenzt auf 50`, (await label()) === "50", await label());
+    await typeZoom("100");
+    check(`${tag}: zurück auf 100`, (await label()) === "100" && Math.abs((await rect("#ag-planedit .ag-pl-stage")).w - w0) < 1.5, await label());
     // Mausrad um den Zeiger: der Punkt unter dem Zeiger bleibt stehen
     const o = await off();
     const vp2 = await rect("#ag-planedit [data-pe-vp]");
@@ -253,6 +275,18 @@ for (const lang of ["de", "en"]) {
   await s.page.waitForTimeout(150);
   check(`${tag}: Raum-Fenster: Suche filtert auch auf dem Handy`, await s.ev("return r.querySelectorAll('#ag-plroom [data-pe-part=roomrows] .ag-pl-row').length === 3"));
   await s.page.context().close();
+}
+// Grösse der Sensoren auf mittelgrossen Anzeigen (1.133.0, Meldung des Nutzers: am iPad 11" wirkten sie zu gross): bis 1366 px Breite 20 % kleiner,
+// am grossen Bildschirm wie bisher 32 px; Messwerte gehen mit.
+for (const [name, size, want] of [["Tablet quer 1194 × 834", { width: 1194, height: 834 }, 25.6], ["Tablet 1366 × 1024", { width: 1366, height: 1024 }, 25.6], ["Computer 1400 × 950", { width: 1400, height: 950 }, 32]]) {
+  const s = await open(browser, { lang: "de", query: "&plan=sample", size });
+  await s.waitFor("return !!r.querySelector('[data-list-layout=\"plan\"]')");
+  await s.tap('[data-list-layout="plan"]');
+  await s.waitFor("return !!r.querySelector('.ag-pl-card .ag-pl-mk')");
+  const w = await s.ev("return r.querySelector('.ag-pl-card .ag-pl-mk:not(.val)').getBoundingClientRect().width");
+  check(`${name}: Sensor auf dem Plan ${want} px breit`, Math.abs(w - want) < 0.6 && !(await s.ev("return r.host.hasAttribute('narrow')")), String(w));
+  check(`${name}: keine Fehler im Browser`, s.errors.length === 0, s.errors.join(" | "));
+  await s.ctx.close();
 }
 await browser.close();
 done();

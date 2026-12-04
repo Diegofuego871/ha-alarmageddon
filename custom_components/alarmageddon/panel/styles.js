@@ -1591,7 +1591,7 @@ button.ag-sv-tag.alarm { background: var(--ag-error-soft); color: var(--ag-error
 .ag-home-row > .ag-seg { flex: 1; min-width: 0; }
 .ag-home-row > .ag-seg > button { flex: 1 1 0; min-width: 0; }
 :host([narrow]) .ag-home-row > .ag-seg > button { flex-direction: column; gap: 3px; padding: 8px 4px; font-size: 13px; line-height: 1.15; white-space: normal; text-align: center; }
-.ag-home-about { margin-top: 12px; }
+.ag-home-about { margin: 0 0 10px; }
 .ag-home-about p { margin: 0; }
 .ag-home-sub { margin-top: 12px; display: flex; flex-direction: column; gap: 6px; }
 /* Protokoll (1.13.0): zwei Reiter "Alarme" und "Alle Ereignisse" unter Zeitraum und Anlage (fest wie diese), je eine Liste */
@@ -2516,8 +2516,11 @@ svg .ag-dl-i { background: none; }
 .ag-pl-layer { position: absolute; inset: 0; transform-origin: 50% 50%; }
 .ag-pl-layer.tf > :is(.ag-pl-mk, .ag-pl-rlab, .ag-pl-mlab, .ag-pl-h, .ag-pl-cc, .ag-pl-coord) { transform-origin: 0 0; rotate: var(--pl-ir, 0deg); scale: var(--pl-is, 1); }
 /* Sensoren und ihre Namen wachsen beim Hineinzoomen gedämpft mit (1.129.0, --pl-mz aus PlanUi.markZoom); der Anker bleibt der gesetzte Punkt */
-.ag-pl-layer > :is(.ag-pl-mk, .ag-pl-mlab) { transform-origin: 0 0; scale: var(--pl-mz, 1); }
-.ag-pl-layer.tf > :is(.ag-pl-mk, .ag-pl-mlab) { scale: calc(var(--pl-is, 1) * var(--pl-mz, 1)); }
+.ag-pl-layer > :is(.ag-pl-mk, .ag-pl-mlab) { transform-origin: 0 0; scale: calc(var(--pl-mz, 1) * var(--pl-ds, 1)); }
+.ag-pl-layer.tf > :is(.ag-pl-mk, .ag-pl-mlab) { scale: calc(var(--pl-is, 1) * var(--pl-mz, 1) * var(--pl-ds, 1)); }
+/* Mittelgrosse Anzeigen (Tablet, kleines Notebook; 1.133.0, Meldung des Nutzers: am iPad 11" wirkten die Sensoren zu gross): der Plan ist dort
+   kleiner als am Monitor, die Sensoren aber gleich gross. Zwischen Handy (eigene Grösse) und grossem Bildschirm sind sie darum 20 % kleiner. */
+@media (max-width: 1366px) { :host(:not([narrow])) { --pl-ds: .8; } }
 .ag-pl-layer > .ag-pl-img { position: absolute; inset: 0; width: 100%; height: 100%; display: block; object-fit: fill; pointer-events: none; -webkit-user-drag: none; }
 .ag-pl-layer > svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; overflow: visible; }
 .ag-pl-stage.edit { touch-action: none; cursor: crosshair; }
@@ -2609,7 +2612,7 @@ dialog.ag-dlg#ag-plmark { width: min(560px, calc(100vw - 24px)); }
 .ag-pl-stage.edit .ag-pl-mk { cursor: grab; }
 .ag-pl-bat { position: absolute; top: -7px; right: -7px; width: 15px; height: 15px; border-radius: 50%; background: var(--ag-warning); color: #fff; display: grid; place-items: center; border: 1.5px solid var(--ag-card); }
 .ag-pl-bat .ag-ic { width: 9px; height: 9px; }
-.ag-pl-mlab { position: absolute; transform: translate(-50%, 0); margin-top: calc(22px * var(--pl-mz, 1)); font-size: 11px; padding: 1px 6px; border-radius: 6px; background: color-mix(in srgb, var(--ag-card) 88%, transparent); color: var(--ag-text); white-space: nowrap; pointer-events: none; box-shadow: 0 1px 3px rgba(0,0,0,.18); max-width: 40%; overflow: hidden; text-overflow: ellipsis; }
+.ag-pl-mlab { position: absolute; transform: translate(-50%, 0); margin-top: calc(22px * var(--pl-mz, 1) * var(--pl-ds, 1)); font-size: 11px; padding: 1px 6px; border-radius: 6px; background: color-mix(in srgb, var(--ag-card) 88%, transparent); color: var(--ag-text); white-space: nowrap; pointer-events: none; box-shadow: 0 1px 3px rgba(0,0,0,.18); max-width: 40%; overflow: hidden; text-overflow: ellipsis; }
 :host([narrow]) .ag-pl-mlab { margin-top: calc(18px * var(--pl-mz, 1)); font-size: 10px; }
 .ag-pl-h { position: absolute; transform: translate(-50%, -50%); width: 16px; height: 16px; border-radius: 50%; background: #fff; border: 2.5px solid var(--ag-primary); box-shadow: 0 1px 4px rgba(0,0,0,.3); box-sizing: border-box; cursor: grab; touch-action: none; }
 .ag-pl-h::after { content: ""; position: absolute; inset: -12px; }
@@ -2719,6 +2722,10 @@ dialog.ag-dlg.ag-pl-dlg { width: min(1480px, calc(100vw - 32px)); }
 .ag-pl-vp.space .ag-pl-stage, .ag-pl-vp.panning .ag-pl-stage { pointer-events: none; }
 .ag-pl-zoom { position: absolute; right: 12px; bottom: 12px; z-index: 3; display: flex; align-items: center; gap: 2px; padding: 4px; border-radius: 999px; background: var(--ag-card); border: 1px solid var(--ag-divider); box-shadow: 0 2px 10px rgba(0, 0, 0, .14); cursor: default; }
 .ag-pl-zoom .ag-iconbtn { width: 34px; height: 34px; }
+.ag-pl-zoomin { display: inline-flex; align-items: center; gap: 2px; height: 30px; padding: 0 8px; border-radius: 9px; border: 1px solid var(--ag-divider); background: var(--ag-subtle); font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; cursor: text; }
+.ag-pl-zoomin:focus-within { border-color: var(--ag-primary); }
+.ag-pl-zoomin > input { width: 34px; padding: 0; border: 0; outline: 0; background: none; color: inherit; font: inherit; text-align: right; }
+:host([narrow]) .ag-pl-zoomin > input { font-size: 16px; width: 40px; } /* unter 16 px zoomt iOS beim Tippen die Seite */
 .ag-pl-zoom b { min-width: 54px; text-align: center; font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .ag-pl-vphint { position: absolute; left: 12px; bottom: 12px; z-index: 3; padding: 6px 12px; border-radius: 999px; font-size: 12px; color: var(--ag-text2); background: var(--ag-card); border: 1px solid var(--ag-divider); pointer-events: none; }
 .ag-pl-grip { position: relative; align-self: stretch; cursor: col-resize; touch-action: none; border-radius: 4px; }

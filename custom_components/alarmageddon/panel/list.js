@@ -516,11 +516,11 @@ export class ListUi {
     const home = this.view.home;
     const t = (k) => esc(this._t(k));
     const seg = (name, key, items, cur) => `<div class="ag-seg small" data-seg="view-${name}">${items.map(([v, label, icon]) => `<button data-list="vhome" data-key="${key}" data-value="${v}" class="${cur === v ? "on" : ""}" aria-pressed="${cur === v}">${icon ? ic(icon, 20) : ""}<span>${t(label)}</span></button>`).join("")}</div>`;
-    // Dieselbe aufklappbare Zeile wie "Was ist im Backup?" (1.132.1, Wunsch des Nutzers), unter der Auswahl, nie daneben
+    // Dieselbe aufklappbare Zeile wie "Was ist im Backup?" (1.132.1, Wunsch des Nutzers), über der Auswahl (seit 1.133.0), nie daneben
     const info = `<details class="ag-st-about ag-home-about" ${this.homeInfo ? "open" : ""}><summary data-list="vhome-info">${ic("info", 16)}<span>${t("homeInfoLabel")}</span></summary><p data-home-text>${t("homeInfoText")}</p></details>`;
     const layouts = home.mode === "overview"
       ? `<div class="ag-home-sub"><div class="ag-t2 ag-small">${t("homeLayout")}</div>${seg("homelayout", "layout", [["last", "homeLast", "history"], ["list", "layoutList", "groups"], ["cards", "layoutCards", "grid"], ["plan", "layoutPlan", "plan"]], home.layout)}</div>` : "";
-    return chapter(this._t("homeTitle"), `<div class="ag-home-row">${seg("home", "mode", [["keep", "homeKeep", "restore"], ["overview", "tabOverview", "shieldHome"], ["log", "tabLog", "groups"]], home.mode)}</div>${info}${layouts}`);
+    return chapter(this._t("homeTitle"), `${info}<div class="ag-home-row">${seg("home", "mode", [["keep", "homeKeep", "restore"], ["overview", "tabOverview", "shieldHome"], ["log", "tabLog", "groups"]], home.mode)}</div>${layouts}`);
   }
 
   // Was im Kapitel "Standardansicht" neu erscheint (Darstellung der Übersicht, Erklärung), steht ganz unten im Fenster und läge sonst unter
