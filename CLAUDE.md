@@ -436,7 +436,9 @@ Umsetzung:
   (`__init__.py`, nach `workflow.async_start()`): sonst gäbe es einen Alarm ohne Aktionen, Meldung und Aufzeichnung. Abgelegte Werte werden einzeln
   geprüft, ein beschädigter Wert macht die Anlage nie "nicht verfügbar". Nie `hass.async_block_till_done()` im Code der Integration (wartet auf jede
   Aufgabe von HA); Ziele von `async_call_later` sind immer `@callback`-Funktionen, nie ein `lambda` (läuft sonst in einem Thread). Tests in
-  `tests/test_review_1_58.py`, Zeilen "Code-Review 1.58.0" in `scripts/mutation_check.py`.
+  `tests/test_review_1_58.py`, Zeilen "Code-Review 1.58.0" in `scripts/mutation_check.py`. **Start der Aktionen (seit 1.142.0, Code-Review S):** der Automat hört schon zu, während `workflow.async_start` die Ablage liest; ein gespeicherter Lauf
+  ersetzt nie einen Lauf, der inzwischen begonnen hat (`_resumes`), weiter geht nur der Lauf des laufenden Alarms (`alarm_since`, `_same_alarm`), jeder andere endet für sich
+  (`_retire`, mit Übergabe an einen Alarm wie K1), und die Alarmaktionen starten vor diesem Zurückstellen (`_catch_up`). Tests `tests/test_review_1_142_s.py`.
 - Code-Review 1.87.0 (2026-11-24, Entscheide des Nutzers; Tests `tests/test_review_1_87.py`, Zeilen "Code-Review 1.87.0" in `scripts/mutation_check.py`):
   **Übergabe zwischen Läufen (K1):** ein endender Lauf (quittierter Alarm, Voralarm, Test) stellt Geräte, die ein neuer Alarm schon schaltet, nie zurück,
   sondern gibt ihren Zustand von vorher weiter (`workflow._owned_by_alarm`, `_hand_over`, `_taken_over`); ein Schritt des Alarms wartet höchstens
