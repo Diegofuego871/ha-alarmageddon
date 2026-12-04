@@ -2314,6 +2314,22 @@ button.ag-wf-prob { cursor: pointer; } button.ag-wf-prob:hover { background: col
 .ag-wf-prob.more { border-style: dashed; background: none; cursor: default; }
 .ag-wf-prob.gsum { margin-left: 6px; }
 .ag-wf-prob > span { min-width: 0; overflow-wrap: anywhere; }
+/* Hinweis an einem Schritt einer Aktions-Gruppe (1.141.1): was in den Runden passiert, orange wie die Befunde "warn" (Wartung, nie ein Fehler),
+   mit dem Knopf "Auf das Ende warten". Eine eigene Zeile der Karte unter Text und Knöpfen, am Computer in der Flucht des Textes (Griff 30 px,
+   Symbol 40 px, zwei Abstände), auf dem Handy über die ganze Breite vor den Knöpfen: in der schmalen Textspalte würde er sehr hoch. */
+.ag-wf-step:has(> .ag-wf-gnote) { flex-wrap: wrap; }
+.ag-wf-step > .ag-wf-gnote { flex: 1 1 100%; order: 1; margin: 0 0 0 94px; min-width: 0; }
+:host([narrow]) .ag-wf-step > .ag-wf-gnote { margin-left: 0; }
+:host([narrow]) .ag-wf-step:has(> .ag-wf-gnote) > .ag-wf-btns { order: 2; }
+.ag-wf-gnote { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 8px 10px; border-radius: 12px; border: 1px solid color-mix(in srgb, var(--ag-warning) 55%, transparent); background: color-mix(in srgb, var(--ag-warning) 14%, var(--ag-card)); color: var(--ag-warning-text); font-size: 12.5px; font-weight: 500; line-height: 1.35; box-sizing: border-box; }
+.ag-wf-gnote-t { display: flex; gap: 6px; align-items: flex-start; flex: 1 1 240px; min-width: 0; }
+.ag-wf-gnote-t > .ag-ic { flex: none; margin-top: 1px; }
+.ag-wf-gnote-t > span { min-width: 0; overflow-wrap: anywhere; }
+.ag-wf-gnote > .ag-btn { min-height: 34px; padding: 0 12px; gap: 6px; font-size: 13px; color: var(--ag-warning-text); border-color: color-mix(in srgb, var(--ag-warning) 55%, transparent); }
+.ag-wf-gnote > .ag-btn:hover { background: color-mix(in srgb, var(--ag-warning) 10%, var(--ag-card)); }
+/* "Ablauf" bei "Gerät schalten" mit Rückgängig (1.141.1): drei Knöpfe; auf dem Handy dürfen die Texte umbrechen statt abgeschnitten zu werden */
+.ag-wmode .ag-ef-h { margin-top: 2px; }
+:host([narrow]) .ag-seg.ag-wseg > button { white-space: normal; line-height: 1.2; padding: 6px 4px; }
 .ag-tabmark { position: absolute; top: -5px; right: -3px; z-index: 2; min-width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center; background: var(--ag-error); color: #fff; font-size: 12px; font-weight: 800; line-height: 1; border: 2px solid var(--ag-card); }
 .ag-tabmark.warn { background: var(--ag-warning); }
 .ag-modeseg button { position: relative; }

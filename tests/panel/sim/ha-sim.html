@@ -508,6 +508,17 @@
   };
 
   const err = (code, message) => Object.assign(new Error(message || code), { code });
+  // "Warten, bis zurückgeschaltet" (wait_undo, 1.141.1) wie der Server (schemas.valid_step): nur am Schritt "action" und nur ja/nein, sonst
+  // abgelehnt; ohne "wait": true und "undo_after" bedeutet die Angabe nichts und entfällt beim Speichern ("aus" wird nie gespeichert). In einer
+  // Gruppe für jeden Schritt darin.
+  const badWaitUndo = (step) => (step?.type === "group" ? (step.steps || []).some(badWaitUndo)
+    : Boolean(step) && "wait_undo" in step && (step.type !== "action" || typeof step.wait_undo !== "boolean"));
+  const dropWaitUndo = (step) => {
+    if (step?.type === "group") return { ...step, steps: (step.steps || []).map(dropWaitUndo) };
+    if (!step || !("wait_undo" in step) || (step.wait_undo === true && step.wait === true && Number(step.undo_after) > 0)) return step;
+    const { wait_undo: _gone, ...rest } = step;
+    return rest;
+  };
   const ARM_STATE = { home: "armed_home", away: "armed_away", night: "armed_night" };
 
   async function callWS(msg) {
@@ -1220,12 +1231,17 @@
       // das Panel einen eben gespeicherten Ablauf nach dem nächsten Laden für geändert hält (Fehler bis 1.15.0).
       const norm = (step) => {
         const out = {};
+        step = dropWaitUndo(step);
         for (const k of Object.keys(step).sort().reverse()) out[k] = step[k];
         if (step.type === "sound" && !("repeat" in out)) out.repeat = 1;
         if (step.type === "action" && !("data" in out)) out.data = {};
         return out;
       };
       const keep = (flows) => Object.fromEntries(Object.entries(JSON.parse(JSON.stringify(flows))).filter(([, v]) => v.length).map(([k, v]) => [k, v.map(norm)]));
+      // "Bis ausgeschaltet" (wait_undo, 1.141.1): wie der Server nur am Schritt "action" und nur ja/nein (sonst abgelehnt, siehe badWaitUndo)
+      for (const key of ["workflows", "workflows_armed", "workflows_after", "workflows_arming", "workflows_entry", "workflows_disarmed", "workflows_report"]) {
+        if (Object.values(msg[key] || {}).some((list) => (list || []).some(badWaitUndo))) throw err("invalid_format", "wait_undo only on an action, true or false");
+      }
       const state = () => JSON.stringify([sys.workflows, sys.workflows_armed || {}, sys.workflows_after || {}, sys.workflow_end || {}, sys.workflows_arming || {}, sys.workflows_entry || {}, sys.workflows_disarmed || {}, sys.workflows_report || {}, sys.event_notify_own || {}]);
       const before = state();
       sys.workflows = keep(msg.workflows);
@@ -1248,6 +1264,7 @@
       return { ok: true };
     }
     if (msg.type === "alarmageddon/test_workflow") {
+      if (msg.step && badWaitUndo(msg.step)) throw err("invalid_format", "wait_undo only on an action, true or false");
       if (!msg.step && !(sys.workflows[msg.trigger] || []).length) throw err("empty");
       sys.workflow_running = msg.trigger;
       sys.workflow_test = true;
