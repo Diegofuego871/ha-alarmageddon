@@ -83,10 +83,14 @@ export function labelPoint(pts) {
   return best;
 }
 
-// Lage des Raumnamens (1.114.0, Wunsch des Nutzers 2026-12-01): "center" ist der Punkt am weitesten vom Rand (wie bisher), sonst oben, unten, links oder
-// rechts im Raum. Gerechnet wird mit Zeilen, die im Raum liegen (auch bei einem Vieleck), nie ausserhalb; findet sich nichts, gilt "center".
+// Lage des Raumnamens (1.114.0, Wunsch des Nutzers 2026-12-01): "center" ist der Punkt am weitesten vom Rand (wie bisher), sonst oben oder unten im
+// Raum. Gerechnet wird mit Zeilen, die im Raum liegen (auch bei einem Vieleck), nie ausserhalb; findet sich nichts, gilt "center". "manual" (seit
+// 1.141.0, Wunsch des Nutzers 2026-12-04) ist der gespeicherte Punkt `lx`/`ly` des Raums (dann `room` übergeben).
+// "left"/"right" kommen nur noch in Daten bis 1.141.x vor, die der Server beim Einlesen zu "manual" umrechnet (plans._legacy_label rechnet
+// diese Zeilen nach); sie bleiben hier, damit solche Daten nie anders aussehen als früher.
 // Gibt [x, y, Ausrichtung] zurück: "mid" (Text mittig am Punkt), "start" (Text beginnt am Punkt) oder "end" (Text endet am Punkt).
-export function labelSpot(pts, pos) {
+export function labelSpot(pts, pos, room) {
+  if (pos === "manual" && Number.isFinite(room?.lx) && Number.isFinite(room?.ly)) return [room.lx, room.ly, "mid"];
   const [cx, cy] = labelPoint(pts);
   if (!pos || pos === "center") return [cx, cy, "mid"];
   const xs = pts.map((p) => p[0]);
@@ -703,8 +707,10 @@ export class PlanUi {
     const labels = showRooms
       ? floor.rooms.map((room) => {
         if (room.label === "off") return "";
-        const [x, y, anchor] = labelSpot(room.pts, room.label);
-        return `<span class="ag-pl-rlab ${anchor === "mid" ? "" : `a-${anchor}`} ${["s", "l", "xl"].includes(room.size || floor.size) ? `z-${room.size || floor.size}` : ""}" style="${pct(x, y)}">${esc(room.name)}</span>`;
+        const [x, y, anchor] = labelSpot(room.pts, room.label, room);
+        // Im Editor lässt sich ein manueller Name ziehen wie ein Sensor (data-pe-label; o.labelCls: Klassen der Bearbeitung)
+        const drag = o.edit && room.label === "manual" ? `data-pe-label="${esc(room.id)}"` : "";
+        return `<span class="ag-pl-rlab ${anchor === "mid" ? "" : `a-${anchor}`} ${["s", "l", "xl"].includes(room.size || floor.size) ? `z-${room.size || floor.size}` : ""} ${drag ? "mv" : ""} ${o.labelCls?.(room) || ""}" ${drag} style="${pct(x, y)}">${esc(room.name)}</span>`;
       }).join("")
       : "";
     const marks = floor.marks.map((mk) => {

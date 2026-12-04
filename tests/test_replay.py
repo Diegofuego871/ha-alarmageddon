@@ -82,6 +82,22 @@ async def test_an_alarm_stores_the_plan_as_it_was(hass: HomeAssistant, hass_ws_c
     assert not missing["success"] and missing["error"]["code"] == "not_found"
 
 
+async def test_manual_label_an_old_recorded_plan_is_replayed_with_manual_names(hass: HomeAssistant, hass_ws_client) -> None:
+    """Ein Abbild bis 1.141.x mit der Lage "left" des Raumnamens (1.141.0): die Wiedergabe bekommt "manual" mit Punkt, die Ablage bleibt."""
+    entry = await setup_alarm(hass)
+    old = copy.deepcopy(FLOORS)
+    old[0]["rooms"][0]["label"] = "left"
+    hass.data[DATA_PLANS].systems[entry.entry_id] = {"rev": 0, "floors": old}
+    await _alarm(hass)
+    await _end(hass)
+    record = entry.runtime_data.recorder.recordings[0]
+    client = await hass_ws_client(hass)
+    shown = (await _ws(client, type=f"{DOMAIN}/recording_replay", entry_id=entry.entry_id, recording=record["id"]))["result"]["plan"]
+    room = shown["floors"][0]["rooms"][0]
+    assert room["label"] == "manual" and isinstance(room["lx"], int) and isinstance(room["ly"], int)
+    assert record["plan"]["floors"][0]["rooms"][0]["label"] == "left", "die Aufzeichnung selbst bleibt unverändert"
+
+
 async def test_an_alarm_stores_the_plan_of_its_own_system_only(hass: HomeAssistant) -> None:
     """Seit 1.137.0 hat jede Anlage ihren Plan: der Plan einer anderen Anlage steht nie im Abbild."""
     entry = await setup_alarm(hass)

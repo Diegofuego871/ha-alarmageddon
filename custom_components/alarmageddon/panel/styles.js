@@ -2634,6 +2634,10 @@ dialog.ag-dlg#ag-plmark { width: min(560px, calc(100vw - 24px)); }
 .ag-pl-lblsize > .ag-seg > button { flex: 1 1 0; justify-content: center; }
 .ag-pl-rlab.a-start { transform: translate(0, -50%); }
 .ag-pl-rlab.a-end { transform: translate(-100%, -50%); }
+/* Manueller Name im Editor (seit 1.141.0): greifbar wie ein Sensor, gestrichelt umrandet; mit gewählter Form blau wie die Form (sie leuchtet mit) */
+.ag-pl-stage.edit .ag-pl-rlab.mv { pointer-events: auto; cursor: grab; padding: 1px 5px; border-radius: 6px; outline: 1.5px dashed color-mix(in srgb, var(--ag-text2) 55%, transparent); outline-offset: 1px; }
+.ag-pl-stage.edit .ag-pl-rlab.mv.sel { outline: 2px solid var(--ag-primary); background: color-mix(in srgb, var(--ag-primary) 16%, var(--ag-pl-paper)); color: var(--ag-text); }
+.ag-pl-stage.edit.drawing .ag-pl-rlab.mv { pointer-events: none; }
 .ag-pl-mk { position: absolute; transform: translate(-50%, -50%); width: 32px; height: 32px; border-radius: 10px; padding: 0; display: grid; place-items: center; cursor: pointer; font: inherit;
   background: color-mix(in srgb, var(--ag-text) 7%, var(--ag-card)); color: var(--ag-text2); border: 2px solid var(--ag-card); box-shadow: 0 2px 7px rgba(0,0,0,.3); }
 .ag-pl-mk:focus-visible { outline: 2px solid var(--ag-primary); outline-offset: 3px; }
@@ -2776,7 +2780,7 @@ dialog.ag-dlg.ag-pl-dlg { width: min(1480px, calc(100vw - 32px)); }
 :host([narrow]) .ag-pl-vpwrap > .ag-pl-vp { height: clamp(200px, calc((100vw - 34px) * var(--plh, 750) / 1000 + 8px), 58dvh); cursor: default; }
 :host([narrow]) .ag-pl-vphint { display: none; }
 .ag-pl-vp.scrolly, .ag-pl-vp.scrolly .ag-pl-stage.edit { touch-action: pan-y; }
-.ag-pl-vp.scrolly .ag-pl-mk, .ag-pl-vp.scrolly .ag-pl-h, .ag-pl-vp.scrolly .ag-pl-room.sel { touch-action: none; }
+.ag-pl-vp.scrolly .ag-pl-mk, .ag-pl-vp.scrolly .ag-pl-h, .ag-pl-vp.scrolly .ag-pl-room.sel, .ag-pl-vp.scrolly .ag-pl-rlab.mv { touch-action: none; }
 :host([narrow]) .ag-pl-ed > .ag-pl-sub { display: none; }
 .ag-pl-vp .ag-pl-main { position: absolute; inset: 0; }
 .ag-pl-vp .ag-pl-stage { position: absolute; width: 400px; margin: 0; aspect-ratio: auto; max-width: none; box-shadow: 0 2px 14px rgba(0, 0, 0, .12); }
@@ -2862,7 +2866,7 @@ dialog#ag-planedit[open] > .ag-pl-ed { flex: 1 1 auto; padding-bottom: 14px; }
    haben Abstand, Lage und Schriftgrösse stehen je in einer Zeile, die vier Knöpfe unten in zwei gleichen Spalten */
 :host([narrow]) #ag-plroom .ag-pl-roomchips { margin-top: 10px; }
 :host([narrow]) #ag-plroom .ag-pl-sensorpick { margin-top: 10px; }
-:host([narrow]) .ag-seg.ag-pl-lblpos { display: grid !important; grid-template-columns: repeat(5, minmax(0, 1fr)) !important; }
+:host([narrow]) .ag-seg.ag-pl-lblpos { display: grid !important; grid-template-columns: repeat(4, minmax(0, 1fr)) !important; }
 :host([narrow]) .ag-seg.ag-pl-lblpos > button, :host([narrow]) .ag-pl-lblsize > .ag-seg > button { font-size: 12.5px; padding: 0 2px; min-width: 0; }
 :host([narrow]) .ag-pl-lblgrid { grid-template-columns: minmax(0, 1fr); gap: 6px; }
 :host([narrow]) .ag-pl-lblgrid > .ag-seg, :host([narrow]) .ag-pl-lblsize > .ag-seg { margin-bottom: 6px; }

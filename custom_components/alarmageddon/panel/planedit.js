@@ -6,7 +6,7 @@
 
 const V = new URL(import.meta.url).search;
 const { ic, esc, DC, iconTitle, chapter, matchQuery, searchField, sensorKind, sensorFilters } = await import(`./common.js${V}`);
-const { inPoly, FLOOR_ICONS, floorIcon } = await import(`./plan.js${V}`);
+const { inPoly, labelSpot, FLOOR_ICONS, floorIcon } = await import(`./plan.js${V}`);
 
 const W = 1000; // Breite jedes Plans in Einheiten (wie auf dem Server)
 const DEFAULT_H = 750;
@@ -33,8 +33,10 @@ const MARK_LABELS = ["on", "off"]; // Name eines Sensors auf dem Plan: immer ode
 const LABEL_SIZES = ["s", "m", "l", "xl"]; // Schriftgrösse des Raumnamens (wie auf dem Server: plans.ROOM_SIZES); "m" = Standard
 // Symbole der Reiter (1.121.0, Wunsch des Nutzers 2026-12-03): je Schriftgrösse ein "A", das wächst, je Lage der Balken an seiner Stelle im Rahmen
 const SIZE_ICON = { s: "sizeS", m: "sizeM", l: "sizeL", xl: "sizeXL" };
-const POS_ICON = { center: "posCenter", top: "posTop", bottom: "posBottom", left: "posLeft", right: "posRight" };
-const LABEL_POS = ["center", "top", "bottom", "left", "right"]; // Lage des Raumnamens auf dem Plan (wie auf dem Server); "off" = kein Name
+const POS_ICON = { center: "posCenter", top: "posTop", bottom: "posBottom", manual: "posManual" };
+// Lage des Raumnamens auf dem Plan (wie auf dem Server: plans.ROOM_LABELS); "off" = kein Name. Seit 1.141.0 (Wunsch des Nutzers 2026-12-04) Oben,
+// Mitte und Unten in einer Linie, dazu "Manuell": der Name steht an einem frei gezogenen Punkt; "Links" und "Rechts" gibt es nicht mehr
+const LABEL_POS = ["top", "center", "bottom", "manual"];
 const MAX_SIDE = 2400; // der Browser verkleinert grosse Bilder darauf (Server: höchstens 4096)
 const MAX_BYTES = 3 * 1024 * 1024;
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
@@ -727,11 +729,27 @@ export class PlanEditUi {
       this._showTray(); // noch kein Sensor gewählt: zur Ablage führen statt nichts zu tun
       return;
     }
+    // Manueller Name einer Form (seit 1.141.0): ziehen wie einen Sensor; das Antippen wählt die Form (sie leuchtet auf, die Seitenleiste zeigt
+    // ihren Namen und das Steuerkreuz bewegt ihn)
+    const lab = ev.target.closest("[data-pe-label]");
+    const labRoom = lab && f.rooms.find((r) => r.id === lab.dataset.peLabel && r.label === "manual");
+    if (labRoom) {
+      const fresh = !(this.sel?.kind === "room" && this.sel.id === labRoom.id && this.sel.corner === null);
+      this.sel = { kind: "room", id: labRoom.id, corner: null };
+      this.pick = null;
+      g.kind = "label";
+      g.off = [raw[0] - labRoom.lx, raw[1] - labRoom.ly];
+      if (fresh) this.render();
+      else this._soon();
+      return;
+    }
     if (roomEl) {
       const id = roomEl.dataset.peRoom;
       if (this.sel?.kind === "room" && this.sel.id === id) {
         g.kind = "room";
-        g.orig = clone(f.rooms.find((r) => r.id === id).pts);
+        const room = f.rooms.find((r) => r.id === id);
+        g.orig = clone(room.pts);
+        g.lab = room.label === "manual" ? [room.lx, room.ly] : null; // ein manueller Name geht mit der Form mit
       } else {
         // Gewählt wird erst beim Loslassen ohne Bewegung: ein Wischen (Seite scrollen, Fläche verschieben) wählt nichts
         g.kind = "pick-room";
@@ -802,6 +820,10 @@ export class PlanEditUi {
     else if (g.kind === "mark") {
       const m = f.marks.find((x) => x.e === this.sel?.e);
       if (m) [m.x, m.y] = this._snap([clamp(raw[0] - g.off[0], 0, W), clamp(raw[1] - g.off[1], 0, f.h)]);
+    } else if (g.kind === "label") {
+      // Wie ein Sensor: nur innerhalb der Planfläche (Grenzen wie auf dem Server)
+      const room = f.rooms.find((r) => r.id === this.sel?.id);
+      if (room?.label === "manual") [room.lx, room.ly] = this._snap([clamp(raw[0] - g.off[0], 0, W), clamp(raw[1] - g.off[1], 0, f.h)]);
     } else if (g.kind === "corner") {
       const room = f.rooms.find((r) => r.id === this.sel?.id);
       if (room && this.sel.corner !== null) room.pts[this.sel.corner] = p;
@@ -810,6 +832,7 @@ export class PlanEditUi {
       if (room) {
         const dx = this._clampDelta(g.orig, raw[0] - g.raw[0], raw[1] - g.raw[1], f.h);
         room.pts = g.orig.map(([x, y]) => this._snap([x + dx[0], y + dx[1]]));
+        if (g.lab && room.label === "manual") [room.lx, room.ly] = [clamp(g.lab[0] + room.pts[0][0] - g.orig[0][0], 0, W), clamp(g.lab[1] + room.pts[0][1] - g.orig[0][1], 0, f.h)];
       }
     } else return;
     this._soon();
@@ -927,6 +950,17 @@ export class PlanEditUi {
       if (this.sel.corner !== null) {
         const c = room.pts[this.sel.corner];
         room.pts[this.sel.corner] = [clamp(c[0] + dx * s, 0, W), clamp(c[1] + dy * s, 0, f.h)];
+      } else if (room.label === "manual") {
+        // Manueller Name (seit 1.141.0): ohne gewählte Ecke bewegt das Steuerkreuz den Namen, die Form zieht man mit Maus oder Finger
+        room.lx = clamp(room.lx + dx * s, 0, W);
+        room.ly = clamp(room.ly + dy * s, 0, f.h);
+        const key = JSON.stringify(this.sel);
+        const now = Date.now();
+        if (!(this._nudgeKey === key && now - this._nudgeAt < COALESCE_MS && this.undoStack.length)) this._pushUndo(before);
+        this._nudgeKey = key;
+        this._nudgeAt = now;
+        this._soon();
+        return;
       } else {
         const delta = this._clampDelta(room.pts, dx * s, dy * s, f.h);
         room.pts = room.pts.map(([x, y]) => [x + delta[0], y + delta[1]]);
@@ -1081,6 +1115,11 @@ export class PlanEditUi {
           if (!own.has(m.e)) continue;
           m.x = clamp(Math.round(a.w > 0 ? b.x + ((m.x - a.x) / a.w) * b.w : m.x + b.x - a.x), 0, W);
           m.y = clamp(Math.round(a.h > 0 ? b.y + ((m.y - a.y) / a.h) * b.h : m.y + b.y - a.y), 0, f.h);
+        }
+        // Ein manueller Name wandert ebenso mit (seit 1.141.0)
+        if (again.label === "manual") {
+          again.lx = clamp(Math.round(a.w > 0 ? b.x + ((again.lx - a.x) / a.w) * b.w : again.lx + b.x - a.x), 0, W);
+          again.ly = clamp(Math.round(a.h > 0 ? b.y + ((again.ly - a.y) / a.h) * b.h : again.ly + b.y - a.y), 0, f.h);
         }
         again.pts = shape;
         this._adoptInto(f, again);
@@ -1663,6 +1702,7 @@ export class PlanEditUi {
       edit: true, tool: this.tool, drawing: Boolean(d), grid: this.grid, svgExtra: svg, extra,
       markCls: (e) => `${d ? "dim" : ""} ${this.sel?.kind === "mark" && this.sel.e === e ? "sel" : ""}`,
       roomCls: (id) => (this.sel?.kind === "room" && this.sel.id === id ? "sel" : ""),
+      labelCls: (room) => (this.sel?.kind === "room" && this.sel.id === room.id ? "sel" : ""),
     });
   }
 
@@ -1714,7 +1754,7 @@ export class PlanEditUi {
       if (room) {
         const c = this.sel.corner;
         parts.push(`<div class="ag-card ag-pl-box"><div class="ag-pl-boxhead"><span class="ag-oav on" aria-hidden="true">${ic(room.area ? "area" : "rect", 20)}</span><b title="${esc(room.name)}">${esc(room.name)}</b><span class="ag-pl-kind">${t(room.area ? "plKindArea" : "plKindZone")}</span></div>
-          <div class="ag-pl-note">${ic("cursor", 18)}<span>${c === null ? t("plRoomMoveHint") : t("plCornerHint", { n: c + 1 })}</span></div>
+          <div class="ag-pl-note">${ic("cursor", 18)}<span>${c !== null ? t("plCornerHint", { n: c + 1 }) : room.label === "manual" ? t("plLabelMoveHint") : t("plRoomMoveHint")}</span></div>
           <div class="ag-pl-btns"><button class="ag-btn" data-pe="room-edit" data-id="${esc(room.id)}">${ic("pencil", 18)}${t(room.area ? "plAreaEdit" : "plZoneEdit")}</button>
           <button class="ag-btn" data-pe="room-redraw" data-id="${esc(room.id)}">${ic("poly", 18)}${t("plRedraw")}</button>
           ${c !== null && room.pts.length > 3 ? `<button class="ag-btn" data-pe="corner-del">${ic("minus", 18)}${t("plCornerDel")}</button>` : ""}
@@ -2231,12 +2271,16 @@ export class PlanEditUi {
         if (room) {
           this._edit(() => {
             if (room.label === "off") {
-              const last = this._lastPos.get(room.id) || "center";
-              if (last === "center") delete room.label;
-              else room.label = last;
+              const last = this._lastPos.get(room.id) || { label: "center" };
+              if (last.label === "center") delete room.label;
+              else room.label = last.label;
+              if (last.label === "manual") [room.lx, room.ly] = last.at;
             } else {
-              this._lastPos.set(room.id, room.label || "center");
+              // Ein manueller Name merkt seinen Punkt: wieder eingeschaltet steht er, wo er stand
+              this._lastPos.set(room.id, { label: room.label || "center", at: room.label === "manual" ? [room.lx, room.ly] : null });
               room.label = "off";
+              delete room.lx;
+              delete room.ly;
             }
           });
           this.render();
@@ -2257,7 +2301,17 @@ export class PlanEditUi {
       case "rm-label-pos": {
         const room = this._selRoom();
         if (room && LABEL_POS.includes(el.dataset.v) && (room.label || "center") !== el.dataset.v) {
+          const f = this.floor();
           this._edit(() => {
+            if (el.dataset.v === "manual") {
+              // "Manuell" beginnt dort, wo der Name gerade steht (kein Sprung); danach zieht man ihn oder nimmt das Steuerkreuz
+              const [x, y] = labelSpot(room.pts, room.label || "center", room);
+              room.lx = clamp(Math.round(x), 0, W);
+              room.ly = clamp(Math.round(y), 0, f?.h ?? DEFAULT_H);
+            } else {
+              delete room.lx;
+              delete room.ly;
+            }
             if (el.dataset.v === "center") delete room.label;
             else room.label = el.dataset.v;
           });

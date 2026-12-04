@@ -41,7 +41,7 @@ from .const import (
 from .controller import AlarmController
 from .events import iso_time, plain
 from .last_change import _item
-from .plans import PLAN_SENSOR_RE_C, valid_snapshot
+from .plans import PLAN_SENSOR_RE_C, snapshot_labels, valid_snapshot
 
 _LOGGER = logging.getLogger(__name__)
 # Was die Wiedergabe auf dem Plan braucht (1.121.0): nur auf Abruf beim Panel, nie in der Antwort `log`
@@ -155,7 +155,8 @@ class AlarmRecorder:
         record = next((r for r in self.recordings if r.get("id") == record_id), None)
         if record is None:
             return None
-        return {"plan": record.get("plan"), "pre": record.get("pre")}
+        # Ein Abbild bis 1.141.x kann die Lagen "left"/"right" des Raumnamens tragen: die Wiedergabe bekommt sie als "manual" wie jeder Plan
+        return {"plan": snapshot_labels(record.get("plan")), "pre": record.get("pre")}
 
     @callback
     def async_import(self, records: list[dict[str, Any]]) -> int:

@@ -28,6 +28,7 @@ Code-Review: Korrekturen im Zustandsautomaten, an den Push-Knöpfen und an der E
 - Die Statusentität rechnet ihre Werte je Aktualisierung einmal statt dreimal.
 - Die Zonensensoren schreiben ihre ganze Sensorliste nicht mehr bei jeder Änderung in die Aufzeichnung; die offenen Sensoren werden weiter aufgezeichnet.
 - Grenzen und Schritte aus den Feldbeschreibungen fremder Dienste verwendet der Aktionseditor nur noch als Zahl.
+- Plan-Editor: die Lage des Namens eines Bereichs oder einer Zone bietet jetzt Oben, Mitte, Unten und neu "Manuell" (den Namen frei ziehen oder mit dem Steuerkreuz bewegen); "Links" und "Rechts" fallen weg, links oder rechts stehende Namen werden einmal zu "Manuell" an derselben Stelle (auch in Backups und bei der Wiedergabe älterer Alarme).
 
 ### Behoben
 

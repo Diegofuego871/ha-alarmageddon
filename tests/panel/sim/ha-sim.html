@@ -1490,6 +1490,8 @@
       PL.floors[0].rooms[0].sensors.push("sensor.keller_luftfeuchtigkeit");
       PL.floors[1].marks.push({ e: "sensor.kuehlschrank_temperatur", x: 520, y: 120 });
     }
+    // ?planlabel=manual (1.141.0): der Name der Küche steht an einem frei gewählten Punkt (oben rechts in der Küche)
+    if (params.get("planlabel") === "manual") Object.assign(PL.floors[1].rooms[1], { label: "manual", lx: 500, ly: 80 });
     window.__aliasesFromPlan();
     PL.images.plan_aaaaaaaa0001 = { w: 1600, h: 1100, size: svg.length, ext: "svg" };
     PL.blobs.plan_aaaaaaaa0001 = new Blob([svg], { type: "image/svg+xml" });
@@ -1573,6 +1575,9 @@
         if (!/^rm_[0-9a-f]{12}$/.test(r.id) || r.pts.length < 3 || r.pts.length > PLAN_LIMITS.points) throw err("invalid_room");
         if (r.pts.some(([x, y]) => !(x >= 0 && x <= 1000 && y >= 0 && y <= h))) throw err("invalid_room");
         if (r.size !== undefined && !["s", "m", "l", "xl"].includes(r.size)) throw err("invalid_room");
+        // Lage des Namens wie der Server (plans._room): "left"/"right" nimmt der Editor seit 1.141.0 nicht mehr an, "manual" braucht einen Punkt auf dem Plan
+        if (r.label !== undefined && !["off", "center", "top", "bottom", "manual"].includes(r.label)) throw err("invalid_room");
+        if (r.label === "manual" && !(Number.isInteger(r.lx) && Number.isInteger(r.ly) && r.lx >= 0 && r.lx <= 1000 && r.ly >= 0 && r.ly <= h)) throw err("invalid_room");
         if (r.area !== undefined) { if (typeof r.area !== "string" || !/^[a-z0-9_]{1,100}$/.test(r.area)) throw err("invalid_room"); } else {
           if (rn.has(r.name.toLowerCase())) throw err("name_taken");
           rn.add(r.name.toLowerCase());
@@ -1587,6 +1592,7 @@
       }
     }
     T.floors = floors.map((f) => ({ ...JSON.parse(JSON.stringify(f)), h: f.image ? Math.round((1000 * (PL.images[f.image] || pending[f.image]).h) / (PL.images[f.image] || pending[f.image]).w) : f.h }));
+    for (const f of T.floors) for (const r of f.rooms) if (r.label !== "manual") { delete r.lx; delete r.ly; } // wie der Server: nur "manual" hat einen Punkt
     for (const f of T.floors) if (f.image && pending[f.image]) { PL.images[f.image] = { w: pending[f.image].w, h: pending[f.image].h, size: pending[f.image].size }; PL.blobs[f.image] = pending[f.image].blob; delete pending[f.image]; }
     syncAreas(T);
     T.rev += 1;

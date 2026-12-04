@@ -80,7 +80,11 @@ ROOM_ID = re.compile(PLAN_ROOM_ID_RE)
 SENSOR = re.compile(PLAN_SENSOR_RE)
 PLAN_SENSOR_RE_C = re.compile(PLAN_BINARY_RE)  # für den Vorlauf einer Alarm-Aufzeichnung: dort nur Ja/Nein-Sensoren
 AREA = re.compile(PLAN_AREA_RE)
-ROOM_LABELS = ("off", "center", "top", "bottom", "left", "right")  # Raumname: aus oder Lage im Raum
+# Raumname: aus oder Lage im Raum. "manual" (seit 1.141.0, Wunsch des Nutzers 2026-12-04) steht an einem frei gewählten Punkt (`lx`, `ly` in
+# Planeinheiten, der Name steht mittig darauf); "left" und "right" gibt es nicht mehr ("der Nutzen ist klein"): sie kommen nur noch aus Ablagen,
+# Backups und Aufzeichnungen bis 1.141.x und werden beim Einlesen zu "manual" an der Stelle, an der der Name stand (`_legacy_label`)
+ROOM_LABELS = ("off", "center", "top", "bottom", "manual")
+LEGACY_ROOM_LABELS = ("left", "right")
 # Symbol eines Stockwerks in der Leiste der Stockwerke (seit 1.119.0, Wunsch des Nutzers 2026-12-03): nur diese Schlüssel, nie ein freier Wert
 # (er käme als Symbol ins Panel); dieselbe Liste wie `FLOOR_ICONS` in panel/plan.js
 FLOOR_ICONS = ("home", "stairs", "arrowUp", "arrowDown", "garage", "archive", "door", "window", "moon", "bulb", "water", "person", "peopleGroup", "key")
@@ -227,7 +231,114 @@ def _area(points: list[tuple[int, int]]) -> int:
     return abs(sum(points[i][0] * points[(i + 1) % len(points)][1] - points[(i + 1) % len(points)][0] * points[i][1] for i in range(len(points))))
 
 
-def _room(raw: Any, path: str, width: int, height: int, seen_rooms: set[str], names: set[str]) -> dict[str, Any]:
+# ----- Lage "left"/"right" des Raumnamens bis 1.141.x -> "manual" (seit 1.141.0) -----
+#
+# Nachbau von `labelPoint` und `labelSpot` aus panel/plan.js (gleiche Schritte, gleiche Reihenfolge, gleiche Gleitkommarechnung; Test gegen Werte
+# des Panels in tests/test_plans.py -k manual_label). Bis 1.141.x stand der Name bei "left" ab dem Punkt nach rechts (Text beginnt dort), bei
+# "right" endete er dort. Ein manueller Name steht mittig auf seinem Punkt: der Punkt rückt darum um die halbe Breite des Namens nach innen. Die
+# Breite kennt nur der Browser (Schrift, Grösse der Anzeige); geschätzt wird sie für den Plan, wie ihn die Übersicht am Computer zeigt (rund 800
+# Bildpunkte für 1000 Planeinheiten). Dort steht der Name danach auf wenige Bildpunkte gleich; auf einer anderen Breite (Handy, grosser Monitor)
+# wächst der Name anders als der Plan, dann steht er um einen Teil seiner halben Breite anders als vorher (er bleibt in seiner Zeile im Raum).
+_LABEL_FONT = {"s": 10, "m": 12, "l": 15, "xl": 19}  # Schriftgrösse des Raumnamens in Bildpunkten (styles.js, .ag-pl-rlab)
+_LABEL_CHAR = 0.58  # mittlere Breite eines Zeichens im Verhältnis zur Schriftgrösse (gemessen im Panel)
+_LABEL_PX = 0.8  # Bildpunkte je Planeinheit in der Übersicht am Computer
+_LABEL_MAX = 300  # der Name ist höchstens 30 % des Plans breit (styles.js: max-width), danach "…"
+_LABEL_PAD = 10  # Abstand zum Rand der Zeile (labelSpot)
+_LABEL_STEP = 8
+
+
+def _js_round(value: float) -> int:
+    """Math.round aus JavaScript (halbe Werte immer aufwärts), damit Server und Panel dieselbe ganze Zahl bekommen."""
+    return math.floor(value + 0.5)
+
+
+def _in_poly(x: float, y: float, pts: list[tuple[int, int]] | list[list[int]]) -> bool:
+    inside = False
+    j = len(pts) - 1
+    for i in range(len(pts)):
+        xi, yi = pts[i]
+        xj, yj = pts[j]
+        if (yi > y) != (yj > y) and x < ((xj - xi) * (y - yi)) / (yj - yi) + xi:
+            inside = not inside
+        j = i
+    return inside
+
+
+def _edge_dist(x: float, y: float, a: Any, b: Any) -> float:
+    dx, dy = b[0] - a[0], b[1] - a[1]
+    length = dx * dx + dy * dy
+    t = max(0.0, min(1.0, ((x - a[0]) * dx + (y - a[1]) * dy) / length)) if length else 0.0
+    return math.hypot(x - (a[0] + t * dx), y - (a[1] + t * dy))
+
+
+def label_point(pts: list[tuple[int, int]] | list[list[int]]) -> tuple[float, float]:
+    """Punkt im Innern mit dem grössten Abstand zum Rand (wie `labelPoint` im Panel: Gitter 16 × 16, der erste beste Punkt gewinnt)."""
+    xs = [p[0] for p in pts]
+    ys = [p[1] for p in pts]
+    x0, x1, y0, y1 = min(xs), max(xs), min(ys), max(ys)
+    best = ((x0 + x1) / 2, (y0 + y1) / 2)
+    dist = -1.0
+    n = 16
+    for i in range(n):
+        for j in range(n):
+            px, py = x0 + ((x1 - x0) * (i + 0.5)) / n, y0 + ((y1 - y0) * (j + 0.5)) / n
+            if not _in_poly(px, py, pts):
+                continue
+            d = min(_edge_dist(px, py, q, pts[(k + 1) % len(pts)]) for k, q in enumerate(pts))
+            if d > dist:
+                dist = d
+                best = (px, py)
+    return best
+
+
+def _legacy_label(pts: list[tuple[int, int]], pos: str, name: str, size: str, width: int) -> tuple[int, int]:
+    """Punkt eines manuellen Namens, der aussieht wie die frühere Lage "left" oder "right" (siehe oben)."""
+    cx, cy = label_point(pts)
+    xs = [p[0] for p in pts]
+    hits = [x for x in range(min(xs), max(xs) + 1, _LABEL_STEP) if _in_poly(x, cy, pts)]
+    if not hits:  # wie im Panel: findet sich keine Zeile, stand der Name in der Mitte
+        return _js_round(cx), _js_round(cy)
+    half = min(_LABEL_MAX, len(name) * _LABEL_CHAR * _LABEL_FONT.get(size, 12) / _LABEL_PX) / 2
+    x = hits[0] + _LABEL_PAD + half if pos == "left" else hits[-1] - _LABEL_PAD - half
+    return min(width, max(0, _js_round(x))), _js_round(cy)
+
+
+def has_legacy_labels(raw_floors: Any) -> bool:
+    """Tragen gespeicherte Stockwerke noch eine Lage "left" oder "right"? (dann werden sie beim Laden umgerechnet und geschrieben)"""
+    if not isinstance(raw_floors, list):
+        return False
+    return any(
+        isinstance(room, dict) and room.get("label") in LEGACY_ROOM_LABELS
+        for floor in raw_floors if isinstance(floor, dict) and isinstance(floor.get("rooms"), list)
+        for room in floor["rooms"]
+    )
+
+
+def snapshot_labels(plan: Any) -> Any:
+    """
+    Abbild des Plans in einer gespeicherten Aufzeichnung (bis 1.141.x) für die Wiedergabe: "left" und "right" werden "manual" wie beim Laden eines
+    Plans. Das Abbild in der Ablage bleibt, wie es ist (ein Backup rechnet beim Einlesen ohnehin um); jeder Fehler lässt das Abbild unverändert.
+    """
+    try:
+        if not isinstance(plan, dict) or not has_legacy_labels(plan.get("floors")):
+            return plan
+        floors = []
+        for floor in plan["floors"]:
+            rooms = []
+            for room in floor.get("rooms", []) if isinstance(floor, dict) else []:
+                if isinstance(room, dict) and room.get("label") in LEGACY_ROOM_LABELS:
+                    size = room.get("size", floor.get("size", "m"))
+                    lx, ly = _legacy_label([tuple(p) for p in room["pts"]], room["label"], room["name"], size if size in ROOM_SIZES else "m", PLAN_WIDTH)
+                    room = {**room, "label": "manual", "lx": lx, "ly": min(int(floor.get("h") or ly), max(0, ly))}
+                rooms.append(room)
+            floors.append({**floor, "rooms": rooms} if isinstance(floor, dict) else floor)
+        return {**plan, "floors": floors}
+    except Exception:  # noqa: BLE001 - die Wiedergabe zeigt nur an: ein Fehler lässt das Abbild, wie es war
+        _LOGGER.debug("A recorded plan could not be converted to manual room names")
+        return plan
+
+
+def _room(raw: Any, path: str, width: int, height: int, seen_rooms: set[str], names: set[str], legacy: bool = False, floor_size: str = "m") -> dict[str, Any]:
     if not isinstance(raw, dict):
         raise PlanError("invalid_plan", path)
     room_id = raw.get("id")
@@ -271,13 +382,26 @@ def _room(raw: Any, path: str, width: int, height: int, seen_rooms: set[str], na
         sensors.append(sensor)
     # Lage des Raumnamens auf dem Plan (1.114.0): nur diese Werte; "center" ist der Standard und wird nie gespeichert (ältere Pläne bleiben unverändert)
     label = raw.get("label", "center")
+    spot: tuple[int, int] | None = None
+    if legacy and label in LEGACY_ROOM_LABELS:
+        size = raw.get("size", floor_size)
+        spot = _legacy_label(points, label, name, size if size in ROOM_SIZES else "m", width)
+        label = "manual"
     if label not in ROOM_LABELS:
         raise PlanError("invalid_room", f"{path}.label")
+    if label == "manual" and spot is None:
+        # Punkt des Namens: ganze Zahlen auf dem Plan wie jede Koordinate, nie ausserhalb (nie ein freier Wert vom Browser)
+        lx, ly = raw.get("lx"), raw.get("ly")
+        if not _int(lx) or not _int(ly) or not 0 <= lx <= width or not 0 <= ly <= height:
+            raise PlanError("invalid_room", f"{path}.lx")
+        spot = (lx, ly)
     room = {"id": room_id, "name": name, "pts": [[x, y] for x, y in points], "sensors": sensors}
     if area is not None:
         room["area"] = area
     if label != "center":
         room["label"] = label
+    if spot is not None:  # nur bei "manual"; bei jeder anderen Lage fällt ein Punkt weg
+        room["lx"], room["ly"] = min(width, max(0, spot[0])), min(height, max(0, spot[1]))
     # Schriftgrösse des Raumnamens: nur diese Werte (nie ein freier Wert vom Browser: er käme als CSS ins Panel). Seit 1.117.0 gilt ohne Angabe
     # die Schriftgrösse des Stockwerks; ein eigener Wert des Raums überschreibt sie und wird gespeichert, auch "m"
     size = raw.get("size")
@@ -327,10 +451,13 @@ def _floor_view(raw: Any, path: str) -> dict[str, int] | None:
     return None if view == FLOOR_VIEW_DEFAULT else view
 
 
-def validate_floors(raw: Any, images: dict[str, dict[str, Any]]) -> list[dict[str, Any]]:
+def validate_floors(raw: Any, images: dict[str, dict[str, Any]], legacy: bool = False) -> list[dict[str, Any]]:
     """
     Stockwerke prüfen und in die gespeicherte Form bringen (Reihenfolge der Schlüssel fest, Höhe aus dem Bild). `images`: die bekannten Bilder mit
     ihren Massen. Wirft PlanError mit Schlüssel und Stelle; es gibt keinen Teil-Erfolg.
+
+    `legacy`: Daten, die eine frühere Version geschrieben hat (Ablage, Backup, Aufzeichnung). Nur dann werden die Lagen "left" und "right" des
+    Raumnamens angenommen und zu "manual" umgerechnet; der Editor (`save_plans`) kann sie nicht mehr senden.
     """
     if not isinstance(raw, list):
         raise PlanError("invalid_plan", "floors")
@@ -398,7 +525,7 @@ def validate_floors(raw: Any, images: dict[str, dict[str, Any]]) -> list[dict[st
         if not isinstance(rooms_raw, list) or len(rooms_raw) > MAX_PLAN_ROOMS:
             raise PlanError("limit_reached", f"{path}.rooms")
         room_names: set[str] = set()
-        rooms = [_room(room, f"{path}.rooms[{ri}]", PLAN_WIDTH, height, seen_rooms, room_names) for ri, room in enumerate(rooms_raw)]
+        rooms = [_room(room, f"{path}.rooms[{ri}]", PLAN_WIDTH, height, seen_rooms, room_names, legacy, floor_size) for ri, room in enumerate(rooms_raw)]
         floor = {"id": floor_id, "name": name, "short": short, "image": image, "h": height, "marks": marks, "rooms": rooms}
         if tf:
             floor["tf"] = tf
@@ -446,7 +573,13 @@ def content_onto_image(floors: list[dict[str, Any]], images: dict[str, dict[str,
         moved = {
             **floor,
             "marks": [{**mark, **dict(zip(("x", "y"), _to_image(tf, height, mark["x"], mark["y"])))} for mark in floor["marks"]],
-            "rooms": [{**room, "pts": [list(_to_image(tf, height, x, y)) for x, y in room["pts"]]} for room in floor["rooms"]],
+            "rooms": [
+                {
+                    **room, "pts": [list(_to_image(tf, height, x, y)) for x, y in room["pts"]],
+                    **(dict(zip(("lx", "ly"), _to_image(tf, height, room["lx"], room["ly"]))) if "lx" in room else {}),
+                }
+                for room in floor["rooms"]
+            ],
         }
         try:
             out.append(validate_floors([moved], images)[0])
@@ -518,7 +651,7 @@ def valid_snapshot(raw: Any) -> dict[str, Any] | None:
         if isinstance(f, dict) and isinstance(f.get("image"), str) and _int(f.get("h")) and PLAN_MIN_HEIGHT <= f["h"] <= PLAN_MAX_HEIGHT
     }
     try:
-        return {"floors": validate_floors(floors, images)}
+        return {"floors": validate_floors(floors, images, legacy=True)}
     except PlanError:
         return None
 
@@ -563,7 +696,7 @@ def valid_backup_plans(raw: Any) -> dict[str, Any] | None:
         raise PlanError("invalid_plan", "plans")
     decoded = _decode_images(raw.get("images", []))
     sizes = {key: {"w": width, "h": height} for key, (_raw, _ext, width, height) in decoded.items()}
-    floors = validate_floors(raw.get("floors", []), sizes)
+    floors = validate_floors(raw.get("floors", []), sizes, legacy=True)
     if raw.get("layout") != PLAN_LAYOUT:  # Backup bis 1.117.0: Koordinaten einmal umrechnen (siehe PLAN_LAYOUT)
         floors = content_onto_image(floors, sizes)
     return {"layout": PLAN_LAYOUT, "floors": floors, "images": [{"id": item["id"], "data": item["data"]} for item in raw.get("images", [])]}
@@ -680,7 +813,7 @@ class Plans:
                 for f in raw_floors
             ]
         try:
-            return validate_floors(raw_floors, self.images)
+            return validate_floors(raw_floors, self.images, legacy=True)
         except PlanError as err:
             # Eine beschädigte Ablage lässt den Plan leer: der Alarm läuft immer weiter
             _LOGGER.warning("The stored floor plan%s is invalid (%s at %s) and is ignored", where, err.code, err.path or "-")
@@ -708,7 +841,13 @@ class Plans:
                     dirty = True  # die Anlage gibt es nicht mehr (entfernt, während der Plan nicht geladen war): ihr Plan geht mit
                     continue
                 rev = raw["rev"] if _int(raw.get("rev")) and raw["rev"] >= 0 else 0
-                self.systems[entry_id] = {"rev": rev, "floors": self._clean_floors(raw.get("floors", []), "")}
+                floors = self._clean_floors(raw.get("floors", []), "")
+                if floors and has_legacy_labels(raw.get("floors")):
+                    # Lage "left"/"right" bis 1.141.x: einmal zu "manual" umgerechnet und sofort geschrieben. Die Revision zählt weiter: ein
+                    # offener Entwurf eines alten Panels läuft in den Konflikt, statt die alte Lage zurückzuschreiben
+                    rev += 1
+                    dirty = True
+                self.systems[entry_id] = {"rev": rev, "floors": floors}
         elif data.get("floors") and entries:
             # Ablage bis 1.136.0: ein Plan für alle Anlagen. Jede Anlage bekommt eine Kopie mit Stockwerken, Bildern, Bereichen und Zonen, aber nur mit
             # ihren eigenen Sensoren (Entscheid des Nutzers 2026-12-04). Die Revision zählt weiter: ein offener Entwurf läuft in den Konflikt
@@ -994,7 +1133,7 @@ class Plans:
         """
         decoded = _decode_images(plan.get("images", []))
         sizes = {key: {"w": width, "h": height} for key, (_raw, _ext, width, height) in decoded.items()}
-        floors = validate_floors(plan.get("floors", []), sizes)
+        floors = validate_floors(plan.get("floors", []), sizes, legacy=True)
         if plan.get("layout") != PLAN_LAYOUT:
             floors = content_onto_image(floors, sizes)
         if keep is not None:

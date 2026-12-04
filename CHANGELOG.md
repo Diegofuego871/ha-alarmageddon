@@ -28,6 +28,7 @@ Code review: fixes in the state machine, the push buttons and the delivery check
 - The status entity computes its values once per update instead of three times.
 - The zone sensors no longer store their full sensor list in the recorder with every change; the open sensors are still recorded.
 - Limits and steps from the field descriptions of other services are only used as numbers in the action editor.
+- Floor plan editor: the position of an area's or zone's name now offers Top, Centre, Bottom and the new "Manual" (drag the name anywhere or move it with the arrow pad); "Left" and "Right" are gone, and names placed left or right are converted once to "Manual" at the same spot (also in backups and when replaying older alarms).
 
 ### Fixed
 

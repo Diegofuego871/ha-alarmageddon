@@ -212,7 +212,7 @@ def test_a_valid_plan_is_kept_as_it_is_and_the_height_follows_the_image() -> Non
     assert pl.validate_floors(got, images) == got, "die gespeicherte Form ist stabil"
 
 
-@pytest.mark.parametrize("label", ["off", "top", "bottom", "left", "right"])
+@pytest.mark.parametrize("label", ["off", "top", "bottom"])
 def test_the_room_name_position_is_kept_and_the_default_is_never_stored(label: str) -> None:
     """Lage des Raumnamens (1.114.0): jeder erlaubte Wert bleibt stehen; "center" ist der Standard und fehlt in der gespeicherten Form."""
     got = pl.validate_floors([floor(rooms=[{**room(), "label": label}])], {})
@@ -295,9 +295,9 @@ def test_an_image_position_without_an_image_is_refused() -> None:
     assert err.value.code == "invalid_plan"
 
 
-@pytest.mark.parametrize("label", ["", "middle", "TOP", 1, None, True, ["top"], "<b>x</b>", "center "])
+@pytest.mark.parametrize("label", ["", "middle", "TOP", 1, None, True, ["top"], "<b>x</b>", "center ", "left", "right", "Manual"])
 def test_an_unknown_room_name_position_is_refused(label) -> None:
-    """Nur die sechs Werte: nie ein freier Text vom Browser im Plan."""
+    """Nur die fünf Werte: nie ein freier Text vom Browser im Plan. "left" und "right" gibt es seit 1.141.0 nur noch beim Einlesen alter Daten."""
     with pytest.raises(pl.PlanError) as err:
         pl.validate_floors([floor(rooms=[{**room(), "label": label}])], {})
     assert err.value.code == "invalid_room" and "label" in err.value.path
@@ -1412,3 +1412,145 @@ def test_only_sensors_keeps_shapes_and_drops_foreign_sensors_without_touching_th
     got = pl.only_sensors(shared, {GARAGE})
     assert [m["e"] for m in got[0]["marks"]] == [GARAGE] and [r["sensors"] for r in got[0]["rooms"]] == [[GARAGE], [GARAGE]]
     assert shared == before and pl.validate_floors(got, {}) == got
+
+
+# ----- Manueller Raumname (1.141.0, Wunsch des Nutzers 2026-12-04): "left"/"right" fallen weg, "manual" steht an einem frei gezogenen Punkt -----
+
+FLUR = [[40, 40], [300, 40], [300, 360], [40, 360]]  # "Flur" im Nachbau (?plan=sample, Erdgeschoss); dieselben Zahlen in planlabel-e2e.mjs
+# Werte des Panels (panel/plan.js labelSpot, mit node gerechnet): Vieleck -> [Punkt bei "left" (Text beginnt), Punkt bei "right" (Text endet)]
+PANEL_SPOTS = [
+    (FLUR, (50, 170.0), (286, 170.0), (161.875, 170.0)),
+    ([[560, 40], [960, 40], [960, 460], [740, 460], [740, 300], [560, 300]], (570, 184.375), (942, 184.375), (822.5, 184.375)),
+    ([[10, 10], [990, 10], [500, 700]], (196, 247.1875), (808, 247.1875), (469.375, 247.1875)),
+    ([[0, 0], [333, 17], [401, 299], [123, 444], [7, 201]], (18, 180.375), (358, 180.375), (187.96875, 180.375)),
+]
+
+
+@pytest.mark.parametrize(("pts", "left", "right", "centre"), PANEL_SPOTS, ids=["rechteck", "l_form", "dreieck", "vieleck"])
+def test_manual_label_conversion_starts_from_the_same_point_as_the_panel(pts, left, right, centre) -> None:
+    """Der Server rechnet labelPoint und labelSpot wie das Panel: ohne Breite des Namens (leerer Name) kommt genau der Punkt des Panels heraus."""
+    assert pl.label_point(pts) == centre
+    assert pl._legacy_label([tuple(p) for p in pts], "left", "", "m", 1000) == (left[0], pl._js_round(left[1]))
+    assert pl._legacy_label([tuple(p) for p in pts], "right", "", "m", 1000) == (right[0], pl._js_round(right[1]))
+
+
+def test_manual_label_keeps_its_point_and_the_stored_form_is_stable() -> None:
+    got = pl.validate_floors([floor(rooms=[{**room(), "label": "manual", "lx": 123, "ly": 456}])], {})
+    assert got[0]["rooms"][0]["label"] == "manual" and (got[0]["rooms"][0]["lx"], got[0]["rooms"][0]["ly"]) == (123, 456)
+    assert pl.validate_floors(got, {}) == got, "die gespeicherte Form ist stabil"
+    # Eine andere Lage nimmt keinen Punkt mit (nie ein Wert, der nichts bedeutet)
+    top = pl.validate_floors([floor(rooms=[{**room(), "label": "top", "lx": 1, "ly": 2}])], {})[0]["rooms"][0]
+    assert "lx" not in top and "ly" not in top
+
+
+@pytest.mark.parametrize(
+    "point",
+    [{}, {"lx": 10}, {"ly": 10}, {"lx": -1, "ly": 10}, {"lx": 1001, "ly": 10}, {"lx": 10, "ly": 701}, {"lx": 10.5, "ly": 10}, {"lx": "10", "ly": 10},
+     {"lx": True, "ly": 10}, {"lx": None, "ly": 10}, {"lx": [10], "ly": 10}],
+    ids=str,
+)
+def test_manual_label_without_a_valid_point_is_refused(point) -> None:
+    """Der Punkt des Namens ist eine Koordinate wie jede: ganze Zahl, auf dem Plan (Breite 1000, Höhe des Stockwerks), nie ein freier Wert."""
+    with pytest.raises(pl.PlanError) as err:
+        pl.validate_floors([floor(h=700, rooms=[{**room(), "label": "manual", **point}])], {})
+    assert err.value.code == "invalid_room"
+
+
+@pytest.mark.parametrize("pos", ["left", "right"])
+def test_manual_label_old_left_and_right_are_converted_only_when_reading_old_data(pos) -> None:
+    old = [floor(rooms=[{**room("rm_000000000001", "Flur", pts=FLUR), "label": pos}])]
+    with pytest.raises(pl.PlanError):
+        pl.validate_floors(copy.deepcopy(old), {})  # der Editor kann die alten Lagen nicht mehr senden
+    got = pl.validate_floors(copy.deepcopy(old), {}, legacy=True)[0]["rooms"][0]
+    assert got["label"] == "manual" and pl.validate_floors(pl.validate_floors(old, {}, legacy=True), {}) == pl.validate_floors(old, {}, legacy=True)
+    # Sieht aus wie vorher: der Name stand ab dem Rand der Zeile (links: Text beginnt bei x=50, rechts: Text endet bei x=286) und steht nun mittig
+    # auf seinem Punkt, also um die halbe Breite des Namens nach innen (Schätzung: 4 Zeichen à 0,58 × 12 px bei 0,8 px je Planeinheit), gleiche Höhe
+    half = 4 * 0.58 * 12 / 0.8 / 2
+    assert got["ly"] == 170
+    assert got["lx"] == (round(50 + half) if pos == "left" else round(286 - half))
+
+
+def test_manual_label_conversion_follows_the_font_size_and_never_leaves_the_plan() -> None:
+    long_name = "Wohnzimmer mit Essbereich"
+    narrow = [[0, 100], [60, 100], [60, 200], [0, 200]]
+    rooms = [
+        {**room("rm_000000000001", long_name, pts=narrow), "label": "left", "size": "xl"},
+        {**room("rm_000000000002", "Bad", pts=FLUR), "label": "right"},
+    ]
+    got = pl.validate_floors([floor(size="s", rooms=rooms)], {}, legacy=True)[0]["rooms"]
+    # Grösse XL: die halbe Breite ist auf 150 Planeinheiten begrenzt (der Name ist höchstens 30 % des Plans breit), der Punkt bleibt auf dem Plan
+    assert got[0]["lx"] == min(1000, round(0 + 10 + 150)) and 0 <= got[0]["lx"] <= 1000
+    # Ohne eigene Grösse gilt die des Stockwerks ("s", 10 px)
+    assert got[1]["lx"] == round(286 - 3 * 0.58 * 10 / 0.8 / 2)
+
+
+def test_manual_label_moves_with_the_content_when_an_old_plan_is_put_onto_the_image() -> None:
+    """Ein Plan bis 1.117.0 mit "left": erst wird der Name manuell (Fläche), dann geht sein Punkt mit Räumen und Sensoren aufs Bild."""
+    images = {"plan_000000000001": {"w": 1000, "h": 700}}
+    tf = {"x": 100, "y": -50, "s": 1500, "r": 300}
+    old = [floor(image="plan_000000000001", tf=tf, rooms=[{**room(pts=[[200, 200], [700, 200], [700, 500], [200, 500]]), "label": "left"}])]
+    flat = pl.validate_floors(old, images, legacy=True)
+    moved = pl.content_onto_image(flat, images)[0]["rooms"][0]
+    assert (moved["lx"], moved["ly"]) == pl._to_image(pl._image_tf(tf, True, "tf"), 700, flat[0]["rooms"][0]["lx"], flat[0]["rooms"][0]["ly"])
+
+
+async def test_manual_label_saving_and_refusing_old_positions(hass: HomeAssistant, hass_ws_client) -> None:
+    await setup_alarm(hass)
+    ws = await hass_ws_client(hass)
+    registry = hass.data[DATA_PLANS]
+    manual = [floor(rooms=[{**room(), "label": "manual", "lx": 300, "ly": 222}])]
+    assert (await _save(ws, manual, _rev(registry)))["success"]
+    assert _floors(registry)[0]["rooms"][0] | {} == {**room(), "label": "manual", "lx": 300, "ly": 222}
+    for pos in ("left", "right"):
+        reply = await _save(ws, [floor(rooms=[{**room(), "label": pos}])], _rev(registry))
+        assert not reply["success"] and reply["error"]["code"] == "invalid_room"
+    assert _floors(registry)[0]["rooms"][0]["label"] == "manual"
+
+
+async def test_manual_label_loading_an_old_store_converts_once_writes_and_counts_the_revision(hass: HomeAssistant, hass_ws_client, hass_storage) -> None:
+    await setup_alarm(hass)
+    registry = hass.data[DATA_PLANS]
+    stored = [floor(rooms=[{**room("rm_000000000001", "Flur", pts=FLUR), "label": "left"}, {**room("rm_000000000002", "Bad"), "label": "top"}])]
+    hass_storage[PLANS_STORE_KEY] = {"version": 1, "key": PLANS_STORE_KEY, "data": {"layout": pl.PLAN_LAYOUT, "systems": {_eid(): {"rev": 4, "floors": stored}}, "images": {}}}
+    await registry.async_load()
+    await hass.async_block_till_done()
+    rooms = _floors(registry)[0]["rooms"]
+    assert rooms[0]["label"] == "manual" and (rooms[0]["lx"], rooms[0]["ly"]) == pl._legacy_label([tuple(p) for p in FLUR], "left", "Flur", "m", 1000)
+    assert rooms[1]["label"] == "top" and "lx" not in rooms[1]
+    assert _rev(registry) == 5, "die Revision zählt weiter: ein alter Entwurf läuft in den Konflikt"
+    written = hass_storage[PLANS_STORE_KEY]["data"]["systems"][_eid()]
+    assert written["floors"] == _floors(registry) and written["rev"] == 5, "sofort geschrieben"
+    await registry.async_load()
+    assert _rev(registry) == 5, "nie ein zweites Mal"
+
+
+async def test_manual_label_a_store_without_old_positions_is_not_written(hass: HomeAssistant, hass_storage) -> None:
+    await setup_alarm(hass)
+    registry = hass.data[DATA_PLANS]
+    stored = pl.validate_floors([floor(rooms=[{**room(), "label": "manual", "lx": 5, "ly": 6}])], {})
+    hass_storage[PLANS_STORE_KEY] = {"version": 1, "key": PLANS_STORE_KEY, "data": {"layout": pl.PLAN_LAYOUT, "systems": {_eid(): {"rev": 4, "floors": stored}}, "images": {}}}
+    await registry.async_load()
+    assert _rev(registry) == 4 and _floors(registry) == stored
+
+
+async def test_manual_label_an_old_backup_is_converted(hass: HomeAssistant, hass_client, hass_ws_client) -> None:
+    await setup_alarm(hass)
+    client, ws, image = await _with_plan(hass, hass_client, hass_ws_client)
+    registry = hass.data[DATA_PLANS]
+    data = json.loads(json.dumps(await backup.async_export(hass, "1.141.0")))
+    data["systems"][0]["plan"]["floors"][0]["rooms"][0]["label"] = "right"  # Backup bis 1.141.x
+    await backup.async_restore(hass, backup.validate(json.loads(json.dumps(data)), hass))
+    got = _floors(registry)[0]["rooms"][0]
+    assert got["label"] == "manual" and isinstance(got["lx"], int) and isinstance(got["ly"], int)
+
+
+def test_manual_label_old_alarm_snapshots_are_converted_for_the_replay() -> None:
+    old = {"floors": [floor(size="l", rooms=[{**room("rm_000000000001", "Flur", pts=FLUR), "label": "left"}, room("rm_000000000002", "Bad")])]}
+    keep = copy.deepcopy(old)
+    shown = pl.snapshot_labels(old)
+    assert old == keep, "das Abbild in der Ablage bleibt, wie es ist"
+    assert shown["floors"][0]["rooms"][0] == {**old["floors"][0]["rooms"][0], "label": "manual", "lx": round(50 + 4 * 0.58 * 15 / 0.8 / 2), "ly": 170}
+    assert shown["floors"][0]["rooms"][1] == old["floors"][0]["rooms"][1]
+    # Aus einem Backup (valid_snapshot) kommt dasselbe heraus
+    assert pl.valid_snapshot(copy.deepcopy(old))["floors"][0]["rooms"][0]["lx"] == shown["floors"][0]["rooms"][0]["lx"]
+    assert pl.snapshot_labels({"floors": "kaputt"}) == {"floors": "kaputt"} and pl.snapshot_labels(None) is None
