@@ -7,6 +7,27 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.141.0] - 2026-12-04
+
+Code review: fixes in the state machine, the push buttons and the delivery check.
+
+### Changed
+
+- Arming the mode the system is already armed in, or is arming, is ignored: the exit delay no longer starts over and actions and notifications do not run again.
+- A sensor opened during the exit delay and still open when the system arms is now logged and notified (like an unreachable sensor while armed); it does not trigger an alarm and stays watched.
+- Push buttons no longer accept a notification service whose name is used by devices of different users; the action is ignored with a warning in the log (two devices of the same user still work).
+- The delivery check now checks all phones of a group at the same time; only the sending is limited to five at once.
+
+### Fixed
+
+- A command whose code check was still running while the alarm system reloaded no longer changes the old instance; it fails with "The alarm system is reloading, please try again." and the saved state stays correct, also after a restart.
+- An entry or exit delay restored after a restart only continues once the log, recordings and notifications are listening, so an alarm at the end of a short remaining delay always has its log entry, recording and notification.
+- A sensor set to "Always active" in the zone of the mode being armed (for example a smoke detector) now also triggers during the exit delay, with the actions of "Always active" (if "Always active" has no alarm actions of its own, those of the mode run, so an alarm never stays silent).
+- Acknowledging an alarm that started during the exit delay now reports sensors that went offline or were left open during the delay, as the end of the exit delay does.
+- Push buttons now also work when the recipient is an Alarmageddon recipient group; only members of the group may press them.
+- The delivery check only listens to the entities of the device being checked instead of every state change in the house.
+- Removing a recipient group never removes a notification service of the same name that another integration registered in the meantime.
+
 ## [1.140.1] - 2026-12-04
 
 ### Changed
@@ -3195,6 +3216,7 @@ First pre-release: the alarm core with Apple HomeKit support. The graphical setu
 - **Restart:** state, delays and alarm continue after a restart or when the options change. An entry delay that ran out during the restart becomes an alarm. A sensor that comes back from "unavailable" as open does not trigger.
 - **Languages:** English and German.
 
+[1.141.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.141.0
 [1.140.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.140.1
 [1.140.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.140.0
 [1.139.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.139.1

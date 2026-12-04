@@ -7,6 +7,27 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [1.141.0] - 2026-12-04
+
+Code-Review: Korrekturen im Zustandsautomaten, an den Push-Knöpfen und an der Empfangsprüfung.
+
+### Geändert
+
+- Scharfschalten im Modus, in dem die Anlage schon scharf ist oder scharf wird, wird ignoriert: die Ausgangsverzögerung beginnt nicht von vorn, Aktionen und Meldungen laufen nicht noch einmal.
+- Ein Sensor, der in der Ausgangsverzögerung geöffnet wurde und beim Scharfwerden noch offen ist, steht jetzt im Protokoll und wird gemeldet (wie ein nicht erreichbarer Sensor im scharfen Zustand); er löst keinen Alarm aus und bleibt überwacht.
+- Push-Knöpfe gelten nicht mehr für einen Benachrichtigungsdienst, dessen Name von Geräten verschiedener Benutzer getragen wird; der Knopfdruck wird mit einer Warnung im Log ignoriert (zwei Geräte desselben Benutzers wirken weiter).
+- Die Empfangsprüfung prüft jetzt alle Handys einer Gruppe zugleich; begrenzt ist nur das Senden auf fünf gleichzeitig.
+
+### Behoben
+
+- Ein Befehl, dessen Code-Prüfung noch lief, während die Anlage neu lud, ändert die alte Instanz nicht mehr; er scheitert mit "Die Anlage lädt gerade neu, bitte erneut versuchen.", der gespeicherte Zustand bleibt richtig, auch nach einem Neustart.
+- Eine nach dem Neustart wiederhergestellte Ein- oder Ausgangsverzögerung läuft erst weiter, wenn Protokoll, Aufzeichnung und Meldungen zuhören; ein Alarm am Ende einer kurzen Restzeit hat so immer Eintrag, Aufzeichnung und Meldung.
+- Ein Sensor mit "Immer aktiv" in der Zone des Modus, der gerade scharf wird (zum Beispiel ein Rauchmelder), löst jetzt auch in der Ausgangsverzögerung aus, mit den Aktionen von "Immer aktiv" (hat "Immer aktiv" keine eigenen Alarmaktionen, laufen die des Modus: ein Alarm bleibt nie stumm).
+- Quittieren eines Alarms, der in der Ausgangsverzögerung begann, meldet jetzt Sensoren, die in der Verzögerung ausfielen oder offen blieben, wie es das Ende der Ausgangsverzögerung tut.
+- Push-Knöpfe wirken jetzt auch, wenn der Empfänger eine Empfängergruppe von Alarmageddon ist; drücken dürfen nur Mitglieder der Gruppe.
+- Die Empfangsprüfung hört nur noch auf die Entitäten des geprüften Geräts statt auf jede Zustandsänderung im Haus.
+- Das Entfernen einer Empfängergruppe meldet nie einen Benachrichtigungsdienst gleichen Namens ab, den inzwischen eine andere Integration angemeldet hat.
+
 ## [1.140.1] - 2026-12-04
 
 ### Geändert
@@ -3195,6 +3216,7 @@ Erste Vorabversion: der Kern der Alarmanlage mit Unterstützung für Apple HomeK
 - **Neustart:** Zustand, Verzögerungen und Alarm laufen nach einem Neustart oder beim Ändern der Optionen weiter. Eine Eingangsverzögerung, die während des Neustarts abgelaufen ist, wird zum Alarm. Ein Sensor, der aus "nicht verfügbar" als offen zurückkommt, löst nicht aus.
 - **Sprachen:** Englisch und Deutsch.
 
+[1.141.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.141.0
 [1.140.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.140.1
 [1.140.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.140.0
 [1.139.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.139.1
