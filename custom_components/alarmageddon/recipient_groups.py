@@ -118,6 +118,7 @@ class RecipientGroups:
         self.hass = hass
         self.settings = settings
         self._registered: dict[str, str] = {}  # Kennung der Gruppe -> Name des Dienstes
+        self._handlers: dict[str, Any] = {}  # Kennung der Gruppe -> angemeldete Funktion (erkennt, ob der Dienst noch der eigene ist)
 
     @property
     def groups(self) -> list[dict[str, Any]]:
@@ -128,6 +129,41 @@ class RecipientGroups:
         """Dienste, die Gruppen von Alarmageddon sind (angemeldet oder gespeichert)."""
         return {service_of(g["name"]) for g in self.groups}
 
+    @property
+    def registered_members(self) -> dict[str, list[str]]:
+        """
+        Angemeldete Gruppen von Alarmageddon: Dienst (ohne "notify.") -> Dienste der Mitglieder (ohne "notify."). Nur angemeldete: ist der Name von einem
+        fremden Dienst belegt, steht hinter `notify.<name>` nicht diese Gruppe. Für die Absenderprüfung der Push-Knöpfe (`notify.recipient_users`).
+        """
+        out: dict[str, list[str]] = {}
+        for group in self.groups:
+            service = self._registered.get(group["id"])
+            if service and self._is_ours(group["id"], service):
+                out[service] = [m[len(NOTIFY) + 1:] for m in group["members"]]
+        return out
+
+    @callback
+    def _is_ours(self, gid: str, service: str) -> bool:
+        """
+        Steht hinter `notify.<service>` noch die eigene Funktion? Eine andere Integration kann den Dienst inzwischen überschrieben haben; dann gehört er
+        ihr, nie abmelden. Gelesen über `Service.job.target` von Home Assistant (nicht zugesichert): mit `try`, im Zweifel "nicht der eigene".
+        """
+        try:
+            registered = self.hass.services.async_services_for_domain(NOTIFY).get(service)
+            return registered is not None and registered.job.target is self._handlers.get(gid)
+        except Exception:  # noqa: BLE001 - im Zweifel nie einen fremden Dienst abmelden
+            return False
+
+    @callback
+    def _remove(self, gid: str, service: str) -> None:
+        """Den Dienst einer Gruppe abmelden, nur wenn er noch der eigene ist (sonst bliebe die fremde Integration ohne ihren Dienst)."""
+        if self._is_ours(gid, service):
+            self.hass.services.async_remove(NOTIFY, service)
+        else:
+            _LOGGER.warning("Recipient group %s: notify.%s now belongs to another integration and is left as it is", gid, service)
+        self._registered.pop(gid, None)
+        self._handlers.pop(gid, None)
+
     @callback
     def async_sync(self) -> None:
         """Dienste mit den gespeicherten Gruppen abgleichen: entfernte abmelden, neue anmelden. Ein Fehler hier bricht nie etwas ab."""
@@ -135,24 +171,29 @@ class RecipientGroups:
             wanted = {g["id"]: service_of(g["name"]) for g in self.groups}
             for gid, service in list(self._registered.items()):
                 if wanted.get(gid) != service:
-                    self.hass.services.async_remove(NOTIFY, service)
-                    del self._registered[gid]
+                    self._remove(gid, service)
             for gid, service in wanted.items():
                 if gid in self._registered:
                     continue
                 if self.hass.services.has_service(NOTIFY, service):
                     _LOGGER.warning("Recipient group %s is not registered: the service notify.%s already exists", gid, service)
                     continue
-                self.hass.services.async_register(NOTIFY, service, self._handler(gid), schema=SERVICE_SCHEMA)
+                handler = self._handler(gid)
+                self.hass.services.async_register(NOTIFY, service, handler, schema=SERVICE_SCHEMA)
                 self._registered[gid] = service
+                self._handlers[gid] = handler
         except Exception:  # noqa: BLE001 - Gruppen sind Zusatz
             _LOGGER.exception("Could not register the recipient groups")
 
     @callback
     def async_stop(self) -> None:
-        for service in self._registered.values():
-            self.hass.services.async_remove(NOTIFY, service)
+        for gid, service in list(self._registered.items()):
+            try:
+                self._remove(gid, service)
+            except Exception:  # noqa: BLE001 - eine Gruppe hält nie das Abmelden der übrigen auf
+                _LOGGER.exception("Could not remove a recipient group")
         self._registered.clear()
+        self._handlers.clear()
 
     def _handler(self, gid: str):
         async def send(call: ServiceCall) -> None:

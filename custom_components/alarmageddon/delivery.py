@@ -33,7 +33,7 @@ from homeassistant import const as ha_const
 from homeassistant.components.http import HomeAssistantView
 from homeassistant.core import Event, HomeAssistant, callback
 from homeassistant.helpers import entity_registry as er
-from homeassistant.helpers.event import async_track_time_interval
+from homeassistant.helpers.event import async_track_state_change_event, async_track_time_interval
 from homeassistant.helpers.network import NoURLAvailableError, get_url
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
@@ -48,7 +48,9 @@ _LOGGER = logging.getLogger(__name__)
 
 TICK = 30  # Sekunden zwischen zwei Blicken auf den Zeitplan
 SEND_TIMEOUT = 10  # ein hängender Dienst hält die Prüfung nie länger auf
-MAX_PARALLEL = 5  # Geräte, die zugleich geprüft werden
+# Aufrufe der Benachrichtigungsdienste, die zugleich laufen (über alle Prüfungen). Seit 1.141.0 begrenzt das nur das Senden: alle Handys einer Gruppe werden zugleich
+# geprüft (Entscheid des Nutzers); vorher umfasste die Grenze die ganze Prüfung eines Geräts samt Warten bis zur Frist, das sechste Handy begann erst nach ihr.
+MAX_PARALLEL = 5
 WAITS: tuple[float, ...] | None = None  # Wartezeit je Stufe; None = Anteile einer Runde (`stage_waits`), Tests setzen feste, kürzere
 # Abräumen nach dem Ende noch zweimal wiederholen (Meldung des Nutzers 2026-11-30: die Meldung mit Bild blieb stehen): die erste Anweisung kommt sofort nach der Bestätigung, oft bevor die Meldung
 # angezeigt ist, und ein iPhone führt so einen stillen Befehl nur aus, wenn es der App Zeit gibt; Sekunden nach dem Ende
@@ -83,6 +85,7 @@ class DeliveryCheck:
         self._later: set[asyncio.Task[Any]] = set()  # späteres Abräumen (CLEAR_AGAIN)
         self._later_for: dict[str, asyncio.Task[Any]] = {}  # je Gruppe und Gerät das laufende spätere Abräumen: eine neue Prüfung beendet es
         self._pending: dict[str, set[str]] = {}  # Dienst der Gruppe -> Geräte, die gerade geprüft werden
+        self._send_slots: asyncio.Semaphore | None = None  # begrenzt gleichzeitige Sendungen auf MAX_PARALLEL (erst im Lauf angelegt: Tests ändern die Zahl)
         self.started = False
 
     # ----- Laden, Starten, Beenden -----
@@ -308,18 +311,17 @@ class DeliveryCheck:
             return
         members = [m for m in known["members"] if only is None or m == only]
         self._pending[service] = {m for m in members if m.startswith(COMPANION)}
-        sem = asyncio.Semaphore(MAX_PARALLEL)
 
         async def one(member: str) -> None:
-            async with sem:
-                try:
-                    await self._check_member(service, known["name"], member, cfg, by)
-                except asyncio.CancelledError:
-                    raise
-                except Exception as err:  # noqa: BLE001 - ein Gerät hält nie die übrigen auf
-                    _LOGGER.warning("Delivery check of a device failed (%s)", type(err).__name__)
-                finally:
-                    self._pending.get(service, set()).discard(member)
+            # Alle Geräte zugleich: die Frist gilt für jedes ab demselben Beginn; begrenzt ist nur das Senden (`_notify`)
+            try:
+                await self._check_member(service, known["name"], member, cfg, by)
+            except asyncio.CancelledError:
+                raise
+            except Exception as err:  # noqa: BLE001 - ein Gerät hält nie die übrigen auf
+                _LOGGER.warning("Delivery check of a device failed (%s)", type(err).__name__)
+            finally:
+                self._pending.get(service, set()).discard(member)
 
         try:
             await asyncio.gather(*(one(m) for m in members))
@@ -367,8 +369,12 @@ class DeliveryCheck:
         domain, _, name = member.partition(".")
         if not self.hass.services.has_service(domain, name):
             return False
+        if self._send_slots is None:
+            self._send_slots = asyncio.Semaphore(MAX_PARALLEL)
         try:
-            await asyncio.wait_for(self.hass.services.async_call(domain, name, payload, blocking=True), SEND_TIMEOUT)
+            # Das Warten auf einen freien Platz ist kurz: jede Sendung endet nach höchstens SEND_TIMEOUT
+            async with self._send_slots:
+                await asyncio.wait_for(self.hass.services.async_call(domain, name, payload, blocking=True), SEND_TIMEOUT)
             return True
         except asyncio.CancelledError:
             raise
@@ -416,8 +422,11 @@ class DeliveryCheck:
                 confirm(3)
 
         self._tokens[token] = {"confirm": lambda: confirm(2), "sent": sent}
-        unsubs = [self.hass.bus.async_listen("state_changed", on_state)]
-        if (reported := getattr(ha_const, "EVENT_STATE_REPORTED", None)) is not None:
+        unsubs: list[Any] = []
+        if entities:
+            # Nur die Entitäten dieses Geräts, nie jede Änderung im Haus während der ganzen Frist; ohne Entität gibt es Stufe 1 nicht und keinen Zuhörer
+            unsubs.append(async_track_state_change_event(self.hass, sorted(entities), on_state))
+        if entities and (reported := getattr(ha_const, "EVENT_STATE_REPORTED", None)) is not None:
             # "state_reported" verlangt in Home Assistant einen Filter (sonst ein Fehler): nur die Entitäten dieses Geräts
             unsubs.append(self.hass.bus.async_listen(reported, on_state, event_filter=callback(lambda data: data.get("entity_id") in entities)))
         unsubs.extend(self.hass.bus.async_listen(name, on_action) for name in ACTION_EVENTS)

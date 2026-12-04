@@ -26,6 +26,7 @@ from .const import (
     CODE_MAX_ATTEMPTS,
     CONF_EVENT_NOTIFY,
     DATA_ARM_FAILED,
+    DATA_RECIPIENT_GROUPS,
     EVENT_NOTIFY_KINDS,
     MODES,
     ICON_URL_PATH,
@@ -369,10 +370,10 @@ MOBILE_APP = "mobile_app"
 NOTIFY_SERVICES_KEY = "notify_services"
 
 
-def recipient_users(hass: HomeAssistant, targets: list[str]) -> set[str]:
+def recipient_users(hass: HomeAssistant, targets: list[str], ambiguous: set[str] | None = None) -> set[str]:
     """
     HA-Benutzer der Companion-Geräte hinter den Empfängern: `notify.mobile_app_<gerät>` direkt oder als Mitglied einer
-    notify-Gruppe (Plattform "group", auch verschachtelt).
+    notify-Gruppe (Plattform "group" von Home Assistant oder Empfängergruppe von Alarmageddon, auch verschachtelt).
 
     Wozu: Ein Knopf der Alarmmeldung ("Deaktivieren", "Alarmton stumm") kommt als Ereignis `mobile_app_notification_action`
     zurück. Home Assistant (geprüft: 2026.2, mobile_app/webhook.py `webhook_fire_event`) übernimmt die Daten des Ereignisses
@@ -380,13 +381,22 @@ def recipient_users(hass: HomeAssistant, targets: list[str]) -> set[str]:
     Ereignisses). Jedes registrierte Companion-Gerät kann das Ereignis also feuern; darum zählt nur, ob sein Benutzer zu
     einem konfigurierten Alarm-Empfänger gehört. Eine Gerätekennung gibt Home Assistant nicht mit: zwei Geräte desselben
     Benutzers lassen sich nicht unterscheiden.
+
+    Mehrdeutige Dienstnamen (1.141.0, Entscheid des Nutzers): jeder angemeldete Benutzer kann ein Companion-Gerät mit beliebigem
+    Namen registrieren. Gehören zwei Einträge desselben Dienstnamens verschiedenen Benutzern, gilt der Dienst für niemanden
+    (sonst entschiede die Reihenfolge der Einträge, wer die Anlage per Knopf schalten darf). Derselbe Benutzer mit zwei Geräten
+    gleichen Namens bleibt gültig. Solche Dienste unter den Empfängern kommen in `ambiguous` (für die Warnung im Log).
     """
-    by_service: dict[str, str] = {}
+    by_service: dict[str, str | None] = {}  # None: mehrere Benutzer, gilt für niemanden
     for entry in hass.config_entries.async_entries(MOBILE_APP):
         name, user_id = entry.data.get("device_name"), entry.data.get("user_id")
         if name and user_id:
             # Derselbe Name wie der Dienst der Companion App (notify/legacy.py: slugify(f"{prefix}_{name}"))
-            by_service[slugify(f"{MOBILE_APP}_{name}")] = user_id
+            service = slugify(f"{MOBILE_APP}_{name}")
+            if service not in by_service:
+                by_service[service] = user_id
+            elif by_service[service] != user_id:
+                by_service[service] = None
     groups: dict[str, list[str]] = {}
     platforms = hass.data.get(NOTIFY_SERVICES_KEY)
     for services in platforms.values() if isinstance(platforms, dict) else ():
@@ -395,6 +405,13 @@ def recipient_users(hass: HomeAssistant, targets: list[str]) -> set[str]:
             name = getattr(service, "_service_name", None)
             if isinstance(name, str) and isinstance(members, list):
                 groups[name] = [m.get("action") or m.get("service") for m in members if isinstance(m, dict)]
+    # Empfängergruppen von Alarmageddon (eigener Dienst notify.<name>): sonst wirkten die Knöpfe nie, wenn eine solche Gruppe der Empfänger ist.
+    # Ihre Mitglieder sind Dienste wie jeder andere (auch Gruppen von Home Assistant); `seen` verhindert Schleifen.
+    try:
+        own = hass.data.get(DATA_RECIPIENT_GROUPS)
+        groups.update(own.registered_members if own is not None else {})
+    except Exception:  # noqa: BLE001 - ohne lesbare Gruppen gelten nur die übrigen Wege (ein Knopf wirkt eher nicht als zu Unrecht)
+        _LOGGER.exception("The recipient groups could not be read for a push action")
     users: set[str] = set()
     seen: set[str] = set()
     stack = [t.partition(".")[2] for t in targets if isinstance(t, str) and t.startswith("notify.")]
@@ -404,9 +421,20 @@ def recipient_users(hass: HomeAssistant, targets: list[str]) -> set[str]:
             continue
         seen.add(name)
         if name in by_service:
-            users.add(by_service[name])
+            if (user := by_service[name]) is not None:
+                users.add(user)
+            elif ambiguous is not None:
+                ambiguous.add(name)
         stack.extend(groups.get(name, ()))
     return users
+
+
+def _warn_ambiguous(title: str, key: str, ambiguous: set[str]) -> None:
+    """Warnung zu einem Knopf, der wegen eines mehrdeutigen Dienstnamens nicht wirkt; nur Dienstnamen, nie Benutzer."""
+    _LOGGER.warning(
+        "%s: push action '%s' ignored, the notification service %s belongs to devices of more than one user",
+        title, key, ", ".join(f"notify.{name}" for name in sorted(ambiguous)),
+    )
 
 
 @callback
@@ -725,7 +753,10 @@ class Notifier:
         # Nur ein konfigurierter Alarm-Empfänger darf antworten: das Ereignis kann jedes registrierte Companion-Gerät feuern
         # (siehe recipient_users). Ohne beglaubigten Absender (Automation, Entwicklerwerkzeuge ohne Benutzer) passiert nichts.
         user_id = event.context.user_id
-        if not user_id or user_id not in recipient_users(self.hass, self._alarm_recipients()):
+        ambiguous: set[str] = set()
+        if not user_id or user_id not in recipient_users(self.hass, self._alarm_recipients(), ambiguous):
+            if ambiguous:
+                _warn_ambiguous(self.entry.title, key, ambiguous)
             _LOGGER.warning("%s: push action '%s' ignored, the sender is not a configured alarm recipient", self.entry.title, key)
             return
         if key == "disarm":
@@ -759,7 +790,10 @@ class Notifier:
             return
         mode = attempt["mode"]  # einen inzwischen abgeschalteten Modus lehnt der Automat ab (async_arm)
         user_id = event.context.user_id
-        if not user_id or user_id not in recipient_users(self.hass, self._targets("arm_failed")):
+        ambiguous: set[str] = set()
+        if not user_id or user_id not in recipient_users(self.hass, self._targets("arm_failed"), ambiguous):
+            if ambiguous:
+                _warn_ambiguous(self.entry.title, key, ambiguous)
             _LOGGER.warning("%s: push action '%s' ignored, the sender is not a recipient of this message", self.entry.title, key)
             return
         self.hass.async_create_task(self._arm_by_push(mode, force=key == "force"))
