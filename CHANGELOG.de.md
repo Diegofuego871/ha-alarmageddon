@@ -22,6 +22,12 @@ Code-Review: Korrekturen im Zustandsautomaten, an den Push-Knöpfen und an der E
 - Der Verlauf von Home Assistant wird im Hintergrund ausgewertet statt im Event-Loop.
 - Der Empfangsverlauf kürzt alte Werte, ohne jede Minute alle Listen neu zu bauen, und wird im Hintergrund geschrieben.
 - Das Abbild des Plans für die Aufzeichnung eines Alarms liegt seit dem Speichern des Plans bereit; beim Auslösen wird nichts mehr dafür gerechnet.
+- Der Reiter Protokoll holt nur noch die Teile (Ereignisse, Alarme, Vorfälle der Überwachung) je Anlage, die sich geändert haben, statt alle 5 Sekunden das ganze Protokoll aller Anlagen.
+- Die Übersicht schickt die Pläne aller Anlagen nicht mehr bei jedem Abruf mit; Stockwerke kommen nur, wenn sich ein Plan geändert hat.
+- Batterie- und Empfangssensoren werden nur noch für die Geräte der Sensoren der Anlagen gesucht, statt bei jedem Abruf die ganze Entitäts-Registry zu durchlaufen.
+- Die Statusentität rechnet ihre Werte je Aktualisierung einmal statt dreimal.
+- Die Zonensensoren schreiben ihre ganze Sensorliste nicht mehr bei jeder Änderung in die Aufzeichnung; die offenen Sensoren werden weiter aufgezeichnet.
+- Grenzen und Schritte aus den Feldbeschreibungen fremder Dienste verwendet der Aktionseditor nur noch als Zahl.
 
 ### Behoben
 
@@ -33,6 +39,11 @@ Code-Review: Korrekturen im Zustandsautomaten, an den Push-Knöpfen und an der E
 - Die Empfangsprüfung hört nur noch auf die Entitäten des geprüften Geräts statt auf jede Zustandsänderung im Haus.
 - Das Entfernen einer Empfängergruppe meldet nie einen Benachrichtigungsdienst gleichen Namens ab, den inzwischen eine andere Integration angemeldet hat.
 - Ein laufender Vorfall der Überwachung wurde nicht gespeichert, solange sein Sensor laufend neue Werte lieferte; jetzt steht er nach spätestens zwei Sekunden auf der Platte.
+- Ein Schritt, der in einer Aktions-Gruppe nebenher läuft, startet nicht mehr neu, solange seine Kopie aus der vorigen Runde noch läuft; ein Ton "bis zum Deaktivieren" in einer Gruppe "bis deaktiviert" spielt jetzt einmal, statt sich jede Sekunde zu vervielfachen.
+- Wiederholen und Pausieren von "HealthCheck melden" enden jetzt auch nach einem Nachalarm mit dem Alarm.
+- "Nach einer Zeit rückgängig machen" in den Aktionen neben dem Alarm (scharf, deaktiviert, stiller Alarm, nach dem Quittieren, Verzögerungen) behält jetzt über Neuladen und Neustart die Restzeit, statt verloren zu gehen oder sofort zurückzuschalten.
+- Die Grenze des Wächters für Töne rechnet jetzt mit jedem Lautsprecher; mehrere träge Lautsprecher führen nicht mehr zum falschen Befund "Schritt hängt".
+- Ein Gerät, das nicht antwortet, hält Start und Stopp von Home Assistant nicht mehr auf; Deaktivieren beendet den Aufruf weiterhin.
 
 ## [1.140.1] - 2026-12-04
 

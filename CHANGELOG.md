@@ -22,6 +22,12 @@ Code review: fixes in the state machine, the push buttons and the delivery check
 - The sensor history from Home Assistant is evaluated in the background instead of the event loop.
 - The reception history trims old values without rebuilding every list each minute and is written in the background.
 - The floor plan snapshot for an alarm recording is prepared when the plan is saved, so nothing extra is computed when the alarm triggers.
+- The log tab now only fetches the parts of the log (events, alarms, monitoring incidents) that changed for each alarm system, instead of the whole log of every system every 5 seconds.
+- The overview no longer sends the floor plans of all alarm systems with every refresh; floors are only sent when a plan has changed.
+- Battery and signal sensors are now looked up only for the devices of the alarm systems' sensors instead of scanning the whole entity registry on every refresh.
+- The status entity computes its values once per update instead of three times.
+- The zone sensors no longer store their full sensor list in the recorder with every change; the open sensors are still recorded.
+- Limits and steps from the field descriptions of other services are only used as numbers in the action editor.
 
 ### Fixed
 
@@ -33,6 +39,11 @@ Code review: fixes in the state machine, the push buttons and the delivery check
 - The delivery check only listens to the entities of the device being checked instead of every state change in the house.
 - Removing a recipient group never removes a notification service of the same name that another integration registered in the meantime.
 - A running monitoring incident was not saved while its sensor kept reporting new values; it is now on disk within two seconds.
+- A step running alongside in an action group no longer starts again while its copy from the previous round is still running; a tone "until disarmed" in a group "until disarmed" now plays once instead of multiplying every second.
+- Repeating and pausing of "Report health check" now also end with the alarm after a re-alarm.
+- "Undo after a time" in the actions beside the alarm (armed, disarmed, silent alarm, after acknowledging, delays) now keeps its remaining time across a reload or restart instead of being lost or switching back at once.
+- The watchdog limit for tones now accounts for every speaker, so several slow speakers no longer cause a false "step hangs" finding.
+- A device call that does not answer no longer holds up starting or stopping Home Assistant; it still ends when disarming.
 
 ## [1.140.1] - 2026-12-04
 
