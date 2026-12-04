@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8"><title>Schloss-Animation</title>
+<style>
+  :root { --primary: #4a8f5f; --soft: #e3f0e7; --card: #fff; --div: #d9dcd9; --text: #1c1f1c; --t2: #5c635d; }
+  body { margin: 0; padding: 28px 32px; font: 15px/1.4 system-ui, sans-serif; background: #f4f5f4; color: var(--text); width: 660px; }
+  h1 { font-size: 17px; margin: 0 0 18px; }
+  .row { display: flex; gap: 28px; }
+  .var { flex: 1; background: var(--card); border: 1px solid var(--div); border-radius: 18px; padding: 18px 20px; }
+  .var b { display: block; margin-bottom: 4px; }
+  .var small { color: var(--t2); display: block; min-height: 58px; }
+  .stage { display: flex; align-items: center; gap: 12px; margin-top: 14px; }
+  .edit { height: 40px; padding: 0 16px; border-radius: 999px; border: 1px solid var(--div); display: inline-flex; align-items: center; background: var(--card); }
+  /* ----- der Knopf ----- */
+  .lock { width: 40px; height: 40px; border-radius: 50%; border: 1px solid var(--div); background: var(--card); color: var(--text); display: grid; place-items: center; padding: 0; cursor: pointer;
+    transition: background .25s ease, color .25s ease, border-color .25s ease; }
+  .lock.on { background: var(--soft); color: var(--primary); border-color: transparent; }
+  .lock svg { width: 22px; height: 22px; overflow: visible; }
+  .sh { fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; transform-box: view-box; }
+  .bd { fill: currentColor; transform-box: view-box; transform-origin: 12px 15.5px; }
+  /* Variante A: Bügel hebt sich und klappt um das rechte Bein auf */
+  .a .sh { transform-origin: 16px 10px; transition: transform .38s cubic-bezier(.3, 1.5, .5, 1); }
+  .a.on .sh { transform: translateY(-2.6px) rotate(24deg); }
+  .a .bd { transition: transform .3s cubic-bezier(.3, 1.6, .5, 1); }
+  .a.go .bd { animation: nod .32s ease; }
+  /* Variante B: Bügel springt nur nach oben, Knopf federt kurz */
+  .b .sh { transition: transform .34s cubic-bezier(.3, 1.9, .5, 1); }
+  .b.on .sh { transform: translateY(-3.2px); }
+  .b.go { animation: pop .3s ease; }
+  @keyframes nod { 0% { transform: none; } 40% { transform: translateY(1.2px) scale(1.04, .96); } 100% { transform: none; } }
+  @keyframes pop { 0% { transform: none; } 40% { transform: scale(.9); } 100% { transform: none; } }
+</style></head><body>
+<h1>Schloss der Plan-Ansicht: öffnen und schliessen</h1>
+<div class="row">
+  <div class="var"><b>A · Bügel klappt auf</b><small>Der Bügel hebt sich und schwenkt zur Seite, der Körper nickt kurz. Beim Schliessen rastet er mit leichtem Federn ein.</small>
+    <div class="stage"><button class="lock a" id="a"><svg viewBox="0 0 24 24"><path class="sh" d="M8 10.5V7a4 4 0 0 1 8 0v3.5"/><path class="bd" fill-rule="evenodd" d="M6.5 10h11A1.5 1.5 0 0 1 19 11.5v8a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 5 19.5v-8A1.5 1.5 0 0 1 6.5 10Zm5.5 3.6a1.9 1.9 0 1 0 0 3.8 1.9 1.9 0 0 0 0-3.8Z"/></svg></button><span class="edit">✎&nbsp; Bearbeiten</span></div></div>
+  <div class="var"><b>B · Bügel springt hoch</b><small>Ruhiger: der Bügel springt nur nach oben, der ganze Knopf federt einmal.</small>
+    <div class="stage"><button class="lock b" id="b"><svg viewBox="0 0 24 24"><path class="sh" d="M8 10.5V7a4 4 0 0 1 8 0v3.5"/><path class="bd" fill-rule="evenodd" d="M6.5 10h11A1.5 1.5 0 0 1 19 11.5v8a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 5 19.5v-8A1.5 1.5 0 0 1 6.5 10Zm5.5 3.6a1.9 1.9 0 1 0 0 3.8 1.9 1.9 0 0 0 0-3.8Z"/></svg></button><span class="edit">✎&nbsp; Bearbeiten</span></div></div>
+</div>
+<script>
+  for (const b of document.querySelectorAll(".lock")) b.addEventListener("click", () => { b.classList.toggle("on"); b.classList.remove("go"); void b.offsetWidth; b.classList.add("go"); });
+</script></body></html>
