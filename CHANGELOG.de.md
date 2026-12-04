@@ -17,6 +17,11 @@ Code-Review: Korrekturen im Zustandsautomaten, an den Push-Knöpfen und an der E
 - Ein Sensor, der in der Ausgangsverzögerung geöffnet wurde und beim Scharfwerden noch offen ist, steht jetzt im Protokoll und wird gemeldet (wie ein nicht erreichbarer Sensor im scharfen Zustand); er löst keinen Alarm aus und bleibt überwacht.
 - Push-Knöpfe gelten nicht mehr für einen Benachrichtigungsdienst, dessen Name von Geräten verschiedener Benutzer getragen wird; der Knopfdruck wird mit einer Warnung im Log ignoriert (zwei Geräte desselben Benutzers wirken weiter).
 - Die Empfangsprüfung prüft jetzt alle Handys einer Gruppe zugleich; begrenzt ist nur das Senden auf fünf gleichzeitig.
+- Im Alarm wird alle zwei Sekunden nur noch der laufende Alarm geschrieben (eigene Ablage); die übrigen Aufzeichnungen erst einmal am Ende, Home Assistant stockt beim Schreiben grosser Aufzeichnungen nicht mehr.
+- Backups erstellen und anzeigen hält Home Assistant nicht mehr an: Kopie und Prüfsummen laufen im Hintergrund, die Liste kommt aus einem kleinen Verzeichnis.
+- Der Verlauf von Home Assistant wird im Hintergrund ausgewertet statt im Event-Loop.
+- Der Empfangsverlauf kürzt alte Werte, ohne jede Minute alle Listen neu zu bauen, und wird im Hintergrund geschrieben.
+- Das Abbild des Plans für die Aufzeichnung eines Alarms liegt seit dem Speichern des Plans bereit; beim Auslösen wird nichts mehr dafür gerechnet.
 
 ### Behoben
 
@@ -27,6 +32,7 @@ Code-Review: Korrekturen im Zustandsautomaten, an den Push-Knöpfen und an der E
 - Push-Knöpfe wirken jetzt auch, wenn der Empfänger eine Empfängergruppe von Alarmageddon ist; drücken dürfen nur Mitglieder der Gruppe.
 - Die Empfangsprüfung hört nur noch auf die Entitäten des geprüften Geräts statt auf jede Zustandsänderung im Haus.
 - Das Entfernen einer Empfängergruppe meldet nie einen Benachrichtigungsdienst gleichen Namens ab, den inzwischen eine andere Integration angemeldet hat.
+- Ein laufender Vorfall der Überwachung wurde nicht gespeichert, solange sein Sensor laufend neue Werte lieferte; jetzt steht er nach spätestens zwei Sekunden auf der Platte.
 
 ## [1.140.1] - 2026-12-04
 

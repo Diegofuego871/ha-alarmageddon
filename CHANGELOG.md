@@ -17,6 +17,11 @@ Code review: fixes in the state machine, the push buttons and the delivery check
 - A sensor opened during the exit delay and still open when the system arms is now logged and notified (like an unreachable sensor while armed); it does not trigger an alarm and stays watched.
 - Push buttons no longer accept a notification service whose name is used by devices of different users; the action is ignored with a warning in the log (two devices of the same user still work).
 - The delivery check now checks all phones of a group at the same time; only the sending is limited to five at once.
+- During an alarm only the running alarm is written every two seconds (in its own store); all other recorded alarms are written once when it ends, so Home Assistant no longer stalls while writing large recordings.
+- Creating and listing backups no longer stalls Home Assistant: copying and checksums run in the background, and the list comes from a small index.
+- The sensor history from Home Assistant is evaluated in the background instead of the event loop.
+- The reception history trims old values without rebuilding every list each minute and is written in the background.
+- The floor plan snapshot for an alarm recording is prepared when the plan is saved, so nothing extra is computed when the alarm triggers.
 
 ### Fixed
 
@@ -27,6 +32,7 @@ Code review: fixes in the state machine, the push buttons and the delivery check
 - Push buttons now also work when the recipient is an Alarmageddon recipient group; only members of the group may press them.
 - The delivery check only listens to the entities of the device being checked instead of every state change in the house.
 - Removing a recipient group never removes a notification service of the same name that another integration registered in the meantime.
+- A running monitoring incident was not saved while its sensor kept reporting new values; it is now on disk within two seconds.
 
 ## [1.140.1] - 2026-12-04
 
