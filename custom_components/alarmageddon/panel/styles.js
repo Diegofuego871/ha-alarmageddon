@@ -1348,6 +1348,11 @@ dialog.ag-svdlg[open] { height: min(92vh, 860px); }
 .ag-sv-ttl { min-width: 0; flex: 1; }
 .ag-sv-ttl b { display: block; font-size: 19px; font-weight: 600; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ag-sv-ttl small { color: var(--ag-text2); font-size: 13px; }
+/* Titel mit Stift für den Anzeigenamen (1.134.0): der Stift steht direkt hinter dem Namen, ein langer Name kürzt sich davor */
+.ag-sv-name { display: flex; align-items: center; gap: 4px; min-width: 0; }
+.ag-sv-name > b { flex: 0 1 auto; min-width: 0; }
+.ag-sv-edit { flex: none; width: 30px; height: 30px; margin: -5px 0; color: var(--ag-text2); }
+.ag-sv-edit:hover { color: var(--ag-primary); }
 /* Anzeigename (1.126.0): steht in "" beim Namen des Sensors, damit der Bezug bleibt (Wunsch des Nutzers 2026-12-03) */
 .ag-alias { color: var(--ag-text2); font-weight: 500; overflow-wrap: anywhere; }
 .ag-sv-alias { display: block; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

@@ -7,6 +7,12 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.134.0] - 2026-12-04
+
+### Added
+
+- **Sensor view: pencil next to the title** (wish of a user): the display name of a sensor can now be changed right in the sensor view, on every page. The pencil stands directly behind the name, opens the same small window as the sensor sheet and saves at once; the title shows the new name without reopening.
+
 ## [1.133.0] - 2026-12-04
 
 ### Added
@@ -3110,6 +3116,7 @@ First pre-release: the alarm core with Apple HomeKit support. The graphical setu
 - **Restart:** state, delays and alarm continue after a restart or when the options change. An entry delay that ran out during the restart becomes an alarm. A sensor that comes back from "unavailable" as open does not trigger.
 - **Languages:** English and German.
 
+[1.134.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.134.0
 [1.133.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.133.0
 [1.132.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.132.1
 [1.132.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.132.0

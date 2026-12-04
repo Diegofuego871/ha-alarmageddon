@@ -2234,6 +2234,9 @@ class AlarmageddonPanel extends HTMLElement {
         return;
       }
     }
+    // Das Fenster "Anzeigename" öffnet auch die Sensoransicht (1.134.0), auf jeder Seite: seine Knöpfe gelten überall
+    const aliasEl = ev.target.closest("#ag-senalias [data-sen]");
+    if (aliasEl && !(this._tab === "config" && this._sub === "sensors") && this.sensors.onClick(aliasEl, ev)) return;
     if (this._tab === "config" && this._sub === "sensors" && this.sensors.onClick(ev.target.closest("[data-sen]"), ev)) {
       this.wizard.embedded(); // im Assistenten folgen die Schalter des Eingangs (Handy) der Zuordnung
       return;
@@ -2382,7 +2385,7 @@ class AlarmageddonPanel extends HTMLElement {
       return;
     }
     if (this.list.onInput(el)) return;
-    if (this._tab === "config" && this._sub === "sensors" && this.sensors.onInput(el)) return;
+    if ((el.closest?.("#ag-senalias") || (this._tab === "config" && this._sub === "sensors")) && this.sensors.onInput(el)) return;
     if (this._tab === "config" && this._sub === "system") this.systemUi.onInput(el);
     if (this._tab === "config" && this._sub === "actions") this.actions.onInput(el);
     if (this._tab === "config" && this._sub === "notify") this.notify.onInput(el);

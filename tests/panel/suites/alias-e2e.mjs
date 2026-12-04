@@ -120,5 +120,32 @@ for (const lang of ["de", "en"]) {
     await s.page.context().close();
   }
 }
+// Stift neben dem Titel der Sensoransicht (1.134.0, Wunsch des Nutzers): auf der Übersicht, also ausserhalb von Konfiguration › Sensoren. Er öffnet
+// dasselbe Fenster, speichert sofort, und der Titel zeigt den neuen Namen ohne Neuöffnen. Auf dem Handy steht er direkt hinter dem Namen.
+for (const lang of ["de", "en"]) {
+  for (const mobile of [false, true]) {
+    const tag = `${lang}/${mobile ? "Handy" : "Desktop"} Sensoransicht`;
+    const s = await open(browser, { mobile, lang });
+    await s.ev(`r.host.sensorView.open(${J(WIN)}); return 1`);
+    await s.waitFor("const d=r.getElementById('ag-sensor'); return d.open && !!d.querySelector('[data-sv=\"alias\"]')");
+    const head = await s.ev(`const d=r.getElementById('ag-sensor'); const b=d.querySelector('.ag-sv-name > b').getBoundingClientRect(); const e=d.querySelector('[data-sv="alias"]').getBoundingClientRect(); const x=d.querySelector('.ag-dlg-x, [data-close]')?.getBoundingClientRect(); const box=d.getBoundingClientRect();
+      return { title: d.querySelector('.ag-sv-name > b').textContent, after: e.left >= b.right - 1 && e.left - b.right <= 8, mid: Math.abs((e.top + e.height / 2) - (b.top + b.height / 2)) <= 3, size: Math.round(e.width), inside: e.right <= box.right, clearX: !x || e.right <= x.left || e.bottom <= x.top }`);
+    check(`${tag}: der Stift steht direkt hinter dem Namen, auf seiner Höhe, im Fenster und nicht unter dem X`, head.title === REAL && head.after && head.mid && head.size >= 28 && head.inside && head.clearX, J(head));
+    await s.page.screenshot({ path: `${outDir}alias-view-${lang}-${mobile ? "mobile" : "desktop"}.png` });
+    await s.tap('#ag-sensor [data-sv="alias"]');
+    await s.waitFor("return r.getElementById('ag-senalias').open && !!r.querySelector('#ag-senalias [data-sen=\"alias-name\"]')");
+    check(`${tag}: das Fenster "Anzeigename" liegt über der Sensoransicht, vorausgefüllt mit dem Namen`, await s.ev(`const d=r.getElementById('ag-senalias'); const i=d.querySelector('[data-sen="alias-name"]'); const b=i.getBoundingClientRect(); return i.value === ${J(REAL)} && !!r.elementFromPoint(b.left + 20, b.top + b.height / 2)?.closest('#ag-senalias')`));
+    await s.ev(`const i=r.querySelector('#ag-senalias [data-sen="alias-name"]'); i.value=${J(ALIAS)}; i.dispatchEvent(new Event('input', { bubbles: true })); return 1`);
+    await s.ev("r.querySelector('#ag-senalias [data-sen=\"alias-save\"]').click(); return 1");
+    check(`${tag}: gespeichert (auch ausserhalb der Konfiguration): Titel "${ALIAS}", der Sensorname steht klein darunter, die Ansicht bleibt offen`, await s.waitFor(`const d=r.getElementById('ag-sensor'); return !r.getElementById('ag-senalias').open && d.open && d.querySelector('.ag-sv-name > b')?.textContent === ${J(ALIAS)} && d.querySelector('[data-real]')?.textContent === ${J(REAL)}`), J(await s.ev("return r.getElementById('ag-sensor').querySelector('.ag-sv-ttl')?.textContent")));
+    check(`${tag}: genau ein Aufruf mit dem neuen Namen`, J(await s.sim("return (window.__aliasCalls || []).map((c) => c.name)")) === J([ALIAS]));
+    await s.tap('#ag-sensor [data-sv="alias"]');
+    await s.waitFor("return r.getElementById('ag-senalias').open");
+    await s.ev("r.querySelector('#ag-senalias [data-sen=\"alias-cancel\"]').click(); return 1");
+    check(`${tag}: Abbrechen schliesst nur das kleine Fenster`, await s.waitFor("return !r.getElementById('ag-senalias').open && r.getElementById('ag-sensor').open"));
+    check(`${tag}: keine Fehler in der Konsole`, s.errors.length === 0, s.errors.join(" | "));
+    await s.page.context().close();
+  }
+}
 await browser.close();
 done();

@@ -1173,6 +1173,8 @@ export class SensorsUi {
       this.aliasForm = null;
       h._closeDialog("ag-senalias");
       await h._fetch(); // Namen und Plan kommen vom Server: Liste, Karten und Blatt zeichnen danach neu
+      // Die Sensoransicht (Stift neben dem Titel, 1.134.0) zeigt den neuen Namen sofort
+      if (h.sensorView?.id === f.id && h.sensorView.dlg?.open) h.sensorView.render();
       h._toast(this._t(name ? "aliasSaved" : "aliasRemoved"));
     } catch (err) {
       f.busy = false;
