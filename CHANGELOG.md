@@ -23,6 +23,7 @@ Fixes from a code review of 1.141.0, and waiting until a device is switched back
 
 - A counter-service of "Undo after a time" that had already started is no longer cut off when its run ends (disarming, reload, an alarm taking over, or a delay resumed after a restart); the device is always switched back, never twice.
 - After a restart, a run that starts while Alarmageddon is cleaning up (disarming, an alarm) is no longer replaced; an alarm takes over the pending counter-services with their time, any other run switches them back at once.
+- A restored entry or exit delay now ends on time after a restart or reload, even when starting the alarm actions has to wait for unresponsive devices, and a sensor opened during a reload no longer replaces the sensor that started an entry delay that had already run out.
 
 ## [1.141.0] - 2026-12-04
 

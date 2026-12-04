@@ -23,6 +23,7 @@ Korrekturen aus einer Code-Review von 1.141.0, und Warten, bis ein Gerät zurüc
 
 - Ein begonnener Gegendienst von "Nach einer Zeit rückgängig machen" wird nicht mehr abgebrochen, wenn sein Lauf endet (Deaktivieren, Neuladen, ein Alarm übernimmt, eine nach dem Neustart fortgesetzte Verzögerung); das Gerät wird immer zurückgeschaltet, nie zweimal.
 - Nach einem Neustart wird ein Lauf, der während des Aufräumens beginnt (Deaktivieren, ein Alarm), nicht mehr ersetzt; ein Alarm übernimmt die vorgemerkten Gegendienste mit ihrer Zeit, jeder andere Lauf schaltet sie sofort zurück.
+- Eine wiederhergestellte Eingangs- oder Ausgangsverzögerung endet nach Neustart oder Neuladen zur eingestellten Zeit, auch wenn der Start der Alarmaktionen auf Geräte warten muss, die nicht antworten, und ein Sensor, der während des Neuladens öffnet, ersetzt nicht mehr den Auslöser einer schon abgelaufenen Eingangsverzögerung.
 
 ## [1.141.0] - 2026-12-04
 
