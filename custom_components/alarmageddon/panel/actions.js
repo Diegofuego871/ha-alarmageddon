@@ -79,6 +79,38 @@ const inGroup = (zone) => groupIndex(zone) !== null;
 // Rückgängig nach einer Zeit (1.37.0): der Gegendienst, wie im Server (UNDO_SERVICES)
 const UNDO_SERVICES = { turn_on: "turn_off", turn_off: "turn_on", toggle: "toggle", open_cover: "close_cover", close_cover: "open_cover", open_valve: "close_valve", close_valve: "open_valve", lock: "unlock", unlock: "lock" };
 const UNDO_ACTION = { on: "off", off: "on", toggle: "toggle" };
+// Worauf der Ablauf bei "Gerät schalten" mit Rückgängig wartet (1.141.1, Befund des Nutzers 2026-12-04): "wait" allein wartet nur auf den
+// Aufruf (höchstens 10 Sekunden), das Gegenteil nach der Zeit läuft nebenher. Mit "wait_undo" wartet er, bis das Gegenteil ausgeführt ist.
+// Die Wörter dazu folgen der Aktion (ein-/ausschalten, öffnen/schliessen, ver-/entriegeln); Umschalten bleibt neutral.
+const WAIT_BACK = { on: "off", off: "on", open: "close", close: "open", lock: "unlock", unlock: "lock", toggle: "toggleBack" };
+function waitVariant(f) {
+  if (f.action === "toggle") return "toggle";
+  const domains = [...new Set((f.targets || []).map((e) => e.split(".")[0]))];
+  const single = domains.length === 1 ? domains[0] : "";
+  if (single === "cover" || single === "valve") return f.action === "off" ? "close" : "open";
+  if (single === "lock") return f.action === "off" ? "unlock" : "lock";
+  return f.action === "off" ? "off" : "on";
+}
+// Sekunden bis zum Gegenteil eines Schritts "Gerät schalten", 0 ohne Rückgängig. Genau, was gespeichert würde (nur mit Gegendienst)
+const undoAfter = (f) => (f?.kind === "device" ? toStepBase(f).undo_after || 0 : 0);
+// Wartet der Schritt bis zum Gegenteil? Nur mit "wait" und Rückgängig (wie der Server)
+const waitsUndo = (f) => Boolean(f?.wait && f.waitUndo && undoAfter(f) > 0);
+// Kürzeste Dauer einer Runde einer Aktions-Gruppe (1.141.1): die Schritte "Warten" und alles, worauf die Runde wartet (ein Ton seine Dauer,
+// ein Gerät mit "Bis ausgeschaltet" die Zeit bis zum Gegenteil; ein Gerät, das nur auf den Aufruf wartet, zählt 0), mindestens GROUP_MIN_ROUND
+// wie der Server. Was nebenher länger läuft als diese Runde, verhält sich in den Runden anders, als man denkt: dazu der Hinweis an der Karte.
+const GROUP_MIN_ROUND = 1;
+export function groupRound(steps) {
+  let sum = 0;
+  for (const step of Array.isArray(steps) ? steps : []) {
+    if (step?.type === "wait") sum += Math.max(0, Number(step.seconds) || 0);
+    else if (step && waits(step)) {
+      const f = fromStep(step);
+      if (isTone(f.kind)) sum += Math.max(0, Number(f.playSeconds) || 0);
+      else if (waitsUndo(f)) sum += undoAfter(f);
+    }
+  }
+  return Math.max(GROUP_MIN_ROUND, sum);
+}
 const isTone = (kind) => kind === "sound" || kind === "chime" || kind === "dechime" || kind === "prealarm";
 // Lautstärke je Medienplayer (1.16.0): eigene Werte nur, wenn eingeschaltet, mehr als ein Lautsprecher gewählt ist und sie sich unterscheiden
 const ownVolumes = (f) => {
@@ -168,7 +200,7 @@ const canonNotices = (map, trigger) => JSON.stringify(stable(normNotices(map, tr
 
 // ----- Schritt des Servers <-> Formular -----
 
-const blank = () => ({ delay: false, kind: "custom", hcId: "", hcSuffix: "", hcTouched: false, hcRepeat: false, hcPause: false, targets: [], ntTargets: null, restore: false, seconds: 30, wait: false, ntTitle: "", ntMessage: "", ntCritical: null, ntVolume: null, ntButtons: {}, ntClick: null, ntClickPath: "", until: false, playSeconds: 30, sound: "siren", setVolume: true, volume: 0.7, repeat: 3, action: "on", opts: {}, optsOn: {}, domain: "", service: "", data: {}, extra: {}, gName: "", gMode: "count", gCount: 3, gSeconds: 60, gSteps: [] });
+const blank = () => ({ delay: false, kind: "custom", hcId: "", hcSuffix: "", hcTouched: false, hcRepeat: false, hcPause: false, targets: [], ntTargets: null, restore: false, seconds: 30, wait: false, waitUndo: false, ntTitle: "", ntMessage: "", ntCritical: null, ntVolume: null, ntButtons: {}, ntClick: null, ntClickPath: "", until: false, playSeconds: 30, sound: "siren", setVolume: true, volume: 0.7, repeat: 3, action: "on", opts: {}, optsOn: {}, domain: "", service: "", data: {}, extra: {}, gName: "", gMode: "count", gCount: 3, gSeconds: 60, gSteps: [] });
 
 export function fromStep(step) {
   return { ...fromStepBase(step), wait: waits(step) };
@@ -198,7 +230,7 @@ function fromStepBase(step) {
   const [domain, service] = action.split(".");
   const data = { ...(step.data || {}) };
   const keys = Object.keys(data);
-  const base = { ...f, targets: [...(step.target || [])], restore: !!step.restore, domain, service, undoOn: step.undo_after != null, undoSeconds: step.undo_after || 60 };
+  const base = { ...f, targets: [...(step.target || [])], restore: !!step.restore, domain, service, undoOn: step.undo_after != null, undoSeconds: step.undo_after || 60, waitUndo: step.wait_undo === true };
   if ((action === "scene.turn_on" || action === "script.turn_on") && !keys.length) return { ...base, kind: "scene" };
   const act = DEVICE[domain] && Object.keys(DEVICE[domain]).find((a) => DEVICE[domain][a] === service);
   if (act && !keys.length) return { ...base, kind: "device", action: act };
@@ -233,6 +265,8 @@ export function toStep(f, path = "main") {
   // (nie bei einem Ton bis zum Deaktivieren). Das Panel schreibt die Angabe immer mit: so ist ein neuer Schritt von einem älteren
   // ohne Angabe (der wartete) zu unterscheiden.
   if (step.type === "action" || step.type === "sound" || step.type === "chime" || step.type === "dechime" || step.type === "prealarm") step.wait = Boolean(f.wait) && !(f.kind === "sound" && f.until);
+  // "Bis ausgeschaltet" (1.141.1): nur zusammen mit "wait" und Rückgängig, und nur geschrieben, wenn an (der Server lehnt es sonst ab)
+  if (step.type === "action" && step.wait && step.undo_after > 0 && f.waitUndo) step.wait_undo = true;
   if (DELAY_ZONES.includes(zone) && f.delay && (step.type === "chime" || step.type === "prealarm")) {
     // So lange wie die laufende Verzögerung (1.19.0): die Dauer ist die Restzeit, der Ablauf wartet nie auf diesen Ton
     step.delay = true;
@@ -922,7 +956,8 @@ export class ActionsUi {
     return String(value);
   }
 
-  _card(step, i, running, zone = "main") {
+  // note: Hinweis an einem Schritt einer Aktions-Gruppe (_groupNotes), sonst null
+  _card(step, i, running, zone = "main", note = null) {
     if (step?.type === "group" && !inGroup(zone)) return this._groupCard(step, i, running, zone);
     const f = fromStep(step);
     const k = KINDS.find((x) => x.kind === f.kind);
@@ -937,7 +972,7 @@ export class ActionsUi {
         <button class="ag-iconbtn" data-wf="edit" data-index="${i}" aria-label="${esc(this._t("stepEdit"))}">${ic("pencil", 18)}</button>
         <button class="ag-iconbtn" data-wf="duplicate" data-index="${i}" ${this._full(zone) ? "disabled" : ""} aria-label="${esc(this._t("stepDuplicate"))}" title="${esc(this._t("stepDuplicate"))}">${ic("copy", 18)}</button>
         <button class="ag-iconbtn" data-wf="xfer" data-index="${i}" aria-label="${esc(this._t("xfBtn"))}" title="${esc(this._t("xfBtn"))}">${ic("fileMove", 18)}</button>
-        <button class="ag-iconbtn" data-wf="delete" data-index="${i}" aria-label="${esc(this._t("stepDelete"))}">${ic("trash", 18)}</button></div></div>`;
+        <button class="ag-iconbtn" data-wf="delete" data-index="${i}" aria-label="${esc(this._t("stepDelete"))}">${ic("trash", 18)}</button></div>${note ? this._groupNoteHtml(note, i) : ""}</div>`;
   }
 
   // Kurzfassung der Wiederholung einer Gruppe ("3 Durchläufe", "Wiederholen für 5 min", "Wiederholen bis deaktiviert")
@@ -963,6 +998,7 @@ export class ActionsUi {
     const st = this.host.selftest;
     const gm = st && this.system?.entry_id && this.trigger !== "monitor" ? st.groupMarks(this.system.entry_id, this.trigger, this._stList(zone), i + 1) : [];
     const gTone = gm.some((m) => m.tone === "err") ? "err" : "warn";
+    const notes = this._groupNotes(step);
     return `<div class="ag-wf-step ag-wf-group ${gm.length ? `ag-bad ${gTone}` : ""}" data-index="${i}">${this._markBadge(gm)}
       <div class="ag-wf-ghead"><button class="ag-handle" data-wf="grab" data-index="${i}" aria-label="${esc(this._t("stepGrab"))}" title="${esc(this._t("stepGrab"))}">${ic("grip", 20)}</button>
         <div class="ag-wf-gtitle"><span class="ag-wf-gpill">${ic("repeat", 16)}<span>${esc(name ? this._t("grpTitleNamed", { name }) : this._t("grpTitle"))}</span></span><span class="ag-wf-gsum">${esc(this._groupSummary(f))}</span>${this._waitPill(f)}${gm.length ? `<span class="ag-wf-prob ${gTone} gsum">${esc(this._t(gm.length === 1 ? "wfGroupProbOne" : "wfGroupProb", { n: gm.length }))}</span>` : ""}</div>
@@ -971,7 +1007,70 @@ export class ActionsUi {
           <button class="ag-iconbtn" data-wf="duplicate" data-index="${i}" ${this._full(zone, 1 + steps.length) ? "disabled" : ""} aria-label="${esc(this._t("stepDuplicate"))}" title="${esc(this._t("stepDuplicate"))}">${ic("copy", 18)}</button>
           <button class="ag-iconbtn" data-wf="xfer" data-index="${i}" aria-label="${esc(this._t("xfBtn"))}" title="${esc(this._t("xfBtn"))}">${ic("fileMove", 18)}</button>
           <button class="ag-iconbtn" data-wf="delete" data-index="${i}" aria-label="${esc(this._t("grpDelete"))}" title="${esc(this._t("grpDelete"))}">${ic("trash", 18)}</button></div></div>
-      <div class="ag-wf-line ag-wf-glist ${steps.length ? "loop" : ""}" data-zone="${inner}">${steps.length ? '<span class="ag-wf-loop" aria-hidden="true"></span>' : ""}${plus(0)}${steps.map((s, j) => this._card(s, j, running, inner) + plus(j + 1)).join("")}</div></div>`;
+      <div class="ag-wf-line ag-wf-glist ${steps.length ? "loop" : ""}" data-zone="${inner}">${steps.length ? '<span class="ag-wf-loop" aria-hidden="true"></span>' : ""}${plus(0)}${steps.map((s, j) => this._card(s, j, running, inner, notes[j]) + plus(j + 1)).join("")}</div></div>`;
+  }
+
+  // Hinweise an den Schritten einer Aktions-Gruppe (1.141.1, Befund des Nutzers 2026-12-04: Sirene mit "Ausschalten nach 2 min" in einer Gruppe
+  // "bis deaktiviert" mit einer Runde von 30 s heulte ohne Pause). Was nebenher länger läuft als die kürzeste Runde, verhält sich in den Runden
+  // anders, als die Karte allein vermuten lässt; der Hinweis sagt, was passieren wird, und bietet "Auf das Ende warten" an. Nichts wird gesperrt.
+  // Nur, wenn es wirklich eine zweite Runde gibt; nie in der Überwachung (dort gibt es keine Gruppen). Je Stelle { text, fix } oder null.
+  _groupNotes(group) {
+    const steps = Array.isArray(group?.steps) ? group.steps : [];
+    if (this.trigger === "monitor" || !steps.length) return [];
+    const round = groupRound(steps);
+    const mode = group.mode;
+    const again = mode === "until_disarmed" || (mode === "count" && Number(group.count) > 1) || (mode === "duration" && Number(group.seconds) >= 2 * round);
+    if (!again) return [];
+    // "Bis deaktiviert" und "Dauer" lassen einen Schritt aus, solange seine Kopie der vorigen Runde läuft; "Anzahl" wartet auf sie (der Server, 1.141.1)
+    const loop = mode !== "count";
+    return steps.map((step) => {
+      const f = fromStep(step);
+      const undo = undoAfter(f);
+      if (undo) {
+        // Jede Runde ersetzt das vorgemerkte Gegenteil desselben Geräts: ist die Runde kürzer, wird es jedes Mal hinausgeschoben
+        if (waitsUndo(f) || undo <= round) return null;
+        const v = waitVariant(f);
+        const vars = { time: fmtDur(undo), backNoun: this._t(`wwNoun_${WAIT_BACK[v]}`), stays: this._t(`wwStays_${v}`) };
+        return { text: this._t(loop ? "gwDevLoop" : "gwDevCount", vars), fix: true };
+      }
+      if (!isTone(f.kind)) return null;
+      if (endless(step)) return { text: this._t("gwEndless"), fix: false };
+      if (waits(step) || !(Number(f.playSeconds) > round)) return null;
+      return { text: loop ? this._t("gwToneLoop") : this._t("gwToneCount", { time: fmtDur(f.playSeconds) }), fix: true };
+    });
+  }
+
+  _groupNoteHtml(note, i) {
+    const fix = note.fix ? `<button type="button" class="ag-btn" data-wf="gfix" data-index="${i}">${ic("timer", 16)}${esc(this._t("gwFix"))}</button>` : "";
+    return `<div class="ag-wf-gnote" role="note"><div class="ag-wf-gnote-t">${ic("alert", 16)}<span>${esc(note.text)}</span></div>${fix}</div>`;
+  }
+
+  // "Auf das Ende warten" an einem Hinweis der Gruppe: ein Ton wartet auf sein Ende, ein Gerät mit Rückgängig bis zum Gegenteil. Eine Änderung
+  // im Entwurf; die Meldung bietet "Rückgängig" an (gilt nur, solange nichts anderes geändert wurde, wie beim Verschieben)
+  _waitForEnd(zone, i) {
+    const list = [...this.steps(zone)];
+    if (!list[i]) return;
+    const f = fromStep(list[i]);
+    f.wait = true;
+    if (undoAfter(f)) f.waitUndo = true;
+    const before = this._lists();
+    list[i] = toStep(f, zone);
+    this._setSteps(list, zone);
+    this.saveState = null;
+    this.render();
+    const rev = this._rev;
+    const draft = this.draft;
+    this.host._toast(this._t("gwFixed"), { label: this._t("xfUndo"), run: () => {
+      if (this.draft !== draft || this._rev !== rev) {
+        this.host._toast(this._t("xfUndoGone"));
+        return;
+      }
+      Object.assign(this.draft, JSON.parse(before));
+      this._rev += 1;
+      this.saveState = null;
+      this.render();
+      this.host._toast(this._t("xfUndone"));
+    } });
   }
 
   // "70 %" oder, mit eigenen Werten je Medienplayer, die Spanne "30–70 %"
@@ -991,7 +1090,11 @@ export class ActionsUi {
   // das im Fenster des Schritts.
   _waitPill(f) {
     if (!f.wait || !["device", "sound", "chime", "dechime", "prealarm", "scene", "custom", "group"].includes(f.kind) || (f.kind === "sound" && f.until) || (f.kind === "group" && f.gMode === "until_disarmed")) return "";
-    return `<span class="ag-waitpill">${ic("timer", 14)}<span>${esc(this._t("wfWaits"))}</span></span>`;
+    // Mit Rückgängig sagt die Pille genau, worauf gewartet wird (1.141.1): auf den Aufruf oder auf das Gegenteil nach der Zeit
+    const undo = undoAfter(f);
+    const v = undo ? waitVariant(f) : "";
+    const text = !undo ? this._t("wfWaits") : waitsUndo(f) ? this._t("wfWaitsUndo", { state: this._t(`wwPart_${WAIT_BACK[v]}`), time: fmtDur(undo) }) : this._t("wfWaitsDone", { state: this._t(`wwPart_${v}`) });
+    return `<span class="ag-waitpill">${ic("timer", 14)}<span>${esc(text)}</span></span>`;
   }
 
   // Ist der Test dieses Schritts der laufende (1.18.1)? Dann wird sein Play-Knopf zum Stopp-Knopf; der Knopf unten bleibt gesperrt
@@ -1227,6 +1330,7 @@ export class ActionsUi {
   // "Warten, bis die Aktion beendet ist": aus ist der Standard (der nächste Schritt startet sofort)
   _waitRow(f) {
     if (!["device", "sound", "chime", "dechime", "prealarm", "scene", "custom", "group"].includes(f.kind)) return "";
+    if (undoAfter(f)) return this._waitModeRow(f);
     const endlessGroup = f.kind === "group" && f.gMode === "until_disarmed";
     const fixed = (f.kind === "sound" && f.until) || ((f.kind === "chime" || f.kind === "prealarm") && f.delay) || endlessGroup;
     return `<div class="ag-ef ag-ef-row"><div class="ag-settx"><b>${esc(this._t("fldWait"))}</b><small>${esc(this._t(fixed ? (endlessGroup ? "grpFlowUntil" : (f.kind === "chime" || f.kind === "prealarm") && f.delay ? "wfFlowDelay" : "wfFlowUntil") : "fldWaitHint"))}</small></div>${this._toggle(`data-wf="waitend"${fixed ? " disabled" : ""}`, f.wait && !fixed, "fldWait")}</div>`;
@@ -1241,7 +1345,29 @@ export class ActionsUi {
       return `<div class="ag-ef ag-ef-row"><div class="ag-settx"><b>${esc(this._t("fldRestoreTone"))}</b><small>${esc(this._t("fldRestoreToneHint"))}</small></div>${this._toggle('data-wf="restore"', f.restore, "fldRestoreTone")}</div>${this._waitRow(f)}`;
     }
     const row = zone !== "main" ? "" : `<div class="ag-ef ag-ef-row"><div class="ag-settx"><b>${esc(this._t("fldRestore"))}</b><small>${esc(this._t(f.kind === "sound" ? "fldRestoreSoundHint" : "fldRestoreHint"))}</small></div>${this._toggle('data-wf="restore"', f.restore, "fldRestore")}</div>`;
-    return `${row}${this._waitRow(f)}${this._undoRow(f)}`;
+    // Rückgängig vor dem Warten (1.141.1): mit Rückgängig wird aus dem Schalter "Warten" die Wahl, worauf gewartet wird, direkt darunter
+    return `${row}${this._undoRow(f)}${this._waitRow(f)}`;
+  }
+
+  // "Gerät schalten" mit Rückgängig (1.141.1): eine Reiterleiste statt des Schalters "Warten", denn es gibt zwei Enden: den Aufruf
+  // (höchstens 10 Sekunden) und das Gegenteil nach der Zeit. Bis 1.141.0 wartete der Schalter nur auf den Aufruf, ohne dass es dastand.
+  _waitMode(f) {
+    return !f.wait ? "side" : f.waitUndo ? "undo" : "done";
+  }
+
+  _waitModeRow(f) {
+    const v = waitVariant(f);
+    const items = [["side", this._t("wwSide")], ["done", this._t("wwUntil", { state: this._t(`wwPart_${v}`) })], ["undo", this._t("wwUntil", { state: this._t(`wwPart_${WAIT_BACK[v]}`) })]];
+    const seg = this.host._segHtml("waitmode", items, this._waitMode(f), 'data-wf="waitmode" data-value', "ag-wseg");
+    return `<div class="ag-ef ag-wmode"><div class="ag-ef-l">${esc(this._t("fldWaitMode"))}</div>${seg}<div class="ag-ef-h" data-wf-hint>${esc(this._waitModeHint(f))}</div></div>`;
+  }
+
+  // Was die gewählte Art des Wartens bedeutet, mit der Zeit bis zum Gegenteil
+  _waitModeHint(f) {
+    const v = waitVariant(f);
+    const back = WAIT_BACK[v];
+    const vars = { time: fmtDur(undoAfter(f)), done: this._t(`wwPart_${v}`), back: this._t(`wwPart_${back}`), doneNoun: this._t(`wwNoun_${v}`), backNoun: this._t(`wwNoun_${back}`) };
+    return this._t({ side: "wwHintSide", done: "wwHintDone", undo: "wwHintUndo" }[this._waitMode(f)], vars);
   }
 
   // "Danach wieder rückgängig machen" (1.37.0): Gerät schalten, zum Beispiel eine Steckdose mit Sirene: ein, nach N Sekunden aus
@@ -1661,7 +1787,7 @@ export class ActionsUi {
     this.host._setHtml(this._dlg(), `<div class="ag-dlg-body ag-step-ed"><div class="ag-sys-top"><span class="ag-wf-icon k-${k.kind}">${ic(k.icon, 22)}</span><h3>${esc(this._t(k.label))}</h3></div>
       ${fields}<div class="ag-dlg-err" aria-live="polite">${esc(this.edit.error || "")}</div>
       <div class="ag-dlg-btns"><button class="ag-btn" data-wf="close">${esc(this._t("cancel"))}</button><button class="ag-btn primary" data-wf="apply">${esc(this._t("apply"))}</button></div></div>`);
-    if (f.kind === "group") this.host._placePills?.(); // Kapsel der Reiterleiste "Wie lange wiederholen?"
+    if (f.kind === "group" || undoAfter(f)) this.host._placePills?.(); // Kapsel der Reiterleisten "Wie lange wiederholen?" und "Ablauf"
   }
 
   apply() {
@@ -2482,7 +2608,14 @@ export class ActionsUi {
       this.renderEditor();
     } else if (act === "undo") {
       form.undoOn = !form.undoOn;
+      if (!form.undoOn) form.waitUndo = false; // ohne Rückgängig gibt es kein Gegenteil, auf das sich warten liesse
       this.renderEditor();
+    } else if (act === "waitmode") {
+      form.wait = el.dataset.value !== "side";
+      form.waitUndo = el.dataset.value === "undo";
+      this.renderEditor();
+    } else if (act === "gfix") {
+      this._waitForEnd(zone, i);
     } else if (act === "undosecs") {
       form.undoSeconds = Number(el.dataset.value);
       this.renderEditor();
@@ -2671,7 +2804,12 @@ export class ActionsUi {
         f[key] = el.value.trim() === def ? "" : el.value;
         const prev = this._dlg().querySelector("#ag-ntprev");
         if (prev) prev.innerHTML = this._ntPreview(f);
-      } else f[key] = el.value;
+      } else {
+        f[key] = el.value;
+        // Die Erklärung unter "Ablauf" nennt die Zeit bis zum Gegenteil: nur sie neu, das Feld behält den Fokus
+        const hint = key === "undoSeconds" ? this._dlg().querySelector("[data-wf-hint]") : null;
+        if (hint) hint.textContent = this._waitModeHint(f);
+      }
       return true;
     }
     if (act === "hc-id") {
