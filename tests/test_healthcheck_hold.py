@@ -186,7 +186,12 @@ async def test_a_failing_hold_never_stops_the_step_or_the_alarm(hass: HomeAssist
     """Sicherheitsregel: nichts hier hält Schritte oder den Alarm auf; die nächsten Schritte laufen, die Meldung ging schon hinaus."""
     entry = await alarm(hass, freezer, hass_storage, aioclient_mock, [step(repeat=True, pause=True), {"type": "action", "action": "switch.turn_on", "target": ["switch.sirene"]}])
     calls_made = []
-    hass.services.async_register("switch", "turn_on", lambda call: calls_made.append(call))
+
+    async def record(call) -> None:
+        # Kein Handler im Executor: Dienstaufrufe der Schritte sind seit 1.141.0 Hintergrundaufgaben (N7), async_block_till_done wartet nicht auf sie
+        calls_made.append(call)
+
+    hass.services.async_register("switch", "turn_on", record)
     healthcheck = hass.data[DATA_HEALTHCHECK]
 
     def boom(*_a, **_k):
