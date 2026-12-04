@@ -107,6 +107,21 @@ def free_entity_id(registry: er.EntityRegistry, domain: str, object_id: str, cur
 NAME_SEPARATOR = " - "
 
 
+def notify_name(hass: HomeAssistant, entity_id: str) -> str:
+    """
+    Name eines Sensors in Meldungen (Push, Wartung, Überwachung, Selbsttest; seit 1.138.0, Wunsch des Nutzers 2026-12-04): der Anzeigename,
+    den der Nutzer bewusst gewählt hat, solange "Anzeigenamen verwenden" an ist; sonst `display_name`. Fehlertexte der Anlage und Entitäten
+    nennen weiter `display_name`. Ein Fehler beim Lesen der Einstellungen ergibt nie eine Meldung ohne Namen.
+    """
+    try:
+        settings = hass.data.get(DATA_SETTINGS)
+        if settings is not None and settings.use_display_names and (alias := settings.display_names.get(entity_id)):
+            return str(alias)
+    except Exception:  # noqa: BLE001 - nur Anzeige: dann gilt der Name von Home Assistant
+        pass
+    return display_name(hass, entity_id)
+
+
 def display_name(hass: HomeAssistant, entity_id: str) -> str:
     """
     Name eines Sensors, überall gleich (Panel, Protokoll, Meldungen, Fehlertexte).

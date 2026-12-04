@@ -41,7 +41,7 @@ from .const import (
     WORKFLOW_ALWAYS,
 )
 from .controller import AlarmController
-from .devices import display_name, sensor_info
+from .devices import notify_name, sensor_info
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -568,7 +568,7 @@ class Notifier:
         return text(self.hass, key, **values)
 
     def _name(self, entity_id: str | None) -> str:
-        return display_name(self.hass, entity_id) if entity_id else ""
+        return notify_name(self.hass, entity_id) if entity_id else ""
 
     def _mode(self, mode: str | None) -> str:
         return self._t(f"mode_{mode}") if mode in ("home", "away", "night") else ""

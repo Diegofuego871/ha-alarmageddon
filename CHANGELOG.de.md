@@ -7,9 +7,18 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [1.138.0] - 2026-12-04
+
+Enthält die Änderungen aus 1.135.1, 1.136.0 und 1.137.0.
+
+### Geändert
+
+- **Meldungen nennen den Anzeigenamen** (Wunsch eines Nutzers): hast du einem Sensor einen Anzeigenamen gegeben, nennen ihn jetzt auch die Push-Meldungen (Alarm, Eingangsverzögerung, stiller Alarm, nicht erreichbar, Wartung wie eine schwache Batterie, der Platzhalter {sensor} der Regeln der Überwachung und die Zeilen des Selbsttests), denn es ist der Name, den du gewählt hast und kennst. Ohne Anzeigenamen oder mit ausgeschaltetem "Anzeigenamen verwenden" bleibt der Name von Home Assistant. Fehlertexte der Anlage und ihre Entitäten nennen weiter den Namen von Home Assistant.
+- **Plan: ein Sensor wird unter der Maus leicht grösser** (Wunsch eines Nutzers): am Computer wächst ein Sensor auf dem Plan ein wenig, solange der Zeiger darauf steht; ein Klick öffnet wie bisher das kleine Fenster. Nicht auf Touch-Bildschirmen, nicht im Editor und nicht in der Wiedergabe eines Alarms.
+
 ## [1.137.0] - 2026-12-04
 
-Enthält die Änderungen aus 1.135.1 und 1.136.0.
+Nicht veröffentlicht; enthalten in 1.138.0.
 
 ### Geändert
 
@@ -24,7 +33,7 @@ Enthält die Änderungen aus 1.135.1 und 1.136.0.
 
 ## [1.136.0] - 2026-12-04
 
-Nicht veröffentlicht; enthalten in 1.137.0.
+Nicht veröffentlicht; enthalten in 1.138.0.
 
 ### Geändert
 
@@ -35,7 +44,7 @@ Nicht veröffentlicht; enthalten in 1.137.0.
 
 ## [1.135.1] - 2026-12-04
 
-Nicht veröffentlicht; enthalten in 1.137.0.
+Nicht veröffentlicht; enthalten in 1.138.0.
 
 ### Geändert
 
@@ -3162,7 +3171,7 @@ Erste Vorabversion: der Kern der Alarmanlage mit Unterstützung für Apple HomeK
 - **Neustart:** Zustand, Verzögerungen und Alarm laufen nach einem Neustart oder beim Ändern der Optionen weiter. Eine Eingangsverzögerung, die während des Neustarts abgelaufen ist, wird zum Alarm. Ein Sensor, der aus "nicht verfügbar" als offen zurückkommt, löst nicht aus.
 - **Sprachen:** Englisch und Deutsch.
 
-[1.137.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.137.0
+[1.138.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.138.0
 [1.135.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.135.0
 [1.133.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.133.0
 [1.132.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.132.1

@@ -5,8 +5,8 @@ Ein Sensor hat höchstens einen Anzeigenamen, für das ganze Panel und den Plan.
 eines platzierten Sensors (`mark.name`) trägt denselben Namen, damit Editor, Abbild eines Alarms und Backup des Plans ihn kennen. Beide Seiten
 schreiben: die Sensor-Einstellungen über `async_set`, der Plan-Editor über das Speichern des Plans (`async_from_plan`).
 
-Nur Anzeige: Meldungen, Fehlertexte und Entitäten nennen weiter den Namen des Sensors (`devices.display_name`). Nichts hier berührt eine Anlage; die
-Aufrufer fangen Fehler ab.
+Nur Anzeige: Fehlertexte und Entitäten nennen weiter den Namen des Sensors (`devices.display_name`); Meldungen nennen seit 1.138.0 den Anzeigenamen
+(`devices.notify_name`, Entscheid des Nutzers 2026-12-04). Nichts hier berührt eine Anlage; die Aufrufer fangen Fehler ab.
 """
 
 from __future__ import annotations

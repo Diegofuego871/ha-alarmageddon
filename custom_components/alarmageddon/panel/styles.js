@@ -2538,8 +2538,15 @@ svg .ag-dl-i { background: none; }
 .ag-pl-layer { position: absolute; inset: 0; transform-origin: 50% 50%; }
 .ag-pl-layer.tf > :is(.ag-pl-mk, .ag-pl-rlab, .ag-pl-mlab, .ag-pl-h, .ag-pl-cc, .ag-pl-coord) { transform-origin: 0 0; rotate: var(--pl-ir, 0deg); scale: var(--pl-is, 1); }
 /* Sensoren und ihre Namen wachsen beim Hineinzoomen gedämpft mit (1.129.0, --pl-mz aus PlanUi.markZoom); der Anker bleibt der gesetzte Punkt */
-.ag-pl-layer > :is(.ag-pl-mk, .ag-pl-mlab) { transform-origin: 0 0; scale: calc(var(--pl-mz, 1) * var(--pl-ds, 1)); }
-.ag-pl-layer.tf > :is(.ag-pl-mk, .ag-pl-mlab) { scale: calc(var(--pl-is, 1) * var(--pl-mz, 1) * var(--pl-ds, 1)); }
+.ag-pl-layer > :is(.ag-pl-mk, .ag-pl-mlab) { transform-origin: 0 0; scale: calc(var(--pl-mz, 1) * var(--pl-ds, 1) * var(--pl-hv, 1)); }
+.ag-pl-layer.tf > :is(.ag-pl-mk, .ag-pl-mlab) { scale: calc(var(--pl-is, 1) * var(--pl-mz, 1) * var(--pl-ds, 1) * var(--pl-hv, 1)); }
+/* Sensor unter der Maus (1.138.0, Wunsch des Nutzers): nur mit Maus (hover und feiner Zeiger, nie auf Touch), nur in der Ansicht (nicht im Editor,
+   nicht in der Wiedergabe), wächst leicht um seinen Ankerpunkt; ein Klick öffnet weiter das Mini-Fenster. Federt auch bei "Bewegung reduzieren" (wie das Schloss). */
+@media (hover: hover) and (pointer: fine) {
+  .ag-pl-stage:not(.edit) .ag-pl-layer > .ag-pl-mk { transition: scale .16s cubic-bezier(.3, 1.4, .5, 1); }
+  .ag-pl-stage:not(.edit) .ag-pl-layer > .ag-pl-mk:hover { --pl-hv: 1.18; z-index: 2; }
+  .ag-rp-stage .ag-pl-stage .ag-pl-layer > .ag-pl-mk:hover { --pl-hv: 1; }
+}
 /* Mittelgrosse Anzeigen (Tablet, kleines Notebook; 1.133.0, Meldung des Nutzers: am iPad 11" wirkten die Sensoren zu gross): der Plan ist dort
    kleiner als am Monitor, die Sensoren aber gleich gross. Zwischen Handy (eigene Grösse) und grossem Bildschirm sind sie darum 20 % kleiner. */
 @media (max-width: 1366px) { :host(:not([narrow])) { --pl-ds: .8; } }

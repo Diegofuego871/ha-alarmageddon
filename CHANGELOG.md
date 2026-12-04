@@ -7,9 +7,18 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.138.0] - 2026-12-04
+
+Includes the changes from 1.135.1, 1.136.0 and 1.137.0.
+
+### Changed
+
+- **Notifications name the display name** (wish of a user): when you gave a sensor a display name, push notifications (alarm, entry delay, silent alarm, unreachable, maintenance such as a low battery, the placeholder {sensor} of the monitoring rules and the lines of the self-test) now use it, because it is the name you chose and know. Without a display name, or with "Use display names" switched off, they keep the name from Home Assistant. Error texts of the alarm system and its entities keep the name from Home Assistant.
+- **Plan: a sensor grows slightly under the mouse** (wish of a user): on the computer a sensor on the plan becomes a little bigger when the pointer is over it; a click opens the small window as before. Not on touch screens, not in the editor and not in the playback of an alarm.
+
 ## [1.137.0] - 2026-12-04
 
-Includes the changes from 1.135.1 and 1.136.0.
+Not released; included in 1.138.0.
 
 ### Changed
 
@@ -24,7 +33,7 @@ Includes the changes from 1.135.1 and 1.136.0.
 
 ## [1.136.0] - 2026-12-04
 
-Not released; included in 1.137.0.
+Not released; included in 1.138.0.
 
 ### Changed
 
@@ -35,7 +44,7 @@ Not released; included in 1.137.0.
 
 ## [1.135.1] - 2026-12-04
 
-Not released; included in 1.137.0.
+Not released; included in 1.138.0.
 
 ### Changed
 
@@ -3162,7 +3171,7 @@ First pre-release: the alarm core with Apple HomeKit support. The graphical setu
 - **Restart:** state, delays and alarm continue after a restart or when the options change. An entry delay that ran out during the restart becomes an alarm. A sensor that comes back from "unavailable" as open does not trigger.
 - **Languages:** English and German.
 
-[1.137.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.137.0
+[1.138.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.138.0
 [1.135.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.135.0
 [1.133.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.133.0
 [1.132.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.132.1

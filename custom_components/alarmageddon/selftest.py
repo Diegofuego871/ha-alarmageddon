@@ -84,7 +84,7 @@ from .const import (
     SIGNAL_SELFTEST,
     WORKFLOW_ALWAYS,
 )
-from .devices import display_name
+from .devices import display_name, notify_name
 from .recipient_groups import service_of
 from .settings import valid_fail_suffix
 
@@ -814,7 +814,7 @@ class SelfTest:
         code = problem["code"]
         key = "step_timeout" if code == "step_failed" and problem.get("reason") == "timeout" else code
         entity = problem.get("entity_id")
-        name = display_name(self.hass, entity) if entity else str(problem.get("name") or problem.get("subject") or "")
+        name = notify_name(self.hass, entity) if entity else str(problem.get("name") or problem.get("subject") or "")
         return text(self.hass, f"st_{key}", system=self._system(problem.get("entry_id")), name=name, service=problem.get("service") or "",
                     label=problem.get("label") or "", part=problem.get("part") or "", device=str(problem.get("service") or "").removeprefix("notify.mobile_app_"),
                     since=_short_time(self.hass, problem.get("since")))

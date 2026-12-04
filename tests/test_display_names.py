@@ -97,8 +97,8 @@ def test_stored_display_names_drop_everything_invalid_and_are_limited() -> None:
     assert len(valid_display_names(many)) == MAX_DISPLAY_NAMES
 
 
-async def test_messages_keep_the_name_of_the_sensor(hass: HomeAssistant, hass_ws_client) -> None:
-    """Entscheid des Nutzers: der Anzeigename gilt im Panel, Push-Meldungen nennen weiter den Sensor."""
+async def test_messages_name_the_display_name_and_entities_keep_the_sensor_name(hass: HomeAssistant, hass_ws_client) -> None:
+    """Seit 1.138.0 (Entscheid des Nutzers 2026-12-04, ersetzt den von 1.126.0): Push-Meldungen nennen den Anzeigenamen."""
     pushes = async_mock_service(hass, "notify", "handy")
     await _system(hass)
     await _notify_settings(hass, hass_ws_client)
@@ -107,8 +107,8 @@ async def test_messages_keep_the_name_of_the_sensor(hass: HomeAssistant, hass_ws
     await call(hass, "alarm_arm_home")
     await open_sensor(hass, SENSOR)
     await hass.async_block_till_done()
-    assert pushes and all("Geheimer Name" not in json.dumps(p.data, ensure_ascii=False) for p in pushes)
-    assert any("Fenster Küche" in json.dumps(p.data, ensure_ascii=False) for p in pushes)
+    assert pushes and any("Geheimer Name" in json.dumps(p.data, ensure_ascii=False) for p in pushes)
+    assert all("Fenster Küche" not in json.dumps(p.data, ensure_ascii=False) for p in pushes)
 
 
 async def test_the_name_set_in_the_sensor_settings_appears_on_the_mark_of_the_plan(hass: HomeAssistant, hass_ws_client) -> None:
@@ -251,3 +251,47 @@ async def test_with_several_systems_only_the_saved_plan_decides_the_display_name
     # In der Garage ohne Namen gespeichert: der Anzeigename geht, auch auf dem Plan des Hauses
     assert (await _save(ws, [floor(marks=[{"e": SENSOR, "x": 10, "y": 20}])], registry.rev_of(garage.entry_id), garage.entry_id))["success"]
     assert settings.display_names == {} and "name" not in registry.floors_of(house.entry_id)[0]["marks"][0]
+
+
+# ----- Anzeigename in Meldungen (1.138.0, Wunsch des Nutzers 2026-12-04) -----
+
+
+@pytest.mark.parametrize("use", [True, False], ids=["Anzeigenamen verwenden", "ausgeschaltet"])
+async def test_the_alarm_push_names_the_display_name(hass: HomeAssistant, hass_ws_client, use: bool) -> None:
+    """Der Nutzer hat den Namen bewusst gewählt: die Alarmmeldung nennt ihn; mit ausgeschaltetem "Anzeigenamen verwenden" der Name von Home Assistant."""
+    from pytest_homeassistant_custom_component.common import async_mock_service
+
+    from .test_actions import _notify_settings
+    from .test_alarm import call
+    from .test_sensor_options import open_sensor
+
+    pushes = async_mock_service(hass, "notify", "handy")
+    await _system(hass, workflows={"home": [{"type": "notify"}]})
+    ws = await hass_ws_client(hass)
+    assert (await _set(ws, SENSOR, "Küchenfenster"))["success"]
+    await (await async_get_settings(hass)).async_set_use_display_names(use)
+    await _notify_settings(hass, hass_ws_client)
+    await call(hass, "alarm_arm_home")
+    await open_sensor(hass, SENSOR)
+    await hass.async_block_till_done()
+    message = pushes[-1].data["message"]
+    assert ("Küchenfenster" in message) is use and ("Fenster Küche" in message) is not use, message
+
+
+async def test_the_name_for_messages_is_the_display_name_and_otherwise_the_sensor_name(hass: HomeAssistant, hass_ws_client) -> None:
+    from custom_components.alarmageddon.devices import notify_name
+
+    await _system(hass)
+    ws = await hass_ws_client(hass)
+    assert notify_name(hass, SENSOR) == "Fenster Küche"
+    assert (await _set(ws, SENSOR, "Küchenfenster"))["success"]
+    assert notify_name(hass, SENSOR) == "Küchenfenster" and notify_name(hass, OTHER) == OTHER
+
+
+async def test_a_broken_setting_never_leaves_a_message_without_a_name(hass: HomeAssistant, monkeypatch) -> None:
+    from custom_components.alarmageddon.const import DATA_SETTINGS
+    from custom_components.alarmageddon.devices import notify_name
+
+    await _system(hass)
+    monkeypatch.setitem(hass.data, DATA_SETTINGS, object())  # ohne die erwarteten Felder
+    assert notify_name(hass, SENSOR) == "Fenster Küche"

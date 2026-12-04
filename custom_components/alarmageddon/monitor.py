@@ -48,7 +48,7 @@ from .const import (
 )
 from . import selftest
 from .controller import AlarmController
-from .devices import display_name
+from .devices import notify_name
 from .notify import TEXTS, async_send, build_payload, language, text
 from .routines import INVALID, LEAF_STATES, combine, state_name, time_met, tree_leaves
 from .workflow import SERVICE_TIMEOUT
@@ -329,7 +329,7 @@ class MonitorEngine:
         values = {"name": self.entry.title, "rule": rule["name"], "sensor": "", "value": "", "unit": "", "limit": ""}
         if chosen is not None:
             state = self.hass.states.get(chosen["entity_id"])
-            values["sensor"] = display_name(self.hass, chosen["entity_id"])
+            values["sensor"] = notify_name(self.hass, chosen["entity_id"])
             values["unit"] = str(state.attributes.get("unit_of_measurement") or "") if state is not None else ""
             values["kind"] = chosen["kind"]
             if chosen["kind"] == "value":

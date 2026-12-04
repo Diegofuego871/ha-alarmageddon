@@ -40,7 +40,7 @@ from .const import (
     MAINTENANCE_START_DELAY,
     MAINTENANCE_STORE_KEY,
 )
-from .devices import battery_of, display_name
+from .devices import battery_of, notify_name
 from .notify import async_persist, async_send, build_payload, text
 
 _LOGGER = logging.getLogger(__name__)
@@ -158,7 +158,7 @@ class Maintenance:
         return found
 
     def _name(self, entity_id: str) -> str:
-        return display_name(self.hass, entity_id)
+        return notify_name(self.hass, entity_id)
 
     def _time(self, when: datetime) -> str:
         return dt_util.as_local(when).strftime(text(self.hass, "time_format"))
