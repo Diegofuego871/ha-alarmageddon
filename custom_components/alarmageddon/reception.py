@@ -19,6 +19,7 @@ leer, statt dass die Liste scheitert. Der Recorder kennt diese Werte nicht, daru
 
 from __future__ import annotations
 
+from bisect import bisect_left, insort
 import logging
 import statistics
 import time
@@ -26,10 +27,10 @@ from datetime import timedelta
 from typing import Any
 
 from homeassistant.const import EVENT_HOMEASSISTANT_STOP, STATE_UNAVAILABLE, STATE_UNKNOWN
-from homeassistant.core import CALLBACK_TYPE, Event, HomeAssistant, callback
+from homeassistant.core import CALLBACK_TYPE, Event, HassJob, HomeAssistant, callback
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
-from homeassistant.helpers.event import async_track_time_interval
+from homeassistant.helpers.event import async_call_later, async_track_time_interval
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
@@ -264,6 +265,10 @@ def _block(values: list[float], start: float) -> list[float]:
     return [round(start), round(statistics.median(values), 1), round(min(values), 1), round(max(values), 1)]
 
 
+def _start(block: list[float]) -> float:
+    return block[0]
+
+
 def _hour(blocks: list[list[float]], start: float) -> list[float]:
     return [round(start), round(statistics.median(b[1] for b in blocks), 1), min(b[2] for b in blocks), max(b[3] for b in blocks)]
 
@@ -273,7 +278,8 @@ class ReceptionLog:
 
     def __init__(self, hass: HomeAssistant) -> None:
         self.hass = hass
-        self._store: Store[dict[str, Any]] = Store(hass, 1, STORE_KEY)
+        # Serialisiert im Executor (1.141.0): wir übergeben immer eine eigene Kopie (_snapshot), die niemand mehr verändert
+        self._store: Store[dict[str, Any]] = Store(hass, 1, STORE_KEY, serialize_in_event_loop=False)
         self._kind: dict[str, str] = {}
         self._blocks: dict[str, list[list[float]]] = {}
         self._hours: dict[str, list[list[float]]] = {}
@@ -282,7 +288,7 @@ class ReceptionLog:
         self._open_hour: dict[str, list[Any]] = {}
         # Rohwerte der letzten Minuten [(Zeit, Wert)] für die Glättung; nur im Arbeitsspeicher
         self._recent: dict[str, list[tuple[float, float]]] = {}
-        self._save_pending = False
+        self._unsub_save: CALLBACK_TYPE | None = None  # ein verzögertes Schreiben steht aus (siehe _save_soon)
         self._unsub_tick: CALLBACK_TYPE | None = None
         self._unsub_stop: CALLBACK_TYPE | None = None
 
@@ -309,18 +315,25 @@ class ReceptionLog:
         if self._unsub_stop is not None:
             self._unsub_stop()
             self._unsub_stop = None
+        if self._unsub_save is not None:
+            self._unsub_save()
+            self._unsub_save = None
 
     async def _async_stop(self, _event: Event) -> None:
         if self._unsub_tick is not None:
             self._unsub_tick()
             self._unsub_tick = None
+        if self._unsub_save is not None:
+            self._unsub_save()
+            self._unsub_save = None
         self.prune(time.time())
-        await self._store.async_save(self.data())
+        await self._store.async_save(self._snapshot())
 
     def load(self, stored: dict[str, Any], now: float) -> None:
         def rows(raw: Any) -> dict[str, list[list[float]]]:
+            # Zeitlich sortiert (1.141.0): `prune` kürzt nur noch vorne (siehe dort)
             return {
-                str(dev): [list(b) for b in items if isinstance(b, list) and len(b) == 4]
+                str(dev): sorted((list(b) for b in items if isinstance(b, list) and len(b) == 4), key=_start)
                 for dev, items in (raw or {}).items()
                 if isinstance(items, list)
             }
@@ -343,14 +356,29 @@ class ReceptionLog:
     def data(self) -> dict[str, Any]:
         return {"kind": self._kind, "blocks": self._blocks, "hours": self._hours, "open": self._open, "open_hours": self._open_hour}
 
-    def _save_soon(self) -> None:
-        if not self._save_pending:
-            self._save_pending = True
-            self._store.async_delay_save(self._data_for_save, SAVE_DELAY)
+    def _snapshot(self) -> dict[str, Any]:
+        """
+        Eigene Kopie für das Schreiben im Executor: der Event-Loop zeichnet weiter auf. Ein abgeschlossener Block oder eine Stunde ändert sich nie,
+        die Listen darum herum und die laufenden Blöcke (Werte kommen dazu) werden kopiert.
+        """
+        return {
+            "kind": dict(self._kind),
+            "blocks": {dev: list(rows) for dev, rows in self._blocks.items()},
+            "hours": {dev: list(rows) for dev, rows in self._hours.items()},
+            "open": {dev: [o[0], list(o[1])] for dev, o in self._open.items()},
+            "open_hours": {dev: [o[0], list(o[1])] for dev, o in self._open_hour.items()},
+        }
 
-    def _data_for_save(self) -> dict[str, Any]:
-        self._save_pending = False
-        return self.data()
+    def _save_soon(self) -> None:
+        # Ein Termin SAVE_DELAY nach der ersten ungeschriebenen Messung, nie verschoben. Eigener Zeitgeber statt Store.async_delay_save (1.141.0): dort
+        # riefe der Store die Datenfunktion im Executor auf, während der Event-Loop weiter aufzeichnet. Beim Beenden schreibt _async_stop.
+        if self._unsub_save is None:
+            self._unsub_save = async_call_later(self.hass, SAVE_DELAY, HassJob(self._write_due, "alarmageddon reception log", cancel_on_shutdown=True))
+
+    @callback
+    def _write_due(self, _now: Any = None) -> None:
+        self._unsub_save = None
+        self.hass.async_create_task(self._store.async_save(self._snapshot()), "alarmageddon reception log")
 
     # -- Aufzeichnen --
 
@@ -432,7 +460,8 @@ class ReceptionLog:
         if current is None or not current[1]:
             return
         block = _block(current[1], current[0])
-        self._blocks.setdefault(dev, []).append(block)
+        # Sortiert einfügen: geht die Uhr zurück (Zeitabgleich), bleibt die Liste trotzdem zeitlich geordnet (prune kürzt nur vorne)
+        insort(self._blocks.setdefault(dev, []), block, key=_start)
         hour_start = block[0] - (block[0] % HOUR_SECONDS)
         hour = self._open_hour.get(dev)
         if hour is not None and hour[0] != hour_start:
@@ -446,7 +475,7 @@ class ReceptionLog:
     def _close_hour(self, dev: str) -> None:
         hour = self._open_hour.pop(dev, None)
         if hour is not None and hour[1]:
-            self._hours.setdefault(dev, []).append(_hour(hour[1], hour[0]))
+            insort(self._hours.setdefault(dev, []), _hour(hour[1], hour[0]), key=_start)
 
     def prune(self, now: float) -> None:
         # Abgelaufene laufende Blöcke und Stunden abschliessen, auch von Geräten ohne neue Messung; sonst blieben sie "laufend"
@@ -456,11 +485,16 @@ class ReceptionLog:
         hour_start = now - (now % HOUR_SECONDS)
         for dev in [d for d, h in self._open_hour.items() if h[0] != hour_start]:
             self._close_hour(dev)
+        # Nur vorne kürzen (1.141.0): die Listen sind zeitlich sortiert (load, _close), bis 1.140.x wurde jede Minute jede Liste neu gebaut
         for rows, keep in ((self._blocks, KEEP_BLOCKS), (self._hours, KEEP_HOURS)):
+            limit = now - keep
             for dev in list(rows):
-                kept = [b for b in rows[dev] if b[0] >= now - keep]
-                if kept:
-                    rows[dev] = kept
+                items = rows[dev]
+                if items and items[0][0] >= limit:
+                    continue
+                cut = bisect_left(items, limit, key=_start)
+                if cut < len(items):
+                    rows[dev] = items[cut:]
                 else:
                     rows.pop(dev)
         for dev in [d for d in self._kind if d not in self._blocks and d not in self._hours and d not in self._open and d not in self._open_hour]:

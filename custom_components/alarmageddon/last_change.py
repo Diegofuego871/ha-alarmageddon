@@ -90,24 +90,31 @@ def _item(item: Any) -> tuple[datetime, str] | None:
     return (when, str(state)) if isinstance(when, datetime) and state is not None else None
 
 
-async def async_history_changes(hass: HomeAssistant, entities: list[str]) -> dict[str, str]:
-    """Letzte echte Änderung je Sensor aus dem Verlauf; ohne Recorder oder ohne Wechsel in 90 Tagen fehlt der Eintrag."""
-    if not entities or "recorder" not in hass.config.components:
-        return {}
-    from homeassistant.components.recorder import get_instance, history  # noqa: PLC0415 - nur mit Recorder
+def _history_changes(hass: HomeAssistant, start: datetime, entities: list[str]) -> dict[str, str]:
+    """
+    Im Executor des Recorders (1.141.0): Verlauf lesen und gleich dort auswerten. Bei vielen Sensoren und 90 Tagen sind das sehr viele Einträge;
+    Zeiten lesen, sortieren und den letzten Wechsel suchen hielt sonst den Event-Loop an.
+    """
+    from homeassistant.components.recorder import history  # noqa: PLC0415 - nur mit Recorder
 
-    start = dt_util.utcnow() - timedelta(days=HISTORY_DAYS)
-    try:
-        states = await get_instance(hass).async_add_executor_job(
-            partial(history.get_significant_states, hass, start, None, entities,
-                    significant_changes_only=False, minimal_response=True, no_attributes=True)
-        )
-    except Exception:  # noqa: BLE001 - die Liste darf wegen des Verlaufs nie ausfallen
-        _LOGGER.exception("Sensor history could not be read")
-        return {}
+    states = history.get_significant_states(hass, start, None, entities, significant_changes_only=False, minimal_response=True, no_attributes=True)
     out: dict[str, str] = {}
     for entity_id in entities:
         items = sorted(p for item in states.get(entity_id, []) if (p := _item(item)))
         if (found := last_real_change(items)) is not None:
             out[entity_id] = found.isoformat()
     return out
+
+
+async def async_history_changes(hass: HomeAssistant, entities: list[str]) -> dict[str, str]:
+    """Letzte echte Änderung je Sensor aus dem Verlauf; ohne Recorder oder ohne Wechsel in 90 Tagen fehlt der Eintrag."""
+    if not entities or "recorder" not in hass.config.components:
+        return {}
+    from homeassistant.components.recorder import get_instance  # noqa: PLC0415 - nur mit Recorder
+
+    start = dt_util.utcnow() - timedelta(days=HISTORY_DAYS)
+    try:
+        return await get_instance(hass).async_add_executor_job(partial(_history_changes, hass, start, entities))
+    except Exception:  # noqa: BLE001 - die Liste darf wegen des Verlaufs nie ausfallen
+        _LOGGER.exception("Sensor history could not be read")
+        return {}

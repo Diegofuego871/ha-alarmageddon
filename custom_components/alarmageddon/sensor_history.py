@@ -209,21 +209,25 @@ async def async_get_stats(hass: HomeAssistant) -> SensorStats:
 # ---------- Ereignisse aus dem Verlauf ----------
 
 
+def _states(hass: HomeAssistant, entity_id: str, start: datetime) -> list[tuple[datetime, str]]:
+    """Im Executor des Recorders (1.141.0): lesen und gleich dort Zeiten lesen und sortieren; bei 30 Tagen eines unruhigen Sensors hielt das sonst den Event-Loop an."""
+    from homeassistant.components.recorder import history  # noqa: PLC0415 - nur mit Recorder
+
+    states = history.get_significant_states(hass, start, None, [entity_id], significant_changes_only=False, minimal_response=True, no_attributes=True)
+    return sorted(p for item in states.get(entity_id, []) if (p := _item(item)))
+
+
 async def async_states(hass: HomeAssistant, entity_id: str, start: datetime) -> list[tuple[datetime, str]]:
     """Zustände eines Sensors ab `start` aus dem Recorder, aufsteigend; ohne Recorder oder bei einem Fehler leer."""
     if "recorder" not in hass.config.components:
         return []
-    from homeassistant.components.recorder import get_instance, history  # noqa: PLC0415 - nur mit Recorder
+    from homeassistant.components.recorder import get_instance  # noqa: PLC0415 - nur mit Recorder
 
     try:
-        states = await get_instance(hass).async_add_executor_job(
-            partial(history.get_significant_states, hass, start, None, [entity_id],
-                    significant_changes_only=False, minimal_response=True, no_attributes=True)
-        )
+        return await get_instance(hass).async_add_executor_job(partial(_states, hass, entity_id, start))
     except Exception:  # noqa: BLE001 - die Ansicht darf wegen des Verlaufs nie ausfallen
         _LOGGER.exception("Sensor history could not be read")
         return []
-    return sorted(p for item in states.get(entity_id, []) if (p := _item(item)))
 
 
 def periods(items: list[tuple[datetime, str]], start: datetime) -> list[dict[str, Any]]:

@@ -12,17 +12,15 @@ Texte: das Panel formuliert sie in der Sprache von HA.
 from __future__ import annotations
 
 import asyncio
-import copy
-import json
 import logging
 from datetime import datetime, timedelta
 from functools import partial
 from typing import Any
 
 from homeassistant.components.alarm_control_panel import AlarmControlPanelState
-from homeassistant.const import STATE_OFF, STATE_ON
-from homeassistant.core import CALLBACK_TYPE, Event, EventStateChangedData, HomeAssistant, callback
-from homeassistant.helpers.event import async_track_state_change_event
+from homeassistant.const import EVENT_HOMEASSISTANT_FINAL_WRITE, STATE_OFF, STATE_ON
+from homeassistant.core import CALLBACK_TYPE, Event, EventStateChangedData, HassJob, HomeAssistant, callback
+from homeassistant.helpers.event import async_call_later, async_track_state_change_event
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
@@ -33,7 +31,9 @@ from .const import (
     RECORDING_PRE_DELAY,
     RECORDING_PRE_MAX,
     RECORDING_PRE_SECONDS,
+    RECORDING_OPEN_STORE_KEY,
     RECORDING_PRE_TIMEOUT,
+    RECORDING_SAVE_DELAY,
     RECORDINGS_ENTRIES_KEEP,
     RECORDINGS_KEEP,
     RECORDINGS_STORE_KEY,
@@ -55,7 +55,29 @@ _LIMITED_NOTIFIED = ("sensor_offline", "sensor_report")
 
 
 def _store(hass: HomeAssistant, entry_id: str) -> Store:
-    return Store(hass, 1, f"{RECORDINGS_STORE_KEY}.{entry_id}")
+    # Serialisiert im Executor (1.141.0): wir übergeben immer eine eigene Kopie (_snapshot), die niemand mehr verändert
+    return Store(hass, 1, f"{RECORDINGS_STORE_KEY}.{entry_id}", serialize_in_event_loop=False)
+
+
+def _open_store(hass: HomeAssistant, entry_id: str) -> Store:
+    """Der laufende Alarm allein (1.141.0, siehe RECORDING_OPEN_STORE_KEY)."""
+    return Store(hass, 1, f"{RECORDING_OPEN_STORE_KEY}.{entry_id}", serialize_in_event_loop=False)
+
+
+def _merge_open(recordings: list[dict[str, Any]], running: Any) -> list[dict[str, Any]]:
+    """
+    Den laufenden Alarm aus seiner eigenen Ablage zu den übrigen legen. Er ist neuer als ein offener Stand desselben Alarms in der Hauptablage
+    (Versionen bis 1.140.x schrieben den laufenden dorthin); steht derselbe Alarm dort schon abgeschlossen, gilt der abgeschlossene: er wurde zuletzt
+    geschrieben (die Hauptablage geht beim Abschliessen vor dem Löschen der eigenen Ablage auf die Platte).
+    """
+    if not isinstance(running, dict) or not isinstance(running.get("entries"), list) or running.get("end") is not None:
+        return recordings
+    same = next((i for i, r in enumerate(recordings) if r.get("id") == running.get("id")), None)
+    if same is None:
+        return [running, *recordings]
+    if recordings[same].get("end") is not None:
+        return recordings
+    return [running, *recordings[:same], *recordings[same + 1:]]
 
 
 class AlarmRecorder:
@@ -64,6 +86,7 @@ class AlarmRecorder:
         self._ctl = controller
         self._entry_id = entry_id
         self._store = _store(hass, entry_id)
+        self._open_store = _open_store(hass, entry_id)
         # Neueste zuerst; der erste Eintrag ist offen, solange "end" fehlt
         self.recordings: list[dict[str, Any]] = []
         # Zähler der Änderungen (wie im Ereignisprotokoll): spart dem Panel die ganze Antwort, solange nichts dazukam
@@ -72,7 +95,13 @@ class AlarmRecorder:
         self._ack_by: str | None = None  # von wem der laufende Alarm quittiert wurde (None: nicht quittiert)
         self._unsubs: list[CALLBACK_TYPE] = []
         self._unsub_sensors: CALLBACK_TYPE | None = None
-        self._save_pending = False  # ein verzögertes Schreiben steht aus (siehe _save)
+        # Schreiben (1.141.0): ein Termin RECORDING_SAVE_DELAY nach der ersten ungeschriebenen Änderung, nie verschoben (siehe _save). `_dirty_all`:
+        # die abgeschlossenen Alarme haben sich geändert (Hauptablage); `_dirty_open`: nur der laufende (eigene, kleine Ablage)
+        self._dirty_all = False
+        self._dirty_open = False
+        self._unsub_save: CALLBACK_TYPE | None = None
+        self._unsub_final: CALLBACK_TYPE | None = None
+        self._write_lock = asyncio.Lock()  # Schreibvorgänge in der Reihenfolge ihrer Abbilder: nie ein älterer Stand nach einem neueren
         self._pre_task: asyncio.Task | None = None  # liest den Vorlauf des laufenden Alarms aus dem Verlauf
         self._public: list[dict[str, Any]] = []
         self._public_rev = -1
@@ -85,8 +114,18 @@ class AlarmRecorder:
 
     async def async_load(self) -> None:
         data = await self._store.async_load()
-        if isinstance(data, list):
-            self.recordings = [r for r in data if isinstance(r, dict) and isinstance(r.get("entries"), list)]
+        recordings = [r for r in data if isinstance(r, dict) and isinstance(r.get("entries"), list)] if isinstance(data, list) else []
+        try:
+            running = await self._open_store.async_load()
+        except Exception:  # noqa: BLE001 - eine beschädigte Ablage des laufenden Alarms lässt die übrigen Alarme, wie sie sind
+            _LOGGER.warning("The stored running alarm recording could not be read and is ignored")
+            running = None
+        if running is not None:
+            recordings = _merge_open(recordings, running)
+            if not recordings or recordings[0] is not running:
+                self._save_open()  # die eigene Ablage nennt einen abgeschlossenen oder ungültigen Alarm: beim nächsten Schreiben weg damit
+        if isinstance(data, list) or running is not None:
+            self.recordings = recordings
             # "Gesehen" (1.82.0): Alarme aus früheren Versionen tragen die Angabe nicht und gelten als gesehen (nach dem Update zeigt nichts einen alten Alarm an);
             # jeder neue Alarm beginnt mit seen = False (_begin)
             for record in self.recordings:
@@ -225,7 +264,10 @@ class AlarmRecorder:
         now = dt_util.utcnow().isoformat()
         record = {"id": now, "start": now, "end": None, "ended_by": None, "mode": self._ctl.mode, "sensor": self._ctl.triggered_by, "entries": [], "seen": False}
         self.recordings.insert(0, record)
+        count = len(self.recordings)
         self._prune()
+        if len(self.recordings) != count:
+            self._save()  # ein alter Alarm fiel weg: auch die Hauptablage
         self.rev += 1
         # Der erste Sensor hat schon angesprochen, bevor wir zuhören: mit dem echten Zeitpunkt nachtragen
         sensor = self._ctl.triggered_by
@@ -247,14 +289,18 @@ class AlarmRecorder:
             _LOGGER.exception("The lead-in of the alarm recording could not be started")
 
     def _plan_snapshot(self) -> dict[str, Any] | None:
-        """Der Plan, wie er jetzt ist (Formen, Sensoren, Kennungen der Bilder; nie ein Bild selbst); None ohne Plan oder bei einem zu grossen."""
+        """
+        Der Plan, wie er jetzt ist (Formen, Sensoren, Kennungen der Bilder; nie ein Bild selbst); None ohne Plan oder bei einem zu grossen. Grösse und
+        Kopie hält der Plan bereit (1.141.0, `Plans.snapshot_of`): beim Auslösen läuft so weder `json.dumps` noch eine tiefe Kopie vor den Alarmaktionen.
+        """
         plans = self.hass.data.get(DATA_PLANS)
-        floors = plans.floors_of(self._entry_id) if plans is not None else None
-        if not floors:
+        snapshot = plans.snapshot_of(self._entry_id) if plans is not None else None
+        if snapshot is None:
             return None
-        if len(json.dumps(floors)) > RECORDING_PLAN_MAX:
+        size, floors = snapshot
+        if size > RECORDING_PLAN_MAX or floors is None:
             return None
-        return {"floors": copy.deepcopy(floors)}
+        return {"floors": floors}
 
     @callback
     def _stop_pre(self) -> None:
@@ -285,7 +331,8 @@ class AlarmRecorder:
                 return  # inzwischen gelöscht
             record["pre"] = {"from": begin.isoformat(), "entries": entries}
             self.rev += 1
-            self._save()
+            # Der Alarm läuft meist noch: dann nur seine eigene Ablage
+            self._save_open() if record is self.current else self._save()
         except asyncio.CancelledError:
             raise
         except Exception:  # noqa: BLE001 - der Vorlauf ist Zusatz
@@ -353,7 +400,7 @@ class AlarmRecorder:
                 return
         entries.append({"t": dt_util.utcnow().isoformat(), **entry})
         self.rev += 1
-        self._save()
+        self._save_open()
 
     @callback
     def _finish(self, by: str | None, reason: str | None = None) -> None:
@@ -370,17 +417,69 @@ class AlarmRecorder:
 
     @callback
     def _save(self) -> None:
+        """Alles schreiben: die abgeschlossenen Alarme (Hauptablage) und den laufenden (eigene Ablage, ohne laufenden wird sie gelöscht)."""
+        self._dirty_all = True
+        self._schedule()
+
+    @callback
+    def _save_open(self) -> None:
+        """Nur der laufende Alarm hat sich geändert (1.141.0): im Alarm wird alle paar Sekunden nur er geschrieben, nie alle Alarme der Anlage."""
+        self._dirty_open = True
+        self._schedule()
+
+    @callback
+    def _schedule(self) -> None:
         # Verzögert: bei einem flatternden Sensor nicht bei jedem Eintrag schreiben. Aber nur einen Termin planen (wie Settings._save_soon):
         # Store.async_delay_save verschiebt ihn bei jedem Aufruf, und in einem Alarm mit laufend neuen Einträgen (Bewegungsmelder) stünde die
         # Aufzeichnung sonst erst am Ende auf der Platte; fiele Home Assistant mitten im Alarm aus (Strom weg), wäre sie verloren.
-        if self._save_pending:
-            return
-        self._save_pending = True
-        self._store.async_delay_save(self._data_for_save, 2)
+        # Eigener Zeitgeber statt Store.async_delay_save (1.141.0): dort riefe der Store die Datenfunktion im Executor auf, während der Event-Loop die
+        # Listen weiter ändert. Beim Beenden von Home Assistant wird geschrieben, auch ohne Entladen der Anlage.
+        if self._unsub_save is None:
+            self._unsub_save = async_call_later(self.hass, RECORDING_SAVE_DELAY, HassJob(self._write_due, "alarmageddon alarm recording", cancel_on_shutdown=True))
+        if self._unsub_final is None:
+            self._unsub_final = self.hass.bus.async_listen_once(EVENT_HOMEASSISTANT_FINAL_WRITE, self._final_write)
 
-    def _data_for_save(self) -> list[dict[str, Any]]:
-        self._save_pending = False
-        return self.recordings
+    @callback
+    def _write_due(self, _now: Any = None) -> None:
+        self._unsub_save = None
+        job = self._snapshot()
+        if job is not None:
+            self.hass.async_create_task(self._async_write(*job), "alarmageddon alarm recording")
+
+    def _snapshot(self, everything: bool = False) -> tuple[list[dict[str, Any]] | None, bool, dict[str, Any] | None] | None:
+        """
+        Was zu schreiben ist, als eigene Kopie (der Store serialisiert sie im Executor, der Event-Loop ändert die Listen weiter): (abgeschlossene
+        Alarme oder None, ob die Ablage des laufenden zu schreiben ist, der laufende oder None). Flach genügt: ein Alarm ändert nach dem Anlegen nur
+        Schlüssel der obersten Ebene (`end`, `seen`, `pre`, `truncated`), und Einträge kommen nur beim laufenden dazu (die Liste wird mitkopiert); ein
+        Eintrag selbst ändert sich nie. None: nichts zu tun.
+        """
+        everything = everything or self._dirty_all
+        if not everything and not self._dirty_open:
+            return None
+        self._dirty_all = self._dirty_open = False
+        current = self.current
+        done = [dict(r) for r in self.recordings if r is not current] if everything else None
+        running = {**current, "entries": list(current["entries"])} if current is not None else None
+        return done, True, running
+
+    async def _async_write(self, done: list[dict[str, Any]] | None, write_open: bool, running: dict[str, Any] | None) -> None:
+        async with self._write_lock:
+            # Zuerst die abgeschlossenen: endet ein Alarm, steht er dort, bevor seine eigene Ablage verschwindet (ein Absturz dazwischen verliert nichts)
+            if done is not None:
+                await self._store.async_save(done)
+            if write_open:
+                if running is not None:
+                    await self._open_store.async_save(running)
+                else:
+                    await self._open_store.async_remove()
+
+    async def _final_write(self, _event: Event) -> None:
+        self._unsub_final = None  # hat schon gefeuert: nie mehr abmelden
+        if self._unsub_save is not None:
+            self._unsub_save()
+            self._unsub_save = None
+        if (job := self._snapshot()) is not None:
+            await self._async_write(*job)
 
     async def async_stop(self) -> None:
         for unsub in self._unsubs:
@@ -388,8 +487,14 @@ class AlarmRecorder:
         self._unsubs = []
         self._unwatch()
         self._stop_pre()
-        self._save_pending = False  # sofort schreiben verwirft den geplanten Termin
-        await self._store.async_save(self.recordings)
+        # Sofort alles schreiben; ein geplanter Termin und das Schreiben beim Beenden entfallen damit
+        if self._unsub_save is not None:
+            self._unsub_save()
+            self._unsub_save = None
+        if self._unsub_final is not None:
+            self._unsub_final()
+            self._unsub_final = None
+        await self._async_write(*self._snapshot(everything=True))
 
 
 def _to(state: str) -> str:
@@ -491,3 +596,4 @@ def valid_backup_recordings(raw: Any) -> list[dict[str, Any]]:
 
 async def async_remove_recordings(hass: HomeAssistant, entry_id: str) -> None:
     await _store(hass, entry_id).async_remove()
+    await _open_store(hass, entry_id).async_remove()
