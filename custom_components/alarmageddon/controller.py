@@ -175,9 +175,15 @@ class AlarmController:
         # (state_store). Ein Befehl, der noch auf die Code-Prüfung wartete, darf hier nichts mehr ändern und nichts schreiben: er überschriebe
         # sonst den Stand der neuen Instanz, und nach dem nächsten Neustart gälte der alte.
         self._stopped = False
-        # Zeitgeber, den das Wiederherstellen vormerkt (1.141.0, Code-Review H2): erst async_finish_restore stellt ihn, wenn Protokoll,
-        # Aufzeichnung, Meldungen und Aktionen zuhören (Frist, Ziel)
+        # Zeitgeber, den das Wiederherstellen vormerkt (1.141.0, Code-Review H2): erst async_listeners_ready stellt ihn, wenn Protokoll,
+        # Aufzeichnung und Meldungen zuhören (Frist, Ziel)
         self._resume_timer: tuple[datetime, Callable[[Any], None]] | None = None
+        # Scharf geworden, bevor die Aktionen zuhörten (1.141.1, Code-Review C): eine während des Neustarts abgelaufene Ausgangsverzögerung endet in
+        # async_listeners_ready, vor dem Start der Aktionen. Ihr Start holt nur einen Alarm nach, die Aktionen beim Scharfschalten holt __init__ nach
+        # (take_armed_before_actions). Jeder spätere Wechsel des Zustands löscht die Marke: dann hat der Zuhörer der Aktionen ihn selbst gesehen.
+        self._armed_before_actions: str | None = None
+        # Zustände der Sensoren beim Entladen der vorigen Instanz (_take_handover), ausgewertet in async_finish_restore (_replay_handover)
+        self._handover_states: dict[str, Any] = {}
         # Welche Abläufe der Alarmaktionen der laufende Alarm startet (siehe _flows_for und alarm_plan): der Modus, "always"
         # ("Immer aktiv") oder beide. Leer ohne Alarm.
         self.alarm_flows: list[str] = []
@@ -586,7 +592,8 @@ class AlarmController:
     def _hand_over_sensors(self) -> None:
         """
         Zustand der Sensoren für die nächste Instanz ablegen (1.87.0, Code-Review M1): beim Neuladen (jedes Speichern im Panel) hört kurz niemand
-        zu; was sich in dieser Zeit ändert, wertet die neue Instanz in async_finish_restore aus. Nie ein Fehler.
+        zu; was sich in dieser Zeit ändert, übernimmt die neue Instanz in async_listeners_ready und wertet es in async_finish_restore aus. Nie ein
+        Fehler.
         """
         try:
             states = {e: s.state for e in self.all_sensors() if (s := self.hass.states.get(e)) is not None}
@@ -678,6 +685,7 @@ class AlarmController:
     def _set(self, state: AlarmControlPanelState) -> None:
         if state != self.state:
             _LOGGER.debug("%s: %s -> %s", self.entry.title, self.state, state)
+            self._armed_before_actions = None
             # Beim Wiederherstellen gilt die gespeicherte Zeit (siehe async_restore)
             if not self._restoring:
                 self.state_since = dt_util.utcnow()
@@ -791,7 +799,7 @@ class AlarmController:
 
     @callback
     def _observe(self, entity: str, old_state: str | None, new_state: str | None) -> None:
-        """Ein Wechsel eines Sensors, live (`_on_sensor`) oder nach dem Neuladen nachgereicht (`_apply_handover`)."""
+        """Ein Wechsel eines Sensors, live (`_on_sensor`) oder nach dem Neuladen nachgereicht (`_replay_handover`)."""
         # Nur ein echter Wechsel von "zu" auf "offen" zählt. "nicht verfügbar" -> "offen" kommt nach jedem
         # Neustart und jeder Neuverbindung vor und wäre ein Fehlalarm. Ausnahme (1.87.0): ein Sensor, der zu war und ausfiel, während die
         # Anlage ihn überwachte, und offen zurückkommt (Funkstörung, Sabotage) zählt nach RETURN_CONFIRM als Öffnen (_return_confirmed).
@@ -950,10 +958,12 @@ class AlarmController:
         self._evaluate(entity, True, False, False)
 
     @callback
-    def _apply_handover(self) -> None:
+    def _take_handover(self) -> None:
         """
-        Nach dem Neuladen (1.87.0, Code-Review M1): Wechsel der Sensoren, die zwischen Entladen und Laden geschahen, wie live auswerten. Bis 1.86.x
-        ging ein Öffnen in dieser Zeit verloren. Nach einem Neustart von Home Assistant gibt es keine Übergabe: dann gilt das Verhalten wie bisher.
+        Nach dem Neuladen (1.87.0, Code-Review M1): das Gedächtnis der vorigen Instanz übernehmen (ausgefallen unter Überwachung, letzter gültiger
+        Zustand, Ausfälle in der Ausgangsverzögerung). Vor dem Ende einer abgelaufenen Verzögerung (1.141.1): sonst fehlte beim Scharfwerden ein
+        Ausfall aus der Ausgangsverzögerung. Die Wechsel selbst wertet erst _replay_handover aus, wenn auch die Aktionen zuhören. Nach einem
+        Neustart von Home Assistant gibt es keine Übergabe: dann gilt das Verhalten wie bisher.
         """
         item = self.hass.data.get(DATA_SENSOR_HANDOVER, {}).pop(self.entry.entry_id, None)
         if not isinstance(item, dict) or time.monotonic() - float(item.get("at", 0)) > SENSOR_HANDOVER_MAX_AGE:
@@ -965,7 +975,21 @@ class AlarmController:
         for entity, value in (item.get("last_valid") or {}).items():
             if entity in watched and entity not in self._last_valid:
                 self._last_valid[entity] = value
-        before = item.get("states") or {}
+        states = item.get("states")
+        self._handover_states = dict(states) if isinstance(states, dict) else {}
+
+    @callback
+    def _replay_handover(self) -> None:
+        """
+        Wechsel der Sensoren, die zwischen Entladen und Laden geschahen, wie live auswerten (1.87.0, Code-Review M1): bis 1.86.x ging ein Öffnen in
+        dieser Zeit verloren. Erst nach dem Ende einer schon abgelaufenen Verzögerung (1.141.1, Code-Review C, wie bis 1.140.x): sonst ersetzte ein
+        Fenster ohne Verzögerung, das während des Neuladens öffnete, die Haustür als Auslöser (Protokoll, Aufzeichnung und Meldung nannten das
+        Fenster); so ist es ein weiterer Sensor im Alarm.
+        """
+        before, self._handover_states = self._handover_states, {}
+        if not before:
+            return
+        watched = self.all_sensors()
         for entity in sorted(watched):
             state = self.hass.states.get(entity)
             if entity not in before or state is None or state.state == before[entity]:
@@ -1230,27 +1254,58 @@ class AlarmController:
         self._save_state()
 
     @callback
-    def async_finish_restore(self) -> None:
+    def async_listeners_ready(self) -> None:
         """
-        Nach dem Start aller Teile (Protokoll, Aufzeichnung, Meldungen, Aktionen) rufen. Eine wiederhergestellte Verzögerung läuft erst hier weiter
-        (1.141.0, H2); ist sie während des Neustarts abgelaufen, beginnt der Alarm (oder das Scharfwerden) erst hier: beim Wiederherstellen in der
-        Entität hört noch niemand zu, der Alarm stünde sonst nur im Zustand, ohne Sirene, ohne Meldung und ohne Aufzeichnung (so war es bis 1.57.0).
-        Zuerst die Wechsel der Sensoren während des Neuladens: ein Öffnen darin löst aus wie live, ein Ausfall in der Ausgangsverzögerung wird beim
-        Scharfwerden gemeldet.
+        Protokoll, Aufzeichnung und Meldungen hören zu (1.141.1, Code-Review C): eine wiederhergestellte Verzögerung läuft ab hier bis zu ihrer Frist
+        weiter, eine während des Neustarts abgelaufene endet jetzt (Alarm oder scharf). Beim Wiederherstellen in der Entität hört noch niemand zu:
+        der Alarm stünde sonst ohne Meldung, Eintrag und Aufzeichnung da (bis 1.57.0, und bis 1.140.x bei kurzer Restzeit).
+
+        Vor dem Start der Aktionen rufen, nie erst danach: ihr Start wartet, bis die Geräte eines gespeicherten Laufs zurückgestellt sind, Gerät für
+        Gerät bis zur Zeitgrenze. In 1.141.0 lief die Verzögerung erst danach weiter, mit hängenden Lautsprechern kam der Alarm Minuten zu spät.
+        Die Aktionen versäumen dabei keinen Wechsel: ihr Zuhörer steht, bevor ihr Start zum ersten Mal wartet, und einen Alarm, der vor ihrem
+        Start begann, holt der Start nach (workflow.async_start). Die Aktionen beim Scharfschalten holt der Start nicht nach: dafür die Marke
+        (take_armed_before_actions).
         """
+        # Das Gedächtnis der Sensoren zuerst: ein Ausfall in der Ausgangsverzögerung vor dem Neuladen wird beim Scharfwerden gemeldet
         try:
-            self._apply_handover()
+            self._take_handover()
         except Exception:  # noqa: BLE001 - Zusatz: die Anlage läuft in jedem Fall
-            _LOGGER.exception("%s: applying the sensor changes during the reload failed", self.entry.title)
+            _LOGGER.exception("%s: taking over the sensor states of the reload failed", self.entry.title)
         resume, self._resume_timer = self._resume_timer, None
         # Nur, wenn die Anlage noch in der Verzögerung steht: Deaktivieren, ein Alarm und neues Scharfschalten heben den vorgemerkten Zeitgeber auf
         # (_cancel_timer)
-        if resume is not None and not self._stopped and self.state in (AlarmControlPanelState.ARMING, AlarmControlPanelState.PENDING):
-            when, action = resume
-            if when <= dt_util.utcnow():
-                action()
-            else:
-                self._schedule(when, action)
+        if resume is None or self._stopped or self.state not in (AlarmControlPanelState.ARMING, AlarmControlPanelState.PENDING):
+            return
+        when, action = resume
+        if when > dt_util.utcnow():
+            self._schedule(when, action)
+            return
+        action()  # im Zweifel alarmieren: die Frist ist um
+        if self.state in STATE_MODE:
+            self._armed_before_actions = self.mode
+
+    @callback
+    def take_armed_before_actions(self) -> str | None:
+        """
+        Der Modus, wenn async_listeners_ready die Anlage scharf geschaltet hat, bevor die Aktionen zuhörten, und der Zustand seither gleich ist
+        (_set löscht die Marke bei jedem Wechsel); einmal abgeholt, danach None. __init__ startet damit die Aktionen beim Scharfschalten, die der
+        Start der Aktionen nicht nachholt (bis 1.140.x fehlten sie nach einer während des Neustarts abgelaufenen Ausgangsverzögerung).
+        """
+        mode, self._armed_before_actions = self._armed_before_actions, None
+        return mode
+
+    @callback
+    def async_finish_restore(self) -> None:
+        """
+        Nach dem Start aller Teile, auch der Aktionen, rufen: die Wechsel der Sensoren während des Neuladens auswerten wie live (ein Öffnen löst aus).
+        Erst hier, nach dem Ende einer schon abgelaufenen Verzögerung in async_listeners_ready (1.141.1, Code-Review C; 1.141.0 wertete sie davor
+        aus). Ohne vorherigen Aufruf von async_listeners_ready holt es diesen nach: eine vorgemerkte Verzögerung bleibt nie stehen.
+        """
+        self.async_listeners_ready()
+        try:
+            self._replay_handover()
+        except Exception:  # noqa: BLE001 - Zusatz: die Anlage läuft in jedem Fall
+            _LOGGER.exception("%s: applying the sensor changes during the reload failed", self.entry.title)
 
     def _restore(self, last_state: str | None, data: dict[str, Any] | None) -> None:
         data = data or {}
@@ -1294,10 +1349,10 @@ class AlarmController:
         if last_state in STATE_MODE and mode:
             self._go_armed()
         elif last_state in (AlarmControlPanelState.ARMING, AlarmControlPanelState.PENDING) and mode:
-            # Verzögerungen laufen erst ab async_finish_restore weiter (1.141.0, Code-Review H2): bis dahin hören Protokoll, Aufzeichnung und
-            # Meldungen nicht zu. Bis 1.140.x stellte das Wiederherstellen den Zeitgeber sofort; lief die Restzeit vor dem Start der übrigen Teile
-            # ab, begann der Alarm ohne Meldung, Eintrag und Aufzeichnung. Abgelaufen (oder ohne Frist): sofort in async_finish_restore, im Zweifel
-            # alarmieren. Bis dahin steht die Anlage in der Verzögerung.
+            # Verzögerungen laufen erst ab async_listeners_ready weiter (1.141.0, Code-Review H2; seit 1.141.1 vor dem Start der Aktionen): bis
+            # dahin hören Protokoll, Aufzeichnung und Meldungen nicht zu. Bis 1.140.x stellte das Wiederherstellen den Zeitgeber sofort; lief die
+            # Restzeit vor dem Start der übrigen Teile ab, begann der Alarm ohne Meldung, Eintrag und Aufzeichnung. Abgelaufen (oder ohne Frist):
+            # sofort in async_listeners_ready, im Zweifel alarmieren. Bis dahin steht die Anlage in der Verzögerung.
             when = deadline if deadline is not None and remaining is not None and remaining > 0 else now
             arming = last_state == AlarmControlPanelState.ARMING
             self._set(AlarmControlPanelState.ARMING if arming else AlarmControlPanelState.PENDING)
