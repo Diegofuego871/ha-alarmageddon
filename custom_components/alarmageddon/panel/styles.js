@@ -2692,9 +2692,12 @@ dialog.ag-dlg#ag-plmark { width: min(560px, calc(100vw - 24px)); }
 :host([narrow]) .ag-pl-keep { padding: 0 12px; }
 .ag-pl-head + .ag-pl-note { margin-top: 10px; }
 /* Handy entsperrt: die Stockwerke behalten die ganze Breite, die vier Knöpfe stehen darunter rechtsbündig auf einer Zeile */
-:host([narrow]) .ag-pl-head.unl { flex-wrap: wrap; row-gap: 10px; }
-:host([narrow]) .ag-pl-head.unl > .ag-pl-floors { flex: 1 1 100%; }
-:host([narrow]) .ag-pl-head.unl > .ag-pl-headbtns { margin-left: auto; }
+:host([narrow]) .ag-pl-head.unl { flex-wrap: wrap; row-gap: 10px; column-gap: 8px; }
+/* Die Stockwerke werden nie zusammengedrückt: passen sie mit den Knöpfen nicht auf eine Zeile, rutschen die Knöpfe darunter (rechtsbündig) */
+:host([narrow]) .ag-pl-head.unl > .ag-pl-floors { flex: 1 0 auto; }
+:host([narrow]) .ag-pl-head.unl > .ag-pl-headbtns { margin-left: auto; gap: 6px; }
+:host([narrow]) .ag-pl-head.unl .ag-pl-headbtns .ag-iconbtn { width: 38px; height: 38px; }
+:host([narrow]) .ag-pl-head.unl .ag-pl-keep { height: 38px; padding: 0 10px; gap: 4px; }
 .ag-pl-keeprow { display: flex; align-items: center; gap: 10px; margin: 0 0 10px; }
 .ag-pl-keeprow > .ag-btn { flex: 1 1 auto; justify-content: center; }
 :host(:not([narrow])) .ag-pl-keeprow > .ag-btn { flex: 0 0 auto; }
