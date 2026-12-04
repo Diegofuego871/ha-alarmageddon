@@ -7,6 +7,23 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [1.142.0] - 2026-12-04
+
+Korrekturen aus einer Code-Review von 1.141.0, und Warten, bis ein Gerät zurückgeschaltet ist.
+
+### Hinzugefügt
+
+- "Gerät schalten" mit "Nach einer Zeit rückgängig machen" kann warten, bis das Gerät zurückgeschaltet ist ("Warten, bis zurückgeschaltet"); die Zeit zählt über Neuladen und Neustart, Deaktivieren schaltet sofort zurück.
+
+### Geändert
+
+- In einer Aktions-Gruppe mit Anzahl läuft jeder Schritt genau so oft wie eingestellt: eine Runde wartet auf die Kopie eines nebenher laufenden Schritts aus der vorigen Runde (ein Ton "bis zum Deaktivieren" spielt weiterhin einmal).
+
+### Behoben
+
+- Ein begonnener Gegendienst von "Nach einer Zeit rückgängig machen" wird nicht mehr abgebrochen, wenn sein Lauf endet (Deaktivieren, Neuladen, ein Alarm übernimmt, eine nach dem Neustart fortgesetzte Verzögerung); das Gerät wird immer zurückgeschaltet, nie zweimal.
+- Nach einem Neustart wird ein Lauf, der während des Aufräumens beginnt (Deaktivieren, ein Alarm), nicht mehr ersetzt; ein Alarm übernimmt die vorgemerkten Gegendienste mit ihrer Zeit, jeder andere Lauf schaltet sie sofort zurück.
+
 ## [1.141.0] - 2026-12-04
 
 Code-Review: Korrekturen im Zustandsautomaten, an den Push-Knöpfen und an der Empfangsprüfung.
@@ -3238,6 +3255,7 @@ Erste Vorabversion: der Kern der Alarmanlage mit Unterstützung für Apple HomeK
 - **Neustart:** Zustand, Verzögerungen und Alarm laufen nach einem Neustart oder beim Ändern der Optionen weiter. Eine Eingangsverzögerung, die während des Neustarts abgelaufen ist, wird zum Alarm. Ein Sensor, der aus "nicht verfügbar" als offen zurückkommt, löst nicht aus.
 - **Sprachen:** Englisch und Deutsch.
 
+[1.142.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.142.0
 [1.141.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.141.0
 [1.140.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.140.0
 [1.139.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.139.1

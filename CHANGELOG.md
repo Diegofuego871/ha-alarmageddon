@@ -7,6 +7,23 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.142.0] - 2026-12-04
+
+Fixes from a code review of 1.141.0, and waiting until a device is switched back.
+
+### Added
+
+- "Switch device" with "Undo after a time" can wait until the device is switched back ("Wait until switched back"); the time counts across reloads and restarts, disarming switches back at once.
+
+### Changed
+
+- In an action group with a number of rounds, every step runs exactly as often as set: a round waits for the copy of a step running alongside from the round before (a sound "until disarmed" still plays once).
+
+### Fixed
+
+- A counter-service of "Undo after a time" that had already started is no longer cut off when its run ends (disarming, reload, an alarm taking over, or a delay resumed after a restart); the device is always switched back, never twice.
+- After a restart, a run that starts while Alarmageddon is cleaning up (disarming, an alarm) is no longer replaced; an alarm takes over the pending counter-services with their time, any other run switches them back at once.
+
 ## [1.141.0] - 2026-12-04
 
 Code review: fixes in the state machine, the push buttons and the delivery check.
@@ -3238,6 +3255,7 @@ First pre-release: the alarm core with Apple HomeKit support. The graphical setu
 - **Restart:** state, delays and alarm continue after a restart or when the options change. An entry delay that ran out during the restart becomes an alarm. A sensor that comes back from "unavailable" as open does not trigger.
 - **Languages:** English and German.
 
+[1.142.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.142.0
 [1.141.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.141.0
 [1.140.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.140.0
 [1.139.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.139.1
