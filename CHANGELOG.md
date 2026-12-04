@@ -7,6 +7,12 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.139.0] - 2026-12-04
+
+### Changed
+
+- **Plan: saving the view is a floppy disk** (wish of a user): with the lock open, a round button with a floppy disk saves the section on this device; it stands directly right of the floors, far from the lock, so a tap no longer hits the wrong button. It replaces "Keep this view" and is the same on the computer, the tablet and the phone. The info button next to it is gone.
+
 ## [1.138.0] - 2026-12-04
 
 Includes the changes from 1.135.1, 1.136.0 and 1.137.0.
@@ -3171,6 +3177,7 @@ First pre-release: the alarm core with Apple HomeKit support. The graphical setu
 - **Restart:** state, delays and alarm continue after a restart or when the options change. An entry delay that ran out during the restart becomes an alarm. A sensor that comes back from "unavailable" as open does not trigger.
 - **Languages:** English and German.
 
+[1.139.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.139.0
 [1.138.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.138.0
 [1.135.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.135.0
 [1.133.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.133.0

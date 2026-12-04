@@ -7,6 +7,12 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [1.139.0] - 2026-12-04
+
+### Geändert
+
+- **Plan: die Ansicht speichert eine Diskette** (Wunsch eines Nutzers): bei offenem Schloss speichert ein runder Knopf mit Diskette den Ausschnitt auf diesem Gerät; er steht direkt rechts neben den Stockwerken, weit weg vom Schloss, damit ein Tipp nicht mehr den falschen Knopf trifft. Er ersetzt "Ansicht fixieren" und ist am Computer, am Tablet und am Handy gleich. Der Info-Knopf daneben fällt weg.
+
 ## [1.138.0] - 2026-12-04
 
 Enthält die Änderungen aus 1.135.1, 1.136.0 und 1.137.0.
@@ -3171,6 +3177,7 @@ Erste Vorabversion: der Kern der Alarmanlage mit Unterstützung für Apple HomeK
 - **Neustart:** Zustand, Verzögerungen und Alarm laufen nach einem Neustart oder beim Ändern der Optionen weiter. Eine Eingangsverzögerung, die während des Neustarts abgelaufen ist, wird zum Alarm. Ein Sensor, der aus "nicht verfügbar" als offen zurückkommt, löst nicht aus.
 - **Sprachen:** Englisch und Deutsch.
 
+[1.139.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.139.0
 [1.138.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.138.0
 [1.135.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.135.0
 [1.133.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.133.0

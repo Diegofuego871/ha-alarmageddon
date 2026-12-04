@@ -112,27 +112,33 @@ for (const mobile of [false, true]) {
       check(`${tag}: entsperrt: das Mausrad zoomt`, st3.w > st2.w * 1.1, `${st3.w} / ${st2.w}`);
     }
     // Seit 1.117.0: das Schloss allein merkt nichts, nur "Ansicht fixieren"
-    check(`${tag}: entsperrt und verändert: der Knopf "Ansicht fixieren" ist da und frei, gemerkt ist noch nichts`, await s.ev("const b=r.querySelector('.ag-pl-card [data-pv=view-keep]'); return !!b && !b.disabled && !localStorage.getItem('alarmageddon.planview')"));
+    check(`${tag}: entsperrt und verändert: die Diskette ist da und frei, gemerkt ist noch nichts`, await s.ev("const b=r.querySelector('.ag-pl-card [data-pv=view-keep]'); return !!b && !b.disabled && !localStorage.getItem('alarmageddon.planview')"));
     await s.tap('.ag-pl-card [data-pv="lock"]');
-    check(`${tag}: Schloss ohne "Ansicht fixieren" geschlossen: der ganze Plan ist wieder da, nichts ist gemerkt`, await s.ev("const st=r.querySelector('.ag-pl-card .ag-pl-view > .ag-pl-stage').getBoundingClientRect(); const f=r.querySelector('.ag-pl-card [data-pv-view]').getBoundingClientRect(); return Math.abs(st.width / f.width - 1) < 0.01 && !localStorage.getItem('alarmageddon.planview') && !r.querySelector('.ag-pl-card [data-pv=view-keep]')"));
+    check(`${tag}: Schloss ohne Speichern geschlossen: der ganze Plan ist wieder da, nichts ist gemerkt`, await s.ev("const st=r.querySelector('.ag-pl-card .ag-pl-view > .ag-pl-stage').getBoundingClientRect(); const f=r.querySelector('.ag-pl-card [data-pv-view]').getBoundingClientRect(); return Math.abs(st.width / f.width - 1) < 0.01 && !localStorage.getItem('alarmageddon.planview') && !r.querySelector('.ag-pl-card [data-pv=view-keep]')"));
     await s.tap('.ag-pl-card [data-pv="lock"]');
-    check(`${tag}: frisch entsperrt, nichts verändert: "Ansicht fixieren" ist gesperrt`, await s.ev("return r.querySelector('.ag-pl-card [data-pv=view-keep]').disabled"));
-    // 1.118.0 (Wunsch des Nutzers 2026-12-02: "braucht mir zu viel Platz"): der Hinweis steht hinter dem runden Info-Knopf
-    // 1.135.0 (Wunsch des Nutzers 2026-12-04): Info, Fixieren, Schloss und Bearbeiten in dieser Reihenfolge auf einer Zeile im Kopf; am Handy steht
-    // "Fixieren" (kurz), die Stockwerke behalten dort ihre eigene Zeile
-    const row = await s.ev(`const h=r.querySelector('.ag-pl-card .ag-pl-head'); const b=[...h.querySelectorAll('.ag-pl-headbtns > *')].filter((x) => x.getBoundingClientRect().width > 0); const box=b.map((x) => x.getBoundingClientRect()); const k=h.querySelector('[data-pv=view-keep]'); const i=h.querySelector('[data-pv=lock-info]');
-      return { order: b.map((x) => x.dataset.pv).join(), line: box.every((q) => Math.abs((q.top + q.height / 2) - (box[0].top + box[0].height / 2)) < 2), rising: box.every((q, n) => !n || q.left > box[n - 1].right - 1), text: [...k.querySelectorAll('span')].filter((x) => getComputedStyle(x).display !== 'none').map((x) => x.textContent).join(), inside: box.every((q) => q.right <= h.getBoundingClientRect().right + 1), floors: Math.round(h.querySelector('.ag-pl-floors').getBoundingClientRect().width), hint: !!r.querySelector('.ag-pl-card [data-pv-lockhint]'), border: parseFloat(getComputedStyle(i).borderTopWidth), row: !r.querySelector('.ag-pl-keeprow') }`);
-    check(`${tag}: entsperrt: Info, "${lang === "de" ? (mobile ? "Fixieren" : "Ansicht fixieren") : (mobile ? "Keep" : "Keep this view")}", Schloss und Bearbeiten auf einer Zeile im Kopf, kein Hinweistext, keine eigene Zeile mehr`, row.order === (mobile ? "view-keep,lock,edit" : "lock-info,view-keep,lock,edit") && row.line && row.rising && row.inside && row.text === (lang === "de" ? (mobile ? "Fixieren" : "Ansicht fixieren") : (mobile ? "Keep" : "Keep this view")) && !row.hint && (mobile || row.border >= 1) && row.row && row.floors >= (mobile ? 250 : 300), JSON.stringify(row));
+    check(`${tag}: frisch entsperrt, nichts verändert: die Diskette ist gesperrt`, await s.ev("return r.querySelector('.ag-pl-card [data-pv=view-keep]').disabled"));
+    // 1.139.0 (Wunsch des Nutzers 2026-12-04): kein Info-Knopf und kein "Fixieren" mehr, nur ein runder Knopf mit Diskette direkt rechts neben den
+    // Stockwerken, weit weg vom Schloss; überall gleich (Computer, Tablet, Handy)
+    const row = await s.ev(`const h=r.querySelector('.ag-pl-card .ag-pl-head'); const k=h.querySelector('[data-pv=view-keep]'); const strip=h.querySelector('.ag-pl-strip'); const lock=h.querySelector('[data-pv=lock]');
+      const kb=k.getBoundingClientRect(), sb=strip.getBoundingClientRect(), lb=lock.getBoundingClientRect();
+      return { inFloors: !!k.closest('.ag-pl-floors'), round: Math.abs(kb.width - kb.height) < 1.5 && parseFloat(getComputedStyle(k).borderTopLeftRadius) >= kb.width / 2 - 1, disk: !!k.querySelector('svg') && !k.textContent.trim(),
+        nextToFloors: Math.abs(kb.left - sb.right) < 16 && Math.abs((kb.top + kb.height / 2) - (sb.top + sb.height / 2)) < 3, farFromLock: lb.top >= kb.bottom + 8 ? 999 : lb.left - kb.right, info: !!h.querySelector('[data-pv=lock-info]'), hint: !!r.querySelector('.ag-pl-card [data-pv-lockhint]'),
+        btns: [...h.querySelectorAll('.ag-pl-headbtns > *')].map((x) => x.dataset.pv).join(), label: k.getAttribute('aria-label') }`);
+    check(`${tag}: entsperrt: nur die runde Diskette direkt neben den Stockwerken, ohne Text, kein Info-Knopf, Schloss und Stift rechts`, row.inFloors && row.round && row.disk && row.nextToFloors && !row.info && !row.hint && row.btns === "lock,edit" && row.label === (lang === "de" ? "Ansicht auf diesem Gerät speichern" : "Save this view on this device"), JSON.stringify(row));
+    check(`${tag}: die Diskette hat deutlich Abstand zum Schloss (gleiche Zeile mindestens 40 px, sonst eine eigene Zeile darunter)`, row.farFromLock >= 40, String(row.farFromLock));
+    if (mobile) {
+      // Zwei Stockwerke wie beim Nutzer: alles auf einer Zeile, und die Diskette steht trotzdem weit weg vom Schloss
+      await s.sim("const f=window.__planGet().floors; window.__setPlans(f.slice(0, 2)); return 1");
+      await s.ev("r.host._fetch(); return 1");
+      await s.waitFor("return r.querySelectorAll('.ag-pl-card [data-pv=floor]').length === 2");
+      const two = await s.ev("const h=r.querySelector('.ag-pl-card .ag-pl-head'); const k=h.querySelector('[data-pv=view-keep]').getBoundingClientRect(); const l=h.querySelector('[data-pv=lock]').getBoundingClientRect(); return { same: Math.abs(k.top - l.top) < 4, gap: l.left - k.right }");
+      check(`${tag}: zwei Stockwerke: Diskette, Schloss und Stift auf einer Zeile, mit mindestens 30 px Abstand zwischen Diskette und Schloss`, two.same && two.gap >= 30, JSON.stringify(two));
+      await s.sim("window.__setPlans(window.__sampleFloors()); return 1");
+      await s.ev("r.host._fetch(); return 1");
+      await s.waitFor("return r.querySelectorAll('.ag-pl-card [data-pv=floor]').length === 3");
+    }
     // Schloss-Animation (1.135.0, Variante A): Bügel und Körper als eigene Teile, nach dem Tipp läuft die Animation
     check(`${tag}: das Schloss hat einen eigenen Bügel und ist offen gedreht`, await s.ev("const b=r.querySelector('.ag-pl-card [data-pv=lock]'); const sh=b.querySelector('.ag-lk-sh'); return !!sh && !!b.querySelector('.ag-lk-bd') && b.classList.contains('on') && getComputedStyle(sh).transform !== 'none'"));
-    // Am Handy gibt es den Info-Knopf nicht (1.136.0, Wunsch des Nutzers 2026-12-04)
-    if (mobile) check(`${tag}: kein Info-Knopf am Handy`, await s.ev("const b=r.querySelector('.ag-pl-card [data-pv=lock-info]'); return !b || b.getBoundingClientRect().width === 0"));
-    else {
-      await s.tap('.ag-pl-card [data-pv="lock-info"]');
-      check(`${tag}: der Info-Knopf zeigt den Hinweis`, await s.waitFor("return (r.querySelector('.ag-pl-card [data-pv-lockhint]')?.textContent || '').length > 40 && r.querySelector('.ag-pl-card [data-pv=lock-info]').getAttribute('aria-expanded') === 'true'"));
-      await s.tap('.ag-pl-card [data-pv="lock-info"]');
-      check(`${tag}: und blendet ihn wieder aus`, await s.waitFor("return !r.querySelector('.ag-pl-card [data-pv-lockhint]')"));
-    }
     await s.tap('.ag-pl-card [data-pv="zoom-in"]');
     await s.tap('.ag-pl-card [data-pv="zoom-in"]');
     await s.tap('.ag-pl-card [data-pv="view-keep"]');

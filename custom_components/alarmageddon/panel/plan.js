@@ -739,16 +739,15 @@ export class PlanUi {
         <b data-pv-part="zoomlabel">${Math.round(view.z * 100)} %</b><button class="ag-iconbtn" data-pv="zoom-in" title="${t("plZoomIn")}" aria-label="${t("plZoomIn")}">${ic("plus", 20)}</button>
         <button class="ag-iconbtn" data-pv="zoom-fit" title="${t("plZoomFit")}" aria-label="${t("plZoomFit")}">${ic("fit", 20)}</button></div>`
       : "";
-    // Entsperrt (1.135.0, Wunsch des Nutzers 2026-12-04): Info-Knopf und "Fixieren" stehen links neben dem Schloss in der Kopfzeile, keine eigene
-    // Zeile mehr; am Handy heisst der Knopf kurz "Fixieren", damit alles auf eine Zeile passt
+    // Entsperrt (1.139.0, Wunsch des Nutzers 2026-12-04, ersetzt Info-Knopf und "Fixieren" aus 1.135.0): nur ein runder Knopf mit Diskette, direkt
+    // rechts neben den Stockwerken und damit weit weg vom Schloss (am Handy traf man sonst leicht den falschen Knopf); überall gleich
     const keep = this.unlocked
-      ? `<button class="ag-iconbtn ag-pl-round ag-pl-info ${this.lockInfo ? "on" : ""}" data-pv="lock-info" aria-expanded="${Boolean(this.lockInfo)}" title="${t("plLockInfo")}" aria-label="${t("plLockInfo")}">${ic("info", 18)}</button><button class="ag-btn primary ag-pl-keep" data-pv="view-keep" title="${t("plViewKeep")}" ${this.viewChanged() ? "" : "disabled"}>${ic("check", 18)}<span class="ag-pl-keepl">${t("plViewKeep")}</span><span class="ag-pl-keeps">${t("plViewKeepShort")}</span></button>`
+      ? `<button class="ag-iconbtn ag-pl-round ag-pl-save" data-pv="view-keep" title="${t("plViewKeep")}" aria-label="${t("plViewKeep")}" ${this.viewChanged() ? "" : "disabled"}>${ic("floppy", 20)}</button>`
       : "";
-    const unlockedNote = this.unlocked && this.lockInfo ? `<div class="ag-pl-note" role="status" data-pv-lockhint>${ic("lockOpen", 18)}<span>${t("plLockHint")}</span></div>` : "";
     const missing = floor.image && this.img(floor.image) === "error" ? `<div class="ag-pl-note warn">${ic("alert", 18)}<span>${t("plMissingImage")}</span></div>` : "";
     const empty = !floor.marks.length && !floor.rooms.length ? `<div class="ag-pl-note">${ic("info", 18)}<span><b>${t("plFloorEmpty")}</b> ${t("plFloorEmptyText")}</span></div>` : "";
     // data-pv="card": ein Klick auf eine leere Stelle der Karte hebt die Auswahl eines Raums auf (Wunsch des Nutzers 2026-12-01)
-    const main = `<div class="ag-card ag-pl-card" data-pv="card"><div class="ag-pl-head ${this.unlocked ? "unl" : ""}"><div class="ag-pl-floors"><span class="ag-oav on" aria-hidden="true">${ic("layers", 20)}</span>${strip}</div><span class="ag-wf-btns ag-pl-headbtns">${keep}${lock}${edit}</span></div>${unlockedNote}
+    const main = `<div class="ag-card ag-pl-card" data-pv="card"><div class="ag-pl-head ${this.unlocked ? "unl" : ""}"><div class="ag-pl-floors"><span class="ag-oav on" aria-hidden="true">${ic("layers", 20)}</span>${strip}${keep}</div><span class="ag-wf-btns ag-pl-headbtns">${lock}${edit}</span></div>
       <div class="ag-pl-viewbox" style="--plh: ${floor.h || 750}"><div class="ag-pl-view ${this.unlocked ? "free" : ""} ${PlanUi.viewIsDefault(view) ? "" : "zoomed"}" data-pv-view style="aspect-ratio: 1000 / ${floor.h || 750}">${this.stageHtml(floor, { model, view })}</div>${this._tipHtml(floor, model)}${zoom}</div>${missing}${empty}${this._legend()}</div>`;
     return `<div class="ag-pl-grid">${main}<div class="ag-pl-side">${this._roomCard(floor, model)}${this._activeCard(rows, model)}</div></div>`;
   }
@@ -813,10 +812,6 @@ export class PlanUi {
         return false;
       }
       return true;
-    } else if (act === "lock-info") {
-      // Der Hinweis zum Schloss steht hinter dem Info-Knopf (1.118.0, Wunsch des Nutzers 2026-12-02: "braucht mir zu viel Platz")
-      this.lockInfo = !this.lockInfo;
-      this.host._renderList();
     } else if (act === "tip-close") {
       this.tip = null;
       this.host._renderList();
@@ -825,7 +820,6 @@ export class PlanUi {
       // gemerkte Ansicht zurück; nur "Ansicht fixieren" speichert den Ausschnitt.
       this.unlocked = !this.unlocked;
       this._lockAt = performance.now();
-      this.lockInfo = false;
       this.tip = null;
       this.views = this._loadViews();
       this.host._renderList();

@@ -2690,23 +2690,17 @@ dialog.ag-dlg#ag-plmark { width: min(560px, calc(100vw - 24px)); }
 .ag-pl-row .ag-iconbtn { width: 34px; height: 34px; flex: none; }
 .ag-pl-note.ag-pl-toolhint { margin: 0 0 10px; align-items: center; flex-wrap: wrap; }
 .ag-pl-note.ag-pl-toolhint .ag-btn { margin-left: auto; }
-/* Entsperrt (1.135.0): Info und "Fixieren" links neben dem Schloss; am Handy der kurze Text */
-.ag-pl-headbtns .ag-pl-info { color: var(--ag-primary); border-color: color-mix(in srgb, var(--ag-primary) 55%, transparent); background: var(--ag-primary-soft); }
-.ag-pl-keep { padding: 0 14px; gap: 6px; white-space: nowrap; }
-.ag-pl-keeps { display: none; }
-:host([narrow]) .ag-pl-keepl { display: none; }
-/* Am Handy ohne Info-Knopf (1.136.0, Wunsch des Nutzers 2026-12-04): so passen Fixieren, Schloss und Stift neben zwei Stockwerke */
-:host([narrow]) .ag-pl-headbtns .ag-pl-info { display: none; }
-:host([narrow]) .ag-pl-keeps { display: inline; }
-:host([narrow]) .ag-pl-keep { padding: 0 12px; }
+/* Entsperrt (1.139.0, Wunsch des Nutzers 2026-12-04): ein runder Knopf mit Diskette direkt rechts neben den Stockwerken, weit weg vom Schloss;
+   ohne Änderung des Ausschnitts gesperrt */
+.ag-pl-floors > .ag-pl-save { flex: none; width: 40px; height: 40px; margin-left: 4px; color: var(--ag-primary); border-color: color-mix(in srgb, var(--ag-primary) 55%, transparent); background: var(--ag-primary-soft); }
+.ag-pl-floors > .ag-pl-save:disabled { color: var(--ag-text3); border-color: var(--ag-divider); background: transparent; opacity: .7; }
 .ag-pl-head + .ag-pl-note { margin-top: 10px; }
-/* Handy entsperrt: die Stockwerke behalten die ganze Breite, die vier Knöpfe stehen darunter rechtsbündig auf einer Zeile */
+/* Handy entsperrt: die Stockwerke (mit der Diskette) behalten die ganze Breite, Schloss und Stift stehen sonst darunter rechtsbündig */
 :host([narrow]) .ag-pl-head.unl { flex-wrap: wrap; row-gap: 10px; column-gap: 8px; }
 /* Die Stockwerke werden nie zusammengedrückt: passen sie mit den Knöpfen nicht auf eine Zeile, rutschen die Knöpfe darunter (rechtsbündig) */
 :host([narrow]) .ag-pl-head.unl > .ag-pl-floors { flex: 1 0 auto; }
 :host([narrow]) .ag-pl-head.unl > .ag-pl-headbtns { margin-left: auto; gap: 6px; }
 :host([narrow]) .ag-pl-head.unl .ag-pl-headbtns .ag-iconbtn { width: 38px; height: 38px; }
-:host([narrow]) .ag-pl-head.unl .ag-pl-keep { height: 38px; padding: 0 10px; gap: 4px; }
 .ag-pl-keeprow { display: flex; align-items: center; gap: 10px; margin: 0 0 10px; }
 .ag-pl-keeprow > .ag-btn { flex: 1 1 auto; justify-content: center; }
 :host(:not([narrow])) .ag-pl-keeprow > .ag-btn { flex: 0 0 auto; }
