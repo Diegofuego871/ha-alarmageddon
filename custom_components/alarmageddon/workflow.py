@@ -94,9 +94,12 @@ def step_budget(step: dict[str, Any]) -> float:
     if kind == "group":
         # Eine abgewartete Gruppe: jeder Schritt darin steht selbst unter Aufsicht (seine eigene Grenze), dazu die Mindestdauer je Runde.
         # Anzahl: so viele Runden; Dauer: die eingestellte Zeit und eine angefangene Runde. "Bis deaktiviert" wird nie abgewartet.
-        inner = sum(step_budget(item) for item in group_steps(step) if step_waits(item)) + 2 * GROUP_MIN_ROUND
         if step.get("mode") == "duration":
+            inner = sum(step_budget(item) for item in group_steps(step) if step_waits(item)) + 2 * GROUP_MIN_ROUND
             return max(1, int(step.get("seconds", 0) or 0)) + inner + WATCHDOG_GRACE
+        # Mit Anzahl wartet eine Runde auch auf die Kopie eines Schritts nebenher aus der vorigen Runde (1.141.1, Code-Review W6, _group): höchstens
+        # dessen eigene Grenze. Nur ein Schritt, der nie von selbst endet, wird nie abgewartet.
+        inner = sum(step_budget(item) for item in group_steps(step) if step_waits(item) or not never_ends(item)) + 2 * GROUP_MIN_ROUND
         return group_rounds(step) * inner + WATCHDOG_GRACE
     if kind in ("notify", "healthcheck"):
         return WATCHDOG_GRACE  # Meldungen gehen ohne Abwarten hinaus (auch die an einen HealthCheck-Dienst: eigene Aufgabe)
@@ -121,7 +124,31 @@ def step_budget(step: dict[str, Any]) -> float:
         # Lautstärke, letzter Start und Stopp je höchstens SERVICE_TIMEOUT, dazu ein angefangener Ton. Dazu das Merken des Zustands
         # vorher (SNAPSHOT_TIMEOUT) und das Zurückstellen danach (Stopp, Wiedergabe oder Lautstärke, Stummschaltung, Ausschalten)
         return int(duration or 0) + length + 3 * SERVICE_TIMEOUT + SNAPSHOT_TIMEOUT + 4 * SERVICE_TIMEOUT + extra + HANDOVER_TIMEOUT + WATCHDOG_GRACE
+    if waits_for_undo(step):
+        # "Warten, bis zurückgeschaltet" (1.141.1): der Aufruf, die eingestellte Zeit und der Gegendienst (je höchstens SERVICE_TIMEOUT); die Grenze
+        # liegt immer über der Zeit, die der Nutzer eingestellt hat
+        return int(step["undo_after"]) + 2 * SERVICE_TIMEOUT + HANDOVER_TIMEOUT + WATCHDOG_GRACE
     return SERVICE_TIMEOUT + HANDOVER_TIMEOUT + WATCHDOG_GRACE  # Aktion (und jeder künftige Typ, bis er eine eigene Grenze bekommt)
+
+
+def waits_for_undo(step: dict[str, Any]) -> bool:
+    """
+    "Gerät schalten" mit "Warten, bis zurückgeschaltet" (`wait_undo`, 1.141.1, Wunsch des Nutzers 2026-12-04): der Ablauf wartet nicht nur auf den
+    Aufruf, sondern bis der Gegendienst von "Nach einer Zeit rückgängig machen" ausgeführt ist. Nur zusammen mit "wait" und einer Zeit, zu der es einen
+    Gegendienst gibt; dieselbe Prüfung wie im Schema (schemas.valid_step), damit auch ein beschädigter Stand nie auf etwas wartet, das nie kommt.
+    """
+    if step.get("type") != "action" or step.get("wait_undo") is not True or step.get("wait") is not True:
+        return False
+    try:
+        seconds = int(step.get("undo_after") or 0)
+    except (TypeError, ValueError):
+        return False
+    return seconds > 0 and UNDO_SERVICES.get(str(step.get("action", "")).partition(".")[2]) is not None
+
+
+def never_ends(step: dict[str, Any]) -> bool:
+    """Endet dieser Schritt nie von selbst? Ein Ton "bis zum Deaktivieren" (Dauer 0): auf ihn lässt sich nicht warten."""
+    return step.get("type") == "sound" and step.get("duration") == 0
 
 
 def _player_count(step: dict[str, Any]) -> int:
@@ -245,6 +272,8 @@ class WorkflowRunner:
         # abgelegten Gruppen des Laufs starten dann wieder (_execute)
         self._endless: set[tuple[str, int]] = set()
         self._undo_tasks: dict[int, asyncio.Task] = {}  # Aufgabe je vorgemerktem Gegendienst (Schlüssel: der Eintrag), um ihn ersetzen zu können
+        # Gegendienste, deren Aufruf begonnen hat: sie laufen zu Ende, auch wenn ihr Lauf währenddessen endet (1.141.1, Code-Review W1, _undo_now)
+        self._undo_flights: set[asyncio.Task] = set()
         # Übergabe an einen neuen Alarm (1.87.0, Code-Review K1): Läufe, die gerade enden, während schon ein neuer Alarm beginnen kann (nach dem
         # Quittieren, Voralarm vor dem Alarm), und der Zustand vor dem alten Lauf für Geräte, die der neue Alarm übernommen hat. Bis 1.86.x stellte
         # der alte Lauf diese Geräte noch zurück, nachdem der neue Alarm sie geschaltet hatte (Sirene aus im Alarm, danach dauerhaft an).
@@ -289,12 +318,14 @@ class WorkflowRunner:
             # ist kein Alarmablauf: bis 1.57.0 liefen nach einem Neustart im Alarm seine Schritte weiter statt der Alarmaktionen.
             if self._ctl.state == AlarmControlPanelState.TRIGGERED and not saved.get("test") and not saved.get("after"):
                 self._begun = saved
+                # Die Gegendienste vor den Schritten: ein Schritt "Warten, bis zurückgeschaltet", an dem der Ablauf steht, wartet auf den vorgemerkten
+                # Gegendienst (1.141.1); die Schritte beginnen sofort (die Aufgaben starten ohne Umweg), er muss schon da sein
+                for entry in list(saved.get("undo") or []):
+                    self._arm_undo(saved, entry)  # Restzeit; war die Zeit schon um, schaltet es sofort zurück
                 self._spawn(saved, int(saved.get("index", 0) or 0))
                 also = saved.get("also")
                 if isinstance(also, dict) and also.get("trigger"):
                     self._spawn(saved, int(also.get("index", 0) or 0), str(also["trigger"]))
-                for entry in list(saved.get("undo") or []):
-                    self._arm_undo(saved, entry)  # Restzeit; war die Zeit schon um, schaltet es sofort zurück
                 if saved.get("hc"):
                     self._hc_apply(list(saved["hc"]), now=True)  # Wiederholen und Pausieren gehen nach dem Neustart weiter (1.80.0)
             else:
@@ -342,6 +373,14 @@ class WorkflowRunner:
         if isinstance(phase, str) and phase in (*SIDE_PHASES, "disarmed"):
             run["phase"] = phase
         try:
+            current = self._run
+            if current is not None:
+                # Während des Aufräumens (async_stop wartet auf die Ablage) hat schon ein neuer Lauf begonnen: Sensoren und Zuhörer sind da schon aktiv
+                # (Tür geöffnet, deaktiviert, Alarm). Er bleibt der laufende Lauf (1.141.1, Code-Review W5): bis 1.141.0 ersetzte ihn hier der Lauf ohne
+                # Schritte, seine Aufgaben liefen verwaist weiter (ohne Ablage, ohne Ende, ohne Übergabe seiner Töne an einen Alarm), ein Alarm startete
+                # seine Aktionen ein zweites Mal. Die Gegendienste gehen wie bei jedem anderen Ende des Laufs weiter.
+                self._adopt_undos(current, pending)
+                return
             self._run = run
             self._begun = run
             for entry in pending:
@@ -354,6 +393,19 @@ class WorkflowRunner:
                 self._run = None
                 self._begun = None
             self.hass.async_create_task(self._flush_undos(run))
+
+    def _adopt_undos(self, current: dict[str, Any], pending: list[dict[str, Any]]) -> None:
+        """
+        Gegendienste eines beendeten Laufs neben dem Alarm, während schon ein anderer Lauf läuft: ein Alarm übernimmt sie mit ihrer Zeit (wie _prepare), jeder
+        andere Lauf (neben dem Alarm, Test) schaltet sie sofort zurück, wie wenn er den Lauf abgelöst hätte (_stop_side_run).
+        """
+        if not current.get("test") and not current.get("after"):
+            for entry in pending:
+                current.setdefault("undo", []).append(entry)
+                self._arm_undo(current, entry)
+            self._store.async_delay_save(lambda: self._run or {}, 0)
+            return
+        self._background(self._flush_undos({"undo": list(pending)}))
 
     async def async_unload(self) -> None:
         """Beim Entladen (Neustart, neue Optionen) nur anhalten, nichts zurücksetzen: der Alarm geht weiter."""
@@ -1314,14 +1366,7 @@ class WorkflowRunner:
         elif kind == "healthcheck":
             self._healthcheck(step, test)
         elif kind == "action":
-            domain, _, service = str(step.get("action", "")).partition(".")
-            data = dict(step.get("data") or {})
-            if step.get("target"):
-                data["entity_id"] = list(step["target"])
-            if not test:
-                await self._await_free([t for t in data.get("entity_id") or [] if isinstance(t, str)])
-            await self._bounded(self.hass.services.async_call(domain, service, data, blocking=True), f"{domain}.{service}", targets=data.get("entity_id"))
-            self._plan_undo(step, domain, service, data)
+            await self._action(step, test, resumable)
         elif kind == "sound":
             await self._play(step, resumable)
         elif kind == "chime" and step.get("delay"):
@@ -1337,6 +1382,60 @@ class WorkflowRunner:
             # Aufgabe (_on_change), dieser Schritt kehrt vorher zurück und wird nicht selbst abgebrochen
             if not test:
                 self._ctl.acknowledge(self._notifier.text("by_step"))
+
+    async def _action(self, step: dict[str, Any], test: bool, resumable: bool) -> None:
+        """
+        "Gerät schalten". Mit "Warten, bis zurückgeschaltet" (waits_for_undo, 1.141.1) wartet der Schritt danach, bis der vorgemerkte Gegendienst
+        ausgeführt ist (oder der Lauf endet: Deaktivieren, Quittieren und das Ende eines Tests schalten sofort zurück). Die Zeit zählt ab dem Aufruf, auch
+        über Neuladen und Neustart: steht der Ablauf danach wieder an diesem Schritt, ruft er das Gerät nicht noch einmal auf und wartet nur den Rest
+        (nie länger als eingestellt). Die Grenze des Wächters liegt über der eingestellten Zeit (step_budget).
+        """
+        domain, _, service = str(step.get("action", "")).partition(".")
+        data = dict(step.get("data") or {})
+        if step.get("target"):
+            data["entity_id"] = list(step["target"])
+        hold = waits_for_undo(step)
+        if hold and resumable and self._begun_before():
+            await self._await_undo(self._find_undo(domain, service, data))
+            return
+        if not test:
+            await self._await_free([t for t in data.get("entity_id") or [] if isinstance(t, str)])
+        await self._bounded(self.hass.services.async_call(domain, service, data, blocking=True), f"{domain}.{service}", targets=data.get("entity_id"))
+        entry = self._plan_undo(step, domain, service, data)
+        if hold and entry is not None:
+            if resumable:
+                self._remaining(int(step["undo_after"]))  # merkt, dass der Schritt begonnen hat (für das Weitermachen nach einem Neustart)
+            await self._await_undo(entry)
+
+    def _begun_before(self) -> bool:
+        """Hat der Schritt, an dem der Ablauf steht, vor einem Neuladen oder Neustart schon begonnen (seine Zeit läuft, siehe _remaining)?"""
+        run = self._run
+        if run is None:
+            return False
+        lane = _LANE.get() or run.get("trigger")
+        saved = self._state(run, lane).get("until")
+        return isinstance(saved, dict) and saved.get("index") == self._positions.get(lane, 0)
+
+    def _find_undo(self, domain: str, service: str, data: dict[str, Any]) -> dict[str, Any] | None:
+        """Der vorgemerkte Gegendienst eines Schritts im laufenden Lauf (nach einem Neustart wieder vorgemerkt, async_start), wenn es ihn noch gibt."""
+        targets = data.get("entity_id")
+        wanted = {"domain": domain, "service": UNDO_SERVICES.get(service),
+                  "target": list(targets) if isinstance(targets, (list, tuple)) else [targets]}
+        return next((e for e in (self._run or {}).get("undo") or [] if self._same_undo(e, wanted)), None)
+
+    async def _await_undo(self, entry: dict[str, Any] | None) -> None:
+        """
+        Warten, bis der Gegendienst dieses Eintrags ausgeführt ist. Endet der Lauf vorher, endet seine Aufgabe mit ihm (der Eintrag wird sofort
+        zurückgeschaltet, _flush_undos). Ist er schon aus der Liste (er lief gerade), auf laufende Gegendienste warten, höchstens so lange wie ein Aufruf.
+        Nie abbrechen, was hier abgewartet wird: der Gegendienst gehört dem Lauf, nicht dem Schritt.
+        """
+        task = self._undo_tasks.get(id(entry)) if entry is not None else None
+        if task is not None:
+            await asyncio.wait({task})
+            return
+        running = [item for item in self._undo_flights if not item.done()]
+        if running:
+            await asyncio.wait(running, timeout=SERVICE_TIMEOUT)
 
     # ----- Aktions-Gruppe (1.59.0) -----
     #
@@ -1379,8 +1478,11 @@ class WorkflowRunner:
         first = True
         # Je Schritt der Gruppe (Stelle) höchstens eine laufende Kopie nebenher (1.141.0, Code-Review H4): bis 1.140.x startete jede Runde
         # jeden Schritt ohne "wait" neu, auch wenn er aus der vorigen Runde noch lief. Ein Ton "bis zum Deaktivieren" in einer Gruppe "bis
-        # deaktiviert" spielte so jede Sekunde (GROUP_MIN_ROUND) einmal mehr. Läuft die Kopie noch, lässt die Runde den Schritt aus: ein Ton mit
-        # Dauer wiederholt sich lückenlos, ein endloser Ton spielt einmal bis zum Deaktivieren.
+        # deaktiviert" spielte so jede Sekunde (GROUP_MIN_ROUND) einmal mehr. Läuft die Kopie noch, lässt die Runde den Schritt bei Dauer und "bis
+        # deaktiviert" aus (dort zählt die Zeit: ein Ton mit Dauer wiederholt sich lückenlos). Mit Anzahl wartet die Runde auf das Ende der Kopie
+        # (1.141.1, Code-Review W6, Entscheid des Nutzers 2026-12-04): jeder Schritt läuft genau so oft wie eingestellt, bis 1.141.0 spielte eine Gruppe
+        # "3 Runden: Ton 10 s nebenher, 5 s warten" den Ton nur einmal. Das Warten steht unter Aufsicht wie jeder abgewartete Schritt (seine Grenze aus
+        # step_budget, die Grenze der Gruppe rechnet es ein). Ein Schritt, der nie von selbst endet (Ton "bis zum Deaktivieren"), läuft einmal.
         alongside: dict[int, asyncio.Task] = {}
         while self._run is run:
             if rounds is not None and done >= rounds:
@@ -1402,7 +1504,11 @@ class WorkflowRunner:
                     if self._runs_alongside(item):
                         previous = alongside.get(position)
                         if previous is not None and not previous.done():
-                            continue  # die Kopie der vorigen Runde läuft noch: nie zweimal derselbe Schritt nebeneinander
+                            if rounds is None or never_ends(item):
+                                continue  # die Kopie der vorigen Runde läuft noch: nie zweimal derselbe Schritt nebeneinander
+                            await self._watched(asyncio.wait({previous}), step_budget(item), self._label(item))
+                            if self._run is not run:
+                                return
                         task = self._background(self._side(item, test, -1))
                         alongside[position] = task
                         self._side_tasks.add(task)
@@ -1536,15 +1642,18 @@ class WorkflowRunner:
     # Assistant setzt ihn mit der Restzeit fort, Deaktivieren und Quittieren (und das Ende eines Tests) schalten sofort zurück. Der
     # Gegendienst ist Zusatz wie jeder Aufruf: höchstens SERVICE_TIMEOUT, ein Fehler hält nichts auf.
 
-    def _plan_undo(self, step: dict[str, Any], domain: str, service: str, data: dict[str, Any]) -> None:
-        """Nach dem Aufruf eines Schritts mit "undo_after" den Gegendienst vormerken. Nie ein Hindernis: ein Fehler hier steht nur im Log."""
+    def _plan_undo(self, step: dict[str, Any], domain: str, service: str, data: dict[str, Any]) -> dict[str, Any] | None:
+        """
+        Nach dem Aufruf eines Schritts mit "undo_after" den Gegendienst vormerken; gibt den Eintrag zurück (für "Warten, bis zurückgeschaltet"). Nie ein
+        Hindernis: ein Fehler hier steht nur im Log.
+        """
         try:
             seconds = int(step.get("undo_after") or 0)
             inverse = UNDO_SERVICES.get(service)
             targets = data.get("entity_id")
             run = self._run
             if seconds <= 0 or inverse is None or run is None or not targets:
-                return
+                return None
             entry = {"domain": domain, "service": inverse, "target": list(targets) if isinstance(targets, (list, tuple)) else [targets],
                      "at": (dt_util.utcnow() + timedelta(seconds=seconds)).isoformat()}
             if _IN_GROUP.get():
@@ -1558,8 +1667,10 @@ class WorkflowRunner:
             run.setdefault("undo", []).append(entry)
             self._store.async_delay_save(lambda: self._run or {}, 0)
             self._arm_undo(run, entry)
+            return entry
         except Exception:  # noqa: BLE001 - der Schritt selbst ist erledigt, das Vormerken hält nichts auf
             _LOGGER.exception("%s: planning the undo of a step failed", self.entry.title)
+            return None
 
     @staticmethod
     def _same_undo(one: Any, other: dict[str, Any]) -> bool:
@@ -1583,12 +1694,21 @@ class WorkflowRunner:
             await self._sleep(left)
             await self._undo_now(run, entry)
         except asyncio.CancelledError:
-            raise  # der Eintrag bleibt im Lauf: Neuladen setzt ihn fort, Deaktivieren schaltet ihn zurück (_flush_undos)
+            # Vor der Zeit abgebrochen: der Eintrag bleibt im Lauf, Neuladen setzt ihn fort, Deaktivieren schaltet ihn zurück (_flush_undos). Hat der
+            # Aufruf schon begonnen, läuft er trotzdem zu Ende (_undo_now)
+            raise
         except Exception:  # noqa: BLE001 - ein Fehler hier hält nichts auf
             _LOGGER.exception("%s: the undo of a step failed", self.entry.title)
 
     async def _undo_now(self, run: dict[str, Any], entry: dict[str, Any]) -> None:
-        """Einen Eintrag zurücknehmen und den Gegendienst aufrufen. Der Eintrag wird zuerst entnommen: nie zweimal."""
+        """
+        Einen Eintrag zurücknehmen und den Gegendienst aufrufen. Der Eintrag wird zuerst entnommen: nie zweimal. Der Aufruf läuft als eigene Aufgabe und
+        endet nie mit dem Lauf, auch wenn der Lauf währenddessen endet (1.141.1, Code-Review W1). Bis 1.141.0 brach das Ende des Laufs (Deaktivieren,
+        Neuladen, ein Alarm oder ein fortgesetzter Lauf übernimmt) den Aufruf mitten drin ab; der Eintrag stand da schon nirgends mehr, weder in der
+        Liste, die sofort zurückschaltet, noch in der, die übergeben wird: die Steckdose mit der Sirene blieb an. Den Eintrag nach einem Abbruch noch
+        einmal aufzurufen ginge nicht: der abgebrochene Aufruf kann das Gerät schon erreicht haben, "toggle" schaltete dann zweimal. Begrenzt bleibt der
+        Aufruf wie jeder (SERVICE_TIMEOUT); das Ende eines Laufs wartet auf ihn, bevor es Geräte zurückstellt (_flush_undos).
+        """
         entries = run.get("undo") or []
         if entry not in entries:
             return
@@ -1598,18 +1718,31 @@ class WorkflowRunner:
         # Geräte, die inzwischen ein neuer Alarm schaltet, schaltet der alte Lauf nicht mehr zurück (1.87.0, Code-Review K1)
         targets = [str(t) for t in entry.get("target") or [] if not self._owned_by_alarm(run, str(t))]
         if targets:
-            self._mark_busy(run, targets)
-            try:
-                await self._call(str(entry.get("domain")), str(entry.get("service")), {"entity_id": targets})
-            finally:
-                self._mark_idle(run, targets)
+            flight = self._background(self._undo_call(run, str(entry.get("domain")), str(entry.get("service")), targets))
+            self._undo_flights.add(flight)
+            flight.add_done_callback(self._undo_flights.discard)
+            await asyncio.shield(flight)
+
+    async def _undo_call(self, run: dict[str, Any], domain: str, service: str, targets: list[str]) -> None:
+        """Der Aufruf eines Gegendienstes. Bis er endet, gilt das Gerät als geschaltet (ein neuer Alarm wartet kurz darauf, _await_free)."""
+        self._mark_busy(run, targets)
+        try:
+            await self._call(domain, service, {"entity_id": targets})
+        finally:
+            self._mark_idle(run, targets)
 
     async def _flush_undos(self, run: dict[str, Any]) -> None:
-        """Alle noch vorgemerkten Gegendienste sofort ausführen (Lauf zu Ende: Deaktivieren, Quittieren, Test beendet). Parallel, je höchstens SERVICE_TIMEOUT."""
-        entries = list(run.get("undo") or [])
-        if not entries:
-            return
-        await asyncio.gather(*(self._undo_now(run, entry) for entry in entries), return_exceptions=True)
+        """
+        Alle noch vorgemerkten Gegendienste sofort ausführen (Lauf zu Ende: Deaktivieren, Quittieren, Test beendet). Parallel, je höchstens SERVICE_TIMEOUT.
+        Gegendienste, deren Aufruf schon läuft, werden abgewartet, höchstens ebenso lange (1.141.1, Code-Review W1): erst danach stellt das Ende des Laufs
+        Geräte auf den Stand von vorher zurück, sonst käme ein laufendes Ausschalten nach dem Zurückstellen an.
+        """
+        calls = [self._undo_now(run, entry) for entry in list(run.get("undo") or [])]
+        running = [task for task in self._undo_flights if not task.done()]
+        if running:
+            calls.append(asyncio.wait(running, timeout=SERVICE_TIMEOUT))
+        if calls:
+            await asyncio.gather(*calls, return_exceptions=True)
 
     def _sound(self, name: Any, default: str) -> tuple[str, float] | None:
         """
@@ -1813,7 +1946,9 @@ class WorkflowRunner:
         late, self._late = list(self._late), set()
         side, self._side_tasks = list(self._side_tasks), set()
         self._endless = set()  # mit den Aufgaben enden auch die Gruppen "bis deaktiviert" dieses Laufs
-        self._undo_tasks = {}  # ihre Aufgaben sind unter den Aufgaben nebenher (die Einträge bleiben im Lauf: _flush_undos)
+        # Ihre Aufgaben sind unter den Aufgaben nebenher (noch nicht fällige Einträge bleiben im Lauf: _flush_undos); ein begonnener Aufruf läuft zu
+        # Ende (_undo_flights, nie hier abgebrochen)
+        self._undo_tasks = {}
         task, self._task = self._task, None
         also, self._also_task = self._also_task, None
         for item in late:
