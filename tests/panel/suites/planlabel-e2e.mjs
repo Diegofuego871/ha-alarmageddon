@@ -147,7 +147,13 @@ for (const mobile of [false, true]) {
 
     // ----- Ansicht: der Name steht an seiner Stelle, nicht greifbar -----
     await s.waitFor("return [...r.querySelectorAll('.ag-pl-card .ag-pl-rlab')].some((l)=>l.textContent.trim()==='Küche')");
-    const view = await label(".ag-pl-card", "Küche");
+    // Die Übersicht zeichnet nach dem Speichern neu: höchstens 5 s warten, bis der Name dort steht (bleibt er alt, scheitert die Prüfung unten)
+    let view = null;
+    for (let k = 0; k < 25; k++) {
+      view = await label(".ag-pl-card", "Küche");
+      if (view && Math.abs(view.x - want.lx) * view.px <= 2 && Math.abs(view.y - want.ly) * view.px <= 2) break;
+      await s.page.waitForTimeout(200);
+    }
     check(`${tag}: Ansicht: der Name steht mittig auf seinem Punkt (auf 2 px)`, Math.abs(view.x - want.lx) * view.px <= 2 && Math.abs(view.y - want.ly) * view.px <= 2, JSON.stringify({ view, want }));
     check(`${tag}: Ansicht: der Name ist nicht greifbar`, await s.ev("const l=[...r.querySelectorAll('.ag-pl-card .ag-pl-rlab')].find((x)=>x.textContent.trim()==='Küche'); return !l.classList.contains('mv') && getComputedStyle(l).pointerEvents === 'none'"));
 
