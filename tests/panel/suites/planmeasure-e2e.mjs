@@ -40,7 +40,7 @@ for (const lang of ["de", "en"]) {
     // ----- Regel der Überwachung ausgelöst: orange, nie rot -----
     await s.sim(`window.__systems[0].monitor_active = { ...(window.__systems[0].monitor_active || {}), m_test: { since: new Date().toISOString(), entity_id: "${TEMP}" } }`);
     await s.frame.evaluate(() => document.querySelector("alarmageddon-panel")._fetch());
-    check(`${tag}: mit ausgelöster Regel ist der Rahmen orange (nie rot)`, await s.waitFor(`const c=r.querySelector('.ag-pl-stage [data-pv="mark"][data-entity="${TEMP}"]')?.className || ''; return / warn /.test(' ' + c + ' ') && !/ alarm /.test(' ' + c + ' ')`), J(await mark(TEMP)));
+    check(`${tag}: mit ausgelöster Regel ist der Rahmen orange wie die Überwachung (seit 1.135.0 Klasse rule, nie die Farbe der Bewegung, nie rot)`, await s.waitFor(`const c=r.querySelector('.ag-pl-stage [data-pv="mark"][data-entity="${TEMP}"]')?.className || ''; return / rule /.test(' ' + c + ' ') && !/ warn /.test(' ' + c + ' ') && !/ alarm /.test(' ' + c + ' ')`), J(await mark(TEMP)));
     await s.tap(`.ag-pl-stage [data-pv="mark"][data-entity="${TEMP}"]`);
     await s.waitFor("return !!r.querySelector('.ag-pl-tip')");
     check(`${tag}: das Mini-Fenster nennt die ausgelöste Regel`, await s.ev(`return r.querySelector('.ag-pl-tip').textContent.includes(${J(t.rule)})`));

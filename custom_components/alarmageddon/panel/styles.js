@@ -89,6 +89,10 @@ export const CSS = `
   --ag-warning-soft: color-mix(in srgb, var(--ag-warning) 18%, transparent);
   --ag-error-soft: color-mix(in srgb, var(--ag-error) 13%, transparent);
   --ag-warning-text: color-mix(in srgb, var(--ag-warning) 70%, var(--ag-text));
+  /* Bewegung und offen auf dem Plan (1.135.0, Entscheid des Nutzers 2026-12-04, Mockup plan-wartung-v2 Variante B): ein festes Blau, nie die Akzentfarbe
+     (sie kann rot oder orange sein). Orange gehört der Wartung, Rot dem Alarm und der Störung. */
+  --ag-motion: #1e88e5;
+  --ag-motion-text: color-mix(in srgb, var(--ag-motion) 72%, var(--ag-text));
   --ag-shadow: 0 10px 30px rgba(0,0,0,.18);
   --ag-shadow-s: 0 1px 2px rgba(0,0,0,.06), 0 1px 8px rgba(0,0,0,.05);
   display: flex; flex-direction: column; height: 100%;
@@ -2486,6 +2490,19 @@ svg .ag-dl-i { background: none; }
 .ag-pl-view.free .ag-pl-room { cursor: grab; }
 .ag-pl-viewbox > .ag-pl-zoom { right: 10px; bottom: 10px; }
 .ag-pl-lock.on { background: var(--ag-primary-soft); color: var(--ag-primary); }
+/* Schloss der Plan-Ansicht (1.135.0, Variante A des Mockups schloss-animation-v1): der Bügel hebt sich und klappt um das rechte Bein auf, der Körper
+   nickt kurz; beim Schliessen rastet er mit leichtem Federn ein. Nur CSS-Animationen; --lk-d (negativ) setzt sie nach einem Neuzeichnen fort. */
+.ag-lk { overflow: visible; }
+.ag-lk-sh { fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; transform-box: view-box; transform-origin: 16px 10px; }
+.ag-lk-bd { fill: currentColor; transform-box: view-box; transform-origin: 12px 15.5px; }
+.ag-pl-lock.on .ag-lk-sh { transform: translateY(-2.6px) rotate(24deg); }
+.ag-pl-lock.go.on .ag-lk-sh { animation: ag-lk-open .4s ease-out var(--lk-d, 0ms) both; }
+.ag-pl-lock.go:not(.on) .ag-lk-sh { animation: ag-lk-close .4s ease-out var(--lk-d, 0ms) both; }
+.ag-pl-lock.go .ag-lk-bd { animation: ag-lk-nod .32s ease var(--lk-d, 0ms) both; }
+@keyframes ag-lk-open { 0% { transform: none; } 60% { transform: translateY(-3.2px) rotate(30deg); } 100% { transform: translateY(-2.6px) rotate(24deg); } }
+@keyframes ag-lk-close { 0% { transform: translateY(-2.6px) rotate(24deg); } 60% { transform: translateY(.6px) rotate(-3deg); } 100% { transform: none; } }
+@keyframes ag-lk-nod { 0% { transform: none; } 40% { transform: translateY(1.2px) scale(1.04, .96); } 100% { transform: none; } }
+@media (prefers-reduced-motion: reduce) { .ag-pl-lock.go .ag-lk-sh, .ag-pl-lock.go .ag-lk-bd { animation: none; } }
 .ag-pl-tip { position: absolute; z-index: 6; transform: translate(14px, 14px); width: max-content; min-width: 190px; max-width: min(260px, 72vw); padding: 10px 12px 12px; border-radius: 14px; background: var(--ag-card); color: var(--ag-text); border: 1px solid var(--ag-divider); box-shadow: 0 6px 22px rgba(0, 0, 0, .22); display: flex; flex-direction: column; gap: 6px; font-size: 13px; cursor: default; }
 .ag-pl-tip.flip-x { transform: translate(calc(-100% - 14px), 14px); }
 .ag-pl-tip.flip-y { transform: translate(14px, calc(-100% - 14px)); }
@@ -2511,7 +2528,7 @@ svg .ag-dl-i { background: none; }
 .ag-seg.ag-pl-strip > button { gap: 7px; flex: none; }
 :host([narrow]) .ag-seg.ag-pl-strip { display: flex !important; width: auto; }
 :host([narrow]) .ag-seg.ag-pl-strip > button { min-width: 56px; padding: 0 12px; }
-.ag-pl-badge { min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px; background: var(--ag-warning); color: #fff; font-size: 12px; font-weight: 600; display: inline-grid; place-items: center; box-sizing: border-box; }
+.ag-pl-badge { min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px; background: var(--ag-motion); color: #fff; font-size: 12px; font-weight: 600; display: inline-grid; place-items: center; box-sizing: border-box; }
 .ag-pl-badge.alarm { background: var(--ag-error); }
 .ag-pl-stage { --ag-pl-paper: #fbfaf6; position: relative; width: 100%; border-radius: 14px; overflow: hidden; background: var(--ag-pl-paper); border: 1px solid var(--ag-divider); user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 :host([dark]) .ag-pl-stage.dk { --ag-pl-paper: #1f2125; }
@@ -2532,10 +2549,10 @@ svg .ag-dl-i { background: none; }
 .ag-pl-stage.edit.t-select { cursor: default; }
 .ag-pl-load { position: absolute; inset: 0; display: grid; place-items: center; color: var(--ag-text3); }
 .ag-pl-room { fill: color-mix(in srgb, var(--ag-text) 3%, transparent); stroke: color-mix(in srgb, var(--ag-text2) 35%, transparent); stroke-width: 1.5; vector-effect: non-scaling-stroke; pointer-events: all; cursor: pointer; }
-.ag-pl-room.warn { fill: color-mix(in srgb, var(--ag-warning) 40%, transparent); stroke: var(--ag-warning); stroke-width: 2.5; }
+.ag-pl-room.warn { fill: color-mix(in srgb, var(--ag-motion) 36%, transparent); stroke: var(--ag-motion); stroke-width: 2.5; }
 .ag-pl-room.alarm { fill: color-mix(in srgb, var(--ag-error) 42%, transparent); stroke: var(--ag-error); stroke-width: 3; }
 /* Eine Zone im Bereich (seit 1.119.0): der Sensor gehört zu beiden, die kleinere Form leuchtet voll, die grössere nur schwach */
-.ag-pl-room.warn.soft { fill: color-mix(in srgb, var(--ag-warning) 13%, transparent); stroke: color-mix(in srgb, var(--ag-warning) 55%, transparent); stroke-width: 1.5; }
+.ag-pl-room.warn.soft { fill: color-mix(in srgb, var(--ag-motion) 12%, transparent); stroke: color-mix(in srgb, var(--ag-motion) 55%, transparent); stroke-width: 1.5; }
 .ag-pl-room.alarm.soft { fill: color-mix(in srgb, var(--ag-error) 15%, transparent); stroke: color-mix(in srgb, var(--ag-error) 60%, transparent); stroke-width: 2; }
 .ag-pl-kind { flex: none; font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: var(--ag-primary-soft); color: var(--ag-primary); }
 /* Name auf dem Plan in der Seitenleiste der gewählten Form: Beschriftung über der Leiste, beide Leisten gleich breit */
@@ -2604,9 +2621,14 @@ dialog.ag-dlg#ag-plmark { width: min(560px, calc(100vw - 24px)); }
 .ag-pl-mk:focus-visible { outline: 2px solid var(--ag-primary); outline-offset: 3px; }
 :host([narrow]) .ag-pl-mk { width: 26px; height: 26px; border-radius: 8px; }
 :host([narrow]) .ag-pl-mk .ag-ic { width: 15px; height: 15px; }
-.ag-pl-mk.warn { background: color-mix(in srgb, var(--ag-warning) 34%, var(--ag-card)); color: var(--ag-warning-text); border-color: var(--ag-warning); box-shadow: 0 0 0 5px color-mix(in srgb, var(--ag-warning) 28%, transparent), 0 2px 7px rgba(0,0,0,.3); }
+.ag-pl-mk.warn { background: color-mix(in srgb, var(--ag-motion) 34%, var(--ag-card)); color: var(--ag-motion-text); border-color: var(--ag-motion); box-shadow: 0 0 0 5px color-mix(in srgb, var(--ag-motion) 28%, transparent), 0 2px 7px rgba(0,0,0,.3); }
+/* Messwert oder Sensor mit ausgelöster Regel der Überwachung: orange wie die Überwachung überall, nie die Farbe der Bewegung */
+.ag-pl-mk.rule { background: color-mix(in srgb, var(--ag-warning) 34%, var(--ag-card)); color: var(--ag-warning-text); border-color: var(--ag-warning); box-shadow: 0 0 0 5px color-mix(in srgb, var(--ag-warning) 28%, transparent), 0 2px 7px rgba(0,0,0,.3); }
 .ag-pl-mk.alarm { background: var(--ag-error); color: #fff; border-color: #fff; box-shadow: 0 0 0 6px color-mix(in srgb, var(--ag-error) 32%, transparent), 0 2px 7px rgba(0,0,0,.35); }
-.ag-pl-mk.gone, .ag-pl-mk.orphan { border-style: dashed; border-color: var(--ag-text3); color: var(--ag-text3); }
+.ag-pl-mk.orphan { border-style: dashed; border-color: var(--ag-text3); color: var(--ag-text3); }
+/* Störung (nicht erreichbar): rot gestrichelt mit rotem Ausrufezeichen; der Alarm ist rot gefüllt */
+.ag-pl-mk.gone { border: 2px dashed var(--ag-error); color: var(--ag-error); }
+.ag-pl-flt { position: absolute; top: -8px; right: -8px; min-width: 16px; height: 16px; border-radius: 50%; background: var(--ag-error); color: #fff; display: grid; place-items: center; border: 1.5px solid var(--ag-card); font-size: 11px; font-weight: 700; line-height: 1; box-sizing: border-box; }
 .ag-pl-mk.dim { opacity: .35; }
 /* Messwert auf dem Plan (1.128.0): der Wert im Rahmen statt eines Symbols, so hoch wie nötig, nie umbrochen */
 .ag-pl-mk.val { width: auto; min-width: 34px; height: 26px; padding: 0 8px; border-radius: 9px; }
@@ -2636,9 +2658,11 @@ dialog.ag-dlg#ag-plmark { width: min(560px, calc(100vw - 24px)); }
 .ag-pl-legend span { display: inline-flex; align-items: center; gap: 7px; }
 .ag-pl-legend i { width: 14px; height: 14px; border-radius: 4px; display: inline-block; border: 1.5px solid; box-sizing: border-box; }
 .ag-pl-legend .l0 { background: color-mix(in srgb, var(--ag-text) 6%, transparent); border-color: color-mix(in srgb, var(--ag-text2) 40%, transparent); }
-.ag-pl-legend .l1 { background: color-mix(in srgb, var(--ag-warning) 40%, transparent); border-color: var(--ag-warning); }
+.ag-pl-legend .l1 { background: color-mix(in srgb, var(--ag-motion) 36%, transparent); border-color: var(--ag-motion); }
 .ag-pl-legend .l2 { background: color-mix(in srgb, var(--ag-error) 42%, transparent); border-color: var(--ag-error); }
-.ag-pl-legend .l3 { background: color-mix(in srgb, var(--ag-text3) 25%, transparent); border-color: var(--ag-text3); border-style: dashed; }
+.ag-pl-legend .l3 { background: none; border-color: var(--ag-error); border-style: dashed; }
+.ag-pl-legend .l4 { background: var(--ag-warning); border-color: var(--ag-warning); border-radius: 50%; }
+.ag-pl-row .ag-av.open, .ag-pl-tiphead .ag-av.open { background: color-mix(in srgb, var(--ag-motion) 20%, transparent); color: var(--ag-motion-text); }
 .ag-pl-side { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .ag-pl-box { padding: 14px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 .ag-pl-boxhead { display: flex; align-items: center; gap: 10px; min-width: 0; }
@@ -2659,6 +2683,18 @@ dialog.ag-dlg#ag-plmark { width: min(560px, calc(100vw - 24px)); }
 .ag-pl-row .ag-iconbtn { width: 34px; height: 34px; flex: none; }
 .ag-pl-note.ag-pl-toolhint { margin: 0 0 10px; align-items: center; flex-wrap: wrap; }
 .ag-pl-note.ag-pl-toolhint .ag-btn { margin-left: auto; }
+/* Entsperrt (1.135.0): Info und "Fixieren" links neben dem Schloss; am Handy der kurze Text */
+.ag-pl-headbtns .ag-pl-info { color: var(--ag-primary); border-color: color-mix(in srgb, var(--ag-primary) 55%, transparent); background: var(--ag-primary-soft); }
+.ag-pl-keep { padding: 0 14px; gap: 6px; white-space: nowrap; }
+.ag-pl-keeps { display: none; }
+:host([narrow]) .ag-pl-keepl { display: none; }
+:host([narrow]) .ag-pl-keeps { display: inline; }
+:host([narrow]) .ag-pl-keep { padding: 0 12px; }
+.ag-pl-head + .ag-pl-note { margin-top: 10px; }
+/* Handy entsperrt: die Stockwerke behalten die ganze Breite, die vier Knöpfe stehen darunter rechtsbündig auf einer Zeile */
+:host([narrow]) .ag-pl-head.unl { flex-wrap: wrap; row-gap: 10px; }
+:host([narrow]) .ag-pl-head.unl > .ag-pl-floors { flex: 1 1 100%; }
+:host([narrow]) .ag-pl-head.unl > .ag-pl-headbtns { margin-left: auto; }
 .ag-pl-keeprow { display: flex; align-items: center; gap: 10px; margin: 0 0 10px; }
 .ag-pl-keeprow > .ag-btn { flex: 1 1 auto; justify-content: center; }
 :host(:not([narrow])) .ag-pl-keeprow > .ag-btn { flex: 0 0 auto; }
@@ -2845,7 +2881,7 @@ dialog.ag-dlg.ag-rp-dlg[open] { display: flex; flex-direction: column; overflow:
 .ag-rp-top { margin-bottom: 10px; }
 .ag-rp-top:empty { display: none; }
 .ag-rp-floors { max-width: 100%; }
-.ag-rp-dot { min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--ag-warning); color: #fff; font-size: 11px; font-weight: 700; font-style: normal; display: inline-grid; place-items: center; }
+.ag-rp-dot { min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--ag-motion); color: #fff; font-size: 11px; font-weight: 700; font-style: normal; display: inline-grid; place-items: center; }
 .ag-rp-dot.r { background: var(--ag-error); }
 /* Der Plan folgt am Computer der Höhe des Fensters (wie die Ansicht), nie breiter als die Spalte */
 .ag-rp-stage { display: flex; justify-content: center; }
@@ -2853,8 +2889,8 @@ dialog.ag-dlg.ag-rp-dlg[open] { display: flex; flex-direction: column; overflow:
 :host(:not([narrow])) .ag-rp-stage .ag-pl-stage { width: min(100%, calc((100vh - 500px) * 1000 / var(--plh, 750))); min-width: 320px; }
 .ag-rp-stage .ag-pl-mk { cursor: default; }
 .ag-rp-stage .ag-pl-room { cursor: default; }
-.ag-pl-room.past { fill: color-mix(in srgb, var(--ag-warning) 10%, transparent); stroke: color-mix(in srgb, var(--ag-warning) 50%, transparent); stroke-width: 1.5; stroke-dasharray: 5 4; }
-.ag-pl-mk.past { border-color: color-mix(in srgb, var(--ag-warning) 65%, var(--ag-divider)); border-style: dashed; color: var(--ag-warning-text); }
+.ag-pl-room.past { fill: color-mix(in srgb, var(--ag-motion) 10%, transparent); stroke: color-mix(in srgb, var(--ag-motion) 50%, transparent); stroke-width: 1.5; stroke-dasharray: 5 4; }
+.ag-pl-mk.past { border-color: color-mix(in srgb, var(--ag-motion) 65%, var(--ag-divider)); border-style: dashed; color: var(--ag-motion-text); }
 /* Sensor des Alarms ohne eigenen Platz: gestrichelt in der Mitte seiner Form */
 .ag-pl-mk.ag-rp-ghost { border-style: dashed; border-width: 2px; }
 .ag-rp-trail { fill: none; stroke: var(--ag-error); stroke-width: 3; stroke-dasharray: 2 9; stroke-linecap: round; opacity: .8; pointer-events: none; }
@@ -2881,7 +2917,7 @@ dialog.ag-dlg.ag-rp-dlg[open] { display: flex; flex-direction: column; overflow:
 .ag-rp-track { position: absolute; left: 0; right: 0; top: 15px; height: 5px; border-radius: 3px; background: color-mix(in srgb, var(--ag-text2) 22%, transparent); }
 .ag-rp-fill { position: absolute; left: 0; top: 15px; height: 5px; border-radius: 3px; background: var(--ag-primary); pointer-events: none; }
 .ag-rp-lead { position: absolute; left: 0; top: 9px; height: 17px; border-radius: 4px 0 0 4px; border-right: 2px solid var(--ag-error); background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--ag-text2) 14%, transparent) 0 5px, transparent 5px 10px); pointer-events: none; }
-.ag-rp-tick { position: absolute; top: 8px; width: 3px; height: 19px; margin-left: -1px; border-radius: 2px; background: var(--ag-warning); pointer-events: none; }
+.ag-rp-tick { position: absolute; top: 8px; width: 3px; height: 19px; margin-left: -1px; border-radius: 2px; background: var(--ag-motion); pointer-events: none; }
 .ag-rp-tick.r { background: var(--ag-error); }
 .ag-rp-tick.g { background: var(--ag-success, #2e7d32); }
 .ag-rp-tick.s { background: var(--ag-text3); }
@@ -2909,10 +2945,10 @@ dialog.ag-dlg.ag-rp-dlg[open] { display: flex; flex-direction: column; overflow:
 .ag-rp-legend { display: flex; flex-wrap: wrap; gap: 8px 16px; margin-top: 12px; color: var(--ag-text2); font-size: 12.5px; align-items: center; }
 .ag-rp-legend > span { display: inline-flex; align-items: center; gap: 6px; }
 .ag-rp-legend i { width: 14px; height: 14px; border-radius: 4px; box-sizing: border-box; }
-.ag-rp-legend .l1 { background: color-mix(in srgb, var(--ag-warning) 45%, transparent); border: 1px solid var(--ag-warning); }
-.ag-rp-legend .l2 { background: color-mix(in srgb, var(--ag-warning) 12%, transparent); border: 1px dashed var(--ag-warning); }
+.ag-rp-legend .l1 { background: color-mix(in srgb, var(--ag-motion) 40%, transparent); border: 1px solid var(--ag-motion); }
+.ag-rp-legend .l2 { background: color-mix(in srgb, var(--ag-motion) 12%, transparent); border: 1px dashed var(--ag-motion); }
 .ag-rp-legend .l3 { background: var(--ag-error); }
-.ag-rp-legend .l4 { border: 1px dashed var(--ag-text3); }
+.ag-rp-legend .l4 { border: 1px dashed var(--ag-error); }
 .ag-rp-side { min-width: 0; display: flex; flex-direction: column; }
 .ag-rp-sidet { margin: 0 0 8px; font-size: 15px; font-weight: 600; }
 .ag-rp-list { list-style: none; margin: 0; padding: 0; max-height: calc(100vh - 250px); overflow: auto; }

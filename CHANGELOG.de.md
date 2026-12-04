@@ -7,7 +7,19 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [1.135.0] - 2026-12-04
+
+Enthält die Änderungen aus 1.134.0.
+
+### Geändert
+
+- **Plan: Farben wie in der übrigen Integration** (Wunsch eines Nutzers). Orange steht überall für die Wartung und kennzeichnet auf dem Plan keine Bewegung mehr. **Bewegung und offen** sind jetzt **blau** (Bereiche, Zonen, Sensoren, die Zähler an den Stockwerken und die Karte "Jetzt aktiv"; die kleinste Form voll, grössere darum schwach, wie bisher). **Wartung** bleibt orange: eine schwache Batterie ist eine kleine orange Batterie-Marke am Sensor, ein Messwert mit ausgelöster Regel der Überwachung hat einen orangen Rahmen. Ein **nicht erreichbarer** Sensor ist eine Störung: rot gestrichelt mit rotem "!" (statt grau). Der Alarm bleibt rot. Die Legende nennt alle fünf. Die Wiedergabe eines Alarms auf dem Plan nimmt dieselben Farben.
+- **Plan: "Ansicht fixieren" neben dem Schloss** (Wunsch eines Nutzers): bei entsperrter Ansicht stehen der Info-Knopf und "Ansicht fixieren" links vom Schloss im Kopf, auf einer Zeile, statt in einer eigenen Zeile. Am Handy heisst der Knopf "Fixieren", die Stockwerke behalten darüber ihre eigene Zeile.
+- **Plan: das Schloss ist animiert**: beim Öffnen hebt sich der Bügel und klappt zur Seite, der Körper nickt kurz; beim Schliessen rastet der Bügel mit leichtem Federn ein.
+
 ## [1.134.0] - 2026-12-04
+
+Nicht veröffentlicht; enthalten in 1.135.0.
 
 ### Hinzugefügt
 
@@ -3116,7 +3128,7 @@ Erste Vorabversion: der Kern der Alarmanlage mit Unterstützung für Apple HomeK
 - **Neustart:** Zustand, Verzögerungen und Alarm laufen nach einem Neustart oder beim Ändern der Optionen weiter. Eine Eingangsverzögerung, die während des Neustarts abgelaufen ist, wird zum Alarm. Ein Sensor, der aus "nicht verfügbar" als offen zurückkommt, löst nicht aus.
 - **Sprachen:** Englisch und Deutsch.
 
-[1.134.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.134.0
+[1.135.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.135.0
 [1.133.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.133.0
 [1.132.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.132.1
 [1.132.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.132.0

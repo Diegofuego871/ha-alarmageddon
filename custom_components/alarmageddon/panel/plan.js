@@ -17,6 +17,7 @@ const VIEW_ZOOM_MAX = 8; // grösster Zoom der Ansicht bei offenem Schloss
 const VIEW_ZOOM_MIN = 0.5; // kleinster (wie im Editor)
 const MARK_ZOOM_POW = 0.45; // Sensoren wachsen beim Hineinzoomen gedämpft mit: bei 200 % rund 1,4-fach, bei 400 % rund 1,9-fach
 const MARK_ZOOM_MAX = 2.2;
+const LOCK_MS = 400; // Dauer der Schloss-Animation, wie in styles.js (ag-lk-open, ag-lk-close)
 const VIEW_KEEP = 0.15; // so viel der Fläche bleibt mindestens im Rahmen (Anteil des Rahmens)
 const EMPTY = { rev: 0, floors: [], images: {}, limits: {} };
 const RETRY_MS = 60000; // ein Bild, das nicht ladbar war, wird frühestens nach dieser Zeit wieder geholt
@@ -178,6 +179,19 @@ export class PlanUi {
     if (label) label.textContent = `${Math.round(c.z * 100)} %`;
     if (save) this._saveViews();
     this._paintKeep();
+  }
+
+  // Schloss mit beweglichem Bügel (1.135.0, Wunsch und Entscheid des Nutzers 2026-12-04, Mockup schloss-animation-v1, Variante A): Bügel und Körper
+  // sind zwei Teile, damit der Bügel aufklappen kann. Die Übersicht zeichnet laufend neu; die Animation hängt darum an der Zeit seit dem Tipp
+  // (negative Verzögerung), nicht am Element: ein Neuzeichnen mittendrin setzt sie fort statt neu zu beginnen.
+  _lockIcon() {
+    return `<svg class="ag-ic ag-lk" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path class="ag-lk-sh" d="M8 10.5V7a4 4 0 0 1 8 0v3.5"/><path class="ag-lk-bd" fill-rule="evenodd" d="M6.5 10h11A1.5 1.5 0 0 1 19 11.5v8a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 5 19.5v-8A1.5 1.5 0 0 1 6.5 10Zm5.5 3.6a1.9 1.9 0 1 0 0 3.8 1.9 1.9 0 0 0 0-3.8Z"/></svg>`;
+  }
+
+  // Millisekunden seit dem letzten Öffnen oder Schliessen, solange die Animation läuft; sonst null
+  _lockMoving() {
+    const ms = this._lockAt ? Math.round(performance.now() - this._lockAt) : -1;
+    return ms >= 0 && ms < LOCK_MS ? ms : null;
   }
 
   _saveViews() {
@@ -472,8 +486,10 @@ export class PlanUi {
       if (r.gone) kind = "gone";
       else if (st?.state === "on" && DANGER.has(r.info.device_class)) kind = "alarm";
       else if (trig.alarm.has(r.id)) kind = "alarm";
-      // Messwert (1.128.0): orange, solange eine Regel der Überwachung für ihn ausgelöst ist; nie rot
-      else if (r.open || r.occupied || r.alarm || trig.warn.has(r.id)) kind = "warn";
+      else if (r.open || r.occupied || trig.warn.has(r.id)) kind = "warn";
+      // Ausgelöste Regel der Überwachung (Messwert seit 1.128.0): orange wie die Überwachung, nie rot und seit 1.135.0 nie die Farbe der Bewegung;
+      // sie färbt auch keinen Bereich ein
+      else if (r.alarm) kind = "rule";
       else if (glowMs) {
         const off = this._offAt(r, st);
         const end = off + glowMs;
@@ -644,7 +660,8 @@ export class PlanUi {
       const r = m?.byId.get(mk.e);
       const kind = o.edit ? "" : r ? m.state.get(mk.e)?.kind || "" : "orphan";
       const dim = !o.edit && r && !h.list._matches(r) ? "dim" : "";
-      const bat = !o.edit && r?.low ? `<span class="ag-pl-bat" aria-hidden="true">${ic("battery", 10)}</span>` : "";
+      // Störung (rotes "!") geht vor Wartung (oranger Batterie-Punkt): an einem Sensor steht nur eines
+      const bat = o.edit ? "" : kind === "gone" ? `<span class="ag-pl-flt" aria-hidden="true">!</span>` : r?.low ? `<span class="ag-pl-bat" aria-hidden="true">${ic("battery", 10)}</span>` : "";
       const measure = PlanUi.isMeasure(mk.e) && kind !== "orphan";
       const icon = measure ? `<span class="ag-pl-val" data-pl-val>${esc(this.valueText(mk.e))}</span>` : ic(this.markIcon(mk.e, kind === "gone" || kind === "orphan"), 18);
       const label = !o.edit && kind === "orphan" ? this._t("plMarkGone") : "";
@@ -666,7 +683,7 @@ export class PlanUi {
 
   _legend() {
     const t = (k) => esc(this._t(k));
-    return `<div class="ag-pl-legend"><span><i class="l0"></i>${t("plLegendCalm")}</span><span><i class="l1"></i>${t("plLegendWarn")}</span><span><i class="l2"></i>${t("plLegendAlarm")}</span><span><i class="l3"></i>${t("plLegendGone")}</span></div>`;
+    return `<div class="ag-pl-legend"><span><i class="l0"></i>${t("plLegendCalm")}</span><span><i class="l1"></i>${t("plLegendWarn")}</span><span><i class="l2"></i>${t("plLegendAlarm")}</span><span><i class="l4"></i>${t("plLegendLow")}</span><span><i class="l3"></i>${t("plLegendGone")}</span></div>`;
   }
 
   _emptyHtml() {
@@ -701,19 +718,22 @@ export class PlanUi {
       : `<button class="ag-btn" data-pv="edit">${ic("pencil", 18)}${t("plEdit")}</button>`;
     if (this.tip && !floor.marks.some((mk) => mk.e === this.tip)) this.tip = null;
     const view = this.viewOf(floor);
-    const lock = `<button class="ag-iconbtn ag-pl-lock ${this.unlocked ? "on" : ""}" data-pv="lock" aria-pressed="${this.unlocked}" title="${t(this.unlocked ? "plLockClose" : "plLockOpen")}" aria-label="${t(this.unlocked ? "plLockClose" : "plLockOpen")}">${ic(this.unlocked ? "lockOpen" : "lockClosed", 20)}</button>`;
+    const lock = `<button class="ag-iconbtn ag-pl-lock ${this.unlocked ? "on" : ""} ${this._lockMoving() === null ? "" : "go"}" ${this._lockMoving() === null ? "" : `style="--lk-d:-${this._lockMoving()}ms"`} data-pv="lock" aria-pressed="${this.unlocked}" title="${t(this.unlocked ? "plLockClose" : "plLockOpen")}" aria-label="${t(this.unlocked ? "plLockClose" : "plLockOpen")}">${this._lockIcon()}</button>`;
     const zoom = this.unlocked
       ? `<div class="ag-pl-zoom" data-pv-zoom role="group" aria-label="${t("plZoom")}"><button class="ag-iconbtn" data-pv="zoom-out" title="${t("plZoomOut")}" aria-label="${t("plZoomOut")}">${ic("minus", 20)}</button>
         <b data-pv-part="zoomlabel">${Math.round(view.z * 100)} %</b><button class="ag-iconbtn" data-pv="zoom-in" title="${t("plZoomIn")}" aria-label="${t("plZoomIn")}">${ic("plus", 20)}</button>
         <button class="ag-iconbtn" data-pv="zoom-fit" title="${t("plZoomFit")}" aria-label="${t("plZoomFit")}">${ic("fit", 20)}</button></div>`
       : "";
-    const unlockedNote = this.unlocked
-      ? `<div class="ag-pl-keeprow"><button class="ag-btn primary" data-pv="view-keep" ${this.viewChanged() ? "" : "disabled"}>${ic("check", 18)}${t("plViewKeep")}</button><span class="ag-wf-btns"><button class="ag-iconbtn ag-pl-round ${this.lockInfo ? "on" : ""}" data-pv="lock-info" aria-expanded="${Boolean(this.lockInfo)}" title="${t("plLockInfo")}" aria-label="${t("plLockInfo")}">${ic("info", 18)}</button></span></div>${this.lockInfo ? `<div class="ag-pl-note" role="status" data-pv-lockhint>${ic("lockOpen", 18)}<span>${t("plLockHint")}</span></div>` : ""}`
+    // Entsperrt (1.135.0, Wunsch des Nutzers 2026-12-04): Info-Knopf und "Fixieren" stehen links neben dem Schloss in der Kopfzeile, keine eigene
+    // Zeile mehr; am Handy heisst der Knopf kurz "Fixieren", damit alles auf eine Zeile passt
+    const keep = this.unlocked
+      ? `<button class="ag-iconbtn ag-pl-round ag-pl-info ${this.lockInfo ? "on" : ""}" data-pv="lock-info" aria-expanded="${Boolean(this.lockInfo)}" title="${t("plLockInfo")}" aria-label="${t("plLockInfo")}">${ic("info", 18)}</button><button class="ag-btn primary ag-pl-keep" data-pv="view-keep" title="${t("plViewKeep")}" ${this.viewChanged() ? "" : "disabled"}>${ic("check", 18)}<span class="ag-pl-keepl">${t("plViewKeep")}</span><span class="ag-pl-keeps">${t("plViewKeepShort")}</span></button>`
       : "";
+    const unlockedNote = this.unlocked && this.lockInfo ? `<div class="ag-pl-note" role="status" data-pv-lockhint>${ic("lockOpen", 18)}<span>${t("plLockHint")}</span></div>` : "";
     const missing = floor.image && this.img(floor.image) === "error" ? `<div class="ag-pl-note warn">${ic("alert", 18)}<span>${t("plMissingImage")}</span></div>` : "";
     const empty = !floor.marks.length && !floor.rooms.length ? `<div class="ag-pl-note">${ic("info", 18)}<span><b>${t("plFloorEmpty")}</b> ${t("plFloorEmptyText")}</span></div>` : "";
     // data-pv="card": ein Klick auf eine leere Stelle der Karte hebt die Auswahl eines Raums auf (Wunsch des Nutzers 2026-12-01)
-    const main = `<div class="ag-card ag-pl-card" data-pv="card"><div class="ag-pl-head"><div class="ag-pl-floors"><span class="ag-oav on" aria-hidden="true">${ic("layers", 20)}</span>${strip}</div><span class="ag-wf-btns ag-pl-headbtns">${lock}${edit}</span></div>${unlockedNote}
+    const main = `<div class="ag-card ag-pl-card" data-pv="card"><div class="ag-pl-head ${this.unlocked ? "unl" : ""}"><div class="ag-pl-floors"><span class="ag-oav on" aria-hidden="true">${ic("layers", 20)}</span>${strip}</div><span class="ag-wf-btns ag-pl-headbtns">${keep}${lock}${edit}</span></div>${unlockedNote}
       <div class="ag-pl-viewbox" style="--plh: ${floor.h || 750}"><div class="ag-pl-view ${this.unlocked ? "free" : ""} ${PlanUi.viewIsDefault(view) ? "" : "zoomed"}" data-pv-view style="aspect-ratio: 1000 / ${floor.h || 750}">${this.stageHtml(floor, { model, view })}</div>${this._tipHtml(floor, model)}${zoom}</div>${missing}${empty}${this._legend()}</div>`;
     return `<div class="ag-pl-grid">${main}<div class="ag-pl-side">${this._roomCard(floor, model)}${this._activeCard(rows, model)}</div></div>`;
   }
@@ -789,12 +809,14 @@ export class PlanUi {
       // Seit 1.117.0 (Wunsch des Nutzers 2026-12-02): das Schloss allein merkt nichts. Wer nur umherfährt und es wieder schliesst, bekommt die
       // gemerkte Ansicht zurück; nur "Ansicht fixieren" speichert den Ausschnitt.
       this.unlocked = !this.unlocked;
+      this._lockAt = performance.now();
       this.lockInfo = false;
       this.tip = null;
       this.views = this._loadViews();
       this.host._renderList();
     } else if (act === "view-keep") {
       this._saveViews();
+      if (this.unlocked) this._lockAt = performance.now();
       this.unlocked = false;
       this.host._renderList();
       this.host._toast(this._t("plViewKept"));

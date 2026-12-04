@@ -7,7 +7,19 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.135.0] - 2026-12-04
+
+Includes the changes from 1.134.0.
+
+### Changed
+
+- **Plan: colours follow the rest of the integration** (wish of a user). Orange stands for maintenance everywhere, so it no longer marks motion on the plan. **Motion and open** are now **blue** (areas, zones, sensors, the counters at the floors and the card "Active now"; the smallest area or zone full, larger ones around it faint, as before). **Maintenance** stays orange: a low battery is a small orange battery mark at the sensor, a measurement with a triggered rule of the monitoring has an orange frame. An **unreachable** sensor is a fault: red and dashed with a red "!" (instead of grey). The alarm stays red. The legend names all five. The playback of an alarm on the plan uses the same colours.
+- **Plan: "Keep this view" next to the lock** (wish of a user): when the view is unlocked, the info button and "Keep this view" stand left of the lock in the header, on one line, instead of a row of their own. On the phone the button is called "Keep" and the floors keep a line of their own above it.
+- **Plan: the lock is animated**: when it opens, the shackle lifts and flips aside while the body nods briefly; when it closes, the shackle snaps back in with a light spring.
+
 ## [1.134.0] - 2026-12-04
+
+Not released; included in 1.135.0.
 
 ### Added
 
@@ -3116,7 +3128,7 @@ First pre-release: the alarm core with Apple HomeKit support. The graphical setu
 - **Restart:** state, delays and alarm continue after a restart or when the options change. An entry delay that ran out during the restart becomes an alarm. A sensor that comes back from "unavailable" as open does not trigger.
 - **Languages:** English and German.
 
-[1.134.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.134.0
+[1.135.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.135.0
 [1.133.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.133.0
 [1.132.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.132.1
 [1.132.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.132.0

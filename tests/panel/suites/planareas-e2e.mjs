@@ -28,8 +28,8 @@ for (const mobile of [false, true]) {
       const x1 = await segX();
       check(`${tag}: Wechsel zum Plan: die Reiter bleiben an ihrer Stelle`, Math.abs(x1 - x0) < 1, `${x0} -> ${x1}`);
       await s.tap('.ag-pl-card [data-pv="lock"]');
-      const info = await s.ev("const k=r.querySelector('.ag-pl-card [data-pv=view-keep]').getBoundingClientRect(); const b=r.querySelector('.ag-pl-card [data-pv=lock-info]'); const i=b.getBoundingClientRect(); const c=getComputedStyle(b); const probe=document.createElement('span'); probe.style.color='var(--ag-primary)'; r.querySelector('.ag-pl-card').appendChild(probe); const want=getComputedStyle(probe).color; probe.remove(); return { gap: i.left - k.right, same: Math.abs((i.top + i.height / 2) - (k.top + k.height / 2)) < 3, accent: c.color === want }");
-      check(`${tag}: Schloss offen: der Info-Knopf steht direkt neben "Ansicht fixieren", in der Akzentfarbe`, info.gap >= 4 && info.gap <= 24 && info.same && info.accent, JSON.stringify(info));
+      const info = await s.ev("const k=r.querySelector('.ag-pl-card [data-pv=view-keep]').getBoundingClientRect(); const b=r.querySelector('.ag-pl-card [data-pv=lock-info]'); const i=b.getBoundingClientRect(); const c=getComputedStyle(b); const probe=document.createElement('span'); probe.style.color='var(--ag-primary)'; r.querySelector('.ag-pl-card').appendChild(probe); const want=getComputedStyle(probe).color; probe.remove(); return { gap: k.left - i.right, same: Math.abs((i.top + i.height / 2) - (k.top + k.height / 2)) < 3, accent: c.color === want }");
+      check(`${tag}: Schloss offen: der Info-Knopf steht direkt links von "Ansicht fixieren" (seit 1.135.0), in der Akzentfarbe`, info.gap >= 4 && info.gap <= 24 && info.same && info.accent, JSON.stringify(info));
       await s.tap('.ag-pl-card [data-pv="lock"]');
       check(`${tag}: Schloss zu: kein Info-Knopf`, await s.ev("return !r.querySelector('.ag-pl-card [data-pv=lock-info]')"));
     }

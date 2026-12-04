@@ -241,7 +241,12 @@ for (const lang of ["de", "en"]) {
       check(`${tag}: Bild des Plans geladen (mit Anmeldung, als blob)`, await s.waitFor("const i=r.querySelector('.ag-pl-stage .ag-pl-img'); return !!i && i.complete && i.naturalWidth > 0 && i.src.startsWith('blob:')"));
       const kinds = () => s.ev("const o={}; for (const p of r.querySelectorAll('.ag-pl-stage:not(.edit) .ag-pl-room')) o[p.querySelector('title').textContent] = ['warn','alarm','gone'].find((c) => p.classList.contains(c)) || ''; return o");
       let k = await kinds();
-      check(`${tag}: Flur (Bewegung) und Küche (Fenster offen) sind orange, Wohnzimmer nicht`, k["Flur"] === "warn" && (k["Küche"] || k["Kitchen"]) === "warn" && k["Wohnzimmer"] === "", JSON.stringify(k));
+      check(`${tag}: Flur (Bewegung) und Küche (Fenster offen) sind aktiv, Wohnzimmer nicht`, k["Flur"] === "warn" && (k["Küche"] || k["Kitchen"]) === "warn" && k["Wohnzimmer"] === "", JSON.stringify(k));
+      // Farben (1.135.0, Entscheid des Nutzers 2026-12-04, Mockup plan-wartung-v2 Variante B): Bewegung und offen blau, Wartung (Batterie) orange, Alarm rot
+      const colors = await s.ev(`const v=(n) => { const p=document.createElement('span'); p.style.color='var(' + n + ')'; r.querySelector('.ag-pl-card').appendChild(p); const c=getComputedStyle(p).color; p.remove(); return c; };
+        const room=[...r.querySelectorAll('.ag-pl-stage:not(.edit) .ag-pl-room')].find((p) => p.querySelector('title').textContent === 'Flur'); const mk=r.querySelector('.ag-pl-stage [data-entity="binary_sensor.bewegung_flur"]'); const bat=r.querySelector('.ag-pl-stage .ag-pl-bat'); const badge=r.querySelector('.ag-pl-strip .ag-pl-badge');
+        return { motion: v('--ag-motion'), warning: v('--ag-warning'), room: getComputedStyle(room).stroke, mark: getComputedStyle(mk).borderTopColor, bat: bat ? getComputedStyle(bat).backgroundColor : '', badge: getComputedStyle(badge).backgroundColor, legend: [...r.querySelectorAll('.ag-pl-legend i')].map((i) => i.className).join() }`);
+      check(`${tag}: Bewegung blau (Raum, Sensor, Zähler am Stockwerk), die schwache Batterie orange wie jede Wartung`, colors.motion === "rgb(30, 136, 229)" && colors.room === colors.motion && colors.mark === colors.motion && colors.badge === colors.motion && colors.bat === colors.warning && colors.warning !== colors.motion && colors.legend === "l0,l1,l2,l4,l3", JSON.stringify(colors));
       await s.sim(`window.__setState("alarm_control_panel.haus", "triggered", { triggered_by: "binary_sensor.haustuer", arm_mode: "away" })`);
       check(`${tag}: Auslöser des Alarms: sein Raum ist rot`, await s.waitFor("const f=[...r.querySelectorAll('.ag-pl-stage:not(.edit) .ag-pl-room')].find((p) => p.querySelector('title').textContent === 'Flur'); return !!f && f.classList.contains('alarm')"));
       await s.sim(`window.__setState("alarm_control_panel.haus", "armed_away", { triggered_by: null, arm_mode: "away" })`);
@@ -249,11 +254,12 @@ for (const lang of ["de", "en"]) {
       check(`${tag}: Rauchmelder an: Raum rot (Gefahr, unabhängig vom Alarm)`, await s.waitFor("const f=[...r.querySelectorAll('.ag-pl-stage:not(.edit) .ag-pl-room')].find((p) => p.querySelector('title').textContent === 'Flur'); return !!f && f.classList.contains('alarm')"));
       await s.sim(`window.__setState("binary_sensor.rauchmelder_flur", "off")`);
       await s.sim(`window.__setState("binary_sensor.fenster_bad", "unavailable")`);
-      check(`${tag}: nicht erreichbarer Sensor: Raum grau (nie orange)`, await s.waitFor("const f=[...r.querySelectorAll('.ag-pl-stage:not(.edit) .ag-pl-room')].find((p) => p.querySelector('title').textContent === 'Bad'); return !!f && f.classList.contains('gone')"));
+      check(`${tag}: nicht erreichbarer Sensor (Störung): rot gestrichelt mit rotem "!", statt des Batterie-Punkts`, await s.waitFor(`const m=r.querySelector('.ag-pl-stage [data-entity="binary_sensor.fenster_bad"]'); const p=document.createElement('span'); p.style.color='var(--ag-error)'; r.querySelector('.ag-pl-card').appendChild(p); const red=getComputedStyle(p).color; p.remove(); const f=m?.querySelector('.ag-pl-flt'); return !!m && m.classList.contains('gone') && getComputedStyle(m).borderTopStyle === 'dashed' && getComputedStyle(m).borderTopColor === red && !!f && f.textContent === '!' && getComputedStyle(f).backgroundColor === red && !m.querySelector('.ag-pl-bat')`));
+      check(`${tag}: nicht erreichbarer Sensor: Raum grau (nie farbig)`, await s.waitFor("const f=[...r.querySelectorAll('.ag-pl-stage:not(.edit) .ag-pl-room')].find((p) => p.querySelector('title').textContent === 'Bad'); return !!f && f.classList.contains('gone')"));
       await s.sim(`window.__setState("binary_sensor.fenster_bad", "off")`);
       // Nachleuchten der Bewegung
       await s.sim(`window.__setState("binary_sensor.bewegung_flur", "off")`);
-      check(`${tag}: Bewegung vorbei: der Raum bleibt noch orange (Nachleuchten 1 Minute)`, await s.waitFor("const f=[...r.querySelectorAll('.ag-pl-stage:not(.edit) .ag-pl-room')].find((p) => p.querySelector('title').textContent === 'Flur'); return !!f && f.classList.contains('warn')"));
+      check(`${tag}: Bewegung vorbei: der Raum bleibt noch blau (Nachleuchten 1 Minute)`, await s.waitFor("const f=[...r.querySelectorAll('.ag-pl-stage:not(.edit) .ag-pl-room')].find((p) => p.querySelector('title').textContent === 'Flur'); return !!f && f.classList.contains('warn')"));
       // Raum antippen zeigt seine Sensoren
       await s.click('.ag-pl-stage:not(.edit) .ag-pl-room[data-id="rm_aaaaaaaa0022"]');
       check(`${tag}: Raum antippen: Karte mit seinen Sensoren`, await s.waitFor("return r.querySelectorAll('.ag-pl-side .ag-pl-row').length >= 1 && !!r.querySelector('.ag-pl-room.pick')"));
