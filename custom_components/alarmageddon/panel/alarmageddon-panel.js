@@ -365,6 +365,15 @@ class AlarmageddonPanel extends HTMLElement {
         this._fetch();
         return;
       }
+      // Ein Abruf, der vor dem Speichern des Plans losging, kommt danach an: die Prüfung der Reihenfolge oben kennt das Speichern nicht. Ein Plan mit
+      // älterer Revision ersetzt nie einen neueren (sonst sprang ein offener Editor auf den alten Stand zurück und verwarf, was danach geändert wurde)
+      const cur = this._data?.plans;
+      if (cur?.tag && cur.tag === data.plans?.tag) {
+        for (const [id, p] of Object.entries(data.plans.systems || {})) {
+          const had = cur.systems?.[id];
+          if (had && Array.isArray(had.floors) && Number(had.rev) > Number(p?.rev)) data.plans.systems[id] = had;
+        }
+      }
       // Während HA eine Anlage neu lädt (nach dem Speichern), fehlt sie kurz in der Antwort: die letzten Daten behalten, Ladeanzeige,
       // nicht "Noch keine Alarmanlage" zeigen
       const old = this._data?.systems || [];

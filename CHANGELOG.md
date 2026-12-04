@@ -45,6 +45,7 @@ Code review: fixes in the state machine, the push buttons and the delivery check
 - "Undo after a time" in the actions beside the alarm (armed, disarmed, silent alarm, after acknowledging, delays) now keeps its remaining time across a reload or restart instead of being lost or switching back at once.
 - The watchdog limit for tones now accounts for every speaker, so several slow speakers no longer cause a false "step hangs" finding.
 - A device call that does not answer no longer holds up starting or stopping Home Assistant; it still ends when disarming.
+- Plan: a refresh of the overview that was already on its way when a plan was saved no longer puts the older plan back over the new one (an open editor jumped back to the old state).
 
 ## [1.140.1] - 2026-12-04
 

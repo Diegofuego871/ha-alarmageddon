@@ -66,6 +66,20 @@ for (const lang of ["de", "en"]) {
     const anyStep = await html({ name: "Wert", selector: { number: { min: 0, max: 1, step: "any", mode: "slider" } } });
     check(`${tag}: Schritt "any" bleibt`, anyStep?.step === "any", J(anyStep));
     await p.ctx.close();
+
+    // ----- Ein Abruf, der vor dem Speichern des Plans losging, legt den alten Plan nie über den neuen -----
+    const q = await open(browser, { mobile, lang, query: "&plan=sample", ...(mobile ? {} : { size: { width: 1400, height: 950 } }) });
+    await q.waitFor("return !!r.host._data?.plans?.tag");
+    // Die nächste Antwort von "data" wird jetzt berechnet (alter Plan), aber erst nach dem Speichern zugestellt
+    await q.ev(`const h=r.host._hass; const orig=h.callWS.bind(h); window.__held=null; h.callWS=(m)=>{ if (m.type==='alarmageddon/data' && !window.__held) { const res=orig(m); return new Promise((ok)=>{ window.__held=()=>res.then(ok); }); } return orig(m); }; r.host._fetch(); return 1`);
+    await q.waitFor("return !!window.__held");
+    const rev0 = await q.ev("return r.host._data.plans.systems.e_haus.rev");
+    const saved = await q.ev("const e=r.host.planEdit; return r.host._hass.callWS({ type: 'alarmageddon/save_plans', entry_id: 'e_haus', floors: r.host._data.plans.systems.e_haus.floors.map((f, i) => i === 0 ? { ...f, name: 'Untergeschoss' } : f), base_rev: r.host._data.plans.systems.e_haus.rev }).then((res) => { r.host._data.plans = res.plans; return res.plans.systems.e_haus.rev; })");
+    await q.ev("window.__held(); return 1");
+    await q.page.waitForTimeout(400);
+    const after = await q.ev("const p=r.host._data.plans.systems.e_haus; return { rev: p.rev, name: p.floors[0].name }");
+    check(`${tag}: die verspätete Antwort setzt den Plan nicht auf die ältere Revision zurück`, saved > rev0 && after.rev === saved && after.name === "Untergeschoss", J({ rev0, saved, after }));
+    await q.ctx.close();
   }
 }
 await browser.close();

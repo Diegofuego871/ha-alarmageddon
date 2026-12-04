@@ -45,6 +45,7 @@ Code-Review: Korrekturen im Zustandsautomaten, an den Push-Knöpfen und an der E
 - "Nach einer Zeit rückgängig machen" in den Aktionen neben dem Alarm (scharf, deaktiviert, stiller Alarm, nach dem Quittieren, Verzögerungen) behält jetzt über Neuladen und Neustart die Restzeit, statt verloren zu gehen oder sofort zurückzuschalten.
 - Die Grenze des Wächters für Töne rechnet jetzt mit jedem Lautsprecher; mehrere träge Lautsprecher führen nicht mehr zum falschen Befund "Schritt hängt".
 - Ein Gerät, das nicht antwortet, hält Start und Stopp von Home Assistant nicht mehr auf; Deaktivieren beendet den Aufruf weiterhin.
+- Plan: ein Abruf der Übersicht, der beim Speichern eines Plans schon unterwegs war, legt nicht mehr den älteren Plan über den neuen (ein offener Editor sprang auf den alten Stand zurück).
 
 ## [1.140.1] - 2026-12-04
 
