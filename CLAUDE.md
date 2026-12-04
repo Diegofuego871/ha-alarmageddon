@@ -66,8 +66,9 @@ Umsetzung:
   HA auf `de`/`de-*` läuft (Panel: `hass.locale.language`; Server:
   `hass.config.language`). Jede andere Sprache bekommt Englisch.
 - README: `README.md` (Englisch) und `README.de.md` (Deutsch), gleicher
-  Aufbau, gegenseitig verlinkt, immer beide im selben Commit. Die README ist seit 1.58.0 kurz (Idee, drei Schritte, Rundgang,
-  Sicherheit); alle Einzelheiten stehen im Handbuch `docs/MANUAL.md` und `docs/MANUAL.de.md` (gleicher Aufbau, ein Test prüft es).
+  Aufbau, gegenseitig verlinkt, immer beide im selben Commit. Die README ist seit 1.141.0 (Wunsch des Nutzers 2026-12-04) ein Schaufenster: frecher Einstieg, GIF eines Alarms auf dem Plan mit
+  Wiedergabe (`tests/panel/readme-hero.mjs`), Raster aller Funktionen, Sicherheit im Fokus, Vergleich mit Automationen, drei Schritte mit dem GIF des
+  Assistenten (`readme-wizard.mjs`), Rundgang, ehrliche Grenzen, das Handbuch gross verlinkt; alle Einzelheiten stehen im Handbuch `docs/MANUAL.md` und `docs/MANUAL.de.md` (gleicher Aufbau, ein Test prüft es).
   Neue Einzelheiten gehören ins Handbuch, nicht in die README. Direkt unter den Abzeichen steht in beiden READMEs der Knopf "Buy Me a Coffee"
   (Wunsch des Nutzers, 2026-11-18, Vorbild: Orphan Entity Cleaner in HACS; `width`/`height` als Attribute, GitHub entfernt `style`).
 - CHANGELOG: `CHANGELOG.md` (Englisch) und `CHANGELOG.de.md` (Deutsch),
