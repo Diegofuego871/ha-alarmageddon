@@ -7,6 +7,12 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [1.140.1] - 2026-12-04
+
+### Geändert
+
+- Plan: die Marke für eine schwache Batterie ist jetzt eine orange Kapsel mit liegender Batterie und fast leerem Pegel, am Sensor und in der Legende. Der runde Punkt mit der Umriss-Batterie war in seiner Grösse kaum lesbar. Die Kapsel unterscheidet sich auch in der Form vom runden roten "!" einer Störung.
+
 ## [1.140.0] - 2026-12-04
 
 ### Hinzugefügt
@@ -3189,6 +3195,7 @@ Erste Vorabversion: der Kern der Alarmanlage mit Unterstützung für Apple HomeK
 - **Neustart:** Zustand, Verzögerungen und Alarm laufen nach einem Neustart oder beim Ändern der Optionen weiter. Eine Eingangsverzögerung, die während des Neustarts abgelaufen ist, wird zum Alarm. Ein Sensor, der aus "nicht verfügbar" als offen zurückkommt, löst nicht aus.
 - **Sprachen:** Englisch und Deutsch.
 
+[1.140.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.140.1
 [1.140.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.140.0
 [1.139.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.139.1
 [1.139.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.139.0

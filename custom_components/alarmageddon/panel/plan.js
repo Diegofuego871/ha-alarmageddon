@@ -9,6 +9,10 @@ const { ic, esc, DC } = await import(`./common.js${V}`);
 const { normMonitor } = await import(`./monitor.js${V}`);
 const TIP_RULES_MAX = 3; // so viele Regeln stehen im Mini-Fenster, der Rest über "+N weitere" in der Sensoransicht
 const RULE_ORDER = { out: 0, on: 1, off: 2 };
+// Marke "Batterie schwach" (seit 1.140.1, Mockup plan-marken-v1, Variante A, Entscheid des Nutzers 2026-12-04): gefüllte liegende Batterie mit fast
+// leerem Pegel in einer orangen Kapsel. Die Umriss-Batterie aus common.js war in 9 px nur ein Fleck; die Kapsel unterscheidet sich in der Form vom
+// runden "!" der Störung, auch ohne Farbe
+const BAT_LOW = `<svg class="ag-pl-batic" viewBox="0 0 16 10" width="12" height="8" aria-hidden="true"><path d="M1.5,0h11a1.5,1.5 0 0 1 1.5,1.5v7a1.5,1.5 0 0 1 -1.5,1.5h-11a1.5,1.5 0 0 1 -1.5,-1.5v-7a1.5,1.5 0 0 1 1.5,-1.5zM2,2v6h3v-6z" fill-rule="evenodd" fill="currentColor"/><rect x="14.5" y="3" width="1.5" height="4" rx=".6" fill="currentColor"/></svg>`;
 
 // Melder, die Gefahr melden: ihr Zustand färbt den Raum rot, nie nur orange
 export const DANGER = new Set(["smoke", "gas", "carbon_monoxide", "heat", "moisture", "glass_break", "tamper"]);
@@ -716,7 +720,7 @@ export class PlanUi {
       const kind = o.edit ? "" : r ? m.state.get(mk.e)?.kind || "" : "orphan";
       const dim = !o.edit && r && !h.list._matches(r) ? "dim" : "";
       // Störung (rotes "!") geht vor Wartung (oranger Batterie-Punkt): an einem Sensor steht nur eines
-      const bat = o.edit ? "" : kind === "gone" ? `<span class="ag-pl-flt" aria-hidden="true">!</span>` : r?.low ? `<span class="ag-pl-bat" aria-hidden="true">${ic("battery", 10)}</span>` : "";
+      const bat = o.edit ? "" : kind === "gone" ? `<span class="ag-pl-flt" aria-hidden="true">!</span>` : r?.low ? `<span class="ag-pl-bat" aria-hidden="true">${BAT_LOW}</span>` : "";
       const measure = PlanUi.isMeasure(mk.e) && kind !== "orphan";
       const icon = measure ? `<span class="ag-pl-val" data-pl-val>${esc(this.valueText(mk.e))}</span>` : ic(this.markIcon(mk.e, kind === "gone" || kind === "orphan"), 18);
       const label = !o.edit && kind === "orphan" ? this._t("plMarkGone") : "";
@@ -738,7 +742,7 @@ export class PlanUi {
 
   _legend() {
     const t = (k) => esc(this._t(k));
-    return `<div class="ag-pl-legend"><span><i class="l0"></i>${t("plLegendCalm")}</span><span><i class="l1"></i>${t("plLegendWarn")}</span><span><i class="l2"></i>${t("plLegendAlarm")}</span><span><i class="l4"></i>${t("plLegendLow")}</span><span><i class="l3"></i>${t("plLegendGone")}</span></div>`;
+    return `<div class="ag-pl-legend"><span><i class="l0"></i>${t("plLegendCalm")}</span><span><i class="l1"></i>${t("plLegendWarn")}</span><span><i class="l2"></i>${t("plLegendAlarm")}</span><span><i class="l4">${BAT_LOW}</i>${t("plLegendLow")}</span><span><i class="l3"></i>${t("plLegendGone")}</span></div>`;
   }
 
   _emptyHtml() {

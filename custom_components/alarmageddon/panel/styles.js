@@ -2655,8 +2655,9 @@ dialog.ag-dlg#ag-plmark { width: min(560px, calc(100vw - 24px)); }
 :host([narrow]) .ag-pl-val { font-size: 11px; }
 .ag-pl-mk.sel { outline: 2.5px solid var(--ag-primary); outline-offset: 3px; cursor: grab; }
 .ag-pl-stage.edit .ag-pl-mk { cursor: grab; }
-.ag-pl-bat { position: absolute; top: -7px; right: -7px; width: 15px; height: 15px; border-radius: 50%; background: var(--ag-warning); color: #fff; display: grid; place-items: center; border: 1.5px solid var(--ag-card); }
-.ag-pl-bat .ag-ic { width: 9px; height: 9px; }
+/* Batterie schwach (seit 1.140.1, Variante A): orange Kapsel mit liegender Batterie, andere Form als das runde "!" der Störung */
+.ag-pl-bat { position: absolute; top: -8px; right: -10px; width: 21px; height: 14px; border-radius: 7px; background: var(--ag-warning); color: #fff; display: grid; place-items: center; border: 1.5px solid var(--ag-card); box-sizing: border-box; }
+.ag-pl-batic { display: block; }
 .ag-pl-mlab { position: absolute; transform: translate(-50%, 0); margin-top: calc(22px * var(--pl-mz, 1) * var(--pl-ds, 1)); font-size: 11px; padding: 1px 6px; border-radius: 6px; background: color-mix(in srgb, var(--ag-card) 88%, transparent); color: var(--ag-text); white-space: nowrap; pointer-events: none; box-shadow: 0 1px 3px rgba(0,0,0,.18); max-width: 40%; overflow: hidden; text-overflow: ellipsis; }
 :host([narrow]) .ag-pl-mlab { margin-top: calc(18px * var(--pl-mz, 1)); font-size: 10px; }
 .ag-pl-h { position: absolute; transform: translate(-50%, -50%); width: 16px; height: 16px; border-radius: 50%; background: #fff; border: 2.5px solid var(--ag-primary); box-shadow: 0 1px 4px rgba(0,0,0,.3); box-sizing: border-box; cursor: grab; touch-action: none; }
@@ -2679,7 +2680,7 @@ dialog.ag-dlg#ag-plmark { width: min(560px, calc(100vw - 24px)); }
 .ag-pl-legend .l1 { background: color-mix(in srgb, var(--ag-motion) 36%, transparent); border-color: var(--ag-motion); }
 .ag-pl-legend .l2 { background: color-mix(in srgb, var(--ag-error) 42%, transparent); border-color: var(--ag-error); }
 .ag-pl-legend .l3 { background: none; border-color: var(--ag-error); border-style: dashed; }
-.ag-pl-legend .l4 { background: var(--ag-warning); border-color: var(--ag-warning); border-radius: 50%; }
+.ag-pl-legend .l4 { width: 21px; height: 14px; border-radius: 7px; background: var(--ag-warning); border-color: var(--ag-warning); color: #fff; display: inline-grid; place-items: center; }
 .ag-pl-row .ag-av.open, .ag-pl-tiphead .ag-av.open { background: color-mix(in srgb, var(--ag-motion) 20%, transparent); color: var(--ag-motion-text); }
 .ag-pl-side { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .ag-pl-box { padding: 14px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
