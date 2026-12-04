@@ -2502,7 +2502,7 @@ svg .ag-dl-i { background: none; }
 @keyframes ag-lk-open { 0% { transform: none; } 60% { transform: translateY(-3.2px) rotate(30deg); } 100% { transform: translateY(-2.6px) rotate(24deg); } }
 @keyframes ag-lk-close { 0% { transform: translateY(-2.6px) rotate(24deg); } 60% { transform: translateY(.6px) rotate(-3deg); } 100% { transform: none; } }
 @keyframes ag-lk-nod { 0% { transform: none; } 40% { transform: translateY(1.2px) scale(1.04, .96); } 100% { transform: none; } }
-@media (prefers-reduced-motion: reduce) { .ag-pl-lock.go .ag-lk-sh, .ag-pl-lock.go .ag-lk-bd { animation: none; } }
+/* Auch bei "Bewegung reduzieren" (Wunsch des Nutzers 2026-12-04, wie Zauberstab und Seite "Fertig"): die Animation ist kurz und hängt am Tipp */
 .ag-pl-tip { position: absolute; z-index: 6; transform: translate(14px, 14px); width: max-content; min-width: 190px; max-width: min(260px, 72vw); padding: 10px 12px 12px; border-radius: 14px; background: var(--ag-card); color: var(--ag-text); border: 1px solid var(--ag-divider); box-shadow: 0 6px 22px rgba(0, 0, 0, .22); display: flex; flex-direction: column; gap: 6px; font-size: 13px; cursor: default; }
 .ag-pl-tip.flip-x { transform: translate(calc(-100% - 14px), 14px); }
 .ag-pl-tip.flip-y { transform: translate(14px, calc(-100% - 14px)); }

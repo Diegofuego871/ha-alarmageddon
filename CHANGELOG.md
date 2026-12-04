@@ -15,7 +15,7 @@ Includes the changes from 1.134.0.
 
 - **Plan: colours follow the rest of the integration** (wish of a user). Orange stands for maintenance everywhere, so it no longer marks motion on the plan. **Motion and open** are now **blue** (areas, zones, sensors, the counters at the floors and the card "Active now"; the smallest area or zone full, larger ones around it faint, as before). **Maintenance** stays orange: a low battery is a small orange battery mark at the sensor, a measurement with a triggered rule of the monitoring has an orange frame. An **unreachable** sensor is a fault: red and dashed with a red "!" (instead of grey). The alarm stays red. The legend names all five. The playback of an alarm on the plan uses the same colours.
 - **Plan: "Keep this view" next to the lock** (wish of a user): when the view is unlocked, the info button and "Keep this view" stand left of the lock in the header, on one line, instead of a row of their own. On the phone the button is called "Keep"; the four buttons stand on one line, and only when the floors do not fit next to them, the floors move to a line of their own above (they are never squeezed).
-- **Plan: the lock is animated**: when it opens, the shackle lifts and flips aside while the body nods briefly; when it closes, the shackle snaps back in with a light spring.
+- **Plan: the lock is animated**: when it opens, the shackle lifts and flips aside while the body nods briefly; when it closes, the shackle snaps back in with a light spring. It also runs with "Reduce motion" switched on, like the magic wand of the setup wizard.
 
 ## [1.134.0] - 2026-12-04
 

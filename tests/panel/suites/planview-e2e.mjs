@@ -405,5 +405,18 @@ for (const mobile of [false, true]) {
     await s.page.context().close();
   }
 }
+// Schloss auch bei "Bewegung reduzieren" animiert (1.135.0, Wunsch des Nutzers 2026-12-04)
+{
+  const s = await open(browser, { lang: "de", query: "&plan=sample", size: { width: 1400, height: 950 }, context: { reducedMotion: "reduce" } });
+  await s.waitFor("return !!r.querySelector('[data-list-layout=\"plan\"]')");
+  await s.tap('[data-list-layout="plan"]');
+  await s.waitFor("return !!r.querySelector('.ag-pl-card [data-pv=lock]')");
+  check("Bewegung reduzieren: der Browser meldet es", await s.page.evaluate(() => matchMedia("(prefers-reduced-motion: reduce)").matches));
+  await s.tap('.ag-pl-card [data-pv="lock"]');
+  const run = await s.ev("const b=r.querySelector('.ag-pl-card [data-pv=lock]'); const sh=b.querySelector('.ag-lk-sh'); const bd=b.querySelector('.ag-lk-bd'); return { go: b.classList.contains('go'), name: getComputedStyle(sh).animationName, body: getComputedStyle(bd).animationName, anims: sh.getAnimations().length + bd.getAnimations().length }");
+  check("Bewegung reduzieren: das Schloss klappt trotzdem animiert auf (Bügel und Körper)", run.go && run.name === "ag-lk-open" && run.body === "ag-lk-nod" && run.anims >= 2, JSON.stringify(run));
+  check("keine Fehler in der Konsole", s.errors.length === 0, s.errors.join(" | "));
+  await s.ctx.close();
+}
 await browser.close();
 done();
