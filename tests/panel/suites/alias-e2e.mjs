@@ -54,7 +54,7 @@ for (const lang of ["de", "en"]) {
     const set = await sheet();
     check(`${tag}: der Kopf des Blatts trägt den Anzeigenamen als Titel, den Namen des Sensors klein darunter und die Angaben als Marken`, set.head === ALIAS && set.tag === REAL && set.value === Q && set.chips.length >= 2, J(set));
     check(`${tag}: die Tabelle der Sensoren zeigt den Anzeigenamen`, await s.waitFor(`return [...r.querySelectorAll('[data-sen="detail"][data-ent="${WIN}"]')].some((b) => (b.closest('tr, .ag-senrow, [data-row]')?.innerText || '').includes(${J(ALIAS)}))`));
-    const mark = () => s.sim(`const p=window.__planPayload(); const m=p.floors.flatMap((f) => f.marks).find((m) => m.e === "${WIN}"); return { name: m?.name || null, rev: p.rev }`);
+    const mark = () => s.sim(`const p=window.__planPayload().systems.e_haus; const m=p.floors.flatMap((f) => f.marks).find((m) => m.e === "${WIN}"); return { name: m?.name || null, rev: p.rev }`);
     const m1 = await mark();
     check(`${tag}: die Marke des Sensors auf dem Plan trägt denselben Namen`, m1.name === ALIAS, J(m1));
     await s.page.screenshot({ path: `${outDir}alias-sheet-${lang}-${mobile ? "mobile" : "desktop"}.png` });

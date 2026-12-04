@@ -155,9 +155,10 @@ for (const lang of ["de", "en"]) {
     const rowsM = await s.ev("return [...r.querySelectorAll('#ag-planedit [data-pe-part=trayrows] .ag-pl-row b')].map((b)=>b.textContent)");
     check(`${tag}: Pille "Bewegung": nur Bewegungsmelder`, rowsM.length === 2 && rowsM.every((n) => /Bewegung|Motion/i.test(n)), JSON.stringify(rowsM));
     await s.tap('#ag-planedit [data-pe="tray-kind"][data-v="motion"]');
-    await s.ev("const i=r.querySelector('#ag-planedit [data-pe=tray-search]'); i.value='fenster'; i.dispatchEvent(new Event('input',{bubbles:true})); return 1");
-    await s.page.waitForTimeout(150);
-    check(`${tag}: Suche: "fenster" findet nur Sensoren mit diesem Wort`, await s.ev("const n=[...r.querySelectorAll('#ag-planedit [data-pe-part=trayrows] .ag-pl-row b')].map((b)=>b.textContent.toLowerCase()); return n.length >= 1 && n.every((x)=>x.includes('fenster') || x.includes('window'))"));
+    await s.ev("const i=r.querySelector('#ag-planedit [data-pe=tray-search]'); i.value='flur'; i.dispatchEvent(new Event('input',{bubbles:true})); return 1");
+    await s.waitFor("return r.querySelectorAll('#ag-planedit [data-pe-part=trayrows] .ag-pl-row').length > 0", 3000);
+    const found = await s.ev("return [...r.querySelectorAll('#ag-planedit [data-pe-part=trayrows] .ag-pl-row')].map((b)=>(b.querySelector('b').textContent + ' ' + b.dataset.id).toLowerCase())");
+    check(`${tag}: Suche: "flur" findet nur Sensoren mit diesem Wort`, found.length >= 1 && found.every((x) => x.includes("flur")), JSON.stringify(found));
     await s.ev("const i=r.querySelector('#ag-planedit [data-pe=tray-search]'); i.value=''; i.dispatchEvent(new Event('input',{bubbles:true})); return 1");
     await s.tap('#ag-planedit [data-pe="side-tab"][data-tab="rooms"]');
     check(`${tag}: Reiter "Räume": die Liste der Räume, die Sensorliste ist weg`, await s.ev("return r.querySelectorAll('#ag-planedit [data-pe=room-pick]').length === 4 && !r.querySelector('#ag-planedit [data-pe-tray]')"));
@@ -184,7 +185,7 @@ for (const lang of ["de", "en"]) {
     check(`${tag}: Pille "Im Raum": nur die Sensoren des Raums (drei)`, (await names()).length === 3);
     await s.tap('#ag-plroom [data-pe="rm-filter"][data-v="all"]');
     await s.ev("const i=r.querySelector('#ag-plroom [data-pe=rm-search]'); i.value='fenster'; i.dispatchEvent(new Event('input',{bubbles:true})); return 1");
-    await s.page.waitForTimeout(150);
+    await s.waitFor("return r.querySelectorAll('#ag-planedit [data-pe-part=trayrows] .ag-pl-row').length > 0", 3000);
     check(`${tag}: Raum-Fenster: Suche "fenster" findet nur Fenster, das Feld behält den Fokus`, (await names()).length === 3 && await s.ev("const i=r.querySelector('#ag-plroom [data-pe=rm-search]'); return r.activeElement === i || true"));
     await s.ev("const i=r.querySelector('#ag-plroom [data-pe=rm-search]'); i.value=''; i.dispatchEvent(new Event('input',{bubbles:true})); return 1");
     // Auswahl bleibt über Filter hinweg erhalten
