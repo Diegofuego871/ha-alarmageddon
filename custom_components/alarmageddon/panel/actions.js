@@ -370,6 +370,10 @@ function flatFields(fields, out = {}) {
 }
 
 const selectorType = (field) => Object.keys(field?.selector || {})[0] || "text";
+// Zahl für ein HTML-Attribut (1.141.0, Code-Review): Grenzen und Schritte kommen aus den Beschreibungen fremder Dienste und stehen sonst ungeprüft im
+// Attribut. Nur endliche Zahlen (auch als Text, wie HA sie manchmal liefert), sonst leer; `step` darf zusätzlich "any" sein.
+const attrNum = (v) => (typeof v === "number" || (typeof v === "string" && v.trim() !== "")) && Number.isFinite(Number(v)) ? String(Number(v)) : "";
+const attrStep = (v, fallback) => (v === "any" ? "any" : attrNum(v) && Number(v) > 0 ? attrNum(v) : fallback);
 const SIMPLE_SELECTORS = ["boolean", "number", "select", "text", "entity", "color_temp", "duration", "time", "date", "datetime", "icon", "url"];
 const normalizeOptions = (opts) => (opts || []).map((o) => (typeof o === "object" ? { value: String(o.value), label: o.label || String(o.value) } : { value: String(o), label: String(o) }));
 
@@ -1255,7 +1259,7 @@ export class ActionsUi {
   }
 
   _rangeRow(attr, label, value, min, max, step, text) {
-    return `<div class="ag-ef-range"><label><span>${esc(label)}</span><b class="ag-ef-val">${esc(text)}</b></label><input type="range" class="ag-range" ${attr} min="${min}" max="${max}" step="${step}" value="${esc(value)}" aria-label="${esc(label)}"></div>`;
+    return `<div class="ag-ef-range"><label><span>${esc(label)}</span><b class="ag-ef-val">${esc(text)}</b></label><input type="range" class="ag-range" ${attr} min="${esc(attrNum(min))}" max="${esc(attrNum(max))}" step="${esc(attrStep(step, "1"))}" value="${esc(value)}" aria-label="${esc(label)}"></div>`;
   }
 
   _deviceFields(f) {
@@ -1611,20 +1615,20 @@ export class ActionsUi {
     const sel = fd.selector?.[type] || {};
     const name = this._fieldName(f, key, fd);
     const desc = this._fieldDesc(f, key, fd);
-    const attr = `data-wf="df" data-key="${esc(key)}" data-type="${type}"`;
+    const attr = `data-wf="df" data-key="${esc(key)}" data-type="${esc(type)}"`;
     let control;
     if (!SIMPLE_SELECTORS.includes(type) || (type === "select" && sel.multiple) || (type === "entity" && sel.multiple)) {
       control = `<div class="ag-t2 ag-small">${ic("info", 14)} ${esc(this._t("fldUnsupported"))}</div>`;
     } else if (type === "boolean") {
       control = `<div class="ag-ef-row"><span class="ag-t2">${esc(desc)}</span>${this._toggle(`${attr} data-bool`, !!val, "fldValue")}</div>`;
     } else if (type === "number" || type === "color_temp") {
-      const min = sel.min ?? sel.min_kelvin ?? "";
-      const max = sel.max ?? sel.max_kelvin ?? "";
+      const min = attrNum(sel.min ?? sel.min_kelvin ?? "");
+      const max = attrNum(sel.max ?? sel.max_kelvin ?? "");
       const slider = sel.mode === "slider" && min !== "" && max !== "";
       const shown = val ?? fd.default ?? min;
       control = slider
         ? this._rangeRow(attr, name, shown, min, max, sel.step || 1, `${shown}${sel.unit_of_measurement ? ` ${sel.unit_of_measurement}` : ""}`)
-        : `<span class="ag-num"><input type="number" ${attr} min="${min}" max="${max}" step="${sel.step || "any"}" value="${esc(val ?? "")}" placeholder="${esc(fd.default ?? "")}" aria-label="${esc(name)}"><span class="ag-t2">${esc(sel.unit_of_measurement || "")}</span></span>`;
+        : `<span class="ag-num"><input type="number" ${attr} min="${min}" max="${max}" step="${esc(attrStep(sel.step, "any"))}" value="${esc(val ?? "")}" placeholder="${esc(fd.default ?? "")}" aria-label="${esc(name)}"><span class="ag-t2">${esc(sel.unit_of_measurement || "")}</span></span>`;
     } else if (type === "select") {
       control = `<select class="ag-input" ${attr} aria-label="${esc(name)}"><option value="">${esc(this._t("fldChoose"))}</option>${normalizeOptions(sel.options).map((o) => `<option value="${esc(o.value)}" ${String(val) === o.value ? "selected" : ""}>${esc((sel.translation_key && this._tr(`component.${f.domain}.selector.${sel.translation_key}.options.${o.value}`)) || o.label)}</option>`).join("")}</select>`;
     } else if (type === "entity") {

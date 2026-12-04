@@ -629,6 +629,9 @@ class Plans:
         # Abbild für die Aufzeichnung eines Alarms (1.141.0): Kennung der Anlage -> (Revision, Stockwerke, Länge als JSON, tiefe Kopie oder None).
         # Bereitgelegt beim Laden und Speichern, damit beim Auslösen weder `json.dumps` noch eine tiefe Kopie vor den Alarmaktionen läuft
         self._snapshots: dict[str, tuple[int, list[dict[str, Any]], int, list[dict[str, Any]] | None]] = {}
+        # Kennung dieses Laufs (1.141.0): eine Revision gilt nur zusammen mit ihr. Nach einem Neustart könnte dieselbe Zahl sonst für einen
+        # anderen Inhalt stehen (beim Laden bereinigte Stockwerke), und das Panel behielte den alten Plan
+        self.tag = uuid.uuid4().hex[:12]
 
     def floors_of(self, entry_id: str) -> list[dict[str, Any]]:
         return self.systems.get(entry_id, _empty())["floors"]
@@ -800,11 +803,22 @@ class Plans:
     def total_bytes(self) -> int:
         return sum(int(item.get("size") or 0) for item in self.images.values())
 
-    def payload(self) -> dict[str, Any]:
-        """Für das Panel (in `data`): die Pläne je Anlage, Masse der Bilder und die Grenzen. Nie ein Dateiname oder Pfad."""
+    def payload(self, known: dict[str, int] | None = None, tag: str | None = None) -> dict[str, Any]:
+        """
+        Für das Panel (in `data`): die Pläne je Anlage, Masse der Bilder und die Grenzen. Nie ein Dateiname oder Pfad.
+
+        `known` und `tag` (1.141.0, Code-Review): die Revisionen je Anlage, die das Panel schon hat, und die Kennung des Laufs, von dem sie stammen.
+        Stimmen beide, fehlen die Stockwerke dieser Anlage (nur `rev` steht da), das Panel behält seine. Bis 1.140.x gingen alle Pläne aller
+        Anlagen bei jedem Abruf der Übersicht mit (alle 30 Sekunden). Ohne `known` (ein Panel von vorher) kommt alles.
+        """
         used = self.referenced()
+        same = known if known and tag == self.tag else {}
         return {
-            "systems": {entry_id: {"rev": item["rev"], "floors": item["floors"]} for entry_id, item in self.systems.items()},
+            "tag": self.tag,
+            "systems": {
+                entry_id: {"rev": item["rev"]} if same.get(entry_id) == item["rev"] else {"rev": item["rev"], "floors": item["floors"]}
+                for entry_id, item in self.systems.items()
+            },
             # Bereiche von Home Assistant zur Auswahl im Editor (Kennung und Name, nach Name sortiert)
             "areas": sorted(({"id": key, "name": name} for key, name in self._areas_safe().items()), key=lambda item: (item["name"].casefold(), item["id"])),
             "images": {key: {"w": item["w"], "h": item["h"], "size": item["size"], "url": f"{PLAN_IMAGES_URL}/{key}"} for key, item in self.images.items() if key in used},

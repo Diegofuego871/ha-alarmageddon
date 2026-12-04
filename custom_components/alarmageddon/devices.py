@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from typing import Any
 
-from homeassistant.core import HomeAssistant
+from homeassistant.core import Event, HomeAssistant, callback
 from homeassistant.helpers import area_registry as ar
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
@@ -12,35 +13,74 @@ from homeassistant.helpers import entity_registry as er
 from .const import DATA_SETTINGS, DOMAIN
 
 
-def device_sensors(hass: HomeAssistant) -> tuple[dict[str, str], dict[str, str]]:
+# Stelle jeder Entität in der Registry (Reihenfolge von `entities`), nur für Geräte mit mehreren Batterie- oder Empfangssensoren (siehe device_sensors)
+_ORDER = f"{DOMAIN}_entity_order"
+
+
+def _registry_order(hass: HomeAssistant, registry: er.EntityRegistry) -> dict[str, int]:
     """
-    (Batterie je Gerät, Empfang je Gerät) als device_id -> entity_id. Empfang
+    Kennung -> Stelle in der Registry, gemerkt bis zur nächsten Änderung der Registry. Der Index je Gerät von Home Assistant hat eine eigene
+    Reihenfolge (eine geänderte Entität rückt dort ans Ende, in der Registry bleibt sie an ihrer Stelle): wer je Gerät liest und denselben
+    Sensor wählen will wie die Suche über die ganze Registry, braucht diese Stelle.
+    """
+    cache = hass.data.get(_ORDER)
+    if cache is None:
+        cache = hass.data[_ORDER] = {"order": None}
+
+        @callback
+        def _forget(_event: Event) -> None:
+            cache["order"] = None
+
+        hass.bus.async_listen(er.EVENT_ENTITY_REGISTRY_UPDATED, _forget)
+    if cache["order"] is None:
+        cache["order"] = {entity_id: index for index, entity_id in enumerate(registry.entities)}
+    return cache["order"]
+
+
+def device_sensors(hass: HomeAssistant, device_ids: Iterable[str]) -> tuple[dict[str, str], dict[str, str]]:
+    """
+    (Batterie je Gerät, Empfang je Gerät) als device_id -> entity_id, für die genannten Geräte. Empfang
     ist Signalstärke (dBm) oder Verbindungsqualität (LQI), je nach
     Integration; nur wenn vorhanden.
+
+    Seit 1.141.0 (Code-Review) nur die Entitäten dieser Geräte (Index der Registry) statt der ganzen Registry bei jedem Abruf der Übersicht.
+    Das Ergebnis ist dasselbe: hat ein Gerät mehrere passende Sensoren (Zigbee: `_rssi` und `_lqi`), gilt wie bisher der erste in der Registry.
     """
+    registry = er.async_get(hass)
     batteries: dict[str, str] = {}
     signals: dict[str, str] = {}
-    for entry in er.async_get(hass).entities.values():
-        if entry.domain != "sensor" or not entry.device_id or entry.disabled_by:
-            continue
-        device_class = entry.device_class or entry.original_device_class
-        if device_class == "battery":
-            batteries.setdefault(entry.device_id, entry.entity_id)
-        elif device_class == "signal_strength" or any(k in entry.entity_id for k in ("_lqi", "linkquality", "_rssi")):
-            signals.setdefault(entry.device_id, entry.entity_id)
+    order: dict[str, int] | None = None
+    for device_id in dict.fromkeys(d for d in device_ids if d):
+        found: dict[str, list[str]] = {"battery": [], "signal": []}
+        # Ohne abgeschaltete Entitäten (wie bisher `disabled_by`)
+        for entry in er.async_entries_for_device(registry, device_id):
+            if entry.domain != "sensor":
+                continue
+            device_class = entry.device_class or entry.original_device_class
+            if device_class == "battery":
+                found["battery"].append(entry.entity_id)
+            elif device_class == "signal_strength" or any(k in entry.entity_id for k in ("_lqi", "linkquality", "_rssi")):
+                found["signal"].append(entry.entity_id)
+        for kind, target in (("battery", batteries), ("signal", signals)):
+            candidates = found[kind]
+            if len(candidates) > 1:
+                order = order if order is not None else _registry_order(hass, registry)
+                candidates = sorted(candidates, key=lambda entity_id: order.get(entity_id, len(order)))
+            if candidates:
+                target[device_id] = candidates[0]
     return batteries, signals
 
 
 def battery_of(hass: HomeAssistant, entity_ids: set[str]) -> dict[str, str]:
     """Sensor -> Batteriesensor desselben Geräts, nur wo es einen gibt."""
     registry = er.async_get(hass)
-    batteries, _ = device_sensors(hass)
-    out: dict[str, str] = {}
+    devices: dict[str, str] = {}
     for entity_id in entity_ids:
         reg = registry.async_get(entity_id)
-        if reg and reg.device_id and reg.device_id in batteries:
-            out[entity_id] = batteries[reg.device_id]
-    return out
+        if reg and reg.device_id:
+            devices[entity_id] = reg.device_id
+    batteries, _ = device_sensors(hass, devices.values())
+    return {entity_id: batteries[device_id] for entity_id, device_id in devices.items() if device_id in batteries}
 
 
 # -- Geräte-Registry verträglich lesen ------------------------------------------------------------------------------------------------

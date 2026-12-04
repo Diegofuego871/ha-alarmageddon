@@ -574,7 +574,7 @@
         users: [{ id: "u_anna", name: "Anna" }, { id: "u_diego", name: "Diego" }, { id: "u_gast", name: "Gast" }], presets: window.__presets, notify: window.__notify, display: { names_with_device: window.__namesWithDevice !== false, use_display_names: window.__useAliases !== false }, auto_backup: window.__autoBackup || { enabled: true, every: "weekly" },
         selftest: window.__systems.length ? selftestPayload() : null,
         healthchecks: window.__systems.length ? window.__healthchecks.map((i) => ({ ...i, log: window.__hcLogBrief(i) })) : [], healthcheck_max: 5,
-        plans: window.__planPayload(),
+        plans: window.__planPayload(msg.plan_revs, msg.plan_tag),
         // Letzte echte Änderung (offen <-> zu) vom Server; die meisten Sensoren haben (noch) keine
         last_changes: { "binary_sensor.haustuer": iso(5 * 86400e3), "binary_sensor.fenster_kueche": iso(2 * 3600e3) },
         notify_services: [...baseServices, ...window.__groups.own.map((g) => g.service), ...window.__groups.ha.map((g) => g.service)].sort(),
@@ -657,8 +657,17 @@
       // "Gelesen" (1.82.0): vom Test gesetzt (alarm_seen); mit ?alarmunseen ist der neueste Alarm zunächst ungelesen
       const seenMap = window.__seenMap || {};
       list.forEach((r, i) => { r.seen = r.id in seenMap ? seenMap[r.id] : !(params.get("alarmunseen") && i === 0 && !(window.__alarmSeen || []).length); });
-      return { rev: `${rev}|w${window.__watchRev || 0}`, systems: window.__systems.map((s) => ({ entry_id: s.entry_id, title: s.title, events: s.events, recordings: s.entry_id === "e_haus" ? list : [], recording: s.entry_id === "e_haus" && open,
-        incidents: s.entry_id === "e_haus" ? window.__watch || [] : [] })) };
+      // Teile je Anlage (1.141.0) wie der Server: mit `parts` fehlt ein Teil, dessen Stand das Panel schon hat. Der Stand ist hier der Inhalt
+      // selbst (der Nachbau zählt nicht mit, und Tests ändern Alarme und Vorfälle auch direkt)
+      const known = msg.parts || {};
+      return { rev: `${rev}|w${window.__watchRev || 0}`, systems: window.__systems.map((s) => {
+        const all = { events: s.events, recordings: s.entry_id === "e_haus" ? list : [], incidents: s.entry_id === "e_haus" ? window.__watch || [] : [] };
+        const hash = (text) => { let h = 5381; for (let i = 0; i < text.length; i++) h = (h * 33 + text.charCodeAt(i)) >>> 0; return `${text.length}:${h}`; };
+        const parts = Object.fromEntries(Object.entries(all).map(([k, v]) => [k, hash(JSON.stringify(v))]));
+        const item = { entry_id: s.entry_id, title: s.title, recording: s.entry_id === "e_haus" && open, parts };
+        for (const [k, v] of Object.entries(all)) if (known[s.entry_id]?.[k] !== parts[k]) item[k] = v;
+        return item;
+      }) };
     }
     // Vorfälle der Überwachung (1.130.0): wie der Server, "gelesen" gilt für den Vorfall und die älteren
     if (msg.type === "alarmageddon/incident_seen" || msg.type === "alarmageddon/delete_incident") {
@@ -1503,7 +1512,10 @@
   };
   // Ein Bereich wird in Home Assistant umbenannt (name) oder gelöscht (name = null)
   window.__setArea = (id, name) => { if (name === null) delete window.__areas[id]; else window.__areas[id] = name; for (const P of allPlans()) if (syncAreas(P)) P.rev += 1; };
-  window.__planPayload = () => ({ systems: Object.fromEntries([["e_haus", PL], ...Object.entries(PLX)].map(([eid, P]) => [eid, { rev: P.rev, floors: JSON.parse(JSON.stringify(P.floors)) }])),
+  // Wie der Server (1.141.0): mit den Revisionen, die das Panel schon hat (und der Kennung dieses Laufs), fehlen die Stockwerke dieser Anlage
+  const PLAN_TAG = `sim${Date.now().toString(36)}`;
+  window.__planPayload = (known, tag) => ({ tag: PLAN_TAG, systems: Object.fromEntries([["e_haus", PL], ...Object.entries(PLX)].map(([eid, P]) => [eid,
+    known && tag === PLAN_TAG && known[eid] === P.rev ? { rev: P.rev } : { rev: P.rev, floors: JSON.parse(JSON.stringify(P.floors)) }])),
     areas: Object.entries(window.__areas).map(([id, name]) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name)),
     images: Object.fromEntries(Object.entries(PL.images).filter(([id]) => used().has(id)).map(([id, i]) => [id, { w: i.w, h: i.h, size: i.size, url: `/api/alarmageddon/plan_images/${id}` }])),
     limits: { ...PLAN_LIMITS, used_bytes: [...used()].reduce((n, id) => n + (PL.images[id]?.size || 0), 0) } });

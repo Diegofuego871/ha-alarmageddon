@@ -1998,6 +1998,16 @@ MUTATIONS = [
      'insort(self._blocks.setdefault(dev, []), block, key=_start)', 'self._blocks.setdefault(dev, []).append(block)', "tests/test_review_1_141_d.py -k clock_going_back"),
     ("1.141.0 D: der Store bekommt den laufenden Block des Empfangs ohne Kopie", "reception.py",
      '"open": {dev: [o[0], list(o[1])] for dev, o in self._open.items()},', '"open": {dev: o for dev, o in self._open.items()},', "tests/test_review_1_141_d.py -k reception_snapshot"),
+    ("Code-Review 1.141.0: Protokoll in Teilen ohne Kennung des Laufs (nach dem Neuladen gälte ein alter Stand als gleich, das Panel zeigte Altes)", "websocket_api.py",
+     "    run = rt.controller.instance\n", '    run = ""\n', "tests/test_review_1_141_e.py -k after_a_reload"),
+    ("Code-Review 1.141.0: Protokoll in Teilen schickt einen geänderten Teil nicht mit", "websocket_api.py",
+     '        if have.get("events") != revs["events"]:\n', '        if not have:\n', "tests/test_review_1_141_e.py -k only_the_parts"),
+    ("Code-Review 1.141.0: Pläne in data ohne Prüfung der Kennung des Laufs (nach einem Neustart behielte das Panel einen alten Plan)", "plans.py",
+     "        same = known if known and tag == self.tag else {}\n", "        same = known or {}\n", "tests/test_review_1_141_e.py -k leaves_out_floors"),
+    ("Code-Review 1.141.0: Batterie und Empfang je Gerät wählen bei mehreren Sensoren einen anderen als bisher", "devices.py",
+     "            if len(candidates) > 1:\n", "            if False:\n", "tests/test_review_1_141_e.py -k match_the_full_scan"),
+    ("Code-Review 1.141.0: Liste der Zonensensoren wird wieder aufgezeichnet", "binary_sensor.py",
+     '    _unrecorded_attributes = frozenset({"sensors"})\n', "", "tests/test_review_1_141_e.py -k zone_sensor_list"),
 ]
 
 
