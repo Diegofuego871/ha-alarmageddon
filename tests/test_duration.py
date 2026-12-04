@@ -8,7 +8,12 @@ feste Dauer. Der Nutzer legt sie im Ablauf fest: "Sirene ein, Warten N Sekunden,
 - die eingestellte Zeit gilt genau, für jeden zulässigen Wert,
 - der Wächter (Zeitgrenzen für hängende Geräte) verkürzt oder verlängert sie nie,
 - sie zählt ab dem ersten Start des Schritts, auch über ein Neuladen oder einen Neustart von Home Assistant hinweg,
-- das Ausschalten kommt auch dann zur eingestellten Zeit, wenn daneben ein Ton "bis zum Deaktivieren" läuft.
+- das Ausschalten kommt auch dann zur eingestellten Zeit, wenn daneben ein Ton "bis zum Deaktivieren" läuft,
+- ein Ton in einer Aktions-Gruppe läuft je Schritt höchstens einmal nebenher und spielt jedes Mal seine volle Dauer (1.141.0, Code-Review H4),
+- die Grenze des Wächters lässt einem Ton mit mehreren Lautsprechern seine ganze Zeit (1.141.0, Code-Review N6),
+- in einer Gruppe mit Anzahl läuft jeder Schritt genau so oft wie eingestellt, ein Ton mit Dauer jedes Mal ganz (1.141.1, Code-Review W6),
+- "Warten, bis zurückgeschaltet" bei "Gerät schalten" wartet genau die eingestellte Zeit von "Nach einer Zeit rückgängig machen", auch über einen
+  Neustart, und Deaktivieren beendet das Warten sofort (1.141.1).
 """
 
 from __future__ import annotations
@@ -19,7 +24,7 @@ from typing import Any
 
 import pytest
 from homeassistant.components.alarm_control_panel import AlarmControlPanelState
-from homeassistant.core import HomeAssistant, State
+from homeassistant.core import HomeAssistant, ServiceCall, State
 from homeassistant.util import dt as dt_util
 from pytest_homeassistant_custom_component.common import MockConfigEntry, async_mock_service, mock_restore_cache_with_extra_data
 
@@ -32,6 +37,7 @@ from .test_alarm import advance, call, open_sensor, settle, state
 
 SIREN = "switch.sirene"
 PLAYER = "media_player.wohnzimmer"
+PLAYERS = ["media_player.wohnzimmer", "media_player.kueche", "media_player.bad"]
 ON = {"type": "action", "action": "switch.turn_on", "target": [SIREN]}
 OFF = {"type": "action", "action": "switch.turn_off", "target": [SIREN]}
 
@@ -239,3 +245,353 @@ async def test_a_tone_follows_the_running_delay_and_ends_with_it(hass: HomeAssis
     await advance(hass, freezer, 2)
     await settle(hass)
     assert state(hass) == AlarmControlPanelState.ARMED_AWAY and len(calls["media_stop"]) >= 1 and len(calls["play_media"]) == 1
+
+
+# ----- Töne in einer Aktions-Gruppe (1.141.0, Code-Review H4) -----
+#
+# Bis 1.140.x startete jede Runde einer Gruppe jeden Schritt ohne "wait" neu, auch wenn er aus der vorigen Runde noch lief: ein Ton "bis zum
+# Deaktivieren" in einer Gruppe "bis deaktiviert" spielte jede Sekunde einmal mehr. Läuft die Kopie noch, lässt die Runde den Schritt aus.
+
+
+def _group(mode: str, steps: list[dict[str, Any]], **more: Any) -> dict[str, Any]:
+    return {"type": "group", "mode": mode, "steps": steps, **more}
+
+
+async def _speaker(hass: HomeAssistant) -> dict[str, list]:
+    await hass.config.async_update(internal_url="http://192.168.1.2:8123")
+    return _services(hass)
+
+
+async def _tick(hass: HomeAssistant, freezer, seconds: int) -> None:
+    for _ in range(seconds):
+        await advance(hass, freezer, 1)
+
+
+def _open(runner: wf.WorkflowRunner) -> int:
+    return len([t for t in runner._side_tasks if not t.done()])
+
+
+async def test_an_endless_tone_in_a_group_until_disarmed_plays_once_and_never_multiplies(hass: HomeAssistant, freezer) -> None:
+    s = await _speaker(hass)
+    tone = {"type": "sound", "players": [PLAYER], "sound": "siren", "duration": 0}
+    entry = await setup_alarm(hass, workflows={"home": [_group("until_disarmed", [tone])]})
+    await call(hass, "alarm_arm_home")
+    await open_sensor(hass, WINDOW)
+    runner = entry.runtime_data.workflow
+    await _tick(hass, freezer, 30)
+    assert len(s["media_player.play_media"]) == 1, "ein Ton bis zum Deaktivieren startet genau einmal"
+    assert _open(runner) == 2, "nur die Gruppe und ihr einer Ton laufen"
+    await call(hass, "alarm_disarm")
+    await settle(hass)
+    assert state(hass) == AlarmControlPanelState.DISARMED and runner.running is None
+    assert _open(runner) == 0 and s["media_player.media_stop"], "Deaktivieren beendet Gruppe und Ton"
+    await _tick(hass, freezer, 10)
+    assert len(s["media_player.play_media"]) == 1
+
+
+async def test_a_tone_with_a_duration_in_a_group_repeats_without_overlapping(hass: HomeAssistant, freezer) -> None:
+    s = await _speaker(hass)
+    tone = {"type": "sound", "players": [PLAYER], "sound": "siren", "duration": 5, "wait": False}
+    entry = await setup_alarm(hass, workflows={"home": [_group("until_disarmed", [tone])]})
+    await call(hass, "alarm_arm_home")
+    await open_sensor(hass, WINDOW)
+    runner = entry.runtime_data.workflow
+    for _ in range(24):
+        await _tick(hass, freezer, 1)
+        assert _open(runner) <= 2, "nie zwei Töne desselben Schritts nebeneinander"
+    assert 4 <= len(s["media_player.play_media"]) <= 5, "der Ton wiederholt sich nach seinem Ende (alle 5 bis 6 Sekunden)"
+    assert all(c.data["media_content_id"].endswith("/5000/siren.wav") for c in s["media_player.play_media"]), "jedes Mal die volle Dauer, nie gekürzt"
+    await call(hass, "alarm_disarm")
+    await settle(hass)
+    assert _open(runner) == 0
+
+
+async def test_a_short_step_in_a_group_with_a_count_still_runs_every_round(hass: HomeAssistant, freezer) -> None:
+    s = await _speaker(hass)
+    on = {"type": "action", "action": "switch.turn_on", "target": [SIREN]}
+    await setup_alarm(hass, workflows={"home": [_group("count", [on], count=4)]})
+    await call(hass, "alarm_arm_home")
+    await open_sensor(hass, WINDOW)
+    await _tick(hass, freezer, 10)
+    assert len(s["switch.turn_on"]) == 4, "ein Schritt, der schon fertig ist, läuft in jeder Runde"
+
+
+# ----- Grenze des Wächters für Töne je Lautsprecher (1.141.0, Code-Review N6) -----
+
+
+@pytest.mark.parametrize("kind", ["sound", "chime", "dechime", "prealarm"])
+@pytest.mark.parametrize("count", [1, 3, 8])
+def test_the_budget_of_a_tone_covers_every_call_of_every_speaker(kind: str, count: int) -> None:
+    step = {"type": kind, "players": [f"media_player.p{i}" for i in range(count)], "sound": "pre_beep", "duration": 5}
+    # Warten auf das Ende eines alten Laufs, Merken, je Lautsprecher eine Lautstärke, letzter Start, Stopp, je Lautsprecher vier Aufrufe zum Zurückstellen
+    worst = wf.HANDOVER_TIMEOUT + wf.SNAPSHOT_TIMEOUT + count * wf.SERVICE_TIMEOUT + 2 * wf.SERVICE_TIMEOUT + 4 * count * wf.SERVICE_TIMEOUT + 5
+    assert wf.step_budget(step) > worst
+    older = {"type": kind, "players": step["players"], "sound": "pre_beep", "repeat": 1}
+    assert wf.step_budget(older) > worst - 5
+    assert wf.step_budget({"type": kind, "players": "kaputt", "sound": "pre_beep", "duration": 5}) < float("inf")
+
+
+async def test_three_hanging_speakers_never_count_as_a_hanging_step(hass: HomeAssistant, monkeypatch) -> None:
+    for name, value in (("SERVICE_TIMEOUT", 0.2), ("SNAPSHOT_TIMEOUT", 0.05), ("WATCHDOG_GRACE", 0.05), ("HANDOVER_TIMEOUT", 0.05)):
+        monkeypatch.setattr(wf, name, value)
+    notes: list[str] = []
+    original = wf.WorkflowRunner._note
+
+    def spy(self, label: str) -> None:
+        notes.append(label)
+        original(self, label)
+
+    monkeypatch.setattr(wf.WorkflowRunner, "_note", spy)
+    await hass.config.async_update(internal_url="http://192.168.1.2:8123")
+    for player in PLAYERS:
+        hass.states.async_set(player, "off", {"volume_level": 0.2, "is_volume_muted": False})
+    release = asyncio.Event()
+
+    async def hang(_call: ServiceCall) -> None:
+        await release.wait()
+
+    for service in ("play_media", "media_stop", "volume_set", "volume_mute", "turn_off"):
+        hass.services.async_register("media_player", service, hang)
+    on = async_mock_service(hass, "switch", "turn_on")
+    tone = {"type": "prealarm", "players": PLAYERS, "sound": "pre_beep", "duration": 1, "volumes": {p: 0.3 + i / 10 for i, p in enumerate(PLAYERS)},
+            "restore": True, "wait": True}
+    try:
+        await setup_alarm(hass, workflows={"home": [tone, ON]})
+        await call(hass, "alarm_arm_home")
+        hass.states.async_set(WINDOW, "on")
+        for _ in range(120):
+            await asyncio.sleep(0.1)
+            if on:
+                break
+        assert on, "der Schritt danach läuft"
+        assert "prealarm" not in notes, "der Wächter greift bei mehreren hängenden Lautsprechern nicht zu früh ein"
+    finally:
+        release.set()
+        await hass.services.async_call("alarm_control_panel", "alarm_disarm", {"entity_id": ALARM}, blocking=False)
+        for _ in range(30):
+            await asyncio.sleep(0)
+
+
+# ----- Gruppe mit Anzahl: jeder Schritt genau so oft wie eingestellt (1.141.1, Code-Review W6, Entscheid des Nutzers 2026-12-04) -----
+#
+# Bis 1.141.0 liess eine Runde einen Schritt nebenher aus, solange seine Kopie aus der vorigen Runde lief: "3 Runden: Ton 10 s nebenher, 5 s warten"
+# spielte den Ton einmal. Mit Anzahl wartet die Runde jetzt auf das Ende der Kopie; bei Dauer und "bis deaktiviert" bleibt es beim Auslassen.
+
+
+LIGHT = "switch.licht"
+LIGHT_ON = {"type": "action", "action": "switch.turn_on", "target": [LIGHT]}
+
+
+def _tone(seconds: int) -> dict[str, Any]:
+    return {"type": "sound", "players": [PLAYER], "sound": "siren", "duration": seconds, "wait": False}
+
+
+def _switched(s: dict[str, list], service: str, entity: str) -> int:
+    return len([c for c in s[f"switch.{service}"] if c.data["entity_id"] == [entity]])
+
+
+async def test_a_tone_in_a_group_with_a_count_plays_exactly_as_often_as_set(hass: HomeAssistant, freezer) -> None:
+    s = await _speaker(hass)
+    entry = await setup_alarm(hass, workflows={"home": [_group("count", [_tone(10), _wait(5)], count=3)]})
+    await call(hass, "alarm_arm_home")
+    await open_sensor(hass, WINDOW)
+    runner = entry.runtime_data.workflow
+    for _ in range(40):
+        await _tick(hass, freezer, 1)
+        assert _open(runner) <= 2, "nie zwei Töne desselben Schritts nebeneinander"
+    plays = s["media_player.play_media"]
+    assert len(plays) == 3, "drei Runden, drei Töne"
+    assert all(c.data["media_content_id"].endswith("/10000/siren.wav") for c in plays), "jeder Ton spielt seine volle Dauer"
+    assert len(s["media_player.media_stop"]) == 3
+    assert not _watchdog(entry), "das Warten auf die Kopie ist kein Hängen"
+    assert _open(runner) == 0
+
+
+async def test_a_round_waits_for_the_tone_of_the_round_before(hass: HomeAssistant, freezer) -> None:
+    """Die zweite Runde beginnt den Ton erst, wenn der erste zu Ende ist (nach 10 s, nicht nach 5 s)."""
+    s = await _speaker(hass)
+    await setup_alarm(hass, workflows={"home": [_group("count", [_tone(10), _wait(5)], count=2)]})
+    await call(hass, "alarm_arm_home")
+    await open_sensor(hass, WINDOW)
+    await _tick(hass, freezer, 9)
+    assert len(s["media_player.play_media"]) == 1
+    await _tick(hass, freezer, 2)
+    assert len(s["media_player.play_media"]) == 2 and len(s["media_player.media_stop"]) == 1
+
+
+async def test_an_endless_tone_in_a_group_with_a_count_plays_once(hass: HomeAssistant, freezer) -> None:
+    """Ein Ton "bis zum Deaktivieren" endet nie von selbst: die Runden warten nicht auf ihn, er spielt einmal bis zum Deaktivieren."""
+    s = await _speaker(hass)
+    entry = await setup_alarm(hass, workflows={"home": [_group("count", [_tone(0), {**LIGHT_ON, "wait": True}, _wait(5)], count=3)]})
+    await call(hass, "alarm_arm_home")
+    await open_sensor(hass, WINDOW)
+    await _tick(hass, freezer, 20)
+    assert _switched(s, "turn_on", LIGHT) == 3, "alle drei Runden laufen, ohne auf den Ton zu warten"
+    assert len(s["media_player.play_media"]) == 1 and not s["media_player.media_stop"]
+    await call(hass, "alarm_disarm")
+    await settle(hass)
+    assert s["media_player.media_stop"] and _open(entry.runtime_data.workflow) == 0
+
+
+async def test_a_tone_in_a_group_with_a_duration_is_still_left_out_while_it_plays(hass: HomeAssistant, freezer) -> None:
+    """Bei einer Dauer zählt die Zeit, nicht die Anzahl: eine Runde lässt den noch laufenden Ton aus, wie bisher."""
+    s = await _speaker(hass)
+    entry = await setup_alarm(hass, workflows={"home": [_group("duration", [_tone(10), _wait(5)], seconds=20)]})
+    await call(hass, "alarm_arm_home")
+    await open_sensor(hass, WINDOW)
+    runner = entry.runtime_data.workflow
+    for _ in range(30):
+        await _tick(hass, freezer, 1)
+        assert _open(runner) <= 2
+    assert 1 <= len(s["media_player.play_media"]) <= 2, "vier Runden, aber nie ein Ton, solange der vorige spielt"
+
+
+async def test_disarming_while_a_round_waits_for_the_tone_ends_everything(hass: HomeAssistant, freezer) -> None:
+    s = await _speaker(hass)
+    entry = await setup_alarm(hass, workflows={"home": [_group("count", [_tone(10), _wait(5)], count=3)]})
+    await call(hass, "alarm_arm_home")
+    await open_sensor(hass, WINDOW)
+    runner = entry.runtime_data.workflow
+    await _tick(hass, freezer, 7)  # die zweite Runde wartet auf den ersten Ton
+    assert len(s["media_player.play_media"]) == 1
+    await call(hass, "alarm_disarm")
+    await settle(hass)
+    assert runner.running is None and _open(runner) == 0 and s["media_player.media_stop"]
+    await _tick(hass, freezer, 30)
+    assert len(s["media_player.play_media"]) == 1, "nach dem Deaktivieren beginnt keine Runde mehr"
+
+
+def test_the_budget_of_a_group_with_a_count_covers_waiting_for_its_tones() -> None:
+    """Die Grenze einer abgewarteten Gruppe rechnet das Warten auf die Kopien ein (sonst griffe der Wächter fälschlich ein)."""
+    group = _group("count", [_tone(60), _wait(5)], count=3, wait=True)
+    assert wf.step_budget(group) > 3 * 60 + 5
+    endless = _group("count", [_tone(0), _wait(5)], count=3, wait=True)
+    assert wf.step_budget(endless) == wf.step_budget(_group("count", [_wait(5)], count=3, wait=True)), "auf einen endlosen Ton wird nie gewartet"
+
+
+# ----- "Warten, bis zurückgeschaltet" bei "Gerät schalten" (wait_undo, 1.141.1, Wunsch des Nutzers 2026-12-04) -----
+
+
+def _hold(seconds: int) -> dict[str, Any]:
+    return {**ON, "undo_after": seconds, "wait": True, "wait_undo": True}
+
+
+async def test_the_flow_waits_until_the_device_is_switched_back(hass: HomeAssistant, freezer) -> None:
+    s = _services(hass)
+    entry = await setup_alarm(hass, workflows={"home": [_hold(60), LIGHT_ON]})
+    await call(hass, "alarm_arm_home")
+    await open_sensor(hass, WINDOW)
+    assert _switched(s, "turn_on", SIREN) == 1 and not _switched(s, "turn_on", LIGHT)
+    await advance(hass, freezer, 59)
+    assert not s["switch.turn_off"] and not _switched(s, "turn_on", LIGHT), "der nächste Schritt wartet"
+    await advance(hass, freezer, 2)
+    assert _switched(s, "turn_off", SIREN) == 1, "zur eingestellten Zeit zurück"
+    assert _switched(s, "turn_on", LIGHT) == 1, "danach der nächste Schritt"
+    assert not _watchdog(entry)
+    await advance(hass, freezer, 600)
+    assert _switched(s, "turn_off", SIREN) == 1 and _switched(s, "turn_on", SIREN) == 1
+
+
+@pytest.mark.parametrize("seconds", [1, 120])
+def test_the_budget_of_waiting_until_switched_back_covers_the_set_time(seconds: int) -> None:
+    step = _hold(seconds)
+    assert wf.step_budget(step) >= seconds + 2 * wf.SERVICE_TIMEOUT
+    assert wf.step_budget(step) <= seconds + 2 * wf.SERVICE_TIMEOUT + wf.HANDOVER_TIMEOUT + wf.WATCHDOG_GRACE
+    plain = wf.step_budget(ON)
+    for other in ({**step, "wait": False}, {k: v for k, v in step.items() if k != "undo_after"}, {**step, "wait_undo": False}, {**step, "wait_undo": "ja"}):
+        assert wf.step_budget(other) == plain, "nur mit allen drei Angaben wartet der Schritt"
+
+
+async def test_disarming_while_waiting_switches_back_at_once_and_ends(hass: HomeAssistant, freezer) -> None:
+    s = _services(hass)
+    entry = await setup_alarm(hass, workflows={"home": [_hold(600), LIGHT_ON]})
+    await call(hass, "alarm_arm_home")
+    await open_sensor(hass, WINDOW)
+    await advance(hass, freezer, 30)
+    await call(hass, "alarm_disarm")
+    await settle(hass)
+    assert _switched(s, "turn_off", SIREN) == 1, "Deaktivieren schaltet sofort zurück"
+    runner = entry.runtime_data.workflow
+    assert runner.running is None and _open(runner) == 0
+    await advance(hass, freezer, 900)
+    assert _switched(s, "turn_off", SIREN) == 1 and not _switched(s, "turn_on", LIGHT), "das Warten ist zu Ende, nichts läuft weiter"
+
+
+async def test_waiting_until_switched_back_counts_across_a_reload(hass: HomeAssistant, freezer) -> None:
+    """Neuladen mitten im Warten (Einstellungen gespeichert): das Gerät wird nicht noch einmal geschaltet, zurück geht es zur ursprünglichen Zeit."""
+    s = _services(hass)
+    entry = await setup_alarm(hass, workflows={"home": [_hold(60), LIGHT_ON]})
+    await call(hass, "alarm_arm_home")
+    await open_sensor(hass, WINDOW)
+    await advance(hass, freezer, 20)
+    hass.config_entries.async_update_entry(entry, options={**entry.options, "entry_delay": 25})
+    await settle(hass)
+    assert state(hass) == AlarmControlPanelState.TRIGGERED
+    assert _switched(s, "turn_on", SIREN) == 1, "nach dem Neuladen nicht noch einmal eingeschaltet"
+    await advance(hass, freezer, 38)
+    assert not s["switch.turn_off"] and not _switched(s, "turn_on", LIGHT)
+    await advance(hass, freezer, 3)
+    assert _switched(s, "turn_off", SIREN) == 1 and _switched(s, "turn_on", LIGHT) == 1
+    await advance(hass, freezer, 120)
+    assert _switched(s, "turn_off", SIREN) == 1 and _switched(s, "turn_on", SIREN) == 1
+
+
+@pytest.mark.parametrize(("elapsed", "left"), [(20, 40), (59, 1), (90, 0)], ids=["nach 20 s", "kurz vor Ende", "Zeit schon um"])
+async def test_waiting_until_switched_back_counts_across_a_restart(hass: HomeAssistant, hass_storage, freezer, elapsed: int, left: int) -> None:
+    """Neustart mitten im Warten: das Gerät wird nicht noch einmal geschaltet, der Ablauf wartet nur den Rest (nie länger als eingestellt)."""
+    s = _services(hass)
+    started = dt_util.utcnow() - timedelta(seconds=elapsed)
+    at = (started + timedelta(seconds=60)).isoformat()
+    key = f"{WORKFLOW_STORE_KEY}.halten"
+    run = {"trigger": "home", "index": 0, "test": False, "snapshot": {}, "sonos": [], "steps": None, "until": {"index": 0, "at": at},
+           "undo": [{"domain": "switch", "service": "turn_off", "target": [SIREN], "at": at}]}
+    hass_storage[key] = {"version": 1, "minor_version": 1, "key": key, "data": run}
+    data = {"mode": "home", "deadline": None, "bypassed": [], "triggered_by": WINDOW, "changed_by": None}
+    mock_restore_cache_with_extra_data(hass, [(State(ALARM, "triggered"), data)])
+    for entity in (FRONT_DOOR, WINDOW, MOTION):
+        hass.states.async_set(entity, "off")
+    entry = MockConfigEntry(domain=DOMAIN, entry_id="halten", title="Haus", data={"name": "Haus"}, options=options(workflows={"home": [_hold(60), LIGHT_ON]}))
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await settle(hass)
+    assert state(hass) == AlarmControlPanelState.TRIGGERED
+    assert not _switched(s, "turn_on", SIREN), "das Gerät wird nach dem Neustart nicht noch einmal eingeschaltet"
+    if left:
+        assert not _switched(s, "turn_on", LIGHT), "der Ablauf wartet weiter"
+        if left > 1:
+            await advance(hass, freezer, left - 1)
+            assert not s["switch.turn_off"] and not _switched(s, "turn_on", LIGHT)
+        await advance(hass, freezer, 2)
+    else:
+        await advance(hass, freezer, 1)
+    assert _switched(s, "turn_off", SIREN) == 1
+    assert _switched(s, "turn_on", LIGHT) == 1, "danach der nächste Schritt"
+
+
+async def test_a_group_until_disarmed_holds_the_siren_for_the_set_time_and_pauses(hass: HomeAssistant, freezer) -> None:
+    """
+    Gruppe "bis deaktiviert": Ton 2 Minuten nebenher, Sirene ein mit "nach 120 s rückgängig" und "Warten, bis zurückgeschaltet", 30 s warten. Die Sirene
+    ist 2 Minuten an und 30 Sekunden aus, immer wieder; der Ton beginnt jede Runde neu. Ohne das Warten ersetzte jede Runde den Gegendienst der
+    vorigen, die Sirene ginge nie aus.
+    """
+    s = await _speaker(hass)
+    group = _group("until_disarmed", [_tone(120), _hold(120), _wait(30)])
+    entry = await setup_alarm(hass, workflows={"home": [group]})
+    await call(hass, "alarm_arm_home")
+    await open_sensor(hass, WINDOW)
+    for round_ in range(1, 3):
+        assert _switched(s, "turn_on", SIREN) == round_ and len(s["media_player.play_media"]) == round_
+        await advance(hass, freezer, 119)
+        assert _switched(s, "turn_off", SIREN) == round_ - 1, "zwei Minuten an"
+        await advance(hass, freezer, 2)
+        assert _switched(s, "turn_off", SIREN) == round_
+        await advance(hass, freezer, 28)
+        assert _switched(s, "turn_on", SIREN) == round_, "30 Sekunden aus"
+        await advance(hass, freezer, 3)
+    assert _switched(s, "turn_on", SIREN) == 3 and len(s["media_player.play_media"]) == 3
+    assert all(c.data["media_content_id"].endswith("/120000/siren.wav") for c in s["media_player.play_media"])
+    await call(hass, "alarm_disarm")
+    await settle(hass)
+    assert _switched(s, "turn_off", SIREN) == 3, "Deaktivieren schaltet sofort zurück"
+    assert _open(entry.runtime_data.workflow) == 0
+

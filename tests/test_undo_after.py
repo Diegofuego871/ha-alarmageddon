@@ -15,6 +15,7 @@ import pytest
 import voluptuous as vol
 from homeassistant.components.alarm_control_panel import AlarmControlPanelState
 from homeassistant.core import HomeAssistant, ServiceCall, State
+from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 from pytest_homeassistant_custom_component.common import MockConfigEntry, async_mock_service, mock_restore_cache_with_extra_data
 
@@ -208,3 +209,269 @@ def test_the_step_schema_only_allows_a_time_where_there_is_a_counter_service() -
         with pytest.raises(vol.Invalid):
             valid_step(step(bad_time))
     assert "undo_after" not in valid_step(step(None))
+
+
+def test_waiting_until_switched_back_is_kept_only_with_a_time_and_wait() -> None:
+    """
+    "Warten, bis zurückgeschaltet" (`wait_undo`, 1.141.1): in jeder Liste mit "Gerät schalten", auch in Gruppen, nur zusammen mit "undo_after" und
+    "wait". Sonst bedeutet die Angabe nichts und entfällt (nie abgelehnt: ein Backup oder ein Entwurf mit einer überzähligen Angabe bleibt gültig).
+    """
+    from custom_components.alarmageddon import schemas
+
+    hold = step(30, wait=True, wait_undo=True)
+    for check in (schemas.valid_step, schemas.valid_after_step, schemas.valid_armed_step, schemas.valid_report_step, schemas.valid_arming_step,
+                  schemas.valid_entry_step, schemas.valid_disarmed_step):
+        assert check(hold)["wait_undo"] is True, check.__name__
+        group = check({"type": "group", "mode": "count", "count": 2, "steps": [hold]})
+        assert group["steps"][0]["wait_undo"] is True, check.__name__
+    for meaningless in (step(None, wait=True, wait_undo=True), step(30, wait=False, wait_undo=True), step(30, wait_undo=True), step(30, wait=True, wait_undo=False)):
+        assert "wait_undo" not in valid_step(meaningless)
+    with pytest.raises(vol.Invalid):
+        valid_step(step(30, wait=True, wait_undo="ja"))
+
+
+async def test_waiting_until_switched_back_survives_a_backup(hass: HomeAssistant, hass_ws_client) -> None:
+    """Die Angabe gehört zu den Aktionen: sie geht ins Backup und kommt unverändert zurück (dieselbe Prüfung wie beim Speichern)."""
+    from .test_backup import _ws
+
+    hold = step(30, wait=True, wait_undo=True)
+    entry = await setup_alarm(hass, workflows={"home": [hold]}, workflows_armed={"home": [{"type": "group", "mode": "count", "count": 2, "steps": [hold]}]})
+    client = await hass_ws_client(hass)
+    exported = (await _ws(client, type="alarmageddon/export"))["result"]
+    options = exported["systems"][0]["options"]
+    assert options["workflows"]["home"][0]["wait_undo"] is True and options["workflows_armed"]["home"][0]["steps"][0]["wait_undo"] is True
+    hass.config_entries.async_update_entry(entry, options={**entry.options, "workflows": {}, "workflows_armed": {}})
+    await hass.async_block_till_done()
+    assert (await _ws(client, type="alarmageddon/import", data=exported))["success"]
+    await hass.async_block_till_done()
+    assert entry.options["workflows"]["home"][0]["wait_undo"] is True
+    assert entry.options["workflows_armed"]["home"][0]["steps"][0]["wait_undo"] is True
+
+
+# ----- Code-Review 1.141.1, Befund 1: ein begonnener Gegendienst läuft zu Ende -----
+#
+# Bis 1.141.0 nahm der Gegendienst seinen Eintrag aus dem Lauf, bevor er das Gerät aufrief. Endete der Lauf mitten im Aufruf (Deaktivieren,
+# Neuladen, ein Alarm oder ein fortgesetzter Lauf übernimmt), brach das den Aufruf ab: der Eintrag stand nirgends mehr, weder in der Liste, die
+# sofort zurückschaltet, noch in der, die übergeben wird. Die Steckdose mit der Sirene blieb an.
+
+PLAYER = "media_player.wohnzimmer"
+LIGHT = "switch.licht"
+
+
+def slow(hass: HomeAssistant, domain: str = "switch", service: str = "turn_off") -> tuple[list[ServiceCall], list[ServiceCall], asyncio.Event]:
+    """Ein Gerät, das sich Zeit lässt: der Aufruf beginnt (`started`) und ist erst fertig (`done`), wenn das Tor offen ist."""
+    started: list[ServiceCall] = []
+    done: list[ServiceCall] = []
+    gate = asyncio.Event()
+
+    async def handler(service_call: ServiceCall) -> None:
+        started.append(service_call)
+        await gate.wait()
+        done.append(service_call)
+
+    hass.services.async_register(domain, service, handler)
+    return started, done, gate
+
+
+async def _speaker(hass: HomeAssistant) -> None:
+    await hass.config.async_update(internal_url="http://192.168.1.2:8123")
+    hass.states.async_set(PLAYER, "idle")
+    for name in ("play_media", "media_stop", "volume_set"):
+        async_mock_service(hass, "media_player", name)
+
+
+async def _let_run(hass: HomeAssistant) -> None:
+    """Ein paar Durchläufe der Schleife, ohne auf alle Aufgaben zu warten (eine davon wartet auf das Tor)."""
+    for _ in range(20):
+        await asyncio.sleep(0)
+
+
+async def test_an_overdue_counter_service_after_a_restart_in_the_exit_delay_is_never_lost(hass: HomeAssistant, hass_storage, freezer) -> None:
+    """
+    Ausgangsverzögerung mit Steckdose ("nach 20 s rückgängig") und einem Ton "so lange wie die Verzögerung", Home Assistant war 40 s aus. Nach dem
+    Neustart beginnt der überfällige Gegendienst sofort; im selben Augenblick übernimmt der fortgesetzte Lauf der Verzögerung die Aufgaben. Der
+    Aufruf läuft zu Ende, genau einmal.
+    """
+    await _speaker(hass)
+    on = async_mock_service(hass, "switch", "turn_on")
+    started, done, gate = slow(hass)
+    steps = [step(20, wait=False), {"type": "chime", "players": [PLAYER], "sound": "tone_pip", "duration": 5, "delay": True}]
+    key = f"{WORKFLOW_STORE_KEY}.undodelay"
+    pending = {"domain": "switch", "service": "turn_off", "target": [SIREN], "at": (dt_util.utcnow() - timedelta(seconds=20)).isoformat()}
+    run = {"trigger": "away", "index": 1, "test": False, "after": True, "phase": "arming", "snapshot": {}, "sonos": [], "steps": steps, "undo": [pending]}
+    hass_storage[key] = {"version": 1, "minor_version": 1, "key": key, "data": run}
+    data = {"mode": "away", "deadline": (dt_util.utcnow() + timedelta(seconds=50)).isoformat(), "bypassed": [], "triggered_by": None, "changed_by": None}
+    mock_restore_cache_with_extra_data(hass, [(State(ALARM, "arming"), data)])
+    for entity in (FRONT_DOOR, WINDOW, MOTION):
+        hass.states.async_set(entity, "off")
+    config = MockConfigEntry(domain=DOMAIN, entry_id="undodelay", title="Haus", data={"name": "Haus"}, options=options(exit_delay_away=90, workflows_arming={"away": steps}))
+    config.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(config.entry_id)
+    await settle(hass)
+    assert state(hass) == AlarmControlPanelState.ARMING
+    assert not on, "die Steckdose wird nach dem Neustart nicht noch einmal eingeschaltet"
+    assert len(started) == 1, "der überfällige Gegendienst beginnt sofort"
+    gate.set()
+    await settle(hass)
+    assert len(done) == 1 and done[0].data["entity_id"] == [SIREN], "die Steckdose ist aus"
+    await advance(hass, freezer, 60)
+    assert state(hass) == AlarmControlPanelState.ARMED_AWAY
+    assert len(started) == 1, "nie ein zweiter Aufruf (ein doppeltes Umschalten schaltete die Steckdose wieder ein)"
+
+
+@pytest.mark.parametrize("how", ["deactivate", "reload"])
+async def test_a_running_counter_service_always_finishes(hass: HomeAssistant, freezer, how: str) -> None:
+    """Deaktivieren oder Neuladen, während das Gerät auf den Gegendienst noch nicht geantwortet hat: der Aufruf läuft zu Ende, genau einmal."""
+    async_mock_service(hass, "switch", "turn_on")
+    started, done, gate = slow(hass)
+    entry = await setup_alarm(hass, workflows={"home": [step(20), {"type": "wait", "seconds": 3600}]})
+    await call(hass, "alarm_arm_home")
+    await open_sensor(hass, WINDOW)
+    await advance(hass, freezer, 21)
+    assert len(started) == 1 and not done, "der Gegendienst läuft, das Gerät antwortet noch nicht"
+    stop = None
+    if how == "deactivate":
+        stop = hass.async_create_task(entry.runtime_data.controller.async_disarm(None, skip_code=True))
+    else:
+        hass.config_entries.async_update_entry(entry, options={**entry.options, "entry_delay": 25})
+    await _let_run(hass)
+    gate.set()
+    if stop is not None:
+        await asyncio.wait_for(stop, 5)
+    await settle(hass)
+    assert len(done) == 1 and done[0].data["entity_id"] == [SIREN], "die Steckdose ist aus"
+    assert state(hass) == (AlarmControlPanelState.DISARMED if how == "deactivate" else AlarmControlPanelState.TRIGGERED)
+    await advance(hass, freezer, 3600)
+    assert len(started) == 1, "nie ein zweiter Aufruf"
+
+
+async def test_an_alarm_never_cuts_off_a_running_counter_service_of_a_run_beside_it(hass: HomeAssistant, freezer) -> None:
+    """Ein Alarm beendet den Lauf beim Scharfschalten, während dessen Gegendienst läuft: der Aufruf läuft zu Ende, der Alarm wiederholt ihn nicht."""
+    on = async_mock_service(hass, "switch", "turn_on")
+    started, done, gate = slow(hass)
+    entry = await setup_alarm(hass, workflows={"home": [{"type": "wait", "seconds": 3600}]}, workflows_armed={"home": [step(20)]})
+    await call(hass, "alarm_arm_home")
+    await settle(hass)
+    assert len(on) == 1
+    await advance(hass, freezer, 21)
+    assert len(started) == 1 and not done
+    await open_sensor(hass, WINDOW)
+    assert state(hass) == AlarmControlPanelState.TRIGGERED
+    run = entry.runtime_data.workflow.running
+    assert run is not None and not run.get("after"), "der Alarm hat den Lauf daneben abgelöst"
+    gate.set()
+    await settle(hass)
+    assert len(done) == 1 and done[0].data["entity_id"] == [SIREN]
+    await advance(hass, freezer, 3600)
+    assert len(started) == 1, "der Alarm schaltet nicht ein zweites Mal zurück"
+
+
+async def test_disarming_restores_only_after_a_running_counter_service(hass: HomeAssistant, freezer) -> None:
+    """
+    Ein Gerät mit "Rückgängig" beim Deaktivieren (vorher an) und "nach 20 s rückgängig": läuft beim Deaktivieren gerade das Ausschalten, stellt das
+    Deaktivieren den Zustand von vorher erst danach her. Sonst käme das Ausschalten zuletzt an, und das Gerät bliebe aus.
+    """
+    order: list[str] = []
+    gate = asyncio.Event()
+
+    async def turn_on(_call: ServiceCall) -> None:
+        order.append("on")
+
+    async def turn_off(_call: ServiceCall) -> None:
+        await gate.wait()
+        order.append("off")
+
+    hass.services.async_register("switch", "turn_on", turn_on)
+    hass.services.async_register("switch", "turn_off", turn_off)
+    hass.states.async_set(SIREN, "on")
+    entry = await setup_alarm(hass, workflows={"home": [step(20, restore=True), {"type": "wait", "seconds": 3600}]})
+    await call(hass, "alarm_arm_home")
+    await open_sensor(hass, WINDOW)
+    await advance(hass, freezer, 21)
+    assert order == ["on"]
+    stop = hass.async_create_task(entry.runtime_data.controller.async_disarm(None, skip_code=True))
+    await _let_run(hass)
+    gate.set()
+    await asyncio.wait_for(stop, 5)
+    await settle(hass)
+    assert order == ["on", "off", "on"], "zuerst der laufende Gegendienst, danach der Zustand von vorher"
+
+
+# ----- Code-Review 1.141.1, Befund 5: ein Lauf, der während des Aufräumens nach dem Neustart beginnt, bleibt -----
+
+
+async def _restart_while_cleaning_up(hass: HomeAssistant, hass_storage, monkeypatch, meanwhile: Any, **more: Any) -> MockConfigEntry:
+    """
+    Neustart, gespeichert ist ein Lauf beim Scharfschalten mit einem Gegendienst in 300 s. Während Alarmageddon dessen Ablage löscht (dabei wartet
+    der Start auf die Festplatte), geschieht `meanwhile` (Deaktivieren, ein Sensor). Bis 1.141.0 ersetzte das Weiterführen der Gegendienste danach den
+    Lauf, der gerade begonnen hatte.
+    """
+    reached, gate = asyncio.Event(), asyncio.Event()
+    original = wf._store
+
+    def slow_store(hass: HomeAssistant, entry_id: str) -> Store:
+        created = original(hass, entry_id)
+        remove = created.async_remove
+
+        async def slow_remove() -> None:
+            if not gate.is_set():
+                reached.set()
+                await gate.wait()
+            await remove()
+
+        created.async_remove = slow_remove
+        return created
+
+    monkeypatch.setattr(wf, "_store", slow_store)
+    key = f"{WORKFLOW_STORE_KEY}.undorace"
+    pending = {"domain": "switch", "service": "turn_off", "target": [SIREN], "at": (dt_util.utcnow() + timedelta(seconds=300)).isoformat()}
+    run = {"trigger": "home", "index": 0, "test": False, "after": True, "phase": "armed", "snapshot": {}, "sonos": [], "steps": [step(600)], "undo": [pending]}
+    hass_storage[key] = {"version": 1, "minor_version": 1, "key": key, "data": run}
+    data = {"mode": "home", "deadline": None, "bypassed": [], "triggered_by": None, "changed_by": None}
+    mock_restore_cache_with_extra_data(hass, [(State(ALARM, "armed_home"), data)])
+    for entity in (FRONT_DOOR, WINDOW, MOTION):
+        hass.states.async_set(entity, "off")
+    config = MockConfigEntry(domain=DOMAIN, entry_id="undorace", title="Haus", data={"name": "Haus"}, options=options(workflows_armed={"home": [step(600)]}, **more))
+    config.add_to_hass(hass)
+    setup = hass.async_create_task(hass.config_entries.async_setup(config.entry_id))
+    await asyncio.wait_for(reached.wait(), 5)
+    meanwhile(config)
+    await _let_run(hass)
+    gate.set()
+    assert await asyncio.wait_for(setup, 5)
+    await settle(hass)
+    return config
+
+
+async def test_disarming_while_the_restart_cleans_up_keeps_its_actions_and_switches_back_at_once(hass: HomeAssistant, hass_storage, freezer, monkeypatch) -> None:
+    """Deaktivieren: die Aktionen beim Deaktivieren (ein Ton) bleiben der laufende Lauf, der Gegendienst schaltet sofort zurück (wie ohne Neustart)."""
+    await _speaker(hass)
+    s = mock(hass, "switch.turn_on", "switch.turn_off")
+    dechime = {"type": "dechime", "players": [PLAYER], "sound": "off_fall", "duration": 30}
+
+    def disarm(config: MockConfigEntry) -> None:
+        hass.async_create_task(config.runtime_data.controller.async_disarm(None, skip_code=True))
+
+    entry = await _restart_while_cleaning_up(hass, hass_storage, monkeypatch, disarm, workflows_disarmed={"home": [dechime]})
+    assert state(hass) == AlarmControlPanelState.DISARMED
+    run = entry.runtime_data.workflow.running
+    assert run is not None and run.get("phase") == "disarmed" and not run.get("held"), "die Aktionen beim Deaktivieren bleiben der laufende Lauf"
+    assert len(s["switch.turn_off"]) == 1 and s["switch.turn_off"][0].data["entity_id"] == [SIREN], "Deaktivieren schaltet sofort zurück"
+    await advance(hass, freezer, 400)
+    assert len(s["switch.turn_off"]) == 1 and not s["switch.turn_on"]
+    assert entry.runtime_data.workflow.running is None
+
+
+async def test_an_alarm_that_begins_while_the_restart_cleans_up_takes_over_the_counter_service_with_its_time(hass: HomeAssistant, hass_storage, freezer, monkeypatch) -> None:
+    """Der Alarm beginnt: seine Aktionen laufen genau einmal, und er übernimmt den Gegendienst mit seiner Zeit (wie ohne Neustart)."""
+    s = mock(hass, "switch.turn_on", "switch.turn_off")
+    alarm = [{"type": "action", "action": "switch.turn_on", "target": [LIGHT]}, {"type": "wait", "seconds": 3600}]
+    entry = await _restart_while_cleaning_up(hass, hass_storage, monkeypatch, lambda _config: hass.states.async_set(WINDOW, "on"), workflows={"home": alarm})
+    assert state(hass) == AlarmControlPanelState.TRIGGERED
+    run = entry.runtime_data.workflow.running
+    assert run is not None and not run.get("after") and run.get("undo"), "der Alarm trägt den Gegendienst"
+    assert [c.data["entity_id"] for c in s["switch.turn_on"]] == [[LIGHT]], "die Alarmaktionen laufen genau einmal"
+    await advance(hass, freezer, 298)
+    assert not s["switch.turn_off"], "nicht vor der Zeit"
+    await advance(hass, freezer, 3)
+    assert len(s["switch.turn_off"]) == 1 and s["switch.turn_off"][0].data["entity_id"] == [SIREN]

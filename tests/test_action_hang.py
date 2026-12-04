@@ -359,6 +359,9 @@ def _watchdog_entries(entry) -> list[dict]:
 
 HANGING_STEPS = {
     "Aktion": {"type": "action", "action": "switch.turn_on", "target": ["switch.anderes"]},
+    # Warten, bis zurückgeschaltet (1.141.1): wartet nach dem Aufruf auf den Gegendienst
+    "Aktion, warten bis zurückgeschaltet": {"type": "action", "action": "switch.turn_on", "target": ["switch.anderes"], "undo_after": 1, "wait": True,
+                                            "wait_undo": True},
     "Warten": {"type": "wait", "seconds": 0},
     "Meldung": {"type": "notify"},
     "Quittieren": {"type": "acknowledge"},
@@ -1041,3 +1044,78 @@ async def test_a_failing_selftest_never_skips_the_counter_service(hass: HomeAssi
     assert len(on) == 1
     await advance(hass, freezer, 30)
     assert len(off) == 1, "das Rückgängig muss trotzdem laufen"
+
+
+# ----- Warten, bis zurückgeschaltet (1.141.1) und Gruppe mit Anzahl (1.141.1, Code-Review W6) -----
+
+
+@pytest.mark.parametrize("failure", ["hängt", "scheitert"])
+async def test_a_counter_service_that_hangs_or_fails_never_holds_up_the_step_waiting_for_it(hass: HomeAssistant, monkeypatch, failure: str) -> None:
+    """
+    "Warten, bis zurückgeschaltet": antwortet das Gerät auf den Gegendienst nicht oder scheitert er, geht der Ablauf nach höchstens der Grenze eines
+    Aufrufs weiter; der Fehler steht auf der Zeitachse, der Wächter muss nicht eingreifen.
+    """
+    _fast(monkeypatch)
+    switch = async_mock_service(hass, "switch", "turn_on")
+    released = asyncio.Event()
+
+    async def turn_off(_call: ServiceCall) -> None:
+        if failure == "scheitert":
+            raise RuntimeError("Gerät kaputt")
+        await released.wait()
+
+    hass.services.async_register("switch", "turn_off", turn_off)
+    hold = {**STEP_SIREN, "undo_after": 1, "wait": True, "wait_undo": True}
+    light = {"type": "action", "action": "switch.turn_on", "target": ["switch.licht"]}
+    try:
+        entry = await _alarm(hass, [hold, light])
+        assert [c.data["entity_id"] for c in switch] == [[SIREN]]
+        await asyncio.sleep(0.8)
+        await settle(hass)
+        assert len(switch) == 1, "der Schritt wartet die eingestellte Zeit"
+        for _ in range(30):
+            await asyncio.sleep(0.05)
+            if len(switch) == 2:
+                break
+        assert [c.data["entity_id"] for c in switch] == [[SIREN], ["switch.licht"]], "danach läuft der nächste Schritt"
+        failed = [e for e in _entries(entry) if e["kind"] == "step_failed"]
+        assert failed and failed[0]["action"] == "switch.turn_off" and failed[0]["reason"] == ("timeout" if failure == "hängt" else "error")
+        assert not _watchdog_entries(entry)
+    finally:
+        released.set()
+        await call(hass, "alarm_disarm")
+        await settle(hass)
+    assert hass.states.get(ALARM).state == AlarmControlPanelState.DISARMED
+
+
+async def test_a_round_waiting_for_a_hanging_copy_goes_on_after_its_limit(hass: HomeAssistant, monkeypatch) -> None:
+    """
+    Gruppe mit Anzahl: eine Runde wartet auf die Kopie eines Schritts nebenher aus der vorigen Runde, aber nie ohne Grenze. Hängt die Kopie (an allen
+    Grenzen der Aufrufe vorbei), geht die Runde nach der Grenze des Schritts weiter; der Eingriff steht auf der Zeitachse.
+    """
+    _fast(monkeypatch)
+    monkeypatch.setattr(wf, "step_budget", lambda _step: 0.2)
+    light = async_mock_service(hass, "switch", "turn_on")
+    original = wf.WorkflowRunner._step
+    hung = asyncio.Event()
+
+    async def step(self, item: dict, test: bool, resumable: bool = True) -> None:
+        if item.get("action") == "hang.now":
+            hung.set()
+            await asyncio.Event().wait()
+        await original(self, item, test, resumable)
+
+    monkeypatch.setattr(wf.WorkflowRunner, "_step", step)
+    group = {"type": "group", "mode": "count", "count": 2, "steps": [{**STEP_HANG, "wait": False}, {**STEP_SIREN, "wait": True}]}
+    entry = await _alarm(hass, [group])
+    await asyncio.wait_for(hung.wait(), 2)
+    for _ in range(40):
+        await asyncio.sleep(0.05)
+        if len(light) == 2:
+            break
+    assert len(light) == 2, "die zweite Runde läuft nach der Grenze weiter"
+    assert _watchdog_entries(entry), "der Eingriff steht auf der Zeitachse"
+    await call(hass, "alarm_disarm")
+    await settle(hass)
+    assert entry.runtime_data.workflow.running is None
+

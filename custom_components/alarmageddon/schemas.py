@@ -154,6 +154,9 @@ STEP_SCHEMAS = {
         # gelesen (workflow.step_waits), das Panel schreibt nur noch "wait".
         vol.Optional("wait"): bool,
         vol.Optional("detach"): bool,
+        # Warten, bis zurückgeschaltet (1.141.1, Wunsch des Nutzers 2026-12-04): mit "wait" und "undo_after" wartet der Ablauf, bis der Gegendienst
+        # ausgeführt ist (workflow.waits_for_undo). Ohne beides bedeutet die Angabe nichts und entfällt (valid_step)
+        vol.Optional("wait_undo"): bool,
     }),
     "sound": vol.Schema({
         vol.Required("type"): "sound",
@@ -332,6 +335,11 @@ def valid_step(value: Any, delay: bool = False) -> dict[str, Any]:
         _domain, _, service = str(step.get("action", "")).partition(".")
         if UNDO_SERVICES.get(service) is None or _domain in ("scene", "script") or not step.get("target"):
             raise vol.Invalid("this action cannot be undone after a time")
+    if "wait_undo" in step and not (step["wait_undo"] is True and step.get("undo_after") is not None and step.get("wait") is True):
+        # "Warten, bis zurückgeschaltet" hängt an zwei anderen Angaben wie "delay" an der Liste und "restore" an der Art der Liste: ohne Zeit gibt es
+        # nichts zu warten, ohne "wait" läuft der Schritt nebenher. Die Angabe entfällt dann, statt das Speichern oder Wiederherstellen abzulehnen: der
+        # Schritt tut genau, was seine übrigen Angaben sagen, und "aus" wird nie gespeichert (Backups älterer Versionen kennen die Angabe nicht)
+        del step["wait_undo"]
     if not (delay and step.get("delay")):
         step.pop("delay", None)
     if "volumes" in step:
