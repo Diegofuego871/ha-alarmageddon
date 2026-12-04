@@ -36,7 +36,7 @@ for (const mobile of [false, true]) {
     // 1.122.0 (Wunsch des Nutzers 2026-12-03): das Mini-Fenster nennt den Anzeigenamen des Plans, den Namen des Sensors klein darunter
     const tipE = await s.ev("const m=r.host.plan.current().marks[0]; m.name='Kurzname'; r.host._renderList(); return m.e");
     await s.ev(`r.querySelector('.ag-pl-card [data-pv=mark][data-entity="${tipE}"]').click(); return 1`);
-    check(`${tag}: Mini-Fenster: der Anzeigename steht als Titel, der Name des Sensors klein darunter`, await s.waitFor(`const t=r.querySelector('.ag-pl-tip'); return !!t && t.querySelector('.ag-pl-tipname b').textContent === 'Kurzname' && t.querySelector('.ag-pl-tipname small')?.textContent === r.host._name(${JSON.stringify("__E__")}.replace('__E__', '${tipE}'))`));
+    check(`${tag}: Mini-Fenster: nur der Anzeigename als Titel, kein Name des Sensors darunter (1.136.0)`, await s.waitFor(`const t=r.querySelector('.ag-pl-tip'); return !!t && t.querySelector('.ag-pl-tipname b').textContent === 'Kurzname' && !t.querySelector('.ag-pl-tipname small')`));
     await s.ev("delete r.host.plan.current().marks[0].name; r.host.plan.tip = null; r.host._renderList(); return 1");
     await s.waitFor("return !r.querySelector('.ag-pl-tip')");
     await s.tap(MARK);
@@ -116,15 +116,19 @@ for (const mobile of [false, true]) {
     // 1.118.0 (Wunsch des Nutzers 2026-12-02: "braucht mir zu viel Platz"): der Hinweis steht hinter dem runden Info-Knopf
     // 1.135.0 (Wunsch des Nutzers 2026-12-04): Info, Fixieren, Schloss und Bearbeiten in dieser Reihenfolge auf einer Zeile im Kopf; am Handy steht
     // "Fixieren" (kurz), die Stockwerke behalten dort ihre eigene Zeile
-    const row = await s.ev(`const h=r.querySelector('.ag-pl-card .ag-pl-head'); const b=[...h.querySelectorAll('.ag-pl-headbtns > *')]; const box=b.map((x) => x.getBoundingClientRect()); const k=h.querySelector('[data-pv=view-keep]'); const i=h.querySelector('[data-pv=lock-info]');
+    const row = await s.ev(`const h=r.querySelector('.ag-pl-card .ag-pl-head'); const b=[...h.querySelectorAll('.ag-pl-headbtns > *')].filter((x) => x.getBoundingClientRect().width > 0); const box=b.map((x) => x.getBoundingClientRect()); const k=h.querySelector('[data-pv=view-keep]'); const i=h.querySelector('[data-pv=lock-info]');
       return { order: b.map((x) => x.dataset.pv).join(), line: box.every((q) => Math.abs((q.top + q.height / 2) - (box[0].top + box[0].height / 2)) < 2), rising: box.every((q, n) => !n || q.left > box[n - 1].right - 1), text: [...k.querySelectorAll('span')].filter((x) => getComputedStyle(x).display !== 'none').map((x) => x.textContent).join(), inside: box.every((q) => q.right <= h.getBoundingClientRect().right + 1), floors: Math.round(h.querySelector('.ag-pl-floors').getBoundingClientRect().width), hint: !!r.querySelector('.ag-pl-card [data-pv-lockhint]'), border: parseFloat(getComputedStyle(i).borderTopWidth), row: !r.querySelector('.ag-pl-keeprow') }`);
-    check(`${tag}: entsperrt: Info, "${lang === "de" ? (mobile ? "Fixieren" : "Ansicht fixieren") : (mobile ? "Keep" : "Keep this view")}", Schloss und Bearbeiten auf einer Zeile im Kopf, kein Hinweistext, keine eigene Zeile mehr`, row.order === "lock-info,view-keep,lock,edit" && row.line && row.rising && row.inside && row.text === (lang === "de" ? (mobile ? "Fixieren" : "Ansicht fixieren") : (mobile ? "Keep" : "Keep this view")) && !row.hint && row.border >= 1 && row.row && row.floors >= (mobile ? 250 : 300), JSON.stringify(row));
+    check(`${tag}: entsperrt: Info, "${lang === "de" ? (mobile ? "Fixieren" : "Ansicht fixieren") : (mobile ? "Keep" : "Keep this view")}", Schloss und Bearbeiten auf einer Zeile im Kopf, kein Hinweistext, keine eigene Zeile mehr`, row.order === (mobile ? "view-keep,lock,edit" : "lock-info,view-keep,lock,edit") && row.line && row.rising && row.inside && row.text === (lang === "de" ? (mobile ? "Fixieren" : "Ansicht fixieren") : (mobile ? "Keep" : "Keep this view")) && !row.hint && (mobile || row.border >= 1) && row.row && row.floors >= (mobile ? 250 : 300), JSON.stringify(row));
     // Schloss-Animation (1.135.0, Variante A): Bügel und Körper als eigene Teile, nach dem Tipp läuft die Animation
     check(`${tag}: das Schloss hat einen eigenen Bügel und ist offen gedreht`, await s.ev("const b=r.querySelector('.ag-pl-card [data-pv=lock]'); const sh=b.querySelector('.ag-lk-sh'); return !!sh && !!b.querySelector('.ag-lk-bd') && b.classList.contains('on') && getComputedStyle(sh).transform !== 'none'"));
-    await s.tap('.ag-pl-card [data-pv="lock-info"]');
-    check(`${tag}: der Info-Knopf zeigt den Hinweis`, await s.waitFor("return (r.querySelector('.ag-pl-card [data-pv-lockhint]')?.textContent || '').length > 40 && r.querySelector('.ag-pl-card [data-pv=lock-info]').getAttribute('aria-expanded') === 'true'"));
-    await s.tap('.ag-pl-card [data-pv="lock-info"]');
-    check(`${tag}: und blendet ihn wieder aus`, await s.waitFor("return !r.querySelector('.ag-pl-card [data-pv-lockhint]')"));
+    // Am Handy gibt es den Info-Knopf nicht (1.136.0, Wunsch des Nutzers 2026-12-04)
+    if (mobile) check(`${tag}: kein Info-Knopf am Handy`, await s.ev("const b=r.querySelector('.ag-pl-card [data-pv=lock-info]'); return !b || b.getBoundingClientRect().width === 0"));
+    else {
+      await s.tap('.ag-pl-card [data-pv="lock-info"]');
+      check(`${tag}: der Info-Knopf zeigt den Hinweis`, await s.waitFor("return (r.querySelector('.ag-pl-card [data-pv-lockhint]')?.textContent || '').length > 40 && r.querySelector('.ag-pl-card [data-pv=lock-info]').getAttribute('aria-expanded') === 'true'"));
+      await s.tap('.ag-pl-card [data-pv="lock-info"]');
+      check(`${tag}: und blendet ihn wieder aus`, await s.waitFor("return !r.querySelector('.ag-pl-card [data-pv-lockhint]')"));
+    }
     await s.tap('.ag-pl-card [data-pv="zoom-in"]');
     await s.tap('.ag-pl-card [data-pv="zoom-in"]');
     await s.tap('.ag-pl-card [data-pv="view-keep"]');

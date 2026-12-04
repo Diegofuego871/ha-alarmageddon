@@ -9,7 +9,7 @@ const V = new URL(import.meta.url).search;
 // erschien erst nach einem Dutzend Anfragen hintereinander. panel.html meldet die Dateien zusätzlich vorab an (modulepreload).
 const [
   { pickLang, translate }, { CSS },
-  { ic, esc, MODE_ICON, MODE_KEY, ARMED, DC, GONE, POLL_MS, SOFT_MS, WS_TIMEOUT_MS, errText, isConnectionError, LOW_BATTERY, copyBtn, copyValue, chapter, iconTitle, dangerTitle, bkAboutBody, accentColor, accentGrid },
+  { ic, esc, MODE_ICON, MODE_KEY, ARMED, DC, GONE, POLL_MS, SOFT_MS, WS_TIMEOUT_MS, errText, isConnectionError, LOW_BATTERY, copyBtn, copyValue, chapter, iconTitle, dangerTitle, bkAboutBody, accentColor, motionColor, MOTION_FALLBACK, accentGrid },
   { ListUi }, { SensorsUi }, { SystemUi }, { ActionsUi }, { NotifyUi }, { LogUi }, { SensorView }, { loaderHtml, loaderStart }, { filePicked }, { SelfTestUi }, { HealthCheckUi }, { HealthLogView }, { WizardUi }, { GroupsUi }, { PlanUi }, { PlanEditUi }, { ReplayUi },
 ] = await Promise.all(["strings", "styles", "common", "list", "sensors", "system", "actions", "notify", "log", "sensorview", "loader", "customsounds", "selftest", "healthcheck", "healthlog", "wizard", "groups", "plan", "planedit", "replay"].map((name) => import(`./${name}.js${V}`)));
 /** Nach so langer Abwesenheit startet das Panel wieder auf der Übersicht (Merkzettel für Reiter und Unterreiter) */
@@ -674,6 +674,18 @@ class AlarmageddonPanel extends HTMLElement {
     const hex = accentColor(key);
     if (hex) this.style.setProperty("--ag-primary", hex);
     else this.style.removeProperty("--ag-primary");
+    // Bewegung auf dem Plan in der Akzentfarbe (1.136.0); die Farbe des Themes ist erst nach dem Zeichnen bekannt, darum über eine Probe gelesen
+    try {
+      const probe = document.createElement("span");
+      probe.style.color = "var(--ag-primary)";
+      probe.style.display = "none";
+      this._root.appendChild(probe);
+      const rgb = getComputedStyle(probe).color;
+      probe.remove();
+      this.style.setProperty("--ag-motion", motionColor(rgb));
+    } catch (_e) {
+      this.style.setProperty("--ag-motion", MOTION_FALLBACK);
+    }
   }
 
   _render() {

@@ -7,7 +7,20 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [1.136.0] - 2026-12-04
+
+Enthält die Änderungen aus 1.135.1.
+
+### Geändert
+
+- **Plan: Bewegung in der Akzentfarbe** (Wunsch eines Nutzers): Bewegung und offene Sensoren, ihre Bereiche, Zonen und die Zähler an den Stockwerken nehmen jetzt die Akzentfarbe der Anlage statt eines festen Blaus. Ist die Farbe des Themes ("Home Assistant") grau, rot oder orange, gilt ein festes Blau, damit Bewegung nie wie eine Störung oder ein Alarm aussieht.
+- **Akzentfarben ohne Orange, Rot und Graphit**: Orange und Rot gehören jetzt allein Wartung, Störung und Alarm, Graphit sah aus wie "ruhig". Eine Anlage oder ein Backup mit einer dieser Farben nimmt die Farbe des Themes. "Rosa" heisst jetzt "Magenta" und liegt weiter weg vom Rot eines Alarms.
+- **Plan: das kleine Fenster eines Sensors zeigt nur den Anzeigenamen** (Wunsch eines Nutzers); den Namen von Home Assistant zeigt die Sensoransicht ("Öffnen").
+- **Plan am Handy ohne Info-Knopf** (Wunsch eines Nutzers): "Fixieren", Schloss und Stift passen neben zwei Stockwerke.
+
 ## [1.135.1] - 2026-12-04
+
+Nicht veröffentlicht; enthalten in 1.136.0.
 
 ### Geändert
 
@@ -3134,7 +3147,7 @@ Erste Vorabversion: der Kern der Alarmanlage mit Unterstützung für Apple HomeK
 - **Neustart:** Zustand, Verzögerungen und Alarm laufen nach einem Neustart oder beim Ändern der Optionen weiter. Eine Eingangsverzögerung, die während des Neustarts abgelaufen ist, wird zum Alarm. Ein Sensor, der aus "nicht verfügbar" als offen zurückkommt, löst nicht aus.
 - **Sprachen:** Englisch und Deutsch.
 
-[1.135.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.135.1
+[1.136.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.136.0
 [1.135.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.135.0
 [1.133.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.133.0
 [1.132.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.132.1

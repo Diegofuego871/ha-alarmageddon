@@ -28,6 +28,8 @@ from homeassistant.loader import async_get_integration
 
 from . import websocket_api
 from .const import (
+    CONF_ACCENT,
+    RETIRED_ACCENTS,
     CONF_CODE_HASH,
     CONF_CODE_SALT,
     CONF_CODES,
@@ -153,6 +155,14 @@ def _migrate_schedules(hass: HomeAssistant, entry: ConfigEntry) -> None:
         hass.config_entries.async_update_entry(entry, options=migrated if migrated is not None else options)
 
 
+def _migrate_accent(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    """Orange, Rot und Graphit gibt es seit 1.136.0 nicht mehr als Akzentfarbe (siehe RETIRED_ACCENTS): die Anlage nimmt die Farbe des Themes."""
+    if entry.options.get(CONF_ACCENT) in RETIRED_ACCENTS:
+        options = dict(entry.options)
+        options.pop(CONF_ACCENT)
+        hass.config_entries.async_update_entry(entry, options=options)
+
+
 def _migrate_main_code(hass: HomeAssistant, entry: ConfigEntry) -> None:
     """
     Bis 1.89.x hatte eine Anlage neben den Codes pro Person einen Hauptcode (`code_hash`, `code_salt`) ohne Person. Seit 1.90.0 (Frage des
@@ -275,6 +285,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: AlarmageddonConfigEntry)
     _migrate_open_sensors(hass, entry)
     _migrate_schedules(hass, entry)
     _migrate_main_code(hass, entry)
+    _migrate_accent(hass, entry)
     integration = await async_get_integration(hass, DOMAIN)
     settings = await async_get_settings(hass)
     # "Umgehen" gibt es seit 1.92.0 nicht mehr: das Laden der Einstellungen stellt beim Update alle Anlagen um; was danach noch kommt (die

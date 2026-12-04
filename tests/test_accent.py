@@ -80,7 +80,7 @@ async def test_accent_is_in_the_backup_and_comes_back(hass: HomeAssistant, hass_
     await hass.async_block_till_done()
     exported = (await _ws(client, type=f"{DOMAIN}/export"))["result"]
     assert exported["systems"][0]["options"]["accent"] == "indigo"
-    await _ws(client, type=f"{DOMAIN}/save_system", entry_id=entry.entry_id, accent="red")
+    await _ws(client, type=f"{DOMAIN}/save_system", entry_id=entry.entry_id, accent="green")
     await hass.async_block_till_done()
     result = await _ws(client, type=f"{DOMAIN}/import", data=exported)
     assert result["success"], result
@@ -89,3 +89,34 @@ async def test_accent_is_in_the_backup_and_comes_back(hass: HomeAssistant, hass_
     # Eine unbekannte Farbe in einer Datei wird abgelehnt
     exported["systems"][0]["options"]["accent"] = "magenta"
     assert not (await _ws(client, type=f"{DOMAIN}/import", data=exported, dry_run=True))["success"]
+
+
+@pytest.mark.parametrize("old", ["orange", "red", "graphite"])
+async def test_retired_accents_fall_back_to_the_theme_colour(hass: HomeAssistant, hass_ws_client, old: str) -> None:
+    """Seit 1.136.0 (Entscheid des Nutzers 2026-12-04) gehören Orange und Rot allein Wartung, Störung und Alarm: eine Anlage mit einer dieser Farben
+    nimmt beim Laden die Farbe des Themes, ein Backup mit ihr wird angenommen und nimmt sie ebenfalls; neu wählen lässt sie sich nicht."""
+    entry = await setup_alarm(hass, accent=old)
+    await hass.async_block_till_done()
+    assert "accent" not in entry.options
+    client = await hass_ws_client(hass)
+    assert (await _data(client))["systems"][0]["accent"] == "ha"
+    assert not (await _ws(client, type=f"{DOMAIN}/save_system", entry_id=entry.entry_id, accent=old))["success"]
+    await _ws(client, type=f"{DOMAIN}/save_system", entry_id=entry.entry_id, accent="teal")
+    await hass.async_block_till_done()
+    exported = (await _ws(client, type=f"{DOMAIN}/export"))["result"]
+    exported["systems"][0]["options"]["accent"] = old
+    result = await _ws(client, type=f"{DOMAIN}/import", data=exported)
+    assert result["success"], result
+    await hass.async_block_till_done()
+    assert entry.options.get("accent", "ha") == "ha"
+
+
+@pytest.mark.parametrize("old", ["orange", "red", "graphite"])
+def test_retired_accent_in_a_backup_becomes_the_theme_colour(old: str) -> None:
+    """Das Schema der Optionen eines Backups nimmt eine ausgemusterte Farbe an (das Backup bleibt gültig) und macht "ha" daraus; Unbekanntes bleibt abgelehnt."""
+    import voluptuous as vol
+    from custom_components.alarmageddon.schemas import SYSTEM_OPTIONS_SCHEMA
+    assert SYSTEM_OPTIONS_SCHEMA({"accent": old})["accent"] == "ha"
+    assert SYSTEM_OPTIONS_SCHEMA({"accent": "teal"})["accent"] == "teal"
+    with pytest.raises(vol.Invalid):
+        SYSTEM_OPTIONS_SCHEMA({"accent": "magenta"})

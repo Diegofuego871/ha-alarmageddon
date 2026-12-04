@@ -89,8 +89,8 @@ export const CSS = `
   --ag-warning-soft: color-mix(in srgb, var(--ag-warning) 18%, transparent);
   --ag-error-soft: color-mix(in srgb, var(--ag-error) 13%, transparent);
   --ag-warning-text: color-mix(in srgb, var(--ag-warning) 70%, var(--ag-text));
-  /* Bewegung und offen auf dem Plan (1.135.0, Entscheid des Nutzers 2026-12-04, Mockup plan-wartung-v2 Variante B): ein festes Blau, nie die Akzentfarbe
-     (sie kann rot oder orange sein). Orange gehört der Wartung, Rot dem Alarm und der Störung. */
+  /* Bewegung und offen auf dem Plan: seit 1.136.0 die Akzentfarbe (Entscheid des Nutzers 2026-12-04; 1.135.0 ein festes Blau), gesetzt in _applyAccent
+     über motionColor (ein festes Blau, wenn die Farbe des Themes grau, rot oder orange ist). Orange gehört der Wartung, Rot dem Alarm und der Störung. */
   --ag-motion: #1e88e5;
   --ag-motion-text: color-mix(in srgb, var(--ag-motion) 72%, var(--ag-text));
   --ag-shadow: 0 10px 30px rgba(0,0,0,.18);
@@ -2688,6 +2688,8 @@ dialog.ag-dlg#ag-plmark { width: min(560px, calc(100vw - 24px)); }
 .ag-pl-keep { padding: 0 14px; gap: 6px; white-space: nowrap; }
 .ag-pl-keeps { display: none; }
 :host([narrow]) .ag-pl-keepl { display: none; }
+/* Am Handy ohne Info-Knopf (1.136.0, Wunsch des Nutzers 2026-12-04): so passen Fixieren, Schloss und Stift neben zwei Stockwerke */
+:host([narrow]) .ag-pl-headbtns .ag-pl-info { display: none; }
 :host([narrow]) .ag-pl-keeps { display: inline; }
 :host([narrow]) .ag-pl-keep { padding: 0 12px; }
 .ag-pl-head + .ag-pl-note { margin-top: 10px; }

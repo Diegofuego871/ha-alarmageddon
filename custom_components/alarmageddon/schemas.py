@@ -25,6 +25,7 @@ from .const import (
     REALARM_COUNT_RANGE,
     CONF_ACCENT,
     ACCENTS,
+    RETIRED_ACCENTS,
     CONF_MONITOR_SENSORS,
     CONF_MONITORS,
     CONF_ROUTINES,
@@ -590,7 +591,7 @@ SYSTEM_OPTIONS_SCHEMA = vol.Schema(
         vol.Optional(CONF_REALARM_COUNT): vol.All(vol.Coerce(int), vol.Range(min=REALARM_COUNT_RANGE[0], max=REALARM_COUNT_RANGE[1])),
         vol.Optional(CONF_REALARM_PER_MODE): bool,
         vol.Optional(CONF_REALARM_SCOPES): REALARM_SCOPES,
-        vol.Optional(CONF_ACCENT): vol.In(ACCENTS),
+        vol.Optional(CONF_ACCENT): vol.Any(vol.In(ACCENTS), vol.All(vol.In(RETIRED_ACCENTS), lambda _value: "ha")),
         vol.Optional(CONF_MONITOR_SENSORS): _measure_sensors,
         vol.Optional("disarm_ends_alarm"): bool,  # nur aus Backups von 1.78.0 (die Einstellung entfiel in 1.79.0): wird beim Einlesen verworfen
         vol.Optional("routines_disarm"): bool,  # nur aus Sicherungen von 1.44.0 (der Schalter entfiel in 1.45.0): wird beim Einlesen verworfen

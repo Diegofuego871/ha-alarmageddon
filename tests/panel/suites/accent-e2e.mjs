@@ -1,9 +1,18 @@
 // 1.75.0: Akzentfarbe je Anlage (Wunsch des Nutzers 2026-11-21): Kapitel unter Konfiguration › Anlage über dem Einrichtungsassistenten (Auswahl wie im Device
 // Panel), Entwurf mit "Speichern", Vorschau sofort; im Fenster "Anlage hinzufügen" ebenfalls wählbar; die Farbe ersetzt das Blau (--ag-primary) im ganzen Panel
 // und gilt je Anlage. Je Sprache, Desktop und Handy, echte Klicks/Taps.
+// Farbe der Bewegung (1.136.0): Akzentfarbe, ein festes Blau bei Grau, Rot und Orange (ein eigenes Theme bei "Farbe des HA-Themes")
+{
+  const { motionColor, MOTION_FALLBACK, ACCENTS } = await import(new URL("../../../custom_components/alarmageddon/panel/common.js", import.meta.url).href);
+  const { check: c } = await import("../lib.mjs");
+  c("Farben: kein Orange, Rot oder Graphit mehr zur Wahl", JSON.stringify(ACCENTS.map(([k]) => k)) === JSON.stringify(["ha", "sky", "ocean", "teal", "indigo", "pink", "green"]));
+  const cases = [["rgb(74, 143, 95)", "rgb(74, 143, 95)"], ["rgb(3, 169, 244)", "rgb(3, 169, 244)"], ["rgb(196, 94, 200)", "rgb(196, 94, 200)"], ["rgb(229, 72, 77)", MOTION_FALLBACK], ["rgb(242, 149, 58)", MOTION_FALLBACK], ["rgb(152, 164, 179)", MOTION_FALLBACK], ["", MOTION_FALLBACK]];
+  for (const [in_, want] of cases) c(`Farbe der Bewegung bei ${in_ || "unbekannt"}: ${want}`, motionColor(in_) === want, motionColor(in_));
+}
 import { check, done, launch, open } from "../lib.mjs";
 
-const NAMES = { de: ["Home Assistant", "Himmelblau", "Ozeanblau", "Türkis", "Indigo", "Rosa", "Orange", "Rot", "Tannengrün", "Graphit"], en: ["Home Assistant", "Sky blue", "Ocean blue", "Turquoise", "Indigo", "Pink", "Orange", "Red", "Fir green", "Graphite"] };
+// Seit 1.136.0 ohne Orange, Rot und Graphit (Entscheid des Nutzers 2026-12-04), "Rosa" heisst "Magenta"
+const NAMES = { de: ["Home Assistant", "Himmelblau", "Ozeanblau", "Türkis", "Indigo", "Magenta", "Tannengrün"], en: ["Home Assistant", "Sky blue", "Ocean blue", "Turquoise", "Indigo", "Magenta", "Fir green"] };
 const TITLE = { de: "Allgemein", en: "General" }; // Kapitel unter Konfiguration › Anlage (seit 1.94.0, vorher "Akzentfarbe")
 const ADD_TITLE = { de: "Akzentfarbe", en: "Accent colour" }; // Kapitel im Fenster "Anlage hinzufügen"
 const browser = await launch();
@@ -26,7 +35,7 @@ for (const lang of ["de", "en"]) {
     // Das Fenster ist am Computer so breit wie die Fenster der Listen (Dienste, Töne, Backups), Wunsch des Nutzers 2026-11-23
     if (!mobile) check(`${tag}: Fenster "Akzentfarbe" ist so breit wie die Fenster der Listen (880 px)`, await s.ev("return Math.abs(r.getElementById('ag-accent').getBoundingClientRect().width - Math.min(880, innerWidth - 32)) < 2"));
     const dlg = await s.ev(`const d=r.getElementById('ag-accent'); return { names: [...d.querySelectorAll('.ag-accbtn')].map((b) => b.innerText.trim()), on: d.querySelector('.ag-accbtn.on')?.dataset.key, prev: !!d.querySelector('.ag-accprev'), btns: [...d.querySelectorAll('.ag-dlg-btns .ag-btn')].map((b) => b.innerText.trim()) }`);
-    check(`${tag}: Fenster: Symbol und Titel, zehn Farben, Vorschau, Abbrechen und Übernehmen`, JSON.stringify(dlg.names) === JSON.stringify(NAMES[lang]) && dlg.on === "ha" && dlg.prev && dlg.btns.length === 2, JSON.stringify(dlg));
+    check(`${tag}: Fenster: Symbol und Titel, sieben Farben, Vorschau, Abbrechen und Übernehmen`, JSON.stringify(dlg.names) === JSON.stringify(NAMES[lang]) && dlg.on === "ha" && dlg.prev && dlg.btns.length === 2, JSON.stringify(dlg));
     await s.tap('#ag-accent [data-sys="acc-pick"][data-key="green"]');
     const pv = await s.ev("const d=r.getElementById('ag-accent'); return { host: r.host.style.getPropertyValue('--ag-primary'), box: d.querySelector('.ag-accprev').style.getPropertyValue('--ag-primary'), on: d.querySelector('.ag-accbtn.on')?.dataset.key, btn: getComputedStyle(d.querySelector('.ag-accprev .ag-btn')).backgroundColor, tog: getComputedStyle(d.querySelector('.ag-accprev .ag-toggle')).backgroundColor }");
     check(`${tag}: Wahl zeigt die Farbe sofort im ganzen Panel und in der Vorschau (Knopf, Schalter)`, pv.host === "#4a8f5f" && pv.box === "#4a8f5f" && pv.on === "green" && pv.btn === "rgb(74, 143, 95)" && pv.tog === "rgb(74, 143, 95)", JSON.stringify(pv));
@@ -64,7 +73,7 @@ for (const lang of ["de", "en"]) {
     await s.tap('#ag-accent [data-sys="acc-apply"]');
     await s.waitFor("return !r.getElementById('ag-accent').open");
     const dirty = await s.ev("const c=[...r.querySelectorAll('.ag-chap')].find((x) => x.querySelector('[data-sys=\"acc-open\"]')); return { name: c.querySelector('.ag-accname').textContent.trim(), unsaved: !!c.querySelector('.ag-unsaved'), prim: r.host.style.getPropertyValue('--ag-primary'), saveOn: !r.querySelector('[data-sys=\"save\"]').disabled }");
-    check(`${tag}: Übernehmen: Zeile zeigt "${NAMES[lang][8]}" mit "Noch nicht gespeichert", Speichern frei, Farbe bleibt`, dirty.name === NAMES[lang][8] && dirty.unsaved && dirty.prim === "#4a8f5f" && dirty.saveOn, JSON.stringify(dirty));
+    check(`${tag}: Übernehmen: Zeile zeigt "${NAMES[lang][6]}" mit "Noch nicht gespeichert", Speichern frei, Farbe bleibt`, dirty.name === NAMES[lang][6] && dirty.unsaved && dirty.prim === "#4a8f5f" && dirty.saveOn, JSON.stringify(dirty));
     await s.tap('[data-sys="save"]');
     await s.page.waitForTimeout(500);
     check(`${tag}: gespeichert: die Anlage trägt die Farbe, die Marke "Noch nicht gespeichert" ist weg`, await s.sim("return window.__systems.some((x) => x.accent === 'green')") && (await prim()) === "#4a8f5f" && await s.ev("return ![...r.querySelectorAll('.ag-chap')].find((x) => x.querySelector('[data-sys=\"acc-open\"]')).querySelector('.ag-unsaved')"));
@@ -83,21 +92,23 @@ for (const lang of ["de", "en"]) {
     await a.tap('.ag-headsys [data-act="add"]');
     await a.waitFor("return r.getElementById('ag-add').open");
     const grid = await a.ev(`const d=r.getElementById('ag-add'); return { n: d.querySelectorAll('.ag-accbtn').length, on: d.querySelector('.ag-accbtn.on')?.dataset.key, chap: [...d.querySelectorAll('.ag-chap-t')].map((e) => e.textContent) }`);
-    check(`${tag}: Fenster "Anlage hinzufügen": zehn Farben, "Home Assistant" vorgewählt, Kapitel "${ADD_TITLE[lang]}"`, grid.n === 10 && grid.on === "ha" && grid.chap.includes(ADD_TITLE[lang]), JSON.stringify(grid));
-    await a.tap('#ag-add [data-act="add-accent"][data-key="red"]');
-    check(`${tag}: Wahl im Fenster markiert die Farbe`, await a.ev("return r.getElementById('ag-add').querySelector('.ag-accbtn.on')?.dataset.key === 'red'"));
+    check(`${tag}: Fenster "Anlage hinzufügen": sieben Farben, "Home Assistant" vorgewählt, Kapitel "${ADD_TITLE[lang]}"`, grid.n === 7 && grid.on === "ha" && grid.chap.includes(ADD_TITLE[lang]), JSON.stringify(grid));
+    await a.tap('#ag-add [data-act="add-accent"][data-key="green"]');
+    check(`${tag}: Wahl im Fenster markiert die Farbe`, await a.ev("return r.getElementById('ag-add').querySelector('.ag-accbtn.on')?.dataset.key === 'green'"));
     await (await a.el("#ag-add-input")).fill("Farbtest");
     await a.waitFor("return !r.getElementById('ag-add').querySelector('button[type=submit]').disabled", 6000);
     await a.tap('#ag-add button[type="submit"]');
     await a.page.waitForTimeout(800);
-    check(`${tag}: neue Anlage trägt die gewählte Farbe, das Panel zeigt sie`, await a.sim("return window.__systems.some((x) => x.title === 'Farbtest' && x.accent === 'red')") && (await a.ev("return r.host.style.getPropertyValue('--ag-primary')")) === "#d9453d");
+    check(`${tag}: neue Anlage trägt die gewählte Farbe, das Panel zeigt sie`, await a.sim("return window.__systems.some((x) => x.title === 'Farbtest' && x.accent === 'green')") && (await a.ev("return r.host.style.getPropertyValue('--ag-primary')")) === "#4a8f5f");
+    // 1.136.0 (Entscheid des Nutzers 2026-12-04): die Bewegung auf dem Plan nimmt die Akzentfarbe
+    check(`${tag}: Bewegung auf dem Plan in der Akzentfarbe (grün)`, (await a.ev("return r.host.style.getPropertyValue('--ag-motion')")) === "rgb(74, 143, 95)", await a.ev("return r.host.style.getPropertyValue('--ag-motion')"));
     // 1.99.1 (Meldung des Nutzers 2026-11-29): der Wechsel der Anlage im Auswahlfeld setzt die Farbe der gewählten Anlage sofort, ohne Neuladen
     if (await a.ev("return !!r.querySelector('[data-wz=\"later\"]')")) { await a.tap('[data-wz="later"]'); await a.tap('#ag-wzask [data-wz="ask-later"]'); await a.page.waitForTimeout(600); }
     const pick = async (id) => { await (await a.el('select[data-act="system"]')).selectOption(id); await a.page.waitForTimeout(300); return a.ev("return r.host.style.getPropertyValue('--ag-primary')"); };
     const redId = await a.sim("return window.__systems.find((x) => x.title === 'Farbtest').entry_id");
     const other = await pick("e_haus");
     const back = await pick(redId);
-    check(`${tag}: Wechsel der Anlage im Auswahlfeld: Haus ohne Farbe, zurück zu "Farbtest" wieder rot`, other === "" && back === "#d9453d", `${other} / ${back}`);
+    check(`${tag}: Wechsel der Anlage im Auswahlfeld: Haus ohne Farbe, zurück zu "Farbtest" wieder grün`, other === "" && back === "#4a8f5f", `${other} / ${back}`);
     // Löschen der gewählten (roten) Anlage: die Anlage, auf die das Panel dann fällt, trägt sofort ihre eigene Farbe (Meldung des Nutzers 2026-11-29)
     await a.tap('[data-sub="system"]');
     await a.waitFor("return !!r.querySelector('[data-sys=\"delete\"]')");

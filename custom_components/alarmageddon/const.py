@@ -62,7 +62,10 @@ def realarm_for(options: Any, trigger: str | None) -> tuple[bool, int]:
     return bool(options.get(CONF_REALARM_ENABLED, False)) if hasattr(options, "get") else False, realarm_count(options)
 CONF_ACCENT: Final = "accent"  # Akzentfarbe der Anlage im Panel (1.75.0, Wunsch des Nutzers 2026-11-21)
 # Auswahl wie im Device Panel; "ha" folgt der Farbe des Home-Assistant-Themes. Die Werte (Farben) stehen im Panel (panel/common.js ACCENTS)
-ACCENTS: Final = ("ha", "sky", "ocean", "teal", "indigo", "pink", "orange", "red", "green", "graphite")
+ACCENTS: Final = ("ha", "sky", "ocean", "teal", "indigo", "pink", "green")
+# Seit 1.136.0 (Entscheid des Nutzers 2026-12-04): Orange und Rot gehören allein Wartung, Störung und Alarm, Graphit wäre wie "ruhig" oder "nicht
+# erreichbar"; die Bewegung auf dem Plan nimmt die Akzentfarbe. Eine Anlage oder ein Backup mit einer dieser Farben bekommt die Farbe des Themes ("ha").
+RETIRED_ACCENTS: Final = ("orange", "red", "graphite")
 # Messwert-Sensoren der Anlage (Liste in der Konfiguration, ohne Zone, Modus oder Eingangsverzögerung); der Alarm sieht sie nie
 CONF_MONITOR_SENSORS: Final = "monitor_sensors"
 CONF_AWAY_ENABLED: Final = "away_enabled"
@@ -110,7 +113,7 @@ CODE_LOCKOUT_STEPS: Final = (CODE_LOCKOUT_SECONDS, 120, 240, 480, 900)
 MANUFACTURER: Final = "Alarmageddon"
 
 # Panel (eingebautes iframe-Panel, siehe LEARNINGS)
-PANEL_VERSION: Final = 414  # Cache-Buster: bei jeder Änderung unter panel/ erhöhen
+PANEL_VERSION: Final = 415  # Cache-Buster: bei jeder Änderung unter panel/ erhöhen
 PANEL_URL_PATH: Final = "alarmageddon"
 PANEL_STATIC_URL_PATH: Final = "/alarmageddon_panel"
 PANEL_DIR: Final = "panel"

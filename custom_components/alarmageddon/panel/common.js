@@ -138,7 +138,25 @@ const RAW = {
 // Teile, die null sind, entfallen ("2 min", "1 min 30 s", "1 h 5 min"). Die Kürzel sind in Deutsch und Englisch gleich.
 // Akzentfarbe je Anlage (1.75.0, Wunsch des Nutzers 2026-11-21, Auswahl wie im Device Panel). "ha" folgt der Farbe des Home-Assistant-Themes (kein Wert);
 // dieselben Schlüssel wie der Server (const.ACCENTS). Die Farbe gilt überall dort, wo das Panel sein Blau (--ag-primary) nutzt.
-export const ACCENTS = [["ha", null], ["sky", "#4aa8f2"], ["ocean", "#3b82e0"], ["teal", "#3fb0c4"], ["indigo", "#7a82dc"], ["pink", "#e0507d"], ["orange", "#f2953a"], ["red", "#d9453d"], ["green", "#4a8f5f"], ["graphite", "#98a4b3"]];
+export const ACCENTS = [["ha", null], ["sky", "#4aa8f2"], ["ocean", "#3b82e0"], ["teal", "#3fb0c4"], ["indigo", "#7a82dc"], ["pink", "#c45ec8"], ["green", "#4a8f5f"]];
+// Seit 1.136.0 (Entscheid des Nutzers 2026-12-04) ohne Orange, Rot und Graphit, "pink" weiter weg vom Rot des Alarms: die Bewegung auf dem Plan nimmt die
+// Akzentfarbe, Orange und Rot gehören allein Wartung, Störung und Alarm (dieselbe Liste wie const.ACCENTS)
+// Farbe der Bewegung auf dem Plan: die Akzentfarbe, ausser sie ist zu grau oder liegt im Bereich von Rot und Orange (ein eigenes Theme bei "ha"),
+// dann ein festes Blau (Entscheid des Nutzers 2026-12-04)
+export const MOTION_FALLBACK = "#1e88e5";
+export const motionColor = (rgb) => {
+  const m = String(rgb || "").match(/rgba?\(\s*([\d.]+)[ ,]+([\d.]+)[ ,]+([\d.]+)/);
+  if (!m) return MOTION_FALLBACK;
+  const [r, g, b] = m.slice(1, 4).map((v) => Number(v) / 255);
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  const d = max - min;
+  const sat = max === 0 ? 0 : d / max;
+  if (sat < 0.25 || max < 0.2) return MOTION_FALLBACK;
+  let hue = max === r ? ((g - b) / d) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  hue = (hue * 60 + 360) % 360;
+  return hue < 50 || hue > 330 ? MOTION_FALLBACK : `rgb(${Math.round(r * 255)}, ${Math.round(g * 255)}, ${Math.round(b * 255)})`;
+};
 export const accentColor = (key) => ACCENTS.find(([k]) => k === key)?.[1] || null;
 // Raster der Farben als Knöpfe (Punkt in der Farbe, Name); `attr` ist das Attribut mit dem Ziel des Klicks, `data-key` der Schlüssel der Farbe
 export const accentGrid = (current, attr, t) => `<div class="ag-acc" role="radiogroup" aria-label="${esc(t("accTitle"))}">${ACCENTS.map(([k, hex]) =>

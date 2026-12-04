@@ -1295,7 +1295,12 @@ MUTATIONS = [
     ("Akzentfarbe: create_system nimmt jeden Text als Farbe (kein vol.In)", "websocket_api.py",
      'vol.Length(max=60)), vol.Optional("accent"): vol.In(ACCENTS)})', 'vol.Length(max=60)), vol.Optional("accent"): str})', "tests/test_accent.py -k default_accent_stores_nothing"),
     ("Akzentfarbe: das Backup nimmt jeden Text als Farbe (Schema der Optionen ohne Prüfung)", "schemas.py",
-     "        vol.Optional(CONF_ACCENT): vol.In(ACCENTS),", "        vol.Optional(CONF_ACCENT): str,", "tests/test_accent.py -k backup"),
+     '        vol.Optional(CONF_ACCENT): vol.Any(vol.In(ACCENTS), vol.All(vol.In(RETIRED_ACCENTS), lambda _value: "ha")),', "        vol.Optional(CONF_ACCENT): str,", "tests/test_accent.py -k backup"),
+    # Ausgemusterte Akzentfarben (1.136.0): Orange, Rot und Graphit werden zur Farbe des Themes, nie stehen sie weiter in einer Anlage
+    ("Akzentfarbe 1.136.0: eine Anlage behält Orange, Rot oder Graphit", "__init__.py",
+     "    _migrate_accent(hass, entry)\n", "", "tests/test_accent.py -k retired"),
+    ("Akzentfarbe 1.136.0: ein Backup mit Orange, Rot oder Graphit behält die Farbe", "schemas.py",
+     'vol.All(vol.In(RETIRED_ACCENTS), lambda _value: "ha")', "vol.In(RETIRED_ACCENTS)", "tests/test_accent.py -k retired"),
     ("Akzentfarbe: die Farbe fehlt im Backup", "backup.py",
      "ALLOWED = {str(key.schema) for key in SYSTEM_OPTIONS_SCHEMA.schema}", "ALLOWED = {str(key.schema) for key in SYSTEM_OPTIONS_SCHEMA.schema} - {\"accent\"}", "tests/test_accent.py -k backup"),
     # Batterie schwach erst nach mehreren Prüfungen hintereinander (1.68.0, Wunsch des Nutzers 2026-11-19, 19:38)
