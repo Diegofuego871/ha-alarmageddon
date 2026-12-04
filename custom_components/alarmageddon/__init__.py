@@ -28,13 +28,12 @@ from homeassistant.loader import async_get_integration
 
 from . import websocket_api
 from .const import (
+    DATA_PLANS,
     CONF_ACCENT,
     RETIRED_ACCENTS,
     CONF_CODE_HASH,
     CONF_CODE_SALT,
     CONF_CODES,
-    CONF_ENTRY_SENSORS,
-    CONF_MONITOR_SENSORS,
     CONF_PER_MODE_SENSORS,
     CONF_SENSOR_MODES,
     CONF_SENSOR_OPTIONS,
@@ -57,6 +56,7 @@ from .const import (
     STATE_STORE_KEY,
 )
 from .controller import AlarmController
+from .plans import options_sensors
 from .events import EventLog, async_remove_events
 from .recording import AlarmRecorder, async_remove_recordings
 from .backup import async_start_auto_backup, async_stop_auto_backup
@@ -426,20 +426,7 @@ async def async_unload_entry(hass: HomeAssistant, entry: AlarmageddonConfigEntry
 
 def _entry_sensors(entry: ConfigEntry) -> set[str]:
     """Alle Sensoren, die eine Anlage in ihren Optionen nennt (Zonen, Eingang, Stiller Alarm, Messwerte der Überwachung, Einstellungen je Sensor)."""
-    options = entry.options
-    sensors: set[str] = set()
-    for key in (CONF_ENTRY_SENSORS, CONF_SENSORS, CONF_MONITOR_SENSORS, *(f"{CONF_ZONE_PREFIX}{m}" for m in MODES)):
-        value = options.get(key)
-        if isinstance(value, list):
-            sensors.update(v for v in value if isinstance(v, str))
-    for key in (CONF_SENSOR_OPTIONS, CONF_SENSOR_MODES):
-        value = options.get(key)
-        if isinstance(value, dict):
-            sensors.update(k for k in value if isinstance(k, str) and "." in k)
-            for inner in value.values():
-                if isinstance(inner, dict):
-                    sensors.update(k for k in inner if isinstance(k, str) and "." in k)
-    return sensors
+    return options_sensors(entry.options)
 
 
 async def async_erase_entry_log(hass: HomeAssistant, entry: ConfigEntry) -> None:
@@ -479,6 +466,12 @@ async def async_remove_entry(hass: HomeAssistant, entry: AlarmageddonConfigEntry
     await async_erase_entry_log(hass, entry)
     # Einrichtungsassistent (1.69.0): der Zustand der Anlage verschwindet mit ihr
     (await async_get_settings(hass)).forget_wizard(entry.entry_id)
+    # Plan der Anlage (1.137.0): er geht mit ihr, Bilder, die kein anderer Plan nennt, ebenso. Zusatz: ein Fehler hält das Entfernen nie auf
+    if (floor_plans := hass.data.get(DATA_PLANS)) is not None:
+        try:
+            await floor_plans.async_forget(entry.entry_id)
+        except Exception:  # noqa: BLE001
+            _LOGGER.exception("The floor plan of the removed alarm system could not be deleted")
     # Selbsttest: die Meldung der Anlage unter "Reparaturen" verschwindet mit ihr; die übrigen Anlagen prüft er kurz danach neu
     ir.async_delete_issue(hass, DOMAIN, f"selftest_{entry.entry_id}")
     others = [e for e in hass.config_entries.async_entries(DOMAIN) if e.entry_id != entry.entry_id]

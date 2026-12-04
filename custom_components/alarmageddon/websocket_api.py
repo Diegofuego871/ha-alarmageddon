@@ -798,6 +798,13 @@ async def ws_reset_system(hass: HomeAssistant, connection, msg: dict[str, Any]) 
     settings = await async_get_settings(hass)
     # Zuerst der Assistent, dann die Optionen: die Optionen laden die Anlage neu, und das Panel liest danach beides
     await settings.async_set_wizard(entry.entry_id, "start")
+    # Der Plan der Anlage (seit 1.137.0 je Anlage) gehört zu ihren Einstellungen und geht mit, Bilder, die kein anderer Plan nennt, ebenso. Zusatz:
+    # ein Fehler darin hält das Zurücksetzen nie auf
+    if (floor_plans := hass.data.get(DATA_PLANS)) is not None:
+        try:
+            await floor_plans.async_reset(entry.entry_id)
+        except Exception:  # noqa: BLE001
+            _LOGGER.exception("The floor plan of the alarm system could not be reset")
     if not (msg["clear_log"] or msg["clear_shared"]):
         hass.config_entries.async_update_entry(entry, options=default_options())
         connection.send_result(msg["id"], {"ok": True})
@@ -822,9 +829,6 @@ async def ws_reset_system(hass: HomeAssistant, connection, msg: dict[str, Any]) 
             if (registry := hass.data.get(DATA_CUSTOM_SOUNDS)) is not None:
                 for sound in registry.listing():
                     await registry.async_delete(sound["id"])
-            # Der Plan der Übersicht samt Bildern (1.112.0)
-            if (floor_plans := hass.data.get(DATA_PLANS)) is not None:
-                await floor_plans.async_reset()
     finally:
         # Auch bei einem Fehler beim Löschen läuft die Anlage mit den Werkseinstellungen weiter, nie halb zurückgesetzt und ausgeschaltet
         hass.config_entries.async_update_entry(entry, options=default_options())
@@ -2005,30 +2009,32 @@ def _custom_listing(hass: HomeAssistant) -> list[dict[str, Any]]:
 
 def _plans_payload(hass: HomeAssistant) -> dict[str, Any]:
     registry = hass.data.get(DATA_PLANS)
-    return registry.payload() if registry is not None else {"rev": 0, "floors": [], "areas": [], "images": {}, "limits": {}}
+    return registry.payload() if registry is not None else {"systems": {}, "areas": [], "images": {}, "limits": {}}
 
 
-@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/save_plans", vol.Required("floors"): list, vol.Required("base_rev"): vol.All(int, vol.Range(min=0))})
+@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/save_plans", vol.Required("entry_id"): str, vol.Required("floors"): list, vol.Required("base_rev"): vol.All(int, vol.Range(min=0))})
 @websocket_api.require_admin
 @websocket_api.async_response
 async def ws_save_plans(hass: HomeAssistant, connection, msg: dict[str, Any]) -> None:
     """
-    Den Plan der Übersicht speichern (1.112.0): der ganze Entwurf auf einmal, vom Server vollständig geprüft. `base_rev` ist die Revision, auf der der
+    Den Plan einer Anlage speichern (1.112.0, seit 1.137.0 je Anlage): der ganze Entwurf auf einmal, vom Server vollständig geprüft. `base_rev` ist die Revision, auf der der
     Entwurf beruht; hat ein anderes Gerät inzwischen gespeichert, antwortet der Server mit "rev_conflict" und ändert nichts. Der Plan ist nur Anzeige:
     nie hängen Auslösung, Quittieren oder Meldungen an ihm.
     """
+    if (entry := _entry(hass, connection, msg)) is None:
+        return
     registry = hass.data.get(DATA_PLANS)
     if registry is None:
         connection.send_error(msg["id"], "unavailable", "The floor plan is not available")
         return
     try:
-        result = await registry.async_save(msg["floors"], msg["base_rev"])
+        result = await registry.async_save(entry.entry_id, msg["floors"], msg["base_rev"])
     except plans.PlanError as err:
         connection.send_error(msg["id"], err.code, err.path or "Invalid floor plan")
         return
     # Anzeigenamen (1.126.0): der Name einer Marke gilt für den Sensor im ganzen Panel. Zusatz: ein Fehler darin lässt den gespeicherten Plan stehen
     try:
-        await display_names.async_from_plan(hass)
+        await display_names.async_from_plan(hass, entry.entry_id)
         result = registry.payload()
     except Exception:  # noqa: BLE001
         _LOGGER.exception("Taking over the display names of the floor plan failed")

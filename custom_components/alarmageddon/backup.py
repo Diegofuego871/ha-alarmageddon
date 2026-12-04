@@ -37,7 +37,7 @@ from .const import AUTO_BACKUP_DAYS, AUTO_BACKUP_START_DELAY, BACKUPS_STORE_KEY,
 from .custom_sounds import valid_backup_sounds
 from .events import valid_backup_events
 from .recording import valid_backup_recordings
-from .plans import PlanError, counts as plan_counts, valid_backup_plans
+from .plans import PlanError, counts as plan_counts, options_sensors, valid_backup_plans
 from .monitor import check_monitors
 from .routines import check_routines, migrate_options
 from .schemas import SYSTEM_OPTIONS_SCHEMA
@@ -87,12 +87,13 @@ async def async_export(hass: HomeAssistant, integration_version: str | None, inc
         item: dict[str, Any] = {"title": entry.title, "options": options}
         if include_log and (log := _log_of(entry)) is not None:
             item["log"] = log
+        # Plan der Anlage (seit 1.137.0 je Anlage) mit seinen Bildern (Base64). Ohne Plan steht kein Schlüssel da: ein Wiederherstellen lässt dann den
+        # Plan der Zielanlage, wie er ist
+        if (floor_plans := hass.data.get(DATA_PLANS)) is not None and (exported := await floor_plans.async_export(entry.entry_id)) is not None:
+            item["plan"] = exported
         systems.append(item)
     shared = {"presets": settings.presets, "presets_reachable": True, "notify": settings.notify, "names_with_device": settings.names_with_device, "display_names": settings.display_names, "use_display_names": settings.use_display_names, "healthchecks": settings.healthchecks, "recipient_groups": settings.recipient_groups, "delivery": settings.delivery,
               "custom_sounds": await registry.async_export() if (registry := hass.data.get(DATA_CUSTOM_SOUNDS)) is not None else []}
-    # Plan der Übersicht (1.112.0): mit seinen Bildern (Base64). Ohne Plan steht kein Schlüssel da: ein Wiederherstellen lässt dann einen vorhandenen Plan, wie er ist
-    if (floor_plans := hass.data.get(DATA_PLANS)) is not None and (exported := await floor_plans.async_export()) is not None:
-        shared["plans"] = exported
     return {
         "format": FORMAT,
         "version": VERSION,
@@ -140,6 +141,9 @@ def validate(data: Any, hass: HomeAssistant) -> dict[str, Any]:
         if isinstance(item.get("log"), dict):
             system["log"] = {"events": valid_backup_events(item["log"].get("events")), "recordings": valid_backup_recordings(item["log"].get("recordings")),
                              "incidents": valid_backup_incidents(item["log"].get("incidents"))}
+        # Plan der Anlage (1.137.0): ganz geprüft wie beim Speichern; ein beschädigter Plan lehnt das ganze Backup ab, nie ein halber Plan
+        if item.get("plan") is not None:
+            system["plan"] = _valid_plans(item["plan"])
         systems.append(system)
     return {
         "systems": systems,
@@ -158,7 +162,7 @@ def validate(data: Any, hass: HomeAssistant) -> dict[str, Any]:
         # Empfängergruppen (1.100.0); ältere Backups kennen sie nicht, dann bleiben die Gruppen, wie sie sind
         "recipient_groups": valid_recipient_groups(settings["recipient_groups"]) if isinstance(settings.get("recipient_groups"), list) else None,
         "delivery": valid_delivery_map(settings["delivery"]) if isinstance(settings.get("delivery"), dict) else None,
-        # Plan der Übersicht (1.112.0); ältere Backups und Backups ohne Plan kennen ihn nicht, dann bleibt der vorhandene Plan, wie er ist
+        # Gemeinsamer Plan der Backups von 1.112.0 bis 1.136.0: beim Wiederherstellen bekommt jede Anlage ihn mit ihren eigenen Sensoren
         "plans": _valid_plans(settings.get("plans")),
     }
 
@@ -196,7 +200,16 @@ def plan(hass: HomeAssistant, backup: dict[str, Any]) -> dict[str, Any]:
             # Protokoll und Alarme im Backup (1.121.0): Zahlen für den Schalter im Fenster; None, wenn das Backup keine trägt
             "log": {"events": sum(len(s["log"]["events"]) for s in backup["systems"] if s.get("log")), "alarms": sum(len(s["log"]["recordings"]) for s in backup["systems"] if s.get("log"))}
             if any(s.get("log") for s in backup["systems"]) else None,
-            "plans": plan_counts(backup["plans"]["floors"]) if backup.get("plans") else None}
+            "plans": _plan_counts(backup)}
+
+
+def _plan_counts(backup: dict[str, Any]) -> dict[str, int] | None:
+    """Zahlen der Pläne im Backup (Stockwerke, Sensoren, Formen; je Anlage zusammengezählt); None ohne Plan."""
+    plans = [s["plan"]["floors"] for s in backup["systems"] if s.get("plan")] or ([backup["plans"]["floors"]] if backup.get("plans") else [])
+    if not plans:
+        return None
+    counted = [plan_counts(floors) for floors in plans]
+    return {key: sum(c[key] for c in counted) for key in counted[0]}
 
 
 def _resolve(hass: HomeAssistant, backup: dict[str, Any], mapping: list[dict[str, Any]] | None) -> list[tuple[dict[str, Any], ConfigEntry | str]]:
@@ -256,13 +269,6 @@ async def async_restore(hass: HomeAssistant, backup: dict[str, Any], mapping: li
     targets = _resolve(hass, backup, mapping)
     _check_active_modes(targets)
     settings = await async_get_settings(hass)
-    # Der Plan der Übersicht (1.112.0) vor allem anderen: er prüft alles, bevor er etwas schreibt, ein beschädigtes Backup ändert dann nichts. Er ersetzt den
-    # vorhandenen Plan (ein Plan ist ein Ganzes), wie die übrigen gemeinsamen Einstellungen, und folgt demselben Schalter
-    if restore_settings and backup.get("plans") is not None and (floor_plans := hass.data.get(DATA_PLANS)) is not None:
-        try:
-            await floor_plans.async_import(backup["plans"])
-        except PlanError as err:
-            raise RestoreError("invalid_backup") from err
     # Eigene Töne zuerst: die Schritte der Anlagen verweisen auf sie (nur was fehlt wird zurückgeholt, Vorhandenes bleibt)
     registry = hass.data.get(DATA_CUSTOM_SOUNDS)
     if registry is not None and backup.get("custom_sounds"):
@@ -273,13 +279,10 @@ async def async_restore(hass: HomeAssistant, backup: dict[str, Any], mapping: li
         await settings.async_set_names_with_device(backup["names_with_device"])
     if restore_settings and backup.get("use_display_names") is not None:
         await settings.async_set_use_display_names(backup["use_display_names"])
-    if restore_settings:
-        # Anzeigenamen (1.126.0): die des Backups ersetzen die vorhandenen; danach tragen Plan und Einstellungen dieselben Namen. Zusatz: ein Fehler
-        # darin hält das Wiederherstellen nie auf
+    if restore_settings and backup.get("display_names") is not None:
+        # Anzeigenamen (1.126.0): die des Backups ersetzen die vorhandenen. Zusatz: ein Fehler darin hält das Wiederherstellen nie auf
         try:
-            if backup.get("display_names") is not None:
-                await settings.async_set_display_names(backup["display_names"])
-            await display_names.async_reconcile(hass)
+            await settings.async_set_display_names(backup["display_names"])
         except Exception:  # noqa: BLE001
             _LOGGER.exception("Restoring the display names failed")
     if restore_settings and backup.get("healthchecks") is not None:
@@ -310,6 +313,7 @@ async def async_restore(hass: HomeAssistant, backup: dict[str, Any], mapping: li
             entry = target
         if restore_log and item.get("log"):
             _restore_log(entry, item["log"])
+        await _restore_plan(hass, entry, item, backup.get("plans") if restore_settings else None)
         options = {**entry.options, **item["options"]}
         # Code zum Scharfschalten nur, wenn die Zielanlage überhaupt einen Code hat. Aus den Optionen gelesen (1.63.0), nicht vom Automaten:
         # ist die Einrichtung einer neuen Anlage gescheitert (Eintrag angelegt, nicht geladen), gibt es keinen, und das Wiederherstellen brach
@@ -322,7 +326,31 @@ async def async_restore(hass: HomeAssistant, backup: dict[str, Any], mapping: li
             reloading.add(entry.entry_id)
     if presets_changed:
         settings.async_notify_listeners(skip=reloading)
+    # Nach den Plänen der Anlagen (1.137.0): Plan und Einstellungen tragen dieselben Namen, Namen aus Plänen älterer Backups kommen dazu. Zusatz
+    try:
+        await display_names.async_reconcile(hass)
+    except Exception:  # noqa: BLE001
+        _LOGGER.exception("Restoring the display names failed")
     return {**result, "created": created}
+
+
+async def _restore_plan(hass: HomeAssistant, entry: ConfigEntry, item: dict[str, Any], shared: dict[str, Any] | None) -> None:
+    """
+    Den Plan der Anlage zurückholen (1.137.0): ihr Plan aus dem Backup ersetzt ihren Plan. Ein Backup von 1.112.0 bis 1.136.0 trägt einen gemeinsamen
+    Plan: er gilt wie bisher nur mit "Gemeinsame Einstellungen auch wiederherstellen" und kommt mit den Sensoren dieser Anlage (wie beim Update).
+    Trägt das Backup keinen Plan, bleibt der Plan der Anlage, wie er ist. Zusatz: das Backup ist schon ganz geprüft, ein Fehler beim Schreiben steht im
+    Log und hält das Wiederherstellen der Einstellungen nie auf.
+    """
+    floor_plans = hass.data.get(DATA_PLANS)
+    if floor_plans is None:
+        return
+    try:
+        if item.get("plan") is not None:
+            await floor_plans.async_import(entry.entry_id, item["plan"])
+        elif shared is not None:
+            await floor_plans.async_import(entry.entry_id, shared, options_sensors(item["options"]))
+    except Exception:  # noqa: BLE001 - der Plan zeigt nur an
+        _LOGGER.exception("The floor plan of the backup could not be restored")
 
 
 def _restore_log(entry: ConfigEntry, log: dict[str, Any]) -> None:
@@ -385,11 +413,22 @@ def _sounds_of(data: dict[str, Any]) -> list[dict[str, Any]]:
     return [s for s in sounds if isinstance(s, dict)] if isinstance(sounds, list) else []
 
 
-def _plan_images_of(data: dict[str, Any]) -> list[dict[str, Any]]:
+def _plans_of(data: dict[str, Any]) -> list[dict[str, Any]]:
+    """Die Pläne eines Backups: je Anlage (seit 1.137.0) und der gemeinsame der Backups von 1.112.0 bis 1.136.0."""
     settings = data.get("settings")
-    plans = settings.get("plans") if isinstance(settings, dict) else None
-    images = plans.get("images") if isinstance(plans, dict) else None
+    out = [settings["plans"]] if isinstance(settings, dict) and isinstance(settings.get("plans"), dict) else []
+    systems = data.get("systems")
+    out += [s["plan"] for s in systems if isinstance(s, dict) and isinstance(s.get("plan"), dict)] if isinstance(systems, list) else []
+    return out
+
+
+def _images_in(plan: dict[str, Any]) -> list[dict[str, Any]]:
+    images = plan.get("images")
     return [i for i in images if isinstance(i, dict)] if isinstance(images, list) else []
+
+
+def _plan_images_of(data: dict[str, Any]) -> list[dict[str, Any]]:
+    return [i for plan in _plans_of(data) for i in _images_in(plan)]
 
 
 def _blobs_of(data: dict[str, Any]) -> list[tuple[dict[str, Any], str]]:
@@ -515,10 +554,10 @@ async def async_get_backup(hass: HomeAssistant, backup_id: str) -> dict[str, Any
             if wav:
                 restored.append({"id": sound.get("id"), "name": sound.get("name"), "wav": wav})
         settings["custom_sounds"] = restored
-    plans = settings.get("plans") if isinstance(settings, dict) else None
-    if isinstance(plans, dict) and isinstance(plans.get("images"), list):
-        # Bilder des Plans aus der Ablage zurückholen; fehlt eines, fehlt es im Backup (das Zurückholen meldet es als ungültig)
-        plans["images"] = [{"id": i.get("id"), "mime": i.get("mime"), "data": blob} for i in _plan_images_of(data) if (blob := i.get("data") or blobs.get(str(i.get("sha256"))))]
+    for plans in _plans_of(data):
+        if isinstance(plans.get("images"), list):
+            # Bilder der Pläne aus der Ablage zurückholen; fehlt eines, fehlt es im Backup (das Zurückholen meldet es als ungültig)
+            plans["images"] = [{"id": i.get("id"), "mime": i.get("mime"), "data": blob} for i in _images_in(plans) if (blob := i.get("data") or blobs.get(str(i.get("sha256"))))]
     return data
 
 

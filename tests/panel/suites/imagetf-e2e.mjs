@@ -9,7 +9,7 @@ for (const mobile of [false, true]) {
   for (const lang of ["de", "en"]) {
     const tag = `${lang}/${mobile ? "Handy" : "Computer"}`;
     const s = await open(browser, mobile ? { mobile: true, lang, query: "&plan=sample" } : { lang, query: "&plan=sample", size: { width: 1400, height: 950 } });
-    const tfOf = () => s.ev("return JSON.stringify(window.parent.__planPayload().floors.map((f) => f.tf || null))");
+    const tfOf = () => s.ev("return JSON.stringify(window.parent.__planPayload().systems.e_haus.floors.map((f) => f.tf || null))");
     await s.tap('[data-list-layout="plan"]');
     await s.waitFor("return !!r.querySelector('.ag-pl-stage .ag-pl-img')");
     check(`${tag}: Ansicht: ohne gespeicherte Lage hat das Bild keine Verschiebung`, await s.ev("return !r.querySelector('.ag-pl-card [data-pl-layer]').style.transform"));

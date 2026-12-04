@@ -116,7 +116,7 @@ COMMANDS: dict[str, dict[str, Any]] = {
     "test_delivery": {"service": "notify.family"},
     "stop_delivery": {"service": "notify.family"},
     "delivery_history": {"service": "notify.family", "hours": 24},
-    "save_plans": {"floors": [], "base_rev": 0},
+    "save_plans": {"entry_id": "ENTRY", "floors": [], "base_rev": 0},
 }
 
 

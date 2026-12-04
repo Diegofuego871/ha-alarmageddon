@@ -247,10 +247,10 @@ for (const mobile of [false, true]) {
     // ----- Home Assistant benennt den Bereich um und löscht ihn -----
     await s.sim("window.__setArea('wohnzimmer', 'Stube'); return 1");
     await s.ev("r.host._fetch(); return 1");
-    check(`${tag}: Bereich in Home Assistant umbenannt: die Form heisst jetzt "Stube"`, await s.waitFor(`return r.host._data.plans.floors[1].rooms.find((x) => x.id === ${JSON.stringify(W)}).name === 'Stube' && [...r.querySelectorAll('.ag-pl-card .ag-pl-rlab')].some((x) => x.textContent === 'Stube')`));
+    check(`${tag}: Bereich in Home Assistant umbenannt: die Form heisst jetzt "Stube"`, await s.waitFor(`return r.host.plan.floors[1].rooms.find((x) => x.id === ${JSON.stringify(W)}).name === 'Stube' && [...r.querySelectorAll('.ag-pl-card .ag-pl-rlab')].some((x) => x.textContent === 'Stube')`));
     await s.sim("window.__setArea('wohnzimmer', null); return 1");
     await s.ev("r.host._fetch(); return 1");
-    check(`${tag}: Bereich in Home Assistant gelöscht: die Form ist eine Zone mit dem letzten Namen, Form und Sensoren bleiben`, await s.waitFor(`const x=r.host._data.plans.floors[1].rooms.find((y) => y.id === ${JSON.stringify(W)}); return x.name === 'Stube' && !('area' in x) && x.pts.length === 6 && x.sensors.length >= 3`));
+    check(`${tag}: Bereich in Home Assistant gelöscht: die Form ist eine Zone mit dem letzten Namen, Form und Sensoren bleiben`, await s.waitFor(`const x=r.host.plan.floors[1].rooms.find((y) => y.id === ${JSON.stringify(W)}); return x.name === 'Stube' && !('area' in x) && x.pts.length === 6 && x.sensors.length >= 3`));
     await s.page.context().close();
   }
 }

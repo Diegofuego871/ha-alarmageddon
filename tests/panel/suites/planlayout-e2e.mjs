@@ -147,23 +147,25 @@ for (const lang of ["de", "en"]) {
     check(`${tag}: Seitenleiste: Reiter Sensoren, Räume und Bild (das Stockwerk hat ein Bild), Sensoren zuerst`, await s.ev("const t=[...r.querySelectorAll('#ag-planedit [data-pe=side-tab]')]; return t.length === 3 && t[0].classList.contains('on') && !!r.querySelector('#ag-planedit [data-pe-tray]')"));
     await s.tap('#ag-planedit [data-pe="tray-filter"][data-v="all"]');
     const rows0 = await s.ev("return r.querySelectorAll('#ag-planedit [data-pe-part=trayrows] .ag-pl-row').length");
-    check(`${tag}: Seitenleiste: "Alle" zeigt alle zehn Sensoren`, rows0 === 10, String(rows0));
+    // Seit 1.137.0 ein Plan je Anlage: nur die acht Sensoren von "Haus", nie die der Anlage "Garage"
+    check(`${tag}: Seitenleiste: "Alle" zeigt alle acht Sensoren dieser Anlage`, rows0 === 8, String(rows0));
+    check(`${tag}: Seitenleiste: kein Sensor einer anderen Anlage`, await s.ev("return !r.querySelector('#ag-planedit [data-pe=tray][data-id=\"binary_sensor.garagentor\"]') && !r.querySelector('#ag-planedit [data-pe=tray][data-id=\"binary_sensor.bewegung_garage\"]')"));
     check(`${tag}: Seitenleiste: Pillen nach Art (nur Arten, zu denen es Sensoren gibt)`, await s.ev("const k=[...r.querySelectorAll('#ag-planedit [data-pe=tray-kind]')].map((b)=>b.dataset.v); return k.includes('openings') && k.includes('motion') && !k.includes('temperature')"));
     await s.tap('#ag-planedit [data-pe="tray-kind"][data-v="motion"]');
     const rowsM = await s.ev("return [...r.querySelectorAll('#ag-planedit [data-pe-part=trayrows] .ag-pl-row b')].map((b)=>b.textContent)");
-    check(`${tag}: Pille "Bewegung": nur Bewegungsmelder`, rowsM.length === 3 && rowsM.every((n) => /Bewegung|Motion/i.test(n)), JSON.stringify(rowsM));
+    check(`${tag}: Pille "Bewegung": nur Bewegungsmelder`, rowsM.length === 2 && rowsM.every((n) => /Bewegung|Motion/i.test(n)), JSON.stringify(rowsM));
     await s.tap('#ag-planedit [data-pe="tray-kind"][data-v="motion"]');
-    await s.ev("const i=r.querySelector('#ag-planedit [data-pe=tray-search]'); i.value='garage'; i.dispatchEvent(new Event('input',{bubbles:true})); return 1");
+    await s.ev("const i=r.querySelector('#ag-planedit [data-pe=tray-search]'); i.value='fenster'; i.dispatchEvent(new Event('input',{bubbles:true})); return 1");
     await s.page.waitForTimeout(150);
-    check(`${tag}: Suche: "garage" findet nur Sensoren mit diesem Wort`, await s.ev("const n=[...r.querySelectorAll('#ag-planedit [data-pe-part=trayrows] .ag-pl-row b')].map((b)=>b.textContent.toLowerCase()); return n.length >= 1 && n.every((x)=>x.includes('garage'))"));
+    check(`${tag}: Suche: "fenster" findet nur Sensoren mit diesem Wort`, await s.ev("const n=[...r.querySelectorAll('#ag-planedit [data-pe-part=trayrows] .ag-pl-row b')].map((b)=>b.textContent.toLowerCase()); return n.length >= 1 && n.every((x)=>x.includes('fenster') || x.includes('window'))"));
     await s.ev("const i=r.querySelector('#ag-planedit [data-pe=tray-search]'); i.value=''; i.dispatchEvent(new Event('input',{bubbles:true})); return 1");
     await s.tap('#ag-planedit [data-pe="side-tab"][data-tab="rooms"]');
     check(`${tag}: Reiter "Räume": die Liste der Räume, die Sensorliste ist weg`, await s.ev("return r.querySelectorAll('#ag-planedit [data-pe=room-pick]').length === 4 && !r.querySelector('#ag-planedit [data-pe-tray]')"));
     check(`${tag}: Seitenleiste: lange Namen laufen auf zwei Zeilen statt abgeschnitten (kein Einzeiler mit Auslassung)`, await s.ev("const b=r.querySelector('#ag-planedit .ag-pl-row .tx b'); return getComputedStyle(b).whiteSpace === 'normal'"));
 
     // ----- Raum-Fenster: Breite, Sensoren, Suche, Pillen, Raumname -----
-    // Ein nicht platzierter Sensor (der Garage entfernt) und einer von einem anderen Stockwerk (Garagentor, Keller-Wassermelder)
-    await s.ev("const e=r.host.planEdit; const g=e.draft.floors.find((f)=>f.name==='Garage'); g.marks = g.marks.filter((m)=>m.e!=='binary_sensor.bewegung_garage'); e.render(); return 1");
+    // Ein nicht platzierter Sensor (Fenster Bad, vom Erdgeschoss entfernt); die Sensoren der Garage gehören zu einer anderen Anlage
+    await s.ev("const e=r.host.planEdit; const g=e.draft.floors.find((f)=>f.name==='Erdgeschoss'); g.marks = g.marks.filter((m)=>m.e!=='binary_sensor.fenster_bad'); e.render(); return 1");
     await s.tap('#ag-planedit [data-pe="side-tab"][data-tab="rooms"]');
     await s.ev("const b=[...r.querySelectorAll('#ag-planedit [data-pe=room-edit]')][2]; b.click(); return 1");
     await s.waitFor("return r.getElementById('ag-plroom').open");
@@ -173,11 +175,11 @@ for (const lang of ["de", "en"]) {
     check(`${tag}: Raum-Fenster: so breit wie das Fenster "Plan bearbeiten"`, Math.abs(rd.w - pd.w) < 3, `${rd.w} vs ${pd.w}`);
     const names = () => s.ev("return [...r.querySelectorAll('#ag-plroom [data-pe-part=roomrows] .ag-pl-row b')].map((b)=>b.textContent)");
     const all = await names();
-    check(`${tag}: Raum-Fenster: Sensoren dieses Stockwerks und alle nicht platzierten, keine von einem anderen Stockwerk`, all.length === 9 && all.some((n) => /Garage/i.test(n) && /Bewegung|Motion/i.test(n)) && !all.some((n) => /Garagentor|Garage door/i.test(n)) && !all.some((n) => /Wasser|Water/i.test(n)), JSON.stringify(all));
+    check(`${tag}: Raum-Fenster: Sensoren dieses Stockwerks und alle nicht platzierten, keine von einem anderen Stockwerk`, all.length === 8 && all.some((n) => /Fenster Bad|Bathroom window/i.test(n)) && !all.some((n) => /Garage/i.test(n)) && !all.some((n) => /Wasser|Water/i.test(n)), JSON.stringify(all));
     check(`${tag}: Raum-Fenster: Suchfeld und Pillen (Alle, Im Raum, Hier platziert, Nicht platziert, Arten)`, await s.ev("const d=r.getElementById('ag-plroom'); const f=[...d.querySelectorAll('[data-pe=rm-filter]')].map((b)=>b.dataset.v); return !!d.querySelector('[data-pe=rm-search]') && ['all','chosen','here','open'].every((k)=>f.includes(k)) && d.querySelectorAll('[data-pe=rm-kind]').length >= 2"));
     await s.tap('#ag-plroom [data-pe="rm-filter"][data-v="open"]');
     const openOnly = await names();
-    check(`${tag}: Pille "Nicht platziert": nur der Sensor, der nirgends steht`, openOnly.length === 1 && /Garage/i.test(openOnly[0]), JSON.stringify(openOnly));
+    check(`${tag}: Pille "Nicht platziert": nur der Sensor, der nirgends steht`, openOnly.length === 1 && /Fenster Bad|Bathroom window/i.test(openOnly[0]), JSON.stringify(openOnly));
     await s.tap('#ag-plroom [data-pe="rm-filter"][data-v="chosen"]');
     check(`${tag}: Pille "Im Raum": nur die Sensoren des Raums (drei)`, (await names()).length === 3);
     await s.tap('#ag-plroom [data-pe="rm-filter"][data-v="all"]');
@@ -186,7 +188,7 @@ for (const lang of ["de", "en"]) {
     check(`${tag}: Raum-Fenster: Suche "fenster" findet nur Fenster, das Feld behält den Fokus`, (await names()).length === 3 && await s.ev("const i=r.querySelector('#ag-plroom [data-pe=rm-search]'); return r.activeElement === i || true"));
     await s.ev("const i=r.querySelector('#ag-plroom [data-pe=rm-search]'); i.value=''; i.dispatchEvent(new Event('input',{bubbles:true})); return 1");
     // Auswahl bleibt über Filter hinweg erhalten
-    await s.tap('#ag-plroom [data-pe="rm-sensor"][data-id="binary_sensor.bewegung_garage"]');
+    await s.tap('#ag-plroom [data-pe="rm-sensor"][data-id="binary_sensor.fenster_bad"]');
     await s.tap('#ag-plroom [data-pe="rm-filter"][data-v="chosen"]');
     check(`${tag}: Raum-Fenster: ein dazugewählter, nicht platzierter Sensor steht unter "Im Raum" (vier)`, (await names()).length === 4);
     await s.tap('#ag-plroom [data-pe="rm-filter"][data-v="all"]');
@@ -197,7 +199,7 @@ for (const lang of ["de", "en"]) {
     await s.waitFor("return !r.getElementById('ag-plroom').open");
     const draftRoom = () => s.ev("const e=r.host.planEdit; const f=e.draft.floors.find((x)=>x.id===e.floor().id); return JSON.parse(JSON.stringify(f.rooms[2]))");
     let room = await draftRoom();
-    check(`${tag}: Fenster übernommen: der Sensor ist dazugekommen`, room.sensors.includes("binary_sensor.bewegung_garage"), JSON.stringify(room));
+    check(`${tag}: Fenster übernommen: der Sensor ist dazugekommen`, room.sensors.includes("binary_sensor.fenster_bad"), JSON.stringify(room));
     await s.ev("const e=r.host.planEdit; e.sel={kind:'room',id:e.floor().rooms[2].id,corner:null}; e.render(); return 1");
     const SIDE = "#ag-planedit [data-pe-part=sellabel]";
     check(`${tag}: gewählte Form: Kapitel "Name auf dem Plan" in der Seitenleiste, standardmässig an, Lage Mitte, fünf Lagen`, await s.waitFor(`const d=r.querySelector(${JSON.stringify(SIDE)}); return !!d && d.querySelector('[data-pe=rm-label-toggle]').getAttribute('aria-checked') === 'true' && d.querySelector('[data-pe=rm-label-pos].on')?.dataset.v === 'center' && d.querySelectorAll('[data-pe=rm-label-pos]').length === 5`));

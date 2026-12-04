@@ -20,6 +20,7 @@ const MARK_ZOOM_MAX = 2.2;
 const LOCK_MS = 400; // Dauer der Schloss-Animation, wie in styles.js (ag-lk-open, ag-lk-close)
 const VIEW_KEEP = 0.15; // so viel der Fläche bleibt mindestens im Rahmen (Anteil des Rahmens)
 const EMPTY = { rev: 0, floors: [], images: {}, limits: {} };
+const NO_PLAN = { rev: 0, floors: [] }; // eine Anlage ohne eigenen Plan
 const RETRY_MS = 60000; // ein Bild, das nicht ladbar war, wird frühestens nach dieser Zeit wieder geholt
 
 // ----- Geometrie (Einheiten des Plans: Breite 1000, Höhe je Stockwerk) -----
@@ -372,8 +373,22 @@ export class PlanUi {
     return this.host._t(key, vars);
   }
 
+  // Der Plan einer Anlage (seit 1.137.0 einer je Anlage, Wunsch des Nutzers 2026-12-04): Bilder, Bereiche und Grenzen sind gemeinsam. Dasselbe Objekt,
+  // solange sich Daten und Anlage nicht ändern: Vergleiche nach Identität bleiben gültig
+  dataOf(entry) {
+    const all = this.host._data?.plans;
+    if (!all) return EMPTY;
+    const sys = all.systems?.[entry] || NO_PLAN;
+    const c = this._dataCache;
+    if (c && c.all === all && c.sys === sys) return c.data;
+    const data = { ...all, rev: sys.rev, floors: sys.floors };
+    this._dataCache = { all, sys, data };
+    return data;
+  }
+
+  // Der Plan der gewählten Anlage
   get data() {
-    return this.host._data?.plans || EMPTY;
+    return this.dataOf(this.host._sel);
   }
 
   get floors() {

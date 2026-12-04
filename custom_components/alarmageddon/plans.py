@@ -1,6 +1,6 @@
 """
 Plan der Übersicht (1.112.0): Stockwerke mit Bild (Grundriss), darauf die Sensoren als Symbole und gezeichnete Räume, die sich nach dem Zustand der
-Sensoren einfärben. Ein Plan für alle Anlagen (ein Haus, mehrere Anlagen möglich), wie die eigenen Töne und die Empfängergruppen.
+Sensoren einfärben. Seit 1.137.0 ein Plan je Anlage (Wunsch des Nutzers 2026-12-04; bis 1.136.0 einer für alle), die Bilder sind gemeinsam.
 
 Der Plan zeigt nur an: nie Auslösung, Quittieren oder Meldung hängen an ihm, und ein Fehler hier berührt die Alarmanlage nicht.
 
@@ -17,6 +17,7 @@ from __future__ import annotations
 import asyncio
 import base64
 import binascii
+import copy
 import logging
 import math
 from pathlib import Path
@@ -32,7 +33,15 @@ from homeassistant.helpers import area_registry as ar
 from homeassistant.helpers.storage import Store
 
 from .const import (
+    CONF_ENTRY_SENSORS,
+    CONF_MONITOR_SENSORS,
+    CONF_SENSOR_MODES,
+    CONF_SENSOR_OPTIONS,
+    CONF_SENSORS,
+    CONF_ZONE_PREFIX,
     DATA_PLANS,
+    DOMAIN,
+    MODES,
     MAX_PLAN_FLOORS,
     MAX_PLAN_IMAGE_BYTES,
     MAX_PLAN_MARKS,
@@ -558,23 +567,89 @@ def valid_backup_plans(raw: Any) -> dict[str, Any] | None:
     return {"layout": PLAN_LAYOUT, "floors": floors, "images": [{"id": item["id"], "data": item["data"]} for item in raw.get("images", [])]}
 
 
+# ----- Plan je Anlage (seit 1.137.0) -----
+
+
+def options_sensors(options: Any) -> set[str]:
+    """Alle Sensoren, die eine Anlage in ihren Optionen nennt (Zonen, Eingang, Stiller Alarm, Messwerte der Überwachung, Einstellungen je Sensor)."""
+    sensors: set[str] = set()
+    if not isinstance(options, dict) and not hasattr(options, "get"):
+        return sensors
+    for key in (CONF_ENTRY_SENSORS, CONF_SENSORS, CONF_MONITOR_SENSORS, *(f"{CONF_ZONE_PREFIX}{m}" for m in MODES)):
+        value = options.get(key)
+        if isinstance(value, list):
+            sensors.update(v for v in value if isinstance(v, str))
+    for key in (CONF_SENSOR_OPTIONS, CONF_SENSOR_MODES):
+        value = options.get(key)
+        if isinstance(value, dict):
+            sensors.update(k for k in value if isinstance(k, str) and "." in k)
+            for inner in value.values():
+                if isinstance(inner, dict):
+                    sensors.update(k for k in inner if isinstance(k, str) and "." in k)
+    return sensors
+
+
+def only_sensors(floors: list[dict[str, Any]], keep: set[str]) -> list[dict[str, Any]]:
+    """
+    Ein Plan mit nur diesen Sensoren (Umstellung auf einen Plan je Anlage, 1.137.0): Stockwerke, Bilder, Bereiche und Zonen bleiben ganz, Symbole und
+    Zuordnungen anderer Sensoren fallen weg. Eine Kopie, der Plan selbst bleibt unberührt.
+    """
+    out = copy.deepcopy(floors)
+    for floor in out:
+        floor["marks"] = [m for m in floor["marks"] if m["e"] in keep]
+        for room in floor["rooms"]:
+            room["sensors"] = [e for e in room["sensors"] if e in keep]
+    return out
+
+
+def _empty() -> dict[str, Any]:
+    return {"rev": 0, "floors": []}
+
+
 # ----- Die Ablage -----
 
 
 class Plans:
-    """Der Plan: Daten in einer `Store`, Bilder im Verzeichnis `alarmageddon_plans` der Konfiguration."""
+    """
+    Die Pläne: je Anlage einer (seit 1.137.0, Wunsch des Nutzers 2026-12-04), Daten in einer `Store`, Bilder gemeinsam im Verzeichnis
+    `alarmageddon_plans` der Konfiguration (zwei Anlagen im selben Haus nennen dasselbe Bild, es liegt nur einmal da).
+    """
 
     def __init__(self, hass: HomeAssistant) -> None:
         self.hass = hass
         self._store = Store(hass, 1, PLANS_STORE_KEY)
         self.dir = Path(hass.config.path("alarmageddon_plans"))
-        self.rev = 0
-        self.floors: list[dict[str, Any]] = []
+        # Kennung der Anlage -> {"rev": Revision, "floors": Stockwerke}; eine Anlage ohne Eintrag hat keinen Plan
+        self.systems: dict[str, dict[str, Any]] = {}
         # Alle bekannten Bilder (auch noch nicht gespeicherte): Kennung -> {ext, w, h, size, created}
         self.images: dict[str, dict[str, Any]] = {}
         self._lock = asyncio.Lock()
 
+    def floors_of(self, entry_id: str) -> list[dict[str, Any]]:
+        return self.systems.get(entry_id, _empty())["floors"]
+
+    def rev_of(self, entry_id: str) -> int:
+        return self.systems.get(entry_id, _empty())["rev"]
+
+    def _entries(self) -> dict[str, Any]:
+        """Die Anlagen dieser Integration (jeder Zustand, auch nicht geladen): Kennung -> Optionen."""
+        return {e.entry_id: e.options for e in self.hass.config_entries.async_entries(DOMAIN)}
+
     # ----- Laden -----
+
+    def _clean_floors(self, raw_floors: Any, where: str) -> list[dict[str, Any]]:
+        if isinstance(raw_floors, list):
+            # Ein Stockwerk, dessen Bilddatei fehlt, bleibt ohne Bild stehen (Raster), statt den ganzen Plan zu sperren
+            raw_floors = [
+                {**f, "image": None} if isinstance(f, dict) and isinstance(f.get("image"), str) and IMAGE_ID.match(f["image"]) and f["image"] not in self.images else f
+                for f in raw_floors
+            ]
+        try:
+            return validate_floors(raw_floors, self.images)
+        except PlanError as err:
+            # Eine beschädigte Ablage lässt den Plan leer: der Alarm läuft immer weiter
+            _LOGGER.warning("The stored floor plan%s is invalid (%s at %s) and is ignored", where, err.code, err.path or "-")
+            return []
 
     async def async_load(self) -> None:
         data = await self._store.async_load()
@@ -588,31 +663,34 @@ class Plans:
         # Ob die Dateien da sind und welche ohne Eintrag herumliegen, im Executor (nie im Event-Loop)
         present, stray = await self.hass.async_add_executor_job(self._scan, valid)
         self.images = {key: {"ext": item["ext"], "w": item["w"], "h": item["h"], "size": item["size"], "created": float(item.get("created") or 0)} for key, item in valid.items() if key in present}
-        self.rev = data["rev"] if _int(data.get("rev")) and data["rev"] >= 0 else 0
-        raw_floors = data.get("floors", [])
-        if isinstance(raw_floors, list):
-            # Ein Stockwerk, dessen Bilddatei fehlt, bleibt ohne Bild stehen (Raster), statt den ganzen Plan zu sperren
-            raw_floors = [
-                {**f, "image": None} if isinstance(f, dict) and isinstance(f.get("image"), str) and IMAGE_ID.match(f["image"]) and f["image"] not in self.images else f
-                for f in raw_floors
-            ]
-        try:
-            self.floors = validate_floors(raw_floors, self.images)
-        except PlanError as err:
-            # Eine beschädigte Ablage lässt den Plan leer: der Alarm läuft immer weiter
-            _LOGGER.warning("The stored floor plan is invalid (%s at %s) and is ignored", err.code, err.path or "-")
-            self.floors = []
-        # Ablage bis 1.117.0 (ohne Vermerk): Räume und Sensoren einmal auf das Bild umrechnen (siehe PLAN_LAYOUT) und sofort schreiben. Die Revision
-        # zählt weiter: ein Entwurf, der auf einem anderen Gerät noch offen ist, läuft in den Konflikt, statt die alten Koordinaten zurückzuschreiben
-        if data and data.get("layout") != PLAN_LAYOUT:
-            converted = content_onto_image(self.floors, self.images)
-            if converted != self.floors:
-                self.floors = converted
-                self.rev += 1
-            await self._save()
+        entries = self._entries()
+        dirty = False
+        if isinstance(data.get("systems"), dict):
+            for entry_id, raw in data["systems"].items():
+                if not isinstance(entry_id, str) or not isinstance(raw, dict):
+                    continue
+                if entry_id not in entries:
+                    dirty = True  # die Anlage gibt es nicht mehr (entfernt, während der Plan nicht geladen war): ihr Plan geht mit
+                    continue
+                rev = raw["rev"] if _int(raw.get("rev")) and raw["rev"] >= 0 else 0
+                self.systems[entry_id] = {"rev": rev, "floors": self._clean_floors(raw.get("floors", []), "")}
+        elif data.get("floors") and entries:
+            # Ablage bis 1.136.0: ein Plan für alle Anlagen. Jede Anlage bekommt eine Kopie mit Stockwerken, Bildern, Bereichen und Zonen, aber nur mit
+            # ihren eigenen Sensoren (Entscheid des Nutzers 2026-12-04). Die Revision zählt weiter: ein offener Entwurf läuft in den Konflikt
+            old_rev = data["rev"] if _int(data.get("rev")) and data["rev"] >= 0 else 0
+            floors = self._clean_floors(data["floors"], "")
+            if data.get("layout") != PLAN_LAYOUT:  # Ablage bis 1.117.0: Koordinaten einmal umrechnen (siehe PLAN_LAYOUT)
+                floors = content_onto_image(floors, self.images)
+            for entry_id, options in entries.items():
+                self.systems[entry_id] = {"rev": old_rev + 1, "floors": only_sensors(floors, options_sensors(options))}
+            dirty = True
+        elif data.get("floors"):
+            # Alte Ablage ohne Anlage (kommt beim Start nicht vor: der Plan lädt mit der ersten Anlage): nichts ändern, nichts schreiben
+            _LOGGER.debug("Floor plan of an older version without alarm systems left unchanged")
         # Bereiche von Home Assistant (1.119.0): beim Start nachführen, was sich inzwischen geändert hat (umbenannt, gelöscht)
         if self._sync_areas():
-            self.rev += 1
+            dirty = True
+        if dirty:
             await self._save()
         if stray:
             await self.hass.async_add_executor_job(self._delete_files, stray)
@@ -625,28 +703,31 @@ class Plans:
         return {area.id: area.name for area in ar.async_get(self.hass).async_list_areas()}
 
     def _sync_areas(self) -> bool:
-        """Namen und Verknüpfungen nachführen; True, wenn sich der Plan geändert hat. Ein Fehler darin lässt den Plan, wie er ist."""
+        """Namen und Verknüpfungen in jedem Plan nachführen; True, wenn sich etwas geändert hat. Ein Fehler darin lässt die Pläne, wie sie sind."""
         try:
-            floors = sync_areas(self.floors, self.area_names())
+            names = self.area_names()
+            changed = False
+            for item in self.systems.values():
+                floors = sync_areas(item["floors"], names)
+                if floors is not item["floors"]:
+                    item["floors"] = floors
+                    # Die Revision zählt weiter: ein offener Entwurf läuft in den Konflikt, statt die alte Verknüpfung zurückzuschreiben
+                    item["rev"] += 1
+                    changed = True
+            return changed
         except Exception:  # noqa: BLE001 - der Plan zeigt nur an: nie ein Fehler nach aussen
             _LOGGER.exception("Updating the areas of the floor plan failed")
             return False
-        if floors is self.floors:
-            return False
-        self.floors = floors
-        return True
 
     @callback
     def async_on_areas(self, _event: Event | None = None) -> None:
-        """Ein Bereich wurde angelegt, umbenannt oder gelöscht: den Plan in einer eigenen Aufgabe nachführen."""
+        """Ein Bereich wurde angelegt, umbenannt oder gelöscht: die Pläne in einer eigenen Aufgabe nachführen."""
         self.hass.async_create_task(self._async_areas_changed())
 
     async def _async_areas_changed(self) -> None:
         try:
             async with self._lock:
                 if self._sync_areas():
-                    # Die Revision zählt weiter: ein offener Entwurf läuft in den Konflikt, statt die alte Verknüpfung zurückzuschreiben
-                    self.rev += 1
                     await self._save()
         except Exception:  # noqa: BLE001
             _LOGGER.exception("Saving the floor plan after a change of the areas failed")
@@ -674,22 +755,22 @@ class Plans:
         return self.dir / f"{image_id}.{ext}"
 
     async def _save(self) -> None:
-        await self._store.async_save({"rev": self.rev, "layout": PLAN_LAYOUT, "floors": self.floors, "images": self.images})
+        await self._store.async_save({"layout": PLAN_LAYOUT, "systems": self.systems, "images": self.images})
 
     # ----- Abfragen -----
 
     def referenced(self) -> set[str]:
-        return {f["image"] for f in self.floors if f["image"]}
+        """Bilder, die irgendein Plan nennt (die Bilder sind gemeinsam)."""
+        return {f["image"] for item in self.systems.values() for f in item["floors"] if f["image"]}
 
     def total_bytes(self) -> int:
         return sum(int(item.get("size") or 0) for item in self.images.values())
 
     def payload(self) -> dict[str, Any]:
-        """Für das Panel (in `data`): Stockwerke, Masse der Bilder und die Grenzen. Nie ein Dateiname oder Pfad."""
+        """Für das Panel (in `data`): die Pläne je Anlage, Masse der Bilder und die Grenzen. Nie ein Dateiname oder Pfad."""
         used = self.referenced()
         return {
-            "rev": self.rev,
-            "floors": self.floors,
+            "systems": {entry_id: {"rev": item["rev"], "floors": item["floors"]} for entry_id, item in self.systems.items()},
             # Bereiche von Home Assistant zur Auswahl im Editor (Kennung und Name, nach Name sortiert)
             "areas": sorted(({"id": key, "name": name} for key, name in self._areas_safe().items()), key=lambda item: (item["name"].casefold(), item["id"])),
             "images": {key: {"w": item["w"], "h": item["h"], "size": item["size"], "url": f"{PLAN_IMAGES_URL}/{key}"} for key, item in self.images.items() if key in used},
@@ -740,9 +821,9 @@ class Plans:
 
     async def _gc_unused(self, keep: set[str], forget: set[str] = frozenset()) -> None:
         """
-        Bilder aufräumen: `forget` (vom gerade ersetzten Stand genannt, jetzt von keinem Stockwerk mehr) gehen sofort, sonst nur Bilder, die kein
-        Stockwerk nennt und die älter sind als `PLAN_IMAGE_GRACE` (ein offener Entwurf auf einem anderen Gerät hat sie vielleicht gerade hochgeladen).
-        Ein Bild, das der gespeicherte Stand nennt, bleibt immer.
+        Bilder aufräumen: `forget` (vom gerade ersetzten Stand genannt, jetzt von keinem Plan mehr) gehen sofort, sonst nur Bilder, die kein Plan
+        nennt und die älter sind als `PLAN_IMAGE_GRACE` (ein offener Entwurf auf einem anderen Gerät hat sie vielleicht gerade hochgeladen). Ein Bild,
+        das ein gespeicherter Plan nennt, bleibt immer, auch wenn der Plan einer anderen Anlage es nicht mehr nennt.
         """
         keep = keep | self.referenced()
         now = time.time()
@@ -754,102 +835,131 @@ class Plans:
         for key in gone:
             del self.images[key]
 
+    def _put(self, entry_id: str, floors: list[dict[str, Any]]) -> set[str]:
+        """Den Plan einer Anlage ersetzen (Revision weiter); gibt die Bilder zurück, die nur der alte Stand nannte."""
+        before = self.referenced()
+        item = self.systems.setdefault(entry_id, _empty())
+        item["floors"] = floors
+        item["rev"] += 1
+        return before - self.referenced()
+
     # ----- Speichern -----
 
-    async def async_save(self, floors_raw: Any, base_rev: int) -> dict[str, Any]:
-        """Den ganzen Plan ersetzen (Entwurf des Panels). `base_rev`: die Revision, auf der der Entwurf beruht; ein anderes Gerät war schneller: "rev_conflict"."""
+    async def async_save(self, entry_id: str, floors_raw: Any, base_rev: int) -> dict[str, Any]:
+        """
+        Den Plan einer Anlage ersetzen (Entwurf des Panels). `base_rev`: die Revision, auf der der Entwurf beruht; ein anderes Gerät war schneller:
+        "rev_conflict". Die Pläne der anderen Anlagen bleiben, wie sie sind.
+        """
         async with self._lock:
-            if base_rev != self.rev:
+            if base_rev != self.rev_of(entry_id):
                 raise PlanError("rev_conflict")
             # Der Name einer Form mit Bereich kommt immer von Home Assistant, nie vom Browser; ein unbekannter Bereich wird zur Zone
             floors = sync_areas(validate_floors(floors_raw, self.images), self.area_names())
-            if floors == self.floors:
+            if floors == self.floors_of(entry_id):
                 return self.payload()
-            before = self.referenced()
-            self.floors = floors
-            self.rev += 1
-            await self._gc_unused(set(), before - self.referenced())
+            gone = self._put(entry_id, floors)
+            await self._gc_unused(set(), gone)
             await self._save()
             return self.payload()
 
     # ----- Anzeigenamen (1.126.0) -----
 
-    def mark_names(self) -> dict[str, str | None]:
-        """Je platziertem Sensor sein Anzeigename auf dem Plan (None = keiner)."""
-        return {mark["e"]: mark.get("name") for floor in self.floors for mark in floor["marks"]}
+    def mark_names(self, entry_id: str | None = None) -> dict[str, str | None]:
+        """Je platziertem Sensor sein Anzeigename auf dem Plan (None = keiner): einer Anlage oder aller Anlagen."""
+        items = [self.systems[entry_id]] if entry_id is not None and entry_id in self.systems else [] if entry_id is not None else list(self.systems.values())
+        return {mark["e"]: mark.get("name") for item in items for floor in item["floors"] for mark in floor["marks"]}
 
     async def async_apply_names(self, names: dict[str, str]) -> bool:
         """
-        Die Anzeigenamen der Einstellungen in die Marken schreiben: der Plan zeigt je Sensor denselben Namen wie das übrige Panel. Die Revision zählt
-        bei einer Änderung weiter: ein offener Entwurf läuft in den Konflikt, statt den alten Namen zurückzuschreiben.
+        Die Anzeigenamen der Einstellungen in die Marken jedes Plans schreiben: der Plan zeigt je Sensor denselben Namen wie das übrige Panel. Die
+        Revision eines geänderten Plans zählt weiter: ein offener Entwurf läuft in den Konflikt, statt den alten Namen zurückzuschreiben.
         """
         async with self._lock:
             changed = False
-            for floor in self.floors:
-                for mark in floor["marks"]:
-                    wanted = names.get(mark["e"])
-                    if mark.get("name") == wanted:
-                        continue
-                    changed = True  # Name der Marke folgt den Einstellungen
-                    if wanted is None:
-                        mark.pop("name", None)
-                    else:
-                        mark["name"] = wanted
+            for item in self.systems.values():
+                mine = False
+                for floor in item["floors"]:
+                    for mark in floor["marks"]:
+                        wanted = names.get(mark["e"])
+                        if mark.get("name") == wanted:
+                            continue
+                        mine = True  # Name der Marke folgt den Einstellungen
+                        if wanted is None:
+                            mark.pop("name", None)
+                        else:
+                            mark["name"] = wanted
+                if mine:
+                    item["rev"] += 1
+                    changed = True
             if changed:
-                self.rev += 1
                 await self._save()
             return changed
 
-    # ----- Zurücksetzen -----
+    # ----- Zurücksetzen, Entfernen -----
 
-    async def async_reset(self) -> None:
-        """Den Plan samt Bildern löschen ("Gemeinsame Daten zurücksetzen"). Die Revision zählt weiter, ein offener Entwurf auf einem anderen Gerät läuft in den Konflikt."""
+    async def async_reset(self, entry_id: str) -> None:
+        """
+        Den Plan einer Anlage löschen (Zurücksetzen der Anlage). Die Revision zählt weiter, ein offener Entwurf auf einem anderen Gerät läuft in den
+        Konflikt; Bilder, die kein anderer Plan nennt, gehen mit.
+        """
         async with self._lock:
-            paths = [self._file(key, item["ext"]) for key, item in self.images.items()]
-            await self.hass.async_add_executor_job(self._delete_files, paths)
-            self.images = {}
-            self.floors = []
-            self.rev += 1
+            if not self.floors_of(entry_id):
+                return
+            gone = self._put(entry_id, [])
+            await self._gc_unused(set(), gone)
+            await self._save()
+
+    async def async_forget(self, entry_id: str) -> None:
+        """Die Anlage wurde entfernt: ihr Plan geht mit, Bilder, die kein anderer Plan nennt, ebenso."""
+        async with self._lock:
+            if entry_id not in self.systems:
+                return
+            before = self.referenced()
+            del self.systems[entry_id]
+            await self._gc_unused(set(), before - self.referenced())
             await self._save()
 
     # ----- Backup -----
 
-    async def async_export(self) -> dict[str, Any] | None:
-        """Der Plan mit den Bildern (Base64) für das Backup; None, wenn es keinen Plan gibt (dann steht kein Schlüssel im Backup)."""
-        if not self.floors:
+    async def async_export(self, entry_id: str) -> dict[str, Any] | None:
+        """Der Plan einer Anlage mit seinen Bildern (Base64) für das Backup; None, wenn sie keinen hat (dann steht kein Schlüssel im Backup)."""
+        floors = self.floors_of(entry_id)
+        if not floors:
             return None
+        names = sorted({f["image"] for f in floors if f["image"]})
 
         def read() -> list[dict[str, str]]:
             out = []
-            for key in sorted(self.referenced()):
+            for key in names:
                 item = self.images.get(key)
                 if item is not None:
                     out.append({"id": key, "mime": EXTENSIONS[item["ext"]], "data": base64.b64encode(self._file(key, item["ext"]).read_bytes()).decode()})
             return out
 
-        return {"layout": PLAN_LAYOUT, "floors": self.floors, "images": await self.hass.async_add_executor_job(read)}
+        return {"layout": PLAN_LAYOUT, "floors": copy.deepcopy(floors), "images": await self.hass.async_add_executor_job(read)}
 
-    async def async_import(self, plan: dict[str, Any]) -> None:
+    async def async_import(self, entry_id: str, plan: dict[str, Any], keep: set[str] | None = None) -> None:
         """
-        Den Plan aus einem Backup zurückholen: er ersetzt den vorhandenen. Erst wird alles geprüft (jedes Bild gelesen, dann die Stockwerke), erst danach
-        wird etwas geschrieben: ein beschädigtes Backup ändert nichts. Wirft PlanError.
+        Den Plan einer Anlage aus einem Backup zurückholen: er ersetzt ihren Plan. Erst wird alles geprüft (jedes Bild gelesen, dann die Stockwerke),
+        erst danach wird etwas geschrieben: ein beschädigtes Backup ändert nichts. `keep`: nur diese Sensoren (gemeinsamer Plan eines Backups bis
+        1.136.0). Wirft PlanError.
         """
         decoded = _decode_images(plan.get("images", []))
         sizes = {key: {"w": width, "h": height} for key, (_raw, _ext, width, height) in decoded.items()}
         floors = validate_floors(plan.get("floors", []), sizes)
         if plan.get("layout") != PLAN_LAYOUT:
             floors = content_onto_image(floors, sizes)
+        if keep is not None:
+            floors = only_sensors(floors, keep)
         # Ein Backup von einem anderen Home Assistant nennt Bereiche, die es hier nicht gibt: sie werden Zonen mit ihrem gespeicherten Namen
         floors = sync_areas(floors, self.area_names())
         async with self._lock:
-            before = self.referenced()
             await self.hass.async_add_executor_job(lambda: [self._write(key, ext, raw) for key, (raw, ext, _w, _h) in decoded.items()])
             for key, (raw, ext, width, height) in decoded.items():
                 self.images[key] = {"ext": ext, "w": width, "h": height, "size": len(raw), "created": time.time()}
-            self.floors = floors
-            self.rev += 1
-            # Was der ersetzte Plan nannte und der neue nicht, geht sofort; Bilder anderer, noch offener Entwürfe bleiben ihre Frist
-            await self._gc_unused(set(), before - self.referenced())
+            gone = self._put(entry_id, floors)
+            # Was der ersetzte Plan nannte und kein Plan mehr, geht sofort; Bilder anderer, noch offener Entwürfe bleiben ihre Frist
+            await self._gc_unused(set(), gone)
             await self._save()
 
 

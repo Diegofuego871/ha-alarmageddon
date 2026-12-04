@@ -7,9 +7,24 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.137.0] - 2026-12-04
+
+Includes the changes from 1.135.1 and 1.136.0.
+
+### Changed
+
+- **One floor plan per alarm system** (wish of a user): until now there was one plan for all alarm systems. Now every alarm system has its own plan with its own floors, plan images, areas, zones and sensors. The overview shows the plan of the alarm system chosen in the header, the editor offers only the sensors of this alarm system and saves only its plan. Plan images that several alarm systems use are stored once.
+- **Update without loss**: the existing plan is copied into every alarm system once, with all floors, images, areas, zones and their names, but only with the sensors of that alarm system. A plan that is open in the editor on another device at the time of the update cannot overwrite it.
+- **Backup**: the plan now belongs to its alarm system in the backup and comes back with it, also to another target system and without "Also restore shared settings". A backup from 1.112.0 to 1.136.0 still carries one shared plan: as before it is restored only with that switch, and every restored alarm system gets it with its own sensors.
+- **Resetting an alarm system also deletes its floor plan** (it belongs to the alarm system now); the window "Reset alarm system" lists it. "Reset shared data" no longer touches any plan. **Removing an alarm system** removes its plan as well; plan images still used by another alarm system stay.
+
+### Fixed
+
+- The invitation for a missing plan no longer says that an area lights up "orange" (motion takes the accent colour since 1.136.0).
+
 ## [1.136.0] - 2026-12-04
 
-Includes the changes from 1.135.1.
+Not released; included in 1.137.0.
 
 ### Changed
 
@@ -20,7 +35,7 @@ Includes the changes from 1.135.1.
 
 ## [1.135.1] - 2026-12-04
 
-Not released; included in 1.136.0.
+Not released; included in 1.137.0.
 
 ### Changed
 
@@ -3147,7 +3162,7 @@ First pre-release: the alarm core with Apple HomeKit support. The graphical setu
 - **Restart:** state, delays and alarm continue after a restart or when the options change. An entry delay that ran out during the restart becomes an alarm. A sensor that comes back from "unavailable" as open does not trigger.
 - **Languages:** English and German.
 
-[1.136.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.136.0
+[1.137.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.137.0
 [1.135.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.135.0
 [1.133.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.133.0
 [1.132.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.132.1

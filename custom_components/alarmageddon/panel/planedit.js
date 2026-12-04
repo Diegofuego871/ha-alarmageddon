@@ -190,7 +190,7 @@ export class PlanEditUi {
   }
 
   get limits() {
-    return this.plan.data.limits || {};
+    return this.data.limits || {};
   }
 
   floor() {
@@ -198,7 +198,7 @@ export class PlanEditUi {
   }
 
   imgInfo(id) {
-    return this.imgs[id] || this.plan.data.images?.[id] || null;
+    return this.imgs[id] || this.data.images?.[id] || null;
   }
 
   dirty() {
@@ -212,8 +212,14 @@ export class PlanEditUi {
 
   // ----- Öffnen, Schliessen -----
 
+  // Der Plan der Anlage, die der Editor bearbeitet (seit 1.137.0 je Anlage; beim Öffnen gemerkt)
+  get data() {
+    return this.plan.dataOf(this.entry ?? this.host._sel);
+  }
+
   open() {
-    const data = this.plan.data;
+    this.entry = this.host._sel;
+    const data = this.data;
     this.draft = { floors: clone(data.floors) };
     this.base = snapOf(this.draft.floors);
     this.baseRev = data.rev;
@@ -285,7 +291,7 @@ export class PlanEditUi {
   // Neue Daten vom Server (1.91.0): ein unberührter Entwurf folgt ihnen, ein veränderter meldet den Konflikt (der Server lehnt das Speichern ohnehin ab)
   onData() {
     if (!this.active) return;
-    const now = this.plan.data;
+    const now = this.data;
     if (now.rev === this.baseRev) return;
     if (!this.dirty()) {
       this._rebase();
@@ -297,7 +303,7 @@ export class PlanEditUi {
   }
 
   _rebase() {
-    const now = this.plan.data;
+    const now = this.data;
     this.draft = { floors: clone(now.floors) };
     this.base = snapOf(this.draft.floors);
     this.baseRev = now.rev;
@@ -1439,7 +1445,7 @@ export class PlanEditUi {
     this.error = "";
     this.renderFoot();
     try {
-      const res = await h._hass.callWS({ type: "alarmageddon/save_plans", floors: this.draft.floors, base_rev: this.baseRev });
+      const res = await h._hass.callWS({ type: "alarmageddon/save_plans", entry_id: this.entry, floors: this.draft.floors, base_rev: this.baseRev });
       h._data.plans = res.plans;
       this.busy = false;
       this.base = snapOf(this.draft.floors);
@@ -1805,9 +1811,9 @@ export class PlanEditUi {
           <button class="mid" data-pe="point" ${can ? "" : "disabled"} title="${t(drawing ? "plSetPoint" : "done")}" aria-label="${t(drawing ? "plSetPoint" : "done")}">${ic("check", 24)}</button>${arrow("rt", 1, 0, "plRight")}<span></span>${arrow("dn", 0, 1, "plDown")}<span></span></div></div></div></section>`;
   }
 
-  // Sensoren, die einer Anlage zugeordnet sind: Ja/Nein-Sensoren und (seit 1.128.0) die Messwerte der Überwachung
+  // Sensoren der Anlage dieses Plans (seit 1.137.0 nur ihre, nie die anderer Anlagen): Ja/Nein-Sensoren und (seit 1.128.0) die Messwerte der Überwachung
   _sensors() {
-    return [...this.host.list.members().keys()].filter((id) => PLACEABLE.test(id));
+    return [...this.host.list.members()].filter(([id, systems]) => PLACEABLE.test(id) && systems.some((m) => m.entry === this.entry)).map(([id]) => id);
   }
 
   _trayRows() {

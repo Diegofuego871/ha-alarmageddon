@@ -136,7 +136,7 @@ for (const mobile of [false, true]) {
     const st4 = await rect(".ag-pl-card .ag-pl-view > .ag-pl-stage");
     const fr4 = await rect(".ag-pl-card [data-pv-view]");
     check(`${tag}: "Ansicht fixieren": das Schloss schliesst, der Ausschnitt bleibt genau so stehen und ist im Browser gemerkt`, st4.w / fr4.w > 1.5 && saved && Object.values(JSON.parse(saved))[0].z > 1.5 && await s.ev("return !r.querySelector('.ag-pl-card [data-pv-zoom]')"), saved);
-    check(`${tag}: der Server bekommt davon nichts (kein Speichern des Plans, keine Lage des Bildes)`, await s.ev("return !window.parent.__planSaves && window.parent.__planPayload().floors.every((f) => !f.tf)"));
+    check(`${tag}: der Server bekommt davon nichts (kein Speichern des Plans, keine Lage des Bildes)`, await s.ev("return !window.parent.__planSaves && window.parent.__planPayload().systems.e_haus.floors.every((f) => !f.tf)"));
     // Bleibt über ein Neuzeichnen und je Stockwerk
     await s.tap('.ag-pl-card [data-pv="floor"]:first-child');
     const other = await s.ev("const st=r.querySelector('.ag-pl-card .ag-pl-view > .ag-pl-stage').getBoundingClientRect(); const f=r.querySelector('.ag-pl-card [data-pv-view]').getBoundingClientRect(); return st.width / f.width");
@@ -395,7 +395,7 @@ for (const mobile of [false, true]) {
     // Der Plan des Servers trägt die Ansicht (wie nach "Speichern" auf einem anderen Gerät): dieses Gerät zeigt sie ohne eigenes Zutun
     await s.sim(`const p=window.__planGet(); const f=p.floors.find((x) => x.id === ${JSON.stringify(k.id)}); f.view = { z: 800, x: 100, y: 100 }; window.__setPlans(p.floors); return 1`);
     await s.ev("r.host._fetch(); return 1");
-    await s.waitFor(`return r.host._data.plans.floors.find((x) => x.id === ${JSON.stringify(k.id)})?.view?.z === 800`);
+    await s.waitFor(`return r.host.plan.floors.find((x) => x.id === ${JSON.stringify(k.id)})?.view?.z === 800`);
     await s.ev("r.host._renderList(); return 1");
     const small = await s.ev("const st=r.querySelector('.ag-pl-card .ag-pl-view > .ag-pl-stage').getBoundingClientRect(); const f=r.querySelector('.ag-pl-card [data-pv-view]').getBoundingClientRect(); return { k: st.width / f.width, cx: (st.left + st.width / 2 - f.left) / f.width }");
     check(`${tag}: Ansicht: zeigt den im Plan festgelegten Ausschnitt (80 %, mittig) ohne etwas im Browser, also auch kleiner als 100 %`, Math.abs(small.k - 0.8) < 0.01 && Math.abs(small.cx - 0.5) < 0.02, JSON.stringify(small));

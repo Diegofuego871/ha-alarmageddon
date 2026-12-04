@@ -21,7 +21,7 @@ from .conftest import setup_alarm
 from .test_actions import _notify_settings
 from .test_alarm import call
 from .test_sensor_options import open_sensor
-from .test_plans import SENSOR, _save, floor
+from .test_plans import SENSOR, _floors, _mine, _remember_hass, _rev, _save, floor  # noqa: F401 - _remember_hass ist die Hilfe für _save
 
 OTHER = "binary_sensor.tuer_eingang"
 
@@ -112,15 +112,15 @@ async def test_the_name_set_in_the_sensor_settings_appears_on_the_mark_of_the_pl
     await _system(hass)
     ws = await hass_ws_client(hass)
     registry = hass.data[DATA_PLANS]
-    assert (await _save(ws, [floor(marks=[{"e": SENSOR, "x": 10, "y": 20}])], registry.rev))["success"]
-    rev = registry.rev
+    assert (await _save(ws, [floor(marks=[{"e": SENSOR, "x": 10, "y": 20}])], _rev(registry)))["success"]
+    rev = _rev(registry)
     reply = await _set(ws, SENSOR, "Küche")
-    assert reply["result"]["plans"]["floors"][0]["marks"][0]["name"] == "Küche"
+    assert _mine(reply["result"]["plans"])["floors"][0]["marks"][0]["name"] == "Küche"
     # Die Revision zählt weiter: ein offener Entwurf des Editors schreibt den alten Namen nie zurück
-    assert registry.rev == rev + 1
+    assert _rev(registry) == rev + 1
     stale = await _save(ws, [floor(marks=[{"e": SENSOR, "x": 10, "y": 20}])], rev)
     assert not stale["success"] and stale["error"]["code"] == "rev_conflict"
-    assert (await _set(ws, SENSOR, ""))["success"] and "name" not in registry.floors[0]["marks"][0]
+    assert (await _set(ws, SENSOR, ""))["success"] and "name" not in _floors(registry)[0]["marks"][0]
 
 
 async def test_the_name_of_a_mark_becomes_the_display_name_and_removing_it_there_removes_it(hass: HomeAssistant, hass_ws_client) -> None:
@@ -129,15 +129,15 @@ async def test_the_name_of_a_mark_becomes_the_display_name_and_removing_it_there
     registry = hass.data[DATA_PLANS]
     settings = await async_get_settings(hass)
     assert (await _set(ws, OTHER, "Eingang"))["success"]
-    assert (await _save(ws, [floor(marks=[{"e": SENSOR, "x": 10, "y": 20, "name": "Küche"}])], registry.rev))["success"]
+    assert (await _save(ws, [floor(marks=[{"e": SENSOR, "x": 10, "y": 20, "name": "Küche"}])], _rev(registry)))["success"]
     # Ein Sensor, der nicht auf dem Plan steht, behält seinen Anzeigenamen
     assert settings.display_names == {OTHER: "Eingang", SENSOR: "Küche"}
     assert (await _data(ws))["sensors"][SENSOR]["name"] == "Küche"
-    assert (await _save(ws, [floor(marks=[{"e": SENSOR, "x": 10, "y": 20}])], registry.rev))["success"]
+    assert (await _save(ws, [floor(marks=[{"e": SENSOR, "x": 10, "y": 20}])], _rev(registry)))["success"]
     assert settings.display_names == {OTHER: "Eingang"}
     # Vom Plan genommen: der Anzeigename bleibt
-    assert (await _save(ws, [floor(marks=[{"e": SENSOR, "x": 10, "y": 20, "name": "Küche"}])], registry.rev))["success"]
-    assert (await _save(ws, [floor()], registry.rev))["success"]
+    assert (await _save(ws, [floor(marks=[{"e": SENSOR, "x": 10, "y": 20, "name": "Küche"}])], _rev(registry)))["success"]
+    assert (await _save(ws, [floor()], _rev(registry)))["success"]
     assert settings.display_names == {OTHER: "Eingang", SENSOR: "Küche"}
 
 
@@ -151,8 +151,9 @@ async def test_a_plan_from_before_hands_its_names_to_the_settings_once(hass: Hom
     await _system(hass)
     settings = await async_get_settings(hass)
     assert settings.display_names == {OTHER: "Eingang", SENSOR: "Küche"}
-    marks = {m["e"]: m.get("name") for m in hass.data[DATA_PLANS].floors[0]["marks"]}
-    assert marks == {SENSOR: "Küche", OTHER: "Eingang"}
+    # Seit 1.137.0 ein Plan je Anlage: OTHER gehört zu keiner Anlage und fällt bei der Umstellung vom Plan, sein Name bleibt in den Einstellungen
+    marks = {m["e"]: m.get("name") for m in _floors(hass.data[DATA_PLANS])[0]["marks"]}
+    assert marks == {SENSOR: "Küche"}
 
 
 async def test_display_names_are_part_of_the_backup_and_come_back(hass: HomeAssistant, hass_ws_client) -> None:
@@ -187,10 +188,10 @@ async def test_an_older_backup_keeps_the_display_names_and_adds_those_of_its_pla
     ws = await hass_ws_client(hass)
     registry = hass.data[DATA_PLANS]
     settings = await async_get_settings(hass)
-    assert (await _save(ws, [floor(marks=[{"e": SENSOR, "x": 10, "y": 20, "name": "Küche"}])], registry.rev))["success"]
+    assert (await _save(ws, [floor(marks=[{"e": SENSOR, "x": 10, "y": 20, "name": "Küche"}])], _rev(registry)))["success"]
     data = json.loads(json.dumps(await backup.async_export(hass, "1.125.0")))
     del data["settings"]["display_names"], data["settings"]["use_display_names"]
-    assert (await _save(ws, [floor()], registry.rev))["success"]
+    assert (await _save(ws, [floor()], _rev(registry)))["success"]
     assert (await _set(ws, SENSOR, ""))["success"] and (await _set(ws, OTHER, "Eingang"))["success"]
     await backup.async_restore(hass, backup.validate(json.loads(json.dumps(data)), hass))
     assert settings.display_names == {OTHER: "Eingang", SENSOR: "Küche"}
@@ -215,8 +216,8 @@ async def test_a_failing_takeover_of_the_names_never_fails_saving_the_plan(hass:
         raise RuntimeError("kaputt")
 
     monkeypatch.setattr(display_names, "async_from_plan", boom)
-    reply = await _save(ws, [floor(marks=[{"e": SENSOR, "x": 10, "y": 20, "name": "Küche"}])], registry.rev)
-    assert reply["success"] and registry.floors[0]["marks"][0]["name"] == "Küche"
+    reply = await _save(ws, [floor(marks=[{"e": SENSOR, "x": 10, "y": 20, "name": "Küche"}])], _rev(registry))
+    assert reply["success"] and _floors(registry)[0]["marks"][0]["name"] == "Küche"
 
 
 async def test_a_display_name_may_be_longer_than_a_name_of_the_plan(hass: HomeAssistant, hass_ws_client) -> None:
@@ -226,9 +227,24 @@ async def test_a_display_name_may_be_longer_than_a_name_of_the_plan(hass: HomeAs
     registry = hass.data[DATA_PLANS]
     long = "Küche " + "x" * (MAX_DISPLAY_NAME - 6)
     assert len(long) == MAX_DISPLAY_NAME == 80
-    assert (await _save(ws, [floor(marks=[{"e": SENSOR, "x": 10, "y": 20}])], registry.rev))["success"]
-    assert (await _set(ws, SENSOR, long))["success"] and registry.floors[0]["marks"][0]["name"] == long
-    assert (await _save(ws, [floor(marks=[{"e": SENSOR, "x": 10, "y": 20, "name": long[:-1]}])], registry.rev))["success"]
+    assert (await _save(ws, [floor(marks=[{"e": SENSOR, "x": 10, "y": 20}])], _rev(registry)))["success"]
+    assert (await _set(ws, SENSOR, long))["success"] and _floors(registry)[0]["marks"][0]["name"] == long
+    assert (await _save(ws, [floor(marks=[{"e": SENSOR, "x": 10, "y": 20, "name": long[:-1]}])], _rev(registry)))["success"]
     assert (await async_get_settings(hass)).display_names == {SENSOR: long[:-1]}
-    too_long = await _save(ws, [floor(marks=[{"e": SENSOR, "x": 10, "y": 20, "name": long + "x"}])], registry.rev)
+    too_long = await _save(ws, [floor(marks=[{"e": SENSOR, "x": 10, "y": 20, "name": long + "x"}])], _rev(registry))
     assert not too_long["success"] and too_long["error"]["code"] == "name_invalid"
+
+
+async def test_with_several_systems_only_the_saved_plan_decides_the_display_name(hass: HomeAssistant, hass_ws_client) -> None:
+    """Seit 1.137.0 ein Plan je Anlage: der zuletzt gespeicherte Plan zählt, der unveränderte Plan der anderen Anlage nicht."""
+    house = await _system(hass)
+    garage = await setup_alarm(hass, "Garage", zone_home=[SENSOR], zone_away=[SENSOR], zone_night=[], entry_sensors=[], sensors=[SENSOR])
+    ws = await hass_ws_client(hass)
+    registry = hass.data[DATA_PLANS]
+    settings = await async_get_settings(hass)
+    named = [floor(marks=[{"e": SENSOR, "x": 10, "y": 20, "name": "Küche"}])]
+    assert (await _save(ws, named, 0, house.entry_id))["success"] and (await _save(ws, named, 0, garage.entry_id))["success"]
+    assert settings.display_names == {SENSOR: "Küche"}
+    # In der Garage ohne Namen gespeichert: der Anzeigename geht, auch auf dem Plan des Hauses
+    assert (await _save(ws, [floor(marks=[{"e": SENSOR, "x": 10, "y": 20}])], registry.rev_of(garage.entry_id), garage.entry_id))["success"]
+    assert settings.display_names == {} and "name" not in registry.floors_of(house.entry_id)[0]["marks"][0]

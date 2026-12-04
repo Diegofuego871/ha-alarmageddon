@@ -1679,7 +1679,7 @@ class AlarmageddonPanel extends HTMLElement {
     const li = (key, n) => (n === undefined || n > 0 ? `<li>${esc(t(key, { n }))}</li>` : "");
     const goes = [
       li("rsGSensors", count(s?.sensors)), li("rsGCodes", count(s?.codes)), li("rsGSteps", steps), li("rsGRoutines", count(s?.routines)),
-      li("rsGMonitors", count(s?.monitors) + count(s?.monitor_sensors)), li("rsGSettings"),
+      li("rsGMonitors", count(s?.monitors) + count(s?.monitor_sensors)), li("rsGPlan", count(this._data?.plans?.systems?.[s?.entry_id]?.floors)), li("rsGSettings"),
       log ? li("rsGLog") : "",
       shared ? li("rsGPresets") + li("rsGChecks", count(this._data?.healthchecks)) + li("rsGGroups", count(this._data?.recipient_groups?.own)) + li("rsGSounds", count(this._data?.custom_sounds)) : "",
     ].join("");

@@ -62,6 +62,7 @@ class AlarmRecorder:
     def __init__(self, hass: HomeAssistant, entry_id: str, controller: AlarmController) -> None:
         self.hass = hass
         self._ctl = controller
+        self._entry_id = entry_id
         self._store = _store(hass, entry_id)
         # Neueste zuerst; der erste Eintrag ist offen, solange "end" fehlt
         self.recordings: list[dict[str, Any]] = []
@@ -248,7 +249,7 @@ class AlarmRecorder:
     def _plan_snapshot(self) -> dict[str, Any] | None:
         """Der Plan, wie er jetzt ist (Formen, Sensoren, Kennungen der Bilder; nie ein Bild selbst); None ohne Plan oder bei einem zu grossen."""
         plans = self.hass.data.get(DATA_PLANS)
-        floors = getattr(plans, "floors", None)
+        floors = plans.floors_of(self._entry_id) if plans is not None else None
         if not floors:
             return None
         if len(json.dumps(floors)) > RECORDING_PLAN_MAX:

@@ -51,7 +51,7 @@ async def async_get_config_entry_diagnostics(hass: HomeAssistant, entry: ConfigE
         "options": _redact(dict(entry.options)),
         "controller": state,
         # Plan der Übersicht (1.112.0): nur Zahlen, nie Namen der Stockwerke und Räume oder die Bilder
-        "plans": plan_counts(registry.floors) if registry is not None else None,
+        "plans": plan_counts(registry.floors_of(entry.entry_id)) if registry is not None else None,
         "workflow": {"running": running is not None, "trigger": (running or {}).get("trigger"), "index": (running or {}).get("index"),
                      "test": bool((running or {}).get("test")), "phase": (running or {}).get("phase")},
     }

@@ -41,6 +41,33 @@ from custom_components.alarmageddon.diagnostics import async_get_config_entry_di
 
 from .conftest import setup_alarm
 
+_HASS: list[HomeAssistant] = []
+
+
+@pytest.fixture(autouse=True)
+def _remember_hass(hass: HomeAssistant):
+    """Die Hilfen unten lesen den Plan der (ersten) Anlage: seit 1.137.0 hat jede Anlage ihren eigenen."""
+    _HASS[:] = [hass]
+    yield
+    _HASS.clear()
+
+
+def _eid() -> str:
+    return _HASS[0].config_entries.async_entries(DOMAIN)[0].entry_id
+
+
+def _floors(registry) -> list:
+    return registry.floors_of(_eid())
+
+
+def _rev(registry) -> int:
+    return registry.rev_of(_eid())
+
+
+def _mine(plans: dict) -> dict:
+    """Aus der Antwort (`plans`) der Plan der ersten Anlage."""
+    return plans["systems"].get(_eid(), {"rev": 0, "floors": []})
+
 
 # ----- Bilder, nur so weit gebaut, wie der Server sie liest (Kopf und Ende) -----
 
@@ -489,8 +516,8 @@ async def test_a_failure_while_saving_an_image_answers_with_a_readable_key(hass:
 # ----- Speichern über den WebSocket -----
 
 
-async def _save(client, floors, base_rev):
-    await client.send_json_auto_id({"type": f"{DOMAIN}/save_plans", "floors": floors, "base_rev": base_rev})
+async def _save(client, floors, base_rev, entry_id=None):
+    await client.send_json_auto_id({"type": f"{DOMAIN}/save_plans", "entry_id": entry_id or _eid(), "floors": floors, "base_rev": base_rev})
     return await client.receive_json()
 
 
@@ -503,15 +530,15 @@ async def test_saving_stores_the_plan_counts_the_revision_and_delivers_it_with_t
     reply = await _save(ws, floors, 0)
     assert reply["success"], reply
     plans = reply["result"]["plans"]
-    assert plans["rev"] == 1 and plans["floors"][0]["h"] == 500 and plans["images"][image["id"]]["w"] == 2000
+    assert _mine(plans)["rev"] == 1 and _mine(plans)["floors"][0]["h"] == 500 and plans["images"][image["id"]]["w"] == 2000
     await ws.send_json_auto_id({"type": f"{DOMAIN}/data"})
     data = (await ws.receive_json())["result"]
-    assert data["plans"]["floors"] == plans["floors"] and data["plans"]["limits"]["floors"] == MAX_PLAN_FLOORS
+    assert _mine(data["plans"])["floors"] == _mine(plans)["floors"] and data["plans"]["limits"]["floors"] == MAX_PLAN_FLOORS
     stored = await Store(hass, 1, PLANS_STORE_KEY).async_load()
-    assert stored["rev"] == 1 and stored["floors"][0]["name"] == "Erdgeschoss"
+    assert stored["systems"][_eid()]["rev"] == 1 and stored["systems"][_eid()]["floors"][0]["name"] == "Erdgeschoss"
     # Derselbe Plan nochmal: nichts ändert sich, die Revision bleibt
-    again = await _save(ws, plans["floors"], 1)
-    assert again["success"] and again["result"]["plans"]["rev"] == 1
+    again = await _save(ws, _mine(plans)["floors"], 1)
+    assert again["success"] and _mine(again["result"]["plans"])["rev"] == 1
 
 
 async def test_a_second_device_with_an_old_revision_gets_a_conflict_and_changes_nothing(hass: HomeAssistant, hass_ws_client) -> None:
@@ -520,7 +547,7 @@ async def test_a_second_device_with_an_old_revision_gets_a_conflict_and_changes_
     assert (await _save(ws, [floor()], 0))["success"]
     reply = await _save(ws, [floor(name="Überschrieben")], 0)
     assert not reply["success"] and reply["error"]["code"] == "rev_conflict"
-    assert hass.data[DATA_PLANS].floors[0]["name"] == "Erdgeschoss"
+    assert _floors(hass.data[DATA_PLANS])[0]["name"] == "Erdgeschoss"
     assert (await _save(ws, [floor(name="Neu")], 1))["success"]
 
 
@@ -543,7 +570,7 @@ async def test_an_invalid_plan_is_refused_as_a_whole_with_key_and_place(hass: Ho
         assert not reply["success"]  # schon das Schema des Befehls lehnt ab
     else:
         assert not reply["success"] and reply["error"]["code"] == code and reply["error"]["message"] == place
-    assert hass.data[DATA_PLANS].floors[0]["name"] == "Vorher" and hass.data[DATA_PLANS].rev == 1
+    assert _floors(hass.data[DATA_PLANS])[0]["name"] == "Vorher" and _rev(hass.data[DATA_PLANS]) == 1
 
 
 # ----- Aufräumen der Bilder -----
@@ -589,7 +616,7 @@ async def test_an_image_that_a_floor_names_stays_however_old_it_is(hass: HomeAss
     assert (await _save(ws, [floor(image=image["id"], name="Umbenannt")], 1))["success"]
     assert (registry.dir / f"{image['id']}.png").exists() and image["id"] in registry.images
     await registry.async_load()
-    assert (registry.dir / f"{image['id']}.png").exists() and registry.floors[0]["image"] == image["id"]
+    assert (registry.dir / f"{image['id']}.png").exists() and _floors(registry)[0]["image"] == image["id"]
 
 
 async def test_loading_forgets_entries_whose_file_is_gone_and_removes_old_strays(hass: HomeAssistant, hass_client, hass_ws_client) -> None:
@@ -608,14 +635,15 @@ async def test_loading_forgets_entries_whose_file_is_gone_and_removes_old_strays
     (registry.dir / f"{image['id']}.png").unlink()
     await registry.async_load()
     assert registry.images == {} and not stray_old.exists() and stray_new.exists()
-    assert registry.floors[0]["image"] is None and registry.floors[0]["marks"], "das Stockwerk bleibt, ohne Bild (Raster), mit seinen Symbolen"
+    assert _floors(registry)[0]["image"] is None and _floors(registry)[0]["marks"], "das Stockwerk bleibt, ohne Bild (Raster), mit seinen Symbolen"
 
 
 async def test_a_damaged_store_leaves_the_plan_empty_and_the_alarm_runs(hass: HomeAssistant, hass_storage, caplog: pytest.LogCaptureFixture) -> None:
     hass_storage[PLANS_STORE_KEY] = {"version": 1, "key": PLANS_STORE_KEY, "data": {"rev": 4, "floors": [{"id": "kaputt"}], "images": "x"}}
     entry = await setup_alarm(hass)
     registry = hass.data[DATA_PLANS]
-    assert registry.floors == [] and registry.rev == 4 and entry.state.name == "LOADED"
+    # Eine Ablage bis 1.136.0 wird beim Laden zum Plan je Anlage (Revision zählt weiter): ihr kaputtes Stockwerk fällt weg
+    assert _floors(registry) == [] and _rev(registry) == 5 and entry.state.name == "LOADED"
     assert "stored floor plan is invalid" in caplog.text
 
 
@@ -644,16 +672,16 @@ async def test_a_backup_carries_the_plan_with_its_images_and_restores_it(hass: H
     client, ws, image = await _with_plan(hass, hass_client, hass_ws_client)
     registry = hass.data[DATA_PLANS]
     data = await backup.async_export(hass, "1.112.0")
-    exported = data["settings"]["plans"]
+    exported = data["systems"][0]["plan"]
     assert [f["name"] for f in exported["floors"]] == ["Erdgeschoss", "Obergeschoss"]
     assert [i["id"] for i in exported["images"]] == [image["id"]] and base64.b64decode(exported["images"][0]["data"]) == png(2000, 1000, pad=50)
     checked = backup.validate(json.loads(json.dumps(data)), hass)
     assert backup.plan(hass, checked)["plans"] == {"floors": 2, "marks": 1, "rooms": 1}
     assert backup.plan(hass, checked)["settings"] is True
     # Plan ändern, dann zurückholen: das Backup ersetzt den Plan
-    assert (await _save(ws, [floor("fl_000000000009", name="Anderes")], registry.rev))["success"]
+    assert (await _save(ws, [floor("fl_000000000009", name="Anderes")], _rev(registry)))["success"]
     await backup.async_restore(hass, checked)
-    assert [f["name"] for f in registry.floors] == ["Erdgeschoss", "Obergeschoss"]
+    assert [f["name"] for f in _floors(registry)] == ["Erdgeschoss", "Obergeschoss"]
     assert (registry.dir / f"{image['id']}.png").read_bytes() == png(2000, 1000, pad=50)
     assert (await client.get(image["url"])).status == 200 and entry.title == "Haus"
 
@@ -663,17 +691,17 @@ async def test_a_backup_carries_the_position_of_the_room_name(hass: HomeAssistan
     await setup_alarm(hass)
     client, ws, image = await _with_plan(hass, hass_client, hass_ws_client)
     registry = hass.data[DATA_PLANS]
-    floors = [dict(f) for f in registry.floors]
+    floors = [dict(f) for f in _floors(registry)]
     floors[0] = {**floors[0], "size": "l", "rooms": [{**floors[0]["rooms"][0], "label": "bottom", "size": "xl"}]}
-    assert (await _save(ws, floors, registry.rev))["success"]
+    assert (await _save(ws, floors, _rev(registry)))["success"]
     data = json.loads(json.dumps(await backup.async_export(hass, "1.114.0")))
-    assert data["settings"]["plans"]["floors"][0]["rooms"][0]["label"] == "bottom"
+    assert data["systems"][0]["plan"]["floors"][0]["rooms"][0]["label"] == "bottom"
     checked = backup.validate(data, hass)
-    assert (await _save(ws, [floor("fl_000000000009", name="Anderes")], registry.rev))["success"]
+    assert (await _save(ws, [floor("fl_000000000009", name="Anderes")], _rev(registry)))["success"]
     await backup.async_restore(hass, checked)
-    assert registry.floors[0]["rooms"][0]["label"] == "bottom"
-    assert data["settings"]["plans"]["floors"][0]["rooms"][0]["size"] == "xl" and registry.floors[0]["rooms"][0]["size"] == "xl"
-    assert data["settings"]["plans"]["floors"][0]["size"] == "l" and registry.floors[0]["size"] == "l"
+    assert _floors(registry)[0]["rooms"][0]["label"] == "bottom"
+    assert data["systems"][0]["plan"]["floors"][0]["rooms"][0]["size"] == "xl" and _floors(registry)[0]["rooms"][0]["size"] == "xl"
+    assert data["systems"][0]["plan"]["floors"][0]["size"] == "l" and _floors(registry)[0]["size"] == "l"
 
 
 async def test_a_backup_carries_the_image_position(hass: HomeAssistant, hass_client, hass_ws_client) -> None:
@@ -681,15 +709,15 @@ async def test_a_backup_carries_the_image_position(hass: HomeAssistant, hass_cli
     await setup_alarm(hass)
     client, ws, image = await _with_plan(hass, hass_client, hass_ws_client)
     registry = hass.data[DATA_PLANS]
-    floors = [dict(f) for f in registry.floors]
+    floors = [dict(f) for f in _floors(registry)]
     floors[0] = {**floors[0], "tf": {"x": 40, "y": -10, "s": 1100, "r": 25}}
-    assert (await _save(ws, floors, registry.rev))["success"]
+    assert (await _save(ws, floors, _rev(registry)))["success"]
     data = json.loads(json.dumps(await backup.async_export(hass, "1.115.0")))
-    assert data["settings"]["plans"]["floors"][0]["tf"] == {"x": 40, "y": -10, "s": 1100, "r": 25}
+    assert data["systems"][0]["plan"]["floors"][0]["tf"] == {"x": 40, "y": -10, "s": 1100, "r": 25}
     checked = backup.validate(data, hass)
-    assert (await _save(ws, [floor("fl_000000000009", name="Anderes")], registry.rev))["success"]
+    assert (await _save(ws, [floor("fl_000000000009", name="Anderes")], _rev(registry)))["success"]
     await backup.async_restore(hass, checked)
-    assert registry.floors[0]["tf"] == {"x": 40, "y": -10, "s": 1100, "r": 25}
+    assert _floors(registry)[0]["tf"] == {"x": 40, "y": -10, "s": 1100, "r": 25}
 
 
 async def test_a_backup_without_a_plan_has_no_key_and_leaves_a_plan_as_it_is(hass: HomeAssistant, hass_ws_client) -> None:
@@ -701,17 +729,18 @@ async def test_a_backup_without_a_plan_has_no_key_and_leaves_a_plan_as_it_is(has
     checked = backup.validate(data, hass)
     assert checked["plans"] is None and backup.plan(hass, checked)["plans"] is None
     await backup.async_restore(hass, checked)
-    assert hass.data[DATA_PLANS].floors[0]["name"] == "Erdgeschoss"
+    assert _floors(hass.data[DATA_PLANS])[0]["name"] == "Erdgeschoss"
 
 
-async def test_restoring_without_the_settings_switch_leaves_the_plan_alone(hass: HomeAssistant, hass_client, hass_ws_client) -> None:
+async def test_the_plan_of_a_system_comes_back_with_it_even_without_the_settings_switch(hass: HomeAssistant, hass_client, hass_ws_client) -> None:
+    """Seit 1.137.0 gehört der Plan zur Anlage, nicht mehr zu den gemeinsamen Einstellungen."""
     await setup_alarm(hass)
     _client, ws, _image = await _with_plan(hass, hass_client, hass_ws_client)
     registry = hass.data[DATA_PLANS]
-    checked = backup.validate(json.loads(json.dumps(await backup.async_export(hass, "1.112.0"))), hass)
-    assert (await _save(ws, [floor("fl_000000000009", name="Anderes")], registry.rev))["success"]
+    checked = backup.validate(json.loads(json.dumps(await backup.async_export(hass, "1.137.0"))), hass)
+    assert (await _save(ws, [floor("fl_000000000009", name="Anderes")], _rev(registry)))["success"]
     await backup.async_restore(hass, checked, restore_settings=False)
-    assert [f["name"] for f in registry.floors] == ["Anderes"]
+    assert [f["name"] for f in _floors(registry)] == ["Erdgeschoss", "Obergeschoss"]
 
 
 @pytest.mark.parametrize(
@@ -735,7 +764,7 @@ async def test_a_damaged_plan_in_a_backup_refuses_the_whole_backup(hass: HomeAss
     await setup_alarm(hass)
     await _with_plan(hass, hass_client, hass_ws_client)
     data = json.loads(json.dumps(await backup.async_export(hass, "1.112.0")))
-    damage(data["settings"]["plans"])
+    damage(data["systems"][0]["plan"])
     with pytest.raises(vol.Invalid) as err:
         backup.validate(data, hass)
     assert str(err.value) == "invalid_backup"
@@ -746,8 +775,8 @@ async def test_a_plan_with_an_unreadable_image_changes_nothing_when_restored(has
     _client, ws, _image = await _with_plan(hass, hass_client, hass_ws_client)
     registry = hass.data[DATA_PLANS]
     with pytest.raises(pl.PlanError):
-        await registry.async_import({"floors": [floor(image="plan_000000000001")], "images": [{"id": "plan_000000000001", "data": base64.b64encode(b"nur Text").decode()}]})
-    assert [f["name"] for f in registry.floors] == ["Erdgeschoss", "Obergeschoss"] and registry.rev == 1
+        await registry.async_import(_eid(), {"floors": [floor(image="plan_000000000001")], "images": [{"id": "plan_000000000001", "data": base64.b64encode(b"nur Text").decode()}]})
+    assert [f["name"] for f in _floors(registry)] == ["Erdgeschoss", "Obergeschoss"] and _rev(registry) == 1
 
 
 async def test_the_backups_in_the_integration_keep_each_plan_image_once(hass: HomeAssistant, hass_client, hass_ws_client) -> None:
@@ -756,15 +785,15 @@ async def test_the_backups_in_the_integration_keep_each_plan_image_once(hass: Ho
     first = await backup.async_create_backup(hass, "1.112.0", "eins")
     second = await backup.async_create_backup(hass, "1.112.0", "zwei")
     stored = await Store(hass, 1, BACKUPS_STORE_KEY).async_load()
-    assert len(stored["blobs"]) == 1 and all("data" not in i for b in stored["backups"] for i in b["data"]["settings"]["plans"]["images"])
+    assert len(stored["blobs"]) == 1 and all("data" not in i for b in stored["backups"] for i in b["data"]["systems"][0]["plan"]["images"])
     got = await backup.async_get_backup(hass, first["id"])
-    assert [i["id"] for i in got["settings"]["plans"]["images"]] == [image["id"]] and got["settings"]["plans"]["images"][0]["data"]
+    assert [i["id"] for i in got["systems"][0]["plan"]["images"]] == [image["id"]] and got["systems"][0]["plan"]["images"][0]["data"]
     await backup.async_delete_backup(hass, first["id"])
     assert len((await Store(hass, 1, BACKUPS_STORE_KEY).async_load())["blobs"]) == 1
     await backup.async_delete_backup(hass, second["id"])
     assert (await Store(hass, 1, BACKUPS_STORE_KEY).async_load())["blobs"] == {}
     restored = backup.validate(json.loads(json.dumps(got)), hass)
-    assert restored["plans"]["floors"][0]["image"] == image["id"]
+    assert restored["systems"][0]["plan"]["floors"][0]["image"] == image["id"]
 
 
 async def test_sounds_and_plan_images_share_the_blob_store_without_mixing(hass: HomeAssistant, hass_client, hass_ws_client) -> None:
@@ -778,40 +807,35 @@ async def test_sounds_and_plan_images_share_the_blob_store_without_mixing(hass: 
     assert len(stored["blobs"]) == 2
     got = await backup.async_get_backup(hass, item["id"])
     assert got["settings"]["custom_sounds"][0]["id"] == sound["id"] and got["settings"]["custom_sounds"][0]["wav"][:6] == base64.b64encode(make_wav(1.0)).decode()[:6]
-    assert got["settings"]["plans"]["images"][0]["data"][:6] == base64.b64encode(png(2000, 1000, pad=50)).decode()[:6]
+    assert got["systems"][0]["plan"]["images"][0]["data"][:6] == base64.b64encode(png(2000, 1000, pad=50)).decode()[:6]
 
 
 # ----- Zurücksetzen, Löschen, Diagnose -----
 
 
-async def test_resetting_the_shared_data_deletes_the_plan_with_its_images(hass: HomeAssistant, hass_client, hass_ws_client) -> None:
+@pytest.mark.parametrize("shared", [False, True], ids=["nur die Anlage", "mit gemeinsamen Daten"])
+async def test_resetting_a_system_deletes_its_plan_with_its_images(hass: HomeAssistant, hass_client, hass_ws_client, shared: bool) -> None:
+    """Seit 1.137.0 gehört der Plan zur Anlage: Zurücksetzen nimmt ihn mit, mit oder ohne "Gemeinsame Daten zurücksetzen"."""
     entry = await setup_alarm(hass)
     _client, ws, _image = await _with_plan(hass, hass_client, hass_ws_client)
     registry = hass.data[DATA_PLANS]
-    rev = registry.rev
-    await ws.send_json_auto_id({"type": f"{DOMAIN}/reset_system", "entry_id": entry.entry_id, "clear_shared": True})
+    rev = _rev(registry)
+    await ws.send_json_auto_id({"type": f"{DOMAIN}/reset_system", "entry_id": entry.entry_id, "clear_shared": shared})
     assert (await ws.receive_json())["success"]
-    assert registry.floors == [] and registry.images == {} and not list(registry.dir.iterdir())
-    assert registry.rev > rev, "ein offener Entwurf auf einem anderen Gerät läuft in den Konflikt"
+    assert _floors(registry) == [] and registry.images == {} and not list(registry.dir.iterdir())
+    assert _rev(registry) > rev, "ein offener Entwurf auf einem anderen Gerät läuft in den Konflikt"
     stored = await Store(hass, 1, PLANS_STORE_KEY).async_load()
-    assert stored["floors"] == [] and stored["images"] == {}
+    assert stored["systems"][entry.entry_id]["floors"] == [] and stored["images"] == {}
 
 
-async def test_resetting_without_the_shared_data_keeps_the_plan(hass: HomeAssistant, hass_client, hass_ws_client) -> None:
-    entry = await setup_alarm(hass)
-    _client, ws, _image = await _with_plan(hass, hass_client, hass_ws_client)
-    await ws.send_json_auto_id({"type": f"{DOMAIN}/reset_system", "entry_id": entry.entry_id})
-    assert (await ws.receive_json())["success"]
-    assert len(hass.data[DATA_PLANS].floors) == 2
-
-
-async def test_removing_the_last_system_keeps_the_plan_like_the_custom_sounds(hass: HomeAssistant, hass_client, hass_ws_client) -> None:
+async def test_removing_a_system_removes_its_plan_and_the_images_only_it_used(hass: HomeAssistant, hass_client, hass_ws_client) -> None:
     entry = await setup_alarm(hass)
     _client, _ws, image = await _with_plan(hass, hass_client, hass_ws_client)
     registry = hass.data[DATA_PLANS]
     assert await hass.config_entries.async_remove(entry.entry_id)
     await hass.async_block_till_done()
-    assert len(registry.floors) == 2 and (registry.dir / f"{image['id']}.png").exists()
+    assert registry.systems == {} and registry.images == {} and not (registry.dir / f"{image['id']}.png").exists()
+    assert (await Store(hass, 1, PLANS_STORE_KEY).async_load())["systems"] == {}
 
 
 async def test_the_diagnostics_hold_only_numbers_of_the_plan(hass: HomeAssistant, hass_client, hass_ws_client) -> None:
@@ -894,15 +918,15 @@ async def test_loading_an_old_store_converts_once_writes_the_mark_and_counts_the
     assert stored["layout"] == pl.PLAN_LAYOUT, "jede neue Ablage trägt den Vermerk"
     # Ablage wie bis 1.117.0: ohne Vermerk, Koordinaten der Fläche
     old = pl.validate_floors([_old_floor(image["id"])], registry.images)
-    hass_storage[PLANS_STORE_KEY]["data"] = {"rev": 7, "floors": old, "images": stored["images"]}
+    hass_storage[PLANS_STORE_KEY]["data"] = {"rev": 7, "floors": old, "images": stored["images"]}  # Ablage bis 1.117.0 (noch ein Plan für alle)
     await registry.async_load()
-    converted = registry.floors
+    converted = _floors(registry)
     assert converted == pl.content_onto_image(old, registry.images) and converted != old
-    assert registry.rev == 8, "ein offener Entwurf mit den alten Koordinaten läuft in den Konflikt"
+    assert _rev(registry) == 8, "ein offener Entwurf mit den alten Koordinaten läuft in den Konflikt"
     await hass.async_block_till_done()
-    assert hass_storage[PLANS_STORE_KEY]["data"]["layout"] == pl.PLAN_LAYOUT and hass_storage[PLANS_STORE_KEY]["data"]["floors"] == converted
+    assert hass_storage[PLANS_STORE_KEY]["data"]["layout"] == pl.PLAN_LAYOUT and hass_storage[PLANS_STORE_KEY]["data"]["systems"][_eid()]["floors"] == converted
     await registry.async_load()
-    assert registry.floors == converted and registry.rev == 8, "nie ein zweites Mal"
+    assert _floors(registry) == converted and _rev(registry) == 8, "nie ein zweites Mal"
 
 
 async def test_loading_an_old_store_without_an_image_position_changes_nothing_but_the_mark(hass: HomeAssistant, hass_ws_client, hass_storage) -> None:
@@ -912,7 +936,8 @@ async def test_loading_an_old_store_without_an_image_position_changes_nothing_bu
     hass_storage[PLANS_STORE_KEY] = {"version": 1, "key": PLANS_STORE_KEY, "data": {"rev": 3, "floors": plain, "images": {}}}
     await registry.async_load()
     await hass.async_block_till_done()
-    assert registry.floors == plain and registry.rev == 3 and hass_storage[PLANS_STORE_KEY]["data"]["layout"] == pl.PLAN_LAYOUT
+    # Die Umstellung auf einen Plan je Anlage (1.137.0) zählt die Revision weiter, die Koordinaten bleiben
+    assert _floors(registry) == plain and _rev(registry) == 4 and hass_storage[PLANS_STORE_KEY]["data"]["layout"] == pl.PLAN_LAYOUT
 
 
 async def test_a_backup_from_before_the_change_is_converted_and_a_new_one_is_not(hass: HomeAssistant, hass_client, hass_ws_client) -> None:
@@ -920,18 +945,18 @@ async def test_a_backup_from_before_the_change_is_converted_and_a_new_one_is_not
     client, ws, image = await _with_plan(hass, hass_client, hass_ws_client)
     registry = hass.data[DATA_PLANS]
     current = pl.validate_floors([_old_floor(image["id"])], registry.images)
-    assert (await _save(ws, current, registry.rev))["success"]
+    assert (await _save(ws, current, _rev(registry)))["success"]
     data = json.loads(json.dumps(await backup.async_export(hass, "1.117.1")))
-    assert data["settings"]["plans"]["layout"] == pl.PLAN_LAYOUT
+    assert data["systems"][0]["plan"]["layout"] == pl.PLAN_LAYOUT
     # Neues Backup: die Koordinaten liegen schon auf dem Bild, nichts wird umgerechnet
-    assert (await _save(ws, [floor("fl_000000000009", name="Anderes")], registry.rev))["success"]
+    assert (await _save(ws, [floor("fl_000000000009", name="Anderes")], _rev(registry)))["success"]
     await backup.async_restore(hass, backup.validate(json.loads(json.dumps(data)), hass))
-    assert registry.floors == current
+    assert _floors(registry) == current
     # Dasselbe Backup ohne Vermerk (bis 1.117.0): Koordinaten der Fläche, einmal umgerechnet, auch beim zweiten Prüfen nicht doppelt
-    del data["settings"]["plans"]["layout"]
+    del data["systems"][0]["plan"]["layout"]
     checked = backup.validate(json.loads(json.dumps(data)), hass)
     await backup.async_restore(hass, checked)
-    assert registry.floors == pl.content_onto_image(current, registry.images) and registry.floors != current
+    assert _floors(registry) == pl.content_onto_image(current, registry.images) and _floors(registry) != current
 
 
 # ----- Bereiche von Home Assistant und Zonen (1.119.0, Wunsch des Nutzers 2026-12-03) -----
@@ -1008,9 +1033,9 @@ async def test_saving_takes_the_name_from_home_assistant_and_an_unknown_area_bec
     await hass.async_block_till_done()
     registry = hass.data[DATA_PLANS]
     rooms = [area_room("rm_00000000000a", "Vom Browser", area.id), area_room("rm_00000000000b", "Gibt es nicht", "nirgends")]
-    result = await _save(ws, [floor(rooms=rooms)], registry.rev)
+    result = await _save(ws, [floor(rooms=rooms)], _rev(registry))
     assert result["success"]
-    saved = result["result"]["plans"]["floors"][0]["rooms"]
+    saved = _mine(result["result"]["plans"])["floors"][0]["rooms"]
     assert saved[0]["name"] == "Wohnzimmer" and saved[0]["area"] == area.id
     assert saved[1]["name"] == "Gibt es nicht" and "area" not in saved[1]
     assert {"id": area.id, "name": "Wohnzimmer"} in result["result"]["plans"]["areas"]
@@ -1025,21 +1050,21 @@ async def test_renaming_and_deleting_an_area_updates_the_plan(hass: HomeAssistan
     area = areas.async_create("Wohnzimmer")
     await hass.async_block_till_done()
     registry = hass.data[DATA_PLANS]
-    assert (await _save(ws, [floor(rooms=[area_room("rm_00000000000a", "x", area.id, sensors=[SENSOR]), room()], marks=[{"e": SENSOR, "x": 100, "y": 100}])], registry.rev))["success"]
-    rev = registry.rev
+    assert (await _save(ws, [floor(rooms=[area_room("rm_00000000000a", "x", area.id, sensors=[SENSOR]), room()], marks=[{"e": SENSOR, "x": 100, "y": 100}])], _rev(registry)))["success"]
+    rev = _rev(registry)
     # Ein anderer Bereich ändert nichts am Plan (keine neue Revision: ein offener Entwurf bliebe sonst grundlos hängen)
     areas.async_create("Keller")
     await hass.async_block_till_done()
-    assert registry.rev == rev
+    assert _rev(registry) == rev
     areas.async_update(area.id, name="Stube")
     await hass.async_block_till_done()
-    assert registry.floors[0]["rooms"][0]["name"] == "Stube" and registry.floors[0]["rooms"][0]["area"] == area.id and registry.rev == rev + 1
-    assert hass_storage[PLANS_STORE_KEY]["data"]["floors"] == registry.floors
+    assert _floors(registry)[0]["rooms"][0]["name"] == "Stube" and _floors(registry)[0]["rooms"][0]["area"] == area.id and _rev(registry) == rev + 1
+    assert hass_storage[PLANS_STORE_KEY]["data"]["systems"][_eid()]["floors"] == _floors(registry)
     areas.async_delete(area.id)
     await hass.async_block_till_done()
-    gone = registry.floors[0]["rooms"][0]
-    assert gone["name"] == "Stube" and "area" not in gone and gone["sensors"] == [SENSOR] and registry.rev == rev + 2
-    assert hass_storage[PLANS_STORE_KEY]["data"]["floors"] == registry.floors
+    gone = _floors(registry)[0]["rooms"][0]
+    assert gone["name"] == "Stube" and "area" not in gone and gone["sensors"] == [SENSOR] and _rev(registry) == rev + 2
+    assert hass_storage[PLANS_STORE_KEY]["data"]["systems"][_eid()]["floors"] == _floors(registry)
     # Ein Entwurf von vorher läuft in den Konflikt, statt die alte Verknüpfung zurückzuschreiben
     assert (await _save(ws, [floor()], rev))["error"]["code"] == "rev_conflict"
 
@@ -1048,12 +1073,12 @@ async def test_loading_drops_an_area_that_was_deleted_while_home_assistant_was_o
     await setup_alarm(hass)
     registry = hass.data[DATA_PLANS]
     stored = pl.validate_floors([floor(rooms=[area_room(name="Stube"), room("rm_000000000001", "Stube")])], {})
-    hass_storage[PLANS_STORE_KEY] = {"version": 1, "key": PLANS_STORE_KEY, "data": {"rev": 4, "layout": pl.PLAN_LAYOUT, "floors": stored, "images": {}}}
+    hass_storage[PLANS_STORE_KEY] = {"version": 1, "key": PLANS_STORE_KEY, "data": {"layout": pl.PLAN_LAYOUT, "systems": {_eid(): {"rev": 4, "floors": stored}}, "images": {}}}
     await registry.async_load()
     await hass.async_block_till_done()
-    assert [(item["name"], "area" in item) for item in registry.floors[0]["rooms"]] == [("Stube 2", False), ("Stube", False)] and registry.rev == 5
+    assert [(item["name"], "area" in item) for item in _floors(registry)[0]["rooms"]] == [("Stube 2", False), ("Stube", False)] and _rev(registry) == 5
     await registry.async_load()
-    assert registry.rev == 5, "nie ein zweites Mal"
+    assert _rev(registry) == 5, "nie ein zweites Mal"
 
 
 async def test_a_failing_area_registry_never_breaks_the_plan(hass: HomeAssistant, hass_ws_client, monkeypatch) -> None:
@@ -1061,8 +1086,8 @@ async def test_a_failing_area_registry_never_breaks_the_plan(hass: HomeAssistant
     await setup_alarm(hass)
     ws = await hass_ws_client(hass)
     registry = hass.data[DATA_PLANS]
-    assert (await _save(ws, [floor(rooms=[room()])], registry.rev))["success"]
-    before = copy.deepcopy(registry.floors)
+    assert (await _save(ws, [floor(rooms=[room()])], _rev(registry)))["success"]
+    before = copy.deepcopy(_floors(registry))
 
     def boom() -> dict:
         raise RuntimeError("kaputt")
@@ -1070,7 +1095,7 @@ async def test_a_failing_area_registry_never_breaks_the_plan(hass: HomeAssistant
     monkeypatch.setattr(registry, "area_names", boom)
     registry.async_on_areas()
     await hass.async_block_till_done()
-    assert registry.floors == before and registry.payload()["areas"] == []
+    assert _floors(registry) == before and registry.payload()["areas"] == []
     await ws.send_json_auto_id({"type": f"{DOMAIN}/data"})
     assert (await ws.receive_json())["success"]
 
@@ -1084,17 +1109,17 @@ async def test_a_backup_with_an_area_from_another_home_assistant_restores_zones(
     area = areas.async_create("Wohnzimmer")
     await hass.async_block_till_done()
     registry = hass.data[DATA_PLANS]
-    assert (await _save(ws, [floor(rooms=[area_room("rm_00000000000a", "x", area.id)])], registry.rev))["success"]
+    assert (await _save(ws, [floor(rooms=[area_room("rm_00000000000a", "x", area.id)])], _rev(registry)))["success"]
     data = json.loads(json.dumps(await backup.async_export(hass, "1.119.0")))
-    assert data["settings"]["plans"]["floors"][0]["rooms"][0]["area"] == area.id, "die Verknüpfung steht im Backup"
+    assert data["systems"][0]["plan"]["floors"][0]["rooms"][0]["area"] == area.id, "die Verknüpfung steht im Backup"
     # Hier gibt es den Bereich: die Verknüpfung bleibt
     await backup.async_restore(hass, backup.validate(json.loads(json.dumps(data)), hass))
-    assert registry.floors[0]["rooms"][0]["area"] == area.id
+    assert _floors(registry)[0]["rooms"][0]["area"] == area.id
     # Auf einem Home Assistant ohne diesen Bereich: eine Zone mit dem gespeicherten Namen
     areas.async_delete(area.id)
     await hass.async_block_till_done()
     await backup.async_restore(hass, backup.validate(json.loads(json.dumps(data)), hass))
-    assert registry.floors[0]["rooms"][0]["name"] == "Wohnzimmer" and "area" not in registry.floors[0]["rooms"][0]
+    assert _floors(registry)[0]["rooms"][0]["name"] == "Wohnzimmer" and "area" not in _floors(registry)[0]["rooms"][0]
 
 
 async def test_the_sensors_of_the_data_name_the_identifier_of_their_area(hass: HomeAssistant, hass_ws_client) -> None:
@@ -1151,13 +1176,13 @@ async def test_the_view_is_saved_with_the_plan_and_is_part_of_the_backup(hass: H
     ws = await hass_ws_client(hass)
     registry = hass.data[DATA_PLANS]
     view = {"z": 2000, "x": -500, "y": -250}
-    result = await _save(ws, [floor(view=view)], registry.rev)
-    assert result["success"] and result["result"]["plans"]["floors"][0]["view"] == view
+    result = await _save(ws, [floor(view=view)], _rev(registry))
+    assert result["success"] and _mine(result["result"]["plans"])["floors"][0]["view"] == view
     data = json.loads(json.dumps(await backup.async_export(hass, "1.119.0")))
-    assert data["settings"]["plans"]["floors"][0]["view"] == view
-    assert (await _save(ws, [floor()], registry.rev))["success"] and "view" not in registry.floors[0]
+    assert data["systems"][0]["plan"]["floors"][0]["view"] == view
+    assert (await _save(ws, [floor()], _rev(registry)))["success"] and "view" not in _floors(registry)[0]
     await backup.async_restore(hass, backup.validate(json.loads(json.dumps(data)), hass))
-    assert registry.floors[0]["view"] == view
+    assert _floors(registry)[0]["view"] == view
 
 
 # ----- Symbol eines Stockwerks (1.119.0, Wunsch des Nutzers 2026-12-03) -----
@@ -1210,11 +1235,11 @@ async def test_the_display_name_of_a_sensor_is_saved_and_part_of_the_backup(hass
     ws = await hass_ws_client(hass)
     registry = hass.data[DATA_PLANS]
     mark = {"e": SENSOR, "x": 10, "y": 20, "name": "Küche", "label": "on"}
-    assert (await _save(ws, [floor(marks=[mark])], registry.rev))["success"] and registry.floors[0]["marks"] == [mark]
+    assert (await _save(ws, [floor(marks=[mark])], _rev(registry)))["success"] and _floors(registry)[0]["marks"] == [mark]
     data = json.loads(json.dumps(await backup.async_export(hass, "1.120.0")))
-    assert (await _save(ws, [floor()], registry.rev))["success"]
+    assert (await _save(ws, [floor()], _rev(registry)))["success"]
     await backup.async_restore(hass, backup.validate(json.loads(json.dumps(data)), hass))
-    assert registry.floors[0]["marks"] == [mark]
+    assert _floors(registry)[0]["marks"] == [mark]
 
 
 def test_measurements_can_be_placed_and_belong_to_areas_and_zones_like_sensors() -> None:
@@ -1228,3 +1253,162 @@ def test_measurements_can_be_placed_and_belong_to_areas_and_zones_like_sensors()
             pl.validate_floors([floor(marks=[{"e": other, "x": 1, "y": 1}])], {})
     # Der Vorlauf einer Alarm-Aufzeichnung kennt weiter nur Ja/Nein-Sensoren
     assert pl.PLAN_SENSOR_RE_C.match(SENSOR) and not pl.PLAN_SENSOR_RE_C.match(measure)
+
+
+# ----- Ein Plan je Anlage (1.137.0, Wunsch des Nutzers 2026-12-04) -----
+
+GARAGE = "binary_sensor.garagentor"
+
+
+async def _two_systems(hass: HomeAssistant):
+    house = await setup_alarm(hass)
+    hass.states.async_set(GARAGE, "off")
+    garage = await setup_alarm(hass, "Garage", zone_home=[GARAGE], zone_away=[GARAGE], zone_night=[], entry_sensors=[])
+    return house, garage
+
+
+def _shared_floors(image: str | None = None) -> list:
+    """Der gemeinsame Plan bis 1.136.0: Sensoren beider Anlagen auf demselben Stockwerk, in denselben Formen."""
+    return pl.validate_floors([floor(image=image, marks=[{"e": SENSOR, "x": 100, "y": 100, "name": "Küche"}, {"e": GARAGE, "x": 300, "y": 300}],
+                                     rooms=[room(sensors=[SENSOR, GARAGE]), room("rm_000000000002", "Garage", sensors=[GARAGE])])], {image: {"w": 2000, "h": 1000}} if image else {})
+
+
+async def test_an_old_shared_plan_becomes_one_plan_per_system_with_only_its_own_sensors(hass: HomeAssistant, hass_client, hass_storage) -> None:
+    """Die Umstellung: jede Anlage bekommt Stockwerke, Bild, Formen und Namen des alten Plans, aber nur ihre eigenen Sensoren; einmal, nie zweimal."""
+    house, garage = await _two_systems(hass)
+    client = await hass_client()
+    registry = hass.data[DATA_PLANS]
+    image = (await (await upload(client, png(2000, 1000))).json())["image"]
+    shared = _shared_floors(image["id"])
+    hass_storage[PLANS_STORE_KEY] = {"version": 1, "key": PLANS_STORE_KEY, "data": {"rev": 6, "layout": pl.PLAN_LAYOUT, "floors": shared, "images": hass_storage[PLANS_STORE_KEY]["data"]["images"]}}
+    await registry.async_load()
+    await hass.async_block_till_done()
+    mine, theirs = registry.floors_of(house.entry_id), registry.floors_of(garage.entry_id)
+    assert [m["e"] for m in mine[0]["marks"]] == [SENSOR] and mine[0]["marks"][0]["name"] == "Küche"
+    assert [r["sensors"] for r in mine[0]["rooms"]] == [[SENSOR], []]
+    assert [m["e"] for m in theirs[0]["marks"]] == [GARAGE] and [r["sensors"] for r in theirs[0]["rooms"]] == [[GARAGE], [GARAGE]]
+    # Alles andere sieht aus wie vorher: Stockwerk, Bild, Formen und ihre Namen
+    for floors in (mine, theirs):
+        assert {k: v for k, v in floors[0].items() if k not in ("marks", "rooms")} == {k: v for k, v in shared[0].items() if k not in ("marks", "rooms")}
+        assert [(r["name"], r["pts"]) for r in floors[0]["rooms"]] == [(r["name"], r["pts"]) for r in shared[0]["rooms"]]
+    assert registry.rev_of(house.entry_id) == registry.rev_of(garage.entry_id) == 7, "ein offener Entwurf des alten Plans läuft in den Konflikt"
+    stored = hass_storage[PLANS_STORE_KEY]["data"]
+    assert "floors" not in stored and set(stored["systems"]) == {house.entry_id, garage.entry_id} and image["id"] in stored["images"]
+    await registry.async_load()
+    assert registry.floors_of(house.entry_id) == mine and registry.rev_of(house.entry_id) == 7, "nie ein zweites Mal"
+    assert (registry.dir / f"{image['id']}.png").exists(), "das gemeinsame Bild liegt einmal da"
+
+
+async def test_saving_the_plan_of_one_system_leaves_the_other_alone(hass: HomeAssistant, hass_ws_client) -> None:
+    house, garage = await _two_systems(hass)
+    ws = await hass_ws_client(hass)
+    registry = hass.data[DATA_PLANS]
+    assert (await _save(ws, [floor(name="Haus EG")], 0, house.entry_id))["success"]
+    reply = await _save(ws, [floor(name="Garage EG")], 0, garage.entry_id)
+    assert reply["success"], "jede Anlage zählt ihre eigene Revision"
+    systems = reply["result"]["plans"]["systems"]
+    assert systems[house.entry_id]["floors"][0]["name"] == "Haus EG" and systems[garage.entry_id]["floors"][0]["name"] == "Garage EG"
+    assert (await _save(ws, [floor(name="Alt")], 0, house.entry_id))["error"]["code"] == "rev_conflict"
+    assert registry.floors_of(garage.entry_id)[0]["name"] == "Garage EG"
+
+
+@pytest.mark.parametrize("entry_id", ["gibt_es_nicht", None])
+async def test_a_plan_for_an_unknown_or_unloaded_system_is_refused(hass: HomeAssistant, hass_ws_client, entry_id: str | None) -> None:
+    house, garage = await _two_systems(hass)
+    if entry_id is None:
+        await hass.config_entries.async_unload(garage.entry_id)
+        entry_id = garage.entry_id
+    ws = await hass_ws_client(hass)
+    reply = await _save(ws, [floor()], 0, entry_id)
+    assert not reply["success"] and reply["error"]["code"] == "not_found"
+    assert entry_id not in hass.data[DATA_PLANS].systems
+
+
+async def test_an_image_of_two_plans_stays_until_no_plan_names_it(hass: HomeAssistant, hass_client, hass_ws_client) -> None:
+    house, garage = await _two_systems(hass)
+    client, ws = await hass_client(), await hass_ws_client(hass)
+    registry = hass.data[DATA_PLANS]
+    image = (await (await upload(client, png())).json())["image"]
+    assert (await _save(ws, [floor(image=image["id"])], 0, house.entry_id))["success"]
+    assert (await _save(ws, [floor(image=image["id"])], 0, garage.entry_id))["success"]
+    assert (await _save(ws, [floor()], 1, house.entry_id))["success"]
+    assert (registry.dir / f"{image['id']}.png").exists(), "der Plan der Garage nennt es noch"
+    assert await hass.config_entries.async_remove(garage.entry_id)
+    await hass.async_block_till_done()
+    assert not (registry.dir / f"{image['id']}.png").exists() and garage.entry_id not in registry.systems
+    assert registry.floors_of(house.entry_id)[0]["name"] == "Erdgeschoss"
+
+
+async def test_a_plan_of_a_removed_system_goes_when_the_plan_loads(hass: HomeAssistant, hass_storage) -> None:
+    """Die Anlage verschwand, als der Plan nicht geladen war: beim nächsten Laden geht ihr Plan mit."""
+    house = await setup_alarm(hass)
+    registry = hass.data[DATA_PLANS]
+    hass_storage[PLANS_STORE_KEY] = {"version": 1, "key": PLANS_STORE_KEY, "data": {"layout": pl.PLAN_LAYOUT, "images": {},
+                                     "systems": {house.entry_id: {"rev": 2, "floors": [floor()]}, "weg": {"rev": 3, "floors": [floor()]}}}}
+    await registry.async_load()
+    await hass.async_block_till_done()
+    assert set(registry.systems) == {house.entry_id} and set(hass_storage[PLANS_STORE_KEY]["data"]["systems"]) == {house.entry_id}
+
+
+async def test_a_backup_carries_each_plan_with_its_system_and_restores_it_to_the_chosen_target(hass: HomeAssistant, hass_ws_client) -> None:
+    house, garage = await _two_systems(hass)
+    ws = await hass_ws_client(hass)
+    registry = hass.data[DATA_PLANS]
+    assert (await _save(ws, [floor(name="Haus EG", marks=[{"e": SENSOR, "x": 1, "y": 1}])], 0, house.entry_id))["success"]
+    data = json.loads(json.dumps(await backup.async_export(hass, "1.137.0")))
+    by_title = {s["title"]: s for s in data["systems"]}
+    assert by_title["Haus"]["plan"]["floors"][0]["name"] == "Haus EG" and "plan" not in by_title["Garage"], "ohne Plan kein Schlüssel"
+    assert "plans" not in data["settings"]
+    checked = backup.validate(data, hass)
+    assert backup.plan(hass, checked)["plans"] == {"floors": 1, "marks": 1, "rooms": 0}
+    # Das Backup des Hauses kommt in die Garage: nur deren Plan ändert sich
+    index = [s["title"] for s in checked["systems"]].index("Haus")
+    await backup.async_restore(hass, checked, [{"index": index, "target": garage.entry_id}])
+    assert registry.floors_of(garage.entry_id)[0]["name"] == "Haus EG" and registry.floors_of(house.entry_id)[0]["name"] == "Haus EG"
+    assert registry.rev_of(garage.entry_id) == 1 and registry.rev_of(house.entry_id) == 1
+
+
+@pytest.mark.parametrize("settings", [True, False], ids=["mit gemeinsamen Einstellungen", "ohne"])
+async def test_an_old_backup_with_a_shared_plan_gives_each_system_its_own_sensors(hass: HomeAssistant, hass_ws_client, settings: bool) -> None:
+    """Backups von 1.112.0 bis 1.136.0: der gemeinsame Plan folgt wie bisher dem Schalter und kommt mit den Sensoren jeder Anlage."""
+    house, garage = await _two_systems(hass)
+    ws = await hass_ws_client(hass)
+    registry = hass.data[DATA_PLANS]
+    data = json.loads(json.dumps(await backup.async_export(hass, "1.136.0")))
+    data["settings"]["plans"] = {"layout": pl.PLAN_LAYOUT, "floors": _shared_floors(), "images": []}
+    assert (await _save(ws, [floor(name="Vorher")], 0, garage.entry_id))["success"]
+    checked = backup.validate(data, hass)
+    assert backup.plan(hass, checked)["plans"] == {"floors": 1, "marks": 2, "rooms": 2}
+    await backup.async_restore(hass, checked, restore_settings=settings)
+    if not settings:
+        assert registry.floors_of(house.entry_id) == [] and registry.floors_of(garage.entry_id)[0]["name"] == "Vorher"
+        return
+    assert [m["e"] for m in registry.floors_of(house.entry_id)[0]["marks"]] == [SENSOR]
+    assert [m["e"] for m in registry.floors_of(garage.entry_id)[0]["marks"]] == [GARAGE]
+    assert [r["sensors"] for r in registry.floors_of(house.entry_id)[0]["rooms"]] == [[SENSOR], []]
+
+
+async def test_a_failing_plan_never_stops_the_restore_of_the_settings(hass: HomeAssistant, hass_ws_client, monkeypatch, caplog: pytest.LogCaptureFixture) -> None:
+    house = await setup_alarm(hass)
+    ws = await hass_ws_client(hass)
+    assert (await _save(ws, [floor()], 0))["success"]
+    data = json.loads(json.dumps(await backup.async_export(hass, "1.137.0")))
+    data["systems"][0]["options"]["exit_delay_away"] = 45
+    checked = backup.validate(data, hass)
+
+    async def boom(*_args, **_kwargs):
+        raise OSError("Platte voll")
+
+    monkeypatch.setattr(hass.data[DATA_PLANS], "async_import", boom)
+    await backup.async_restore(hass, checked)
+    await hass.async_block_till_done()
+    assert hass.config_entries.async_get_entry(house.entry_id).options["exit_delay_away"] == 45
+    assert "floor plan of the backup could not be restored" in caplog.text
+
+
+def test_only_sensors_keeps_shapes_and_drops_foreign_sensors_without_touching_the_original() -> None:
+    shared = _shared_floors()
+    before = copy.deepcopy(shared)
+    got = pl.only_sensors(shared, {GARAGE})
+    assert [m["e"] for m in got[0]["marks"]] == [GARAGE] and [r["sensors"] for r in got[0]["rooms"]] == [[GARAGE], [GARAGE]]
+    assert shared == before and pl.validate_floors(got, {}) == got

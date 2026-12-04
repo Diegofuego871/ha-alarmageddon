@@ -7,9 +7,24 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [1.137.0] - 2026-12-04
+
+Enthält die Änderungen aus 1.135.1 und 1.136.0.
+
+### Geändert
+
+- **Ein Plan je Anlage** (Wunsch eines Nutzers): bisher gab es einen Plan für alle Anlagen. Jetzt hat jede Anlage ihren eigenen Plan mit eigenen Stockwerken, Planbildern, Bereichen, Zonen und Sensoren. Die Übersicht zeigt den Plan der Anlage, die im Kopf gewählt ist, der Editor bietet nur die Sensoren dieser Anlage an und speichert nur ihren Plan. Planbilder, die mehrere Anlagen nutzen, liegen nur einmal da.
+- **Update ohne Verlust**: der bisherige Plan wird einmal in jede Anlage übernommen, mit allen Stockwerken, Bildern, Bereichen, Zonen und ihren Namen, aber nur mit den Sensoren dieser Anlage. Ein Plan, der beim Update auf einem anderen Gerät im Editor offen ist, kann ihn nicht überschreiben.
+- **Backup**: der Plan gehört im Backup jetzt zu seiner Anlage und kommt mit ihr zurück, auch in eine andere Zielanlage und ohne "Gemeinsame Einstellungen auch wiederherstellen". Ein Backup von 1.112.0 bis 1.136.0 trägt noch einen gemeinsamen Plan: er kommt wie bisher nur mit diesem Schalter zurück, und jede wiederhergestellte Anlage bekommt ihn mit ihren eigenen Sensoren.
+- **Zurücksetzen einer Anlage löscht auch ihren Plan** (er gehört jetzt zur Anlage); das Fenster "Anlage zurücksetzen" nennt ihn. "Gemeinsame Daten zurücksetzen" berührt keinen Plan mehr. **Entfernen einer Anlage** nimmt ihren Plan mit; Planbilder, die eine andere Anlage noch nutzt, bleiben.
+
+### Behoben
+
+- Die Einladung bei fehlendem Plan sagt nicht mehr, ein Bereich leuchte "orange" (Bewegung hat seit 1.136.0 die Akzentfarbe).
+
 ## [1.136.0] - 2026-12-04
 
-Enthält die Änderungen aus 1.135.1.
+Nicht veröffentlicht; enthalten in 1.137.0.
 
 ### Geändert
 
@@ -20,7 +35,7 @@ Enthält die Änderungen aus 1.135.1.
 
 ## [1.135.1] - 2026-12-04
 
-Nicht veröffentlicht; enthalten in 1.136.0.
+Nicht veröffentlicht; enthalten in 1.137.0.
 
 ### Geändert
 
@@ -3147,7 +3162,7 @@ Erste Vorabversion: der Kern der Alarmanlage mit Unterstützung für Apple HomeK
 - **Neustart:** Zustand, Verzögerungen und Alarm laufen nach einem Neustart oder beim Ändern der Optionen weiter. Eine Eingangsverzögerung, die während des Neustarts abgelaufen ist, wird zum Alarm. Ein Sensor, der aus "nicht verfügbar" als offen zurückkommt, löst nicht aus.
 - **Sprachen:** Englisch und Deutsch.
 
-[1.136.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.136.0
+[1.137.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.137.0
 [1.135.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.135.0
 [1.133.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.133.0
 [1.132.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.132.1

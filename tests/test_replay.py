@@ -63,13 +63,13 @@ def _no_wait(monkeypatch) -> None:
 async def test_an_alarm_stores_the_plan_as_it_was(hass: HomeAssistant, hass_ws_client) -> None:
     entry = await setup_alarm(hass)
     plans = hass.data[DATA_PLANS]
-    plans.floors = copy.deepcopy(FLOORS)
+    plans.systems[entry.entry_id] = {"rev": 0, "floors": copy.deepcopy(FLOORS)}
     await _alarm(hass)
     record = entry.runtime_data.recorder.recordings[0]
     assert record["plan"] == {"floors": FLOORS}
     # Der Plan ändert sich später: das Abbild des Alarms bleibt
-    plans.floors[0]["marks"].clear()
-    plans.floors[0]["name"] = "Neu"
+    plans.floors_of(entry.entry_id)[0]["marks"].clear()
+    plans.floors_of(entry.entry_id)[0]["name"] = "Neu"
     assert record["plan"] == {"floors": FLOORS}
     await _end(hass)
     client = await hass_ws_client(hass)
@@ -82,6 +82,14 @@ async def test_an_alarm_stores_the_plan_as_it_was(hass: HomeAssistant, hass_ws_c
     assert not missing["success"] and missing["error"]["code"] == "not_found"
 
 
+async def test_an_alarm_stores_the_plan_of_its_own_system_only(hass: HomeAssistant) -> None:
+    """Seit 1.137.0 hat jede Anlage ihren Plan: der Plan einer anderen Anlage steht nie im Abbild."""
+    entry = await setup_alarm(hass)
+    hass.data[DATA_PLANS].systems["andere_anlage"] = {"rev": 0, "floors": copy.deepcopy(FLOORS)}
+    await _alarm(hass)
+    assert "plan" not in entry.runtime_data.recorder.recordings[0]
+
+
 async def test_without_a_plan_the_alarm_has_no_snapshot(hass: HomeAssistant, hass_ws_client) -> None:
     entry = await setup_alarm(hass)
     await _alarm(hass)
@@ -92,7 +100,7 @@ async def test_without_a_plan_the_alarm_has_no_snapshot(hass: HomeAssistant, has
 
 async def test_a_plan_that_is_too_large_is_not_stored(hass: HomeAssistant, monkeypatch) -> None:
     entry = await setup_alarm(hass)
-    hass.data[DATA_PLANS].floors = copy.deepcopy(FLOORS)
+    hass.data[DATA_PLANS].systems[entry.entry_id] = {"rev": 0, "floors": copy.deepcopy(FLOORS)}
     monkeypatch.setattr(recording, "RECORDING_PLAN_MAX", 50)
     await _alarm(hass)
     assert "plan" not in entry.runtime_data.recorder.recordings[0]
@@ -102,7 +110,7 @@ async def test_a_plan_that_is_too_large_is_not_stored(hass: HomeAssistant, monke
 async def test_a_failing_snapshot_or_lead_in_never_stops_the_alarm_or_its_recording(hass: HomeAssistant, monkeypatch, caplog, part: str) -> None:
     """Scheitert: Abbild oder Start des Vorlaufs werfen. Der Alarm löst aus, die Aufzeichnung läuft und endet wie immer."""
     entry = await setup_alarm(hass)
-    hass.data[DATA_PLANS].floors = copy.deepcopy(FLOORS)
+    hass.data[DATA_PLANS].systems[entry.entry_id] = {"rev": 0, "floors": copy.deepcopy(FLOORS)}
 
     def boom(*_args: Any) -> None:
         raise RuntimeError("kaputt")
@@ -188,7 +196,7 @@ def test_the_lead_in_does_not_repeat_the_trigger_and_is_limited() -> None:
 
 async def test_a_backup_carries_log_and_finished_alarms_also_an_automatic_one(hass: HomeAssistant, hass_ws_client) -> None:
     entry = await setup_alarm(hass)
-    hass.data[DATA_PLANS].floors = copy.deepcopy(FLOORS)
+    hass.data[DATA_PLANS].systems[entry.entry_id] = {"rev": 0, "floors": copy.deepcopy(FLOORS)}
     await _alarm(hass)
     await _end(hass)
     await _alarm(hass)  # läuft noch: gehört nicht ins Backup

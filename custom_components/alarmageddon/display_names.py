@@ -33,13 +33,16 @@ async def async_reconcile(hass: HomeAssistant) -> None:
     await plans.async_apply_names(settings.display_names)
 
 
-async def async_from_plan(hass: HomeAssistant) -> None:
-    """Nach dem Speichern des Plans: der Name jeder Marke gilt überall; eine Marke ohne Namen nimmt dem Sensor den Anzeigenamen."""
+async def async_from_plan(hass: HomeAssistant, entry_id: str) -> None:
+    """
+    Nach dem Speichern des Plans einer Anlage: der Name jeder ihrer Marken gilt überall (auch auf den Plänen anderer Anlagen); eine Marke ohne Namen
+    nimmt dem Sensor den Anzeigenamen. Nur der gespeicherte Plan zählt: die anderen tragen ohnehin die Namen der Einstellungen.
+    """
     settings = await async_get_settings(hass)
     plans = hass.data.get(DATA_PLANS)
     if plans is None:
         return
-    names = plans.mark_names()
+    names = plans.mark_names(entry_id)
     await settings.async_merge_display_names({e: n for e, n in names.items() if n}, {e for e, n in names.items() if not n})
     # Was die Prüfung der Einstellungen nicht annimmt (Grenze der Anzahl), steht auch nicht auf dem Plan
     await plans.async_apply_names(settings.display_names)

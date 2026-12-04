@@ -1425,7 +1425,11 @@
   // ----- Plan der Übersicht (1.112.0): Stockwerke, Räume, Sensoren und Bilder wie der Server (plans.py), in klein -----
   // ?plan=sample: Beispielplan (Keller, Erdgeschoss mit gezeichnetem Grundriss, Garage); sonst leer. Tests: window.__setPlans(floors) ändert den Plan
   // "von einem anderen Gerät" (Revision steigt), window.__planUploadFail = { status, error } lässt den nächsten Upload scheitern.
+  // Seit 1.137.0 ein Plan je Anlage: PL ist der Plan von "Haus" (mit den gemeinsamen Bildern), PLX die Pläne der übrigen Anlagen
   const PL = { rev: 0, floors: [], images: {}, blobs: {} };
+  const PLX = {};
+  const planOf = (eid) => (eid === "e_haus" ? PL : (PLX[eid] ||= { rev: 0, floors: [] }));
+  const allPlans = () => [PL, ...Object.values(PLX)];
   const PLAN_LIMITS = { floors: 12, rooms: 60, points: 64, marks: 400, name: 40, alias: 80, short: 4, image_bytes: 3 * 1024 * 1024, total_bytes: 12 * 1024 * 1024, side: 4096, width: 1000, height: 750 };
   const planSvg = () => {
     const k = 1.6; const L = (x1, y1, x2, y2, w = 5) => `<line x1="${x1 * k}" y1="${y1 * k}" x2="${x2 * k}" y2="${y2 * k}" stroke-width="${w}"/>`;
@@ -1453,15 +1457,19 @@
   window.__aliases = window.__aliases || {};
   window.__aliasesToPlan = () => {
     let changed = false;
-    for (const f of PL.floors) for (const m of f.marks) {
-      const want = window.__aliases[m.e];
-      if ((m.name || undefined) === (want || undefined)) continue;
-      changed = true;
-      if (want) m.name = want; else delete m.name;
+    for (const P of allPlans()) {
+      let mine = false;
+      for (const f of P.floors) for (const m of f.marks) {
+        const want = window.__aliases[m.e];
+        if ((m.name || undefined) === (want || undefined)) continue;
+        mine = true;
+        if (want) m.name = want; else delete m.name;
+      }
+      if (mine) { P.rev += 1; changed = true; }
     }
-    if (changed) PL.rev += 1;
+    return changed;
   };
-  window.__aliasesFromPlan = () => { for (const f of PL.floors) for (const m of f.marks) if (m.name && !window.__aliases[m.e]) window.__aliases[m.e] = m.name; };
+  window.__aliasesFromPlan = () => { for (const P of allPlans()) for (const f of P.floors) for (const m of f.marks) if (m.name && !window.__aliases[m.e]) window.__aliases[m.e] = m.name; };
   // ?plan=tall: wie "sample", aber das Erdgeschoss im Hochformat (1000 x 1450), wie ein hoher Grundriss auf einem grossen Bildschirm
   if (params.get("plan") === "sample" || params.get("plan") === "tall") {
     const svg = planSvg();
@@ -1482,11 +1490,11 @@
     set("binary_sensor.fenster_kueche", "on", { device_class: "window" }, now - 4 * 60e3);
   }
   const pending = {};
-  const used = () => new Set(PL.floors.map((f) => f.image).filter(Boolean));
+  const used = () => new Set(allPlans().flatMap((P) => P.floors.map((f) => f.image)).filter(Boolean));
   // Wie der Server (plans.sync_areas): eine Form mit Bereich trägt dessen Namen; gibt es den Bereich nicht mehr, wird sie zur Zone
-  const syncAreas = () => {
+  const syncAreas = (P) => {
     let changed = false;
-    for (const f of PL.floors) for (const r of f.rooms) {
+    for (const f of P.floors) for (const r of f.rooms) {
       if (!r.area) continue;
       const name = window.__areas[r.area];
       if (name === undefined) { delete r.area; changed = true; } else if (r.name !== name) { r.name = name; changed = true; }
@@ -1494,13 +1502,14 @@
     return changed;
   };
   // Ein Bereich wird in Home Assistant umbenannt (name) oder gelöscht (name = null)
-  window.__setArea = (id, name) => { if (name === null) delete window.__areas[id]; else window.__areas[id] = name; if (syncAreas()) PL.rev += 1; };
-  window.__planPayload = () => ({ rev: PL.rev, floors: JSON.parse(JSON.stringify(PL.floors)),
+  window.__setArea = (id, name) => { if (name === null) delete window.__areas[id]; else window.__areas[id] = name; for (const P of allPlans()) if (syncAreas(P)) P.rev += 1; };
+  window.__planPayload = () => ({ systems: Object.fromEntries([["e_haus", PL], ...Object.entries(PLX)].map(([eid, P]) => [eid, { rev: P.rev, floors: JSON.parse(JSON.stringify(P.floors)) }])),
     areas: Object.entries(window.__areas).map(([id, name]) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name)),
     images: Object.fromEntries(Object.entries(PL.images).filter(([id]) => used().has(id)).map(([id, i]) => [id, { w: i.w, h: i.h, size: i.size, url: `/api/alarmageddon/plan_images/${id}` }])),
     limits: { ...PLAN_LIMITS, used_bytes: [...used()].reduce((n, id) => n + (PL.images[id]?.size || 0), 0) } });
-  window.__setPlans = (floors) => { PL.floors = JSON.parse(JSON.stringify(floors)); PL.rev += 1; window.__aliasesFromPlan(); };
-  window.__planGet = () => JSON.parse(JSON.stringify(PL));
+  // Tests: Plan einer Anlage (Standard "Haus") setzen oder lesen
+  window.__setPlans = (floors, eid = "e_haus") => { const P = planOf(eid); P.floors = JSON.parse(JSON.stringify(floors)); P.rev += 1; window.__aliasesFromPlan(); };
+  window.__planGet = (eid = "e_haus") => JSON.parse(JSON.stringify({ ...planOf(eid), images: PL.images, blobs: PL.blobs }));
   window.__planUploads = [];
   window.__planFetch = async (path, init) => {
     if (init?.method === "POST") {
@@ -1524,7 +1533,10 @@
     return { ok: true, status: 200, blob: async () => blob };
   };
   window.__savePlans = (msg) => {
-    if (msg.base_rev !== PL.rev) throw err("rev_conflict", "The plan was changed elsewhere");
+    if (!window.__systems.some((x) => x.entry_id === msg.entry_id)) throw err("not_found", "Unknown alarm system");
+    window.__planSaved = msg.entry_id;
+    const T = planOf(msg.entry_id);
+    if (msg.base_rev !== T.rev) throw err("rev_conflict", "The plan was changed elsewhere");
     const floors = msg.floors;
     if (!Array.isArray(floors) || floors.length > PLAN_LIMITS.floors) throw err("limit_reached");
     const names = new Set();
@@ -1562,13 +1574,14 @@
         marked.add(m.e);
       }
     }
-    PL.floors = floors.map((f) => ({ ...JSON.parse(JSON.stringify(f)), h: f.image ? Math.round((1000 * (PL.images[f.image] || pending[f.image]).h) / (PL.images[f.image] || pending[f.image]).w) : f.h }));
-    for (const f of PL.floors) if (f.image && pending[f.image]) { PL.images[f.image] = { w: pending[f.image].w, h: pending[f.image].h, size: pending[f.image].size }; PL.blobs[f.image] = pending[f.image].blob; delete pending[f.image]; }
-    syncAreas();
-    PL.rev += 1;
+    T.floors = floors.map((f) => ({ ...JSON.parse(JSON.stringify(f)), h: f.image ? Math.round((1000 * (PL.images[f.image] || pending[f.image]).h) / (PL.images[f.image] || pending[f.image]).w) : f.h }));
+    for (const f of T.floors) if (f.image && pending[f.image]) { PL.images[f.image] = { w: pending[f.image].w, h: pending[f.image].h, size: pending[f.image].size }; PL.blobs[f.image] = pending[f.image].blob; delete pending[f.image]; }
+    syncAreas(T);
+    T.rev += 1;
     // Anzeigenamen (1.126.0): der Name einer Marke gilt für den Sensor überall, eine Marke ohne Namen nimmt ihn weg
     window.__aliases = window.__aliases || {};
-    for (const f of PL.floors) for (const m of f.marks) { if (m.name) window.__aliases[m.e] = m.name; else delete window.__aliases[m.e]; }
+    for (const f of T.floors) for (const m of f.marks) { if (m.name) window.__aliases[m.e] = m.name; else delete window.__aliases[m.e]; }
+    window.__aliasesToPlan();
     window.__planSaves = (window.__planSaves || 0) + 1;
     return { plans: window.__planPayload() };
   };
