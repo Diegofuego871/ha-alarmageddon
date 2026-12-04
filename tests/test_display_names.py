@@ -21,7 +21,10 @@ from .conftest import setup_alarm
 from .test_actions import _notify_settings
 from .test_alarm import call
 from .test_sensor_options import open_sensor
-from .test_plans import SENSOR, _floors, _mine, _remember_hass, _rev, _save, floor  # noqa: F401 - _remember_hass ist die Hilfe für _save
+from .test_plans import SENSOR, _floors, _mine, _remember_hass, _rev, _save, floor
+
+# Die Fixture aus test_plans gilt hier automatisch (pytest liest die Namen des Moduls): _save braucht sie für die Anlage
+_USES_FIXTURE = _remember_hass
 
 OTHER = "binary_sensor.tuer_eingang"
 
