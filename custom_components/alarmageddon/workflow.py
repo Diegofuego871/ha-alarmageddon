@@ -107,14 +107,27 @@ def step_budget(step: dict[str, Any]) -> float:
     if kind in ("sound", "chime", "dechime", "prealarm"):
         # Ein eigener Ton (unbekannt in der Tabelle) ist höchstens MAX_CUSTOM_SECONDS lang; eine Wiederholung zählt als angefangener Ton
         length = ALL_SOUNDS.get(step.get("sound"), MAX_CUSTOM_SECONDS if re.match(CUSTOM_SOUND_ID_RE, str(step.get("sound"))) else max(ALL_SOUNDS.values()))
+        # Je weiterer Lautsprecher (1.141.0, Code-Review N6): bis zu ein Aufruf mehr für die Lautstärke (je Wert einer, _set_volumes) und bis zu vier
+        # mehr für das Zurückstellen (_restore stellt Gerät für Gerät zurück, je Gerät Stopp, Wiedergabe oder Lautstärke, Stummschaltung, Ausschalten).
+        # Bis 1.140.x rechnete die Grenze mit einem Lautsprecher: bei mehreren hängenden griff der Wächter zu früh ein (falscher Befund "hängt").
+        # Zurückgestellt wird weiter nacheinander, nicht parallel: die Reihenfolge je Gerät bleibt, und die Wiedergabe gruppierter Lautsprecher
+        # (Sonos mit Gruppe) wird nie gleichzeitig zurückgeholt.
+        extra = (_player_count(step) - 1) * 5 * SERVICE_TIMEOUT
         duration = step.get("duration")
         if duration is None:  # ältere Form: so oft wiederholen, jeder Aufruf höchstens SERVICE_TIMEOUT
             repeat = max(1, int(step.get("repeat", 1) or 1))
-            return repeat * (length + SERVICE_TIMEOUT) + SERVICE_TIMEOUT + SNAPSHOT_TIMEOUT + 4 * SERVICE_TIMEOUT + HANDOVER_TIMEOUT + WATCHDOG_GRACE
+            # Start je Wiederholung, dazu Lautstärke und Stopp (bis 1.140.x fehlte einer der beiden)
+            return repeat * (length + SERVICE_TIMEOUT) + 2 * SERVICE_TIMEOUT + SNAPSHOT_TIMEOUT + 4 * SERVICE_TIMEOUT + extra + HANDOVER_TIMEOUT + WATCHDOG_GRACE
         # Lautstärke, letzter Start und Stopp je höchstens SERVICE_TIMEOUT, dazu ein angefangener Ton. Dazu das Merken des Zustands
         # vorher (SNAPSHOT_TIMEOUT) und das Zurückstellen danach (Stopp, Wiedergabe oder Lautstärke, Stummschaltung, Ausschalten)
-        return int(duration or 0) + length + 3 * SERVICE_TIMEOUT + SNAPSHOT_TIMEOUT + 4 * SERVICE_TIMEOUT + HANDOVER_TIMEOUT + WATCHDOG_GRACE
+        return int(duration or 0) + length + 3 * SERVICE_TIMEOUT + SNAPSHOT_TIMEOUT + 4 * SERVICE_TIMEOUT + extra + HANDOVER_TIMEOUT + WATCHDOG_GRACE
     return SERVICE_TIMEOUT + HANDOVER_TIMEOUT + WATCHDOG_GRACE  # Aktion (und jeder künftige Typ, bis er eine eigene Grenze bekommt)
+
+
+def _player_count(step: dict[str, Any]) -> int:
+    """Zahl der Lautsprecher eines Tons, mindestens einer (auch bei einem beschädigten Wert: die Grenze bleibt endlich)."""
+    players = step.get("players")
+    return max(1, len(players)) if isinstance(players, (list, tuple)) else 1
 
 
 def step_waits(step: dict[str, Any]) -> bool:
@@ -285,8 +298,16 @@ class WorkflowRunner:
                 if saved.get("hc"):
                     self._hc_apply(list(saved["hc"]), now=True)  # Wiederholen und Pausieren gehen nach dem Neustart weiter (1.80.0)
             else:
+                # Ein Lauf neben dem Alarm endet mit dem Neuladen, seine Schritte laufen nicht weiter. Seine vorgemerkten Gegendienste ("Rückgängig nach
+                # einer Zeit") gelten aber über Neuladen und Neustart: sie gehen mit ihrer Restzeit weiter (1.141.0, Code-Review M7; bis 1.140.x schaltete
+                # das Neuladen sofort zurück). Alles andere des Stopps (Zurückstellen, Ablage) geschieht wie bisher.
+                pending = self._side_undos(saved)
+                if pending:
+                    saved["undo"] = []
                 await self.async_stop()
-        if self._ctl.state == AlarmControlPanelState.TRIGGERED and self._run is None and not silenced:
+                if pending:
+                    self._hold_undos(saved, pending)
+        if self._ctl.state == AlarmControlPanelState.TRIGGERED and (self._run is None or self._run.get("held")) and not silenced:
             # Alarm ohne gespeicherten Ablauf (Home Assistant fiel aus, bevor der Stand geschrieben war, oder nur ein Lauf neben dem Alarm
             # war gespeichert): die Alarmaktionen beginnen jetzt, unter derselben Aufsicht wie beim Auslösen (im Zweifel alarmieren)
             try:
@@ -297,9 +318,42 @@ class WorkflowRunner:
                     self.hass.async_create_task(self._start(trigger))
             except Exception:  # noqa: BLE001 - der Start der Anlage geht in jedem Fall weiter
                 _LOGGER.exception("%s: the alarm actions could not be started after the restart", self.entry.title)
-        if str(self._ctl.state) in DELAY_PHASES and self._run is None:
+        if str(self._ctl.state) in DELAY_PHASES and (self._run is None or self._run.get("held")):
             # Neuladen oder Neustart mitten in einer Verzögerung: ihre Töne laufen für die Restzeit weiter
             self.hass.async_create_task(self._start_delay(self._ctl.mode, resumed=True))
+
+    @staticmethod
+    def _side_undos(saved: dict[str, Any]) -> list[dict[str, Any]]:
+        """Vorgemerkte Gegendienste eines gespeicherten Laufs neben dem Alarm (nie eines Tests: dessen Ende schaltet immer sofort zurück)."""
+        if saved.get("test") or not saved.get("after"):
+            return []
+        return [entry for entry in saved.get("undo") or [] if isinstance(entry, dict)]
+
+    def _hold_undos(self, saved: dict[str, Any], pending: list[dict[str, Any]]) -> None:
+        """
+        Nach Neuladen oder Neustart: die Gegendienste eines Laufs neben dem Alarm mit ihrer Restzeit weiterführen, ohne seine Schritte. Der Lauf steht
+        dafür als Lauf ohne Schritte da ("held") und verhält sich wie der alte: er endet nach dem letzten Gegendienst (_finish_after); Deaktivieren,
+        Scharfschalten oder ein anderer Lauf neben dem Alarm beenden ihn und schalten sofort zurück (_stop_side_run), ein Alarm übernimmt die Gegendienste
+        mit ihrer Zeit (_prepare). Nie ein Hindernis: scheitert das, schaltet es sofort zurück.
+        """
+        phase = saved.get("phase")
+        run: dict[str, Any] = {"trigger": str(saved.get("trigger") or ""), "index": 0, "test": False, "after": True, "held": True, "snapshot": {}, "sonos": [],
+                               "steps": [], "undo": list(pending)}
+        if isinstance(phase, str) and phase in (*SIDE_PHASES, "disarmed"):
+            run["phase"] = phase
+        try:
+            self._run = run
+            self._begun = run
+            for entry in pending:
+                self._arm_undo(run, entry)  # Restzeit; war die Zeit schon um, schaltet es sofort zurück
+            self._store.async_delay_save(lambda: self._run or {}, 0)
+            self._finish_after(run)
+        except Exception:  # noqa: BLE001 - die Anlage startet in jedem Fall
+            _LOGGER.exception("%s: the pending undo of a step could not be resumed; switching back now", self.entry.title)
+            if self._run is run:
+                self._run = None
+                self._begun = None
+            self.hass.async_create_task(self._flush_undos(run))
 
     async def async_unload(self) -> None:
         """Beim Entladen (Neustart, neue Optionen) nur anhalten, nichts zurücksetzen: der Alarm geht weiter."""
@@ -465,16 +519,35 @@ class WorkflowRunner:
             steps = [step for step in steps if step.get("delay")]
         if not steps:
             return False
+        held: list[dict[str, Any]] = []
+        if resumed and self._run is not None and self._run.get("held") and self._run.get("phase") == phase:
+            # Nach Neuladen oder Neustart mitten in der Verzögerung: die Gegendienste ihres Laufs gehen mit ihrer Zeit an den fortgesetzten Lauf
+            # (1.141.0, Code-Review M7), statt sofort zurückzuschalten
+            old_run, self._run = self._run, None
+            held = list(old_run.get("undo") or [])
+            old_run["undo"] = []
+            for task in self._take_tasks():
+                task.add_done_callback(_retrieve)
         if self._run is not None:
             if not self._run.get("after"):
                 return False  # ein Alarm oder ein Test läuft
             await self._stop_side_run()
         if str(self._ctl.state) != state:
+            if held:
+                await self._flush_undos({"undo": held})  # währenddessen beendet: wie jedes Ende sofort zurück
             return False  # währenddessen scharf, ausgelöst oder deaktiviert
         if self._run is not None:
+            if held:
+                # Der Alarm hat begonnen: er übernimmt die Gegendienste mit ihrer Zeit, wie die eines laufenden Laufs neben ihm (_prepare)
+                for entry in held:
+                    self._run.setdefault("undo", []).append(entry)
+                    self._arm_undo(self._run, entry)
             return False  # währenddessen hat der Alarm begonnen: er hat Vorrang
         run: dict[str, Any] = {"trigger": mode, "index": 0, "test": False, "after": True, "phase": phase, "snapshot": {}, "sonos": [], "steps": steps}
         self._run = run
+        for entry in held:
+            run.setdefault("undo", []).append(entry)
+            self._arm_undo(run, entry)
         try:
             self._begin(run)
         except Exception:
@@ -691,9 +764,14 @@ class WorkflowRunner:
         return True
 
     @callback
-    def _finish_after(self, run: dict[str, Any], *_: Any) -> None:
+    def _finish_after(self, run: dict[str, Any], *done: Any) -> None:
         """Die Aktionen nach dem Quittieren sind durch (auch die, die nebenher liefen): der Lauf endet von selbst, es gibt nichts zurückzustellen."""
         if self._run is not run:
+            return
+        if any(isinstance(task, asyncio.Task) and task.cancelled() for task in done):
+            # Abgebrochen ist nicht durchgelaufen: beim Neuladen (async_unload) bricht der Lauf seine Aufgaben ab und wird danach gespeichert. Bis
+            # 1.140.x beendete der Abbruch hier den Lauf und löschte die Ablage: ein vorgemerkter Gegendienst ging beim Neuladen verloren (1.141.0, M7).
+            # Ein Gegendienst, den eine Gruppe ersetzt, hat einen Nachfolger, der den Lauf beendet; jedes andere Ende läuft über _stop_side_run.
             return
         pending = [task for task in self._side_tasks if not task.done()]
         if pending:
@@ -803,6 +881,12 @@ class WorkflowRunner:
         for entry in list((inherited or {}).get("undo") or []):
             run.setdefault("undo", []).append(entry)
             self._arm_undo(run, entry)
+        # Wiederholen und Pausieren eines HealthCheck (1.80.0) gehören zum Alarm, nicht zum Lauf: ein Nachalarm ersetzt den Lauf, der Alarm geht weiter.
+        # Bis 1.140.x blieben sie nach Nachalarm und Deaktivieren bestehen (1.141.0, Code-Review M6). Nie aus einem Test oder einem Lauf neben dem Alarm.
+        if inherited and not run.get("test") and not inherited.get("test") and not inherited.get("after"):
+            held = [e for e in inherited.get("hc") or [] if isinstance(e, dict)]
+            if held:
+                run["hc"] = [*[e for e in run.get("hc") or [] if e not in held], *held]
         if self._run is not run:
             return
         await self._save_run(run)
@@ -1293,6 +1377,11 @@ class WorkflowRunner:
             mono_end = mono() + left
         last = 0.0
         first = True
+        # Je Schritt der Gruppe (Stelle) höchstens eine laufende Kopie nebenher (1.141.0, Code-Review H4): bis 1.140.x startete jede Runde
+        # jeden Schritt ohne "wait" neu, auch wenn er aus der vorigen Runde noch lief. Ein Ton "bis zum Deaktivieren" in einer Gruppe "bis
+        # deaktiviert" spielte so jede Sekunde (GROUP_MIN_ROUND) einmal mehr. Läuft die Kopie noch, lässt die Runde den Schritt aus: ein Ton mit
+        # Dauer wiederholt sich lückenlos, ein endloser Ton spielt einmal bis zum Deaktivieren.
+        alongside: dict[int, asyncio.Task] = {}
         while self._run is run:
             if rounds is not None and done >= rounds:
                 return
@@ -1301,7 +1390,7 @@ class WorkflowRunner:
                 await self._sleep(min((end - now()).total_seconds(), mono_end - mono()))
                 return
             started = now()
-            for item in inner:
+            for position, item in enumerate(inner):
                 if self._run is not run:
                     return
                 try:
@@ -1311,7 +1400,11 @@ class WorkflowRunner:
                     _LOGGER.exception("%s: bookkeeping for a step of a group failed", self.entry.title)
                 try:
                     if self._runs_alongside(item):
+                        previous = alongside.get(position)
+                        if previous is not None and not previous.done():
+                            continue  # die Kopie der vorigen Runde läuft noch: nie zweimal derselbe Schritt nebeneinander
                         task = self._background(self._side(item, test, -1))
+                        alongside[position] = task
                         self._side_tasks.add(task)
                         task.add_done_callback(self._side_tasks.discard)
                     else:
@@ -1680,8 +1773,9 @@ class WorkflowRunner:
         Deaktivieren. Zeitüberschreitung und Fehler stehen auf der Zeitachse des Alarms und im Selbsttest (`targets`: die Geräte).
         """
         limit = SERVICE_TIMEOUT if timeout is None else timeout
-        # Eigener, von HA verfolgter Task (wie ein gewöhnlicher Dienstaufruf), damit "alles abgearbeitet" ihn mitzählt
-        task = self.hass.async_create_task(coro, f"alarmageddon step call {self.entry.entry_id}")
+        # Hintergrundaufgabe (1.141.0, Code-Review N7): ein hängender Aufruf läuft nach der Grenze weiter und hielte als verfolgte Aufgabe
+        # (async_create_task) Start und Stopp von Home Assistant auf, die auf alle verfolgten Aufgaben warten. Deaktivieren beendet ihn weiter (_late).
+        task = self.hass.async_create_background_task(coro, f"alarmageddon step call {self.entry.entry_id}")
         try:
             done, _pending = await asyncio.wait({task}, timeout=limit)
         except asyncio.CancelledError:
@@ -1779,13 +1873,16 @@ class WorkflowRunner:
         self._cancel_timers()
         # Zuerst und ohne Warten: ab hier gehört ein neuer Lauf (echter Alarm, Start durch den Wächter) nicht mehr zu diesem Stopp
         run, self._run = self._run, None
+        if run is not None and (run.get("hc") or not (run.get("test") or run.get("after"))):
+            # Der Alarm ist vorbei: Wiederholen endet, die normalen Lebenszeichen laufen wieder. Bei jedem Alarmlauf, auch ohne eigenen Eintrag (ohne
+            # Halten tut es nichts): ein Halten, das ein Lauf nicht mehr kennt, bliebe sonst für immer (1.141.0, Code-Review M6). Synchron, vor jedem
+            # Warten: ein neuer Alarm, der währenddessen beginnt, verliert sein eigenes Halten nie.
+            self._hc_release(True)
         if run is not None and yield_to_alarm:
             run["yield"] = True  # vor dem Abbruch: die Töne des Laufs fragen es in ihrem `finally`
             self._stopping.append(run)
         try:
             await self._cancel_task()
-            if run and run.get("hc"):
-                self._hc_release(True)  # der Alarm ist vorbei: Wiederholen endet, die normalen Lebenszeichen laufen wieder
             if run:
                 await self._flush_undos(run)
                 await self._restore(run)
