@@ -50,6 +50,8 @@ Code-Review: Korrekturen im Zustandsautomaten, an den Push-Knöpfen und an der E
 
 ## [1.140.1] - 2026-12-04
 
+Nicht veröffentlicht; enthalten in 1.141.0.
+
 ### Geändert
 
 - Plan: die Marke für eine schwache Batterie ist jetzt eine orange Kapsel mit liegender Batterie und fast leerem Pegel, am Sensor und in der Legende. Der runde Punkt mit der Umriss-Batterie war in seiner Grösse kaum lesbar. Die Kapsel unterscheidet sich auch in der Form vom runden roten "!" einer Störung.
@@ -3237,7 +3239,6 @@ Erste Vorabversion: der Kern der Alarmanlage mit Unterstützung für Apple HomeK
 - **Sprachen:** Englisch und Deutsch.
 
 [1.141.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.141.0
-[1.140.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.140.1
 [1.140.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.140.0
 [1.139.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.139.1
 [1.139.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.139.0

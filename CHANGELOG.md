@@ -50,6 +50,8 @@ Code review: fixes in the state machine, the push buttons and the delivery check
 
 ## [1.140.1] - 2026-12-04
 
+Not released; included in 1.141.0.
+
 ### Changed
 
 - Plan: the mark for a low battery is now an orange capsule with a lying battery whose level is almost empty, at the sensor and in the legend. The round dot with the outline battery could hardly be read at its size. The capsule also differs in shape from the round red "!" of a fault.
@@ -3237,7 +3239,6 @@ First pre-release: the alarm core with Apple HomeKit support. The graphical setu
 - **Languages:** English and German.
 
 [1.141.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.141.0
-[1.140.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.140.1
 [1.140.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.140.0
 [1.139.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.139.1
 [1.139.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.139.0
