@@ -152,16 +152,20 @@ for (const mobile of [false, true]) {
     check(`${tag}: Ansicht: der Name ist nicht greifbar`, await s.ev("const l=[...r.querySelectorAll('.ag-pl-card .ag-pl-rlab')].find((x)=>x.textContent.trim()==='Küche'); return !l.classList.contains('mv') && getComputedStyle(l).pointerEvents === 'none'"));
 
     // ----- Wieder "Oben": der Punkt fällt weg; Name aus und wieder an: der manuelle Punkt kommt zurück -----
-    await s.waitFor("return !r.getElementById('ag-planedit').open");
+    // Jeder Schritt wartet sicher (die CI ist langsamer): scheitert einer, steht der Zustand des Editors in der Meldung
+    const state = () => s.ev(`const e=r.host.planEdit; return JSON.stringify({open:r.getElementById('ag-planedit')?.open, active:e.active, fl:e.floorId, sel:e.sel, side:!!r.querySelector(${JSON.stringify(SIDE)}), tab:r.querySelector('#ag-planedit .ag-pl-sidetabs .on')?.dataset.v})`);
+    const must = async (code, what, ms = 10000) => { if (!(await s.waitFor(code, ms))) throw new Error(`${tag}: ${what} – ${await state()}`); };
+    await must("return !r.getElementById('ag-planedit').open", "Editor nach dem Speichern zu");
     await s.ev("r.querySelector('[data-pv=\"edit\"]').click(); return 1");
-    await s.waitFor("return r.host.planEdit.active && !!r.host.planEdit.draft && !!r.querySelector('#ag-planedit .ag-pl-stage')");
+    await must("return r.host.planEdit.active && !!r.host.planEdit.draft && !!r.querySelector('#ag-planedit .ag-pl-stage') && r.getElementById('ag-planedit').open", "Editor wieder offen");
     await s.ev("const b=r.querySelector('#ag-planedit [data-pe=floor][data-id=\"fl_aaaaaaaa0002\"]'); b.click(); return 1");
-    // Erst wählen, wenn das Stockwerk steht (in der CI kam der Wechsel sonst nach der Auswahl und hob sie auf); notfalls ein zweites Mal
-    await s.waitFor("return r.host.planEdit.floor()?.id === 'fl_aaaaaaaa0002'");
-    for (let k = 0; k < 3; k++) {
+    await must("return r.host.planEdit.floor()?.id === 'fl_aaaaaaaa0002'", "Erdgeschoss gewählt");
+    let sideOk = false;
+    for (let k = 0; k < 4 && !sideOk; k++) {
       await s.ev(`const e=r.host.planEdit; e.sel={kind:'room',id:${JSON.stringify(KUECHE)},corner:null}; e.render(); return 1`);
-      if (await s.waitFor(`return !!r.querySelector(${JSON.stringify(SIDE)} + ' [data-pe="rm-label-toggle"]')`, 2000)) break;
+      sideOk = await s.waitFor(`return !!r.querySelector(${JSON.stringify(SIDE)} + ' [data-pe="rm-label-toggle"]')`, 2500);
     }
+    if (!sideOk) throw new Error(`${tag}: Schalter "Name anzeigen" fehlt – ${await state()}`);
     await s.tap(`${SIDE} [data-pe="rm-label-toggle"]`);
     room = await draftRoom(KUECHE);
     check(`${tag}: Name aus: label "off" ohne Punkt`, room.label === "off" && !("lx" in room) && !("ly" in room), JSON.stringify(room));

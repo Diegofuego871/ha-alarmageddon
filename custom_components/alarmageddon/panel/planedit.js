@@ -260,6 +260,9 @@ export class PlanEditUi {
   }
 
   _closed() {
+    // Der Browser schickt "close" erst nach dem Schliessen: wurde das Fenster inzwischen wieder geöffnet (Bearbeiten gleich nach dem Speichern),
+    // gehört das Ereignis zum vorigen Öffnen und darf den neuen Editor nicht abschalten (sonst war er offen, reagierte aber auf nichts mehr)
+    if (this.dlg?.open) return;
     this._stopRepeat();
     cancelAnimationFrame(this._raf);
     this.active = false;
