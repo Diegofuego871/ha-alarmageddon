@@ -24,6 +24,11 @@ Korrekturen aus einer Code-Review von 1.141.0, und Warten, bis ein Gerät zurüc
 - Ein begonnener Gegendienst von "Nach einer Zeit rückgängig machen" wird nicht mehr abgebrochen, wenn sein Lauf endet (Deaktivieren, Neuladen, ein Alarm übernimmt, eine nach dem Neustart fortgesetzte Verzögerung); das Gerät wird immer zurückgeschaltet, nie zweimal.
 - Nach einem Neustart wird ein Lauf, der während des Aufräumens beginnt (Deaktivieren, ein Alarm), nicht mehr ersetzt; ein Alarm übernimmt die vorgemerkten Gegendienste mit ihrer Zeit, jeder andere Lauf schaltet sie sofort zurück.
 - Eine wiederhergestellte Eingangs- oder Ausgangsverzögerung endet nach Neustart oder Neuladen zur eingestellten Zeit, auch wenn der Start der Alarmaktionen auf Geräte warten muss, die nicht antworten, und ein Sensor, der während des Neuladens öffnet, ersetzt nicht mehr den Auslöser einer schon abgelaufenen Eingangsverzögerung.
+- Plan-Editor: ein manuell platzierter Name eines Bereichs oder einer Zone wandert mit, wenn ein Stockwerk ein Planbild mit anderem Seitenverhältnis bekommt (wie Sensoren und Formen); vorher stand er neben seiner Form, und bei einem kürzeren Bild scheiterte das Speichern mit einer irreführenden Meldung.
+- Kann das Panel eine Änderung des Plans nicht mit dem vorhandenen Plan zusammensetzen, wartet es das vollständige Neuladen (einmal) ab, statt mit dem alten Plan weiterzuarbeiten; das nächste Speichern scheitert so nicht mehr am Konflikt.
+- Backups: ein Backup, das entsteht, während die Liste gelesen wird (zum Beispiel das automatische Backup beim Start), fehlt nicht mehr in der Liste.
+- Empfangsprüfung: die Wartezeit auf einen freien Platz zum Senden (viele Handys, ein hängender Benachrichtigungsdienst) zählt nicht mehr gegen die Frist eines Geräts, die Antwortzeit zählt ab dem Senden.
+- Empfängergruppen: das Log meldet einen Benachrichtigungsdienst nicht mehr als "gehört einer anderen Integration", wenn es ihn nur nicht mehr gibt oder er nicht lesbar war.
 
 ## [1.141.0] - 2026-12-04
 

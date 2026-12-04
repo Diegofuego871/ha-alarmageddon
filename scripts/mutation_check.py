@@ -1598,7 +1598,7 @@ MUTATIONS = [
     ("Empfangsprüfung: die Wartezeiten der Stufen sind keine Anteile einer Runde mehr", "delivery_schedule.py",
      "return _auto_round(cfg) * DELIVERY_STAGE_SHARE[stage - 1]", "return 60.0 * stage", "tests/test_delivery_schedule.py -k shares_of_one_round"),
     ("Empfangsprüfung: eine Runde beginnt nach dem Ende der vorigen statt zu festen Abständen (alles verschiebt sich um die Wartezeiten)", "delivery.py",
-     "max(0.0, started + interval * (done + 1) - loop.time())", "interval", "tests/test_delivery.py -k never_drift"),
+     "max(0.0, started + queued + interval * (done + 1) - loop.time())", "interval", "tests/test_delivery.py -k never_drift"),
     ("Empfangsprüfung: die Ersatzmeldung am Ende fehlt (iOS lässt die Meldung bei ignoriertem Abräumen stehen)", "delivery.py",
      '"title": _text(self.hass, "delivery_done_title"),', '"title": "",', "tests/test_delivery.py -k replaced_first"),
     ("Empfangsprüfung: die Ersatzmeldung ist nicht leise", "delivery.py",

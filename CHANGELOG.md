@@ -24,6 +24,11 @@ Fixes from a code review of 1.141.0, and waiting until a device is switched back
 - A counter-service of "Undo after a time" that had already started is no longer cut off when its run ends (disarming, reload, an alarm taking over, or a delay resumed after a restart); the device is always switched back, never twice.
 - After a restart, a run that starts while Alarmageddon is cleaning up (disarming, an alarm) is no longer replaced; an alarm takes over the pending counter-services with their time, any other run switches them back at once.
 - A restored entry or exit delay now ends on time after a restart or reload, even when starting the alarm actions has to wait for unresponsive devices, and a sensor opened during a reload no longer replaces the sensor that started an entry delay that had already run out.
+- Plan editor: a manually placed name of an area or zone now moves along when a floor gets a plan image with a different aspect ratio (as sensors and shapes already did); before, it stood beside its shape, and with a shorter image saving failed with a misleading message.
+- When the panel cannot combine a plan update with the plan it already has, it now waits for the full reload (once) instead of continuing with the old plan, so the next save no longer fails with a conflict.
+- Backups: a backup created while the list was being read (for example the automatic backup at startup) no longer goes missing from the list.
+- Delivery check: time spent waiting for a free sending slot (many phones, a hanging notification service) no longer counts against a device's deadline, and the response time counts from sending.
+- Recipient groups: the log no longer says a notification service belongs to another integration when it is merely gone or could not be read.
 
 ## [1.141.0] - 2026-12-04
 
