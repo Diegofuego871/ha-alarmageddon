@@ -134,6 +134,10 @@ STATE_STORE_KEY: Final = f"{DOMAIN}.state"
 KEEP_DAYS: Final = 365
 EVENTS_KEEP: Final = 5000  # Obergrenze der Ereignisse je Anlage (Protokoll mit Zeitraum und Export)
 RECORDINGS_STORE_KEY: Final = f"{DOMAIN}.recordings"
+# Der laufende Alarm in eigener Ablage (1.141.0): im Alarm wird alle 2 Sekunden nur er geschrieben, nie alle Alarme der Anlage (bis 200, je mit
+# Abbild des Plans). Abgeschlossene Alarme stehen in RECORDINGS_STORE_KEY, wie bisher.
+RECORDING_OPEN_STORE_KEY: Final = f"{DOMAIN}.recording_open"
+RECORDING_SAVE_DELAY: Final = 2  # Sekunden: so spät steht ein neuer Eintrag eines Alarms höchstens auf der Platte
 RECORDINGS_KEEP: Final = 200  # Obergrenze der Alarme je Anlage
 RECORDINGS_ENTRIES_KEEP: Final = 300  # Einträge je Alarm
 # Wiedergabe auf dem Plan (1.121.0): je Alarm ein Abbild des Plans und die Zustände der Sensoren kurz vor dem Auslöser (aus dem Verlauf von Home Assistant)

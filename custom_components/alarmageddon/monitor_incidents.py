@@ -106,6 +106,7 @@ class MonitorIncidents:
         self._store = _store(hass, entry_id)
         self.incidents: list[dict[str, Any]] = []
         self.rev = 0  # Zähler der Änderungen: spart dem Panel die ganze Antwort, solange nichts dazukam
+        self._save_pending = False  # ein verzögertes Schreiben steht aus (siehe _changed)
 
     async def async_load(self) -> None:
         data = await self._store.async_load()
@@ -120,10 +121,20 @@ class MonitorIncidents:
 
     def _changed(self) -> None:
         self.rev += 1
-        self._store.async_delay_save(lambda: [dict(i) for i in self.incidents], SAVE_DELAY)
+        # Nur einen Termin planen (1.141.0, wie recording._save): Store.async_delay_save verschiebt ihn bei jedem Aufruf, und ein Sensor, der jede
+        # Sekunde einen neuen Wert liefert, schöbe das Schreiben eines laufenden Vorfalls sonst bis zu seinem Ende hinaus (Strom weg: verloren)
+        if self._save_pending:
+            return
+        self._save_pending = True
+        self._store.async_delay_save(self._data_for_save, SAVE_DELAY)
+
+    def _data_for_save(self) -> list[dict[str, Any]]:
+        self._save_pending = False
+        return [dict(i) for i in self.incidents]
 
     async def async_flush(self) -> None:
         """Beim Entladen der Anlage sofort schreiben."""
+        self._save_pending = False  # sofort schreiben verwirft den geplanten Termin
         await self._store.async_save([dict(i) for i in self.incidents])
 
     # ----- Abfragen -----
@@ -173,9 +184,13 @@ class MonitorIncidents:
             number = _number(value)
             if incident is None or number is None:
                 return
+            samples = incident["samples"]
+            if len(samples) >= 2 and samples[-1][1] == number:
+                # Derselbe Wert wie zuletzt (1.141.0): die Stufenlinie der Grafik läuft ohnehin waagrecht bis jetzt oder bis zum Ende, ein weiterer Punkt
+                # zeichnet nichts anderes; höchster und tiefster Wert bleiben. Mit nur einem Punkt kommt er dazu: erst ab zwei Punkten gibt es die Grafik
+                return
             incident["high"] = number if incident["high"] is None else max(incident["high"], number)
             incident["low"] = number if incident["low"] is None else min(incident["low"], number)
-            samples = incident["samples"]
             samples.append([now, number])
             if len(samples) > INCIDENT_SAMPLES_MAX:
                 # Jeden zweiten Punkt behalten (Anfang und Ende immer): ein langer Vorfall wächst nie ohne Grenze

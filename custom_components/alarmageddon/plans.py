@@ -18,6 +18,7 @@ import asyncio
 import base64
 import binascii
 import copy
+import json
 import logging
 import math
 from pathlib import Path
@@ -43,6 +44,7 @@ from .const import (
     DOMAIN,
     MODES,
     MAX_PLAN_FLOORS,
+    RECORDING_PLAN_MAX,
     MAX_PLAN_IMAGE_BYTES,
     MAX_PLAN_MARKS,
     MAX_DISPLAY_NAME,
@@ -624,9 +626,39 @@ class Plans:
         # Alle bekannten Bilder (auch noch nicht gespeicherte): Kennung -> {ext, w, h, size, created}
         self.images: dict[str, dict[str, Any]] = {}
         self._lock = asyncio.Lock()
+        # Abbild für die Aufzeichnung eines Alarms (1.141.0): Kennung der Anlage -> (Revision, Stockwerke, Länge als JSON, tiefe Kopie oder None).
+        # Bereitgelegt beim Laden und Speichern, damit beim Auslösen weder `json.dumps` noch eine tiefe Kopie vor den Alarmaktionen läuft
+        self._snapshots: dict[str, tuple[int, list[dict[str, Any]], int, list[dict[str, Any]] | None]] = {}
 
     def floors_of(self, entry_id: str) -> list[dict[str, Any]]:
         return self.systems.get(entry_id, _empty())["floors"]
+
+    def snapshot_of(self, entry_id: str) -> tuple[int, list[dict[str, Any]] | None] | None:
+        """
+        Der Plan einer Anlage für die Aufzeichnung eines Alarms: (Länge als JSON, eigene tiefe Kopie); None ohne Plan. Die Kopie fehlt (None), wenn
+        der Plan grösser ist als RECORDING_PLAN_MAX: er wird dann ohnehin nicht abgelegt. Gilt, solange Revision und Stockwerke dieselben sind; jede
+        Änderung des Plans ersetzt die Stockwerke oder zählt die Revision weiter. Die Kopie teilen sich die Alarme: niemand ändert ein Abbild.
+        """
+        item = self.systems.get(entry_id)
+        floors = item["floors"] if item is not None else None
+        if not floors:
+            return None
+        cached = self._snapshots.get(entry_id)
+        if cached is None or cached[0] != item["rev"] or cached[1] is not floors:
+            size = len(json.dumps(floors))
+            cached = (item["rev"], floors, size, copy.deepcopy(floors) if size <= RECORDING_PLAN_MAX else None)
+            self._snapshots[entry_id] = cached
+        return cached[2], cached[3]
+
+    def _prepare_snapshots(self) -> None:
+        """Abbilder bereitlegen (nach Laden und Speichern). Zusatz: ein Fehler lässt sie offen, die Aufzeichnung rechnet dann beim Alarm."""
+        try:
+            for entry_id in [e for e in self._snapshots if e not in self.systems]:
+                del self._snapshots[entry_id]
+            for entry_id in list(self.systems):
+                self.snapshot_of(entry_id)
+        except Exception:  # noqa: BLE001 - der Plan zeigt nur an
+            _LOGGER.exception("Preparing the floor plan for alarm recordings failed")
 
     def rev_of(self, entry_id: str) -> int:
         return self.systems.get(entry_id, _empty())["rev"]
@@ -695,6 +727,7 @@ class Plans:
         if stray:
             await self.hass.async_add_executor_job(self._delete_files, stray)
         await self._gc_unused(set())
+        self._prepare_snapshots()
 
     # ----- Bereiche von Home Assistant (seit 1.119.0) -----
 
@@ -756,6 +789,7 @@ class Plans:
 
     async def _save(self) -> None:
         await self._store.async_save({"layout": PLAN_LAYOUT, "systems": self.systems, "images": self.images})
+        self._prepare_snapshots()
 
     # ----- Abfragen -----
 

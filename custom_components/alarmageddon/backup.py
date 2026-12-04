@@ -21,6 +21,7 @@ import copy
 import hashlib
 from datetime import timedelta
 import logging
+import os
 import uuid
 from typing import Any
 
@@ -30,7 +31,7 @@ from homeassistant.components.alarm_control_panel import AlarmControlPanelState
 from homeassistant.config_entries import ConfigEntry, ConfigEntryState
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.event import async_call_later, async_track_time_change
-from homeassistant.helpers.storage import Store
+from homeassistant.helpers.storage import STORAGE_DIR, Store
 from homeassistant.util import dt as dt_util
 
 from .const import AUTO_BACKUP_DAYS, AUTO_BACKUP_START_DELAY, BACKUPS_STORE_KEY, DATA_AUTO_BACKUP, DATA_HEALTHCHECK, DATA_SETTINGS, DEFAULT_PRESETS, CONF_CODE_ACK_REQUIRED, CONF_CODES, CONF_MONITORS, CONF_ROUTINES, CONF_CODE_ARM_REQUIRED, DATA_CUSTOM_SOUNDS, DATA_PLANS, DATA_RECIPIENT_GROUPS, DOMAIN, MAX_BACKUPS, MODE_ENABLED_DEFAULT, MODE_ENABLED_KEY
@@ -63,6 +64,9 @@ def _log_of(entry: ConfigEntry) -> dict[str, Any] | None:
     """
     Protokoll und Alarme einer Anlage für das Backup (1.121.0, Wunsch des Nutzers 2026-12-03): was die Anlage aufbewahrt, also höchstens ein Jahr
     (KEEP_DAYS) und die Grenzen EVENTS_KEEP und RECORDINGS_KEEP; ein laufender Alarm fehlt (er wird noch geschrieben). Kopien: die Listen ändern sich weiter.
+    Flach genügt (1.141.0, bis 1.140.x eine tiefe Kopie im Event-Loop, bei vielen Alarmen mit Abbild des Plans viele Megabyte): ein Ereignis ändert sich
+    nach dem Anlegen nie, ein abgeschlossener Alarm nur auf der obersten Ebene (`seen`, `pre`), seine Einträge nie. Wer daraus ein Backup ablegt,
+    kopiert tief im Executor (`_prepare`).
     """
     runtime = getattr(entry, "runtime_data", None)
     events = getattr(runtime, "events", None)
@@ -71,8 +75,8 @@ def _log_of(entry: ConfigEntry) -> dict[str, Any] | None:
     if events is None and recorder is None:
         return None
     return {
-        "events": copy.deepcopy(events.events) if events is not None else [],
-        "recordings": copy.deepcopy([r for r in recorder.recordings if r.get("end") is not None]) if recorder is not None else [],
+        "events": [dict(e) for e in events.events] if events is not None else [],
+        "recordings": [dict(r) for r in recorder.recordings if r.get("end") is not None] if recorder is not None else [],
         # Vorfälle der Überwachung (1.130.0): nur beendete, wie bei den Alarmen
         "incidents": incidents.export() if incidents is not None else [],
     }
@@ -84,6 +88,8 @@ async def async_export(hass: HomeAssistant, integration_version: str | None, inc
     for entry in sorted(loaded_entries(hass), key=lambda e: e.title.lower()):
         # Nur bekannte Schlüssel: so kommt nie ein Code-Hash in die Datei. Geprüft wird beim Einlesen.
         options = {k: v for k, v in entry.options.items() if k in ALLOWED}
+        # Tiefe Kopie (klein, 1.141.0): ein Backup wird im Executor weiterverarbeitet, während der Event-Loop die Einstellungen ändern kann
+        options = copy.deepcopy(options)
         item: dict[str, Any] = {"title": entry.title, "options": options}
         if include_log and (log := _log_of(entry)) is not None:
             item["log"] = log
@@ -92,8 +98,8 @@ async def async_export(hass: HomeAssistant, integration_version: str | None, inc
         if (floor_plans := hass.data.get(DATA_PLANS)) is not None and (exported := await floor_plans.async_export(entry.entry_id)) is not None:
             item["plan"] = exported
         systems.append(item)
-    shared = {"presets": settings.presets, "presets_reachable": True, "notify": settings.notify, "names_with_device": settings.names_with_device, "display_names": settings.display_names, "use_display_names": settings.use_display_names, "healthchecks": settings.healthchecks, "recipient_groups": settings.recipient_groups, "delivery": settings.delivery,
-              "custom_sounds": await registry.async_export() if (registry := hass.data.get(DATA_CUSTOM_SOUNDS)) is not None else []}
+    shared = copy.deepcopy({"presets": settings.presets, "presets_reachable": True, "notify": settings.notify, "names_with_device": settings.names_with_device, "display_names": settings.display_names, "use_display_names": settings.use_display_names, "healthchecks": settings.healthchecks, "recipient_groups": settings.recipient_groups, "delivery": settings.delivery})
+    shared["custom_sounds"] = await registry.async_export() if (registry := hass.data.get(DATA_CUSTOM_SOUNDS)) is not None else []
     return {
         "format": FORMAT,
         "version": VERSION,
@@ -393,7 +399,49 @@ def _lock(hass: HomeAssistant) -> asyncio.Lock:
 
 
 def _store(hass: HomeAssistant) -> Store:
-    return Store(hass, 1, BACKUPS_STORE_KEY)
+    # Serialisiert im Executor (1.141.0): die Ablage wird jedes Mal frisch geladen und gebaut, niemand sonst hält sie
+    return Store(hass, 1, BACKUPS_STORE_KEY, serialize_in_event_loop=False)
+
+
+# Kleines Verzeichnis der Backups (1.141.0): die Liste im Panel und die Frage "ist ein automatisches Backup fällig?" brauchen nur Kennung, Name,
+# Zeitpunkt und die Namen der Anlagen, die Ablage selbst trägt aber Protokoll, Alarme, Töne und Bilder (viele Megabyte, beim Laden hält das Lesen
+# den Event-Loop an). Es gilt nur, solange die Ablage auf der Platte dieselbe ist wie beim Schreiben des Verzeichnisses (Grösse und Zeitstempel der
+# Datei): nach einem Absturz zwischen beiden oder ohne Datei liest die Liste wie bisher die ganze Ablage.
+INDEX_STORE_KEY = f"{BACKUPS_STORE_KEY}_index"
+
+
+def _index_store(hass: HomeAssistant) -> Store:
+    return Store(hass, 1, INDEX_STORE_KEY)
+
+
+def _stat(path: str) -> list[int] | None:
+    try:
+        info = os.stat(path)
+    except OSError:
+        return None
+    return [info.st_size, info.st_mtime_ns]
+
+
+async def _signature(hass: HomeAssistant) -> list[int] | None:
+    """Grösse und Zeitstempel der Datei der Ablage; None ohne Datei."""
+    return await hass.async_add_executor_job(_stat, hass.config.path(STORAGE_DIR, BACKUPS_STORE_KEY))
+
+
+def _rows(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Ohne den Inhalt: Kennung, Zeitpunkt und die Namen der gesicherten Anlagen."""
+    return [
+        {"id": b["id"], "name": b.get("name") or "", "created": b.get("created"), "auto": bool(b.get("auto")), "systems": [s.get("title") for s in b["data"].get("systems", []) if isinstance(s, dict)]}
+        for b in items
+    ]
+
+
+async def _write_index(hass: HomeAssistant, rows: list[dict[str, Any]]) -> None:
+    """Zusatz: ein Fehler lässt das Verzeichnis veraltet, die Liste liest dann die ganze Ablage (die Signatur passt nicht mehr)."""
+    try:
+        if (signature := await _signature(hass)) is not None:
+            await _index_store(hass).async_save({"signature": signature, "backups": rows})
+    except Exception:  # noqa: BLE001 - das Verzeichnis ist Zusatz
+        _LOGGER.warning("The index of the backups could not be written")
 
 
 async def _load_store(hass: HomeAssistant) -> tuple[list[dict[str, Any]], dict[str, str]]:
@@ -440,14 +488,23 @@ async def _save_store(hass: HomeAssistant, items: list[dict[str, Any]], blobs: d
     # Töne, die keine Sicherung mehr nennt, fallen aus der Ablage: jede Datei steht nur einmal da, auch in zehn Sicherungen
     used = {item.get("sha256") for b in items for item, _field in _blobs_of(b["data"])}
     await _store(hass).async_save({"backups": items, "blobs": {k: v for k, v in blobs.items() if k in used}})
+    await _write_index(hass, _rows(items))
 
 
 async def async_list_backups(hass: HomeAssistant) -> list[dict[str, Any]]:
-    """Ohne den Inhalt: Kennung, Zeitpunkt und die Namen der gesicherten Anlagen."""
-    return [
-        {"id": b["id"], "name": b.get("name") or "", "created": b.get("created"), "auto": bool(b.get("auto")), "systems": [s.get("title") for s in b["data"].get("systems", []) if isinstance(s, dict)]}
-        for b in await _load(hass)
-    ]
+    """Ohne den Inhalt: Kennung, Zeitpunkt und die Namen der gesicherten Anlagen. Aus dem Verzeichnis, solange es zur Ablage passt."""
+    signature = await _signature(hass)
+    if signature is not None:
+        try:
+            index = await _index_store(hass).async_load()
+        except Exception:  # noqa: BLE001 - ein beschädigtes Verzeichnis heisst nur: die ganze Ablage lesen
+            index = None
+        if isinstance(index, dict) and index.get("signature") == signature and isinstance(index.get("backups"), list):
+            return index["backups"]
+    rows = _rows(await _load(hass))
+    if signature is not None:
+        await _write_index(hass, rows)  # Ablage einer früheren Version oder nach einem Absturz: einmal nachführen
+    return rows
 
 
 async def async_create_backup(hass: HomeAssistant, integration_version: str | None, name: str = "", auto: bool = False) -> dict[str, Any] | None:
@@ -460,16 +517,13 @@ async def _create_backup(hass: HomeAssistant, integration_version: str | None, n
     data = await async_export(hass, integration_version)
     items, blobs = await _load_store(hass)
     name = " ".join(name.split())[:60]
-    # Die Töne stehen einmal in der Ablage (nach ihrer Prüfsumme), die Sicherung nennt nur die Prüfsumme
-    stored = copy.deepcopy(data)
-    for item, field in _blobs_of(stored):
-        digest = hashlib.sha256(item[field].encode()).hexdigest()
-        blobs[digest] = item.pop(field)
-        item["sha256"] = digest
-    if auto and (newest := next((b for b in items if b.get("auto")), None)) is not None and _same(newest["data"], stored):
+    newest = next((b for b in items if b.get("auto")), None) if auto else None
+    # Kopieren, Prüfsummen und Vergleich grosser Daten im Executor (1.141.0): `data` gehört nur uns (async_export kopiert), `items` und `blobs` sind frisch geladen
+    stored, same, changed = await hass.async_add_executor_job(_prepare, data, blobs, newest)
+    if same:
         # Die Einstellungen haben sich nicht geändert: keine zweite gleiche Sicherung (die fünf sollen verschiedene Stände zeigen). Das Protokoll
         # läuft aber weiter: das neueste automatische Backup bekommt den heutigen Stand von Protokoll und Alarmen und den Zeitpunkt von jetzt.
-        if newest["data"] != stored:
+        if changed:
             newest["data"] = stored
             newest["created"] = data["created"]
             await _save_store(hass, items, blobs)
@@ -483,6 +537,21 @@ async def _create_backup(hass: HomeAssistant, integration_version: str | None, n
     items = [b for b in items if id(b) in keep]
     await _save_store(hass, items, blobs)
     return {"id": item["id"], "name": name, "created": item["created"], "auto": auto, "systems": [s["title"] for s in data["systems"]]}
+
+
+def _prepare(data: dict[str, Any], blobs: dict[str, str], newest: dict[str, Any] | None) -> tuple[dict[str, Any], bool, bool]:
+    """
+    Im Executor: das Backup als eigene Kopie, grosse Dateien nach Prüfsumme in `blobs` (die Töne und Bilder stehen einmal in der Ablage, die
+    Sicherung nennt nur die Prüfsumme). Dazu, ob es dieselben Einstellungen trägt wie das neueste automatische (`newest`) und ob sich trotzdem etwas
+    geändert hat (Protokoll und Alarme).
+    """
+    stored = copy.deepcopy(data)
+    for item, field in _blobs_of(stored):
+        digest = hashlib.sha256(item[field].encode()).hexdigest()
+        blobs[digest] = item.pop(field)
+        item["sha256"] = digest
+    same = newest is not None and _same(newest["data"], stored)
+    return stored, same, same and newest["data"] != stored
 
 
 def _same(old: dict[str, Any], new: dict[str, Any]) -> bool:
@@ -508,7 +577,7 @@ async def async_run_auto_backup(hass: HomeAssistant) -> None:
         entries = loaded_entries(hass)
         if not cfg["enabled"] or not entries:
             return
-        newest = next((b for b in await _load(hass) if b.get("auto")), None)
+        newest = next((b for b in await async_list_backups(hass) if b.get("auto")), None)
         created = dt_util.parse_datetime(newest["created"]) if newest and isinstance(newest.get("created"), str) else None
         # Eine Stunde Spielraum: der Termin um 03:17 liegt nie knapp vor der Frist des Vortags
         if created is not None and dt_util.utcnow() - created < timedelta(days=AUTO_BACKUP_DAYS[cfg["every"]]) - timedelta(hours=1):
@@ -545,7 +614,7 @@ async def async_get_backup(hass: HomeAssistant, backup_id: str) -> dict[str, Any
     data = next((b["data"] for b in items if b["id"] == backup_id), None)
     if data is None:
         return None
-    data = copy.deepcopy(data)
+    data = await hass.async_add_executor_job(copy.deepcopy, data)
     settings = data.get("settings")
     if isinstance(settings, dict) and isinstance(settings.get("custom_sounds"), list):
         restored = []

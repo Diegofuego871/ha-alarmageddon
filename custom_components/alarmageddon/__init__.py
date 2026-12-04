@@ -227,7 +227,8 @@ async def _isolated(entry: ConfigEntry, awaitable: Awaitable[Any], what: str, pa
 CLEANUP_DELAY = 300  # Sekunden nach dem Start (alle Anlagen sind dann längst geladen)
 CLEANUP_EVERY = timedelta(hours=24)
 DATA_CLEANUP = f"{DOMAIN}_cleanup"
-_PER_ENTRY_STORE = re.compile(r"^" + re.escape(DOMAIN) + r"\.(events|recordings|workflow|monitor|incidents|state)\.([A-Za-z0-9]+)$")
+# `recording_open` (1.141.0): der laufende Alarm in eigener Ablage (recording.py)
+_PER_ENTRY_STORE = re.compile(r"^" + re.escape(DOMAIN) + r"\.(events|recordings|recording_open|workflow|monitor|incidents|state)\.([A-Za-z0-9]+)$")
 
 
 def _storage_names(path: str) -> list[str]:

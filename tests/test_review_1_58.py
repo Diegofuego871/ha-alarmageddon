@@ -394,7 +394,8 @@ async def test_deleting_and_creating_a_system_never_waits_for_other_tasks(hass: 
 async def test_the_recording_reaches_the_disk_while_entries_keep_coming(hass: HomeAssistant, hass_storage, freezer) -> None:
     """Ein Alarm mit laufend neuen Einträgen (Bewegungsmelder alle Sekunde) steht spätestens zwei Sekunden nach dem ersten auf der Platte."""
     entry = await setup_alarm(hass)
-    key = f"alarmageddon.recordings.{entry.entry_id}"
+    # Seit 1.141.0 steht der laufende Alarm in seiner eigenen Ablage (nur er wird im Alarm geschrieben)
+    key = f"alarmageddon.recording_open.{entry.entry_id}"
     await call(hass, "alarm_arm_away")
     await advance(hass, freezer, 31)
     await open_sensor(hass, WINDOW)
@@ -405,7 +406,7 @@ async def test_the_recording_reaches_the_disk_while_entries_keep_coming(hass: Ho
         async_fire_time_changed(hass, dt_util.utcnow())
         await settle(hass)
     assert key in hass_storage, "der Alarm ist geschrieben, obwohl alle Sekunde ein Eintrag dazukam"
-    assert any(e.get("sensor") == MOTION for e in hass_storage[key]["data"][0]["entries"])
+    assert any(e.get("sensor") == MOTION for e in hass_storage[key]["data"]["entries"])
 
 
 # ----- Ton in der verlangten Länge -----
