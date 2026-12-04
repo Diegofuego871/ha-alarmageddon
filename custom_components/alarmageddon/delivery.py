@@ -7,7 +7,8 @@ Mitglied ankommen. Dreistufig, nach Zyklus (nie beim Scharfschalten), Standard a
            ist aber im Mitteilungszentrum sichtbar; am Ende ersetzt eine leise Meldung unter demselben Tag sie (`_finish_messages`), danach wird abgeräumt, sofort und noch zweimal später (`CLEAR_AGAIN`), ob iOS das zulässt, entscheidet iOS
   Stufe 3  Push-Meldung mit der Push-Aktion "Habe ich erhalten": sie bleibt stehen und zählt, solange die Frist läuft
 
-Die Frist "Ausfall gilt nach" zählt ab dem Beginn der Prüfung; die Wartezeiten der Stufen werden auf die verbleibende Frist gekürzt. Innerhalb der Frist werden die
+Die Frist "Ausfall gilt nach" zählt ab dem Beginn der Prüfung, ohne die Zeit, die Meldungen eines Geräts auf einen freien Platz zum Senden warten (`MAX_PARALLEL`);
+die Wartezeiten der Stufen werden auf die verbleibende Frist gekürzt. Innerhalb der Frist werden die
 leisen Stufen (1 und 2) wiederholt, gleichmässig über die Frist verteilt (`retry_interval`), nie die Push-Aktion. Meldet sich das Gerät bis zum Ende der Frist nicht, gilt es als
 ausgefallen: ein Befund des Selbsttests (`selftest.check_delivery`), mit Meldung an die Wartung und Fehler an die HealthCheck-Dienste wie bei jedem Befund.
 
@@ -24,6 +25,7 @@ import hashlib
 import logging
 import secrets
 import time
+from collections.abc import Callable
 from pathlib import Path
 from datetime import timedelta
 from typing import Any
@@ -365,15 +367,23 @@ class DeliveryCheck:
             return None
         return base.rstrip("/") + PROBE_URL.format(token=token)
 
-    async def _notify(self, member: str, payload: dict[str, Any]) -> bool:
+    async def _notify(self, member: str, payload: dict[str, Any], sending: Callable[[float], None] | None = None) -> bool:
+        """
+        Eine Meldung senden, höchstens MAX_PARALLEL zugleich. `sending` erfährt, wann die Meldung wirklich hinausgeht (der Platz ist da, der Aufruf
+        beginnt) und wie lange sie anstand: bei vielen Handys und einem hängenden Dienst kann das Warten auf einen Platz dauern (jeder Platz bis
+        SEND_TIMEOUT belegt), und diese Zeit darf nie gegen das Gerät zählen. Ohne Dienst geht nichts hinaus und `sending` hört nichts.
+        """
         domain, _, name = member.partition(".")
         if not self.hass.services.has_service(domain, name):
             return False
         if self._send_slots is None:
             self._send_slots = asyncio.Semaphore(MAX_PARALLEL)
+        loop = asyncio.get_running_loop()
+        queued = loop.time()
         try:
-            # Das Warten auf einen freien Platz ist kurz: jede Sendung endet nach höchstens SEND_TIMEOUT
             async with self._send_slots:
+                if sending is not None:
+                    sending(loop.time() - queued)
                 await asyncio.wait_for(self.hass.services.async_call(domain, name, payload, blocking=True), SEND_TIMEOUT)
             return True
         except asyncio.CancelledError:
@@ -391,7 +401,8 @@ class DeliveryCheck:
             group["members"][member] = {"state": "na", "since": dt_util.utcnow().isoformat()}
             self.log.record(service, member, "na", 0, by, now)
             return
-        deadline = started + fail_after_seconds(cfg)
+        fail_after = fail_after_seconds(cfg)
+        queued = 0.0  # so lange standen die Meldungen dieses Geräts bisher an, bevor ein Platz zum Senden frei war (`_notify`)
         stages = cfg["stages"]
         confirmed = asyncio.Event()
         how: dict[str, Any] = {"stage": None, "at": None}
@@ -435,10 +446,28 @@ class DeliveryCheck:
             if stage not in tried:
                 tried.append(stage)
 
+        def left() -> float:
+            """
+            Restzeit bis zur Frist. Sie zählt ab Prüfbeginn, die Zeit in der Schlange vor dem Senden zählt nicht (1.141.1, Code-Review): bis dahin
+            frass sie die Frist, und bei vielen Handys und einem hängenden Dienst galt ein Gerät als ausgefallen, das nach seiner Meldung geantwortet
+            hätte. Frist und Runden verschieben sich um diese Zeit, die eingestellten Wartezeiten bleiben ganz.
+            """
+            return started + queued + fail_after - loop.time()
+
+        def sending(stage: int) -> Callable[[float], None]:
+            def at(waited: float) -> None:
+                nonlocal queued
+                queued += waited
+                # Erst jetzt gilt die Stufe als gesendet: eine Änderung des Standorts oder ein Bild davor ist keine Antwort, und die Antwortzeit
+                # zählt ab dem Senden (vorher ab dem Anstehen)
+                sent[stage] = loop.time()
+
+            return at
+
         async def wait(seconds: float) -> bool:
             if confirmed.is_set():
                 return True
-            seconds = max(0.0, min(seconds, deadline - loop.time()))
+            seconds = max(0.0, min(seconds, left()))
             try:
                 await asyncio.wait_for(confirmed.wait(), seconds)
             except TimeoutError:
@@ -451,8 +480,7 @@ class DeliveryCheck:
             if not entities:
                 return  # ohne Standort-Entität lässt sich die Antwort nicht erkennen: diese Stufe entfällt
             mark(1)
-            sent[1] = loop.time()
-            await self._notify(member, {"message": "request_location_update"})
+            await self._notify(member, {"message": "request_location_update"}, sending(1))
             await wait(waits[0])
 
         async def stage_two() -> None:
@@ -460,45 +488,44 @@ class DeliveryCheck:
             if url is None:
                 return  # keine von aussen erreichbare Adresse: diese Stufe entfällt
             mark(2)
-            sent[2] = loop.time()
             payload = {
                 "title": _text(self.hass, "delivery_probe_title"),
                 "message": _text(self.hass, "delivery_probe_body"),
                 "data": {"image": url, "tag": tag + "-image", "subtitle": SUBTITLE, "icon_url": ICON_URL_PATH, "push": {"interruption-level": "passive"}},
             }
-            await self._notify(member, payload)
+            await self._notify(member, payload, sending(2))
             await wait(waits[1])
 
         async def stage_three() -> None:
             mark(3)
-            sent[3] = loop.time()
             payload = {
                 "title": _text(self.hass, "delivery_action_title"),
                 "message": _text(self.hass, "delivery_action_body"),
                 "data": {"tag": tag + "-action", "subtitle": SUBTITLE, "icon_url": ICON_URL_PATH, "actions": [{"action": action, "title": _text(self.hass, "delivery_action_button")}]},
             }
-            await self._notify(member, payload)
+            await self._notify(member, payload, sending(3))
             await wait(waits[2])
 
         runners = {1: stage_one, 2: stage_two, 3: stage_three}
         try:
             for stage in stages:
-                if confirmed.is_set() or deadline - loop.time() <= 0:
+                if confirmed.is_set() or left() <= 0:
                     break
                 await runners[stage]()
             quiet = [s for s in stages if s < 3]
             interval = retry_interval(cfg)  # None: keine Wiederholung (Schalter aus), nur die Frist läuft ab
             repeats, done = repeat_count(cfg), 0
-            while not confirmed.is_set() and deadline - loop.time() > 0:
+            while not confirmed.is_set() and left() > 0:
                 # Die Wiederholungen verteilen sich gleichmässig über die Frist: Runde k beginnt nach k Abständen (nie nach dem Ende der vorigen Runde, sonst verschöbe sich
                 # alles um die Wartezeiten). Die leisen Stufen werden wiederholt (nie die Push-Aktion mit Ton), höchstens `repeats` Mal; danach läuft nur noch die Frist ab.
+                # Die Zeit in der Schlange vor dem Senden verschiebt die Runden wie die Frist (`left`).
                 if interval is None or not quiet or done >= repeats:
-                    await wait(deadline - loop.time())
+                    await wait(left())
                     break
-                if await wait(max(0.0, started + interval * (done + 1) - loop.time())) or deadline - loop.time() <= 0:
+                if await wait(max(0.0, started + queued + interval * (done + 1) - loop.time())) or left() <= 0:
                     break
                 for stage in quiet:
-                    if confirmed.is_set() or deadline - loop.time() <= 0:
+                    if confirmed.is_set() or left() <= 0:
                         break
                     await runners[stage]()
                 done += 1

@@ -435,10 +435,16 @@ def _rows(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
     ]
 
 
-async def _write_index(hass: HomeAssistant, rows: list[dict[str, Any]]) -> None:
-    """Zusatz: ein Fehler lässt das Verzeichnis veraltet, die Liste liest dann die ganze Ablage (die Signatur passt nicht mehr)."""
+async def _write_index(hass: HomeAssistant, rows: list[dict[str, Any]], read_at: list[int] | None = None) -> None:
+    """
+    Zusatz: ein Fehler lässt das Verzeichnis veraltet, die Liste liest dann die ganze Ablage (die Signatur passt nicht mehr).
+
+    `read_at`: die Signatur der Ablage, bevor `rows` gelesen wurden. Ohne Sperre gelesen (die Liste) kann die Ablage sich inzwischen geändert haben
+    (1.141.1, Code-Review: ein automatisches Backup beim Start, während das Panel die Liste holt); dann passen die Zeilen nicht zur Signatur von jetzt
+    und das Verzeichnis bleibt, wie es ist: nie die neue Signatur mit Zeilen von vorher, sonst fehlte das neue Backup, bis sich die Ablage wieder änderte.
+    """
     try:
-        if (signature := await _signature(hass)) is not None:
+        if (signature := await _signature(hass)) is not None and (read_at is None or signature == read_at):
             await _index_store(hass).async_save({"signature": signature, "backups": rows})
     except Exception:  # noqa: BLE001 - das Verzeichnis ist Zusatz
         _LOGGER.warning("The index of the backups could not be written")
@@ -503,7 +509,7 @@ async def async_list_backups(hass: HomeAssistant) -> list[dict[str, Any]]:
             return index["backups"]
     rows = _rows(await _load(hass))
     if signature is not None:
-        await _write_index(hass, rows)  # Ablage einer früheren Version oder nach einem Absturz: einmal nachführen
+        await _write_index(hass, rows, signature)  # Ablage einer früheren Version oder nach einem Absturz: einmal nachführen
     return rows
 
 

@@ -2,7 +2,21 @@
 // "Manuell"; "Links" und "Rechts" gibt es nicht mehr. "Manuell" beginnt dort, wo der Name stand (kein Sprung), die Form leuchtet auf, der Name
 // lässt sich ziehen wie ein Sensor und mit dem Steuerkreuz bewegen; jede Geste ist ein Rückgängig-Schritt, gespeichert wird mit "Speichern".
 // Ein alter Plan mit "left" steht nach der Umrechnung des Servers (plans._legacy_label) als "Manuell" an derselben Stelle.
+// 1.141.1 (Code-Review): ein Planbild mit anderem Seitenverhältnis rechnet den manuellen Punkt mit um wie Sensoren und Formen (auch den gemerkten
+// eines ausgeschalteten Namens); vorher stand der Name neben seiner Form, und bei einem kürzeren Bild lehnte der Server das Speichern ab.
+import zlib from "node:zlib";
 import { check, done, launch, open } from "../lib.mjs";
+
+// Ein gültiges PNG ohne Bibliothek (wie in plan-e2e.mjs), damit der Test ein echtes Bild mit anderem Seitenverhältnis hochladen kann
+const CRC = Array.from({ length: 256 }, (_x, n) => { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; return c >>> 0; });
+const crc32 = (buf) => { let c = 0xffffffff; for (const b of buf) c = CRC[(c ^ b) & 255] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };
+const chunk = (type, data) => { const body = Buffer.concat([Buffer.from(type), data]); const len = Buffer.alloc(4); len.writeUInt32BE(data.length); const crc = Buffer.alloc(4); crc.writeUInt32BE(crc32(body)); return Buffer.concat([len, body, crc]); };
+function png(w, h) {
+  const head = Buffer.alloc(13); head.writeUInt32BE(w, 0); head.writeUInt32BE(h, 4); head[8] = 8; head[9] = 2;
+  const rows = Buffer.alloc((w * 3 + 1) * h);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const o = y * (w * 3 + 1) + 1 + x * 3; rows[o] = rows[o + 1] = rows[o + 2] = x % 50 < 2 || y % 50 < 2 ? 150 : 246; }
+  return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk("IHDR", head), chunk("IDAT", zlib.deflateSync(rows)), chunk("IEND", Buffer.alloc(0))]);
+}
 
 const browser = await launch();
 const KUECHE = "rm_aaaaaaaa0022";
@@ -181,6 +195,47 @@ for (const mobile of [false, true]) {
     await s.tap(`${SIDE} [data-pe="rm-label-pos"][data-v="top"]`);
     room = await draftRoom(KUECHE);
     check(`${tag}: "Oben": der Punkt fällt weg`, room.label === "top" && !("lx" in room), JSON.stringify(room));
+
+    // ----- Planbild mit anderem Seitenverhältnis (1.141.1): der manuelle Punkt geht mit, Speichern klappt -----
+    // "Bad" mit manuellem Namen weit unten (y 620 von 688), "Flur" mit manuellem Namen, der ausgeschaltet ist (der Punkt ist nur gemerkt).
+    // Ein Bild 400 x 200 macht das Erdgeschoss 500 hoch: ohne Umrechnung läge der Name des Bades ausserhalb des Plans.
+    const BAD = "rm_aaaaaaaa0024";
+    await s.ev(`const e=r.host.planEdit; const f=e.floor(); e._edit(()=>{ Object.assign(f.rooms.find((q)=>q.id===${JSON.stringify(BAD)}), {label:'manual',lx:170,ly:620}); Object.assign(f.rooms.find((q)=>q.id===${JSON.stringify(FLUR)}), {label:'manual',lx:170,ly:340}); }); e.sel={kind:'room',id:${JSON.stringify(FLUR)},corner:null}; e.render(); return 1`);
+    await must(`return !!r.querySelector(${JSON.stringify(SIDE)} + ' [data-pe="rm-label-toggle"]')`, "Seitenleiste des Flurs");
+    await s.tap(`${SIDE} [data-pe="rm-label-toggle"]`);
+    check(`${tag}: Flur: Name aus, der Punkt ist nur gemerkt`, (await draftRoom(FLUR)).label === "off", JSON.stringify(await draftRoom(FLUR)));
+    const oldH = await s.ev("return r.host.planEdit.floor().h");
+    const bad0 = await draftRoom(BAD);
+    await s.ev("r.querySelector('#ag-planedit [data-pe=\"floors\"]').click(); return 1");
+    await must("return !!r.getElementById('ag-plfloors')?.open", "Stockwerke offen");
+    await s.ev("r.querySelector('#ag-plfloors [data-pe=\"floor-edit\"][data-id=\"fl_aaaaaaaa0002\"]').click(); return 1");
+    await must("return !!r.getElementById('ag-plfloor')?.open", "Formular des Stockwerks offen");
+    await (await s.el("#ag-plfloor [data-pe=fl-file]")).setInputFiles({ name: "eg.png", mimeType: "image/png", buffer: png(400, 200) });
+    // Das Stockwerk hat schon ein Bild: warten, bis das neue hochgeladen und im Formular ist (nicht nur die Vorschau des alten)
+    await must("const f=r.host.planEdit.form; return !!f && !f.busy && !!f.image && f.image !== 'plan_aaaaaaaa0001' && !r.querySelector('#ag-plfloor [data-pe=\"floor-ok\"]').disabled", "Bild hochgeladen", 8000);
+    await s.ev("r.querySelector('#ag-plfloor [data-pe=\"floor-ok\"]').click(); return 1");
+    await must("return !r.getElementById('ag-plfloor')?.open", "Formular des Stockwerks zu");
+    await s.ev("r.querySelector('#ag-plfloors [data-pe=\"floors-close\"]')?.click(); return 1");
+    const newH = await s.ev("return r.host.planEdit.floor().h");
+    const bad1 = await draftRoom(BAD);
+    const k = newH / oldH;
+    check(`${tag}: anderes Seitenverhältnis: das Stockwerk ist 500 hoch, die Form des Bades im Verhältnis umgerechnet`, newH === 500 && bad1.pts[2][1] === Math.round(bad0.pts[2][1] * k), JSON.stringify({ oldH, newH, bad0, bad1 }));
+    check(`${tag}: der manuelle Punkt des Namens geht mit (y im Verhältnis, x bleibt) und liegt auf dem Plan`,
+      bad1.label === "manual" && bad1.lx === 170 && bad1.ly === Math.round(620 * k) && bad1.ly <= newH, JSON.stringify(bad1));
+    const box = (pts) => ({ top: Math.min(...pts.map((p) => p[1])), bottom: Math.max(...pts.map((p) => p[1])) });
+    check(`${tag}: der Name steht weiter in seiner Form`, bad1.ly >= box(bad1.pts).top && bad1.ly <= box(bad1.pts).bottom, JSON.stringify(bad1));
+    await s.ev(`const e=r.host.planEdit; e.sel={kind:'room',id:${JSON.stringify(FLUR)},corner:null}; e.render(); return 1`);
+    await must(`return !!r.querySelector(${JSON.stringify(SIDE)} + ' [data-pe="rm-label-toggle"]')`, "Seitenleiste des Flurs (wieder)");
+    await s.tap(`${SIDE} [data-pe="rm-label-toggle"]`);
+    const flur = await draftRoom(FLUR);
+    check(`${tag}: ein ausgeschalteter manueller Name kommt nach dem Bildwechsel an der umgerechneten Stelle zurück`,
+      flur.label === "manual" && flur.lx === 170 && flur.ly === Math.round(340 * k) && flur.ly >= box(flur.pts).top && flur.ly <= box(flur.pts).bottom, JSON.stringify(flur));
+    await s.tap('#ag-planedit [data-pe="save"]');
+    const closed = await s.waitFor("return !r.getElementById('ag-planedit').open", 8000);
+    const err = closed ? "" : await s.ev("return r.querySelector('#ag-planedit [data-pe-part=foot]')?.textContent.trim() || ''");
+    check(`${tag}: Speichern nach dem Bildwechsel klappt (der Server lehnt nichts ab)`, closed, err);
+    const kept = await s.sim(`for (const f of window.__planGet().floors) { const x=f.rooms.find((q)=>q.id===${JSON.stringify(BAD)}); if (x) return { ly: x.ly, h: f.h }; } return null`);
+    check(`${tag}: gespeichert ist der umgerechnete Punkt`, kept?.h === 500 && kept.ly === bad1.ly, JSON.stringify(kept));
     check(`${tag}: keine Fehler auf der Seite`, s.errors.length === 0, s.errors.join(" | "));
     await s.ctx.close();
   }

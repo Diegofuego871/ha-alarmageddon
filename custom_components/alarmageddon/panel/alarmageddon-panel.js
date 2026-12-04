@@ -342,14 +342,15 @@ class AlarmageddonPanel extends HTMLElement {
     }
   }
 
-  async _fetch() {
+  // `full` (1.141.1): ohne die Revisionen der Pläne fragen, der Server schickt alle Stockwerke (die Wiederholung, wenn das Zusammensetzen scheiterte)
+  async _fetch(full = false) {
     if (!this._hass) return;
     const seq = ++this._fetchSeq;
     let timer = 0;
     try {
       // Pläne, die das Panel schon hat (1.141.0): der Server schickt die Stockwerke einer Anlage nur, wenn sich ihre Revision geändert hat. Gemerkt
       // wird der Stand, mit dem gefragt wurde: nur er passt zu den Revisionen der Frage, auch wenn sich _data inzwischen ändert (Speichern des Plans)
-      const known = this._data?.plans?.tag ? this._data.plans : null;
+      const known = !full && this._data?.plans?.tag ? this._data.plans : null;
       const planRevs = known ? Object.fromEntries(Object.entries(known.systems || {}).filter(([, p]) => Array.isArray(p?.floors)).map(([id, p]) => [id, p.rev])) : null;
       // Eine Abfrage kann auch nie antworten (LEARNINGS): nach WS_TIMEOUT_MS gilt sie als Verbindungsfehler
       const data = await Promise.race([
@@ -361,8 +362,11 @@ class AlarmageddonPanel extends HTMLElement {
       if (seq !== this._fetchSeq) return;
       // Fehlende Stockwerke aus dem gemerkten Stand derselben Revision; passt etwas nicht (kommt nur bei einem Fehler vor), gleich alles neu holen
       if (!mergePlans(known, data.plans)) {
-        if (this._data?.plans === known) this._data.plans = { ...known, tag: null };
-        this._fetch();
+        if (known && this._data?.plans === known) this._data.plans = { ...known, tag: null };
+        // Die Wiederholung abwarten (1.141.1, Code-Review): wer _fetch abwartet (planEdit.reload, Speichern), rechnet danach mit den neuen Daten; bis
+        // dahin kehrte _fetch sofort zurück und der Editor nahm den alten Plan als Grundlage (das nächste Speichern scheiterte wieder am Konflikt).
+        // Nur einmal und ohne Revisionen: passt auch die ganze Antwort nicht, bleiben die bisherigen Daten (der Takt fragt wieder), nie eine Schleife
+        if (!full) return this._fetch(true);
         return;
       }
       // Ein Abruf, der vor dem Speichern des Plans losging, kommt danach an: die Prüfung der Reihenfolge oben kennt das Speichern nicht. Ein Plan mit
