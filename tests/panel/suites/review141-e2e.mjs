@@ -50,6 +50,28 @@ for (const lang of ["de", "en"]) {
     check(`${tag}: eine Änderung des Plans kommt an`, (await p.ev("return [r.host._data.plans.systems.e_haus.rev, r.host.plan.floors.length].join()")) === "4,2");
     check(`${tag}: keine Fehler der Seite (Plan)`, p.errors.length === 0, p.errors.join(" | "));
 
+    // ----- Passt eine Antwort nicht zum gemerkten Stand, wartet _fetch die Wiederholung ab (1.141.1) -----
+    // Der Nachbau nennt einmal eine Revision ohne Stockwerke, die das Panel nicht hat (kommt nur bei einem Fehler vor). Wer _fetch abwartet
+    // (planEdit.reload, Speichern), muss danach den ganzen Plan haben, nie den Platzhalter ohne Kennung.
+    // Mit 'all' bricht der Nachbau jede Antwort, aber höchstens 50-mal: eine Schleife im Panel (sie dreht ohne Zeitgeber und hielte die Seite an)
+    // endet so und scheitert an der Prüfung unten, statt die Suite hängen zu lassen
+    await p.sim("const real = window.__planPayload; window.__realPlanPayload = real; window.__brokenPlans = 'once'; window.__brokenCount = 0; window.__planPayload = (known, t) => { const x = real(known, t); if ((window.__brokenPlans === 'all' && ++window.__brokenCount <= 50) || (known && window.__brokenPlans === 'once')) { x.systems.e_haus = { rev: 999 }; if (window.__brokenPlans === 'once') window.__brokenPlans = ''; } return x; }; window.__calls.length = 0; return 1");
+    const waited = await p.ev("return r.host._fetch().then(() => { const x = r.host._data.plans; return { tag: x.tag, rev: x.systems.e_haus?.rev, n: x.systems.e_haus?.floors?.length }; })");
+    const asked = await p.sim("return window.__calls.filter((c) => c.type === 'alarmageddon/data').slice(0, 2).map((c) => !!c.plan_revs)");
+    check(`${tag}: scheitert das Zusammensetzen, wartet _fetch die Wiederholung ab (danach der ganze Plan mit Kennung)`,
+      !!waited.tag && waited.rev === 4 && waited.n === 2 && J(asked) === "[true,false]", J({ waited, asked }));
+    // Passt auch die ganze Antwort nicht: nur eine Wiederholung, die bisherigen Daten bleiben, nie eine Schleife
+    await p.sim("window.__brokenPlans = 'all'; window.__calls.length = 0; return 1");
+    await p.ev("return r.host._fetch().then(() => 1)");
+    const tries = await p.sim("return window.__calls.filter((c) => c.type === 'alarmageddon/data').length");
+    await p.page.waitForTimeout(600);
+    // Später höchstens ein Abruf des Takts dazu (mit seiner Wiederholung); eine Schleife fragte in dieser Zeit dutzendfach
+    const later = await p.sim("return window.__calls.filter((c) => c.type === 'alarmageddon/data').length");
+    check(`${tag}: passt auch die ganze Antwort nicht: genau eine Wiederholung, keine Schleife, der Plan bleibt`,
+      tries === 2 && later <= 4 && (await p.ev("return r.host._data.plans.systems.e_haus?.floors?.length")) === 2, J({ tries, later }));
+    await p.sim("window.__planPayload = window.__realPlanPayload; return 1");
+    check(`${tag}: keine Fehler der Seite (Wiederholung)`, p.errors.length === 0, p.errors.join(" | "));
+
     // ----- Felder fremder Dienste -----
     const html = (fd) => p.ev("const t = document.createElement('template'); t.innerHTML = r.host.actions._dataField('wert', arg, { domain: 'x', service: 'y', data: {}, extra: {} }); const i = t.content.querySelector('input'); return i ? { attrs: i.getAttributeNames().sort(), min: i.getAttribute('min'), max: i.getAttribute('max'), step: i.getAttribute('step'), type: i.dataset.type, range: i.type } : null", fd);
     const evil = '1" onmouseover="alert(1)';

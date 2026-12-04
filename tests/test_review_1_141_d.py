@@ -270,6 +270,30 @@ async def test_without_a_file_the_list_reads_the_store(hass: HomeAssistant, hass
     assert [b["name"] for b in await backup.async_list_backups(hass)] == ["eins"]
 
 
+async def test_a_backup_created_while_the_list_is_read_is_never_missing_afterwards(hass: HomeAssistant, hass_storage, disk, monkeypatch) -> None:
+    """
+    1.141.1 (Code-Review): die Liste liest die Ablage ohne Sperre. Entsteht dabei ein Backup (automatisches Backup beim Start), schrieb sie danach das
+    Verzeichnis mit der neuen Signatur und den Zeilen von vorher: das neue Backup fehlte in der Liste, bis sich die Ablage wieder änderte.
+    """
+    await setup_alarm(hass)
+    await backup.async_create_backup(hass, None, "eins")
+    hass_storage.pop(f"{BACKUPS_STORE_KEY}_index")  # Ablage einer früheren Version: die Liste liest die ganze Ablage und baut das Verzeichnis
+    real = backup._load_store
+    created: list[str] = []
+
+    async def load_then_create(h):
+        result = await real(h)
+        if not created:
+            created.append("zwei")
+            await backup.async_create_backup(hass, None, "zwei")  # zwischen dem Lesen der Liste und dem Schreiben ihres Verzeichnisses
+        return result
+
+    monkeypatch.setattr(backup, "_load_store", load_then_create)
+    assert [b["name"] for b in await backup.async_list_backups(hass)] == ["eins"]  # gelesen, bevor es das zweite gab
+    monkeypatch.setattr(backup, "_load_store", real)
+    assert [b["name"] for b in await backup.async_list_backups(hass)] == ["zwei", "eins"]
+
+
 async def test_hashing_and_copying_a_backup_run_in_the_executor(hass: HomeAssistant, monkeypatch) -> None:
     await setup_alarm(hass)
     loop_thread = threading.get_ident()

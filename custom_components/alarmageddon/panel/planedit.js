@@ -1403,8 +1403,17 @@ export class PlanEditUi {
       // Anderes Seitenverhältnis: Sensoren und Räume bleiben im Verhältnis zum Bild an ihrem Platz
       if (fl.h !== oldH && oldH > 0) {
         const k = fl.h / oldH;
-        for (const m of fl.marks) m.y = clamp(Math.round(m.y * k), 0, fl.h);
-        for (const room of fl.rooms) room.pts = room.pts.map(([x, y]) => [x, clamp(Math.round(y * k), 0, fl.h)]);
+        const scaleY = (y) => clamp(Math.round(y * k), 0, fl.h);
+        for (const m of fl.marks) m.y = scaleY(m.y);
+        for (const room of fl.rooms) {
+          room.pts = room.pts.map(([x, y]) => [x, scaleY(y)]);
+          // Der manuelle Punkt des Namens (seit 1.141.0) gehört zur Form und geht mit (1.141.1, Code-Review): sonst stand der Name neben ihr, und
+          // bei einem kürzeren Bild lag er ausserhalb des Plans, der Server lehnte das Speichern ab, ohne dass man sah warum. Ebenso der gemerkte
+          // Punkt eines ausgeschalteten Namens (er kommt beim Einschalten zurück); er steht nicht im Entwurf, darum hier und nicht im Rückgängig
+          if (room.label === "manual" && Number.isFinite(room.ly)) room.ly = scaleY(room.ly);
+          const last = this._lastPos.get(room.id);
+          if (last?.at) last.at = [last.at[0], scaleY(last.at[1])];
+        }
       }
     });
     this.floorId = createdId;
@@ -2277,7 +2286,8 @@ export class PlanEditUi {
               const last = this._lastPos.get(room.id) || { label: "center" };
               if (last.label === "center") delete room.label;
               else room.label = last.label;
-              if (last.label === "manual") [room.lx, room.ly] = last.at;
+              // Immer auf dem Plan (1.141.1): der gemerkte Punkt steht nicht im Rückgängig, ein zurückgenommener Bildwechsel liesse ihn sonst ausserhalb
+              if (last.label === "manual") [room.lx, room.ly] = [clamp(last.at[0], 0, W), clamp(last.at[1], 0, this.floor()?.h ?? DEFAULT_H)];
             } else {
               // Ein manueller Name merkt seinen Punkt: wieder eingeschaltet steht er, wo er stand
               this._lastPos.set(room.id, { label: room.label || "center", at: room.label === "manual" ? [room.lx, room.ly] : null });

@@ -143,24 +143,38 @@ class RecipientGroups:
         return out
 
     @callback
-    def _is_ours(self, gid: str, service: str) -> bool:
+    def _owner(self, gid: str, service: str) -> str:
         """
-        Steht hinter `notify.<service>` noch die eigene Funktion? Eine andere Integration kann den Dienst inzwischen überschrieben haben; dann gehört er
-        ihr, nie abmelden. Gelesen über `Service.job.target` von Home Assistant (nicht zugesichert): mit `try`, im Zweifel "nicht der eigene".
+        Wem gehört `notify.<service>`? "ours": noch die eigene Funktion; "foreign": eine andere Integration hat den Dienst inzwischen überschrieben (er gehört
+        ihr, nie abmelden); "missing": es gibt ihn nicht mehr; "unknown": nicht lesbar. Gelesen über `Service.job.target` von Home Assistant (nicht
+        zugesichert): mit `try`, im Zweifel nie "ours". Die Fälle getrennt, weil nur der zweite eine andere Integration betrifft (1.141.1: bis dahin
+        nannte das Log auch einen fehlenden oder unlesbaren Dienst "gehört einer anderen Integration" und schickte die Fehlersuche in die falsche Richtung).
         """
         try:
             registered = self.hass.services.async_services_for_domain(NOTIFY).get(service)
-            return registered is not None and registered.job.target is self._handlers.get(gid)
+            if registered is None:
+                return "missing"
+            return "ours" if registered.job.target is self._handlers.get(gid) else "foreign"
         except Exception:  # noqa: BLE001 - im Zweifel nie einen fremden Dienst abmelden
-            return False
+            return "unknown"
+
+    @callback
+    def _is_ours(self, gid: str, service: str) -> bool:
+        """Steht hinter `notify.<service>` noch die eigene Funktion?"""
+        return self._owner(gid, service) == "ours"
 
     @callback
     def _remove(self, gid: str, service: str) -> None:
         """Den Dienst einer Gruppe abmelden, nur wenn er noch der eigene ist (sonst bliebe die fremde Integration ohne ihren Dienst)."""
-        if self._is_ours(gid, service):
+        owner = self._owner(gid, service)
+        if owner == "ours":
             self.hass.services.async_remove(NOTIFY, service)
-        else:
+        elif owner == "foreign":
             _LOGGER.warning("Recipient group %s: notify.%s now belongs to another integration and is left as it is", gid, service)
+        elif owner == "missing":
+            _LOGGER.debug("Recipient group %s: notify.%s is already gone, nothing to remove", gid, service)
+        else:
+            _LOGGER.warning("Recipient group %s: notify.%s could not be read and is left as it is", gid, service)
         self._registered.pop(gid, None)
         self._handlers.pop(gid, None)
 

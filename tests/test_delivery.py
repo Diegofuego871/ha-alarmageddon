@@ -289,10 +289,10 @@ async def test_the_rounds_start_at_fixed_distances_and_never_drift_by_the_waits(
     times: list[float] = []
     original = check._notify
 
-    async def spy(member: str, payload: dict[str, Any]) -> bool:
+    async def spy(member: str, payload: dict[str, Any], *rest: Any) -> bool:
         if payload.get("message") == "request_location_update":
             times.append(loop.time())
-        return await original(member, payload)
+        return await original(member, payload, *rest)
 
     monkeypatch.setattr(check, "_notify", spy)
     check.async_run(GROUP)
