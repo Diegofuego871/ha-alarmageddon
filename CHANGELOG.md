@@ -17,6 +17,7 @@ Fixes from a code review of 1.141.0, and waiting until a device is switched back
 
 ### Changed
 
+- "Switch device" with "Undo after a time": instead of the switch "Wait until the action has finished", a tab bar chooses what the flow waits for (Alongside, Until switched on, Until switched off), and the pill on the card says exactly what it waits for; in an action group, every action that runs alongside for longer than the shortest round carries an orange note on what will happen, with the button "Wait for the end".
 - In an action group with a number of rounds, every step runs exactly as often as set: a round waits for the copy of a step running alongside from the round before (a sound "until disarmed" still plays once).
 
 ### Fixed

@@ -17,6 +17,7 @@ Korrekturen aus einer Code-Review von 1.141.0, und Warten, bis ein Gerät zurüc
 
 ### Geändert
 
+- "Gerät schalten" mit "Nach einer Zeit rückgängig machen": statt des Schalters "Warten, bis die Aktion beendet ist" wählt eine Reiterleiste, worauf der Ablauf wartet (Nebenher, Bis eingeschaltet, Bis ausgeschaltet), und die Pille auf der Karte nennt genau, worauf gewartet wird; in einer Aktions-Gruppe trägt jede Aktion, die nebenher länger läuft als die kürzeste Runde, einen orangen Hinweis, was passieren wird, mit dem Knopf "Auf das Ende warten".
 - In einer Aktions-Gruppe mit Anzahl läuft jeder Schritt genau so oft wie eingestellt: eine Runde wartet auf die Kopie eines nebenher laufenden Schritts aus der vorigen Runde (ein Ton "bis zum Deaktivieren" spielt weiterhin einmal).
 
 ### Behoben
