@@ -171,6 +171,13 @@ class AlarmController:
         self.state_since: datetime | None = None
         self.armed_by: str | None = None
         self._restoring = False
+        # Diese Instanz ist entladen (1.141.0, Code-Review H1): die Anlage lädt neu, eine neue Instanz übernimmt Zustand und gemeinsame Ablage
+        # (state_store). Ein Befehl, der noch auf die Code-Prüfung wartete, darf hier nichts mehr ändern und nichts schreiben: er überschriebe
+        # sonst den Stand der neuen Instanz, und nach dem nächsten Neustart gälte der alte.
+        self._stopped = False
+        # Zeitgeber, den das Wiederherstellen vormerkt (1.141.0, Code-Review H2): erst async_finish_restore stellt ihn, wenn Protokoll,
+        # Aufzeichnung, Meldungen und Aktionen zuhören (Frist, Ziel)
+        self._resume_timer: tuple[datetime, Callable[[Any], None]] | None = None
         # Welche Abläufe der Alarmaktionen der laufende Alarm startet (siehe _flows_for und alarm_plan): der Modus, "always"
         # ("Immer aktiv") oder beide. Leer ohne Alarm.
         self.alarm_flows: list[str] = []
@@ -193,8 +200,6 @@ class AlarmController:
         # und beim sauberen Beenden; nach einem Absturz oder Stromausfall käme sonst ein bis zu 15 Minuten alter Zustand zurück.
         # Eine Ablage je Anlage über das Neuladen hinweg (state_store)
         self._state_store: Store[dict[str, Any]] = state_store(hass, entry.entry_id)
-        # Die Eingangsverzögerung ist während des Neustarts abgelaufen: der Alarm beginnt, sobald alle Teile zuhören (async_finish_restore)
-        self._alarm_after_restore = False
         # Sensoren mit "braucht Bestätigung", die angesprochen haben, und wann (Zwei-Sensor-Bestätigung)
         self._unconfirmed: dict[str, datetime] = {}
         # Wann ein Sensor mit "Stiller Alarm" zuletzt gemeldet hat (höchstens eine Meldung pro Minute)
@@ -210,6 +215,9 @@ class AlarmController:
         # Sensoren der Zone, die während der Ausgangsverzögerung ausfielen (1.89.0, Entscheid des Nutzers 2026-11-25): sie zählen, als wäre die
         # Anlage schon scharf gewesen, und werden gemeldet, sobald sie scharf ist (_offline_after_arming)
         self._arming_gone: set[str] = set()
+        # Der laufende Alarm begann in der Ausgangsverzögerung (1.141.0, Code-Review N2): endet er (Quittieren, Ende der Alarmzeit), wird die
+        # Anlage zum ersten Mal scharf; was die Ausgangsverzögerung hinterliess (ausgefallen, offen), wird dann gemeldet wie am Ende der Verzögerung
+        self._alarm_in_arming = False
         # Weiterer Sensor im Zustand "Alarm" (1.87.0, Code-Review H2): wann je Sensor zuletzt gemeldet
         self._last_again: dict[str, datetime] = {}
         # Sperren nach falschen Codes seit dem letzten richtigen (1.87.0, Code-Review M2): bestimmt die Dauer der nächsten Sperre
@@ -412,7 +420,13 @@ class AlarmController:
         return True if own is None else own
 
     def always_ignored(self, entity_id: str) -> bool:
-        """"Immer aktiv" gilt für diesen Sensor gerade nicht: die Anlage ist in einem Modus scharf, der ihn enthält, und nur der Modus zählt."""
+        """
+        "Immer aktiv" gilt für diesen Sensor gerade nicht: die Anlage ist in einem Modus scharf, der ihn enthält, und nur der Modus zählt.
+        Nie in der Ausgangsverzögerung (1.141.0, Code-Review H3): dort ist `mode` schon gesetzt, die Zone aber noch nicht überwacht. Bis 1.140.x
+        löste ein Rauchmelder mit "Immer aktiv" in der Zone während der Ausgangsverzögerung darum gar nicht aus.
+        """
+        if self.state == AlarmControlPanelState.ARMING:
+            return False
         return self.only_mode(entity_id, self.mode)
 
     def _flows_for(self, entity_id: str | None, by_always: bool) -> list[str]:
@@ -425,6 +439,10 @@ class AlarmController:
         """
         mode = self.mode
         if mode is None:
+            return [WORKFLOW_ALWAYS]
+        # Ausgangsverzögerung (1.141.0, Entscheid des Nutzers): die Anlage ist noch nicht scharf, es laufen wie bei deaktivierter Anlage nur die
+        # Aktionen von "Immer aktiv", nie die des kommenden Modus
+        if by_always and self.state == AlarmControlPanelState.ARMING:
             return [WORKFLOW_ALWAYS]
         if not by_always:
             return [mode]
@@ -553,6 +571,8 @@ class AlarmController:
 
     @callback
     def async_stop(self) -> None:
+        self._stopped = True
+        self._resume_timer = None
         if self._unsub_sensors:
             self._unsub_sensors()
             self._unsub_sensors = None
@@ -595,8 +615,8 @@ class AlarmController:
         von Entitäten nur alle 15 Minuten und beim sauberen Beenden: nach einem Absturz oder Stromausfall wäre eine eben scharf geschaltete
         Anlage sonst deaktiviert und ein laufender Alarm vergessen. Zusatz wie jedes Mitschreiben: ein Fehler hier hält nichts auf.
         """
-        if self._restoring:
-            return
+        if self._restoring or self._stopped:
+            return  # entladen (H1): die Ablage gehört jetzt der neuen Instanz
         try:
             self._state_store.async_delay_save(self._state_for_save, 0)
         except Exception:  # noqa: BLE001 - Sicherheitsregel: das Mitschreiben hält den Zustandswechsel nie auf
@@ -637,6 +657,8 @@ class AlarmController:
 
     @callback
     def _cancel_timer(self) -> None:
+        # Ein vorgemerkter Zeitgeber des Wiederherstellens (H2) gilt wie ein laufender: Deaktivieren und jeder neue Zeitgeber heben ihn auf
+        self._resume_timer = None
         if self._unsub_timer:
             self._unsub_timer()
             self._unsub_timer = None
@@ -645,6 +667,8 @@ class AlarmController:
     def _schedule(self, when: datetime, action: Callable[[Any], None]) -> None:
         # Ziel ist eine @callback-Methode, keine lambda: sonst liefe sie als Executor-Job im Thread (LEARNINGS).
         self._cancel_timer()
+        if self._stopped:
+            return  # entladen (H1): kein Zeitgeber, der nach dem Neuladen noch den Zustand der alten Instanz ändert
         self.deadline = when
         self._unsub_timer = async_track_point_in_utc_time(self.hass, action, when)
 
@@ -675,7 +699,9 @@ class AlarmController:
 
     @callback
     def _go_armed(self, _now: Any = None) -> None:
-        from_arming = self.state == AlarmControlPanelState.ARMING
+        # Erstes Scharfwerden nach der Ausgangsverzögerung: an ihrem Ende oder nach einem Alarm, der in ihr begann (N2)
+        from_arming = self.state == AlarmControlPanelState.ARMING or (self.state == AlarmControlPanelState.TRIGGERED and self._alarm_in_arming)
+        self._alarm_in_arming = False
         self._timer_spent(_now)
         self.deadline = None
         self._arming_deadline = None
@@ -691,7 +717,22 @@ class AlarmController:
             self.armed_by = self.changed_by
         self._set(ARMED_STATE[self.mode])
         if from_arming:
+            self._open_after_arming()
             self._offline_after_arming()
+
+    @callback
+    def _open_after_arming(self) -> None:
+        """
+        Ende der Ausgangsverzögerung (1.141.0, Code-Review M4, Entscheid des Nutzers "nur melden, kein Alarm"): ein Sensor der Zone, der beim
+        Scharfwerden offen ist und das Scharfschalten verhindert hätte, wurde in der Ausgangsverzögerung geöffnet (sonst hätte das Scharfschalten
+        abgelehnt oder ihn mit "Trotzdem scharf schalten" übergangen). Bis 1.140.x wurde die Anlage still scharf, mit einem blinden Fleck. Kein
+        Alarm: der Sensor bleibt überwacht und löst aus, sobald er zu und wieder offen ist. Je Sensor ein Ereignis (Protokoll, Meldung).
+        """
+        if self.mode is None:
+            return
+        for entity in self.blocking_sensors(self.mode):
+            if entity not in self.bypassed:
+                self._emit("sensor_open_armed", sensor=entity)
 
     @callback
     def _offline_after_arming(self) -> None:
@@ -718,6 +759,8 @@ class AlarmController:
 
     @callback
     def _go_triggered(self, _now: Any = None) -> None:
+        if self.state == AlarmControlPanelState.ARMING:
+            self._alarm_in_arming = True
         self._timer_spent(_now)
         self.deadline = None
         self._set(AlarmControlPanelState.TRIGGERED)
@@ -1009,12 +1052,27 @@ class AlarmController:
 
     # ----- Befehle -----
 
+    def _check_running(self) -> None:
+        """
+        Befehl auf einer entladenen Instanz (1.141.0, Code-Review H1): die Anlage lädt gerade neu, zum Beispiel weil die Code-Prüfung länger
+        dauerte als das Speichern im Panel. Ablehnen statt auf der alten Instanz weitermachen: deren Zustand sieht niemand mehr, die neue Instanz
+        bliebe unverändert, und die Person hielte die Anlage für deaktiviert oder scharf.
+        """
+        if self._stopped:
+            raise _error("system_reloading")
+
     async def async_arm(self, mode: str, code: str | None, changed_by: str | None = None, skip_code: bool = False, force: bool = False) -> None:
         # skip_code nur für den Zeitplan, den ein Administrator eingerichtet hat, und für die Knöpfe der Meldung "Scharfschalten
         # nicht möglich". force (nur dieser Knopf, 1.18.0): offene Sensoren verhindern das Scharfschalten nicht, sie werden bis
         # zum Deaktivieren übergangen (bis 1.91.x auch mit der Option "Umgehen", die es seit 1.92.0 nicht mehr gibt).
+        self._check_running()
         if mode not in self.modes:
             raise _error("mode_not_enabled", mode=mode)
+        # Schon in genau diesem Modus scharf oder auf dem Weg dorthin (1.141.0, Code-Review M3, Entscheid des Nutzers "ignorieren"): nichts tun.
+        # Bis 1.140.x begann die Ausgangsverzögerung von vorn (die Zone war dann wieder unbewacht), und Aktionen und Meldung liefen ein zweites Mal.
+        # Kein Fehler: HomeKit und die Karte schicken denselben Modus nach einem Wiederverbinden oft noch einmal.
+        if self.mode == mode and (self.state == AlarmControlPanelState.ARMING or self.state == ARMED_STATE[mode]):
+            return
         if self.state in (AlarmControlPanelState.PENDING, AlarmControlPanelState.TRIGGERED):
             raise _error("disarm_first")
         # Wechsel des Modus einer scharfen (oder scharf werdenden) Anlage verlangt den Code (1.87.0, Entscheid des Nutzers, Code-Review M3): er kann
@@ -1026,6 +1084,7 @@ class AlarmController:
             raise _error("code_mode_change")
         if (self.code_arm_required or mode_code) and not skip_code:
             changed_by = await self._async_check_code(code) or changed_by
+            self._check_running()
             # Die Code-Prüfung läuft im Executor: löst währenddessen ein Sensor aus, darf das Scharfschalten die laufende
             # Eingangsverzögerung oder den Alarm nicht still beenden (Sicherheitsregel: im Zweifel alarmieren)
             if self.state in (AlarmControlPanelState.PENDING, AlarmControlPanelState.TRIGGERED):
@@ -1047,6 +1106,7 @@ class AlarmController:
         self._unconfirmed.clear()
         # Was vor diesem Versuch ausfiel, hat die Prüfung oben gesehen (oder "Trotzdem scharf schalten" hat es übergangen)
         self._arming_gone.clear()
+        self._alarm_in_arming = False
         self.bypassed = bypassed
         self.triggered_by = None
         self.alarm_flows = []
@@ -1060,9 +1120,12 @@ class AlarmController:
 
     async def async_disarm(self, code: str | None, changed_by: str | None = None, skip_code: bool = False) -> None:
         # skip_code nur für die Push-Aktion "Deaktivieren", die der Nutzer ausdrücklich eingeschaltet hat
+        self._check_running()
         if self.has_code and not skip_code:
             changed_by = await self._async_check_code(code) or changed_by
+            self._check_running()
         self._cancel_timer()
+        self._alarm_in_arming = False
         self.mode = None
         self.armed_at = None
         self.armed_by = None
@@ -1084,10 +1147,12 @@ class AlarmController:
         Alarm quittieren für jeden Nutzer (Dienst alarmageddon.acknowledge, Dashboard-Karte). Nur im Alarm; verlangt der Administrator
         den Code, wird er geprüft wie beim Deaktivieren (falscher Code, Sperre nach fünf Fehlversuchen).
         """
+        self._check_running()
         if self.state != AlarmControlPanelState.TRIGGERED:
             raise _error("not_triggered")
         if self.code_ack_required:
             changed_by = await self._async_check_code(code) or changed_by
+            self._check_running()
             # Die Prüfung läuft im Hintergrund: währenddessen kann der Alarm vorbei sein
             if self.state != AlarmControlPanelState.TRIGGERED:
                 raise _error("not_triggered")
@@ -1133,6 +1198,8 @@ class AlarmController:
             "armed_by": self.armed_by,
             "state_since": self.state_since.isoformat() if self.state_since else None,
             "alarm_flows": list(self.alarm_flows),
+            # Alarm aus der Ausgangsverzögerung (N2): nach einem Neustart wird beim Quittieren wie am Ende der Verzögerung gemeldet
+            "alarm_in_arming": self._alarm_in_arming,
             # Code-Sperre (1.87.0, Code-Review M2): bis 1.86.x begann sie nach jedem Neuladen von vorn
             "code_failed": self._failed_codes,
             "code_lockouts": self._lockouts,
@@ -1165,18 +1232,25 @@ class AlarmController:
     @callback
     def async_finish_restore(self) -> None:
         """
-        Nach dem Start aller Teile (Protokoll, Aufzeichnung, Meldungen, Aktionen) rufen. Ist die Eingangsverzögerung während des Neustarts
-        abgelaufen, beginnt der Alarm erst hier: beim Wiederherstellen in der Entität hört noch niemand zu, der Alarm stünde sonst nur im
-        Zustand, ohne Sirene, ohne Meldung und ohne Aufzeichnung (so war es bis 1.57.0).
+        Nach dem Start aller Teile (Protokoll, Aufzeichnung, Meldungen, Aktionen) rufen. Eine wiederhergestellte Verzögerung läuft erst hier weiter
+        (1.141.0, H2); ist sie während des Neustarts abgelaufen, beginnt der Alarm (oder das Scharfwerden) erst hier: beim Wiederherstellen in der
+        Entität hört noch niemand zu, der Alarm stünde sonst nur im Zustand, ohne Sirene, ohne Meldung und ohne Aufzeichnung (so war es bis 1.57.0).
+        Zuerst die Wechsel der Sensoren während des Neuladens: ein Öffnen darin löst aus wie live, ein Ausfall in der Ausgangsverzögerung wird beim
+        Scharfwerden gemeldet.
         """
-        if self._alarm_after_restore:
-            self._alarm_after_restore = False
-            if self.state == AlarmControlPanelState.PENDING:
-                self._go_triggered()
         try:
             self._apply_handover()
         except Exception:  # noqa: BLE001 - Zusatz: die Anlage läuft in jedem Fall
             _LOGGER.exception("%s: applying the sensor changes during the reload failed", self.entry.title)
+        resume, self._resume_timer = self._resume_timer, None
+        # Nur, wenn die Anlage noch in der Verzögerung steht: Deaktivieren, ein Alarm und neues Scharfschalten heben den vorgemerkten Zeitgeber auf
+        # (_cancel_timer)
+        if resume is not None and not self._stopped and self.state in (AlarmControlPanelState.ARMING, AlarmControlPanelState.PENDING):
+            when, action = resume
+            if when <= dt_util.utcnow():
+                action()
+            else:
+                self._schedule(when, action)
 
     def _restore(self, last_state: str | None, data: dict[str, Any] | None) -> None:
         data = data or {}
@@ -1199,7 +1273,8 @@ class AlarmController:
         flows = data.get("alarm_flows")
         valid = {*self.modes, WORKFLOW_ALWAYS}
         self.alarm_flows = [f for f in flows if isinstance(f, str) and f in valid] if isinstance(flows, list) else []
-        self._alarm_after_restore = False
+        self._resume_timer = None
+        self._alarm_in_arming = data.get("alarm_in_arming") is True and last_state == AlarmControlPanelState.TRIGGERED
         failed, lockouts = data.get("code_failed"), data.get("code_lockouts")
         self._failed_codes = failed if isinstance(failed, int) and not isinstance(failed, bool) and 0 <= failed < CODE_MAX_ATTEMPTS else 0
         self._lockouts = lockouts if isinstance(lockouts, int) and not isinstance(lockouts, bool) and 0 <= lockouts <= 100 else 0
@@ -1218,21 +1293,16 @@ class AlarmController:
 
         if last_state in STATE_MODE and mode:
             self._go_armed()
-        elif last_state == AlarmControlPanelState.ARMING and mode:
-            if remaining and remaining > 0:
-                self._schedule(deadline, self._go_armed)
-                self._set(AlarmControlPanelState.ARMING)
-            else:
-                self._go_armed()
-        elif last_state == AlarmControlPanelState.PENDING and mode:
-            if remaining and remaining > 0:
-                self._go_pending(remaining)
-            else:
-                # Im Zweifel alarmieren: die Verzögerung ist abgelaufen. Der Alarm beginnt in async_finish_restore, wenn Aktionen und
-                # Meldungen zuhören; bis dahin steht die Anlage in der (abgelaufenen) Eingangsverzögerung.
-                self._alarm_after_restore = True
-                self.deadline = now
-                self._set(AlarmControlPanelState.PENDING)
+        elif last_state in (AlarmControlPanelState.ARMING, AlarmControlPanelState.PENDING) and mode:
+            # Verzögerungen laufen erst ab async_finish_restore weiter (1.141.0, Code-Review H2): bis dahin hören Protokoll, Aufzeichnung und
+            # Meldungen nicht zu. Bis 1.140.x stellte das Wiederherstellen den Zeitgeber sofort; lief die Restzeit vor dem Start der übrigen Teile
+            # ab, begann der Alarm ohne Meldung, Eintrag und Aufzeichnung. Abgelaufen (oder ohne Frist): sofort in async_finish_restore, im Zweifel
+            # alarmieren. Bis dahin steht die Anlage in der Verzögerung.
+            when = deadline if deadline is not None and remaining is not None and remaining > 0 else now
+            arming = last_state == AlarmControlPanelState.ARMING
+            self._set(AlarmControlPanelState.ARMING if arming else AlarmControlPanelState.PENDING)
+            self.deadline = when
+            self._resume_timer = (when, self._go_armed if arming else self._go_triggered)
         elif last_state == AlarmControlPanelState.TRIGGERED:
             if deadline is None:
                 self._set(AlarmControlPanelState.TRIGGERED)  # Alarm bis zum Deaktivieren

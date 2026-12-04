@@ -335,7 +335,7 @@ export class LogUi {
   _tone(e) {
     if (e.kind === "sensor") return e.to === "on" ? "err" : e.to === "off" ? "none" : "warn";
     if (e.kind === "state") return STATE_COLOR[e.state] || "none";
-    if (e.kind === "sensor_offline") return "warn";
+    if (e.kind === "sensor_offline" || e.kind === "sensor_open_armed") return "warn";
     if (e.kind === "step_failed") return "warn";
     if (e.kind === "step" || e.kind === "notified") return "info";
     return STATE_COLOR[e.kind] || "none";

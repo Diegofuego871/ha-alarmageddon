@@ -100,6 +100,8 @@ TEXTS: dict[str, dict[str, str]] = {
         "arm_failed_unreachable": "Not reachable: {sensors}.",
         "offline_title": "📡 Sensor unreachable: {name}",
         "offline": "{sensor} no longer responds while the alarm system is armed.",
+        "open_armed_title": "🚪 Open when armed: {name}",
+        "open_armed": "{sensor} was opened during the exit delay and is still open. The alarm system is armed; it triggers as soon as the sensor closes and opens again.",
         "again_title": "🚨 Another sensor: {name}",
         "again": "{sensor} triggered at {time} while the alarm is still running.",
         "code_locked_title": "🔒 {name}: codes locked",
@@ -238,6 +240,8 @@ TEXTS: dict[str, dict[str, str]] = {
         "arm_failed_unreachable": "Nicht erreichbar: {sensors}.",
         "offline_title": "📡 Sensor nicht erreichbar: {name}",
         "offline": "{sensor} antwortet nicht mehr, während die Anlage scharf ist.",
+        "open_armed_title": "🚪 Offen beim Scharfwerden: {name}",
+        "open_armed": "{sensor} wurde in der Ausgangsverzögerung geöffnet und ist noch offen. Die Anlage ist scharf; sie löst aus, sobald der Sensor zu und wieder offen ist.",
         "again_title": "🚨 Weiterer Sensor: {name}",
         "again": "{sensor} hat um {time} ausgelöst, der Alarm läuft noch.",
         "code_locked_title": "🔒 {name}: Codes gesperrt",
@@ -665,6 +669,11 @@ class Notifier:
             # einmal in OFFLINE_NOTIFY_GAP (1.87.0, Code-Review M6): ein flatternder Sensor klingelte sonst bei jedem Abriss
             self._send("sensor_offline", self._t("offline_title", name=self._name(data.get("sensor"))),
                        self._t("offline", sensor=self._name(data.get("sensor"))))
+        elif kind == "sensor_open_armed" and self._on("sensor_offline", self._ctl.mode):
+            # Offen beim Scharfwerden (1.141.0, Code-Review M4): wie ein Ausfall ein blinder Fleck im scharfen Zustand, darum dieselbe Meldungsart
+            # (Schalter, Empfänger, kritisch). Nur einmal je Scharfwerden, der Automat meldet es nur am Ende der Ausgangsverzögerung
+            self._send("sensor_offline", self._t("open_armed_title", name=self._name(data.get("sensor"))),
+                       self._t("open_armed", sensor=self._name(data.get("sensor"))))
         elif kind == "sensor_again" and self._on("alarm_again"):
             # Weiterer Sensor im Zustand "Alarm" (1.87.0, Code-Review H2): der Automat drosselt je Sensor (ALARM_AGAIN_THROTTLE)
             sensor = data.get("sensor")
