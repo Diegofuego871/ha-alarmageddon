@@ -42,6 +42,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_e
 
 class ZoneSensor(AlarmageddonEntity, BinarySensorEntity):
     _attr_device_class = BinarySensorDeviceClass.SAFETY
+    # Die ganze Liste der Sensoren der Zone nicht aufzeichnen (1.141.0, Code-Review): sie ändert sich nur mit der Konfiguration, stand aber bei
+    # jedem Öffnen und Schliessen eines Sensors noch einmal in der Datenbank. "open_sensors" bleibt aufgezeichnet (was offen war, zählt im Verlauf).
+    _unrecorded_attributes = frozenset({"sensors"})
 
     def __init__(self, entry: ConfigEntry, controller: AlarmController, mode: str) -> None:
         super().__init__(entry, f"zone_{mode}")

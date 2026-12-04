@@ -284,7 +284,6 @@ async def _sensor_info(hass: HomeAssistant, extra: set[str], measures: bool = Tr
     ent_reg = er.async_get(hass)
     dev_reg = dr.async_get(hass)
     area_reg = ar.async_get(hass)
-    batteries, signals = device_sensors(hass)
 
     out: dict[str, dict[str, Any]] = {}
     # Empfang und Hardware je Gerät nur einmal: ein Gerät hat oft mehrere Sensoren (Temperatur, Luftfeuchtigkeit, Batterie ...)
@@ -295,6 +294,8 @@ async def _sensor_info(hass: HomeAssistant, extra: set[str], measures: bool = Tr
     else:
         states = [state for state in (hass.states.get(entity_id) for entity_id in sorted(extra)) if state is not None and state.domain in ("binary_sensor", "sensor")]
     settings = hass.data.get(DATA_SETTINGS)
+    # Batterie und Empfang nur für die Geräte dieser Sensoren (1.141.0): bis 1.140.x lief dafür bei jedem Abruf die ganze Entitäts-Registry durch
+    batteries, signals = device_sensors(hass, (reg.device_id for state in states if (reg := ent_reg.async_get(state.entity_id)) is not None and reg.device_id))
     for state in states:
         # Messwerte (Temperatur, Luftfeuchtigkeit, CO2 ...) für die Überwachung (1.48.0): nur Sensoren mit Zahl und Einheit. Zuerst die
         # billige Prüfung am Zustand: ein Haus hat oft Tausende "sensor"-Entitäten, die Liste wird bei jeder Abfrage des Panels gebaut.
@@ -407,7 +408,12 @@ async def _last_changes(hass: HomeAssistant, settings, entities: list[str]) -> d
     return {e: settings.last_changes[e] for e in entities if e in settings.last_changes}
 
 
-@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/data"})
+@websocket_api.websocket_command({
+    vol.Required("type"): f"{DOMAIN}/data",
+    # Pläne, die das Panel schon hat (1.141.0): Revision je Anlage und Kennung des Laufs; dieselben Stockwerke gehen dann nicht noch einmal mit
+    vol.Optional("plan_revs"): {str: vol.All(int, vol.Range(min=0))},
+    vol.Optional("plan_tag"): str,
+})
 @websocket_api.require_admin
 @websocket_api.async_response
 async def ws_data(hass: HomeAssistant, connection, msg: dict[str, Any]) -> None:
@@ -533,7 +539,7 @@ async def ws_data(hass: HomeAssistant, connection, msg: dict[str, Any]) -> None:
         # Eigene Töne des Nutzers (1.39.0): für alle Anlagen und alle Arten von Tönen wählbar
         "custom_sounds": _custom_listing(hass),
         # Plan der Übersicht (1.112.0): Stockwerke, Symbole, Räume und Grenzen; ohne Plan leer
-        "plans": _plans_payload(hass),
+        "plans": _plans_payload(hass, msg.get("plan_revs"), msg.get("plan_tag")),
         "custom_sound_limits": {"max": MAX_CUSTOM_SOUNDS, "seconds": MAX_CUSTOM_SECONDS, "bytes": MAX_UPLOAD_BYTES, "total": MAX_CUSTOM_TOTAL_BYTES, "ffmpeg": custom_sounds.converter_available(hass)},
     })
 
@@ -2007,9 +2013,9 @@ def _custom_listing(hass: HomeAssistant) -> list[dict[str, Any]]:
     return registry.listing() if registry is not None else []
 
 
-def _plans_payload(hass: HomeAssistant) -> dict[str, Any]:
+def _plans_payload(hass: HomeAssistant, known: dict[str, int] | None = None, tag: str | None = None) -> dict[str, Any]:
     registry = hass.data.get(DATA_PLANS)
-    return registry.payload() if registry is not None else {"systems": {}, "areas": [], "images": {}, "limits": {}}
+    return registry.payload(known, tag) if registry is not None else {"systems": {}, "areas": [], "images": {}, "limits": {}}
 
 
 @websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/save_plans", vol.Required("entry_id"): str, vol.Required("floors"): list, vol.Required("base_rev"): vol.All(int, vol.Range(min=0))})
@@ -2483,7 +2489,7 @@ async def ws_sensor_history(hass: HomeAssistant, connection, msg: dict[str, Any]
         result["entry_id"] = entry.entry_id
     else:
         reg = er.async_get(hass).async_get(entity_id)
-        batteries, signals = device_sensors(hass)
+        batteries, signals = device_sensors(hass, [reg.device_id] if reg and reg.device_id else [])
         numeric = (batteries if kind == "battery" else signals).get(reg.device_id) if reg and reg.device_id else None
         result = None
         if kind == "signal" and reg and reg.device_id:
@@ -2503,7 +2509,25 @@ async def ws_sensor_history(hass: HomeAssistant, connection, msg: dict[str, Any]
     connection.send_result(msg["id"], result)
 
 
-@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/log", vol.Optional("rev"): str})
+# Teile des Protokolls je Anlage, die das Panel einzeln nachlädt (1.141.0)
+LOG_PARTS = ("events", "recordings", "incidents")
+
+
+def _log_part_revs(entry: ConfigEntry) -> dict[str, str]:
+    """
+    Stand je Teil einer Anlage: Kennung des Laufs (die Zähler beginnen nach dem Neuladen wieder bei 0) und der Zähler des Teils. Ein laufender
+    Alarm zählt nur "recordings" hoch, ein laufender Vorfall nur "incidents": die übrigen Teile bleiben beim Panel liegen.
+    """
+    rt = entry.runtime_data
+    run = rt.controller.instance
+    return {
+        "events": f"{run}:{rt.events.rev}",
+        "recordings": f"{run}:{rt.recorder.rev if rt.recorder else 0}",
+        "incidents": f"{run}:{rt.incidents.rev if rt.incidents else 0}",
+    }
+
+
+@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/log", vol.Optional("rev"): str, vol.Optional("parts"): {str: {vol.In(LOG_PARTS): str}}})
 @websocket_api.require_admin
 @websocket_api.async_response
 async def ws_log(hass: HomeAssistant, connection, msg: dict[str, Any]) -> None:
@@ -2513,6 +2537,11 @@ async def ws_log(hass: HomeAssistant, connection, msg: dict[str, Any]) -> None:
     Das Panel fragt bei offenem Reiter alle 5 Sekunden. Mit `rev` (der Stand aus der letzten Antwort) kommt nur
     `{"unchanged": true}` zurück, solange nichts dazukam: sonst gingen jedes Mal alle Ereignisse und Alarme eines Jahres
     je Anlage über die Leitung.
+
+    `parts` (1.141.0, Code-Review): der Stand je Anlage und Teil, den das Panel schon hat. Ein Teil mit demselben Stand fehlt in der Antwort, das
+    Panel behält seinen. Bis 1.140.x ging bei jeder Änderung alles aller Anlagen hinaus, während eines Alarms (jeder Eintrag zählt) und eines
+    Vorfalls (jeder Messwert zählt) also alle 5 Sekunden bis zu 5000 Ereignisse je Anlage. Ohne `parts` (ein Panel von vorher, das noch offen ist)
+    kommt wie bisher alles.
     """
     loaded = [e for e in hass.config_entries.async_entries(DOMAIN) if e.state is ConfigEntryState.LOADED]
     # Stand aller Anlagen: Kennung des Laufs (ändert sich beim Neuladen) und die Zähler von Ereignissen und Aufzeichnungen
@@ -2523,17 +2552,26 @@ async def ws_log(hass: HomeAssistant, connection, msg: dict[str, Any]) -> None:
     if msg.get("rev") == rev:
         connection.send_result(msg["id"], {"unchanged": True, "rev": rev})
         return
+    known = msg.get("parts") or {}
     systems = []
     for entry in loaded:
         rt = entry.runtime_data
-        systems.append({
+        revs = _log_part_revs(entry)
+        have = known.get(entry.entry_id) or {}
+        item: dict[str, Any] = {
             "entry_id": entry.entry_id,
             "title": entry.title,
-            "events": rt.events.events,
-            "recordings": rt.recorder.public() if rt.recorder else [],
             "recording": bool(rt.recorder and rt.recorder.current),
-            "incidents": rt.incidents.public() if rt.incidents else [],
-        })
+            "parts": revs,
+        }
+        # Nur was sich seit dem Stand des Panels geändert hat; eine Anlage, die das Panel noch nicht kennt, bekommt alles
+        if have.get("events") != revs["events"]:
+            item["events"] = rt.events.events
+        if have.get("recordings") != revs["recordings"]:
+            item["recordings"] = rt.recorder.public() if rt.recorder else []
+        if have.get("incidents") != revs["incidents"]:
+            item["incidents"] = rt.incidents.public() if rt.incidents else []
+        systems.append(item)
     systems.sort(key=lambda s: s["title"].lower())
     connection.send_result(msg["id"], {"systems": systems, "rev": rev})
 

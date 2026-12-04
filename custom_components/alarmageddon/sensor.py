@@ -45,6 +45,10 @@ class StatusSensor(AlarmageddonEntity, SensorEntity):
         self._last: tuple[Any, ...] | None = None
         self._watch: tuple[set[str], dict[str, str]] = (set(), {})
         self._watch_for: Any = None
+        # Werte des laufenden Schreibens (1.141.0): `_refresh` rechnet einmal und schreibt mit genau diesen Werten. Bis 1.140.x liefen `_problems`
+        # und `_selftest` je Schreiben dreimal (Vergleich, Zustand, Attribute). Ausserhalb von `_refresh` (Hinzufügen, Umbenennen in der Registry)
+        # wird wie bisher frisch gerechnet: ein gemerkter Wert könnte dort veraltet sein.
+        self._now: tuple[tuple[bool, list[str], list[dict[str, Any]]], tuple[int, str | None], dict[str, int]] | None = None
 
     def _threshold(self) -> float:
         settings = self._ctl.settings
@@ -94,16 +98,20 @@ class StatusSensor(AlarmageddonEntity, SensorEntity):
         except Exception:  # noqa: BLE001 - nur eine Anzeige: die übrigen Angaben der Entität bleiben
             return {"count": 0, "ok": 0, "report": 0, "fail": 0}
 
+    def _values(self) -> tuple[tuple[bool, list[str], list[dict[str, Any]]], tuple[int, str | None], dict[str, int]]:
+        """Probleme, Selbsttest und HealthCheck: die Werte des laufenden `_refresh`, sonst frisch gerechnet."""
+        if self._now is not None:
+            return self._now
+        return self._problems(), self._selftest(), self._healthcheck()
+
     @property
     def native_value(self) -> int:
-        alarm, offline, low = self._problems()
-        return int(alarm) + len(offline) + len(low) + self._selftest()[0]
+        (alarm, offline, low), (selftest, _last), _hc = self._values()
+        return int(alarm) + len(offline) + len(low) + selftest
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
-        alarm, offline, low = self._problems()
-        selftest, last = self._selftest()
-        hc = self._healthcheck()
+        (alarm, offline, low), (selftest, last), hc = self._values()
         return {"alarm": alarm, "offline": offline, "low_battery": low, "battery_threshold": self._threshold(), "selftest": selftest, "selftest_last": last,
                 "healthcheck": hc["count"], "healthcheck_ok": hc["ok"], "healthcheck_report": hc["report"], "healthcheck_fail": hc["fail"]}
 
@@ -124,8 +132,13 @@ class StatusSensor(AlarmageddonEntity, SensorEntity):
     @callback
     def _refresh(self) -> None:
         # Nur schreiben, wenn sich etwas ändert: Sensoren melden ständig neue Attribute
-        alarm, offline, low = self._problems()
-        key = (alarm, tuple(offline), tuple((x["entity_id"], x["battery"]) for x in low), self._selftest(), tuple(self._healthcheck().values()))
+        problems, selftest, hc = self._problems(), self._selftest(), self._healthcheck()
+        alarm, offline, low = problems
+        key = (alarm, tuple(offline), tuple((x["entity_id"], x["battery"]) for x in low), selftest, tuple(hc.values()))
         if key != self._last:
             self._last = key
-            self.async_write_ha_state()
+            self._now = (problems, selftest, hc)
+            try:
+                self.async_write_ha_state()
+            finally:
+                self._now = None

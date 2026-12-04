@@ -20,6 +20,28 @@ const parseDay = (s) => (/^\d{4}-\d{2}-\d{2}$/.test(s || "") ? new Date(`${s}T00
 const SHOWN = 200; // Ereignisse je Schritt in der Liste ("Weitere anzeigen" holt die nächsten); der Export enthält alles im Zeitraum
 const SHOWN_ALARMS = 30; // Alarme je Schritt
 
+// Teile des Protokolls je Anlage (1.141.0): der Server schickt nur die, deren Stand sich geändert hat
+const LOG_PARTS = ["events", "recordings", "incidents"];
+
+// Antwort des Servers mit dem bisherigen Stand zusammenführen: ein fehlender Teil kommt aus dem bisherigen Stand derselben Anlage, aber nur,
+// wenn dessen Stand genau dem entspricht, den der Server nennt. Sonst null (nie ein Teil von einem anderen Stand zeigen). Eine Antwort ohne
+// Stand je Teil (Server vor 1.141.0) enthält immer alles.
+export function mergeLog(base, systems) {
+  const old = new Map((base || []).map((s) => [s.entry_id, s]));
+  const out = [];
+  for (const s of systems) {
+    const prev = old.get(s.entry_id);
+    const item = { ...s };
+    for (const key of LOG_PARTS) {
+      if (key in s) continue;
+      if (!prev || !(key in prev) || !s.parts || prev.parts?.[key] !== s.parts[key]) return null;
+      item[key] = prev[key];
+    }
+    out.push(item);
+  }
+  return out;
+}
+
 const STATE_COLOR = { pending: "warn", triggered: "err", disarmed: "ok", restart: "none" };
 
 export class LogUi {
@@ -63,10 +85,22 @@ export class LogUi {
     const seq = ++this.seq;
     if (!this.systems) loaderStart(this.host._root, this.host);
     try {
-      // Mit dem Stand der letzten Antwort: der Server schickt nur dann wieder alles, wenn etwas dazukam
-      const res = await this.host._hass.callWS({ type: "alarmageddon/log", ...(this.rev && this.systems ? { rev: this.rev } : {}) });
+      // Mit dem Stand der letzten Antwort: der Server schickt nur dann wieder etwas, wenn etwas dazukam, und seit 1.141.0 nur die Teile je
+      // Anlage, die sich geändert haben (`parts`). Der Stand der Teile gehört zu genau diesen Daten: er wird mit ihnen gemerkt und verglichen.
+      const base = this.rev && this.systems ? this.systems : null;
+      const parts = base ? Object.fromEntries(base.filter((s) => s.parts).map((s) => [s.entry_id, s.parts])) : null;
+      const res = await this.host._hass.callWS({ type: "alarmageddon/log", ...(base ? { rev: this.rev, parts } : {}) });
       if (seq !== this.seq) return;
-      if (!res?.unchanged) this.systems = res?.systems || [];
+      if (!res?.unchanged) {
+        const merged = mergeLog(base, res?.systems || []);
+        if (!merged) {
+          // Ein Teil fehlt, den das Panel nicht hat (kommt nur bei einem Fehler vor): beim nächsten Abruf alles holen, nichts Halbes zeigen
+          this.rev = null;
+          this._poll();
+          return;
+        }
+        this.systems = merged;
+      }
       this.rev = res?.rev || null;
       this.error = null;
     } catch (err) {

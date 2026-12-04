@@ -25,6 +25,18 @@ const WAND_STARS = ["M7.5,5.6L5,7L6.4,4.5L5,2L7.5,3.4L10,2L8.6,4.5L10,7L7.5,5.6Z
   "M19.5,15.4L22,14L20.6,16.5L22,19L19.5,17.6L17,19L18.4,16.5L17,14L19.5,15.4Z"];
 const SUBS = ["sensors", "actions", "notify", "system"];
 
+// Pläne in der Antwort von "data" (1.141.0): Stockwerke, die fehlen, weil das Panel dieselbe Revision schon hatte, kommen aus dem gemerkten Stand der
+// Frage (dasselbe Objekt). False, wenn etwas fehlt, das der gemerkte Stand nicht hat (dann alles neu holen, nie einen leeren Plan zeigen).
+function mergePlans(known, plans) {
+  for (const [id, p] of Object.entries(plans?.systems || {})) {
+    if (Array.isArray(p?.floors)) continue;
+    const had = known?.tag && known.tag === plans.tag ? known.systems?.[id] : null;
+    if (!had || had.rev !== p?.rev || !Array.isArray(had.floors)) return false;
+    plans.systems[id] = had;
+  }
+  return true;
+}
+
 // Knöpfe, die einen Dialog ohne Speichern schliessen (das X löst den ersten gefundenen aus)
 const DLG_CANCEL = '[data-wf="close"],[data-sen="pick-close"],[data-sen="presets-cancel"],[data-sen="papply-cancel"],[data-sys="code-close"],[data-sys="rt-cancel"],[data-wf="mon-cancel-form"],[data-wf="mon-step-cancel"],[data-act="close-code"],[data-c="no"],[data-sen="close-detail"],[data-list="vdone"],[data-nt="kind-cancel"],[data-wz="mpick-close"],[data-pe="cancel"],[data-pe="floors-close"],[data-pe="floor-cancel"],[data-pe="room-cancel"],[data-rp="close"],[data-sen="alias-cancel"]';
 
@@ -335,14 +347,24 @@ class AlarmageddonPanel extends HTMLElement {
     const seq = ++this._fetchSeq;
     let timer = 0;
     try {
+      // Pläne, die das Panel schon hat (1.141.0): der Server schickt die Stockwerke einer Anlage nur, wenn sich ihre Revision geändert hat. Gemerkt
+      // wird der Stand, mit dem gefragt wurde: nur er passt zu den Revisionen der Frage, auch wenn sich _data inzwischen ändert (Speichern des Plans)
+      const known = this._data?.plans?.tag ? this._data.plans : null;
+      const planRevs = known ? Object.fromEntries(Object.entries(known.systems || {}).filter(([, p]) => Array.isArray(p?.floors)).map(([id, p]) => [id, p.rev])) : null;
       // Eine Abfrage kann auch nie antworten (LEARNINGS): nach WS_TIMEOUT_MS gilt sie als Verbindungsfehler
       const data = await Promise.race([
-        this._hass.callWS({ type: "alarmageddon/data" }),
+        this._hass.callWS({ type: "alarmageddon/data", ...(planRevs ? { plan_revs: planRevs, plan_tag: known.tag } : {}) }),
         new Promise((_ok, fail) => (timer = setTimeout(() => fail(new Error("timeout")), WS_TIMEOUT_MS))),
       ]);
       clearTimeout(timer);
       // Nie eine ältere Antwort über eine neuere legen (LEARNINGS)
       if (seq !== this._fetchSeq) return;
+      // Fehlende Stockwerke aus dem gemerkten Stand derselben Revision; passt etwas nicht (kommt nur bei einem Fehler vor), gleich alles neu holen
+      if (!mergePlans(known, data.plans)) {
+        if (this._data?.plans === known) this._data.plans = { ...known, tag: null };
+        this._fetch();
+        return;
+      }
       // Während HA eine Anlage neu lädt (nach dem Speichern), fehlt sie kurz in der Antwort: die letzten Daten behalten, Ladeanzeige,
       // nicht "Noch keine Alarmanlage" zeigen
       const old = this._data?.systems || [];
