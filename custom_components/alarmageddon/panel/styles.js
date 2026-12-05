@@ -1115,7 +1115,8 @@ button.ag-link, a.ag-link { display: inline-flex; align-items: center; gap: 5px;
 .ag-ntk-test { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-top: 18px; }
 /* Die Knöpfe unten im Fenster einer Meldung ("Ausnahmen bearbeiten", "Testmeldung senden") sind gleich breit, in beiden Sprachen; am Handy
    beginnt "Testmeldung senden" in der Flucht des Inhalts der Karten darüber (1.146.1, Wunsch des Nutzers 2026-12-05) */
-.ag-ntx-row > .ag-btn, .ag-ntk-test > .ag-btn { min-width: 220px; }
+/* feste Breite statt Mindestbreite: mit einer anderen Schrift (CI) war ein Text breiter als die Mindestbreite und die Knöpfe ungleich */
+.ag-ntx-row > .ag-btn, .ag-ntk-test > .ag-btn { width: 250px; max-width: 100%; box-sizing: border-box; }
 :host([narrow]) .ag-ntk-test { padding-left: 19px; }
 /* Zahlen einheitlich (Wunsch des Nutzers 22:27): Beschriftung links, Feld und Einheit rechts, in einem gemeinsamen Raster, damit die Felder einer Meldung
    untereinander in einer Flucht stehen; der Hinweis darunter über die ganze Breite. Auf dem Handy genauso. */
