@@ -271,10 +271,13 @@ async def test_a_backup_created_while_the_list_is_read_is_never_missing_afterwar
     hass_storage.pop(backup.INDEX_STORE_KEY)  # ohne Verzeichnis: die Liste liest die Dateien und baut es neu
     real = backup._load_index
     started: list[asyncio.Task] = []
+    busy: list[bool] = []
 
     async def index_then_create(h):
         result = await real(h)
-        if not started:
+        if not busy:
+            # Zuerst merken: neuere Versionen von Home Assistant starten die Aufgabe sofort, sie kommt selbst wieder hier vorbei
+            busy.append(True)
             started.append(hass.async_create_task(backup.async_create_backup(hass, None, "zwei")))  # zwischen dem Lesen und dem Nachführen
             await asyncio.sleep(0)
         return result
