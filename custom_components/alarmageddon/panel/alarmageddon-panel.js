@@ -9,7 +9,7 @@ const V = new URL(import.meta.url).search;
 // erschien erst nach einem Dutzend Anfragen hintereinander. panel.html meldet die Dateien zusätzlich vorab an (modulepreload).
 const [
   { pickLang, translate }, { CSS },
-  { ic, esc, MODE_ICON, MODE_KEY, ARMED, DC, GONE, POLL_MS, SOFT_MS, WS_TIMEOUT_MS, errText, isConnectionError, LOW_BATTERY, copyBtn, copyValue, chapter, iconTitle, dangerTitle, bkAboutBody, accentColor, motionColor, MOTION_FALLBACK, accentGrid },
+  { ic, esc, MODE_ICON, MODE_KEY, ARMED, DC, GONE, POLL_MS, SOFT_MS, WS_TIMEOUT_MS, errText, isConnectionError, LOW_BATTERY, copyBtn, copyValue, chapter, iconTitle, dangerTitle, bkAboutBody, accentColor, motionColor, MOTION_FALLBACK, accentGrid, volumeClamp, volumePaint },
   { ListUi }, { SensorsUi }, { SystemUi }, { ActionsUi }, { NotifyUi }, { LogUi }, { SensorView }, { loaderHtml, loaderStart }, { filePicked }, { SelfTestUi }, { HealthCheckUi }, { HealthLogView }, { WizardUi }, { GroupsUi }, { PlanUi }, { PlanEditUi }, { ReplayUi },
 ] = await Promise.all(["strings", "styles", "common", "list", "sensors", "system", "actions", "notify", "log", "sensorview", "loader", "customsounds", "selftest", "healthcheck", "healthlog", "wizard", "groups", "plan", "planedit", "replay"].map((name) => import(`./${name}.js${V}`)));
 /** Nach so langer Abwesenheit startet das Panel wieder auf der Übersicht (Merkzettel für Reiter und Unterreiter) */
@@ -2424,6 +2424,25 @@ class AlarmageddonPanel extends HTMLElement {
 
   _onInput(ev) {
     const el = ev.target;
+    // Regler der Lautstärke (1.143.0): das Zahlfeld stellt den Regler und meldet sich über ihn (an ihm hängt die Behandlung der Seite); der Regler
+    // stellt Spur, Symbol und Zahlfeld. Ein leeres oder unlesbares Feld ändert beim Tippen nichts (beim Verlassen zeigt es wieder den Wert).
+    const vs = el.closest?.(".ag-vs");
+    if (vs) {
+      const range = vs.querySelector(".ag-vs-range");
+      if (el.dataset.vs === "num") {
+        if (el.value.trim() === "" || !Number.isFinite(Number(el.value))) return;
+        range.value = String(volumeClamp(el.value));
+        // Der Regler meldet sich gleich selbst (unten): das Zahlfeld bleibt dabei, wie es getippt wurde
+        this._vsTyping = true;
+        try {
+          range.dispatchEvent(new Event("input", { bubbles: true }));
+        } finally {
+          this._vsTyping = false;
+        }
+        return;
+      }
+      if (el === range) volumePaint(vs, range.value, !this._vsTyping);
+    }
     if (el.dataset?.rp && this.replay.onInput(el)) return;
     if (el.dataset?.pe && this.planEdit.onInput(el)) return;
     if (el.dataset?.wz && this.wizard.onInput(el)) return;
@@ -2449,6 +2468,12 @@ class AlarmageddonPanel extends HTMLElement {
   }
 
   _onChange(ev) {
+    // Zahlfeld der Lautstärke verlassen: es zeigt den geltenden Wert (0 bis 100), auch nach einer leeren oder zu grossen Eingabe
+    if (ev.target.dataset?.vs === "num") {
+      const box = ev.target.closest(".ag-vs");
+      if (box) volumePaint(box, box.querySelector(".ag-vs-range").value);
+      return;
+    }
     const el = ev.target;
     if (el.dataset?.pe && this.planEdit.onChange(el)) return;
     if (el.dataset?.wz && this.wizard.onChange(el)) return;

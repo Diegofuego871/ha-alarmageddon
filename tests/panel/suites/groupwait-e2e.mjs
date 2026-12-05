@@ -1,6 +1,6 @@
 // 1.141.1 (Befund des Nutzers 2026-12-04: Sirene mit "Ausschalten nach 2 min" in einer Gruppe "bis deaktiviert" mit einer Runde von 30 s heulte ohne
 // Pause). Zwei Teile: (1) "Gerät schalten" mit "Nach einer Zeit rückgängig machen" wählt in einer Reiterleiste mit Kapsel, worauf der Ablauf wartet
-// (Gleichzeitig, Bis eingeschaltet, Bis ausgeschaltet = wait_undo); ohne Rückgängig bleibt der Schalter. (2) In einer Aktions-Gruppe trägt jede Aktion,
+// (Gleichzeitig, Bis eingeschaltet, Bis ausgeschaltet = wait_undo); ohne Rückgängig zwei Reiter (seit 1.143.0, vorher ein Schalter). (2) In einer Aktions-Gruppe trägt jede Aktion,
 // die nebenher länger läuft als die kürzeste Runde, einen orangen Hinweis mit dem Knopf "Auf das Ende warten".
 import { check, done, launch, open } from "../lib.mjs";
 
@@ -11,7 +11,8 @@ const T = {
     hintDone: "Bis eingeschaltet: der nächste Schritt startet nach dem Einschalten (spätestens nach 10 Sekunden). Auf das Ausschalten nach 2 min wartet der Ablauf nicht.",
     hintUndo: "Bis ausgeschaltet: der nächste Schritt startet erst nach dem Ausschalten (2 min).",
     hintUndo90: "Bis ausgeschaltet: der nächste Schritt startet erst nach dem Ausschalten (1 min 30 s).",
-    pillUndo: "Wartet, bis ausgeschaltet (2 min)", pillDone: "Wartet, bis eingeschaltet", pillPlain: "Wartet, bis die Aktion beendet ist",
+    pillUndo: "Wartet, bis ausgeschaltet (2 min)", pillDone: "Wartet, bis eingeschaltet",
+    hintSidePlain: "Gleichzeitig: der nächste Schritt startet sofort, dieser läuft weiter.",
     pillCover: "Wartet, bis geschlossen (1 min)", pillToggle: "Wartet, bis zurückgeschaltet (1 min)", pillToggleDone: "Wartet, bis ausgeführt",
     devLoop: "Die Runde ist kürzer als 2 min: jede Runde schiebt das Ausschalten hinaus, das Gerät bleibt an, bis die Gruppe endet.",
     devCount: "Die Runde ist kürzer als 2 min: jede Runde schiebt das Ausschalten hinaus, das Gerät bleibt an bis 2 min nach der letzten Runde.",
@@ -25,7 +26,8 @@ const T = {
     hintDone: "Until switched on: the next step starts after switching on (10 seconds at the latest). The flow does not wait for switching off after 2 min.",
     hintUndo: "Until switched off: the next step starts only after switching off (2 min).",
     hintUndo90: "Until switched off: the next step starts only after switching off (1 min 30 s).",
-    pillUndo: "Waits until switched off (2 min)", pillDone: "Waits until switched on", pillPlain: "Waits until the action has finished",
+    pillUndo: "Waits until switched off (2 min)", pillDone: "Waits until switched on",
+    hintSidePlain: "In parallel: the next step starts right away, this one keeps running.",
     pillCover: "Waits until closed (1 min)", pillToggle: "Waits until switched back (1 min)", pillToggleDone: "Waits until done",
     devLoop: "The round is shorter than 2 min: every round postpones switching off, the device stays on until the group ends.",
     devCount: "The round is shorter than 2 min: every round postpones switching off, the device stays on until 2 min after the last round.",
@@ -81,7 +83,7 @@ for (const lang of ["de", "en"]) {
     // ----- Teil 1: Reiterleiste nur mit Rückgängig -----
     await setSteps([{ ...SIREN }]);
     await editCard(card0);
-    check(`${tag}: ohne Rückgängig: der Schalter "Warten", keine Reiterleiste`, await s.ev("return !!r.querySelector('#ag-step [data-wf=\"waitend\"]') && !r.querySelector('#ag-step [data-seg=\"waitmode\"]')"));
+    check(`${tag}: ohne Rückgängig: Reiterleiste mit zwei Knöpfen (${t.seg.slice(0, 2).join(", ")}), kein Schalter "Warten" mehr (1.143.0)`, J(await segTexts()) === J(t.seg.slice(0, 2)) && (await segOn()) === "side" && (await hint()) === t.hintSidePlain && await s.ev("return !r.querySelector('#ag-step [data-wf=\"waitend\"]')"), `${J(await segTexts())} | ${await hint()}`);
     await s.tap('#ag-step [data-wf="undo"]');
     await s.tap('#ag-step [data-wf="undosecs"][data-value="120"]');
     await s.waitFor("return !!r.querySelector('#ag-step [data-seg=\"waitmode\"]')");
@@ -114,10 +116,10 @@ for (const lang of ["de", "en"]) {
     await editCard(card0);
     check(`${tag}: das Fenster zeigt wieder "${t.seg[2]}"`, (await segOn()) === "undo");
     await s.tap('#ag-step [data-wf="undo"]');
-    check(`${tag}: Rückgängig aus: Schalter "Warten" (an) statt der Reiterleiste`, await s.waitFor("const b=r.querySelector('#ag-step [data-wf=\"waitend\"]'); return !!b && b.getAttribute('aria-checked') === 'true' && !r.querySelector('#ag-step [data-seg=\"waitmode\"]')") && await s.ev("return r.host.actions.edit.form.waitUndo === false"));
+    check(`${tag}: Rückgängig aus: zwei Reiter, "${t.seg[1]}" gewählt (das Warten bleibt an)`, await s.waitFor("const b=[...r.querySelectorAll('#ag-step [data-seg=\"waitmode\"] > button')]; return b.length === 2 && b.find((x) => x.classList.contains('on'))?.dataset.value === 'done'") && await s.ev("return r.host.actions.edit.form.waitUndo === false"));
     await apply();
     st = (await draft())[0];
-    check(`${tag}: ohne Rückgängig: wait an, kein wait_undo, kein undo_after; Pille "${t.pillPlain}"`, st.wait === true && !("wait_undo" in st) && !("undo_after" in st) && (await pill(card0)) === t.pillPlain, J(st));
+    check(`${tag}: ohne Rückgängig: wait an, kein wait_undo, kein undo_after; Pille "${t.pillDone}"`, st.wait === true && !("wait_undo" in st) && !("undo_after" in st) && (await pill(card0)) === t.pillDone, J(st));
     await editCard(card0);
     await s.tap('#ag-step [data-wf="undo"]');
     check(`${tag}: Rückgängig wieder an: "${t.seg[1]}" gewählt (wait an, nie heimlich "${t.seg[2]}")`, await s.waitFor("return r.querySelector('#ag-step [data-seg=\"waitmode\"] > button.on')?.dataset.value === 'done'"));

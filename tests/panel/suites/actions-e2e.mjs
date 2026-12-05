@@ -2,8 +2,8 @@
 import { check, done, launch, open, outDir } from "../lib.mjs";
 
 const T = {
-  de: { alarmKind: "Einbruchalarm", typeWord: "Tür", wait: "Warten", sound: "Alarmton", on: "Einschalten", noChanges: "Keine Änderungen", saved: "Gespeichert", oneChange: "1 Änderung", coverDomain: "Abdeckung", coverService: "Abdeckung auf Position fahren", waits: "Wartet, bis die Aktion beendet ist", waitOpt: "Warten, bis die Aktion beendet ist", coverDesc: "Fährt die Abdeckung auf die gewählte Position." },
-  en: { alarmKind: "Intrusion alarm", typeWord: "Door", wait: "Wait", sound: "Alarm sound", on: "Turn on", noChanges: "No changes", saved: "Saved", oneChange: "1 change", coverDomain: "Cover", coverService: "Move cover to position", waits: "Waits until the action has finished", waitOpt: "Wait until the action has finished", coverDesc: "Moves the cover to the chosen position." },
+  de: { alarmKind: "Einbruchalarm", typeWord: "Tür", wait: "Warten", sound: "Alarmton", on: "Einschalten", noChanges: "Keine Änderungen", saved: "Gespeichert", oneChange: "1 Änderung", coverDomain: "Abdeckung", coverService: "Abdeckung auf Position fahren", waits: "Wartet, bis der Ton endet", waitOpt: "Bis der Ton endet", coverDesc: "Fährt die Abdeckung auf die gewählte Position." },
+  en: { alarmKind: "Intrusion alarm", typeWord: "Door", wait: "Wait", sound: "Alarm sound", on: "Turn on", noChanges: "No changes", saved: "Saved", oneChange: "1 change", coverDomain: "Cover", coverService: "Move cover to position", waits: "Waits until the sound ends", waitOpt: "Until the sound ends", coverDesc: "Moves the cover to the chosen position." },
 };
 
 const browser = await launch();
@@ -225,8 +225,8 @@ for (const lang of ["de", "en"]) {
     check(`${tag}: älterer Schritt ohne Angabe wartet wie bisher und trägt die Pille "${t.waits}" (kein Schalter mehr an der Karte)`, await s.ev(`const c=r.querySelectorAll('.ag-wf-main .ag-wf-step')[4]; const p=c.querySelector('.ag-waitpill'); return !!p && p.textContent.trim() === ${JSON.stringify(t.waits)} && p.tagName === 'SPAN' && !r.querySelector('.ag-flow, [data-wf="flow"]')`));
     await s.tap('.ag-wf-step[data-index="4"] [data-wf="edit"]');
     await s.waitFor("return r.getElementById('ag-step').open && !!r.querySelector('#ag-step .ag-tone')");
-    check(`${tag}: Option "${t.waitOpt}" im Alarmton, hier an`, await s.ev(`const b=r.querySelector('#ag-step [data-wf="waitend"]'); return !!b && b.getAttribute('aria-checked') === 'true' && b.closest('.ag-ef-row').innerText.includes(${JSON.stringify(t.waitOpt)}) && !r.querySelector('#ag-step [data-wf="detach"]')`));
-    await s.tap('#ag-step [data-wf="waitend"]');
+    check(`${tag}: Option "${t.waitOpt}" im Alarmton, hier an`, await s.ev(`const b=r.querySelector('#ag-step [data-seg="waitmode"] > button.on'); return !!b && b.dataset.value === 'done' && b.innerText.includes(${JSON.stringify(t.waitOpt)}) && !r.querySelector('#ag-step [data-wf="waitend"]') && !r.querySelector('#ag-step [data-wf="detach"]')`));
+    await s.tap('#ag-step [data-wf="waitmode"][data-value="side"]');
     await s.tap('#ag-step [data-wf="apply"]');
     check(`${tag}: ausgeschaltet: keine Pille mehr, der Schritt läuft weiter ("wait": false, kein "detach")`, await s.waitFor("const st=r.host.actions.draft.wf.away[4]; return !r.getElementById('ag-step').open && !r.querySelectorAll('.ag-wf-main .ag-wf-step')[4].querySelector('.ag-waitpill') && st.wait === false && !('detach' in st)"));
     check(`${tag}: alle Verbindungen sehen gleich aus (durchgezogen), ihre Linienstücke enden am Plus (nie darüber oder hindurch)`, await s.ev("const ps=[...r.querySelectorAll('.ag-wf-plus')]; return ps.length >= 6 && !r.querySelector('.ag-wf-plus.par, .ag-wf-end.par') && ps.every((plus) => { const segs=[...plus.querySelectorAll('.ag-wf-seg')]; const add=plus.querySelector('.ag-wf-add').getBoundingClientRect(); const a=segs[0].getBoundingClientRect(), b=segs[1].getBoundingClientRect(); return segs.length === 2 && segs.every((x) => !getComputedStyle(x).backgroundImage.includes('gradient')) && a.bottom <= add.top + 0.5 && b.top >= add.bottom - 0.5; })"));
@@ -234,12 +234,12 @@ for (const lang of ["de", "en"]) {
     check(`${tag}: Warten und Meldung tragen nie eine Pille`, await s.ev("const cs=[...r.querySelectorAll('.ag-wf-main .ag-wf-step')]; return !cs[2].querySelector('.ag-waitpill') && !cs[0].querySelector('.ag-waitpill')"));
     await s.tap('.ag-wf-step[data-index="4"] [data-wf="edit"]');
     await s.waitFor("return r.getElementById('ag-step').open");
-    await s.tap('#ag-step [data-wf="waitend"]');
+    await s.tap('#ag-step [data-wf="waitmode"][data-value="done"]');
     await s.tap('#ag-step [data-wf="apply"]');
     check(`${tag}: wieder eingeschaltet: Pille auf der Karte, "wait": true`, await s.waitFor("return !r.getElementById('ag-step').open && r.host.actions.draft.wf.away[4].wait === true && !!r.querySelectorAll('.ag-wf-main .ag-wf-step')[4].querySelector('.ag-waitpill')"));
     await s.tap('.ag-wf-step[data-index="2"] [data-wf="edit"]');
     await s.waitFor("return r.getElementById('ag-step').open");
-    check(`${tag}: keine Option bei "Warten"`, await s.ev("return !r.querySelector('#ag-step [data-wf=\"waitend\"]')"));
+    check(`${tag}: keine Option bei "Warten"`, await s.ev("return !r.querySelector('#ag-step [data-seg=\"waitmode\"]')"));
     await s.tap('#ag-step [data-wf="close"]');
 
     // Szene
@@ -371,7 +371,7 @@ for (const lang of ["de", "en"]) {
     check(`${tag}: die vier Meldungen des Ablaufs stehen nicht mehr hier, ein Hinweis nennt den Reiter Aktionen`, await s.ev("return ['sensor_report','pending','armed','disarmed'].every((k) => !r.querySelector(`.ag-nt [data-kind=\"${k}\"]`)) && !!r.querySelector('.ag-nt .ag-nt-moved')"));
     await edit("sensor_offline");
     await s.ev("const i=r.querySelector('#ag-ntkind [data-nt=\"volume\"][data-kind=\"sensor_offline\"]'); i.value='50'; i.dispatchEvent(new Event('input', { bubbles: true }));");
-    check(`${tag}: Lautstärke der Art angezeigt`, await s.waitFor("return r.querySelector('#ag-ntkind .ag-vol[data-kind=\"sensor_offline\"]').textContent.trim() === '50 %'"));
+    check(`${tag}: Lautstärke der Art angezeigt`, await s.waitFor("return r.querySelector('#ag-ntkind [data-nt=\"volume\"][data-kind=\"sensor_offline\"]').closest('.ag-vs').querySelector('[data-vs=\"num\"]').value === '50'"));
     await apply();
     await edit("arm_failed");
     check(`${tag}: Regler nur bei kritischen Arten`, await s.ev("return !r.querySelector('[data-nt=\"volume\"][data-kind=\"arm_failed\"]')"));

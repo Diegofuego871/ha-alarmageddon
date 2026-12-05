@@ -3,8 +3,8 @@
 import { check, done, launch, open, outDir } from "../lib.mjs";
 
 const T = {
-  de: { end: "Alarm endet (quittiert)", hint: "Optional: Aktionen nach dem Quittieren", more: "Weitere Aktion nach dem Quittieren", restore: "Rückgängig", until: "Bis zum Deaktivieren", waitOpt: "Warten, bis die Aktion beendet ist", waits: "Wartet, bis die Aktion beendet ist", one: "1 Änderung", none: "Keine Änderungen" },
-  en: { end: "Alarm ends (acknowledged)", hint: "Optional: actions after acknowledging", more: "Another action after acknowledging", restore: "Undo", until: "Until disarmed", waitOpt: "Wait until the action has finished", waits: "Waits until the action has finished", one: "1 change", none: "No changes" },
+  de: { end: "Alarm endet (quittiert)", hint: "Optional: Aktionen nach dem Quittieren", more: "Weitere Aktion nach dem Quittieren", restore: "Rückgängig", until: "Bis zum Deaktivieren", waitOpt: "Bis eingeschaltet", waits: "Wartet, bis der Ton endet", one: "1 Änderung", none: "Keine Änderungen" },
+  en: { end: "Alarm ends (acknowledged)", hint: "Optional: actions after acknowledging", more: "Another action after acknowledging", restore: "Undo", until: "Until disarmed", waitOpt: "Until switched on", waits: "Waits until the sound ends", one: "1 change", none: "No changes" },
 };
 
 const browser = await launch();
@@ -30,8 +30,8 @@ for (const lang of ["de", "en"]) {
     await s.waitFor("return r.getElementById('ag-step').open");
     check(`${tag}: Auswahl ohne Alarmmeldung und Quittieren`, JSON.stringify(await dlg("return [...d.querySelectorAll('[data-wf=\"kind\"]')].map((b) => b.dataset.kind)")) === JSON.stringify(["device", "sound", "chime", "wait", "scene", "custom", "group"])); // seit 1.59.0 mit der Aktions-Gruppe
     await s.tap('#ag-step [data-wf="kind"][data-kind="device"]');
-    await s.waitFor("return !!r.querySelector('#ag-step [data-wf=\"waitend\"]')");
-    const ed = await dlg(`return { restore: !!d.querySelector('[data-wf="restore"]'), wait: d.querySelector('[data-wf="waitend"]').getAttribute('aria-checked'), label: d.querySelector('[data-wf="waitend"]').closest('.ag-ef-row').innerText.includes(${JSON.stringify(t.waitOpt)}), text: d.innerText.includes(${JSON.stringify(t.restore)}) }`);
+    await s.waitFor("return !!r.querySelector('#ag-step [data-seg=\"waitmode\"]')");
+    const ed = await dlg(`return { restore: !!d.querySelector('[data-wf="restore"]'), wait: (() => { const b=d.querySelector('[data-seg="waitmode"] > button.on'); return b ? String(b.dataset.value !== 'side') : undefined; })(), label: d.querySelector('[data-seg="waitmode"]').innerText.includes(${JSON.stringify(t.waitOpt)}), text: d.innerText.includes(${JSON.stringify(t.restore)}) }`);
     check(`${tag}: Gerät danach: kein "${t.restore}", "${t.waitOpt}" ist aus`, !ed.restore && !ed.text && ed.wait === "false" && ed.label, JSON.stringify(ed));
     await s.ev("const i=r.querySelector('#ag-step .ag-combo input, #ag-step input[type=\"search\"], #ag-step input'); i.focus(); i.value='Steckdose'; i.dispatchEvent(new Event('input', { bubbles: true })); return 1");
     await s.waitFor("return !!r.querySelector('#ag-step [data-wf=\"pick\"][data-ent=\"switch.steckdose_flur\"]')");
@@ -48,11 +48,11 @@ for (const lang of ["de", "en"]) {
     await s.waitFor("return r.getElementById('ag-step').open");
     await s.tap('#ag-step [data-wf="kind"][data-kind="sound"]');
     await s.waitFor("return !!r.querySelector('#ag-step .ag-tone')");
-    check(`${tag}: Ton danach: kein "bis zum Deaktivieren", dafür "Lautsprecher danach zurückstellen" (an, 1.26.0)`, await dlg("return !d.querySelector('[data-wf=\"until\"]') && d.querySelector('[data-wf=\"restore\"]')?.getAttribute('aria-checked') === 'true' && !!d.querySelector('[data-wf=\"waitend\"]')"));
+    check(`${tag}: Ton danach: kein "bis zum Deaktivieren", dafür "Lautsprecher danach zurückstellen" (an, 1.26.0)`, await dlg("return !d.querySelector('[data-wf=\"until\"]') && d.querySelector('[data-wf=\"restore\"]')?.getAttribute('aria-checked') === 'true' && !!d.querySelector('[data-seg=\"waitmode\"]')"));
     await s.ev("const i=r.querySelector('#ag-step .ag-combo input, #ag-step input[type=\"search\"], #ag-step input'); i.focus(); i.value='Sonos'; i.dispatchEvent(new Event('input', { bubbles: true })); return 1");
     await s.waitFor("return !!r.querySelector('#ag-step [data-wf=\"pick\"]')");
     await s.ev("r.querySelector('#ag-step [data-wf=\"pick\"]').click(); return 1");
-    await s.ev("r.querySelector('#ag-step [data-wf=\"waitend\"]').click(); return 1");
+    await s.ev("r.querySelector('#ag-step [data-wf=\"waitmode\"][data-value=\"done\"]').click(); return 1");
     await s.tap('#ag-step [data-wf="apply"]');
     await s.waitFor("return !r.getElementById('ag-step').open && r.querySelectorAll('.ag-wf-after .ag-wf-step').length === 2");
     const second = (await after())[1];
@@ -63,7 +63,7 @@ for (const lang of ["de", "en"]) {
     check(`${tag}: Pfeil nach oben verschiebt innerhalb der Liste danach`, await s.waitFor("const a=r.host.actions; return a.draft.after[a.trigger][0].type === 'sound' && JSON.stringify(a.draft.wf) === JSON.stringify(a.system.workflows)"));
     await s.ev("r.querySelector('.ag-wf-after .ag-wf-step[data-index=\"0\"] [data-wf=\"edit\"]').click(); return 1");
     await s.waitFor("return r.getElementById('ag-step').open && !!r.querySelector('#ag-step .ag-tone')");
-    check(`${tag}: Bearbeiten öffnet den Schritt der Liste danach (Ton, ohne "bis zum Deaktivieren")`, await dlg("return !d.querySelector('[data-wf=\"until\"]') && d.querySelector('[data-wf=\"waitend\"]').getAttribute('aria-checked') === 'true'"));
+    check(`${tag}: Bearbeiten öffnet den Schritt der Liste danach (Ton, ohne "bis zum Deaktivieren")`, await dlg("return !d.querySelector('[data-wf=\"until\"]') && d.querySelector('[data-seg=\"waitmode\"] > button.on').dataset.value === 'done'"));
     await s.tap('#ag-step [data-wf="close"]');
     await s.waitFor("return !r.getElementById('ag-step').open");
     await s.page.screenshot({ path: `${outDir}after-${lang}-${mobile ? "mobile" : "desktop"}.png`, fullPage: false });
@@ -88,7 +88,7 @@ for (const lang of ["de", "en"]) {
     check(`${tag}: Auswahl beim Alarm mit allen neun Schritten (mit Voralarm und Aktions-Gruppe, ohne Aktivierungston)`, (await dlg("return d.querySelectorAll('[data-wf=\"kind\"]').length")) === 9);
     await s.tap('#ag-step [data-wf="kind"][data-kind="sound"]');
     await s.waitFor("return !!r.querySelector('#ag-step .ag-tone')");
-    const snd = await dlg("return { wait: d.querySelector('[data-wf=\"waitend\"]').getAttribute('aria-checked'), restore: d.querySelector('[data-wf=\"restore\"]').getAttribute('aria-checked'), until: !!d.querySelector('[data-wf=\"until\"]') }");
+    const snd = await dlg("return { wait: String(d.querySelector('[data-seg=\"waitmode\"] > button.on').dataset.value !== 'side'), restore: d.querySelector('[data-wf=\"restore\"]').getAttribute('aria-checked'), until: !!d.querySelector('[data-wf=\"until\"]') }");
     check(`${tag}: neuer Alarmton: "${t.waitOpt}" aus (läuft weiter), "${t.restore}" an, "bis zum Deaktivieren" möglich`, snd.wait === "false" && snd.restore === "true" && snd.until, JSON.stringify(snd));
     await s.tap('#ag-step [data-wf="close"]');
     if (await s.ev("return r.getElementById('ag-discard').open")) await s.tap('#ag-discard [data-dlg="discard"], #ag-discard .ag-btn.primary');

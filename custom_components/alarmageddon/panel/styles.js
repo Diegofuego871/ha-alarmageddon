@@ -694,6 +694,19 @@ dialog.ag-sheetdlg > .ag-side-body:focus, .ag-sheet > .ag-side-body:focus { outl
 :host([narrow]) .ag-ef-range { max-width: none; min-width: 0; }
 .ag-ef-range .ag-range { max-width: none; }
 .ag-ef-val { font-weight: 500; color: var(--ag-text); font-variant-numeric: tabular-nums; }
+/* Regler der Lautstärke (1.143.0, Mockup lautstaerke-regler-v1, Variante E): Spur mit Füllung und Symbol, rechts das Zahlfeld. Die Spur ist genau
+   so hoch wie ein Schalter (.ag-toggle, 22 px, Wunsch des Nutzers 2026-12-05) und gleich gerundet. Das echte input[type=range] liegt unsichtbar
+   darüber (Ziehen, Tastatur) und reicht oben und unten über die Spur hinaus, damit man es am Handy trifft; die Füllung folgt --vs. Bei kleinen
+   Werten bleibt die Füllung so breit wie das Symbol, damit es immer auf Farbe steht. */
+.ag-vs-line { display: flex; align-items: center; gap: 10px; }
+.ag-vs-track { position: relative; flex: 1; min-width: 0; height: 22px; border-radius: 999px; background: color-mix(in srgb, var(--ag-text) 25%, transparent); }
+.ag-vs-track > i { position: absolute; left: 0; top: 0; bottom: 0; width: max(30px, var(--vs, 0%)); border-radius: 999px; background: var(--ag-primary); }
+.ag-vs-track.zero > i { background: color-mix(in srgb, var(--ag-text2) 70%, var(--ag-card)); }
+.ag-vs-ic { position: absolute; left: 8px; top: 50%; transform: translateY(-50%); display: flex; color: #fff; pointer-events: none; }
+.ag-vs-range { position: absolute; left: 0; right: 0; top: -9px; bottom: -9px; width: 100%; height: auto; margin: 0; opacity: 0; cursor: pointer; touch-action: pan-y; }
+.ag-vs-track:has(.ag-vs-range:focus-visible) { outline: 2px solid var(--ag-primary); outline-offset: 2px; }
+.ag-vs-num { flex: none; }
+.ag-num.ag-vs-num input { width: 64px; height: 32px; padding: 0 4px; text-align: center; font-weight: 500; }
 .ag-req { font-size: 11px; font-weight: 400; color: var(--ag-error); }
 .ag-opt { border: 1px solid var(--ag-divider); border-radius: 12px; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; }
 .ag-more { margin: 10px 0; border-top: 1px solid var(--ag-divider); padding-top: 8px; }

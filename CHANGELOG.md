@@ -7,7 +7,19 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.143.0] - 2026-12-05
+
+Includes the changes from 1.142.1.
+
+### Changed
+
+- Action editor: every step now chooses under "Flow" what the flow waits for, in a tab bar with icons, instead of the switch "Wait until the action has finished": "In parallel" (default) or the end of the step ("Until switched on" for a device, "Until the sound ends" for a sound, "Until done" for a scene and a custom service, "Until the group is done" for a group). The pill on the card uses the same words. Where waiting is not possible (a sound until disarmed, a tone that follows a delay, a group "until disarmed") only "In parallel" can be chosen. Saved flows and their behaviour do not change.
+- Every tab bar in the panel now carries an icon on each tab (bars whose tabs are plain numbers or periods of time stay as they are).
+- Volume: the slider is now a wide track with a fill in the accent colour and a speaker icon that follows the level, as high as a switch, with a number field to its right for the exact value (0 to 100 %). It applies to sounds (also per media player), critical notifications and the rules of the monitoring. The value can now be set in steps of 1 %.
+
 ## [1.142.1] - 2026-12-05
+
+Not released; included in 1.143.0.
 
 ### Changed
 
@@ -3270,7 +3282,7 @@ First pre-release: the alarm core with Apple HomeKit support. The graphical setu
 - **Restart:** state, delays and alarm continue after a restart or when the options change. An entry delay that ran out during the restart becomes an alarm. A sensor that comes back from "unavailable" as open does not trigger.
 - **Languages:** English and German.
 
-[1.142.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.142.1
+[1.143.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.143.0
 [1.142.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.142.0
 [1.141.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.141.0
 [1.140.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.140.0

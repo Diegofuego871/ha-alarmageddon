@@ -6,7 +6,7 @@
 // Testmeldungen gehen mit dem gespeicherten Stand hinaus.
 
 const V = new URL(import.meta.url).search;
-const { ic, esc, errText, chapter, MODE_KEY, MODE_ICON, onceBtn, paintOnce, runOnce, rowIcon, perModeIcon } = await import(`./common.js${V}`);
+const { ic, esc, errText, chapter, MODE_KEY, MODE_ICON, onceBtn, paintOnce, runOnce, rowIcon, perModeIcon, volumeSlider } = await import(`./common.js${V}`);
 
 // Arten je Gruppe in der Reihenfolge der Anzeige, mit Symbol
 const GROUPS = {
@@ -411,7 +411,7 @@ export class NotifyUi {
       // Zustellung: kritisch (mit Lautstärke), in Home Assistant stehen lassen
       const pct = Math.round(s.volume * 100);
       body += this._sec(this._t("fldNtDelivery"), this._row(`data-nt="critical" data-kind="${kind}"${md}`, s.critical, this._t("ntCriticalShort"), this._t("fldNtCriticalHint"))
-        + (s.critical ? `<div class="ag-ef-range"><label><span>${esc(this._t("ntVolumeShort"))}</span><b class="ag-ef-val ag-vol" data-kind="${kind}"${md}>${pct} %</b></label><input type="range" class="ag-range" min="0" max="100" step="5" data-nt="volume" data-kind="${kind}"${md} value="${pct}" aria-label="${esc(`${name}: ${this._t("ntVolumeShort")}`)}"></div>` : "")
+        + (s.critical ? volumeSlider(this._t("ntVolumeShort"), `data-nt="volume" data-kind="${kind}"${md}`, pct, `${name}: ${this._t("ntVolumeShort")}`) : "")
         + this._row(`data-nt="persistent" data-kind="${kind}"${md}`, s.persistent, this._t("ntPersistent"), this._t("ntPersistentHint")));
       // Eigene Einstellungen der Meldung: Zahlen, Knöpfe der Meldung, "Melden, wenn er wieder antwortet"
       const own = this._numbers(kind)
@@ -576,8 +576,6 @@ export class NotifyUi {
       if (mode) this._setOwn(kind, mode, "volume", Number(el.value) / 100);
       else this.draft.types[kind].volume = Number(el.value) / 100;
       this.saveState = null;
-      const label = el.closest(".ag-ef-range")?.querySelector(".ag-vol");
-      if (label) label.textContent = `${el.value} %`;
       this.renderFoot();
       return true;
     }

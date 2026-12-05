@@ -25,11 +25,15 @@ const c = (v) => `<div class="row c"><div class="lbl"><span>Lautstärke</span><b
 // D: wie A, dazu Minus und Plus für genaue Schritte von 5 % (am Handy leichter als Ziehen)
 const d = (v) => `<div class="row d"><div class="lbl"><span>Lautstärke</span></div><div class="d-line"><button class="step">−</button><div class="a-track ${v === 0 ? "zero" : ""}"><i style="width:max(44px, ${v}%)"></i><span class="a-ic">${ic(level(v), 20)}</span><b class="a-val ${v > 60 ? "in" : ""}">${v === 0 ? "Stumm" : `${v} %`}</b></div><button class="step">+</button></div></div>`;
 
+// E (Wunsch des Nutzers nach v1): wie A, rechts daneben ein Zahlfeld für den genauen Wert; der Wert steht darum nicht mehr in der Spur
+const e = (v) => `<div class="row e"><div class="lbl"><span>Lautstärke</span></div><div class="d-line"><div class="a-track ${v === 0 ? "zero" : ""}"><i style="width:max(44px, ${v}%)"></i><span class="a-ic">${ic(level(v), 20)}</span></div><span class="num"><input value="${v}" readonly><span>%</span></span></div></div>`;
+
 const VARIANTS = [
   ["Heute", "Regler des Browsers: dünne Spur, kleiner Griff, Wert als Text rechts oben.", now],
-  ["A · Breite Spur mit Füllung (Empfehlung)", "36 px hoch, die Füllung in der Akzentfarbe, Symbol des Lautsprechers folgt dem Pegel (stumm, leise, mittel, laut), der Wert steht in der Spur. Die ganze Fläche lässt sich ziehen.", a],
+  ["A · Breite Spur mit Füllung (Empfehlung)", "32 px hoch, die Füllung in der Akzentfarbe, Symbol des Lautsprechers folgt dem Pegel (stumm, leise, mittel, laut), der Wert steht in der Spur. Die ganze Fläche lässt sich ziehen.", a],
   ["B · Schlanke Spur mit grossem Griff", "Spur 6 px mit Füllung, Griff 24 px, leise und laut als Symbole an den Enden, der Wert als Pille.", b],
   ["C · Pegel in Stufen", "20 Balken (je 5 %), die nach rechts wachsen. Zeigt die Schritte, braucht aber mehr Höhe und ist am Handy schmal zu treffen.", c],
+  ["E · Wie A, mit Zahlfeld rechts (gewählt)", "Die breite Spur zum Ziehen, rechts daneben ein Zahlfeld für den genauen Wert (0 bis 100). Beide zeigen immer denselben Wert; in der Spur steht nur noch das Symbol.", e],
   ["D · Wie A, mit Minus und Plus", "Die breite Spur, dazu zwei Knöpfe für genaue Schritte von 5 %.", d],
 ];
 const LEVELS = [0, 35, 70, 100];
@@ -54,8 +58,8 @@ h2{margin:0 0 6px;font-size:19px} h3{margin:18px 0 10px;font-size:13px;font-weig
 .n-track i{position:absolute;left:0;top:0;bottom:0;border-radius:2px;background:var(--pri)}
 .n-track u{position:absolute;top:50%;width:14px;height:14px;margin:-7px 0 0 -7px;border-radius:50%;background:var(--pri)}
 /* A */
-.a-track{position:relative;height:38px;border-radius:12px;background:var(--track);overflow:hidden;flex:1;min-width:0}
-.a-track i{position:absolute;left:0;top:0;bottom:0;background:var(--pri);border-radius:12px}
+.a-track{position:relative;height:32px;border-radius:10px;background:var(--track);overflow:hidden;flex:1;min-width:0}
+.a-track i{position:absolute;left:0;top:0;bottom:0;background:var(--pri);border-radius:10px}
 .a-track.zero i{background:color-mix(in srgb,var(--text2) 45%,var(--track))}
 .a-ic{position:absolute;left:12px;top:50%;transform:translateY(-50%);color:var(--on);display:flex}
 .a-val{position:absolute;right:12px;top:50%;transform:translateY(-50%);font-weight:600;font-size:13px;font-variant-numeric:tabular-nums;color:var(--text)}
@@ -70,7 +74,10 @@ h2{margin:0 0 6px;font-size:19px} h3{margin:18px 0 10px;font-size:13px;font-weig
 /* C */
 .c-bars{flex:1;display:flex;align-items:flex-end;gap:3px;height:34px}
 .c-bars i{flex:1;border-radius:2px;background:var(--track)} .c-bars i.on{background:var(--pri)}
+/* E */
+.num{display:flex;align-items:center;gap:6px;flex:none;color:var(--text2);font-size:13px}
+.num input{width:64px;height:32px;border-radius:10px;border:1px solid var(--div);background:color-mix(in srgb,var(--text) 5%,var(--card));color:var(--text);font:inherit;font-size:15px;font-weight:500;text-align:center;font-variant-numeric:tabular-nums}
 /* D */
-.step{width:38px;height:38px;flex:none;border-radius:50%;border:1px solid var(--div);background:transparent;color:var(--text);font-size:20px;line-height:1;font-weight:500}
+.step{width:32px;height:32px;flex:none;border-radius:50%;border:1px solid var(--div);background:transparent;color:var(--text);font-size:20px;line-height:1;font-weight:500}
 `;
 writeFileSync(join(here, "index.html"), `<!doctype html><html lang="de"><meta charset="utf-8"><title>Regler der Lautstärke</title><style>${css}</style><body>${section("dark")}${section("light")}</body></html>`);

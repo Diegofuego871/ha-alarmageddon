@@ -5,7 +5,7 @@
 // (monitor.check_monitors, schemas.MONITORS).
 
 const V = new URL(import.meta.url).search;
-const { ic, esc, fmtDur, MODE_KEY, MODE_ICON, chapter, iconTitle, errText, onceBtn, paintOnce, runOnce } = await import(`./common.js${V}`);
+const { ic, esc, fmtDur, MODE_KEY, MODE_ICON, chapter, iconTitle, errText, onceBtn, paintOnce, runOnce, volumeSlider } = await import(`./common.js${V}`);
 const { loaderHtml, loaderStart } = await import(`./loader.js${V}`);
 
 const ALL_MODES = ["home", "away", "night"];
@@ -819,7 +819,7 @@ export class MonitorUi {
         <div class="ag-ef"><label class="ag-ef-l">${esc(this._t("monRecipients"))}</label><div class="ag-rpills">${pills || `<span class="ag-t2 ag-small">${esc(this._t("monDefaultTargets"))}</span>`}</div>${select}<span class="ag-ef-h">${esc(this._t("monRecipientsHint"))}</span></div>
         <div class="ag-ef-row"><button class="ag-toggle ${form.critical ? "on" : ""}" data-wf="mon-critical" role="switch" aria-checked="${form.critical}" aria-label="${esc(this._t("monCriticalLabel"))}"></button>
           <div class="ag-settx"><b>${esc(this._t("monCriticalLabel"))}</b><small>${esc(this._t("monCriticalHint"))}</small></div></div>
-        ${form.critical ? `<div class="ag-ef-range"><label><span>${esc(this._t("ntVolumeShort"))}</span><b class="ag-ef-val">${Math.round(Number(form.volume ?? 1) * 100)} %</b></label><input type="range" class="ag-range" data-wf="mon-vol" min="0" max="100" step="5" value="${Math.round(Number(form.volume ?? 1) * 100)}" aria-label="${esc(this._t("ntVolumeShort"))}"></div>` : ""}`;
+        ${form.critical ? volumeSlider(this._t("ntVolumeShort"), 'data-wf="mon-vol"', Number(form.volume ?? 1) * 100) : ""}`;
     } else if (form.type === "action") {
       const domain = form.entity.split(".")[0];
       const choices = ACTIONS[domain] || [];
@@ -1063,7 +1063,6 @@ export class MonitorUi {
     // Felder des Fensters: nur den Entwurf und die Meldung nachführen (ein Neuaufbau nähme den Fokus)
     if (this.step && act === "mon-vol") {
       this.step.form.volume = Number(el.value) / 100;
-      el.closest(".ag-ef-range").querySelector(".ag-ef-val").textContent = `${el.value} %`;
       return true;
     }
     if (this.step && ["mon-sf"].includes(act)) {

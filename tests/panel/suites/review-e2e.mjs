@@ -168,14 +168,14 @@ for (const lang of ["de", "en"]) {
       check(`${tag}: keine gestrichelte Verbindung mehr`, await s.ev("return !r.querySelector('.ag-wf-plus.par')"));
       await s.ev(`r.querySelector('.ag-wf-step[data-index="0"] [data-wf="edit"]').click()`);
       await s.page.waitForTimeout(300);
-      const row = await s.ev(`const t=r.querySelector('#ag-step [data-wf="waitend"]'); return { on: t.classList.contains("on"), disabled: t.disabled }`);
-      check(`${tag}: im Editor ist "Warten, bis die Aktion beendet ist" aus und fest`, !row.on && row.disabled, JSON.stringify(row));
+      const row = await s.ev(`const t=r.querySelector('#ag-step [data-wf="waitmode"][data-value="done"]'); return { on: t.classList.contains("on"), disabled: t.disabled }`);
+      check(`${tag}: im Editor ist das Warten ("Bis der Ton endet") aus und fest`, !row.on && row.disabled, JSON.stringify(row));
       await s.ev(`r.querySelector('#ag-step [data-wf="apply"]').click()`);
       await s.page.waitForTimeout(300);
       // Speichern (nach einer Änderung am zweiten Schritt: dort das Warten ausschalten)
       await s.ev(`r.querySelector('.ag-wf-step[data-index="1"] [data-wf="edit"]').click()`);
       await s.page.waitForTimeout(300);
-      await s.ev(`r.querySelector('#ag-step [data-wf="waitend"]').click()`);
+      await s.ev(`r.querySelector('#ag-step [data-wf="waitmode"][data-value="side"]').click()`);
       await s.ev(`r.querySelector('#ag-step [data-wf="apply"]').click()`);
       await s.page.waitForTimeout(300);
       await s.tap('[data-wf="save"]');

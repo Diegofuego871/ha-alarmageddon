@@ -54,7 +54,7 @@ for (const lang of ["de", "en"]) {
     check(`${tag}: jede Art trägt ein Symbol (${mobile ? "über" : "neben"} dem Text), drei verschiedene`, gLook.length === 3 && gLook.every((x) => x && x.fits && (mobile ? x.above : x.beside)) && new Set(gLook.map((x) => x.mark)).size === 3 && gLook[0].mark.includes("3×"), JSON.stringify(gLook.map((x) => x && { ...x, mark: x.mark.length })));
     check(`${tag}: Fenster der Gruppe: Reiterleiste mit Kapsel, beim Alarm drei Arten (Anzahl, Dauer, bis deaktiviert)`, await s.ev("const seg=r.querySelector('#ag-step [data-seg=\"gmode\"]'); return !!seg && seg.querySelectorAll('button').length === 3 && !!seg.querySelector('.ag-pill') && seg.querySelector('button.on').dataset.value === 'count'"));
     await s.ev("const i=r.querySelector('#ag-step [data-key=\"gName\"]'); i.value='Blinken'; i.dispatchEvent(new Event('input',{bubbles:true})); const c=r.querySelector('#ag-step [data-key=\"gCount\"]'); c.value='4'; c.dispatchEvent(new Event('input',{bubbles:true})); return 1");
-    await s.tap('#ag-step [data-wf="waitend"]');
+    await s.tap('#ag-step [data-wf="waitmode"][data-value="done"]');
     await s.tap('#ag-step [data-wf="apply"]');
     await s.waitFor("return !r.getElementById('ag-step').open");
     const made = (await draft("main"))[0];
@@ -87,7 +87,7 @@ for (const lang of ["de", "en"]) {
     await s.tap('.ag-wf-main > .ag-wf-group[data-index="0"] > .ag-wf-ghead [data-wf="edit"]');
     await s.waitFor("return !!r.querySelector('#ag-step [data-seg=\"gmode\"]')");
     await s.tap('#ag-step [data-wf="gmode"][data-value="until_disarmed"]');
-    check(`${tag}: "bis deaktiviert": der Schalter "Warten, bis ... beendet ist" ist aus und gesperrt`, await s.waitFor("const b=r.querySelector('#ag-step [data-wf=\"waitend\"]'); return !!b && b.disabled && !b.classList.contains('on')"));
+    check(`${tag}: "bis deaktiviert": in "Ablauf" ist nur "Gleichzeitig" wählbar, das Warten ist gesperrt`, await s.waitFor("const b=r.querySelector('#ag-step [data-wf=\"waitmode\"][data-value=\"done\"]'); return !!b && b.disabled && !b.classList.contains('on') && r.querySelector('#ag-step [data-seg=\"waitmode\"] > button.on').dataset.value === 'side'"));
     await s.tap('#ag-step [data-wf="apply"]');
     await s.waitFor("return !r.getElementById('ag-step').open");
     const endless = (await draft("main"))[0];

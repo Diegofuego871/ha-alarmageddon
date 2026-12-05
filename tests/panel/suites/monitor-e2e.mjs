@@ -227,9 +227,9 @@ return { bg: seg.style.background, dark, alarm: bs.filter((b) => b.dataset.trigg
     check(`${tag}: der Entwurf kennt den eingefügten Platzhalter (Änderung wird gespeichert)`, await s.ev("const s=r.host.actions.mon.step.form; return s.title.includes('{value}') && s.message.includes('{unit}')"));
     check(`${tag}: ohne "kritisch" kein Regler für die Lautstärke`, await s.ev("return !r.querySelector('#ag-monstep [data-wf=\"mon-vol\"]')"));
     await s.tap('#ag-monstep [data-wf="mon-critical"]');
-    check(`${tag}: mit "kritisch" erscheint der Regler "${t.volume}", Standard 100 %`, await s.waitFor("const i=r.querySelector('#ag-monstep [data-wf=\"mon-vol\"]'); return !!i && i.value === '100' && /100 %/.test(i.closest('.ag-ef-range').innerText)"));
+    check(`${tag}: mit "kritisch" erscheint der Regler "${t.volume}", Standard 100 %`, await s.waitFor("const i=r.querySelector('#ag-monstep [data-wf=\"mon-vol\"]'); return !!i && i.value === '100' && i.closest('.ag-vs').querySelector('[data-vs=\"num\"]').value === '100'"));
     await s.ev("const i=r.querySelector('#ag-monstep [data-wf=\"mon-vol\"]'); i.value='60'; i.dispatchEvent(new Event('input', { bubbles: true })); return 1");
-    check(`${tag}: Regler auf 60 %: Anzeige und Entwurf folgen, ohne Neuaufbau`, await s.ev("const d=r.getElementById('ag-monstep'); return /60 %/.test(d.querySelector('.ag-ef-range').innerText) && r.host.actions.mon.step.form.volume === 0.6"));
+    check(`${tag}: Regler auf 60 %: Anzeige und Entwurf folgen, ohne Neuaufbau`, await s.ev("const d=r.getElementById('ag-monstep'); return d.querySelector('.ag-vs [data-vs=\"num\"]').value === '60' && d.querySelector('.ag-vs-track').style.getPropertyValue('--vs') === '60%' && r.host.actions.mon.step.form.volume === 0.6"));
     await (await s.el('#ag-monstep select[data-wf="mon-target-add"]')).selectOption("notify.mobile_app_tablet");
     check(`${tag}: Empfänger als Pille, "kritisch" an`, await s.waitFor("const d=r.getElementById('ag-monstep'); return /mobile_app_tablet/.test(d.querySelector('.ag-rpills').innerText) && d.querySelector('[data-wf=\"mon-critical\"]').getAttribute('aria-checked') === 'true'"));
     await s.tap('[data-wf="mon-step-apply"]');

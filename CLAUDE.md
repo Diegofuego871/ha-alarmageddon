@@ -544,6 +544,18 @@ Alarmageddon ist ein Sicherheitsprodukt: Tests sichern Zusagen, nicht Zeilen. Ve
 Klassen und Präfix (`--ag-`) für Alarmageddon neu. Details in
 `docs/DESIGN.md`.
 
+- **Jede Reiterleiste trägt Symbole (Vorgabe des Nutzers, 2026-12-05, seit 1.143.0):** jeder Reiter einer Reiterleiste hat ein sprechendes Symbol vor
+  dem Text, auf dem Handy bei drei oder mehr Reitern über dem Text (`.ag-wseg`, `.ag-pl-stack`). Ausgenommen sind nur Leisten, deren Reiter reine Zahlen
+  oder Zeitwerte sind (Zeitraum, Sekunden, Schrittweite, Tempo) und die Kacheln `.ag-sv-tiles`. Eine neue Leiste kommt in die Suite `tabicons-e2e.mjs`.
+- **"Ablauf" statt Schalter (seit 1.143.0, Entscheid des Nutzers 2026-12-05):** worauf ein Schritt wartet, wählt man in der Reiterleiste "Ablauf"
+  (`actions.js _waitModeRow`): "Gleichzeitig" (nie mehr "Nebenher") oder das Ende des Schritts, mit Worten und Symbol je Schrittart (`_waitItems`); wo
+  sich nicht warten lässt, ist nur "Gleichzeitig" wählbar (`_waitFixed`, Reiter gesperrt, Hinweis darunter). Die Pille der Karte nennt dieselben Worte.
+  Nie wieder ein Schalter "Warten, bis die Aktion beendet ist". Gespeichert wird unverändert `wait` und `wait_undo`. Suiten `groupwait-e2e.mjs`, `group-e2e.mjs`.
+- **Regler der Lautstärke (seit 1.143.0, Wunsch und Entscheide des Nutzers 2026-12-05, Mockup `lautstaerke-regler-v1`, Variante E):** immer der Baustein
+  `common.js volumeSlider(label, attr, wert)`: Spur mit Füllung in der Akzentfarbe und Lautsprecher-Symbol je Pegel, **genau so hoch und gleich gerundet
+  wie ein Schalter** (`.ag-toggle`, 22 px), rechts ein Zahlfeld für den genauen Wert (0 bis 100, Schritt 1). Das echte `input[type=range]` liegt
+  unsichtbar darüber (Trefferfläche über die Spur hinaus) und trägt die Attribute der Seite; das Panel hält alles gleich (`_onInput`, `_onChange`,
+  `volumePaint`). Nie wieder ein eigener Regler für eine Lautstärke. Suite `volslider-e2e.mjs`.
 - **Auswahlknöpfe:** Jede Auswahl in Reiter- oder Segmentform ist eine
   Reiterleiste mit gleitender Kapsel am gewählten Knopf. Nie eine eigene
   Segmentleiste ohne Kapsel. Grösse darf abweichen, Stil nie. Eine Leiste

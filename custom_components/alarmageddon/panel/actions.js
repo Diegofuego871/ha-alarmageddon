@@ -4,7 +4,7 @@
 // (workflow.py); Entwurf mit "Speichern". Schritte lassen sich am Griff ziehen und einzeln testen.
 
 const V = new URL(import.meta.url).search;
-const { ic, esc, fmtDur, MODE_ICON, MODE_KEY, errText, onceBtn, paintOnce, runOnce, copyBtn, copyValue, perModeIcon, iconTitle } = await import(`./common.js${V}`);
+const { ic, esc, fmtDur, MODE_ICON, MODE_KEY, errText, onceBtn, paintOnce, runOnce, copyBtn, copyValue, perModeIcon, iconTitle, volumeSlider } = await import(`./common.js${V}`);
 const { MonitorUi } = await import(`./monitor.js${V}`);
 const { XferUi } = await import(`./xfer.js${V}`);
 const { suggest, applySuffix } = await import(`./healthcheck.js${V}`);
@@ -92,6 +92,8 @@ function waitVariant(f) {
   return f.action === "off" ? "off" : "on";
 }
 // Symbole der beiden Enden in der Wahl des Ablaufs: das des gewählten Knopfs unter "Aktion" und das seines Gegenteils
+// Schritte, die einen Ton spielen: der Ablauf kann auf das Ende des Tons warten
+const TONE_KINDS = ["sound", "chime", "dechime", "prealarm"];
 const waitIcons = (f) => (f.action === "toggle" ? [ACTION_ICON.toggle, "undo"] : f.action === "off" ? [ACTION_ICON.off, ACTION_ICON.on] : [ACTION_ICON.on, ACTION_ICON.off]);
 // Sekunden bis zum Gegenteil eines Schritts "Gerät schalten", 0 ohne Rückgängig. Genau, was gespeichert würde (nur mit Gegendienst)
 const undoAfter = (f) => (f?.kind === "device" ? toStepBase(f).undo_after || 0 : 0);
@@ -1092,10 +1094,16 @@ export class ActionsUi {
   // das im Fenster des Schritts.
   _waitPill(f) {
     if (!f.wait || !["device", "sound", "chime", "dechime", "prealarm", "scene", "custom", "group"].includes(f.kind) || (f.kind === "sound" && f.until) || (f.kind === "group" && f.gMode === "until_disarmed")) return "";
-    // Mit Rückgängig sagt die Pille genau, worauf gewartet wird (1.141.1): auf den Aufruf oder auf das Gegenteil nach der Zeit
+    // Die Pille sagt genau, worauf gewartet wird (1.141.1 mit Rückgängig, seit 1.143.0 bei jedem Schritt): dieselben Worte wie der Reiter im Fenster
     const undo = undoAfter(f);
-    const v = undo ? waitVariant(f) : "";
-    const text = !undo ? this._t("wfWaits") : waitsUndo(f) ? this._t("wfWaitsUndo", { state: this._t(`wwPart_${WAIT_BACK[v]}`), time: fmtDur(undo) }) : this._t("wfWaitsDone", { state: this._t(`wwPart_${v}`) });
+    let text;
+    if (TONE_KINDS.includes(f.kind)) text = this._t("wfWaitsTone");
+    else if (f.kind === "group") text = this._t("wfWaitsGroup");
+    else if (f.kind !== "device") text = this._t("wfWaitsDone", { state: this._t("wwPart_toggle") });
+    else {
+      const v = waitVariant(f);
+      text = waitsUndo(f) ? this._t("wfWaitsUndo", { state: this._t(`wwPart_${WAIT_BACK[v]}`), time: fmtDur(undo) }) : this._t("wfWaitsDone", { state: this._t(`wwPart_${v}`) });
+    }
     return `<span class="ag-waitpill">${ic("timer", 14)}<span>${esc(text)}</span></span>`;
   }
 
@@ -1329,13 +1337,11 @@ export class ActionsUi {
   }
 
   // Nicht abwarten: der nächste Schritt startet sofort; sinnvoll für lange Töne und träge Geräte
-  // "Warten, bis die Aktion beendet ist": aus ist der Standard (der nächste Schritt startet sofort)
-  _waitRow(f) {
+  // Worauf der Ablauf wartet (seit 1.143.0 bei jedem Schritt eine Reiterleiste statt des Schalters "Warten, bis die Aktion beendet ist", Wunsch des
+  // Nutzers 2026-12-05): "Gleichzeitig" ist der Standard (der nächste Schritt startet sofort). `plain`: ohne eigene Beschriftung (das Kapitel heisst schon so)
+  _waitRow(f, plain = false) {
     if (!["device", "sound", "chime", "dechime", "prealarm", "scene", "custom", "group"].includes(f.kind)) return "";
-    if (undoAfter(f)) return this._waitModeRow(f);
-    const endlessGroup = f.kind === "group" && f.gMode === "until_disarmed";
-    const fixed = (f.kind === "sound" && f.until) || ((f.kind === "chime" || f.kind === "prealarm") && f.delay) || endlessGroup;
-    return `<div class="ag-ef ag-ef-row"><div class="ag-settx"><b>${esc(this._t("fldWait"))}</b><small>${esc(this._t(fixed ? (endlessGroup ? "grpFlowUntil" : (f.kind === "chime" || f.kind === "prealarm") && f.delay ? "wfFlowDelay" : "wfFlowUntil") : "fldWaitHint"))}</small></div>${this._toggle(`data-wf="waitend"${fixed ? " disabled" : ""}`, f.wait && !fixed, "fldWait")}</div>`;
+    return this._waitModeRow(f, plain);
   }
 
   // "Rückgängig" gibt es nur im Ablauf beim Alarm: nach dem Quittieren folgt nichts mehr, das etwas zurückstellen könnte
@@ -1351,28 +1357,57 @@ export class ActionsUi {
     return `${row}${this._undoRow(f)}${this._waitRow(f)}`;
   }
 
-  // "Gerät schalten" mit Rückgängig (1.141.1): eine Reiterleiste statt des Schalters "Warten", denn es gibt zwei Enden: den Aufruf
-  // (höchstens 10 Sekunden) und das Gegenteil nach der Zeit. Bis 1.141.0 wartete der Schalter nur auf den Aufruf, ohne dass es dastand.
+  // Eine Reiterleiste statt des Schalters "Warten" (1.141.1 für "Gerät schalten" mit Rückgängig, seit 1.143.0 für jeden Schritt). Mit Rückgängig gibt
+  // es zwei Enden: den Aufruf (höchstens 10 Sekunden) und das Gegenteil nach der Zeit; sonst eines (der Aufruf, das Ende des Tons, die letzte Runde).
   _waitMode(f) {
-    return !f.wait ? "side" : f.waitUndo ? "undo" : "done";
+    return this._waitFixed(f) || !f.wait ? "side" : f.waitUndo && undoAfter(f) ? "undo" : "done";
   }
 
-  _waitModeRow(f) {
-    const v = waitVariant(f);
-    // Symbole (1.142.1, Wunsch des Nutzers 2026-12-05): "Gleichzeitig" zwei Pfeile, die beiden Enden tragen das Symbol ihres Knopfs unter "Aktion"
-    // (Einschalten, Ausschalten, Umschalten), damit man ohne Lesen sieht, worauf der Ablauf wartet
-    const [doneIcon, backIcon] = waitIcons(f);
-    const items = [["side", this._t("wwSide"), "flowSide"], ["done", this._t("wwUntil", { state: this._t(`wwPart_${v}`) }), doneIcon], ["undo", this._t("wwUntil", { state: this._t(`wwPart_${WAIT_BACK[v]}`) }), backIcon]];
-    const seg = this.host._segHtml("waitmode", items, this._waitMode(f), 'data-wf="waitmode" data-value', "ag-wseg");
-    return `<div class="ag-ef ag-wmode"><div class="ag-ef-l">${esc(this._t("fldWaitMode"))}</div>${seg}<div class="ag-ef-h" data-wf-hint>${esc(this._waitModeHint(f))}</div></div>`;
+  // Schritte, die nie von selbst enden oder erst mit der Verzögerung: auf sie lässt sich nicht warten (der Text dazu steht unter der Leiste)
+  _waitFixed(f) {
+    if (f.kind === "group" && f.gMode === "until_disarmed") return "grpFlowUntil";
+    if ((f.kind === "chime" || f.kind === "prealarm") && f.delay) return "wfFlowDelay";
+    if (f.kind === "sound" && f.until) return "wfFlowUntil";
+    return "";
+  }
+
+  // Die Reiter: "Gleichzeitig" und die Enden, auf die der Schritt warten kann, je mit Symbol
+  _waitItems(f) {
+    const items = [["side", this._t("wwSide"), "flowSide"]];
+    if (f.kind === "device") {
+      const v = waitVariant(f);
+      // Die beiden Enden tragen das Symbol ihres Knopfs unter "Aktion" (Einschalten, Ausschalten, Umschalten)
+      const [doneIcon, backIcon] = waitIcons(f);
+      items.push(["done", this._t("wwUntil", { state: this._t(`wwPart_${v}`) }), doneIcon]);
+      if (undoAfter(f)) items.push(["undo", this._t("wwUntil", { state: this._t(`wwPart_${WAIT_BACK[v]}`) }), backIcon]);
+    } else if (TONE_KINDS.includes(f.kind)) items.push(["done", this._t("wwUntilTone"), "tone"]);
+    else if (f.kind === "group") items.push(["done", this._t("wwUntilGroup"), "check"]);
+    else items.push(["done", this._t("wwUntil", { state: this._t("wwPart_toggle") }), "check"]);
+    return items;
+  }
+
+  _waitModeRow(f, plain = false) {
+    const fixed = this._waitFixed(f);
+    const cur = this._waitMode(f);
+    const seg = `<div class="ag-seg ag-wseg" role="tablist" data-seg="waitmode">${this._waitItems(f)
+      .map(([key, label, icon]) => `<button role="tab" data-wf="waitmode" data-value="${key}" class="${cur === key ? "on" : ""}" aria-selected="${cur === key}"${fixed && key !== "side" ? " disabled" : ""}>${ic(icon, 20)}<span>${esc(label)}</span></button>`)
+      .join("")}</div>`;
+    return `<div class="ag-ef ag-wmode">${plain ? "" : `<div class="ag-ef-l">${esc(this._t("fldWaitMode"))}</div>`}${seg}<div class="ag-ef-h" data-wf-hint>${esc(this._waitModeHint(f))}</div></div>`;
   }
 
   // Was die gewählte Art des Wartens bedeutet, mit der Zeit bis zum Gegenteil
   _waitModeHint(f) {
+    const fixed = this._waitFixed(f);
+    if (fixed) return this._t(fixed);
+    const mode = this._waitMode(f);
+    if (TONE_KINDS.includes(f.kind)) return this._t(mode === "side" ? "wwHintSidePlain" : "wwHintDoneTone");
+    if (f.kind === "group") return this._t(mode === "side" ? "wwHintSidePlain" : "wwHintDoneGroup");
+    if (f.kind !== "device") return this._t(mode === "side" ? "wwHintSidePlain" : "wwHintDoneCall");
     const v = waitVariant(f);
     const back = WAIT_BACK[v];
     const vars = { time: fmtDur(undoAfter(f)), done: this._t(`wwPart_${v}`), back: this._t(`wwPart_${back}`), doneNoun: this._t(`wwNoun_${v}`), backNoun: this._t(`wwNoun_${back}`) };
-    return this._t({ side: "wwHintSide", done: "wwHintDone", undo: "wwHintUndo" }[this._waitMode(f)], vars);
+    if (!undoAfter(f)) return this._t(mode === "side" ? "wwHintSidePlain" : "wwHintDonePlain", vars);
+    return this._t({ side: "wwHintSide", done: "wwHintDone", undo: "wwHintUndo" }[mode], vars);
   }
 
   // "Danach wieder rückgängig machen" (1.37.0): Gerät schalten, zum Beispiel eine Steckdose mit Sirene: ein, nach N Sekunden aus
@@ -1447,9 +1482,9 @@ export class ActionsUi {
             : `<button class="ag-iconbtn" data-wf="pv-play" data-url="${esc(current?.url || "")}" aria-label="${esc(this._t("pvPlay"))}" title="${esc(this._t("pvPlay"))}">${ic("play", 18)}</button>`}</div></div>
       <div class="ag-pv-note">${ic("info", 14)} ${esc(this._t("pvNote"))}</div>${this.edit?.uploaded && this.edit.uploaded === f.sound ? `<div class="ag-unsaved ag-unsaved-note">${esc(this._t("upStepUnsaved"))}</div>` : ""}${upload}`;
     const volume = `<div class="ag-ef-row"><div class="ag-settx"><b>${esc(this._t("fldVolumeSet"))}</b>${f.setVolume ? "" : `<small>${esc(this._t("fldVolumeKeep"))}</small>`}</div>${this._toggle('data-wf="setvol"', f.setVolume, "fldVolumeSet")}</div>
-      ${f.setVolume && !(f.perVolume && f.targets.length > 1) ? this._rangeRow('data-wf="volume"', this._t("fldVolume"), Math.round(f.volume * 100), 0, 100, 5, `${Math.round(f.volume * 100)} %`) : ""}
+      ${f.setVolume && !(f.perVolume && f.targets.length > 1) ? volumeSlider(this._t("fldVolume"), 'data-wf="volume"', f.volume * 100) : ""}
       ${f.setVolume && f.targets.length > 1 ? `<div class="ag-ef-row ag-pervol"><div class="ag-settx"><b>${esc(this._t("fldVolumePer"))}</b><small>${esc(this._t("fldVolumePerHint"))}</small></div>${this._toggle('data-wf="pervol"', f.perVolume, "fldVolumePer")}</div>` : ""}
-      ${f.setVolume && f.perVolume && f.targets.length > 1 ? f.targets.map((id) => { const v = Math.round(Number(f.volumes?.[id] ?? f.volume) * 100); return this._rangeRow(`data-wf="pvol" data-ent="${esc(id)}"`, this.host._hass?.states?.[id]?.attributes?.friendly_name || id, v, 0, 100, 5, `${v} %`); }).join("") : ""}`;
+      ${f.setVolume && f.perVolume && f.targets.length > 1 ? f.targets.map((id) => { const v = Math.round(Number(f.volumes?.[id] ?? f.volume) * 100); return volumeSlider(this.host._hass?.states?.[id]?.attributes?.friendly_name || id, `data-wf="pvol" data-ent="${esc(id)}"`, v); }).join("") : ""}`;
     return this._field("fldPlayers", this._combo(["media_player"], f, "fldSearchPlayer"))
       + this._field("fldTone", tone)
       + this._field("fldVolume", volume)
@@ -1540,7 +1575,7 @@ export class ActionsUi {
     };
     return this._ntRecipients(f)
       + this._sec("fldNtDelivery", `<div class="ag-ef-row"><div class="ag-settx"><b>${esc(this._t("ntCriticalShort"))}</b><small>${esc(this._t("fldNtCriticalHint"))}</small></div>${this._toggle('data-wf="nt-crit"', critical, "ntCriticalShort")}</div>
-        ${critical ? this._rangeRow('data-wf="nt-vol"', this._t("ntVolumeShort"), volume, 0, 100, 5, `${volume} %`) : ""}
+        ${critical ? volumeSlider(this._t("ntVolumeShort"), 'data-wf="nt-vol"', volume) : ""}
         ${notice ? `<div class="ag-ef-row"><div class="ag-settx"><b>${esc(this._t("ntPersistent"))}</b><small>${esc(this._t("ntPersistentHint"))}</small></div>${this._toggle('data-wf="notice-persist"', f.ntPersistent, "ntPersistent")}</div>` : ""}`)
       + this._sec("fldNtClick", `<select class="ag-input" data-wf="nt-click" aria-label="${esc(this._t("fldNtClick"))}">${["log", "overview", "custom"].map((k) => `<option value="${k}" ${(f.ntClick || (notice ? "overview" : "log")) === k ? "selected" : ""}>${esc(this._t(`ntClick_${k}`))}</option>`).join("")}</select>
         ${f.ntClick === "custom" ? `<input class="ag-input ag-mono" data-wf="f" data-key="ntClickPath" value="${esc(f.ntClickPath || "")}" placeholder="/lovelace/alarm" aria-label="${esc(this._t("ntClick_custom"))}" autocapitalize="off" autocomplete="off" spellcheck="false">` : ""}`, "fldNtClickHint")
@@ -1593,7 +1628,7 @@ export class ActionsUi {
     return `<div class="ag-t2 ag-grp-intro">${esc(this._t("grpIntro"))}</div>
       ${this._sec("fldGrpName", `<input class="ag-input" type="text" maxlength="40" data-wf="f" data-key="gName" value="${esc(f.gName || "")}" placeholder="${esc(this._t("fldGrpNamePh"))}" aria-label="${esc(this._t("fldGrpName"))}">`)}
       ${this._sec("fldGrpRepeat", `<div class="ag-ef">${seg}</div>${value}`)}
-      ${this._sec("fldGrpFlow", this._waitRow(f))}`;
+      ${this._sec("fldGrpFlow", this._waitRow(f, true))}`;
   }
 
   // ----- Aktion "HealthCheck melden" (1.77.0, Wunsch des Nutzers 2026-11-22) -----
@@ -2617,6 +2652,7 @@ export class ActionsUi {
       if (!form.undoOn) form.waitUndo = false; // ohne Rückgängig gibt es kein Gegenteil, auf das sich warten liesse
       this.renderEditor();
     } else if (act === "waitmode") {
+      if (this._waitFixed(form)) return; // endet nie von selbst: darauf lässt sich nicht warten
       form.wait = el.dataset.value !== "side";
       form.waitUndo = el.dataset.value === "undo";
       this.renderEditor();
@@ -2661,9 +2697,6 @@ export class ActionsUi {
       const list = this.host.healthcheck.listDlg;
       list?.addEventListener("close", () => { if (this.edit?.form?.kind === "healthcheck") this.renderEditor(); }, { once: true });
       this.host.healthcheck.openList();
-    } else if (act === "waitend") {
-      if (!(form.kind === "sound" && form.until) && !(form.kind === "group" && form.gMode === "until_disarmed")) form.wait = !form.wait;
-      this.renderEditor();
     } else if (act === "gmode") {
       form.gMode = el.dataset.value;
       if (form.gMode === "until_disarmed") form.wait = false; // endet nie von selbst: auf sie lässt sich nicht warten
@@ -2850,17 +2883,14 @@ export class ActionsUi {
     }
     if (act === "nt-vol") {
       f.ntVolume = Number(el.value) / 100;
-      el.closest(".ag-ef-range").querySelector(".ag-ef-val").textContent = `${el.value} %`;
       return true;
     }
     if (act === "pvol") {
       f.volumes = { ...(f.volumes || {}), [el.dataset.ent]: Number(el.value) / 100 };
-      el.closest(".ag-ef-range").querySelector(".ag-ef-val").textContent = `${el.value} %`;
       return true;
     }
     if (act === "volume") {
       f.volume = Number(el.value) / 100;
-      el.closest(".ag-ef-range").querySelector(".ag-ef-val").textContent = `${el.value} %`;
       return true;
     }
     if (act === "opt") {

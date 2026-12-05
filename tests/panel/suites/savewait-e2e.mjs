@@ -24,7 +24,7 @@ for (const lang of ["de", "en"]) {
     // ----- 1. Ändern, speichern, neu laden: nichts ist mehr offen -----
     await s.ev(`r.querySelector('.ag-wf-main .ag-wf-step[data-index="${sound}"] [data-wf="edit"]').click(); return 1`);
     await s.waitFor("return r.getElementById('ag-step').open && !!r.querySelector('#ag-step .ag-tone')");
-    await s.ev("r.querySelector('#ag-step [data-wf=\"waitend\"]').click(); return 1");
+    await s.ev("r.querySelector('#ag-step [data-seg=\"waitmode\"] > button:not(.on):not(:disabled)').click(); return 1");
     await s.tap('#ag-step [data-wf="apply"]');
     await s.waitFor("return !r.getElementById('ag-step').open && r.host.actions.dirtyCount() >= 1");
     await s.tap('[data-wf="save"]');
@@ -58,7 +58,7 @@ for (const lang of ["de", "en"]) {
     await s.ev("const a=r.host.actions; a.draft = null; a.render(); return 1");
     await s.ev(`r.querySelector('.ag-wf-main .ag-wf-step[data-index="${sound}"] [data-wf="edit"]').click(); return 1`);
     await s.waitFor("return r.getElementById('ag-step').open && !!r.querySelector('#ag-step .ag-tone')");
-    await s.ev("r.querySelector('#ag-step [data-wf=\"waitend\"]').click(); return 1");
+    await s.ev("r.querySelector('#ag-step [data-seg=\"waitmode\"] > button:not(.on):not(:disabled)').click(); return 1");
     await s.tap('#ag-step [data-wf="apply"]');
     await s.waitFor("return !r.getElementById('ag-step').open && r.host.actions.dirtyCount() >= 1");
     // Derselbe Stand liegt schon auf dem Server (wie von einem zweiten Fenster gespeichert)
@@ -86,9 +86,9 @@ for (const lang of ["de", "en"]) {
     const many = await dlg("return { own: [...d.querySelectorAll('[data-wf=\"pvol\"]')].map((i) => [i.dataset.ent, i.value, i.closest('.ag-ef-range').querySelector('label span').textContent]), common: d.querySelectorAll('[data-wf=\"volume\"]').length }");
     check(`${tag}: eingeschaltet: je Medienplayer ein eigener Regler mit seinem Namen, beginnend beim gemeinsamen Wert`, many.own.length === ids.length && many.common === 0 && many.own.every(([id, v, name]) => ids.includes(id) && v === many.own[0][1] && name.length > 2 && !name.startsWith("media_player.")), JSON.stringify(many));
     await s.ev("const i=r.querySelector('#ag-step [data-wf=\"pvol\"]'); i.value='30'; i.dispatchEvent(new Event('input', { bubbles: true })); return 1");
-    const gap = await dlg("const h=d.querySelector('.ag-pervol').getBoundingClientRect(), rs=[...d.querySelectorAll('[data-wf=\"pvol\"]')].map((i) => i.closest('.ag-ef-range').getBoundingClientRect()); const lab=d.querySelector('[data-wf=\"pvol\"]').closest('.ag-ef-range'); const l=lab.querySelector('label').getBoundingClientRect(), inp=lab.querySelector('input').getBoundingClientRect(); return { toFirst: Math.round(rs[0].top - h.bottom), between: Math.round(rs[1].top - rs[0].bottom), labelToSlider: Math.round(inp.top - l.bottom) }");
+    const gap = await dlg("const h=d.querySelector('.ag-pervol').getBoundingClientRect(), rs=[...d.querySelectorAll('[data-wf=\"pvol\"]')].map((i) => i.closest('.ag-ef-range').getBoundingClientRect()); const lab=d.querySelector('[data-wf=\"pvol\"]').closest('.ag-ef-range'); const l=lab.querySelector('label').getBoundingClientRect(), inp=lab.querySelector('.ag-vs-track').getBoundingClientRect(); return { toFirst: Math.round(rs[0].top - h.bottom), between: Math.round(rs[1].top - rs[0].bottom), labelToSlider: Math.round(inp.top - l.bottom) }");
     check(`${tag}: Regler je Medienplayer mit Luft: zum Schalter darüber, untereinander und zur Beschriftung`, gap.toFirst >= 16 && gap.between >= 16 && gap.labelToSlider >= 6, JSON.stringify(gap));
-    check(`${tag}: der Regler zeigt seinen Wert sofort`, (await dlg("return d.querySelector('[data-wf=\"pvol\"]').closest('.ag-ef-range').querySelector('.ag-ef-val').textContent")) === "30 %");
+    check(`${tag}: der Regler zeigt seinen Wert sofort`, (await dlg("return d.querySelector('[data-wf=\"pvol\"]').closest('.ag-vs').querySelector('[data-vs=\"num\"]').value")) === "30");
     await s.page.screenshot({ path: `${outDir}volumes-${lang}-${mobile ? "mobile" : "desktop"}.png` });
     await s.tap('#ag-step [data-wf="apply"]');
     await s.waitFor("return !r.getElementById('ag-step').open");

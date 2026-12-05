@@ -70,6 +70,11 @@ export const P = {
   bell: "M21,19V20H3V19L5,17V11C5,7.9 7.03,5.17 10,4.29C10,4.19 10,4.1 10,4A2,2 0 0,1 12,2A2,2 0 0,1 14,4C14,4.1 14,4.19 14,4.29C16.97,5.17 19,7.9 19,11V17L21,19M14,21A2,2 0 0,1 12,23A2,2 0 0,1 10,21",
   power: "M16.56,5.44L15.11,6.89C16.84,7.94 18,9.83 18,12A6,6 0 0,1 12,18A6,6 0 0,1 6,12C6,9.83 7.16,7.94 8.88,6.88L7.44,5.44C5.36,6.88 4,9.28 4,12A8,8 0 0,0 12,20A8,8 0 0,0 20,12C20,9.28 18.64,6.88 16.56,5.44M13,3H11V13H13",
   powerOff: "M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2M12,4A8,8 0 0,1 20,12C20,13.85 19.37,15.55 18.31,16.9L7.1,5.69C8.45,4.63 10.15,4 12,4M4,12C4,10.15 4.63,8.45 5.69,7.1L16.9,18.31C15.55,19.37 13.85,20 12,20A8,8 0 0,1 4,12Z",
+  // Lautsprecher je Pegel für den Regler der Lautstärke (1.143.0): stumm, leise, mittel, laut
+  volOff: "M12,4L9.91,6.09L12,8.18M4.27,3L3,4.27L7.73,9H3V15H7L12,20V13.27L16.25,17.53C15.58,18.04 14.83,18.46 14,18.7V20.77C15.38,20.45 16.63,19.82 17.68,18.96L19.73,21L21,19.73L12,10.73M19,12C19,12.94 18.8,13.82 18.46,14.64L19.97,16.15C20.62,14.91 21,13.5 21,12C21,7.72 18,4.14 14,3.23V5.29C16.89,6.15 19,8.83 19,12M16.5,12C16.5,10.23 15.5,8.71 14,7.97V10.18L16.45,12.63C16.5,12.43 16.5,12.21 16.5,12Z",
+  volLow: "M7,9V15H11L16,20V4L11,9H7Z",
+  volMid: "M5,9V15H9L14,20V4L9,9M18.5,12C18.5,10.23 17.5,8.71 16,7.97V16C17.5,15.29 18.5,13.76 18.5,12Z",
+  volHigh: "M14,3.23V5.29C16.89,6.15 19,8.83 19,12C19,15.17 16.89,17.84 14,18.7V20.77C18,19.86 21,16.28 21,12C21,7.72 18,4.14 14,3.23M16.5,12C16.5,10.23 15.5,8.71 14,7.97V16C15.5,15.29 16.5,13.76 16.5,12M3,9V15H7L12,20V4L7,9H3Z",
   speaker: "M14,3.23V5.29C16.89,6.15 19,8.83 19,12C19,15.17 16.89,17.84 14,18.7V20.77C18,19.86 21,16.28 21,12C21,7.72 18,4.14 14,3.23M16.5,12C16.5,10.23 15.5,8.71 14,7.97V16C15.5,15.29 16.5,13.76 16.5,12M3,9V15H7L12,20V4L7,9H3Z",
   blinds: "M3,4H21V8H19V20H17V8H7V20H5V8H3V4M8,9H16V11H8V9M8,12H16V14H8V12Z",
   script: "M17.8,20C17.4,21.2 16.3,22 15,22H5C3.3,22 2,20.7 2,19V18H5L14.2,18C14.6,19.2 15.7,20 17,20H17.8M19,2C20.7,2 22,3.3 22,5V6H20V5C20,4.4 19.6,4 19,4C18.4,4 18,4.4 18,5V18H17C16.4,18 16,17.6 16,17V16H5V5C5,3.3 6.3,2 8,2H19M8,6V8H15V6H8M8,10V12H14V10H8Z",
@@ -196,6 +201,30 @@ export const fmtDur = (seconds) => {
 
 export const ic = (name, size = 18) =>
   `<svg class="ag-ic" width="${size}" height="${size}" viewBox="0 0 24 24" aria-hidden="true">${RAW[name] || `<path fill="currentColor" d="${P[name]}"/>`}</svg>`;
+
+// Regler der Lautstärke (seit 1.143.0, Wunsch und Entscheide des Nutzers 2026-12-05, Mockup `lautstaerke-regler-v1`, Variante E): eine Spur
+// mit Füllung in der Akzentfarbe, so hoch wie ein Schalter (22 px), darin das Symbol des Lautsprechers je Pegel, rechts ein Zahlfeld für den genauen Wert. Unter der Spur
+// liegt unsichtbar ein echtes `input[type=range]` (Ziehen, Tastatur, Screenreader); es trägt die Attribute des Aufrufers (`attr`), an ihm hängt die
+// bisherige Behandlung. Das Panel hält Spur, Symbol und Zahlfeld über `volumePaint` gleich (`_onInput`, `_onChange`).
+const volIcon = (v) => (v <= 0 ? "volOff" : v < 34 ? "volLow" : v < 67 ? "volMid" : "volHigh");
+export const volumeClamp = (value) => Math.max(0, Math.min(100, Math.round(Number(value) || 0)));
+export function volumeSlider(label, attr, value, name = label) {
+  const v = volumeClamp(value);
+  return `<div class="ag-ef-range ag-vs"><label><span>${esc(label)}</span></label><div class="ag-vs-line"><div class="ag-vs-track${v ? "" : " zero"}" style="--vs:${v}%"><i></i><span class="ag-vs-ic" data-icon="${volIcon(v)}">${ic(volIcon(v), 16)}</span><input type="range" class="ag-vs-range" ${attr} min="0" max="100" step="1" value="${v}" aria-label="${esc(name)}"></div><span class="ag-num ag-vs-num"><input type="number" inputmode="numeric" min="0" max="100" step="1" value="${v}" data-vs="num" aria-label="${esc(name)}"><span class="ag-t2">%</span></span></div></div>`;
+}
+// Spur, Symbol und (ausser beim Tippen im Zahlfeld selbst) das Zahlfeld auf den Wert stellen; das Symbol wird nur bei einem Wechsel der Stufe ersetzt
+export function volumePaint(box, value, number = true) {
+  const v = volumeClamp(value);
+  const track = box.querySelector(".ag-vs-track");
+  track.style.setProperty("--vs", `${v}%`);
+  track.classList.toggle("zero", v === 0);
+  const icon = box.querySelector(".ag-vs-ic");
+  if (icon.dataset.icon !== volIcon(v)) {
+    icon.dataset.icon = volIcon(v);
+    icon.innerHTML = ic(volIcon(v), 16);
+  }
+  if (number) box.querySelector('[data-vs="num"]').value = String(v);
+}
 
 // Akku- und Empfangssymbol mit Füllstand (Wunsch des Nutzers 2026-11-28: "Akku zeigt bei voll einen gefüllten Akku, Empfang übernimmt die Balken, zum Beispiel in der Akzentfarbe").
 // Akku: Umriss wie "battery", innen von unten gefüllt nach Prozent (unter der Schwelle orange, ab der Hälfte der Schwelle rot, sonst Akzentfarbe); ohne Wert nur der Umriss.

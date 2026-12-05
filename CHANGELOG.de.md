@@ -7,7 +7,19 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [1.143.0] - 2026-12-05
+
+Enthält die Änderungen aus 1.142.1.
+
+### Geändert
+
+- Editor der Aktionen: jeder Schritt wählt unter "Ablauf" in einer Reiterleiste mit Symbolen, worauf der Ablauf wartet, statt des Schalters "Warten, bis die Aktion beendet ist": "Gleichzeitig" (Standard) oder das Ende des Schritts ("Bis eingeschaltet" bei einem Gerät, "Bis der Ton endet" bei einem Ton, "Bis ausgeführt" bei Szene und eigenem Dienst, "Bis die Gruppe fertig ist" bei einer Gruppe). Die Pille auf der Karte nennt dieselben Worte. Wo sich nicht warten lässt (Ton bis zum Deaktivieren, Ton, der der Verzögerung folgt, Gruppe "bis deaktiviert"), ist nur "Gleichzeitig" wählbar. Gespeicherte Abläufe und ihr Verhalten ändern sich nicht.
+- Jede Reiterleiste im Panel trägt jetzt an jedem Reiter ein Symbol (Leisten, deren Reiter reine Zahlen oder Zeiträume sind, bleiben, wie sie sind).
+- Lautstärke: der Regler ist jetzt eine breite Spur mit Füllung in der Akzentfarbe und einem Lautsprecher-Symbol, das dem Pegel folgt, so hoch wie ein Schalter, rechts daneben ein Zahlfeld für den genauen Wert (0 bis 100 %). Er gilt bei Tönen (auch je Medienplayer), bei kritischen Meldungen und in den Regeln der Überwachung. Der Wert lässt sich neu in Schritten von 1 % einstellen.
+
 ## [1.142.1] - 2026-12-05
+
+Nicht veröffentlicht; enthalten in 1.143.0.
 
 ### Geändert
 
@@ -3270,7 +3282,7 @@ Erste Vorabversion: der Kern der Alarmanlage mit Unterstützung für Apple HomeK
 - **Neustart:** Zustand, Verzögerungen und Alarm laufen nach einem Neustart oder beim Ändern der Optionen weiter. Eine Eingangsverzögerung, die während des Neustarts abgelaufen ist, wird zum Alarm. Ein Sensor, der aus "nicht verfügbar" als offen zurückkommt, löst nicht aus.
 - **Sprachen:** Englisch und Deutsch.
 
-[1.142.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.142.1
+[1.143.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.143.0
 [1.142.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.142.0
 [1.141.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.141.0
 [1.140.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.140.0
