@@ -29,6 +29,7 @@ import uuid
 
 from aiohttp import web
 from homeassistant.components.http import HomeAssistantView
+from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import Event, HomeAssistant, callback
 from homeassistant.helpers import area_registry as ar
 from homeassistant.helpers.storage import Store
@@ -37,6 +38,7 @@ from .const import (
     CONF_ENTRY_SENSORS,
     CONF_LOCKS,
     CONF_MONITOR_SENSORS,
+    CONF_PLAN_CARD,
     CONF_SENSOR_MODES,
     CONF_SENSOR_OPTIONS,
     CONF_SENSORS,
@@ -969,6 +971,30 @@ class Plans:
             },
         }
 
+    # ----- Dashboard-Karte "Plan" (1.151.0) -----
+
+    def view(self, entry_id: str) -> dict[str, Any]:
+        """
+        Der Plan einer Anlage für die Dashboard-Karte: nur ihre Stockwerke und die Bilder, die sie nennen (Masse und Adresse). Nie die Pläne anderer
+        Anlagen, nie Bereiche, Grenzen oder Dateinamen. Ob der Aufrufer ihn sehen darf, entscheidet der Befehl (`ws_plan_view`).
+        """
+        item = self.systems.get(entry_id, _empty())
+        used = {f["image"] for f in item["floors"] if f["image"]}
+        return {
+            "tag": self.tag,
+            "rev": item["rev"],
+            "floors": item["floors"],
+            "images": {key: {"w": image["w"], "h": image["h"], "url": f"{PLAN_IMAGES_URL}/{key}"} for key, image in self.images.items() if key in used},
+        }
+
+    def card_images(self) -> set[str]:
+        """
+        Bilder, die ein Benutzer ohne Administratorrechte laden darf: nur was der Plan einer geladenen Anlage nennt, deren Schalter "Plan auf dem
+        Dashboard für alle Benutzer zeigen" an ist (nur `True`). Ein Bild, das auch der Plan einer anderen Anlage nennt, gehört dazu: es ist dasselbe.
+        """
+        shared = {e.entry_id for e in self.hass.config_entries.async_entries(DOMAIN) if e.state is ConfigEntryState.LOADED and e.options.get(CONF_PLAN_CARD) is True}
+        return {f["image"] for entry_id, item in self.systems.items() if entry_id in shared for f in item["floors"] if f["image"]}
+
     def _areas_safe(self) -> dict[str, str]:
         try:
             return self.area_names()
@@ -1159,18 +1185,38 @@ def _admin(request: web.Request) -> bool:
     return user is not None and user.is_admin
 
 
+def _may_view(request: web.Request, registry: Plans | None, image_id: str) -> bool:
+    """
+    Darf dieser Aufrufer das Bild sehen? Administratoren jedes; ein anderer angemeldeter Benutzer nur ein Bild, das der Plan einer Anlage mit
+    eingeschaltetem Schalter für die Dashboard-Karte nennt (1.151.0). Ohne Benutzer nie. Ein Fehler beim Nachsehen heisst "nein".
+    """
+    user = request.get("hass_user")
+    if user is None:
+        return False
+    if user.is_admin:
+        return True
+    try:
+        return registry is not None and image_id in registry.card_images()
+    except Exception:  # noqa: BLE001 - im Zweifel kein Bild
+        return False
+
+
 class PlanImageView(HomeAssistantView):
-    """Ein Bild des Plans: nur mit Anmeldung und nur für Administratoren (anders als die Töne: ein Grundriss ist vertraulich)."""
+    """
+    Ein Bild des Plans: nur mit Anmeldung (anders als die Töne: ein Grundriss ist vertraulich). Administratoren sehen jedes Bild; Benutzer ohne
+    Administratorrechte nur die Bilder eines Plans, den die Anlage für die Dashboard-Karte freigegeben hat (1.151.0), sonst dieselbe Antwort wie
+    bisher (401), ob es das Bild gibt oder nicht.
+    """
 
     url = PLAN_IMAGES_URL + "/{image_id}"
     name = "api:alarmageddon:plan_image"
     requires_auth = True
 
     async def get(self, request: web.Request, image_id: str) -> web.Response:
-        if not _admin(request):
-            return web.json_response({"error": "unauthorized"}, status=401)
         hass: HomeAssistant = request.app["hass"]
         registry: Plans | None = hass.data.get(DATA_PLANS)
+        if not _may_view(request, registry, image_id):
+            return web.json_response({"error": "unauthorized"}, status=401)
         if registry is None or not IMAGE_ID.match(image_id):
             return web.Response(status=404)
         found = await hass.async_add_executor_job(registry.read, image_id)

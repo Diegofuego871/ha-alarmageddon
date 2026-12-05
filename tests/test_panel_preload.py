@@ -21,8 +21,9 @@ def _preloaded() -> set[str]:
 
 
 def test_every_module_of_the_panel_is_preloaded() -> None:
-    # card.js gehört nicht zum Panel: Home Assistant lädt es für die Dashboard-Karten selbst
-    files = {path.stem for path in PANEL.glob("*.js")} - {"card"}
+    # card.js und plancard.js gehören nicht zum Panel: Home Assistant lädt card.js für die Dashboard-Karten selbst, die Karte "Plan" (1.151.0)
+    # holt ihr Modul erst, wenn ein Dashboard sie zeigt
+    files = {path.stem for path in PANEL.glob("*.js")} - {"card", "plancard"}
     assert _preloaded() == files
 
 
@@ -76,7 +77,7 @@ async def test_panel_files_are_never_cached_for_long(hass, hass_client) -> None:
 
     await setup_alarm(hass)
     client = await hass_client()
-    for name in ("panel.html", "styles.js", "strings.js", "planedit.js", "card.js"):
+    for name in ("panel.html", "styles.js", "strings.js", "planedit.js", "card.js", "plancard.js"):
         response = await client.get(f"/alarmageddon_panel/{name}?v=1")
         assert response.status == 200, name
         assert response.headers.get("Cache-Control") == "no-cache", f"{name}: {response.headers.get('Cache-Control')}"

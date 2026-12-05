@@ -472,6 +472,16 @@ export const TYPES = [
 ];
 export const DEFAULT_PRESETS = { door: ["reachable", "arm_on_close"], window: ["reachable"], motion: ["open_ok", "reachable"], environment: ["always"], tamper: ["offline_alarm"], other: [] };
 export const GONE = new Set(["unavailable", "unknown"]);
+// Zeitpunkt im Mini-Fenster eines Sensors auf dem Plan (1.151.0, Wunsch des Nutzers 2026-12-05; vorher stand ab vorgestern nur "3. Dez."): von heute
+// nur die Uhrzeit, sonst Datum und Uhrzeit, aus einem früheren Jahr mit Jahr. Sprache und Schreibweise wie Home Assistant (`locale`).
+export const fmtStamp = (iso, locale, now = new Date()) => {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  const time = d.toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" });
+  if (d.toDateString() === now.toDateString()) return time;
+  const date = d.toLocaleDateString(locale, { day: "numeric", month: "short", ...(d.getFullYear() === now.getFullYear() ? {} : { year: "numeric" }) });
+  return `${date}, ${time}`;
+};
 // Plan der Übersicht (1.112.0): Dauer des Nachleuchtens einer Bewegung in Sekunden (0 = aus); der Server kennt sie nicht, sie gehört zur Ansicht des Geräts
 export const PLAN_GLOWS = [0, 5, 10, 30, 60, 300]; // 5 und 10 Sekunden seit 1.132.0 (Wunsch des Nutzers: 30 s sind lang, um eine Bewegung zu verfolgen)
 

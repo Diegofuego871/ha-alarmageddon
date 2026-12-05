@@ -28,6 +28,7 @@ from .const import (
     ACCENTS,
     RETIRED_ACCENTS,
     CONF_LOCKS,
+    CONF_PLAN_CARD,
     CONF_MONITOR_SENSORS,
     LOCK_RE,
     MAX_LOCKS,
@@ -617,6 +618,8 @@ SYSTEM_OPTIONS_SCHEMA = vol.Schema(
         vol.Optional(CONF_ACCENT): vol.Any(vol.In(ACCENTS), vol.All(vol.In(RETIRED_ACCENTS), lambda _value: "ha")),
         vol.Optional(CONF_MONITOR_SENSORS): _measure_sensors,
         vol.Optional(CONF_LOCKS): valid_locks,
+        # Plan auf dem Dashboard für alle Benutzer (1.151.0): nur ja/nein, nie ein anderer Wert (er gäbe den Plan frei)
+        vol.Optional(CONF_PLAN_CARD): bool,
         vol.Optional("disarm_ends_alarm"): bool,  # nur aus Backups von 1.78.0 (die Einstellung entfiel in 1.79.0): wird beim Einlesen verworfen
         vol.Optional("routines_disarm"): bool,  # nur aus Sicherungen von 1.44.0 (der Schalter entfiel in 1.45.0): wird beim Einlesen verworfen
         vol.Optional(CONF_OPEN_SENSORS): vol.In(OPEN_SENSOR_MODES),

@@ -14,6 +14,10 @@
   home-assistant { display: flex; flex-direction: column; height: 100%; }
   .hahead { height: 56px; flex: none; display: flex; align-items: center; padding: 0 16px; font-size: 20px; background: var(--card-background-color); border-bottom: 1px solid var(--divider-color); }
   iframe { flex: 1; border: 0; width: 100%; display: block; }
+  /* ?dash=plancard (1.151.0): ein Dashboard mit der Karte "Plan" statt des Panels; ?dashgrid=1 gibt der Karte eine feste Höhe wie das Raster der Abschnitte */
+  #dash { flex: 1; overflow: auto; padding: 16px; box-sizing: border-box; display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-content: start; }
+  #dash.grid > * { height: 440px; }
+  @media (max-width: 600px) { #dash { padding: 12px; } }
 </style>
 </head>
 <body>
@@ -498,7 +502,7 @@
   window.__wsFail = null;
 
   function panel() {
-    return document.getElementById("panel-frame").contentDocument?.querySelector("alarmageddon-panel");
+    return document.getElementById("panel-frame")?.contentDocument?.querySelector("alarmageddon-panel");
   }
   // HA ersetzt sein hass-Objekt bei jeder Änderung. Im echten Home Assistant reicht niemand das neue Objekt ins iframe: das Panel holt es
   // selbst ab (panel.html). Der Nachbau setzt es der Schnelligkeit der Suiten wegen zusätzlich direkt; mit ?realhass=1 unterbleibt das,
@@ -509,6 +513,7 @@
     document.querySelector("home-assistant").hass = window.hass;
     const el = panel();
     if (el && el.hass && !REAL_HASS) el.hass = window.hass;
+    for (const card of window.__cards || []) card.hass = window.hass;
   }
   window.__setState = (id, state, attrs = {}, changed = Date.now()) => {
     const old = states[id] || { attributes: {} };
@@ -567,6 +572,26 @@
       const targets = msg.notice?.targets?.length ? msg.notice.targets : window.__notify.alarm_targets;
       if (!targets.length) throw { code: "no_targets", message: "No recipients configured" };
       return { ok: true, targets };
+    }
+    // Dashboard-Karte "Plan" (1.151.0) wie der Server (ws_plan_view): Administratoren immer, andere Benutzer nur mit dem Schalter der Anlage;
+    // sonst und für jede unbekannte Entität dieselbe Antwort. Nur der Plan dieser Anlage und was die Karte zum Zeichnen braucht.
+    if (msg.type === "alarmageddon/plan_view") {
+      if (window.__planViewFail) { const f = window.__planViewFail; if (!f.keep) window.__planViewFail = null; throw f.error; }
+      const sys = window.__systems.find((x) => x.entity_id === msg.entity_id);
+      if (!sys || (!IS_ADMIN && sys.plan_card !== true)) throw err("not_found", "Unknown alarm system");
+      const P = planOf(sys.entry_id);
+      const own = new Set([...Object.values(sys.zones || {}).flat(), ...(sys.sensors || []), ...(sys.monitor_sensors || []), ...(sys.locks || []), ...Object.keys(sys.sensor_options || {})]);
+      const placed = new Set(P.floors.flatMap((f) => [...f.marks.map((m) => m.e), ...f.rooms.flatMap((r) => r.sensors)]));
+      const usedHere = new Set(P.floors.map((f) => f.image).filter(Boolean));
+      const sensors = {};
+      for (const id of placed) {
+        if (!own.has(id) || !SENSORS[id]) continue;
+        const alias = (window.__aliases || {})[id];
+        sensors[id] = { name: alias && window.__useAliases !== false ? alias : SENSORS[id].name, device_class: SENSORS[id].device_class || null, unit: SENSORS[id].unit || null, battery: SENSORS[id].battery || null };
+      }
+      return JSON.parse(JSON.stringify({ name: sys.title, accent: sys.accent || "ha", shared: sys.plan_card === true, tag: PLAN_TAG, rev: P.rev, floors: P.floors,
+        images: Object.fromEntries(Object.entries(PL.images).filter(([id]) => usedHere.has(id)).map(([id, i]) => [id, { w: i.w, h: i.h, url: `/api/alarmageddon/plan_images/${id}` }])),
+        sensors, battery_threshold: window.__notify.battery_threshold }));
     }
     if (msg.type === "alarmageddon/data" || msg.type === "alarmageddon/sensor_candidates") {
       // Wie der Server (seit 1.60.0): "data" nennt nur die Sensoren der Anlagen (Zonen, Liste, eigene Werte, Überwachung), die Kandidaten
@@ -763,7 +788,7 @@
     }
     if (msg.type === "alarmageddon/backups" || msg.type === "alarmageddon/backup_create" || msg.type === "alarmageddon/backup_get" || msg.type === "alarmageddon/backup_delete") {
       window.__backups = window.__backups || [];
-      const list = () => ({ backups: window.__backups.map((b) => ({ id: b.id, name: b.name || "", created: b.data.created, auto: Boolean(b.auto), systems: b.data.systems.map((x) => x.title) })), max: 10, max_auto: 5 });
+      const list = () => ({ backups: window.__backups.map((b) => ({ id: b.id, name: b.name || "", created: b.data.created, auto: Boolean(b.auto), systems: b.data.systems.map((x) => x.title), size: b.size ?? JSON.stringify(b.data).length })), max: 10, max_auto: 5 });
       if (msg.type === "alarmageddon/backup_create") {
         const data = await callWS({ type: "alarmageddon/export" });
         window.__backups = [{ id: "b" + Math.random().toString(36).slice(2, 8), name: String(msg.name || "").trim(), data }, ...window.__backups].slice(0, 10);
@@ -1474,8 +1499,10 @@
     throw err("unknown_command");
   }
 
+  // ?admin=0: ein Benutzer ohne Administratorrechte (nur für die Dashboard-Karte "Plan"; das Panel gibt es für ihn nicht)
+  const IS_ADMIN = params.get("admin") !== "0";
   function makeHass() {
-    return { states: { ...states }, services: SERVICES, entities: { ...entities }, language: lang, locale: { language: lang }, user: { id: "u_diego", name: "Diego", is_admin: true }, themes: { darkMode: params.get("theme") === "dark" }, callWS, fetchWithAuth: (path, init) => window.hass_fetchWithAuth(path, init) };
+    return { states: { ...states }, services: SERVICES, entities: { ...entities }, language: lang, locale: { language: lang }, user: { id: "u_diego", name: "Diego", is_admin: IS_ADMIN }, themes: { darkMode: params.get("theme") === "dark" }, callWS, fetchWithAuth: (path, init) => window.hass_fetchWithAuth(path, init) };
   }
   // Eigene Töne (1.39.0): die Liste des Servers und das Hochladen per HTTP (hass.fetchWithAuth); Regeln wie auf dem Server in klein
   window.__customSounds = params.get("sounds") === "1" ? [{ id: "custom_0123456789ab", name: "Haustür-Sirene", seconds: 4.2, size: 370000, url: "/alarmageddon_custom/custom_0123456789ab.wav" }] : [];
@@ -1613,6 +1640,9 @@
       return reply(200, { image: { id, w: bmp.width, h: bmp.height, size: file.size, url: `/api/alarmageddon/plan_images/${id}` } });
     }
     const id = path.split("/").pop();
+    // Wie der Server (1.151.0): ohne Administratorrechte nur Bilder eines freigegebenen Plans, sonst 401, ob es das Bild gibt oder nicht
+    window.__planImageFetches = (window.__planImageFetches || 0) + 1;
+    if (!IS_ADMIN && !window.__systems.some((x) => x.plan_card === true && planOf(x.entry_id).floors.some((f) => f.image === id))) return reply(401, { error: "unauthorized" });
     const blob = PL.blobs[id] || pending[id]?.blob;
     if (!blob) return reply(404, {});
     return { ok: true, status: 200, blob: async () => blob };
@@ -1677,7 +1707,26 @@
 
   window.hass = makeHass();
   document.querySelector("home-assistant").hass = window.hass;
-  document.getElementById("panel-frame").src = "/alarmageddon_panel/panel.html?v=sim";
+  // ?plancard=1 (1.151.0): die erste Anlage gibt ihren Plan für das Dashboard frei (Schalter der Anlage; Tests: window.__sharePlan(an, Anlage))
+  if (params.get("plancard") === "1" && window.__systems[0]) window.__systems[0].plan_card = true;
+  window.__sharePlan = (on, eid = "e_haus") => { const sys = window.__systems.find((x) => x.entry_id === eid); if (sys) sys.plan_card = on; };
+  if (params.get("dash") === "plancard") {
+    // Dashboard statt Panel: die Karte "Plan" der ersten Anlage (?dashentity=… für eine andere Entität, ?dashnames=1, ?dashlegend=0, ?dashtitle=…)
+    const dash = document.createElement("div");
+    dash.id = "dash";
+    if (params.get("dashgrid") === "1") dash.classList.add("grid");
+    document.getElementById("panel-frame").replaceWith(dash);
+    window.__cards = [];
+    import("/alarmageddon_panel/card.js?v=sim").then(() => {
+      const card = document.createElement("alarmageddon-plan-card");
+      card.setConfig({ entity: params.get("dashentity") || "alarm_control_panel.haus", show_names: params.get("dashnames") === "1", show_legend: params.get("dashlegend") !== "0", ...(params.get("dashtitle") ? { title: params.get("dashtitle") } : {}) });
+      if (params.get("dashgrid") === "1") card.layout = "grid";
+      card.hass = window.hass;
+      dash.appendChild(card);
+      window.__cards.push(card);
+      window.__ready = true;
+    });
+  } else document.getElementById("panel-frame").src = "/alarmageddon_panel/panel.html?v=sim";
   // ?churn=ms: laufend wechselnde Messwerte (jedes Mal ein neues hass-Objekt, wie im echten Home Assistant)
   if (HOUSE && Number(params.get("churn"))) {
     let turn = 0;

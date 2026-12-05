@@ -496,3 +496,11 @@ for (const [type, name, description] of [
     window.customCards.push({ type, name: translate(docLang(), name), description: translate(docLang(), description), preview: true, documentationURL: "https://github.com/Diegofuego871/ha-alarmageddon" });
   }
 }
+
+// Karte "Plan" (1.151.0): eigenes Modul; es holt den Zeichner des Plans erst, wenn ein Dashboard die Karte zeigt. Ein Fehler darin lässt
+// "Bedienteil" und "Status" unberührt.
+try {
+  await import(`./plancard.js${V}`);
+} catch (err) {
+  console.warn("Alarmageddon: the plan card could not be loaded", err);
+}

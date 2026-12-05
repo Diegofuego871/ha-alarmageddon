@@ -164,6 +164,39 @@ for (const lang of ["de", "en"]) {
     }
     check(`${tag}: keine Fehler in der Konsole`, s.errors.length === 0, s.errors.join(" | "));
     await s.page.context().close();
+
+    // ----- Zeitpunkt im Mini-Fenster (1.151.0, Wunsch des Nutzers 2026-12-05): von heute nur die Uhrzeit, sonst Datum und Uhrzeit, aus einem
+    // früheren Jahr mit Jahr; Sprache wie Home Assistant. Feste Uhrzeit des Browsers: Samstag, 5. Dezember 2026, 17:30 -----
+    {
+      const w = await open(browser, { mobile, lang, query: "&plan=sample&monitor=1&planmeasure=1", fixedTime: new Date("2026-12-05T17:30:00"), ...(mobile ? {} : { size: { width: 1400, height: 950 } }) });
+      await w.tap('[data-list-layout="plan"]');
+      await w.waitFor("return !!r.querySelector('.ag-pl-stage .ag-pl-mk')");
+      await w.ev(`const b=[...r.querySelectorAll('[data-pv="floor"]')].find((x) => x.dataset.id === "fl_aaaaaaaa0002"); if (b) b.click(); return 1`);
+      await w.waitFor(`return !!r.querySelector('.ag-pl-stage [data-pv="mark"][data-entity="${TEMP}"]')`);
+      const month = lang === "de" ? "Dez" : "Dec";
+      const time = lang === "de" ? "17:15" : "05:15 PM";
+      const stamp = async (when) => {
+        await w.sim(`window.__setState("${TEMP}", "5.4", { device_class: "temperature", unit_of_measurement: "°C", friendly_name: "Kühlschrank Temperatur" }, new Date(${J(when)}).getTime())`);
+        await w.ev("r.host.plan.tip = null; r.host._renderList(); return 1");
+        await w.tap(`.ag-pl-stage [data-pv="mark"][data-entity="${TEMP}"]`);
+        await w.waitFor("return !!r.querySelector('.ag-pl-tip [data-pl-tipupd]')");
+        return w.ev("return r.querySelector('.ag-pl-tip [data-pl-tipupd]').textContent");
+      };
+      const today = await stamp("2026-12-05T17:15:00");
+      check(`${tag}: "Aktualisiert" von heute zeigt nur die Uhrzeit`, today === time, today);
+      const yesterday = await stamp("2026-12-04T17:15:00");
+      check(`${tag}: "Aktualisiert" von gestern zeigt Datum und Uhrzeit, ohne Jahr`, yesterday.includes("4") && yesterday.includes(month) && yesterday.endsWith(`, ${time}`) && !yesterday.includes("202"), yesterday);
+      const lastYear = await stamp("2025-12-03T17:15:00");
+      check(`${tag}: "Aktualisiert" aus dem letzten Jahr zeigt Datum mit Jahr und Uhrzeit`, lastYear.includes("3") && lastYear.includes(month) && lastYear.includes("2025") && lastYear.endsWith(`, ${time}`), lastYear);
+      // "Letzte Änderung" eines Ja/Nein-Sensors: dieselbe Form (der Nachbau nennt für die Haustür eine Änderung vor fünf Tagen, um 17:30)
+      await w.ev("r.host.plan.tip = null; r.host._renderList(); return 1");
+      await w.tap('.ag-pl-stage [data-pv="mark"][data-entity="binary_sensor.haustuer"]');
+      await w.waitFor("return !!r.querySelector('.ag-pl-tip [data-pl-tipchg]')");
+      const changed = await w.ev("return r.querySelector('.ag-pl-tip [data-pl-tipchg]').textContent");
+      check(`${tag}: "Letzte Änderung" vor fünf Tagen zeigt Datum und Uhrzeit`, changed.includes("30") && changed.includes("Nov") && changed.endsWith(lang === "de" ? ", 17:30" : ", 05:30 PM"), changed);
+      check(`${tag}: Zeitpunkte: keine Fehler in der Konsole`, w.errors.length === 0, w.errors.join(" | "));
+      await w.page.context().close();
+    }
   }
 }
 await browser.close();

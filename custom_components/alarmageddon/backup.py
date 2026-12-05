@@ -544,6 +544,43 @@ def _row(item: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _sizes(directory: str, rows: list[dict[str, Any]]) -> list[int | None]:
+    """
+    Im Executor: Grösse jedes Backups auf der Platte (1.151.0, Wunsch des Nutzers 2026-12-05), seine Datei und die gemeinsamen Dateien, die es
+    nennt (Töne, Planbilder; eine Datei, die mehrere Backups nennen, zählt bei jedem). None, wenn die Datei des Backups fehlt (noch in der Ablage
+    der früheren Form): nie eine geschätzte Zahl.
+    """
+    blob_sizes: dict[str, int | None] = {}
+    out: list[int | None] = []
+    for row in rows:
+        backup_id = row.get("id")
+        own = _stat(os.path.join(directory, f"{BACKUP_FILE_PREFIX}{backup_id}")) if isinstance(backup_id, str) and BACKUP_ID.match(backup_id) else None
+        if own is None:
+            out.append(None)
+            continue
+        total = own[0]
+        for digest in row.get("blobs") or []:
+            if not isinstance(digest, str) or not BLOB_DIGEST.match(digest):
+                continue
+            if digest not in blob_sizes:
+                found = _stat(os.path.join(directory, f"{BLOB_FILE_PREFIX}{digest}"))
+                blob_sizes[digest] = found[0] if found is not None else None
+            total += blob_sizes[digest] or 0
+        out.append(total)
+    return out
+
+
+async def _with_sizes(hass: HomeAssistant, rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Die Zeilen fürs Panel mit der Grösse; ein Fehler beim Messen lässt nur die Grösse weg, nie die Liste."""
+    public = _public(rows)
+    try:
+        sizes = await hass.async_add_executor_job(_sizes, hass.config.path(STORAGE_DIR), rows)
+    except Exception as err:  # noqa: BLE001 - die Grösse ist nur Anzeige
+        _LOGGER.debug("Grösse der Backups nicht lesbar (%s)", type(err).__name__)
+        return public
+    return [{**row, "size": size} for row, size in zip(public, sizes, strict=True)]
+
+
 def _public(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """Was das Panel bekommt: Kennung, Name, Zeitpunkt, automatisch und die Namen der Anlagen."""
     return [{key: row.get(key) for key in ("id", "name", "created", "auto", "systems")} for row in rows]
@@ -728,14 +765,14 @@ async def async_list_backups(hass: HomeAssistant) -> list[dict[str, Any]]:
     """Ohne den Inhalt: Kennung, Zeitpunkt und die Namen der gesicherten Anlagen. Aus dem Verzeichnis, solange es zu den Dateien passt."""
     files, _blobs, legacy = await _async_scan(hass)
     if not legacy and (loaded := await _load_index(hass)) is not None and _fits(*loaded, files):
-        return _public(loaded[0])
+        return await _with_sizes(hass, loaded[0])
     async with _lock(hass):
         migrated = await _migrate(hass)
         rows, _broken, _blobs = await _reconcile(hass)
         if not migrated:
             pending, _old_blobs = await _pending_legacy(hass, {row["id"]: [] for row in rows})
             rows = _newest_first([*rows, *(_row(item) for item in pending)])
-    return _public(rows)
+    return await _with_sizes(hass, rows)
 
 
 async def async_create_backup(hass: HomeAssistant, integration_version: str | None, name: str = "", auto: bool = False) -> dict[str, Any] | None:

@@ -3,6 +3,10 @@ WebSocket-Befehle des Panels. Nur für Administratoren (das Panel selbst
 ist es auch). Jede Anlage wird über ihre Config-Entry-ID angesprochen;
 fremde IDs lehnt jeder Befehl ab (LEARNINGS).
 
+Einzige Ausnahme (1.151.0): `plan_view` für die Dashboard-Karte "Plan" liest den
+Plan einer Anlage auch für Benutzer ohne Administratorrechte, aber nur, wenn die
+Anlage ihn freigegeben hat (siehe dort und tests/test_security.py, VIEWER_COMMANDS).
+
 Texte liefert der Server keine: Fehler kommen als Schlüssel
 (translation_key), das Panel formuliert sie in der Sprache von HA.
 """
@@ -73,6 +77,7 @@ from .const import (
     CONF_ACCENT,
     ACCENTS,
     CONF_LOCKS,
+    CONF_PLAN_CARD,
     LOCK_RE,
     CONF_MONITOR_SENSORS,
     MAX_LOCKS,
@@ -224,6 +229,7 @@ def async_register(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_rename_sound)
     websocket_api.async_register_command(hass, ws_delete_sound)
     websocket_api.async_register_command(hass, ws_save_plans)
+    websocket_api.async_register_command(hass, ws_plan_view)
     websocket_api.async_register_command(hass, ws_selftest_run)
     websocket_api.async_register_command(hass, ws_selftest_dismiss)
     websocket_api.async_register_command(hass, ws_selftest_checked)
@@ -473,6 +479,8 @@ async def ws_data(hass: HomeAssistant, connection, msg: dict[str, Any]) -> None:
                 "realarm_per_mode": entry.options.get(CONF_REALARM_PER_MODE) is True,
                 "realarm_scopes": {scope: dict(zip(("enabled", "count"), realarm_scope(entry.options, scope))) for scope in WORKFLOW_TRIGGERS},
                 "accent": entry.options.get(CONF_ACCENT, "ha"),
+                # Plan auf dem Dashboard für alle Benutzer (1.151.0): nur `True` gibt ihn frei
+                "plan_card": entry.options.get(CONF_PLAN_CARD) is True,
                 "monitors": entry.options.get(CONF_MONITORS) or [],
                 # Regeln, die gerade ausserhalb ihrer Grenzen sind: id -> seit wann und welcher Sensor
                 # Vorfälle der Überwachung (1.130.0): der neueste ungelesene, für den orangen Kreis im Kopf
@@ -998,6 +1006,8 @@ async def ws_save_presets(hass: HomeAssistant, connection, msg: dict[str, Any]) 
         vol.Optional("realarm_scopes"): REALARM_SCOPES,
         vol.Optional("accent"): vol.In(ACCENTS),
         vol.Optional("home_enabled"): bool,
+        # Plan auf dem Dashboard für alle Benutzer zeigen (1.151.0): nur ja/nein (vol.Boolean nähme auch "yes" oder 1 an)
+        vol.Optional("plan_card"): bool,
         vol.Optional("away_enabled"): bool,
         vol.Optional("routines"): ROUTINES,
         vol.Optional("open_sensors"): vol.In(OPEN_SENSOR_MODES),
@@ -1050,6 +1060,8 @@ async def ws_save_system(hass: HomeAssistant, connection, msg: dict[str, Any]) -
         options[CONF_REALARM_SCOPES] = {**(dict(own) if isinstance(own, dict) else {}), **msg["realarm_scopes"]}
     if "accent" in msg:
         options[CONF_ACCENT] = msg["accent"]
+    if "plan_card" in msg:
+        options[CONF_PLAN_CARD] = msg["plan_card"]
     for key, conf in (("code_arm_required", CONF_CODE_ARM_REQUIRED), ("code_ack_required", CONF_CODE_ACK_REQUIRED)):
         if key in msg:
             # Ohne Code gibt es nichts zu verlangen (wie der Optionsdialog: "code_missing")
@@ -2069,6 +2081,64 @@ def _custom_listing(hass: HomeAssistant) -> list[dict[str, Any]]:
 def _plans_payload(hass: HomeAssistant, known: dict[str, int] | None = None, tag: str | None = None) -> dict[str, Any]:
     registry = hass.data.get(DATA_PLANS)
     return registry.payload(known, tag) if registry is not None else {"systems": {}, "areas": [], "images": {}, "limits": {}}
+
+
+def _plan_view_entry(hass: HomeAssistant, connection, entity_id: str) -> ConfigEntry | None:
+    """
+    Die Anlage hinter der Entität einer Dashboard-Karte "Plan", wenn dieser Aufrufer ihren Plan sehen darf; sonst None. Administratoren immer, ein
+    anderer angemeldeter Benutzer nur mit eingeschaltetem Schalter der Anlage (nur `True`). Die Karte kennt nur die Entität: ein Benutzer ohne
+    Administratorrechte sieht die Kennungen der Anlagen nicht.
+    """
+    reg = er.async_get(hass).async_get(entity_id)
+    if reg is None or reg.domain != "alarm_control_panel" or not reg.config_entry_id:
+        return None
+    entry = hass.config_entries.async_get_entry(reg.config_entry_id)
+    if entry is None or entry.state is not ConfigEntryState.LOADED or entry.domain != DOMAIN:
+        return None
+    if not connection.user.is_admin and entry.options.get(CONF_PLAN_CARD) is not True:
+        return None
+    return entry
+
+
+@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/plan_view", vol.Required("entity_id"): vol.All(str, vol.Length(max=255))})
+@websocket_api.async_response
+async def ws_plan_view(hass: HomeAssistant, connection, msg: dict[str, Any]) -> None:
+    """
+    Der Plan einer Anlage für die Dashboard-Karte "Plan" (1.151.0, Wunsch und Entscheide des Nutzers 2026-12-05). **Der einzige Befehl ohne
+    `require_admin`:** Administratoren bekommen den Plan immer, jeder andere angemeldete Benutzer nur, wenn die Anlage ihn freigegeben hat
+    (`CONF_PLAN_CARD`, Standard aus). In jedem anderen Fall (Schalter aus, unbekannte oder fremde Entität, Anlage nicht geladen) dieselbe Antwort
+    "not_found": sie verrät nie, ob es die Anlage gibt.
+
+    Die Antwort trägt nur, was die Karte zum Zeichnen braucht: Name und Akzentfarbe der Anlage (nur der Schlüssel), die Stockwerke ihres Plans mit
+    den Massen der Bilder, je Sensor auf dem Plan Name, Geräteklasse, Einheit und Batterie-Entität, dazu die Schwelle "Batterie schwach". Nie
+    Optionen, Codes, Regeln der Überwachung, Empfänger oder andere Anlagen. Zustände liest die Karte aus `hass.states`. Der Befehl liest nur.
+    """
+    entry = _plan_view_entry(hass, connection, msg["entity_id"])
+    if entry is None:
+        connection.send_error(msg["id"], "not_found", "Unknown alarm system")
+        return
+    registry = hass.data.get(DATA_PLANS)
+    view = registry.view(entry.entry_id) if registry is not None else {"tag": "", "rev": 0, "floors": [], "images": {}}
+    ctl = entry.runtime_data.controller
+    # Nur Sensoren, die zur Anlage gehören und auf ihrem Plan vorkommen; ein platzierter Sensor, den die Anlage nicht mehr kennt, steht wie im Panel
+    # als "nicht mehr vorhanden" da (ohne Angaben)
+    own = {e for mode in ctl.modes for e in ctl.zone(mode)} | set(ctl.sensor_overrides) | set(entry.options.get(CONF_SENSORS) or []) | set(entry.options.get(CONF_MONITOR_SENSORS) or []) | ctl.locks()
+    placed = {mark["e"] for floor in view["floors"] for mark in floor["marks"]} | {e for floor in view["floors"] for room in floor["rooms"] for e in room["sensors"]}
+    info = await _sensor_info(hass, own & placed, candidates=False) if own & placed else {}
+    settings = await async_get_settings(hass)
+    accent = entry.options.get(CONF_ACCENT, "ha")
+    connection.send_result(msg["id"], {
+        "name": entry.title,
+        "accent": accent if accent in ACCENTS else "ha",
+        # Für alle Benutzer freigegeben? (die Karte sagt es einem Administrator, wenn nicht)
+        "shared": entry.options.get(CONF_PLAN_CARD) is True,
+        **view,
+        "sensors": {
+            entity_id: {"name": item["name"], "device_class": item["device_class"], "unit": item["unit"], "battery": item["battery"], **({"missing": True} if item.get("missing") else {})}
+            for entity_id, item in info.items() if entity_id in placed
+        },
+        "battery_threshold": settings.notify["battery_threshold"],
+    })
 
 
 @websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/save_plans", vol.Required("entry_id"): str, vol.Required("floors"): list, vol.Required("base_rev"): vol.All(int, vol.Range(min=0))})

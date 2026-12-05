@@ -35,6 +35,11 @@ def _blobs(hass_storage) -> list[str]:
     return sorted(k[len(BLOB):] for k in hass_storage if k.startswith(BLOB))
 
 
+def _no_size(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Die Liste ohne die Grösse (1.151.0): die Prüfungen der Umstellung vergleichen nur, welche Backups in welcher Reihenfolge dastehen."""
+    return [{k: v for k, v in row.items() if k != "size"} for row in rows]
+
+
 def _objects(hass_storage) -> dict[str, int]:
     """Welche Ablage wurde geschrieben? Jedes Schreiben legt im nachgebauten Speicher ein neues Objekt an."""
     return {key: id(value) for key, value in hass_storage.items() if key.startswith((FILE, BLOB))}
@@ -147,7 +152,7 @@ async def test_the_index_is_rebuilt_from_the_files(hass: HomeAssistant, hass_sto
     else:
         index["data"]["backups"].append({"id": "0123456789ab", "name": "gibt es nicht", "created": "2026-01-01T00:00:00+00:00", "auto": False, "systems": [], "blobs": [], "sig": [1, 1]})
     assert await backup.async_list_backups(hass) == expected
-    assert [set(r) for r in await backup.async_list_backups(hass)] == [{"id", "name", "created", "auto", "systems"}] * 3, "Grösse und Prüfsummen bleiben im Verzeichnis"
+    assert [set(r) for r in await backup.async_list_backups(hass)] == [{"id", "name", "created", "auto", "systems", "size"}] * 3, "Prüfsummen und Zeitstempel bleiben im Verzeichnis"
     assert hass_storage[backup.INDEX_STORE_KEY]["data"]["layout"] == backup.INDEX_LAYOUT
 
 
@@ -298,7 +303,7 @@ async def test_the_previous_store_becomes_one_file_each_and_looks_like_before(ha
     await setup_alarm(hass)
     _legacy(hass_storage, copy.deepcopy(OLD), {DIGEST: WAV, "f" * 64: "nicht mehr genannt"})
     hass_storage[backup.INDEX_STORE_KEY] = {"version": 1, "key": backup.INDEX_STORE_KEY, "data": {"signature": [5, 5], "backups": [{"id": "x"}]}}
-    assert await backup.async_list_backups(hass) == OLD_ROWS, "dieselbe Liste in derselben Reihenfolge"
+    assert _no_size(await backup.async_list_backups(hass)) == OLD_ROWS, "dieselbe Liste in derselben Reihenfolge"
     assert BACKUPS_STORE_KEY not in hass_storage, "die frühere Ablage ist weg"
     assert _files(hass_storage) == ["aaaaaaaaaaa1", "aaaaaaaaaaa2", "aaaaaaaaaaa3"] and _blobs(hass_storage) == [DIGEST], "jede gemeinsame Datei einmal, unbenutzte nicht"
     for item in OLD:
@@ -320,10 +325,10 @@ async def test_whatever_comes_first_moves_the_previous_store(hass: HomeAssistant
         assert [b["id"] for b in await backup.async_list_backups(hass)] == [new["id"], *(row["id"] for row in OLD_ROWS)]
     elif first == "delete":
         assert await backup.async_delete_backup(hass, "aaaaaaaaaaa1")
-        assert await backup.async_list_backups(hass) == OLD_ROWS[:2]
+        assert _no_size(await backup.async_list_backups(hass)) == OLD_ROWS[:2]
     elif first == "get":
         assert await backup.async_get_backup(hass, "aaaaaaaaaaa2") == _expected(OLD[1]), "auch vor der Umstellung lesbar"
-        assert await backup.async_list_backups(hass) == OLD_ROWS
+        assert _no_size(await backup.async_list_backups(hass)) == OLD_ROWS
     else:
         await backup.async_run_auto_backup(hass)  # das neueste automatische des Bestands ist frisch genug oder nicht: nie zwei gleiche
         assert [b["id"] for b in await backup.async_list_backups(hass)][-3:] == [row["id"] for row in OLD_ROWS]
@@ -347,7 +352,7 @@ async def test_an_interrupted_move_is_repeated_without_doubling_or_losing(hass: 
     monkeypatch.setattr(backup, "_backup_store", lambda hass_, backup_id: Full() if backup_id in failing else real(hass_, backup_id))
     caplog.set_level(logging.DEBUG, logger="custom_components.alarmageddon")
     listed = await backup.async_list_backups(hass)
-    assert listed == OLD_ROWS, "die Liste zeigt weiter alle Backups"
+    assert _no_size(listed) == OLD_ROWS, "die Liste zeigt weiter alle Backups"
     assert BACKUPS_STORE_KEY in hass_storage and hass_storage[BACKUPS_STORE_KEY]["data"]["backups"] == OLD, "die frühere Ablage bleibt unverändert"
     assert _files(hass_storage) == ["aaaaaaaaaaa3"], "nur das erste ist schon in der neuen Form"
     for item in OLD:
@@ -388,11 +393,11 @@ async def test_the_previous_store_only_goes_after_everything_reads_back(hass: Ho
 
     monkeypatch.setattr(backup, "_read", read)
     monkeypatch.setattr(backup, "_read_blob", read_blob)
-    assert await backup.async_list_backups(hass) == OLD_ROWS
+    assert _no_size(await backup.async_list_backups(hass)) == OLD_ROWS
     assert BACKUPS_STORE_KEY in hass_storage and hass_storage[BACKUPS_STORE_KEY]["data"]["backups"] == OLD
     assert f"{FILE}aaaaaaaaaaa1" not in hass_storage or what == "blob", "eine Datei, die sich nicht zurücklesen liess, bleibt nicht als 'schon da' liegen"
     broken[0] = False
-    assert await backup.async_list_backups(hass) == OLD_ROWS
+    assert _no_size(await backup.async_list_backups(hass)) == OLD_ROWS
     assert BACKUPS_STORE_KEY not in hass_storage
     for item in OLD:
         assert await backup.async_get_backup(hass, item["id"]) == _expected(item)
@@ -402,7 +407,7 @@ async def test_a_move_that_stopped_before_removing_the_previous_store_finishes(h
     """Neustart nach dem Schreiben aller Dateien, vor dem Entfernen der früheren Ablage: nichts wird doppelt; ein inzwischen neueres Backup bleibt."""
     await setup_alarm(hass)
     _legacy(hass_storage, copy.deepcopy(OLD), {DIGEST: WAV})
-    assert await backup.async_list_backups(hass) == OLD_ROWS
+    assert _no_size(await backup.async_list_backups(hass)) == OLD_ROWS
     newer = copy.deepcopy(OLD[1])
     newer["created"] = newer["data"]["created"] = "2026-12-04T10:00:00+00:00"
     hass_storage[f"{FILE}aaaaaaaaaaa2"]["data"] = newer
@@ -428,7 +433,7 @@ async def test_damaged_entries_of_the_previous_store_never_stop_the_others(hass:
     ids = [b["id"] for b in listed]
     assert ids[0] == "aaaaaaaaaaa3" and ids[3] == "aaaaaaaaaaa7" and len(set(ids)) == 4 and all(backup.BACKUP_ID.match(i) for i in ids)
     assert ids[1] == backup._legacy_id("Alt Nr. 1 ../x", set()), "bei jedem Versuch dieselbe Kennung"
-    assert listed[1]["systems"] == ["Haus"] and listed[3] == {"id": "aaaaaaaaaaa7", "name": "", "created": None, "auto": False, "systems": []}
+    assert listed[1]["systems"] == ["Haus"] and _no_size(listed)[3] == {"id": "aaaaaaaaaaa7", "name": "", "created": None, "auto": False, "systems": []}
     for item in listed:
         assert await backup.async_get_backup(hass, item["id"]) is not None
     assert (await backup.async_get_backup(hass, ids[2]))["settings"]["custom_sounds"] == [], "ein Ton ohne Datei fehlte schon bisher"
@@ -494,3 +499,46 @@ async def test_the_files_of_the_backups_never_count_as_leftovers(hass: HomeAssis
     assert expected <= set(hass_storage), "die letzte Anlage entfernt"
     assert [b["id"] for b in await backup.async_list_backups(hass)] == [one["id"]]
     assert (await backup.async_get_backup(hass, one["id"]))["settings"]["custom_sounds"][0]["wav"]
+
+
+# ----- Grösse je Backup (1.151.0, Wunsch des Nutzers 2026-12-05) -----
+
+
+def _size_of(hass_storage, key: str) -> int:
+    return backup._stat(key)[0]
+
+
+async def test_the_list_names_the_size_of_each_backup_with_its_sounds(hass: HomeAssistant, hass_client, hass_storage) -> None:
+    await setup_alarm(hass)
+    plain = await backup.async_create_backup(hass, "1", "ohne Ton")
+    await upload(await hass_client(), "Haus", make_wav(1.0))
+    one = await backup.async_create_backup(hass, "1", "eins")
+    two = await backup.async_create_backup(hass, "1", "zwei")
+    (digest,) = _blobs(hass_storage)
+    sizes = {b["name"]: b["size"] for b in await backup.async_list_backups(hass)}
+    blob = _size_of(hass_storage, f"{BLOB}{digest}")
+    assert sizes["ohne Ton"] == _size_of(hass_storage, f"{FILE}{plain['id']}")
+    assert sizes["eins"] == _size_of(hass_storage, f"{FILE}{one['id']}") + blob, "der Ton zählt mit"
+    assert sizes["zwei"] == _size_of(hass_storage, f"{FILE}{two['id']}") + blob, "eine gemeinsame Datei zählt bei jedem Backup, das sie nennt"
+    assert sizes["eins"] > sizes["ohne Ton"]
+
+
+async def test_a_size_that_cannot_be_read_never_breaks_the_list(hass: HomeAssistant, hass_storage, monkeypatch) -> None:
+    await setup_alarm(hass)
+    await backup.async_create_backup(hass, "1", "eins")
+
+    def broken(*_args):
+        raise OSError("kaputt")
+
+    monkeypatch.setattr(backup, "_sizes", broken)
+    listed = await backup.async_list_backups(hass)
+    assert [b["name"] for b in listed] == ["eins"] and "size" not in listed[0]
+
+
+async def test_a_backup_without_its_own_file_has_no_size(hass: HomeAssistant, tmp_path, monkeypatch) -> None:
+    monkeypatch.setattr(backup, "_stat", REAL_BACKUP_STAT)  # echte Dateien statt der nachgebauten Ablage
+    row = {"id": "0123456789ab", "blobs": []}
+    assert backup._sizes(str(tmp_path), [row]) == [None]
+    (tmp_path / f"{FILE}0123456789ab").write_text("x" * 42)
+    (tmp_path / f"{FILE}notanid").write_text("y" * 7)
+    assert backup._sizes(str(tmp_path), [row, {"id": "notanid", "blobs": []}, {"id": "../etc/passwd", "blobs": []}]) == [42, None, None], "eine fremde Kennung wird nie als Pfad gelesen"

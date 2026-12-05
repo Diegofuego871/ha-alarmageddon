@@ -52,7 +52,7 @@ for (const lang of ["de", "en"]) {
     // ----- Anmeldung der Karten und Aussehen (deaktiviert, bereit) -----
     {
       const s = await open();
-      check(`${tag}: beide Karten sind für den Karten-Dialog angemeldet`, await s.ev("return window.customCards.length === 2 && window.customCards.every((c) => c.preview && c.name && c.description) && window.customCards[0].name.startsWith('Alarmageddon')"));
+      check(`${tag}: beide Karten sind für den Karten-Dialog angemeldet`, await s.ev("return window.customCards.length === 3 && window.customCards.every((c) => c.preview && c.name && c.description) && window.customCards[0].name.startsWith('Alarmageddon')"));
       check(`${tag}: Bedienteil: Titel, "${t.disarmed}", Modi ohne Nacht, "${t.ready}" mit zwei Häkchen`, await s.ev(`const r=root(0); const x=r.innerHTML; return r.querySelector('h2').textContent === 'Alarmanlage Wohnung' && r.querySelector('.ag-sys-state').textContent === '${t.disarmed}' && [...r.querySelectorAll('.ag-seg > button')].map((b) => b.textContent.trim()).join() === '${t.off},${t.home},${t.away}' && r.querySelector('.ag-ready').textContent.includes('${t.ready}') && r.querySelectorAll('.ag-rchip.ok').length === 2`));
       check(`${tag}: die gewählte Fläche steht unter "${t.off}"`, await s.ev("const r=root(0); const on=r.querySelector('.ag-seg > button.on'); const p=r.querySelector('.ag-pill'); return !!p && on.textContent.trim() !== '' && Math.abs(new DOMMatrix(getComputedStyle(p).transform).m41 - on.offsetLeft) < 2 && p.offsetWidth === on.offsetWidth"));
       check(`${tag}: Status: "${t.ok}", grünes Häkchen`, await s.ev(`const r=root(1); return r.querySelector('.ag-status.ok h2').textContent === '${t.ok}'`));

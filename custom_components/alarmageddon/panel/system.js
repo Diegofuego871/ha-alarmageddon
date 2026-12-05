@@ -69,6 +69,14 @@ export function codeWeakness(code) {
   return out;
 }
 
+// Grösse in kB oder MB (Dezimal, wie Home Assistant Dateien nennt), in der Sprache des Panels
+export function bkSize(bytes, lang) {
+  const n = (v, d) => new Intl.NumberFormat(lang, { maximumFractionDigits: d, minimumFractionDigits: d }).format(v);
+  if (bytes < 1000) return `${n(bytes, 0)} B`;
+  if (bytes < 1000 * 1000) return `${n(bytes / 1000, 0)} kB`;
+  return `${n(bytes / 1000 / 1000, 1)} MB`;
+}
+
 export class SystemUi {
   constructor(host) {
     this.host = host;
@@ -752,6 +760,8 @@ export class SystemUi {
     if (this.backups === null) return "";
     const lang = this.host._lang || "en";
     const date = (iso) => (iso ? new Date(iso).toLocaleString(lang, { dateStyle: "medium", timeStyle: "short" }) : "–");
+    // Grösse je Backup (1.151.0): seine Datei und die Töne und Planbilder, die es nennt; ohne Angabe des Servers steht nichts da
+    const size = (b) => (Number.isFinite(b.size) && b.size >= 0 ? `<span class="ag-bksize" title="${esc(this._t("bkSizeTitle"))}">${esc(bkSize(b.size, lang))}</span>` : "");
     if (!this.backups.length) return `<div class="ag-t2 ag-small" style="margin:10px 4px 0">${esc(this._t("bkEmpty"))}</div>`;
     const btn = (act, icon, key, id) => `<button class="ag-iconbtn" data-sys="${act}" data-id="${esc(id)}" title="${esc(this._t(key))}" aria-label="${esc(this._t(key))}">${ic(icon, 18)}</button>`;
     // Sortierbare Spalten (Standard: Datum, neueste oben); die Tabelle rollt für sich ab zehn Zeilen, der Kopf bleibt stehen
@@ -760,7 +770,7 @@ export class SystemUi {
     // Suche: Name, "Automatisch", Datum (wie angezeigt) und die Anlagen; der Filter "Automatisch" zeigt nur die automatischen Sicherungen
     const shown = this.backups.filter((b) => (!this.bkAutoOnly || b.auto) && matchQuery(this.bkQ, b.name, b.auto ? this._t("bkAutoTag") : "", date(b.created), b.systems));
     const list = shown.sort((x, y) => (val(x) < val(y) ? -1 : val(x) > val(y) ? 1 : 0) * (sort.dir === "desc" ? -1 : 1) || (x.created < y.created ? 1 : -1));
-    const rows = list.map((b) => `<tr data-bk="${esc(b.id)}"><td>${b.name || !b.auto ? `<b class="ag-bkname">${esc(b.name || "–")}</b>` : ""}${b.auto ? `<span class="ag-tag none ag-bkauto-tag">${esc(this._t("bkAutoTag"))}</span>` : ""}<small class="ag-t2 ag-bksys-m">${esc((b.systems || []).join(", ") || "–")}</small></td><td class="ag-t2 ag-bkdate">${esc(date(b.created))}</td><td class="ag-t2 ag-bksys">${esc((b.systems || []).join(", ") || "–")}</td>
+    const rows = list.map((b) => `<tr data-bk="${esc(b.id)}"><td>${b.name || !b.auto ? `<b class="ag-bkname">${esc(b.name || "–")}</b>` : ""}${b.auto ? `<span class="ag-tag none ag-bkauto-tag">${esc(this._t("bkAutoTag"))}</span>` : ""}<small class="ag-t2 ag-bksys-m">${esc((b.systems || []).join(", ") || "–")}</small></td><td class="ag-t2 ag-bkdate">${esc(date(b.created))}${size(b)}</td><td class="ag-t2 ag-bksys">${esc((b.systems || []).join(", ") || "–")}</td>
         <td class="ag-acts"><div class="ag-wf-btns ag-bkbtns">${btn("bk-download", "arrowLine", "bkDownload", b.id)}${btn("bk-restore", "restore", "bkRestoreOne", b.id)}${btn("bk-delete", "trash", "bkDelete", b.id)}</div></td></tr>`).join("");
     const th = (key, label) => {
       const on = sort.key === key;

@@ -12,6 +12,7 @@ import base64
 import copy
 import json
 from pathlib import Path
+import re
 import struct
 import time
 import zlib
@@ -844,8 +845,11 @@ async def test_the_diagnostics_hold_only_numbers_of_the_plan(hass: HomeAssistant
     result = await async_get_config_entry_diagnostics(hass, hass.config_entries.async_get_entry(entry.entry_id))
     assert result["plans"] == {"floors": 2, "marks": 1, "rooms": 1}
     text = json.dumps(result, default=str)
-    for secret in ("Erdgeschoss", "Obergeschoss", "Wohnzimmer", "plan_", "iVBOR", "alarmageddon_plans"):
+    for secret in ("Erdgeschoss", "Obergeschoss", "Wohnzimmer", "iVBOR", "alarmageddon_plans"):
         assert secret not in text
+    # Keine Kennung eines Bildes ("plan_" + 12 Zeichen); die Option "plan_card" der Anlage (1.151.0, ja/nein) ist keine
+    registry = hass.data[DATA_PLANS]
+    assert registry.images and not any(image_id in text for image_id in registry.images) and not re.search(r"plan_[0-9a-f]{12}", text)
     assert SENSOR not in json.dumps(result["plans"]), "der Sensor steht legitim in den Zonen, nie im Plan der Diagnose"
 
 

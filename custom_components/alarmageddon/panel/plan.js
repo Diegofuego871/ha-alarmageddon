@@ -5,7 +5,7 @@
 // die Adresse des Bildes verlangt einen Administrator, ein Grundriss ist vertraulich.
 
 const V = new URL(import.meta.url).search;
-const { ic, esc, DC, isLock, lockView, lockSvg } = await import(`./common.js${V}`);
+const { ic, esc, DC, isLock, lockView, lockSvg, fmtStamp } = await import(`./common.js${V}`);
 const { normMonitor } = await import(`./monitor.js${V}`);
 const TIP_RULES_MAX = 3; // so viele Regeln stehen im Mini-Fenster, der Rest über "+N weitere" in der Sensoransicht
 const RULE_ORDER = { out: 0, on: 1, off: 2 };
@@ -351,6 +351,9 @@ export class PlanUi {
     if (!r) return "";
     const t = (k, v) => esc(this._t(k, v));
     const h = this.host;
+    // Dashboard-Karte "Plan" (1.151.0): reine Ansicht für jeden Benutzer. Ohne "Öffnen", ohne Regeln der Überwachung und ohne "Geändert" (die
+    // letzte echte Änderung kennt nur der Server; `last_changed` von Home Assistant gilt dafür nie)
+    const viewer = h.viewer === true;
     const H = floor.h || 750;
     const s = model.state.get(r.id) || { kind: "" };
     const cls = s.kind === "alarm" ? "missing" : s.kind === "warn" ? "open" : "";
@@ -364,7 +367,10 @@ export class PlanUi {
       : [line(t("colState"), esc(s.glow ? this._t("plRecent") : h.list._stateLabel(r)))];
     if (r.battery !== null && r.battery !== undefined) rows.push(line(t("colBattery"), h.list._batteryHtml(r)));
     if (r.signal) rows.push(line(t("colSignal"), h.list._signalHtml(r)));
-    rows.push(r.measure ? line(t("plTipUpdated"), updated ? `<span data-pl-tipupd>${esc(h._fmtTime(updated))}</span>` : "–") : line(t("colChanged"), r.changed ? esc(h._fmtTime(r.changed)) : "–"));
+    // Zeitpunkte (1.151.0): von heute nur die Uhrzeit, sonst Datum und Uhrzeit (fmtStamp)
+    const when = (iso) => esc(fmtStamp(iso, h._hass?.locale?.language || h._lang));
+    if (r.measure) rows.push(line(t("plTipUpdated"), updated ? `<span data-pl-tipupd>${when(updated)}</span>` : "–"));
+    else if (!viewer) rows.push(line(t("colChanged"), r.changed ? `<span data-pl-tipchg>${when(r.changed)}</span>` : "–"));
     // Lage im Rahmen (der Ausschnitt verschiebt und vergrössert die Fläche): das Fenster steht neben dem Sensor und klappt zur Mitte hin
     const v = this.viewOf(floor);
     const [sx, sy] = PlanUi.tfMap(floor.tf, H).fwd([mk.x, mk.y]);
@@ -378,7 +384,7 @@ export class PlanUi {
     return `<div class="ag-pl-tip ${flip}" data-pv="tip" role="dialog" aria-label="${esc(shown)}" style="left:${(fx * 100).toFixed(2)}%;top:${(fy * 100).toFixed(2)}%">
       <div class="ag-pl-tiphead"><span class="ag-av ${cls}">${ic(r.gone ? "offline" : icon, 18)}</span><span class="ag-pl-tipname"><b>${esc(shown)}</b>${real}</span>
       <button class="ag-iconbtn" data-pv="tip-close" title="${t("close")}" aria-label="${t("close")}">${ic("close", 18)}</button></div>
-      ${rows.join("")}${this._tipRulesHtml(r.id)}<button class="ag-btn primary" data-act="more" data-entity="${esc(r.id)}" data-pv-tipopen>${t("plTipOpen")}</button></div>`;
+      ${rows.join("")}${viewer ? "" : `${this._tipRulesHtml(r.id)}<button class="ag-btn primary" data-act="more" data-entity="${esc(r.id)}" data-pv-tipopen>${t("plTipOpen")}</button>`}</div>`;
   }
 
   // Regeln der Überwachung mit diesem Sensor (1.140.0, Wunsch des Nutzers 2026-12-04): aus allen Anlagen wie die Sensoransicht, je Regel die Grenze für
@@ -800,7 +806,10 @@ export class PlanUi {
   bodyHtml(rows, narrow) {
     this.gc();
     const floors = this.floors;
-    if (!floors.length) return this._emptyHtml();
+    // Dashboard-Karte "Plan" (1.151.0, host.viewer): dieselbe Karte mit Stockwerken, Schloss und Plan, aber ohne alles, was ins Panel führt oder
+    // etwas ändert (Bearbeiten, Karten "Jetzt aktiv" und des Bereichs mit ihren Pfeilen zur Sensoransicht). Ohne Plan zeichnet die Karte selbst
+    const viewer = this.host.viewer === true;
+    if (!floors.length) return viewer ? "" : this._emptyHtml();
     const t = (k, v) => esc(this._t(k, v));
     const model = this.model(rows);
     // Ohne gültige Wahl (nie gewählt oder das Stockwerk gibt es nicht mehr): das Stockwerk mit Alarm, sonst mit den meisten aktiven Sensoren, sonst das
@@ -817,7 +826,7 @@ export class PlanUi {
       const badge = a.n ? `<span class="ag-pl-badge ${a.alarm ? "alarm" : ""}" aria-label="${t("plFloorBadge", { count: a.n, floor: f.name })}">${a.n}</span>` : "";
       return `<button role="tab" data-pv="floor" data-id="${esc(f.id)}" class="${f.id === floor.id ? "on" : ""}" aria-selected="${f.id === floor.id}" title="${esc(f.name)}">${floorIcon(f)}<span>${esc(narrow ? f.short : f.name)}</span>${badge}</button>`;
     }).join("")}</div>`;
-    const edit = narrow
+    const edit = viewer ? "" : narrow
       ? `<button class="ag-iconbtn" data-pv="edit" title="${t("plEdit")}" aria-label="${t("plEdit")}">${ic("pencil", 20)}</button>`
       : `<button class="ag-btn" data-pv="edit">${ic("pencil", 18)}${t("plEdit")}</button>`;
     if (this.tip && !floor.marks.some((mk) => mk.e === this.tip)) this.tip = null;
@@ -834,10 +843,11 @@ export class PlanUi {
       ? `<button class="ag-iconbtn ag-pl-round ag-pl-save" data-pv="view-keep" title="${t("plViewKeep")}" aria-label="${t("plViewKeep")}" ${this.viewChanged() ? "" : "disabled"}>${ic("floppy", 20)}</button>`
       : "";
     const missing = floor.image && this.img(floor.image) === "error" ? `<div class="ag-pl-note warn">${ic("alert", 18)}<span>${t("plMissingImage")}</span></div>` : "";
-    const empty = !floor.marks.length && !floor.rooms.length ? `<div class="ag-pl-note">${ic("info", 18)}<span><b>${t("plFloorEmpty")}</b> ${t("plFloorEmptyText")}</span></div>` : "";
+    const empty = !viewer && !floor.marks.length && !floor.rooms.length ? `<div class="ag-pl-note">${ic("info", 18)}<span><b>${t("plFloorEmpty")}</b> ${t("plFloorEmptyText")}</span></div>` : "";
     // data-pv="card": ein Klick auf eine leere Stelle der Karte hebt die Auswahl eines Raums auf (Wunsch des Nutzers 2026-12-01)
     const main = `<div class="ag-card ag-pl-card" data-pv="card"><div class="ag-pl-head ${this.unlocked ? "unl" : ""}"><div class="ag-pl-floors"><span class="ag-oav on" aria-hidden="true">${ic("layers", 20)}</span>${strip}${keep}</div><span class="ag-wf-btns ag-pl-headbtns">${lock}${edit}</span></div>
-      <div class="ag-pl-viewbox" style="--plh: ${floor.h || 750}"><div class="ag-pl-view ${this.unlocked ? "free" : ""} ${PlanUi.viewIsDefault(view) ? "" : "zoomed"}" data-pv-view style="aspect-ratio: 1000 / ${floor.h || 750}">${this.stageHtml(floor, { model, view })}</div>${this._tipHtml(floor, model)}${zoom}</div>${missing}${empty}${this._legend()}</div>`;
+      <div class="ag-pl-viewbox" style="--plh: ${floor.h || 750}"><div class="ag-pl-view ${this.unlocked ? "free" : ""} ${PlanUi.viewIsDefault(view) ? "" : "zoomed"}" data-pv-view style="aspect-ratio: 1000 / ${floor.h || 750}">${this.stageHtml(floor, { model, view })}</div>${this._tipHtml(floor, model)}${zoom}</div>${missing}${empty}${viewer && this.host.planLegend === false ? "" : this._legend()}</div>`;
+    if (viewer) return main;
     return `<div class="ag-pl-grid">${main}<div class="ag-pl-side">${this._roomCard(floor, model)}${this._activeCard(rows, model)}</div></div>`;
   }
 
@@ -925,13 +935,17 @@ export class PlanUi {
         else this._zoomView(floor, act === "zoom-in" ? 1.25 : 0.8, 0.5, 0.5);
       }
     } else if (act === "edit") {
-      this.host.planEdit.open();
+      this.host.planEdit?.open();
     } else if (act === "floor") {
       this.tip = null;
       this.pickFloor(el.dataset.id);
       this.host._renderList();
     } else if (act === "room") {
-      this.roomId = this.roomId === el.dataset.id ? null : el.dataset.id;
+      // Dashboard-Karte (host.viewer): ein Bereich lässt sich nicht wählen (seine Karte führte ins Panel); der Tipp schliesst nur das Mini-Fenster
+      if (this.host.viewer === true) {
+        if (!this.tip) return true;
+        this.tip = null;
+      } else this.roomId = this.roomId === el.dataset.id ? null : el.dataset.id;
       this.host._renderList();
     } else if (act === "room-close") {
       this.roomId = null;

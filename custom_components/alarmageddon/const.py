@@ -71,6 +71,9 @@ CONF_MONITOR_SENSORS: Final = "monitor_sensors"
 # Schlösser (seit 1.149.0, Entscheid des Nutzers 2026-12-05): reine Anzeige. Eigene Liste, nie in Zonen oder all_sensors(), nie ein Auslöser,
 # und Alarmageddon ruft nie einen Dienst eines Schlosses auf (nur lesen)
 CONF_LOCKS: Final = "locks"
+# Dashboard-Karte "Plan" (1.151.0, Wunsch und Entscheid des Nutzers 2026-12-05): zeigt den Plan dieser Anlage auf dem Dashboard auch Benutzern ohne
+# Administratorrechte (Wand-Tablet). Standard aus; nur `True` schaltet ein. Ohne den Schalter sehen den Plan und seine Bilder nur Administratoren.
+CONF_PLAN_CARD: Final = "plan_card"
 LOCK_RE: Final = r"^lock\.[a-z0-9_]{1,200}$"
 MAX_LOCKS: Final = 50
 # Zustände eines Schlosses, die als "nicht verriegelt" gelten (für Verlauf und "seit" wie ein offener Sensor); "locked" ist der ruhige Zustand
@@ -120,7 +123,7 @@ CODE_LOCKOUT_STEPS: Final = (CODE_LOCKOUT_SECONDS, 120, 240, 480, 900)
 MANUFACTURER: Final = "Alarmageddon"
 
 # Panel (eingebautes iframe-Panel, siehe LEARNINGS)
-PANEL_VERSION: Final = 442  # Cache-Buster: bei jeder Änderung unter panel/ erhöhen
+PANEL_VERSION: Final = 443  # Cache-Buster: bei jeder Änderung unter panel/ erhöhen
 PANEL_URL_PATH: Final = "alarmageddon"
 PANEL_STATIC_URL_PATH: Final = "/alarmageddon_panel"
 PANEL_DIR: Final = "panel"

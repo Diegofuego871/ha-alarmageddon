@@ -1829,6 +1829,7 @@ h3.ag-ttl > span:last-child { min-width: 0; overflow-wrap: anywhere; }
 :host([narrow]) .ag-cs-pop .ag-csrow .ag-csbtns { flex: 0 0 100%; justify-content: flex-end; gap: 14px; margin-top: 2px; }
 .ag-bklast { align-items: center; } .ag-bklast-tx { flex: 1; min-width: 0; } .ag-bklast-tx b { font-weight: 500; } .ag-bklast-v { color: var(--ag-text2); font-size: 13px; }
 .ag-bktable td.ag-bkdate { display: table-cell; font-size: 13px; white-space: nowrap; }
+.ag-bksize { display: block; margin-top: 2px; font-size: 12px; opacity: .8; font-variant-numeric: tabular-nums; }
 .ag-bktable .ag-bkname { display: inline; }
 .ag-bktable .ag-bkauto-tag { margin-left: 0; }
 .ag-bktable .ag-bkname + .ag-bkauto-tag { margin-left: 8px; }

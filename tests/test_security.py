@@ -121,6 +121,21 @@ COMMANDS: dict[str, dict[str, Any]] = {
 }
 
 
+# Die einzige Ausnahme von "nur Administratoren" (1.151.0): Befehle der Dashboard-Karte "Plan", die auch ein Benutzer ohne Administratorrechte
+# aufrufen darf, aber nur für eine Anlage, die ihren Plan freigegeben hat (Schalter je Anlage, Standard aus). Die Liste bleibt so kurz wie
+# möglich: jeder Eintrag hier ist ein Lesezugang ohne Administratorrechte und braucht die Tests unten. "ALARM" wird durch die Entität der Anlage
+# ersetzt (ein Benutzer ohne Administratorrechte kennt die Kennung der Anlage nicht).
+VIEWER_COMMANDS: dict[str, dict[str, Any]] = {
+    "plan_view": {"entity_id": "ALARM"},
+}
+# Was eine Antwort an einen solchen Benutzer höchstens enthält
+VIEWER_ANSWER = {"plan_view": {"name", "accent", "shared", "tag", "rev", "floors", "images", "sensors", "battery_threshold"}}
+
+
+def _viewer_message(command: str, entity_id: str = ALARM) -> dict[str, Any]:
+    return {"type": f"{DOMAIN}/{command}", **{k: (entity_id if v == "ALARM" else v) for k, v in VIEWER_COMMANDS[command].items()}}
+
+
 def _message(command: str, entry_id: str) -> dict[str, Any]:
     payload = {k: (entry_id if v == "ENTRY" else v) for k, v in COMMANDS[command].items()}
     return {"type": f"{DOMAIN}/{command}", **payload}
@@ -132,7 +147,10 @@ def _message(command: str, entry_id: str) -> dict[str, Any]:
 def test_every_websocket_command_is_listed() -> None:
     """Die Liste oben kennt genau die Befehle des Moduls: ein neuer Befehl braucht einen Eintrag (und damit die Tests unten)."""
     registered = {f._ws_command for f in vars(ws_module).values() if callable(f) and hasattr(f, "_ws_command")}
-    assert registered == {f"{DOMAIN}/{name}" for name in COMMANDS}
+    assert registered == {f"{DOMAIN}/{name}" for name in (*COMMANDS, *VIEWER_COMMANDS)}
+    assert not set(COMMANDS) & set(VIEWER_COMMANDS)
+    # Die Ausnahme ist eng: genau dieser eine Befehl. Ein weiterer Lesezugang ohne Administratorrechte ist eine Entscheidung, kein Versehen
+    assert set(VIEWER_COMMANDS) == {"plan_view"} == set(VIEWER_ANSWER)
 
 
 @pytest.mark.parametrize("command", sorted(COMMANDS))
@@ -164,6 +182,63 @@ async def test_every_command_rejects_foreign_and_unloaded_entries(hass: HomeAssi
         result = await ws(client, **_message(command, entry_id))
         assert result["success"] is False and result["error"]["code"] == "not_found", (entry_id, result)
     assert other.title == "Fremd" and unloaded.title == "Nicht geladen"
+
+
+# ----- Ausnahme: Dashboard-Karte "Plan" (1.151.0) -----
+
+
+@pytest.mark.parametrize("command", sorted(VIEWER_COMMANDS))
+async def test_viewer_commands_give_a_normal_user_nothing_without_the_switch(hass: HomeAssistant, hass_ws_client, hass_read_only_access_token, command: str) -> None:
+    """Standard aus: ohne den Schalter der Anlage bekommt ein Benutzer ohne Administratorrechte dieselbe Antwort wie für eine Anlage, die es nicht gibt."""
+    entry = await setup_alarm(hass)
+    assert entry.options.get("plan_card") is False
+    client = await hass_ws_client(hass, hass_read_only_access_token)
+    result = await ws(client, **_viewer_message(command))
+    unknown = await ws(client, **_viewer_message(command, "alarm_control_panel.gibt_es_nicht"))
+    assert result["success"] is False and result["error"]["code"] == "not_found", result
+    assert result["error"] == unknown["error"], "die Antwort verrät nicht, ob es die Anlage gibt"
+    assert state(hass) == AlarmControlPanelState.DISARMED and entry.title == "Haus"
+
+
+@pytest.mark.parametrize("command", sorted(VIEWER_COMMANDS))
+async def test_viewer_commands_show_only_the_shared_system_and_only_what_is_needed(hass: HomeAssistant, hass_ws_client, hass_read_only_access_token, command: str) -> None:
+    """Mit dem Schalter: nur diese Anlage, nur die vereinbarten Angaben; eine zweite Anlage ohne Schalter bleibt verborgen."""
+    code_hash, salt = hash_code("1357")
+    haus = await setup_alarm(hass, code_hash=code_hash, code_salt=salt, plan_card=True)
+    garage = MockConfigEntry(domain=DOMAIN, title="Garage", data={"name": "Garage"}, options=options(zone_home=[WINDOW], zone_away=[WINDOW], entry_sensors=[]))
+    garage.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(garage.entry_id)
+    await hass.async_block_till_done()
+    client = await hass_ws_client(hass, hass_read_only_access_token)
+    result = await ws(client, **_viewer_message(command))
+    assert result["success"], result
+    assert set(result["result"]) == VIEWER_ANSWER[command]
+    text = json.dumps(result["result"])
+    for secret in (code_hash, salt, "1357", haus.entry_id, garage.entry_id, "Garage", "zone_", "codes"):
+        assert secret not in text, secret
+    hidden = await ws(client, **_viewer_message(command, "alarm_control_panel.garage"))
+    assert hidden["success"] is False and hidden["error"]["code"] == "not_found"
+    assert state(hass) == AlarmControlPanelState.DISARMED and dict(haus.options).get("plan_card") is True
+
+
+@pytest.mark.parametrize("command", sorted(VIEWER_COMMANDS))
+async def test_viewer_commands_reject_foreign_and_unloaded_systems(hass: HomeAssistant, hass_ws_client, hass_read_only_access_token, command: str) -> None:
+    """Unbekannte Entität, Entität einer anderen Integration, nicht geladene Anlage: abgelehnt, für jeden Benutzer und auch mit Schalter."""
+    await setup_alarm(hass, plan_card=True)
+    other = MockConfigEntry(domain="andere_integration", title="Fremd", data={}, options={"plan_card": True})
+    other.add_to_hass(hass)
+    other.mock_state(hass, ConfigEntryState.LOADED)
+    registry = er.async_get(hass)
+    foreign = registry.async_get_or_create("alarm_control_panel", "andere_integration", "fremd_1", config_entry=other, suggested_object_id="fremd").entity_id
+    unloaded = MockConfigEntry(domain=DOMAIN, title="Nicht geladen", data={"name": "Nicht geladen"}, options=options(plan_card=True))
+    unloaded.add_to_hass(hass)
+    sleeping = registry.async_get_or_create("alarm_control_panel", DOMAIN, f"{unloaded.entry_id}_alarm", config_entry=unloaded, suggested_object_id="nicht_geladen").entity_id
+    assert unloaded.state is ConfigEntryState.NOT_LOADED
+    for client in (await hass_ws_client(hass), await hass_ws_client(hass, hass_read_only_access_token)):
+        for entity_id in ("alarm_control_panel.gibt_es_nicht", foreign, sleeping):
+            result = await ws(client, **_viewer_message(command, entity_id))
+            assert result["success"] is False and result["error"]["code"] == "not_found", (entity_id, result)
+        assert (await ws(client, **_viewer_message(command)))["success"]
 
 
 # ----- Trennung der Anlagen -----
@@ -258,6 +333,10 @@ async def test_codes_and_hashes_never_leave_the_server(hass: HomeAssistant, hass
     answers = {"update_code": updated}
     for command in ("data", "log", "export", "backups", "monitor_entities", "sensor_candidates"):
         answers[command] = (await ws(client, type=f"{DOMAIN}/{command}"))["result"]
+    # Dashboard-Karte "Plan" (1.151.0): der einzige Lesezugang ohne Administratorrechte trägt nur die vereinbarten Angaben
+    for command in VIEWER_COMMANDS:
+        answers[command] = (await ws(client, **_viewer_message(command)))["result"]
+        assert set(answers[command]) == VIEWER_ANSWER[command], "die Antwort der Dashboard-Karte muss geprüft werden"
     created = (await ws(client, type=f"{DOMAIN}/backup_create", name="vor dem Umbau"))["result"]
     answers["backup"] = (await ws(client, type=f"{DOMAIN}/backup_get", backup_id=created["created"]["id"]))["result"]
     # Selbsttest (1.65.0): Antwort, Entitäten (Attribute) und Ablage

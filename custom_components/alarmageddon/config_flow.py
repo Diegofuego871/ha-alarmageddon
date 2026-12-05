@@ -29,6 +29,7 @@ from .const import (
     CONF_EXIT_DELAY_PREFIX,
     CONF_NAME,
     CONF_NIGHT_ENABLED,
+    CONF_PLAN_CARD,
     CONF_ZONE_PREFIX,
     DEFAULT_ENTRY_DELAY,
     DEFAULT_EXIT_DELAY,
@@ -59,6 +60,7 @@ def default_options() -> dict[str, Any]:
         CONF_CODE_ARM_REQUIRED: False,
         CONF_CODE_ACK_REQUIRED: False,
         CONF_CODE_MODE_REQUIRED: True,
+        CONF_PLAN_CARD: False,
     }
     return options
 
