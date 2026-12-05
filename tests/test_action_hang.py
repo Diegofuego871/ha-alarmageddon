@@ -1123,11 +1123,11 @@ async def test_a_round_waiting_for_a_hanging_copy_goes_on_after_its_limit(hass: 
     original = wf.WorkflowRunner._step
     hung = asyncio.Event()
 
-    async def step(self, item: dict, test: bool, resumable: bool = True) -> None:
+    async def step(self, item: dict, test: bool, resumable: bool = True, place: int | None = None) -> None:
         if item.get("action") == "hang.now":
             hung.set()
             await asyncio.Event().wait()
-        await original(self, item, test, resumable)
+        await original(self, item, test, resumable, place)
 
     monkeypatch.setattr(wf.WorkflowRunner, "_step", step)
     group = {"type": "group", "mode": "count", "count": 2, "steps": [{**STEP_HANG, "wait": False}, {**STEP_SIREN, "wait": True}]}
@@ -1142,4 +1142,44 @@ async def test_a_round_waiting_for_a_hanging_copy_goes_on_after_its_limit(hass: 
     await call(hass, "alarm_disarm")
     await settle(hass)
     assert entry.runtime_data.workflow.running is None
+
+
+# ----- Schritt nebenher in einer Gruppe mit Dauer oder "bis deaktiviert": startet direkt nach seinem Ende wieder (1.145.0) -----
+
+
+@pytest.mark.parametrize("failure", ["hängt", "scheitert"])
+async def test_a_step_alongside_that_hangs_or_fails_never_holds_up_a_group_until_disarmed(hass: HomeAssistant, monkeypatch, failure: str) -> None:
+    """
+    Gruppe "bis deaktiviert": ein Schritt nebenher antwortet nicht oder scheitert. Die Runden laufen weiter (das Licht schaltet in jeder Runde), der
+    Schritt wird nach seiner Grenze wieder versucht, nie zwei Kopien nebeneinander und nie ein Stau; Deaktivieren beendet alles sofort.
+    """
+    _fast(monkeypatch)
+    monkeypatch.setattr(wf, "GROUP_MIN_ROUND", 0.05)
+    light = async_mock_service(hass, "light", "turn_on")
+    calls: list[int] = []
+
+    async def bad(_call: ServiceCall) -> None:
+        calls.append(1)
+        if failure == "scheitert":
+            raise RuntimeError("Gerät kaputt")
+        await asyncio.Event().wait()
+
+    hass.services.async_register("hang", "now", bad)
+    group = {"type": "group", "mode": "until_disarmed", "steps": [{**STEP_HANG, "wait": False}, {"type": "action", "action": "light.turn_on", "target": ["light.flur"], "wait": True}]}
+    entry = await _alarm(hass, [group])
+    runner = entry.runtime_data.workflow
+    most = 0
+    for _ in range(12):
+        await asyncio.sleep(0.05)
+        most = max(most, len([t for t in runner._side_tasks if not t.done()]))
+    assert len(light) >= 4, "die Runden laufen weiter"
+    assert len(calls) >= 2, "der Schritt wird wieder versucht"
+    assert most <= 2, "nur die Gruppe und eine Kopie des Schritts, nie ein Stau"
+    assert hass.states.get(ALARM).state == AlarmControlPanelState.TRIGGERED
+    await asyncio.wait_for(hass.services.async_call("alarm_control_panel", "alarm_disarm", {"entity_id": ALARM}, blocking=True), 5)
+    await settle(hass)
+    assert runner.running is None and not [t for t in runner._side_tasks if not t.done()]
+    count = len(calls)
+    await asyncio.sleep(0.3)
+    assert len(calls) == count, "nach dem Deaktivieren kein weiterer Versuch"
 

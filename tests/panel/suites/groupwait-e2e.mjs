@@ -16,7 +16,11 @@ const T = {
     pillCover: "Wartet, bis geschlossen (1 min)", pillToggle: "Wartet, bis zurückgeschaltet (1 min)", pillToggleDone: "Wartet, bis ausgeführt",
     devLoop: "Die Runde ist kürzer als 2 min: jede Runde schiebt das Ausschalten hinaus, das Gerät bleibt an, bis die Gruppe endet.",
     devCount: "Die Runde ist kürzer als 2 min: jede Runde schiebt das Ausschalten hinaus, das Gerät bleibt an bis 2 min nach der letzten Runde.",
-    toneLoop: "Der Ton läuft länger als eine Runde: er wird übersprungen, solange er spielt, und startet danach neu.",
+    toneLoop: "Der Ton läuft länger als eine Runde: er wiederholt sich lückenlos, nie zweimal gleichzeitig.",
+    fast: "In dieser Gruppe wartet nichts: sie wiederholt ihre Aktionen jede Sekunde.",
+    fastMsg: "In dieser Gruppe wartet nichts: sie wiederholt ihre Aktionen jede Sekunde, auch die Meldung geht jede Sekunde hinaus.",
+    short: "Eine Runde dauert länger (30 s) als die eingestellte Dauer (20 s): die Gruppe läuft einmal ganz durch.",
+    addWait: "Warten hinzufügen", move: "Gewartet wird, bis das Gerät den Befehl angenommen hat, nicht bis es am Ziel ist",
     toneCount: "Die nächste Runde wartet, bis der Ton fertig ist (jede Runde dauert dadurch mindestens 2 min).",
     endless: "Spielt einmal bis zum Deaktivieren.", fix: "Auf das Ende warten", undo: "Rückgängig", saved: "Gespeichert",
   },
@@ -31,7 +35,11 @@ const T = {
     pillCover: "Waits until closed (1 min)", pillToggle: "Waits until switched back (1 min)", pillToggleDone: "Waits until done",
     devLoop: "The round is shorter than 2 min: every round postpones switching off, the device stays on until the group ends.",
     devCount: "The round is shorter than 2 min: every round postpones switching off, the device stays on until 2 min after the last round.",
-    toneLoop: "The sound runs longer than a round: it is skipped while it plays and starts again afterwards.",
+    toneLoop: "The sound runs longer than a round: it repeats back to back, never twice at once.",
+    fast: "Nothing in this group waits: it repeats its actions every second.",
+    fastMsg: "Nothing in this group waits: it repeats its actions every second, and the notification goes out every second too.",
+    short: "A round takes longer (30 s) than the set duration (20 s): the group runs through once in full.",
+    addWait: "Add a wait", move: "The flow waits until the device has accepted the command, not until it has reached its end position",
     toneCount: "The next round waits until the sound has finished (each round thus takes at least 2 min).",
     endless: "Plays once until disarmed.", fix: "Wait for the end", undo: "Undo", saved: "Saved",
   },
@@ -135,6 +143,13 @@ for (const lang of ["de", "en"]) {
       J([await pill(card0), await pill('.ag-wf-main > .ag-wf-step[data-index="1"]'), await pill('.ag-wf-main > .ag-wf-step[data-index="2"]')]));
     await editCard(card0);
     check(`${tag}: Abdeckung: ${t.segCover.join(", ")}`, J(await segTexts()) === J(t.segCover), J(await segTexts()));
+    // 1.145.0: "Bis geöffnet" wartet auf die Annahme des Befehls, nicht auf das Ende der Bewegung; das sagt der Hinweis (nur dort, wo sich etwas bewegt)
+    await s.tap('#ag-step [data-wf="waitmode"][data-value="done"]');
+    check(`${tag}: Abdeckung, "${t.segCover[1]}": der Hinweis sagt, dass nur auf die Annahme des Befehls gewartet wird`, (await hint()).includes(t.move), await hint());
+    await s.tap('#ag-step [data-wf="waitmode"][data-value="side"]');
+    const sideHint = await hint();
+    await s.tap('#ag-step [data-wf="waitmode"][data-value="undo"]'); // wieder wie beim Öffnen: das Fenster schliesst ohne Rückfrage
+    check(`${tag}: Abdeckung, "${t.segCover[0]}" und "${t.segCover[2]}": ohne diesen Zusatz`, !sideHint.includes(t.move) && !(await hint()).includes(t.move), J([sideHint, await hint()]));
     await s.tap('#ag-step [data-wf="close"]');
     await s.waitFor("return !r.getElementById('ag-step').open");
 
@@ -225,6 +240,42 @@ for (const lang of ["de", "en"]) {
     await s.tap('#ag-step [data-wf="waitmode"][data-value="undo"]');
     await apply();
     check(`${tag}: im Fenster "${t.seg[2]}" gewählt: die Hinweise verschwinden nach "Übernehmen"`, (await notes()) === 0 && (await draft("main:0"))[1].wait_undo === true);
+
+    // ----- Teil 3 (1.145.0, Durchsicht des Ablaufs, Entscheide des Nutzers 2026-12-05): Hinweise an der Gruppe selbst -----
+    const own = () => s.ev(`return [...r.querySelectorAll('.ag-wf-group > .ag-wf-gnote.ag-wf-gown')].map((n) => ({ key: n.dataset.gnote, text: n.querySelector('.ag-wf-gnote-t').textContent.trim(), fix: n.querySelector('[data-wf="gwait"]')?.textContent.trim() || '' }))`);
+    await s.ev("r.host.actions.reset(); r.host.actions.render(); return 1");
+    await setSteps([group("until_disarmed", [SIREN])]);
+    let o = await own();
+    check(`${tag}: Gruppe "bis deaktiviert", in der nichts wartet: "${t.fast}" mit Knopf "${t.addWait}"`, o.length === 1 && o[0].key === "fast" && o[0].text === t.fast && o[0].fix === t.addWait, J(o));
+    const place = await s.ev(`const g=r.querySelector('.ag-wf-group'); const n=g.querySelector(':scope > .ag-wf-gown').getBoundingClientRect(), h=g.querySelector('.ag-wf-ghead').getBoundingClientRect(), l=g.querySelector('.ag-wf-glist').getBoundingClientRect(), b=g.getBoundingClientRect();
+      return { below: n.top >= h.bottom, above: n.bottom <= l.top + 1, inside: n.left >= b.left && n.right <= b.right + 1, wide: n.width / b.width, warn: getComputedStyle(g.querySelector(':scope > .ag-wf-gown')).borderTopColor }`);
+    check(`${tag}: der Hinweis steht in der Gruppe zwischen Kopfzeile und Liste, über die ganze Breite`, place.below && place.above && place.inside && place.wide > 0.8, J(place));
+    await s.tap('.ag-wf-group > .ag-wf-gown [data-wf="gwait"]');
+    await s.page.waitForTimeout(250);
+    let gw = (await draft())[0];
+    check(`${tag}: "${t.addWait}": ein Schritt "Warten 5 s" am Ende der Gruppe, der Hinweis ist weg`, gw.steps.length === 2 && gw.steps[1].type === "wait" && gw.steps[1].seconds === 5 && (await own()).length === 0, J(gw.steps));
+    check(`${tag}: die Meldung bietet "${t.undo}" an, und es stellt den Stand davor wieder her`, await s.waitFor(`return r.querySelector('.ag-toast .ag-toast-act')?.textContent === ${J(t.undo)}`, 3000));
+    await s.tap(".ag-toast .ag-toast-act");
+    await s.page.waitForTimeout(250);
+    gw = (await draft())[0];
+    check(`${tag}: nach "${t.undo}" ist die Gruppe wie vorher, der Hinweis ist zurück`, gw.steps.length === 1 && (await own()).length === 1, J(gw.steps));
+    await setSteps([group("count", [{ type: "notify" }, SIREN], { count: 3 })]);
+    o = await own();
+    check(`${tag}: mit einer Meldung darin: "${t.fastMsg}"`, o.length === 1 && o[0].text === t.fastMsg, J(o));
+    await setSteps([group("count", [{ ...SIREN, wait: true }], { count: 3 })]);
+    check(`${tag}: ein Gerät, das nur auf den Aufruf wartet, zählt nicht als Warten: der Hinweis steht da`, (await own())[0]?.key === "fast", J(await own()));
+    await setSteps([group("count", [SIREN], { count: 1 })]);
+    check(`${tag}: ein einziger Durchlauf wiederholt nichts: kein Hinweis`, (await own()).length === 0, J(await own()));
+    await setSteps([group("until_disarmed", [SIREN, WAIT30])]);
+    check(`${tag}: mit einem Schritt "Warten": kein Hinweis`, (await own()).length === 0, J(await own()));
+    await setSteps([group("until_disarmed", [])]);
+    check(`${tag}: leere Gruppe: kein Hinweis`, (await own()).length === 0, J(await own()));
+    await setSteps([group("duration", [{ ...SOUND, duration: 30, wait: true }], { seconds: 20 })]);
+    o = await own();
+    check(`${tag}: Dauer 20 s, darin ein Ton von 30 s, auf den gewartet wird: "${t.short}" ohne Knopf`, o.length === 1 && o[0].key === "short" && o[0].text === t.short && !o[0].fix, J(o));
+    await setSteps([group("duration", [{ ...SOUND, duration: 30, wait: true }], { seconds: 30 })]);
+    check(`${tag}: Dauer gleich lang wie die Runde: kein Hinweis`, (await own()).length === 0, J(await own()));
+    await s.ev("r.host.actions.reset(); r.host.actions.render(); return 1");
 
     check(`${tag}: keine Fehler in der Konsole`, s.errors.length === 0, s.errors.join(" | "));
     await s.ctx.close();

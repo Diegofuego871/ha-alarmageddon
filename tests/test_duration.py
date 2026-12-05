@@ -12,6 +12,8 @@ feste Dauer. Der Nutzer legt sie im Ablauf fest: "Sirene ein, Warten N Sekunden,
 - ein Ton in einer Aktions-Gruppe läuft je Schritt höchstens einmal nebenher und spielt jedes Mal seine volle Dauer (1.141.0, Code-Review H4),
 - die Grenze des Wächters lässt einem Ton mit mehreren Lautsprechern seine ganze Zeit (1.141.0, Code-Review N6),
 - in einer Gruppe mit Anzahl läuft jeder Schritt genau so oft wie eingestellt, ein Ton mit Dauer jedes Mal ganz (1.141.1, Code-Review W6),
+- in einer Gruppe mit Dauer oder "bis deaktiviert" startet ein Schritt nebenher, der beim Beginn der nächsten Runde noch läuft, direkt nach seinem
+  Ende wieder: nie zwei nebeneinander, höchstens einer vorgemerkt, nie nach dem Ende der Gruppe (1.145.0),
 - "Warten, bis zurückgeschaltet" bei "Gerät schalten" wartet genau die eingestellte Zeit von "Nach einer Zeit rückgängig machen", auch über einen
   Neustart, und Deaktivieren beendet das Warten sofort (1.141.1).
 """
@@ -433,17 +435,75 @@ async def test_an_endless_tone_in_a_group_with_a_count_plays_once(hass: HomeAssi
     assert s["media_player.media_stop"] and _open(entry.runtime_data.workflow) == 0
 
 
-async def test_a_tone_in_a_group_with_a_duration_is_still_left_out_while_it_plays(hass: HomeAssistant, freezer) -> None:
-    """Bei einer Dauer zählt die Zeit, nicht die Anzahl: eine Runde lässt den noch laufenden Ton aus, wie bisher."""
+async def _plays_per_tick(hass: HomeAssistant, freezer, s: dict[str, list], runner: wf.WorkflowRunner, ticks: int) -> list[int]:
+    """Sekunde für Sekunde vorrücken: in welcher Sekunde der Ton begann. Nie zwei Kopien desselben Schritts nebeneinander."""
+    starts = [0] if s["media_player.play_media"] else []
+    for second in range(1, ticks + 1):
+        before = len(s["media_player.play_media"])
+        await _tick(hass, freezer, 1)
+        starts += [second] * (len(s["media_player.play_media"]) - before)
+        assert _open(runner) <= 2, "nie zwei Töne desselben Schritts nebeneinander"
+    return starts
+
+
+@pytest.mark.parametrize("tone", [10, 11, 13], ids=["gleich lang wie die Runde", "etwas länger", "länger"])
+async def test_a_tone_as_long_as_the_round_repeats_without_a_gap(hass: HomeAssistant, freezer, tone: int) -> None:
+    """
+    Gruppe "bis deaktiviert": Ton nebenher und "Warten 10 s" (1.145.0, Entscheid des Nutzers 2026-12-05). Läuft der Ton beim Beginn der nächsten
+    Runde noch (er ist so lang wie die Runde oder länger, der Lautsprecher braucht einen Moment), startet er direkt nach seinem Ende wieder. Bis
+    1.144.0 liess die Runde ihn aus: er spielte nur jede zweite Runde, dazwischen blieb es still.
+    """
+    s = await _speaker(hass)
+    entry = await setup_alarm(hass, workflows={"home": [_group("until_disarmed", [_tone(tone), _wait(10)])]})
+    await call(hass, "alarm_arm_home")
+    await open_sensor(hass, WINDOW)
+    runner = entry.runtime_data.workflow
+    starts = await _plays_per_tick(hass, freezer, s, runner, 60)
+    gaps = [b - a for a, b in zip(starts, starts[1:])]
+    assert starts[0] == 0 and len(starts) >= 60 // tone, f"der Ton wiederholt sich fortlaufend: {starts}"
+    assert all(tone <= gap <= tone + 1 for gap in gaps), f"jeder Ton beginnt direkt nach dem Ende des vorigen, nie daneben und nie mit einer Lücke: {starts}"
+    assert all(c.data["media_content_id"].endswith(f"/{tone * 1000}/siren.wav") for c in s["media_player.play_media"]), "jedes Mal die volle Dauer"
+    await call(hass, "alarm_disarm")
+    await settle(hass)
+    assert _open(runner) == 0
+    count = len(s["media_player.play_media"])
+    await _tick(hass, freezer, 30)
+    assert len(s["media_player.play_media"]) == count, "nach dem Deaktivieren beginnt kein vorgemerkter Ton mehr"
+
+
+async def test_only_one_repetition_is_ever_queued(hass: HomeAssistant, freezer) -> None:
+    """Ton 30 s, Runde 5 s: sechs Runden merken ihn vor, aber er startet nach seinem Ende genau einmal (nie ein Stau, der sich später entlädt)."""
+    s = await _speaker(hass)
+    entry = await setup_alarm(hass, workflows={"home": [_group("until_disarmed", [_tone(30), _wait(5)])]})
+    await call(hass, "alarm_arm_home")
+    await open_sensor(hass, WINDOW)
+    starts = await _plays_per_tick(hass, freezer, s, entry.runtime_data.workflow, 70)
+    assert len(starts) == 3 and all(30 <= b - a <= 31 for a, b in zip(starts, starts[1:])), starts
+    await call(hass, "alarm_disarm")
+
+
+async def test_a_tone_in_a_group_with_a_duration_repeats_right_after_its_end(hass: HomeAssistant, freezer) -> None:
+    """Gruppe mit Dauer 20 s, Ton 10 s nebenher, 5 s warten: der Ton spielt zweimal hintereinander (bis 1.144.0 je nach Lauf nur einmal)."""
     s = await _speaker(hass)
     entry = await setup_alarm(hass, workflows={"home": [_group("duration", [_tone(10), _wait(5)], seconds=20)]})
     await call(hass, "alarm_arm_home")
     await open_sensor(hass, WINDOW)
-    runner = entry.runtime_data.workflow
-    for _ in range(30):
-        await _tick(hass, freezer, 1)
-        assert _open(runner) <= 2
-    assert 1 <= len(s["media_player.play_media"]) <= 2, "vier Runden, aber nie ein Ton, solange der vorige spielt"
+    starts = await _plays_per_tick(hass, freezer, s, entry.runtime_data.workflow, 40)
+    assert starts in ([0, 10], [0, 11]), f"zweimal, direkt hintereinander, und nach dem Ende der Gruppe nie mehr: {starts}"
+
+
+async def test_a_queued_tone_never_starts_after_the_group_has_ended(hass: HomeAssistant, freezer) -> None:
+    """
+    Gruppe mit Dauer 10 s, Ton 14 s nebenher: die zweite Runde merkt ihn vor, aber wenn er endet, ist die Zeit der Gruppe um. Er beginnt nicht noch
+    einmal: nach dem Ende einer Gruppe startet nichts mehr (nie länger als eingestellt).
+    """
+    s = await _speaker(hass)
+    entry = await setup_alarm(hass, workflows={"home": [_group("duration", [_tone(14), _wait(4)], seconds=10)]})
+    await call(hass, "alarm_arm_home")
+    await open_sensor(hass, WINDOW)
+    starts = await _plays_per_tick(hass, freezer, s, entry.runtime_data.workflow, 40)
+    assert starts == [0], starts
+    assert _open(entry.runtime_data.workflow) == 0
 
 
 async def test_disarming_while_a_round_waits_for_the_tone_ends_everything(hass: HomeAssistant, freezer) -> None:

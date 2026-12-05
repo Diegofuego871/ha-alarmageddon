@@ -83,6 +83,8 @@ const UNDO_ACTION = { on: "off", off: "on", toggle: "toggle" };
 // Aufruf (höchstens 10 Sekunden), das Gegenteil nach der Zeit läuft nebenher. Mit "wait_undo" wartet er, bis das Gegenteil ausgeführt ist.
 // Die Wörter dazu folgen der Aktion (ein-/ausschalten, öffnen/schliessen, ver-/entriegeln); Umschalten bleibt neutral.
 const WAIT_BACK = { on: "off", off: "on", open: "close", close: "open", lock: "unlock", unlock: "lock", toggle: "toggleBack" };
+// Geräte, die sich nach dem Befehl noch bewegen (Rollladen, Ventil, Schloss): der Aufruf endet vor der Bewegung
+const MOVING = ["open", "close", "lock", "unlock"];
 function waitVariant(f) {
   if (f.action === "toggle") return "toggle";
   const domains = [...new Set((f.targets || []).map((e) => e.split(".")[0]))];
@@ -103,7 +105,8 @@ const waitsUndo = (f) => Boolean(f?.wait && f.waitUndo && undoAfter(f) > 0);
 // ein Gerät mit "Bis ausgeschaltet" die Zeit bis zum Gegenteil; ein Gerät, das nur auf den Aufruf wartet, zählt 0), mindestens GROUP_MIN_ROUND
 // wie der Server. Was nebenher länger läuft als diese Runde, verhält sich in den Runden anders, als man denkt: dazu der Hinweis an der Karte.
 const GROUP_MIN_ROUND = 1;
-export function groupRound(steps) {
+// Worauf eine Runde wartet, in Sekunden (ohne die Mindestdauer): 0 heisst, in der Gruppe wartet nichts
+export function groupWaitSum(steps) {
   let sum = 0;
   for (const step of Array.isArray(steps) ? steps : []) {
     if (step?.type === "wait") sum += Math.max(0, Number(step.seconds) || 0);
@@ -113,8 +116,13 @@ export function groupRound(steps) {
       else if (waitsUndo(f)) sum += undoAfter(f);
     }
   }
-  return Math.max(GROUP_MIN_ROUND, sum);
+  return sum;
 }
+export function groupRound(steps) {
+  return Math.max(GROUP_MIN_ROUND, groupWaitSum(steps));
+}
+// "Warten hinzufügen" am Hinweis einer Gruppe, in der nichts wartet: so viele Sekunden (der Nutzer stellt sie danach ein)
+const GROUP_ADD_WAIT = 5;
 const isTone = (kind) => kind === "sound" || kind === "chime" || kind === "dechime" || kind === "prealarm";
 // Lautstärke je Medienplayer (1.16.0): eigene Werte nur, wenn eingeschaltet, mehr als ein Lautsprecher gewählt ist und sie sich unterscheiden
 const ownVolumes = (f) => {
@@ -1011,7 +1019,7 @@ export class ActionsUi {
           <button class="ag-iconbtn" data-wf="duplicate" data-index="${i}" ${this._full(zone, 1 + steps.length) ? "disabled" : ""} aria-label="${esc(this._t("stepDuplicate"))}" title="${esc(this._t("stepDuplicate"))}">${ic("copy", 18)}</button>
           <button class="ag-iconbtn" data-wf="xfer" data-index="${i}" aria-label="${esc(this._t("xfBtn"))}" title="${esc(this._t("xfBtn"))}">${ic("fileMove", 18)}</button>
           <button class="ag-iconbtn" data-wf="delete" data-index="${i}" aria-label="${esc(this._t("grpDelete"))}" title="${esc(this._t("grpDelete"))}">${ic("trash", 18)}</button></div></div>
-      <div class="ag-wf-line ag-wf-glist ${steps.length ? "loop" : ""}" data-zone="${inner}">${steps.length ? '<span class="ag-wf-loop" aria-hidden="true"></span>' : ""}${plus(0)}${steps.map((s, j) => this._card(s, j, running, inner, notes[j]) + plus(j + 1)).join("")}</div></div>`;
+      ${this._groupOwnNotes(step, i, zone)}<div class="ag-wf-line ag-wf-glist ${steps.length ? "loop" : ""}" data-zone="${inner}">${steps.length ? '<span class="ag-wf-loop" aria-hidden="true"></span>' : ""}${plus(0)}${steps.map((s, j) => this._card(s, j, running, inner, notes[j]) + plus(j + 1)).join("")}</div></div>`;
   }
 
   // Hinweise an den Schritten einer Aktions-Gruppe (1.141.1, Befund des Nutzers 2026-12-04: Sirene mit "Ausschalten nach 2 min" in einer Gruppe
@@ -1025,7 +1033,8 @@ export class ActionsUi {
     const mode = group.mode;
     const again = mode === "until_disarmed" || (mode === "count" && Number(group.count) > 1) || (mode === "duration" && Number(group.seconds) >= 2 * round);
     if (!again) return [];
-    // "Bis deaktiviert" und "Dauer" lassen einen Schritt aus, solange seine Kopie der vorigen Runde läuft; "Anzahl" wartet auf sie (der Server, 1.141.1)
+    // "Bis deaktiviert" und "Dauer" starten einen Schritt, dessen Kopie der vorigen Runde noch läuft, direkt nach ihrem Ende (der Server seit
+    // 1.145.0, vorher liessen sie ihn aus); "Anzahl" wartet auf sie (1.141.1)
     const loop = mode !== "count";
     return steps.map((step) => {
       const f = fromStep(step);
@@ -1042,6 +1051,54 @@ export class ActionsUi {
       if (waits(step) || !(Number(f.playSeconds) > round)) return null;
       return { text: loop ? this._t("gwToneLoop") : this._t("gwToneCount", { time: fmtDur(f.playSeconds) }), fix: true };
     });
+  }
+
+  // Hinweise an der Gruppe selbst (1.145.0, Durchsicht des Ablaufs, Entscheide des Nutzers 2026-12-05): in ihr wartet nichts (sie wiederholt im
+  // Sekundentakt, eine Meldung darin geht jede Sekunde hinaus), oder ihre "Dauer" ist kürzer als eine Runde (die erste Runde läuft immer ganz).
+  // Gesperrt wird nichts. Nie in der Überwachung (dort gibt es keine Gruppen).
+  _groupOwnNotes(group, i, zone) {
+    const steps = Array.isArray(group?.steps) ? group.steps : [];
+    if (this.trigger === "monitor" || !steps.length) return "";
+    const sum = groupWaitSum(steps);
+    const mode = group.mode;
+    const seconds = Number(group.seconds) || 0;
+    const notes = [];
+    const repeats = mode === "until_disarmed" || (mode === "count" && Number(group.count) > 1) || (mode === "duration" && seconds >= 2 * GROUP_MIN_ROUND);
+    if (sum === 0 && repeats) {
+      const message = steps.some((x) => x?.type === "notify" || x?.type === "healthcheck");
+      const fix = this._full(`${zone}:${i}`) ? "" : `<button type="button" class="ag-btn" data-wf="gwait" data-index="${i}">${ic("timer", 16)}${esc(this._t("gwAddWait"))}</button>`;
+      notes.push(["fast", this._t(message ? "gwFastMsg" : "gwFast"), fix]);
+    }
+    if (mode === "duration" && sum > seconds) notes.push(["short", this._t("gwShort", { round: fmtDur(sum), time: fmtDur(seconds) }), ""]);
+    return notes.map(([key, text, fix]) => `<div class="ag-wf-gnote ag-wf-gown" role="note" data-gnote="${key}"><div class="ag-wf-gnote-t">${ic("alert", 16)}<span>${esc(text)}</span></div>${fix}</div>`).join("");
+  }
+
+  // "Warten hinzufügen" am Hinweis "in dieser Gruppe wartet nichts": ein Schritt "Warten" ans Ende der Gruppe, im Entwurf, mit "Rückgängig"
+  _addWait(zone, i) {
+    const inner = `${zone}:${i}`;
+    if (this.steps(zone)[i]?.type !== "group" || this._full(inner)) return;
+    const before = this._lists();
+    this._setSteps([...this.steps(inner), { type: "wait", seconds: GROUP_ADD_WAIT }], inner);
+    this.saveState = null;
+    this.render();
+    this._undoToast(this._t("gwWaitAdded", { time: fmtDur(GROUP_ADD_WAIT) }), before);
+  }
+
+  // Meldung mit "Rückgängig" für eine Änderung an den Listen des Entwurfs (gilt nur, solange nichts anderes geändert wurde, wie beim Verschieben)
+  _undoToast(text, before) {
+    const rev = this._rev;
+    const draft = this.draft;
+    this.host._toast(text, { label: this._t("xfUndo"), run: () => {
+      if (this.draft !== draft || this._rev !== rev) {
+        this.host._toast(this._t("xfUndoGone"));
+        return;
+      }
+      Object.assign(this.draft, JSON.parse(before));
+      this._rev += 1;
+      this.saveState = null;
+      this.render();
+      this.host._toast(this._t("xfUndone"));
+    } });
   }
 
   _groupNoteHtml(note, i) {
@@ -1062,19 +1119,7 @@ export class ActionsUi {
     this._setSteps(list, zone);
     this.saveState = null;
     this.render();
-    const rev = this._rev;
-    const draft = this.draft;
-    this.host._toast(this._t("gwFixed"), { label: this._t("xfUndo"), run: () => {
-      if (this.draft !== draft || this._rev !== rev) {
-        this.host._toast(this._t("xfUndoGone"));
-        return;
-      }
-      Object.assign(this.draft, JSON.parse(before));
-      this._rev += 1;
-      this.saveState = null;
-      this.render();
-      this.host._toast(this._t("xfUndone"));
-    } });
+    this._undoToast(this._t("gwFixed"), before);
   }
 
   // "70 %" oder, mit eigenen Werten je Medienplayer, die Spanne "30–70 %"
@@ -1406,8 +1451,10 @@ export class ActionsUi {
     const v = waitVariant(f);
     const back = WAIT_BACK[v];
     const vars = { time: fmtDur(undoAfter(f)), done: this._t(`wwPart_${v}`), back: this._t(`wwPart_${back}`), doneNoun: this._t(`wwNoun_${v}`), backNoun: this._t(`wwNoun_${back}`) };
-    if (!undoAfter(f)) return this._t(mode === "side" ? "wwHintSidePlain" : "wwHintDonePlain", vars);
-    return this._t({ side: "wwHintSide", done: "wwHintDone", undo: "wwHintUndo" }[mode], vars);
+    // Rollladen, Ventil, Schloss (1.145.0): "Bis geöffnet" wartet auf die Annahme des Befehls, nicht auf das Ende der Bewegung; das sagt der Hinweis dazu
+    const move = mode === "done" && MOVING.includes(v) ? ` ${this._t("wwHintMove")}` : "";
+    if (!undoAfter(f)) return this._t(mode === "side" ? "wwHintSidePlain" : "wwHintDonePlain", vars) + move;
+    return this._t({ side: "wwHintSide", done: "wwHintDone", undo: "wwHintUndo" }[mode], vars) + move;
   }
 
   // "Danach wieder rückgängig machen" (1.37.0): Gerät schalten, zum Beispiel eine Steckdose mit Sirene: ein, nach N Sekunden aus
@@ -2658,6 +2705,8 @@ export class ActionsUi {
       this.renderEditor();
     } else if (act === "gfix") {
       this._waitForEnd(zone, i);
+    } else if (act === "gwait") {
+      this._addWait(zone, i);
     } else if (act === "undosecs") {
       form.undoSeconds = Number(el.dataset.value);
       this.renderEditor();

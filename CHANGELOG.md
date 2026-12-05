@@ -7,7 +7,25 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.145.0] - 2026-12-05
+
+Includes the changes from 1.144.0. Results of a review of the whole flow of the actions.
+
+### Changed
+
+- Action group with "duration" or "until disarmed": a step that runs in parallel and is still running when the next round begins now starts again right after its end, instead of being left out for that round. A sound that is as long as the round (or a little longer) therefore repeats without a gap; before, it played only every second round. Never two copies at once, at most one is queued, and nothing starts after the group has ended. A sound "until disarmed" still plays once; a group with a number of rounds is unchanged.
+- An action group with a number or a duration that runs in parallel now goes on after a restart of Home Assistant or a reload in the middle of an alarm, with its remaining rounds or its remaining time. Before, it stopped; only "until disarmed" and groups the flow waits for went on.
+- Action editor: a group in which nothing waits carries an orange note that it repeats its actions every second (and that a notification in it goes out every second), with the button "Add a wait". A group whose "duration" is shorter than one round carries a note that it runs through once in full. Nothing is locked.
+- "Flow" of a cover, valve or lock: the note under "Until opened", "Until closed" and "Until locked" now says that the flow waits until the device has accepted the command, not until it has reached its end position.
+- Note on a sound in an action group that runs longer than a round: it now says that the sound repeats back to back.
+
+### Fixed
+
+- A sound with a duration that runs in parallel and is the step the flow stood at (for example the last step) played its whole duration again after a restart of Home Assistant or after saving a setting in the middle of an alarm, so longer than set. It now plays only its rest, and nothing when its time is over.
+
 ## [1.144.0] - 2026-12-05
+
+Not released; included in 1.145.0.
 
 ### Added
 
@@ -3298,7 +3316,7 @@ First pre-release: the alarm core with Apple HomeKit support. The graphical setu
 - **Restart:** state, delays and alarm continue after a restart or when the options change. An entry delay that ran out during the restart becomes an alarm. A sensor that comes back from "unavailable" as open does not trigger.
 - **Languages:** English and German.
 
-[1.144.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.144.0
+[1.145.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.145.0
 [1.143.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.143.0
 [1.142.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.142.0
 [1.141.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.141.0

@@ -432,7 +432,7 @@ async def test_a_group_that_hangs_as_a_whole_is_left_by_the_watchdog(hass: HomeA
     monkeypatch.setattr(wf, "step_budget", lambda _step: 0.2)
     s = _services(hass)
 
-    async def never(self, step: dict, test: bool, resumable: bool = True) -> None:
+    async def never(self, step: dict, test: bool, resumable: bool = True, place: int | None = None) -> None:
         await asyncio.Event().wait()
 
     monkeypatch.setattr(wf.WorkflowRunner, "_group", never)
@@ -479,12 +479,170 @@ async def test_until_disarmed_goes_on_after_a_restart_in_the_alarm(hass: HomeAss
     assert len(s["switch.turn_on"]) == before
 
 
-async def test_a_group_before_the_stored_step_that_is_not_endless_does_not_start_again(hass: HomeAssistant, hass_storage, freezer) -> None:
+async def test_a_group_before_the_stored_step_without_a_note_does_not_start_again(hass: HomeAssistant, hass_storage, freezer) -> None:
+    """Lauf einer Version bis 1.144.0 (ohne Vermerk der Gruppe): wie weit sie war, ist nicht bekannt. Nicht raten, sie beginnt nicht noch einmal."""
     s = _services(hass)
     steps = [_group("count", [ON, _wait(2)], count=3), _wait(600)]
     await _restart(hass, hass_storage, steps, {"index": 1, "endless": [0, 5, "x"]})
     await _tick(hass, freezer, 6)
-    assert not s["switch.turn_on"], "nur Gruppen \"bis deaktiviert\" beginnen wieder"
+    assert not s["switch.turn_on"], "ohne Vermerk beginnen nur Gruppen \"bis deaktiviert\" wieder"
+
+
+# ----- Gruppe nebenher mit Anzahl oder Dauer (1.145.0, Entscheid des Nutzers 2026-12-05): nach Neuladen und Neustart läuft der Rest -----
+
+LATER = {"index": 1, "at": "2099-01-01T00:00:00+00:00"}  # der Ablauf steht am Schritt "Warten" nach der Gruppe
+
+
+def _in(seconds: float) -> str:
+    return (dt_util.utcnow() + timedelta(seconds=seconds)).isoformat()
+
+
+async def test_a_group_alongside_with_a_count_runs_only_its_remaining_rounds_after_a_restart(hass: HomeAssistant, hass_storage, freezer) -> None:
+    """Fünf Runden eingestellt, drei waren fertig: nach dem Neustart mitten im Alarm laufen noch zwei (bis 1.144.0 hörte die Gruppe still auf)."""
+    s = _services(hass)
+    steps = [_group("count", [ON, _wait(2)], count=5), _wait(600), SIREN_ON]
+    entry = await _restart(hass, hass_storage, steps, {"index": 1, "until": LATER, "groups": [{"index": 0, "round": 3}]})
+    assert _to(s["switch.turn_on"], LIGHT) == 1, "die Gruppe läuft sofort wieder"
+    await _tick(hass, freezer, 30)
+    assert _to(s["switch.turn_on"], LIGHT) == 2, "die zwei restlichen Runden, nicht noch einmal fünf"
+    assert entry.runtime_data.workflow.running["groups"] == [{"index": 0, "round": 5}], "der Stand wird weitergeführt"
+    assert _to(s["switch.turn_on"], SIREN) == 0, "der Ablauf selbst wartet weiter an seinem Schritt"
+    await call(hass, "alarm_disarm")
+
+
+async def test_a_group_alongside_with_a_duration_runs_only_its_rest_after_a_restart(hass: HomeAssistant, hass_storage, freezer) -> None:
+    """100 Sekunden eingestellt, 40 bleiben: vier Runden zu 10 Sekunden, nie länger als eingestellt."""
+    s = _services(hass)
+    steps = [_group("duration", [ON, _wait(10)], seconds=100), _wait(600)]
+    await _restart(hass, hass_storage, steps, {"index": 1, "until": LATER, "groups": [{"index": 0, "until": _in(40)}]})
+    await _tick(hass, freezer, 39)
+    assert _to(s["switch.turn_on"], LIGHT) == 4
+    await _tick(hass, freezer, 60)
+    assert _to(s["switch.turn_on"], LIGHT) == 4, "nach der Restzeit beginnt keine Runde mehr"
+    await call(hass, "alarm_disarm")
+
+
+@pytest.mark.parametrize(("group", "note"), [
+    (_group("count", [ON, _wait(2)], count=5), {"index": 0, "round": 5}),
+    (_group("count", [ON, _wait(2)], count=5), {"index": 0, "round": 9}),
+    (_group("duration", [ON, _wait(2)], seconds=100), {"index": 0, "until": "2020-01-01T00:00:00+00:00"}),
+    (_group("duration", [ON, _wait(2)], seconds=100), {"index": 0, "until": "kaputt"}),
+    (_group("duration", [ON, _wait(2)], seconds=100), {"index": 0, "round": 1}),
+    (_group("count", [ON, _wait(2)], count=5), {"index": 0, "until": "2099-01-01T00:00:00+00:00"}),
+    (_group("count", [ON, _wait(2)], count=5, wait=True), {"index": 0, "round": 1}),
+    (_group("count", [ON, _wait(2)], count=5), {"index": 1, "round": 1}),
+    (_group("count", [ON, _wait(2)], count=5), {"index": 7, "round": 1}),
+    (_group("count", [ON, _wait(2)], count=5), {"index": True, "round": 1}),
+    (_group("count", [ON, _wait(2)], count=5), "x"),
+], ids=["alle Runden fertig", "mehr als eingestellt", "Zeit um", "Zeit unlesbar", "Dauer mit Vermerk einer Anzahl", "Anzahl mit Vermerk einer Dauer",
+        "inzwischen abgewartet", "andere Stelle", "Stelle gibt es nicht", "Stelle kein Index", "kein Vermerk"])
+async def test_a_group_alongside_that_is_done_or_changed_never_starts_again(hass: HomeAssistant, hass_storage, freezer, group: dict, note: Any) -> None:
+    """Fertig, Zeit um, Schritt inzwischen geändert oder Vermerk beschädigt: nichts beginnt (nicht raten), und der Alarm läuft weiter."""
+    s = _services(hass)
+    await _restart(hass, hass_storage, [group, _wait(600)], {"index": 1, "until": LATER, "groups": [note]})
+    await _tick(hass, freezer, 8)
+    assert not s["switch.turn_on"]
+    assert state(hass) == AlarmControlPanelState.TRIGGERED
+    await call(hass, "alarm_disarm")
+
+
+async def test_a_note_for_a_group_the_flow_has_not_reached_starts_nothing(hass: HomeAssistant, hass_storage, freezer) -> None:
+    """Der Ablauf steht vor der Gruppe (ein Vermerk dort kann nur falsch sein): sie beginnt nicht beim Wiederanlauf, erst wenn der Ablauf bei ihr ist."""
+    s = _services(hass)
+    steps = [_wait(600), _group("count", [ON, _wait(2)], count=5)]
+    await _restart(hass, hass_storage, steps, {"index": 0, "until": {"index": 0, "at": "2099-01-01T00:00:00+00:00"}, "groups": [{"index": 1, "round": 1}]})
+    await _tick(hass, freezer, 8)
+    assert not s["switch.turn_on"]
+    await call(hass, "alarm_disarm")
+
+
+async def test_less_than_a_second_left_of_a_duration_starts_no_round(hass: HomeAssistant, hass_storage, freezer) -> None:
+    """Die erste Runde einer Gruppe läuft immer ganz: bleibt beim Wiederanlauf weniger als eine Sekunde, beginnt sie darum gar nicht."""
+    s = _services(hass)
+    await _restart(hass, hass_storage, [_group("duration", [ON, _wait(10)], seconds=100), _wait(600)], {"index": 1, "until": LATER, "groups": [{"index": 0, "until": _in(0.6)}]})
+    await _tick(hass, freezer, 12)
+    assert not s["switch.turn_on"]
+    await call(hass, "alarm_disarm")
+
+
+@pytest.mark.parametrize(("group", "note", "rounds"), [
+    (_group("count", [ON, _wait(2)], count=5), {"index": 0, "round": 3}, 2),
+    (_group("duration", [ON, _wait(10)], seconds=100), {"index": 0, "until": "+25"}, 2),
+], ids=["Anzahl", "Dauer"])
+async def test_a_group_alongside_at_the_stored_step_goes_on_with_its_rest(hass: HomeAssistant, hass_storage, freezer, group: dict, note: dict, rounds: int) -> None:
+    """
+    Die Gruppe ist der letzte Schritt: der Ablauf steht nach dem Neustart wieder an ihr und führt sie aus. Ihr Vermerk bleibt, sie macht mit dem Rest
+    weiter statt von vorn (nie mehr Runden und nie länger als eingestellt).
+    """
+    s = _services(hass)
+    if note.get("until") == "+25":
+        note = {**note, "until": _in(25)}
+    await _restart(hass, hass_storage, [group], {"index": 0, "groups": [note]})
+    await _tick(hass, freezer, 60)
+    assert _to(s["switch.turn_on"], LIGHT) == rounds
+    await call(hass, "alarm_disarm")
+
+
+async def test_a_group_alongside_notes_its_state_with_the_run(hass: HomeAssistant, freezer) -> None:
+    _services(hass)
+    started = dt_util.utcnow()
+    entry = await _alarm(hass, [_group("count", [ON, _wait(10)], count=5), _group("duration", [ON, _wait(10)], seconds=90), _wait(600)])
+    await _tick(hass, freezer, 25)
+    groups = entry.runtime_data.workflow.running["groups"]
+    assert groups[0] == {"index": 0, "round": 2}
+    assert groups[1]["index"] == 1 and abs((dt_util.parse_datetime(groups[1]["until"]) - started).total_seconds() - 90) < 2, "die Dauer zählt ab dem ersten Start"
+    await call(hass, "alarm_disarm")
+
+
+async def test_a_reload_in_the_alarm_keeps_a_group_alongside_running_with_its_rest(hass: HomeAssistant, freezer) -> None:
+    """Einstellungen mitten im Alarm gespeichert: die Gruppe macht mit den restlichen Runden weiter, einmal (die unterbrochene Runde läuft noch einmal)."""
+    s = _services(hass)
+    entry = await _alarm(hass, [_group("count", [ON, _wait(4)], count=6), _wait(600)])
+    await _tick(hass, freezer, 9)
+    assert _to(s["switch.turn_on"], LIGHT) == 3 and entry.runtime_data.workflow.running["groups"] == [{"index": 0, "round": 2}]
+    hass.config_entries.async_update_entry(entry, options={**entry.options, "entry_delay": 25})
+    await settle(hass)
+    assert state(hass) == AlarmControlPanelState.TRIGGERED
+    assert _to(s["switch.turn_on"], LIGHT) == 4, "nach dem Neuladen läuft die Gruppe sofort weiter"
+    await _tick(hass, freezer, 40)
+    assert _to(s["switch.turn_on"], LIGHT) == 7, "zwei fertige Runden, vier restliche (die dritte noch einmal): nie von vorn, nie doppelt"
+    await call(hass, "alarm_disarm")
+
+
+async def test_the_watchdog_never_starts_a_running_group_alongside_twice(hass: HomeAssistant, freezer) -> None:
+    s = _services(hass)
+    steps = [_group("count", [ON, _wait(4)], count=6), _wait(600)]
+    entry = await _alarm(hass, steps)
+    runner = entry.runtime_data.workflow
+    tasks = len(runner._side_tasks)
+    runner._resume_groups("home", steps, 1, False)
+    await settle(hass)
+    assert len(runner._side_tasks) == tasks and _to(s["switch.turn_on"], LIGHT) == 1
+    await call(hass, "alarm_disarm")
+
+
+async def test_a_test_never_notes_a_group_alongside(hass: HomeAssistant, freezer) -> None:
+    """Ein Test endet mit dem Neuladen: sein Lauf merkt keine Gruppe für einen Wiederanlauf."""
+    _services(hass)
+    entry = await setup_alarm(hass, workflows={"home": [_group("count", [ON, _wait(2)], count=3)]})
+    await entry.runtime_data.workflow.async_run("home", test=True)
+    await _tick(hass, freezer, 3)
+    assert "groups" not in entry.runtime_data.workflow.running
+    await entry.runtime_data.workflow.async_stop()
+
+
+async def test_a_broken_note_never_stops_the_group_from_starting(hass: HomeAssistant, freezer, monkeypatch) -> None:
+    """Der Vermerk ist Zusatz: scheitert er, läuft die Gruppe trotzdem, ganz und mit allen Runden."""
+    s = _services(hass)
+
+    def broken(*_args: Any, **_kwargs: Any) -> None:
+        raise RuntimeError("Ablage kaputt")
+
+    monkeypatch.setattr(wf.WorkflowRunner, "_state", broken)
+    await _alarm(hass, [_group("count", [ON, _wait(2)], count=3), SIREN_ON])
+    await _tick(hass, freezer, 10)
+    assert _to(s["switch.turn_on"], LIGHT) == 3 and _to(s["switch.turn_on"], SIREN) == 1
+    await call(hass, "alarm_disarm")
 
 
 async def test_count_runs_only_the_remaining_rounds_after_a_restart(hass: HomeAssistant, hass_storage, freezer) -> None:

@@ -198,12 +198,19 @@ Umsetzung:
   anderen Schritten (Standard: läuft nebenher); "bis deaktiviert" wartet nie (`workflow.step_waits`). Jeder Schritt der Gruppe steht unter denselben Grenzen
   wie im Ablauf (`workflow._group`: `_watched` je abgewartetem Schritt, ein Fehler bricht nie die übrigen ab); jede Runde dauert mindestens `GROUP_MIN_ROUND`
   Sekunden (nie eine Schleife ohne Pause). **Je Stelle höchstens eine laufende Kopie** eines Schritts, der nebenher läuft (seit 1.141.0): in `duration` und `until_disarmed`
-  überspringt eine Runde ihn, solange er läuft; in `count` wartet die Runde auf die Kopie der vorigen (seit 1.142.0, Entscheid des Nutzers 2026-12-04: jeder Schritt
+  merkt eine Runde ihn vor, solange er läuft, und er startet direkt nach seinem Ende wieder (seit 1.145.0, Entscheid des Nutzers 2026-12-05: `again`, `_repeat`, in
+  derselben Aufgabe, höchstens einer vorgemerkt, nie nach dem Ende der Gruppe, `alive`; bis 1.144.0 fiel er aus, ein Ton so lang wie die Runde spielte nur jede zweite);
+  in `count` wartet die Runde auf die Kopie der vorigen (seit 1.142.0, Entscheid des Nutzers 2026-12-04: jeder Schritt
   genau N mal), ausser einem Ton, der nie endet (einmal). Das Panel zeigt an jeder Karte einer Gruppe, die nebenher länger läuft als die kürzeste Runde (`groupRound`),
-  einen orangen Hinweis mit "Auf das Ende warten"; gesperrt wird nichts. Tests in `tests/test_duration.py`. Die Dauer bestimmt der Nutzer und zählt ab dem ersten Start, auch über Neuladen und Neustart; eine Runde beginnt
+  einen orangen Hinweis mit "Auf das Ende warten"; gesperrt wird nichts. An der Gruppe selbst stehen seit 1.145.0 zwei Hinweise (`actions.js _groupOwnNotes`, `groupWaitSum`,
+  Klasse `ag-wf-gown`): in ihr wartet nichts (sie wiederholt jede Sekunde, eine Meldung darin geht jede Sekunde hinaus; Knopf "Warten hinzufügen") und "Dauer" kürzer als
+  eine Runde (sie läuft einmal ganz durch). Tests in `tests/test_duration.py`. Die Dauer bestimmt der Nutzer und zählt ab dem ersten Start, auch über Neuladen und Neustart; eine Runde beginnt
   nur, wenn sie noch ganz in die Zeit passt (nie länger als eingestellt, nie Ende mitten in der Runde). Nach einem Neustart mitten im Alarm läuft "bis
   deaktiviert" wieder an (`run["endless"]`, `_resume_endless`), nie doppelt; eine abgewartete Gruppe mit Anzahl macht mit den restlichen Runden weiter
-  (`run["group"]`). Wer Schritte einer Liste durchsucht (Meldung vorhanden, Empfänger, Lautsprecher, Geräte zum Zurückstellen), nimmt die Schritte der
+  (`run["group"]`); eine Gruppe nebenher mit Anzahl oder Dauer ebenso mit ihrem Rest (seit 1.145.0: Vermerk `run["groups"]` mit `round` oder `until`, `_note_group`,
+  `_resume_groups`; ohne Vermerk oder mit geändertem Schritt startet nichts, "nicht raten"). **Der gespeicherte Schritt wird nach einem Neustart wieder ausgeführt:** was
+  nebenher läuft und eine Dauer hat (Ton, Gruppe), behält darum seinen Vermerk und spielt nur den Rest (`_note_tone` gibt den Schritt mit der Restdauer zurück, None wenn
+  sie um ist; bis 1.144.0 spielte ein Ton am gespeicherten Schritt seine ganze Dauer noch einmal). Jeder neue Schritt mit Dauer, der nebenher laufen kann, braucht dafür einen Test. Wer Schritte einer Liste durchsucht (Meldung vorhanden, Empfänger, Lautsprecher, Geräte zum Zurückstellen), nimmt die Schritte der
   Gruppen mit (`workflow.flat_steps`, `notify._with_groups`, `step_entities`). Panel: Variante B, Rahmen in der Farbe der Liste (`--z`), die Liste in einer
   Gruppe ist eine Liste wie die anderen (`data-zone="<Liste>:<Stelle>"`, `actions.js baseZone/groupIndex`); wandert eine Gruppe in einen anderen Bereich,
   fallen ungültige Aktionen erst nach einer Rückfrage weg (`_moveAcross`). Tests in `tests/test_group.py` und `tests/test_action_hang.py`, Suite

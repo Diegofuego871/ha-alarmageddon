@@ -2347,6 +2347,9 @@ button.ag-wf-prob { cursor: pointer; } button.ag-wf-prob:hover { background: col
 :host([narrow]) .ag-wf-step:has(> .ag-wf-gnote) > .ag-wf-btns { order: 2; }
 .ag-wf-gnote { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 8px 10px; border-radius: 12px; border: 1px solid color-mix(in srgb, var(--ag-warning) 55%, transparent); background: color-mix(in srgb, var(--ag-warning) 14%, var(--ag-card)); color: var(--ag-warning-text); font-size: 12.5px; font-weight: 500; line-height: 1.35; box-sizing: border-box; }
 .ag-wf-gnote-t { display: flex; gap: 6px; align-items: flex-start; flex: 1 1 240px; min-width: 0; }
+/* Hinweis an der Gruppe selbst (1.145.0): zwischen Kopfzeile und Liste der Gruppe */
+.ag-wf-group > .ag-wf-gnote.ag-wf-gown { margin: 10px 12px 2px; }
+:host([narrow]) .ag-wf-group > .ag-wf-gnote.ag-wf-gown { margin: 8px 8px 2px; }
 .ag-wf-gnote-t > .ag-ic { flex: none; margin-top: 1px; }
 .ag-wf-gnote-t > span { min-width: 0; overflow-wrap: anywhere; }
 .ag-wf-gnote > .ag-btn { min-height: 34px; padding: 0 12px; gap: 6px; font-size: 13px; color: var(--ag-warning-text); border-color: color-mix(in srgb, var(--ag-warning) 55%, transparent); }

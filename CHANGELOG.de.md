@@ -7,7 +7,25 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [1.145.0] - 2026-12-05
+
+Enthält die Änderungen aus 1.144.0. Ergebnisse einer Durchsicht des ganzen Ablaufs der Aktionen.
+
+### Geändert
+
+- Aktions-Gruppe mit "Dauer" oder "bis deaktiviert": ein Schritt, der gleichzeitig läuft und beim Beginn der nächsten Runde noch läuft, startet jetzt direkt nach seinem Ende wieder, statt in dieser Runde auszufallen. Ein Ton, der so lang ist wie die Runde (oder etwas länger), wiederholt sich damit lückenlos; vorher spielte er nur jede zweite Runde. Nie zwei Kopien zugleich, höchstens eine ist vorgemerkt, und nach dem Ende der Gruppe startet nichts mehr. Ein Ton "bis zum Deaktivieren" spielt weiterhin einmal; eine Gruppe mit Anzahl bleibt, wie sie ist.
+- Eine Aktions-Gruppe mit Anzahl oder Dauer, die gleichzeitig läuft, macht nach einem Neustart von Home Assistant oder einem Neuladen mitten im Alarm weiter, mit ihren restlichen Runden oder ihrer restlichen Zeit. Vorher hörte sie auf; nur "bis deaktiviert" und Gruppen, auf die der Ablauf wartet, liefen weiter.
+- Editor der Aktionen: eine Gruppe, in der nichts wartet, trägt einen orangen Hinweis, dass sie ihre Aktionen jede Sekunde wiederholt (und dass eine Meldung darin jede Sekunde hinausgeht), mit dem Knopf "Warten hinzufügen". Eine Gruppe, deren "Dauer" kürzer ist als eine Runde, trägt den Hinweis, dass sie einmal ganz durchläuft. Gesperrt wird nichts.
+- "Ablauf" bei Rollladen, Ventil und Schloss: der Hinweis unter "Bis geöffnet", "Bis geschlossen" und "Bis verriegelt" sagt jetzt, dass gewartet wird, bis das Gerät den Befehl angenommen hat, nicht bis es am Ziel ist.
+- Hinweis an einem Ton in einer Aktions-Gruppe, der länger läuft als eine Runde: er sagt jetzt, dass sich der Ton lückenlos wiederholt.
+
+### Behoben
+
+- Ein Ton mit Dauer, der gleichzeitig läuft und der Schritt ist, an dem der Ablauf stand (zum Beispiel der letzte Schritt), spielte nach einem Neustart von Home Assistant oder nach dem Speichern einer Einstellung mitten im Alarm seine ganze Dauer noch einmal, also länger als eingestellt. Er spielt jetzt nur noch seinen Rest, und nichts, wenn seine Zeit um ist.
+
 ## [1.144.0] - 2026-12-05
+
+Nicht veröffentlicht; enthalten in 1.145.0.
 
 ### Hinzugefügt
 
@@ -3298,7 +3316,7 @@ Erste Vorabversion: der Kern der Alarmanlage mit Unterstützung für Apple HomeK
 - **Neustart:** Zustand, Verzögerungen und Alarm laufen nach einem Neustart oder beim Ändern der Optionen weiter. Eine Eingangsverzögerung, die während des Neustarts abgelaufen ist, wird zum Alarm. Ein Sensor, der aus "nicht verfügbar" als offen zurückkommt, löst nicht aus.
 - **Sprachen:** Englisch und Deutsch.
 
-[1.144.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.144.0
+[1.145.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.145.0
 [1.143.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.143.0
 [1.142.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.142.0
 [1.141.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.141.0

@@ -1285,6 +1285,10 @@ class WorkflowRunner:
         except Exception:  # noqa: BLE001 - Sicherheitsregel: die Schritte laufen in jedem Fall
             _LOGGER.exception("%s: resuming the groups of the alarm actions failed", self.entry.title)
         try:
+            self._resume_groups(trigger, steps, start, test)
+        except Exception:  # noqa: BLE001 - Sicherheitsregel: die Schritte laufen in jedem Fall
+            _LOGGER.exception("%s: resuming the groups running alongside the alarm actions failed", self.entry.title)
+        try:
             self._resume_tones(trigger, steps, start, test)
         except Exception:  # noqa: BLE001 - Sicherheitsregel: die Schritte laufen in jedem Fall
             _LOGGER.exception("%s: resuming the tones of the alarm actions failed", self.entry.title)
@@ -1314,8 +1318,13 @@ class WorkflowRunner:
                     # Nicht abwarten: läuft nebenher, der nächste Schritt startet sofort (langer Alarmton, träges Gerät)
                     if step.get("type") == "group" and step.get("mode") == "until_disarmed":
                         self._note_endless(trigger, index, test)
+                    elif step.get("type") == "group":
+                        self._note_group(trigger, index, step, test)
                     elif step.get("type") in TONE_RESUME_TYPES:
-                        self._note_tone(trigger, index, step, test)
+                        rest = self._note_tone(trigger, index, step, test)
+                        if rest is None:
+                            continue  # der Ton hat vor einem Neuladen oder Neustart begonnen, seine Zeit ist um: nie länger als eingestellt
+                        step = rest
                     task = self._background(self._side(step, test, index))
                     self._side_tasks.add(task)
                     task.add_done_callback(self._side_tasks.discard)
@@ -1335,8 +1344,9 @@ class WorkflowRunner:
     async def _side(self, step: dict[str, Any], test: bool, index: int) -> None:
         """Schritt ohne Abwarten: Fehler werden nur protokolliert, sie halten nichts auf."""
         try:
-            # Nicht fortsetzbar: ein Schritt nebenher läuft nach einem Neustart nicht weiter (nur die Schritte danach)
-            await self._step(step, test, resumable=False)
+            # Nicht fortsetzbar über die Stelle des Ablaufs (der ist längst weiter). Töne und Gruppen nebenher merken ihren Stand selbst
+            # (_note_tone, _note_endless, _note_group): `index` nennt der Gruppe, wo ihr Vermerk steht
+            await self._step(step, test, resumable=False, place=index if index >= 0 else None)
         except asyncio.CancelledError:
             raise
         except Exception:  # noqa: BLE001 - Sicherheitsregel: ein fehlerhafter Schritt stoppt die anderen nicht
@@ -1433,11 +1443,14 @@ class WorkflowRunner:
             _LOGGER.exception("%s: saving the end of a timed step failed", self.entry.title)
         return float(seconds)
 
-    async def _step(self, step: dict[str, Any], test: bool, resumable: bool = True) -> None:
-        """Einen Schritt ausführen. `resumable`: abgewarteter Schritt (seine Dauer zählt über Neuladen und Neustart hinweg)."""
+    async def _step(self, step: dict[str, Any], test: bool, resumable: bool = True, place: int | None = None) -> None:
+        """
+        Einen Schritt ausführen. `resumable`: abgewarteter Schritt (seine Dauer zählt über Neuladen und Neustart hinweg). `place`: Stelle eines
+        Schritts, der im Ablauf nebenher läuft (nur die Gruppe braucht sie, für ihren Vermerk im Lauf).
+        """
         kind = step.get("type")
         if kind == "group":
-            await self._group(step, test, resumable)
+            await self._group(step, test, resumable, place)
         elif kind == "wait":
             seconds = max(0, int(step.get("seconds", 0) or 0))
             await self._sleep(self._remaining(seconds) if resumable else seconds)
@@ -1544,9 +1557,11 @@ class WorkflowRunner:
     #   Gegendienst, jede Runde ersetzt den der vorigen (_plan_undo). So wächst die Liste nie mit den Runden; ist die Runde kürzer als die
     #   Zeit, schaltet das Gerät erst nach der letzten Runde zurück (oder sofort beim Deaktivieren, Quittieren, "Alarmton stumm").
     # - Bis deaktiviert: nur im Ablauf des Alarms, läuft immer nebenher und beginnt nach einem Neustart mitten im Alarm wieder (_resume_endless).
+    # - Nebenher mit Anzahl oder Dauer (1.145.0, Entscheid des Nutzers 2026-12-05): die Gruppe merkt ihren Stand im Lauf (_note_group: fertige
+    #   Runden, Ende der Dauer); nach Neuladen oder Neustart mitten im Alarm läuft nur der Rest (_resume_groups), nie doppelt, nie länger.
     # Jede Runde dauert mindestens GROUP_MIN_ROUND Sekunden. Auf die Zeitachse des Alarms kommen die Schritte nur in der ersten Runde.
 
-    async def _group(self, step: dict[str, Any], test: bool, resumable: bool = True) -> None:
+    async def _group(self, step: dict[str, Any], test: bool, resumable: bool = True, place: int | None = None) -> None:
         inner = group_steps(step)
         run = self._run
         if not inner or run is None:
@@ -1554,7 +1569,14 @@ class WorkflowRunner:
         _IN_GROUP.set(True)  # gilt für diese Aufgabe (die der Gruppe) und alle, die sie startet
         mode = step.get("mode")
         rounds = group_rounds(step) if mode == "count" else None
-        done = self._group_done(run) if resumable and rounds is not None else 0
+        # Gruppe nebenher im Ablauf: ihr Vermerk im Lauf (None: keiner, zum Beispiel im Test oder in einer Liste ohne Wiederanlauf)
+        noted = self._group_note(run, place) if not resumable and place is not None else None
+        if rounds is None:
+            done = 0
+        elif resumable:
+            done = self._group_done(run)
+        else:
+            done = self._noted_round(noted)
         # Zwei Uhren für die Dauer: die Uhr von Home Assistant (wie _remaining, zählt über Neuladen und Neustart) und die des Prozesses
         # (springt nie). Ist nach einer von beiden die Zeit um, beginnt keine Runde mehr: auch ein Sprung der Uhr verlängert die Gruppe nie.
         now = dt_util.utcnow
@@ -1562,7 +1584,7 @@ class WorkflowRunner:
         end = mono_end = None
         if mode == "duration":
             seconds = max(1, int(step.get("seconds", 0) or 0))
-            left = self._remaining(seconds) if resumable else float(seconds)
+            left = self._remaining(seconds) if resumable else self._noted_left(noted, seconds)
             if left <= 0:
                 return  # die Zeit war beim Wiederanlauf schon um
             end = now() + timedelta(seconds=left)
@@ -1571,12 +1593,20 @@ class WorkflowRunner:
         first = True
         # Je Schritt der Gruppe (Stelle) höchstens eine laufende Kopie nebenher (1.141.0, Code-Review H4): bis 1.140.x startete jede Runde
         # jeden Schritt ohne "wait" neu, auch wenn er aus der vorigen Runde noch lief. Ein Ton "bis zum Deaktivieren" in einer Gruppe "bis
-        # deaktiviert" spielte so jede Sekunde (GROUP_MIN_ROUND) einmal mehr. Läuft die Kopie noch, lässt die Runde den Schritt bei Dauer und "bis
-        # deaktiviert" aus (dort zählt die Zeit: ein Ton mit Dauer wiederholt sich lückenlos). Mit Anzahl wartet die Runde auf das Ende der Kopie
+        # deaktiviert" spielte so jede Sekunde (GROUP_MIN_ROUND) einmal mehr. Läuft die Kopie noch, merkt die Runde den Schritt bei Dauer und "bis
+        # deaktiviert" vor (1.145.0, Entscheid des Nutzers 2026-12-05): er startet direkt nach dem Ende der laufenden Kopie, in derselben Aufgabe
+        # (_repeat), höchstens einer je Stelle vorgemerkt. Bis 1.144.0 liess die Runde ihn aus: ein Ton, so lang wie die Runde, spielte dann nur
+        # jede zweite Runde (der Lautsprecher braucht einen Moment), dazwischen blieb es still. Mit Anzahl wartet die Runde auf das Ende der Kopie
         # (1.141.1, Code-Review W6, Entscheid des Nutzers 2026-12-04): jeder Schritt läuft genau so oft wie eingestellt, bis 1.141.0 spielte eine Gruppe
         # "3 Runden: Ton 10 s nebenher, 5 s warten" den Ton nur einmal. Das Warten steht unter Aufsicht wie jeder abgewartete Schritt (seine Grenze aus
         # step_budget, die Grenze der Gruppe rechnet es ein). Ein Schritt, der nie von selbst endet (Ton "bis zum Deaktivieren"), läuft einmal.
         alongside: dict[int, asyncio.Task] = {}
+        again: set[int] = set()  # Stellen, deren Schritt direkt nach dem Ende seiner laufenden Kopie noch einmal startet
+
+        def alive() -> bool:
+            """Darf ein vorgemerkter Schritt noch starten? Nur solange der Lauf läuft und die Zeit der Gruppe nicht um ist (nie danach)."""
+            return self._run is run and (end is None or (now() < end and mono() < mono_end))
+
         while self._run is run:
             if rounds is not None and done >= rounds:
                 return
@@ -1597,12 +1627,15 @@ class WorkflowRunner:
                     if self._runs_alongside(item):
                         previous = alongside.get(position)
                         if previous is not None and not previous.done():
-                            if rounds is None or never_ends(item):
-                                continue  # die Kopie der vorigen Runde läuft noch: nie zweimal derselbe Schritt nebeneinander
+                            if never_ends(item):
+                                continue  # ein Ton "bis zum Deaktivieren" läuft einmal: nie zweimal derselbe Schritt nebeneinander
+                            if rounds is None:
+                                again.add(position)  # startet direkt nach dem Ende der laufenden Kopie (_repeat), nie daneben
+                                continue
                             await self._watched(asyncio.wait({previous}), step_budget(item), self._label(item))
                             if self._run is not run:
                                 return
-                        task = self._background(self._side(item, test, -1))
+                        task = self._background(self._repeat(item, test, position, again, alive) if rounds is None else self._side(item, test, -1))
                         alongside[position] = task
                         self._side_tasks.add(task)
                         task.add_done_callback(self._side_tasks.discard)
@@ -1615,14 +1648,124 @@ class WorkflowRunner:
                     _LOGGER.exception("%s: a step of a group of the alarm actions failed", self.entry.title)
             first = False
             done += 1
-            if resumable and rounds is not None:
-                self._group_done(run, done)
+            if rounds is not None:
+                if resumable:
+                    self._group_done(run, done)
+                else:
+                    self._noted_round(noted, done)
             if rounds is not None and done >= rounds:
                 return
             elapsed = max(0.0, (now() - started).total_seconds())
             last = max(elapsed, float(GROUP_MIN_ROUND))
             if elapsed < GROUP_MIN_ROUND:
                 await self._sleep(GROUP_MIN_ROUND - elapsed)
+
+    async def _repeat(self, item: dict[str, Any], test: bool, position: int, again: set[int], alive: Any) -> None:
+        """
+        Schritt nebenher in einer Gruppe mit Dauer oder "bis deaktiviert": läuft, und hat eine spätere Runde ihn währenddessen vorgemerkt (`again`),
+        gleich danach noch einmal. Alles in dieser einen Aufgabe: nie zwei Kopien nebeneinander, höchstens eine vorgemerkt, und nie eine Schleife ohne
+        Pause (vorgemerkt wird nur am Beginn einer Runde, eine Runde dauert mindestens GROUP_MIN_ROUND). Nach dem Ende der Gruppe startet nichts mehr.
+        """
+        while True:
+            await self._side(item, test, -1)
+            if position not in again:
+                return
+            again.discard(position)
+            if not alive():
+                return
+
+    # ----- Gruppe nebenher mit Anzahl oder Dauer: Vermerk im Lauf für den Wiederanlauf (1.145.0) -----
+
+    def _note_group(self, trigger: str, index: int, step: dict[str, Any], test: bool) -> None:
+        """
+        Eine Gruppe mit Anzahl oder Dauer beginnt nebenher: im Lauf ablegen (fertige Runden oder Ende der Dauer) und in diesem Prozess merken (nie
+        doppelt starten). Ein Vermerk derselben Stelle bleibt: dann steht der Ablauf nach einem Neuladen oder Neustart wieder an diesem Schritt, und
+        die Gruppe macht mit ihrem Rest weiter statt von vorn. Nie ein Hindernis: die Gruppe startet in jedem Fall.
+        """
+        self._endless.add((trigger, index))
+        run = self._run
+        if run is None or test:
+            return
+        try:
+            state = self._state(run, trigger)
+            groups = [g for g in state.get("groups") or [] if isinstance(g, dict)]
+            if any(g.get("index") == index for g in groups):
+                return
+            entry: dict[str, Any] = {"index": index}
+            if step.get("mode") == "duration":
+                entry["until"] = (dt_util.utcnow() + timedelta(seconds=max(1, int(step.get("seconds", 0) or 0)))).isoformat()
+            else:
+                entry["round"] = 0
+            state["groups"] = [*(g for g in groups if g.get("index") != index), entry]
+            self._store.async_delay_save(lambda: self._run or {}, 0)
+        except Exception:  # noqa: BLE001 - Mitschreiben hält die Gruppe nie auf
+            _LOGGER.exception("%s: saving a group running alongside the alarm actions failed", self.entry.title)
+
+    def _group_note(self, run: dict[str, Any], place: int) -> dict[str, Any] | None:
+        """Der Vermerk der Gruppe nebenher an dieser Stelle ihres Ablaufs, wenn es einen gibt."""
+        try:
+            lane = _LANE.get() or run.get("trigger")
+            return next((g for g in self._state(run, lane).get("groups") or [] if isinstance(g, dict) and g.get("index") == place), None)
+        except Exception:  # noqa: BLE001 - ohne Vermerk läuft die Gruppe ganz
+            _LOGGER.exception("%s: reading the state of a group running alongside failed", self.entry.title)
+            return None
+
+    def _noted_round(self, noted: dict[str, Any] | None, done: int | None = None) -> int:
+        """Fertige Runden einer Gruppe nebenher: lesen oder (mit `done`) merken. Nie ein Hindernis."""
+        try:
+            if not isinstance(noted, dict):
+                return done or 0
+            if done is None:
+                return max(0, int(noted.get("round", 0) or 0))
+            noted["round"] = done
+            self._store.async_delay_save(lambda: self._run or {}, 0)
+            return done
+        except Exception:  # noqa: BLE001 - Mitschreiben hält die Gruppe nie auf
+            _LOGGER.exception("%s: saving the round of a group running alongside failed", self.entry.title)
+            return done or 0
+
+    @staticmethod
+    def _noted_left(noted: dict[str, Any] | None, seconds: int) -> float:
+        """Restzeit einer Gruppe nebenher mit Dauer: ab ihrem ersten Start gezählt (Vermerk), nie länger als eingestellt, nie negativ."""
+        try:
+            end = dt_util.parse_datetime(str(noted.get("until") or "")) if isinstance(noted, dict) else None
+        except Exception:  # noqa: BLE001 - ein unlesbarer Vermerk: die Gruppe läuft ihre eingestellte Zeit
+            end = None
+        if end is None:
+            return float(seconds)
+        return min(float(seconds), max(0.0, (end - dt_util.utcnow()).total_seconds()))
+
+    def _resume_groups(self, trigger: str, steps: list[dict[str, Any]], start: int, test: bool) -> None:
+        """
+        Nach einem Neuladen oder Neustart mitten im Alarm: Gruppen mit Anzahl oder Dauer, die vor dem gespeicherten Schritt nebenher begonnen haben,
+        laufen mit ihrem Rest weiter (restliche Runden, Restzeit). Bis 1.144.0 hörten sie still auf. Ohne Vermerk (Lauf einer früheren Version) oder
+        wenn der Schritt inzwischen anders ist, startet nichts: nicht raten. Läuft die Gruppe in diesem Prozess schon, startet sie nicht noch einmal.
+        """
+        run = self._run
+        if run is None or test:
+            return
+        now = dt_util.utcnow()
+        for item in self._state(run, trigger).get("groups") or []:
+            index = item.get("index") if isinstance(item, dict) else None
+            if not isinstance(index, int) or isinstance(index, bool) or not 0 <= index < min(start, len(steps)) or (trigger, index) in self._endless:
+                continue
+            step = steps[index]
+            if step.get("type") != "group" or not self._runs_alongside(step):
+                continue
+            mode = step.get("mode")
+            if mode == "count" and "round" in item and "until" not in item:
+                if self._noted_round(item) >= group_rounds(step):
+                    continue  # alle Runden waren schon gelaufen
+            elif mode == "duration" and "until" in item:
+                end = dt_util.parse_datetime(str(item.get("until") or ""))
+                if end is None or (end - now).total_seconds() < 1:
+                    continue  # die Zeit war beim Wiederanlauf schon um
+            else:
+                continue  # der Schritt wurde inzwischen geändert: nicht raten
+            self._endless.add((trigger, index))
+            task = self._background(self._side(step, test, index))
+            self._side_tasks.add(task)
+            task.add_done_callback(self._side_tasks.discard)
 
     def _group_done(self, run: dict[str, Any], done: int | None = None) -> int:
         """Fertige Runden der abgewarteten Gruppe, an der der Ablauf steht: lesen oder (mit `done`) merken. Nie ein Hindernis."""
@@ -1650,27 +1793,41 @@ class WorkflowRunner:
         state["endless"] = sorted({*[i for i in state.get("endless") or [] if isinstance(i, int)], index})
         self._store.async_delay_save(lambda: self._run or {}, 0)
 
-    def _note_tone(self, trigger: str, index: int, step: dict[str, Any], test: bool) -> None:
+    def _note_tone(self, trigger: str, index: int, step: dict[str, Any], test: bool) -> dict[str, Any] | None:
         """
         Ein Ton im Alarm beginnt nebenher (1.87.0, Code-Review H3): im Lauf ablegen, bis wann er spielt ("bis zum Deaktivieren" ohne Ende), und in
         diesem Prozess merken. Nach einem Neustart mitten im Alarm spielt er den Rest (_resume_endless); bis 1.86.x blieb er still.
+
+        Gibt den Schritt zurück, der jetzt zu spielen ist. Steht der Ablauf nach einem Neuladen oder Neustart wieder an diesem Ton (er war der
+        gespeicherte Schritt und hat schon begonnen: sein Vermerk steht im Lauf), spielt er nur den Rest seiner Dauer, None wenn sie um ist
+        (1.145.0, Durchsicht des Ablaufs: bis 1.144.0 spielte er dann seine ganze Dauer noch einmal, also länger als eingestellt). Nie ein
+        Hindernis: bei einem Fehler spielt der Ton, wie er eingestellt ist.
         """
         self._endless.add((trigger, index))
         run = self._run
         if run is None or test:
-            return
+            return step
         try:
             duration = step.get("duration")
             if duration is None:
-                return  # ältere Form mit Wiederholungen: wenige Sekunden, wird nicht fortgesetzt
+                return step  # ältere Form mit Wiederholungen: wenige Sekunden, wird nicht fortgesetzt
+            state = self._state(run, trigger)
+            before = next((t for t in state.get("tones") or [] if isinstance(t, dict) and t.get("index") == index), None)
+            if before is not None and int(duration) > 0 and before.get("until") is not None:
+                end = dt_util.parse_datetime(str(before.get("until")))
+                left = (end - dt_util.utcnow()).total_seconds() if end is not None else 0
+                rest = min(int(duration), math.ceil(left)) if left >= 1 else 0
+                return {**step, "duration": rest} if rest >= 1 else None
+            if before is not None and int(duration) == 0 and before.get("until") is None:
+                return step  # "bis zum Deaktivieren": spielt wieder, der Vermerk bleibt
             entry: dict[str, Any] = {"index": index}
             if int(duration) > 0:
                 entry["until"] = (dt_util.utcnow() + timedelta(seconds=int(duration))).isoformat()
-            state = self._state(run, trigger)
             state["tones"] = [t for t in state.get("tones") or [] if isinstance(t, dict) and t.get("index") != index] + [entry]
             self._store.async_delay_save(lambda: self._run or {}, 0)
         except Exception:  # noqa: BLE001 - Mitschreiben hält den Ton nie auf
             _LOGGER.exception("%s: saving a running tone of the alarm failed", self.entry.title)
+        return step
 
     def _resume_tones(self, trigger: str, steps: list[dict[str, Any]], start: int, test: bool) -> None:
         """Nach einem Neustart: Töne, die vor dem gespeicherten Schritt nebenher begonnen haben, spielen weiter (Rest der Dauer, nie länger)."""

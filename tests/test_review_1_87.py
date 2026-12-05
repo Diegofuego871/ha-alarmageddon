@@ -622,6 +622,38 @@ async def test_tone_whose_time_is_over_stays_silent_after_a_restart(hass: HomeAs
     assert not play
 
 
+async def test_tone_at_the_stored_step_plays_only_its_rest_after_a_restart(hass: HomeAssistant, hass_storage) -> None:
+    """
+    Der Ton läuft nebenher und ist der gespeicherte Schritt (zum Beispiel der letzte des Ablaufs): nach dem Neustart führt der Ablauf ihn wieder aus. Er hat aber schon
+    begonnen, sein Ende steht im Lauf: es spielt nur der Rest. Bis 1.144.0 spielte er seine ganze Dauer noch einmal, also länger als eingestellt
+    (auch nach dem Speichern einer Einstellung mitten im Alarm).
+    """
+    steps = [{"type": "wait", "seconds": 1}, {"type": "sound", "players": [PLAYER], "sound": "siren", "duration": 120, "wait": False}]
+    play = await _restart_in_alarm(hass, hass_storage, steps, [{"index": 1, "until": (dt_util.utcnow() + timedelta(seconds=40)).isoformat()}])
+    assert [c.data["media_content_id"].rsplit("/", 2)[-2] for c in play] == ["40000"], "der Rest (40 s), nicht noch einmal 120 s"
+
+
+@pytest.mark.parametrize("left", [-5.0, 0.9], ids=["vorbei", "weniger_als_eine_sekunde"])
+async def test_tone_at_the_stored_step_whose_time_is_over_stays_silent(hass: HomeAssistant, hass_storage, left: float) -> None:
+    steps = [{"type": "wait", "seconds": 1}, {"type": "sound", "players": [PLAYER], "sound": "siren", "duration": 120, "wait": False}]
+    play = await _restart_in_alarm(hass, hass_storage, steps, [{"index": 1, "until": (dt_util.utcnow() + timedelta(seconds=left)).isoformat()}])
+    assert not play
+
+
+async def test_tone_until_disarmed_at_the_stored_step_plays_again_once(hass: HomeAssistant, hass_storage) -> None:
+    """Im Zweifel alarmieren: ein Ton "bis zum Deaktivieren" am gespeicherten Schritt läuft nach dem Neustart wieder, genau einmal."""
+    steps = [{"type": "wait", "seconds": 1}, {"type": "sound", "players": [PLAYER], "sound": "siren", "duration": 0, "wait": False}]
+    play = await _restart_in_alarm(hass, hass_storage, steps, [{"index": 1}])
+    assert len(play) == 1
+
+
+async def test_tone_at_the_stored_step_without_a_note_plays_as_set(hass: HomeAssistant, hass_storage) -> None:
+    """Ohne Vermerk hat der Ton noch nicht begonnen (der Neustart kam davor): er spielt, wie er eingestellt ist."""
+    steps = [{"type": "wait", "seconds": 1}, {"type": "sound", "players": [PLAYER], "sound": "siren", "duration": 120, "wait": False}]
+    play = await _restart_in_alarm(hass, hass_storage, steps, [])
+    assert [c.data["media_content_id"].rsplit("/", 2)[-2] for c in play] == ["120000"]
+
+
 async def test_sensor_open_after_a_restart_is_no_alarm(hass: HomeAssistant) -> None:
     """Nach einem Neustart gibt es kein Gedächtnis: ein Sensor, der beim Start offen ist, löst nie aus (Verhalten wie bis 1.86.x)."""
     data = {"mode": "home", "deadline": None, "bypassed": [], "triggered_by": None, "changed_by": None}
