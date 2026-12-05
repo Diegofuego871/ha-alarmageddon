@@ -21,7 +21,7 @@ die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
 ### Behoben
 
-- Grafik eines Vorfalls am Handy: die Werte der Achse links waren abgeschnitten. Sie stehen jetzt in einem eigenen Rand; die Uhrzeit des Endes ragt nicht mehr aus der Grafik.
+- Grafik eines Vorfalls am Handy: die Werte der Achse links waren abgeschnitten. Sie stehen jetzt in einem eigenen Rand; die Uhrzeit des Endes ragt nicht mehr aus der Grafik, und ein Wert direkt auf der Zeitachse trägt keine Beschriftung mehr, die unter der Uhrzeit des Beginns lag.
 - Knöpfe unter einem Vorfall am Handy: der Text brach auf drei Zeilen um. Die Knöpfe teilen sich jetzt die Breite, der Text bleibt einzeilig.
 
 ## [1.154.0] - 2026-12-05

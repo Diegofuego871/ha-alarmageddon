@@ -21,7 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
-- Chart of an incident on a phone: the values of the axis on the left were cut off. They now stand in a margin of their own; the time of the end no longer sticks out of the chart.
+- Chart of an incident on a phone: the values of the axis on the left were cut off. They now stand in a margin of their own; the time of the end no longer sticks out of the chart, and a value right on the time axis no longer carries a label that lay below the time of the start.
 - Buttons below an incident on a phone: the text wrapped onto three lines. The buttons now share the width and the text stays on one line.
 
 ## [1.154.0] - 2026-12-05

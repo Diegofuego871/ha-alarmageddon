@@ -434,7 +434,8 @@ export class LogUi {
     const okAt = oks.length ? (side === "above" ? oks[0] : oks[oks.length - 1]) : 0;
     const okPill = !oks.length ? "" : this._t(side === "outside" ? "wtOkInside" : side === "below" ? "wtOkAbove" : "wtOkBelow", { a: this._num(oks[0], w.unit), b: this._num(oks[1], w.unit) });
     const okNear = oks.length > 0 && Math.abs(y(okAt) - y(pillAt)) < 24;
-    const yLabels = ticksY.map((v) => `<span class="ag-wt-lab y" style="top:${py(v)}%">${esc(this._num(v, w.unit))}</span>`).join("")
+    // Ein Wert direkt auf der Zeitachse trägt keine Beschriftung (1.155.0): sie läge unter der Uhrzeit des Beginns; die Hilfslinie bleibt
+    const yLabels = ticksY.filter((v) => y(v) < H - B - 12).map((v) => `<span class="ag-wt-lab y" style="top:${py(v)}%">${esc(this._num(v, w.unit))}</span>`).join("")
       + limits.map((l) => `<span class="ag-wt-lab y lim" style="top:${py(l)}%">${esc(this._num(l, w.unit))}</span>`).join("")
       + oks.map((l) => `<span class="ag-wt-lab y okl" style="top:${py(l)}%">${esc(this._num(l, w.unit))}</span>`).join("");
     const labels = ticksX.map((at) => `<span class="ag-wt-lab x" style="left:${px(at)}%">${esc(tick(at))}</span>`).join("")
