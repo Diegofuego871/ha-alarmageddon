@@ -1,0 +1,107 @@
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root { --bg:#111; --card:#1c1c1c; --text:#e6e6e6; --t2:#9a9fa6; --div:#333; --err:#ef5350; --warn:#ffa600; --ok:#43a047; --pri:#03a9f4; }
+* { box-sizing:border-box; } body { margin:0; background:var(--bg); color:var(--text); font:14px/1.35 Inter,system-ui,Roboto,Arial,sans-serif; padding:16px; }
+h2 { font-size:17px; margin:0 0 4px; } .sub { color:var(--t2); font-size:13px; margin:0 0 12px; }
+.grid { display:grid; gap:16px; grid-template-columns:repeat(var(--cols,1), minmax(0,1fr)); }
+.card { background:var(--card); border:1px solid var(--div); border-radius:18px; padding:14px; }
+.cap { font-size:12.5px; font-weight:600; color:var(--t2); margin:0 0 8px; }
+.plot { position:relative; border-radius:12px; background:rgba(255,255,255,.045); overflow:hidden; }
+.plot svg { display:block; }
+.lab { position:absolute; font-size:11px; color:var(--t2); line-height:1; white-space:nowrap; font-variant-numeric:tabular-nums; }
+.lab.y { left:6px; transform:translateY(-50%); } .lab.x { transform:translateX(-50%); }
+.lab.y.err { color:var(--err); font-weight:700; } .lab.y.okc { color:var(--ok); font-weight:700; }
+.pill { position:absolute; padding:3px 8px; border-radius:999px; font-size:11.5px; font-weight:600; line-height:1; white-space:nowrap; color:#fff; }
+.pill.r { right:8px; transform:translateY(-50%); } .pill.err { background:var(--err); } .pill.okc { background:var(--ok); } .pill.warn { background:var(--warn); color:#231800; }
+.tick { position:absolute; transform:translateX(-50%); padding:3px 6px; border-radius:6px; font-size:11px; font-weight:700; line-height:1; white-space:nowrap; font-variant-numeric:tabular-nums; }
+.tick.warn { background:var(--warn); color:#231800; } .tick.okc { background:var(--ok); color:#fff; } .tick.err { background:var(--err); color:#fff; } .tick.grey { background:#555; color:#fff; }
+.flag { position:absolute; top:6px; padding:3px 7px; border-radius:7px; font-size:11px; font-weight:600; line-height:1; color:#ffc34d; background:#4a3a14; white-space:nowrap; }
+.zl { position:absolute; right:12px; transform:translateY(-50%); font-size:11px; font-weight:600; line-height:1; white-space:nowrap; padding:3px 7px; border-radius:6px; background:rgba(20,20,20,.72); }
+.legend { display:flex; flex-wrap:wrap; gap:6px 14px; margin-top:8px; font-size:12px; color:var(--t2); }
+.legend span { display:inline-flex; align-items:center; gap:6px; } .legend i { display:inline-block; width:18px; height:0; border-top:2.4px solid #aaa; }
+.legend i.out { border-color:var(--warn); } .legend i.lim { border-top:2px dashed var(--err); } .legend i.okl { border-top:2px dashed var(--ok); }
+.legend i.box { height:11px; border:0; border-radius:3px; }
+.strip { display:flex; height:22px; border-radius:7px; overflow:hidden; margin-top:8px; font-size:10.5px; font-weight:700; line-height:22px; text-align:center; white-space:nowrap; }
+.strip span { overflow:hidden; text-overflow:clip; } .striplab { position:relative; height:16px; margin-top:3px; }
+.striplab b { position:absolute; transform:translateX(-50%); font-size:11px; font-weight:600; color:var(--t2); font-variant-numeric:tabular-nums; }
+.ev { margin:8px 0 0; padding:0; list-style:none; font-size:12.5px; } .ev li { display:flex; gap:8px; align-items:center; padding:3px 0; }
+.ev i { width:10px; height:10px; border-radius:50%; flex:none; } .ev time { font-variant-numeric:tabular-nums; font-weight:600; width:42px; }
+</style></head><body><div id="root"></div>
+<script>
+const P = new URLSearchParams(location.search), V = P.get("v") || "A", STATES = (P.get("s") || "run,end").split(",");
+document.documentElement.style.setProperty("--cols", STATES.length);
+const T = (hm) => { const [h, m] = hm.split(":").map(Number); return h * 60 + m; };
+const hm = (t) => `${String(Math.floor(t / 60)).padStart(2, "0")}:${String(Math.round(t) % 60).padStart(2, "0")}`;
+const LIMIT = 14, OK = 13, HOLD = 30;
+// erfundener Verlauf (Stufen): [Zeit, Wert]
+const BASE = [["08:20",13.5],["08:30",13.6],["08:39",14.6],["08:46",15.1],["08:58",15.0],["09:15",14.8],["09:35",14.7],["09:50",14.6],["10:05",14.5],["10:20",14.4],["10:35",14.2],["10:50",14.1],["11:02",14.2],["11:10",14.1],["11:20",13.9],["11:35",13.8],["11:50",13.7],["12:05",13.6],["12:20",13.5],["12:35",13.3],["12:48",13.6],["12:55",13.4],["13:02",13.3]];
+const TAIL = [["13:15",13.2],["13:28",13.1],["13:40",13.0],["13:50",12.8],["14:05",12.7]];
+function scene(state) {
+  const pts = (state === "end" ? [...BASE, ...TAIL] : BASE).map(([t, v]) => [T(t), v]);
+  return { pts, t0: T("08:20"), t1: state === "end" ? T("14:10") : T("13:02"), cross: T("08:39"), fire: T("09:09"), back: T("11:20"), end: state === "end" ? T("13:40") : null, state };
+}
+function draw(host, state, W) {
+  const sc = scene(state), H = 250, L = 50, R = 8, TOP = 28, BOT = 30;
+  const y0 = 12.5, y1 = 15.5, X = (t) => L + ((t - sc.t0) / (sc.t1 - sc.t0)) * (W - L - R), Y = (v) => TOP + ((y1 - v) / (y1 - y0)) * (H - TOP - BOT);
+  let svg = "", html = "";
+  const line = (x1, yy1, x2, yy2, st) => `<line x1="${x1}" y1="${yy1}" x2="${x2}" y2="${yy2}" ${st}/>`;
+  const rect = (x, y, w, h, fill) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${fill}"/>`;
+  const fireX = X(sc.fire), endX = sc.end ? X(sc.end) : W - R, crossX = X(sc.cross), backX = X(sc.back), PL = L, PR = W - R, PB = H - BOT;
+  // Zonen je Variante
+  if (V === "B") {
+    svg += rect(PL, TOP, PR - PL, Y(LIMIT) - TOP, "rgba(239,83,80,.16)") + rect(PL, Y(LIMIT), PR - PL, Y(OK) - Y(LIMIT), "rgba(255,166,0,.13)") + rect(PL, Y(OK), PR - PL, PB - Y(OK), "rgba(67,160,71,.15)");
+  } else if (V === "A") {
+    svg += rect(fireX, TOP, endX - fireX, PB - TOP, "rgba(255,166,0,.12)") + rect(PL, Y(LIMIT), PR - PL, Y(OK) - Y(LIMIT), "rgba(255,255,255,.05)");
+  } else {
+    svg += rect(fireX, TOP, endX - fireX, PB - TOP, "rgba(255,166,0,.10)");
+  }
+  for (let v = 12.5; v <= 15.5; v += 0.5) {
+    svg += line(PL, Y(v), PR, Y(v), 'stroke="rgba(255,255,255,.10)"');
+    html += `<span class="lab y ${v === LIMIT ? "err" : v === OK ? "okc" : ""}" style="top:${Y(v)}px">${String(v).replace(".", ",")} °C</span>`;
+  }
+  // Grenze und Rückkehr
+  svg += line(PL, Y(LIMIT), PR, Y(LIMIT), 'stroke="var(--err)" stroke-width="1.8" stroke-dasharray="7 5"');
+  svg += line(PL, Y(OK), PR, Y(OK), `stroke="var(--ok)" stroke-width="1.8" stroke-dasharray="${V === "C" ? "2 4" : "7 5"}"`);
+  // Stufenlinie, orange solange der Vorfall läuft
+  const seg = (a, b, col, w) => { let d = ""; const ps = sc.pts; for (let i = 0; i < ps.length; i++) { const s = Math.max(ps[i][0], a), e = Math.min(i + 1 < ps.length ? ps[i + 1][0] : sc.t1, b); if (e <= s) continue; d += `${d ? "L" : "M"}${X(s)},${Y(ps[i][1])}L${X(e)},${Y(ps[i][1])}`; } return `<path d="${d}" fill="none" stroke="${col}" stroke-width="${w}" stroke-linejoin="round"/>`; };
+  svg += seg(sc.t0, sc.fire, "#b8b8b8", 2.2) + seg(sc.fire, sc.end ?? sc.t1, "var(--warn)", 2.6) + (sc.end ? seg(sc.end, sc.t1, "#b8b8b8", 2.2) : "");
+  // Senkrechte: Auslösen und Ende, mit Uhrzeit auf der Zeitachse
+  svg += line(fireX, TOP - 6, fireX, PB + 4, 'stroke="var(--warn)" stroke-width="2"');
+  if (sc.end) svg += line(endX, TOP - 6, endX, PB + 4, 'stroke="var(--ok)" stroke-width="2"');
+  const ticks = [[sc.fire, "warn"]]; if (sc.end) ticks.push([sc.end, "okc"]);
+  if (V === "C") { svg += line(crossX, Y(LIMIT) - 22, crossX, PB + 4, 'stroke="var(--err)" stroke-width="1.5" stroke-dasharray="3 3"'); ticks.push([sc.cross, "err"]);
+    for (const [t, v, c] of [[sc.cross, LIMIT, "var(--err)"], [sc.fire, 15.0, "var(--warn)"], [sc.back, LIMIT, "#bbb"], ...(sc.end ? [[sc.end, OK, "var(--ok)"]] : [])]) svg += `<circle cx="${X(t)}" cy="${Y(v)}" r="5" fill="${c}" stroke="#1c1c1c" stroke-width="2"/>`; }
+  // gewöhnliche Uhrzeiten, die nicht mit einer Marke zusammenfallen
+  for (let t = Math.ceil(sc.t0 / 60) * 60; t <= sc.t1; t += 60) { if (ticks.some(([x]) => Math.abs(X(x) - X(t)) < 44)) continue; svg += line(X(t), PB, X(t), PB + 4, 'stroke="rgba(255,255,255,.3)"'); html += `<span class="lab x" style="left:${Math.min(X(t), W - 18)}px;top:${PB + 10}px">${hm(t)}</span>`; }
+  ticks.sort((a, b) => a[0] - b[0]);
+  const pos = ticks.map(([t]) => Math.min(Math.max(X(t), 24), W - 24));
+  for (let i = 1; i < pos.length; i++) if (pos[i] - pos[i - 1] < 46) { const mid = (pos[i] + pos[i - 1]) / 2; pos[i - 1] = mid - 23; pos[i] = mid + 23; }
+  ticks.forEach(([t, c], i) => { html += `<span class="tick ${c}" style="left:${pos[i]}px;top:${PB + 7}px">${hm(t)}</span>`; });
+  // Beschriftungen
+  if (V === "A") {
+    html += `<span class="pill r err" style="top:${Y(LIMIT)}px">Grenze: über 14 °C</span><span class="pill r okc" style="top:${Y(OK)}px">In Ordnung: 13 °C oder tiefer</span>`;
+    html += `<span class="flag" style="left:${fireX + 6}px">${sc.end ? "Vorfall " + hm(sc.fire) + " bis " + hm(sc.end) : "Vorfall seit " + hm(sc.fire)}</span>`;
+  } else if (V === "B") {
+    html += `<span class="zl" style="top:${TOP + 13}px;color:#ff8a80">Ausserhalb: über 14 °C</span><span class="zl" style="top:${Y(LIMIT) + 13}px;color:#ffc34d">Pufferzone: bleibt ausgelöst</span><span class="zl" style="top:${Y(OK) + 13}px;color:#81c784">In Ordnung: 13 °C oder tiefer</span>`;
+    html += `<span class="flag" style="left:${fireX + 6}px">Ausgelöst</span>` + (sc.end ? `<span class="flag" style="left:${Math.min(endX + 6, W - 96)}px;color:#a5d6a7;background:#1f3d22">In Ordnung</span>` : "");
+  } else {
+    html += `<span class="pill r err" style="top:${Y(LIMIT)}px">Grenze 14 °C</span><span class="pill r okc" style="top:${Y(OK)}px">In Ordnung ab 13 °C</span>`;
+  }
+  let below = "";
+  if (V === "A") below = `<div class="legend"><span><i></i>Wert (°C)</span><span><i class="out"></i>im Vorfall</span><span><i class="lim"></i>Grenze</span><span><i class="okl"></i>Wieder in Ordnung</span><span><i class="box" style="background:rgba(255,255,255,.14)"></i>Pufferzone</span></div>`;
+  if (V === "B") below = `<div class="legend"><span><i></i>Wert (°C)</span><span><i class="out"></i>im Vorfall</span><span><i class="box" style="background:var(--warn)"></i>${hm(sc.fire)} ausgelöst</span>${sc.end ? `<span><i class="box" style="background:var(--ok)"></i>${hm(sc.end)} wieder in Ordnung</span>` : `<span>läuft seit ${Math.floor((sc.t1 - sc.fire) / 60)} h ${(sc.t1 - sc.fire) % 60} min</span>`}</div>`;
+  if (V === "C") {
+    const parts = [[sc.t0, sc.cross, "", "transparent", ""], [sc.cross, sc.fire, "", "#7a2f2f", "#ff8a80"], [sc.fire, sc.back, "Über der Grenze", "#6b4a00", "#ffc34d"], [sc.back, sc.end ?? sc.t1, "Pufferzone", "#4a4020", "#e6c97a"], ...(sc.end ? [[sc.end, sc.t1, "OK", "#1f3d22", "#a5d6a7"]] : [])];
+    const tot = sc.t1 - sc.t0;
+    below = `<div style="margin-left:${L}px;margin-right:${R}px"><div class="strip">${parts.map(([a, b, tx, bg, fg]) => `<span style="width:${((b - a) / tot) * 100}%;background:${bg};color:${fg}">${tx}</span>`).join("")}</div></div>
+      <ul class="ev"><li><i style="background:var(--err)"></i><time>${hm(sc.cross)}</time>Grenze überschritten (über 14 °C), 30 Minuten Wartezeit beginnen</li><li><i style="background:var(--warn)"></i><time>${hm(sc.fire)}</time>Ausgelöst, nach 30 Minuten über der Grenze</li><li><i style="background:#bbb"></i><time>${hm(sc.back)}</time>Wieder unter 14 °C, noch in der Pufferzone</li>${sc.end ? `<li><i style="background:var(--ok)"></i><time>${hm(sc.end)}</time>Wieder in Ordnung (13 °C erreicht)</li>` : `<li><i style="background:transparent;border:2px dashed var(--ok)"></i><time>offen</time>In Ordnung, sobald 13 °C erreicht sind</li>`}</ul>`;
+  }
+  host.innerHTML = `<p class="cap">${state === "end" ? "Beendeter Vorfall" : "Laufender Vorfall (wie im Bildschirmfoto)"}</p><div class="plot" style="height:${H}px"><svg width="${W}" height="${H}">${svg}</svg>${html}</div>${below}`;
+}
+const TITLES = { A: ["Variante A: zwei Linien", "Rote Grenze und grüne Linie \"Wieder in Ordnung\", dazwischen die Pufferzone. Senkrechte Linien mit Uhrzeit auf der Zeitachse: Auslösen (orange) und Ende (grün)."],
+  B: ["Variante B: drei Zonen", "Der Hintergrund zeigt wie im Editor der Regel die drei Bereiche: ausserhalb (rot), Pufferzone (orange), in Ordnung (grün). Uhrzeiten des Auslösens und des Endes auf der Zeitachse."],
+  C: ["Variante C: Ablauf mit Ereignissen", "Punkte auf der Kurve und ein Balken darunter zeigen den Ablauf: Grenze überschritten, nach der Wartezeit ausgelöst, zurück in der Pufferzone, wieder in Ordnung. Darunter die Liste mit Uhrzeiten."] };
+const root = document.getElementById("root");
+root.innerHTML = `<h2>${TITLES[V][0]}</h2><p class="sub">${TITLES[V][1]}</p><div class="grid">${STATES.map((s) => `<div class="card" data-s="${s}"></div>`).join("")}</div>`;
+for (const c of root.querySelectorAll(".card")) draw(c, c.dataset.s, c.clientWidth - 28);
+</script></body></html>
