@@ -4,7 +4,7 @@
 // (workflow.py); Entwurf mit "Speichern". Schritte lassen sich am Griff ziehen und einzeln testen.
 
 const V = new URL(import.meta.url).search;
-const { ic, esc, fmtDur, MODE_ICON, MODE_KEY, errText, onceBtn, paintOnce, runOnce, copyBtn, copyValue, perModeIcon, iconTitle, volumeSlider } = await import(`./common.js${V}`);
+const { ic, esc, fmtDur, MODE_ICON, MODE_KEY, errText, steadyText, onceBtn, paintOnce, runOnce, copyBtn, copyValue, perModeIcon, iconTitle, volumeSlider } = await import(`./common.js${V}`);
 const { MonitorUi } = await import(`./monitor.js${V}`);
 const { XferUi } = await import(`./xfer.js${V}`);
 const { suggest, applySuffix } = await import(`./healthcheck.js${V}`);
@@ -1256,6 +1256,8 @@ export class ActionsUi {
     if (this.saveState === "saved" && !n) status = `<span class="ag-saved">${ic("check", 16)} ${esc(this._t("saved"))}</span>`;
     else if (this.saveState && this.saveState !== "saved") status = `<span class="ag-err">${esc(this.saveState)}</span>`;
     else status = `<span class="ag-t2">${esc(n === 0 ? this._t("noChanges") : n === 1 ? this._t("change") : this._t("changes", { count: n }))}</span>`;
+    const forms = [this._t("noChanges"), this._t("change"), this._t("changes", { count: 88 })].map((x) => ["ag-t2", x]);
+    if (!this.saveState || this.saveState === "saved") status = steadyText(status, [...forms, ["ag-saved", ` ${this._t("saved")}`, ic("check", 16)]]);
     // "Aktionen übernehmen von": nur mit "Einstellungen pro Modus" (sonst gilt ohnehin ein Ablauf für alle)
     const others = this.draft?.perMode ? this.triggers().filter((t) => t !== this.trigger) : [];
     const name = (t) => (t === "always" ? this._t("wfAlways") : this._t(MODE_KEY[t]));

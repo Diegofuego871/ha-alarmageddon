@@ -12,6 +12,8 @@ die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 ### Behoben
 
 - Protokoll › Überwachung: beendet eine geänderte Grenze den laufenden Vorfall (der Wert liegt nicht mehr jenseits der neuen Grenze), trägt der Vorfall die Änderung jetzt ebenfalls: die Grafik zeigt die neue Grenze mit der grauen Marke zur Zeit der Änderung. Bisher endete er mit der alten Grenze und ohne Marke.
+- Plan: der runde Knopf mit der Diskette neben den Stockwerken ist jetzt so gross wie Schloss und Stift (44 px).
+- Fusszeile der Aktionen, der Überwachung und des Plan-Editors: "Rückgängig" und "Wiederholen" springen nicht mehr seitlich, wenn aus "Keine Änderungen" "1 Änderung" wird; der Text daneben nimmt immer den Platz seiner längsten Form ein.
 
 ## [1.156.0] - 2026-12-05
 

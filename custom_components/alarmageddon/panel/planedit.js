@@ -5,7 +5,7 @@
 // Das Bild bereitet der Browser vor (Format, Grösse) und lädt es mit der Anmeldung von Home Assistant hoch; erst der gespeicherte Plan nennt es.
 
 const V = new URL(import.meta.url).search;
-const { ic, esc, DC, iconTitle, chapter, matchQuery, searchField, sensorKind, sensorFilters, sensorArt } = await import(`./common.js${V}`);
+const { ic, esc, DC, iconTitle, steadyText, chapter, matchQuery, searchField, sensorKind, sensorFilters, sensorArt } = await import(`./common.js${V}`);
 const { inPoly, labelSpot, FLOOR_ICONS, floorIcon } = await import(`./plan.js${V}`);
 
 const W = 1000; // Breite jedes Plans in Einheiten (wie auf dem Server)
@@ -1667,7 +1667,8 @@ export class PlanEditUi {
   _footHtml() {
     const t = (k, v) => esc(this._t(k, v));
     const n = this.changes();
-    const left = n ? `<span class="ag-pl-cnt dirty">${t(n === 1 ? "plChanges1" : "plChangesN", { count: n })}</span>` : `<span class="ag-pl-cnt ag-t2">${t("plNoChanges")}</span>`;
+    const left = steadyText(n ? `<span class="ag-pl-cnt dirty">${t(n === 1 ? "plChanges1" : "plChangesN", { count: n })}</span>` : `<span class="ag-pl-cnt ag-t2">${t("plNoChanges")}</span>`,
+      [["ag-pl-cnt ag-t2", this._t("plNoChanges")], ["ag-pl-cnt dirty", this._t("plChanges1")], ["ag-pl-cnt dirty", this._t("plChangesN", { count: 88 })]]);
     const note = this.conflict
       ? `<span class="ag-err"><b>${t("plConflictTitle")}</b> ${t("plConflictText")} <button class="ag-btn" data-pe="reload">${ic("refresh", 18)}${t("plReload")}</button></span>`
       : this.error ? `<span class="ag-err">${esc(this.error)}</span>` : "";

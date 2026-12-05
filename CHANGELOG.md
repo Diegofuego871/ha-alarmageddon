@@ -12,6 +12,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 ### Fixed
 
 - Log › Monitoring: if a changed limit ends the running incident (the value is no longer beyond the new limit), the incident now also carries the change: the chart shows the new limit with the grey mark at the time of the change. Before, it ended with the old limit and without the mark.
+- Floor plan: the round button with the floppy disk next to the floors is now as big as the lock and the pencil (44 px).
+- Footer of the actions, the monitoring and the floor plan editor: "Undo" and "Redo" no longer jump sideways when "No changes" turns into "1 change"; the text next to them always takes the room of its longest form.
 
 ## [1.156.0] - 2026-12-05
 

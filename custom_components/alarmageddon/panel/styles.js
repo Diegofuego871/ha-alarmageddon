@@ -208,6 +208,10 @@ button { font: inherit; color: inherit; }
 :host([narrow]) .ag-footsels { flex: 1 1 100%; order: -1; }
 /* Fusszeile der Aktionen (1.153.0): Anzahl der Änderungen und "Rückgängig" immer sichtbar; am Handy Abbrechen und Speichern in eigener Zeile, gleich breit */
 .ag-footact { display: flex; gap: 10px; align-items: center; }
+.ag-steady { display: inline-grid; flex: 0 0 auto; white-space: nowrap; align-items: center; }
+.ag-steady > * { grid-area: 1 / 1; }
+.ag-steady > [data-steady] { visibility: hidden; white-space: pre; }
+.ag-steady > [data-steady]::after { content: attr(data-t); }
 :host([narrow]) .ag-foot:has(.ag-footact) { flex-wrap: wrap; }
 :host([narrow]) .ag-footact { flex: 1 1 100%; gap: 8px; }
 :host([narrow]) .ag-footact > .ag-btn { flex: 1 1 0; justify-content: center; }
@@ -2853,7 +2857,7 @@ dialog.ag-dlg#ag-plmark { width: min(560px, calc(100vw - 24px)); }
 .ag-pl-note.ag-pl-toolhint .ag-btn { margin-left: auto; }
 /* Entsperrt (1.139.0, Wunsch des Nutzers 2026-12-04): ein runder Knopf mit Diskette direkt rechts neben den Stockwerken, weit weg vom Schloss;
    ohne Änderung des Ausschnitts gesperrt */
-.ag-pl-floors > .ag-pl-save { flex: none; width: 40px; height: 40px; margin-left: 4px; color: var(--ag-primary); border-color: color-mix(in srgb, var(--ag-primary) 55%, transparent); background: var(--ag-primary-soft); }
+.ag-pl-floors > .ag-pl-save { flex: none; width: 44px; height: 44px; margin-left: 4px; color: var(--ag-primary); border-color: color-mix(in srgb, var(--ag-primary) 55%, transparent); background: var(--ag-primary-soft); }
 .ag-pl-floors > .ag-pl-save:disabled { color: var(--ag-text3); border-color: var(--ag-divider); background: transparent; opacity: .7; }
 .ag-pl-head + .ag-pl-note { margin-top: 10px; }
 /* Handy entsperrt: die Stockwerke (mit der Diskette) behalten die ganze Breite, Schloss und Stift stehen sonst darunter rechtsbündig */

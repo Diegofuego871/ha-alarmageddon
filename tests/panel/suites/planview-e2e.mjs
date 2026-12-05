@@ -123,7 +123,9 @@ for (const mobile of [false, true]) {
       const kb=k.getBoundingClientRect(), sb=strip.getBoundingClientRect(), lb=lock.getBoundingClientRect();
       return { inFloors: !!k.closest('.ag-pl-floors'), round: Math.abs(kb.width - kb.height) < 1.5 && parseFloat(getComputedStyle(k).borderTopLeftRadius) >= kb.width / 2 - 1, disk: !!k.querySelector('svg') && !k.textContent.trim(),
         nextToFloors: Math.abs(kb.left - sb.right) < 16 && Math.abs((kb.top + kb.height / 2) - (sb.top + sb.height / 2)) < 3, farFromLock: lb.top >= kb.bottom + 8 ? 999 : lb.left - kb.right, info: !!h.querySelector('[data-pv=lock-info]'), hint: !!r.querySelector('.ag-pl-card [data-pv-lockhint]'),
-        btns: [...h.querySelectorAll('.ag-pl-headbtns > *')].map((x) => x.dataset.pv).join(), label: k.getAttribute('aria-label') }`);
+        btns: [...h.querySelectorAll('.ag-pl-headbtns > *')].map((x) => x.dataset.pv).join(), label: k.getAttribute('aria-label'), size: [kb.width, kb.height, lb.width, lb.height].map(Math.round).join() }`);
+    // 1.156.2 (Wunsch des Nutzers 2026-12-05): die Diskette ist so gross wie Schloss und Stift (44 px, Regel "Runde Knöpfe sind überall gleich")
+    check(`${tag}: die Diskette ist gleich gross wie das Schloss (44 px)`, row.size === "44,44,44,44", row.size);
     check(`${tag}: entsperrt: nur die runde Diskette direkt neben den Stockwerken, ohne Text, kein Info-Knopf, Schloss und Stift rechts`, row.inFloors && row.round && row.disk && row.nextToFloors && !row.info && !row.hint && row.btns === "lock,edit" && row.label === (lang === "de" ? "Ansicht auf diesem Gerät speichern" : "Save this view on this device"), JSON.stringify(row));
     check(`${tag}: die Diskette hat deutlich Abstand zum Schloss (gleiche Zeile mindestens 40 px, sonst eine eigene Zeile darunter)`, row.farFromLock >= 40, String(row.farFromLock));
     if (mobile) {
@@ -243,10 +245,15 @@ for (const mobile of [false, true]) {
     await s.tap('#ag-plfloor [data-pe="floor-ok"]');
     await s.waitFor("return !r.getElementById('ag-plfloor').open");
     check(`${tag}: mit dem Schalter folgen alle Räume dem Stockwerk ("Sehr gross"), gespeichert ist noch nichts`, await s.ev("const f=r.host.planEdit.floor(); const l=[...r.querySelectorAll('#ag-planedit .ag-pl-rlab')]; return f.size === 'xl' && f.rooms.every((x) => !('size' in x)) && l.every((x) => x.classList.contains('z-xl')) && !window.parent.__planSaves"));
+    const undoX = "const f=r.querySelector('#ag-planedit .ag-pl-foot'); return ['undo','redo'].map((k)=>Math.round(f.querySelector(`[data-pe=${k}]`).getBoundingClientRect().left)).join()";
+    const xDirty = await s.ev(undoX);
     await s.ev("r.querySelector('#ag-planedit [data-pe=undo]').click(); return 1");
     check(`${tag}: "Rückgängig" stellt die eigene Grösse des Raums wieder her (ein Schritt)`, await s.ev("const f=r.host.planEdit.floor(); return f.size === 'l' && f.rooms.find((x) => x.id === 'rm_aaaaaaaa0022').size === 's'"));
     for (let i = 0; i < 2; i += 1) await s.ev("r.querySelector('#ag-planedit [data-pe=undo]').click(); return 1");
     await s.page.waitForTimeout(200);
+    // 1.156.1 (Wunsch des Nutzers 2026-12-05): Rückgängig und Wiederholen springen nie, ob "Keine Änderungen" oder "1 Änderung" daneben steht
+    const xClean = await s.ev(undoX);
+    check(`${tag}: Editor: Rückgängig und Wiederholen stehen mit und ohne Änderungen an derselben Stelle`, xClean === xDirty && !(await s.ev("return r.querySelector('#ag-planedit .ag-pl-foot').textContent")).includes("88"), `${xDirty} / ${xClean}`);
     const dlg = await rect("#ag-planedit");
     const foot = await rect("#ag-planedit > .ag-pl-foot");
     const vh = await s.ev("return innerHeight");

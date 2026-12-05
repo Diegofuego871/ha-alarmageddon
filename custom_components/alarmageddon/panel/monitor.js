@@ -5,7 +5,7 @@
 // (monitor.check_monitors, schemas.MONITORS).
 
 const V = new URL(import.meta.url).search;
-const { ic, esc, fmtDur, MODE_KEY, MODE_ICON, chapter, iconTitle, errText, onceBtn, paintOnce, runOnce, volumeSlider } = await import(`./common.js${V}`);
+const { ic, esc, fmtDur, MODE_KEY, MODE_ICON, chapter, iconTitle, errText, steadyText, onceBtn, paintOnce, runOnce, volumeSlider } = await import(`./common.js${V}`);
 const { loaderHtml, loaderStart } = await import(`./loader.js${V}`);
 
 const ALL_MODES = ["home", "away", "night"];
@@ -414,6 +414,8 @@ export class MonitorUi {
     if (this.saveState === "saved" && !n) status = `<span class="ag-saved">${ic("check", 16)} ${esc(this._t("saved"))}</span>`;
     else if (this.saveState && this.saveState !== "saved") status = `<span class="ag-err">${esc(this.saveState)}</span>`;
     else status = `<span class="ag-t2">${esc(n === 0 ? this._t("noChanges") : n === 1 ? this._t("change") : this._t("changes", { count: n }))}</span>`;
+    const forms = [this._t("noChanges"), this._t("change"), this._t("changes", { count: 88 })].map((x) => ["ag-t2", x]);
+    if (!this.saveState || this.saveState === "saved") status = steadyText(status, [...forms, ["ag-saved", ` ${this._t("saved")}`, ic("check", 16)]]);
     const undo = `<button class="ag-btn ag-undobtn" data-wf="mon-draft-undo" ${this.undoStack.length ? "" : "disabled"} aria-label="${esc(this._t("wfUndo"))}" title="${esc(this._t("wfUndo"))}">${ic("undo", 18)}${this.host.hasAttribute("narrow") ? "" : esc(this._t("wfUndo"))}</button>
       <button class="ag-btn ag-undobtn" data-wf="mon-draft-redo" ${this.redoStack.length ? "" : "disabled"} aria-label="${esc(this._t("wfRedo"))}" title="${esc(this._t("wfRedo"))}"><span style="display:grid;transform:scaleX(-1)">${ic("undo", 18)}</span>${this.host.hasAttribute("narrow") ? "" : esc(this._t("wfRedo"))}</button>`;
     h._setHtml(foot, `${status}${undo}<span class="ag-grow"></span><span class="ag-footact"><button class="ag-btn" data-wf="mon-cancel" ${n ? "" : "disabled"}>${esc(this._t("cancel"))}</button>

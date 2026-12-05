@@ -234,6 +234,13 @@ export const ic = (name, size = 18) => (LOCK_GLYPHS[name] ? lockSvg(size, LOCK_G
 // bisherige Behandlung. Das Panel hält Spur, Symbol und Zahlfeld über `volumePaint` gleich (`_onInput`, `_onChange`).
 const volIcon = (v) => (v <= 0 ? "volOff" : v < 34 ? "volLow" : v < 67 ? "volMid" : "volHigh");
 export const volumeClamp = (value) => Math.max(0, Math.min(100, Math.round(Number(value) || 0)));
+// Fusszeile (1.156.1, Wunsch des Nutzers 2026-12-05): die Anzeige der Änderungen nimmt immer den Platz ihrer längsten Form ein, damit
+// "Rückgängig" und "Wiederholen" daneben nie hin und her springen. Die unsichtbaren Formen liegen in derselben Zelle eines Rasters; ihr Text
+// steht nur in CSS (`attr(data-t)`), damit er nie im Text der Seite erscheint. `forms`: [Klasse, Text, Symbol-HTML].
+export function steadyText(visible, forms) {
+  return `<span class="ag-steady">${visible}${forms.map(([cls, text, icon = ""]) => `<span class="${cls}" data-steady data-t="${esc(text)}" aria-hidden="true">${icon}</span>`).join("")}</span>`;
+}
+
 export function volumeSlider(label, attr, value, name = label) {
   const v = volumeClamp(value);
   return `<div class="ag-ef-range ag-vs"><label><span>${esc(label)}</span></label><div class="ag-vs-line"><div class="ag-vs-track${v ? "" : " zero"}" style="--vs:${v}%"><i></i><span class="ag-vs-ic" data-icon="${volIcon(v)}">${ic(volIcon(v), 16)}</span><input type="range" class="ag-vs-range" ${attr} min="0" max="100" step="1" value="${v}" aria-label="${esc(name)}"></div><span class="ag-num ag-vs-num"><input type="number" inputmode="numeric" min="0" max="100" step="1" value="${v}" data-vs="num" aria-label="${esc(name)}"><span class="ag-t2">%</span></span></div></div>`;
