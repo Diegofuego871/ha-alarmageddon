@@ -7,6 +7,12 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [1.156.1] - 2026-12-05
+
+### Behoben
+
+- Protokoll › Überwachung: beendet eine geänderte Grenze den laufenden Vorfall (der Wert liegt nicht mehr jenseits der neuen Grenze), trägt der Vorfall die Änderung jetzt ebenfalls: die Grafik zeigt die neue Grenze mit der grauen Marke zur Zeit der Änderung. Bisher endete er mit der alten Grenze und ohne Marke.
+
 ## [1.156.0] - 2026-12-05
 
 Enthält die Änderungen aus 1.155.0.
@@ -3478,6 +3484,7 @@ Erste Vorabversion: der Kern der Alarmanlage mit Unterstützung für Apple HomeK
 - **Neustart:** Zustand, Verzögerungen und Alarm laufen nach einem Neustart oder beim Ändern der Optionen weiter. Eine Eingangsverzögerung, die während des Neustarts abgelaufen ist, wird zum Alarm. Ein Sensor, der aus "nicht verfügbar" als offen zurückkommt, löst nicht aus.
 - **Sprachen:** Englisch und Deutsch.
 
+[1.156.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.156.1
 [1.156.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.156.0
 [1.154.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.154.0
 [1.150.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.150.0

@@ -222,16 +222,17 @@ class MonitorEngine:
         if any(x["kind"] == "armed" for rule in rules for x in self._leaves(rule)):
             self._unsubs.append(self._ctl.add_listener(self._on_alarm_change))
         self._started = True
+        # Vor dem Neubewerten: beendet die neue Grenze den Vorfall, steht der Wechsel trotzdem im Verlauf (1.156.1)
+        self._update_incidents(rules)
         for rule in rules:
             if rule["id"] in self._active:
                 self._schedule_reminder(rule)
             self._evaluate(rule)
-        self._update_incidents(rules)
 
     def _update_incidents(self, rules: list[dict[str, Any]]) -> None:
         """
         Vorfall (1.156.0): eine Regel, die nach dem Neuladen weiter läuft, kann eine neue Grenze, Art der Grenze oder Rückkehr-Spanne haben; der
-        offene Vorfall übernimmt sie mit Zeitpunkt. Eine Regel, die mit den neuen Werten nicht mehr ausgelöst ist, hat `_evaluate` schon beendet.
+        offene Vorfall übernimmt sie mit Zeitpunkt, vor dem Neubewerten: ist die Regel mit den neuen Werten nicht mehr ausgelöst, beendet `_evaluate` den Vorfall danach.
         Zusatz: ein Fehler steht nur im Log.
         """
         if self._incidents is None:

@@ -299,7 +299,10 @@ async def test_a_new_limit_that_is_no_longer_met_ends_the_incident(hass: HomeAss
     await set_temp(hass, "12")
     await _change_rule(hass, entry, _rule(_value(limit=20), hold=0))
     (incident,) = _incidents(entry).incidents
-    assert incident["end"] is not None and incident["reason"] == "ok" and "limits" not in incident
+    assert incident["end"] is not None and incident["reason"] == "ok"
+    # Der Wechsel steht im Verlauf, bevor die neue Grenze den Vorfall beendet (1.156.1): sonst zeigte die Grafik die alte Grenze ohne Marke
+    assert incident["limit"] == "20" and [x[1:] for x in incident["limits"]] == [["8", "above", 0.0], ["20", "above", 0.0]]
+    assert incident["limits"][1][0] <= incident["end"]
 
 
 async def test_updating_the_limit_that_fails_never_stops_the_rule(hass: HomeAssistant, monkeypatch, caplog) -> None:

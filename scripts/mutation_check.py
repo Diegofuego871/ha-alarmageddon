@@ -2380,6 +2380,10 @@ MUTATIONS = [
     ("Vorfall 1.156.0: ein Eintrag ohne gültige Zeit oder Grenze bleibt im Verlauf", "monitor_incidents.py",
      "if not isinstance(item, list) or len(item) != 4 or not _iso(item[0]) or not isinstance(item[1], str) or len(item[1]) > 64:",
      "if not isinstance(item, list) or len(item) != 4:", "tests/test_monitor_incidents.py -k limit_history_from_a_file"),
+    ("Vorfall 1.156.1: eine Grenze, die den Vorfall beendet, fehlt im Verlauf", "monitor.py",
+     '        self._update_incidents(rules)\n        for rule in rules:\n            if rule["id"] in self._active:\n                self._schedule_reminder(rule)\n            self._evaluate(rule)\n',
+     '        for rule in rules:\n            if rule["id"] in self._active:\n                self._schedule_reminder(rule)\n            self._evaluate(rule)\n        self._update_incidents(rules)\n',
+     "tests/test_monitor_incidents.py -k no_longer_met_ends"),
     # Verlauf im Backup und je Backup eine eigene Datei (Entscheide des Nutzers 2026-12-05)
     ('Backup-Verlauf: ein neuer Verlauf allein legt ein weiteres automatisches Backup an', 'backup.py',
      'skip = ("created", "integration_version", "history")', 'skip = ("created", "integration_version")', 'tests/test_backup_history.py -k only_the_history'),

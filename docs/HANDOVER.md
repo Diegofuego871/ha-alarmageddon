@@ -3,6 +3,7 @@
 Einstieg für jede neue Claude-Code-Session. Zuerst diese Datei lesen, dann
 `CLAUDE.md`, `docs/CONCEPT.md`, `docs/LEARNINGS.md`, `docs/DESIGN.md`.
 
+- 1.156.1 (2026-12-05, Tag `v1.156.0` gesetzt): eine geänderte Grenze, die den laufenden Vorfall beendet, steht jetzt auch im Verlauf (`monitor.async_start` ruft `_update_incidents` vor dem Neubewerten; bis 1.156.0 danach, der Vorfall endete mit der alten Grenze ohne Marke). Nur Server, `PANEL_VERSION` unverändert.
 - 1.156.0 (2026-12-05, Tag `v1.155.0` nicht gesetzt: 1.155.0 übersprungen, letzter Tag `v1.154.0`): geänderte Grenze im laufenden Vorfall mit Verlauf (`MonitorIncidents.update`, `limits`, `log.js _watchSegs`; von einem Hilfsagenten gebaut, von der Session geprüft), Uhrzeiten der Zeitachse am Handy bis 88 % (vorher ragte "09:10 PM" hinaus, zeitabhängig rote Suite). `PANEL_VERSION` 449.
 - 1.155.0 (2026-12-05, Tag `v1.154.0` gesetzt): "Wiederholen" in Aktionen und Überwachung, Rückfrage beim Löschen in der Überwachung, "Plan" zuoberst in "Weitere Funktionen" (`openPlace("plan")`), Schloss/Stift des Plans 44 px, Vorfall-Grafik mit festem Rand der Werteachse (`.ag-wt-area`), Knöpfe des Vorfalls am Handy umbrechend. `PANEL_VERSION` 447.
 - 1.154.0 (2026-12-05, Tags `v1.151.0` bis `v1.153.0` nicht gesetzt, letzter Tag `v1.150.0`; CI von 1.153.0 rot in `ntcards-e2e`, hier behoben): "Rückgängig" in der Überwachung (`monitor.js _noteUndo`), Rückgängig/Wiederholen des Plan-Editors in der Fusszeile, Regel `.ag-foot > span.ag-t2` auf `:has(.ag-footact)` beschränkt. `PANEL_VERSION` 446.
