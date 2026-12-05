@@ -198,3 +198,50 @@ async def test_the_log_and_the_overview_carry_the_incidents_and_the_commands_wor
     assert (await ask("log"))["result"]["systems"][0]["incidents"] == []
     # Die Aufzeichnung der Alarme und der rote Kreis bleiben unberührt
     assert (await ask("data"))["result"]["systems"][0]["alarm_unseen"] is None
+
+
+# ----- Art der Grenze und Rückkehr-Spanne (1.148.0, Mockup vorfall-rueckkehr-v1, Variante A): Linie "In Ordnung" in der Grafik -----
+
+
+async def test_an_incident_keeps_the_kind_of_limit_and_the_return_margin_of_the_rule(hass: HomeAssistant) -> None:
+    entry, _pushes = await _setup(hass, [_rule(_value(), hold=0, margin=1.5)])
+    await set_temp(hass, "9.5")
+    (incident,) = _incidents(entry).incidents
+    assert incident["op"] == "above" and incident["margin"] == 1.5
+    # Im Protokoll (Antwort an das Panel) stehen beide, damit die Grafik die Linie zeichnen kann
+    assert _incidents(entry).public()[0]["op"] == "above" and _incidents(entry).public()[0]["margin"] == 1.5
+
+
+async def test_a_yes_no_incident_has_no_kind_of_limit_and_no_margin(hass: HomeAssistant) -> None:
+    hass.states.async_set(DOOR, "off", {"friendly_name": "Kühlschrank Tür"})
+    entry, _pushes = await _setup(hass, [_rule(_is(DOOR, "on"), hold=0, margin=2)])
+    hass.states.async_set(DOOR, "on", {"friendly_name": "Kühlschrank Tür"})
+    await settle(hass)
+    (incident,) = _incidents(entry).incidents
+    assert incident["op"] == "" and incident["margin"] is None
+
+
+@pytest.mark.parametrize(
+    ("op", "margin", "want"),
+    [
+        ("above", 1, ("above", 1.0)),
+        ("outside", 0, ("outside", 0.0)),
+        # Nie ein freier Wert: er käme sonst als Text oder Zahl in die Grafik des Panels
+        ("red;position:fixed", 1, ("", 1.0)),
+        (7, 1, ("", 1.0)),
+        ("below", -2, ("below", None)),
+        ("below", "3", ("below", None)),
+        ("below", float("inf"), ("below", None)),
+        ("below", True, ("below", None)),
+        ("below", 1e12, ("below", None)),
+    ],
+)
+def test_kind_of_limit_and_margin_from_a_file_are_checked(op, margin, want) -> None:
+    raw = {"id": "a", "start": "2026-12-05T08:00:00+00:00", "op": op, "margin": margin}
+    incident = valid_incident(raw)
+    assert (incident["op"], incident["margin"]) == want
+
+
+def test_an_older_incident_without_margin_stays_valid() -> None:
+    incident = valid_incident({"id": "a", "start": "2026-12-05T08:00:00+00:00", "limit": "8"})
+    assert incident["op"] == "" and incident["margin"] is None and incident["limit"] == "8"

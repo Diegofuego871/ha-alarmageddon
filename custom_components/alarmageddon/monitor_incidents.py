@@ -51,6 +51,15 @@ def _number(value: Any) -> float | None:
     return number if number == number and number not in (float("inf"), float("-inf")) else None
 
 
+OPS = ("above", "below", "outside")
+
+
+def _margin(value: Any) -> float | None:
+    """Rückkehr-Spanne der Regel beim Auslösen: eine Zahl ab 0, sonst None (ältere Vorfälle kennen sie nicht; dann fehlt die Linie "In Ordnung")."""
+    number = _number(value)
+    return number if number is not None and 0 <= number <= 1e9 else None
+
+
 def valid_incident(raw: Any) -> dict[str, Any] | None:
     """
     Ein Vorfall aus Ablage oder Backup: jedes Feld einzeln geprüft, Unbekanntes fällt weg; None, wenn Kennung oder Beginn fehlen. Die Datei eines
@@ -74,6 +83,8 @@ def valid_incident(raw: Any) -> dict[str, Any] | None:
         "kind": raw.get("kind") if raw.get("kind") in KINDS else "state",
         "unit": _text(raw.get("unit"), 32),
         "limit": _text(raw.get("limit"), 64),
+        "op": raw.get("op") if raw.get("op") in OPS else "",
+        "margin": _margin(raw.get("margin")),
         "start": raw["start"],
         "end": end,
         "reason": raw.get("reason") if raw.get("reason") in END_REASONS and end else None,
@@ -172,7 +183,7 @@ class MonitorIncidents:
             self.incidents.insert(0, {
                 "id": incident_id, "rule_id": rule_id[:64], "rule": _text(rule.get("name")), "entity_id": _text(values.get("entity"), 255),
                 "sensor": _text(values.get("sensor")), "kind": "value" if values.get("kind") == "value" else "state", "unit": _text(values.get("unit"), 32),
-                "limit": _text(values.get("limit"), 64), "start": now, "end": None, "reason": None, "value": _text(values.get("value"), 64), "value_end": "",
+                "limit": _text(values.get("limit"), 64), "op": values.get("op") if values.get("op") in OPS else "", "margin": _margin(values.get("margin")), "start": now, "end": None, "reason": None, "value": _text(values.get("value"), 64), "value_end": "",
                 "high": first, "low": first, "samples": [[now, first]] if first is not None else [], "seen": False,
             })
             self._prune()

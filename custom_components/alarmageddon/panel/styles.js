@@ -1284,9 +1284,15 @@ dialog.ag-sheetdlg > .ag-dlg-btns { margin: 0; bottom: 0; }
 .ag-wt-chart.busy .ag-wt-plot > * { opacity: .28; }
 .ag-wt-wrap > .ag-ld { top: 50%; transform: scale(.78); --ld: var(--ag-warning); }
 .ag-wt-grid { stroke: color-mix(in srgb, var(--ag-text2) 22%, transparent); stroke-width: 1; vector-effect: non-scaling-stroke; }
-.ag-wt-zone { fill: color-mix(in srgb, var(--ag-error) 9%, transparent); }
+.ag-wt-buf { fill: color-mix(in srgb, var(--ag-text) 6%, transparent); }
 .ag-wt-band { fill: color-mix(in srgb, var(--ag-warning) 13%, transparent); } .ag-wt-band.own { fill: color-mix(in srgb, var(--ag-warning) 18%, transparent); }
-.ag-wt-edge { stroke: var(--ag-warning); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+.ag-wt-edge { stroke: var(--ag-warning); stroke-width: 2; vector-effect: non-scaling-stroke; } .ag-wt-edge.end { stroke: var(--ag-success, #43a047); }
+.ag-wt-ok { stroke: var(--ag-success, #43a047); stroke-width: 1.8; stroke-dasharray: 7 5; vector-effect: non-scaling-stroke; }
+.ag-wt-tick { position: absolute; bottom: 3px; transform: translateX(-50%); padding: 3px 6px; border-radius: 6px; font-size: 11px; font-weight: 700; line-height: 1; white-space: nowrap; font-variant-numeric: tabular-nums; pointer-events: none; color: #231800; background: var(--ag-warning); }
+.ag-wt-tick.end { color: #fff; background: var(--ag-success, #43a047); }
+.ag-wt-lab.y.okl { color: var(--ag-success, #43a047); font-weight: 600; }
+.ag-wt-pill.okl { background: var(--ag-success, #43a047); } .ag-wt-pill.okl.left { right: auto; left: 60px; }
+.ag-wt-legend i.okl { border-top: 2px dashed var(--ag-success, #43a047); } .ag-wt-legend i.buf { height: 11px; border: 0; border-radius: 3px; background: color-mix(in srgb, var(--ag-text) 16%, transparent); }
 .ag-wt-limit { stroke: var(--ag-error); stroke-width: 1.8; stroke-dasharray: 7 5; vector-effect: non-scaling-stroke; }
 .ag-wt-line { fill: none; stroke: color-mix(in srgb, var(--ag-text) 62%, transparent); stroke-width: 2.2; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
 .ag-wt-line.out { stroke: var(--ag-warning); stroke-width: 2.6; }

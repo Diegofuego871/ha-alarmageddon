@@ -7,7 +7,22 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.148.0] - 2026-12-05
+
+Includes the changes from 1.147.1.
+
+### Added
+
+- Chart of an incident (Log › Monitoring): a green dashed line "OK: 13 °C or lower" shows from which value the incident ends (the limit moved by the return margin of the rule), with the buffer zone between it and the limit lightly shaded. The start of the incident is a vertical orange line with its exact time on the time axis; an ended incident has a green line with the time of its end. Incidents recorded before this version do not know the return margin and show only the limit, as before.
+
+### Changed
+
+- Chart of an incident: the line is orange for as long as the incident runs (also in the buffer zone below the limit), no longer only while the value is beyond the limit; the red tint beyond the limit is gone. The legend says "during the incident", "Back to normal" and "Buffer zone".
+- Plan: the legend says "Battery low" and "Unreachable" instead of "Maintenance: battery low" and "Fault: unreachable".
+
 ## [1.147.1] - 2026-12-05
+
+Not released; included in 1.148.0.
 
 ### Changed
 
@@ -3357,7 +3372,7 @@ First pre-release: the alarm core with Apple HomeKit support. The graphical setu
 - **Restart:** state, delays and alarm continue after a restart or when the options change. An entry delay that ran out during the restart becomes an alarm. A sensor that comes back from "unavailable" as open does not trigger.
 - **Languages:** English and German.
 
-[1.147.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.147.1
+[1.148.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.148.0
 [1.147.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.147.0
 [1.146.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.146.0
 [1.145.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.145.0

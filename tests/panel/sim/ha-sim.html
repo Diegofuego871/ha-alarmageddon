@@ -137,9 +137,9 @@
     const at = (min) => iso(min * 60e3);
     const curve = (from, to, values) => values.map((v, i) => [at(from - ((from - to) * i) / (values.length - 1)), v]);
     window.__watch = [
-      { id: at(40), rule_id: "m_kuehl", rule: "Kühlschrank zu warm", entity_id: "sensor.kuehlschrank_temperatur", sensor: "Kühlschrank Temperatur", kind: "value", unit: "°C", limit: "8", start: at(40), end: null, reason: null,
+      { id: at(40), rule_id: "m_kuehl", rule: "Kühlschrank zu warm", entity_id: "sensor.kuehlschrank_temperatur", sensor: "Kühlschrank Temperatur", kind: "value", unit: "°C", limit: "8", op: "above", margin: 1, start: at(40), end: null, reason: null,
         value: "8.6", value_end: "", high: 11.2, low: 8.6, samples: curve(40, 2, [8.6, 9.1, 9.8, 10.4, 11.2, 10.9]), seen: false },
-      { id: at(3000), rule_id: "m_keller", rule: "Keller feucht", entity_id: "sensor.keller_luftfeuchtigkeit", sensor: "Keller Luftfeuchtigkeit", kind: "value", unit: "%", limit: "70", start: at(3000), end: at(2820), reason: "ok",
+      { id: at(3000), rule_id: "m_keller", rule: "Keller feucht", entity_id: "sensor.keller_luftfeuchtigkeit", sensor: "Keller Luftfeuchtigkeit", kind: "value", unit: "%", limit: "70", op: "above", margin: 3, start: at(3000), end: at(2820), reason: "ok",
         value: "71", value_end: "66", high: 78, low: 66, samples: curve(3000, 2820, [71, 74, 78, 76, 72, 66]), seen: true },
     ];
     window.__systems[0].incident_unseen = { id: window.__watch[0].id, running: true };

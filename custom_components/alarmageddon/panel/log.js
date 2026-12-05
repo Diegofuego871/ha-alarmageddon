@@ -338,7 +338,7 @@ export class LogUi {
     if (shown) body = this._watchPlot(w, shown, range);
     else if (busy) body = '<div class="ag-wt-plot ag-wt-empty"></div>';
     else body = `<div class="ag-wt-plot ag-wt-empty"><span class="ag-t2">${t(range === "inc" ? "wtNoValues" : hist?.failed ? "wtHistFailed" : "wtNoHistory")}</span></div>`;
-    const legend = `<div class="ag-wt-legend"><span><i></i>${esc(w.unit ? this._t("wtLegendValue", { unit: w.unit }) : this._t("wtLegendValuePlain"))}</span><span><i class="out"></i>${t("wtLegendOut")}</span><span><i class="limit"></i>${t("wtLegendLimit")}</span><span><i class="band"></i>${t("wtLegendBand")}</span></div>`;
+    const legend = `<div class="ag-wt-legend"><span><i></i>${esc(w.unit ? this._t("wtLegendValue", { unit: w.unit }) : this._t("wtLegendValuePlain"))}</span><span><i class="out"></i>${t("wtLegendOut")}</span><span><i class="limit"></i>${t("wtLegendLimit")}</span>${Number(w.margin) > 0 ? `<span><i class="okl"></i>${t("wtLegendOk")}</span><span><i class="buf"></i>${t("wtLegendBuf")}</span>` : `<span><i class="band"></i>${t("wtLegendBand")}</span>`}</div>`;
     return `<div class="ag-wt-chart ${busy ? "busy" : ""}" data-wt-chart data-range="${range}">${head}<div class="ag-wt-wrap">${body}${busy ? loaderHtml(t("loading")) : ""}</div>${legend}</div>`;
   }
 
@@ -356,11 +356,17 @@ export class LogUi {
     const lang = this.host._hass?.locale?.language || this.host._lang;
     const narrow = this.host.hasAttribute("narrow");
     const limits = this._watchLimits(w).slice(0, 2).sort((a, b) => a - b);
-    const side = limits.length ? this._watchSide(w, limits) : "";
+    // Art der Grenze: seit 1.148.0 kennt sie der Vorfall (`op`), ältere werden wie bisher aus dem ersten Wert geschätzt
+    const side = !limits.length ? "" : ["above", "below", "outside"].includes(w.op) && (w.op === "outside") === (limits.length >= 2) ? w.op : this._watchSide(w, limits);
+    // "Wieder in Ordnung" (1.148.0, Wunsch des Nutzers 2026-12-05, Mockup vorfall-rueckkehr-v1, Variante A): die Grenze, um die Rückkehr-Spanne
+    // nach innen versetzt. Ohne Spanne (0 oder älterer Vorfall) gibt es keine eigene Linie: dann endet der Vorfall an der Grenze selbst.
+    const margin = Number.isFinite(Number(w.margin)) && w.margin !== null ? Number(w.margin) : 0;
+    const oks = !(margin > 0) ? [] : side === "above" ? [limits[0] - margin] : side === "below" ? [limits[0] + margin]
+      : side === "outside" && limits[0] + margin <= limits[1] - margin ? [limits[0] + margin, limits[1] - margin] : [];
     const { pts, t0, t1 } = view;
     const W = 600, H = 200, L = 46, R = 8, T = 28, B = 24;
-    let lo = Math.min(...pts.map((p) => p[1]), ...limits);
-    let hi = Math.max(...pts.map((p) => p[1]), ...limits);
+    let lo = Math.min(...pts.map((p) => p[1]), ...limits, ...oks);
+    let hi = Math.max(...pts.map((p) => p[1]), ...limits, ...oks);
     if (hi - lo < 1e-9) { lo -= 1; hi += 1; }
     // Runde Schritte der Werteachse: höchstens fünf Hilfslinien
     const span = hi - lo;
@@ -376,7 +382,7 @@ export class LogUi {
     d += `H${x(t1).toFixed(1)}`;
     // Werteachse: Hilfslinien an runden Werten (nicht dicht an einer Grenze, die ihre eigene Beschriftung trägt)
     const ticksY = [];
-    for (let v = lo; v <= hi + 1e-9; v += stepY) if (!limits.some((l) => Math.abs(l - v) < stepY * 0.35)) ticksY.push(Math.round(v * 100) / 100);
+    for (let v = lo; v <= hi + 1e-9; v += stepY) if (![...limits, ...oks].some((l) => Math.abs(l - v) < stepY * 0.35)) ticksY.push(Math.round(v * 100) / 100);
     // Zeitachse: Marken an runden Zeiten (Ortszeit), auf dem Handy weniger
     const stepX = (WT_STEPS.find((m) => (t1 - t0) / (m * 60000) <= (narrow ? 4 : 7)) || WT_STEPS[WT_STEPS.length - 1]) * 60000;
     const off = new Date(t0).getTimezoneOffset() * 60000;
@@ -387,37 +393,54 @@ export class LogUi {
       const dt = new Date(at);
       return days ? `${dt.toLocaleDateString(lang, { weekday: "short" }).replace(".", "")} ${dt.getDate()}.` : dt.toLocaleTimeString(lang, { hour: "2-digit", minute: "2-digit" });
     };
-    // Bereich jenseits der Grenze (leicht getönt) und, was davon die Linie orange färbt
-    const yl = limits.map((l) => y(l));
-    const zones = side === "above" ? [[T, yl[0]]] : side === "below" ? [[yl[0], H - B]] : side === "outside" ? [[T, yl[1]], [yl[0], H - B]] : [];
-    const inside = side === "above" ? [[yl[0], H]] : side === "below" ? [[0, yl[0]]] : side === "outside" ? [[yl[1], yl[0]]] : [[0, H]];
-    const rect = ([a, b]) => `<rect x="0" y="${Math.min(a, b).toFixed(1)}" width="${W}" height="${Math.abs(b - a).toFixed(1)}"/>`;
+    // Beginn und Ende des Vorfalls stehen mit ihrer Uhrzeit auf der Zeitachse (statt sie zwischen den runden Zeiten schätzen zu müssen); eine
+    // runde Zeit dicht daneben fällt weg, zwei dichte Marken rücken auseinander
+    const startAt = new Date(w.start).getTime(), endAt = w.end ? new Date(w.end).getTime() : null;
+    const marks = [[startAt, "start"], ...(endAt !== null ? [[endAt, "end"]] : [])].filter(([at]) => at >= t0 && at <= t1).map(([at, kind]) => ({ at, kind, p: Math.min(Math.max(Number(px(at)), narrow ? 9 : 5), narrow ? 91 : 95) }));
+    const gap = narrow ? 15 : 8;
+    if (marks.length === 2 && marks[1].p - marks[0].p < gap) { const mid = (marks[0].p + marks[1].p) / 2; marks[0].p = mid - gap / 2; marks[1].p = mid + gap / 2; }
+    for (let i = ticksX.length - 1; i >= 0; i--) if (marks.some((m) => Math.abs(m.p - Number(px(ticksX[i]))) < gap)) ticksX.splice(i, 1);
+    // Pufferzone zwischen Grenze und "In Ordnung" (leicht getönt): dort bleibt die Regel ausgelöst
+    const buffers = !oks.length ? [] : side === "outside" ? [[y(limits[0]), y(oks[0])], [y(oks[1]), y(limits[1])]] : [[y(limits[0]), y(oks[0])]];
     const id = `wt${String(w.id).replace(/[^a-z0-9]/gi, "")}${range}`;
+    // Die Linie ist orange, solange ein Vorfall läuft (auch in der Pufferzone), sonst grau
+    const spans = [];
     // Vorfälle desselben Sensors im Zeitraum als Band; dieser kräftiger und mit der Linie seines Beginns
     const bands = this.watch().filter((o) => o.entry_id === w.entry_id && o.entity_id === w.entity_id && o.kind === "value").map((o) => {
       const a = new Date(o.start).getTime(), b = o.end ? new Date(o.end).getTime() : Date.now();
       if (!(a < t1 && b > t0)) return "";
       const own = o.id === w.id;
-      return `<rect class="ag-wt-band ${own ? "own" : ""}" x="${x(a).toFixed(1)}" y="${T}" width="${Math.max(2.5, x(b) - x(a)).toFixed(1)}" height="${H - T - B}"/>${own && a >= t0 ? `<line class="ag-wt-edge" x1="${x(a).toFixed(1)}" x2="${x(a).toFixed(1)}" y1="${T}" y2="${H - B}"/>` : ""}`;
+      spans.push([x(a), Math.max(x(a) + 1, x(b))]);
+      return `<rect class="ag-wt-band ${own ? "own" : ""}" x="${x(a).toFixed(1)}" y="${T}" width="${Math.max(2.5, x(b) - x(a)).toFixed(1)}" height="${H - T - B}"/>`;
     }).join("");
     const label = this._t("wtChartLabel", { sensor: this._watchSensor(w) });
     const svg = `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="${esc(label)}">
-      <defs><clipPath id="${id}o">${zones.map(rect).join("")}</clipPath><clipPath id="${id}i">${inside.map(rect).join("")}</clipPath></defs>
-      ${zones.map(([a, b]) => `<rect class="ag-wt-zone" x="${L}" y="${Math.min(a, b).toFixed(1)}" width="${W - L - R}" height="${Math.abs(b - a).toFixed(1)}"/>`).join("")}${bands}
+      <defs><clipPath id="${id}o">${spans.map(([a, b]) => `<rect x="${a.toFixed(1)}" y="0" width="${(b - a).toFixed(1)}" height="${H}"/>`).join("")}</clipPath></defs>
+      ${buffers.map(([a, b]) => `<rect class="ag-wt-buf" x="${L}" y="${Math.min(a, b).toFixed(1)}" width="${W - L - R}" height="${Math.abs(b - a).toFixed(1)}"/>`).join("")}${bands}
       ${ticksY.map((v) => `<line class="ag-wt-grid" x1="${L}" x2="${W - R}" y1="${y(v).toFixed(1)}" y2="${y(v).toFixed(1)}"/>`).join("")}
       ${ticksX.map((at) => `<line class="ag-wt-grid" x1="${x(at).toFixed(1)}" x2="${x(at).toFixed(1)}" y1="${H - B}" y2="${H - B + 5}"/>`).join("")}
       ${limits.map((l) => `<line class="ag-wt-limit" x1="${L}" x2="${W - R}" y1="${y(l).toFixed(1)}" y2="${y(l).toFixed(1)}"/>`).join("")}
-      <path class="ag-wt-line" clip-path="url(#${id}i)" d="${d}"/>${zones.length ? `<path class="ag-wt-line out" clip-path="url(#${id}o)" d="${d}"/>` : ""}</svg>`;
-    const start = new Date(w.start).getTime();
+      ${oks.map((l) => `<line class="ag-wt-ok" x1="${L}" x2="${W - R}" y1="${y(l).toFixed(1)}" y2="${y(l).toFixed(1)}"/>`).join("")}
+      <path class="ag-wt-line" d="${d}"/>${spans.length ? `<path class="ag-wt-line out" clip-path="url(#${id}o)" d="${d}"/>` : ""}
+      ${marks.map((m) => `<line class="ag-wt-edge ${m.kind}" x1="${x(m.at).toFixed(1)}" x2="${x(m.at).toFixed(1)}" y1="${T - 6}" y2="${H - B + 5}"/>`).join("")}</svg>`;
+    const start = startAt;
     const flagText = w.end ? this._t("wtFlagEnded", { from: tick(start), to: tick(new Date(w.end).getTime()) }) : this._t("wtFlagSince", { time: days ? this._day(w.start) : tick(start) });
     const flagAt = Number(px(Math.max(start, t0)));
     const pill = limits.length ? this._t(side === "outside" ? "wtLimitOutside" : side === "below" ? "wtLimitBelow" : "wtLimitAbove", { a: this._num(limits[0], w.unit), b: this._num(limits[1], w.unit) }) : "";
+    const pillAt = side === "below" ? limits[0] : limits[limits.length - 1];
+    // Schild der Linie "In Ordnung"; liegt sie dicht an der Grenze, steht es links statt unter dem Schild der Grenze
+    const okAt = oks.length ? (side === "above" ? oks[0] : oks[oks.length - 1]) : 0;
+    const okPill = !oks.length ? "" : this._t(side === "outside" ? "wtOkInside" : side === "below" ? "wtOkAbove" : "wtOkBelow", { a: this._num(oks[0], w.unit), b: this._num(oks[1], w.unit) });
+    const okNear = oks.length > 0 && Math.abs(y(okAt) - y(pillAt)) < 24;
     const labels = ticksY.map((v) => `<span class="ag-wt-lab y" style="top:${py(v)}%">${esc(this._num(v, w.unit))}</span>`).join("")
       + limits.map((l) => `<span class="ag-wt-lab y lim" style="top:${py(l)}%">${esc(this._num(l, w.unit))}</span>`).join("")
       + ticksX.map((at) => `<span class="ag-wt-lab x" style="left:${px(at)}%">${esc(tick(at))}</span>`).join("")
-      + (pill ? `<span class="ag-wt-pill" style="top:${py(side === "below" ? limits[0] : limits[limits.length - 1])}%">${esc(pill)}</span>` : "")
+      + oks.map((l) => `<span class="ag-wt-lab y okl" style="top:${py(l)}%">${esc(this._num(l, w.unit))}</span>`).join("")
+      + marks.map((m) => `<span class="ag-wt-tick ${m.kind}" style="left:${m.p.toFixed(2)}%">${esc(tick(m.at))}</span>`).join("")
+      + (pill ? `<span class="ag-wt-pill" style="top:${py(pillAt)}%">${esc(pill)}</span>` : "")
+      + (okPill ? `<span class="ag-wt-pill okl ${okNear ? "left" : ""}" style="top:${py(okAt)}%">${esc(okPill)}</span>` : "")
       + `<span class="ag-wt-flag" style="${flagAt > 55 ? "right:8px" : `left:${(flagAt + 1).toFixed(2)}%`}">${esc(flagText)}</span>`;
-    return `<div class="ag-wt-plot" data-pts="${pts.length}" data-side="${side}">${svg}${labels}</div>`;
+    return `<div class="ag-wt-plot" data-pts="${pts.length}" data-side="${side}" data-ok="${oks.join("|")}">${svg}${labels}</div>`;
   }
 
   // Verlauf zum Vergleich holen (auf Abruf). Der Reiter wechselt sofort; eine Antwort für einen inzwischen verlassenen Zeitraum bleibt nur gemerkt

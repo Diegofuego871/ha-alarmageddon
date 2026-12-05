@@ -6,8 +6,8 @@ import { check, done, launch, open } from "../lib.mjs";
 
 const J = JSON.stringify;
 const T = {
-  de: { tabs: ["Vorfall", "1 Std.", "3 Std.", "24 Std.", "7 Tage"], pill: "Grenze: über 8 °C", pill2: "Grenze: über 70 %", since: "Vorfall seit", ended: /^Vorfall .+ bis .+$/, none: "keinen Verlauf", failed: "konnte nicht geladen werden", legend: 4 },
-  en: { tabs: ["Incident", "1 h", "3 h", "24 h", "7 days"], pill: "Limit: above 8 °C", pill2: "Limit: above 70 %", since: "Incident since", ended: /^Incident .+ to .+$/, none: "no history", failed: "could not be loaded", legend: 4 },
+  de: { tabs: ["Vorfall", "1 Std.", "3 Std.", "24 Std.", "7 Tage"], pill: "Grenze: über 8 °C", pill2: "Grenze: über 70 %", ok: "In Ordnung: 7 °C oder tiefer", since: "Vorfall seit", ended: /^Vorfall .+ bis .+$/, none: "keinen Verlauf", failed: "konnte nicht geladen werden", legend: 5 },
+  en: { tabs: ["Incident", "1 h", "3 h", "24 h", "7 days"], pill: "Limit: above 8 °C", pill2: "Limit: above 70 %", ok: "OK: 7 °C or lower", since: "Incident since", ended: /^Incident .+ to .+$/, none: "no history", failed: "could not be loaded", legend: 5 },
 };
 const browser = await launch();
 for (const lang of ["de", "en"]) {
@@ -39,6 +39,22 @@ for (const lang of ["de", "en"]) {
     check(`${tag}: die Grenze ist eingezeichnet: Linie, Schild "${t.pill}" und ihr Wert an der Werteachse`, c.limit === 1 && c.pill === t.pill && c.ylim === "8 °C" && c.side === "above", J([c.limit, c.pill, c.ylim, c.side]));
     check(`${tag}: Werteachse mit mehreren Werten, Zeitachse mit Uhrzeiten`, c.y.length >= 4 && c.x.length >= 1 && c.x.every((x) => /^\d{1,2}:\d{2}/.test(x)), J([c.y, c.x]));
     check(`${tag}: der Vorfall als Band mit Marke "${t.since} …", die Linie jenseits der Grenze hervorgehoben, Legende mit ${t.legend} Einträgen`, c.own === 1 && c.flag.startsWith(t.since) && c.out && c.legend === t.legend, J([c.own, c.flag, c.out, c.legend]));
+    // 1.148.0 (Mockup vorfall-rueckkehr-v1, Variante A): Linie "In Ordnung" aus der Rückkehr-Spanne, Pufferzone, Uhrzeit des Beginns auf der Zeitachse
+    const extra = (n = 0) => s.ev(`const p=r.querySelectorAll('.ag-log-pane[data-pane="watch"] .ag-wt')[${n}].querySelector('.ag-wt-plot'); const q=(x) => x ? Math.round(x.getBoundingClientRect().left + x.getBoundingClientRect().width / 2) : null;
+      return { ok: p.dataset.ok, lines: p.querySelectorAll('.ag-wt-ok').length, buf: p.querySelectorAll('.ag-wt-buf').length, okPill: p.querySelector('.ag-wt-pill.okl')?.textContent || '', yok: p.querySelector('.ag-wt-lab.y.okl')?.textContent || '',
+        ticks: [...p.querySelectorAll('.ag-wt-tick')].map((x) => [x.classList.contains('end') ? 'end' : 'start', x.textContent, q(x)]), edges: [...p.querySelectorAll('.ag-wt-edge')].map((x) => [x.classList.contains('end') ? 'end' : 'start', q(x)]),
+        flag: p.querySelector('.ag-wt-flag').textContent, labs: [...p.querySelectorAll('.ag-wt-lab.x')].map((x) => q(x)), zone: p.querySelectorAll('.ag-wt-zone').length }`);
+    const e0 = await extra();
+    check(`${tag}: grüne Linie "${t.ok}" bei 7 °C mit Pufferzone, keine rote Fläche mehr`, e0.ok === "7" && e0.lines === 1 && e0.buf === 1 && e0.okPill === t.ok && /7/.test(e0.yok) && e0.zone === 0, J(e0));
+    check(`${tag}: der Beginn steht mit seiner Uhrzeit auf der Zeitachse, unter der senkrechten Linie`, e0.ticks.length === 1 && e0.ticks[0][0] === "start" && e0.flag.endsWith(e0.ticks[0][1]) && e0.edges.length === 1 && Math.abs(e0.edges[0][1] - e0.ticks[0][2]) <= 14, J(e0));
+    check(`${tag}: keine runde Uhrzeit überdeckt die Marke`, e0.labs.every((x) => Math.abs(x - e0.ticks[0][2]) > 30), J(e0));
+    // Ein älterer Vorfall kennt die Rückkehr-Spanne nicht: keine grüne Linie, die Grafik steht wie bisher mit der Grenze da
+    await s.sim("window.__watch[0] = { ...window.__watch[0], margin: undefined, op: undefined }; window.__watchRev = (window.__watchRev || 0) + 1; return 1");
+    await s.ev("r.host.log.rev = null; r.host.log.load(); return 1");
+    check(`${tag}: ohne gespeicherte Rückkehr-Spanne (älterer Vorfall): keine Linie "In Ordnung", die Grenze bleibt`, await s.waitFor("const p=r.querySelector('.ag-wt.open .ag-wt-plot'); return !!p && p.dataset.ok === '' && !p.querySelector('.ag-wt-ok') && !p.querySelector('.ag-wt-pill.okl') && p.querySelectorAll('.ag-wt-limit').length === 1 && p.dataset.side === 'above'", 8000));
+    await s.sim("window.__watch[0] = { ...window.__watch[0], margin: 1, op: 'above' }; window.__watchRev = (window.__watchRev || 0) + 1; return 1");
+    await s.ev("r.host.log.rev = null; r.host.log.load(); return 1");
+    await s.waitFor("return r.querySelector('.ag-wt.open .ag-wt-plot')?.dataset.ok === '7'", 8000);
     const fit = await s.ev("const c=r.querySelector('.ag-wt.open [data-wt-chart]'); const a=c.getBoundingClientRect(), seg=c.querySelector('.ag-wt-range').getBoundingClientRect(); return { seg: seg.left >= a.left - 1 && seg.right <= a.right + 1, h: Math.round(c.querySelector('svg').getBoundingClientRect().height), kaps: !!c.querySelector('.ag-wt-range').dataset.seg }");
     check(`${tag}: die Reiterleiste passt in die Karte (Leiste mit Kapsel), die Grafik ist 200 px hoch`, fit.seg && fit.h === 200 && fit.kaps, J(fit));
 
@@ -76,6 +92,8 @@ for (const lang of ["de", "en"]) {
     await s.waitFor("return r.querySelectorAll('.ag-wt.open [data-wt-chart]').length === 2");
     c = await chart(1);
     check(`${tag}: beendeter Vorfall (Luftfeuchtigkeit): Schild "${t.pill2}", Marke mit Beginn und Ende`, c.pill === t.pill2 && t.ended.test(c.flag), J([c.pill, c.flag]));
+    const e1 = await extra(1);
+    check(`${tag}: beendeter Vorfall: Beginn (orange) und Ende (grün) stehen mit Uhrzeit auf der Zeitachse, Linie "In Ordnung" bei 67 %`, e1.ok === "67" && e1.ticks.map((x) => x[0]).join() === "start,end" && e1.edges.length === 2 && e1.ticks[1][2] - e1.ticks[0][2] > 30, J(e1));
     await s.sim("window.__failIncHistory = [{ code: 'unknown_error', message: 'kaputt' }]; return 1");
     await tapRange(1, 24);
     await settled(1, 24);

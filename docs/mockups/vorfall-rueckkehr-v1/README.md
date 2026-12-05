@@ -44,3 +44,7 @@ Pufferzone, wieder in Ordnung.
   Auslösen mit in den Vorfall (neue Felder, geprüft, im Backup). Für ältere Vorfälle fehlt die grüne Linie dann.
 - Variante C braucht zusätzlich den Zeitpunkt, an dem die Grenze überschritten wurde (vor der Wartezeit), und die Werte davor.
 - Offene Fragen: bei "ausserhalb von … bis …" gibt es zwei Grenzen und zwei Rückkehr-Linien; Ja/Nein-Sensoren haben keine Grafik.
+
+## Entscheid des Nutzers (2026-12-05)
+
+Variante A, umgesetzt in 1.148.0.

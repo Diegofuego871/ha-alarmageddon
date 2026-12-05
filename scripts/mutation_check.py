@@ -2328,6 +2328,13 @@ MUTATIONS = [
     ("Vorfall-Verlauf 1.146.0: ein Fehler beim Lesen des Recorders wirft", "sensor_history.py",
      "        except Exception:  # noqa: BLE001 - eine Quelle ohne Werte: die nächste\n", "        except ZeroDivisionError:  # noqa: BLE001 - eine Quelle ohne Werte: die nächste\n",
      "tests/test_incident_history.py -k without_values"),
+    # Linie "In Ordnung" in der Grafik eines Vorfalls (1.148.0): Art der Grenze und Rückkehr-Spanne im Vorfall, einzeln geprüft
+    ("Vorfall 1.148.0: die Art der Grenze aus einer Datei ist ein freier Text", "monitor_incidents.py",
+     '"op": raw.get("op") if raw.get("op") in OPS else "",', '"op": raw.get("op") or "",', "tests/test_monitor_incidents.py -k kind_of_limit_and_margin_from_a_file"),
+    ("Vorfall 1.148.0: jede Zahl gilt als Rückkehr-Spanne (negativ, riesig)", "monitor_incidents.py",
+     "return number if number is not None and 0 <= number <= 1e9 else None", "return number", "tests/test_monitor_incidents.py -k kind_of_limit_and_margin_from_a_file"),
+    ("Vorfall 1.148.0: der Vorfall merkt die Rückkehr-Spanne der Regel nicht", "monitor.py",
+     'values["margin"] = float(rule.get("margin") or 0)', 'values["margin"] = 0.0', "tests/test_monitor_incidents.py -k keeps_the_kind_of_limit"),
 ]
 
 

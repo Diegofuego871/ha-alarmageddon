@@ -338,6 +338,9 @@ class MonitorEngine:
                 values["number"] = current  # die Zahl selbst, für den Vorfall (1.130.0)
                 limit = float(chosen["limit"])
                 values["limit"] = f"{_format(limit)}–{_format(float(chosen['upper']))}" if chosen["op"] == "outside" else _format(limit)
+                # Art der Grenze und Rückkehr-Spanne, für die Linie "In Ordnung" in der Grafik des Vorfalls (1.148.0)
+                values["op"] = chosen["op"]
+                values["margin"] = float(rule.get("margin") or 0)
             else:
                 values["value"] = str(state.state) if state is not None and state.state not in INVALID else ""
                 values["limit"] = chosen["state"]
