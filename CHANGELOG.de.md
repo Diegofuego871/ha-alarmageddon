@@ -7,6 +7,23 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [1.155.0] - 2026-12-05
+
+### Hinzugefügt
+
+- Aktionen und Überwachung: Knopf "Wiederholen" neben "Rückgängig" in der Fusszeile, wie im Plan-Editor. Er nimmt ein Rückgängig wieder zurück, bis zur nächsten eigenen Änderung.
+- Überwachung: Löschen einer Regel oder eines Schritts fragt zuerst nach, wie bei den Aktionen. Weg ist sie erst mit "Speichern".
+- Einrichtungsassistent, "Weitere Funktionen": "Plan" zuoberst. Der Pfeil schliesst den Assistenten, zeigt die Übersicht als Plan und öffnet den Editor.
+
+### Geändert
+
+- Plan: Schloss und Stift sind gleich gross und haben denselben Abstand wie die übrigen runden Knöpfe (44 Pixel, am Handy 14 Pixel Abstand).
+
+### Behoben
+
+- Grafik eines Vorfalls am Handy: die Werte der Achse links waren abgeschnitten. Sie stehen jetzt in einem eigenen Rand; die Uhrzeit des Endes ragt nicht mehr aus der Grafik.
+- Knöpfe unter einem Vorfall am Handy: der Text brach auf drei Zeilen um. Die Knöpfe teilen sich jetzt die Breite, der Text bleibt einzeilig.
+
 ## [1.154.0] - 2026-12-05
 
 Enthält die Änderungen aus 1.151.0, 1.152.0 und 1.153.0.
@@ -3447,6 +3464,7 @@ Erste Vorabversion: der Kern der Alarmanlage mit Unterstützung für Apple HomeK
 - **Neustart:** Zustand, Verzögerungen und Alarm laufen nach einem Neustart oder beim Ändern der Optionen weiter. Eine Eingangsverzögerung, die während des Neustarts abgelaufen ist, wird zum Alarm. Ein Sensor, der aus "nicht verfügbar" als offen zurückkommt, löst nicht aus.
 - **Sprachen:** Englisch und Deutsch.
 
+[1.155.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.155.0
 [1.154.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.154.0
 [1.150.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.150.0
 [1.148.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.148.0

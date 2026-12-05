@@ -474,6 +474,7 @@ dialog.ag-dlg[open] > .ag-dlg-body { overflow: auto; min-height: 0; overscroll-b
    die übrigen; ohne Inhalt bleibt es farbig (seit 1.99.0, nie grau neben einem farbigen Fenster). Der Selbsttest behält seine Farbe nach dem Ergebnis (.ag-st-av). */
 .ag-oav.ag-tint.on { background: color-mix(in srgb, var(--ag-tint) 15%, transparent); color: var(--ag-tint); }
 .ag-tint-routines { --ag-tint: #7e57c2; }
+.ag-tint-plan { --ag-tint: #00897b; }
 .ag-tint-groups { --ag-tint: #00897b; } /* Empfängergruppen (1.100.0) türkis */
 .ag-tint-codes { --ag-tint: #9c27b0; } /* Codes pro Person violett (Routinen bleiben blauviolett, jedes Symbol der Weiteren Funktionen hat seine eigene Farbe), überall gleich, auch ohne Codes (Wunsch des Nutzers 2026-11-29) */
 .ag-tint-sounds { --ag-tint: #3f51b5; }
@@ -488,6 +489,7 @@ dialog.ag-dlg[open] > .ag-dlg-body { overflow: auto; min-height: 0; overscroll-b
 .ag-tint-alarm { --ag-tint: var(--ag-seg-alarm); } /* Modi wie die Reiter der Aktionen (Wunsch des Nutzers 2026-11-28): Rot, Überwachung orange, ausgeschaltet grau */
 .ag-tint-monitor { --ag-tint: var(--ag-seg-monitor); }
 :host([dark]) .ag-tint-routines { --ag-tint: #b39ddb; }
+:host([dark]) .ag-tint-plan { --ag-tint: #80cbc4; }
 :host([dark]) .ag-tint-groups { --ag-tint: #4db6ac; }
 :host([dark]) .ag-tint-codes { --ag-tint: #ce93d8; }
 :host([dark]) .ag-tint-sounds { --ag-tint: #9fa8da; }
@@ -1286,6 +1288,8 @@ dialog.ag-sheetdlg > .ag-dlg-btns { margin: 0; bottom: 0; }
 .ag-wt-wrap { position: relative; }
 .ag-wt-plot { position: relative; border-radius: 12px; background: color-mix(in srgb, var(--ag-text2) 7%, transparent); overflow: hidden; }
 .ag-wt-plot svg { display: block; width: 100%; height: 200px; }
+/* 1.155.0: Werteachse in einem Rand fester Breite links, Grafik, Zeitachse und Schilder rechts davon */
+.ag-wt-area { position: relative; margin-left: 46px; }
 .ag-wt-empty { min-height: 200px; display: flex; align-items: center; justify-content: center; padding: 0 16px; text-align: center; font-size: 13px; }
 .ag-wt-chart.busy .ag-wt-plot > * { opacity: .28; }
 .ag-wt-wrap > .ag-ld { top: 50%; transform: scale(.78); --ld: var(--ag-warning); }
@@ -1685,8 +1689,9 @@ button.ag-sv-tag.alarm { background: var(--ag-error-soft); color: var(--ag-error
 @keyframes ag-unread-pulse { 0%, 100% { transform: scale(1); box-shadow: 0 0 0 0 color-mix(in srgb, var(--ag-error) 55%, transparent) } 50% { transform: scale(1.18); box-shadow: 0 0 0 7px transparent } }
 @media (prefers-reduced-motion: reduce) { .ag-unread-dot { animation: none; } }
 /* "Als gelesen/ungelesen markieren" und "Alarm löschen" stehen immer auf gleicher Höhe nebeneinander (Wunsch des Nutzers); auf dem Handy teilen sie sich die Breite, der Text darf umbrechen */
-:host([narrow]) .ag-inc-foot { flex-wrap: nowrap; }
-:host([narrow]) .ag-inc-foot > .ag-btn { flex: 1 1 0; min-width: 0; height: auto; min-height: 44px; padding: 6px 10px; white-space: normal; text-align: center; line-height: 1.2; }
+/* 1.155.0 (Meldung des Nutzers 2026-12-05): nie Text auf drei Zeilen in einem Knopf; die Knöpfe brechen um und teilen sich die Breite, Text in einer Zeile */
+:host([narrow]) .ag-inc-foot { flex-wrap: wrap; }
+:host([narrow]) .ag-inc-foot > .ag-btn { flex: 1 1 auto; justify-content: center; white-space: nowrap; }
 .ag-inc-foot { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--ag-divider); }
 .ag-inc-del { color: var(--ag-error); border-color: color-mix(in srgb, var(--ag-error) 45%, var(--ag-divider)); }
 .ag-inc-del:hover { background: var(--ag-error-soft); }
@@ -2746,6 +2751,9 @@ svg .ag-dl-i { background: none; }
 .ag-pl-ed .ag-wf-btns, .ag-pl-headbtns, #ag-plfloors .ag-wf-btns { gap: 8px; align-items: center; }
 .ag-pl-ed .ag-wf-btns .ag-iconbtn, .ag-pl-headbtns .ag-iconbtn, #ag-plfloors .ag-wf-btns .ag-iconbtn { width: 40px; height: 40px; }
 .ag-pl-headbtns .ag-btn { height: 40px; }
+/* 1.155.0 (Wunsch des Nutzers 2026-12-05): Schloss und Stift wie jeder runde Knopf, 44 px, Abstand 10 px (Handy 14 px) */
+.ag-pl-headbtns { gap: 10px; }
+.ag-pl-headbtns .ag-iconbtn { width: 44px; height: 44px; }
 :host([narrow]) .ag-pl-ed .ag-wf-btns, :host([narrow]) .ag-pl-headbtns, :host([narrow]) #ag-plfloors .ag-wf-btns { width: auto; margin-top: 0; gap: 8px; flex: none; }
 .ag-pl-note > .ag-btn { flex: none; margin-left: auto; }
 :host([narrow]) .ag-pl-note:has(> .ag-btn) { flex-wrap: wrap; }
@@ -2847,10 +2855,9 @@ dialog.ag-dlg#ag-plmark { width: min(560px, calc(100vw - 24px)); }
 :host([narrow]) .ag-pl-head.unl { flex-wrap: wrap; row-gap: 10px; column-gap: 8px; }
 /* Die Stockwerke werden nie zusammengedrückt: passen sie mit den Knöpfen nicht auf eine Zeile, rutschen die Knöpfe darunter (rechtsbündig) */
 :host([narrow]) .ag-pl-head.unl > .ag-pl-floors { flex: 1 0 auto; }
-:host([narrow]) .ag-pl-head.unl > .ag-pl-headbtns { margin-left: auto; gap: 12px; }
+:host([narrow]) .ag-pl-head.unl > .ag-pl-headbtns { margin-left: auto; gap: 14px; }
 /* Schloss und Stift am Handy mit 12 px Abstand (Wunsch des Nutzers 2026-12-04; vorher 6 px entsperrt, 8 px gesperrt: die Knöpfe waren zu nah, man traf leicht den falschen) */
-:host([narrow]) .ag-pl-head:not(.unl) .ag-pl-headbtns { gap: 12px; }
-:host([narrow]) .ag-pl-head.unl .ag-pl-headbtns .ag-iconbtn { width: 38px; height: 38px; }
+:host([narrow]) .ag-pl-head:not(.unl) .ag-pl-headbtns { gap: 14px; }
 .ag-pl-keeprow { display: flex; align-items: center; gap: 10px; margin: 0 0 10px; }
 .ag-pl-keeprow > .ag-btn { flex: 1 1 auto; justify-content: center; }
 :host(:not([narrow])) .ag-pl-keeprow > .ag-btn { flex: 0 0 auto; }

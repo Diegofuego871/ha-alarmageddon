@@ -28,6 +28,10 @@ for (const lang of ["de", "en"]) {
     await s.tap('.ag-foot [data-wf="draft-undo"]');
     check(`${tag}: einmal Rückgängig: das Löschen ist zurück, das Duplizieren bleibt`, await s.waitFor(`return JSON.stringify(r.host.actions.steps()) === ${JSON.stringify(afterDup)}`));
     await s.tap('.ag-foot [data-wf="draft-undo"]');
+    // Wiederholen (1.155.0): bringt beide Schritte zurück, eine neue Änderung leert es
+    await s.tap('.ag-foot [data-wf="draft-redo"]');
+    check(`${tag}: Wiederholen bringt das Duplizieren zurück`, await s.waitFor(`return JSON.stringify(r.host.actions.steps()) === ${JSON.stringify(afterDup)}`));
+    await s.tap('.ag-foot [data-wf="draft-undo"]');
     check(`${tag}: zweimal Rückgängig: gespeicherter Stand, "Keine Änderungen", Knopf gesperrt`, await s.waitFor(`return JSON.stringify(r.host.actions.steps()) === ${JSON.stringify(start)} && r.querySelector('.ag-foot [data-wf="draft-undo"]').disabled && r.querySelector('.ag-foot [data-wf="save"]').disabled`));
     // Nach "Abbrechen" und nach "Speichern" nichts mehr zurückzunehmen
     await s.tap('.ag-wf-step[data-index="0"] [data-wf="duplicate"]');
@@ -57,11 +61,16 @@ for (const lang of ["de", "en"]) {
     await s.waitFor(`return JSON.stringify(r.host.actions.mon.draft.monitors.map((m) => m.name)) !== ${JSON.stringify(start)}`);
     const dup = await rules();
     await s.tap('[data-wf="mon-del"][data-rule="0"]');
+    await s.waitFor("return r.getElementById('ag-confirm').open");
+    await s.tap('#ag-confirm [data-c="yes"]');
     await s.waitFor(`return JSON.stringify(r.host.actions.mon.draft.monitors.map((m) => m.name)) !== ${JSON.stringify(dup)}`);
     const lay = await s.ev("const f=r.querySelector('.ag-foot'); const c=f.querySelector(':scope > span.ag-t2').getBoundingClientRect(); return !([...f.querySelectorAll('.ag-btn')].some((o)=>{const b=o.getBoundingClientRect(); return b.left < c.right && b.right > c.left && b.top < c.bottom && b.bottom > c.top;}))");
     check(`${tag}: Anzahl der Änderungen von nichts überdeckt`, lay);
     await s.tap('.ag-foot [data-wf="mon-draft-undo"]');
     check(`${tag}: einmal Rückgängig: das Löschen ist zurück`, await s.waitFor(`return JSON.stringify(r.host.actions.mon.draft.monitors.map((m) => m.name)) === ${JSON.stringify(dup)}`));
+    await s.tap('.ag-foot [data-wf="mon-draft-undo"]');
+    await s.tap('.ag-foot [data-wf="mon-draft-redo"]');
+    check(`${tag}: Wiederholen bringt die Kopie zurück`, await s.waitFor(`return JSON.stringify(r.host.actions.mon.draft.monitors.map((m) => m.name)) === ${JSON.stringify(dup)}`));
     await s.tap('.ag-foot [data-wf="mon-draft-undo"]');
     check(`${tag}: zweimal Rückgängig: gespeicherter Stand, Speichern und Rückgängig gesperrt`, await s.waitFor(`return JSON.stringify(r.host.actions.mon.draft.monitors.map((m) => m.name)) === ${JSON.stringify(start)} && r.querySelector('.ag-foot [data-wf="mon-draft-undo"]').disabled && r.querySelector('.ag-foot [data-wf="mon-save"]').disabled`));
     await s.tap('[data-wf="mon-dup"][data-rule="0"]');

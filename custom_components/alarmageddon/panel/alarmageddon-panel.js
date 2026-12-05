@@ -1975,6 +1975,25 @@ class AlarmageddonPanel extends HTMLElement {
   // Sprung an eine Stelle der Konfiguration (Selbsttest, 1.65.0): Aktionen (mit Auslöser), Routinen (die Liste öffnet sich), Sensoren,
   // Benachrichtigungen. Bei einer anderen Anlage fragt das Panel wie überall zuerst nach ungespeicherten Änderungen.
   openPlace(kind, entry, trigger) {
+    // Plan (1.155.0, Sprung aus "Weitere Funktionen" im Einrichtungsassistenten, Wunsch des Nutzers 2026-12-05): Übersicht als Plan, der Editor öffnet
+    if (kind === "plan") {
+      const goPlan = () => {
+        if (entry && this._sel !== entry) {
+          this._sel = entry;
+          this._savePref("system", entry);
+          this._resetConfig();
+        }
+        this.list.view.layout = "plan";
+        this.list._saveView();
+        this._tab = "overview";
+        this._savePref("tab", "overview");
+        this._render();
+        window.requestAnimationFrame(() => this.planEdit.open());
+      };
+      if (entry && this._sel !== entry) this._guard(goPlan);
+      else goPlan();
+      return;
+    }
     const sub = { actions: "actions", routines: "system", codes: "system", sounds: "system", healthcheck: "system", sensors: "sensors", notify: "notify", groups: "notify" }[kind] || "sensors";
     const go = () => {
       if (entry && this._sel !== entry) {

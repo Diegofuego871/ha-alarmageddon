@@ -31,7 +31,7 @@ const MEASURE_FILTERS = [["all", "filterAll"], ["temperature", "dcTemperature"],
 // dazu, in der Reihenfolge der Kapitel; die Dashboard-Karte hat kein Kapitel und bekommt eine eigene Farbe (`ag-tint-card`)
 // Seit 1.73.0 (Wunsch des Nutzers 2026-11-21) springt ein runder Pfeil je Funktion direkt dorthin (`openPlace`); das Fenster schliesst man, und der
 // Assistent steht wieder auf diesem Schritt. Die Dashboard-Karte steht im Dashboard von Home Assistant und hat keinen Sprung.
-const MORE = [["flash", "routines", "rtTitle", "wzMore_routines", "wzWhere_routines", "routines", "ag-rtlist"], ["hand", "codes", "sysCodes", "wzMore_codes", "wzWhere_codes", "codes", "ag-codelist"],
+const MORE = [["plan", "plan", "wzMorePlan", "wzMore_plan", "wzWhere_plan", "plan", "ag-planedit"], ["flash", "routines", "rtTitle", "wzMore_routines", "wzWhere_routines", "routines", "ag-rtlist"], ["hand", "codes", "sysCodes", "wzMore_codes", "wzWhere_codes", "codes", "ag-codelist"],
   ["speaker", "sounds", "csTitle", "wzMore_sounds", "wzWhere_sounds", "sounds", "ag-cslist"], ["heartPulse", "health", "hcTitle", "wzMore_health", "wzWhere_health", "healthcheck", "ag-hclist"],
   ["viewOptions", "card", "wzMoreCard", "wzMore_card", "wzWhere_card", "", ""]];
 const short = (s) => s.replace(/^notify\.(mobile_app_)?/, "");

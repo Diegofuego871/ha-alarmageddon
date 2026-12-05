@@ -7,6 +7,23 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.155.0] - 2026-12-05
+
+### Added
+
+- Actions and monitoring: button "Redo" next to "Undo" in the footer, as in the floor plan editor. It takes back an undo, until your next own change.
+- Monitoring: deleting a rule or a step asks first, as for the actions. It is only gone once you save.
+- Setup wizard, "More features": "Floor plan" first. The arrow closes the wizard, shows the overview as a plan and opens the editor.
+
+### Changed
+
+- Floor plan: lock and pencil have the same size and spacing as the other round buttons (44 pixels, 14 pixels apart on a phone).
+
+### Fixed
+
+- Chart of an incident on a phone: the values of the axis on the left were cut off. They now stand in a margin of their own; the time of the end no longer sticks out of the chart.
+- Buttons below an incident on a phone: the text wrapped onto three lines. The buttons now share the width and the text stays on one line.
+
 ## [1.154.0] - 2026-12-05
 
 Includes the changes from 1.151.0, 1.152.0 and 1.153.0.
@@ -3447,6 +3464,7 @@ First pre-release: the alarm core with Apple HomeKit support. The graphical setu
 - **Restart:** state, delays and alarm continue after a restart or when the options change. An entry delay that ran out during the restart becomes an alarm. A sensor that comes back from "unavailable" as open does not trigger.
 - **Languages:** English and German.
 
+[1.155.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.155.0
 [1.154.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.154.0
 [1.150.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.150.0
 [1.148.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.148.0

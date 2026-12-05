@@ -72,6 +72,7 @@ export class MonitorUi {
     this.draft = null; // { entry, base, monitors }
     // Rückgängig (1.154.0, Wunsch des Nutzers 2026-12-05, wie bei den Aktionen): frühere Stände der Regeln, nur bis zum Speichern
     this.undoStack = [];
+    this.redoStack = []; // Wiederholen (1.155.0): zurückgenommene Stände, gilt bis zur nächsten eigenen Änderung
     this._undoSnap = null;
     this.saveState = null;
     this.saving = false;
@@ -371,18 +372,31 @@ export class MonitorUi {
     if (this._undoSnap !== snap && (n || this.undoStack.length)) {
       this.undoStack.push(this._undoSnap ?? d.base);
       if (this.undoStack.length > 100) this.undoStack.shift();
+      this.redoStack = [];
     }
     this._undoSnap = snap;
   }
 
   _clearUndo() {
     this.undoStack = [];
+    this.redoStack = [];
     this._undoSnap = null;
+  }
+
+  redo() {
+    const next = this.redoStack.pop();
+    if (next === undefined || !this.draft) return;
+    this.undoStack.push(JSON.stringify(this.draft.monitors));
+    this.draft.monitors = JSON.parse(next);
+    this._undoSnap = next;
+    this.saveState = null;
+    this.ui.render();
   }
 
   undo() {
     const prev = this.undoStack.pop();
     if (prev === undefined || !this.draft) return;
+    this.redoStack.push(JSON.stringify(this.draft.monitors));
     this.draft.monitors = JSON.parse(prev);
     this._undoSnap = prev;
     this.saveState = null;
@@ -400,7 +414,8 @@ export class MonitorUi {
     if (this.saveState === "saved" && !n) status = `<span class="ag-saved">${ic("check", 16)} ${esc(this._t("saved"))}</span>`;
     else if (this.saveState && this.saveState !== "saved") status = `<span class="ag-err">${esc(this.saveState)}</span>`;
     else status = `<span class="ag-t2">${esc(n === 0 ? this._t("noChanges") : n === 1 ? this._t("change") : this._t("changes", { count: n }))}</span>`;
-    const undo = `<button class="ag-btn ag-undobtn" data-wf="mon-draft-undo" ${this.undoStack.length ? "" : "disabled"} aria-label="${esc(this._t("wfUndo"))}" title="${esc(this._t("wfUndo"))}">${ic("undo", 18)}${this.host.hasAttribute("narrow") ? "" : esc(this._t("wfUndo"))}</button>`;
+    const undo = `<button class="ag-btn ag-undobtn" data-wf="mon-draft-undo" ${this.undoStack.length ? "" : "disabled"} aria-label="${esc(this._t("wfUndo"))}" title="${esc(this._t("wfUndo"))}">${ic("undo", 18)}${this.host.hasAttribute("narrow") ? "" : esc(this._t("wfUndo"))}</button>
+      <button class="ag-btn ag-undobtn" data-wf="mon-draft-redo" ${this.redoStack.length ? "" : "disabled"} aria-label="${esc(this._t("wfRedo"))}" title="${esc(this._t("wfRedo"))}"><span style="display:grid;transform:scaleX(-1)">${ic("undo", 18)}</span>${this.host.hasAttribute("narrow") ? "" : esc(this._t("wfRedo"))}</button>`;
     h._setHtml(foot, `${status}${undo}<span class="ag-grow"></span><span class="ag-footact"><button class="ag-btn" data-wf="mon-cancel" ${n ? "" : "disabled"}>${esc(this._t("cancel"))}</button>
       <button class="ag-btn primary" data-wf="mon-save" ${n && !this.saving ? "" : "disabled"}>${ic("check", 18)}${esc(this._t("save"))}</button></span>`);
   }
@@ -957,8 +972,15 @@ export class MonitorUi {
       d.monitors[i].enabled = d.monitors[i].enabled === false;
       done();
     } else if (act === "mon-del") {
-      d.monitors.splice(i, 1);
-      done();
+      // Rückfrage vor dem Löschen (1.155.0, Wunsch des Nutzers 2026-12-05, wie bei den Aktionen); gelöscht wird nur aus dem Entwurf
+      const rule = d.monitors[i];
+      if (!rule) return true;
+      this.host._confirm(this._t("monDelTitle"), this._t("monDelText", { name: rule.name || this._t("monDelete") }), this._t("stepDelOk"), true, "trash").then((ok) => {
+        const now = this.draft?.monitors;
+        if (!ok || !now || now[i] !== rule) return;
+        now.splice(i, 1);
+        done();
+      });
     } else if (act === "mon-dup") {
       const copy = clone(d.monitors[i]);
       copy.id = newId();
@@ -975,14 +997,23 @@ export class MonitorUi {
       if (list.length < MAX_STEPS) list.splice(k + 1, 0, clone(list[k]));
       done();
     } else if (act === "mon-step-del") {
-      d.monitors[i][`steps_${zone}`].splice(k, 1);
-      done();
+      const list = d.monitors[i]?.[`steps_${zone}`];
+      const step = list?.[k];
+      if (!step) return true;
+      const name = el.closest(".ag-wf-step")?.querySelector(".ag-wf-text > b")?.textContent.trim() || this._t("stepDelete");
+      this.host._confirm(this._t("stepDelTitle"), this._t("stepDelText", { name }), this._t("stepDelOk"), true, "trash").then((ok) => {
+        const now = this.draft?.monitors[i]?.[`steps_${zone}`];
+        if (!ok || !now || now[k] !== step) return;
+        now.splice(k, 1);
+        done();
+      });
     } else if (act === "mon-cancel") {
       this.draft = null;
       this._clearUndo();
       this.saveState = null;
       this.ui.render();
     } else if (act === "mon-draft-undo") this.undo();
+    else if (act === "mon-draft-redo") this.redo();
     else if (act === "mon-save") this.save();
     // Fenster der Regel
     else if (act === "mon-cancel-form") this.close();

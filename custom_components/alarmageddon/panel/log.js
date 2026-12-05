@@ -364,7 +364,9 @@ export class LogUi {
     const oks = !(margin > 0) ? [] : side === "above" ? [limits[0] - margin] : side === "below" ? [limits[0] + margin]
       : side === "outside" && limits[0] + margin <= limits[1] - margin ? [limits[0] + margin, limits[1] - margin] : [];
     const { pts, t0, t1 } = view;
-    const W = 600, H = 200, L = 46, R = 8, T = 28, B = 24;
+    // Die Werteachse steht seit 1.155.0 in einem eigenen Rand fester Breite (`.ag-wt-area`): ein Rand in Einheiten der Grafik wurde am Handy zu schmal
+    // für "16 °C" (Meldung des Nutzers 2026-12-05)
+    const W = 600, H = 200, L = 4, R = 8, T = 28, B = 24;
     let lo = Math.min(...pts.map((p) => p[1]), ...limits, ...oks);
     let hi = Math.max(...pts.map((p) => p[1]), ...limits, ...oks);
     if (hi - lo < 1e-9) { lo -= 1; hi += 1; }
@@ -396,7 +398,7 @@ export class LogUi {
     // Beginn und Ende des Vorfalls stehen mit ihrer Uhrzeit auf der Zeitachse (statt sie zwischen den runden Zeiten schätzen zu müssen); eine
     // runde Zeit dicht daneben fällt weg, zwei dichte Marken rücken auseinander
     const startAt = new Date(w.start).getTime(), endAt = w.end ? new Date(w.end).getTime() : null;
-    const marks = [[startAt, "start"], ...(endAt !== null ? [[endAt, "end"]] : [])].filter(([at]) => at >= t0 && at <= t1).map(([at, kind]) => ({ at, kind, p: Math.min(Math.max(Number(px(at)), narrow ? 9 : 5), narrow ? 91 : 95) }));
+    const marks = [[startAt, "start"], ...(endAt !== null ? [[endAt, "end"]] : [])].filter(([at]) => at >= t0 && at <= t1).map(([at, kind]) => ({ at, kind, p: Math.min(Math.max(Number(px(at)), 0), narrow ? 87 : 95) })); // links hat die Marke Platz im Rand der Werteachse
     const gap = narrow ? 15 : 8;
     if (marks.length === 2 && marks[1].p - marks[0].p < gap) { const mid = (marks[0].p + marks[1].p) / 2; marks[0].p = mid - gap / 2; marks[1].p = mid + gap / 2; }
     for (let i = ticksX.length - 1; i >= 0; i--) if (marks.some((m) => Math.abs(m.p - Number(px(ticksX[i]))) < gap)) ticksX.splice(i, 1);
@@ -432,15 +434,15 @@ export class LogUi {
     const okAt = oks.length ? (side === "above" ? oks[0] : oks[oks.length - 1]) : 0;
     const okPill = !oks.length ? "" : this._t(side === "outside" ? "wtOkInside" : side === "below" ? "wtOkAbove" : "wtOkBelow", { a: this._num(oks[0], w.unit), b: this._num(oks[1], w.unit) });
     const okNear = oks.length > 0 && Math.abs(y(okAt) - y(pillAt)) < 24;
-    const labels = ticksY.map((v) => `<span class="ag-wt-lab y" style="top:${py(v)}%">${esc(this._num(v, w.unit))}</span>`).join("")
+    const yLabels = ticksY.map((v) => `<span class="ag-wt-lab y" style="top:${py(v)}%">${esc(this._num(v, w.unit))}</span>`).join("")
       + limits.map((l) => `<span class="ag-wt-lab y lim" style="top:${py(l)}%">${esc(this._num(l, w.unit))}</span>`).join("")
-      + ticksX.map((at) => `<span class="ag-wt-lab x" style="left:${px(at)}%">${esc(tick(at))}</span>`).join("")
-      + oks.map((l) => `<span class="ag-wt-lab y okl" style="top:${py(l)}%">${esc(this._num(l, w.unit))}</span>`).join("")
+      + oks.map((l) => `<span class="ag-wt-lab y okl" style="top:${py(l)}%">${esc(this._num(l, w.unit))}</span>`).join("");
+    const labels = ticksX.map((at) => `<span class="ag-wt-lab x" style="left:${px(at)}%">${esc(tick(at))}</span>`).join("")
       + marks.map((m) => `<span class="ag-wt-tick ${m.kind}" style="left:${m.p.toFixed(2)}%">${esc(tick(m.at))}</span>`).join("")
       + (pill ? `<span class="ag-wt-pill" style="top:${py(pillAt)}%">${esc(pill)}</span>` : "")
       + (okPill ? `<span class="ag-wt-pill okl ${okNear ? "left" : ""}" style="top:${py(okAt)}%">${esc(okPill)}</span>` : "")
       + `<span class="ag-wt-flag" style="${flagAt > 55 ? "right:8px" : `left:${(flagAt + 1).toFixed(2)}%`}">${esc(flagText)}</span>`;
-    return `<div class="ag-wt-plot" data-pts="${pts.length}" data-side="${side}" data-ok="${oks.join("|")}">${svg}${labels}</div>`;
+    return `<div class="ag-wt-plot" data-pts="${pts.length}" data-side="${side}" data-ok="${oks.join("|")}">${yLabels}<div class="ag-wt-area">${svg}${labels}</div></div>`;
   }
 
   // Verlauf zum Vergleich holen (auf Abruf). Der Reiter wechselt sofort; eine Antwort für einen inzwischen verlassenen Zeitraum bleibt nur gemerkt

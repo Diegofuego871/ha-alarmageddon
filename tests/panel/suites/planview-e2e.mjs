@@ -140,6 +140,9 @@ for (const mobile of [false, true]) {
       await s.tap('.ag-pl-card [data-pv="lock"]');
       const lockGap = await s.ev(gapLE);
       check(`${tag}: gesperrt: Schloss und Stift mit mindestens 12 px Abstand`, lockGap >= 11.5, String(lockGap));
+      // 1.155.0 (Wunsch des Nutzers 2026-12-05): Schloss und Stift wie jeder runde Knopf (HealthCheck-Liste): 44 px, am Handy 14 px Abstand
+      const size = await s.ev("const h=r.querySelector('.ag-pl-card .ag-pl-head'); return ['lock','edit'].map((k) => { const b=h.querySelector(`[data-pv=${k}]`).getBoundingClientRect(); return [Math.round(b.width), Math.round(b.height)]; })");
+      check(`${tag}: Schloss und Stift 44 px wie die übrigen runden Knöpfe, Abstand 14 px`, JSON.stringify(size) === "[[44,44],[44,44]]" && Math.abs(lockGap - 14) < 1 && Math.abs(unlGap - 14) < 1, JSON.stringify({ size, lockGap, unlGap }));
       await s.tap('.ag-pl-card [data-pv="lock"]');
       await s.sim("window.__setPlans(window.__sampleFloors()); return 1");
       await s.ev("r.host._fetch(); return 1");

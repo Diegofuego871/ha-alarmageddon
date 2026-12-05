@@ -239,6 +239,8 @@ return { bg: seg.style.background, dark, alarm: bs.filter((b) => b.dataset.trigg
     await s.tap('[data-wf="mon-step-dup"][data-rule="0"][data-zone="out"][data-index="0"]');
     check(`${tag}: Schritt kopieren`, await s.waitFor("return r.querySelectorAll('.ag-mon-rule')[0].querySelectorAll('.ag-wf-mon-out .ag-wf-step').length === 3"));
     await s.tap('[data-wf="mon-step-del"][data-rule="0"][data-zone="out"][data-index="1"]');
+    await s.waitFor("return r.getElementById('ag-confirm').open");
+    await s.tap('#ag-confirm [data-c="yes"]');
     check(`${tag}: Schritt löschen`, await s.waitFor("return r.querySelectorAll('.ag-mon-rule')[0].querySelectorAll('.ag-wf-mon-out .ag-wf-step').length === 2"));
     // Test eines Schritts (1.57.0): Knopf "Play" an erster Stelle wie bei den Alarm-Aktionen; "Warten" ist nicht testbar
     check(`${tag}: jede Schrittkarte hat den Test-Knopf an erster Stelle, bei "Warten" gesperrt`, await s.ev("const cards=[...r.querySelectorAll('.ag-mon-rule')[0].querySelectorAll('.ag-wf-step')]; return cards.length >= 4 && cards.every((c) => c.querySelector('.ag-wf-btns').firstElementChild.dataset.wf === 'mon-step-test' && c.querySelectorAll('.ag-wf-btns .ag-iconbtn').length === 4 && c.querySelector('.ag-wf-btns').firstElementChild.disabled === /Warten|Wait/.test(c.querySelector('.ag-wf-text b').textContent))"));
@@ -353,6 +355,8 @@ return { bg: seg.style.background, dark, alarm: bs.filter((b) => b.dataset.trigg
     await s.tap('[data-wf="mon-fold"][data-rule="1"]');
     check(`${tag}: Kopieren: vierte Regel mit "${t.copy}" im Namen und denselben Schritten`, await s.waitFor(`const x=[...r.querySelectorAll('.ag-mon-rule')]; return x.length === 4 && x[1].querySelector('.ag-chap-t').textContent.includes(${JSON.stringify(t.copy)}) && x[1].querySelectorAll('.ag-wf-step').length === x[0].querySelectorAll('.ag-wf-step').length`));
     await s.tap('[data-wf="mon-del"][data-rule="1"]');
+    await s.waitFor("return r.getElementById('ag-confirm').open");
+    await s.tap('#ag-confirm [data-c="yes"]');
     check(`${tag}: Löschen: wieder drei Regeln`, await s.waitFor("return r.querySelectorAll('.ag-mon-rule').length === 3"));
     await s.tap('[data-wf="mon-save"]');
     await s.waitFor(`return /${t.saved}/.test(r.querySelector('.ag-foot').innerText)`, 8000);

@@ -431,6 +431,7 @@ export class ActionsUi {
     this.draft = null;
     // Rückgängig (1.153.0, Wunsch des Nutzers 2026-12-05): Stände des Entwurfs, nur solange nicht gespeichert; "BASE" = der gespeicherte Stand
     this.undoStack = [];
+    this.redoStack = []; // Wiederholen (1.155.0): zurückgenommene Stände, gilt bis zur nächsten eigenen Änderung
     this._undoSnap = null;
     this.saveState = null;
     this.saving = false;
@@ -1207,6 +1208,7 @@ export class ActionsUi {
     if (this._undoSnap !== snap && (n || this.undoStack.length)) {
       this.undoStack.push(this._undoSnap ?? "BASE");
       if (this.undoStack.length > 100) this.undoStack.shift();
+      this.redoStack = [];
     }
     this._undoSnap = snap;
   }
@@ -1214,13 +1216,25 @@ export class ActionsUi {
   // Nach "Speichern", "Abbrechen" und beim Wechsel der Anlage gibt es nichts mehr zurückzunehmen
   _clearUndo() {
     this.undoStack = [];
+    this.redoStack = [];
     this._undoSnap = null;
     this._undoClean = true;
+  }
+
+  redo() {
+    const next = this.redoStack.pop();
+    if (next === undefined) return;
+    this.undoStack.push(this.draft ? JSON.stringify(this.draft) : "BASE");
+    this.draft = next === "BASE" ? null : JSON.parse(next);
+    this._undoSnap = next === "BASE" ? null : next;
+    this.saveState = null;
+    this.render();
   }
 
   undo() {
     const prev = this.undoStack.pop();
     if (prev === undefined) return;
+    this.redoStack.push(this.draft ? JSON.stringify(this.draft) : "BASE");
     this.draft = prev === "BASE" ? null : JSON.parse(prev);
     this._undoSnap = prev === "BASE" ? null : prev;
     this.saveState = null;
@@ -1250,7 +1264,8 @@ export class ActionsUi {
       : "";
     const now = this._phaseNow();
     const phase = `<select class="ag-input ag-phasefilter" data-wf="phase" aria-label="${esc(this._t("wfPhaseLabel"))}"><option value="">${esc(this._t("wfPhaseAll"))}</option>${this._phases().map(([key, label]) => `<option value="${key}" ${key === now ? "selected" : ""}>${esc(this._t(label))}</option>`).join("")}</select>`;
-    const undo = `<button class="ag-btn ag-undobtn" data-wf="draft-undo" ${this.undoStack.length ? "" : "disabled"} aria-label="${esc(this._t("wfUndo"))}" title="${esc(this._t("wfUndo"))}">${ic("undo", 18)}${this.host.hasAttribute("narrow") ? "" : esc(this._t("wfUndo"))}</button>`;
+    const undo = `<button class="ag-btn ag-undobtn" data-wf="draft-undo" ${this.undoStack.length ? "" : "disabled"} aria-label="${esc(this._t("wfUndo"))}" title="${esc(this._t("wfUndo"))}">${ic("undo", 18)}${this.host.hasAttribute("narrow") ? "" : esc(this._t("wfUndo"))}</button>
+      <button class="ag-btn ag-undobtn" data-wf="draft-redo" ${this.redoStack.length ? "" : "disabled"} aria-label="${esc(this._t("wfRedo"))}" title="${esc(this._t("wfRedo"))}"><span style="display:grid;transform:scaleX(-1)">${ic("undo", 18)}</span>${this.host.hasAttribute("narrow") ? "" : esc(this._t("wfRedo"))}</button>`;
     h._setHtml(foot, `${status}${undo}<span class="ag-grow"></span><span class="ag-footsels">${copy}${phase}</span>${this._testBtnHtml(n > 0)}<span class="ag-footact"><button class="ag-btn" data-wf="cancel" ${n ? "" : "disabled"}>${esc(this._t("cancel"))}</button>
       <button class="ag-btn primary" data-wf="save" ${n && !this.saving ? "" : "disabled"}>${ic("check", 18)}${esc(this._t("save"))}</button></span>`);
   }
@@ -2842,6 +2857,7 @@ export class ActionsUi {
       this.saveState = null;
       this.render();
     } else if (act === "draft-undo") this.undo();
+    else if (act === "draft-redo") this.redo();
     else if (act === "save") this.save();
     else if (act === "test") this.test(false);
     else if (act === "test-stop") this.test(true);

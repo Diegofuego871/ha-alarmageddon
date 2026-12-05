@@ -37,6 +37,13 @@ for (const lang of ["de", "en"]) {
     check(`${tag}: Reiter ${t.tabs.join(", ")}; "${t.tabs[0]}" ist gewählt`, J(c.tabs) === J(t.tabs) && c.on === "inc" && c.range === "inc", J([c.tabs, c.on]));
     check(`${tag}: "${t.tabs[0]}": die festgehaltenen Werte sofort, ohne Abruf`, c.svg && c.pts === 6 && !c.busy && (await calls()).length === 0, J([c.pts, await calls()]));
     check(`${tag}: die Grenze ist eingezeichnet: Linie, Schild "${t.pill}" und ihr Wert an der Werteachse`, c.limit === 1 && c.pill === t.pill && c.ylim === "8 °C" && c.side === "above", J([c.limit, c.pill, c.ylim, c.side]));
+    // 1.155.0 (Meldung des Nutzers 2026-12-05): die Werte der Achse stehen ganz im eigenen Rand links der Grafik, keine Beschriftung ragt aus dem
+    // Rahmen, und die Knöpfe unter der Grafik tragen ihren Text in einer Zeile
+    const gutter = await s.ev(`const p=r.querySelector('.ag-log-pane[data-pane="watch"] .ag-wt .ag-wt-plot'); const pb=p.getBoundingClientRect(), ab=p.querySelector('.ag-wt-area').getBoundingClientRect();
+      const ys=[...p.querySelectorAll(':scope > .ag-wt-lab.y')].map((e) => e.getBoundingClientRect()); const all=[...p.querySelectorAll('.ag-wt-lab, .ag-wt-tick, .ag-wt-pill, .ag-wt-flag')].map((e) => e.getBoundingClientRect());
+      const foot=[...r.querySelectorAll('.ag-log-pane[data-pane="watch"] .ag-wt .ag-inc-foot > .ag-btn')].map((b) => ({ h: b.getBoundingClientRect().height, lines: Math.round(b.scrollHeight / parseFloat(getComputedStyle(b).lineHeight || 20)) }));
+      return { yIn: ys.length > 0 && ys.every((y) => y.left >= pb.left - 0.5 && y.right <= ab.left + 0.5), inside: all.every((e) => e.left >= pb.left - 0.5 && e.right <= pb.right + 0.5), btn: foot.every((f) => f.h <= 46), n: foot.length }`);
+    check(`${tag}: Werteachse ganz sichtbar im Rand links, keine Beschriftung ausserhalb, Knöpfe einzeilig`, gutter.yIn && gutter.inside && gutter.btn && gutter.n >= 2, J(gutter));
     check(`${tag}: Werteachse mit mehreren Werten, Zeitachse mit Uhrzeiten`, c.y.length >= 4 && c.x.length >= 1 && c.x.every((x) => /^\d{1,2}:\d{2}/.test(x)), J([c.y, c.x]));
     check(`${tag}: der Vorfall als Band mit Marke "${t.since} …", die Linie jenseits der Grenze hervorgehoben, Legende mit ${t.legend} Einträgen`, c.own === 1 && c.flag.startsWith(t.since) && c.out && c.legend === t.legend, J([c.own, c.flag, c.out, c.legend]));
     // 1.148.0 (Mockup vorfall-rueckkehr-v1, Variante A): Linie "In Ordnung" aus der Rückkehr-Spanne, Pufferzone, Uhrzeit des Beginns auf der Zeitachse
