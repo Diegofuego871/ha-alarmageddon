@@ -91,6 +91,8 @@ function waitVariant(f) {
   if (single === "lock") return f.action === "off" ? "unlock" : "lock";
   return f.action === "off" ? "off" : "on";
 }
+// Symbole der beiden Enden in der Wahl des Ablaufs: das des gewählten Knopfs unter "Aktion" und das seines Gegenteils
+const waitIcons = (f) => (f.action === "toggle" ? [ACTION_ICON.toggle, "undo"] : f.action === "off" ? [ACTION_ICON.off, ACTION_ICON.on] : [ACTION_ICON.on, ACTION_ICON.off]);
 // Sekunden bis zum Gegenteil eines Schritts "Gerät schalten", 0 ohne Rückgängig. Genau, was gespeichert würde (nur mit Gegendienst)
 const undoAfter = (f) => (f?.kind === "device" ? toStepBase(f).undo_after || 0 : 0);
 // Wartet der Schritt bis zum Gegenteil? Nur mit "wait" und Rückgängig (wie der Server)
@@ -1357,7 +1359,10 @@ export class ActionsUi {
 
   _waitModeRow(f) {
     const v = waitVariant(f);
-    const items = [["side", this._t("wwSide")], ["done", this._t("wwUntil", { state: this._t(`wwPart_${v}`) })], ["undo", this._t("wwUntil", { state: this._t(`wwPart_${WAIT_BACK[v]}`) })]];
+    // Symbole (1.142.1, Wunsch des Nutzers 2026-12-05): "Gleichzeitig" zwei Pfeile, die beiden Enden tragen das Symbol ihres Knopfs unter "Aktion"
+    // (Einschalten, Ausschalten, Umschalten), damit man ohne Lesen sieht, worauf der Ablauf wartet
+    const [doneIcon, backIcon] = waitIcons(f);
+    const items = [["side", this._t("wwSide"), "flowSide"], ["done", this._t("wwUntil", { state: this._t(`wwPart_${v}`) }), doneIcon], ["undo", this._t("wwUntil", { state: this._t(`wwPart_${WAIT_BACK[v]}`) }), backIcon]];
     const seg = this.host._segHtml("waitmode", items, this._waitMode(f), 'data-wf="waitmode" data-value', "ag-wseg");
     return `<div class="ag-ef ag-wmode"><div class="ag-ef-l">${esc(this._t("fldWaitMode"))}</div>${seg}<div class="ag-ef-h" data-wf-hint>${esc(this._waitModeHint(f))}</div></div>`;
   }
@@ -1575,8 +1580,9 @@ export class ActionsUi {
   // wie bei den anderen Schritten. "Bis deaktiviert" gibt es nur im Ablauf des Alarms.
   _groupFields(f) {
     const alarm = baseZone(this.edit?.zone) === "main";
-    const modes = [["count", this._t("grpModeCount")], ["duration", this._t("grpModeDuration")], ...(alarm ? [["until_disarmed", this._t("grpModeUntil")]] : [])];
-    const seg = this.host._segHtml("gmode", modes, f.gMode, 'data-wf="gmode" data-value');
+    // Symbole (1.142.1, Wunsch des Nutzers 2026-12-05): "3×" für die Anzahl, die Stoppuhr für die Dauer, der Schild der deaktivierten Anlage
+    const modes = [["count", this._t("grpModeCount"), "times"], ["duration", this._t("grpModeDuration"), "timer"], ...(alarm ? [["until_disarmed", this._t("grpModeUntil"), "shieldOff"]] : [])];
+    const seg = this.host._segHtml("gmode", modes, f.gMode, 'data-wf="gmode" data-value', "ag-wseg");
     let value;
     if (f.gMode === "count") {
       value = `<div class="ag-ef"><div class="ag-ef-l">${esc(this._t("fldGrpCount"))}</div><span class="ag-num"><input type="number" min="1" max="${GROUP_MAX_ROUNDS}" data-wf="f" data-key="gCount" value="${esc(f.gCount)}" aria-label="${esc(this._t("fldGrpCount"))}"><span class="ag-t2">${esc(this._t("fldGrpCountUnit", { max: GROUP_MAX_ROUNDS }))}</span></span></div>`;

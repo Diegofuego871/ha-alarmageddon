@@ -48,6 +48,10 @@ for (const lang of ["de", "en"]) {
     check(`${tag}: die Auswahl bietet "${t.group}" an`, await s.ev(`return [...r.querySelectorAll('#ag-step [data-wf="kind"] b')].some((b) => b.textContent === ${JSON.stringify(t.group)})`));
     await s.tap('#ag-step [data-wf="kind"][data-kind="group"]');
     await s.waitFor("return !!r.querySelector('#ag-step [data-key=\"gName\"]')");
+    // Symbole (1.142.1): "3×", Stoppuhr, Schild; auf dem Handy über dem Text
+    const gLook = await s.ev(`return [...r.querySelectorAll('#ag-step [data-seg="gmode"] > button')].map((b) => { const i=b.querySelector('svg.ag-ic'), x=b.querySelector('span'); if (!i || !x) return null;
+      const a=i.getBoundingClientRect(), c=x.getBoundingClientRect(); return { above: a.bottom <= c.top + 1, beside: a.right <= c.left + 1, fits: b.scrollWidth <= b.clientWidth + 1, mark: i.innerHTML }; })`);
+    check(`${tag}: jede Art trägt ein Symbol (${mobile ? "über" : "neben"} dem Text), drei verschiedene`, gLook.length === 3 && gLook.every((x) => x && x.fits && (mobile ? x.above : x.beside)) && new Set(gLook.map((x) => x.mark)).size === 3 && gLook[0].mark.includes("3×"), JSON.stringify(gLook.map((x) => x && { ...x, mark: x.mark.length })));
     check(`${tag}: Fenster der Gruppe: Reiterleiste mit Kapsel, beim Alarm drei Arten (Anzahl, Dauer, bis deaktiviert)`, await s.ev("const seg=r.querySelector('#ag-step [data-seg=\"gmode\"]'); return !!seg && seg.querySelectorAll('button').length === 3 && !!seg.querySelector('.ag-pill') && seg.querySelector('button.on').dataset.value === 'count'"));
     await s.ev("const i=r.querySelector('#ag-step [data-key=\"gName\"]'); i.value='Blinken'; i.dispatchEvent(new Event('input',{bubbles:true})); const c=r.querySelector('#ag-step [data-key=\"gCount\"]'); c.value='4'; c.dispatchEvent(new Event('input',{bubbles:true})); return 1");
     await s.tap('#ag-step [data-wf="waitend"]');

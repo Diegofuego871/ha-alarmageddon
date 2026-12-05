@@ -7,6 +7,13 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [1.142.1] - 2026-12-05
+
+### Geändert
+
+- Editor der Aktionen: die Reiterleisten "Ablauf" (Gleichzeitig, Bis eingeschaltet, Bis ausgeschaltet) und "Wie lange wiederholen?" einer Aktions-Gruppe (Anzahl, Dauer, Bis deaktiviert) tragen an jedem Reiter ein Symbol; auf dem Handy steht das Symbol über dem Text.
+- "Ablauf" bei "Gerät schalten" mit "Nach einer Zeit rückgängig machen": die erste Wahl heisst neu "Gleichzeitig" statt "Nebenher".
+
 ## [1.142.0] - 2026-12-04
 
 Korrekturen aus einer Code-Review von 1.141.0, und Warten, bis ein Gerät zurückgeschaltet ist.
@@ -3263,6 +3270,7 @@ Erste Vorabversion: der Kern der Alarmanlage mit Unterstützung für Apple HomeK
 - **Neustart:** Zustand, Verzögerungen und Alarm laufen nach einem Neustart oder beim Ändern der Optionen weiter. Eine Eingangsverzögerung, die während des Neustarts abgelaufen ist, wird zum Alarm. Ein Sensor, der aus "nicht verfügbar" als offen zurückkommt, löst nicht aus.
 - **Sprachen:** Englisch und Deutsch.
 
+[1.142.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.142.1
 [1.142.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.142.0
 [1.141.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.141.0
 [1.140.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.140.0

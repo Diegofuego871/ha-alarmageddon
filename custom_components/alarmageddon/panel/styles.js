@@ -2329,7 +2329,9 @@ button.ag-wf-prob { cursor: pointer; } button.ag-wf-prob:hover { background: col
 .ag-wf-gnote > .ag-btn:hover { background: color-mix(in srgb, var(--ag-warning) 10%, var(--ag-card)); }
 /* "Ablauf" bei "Gerät schalten" mit Rückgängig (1.141.1): drei Knöpfe; auf dem Handy dürfen die Texte umbrechen statt abgeschnitten zu werden */
 .ag-wmode .ag-ef-h { margin-top: 2px; }
-:host([narrow]) .ag-seg.ag-wseg > button { white-space: normal; line-height: 1.2; padding: 6px 4px; }
+.ag-seg.ag-wseg > button > .ag-ic { flex: none; }
+/* Auf dem Handy steht das Symbol über dem Text (wie bei den Reitern des Plan-Editors): drei Knöpfe mit Symbol daneben hätten keinen Platz */
+:host([narrow]) .ag-seg.ag-wseg > button { flex-direction: column; justify-content: flex-start; gap: 3px; white-space: normal; line-height: 1.2; padding: 8px 4px 7px; }
 .ag-tabmark { position: absolute; top: -5px; right: -3px; z-index: 2; min-width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center; background: var(--ag-error); color: #fff; font-size: 12px; font-weight: 800; line-height: 1; border: 2px solid var(--ag-card); }
 .ag-tabmark.warn { background: var(--ag-warning); }
 .ag-modeseg button { position: relative; }

@@ -1538,9 +1538,9 @@ export const STRINGS = {
     undoSummary: "{action} after {time}",
     // Warten bei "Gerät schalten" mit Rückgängig (1.141.1): worauf der Ablauf wartet, Wörter je Aktion
     fldWaitMode: "Flow",
-    wwSide: "Alongside",
+    wwSide: "In parallel",
     wwUntil: "Until {state}",
-    wwHintSide: "Alongside: the next step starts right away; {backNoun} after {time} follows by itself.",
+    wwHintSide: "In parallel: the next step starts right away; {backNoun} after {time} follows by itself.",
     wwHintDone: "Until {done}: the next step starts after {doneNoun} (10 seconds at the latest). The flow does not wait for {backNoun} after {time}.",
     wwHintUndo: "Until {back}: the next step starts only after {backNoun} ({time}).",
     wfWaitsDone: "Waits until {state}",
@@ -4398,9 +4398,9 @@ export const STRINGS = {
     undoSummary: "{action} nach {time}",
     // Warten bei "Gerät schalten" mit Rückgängig (1.141.1): worauf der Ablauf wartet, Wörter je Aktion
     fldWaitMode: "Ablauf",
-    wwSide: "Nebenher",
+    wwSide: "Gleichzeitig",
     wwUntil: "Bis {state}",
-    wwHintSide: "Nebenher: der nächste Schritt startet sofort, das {backNoun} nach {time} folgt von selbst.",
+    wwHintSide: "Gleichzeitig: der nächste Schritt startet sofort, das {backNoun} nach {time} folgt von selbst.",
     wwHintDone: "Bis {done}: der nächste Schritt startet nach dem {doneNoun} (spätestens nach 10 Sekunden). Auf das {backNoun} nach {time} wartet der Ablauf nicht.",
     wwHintUndo: "Bis {back}: der nächste Schritt startet erst nach dem {backNoun} ({time}).",
     wfWaitsDone: "Wartet, bis {state}",

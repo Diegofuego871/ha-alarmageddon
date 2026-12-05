@@ -154,7 +154,7 @@ Umsetzung:
   (`_flush_undos`), der Gegendienst ist wie jeder Aufruf begrenzt. **Seit 1.142.0 (Code-Review 1.141.0, Entscheide des Nutzers 2026-12-04):** ein begonnener Gegendienst wird nie abgebrochen
   (`_undo_flights`, `asyncio.shield`; `_flush_undos` wartet auf ihn, bevor `_restore` zurückstellt), ein gehaltener Lauf nach dem Neustart überschreibt nie einen
   neuen (`_hold_undos`, `_adopt_undos`); "Warten, bis zurückgeschaltet" (`wait_undo`, nur mit `wait` und `undo_after`, sonst beim Einlesen entfernt) wartet
-  auf den Gegendienst, auch über Neustart (`_await_undo`, `step_budget`); im Panel Reiterleiste "Nebenher / Bis eingeschaltet / Bis ausgeschaltet" und die Pille nennt,
+  auf den Gegendienst, auch über Neustart (`_await_undo`, `step_budget`); im Panel Reiterleiste "Gleichzeitig / Bis eingeschaltet / Bis ausgeschaltet" (seit 1.142.1 mit Symbolen und "Gleichzeitig" statt "Nebenher", Wunsch des Nutzers 2026-12-05; ebenso Symbole in "Wie lange wiederholen?" der Gruppe, Klasse `ag-wseg`) und die Pille nennt,
   worauf gewartet wird (Suite `groupwait-e2e.mjs`). Tests in `tests/test_undo_after.py`, Zeilen in `scripts/mutation_check.py`.
 - Deaktivieren per Push-Aktion ist standardmässig aus.
 - Automatische Sicherung (seit 1.47.0, `backup.async_run_auto_backup`): Standard an und wöchentlich (Entscheid des Nutzers, 2026-11-16); höchstens `AUTO_BACKUP_KEEP` automatische neben `MAX_BACKUPS` eigenen; sie ist Zusatz und wirft nie einen Fehler (ein Fehler steht im Log, die Anlagen laufen weiter); Codes sind nie enthalten. Tests in `tests/test_auto_backup.py`, Zeilen in `scripts/mutation_check.py`.

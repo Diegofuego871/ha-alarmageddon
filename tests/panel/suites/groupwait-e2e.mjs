@@ -1,13 +1,13 @@
 // 1.141.1 (Befund des Nutzers 2026-12-04: Sirene mit "Ausschalten nach 2 min" in einer Gruppe "bis deaktiviert" mit einer Runde von 30 s heulte ohne
 // Pause). Zwei Teile: (1) "Gerät schalten" mit "Nach einer Zeit rückgängig machen" wählt in einer Reiterleiste mit Kapsel, worauf der Ablauf wartet
-// (Nebenher, Bis eingeschaltet, Bis ausgeschaltet = wait_undo); ohne Rückgängig bleibt der Schalter. (2) In einer Aktions-Gruppe trägt jede Aktion,
+// (Gleichzeitig, Bis eingeschaltet, Bis ausgeschaltet = wait_undo); ohne Rückgängig bleibt der Schalter. (2) In einer Aktions-Gruppe trägt jede Aktion,
 // die nebenher länger läuft als die kürzeste Runde, einen orangen Hinweis mit dem Knopf "Auf das Ende warten".
 import { check, done, launch, open } from "../lib.mjs";
 
 const T = {
   de: {
-    seg: ["Nebenher", "Bis eingeschaltet", "Bis ausgeschaltet"], segOff: ["Nebenher", "Bis ausgeschaltet", "Bis eingeschaltet"], segCover: ["Nebenher", "Bis geöffnet", "Bis geschlossen"],
-    hintSide: "Nebenher: der nächste Schritt startet sofort, das Ausschalten nach 2 min folgt von selbst.",
+    seg: ["Gleichzeitig", "Bis eingeschaltet", "Bis ausgeschaltet"], segOff: ["Gleichzeitig", "Bis ausgeschaltet", "Bis eingeschaltet"], segCover: ["Gleichzeitig", "Bis geöffnet", "Bis geschlossen"],
+    hintSide: "Gleichzeitig: der nächste Schritt startet sofort, das Ausschalten nach 2 min folgt von selbst.",
     hintDone: "Bis eingeschaltet: der nächste Schritt startet nach dem Einschalten (spätestens nach 10 Sekunden). Auf das Ausschalten nach 2 min wartet der Ablauf nicht.",
     hintUndo: "Bis ausgeschaltet: der nächste Schritt startet erst nach dem Ausschalten (2 min).",
     hintUndo90: "Bis ausgeschaltet: der nächste Schritt startet erst nach dem Ausschalten (1 min 30 s).",
@@ -20,8 +20,8 @@ const T = {
     endless: "Spielt einmal bis zum Deaktivieren.", fix: "Auf das Ende warten", undo: "Rückgängig", saved: "Gespeichert",
   },
   en: {
-    seg: ["Alongside", "Until switched on", "Until switched off"], segOff: ["Alongside", "Until switched off", "Until switched on"], segCover: ["Alongside", "Until opened", "Until closed"],
-    hintSide: "Alongside: the next step starts right away; switching off after 2 min follows by itself.",
+    seg: ["In parallel", "Until switched on", "Until switched off"], segOff: ["In parallel", "Until switched off", "Until switched on"], segCover: ["In parallel", "Until opened", "Until closed"],
+    hintSide: "In parallel: the next step starts right away; switching off after 2 min follows by itself.",
     hintDone: "Until switched on: the next step starts after switching on (10 seconds at the latest). The flow does not wait for switching off after 2 min.",
     hintUndo: "Until switched off: the next step starts only after switching off (2 min).",
     hintUndo90: "Until switched off: the next step starts only after switching off (1 min 30 s).",
@@ -87,6 +87,11 @@ for (const lang of ["de", "en"]) {
     await s.waitFor("return !!r.querySelector('#ag-step [data-seg=\"waitmode\"]')");
     check(`${tag}: mit Rückgängig: Reiterleiste mit drei Knöpfen (${t.seg.join(", ")}), der Schalter ist weg`, J(await segTexts()) === J(t.seg) && await s.ev("return !r.querySelector('#ag-step [data-wf=\"waitend\"]') && r.querySelector('#ag-step [data-seg=\"waitmode\"]').classList.contains('ag-seg')"), J(await segTexts()));
     check(`${tag}: "${t.seg[0]}" gewählt (der Schritt lief nebenher), mit Kapsel und Erklärung`, (await segOn()) === "side" && await pillFits() && (await hint()) === t.hintSide, `${await segOn()} | ${await hint()}`);
+    // Symbole (1.142.1): je Reiter eines, auf dem Handy über dem Text, am Computer daneben; kein Text ist abgeschnitten
+    const segLook = (name) => s.ev(`return [...r.querySelectorAll('#ag-step [data-seg="${name}"] > button')].map((b) => { const i=b.querySelector('svg.ag-ic'), x=b.querySelector('span'); if (!i || !x) return null;
+      const a=i.getBoundingClientRect(), c=x.getBoundingClientRect(); return { above: a.bottom <= c.top + 1, beside: a.right <= c.left + 1, fits: b.scrollWidth <= b.clientWidth + 1 && c.left >= b.getBoundingClientRect().left - 1 && c.right <= b.getBoundingClientRect().right + 1, mark: i.innerHTML.length }; })`);
+    const segIcons = await segLook("waitmode");
+    check(`${tag}: jeder Reiter trägt ein Symbol (${mobile ? "über" : "neben"} dem Text), drei verschiedene, nichts abgeschnitten`, segIcons.length === 3 && segIcons.every((x) => x && x.fits && (mobile ? x.above : x.beside)) && new Set(segIcons.map((x) => x.mark)).size === 3, J(segIcons));
     check(`${tag}: die Reiterleiste steht unter "Nach einer Zeit rückgängig machen"`, await s.ev("const d=r.getElementById('ag-step'); const u=d.querySelector('[data-wf=\"undo\"]'), w=d.querySelector('[data-seg=\"waitmode\"]'); return !!(u.compareDocumentPosition(w) & Node.DOCUMENT_POSITION_FOLLOWING)"));
     await s.tap('#ag-step [data-wf="waitmode"][data-value="done"]');
     check(`${tag}: "${t.seg[1]}": Kapsel gleitet dorthin, Erklärung nennt das Ausschalten, auf das nicht gewartet wird`, (await segOn()) === "done" && await pillFits() && (await hint()) === t.hintDone, await hint());

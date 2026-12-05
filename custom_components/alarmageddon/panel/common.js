@@ -119,6 +119,10 @@ export const P = {
 };
 // Symbole aus mehreren Teilen: "Ansicht" ist ein Auge mit Zahnrad (das Zahnrad schneidet eine Lücke in das Auge, damit beide lesbar bleiben)
 const RAW = {
+  // "Gleichzeitig" (bis 1.142.0 "Nebenher") in der Wahl des Ablaufs (1.142.1, Wunsch des Nutzers 2026-12-05): zwei Pfeile nebeneinander, beide laufen zugleich
+  // "Anzahl" der Runden einer Aktions-Gruppe: "3×" liest sich ohne Erklärung (1.142.1)
+  times: `<text x="12" y="17.5" text-anchor="middle" font-size="15.5" font-weight="800" font-family="inherit" fill="currentColor">3×</text>`,
+  flowSide: `<path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M4 8h15M15.5 4.5 19 8l-3.5 3.5M4 16h15M15.5 12.5 19 16l-3.5 3.5"/>`,
   // Schriftgrösse (ein "A", das wächst) und Lage des Namens in der Form (Balken an seiner Stelle im Rahmen): Reiter im Plan-Editor (1.121.0, Wunsch des Nutzers 2026-12-03)
   sizeS: `<text x="12" y="19.5" text-anchor="middle" font-size="10" font-weight="700" font-family="inherit" fill="currentColor">A</text>`,
   sizeM: `<text x="12" y="19.5" text-anchor="middle" font-size="13.5" font-weight="700" font-family="inherit" fill="currentColor">A</text>`,
