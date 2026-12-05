@@ -5,7 +5,7 @@
 // Das Bild bereitet der Browser vor (Format, Grösse) und lädt es mit der Anmeldung von Home Assistant hoch; erst der gespeicherte Plan nennt es.
 
 const V = new URL(import.meta.url).search;
-const { ic, esc, DC, iconTitle, chapter, matchQuery, searchField, sensorKind, sensorFilters } = await import(`./common.js${V}`);
+const { ic, esc, DC, iconTitle, chapter, matchQuery, searchField, sensorKind, sensorFilters, sensorArt } = await import(`./common.js${V}`);
 const { inPoly, labelSpot, FLOOR_ICONS, floorIcon } = await import(`./plan.js${V}`);
 
 const W = 1000; // Breite jedes Plans in Einheiten (wie auf dem Server)
@@ -45,7 +45,7 @@ const snapOf = (floors) => JSON.stringify(floors);
 const newId = (kind) => `${kind}_${[...crypto.getRandomValues(new Uint8Array(6))].map((b) => b.toString(16).padStart(2, "0")).join("")}`;
 const rectPts = ([ax, ay], [bx, by]) => [[Math.min(ax, bx), Math.min(ay, by)], [Math.max(ax, bx), Math.min(ay, by)], [Math.max(ax, bx), Math.max(ay, by)], [Math.min(ax, bx), Math.max(ay, by)]];
 const areaOf = (pts) => Math.abs(pts.reduce((s, p, i) => s + p[0] * pts[(i + 1) % pts.length][1] - pts[(i + 1) % pts.length][0] * p[1], 0));
-const PLACEABLE = /^(?:binary_sensor|sensor)\./; // seit 1.128.0 auch Messwerte der Anlagen (Wunsch des Nutzers 2026-12-03)
+const PLACEABLE = /^(?:binary_sensor|sensor|lock)\./; // lock seit 1.149.0 (Schlösser als reine Anzeige); // seit 1.128.0 auch Messwerte der Anlagen (Wunsch des Nutzers 2026-12-03)
 
 // ----- Bild vorbereiten (im Browser) -----
 
@@ -1754,7 +1754,7 @@ export class PlanEditUi {
     if (this.pick) parts.push(`<div class="ag-pl-note">${ic("info", 18)}<span>${t("plPickHint", { name: this._name(this.pick) })}</span></div>`);
     if (this.sel?.kind === "mark") {
       const e = this.sel.e;
-      const [icon] = DC[this.host._sensor(e).device_class] || ["sensor"];
+      const [icon] = sensorArt(this.host._sensor(e));
       // Der Anzeigename des Plans steht gleich unter dem Namen des Sensors (1.125.0, Wunsch des Nutzers 2026-12-03: beide Namen auf einen Blick)
       const alias = this._markOf(e)?.name || "";
       parts.push(`<div class="ag-card ag-pl-box"><div class="ag-pl-boxhead"><span class="ag-av">${ic(icon, 18)}</span><span class="ag-pl-boxname"><b title="${esc(this.host._realName(e))}">${esc(this.host._realName(e))}</b>${alias ? `<small class="ag-t2" data-pe-alias title="${esc(alias)}">${t("plMarkAliasLine", { name: alias })}</small>` : ""}</span></div>
@@ -1881,7 +1881,7 @@ export class PlanEditUi {
     return rows.map((r) => {
       const here = r.at && r.at.id === cur.id;
       const sub = [r.area, here ? this._t("plPlaced") : r.at ? this._t("plPlacedOn", { floor: r.at.name }) : ""].filter(Boolean).join(" · ");
-      const [icon] = DC[info(r.id).device_class] || ["sensor"];
+      const [icon] = sensorArt(info(r.id));
       const sel = this.pick === r.id || (this.sel?.kind === "mark" && this.sel.e === r.id);
       return `<div class="ag-pl-row hit ${sel ? "pick" : ""} ${here ? "done" : ""}" data-pe="tray" data-id="${esc(r.id)}" role="button" tabindex="0"><span class="ag-av">${ic(icon, 18)}</span>
         <span class="tx"><b title="${esc(r.name)}">${esc(r.name)}</b><small>${esc(sub)}</small></span>${r.at ? `<span class="ag-pl-placed" style="color:var(--ag-success)" aria-hidden="true">${here ? ic("check", 20) : ""}</span><span class="ag-wf-btns"><button type="button" class="ag-iconbtn" data-pe="mark-edit" data-id="${esc(r.id)}" title="${t("plMarkEdit")}" aria-label="${t("plMarkEdit")}">${ic("pencil", 18)}</button></span>` : ""}</div>`;
@@ -1987,7 +1987,7 @@ export class PlanEditUi {
     if (!rows.length) return `<div class="ag-pl-none ag-t2">${t(r.q || r.filter !== "all" || r.kind !== "all" ? "noSensors" : "plRoomNone")}</div>`;
     return rows.map(({ id, name, area, here }) => {
       const on = r.sensors.has(id);
-      const [icon] = DC[this.host._sensor(id).device_class] || ["sensor"];
+      const [icon] = sensorArt(this.host._sensor(id));
       const sub = [area, this._t(here ? "plRowHere" : "plRowOpen")].filter(Boolean).join(" · ");
       return `<div class="ag-pl-row" data-pe="rm-sensor" data-id="${esc(id)}" role="checkbox" aria-checked="${on}" tabindex="0"><span class="ag-box ${on ? "on" : ""}">${on ? ic("check", 16) : ""}</span>
         <span class="ag-av">${ic(icon, 18)}</span><span class="tx"><b title="${esc(name)}">${esc(name)}</b><small>${esc(sub)}</small></span></div>`;

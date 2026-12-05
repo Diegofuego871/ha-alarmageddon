@@ -17,10 +17,27 @@ from homeassistant.const import STATE_OFF, STATE_ON
 from homeassistant.core import HomeAssistant
 from homeassistant.util import dt as dt_util
 
+from .const import LOCK_OPEN_STATES
+
 _LOGGER = logging.getLogger(__name__)
 
 HISTORY_DAYS = 90
 _REAL = (STATE_ON, STATE_OFF)
+
+
+def lock_state(state: str | None) -> str | None:
+    """
+    Zustand eines Schlosses in der Sprache der Ja/Nein-Sensoren (1.149.0): verriegelt = "off" (ruhig), entriegelt, offen, in Bewegung oder
+    klemmt = "on"; alles andere ("nicht verfügbar", "unbekannt") bleibt, wie es ist. So gelten Verlauf, Stundenwerte und "seit" unverändert.
+    """
+    if state == "locked":
+        return STATE_OFF
+    return STATE_ON if state in LOCK_OPEN_STATES else state
+
+
+def binary_state(entity_id: str, state: str) -> str:
+    """Zustand für Verlauf und "seit": bei einem Schloss umgerechnet, sonst unverändert."""
+    return lock_state(state) if entity_id.startswith("lock.") else state
 
 
 def is_real_change(old: str | None, new: str | None) -> bool:
@@ -100,7 +117,7 @@ def _history_changes(hass: HomeAssistant, start: datetime, entities: list[str]) 
     states = history.get_significant_states(hass, start, None, entities, significant_changes_only=False, minimal_response=True, no_attributes=True)
     out: dict[str, str] = {}
     for entity_id in entities:
-        items = sorted(p for item in states.get(entity_id, []) if (p := _item(item)))
+        items = sorted((p[0], binary_state(entity_id, p[1])) for item in states.get(entity_id, []) if (p := _item(item)))
         if (found := last_real_change(items)) is not None:
             out[entity_id] = found.isoformat()
     return out

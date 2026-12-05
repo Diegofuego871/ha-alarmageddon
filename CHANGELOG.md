@@ -7,6 +7,16 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.149.0] - 2026-12-05
+
+### Added
+
+- Locks as display-only devices: "Add sensors" (Configuration › Sensors) has a new pill "Locks". A lock added to an alarm system appears in the overview (list and cards), in the sensor table, and can be placed on the plan like any sensor. It shows "locked", "unlocked", "open" or "jammed"; unlocked is shown in the accent colour like an open door, jammed and unreachable as a fault. A lock never triggers an alarm, is never part of a zone, never blocks arming, and Alarmageddon never operates it.
+- The lock uses the lock drawn for "Lock the view" of the plan, with the shackle closed or open. On the plan the shackle moves briefly when the state really changes.
+- Sensor view of a lock: state with "since", history over time with the list of events, battery and reception where available, and a display name like every sensor.
+- Monitoring, rule editor: a new button "Lock" offers only the locks added to this alarm system (several can be ticked at once). Locks are no longer offered under "Device state"; existing rules with a lock stay valid.
+- Locks count for the maintenance notifications "Low battery" and "Sensor unreachable" and can be excluded there like any sensor. The list of locks is part of the backup.
+
 ## [1.148.0] - 2026-12-05
 
 Includes the changes from 1.147.1.
@@ -3372,6 +3382,7 @@ First pre-release: the alarm core with Apple HomeKit support. The graphical setu
 - **Restart:** state, delays and alarm continue after a restart or when the options change. An entry delay that ran out during the restart becomes an alarm. A sensor that comes back from "unavailable" as open does not trigger.
 - **Languages:** English and German.
 
+[1.149.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.149.0
 [1.148.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.148.0
 [1.147.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.147.0
 [1.146.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.146.0

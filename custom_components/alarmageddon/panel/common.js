@@ -206,8 +206,17 @@ export const fmtDur = (seconds) => {
   return [h && `${h} h`, m && `${m} min`, s && `${s} s`].filter(Boolean).join(" ");
 };
 
-export const ic = (name, size = 18) =>
-  `<svg class="ag-ic" width="${size}" height="${size}" viewBox="0 0 24 24" aria-hidden="true">${RAW[name] || `<path fill="currentColor" d="${P[name]}"/>`}</svg>`;
+// Das gezeichnete Schloss (seit 1.135.0 am Knopf "Ansicht sperren" des Plans, seit 1.149.0 gemeinsam, Wunsch des Nutzers 2026-12-05): Bügel
+// (.ag-lk-sh) und Körper (.ag-lk-bd) sind eigene Teile, damit der Bügel aufklappen kann. Überall, wo ein Schloss als Gerät steht, dasselbe Symbol:
+// `ic("lockShut")` verriegelt, `ic("lockAjar")` entriegelt oder offen (Klasse `ag-lkg open`, ohne Bewegung). Nur der Plan bewegt den Bügel
+// (Klasse `go` und `--lk-d`, plan.js). `cls` und `style` kommen nie vom Nutzer.
+const LOCK_PARTS = '<path class="ag-lk-sh" d="M8 10.5V7a4 4 0 0 1 8 0v3.5"/><path class="ag-lk-bd" fill-rule="evenodd" d="M6.5 10h11A1.5 1.5 0 0 1 19 11.5v8a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 5 19.5v-8A1.5 1.5 0 0 1 6.5 10Zm5.5 3.6a1.9 1.9 0 1 0 0 3.8 1.9 1.9 0 0 0 0-3.8Z"/>';
+export const lockSvg = (size = 20, cls = "", style = "") =>
+  `<svg class="ag-ic ag-lk${cls ? ` ${cls}` : ""}" width="${size}" height="${size}" viewBox="0 0 24 24" aria-hidden="true"${style ? ` style="${style}"` : ""}>${LOCK_PARTS}</svg>`;
+const LOCK_GLYPHS = { lockShut: "ag-lkg", lockAjar: "ag-lkg open" };
+
+export const ic = (name, size = 18) => (LOCK_GLYPHS[name] ? lockSvg(size, LOCK_GLYPHS[name]) :
+  `<svg class="ag-ic" width="${size}" height="${size}" viewBox="0 0 24 24" aria-hidden="true">${RAW[name] || `<path fill="currentColor" d="${P[name]}"/>`}</svg>`);
 
 // Regler der Lautstärke (seit 1.143.0, Wunsch und Entscheide des Nutzers 2026-12-05, Mockup `lautstaerke-regler-v1`, Variante E): eine Spur
 // mit Füllung in der Akzentfarbe, so hoch wie ein Schalter (22 px), darin das Symbol des Lautsprechers je Pegel, rechts ein Zahlfeld für den genauen Wert. Unter der Spur
@@ -375,8 +384,23 @@ export const measureKind = (dc) => (dc === "temperature" || dc === "humidity" ||
 // eigene Pille hat (Rauch, Gas, CO, Hitze, Erschütterung, Sabotage, Geräusch, Glasbruch, Schloss, Bewegung eines Geräts, Sicherheit, Luftdruck). Zu sehen
 // sind nur die Pillen, zu denen es Sensoren gibt (`sensorFilters`)
 export const SENSOR_FILTERS = [["all", "filterAll"], ["openings", "filterOpenings"], ["motion", "filterMotion"], ["water", "dcMoisture"], ["temperature", "dcTemperature"],
-  ["humidity", "dcHumidity"], ["illuminance", "dcIlluminance"], ["air", "dcAqi"], ["other", "filterOther"]];
-export const sensorKind = (info) => (info?.kind === "value" ? measureKind(info.device_class) : OPENINGS.has(info?.device_class) ? "openings"
+  ["humidity", "dcHumidity"], ["illuminance", "dcIlluminance"], ["air", "dcAqi"], ["locks", "filterLocks"], ["other", "filterOther"]];
+// Schlösser (1.149.0, Entscheid des Nutzers 2026-12-05): Geräte der Domain lock als reine Anzeige (Übersicht, Plan, Sensoransicht). Nie ein Auslöser,
+// nie in einer Zone; das Panel liest nur ihren Zustand. `lockView` übersetzt den Zustand von Home Assistant in Art (`k`), Symbol und Textschlüssel:
+// verriegelt ist ruhig, entriegelt und offen zählen wie ein offener Sensor, "klemmt" ist eine Störung, alles andere "nicht erreichbar".
+export const isLock = (id) => String(id || "").startsWith("lock.");
+const LOCK_VIEWS = {
+  locked: ["locked", "lockShut", "lockLocked"], unlocked: ["unlocked", "lockAjar", "lockUnlocked"], unlocking: ["unlocked", "lockAjar", "lockUnlocked"],
+  locking: ["unlocked", "lockAjar", "lockUnlocked"], open: ["open", "lockAjar", "lockIsOpen"], opening: ["open", "lockAjar", "lockIsOpen"],
+  jammed: ["jammed", "lockShut", "lockJammed"],
+};
+export const lockView = (state) => {
+  const [k, icon, text] = LOCK_VIEWS[state] || ["gone", "lockShut", "stUnavailable"];
+  return { k, icon, text, open: k === "unlocked" || k === "open", fault: k === "jammed", gone: k === "gone" };
+};
+// Symbol und Textschlüssel der Art eines Sensors für Listen ohne Zustand (Auswahl, Ausnahmen, Plan-Editor); ein Schloss ist immer "Schloss"
+export const sensorArt = (info) => (info?.type === "lock" ? ["lockShut", "typeLock"] : DC[info?.device_class] || [info?.kind === "value" ? "gauge" : "sensor", "dcOther"]);
+export const sensorKind = (info) => (info?.type === "lock" ? "locks" : info?.kind === "value" ? measureKind(info.device_class) : OPENINGS.has(info?.device_class) ? "openings"
   : MOTION.has(info?.device_class) ? "motion" : info?.device_class === "moisture" ? "water" : "other");
 export const sensorFilters = (infos) => {
   const kinds = new Set(infos.map(sensorKind));

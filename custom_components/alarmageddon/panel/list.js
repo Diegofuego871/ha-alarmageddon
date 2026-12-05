@@ -2,7 +2,7 @@
 // Sortierung; zeigt Zustand, Batterie, Empfang, Firmware und mehr. Ansicht pro Browser gemerkt (localStorage).
 
 const V = new URL(import.meta.url).search;
-const { ic, esc, DC, GONE, TYPES, chapter, iconTitle, PLAN_GLOWS } = await import(`./common.js${V}`);
+const { ic, esc, DC, GONE, TYPES, chapter, iconTitle, PLAN_GLOWS, lockView } = await import(`./common.js${V}`);
 
 const COLUMNS = ["area", "systems", "state", "battery", "forecast", "signal", "firmware", "model", "integration", "changed"];
 // Ansicht je Gerätetyp (wie Device Panel): Desktop und Handy haben eigene Spalten (Liste), Angaben (Karten), Gruppierung und Sortierung.
@@ -203,9 +203,12 @@ export class ListUi {
       // Messwert-Sensoren der Überwachung (Temperatur, Luftfeuchtigkeit, CO2): nur bei eingeschalteter Überwachung, nie in den Zonen
       const watched = new Set(s.monitor_enabled === true ? s.monitor_sensors || [] : []);
       for (const id of watched) ids.add(id);
+      // Schlösser (1.149.0): eigene Liste, reine Anzeige, immer zu sehen (unabhängig von der Überwachung), nie in den Zonen
+      const locks = new Set(s.locks || []);
+      for (const id of locks) ids.add(id);
       for (const id of ids) {
         if (!out.has(id)) out.set(id, []);
-        out.get(id).push({ entry: s.entry_id, title: s.title, modes: s.modes.filter((m) => (s.zones?.[m] || []).includes(id)), monitor: watched.has(id), always: always.has(id) });
+        out.get(id).push({ entry: s.entry_id, title: s.title, modes: s.modes.filter((m) => (s.zones?.[m] || []).includes(id)), monitor: watched.has(id), lock: locks.has(id), always: always.has(id) });
       }
     }
     return out;
@@ -223,18 +226,20 @@ export class ListUi {
       const sigState = !live && info.signal ? h._state(info.signal) : null;
       const sigVal = live ? (live.value ?? NaN) : sigState ? Number(sigState.state) : NaN;
       const measure = info.type === "measure";
+      // Schloss (1.149.0): entriegelt und offen zählen wie ein offener Sensor, "klemmt" ist eine Störung
+      const lock = info.type === "lock" ? lockView(st?.state) : null;
       // Eine Regel der Überwachung ist für diesen Sensor gerade "ausserhalb": sie läuft, bis der Wert wieder in Ordnung ist
       const alarm = measure && h._systems().some((sys) => Object.values(sys.monitor_active || {}).some((a) => a?.entity_id === id));
       return {
-        id, info, systems, gone, battery, measure, alarm,
+        id, info, systems, gone, battery, measure, alarm, lock, jammed: Boolean(lock?.fault) && !gone,
         value: measure && !gone && Number.isFinite(Number(st?.state)) ? Number(st.state) : null,
         unit: measure ? info.unit || st?.attributes?.unit_of_measurement || "" : "",
         name: h._name(id),
         area: info.area || this._t("noArea"),
         state: st?.state,
         // "Offen" gilt nur für Türen, Fenster und Ähnliches; Bewegung, Belegung und Anwesenheit haben den eigenen Filter "Belegung"
-        occupied: st?.state === "on" && MOTION_CLASSES.has(info.device_class),
-        open: st?.state === "on" && !MOTION_CLASSES.has(info.device_class),
+        occupied: !lock && st?.state === "on" && MOTION_CLASSES.has(info.device_class),
+        open: lock ? lock.open && !gone : st?.state === "on" && !MOTION_CLASSES.has(info.device_class),
         low: battery !== null && battery < h._lowBattery(),
         signal: Number.isFinite(sigVal) ? { value: sigVal, unit: live ? (live.kind === "dbm" ? "dBm" : "LQI") : sigState.attributes.unit_of_measurement || "" } : null,
         // Letzte echte Änderung (offen <-> zu) vom Server; HA setzt last_changed bei jedem Neustart zurück, das gilt hier nicht
@@ -248,7 +253,7 @@ export class ListUi {
     if (this.sys && !r.systems.some((s) => s.entry === this.sys)) return false;
     if (this.area && r.area !== this.area) return false;
     if (this.type && (r.info.type || "other") !== this.type) return false;
-    if (filter === "problems" && !(r.gone || r.low || r.alarm)) return false;
+    if (filter === "problems" && !(r.gone || r.low || r.alarm || r.jammed)) return false;
     if (filter === "open" && !r.open) return false;
     if (filter === "occupied" && !r.occupied) return false;
     if (filter === "battery" && !r.low) return false;
@@ -265,7 +270,7 @@ export class ListUi {
       case "area": return r.area;
       case "systems": return r.systems.map((s) => s.title).join(" ");
       // Erst nach Rang (nicht erreichbar, offen, in Ordnung), dann nach dem angezeigten Text: "ruhig" und "zu" stehen je beieinander
-      case "state": return `${r.gone ? 0 : r.open || r.occupied || r.alarm ? 1 : 2}|${this._stateLabel(r)}`;
+      case "state": return `${r.gone || r.jammed ? 0 : r.open || r.occupied || r.alarm ? 1 : 2}|${this._stateLabel(r)}`;
       case "battery": return r.battery;
       case "forecast": {
         const d = r.info.battery ? this.host._forecast?.[r.info.battery] : null;
@@ -304,7 +309,7 @@ export class ListUi {
       ? `<select class="ag-select" data-list="sys" aria-label="${esc(this._t("allSystems"))}"><option value="">${esc(this._t("allSystems"))}</option>${systems.map((s) => `<option value="${esc(s.entry_id)}" ${this.sys === s.entry_id ? "selected" : ""}>${esc(s.title)}</option>`).join("")}</select>`
       : "";
     const areaSel = `<select class="ag-select" data-list="area" aria-label="${esc(this._t("allAreas"))}"><option value="">${esc(this._t("allAreas"))}</option>${areas.map((a) => `<option ${this.area === a ? "selected" : ""}>${esc(a)}</option>`).join("")}</select>`;
-    const typeSel = `<select class="ag-select" data-list="type" aria-label="${esc(this._t("allTypes"))}"><option value="">${esc(this._t("allTypes"))}</option>${TYPES.map(([k, , label]) => `<option value="${k}" ${this.type === k ? "selected" : ""}>${esc(this._t(label))}</option>`).join("")}${this.rows().some((r) => r.measure) ? `<option value="measure" ${this.type === "measure" ? "selected" : ""}>${esc(this._t("filterMeasure"))}</option>` : ""}</select>`;
+    const typeSel = `<select class="ag-select" data-list="type" aria-label="${esc(this._t("allTypes"))}"><option value="">${esc(this._t("allTypes"))}</option>${TYPES.map(([k, , label]) => `<option value="${k}" ${this.type === k ? "selected" : ""}>${esc(this._t(label))}</option>`).join("")}${this.rows().some((r) => r.measure) ? `<option value="measure" ${this.type === "measure" ? "selected" : ""}>${esc(this._t("filterMeasure"))}</option>` : ""}${this.rows().some((r) => r.lock) ? `<option value="lock" ${this.type === "lock" ? "selected" : ""}>${esc(this._t("filterLocks"))}</option>` : ""}</select>`;
     return `<div class="ag-list-head"><h2 class="ag-h2">${esc(this._t("listTitle"))}</h2><span class="ag-t2 ag-list-count"></span></div>
       <div class="ag-tools">
         <label class="list-search">${ic("search", 18)}<input type="search" data-list="search" placeholder="${esc(this._t("search"))}" value="${esc(this.q)}" aria-label="${esc(this._t("search"))}">
@@ -342,13 +347,13 @@ export class ListUi {
     const known = new Set(TYPES.map(([k]) => k));
     const map = new Map();
     for (const r of rows) {
-      const keys = by === "system" ? r.systems.map((s) => s.title) : by === "type" ? [known.has(r.info.type) || r.info.type === "measure" ? r.info.type : "other"] : [r.area];
+      const keys = by === "system" ? r.systems.map((s) => s.title) : by === "type" ? [known.has(r.info.type) || r.info.type === "measure" || r.info.type === "lock" ? r.info.type : "other"] : [r.area];
       for (const k of keys) {
         if (!map.has(k)) map.set(k, []);
         map.get(k).push(r);
       }
     }
-    if (by === "type") return [...TYPES.filter(([k]) => map.has(k)).map(([k, icon, label]) => [this._t(label), map.get(k), icon]), ...(map.has("measure") ? [[this._t("filterMeasure"), map.get("measure"), "thermo"]] : [])];
+    if (by === "type") return [...TYPES.filter(([k]) => map.has(k)).map(([k, icon, label]) => [this._t(label), map.get(k), icon]), ...(map.has("measure") ? [[this._t("filterMeasure"), map.get("measure"), "thermo"]] : []), ...(map.has("lock") ? [[this._t("filterLocks"), map.get("lock"), "lockShut"]] : [])];
     return [...map].sort((a, b) => a[0].localeCompare(b[0]));
   }
 
@@ -356,7 +361,7 @@ export class ListUi {
     const h = this.host;
     switch (col) {
       case "area": return esc(r.area);
-      case "systems": return r.systems.map((s) => `<span class="ag-ztag" title="${esc(s.title)}">${h._systems().length > 1 ? `${esc(s.title)}: ` : ""}${s.modes.length ? s.modes.map((m) => esc(this._t(ZONE_SHORT[m]))).join(" · ") : esc(this._t(s.monitor ? "wfMonitor" : "optAlways"))}</span>`).join(" ");
+      case "systems": return r.systems.map((s) => `<span class="ag-ztag" title="${esc(s.title)}">${h._systems().length > 1 ? `${esc(s.title)}: ` : ""}${s.modes.length ? s.modes.map((m) => esc(this._t(ZONE_SHORT[m]))).join(" · ") : esc(this._t(s.monitor ? "wfMonitor" : s.lock ? "lockDisplayOnly" : "optAlways"))}</span>`).join(" ");
       case "state": return this._stateHtml(r);
       case "battery": return this._batteryHtml(r);
       case "forecast": return this._forecastHtml(r) || `<span class="ag-t2">–</span>`;
@@ -379,13 +384,14 @@ export class ListUi {
   _stateLabel(r) {
     if (r.gone) return this._t("stUnavailable");
     if (r.measure) return this._valueText(r);
+    if (r.lock) return this._t(r.lock.text);
     const motion = MOTION_CLASSES.has(r.info.device_class);
     if (r.open || r.occupied || r.alarm) return this._t(motion ? "stDetected" : "stOpen");
     return this._t(motion ? "stClear" : "stClosed");
   }
 
   _stateHtml(r) {
-    return `<span class="ag-tag ${r.gone ? "err" : r.open || r.occupied || r.alarm ? "warn" : r.measure ? "none" : "ok"}">${esc(this._stateLabel(r))}</span>`;
+    return `<span class="ag-tag ${r.gone || r.jammed ? "err" : r.open || r.occupied || r.alarm ? "warn" : r.measure ? "none" : "ok"}">${esc(this._stateLabel(r))}</span>`;
   }
 
   // Prognose aus alarmageddon/battery_forecast (kommt nach der Liste); ohne genug Verlauf nichts
@@ -425,7 +431,7 @@ export class ListUi {
     };
     const head = `<tr>${th("name", this._t("colName"))}${cols.map((c) => th(c, this._t(COL_LABEL[c]))).join("")}<th></th></tr>`;
     const body = groups.map(([g, rows]) => `${g !== null ? `<tr class="grp"><td colspan="${cols.length + 2}">${esc(g)} · ${rows.length}</td></tr>` : ""}${rows.map((r) => {
-      const [icon] = DC[r.info.device_class] || ["sensor"];
+      const icon = this._icon(r);
       return `<tr class="ag-lrow ${r.gone ? "bad" : ""} ${!r.gone && (r.open || r.occupied || r.alarm) ? "act" : ""}" data-act="more" data-entity="${esc(r.id)}"><td><div class="ag-nm"><span class="ag-av ${r.gone ? "missing" : r.open || r.occupied || r.alarm ? "open" : ""}">${ic(r.gone ? "offline" : icon, 18)}</span><div>${esc(r.name)}<small>${esc(this._typeLabel(r))}</small></div></div></td>
         ${cols.map((c) => `<td>${this._cell(c, r)}</td>`).join("")}<td style="width:40px"><span class="ag-cbtn">${ic("chevRight", 16)}</span></td></tr>`;
     }).join("")}`).join("");
@@ -437,7 +443,7 @@ export class ListUi {
     const fields = this.fieldsOn();
     const on = (c) => fields.includes(c);
     return `<div class="ag-mcards ${narrow ? "" : "grid"}">${groups.map(([g, rows, gi]) => `${g !== null ? `<div class="ag-group-label ag-group-head">${gi ? ic(gi, 18) : ""}<b>${esc(g)}</b><span class="ag-t2">${rows.length}</span></div>` : ""}${rows.map((r) => {
-      const [icon] = DC[r.info.device_class] || ["sensor"];
+      const icon = this._icon(r);
       const meta = [this._batteryHtml(r), on("forecast") ? this._forecastHtml(r) : "", on("signal") ? this._signalHtml(r) : "",
         r.info.sw_version && on("firmware") ? `<span class="ag-t2">${ic("chip", 14)} ${esc(r.info.sw_version)}</span>` : ""].filter(Boolean).join("");
       const metaCount = 1 + ["forecast", "signal", "firmware"].filter(on).length;
@@ -453,7 +459,14 @@ export class ListUi {
     }).join("")}`).join("")}</div>`;
   }
 
+  // Symbol der Zeile: bei einem Schloss (1.149.0) je Zustand das geschlossene oder offene Schloss
+  _icon(r) {
+    if (r.lock) return r.lock.icon;
+    return (DC[r.info.device_class] || ["sensor"])[0];
+  }
+
   _typeLabel(r) {
+    if (r.lock) return this._t("typeLock");
     const [, label] = DC[r.info.device_class] || ["sensor", "dcOther"];
     return this._t(label);
   }

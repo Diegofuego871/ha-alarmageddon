@@ -578,16 +578,17 @@ class AlarmageddonPanel extends HTMLElement {
   // zu sehen ist, einen Neuaufbau der Liste aus (1.60.0).
   _shownSensors() {
     const draft = this.sensors?.draft || null;
-    const picked = draft ? (draft.sensors?.size || 0) + (draft.monitorSensors?.size || 0) : -1;
+    const picked = draft ? (draft.sensors?.size || 0) + (draft.monitorSensors?.size || 0) + (draft.locks?.size || 0) : -1;
     if (this._shownFor?.[0] === this._data && this._shownFor[1] === draft && this._shownFor[2] === picked) return this._shown;
     const ids = new Set();
     for (const s of this._systems()) {
-      for (const list of [...Object.values(s.zones || {}), s.sensors, s.monitor_sensors, s.entry_sensors, Object.keys(s.sensor_options || {})]) for (const id of list || []) ids.add(id);
+      for (const list of [...Object.values(s.zones || {}), s.sensors, s.monitor_sensors, s.locks, s.entry_sensors, Object.keys(s.sensor_options || {})]) for (const id of list || []) ids.add(id);
       for (const per of Object.values(s.sensor_modes || {})) for (const id of Object.keys(per || {})) ids.add(id);
       for (const active of Object.values(s.monitor_active || {})) if (active?.entity_id) ids.add(active.entity_id);
     }
     for (const id of draft?.sensors || []) ids.add(id);
     for (const id of draft?.monitorSensors || []) ids.add(id);
+    for (const id of draft?.locks || []) ids.add(id);
     this._shownFor = [this._data, draft, picked];
     this._shown = [...ids];
     return this._shown;
@@ -2365,7 +2366,7 @@ class AlarmageddonPanel extends HTMLElement {
     } else if (act === "more") {
       // Sensor der Übersicht antippen öffnet die Sensoransicht (nach Home Assistant geht es dort mit "In HA öffnen");
       // der Pfeil an der Kachel der Anlage öffnet weiter die Alarm-Entität in Home Assistant
-      if (el.dataset.entity.startsWith("binary_sensor.") || this._sensor(el.dataset.entity).type === "measure") this.sensorView.open(el.dataset.entity); // Messwerte (1.54.0) haben dieselbe Ansicht
+      if (el.dataset.entity.startsWith("binary_sensor.") || ["measure", "lock"].includes(this._sensor(el.dataset.entity).type)) this.sensorView.open(el.dataset.entity); // Messwerte (1.54.0) haben dieselbe Ansicht
       else this._moreInfo(el.dataset.entity);
     } else if (act === "mon-rule") {
       // Regel aus dem Mini-Fenster des Plans (1.140.0): direkt zur Regel unter Konfiguration › Aktionen › Überwachung

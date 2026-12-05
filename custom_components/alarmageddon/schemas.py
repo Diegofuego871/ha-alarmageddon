@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+import re
 from typing import Any
 
 import voluptuous as vol
@@ -26,7 +27,10 @@ from .const import (
     CONF_ACCENT,
     ACCENTS,
     RETIRED_ACCENTS,
+    CONF_LOCKS,
     CONF_MONITOR_SENSORS,
+    LOCK_RE,
+    MAX_LOCKS,
     CONF_MONITORS,
     CONF_ROUTINES,
     CONF_SCHEDULES,
@@ -542,6 +546,17 @@ def _measure_sensors(value: Any) -> list[str]:
     return list(dict.fromkeys(ids))
 
 
+def valid_locks(value: Any) -> list[str]:
+    """Schlösser einer Anlage (1.149.0): nur Kennungen der Domain lock, ohne Doppelte, höchstens MAX_LOCKS; sonst abgelehnt."""
+    ids = vol.Schema([str])(value)
+    if any(not re.match(LOCK_RE, e) for e in ids):
+        raise vol.Invalid("only locks")
+    ids = list(dict.fromkeys(ids))
+    if len(ids) > MAX_LOCKS:
+        raise vol.Invalid("too many locks")
+    return ids
+
+
 def strict_map(key: Any, value: Any) -> Any:
     """
     Wörterbuch, in dem jeder Schlüssel und jeder Wert gültig sein muss: ein unbekannter Schlüssel lehnt das Ganze ab.
@@ -601,6 +616,7 @@ SYSTEM_OPTIONS_SCHEMA = vol.Schema(
         vol.Optional(CONF_REALARM_SCOPES): REALARM_SCOPES,
         vol.Optional(CONF_ACCENT): vol.Any(vol.In(ACCENTS), vol.All(vol.In(RETIRED_ACCENTS), lambda _value: "ha")),
         vol.Optional(CONF_MONITOR_SENSORS): _measure_sensors,
+        vol.Optional(CONF_LOCKS): valid_locks,
         vol.Optional("disarm_ends_alarm"): bool,  # nur aus Backups von 1.78.0 (die Einstellung entfiel in 1.79.0): wird beim Einlesen verworfen
         vol.Optional("routines_disarm"): bool,  # nur aus Sicherungen von 1.44.0 (der Schalter entfiel in 1.45.0): wird beim Einlesen verworfen
         vol.Optional(CONF_OPEN_SENSORS): vol.In(OPEN_SENSOR_MODES),

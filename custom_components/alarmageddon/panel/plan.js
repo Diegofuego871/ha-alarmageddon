@@ -5,7 +5,7 @@
 // die Adresse des Bildes verlangt einen Administrator, ein Grundriss ist vertraulich.
 
 const V = new URL(import.meta.url).search;
-const { ic, esc, DC } = await import(`./common.js${V}`);
+const { ic, esc, DC, isLock, lockView, lockSvg } = await import(`./common.js${V}`);
 const { normMonitor } = await import(`./monitor.js${V}`);
 const TIP_RULES_MAX = 3; // so viele Regeln stehen im Mini-Fenster, der Rest über "+N weitere" in der Sensoransicht
 const RULE_ORDER = { out: 0, on: 1, off: 2 };
@@ -122,6 +122,7 @@ export class PlanUi {
     this.roomId = null; // angetippter Raum (zeigt seine Sensoren)
     this._prev = new Map(); // letzter gesehener Zustand je Sensor
     this._offSeen = new Map(); // wann das Panel ein "an -> aus" sah (Nachleuchten der Bewegung)
+    this._lockSeen = new Map(); // Schloss -> { open, at }: letzter gesehener Zustand und wann er wechselte (Bewegung des Bügels)
     this._glowTimer = 0;
     this._glowAt = 0;
     // Ausschnitt der Ansicht je Stockwerk (seit 1.116.0, Wunsch des Nutzers 2026-12-02): Zoom und Lage, je Gerät gemerkt (nie auf dem Server:
@@ -197,7 +198,7 @@ export class PlanUi {
   // sind zwei Teile, damit der Bügel aufklappen kann. Die Übersicht zeichnet laufend neu; die Animation hängt darum an der Zeit seit dem Tipp
   // (negative Verzögerung), nicht am Element: ein Neuzeichnen mittendrin setzt sie fort statt neu zu beginnen.
   _lockIcon() {
-    return `<svg class="ag-ic ag-lk" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path class="ag-lk-sh" d="M8 10.5V7a4 4 0 0 1 8 0v3.5"/><path class="ag-lk-bd" fill-rule="evenodd" d="M6.5 10h11A1.5 1.5 0 0 1 19 11.5v8a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 5 19.5v-8A1.5 1.5 0 0 1 6.5 10Zm5.5 3.6a1.9 1.9 0 1 0 0 3.8 1.9 1.9 0 0 0 0-3.8Z"/></svg>`;
+    return lockSvg(20);
   }
 
   // Millisekunden seit dem letzten Öffnen oder Schliessen, solange die Animation läuft; sonst null
@@ -353,7 +354,7 @@ export class PlanUi {
     const H = floor.h || 750;
     const s = model.state.get(r.id) || { kind: "" };
     const cls = s.kind === "alarm" ? "missing" : s.kind === "warn" ? "open" : "";
-    const [icon] = DC[r.info.device_class] || ["sensor"];
+    const icon = h.list._icon(r);
     const line = (label, value) => `<div class="ag-pl-tipline"><span class="ag-t2">${label}</span><span>${value}</span></div>`;
     // Messwert (1.128.0): aktueller Wert, eine ausgelöste Regel der Überwachung und wann der Wert zuletzt kam
     const st = h._state(r.id);
@@ -525,7 +526,28 @@ export class PlanUi {
       if (this._prev.get(r.id) === "on" && cur === "off") this._offSeen.set(r.id, Date.now());
       if (cur === "on") this._offSeen.delete(r.id);
       this._prev.set(r.id, cur);
+      // Schloss (1.149.0): Zeitpunkt des letzten echten Wechsels verriegelt <-> entriegelt, für die Bewegung des Bügels. Beim ersten Sehen und bei
+      // der Rückkehr aus "nicht erreichbar" gibt es keinen Zeitpunkt (nie eine Bewegung beim Laden oder nach einem Funkabriss)
+      if (r.lock) {
+        if (r.gone || r.lock.gone) this._lockSeen.delete(r.id);
+        else {
+          const seen = this._lockSeen.get(r.id);
+          const open = r.lock.open;
+          if (!seen) this._lockSeen.set(r.id, { open, at: 0 });
+          else if (seen.open !== open) this._lockSeen.set(r.id, { open, at: performance.now() });
+        }
+      }
     }
+  }
+
+  // Symbol eines Schlosses auf dem Plan: das gezeichnete Schloss, der Bügel bewegt sich nur kurz nach einem echten Wechsel. Wie beim Schloss der
+  // Ansicht hängt die Bewegung an der Zeit seit dem Wechsel (negative Verzögerung), weil die Übersicht laufend neu zeichnet
+  _lockMark(id) {
+    const lv = lockView(this.host._state(id)?.state);
+    const at = this._lockSeen.get(id)?.at || 0;
+    const ms = at ? Math.round(performance.now() - at) : -1;
+    const go = ms >= 0 && ms < LOCK_MS;
+    return lockSvg(18, `ag-lkg ${lv.open ? "open" : ""} ${go ? "go" : ""}`.trim().replace(/\s+/g, " "), go ? `--lk-d:-${ms}ms` : "");
   }
 
   // Alles, was die Ansicht braucht: Zustand je Sensor ("alarm", "warn", "gone", ""), je Raum und je Stockwerk
@@ -550,7 +572,8 @@ export class PlanUi {
       const st = h._state(r.id);
       let kind = "";
       let glow = false;
-      if (r.gone) kind = "gone";
+      // Ein klemmendes Schloss (1.149.0) ist eine Störung wie "nicht erreichbar": gestrichelt mit rotem "!", nie die Farbe eines offenen Sensors
+      if (r.gone || r.jammed) kind = "gone";
       else if (st?.state === "on" && DANGER.has(r.info.device_class)) kind = "alarm";
       else if (trig.alarm.has(r.id)) kind = "alarm";
       else if (r.open || r.occupied || trig.warn.has(r.id)) kind = "warn";
@@ -646,8 +669,14 @@ export class PlanUi {
     return `${text}${unit ? ` ${unit}` : ""}`;
   }
 
-  markIcon(id, gone = false) {
+  // Ein Schloss (1.149.0) zeigt je Zustand das geschlossene oder das offene Schloss; `neutral` (Wiedergabe eines Alarms: der Zustand von damals ist
+  // nicht bekannt) immer das geschlossene
+  markIcon(id, gone = false, neutral = false) {
     const info = this.host._sensor(id);
+    if (info.type === "lock" || isLock(id)) {
+      const lv = lockView(neutral ? "locked" : this.host._state(id)?.state);
+      return gone && !lv.fault ? "offline" : lv.icon;
+    }
     const [icon] = DC[info.device_class] || ["sensor"];
     return gone ? "offline" : icon;
   }
@@ -724,7 +753,7 @@ export class PlanUi {
         const showName = mk.label === "on" || (mk.label !== "off" && opts.names);
         const labelHtml = showName ? `<span class="ag-pl-mlab" style="${pct(mk.x, mk.y)}">${esc(mk.name || name)}</span>` : "";
         const text = [mk.name || name, rp.label(mk.e)].filter(Boolean).join(", ");
-        return `<span class="ag-pl-mk ${kind}" style="${pct(mk.x, mk.y)}" data-rp-mark="${esc(mk.e)}" role="img" aria-label="${esc(text)}" title="${esc(text)}">${ic(this.markIcon(mk.e, kind === "gone"), 18)}${rp.badge(mk.e)}</span>${labelHtml}`;
+        return `<span class="ag-pl-mk ${kind}" style="${pct(mk.x, mk.y)}" data-rp-mark="${esc(mk.e)}" role="img" aria-label="${esc(text)}" title="${esc(text)}">${ic(this.markIcon(mk.e, kind === "gone", true), 18)}${rp.badge(mk.e)}</span>${labelHtml}`;
       }
       const r = m?.byId.get(mk.e);
       const kind = o.edit ? "" : r ? m.state.get(mk.e)?.kind || "" : "orphan";
@@ -732,7 +761,9 @@ export class PlanUi {
       // Störung (rotes "!") geht vor Wartung (oranger Batterie-Punkt): an einem Sensor steht nur eines
       const bat = o.edit ? "" : kind === "gone" ? `<span class="ag-pl-flt" aria-hidden="true">!</span>` : r?.low ? `<span class="ag-pl-bat" aria-hidden="true">${BAT_LOW}</span>` : "";
       const measure = PlanUi.isMeasure(mk.e) && kind !== "orphan";
-      const icon = measure ? `<span class="ag-pl-val" data-pl-val>${esc(this.valueText(mk.e))}</span>` : ic(this.markIcon(mk.e, kind === "gone" || kind === "orphan"), 18);
+      // Ein Schloss (1.149.0), das erreichbar ist (auch klemmend): das gezeichnete Schloss mit beweglichem Bügel; im Editor ohne Bewegung
+      const lockMark = !o.edit && r?.lock && !r.gone && !r.lock.gone;
+      const icon = measure ? `<span class="ag-pl-val" data-pl-val>${esc(this.valueText(mk.e))}</span>` : lockMark ? this._lockMark(mk.e) : ic(this.markIcon(mk.e, kind === "gone" || kind === "orphan"), 18);
       const label = !o.edit && kind === "orphan" ? this._t("plMarkGone") : "";
       const state = !o.edit && r ? h.list._stateLabel(r) : "";
       const text = [name, state, label].filter(Boolean).join(", ");
@@ -816,7 +847,7 @@ export class PlanUi {
     const cls = s.kind === "alarm" ? "missing" : s.kind === "warn" ? "open" : "";
     const label = s.glow ? this._t("plRecent") : this.host.list._stateLabel(r);
     const since = r.changed && !s.glow ? this._t("plSince", { time: this.host._fmtTime(r.changed) }) : "";
-    const [icon] = DC[r.info.device_class] || ["sensor"];
+    const icon = this.host.list._icon(r);
     return `<div class="ag-pl-row hit" data-act="more" data-entity="${esc(r.id)}"><span class="ag-av ${cls}">${ic(r.gone ? "offline" : icon, 18)}</span>
       <span class="tx"><b title="${esc(r.name)}">${esc(r.name)}</b><small>${esc([sub, label, since].filter(Boolean).join(" · "))}</small></span>
       <span class="ag-iconbtn" aria-hidden="true">${ic("chevRight", 18)}</span></div>`;

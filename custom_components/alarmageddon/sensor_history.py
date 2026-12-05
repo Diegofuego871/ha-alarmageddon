@@ -27,7 +27,7 @@ from homeassistant.util import dt as dt_util
 
 from .const import DOMAIN
 from .forecast import forecast_days
-from .last_change import _item, state_since
+from .last_change import _item, binary_state, state_since
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -214,7 +214,8 @@ def _states(hass: HomeAssistant, entity_id: str, start: datetime, end: datetime 
     from homeassistant.components.recorder import history  # noqa: PLC0415 - nur mit Recorder
 
     states = history.get_significant_states(hass, start, end, [entity_id], significant_changes_only=False, minimal_response=True, no_attributes=True)
-    return sorted(p for item in states.get(entity_id, []) if (p := _item(item)))
+    # Ein Schloss (1.149.0) zählt wie ein Ja/Nein-Sensor: verriegelt = zu, sonst offen
+    return sorted((p[0], binary_state(entity_id, p[1])) for item in states.get(entity_id, []) if (p := _item(item)))
 
 
 async def async_states(hass: HomeAssistant, entity_id: str, start: datetime, end: datetime | None = None) -> list[tuple[datetime, str]]:
@@ -307,7 +308,7 @@ async def async_state_history(hass: HomeAssistant, stats: SensorStats, entity_id
     # dazu, wenn er neuer ist als der letzte Eintrag (sonst stünde ein eben geöffnetes Fenster mit der Zeit des letzten Schliessens da)
     tail = list(items)
     if (current := hass.states.get(entity_id)) is not None and (not tail or current.last_changed > tail[-1][0]):
-        tail.append((current.last_changed, current.state))
+        tail.append((current.last_changed, binary_state(entity_id, current.state)))
     since = state_since(tail, dt_util.parse_datetime(known) if known else None)
     armed = armed_intervals(events, start, now)
     alarms = [(when, r["id"]) for r in recordings if r.get("sensor") == entity_id and (when := dt_util.parse_datetime(str(r.get("start") or ""))) is not None and when >= start]

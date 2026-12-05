@@ -6,8 +6,10 @@
 // Benennung wie überall im Panel "Regeln" (Entscheid des Nutzers, 2026-11-18, 19:47; eine erste Fassung hiess dort "Aktionen").
 // Die Daten kommen ausgewertet vom Server (sensor_history.py); hier wird nur gezeichnet.
 const V = new URL(import.meta.url).search;
-const { DC, MODE_ICON, MODE_KEY, TYPES, batteryIc, copyBtn, copyValue, errText, esc, ic, matchQuery, searchField, signalBars, signalIc } = await import(`./common.js${V}`);
+const { DC, MODE_ICON, MODE_KEY, TYPES, batteryIc, copyBtn, copyValue, errText, esc, ic, lockView, matchQuery, searchField, signalBars, signalIc } = await import(`./common.js${V}`);
 const { loaderHtml, loaderStart } = await import(`./loader.js${V}`);
+// Worte des Verlaufs für ein Schloss (1.149.0): gleiche Ansicht wie Tür und Fenster, aber "entriegelt" statt "offen"
+const LOCK_KEYS = { svOpen: "lockUnlocked", svKOpened: "svKUnlocked", svKOpenTotal: "svKUnlockedTotal", svKLongest: "svKLongestUnlocked", svKLastOpened: "svKLastUnlocked", svEvOpened: "svEvUnlocked", svDurOpen: "svDurUnlocked" };
 const { normMonitor } = await import(`./monitor.js${V}`);
 
 const RANGES = { state: [3, 12, 24, 168, 720], value: [3, 12, 24, 168, 720], signal: [3, 12, 24, 168, 720], battery: [720, 2160, 8760] };
@@ -63,6 +65,16 @@ export class SensorView {
     return this.info().type === "measure";
   }
 
+  // Schloss (1.149.0): Verlauf wie ein Ja/Nein-Sensor (verriegelt = zu, sonst offen), mit eigenen Worten; reine Anzeige
+  get lock() {
+    return this.info().type === "lock";
+  }
+
+  // Textschlüssel der Verlaufsansicht: bei einem Schloss "entriegelt" statt "offen"
+  _k(key) {
+    return this.lock ? LOCK_KEYS[key] || key : key;
+  }
+
   // Eine Regel der Überwachung ist für diesen Sensor gerade "ausserhalb"
   _alarmActive() {
     return this.host._systems().some((sys) => Object.values(sys.monitor_active || {}).some((a) => a?.entity_id === this.id));
@@ -78,7 +90,7 @@ export class SensorView {
   flavor() {
     const info = this.info();
     if (info.type === "measure") return "value";
-    if (info.type === "door" || info.type === "window") return "open";
+    if (info.type === "door" || info.type === "window" || info.type === "lock") return "open";
     if (info.type === "motion") return "motion";
     return "alert";
   }
@@ -251,6 +263,10 @@ export class SensorView {
     const st = this.host._state(this.id);
     if (!st || st.state === "unavailable" || st.state === "unknown") return [this._t("svGone"), "off"];
     if (this.measure) return [this._valueText(st.state, this.info().unit || st.attributes?.unit_of_measurement), this._alarmActive() ? "act" : ""];
+    if (this.lock) {
+      const lv = lockView(st.state);
+      return [this._t(lv.gone ? "svGone" : lv.text), lv.open ? "act" : lv.fault || lv.gone ? "off" : ""];
+    }
     const flavor = this.flavor();
     if (st.state === "on") return [this._t(flavor === "open" ? "svOpen" : flavor === "motion" ? "svActive" : "svTrig"), "act"];
     return [this._t(flavor === "open" ? "svClosed" : flavor === "motion" ? "svCalm" : "svOk"), ""];
@@ -263,8 +279,8 @@ export class SensorView {
     if (!dlg || !this.id) return;
     const info = this.info();
     const [stateText, stateCls] = this._stateText();
-    const [icon] = DC[info.device_class] || ["sensor"];
-    const typeKey = TYPES.find(([k]) => k === (info.type || "other"))?.[2];
+    const icon = this.lock ? lockView(this.host._state(this.id)?.state).icon : (DC[info.device_class] || ["sensor"])[0];
+    const typeKey = this.lock ? "typeLock" : TYPES.find(([k]) => k === (info.type || "other"))?.[2];
     const subParts = [typeKey ? this._t(typeKey) : "", info.area, info.integration || info.platform].filter(Boolean);
     // Kopf (1.129.0, Wunsch des Nutzers 2026-12-03, Mockup sensoransicht-kopf-v1 Variante A): der Anzeigename ist der Titel, der Name des Sensors
     // steht klein darunter (der Bezug bleibt), Art, Bereich und Integration als Marken. Mit ausgeschaltetem "Anzeigenamen verwenden" ist der
@@ -310,7 +326,8 @@ export class SensorView {
   // dem Verlauf (`since`, last_change.state_since); ist es nicht bekannt, steht nur der Zustand da.
   _since(st) {
     if (!st) return null;
-    const cur = GONE.has(st.state) ? "gone" : st.state;
+    // Ein Schloss zählt wie auf dem Server: verriegelt = "off", alles andere Erreichbare = "on"
+    const cur = GONE.has(st.state) ? "gone" : this.lock ? (st.state === "locked" ? "off" : "on") : st.state;
     const s = this.since?.id === this.id ? this.since : null;
     // Vor der ersten Antwort: die gemerkte letzte echte Änderung (dieselbe wie in der Liste, "Letzte Änderung")
     if (!s) return cur === "gone" ? null : this.host._data?.last_changes?.[this.id] || null;
@@ -394,7 +411,7 @@ export class SensorView {
     const last = s.last ? this.host._fmtTime(s.last) : "–";
     const wide = !this.narrow;
     const kpis = flavor === "open"
-      ? [[`${s.count}×`, this._t("svKOpened")], [this._dur(s.seconds), this._t("svKOpenTotal")], [this._dur(s.longest), this._t("svKLongest")], wide && [last, this._t("svKLastOpened")]]
+      ? [[`${s.count}×`, this._t(this._k("svKOpened"))], [this._dur(s.seconds), this._t(this._k("svKOpenTotal"))], [this._dur(s.longest), this._t(this._k("svKLongest"))], wide && [last, this._t(this._k("svKLastOpened"))]]
       : flavor === "motion"
         ? [[`${s.count}`, this._t("svKMotions")], [s.busiest_hour === null ? "–" : this._t("svHourRange", { from: String(s.busiest_hour).padStart(2, "0"), to: String((s.busiest_hour + 1) % 24).padStart(2, "0") }), this._t("svKBusiest")],
           [last, this._t("svKLast")], wide && (d.hours >= 24 ? [`${s.per_day}`, this._t("svKPerDay")] : [this._dur(s.seconds), this._t("svKMotionTotal")])]
@@ -402,7 +419,7 @@ export class SensorView {
     const W = this.narrow ? 358 : 832;
     let chart;
     let legend;
-    const onLabel = this._t(flavor === "open" ? "svOpen" : flavor === "motion" ? "svLegMotion" : "svTrig");
+    const onLabel = this._t(flavor === "open" ? this._k("svOpen") : flavor === "motion" ? "svLegMotion" : "svTrig");
     if (flavor === "motion" && d.hours <= 24) {
       chart = this._bars(d, W);
       legend = this._legend([["sv-i-count", this._t(d.hours === 3 ? "svLegPer10" : "svLegPerHour")]]);
@@ -426,8 +443,8 @@ export class SensorView {
     // Zahl des Zeitraums (1.66.1): auch wenn die Liste nur die neuesten zeigt, gilt über der Liste immer die Zahl des gewählten Zeitraums
     const total = Number.isInteger(d.events_total) ? d.events_total : d.events.length;
     if (d.truncated) notes.push(this._t("svListTruncated", { shown: d.events.length, total }));
-    const what = (e) => (e.kind === "gone" ? this._t("svGoneEvent") : this._t(flavor === "open" ? "svEvOpened" : flavor === "motion" ? "svEvMotion" : "svEvTrig"));
-    const len = (e) => (e.end === null ? this._t("svOngoing") : e.kind === "on" && flavor === "open" ? this._t("svDurOpen", { time: this._dur(e.seconds) }) : this._dur(e.seconds));
+    const what = (e) => (e.kind === "gone" ? this._t("svGoneEvent") : this._t(flavor === "open" ? this._k("svEvOpened") : flavor === "motion" ? "svEvMotion" : "svEvTrig"));
+    const len = (e) => (e.end === null ? this._t("svOngoing") : e.kind === "on" && flavor === "open" ? this._t(this._k("svDurOpen"), { time: this._dur(e.seconds) }) : this._dur(e.seconds));
     const tagText = (e) => (e.mode ? this._t(MODE_KEY[e.mode] || "armed") : this._t("svDisarmed"));
     const tag = (e) => (e.mode ? `<span class="ag-sv-tag arm">${ic(MODE_ICON[e.mode] || "shield", 12)}${esc(tagText(e))}</span>` : `<span class="ag-sv-tag">${esc(tagText(e))}</span>`);
     const alarm = (e) => (e.alarm ? `<button type="button" class="ag-sv-tag alarm" data-sv="alarm" data-id="${esc(e.alarm)}" title="${esc(this._t("svToAlarm"))}">${ic("alert", 12)}${esc(this._t("svAlarm"))}</button>` : "");

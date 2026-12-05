@@ -68,6 +68,13 @@ ACCENTS: Final = ("ha", "sky", "ocean", "teal", "indigo", "pink", "green")
 RETIRED_ACCENTS: Final = ("orange", "red", "graphite")
 # Messwert-Sensoren der Anlage (Liste in der Konfiguration, ohne Zone, Modus oder Eingangsverzögerung); der Alarm sieht sie nie
 CONF_MONITOR_SENSORS: Final = "monitor_sensors"
+# Schlösser (seit 1.149.0, Entscheid des Nutzers 2026-12-05): reine Anzeige. Eigene Liste, nie in Zonen oder all_sensors(), nie ein Auslöser,
+# und Alarmageddon ruft nie einen Dienst eines Schlosses auf (nur lesen)
+CONF_LOCKS: Final = "locks"
+LOCK_RE: Final = r"^lock\.[a-z0-9_]{1,200}$"
+MAX_LOCKS: Final = 50
+# Zustände eines Schlosses, die als "nicht verriegelt" gelten (für Verlauf und "seit" wie ein offener Sensor); "locked" ist der ruhige Zustand
+LOCK_OPEN_STATES: Final = ("unlocked", "open", "opening", "unlocking", "locking", "jammed")
 CONF_AWAY_ENABLED: Final = "away_enabled"
 CONF_ZONE_PREFIX: Final = "zone_"  # zone_home, zone_away, zone_night: Liste von Entitäten
 CONF_SENSORS: Final = "sensors"  # vom Nutzer für diese Anlage ausgewählte Sensoren (Liste im Panel); Zonen und eigene Werte zählen immer dazu
@@ -113,7 +120,7 @@ CODE_LOCKOUT_STEPS: Final = (CODE_LOCKOUT_SECONDS, 120, 240, 480, 900)
 MANUFACTURER: Final = "Alarmageddon"
 
 # Panel (eingebautes iframe-Panel, siehe LEARNINGS)
-PANEL_VERSION: Final = 440  # Cache-Buster: bei jeder Änderung unter panel/ erhöhen
+PANEL_VERSION: Final = 441  # Cache-Buster: bei jeder Änderung unter panel/ erhöhen
 PANEL_URL_PATH: Final = "alarmageddon"
 PANEL_STATIC_URL_PATH: Final = "/alarmageddon_panel"
 PANEL_DIR: Final = "panel"
@@ -540,7 +547,7 @@ PLAN_IMAGE_ID_RE: Final = r"^plan_[0-9a-f]{12}$"
 PLAN_FLOOR_ID_RE: Final = r"^fl_[0-9a-f]{12}$"
 PLAN_ROOM_ID_RE: Final = r"^rm_[0-9a-f]{12}$"
 # Seit 1.128.0 auch Messwerte (sensor.*, Wunsch des Nutzers 2026-12-03): sie stehen als Wert im Rahmen auf dem Plan
-PLAN_SENSOR_RE: Final = r"^(?:binary_sensor|sensor)\.[a-z0-9_]{1,200}$"
+PLAN_SENSOR_RE: Final = r"^(?:binary_sensor|sensor|lock)\.[a-z0-9_]{1,200}$"
 PLAN_BINARY_RE: Final = r"^binary_sensor\.[a-z0-9_]{1,200}$"
 PLAN_AREA_RE: Final = r"^[a-z0-9_]{1,100}$"  # Kennung eines Bereichs von Home Assistant (seit 1.119.0)
 PLAN_IMAGES_URL: Final = "/api/alarmageddon/plan_images"

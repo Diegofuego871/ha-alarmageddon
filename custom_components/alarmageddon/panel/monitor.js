@@ -76,6 +76,8 @@ export class MonitorUi {
     this.index = -1;
     this.snap = "";
     this.pick = null; // Auswahl im Editor: { path, kind, q, filter }
+    // Bedingungen, die über den Knopf "Schloss" angelegt wurden und noch kein Gerät haben (1.149.0): ihre Auswahl bietet nur Schlösser der Anlage
+    this._lockLeaves = new WeakSet();
     this.ents = null; // Geräte und Messwerte vom Server
     this.loading = false;
     this.q = ""; // Suche: Name der Regel, Name und Entität der Sensoren
@@ -533,7 +535,10 @@ export class MonitorUi {
         ${field("limit", leaf.limit, this._t("monLimit"), badNum(leaf.limit))}${leaf.op === "outside" ? `<span class="ag-t2">${esc(this._t("monTo"))}</span>${field("upper", leaf.upper, this._t("monUpper"), badUpper)}` : ""}${u ? `<span class="ag-t2">${esc(u)}</span>` : ""}${rm}${gone}</div>`;
     }
     const options = this.ents?.byId[leaf.entity_id]?.states || (leaf.entity_id ? [leaf.state] : []);
-    return `<div class="ag-rtleaf"><button class="ag-rtdev" data-wf="mon-pick" data-path="${path}" data-kind="state" aria-label="${esc(this._t("monChooseDevice"))}">${ic("sensor", 18)}<b>${esc(leaf.entity_id ? this.deviceName(leaf.entity_id) : this._t("monChooseDevice"))}</b></button>
+    // Schloss (1.149.0): technisch eine Bedingung "Gerätezustand", mit eigenem Symbol und eigener Auswahl (nur die Schlösser der Anlage)
+    const lock = this._isLockLeaf(leaf);
+    const choose = lock ? "monChooseLock" : "monChooseDevice";
+    return `<div class="ag-rtleaf"><button class="ag-rtdev" data-wf="mon-pick" data-path="${path}" data-kind="state" ${lock ? "data-lock" : ""} aria-label="${esc(this._t(choose))}">${ic(lock ? "lockShut" : "sensor", 18)}<b>${esc(leaf.entity_id ? this.deviceName(leaf.entity_id) : this._t(choose))}</b></button>
       <span class="ag-t2">${esc(this._t("monIs"))}</span>
       <select class="ag-input" data-wf="mon-state" data-path="${path}" aria-label="${esc(this._t("monState"))}" ${leaf.entity_id ? "" : "disabled"}>${options.map((s) => `<option value="${esc(s)}" ${s === leaf.state ? "selected" : ""}>${esc(this.stateText(leaf.entity_id, s))}</option>`).join("")}</select>${rm}${gone}</div>`;
   }
@@ -545,6 +550,7 @@ export class MonitorUi {
     const can = leaves.length < MAX_LEAVES;
     const add = (path) => `<div class="ag-rtadd"><button class="ag-btn" data-wf="mon-add-leaf" data-kind="value" data-path="${path}" ${can ? "" : "disabled"}>${ic("gauge", 18)}${esc(this._t("monAddValue"))}</button>
       <button class="ag-btn" data-wf="mon-add-leaf" data-kind="state" data-path="${path}" ${can ? "" : "disabled"}>${ic("sensor", 18)}${esc(this._t("monAddDevice"))}</button>
+      <button class="ag-btn" data-wf="mon-add-leaf" data-kind="lock" data-path="${path}" ${can ? "" : "disabled"}>${ic("lockShut", 18)}${esc(this._t("monAddLock"))}</button>
       <button class="ag-btn" data-wf="mon-add-leaf" data-kind="armed" data-path="${path}" ${can ? "" : "disabled"}>${ic("shield", 18)}${esc(this._t("monAddArmed"))}</button>
       <button class="ag-btn" data-wf="mon-add-leaf" data-kind="time" data-path="${path}" ${can ? "" : "disabled"}>${ic("clock", 18)}${esc(this._t("monAddTime"))}</button>${path === "" ? `<button class="ag-btn" data-wf="mon-add-group" ${groups.length < MAX_GROUPS ? "" : "disabled"}>${ic("plus", 18)}${esc(this._t("monAddGroup"))}</button>` : ""}</div>`;
     const items = tree.items.map((item, i) => {
@@ -648,12 +654,12 @@ export class MonitorUi {
   pickHtml() {
     const p = this.pick;
     const chips = p.kind === "value" ? `<div class="ag-tools ag-pick-chips">${VALUE_FILTERS.map(([key, label]) => `<button class="ag-chip ${p.filter === key ? "on" : ""}" data-wf="mon-filter" data-value="${key}">${esc(this._t(label))}</button>`).join("")}</div>` : "";
-    const title = p.multi ? (p.kind === "value" ? "monPickValues" : "monPickDevices") : p.kind === "value" ? "monPickValue" : "monPickDevice";
+    const title = p.lock ? (p.multi ? "monPickLocks" : "monPickLock") : p.multi ? (p.kind === "value" ? "monPickValues" : "monPickDevices") : p.kind === "value" ? "monPickValue" : "monPickDevice";
     // Mehrere ankreuzen (1.146.0): der Hinweis nennt es, "Hinzufügen (N)" übernimmt; voll ist die Auswahl bei MAX_LEAVES Bedingungen der Regel
     const many = p.multi ? `<div class="ag-t2 ag-rtmany">${esc(this._t("monPickMany"))}</div><div class="ag-small ag-rtfull" ${p.sel.size < this._pickRoom() ? "hidden" : ""}>${esc(this._t("monPickFull", { max: MAX_LEAVES }))}</div>` : "";
     const apply = p.multi ? `<button class="ag-btn primary" data-wf="mon-pick-apply" ${p.sel.size ? "" : "disabled"}>${ic("check", 18)}<span>${esc(this._t("pickAdd", { count: p.sel.size }))}</span></button>` : "";
     return `<div class="ag-dlg-body ag-rt-pick">${iconTitle("search", "ag-tint ag-tint-monitor on", this._t(title))}
-      <div class="ag-t2">${esc(this._t(p.kind === "value" ? "monPickValueHint" : "monPickDeviceHint"))}</div>${many}
+      <div class="ag-t2">${esc(this._t(p.lock ? "monPickLockHint" : p.kind === "value" ? "monPickValueHint" : "monPickDeviceHint"))}</div>${many}
       <label class="list-search" style="margin-top:12px">${ic("search", 18)}<input type="search" data-wf="mon-q" value="${esc(p.q)}" placeholder="${esc(this._t("search"))}" aria-label="${esc(this._t("search"))}" autocomplete="off">
         <button type="button" class="ag-clear" data-wf="mon-q-clear" aria-label="${esc(this._t("clearSearch"))}" ${p.q ? "" : "hidden"}>${ic("close", 16)}</button></label>${chips}
       <div class="ag-elist ag-rtlist" style="margin-top:10px;max-height:min(46vh,380px)">${this.pickList()}</div>
@@ -671,13 +677,19 @@ export class MonitorUi {
     const q = p.q.trim().toLowerCase();
     // Messwerte nur aus der Sensorliste der Anlage (Konfiguration › Sensoren › Hinzufügen); Geräte mit Zuständen sind alle wählbar
     const mine = new Set(this.system?.monitor_sensors || []);
-    const list = this.ents.list.filter((e) => e.kind === p.kind && (e.kind !== "value" || mine.has(e.entity_id)) && (!group || group.includes(e.device_class))
+    // Schlösser (1.149.0): unter "Schloss" nur die der Anlage hinzugefügten; unter "Gerätezustand" keine mehr (dafür gibt es den eigenen Knopf),
+    // ausser dem Schloss, das die Bedingung schon trägt (bestehende Regeln bleiben bearbeitbar); unter "Messwert" nie
+    const locks = new Set(this.system?.locks || []);
+    const own = this._node(p.path)?.entity_id;
+    const isLock = (e) => e.entity_id.startsWith("lock.");
+    const fits = (e) => (p.lock ? isLock(e) && locks.has(e.entity_id) : e.kind === p.kind && (!isLock(e) || e.entity_id === own) && (e.kind !== "value" || mine.has(e.entity_id)));
+    const list = this.ents.list.filter((e) => fits(e) && (!group || group.includes(e.device_class))
       && (!q || `${e.name} ${e.area} ${e.entity_id}`.toLowerCase().includes(q)));
-    if (!list.length) return `<div class="ag-t2 ag-rtnone">${esc(this._t(this.ents.failed ? "rtLoadFailed" : p.kind === "value" && !mine.size ? "monNoValues" : "monNoDevices"))}</div>`;
+    if (!list.length) return `<div class="ag-t2 ag-rtnone">${esc(this._t(this.ents.failed ? "rtLoadFailed" : p.lock && !locks.size ? "monNoLocks" : p.kind === "value" && !mine.size ? "monNoValues" : "monNoDevices"))}</div>`;
     const full = p.multi && p.sel.size >= this._pickRoom();
     return list.slice(0, 200).map((e) => {
       const now = e.kind === "value" ? `${["unavailable", "unknown"].includes(e.state) ? "–" : e.state}${e.unit ? ` ${e.unit}` : ""}` : this.stateText(e.entity_id, e.state);
-      const body = `<span class="ag-oav">${ic(e.kind === "value" ? (e.device_class === "temperature" ? "thermo" : "gauge") : "sensor", 20)}</span>
+      const body = `<span class="ag-oav">${ic(e.kind === "value" ? (e.device_class === "temperature" ? "thermo" : "gauge") : isLock(e) ? "lockShut" : "sensor", 20)}</span>
         <span class="ag-grow"><b>${esc(e.name)}</b><small class="ag-t2">${esc([e.area, now].filter(Boolean).join(" · "))}</small></span>`;
       if (!p.multi) return `<button class="ag-rtent" data-wf="mon-choose" data-id="${esc(e.entity_id)}">${body}</button>`;
       const on = p.sel.has(e.entity_id);
@@ -942,13 +954,17 @@ export class MonitorUi {
       this.renderDlg();
     } else if (act === "mon-add-leaf") {
       const kind = el.dataset.kind;
-      const leaf = kind === "value" ? { kind, entity_id: "", op: "above", limit: "", upper: "" } : kind === "state" ? { kind, entity_id: "", state: "" }
+      // "Schloss" (1.149.0) legt eine Bedingung "Gerätezustand" an; nur die Auswahl ist eine andere
+      const lock = kind === "lock";
+      const leaf = kind === "value" ? { kind, entity_id: "", op: "above", limit: "", upper: "" } : kind === "state" || lock ? { kind: "state", entity_id: "", state: "" }
         : kind === "armed" ? { kind, modes: [] } : { kind, from: "22:00", to: "06:00", days: [] };
       const list = this._list(el.dataset.path);
       list.push(leaf);
       const path = el.dataset.path === "" ? String(list.length - 1) : `${el.dataset.path}.${list.length - 1}`;
-      if (kind === "value" || kind === "state") this.pick = { path, kind, q: "", filter: "all", multi: true, sel: new Set() };
+      if (lock) this._lockLeaves.add(leaf);
+      if (kind === "value" || kind === "state" || lock) this.pick = { path, kind: lock ? "state" : kind, lock, q: "", filter: "all", multi: true, sel: new Set() };
       this.renderDlg();
+      if (lock && !this.ents) this.load();
     } else if (act === "mon-incident") {
       this.form.incident = this.form.incident === false ? undefined : false;
       this.renderDlg();
@@ -977,7 +993,7 @@ export class MonitorUi {
       this.renderDlg();
     } else if (act === "mon-pick") {
       // Eine Bedingung ohne Gerät (neu, oder die Auswahl wurde mit "Zurück" verlassen): mehrere ankreuzen. Mit Gerät: nur dieses ersetzen.
-      this.pick = { path: el.dataset.path, kind: el.dataset.kind, q: "", filter: "all", multi: !this._node(el.dataset.path)?.entity_id, sel: new Set() };
+      this.pick = { path: el.dataset.path, kind: el.dataset.kind, lock: this._isLockLeaf(this._node(el.dataset.path)), q: "", filter: "all", multi: !this._node(el.dataset.path)?.entity_id, sel: new Set() };
       this.renderDlg();
       if (!this.ents) this.load();
     } else if (act === "mon-pick-back") {
@@ -1046,7 +1062,15 @@ export class MonitorUi {
   _fill(leaf, id) {
     const info = this.ents?.byId[id];
     leaf.entity_id = id;
-    if (leaf.kind === "state") leaf.state = info?.states?.includes(leaf.state) ? leaf.state : info?.states?.[0] || "on";
+    // Ein Schloss beginnt mit "entriegelt": das ist der Zustand, den man überwachen will (sonst der erste Zustand des Geräts)
+    const first = id.startsWith("lock.") && info?.states?.includes("unlocked") ? "unlocked" : info?.states?.[0];
+    if (leaf.kind === "state") leaf.state = info?.states?.includes(leaf.state) ? leaf.state : first || "on";
+  }
+
+  // Bedingung für ein Schloss: sie trägt schon eines, oder sie wurde über den Knopf "Schloss" angelegt und hat noch kein Gerät
+  _isLockLeaf(leaf) {
+    if (!leaf || leaf.kind !== "state") return false;
+    return leaf.entity_id ? leaf.entity_id.startsWith("lock.") && (this.system?.locks || []).includes(leaf.entity_id) : this._lockLeaves.has(leaf);
   }
 
   // Mehrere auf einmal (1.146.0, Wunsch des Nutzers 2026-12-05): jeder angekreuzte Sensor wird eine eigene Bedingung. Der erste füllt die Bedingung,
@@ -1063,6 +1087,8 @@ export class MonitorUi {
     const more = ids.slice(1).map((id) => {
       const leaf = p.kind === "value" ? { kind: "value", entity_id: "", op: first.op || "above", limit: "", upper: "" } : { kind: "state", entity_id: "", state: "" };
       this._fill(leaf, id);
+      // Mehrere Schlösser auf einmal: jede Bedingung beginnt mit "entriegelt" wie die erste (dafür überwacht man ein Schloss)
+      if (p.lock && first.state) leaf.state = first.state;
       return leaf;
     });
     list.splice(at + 1, 0, ...more);

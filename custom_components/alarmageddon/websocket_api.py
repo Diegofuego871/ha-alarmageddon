@@ -72,7 +72,10 @@ from .const import (
     CONF_MONITOR_ENABLED,
     CONF_ACCENT,
     ACCENTS,
+    CONF_LOCKS,
+    LOCK_RE,
     CONF_MONITOR_SENSORS,
+    MAX_LOCKS,
     CONF_MONITORS,
     CONF_ROUTINES,
     MODE_ENABLED_DEFAULT,
@@ -156,6 +159,8 @@ from .settings import DISPLAY_ENTITY_RE, EXCLUDE_ENTITY_RE, async_get_settings, 
 
 # So lange wartet die Antwort von "data" höchstens auf den Verlauf für "Letzte Änderung" (Sekunden)
 LAST_CHANGE_WAIT = 1.5
+
+LOCK_ID = re.compile(LOCK_RE)
 
 ALARM_SERVICES = {
     "off": "alarm_disarm",
@@ -293,9 +298,10 @@ async def _sensor_info(hass: HomeAssistant, extra: set[str], measures: bool = Tr
     live: dict[str, dict[str, Any] | None] = {}
     hardware: dict[str, Any] = {}
     if candidates:
-        states = [*hass.states.async_all("binary_sensor"), *hass.states.async_all("sensor")]
+        # Schlösser (1.149.0): immer Kandidaten, unabhängig von der Überwachung; reine Anzeige
+        states = [*hass.states.async_all("binary_sensor"), *hass.states.async_all("sensor"), *hass.states.async_all("lock")]
     else:
-        states = [state for state in (hass.states.get(entity_id) for entity_id in sorted(extra)) if state is not None and state.domain in ("binary_sensor", "sensor")]
+        states = [state for state in (hass.states.get(entity_id) for entity_id in sorted(extra)) if state is not None and state.domain in ("binary_sensor", "sensor", "lock")]
     settings = hass.data.get(DATA_SETTINGS)
     # Batterie und Empfang nur für die Geräte dieser Sensoren (1.141.0): bis 1.140.x lief dafür bei jedem Abruf die ganze Entitäts-Registry durch
     batteries, signals = device_sensors(hass, (reg.device_id for state in states if (reg := ent_reg.async_get(state.entity_id)) is not None and reg.device_id))
@@ -310,7 +316,8 @@ async def _sensor_info(hass: HomeAssistant, extra: set[str], measures: bool = Tr
             continue
         device_class = (reg.device_class or reg.original_device_class) if reg else None
         device_class = device_class or state.attributes.get("device_class")
-        if not measure and device_class not in SENSOR_CLASSES and state.entity_id not in extra:
+        lock = state.domain == "lock"
+        if not measure and not lock and device_class not in SENSOR_CLASSES and state.entity_id not in extra:
             continue
         device = dev_reg.async_get(reg.device_id) if reg and reg.device_id else None
         if device is not None and device.id not in live:
@@ -323,7 +330,7 @@ async def _sensor_info(hass: HomeAssistant, extra: set[str], measures: bool = Tr
             "name": display_name(hass, state.entity_id),
             "device_name": (device.name_by_user or device.name) if device else None,
             "device_class": device_class,
-            "type": "measure" if measure else sensor_type(hass, state.entity_id),
+            "type": "measure" if measure else "lock" if lock else sensor_type(hass, state.entity_id),
             "kind": "value" if measure else "state",
             "unit": state.attributes.get("unit_of_measurement") if measure else None,
             "area": area.name if area else None,
@@ -340,7 +347,7 @@ async def _sensor_info(hass: HomeAssistant, extra: set[str], measures: bool = Tr
         }
     # Gewählte Sensoren, die es (gerade) nicht gibt, trotzdem zeigen: der Nutzer soll sie entfernen können
     for entity_id in extra - out.keys():
-        out[entity_id] = {"name": entity_id, "device_class": None, "type": "measure" if entity_id.startswith("sensor.") else "other",
+        out[entity_id] = {"name": entity_id, "device_class": None, "type": "measure" if entity_id.startswith("sensor.") else "lock" if entity_id.startswith("lock.") else "other",
                           "kind": "value" if entity_id.startswith("sensor.") else "state", "unit": None, "area": None, "platform": None, "battery": None,
                           "signal": None, "signal_live": None, "manufacturer": None, "model": None, "sw_version": None, "device_id": None, "missing": True}
     # Anzeigenamen (1.126.0): `name` ist, was das Panel zeigt (mit eingeschaltetem Schalter der Anzeigename), `sensor_name` immer der Name des
@@ -373,7 +380,7 @@ def _chosen_sensors(hass: HomeAssistant) -> tuple[set[str], bool]:
         if entry.state is not ConfigEntryState.LOADED:
             continue
         ctl = entry.runtime_data.controller
-        chosen |= {e for mode in ctl.modes for e in ctl.zone(mode)} | set(ctl.sensor_overrides) | set(entry.options.get(CONF_SENSORS) or []) | set(entry.options.get(CONF_MONITOR_SENSORS) or [])
+        chosen |= {e for mode in ctl.modes for e in ctl.zone(mode)} | set(ctl.sensor_overrides) | set(entry.options.get(CONF_SENSORS) or []) | set(entry.options.get(CONF_MONITOR_SENSORS) or []) | ctl.locks()
         monitoring = monitoring or ctl.monitor_enabled
     return chosen, monitoring
 
@@ -396,7 +403,7 @@ async def _last_changes(hass: HomeAssistant, settings, entities: list[str]) -> d
     tried: set[str] = hass.data.setdefault(f"{DOMAIN}_changes_tried", set())
     # Nur Binärsensoren: ein Messwert (Temperatur ...) wechselt nie zwischen "offen" und "zu", sein Verlauf über 90 Tage ist aber der grösste
     # (bis 1.57.0 wurde er nach jedem Neustart von Home Assistant einmal ganz gelesen, und die Übersicht wartete darauf)
-    missing = [e for e in entities if e.startswith("binary_sensor.") and e not in settings.last_changes and e not in tried]
+    missing = [e for e in entities if e.startswith(("binary_sensor.", "lock.")) and e not in settings.last_changes and e not in tried]
     if missing:
         tried.update(missing)
 
@@ -431,7 +438,7 @@ async def ws_data(hass: HomeAssistant, connection, msg: dict[str, Any]) -> None:
             continue
         ctl = entry.runtime_data.controller
         zones = {mode: ctl.zone(mode) for mode in ctl.modes}
-        chosen |= {e for members in zones.values() for e in members} | set(ctl.sensor_overrides) | set(entry.options.get(CONF_SENSORS) or []) | set(entry.options.get(CONF_MONITOR_SENSORS) or [])
+        chosen |= {e for members in zones.values() for e in members} | set(ctl.sensor_overrides) | set(entry.options.get(CONF_SENSORS) or []) | set(entry.options.get(CONF_MONITOR_SENSORS) or []) | ctl.locks()
         systems.append(
             {
                 "entry_id": entry.entry_id,
@@ -444,6 +451,8 @@ async def ws_data(hass: HomeAssistant, connection, msg: dict[str, Any]) -> None:
                 "sensors": list(entry.options.get(CONF_SENSORS) or []),
                 # Messwert-Sensoren der Überwachung (1.48.0): eigene Liste, der Alarm sieht sie nie
                 "monitor_sensors": list(entry.options.get(CONF_MONITOR_SENSORS) or []),
+                # Schlösser (1.149.0): eigene Liste, reine Anzeige; der Alarm sieht sie nie
+                "locks": sorted(ctl.locks()),
                 # Einstellungen je Modus (0.10.0), für alle Modi, auch die abgeschalteten (1.17.12): sie behalten ihre Werte, und das
                 # Panel speichert sie mit. Fehlten sie hier, hielte das Panel den gespeicherten Stand für geändert ("1 Änderung").
                 "mode_settings": {
@@ -556,6 +565,7 @@ async def ws_data(hass: HomeAssistant, connection, msg: dict[str, Any]) -> None:
         # Sensoren, die in der Liste der Konfiguration stehen sollen (Auswahl über "+")
         vol.Optional("sensors"): [str],
         vol.Optional("monitor_sensors"): [str],
+        vol.Optional("locks"): [str],
         # Eigene Werte der Optionen pro Sensor; fehlt ein Sensor, gilt die Voreinstellung seiner Art
         vol.Optional("sensor_options"): {str: SENSOR_VALUES},
         # Einstellungen je Modus: Schalter und eigene Werte je Modus (nur Abweichungen von den Werten für alle Modi)
@@ -595,6 +605,15 @@ async def ws_save_zones(hass: HomeAssistant, connection, msg: dict[str, Any]) ->
             connection.send_error(msg["id"], "invalid_entity", "Only measured values can be listed here")
             return
         options[CONF_MONITOR_SENSORS] = sorted(set(msg["monitor_sensors"]))
+    if "locks" in msg:
+        # Schlösser (1.149.0): nur die Domain lock, nie etwas anderes (ein Schalter oder eine Sirene stünde sonst als "Sensor" in Übersicht und Plan)
+        if any(not LOCK_ID.match(e) for e in msg["locks"]):
+            connection.send_error(msg["id"], "invalid_entity", "Only locks can be listed here")
+            return
+        if len(set(msg["locks"])) > MAX_LOCKS:
+            connection.send_error(msg["id"], "too_many", "Too many locks")
+            return
+        options[CONF_LOCKS] = sorted(set(msg["locks"]))
     if "sensor_options" in msg:
         if any(not e.startswith("binary_sensor.") for e in msg["sensor_options"]):
             connection.send_error(msg["id"], "invalid_entity", "Only binary sensors can have sensor options")
@@ -2477,7 +2496,7 @@ async def ws_backup_delete(hass: HomeAssistant, connection, msg: dict[str, Any])
 @websocket_api.websocket_command(
     {
         vol.Required("type"): f"{DOMAIN}/sensor_history",
-        vol.Required("entity_id"): vol.All(str, vol.Match(r"^(binary_)?sensor\.[a-z0-9_]+$")),
+        vol.Required("entity_id"): vol.All(str, vol.Match(r"^(?:(?:binary_)?sensor|lock)\.[a-z0-9_]+$")),
         vol.Optional("kind", default="state"): vol.In(("state", "battery", "signal", "value")),
         vol.Optional("hours", default=24): vol.In((*STATE_HOURS, *BATTERY_HOURS)),
         vol.Optional("entry_id"): str,
@@ -2505,6 +2524,9 @@ async def ws_sensor_history(hass: HomeAssistant, connection, msg: dict[str, Any]
     entries = [e for e in hass.config_entries.async_entries(DOMAIN)
                if e.state is ConfigEntryState.LOADED
                and entity_id in (e.runtime_data.controller.monitor_sensors() if measure else e.runtime_data.controller.all_sensors())]
+    if entity_id.startswith("lock."):
+        # Ein Schloss (1.149.0): nur, wenn eine geladene Anlage es führt; nie der Verlauf eines beliebigen Schlosses
+        entries = [e for e in hass.config_entries.async_entries(DOMAIN) if e.state is ConfigEntryState.LOADED and entity_id in e.runtime_data.controller.locks()]
     if not entries:
         connection.send_error(msg["id"], "not_found", "Sensor is not monitored")
         return

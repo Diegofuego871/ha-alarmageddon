@@ -2606,6 +2606,12 @@ svg .ag-dl-i { background: none; }
 .ag-lk-sh { fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; transform-box: view-box; transform-origin: 16px 10px; }
 .ag-lk-bd { fill: currentColor; transform-box: view-box; transform-origin: 12px 15.5px; }
 .ag-pl-lock.on .ag-lk-sh { transform: translateY(-2.6px) rotate(24deg); }
+/* Schloss als Gerät (1.149.0): dasselbe gezeichnete Schloss; "open" = entriegelt oder offen. Nur auf dem Plan bewegt sich der Bügel kurz nach einem
+   echten Wechsel ("go", --lk-d wie oben), in Listen, Karten und Fenstern steht es still. */
+.ag-lkg.open .ag-lk-sh { transform: translateY(-2.6px) rotate(24deg); }
+.ag-lkg.go.open .ag-lk-sh { animation: ag-lk-open .4s ease-out var(--lk-d, 0ms) both; }
+.ag-lkg.go:not(.open) .ag-lk-sh { animation: ag-lk-close .4s ease-out var(--lk-d, 0ms) both; }
+.ag-lkg.go .ag-lk-bd { animation: ag-lk-nod .32s ease var(--lk-d, 0ms) both; }
 .ag-pl-lock.go.on .ag-lk-sh { animation: ag-lk-open .4s ease-out var(--lk-d, 0ms) both; }
 .ag-pl-lock.go:not(.on) .ag-lk-sh { animation: ag-lk-close .4s ease-out var(--lk-d, 0ms) both; }
 .ag-pl-lock.go .ag-lk-bd { animation: ag-lk-nod .32s ease var(--lk-d, 0ms) both; }

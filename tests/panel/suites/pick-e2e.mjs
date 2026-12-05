@@ -25,7 +25,8 @@ for (const lang of ["de", "en"]) {
     check(`${tag}: Hinzufügen gesperrt ohne Auswahl`, await s.ev("return r.querySelector('#ag-pick [data-sen=\"pick-add\"]').disabled"));
     // Pillen nur für vorhandene Arten (seit 1.72.0); Wasser mit eigener Pille (Wunsch des Nutzers 2026-11-20, 14:45), "Weitere" fehlt hier (nichts dafür)
     const pickPills = await s.ev("return [...r.querySelectorAll('#ag-pick [data-sen=\"pick-filter\"]')].map((b) => b.dataset.filter).join()");
-    check(`${tag}: Filterpillen nur für vorhandene Arten: Alle, Türen & Fenster, Bewegung, Wasser`, pickPills === 'all,openings,motion,water', pickPills);
+    // Schlösser (1.149.0) sind immer wählbar und haben eine eigene Pille
+    check(`${tag}: Filterpillen nur für vorhandene Arten: Alle, Türen & Fenster, Bewegung, Wasser, Schlösser`, pickPills === 'all,openings,motion,water,locks', pickPills);
     await s.tap('#ag-pick [data-sen="pick-filter"][data-filter="water"]');
     check(`${tag}: Filter Wasser zeigt nur den Wassermelder`, await s.waitFor("const l=[...r.querySelectorAll('#ag-pick [data-sen=\"pick-toggle\"]')]; return l.length === 1 && l[0].dataset.ent === 'binary_sensor.wasser_keller'"));
     await s.tap('#ag-pick [data-sen="pick-filter"][data-filter="motion"]');

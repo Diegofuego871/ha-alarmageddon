@@ -7,6 +7,16 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [1.149.0] - 2026-12-05
+
+### Hinzugefügt
+
+- Schlösser als reine Anzeige: "Sensoren hinzufügen" (Konfiguration › Sensoren) hat die neue Pille "Schlösser". Ein Schloss, das einer Anlage hinzugefügt ist, steht in der Übersicht (Liste und Karten), in der Sensortabelle und lässt sich wie jeder Sensor auf dem Plan platzieren. Es zeigt "verriegelt", "entriegelt", "offen" oder "klemmt"; entriegelt steht in der Akzentfarbe wie eine offene Tür, klemmt und nicht erreichbar als Störung. Ein Schloss löst nie einen Alarm aus, gehört nie zu einer Zone, hält nie das Scharfschalten auf, und Alarmageddon bedient es nie.
+- Das Schloss trägt das Symbol, das für "Ansicht sperren" des Plans gezeichnet wurde, mit geschlossenem oder offenem Bügel. Auf dem Plan bewegt sich der Bügel kurz, wenn der Zustand wirklich wechselt.
+- Sensoransicht eines Schlosses: Zustand mit "seit", Verlauf über die Zeit mit der Liste der Ereignisse, Batterie und Empfang, wo vorhanden, und ein Anzeigename wie bei jedem Sensor.
+- Überwachung, Editor einer Regel: ein neuer Knopf "Schloss" bietet nur die Schlösser an, die dieser Anlage hinzugefügt sind (mehrere lassen sich auf einmal ankreuzen). Unter "Gerätezustand" werden Schlösser nicht mehr angeboten; bestehende Regeln mit einem Schloss bleiben gültig.
+- Schlösser zählen für die Wartungsmeldungen "Batterie schwach" und "Sensor nicht erreichbar" und lassen sich dort wie jeder Sensor ausschliessen. Die Liste der Schlösser gehört zum Backup.
+
 ## [1.148.0] - 2026-12-05
 
 Enthält die Änderungen aus 1.147.1.
@@ -3372,6 +3382,7 @@ Erste Vorabversion: der Kern der Alarmanlage mit Unterstützung für Apple HomeK
 - **Neustart:** Zustand, Verzögerungen und Alarm laufen nach einem Neustart oder beim Ändern der Optionen weiter. Eine Eingangsverzögerung, die während des Neustarts abgelaufen ist, wird zum Alarm. Ein Sensor, der aus "nicht verfügbar" als offen zurückkommt, löst nicht aus.
 - **Sprachen:** Englisch und Deutsch.
 
+[1.149.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.149.0
 [1.148.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.148.0
 [1.147.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.147.0
 [1.146.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.146.0

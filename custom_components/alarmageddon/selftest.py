@@ -299,11 +299,14 @@ def check_entry(hass: HomeAssistant, entry: ConfigEntry, cfg: dict[str, Any], no
     healthcheck = hass.data.get(DATA_HEALTHCHECK)
     c.health = {i["id"]: i for i in healthcheck.items()} if healthcheck is not None and healthcheck.started else None
     # Was die Wartung schon als "nicht erreichbar" meldet: dort nur "fehlt"
-    maintained = alarm_sensors | ctl.monitor_sensors()
+    maintained = alarm_sensors | ctl.monitor_sensors() | ctl.locks()
     for sensor in sorted(alarm_sensors):
         c.entity(sensor, {"area": "sensors"}, "sensor", unavailable=False)
     for sensor in sorted(ctl.monitor_sensors()):
         c.entity(sensor, {"area": "sensors", "monitor": True}, "sensor", unavailable=False)
+    # Schlösser (1.149.0): wie die Messwerte nur "fehlt"; gelesen wird nur der Zustand, nie ein Dienst
+    for lock in sorted(ctl.locks()):
+        c.entity(lock, {"area": "sensors"}, "sensor", unavailable=False)
 
     active = set(ctl.modes) | ({WORKFLOW_ALWAYS} if ctl.always_enabled else set())
     alarm_targets = list(cfg.get("alarm_targets") or [])

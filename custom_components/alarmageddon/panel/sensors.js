@@ -3,7 +3,7 @@
 // Änderungen sind ein Entwurf mit "Abbrechen" und "Speichern" (Regel aus ha-device-panel).
 
 const V = new URL(import.meta.url).search;
-const { ic, esc, fmtDur, DC, MODE_KEY, MODE_ICON, OPTIONS, TYPES, DEFAULT_PRESETS, errText, sensorKind, sensorFilters, optionShown, perModeIcon, matchQuery, searchField, iconTitle, chapter } = await import(`./common.js${V}`);
+const { ic, esc, fmtDur, DC, MODE_KEY, MODE_ICON, OPTIONS, TYPES, DEFAULT_PRESETS, errText, sensorKind, sensorFilters, sensorArt, lockView, optionShown, perModeIcon, matchQuery, searchField, iconTitle, chapter } = await import(`./common.js${V}`);
 const { loaderHtml, loaderStart } = await import(`./loader.js${V}`);
 
 const ALL_MODES = ["home", "away", "night"];
@@ -64,6 +64,8 @@ export class SensorsUi {
         sensors: new Set(this.baseSensors(s)),
         // Messwert-Sensoren der Überwachung (1.48.0): eigene Liste, ohne Zonen und Optionen des Alarms
         monitorSensors: new Set(s.monitor_sensors || []),
+        // Schlösser (1.149.0): eigene Liste, reine Anzeige, ohne Zonen und Optionen des Alarms
+        locks: new Set(s.locks || []),
         opts: JSON.parse(JSON.stringify(s.sensor_options || {})),
         // Einstellungen pro Modus: Schalter und eigene Werte je Modus (nur Abweichungen von den Werten für alle Modi)
         perMode: Boolean(s.per_mode_sensors),
@@ -103,6 +105,9 @@ export class SensorsUi {
     const baseMon = new Set(s.monitor_sensors || []);
     for (const id of d.monitorSensors) if (!baseMon.has(id)) out.add(id);
     for (const id of baseMon) if (!d.monitorSensors.has(id)) out.add(id);
+    const baseLocks = new Set(s.locks || []);
+    for (const id of d.locks) if (!baseLocks.has(id)) out.add(id);
+    for (const id of baseLocks) if (!d.locks.has(id)) out.add(id);
     const baseOpts = s.sensor_options || {};
     for (const id of new Set([...Object.keys(baseOpts), ...Object.keys(d.opts)])) {
       if (JSON.stringify(sortKeys(baseOpts[id] || {})) !== JSON.stringify(sortKeys(d.opts[id] || {}))) out.add(id);
@@ -264,7 +269,7 @@ export class SensorsUi {
   _chosen() {
     const d = this.ensureDraft();
     if (!d) return [];
-    return Object.entries(this.host._known()).filter(([id, info]) => (info.kind === "value" ? this.monitorOn && d.monitorSensors.has(id) : d.sensors.has(id)));
+    return Object.entries(this.host._known()).filter(([id, info]) => (info.kind === "value" ? this.monitorOn && d.monitorSensors.has(id) : info.type === "lock" ? d.locks.has(id) : d.sensors.has(id)));
   }
 
   // Pillen der Liste: nur Arten, die in der Liste vorkommen; fällt die gewählte weg, gilt "Alle"
@@ -315,7 +320,7 @@ export class SensorsUi {
     const changed = this.host._isSaved(this) ? new Set() : this.changedIds();
     this.renderModeBar();
     if (!rows.length) {
-      const none = !this.draft.sensors.size && !(this.monitorOn && this.draft.monitorSensors.size);
+      const none = !this.draft.sensors.size && !this.draft.locks.size && !(this.monitorOn && this.draft.monitorSensors.size);
       this.host._setHtml(body, `<div class="ag-card ag-empty"><span class="ag-t2">${esc(this._t(none ? "noSensorsChosen" : "noSensors"))}</span>${none ? `<button class="ag-btn primary" data-sen="add">${ic("plus", 18)}${esc(this._t("addSensors"))}</button>` : ""}</div>`);
     }
     else this.host._setHtml(body, this._table(rows, changed));
@@ -345,6 +350,13 @@ export class SensorsUi {
     const st = h._state(r.id)?.state;
     const [icon, label] = DC[r.info.device_class] || [r.info.kind === "value" ? "gauge" : "sensor", "dcOther"];
     const cls = r.info.missing ? "missing" : st === "on" ? "open" : "";
+    if (r.info.type === "lock") {
+      // Schloss (1.149.0): Art und Zustand; keine Optionen des Alarms
+      const lv = lockView(st);
+      const b = h._battery(r.id);
+      const batt = b === null ? `<span class="ag-batt">${r.info.battery ? "–" : esc(this._t("mains"))}</span>` : `<span class="ag-batt ${b < this.host._lowBattery() ? "low" : ""}">${b} %</span>`;
+      return { av: `<span class="ag-av ${r.info.missing ? "missing" : lv.open ? "open" : ""}">${ic(r.info.missing ? "offline" : lv.icon, 18)}</span>`, sub: r.info.missing ? this._t("missing") : [this._t("typeLock"), this._t(lv.text)].join(" · "), batt, ownDot: "" };
+    }
     if (r.info.kind === "value") {
       // Messwert: Art und aktueller Wert; keine Optionen des Alarms
       const unit = h._state(r.id)?.attributes?.unit_of_measurement || r.info.unit || "";
@@ -385,23 +397,28 @@ export class SensorsUi {
       const bits = this._bits(r);
       body.push(`<tr class="ag-clickrow ${changed.has(r.id) ? "changed" : ""} ${this.detail === r.id ? "sel" : ""}" data-row="${esc(r.id)}"><td><div class="ag-nm">${nar ? "" : bits.av}<div>${esc(r.name)}${bits.ownDot}<small>${esc(bits.sub)}</small></div></div></td>
         ${modes.map((m) => {
-          if (r.info.kind === "value") return `<td class="z ${m === cur ? "cur" : ""}">${this._offBox()}</td>`;
+          if (this._passive(r.info)) return `<td class="z ${m === cur ? "cur" : ""}">${this._offBox(r.info)}</td>`;
           const on = d.zones[m].has(r.id);
           return `<td class="z ${m === cur ? "cur" : ""}"><button class="ag-box ${on ? "on" : ""}" data-box data-mode="${m}" data-ent="${esc(r.id)}" role="checkbox" aria-checked="${on}" aria-label="${esc(`${r.name}: ${this._t(MODE_KEY[m])}`)}">${on ? ic("check", 18) : ""}</button></td>`;
         }).join("")}
-        ${this.alwaysOn ? `<td class="z ${cur === "always" ? "cur" : ""}">${r.info.kind === "value" ? this._offBox() : this._alwaysBox(r)}</td>` : ""}${nar ? "" : `<td class="z">${r.info.kind === "value" ? this._offToggle() : this._entryToggle(r)}</td>`}
+        ${this.alwaysOn ? `<td class="z ${cur === "always" ? "cur" : ""}">${this._passive(r.info) ? this._offBox(r.info) : this._alwaysBox(r)}</td>` : ""}${nar ? "" : `<td class="z">${this._passive(r.info) ? this._offToggle(r.info) : this._entryToggle(r)}</td>`}
         <td class="ag-acts"><div class="ag-wf-btns ag-senbtns">${nar ? "" : `<button class="ag-iconbtn" data-sen="remove" data-ent="${esc(r.id)}" aria-label="${esc(`${r.name}: ${this._t("removeSensor")}`)}" title="${esc(this._t("removeSensor"))}">${ic("trash", 18)}</button>`}<button class="ag-iconbtn" data-sen="detail" data-ent="${esc(r.id)}" aria-label="${esc(`${r.name}: ${this._t("editSensor")}`)}" title="${esc(this._t("editSensor"))}">${ic("pencil", 18)}</button></div></td></tr>`);
     }
     return `<div class="ag-card ag-table-wrap ag-stickwrap"><table class="ag-table">${head}${body.join("")}</table></div>`;
   }
 
   // Messwerte gehören nie in eine Zone, sind nie "Immer aktiv" und haben keine Eingangsverzögerung: ausgegraut, nicht bedienbar (Vorgabe des Nutzers, 2026-11-16)
-  _offBox() {
-    return `<span class="ag-box dis" aria-disabled="true" role="presentation" title="${esc(this._t("measureOnlyHint"))}"></span>`;
+  // Dasselbe gilt für Schlösser (1.149.0): reine Anzeige
+  _passive(info) {
+    return info?.kind === "value" || info?.type === "lock";
   }
 
-  _offToggle() {
-    return `<button class="ag-toggle" disabled aria-disabled="true" tabindex="-1" aria-label="${esc(this._t("colEntry"))}" title="${esc(this._t("measureOnlyHint"))}"></button>`;
+  _offBox(info) {
+    return `<span class="ag-box dis" aria-disabled="true" role="presentation" title="${esc(this._t(info?.type === "lock" ? "lockOnlyHint" : "measureOnlyHint"))}"></span>`;
+  }
+
+  _offToggle(info) {
+    return `<button class="ag-toggle" disabled aria-disabled="true" tabindex="-1" aria-label="${esc(this._t("colEntry"))}" title="${esc(this._t(info?.type === "lock" ? "lockOnlyHint" : "measureOnlyHint"))}"></button>`;
   }
 
   // "Immer aktiv" (Rauch, Wasser, Gas lösen auch bei deaktivierter Anlage aus) als Kästchen in der Übersicht: wirksamer Wert, eigener Wert ist ein Punkt
@@ -486,6 +503,17 @@ export class SensorsUi {
     const headChips = `<div class="ag-sv-meta">${[this._t(label), info.area, info.integration].filter(Boolean).map((p) => `<span class="ag-sv-mchip">${esc(p)}</span>`).join('<i aria-hidden="true"> · </i>')}</div>`;
     const aliasRow = `<div class="ag-orow ag-aliasrow"><span class="ag-oav ${alias ? "on" : ""}">${ic("label", 20)}</span><span class="ag-tgap" aria-hidden="true"></span><div class="ag-otx"><b>${esc(this._t("aliasTitle"))}</b><small data-alias-value>${esc(alias ? this._t("aliasQuoted", { name: alias }) : this._t("aliasNone"))}</small></div>
       <button type="button" class="ag-iconbtn ag-pl-round ag-aliasbtn" data-sen="alias" data-ent="${esc(id)}" title="${esc(this._t("aliasEdit"))}" aria-label="${esc(this._t("aliasEdit"))}">${ic("pencil", 18)}</button></div>`;
+    if (info.type === "lock") {
+      // Schloss (1.149.0): nur Anzeigename, Zustand und der Hinweis "Nur Anzeige"; keine Optionen des Alarms
+      const lv = lockView(h._state(id)?.state);
+      const chips = `<div class="ag-sv-meta">${[this._t("typeLock"), info.area, info.integration].filter(Boolean).map((p) => `<span class="ag-sv-mchip">${esc(p)}</span>`).join('<i aria-hidden="true"> · </i>')}</div>`;
+      return `<div class="ag-side-head"><span class="ag-shield" style="width:46px;height:46px;border-radius:14px;background:var(--ag-primary-soft);color:var(--ag-primary)">${ic(lv.icon, 24)}</span>
+        <div style="flex:1;min-width:0"><h3>${esc(headTitle)}</h3>${headSecond}${chips}</div>
+        <button class="ag-iconbtn" data-sen="close-detail" aria-label="${esc(this._t("cancel"))}">${ic("close", 22)}</button></div>
+        <div class="ag-side-body">${aliasRow}<div class="ag-label" style="margin-top:14px">${esc(this._t("lockNow"))}</div><div class="ag-measure" data-lock-state><b>${esc(info.missing ? this._t("missing") : this._t(lv.text))}</b></div>
+          <div class="ag-t2 ag-small" style="margin-top:8px" data-lock-hint>${esc(this._t("lockSheetHint"))}</div>
+          <button class="ag-btn" data-sen="remove" data-ent="${esc(id)}" style="margin-top:16px">${ic("trash", 18)}${esc(this._t("removeSensor"))}</button></div>`;
+    }
     if (info.kind === "value") {
       const unit = h._state(id)?.attributes?.unit_of_measurement || info.unit || "";
       const st = h._state(id)?.state;
@@ -607,7 +635,7 @@ export class SensorsUi {
     this.saving = true;
     this.renderFoot();
     try {
-      const saved = await h._hass.callWS({ type: "alarmageddon/save_zones", entry_id: s.entry_id, zones, entry_sensors: [...d.entrySensors].sort(), sensor_options: d.opts, sensors: [...d.sensors].sort(), monitor_sensors: [...d.monitorSensors].sort(), per_mode_sensors: d.perMode, sensor_modes: d.modeOpts });
+      const saved = await h._hass.callWS({ type: "alarmageddon/save_zones", entry_id: s.entry_id, zones, entry_sensors: [...d.entrySensors].sort(), sensor_options: d.opts, sensors: [...d.sensors].sort(), monitor_sensors: [...d.monitorSensors].sort(), locks: [...d.locks].sort(), per_mode_sensors: d.perMode, sensor_modes: d.modeOpts });
       // Sofort als gespeichert zeigen; die Anlage lädt neu, die Daten kommen gleich nach
       s.zones = zones;
       s.entry_sensors = [...d.entrySensors].sort();
@@ -616,6 +644,7 @@ export class SensorsUi {
       s.sensor_modes = JSON.parse(JSON.stringify(d.modeOpts));
       s.sensors = [...d.sensors].sort();
       s.monitor_sensors = [...d.monitorSensors].sort();
+      s.locks = [...d.locks].sort();
       this.draft = null;
       this.saveState = "saved";
       this.host._markSaved(this); // Punkte "ungespeichert" verschwinden sofort
@@ -636,6 +665,7 @@ export class SensorsUi {
     const d = this.ensureDraft();
     d.sensors.delete(id);
     d.monitorSensors.delete(id);
+    d.locks.delete(id);
     for (const m of ALL_MODES) d.zones[m].delete(id);
     d.entrySensors.delete(id);
     delete d.opts[id];
@@ -662,7 +692,7 @@ export class SensorsUi {
   // Alles, was das Fenster anbieten kann: erkannt und noch nicht in der Liste; Messwerte nur bei eingeschalteter Überwachung (eigene Liste)
   _pickPool() {
     return Object.entries(this.host._known())
-      .filter(([id, info]) => !info.missing && !this.draft.sensors.has(id) && !this.draft.monitorSensors.has(id) && (info.kind !== "value" || this.monitorOn));
+      .filter(([id, info]) => !info.missing && !this.draft.sensors.has(id) && !this.draft.monitorSensors.has(id) && !this.draft.locks.has(id) && (info.kind !== "value" || this.monitorOn));
   }
 
   // Pillen des Fensters: nur Arten, die es anbieten kann (gewählt oder nicht, ohne Suche); fällt die gewählte weg, gilt "Alle"
@@ -702,7 +732,8 @@ export class SensorsUi {
     let area = null;
     return rows.map((r) => {
       const on = this.pick.sel.has(r.id);
-      const [icon, label] = DC[r.info.device_class] || [r.info.kind === "value" ? "gauge" : "sensor", "dcOther"];
+      // Ein Schloss (1.149.0) trägt immer das Schloss-Symbol und die Art "Schloss", unabhängig von einer Geräteklasse
+      const [icon, label] = sensorArt(r.info);
       const head = r.area !== area ? `<div class="ag-group-label" style="padding:8px 10px 2px">${esc((area = r.area))}</div>` : "";
       return `${head}<button class="ag-erow ${on ? "on" : ""}" data-sen="pick-toggle" data-ent="${esc(r.id)}" role="checkbox" aria-checked="${on}">
         <span class="ag-box ${on ? "on" : ""}">${on ? ic("check", 18) : ""}</span><span class="ag-av">${ic(icon, 18)}</span>
@@ -757,7 +788,10 @@ export class SensorsUi {
 
   addPicked() {
     const d = this.ensureDraft();
-    for (const id of this.pick.sel) (this.host._sensor(id).kind === "value" ? d.monitorSensors : d.sensors).add(id);
+    for (const id of this.pick.sel) {
+      const info = this.host._sensor(id);
+      (info.kind === "value" ? d.monitorSensors : info.type === "lock" ? d.locks : d.sensors).add(id);
+    }
     this.pick = null;
     this.saveState = null;
     this.host._closeDialog("ag-pick");
@@ -1210,7 +1244,7 @@ export class SensorsUi {
       input.dispatchEvent(new Event("input", { bubbles: true }));
       input.focus();
     } else if (act === "all") {
-      const rows = this.rows().filter((r) => r.info.kind !== "value"); // Messwerte gehören in keine Zone
+      const rows = this.rows().filter((r) => !this._passive(r.info)); // Messwerte und Schlösser gehören in keine Zone
       const mode = el.dataset.mode;
       const value = !rows.every((r) => this.draft.zones[mode].has(r.id));
       rows.forEach((r) => this.setZone(r.id, mode, value));

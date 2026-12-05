@@ -42,6 +42,9 @@
     "sensor.kuehlschrank_temperatur": { name: "Kühlschrank Temperatur", device_class: "temperature", area: "Küche", platform: "matter", integration: "Matter", battery: null, kind: "value", unit: "°C" },
     "sensor.keller_luftfeuchtigkeit": { name: "Keller Luftfeuchtigkeit", device_class: "humidity", area: "Keller", platform: "zha", integration: "Zigbee Home Automation", battery: "sensor.keller_luftfeuchtigkeit_batterie", kind: "value", unit: "%" },
     "sensor.wohnzimmer_co2": { name: "Wohnzimmer CO2", device_class: "carbon_dioxide", area: "Wohnzimmer", platform: "esphome", integration: "ESPHome", battery: null, kind: "value", unit: "ppm" },
+    // Schlösser (1.149.0): reine Anzeige, eigene Liste der Anlage (`locks`), nie in Zonen. Immer Kandidaten; ?locks=1 fügt beide der ersten Anlage hinzu
+    "lock.haustuer": { name: "Haustür Schloss", device_class: null, area: "Flur", platform: "matter", integration: "Matter", battery: "sensor.haustuer_schloss_batterie", kind: "state", lock: true },
+    "lock.keller": { name: "Kellertür Schloss", device_class: null, area: "Keller", platform: "zha", integration: "Zigbee Home Automation", battery: null, kind: "state", lock: true },
   };
   // Bereiche von Home Assistant (Plan, seit 1.119.0): aus den Bereichen der Sensoren, dazu einer ohne Sensoren; die Kennung wie in HA aus dem Namen
   const areaSlug = (name) => name.toLowerCase().replace(/ä/g, "a").replace(/ö/g, "o").replace(/ü/g, "u").replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "");
@@ -68,7 +71,7 @@
   for (const [id, info] of Object.entries(SENSORS)) {
     const key = id.split(".")[1];
     const [manufacturer, model, sw] = DEV[info.platform] || [null, null, null];
-    Object.assign(info, { type: info.kind === "value" ? "measure" : TYPE[info.device_class] || "other", manufacturer, model, sw_version: sw, signal: key in SIGNAL ? `sensor.${key}_signal` : null });
+    Object.assign(info, { type: info.kind === "value" ? "measure" : info.lock ? "lock" : TYPE[info.device_class] || "other", manufacturer, model, sw_version: sw, signal: key in SIGNAL ? `sensor.${key}_signal` : null });
   }
   // ZHA und Bluetooth (1.41.0): Empfang direkt vom Server, ohne Entität. ?ble=1: Küchenfenster hört der Server mit -61 dBm, die Terrassentür gerade nicht
   if (params.get("ble") === "1") {
@@ -127,6 +130,9 @@
       events: [ { t: iso(20 * 60e3), state: "disarmed", mode: null, by: "Automation" } ] },
   ];
   // ?single=e_garage: nur diese Anlage (der Schalter "Gemeinsame Daten zurücksetzen" erscheint nur bei genau einer Anlage, 1.94.0)
+  // ?locks=1 (1.149.0): beide Schlösser gehören zur ersten Anlage
+  for (const sys of window.__systems) sys.locks = [];
+  if (params.get("locks") === "1" && window.__systems[0]) window.__systems[0].locks = ["lock.haustuer", "lock.keller"];
   if (params.get("single")) window.__systems = window.__systems.filter((x) => x.entry_id === params.get("single"));
   // Einrichtungsassistent (1.69.0): wie der Server je Anlage ein Zustand. Bestehende Anlagen sind eingerichtet; ?wizard=open öffnet ihn für "Haus"
   // (?wzstep=zones: bei diesem Schritt), neue Anlagen (create_system) bekommen ihn. "Heute" lässt sich mit window.__wzToday ("JJJJ-MM-TT") setzen.
@@ -165,6 +171,9 @@
     states[id] = { entity_id: id, state, attributes: { friendly_name: SENSORS[id]?.name, ...attributes }, last_changed: new Date(changed).toISOString() };
   };
   for (const id of BINARY) set(id, "off", { device_class: SENSORS[id].device_class });
+  set("lock.haustuer", "locked", {}, now - 3 * 3600e3);
+  set("lock.keller", "locked", {}, now - 26 * 3600e3);
+  set("sensor.haustuer_schloss_batterie", "64", { device_class: "battery", unit_of_measurement: "%" });
   for (const [id, v] of [["sensor.kuehlschrank_temperatur", "5.4"], ["sensor.keller_luftfeuchtigkeit", "58"], ["sensor.wohnzimmer_co2", "720"]]) set(id, v, { device_class: SENSORS[id].device_class, unit_of_measurement: SENSORS[id].unit, state_class: "measurement" });
   for (const id of HOUSE_IDS) set(id, "21.0", { device_class: "temperature", unit_of_measurement: "°C", state_class: "measurement" });
   set("binary_sensor.garagentor", "on", { device_class: "garage_door" }, now - 12 * 60e3);
@@ -562,7 +571,7 @@
     if (msg.type === "alarmageddon/data" || msg.type === "alarmageddon/sensor_candidates") {
       // Wie der Server (seit 1.60.0): "data" nennt nur die Sensoren der Anlagen (Zonen, Liste, eigene Werte, Überwachung), die Kandidaten
       // des ganzen Hauses kommen erst mit "sensor_candidates" (Fenster "Sensoren hinzufügen")
-      const chosen = new Set(window.__systems.flatMap((sys) => [...Object.values(sys.zones || {}).flat(), ...(sys.sensors || []), ...(sys.monitor_sensors || []), ...Object.keys(sys.sensor_options || {})]));
+      const chosen = new Set(window.__systems.flatMap((sys) => [...Object.values(sys.zones || {}).flat(), ...(sys.sensors || []), ...(sys.monitor_sensors || []), ...(sys.locks || []), ...Object.keys(sys.sensor_options || {})]));
       const all = msg.type === "alarmageddon/sensor_candidates";
       const sensors = {};
       for (const [id, info] of Object.entries(SENSORS)) {
@@ -587,7 +596,7 @@
         healthchecks: window.__systems.length ? window.__healthchecks.map((i) => ({ ...i, log: window.__hcLogBrief(i) })) : [], healthcheck_max: 5,
         plans: window.__planPayload(msg.plan_revs, msg.plan_tag),
         // Letzte echte Änderung (offen <-> zu) vom Server; die meisten Sensoren haben (noch) keine
-        last_changes: { "binary_sensor.haustuer": iso(5 * 86400e3), "binary_sensor.fenster_kueche": iso(2 * 3600e3) },
+        last_changes: { "binary_sensor.haustuer": iso(5 * 86400e3), "binary_sensor.fenster_kueche": iso(2 * 3600e3), ...(chosen.has("lock.haustuer") ? { "lock.haustuer": iso(3 * 3600e3) } : {}) },
         notify_services: [...baseServices, ...window.__groups.own.map((g) => g.service), ...window.__groups.ha.map((g) => g.service)].sort(),
         // Empfängergruppen (1.100.0): eigene (mit Dienst) und die von Home Assistant (nur lesbar); `?groups=sample` füllt sie mit erfundenen Beispielen
         recipient_groups: { own: window.__groups.own.map((g) => ({ ...JSON.parse(JSON.stringify(g)), used: true, delivery: window.__dlStatus(g.service) })), ha: window.__groups.ha.map((g) => ({ ...JSON.parse(JSON.stringify(g)), delivery: window.__dlStatus(g.service) })), max: 20, max_members: 20, name_max: 40 },
@@ -942,7 +951,8 @@
       const values = Object.entries(SENSORS).filter(([, i]) => i.kind === "value").map(([id, i]) => ({ entity_id: id, name: i.name, kind: "value", area: i.area || "", device_class: i.device_class, unit: i.unit, states: [], state: states[id].state }));
       const devices = [["binary_sensor.garagentor", "Garagentor", "Garage", "garage_door"], ["binary_sensor.haustuer", "Haustür", "Flur", "door"], ["binary_sensor.wasser_keller", "Wassermelder Keller", "", "moisture"]]
         .map(([id, name, area, dc]) => ({ entity_id: id, name, kind: "state", area, device_class: dc, unit: "", states: ["on", "off"], state: states[id].state }));
-      return { entities: [...values, ...devices, { entity_id: "switch.steckdose_flur", name: "Steckdose Flur", kind: "state", area: "Flur", device_class: "", unit: "", states: ["on", "off"], state: "off" }] };
+      const locks = Object.entries(SENSORS).filter(([, i]) => i.lock).map(([id, i]) => ({ entity_id: id, name: i.name, kind: "state", area: i.area || "", device_class: "", unit: "", states: ["locked", "unlocked", "jammed", "open"], state: states[id].state }));
+      return { entities: [...values, ...devices, ...locks, { entity_id: "switch.steckdose_flur", name: "Steckdose Flur", kind: "state", area: "Flur", device_class: "", unit: "", states: ["on", "off"], state: "off" }] };
     }
     if (msg.type === "alarmageddon/routine_entities") {
       return { entities: [
@@ -1138,7 +1148,7 @@
       // Ausnahmen der Wartungsmeldungen (1.146.0) wie der Server: nur die zwei Meldungen, nur Kennungen in fester Form, je Meldung zusammengeführt
       if (incoming.exclude !== undefined) {
         const ok = incoming.exclude && typeof incoming.exclude === "object" && !Array.isArray(incoming.exclude) && Object.entries(incoming.exclude).every(([k, v]) => ["battery_low", "sensor_unavailable"].includes(k)
-          && Array.isArray(v) && v.length <= 500 && v.every((e) => typeof e === "string" && /^(?:binary_sensor|sensor)\.[a-z0-9_]{1,200}$/.test(e)));
+          && Array.isArray(v) && v.length <= 500 && v.every((e) => typeof e === "string" && /^(?:binary_sensor|sensor|lock)\.[a-z0-9_]{1,200}$/.test(e)));
         if (!ok) throw { code: "invalid_format", message: "exclude" };
       }
       const exclude = { battery_low: [], sensor_unavailable: [], ...(window.__notify.exclude || {}), ...(incoming.exclude || {}) };
@@ -1238,6 +1248,12 @@
       sys.entry_sensors = [...msg.entry_sensors];
       if (msg.sensors) sys.sensors = [...msg.sensors];
       if (msg.monitor_sensors) sys.monitor_sensors = [...msg.monitor_sensors];
+      // Schlösser wie der Server: nur die Domain lock, sonst abgelehnt
+      if (msg.locks) {
+        if (msg.locks.some((e) => !/^lock\.[a-z0-9_]{1,200}$/.test(e))) throw err("invalid_entity", "Only locks can be listed here");
+        sys.locks = [...new Set(msg.locks)].sort();
+      }
+      (window.__zoneSaves = window.__zoneSaves || []).push(JSON.parse(JSON.stringify(msg)));
       if (msg.sensor_options) sys.sensor_options = JSON.parse(JSON.stringify(msg.sensor_options));
       if (typeof msg.per_mode_sensors === "boolean") sys.per_mode_sensors = msg.per_mode_sensors;
       if (msg.sensor_modes) sys.sensor_modes = JSON.parse(JSON.stringify(msg.sensor_modes));
@@ -1543,6 +1559,8 @@
       PL.floors[0].rooms[0].sensors.push("sensor.keller_luftfeuchtigkeit");
       PL.floors[1].marks.push({ e: "sensor.kuehlschrank_temperatur", x: 520, y: 120 });
     }
+    // ?locks=1 (1.149.0): das Schloss der Haustür steht im Erdgeschoss auf dem Plan, das der Kellertür ist noch nicht platziert
+    if (params.get("locks") === "1") PL.floors[1].marks.push({ e: "lock.haustuer", x: 700, y: 300 });
     // ?planlabel=manual (1.141.0): der Name der Küche steht an einem frei gewählten Punkt (oben rechts in der Küche)
     if (params.get("planlabel") === "manual") Object.assign(PL.floors[1].rooms[1], { label: "manual", lx: 500, ly: 80 });
     window.__aliasesFromPlan();
@@ -1639,7 +1657,7 @@
         if (!area) throw err("invalid_room");
       }
       for (const m of f.marks) {
-        if (!/^(?:binary_sensor|sensor)\.[a-z0-9_]+$/.test(m.e) || marked.has(m.e)) throw err("invalid_plan");
+        if (!/^(?:binary_sensor|sensor|lock)\.[a-z0-9_]+$/.test(m.e) || marked.has(m.e)) throw err("invalid_plan");
         if (!(m.x >= 0 && m.x <= 1000 && m.y >= 0 && m.y <= h)) throw err("invalid_plan");
         marked.add(m.e);
       }

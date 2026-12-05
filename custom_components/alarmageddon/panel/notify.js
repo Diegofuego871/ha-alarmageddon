@@ -6,7 +6,7 @@
 // Testmeldungen gehen mit dem gespeicherten Stand hinaus.
 
 const V = new URL(import.meta.url).search;
-const { ic, esc, errText, chapter, MODE_KEY, MODE_ICON, onceBtn, paintOnce, runOnce, rowIcon, perModeIcon, volumeSlider, DC, iconTitle, searchField, matchQuery, sensorFilters, sensorKind } = await import(`./common.js${V}`);
+const { ic, esc, errText, chapter, MODE_KEY, MODE_ICON, onceBtn, paintOnce, runOnce, rowIcon, perModeIcon, volumeSlider, DC, iconTitle, searchField, matchQuery, sensorFilters, sensorKind, sensorArt } = await import(`./common.js${V}`);
 
 // Ausnahmen (1.146.0, Ansatz und Entscheide des Nutzers 2026-12-05, Mockup wartung-ausschluss-v1, Variante B): je Wartungsmeldung, die einzelne
 // Sensoren nennt, eine Liste von Sensoren, für die sie nicht hinausgeht. Wie der Server (const.NOTIFY_EXCLUDE_KINDS).
@@ -530,7 +530,7 @@ export class NotifyUi {
     if (!rows.length) return `<div class="ag-t2 ag-small ag-ntx-none">${esc(this._t(e.filter === "sel" && !e.q ? "ntxNoneSel" : "pickNone"))}</div>`;
     const row = (r) => {
       const on = e.sel.has(r.id);
-      const [icon, label] = DC[r.info.device_class] || [r.info.kind === "value" ? "gauge" : "sensor", "dcOther"];
+      const [icon, label] = sensorArt(r.info);
       const side = e.kind === "battery_low"
         ? (r.battery !== null ? `<span class="ag-ntx-side ${r.low ? "low" : ""}">${esc(String(r.battery))} %</span>` : "")
         : r.gone && !r.orphan ? `<span class="ag-ntx-side low">${esc(this._t("ntxGone"))}</span>` : "";

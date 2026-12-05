@@ -20,6 +20,7 @@ from collections.abc import Callable
 from datetime import datetime, timedelta
 from functools import partial
 import logging
+import re
 from typing import Any
 
 from homeassistant.components.alarm_control_panel import AlarmControlPanelState
@@ -33,7 +34,7 @@ from homeassistant.util import dt as dt_util
 
 from .code import match_code
 from .devices import display_name
-from .last_change import is_real_change
+from .last_change import is_real_change, lock_state
 from .const import (
     ALARM_AGAIN_THROTTLE,
     ARM_ON_CLOSE_SETTLE,
@@ -74,7 +75,10 @@ from .const import (
     MODE_ENABLED_KEY,
     CONF_ALWAYS_ENABLED,
     CONF_MONITOR_ENABLED,
+    CONF_LOCKS,
     CONF_MONITOR_SENSORS,
+    LOCK_RE,
+    MAX_LOCKS,
     CONF_NIGHT_ENABLED,
     CONF_ZONE_PREFIX,
     DEFAULT_ENTRY_DELAY,
@@ -89,6 +93,7 @@ from .const import (
 )
 
 _LOGGER = logging.getLogger(__name__)
+_LOCK = re.compile(LOCK_RE)
 
 ARMED_STATE = {
     MODE_HOME: AlarmControlPanelState.ARMED_HOME,
@@ -197,6 +202,7 @@ class AlarmController:
         self._arming_deadline: datetime | None = None
         self._unsub_timer: CALLBACK_TYPE | None = None
         self._unsub_sensors: CALLBACK_TYPE | None = None
+        self._unsub_locks: CALLBACK_TYPE | None = None
         self._failed_codes = 0
         self._locked_until: datetime | None = None
         # Eine Code-Prüfung nach der anderen (1.58.0): die Prüfung rechnet im Hintergrund. Liefen mehrere zugleich, sähe jede den Zähler
@@ -250,6 +256,16 @@ class AlarmController:
         if not self.monitor_enabled:
             return set()
         return {e for e in self.options.get(CONF_MONITOR_SENSORS) or [] if isinstance(e, str)}
+
+    def locks(self) -> set[str]:
+        """
+        Schlösser dieser Anlage (1.149.0): reine Anzeige (Übersicht, Plan, Wartung). Nie in einer Zone und nie in all_sensors(): der Automat hört
+        nie auf sie. Jede Kennung wird hier noch einmal geprüft: was kein Schloss ist, zählt nie, auch wenn es in den Optionen stünde.
+        """
+        value = self.options.get(CONF_LOCKS)
+        if not isinstance(value, (list, tuple)):
+            return set()
+        return {e for e in value if isinstance(e, str) and _LOCK.match(e)}
 
     @property
     def night_enabled(self) -> bool:
@@ -574,6 +590,9 @@ class AlarmController:
                 self._last_valid[entity] = state.state
         if sensors:
             self._unsub_sensors = async_track_state_change_event(self.hass, sensors, self._on_sensor)
+        # Schlösser (1.149.0): nur mitschreiben für die Anzeige (Stundenwerte, "seit"), mit eigenem Zuhörer, der die Alarmlogik nie erreicht
+        if locks := sorted(self.locks())[:MAX_LOCKS]:
+            self._unsub_locks = async_track_state_change_event(self.hass, locks, self._on_lock)
 
     @callback
     def async_stop(self) -> None:
@@ -582,6 +601,9 @@ class AlarmController:
         if self._unsub_sensors:
             self._unsub_sensors()
             self._unsub_sensors = None
+        if self._unsub_locks:
+            self._unsub_locks()
+            self._unsub_locks = None
         self._cancel_timer()
         for unsub in self._return_checks.values():
             unsub()
@@ -796,6 +818,25 @@ class AlarmController:
         except Exception:  # noqa: BLE001 - die Anzeige hält den Alarm nie auf
             _LOGGER.exception("%s: recording the sensor change of %s failed, the alarm logic still runs", self.entry.title, entity)
         self._observe(entity, old.state, new.state)
+
+    @callback
+    def _on_lock(self, event: Event[EventStateChangedData]) -> None:
+        """
+        Zustandswechsel eines Schlosses: nur Mitschreiben für die Anzeige (verriegelt zählt wie "zu", alles andere wie "offen"). Nie `_observe`:
+        ein Schloss löst nie einen Alarm aus, hält nie ein Scharfschalten auf und zählt nie als Sensor der Anlage.
+        """
+        old, new = event.data["old_state"], event.data["new_state"]
+        if old is None or new is None:
+            return
+        entity = event.data["entity_id"]
+        try:
+            before, after = lock_state(old.state), lock_state(new.state)
+            if self.stats is not None:
+                self.stats.note(entity, before, after, new.last_changed)
+            if self.settings is not None and is_real_change(before, after):
+                self.settings.note_change(entity, new.last_changed.isoformat())
+        except Exception:  # noqa: BLE001 - reine Anzeige, hält nie etwas auf
+            _LOGGER.exception("%s: recording the change of lock %s failed", self.entry.title, entity)
 
     @callback
     def _observe(self, entity: str, old_state: str | None, new_state: str | None) -> None:

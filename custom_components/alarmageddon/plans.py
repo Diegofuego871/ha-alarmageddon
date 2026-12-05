@@ -35,6 +35,7 @@ from homeassistant.helpers.storage import Store
 
 from .const import (
     CONF_ENTRY_SENSORS,
+    CONF_LOCKS,
     CONF_MONITOR_SENSORS,
     CONF_SENSOR_MODES,
     CONF_SENSOR_OPTIONS,
@@ -710,7 +711,7 @@ def options_sensors(options: Any) -> set[str]:
     sensors: set[str] = set()
     if not isinstance(options, dict) and not hasattr(options, "get"):
         return sensors
-    for key in (CONF_ENTRY_SENSORS, CONF_SENSORS, CONF_MONITOR_SENSORS, *(f"{CONF_ZONE_PREFIX}{m}" for m in MODES)):
+    for key in (CONF_ENTRY_SENSORS, CONF_SENSORS, CONF_MONITOR_SENSORS, CONF_LOCKS, *(f"{CONF_ZONE_PREFIX}{m}" for m in MODES)):
         value = options.get(key)
         if isinstance(value, list):
             sensors.update(v for v in value if isinstance(v, str))

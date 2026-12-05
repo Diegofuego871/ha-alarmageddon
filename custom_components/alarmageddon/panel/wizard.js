@@ -632,7 +632,7 @@ export class WizardUi {
     const h = this.host;
     const d = h.sensors.ensureDraft();
     const all = { ...(h._candidates || {}), ...(h._data?.sensors || {}) };
-    const ids = new Set([...Object.keys(all).filter((id) => all[id].kind !== "value" && !all[id].missing), ...(d?.sensors || [])]);
+    const ids = new Set([...Object.keys(all).filter((id) => all[id].kind !== "value" && all[id].type !== "lock" && !all[id].missing), ...(d?.sensors || [])]);
     return [...ids].map((id) => ({ id, info: all[id] || {}, name: h._name(id), area: all[id]?.area || this._t("noArea") }))
       .sort((a, b) => Number(!a.info.area) - Number(!b.info.area) || a.area.localeCompare(b.area) || a.name.localeCompare(b.name));
   }

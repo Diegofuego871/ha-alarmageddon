@@ -278,7 +278,7 @@ def valid_notify(value: Any) -> dict[str, Any]:
 
 
 # Sensoren der Ausnahmen: nur Kennungen von Ja/Nein-Sensoren und Messwerten (dieselbe Form wie bei den Anzeigenamen), nie ein freier Text
-EXCLUDE_ENTITY_RE = re.compile(r"^(?:binary_sensor|sensor)\.[a-z0-9_]{1,200}$")
+EXCLUDE_ENTITY_RE = re.compile(r"^(?:binary_sensor|sensor|lock)\.[a-z0-9_]{1,200}$")  # lock seit 1.149.0 (Schlösser als Anzeige)
 
 
 def valid_exclude(value: Any) -> list[str]:
@@ -742,7 +742,7 @@ class Settings:
         return lambda: self._listeners.remove(item)
 
 
-DISPLAY_ENTITY_RE = re.compile(r"^(?:binary_sensor|sensor)\.[a-z0-9_]{1,200}$")
+DISPLAY_ENTITY_RE = re.compile(r"^(?:binary_sensor|sensor|lock)\.[a-z0-9_]{1,200}$")  # lock seit 1.149.0 (Schlösser als Anzeige)
 
 
 def clean_display_name(value: Any) -> str | None:
