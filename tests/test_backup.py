@@ -172,28 +172,39 @@ async def test_sensor_entry_delay_survives_backup_and_import(hass: HomeAssistant
     assert not (await _ws(client, type="alarmageddon/import", data=exported))["success"]
 
 
-async def test_creating_and_deleting_backups_at_the_same_time_loses_nothing(hass: HomeAssistant, monkeypatch) -> None:
+async def test_creating_and_deleting_backups_at_the_same_time_loses_nothing(hass: HomeAssistant, hass_client, monkeypatch) -> None:
     """
-    Code-Review 1.63.0: Erstellen und Löschen lesen, ändern und schreiben die ganze Ablage. Liefen die automatische Sicherung und "Backup erstellen"
-    oder "Löschen" im Panel gleichzeitig, ging bis 1.62.0 eine Änderung verloren. Jetzt kommt eine nach der anderen. Das Lesen der Ablage dauert
-    hier einen Augenblick wie auf einer echten Platte (im Testspeicher käme es sofort zurück, und der Wettlauf zeigte sich nie).
+    Code-Review 1.63.0: Erstellen und Löschen lesen das Verzeichnis, ändern Dateien und räumen gemeinsame Dateien auf. Liefen das automatische Backup
+    und "Backup erstellen" oder "Löschen" im Panel gleichzeitig, ging bis 1.62.0 eine Änderung verloren. Jetzt kommt eine nach der anderen. Das Lesen
+    dauert hier einen Augenblick wie auf einer echten Platte (im Testspeicher käme es sofort zurück, und der Wettlauf zeigte sich nie).
     """
     import asyncio
 
     from custom_components.alarmageddon import backup
 
-    real = backup._load_store
+    from .test_custom_sounds import make_wav, upload
 
-    async def slow_load(hass_):
+    real = backup._reconcile
+
+    async def slow_reconcile(hass_):
         found = await real(hass_)
         await asyncio.sleep(0.05)
         return found
 
-    monkeypatch.setattr(backup, "_load_store", slow_load)
+    monkeypatch.setattr(backup, "_reconcile", slow_reconcile)
     await setup_alarm(hass)
+    sound = (await (await upload(await hass_client(), "Haus", make_wav(1.0))).json())["sound"]
     first = await backup.async_create_backup(hass, None, "eins")
-    await asyncio.gather(backup.async_create_backup(hass, None, "zwei"), backup.async_delete_backup(hass, first["id"]),
-                         backup.async_create_backup(hass, None, "drei"), backup.async_create_backup(hass, None, "", auto=True))
+    # Erstellen und Löschen zugleich: der Ton liegt einmal für alle Backups da. Das Löschen von "eins" darf ihn dem Backup, das gerade entsteht
+    # (und ihn schon auf der Platte gesehen hat), nie nehmen. Gleich danach geprüft: ein späteres Backup schriebe den Ton wieder hin
+    second, deleted = await asyncio.gather(backup.async_create_backup(hass, None, "zwei"), backup.async_delete_backup(hass, first["id"]))
+    assert deleted and [b["name"] for b in await backup.async_list_backups(hass)] == ["zwei"]
+    assert (await backup.async_get_backup(hass, second["id"]))["settings"]["custom_sounds"][0]["wav"], "das Aufräumen hat dem neuen Backup den Ton genommen"
+    await asyncio.gather(backup.async_create_backup(hass, None, "drei"), backup.async_create_backup(hass, None, "", auto=True),
+                         backup.async_create_backup(hass, None, "", auto=True))
     listed = await backup.async_list_backups(hass)
     assert sorted(b["name"] for b in listed if not b["auto"]) == ["drei", "zwei"]
-    assert sum(1 for b in listed if b["auto"]) == 1
+    assert sum(1 for b in listed if b["auto"]) == 1, "zwei automatische zugleich: das zweite sieht das erste und ist gleich"
+    for item in listed:
+        got = await backup.async_get_backup(hass, item["id"])
+        assert [s["id"] for s in got["settings"]["custom_sounds"]] == [sound["id"]] and got["settings"]["custom_sounds"][0]["wav"], item["name"]

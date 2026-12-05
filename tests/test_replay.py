@@ -229,20 +229,24 @@ async def test_a_backup_carries_log_and_finished_alarms_also_an_automatic_one(ha
     assert len(exported["systems"][0]["log"]["events"]) == count
     # Automatische Backups tragen dasselbe (1.122.0). Ändert sich nur das Protokoll, entsteht kein zweites Backup: das neueste bekommt den Stand von jetzt
     assert await backup.async_create_backup(hass, "1", "", auto=True) is not None
-    first = [b for b in await backup._load(hass) if b.get("auto")]
+    async def automatic() -> list[dict]:
+        # Je Backup eine eigene Datei: aus dem Verzeichnis die automatischen, jedes aus seiner Datei gelesen
+        return [await backup._read(hass, b["id"]) for b in await backup.async_list_backups(hass) if b["auto"]]
+
+    first = await automatic()
     assert len(first) == 1 and len(first[0]["data"]["systems"][0]["log"]["recordings"]) == 2
     assert await backup.async_create_backup(hass, "1", "", auto=True) is None, "nichts geändert: kein zweites automatisches Backup"
     await _alarm(hass)
     await _end(hass)
     assert await backup.async_create_backup(hass, "1", "", auto=True) is None, "nur das Protokoll ist neu: kein zweites Backup"
-    again = [b for b in await backup._load(hass) if b.get("auto")]
+    again = await automatic()
     assert len(again) == 1 and again[0]["id"] == first[0]["id"] and len(again[0]["data"]["systems"][0]["log"]["recordings"]) == 3, "das neueste trägt das Protokoll von jetzt"
     assert again[0]["created"] > first[0]["created"]
     # Geänderte Einstellungen: ein neues Backup wie bisher
     hass.config_entries.async_update_entry(entry, options={**entry.options, "entry_delay": 44})
     await hass.async_block_till_done()
     assert await backup.async_create_backup(hass, "1", "", auto=True) is not None
-    assert len([b for b in await backup._load(hass) if b.get("auto")]) == 2
+    assert len(await automatic()) == 2
     manual = await backup.async_create_backup(hass, "1", "von Hand")
     full = await backup.async_get_backup(hass, manual["id"])
     assert len(full["systems"][0]["log"]["recordings"]) == 3

@@ -278,7 +278,11 @@ async def test_codes_and_hashes_never_leave_the_server(hass: HomeAssistant, hass
     healthcheck = hass.data[DATA_HEALTHCHECK]
     await healthcheck._store.async_save({"status": healthcheck.status})
     await healthcheck.log.async_save()
-    for text in (json.dumps(answers["healthcheck_history"]), json.dumps(hass_storage[HEALTHLOG_STORE_KEY])):
+    # Verlauf im Backup (2026-12-05): das Protokoll des Dienstes steht im Backup, die Ping-URL nur in dessen Einstellungen (Entscheid des Nutzers), nie im Verlauf
+    answers["backup_with_history"] = (await ws(client, type=f"{DOMAIN}/backup_get", backup_id=(await ws(client, type=f"{DOMAIN}/backup_create", name="mit Verlauf"))["result"]["created"]["id"]))["result"]
+    assert answers["backup_with_history"]["history"]["healthlog"][saved["result"]["id"]]["calls"], "der Verlauf im Backup muss geprüft werden"
+    for text in (json.dumps(answers["healthcheck_history"]), json.dumps(hass_storage[HEALTHLOG_STORE_KEY]), json.dumps(answers["backup_with_history"]["history"]),
+                 json.dumps(answers["export_healthcheck"]["history"])):
         assert "00000000-1111-2222-3333-444444444444" not in text and "hc-ping.com" not in text
     alarm = hass.states.get(ALARM)
     answers["state"] = {"state": alarm.state, "attributes": dict(alarm.attributes)}
@@ -294,6 +298,8 @@ async def test_codes_and_hashes_never_leave_the_server(hass: HomeAssistant, hass
     # Ablagen der Integration; die Optionen des Config Entry (dort liegt der Hash, nie der Code) sind nicht darunter
     answers["storage"] = {key: value for key, value in hass_storage.items() if key.startswith(DOMAIN)}
     assert answers["storage"] and HEALTHCHECK_STORE_KEY in answers["storage"] and HEALTHLOG_STORE_KEY in answers["storage"], "die Ablagen der Integration müssen geprüft werden"
+    # Je Backup eine eigene Datei (2026-12-05): die Dateien der Backups und ihr Verzeichnis sind Ablagen wie die anderen
+    assert sum(1 for key in answers["storage"] if key.startswith(f"{DOMAIN}.backup.")) == 2 and f"{DOMAIN}.backups_index" in answers["storage"]
     for name, answer in answers.items():
         text = json.dumps(answer, default=str)
         for secret in secrets:

@@ -6,7 +6,10 @@ Enthalten: pro Anlage Zonen, Verzögerungen, Verhalten, Optionen pro Sensor,
 Abläufe; global Voreinstellungen und Benachrichtigungen. Nicht enthalten:
 Codes. Ein Hash eines vier- bis achtstelligen Codes ist mit einer Datei in
 der Hand schnell durchprobiert; eine Sicherung soll gefahrlos herumliegen
-dürfen. Laufzeitdaten (Zustand, Ereignisse) gehören ebenfalls nicht dazu.
+dürfen. Der Zustand der Anlagen gehört ebenfalls nicht dazu. Protokoll und
+Alarme (seit 1.121.0) und der Verlauf (Statistik der Sensoren, Empfang,
+Protokoll der HealthCheck-Dienste; backup_history.py) sind Zusatz: sie
+kommen mit, halten aber nie etwas auf.
 
 Wiederherstellen: Je Anlage der Sicherung wählt man das Ziel (1.33.0): eine
 bestehende Anlage, eine neue oder keine. Die Einstellungen haben mit dem Namen
@@ -21,7 +24,9 @@ import copy
 import hashlib
 from datetime import timedelta
 import logging
+import operator
 import os
+import re
 import uuid
 from typing import Any
 
@@ -45,7 +50,7 @@ from .schemas import SYSTEM_OPTIONS_SCHEMA
 from .selftest import async_note, async_resolve
 from .delivery_schedule import valid_delivery_map
 from .recipient_groups import valid_recipient_groups
-from . import display_names
+from . import backup_history, display_names
 from .monitor_incidents import valid_backup_incidents
 from .settings import async_get_settings, valid_display_names, fold_bypass, sensor_type, stored_presets, valid_healthchecks, valid_notify, valid_presets, with_reachable
 from .systems import async_create_system, new_system_name
@@ -109,6 +114,9 @@ async def async_export(hass: HomeAssistant, integration_version: str | None, inc
         # HealthCheck (1.65.0): die Lebenszeichen mit ihren URLs gehören ins Backup (Entscheid des Nutzers 2026-11-18)
         "settings": shared,
         "systems": systems,
+        # Verlauf (Statistik der Sensoren, Empfang, Protokoll der HealthCheck-Dienste), für alle Anlagen gemeinsam. Wie das Protokoll in jedem
+        # Backup: eigene, heruntergeladene und automatische enthalten dasselbe (Vorgabe des Nutzers)
+        **({"history": await backup_history.async_collect(hass)} if include_log else {}),
     }
 
 
@@ -170,6 +178,9 @@ def validate(data: Any, hass: HomeAssistant) -> dict[str, Any]:
         "delivery": valid_delivery_map(settings["delivery"]) if isinstance(settings.get("delivery"), dict) else None,
         # Gemeinsamer Plan der Backups von 1.112.0 bis 1.136.0: beim Wiederherstellen bekommt jede Anlage ihn mit ihren eigenen Sensoren
         "plans": _valid_plans(settings.get("plans")),
+        # Verlauf: Zusatz und noch ungeprüft. Er kann viele tausend Zeilen haben; geprüft wird jeder Wert einzeln erst beim Wiederherstellen und im
+        # Executor (backup_history.async_restore). Niemand sonst darf diesen Schlüssel lesen
+        "history_unchecked": data["history"] if isinstance(data.get("history"), dict) else None,
     }
 
 
@@ -301,6 +312,11 @@ async def async_restore(hass: HomeAssistant, backup: dict[str, Any], mapping: li
             groups.async_sync()
     if restore_settings and backup.get("delivery") is not None:
         await settings.async_set_delivery(backup["delivery"])
+    # Verlauf: mit demselben Schalter wie Protokoll und Alarme. Nach den gemeinsamen Einstellungen (das Protokoll der Dienste nur für Dienste, die
+    # es jetzt gibt) und vor den Anlagen: sobald sich deren Optionen ändern, laden sie neu, und mit der letzten Anlage ist für einen Augenblick
+    # auch das Protokoll der Dienste nicht da. Nimmt nur dazu, was fehlt, und wirft nie
+    if restore_log and backup.get("history_unchecked") is not None:
+        await backup_history.async_restore(hass, backup["history_unchecked"])
     # Voreinstellungen zuerst und ohne Benachrichtigung: die Anlagen, deren Optionen sich gleich ändern, laden darüber neu
     # und sehen schon die neuen Voreinstellungen; die übrigen werden am Ende benachrichtigt. Jede Anlage lädt genau einmal.
     presets_changed = restore_settings and backup["presets"] is not None and await settings.async_store_presets(backup["presets"])
@@ -387,31 +403,66 @@ def _has_code(entry: ConfigEntry) -> bool:
     return any(isinstance(c, dict) and c.get("hash") and c.get("salt") for c in entry.options.get(CONF_CODES) or [])
 
 
-# ----- Sicherungen in der Integration (0.38.0): bis zu MAX_BACKUPS, neueste zuerst -----
+# ----- Backups in der Integration (0.38.0): bis zu MAX_BACKUPS eigene und die letzten automatischen, neueste zuerst -----
+#
+# Je Backup eine eigene Datei (Entscheid des Nutzers 2026-12-05). Bis dahin lagen alle Backups samt Protokoll, Tönen und Planbildern in einer Ablage
+# (BACKUPS_STORE_KEY), die bei jedem Erstellen, Löschen und Lesen ganz geladen und geschrieben wurde. Jetzt, alles im Verzeichnis `.storage` von
+# Home Assistant (Ablagen wie alle anderen der Integration: sicher geschrieben, im Backup von Home Assistant enthalten):
+#
+# - `alarmageddon.backup.<Kennung>`: ein Backup `{"id", "name", "created", "auto", "data"}`. Erstellen schreibt nur diese Datei, Löschen entfernt
+#   nur sie, Lesen, Herunterladen und Wiederherstellen lesen nur sie. Ein beschädigtes Backup fehlt in der Liste und reisst die anderen nie mit.
+# - `alarmageddon.backup_blob.<Prüfsumme>`: eine grosse Datei (eigener Ton, Planbild) `{"data": Base64}`. Sie liegt nur einmal da, auch wenn
+#   mehrere Backups sie nennen (das Backup nennt die Prüfsumme), und fällt weg, wenn kein Backup sie mehr nennt.
+# - `alarmageddon.backups_index`: das Verzeichnis (Kennung, Name, Zeitpunkt, automatisch, Namen der Anlagen; dazu je Backup Grösse und Zeitstempel
+#   seiner Datei und die Prüfsummen, die es nennt). Es trägt die Liste im Panel und die Frage "ist ein automatisches Backup fällig?", ohne einen
+#   Inhalt zu lesen. Es gilt nur, solange es zu den Dateien passt; sonst wird es aus ihnen nachgeführt (nur die Dateien, die nicht passen).
+#
+# Der Bestand der früheren Form wird beim ersten Zugriff einmal umgestellt (`_migrate`).
+
+BACKUP_FILE_PREFIX = f"{DOMAIN}.backup."
+BLOB_FILE_PREFIX = f"{DOMAIN}.backup_blob."
+INDEX_STORE_KEY = f"{BACKUPS_STORE_KEY}_index"
+INDEX_LAYOUT = 2  # 1 (ohne Angabe): das Verzeichnis der einen Ablage bis 1.149.0
+# Kennung und Prüfsumme stehen im Dateinamen: nur diese Formen, nie ein freier Text (er käme als Pfad ins Dateisystem). \Z statt $: ein
+# Zeilenumbruch am Ende gehört nicht dazu
+BACKUP_ID = re.compile(r"\A[0-9a-f]{12}\Z")
+BLOB_DIGEST = re.compile(r"\A[0-9a-f]{64}\Z")
+_BACKUP_FILE = re.compile(r"^" + re.escape(BACKUP_FILE_PREFIX) + r"([0-9a-f]{12})\Z")
+_BLOB_FILE = re.compile(r"^" + re.escape(BLOB_FILE_PREFIX) + r"([0-9a-f]{64})\Z")
 
 
 def _lock(hass: HomeAssistant) -> asyncio.Lock:
     """
-    Eine Änderung der Ablage nach der anderen (1.63.0): Erstellen und Löschen lesen, ändern und schreiben die ganze Ablage. Liefen die automatische
-    Sicherung und "Backup erstellen" oder "Löschen" im Panel gleichzeitig, ging eine der beiden Änderungen verloren.
+    Eine Änderung der Backups nach der anderen (1.63.0): Erstellen und Löschen lesen das Verzeichnis, ändern Dateien und räumen gemeinsame Dateien
+    auf. Liefen das automatische Backup und "Backup erstellen" oder "Löschen" im Panel gleichzeitig, entstünden zwei gleiche automatische Backups,
+    oder das Aufräumen nähme einem Backup, das gerade entsteht, seine Töne und Bilder.
     """
     return hass.data.setdefault(f"{DOMAIN}_backup_lock", asyncio.Lock())
 
 
-def _store(hass: HomeAssistant) -> Store:
-    # Serialisiert im Executor (1.141.0): die Ablage wird jedes Mal frisch geladen und gebaut, niemand sonst hält sie
-    return Store(hass, 1, BACKUPS_STORE_KEY, serialize_in_event_loop=False)
+def _backup_store(hass: HomeAssistant, backup_id: str) -> Store:
+    # Serialisiert im Executor (1.141.0): der Inhalt gehört nur uns (frisch geladen oder eigene Kopie), niemand sonst hält ihn
+    return Store(hass, 1, f"{BACKUP_FILE_PREFIX}{backup_id}", serialize_in_event_loop=False)
 
 
-# Kleines Verzeichnis der Backups (1.141.0): die Liste im Panel und die Frage "ist ein automatisches Backup fällig?" brauchen nur Kennung, Name,
-# Zeitpunkt und die Namen der Anlagen, die Ablage selbst trägt aber Protokoll, Alarme, Töne und Bilder (viele Megabyte, beim Laden hält das Lesen
-# den Event-Loop an). Es gilt nur, solange die Ablage auf der Platte dieselbe ist wie beim Schreiben des Verzeichnisses (Grösse und Zeitstempel der
-# Datei): nach einem Absturz zwischen beiden oder ohne Datei liest die Liste wie bisher die ganze Ablage.
-INDEX_STORE_KEY = f"{BACKUPS_STORE_KEY}_index"
+def _blob_store(hass: HomeAssistant, digest: str) -> Store:
+    return Store(hass, 1, f"{BLOB_FILE_PREFIX}{digest}", serialize_in_event_loop=False)
 
 
 def _index_store(hass: HomeAssistant) -> Store:
     return Store(hass, 1, INDEX_STORE_KEY)
+
+
+def _legacy_store(hass: HomeAssistant) -> Store:
+    """Die eine Ablage aller Backups bis 1.149.0; es gibt sie nur noch bis zur Umstellung."""
+    return Store(hass, 1, BACKUPS_STORE_KEY, serialize_in_event_loop=False)
+
+
+def _names(directory: str) -> list[str]:
+    try:
+        return os.listdir(directory)
+    except OSError:
+        return []
 
 
 def _stat(path: str) -> list[int] | None:
@@ -422,43 +473,31 @@ def _stat(path: str) -> list[int] | None:
     return [info.st_size, info.st_mtime_ns]
 
 
-async def _signature(hass: HomeAssistant) -> list[int] | None:
-    """Grösse und Zeitstempel der Datei der Ablage; None ohne Datei."""
-    return await hass.async_add_executor_job(_stat, hass.config.path(STORAGE_DIR, BACKUPS_STORE_KEY))
-
-
-def _rows(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """Ohne den Inhalt: Kennung, Zeitpunkt und die Namen der gesicherten Anlagen."""
-    return [
-        {"id": b["id"], "name": b.get("name") or "", "created": b.get("created"), "auto": bool(b.get("auto")), "systems": [s.get("title") for s in b["data"].get("systems", []) if isinstance(s, dict)]}
-        for b in items
-    ]
-
-
-async def _write_index(hass: HomeAssistant, rows: list[dict[str, Any]], read_at: list[int] | None = None) -> None:
+def _scan(directory: str) -> tuple[dict[str, list[int]], set[str], bool]:
     """
-    Zusatz: ein Fehler lässt das Verzeichnis veraltet, die Liste liest dann die ganze Ablage (die Signatur passt nicht mehr).
-
-    `read_at`: die Signatur der Ablage, bevor `rows` gelesen wurden. Ohne Sperre gelesen (die Liste) kann die Ablage sich inzwischen geändert haben
-    (1.141.1, Code-Review: ein automatisches Backup beim Start, während das Panel die Liste holt); dann passen die Zeilen nicht zur Signatur von jetzt
-    und das Verzeichnis bleibt, wie es ist: nie die neue Signatur mit Zeilen von vorher, sonst fehlte das neue Backup, bis sich die Ablage wieder änderte.
+    Im Executor: was an Backups auf der Platte liegt. Kennung -> Grösse und Zeitstempel der Datei, die Prüfsummen der gemeinsamen Dateien und ob es
+    die Ablage der früheren Form noch gibt. Nur Namen in genau der erwarteten Form zählen (eine von Home Assistant als beschädigt umbenannte Datei
+    nicht).
     """
-    try:
-        if (signature := await _signature(hass)) is not None and (read_at is None or signature == read_at):
-            await _index_store(hass).async_save({"signature": signature, "backups": rows})
-    except Exception:  # noqa: BLE001 - das Verzeichnis ist Zusatz
-        _LOGGER.warning("The index of the backups could not be written")
+    files: dict[str, list[int]] = {}
+    blobs: set[str] = set()
+    names = _names(directory)
+    for name in names:
+        if (match := _BACKUP_FILE.match(name)) is not None:
+            if (signature := _stat(os.path.join(directory, name))) is not None:
+                files[match[1]] = signature
+        elif (match := _BLOB_FILE.match(name)) is not None:
+            blobs.add(match[1])
+    return files, blobs, BACKUPS_STORE_KEY in names
 
 
-async def _load_store(hass: HomeAssistant) -> tuple[list[dict[str, Any]], dict[str, str]]:
-    data = await _store(hass).async_load()
-    items = data.get("backups") if isinstance(data, dict) else None
-    blobs = data.get("blobs") if isinstance(data, dict) and isinstance(data.get("blobs"), dict) else {}
-    return [b for b in (items or []) if isinstance(b, dict) and isinstance(b.get("id"), str) and isinstance(b.get("data"), dict)], {k: v for k, v in blobs.items() if isinstance(v, str)}
+async def _async_scan(hass: HomeAssistant) -> tuple[dict[str, list[int]], set[str], bool]:
+    return await hass.async_add_executor_job(_scan, hass.config.path(STORAGE_DIR))
 
 
-async def _load(hass: HomeAssistant) -> list[dict[str, Any]]:
-    return (await _load_store(hass))[0]
+async def _signature(hass: HomeAssistant, backup_id: str) -> list[int] | None:
+    """Grösse und Zeitstempel der Datei eines Backups; None ohne Datei."""
+    return await hass.async_add_executor_job(_stat, hass.config.path(STORAGE_DIR, f"{BACKUP_FILE_PREFIX}{backup_id}"))
 
 
 def _sounds_of(data: dict[str, Any]) -> list[dict[str, Any]]:
@@ -486,31 +525,217 @@ def _plan_images_of(data: dict[str, Any]) -> list[dict[str, Any]]:
 
 
 def _blobs_of(data: dict[str, Any]) -> list[tuple[dict[str, Any], str]]:
-    """Alles in einem Backup, das als grosse Datei einmal in der Ablage steht (nach Prüfsumme): eigene Töne (`wav`) und Bilder des Plans (`data`)."""
+    """Alles in einem Backup, das als grosse Datei einmal auf der Platte liegt (nach Prüfsumme): eigene Töne (`wav`) und Bilder des Plans (`data`)."""
     return [*((s, "wav") for s in _sounds_of(data)), *((i, "data") for i in _plan_images_of(data))]
 
 
-async def _save_store(hass: HomeAssistant, items: list[dict[str, Any]], blobs: dict[str, str]) -> None:
-    # Töne, die keine Sicherung mehr nennt, fallen aus der Ablage: jede Datei steht nur einmal da, auch in zehn Sicherungen
-    used = {item.get("sha256") for b in items for item, _field in _blobs_of(b["data"])}
-    await _store(hass).async_save({"backups": items, "blobs": {k: v for k, v in blobs.items() if k in used}})
-    await _write_index(hass, _rows(items))
+def _digests_of(data: dict[str, Any]) -> list[str]:
+    """Die Prüfsummen der gemeinsamen Dateien, die ein abgelegtes Backup nennt."""
+    return sorted({digest for item, _field in _blobs_of(data) if isinstance(digest := item.get("sha256"), str) and BLOB_DIGEST.match(digest)})
+
+
+def _row(item: dict[str, Any]) -> dict[str, Any]:
+    """Die Zeile des Verzeichnisses zu einem Backup: ohne den Inhalt, mit den Prüfsummen, die es nennt (für das Aufräumen der gemeinsamen Dateien)."""
+    systems = item["data"].get("systems")
+    return {
+        "id": item["id"], "name": item["name"] if isinstance(item.get("name"), str) else "", "created": item.get("created") if isinstance(item.get("created"), str) else None,
+        "auto": bool(item.get("auto")), "systems": [s.get("title") for s in systems if isinstance(s, dict)] if isinstance(systems, list) else [],
+        "blobs": _digests_of(item["data"]),
+    }
+
+
+def _public(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Was das Panel bekommt: Kennung, Name, Zeitpunkt, automatisch und die Namen der Anlagen."""
+    return [{key: row.get(key) for key in ("id", "name", "created", "auto", "systems")} for row in rows]
+
+
+def _newest_first(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    return sorted(rows, key=lambda row: str(row.get("created") or ""), reverse=True)
+
+
+async def _read(hass: HomeAssistant, backup_id: str) -> dict[str, Any] | None:
+    """
+    Ein Backup aus seiner Datei. None, wenn sie fehlt oder nicht lesbar ist: nie ein Fehler, die übrigen Backups bleiben, wie sie sind. Im Log steht
+    nur die Kennung, nie ein Inhalt.
+    """
+    try:
+        stored = await _backup_store(hass, backup_id).async_load()
+    except Exception as err:  # noqa: BLE001 - ein beschädigtes Backup reisst die anderen nie mit
+        _LOGGER.warning("The backup %s could not be read (%s)", backup_id, type(err).__name__)
+        return None
+    if not isinstance(stored, dict) or not isinstance(stored.get("data"), dict):
+        return None
+    return {**stored, "id": backup_id}  # die Kennung ist die des Dateinamens
+
+
+async def _read_blob(hass: HomeAssistant, digest: str) -> str | None:
+    try:
+        stored = await _blob_store(hass, digest).async_load()
+    except Exception as err:  # noqa: BLE001 - fehlt eine Datei, fehlt nur sie
+        _LOGGER.warning("A shared file of the backups could not be read (%s)", type(err).__name__)
+        return None
+    value = stored.get("data") if isinstance(stored, dict) else None
+    return value if isinstance(value, str) else None
+
+
+async def _load_index(hass: HomeAssistant) -> tuple[list[dict[str, Any]], dict[str, Any]] | None:
+    """Das Verzeichnis: Zeilen und die Dateien, die sich nicht lesen liessen; None, wenn es fehlt, beschädigt ist oder von einer früheren Form stammt."""
+    try:
+        index = await _index_store(hass).async_load()
+    except Exception:  # noqa: BLE001 - ein beschädigtes Verzeichnis heisst nur: aus den Dateien neu aufbauen
+        return None
+    if not isinstance(index, dict) or index.get("layout") != INDEX_LAYOUT or not isinstance(index.get("backups"), list):
+        return None
+    rows = [r for r in index["backups"] if isinstance(r, dict) and isinstance(r.get("id"), str) and BACKUP_ID.match(r["id"]) and isinstance(r.get("blobs"), list)]
+    broken = index.get("broken")
+    return rows, ({k: v for k, v in broken.items() if isinstance(k, str)} if isinstance(broken, dict) else {})
+
+
+def _fits(rows: list[dict[str, Any]], broken: dict[str, Any], files: dict[str, list[int]]) -> bool:
+    """Passt das Verzeichnis zu den Dateien? Genau dieselben Backups, jede Datei so gross und so alt wie beim Eintragen."""
+    listed = {**broken, **{row["id"]: row.get("sig") for row in rows}}
+    return len(listed) == len(rows) + len(broken) and listed == files
+
+
+async def _save_index(hass: HomeAssistant, rows: list[dict[str, Any]], broken: dict[str, Any]) -> None:
+    """Zusatz: scheitert das Schreiben, passt das Verzeichnis beim nächsten Mal nicht und wird aus den Dateien nachgeführt."""
+    try:
+        await _index_store(hass).async_save({"layout": INDEX_LAYOUT, "backups": rows, "broken": broken})
+    except Exception as err:  # noqa: BLE001 - das Verzeichnis ist Zusatz
+        _LOGGER.warning("The index of the backups could not be written (%s)", type(err).__name__)
+
+
+async def _reconcile(hass: HomeAssistant) -> tuple[list[dict[str, Any]], dict[str, Any], set[str]]:
+    """
+    Unter der Sperre: das Verzeichnis, wie es zu den Dateien passt. Zeilen, deren Datei unverändert da ist, bleiben (in ihrer Reihenfolge); eine
+    fehlende Datei nimmt ihre Zeile mit; eine neue oder geänderte Datei wird gelesen (nur sie), eine nicht lesbare gemerkt, damit sie nicht jedes
+    Mal wieder gelesen wird. Geschrieben wird nur, wenn sich etwas geändert hat. Gibt Zeilen, nicht lesbare Dateien und die Prüfsummen der
+    gemeinsamen Dateien auf der Platte zurück.
+    """
+    files, blobs, _legacy = await _async_scan(hass)
+    loaded = await _load_index(hass)
+    rows, broken = loaded if loaded is not None else ([], {})
+    kept = [row for row in rows if row["id"] in files and files[row["id"]] == row.get("sig")]
+    known = {row["id"] for row in kept}
+    still_broken = {backup_id: signature for backup_id, signature in broken.items() if backup_id not in known and files.get(backup_id) == signature}
+    fresh: list[dict[str, Any]] = []
+    for backup_id, signature in files.items():
+        if backup_id in known or backup_id in still_broken:
+            continue
+        if (item := await _read(hass, backup_id)) is None:
+            still_broken[backup_id] = signature
+            continue
+        fresh.append({**_row(item), "sig": signature})
+    if fresh:
+        kept = _newest_first([*fresh, *kept])
+    if loaded is None or fresh or len(kept) != len(rows) or still_broken != broken:
+        await _save_index(hass, kept, still_broken)
+    return kept, still_broken, blobs
+
+
+# ----- Umstellung des Bestands: die eine Ablage bis 1.149.0 wird zu einer Datei je Backup -----
+
+
+async def _load_legacy(hass: HomeAssistant) -> tuple[list[dict[str, Any]], dict[str, str]]:
+    """
+    Die Backups der früheren Ablage mit ihren Kennungen von heute und die gemeinsamen Dateien nach Prüfsumme. Einträge ohne Kennung oder Inhalt
+    waren schon bisher keine Backups (sie standen in keiner Liste) und fallen weg.
+    """
+    data = await _legacy_store(hass).async_load()
+    items = data.get("backups") if isinstance(data, dict) else None
+    blobs = data.get("blobs") if isinstance(data, dict) and isinstance(data.get("blobs"), dict) else {}
+    out: list[dict[str, Any]] = []
+    used: set[str] = set()
+    for item in items if isinstance(items, list) else []:
+        if not isinstance(item, dict) or not isinstance(item.get("id"), str) or not isinstance(item.get("data"), dict):
+            continue
+        out.append({"id": _legacy_id(item["id"], used), "name": item["name"] if isinstance(item.get("name"), str) else "", "created": item.get("created"),
+                    "auto": bool(item.get("auto")), "data": item["data"]})
+    return out, {k: v for k, v in blobs.items() if isinstance(k, str) and isinstance(v, str)}
+
+
+def _legacy_id(old: str, used: set[str]) -> str:
+    """
+    Die Kennung eines Backups der früheren Ablage. Sie bleibt, wenn sie die Form von heute hat (alle von der Integration vergebenen haben sie);
+    sonst oder doppelt entsteht eine aus ihr selbst, bei jedem Versuch dieselbe: eine wiederholte Umstellung legt nie ein Backup zweimal an.
+    """
+    candidate, round_ = old, 0
+    while not BACKUP_ID.match(candidate) or candidate in used:
+        candidate = hashlib.sha256(f"{old}#{round_}".encode()).hexdigest()[:12]
+        round_ += 1
+    used.add(candidate)
+    return candidate
+
+
+async def _migrate(hass: HomeAssistant) -> bool:
+    """
+    Unter der Sperre: den Bestand der früheren Ablage einmal in die neue Form bringen. True, wenn es keine frühere Ablage (mehr) gibt.
+
+    Nie ein Backup verlieren: die frühere Ablage wird erst entfernt, wenn jedes Backup und jede gemeinsame Datei geschrieben und wieder gelesen
+    ist. Scheitert etwas, bleibt sie und gilt weiter (Liste, Herunterladen und Wiederherstellen nehmen dann auch aus ihr, `_pending_legacy`); der
+    nächste Zugriff versucht es wieder. Wiederholbar: was schon in der neuen Form da ist (Abbruch mittendrin, Neustart), wird nicht noch einmal
+    geschrieben und nie verdoppelt, die Kennungen sind bei jedem Versuch dieselben. Im Log steht nie ein Inhalt.
+    """
+    files, on_disk, legacy = await _async_scan(hass)
+    if not legacy:
+        return True
+    try:
+        items, blobs = await _load_legacy(hass)
+        for digest in sorted({d for item in items for d in _digests_of(item["data"])}):
+            # Eine Prüfsumme, deren Datei schon in der früheren Ablage fehlte, bleibt eine Lücke wie bisher (der Ton fehlt beim Herunterladen)
+            if digest in blobs and digest not in on_disk:
+                await _blob_store(hass, digest).async_save({"data": blobs[digest]})
+            if digest in blobs and await _read_blob(hass, digest) != blobs[digest]:
+                # Die Datei wieder weg: sonst gälte sie beim nächsten Versuch als "schon da" und würde nie neu geschrieben
+                await _blob_store(hass, digest).async_remove()
+                raise OSError("blob not readable")
+        moved: list[dict[str, Any]] = []
+        for item in items:
+            # Schon da (Abbruch beim letzten Mal) und lesbar: so lassen. Ein Backup, das inzwischen neu geschrieben wurde, bleibt das neuere
+            if item["id"] in files and await _read(hass, item["id"]) is not None:
+                continue
+            await _backup_store(hass, item["id"]).async_save(item)
+            written = await _read(hass, item["id"])
+            if written is None or not await hass.async_add_executor_job(operator.eq, written["data"], item["data"]):
+                # Die Datei wieder weg: sonst gälte sie beim nächsten Versuch als "schon da"
+                await _backup_store(hass, item["id"]).async_remove()
+                raise OSError("backup not readable")
+            moved.append(item)
+        # Das Verzeichnis in der Reihenfolge der früheren Ablage (neueste zuerst); was schon vorher da war, führt die nächste Liste aus den Dateien nach
+        signatures, _blobs, _legacy = await _async_scan(hass)
+        await _save_index(hass, [{**_row(item), "sig": signatures.get(item["id"])} for item in moved], {})
+        await _legacy_store(hass).async_remove()
+    except Exception as err:  # noqa: BLE001 - die frühere Ablage bleibt und gilt weiter
+        _LOGGER.error("The backups could not be moved to one file each; they stay in the previous store and the next access tries again (%s)", type(err).__name__)
+        return False
+    return True
+
+
+async def _pending_legacy(hass: HomeAssistant, files: dict[str, list[int]]) -> tuple[list[dict[str, Any]], dict[str, str]]:
+    """Nur nach einer gescheiterten Umstellung: die Backups der früheren Ablage, die es in der neuen Form noch nicht gibt, mit ihren gemeinsamen Dateien."""
+    try:
+        items, blobs = await _load_legacy(hass)
+    except Exception as err:  # noqa: BLE001 - nicht lesbar: es gilt, was in der neuen Form da ist
+        _LOGGER.warning("The previous store of the backups could not be read (%s)", type(err).__name__)
+        return [], {}
+    return [item for item in items if item["id"] not in files], blobs
+
+
+# ----- Liste, Erstellen, Lesen, Löschen -----
 
 
 async def async_list_backups(hass: HomeAssistant) -> list[dict[str, Any]]:
-    """Ohne den Inhalt: Kennung, Zeitpunkt und die Namen der gesicherten Anlagen. Aus dem Verzeichnis, solange es zur Ablage passt."""
-    signature = await _signature(hass)
-    if signature is not None:
-        try:
-            index = await _index_store(hass).async_load()
-        except Exception:  # noqa: BLE001 - ein beschädigtes Verzeichnis heisst nur: die ganze Ablage lesen
-            index = None
-        if isinstance(index, dict) and index.get("signature") == signature and isinstance(index.get("backups"), list):
-            return index["backups"]
-    rows = _rows(await _load(hass))
-    if signature is not None:
-        await _write_index(hass, rows, signature)  # Ablage einer früheren Version oder nach einem Absturz: einmal nachführen
-    return rows
+    """Ohne den Inhalt: Kennung, Zeitpunkt und die Namen der gesicherten Anlagen. Aus dem Verzeichnis, solange es zu den Dateien passt."""
+    files, _blobs, legacy = await _async_scan(hass)
+    if not legacy and (loaded := await _load_index(hass)) is not None and _fits(*loaded, files):
+        return _public(loaded[0])
+    async with _lock(hass):
+        migrated = await _migrate(hass)
+        rows, _broken, _blobs = await _reconcile(hass)
+        if not migrated:
+            pending, _old_blobs = await _pending_legacy(hass, {row["id"]: [] for row in rows})
+            rows = _newest_first([*rows, *(_row(item) for item in pending)])
+    return _public(rows)
 
 
 async def async_create_backup(hass: HomeAssistant, integration_version: str | None, name: str = "", auto: bool = False) -> dict[str, Any] | None:
@@ -519,50 +744,82 @@ async def async_create_backup(hass: HomeAssistant, integration_version: str | No
 
 
 async def _create_backup(hass: HomeAssistant, integration_version: str | None, name: str, auto: bool) -> dict[str, Any] | None:
-    # Auch automatische Backups tragen Protokoll und Alarme (1.122.0, Wunsch des Nutzers 2026-12-03: beide Arten sollen dasselbe enthalten)
+    # Auch automatische Backups tragen Protokoll, Alarme und Verlauf (1.122.0, Wunsch des Nutzers 2026-12-03: beide Arten sollen dasselbe enthalten)
     data = await async_export(hass, integration_version)
-    items, blobs = await _load_store(hass)
+    migrated = await _migrate(hass)
+    rows, broken, on_disk = await _reconcile(hass)
     name = " ".join(name.split())[:60]
-    newest = next((b for b in items if b.get("auto")), None) if auto else None
-    # Kopieren, Prüfsummen und Vergleich grosser Daten im Executor (1.141.0): `data` gehört nur uns (async_export kopiert), `items` und `blobs` sind frisch geladen
-    stored, same, changed = await hass.async_add_executor_job(_prepare, data, blobs, newest)
+    newest_row = next((r for r in rows if r.get("auto")), None) if auto else None
+    # Nur das neueste automatische Backup wird gelesen (für den Vergleich), kein anderes
+    newest = await _read(hass, newest_row["id"]) if newest_row is not None else None
+    # Kopieren, Prüfsummen und Vergleich grosser Daten im Executor (1.141.0): `data` gehört nur uns (async_export kopiert), `newest` ist frisch geladen
+    stored, blobs, same, changed = await hass.async_add_executor_job(_prepare, data, newest)
+    if same and not changed:
+        return None
+    # Gemeinsame Dateien zuerst: ein Backup nennt nie eine Prüfsumme, deren Datei noch nicht da ist. Was schon da liegt, wird nicht noch einmal geschrieben
+    for digest, content in blobs.items():
+        if digest not in on_disk:
+            await _blob_store(hass, digest).async_save({"data": content})
+            on_disk.add(digest)
     if same:
-        # Die Einstellungen haben sich nicht geändert: keine zweite gleiche Sicherung (die fünf sollen verschiedene Stände zeigen). Das Protokoll
-        # läuft aber weiter: das neueste automatische Backup bekommt den heutigen Stand von Protokoll und Alarmen und den Zeitpunkt von jetzt.
-        if changed:
-            newest["data"] = stored
-            newest["created"] = data["created"]
-            await _save_store(hass, items, blobs)
+        # Die Einstellungen haben sich nicht geändert: kein zweites gleiches Backup (die fünf sollen verschiedene Stände zeigen). Protokoll und
+        # Verlauf laufen aber weiter: das neueste automatische Backup bekommt ihren Stand und den Zeitpunkt von jetzt.
+        item = {"id": newest_row["id"], "name": newest_row.get("name") or "", "created": data["created"], "auto": True, "data": stored}
+        await _backup_store(hass, item["id"]).async_save(item)
+        rows = [{**_row(item), "sig": await _signature(hass, item["id"])} if r is newest_row else r for r in rows]
+        await _drop_unused_blobs(hass, rows, broken, on_disk, migrated)
+        await _save_index(hass, rows, broken)
         return None
     item = {"id": uuid.uuid4().hex[:12], "name": name, "created": data["created"], "auto": auto, "data": stored}
-    items = [item, *items]
-    # Eigene und automatische Sicherungen zählen getrennt: zehn eigene und dazu die letzten automatischen (Standard fünf, höchstens 50, die Wahl des Nutzers)
-    manual = [b for b in items if not b.get("auto")][:MAX_BACKUPS]
-    automatic = [b for b in items if b.get("auto")][:(await async_get_settings(hass)).auto_backup["keep"]]
-    keep = {id(b) for b in (*manual, *automatic)}
-    items = [b for b in items if id(b) in keep]
-    await _save_store(hass, items, blobs)
+    await _backup_store(hass, item["id"]).async_save(item)
+    rows = [{**_row(item), "sig": await _signature(hass, item["id"])}, *rows]
+    # Eigene und automatische Backups zählen getrennt: zehn eigene und dazu die letzten automatischen (Standard fünf, höchstens 50, die Wahl des Nutzers)
+    manual = [b for b in rows if not b.get("auto")][:MAX_BACKUPS]
+    automatic = [b for b in rows if b.get("auto")][:(await async_get_settings(hass)).auto_backup["keep"]]
+    keep = {b["id"] for b in (*manual, *automatic)}
+    for row in rows:
+        if row["id"] not in keep:
+            await _backup_store(hass, row["id"]).async_remove()
+    rows = [b for b in rows if b["id"] in keep]
+    await _drop_unused_blobs(hass, rows, broken, on_disk, migrated)
+    await _save_index(hass, rows, broken)
     return {"id": item["id"], "name": name, "created": item["created"], "auto": auto, "systems": [s["title"] for s in data["systems"]]}
 
 
-def _prepare(data: dict[str, Any], blobs: dict[str, str], newest: dict[str, Any] | None) -> tuple[dict[str, Any], bool, bool]:
+async def _drop_unused_blobs(hass: HomeAssistant, rows: list[dict[str, Any]], broken: dict[str, Any], on_disk: set[str], migrated: bool) -> None:
     """
-    Im Executor: das Backup als eigene Kopie, grosse Dateien nach Prüfsumme in `blobs` (die Töne und Bilder stehen einmal in der Ablage, die
-    Sicherung nennt nur die Prüfsumme). Dazu, ob es dieselben Einstellungen trägt wie das neueste automatische (`newest`) und ob sich trotzdem etwas
-    geändert hat (Protokoll und Alarme).
+    Gemeinsame Dateien (Töne, Planbilder), die kein Backup mehr nennt, fallen weg: jede liegt nur einmal da, auch in zehn Backups. Nie raten:
+    solange ein Backup nicht lesbar ist oder die frühere Ablage noch nicht umgestellt ist, ist nicht bekannt, was sie nennen, und alles bleibt.
+    """
+    if broken or not migrated:
+        return
+    used = {digest for row in rows for digest in row.get("blobs") or []}
+    for digest in sorted(on_disk - used):
+        await _blob_store(hass, digest).async_remove()
+
+
+def _prepare(data: dict[str, Any], newest: dict[str, Any] | None) -> tuple[dict[str, Any], dict[str, str], bool, bool]:
+    """
+    Im Executor: das Backup als eigene Kopie und seine grossen Dateien nach Prüfsumme (die Töne und Bilder liegen einmal auf der Platte, das
+    Backup nennt nur die Prüfsumme). Dazu, ob es dieselben Einstellungen trägt wie das neueste automatische (`newest`) und ob sich trotzdem etwas
+    geändert hat (Protokoll, Alarme, Verlauf).
     """
     stored = copy.deepcopy(data)
+    blobs: dict[str, str] = {}
     for item, field in _blobs_of(stored):
         digest = hashlib.sha256(item[field].encode()).hexdigest()
         blobs[digest] = item.pop(field)
         item["sha256"] = digest
     same = newest is not None and _same(newest["data"], stored)
-    return stored, same, same and newest["data"] != stored
+    return stored, blobs, same, same and newest["data"] != stored
 
 
 def _same(old: dict[str, Any], new: dict[str, Any]) -> bool:
-    """Gleiche Einstellungen: ohne Zeitpunkt, Version der Integration und ohne Protokoll und Alarme der Anlagen (sie ändern sich laufend)."""
-    skip = ("created", "integration_version")
+    """
+    Gleiche Einstellungen: ohne Zeitpunkt, Version der Integration und ohne Protokoll und Alarme der Anlagen und den Verlauf (sie ändern sich
+    laufend; sonst gälte jedes automatische Backup als neu).
+    """
+    skip = ("created", "integration_version", "history")
 
     def settings_of(data: dict[str, Any]) -> dict[str, Any]:
         out = {k: v for k, v in data.items() if k not in skip}
@@ -616,31 +873,86 @@ def async_stop_auto_backup(hass: HomeAssistant) -> None:
 
 
 async def async_get_backup(hass: HomeAssistant, backup_id: str) -> dict[str, Any] | None:
-    items, blobs = await _load_store(hass)
-    data = next((b["data"] for b in items if b["id"] == backup_id), None)
-    if data is None:
-        return None
-    data = await hass.async_add_executor_job(copy.deepcopy, data)
+    """Der ganze Inhalt eines Backups, mit Tönen und Bildern: gelesen wird nur seine Datei und die gemeinsamen Dateien, die es nennt."""
+    if not BACKUP_ID.match(backup_id):
+        return None  # nie ein Pfad aus einem freien Text
+    item = await _read(hass, backup_id)
+    blobs: dict[str, str] = {}
+    if item is None:
+        _files, _on_disk, legacy = await _async_scan(hass)
+        if not legacy:
+            return None
+        # Nur nach einer gescheiterten Umstellung: das Backup liegt noch in der früheren Ablage
+        pending, blobs = await _pending_legacy(hass, {})
+        if (item := next((b for b in pending if b["id"] == backup_id), None)) is None:
+            return None
+    data = item["data"]
+    for digest in _digests_of(data):
+        if digest not in blobs and (content := await _read_blob(hass, digest)) is not None:
+            blobs[digest] = content
+    return _with_blobs(data, blobs)
+
+
+def _with_blobs(data: dict[str, Any], blobs: dict[str, str]) -> dict[str, Any]:
+    """
+    Das Backup mit seinen Tönen und Bildern statt der Prüfsummen. Was sich dabei ändert, entsteht neu (Einstellungen, Pläne, Anlagen mit Plan);
+    der geladene Inhalt selbst bleibt unberührt.
+    """
+
+    def plan_with_images(plans: dict[str, Any]) -> dict[str, Any]:
+        if not isinstance(plans.get("images"), list):
+            return plans
+        # Bilder der Pläne zurückholen; fehlt eines, fehlt es im Backup (das Zurückholen meldet es als ungültig)
+        return {**plans, "images": [{"id": i.get("id"), "mime": i.get("mime"), "data": blob} for i in _images_in(plans) if (blob := i.get("data") or blobs.get(str(i.get("sha256"))))]}
+
+    out = dict(data)
     settings = data.get("settings")
-    if isinstance(settings, dict) and isinstance(settings.get("custom_sounds"), list):
-        restored = []
-        for sound in _sounds_of(data):
-            wav = sound.get("wav") or blobs.get(str(sound.get("sha256")))
-            if wav:
-                restored.append({"id": sound.get("id"), "name": sound.get("name"), "wav": wav})
-        settings["custom_sounds"] = restored
-    for plans in _plans_of(data):
-        if isinstance(plans.get("images"), list):
-            # Bilder der Pläne aus der Ablage zurückholen; fehlt eines, fehlt es im Backup (das Zurückholen meldet es als ungültig)
-            plans["images"] = [{"id": i.get("id"), "mime": i.get("mime"), "data": blob} for i in _images_in(plans) if (blob := i.get("data") or blobs.get(str(i.get("sha256"))))]
-    return data
+    if isinstance(settings, dict):
+        out["settings"] = settings = dict(settings)
+        if isinstance(settings.get("custom_sounds"), list):
+            restored = []
+            for sound in _sounds_of(data):
+                wav = sound.get("wav") or blobs.get(str(sound.get("sha256")))
+                if wav:
+                    restored.append({"id": sound.get("id"), "name": sound.get("name"), "wav": wav})
+            settings["custom_sounds"] = restored
+        if isinstance(settings.get("plans"), dict):
+            settings["plans"] = plan_with_images(settings["plans"])
+    if isinstance(data.get("systems"), list):
+        out["systems"] = [{**s, "plan": plan_with_images(s["plan"])} if isinstance(s, dict) and isinstance(s.get("plan"), dict) else s for s in data["systems"]]
+    return out
 
 
 async def async_delete_backup(hass: HomeAssistant, backup_id: str) -> bool:
+    """Entfernt nur die Datei dieses Backups (und gemeinsame Dateien, die danach kein Backup mehr nennt)."""
+    if not BACKUP_ID.match(backup_id):
+        return False  # nie ein Pfad aus einem freien Text
     async with _lock(hass):
-        items, blobs = await _load_store(hass)
-        rest = [b for b in items if b["id"] != backup_id]
+        migrated = await _migrate(hass)
+        rows, broken, on_disk = await _reconcile(hass)
+        found = any(row["id"] == backup_id for row in rows)
+        if found:
+            await _backup_store(hass, backup_id).async_remove()
+            rows = [row for row in rows if row["id"] != backup_id]
+        if not migrated:
+            # Nur nach einer gescheiterten Umstellung: auch aus der früheren Ablage, sonst brächte der nächste Versuch das Backup zurück
+            found = await _drop_from_legacy(hass, backup_id) or found
+        if not found:
+            return False
+        await _drop_unused_blobs(hass, rows, broken, on_disk, migrated)
+        await _save_index(hass, rows, broken)
+        return True
+
+
+async def _drop_from_legacy(hass: HomeAssistant, backup_id: str) -> bool:
+    """Ein Backup aus der früheren Ablage nehmen (sie wird wie bis 1.149.0 ganz geschrieben); ihre gemeinsamen Dateien bleiben bis zur Umstellung."""
+    try:
+        items, blobs = await _load_legacy(hass)
+        rest = [item for item in items if item["id"] != backup_id]
         if len(rest) == len(items):
             return False
-        await _save_store(hass, rest, blobs)
+        await _legacy_store(hass).async_save({"backups": rest, "blobs": blobs})
         return True
+    except Exception as err:  # noqa: BLE001 - die frühere Ablage bleibt, wie sie ist
+        _LOGGER.warning("The previous store of the backups could not be changed (%s)", type(err).__name__)
+        return False

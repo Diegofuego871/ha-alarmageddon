@@ -2,13 +2,17 @@
 
 from __future__ import annotations
 
+import json
+import os
 from typing import Any
+import zlib
 
 import pytest
 from homeassistant.core import HomeAssistant
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 # Beim Sammeln importieren: später zeigt custom_components je nach Reihenfolge auf das Testpaket von HA (LEARNINGS).
+from custom_components.alarmageddon import backup as backup_module
 from custom_components.alarmageddon.config_flow import default_options
 from custom_components.alarmageddon.const import CONF_NAME, DOMAIN
 
@@ -48,6 +52,28 @@ def skip_frontend(hass):
     """Das Testpaket bringt das HA-Frontend nicht mit: als geladen markieren (LEARNINGS)."""
     hass.config.components.add("frontend")
     yield
+
+
+# Die echten Funktionen, für Tests mit echten Dateien
+REAL_BACKUP_NAMES, REAL_BACKUP_STAT = backup_module._names, backup_module._stat
+
+
+@pytest.fixture(autouse=True)
+def backup_files(hass_storage, monkeypatch):
+    """
+    Je Backup eine eigene Datei: die Integration fragt das Verzeichnis `.storage`, welche Backups da liegen, und merkt sich Grösse und Zeitstempel
+    jeder Datei. Im Test gibt es keine Dateien (die Ablagen sind nachgebaut): Namen, Grösse und "Zeitstempel" kommen aus der nachgebauten Ablage.
+    """
+
+    def stat(path: str) -> list[int] | None:
+        item = hass_storage.get(os.path.basename(path))
+        if item is None:
+            return None
+        text = json.dumps(item.get("data"), sort_keys=True, default=str)
+        return [len(text), zlib.crc32(text.encode())]
+
+    monkeypatch.setattr(backup_module, "_names", lambda _directory: list(hass_storage))
+    monkeypatch.setattr(backup_module, "_stat", stat)
 
 
 def options(**overrides: Any) -> dict[str, Any]:

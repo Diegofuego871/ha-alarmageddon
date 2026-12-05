@@ -1,7 +1,7 @@
 """
 Protokoll der HealthCheck-Dienste (1.68.0, Wunsch und Entscheide des Nutzers 2026-11-19): jeder Aufruf mit Art, Ergebnis, Antwortzeit und Auslöser;
 einzelne Aufrufe 24 Stunden, Stundenwerte 30 Tage, Ereignisse 90 Tage (höchstens 500). Zahl und Liste gelten immer für den gewählten Zeitraum.
-Nie die URL im Protokoll. Ein entfernter Dienst nimmt sein Protokoll mit, das Protokoll ist nicht im Backup.
+Nie die URL im Protokoll. Ein entfernter Dienst nimmt sein Protokoll mit; seit dem Verlauf im Backup (2026-12-05) gehört das Protokoll ins Backup.
 """
 
 from __future__ import annotations
@@ -257,7 +257,7 @@ async def test_the_log_never_holds_up_a_life_sign(hass: HomeAssistant, freezer, 
     assert [p["subject"] for p in hass.data[DATA_SELFTEST].problems() if p["code"] == "ping_failed"] == [hid]
 
 
-async def test_removing_a_service_removes_its_log_and_the_log_is_not_in_the_backup(hass: HomeAssistant, freezer, hass_ws_client, hass_storage,
+async def test_removing_a_service_removes_its_log_and_the_backup_carries_the_log_without_the_address(hass: HomeAssistant, freezer, hass_ws_client, hass_storage,
                                                                                     aioclient_mock: AiohttpClientMocker) -> None:
     aioclient_mock.get(HC, status=200)
     await setup_alarm(hass)
@@ -266,8 +266,10 @@ async def test_removing_a_service_removes_its_log_and_the_log_is_not_in_the_back
     await advance(hass, freezer, 2)
     log = hass.data[DATA_HEALTHCHECK].log
     assert log.calls[hid]
-    exported = json.dumps((await ws(client, type=f"{DOMAIN}/export"))["result"])
-    assert '"calls"' not in exported and "healthcheck_log" not in exported
+    # Seit dem Verlauf im Backup (Entscheid des Nutzers 2026-12-05) gehört das Protokoll dazu: nur Zahlen und feste Wörter, nie die Adresse
+    exported = (await ws(client, type=f"{DOMAIN}/export"))["result"]
+    assert len(exported["history"]["healthlog"][hid]["calls"]) == len(log.calls[hid]) and "state" not in exported["history"]["healthlog"][hid]
+    assert "hc-ping" not in json.dumps(exported["history"]) and "http" not in json.dumps(exported["history"]["healthlog"]).replace('"http"', "")
     assert (await ws(client, type=f"{DOMAIN}/healthcheck_delete", check_id=hid))["success"]
     assert all(hid not in table for table in (log.calls, log.hours, log.events, log.state, log.since))
     await log.async_save()

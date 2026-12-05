@@ -17,7 +17,7 @@ const BAT_LOW = `<svg class="ag-pl-batic" viewBox="0 0 16 10" width="12" height=
 // Melder, die Gefahr melden: ihr Zustand färbt den Raum rot, nie nur orange
 export const DANGER = new Set(["smoke", "gas", "carbon_monoxide", "heat", "moisture", "glass_break", "tamper"]);
 // Symbole, die ein Stockwerk in der Leiste tragen kann (wie auf dem Server: plans.FLOOR_ICONS); ein anderer Wert zeigt kein Symbol
-export const FLOOR_ICONS = ["home", "stairs", "arrowUp", "arrowDown", "garage", "archive", "door", "window", "moon", "bulb", "water", "person", "peopleGroup", "key"];
+export const FLOOR_ICONS = ["home", "roof", "stairs", "arrowUp", "arrowDown", "garage", "car", "archive", "door", "window", "bed", "silverware", "laptop", "moon", "bulb", "water", "tree", "flower", "dumbbell", "palette", "wrench", "person", "peopleGroup", "key"];
 export const floorIcon = (floor, size = 16) => (FLOOR_ICONS.includes(floor?.icon) ? ic(floor.icon, size) : "");
 const MOTION = new Set(["motion", "occupancy", "presence", "moving"]);
 const VIEW_ZOOM_MAX = 8; // grösster Zoom der Ansicht bei offenem Schloss

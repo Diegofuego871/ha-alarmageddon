@@ -15,6 +15,7 @@ Zusagen, die hier gesichert sind:
 
 from __future__ import annotations
 
+import asyncio
 import copy
 import json
 import threading
@@ -31,7 +32,6 @@ from pytest_homeassistant_custom_component.common import async_fire_time_changed
 from custom_components import alarmageddon as integration
 from custom_components.alarmageddon import backup, last_change, plans as plans_module, reception, recording, sensor_history
 from custom_components.alarmageddon.const import (
-    BACKUPS_STORE_KEY,
     DATA_PLANS,
     INCIDENTS_STORE_KEY,
     RECORDING_OPEN_STORE_KEY,
@@ -229,68 +229,61 @@ async def test_saving_a_plan_prepares_the_snapshot(hass: HomeAssistant) -> None:
 # ----- M9: Backups -----
 
 
-@pytest.fixture
-def disk(hass_storage, monkeypatch):
-    """Im Test gibt es keine Datei: Grösse und Zeitstempel kommen aus dem Inhalt der nachgebauten Ablage."""
-
-    def stat(_path: str):
-        if BACKUPS_STORE_KEY not in hass_storage:
-            return None
-        text = json.dumps(hass_storage[BACKUPS_STORE_KEY]["data"], sort_keys=True)
-        return [len(text), hash(text)]
-
-    monkeypatch.setattr(backup, "_stat", stat)
+# Seit der eigenen Datei je Backup (Entscheid des Nutzers 2026-12-05) gibt es die eine grosse Ablage nicht mehr; das Verzeichnis gilt, solange es zu
+# den Dateien passt (weitere Prüfungen in tests/test_backup_files.py)
 
 
-async def test_the_backup_list_comes_from_the_index_only_while_it_fits(hass: HomeAssistant, hass_storage, disk, monkeypatch) -> None:
+async def test_the_backup_list_comes_from_the_index_only_while_it_fits(hass: HomeAssistant, hass_storage, monkeypatch) -> None:
     await setup_alarm(hass)
     await backup.async_create_backup(hass, None, "eins")
-    await backup.async_create_backup(hass, None, "zwei")
-    expected = backup._rows(await backup._load(hass))
-    real = backup._load_store
+    two = await backup.async_create_backup(hass, None, "zwei")
+    expected = await backup.async_list_backups(hass)
+    assert [b["name"] for b in expected] == ["zwei", "eins"]
+    real = backup._read
 
-    async def refuse(_hass):
-        raise AssertionError("die ganze Ablage gelesen")
+    async def refuse(_hass, _backup_id):
+        raise AssertionError("den Inhalt eines Backups gelesen")
 
-    monkeypatch.setattr(backup, "_load_store", refuse)
+    monkeypatch.setattr(backup, "_read", refuse)
     assert await backup.async_list_backups(hass) == expected
-    # Absturz zwischen Ablage und Verzeichnis (oder fremde Änderung): das Verzeichnis passt nicht mehr, die Liste liest die Ablage
-    monkeypatch.setattr(backup, "_load_store", real)
-    hass_storage[BACKUPS_STORE_KEY]["data"]["backups"] = hass_storage[BACKUPS_STORE_KEY]["data"]["backups"][:1]
-    listed = await backup.async_list_backups(hass)
-    assert [b["name"] for b in listed] == ["zwei"]
-    monkeypatch.setattr(backup, "_load_store", refuse)
-    assert [b["name"] for b in await backup.async_list_backups(hass)] == ["zwei"], "danach wieder aus dem nachgeführten Verzeichnis"
-
-
-async def test_without_a_file_the_list_reads_the_store(hass: HomeAssistant, hass_storage) -> None:
-    await setup_alarm(hass)
-    await backup.async_create_backup(hass, None, "eins")
-    assert f"{BACKUPS_STORE_KEY}_index" not in hass_storage
+    # Absturz zwischen Datei und Verzeichnis (oder fremde Änderung): das Verzeichnis passt nicht mehr und wird aus den Dateien nachgeführt
+    monkeypatch.setattr(backup, "_read", real)
+    hass_storage.pop(f"alarmageddon.backup.{two['id']}")
     assert [b["name"] for b in await backup.async_list_backups(hass)] == ["eins"]
+    monkeypatch.setattr(backup, "_read", refuse)
+    assert [b["name"] for b in await backup.async_list_backups(hass)] == ["eins"], "danach wieder aus dem nachgeführten Verzeichnis"
 
 
-async def test_a_backup_created_while_the_list_is_read_is_never_missing_afterwards(hass: HomeAssistant, hass_storage, disk, monkeypatch) -> None:
+async def test_without_an_index_the_list_reads_the_files(hass: HomeAssistant, hass_storage) -> None:
+    await setup_alarm(hass)
+    await backup.async_create_backup(hass, None, "eins")
+    hass_storage.pop(backup.INDEX_STORE_KEY)
+    assert [b["name"] for b in await backup.async_list_backups(hass)] == ["eins"]
+    assert backup.INDEX_STORE_KEY in hass_storage, "nachgeführt"
+
+
+async def test_a_backup_created_while_the_list_is_read_is_never_missing_afterwards(hass: HomeAssistant, hass_storage, monkeypatch) -> None:
     """
-    1.141.1 (Code-Review): die Liste liest die Ablage ohne Sperre. Entsteht dabei ein Backup (automatisches Backup beim Start), schrieb sie danach das
-    Verzeichnis mit der neuen Signatur und den Zeilen von vorher: das neue Backup fehlte in der Liste, bis sich die Ablage wieder änderte.
+    1.141.1 (Code-Review): entsteht ein Backup, während die Liste gelesen wird (automatisches Backup beim Start), darf es danach nie fehlen. Seit
+    der eigenen Datei je Backup führt die Liste das Verzeichnis unter derselben Sperre nach wie das Erstellen: sie wartet und sieht das neue Backup.
     """
     await setup_alarm(hass)
     await backup.async_create_backup(hass, None, "eins")
-    hass_storage.pop(f"{BACKUPS_STORE_KEY}_index")  # Ablage einer früheren Version: die Liste liest die ganze Ablage und baut das Verzeichnis
-    real = backup._load_store
-    created: list[str] = []
+    hass_storage.pop(backup.INDEX_STORE_KEY)  # ohne Verzeichnis: die Liste liest die Dateien und baut es neu
+    real = backup._load_index
+    started: list[asyncio.Task] = []
 
-    async def load_then_create(h):
+    async def index_then_create(h):
         result = await real(h)
-        if not created:
-            created.append("zwei")
-            await backup.async_create_backup(hass, None, "zwei")  # zwischen dem Lesen der Liste und dem Schreiben ihres Verzeichnisses
+        if not started:
+            started.append(hass.async_create_task(backup.async_create_backup(hass, None, "zwei")))  # zwischen dem Lesen und dem Nachführen
+            await asyncio.sleep(0)
         return result
 
-    monkeypatch.setattr(backup, "_load_store", load_then_create)
-    assert [b["name"] for b in await backup.async_list_backups(hass)] == ["eins"]  # gelesen, bevor es das zweite gab
-    monkeypatch.setattr(backup, "_load_store", real)
+    monkeypatch.setattr(backup, "_load_index", index_then_create)
+    await backup.async_list_backups(hass)
+    await started[0]
+    monkeypatch.setattr(backup, "_load_index", real)
     assert [b["name"] for b in await backup.async_list_backups(hass)] == ["zwei", "eins"]
 
 

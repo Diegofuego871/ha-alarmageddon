@@ -20,7 +20,6 @@ import aiohttp
 import pytest
 import voluptuous as vol
 from homeassistant.core import HomeAssistant
-from homeassistant.helpers.storage import Store
 from pytest_homeassistant_custom_component.common import async_mock_service
 
 from custom_components.alarmageddon import backup, custom_sounds as cs, sound_loop
@@ -533,19 +532,21 @@ def test_a_backup_entry_that_is_too_big_is_dropped(monkeypatch: pytest.MonkeyPat
     assert [i["id"] for i in cs.valid_backup_sounds([big, small])] == ["custom_444444444444"]
 
 
-async def test_the_backups_in_the_integration_keep_each_sound_once(hass: HomeAssistant, hass_client) -> None:
+async def test_the_backups_in_the_integration_keep_each_sound_once(hass: HomeAssistant, hass_client, hass_storage) -> None:
     await setup_alarm(hass)
     sound = (await (await upload(await hass_client(), "Haus", make_wav(1.0))).json())["sound"]
     first = await backup.async_create_backup(hass, "1.39.0", "eins")
     second = await backup.async_create_backup(hass, "1.39.0", "zwei")
-    stored = await Store(hass, 1, BACKUPS_STORE_KEY).async_load()
-    assert len(stored["blobs"]) == 1 and all("wav" not in s for b in stored["backups"] for s in b["data"]["settings"]["custom_sounds"])
+    # Je Backup eine eigene Datei, der Ton liegt einmal daneben (nach Prüfsumme)
+    files = [hass_storage[f"alarmageddon.backup.{b['id']}"]["data"] for b in (first, second)]
+    assert len([k for k in hass_storage if k.startswith("alarmageddon.backup_blob.")]) == 1 and all("wav" not in s for b in files for s in b["data"]["settings"]["custom_sounds"])
+    assert BACKUPS_STORE_KEY not in hass_storage
     got = await backup.async_get_backup(hass, first["id"])
     assert [s["id"] for s in got["settings"]["custom_sounds"]] == [sound["id"]] and got["settings"]["custom_sounds"][0]["wav"]
     await backup.async_delete_backup(hass, first["id"])
-    assert len((await Store(hass, 1, BACKUPS_STORE_KEY).async_load())["blobs"]) == 1
+    assert len([k for k in hass_storage if k.startswith("alarmageddon.backup_blob.")]) == 1
     await backup.async_delete_backup(hass, second["id"])
-    assert (await Store(hass, 1, BACKUPS_STORE_KEY).async_load())["blobs"] == {}
+    assert [k for k in hass_storage if k.startswith("alarmageddon.backup_blob.")] == []
 
 
 async def test_loading_forgets_entries_whose_file_is_gone(hass: HomeAssistant, hass_client) -> None:

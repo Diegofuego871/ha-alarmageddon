@@ -120,7 +120,7 @@ CODE_LOCKOUT_STEPS: Final = (CODE_LOCKOUT_SECONDS, 120, 240, 480, 900)
 MANUFACTURER: Final = "Alarmageddon"
 
 # Panel (eingebautes iframe-Panel, siehe LEARNINGS)
-PANEL_VERSION: Final = 441  # Cache-Buster: bei jeder Änderung unter panel/ erhöhen
+PANEL_VERSION: Final = 442  # Cache-Buster: bei jeder Änderung unter panel/ erhöhen
 PANEL_URL_PATH: Final = "alarmageddon"
 PANEL_STATIC_URL_PATH: Final = "/alarmageddon_panel"
 PANEL_DIR: Final = "panel"
@@ -498,6 +498,16 @@ AUTO_BACKUP_DEFAULT: Final = {"enabled": True, "every": "weekly", "keep": AUTO_B
 AUTO_BACKUP_KEEP_MAX: Final = 50  # so viele automatische Sicherungen darf der Nutzer höchstens behalten (Standard AUTO_BACKUP_KEEP)
 AUTO_BACKUP_START_DELAY: Final = 300  # Sekunden nach dem Start: verpasste Sicherungen nachholen
 DATA_AUTO_BACKUP: Final = f"{DOMAIN}_auto_backup"
+# Verlauf im Backup (Entscheid des Nutzers 2026-12-05, "Variante A"): Statistik der Sensoren, Empfangsverlauf und Protokoll der HealthCheck-Dienste,
+# was die Ablagen aufbewahren. Keine Einstellung im Panel: die Grösse ist fest begrenzt, darüber fallen die ältesten Einträge zuerst weg (nie ein
+# Fehler). Die Zahlen begrenzen, was aus einer Datei von irgendwoher angenommen wird; Zeitpunkte weiter als BACKUP_HISTORY_FUTURE Sekunden in der
+# Zukunft fallen weg (das gewohnte Aufräumen kürzt nur Altes, ein Eintrag aus der Zukunft bliebe sonst liegen).
+BACKUP_HISTORY_MAX_BYTES: Final = 20 * 1024 * 1024
+BACKUP_HISTORY_MAX_SENSORS: Final = 2000
+BACKUP_HISTORY_MAX_DEVICES: Final = 2000
+BACKUP_HISTORY_MAX_CALLS: Final = 5000  # einzelne Aufrufe je Dienst (ein Tag bei 60 Sekunden Abstand sind 1440)
+BACKUP_HISTORY_MAX_VALUE: Final = 10**10  # Obergrenze jeder Zahl im Protokoll der Dienste
+BACKUP_HISTORY_FUTURE: Final = 86400
 # Rückgängig nach einer Zeit (1.37.0): der Gegendienst zu einem Dienst eines Schritts "Gerät schalten". Nur wo es einen eindeutigen gibt
 # (ein, aus, auf, zu, ver- und entriegeln); "toggle" schaltet wieder um.
 UNDO_SERVICES: Final = {

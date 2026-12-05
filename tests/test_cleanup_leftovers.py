@@ -15,7 +15,6 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry, async_
 
 import custom_components.alarmageddon as integration
 from custom_components.alarmageddon.const import (
-    BACKUPS_STORE_KEY,
     CUSTOM_SOUNDS_STORE_KEY,
     DOMAIN,
     EVENTS_STORE_KEY,
@@ -31,6 +30,9 @@ from custom_components.alarmageddon.settings import async_get_settings
 from .conftest import FRONT_DOOR, WINDOW, options, setup_alarm
 
 GONE = "01ORPHANORPHANORPHANORPH01"
+# Je Backup eine eigene Datei, gemeinsame Dateien daneben: sie gelten nie als Reste (Backups bleiben immer), auch mit einer Kennung, die wie die
+# einer Anlage aussieht
+BACKUP_FILES = ("alarmageddon.backup.0123456789ab", "alarmageddon.backup_blob." + "c" * 64, "alarmageddon.backups_index")
 KINDS = (EVENTS_STORE_KEY, RECORDINGS_STORE_KEY, WORKFLOW_STORE_KEY, MONITOR_STORE_KEY, STATE_STORE_KEY)
 
 
@@ -47,7 +49,7 @@ def _listing(hass_storage, monkeypatch):
 def _seed(hass_storage) -> None:
     for kind in KINDS:
         _store(hass_storage, f"{kind}.{GONE}")
-    for key in (BACKUPS_STORE_KEY, CUSTOM_SOUNDS_STORE_KEY, HEALTHLOG_STORE_KEY):
+    for key in (*BACKUP_FILES, CUSTOM_SOUNDS_STORE_KEY, HEALTHLOG_STORE_KEY):
         _store(hass_storage, key)
     _store(hass_storage, SETTINGS_STORE_KEY, {"last_changes": {WINDOW: "2026-01-01T00:00:00+00:00", FRONT_DOOR: "2026-01-01T00:00:00+00:00", "binary_sensor.alt": "2026-01-01T00:00:00+00:00"}, "wizard": {}})
 
@@ -67,7 +69,7 @@ async def test_orphan_stores_and_stale_sensor_changes_go_after_the_delay_and_the
     await _after(hass, integration.CLEANUP_DELAY + 5)
     for kind in KINDS:
         assert f"{kind}.{GONE}" not in hass_storage, kind
-    for key in (BACKUPS_STORE_KEY, CUSTOM_SOUNDS_STORE_KEY, HEALTHLOG_STORE_KEY, SETTINGS_STORE_KEY):
+    for key in (*BACKUP_FILES, CUSTOM_SOUNDS_STORE_KEY, HEALTHLOG_STORE_KEY, SETTINGS_STORE_KEY):
         assert key in hass_storage, key
     assert set(settings.last_changes) == {WINDOW, FRONT_DOOR}, "ein Sensor, den keine Anlage mehr nennt, ist weg"
 

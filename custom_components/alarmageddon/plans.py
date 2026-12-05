@@ -88,7 +88,7 @@ ROOM_LABELS = ("off", "center", "top", "bottom", "manual")
 LEGACY_ROOM_LABELS = ("left", "right")
 # Symbol eines Stockwerks in der Leiste der Stockwerke (seit 1.119.0, Wunsch des Nutzers 2026-12-03): nur diese Schlüssel, nie ein freier Wert
 # (er käme als Symbol ins Panel); dieselbe Liste wie `FLOOR_ICONS` in panel/plan.js
-FLOOR_ICONS = ("home", "stairs", "arrowUp", "arrowDown", "garage", "archive", "door", "window", "moon", "bulb", "water", "person", "peopleGroup", "key")
+FLOOR_ICONS = ("home", "roof", "stairs", "arrowUp", "arrowDown", "garage", "car", "archive", "door", "window", "bed", "silverware", "laptop", "moon", "bulb", "water", "tree", "flower", "dumbbell", "palette", "wrench", "person", "peopleGroup", "key")
 ROOM_SIZES = ("s", "m", "l", "xl")
 # Name eines Sensors auf dem Plan (seit 1.120.0, Wunsch des Nutzers 2026-12-03): "on" zeigt ihn immer, "off" nie; ohne Angabe gilt die
 # Einstellung "Namen an den Sensoren" der Ansicht. Dazu ein freiwilliger Anzeigename (`name`), nur für den Plan

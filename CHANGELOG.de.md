@@ -7,7 +7,22 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [1.150.0] - 2026-12-05
+
+Enthält die Änderungen aus 1.149.0.
+
+### Hinzugefügt
+
+- Backup mit Verlauf: eigene, automatische und heruntergeladene Backups enthalten neu die Statistik der Sensoren und den Empfangsverlauf (rund 30 Tage, so lange bewahrt Alarmageddon sie auf) und das Protokoll der HealthCheck-Dienste (bis ein Jahr). Eigene und automatische Backups enthalten dasselbe. Beim Wiederherstellen kommt nur dazu, was fehlt: die Zeit seit dem Backup bleibt, wie sie ist, nichts wird ersetzt oder gelöscht. Der Schalter heisst neu "Protokoll, Alarme und Verlauf auch dazunehmen". Ein Backup, das älter ist als 30 Tage, bringt keine Statistik der Sensoren mehr zurück; bei einer neuen Anlage fehlt die Zeit zwischen Backup und heute.
+- Plan, Fenster "Stockwerk bearbeiten": zehn weitere Symbole (Dach, Auto, Schlafen, Küche, Büro, Baum, Garten, Sport, Hobby, Werkstatt), neu 24 zur Auswahl.
+
+### Geändert
+
+- Jedes Backup liegt in einer eigenen Datei statt alle in einer; Planbilder und eigene Töne liegen einmal da, auch wenn mehrere Backups sie enthalten. Erstellen, Auflisten und Löschen bleiben damit schnell, auch mit Verlauf. Die bisherige Ablage wird beim ersten Start einmal umgestellt und erst entfernt, wenn jedes Backup an seinem neuen Platz nachgelesen ist. Ein heruntergeladenes Backup ist weiterhin eine einzige Datei, und ältere Dateien lassen sich weiter importieren.
+
 ## [1.149.0] - 2026-12-05
+
+Nicht veröffentlicht; enthalten in 1.150.0.
 
 ### Hinzugefügt
 
@@ -3382,7 +3397,7 @@ Erste Vorabversion: der Kern der Alarmanlage mit Unterstützung für Apple HomeK
 - **Neustart:** Zustand, Verzögerungen und Alarm laufen nach einem Neustart oder beim Ändern der Optionen weiter. Eine Eingangsverzögerung, die während des Neustarts abgelaufen ist, wird zum Alarm. Ein Sensor, der aus "nicht verfügbar" als offen zurückkommt, löst nicht aus.
 - **Sprachen:** Englisch und Deutsch.
 
-[1.149.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.149.0
+[1.150.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.150.0
 [1.148.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.148.0
 [1.147.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.147.0
 [1.146.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.146.0

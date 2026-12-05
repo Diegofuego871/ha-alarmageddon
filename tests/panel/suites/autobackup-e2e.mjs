@@ -6,8 +6,8 @@ import { readFileSync } from "node:fs";
 // Symbol "archive" aus dem Panel (seit 1.64.0 das eigene Symbol von "Sicherungen anzeigen")
 const ARCHIVE = readFileSync(new URL("../../../custom_components/alarmageddon/panel/common.js", import.meta.url), "utf8").match(/\barchive: "([^"]+)"/)[1];
 
-const T = { de: { auto: "Automatisch", every: ["Täglich", "Wöchentlich", "Monatlich"], about: "Was ist im Alarmageddon-Backup?", not: "Nicht enthalten", log: "Protokoll und Alarme" },
-  en: { auto: "Automatic", every: ["Daily", "Weekly", "Monthly"], about: "What is in the Alarmageddon backup?", not: "Not included", log: "The log and the alarms" } };
+const T = { de: { auto: "Automatisch", every: ["Täglich", "Wöchentlich", "Monatlich"], about: "Was ist im Alarmageddon-Backup?", not: "Nicht enthalten", log: "Protokoll und Alarme", stats: "Statistik der Sensoren und Empfangsverlauf", hc: "Protokoll der HealthCheck-Dienste", st: "Ergebnisse des Selbsttests" },
+  en: { auto: "Automatic", every: ["Daily", "Weekly", "Monthly"], about: "What is in the Alarmageddon backup?", not: "Not included", log: "The log and the alarms", stats: "Statistics of the sensors and the reception history", hc: "The log of the HealthCheck services", st: "Results of the self-test" } };
 
 const browser = await launch();
 for (const lang of ["de", "en"]) {
@@ -32,6 +32,10 @@ for (const lang of ["de", "en"]) {
     const notIncluded = from < 0 ? [] : rows.slice(from + 1);
     // Seit 1.121.0 gehören Protokoll und Alarme zum Backup: sie stehen unter "Je Anlage", nicht mehr unter "Nicht enthalten"
     check(`${tag}: aufgeklappt: Zwischentitel "${t.not}", darunter jeder Punkt einzeln, mit Codes; "${t.log}" steht bei den Anlagen`, ab?.open && from > 0 && notIncluded.length >= 4 && !notIncluded.some((l) => l.startsWith(t.log)) && rows.slice(0, from).some((l) => l.startsWith(t.log)) && notIncluded.some((l) => l.toLowerCase().startsWith("codes")), JSON.stringify(ab));
+    // Verlauf im Backup (Entscheid des Nutzers 2026-12-05): Statistik, Empfang und Protokoll der Dienste stehen unter "Für alle Anlagen", nicht mehr
+    // unter "Nicht enthalten"; dort bleiben die Ergebnisse des Selbsttests
+    const included = rows.slice(0, from);
+    check(`${tag}: "${t.stats}" und "${t.hc}" gehören zum Backup, "${t.st}" nicht`, [t.stats, t.hc].every((x) => included.some((l) => l.startsWith(x)) && !notIncluded.some((l) => l.startsWith(x))) && notIncluded.some((l) => l.startsWith(t.st)) && !included.some((l) => l.startsWith(t.st)), JSON.stringify(rows));
     await s.ev("r.host._lastHtml = new WeakMap(); r.host.systemUi.render(); return 1");
     check(`${tag}: bleibt offen, wenn die Seite neu gezeichnet wird`, await s.ev("return r.querySelector('.ag-bk-about')?.open === true"));
     await s.tap('.ag-bk-about summary');

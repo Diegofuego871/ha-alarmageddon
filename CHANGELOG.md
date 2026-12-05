@@ -7,7 +7,22 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.150.0] - 2026-12-05
+
+Includes the changes from 1.149.0.
+
+### Added
+
+- Backups with history: backups of your own, automatic and downloaded ones now contain the statistics of the sensors and the reception history (about 30 days, as long as Alarmageddon keeps them) and the log of the HealthCheck services (up to one year). Backups of your own and automatic ones contain the same. A restore only adds what is missing: the time since the backup stays as it is, nothing is replaced or deleted. The switch is now called "Add the log, the alarms and the history too". A backup older than 30 days brings no sensor statistics back; on a new alarm system the time between the backup and today is missing.
+- Floor plan, window "Edit floor": ten more icons (roof, car, sleeping, kitchen, office, tree, garden, sport, hobby, workshop), 24 to choose from now.
+
+### Changed
+
+- Every backup lives in a file of its own instead of all in one; plan images and custom sounds are stored once, even if several backups contain them. Creating, listing and deleting stay fast, with the history too. The previous storage is converted once at the first start and only removed after every backup has been read back from its new place. A downloaded backup remains a single file, and older files can still be imported.
+
 ## [1.149.0] - 2026-12-05
+
+Not released; included in 1.150.0.
 
 ### Added
 
@@ -3382,7 +3397,7 @@ First pre-release: the alarm core with Apple HomeKit support. The graphical setu
 - **Restart:** state, delays and alarm continue after a restart or when the options change. An entry delay that ran out during the restart becomes an alarm. A sensor that comes back from "unavailable" as open does not trigger.
 - **Languages:** English and German.
 
-[1.149.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.149.0
+[1.150.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.150.0
 [1.148.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.148.0
 [1.147.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.147.0
 [1.146.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.146.0

@@ -21,6 +21,8 @@ from __future__ import annotations
 
 from bisect import bisect_left, insort
 import logging
+import math
+import re
 import statistics
 import time
 from datetime import timedelta
@@ -34,7 +36,7 @@ from homeassistant.helpers.event import async_call_later, async_track_time_inter
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
-from .const import DATA_BLE_BEST, DATA_BLE_STAMPS, DATA_RECEPTION, DOMAIN
+from .const import BACKUP_HISTORY_FUTURE, BACKUP_HISTORY_MAX_DEVICES, DATA_BLE_BEST, DATA_BLE_STAMPS, DATA_RECEPTION, DOMAIN
 from .devices import device_field, entry_ids, main_device
 
 _LOGGER = logging.getLogger(__name__)
@@ -273,6 +275,57 @@ def _hour(blocks: list[list[float]], start: float) -> list[float]:
     return [round(start), round(statistics.median(b[1] for b in blocks), 1), min(b[2] for b in blocks), max(b[3] for b in blocks)]
 
 
+# Verlauf im Backup: Kennung eines Geräts von Home Assistant (Buchstaben und Ziffern), nie ein freier Text
+BACKUP_DEVICE = re.compile(r"^[0-9A-Za-z_-]{1,64}$")
+BACKUP_BLOCKS_MAX = KEEP_BLOCKS // BLOCK_SECONDS + 12
+BACKUP_HOURS_MAX = KEEP_HOURS // HOUR_SECONDS + 48
+
+
+def _backup_rows(raw: Any, kind: str, step: int, limit: int, latest: float) -> list[list[float]]:
+    """Blöcke oder Stunden eines Geräts aus einem Backup: [Start, Median, Schlechtester, Bester], je Start höchstens einer, zeitlich sortiert."""
+    rows: dict[int, list[float]] = {}
+    if not isinstance(raw, list):
+        return []
+    for item in raw:
+        if len(rows) >= limit:
+            break
+        if not isinstance(item, list) or len(item) != 4 or any(isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v) for v in item):
+            continue
+        start = item[0]
+        if start <= 0 or start > latest or start % step or not all(plausible(kind, v) for v in item[1:]):
+            continue
+        rows.setdefault(int(start), [int(start), item[1], item[2], item[3]])
+    return [rows[start] for start in sorted(rows)]
+
+
+def valid_backup_reception(raw: Any, now: float) -> dict[str, Any]:
+    """
+    Empfangsverlauf aus einem Backup: jeder Wert einzeln geprüft (die Datei kann von irgendwoher kommen); was nicht passt, fällt weg, nie das Ganze.
+    Laufende Blöcke gehören nie dazu. Ohne Home Assistant: läuft im Executor.
+    """
+    out: dict[str, Any] = {"kind": {}, "blocks": {}, "hours": {}}
+    if not isinstance(raw, dict) or not isinstance(raw.get("kind"), dict):
+        return out
+    latest = now + BACKUP_HISTORY_FUTURE
+    blocks = raw.get("blocks") if isinstance(raw.get("blocks"), dict) else {}
+    hours = raw.get("hours") if isinstance(raw.get("hours"), dict) else {}
+    for dev, kind in raw["kind"].items():
+        if len(out["kind"]) >= BACKUP_HISTORY_MAX_DEVICES:
+            break
+        if not isinstance(dev, str) or not BACKUP_DEVICE.match(dev) or not isinstance(kind, str) or kind not in UNIT:
+            continue
+        own_blocks = _backup_rows(blocks.get(dev), kind, BLOCK_SECONDS, BACKUP_BLOCKS_MAX, latest)
+        own_hours = _backup_rows(hours.get(dev), kind, HOUR_SECONDS, BACKUP_HOURS_MAX, latest)
+        if not own_blocks and not own_hours:
+            continue
+        out["kind"][dev] = kind
+        if own_blocks:
+            out["blocks"][dev] = own_blocks
+        if own_hours:
+            out["hours"][dev] = own_hours
+    return out
+
+
 class ReceptionLog:
     """Eigene Aufzeichnung des Empfangs für Geräte, deren Wert der Recorder nicht kennt (ZHA, Bluetooth), für alle Anlagen gemeinsam."""
 
@@ -368,6 +421,42 @@ class ReceptionLog:
             "open": {dev: [o[0], list(o[1])] for dev, o in self._open.items()},
             "open_hours": {dev: [o[0], list(o[1])] for dev, o in self._open_hour.items()},
         }
+
+    def export(self) -> dict[str, Any]:
+        """
+        Abgeschlossene Blöcke und Stunden für das Backup (die laufenden gehören nicht dazu: sie werden noch geschrieben). Eigene Listen wie beim
+        Schreiben: ein abgeschlossener Block ändert sich nie.
+        """
+        blocks = {dev: list(rows) for dev, rows in self._blocks.items() if rows}
+        hours = {dev: list(rows) for dev, rows in self._hours.items() if rows}
+        return {"kind": {dev: kind for dev, kind in self._kind.items() if dev in blocks or dev in hours}, "blocks": blocks, "hours": hours}
+
+    @callback
+    def merge(self, data: dict[str, Any], now: float) -> int:
+        """
+        Empfangsverlauf aus einem Backup dazunehmen (geprüft mit `valid_backup_reception`): nur Blöcke und Stunden, die hier fehlen. Was da ist,
+        bleibt, wie es ist, nichts wird gelöscht; danach gelten die gewohnten Fristen. Misst das Gerät hier in einer anderen Art (neu angelernt),
+        passt der Verlauf des Backups nicht dazu und bleibt weg. Gibt die Zahl der neuen Einträge zurück.
+        """
+        added = 0
+        for dev, kind in data["kind"].items():
+            if self._kind.get(dev) not in (None, kind):
+                continue
+            for rows, own, running in ((data["blocks"].get(dev, []), self._blocks, self._open), (data["hours"].get(dev, []), self._hours, self._open_hour)):
+                known = {round(r[0]) for r in own.get(dev, [])}
+                if (current := running.get(dev)) is not None:
+                    known.add(round(current[0]))  # der laufende Block oder die laufende Stunde gilt: sie werden hier noch geschrieben
+                for row in rows:
+                    if row[0] not in known:
+                        insort(own.setdefault(dev, []), list(row), key=_start)
+                        known.add(row[0])
+                        added += 1
+            if dev in self._blocks or dev in self._hours:
+                self._kind.setdefault(dev, kind)
+        self.prune(now)
+        if added:
+            self._save_soon()
+        return added
 
     def _save_soon(self) -> None:
         # Ein Termin SAVE_DELAY nach der ersten ungeschriebenen Messung, nie verschoben. Eigener Zeitgeber statt Store.async_delay_save (1.141.0): dort

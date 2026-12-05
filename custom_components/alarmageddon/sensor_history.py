@@ -18,6 +18,7 @@ import asyncio
 from datetime import UTC, datetime, timedelta
 from functools import partial
 import logging
+import re
 from typing import Any
 
 from homeassistant.const import STATE_OFF, STATE_ON
@@ -25,7 +26,7 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
-from .const import DOMAIN
+from .const import BACKUP_HISTORY_FUTURE, BACKUP_HISTORY_MAX_SENSORS, DOMAIN
 from .forecast import forecast_days
 from .last_change import _item, binary_state, state_since
 
@@ -78,6 +79,60 @@ def _row(value: Any) -> list[int] | None:
         return [int(value[0]), int(value[1])]
     except (TypeError, ValueError, OverflowError):
         return None
+
+
+# Verlauf im Backup: nur Kennungen in dieser Form (dieselben Arten wie die Sensoransicht), nie ein freier Text
+STATS_ENTITY = re.compile(r"^(?:binary_sensor|sensor|lock)\.[a-z0-9_]+$")
+STATS_COUNT_MAX = 100_000  # Auslösungen je Stunde
+STATS_SECONDS_MAX = 3600 + 60  # Sekunden offen je Stunde (mit etwas Spiel für das Runden)
+STATS_BACKUP_HOURS = STATS_KEEP_HOURS + 48
+STATS_YIELD = 25  # nach so vielen Sensoren gibt Kopieren und Ergänzen den Event-Loop frei
+
+
+def _backup_hour(value: Any, latest: str) -> str | None:
+    """Der Schlüssel einer Stunde, genau in der Form, in der `SensorStats` ihn schreibt (das Aufräumen vergleicht die Texte); sonst None."""
+    if not isinstance(value, str) or len(value) != 25:
+        return None
+    try:
+        parsed = datetime.fromisoformat(value)
+    except ValueError:
+        return None
+    if parsed.tzinfo is None or _hour(parsed).isoformat() != value or value > latest:
+        return None
+    return value
+
+
+def _backup_row(value: Any) -> list[int] | None:
+    if not isinstance(value, list) or len(value) != 2 or any(isinstance(v, bool) or not isinstance(v, int) for v in value):
+        return None
+    if not 0 <= value[0] <= STATS_COUNT_MAX or not 0 <= value[1] <= STATS_SECONDS_MAX:
+        return None
+    return [value[0], value[1]]
+
+
+def valid_backup_stats(raw: Any, now: datetime) -> dict[str, dict[str, list[int]]]:
+    """
+    Statistik der Sensoren aus einem Backup: jeder Wert einzeln geprüft (die Datei kann von irgendwoher kommen). Was nicht passt, fällt weg, nie das
+    Ganze. Ohne Home Assistant: läuft im Executor.
+    """
+    out: dict[str, dict[str, list[int]]] = {}
+    if not isinstance(raw, dict):
+        return out
+    latest = _hour(now + timedelta(seconds=BACKUP_HISTORY_FUTURE)).isoformat()
+    for entity_id, hours in raw.items():
+        if len(out) >= BACKUP_HISTORY_MAX_SENSORS:
+            break
+        if not isinstance(entity_id, str) or len(entity_id) > 255 or not STATS_ENTITY.match(entity_id) or not isinstance(hours, dict):
+            continue
+        rows: dict[str, list[int]] = {}
+        for hour, value in hours.items():
+            if len(rows) >= STATS_BACKUP_HOURS:
+                break
+            if (key := _backup_hour(hour, latest)) is not None and (row := _backup_row(value)) is not None:
+                rows[key] = row
+        if rows:
+            out[entity_id] = rows
+    return out
 
 
 class SensorStats:
@@ -155,6 +210,38 @@ class SensorStats:
             self.data[entity_id] = {h: v for h, v in self.data[entity_id].items() if h >= limit}
             if not self.data[entity_id] and entity_id not in self._since:
                 del self.data[entity_id]
+
+    async def async_export(self) -> dict[str, dict[str, list[int]]]:
+        """
+        Eigene Kopie für das Backup: die Stunden zählen an Ort und Stelle weiter. In Portionen, damit viele Sensoren den Event-Loop nie lange
+        anhalten.
+        """
+        out: dict[str, dict[str, list[int]]] = {}
+        for index, entity_id in enumerate(list(self.data)):
+            if hours := self.data.get(entity_id):
+                out[entity_id] = {h: list(v) for h, v in hours.items()}
+            if index % STATS_YIELD == STATS_YIELD - 1:
+                await asyncio.sleep(0)
+        return out
+
+    async def async_merge(self, stats: dict[str, dict[str, list[int]]]) -> int:
+        """
+        Statistik aus einem Backup dazunehmen (geprüft mit `valid_backup_stats`): nur Stunden, die hier fehlen. Eine vorhandene Stunde bleibt, wie
+        sie ist, nichts wird gelöscht; danach gilt die gewohnte Frist von 30 Tagen. Gibt die Zahl der neuen Stunden zurück.
+        """
+        added = 0
+        for index, (entity_id, hours) in enumerate(stats.items()):
+            own = self.data.setdefault(entity_id, {})
+            for hour, row in hours.items():
+                if hour not in own:
+                    own[hour] = list(row)
+                    added += 1
+            if index % STATS_YIELD == STATS_YIELD - 1:
+                await asyncio.sleep(0)
+        self.purge()
+        if added:
+            self._save_soon()
+        return added
 
     def buckets(self, entity_id: str, start: datetime, now: datetime) -> list[list[Any]]:
         """Stundenwerte ab `start` als [Stunde, Anzahl, Sekunden], aufsteigend; ein noch offener Sensor zählt bis `now` mit."""

@@ -2327,7 +2327,7 @@ async def ws_export(hass: HomeAssistant, connection, msg: dict[str, Any]) -> Non
         # ohne Angabe gilt wie bisher der gleiche Name
         vol.Optional("mapping"): [{vol.Required("index"): int, vol.Required("target"): str, vol.Optional("name", default=""): vol.All(str, vol.Length(max=60))}],
         vol.Optional("restore_settings", default=True): bool,
-        # Protokoll und Alarme des Backups dazunehmen (1.121.0); ein Backup ohne sie ändert nichts
+        # Protokoll und Alarme des Backups dazunehmen (1.121.0), ebenso seinen Verlauf (Statistik, Empfang, Protokoll der HealthCheck-Dienste); ein Backup ohne sie ändert nichts
         vol.Optional("restore_log", default=True): bool,
     }
 )
@@ -2367,7 +2367,7 @@ async def _restore_flow(hass: HomeAssistant, connection, msg: dict[str, Any], ra
         vol.Optional("dry_run", default=False): bool,
         vol.Optional("mapping"): [{vol.Required("index"): int, vol.Required("target"): str, vol.Optional("name", default=""): vol.All(str, vol.Length(max=60))}],
         vol.Optional("restore_settings", default=True): bool,
-        # Protokoll und Alarme des Backups dazunehmen (1.121.0); ein Backup ohne sie ändert nichts
+        # Protokoll und Alarme des Backups dazunehmen (1.121.0), ebenso seinen Verlauf (Statistik, Empfang, Protokoll der HealthCheck-Dienste); ein Backup ohne sie ändert nichts
         vol.Optional("restore_log", default=True): bool,
     }
 )

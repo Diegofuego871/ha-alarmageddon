@@ -779,32 +779,32 @@ async def test_a_plan_with_an_unreadable_image_changes_nothing_when_restored(has
     assert [f["name"] for f in _floors(registry)] == ["Erdgeschoss", "Obergeschoss"] and _rev(registry) == 1
 
 
-async def test_the_backups_in_the_integration_keep_each_plan_image_once(hass: HomeAssistant, hass_client, hass_ws_client) -> None:
+async def test_the_backups_in_the_integration_keep_each_plan_image_once(hass: HomeAssistant, hass_client, hass_ws_client, hass_storage) -> None:
     await setup_alarm(hass)
     _client, _ws, image = await _with_plan(hass, hass_client, hass_ws_client)
     first = await backup.async_create_backup(hass, "1.112.0", "eins")
     second = await backup.async_create_backup(hass, "1.112.0", "zwei")
-    stored = await Store(hass, 1, BACKUPS_STORE_KEY).async_load()
-    assert len(stored["blobs"]) == 1 and all("data" not in i for b in stored["backups"] for i in b["data"]["systems"][0]["plan"]["images"])
+    files = [hass_storage[f"alarmageddon.backup.{b['id']}"]["data"] for b in (first, second)]
+    assert len([k for k in hass_storage if k.startswith("alarmageddon.backup_blob.")]) == 1 and all("data" not in i for b in files for i in b["data"]["systems"][0]["plan"]["images"])
+    assert BACKUPS_STORE_KEY not in hass_storage
     got = await backup.async_get_backup(hass, first["id"])
     assert [i["id"] for i in got["systems"][0]["plan"]["images"]] == [image["id"]] and got["systems"][0]["plan"]["images"][0]["data"]
     await backup.async_delete_backup(hass, first["id"])
-    assert len((await Store(hass, 1, BACKUPS_STORE_KEY).async_load())["blobs"]) == 1
+    assert len([k for k in hass_storage if k.startswith("alarmageddon.backup_blob.")]) == 1
     await backup.async_delete_backup(hass, second["id"])
-    assert (await Store(hass, 1, BACKUPS_STORE_KEY).async_load())["blobs"] == {}
+    assert [k for k in hass_storage if k.startswith("alarmageddon.backup_blob.")] == []
     restored = backup.validate(json.loads(json.dumps(got)), hass)
     assert restored["systems"][0]["plan"]["floors"][0]["image"] == image["id"]
 
 
-async def test_sounds_and_plan_images_share_the_blob_store_without_mixing(hass: HomeAssistant, hass_client, hass_ws_client) -> None:
+async def test_sounds_and_plan_images_share_the_blob_store_without_mixing(hass: HomeAssistant, hass_client, hass_ws_client, hass_storage) -> None:
     from .test_custom_sounds import make_wav, upload as upload_sound
 
     await setup_alarm(hass)
     client, _ws, _image = await _with_plan(hass, hass_client, hass_ws_client)
     sound = (await (await upload_sound(client, "Haus", make_wav(1.0))).json())["sound"]
     item = await backup.async_create_backup(hass, "1.112.0", "beides")
-    stored = await Store(hass, 1, BACKUPS_STORE_KEY).async_load()
-    assert len(stored["blobs"]) == 2
+    assert len([k for k in hass_storage if k.startswith("alarmageddon.backup_blob.")]) == 2
     got = await backup.async_get_backup(hass, item["id"])
     assert got["settings"]["custom_sounds"][0]["id"] == sound["id"] and got["settings"]["custom_sounds"][0]["wav"][:6] == base64.b64encode(make_wav(1.0)).decode()[:6]
     assert got["systems"][0]["plan"]["images"][0]["data"][:6] == base64.b64encode(png(2000, 1000, pad=50)).decode()[:6]

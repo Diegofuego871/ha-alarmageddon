@@ -20,7 +20,8 @@ Tage rechnet die Abfrage sie aus den Aufrufen und Stundenwerten; für die Tagesw
 Aufruf steht dafür in `last`, auch über einen Neustart).
 
 Die URL steht nie im Protokoll (sie ist ein Geheimnis des Dienstes, Grundsatz wie im Log), auch nicht der Text einer Ausnahme der Verbindung (er
-enthält oft die URL). Das Protokoll ist Laufzeit, nicht im Backup; wird ein Dienst entfernt, fällt sein Protokoll mit. Geschrieben wird gesammelt
+enthält oft die URL). Das Protokoll gehört ins Backup (Entscheid des Nutzers 2026-12-05: `export`, `valid_backup_healthlog`, `merge`; ohne den
+Zustand "seit wann", Wiederherstellen ergänzt nur, was fehlt); wird ein Dienst entfernt, fällt sein Protokoll mit. Geschrieben wird gesammelt
 (HEALTHLOG_SAVE_DELAY) und beim Beenden; ein Absturz kostet höchstens die letzten Minuten des Protokolls, nie ein Lebenszeichen. Gesammelt heisst:
 höchstens HEALTHLOG_SAVE_DELAY nach dem ersten ungeschriebenen Aufruf, nie verschoben (Store.async_delay_save allein schöbe das Schreiben bei jedem
 Aufruf hinaus; bei einem Intervall unter der Verzögerung schriebe es erst beim Beenden, und gerade ein Absturz, für den es die Dienste gibt, kostete
@@ -32,6 +33,7 @@ from __future__ import annotations
 from datetime import date, datetime, timedelta
 import logging
 import math
+import re
 from typing import Any
 
 from homeassistant.const import EVENT_HOMEASSISTANT_FINAL_WRITE
@@ -41,6 +43,9 @@ from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
 from .const import (
+    BACKUP_HISTORY_FUTURE,
+    BACKUP_HISTORY_MAX_CALLS,
+    BACKUP_HISTORY_MAX_VALUE,
     HEALTHLOG_CALL_HOURS,
     HEALTHLOG_DAY_DAYS,
     HEALTHLOG_EVENT_DAYS,
@@ -49,6 +54,7 @@ from .const import (
     HEALTHLOG_HOUR_DAYS,
     HEALTHLOG_SAVE_DELAY,
     HEALTHLOG_STORE_KEY,
+    MAX_HEALTHCHECKS,
 )
 
 _LOGGER = logging.getLogger(__name__)
@@ -165,6 +171,84 @@ def _parse_event(value: Any) -> dict[str, Any] | None:
     return out
 
 
+# Verlauf im Backup: Kennung eines Dienstes wie in den Einstellungen (settings.HEALTHCHECK_ID), nie ein freier Text
+BACKUP_SERVICE = re.compile(r"^[a-z0-9]{1,16}$")
+BACKUP_SERVICES_MAX = 4 * MAX_HEALTHCHECKS
+BACKUP_HOURS_MAX = HEALTHLOG_HOUR_DAYS * 24 + 48
+BACKUP_DAYS_MAX = HEALTHLOG_DAY_DAYS + 2
+
+
+def _bounded(values: Any) -> bool:
+    return all(v <= BACKUP_HISTORY_MAX_VALUE for v in values)
+
+
+def _backup_service(item: dict[str, Any], latest: int, last_day: str) -> dict[str, Any]:
+    """Das Protokoll eines Dienstes aus einem Backup, Zeile für Zeile mit denselben Prüfungen wie beim Laden der Ablage, dazu Obergrenzen."""
+
+    def rows(key: str) -> list[Any]:
+        value = item.get(key)
+        return value if isinstance(value, list) else []
+
+    calls: dict[tuple, None] = {}
+    for row in rows("calls"):
+        if len(calls) >= BACKUP_HISTORY_MAX_CALLS:
+            break
+        if (call := _parse_call(row)) is not None and call[0] <= latest and _bounded(v for v in (call[3], call[4]) if v is not None):
+            calls[call] = None
+    hours: dict[int, list[int]] = {}
+    for row in rows("hours"):
+        if len(hours) >= BACKUP_HOURS_MAX:
+            break
+        if (hour := _parse_hour(row)) is not None and hour[0] <= latest and _bounded(hour[1]):
+            hours.setdefault(hour[0], hour[1])
+    days: dict[str, list[int]] = {}
+    for row in rows("days"):
+        if len(days) >= BACKUP_DAYS_MAX:
+            break
+        if (day := _parse_day(row)) is not None and day[0] <= last_day and _bounded(day[1]):
+            days.setdefault(day[0], day[1])
+    events: dict[tuple[int, str], dict[str, Any]] = {}
+    for row in rows("events"):
+        if len(events) >= HEALTHLOG_EVENT_MAX:
+            break
+        if (event := _parse_event(row)) is None or event["t"] > latest or event.get("end", 0) > latest or not _bounded(v for v in event.values() if isinstance(v, int)):
+            continue
+        event.pop("open", None)  # eine Folge aus dem Backup läuft hier nie weiter
+        events.setdefault((event["t"], event["k"]), event)
+    out: dict[str, Any] = {
+        "calls": sorted(calls, key=lambda c: c[0]),
+        "hours": hours,
+        "days": days,
+        "events": sorted(events.values(), key=lambda e: e["t"]),
+    }
+    for key in ("since", "last"):
+        if (value := _int(item.get(key), 1)) is not None and value <= latest:
+            out[key] = value
+    return out
+
+
+def valid_backup_healthlog(raw: Any, now: datetime) -> dict[str, dict[str, Any]]:
+    """
+    Protokoll der HealthCheck-Dienste aus einem Backup: jeder Wert einzeln geprüft (die Datei kann von irgendwoher kommen); was nicht passt, fällt
+    weg, nie das Ganze. Es gibt darin nur Zahlen und feste Wörter, nie eine Adresse oder einen freien Text. Der Zustand "seit wann" gehört nicht
+    dazu (er beschreibt jetzt). Ohne Home Assistant: läuft im Executor.
+    """
+    out: dict[str, dict[str, Any]] = {}
+    if not isinstance(raw, dict):
+        return out
+    latest = int(now.timestamp()) + BACKUP_HISTORY_FUTURE
+    last_day = (now + timedelta(seconds=BACKUP_HISTORY_FUTURE + 86400)).date().isoformat()
+    for hid, item in raw.items():
+        if len(out) >= BACKUP_SERVICES_MAX:
+            break
+        if not isinstance(hid, str) or not BACKUP_SERVICE.match(hid) or not isinstance(item, dict):
+            continue
+        service = _backup_service(item, latest, last_day)
+        if service["calls"] or service["hours"] or service["days"] or service["events"]:
+            out[hid] = service
+    return out
+
+
 class HealthLog:
     """Das Protokoll aller Dienste; gehört zur einen Instanz von HealthCheck."""
 
@@ -251,6 +335,56 @@ class HealthLog:
             self._unsub_final()
             self._unsub_final = None
         await self._store.async_save(self._data())
+
+    def export(self) -> dict[str, dict[str, Any]]:
+        """
+        Das Protokoll je Dienst für das Backup, in den Zeilen der Ablage (nur Zahlen und feste Wörter, nie die Adresse). Ohne den Zustand "seit
+        wann": er beschreibt jetzt und entsteht beim nächsten Aufruf neu.
+        """
+        data = self._data()
+        out: dict[str, dict[str, Any]] = {}
+        for hid in {*self.calls, *self.hours, *self.days, *self.events}:
+            item: dict[str, Any] = {key: data[key].get(hid, []) for key in ("calls", "hours", "days", "events")}
+            for key in ("since", "last"):
+                if hid in data[key]:
+                    item[key] = data[key][hid]
+            out[hid] = item
+        return out
+
+    @callback
+    def merge(self, data: dict[str, dict[str, Any]], known: set[str], now: datetime) -> int:
+        """
+        Protokoll aus einem Backup dazunehmen (geprüft mit `valid_backup_healthlog`), nur für Dienste, die es gibt (`known`): Aufrufe, Stunden,
+        Tage und Ereignisse, die hier fehlen. Was da ist, bleibt, wie es ist, nichts wird gelöscht; danach gelten die gewohnten Fristen. Der
+        Zustand eines Dienstes bleibt unberührt. Gibt die Zahl der neuen Einträge zurück.
+        """
+        added = 0
+        for hid, item in data.items():
+            if hid not in known:
+                continue
+            calls = self.calls.setdefault(hid, [])
+            have = set(calls)
+            if new_calls := [c for c in item["calls"] if c not in have]:
+                self.calls[hid] = sorted([*calls, *new_calls], key=lambda c: c[0])
+            for table, rows in ((self.hours, item["hours"]), (self.days, item["days"])):
+                own = table.setdefault(hid, {})
+                for key, values in rows.items():
+                    if key not in own:
+                        own[key] = list(values)
+                        added += 1
+            events = self.events.setdefault(hid, [])
+            seen = {(e["t"], e["k"]) for e in events}
+            if new_events := [dict(e) for e in item["events"] if (e["t"], e["k"]) not in seen]:
+                self.events[hid] = sorted([*events, *new_events], key=lambda e: e["t"])
+            added += len(new_calls) + len(new_events)
+            if "since" in item:
+                self.since[hid] = min(item["since"], self.since.get(hid, item["since"]))
+            if "last" in item:
+                self.last.setdefault(hid, item["last"])  # nur ohne eigenen letzten Aufruf: die Lücken der Tageswerte zählen ab dem eigenen
+            self._prune(hid, int(now.timestamp()))
+        if added:
+            self._save()
+        return added
 
     @callback
     def remove(self, hid: str) -> None:
