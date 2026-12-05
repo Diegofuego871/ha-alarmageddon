@@ -155,7 +155,7 @@ for (const lang of ["de", "en"]) {
 }
 
 // Backup mit Protokoll und Alarmen: das Wiederherstellen fragt mit einem Schalter (Standard an) und nennt die Zahlen
-for (const [lang, word] of [["de", "Protokoll und Alarme"], ["en", "log and the alarms"]]) {
+for (const [lang, word] of [["de", "Protokoll, Alarme und Verlauf"], ["en", "the log, the alarms and the history"]]) {
   const s = await open(browser, { lang, tab: "config", query: "&backuplog=1", size: { width: 1400, height: 950 } });
   await s.tap('[data-sub="system"]');
   await s.sim("window.__backups = [{ id: 'bk1', name: 'Test', created: new Date().toISOString(), auto: false, data: null }]; return 1");

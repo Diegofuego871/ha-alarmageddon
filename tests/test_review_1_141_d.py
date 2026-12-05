@@ -22,7 +22,6 @@ import threading
 from datetime import timedelta
 from typing import Any
 
-import pytest
 from homeassistant.components.alarm_control_panel import AlarmControlPanelState
 from homeassistant.const import EVENT_HOMEASSISTANT_FINAL_WRITE
 from homeassistant.core import HomeAssistant
