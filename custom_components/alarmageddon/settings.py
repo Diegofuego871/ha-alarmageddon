@@ -9,12 +9,14 @@ import asyncio
 from collections.abc import Callable, Mapping
 import copy
 from datetime import date, timedelta
+import logging
 import re
 from typing import Any
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
@@ -48,7 +50,10 @@ from .const import (
     DEVICE_CLASS_TYPE,
     DOMAIN,
     MODES,
+    MAX_NOTIFY_EXCLUDE,
+    NOTIFY_EXCLUDE_KINDS,
     NOTIFY_MODE_KINDS,
+    SIGNAL_NOTIFY_SETTINGS,
     OPT_BYPASS,
     OPT_OPEN_OK,
     OPT_REACHABLE,
@@ -62,6 +67,8 @@ from .const import (
     WIZARD_STATES,
     WIZARD_STEPS,
 )
+
+_LOGGER = logging.getLogger(__name__)
 
 
 def sensor_type(hass: HomeAssistant, entity_id: str) -> str:
@@ -184,7 +191,7 @@ def _valid_targets(value: Any) -> list[str]:
     """Eigene Empfänger einer Meldungsart: nur notify-Dienste, ohne Doppelte, höchstens 20; sonst leer (die Gruppe gilt)."""
     if not isinstance(value, list):
         return []
-    return [t for t in dict.fromkeys(value) if isinstance(t, str) and NOTIFY_NAME.fullmatch(t)][:20]
+    return list(dict.fromkeys(t for t in value if isinstance(t, str) and NOTIFY_NAME.fullmatch(t)))[:20]
 
 
 def valid_notify(value: Any) -> dict[str, Any]:
@@ -202,7 +209,7 @@ def valid_notify(value: Any) -> dict[str, Any]:
         if isinstance(value.get(key), list):
             # Wie die Listen je Art und je Schritt: nur ein gültiger Name eines notify-Dienstes. Ohne Obergrenze: ein Empfänger der
             # Gruppe darf nie still wegfallen (im Zweifel alarmieren)
-            out[key] = [t for t in dict.fromkeys(value[key]) if isinstance(t, str) and NOTIFY_NAME.fullmatch(t)]
+            out[key] = list(dict.fromkeys(t for t in value[key] if isinstance(t, str) and NOTIFY_NAME.fullmatch(t)))
     for key in ("disarm_action", "open_action", "silence_action", "acknowledge_action", "arm_retry_action", "arm_force_action", "healthcheck_up"):
         if isinstance(value.get(key), bool):
             out[key] = value[key]
@@ -240,6 +247,10 @@ def valid_notify(value: Any) -> dict[str, Any]:
             if isinstance(item.get("volume"), (int, float)) and not isinstance(item.get("volume"), bool):
                 out["types"][kind]["volume"] = max(0.0, min(1.0, float(item["volume"])))
             out["types"][kind]["targets"] = _valid_targets(item.get("targets"))
+    exclude = value.get("exclude")
+    if isinstance(exclude, dict):
+        for kind in NOTIFY_EXCLUDE_KINDS:
+            out["exclude"][kind] = valid_exclude(exclude.get(kind))
     if isinstance(value.get("per_mode"), bool):
         out["per_mode"] = value["per_mode"]
     # Eigene Werte je Modus (0.29.0): nur bekannte Modi und Arten, nur gültige Werte; leere Einträge fallen weg
@@ -264,6 +275,29 @@ def valid_notify(value: Any) -> dict[str, Any]:
                 if own:
                     out["modes"].setdefault(mode, {})[kind] = own
     return out
+
+
+# Sensoren der Ausnahmen: nur Kennungen von Ja/Nein-Sensoren und Messwerten (dieselbe Form wie bei den Anzeigenamen), nie ein freier Text
+EXCLUDE_ENTITY_RE = re.compile(r"^(?:binary_sensor|sensor)\.[a-z0-9_]{1,200}$")
+
+
+def valid_exclude(value: Any) -> list[str]:
+    """Ausnahmen einer Wartungsmeldung: gültige Kennungen, jede einmal, höchstens MAX_NOTIFY_EXCLUDE. Alles andere fällt weg."""
+    if not isinstance(value, (list, tuple)):
+        return []
+    # Erst prüfen, dann doppelte entfernen: ein Eintrag, der sich nicht als Schlüssel eignet (beschädigte Ablage, Backup), wirft sonst
+    return list(dict.fromkeys(e for e in value if isinstance(e, str) and EXCLUDE_ENTITY_RE.match(e)))[:MAX_NOTIFY_EXCLUDE]
+
+
+def excluded_sensors(notify: Any, kind: str) -> frozenset[str]:
+    """
+    Sensoren, für die die Wartungsmeldung `kind` nicht hinausgeht und die dafür nicht als Problem zählen. Nie ein Fehler: mit einem
+    beschädigten Wert gilt "keine Ausnahme" (dann wird gemeldet, nicht geschwiegen).
+    """
+    try:
+        return frozenset(valid_exclude((notify.get("exclude") or {}).get(kind)))
+    except Exception:  # noqa: BLE001 - im Zweifel melden
+        return frozenset()
 
 
 def _healthcheck_1_68(value: dict[str, Any]) -> None:
@@ -657,6 +691,11 @@ class Settings:
         # Benachrichtigungen ändern nichts an Zonen oder Entitäten: speichern ohne die Anlagen neu zu laden
         self.data["notify"] = valid_notify(notify)
         await self._async_write()
+        try:
+            # Die Statusentitäten rechnen neu (Ausnahmen der Wartungsmeldungen, Schwelle der Batterie); nie ein Hindernis für das Speichern
+            async_dispatcher_send(self.hass, SIGNAL_NOTIFY_SETTINGS)
+        except Exception:  # noqa: BLE001
+            _LOGGER.exception("The status entities could not be told about new notification settings")
 
     async def async_store_presets(self, presets: dict[str, list[str]]) -> bool:
         """

@@ -209,22 +209,22 @@ async def async_get_stats(hass: HomeAssistant) -> SensorStats:
 # ---------- Ereignisse aus dem Verlauf ----------
 
 
-def _states(hass: HomeAssistant, entity_id: str, start: datetime) -> list[tuple[datetime, str]]:
+def _states(hass: HomeAssistant, entity_id: str, start: datetime, end: datetime | None = None) -> list[tuple[datetime, str]]:
     """Im Executor des Recorders (1.141.0): lesen und gleich dort Zeiten lesen und sortieren; bei 30 Tagen eines unruhigen Sensors hielt das sonst den Event-Loop an."""
     from homeassistant.components.recorder import history  # noqa: PLC0415 - nur mit Recorder
 
-    states = history.get_significant_states(hass, start, None, [entity_id], significant_changes_only=False, minimal_response=True, no_attributes=True)
+    states = history.get_significant_states(hass, start, end, [entity_id], significant_changes_only=False, minimal_response=True, no_attributes=True)
     return sorted(p for item in states.get(entity_id, []) if (p := _item(item)))
 
 
-async def async_states(hass: HomeAssistant, entity_id: str, start: datetime) -> list[tuple[datetime, str]]:
-    """Zustände eines Sensors ab `start` aus dem Recorder, aufsteigend; ohne Recorder oder bei einem Fehler leer."""
+async def async_states(hass: HomeAssistant, entity_id: str, start: datetime, end: datetime | None = None) -> list[tuple[datetime, str]]:
+    """Zustände eines Sensors ab `start` (bis `end`, sonst bis jetzt) aus dem Recorder, aufsteigend; ohne Recorder oder bei einem Fehler leer."""
     if "recorder" not in hass.config.components:
         return []
     from homeassistant.components.recorder import get_instance  # noqa: PLC0415 - nur mit Recorder
 
     try:
-        return await get_instance(hass).async_add_executor_job(partial(_states, hass, entity_id, start))
+        return await get_instance(hass).async_add_executor_job(partial(_states, hass, entity_id, start, end))
     except Exception:  # noqa: BLE001 - die Ansicht darf wegen des Verlaufs nie ausfallen
         _LOGGER.exception("Sensor history could not be read")
         return []
@@ -363,12 +363,12 @@ def _number(value: Any) -> float | None:
     return number if number == number and abs(number) != float("inf") else None
 
 
-async def _statistics(hass: HomeAssistant, entity_id: str, start: datetime, period: str) -> list[tuple[datetime, float]]:
+async def _statistics(hass: HomeAssistant, entity_id: str, start: datetime, period: str, end: datetime | None = None) -> list[tuple[datetime, float]]:
     """Mittelwerte aus der Statistik von Home Assistant (5 Minuten, Stunde oder Tag)."""
     from homeassistant.components.recorder import get_instance  # noqa: PLC0415 - nur mit Recorder
     from homeassistant.components.recorder.statistics import statistics_during_period  # noqa: PLC0415
 
-    rows = await get_instance(hass).async_add_executor_job(partial(statistics_during_period, hass, start, None, {entity_id}, period, None, {"mean"}))
+    rows = await get_instance(hass).async_add_executor_job(partial(statistics_during_period, hass, start, end, {entity_id}, period, None, {"mean"}))
     out: list[tuple[datetime, float]] = []
     for row in rows.get(entity_id, []):
         when, value = row.get("start"), _number(row.get("mean"))
@@ -397,6 +397,68 @@ async def async_numeric(hass: HomeAssistant, entity_id: str, start: datetime, ho
         return points
     size = -(-len(points) // limit)
     return [(chunk[len(chunk) // 2][0], sum(v for _w, v in chunk) / len(chunk)) for chunk in (points[i:i + size] for i in range(0, len(points), size))]
+
+
+# ----- Vorfall der Überwachung: Werte eines festen Fensters (1.146.0, Wunsch des Nutzers 2026-12-05, Mockup vorfall-grafik-v1, Variante A) -----
+
+INCIDENT_HOURS = (1, 3, 24, 168)
+
+
+async def async_window_values(hass: HomeAssistant, entity_id: str, start: datetime, end: datetime, hours: int) -> list[tuple[datetime, float]]:
+    """
+    Werte eines Messwerts zwischen `start` und `end`, höchstens POINTS_MAX Punkte. Kurze Fenster aus dem Verlauf (jeder Wechsel), längere aus der
+    Statistik; fehlt die bevorzugte Quelle (ein alter Vorfall: Home Assistant bewahrt Verlauf und 5-Minuten-Werte nur einige Tage), die nächste.
+    Ohne Recorder oder bei einem Fehler leer: die Grafik zeigt dann nur die Werte, die der Vorfall selbst festgehalten hat.
+    """
+    if "recorder" not in hass.config.components:
+        return []
+    order = ("states", "5minute", "hour") if hours <= 3 else ("5minute", "states", "hour") if hours <= 24 else ("hour", "states")
+    # Eine Sekunde über die Ränder hinaus lesen: der Recorder lässt einen Wert genau am Beginn oder Ende des Fensters sonst aus
+    edge = timedelta(seconds=1)
+    best: list[tuple[datetime, float]] = []
+    for source in order:
+        try:
+            if source == "states":
+                found = [(when, value) for when, state in await async_states(hass, entity_id, start - edge, end + edge) if (value := _number(state)) is not None]
+            else:
+                found = await _statistics(hass, entity_id, start - edge, source, end + edge)
+        except Exception:  # noqa: BLE001 - eine Quelle ohne Werte: die nächste
+            _LOGGER.debug("No %s values for %s", source, entity_id, exc_info=True)
+            found = []
+        found.sort()
+        inside = [(when, value) for when, value in found if start <= when <= end]
+        before = [(when, value) for when, value in found if when < start]
+        # Der Wert, der am Beginn des Fensters galt, steht am Beginn (ausser es gibt genau dort einen eigenen)
+        if before and (not inside or inside[0][0] > start):
+            inside.insert(0, (start, before[-1][1]))
+        found = inside
+        if len(found) > len(best):
+            best = found
+        if len(best) >= 2:
+            break
+    if len(best) <= POINTS_MAX:
+        return best
+    size = -(-len(best) // POINTS_MAX)
+    return [(chunk[len(chunk) // 2][0], sum(v for _w, v in chunk) / len(chunk)) for chunk in (best[i:i + size] for i in range(0, len(best), size))]
+
+
+async def async_incident_history(hass: HomeAssistant, incident: dict[str, Any], hours: int) -> dict[str, Any]:
+    """
+    Verlauf des Sensors eines Vorfalls zum Vergleich: die `hours` Stunden bis zum Ende des Vorfalls (läuft er noch: bis jetzt). Nur Zeiten und
+    Zahlen. Ein laufender Vorfall endet mit dem aktuellen Wert bei "jetzt" (der Verlauf kennt nur Wechsel).
+    """
+    now = dt_util.utcnow()
+    ended = dt_util.parse_datetime(str(incident.get("end") or "")) if incident.get("end") else None
+    end = min(ended, now) if ended is not None else now
+    start = end - timedelta(hours=hours)
+    entity_id = str(incident.get("entity_id") or "")
+    points = await async_window_values(hass, entity_id, start, end, hours)
+    if ended is None:
+        state = hass.states.get(entity_id)
+        current = _number(state.state) if state else None
+        if current is not None and points and (now - points[-1][0]).total_seconds() >= LIVE_POINT_GAP:
+            points = [*points, (now, current)]
+    return {"hours": hours, "start": start.isoformat(), "end": end.isoformat(), "points": [[when.isoformat(), round(value, 2)] for when, value in points]}
 
 
 def battery_changes(points: list[tuple[datetime, float]]) -> list[datetime]:

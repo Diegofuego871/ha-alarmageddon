@@ -38,7 +38,7 @@ function mergePlans(known, plans) {
 }
 
 // Knöpfe, die einen Dialog ohne Speichern schliessen (das X löst den ersten gefundenen aus)
-const DLG_CANCEL = '[data-wf="close"],[data-sen="pick-close"],[data-sen="presets-cancel"],[data-sen="papply-cancel"],[data-sys="code-close"],[data-sys="rt-cancel"],[data-wf="mon-cancel-form"],[data-wf="mon-step-cancel"],[data-act="close-code"],[data-c="no"],[data-sen="close-detail"],[data-list="vdone"],[data-nt="kind-cancel"],[data-wz="mpick-close"],[data-pe="cancel"],[data-pe="floors-close"],[data-pe="floor-cancel"],[data-pe="room-cancel"],[data-rp="close"],[data-sen="alias-cancel"]';
+const DLG_CANCEL = '[data-wf="close"],[data-sen="pick-close"],[data-sen="presets-cancel"],[data-sen="papply-cancel"],[data-sys="code-close"],[data-sys="rt-cancel"],[data-wf="mon-cancel-form"],[data-wf="mon-step-cancel"],[data-act="close-code"],[data-c="no"],[data-sen="close-detail"],[data-list="vdone"],[data-nt="kind-cancel"],[data-nt="ex-cancel"],[data-wz="mpick-close"],[data-pe="cancel"],[data-pe="floors-close"],[data-pe="floor-cancel"],[data-pe="room-cancel"],[data-rp="close"],[data-sen="alias-cancel"]';
 
 class AlarmageddonPanel extends HTMLElement {
   constructor() {
@@ -123,7 +123,7 @@ class AlarmageddonPanel extends HTMLElement {
     this._root.innerHTML = `<style>${CSS}</style><div class="ag-root"><div class="ag-content"></div>
       <dialog class="ag-dlg" id="ag-code"></dialog><dialog class="ag-dlg" id="ag-rename"></dialog><dialog class="ag-dlg" id="ag-add"></dialog><dialog class="ag-dlg ag-wide" id="ag-accent"></dialog><dialog class="ag-dlg" id="ag-reset"></dialog><dialog class="ag-dlg" id="ag-delete"></dialog><dialog class="ag-dlg" id="ag-discard"></dialog><dialog class="ag-dlg" id="ag-view"></dialog>
       <dialog class="ag-dlg ag-wide" id="ag-presets"></dialog><dialog class="ag-dlg ag-wide" id="ag-papply"></dialog><dialog class="ag-dlg ag-wide" id="ag-rtlist"></dialog><dialog class="ag-dlg ag-wide" id="ag-bklist"></dialog><dialog class="ag-dlg ag-wide" id="ag-cslist"></dialog><dialog class="ag-dlg ag-wide" id="ag-codelist"></dialog><dialog class="ag-dlg ag-wide" id="ag-grouplist"></dialog><dialog class="ag-dlg ag-wide" id="ag-group"></dialog><dialog class="ag-dlg ag-wide ag-svdlg" id="ag-dlview"></dialog><dialog class="ag-dlg ag-sheetdlg" id="ag-sheet"></dialog>
-      <dialog class="ag-dlg ag-wide" id="ag-step"></dialog><dialog class="ag-dlg ag-wide" id="ag-xfer"></dialog><dialog class="ag-dlg ag-wide" id="ag-mon"></dialog><dialog class="ag-dlg ag-wide" id="ag-monstep"></dialog><dialog class="ag-dlg" id="ag-codes"></dialog><dialog class="ag-dlg" id="ag-confirm"></dialog><dialog class="ag-dlg ag-wide" id="ag-pick"></dialog><dialog class="ag-dlg ag-wide ag-svdlg" id="ag-sensor"></dialog><dialog class="ag-dlg ag-wide" id="ag-selftest"></dialog><dialog class="ag-dlg ag-wide" id="ag-stchecked"></dialog><dialog class="ag-dlg ag-wide" id="ag-hclist"></dialog><dialog class="ag-dlg ag-wide ag-svdlg" id="ag-hclog"></dialog><dialog class="ag-dlg ag-wide" id="ag-hcform"></dialog><dialog class="ag-dlg" id="ag-wzask"></dialog><dialog class="ag-dlg ag-wide" id="ag-ntkind"></dialog><dialog class="ag-dlg ag-wide" id="ag-wzpick"></dialog>
+      <dialog class="ag-dlg ag-wide" id="ag-ntex"></dialog><dialog class="ag-dlg ag-wide" id="ag-step"></dialog><dialog class="ag-dlg ag-wide" id="ag-xfer"></dialog><dialog class="ag-dlg ag-wide" id="ag-mon"></dialog><dialog class="ag-dlg ag-wide" id="ag-monstep"></dialog><dialog class="ag-dlg" id="ag-codes"></dialog><dialog class="ag-dlg" id="ag-confirm"></dialog><dialog class="ag-dlg ag-wide" id="ag-pick"></dialog><dialog class="ag-dlg ag-wide ag-svdlg" id="ag-sensor"></dialog><dialog class="ag-dlg ag-wide" id="ag-selftest"></dialog><dialog class="ag-dlg ag-wide" id="ag-stchecked"></dialog><dialog class="ag-dlg ag-wide" id="ag-hclist"></dialog><dialog class="ag-dlg ag-wide ag-svdlg" id="ag-hclog"></dialog><dialog class="ag-dlg ag-wide" id="ag-hcform"></dialog><dialog class="ag-dlg" id="ag-wzask"></dialog><dialog class="ag-dlg ag-wide" id="ag-ntkind"></dialog><dialog class="ag-dlg ag-wide" id="ag-wzpick"></dialog>
       <dialog class="ag-dlg ag-pl-dlg" id="ag-planedit"></dialog><dialog class="ag-dlg ag-pl-dlg ag-rp-dlg" id="ag-replay"></dialog><dialog class="ag-dlg ag-wide" id="ag-plfloors"></dialog><dialog class="ag-dlg ag-wide" id="ag-plfloor"></dialog><dialog class="ag-dlg ag-wide" id="ag-plroom"></dialog><dialog class="ag-dlg" id="ag-plmark"></dialog><dialog class="ag-dlg" id="ag-senalias"></dialog></div>`;
     this._content = this._root.querySelector(".ag-content");
     if (typeof ResizeObserver !== "undefined") new ResizeObserver(() => this._stickySync()).observe(this._content);
@@ -1261,8 +1261,13 @@ class AlarmageddonPanel extends HTMLElement {
   // Kachel mit Warnungen oder "Alles in Ordnung"; ein Tipp filtert die Liste darunter
   _statusTile() {
     const rows = this.list.rows();
-    const offline = rows.filter((r) => r.gone).length;
-    const low = rows.filter((r) => r.low).length;
+    // Ausnahmen der Wartungsmeldungen (1.146.0, Entscheid des Nutzers 2026-12-05): ein ausgeschlossener Sensor zählt dafür nicht als Problem
+    // (wie die Statusentität); in der Liste und auf dem Plan bleibt sein Zustand sichtbar
+    const ex = this._data?.notify?.exclude || {};
+    const noOffline = new Set(ex.sensor_unavailable || []);
+    const noBattery = new Set(ex.battery_low || []);
+    const offline = rows.filter((r) => r.gone && !noOffline.has(r.id)).length;
+    const low = rows.filter((r) => r.low && !noBattery.has(r.id)).length;
     const alarms = this._systems().filter((s) => this._state(s.entity_id)?.state === "triggered");
     const items = [
       ...alarms.map((s) => `<div class="ag-row"><span class="ag-mini err">${ic("alert", 16)}</span><span class="ag-grow">${esc(this._t("warnAlarm", { name: s.title }))}</span></div>`),
@@ -1944,6 +1949,28 @@ class AlarmageddonPanel extends HTMLElement {
     else go();
   }
 
+  // Zum laufenden Vorfall einer ausgelösten Regel (1.146.0, Wunsch des Nutzers 2026-12-05): Protokoll › Überwachung, der Vorfall aufgeklappt und im
+  // Bild. Welcher Vorfall es ist, entscheidet das Protokoll erst mit frisch geladenen Daten (`revealWatch`): ein älterer Stand kennt ihn vielleicht
+  // noch nicht. Die Anlage wechselt nicht (das Protokoll zeigt alle), Entwürfe bleiben.
+  openIncident(entry, ruleId) {
+    this.log.pane = "watch";
+    this.log.revealWatch = { entry, rule: ruleId };
+    this._tab = "log";
+    this._savePref("tab", "log");
+    this._render();
+  }
+
+  // Sprung aus der Sensoransicht zu den Ausnahmen einer Wartungsmeldung (1.146.0): die Sensoransicht schliesst, Konfiguration › Meldungen öffnet
+  // das Fenster der Meldung und darüber das Fenster der Ausnahmen. Entwürfe bleiben (die Anlage wechselt nicht).
+  openExclude(kind) {
+    this._closeDialog("ag-sensor");
+    this.openPlace("notify");
+    window.requestAnimationFrame(() => {
+      this.notify.openKind(kind);
+      this.notify.openExclude(kind);
+    });
+  }
+
   // Sprung an eine Stelle der Konfiguration (Selbsttest, 1.65.0): Aktionen (mit Auslöser), Routinen (die Liste öffnet sich), Sensoren,
   // Benachrichtigungen. Bei einer anderen Anlage fragt das Panel wie überall zuerst nach ungespeicherten Änderungen.
   openPlace(kind, entry, trigger) {
@@ -2083,6 +2110,8 @@ class AlarmageddonPanel extends HTMLElement {
     if (dlg.id === "ag-senalias") return this.sensors.aliasDirty();
     // Fenster einer Meldung unter Benachrichtigungen (1.69.0): Änderungen seit dem Öffnen, im Entwurf der Seite
     if (dlg.id === "ag-ntkind") return this.notify.kindDirty();
+    // Ausnahmen einer Wartungsmeldung (1.146.0): eine geänderte Auswahl
+    if (dlg.id === "ag-ntex") return this.notify.exDirty();
     // "Messwerte hinzufügen" im Assistenten (2026-11-20): eine Auswahl ist eine offene Änderung
     if (dlg.id === "ag-wzpick") return Boolean(this.wizard.pick?.sel?.size);
     if (dlg.id === "ag-monstep") return Boolean(this.actions.mon.step) && JSON.stringify(this.actions.mon.step.form) !== this.actions.mon.step.snap;
@@ -2341,6 +2370,9 @@ class AlarmageddonPanel extends HTMLElement {
     } else if (act === "mon-rule") {
       // Regel aus dem Mini-Fenster des Plans (1.140.0): direkt zur Regel unter Konfiguration › Aktionen › Überwachung
       this.openMonitorRule(el.dataset.entry, el.dataset.rule);
+    } else if (act === "mon-incident") {
+      // Ausgelöste Regel im Mini-Fenster des Plans (1.146.0, Wunsch des Nutzers 2026-12-05): zum laufenden Vorfall im Protokoll statt zu den Einstellungen
+      this.openIncident(el.dataset.entry, el.dataset.rule);
     } else if (act === "more-rules") {
       // "+N weitere" im Mini-Fenster: die Sensoransicht mit dem Reiter "Regeln"
       this.sensorView.open(el.dataset.entity);

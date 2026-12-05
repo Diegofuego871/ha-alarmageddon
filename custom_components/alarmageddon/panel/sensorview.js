@@ -137,8 +137,23 @@ export class SensorView {
     this.render();
   }
 
+  // Ausnahmen der Wartungsmeldungen (1.146.0, Entscheid des Nutzers 2026-12-05, Mockup wartung-ausschluss-v1): eine orange Pille je Meldung, die für
+  // diesen Sensor nicht hinausgeht (gespeicherter Stand). Ein Tipp führt zu den Ausnahmen der Meldung.
+  _excludedHtml() {
+    const ex = this.host._data?.notify?.exclude || {};
+    const kinds = ["battery_low", "sensor_unavailable"].filter((k) => Array.isArray(ex[k]) && ex[k].includes(this.id));
+    if (!kinds.length) return "";
+    const tip = esc(this._t("svExcludedTip"));
+    return `<div class="ag-sv-exs">${kinds.map((k) => `<button type="button" class="ag-sv-ex" data-sv="exclude" data-kind="${k}" title="${tip}">${ic("bellOff", 14)}${esc(this._t("svExcluded", { name: this._t(`ntT_${k}`) }))}</button>`).join("")}</div>`;
+  }
+
   onClick(el) {
     const act = el.dataset.sv;
+    if (act === "exclude") {
+      this.close();
+      this.host.openExclude(el.dataset.kind);
+      return true;
+    }
     // Stift neben dem Titel (1.134.0, Wunsch des Nutzers): dasselbe Fenster wie im Sensor-Blatt, kein zweiter Editor
     if (act === "alias") {
       this.host.sensors.openAlias(this.id);
@@ -277,7 +292,7 @@ export class SensorView {
     this.host._setHtml(dlg, `<div class="ag-sv" data-flavor="${this.flavor()}" ${body.busy ? "data-busy" : ""}>
       <div class="ag-sv-fix">
         <div class="ag-sv-head"><span class="ag-av ${stateCls === "act" ? "open" : stateCls === "off" ? "missing" : ""}">${ic(icon, 22)}</span>
-          <div class="ag-sv-ttl"><div class="ag-sv-name"><b title="${esc(useAlias ? info.alias : sensorName)}">${esc(useAlias ? info.alias : sensorName)}</b><button type="button" class="ag-iconbtn ag-sv-edit" data-sv="alias" title="${esc(this._t("aliasEdit"))}" aria-label="${esc(this._t("aliasEdit"))}">${ic("pencil", 16)}</button></div>${second}<small class="ag-sv-meta">${chips}</small></div>
+          <div class="ag-sv-ttl"><div class="ag-sv-name"><b title="${esc(useAlias ? info.alias : sensorName)}">${esc(useAlias ? info.alias : sensorName)}</b><button type="button" class="ag-iconbtn ag-sv-edit" data-sv="alias" title="${esc(this._t("aliasEdit"))}" aria-label="${esc(this._t("aliasEdit"))}">${ic("pencil", 16)}</button></div>${second}<small class="ag-sv-meta">${chips}</small>${this._excludedHtml()}</div>
           <span class="ag-sv-pill ${stateCls}">${esc(stateText)}</span>
           <button type="button" class="ag-btn ag-sv-ha" data-sv="ha">${ic("external", 18)}${esc(this._t("svOpenHa"))}</button></div>
         <div class="ag-seg ag-sv-tiles n${this.tabs().length}" data-seg="sv-tabs" role="tablist">${tiles}</div>

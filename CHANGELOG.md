@@ -7,6 +7,20 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.146.0] - 2026-12-05
+
+### Added
+
+- Exceptions for the maintenance notifications "Low battery" and "Sensor unreachable": the window of each of the two notifications (Configuration › Notifications, pencil) has a new section "Exceptions" with the button "Edit exceptions". It opens a second window with all sensors of all alarm systems in one list, with search and the usual filter pills; ticked sensors are excluded, they stand at the top under "Excluded", and "Only excluded" shows just them. An excluded sensor does not get this notification and does not count as a problem for it (status tile of the overview, status entity, dashboard card); its state stays visible in the overview, and alarm and fault notifications are not affected. The two lists are independent, apply to all alarm systems and modes, are saved with "Save" on the page like every setting of a notification, and are part of the backup. For "Low battery" the list offers only sensors with a battery.
+- Sensor view: a sensor that is excluded from one of the two notifications carries an orange pill "No notification: Low battery" or "No notification: Sensor unreachable" under its name. A tap on it opens the exceptions of that notification.
+- Incident of monitoring (Log › Monitoring): the chart of an incident has the tabs "Incident", "1 h", "3 h", "24 h" and "7 days". "Incident" shows the values the incident recorded; the other periods show the history of the sensor from Home Assistant up to the end of the incident (for a running one up to now), so the incident can be compared with how the sensor usually behaves.
+
+### Changed
+
+- Chart of an incident: a time axis with clock times (and the day for longer periods), a value axis with units, the limit as a red dashed line with a label ("Limit: above 8 °C"), the area beyond the limit tinted, the incident itself as a shaded band with a flag ("Incident since 22:25"), the line orange while beyond the limit, and a legend. While another period loads, the previous chart stays dimmed with the loading dots.
+- Plan, small sensor window: a tap on a rule of monitoring that is "triggered" now leads to its running incident in the log (Log › Monitoring, opened, in view and briefly highlighted) instead of to the settings of the rule. Rules in the state "OK" or "off" open the rule as before, and so does a triggered rule with "Keep as an incident" switched off. If there is no running incident, a message says so and offers "Open rule".
+- Monitoring, rule editor: when adding a condition "Measured value" or "Device state", the selection window is now a list to tick. Several sensors can be chosen at once; "Add (N)" creates a condition of its own for each, in the order they were ticked (in a group they land in the group). A rule holds at most 10 conditions: once that is reached, no more can be ticked and a note says so. Changing the sensor of an existing condition works as before: one tap replaces it.
+
 ## [1.145.0] - 2026-12-05
 
 Includes the changes from 1.144.0. Results of a review of the whole flow of the actions.
@@ -3317,6 +3331,7 @@ First pre-release: the alarm core with Apple HomeKit support. The graphical setu
 - **Restart:** state, delays and alarm continue after a restart or when the options change. An entry delay that ran out during the restart becomes an alarm. A sensor that comes back from "unavailable" as open does not trigger.
 - **Languages:** English and German.
 
+[1.146.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.146.0
 [1.145.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.145.0
 [1.143.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.143.0
 [1.142.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.142.0

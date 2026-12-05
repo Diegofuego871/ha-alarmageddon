@@ -77,6 +77,7 @@ COMMANDS: dict[str, dict[str, Any]] = {
     "sensor_history": {"entity_id": "binary_sensor.fenster_kueche"},
     "incident_seen": {"entry_id": "ENTRY", "incident": "2026-01-01T00:00:00+00:00"},
     "delete_incident": {"entry_id": "ENTRY", "incident": "2026-01-01T00:00:00+00:00"},
+    "incident_history": {"entry_id": "ENTRY", "incident": "2026-01-01T00:00:00+00:00", "hours": 24},
     "save_display": {"names_with_device": False},
     "set_display_name": {"entity_id": "binary_sensor.fenster_kueche", "name": "Küche"},
     "save_auto_backup": {"enabled": False, "every": "daily"},

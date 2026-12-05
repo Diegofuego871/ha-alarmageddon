@@ -78,3 +78,11 @@ Ausnahmen der Meldung. Ist der Sensor von beiden Meldungen ausgeschlossen, stehe
    (sonst steht dort dauernd "1 Problem"); in Sensorliste und Plan bleibt sein Zustand sichtbar.
 3. Die Pille in der Sensoransicht: so übernehmen? Text "Keine Meldung: Batterie schwach" beziehungsweise "Keine Meldung:
    nicht erreichbar".
+
+## Entscheid des Nutzers (2026-12-05) und Umsetzung in 1.146.0
+
+- Zweites Fenster: **Variante B** (eine Liste zum Ankreuzen, die ausgeschlossenen oben, Pille "Nur ausgeschlossene").
+- Ein ausgeschlossener Sensor **zählt für diese Meldung nicht als Problem** (Statuskachel, Statusentität, Dashboard-Karte); sein Zustand
+  bleibt in der Übersicht sichtbar.
+- Pille in der Sensoransicht wie gezeigt ("Keine Meldung: …", orange); ein Tipp öffnet die Ausnahmen der Meldung.
+- Nicht je Modus und nicht je Anlage: zwei Listen in den Einstellungen der Meldungen (`settings.notify["exclude"]`), im Backup.

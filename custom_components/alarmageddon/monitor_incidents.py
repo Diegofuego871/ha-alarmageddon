@@ -142,6 +142,10 @@ class MonitorIncidents:
     def public(self) -> list[dict[str, Any]]:
         return self.incidents
 
+    def get(self, incident_id: str) -> dict[str, Any] | None:
+        """Ein Vorfall nach seiner Kennung (für den Verlauf zum Vergleich, 1.146.0), sonst None."""
+        return next((i for i in self.incidents if i.get("id") == incident_id), None)
+
     def open_for(self, rule_id: str) -> dict[str, Any] | None:
         return next((i for i in self.incidents if i["end"] is None and i["rule_id"] == rule_id), None)
 

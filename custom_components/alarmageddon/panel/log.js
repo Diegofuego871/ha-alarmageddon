@@ -6,6 +6,15 @@
 const V = new URL(import.meta.url).search;
 const { ic, esc, fmtDur, DC, errText, isConnectionError } = await import(`./common.js${V}`);
 const { loaderHtml, loaderStart } = await import(`./loader.js${V}`);
+// Grafik eines Vorfalls der Überwachung (1.146.0, Wunsch und Entscheide des Nutzers 2026-12-05, Mockup vorfall-grafik-v1, Variante A): Zeiträume
+// "Vorfall" (die festgehaltenen Werte) und 1, 3, 24 Stunden, 7 Tage (Verlauf des Sensors bis zum Ende des Vorfalls, auf Abruf vom Server)
+const WT_RANGES = ["inc", 1, 3, 24, 168];
+const WT_LABEL = { inc: "wtRangeInc", 1: "wtRange1h", 3: "svR3h", 24: "wtRange24h", 168: "svR7d" };
+// Geholte Zeiträume kurz merken: ein laufender Vorfall ändert sich, ein beendeter kaum
+const WT_KEEP_RUNNING = 60000;
+const WT_KEEP_ENDED = 600000;
+// Schritte der Zeitachse in Minuten: die Marken stehen an runden Zeiten
+const WT_STEPS = [1, 2, 5, 10, 15, 30, 60, 120, 180, 360, 720, 1440, 2880, 10080];
 // Nach einem Verbindungsfehler: so bald wieder fragen (ms), und so oft hintereinander, bevor wieder der gewohnte Takt gilt
 const RETRY_MS = 800;
 const RETRY_FAST = 5;
@@ -51,6 +60,10 @@ export class LogUi {
   constructor(host) {
     this.pane = "alarms"; // gewählter Reiter: "alarms" (Standard), "watch" (Vorfälle der Überwachung, 1.130.0) oder "events"
     this.watchOpen = new Set(); // aufgeklappte Vorfälle der Überwachung
+    this.wtRange = new Map(); // gewählter Zeitraum der Grafik je Vorfall (ohne Wahl "inc")
+    this.wtHist = new Map(); // geholter Verlauf je "Anlage|Vorfall|Stunden"
+    this.wtBusy = new Set(); // Abrufe, die laufen
+    this.wtShown = new Map(); // zuletzt gezeichnete Werte je Vorfall: bleiben gedimmt stehen, solange ein anderer Zeitraum lädt
     this.shownWatch = SHOWN_ALARMS;
     this.shownEvents = SHOWN;
     this.shownAlarms = SHOWN_ALARMS;
@@ -67,6 +80,8 @@ export class LogUi {
     this.range = RANGES.includes(saved) ? saved : DEFAULT_RANGE;
     // Alarm, der beim nächsten Zeichnen zu sehen sein muss (Tipp auf den roten Kreis oder die Alarmmeldung): seine Kennung oder "newest"
     this.reveal = null;
+    // Vorfall der Überwachung, der nach dem nächsten Laden zu sehen sein muss (1.146.0): { entry, rule } der ausgelösten Regel
+    this.revealWatch = null;
     const today = dayStr(new Date());
     this.from = host._loadPref("logFrom", today);
     this.to = host._loadPref("logTo", today);
@@ -87,6 +102,7 @@ export class LogUi {
   async load() {
     const seq = ++this.seq;
     let soon = 0; // nach einem Verbindungsfehler: bald wieder fragen statt im gewohnten Takt
+    let flash = null; // Vorfall, zu dem nach dem Zeichnen gerollt wird (Sprung aus dem Mini-Fenster des Plans)
     if (!this.systems) loaderStart(this.host._root, this.host);
     try {
       // Mit dem Stand der letzten Antwort: der Server schickt nur dann wieder etwas, wenn etwas dazukam, und seit 1.141.0 nur die Teile je
@@ -108,6 +124,7 @@ export class LogUi {
       this.rev = res?.rev || null;
       this.error = null;
       this.fails = 0;
+      flash = this._applyWatchReveal(); // nur mit frischen Daten: ein älterer Stand kennt den Vorfall vielleicht noch nicht
     } catch (err) {
       if (seq !== this.seq) return;
       this.rev = null; // nach einem Fehler wieder den ganzen Stand holen
@@ -130,6 +147,7 @@ export class LogUi {
       this.renderTools();
     }
     this.render();
+    if (flash) this._showWatch(flash);
     this._poll(soon);
   }
 
@@ -196,6 +214,74 @@ export class LogUi {
     if (!inside) this.range = "all";
   }
 
+  // Sprung aus dem Mini-Fenster des Plans zu einer ausgelösten Regel (1.146.0, Wunsch des Nutzers 2026-12-05): der laufende Vorfall der Regel wird
+  // aufgeklappt und ist zu sehen, auch wenn Zeitraum oder Anlage ihn ausblenden würden (die gemerkte Wahl des Zeitraums bleibt, wie bei den
+  // Alarmen). Gibt es keinen (die Regel lief schon vor 1.130.0 oder der Vorfall liess sich nicht anlegen), sagt es eine Meldung mit dem Weg zur
+  // Regel: nie ein Sprung ins Leere. Liefert die Kennung des Vorfalls oder null.
+  _applyWatchReveal() {
+    const want = this.revealWatch;
+    if (!want || !this.systems) return null;
+    this.revealWatch = null;
+    try {
+      const sys = this.systems.find((s) => s.entry_id === want.entry);
+      const target = (sys?.incidents || []).filter((w) => w.rule_id === want.rule && !w.end).sort((a, b) => String(b.start).localeCompare(String(a.start)))[0];
+      if (!target) {
+        this.host._toast(this._t("wtNoIncident"), { label: this._t("wtOpenRule"), run: () => this.host.openMonitorRule(want.entry, want.rule) });
+        return null;
+      }
+      if (this.system !== "all" && this.system !== want.entry) {
+        this.system = "all";
+        this._toolsSig = null; // die Auswahl der Anlage zeigt, was gilt
+      }
+      const [lo, hi] = this.window();
+      const start = new Date(target.start).getTime();
+      if ((hi !== null && start >= hi) || (lo !== null && Date.now() < lo)) {
+        this.range = "all";
+        this._toolsSig = null;
+      }
+      this.watchOpen.add(target.id);
+      this.shownWatch = Math.max(this.shownWatch, this.watch().findIndex((w) => w.id === target.id) + 1);
+      // Wie von Hand geöffnet: gilt als gesehen (oranger Kreis im Kopf)
+      if (target.seen === false) this.toggleWatchSeen(want.entry, target.id, true);
+      return target.id;
+    } catch {
+      return null;
+    }
+  }
+
+  // Den Vorfall ins Bild holen (unter die festen Leisten) und kurz markieren, wie eine Regel, zu der man springt. Gerollt wird erst, wenn die
+  // Seite steht (direkt nach dem Wechsel des Reiters stimmen die Lagen noch nicht), und kurz darauf noch einmal nachgestellt.
+  _showWatch(id) {
+    const host = this.host;
+    let tries = 0;
+    let seen = 0;
+    const place = () => {
+      const el = host._view?.querySelector(`.ag-wt[data-wt="${window.CSS.escape(id)}"]`);
+      const c = host._content;
+      if (!el || !c || host._tab !== "log") return false;
+      const fixed = Math.max(c.getBoundingClientRect().top, ...[...c.querySelectorAll(".ag-stk")].map((s) => s.getBoundingClientRect().bottom));
+      c.scrollTop += el.getBoundingClientRect().top - fixed - 12;
+      return true;
+    };
+    const reveal = () => {
+      const el = host._view?.querySelector(`.ag-wt[data-wt="${window.CSS.escape(id)}"]`);
+      if (!el || ++seen < 3) {
+        if (++tries < 120) window.requestAnimationFrame(reveal);
+        return;
+      }
+      if (!place()) return;
+      window.setTimeout(place, 250);
+      this.flashWatch = id; // das Protokoll zeichnet laufend neu: die Markierung hängt an der Kennung, nicht am Element
+      window.clearTimeout(this._flashTimer);
+      this._flashTimer = window.setTimeout(() => {
+        this.flashWatch = null;
+        host._view?.querySelector(".ag-wt.ag-flash")?.classList.remove("ag-flash");
+      }, 2000);
+      el.classList.add("ag-flash");
+    };
+    window.requestAnimationFrame(reveal);
+  }
+
   incidents() {
     const [lo, hi] = this.window();
     return this._sys()
@@ -226,28 +312,132 @@ export class LogUi {
     return `${text}${unit ? ` ${unit}` : ""}`;
   }
 
-  // Kleiner Werteverlauf des Vorfalls: Stufenlinie der festgehaltenen Werte, die Grenze gestrichelt. Nur bei Messwerten mit mindestens zwei Punkten
+  // Grafik des Vorfalls (seit 1.146.0): Zeitachse an runden Zeiten, Werteachse links, die Grenze rot gestrichelt mit Schild, die Linie orange,
+  // solange der Wert ausserhalb liegt, der Vorfall (und frühere im Zeitraum) als Band; darüber die Wahl des Zeitraums. Nur bei Messwerten.
+  // Beschriftungen stehen als HTML über der Grafik (die Grafik selbst wird in die Breite gezogen, Text darin würde verzerrt).
   _watchChart(w) {
-    const pts = (w.samples || []).map(([t, v]) => [new Date(t).getTime(), Number(v)]).filter(([t, v]) => Number.isFinite(t) && Number.isFinite(v));
-    if (w.kind !== "value" || pts.length < 2) return "";
-    const W = 600, H = 130, L = 8, R = 8, T = 10, B = 18;
-    const limits = this._watchLimits(w);
-    const t0 = pts[0][0];
-    const t1 = Math.max(pts[pts.length - 1][0], w.end ? new Date(w.end).getTime() : Date.now(), t0 + 1);
+    if (w.kind !== "value") return "";
+    const t = (k, v) => esc(this._t(k, v));
+    const range = WT_RANGES.includes(this.wtRange.get(w.id)) ? this.wtRange.get(w.id) : "inc";
+    const key = `${w.entry_id}|${w.id}|${range}`;
+    const hist = range === "inc" ? null : this.wtHist.get(key);
+    const busy = range !== "inc" && this.wtBusy.has(key);
+    let view = null;
+    if (range === "inc") {
+      const pts = (w.samples || []).map(([at, v]) => [new Date(at).getTime(), Number(v)]).filter(([at, v]) => Number.isFinite(at) && Number.isFinite(v));
+      if (pts.length) view = { pts, t0: pts[0][0], t1: Math.max(pts[pts.length - 1][0], w.end ? new Date(w.end).getTime() : Date.now(), pts[0][0] + 1000) };
+    } else if (hist && hist.points.length) {
+      view = { pts: hist.points, t0: hist.start, t1: hist.end };
+    }
+    if (view) this.wtShown.set(w.id, view);
+    const seg = `<div class="ag-seg ag-sv-range ag-wt-range" data-seg="wt-${esc(w.id)}" role="group" aria-label="${t("wtRangeLabel")}">${WT_RANGES.map((r) => `<button type="button" data-log="wt-range" data-id="${esc(w.id)}" data-range="${r}" class="${r === range ? "on" : ""}" aria-pressed="${r === range}">${t(WT_LABEL[r])}</button>`).join("")}</div>`;
+    const head = `<div class="ag-wt-top"><b>${t("wtChartTitle")}</b>${seg}</div>`;
+    // Lädt der gewählte Zeitraum noch, bleibt die zuletzt gezeigte Grafik gedimmt stehen, darüber die Ladeanzeige (nie ein Text "Lädt")
+    const shown = view || (busy ? this.wtShown.get(w.id) : null);
+    let body;
+    if (shown) body = this._watchPlot(w, shown, range);
+    else if (busy) body = '<div class="ag-wt-plot ag-wt-empty"></div>';
+    else body = `<div class="ag-wt-plot ag-wt-empty"><span class="ag-t2">${t(range === "inc" ? "wtNoValues" : hist?.failed ? "wtHistFailed" : "wtNoHistory")}</span></div>`;
+    const legend = `<div class="ag-wt-legend"><span><i></i>${esc(w.unit ? this._t("wtLegendValue", { unit: w.unit }) : this._t("wtLegendValuePlain"))}</span><span><i class="out"></i>${t("wtLegendOut")}</span><span><i class="limit"></i>${t("wtLegendLimit")}</span><span><i class="band"></i>${t("wtLegendBand")}</span></div>`;
+    return `<div class="ag-wt-chart ${busy ? "busy" : ""}" data-wt-chart data-range="${range}">${head}<div class="ag-wt-wrap">${body}${busy ? loaderHtml(t("loading")) : ""}</div>${legend}</div>`;
+  }
+
+  // Seite der Grenze, auf der der Wert "ausserhalb" ist: zwei Grenzen = ausserhalb des Bereichs; eine = über oder unter ihr, je nach dem Wert
+  // beim Auslösen (der Vorfall kennt die Art der Regel nicht)
+  _watchSide(w, limits) {
+    if (limits.length >= 2) return "outside";
+    const first = Number((w.samples || [])[0]?.[1]);
+    const at = Number.isFinite(first) ? first : Number(w.high);
+    return Number.isFinite(at) && at < limits[0] ? "below" : "above";
+  }
+
+  _watchPlot(w, view, range) {
+    const t = (k, v) => esc(this._t(k, v));
+    const lang = this.host._hass?.locale?.language || this.host._lang;
+    const narrow = this.host.hasAttribute("narrow");
+    const limits = this._watchLimits(w).slice(0, 2).sort((a, b) => a - b);
+    const side = limits.length ? this._watchSide(w, limits) : "";
+    const { pts, t0, t1 } = view;
+    const W = 600, H = 200, L = 46, R = 8, T = 28, B = 24;
     let lo = Math.min(...pts.map((p) => p[1]), ...limits);
     let hi = Math.max(...pts.map((p) => p[1]), ...limits);
     if (hi - lo < 1e-9) { lo -= 1; hi += 1; }
-    const pad = (hi - lo) * 0.12;
-    lo -= pad; hi += pad;
-    const x = (t) => L + ((t - t0) / (t1 - t0)) * (W - L - R);
+    // Runde Schritte der Werteachse: höchstens fünf Hilfslinien
+    const span = hi - lo;
+    const stepY = [0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 50, 100, 200, 500, 1000].find((x) => span / x <= 5) || Math.ceil(span / 5);
+    lo = Math.floor((lo - span * 0.08) / stepY) * stepY;
+    hi = Math.ceil((hi + span * 0.08) / stepY) * stepY;
+    const x = (at) => L + ((Math.min(Math.max(at, t0), t1) - t0) / Math.max(1, t1 - t0)) * (W - L - R);
     const y = (v) => T + (1 - (v - lo) / (hi - lo)) * (H - T - B);
+    const px = (at) => ((x(at) / W) * 100).toFixed(2);
+    const py = (v) => ((y(v) / H) * 100).toFixed(2);
     let d = `M${x(pts[0][0]).toFixed(1)},${y(pts[0][1]).toFixed(1)}`;
     for (let i = 1; i < pts.length; i++) d += `H${x(pts[i][0]).toFixed(1)}V${y(pts[i][1]).toFixed(1)}`;
     d += `H${x(t1).toFixed(1)}`;
-    const lines = limits.map((v) => `<line class="ag-wt-limit" x1="${L}" x2="${W - R}" y1="${y(v).toFixed(1)}" y2="${y(v).toFixed(1)}"/><text class="ag-wt-lt" x="${W - R}" y="${(y(v) - 4).toFixed(1)}" text-anchor="end">${esc(this._num(v, w.unit))}</text>`).join("");
+    // Werteachse: Hilfslinien an runden Werten (nicht dicht an einer Grenze, die ihre eigene Beschriftung trägt)
+    const ticksY = [];
+    for (let v = lo; v <= hi + 1e-9; v += stepY) if (!limits.some((l) => Math.abs(l - v) < stepY * 0.35)) ticksY.push(Math.round(v * 100) / 100);
+    // Zeitachse: Marken an runden Zeiten (Ortszeit), auf dem Handy weniger
+    const stepX = (WT_STEPS.find((m) => (t1 - t0) / (m * 60000) <= (narrow ? 4 : 7)) || WT_STEPS[WT_STEPS.length - 1]) * 60000;
+    const off = new Date(t0).getTimezoneOffset() * 60000;
+    const ticksX = [];
+    for (let at = Math.ceil((t0 - off) / stepX) * stepX + off; at <= t1; at += stepX) if (Number(px(at)) > (L / W) * 100 + 5 && Number(px(at)) < 95) ticksX.push(at);
+    const days = stepX >= 86400000;
+    const tick = (at) => {
+      const dt = new Date(at);
+      return days ? `${dt.toLocaleDateString(lang, { weekday: "short" }).replace(".", "")} ${dt.getDate()}.` : dt.toLocaleTimeString(lang, { hour: "2-digit", minute: "2-digit" });
+    };
+    // Bereich jenseits der Grenze (leicht getönt) und, was davon die Linie orange färbt
+    const yl = limits.map((l) => y(l));
+    const zones = side === "above" ? [[T, yl[0]]] : side === "below" ? [[yl[0], H - B]] : side === "outside" ? [[T, yl[1]], [yl[0], H - B]] : [];
+    const inside = side === "above" ? [[yl[0], H]] : side === "below" ? [[0, yl[0]]] : side === "outside" ? [[yl[1], yl[0]]] : [[0, H]];
+    const rect = ([a, b]) => `<rect x="0" y="${Math.min(a, b).toFixed(1)}" width="${W}" height="${Math.abs(b - a).toFixed(1)}"/>`;
+    const id = `wt${String(w.id).replace(/[^a-z0-9]/gi, "")}${range}`;
+    // Vorfälle desselben Sensors im Zeitraum als Band; dieser kräftiger und mit der Linie seines Beginns
+    const bands = this.watch().filter((o) => o.entry_id === w.entry_id && o.entity_id === w.entity_id && o.kind === "value").map((o) => {
+      const a = new Date(o.start).getTime(), b = o.end ? new Date(o.end).getTime() : Date.now();
+      if (!(a < t1 && b > t0)) return "";
+      const own = o.id === w.id;
+      return `<rect class="ag-wt-band ${own ? "own" : ""}" x="${x(a).toFixed(1)}" y="${T}" width="${Math.max(2.5, x(b) - x(a)).toFixed(1)}" height="${H - T - B}"/>${own && a >= t0 ? `<line class="ag-wt-edge" x1="${x(a).toFixed(1)}" x2="${x(a).toFixed(1)}" y1="${T}" y2="${H - B}"/>` : ""}`;
+    }).join("");
     const label = this._t("wtChartLabel", { sensor: this._watchSensor(w) });
-    return `<div class="ag-wt-chart" data-wt-chart><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="${esc(label)}">${lines}<path class="ag-wt-line" d="${d}"/></svg>
-      <div class="ag-wt-axis"><span>${esc(this._clock(w.start))}</span><span>${esc(w.end ? this._clock(w.end) : this._t("wtNow"))}</span></div></div>`;
+    const svg = `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="${esc(label)}">
+      <defs><clipPath id="${id}o">${zones.map(rect).join("")}</clipPath><clipPath id="${id}i">${inside.map(rect).join("")}</clipPath></defs>
+      ${zones.map(([a, b]) => `<rect class="ag-wt-zone" x="${L}" y="${Math.min(a, b).toFixed(1)}" width="${W - L - R}" height="${Math.abs(b - a).toFixed(1)}"/>`).join("")}${bands}
+      ${ticksY.map((v) => `<line class="ag-wt-grid" x1="${L}" x2="${W - R}" y1="${y(v).toFixed(1)}" y2="${y(v).toFixed(1)}"/>`).join("")}
+      ${ticksX.map((at) => `<line class="ag-wt-grid" x1="${x(at).toFixed(1)}" x2="${x(at).toFixed(1)}" y1="${H - B}" y2="${H - B + 5}"/>`).join("")}
+      ${limits.map((l) => `<line class="ag-wt-limit" x1="${L}" x2="${W - R}" y1="${y(l).toFixed(1)}" y2="${y(l).toFixed(1)}"/>`).join("")}
+      <path class="ag-wt-line" clip-path="url(#${id}i)" d="${d}"/>${zones.length ? `<path class="ag-wt-line out" clip-path="url(#${id}o)" d="${d}"/>` : ""}</svg>`;
+    const start = new Date(w.start).getTime();
+    const flagText = w.end ? this._t("wtFlagEnded", { from: tick(start), to: tick(new Date(w.end).getTime()) }) : this._t("wtFlagSince", { time: days ? this._day(w.start) : tick(start) });
+    const flagAt = Number(px(Math.max(start, t0)));
+    const pill = limits.length ? this._t(side === "outside" ? "wtLimitOutside" : side === "below" ? "wtLimitBelow" : "wtLimitAbove", { a: this._num(limits[0], w.unit), b: this._num(limits[1], w.unit) }) : "";
+    const labels = ticksY.map((v) => `<span class="ag-wt-lab y" style="top:${py(v)}%">${esc(this._num(v, w.unit))}</span>`).join("")
+      + limits.map((l) => `<span class="ag-wt-lab y lim" style="top:${py(l)}%">${esc(this._num(l, w.unit))}</span>`).join("")
+      + ticksX.map((at) => `<span class="ag-wt-lab x" style="left:${px(at)}%">${esc(tick(at))}</span>`).join("")
+      + (pill ? `<span class="ag-wt-pill" style="top:${py(side === "below" ? limits[0] : limits[limits.length - 1])}%">${esc(pill)}</span>` : "")
+      + `<span class="ag-wt-flag" style="${flagAt > 55 ? "right:8px" : `left:${(flagAt + 1).toFixed(2)}%`}">${esc(flagText)}</span>`;
+    return `<div class="ag-wt-plot" data-pts="${pts.length}" data-side="${side}">${svg}${labels}</div>`;
+  }
+
+  // Verlauf zum Vergleich holen (auf Abruf). Der Reiter wechselt sofort; eine Antwort für einen inzwischen verlassenen Zeitraum bleibt nur gemerkt
+  async _watchHist(w, range) {
+    const key = `${w.entry_id}|${w.id}|${range}`;
+    const had = this.wtHist.get(key);
+    if (this.wtBusy.has(key) || (had && Date.now() - had.at < (w.end ? WT_KEEP_ENDED : WT_KEEP_RUNNING))) return;
+    this.wtBusy.add(key);
+    this.render(); // sofort: der Reiter ist gewählt, die bisherige Grafik gedimmt, darüber die Ladeanzeige
+    try {
+      const res = await this.host._hass.callWS({ type: "alarmageddon/incident_history", entry_id: w.entry_id, incident: w.id, hours: range });
+      const points = (res?.points || []).map(([at, v]) => [new Date(at).getTime(), Number(v)]).filter(([at, v]) => Number.isFinite(at) && Number.isFinite(v));
+      this.wtHist.set(key, { at: Date.now(), start: new Date(res.start).getTime(), end: new Date(res.end).getTime(), points });
+    } catch (_err) {
+      // Ohne Verlauf (auch: Verbindung kurz weg) steht ein Hinweis da; der nächste Tipp auf den Reiter fragt wieder
+      this.wtHist.set(key, { at: 0, failed: true, points: [] });
+    } finally {
+      this.wtBusy.delete(key);
+      this.render();
+    }
   }
 
   _watchSensor(w) {
@@ -273,7 +463,7 @@ export class LogUi {
     const foot = `<div class="ag-inc-foot"><button class="ag-btn ag-inc-seen" data-log="wt-seen" data-id="${esc(w.id)}" data-entry="${esc(w.entry_id)}" data-unread="${unread}">${ic(unread ? "eye" : "eyeOff", 18)}${t(unread ? "logMarkRead" : "logMarkUnread")}</button>
       ${w.entity_id && this.host._sensor(w.entity_id)?.name ? `<button class="ag-btn" data-act="more" data-entity="${esc(w.entity_id)}">${ic("chartBox", 18)}${t("wtOpenSensor")}</button>` : ""}
       ${open ? "" : `<button class="ag-btn ag-inc-del" data-log="wt-delete" data-id="${esc(w.id)}" data-entry="${esc(w.entry_id)}">${ic("trash", 18)}${t("wtDelete")}</button>`}</div>`;
-    return `<div class="ag-card ag-inc ag-wt ${expanded ? "open" : ""}" data-wt="${esc(w.id)}">
+    return `<div class="ag-card ag-inc ag-wt ${expanded ? "open" : ""} ${this.flashWatch === w.id ? "ag-flash" : ""}" data-wt="${esc(w.id)}">
       <button class="ag-inc-head" data-log="wt-toggle" data-id="${esc(w.id)}" aria-expanded="${expanded}">
         <span class="ag-wf-icon ag-wt-icon">${ic("eye", 20)}</span>
         <span class="ag-inc-text"><b>${dot}${esc(w.rule || "?")} · ${esc(this._day(w.start))}</b>
@@ -732,6 +922,16 @@ export class LogUi {
     }
     if (el?.dataset?.log === "wt-seen") return this.toggleWatchSeen(el.dataset.entry, el.dataset.id), true;
     if (el?.dataset?.log === "wt-delete") return this.deleteWatch(el.dataset.entry, el.dataset.id), true;
+    if (el?.dataset?.log === "wt-range") {
+      const id = el.dataset.id;
+      const range = el.dataset.range === "inc" ? "inc" : Number(el.dataset.range);
+      if (!WT_RANGES.includes(range)) return true;
+      this.wtRange.set(id, range);
+      const w = this.watch().find((o) => o.id === id);
+      this.render();
+      if (w && range !== "inc") this._watchHist(w, range);
+      return true;
+    }
     if (el?.dataset?.log === "wt-toggle") {
       const id = el.dataset.id;
       if (this.watchOpen.has(id)) this.watchOpen.delete(id);

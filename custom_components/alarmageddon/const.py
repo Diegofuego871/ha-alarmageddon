@@ -113,7 +113,7 @@ CODE_LOCKOUT_STEPS: Final = (CODE_LOCKOUT_SECONDS, 120, 240, 480, 900)
 MANUFACTURER: Final = "Alarmageddon"
 
 # Panel (eingebautes iframe-Panel, siehe LEARNINGS)
-PANEL_VERSION: Final = 433  # Cache-Buster: bei jeder Änderung unter panel/ erhöhen
+PANEL_VERSION: Final = 434  # Cache-Buster: bei jeder Änderung unter panel/ erhöhen
 PANEL_URL_PATH: Final = "alarmageddon"
 PANEL_STATIC_URL_PATH: Final = "/alarmageddon_panel"
 PANEL_DIR: Final = "panel"
@@ -284,6 +284,10 @@ NOTIFY_TYPE_DEFAULTS: Final = {
 # Meldungsarten, die nur im scharfen Zustand vorkommen und je Modus eigene Werte haben können (0.29.0): Stiller Alarm, Eingangsverzögerung,
 # Scharf geschaltet, Sensorausfall im scharfen Zustand. notify["modes"][modus][art] = {enabled, critical, volume}, nur abweichende Werte.
 NOTIFY_MODE_KINDS: Final = ("sensor_report", "pending", "armed", "sensor_offline")
+# Ausnahmen der Wartungsmeldungen (1.146.0, Ansatz und Entscheide des Nutzers 2026-12-05, Mockup wartung-ausschluss-v1, Variante B): je Meldung
+# eine Liste von Sensoren, für die sie nicht hinausgeht. Nur diese zwei Meldungen (sie nennen einzelne Sensoren), für alle Anlagen und Modi.
+NOTIFY_EXCLUDE_KINDS: Final = ("battery_low", "sensor_unavailable")
+MAX_NOTIFY_EXCLUDE: Final = 500
 DEFAULT_NOTIFY: Final = {
     # Schalter "Einstellungen pro Modus" (0.34.0): nur wenn er an ist, gelten die eigenen Werte je Modus
     "per_mode": False,
@@ -304,6 +308,8 @@ DEFAULT_NOTIFY: Final = {
     # versuchen" und "Trotzdem scharf schalten" (übergeht die offenen Sensoren bis zum Deaktivieren)
     "arm_retry_action": True,
     "arm_force_action": True,
+    # Ausnahmen der Wartungsmeldungen (1.146.0): je Meldung die Sensoren, für die sie nicht hinausgeht (und die dafür nicht als Problem zählen)
+    "exclude": {kind: [] for kind in NOTIFY_EXCLUDE_KINDS},
     # Wartung (0.5.0): Batterie schwach unter dieser Schwelle (%), nicht erreichbar ab so vielen Minuten
     "battery_threshold": 20,
     "offline_minutes": 60,
@@ -349,6 +355,8 @@ SIGNAL_SELFTEST: Final = f"{DOMAIN}_selftest_updated"
 # Halteliste der Alarme für "HealthCheck melden" (1.80.0): Anlage -> Einträge {hid, suffix, repeat, pause}; steht in hass.data, weil die Aktionen beim Neustart vor dem HealthCheck starten
 DATA_HEALTHCHECK_HOLDS: Final = "alarmageddon_healthcheck_holds"
 SIGNAL_HEALTHCHECK: Final = f"{DOMAIN}_healthcheck_updated"
+# Die Benachrichtigungen wurden gespeichert (1.146.0): die Statusentität rechnet neu (Ausnahmen der Wartungsmeldungen, Schwelle der Batterie)
+SIGNAL_NOTIFY_SETTINGS: Final = f"{DOMAIN}_notify_settings_updated"
 # Seit 1.67.0 jede Minute (vorher 5): der kürzeste Abstand ist 5 Minuten und soll nicht zu 10 werden; der Takt schaut nur, ob es Zeit ist
 SELFTEST_TICK: Final = 60
 SELFTEST_START_DELAY: Final = 5 * 60

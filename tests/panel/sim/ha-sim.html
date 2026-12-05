@@ -188,7 +188,7 @@
   // Wie der Server nach dem Update auf 1.87.0: "Muss beim Scharfschalten erreichbar sein" für Tür, Fenster und Bewegung
   window.__presets = { door: ["reachable", "arm_on_close"], window: ["reachable"], motion: ["open_ok", "reachable"], environment: ["always"], tamper: ["offline_alarm"], other: [] };
   const T = (enabled, critical) => ({ enabled, critical, volume: 0.8 });
-  window.__notify = { alarm_targets: ["notify.mobile_app_diego"], maintenance_targets: [], disarm_action: false, open_action: true, silence_action: false, battery_threshold: 20, battery_checks: 3, offline_minutes: 60, selftest_minutes: 360, selftest_minutes_armed: 60,
+  window.__notify = { exclude: { battery_low: [], sensor_unavailable: [] }, alarm_targets: ["notify.mobile_app_diego"], maintenance_targets: [], disarm_action: false, open_action: true, silence_action: false, battery_threshold: 20, battery_checks: 3, offline_minutes: 60, selftest_minutes: 360, selftest_minutes_armed: 60,
     types: { triggered: T(true, true), pending: T(false, false), armed: T(false, false), disarmed: T(false, false), arm_failed: T(true, false), sensor_offline: T(true, true),
       sensor_report: T(true, true), alarm_again: T(true, true), code_locked: T(true, false), battery_low: T(true, false), sensor_unavailable: T(true, false), selftest: T(true, false), healthcheck: T(true, false), delivery: T(true, false) },
     // HealthCheck-Dienst antwortet nicht (seit 1.69.0 eine Wartungsmeldung wie der Selbsttest) wie der Server (const.py DEFAULT_NOTIFY)
@@ -683,6 +683,33 @@
       }) };
     }
     // Vorfälle der Überwachung (1.130.0): wie der Server, "gelesen" gilt für den Vorfall und die älteren
+    if (msg.type === "alarmageddon/incident_history") {
+      // Verlauf zum Vergleich in der Karte eines Vorfalls (1.146.0), wie der Server: nur Vorfälle mit Werten, nur 1, 3, 24 oder 168 Stunden; die Werte
+      // bis zum Ende des Vorfalls (läuft er noch: bis jetzt). Erfundene Daten: der Wert pendelt, in den Vorfällen dieses Sensors liegt er ausserhalb.
+      // Tests: window.__failIncHistory lässt den nächsten Abruf scheitern, ?wthist=empty liefert einen leeren Verlauf.
+      if (window.__failIncHistory?.length) throw window.__failIncHistory.shift();
+      const inc = (window.__watch || []).find((w) => w.id === msg.incident);
+      if (!inc || inc.kind !== "value" || !/^sensor\.[a-z0-9_]{1,200}$/.test(inc.entity_id)) throw { code: "not_found", message: "No such incident with values" };
+      if (![1, 3, 24, 168].includes(msg.hours)) throw { code: "invalid_format", message: "hours" };
+      const end = inc.end ? Date.parse(inc.end) : Date.now();
+      const start = end - msg.hours * 3600e3;
+      const points = [];
+      if (params.get("wthist") !== "empty") {
+        const limit = Number(String(inc.limit).split("–")[0]);
+        const others = (window.__watch || []).filter((w) => w.entity_id === inc.entity_id);
+        const step = msg.hours <= 3 ? 60e3 * msg.hours : msg.hours === 24 ? 6 * 60e3 : 3600e3;
+        for (let at = start; at <= end; at += step) {
+          const h = at / 3600e3;
+          let v = limit * 0.72 + limit * 0.08 * Math.sin((h * 2 * Math.PI) / 0.72) + limit * 0.04 * Math.sin((h * 2 * Math.PI) / 24);
+          for (const w of others) {
+            const a = Date.parse(w.start), b = w.end ? Date.parse(w.end) : Date.now();
+            if (at >= a && at <= b) v = Math.max(v, w.high - Math.abs(Math.sin(h * 40)) * (w.high - limit) * 0.3);
+          }
+          points.push([new Date(at).toISOString(), Math.round(v * 10) / 10]);
+        }
+      }
+      return { hours: msg.hours, start: new Date(start).toISOString(), end: new Date(end).toISOString(), points };
+    }
     if (msg.type === "alarmageddon/incident_seen" || msg.type === "alarmageddon/delete_incident") {
       (window.__watchCalls = window.__watchCalls || []).push({ type: msg.type.split("/")[1], incident: msg.incident, seen: msg.seen });
       const sys = window.__systems.find((x) => x.entry_id === msg.entry_id);
@@ -1108,7 +1135,14 @@
       if (incoming.selftest_minutes) window.__selftest = { ...window.__selftest, minutes_disarmed: incoming.selftest_minutes };
       if (incoming.selftest_minutes_armed) window.__selftest = { ...window.__selftest, minutes_armed: incoming.selftest_minutes_armed };
       const types = Object.fromEntries(Object.entries(window.__notify.types).map(([k, v]) => [k, { ...v, ...(incoming.types?.[k] || {}) }]));
-      window.__notify = { ...window.__notify, ...incoming, types, modes: incoming.modes ?? window.__notify.modes ?? {}, per_mode: incoming.per_mode ?? window.__notify.per_mode ?? false };
+      // Ausnahmen der Wartungsmeldungen (1.146.0) wie der Server: nur die zwei Meldungen, nur Kennungen in fester Form, je Meldung zusammengeführt
+      if (incoming.exclude !== undefined) {
+        const ok = incoming.exclude && typeof incoming.exclude === "object" && !Array.isArray(incoming.exclude) && Object.entries(incoming.exclude).every(([k, v]) => ["battery_low", "sensor_unavailable"].includes(k)
+          && Array.isArray(v) && v.length <= 500 && v.every((e) => typeof e === "string" && /^(?:binary_sensor|sensor)\.[a-z0-9_]{1,200}$/.test(e)));
+        if (!ok) throw { code: "invalid_format", message: "exclude" };
+      }
+      const exclude = { battery_low: [], sensor_unavailable: [], ...(window.__notify.exclude || {}), ...(incoming.exclude || {}) };
+      window.__notify = { ...window.__notify, ...incoming, types, exclude, modes: incoming.modes ?? window.__notify.modes ?? {}, per_mode: incoming.per_mode ?? window.__notify.per_mode ?? false };
       return { notify: window.__notify };
     }
     if (msg.type === "alarmageddon/test_notify") {

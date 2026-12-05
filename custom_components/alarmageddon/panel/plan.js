@@ -397,7 +397,8 @@ export class PlanUi {
           const limit = mon ? leaves.map((l) => mon.leafShort(l)).join(" · ") : "";
           // Farbe der Regel (1.144.0): nur ein Farbwert in der Form der Palette des Servers (MONITOR_COLORS), nie ein freier Text (er käme als CSS ins Panel)
           const color = /^#[0-9a-f]{6}$/i.test(String(m.color || "")) ? m.color : "";
-          out.push({ entry: sys.entry_id, id: m.id, name: m.name || "", state, limit, color });
+          // Ausgelöst und als Vorfall festgehalten (ohne Angabe an): der Tipp führt zum Vorfall im Protokoll statt zur Regel (1.146.0)
+          out.push({ entry: sys.entry_id, id: m.id, name: m.name || "", state, limit, color, incident: state === "out" && raw.incident !== false });
         } catch {
           continue;
         }
@@ -412,7 +413,7 @@ export class PlanUi {
     const t = (k, v) => esc(this._t(k, v));
     const TAG = { out: ["warn", "plTipRuleOut"], on: ["ok", "plTipRuleOk"], off: ["none", "plTipRuleOff"] };
     // Jede Regel in ihrer Farbe (1.144.0, Wunsch des Nutzers 2026-12-05): derselbe leichte Verlauf wie ihre Karte unter Konfiguration › Aktionen › Überwachung
-    const rows = rules.slice(0, TIP_RULES_MAX).map((r) => `<button type="button" class="ag-pl-tiprule ${r.state} ${r.color ? "coloured" : ""}" ${r.color ? `style="--mc:${esc(r.color)}"` : ""} data-act="mon-rule" data-entry="${esc(r.entry)}" data-rule="${esc(r.id)}" title="${t("plTipRuleGo")}">
+    const rows = rules.slice(0, TIP_RULES_MAX).map((r) => `<button type="button" class="ag-pl-tiprule ${r.state} ${r.color ? "coloured" : ""}" ${r.color ? `style="--mc:${esc(r.color)}"` : ""} data-act="${r.incident ? "mon-incident" : "mon-rule"}" data-entry="${esc(r.entry)}" data-rule="${esc(r.id)}" title="${t(r.incident ? "plTipIncGo" : "plTipRuleGo")}">
       <span class="ag-pl-tiprtop"><b>${esc(r.name)}</b><span class="ag-tag ${TAG[r.state][0]}">${t(TAG[r.state][1])}</span></span><span class="ag-pl-tiprlim">${esc(r.limit)}</span></button>`);
     const more = rules.length > TIP_RULES_MAX
       ? `<button type="button" class="ag-pl-tipmore" data-act="more-rules" data-entity="${esc(id)}">${t("plTipRuleMore", { n: rules.length - TIP_RULES_MAX })}</button>`

@@ -648,12 +648,16 @@ export class MonitorUi {
   pickHtml() {
     const p = this.pick;
     const chips = p.kind === "value" ? `<div class="ag-tools ag-pick-chips">${VALUE_FILTERS.map(([key, label]) => `<button class="ag-chip ${p.filter === key ? "on" : ""}" data-wf="mon-filter" data-value="${key}">${esc(this._t(label))}</button>`).join("")}</div>` : "";
-    return `<div class="ag-dlg-body ag-rt-pick">${iconTitle("search", "ag-tint ag-tint-monitor on", this._t(p.kind === "value" ? "monPickValue" : "monPickDevice"))}
-      <div class="ag-t2">${esc(this._t(p.kind === "value" ? "monPickValueHint" : "monPickDeviceHint"))}</div>
+    const title = p.multi ? (p.kind === "value" ? "monPickValues" : "monPickDevices") : p.kind === "value" ? "monPickValue" : "monPickDevice";
+    // Mehrere ankreuzen (1.146.0): der Hinweis nennt es, "Hinzufügen (N)" übernimmt; voll ist die Auswahl bei MAX_LEAVES Bedingungen der Regel
+    const many = p.multi ? `<div class="ag-t2 ag-rtmany">${esc(this._t("monPickMany"))}</div><div class="ag-small ag-rtfull" ${p.sel.size < this._pickRoom() ? "hidden" : ""}>${esc(this._t("monPickFull", { max: MAX_LEAVES }))}</div>` : "";
+    const apply = p.multi ? `<button class="ag-btn primary" data-wf="mon-pick-apply" ${p.sel.size ? "" : "disabled"}>${ic("check", 18)}<span>${esc(this._t("pickAdd", { count: p.sel.size }))}</span></button>` : "";
+    return `<div class="ag-dlg-body ag-rt-pick">${iconTitle("search", "ag-tint ag-tint-monitor on", this._t(title))}
+      <div class="ag-t2">${esc(this._t(p.kind === "value" ? "monPickValueHint" : "monPickDeviceHint"))}</div>${many}
       <label class="list-search" style="margin-top:12px">${ic("search", 18)}<input type="search" data-wf="mon-q" value="${esc(p.q)}" placeholder="${esc(this._t("search"))}" aria-label="${esc(this._t("search"))}" autocomplete="off">
         <button type="button" class="ag-clear" data-wf="mon-q-clear" aria-label="${esc(this._t("clearSearch"))}" ${p.q ? "" : "hidden"}>${ic("close", 16)}</button></label>${chips}
       <div class="ag-elist ag-rtlist" style="margin-top:10px;max-height:min(46vh,380px)">${this.pickList()}</div>
-      <div class="ag-dlg-btns"><button class="ag-btn" data-wf="mon-pick-back">${esc(this._t("rtBack"))}</button></div></div>`;
+      <div class="ag-dlg-btns"><button class="ag-btn" data-wf="mon-pick-back">${esc(this._t("rtBack"))}</button>${apply}</div></div>`;
   }
 
   pickList() {
@@ -670,10 +674,15 @@ export class MonitorUi {
     const list = this.ents.list.filter((e) => e.kind === p.kind && (e.kind !== "value" || mine.has(e.entity_id)) && (!group || group.includes(e.device_class))
       && (!q || `${e.name} ${e.area} ${e.entity_id}`.toLowerCase().includes(q)));
     if (!list.length) return `<div class="ag-t2 ag-rtnone">${esc(this._t(this.ents.failed ? "rtLoadFailed" : p.kind === "value" && !mine.size ? "monNoValues" : "monNoDevices"))}</div>`;
+    const full = p.multi && p.sel.size >= this._pickRoom();
     return list.slice(0, 200).map((e) => {
       const now = e.kind === "value" ? `${["unavailable", "unknown"].includes(e.state) ? "–" : e.state}${e.unit ? ` ${e.unit}` : ""}` : this.stateText(e.entity_id, e.state);
-      return `<button class="ag-rtent" data-wf="mon-choose" data-id="${esc(e.entity_id)}"><span class="ag-oav">${ic(e.kind === "value" ? (e.device_class === "temperature" ? "thermo" : "gauge") : "sensor", 20)}</span>
-        <span class="ag-grow"><b>${esc(e.name)}</b><small class="ag-t2">${esc([e.area, now].filter(Boolean).join(" · "))}</small></span></button>`;
+      const body = `<span class="ag-oav">${ic(e.kind === "value" ? (e.device_class === "temperature" ? "thermo" : "gauge") : "sensor", 20)}</span>
+        <span class="ag-grow"><b>${esc(e.name)}</b><small class="ag-t2">${esc([e.area, now].filter(Boolean).join(" · "))}</small></span>`;
+      if (!p.multi) return `<button class="ag-rtent" data-wf="mon-choose" data-id="${esc(e.entity_id)}">${body}</button>`;
+      const on = p.sel.has(e.entity_id);
+      return `<button type="button" class="ag-rtent ag-rtcheck ${on ? "on" : ""}" data-wf="mon-check" data-id="${esc(e.entity_id)}" role="checkbox" aria-checked="${on}" ${!on && full ? "disabled" : ""}>
+        <span class="ag-box ${on ? "on" : ""}">${on ? ic("check", 18) : ""}</span>${body}</button>`;
     }).join("") + (list.length > 200 ? `<div class="ag-t2 ag-rtnone">${esc(this._t("rtMore", { count: list.length - 200 }))}</div>` : "");
   }
 
@@ -938,7 +947,7 @@ export class MonitorUi {
       const list = this._list(el.dataset.path);
       list.push(leaf);
       const path = el.dataset.path === "" ? String(list.length - 1) : `${el.dataset.path}.${list.length - 1}`;
-      if (kind === "value" || kind === "state") this.pick = { path, kind, q: "", filter: "all" };
+      if (kind === "value" || kind === "state") this.pick = { path, kind, q: "", filter: "all", multi: true, sel: new Set() };
       this.renderDlg();
     } else if (act === "mon-incident") {
       this.form.incident = this.form.incident === false ? undefined : false;
@@ -967,7 +976,8 @@ export class MonitorUi {
       leaf.modes = ALL_MODES.filter((m) => set.has(m));
       this.renderDlg();
     } else if (act === "mon-pick") {
-      this.pick = { path: el.dataset.path, kind: el.dataset.kind, q: "", filter: "all" };
+      // Eine Bedingung ohne Gerät (neu, oder die Auswahl wurde mit "Zurück" verlassen): mehrere ankreuzen. Mit Gerät: nur dieses ersetzen.
+      this.pick = { path: el.dataset.path, kind: el.dataset.kind, q: "", filter: "all", multi: !this._node(el.dataset.path)?.entity_id, sel: new Set() };
       this.renderDlg();
       if (!this.ents) this.load();
     } else if (act === "mon-pick-back") {
@@ -987,6 +997,13 @@ export class MonitorUi {
       input.dispatchEvent(new Event("input", { bubbles: true }));
       input.focus();
     } else if (act === "mon-choose") this._choose(el.dataset.id);
+    else if (act === "mon-check") {
+      const p = this.pick;
+      const id = el.dataset.id;
+      if (p.sel.has(id)) p.sel.delete(id);
+      else if (p.sel.size < this._pickRoom()) p.sel.add(id);
+      this._pickRefresh();
+    } else if (act === "mon-pick-apply") this._chooseMany();
     // Fenster des Schrittes
     else if (act === "mon-step-cancel") this.closeStep();
     else if (act === "mon-step-apply") this.applyStep();
@@ -1021,12 +1038,56 @@ export class MonitorUi {
   }
 
   _choose(id) {
-    const leaf = this._node(this.pick.path);
+    this._fill(this._node(this.pick.path), id);
+    this.pick = null;
+    this.renderDlg();
+  }
+
+  _fill(leaf, id) {
     const info = this.ents?.byId[id];
     leaf.entity_id = id;
     if (leaf.kind === "state") leaf.state = info?.states?.includes(leaf.state) ? leaf.state : info?.states?.[0] || "on";
+  }
+
+  // Mehrere auf einmal (1.146.0, Wunsch des Nutzers 2026-12-05): jeder angekreuzte Sensor wird eine eigene Bedingung. Der erste füllt die Bedingung,
+  // für die die Auswahl offen ist, die übrigen folgen direkt danach in derselben Liste (oberste Ebene oder Gruppe), in der Reihenfolge des Ankreuzens.
+  _chooseMany() {
+    const p = this.pick;
+    const ids = [...p.sel].slice(0, this._pickRoom());
+    if (!ids.length) return;
+    const parts = String(p.path).split(".");
+    const list = this._list(parts.length > 1 ? parts[0] : "");
+    const at = Number(parts[parts.length - 1]);
+    const first = list[at];
+    this._fill(first, ids[0]);
+    const more = ids.slice(1).map((id) => {
+      const leaf = p.kind === "value" ? { kind: "value", entity_id: "", op: first.op || "above", limit: "", upper: "" } : { kind: "state", entity_id: "", state: "" };
+      this._fill(leaf, id);
+      return leaf;
+    });
+    list.splice(at + 1, 0, ...more);
     this.pick = null;
     this.renderDlg();
+  }
+
+  // So viele lassen sich noch ankreuzen: die Regel fasst höchstens MAX_LEAVES Bedingungen, die offene Bedingung zählt schon dazu
+  _pickRoom() {
+    return Math.max(1, MAX_LEAVES - this._leaves().length + 1);
+  }
+
+  // Nach dem Ankreuzen nur Liste, Knopf und Hinweis neu: die Liste behält ihren Rollstand, das Suchfeld seinen Inhalt
+  _pickRefresh() {
+    const p = this.pick;
+    const list = this.dlg.querySelector(".ag-rtlist");
+    if (list) list.innerHTML = this.pickList();
+    const btn = this.dlg.querySelector('[data-wf="mon-pick-apply"]');
+    if (btn) {
+      btn.disabled = !p.sel.size;
+      btn.lastChild.textContent = this._t("pickAdd", { count: p.sel.size });
+    }
+    const full = this.dlg.querySelector(".ag-rtfull");
+    if (full) full.hidden = p.sel.size < this._pickRoom();
+    this.host._lastHtml.delete(this.dlg);
   }
 
   onInput(el) {

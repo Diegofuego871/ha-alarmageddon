@@ -1013,6 +1013,12 @@ textarea.ag-input { height: auto; padding: 10px 12px; resize: vertical; }
 .ag-rtent { display: flex; align-items: center; gap: 12px; width: 100%; padding: 8px 10px; border: 0; border-bottom: 1px solid var(--ag-divider); background: transparent; color: var(--ag-text); font: inherit; text-align: left; cursor: pointer; box-sizing: border-box; }
 .ag-rtent:hover { background: var(--ag-subtle); }
 .ag-rtent small { display: block; }
+.ag-rtcheck .ag-box { margin: 0; flex: none; width: 24px; height: 24px; pointer-events: none; }
+.ag-rtcheck.on { background: var(--ag-primary-soft); }
+.ag-rtcheck:disabled { opacity: .45; cursor: default; }
+.ag-rtcheck:disabled:hover { background: transparent; }
+.ag-rtmany { margin-top: 6px; }
+.ag-rtfull { margin-top: 8px; font-weight: 500; color: var(--ag-warning-text); }
 .ag-rtarea { min-width: 150px; height: 34px; }
 .ag-rt-ed .ag-rtname { width: 100%; box-sizing: border-box; }
 .ag-input.bad { border-color: var(--ag-error); }
@@ -1255,11 +1261,34 @@ dialog.ag-sheetdlg > .ag-dlg-btns { margin: 0; bottom: 0; }
 .ag-wt-fact > span { font-size: 12.5px; }
 .ag-wt-fact > b { font-weight: 600; overflow-wrap: anywhere; }
 .ag-wt-chart { margin-bottom: 14px; }
-.ag-wt-chart svg { display: block; width: 100%; height: 130px; border-radius: 10px; background: color-mix(in srgb, var(--ag-text2) 8%, transparent); }
-.ag-wt-line { fill: none; stroke: var(--ag-warning); stroke-width: 2.5; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
-.ag-wt-limit { stroke: var(--ag-text2); stroke-width: 1.5; stroke-dasharray: 6 5; vector-effect: non-scaling-stroke; }
-.ag-wt-lt { font-size: 11px; fill: var(--ag-text2); }
-.ag-wt-axis { display: flex; justify-content: space-between; font-size: 12px; color: var(--ag-text2); margin-top: 4px; }
+/* Grafik eines Vorfalls (1.146.0, Mockup vorfall-grafik-v1, Variante A): Zeitraum als Reiterleiste, Achsen, Grenze, Band des Vorfalls */
+.ag-wt-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
+.ag-wt-top > b { font-size: 13px; font-weight: 600; }
+:host([narrow]) .ag-wt-top { flex-direction: column; align-items: stretch; }
+:host([narrow]) .ag-wt-range { display: flex; } :host([narrow]) .ag-wt-range > button { flex: 1 1 0; min-width: 0; padding-left: 2px; padding-right: 2px; }
+.ag-wt-wrap { position: relative; }
+.ag-wt-plot { position: relative; border-radius: 12px; background: color-mix(in srgb, var(--ag-text2) 7%, transparent); overflow: hidden; }
+.ag-wt-plot svg { display: block; width: 100%; height: 200px; }
+.ag-wt-empty { min-height: 200px; display: flex; align-items: center; justify-content: center; padding: 0 16px; text-align: center; font-size: 13px; }
+.ag-wt-chart.busy .ag-wt-plot > * { opacity: .28; }
+.ag-wt-wrap > .ag-ld { top: 50%; transform: scale(.78); --ld: var(--ag-warning); }
+.ag-wt-grid { stroke: color-mix(in srgb, var(--ag-text2) 22%, transparent); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.ag-wt-zone { fill: color-mix(in srgb, var(--ag-error) 9%, transparent); }
+.ag-wt-band { fill: color-mix(in srgb, var(--ag-warning) 13%, transparent); } .ag-wt-band.own { fill: color-mix(in srgb, var(--ag-warning) 18%, transparent); }
+.ag-wt-edge { stroke: var(--ag-warning); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+.ag-wt-limit { stroke: var(--ag-error); stroke-width: 1.8; stroke-dasharray: 7 5; vector-effect: non-scaling-stroke; }
+.ag-wt-line { fill: none; stroke: color-mix(in srgb, var(--ag-text) 62%, transparent); stroke-width: 2.2; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+.ag-wt-line.out { stroke: var(--ag-warning); stroke-width: 2.6; }
+.ag-wt-lab { position: absolute; font-size: 11px; line-height: 1; color: var(--ag-text2); white-space: nowrap; font-variant-numeric: tabular-nums; pointer-events: none; }
+.ag-wt-lab.y { left: 6px; transform: translateY(-50%); } .ag-wt-lab.y.lim { color: var(--ag-error); font-weight: 600; }
+.ag-wt-lab.x { bottom: 5px; transform: translateX(-50%); }
+.ag-wt-pill { position: absolute; right: 8px; transform: translateY(-50%); padding: 3px 8px; border-radius: 999px; font-size: 11.5px; font-weight: 600; line-height: 1; color: #fff; background: var(--ag-error); white-space: nowrap; pointer-events: none; }
+.ag-wt-flag { position: absolute; top: 6px; padding: 3px 7px; border-radius: 7px; font-size: 11px; font-weight: 600; line-height: 1; color: var(--ag-warning-text); background: color-mix(in srgb, var(--ag-warning) 26%, var(--ag-card)); white-space: nowrap; pointer-events: none; }
+.ag-wt-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 8px; font-size: 12px; color: var(--ag-text2); }
+.ag-wt-legend > span { display: inline-flex; align-items: center; gap: 6px; }
+.ag-wt-legend i { display: inline-block; width: 18px; height: 0; border-top: 2.4px solid color-mix(in srgb, var(--ag-text) 62%, transparent); }
+.ag-wt-legend i.out { border-color: var(--ag-warning); } .ag-wt-legend i.limit { border-top: 2px dashed var(--ag-error); }
+.ag-wt-legend i.band { height: 11px; border: 0; border-radius: 3px; background: color-mix(in srgb, var(--ag-warning) 30%, transparent); }
 :host([narrow]) .ag-wt-facts { grid-template-columns: 1fr 1fr; }
 .ag-wzbtn:hover { background: color-mix(in srgb, var(--ag-primary) 22%, transparent); }
 .ag-wzbtn svg { display: block; overflow: visible; }
@@ -1450,8 +1479,8 @@ dialog.ag-svdlg[open] { height: min(92vh, 860px); }
 .ag-sv-go .ag-cbtn:disabled { opacity: .35; cursor: default; }
 /* Sprung aus der Sensoransicht zu einer Regel der Überwachung: kurz markiert */
 @keyframes ag-flash { 0%, 55% { box-shadow: 0 0 0 3px color-mix(in srgb, var(--ag-primary) 60%, transparent); } 100% { box-shadow: 0 0 0 3px transparent; } }
-.ag-mon-rule.ag-flash { animation: ag-flash 2s ease-out; }
-@media (prefers-reduced-motion: reduce) { .ag-mon-rule.ag-flash { animation: none; box-shadow: 0 0 0 3px color-mix(in srgb, var(--ag-primary) 60%, transparent); } }
+.ag-mon-rule.ag-flash, .ag-wt.ag-flash { animation: ag-flash 2s ease-out; }
+@media (prefers-reduced-motion: reduce) { .ag-mon-rule.ag-flash, .ag-wt.ag-flash { animation: none; box-shadow: 0 0 0 3px color-mix(in srgb, var(--ag-primary) 60%, transparent); } }
 .ag-sv-table .c1 { width: 110px; } .ag-sv-table .c1w { width: 190px; } .ag-sv-table .c3 { width: 170px; } .ag-sv-table .c4 { width: 200px; } .ag-sv-table .r { text-align: right; }
 .ag-sv-ev { display: inline-flex; align-items: center; gap: 8px; }
 .ag-sv-ev small { display: block; color: var(--ag-text2); font-size: 12px; }
@@ -2347,6 +2376,25 @@ button.ag-wf-prob { cursor: pointer; } button.ag-wf-prob:hover { background: col
 :host([narrow]) .ag-wf-step:has(> .ag-wf-gnote) > .ag-wf-btns { order: 2; }
 .ag-wf-gnote { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 8px 10px; border-radius: 12px; border: 1px solid color-mix(in srgb, var(--ag-warning) 55%, transparent); background: color-mix(in srgb, var(--ag-warning) 14%, var(--ag-card)); color: var(--ag-warning-text); font-size: 12.5px; font-weight: 500; line-height: 1.35; box-sizing: border-box; }
 .ag-wf-gnote-t { display: flex; gap: 6px; align-items: flex-start; flex: 1 1 240px; min-width: 0; }
+/* Ausnahmen einer Wartungsmeldung (1.146.0): Zeile im Fenster der Meldung, Fenster #ag-ntex mit einer Liste zum Ankreuzen */
+.ag-ntx-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.ag-ntx-row > .ag-settx { flex: 1 1 240px; min-width: 0; }
+.ag-ntx-row > .ag-btn { flex: none; }
+.ag-ntx-count, .ag-sv-ex { display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 10px; border-radius: 999px; font-size: 12.5px; font-weight: 500; white-space: nowrap; color: var(--ag-warning-text); background: var(--ag-warning-soft); vertical-align: middle; }
+.ag-ntx-search { margin-top: 12px; }
+.ag-ntx-list { margin-top: 0; }
+.ag-ntx-head { font-size: 12px; font-weight: 600; letter-spacing: .02em; color: var(--ag-text2); padding: 10px 10px 4px; background: color-mix(in srgb, var(--ag-text2) 6%, var(--ag-card)); border-bottom: 1px solid var(--ag-divider); }
+.ag-ntx-t { flex: 1; min-width: 0; } .ag-ntx-t > b { display: block; font-weight: 500; overflow-wrap: anywhere; }
+.ag-ntx-side { flex: none; font-size: 12.5px; color: var(--ag-text2); font-variant-numeric: tabular-nums; }
+.ag-ntx-side.low { color: var(--ag-warning-text); font-weight: 500; }
+.ag-ntx-none { padding: 14px; }
+/* Wie "Sensoren hinzufügen": am Computer immer gleich hoch, nur die Liste rollt (Suche und Knöpfe springen nie) */
+#ag-ntex { height: min(92vh, 900px); }
+#ag-ntex > .ag-dlg-body { display: flex; flex-direction: column; height: 100%; box-sizing: border-box; }
+#ag-ntex .ag-ntx-list { flex: 1 1 auto; min-height: 120px; overflow: auto; }
+/* Pille in der Sensoransicht: für diesen Sensor geht eine Wartungsmeldung nicht hinaus (Tipp öffnet die Ausnahmen) */
+.ag-sv-exs { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.ag-sv-ex { height: 26px; border: 1px solid color-mix(in srgb, var(--ag-warning) 45%, transparent); font: inherit; font-size: 12.5px; font-weight: 500; cursor: pointer; }
 /* Hinweis an der Gruppe selbst (1.145.0): zwischen Kopfzeile und Liste der Gruppe */
 .ag-wf-group > .ag-wf-gnote.ag-wf-gown { margin: 10px 12px 2px; }
 :host([narrow]) .ag-wf-group > .ag-wf-gnote.ag-wf-gown { margin: 8px 8px 2px; }

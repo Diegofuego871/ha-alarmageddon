@@ -7,6 +7,20 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [1.146.0] - 2026-12-05
+
+### Hinzugefügt
+
+- Ausnahmen für die Wartungsmeldungen "Batterie schwach" und "Sensor nicht erreichbar": das Fenster jeder der zwei Meldungen (Konfiguration › Meldungen, Stift) hat einen neuen Abschnitt "Ausnahmen" mit dem Knopf "Ausnahmen bearbeiten". Er öffnet ein zweites Fenster mit allen Sensoren aller Anlagen in einer Liste, mit Suche und den gewohnten Filter-Pillen; angekreuzte Sensoren sind ausgeschlossen, sie stehen oben unter "Ausgeschlossen", und "Nur ausgeschlossene" zeigt nur sie. Ein ausgeschlossener Sensor bekommt diese Meldung nicht und zählt dafür nicht als Problem (Statuskachel der Übersicht, Statusentität, Dashboard-Karte); in der Übersicht bleibt sein Zustand sichtbar, Alarm und Störungsmeldungen sind nicht betroffen. Die zwei Listen sind unabhängig, gelten für alle Anlagen und Modi, werden wie jede Einstellung einer Meldung mit "Speichern" auf der Seite gespeichert und gehören zum Backup. Für "Batterie schwach" bietet die Liste nur Sensoren mit Batterie an.
+- Sensoransicht: ein Sensor, der von einer der zwei Meldungen ausgeschlossen ist, trägt unter seinem Namen eine orange Pille "Keine Meldung: Batterie schwach" oder "Keine Meldung: Sensor nicht erreichbar". Ein Tipp darauf öffnet die Ausnahmen dieser Meldung.
+- Vorfall der Überwachung (Protokoll › Überwachung): die Grafik eines Vorfalls hat die Reiter "Vorfall", "1 Std.", "3 Std.", "24 Std." und "7 Tage". "Vorfall" zeigt die Werte, die der Vorfall festgehalten hat; die anderen Zeiträume zeigen den Verlauf des Sensors aus Home Assistant bis zum Ende des Vorfalls (bei einem laufenden bis jetzt), so lässt sich der Vorfall mit dem gewohnten Verhalten des Sensors vergleichen.
+
+### Geändert
+
+- Grafik eines Vorfalls: eine Zeitachse mit Uhrzeiten (bei längeren Zeiträumen mit dem Tag), eine Werteachse mit Einheit, die Grenze als rote gestrichelte Linie mit Beschriftung ("Grenze: über 8 °C"), die Fläche jenseits der Grenze getönt, der Vorfall selbst als hinterlegtes Band mit Fähnchen ("Vorfall seit 22:25"), die Linie orange, solange sie jenseits der Grenze liegt, und eine Legende. Während ein anderer Zeitraum lädt, bleibt die bisherige Grafik gedimmt mit den Ladepunkten stehen.
+- Plan, kleines Sensorfenster: ein Tipp auf eine Regel der Überwachung, die "ausgelöst" ist, führt jetzt zu ihrem laufenden Vorfall im Protokoll (Protokoll › Überwachung, aufgeklappt, im Bild und kurz markiert) statt zu den Einstellungen der Regel. Regeln im Zustand "in Ordnung" oder "aus" öffnen wie bisher die Regel, ebenso eine ausgelöste Regel, bei der "Als Vorfall festhalten" aus ist. Gibt es keinen laufenden Vorfall, sagt es eine Meldung und bietet "Regel öffnen" an.
+- Überwachung, Editor einer Regel: beim Hinzufügen einer Bedingung "Messwert" oder "Gerätezustand" ist das Auswahlfenster jetzt eine Liste zum Ankreuzen. Mehrere Sensoren lassen sich auf einmal wählen; "Hinzufügen (N)" legt für jeden eine eigene Bedingung an, in der Reihenfolge des Ankreuzens (in einer Gruppe landen sie in der Gruppe). Eine Regel fasst höchstens 10 Bedingungen: ist das erreicht, lässt sich nichts mehr ankreuzen, und ein Hinweis sagt es. Den Sensor einer bestehenden Bedingung ändert wie bisher ein Tipp.
+
 ## [1.145.0] - 2026-12-05
 
 Enthält die Änderungen aus 1.144.0. Ergebnisse einer Durchsicht des ganzen Ablaufs der Aktionen.
@@ -3317,6 +3331,7 @@ Erste Vorabversion: der Kern der Alarmanlage mit Unterstützung für Apple HomeK
 - **Neustart:** Zustand, Verzögerungen und Alarm laufen nach einem Neustart oder beim Ändern der Optionen weiter. Eine Eingangsverzögerung, die während des Neustarts abgelaufen ist, wird zum Alarm. Ein Sensor, der aus "nicht verfügbar" als offen zurückkommt, löst nicht aus.
 - **Sprachen:** Englisch und Deutsch.
 
+[1.146.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.146.0
 [1.145.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.145.0
 [1.143.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.143.0
 [1.142.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.142.0

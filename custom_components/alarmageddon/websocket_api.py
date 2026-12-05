@@ -103,6 +103,8 @@ from .const import (
     CONF_WORKFLOWS_ENTRY,
     CONF_WORKFLOWS,
     CONF_ZONE_PREFIX,
+    MAX_NOTIFY_EXCLUDE,
+    NOTIFY_EXCLUDE_KINDS,
     NOTIFY_MODE_KINDS,
     NOTIFY_TYPES,
     PREALARMS,
@@ -146,11 +148,11 @@ from .monitor import check_monitors, number
 from .routines import LEAF_STATES, check_routines
 from .delivery_schedule import expert_problem, valid_delivery_config
 from .schemas import step_list, REALARM_SCOPES, END_NOTIFY_SCHEMA, EVENT_NOTICE_SCHEMA, valid_event_notify, valid_report_step, NOTIFY_TARGETS, MONITOR_STEP, MONITORS, ROUTINES, SENSOR_VALUES, SECONDS as _SECONDS, valid_after_step, valid_armed_step, valid_arming_step, valid_disarmed_step, valid_end, valid_entry_step, valid_step
-from .sensor_history import BATTERY_HOURS, STATE_HOURS, async_battery_forecasts, async_get_stats, async_measure_history, async_numeric_history, async_state_history
+from .sensor_history import BATTERY_HOURS, INCIDENT_HOURS, STATE_HOURS, async_battery_forecasts, async_get_stats, async_incident_history, async_measure_history, async_numeric_history, async_state_history
 from .recipient_groups import RESERVED as RECIPIENT_RESERVED, ha_groups, service_of as recipient_service, _member as recipient_member
 from .healthcheck import async_get_healthcheck
 from .selftest import async_get_selftest
-from .settings import DISPLAY_ENTITY_RE, async_get_settings, clean_display_name, sensor_type, valid_fail_suffix, valid_healthcheck_name, valid_healthcheck_url
+from .settings import DISPLAY_ENTITY_RE, EXCLUDE_ENTITY_RE, async_get_settings, clean_display_name, sensor_type, valid_fail_suffix, valid_healthcheck_name, valid_healthcheck_url
 
 # So lange wartet die Antwort von "data" höchstens auf den Verlauf für "Letzte Änderung" (Sekunden)
 LAST_CHANGE_WAIT = 1.5
@@ -190,6 +192,7 @@ def async_register(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_alarm_seen)
     websocket_api.async_register_command(hass, ws_incident_seen)
     websocket_api.async_register_command(hass, ws_delete_incident)
+    websocket_api.async_register_command(hass, ws_incident_history)
     websocket_api.async_register_command(hass, ws_routine_entities)
     websocket_api.async_register_command(hass, ws_monitor_entities)
     websocket_api.async_register_command(hass, ws_sensor_candidates)
@@ -1106,6 +1109,8 @@ async def ws_save_system(hass: HomeAssistant, connection, msg: dict[str, Any]) -
             # HealthCheck-Dienste (seit 1.69.0 die Wartungsmeldung "healthcheck" unter "types"): Zahl gescheiterter Aufrufe und "antwortet wieder"
             vol.Optional("healthcheck_fails"): vol.All(vol.Coerce(int), vol.Range(min=HEALTHCHECK_NOTIFY_FAILS_RANGE[0], max=HEALTHCHECK_NOTIFY_FAILS_RANGE[1])),
             vol.Optional("healthcheck_up"): bool,
+            # Ausnahmen der Wartungsmeldungen (1.146.0): je Meldung die Sensoren, nur Kennungen in fester Form
+            vol.Optional("exclude"): {vol.In(NOTIFY_EXCLUDE_KINDS): vol.All([vol.All(str, vol.Match(EXCLUDE_ENTITY_RE))], vol.Length(max=MAX_NOTIFY_EXCLUDE))},
         },
     }
 )
@@ -1121,6 +1126,8 @@ async def ws_save_notify(hass: HomeAssistant, connection, msg: dict[str, Any]) -
     merged = {**settings.notify, **incoming}
     # Arten einzeln zusammenführen: eine Meldung mit nur einer Art lässt die anderen unberührt
     merged["types"] = {kind: {**current, **incoming.get("types", {}).get(kind, {})} for kind, current in settings.notify["types"].items()}
+    # Ausnahmen je Meldung zusammenführen: wer nur eine Liste schickt (oder keine), lässt die andere unberührt
+    merged["exclude"] = {**(settings.notify.get("exclude") or {}), **incoming.get("exclude", {})}
     await settings.async_set_notify(merged)
     # Selbsttest (1.65.0): Empfänger geändert, kurz danach neu prüfen
     if loaded_selftest(hass) is not None:
@@ -1603,6 +1610,33 @@ async def ws_incident_seen(hass: HomeAssistant, connection, msg: dict[str, Any])
         connection.send_error(msg["id"], "not_found", "No such incident")
         return
     connection.send_result(msg["id"], {"ok": True})
+
+
+# Sensor eines Vorfalls mit Werten: nur ein Messwert in fester Form
+INCIDENT_ENTITY_RE = re.compile(r"^sensor\.[a-z0-9_]{1,200}$")
+
+
+@websocket_api.websocket_command(
+    {vol.Required("type"): f"{DOMAIN}/incident_history", vol.Required("entry_id"): str, vol.Required("incident"): vol.All(str, vol.Length(min=1, max=64)),
+     vol.Required("hours"): vol.In(INCIDENT_HOURS)}
+)
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_incident_history(hass: HomeAssistant, connection, msg: dict[str, Any]) -> None:
+    """
+    Verlauf zum Vergleich in der Karte eines Vorfalls der Überwachung (1.146.0): die Werte des Sensors in den Stunden bis zum Ende des Vorfalls.
+
+    Kein allgemeiner Zugang zum Verlauf von Home Assistant: der Sensor kommt aus dem gespeicherten Vorfall dieser Anlage (nie vom Panel), es
+    muss ein Messwert sein (`sensor.*`, Vorfall mit Werten), und die Antwort nennt nur Zeiten und Zahlen. Nur lesen: der Befehl ändert nichts.
+    """
+    if (entry := _entry(hass, connection, msg)) is None:
+        return
+    incidents = entry.runtime_data.incidents
+    incident = incidents.get(msg["incident"]) if incidents else None
+    if incident is None or incident.get("kind") != "value" or not INCIDENT_ENTITY_RE.match(str(incident.get("entity_id") or "")):
+        connection.send_error(msg["id"], "not_found", "No such incident with values")
+        return
+    connection.send_result(msg["id"], await async_incident_history(hass, incident, msg["hours"]))
 
 
 @websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/delete_incident", vol.Required("entry_id"): str, vol.Required("incident"): vol.All(str, vol.Length(min=1, max=64))})

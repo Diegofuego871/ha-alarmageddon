@@ -41,6 +41,7 @@ from .const import (
     MAINTENANCE_STORE_KEY,
 )
 from .devices import battery_of, notify_name
+from .settings import excluded_sensors
 from .notify import async_persist, async_send, build_payload, text
 
 _LOGGER = logging.getLogger(__name__)
@@ -104,8 +105,14 @@ class Maintenance:
         sensors = self.sensors()
         found: list[tuple[str, str, Any]] = []
         changed = False
+        # Ausnahmen (1.146.0): für diese Sensoren geht die Meldung nicht hinaus, je Meldung eine eigene Liste
+        no_battery = excluded_sensors(cfg, "battery_low")
+        no_offline = excluded_sensors(cfg, "sensor_unavailable")
 
         for sensor, battery in battery_of(self.hass, sensors).items():
+            if sensor in no_battery:
+                self._low.pop(sensor, None)  # fällt die Ausnahme später weg, beginnt die Zählung neu
+                continue
             state = self.hass.states.get(battery)
             value = _number(state.state if state else None)
             if value is None:
@@ -122,6 +129,8 @@ class Maintenance:
                 changed = True
 
         for sensor in sensors:
+            if sensor in no_offline:
+                continue
             state = self.hass.states.get(sensor)
             if state is None:
                 continue  # Entität fehlt ganz (zum Beispiel beim Start): kein Ausfall, den der Nutzer sehen könnte

@@ -273,7 +273,8 @@ return { bg: seg.style.background, dark, alarm: bs.filter((b) => b.dataset.trigg
     await s.tap('#ag-mon [data-wf="mon-filter"][data-value="humidity"]');
     check(`${tag}: Filter Luftfeuchtigkeit`, await s.waitFor("const n=[...r.querySelectorAll('#ag-mon .ag-rtent b')].map((b) => b.textContent); return n.length === 1 && n[0] === 'Keller Luftfeuchtigkeit'"));
     check(`${tag}: die Entitäts-ID steht nirgends in der Liste`, await s.ev("return !/sensor\\.|binary_sensor/.test(r.querySelector('#ag-mon .ag-rtlist').innerText)"));
-    await s.tap('#ag-mon [data-wf="mon-choose"]');
+    await s.tap('#ag-mon [data-wf="mon-check"]');
+    await s.tap('#ag-mon [data-wf="mon-pick-apply"]');
     check(`${tag}: Sensor gewählt: Zeile mit Operator über, Feld für die Grenze und Einheit %`, await s.waitFor("const l=r.querySelector('#ag-mon .ag-rtleaf'); return !!l && /Keller Luftfeuchtigkeit/.test(l.innerText) && !!l.querySelector('input[data-field=\"limit\"]') && /%/.test(l.innerText)"));
     check(`${tag}: ohne Grenze gesperrt`, await s.ev("return r.querySelector('#ag-mon [data-wf=\"mon-save-form\"]').disabled"));
     await (await s.el('#ag-mon input[data-field="limit"]')).fill("70");

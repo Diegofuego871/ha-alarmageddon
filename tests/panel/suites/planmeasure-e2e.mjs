@@ -54,6 +54,55 @@ for (const lang of ["de", "en"]) {
     await s.waitFor("return !!r.querySelector('.ag-pl-tip')");
     const fired = await tipRules();
     check(`${tag}: ausgelöste Regel: Zustand "${t.out}", orange hinterlegt`, fired && fired.rows[0].tag === t.out && await s.ev("return r.querySelector('.ag-pl-tip .ag-pl-tiprule').classList.contains('out')"), J(fired));
+    // ----- Ausgelöste Regel antippen (1.146.0, Wunsch des Nutzers 2026-12-05): zum laufenden Vorfall im Protokoll statt zu den Einstellungen -----
+    const backToPlan = async () => {
+      await s.ev("r.host._tab = 'overview'; r.host._render(); return 1");
+      await s.waitFor(`return !!r.querySelector('.ag-pl-stage [data-pv="mark"][data-entity="${TEMP}"]')`);
+    };
+    const openTip = async () => {
+      await s.ev("r.querySelector('.ag-pl-tip [data-pv=\"tip-close\"]')?.click(); return 1");
+      await s.tap(`.ag-pl-stage [data-pv="mark"][data-entity="${TEMP}"]`);
+      await s.waitFor("return !!r.querySelector('.ag-pl-tip .ag-pl-tiprule')");
+    };
+    const rowAct = () => s.ev("const b=r.querySelector('.ag-pl-tip .ag-pl-tiprule[data-rule=\"m_kuehl\"]'); return { act: b.dataset.act, title: b.title }");
+    const go = t.out === "ausgelöst" ? ["Diesen Vorfall im Protokoll zeigen", "Zu dieser Regel gibt es keinen laufenden Vorfall.", "Regel öffnen"] : ["Show this incident in the log", "There is no running incident for this rule.", "Open rule"];
+    const act1 = await rowAct();
+    check(`${tag}: die Zeile einer ausgelösten Regel führt zum Vorfall ("${go[0]}")`, act1.act === "mon-incident" && act1.title === go[0], J(act1));
+    // Ohne Vorfall (die Regel lief schon vor 1.130.0): nie ein Sprung ins Leere, eine Meldung nennt den Weg zur Regel
+    await s.tap('.ag-pl-tip .ag-pl-tiprule[data-rule="m_kuehl"]');
+    check(`${tag}: ohne laufenden Vorfall: Protokoll › Überwachung mit der Meldung "${go[1]}" und dem Knopf "${go[2]}"`, await s.waitFor(`const x=r.querySelector('.ag-toast'); return r.host._tab === 'log' && r.host.log.pane === 'watch' && !!x && x.querySelector('span').textContent === ${J(go[1])} && x.querySelector('.ag-toast-act')?.textContent === ${J(go[2])}`, 8000), await s.ev("return r.querySelector('.ag-toast')?.textContent || ''"));
+    await s.tap(".ag-toast .ag-toast-act");
+    check(`${tag}: "${go[2]}" öffnet die Regel in der Überwachung`, await s.waitFor("return r.host._tab === 'config' && r.host._sub === 'actions' && r.host.actions.trigger === 'monitor' && r.host.actions.mon.opened.has('m_kuehl')"));
+    await backToPlan();
+    // Mit Vorfall: aufgeklappt, im Bild, markiert, gesehen; ein Zeitraum, der ihn ausblendet, gilt diesmal nicht (die gemerkte Wahl bleibt)
+    const incId = await s.sim(`const at=(min) => new Date(Date.now() - min * 60e3).toISOString();
+      const old=Array.from({ length: 14 }, (_, i) => ({ id: at(600 + i * 90), rule_id: "m_keller", rule: "Keller feucht", entity_id: "${HUM}", sensor: "Keller Luftfeuchtigkeit", kind: "value", unit: "%", limit: "70", start: at(600 + i * 90), end: at(560 + i * 90), reason: "ok", value: "71", value_end: "66", high: 78, low: 66, samples: [[at(600 + i * 90), 71], [at(560 + i * 90), 66]], seen: true }));
+      const own={ id: at(700), rule_id: "m_kuehl", rule: "Kühlschrank zu warm", entity_id: "${TEMP}", sensor: "Kühlschrank Temperatur", kind: "value", unit: "°C", limit: "8", start: at(700), end: null, reason: null, value: "8.6", value_end: "", high: 9.4, low: 8.6, samples: [[at(700), 8.6], [at(5), 9.4]], seen: false };
+      window.__watch = [...old, own]; window.__watchCalls = []; window.__watchRev = (window.__watchRev || 0) + 1; return own.id`);
+    await s.ev("const d=new Date(Date.now() - 40 * 86400e3); const p=(n) => String(n).padStart(2, '0'); r.host.log.range = 'day'; r.host.log.from = `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`; r.host.log.shownWatch = 3; return 1");
+    await openTip();
+    await s.tap('.ag-pl-tip .ag-pl-tiprule[data-rule="m_kuehl"]');
+    check(`${tag}: mit laufendem Vorfall: Protokoll › Überwachung, der Vorfall ist aufgeklappt`, await s.waitFor(`return r.host._tab === 'log' && r.host.log.pane === 'watch' && r.host.log.watchOpen.has(${J(incId)}) && !!r.querySelector('.ag-wt.open[data-wt="${incId}"] .ag-inc-body')`, 8000), await s.ev("return { tab: r.host._tab, pane: r.host.log.pane, open: [...r.host.log.watchOpen], cards: r.querySelectorAll('.ag-wt').length }").then(J));
+    await s.page.waitForTimeout(600);
+    const seenAt = await s.ev(`const el=r.querySelector('.ag-wt[data-wt="${incId}"]'); const c=r.host._content.getBoundingClientRect(); const q=el.getBoundingClientRect(); const fixed=Math.max(c.top, ...[...r.host._content.querySelectorAll('.ag-stk')].map((x) => x.getBoundingClientRect().bottom));
+      return { top: Math.round(q.top), fixed: Math.round(fixed), bottom: Math.round(c.bottom), flash: el.classList.contains('ag-flash'), range: r.host.log.range, pref: r.host._loadPref('logRange', 'none'), select: r.querySelector('[data-log="range"]')?.value || '' }`);
+    check(`${tag}: der Vorfall steht im Bild unter den festen Leisten und ist kurz markiert`, seenAt.top >= seenAt.fixed - 1 && seenAt.top < seenAt.bottom - 60 && seenAt.flash, J(seenAt));
+    check(`${tag}: ein einzelner Tag vor 40 Tagen hätte ihn ausgeblendet: diesmal gilt "Alle", die gemerkte Wahl bleibt`, seenAt.range === "all" && seenAt.pref !== "all", J(seenAt));
+    check(`${tag}: der Vorfall gilt damit als gesehen`, await s.page.waitForFunction((id) => (window.__watchCalls || []).some((c) => c.type === "incident_seen" && c.incident === id && c.seen === true), incId, { timeout: 5000 }).then(() => true, () => false), J(await s.sim("return window.__watchCalls")));
+    await s.page.screenshot({ path: `${outDir}planmeasure-incident-${lang}-${mobile ? "mobile" : "desktop"}.png` });
+    check(`${tag}: die Markierung endet von selbst`, await s.waitFor(`return !r.querySelector('.ag-wt.ag-flash')`, 5000));
+    await backToPlan();
+    // Eine Regel, die keinen Vorfall festhält ("Als Vorfall festhalten" aus), öffnet wie bisher die Regel
+    await s.sim(`const sys=window.__systems[0]; sys.monitors = sys.monitors.map((m) => m.id === "m_kuehl" ? { ...m, incident: false } : m); return 1`);
+    await s.frame.evaluate(() => document.querySelector("alarmageddon-panel")._fetch());
+    await s.page.waitForTimeout(300);
+    await openTip();
+    const act2 = await rowAct();
+    check(`${tag}: eine ausgelöste Regel ohne "Als Vorfall festhalten" öffnet weiter die Regel`, act2.act === "mon-rule", J(act2));
+    await s.sim(`const sys=window.__systems[0]; sys.monitors = sys.monitors.map((m) => { if (m.id !== "m_kuehl") return m; const { incident, ...rest } = m; return rest; }); window.__watch = []; window.__watchRev = (window.__watchRev || 0) + 1; return 1`);
+    await s.ev("r.host.log.range = r.host._loadPref('logRange', '7d'); return 1");
+    await s.frame.evaluate(() => document.querySelector("alarmageddon-panel")._fetch());
+    await s.page.waitForTimeout(300);
     await s.ev("r.querySelector('.ag-pl-tip [data-pv=\"tip-close\"]')?.click(); return 1");
     // Farbe der Regel (1.144.0, Wunsch des Nutzers 2026-12-05): die Zeile trägt die Farbe der Regel mit Verlauf wie ihre Karte; ohne Farbe wie bisher,
     // ein freier Text als Farbe kommt nie als CSS ins Panel

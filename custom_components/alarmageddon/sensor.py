@@ -20,9 +20,10 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.event import async_track_state_change_event
 from homeassistant.components.alarm_control_panel import AlarmControlPanelState
 
-from .const import DATA_HEALTHCHECK, DATA_SELFTEST, DEFAULT_NOTIFY, SIGNAL_HEALTHCHECK, SIGNAL_SELFTEST
+from .const import DATA_HEALTHCHECK, DATA_SELFTEST, DEFAULT_NOTIFY, SIGNAL_HEALTHCHECK, SIGNAL_NOTIFY_SETTINGS, SIGNAL_SELFTEST
 from .controller import AlarmController
 from .devices import battery_of
+from .settings import excluded_sensors
 from .entity import AlarmageddonEntity
 
 GONE = (STATE_UNAVAILABLE, STATE_UNKNOWN)
@@ -70,10 +71,17 @@ class StatusSensor(AlarmageddonEntity, SensorEntity):
     def _problems(self) -> tuple[bool, list[str], list[dict[str, Any]]]:
         """(Alarm läuft, nicht erreichbare Sensoren, schwache Batterien) dieser Anlage."""
         sensors, batteries = self._watched()
-        offline = sorted(s for s in sensors if (state := self.hass.states.get(s)) is not None and state.state in GONE)
+        # Ausnahmen der Wartungsmeldungen (1.146.0, Entscheid des Nutzers 2026-12-05): ein ausgeschlossener Sensor zählt dafür nicht als Problem
+        # (sonst stünde hier dauernd "1 Problem"); in der Übersicht des Panels bleibt sein Zustand sichtbar
+        notify = getattr(self._ctl.settings, "notify", None)
+        no_offline = excluded_sensors(notify, "sensor_unavailable")
+        no_battery = excluded_sensors(notify, "battery_low")
+        offline = sorted(s for s in sensors if s not in no_offline and (state := self.hass.states.get(s)) is not None and state.state in GONE)
         low: list[dict[str, Any]] = []
         threshold = self._threshold()
         for sensor, battery in sorted(batteries.items()):
+            if sensor in no_battery:
+                continue
             state = self.hass.states.get(battery)
             try:
                 value = float(state.state) if state is not None and state.state not in GONE else None
@@ -120,6 +128,7 @@ class StatusSensor(AlarmageddonEntity, SensorEntity):
         self.async_on_remove(self._ctl.add_listener(self._refresh))
         self.async_on_remove(async_dispatcher_connect(self.hass, SIGNAL_SELFTEST, self._refresh))
         self.async_on_remove(async_dispatcher_connect(self.hass, SIGNAL_HEALTHCHECK, self._refresh))
+        self.async_on_remove(async_dispatcher_connect(self.hass, SIGNAL_NOTIFY_SETTINGS, self._refresh))
         sensors, batteries = self._watched()
         watched = sorted(sensors | set(batteries.values()))
         if watched:

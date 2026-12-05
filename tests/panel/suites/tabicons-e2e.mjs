@@ -139,8 +139,8 @@ for (const lang of ["de", "en"]) {
     await s.ev("r.querySelector('dialog[open] [data-wf=\"mon-add-leaf\"][data-kind=\"value\"]').click(); return 1");
     await s.page.waitForTimeout(250);
     // Die Auswahl des Sensors steht im selben Fenster: den ersten Messwert nehmen, dann steht die Zeile der Bedingung da
-    await s.waitFor("return !!r.querySelector('dialog[open] [data-wf=\"mon-choose\"]')");
-    await s.ev("r.querySelector('dialog[open] [data-wf=\"mon-choose\"]').click(); return 1");
+    await s.waitFor("return !!r.querySelector('dialog[open] [data-wf=\"mon-check\"]')");
+    await s.ev("r.querySelector('dialog[open] [data-wf=\"mon-check\"]').click(); r.querySelector('dialog[open] [data-wf=\"mon-pick-apply\"]').click(); return 1");
     await s.waitFor("return !!r.querySelector('dialog[open] [data-seg^=\"mon-opx\"]')");
     await scan(s, "Regel der Überwachung");
     await s.ev("r.querySelector('dialog[open] [data-wf=\"mon-leaf-op\"][data-value=\"outside\"]').click(); return 1");

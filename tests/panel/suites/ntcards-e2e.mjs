@@ -8,10 +8,10 @@ import { check, done, launch, open } from "../lib.mjs";
 
 const T = {
   de: { chapters: ["Standard-Empfänger", "Störungsmeldungen", "Wartungsmeldungen"], battery: "Batterie schwach", below: "unter 20 %", below25: "unter 25 %", checks: "nach 3 Prüfungen",
-    fails: "nach 2 Fehlversuchen", unsaved: "Noch nicht gespeichert", sections: ["Meldung senden", "Empfänger", "Zustellung", "Einstellungen"], threshold: "Schwach unter", after: "Meldung nach",
+    fails: "nach 2 Fehlversuchen", unsaved: "Noch nicht gespeichert", sections: ["Meldung senden", "Empfänger", "Zustellung", "Einstellungen", "Ausnahmen"], threshold: "Schwach unter", after: "Meldung nach",
     unit: "Prüfungen", range: "Meldung nach: 1 bis 10 Prüfungen.", saveFirst: "Zuerst speichern", off: "ausgeschaltet", edit: "Batterie schwach bearbeiten", one: "1 Änderung", scope: "Alles darunter gilt nur für" },
   en: { chapters: ["Standard recipients", "Fault messages", "Maintenance messages"], battery: "Low battery", below: "below 20 %", below25: "below 25 %", checks: "after 3 checks",
-    fails: "after 2 failed attempts", unsaved: "Not saved yet", sections: ["Send the message", "Recipients", "Delivery", "Settings"], threshold: "Low below", after: "Message after",
+    fails: "after 2 failed attempts", unsaved: "Not saved yet", sections: ["Send the message", "Recipients", "Delivery", "Settings", "Exceptions"], threshold: "Low below", after: "Message after",
     unit: "checks", range: "Message after: 1 to 10 checks.", saveFirst: "Save first", off: "switched off", edit: "Edit Low battery", one: "1 change", scope: "Everything below applies to" },
 };
 const CARD = (kind, mode = "") => `.ag-ntk[data-ntk="${kind}"]${mode ? `[data-mode="${mode}"]` : ":not([data-mode])"}`;

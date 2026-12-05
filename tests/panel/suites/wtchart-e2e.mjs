@@ -1,0 +1,110 @@
+// 1.146.0 (Wunsch und Entscheide des Nutzers 2026-12-05, Mockup vorfall-grafik-v1, Variante A): Grafik in der Karte eines Vorfalls der Überwachung.
+// Zeitachse an runden Zeiten, Werteachse, die Grenze rot gestrichelt mit Schild, der Vorfall als Band; darüber der Zeitraum als Reiterleiste
+// (Vorfall, 1 Std., 3 Std., 24 Std., 7 Tage). "Vorfall" zeigt die festgehaltenen Werte sofort, die anderen holen den Verlauf des Sensors auf Abruf:
+// der Reiter wechselt sofort, die alte Grafik bleibt gedimmt mit der Ladeanzeige, geholte Zeiträume werden gemerkt.
+import { check, done, launch, open } from "../lib.mjs";
+
+const J = JSON.stringify;
+const T = {
+  de: { tabs: ["Vorfall", "1 Std.", "3 Std.", "24 Std.", "7 Tage"], pill: "Grenze: über 8 °C", pill2: "Grenze: über 70 %", since: "Vorfall seit", ended: /^Vorfall .+ bis .+$/, none: "keinen Verlauf", failed: "konnte nicht geladen werden", legend: 4 },
+  en: { tabs: ["Incident", "1 h", "3 h", "24 h", "7 days"], pill: "Limit: above 8 °C", pill2: "Limit: above 70 %", since: "Incident since", ended: /^Incident .+ to .+$/, none: "no history", failed: "could not be loaded", legend: 4 },
+};
+const browser = await launch();
+for (const lang of ["de", "en"]) {
+  for (const mobile of [false, true]) {
+    const tag = `${lang}/${mobile ? "Handy" : "Desktop"}`;
+    const t = T[lang];
+    const s = await open(browser, { mobile, lang, query: "&watch=sample&monitor=1" });
+    await s.page.waitForTimeout(400);
+    await s.tap('[data-tab="log"]');
+    await s.page.waitForTimeout(300);
+    await s.tap('[data-log="pane"][data-pane="watch"]');
+    await s.waitFor("return r.querySelectorAll('.ag-log-pane[data-pane=\"watch\"] .ag-wt').length === 2");
+    const openCard = (n) => s.ev(`const c=r.querySelectorAll('.ag-log-pane[data-pane="watch"] .ag-wt')[${n}]; if (!c.classList.contains('open')) c.querySelector('[data-log="wt-toggle"]').click(); return 1`);
+    const chart = (n = 0) => s.ev(`const c=r.querySelectorAll('.ag-log-pane[data-pane="watch"] .ag-wt')[${n}].querySelector('[data-wt-chart]'); if (!c) return null; const p=c.querySelector('.ag-wt-plot');
+      return { range: c.dataset.range, busy: c.classList.contains('busy'), loader: !!c.querySelector('.ag-ld'), tabs: [...c.querySelectorAll('[data-log="wt-range"]')].map((b) => b.textContent.trim()), on: c.querySelector('[data-log="wt-range"].on')?.dataset.range,
+        svg: !!p?.querySelector('svg'), pts: Number(p?.dataset.pts || 0), side: p?.dataset.side || '', limit: p?.querySelectorAll('.ag-wt-limit').length || 0, pill: p?.querySelector('.ag-wt-pill')?.textContent || '', flag: p?.querySelector('.ag-wt-flag')?.textContent || '',
+        y: [...(p?.querySelectorAll('.ag-wt-lab.y') || [])].map((x) => x.textContent), ylim: p?.querySelector('.ag-wt-lab.y.lim')?.textContent || '', x: [...(p?.querySelectorAll('.ag-wt-lab.x') || [])].map((x) => x.textContent),
+        bands: p?.querySelectorAll('.ag-wt-band').length || 0, own: p?.querySelectorAll('.ag-wt-band.own').length || 0, out: !!p?.querySelector('.ag-wt-line.out'), legend: c.querySelectorAll('.ag-wt-legend > span').length,
+        text: p?.textContent.trim() || '', dim: p && p.firstElementChild ? Number(getComputedStyle(p.firstElementChild).opacity) : 1 }`);
+    const calls = () => s.sim("return window.__calls.filter((c) => c.type === 'alarmageddon/incident_history').map((c) => [c.entry_id, c.incident, c.hours])");
+    const tapRange = (n, range) => s.ev(`r.querySelectorAll('.ag-log-pane[data-pane="watch"] .ag-wt')[${n}].querySelector('[data-log="wt-range"][data-range="${range}"]').click(); return 1`);
+    const settled = (n, range) => s.waitFor(`const c=r.querySelectorAll('.ag-log-pane[data-pane="watch"] .ag-wt')[${n}].querySelector('[data-wt-chart]'); return c.dataset.range === "${range}" && !c.classList.contains('busy')`, 5000);
+
+    await openCard(0);
+    await s.waitFor("return !!r.querySelector('.ag-wt.open [data-wt-chart] svg')");
+    let c = await chart();
+    check(`${tag}: Reiter ${t.tabs.join(", ")}; "${t.tabs[0]}" ist gewählt`, J(c.tabs) === J(t.tabs) && c.on === "inc" && c.range === "inc", J([c.tabs, c.on]));
+    check(`${tag}: "${t.tabs[0]}": die festgehaltenen Werte sofort, ohne Abruf`, c.svg && c.pts === 6 && !c.busy && (await calls()).length === 0, J([c.pts, await calls()]));
+    check(`${tag}: die Grenze ist eingezeichnet: Linie, Schild "${t.pill}" und ihr Wert an der Werteachse`, c.limit === 1 && c.pill === t.pill && c.ylim === "8 °C" && c.side === "above", J([c.limit, c.pill, c.ylim, c.side]));
+    check(`${tag}: Werteachse mit mehreren Werten, Zeitachse mit Uhrzeiten`, c.y.length >= 4 && c.x.length >= 1 && c.x.every((x) => /^\d{1,2}:\d{2}/.test(x)), J([c.y, c.x]));
+    check(`${tag}: der Vorfall als Band mit Marke "${t.since} …", die Linie jenseits der Grenze hervorgehoben, Legende mit ${t.legend} Einträgen`, c.own === 1 && c.flag.startsWith(t.since) && c.out && c.legend === t.legend, J([c.own, c.flag, c.out, c.legend]));
+    const fit = await s.ev("const c=r.querySelector('.ag-wt.open [data-wt-chart]'); const a=c.getBoundingClientRect(), seg=c.querySelector('.ag-wt-range').getBoundingClientRect(); return { seg: seg.left >= a.left - 1 && seg.right <= a.right + 1, h: Math.round(c.querySelector('svg').getBoundingClientRect().height), kaps: !!c.querySelector('.ag-wt-range').dataset.seg }");
+    check(`${tag}: die Reiterleiste passt in die Karte (Leiste mit Kapsel), die Grafik ist 200 px hoch`, fit.seg && fit.h === 200 && fit.kaps, J(fit));
+
+    // Anderer Zeitraum: der Reiter wechselt sofort, die alte Grafik bleibt gedimmt mit der Ladeanzeige, dann der Verlauf vom Server
+    await s.sim("window.__delay = { 'alarmageddon/incident_history': 700 }; return 1");
+    await tapRange(0, 24);
+    await s.page.waitForTimeout(200);
+    c = await chart();
+    check(`${tag}: "${t.tabs[3]}" angetippt: der Reiter ist sofort gewählt, die bisherige Grafik gedimmt, darüber die Ladeanzeige`, c.range === "24" && c.on === "24" && c.busy && c.loader && c.svg && c.dim < 0.5, J([c.range, c.busy, c.loader, c.dim]));
+    await settled(0, 24);
+    c = await chart();
+    const id = await s.sim("return window.__watch[0].id");
+    check(`${tag}: geladen: der Verlauf von 24 Stunden (viele Werte), ein Abruf mit Anlage, Vorfall und Stunden`, c.pts > 100 && !c.loader && J(await calls()) === J([["e_haus", id, 24]]), J([c.pts, await calls()]));
+    check(`${tag}: auch im Vergleich: Grenze, Schild, Band des Vorfalls am rechten Rand`, c.limit === 1 && c.pill === t.pill && c.own === 1 && c.flag.startsWith(t.since), J([c.pill, c.own, c.flag]));
+    await s.sim("window.__delay = {}; return 1");
+    await tapRange(0, "inc");
+    c = await chart();
+    check(`${tag}: zurück zu "${t.tabs[0]}": sofort die Werte des Vorfalls`, c.range === "inc" && c.pts === 6 && !c.busy);
+    await tapRange(0, 24);
+    await s.page.waitForTimeout(250);
+    c = await chart();
+    check(`${tag}: ein geholter Zeitraum ist gemerkt: kein zweiter Abruf, die Grafik steht sofort da`, c.pts > 100 && !c.busy && (await calls()).length === 1, J(await calls()));
+    await tapRange(0, 168);
+    await settled(0, 168);
+    c = await chart();
+    check(`${tag}: "${t.tabs[4]}": die Zeitachse nennt Tage statt Uhrzeiten`, c.x.length >= 2 && c.x.every((x) => !x.includes(":") && /\d/.test(x)), J(c.x));
+    await tapRange(0, 1);
+    await settled(0, 1);
+    await tapRange(0, 3);
+    await settled(0, 3);
+    check(`${tag}: jeder Zeitraum fragt mit seinen Stunden`, J((await calls()).map((x) => x[2])) === J([24, 168, 1, 3]), J(await calls()));
+
+    // Der Abruf scheitert: ein Hinweis statt einer leeren Grafik; ein weiterer Tipp fragt wieder
+    await openCard(1);
+    await s.waitFor("return r.querySelectorAll('.ag-wt.open [data-wt-chart]').length === 2");
+    c = await chart(1);
+    check(`${tag}: beendeter Vorfall (Luftfeuchtigkeit): Schild "${t.pill2}", Marke mit Beginn und Ende`, c.pill === t.pill2 && t.ended.test(c.flag), J([c.pill, c.flag]));
+    await s.sim("window.__failIncHistory = [{ code: 'unknown_error', message: 'kaputt' }]; return 1");
+    await tapRange(1, 24);
+    await settled(1, 24);
+    await s.page.waitForTimeout(200);
+    c = await chart(1);
+    check(`${tag}: der Abruf scheitert: die Werte des Vorfalls bleiben nicht fälschlich stehen, ein Hinweis steht da`, !c.svg && c.text.includes(t.failed), J([c.svg, c.text]));
+    await tapRange(1, 24);
+    await settled(1, 24);
+    await s.page.waitForTimeout(200);
+    c = await chart(1);
+    check(`${tag}: noch einmal angetippt: jetzt lädt der Verlauf`, c.svg && c.pts > 100, J([c.svg, c.pts]));
+    check(`${tag}: keine Fehler in der Konsole`, s.errors.length === 0, s.errors.join(" | "));
+    await s.page.close();
+
+    // Home Assistant hat keinen Verlauf mehr (alter Vorfall): der Hinweis nennt es, "Vorfall" zeigt weiter die festgehaltenen Werte
+    const e = await open(browser, { mobile, lang, query: "&watch=sample&monitor=1&wthist=empty" });
+    await e.page.waitForTimeout(400);
+    await e.tap('[data-tab="log"]');
+    await e.page.waitForTimeout(300);
+    await e.tap('[data-log="pane"][data-pane="watch"]');
+    await e.waitFor("return r.querySelectorAll('.ag-log-pane[data-pane=\"watch\"] .ag-wt').length === 2");
+    await e.ev("r.querySelector('.ag-log-pane[data-pane=\"watch\"] .ag-wt [data-log=\"wt-toggle\"]').click(); return 1");
+    await e.waitFor("return !!r.querySelector('.ag-wt.open [data-wt-chart] svg')");
+    await e.ev("r.querySelector('.ag-wt.open [data-log=\"wt-range\"][data-range=\"168\"]').click(); return 1");
+    check(`${tag}: ohne Verlauf in Home Assistant: ein Hinweis, keine leere Grafik`, await e.waitFor(`const c=r.querySelector('.ag-wt.open [data-wt-chart]'); return !c.classList.contains('busy') && !c.querySelector('svg') && c.querySelector('.ag-wt-plot').textContent.includes(${J(t.none)})`, 5000));
+    await e.ev("r.querySelector('.ag-wt.open [data-log=\"wt-range\"][data-range=\"inc\"]').click(); return 1");
+    check(`${tag}: "${t.tabs[0]}" zeigt weiter die Werte des Vorfalls`, await e.waitFor("return Number(r.querySelector('.ag-wt.open .ag-wt-plot')?.dataset.pts) === 6", 3000));
+    await e.page.close();
+  }
+}
+await browser.close();
+done();

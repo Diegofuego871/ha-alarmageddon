@@ -6,7 +6,12 @@
 // Testmeldungen gehen mit dem gespeicherten Stand hinaus.
 
 const V = new URL(import.meta.url).search;
-const { ic, esc, errText, chapter, MODE_KEY, MODE_ICON, onceBtn, paintOnce, runOnce, rowIcon, perModeIcon, volumeSlider } = await import(`./common.js${V}`);
+const { ic, esc, errText, chapter, MODE_KEY, MODE_ICON, onceBtn, paintOnce, runOnce, rowIcon, perModeIcon, volumeSlider, DC, iconTitle, searchField, matchQuery, sensorFilters, sensorKind } = await import(`./common.js${V}`);
+
+// Ausnahmen (1.146.0, Ansatz und Entscheide des Nutzers 2026-12-05, Mockup wartung-ausschluss-v1, Variante B): je Wartungsmeldung, die einzelne
+// Sensoren nennt, eine Liste von Sensoren, für die sie nicht hinausgeht. Wie der Server (const.NOTIFY_EXCLUDE_KINDS).
+export const EXCLUDE_KINDS = ["battery_low", "sensor_unavailable"];
+const idsSig = (list) => JSON.stringify([...(list || [])].sort());
 
 // Arten je Gruppe in der Reihenfolge der Anzeige, mit Symbol
 const GROUPS = {
@@ -73,6 +78,7 @@ export class NotifyUi {
     if (!this.draft) this.draft = JSON.parse(JSON.stringify(this.base));
     this.draft.modes ||= {};
     this.draft.per_mode = Boolean(this.draft.per_mode);
+    this.draft.exclude = Object.fromEntries(EXCLUDE_KINDS.map((k) => [k, [...(this.draft.exclude?.[k] || [])]]));
     return this.draft;
   }
 
@@ -113,6 +119,7 @@ export class NotifyUi {
     if (Boolean(a.per_mode) !== Boolean(d.per_mode)) n += 1; // der Schalter zählt als eigene Änderung
     // Eigene Werte je Modus: jeder Modus mit Änderung zählt einmal
     for (const m of ALL_MODES) if (JSON.stringify(a.modes?.[m] || {}) !== JSON.stringify(d.modes?.[m] || {})) n += 1;
+    for (const k of EXCLUDE_KINDS) if (idsSig(a.exclude?.[k]) !== idsSig(d.exclude?.[k])) n += 1; // Ausnahmen: je Meldung eine Änderung
     return n;
   }
 
@@ -126,6 +133,7 @@ export class NotifyUi {
     if (kind === "arm_failed" && ARM_BUTTONS.some((k) => (a[k] !== false) !== (d[k] !== false))) return true;
     if (kind === "healthcheck" && (a.healthcheck_up !== false) !== (d.healthcheck_up !== false)) return true;
     if ([...this._empty()].some((x) => x.split("|")[0] === kind)) return true;
+    if (EXCLUDE_KINDS.includes(kind) && idsSig(a.exclude?.[kind]) !== idsSig(d.exclude?.[kind])) return true;
     return ALL_MODES.some((m) => JSON.stringify(a.modes?.[m]?.[kind] || {}) !== JSON.stringify(d.modes?.[m]?.[kind] || {}));
   }
 
@@ -234,6 +242,8 @@ export class NotifyUi {
       parts.push(this._t(d[key] === 1 ? `ntkAfter1_${key}` : `ntkAfter_${key}`, { n: num(key) }));
     }
     if (kind === "healthcheck" && d.healthcheck_up !== false) parts.push(this._t("ntkUp"));
+    const out = EXCLUDE_KINDS.includes(kind) ? (d.exclude?.[kind] || []).length : 0;
+    if (out) parts.push(this._t(out === 1 ? "ntxSumOne" : "ntxSum", { n: out }));
     if (kind === "arm_failed") {
       const on = ["retry", "force"].filter((key) => this._armButton(key));
       parts.push(on.length === 2 ? this._t("ntkArmBoth") : on.length ? this._t("ntkArmOne", { name: this._t(`ntArmShort_${on[0]}`) }) : this._t("ntkArmNone"));
@@ -418,6 +428,7 @@ export class NotifyUi {
         + (kind === "arm_failed" ? ["retry", "force"].map((key) => this._row(`data-nt="armbtn" data-key="${key}"`, this._armButton(key), this._t(`ntArm_${key}`), this._t(`ntArmHint_${key}`))).join("") : "")
         + (kind === "healthcheck" ? this._row('data-nt="hcup"', d.healthcheck_up !== false, this._t("ntHcUp"), this._t("ntHcUpHint")) : "");
       if (own) body += this._sec(this._t("ntkSettings"), own);
+      if (EXCLUDE_KINDS.includes(kind)) body += this._sec(this._t("ntxChapter"), this._excludeRow(kind), "ag-ntx-sec");
       const key = `nt:${kind}:${mode || ""}`;
       const dirty = this.dirtyCount() > 0;
       body += `<div class="ag-ntk-test">${onceBtn(key, `data-nt="test" data-kind="${kind}"${md}`, { running: this.onceKey === key, label: this._t("ntTestType"), stopLabel: this._t("playStop"), text: this._t("ntTestType"), size: 16, cls: "ag-btn",
@@ -426,6 +437,134 @@ export class NotifyUi {
     this.host._setHtml(dlg, `<div class="ag-dlg-body ag-step-ed ag-ntk-ed"><div class="ag-sys-top"><span class="ag-ntk-icon ${tone}">${ic(ICON_OF[kind], 22)}</span><h3>${esc(name)}</h3></div>${scope}
       ${body}<div class="ag-dlg-err" aria-live="polite">${esc(e.error || "")}</div>
       <div class="ag-dlg-btns"><button class="ag-btn" data-nt="kind-cancel">${esc(this._t("cancel"))}</button><button class="ag-btn primary" data-nt="kind-apply">${esc(this._t("apply"))}</button></div></div>`);
+  }
+
+  // ----- Ausnahmen einer Wartungsmeldung (1.146.0): Zeile im Fenster der Meldung und das Fenster #ag-ntex mit einer Liste zum Ankreuzen -----
+
+  // Sensoren, für die die Meldung nicht hinausgeht: im Entwurf, sonst gespeichert
+  excluded(kind) {
+    return (this.draft || this.base).exclude?.[kind] || [];
+  }
+
+  // Zeile im Fenster der Meldung: Zahl, Namen der ausgeschlossenen Sensoren und der Knopf zum Fenster. Braucht auch mit vielen Ausnahmen kaum Platz
+  _excludeRow(kind) {
+    const list = this.excluded(kind);
+    const names = list.slice(0, 4).map((id) => this.host._name(id)).join(", ") + (list.length > 4 ? ` ${this._t("ntxMore", { n: list.length - 4 })}` : "");
+    const count = list.length ? `<span class="ag-ntx-count">${ic("bellOff", 14)}${esc(this._t("ntxCount", { n: list.length }))}</span>` : "";
+    const text = list.length ? this._t("ntxRowSome", { name: this._t(`ntT_${kind}`), names }) : this._t("ntxRowNone", { name: this._t(`ntT_${kind}`) });
+    return `<div class="ag-ntx-row" data-ntx="${kind}"><div class="ag-settx"><b>${esc(this._t("ntxRowTitle"))} ${count}</b><small>${esc(text)}</small></div>
+      <button type="button" class="ag-btn" data-nt="ex-open" data-kind="${kind}">${ic("pencil", 18)}${esc(this._t("ntxEdit"))}</button></div>`;
+  }
+
+  _exDlg() {
+    return this.host._root?.getElementById("ag-ntex");
+  }
+
+  // Das Fenster ändert nur den Entwurf der Seite ("Übernehmen"), wie das Fenster der Meldung; gespeichert wird auf der Seite
+  openExclude(kind) {
+    if (!EXCLUDE_KINDS.includes(kind)) return;
+    const first = [...this.ensureDraft().exclude[kind]];
+    this.exEdit = { kind, q: "", filter: "all", sel: new Set(first), first: new Set(first) };
+    const dlg = this._exDlg();
+    if (!dlg) return;
+    dlg.onclose = () => {
+      this.exEdit = null;
+      dlg.innerHTML = "";
+      this.host._lastHtml?.delete(dlg);
+    };
+    this.renderExclude();
+    dlg.showModal();
+  }
+
+  exDirty() {
+    const e = this.exEdit;
+    return Boolean(e) && idsSig([...e.sel]) !== idsSig([...e.first]);
+  }
+
+  closeExclude(apply) {
+    const e = this.exEdit;
+    if (!e) return;
+    if (apply) {
+      // In der Reihenfolge der Liste (Bereich, Name): die Zeile der Meldung nennt sie so
+      const order = this._exPool().map((r) => r.id);
+      this.ensureDraft().exclude[e.kind] = [...e.sel].sort((a, b) => order.indexOf(a) - order.indexOf(b));
+      this.saveState = null;
+    }
+    this.exEdit = null;
+    this._exDlg()?.close();
+    this.render(); // zeichnet auch das offene Fenster der Meldung neu (Zeile "Ausnahmen")
+  }
+
+  // Alle Sensoren aller Anlagen; bei "Batterie schwach" nur die mit Batterie (andere kann die Meldung nie nennen). Eine Ausnahme für einen
+  // Sensor, den keine Anlage mehr hat, steht weiter da, damit sie sich entfernen lässt.
+  _exPool() {
+    const e = this.exEdit;
+    const rows = this.host.list.rows();
+    const known = new Set(rows.map((r) => r.id));
+    const pool = rows.filter((r) => e.kind !== "battery_low" || r.battery !== null || e.first.has(r.id));
+    for (const id of e.first) if (!known.has(id)) pool.push({ id, name: id, area: "", info: {}, battery: null, low: false, gone: false, orphan: true });
+    return pool.sort((a, b) => String(a.area).localeCompare(String(b.area)) || String(a.name).localeCompare(String(b.name)));
+  }
+
+  _exShown() {
+    const e = this.exEdit;
+    return this._exPool().filter((r) => (e.filter === "all" || (e.filter === "sel" ? e.sel.has(r.id) : sensorKind(r.info) === e.filter)) && matchQuery(e.q, r.name, r.area, r.id));
+  }
+
+  _exChips() {
+    const e = this.exEdit;
+    const kinds = sensorFilters(this._exPool().map((r) => r.info));
+    const items = [kinds[0], ["sel", "ntxOnly"], ...kinds.slice(1)];
+    if (!items.some(([k]) => k === e.filter)) e.filter = "all";
+    return items.map(([k, label]) => `<button type="button" class="ag-chip ${e.filter === k ? "on" : ""}" data-nt="ex-filter" data-filter="${k}">${esc(this._t(label, { n: e.sel.size }))}</button>`).join("");
+  }
+
+  // Die beim Öffnen ausgeschlossenen Sensoren stehen oben, darunter alle anderen. Die Zeilen bleiben beim Ankreuzen an ihrem Platz (nichts
+  // springt unter dem Finger weg); nach "Übernehmen" und erneutem Öffnen stehen die neuen oben.
+  _exListHtml() {
+    const e = this.exEdit;
+    const rows = this._exShown();
+    if (!rows.length) return `<div class="ag-t2 ag-small ag-ntx-none">${esc(this._t(e.filter === "sel" && !e.q ? "ntxNoneSel" : "pickNone"))}</div>`;
+    const row = (r) => {
+      const on = e.sel.has(r.id);
+      const [icon, label] = DC[r.info.device_class] || [r.info.kind === "value" ? "gauge" : "sensor", "dcOther"];
+      const side = e.kind === "battery_low"
+        ? (r.battery !== null ? `<span class="ag-ntx-side ${r.low ? "low" : ""}">${esc(String(r.battery))} %</span>` : "")
+        : r.gone && !r.orphan ? `<span class="ag-ntx-side low">${esc(this._t("ntxGone"))}</span>` : "";
+      const sub = r.orphan ? this._t("ntxOrphan") : [r.area, this._t(label)].filter(Boolean).join(" · ");
+      return `<button type="button" class="ag-erow ${on ? "on" : ""}" data-nt="ex-toggle" data-ent="${esc(r.id)}" role="checkbox" aria-checked="${on}">
+        <span class="ag-box ${on ? "on" : ""}">${on ? ic("check", 18) : ""}</span><span class="ag-av">${ic(icon, 18)}</span>
+        <span class="ag-ntx-t"><b>${esc(r.name)}</b><small class="ag-t2">${esc(sub)}</small></span>${side}</button>`;
+    };
+    const first = rows.filter((r) => e.first.has(r.id));
+    const rest = rows.filter((r) => !e.first.has(r.id));
+    const head = (key) => `<div class="ag-ntx-head">${esc(this._t(key))}</div>`;
+    return (first.length ? head("ntxHeadIn") + first.map(row).join("") : "") + (rest.length ? (first.length ? head("ntxHeadRest") : "") + rest.map(row).join("") : "");
+  }
+
+  renderExclude() {
+    const e = this.exEdit;
+    const dlg = this._exDlg();
+    if (!e || !dlg) return;
+    const name = this._t(`ntT_${e.kind}`);
+    this.host._setHtml(dlg, `<div class="ag-dlg-body ag-ntx">${iconTitle("bellOff", "ag-tint ag-tint-exit on", this._t("ntxTitle", { name }))}<div class="ag-t2">${esc(this._t("ntxHint", { name }))}</div>
+      <div class="ag-ntx-search">${searchField("data-nt", "ex-q", e.q, this._t("search"), this._t("clearSearch"))}</div>
+      <div class="ag-tools ag-pick-chips ag-ntx-chips">${this._exChips()}</div>
+      <div class="ag-elist ag-pick-list ag-ntx-list">${this._exListHtml()}</div>
+      <div class="ag-dlg-btns"><button class="ag-btn" data-nt="ex-cancel">${esc(this._t("cancel"))}</button><button class="ag-btn primary" data-nt="ex-apply">${esc(this._t("apply"))}</button></div></div>`);
+  }
+
+  // Nach Tippen, Filtern oder Ankreuzen nur Pillen und Liste neu: das Suchfeld behält den Fokus, die Liste ihre Stelle
+  _exRefresh() {
+    const dlg = this._exDlg();
+    const list = dlg?.querySelector(".ag-ntx-list");
+    if (!list) return this.renderExclude();
+    const top = list.scrollTop;
+    dlg.querySelector(".ag-ntx-chips").innerHTML = this._exChips();
+    list.innerHTML = this._exListHtml();
+    list.scrollTop = top;
+    const clear = dlg.querySelector('[data-nt="ex-q-clear"]');
+    if (clear) clear.hidden = !this.exEdit.q;
   }
 
   async save() {
@@ -489,6 +628,22 @@ export class NotifyUi {
     if (!act) return false;
     if (act === "edit") return this.openKind(el.dataset.kind, el.dataset.mode), true;
     if (act === "kind-apply" || act === "kind-cancel") return this.closeKind(act === "kind-apply"), true;
+    // Ausnahmen (1.146.0): das Fenster hat seinen eigenen Stand (exEdit), der Entwurf ändert sich erst mit "Übernehmen"
+    if (act === "ex-open") return this.openExclude(el.dataset.kind), true;
+    if (act === "ex-apply" || act === "ex-cancel") return this.closeExclude(act === "ex-apply"), true;
+    if (act.startsWith("ex-")) {
+      const e = this.exEdit;
+      if (!e) return true;
+      if (act === "ex-toggle") e.sel[e.sel.has(el.dataset.ent) ? "delete" : "add"](el.dataset.ent);
+      else if (act === "ex-filter") e.filter = el.dataset.filter;
+      else if (act === "ex-q-clear") {
+        e.q = "";
+        const input = this._exDlg()?.querySelector('[data-nt="ex-q"]');
+        if (input) { input.value = ""; input.focus({ preventScroll: true }); }
+      } else return true;
+      this._exRefresh();
+      return true;
+    }
     const d = this.ensureDraft();
     if (act === "target-del") {
       d[el.dataset.key] = d[el.dataset.key].filter((x) => x !== el.dataset.target);
@@ -536,6 +691,13 @@ export class NotifyUi {
 
   onInput(el) {
     const act = el.dataset.nt;
+    if (act === "ex-q") {
+      if (this.exEdit) {
+        this.exEdit.q = el.value;
+        this._exRefresh();
+      }
+      return true;
+    }
     if (act === "target-add") {
       if (!el.value) return true;
       const d = this.ensureDraft();

@@ -70,3 +70,10 @@ Oben immer der Vorfall, darunter "Zum Vergleich" mit den Reitern 1 Std. bis 7 Ta
 2. Die Grenze ist rot gezeichnet, damit sie sich von der orangen Linie abhebt. Rot steht sonst für Alarm und Störung; soll
    die Grenze lieber weiss gestrichelt sein?
 3. Zeiträume "1 Std., 3 Std., 24 Std., 7 Tage" so, oder zusätzlich "12 Std."?
+
+## Entscheid des Nutzers (2026-12-05) und Umsetzung in 1.146.0
+
+- **Variante A**: eine Grafik mit den Reitern "Vorfall", "1 Std.", "3 Std.", "24 Std.", "7 Tage"; die Grenze rot gestrichelt mit
+  Beschriftung wie im Mockup.
+- Abweichung vom Mockup: der Reiter "Vorfall" zeigt nur die Werte, die der Vorfall festgehalten hat, ohne Vorlauf vor seinem Beginn
+  (der Vorlauf steht in den Reitern mit Zeitraum, die den Verlauf aus Home Assistant holen).
