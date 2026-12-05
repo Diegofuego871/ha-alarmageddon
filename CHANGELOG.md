@@ -7,9 +7,22 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.153.0] - 2026-12-05
+
+Includes the changes from 1.151.0 and 1.152.0.
+
+### Added
+
+- Actions: deleting an action or group asks first ("Remove action?"). As before it is only gone once you save.
+- Actions: button "Undo" in the footer next to the number of changes. Every press takes back the last applied change, in groups and on the fixed notifications too, step by step back to the saved state. After "Save" or "Cancel" there is nothing left to undo.
+
+### Changed
+
+- Footer of the actions on a phone: the number of changes is never covered any more, "Cancel" and "Save" stand in a row of their own, equally wide.
+
 ## [1.152.0] - 2026-12-05
 
-Includes the changes from 1.151.0.
+Not released; included in 1.153.0.
 
 ### Added
 
@@ -17,7 +30,7 @@ Includes the changes from 1.151.0.
 
 ## [1.151.0] - 2026-12-05
 
-Not released; included in 1.152.0.
+Not released; included in 1.153.0.
 
 ### Added
 
@@ -3418,7 +3431,7 @@ First pre-release: the alarm core with Apple HomeKit support. The graphical setu
 - **Restart:** state, delays and alarm continue after a restart or when the options change. An entry delay that ran out during the restart becomes an alarm. A sensor that comes back from "unavailable" as open does not trigger.
 - **Languages:** English and German.
 
-[1.152.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.152.0
+[1.153.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.153.0
 [1.150.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.150.0
 [1.148.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.148.0
 [1.147.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.147.0

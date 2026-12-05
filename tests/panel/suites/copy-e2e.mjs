@@ -28,7 +28,9 @@ for (const lang of ["de", "en"]) {
     check(`${tag}: Auswahl springt zurück, Änderung zählt (Speichern frei)`, await s.ev(`return r.querySelector('${sel}').value === '' && !r.querySelector('.ag-foot [data-wf="save"]').disabled`));
     // Kopie ist unabhängig: Änderung am Reiter "Anwesend" ändert "Abwesend" nicht
     await s.tap('.ag-wf-step[data-index="2"] [data-wf="delete"]');
-    check(`${tag}: Kopie unabhängig vom Original`, await s.ev(`const w=r.host.actions.draft.wf; return w.home.length === 4 && w.away.length === 5`));
+    await s.waitFor("return r.getElementById('ag-confirm').open");
+    await s.tap('#ag-confirm [data-c="yes"]');
+    check(`${tag}: Kopie unabhängig vom Original`, await s.waitFor(`const w=r.host.actions.draft.wf; return w.home.length === 4 && w.away.length === 5`));
     // Abbrechen verwirft alles
     await s.tap('.ag-foot [data-wf="cancel"]');
     check(`${tag}: Abbrechen stellt den gespeicherten Stand her`, await s.waitFor(`return JSON.stringify(r.host.actions.draft?.wf?.home || []) === ${JSON.stringify(home)} || !r.host.actions.draft`));

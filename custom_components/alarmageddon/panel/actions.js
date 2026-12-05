@@ -429,6 +429,9 @@ export class ActionsUi {
     this.trigger = host._loadPref("trigger", "away");
     this.phase = ""; // Filter "Phase" der Ansicht (1.81.0): leer = alle
     this.draft = null;
+    // Rückgängig (1.153.0, Wunsch des Nutzers 2026-12-05): Stände des Entwurfs, nur solange nicht gespeichert; "BASE" = der gespeicherte Stand
+    this.undoStack = [];
+    this._undoSnap = null;
     this.saveState = null;
     this.saving = false;
     this.testSource = null; // was gerade getestet wird: { kind: "all" } oder { kind: "step", zone, index }
@@ -513,6 +516,7 @@ export class ActionsUi {
 
   reset() {
     this.draft = null;
+    this._clearUndo();
     this.saveState = null;
     this.edit = null;
     this.mon.reset();
@@ -1183,6 +1187,46 @@ export class ActionsUi {
     return `<button class="ag-btn" data-wf="test" aria-label="${esc(label)}" ${dirty || running || !this.steps().length ? "disabled" : ""} title="${esc(dirty ? this._t("wfSaveFirst") : this._t("wfTestHint"))}">${ic("play", 18)}${text}</button>`;
   }
 
+  // Merkt bei jedem Zeichnen den Stand des Entwurfs: hat er sich seit dem letzten Zeichnen geändert, kommt der vorige Stand auf den Stapel. Ohne
+  // Entwurf (nie geändert, gespeichert, abgebrochen, andere Anlage) ist der Stapel leer: Rückgängig gibt es nur bis zum Speichern
+  // Ein Entwurf, der wieder dem gespeicherten Stand gleicht (Kopie angelegt und wieder gelöscht), behält seinen Verlauf: auch das ist zurückzunehmen
+  _noteUndo(n) {
+    if (!this.draft) {
+      this.undoStack = [];
+      this._undoSnap = null;
+      return;
+    }
+    const snap = JSON.stringify(this.draft);
+    if (this._undoClean) {
+      this._undoClean = false;
+      if (!n) {
+        this._undoSnap = snap;
+        return;
+      }
+    }
+    if (this._undoSnap !== snap && (n || this.undoStack.length)) {
+      this.undoStack.push(this._undoSnap ?? "BASE");
+      if (this.undoStack.length > 100) this.undoStack.shift();
+    }
+    this._undoSnap = snap;
+  }
+
+  // Nach "Speichern", "Abbrechen" und beim Wechsel der Anlage gibt es nichts mehr zurückzunehmen
+  _clearUndo() {
+    this.undoStack = [];
+    this._undoSnap = null;
+    this._undoClean = true;
+  }
+
+  undo() {
+    const prev = this.undoStack.pop();
+    if (prev === undefined) return;
+    this.draft = prev === "BASE" ? null : JSON.parse(prev);
+    this._undoSnap = prev === "BASE" ? null : prev;
+    this.saveState = null;
+    this.render();
+  }
+
   renderFoot() {
     const h = this.host;
     h._renderDots?.(); // Punkt "ungespeichert" an den Reitern
@@ -1193,6 +1237,7 @@ export class ActionsUi {
       return;
     }
     const n = this.flowDirty();
+    this._noteUndo(n);
     let status;
     if (this.saveState === "saved" && !n) status = `<span class="ag-saved">${ic("check", 16)} ${esc(this._t("saved"))}</span>`;
     else if (this.saveState && this.saveState !== "saved") status = `<span class="ag-err">${esc(this.saveState)}</span>`;
@@ -1205,8 +1250,9 @@ export class ActionsUi {
       : "";
     const now = this._phaseNow();
     const phase = `<select class="ag-input ag-phasefilter" data-wf="phase" aria-label="${esc(this._t("wfPhaseLabel"))}"><option value="">${esc(this._t("wfPhaseAll"))}</option>${this._phases().map(([key, label]) => `<option value="${key}" ${key === now ? "selected" : ""}>${esc(this._t(label))}</option>`).join("")}</select>`;
-    h._setHtml(foot, `${status}<span class="ag-grow"></span><span class="ag-footsels">${copy}${phase}</span>${this._testBtnHtml(n > 0)}<button class="ag-btn" data-wf="cancel" ${n ? "" : "disabled"}>${esc(this._t("cancel"))}</button>
-      <button class="ag-btn primary" data-wf="save" ${n && !this.saving ? "" : "disabled"}>${ic("check", 18)}${esc(this._t("save"))}</button>`);
+    const undo = `<button class="ag-btn ag-undobtn" data-wf="draft-undo" ${this.undoStack.length ? "" : "disabled"} aria-label="${esc(this._t("wfUndo"))}" title="${esc(this._t("wfUndo"))}">${ic("undo", 18)}${this.host.hasAttribute("narrow") ? "" : esc(this._t("wfUndo"))}</button>`;
+    h._setHtml(foot, `${status}${undo}<span class="ag-grow"></span><span class="ag-footsels">${copy}${phase}</span>${this._testBtnHtml(n > 0)}<span class="ag-footact"><button class="ag-btn" data-wf="cancel" ${n ? "" : "disabled"}>${esc(this._t("cancel"))}</button>
+      <button class="ag-btn primary" data-wf="save" ${n && !this.saving ? "" : "disabled"}>${ic("check", 18)}${esc(this._t("save"))}</button></span>`);
   }
 
   // ----- Hilfen für den Editor -----
@@ -2017,6 +2063,7 @@ export class ActionsUi {
       s.workflow_end = Object.fromEntries(Object.entries(end).filter(([, v]) => v.notify || v.send === false));
       s.workflows = JSON.parse(JSON.stringify(Object.fromEntries(Object.entries(wf).filter(([, v]) => v.length))));
       this.draft = null;
+      this._clearUndo();
       this.saveState = "saved";
       this.host._markSaved(this); // Punkte "ungespeichert" verschwinden sofort
       // Nur warten, wenn die Anlage wirklich neu lädt (der Server sagt es; ältere Server ohne Angabe: wie bisher warten)
@@ -2595,9 +2642,18 @@ export class ActionsUi {
     } else if (act === "xfer") {
       this.xfer.open(zone, i);
     } else if (act === "delete") {
-      this._setSteps(list.filter((_s, k) => k !== i), zone);
-      this.saveState = null;
-      this.render();
+      // Rückfrage vor dem Entfernen (1.153.0, Wunsch des Nutzers 2026-12-05); entfernt wird nur aus dem Entwurf, weg ist die Aktion erst mit "Speichern"
+      const step = list[i];
+      if (!step) return true;
+      const group = step.type === "group";
+      const name = (() => { const c = el.closest(".ag-wf-step"); return (group ? c?.querySelector(":scope > .ag-wf-ghead .ag-wf-gpill > span") : c?.querySelector(":scope > .ag-wf-text > b"))?.textContent.trim(); })() || this._t(group ? "grpTitle" : "stepDelete");
+      this.host._confirm(this._t(group ? "stepDelGroupTitle" : "stepDelTitle"), this._t(group ? "stepDelGroupText" : "stepDelText", { name }), this._t("stepDelOk"), true, "trash").then((ok) => {
+        const now = this.steps(zone);
+        if (!ok || now[i] !== step) return; // nur die Aktion, nach der gefragt wurde
+        this._setSteps(now.filter((_s, k) => k !== i), zone);
+        this.saveState = null;
+        this.render();
+      });
     } else if (act === "test-step") this.testStep(i, zone);
     else if (act === "test-step-stop") this.test(true);
     else if (act === "pick") {
@@ -2782,9 +2838,11 @@ export class ActionsUi {
       this._dlg().close();
     } else if (act === "cancel") {
       this.draft = null;
+      this._clearUndo();
       this.saveState = null;
       this.render();
-    } else if (act === "save") this.save();
+    } else if (act === "draft-undo") this.undo();
+    else if (act === "save") this.save();
     else if (act === "test") this.test(false);
     else if (act === "test-stop") this.test(true);
     else return false;

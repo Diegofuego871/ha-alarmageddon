@@ -7,9 +7,22 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [1.153.0] - 2026-12-05
+
+Enthält die Änderungen aus 1.151.0 und 1.152.0.
+
+### Hinzugefügt
+
+- Aktionen: Löschen einer Aktion oder Gruppe fragt zuerst nach ("Aktion entfernen?"). Weg ist sie wie bisher erst mit "Speichern".
+- Aktionen: Knopf "Rückgängig" in der Fusszeile neben der Anzahl der Änderungen. Jeder Druck nimmt die letzte übernommene Änderung zurück, auch in Gruppen und an den festen Meldungen, Schritt für Schritt bis zum gespeicherten Stand. Nach "Speichern" oder "Abbrechen" ist nichts mehr zurückzunehmen.
+
+### Geändert
+
+- Fusszeile der Aktionen am Handy: die Anzahl der Änderungen wird nie mehr überdeckt, "Abbrechen" und "Speichern" stehen gleich breit in einer eigenen Zeile.
+
 ## [1.152.0] - 2026-12-05
 
-Enthält die Änderungen aus 1.151.0.
+Nicht veröffentlicht; enthalten in 1.153.0.
 
 ### Hinzugefügt
 
@@ -17,7 +30,7 @@ Enthält die Änderungen aus 1.151.0.
 
 ## [1.151.0] - 2026-12-05
 
-Nicht veröffentlicht; enthalten in 1.152.0.
+Nicht veröffentlicht; enthalten in 1.153.0.
 
 ### Hinzugefügt
 
@@ -3418,7 +3431,7 @@ Erste Vorabversion: der Kern der Alarmanlage mit Unterstützung für Apple HomeK
 - **Neustart:** Zustand, Verzögerungen und Alarm laufen nach einem Neustart oder beim Ändern der Optionen weiter. Eine Eingangsverzögerung, die während des Neustarts abgelaufen ist, wird zum Alarm. Ein Sensor, der aus "nicht verfügbar" als offen zurückkommt, löst nicht aus.
 - **Sprachen:** Englisch und Deutsch.
 
-[1.152.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.152.0
+[1.153.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.153.0
 [1.150.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.150.0
 [1.148.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.148.0
 [1.147.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.147.0

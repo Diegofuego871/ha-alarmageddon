@@ -68,6 +68,8 @@ for (const lang of ["de", "en"]) {
     await s.waitFor("return !r.getElementById('ag-step').open");
     await s.page.screenshot({ path: `${outDir}after-${lang}-${mobile ? "mobile" : "desktop"}.png`, fullPage: false });
     await s.ev("r.querySelector('.ag-wf-after .ag-wf-step[data-index=\"0\"] [data-wf=\"delete\"]').click(); return 1");
+    await s.waitFor("return r.getElementById('ag-confirm').open");
+    await s.ev("r.querySelector('#ag-confirm [data-c=\"yes\"]').click(); return 1");
     check(`${tag}: Löschen entfernt nur den Schritt der Liste danach`, await s.waitFor("const a=r.host.actions; return a.draft.after[a.trigger].length === 1 && a.draft.after[a.trigger][0].type === 'action' && JSON.stringify(a.draft.wf) === JSON.stringify(a.system.workflows)"));
 
     // ----- Speichern -----

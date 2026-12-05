@@ -206,6 +206,12 @@ button { font: inherit; color: inherit; }
 .ag-phase-off { display: none !important; }
 :host([narrow]) .ag-foot:has(.ag-footsels) { flex-wrap: wrap; }
 :host([narrow]) .ag-footsels { flex: 1 1 100%; order: -1; }
+/* Fusszeile der Aktionen (1.153.0): Anzahl der Änderungen und "Rückgängig" immer sichtbar; am Handy Abbrechen und Speichern in eigener Zeile, gleich breit */
+.ag-footact { display: flex; gap: 10px; align-items: center; }
+:host([narrow]) .ag-foot:has(.ag-footact) { flex-wrap: wrap; }
+:host([narrow]) .ag-footact { flex: 1 1 100%; gap: 8px; }
+:host([narrow]) .ag-footact > .ag-btn { flex: 1 1 0; justify-content: center; }
+.ag-foot > span.ag-t2:first-child { white-space: nowrap; flex: 0 0 auto; }
 :host([narrow]) .ag-footsels .ag-copyfrom, :host([narrow]) .ag-footsels .ag-phasefilter { min-width: 0; flex: 1 1 0; max-width: none; }
 .ag-alarm-btns { margin-left: auto; display: flex; gap: 10px; flex-wrap: wrap; }
 .ag-alarm .ag-btn { background: #fff; color: var(--ag-error); border-color: #fff; min-height: 44px; font-size: 15px; }

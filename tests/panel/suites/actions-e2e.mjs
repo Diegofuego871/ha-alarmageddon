@@ -276,7 +276,15 @@ for (const lang of ["de", "en"]) {
     await s.waitFor("return !r.getElementById('ag-step').open");
 
     // Löschen des ersten Schritts (Push) und speichern
+    // Seit 1.153.0 mit Rückfrage (Wunsch des Nutzers 2026-12-05): Abbrechen lässt die Aktion, "Entfernen" nimmt sie aus dem Entwurf
     await s.tap('.ag-wf-step[data-index="0"] [data-wf="delete"]');
+    const ask = await s.waitFor("return r.getElementById('ag-confirm').open") && await s.ev("const d=r.getElementById('ag-confirm'); return { title: d.querySelector('h3').textContent.trim(), text: d.querySelector('.ag-t2').textContent, danger: !!d.querySelector('[data-c=\"yes\"].danger') }");
+    check(`${tag}: Löschen fragt nach (Titel, Name der Aktion, Hinweis auf Speichern, roter Knopf)`, ask && ask.title === (lang === "de" ? "Aktion entfernen?" : "Remove action?") && ask.text.includes(lang === "de" ? '"Push-Meldung"' : '"Push notification"') && ask.text.includes(lang === "de" ? "Speichern" : "save") && ask.danger, JSON.stringify(ask));
+    await s.tap('#ag-confirm [data-c="no"]');
+    check(`${tag}: Abbrechen: die Aktion bleibt`, await s.waitFor("return !r.getElementById('ag-confirm').open") && await s.ev("return r.querySelectorAll('.ag-wf-step').length === 9"));
+    await s.tap('.ag-wf-step[data-index="0"] [data-wf="delete"]');
+    await s.waitFor("return r.getElementById('ag-confirm').open");
+    await s.tap('#ag-confirm [data-c="yes"]');
     check(`${tag}: gelöscht`, await s.waitFor("return r.querySelectorAll('.ag-wf-step').length === 8"));
     await s.page.screenshot({ path: `${outDir}actions-${lang}-${mobile ? "mobile" : "desktop"}.png`, fullPage: true });
     await s.tap('[data-wf="save"]');
