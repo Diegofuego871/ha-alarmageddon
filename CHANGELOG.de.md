@@ -11,7 +11,7 @@ die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
 ### Geändert
 
-- Plan: die Legende nennt "Batterie schwach" statt "Wartung: Batterie schwach".
+- Plan: die Legende nennt "Batterie schwach" und "Nicht erreichbar" statt "Wartung: Batterie schwach" und "Störung: nicht erreichbar".
 
 ## [1.147.0] - 2026-12-05
 

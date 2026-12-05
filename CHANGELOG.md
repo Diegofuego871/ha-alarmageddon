@@ -11,7 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
-- Plan: the legend says "Battery low" instead of "Maintenance: battery low".
+- Plan: the legend says "Battery low" and "Unreachable" instead of "Maintenance: battery low" and "Fault: unreachable".
 
 ## [1.147.0] - 2026-12-05
 
