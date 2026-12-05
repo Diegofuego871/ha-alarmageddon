@@ -1107,6 +1107,10 @@ button.ag-link, a.ag-link { display: inline-flex; align-items: center; gap: 5px;
 .ag-ntk-recip > .ag-origin { margin: 0; }
 .ag-ntk-recip .ag-rline, .ag-ntk-recip .ag-rpills { margin: 0; }
 .ag-ntk-test { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-top: 18px; }
+/* Die Knöpfe unten im Fenster einer Meldung ("Ausnahmen bearbeiten", "Testmeldung senden") sind gleich breit, in beiden Sprachen; am Handy
+   beginnt "Testmeldung senden" in der Flucht des Inhalts der Karten darüber (1.146.1, Wunsch des Nutzers 2026-12-05) */
+.ag-ntx-row > .ag-btn, .ag-ntk-test > .ag-btn { min-width: 220px; }
+:host([narrow]) .ag-ntk-test { padding-left: 19px; }
 /* Zahlen einheitlich (Wunsch des Nutzers 22:27): Beschriftung links, Feld und Einheit rechts, in einem gemeinsamen Raster, damit die Felder einer Meldung
    untereinander in einer Flucht stehen; der Hinweis darunter über die ganze Breite. Auf dem Handy genauso. */
 .ag-ntk-nums { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; column-gap: 8px; }

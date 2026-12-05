@@ -42,6 +42,10 @@ for (const lang of ["de", "en"]) {
     check(`${tag}: Fenster "Batterie schwach": Kapitel "${t.chapter}" mit Knopf "${t.edit}", noch ohne Ausnahme`, rw.chapter === t.chapter && rw.btn === t.edit && rw.count === "", J(rw));
     const place = await s.ev("const d=r.getElementById('ag-ntkind'); const x=d.querySelector('.ag-ntx-sec').getBoundingClientRect(), tst=d.querySelector('.ag-ntk-test').getBoundingClientRect(); return x.bottom <= tst.top + 1");
     check(`${tag}: das Kapitel steht über "Testmeldung senden"`, place);
+    // 1.146.1 (Wunsch des Nutzers 2026-12-05): "Ausnahmen bearbeiten" und "Testmeldung senden" sind gleich gross; am Handy stehen sie in einer Flucht
+    const btns = await s.ev("const d=r.getElementById('ag-ntkind'); const q=(x) => { const b=x.getBoundingClientRect(); return { l: Math.round(b.left), w: Math.round(b.width), h: Math.round(b.height) }; }; return { ex: q(d.querySelector('[data-nt=\"ex-open\"]')), test: q(d.querySelector('.ag-ntk-test .ag-btn')), narrow: r.host.hasAttribute('narrow') }");
+    check(`${tag}: "${t.edit}" und "Testmeldung senden" sind gleich breit und gleich hoch`, btns.ex.w === btns.test.w && btns.ex.h === btns.test.h, J(btns));
+    if (btns.narrow) check(`${tag}: am Handy beginnen beide Knöpfe an derselben Stelle`, Math.abs(btns.ex.l - btns.test.l) <= 1, J(btns));
 
     // Das Fenster der Ausnahmen
     await s.tap('#ag-ntkind [data-nt="ex-open"]');
