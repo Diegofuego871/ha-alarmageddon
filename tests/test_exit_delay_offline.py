@@ -94,7 +94,12 @@ async def test_returning_during_the_exit_delay_is_ordinary(hass: HomeAssistant, 
     await _set(hass, WINDOW, "unavailable")
     await advance(hass, freezer, DELAY - 1)
     await _set(hass, WINDOW, "on")
-    await advance(hass, freezer, RETURN_CONFIRM + 2)
+    # In zwei Schritten: zuerst wird die Anlage scharf, erst danach wäre die Bestätigung fällig. In einem Schritt feuerten beide Zeitgeber im selben
+    # Augenblick, in zufälliger Reihenfolge: kam die Bestätigung zuerst (noch in der Verzögerung), bestand der Test auch ohne die Schutzmassnahme
+    # (in der CI übersah die Mutationsprobe sie deshalb gelegentlich, 2026-12-05).
+    await advance(hass, freezer, 1.5)
+    assert state(hass) == AlarmControlPanelState.ARMED_HOME
+    await advance(hass, freezer, RETURN_CONFIRM + 1)
     assert state(hass) == AlarmControlPanelState.ARMED_HOME
     assert not _events(entry, "sensor_offline") and not _events(entry, "sensor_back_open")
 

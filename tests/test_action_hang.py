@@ -1046,6 +1046,30 @@ async def test_a_failing_selftest_never_skips_the_counter_service(hass: HomeAssi
     assert len(off) == 1, "das Rückgängig muss trotzdem laufen"
 
 
+async def test_a_failing_selftest_never_ends_the_waiting_until_switched_back(hass: HomeAssistant, freezer, monkeypatch) -> None:
+    """
+    Scheitert der Selbsttest, nachdem ein Aufruf geklappt hat, gilt der Schritt nicht als gescheitert: mit "Warten, bis zurückgeschaltet" wartet der
+    Ablauf weiter auf den Gegendienst, der nächste Schritt startet erst danach (seit 1.144.0 merkt auch ein gescheiterter Schritt den Gegendienst
+    vor; dass er dann nicht mehr wartet, ist der Unterschied).
+    """
+    from .test_alarm import advance
+
+    on = async_mock_service(hass, "switch", "turn_on")
+    off = async_mock_service(hass, "switch", "turn_off")
+    light = async_mock_service(hass, "light", "turn_on")
+
+    def broken(*_args, **_kwargs) -> None:
+        raise RuntimeError("Selbsttest kaputt")
+
+    monkeypatch.setattr("custom_components.alarmageddon.selftest.async_resolve", broken)
+    await _alarm(hass, [{**STEP_SIREN, "undo_after": 30, "wait": True, "wait_undo": True}, {"type": "action", "action": "light.turn_on", "target": ["light.flur"]}])
+    await settle(hass)
+    assert len(on) == 1 and not off
+    assert not light, "der Ablauf wartet, bis zurückgeschaltet ist"
+    await advance(hass, freezer, 30)
+    assert len(off) == 1 and len(light) == 1
+
+
 # ----- Warten, bis zurückgeschaltet (1.141.1) und Gruppe mit Anzahl (1.141.1, Code-Review W6) -----
 
 

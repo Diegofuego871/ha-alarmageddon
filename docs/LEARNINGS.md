@@ -651,3 +651,13 @@ herstellt (dann ist der Entwurf sauber und "Abbrechen" gesperrt).
   Zustandsprüfung danach (Wettlauf, wenn der Alarm während der Code-Prüfung endet) stehen in `controller.async_acknowledge`.
 - Der Code steht nur im Eingabefeld des Fensters und wird beim Schliessen geleert (`_wipe`), wie in den Fenstern des Panels.
 - Statistik der Status-Entität schreibt nur bei Änderung (`StatusSensor`), sonst füllt jeder Sensorwechsel den Verlauf.
+
+## Zwei Zeitgeber in einem Schritt der Testuhr (1.144.0)
+
+- `advance(hass, freezer, n)` feuert alle Zeitgeber, die bis dahin fällig sind, im selben Augenblick und in keiner festen Reihenfolge. Hängt eine
+  Zusage an der Reihenfolge ("erst scharf, dann wäre die Bestätigung fällig"), rückt der Test in zwei Schritten vor und prüft dazwischen den Zustand.
+  Sonst besteht er je nach Lauf auch ohne die Schutzmassnahme: die Mutationsprobe übersah die Zeile "Ausgangsverzögerung: offen zurück noch in der
+  Verzögerung" in der CI gelegentlich (2026-12-05, `tests/test_exit_delay_offline.py -k returning_during`).
+- Macht eine Korrektur den Code robuster, kann eine Zeile der Mutationsprobe ihren Test verlieren: seit der Gegendienst auch nach einem gescheiterten
+  Aufruf vorgemerkt wird, fing `test_a_failing_selftest_never_skips_the_counter_service` den ausgebauten `try` im Selbsttest nicht mehr. Nach einer
+  Änderung an `workflow._action` oder `_bounded` die Zeilen mit `tests/test_action_hang.py` gezielt laufen lassen (lokal reichen die neuen Zeilen nicht).
