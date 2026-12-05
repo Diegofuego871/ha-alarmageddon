@@ -3,6 +3,8 @@
 
 // --- Symbole (Material Design Icons) ---------------------------------------
 export const P = {
+  // Verknüpfung von Bedingungen in Reiterleisten (1.143.0): doppelter Haken = alle müssen zutreffen; der einfache Haken ("check") = eine genügt
+  checkAll: "M0.41,13.41L6,19L7.41,17.58L1.83,12M22.24,5.58L11.66,16.17L7.5,12L6.07,13.41L11.66,19L23.66,7M18,7L16.59,5.58L10.24,11.93L11.66,13.34L18,7Z",
   eye: "M12,9A3,3 0 0,1 15,12A3,3 0 0,1 12,15A3,3 0 0,1 9,12A3,3 0 0,1 12,9M12,4.5C17,4.5 21.27,7.61 23,12C21.27,16.39 17,19.5 12,19.5C7,19.5 2.73,16.39 1,12C2.73,7.61 7,4.5 12,4.5M3.18,12C4.83,15.36 8.24,17.5 12,17.5C15.76,17.5 19.17,15.36 20.82,12C19.17,8.64 15.76,6.5 12,6.5C8.24,6.5 4.83,8.64 3.18,12Z",
   eyeOff: "M2,5.27L3.28,4L20,20.72L18.73,22L15.65,18.92C14.5,19.3 13.28,19.5 12,19.5C7,19.5 2.73,16.39 1,12C1.69,10.24 2.79,8.69 4.19,7.46L2,5.27M12,9A3,3 0 0,1 15,12C15,12.35 14.94,12.69 14.83,13L11,9.17C11.31,9.06 11.65,9 12,9M12,4.5C17,4.5 21.27,7.61 23,12C22.18,14.08 20.79,15.88 19,17.19L17.58,15.76C18.94,14.82 20.06,13.54 20.82,12C19.17,8.64 15.76,6.5 12,6.5C10.91,6.5 9.84,6.68 8.84,7L7.3,5.47C8.74,4.85 10.33,4.5 12,4.5M3.18,12C4.83,15.36 8.24,17.5 12,17.5C12.69,17.5 13.37,17.43 14,17.29L11.72,15C10.29,14.85 9.15,13.71 9,12.28L5.6,8.87C4.61,9.72 3.78,10.78 3.18,12Z",
   thermo: "M15,13V5A3,3 0 0,0 9,5V13A5,5 0 1,0 15,13M12,4A1,1 0 0,1 13,5V8H11V5A1,1 0 0,1 12,4Z",
@@ -119,6 +121,11 @@ export const P = {
 };
 // Symbole aus mehreren Teilen: "Ansicht" ist ein Auge mit Zahnrad (das Zahnrad schneidet eine Lücke in das Auge, damit beide lesbar bleiben)
 const RAW = {
+  // Reiterleisten (1.143.0, Wunsch des Nutzers 2026-12-05: jede Reiterleiste trägt Symbole). Grenze eines Messwerts: die Linie ist die Grenze, der
+  // Pfeil zeigt, auf welcher Seite der Wert liegen muss; "ausserhalb" hat zwei Grenzen und Pfeile nach beiden Seiten
+  opAbove: `<path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M4 19h16M12 15V5M8 9l4-4 4 4"/>`,
+  opBelow: `<path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M4 5h16M12 9v10M8 15l4 4 4-4"/>`,
+  opOutside: `<path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M4 10h16M4 14h16M12 7V2.5M9.5 5 12 2.5 14.5 5M12 17v4.5M9.5 19 12 21.5 14.5 19"/>`,
   // "Gleichzeitig" (bis 1.142.0 "Nebenher") in der Wahl des Ablaufs (1.142.1, Wunsch des Nutzers 2026-12-05): zwei Pfeile nebeneinander, beide laufen zugleich
   // "Anzahl" der Runden einer Aktions-Gruppe: "3×" liest sich ohne Erklärung (1.142.1)
   times: `<text x="12" y="17.5" text-anchor="middle" font-size="15.5" font-weight="800" font-family="inherit" fill="currentColor">3×</text>`,
@@ -175,7 +182,7 @@ export const accentPreview = (key, t, pv = ACC_PV()) => {
   const hex = accentColor(key);
   const b = (act, label, inner, cls = "") => `<button type="button" class="${cls}" data-sys="${act}" aria-label="${esc(label)}">${inner}</button>`;
   return `<div class="ag-accprev" style="${hex ? `--ag-primary:${hex}` : ""}"><div class="ag-accprev-t ag-t2">${esc(t("accPreview"))} · ${esc(t("accPvTry"))}</div>
-    <div class="ag-accprev-body"><div class="ag-seg ag-accprev-seg" role="tablist">${[["accPvTab", "shield"], ["accPvTab2", null]].map(([k, icon], i) =>
+    <div class="ag-accprev-body"><div class="ag-seg ag-accprev-seg" role="tablist">${[["accPvTab", "shield"], ["accPvTab2", "bell"]].map(([k, icon], i) =>
       `<button type="button" role="tab" class="${pv.tab === i ? "on" : ""}" data-sys="accpv-tab" data-i="${i}" aria-selected="${pv.tab === i}">${icon ? ic(icon, 16) : ""}<span>${esc(t(k))}</span></button>`).join("")}</div>
       <div class="ag-accprev-row">${b("accpv-btn", t("accPvBtn"), `${ic("check", 16)}${esc(pv.flash ? t("accPvDone") : t("accPvBtn"))}`, "ag-btn primary")}
         <button type="button" class="ag-toggle ${pv.tog ? "on" : ""}" role="switch" aria-checked="${pv.tog}" data-sys="accpv-tog" aria-label="${esc(t("accPvTog"))}"></button>

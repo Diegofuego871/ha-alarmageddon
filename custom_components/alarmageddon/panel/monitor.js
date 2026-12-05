@@ -498,14 +498,14 @@ export class MonitorUi {
   }
 
   _seg(name, items, current) {
-    return `<div class="ag-seg small" role="tablist" data-seg="mon-${name}">${items
+    return `<div class="ag-seg small ag-stackseg" role="tablist" data-seg="mon-${name}">${items
       .map(([key, label, icon]) => `<button role="tab" data-wf="mon-seg" data-key="${name}" data-value="${key}" class="${current === key ? "on" : ""}" aria-selected="${current === key}">${icon ? ic(icon, 18) : ""}<span>${esc(label)}</span></button>`)
       .join("")}</div>`;
   }
 
   _opSeg(path, op) {
-    return `<div class="ag-seg small" role="tablist" data-seg="mon-op-${path || "root"}">${[["and", this._t("monAllOf")], ["or", this._t("monAnyOf")]]
-      .map(([key, label]) => `<button role="tab" data-wf="mon-op" data-path="${path}" data-value="${key}" class="${op === key ? "on" : ""}" aria-selected="${op === key}"><span>${esc(label)}</span></button>`).join("")}</div>`;
+    return `<div class="ag-seg small ag-stackseg" role="tablist" data-seg="mon-op-${path || "root"}">${[["and", this._t("monAllOf"), "checkAll"], ["or", this._t("monAnyOf"), "check"]]
+      .map(([key, label, icon]) => `<button role="tab" data-wf="mon-op" data-path="${path}" data-value="${key}" class="${op === key ? "on" : ""}" aria-selected="${op === key}">${ic(icon, 18)}<span>${esc(label)}</span></button>`).join("")}</div>`;
   }
 
   _leafRow(leaf, path, bad) {
@@ -529,7 +529,7 @@ export class MonitorUi {
       const badUpper = leaf.op === "outside" && bad.has("noDevice") && !(num(leaf.upper) > num(leaf.limit));
       const field = (key, value, label, off) => `<input type="number" step="any" inputmode="decimal" class="ag-input ag-valnum ${off ? "bad" : ""}" data-wf="mon-num" data-field="${key}" data-path="${path}" value="${esc(value ?? "")}" aria-label="${esc(label)}">`;
       return `<div class="ag-rtleaf"><button class="ag-rtdev" data-wf="mon-pick" data-path="${path}" data-kind="value" aria-label="${esc(this._t("monChooseSensor"))}">${ic("gauge", 18)}<b>${esc(leaf.entity_id ? this.deviceName(leaf.entity_id) : this._t("monChooseSensor"))}</b></button>
-        ${this._seg(`opx${path}`, [["above", this._t("monOp_above")], ["below", this._t("monOp_below")], ["outside", this._t("monOp_outside")]], leaf.op).replace(/data-wf="mon-seg" data-key="[^"]*"/g, `data-wf="mon-leaf-op" data-path="${path}"`)}
+        ${this._seg(`opx${path}`, [["above", this._t("monOp_above"), "opAbove"], ["below", this._t("monOp_below"), "opBelow"], ["outside", this._t("monOp_outside"), "opOutside"]], leaf.op).replace(/data-wf="mon-seg" data-key="[^"]*"/g, `data-wf="mon-leaf-op" data-path="${path}"`)}
         ${field("limit", leaf.limit, this._t("monLimit"), badNum(leaf.limit))}${leaf.op === "outside" ? `<span class="ag-t2">${esc(this._t("monTo"))}</span>${field("upper", leaf.upper, this._t("monUpper"), badUpper)}` : ""}${u ? `<span class="ag-t2">${esc(u)}</span>` : ""}${rm}${gone}</div>`;
     }
     const options = this.ents?.byId[leaf.entity_id]?.states || (leaf.entity_id ? [leaf.state] : []);
