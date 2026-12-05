@@ -475,3 +475,128 @@ async def test_an_alarm_that_begins_while_the_restart_cleans_up_takes_over_the_c
     assert not s["switch.turn_off"], "nicht vor der Zeit"
     await advance(hass, freezer, 3)
     assert len(s["switch.turn_off"]) == 1 and s["switch.turn_off"][0].data["entity_id"] == [SIREN]
+
+
+# ----- Der Aufruf antwortet zu spät oder meldet einen Fehler (1.144.0, Durchsicht des Ablaufs 2026-12-05) -----
+#
+# Bis 1.143.0 wurde der Gegendienst nur vorgemerkt, wenn der Aufruf rechtzeitig und ohne Fehler zurückkam. Ein langsames Gerät (Antwort nach der
+# Grenze eines Aufrufs) schaltete trotzdem ein, aber nie mehr aus: "die Sirene endet nach der gewählten Zeit" galt dann nicht.
+
+
+async def _loose(hass: HomeAssistant) -> None:
+    """Ohne async_block_till_done (das wartete auf den hängenden Aufruf, um den es hier geht)."""
+    for _ in range(30):
+        await asyncio.sleep(0)
+
+
+def _timeline(entry: MockConfigEntry) -> list[dict[str, Any]]:
+    record = entry.runtime_data.recorder.current
+    return [e for e in (record or {}).get("entries", []) if e.get("kind") == "step_failed"]
+
+
+@pytest.mark.parametrize("failure", ["zu spät", "Fehler"])
+@pytest.mark.parametrize("hold", [False, True], ids=["nebenher", "wartet bis zurückgeschaltet"])
+async def test_a_device_that_answers_too_late_or_fails_is_still_switched_back_after_the_set_time(hass: HomeAssistant, monkeypatch, failure: str, hold: bool) -> None:
+    """
+    Das Gerät schaltet, aber der Aufruf kommt nicht rechtzeitig zurück (er läuft weiter) oder meldet einen Fehler (eines von mehreren Zielen). Der
+    Gegendienst kommt trotzdem nach der eingestellten Zeit, genau einmal. Der Schritt gilt als gescheitert und hält den nächsten nie auf, auch nicht
+    mit "Warten, bis zurückgeschaltet".
+    """
+    monkeypatch.setattr(wf, "SERVICE_TIMEOUT", 0.2)
+    order: list[str] = []
+
+    async def turn_on(c: ServiceCall) -> None:
+        if c.data["entity_id"] != [SIREN]:
+            order.append("licht")
+            return
+        if failure == "Fehler":
+            order.append("ein")
+            raise RuntimeError("eines der Ziele antwortet nicht")
+        await asyncio.sleep(0.5)  # langsamer als die Grenze, aber das Gerät schaltet
+        order.append("ein")
+
+    async def turn_off(_c: ServiceCall) -> None:
+        order.append("aus")
+
+    hass.services.async_register("switch", "turn_on", turn_on)
+    hass.services.async_register("switch", "turn_off", turn_off)
+    light = {"type": "action", "action": "switch.turn_on", "target": ["switch.licht"], "wait": True}
+    siren = step(1, **({"wait": True, "wait_undo": True} if hold else {"wait": True}))
+    entry = await setup_alarm(hass, workflows={"home": [siren, light]})
+    await call(hass, "alarm_arm_home")
+    hass.states.async_set(WINDOW, "on")
+    await _loose(hass)
+    try:
+        for _ in range(60):
+            await asyncio.sleep(0.05)
+            if "aus" in order:
+                break
+        await asyncio.sleep(0.3)
+        await _loose(hass)
+        assert order.count("aus") == 1, f"der Gegendienst kommt nach der eingestellten Zeit, genau einmal: {order}"
+        assert order.count("ein") == 1 and order.count("licht") == 1
+        assert order.index("licht") < order.index("aus"), f"der gescheiterte Schritt hält den nächsten nicht auf: {order}"
+        failed = _timeline(entry)
+        assert failed and failed[0]["action"] == "switch.turn_on" and failed[0]["reason"] == ("timeout" if failure == "zu spät" else "error")
+    finally:
+        await entry.runtime_data.controller.async_disarm(None, skip_code=True)
+        await asyncio.wait_for(entry.runtime_data.workflow.async_stop(), 5)
+        await _loose(hass)
+    assert order.count("aus") == 1, "Deaktivieren schaltet nicht noch einmal zurück"
+
+
+async def test_disarming_switches_a_late_device_back_at_once(hass: HomeAssistant, monkeypatch) -> None:
+    """Der Aufruf kam nicht rechtzeitig zurück, die Zeit ist noch nicht um: Deaktivieren schaltet sofort zurück (wie bei jedem vorgemerkten Gegendienst)."""
+    monkeypatch.setattr(wf, "SERVICE_TIMEOUT", 0.2)
+    off = async_mock_service(hass, "switch", "turn_off")
+
+    async def turn_on(_c: ServiceCall) -> None:
+        await asyncio.sleep(0.5)
+
+    hass.services.async_register("switch", "turn_on", turn_on)
+    entry = await setup_alarm(hass, workflows={"home": [step(600)]})
+    await call(hass, "alarm_arm_home")
+    hass.states.async_set(WINDOW, "on")
+    await _loose(hass)
+    await asyncio.sleep(0.4)
+    await _loose(hass)
+    assert not off, "die eingestellte Zeit läuft noch"
+    assert [e["target"] for e in entry.runtime_data.workflow.running["undo"]] == [[SIREN]], "der Gegendienst ist vorgemerkt, obwohl der Aufruf nicht rechtzeitig antwortete"
+    await entry.runtime_data.controller.async_disarm(None, skip_code=True)
+    await asyncio.wait_for(entry.runtime_data.workflow.async_stop(), 5)
+    await _loose(hass)
+    assert [c.data["entity_id"] for c in off] == [[SIREN]]
+
+
+@pytest.mark.parametrize("failure", ["zu spät", "Fehler"])
+async def test_a_toggle_that_failed_is_never_toggled_a_second_time(hass: HomeAssistant, monkeypatch, failure: str) -> None:
+    """
+    "Umschalten" ist die Ausnahme: ob das Gerät geschaltet hat, ist nach einem Fehler oder einer ausgebliebenen Antwort unbekannt. Ein zweites
+    Umschalten könnte die Sirene erst einschalten (und sie bliebe an), darum wird hier nichts vorgemerkt.
+    """
+    monkeypatch.setattr(wf, "SERVICE_TIMEOUT", 0.2)
+    calls: list[ServiceCall] = []
+
+    async def toggle(c: ServiceCall) -> None:
+        calls.append(c)
+        if len(calls) > 1:
+            return
+        if failure == "Fehler":
+            raise RuntimeError("Gerät antwortet nicht")
+        await asyncio.sleep(3600)
+
+    hass.services.async_register("switch", "toggle", toggle)
+    entry = await setup_alarm(hass, workflows={"home": [step(1, action="switch.toggle")]})
+    await call(hass, "alarm_arm_home")
+    hass.states.async_set(WINDOW, "on")
+    await _loose(hass)
+    await asyncio.sleep(1.8)
+    await _loose(hass)
+    try:
+        assert len(calls) == 1, "kein zweites Umschalten nach der Zeit"
+        assert not (entry.runtime_data.workflow.running or {}).get("undo")
+    finally:
+        await entry.runtime_data.controller.async_disarm(None, skip_code=True)
+        await asyncio.wait_for(entry.runtime_data.workflow.async_stop(), 5)
+        await _loose(hass)
+    assert len(calls) == 1

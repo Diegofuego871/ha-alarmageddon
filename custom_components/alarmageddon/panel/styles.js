@@ -2134,6 +2134,11 @@ h3.ag-ttl > span:last-child { min-width: 0; overflow-wrap: anywhere; }
 .ag-wz-info b { font-weight: 600; }
 .ag-wz-info.ok { background: var(--ag-success-soft); }
 .ag-wz-info.ok > .ag-ic { color: var(--ag-success); }
+/* Mehrere Hinweise in einem Feld (1.144.0): Zeilen untereinander, je mit Symbol */
+.ag-wz-info.ag-wz-infos { flex-direction: column; gap: 12px; }
+.ag-wz-inforow { display: flex; gap: 12px; }
+.ag-wz-inforow > .ag-ic { flex: none; color: var(--ag-primary); margin-top: 2px; }
+.ag-wz-inforow.ok > .ag-ic { color: var(--ag-success); }
 .ag-wz-hero { display: flex; gap: 22px; align-items: center; }
 .ag-wz-hero img { width: 86px; height: 86px; flex: none; }
 .ag-wz-facts { display: flex; flex-wrap: wrap; gap: 8px 18px; color: var(--ag-text2); font-size: 13.5px; }
@@ -2554,6 +2559,9 @@ svg .ag-dl-i { background: none; }
 .ag-pl-tiprhd { font-size: 12px; }
 .ag-pl-tiprule { display: flex; flex-direction: column; align-items: stretch; gap: 2px; width: 100%; padding: 6px 8px; border: 0; border-radius: 10px; background: var(--ag-subtle); color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .ag-pl-tiprule.out { background: var(--ag-warning-soft); }
+/* Regel mit eigener Farbe (1.144.0): derselbe leichte Verlauf wie ihre Karte in der Überwachung (.ag-mon-rule.coloured); ausgelöst bleibt der Rand orange */
+.ag-pl-tiprule.coloured { background: radial-gradient(130% 90px at 0% 0%, color-mix(in srgb, var(--mc) 38%, var(--ag-card)) 0%, var(--ag-card) 100%); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--mc) 45%, var(--ag-divider)); }
+.ag-pl-tiprule.coloured.out { box-shadow: inset 0 0 0 1.5px var(--ag-warning); }
 .ag-pl-tiprtop { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; }
 .ag-pl-tiprtop > b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
 .ag-pl-tiprtop > .ag-tag { flex: none; height: 20px; padding: 0 8px; font-size: 11px; }
@@ -2595,6 +2603,12 @@ svg .ag-dl-i { background: none; }
   .ag-pl-stage:not(.edit) .ag-pl-layer > .ag-pl-mk:hover { --pl-hv: 1.18; z-index: 2; }
   .ag-rp-stage .ag-pl-stage .ag-pl-layer > .ag-pl-mk:hover { --pl-hv: 1; }
 }
+/* Mini-Fenster eines Sensors offen (1.144.0, Wunsch des Nutzers 2026-12-05): der gewählte Sensor bleibt vergrössert (wie unter der Maus, auch am Handy)
+   und trägt einen Ring, die übrigen Sensoren und Namen treten zurück. Ein Sensor im Alarm wird nie abgeschwächt. Ohne Animation: die Übersicht
+   zeichnet laufend neu. */
+.ag-pl-stage.has-tip .ag-pl-layer > .ag-pl-mk.picked { --pl-hv: 1.18; z-index: 3; outline: 2.5px solid var(--ag-primary); outline-offset: 3px; }
+.ag-pl-stage.has-tip .ag-pl-layer > .ag-pl-mk:not(.picked):not(.alarm) { opacity: .38; }
+.ag-pl-stage.has-tip .ag-pl-layer > .ag-pl-mlab:not(.picked) { opacity: .38; }
 /* Mittelgrosse Anzeigen (Tablet, kleines Notebook; 1.133.0, Meldung des Nutzers: am iPad 11" wirkten die Sensoren zu gross): der Plan ist dort
    kleiner als am Monitor, die Sensoren aber gleich gross. Zwischen Handy (eigene Grösse) und grossem Bildschirm sind sie darum 20 % kleiner. */
 @media (max-width: 1366px) { :host(:not([narrow])) { --pl-ds: .8; } }

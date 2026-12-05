@@ -250,6 +250,12 @@ for (const lang of ["de", "en"]) {
     check(`${tag}: Zuordnung: Bewegung bleibt bei Abwesend`, !!sys && sys.zones.away.includes(MOTION));
 
     // Code (freiwillig)
+    // Hinweise in einem einzigen Feld (1.144.0, Wunsch des Nutzers 2026-12-05): zwei Zeilen je mit Symbol, "verschlüsselt" statt "Hash"
+    const notes = await s.ev(`const boxes=[...r.querySelectorAll('.ag-wz-body .ag-wz-info, .ag-wz .ag-wz-info')].filter((b) => b.offsetParent !== null); const box=boxes[0]; const rows=box ? [...box.querySelectorAll(':scope > .ag-wz-inforow')] : [];
+      const br=box?.getBoundingClientRect(); return { boxes: boxes.length, rows: rows.length, icons: rows.filter((x) => x.querySelector(':scope > svg.ag-ic')).length, text: box?.innerText || '',
+        inside: rows.every((x) => { const q=x.getBoundingClientRect(); return q.left >= br.left && q.right <= br.right + 0.5 && q.top >= br.top && q.bottom <= br.bottom + 0.5; }), below: rows.length === 2 && rows[1].getBoundingClientRect().top >= rows[0].getBoundingClientRect().bottom }`);
+    check(`${tag}: Code: ein einziges Hinweisfeld mit zwei Zeilen (je mit Symbol, untereinander)`, notes.boxes === 1 && notes.rows === 2 && notes.icons === 2 && notes.inside && notes.below, J(notes));
+    check(`${tag}: Code: der Hinweis spricht von "${lang === "de" ? "verschlüsselt" : "encrypted"}", nie von einem Hash`, notes.text.includes(lang === "de" ? "verschlüsselt gespeichert" : "stored encrypted") && !/hash/i.test(notes.text), notes.text);
     check(`${tag}: Code: noch keiner, Knopf "${t.skipCode}"`, await s.waitFor(`return r.querySelector('[data-wz="next"]').innerText.trim() === ${J(t.skipCode)} && !!r.querySelector('[data-wz="code-add"]')`));
     // Seit 1.89.0: mit einem Code die Schalter dazu, ohne Code noch keine. Seit 1.90.0 keine Zeile "Hauptcode" mehr (Entscheid des Nutzers: abgeschafft)
     check(`${tag}: Code: keine Zeile "Hauptcode", noch keine Schalter`, await s.ev(`const sl=r.querySelector('.ag-wz-slot'); return !sl.querySelector('.ag-mainrow, [data-sys^="main-"]') && !sl.querySelector('.ag-toggle')`));

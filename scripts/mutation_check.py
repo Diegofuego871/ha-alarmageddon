@@ -2204,6 +2204,14 @@ MUTATIONS = [
     ("Start der Aktionen 1.142.0 S (W5): ein Lauf, den der Wächter startet, nennt seinen Alarm nicht", "workflow.py",
      "            self._mark_alarm(run)\n            also = self._also(trigger)\n", "            also = self._also(trigger)\n",
      "tests/test_review_1_142_s.py -k remembers_which_alarm"),
+    # ----- 1.144.0: Durchsicht des Ablaufs (tests/test_undo_after.py) -----
+    ("Rückgängig nach einer Zeit: antwortet der Aufruf zu spät oder mit einem Fehler, wird der Gegendienst nie vorgemerkt (Steckdose mit Sirene bliebe an, 1.144.0)", "workflow.py",
+     "            if service != \"toggle\":\n                self._plan_undo(step, domain, service, data)\n            raise\n", "            raise\n",
+     "tests/test_undo_after.py -k 'too_late_or_fails or late_device_back'"),
+    ("Rückgängig nach einer Zeit: nach einem gescheiterten \"Umschalten\" wird ein zweites Mal umgeschaltet (das Gerät ginge vielleicht erst an, 1.144.0)", "workflow.py",
+     "            if service != \"toggle\":\n                self._plan_undo(step, domain, service, data)\n            raise\n",
+     "            if True:\n                self._plan_undo(step, domain, service, data)\n            raise\n",
+     "tests/test_undo_after.py -k failed_is_never_toggled"),
 ]
 
 

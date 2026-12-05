@@ -547,6 +547,11 @@ export class WizardUi {
     return `<div class="ag-wz-info ${cls}">${ic(icon, 20)}<div>${html}</div></div>`;
   }
 
+  // Mehrere Hinweise in einem Feld (1.144.0, Wunsch des Nutzers 2026-12-05: zwei Felder untereinander sahen merkwürdig aus): je Zeile Symbol und Text
+  _infos(rows) {
+    return `<div class="ag-wz-info ag-wz-infos">${rows.map(([icon, html, cls = ""]) => `<div class="ag-wz-inforow ${cls}">${ic(icon, 20)}<div>${html}</div></div>`).join("")}</div>`;
+  }
+
   _toggle(on, attrs, label) {
     return `<button class="ag-toggle ${on ? "on" : ""}" ${attrs} role="switch" aria-checked="${on}" aria-label="${esc(label)}"></button>`;
   }
@@ -757,7 +762,7 @@ export class WizardUi {
         <div class="ag-settx"><b>${esc(title)}</b></div>
         <div class="ag-btnrow"><button class="ag-btn ${this._hasCode(s) ? "" : "primary"}" data-wz="code-add">${ic("plus", 18)}${esc(this._t("codeAdd"))}</button></div></div></div>`;
     const switches = s?.has_code ? this._chap(this._t("wzCodeWhen"), `<div class="ag-card ag-setlist ag-codes">${h.systemUi.codeSwitchesHtml(h.systemUi.ensureDraft())}</div>`) : "";
-    return `${card}${switches}${this._info("check", esc(this._t("wzCodeHash")), "ok")}${this._info("hand", this._t("wzCodeMore"))}`;
+    return `${card}${switches}${this._infos([["check", esc(this._t("wzCodeSafe")), "ok"], ["hand", this._t("wzCodeMore")]])}`;
   }
 
   _notifyHtml() {

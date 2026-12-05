@@ -55,6 +55,25 @@ for (const lang of ["de", "en"]) {
     const fired = await tipRules();
     check(`${tag}: ausgelöste Regel: Zustand "${t.out}", orange hinterlegt`, fired && fired.rows[0].tag === t.out && await s.ev("return r.querySelector('.ag-pl-tip .ag-pl-tiprule').classList.contains('out')"), J(fired));
     await s.ev("r.querySelector('.ag-pl-tip [data-pv=\"tip-close\"]')?.click(); return 1");
+    // Farbe der Regel (1.144.0, Wunsch des Nutzers 2026-12-05): die Zeile trägt die Farbe der Regel mit Verlauf wie ihre Karte; ohne Farbe wie bisher,
+    // ein freier Text als Farbe kommt nie als CSS ins Panel
+    const tint = async (color) => {
+      await s.sim(`const sys=window.__systems[0]; sys.monitors = sys.monitors.map((m) => m.id === "m_kuehl" ? { ...m, color: ${J(color)} } : m)`);
+      await s.frame.evaluate(() => document.querySelector("alarmageddon-panel")._fetch());
+      await s.page.waitForTimeout(300);
+      await s.ev("r.querySelector('.ag-pl-tip [data-pv=\"tip-close\"]')?.click(); return 1");
+      await s.tap(`.ag-pl-stage [data-pv="mark"][data-entity="${TEMP}"]`);
+      await s.waitFor("return !!r.querySelector('.ag-pl-tip .ag-pl-tiprule')");
+      const got = await s.ev("const b=r.querySelector('.ag-pl-tip .ag-pl-tiprule[data-rule=\"m_kuehl\"]'); const st=getComputedStyle(b); return { cls: b.classList.contains('coloured'), mc: b.style.getPropertyValue('--mc'), bg: st.backgroundImage, style: b.getAttribute('style') || '' }");
+      await s.ev("r.querySelector('.ag-pl-tip [data-pv=\"tip-close\"]')?.click(); return 1");
+      return got;
+    };
+    const blue = await tint("#29b6f6");
+    check(`${tag}: eine Regel mit Farbe: ihre Zeile im Mini-Fenster trägt die Farbe mit Verlauf`, blue.cls && blue.mc === "#29b6f6" && blue.bg.includes("radial-gradient"), J(blue));
+    const evil = await tint("red;position:fixed");
+    check(`${tag}: ein freier Text als Farbe kommt nie ins Panel (Zeile ohne Farbe)`, !evil.cls && evil.mc === "" && !evil.style.includes("position") && !evil.bg.includes("gradient"), J(evil));
+    const plain = await tint("");
+    check(`${tag}: eine Regel ohne Farbe bleibt wie bisher`, !plain.cls && plain.mc === "" && !plain.bg.includes("gradient"), J(plain));
     // Mehrere Regeln am selben Messwert: ausgelöste zuerst, dann laufende, dann ausgeschaltete; höchstens drei, der Rest über "+N weitere"
     await s.sim(`const sys=window.__systems[0]; const leaf=(op, limit) => ({ op: "and", items: [{ kind: "value", entity_id: "${TEMP}", op, limit }] });
       sys.monitors = [...sys.monitors, { id: "m_frost", name: "Frost", enabled: true, hold: 0, margin: 0, remind: 0, tree: leaf("below", 1), steps_out: [], steps_ok: [] },

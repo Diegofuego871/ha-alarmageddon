@@ -1480,7 +1480,20 @@ class WorkflowRunner:
             return
         if not test:
             await self._await_free([t for t in data.get("entity_id") or [] if isinstance(t, str)])
-        await self._bounded(self.hass.services.async_call(domain, service, data, blocking=True), f"{domain}.{service}", targets=data.get("entity_id"))
+        try:
+            await self._bounded(self.hass.services.async_call(domain, service, data, blocking=True), f"{domain}.{service}", targets=data.get("entity_id"))
+        except asyncio.CancelledError:
+            raise
+        except Exception:
+            # Der Aufruf hat nicht rechtzeitig geantwortet oder einen Fehler gemeldet: das Gerät kann trotzdem geschaltet haben (ein hängender Aufruf
+            # läuft weiter und kommt später an, von mehreren Zielen scheitert eines). "Nach einer Zeit rückgängig machen" gilt darum auch dann
+            # (1.144.0, Durchsicht des Ablaufs 2026-12-05): bis 1.143.0 wurde der Gegendienst in diesem Fall nie vorgemerkt, die Steckdose mit der Sirene
+            # blieb an (bis zum Deaktivieren, und nur mit "Rückgängig beim Deaktivieren"). Der Schritt selbst gilt weiter als gescheitert: er hält
+            # nichts auf, auch nicht mit "Warten, bis zurückgeschaltet". Nur "Umschalten" bleibt ohne Gegendienst: ob das Gerät geschaltet hat, ist
+            # unbekannt, ein zweites Umschalten könnte es erst einschalten.
+            if service != "toggle":
+                self._plan_undo(step, domain, service, data)
+            raise
         entry = self._plan_undo(step, domain, service, data)
         if hold and entry is not None:
             if resumable:

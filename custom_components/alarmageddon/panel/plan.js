@@ -395,7 +395,9 @@ export class PlanUi {
           const running = sys.monitor_enabled === true && m.enabled;
           const state = running && sys.monitor_active?.[m.id] ? "out" : running ? "on" : "off";
           const limit = mon ? leaves.map((l) => mon.leafShort(l)).join(" · ") : "";
-          out.push({ entry: sys.entry_id, id: m.id, name: m.name || "", state, limit });
+          // Farbe der Regel (1.144.0): nur ein Farbwert in der Form der Palette des Servers (MONITOR_COLORS), nie ein freier Text (er käme als CSS ins Panel)
+          const color = /^#[0-9a-f]{6}$/i.test(String(m.color || "")) ? m.color : "";
+          out.push({ entry: sys.entry_id, id: m.id, name: m.name || "", state, limit, color });
         } catch {
           continue;
         }
@@ -409,7 +411,8 @@ export class PlanUi {
     if (!rules.length) return "";
     const t = (k, v) => esc(this._t(k, v));
     const TAG = { out: ["warn", "plTipRuleOut"], on: ["ok", "plTipRuleOk"], off: ["none", "plTipRuleOff"] };
-    const rows = rules.slice(0, TIP_RULES_MAX).map((r) => `<button type="button" class="ag-pl-tiprule ${r.state}" data-act="mon-rule" data-entry="${esc(r.entry)}" data-rule="${esc(r.id)}" title="${t("plTipRuleGo")}">
+    // Jede Regel in ihrer Farbe (1.144.0, Wunsch des Nutzers 2026-12-05): derselbe leichte Verlauf wie ihre Karte unter Konfiguration › Aktionen › Überwachung
+    const rows = rules.slice(0, TIP_RULES_MAX).map((r) => `<button type="button" class="ag-pl-tiprule ${r.state} ${r.color ? "coloured" : ""}" ${r.color ? `style="--mc:${esc(r.color)}"` : ""} data-act="mon-rule" data-entry="${esc(r.entry)}" data-rule="${esc(r.id)}" title="${t("plTipRuleGo")}">
       <span class="ag-pl-tiprtop"><b>${esc(r.name)}</b><span class="ag-tag ${TAG[r.state][0]}">${t(TAG[r.state][1])}</span></span><span class="ag-pl-tiprlim">${esc(r.limit)}</span></button>`);
     const more = rules.length > TIP_RULES_MAX
       ? `<button type="button" class="ag-pl-tipmore" data-act="more-rules" data-entity="${esc(id)}">${t("plTipRuleMore", { n: rules.length - TIP_RULES_MAX })}</button>`
@@ -732,15 +735,19 @@ export class PlanUi {
       const label = !o.edit && kind === "orphan" ? this._t("plMarkGone") : "";
       const state = !o.edit && r ? h.list._stateLabel(r) : "";
       const text = [name, state, label].filter(Boolean).join(", ");
-      const cls = `ag-pl-mk ${measure ? "val" : ""} ${kind} ${dim} ${o.markCls?.(mk.e) || ""}`;
+      // Der Sensor, dessen Mini-Fenster offen ist (1.144.0, Wunsch des Nutzers 2026-12-05): er bleibt vergrössert und umrandet, die übrigen treten
+      // zurück (.has-tip an der Fläche), damit bei nahe beieinander liegenden Sensoren klar ist, welchen man getroffen hat
+      const picked = !o.edit && this.tip === mk.e ? "picked" : "";
+      const cls = `ag-pl-mk ${measure ? "val" : ""} ${kind} ${dim} ${picked} ${o.markCls?.(mk.e) || ""}`;
       const attr = o.edit ? `data-pe-mark="${esc(mk.e)}"` : r ? `data-pv="mark" data-entity="${esc(mk.e)}" aria-haspopup="dialog" aria-expanded="${this.tip === mk.e}"` : "disabled";
       // Name am Sensor (seit 1.120.0): der Anzeigename des Plans, sonst der Name des Sensors; "on"/"off" am Sensor übersteuert die Einstellung der Ansicht
       const showName = mk.label === "on" || (mk.label !== "off" && opts.names);
-      const labelHtml = showName ? `<span class="ag-pl-mlab" style="${pct(mk.x, mk.y)}">${esc(mk.name || name)}</span>` : "";
+      const labelHtml = showName ? `<span class="ag-pl-mlab ${picked}" style="${pct(mk.x, mk.y)}">${esc(mk.name || name)}</span>` : "";
       return `<button type="button" class="${cls}" style="${pct(mk.x, mk.y)}" ${attr} aria-label="${esc(text)}" title="${esc(text)}">${icon}${bat}</button>${labelHtml}`;
     }).join("");
     const load = floor.image && img === "loading" ? `<span class="ag-pl-load" aria-hidden="true">${ic("refresh", 22)}</span>` : "";
-    const stageCls = `ag-pl-stage ${opts.dark ? "dk" : ""} ${noImg ? "noimg" : ""} ${o.edit ? `edit t-${o.tool || "select"} ${o.drawing ? "drawing" : ""}` : ""}`;
+    const hasTip = !o.edit && !o.replay && this.tip && floor.marks.some((mk) => mk.e === this.tip) ? "has-tip" : "";
+    const stageCls = `ag-pl-stage ${opts.dark ? "dk" : ""} ${noImg ? "noimg" : ""} ${hasTip} ${o.edit ? `edit t-${o.tool || "select"} ${o.drawing ? "drawing" : ""}` : ""}`;
     return `<div class="${stageCls}" style="aspect-ratio: 1000 / ${H}; --plh: ${H};${o.view ? `/*v*/${PlanUi.viewStyle(o.view)}` : ""}" ${o.edit ? "data-pe-stage" : ""} role="group" aria-label="${esc(this._t("plStageLabel", { floor: floor.name }))}">
       ${load}<div class="ag-pl-layer ${PlanUi.tfStyle(floor.tf, H) ? "tf" : ""}" data-pl-layer style="${PlanUi.layerStyle(floor.tf, H)}">${url ? `<img class="ag-pl-img" src="${esc(url)}" alt="" draggable="false">` : ""}
       <svg viewBox="0 0 1000 ${H}" preserveAspectRatio="none" aria-hidden="true">${grid}${rooms}${o.svgExtra || ""}</svg>${labels}${marks}${o.extra || ""}</div></div>`;

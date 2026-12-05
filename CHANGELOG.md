@@ -7,6 +7,22 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.144.0] - 2026-12-05
+
+### Added
+
+- Plan: while the small window of a sensor is open, that sensor stays enlarged and carries a ring in the accent colour, and the other sensors and names step back (a sensor in alarm is never dimmed). This makes it clear which sensor was hit when several are close together, on the computer and on a phone.
+- Plan: in the small window of a sensor, every monitoring rule is now shown in the colour of the rule, with the same light gradient as its card under Configuration › Actions › Monitoring. A triggered rule keeps its orange border.
+
+### Changed
+
+- Setup wizard, step "Code": the two notes at the bottom are now one field with two lines.
+- Wording: the panel now says that codes are stored "encrypted" instead of "as a hash" (wizard and Configuration › Alarm system › Codes per person). Nothing changes in how codes are stored.
+
+### Fixed
+
+- "Switch device" with "Undo after a time": when the device answered later than 10 seconds or the call reported an error, the device was never switched back after the set time (it stayed on until disarming, and only with "Undo when disarming"). The counter-service is now scheduled in that case as well, so a socket with a siren is switched off after the chosen time even if it answered late. The step still counts as failed and never holds up the next step. "Toggle" is the exception: after a failed call it is not known whether the device switched, so it is not toggled a second time. The fault existed since 1.37.0.
+
 ## [1.143.0] - 2026-12-05
 
 Includes the changes from 1.142.1.
@@ -3282,6 +3298,7 @@ First pre-release: the alarm core with Apple HomeKit support. The graphical setu
 - **Restart:** state, delays and alarm continue after a restart or when the options change. An entry delay that ran out during the restart becomes an alarm. A sensor that comes back from "unavailable" as open does not trigger.
 - **Languages:** English and German.
 
+[1.144.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.144.0
 [1.143.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.143.0
 [1.142.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.142.0
 [1.141.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.141.0

@@ -7,6 +7,22 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [1.144.0] - 2026-12-05
+
+### Hinzugefügt
+
+- Plan: solange das kleine Fenster eines Sensors offen ist, bleibt dieser Sensor vergrössert und trägt einen Ring in der Akzentfarbe, die übrigen Sensoren und Namen treten zurück (ein Sensor im Alarm wird nie abgeschwächt). So ist klar, welchen Sensor man getroffen hat, wenn mehrere dicht beieinander liegen, am Computer und am Handy.
+- Plan: im kleinen Fenster eines Sensors steht jede Regel der Überwachung jetzt in der Farbe der Regel, mit demselben leichten Verlauf wie ihre Karte unter Konfiguration › Aktionen › Überwachung. Eine ausgelöste Regel behält ihren orangen Rand.
+
+### Geändert
+
+- Einrichtungsassistent, Schritt "Code": die zwei Hinweise unten sind jetzt ein Feld mit zwei Zeilen.
+- Wortlaut: das Panel sagt jetzt, dass Codes "verschlüsselt" gespeichert werden, statt "als Hash" (Assistent und Konfiguration › Anlage › Codes pro Person). An der Ablage der Codes ändert sich nichts.
+
+### Behoben
+
+- "Gerät schalten" mit "Nach einer Zeit rückgängig machen": antwortete das Gerät später als nach 10 Sekunden oder meldete der Aufruf einen Fehler, wurde das Gerät nach der eingestellten Zeit nie zurückgeschaltet (es blieb an bis zum Deaktivieren, und nur mit "Rückgängig beim Deaktivieren"). Der Gegendienst wird jetzt auch in diesem Fall vorgemerkt: eine Steckdose mit Sirene geht nach der gewählten Zeit aus, auch wenn sie spät geantwortet hat. Der Schritt gilt weiter als gescheitert und hält den nächsten nie auf. "Umschalten" ist die Ausnahme: nach einem gescheiterten Aufruf ist nicht bekannt, ob das Gerät geschaltet hat, darum wird nicht ein zweites Mal umgeschaltet. Den Fehler gab es seit 1.37.0.
+
 ## [1.143.0] - 2026-12-05
 
 Enthält die Änderungen aus 1.142.1.
@@ -3282,6 +3298,7 @@ Erste Vorabversion: der Kern der Alarmanlage mit Unterstützung für Apple HomeK
 - **Neustart:** Zustand, Verzögerungen und Alarm laufen nach einem Neustart oder beim Ändern der Optionen weiter. Eine Eingangsverzögerung, die während des Neustarts abgelaufen ist, wird zum Alarm. Ein Sensor, der aus "nicht verfügbar" als offen zurückkommt, löst nicht aus.
 - **Sprachen:** Englisch und Deutsch.
 
+[1.144.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.144.0
 [1.143.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.143.0
 [1.142.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.142.0
 [1.141.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.141.0

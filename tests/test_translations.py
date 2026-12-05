@@ -141,6 +141,35 @@ def test_german_says_backup() -> None:
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="Node.js fehlt")
+def test_texts_for_users_never_say_hash() -> None:
+    """
+    Im Panel und in den Texten von Home Assistant heisst es "verschlüsselt gespeichert" / "stored encrypted", nie "Hash" (Vorgabe des Nutzers,
+    2026-12-05, seit 1.144.0: für Endbenutzer ist "Hash" nicht verständlich). README und Handbuch nennen im Abschnitt Sicherheit weiter die Technik.
+    """
+    word = re.compile(r"hash", re.IGNORECASE)
+    script = "import(process.argv[1]).then(({ STRINGS }) => console.log(JSON.stringify(STRINGS)))"
+    result = subprocess.run(
+        ["node", "-e", script, (INTEGRATION / "panel" / "strings.js").as_uri()], capture_output=True, text=True, check=True
+    )
+    panel = {f"{lang}.{key}": text for lang, texts in json.loads(result.stdout).items() for key, text in texts.items() if word.search(text)}
+    assert panel == {}
+    for name in ("strings.json", "translations/en.json", "translations/de.json"):
+        data = _load(name)
+        texts = [text for text in _texts(data) if word.search(text)]
+        assert texts == [], name
+
+
+def _texts(data: dict) -> list[str]:
+    out: list[str] = []
+    for value in data.values():
+        if isinstance(value, dict):
+            out += _texts(value)
+        elif isinstance(value, str):
+            out.append(value)
+    return out
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="Node.js fehlt")
 def test_panel_language_selection() -> None:
     """Deutsch für de und de-*, sonst Englisch (Vorgabe des Nutzers)."""
     cases = {"de": "de", "de-CH": "de", "DE-at": "de", "en": "en", "en-GB": "en", "fr": "en", "dev": "en", "": "en"}
