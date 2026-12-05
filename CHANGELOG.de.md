@@ -7,7 +7,21 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [1.147.0] - 2026-12-05
+
+Enthält die Änderungen aus 1.146.1.
+
+### Hinzugefügt
+
+- Meldungen: die Karten "Batterie schwach" und "Sensor nicht erreichbar" zeigen jetzt die Zahl der Ausnahmen als Pille links vom Play-Knopf: "Keine Ausnahmen", "1 Ausnahme" oder "3 Ausnahmen" (orange hervorgehoben, sobald es welche gibt). So sieht man auf einen Blick, dass es Ausnahmen gibt und ob welche gesetzt sind. Ein Tipp auf die Pille öffnet die Ausnahmen dieser Meldung. Die Kurzfassung der Karte nennt die Zahl nicht mehr zusätzlich.
+
+### Geändert
+
+- Fenster einer Meldung: die Knöpfe "Ausnahmen bearbeiten" und "Testmeldung senden" sind jetzt gleich gross, in beiden Sprachen; am Handy beginnt "Testmeldung senden" in der Flucht des Inhalts der Karten darüber.
+
 ## [1.146.1] - 2026-12-05
+
+Nicht veröffentlicht; enthalten in 1.147.0.
 
 ### Geändert
 
@@ -3337,7 +3351,7 @@ Erste Vorabversion: der Kern der Alarmanlage mit Unterstützung für Apple HomeK
 - **Neustart:** Zustand, Verzögerungen und Alarm laufen nach einem Neustart oder beim Ändern der Optionen weiter. Eine Eingangsverzögerung, die während des Neustarts abgelaufen ist, wird zum Alarm. Ein Sensor, der aus "nicht verfügbar" als offen zurückkommt, löst nicht aus.
 - **Sprachen:** Englisch und Deutsch.
 
-[1.146.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.146.1
+[1.147.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.147.0
 [1.146.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.146.0
 [1.145.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.145.0
 [1.143.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.143.0

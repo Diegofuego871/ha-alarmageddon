@@ -1099,6 +1099,12 @@ button.ag-link, a.ag-link { display: inline-flex; align-items: center; gap: 5px;
 .ag-ntk.off .ag-wf-text b { color: var(--ag-text2); }
 :host([narrow]) .ag-ntk-grid { grid-template-columns: 1fr; }
 :host([narrow]) .ag-ntk { flex-wrap: wrap; padding: 14px; }
+/* Zahl der Ausnahmen auf der Karte (1.147.0): eine Pille links von Play und Stift, mit Ausnahmen orange wie die Wartung */
+.ag-ntk-ex { display: inline-flex; align-items: center; gap: 6px; height: 36px; align-self: center; padding: 0 12px; border-radius: 999px; border: 1px solid var(--ag-divider); background: var(--ag-card); color: var(--ag-text2); font: inherit; font-size: 13px; font-weight: 500; white-space: nowrap; cursor: pointer; }
+.ag-ntk-ex:hover { background: var(--ag-hover); }
+.ag-ntk-ex.has { color: var(--ag-warning-text); background: var(--ag-warning-soft); border-color: color-mix(in srgb, var(--ag-warning) 45%, transparent); }
+:host([narrow]) .ag-ntk.has-ex .ag-wf-btns { flex: 1 1 100%; justify-content: flex-end; }
+:host([narrow]) .ag-ntk.has-ex .ag-ntk-ex { margin-right: auto; }
 :host([narrow]) .ag-ntk .ag-wf-text b { font-size: 15.5px; }
 /* Fenster einer Meldung: Kopf mit Symbol in der Farbe des Kapitels, Abschnitte wie im Fenster der festen Meldungen unter Aktionen */
 .ag-ntk-ed > .ag-pmscope { margin: 14px 0 0; }

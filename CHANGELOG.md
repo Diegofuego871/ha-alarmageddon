@@ -7,7 +7,21 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.147.0] - 2026-12-05
+
+Includes the changes from 1.146.1.
+
+### Added
+
+- Notifications: the cards "Low battery" and "Sensor unreachable" now show the number of exceptions as a pill to the left of the play button: "No exceptions", "1 exception" or "3 exceptions" (highlighted in orange when there are any). So it is visible at a glance that exceptions exist and whether any are set. A tap on the pill opens the exceptions of that notification. The short summary of the card no longer repeats the number.
+
+### Changed
+
+- Window of a notification: the buttons "Edit exceptions" and "Send test notification" are now the same size, in both languages; on a phone "Send test notification" starts in line with the content of the cards above it.
+
 ## [1.146.1] - 2026-12-05
+
+Not released; included in 1.147.0.
 
 ### Changed
 
@@ -3337,7 +3351,7 @@ First pre-release: the alarm core with Apple HomeKit support. The graphical setu
 - **Restart:** state, delays and alarm continue after a restart or when the options change. An entry delay that ran out during the restart becomes an alarm. A sensor that comes back from "unavailable" as open does not trigger.
 - **Languages:** English and German.
 
-[1.146.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.146.1
+[1.147.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.147.0
 [1.146.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.146.0
 [1.145.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.145.0
 [1.143.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.143.0

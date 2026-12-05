@@ -242,8 +242,6 @@ export class NotifyUi {
       parts.push(this._t(d[key] === 1 ? `ntkAfter1_${key}` : `ntkAfter_${key}`, { n: num(key) }));
     }
     if (kind === "healthcheck" && d.healthcheck_up !== false) parts.push(this._t("ntkUp"));
-    const out = EXCLUDE_KINDS.includes(kind) ? (d.exclude?.[kind] || []).length : 0;
-    if (out) parts.push(this._t(out === 1 ? "ntxSumOne" : "ntxSum", { n: out }));
     if (kind === "arm_failed") {
       const on = ["retry", "force"].filter((key) => this._armButton(key));
       parts.push(on.length === 2 ? this._t("ntkArmBoth") : on.length ? this._t("ntkArmOne", { name: this._t(`ntArmShort_${on[0]}`) }) : this._t("ntkArmNone"));
@@ -262,9 +260,14 @@ export class NotifyUi {
     // Testmeldungen gehen mit dem gespeicherten Stand hinaus: ausgeschaltet oder mit offenen Änderungen gesperrt
     const play = onceBtn(key, `data-nt="test" data-kind="${kind}"${md}${s.enabled ? "" : ' data-off="1"'}`, { running: this.onceKey === key, label: this._t("ntTestType"), stopLabel: this._t("playStop"),
       disabled: !s.enabled || dirty, title: !s.enabled ? this._t("ntcTestOff") : dirty ? this._t("wfSaveFirst") : this._t("ntTestType") });
-    return `<div class="ag-card ag-ntk ${tone} ${s.enabled ? "" : "off"}" data-ntk="${kind}"${md}>${this._toggle(`data-nt="enabled" data-kind="${kind}"${md}`, s.enabled, name)}
+    // Ausnahmen auf der Karte (1.147.0, Wunsch des Nutzers 2026-12-05): die Zahl steht immer da, auch "Keine Ausnahmen": so sieht man, dass es
+    // sie gibt. Ein Tipp öffnet das Fenster der Meldung mit den Ausnahmen darüber.
+    const out = EXCLUDE_KINDS.includes(kind) ? (this.ensureDraft().exclude?.[kind] || []).length : -1;
+    const exText = out < 0 ? "" : this._t(out === 0 ? "ntxCardNone" : out === 1 ? "ntxCardOne" : "ntxCard", { n: out });
+    const ex = out < 0 ? "" : `<button type="button" class="ag-ntk-ex ${out ? "has" : ""}" data-nt="ex-card" data-kind="${kind}" title="${esc(this._t("ntxEdit"))}">${ic("bellOff", 16)}<span>${esc(exText)}</span></button>`;
+    return `<div class="ag-card ag-ntk ${tone} ${s.enabled ? "" : "off"} ${out < 0 ? "" : "has-ex"}" data-ntk="${kind}"${md}>${this._toggle(`data-nt="enabled" data-kind="${kind}"${md}`, s.enabled, name)}
       <span class="ag-ntk-icon">${ic(ICON_OF[kind], 20)}</span><div class="ag-wf-text"><b>${esc(name)}</b><small class="ag-t2 ag-small ${warn ? "ag-warntext" : ""}">${esc(summary)}</small>${this._origin(kind, mode)}${changed ? `<small class="ag-unsaved">${esc(this._t("unsavedOne"))}</small>` : ""}</div>
-      <div class="ag-wf-btns">${play}<button class="ag-iconbtn" data-nt="edit" data-kind="${kind}"${md} aria-label="${esc(this._t("ntcEdit", { name }))}" title="${esc(this._t("wfEndEdit"))}">${ic("pencil", 18)}</button></div></div>`;
+      <div class="ag-wf-btns">${ex}${play}<button class="ag-iconbtn" data-nt="edit" data-kind="${kind}"${md} aria-label="${esc(this._t("ntcEdit", { name }))}" title="${esc(this._t("wfEndEdit"))}">${ic("pencil", 18)}</button></div></div>`;
   }
 
   render() {
@@ -630,6 +633,7 @@ export class NotifyUi {
     if (act === "kind-apply" || act === "kind-cancel") return this.closeKind(act === "kind-apply"), true;
     // Ausnahmen (1.146.0): das Fenster hat seinen eigenen Stand (exEdit), der Entwurf ändert sich erst mit "Übernehmen"
     if (act === "ex-open") return this.openExclude(el.dataset.kind), true;
+    if (act === "ex-card") return this.openKind(el.dataset.kind), this.openExclude(el.dataset.kind), true;
     if (act === "ex-apply" || act === "ex-cancel") return this.closeExclude(act === "ex-apply"), true;
     if (act.startsWith("ex-")) {
       const e = this.exEdit;

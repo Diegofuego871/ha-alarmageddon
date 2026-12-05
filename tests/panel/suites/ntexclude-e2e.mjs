@@ -8,9 +8,9 @@ const J = JSON.stringify;
 const BAD = "binary_sensor.fenster_bad"; // im Nachbau mit 19 % Batterie: "1 Batterie schwach" in der Statuskachel
 const DOOR = "binary_sensor.haustuer";
 const T = {
-  de: { chapter: "Ausnahmen", edit: "Ausnahmen bearbeiten", title: "Ausnahmen: Batterie schwach", only: (n) => `Nur ausgeschlossene (${n})`, count: (n) => `${n} ausgeschlossen`, sum2: "2 Sensoren ausgeschlossen", sum1: "1 Sensor ausgeschlossen",
+  de: { chapter: "Ausnahmen", edit: "Ausnahmen bearbeiten", title: "Ausnahmen: Batterie schwach", only: (n) => `Nur ausgeschlossene (${n})`, count: (n) => `${n} ausgeschlossen`, sum2: "2 Ausnahmen", sum0: "Keine Ausnahmen",
     headIn: "Ausgeschlossen", headRest: "Alle anderen Sensoren", pill: "Keine Meldung: Batterie schwach", pill2: "Keine Meldung: Sensor nicht erreichbar", saved: "Gespeichert", low: "Batterie schwach" },
-  en: { chapter: "Exceptions", edit: "Edit exceptions", title: "Exceptions: Low battery", only: (n) => `Only excluded (${n})`, count: (n) => `${n} excluded`, sum2: "2 sensors excluded", sum1: "1 sensor excluded",
+  en: { chapter: "Exceptions", edit: "Edit exceptions", title: "Exceptions: Low battery", only: (n) => `Only excluded (${n})`, count: (n) => `${n} excluded`, sum2: "2 exceptions", sum0: "No exceptions",
     headIn: "Excluded", headRest: "All other sensors", pill: "No notification: Low battery", pill2: "No notification: Sensor unreachable", saved: "Saved", low: "battery" },
 };
 const browser = await launch();
@@ -97,6 +97,18 @@ for (const lang of ["de", "en"]) {
     await s.waitFor("return !r.getElementById('ag-ntkind').open");
     const card = await s.ev("const c=r.querySelector('.ag-ntk[data-ntk=\"battery_low\"]'); return c.innerText.replace(/\\n+/g, ' | ')");
     check(`${tag}: die Karte der Meldung nennt "${t.sum2}"`, card.includes(t.sum2), card);
+    // 1.147.0 (Wunsch des Nutzers 2026-12-05): die Zahl der Ausnahmen steht als Pille auf den zwei Karten, auch "Keine"; ein Tipp öffnet die Ausnahmen
+    const cardPills = await s.ev("return [...r.querySelectorAll('.ag-ntk')].map((c) => { const p=c.querySelector('.ag-ntk-ex'); const b=c.querySelector('[data-nt=\"test\"]'); return { kind: c.dataset.ntk, text: p ? p.textContent.trim() : null, has: !!p?.classList.contains('has'), left: p ? p.getBoundingClientRect().right <= b.getBoundingClientRect().left + 1 : null, row: p ? Math.abs((p.getBoundingClientRect().top + p.getBoundingClientRect().bottom) / 2 - (b.getBoundingClientRect().top + b.getBoundingClientRect().bottom) / 2) <= 2 : null }; })");
+    const pb = cardPills.find((x) => x.kind === "battery_low"), pu = cardPills.find((x) => x.kind === "sensor_unavailable");
+    check(`${tag}: Karte "Batterie schwach": Pille "${t.sum2}" (hervorgehoben) links von Play, auf derselben Höhe`, pb.text === t.sum2 && pb.has && pb.left && pb.row, J(pb));
+    check(`${tag}: Karte "Sensor nicht erreichbar": Pille "${t.sum0}", nicht hervorgehoben`, pu.text === t.sum0 && !pu.has && pu.left && pu.row, J(pu));
+    check(`${tag}: nur diese zwei Karten tragen die Pille`, cardPills.filter((x) => x.text !== null).length === 2, J(cardPills.map((x) => [x.kind, x.text])));
+    await s.tap('.ag-ntk[data-ntk="sensor_unavailable"] .ag-ntk-ex');
+    check(`${tag}: ein Tipp auf die Pille öffnet die Ausnahmen dieser Meldung`, await s.waitFor("return r.getElementById('ag-ntex').open && r.getElementById('ag-ntkind').open && r.host.notify.exEdit?.kind === 'sensor_unavailable'"));
+    await s.tap('#ag-ntex [data-nt="ex-cancel"]');
+    await s.waitFor("return !r.getElementById('ag-ntex').open");
+    await s.tap('#ag-ntkind [data-nt="kind-cancel"]');
+    await s.waitFor("return !r.getElementById('ag-ntkind').open");
     check(`${tag}: eine offene Änderung auf der Seite`, (await s.ev("return r.host.notify.dirtyCount()")) === 1);
     await s.tap('[data-nt="save"]');
     check(`${tag}: gespeichert`, await s.waitFor(`return r.querySelector('.ag-foot').innerText.includes(${J(t.saved)})`, 8000));
