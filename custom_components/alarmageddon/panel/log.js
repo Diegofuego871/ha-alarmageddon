@@ -4,8 +4,11 @@
 // darunter die Reihenfolge mit Uhrzeit und Abstand zum Anfang.
 
 const V = new URL(import.meta.url).search;
-const { ic, esc, fmtDur, DC, errText } = await import(`./common.js${V}`);
+const { ic, esc, fmtDur, DC, errText, isConnectionError } = await import(`./common.js${V}`);
 const { loaderHtml, loaderStart } = await import(`./loader.js${V}`);
+// Nach einem Verbindungsfehler: so bald wieder fragen (ms), und so oft hintereinander, bevor wieder der gewohnte Takt gilt
+const RETRY_MS = 800;
+const RETRY_FAST = 5;
 
 // Zeiträume des Protokolls; "day" = ein gewählter Tag, "span" = von … bis (je ganze Tage)
 const RANGES = ["all", "3h", "24h", "today", "yesterday", "7d", "30d", "day", "span"];
@@ -83,6 +86,7 @@ export class LogUi {
   // Aufgerufen beim Öffnen des Reiters und bei Zustandsänderungen; Antworten, die überholt wurden, verwirft sie (LEARNINGS)
   async load() {
     const seq = ++this.seq;
+    let soon = 0; // nach einem Verbindungsfehler: bald wieder fragen statt im gewohnten Takt
     if (!this.systems) loaderStart(this.host._root, this.host);
     try {
       // Mit dem Stand der letzten Antwort: der Server schickt nur dann wieder etwas, wenn etwas dazukam, und seit 1.141.0 nur die Teile je
@@ -103,10 +107,21 @@ export class LogUi {
       }
       this.rev = res?.rev || null;
       this.error = null;
+      this.fails = 0;
     } catch (err) {
       if (seq !== this.seq) return;
       this.rev = null; // nach einem Fehler wieder den ganzen Stand holen
-      this.error = errText(err);
+      this.fails = (this.fails || 0) + 1;
+      // Verbindung unterbrochen (die App wurde wieder geöffnet, das Netz hat gewechselt) oder ein einzelner unbekannter Fehler (1.145.0, Meldung
+      // des Nutzers 2026-12-05): bis 1.144.0 ersetzte "Das hat nicht geklappt: Connection lost" das ganze Protokoll, bis der Takt nach 5 Sekunden
+      // wieder fragte. Jetzt bleibt stehen, was geladen ist (sonst die Ladeanzeige), und die Abfrage geht gleich noch einmal hinaus: Home Assistant
+      // hält sie zurück, bis die Verbindung wieder steht. Erst ein zweiter anderer Fehler hintereinander wird gezeigt (wie beim Abruf der Übersicht).
+      if (isConnectionError(err) || this.fails < 2) {
+        soon = this.fails <= RETRY_FAST ? RETRY_MS : 0;
+      } else {
+        this.error = errText(err);
+        if (this.systems && this.fails === 2) this.host._toast(this._t("errGeneric", { message: this.error }));
+      }
     }
     // Werkzeugleiste nur neu, wenn sich die Anlagen ändern (sonst verliert eine offene Auswahl alle 5 s ihren Fokus)
     const sig = (this.systems || []).map((s) => s.entry_id).join();
@@ -115,15 +130,15 @@ export class LogUi {
       this.renderTools();
     }
     this.render();
-    this._poll();
+    this._poll(soon);
   }
 
   // Nachladen, solange der Reiter offen ist: neue Ereignisse erscheinen von selbst. Läuft ein Alarm, jede Sekunde (1.11.0): seine Dauer
-  // und der Balken laufen dann gleichmässig hoch statt alle 5 Sekunden zu springen; sonst alle 5 Sekunden.
-  _poll() {
+  // und der Balken laufen dann gleichmässig hoch statt alle 5 Sekunden zu springen; sonst alle 5 Sekunden. `soon`: nach einem Verbindungsfehler.
+  _poll(soon = 0) {
     clearTimeout(this._timer);
     if (this.host._tab !== "log") return;
-    this._timer = setTimeout(() => this.host._tab === "log" && this.load(), this._running() ? 1000 : 5000);
+    this._timer = setTimeout(() => this.host._tab === "log" && this.load(), soon || (this._running() ? 1000 : 5000));
   }
 
   _running() {
@@ -560,7 +575,8 @@ export class LogUi {
   _body() {
     // Erstes Laden: dieselbe Ladeanzeige wie im ganzen Panel in einer leeren Fläche (vorher blieb der Reiter kurz leer)
     if (!this.systems && !this.error) return `<div class="ag-log-wait">${loaderHtml(esc(this._t("loading")))}</div>`;
-    if (this.error) return `<div class="ag-card ag-empty"><span class="ag-t2">${esc(this._t("errGeneric", { message: this.error }))}</span></div>`;
+    // Die Fehlermeldung nur, solange es nichts zu zeigen gibt: ein gescheitertes Nachladen ersetzt nie das geladene Protokoll (1.145.0)
+    if (this.error && !this.systems) return `<div class="ag-card ag-empty"><span class="ag-t2">${esc(this._t("errGeneric", { message: this.error }))}</span></div>`;
     // Zwei Reiter (1.13.0): "Alarme" und "Alle Ereignisse". Zu sehen ist nur der gewählte: mit einem Jahr Aufbewahrung wären beide
     // Listen untereinander endlos, und die Ereignisse rutschten mit jedem Alarm weiter nach unten. Zeitraum und Anlage gelten für
     // beide. Beide Listen stehen im Dokument (die nicht gewählte ist ausgeblendet): so bleiben aufgeklappte Alarme und Filter beim Wechsel.

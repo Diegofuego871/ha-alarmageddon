@@ -22,6 +22,7 @@ Enthält die Änderungen aus 1.144.0. Ergebnisse einer Durchsicht des ganzen Abl
 ### Behoben
 
 - Ein Ton mit Dauer, der gleichzeitig läuft und der Schritt ist, an dem der Ablauf stand (zum Beispiel der letzte Schritt), spielte nach einem Neustart von Home Assistant oder nach dem Speichern einer Einstellung mitten im Alarm seine ganze Dauer noch einmal, also länger als eingestellt. Er spielt jetzt nur noch seinen Rest, und nichts, wenn seine Zeit um ist.
+- Protokoll: wurde die App wieder geöffnet, während das Protokoll zu sehen war (oder brach die Verbindung kurz ab), stand rund fünf Sekunden lang "Das hat nicht geklappt: Connection lost" anstelle des ganzen Protokolls da. Jetzt bleibt stehen, was geladen ist, die Abfrage geht gleich noch einmal hinaus, und beim Wiederöffnen der App lädt das Protokoll sofort nach. Ein echter Fehler des Servers wird weiterhin gezeigt, aber erst beim zweiten Mal hintereinander und nie anstelle geladener Einträge.
 
 ## [1.144.0] - 2026-12-05
 

@@ -658,6 +658,11 @@ Klassen und Präfix (`--ag-`) für Alarmageddon neu. Details in
   Daten unverändert ist; nur eine echte Änderung des Nutzers bleibt. Nie nur gegen die neuen Daten prüfen: eine Änderung des Servers (Zurücksetzen,
   anderes Gerät) stünde sonst als ungespeicherte Änderung da und würde zurückgeschrieben. Eine neue Seite mit Entwurf kommt in die Liste in `_fetch`
   und in die Suite `extchange-e2e.mjs`.
+- **Nachladen und Verbindung (seit 1.145.0, Meldung des Nutzers 2026-12-05):** eine Ansicht, die von selbst nachlädt, ersetzt bei einem Fehler nie, was schon geladen
+  ist. Ein Verbindungsfehler (`common.js isConnectionError`: die App wurde wieder geöffnet, das Netz hat gewechselt) zeigt keine Fehlermeldung, sondern lässt den Inhalt
+  stehen (beim ersten Laden die Ladeanzeige) und fragt bald wieder; ein anderer Fehler wird erst beim zweiten Mal hintereinander gezeigt. Das Protokoll hält sich daran
+  (`log.js load`, `RETRY_MS`, `RETRY_FAST`) und lädt beim Sichtbarwerden sofort nach. Suite `logconn-e2e.mjs` (Nachbau `window.__failLog`); eine neue Ansicht mit eigenem
+  Takt kommt dort dazu.
 - **Zeitraum des Protokolls (seit 1.91.0, Wunsch des Nutzers 2026-11-25):** ohne gemerkte Wahl "Letzte 7 Tage" (`log.js DEFAULT_RANGE`), eine Wahl
   bleibt je Browser (`logRange`). Ein Alarm, den der rote Kreis oder der Link einer Meldung öffnet, ist immer zu sehen (`reveal`, `_applyReveal`:
   einmal "Alles", ohne die Wahl zu ändern). Suite `logrange-e2e.mjs`.

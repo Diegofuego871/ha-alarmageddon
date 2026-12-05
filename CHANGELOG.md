@@ -22,6 +22,7 @@ Includes the changes from 1.144.0. Results of a review of the whole flow of the 
 ### Fixed
 
 - A sound with a duration that runs in parallel and is the step the flow stood at (for example the last step) played its whole duration again after a restart of Home Assistant or after saving a setting in the middle of an alarm, so longer than set. It now plays only its rest, and nothing when its time is over.
+- Log: when the app was opened again while the log was showing (or the connection dropped briefly), the whole log was replaced by "That did not work: Connection lost" for about five seconds. What is loaded now stays, the request is repeated right away, and the log reloads at once when the app becomes visible again. A real error of the server is still shown, but only the second time in a row and never in place of loaded entries.
 
 ## [1.144.0] - 2026-12-05
 

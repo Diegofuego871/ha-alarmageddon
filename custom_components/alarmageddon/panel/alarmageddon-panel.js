@@ -204,6 +204,8 @@ class AlarmageddonPanel extends HTMLElement {
       if (this.ownerDocument.visibilityState === "visible") {
         this._backToOverviewIfAway();
         this._fetch();
+        // Das Protokoll gleich mit (1.145.0): sein Takt stand, solange die App im Hintergrund war
+        if (this._tab === "log") this.log.load();
         this._applyDeepLink();
       } else {
         this._markSeen();

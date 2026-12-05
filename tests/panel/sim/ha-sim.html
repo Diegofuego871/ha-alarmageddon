@@ -620,6 +620,8 @@
       return { ok: true };
     }
     if (msg.type === "alarmageddon/log") {
+      // Tests: die nächsten Abrufe scheitern mit diesen Fehlern (wie home-assistant-js-websocket sie wirft: ein Objekt, kein Error)
+      if (window.__failLog?.length) throw window.__failLog.shift();
       // Wie der Server (0.40.0): mit dem Stand der letzten Antwort kommt nur "unverändert", solange kein Ereignis dazukam
       const rev = window.__systems.map((s) => `${s.entry_id}:${s.events.length}`).join("|") + `|${(window.__deleted || []).length}:${(window.__moreRecordings || []).length}`;
       if (msg.rev && msg.rev === rev) return { unchanged: true, rev };
