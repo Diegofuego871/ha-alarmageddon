@@ -7,11 +7,21 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
-## [1.151.0] - 2026-12-05
+## [1.152.0] - 2026-12-05
+
+Includes the changes from 1.151.0.
 
 ### Added
 
-- Dashboard card "Alarmageddon: Plan": shows the floor plan of an alarm system for viewing, with the bar of floors, the lock (unlocked you zoom and pan, the view can be remembered per device) and the small window per sensor. Nothing can be changed in it, no button leads into the side panel. The card has a minimum size so the plan stays readable. Administrators always see the plan; for other people it has to be shared per alarm system (off by default; the switch in the panel follows).
+- Configuration › Alarm system › "General": switch "Show the floor plan on the dashboard to all users" below the accent colour. Switched on and saved, people without administrator rights also see the plan of this alarm system in the card "Alarmageddon: Plan", for viewing only. Off by default.
+
+## [1.151.0] - 2026-12-05
+
+Not released; included in 1.152.0.
+
+### Added
+
+- Dashboard card "Alarmageddon: Plan": shows the floor plan of an alarm system for viewing, with the bar of floors, the lock (unlocked you zoom and pan, the view can be remembered per device) and the small window per sensor. Nothing can be changed in it, no button leads into the side panel. The card has a minimum size so the plan stays readable. Administrators always see the plan; for other people it has to be shared per alarm system (off by default).
 - Backups: the list shows the size of every backup below its date, including the sounds and floor plan images it contains.
 
 ### Changed
@@ -3408,7 +3418,7 @@ First pre-release: the alarm core with Apple HomeKit support. The graphical setu
 - **Restart:** state, delays and alarm continue after a restart or when the options change. An entry delay that ran out during the restart becomes an alarm. A sensor that comes back from "unavailable" as open does not trigger.
 - **Languages:** English and German.
 
-[1.151.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.151.0
+[1.152.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.152.0
 [1.150.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.150.0
 [1.148.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.148.0
 [1.147.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.147.0

@@ -7,11 +7,21 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
-## [1.151.0] - 2026-12-05
+## [1.152.0] - 2026-12-05
+
+Enthält die Änderungen aus 1.151.0.
 
 ### Hinzugefügt
 
-- Dashboard-Karte "Alarmageddon: Plan": zeigt den Plan einer Anlage zum Ansehen, mit der Leiste der Stockwerke, dem Schloss (entsperrt zoomen und verschieben, die Ansicht lässt sich je Gerät merken) und dem Mini-Fenster je Sensor. Nichts lässt sich darin einstellen, kein Knopf führt ins Seitenpanel. Die Karte hat eine Mindestgrösse, damit der Plan erkennbar bleibt. Administratoren sehen den Plan immer; für andere Personen muss er je Anlage freigegeben sein (Standard aus; der Schalter im Panel folgt).
+- Konfiguration › Anlage › "Allgemein": Schalter "Plan auf dem Dashboard für alle Benutzer zeigen" unter der Akzentfarbe. Eingeschaltet und gespeichert, sehen auch Personen ohne Administratorrechte den Plan dieser Anlage in der Karte "Alarmageddon: Plan", nur zum Ansehen. Standard aus.
+
+## [1.151.0] - 2026-12-05
+
+Nicht veröffentlicht; enthalten in 1.152.0.
+
+### Hinzugefügt
+
+- Dashboard-Karte "Alarmageddon: Plan": zeigt den Plan einer Anlage zum Ansehen, mit der Leiste der Stockwerke, dem Schloss (entsperrt zoomen und verschieben, die Ansicht lässt sich je Gerät merken) und dem Mini-Fenster je Sensor. Nichts lässt sich darin einstellen, kein Knopf führt ins Seitenpanel. Die Karte hat eine Mindestgrösse, damit der Plan erkennbar bleibt. Administratoren sehen den Plan immer; für andere Personen muss er je Anlage freigegeben sein (Standard aus).
 - Backups: die Liste nennt unter dem Datum die Grösse jedes Backups, mit den Tönen und Planbildern, die es enthält.
 
 ### Geändert
@@ -3408,7 +3418,7 @@ Erste Vorabversion: der Kern der Alarmanlage mit Unterstützung für Apple HomeK
 - **Neustart:** Zustand, Verzögerungen und Alarm laufen nach einem Neustart oder beim Ändern der Optionen weiter. Eine Eingangsverzögerung, die während des Neustarts abgelaufen ist, wird zum Alarm. Ein Sensor, der aus "nicht verfügbar" als offen zurückkommt, löst nicht aus.
 - **Sprachen:** Englisch und Deutsch.
 
-[1.151.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.151.0
+[1.152.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.152.0
 [1.150.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.150.0
 [1.148.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.148.0
 [1.147.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.147.0

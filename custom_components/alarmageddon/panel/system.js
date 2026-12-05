@@ -146,6 +146,7 @@ export class SystemUi {
         return [k, { on: own ? own.enabled === true : s.realarm_enabled === true, count: Number.isInteger(own?.count) ? own.count : Number.isInteger(s.realarm_count) ? s.realarm_count : 3 }];
       })),
       accent: s.accent || "ha", // Akzentfarbe der Anlage (1.75.0)
+      planCard: s.plan_card === true, // Plan auf dem Dashboard für alle Benutzer (1.152.0, Standard aus; nur True gibt frei)
       armCode: Boolean(s.code_arm_required) && Boolean(s.has_code), // Scharfschalten verlangt den Code (im Panel seit 1.89.0, nur mit einem Code)
       ackCode: Boolean(s.code_ack_required) && Boolean(s.has_code), // Quittieren verlangt den Code (nur mit einem Code)
       modeCode: s.code_mode_required !== false && Boolean(s.has_code), // Moduswechsel verlangt den Code (1.88.0, Standard an, nur mit einem Code)
@@ -221,6 +222,7 @@ export class SystemUi {
     if (d.raPer) for (const k of this._raScopes(d)) n += this._raChanged(a.ra[k], d.ra[k]) ? 1 : 0;
     else if (a.realarm !== d.realarm || (d.realarm && a.realarmCount !== d.realarmCount)) n += 1;
     if (a.accent !== d.accent) n += 1;
+    if (a.planCard !== d.planCard) n += 1;
     for (const k of CODE_KEYS) if (a[k] !== d[k]) n += 1;
     if (JSON.stringify(a.auto) !== JSON.stringify(d.auto)) n += 1;
     // Zählt der Abstand, nicht die Einheit (6 Stunden und 360 Minuten sind dasselbe)
@@ -688,8 +690,11 @@ export class SystemUi {
     // Kapitel "Allgemein" (seit 1.94.0, Wunsch des Nutzers 2026-11-28): Name der Anlage (Umbenennen, früher der Bleistift im Kopf) und Akzentfarbe
     const nameRow = `<div class="ag-setrow ag-rtsum ag-namerow"><span class="ag-oav ag-tint ag-tint-name on">${ic("pencil", 20)}</span>
       <div class="ag-settx"><b class="ag-sysname">${esc(sys?.title || "")}</b><small>${esc(t("genNameHint"))}</small></div><div class="ag-btnrow"><button class="ag-btn" data-sys="rename">${ic("pencil", 18)}${esc(t("renameTip"))}</button></div></div>`;
+    // Freigabe des Plans für die Dashboard-Karte (1.152.0, Ort mit dem Nutzer abgesprochen 2026-12-05): wie jeder Schalter der Seite ein Entwurf
+    const planRow = `<div class="ag-setrow ag-plancardrow">${rowIcon("plan", d.planCard)}<div class="ag-settx"><b>${esc(t("genPlanCard"))}</b><small>${esc(t("genPlanCardHint"))}</small>${d.planCard !== this.base().planCard ? `<small class="ag-t2 ag-unsaved">${esc(t("unsavedOne"))}</small>` : ""}</div>
+      <button class="ag-toggle ${d.planCard ? "on" : ""}" data-sys="plan-card" role="switch" aria-checked="${d.planCard}" aria-label="${esc(t("genPlanCard"))}"></button></div>`;
     return chapter(t("genTitle"), `<div class="ag-card ag-setlist ag-codes">${nameRow}<div class="ag-setrow ag-rtsum ag-accrow"><span class="ag-oav ag-tint ag-tint-neutral on">${ic("paletteDots", 20)}</span>
-      <div class="ag-settx"><b class="ag-accname"><span class="ag-accdot ag-accdot-s ag-accdot-ring" style="background:${hex || "var(--primary-color, #03a9f4)"}"></span>${esc(t(`acc_${d.accent}`))}</b>${d.accent !== this.base().accent ? `<small class="ag-t2 ag-unsaved">${esc(t("unsavedOne"))}</small>` : ""}</div><div class="ag-btnrow"><button class="ag-btn" data-sys="acc-open">${ic("palette", 18)}${esc(t("accChange"))}</button></div></div></div>`, t("genHint"));
+      <div class="ag-settx"><b class="ag-accname"><span class="ag-accdot ag-accdot-s ag-accdot-ring" style="background:${hex || "var(--primary-color, #03a9f4)"}"></span>${esc(t(`acc_${d.accent}`))}</b>${d.accent !== this.base().accent ? `<small class="ag-t2 ag-unsaved">${esc(t("unsavedOne"))}</small>` : ""}</div><div class="ag-btnrow"><button class="ag-btn" data-sys="acc-open">${ic("palette", 18)}${esc(t("accChange"))}</button></div></div>${planRow}</div>`, t("genHint"));
   }
 
   accentDlg() {
@@ -1296,12 +1301,12 @@ export class SystemUi {
       const raBase = this.base(s).ra;
       const realarm_scopes = Object.fromEntries(RA_SCOPES.map((k) => [k, { enabled: d.ra[k].on, count: raOk(d.ra[k].count) ? d.ra[k].count : raBase[k].count }]));
       const saved = await h._hass.callWS({ type: "alarmageddon/save_system", entry_id: s.entry_id, mode_settings, per_mode_settings: d.perMode,
-        home_enabled: d.modes.home, away_enabled: d.modes.away, night_enabled: d.modes.night, always_enabled: d.always, monitor_enabled: d.monitor, accent: d.accent, routines: d.routines,
+        home_enabled: d.modes.home, away_enabled: d.modes.away, night_enabled: d.modes.night, always_enabled: d.always, monitor_enabled: d.monitor, accent: d.accent, plan_card: d.planCard, routines: d.routines,
         realarm_enabled: d.realarm, ...(d.realarm ? { realarm_count: d.realarmCount } : {}), realarm_per_mode: d.raPer, ...(d.raPer ? { realarm_scopes } : {}),
         // Die Schalter zum Code nur mit einem Code: ohne Code lehnt der Server "an" ab, und "Moduswechsel" behält seinen gespeicherten Wert
         // (Standard an), der gilt, sobald ein Code dazukommt
         ...(s.has_code ? codes : {}) });
-      Object.assign(s, { per_mode_settings: d.perMode, mode_settings: JSON.parse(JSON.stringify(mode_settings)), night_enabled: d.modes.night, always_enabled: d.always, monitor_enabled: d.monitor, accent: d.accent, modes, routines: JSON.parse(JSON.stringify(d.routines)),
+      Object.assign(s, { per_mode_settings: d.perMode, mode_settings: JSON.parse(JSON.stringify(mode_settings)), night_enabled: d.modes.night, always_enabled: d.always, monitor_enabled: d.monitor, accent: d.accent, plan_card: d.planCard, modes, routines: JSON.parse(JSON.stringify(d.routines)),
         ...(s.has_code ? codes : {}),
         realarm_enabled: d.realarm, ...(d.realarm ? { realarm_count: d.realarmCount } : {}), realarm_per_mode: d.raPer,
         ...(d.raPer ? { realarm_scopes: { ...(s.realarm_scopes || {}), ...realarm_scopes } } : {}) });
@@ -1524,6 +1529,10 @@ export class SystemUi {
     } else if (act === "acc-apply") {
       d.accent = this.accPick || d.accent;
       this.accentDlg()?.close();
+      this.saveState = null;
+      this.render();
+    } else if (act === "plan-card") {
+      d.planCard = !d.planCard;
       this.saveState = null;
       this.render();
     } else if (act === "monitor") {
