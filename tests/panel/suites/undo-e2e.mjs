@@ -41,4 +41,34 @@ for (const lang of ["de", "en"]) {
     await s.ctx.close();
   }
 }
+// 1.154.0: dasselbe in der Überwachung (Wunsch des Nutzers 2026-12-05): Regel duplizieren und löschen, zweimal zurück, gespeicherter Stand
+for (const lang of ["de", "en"]) {
+  for (const mobile of [false, true]) {
+    const tag = `${lang}/${mobile ? "Handy" : "Desktop"} Überwachung`;
+    const s = await open(browser, { mobile, lang, tab: "config", query: "&monitor=1" });
+    await s.tap('[data-sub="actions"]');
+    await s.waitFor("return !!r.querySelector('[data-trigger=\"monitor\"]')");
+    await s.tap('[data-trigger="monitor"]');
+    await s.waitFor("return !!r.querySelector('[data-wf=\"mon-dup\"]') && !!r.querySelector('.ag-foot [data-wf=\"mon-draft-undo\"]')");
+    const rules = () => s.ev("return JSON.stringify((r.host.actions.mon.draft?.monitors || r.host.actions.mon.system.monitors).map((m) => m.name))");
+    const start = await rules();
+    check(`${tag}: Knopf "Rückgängig" in der Fusszeile, gesperrt ohne Änderung`, await s.ev("return r.querySelector('.ag-foot [data-wf=\"mon-draft-undo\"]').disabled"));
+    await s.tap('[data-wf="mon-dup"][data-rule="0"]');
+    await s.waitFor(`return JSON.stringify(r.host.actions.mon.draft.monitors.map((m) => m.name)) !== ${JSON.stringify(start)}`);
+    const dup = await rules();
+    await s.tap('[data-wf="mon-del"][data-rule="0"]');
+    await s.waitFor(`return JSON.stringify(r.host.actions.mon.draft.monitors.map((m) => m.name)) !== ${JSON.stringify(dup)}`);
+    const lay = await s.ev("const f=r.querySelector('.ag-foot'); const c=f.querySelector(':scope > span.ag-t2').getBoundingClientRect(); return !([...f.querySelectorAll('.ag-btn')].some((o)=>{const b=o.getBoundingClientRect(); return b.left < c.right && b.right > c.left && b.top < c.bottom && b.bottom > c.top;}))");
+    check(`${tag}: Anzahl der Änderungen von nichts überdeckt`, lay);
+    await s.tap('.ag-foot [data-wf="mon-draft-undo"]');
+    check(`${tag}: einmal Rückgängig: das Löschen ist zurück`, await s.waitFor(`return JSON.stringify(r.host.actions.mon.draft.monitors.map((m) => m.name)) === ${JSON.stringify(dup)}`));
+    await s.tap('.ag-foot [data-wf="mon-draft-undo"]');
+    check(`${tag}: zweimal Rückgängig: gespeicherter Stand, Speichern und Rückgängig gesperrt`, await s.waitFor(`return JSON.stringify(r.host.actions.mon.draft.monitors.map((m) => m.name)) === ${JSON.stringify(start)} && r.querySelector('.ag-foot [data-wf="mon-draft-undo"]').disabled && r.querySelector('.ag-foot [data-wf="mon-save"]').disabled`));
+    await s.tap('[data-wf="mon-dup"][data-rule="0"]');
+    await s.waitFor("return !r.querySelector('.ag-foot [data-wf=\"mon-draft-undo\"]').disabled");
+    await s.tap('.ag-foot [data-wf="mon-cancel"]');
+    check(`${tag}: nach "Abbrechen" ist Rückgängig gesperrt`, await s.waitFor("return r.querySelector('.ag-foot [data-wf=\"mon-draft-undo\"]').disabled"));
+    await s.ctx.close();
+  }
+}
 done();

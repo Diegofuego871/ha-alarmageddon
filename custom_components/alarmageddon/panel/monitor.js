@@ -70,6 +70,9 @@ export class MonitorUi {
   constructor(ui) {
     this.ui = ui;
     this.draft = null; // { entry, base, monitors }
+    // Rückgängig (1.154.0, Wunsch des Nutzers 2026-12-05, wie bei den Aktionen): frühere Stände der Regeln, nur bis zum Speichern
+    this.undoStack = [];
+    this._undoSnap = null;
     this.saveState = null;
     this.saving = false;
     this.form = null; // Regel im Editor (Kopie)
@@ -136,6 +139,7 @@ export class MonitorUi {
 
   reset() {
     this.draft = null;
+    this._clearUndo();
     this.saveState = null;
     this.form = null;
     this.step = null;
@@ -355,18 +359,50 @@ export class MonitorUi {
         <button class="ag-iconbtn" data-wf="mon-step-del" data-rule="${ruleIndex}" data-zone="${zone}" data-index="${k}" aria-label="${esc(this._t("stepDelete"))}">${ic("trash", 18)}</button></div></div>`;
   }
 
+  // Wie ActionsUi._noteUndo: ein geänderter Stand der Regeln kommt beim Zeichnen auf den Stapel; ohne Entwurf ist er leer
+  _noteUndo(n) {
+    const d = this.draft;
+    if (!d || d.entry !== this.system?.entry_id) {
+      this._clearUndo();
+      return;
+    }
+    const snap = JSON.stringify(d.monitors);
+    // Ohne gemerkten Stand (Entwurf eben erst angelegt) ist der vorige Stand der gespeicherte (`base`)
+    if (this._undoSnap !== snap && (n || this.undoStack.length)) {
+      this.undoStack.push(this._undoSnap ?? d.base);
+      if (this.undoStack.length > 100) this.undoStack.shift();
+    }
+    this._undoSnap = snap;
+  }
+
+  _clearUndo() {
+    this.undoStack = [];
+    this._undoSnap = null;
+  }
+
+  undo() {
+    const prev = this.undoStack.pop();
+    if (prev === undefined || !this.draft) return;
+    this.draft.monitors = JSON.parse(prev);
+    this._undoSnap = prev;
+    this.saveState = null;
+    this.ui.render();
+  }
+
   renderFoot() {
     const h = this.host;
     h._renderDots?.();
     const foot = h._view?.querySelector(".ag-foot");
     if (!foot) return;
     const n = this.dirtyCount();
+    this._noteUndo(n);
     let status;
     if (this.saveState === "saved" && !n) status = `<span class="ag-saved">${ic("check", 16)} ${esc(this._t("saved"))}</span>`;
     else if (this.saveState && this.saveState !== "saved") status = `<span class="ag-err">${esc(this.saveState)}</span>`;
     else status = `<span class="ag-t2">${esc(n === 0 ? this._t("noChanges") : n === 1 ? this._t("change") : this._t("changes", { count: n }))}</span>`;
-    h._setHtml(foot, `${status}<span class="ag-grow"></span><button class="ag-btn" data-wf="mon-cancel" ${n ? "" : "disabled"}>${esc(this._t("cancel"))}</button>
-      <button class="ag-btn primary" data-wf="mon-save" ${n && !this.saving ? "" : "disabled"}>${ic("check", 18)}${esc(this._t("save"))}</button>`);
+    const undo = `<button class="ag-btn ag-undobtn" data-wf="mon-draft-undo" ${this.undoStack.length ? "" : "disabled"} aria-label="${esc(this._t("wfUndo"))}" title="${esc(this._t("wfUndo"))}">${ic("undo", 18)}${this.host.hasAttribute("narrow") ? "" : esc(this._t("wfUndo"))}</button>`;
+    h._setHtml(foot, `${status}${undo}<span class="ag-grow"></span><span class="ag-footact"><button class="ag-btn" data-wf="mon-cancel" ${n ? "" : "disabled"}>${esc(this._t("cancel"))}</button>
+      <button class="ag-btn primary" data-wf="mon-save" ${n && !this.saving ? "" : "disabled"}>${ic("check", 18)}${esc(this._t("save"))}</button></span>`);
   }
 
   async save() {
@@ -380,6 +416,7 @@ export class MonitorUi {
       const saved = await h._hass.callWS({ type: "alarmageddon/save_monitors", entry_id: s.entry_id, monitors: clone(d.monitors) });
       s.monitors = clone(d.monitors);
       this.draft = null;
+      this._clearUndo();
       this.saveState = "saved";
       if (!this.ui.flowDirty?.()) h._markSaved(this.ui);
       // Nach dem Speichern sofort prüfen (nur lesen, schnell): der Selbsttest prüft auch die Regeln
@@ -942,9 +979,11 @@ export class MonitorUi {
       done();
     } else if (act === "mon-cancel") {
       this.draft = null;
+      this._clearUndo();
       this.saveState = null;
       this.ui.render();
-    } else if (act === "mon-save") this.save();
+    } else if (act === "mon-draft-undo") this.undo();
+    else if (act === "mon-save") this.save();
     // Fenster der Regel
     else if (act === "mon-cancel-form") this.close();
     else if (act === "mon-save-form") this.saveForm();

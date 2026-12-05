@@ -32,7 +32,7 @@ for (const lang of ["de", "en"]) {
     await s.tap('[data-pv="edit"]');
     await s.waitFor("return !!r.querySelector('#ag-planedit .ag-pl-stage')");
     await s.page.waitForTimeout(500);
-    check(`${tag}: Editor: Werkzeugleiste links (vier Werkzeuge, Rückgängig, Wiederholen), Fläche, Trenner, Seitenleiste`, await s.ev("const d=r.getElementById('ag-planedit'); return d.querySelectorAll('.ag-pl-rail [data-pe=tool]').length === 4 && !!d.querySelector('.ag-pl-rail [data-pe=undo]') && !!d.querySelector('.ag-pl-rail [data-pe=redo]') && !!d.querySelector('[data-pe-vp]') && !!d.querySelector('[data-pe-grip]') && !!d.querySelector('.ag-pl-work > .ag-pl-side') && !d.querySelector('.ag-pl-bar [data-pe=tool]')"));
+    check(`${tag}: Editor: Werkzeugleiste links (vier Werkzeuge), Rückgängig und Wiederholen in der Fusszeile (seit 1.154.0), Fläche, Trenner, Seitenleiste`, await s.ev("const d=r.getElementById('ag-planedit'); return d.querySelectorAll('.ag-pl-rail [data-pe=tool]').length === 4 && !d.querySelector('.ag-pl-rail [data-pe=undo]') && !!d.querySelector('.ag-pl-foot [data-pe=undo]') && !!d.querySelector('.ag-pl-foot [data-pe=redo]') && !!d.querySelector('[data-pe-vp]') && !!d.querySelector('[data-pe-grip]') && !!d.querySelector('.ag-pl-work > .ag-pl-side') && !d.querySelector('.ag-pl-bar [data-pe=tool]')"));
     const vp = await rect("#ag-planedit [data-pe-vp]");
     const st = await rect("#ag-planedit .ag-pl-stage");
     check(`${tag}: Editor: der ganze Plan passt in die Fläche (100 %)`, st.x >= vp.x - 1 && st.r <= vp.r + 1 && st.y >= vp.y - 1 && st.b <= vp.b + 1, JSON.stringify({ vp, st }));

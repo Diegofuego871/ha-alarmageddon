@@ -7,9 +7,25 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [1.154.0] - 2026-12-05
+
+Enthält die Änderungen aus 1.151.0, 1.152.0 und 1.153.0.
+
+### Hinzugefügt
+
+- Überwachung: Knopf "Rückgängig" in der Fusszeile neben der Anzahl der Änderungen, wie bei den Aktionen.
+
+### Geändert
+
+- Plan-Editor: "Rückgängig" und "Wiederholen" stehen in der Fusszeile neben der Anzahl der Änderungen statt in der Werkzeugleiste. Am Handy stehen "Abbrechen" und "Speichern" gleich breit in einer eigenen Zeile.
+
+### Behoben
+
+- Konfiguration › Meldungen war am Handy seit 1.153.0 einige Pixel zu breit (eine Regel der neuen Fusszeile galt für alle Fusszeilen).
+
 ## [1.153.0] - 2026-12-05
 
-Enthält die Änderungen aus 1.151.0 und 1.152.0.
+Nicht veröffentlicht; enthalten in 1.154.0.
 
 ### Hinzugefügt
 
@@ -22,7 +38,7 @@ Enthält die Änderungen aus 1.151.0 und 1.152.0.
 
 ## [1.152.0] - 2026-12-05
 
-Nicht veröffentlicht; enthalten in 1.153.0.
+Nicht veröffentlicht; enthalten in 1.154.0.
 
 ### Hinzugefügt
 
@@ -30,7 +46,7 @@ Nicht veröffentlicht; enthalten in 1.153.0.
 
 ## [1.151.0] - 2026-12-05
 
-Nicht veröffentlicht; enthalten in 1.153.0.
+Nicht veröffentlicht; enthalten in 1.154.0.
 
 ### Hinzugefügt
 
@@ -3431,7 +3447,7 @@ Erste Vorabversion: der Kern der Alarmanlage mit Unterstützung für Apple HomeK
 - **Neustart:** Zustand, Verzögerungen und Alarm laufen nach einem Neustart oder beim Ändern der Optionen weiter. Eine Eingangsverzögerung, die während des Neustarts abgelaufen ist, wird zum Alarm. Ein Sensor, der aus "nicht verfügbar" als offen zurückkommt, löst nicht aus.
 - **Sprachen:** Englisch und Deutsch.
 
-[1.153.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.153.0
+[1.154.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.154.0
 [1.150.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.150.0
 [1.148.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.148.0
 [1.147.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.147.0

@@ -1639,10 +1639,8 @@ export class PlanEditUi {
     const f = this.floor();
     const tools = [["select", "plToolSelect", "cursor"], ["sensor", "plToolSensor", "sensor"], ["rect", "plToolRect", "rect"], ["poly", "plToolPoly", "poly"]];
     const toolbar = `<div class="ag-seg small ag-pl-tools" role="tablist" data-seg="pltool">${tools.map(([k, label, icon]) => `<button role="tab" data-pe="tool" data-tool="${k}" class="${this.tool === k ? "on" : ""}" aria-selected="${this.tool === k}" title="${t(label)}" aria-label="${t(label)}">${ic(icon, 20)}<span>${t(label)}</span></button>`).join("")}</div>`;
-    const redoIc = `<span style="display:grid;transform:scaleX(-1)">${ic("undo", 20)}</span>`;
-    const bar = `<div class="ag-pl-bar">${toolbar}<span class="ag-grow"></span>
-      <button class="ag-iconbtn" data-pe="undo" title="${t("plUndo")}" aria-label="${t("plUndo")}" ${this.undoStack.length ? "" : "disabled"}>${ic("undo", 20)}</button>
-      <button class="ag-iconbtn" data-pe="redo" title="${t("plRedo")}" aria-label="${t("plRedo")}" ${this.redoStack.length ? "" : "disabled"}>${redoIc}</button></div>`;
+    // Rückgängig und Wiederholen stehen seit 1.154.0 in der Fusszeile (Wunsch des Nutzers 2026-12-05, wie bei Aktionen und Überwachung)
+    const bar = `<div class="ag-pl-bar">${toolbar}</div>`;
     const strip = `<div class="ag-pl-bar"><div class="ag-pl-floors"><span class="ag-oav on" aria-hidden="true">${ic("layers", 20)}</span>
       <div class="ag-seg small ag-pl-strip" role="tablist" data-seg="plfloor">${this.draft.floors.map((x) => `<button role="tab" data-pe="floor" data-id="${esc(x.id)}" class="${f && x.id === f.id ? "on" : ""}" aria-selected="${Boolean(f && x.id === f.id)}" title="${esc(x.name)}">${floorIcon(x)}<span>${esc(this.host.hasAttribute("narrow") ? x.short : x.name)}</span></button>`).join("")}</div>
       <button class="ag-btn ag-pl-addfloor" data-pe="floor-add" title="${t("plAddFloorTip")}" aria-label="${t("plAddFloorTip")}">${ic("plus", 18)}<span>${t("plAddFloor")}</span></button>
@@ -1654,8 +1652,7 @@ export class PlanEditUi {
     const wide = !this.host.hasAttribute("narrow");
     // Am Computer (1.114.0, Variante A des Mockups "Plan bearbeiten"): Werkzeuge links, die Fläche in fester Höhe mit Zoom, ziehbarer Trenner, rechts die Seitenleiste
     const rail = `<div class="ag-pl-rail" role="toolbar">${tools.map(([k, label, icon]) => `<button class="ag-iconbtn ${this.tool === k ? "on" : ""}" data-pe="tool" data-tool="${k}" title="${t(label)}" aria-label="${t(label)}" aria-pressed="${this.tool === k}">${ic(icon, 22)}</button>`).join("")}<hr>
-      <button class="ag-iconbtn" data-pe="undo" title="${t("plUndo")}" aria-label="${t("plUndo")}" ${this.undoStack.length ? "" : "disabled"}>${ic("undo", 22)}</button>
-      <button class="ag-iconbtn" data-pe="redo" title="${t("plRedo")}" aria-label="${t("plRedo")}" ${this.redoStack.length ? "" : "disabled"}>${`<span style="display:grid;transform:scaleX(-1)">${ic("undo", 22)}</span>`}</button></div>`;
+</div>`;
     const body = f
       ? (wide
         ? `<div class="ag-pl-work" style="--pl-side:${this.sideW}px">${rail}<div class="ag-pl-vp" data-pe-vp><div class="ag-pl-main" data-pe-part="stage">${this._stageHtml(f)}</div>${this._zoomHtml()}</div>
@@ -1674,7 +1671,10 @@ export class PlanEditUi {
     const note = this.conflict
       ? `<span class="ag-err"><b>${t("plConflictTitle")}</b> ${t("plConflictText")} <button class="ag-btn" data-pe="reload">${ic("refresh", 18)}${t("plReload")}</button></span>`
       : this.error ? `<span class="ag-err">${esc(this.error)}</span>` : "";
-    return `${note}${left}<span class="ag-grow"></span><span class="ag-pl-fbtns"><button class="ag-btn" data-pe="cancel">${t(n ? "cancel" : "close")}</button>
+    const narrow = this.host.hasAttribute("narrow");
+    const undo = `<button class="ag-btn ag-undobtn" data-pe="undo" title="${t("plUndo")}" aria-label="${t("plUndo")}" ${this.undoStack.length ? "" : "disabled"}>${ic("undo", 18)}${narrow ? "" : t("plUndo")}</button>
+      <button class="ag-btn ag-undobtn" data-pe="redo" title="${t("plRedo")}" aria-label="${t("plRedo")}" ${this.redoStack.length ? "" : "disabled"}><span style="display:grid;transform:scaleX(-1)">${ic("undo", 18)}</span>${narrow ? "" : t("plRedo")}</button>`;
+    return `${note}${left}${undo}<span class="ag-grow"></span><span class="ag-pl-fbtns"><button class="ag-btn" data-pe="cancel">${t(n ? "cancel" : "close")}</button>
       <button class="ag-btn primary" data-pe="save" ${n && !this.busy && !this.conflict ? "" : "disabled"}>${ic("check", 18)}${t("save")}</button></span>`;
   }
 

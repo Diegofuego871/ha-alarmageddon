@@ -211,7 +211,7 @@ button { font: inherit; color: inherit; }
 :host([narrow]) .ag-foot:has(.ag-footact) { flex-wrap: wrap; }
 :host([narrow]) .ag-footact { flex: 1 1 100%; gap: 8px; }
 :host([narrow]) .ag-footact > .ag-btn { flex: 1 1 0; justify-content: center; }
-.ag-foot > span.ag-t2:first-child { white-space: nowrap; flex: 0 0 auto; }
+.ag-foot:has(.ag-footact) > span.ag-t2:first-child { white-space: nowrap; flex: 0 0 auto; }
 :host([narrow]) .ag-footsels .ag-copyfrom, :host([narrow]) .ag-footsels .ag-phasefilter { min-width: 0; flex: 1 1 0; max-width: none; }
 .ag-alarm-btns { margin-left: auto; display: flex; gap: 10px; flex-wrap: wrap; }
 .ag-alarm .ag-btn { background: #fff; color: var(--ag-error); border-color: #fff; min-height: 44px; font-size: 15px; }
@@ -2962,12 +2962,14 @@ dialog.ag-dlg.ag-pl-dlg { width: min(1480px, calc(100vw - 32px)); }
 /* Fusszeile: eigenes Kind des Fensters unter dem Rollbereich (seit 1.116.0; als klebende Zeile im Rollbereich blieb auf dem Handy darunter ein Spalt,
    durch den der Inhalt schien, Meldung des Nutzers 2026-12-02). Auf dem Handy eine einzige Zeile: Zähler links, Knöpfe rechts. */
 .ag-pl-foot { flex: none; z-index: 4; padding: 12px 22px calc(12px + env(safe-area-inset-bottom, 0px)); display: flex; align-items: center; gap: 10px; flex-wrap: wrap; background: var(--ag-card); border-top: 1px solid var(--ag-divider); }
-:host([narrow]) .ag-pl-foot { padding: 8px 12px calc(8px + env(safe-area-inset-bottom, 0px)); gap: 8px; flex-wrap: nowrap; }
+:host([narrow]) .ag-pl-foot { padding: 8px 12px calc(8px + env(safe-area-inset-bottom, 0px)); gap: 8px; flex-wrap: wrap; }
 .ag-pl-foot .ag-pl-cnt { min-width: 0; font-size: 13.5px; }
 .ag-pl-fbtns { display: inline-flex; gap: 10px; }
-:host([narrow]) .ag-pl-foot .ag-pl-cnt { flex: 1 1 0; font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+:host([narrow]) .ag-pl-foot .ag-pl-cnt { flex: 0 1 auto; font-size: 12.5px; white-space: nowrap; }
 :host([narrow]) .ag-pl-foot .ag-grow { display: none; }
-:host([narrow]) .ag-pl-fbtns { flex: none; gap: 8px; }
+/* 1.154.0: am Handy Anzahl, Rückgängig und Wiederholen oben, Abbrechen und Speichern gleich breit in eigener Zeile (wie die Aktionen) */
+:host([narrow]) .ag-pl-fbtns { flex: 1 1 100%; gap: 8px; }
+:host([narrow]) .ag-pl-fbtns > .ag-btn { flex: 1 1 0; justify-content: center; }
 :host([narrow]) .ag-pl-fbtns > .ag-btn { height: 40px; padding: 0 14px; }
 :host([narrow]) .ag-pl-foot:has(.ag-err) { flex-wrap: wrap; }
 dialog#ag-planedit[open] > .ag-pl-ed { flex: 1 1 auto; padding-bottom: 14px; }

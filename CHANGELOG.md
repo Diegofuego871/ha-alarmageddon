@@ -7,9 +7,25 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.154.0] - 2026-12-05
+
+Includes the changes from 1.151.0, 1.152.0 and 1.153.0.
+
+### Added
+
+- Monitoring: button "Undo" in the footer next to the number of changes, as for the actions.
+
+### Changed
+
+- Floor plan editor: "Undo" and "Redo" are in the footer next to the number of changes instead of the toolbar. On a phone "Cancel" and "Save" stand in a row of their own, equally wide.
+
+### Fixed
+
+- Configuration › Notifications was a few pixels too wide on a phone since 1.153.0 (a rule of the new footer applied to every footer).
+
 ## [1.153.0] - 2026-12-05
 
-Includes the changes from 1.151.0 and 1.152.0.
+Not released; included in 1.154.0.
 
 ### Added
 
@@ -22,7 +38,7 @@ Includes the changes from 1.151.0 and 1.152.0.
 
 ## [1.152.0] - 2026-12-05
 
-Not released; included in 1.153.0.
+Not released; included in 1.154.0.
 
 ### Added
 
@@ -30,7 +46,7 @@ Not released; included in 1.153.0.
 
 ## [1.151.0] - 2026-12-05
 
-Not released; included in 1.153.0.
+Not released; included in 1.154.0.
 
 ### Added
 
@@ -3431,7 +3447,7 @@ First pre-release: the alarm core with Apple HomeKit support. The graphical setu
 - **Restart:** state, delays and alarm continue after a restart or when the options change. An entry delay that ran out during the restart becomes an alarm. A sensor that comes back from "unavailable" as open does not trigger.
 - **Languages:** English and German.
 
-[1.153.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.153.0
+[1.154.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.154.0
 [1.150.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.150.0
 [1.148.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.148.0
 [1.147.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.147.0
