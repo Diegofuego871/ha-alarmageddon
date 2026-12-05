@@ -7,7 +7,21 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.156.0] - 2026-12-05
+
+Includes the changes from 1.155.0.
+
+### Added
+
+- Log › Monitoring: if you change the limit, the kind of limit or the return margin of a running rule, the running incident takes over the new values with their time. The chart draws the limit, "OK" and the buffer zone section by section (the old value until the change, the new one after it), a grey mark on the time axis shows the time of the change, the labels name the value in force, and the detail "Limit" carries "(changed HH:MM)". Before, the incident kept the values from when it started. Older incidents look as before.
+
+### Fixed
+
+- Chart of an incident on a phone: a long time on the time axis (for example "09:10 PM") stuck out on the right.
+
 ## [1.155.0] - 2026-12-05
+
+Not released; included in 1.156.0.
 
 ### Added
 
@@ -3464,7 +3478,7 @@ First pre-release: the alarm core with Apple HomeKit support. The graphical setu
 - **Restart:** state, delays and alarm continue after a restart or when the options change. An entry delay that ran out during the restart becomes an alarm. A sensor that comes back from "unavailable" as open does not trigger.
 - **Languages:** English and German.
 
-[1.155.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.155.0
+[1.156.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.156.0
 [1.154.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.154.0
 [1.150.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.150.0
 [1.148.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.148.0

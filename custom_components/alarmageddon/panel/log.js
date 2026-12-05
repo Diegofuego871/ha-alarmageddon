@@ -306,6 +306,36 @@ export class LogUi {
     return String(w.limit || "").split("–").map((x) => Number(x)).filter((x) => Number.isFinite(x));
   }
 
+  // Verlauf der Grenze (1.156.0, Entscheid des Nutzers 2026-12-05, Variante B): wurde die Regel während des Vorfalls geändert, trägt er `limits`
+  // ([Zeit, Grenze, Art, Spanne], ab dem Anfang). Ohne Verlauf (oder mit nur einem Eintrag) gilt die Grenze oben im Vorfall für die ganze Grafik.
+  _watchHistory(w) {
+    const list = (Array.isArray(w.limits) ? w.limits : []).filter((e) => Array.isArray(e) && e.length >= 4)
+      .map((e) => ({ at: new Date(e[0]).getTime(), limit: e[1], op: e[2], margin: e[3] })).filter((e) => Number.isFinite(e.at)).sort((a, b) => a.at - b.at);
+    return list.length >= 2 ? list : [];
+  }
+
+  // Grenzen, Seite und Linie "In Ordnung" eines Abschnitts (ein Eintrag des Verlaufs oder der Vorfall selbst)
+  _watchSeg(w, e) {
+    const limits = this._watchLimits(e).slice(0, 2).sort((a, b) => a - b);
+    // Art der Grenze: seit 1.148.0 kennt sie der Vorfall (`op`), ältere werden wie bisher aus dem ersten Wert geschätzt
+    const side = !limits.length ? "" : ["above", "below", "outside"].includes(e.op) && (e.op === "outside") === (limits.length >= 2) ? e.op : this._watchSide(w, limits);
+    // "Wieder in Ordnung" (1.148.0, Wunsch des Nutzers 2026-12-05, Mockup vorfall-rueckkehr-v1, Variante A): die Grenze, um die Rückkehr-Spanne
+    // nach innen versetzt. Ohne Spanne (0 oder älterer Vorfall) gibt es keine eigene Linie: dann endet der Vorfall an der Grenze selbst.
+    const margin = Number.isFinite(Number(e.margin)) && e.margin !== null ? Number(e.margin) : 0;
+    const oks = !(margin > 0) ? [] : side === "above" ? [limits[0] - margin] : side === "below" ? [limits[0] + margin]
+      : side === "outside" && limits[0] + margin <= limits[1] - margin ? [limits[0] + margin, limits[1] - margin] : [];
+    return { limits, side, oks };
+  }
+
+  // Abschnitte der Grenze im Fenster t0 bis t1: jeder Eintrag gilt ab seinem Zeitpunkt bis zum nächsten, vor dem ersten gilt der erste
+  _watchSegs(w, t0, t1) {
+    const hist = this._watchHistory(w);
+    if (!hist.length) return [{ from: t0, to: t1, at: null, ...this._watchSeg(w, w) }];
+    const segs = hist.map((e, i) => ({ from: i === 0 ? t0 : Math.max(e.at, t0), to: i + 1 < hist.length ? Math.min(hist[i + 1].at, t1) : t1, at: i === 0 ? null : e.at, ...this._watchSeg(w, e) }))
+      .filter((g) => g.to > g.from);
+    return segs.length ? segs : [{ from: t0, to: t1, at: null, ...this._watchSeg(w, hist[hist.length - 1]) }];
+  }
+
   _num(v, unit) {
     if (!Number.isFinite(v)) return "–";
     const text = v.toLocaleString(this.host._hass?.locale?.language || this.host._lang, { maximumFractionDigits: Math.abs(v) >= 100 ? 0 : 1 });
@@ -338,7 +368,12 @@ export class LogUi {
     if (shown) body = this._watchPlot(w, shown, range);
     else if (busy) body = '<div class="ag-wt-plot ag-wt-empty"></div>';
     else body = `<div class="ag-wt-plot ag-wt-empty"><span class="ag-t2">${t(range === "inc" ? "wtNoValues" : hist?.failed ? "wtHistFailed" : "wtNoHistory")}</span></div>`;
-    const legend = `<div class="ag-wt-legend"><span><i></i>${esc(w.unit ? this._t("wtLegendValue", { unit: w.unit }) : this._t("wtLegendValuePlain"))}</span><span><i class="out"></i>${t("wtLegendOut")}</span><span><i class="limit"></i>${t("wtLegendLimit")}</span>${Number(w.margin) > 0 ? `<span><i class="okl"></i>${t("wtLegendOk")}</span><span><i class="buf"></i>${t("wtLegendBuf")}</span>` : `<span><i class="band"></i>${t("wtLegendBand")}</span>`}</div>`;
+    // Wechsel der Grenze (1.156.0): die Zeitachse trägt nur die Uhrzeit, die Legende den ganzen Text
+    const limitHist = this._watchHistory(w);
+    const lang = this.host._hass?.locale?.language || this.host._lang;
+    const changes = limitHist.slice(1).map((e) => `<span class="ag-wt-lchg"><i class="chg"></i>${t("wtLimitChanged", { time: new Date(e.at).toLocaleTimeString(lang, { hour: "2-digit", minute: "2-digit" }) })}</span>`).join("");
+    const withMargin = [w.margin, ...limitHist.map((e) => e.margin)].some((m) => Number(m) > 0);
+    const legend = `<div class="ag-wt-legend"><span><i></i>${esc(w.unit ? this._t("wtLegendValue", { unit: w.unit }) : this._t("wtLegendValuePlain"))}</span><span><i class="out"></i>${t("wtLegendOut")}</span><span><i class="limit"></i>${t("wtLegendLimit")}</span>${withMargin ? `<span><i class="okl"></i>${t("wtLegendOk")}</span><span><i class="buf"></i>${t("wtLegendBuf")}</span>` : `<span><i class="band"></i>${t("wtLegendBand")}</span>`}${changes}</div>`;
     return `<div class="ag-wt-chart ${busy ? "busy" : ""}" data-wt-chart data-range="${range}">${head}<div class="ag-wt-wrap">${body}${busy ? loaderHtml(t("loading")) : ""}</div>${legend}</div>`;
   }
 
@@ -355,20 +390,18 @@ export class LogUi {
     const t = (k, v) => esc(this._t(k, v));
     const lang = this.host._hass?.locale?.language || this.host._lang;
     const narrow = this.host.hasAttribute("narrow");
-    const limits = this._watchLimits(w).slice(0, 2).sort((a, b) => a - b);
-    // Art der Grenze: seit 1.148.0 kennt sie der Vorfall (`op`), ältere werden wie bisher aus dem ersten Wert geschätzt
-    const side = !limits.length ? "" : ["above", "below", "outside"].includes(w.op) && (w.op === "outside") === (limits.length >= 2) ? w.op : this._watchSide(w, limits);
-    // "Wieder in Ordnung" (1.148.0, Wunsch des Nutzers 2026-12-05, Mockup vorfall-rueckkehr-v1, Variante A): die Grenze, um die Rückkehr-Spanne
-    // nach innen versetzt. Ohne Spanne (0 oder älterer Vorfall) gibt es keine eigene Linie: dann endet der Vorfall an der Grenze selbst.
-    const margin = Number.isFinite(Number(w.margin)) && w.margin !== null ? Number(w.margin) : 0;
-    const oks = !(margin > 0) ? [] : side === "above" ? [limits[0] - margin] : side === "below" ? [limits[0] + margin]
-      : side === "outside" && limits[0] + margin <= limits[1] - margin ? [limits[0] + margin, limits[1] - margin] : [];
     const { pts, t0, t1 } = view;
+    // Grenze abschnittsweise (1.156.0): ohne Änderung während des Vorfalls ein einziger Abschnitt über die ganze Grafik, wie bisher. Schilder,
+    // Seite und "In Ordnung" oben nennen den zuletzt geltenden Abschnitt.
+    const segs = this._watchSegs(w, t0, t1);
+    const { limits, side, oks } = segs[segs.length - 1];
+    const allLimits = [...new Set(segs.flatMap((g) => g.limits))];
+    const allOks = [...new Set(segs.flatMap((g) => g.oks))];
     // Die Werteachse steht seit 1.155.0 in einem eigenen Rand fester Breite (`.ag-wt-area`): ein Rand in Einheiten der Grafik wurde am Handy zu schmal
     // für "16 °C" (Meldung des Nutzers 2026-12-05)
     const W = 600, H = 200, L = 4, R = 8, T = 28, B = 24;
-    let lo = Math.min(...pts.map((p) => p[1]), ...limits, ...oks);
-    let hi = Math.max(...pts.map((p) => p[1]), ...limits, ...oks);
+    let lo = Math.min(...pts.map((p) => p[1]), ...allLimits, ...allOks);
+    let hi = Math.max(...pts.map((p) => p[1]), ...allLimits, ...allOks);
     if (hi - lo < 1e-9) { lo -= 1; hi += 1; }
     // Runde Schritte der Werteachse: höchstens fünf Hilfslinien
     const span = hi - lo;
@@ -384,12 +417,12 @@ export class LogUi {
     d += `H${x(t1).toFixed(1)}`;
     // Werteachse: Hilfslinien an runden Werten (nicht dicht an einer Grenze, die ihre eigene Beschriftung trägt)
     const ticksY = [];
-    for (let v = lo; v <= hi + 1e-9; v += stepY) if (![...limits, ...oks].some((l) => Math.abs(l - v) < stepY * 0.35)) ticksY.push(Math.round(v * 100) / 100);
+    for (let v = lo; v <= hi + 1e-9; v += stepY) if (![...allLimits, ...allOks].some((l) => Math.abs(l - v) < stepY * 0.35)) ticksY.push(Math.round(v * 100) / 100);
     // Zeitachse: Marken an runden Zeiten (Ortszeit), auf dem Handy weniger
     const stepX = (WT_STEPS.find((m) => (t1 - t0) / (m * 60000) <= (narrow ? 4 : 7)) || WT_STEPS[WT_STEPS.length - 1]) * 60000;
     const off = new Date(t0).getTimezoneOffset() * 60000;
     const ticksX = [];
-    for (let at = Math.ceil((t0 - off) / stepX) * stepX + off; at <= t1; at += stepX) if (Number(px(at)) > (L / W) * 100 + 5 && Number(px(at)) < 95) ticksX.push(at);
+    for (let at = Math.ceil((t0 - off) / stepX) * stepX + off; at <= t1; at += stepX) if (Number(px(at)) > (L / W) * 100 + 5 && Number(px(at)) < (narrow ? 88 : 95)) ticksX.push(at); // am Handy ragte "09:10 PM" sonst rechts hinaus
     const days = stepX >= 86400000;
     const tick = (at) => {
       const dt = new Date(at);
@@ -398,12 +431,22 @@ export class LogUi {
     // Beginn und Ende des Vorfalls stehen mit ihrer Uhrzeit auf der Zeitachse (statt sie zwischen den runden Zeiten schätzen zu müssen); eine
     // runde Zeit dicht daneben fällt weg, zwei dichte Marken rücken auseinander
     const startAt = new Date(w.start).getTime(), endAt = w.end ? new Date(w.end).getTime() : null;
-    const marks = [[startAt, "start"], ...(endAt !== null ? [[endAt, "end"]] : [])].filter(([at]) => at >= t0 && at <= t1).map(([at, kind]) => ({ at, kind, p: Math.min(Math.max(Number(px(at)), 0), narrow ? 87 : 95) })); // links hat die Marke Platz im Rand der Werteachse
+    const pMax = narrow ? 87 : 95;
+    const changes = segs.filter((g) => g.at !== null && g.at >= t0 && g.at <= t1).map((g) => [g.at, "chg"]);
+    const marks = [[startAt, "start"], ...(endAt !== null ? [[endAt, "end"]] : []), ...changes].filter(([at]) => at >= t0 && at <= t1).map(([at, kind]) => ({ at, kind, p: Math.min(Math.max(Number(px(at)), 0), pMax) })); // links hat die Marke Platz im Rand der Werteachse
     const gap = narrow ? 15 : 8;
-    if (marks.length === 2 && marks[1].p - marks[0].p < gap) { const mid = (marks[0].p + marks[1].p) / 2; marks[0].p = mid - gap / 2; marks[1].p = mid + gap / 2; }
+    if (!changes.length) {
+      if (marks.length === 2 && marks[1].p - marks[0].p < gap) { const mid = (marks[0].p + marks[1].p) / 2; marks[0].p = mid - gap / 2; marks[1].p = mid + gap / 2; }
+    } else {
+      // Mit Wechseln der Grenze: der Reihe nach auseinanderrücken, am rechten Rand zurückschieben
+      marks.sort((a, b) => a.p - b.p);
+      for (let i = 1; i < marks.length; i++) marks[i].p = Math.max(marks[i].p, marks[i - 1].p + gap);
+      if (marks[marks.length - 1].p > pMax) { marks[marks.length - 1].p = pMax; for (let i = marks.length - 2; i >= 0; i--) marks[i].p = Math.max(0, Math.min(marks[i].p, marks[i + 1].p - gap)); }
+    }
     for (let i = ticksX.length - 1; i >= 0; i--) if (marks.some((m) => Math.abs(m.p - Number(px(ticksX[i]))) < gap)) ticksX.splice(i, 1);
     // Pufferzone zwischen Grenze und "In Ordnung" (leicht getönt): dort bleibt die Regel ausgelöst
-    const buffers = !oks.length ? [] : side === "outside" ? [[y(limits[0]), y(oks[0])], [y(oks[1]), y(limits[1])]] : [[y(limits[0]), y(oks[0])]];
+    const buffers = segs.flatMap((g) => (!g.oks.length ? [] : g.side === "outside" ? [[y(g.limits[0]), y(g.oks[0])], [y(g.oks[1]), y(g.limits[1])]] : [[y(g.limits[0]), y(g.oks[0])]]).map(([a, b]) => [a, b, g]));
+    const sx = (g) => [x(g.from), x(g.to)];
     const id = `wt${String(w.id).replace(/[^a-z0-9]/gi, "")}${range}`;
     // Die Linie ist orange, solange ein Vorfall läuft (auch in der Pufferzone), sonst grau
     const spans = [];
@@ -418,11 +461,11 @@ export class LogUi {
     const label = this._t("wtChartLabel", { sensor: this._watchSensor(w) });
     const svg = `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="${esc(label)}">
       <defs><clipPath id="${id}o">${spans.map(([a, b]) => `<rect x="${a.toFixed(1)}" y="0" width="${(b - a).toFixed(1)}" height="${H}"/>`).join("")}</clipPath></defs>
-      ${buffers.map(([a, b]) => `<rect class="ag-wt-buf" x="${L}" y="${Math.min(a, b).toFixed(1)}" width="${W - L - R}" height="${Math.abs(b - a).toFixed(1)}"/>`).join("")}${bands}
+      ${buffers.map(([a, b, g]) => `<rect class="ag-wt-buf" x="${sx(g)[0].toFixed(1)}" y="${Math.min(a, b).toFixed(1)}" width="${(sx(g)[1] - sx(g)[0]).toFixed(1)}" height="${Math.abs(b - a).toFixed(1)}"/>`).join("")}${bands}
       ${ticksY.map((v) => `<line class="ag-wt-grid" x1="${L}" x2="${W - R}" y1="${y(v).toFixed(1)}" y2="${y(v).toFixed(1)}"/>`).join("")}
       ${ticksX.map((at) => `<line class="ag-wt-grid" x1="${x(at).toFixed(1)}" x2="${x(at).toFixed(1)}" y1="${H - B}" y2="${H - B + 5}"/>`).join("")}
-      ${limits.map((l) => `<line class="ag-wt-limit" x1="${L}" x2="${W - R}" y1="${y(l).toFixed(1)}" y2="${y(l).toFixed(1)}"/>`).join("")}
-      ${oks.map((l) => `<line class="ag-wt-ok" x1="${L}" x2="${W - R}" y1="${y(l).toFixed(1)}" y2="${y(l).toFixed(1)}"/>`).join("")}
+      ${segs.map((g, i) => g.limits.map((l) => `<line class="ag-wt-limit" data-seg="${i}" x1="${sx(g)[0].toFixed(1)}" x2="${sx(g)[1].toFixed(1)}" y1="${y(l).toFixed(1)}" y2="${y(l).toFixed(1)}"/>`).join("")).join("")}
+      ${segs.map((g, i) => g.oks.map((l) => `<line class="ag-wt-ok" data-seg="${i}" x1="${sx(g)[0].toFixed(1)}" x2="${sx(g)[1].toFixed(1)}" y1="${y(l).toFixed(1)}" y2="${y(l).toFixed(1)}"/>`).join("")).join("")}
       <path class="ag-wt-line" d="${d}"/>${spans.length ? `<path class="ag-wt-line out" clip-path="url(#${id}o)" d="${d}"/>` : ""}
       ${marks.map((m) => `<line class="ag-wt-edge ${m.kind}" x1="${x(m.at).toFixed(1)}" x2="${x(m.at).toFixed(1)}" y1="${T - 6}" y2="${H - B + 5}"/>`).join("")}</svg>`;
     const start = startAt;
@@ -436,14 +479,14 @@ export class LogUi {
     const okNear = oks.length > 0 && Math.abs(y(okAt) - y(pillAt)) < 24;
     // Ein Wert direkt auf der Zeitachse trägt keine Beschriftung (1.155.0): sie läge unter der Uhrzeit des Beginns; die Hilfslinie bleibt
     const yLabels = ticksY.filter((v) => y(v) < H - B - 12).map((v) => `<span class="ag-wt-lab y" style="top:${py(v)}%">${esc(this._num(v, w.unit))}</span>`).join("")
-      + limits.map((l) => `<span class="ag-wt-lab y lim" style="top:${py(l)}%">${esc(this._num(l, w.unit))}</span>`).join("")
-      + oks.map((l) => `<span class="ag-wt-lab y okl" style="top:${py(l)}%">${esc(this._num(l, w.unit))}</span>`).join("");
+      + allLimits.map((l) => `<span class="ag-wt-lab y lim" style="top:${py(l)}%">${esc(this._num(l, w.unit))}</span>`).join("")
+      + allOks.map((l) => `<span class="ag-wt-lab y okl" style="top:${py(l)}%">${esc(this._num(l, w.unit))}</span>`).join("");
     const labels = ticksX.map((at) => `<span class="ag-wt-lab x" style="left:${px(at)}%">${esc(tick(at))}</span>`).join("")
-      + marks.map((m) => `<span class="ag-wt-tick ${m.kind}" style="left:${m.p.toFixed(2)}%">${esc(tick(m.at))}</span>`).join("")
+      + marks.map((m) => `<span class="ag-wt-tick ${m.kind}" style="left:${m.p.toFixed(2)}%"${m.kind === "chg" ? ` title="${t("wtLimitChanged", { time: tick(m.at) })}" aria-label="${t("wtLimitChanged", { time: tick(m.at) })}"` : ""}>${esc(tick(m.at))}</span>`).join("")
       + (pill ? `<span class="ag-wt-pill" style="top:${py(pillAt)}%">${esc(pill)}</span>` : "")
       + (okPill ? `<span class="ag-wt-pill okl ${okNear ? "left" : ""}" style="top:${py(okAt)}%">${esc(okPill)}</span>` : "")
       + `<span class="ag-wt-flag" style="${flagAt > 55 ? "right:8px" : `left:${(flagAt + 1).toFixed(2)}%`}">${esc(flagText)}</span>`;
-    return `<div class="ag-wt-plot" data-pts="${pts.length}" data-side="${side}" data-ok="${oks.join("|")}">${yLabels}<div class="ag-wt-area">${svg}${labels}</div></div>`;
+    return `<div class="ag-wt-plot" data-pts="${pts.length}" data-side="${side}" data-ok="${oks.join("|")}" data-segs="${segs.length}">${yLabels}<div class="ag-wt-area">${svg}${labels}</div></div>`;
   }
 
   // Verlauf zum Vergleich holen (auf Abruf). Der Reiter wechselt sofort; eine Antwort für einen inzwischen verlassenen Zeitraum bleibt nur gemerkt
@@ -479,9 +522,13 @@ export class LogUi {
     const dot = w.seen === false ? `<i class="ag-unread-dot ag-wt-dot" role="img" aria-label="${t("wtUnread")}" title="${t("wtUnread")}"></i>` : "";
     const value = (text) => (text === "" || text === null || text === undefined ? "–" : `${text}${w.kind === "value" && w.unit ? ` ${w.unit}` : ""}`);
     const fact = (label, text) => `<div class="ag-wt-fact"><span class="ag-t2">${t(label)}</span><b>${esc(text)}</b></div>`;
+    // Die geltende Grenze; wurde sie während des Vorfalls geändert (1.156.0), dahinter klein die Uhrzeit der letzten Änderung
+    const lastChange = this._watchHistory(w).slice(-1)[0];
+    const changedAt = lastChange ? new Date(lastChange.at).toLocaleTimeString(this.host._hass?.locale?.language || this.host._lang, { hour: "2-digit", minute: "2-digit" }) : "";
+    const limitFact = `<div class="ag-wt-fact"><span class="ag-t2">${t("wtLimit")}</span><b>${esc(value(w.limit))}${changedAt ? ` <span class="ag-wt-chg">${t("wtLimitChangedAt", { time: changedAt })}</span>` : ""}</b></div>`;
     const facts = [
       fact("wtStart", `${this._day(w.start)}`), fact("wtEnd", open ? this._t("logRunning") : this._day(w.end)), fact("wtDuration", dur),
-      fact("wtSensor", this._watchSensor(w)), fact("wtLimit", value(w.limit)), fact("wtValueStart", value(w.value)),
+      fact("wtSensor", this._watchSensor(w)), limitFact, fact("wtValueStart", value(w.value)),
       ...(w.kind === "value" ? [fact("wtHigh", this._num(w.high, w.unit)), fact("wtLow", this._num(w.low, w.unit))] : []),
       ...(open ? [] : [fact("wtValueEnd", value(w.value_end))]),
     ].join("");

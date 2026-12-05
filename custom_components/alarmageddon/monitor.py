@@ -226,6 +226,23 @@ class MonitorEngine:
             if rule["id"] in self._active:
                 self._schedule_reminder(rule)
             self._evaluate(rule)
+        self._update_incidents(rules)
+
+    def _update_incidents(self, rules: list[dict[str, Any]]) -> None:
+        """
+        Vorfall (1.156.0): eine Regel, die nach dem Neuladen weiter läuft, kann eine neue Grenze, Art der Grenze oder Rückkehr-Spanne haben; der
+        offene Vorfall übernimmt sie mit Zeitpunkt. Eine Regel, die mit den neuen Werten nicht mehr ausgelöst ist, hat `_evaluate` schon beendet.
+        Zusatz: ein Fehler steht nur im Log.
+        """
+        if self._incidents is None:
+            return
+        now = dt_util.utcnow().isoformat()
+        for rule in rules:
+            try:
+                if (active := self._active.get(rule.get("id"))) is not None:
+                    self._incidents.update(rule["id"], self._context(rule, active.get("entity", "")), now)
+            except Exception:  # noqa: BLE001
+                _LOGGER.exception("%s: updating the limit of a monitoring incident failed", self.entry.title)
 
     @staticmethod
     def _leaves(rule: dict[str, Any]) -> list[dict[str, Any]]:

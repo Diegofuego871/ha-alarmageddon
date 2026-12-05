@@ -6,8 +6,8 @@ import { check, done, launch, open } from "../lib.mjs";
 
 const J = JSON.stringify;
 const T = {
-  de: { tabs: ["Vorfall", "1 Std.", "3 Std.", "24 Std.", "7 Tage"], pill: "Grenze: über 8 °C", pill2: "Grenze: über 70 %", ok: "In Ordnung: 7 °C oder tiefer", since: "Vorfall seit", ended: /^Vorfall .+ bis .+$/, none: "keinen Verlauf", failed: "konnte nicht geladen werden", legend: 5 },
-  en: { tabs: ["Incident", "1 h", "3 h", "24 h", "7 days"], pill: "Limit: above 8 °C", pill2: "Limit: above 70 %", ok: "OK: 7 °C or lower", since: "Incident since", ended: /^Incident .+ to .+$/, none: "no history", failed: "could not be loaded", legend: 5 },
+  de: { chg: "Grenze geändert", chgAt: "(geändert ", pill10: "Grenze: über 10 °C", ok9: "In Ordnung: 9 °C oder tiefer", tabs: ["Vorfall", "1 Std.", "3 Std.", "24 Std.", "7 Tage"], pill: "Grenze: über 8 °C", pill2: "Grenze: über 70 %", ok: "In Ordnung: 7 °C oder tiefer", since: "Vorfall seit", ended: /^Vorfall .+ bis .+$/, none: "keinen Verlauf", failed: "konnte nicht geladen werden", legend: 5 },
+  en: { chg: "Limit changed", chgAt: "(changed ", pill10: "Limit: above 10 °C", ok9: "OK: 9 °C or lower", tabs: ["Incident", "1 h", "3 h", "24 h", "7 days"], pill: "Limit: above 8 °C", pill2: "Limit: above 70 %", ok: "OK: 7 °C or lower", since: "Incident since", ended: /^Incident .+ to .+$/, none: "no history", failed: "could not be loaded", legend: 5 },
 };
 const browser = await launch();
 for (const lang of ["de", "en"]) {
@@ -129,6 +129,40 @@ for (const lang of ["de", "en"]) {
     await e.ev("r.querySelector('.ag-wt.open [data-log=\"wt-range\"][data-range=\"inc\"]').click(); return 1");
     check(`${tag}: "${t.tabs[0]}" zeigt weiter die Werte des Vorfalls`, await e.waitFor("return Number(r.querySelector('.ag-wt.open .ag-wt-plot')?.dataset.pts) === 6", 3000));
     await e.page.close();
+
+    // 1.156.0 (Entscheid des Nutzers 2026-12-05, Variante B "mit Verlauf"): die Grenze wurde während des Vorfalls von 8 auf 10 °C geändert. Die
+    // Grafik zeichnet sie abschnittsweise, der Wechsel steht mit seiner Uhrzeit auf der Zeitachse, die Schilder nennen die geltende Grenze.
+    const g = await open(browser, { mobile, lang, query: "&watch=sample&monitor=1&watchlimits=1" });
+    await g.page.waitForTimeout(400);
+    await g.tap('[data-tab="log"]');
+    await g.page.waitForTimeout(300);
+    await g.tap('[data-log="pane"][data-pane="watch"]');
+    await g.waitFor("return r.querySelectorAll('.ag-log-pane[data-pane=\"watch\"] .ag-wt').length === 2");
+    await g.ev("r.querySelector('.ag-log-pane[data-pane=\"watch\"] .ag-wt [data-log=\"wt-toggle\"]').click(); return 1");
+    await g.waitFor("return !!r.querySelector('.ag-wt.open [data-wt-chart] svg')");
+    const lim = await g.ev(`const c=r.querySelector('.ag-wt.open'); const p=c.querySelector('.ag-wt-plot'); const pb=p.getBoundingClientRect(); const mid=(x) => { const b=x.getBoundingClientRect(); return Math.round(b.left + b.width / 2); };
+      const lines=[...p.querySelectorAll('.ag-wt-limit')].map((l) => ({ seg: l.dataset.seg, x1: Number(l.getAttribute('x1')), x2: Number(l.getAttribute('x2')), y: Number(l.getAttribute('y1')) }));
+      const oks=[...p.querySelectorAll('.ag-wt-ok')].map((l) => ({ seg: l.dataset.seg, x1: Number(l.getAttribute('x1')), x2: Number(l.getAttribute('x2')), y: Number(l.getAttribute('y1')) }));
+      const tk=p.querySelector('.ag-wt-tick.chg'), ed=p.querySelector('.ag-wt-edge.chg');
+      return { segs: p.dataset.segs, ok: p.dataset.ok, lines, oks, pill: p.querySelector('.ag-wt-pill:not(.okl)')?.textContent || '', okPill: p.querySelector('.ag-wt-pill.okl')?.textContent || '',
+        ylim: [...p.querySelectorAll('.ag-wt-lab.y.lim')].map((x) => x.textContent), tick: tk?.textContent || '', title: tk?.getAttribute('title') || '', tickMid: tk ? mid(tk) : null, edgeMid: ed ? mid(ed) : null,
+        buf: p.querySelectorAll('.ag-wt-buf').length, legend: c.querySelector('.ag-wt-legend').textContent, fact: [...c.querySelectorAll('.ag-wt-fact')].map((f) => f.textContent).join(' | '),
+        outside: [...p.querySelectorAll('.ag-wt-lab, .ag-wt-tick, .ag-wt-pill, .ag-wt-flag')].filter((x) => { const b=x.getBoundingClientRect(); return b.left < pb.left - 0.5 || b.right > pb.right + 0.5; }).map((x) => [x.className, x.textContent, Math.round(x.getBoundingClientRect().left - pb.left), Math.round(x.getBoundingClientRect().right - pb.right)]) }`);
+    const [l0, l1] = lim.lines;
+    check(`${tag}: Grenze geändert: zwei Abschnitte, 8 °C bis zum Wechsel, danach 10 °C (höher), an derselben Stelle aneinander`,
+      lim.segs === "2" && lim.lines.length === 2 && l0.seg === "0" && l1.seg === "1" && Math.abs(l0.x2 - l1.x1) < 0.2 && l0.x1 < 5 && l1.x2 > 590 && l1.y < l0.y, J(lim.lines));
+    // Der Wechsel liegt vor 20 Minuten, der Vorfall begann vor 40: ungefähr in der Mitte der Zeitachse
+    const frac = (l0.x2 - 4) / (600 - 12);
+    check(`${tag}: der Wechsel steht an der richtigen Stelle der Zeitachse (etwa in der Mitte)`, frac > 0.4 && frac < 0.6, J(frac));
+    check(`${tag}: Marke "${t.chg}" mit Uhrzeit auf der Zeitachse, unter der senkrechten Linie des Wechsels`,
+      /^\d{1,2}:\d{2}/.test(lim.tick) && lim.title.startsWith(t.chg) && lim.title.endsWith(lim.tick) && lim.edgeMid !== null && Math.abs(lim.tickMid - lim.edgeMid) <= 14, J(lim));
+    check(`${tag}: die Schilder nennen die geltende Grenze: "${t.pill10}", "${t.ok9}"; die Werteachse beide Grenzen`,
+      lim.pill === t.pill10 && lim.okPill === t.ok9 && lim.ok === "9" && lim.ylim.includes("8 °C") && lim.ylim.includes("10 °C"), J(lim));
+    check(`${tag}: "In Ordnung" und Pufferzone je Abschnitt`, lim.oks.length === 2 && lim.oks[1].y < lim.oks[0].y && lim.buf === 2, J([lim.oks, lim.buf]));
+    check(`${tag}: Legende nennt "${t.chg} …", die Angaben die geltende Grenze mit "${t.chgAt}…)"`, lim.legend.includes(t.chg) && /10 °C/.test(lim.fact) && lim.fact.includes(t.chgAt), J([lim.legend, lim.fact]));
+    check(`${tag}: mit Wechsel der Grenze liegt keine Beschriftung ausserhalb der Grafik`, lim.outside.length === 0, J(lim.outside));
+    check(`${tag}: keine Fehler in der Konsole (Grenze geändert)`, g.errors.length === 0, g.errors.join(" | "));
+    await g.page.close();
   }
 }
 await browser.close();

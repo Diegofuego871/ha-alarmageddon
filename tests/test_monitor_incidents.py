@@ -13,7 +13,7 @@ import pytest
 from homeassistant.core import HomeAssistant
 
 from custom_components.alarmageddon import backup
-from custom_components.alarmageddon.const import INCIDENT_SAMPLES_MAX, INCIDENTS_KEEP, INCIDENTS_STORE_KEY
+from custom_components.alarmageddon.const import INCIDENT_LIMITS_MAX, INCIDENT_SAMPLES_MAX, INCIDENTS_KEEP, INCIDENTS_STORE_KEY
 from custom_components.alarmageddon.monitor_incidents import MonitorIncidents, valid_backup_incidents, valid_incident
 
 from .test_alarm import state
@@ -245,3 +245,148 @@ def test_kind_of_limit_and_margin_from_a_file_are_checked(op, margin, want) -> N
 def test_an_older_incident_without_margin_stays_valid() -> None:
     incident = valid_incident({"id": "a", "start": "2026-12-05T08:00:00+00:00", "limit": "8"})
     assert incident["op"] == "" and incident["margin"] is None and incident["limit"] == "8"
+
+
+# ----- Grenze während des Vorfalls geändert (1.156.0, Entscheid des Nutzers 2026-12-05, Variante B "mit Verlauf") -----
+
+
+async def _change_rule(hass: HomeAssistant, entry, rule: dict) -> None:
+    """Speichern lädt die Anlage neu; die Überwachung rechnet danach mit der neuen Regel."""
+    hass.config_entries.async_update_entry(entry, options={**entry.options, "monitors": [rule]})
+    await settle(hass)
+
+
+async def test_a_limit_changed_during_the_incident_is_kept_with_its_time(hass: HomeAssistant) -> None:
+    entry, _pushes = await _setup(hass, [_rule(_value(limit=8), hold=0, margin=1)])
+    await set_temp(hass, "12")
+    start = _incidents(entry).incidents[0]["start"]
+    await _change_rule(hass, entry, _rule(_value(limit=10), hold=0, margin=1))
+    (incident,) = _incidents(entry).incidents
+    assert incident["end"] is None  # 12 liegt auch über 10: derselbe Vorfall läuft weiter
+    # Oben steht die geltende Grenze, im Verlauf der Anfang und die Änderung
+    assert incident["limit"] == "10" and incident["op"] == "above" and incident["margin"] == 1
+    assert [x[1:] for x in incident["limits"]] == [["8", "above", 1.0], ["10", "above", 1.0]]
+    assert incident["limits"][0][0] == start and incident["limits"][1][0] > start
+    # Eine weitere Änderung kommt dazu, der Anfang bleibt
+    await _change_rule(hass, entry, _rule(_value(limit=10), hold=0, margin=2.5))
+    (incident,) = _incidents(entry).incidents
+    assert incident["margin"] == 2.5 and [x[1:] for x in incident["limits"]] == [["8", "above", 1.0], ["10", "above", 1.0], ["10", "above", 2.5]]
+    # Das Panel bekommt den Verlauf mit dem Vorfall
+    assert entry.runtime_data.incidents.public()[0]["limits"] == incident["limits"]
+
+
+async def test_an_unchanged_rule_adds_no_limit_history(hass: HomeAssistant) -> None:
+    entry, _pushes = await _setup(hass, [_rule(_value(limit=8), hold=0, margin=1)])
+    await set_temp(hass, "12")
+    await _change_rule(hass, entry, {**_rule(_value(limit=8), hold=0, margin=1), "name": "Neuer Name"})
+    await hass.config_entries.async_reload(entry.entry_id)
+    await settle(hass)
+    (incident,) = _incidents(entry).incidents
+    assert incident["end"] is None and "limits" not in incident and incident["limit"] == "8"
+
+
+async def test_a_changed_kind_of_limit_is_kept(hass: HomeAssistant) -> None:
+    entry, _pushes = await _setup(hass, [_rule(_value(limit=8), hold=0)])
+    await set_temp(hass, "12")
+    await _change_rule(hass, entry, _rule(_value(op="outside", limit=2, upper=10), hold=0))
+    (incident,) = _incidents(entry).incidents
+    assert incident["end"] is None and incident["limit"] == "2–10" and incident["op"] == "outside"
+    assert [x[1:] for x in incident["limits"]] == [["8", "above", 0.0], ["2–10", "outside", 0.0]]
+
+
+async def test_a_new_limit_that_is_no_longer_met_ends_the_incident(hass: HomeAssistant) -> None:
+    entry, _pushes = await _setup(hass, [_rule(_value(limit=8), hold=0)])
+    await set_temp(hass, "12")
+    await _change_rule(hass, entry, _rule(_value(limit=20), hold=0))
+    (incident,) = _incidents(entry).incidents
+    assert incident["end"] is not None and incident["reason"] == "ok" and "limits" not in incident
+
+
+async def test_updating_the_limit_that_fails_never_stops_the_rule(hass: HomeAssistant, monkeypatch, caplog) -> None:
+    entry, pushes = await _setup(hass, [_rule(_value(limit=8), hold=0)])
+    await set_temp(hass, "12")
+
+    def boom(*_args, **_kw):
+        raise RuntimeError("kaputt")
+
+    monkeypatch.setattr(MonitorIncidents, "update", boom)
+    await _change_rule(hass, entry, _rule(_value(limit=10), hold=0))
+    monitor = entry.runtime_data.monitor
+    assert "m1" in monitor._active and monitor._started
+    # Der Fehler bleibt beim Vorfall: der Start der Überwachung gilt nie als gescheitert
+    assert "updating the limit of a monitoring incident failed" in caplog.text and "starting the monitoring" not in caplog.text
+    await set_temp(hass, "6")
+    assert monitor._active == {} and len(pushes) == 2
+    # Auch ein Fehler im Vorfall selbst bleibt dort
+    monkeypatch.undo()
+    incidents = MonitorIncidents(hass, "x")
+    incidents.begin({"id": "m1", "name": "R"}, {"kind": "value", "number": 9.0, "entity": TEMP, "limit": "8"}, "2026-12-05T08:00:00+00:00")
+    monkeypatch.setattr(incidents, "_changed", boom)
+    incidents.update("m1", {"kind": "value", "entity": TEMP, "limit": "10", "op": "above"}, "2026-12-05T09:00:00+00:00")
+
+
+def test_update_ignores_another_sensor_and_closed_incidents(hass: HomeAssistant) -> None:
+    incidents = MonitorIncidents(hass, "x")
+    incidents.begin({"id": "m1", "name": "R"}, {"kind": "value", "number": 9.0, "entity": TEMP, "limit": "8", "op": "above", "margin": 0},
+                    "2026-12-05T08:00:00+00:00")
+    incidents.update("m1", {"kind": "value", "entity": "sensor.anderer", "limit": "10", "op": "above", "margin": 0}, "2026-12-05T09:00:00+00:00")
+    assert incidents.incidents[0]["limit"] == "8" and "limits" not in incidents.incidents[0]
+    incidents.end("m1", None, "2026-12-05T09:30:00+00:00")
+    incidents.update("m1", {"kind": "value", "entity": TEMP, "limit": "10", "op": "above", "margin": 0}, "2026-12-05T10:00:00+00:00")
+    assert incidents.incidents[0]["limit"] == "8" and "limits" not in incidents.incidents[0]
+
+
+def test_an_incident_before_1_148_counts_only_a_changed_limit(hass: HomeAssistant) -> None:
+    incidents = MonitorIncidents(hass, "x")
+    incidents.incidents = [valid_incident({"id": "a", "rule_id": "m1", "start": "2026-12-05T08:00:00+00:00", "kind": "value", "entity_id": TEMP, "limit": "8"})]
+    incidents.update("m1", {"kind": "value", "entity": TEMP, "limit": "8", "op": "above", "margin": 0.0}, "2026-12-05T09:00:00+00:00")
+    assert "limits" not in incidents.incidents[0] and incidents.incidents[0]["op"] == ""
+
+
+def test_the_limit_history_is_limited_and_keeps_the_beginning(hass: HomeAssistant) -> None:
+    incidents = MonitorIncidents(hass, "x")
+    incidents.begin({"id": "m1", "name": "R"}, {"kind": "value", "number": 99.0, "entity": TEMP, "limit": "0", "op": "above", "margin": 0},
+                    "2026-12-05T08:00:00+00:00")
+    for i in range(1, INCIDENT_LIMITS_MAX * 2):
+        incidents.update("m1", {"kind": "value", "entity": TEMP, "limit": str(i), "op": "above", "margin": 0}, f"2026-12-05T09:{i:02d}:00+00:00")
+    limits = incidents.incidents[0]["limits"]
+    assert len(limits) == INCIDENT_LIMITS_MAX and limits[0][1] == "0" and limits[-1][1] == str(INCIDENT_LIMITS_MAX * 2 - 1)
+    assert incidents.incidents[0]["limit"] == str(INCIDENT_LIMITS_MAX * 2 - 1)
+
+
+def test_the_limit_history_from_a_file_is_checked() -> None:
+    good = ["2026-12-05T08:00:00+00:00", "8", "above", 1]
+    raw = {"id": "a", "start": "2026-12-05T08:00:00+00:00", "limits": [
+        good,
+        ["kein Datum", "9", "above", 1],
+        ["2026-12-05T08:10:00+00:00", 9, "above", 1],
+        ["2026-12-05T08:20:00+00:00", "x" * 65, "above", 1],
+        ["2026-12-05T08:30:00+00:00", "9", "red;position:fixed", -1],
+        ["2026-12-05T08:40:00+00:00", "9", "below"],
+        "text",
+        {"at": 1},
+    ]}
+    incident = valid_incident(raw)
+    assert incident["limits"] == [["2026-12-05T08:00:00+00:00", "8", "above", 1.0], ["2026-12-05T08:30:00+00:00", "9", "", None]]
+    # Zu viele Einträge: der Anfang bleibt, die ältesten mittleren fallen weg
+    many = valid_incident({**raw, "limits": [[f"2026-12-05T{h:02d}:{m:02d}:00+00:00", str(h * 60 + m), "above", 0] for h in range(8, 10) for m in range(0, 60, 2)]})
+    assert len(many["limits"]) == INCIDENT_LIMITS_MAX and many["limits"][0][1] == "480" and many["limits"][-1][1] == "598"
+    # Kein gültiger Eintrag oder kein Feld: der Vorfall bleibt ohne Verlauf (wie vor 1.156.0)
+    assert "limits" not in valid_incident({**raw, "limits": ["x"]}) and "limits" not in valid_incident({**raw, "limits": "8"})
+
+
+async def test_the_limit_history_is_part_of_the_backup(hass: HomeAssistant) -> None:
+    entry, _pushes = await _setup(hass, [_rule(_value(limit=8), hold=0)])
+    await set_temp(hass, "12")
+    await _change_rule(hass, entry, _rule(_value(limit=10), hold=0))
+    entry = hass.config_entries.async_get_entry(entry.entry_id)
+    await set_temp(hass, "6")
+    data = json.loads(json.dumps(await backup.async_export(hass, "1.156.0")))
+    (exported,) = data["systems"][0]["log"]["incidents"]
+    assert [x[1] for x in exported["limits"]] == ["8", "10"]
+    assert _incidents(entry).async_delete(exported["id"]) == "ok"
+    await backup.async_restore(hass, backup.validate(json.loads(json.dumps(data)), hass))
+    await settle(hass)
+    entry = hass.config_entries.async_get_entry(entry.entry_id)
+    (back,) = _incidents(entry).incidents
+    assert back["limits"] == exported["limits"] and back["limit"] == "10"

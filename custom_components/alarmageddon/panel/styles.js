@@ -1300,6 +1300,11 @@ dialog.ag-sheetdlg > .ag-dlg-btns { margin: 0; bottom: 0; }
 .ag-wt-ok { stroke: var(--ag-success, #43a047); stroke-width: 1.8; stroke-dasharray: 7 5; vector-effect: non-scaling-stroke; }
 .ag-wt-tick { position: absolute; bottom: 3px; transform: translateX(-50%); padding: 3px 6px; border-radius: 6px; font-size: 11px; font-weight: 700; line-height: 1; white-space: nowrap; font-variant-numeric: tabular-nums; pointer-events: none; color: #231800; background: var(--ag-warning); }
 .ag-wt-tick.end { color: #fff; background: var(--ag-success, #43a047); }
+/* 1.156.0: Wechsel der Grenze während des Vorfalls, neutral (weder Wartung noch Alarm) */
+.ag-wt-tick.chg { color: var(--ag-card, #fff); background: var(--ag-text2); }
+.ag-wt-edge.chg { stroke: var(--ag-text2); stroke-width: 1.4; stroke-dasharray: 3 3; }
+.ag-wt-legend i.chg { width: 0; height: 12px; border-top: 0; border-left: 2px dashed var(--ag-text2); }
+.ag-wt-chg { font-weight: 400; font-size: 12px; color: var(--ag-text2); white-space: nowrap; }
 .ag-wt-lab.y.okl { color: var(--ag-success, #43a047); font-weight: 600; }
 .ag-wt-pill.okl { background: var(--ag-success, #43a047); } .ag-wt-pill.okl.left { right: auto; left: 60px; }
 .ag-wt-legend i.okl { border-top: 2px dashed var(--ag-success, #43a047); } .ag-wt-legend i.buf { height: 11px; border: 0; border-radius: 3px; background: color-mix(in srgb, var(--ag-text) 16%, transparent); }

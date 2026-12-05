@@ -153,6 +153,8 @@
         value: "71", value_end: "66", high: 78, low: 66, samples: curve(3000, 2820, [71, 74, 78, 76, 72, 66]), seen: true },
     ];
     window.__systems[0].incident_unseen = { id: window.__watch[0].id, running: true };
+    // &watchlimits=1 (1.156.0): beim laufenden Vorfall wurde die Grenze vor 20 Minuten von 8 auf 10 °C geändert, oben steht die geltende
+    if (params.get("watchlimits")) Object.assign(window.__watch[0], { limit: "10", limits: [[at(40), "8", "above", 1], [at(20), "10", "above", 1]] });
   }
   if (params.get("alarmunseen") && window.__systems[0]) window.__systems[0].alarm_unseen = { id: iso((params.get("alarmunseen") === "running" ? 2 : 95) * 60e3), running: params.get("alarmunseen") === "running" };
   if (params.get("wizard") && window.__systems[0]) window.__systems[0].wizard = { state: params.get("wizard"), until: params.get("wzuntil") || null, step: params.get("wzstep") || "welcome" };

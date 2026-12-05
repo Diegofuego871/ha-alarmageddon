@@ -5,7 +5,7 @@ Löst eine Regel der Überwachung aus, hält die Anlage das als Vorfall fest: Be
 die Werte während des Vorfalls für eine kleine Grafik. Ein Vorfall ist **kein Alarm**: er steht im Protokoll in einem eigenen Reiter, hat ein
 eigenes "gelesen/ungelesen" und einen orangen Kreis im Kopf, nie den roten des Alarms, und er löst nie etwas aus.
 
-Die Vorfälle sind Zusatz zur Überwachung: jede Methode, die die Überwachung aufruft (`begin`, `sample`, `end`), fängt alles ab. Ein Fehler hier hält
+Die Vorfälle sind Zusatz zur Überwachung: jede Methode, die die Überwachung aufruft (`begin`, `update`, `sample`, `end`), fängt alles ab. Ein Fehler hier hält
 nie eine Regel, einen Schritt oder eine Meldung auf.
 """
 
@@ -19,7 +19,7 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
-from .const import INCIDENT_SAMPLES_MAX, INCIDENTS_KEEP, INCIDENTS_STORE_KEY, KEEP_DAYS, LOG_BACKUP_TEXT_MAX
+from .const import INCIDENT_LIMITS_MAX, INCIDENT_SAMPLES_MAX, INCIDENTS_KEEP, INCIDENTS_STORE_KEY, KEEP_DAYS, LOG_BACKUP_TEXT_MAX
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -60,6 +60,18 @@ def _margin(value: Any) -> float | None:
     return number if number is not None and 0 <= number <= 1e9 else None
 
 
+def _limit_entry(item: Any) -> list[Any] | None:
+    """Ein Eintrag im Verlauf der Grenze: [Zeit, Grenze als Text, Art der Grenze, Rückkehr-Spanne], jedes Feld geprüft wie am Vorfall selbst."""
+    if not isinstance(item, list) or len(item) != 4 or not _iso(item[0]) or not isinstance(item[1], str) or len(item[1]) > 64:
+        return None
+    return [item[0], item[1], item[2] if item[2] in OPS else "", _margin(item[3])]
+
+
+def _trim_limits(limits: list[list[Any]]) -> list[list[Any]]:
+    """Höchstens INCIDENT_LIMITS_MAX Einträge: der Anfang bleibt (sonst fehlte der Grafik die Grenze am Beginn), die ältesten mittleren fallen weg."""
+    return limits if len(limits) <= INCIDENT_LIMITS_MAX else [limits[0], *limits[-(INCIDENT_LIMITS_MAX - 1):]]
+
+
 def valid_incident(raw: Any) -> dict[str, Any] | None:
     """
     Ein Vorfall aus Ablage oder Backup: jedes Feld einzeln geprüft, Unbekanntes fällt weg; None, wenn Kennung oder Beginn fehlen. Die Datei eines
@@ -74,7 +86,8 @@ def valid_incident(raw: Any) -> dict[str, Any] | None:
         if isinstance(item, list) and len(item) == 2 and _iso(item[0]) and _number(item[1]) is not None:
             samples.append([item[0], _number(item[1])])
     end = raw.get("end") if _iso(raw.get("end")) else None
-    return {
+    limits = [entry for entry in (_limit_entry(item) for item in (raw.get("limits") if isinstance(raw.get("limits"), list) else [])[:INCIDENT_LIMITS_MAX * 4]) if entry is not None]
+    incident = {
         "id": raw["id"],
         "rule_id": _text(raw.get("rule_id"), 64),
         "rule": _text(raw.get("rule")),
@@ -95,6 +108,10 @@ def valid_incident(raw: Any) -> dict[str, Any] | None:
         "samples": samples,
         "seen": raw.get("seen") is not False,
     }
+    if limits:
+        # Nur, wenn die Grenze während des Vorfalls geändert wurde (1.156.0); ein älterer Vorfall bleibt ohne das Feld, wie er war
+        incident["limits"] = _trim_limits(limits)
+    return incident
 
 
 def valid_backup_incidents(raw: Any) -> list[dict[str, Any]]:
@@ -192,6 +209,36 @@ class MonitorIncidents:
             _LOGGER.exception("Recording a monitoring incident failed")
 
     @callback
+    def update(self, rule_id: str, values: dict[str, Any], now: str) -> None:
+        """
+        Die Regel eines offenen Vorfalls wurde geändert (1.156.0, Entscheid des Nutzers 2026-12-05, Variante B "mit Verlauf"): die Überwachung rechnet
+        nach dem Neuladen mit der neuen Grenze, Art der Grenze oder Rückkehr-Spanne, also muss der Vorfall sie auch kennen, sonst zeichnet die Grafik
+        falsche Linien. Oben steht immer die geltende Grenze, `limits` hält den Anfang und jede Änderung mit ihrem Zeitpunkt fest.
+        """
+        try:
+            incident = self.open_for(rule_id)
+            if incident is None:
+                return
+            entity = _text(values.get("entity"), 255)
+            if incident["entity_id"] and entity != incident["entity_id"]:
+                return  # ein anderer Sensor: seine Grenze gehört nicht in die Grafik dieses Vorfalls
+            if ("value" if values.get("kind") == "value" else "state") != incident["kind"]:
+                return
+            limit = _text(values.get("limit"), 64)
+            op = values.get("op") if values.get("op") in OPS else ""
+            margin = _margin(values.get("margin"))
+            # Vorfälle vor 1.148.0 kennen Art und Spanne nicht: fehlende Angaben sind keine Änderung, nur die Grenze selbst zählt dort
+            changed = limit != incident["limit"] or (incident["op"] != "" and op != incident["op"]) or (incident["margin"] is not None and margin != incident["margin"])
+            if not changed:
+                return
+            limits = incident.get("limits") if isinstance(incident.get("limits"), list) and incident.get("limits") else [[incident["start"], incident["limit"], incident["op"], incident["margin"]]]
+            incident["limits"] = _trim_limits([*limits, [now, limit, op, margin]])
+            incident["limit"], incident["op"], incident["margin"] = limit, op, margin
+            self._changed()
+        except Exception:  # noqa: BLE001 - Zusatz: die Regel läuft mit der neuen Grenze weiter
+            _LOGGER.exception("Updating the limit of a monitoring incident failed")
+
+    @callback
     def sample(self, rule_id: str, value: float | None, now: str) -> None:
         """Ein neuer Wert des auslösenden Sensors während des Vorfalls: höchster und tiefster Wert, dazu ein Punkt der Grafik."""
         try:
@@ -272,7 +319,7 @@ class MonitorIncidents:
 
     def export(self) -> list[dict[str, Any]]:
         """Für das Backup: nur beendete Vorfälle (ein laufender wird noch geschrieben), als Kopie."""
-        return [{**i, "samples": [list(s) for s in i["samples"]]} for i in self.incidents if i["end"] is not None]
+        return [{**i, "samples": [list(s) for s in i["samples"]], **({"limits": [list(x) for x in i["limits"]]} if i.get("limits") else {})} for i in self.incidents if i["end"] is not None]
 
     @callback
     def async_import(self, incidents: list[dict[str, Any]]) -> int:

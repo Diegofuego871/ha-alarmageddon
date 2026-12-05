@@ -7,7 +7,21 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [1.156.0] - 2026-12-05
+
+Enthält die Änderungen aus 1.155.0.
+
+### Hinzugefügt
+
+- Protokoll › Überwachung: ändert man bei einer laufenden Regel die Grenze, die Art der Grenze oder die Rückkehr-Spanne, übernimmt der laufende Vorfall die neuen Werte mit Uhrzeit. Die Grafik zeichnet Grenze, "In Ordnung" und Pufferzone abschnittsweise (bis zur Änderung der alte Wert, danach der neue), auf der Zeitachse steht eine graue Marke mit der Uhrzeit der Änderung, die Schilder nennen den geltenden Wert, und die Angabe "Grenze" trägt "(geändert HH:MM)". Bisher behielt der Vorfall die Werte vom Auslösen. Ältere Vorfälle sehen aus wie bisher.
+
+### Behoben
+
+- Grafik eines Vorfalls am Handy: eine lange Uhrzeit der Zeitachse (zum Beispiel "09:10 PM") ragte rechts über den Rand.
+
 ## [1.155.0] - 2026-12-05
+
+Nicht veröffentlicht; enthalten in 1.156.0.
 
 ### Hinzugefügt
 
@@ -3464,7 +3478,7 @@ Erste Vorabversion: der Kern der Alarmanlage mit Unterstützung für Apple HomeK
 - **Neustart:** Zustand, Verzögerungen und Alarm laufen nach einem Neustart oder beim Ändern der Optionen weiter. Eine Eingangsverzögerung, die während des Neustarts abgelaufen ist, wird zum Alarm. Ein Sensor, der aus "nicht verfügbar" als offen zurückkommt, löst nicht aus.
 - **Sprachen:** Englisch und Deutsch.
 
-[1.155.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.155.0
+[1.156.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.156.0
 [1.154.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.154.0
 [1.150.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.150.0
 [1.148.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.148.0
