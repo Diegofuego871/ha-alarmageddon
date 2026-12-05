@@ -183,9 +183,10 @@ button { font: inherit; color: inherit; }
 .ag-sys-sub { font-size: 12.5px; color: var(--ag-text2); margin-top: 2px; font-variant-numeric: tabular-nums; }
 .ag-sys .ag-seg { align-self: stretch; }
 /* Handy mit vier Modi (Aus, Anwesend, Abwesend, Nacht): Symbol und Text passen nicht nebeneinander in ein Viertel der Breite, die
-   Beschriftungen liefen ineinander. Dort nur der Text; so sitzt auch die Kapsel des gewählten Modus genau um ihr Wort. */
-:host([narrow]) .ag-sys .ag-seg:has(> button:nth-of-type(4)) > button { padding-left: 2px; padding-right: 2px; }
-:host([narrow]) .ag-sys .ag-seg:has(> button:nth-of-type(4)) > button > svg { display: none; }
+   Beschriftungen liefen ineinander. Dort steht das Symbol über dem Text (seit 1.143.0, Wunsch des Nutzers 2026-12-05: jede Reiterleiste trägt
+   Symbole; bis 1.142.x fiel es dort weg); die Kapsel des gewählten Modus sitzt weiter genau um ihren Reiter. */
+:host([narrow]) .ag-sys .ag-seg:has(> button:nth-of-type(4)) > button { flex-direction: column; justify-content: center; gap: 2px; padding: 6px 2px 5px; line-height: 1.2; }
+:host([narrow]) .ag-sys .ag-seg:has(> button:nth-of-type(4)) > button > svg { flex: none; }
 .ag-rows { display: flex; flex-direction: column; border-top: 1px solid var(--ag-divider); }
 .ag-row { display: flex; align-items: center; gap: 10px; padding: 10px 2px; border-bottom: 1px solid var(--ag-divider); font-size: 13.5px; min-width: 0; }
 .ag-row:last-child { border-bottom: 0; }
@@ -994,6 +995,11 @@ textarea.ag-input { height: auto; padding: 10px 12px; resize: vertical; }
 .ag-rtghead { display: flex; align-items: center; gap: 10px; margin: 6px 0; flex-wrap: wrap; }
 /* Papierkorb der Gruppe direkt neben dem Und/Oder, nicht am rechten Rand: so ist klar, dass er die ganze Gruppe löscht */
 .ag-rtghead > .ag-iconbtn { margin-left: 8px; }
+/* Reiterleisten mit Symbol und Text in den Editoren der Routinen und der Überwachung (1.143.0: Verknüpfung, Grenze eines Messwerts, Art des Schritts):
+   auf dem Handy steht das Symbol über dem Text und der Text darf umbrechen, damit nie ein Reiter abgeschnitten wird (bis 1.142.x ragte "Push-Meldung"
+   in der Art des Schritts über den nächsten Reiter) */
+.ag-seg.ag-stackseg > button > .ag-ic { flex: none; }
+:host([narrow]) .ag-seg.ag-stackseg > button { flex-direction: column; justify-content: flex-start; gap: 2px; white-space: normal; line-height: 1.2; padding: 6px 8px 5px; }
 .ag-rtadd { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 6px; }
 .ag-rtnote, .ag-rtdays { flex-basis: 100%; }
 .ag-rtnone { padding: 12px 0; }

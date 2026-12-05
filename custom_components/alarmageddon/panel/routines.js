@@ -452,8 +452,8 @@ export class RoutinesUi {
   }
 
   _opSeg(path, op) {
-    return `<div class="ag-seg small ag-rtop" role="tablist" data-seg="op-${path || "root"}">${[["and", "rtOpAnd"], ["or", "rtOpOr"]]
-      .map(([k, label]) => `<button role="tab" data-sys="rt-op" data-path="${path}" data-value="${k}" class="${op === k ? "on" : ""}" aria-selected="${op === k}"><span>${esc(this._t(label))}</span></button>`)
+    return `<div class="ag-seg small ag-rtop ag-stackseg" role="tablist" data-seg="op-${path || "root"}">${[["and", "rtOpAnd", "checkAll"], ["or", "rtOpOr", "check"]]
+      .map(([k, label, icon]) => `<button role="tab" data-sys="rt-op" data-path="${path}" data-value="${k}" class="${op === k ? "on" : ""}" aria-selected="${op === k}">${ic(icon, 18)}<span>${esc(this._t(label))}</span></button>`)
       .join("")}</div>`;
   }
 

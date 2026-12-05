@@ -13,7 +13,7 @@
 
 const V = new URL(import.meta.url).search;
 const { ic, esc, iconTitle, errText } = await import(`./common.js${V}`);
-const { polyArea, labelPoint } = await import(`./plan.js${V}`);
+const { polyArea, labelPoint, floorIcon } = await import(`./plan.js${V}`);
 
 const SPEEDS = [0.5, 1, 2, 4];
 const TICK_MS = 60; // Takt der Wiedergabe
@@ -258,7 +258,7 @@ export class ReplayUi {
       const red = here.some(([e]) => e === s.record.sensor);
       const dot = here.length ? `<i class="ag-rp-dot ${red ? "r" : ""}" title="${esc(this._t("rpFloorCount", { n: here.length }))}">${here.length}</i>` : "";
       const on = f.id === s.floorId;
-      return `<button type="button" role="tab" data-rp="floor" data-id="${esc(f.id)}" class="${on ? "on" : ""}" aria-selected="${on}" title="${esc(f.name)}"><span>${esc(narrow ? f.short || f.name : f.name)}</span>${dot}</button>`;
+      return `<button type="button" role="tab" data-rp="floor" data-id="${esc(f.id)}" class="${on ? "on" : ""}" aria-selected="${on}" title="${esc(f.name)}">${floorIcon(f)}<span>${esc(narrow ? f.short || f.name : f.name)}</span>${dot}</button>`;
     }).join("");
     return `<div class="ag-seg small ag-rp-floors" role="tablist" data-seg="rpfloor" aria-label="${esc(this._t("rpFloors"))}">${tabs}</div>`;
   }
