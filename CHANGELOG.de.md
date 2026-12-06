@@ -11,7 +11,8 @@ die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
 ### Behoben
 
-- Fenster der Backups: die Knöpfe "Exportieren" und "Importieren" trugen Winkel, die im Panel sonst "Menü aufklappen" oder "verschieben" bedeuten. Jetzt tragen sie Datei-Pfeile wie Home Assistant: "Exportieren" den Pfeil nach unten auf eine Linie (dasselbe Symbol wie "Herunterladen" in jeder Zeile: die Datei kommt auf dein Gerät), "Importieren" den Pfeil nach oben von einer Linie weg (die Datei geht zu Home Assistant).
+- Fenster der Backups: die Knöpfe "Exportieren" und "Importieren" trugen Winkel, die im Panel sonst "Menü aufklappen" oder "verschieben" bedeuten. Jetzt tragen sie Datei-Pfeile, im ganzen Panel gleich: was hinausgeht, zeigt vom Strich weg ("Exportieren", "Herunterladen" in jeder Zeile der Backups, "Als CSV exportieren" im Protokoll), was hereinkommt, zeigt auf den Strich ("Importieren", Datei wählen für einen eigenen Ton oder ein Planbild).
+- Rückfragen: der Fokusring eines roten Knopfs (Löschen, Entfernen) ist ebenfalls rot, nicht mehr in der Akzentfarbe.
 
 ## [1.162.0] - 2026-12-06
 

@@ -1,0 +1,53 @@
+"""Symbole für Dateien im Panel (1.162.1, Wunsch und Entscheide des Nutzers 2026-12-06).
+
+Was hinausgeht (Exportieren, Backup herunterladen, CSV exportieren), zeigt vom Strich weg (`fileOut`); was hereinkommt (Importieren,
+Ton hochladen, Planbild wählen), zeigt auf den Strich (`fileIn`). Überall gleich, nie die Winkel `arrowDown`/`arrowUp` (sie bedeuten im
+Panel "Menü aufklappen" oder "verschieben").
+"""
+
+from __future__ import annotations
+
+import re
+from pathlib import Path
+
+import pytest
+
+PANEL = Path(__file__).resolve().parents[1] / "custom_components" / "alarmageddon" / "panel"
+
+# (Datei, Kennzeichen des Knopfs in derselben Zeile, erwartetes Symbol)
+BUTTONS = [
+    ("system.js", 'data-sys="export"', "fileOut"),
+    ("system.js", 'btn("bk-download"', "fileOut"),
+    ("log.js", 'data-log="export-csv"', "fileOut"),
+    ("system.js", 'data-sys="import"', "fileIn"),
+    ("customsounds.js", "ag-up-choose", "fileIn"),
+    ("planedit.js", 'data-pe="fl-pick"', "fileIn"),
+]
+
+
+def _icons(line: str) -> list[str]:
+    """Namen der Symbole einer Zeile: ic("name") und btn(..., "name", ...)."""
+    return re.findall(r'ic\("(\w+)"', line) + re.findall(r'btn\("[\w-]+", "(\w+)"', line)
+
+
+@pytest.mark.parametrize(("name", "marker", "icon"), BUTTONS)
+def test_file_buttons_use_the_file_arrows(name: str, marker: str, icon: str) -> None:
+    lines = [line for line in (PANEL / name).read_text(encoding="utf-8").splitlines() if marker in line]
+    assert lines, f"{marker} fehlt in {name}"
+    for line in lines:
+        icons = _icons(line)
+        assert icon in icons, (name, marker, icons)
+        other = "fileIn" if icon == "fileOut" else "fileOut"
+        assert other not in icons and "arrowDown" not in icons and "arrowUp" not in icons, (name, marker, icons)
+
+
+def test_file_arrows_point_the_right_way() -> None:
+    """fileIn hat die Spitze unten auf dem Strich (y = 20), fileOut oben, weg vom Strich (y = 2)."""
+    common = (PANEL / "common.js").read_text(encoding="utf-8")
+    paths = dict(re.findall(r'^\s*(fileIn|fileOut): "([^"]+)"', common, re.M))
+    assert set(paths) == {"fileIn", "fileOut"}
+    assert "L12,20L" in paths["fileIn"] and "M12,20H2V22H22" in paths["fileIn"]
+    assert "L12,2L" in paths["fileOut"] and "M2,20H22V22H2" in paths["fileOut"]
+    # Die alten Namen gibt es nicht mehr: ein Symbol, eine Bedeutung
+    for old in ("arrowLine:", "arrowLineUp:", "upload:"):
+        assert old not in common

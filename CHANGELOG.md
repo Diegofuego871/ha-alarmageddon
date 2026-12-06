@@ -11,7 +11,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
-- Backups window: the buttons "Export" and "Import" showed angle brackets that elsewhere in the panel mean "open a menu" or "move". They now show file arrows like Home Assistant: "Export" the arrow down onto a line (the same symbol as "Download" in each row: the file goes to your device), "Import" the arrow up from a line (the file goes to Home Assistant).
+- Backups window: the buttons "Export" and "Import" showed angle brackets that elsewhere in the panel mean "open a menu" or "move". They now show file arrows, the same everywhere in the panel: what goes out points away from the line ("Export", "Download" in each row of the backups, "Export as CSV" in the log), what comes in points onto the line ("Import", choosing a file for your own sound or a floor plan image).
+- Confirmations: the focus ring of a red button (delete, remove) is red as well, no longer in the accent colour.
 
 ## [1.162.0] - 2026-12-06
 

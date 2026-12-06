@@ -50,11 +50,11 @@ export function uploadHtml(t, host, ui, attr) {
       <button type="button" class="ag-btn" ${attr("cs-cancel")} ${ui.busy ? "disabled" : ""}>${esc(t("cancel"))}</button></div></div>`;
 }
 
-// Dateiwahl (1.63.0, Wunsch des Nutzers): ein Knopf im Stil des Panels mit Upload-Symbol statt des Felds des Browsers. Dieses zeigte auf
+// Dateiwahl (1.63.0, Wunsch des Nutzers): ein Knopf im Stil des Panels mit dem Datei-Pfeil (fileIn) statt des Felds des Browsers. Dieses zeigte auf
 // Deutsch "Choose File" (der Browser übersetzt es nicht) und auf dem iPhone nach der Wahl ein leeres Viereck vor dem Namen. Das echte Feld liegt
 // unsichtbar über dem Knopf (nicht "hidden": so öffnet ein Tippen die Auswahl in jedem Browser, auch auf dem iPhone); daneben steht der Name.
 function pickHtml(t, accept, file) {
-  return `<div class="ag-up-pick"><label class="ag-btn ag-up-choose">${ic("upload", 18)}<span>${esc(t("upChoose"))}</span><input class="ag-up-input" type="file" accept="${accept}" data-cs="file" aria-label="${esc(t("upChoose"))}"></label>
+  return `<div class="ag-up-pick"><label class="ag-btn ag-up-choose">${ic("fileIn", 18)}<span>${esc(t("upChoose"))}</span><input class="ag-up-input" type="file" accept="${accept}" data-cs="file" aria-label="${esc(t("upChoose"))}"></label>
     <span class="ag-up-name ${file ? "" : "ag-t2"}" data-cs="file-name" data-empty="${esc(t("upNoFile"))}">${esc(file ? file.name : t("upNoFile"))}</span></div>`;
 }
 

@@ -945,7 +945,7 @@ export class LogUi {
     // Bereichs (hier "Alarme" und "Alle Ereignisse"), erst darunter Zeitraum und Anlage. Dieselben Klassen wie dort (.ag-cfg, .ag-subs).
     return `<div class="ag-cfg ag-head ag-log-panes ${this.host.hasAttribute("narrow") ? "narrow" : ""}">${this._panesHtml()}</div><div class="ag-tools ag-log-tools"><div class="ag-log-fields">${this._toolsHtml()}</div></div><div class="ag-log-body">${this.systems ? this._body() : ""}</div>
       <div class="ag-foot ag-log-foot"><span class="ag-t2 ag-log-count"></span><span class="ag-grow"></span>
-        <button class="ag-iconbtn" data-log="export-csv" title="${esc(this._t("logExportHint"))}" aria-label="${esc(this._t("logExportCsv"))}">${ic("arrowLine", 22)}</button></div>`;
+        <button class="ag-iconbtn" data-log="export-csv" title="${esc(this._t("logExportHint"))}" aria-label="${esc(this._t("logExportCsv"))}">${ic("fileOut", 22)}</button></div>`;
   }
 
   // Anzeige des gewählten Zeitraums mit Datum, damit klar ist, was die Liste zeigt

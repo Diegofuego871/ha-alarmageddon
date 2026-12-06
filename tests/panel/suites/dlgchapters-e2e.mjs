@@ -50,6 +50,9 @@ for (const lang of ["de", "en"]) {
       if (d.cf) {
         const c = await s.ev(`const d=r.getElementById('${d.id}'); const b=d.getBoundingClientRect(); const i=d.querySelector('.ag-cf-ic'); return { open: d.open, svg: !!i?.querySelector('svg'), size: i ? Math.round(i.getBoundingClientRect().width) : 0, danger: !!i?.classList.contains('danger'), title: !!d.querySelector('h3.ag-ttl.ag-cf-t'), small: b.width <= 362, mid: Math.abs(b.left + b.width / 2 - innerWidth / 2) < 2 && Math.abs(b.top + b.height / 2 - innerHeight / 2) < 2, x: !!d.querySelector('[data-dlg-x]') }`);
         check(`${tag}: ${d.name}: die einheitliche Rückfrage (Symbol im Kreis ${d.danger ? "rot" : "orange"}, klein in der Mitte, ohne X)`, c.open && c.svg && c.size >= 50 && c.danger === d.danger && c.title && c.small && c.mid && !c.x, JSON.stringify(c));
+        // 1.162.1 (Wunsch des Nutzers 2026-12-06): der Fokusring des Knopfs hat die Farbe des Knopfs; ein roter Knopf nie einen Ring in der Akzentfarbe
+        const ring = await s.ev(`const b=r.getElementById('${d.id}').querySelector('[data-c="yes"], .ag-btn.danger, .ag-btn.primary'); const st=getComputedStyle(b); return { fv: b.matches(':focus-visible'), ring: st.outlineColor, bg: st.backgroundColor, style: st.outlineStyle, danger: b.classList.contains('danger') }`);
+        check(`${tag}: ${d.name}: der Knopf hat beim Öffnen den Fokus, sein Ring hat seine Farbe (${d.danger ? "rot" : "Akzentfarbe"})`, ring.fv && ring.style === "solid" && ring.ring === ring.bg && ring.danger === d.danger, JSON.stringify(ring));
         await s.ev(`const d=r.getElementById('${d.id}'); d.close(); return 1`);
         if (d.after) await s.ev(d.after);
         continue;

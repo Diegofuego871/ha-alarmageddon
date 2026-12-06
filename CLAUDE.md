@@ -564,6 +564,8 @@ Klassen und Präfix (`--ag-`) für Alarmageddon neu. Details in
 `docs/DESIGN.md`.
 
 - **Runde Knöpfe sind überall gleich (seit 1.155.0, Wunsch des Nutzers 2026-12-05):** 44 px, Abstand 10 px, am Handy 14 px (`.ag-wf-btns`); auch Schloss und Stift des Plans (`.ag-pl-headbtns`) und die Diskette neben den Stockwerken (`.ag-pl-save`, seit 1.156.1; Suite `planview-e2e.mjs`). Nie wieder eine eigene Grösse für eine Reihe runder Knöpfe ohne Absprache.
+- **Datei-Pfeile (seit 1.162.1, Wunsch und Entscheide des Nutzers 2026-12-06):** was hinausgeht, zeigt vom Strich weg (`fileOut`: Exportieren, Backup herunterladen, CSV exportieren), was hereinkommt, zeigt auf den Strich (`fileIn`: Importieren, Ton hochladen, Planbild wählen); überall gleich, nie die Winkel `arrowDown`/`arrowUp` dafür (sie bedeuten Menü oder Verschieben). Ein neuer Knopf mit einer Datei kommt in `tests/test_panel_icons.py`.
+- **Roter Knopf, roter Fokusring (seit 1.162.1, Wunsch des Nutzers 2026-12-06):** ein roter Knopf (`.ag-btn.danger`, `.ag-btn-danger-text`, laufender Test `.ag-running`) trägt nie einen Ring in der Akzentfarbe, sondern einen roten (`styles.js`; Suite `dlgchapters-e2e.mjs`). Rot bleibt Alarm, Störung und Löschen vorbehalten.
 - **Jede Reiterleiste trägt Symbole (Vorgabe des Nutzers, 2026-12-05, seit 1.143.0):** jeder Reiter einer Reiterleiste hat ein sprechendes Symbol vor
   dem Text, auf dem Handy bei drei oder mehr Reitern über dem Text (`.ag-wseg`, `.ag-pl-stack`). Ausgenommen sind nur Leisten, deren Reiter reine Zahlen
   oder Zeitwerte sind (Zeitraum, Sekunden, Schrittweite, Tempo) und die Kacheln `.ag-sv-tiles`. Eine neue Leiste kommt in die Suite `tabicons-e2e.mjs`.

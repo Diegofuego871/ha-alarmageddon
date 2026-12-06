@@ -160,6 +160,9 @@ button { font: inherit; color: inherit; }
 .ag-btn.danger { background: var(--ag-error); border-color: var(--ag-error); color: #fff; }
 .ag-btn:disabled { opacity: .5; cursor: default; }
 .ag-btn:focus-visible { outline: 2px solid var(--ag-primary); outline-offset: 2px; }
+/* Roter Knopf (Löschen, Entfernen, laufender Test): der Fokusring ist ebenfalls rot, nie die Akzentfarbe (1.162.1, Wunsch des Nutzers 2026-12-06:
+   Rot ist reserviert, ein grüner Ring um einen roten Knopf verwirrt). Die Rückfrage setzt den Fokus beim Öffnen auf ihren Knopf, darum sieht man ihn sofort. */
+.ag-btn.danger:focus-visible, .ag-btn-danger-text:focus-visible, .ag-btn.ag-running:focus-visible { outline-color: var(--ag-error); }
 /* Knopf neben Filter-Pillen (1.92.0, Wunsch des Nutzers 2026-11-26: "wie dieser Button sich etwas mehr von den Pillen unterscheiden könnte? ohne grösser
    zu werden", Mockup docs/mockups/voreinstellungen-knopf-v1, Entscheid "mach A"): Ecken wie das Suchfeld statt runder Enden, das Symbol in der Kachel wie
    in den Zeilen der Einstellungen. Höhe wie jeder Knopf (38 px), nicht breiter. */

@@ -1947,7 +1947,7 @@ export class PlanEditUi {
     const imgError = f.error ? `<div class="ag-err ag-small" role="alert">${esc(this._t(`plErr_${f.error}`) === `plErr_${f.error}` ? this._t("plErr_server") : this._t(`plErr_${f.error}`))}</div>` : "";
     const drop = `<div class="ag-pl-drop"><div class="thumb">${thumb}</div><div class="tx">${f.busy ? `<b>${t("plUploading")}</b>` : info ? `<b>${esc(f.fileName || this._t("plImage"))}</b><small>${t("plImageInfo", { w: info.w, h: info.h, size })}</small>` : `<b>${t("plNoImage")}</b>`}
       <small>${t("plImageShrunk")}</small>${info && !adding ? `<small>${t("plImageKeep")}</small>` : ""}</div></div>
-      <div class="ag-pl-btns" style="margin-top:8px"><button class="ag-btn" data-pe="fl-pick" ${f.busy ? "disabled" : ""}>${ic("upload", 18)}${t(info ? "plChangeImage" : "plPickImage")}</button>${info ? `<button class="ag-btn" data-pe="fl-noimg" ${f.busy ? "disabled" : ""}>${t("plRemoveImage")}</button>` : ""}</div>
+      <div class="ag-pl-btns" style="margin-top:8px"><button class="ag-btn" data-pe="fl-pick" ${f.busy ? "disabled" : ""}>${ic("fileIn", 18)}${t(info ? "plChangeImage" : "plPickImage")}</button>${info ? `<button class="ag-btn" data-pe="fl-noimg" ${f.busy ? "disabled" : ""}>${t("plRemoveImage")}</button>` : ""}</div>
       <input type="file" hidden data-pe="fl-file" accept="image/png,image/jpeg,image/webp,image/svg+xml,image/gif,image/*">${imgError}`;
     const sug = adding ? `<div class="ag-pl-sug">${this._suggest().map((s, i) => `<button class="ag-chip" data-pe="fl-sug" data-i="${i}">${esc(s)}</button>`).join("")}</div>` : "";
     return `<div class="ag-dlg-body">${iconTitle(adding ? "plus" : "pencil", "on", this._t(adding ? "plFloorAddTitle" : "plFloorEditTitle"))}
