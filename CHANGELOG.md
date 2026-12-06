@@ -7,6 +7,12 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.156.2] - 2026-12-06
+
+### Changed
+
+- Log, buttons under an incident and an alarm on a phone: two columns of equal width, "Delete" on the right and only as wide as one column. The button for read/unread says just "Unread" or "Read" there (the full text stays for screen readers and as a tooltip); on a computer nothing changes.
+
 ## [1.156.1] - 2026-12-05
 
 ### Fixed
@@ -3486,6 +3492,7 @@ First pre-release: the alarm core with Apple HomeKit support. The graphical setu
 - **Restart:** state, delays and alarm continue after a restart or when the options change. An entry delay that ran out during the restart becomes an alarm. A sensor that comes back from "unavailable" as open does not trigger.
 - **Languages:** English and German.
 
+[1.156.2]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.156.2
 [1.156.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.156.1
 [1.156.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.156.0
 [1.154.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.154.0

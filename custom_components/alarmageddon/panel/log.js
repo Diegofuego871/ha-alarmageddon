@@ -533,7 +533,7 @@ export class LogUi {
       ...(open ? [] : [fact("wtValueEnd", value(w.value_end))]),
     ].join("");
     const unread = w.seen === false;
-    const foot = `<div class="ag-inc-foot"><button class="ag-btn ag-inc-seen" data-log="wt-seen" data-id="${esc(w.id)}" data-entry="${esc(w.entry_id)}" data-unread="${unread}">${ic(unread ? "eye" : "eyeOff", 18)}${t(unread ? "logMarkRead" : "logMarkUnread")}</button>
+    const foot = `<div class="ag-inc-foot">${this._seenHtml("wt-seen", w.id, w.entry_id, unread)}
       ${w.entity_id && this.host._sensor(w.entity_id)?.name ? `<button class="ag-btn" data-act="more" data-entity="${esc(w.entity_id)}">${ic("chartBox", 18)}${t("wtOpenSensor")}</button>` : ""}
       ${open ? "" : `<button class="ag-btn ag-inc-del" data-log="wt-delete" data-id="${esc(w.id)}" data-entry="${esc(w.entry_id)}">${ic("trash", 18)}${t("wtDelete")}</button>`}</div>`;
     return `<div class="ag-card ag-inc ag-wt ${expanded ? "open" : ""} ${this.flashWatch === w.id ? "ag-flash" : ""}" data-wt="${esc(w.id)}">
@@ -743,9 +743,15 @@ export class LogUi {
 
   // Wechsel zwischen "gelesen" und "ungelesen" (Wunsch des Nutzers 2026-11-22): Beschriftung und Symbol wechseln mit; "ungelesen" lässt den roten Kreis im Kopf als Erinnerung wieder erscheinen
   _seenBtn(record) {
-    const unread = record.seen === false;
-    const label = this._t(unread ? "logMarkRead" : "logMarkUnread");
-    return `<button class="ag-btn ag-inc-seen" data-log="seen" data-id="${esc(record.id)}" data-entry="${esc(record.entry_id || "")}" data-unread="${unread}">${ic(unread ? "eye" : "eyeOff", 18)}${esc(label)}</button>`;
+    return this._seenHtml("seen", record.id, record.entry_id || "", record.seen === false);
+  }
+
+  // Am Handy stehen die Knöpfe in zwei gleich breiten Spalten (1.156.1, Entscheid des Nutzers 2026-12-06): dort der kurze Text, der lange bleibt
+  // als Beschriftung für Vorlesen und Tooltip
+  _seenHtml(act, id, entry, unread) {
+    const long = this._t(unread ? "logMarkRead" : "logMarkUnread");
+    const text = this.host.hasAttribute("narrow") ? this._t(unread ? "logMarkReadShort" : "logMarkUnreadShort") : long;
+    return `<button class="ag-btn ag-inc-seen" data-log="${act}" data-id="${esc(id)}" data-entry="${esc(entry)}" data-unread="${unread}" title="${esc(long)}" aria-label="${esc(long)}">${ic(unread ? "eye" : "eyeOff", 18)}${esc(text)}</button>`;
   }
 
   // Der Stand im Speicher (die Karten werden aus Kopien gebaut): gelesen gilt für den Alarm und die älteren, ungelesen nur für ihn

@@ -44,6 +44,16 @@ for (const lang of ["de", "en"]) {
       const foot=[...r.querySelectorAll('.ag-log-pane[data-pane="watch"] .ag-wt .ag-inc-foot > .ag-btn')].map((b) => ({ h: b.getBoundingClientRect().height, lines: Math.round(b.scrollHeight / parseFloat(getComputedStyle(b).lineHeight || 20)) }));
       const tk=[...p.querySelectorAll('.ag-wt-tick')].map((e) => e.getBoundingClientRect()); const hit=ys.some((y) => tk.some((t) => y.left < t.right && y.right > t.left && y.top < t.bottom && y.bottom > t.top)); return { hit, yIn: !hit && ys.length > 0 && ys.every((y) => y.left >= pb.left - 0.5 && y.right <= ab.left + 0.5), inside: all.every((e) => e.left >= pb.left - 0.5 && e.right <= pb.right + 0.5), btn: foot.every((f) => f.h <= 46), n: foot.length }`);
     check(`${tag}: Werteachse ganz sichtbar im Rand links, keine Beschriftung ausserhalb, Knöpfe einzeilig`, gutter.yIn && gutter.inside && gutter.btn && gutter.n >= 2, J(gutter));
+    if (mobile) {
+      // 1.156.1 (Wunsch des Nutzers 2026-12-06): am Handy zwei gleich breite Spalten, "Löschen" rechts und nur so breit wie eine Spalte, kurzer Text
+      await openCard(1);
+      const fl = await s.ev(`const f=r.querySelectorAll('.ag-log-pane[data-pane="watch"] .ag-wt')[1].querySelector('.ag-inc-foot'); const fb=f.getBoundingClientRect(); const b=[...f.children].map((x) => x.getBoundingClientRect());
+        const seen=f.querySelector('[data-log="wt-seen"]'), del=f.querySelector('[data-log="wt-delete"]').getBoundingClientRect();
+        return { n: b.length, same: b.every((x) => Math.abs(x.width - b[0].width) < 1.5), half: Math.abs(b[0].width * 2 + 8 - fb.width) < 3, row: Math.abs(b[0].top - b[1].top) < 1, right: Math.abs(del.right - fb.right) < 1.5 && del.top > b[0].bottom,
+          one: [...f.children].every((x) => x.scrollWidth <= x.clientWidth + 1 && x.getBoundingClientRect().height <= 46), text: seen.textContent.trim(), aria: seen.getAttribute('aria-label') }`);
+      check(`${tag}: Knöpfe des Vorfalls: zwei gleich breite Spalten, "Löschen" rechts halb breit, alles einzeilig, kurzer Text mit langer Beschriftung`, fl.n === 3 && fl.same && fl.half && fl.row && fl.right && fl.one && fl.text === (lang === "de" ? "Gelesen" : "Read") || fl.text === (lang === "de" ? "Ungelesen" : "Unread"), J(fl));
+      check(`${tag}: der kurze Text trägt die lange Beschriftung`, /markieren|Mark as/.test(fl.aria || ""), J(fl));
+    }
     check(`${tag}: Werteachse mit mehreren Werten, Zeitachse mit Uhrzeiten`, c.y.length >= 4 && c.x.length >= 1 && c.x.every((x) => /^\d{1,2}:\d{2}/.test(x)), J([c.y, c.x]));
     check(`${tag}: der Vorfall als Band mit Marke "${t.since} …", die Linie jenseits der Grenze hervorgehoben, Legende mit ${t.legend} Einträgen`, c.own === 1 && c.flag.startsWith(t.since) && c.out && c.legend === t.legend, J([c.own, c.flag, c.out, c.legend]));
     // 1.148.0 (Mockup vorfall-rueckkehr-v1, Variante A): Linie "In Ordnung" aus der Rückkehr-Spanne, Pufferzone, Uhrzeit des Beginns auf der Zeitachse

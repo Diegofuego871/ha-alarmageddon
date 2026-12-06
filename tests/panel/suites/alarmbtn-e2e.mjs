@@ -61,7 +61,7 @@ for (const lang of ["de", "en"]) {
     await tg.tap('.ag-inc-head');
     await tg.waitFor("return !!r.querySelector('.ag-inc-seen')");
     const L = { de: ["Als ungelesen markieren", "Als gelesen markieren"], en: ["Mark as unread", "Mark as read"] }[lang];
-    const state = () => tg.ev("const b=r.querySelector('.ag-inc-seen'); const d=r.querySelector('.ag-inc-foot .ag-inc-del'); return { text: b?.innerText.trim(), unread: b?.dataset.unread, circle: !!r.querySelector('.ag-albtn'), dot: !!r.querySelector('.ag-unread-dot'), icon: b?.querySelector('path')?.getAttribute('d')?.slice(0, 12), left: d && b ? b.getBoundingClientRect().right <= d.getBoundingClientRect().left + 1 || b.getBoundingClientRect().bottom <= d.getBoundingClientRect().top + 1 : true }");
+    const state = () => tg.ev("const b=r.querySelector('.ag-inc-seen'); const d=r.querySelector('.ag-inc-foot .ag-inc-del'); return { text: b?.getAttribute('aria-label'), unread: b?.dataset.unread, circle: !!r.querySelector('.ag-albtn'), dot: !!r.querySelector('.ag-unread-dot'), icon: b?.querySelector('path')?.getAttribute('d')?.slice(0, 12), left: d && b ? b.getBoundingClientRect().right <= d.getBoundingClientRect().left + 1 || b.getBoundingClientRect().bottom <= d.getBoundingClientRect().top + 1 : true }");
     const a1 = await state();
     await tg.tap('.ag-inc-seen');
     await tg.page.waitForTimeout(900);
