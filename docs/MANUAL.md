@@ -15,7 +15,7 @@ All the details about Alarmageddon. The quick start (idea, installation, tour) i
 
 ## The interface
 
-**Tab bars (since 1.164.0):** in every bar with tabs (Overview, Log and Configuration, the tabs below them, the layout of the overview, the bars in windows) the chosen tab can be grabbed with a finger and dragged across: the capsule follows the finger, the tab below it lights up, and on release it is chosen while the capsule springs into place. A tap chooses as before; if the finger first moves up or down, the page scrolls.
+**Tab bars (since 1.164.0):** in every bar with tabs (Overview, Log and Configuration, the tabs below them, the layout of the overview, the bars in windows) the chosen tab can be grabbed with a finger and dragged across: the capsule follows the finger, the tab below it lights up, and on release it is chosen while the capsule springs into place. A tap chooses as before; if the finger first moves up or down, the page scrolls. In bars with several rows (since 1.164.1, for example the modes on the phone in two rows) the capsule follows in every direction, diagonally too; the page scrolls there over the other tabs.
 
 ### Setup assistant
 

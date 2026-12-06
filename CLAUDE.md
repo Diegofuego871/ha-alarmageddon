@@ -590,7 +590,7 @@ Klassen und Präfix (`--ag-`) für Alarmageddon neu. Details in
 - **Kapsel greifen (seit 1.164.0, Wunsch des Nutzers 2026-12-06: "überall ... den aktiven Tab greifen, rüberziehen und loslassen, mit dem gleichen Nachfedereffekt"):** in jeder
   Reiterleiste mit Kapsel lässt sich der gewählte Reiter mit Finger oder Stift greifen (nie mit der Maus); nach `SEG_DRAG_MIN` Pixeln waagrecht folgt die Kapsel dem Finger
   (nur in der Leiste, `data-seg-hold` hält `_segSync` fern), der Reiter darunter trägt `.ag-seg-near`, Loslassen wählt ihn per `click()` wie ein Tipp und die Kapsel fährt von
-  ihrer Lage (`_segLast` mit `live`) mit dem Nachfedern an ihren Platz; senkrecht zuerst ist Scrollen, ein Tipp bleibt ein Tipp, der Klick nach der Geste wird geschluckt
+  ihrer Lage (`_segLast` mit `live`) mit dem Nachfedern an ihren Platz; senkrecht zuerst ist Scrollen (nur in einzeiligen Leisten: eine Leiste in mehreren Zeilen trägt `data-seg-rows`, seit 1.164.1, Meldung des Nutzers 2026-12-06, dort folgt die Kapsel frei in jede Richtung in der Grösse des gegriffenen Reiters, gewählt wird der Reiter unter ihrer Mitte, `touch-action: none` am gewählten Reiter), ein Tipp bleibt ein Tipp, der Klick nach der Geste wird geschluckt
   (`_segNoClick`). Zentral im Panel (`_segGrab`, `_segMove`, `_segDrop`), keine Leiste braucht eigenen Code; ein Knopf in einer Leiste, der kein Reiter ist (eine Aktion), trägt
   `data-seg-skip`. Suite `segdrag-e2e.mjs`.
 - **Auch der Zeitraum ist eine Reiterleiste mit Kapsel (seit 1.73.0, Wunsch des Nutzers 2026-11-21):** die Leiste 3 Std. bis 1 Jahr in der Sensoransicht und im

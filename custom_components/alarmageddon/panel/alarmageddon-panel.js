@@ -881,6 +881,9 @@ class AlarmageddonPanel extends HTMLElement {
           this._segRO.observe(bar);
         }
         bar._segW = bar.offsetWidth;
+        // Mehrere Zeilen (zum Beispiel die Modi am Handy in zwei Reihen): dort gehört der gewählte Reiter dem Finger in jede Richtung (CSS touch-action)
+        const tops = new Set([...bar.querySelectorAll(":scope > button")].filter((b) => b.offsetWidth > 0).map((b) => b.offsetTop));
+        bar.toggleAttribute("data-seg-rows", tops.size > 1);
         const rect = { x: on.offsetLeft, y: on.offsetTop, w: on.offsetWidth, h: on.offsetHeight };
         const key = keyOf(bar);
         const prev = this._segLast.get(key);
@@ -1006,13 +1009,18 @@ class AlarmageddonPanel extends HTMLElement {
     if (!g || ev.pointerId !== g.id) return;
     const dx = ev.clientX - g.sx, dy = ev.clientY - g.sy;
     if (!g.mode) {
-      if (Math.abs(dy) > SEG_DRAG_MIN && Math.abs(dy) > Math.abs(dx)) {
-        this._segDrag = null; // senkrecht: das ist Scrollen
+      // Eine Zeile: zuerst senkrecht ist Scrollen. Mehrere Zeilen (1.164.1, Meldung des Nutzers 2026-12-06: "nur links und rechts, nicht herunter
+      // oder diagonal"): jede Richtung zieht, die Seite scrollt dort über die übrigen Reiter
+      g.rows = g.bar.hasAttribute("data-seg-rows");
+      if (!g.rows && Math.abs(dy) > SEG_DRAG_MIN && Math.abs(dy) > Math.abs(dx)) {
+        this._segDrag = null;
         return;
       }
-      if (Math.abs(dx) < SEG_DRAG_MIN) return;
+      if ((g.rows ? Math.hypot(dx, dy) : Math.abs(dx)) < SEG_DRAG_MIN) return;
       g.mode = "drag";
-      g.off = g.sx - g.bar.getBoundingClientRect().left - g.btn.offsetLeft + g.bar.scrollLeft; // wo der Finger die Kapsel gepackt hat
+      const r0 = g.bar.getBoundingClientRect();
+      g.off = g.sx - r0.left - g.btn.offsetLeft + g.bar.scrollLeft; // wo der Finger die Kapsel gepackt hat
+      g.offY = g.sy - r0.top - g.btn.offsetTop + g.bar.scrollTop;
       g.bar.setAttribute("data-seg-hold", "");
       g.bar.classList.add("ag-seg-drag");
       try { g.bar.setPointerCapture(ev.pointerId); } catch (_e) { /* nur Komfort */ }
@@ -1021,7 +1029,32 @@ class AlarmageddonPanel extends HTMLElement {
     if (!bar) return;
     const btns = this._segBtns(bar);
     if (!btns.length) return;
-    const left = btns[0].offsetLeft, right = Math.max(...btns.map((b) => b.offsetLeft + b.offsetWidth));
+    const left = Math.min(...btns.map((b) => b.offsetLeft)), right = Math.max(...btns.map((b) => b.offsetLeft + b.offsetWidth));
+    if (g.rows) {
+      // Mehrere Zeilen: die Kapsel folgt dem Finger frei in der Leiste und behält dabei die Grösse des gegriffenen Reiters (ein breiter Reiter
+      // unterwegs liesse sie sonst wachsen und seitlich stecken bleiben); gewählt wird der Reiter, über dem ihre Mitte liegt, sonst der mit dem
+      // nächsten Rand. Die Grösse des Ziels nimmt sie beim Loslassen mit dem Nachfedern an.
+      const br = bar.getBoundingClientRect();
+      const top = Math.min(...btns.map((b) => b.offsetTop)), bottom = Math.max(...btns.map((b) => b.offsetTop + b.offsetHeight));
+      const w = g.btn.offsetWidth, h = g.btn.offsetHeight;
+      const x = Math.max(left, Math.min(right - w, ev.clientX - br.left + bar.scrollLeft - g.off));
+      const y = Math.max(top, Math.min(bottom - h, ev.clientY - br.top + bar.scrollTop - g.offY));
+      const cx = x + w / 2, cy = y + h / 2;
+      const dist = (b) => {
+        const ox = Math.max(b.offsetLeft - cx, 0, cx - b.offsetLeft - b.offsetWidth), oy = Math.max(b.offsetTop - cy, 0, cy - b.offsetTop - b.offsetHeight);
+        return Math.hypot(ox, oy) * 1000 + Math.hypot(b.offsetLeft + b.offsetWidth / 2 - cx, b.offsetTop + b.offsetHeight / 2 - cy);
+      };
+      const near = btns.reduce((a, b) => (dist(b) < dist(a) ? b : a));
+      g.cur = { x, y, w, h };
+      g.near = near;
+      for (const b of btns) b.classList.toggle("ag-seg-near", b === near);
+      const pill = bar.querySelector(":scope > .ag-pill") || g.pill;
+      pill.style.transition = "none";
+      pill.style.width = `${g.cur.w}px`;
+      pill.style.height = `${g.cur.h}px`;
+      pill.style.transform = `translate(${g.cur.x}px, ${g.cur.y}px)`;
+      return;
+    }
     const w0 = g.cur?.w ?? g.btn.offsetWidth;
     const x = Math.max(left, Math.min(right - w0, ev.clientX - bar.getBoundingClientRect().left + bar.scrollLeft - g.off));
     const cx = x + w0 / 2;

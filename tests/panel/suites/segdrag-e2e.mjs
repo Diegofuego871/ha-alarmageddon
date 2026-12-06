@@ -13,7 +13,7 @@ const browser = await launch();
 const gesture = (s, bar, { to = null, dx = 0, dy = 0, type = "touch", keep = false }) => s.ev(`
   const b=r.querySelector(${J(bar)} + ' > button.on'); const q=b.getBoundingClientRect(); const x0=q.left+q.width/2, y0=q.top+q.height/2;
   let W=${dx}, H=${dy};
-  ${to ? `const t=r.querySelector(${J(to)}).getBoundingClientRect(); W=t.left+t.width/2-x0;` : ""}
+  ${to ? `const t=r.querySelector(${J(to)}).getBoundingClientRect(); W=t.left+t.width/2-x0; H=t.top+t.height/2-y0;` : ""}
   const o=(x, y) => ({ bubbles: true, composed: true, pointerId: 21, pointerType: ${J(type)}, isPrimary: true, button: 0, clientX: x, clientY: y });
   b.dispatchEvent(new PointerEvent('pointerdown', o(x0, y0)));
   window.__sg={ o, x0, y0, W, H };
@@ -93,6 +93,35 @@ for (const lang of ["de", "en"]) {
     await gesture(s, HOME, { to: `${HOME} > button[data-value="log"]` });
     check(`${tag}: Fenster "Ansicht": auch dort lässt sich die Kapsel ziehen (Standardansicht "${home0}" → "log")`, await s.waitFor(`return !!r.querySelector('${HOME} > button.on[data-value="log"]')`));
     await s.ev("r.getElementById('ag-view').close(); return 1");
+
+    // ----- Mehrzeilige Leiste (1.164.1, Meldung des Nutzers 2026-12-06: "nur links und rechts, nicht herunter oder diagonal"): die Modi der Aktionen -----
+    {
+      const m = await open(browser, mobile ? { mobile: true, lang, tab: "config", query: "&monitor=1" } : { lang, tab: "config", query: "&monitor=1", size: { width: 1400, height: 950 } });
+      await m.tap('[data-sub="actions"]');
+      const WF = '[data-seg="wf-trigger"]';
+      await m.waitFor(`return !!r.querySelector('${WF} > button.on')`, 8000);
+      const rows = await m.ev(`const b=r.querySelector('${WF}'); const on=b.querySelector(':scope > button.on'); const bs=[...b.querySelectorAll(':scope > button')];
+        const other=bs.filter((x) => x.offsetTop !== on.offsetTop); const diag=other.find((x) => x.offsetLeft !== on.offsetLeft) || null; const below=other.find((x) => x.offsetLeft === on.offsetLeft) || null;
+        return { rows: b.hasAttribute('data-seg-rows'), multi: new Set(bs.map((x) => x.offsetTop)).size > 1, touch: getComputedStyle(on).touchAction, diag: diag?.dataset.trigger || '', below: below?.dataset.trigger || '' }`);
+      check(`${tag}: Modi der Aktionen: eine Leiste in mehreren Zeilen trägt data-seg-rows, dort gehört der gewählte Reiter dem Finger in jede Richtung`, rows.rows === rows.multi && (!rows.multi || rows.touch === "none"), J(rows));
+      if (rows.multi && rows.diag) {
+        await gesture(m, WF, { to: `${WF} > button[data-trigger="${rows.diag}"]`, keep: true });
+        const midM = await m.ev(`const b=r.querySelector('${WF}'); const p=b.querySelector(':scope > .ag-pill'); const on=b.querySelector(':scope > button.on');
+          return { near: b.querySelector('.ag-seg-near')?.dataset.trigger || '', hold: b.hasAttribute('data-seg-hold'), y: new DOMMatrixReadOnly(getComputedStyle(p).transform).m42, on: on.offsetTop, w: p.offsetWidth, ow: on.offsetWidth }`);
+        // Unterwegs über die Mitte (dort liegt am Handy der breite Reiter "Überwachung") behält die Kapsel ihre Grösse und bleibt nie stecken
+        check(`${tag}: Modi: schräg gezogen folgt die Kapsel auch nach unten, behält ihre Grösse, der Reiter darunter leuchtet`, midM.hold && midM.near === rows.diag && Math.abs(midM.y - midM.on) > 10 && Math.abs(midM.w - midM.ow) < 1.5, J(midM));
+        await release(m);
+        check(`${tag}: Modi: schräg losgelassen ist der Modus in der anderen Zeile gewählt`, await m.waitFor(`return r.host.actions.trigger === ${J(rows.diag)}`), await m.ev("return r.host.actions.trigger"));
+        await pillAtOn(m, WF);
+        const back = await m.ev(`const b=r.querySelector('${WF}'); const on=b.querySelector(':scope > button.on'); const x=[...b.querySelectorAll(':scope > button')].find((q) => q.offsetLeft === on.offsetLeft && q.offsetTop !== on.offsetTop); return x?.dataset.trigger || ''`);
+        if (back) {
+          await gesture(m, WF, { to: `${WF} > button[data-trigger="${back}"]` });
+          check(`${tag}: Modi: rein senkrecht gezogen ist der Reiter darüber oder darunter gewählt`, await m.waitFor(`return r.host.actions.trigger === ${J(back)}`), await m.ev("return r.host.actions.trigger"));
+        }
+      }
+      check(`${tag}: Modi: keine Fehler der Seite`, m.errors.length === 0, m.errors.join(" | "));
+      await m.ctx.close();
+    }
 
     // ----- Stockwerk-Leiste im Plan-Editor: das Plus ist nie Ziel -----
     await s.ev("r.querySelector('[data-list-layout=\"plan\"]').click(); return 1");

@@ -141,6 +141,7 @@ button { font: inherit; color: inherit; }
 /* Kapsel greifen (1.163.0, Wunsch des Nutzers 2026-12-06): waagrecht gehört der gewählte Reiter dem Finger, senkrecht scrollt die Seite;
    beim Ziehen leuchtet der Reiter unter der Kapsel, der bisherige tritt zurück (bei den Reitern der Modi bleibt der Text neutral) */
 .ag-seg > button.on { touch-action: pan-y; }
+.ag-seg[data-seg-rows] > button.on { touch-action: none; }
 .ag-seg.ag-seg-drag > button:active { transform: none; }
 .ag-seg.ag-seg-drag:not(.ag-modeseg) > button.on:not(.ag-seg-near) { color: var(--ag-text2); font-weight: 400; }
 .ag-seg.ag-seg-drag:not(.ag-modeseg) > button.ag-seg-near { color: var(--ag-primary); }
