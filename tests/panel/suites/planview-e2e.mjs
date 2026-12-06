@@ -386,7 +386,7 @@ for (const mobile of [false, true]) {
       await s.tap('#ag-planedit [data-pe="room-edit"][data-id="rm_aaaaaaaa0024"]');
       await s.waitFor("return r.getElementById('ag-plroom').open");
       check(`${tag}: Raum-Fenster: Knöpfe "Neu zeichnen" und "Raum löschen" in der Fusszeile`, await s.ev("const d=r.getElementById('ag-plroom'); return !!d.querySelector('.ag-dlg-btns [data-pe=room-redraw]') && !!d.querySelector('.ag-dlg-btns [data-pe=room-del-form]')"));
-      // 1.164.1 (Meldung des Nutzers 2026-12-06): jeder Papierkorb des Plan-Editors fragt zuerst, wie überall (rot, Name in "", Abbrechen behält)
+      // 1.165.0 (Meldung des Nutzers 2026-12-06): jeder Papierkorb des Plan-Editors fragt zuerst, wie überall (rot, Name in "", Abbrechen behält)
       const ask = () => s.ev("const c=r.getElementById('ag-confirm'); return c?.open ? { title: c.querySelector('h3')?.textContent || '', text: c.textContent, red: !!c.querySelector('[data-c=yes].danger') } : null");
       const answer = async (yes) => { await s.ev(`r.querySelector('#ag-confirm [data-c=${yes ? "yes" : "no"}]').click(); return 1`); await s.page.waitForTimeout(250); };
       const zoneTitle = lang === "de" ? "Zone löschen?" : "Delete zone?";

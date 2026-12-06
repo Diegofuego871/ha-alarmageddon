@@ -411,7 +411,7 @@ export class PlanEditUi {
     }
   }
 
-  // Rückfrage wie überall beim Löschen und Entfernen (1.164.1, Meldung des Nutzers 2026-12-06: im Plan-Editor fehlte sie); weg ist er erst mit "Speichern"
+  // Rückfrage wie überall beim Löschen und Entfernen (1.165.0, Meldung des Nutzers 2026-12-06: im Plan-Editor fehlte sie); weg ist er erst mit "Speichern"
   async _askRemoveMark(e) {
     const ok = await this.host._confirm(this._t("plRemoveMarkTitle"), this._t("plRemoveMarkText", { name: this._name(e) || e }), this._t("remove"), true);
     if (ok) this._removeMark(e);
@@ -1219,7 +1219,7 @@ export class PlanEditUi {
     this.render();
   }
 
-  // Rückfrage vor dem Löschen eines Bereichs oder einer Zone (1.164.1, Meldung des Nutzers 2026-12-06): aus der Liste, der Seitenleiste und
+  // Rückfrage vor dem Löschen eines Bereichs oder einer Zone (1.165.0, Meldung des Nutzers 2026-12-06): aus der Liste, der Seitenleiste und
   // dem Fenster der Form; der Bereich in Home Assistant und die Sensoren bleiben
   async _askDeleteRoom(id) {
     const room = this.floor()?.rooms.find((r) => r.id === id);
@@ -1445,7 +1445,7 @@ export class PlanEditUi {
   async _deleteFloor(id) {
     const fl = this.draft.floors.find((x) => x.id === id);
     if (!fl) return;
-    // Immer fragen, auch bei einem leeren Stockwerk (1.164.1: "Löschen fragt immer"); der Text nennt den Namen
+    // Immer fragen, auch bei einem leeren Stockwerk (1.165.0: "Löschen fragt immer"); der Text nennt den Namen
     const text = fl.marks.length || fl.rooms.length
       ? this._t("plDeleteText", { name: fl.name, rooms: this._nRooms(fl.rooms), sensors: this._nSensors(fl.marks.length) })
       : this._t("plDeleteTextEmpty", { name: fl.name });

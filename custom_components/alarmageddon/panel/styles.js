@@ -175,7 +175,7 @@ button { font: inherit; color: inherit; }
    in den Zeilen der Einstellungen. Höhe wie jeder Knopf (38 px), nicht breiter. */
 .ag-btn.ag-toolbtn { border-radius: 12px; padding: 0 14px 0 6px; gap: 8px; }
 .ag-btn.ag-toolbtn > svg { box-sizing: content-box; padding: 4px; border-radius: 8px; background: var(--ag-primary-soft); color: var(--ag-primary); flex: none; }
-/* Steuerknöpfe im Plan-Editor (1.164.1, Wunsch des Nutzers 2026-12-06: "eher eckig, nicht wie eine Filterpille"): derselbe Knopf; ein Schalter wie
+/* Steuerknöpfe im Plan-Editor (1.165.0, Wunsch des Nutzers 2026-12-06: "eher eckig, nicht wie eine Filterpille"): derselbe Knopf; ein Schalter wie
    "Raster" zeigt "an" mit Rahmen und gefüllter Kachel in der Akzentfarbe */
 .ag-btn.ag-toolbtn[aria-pressed="true"] { border-color: var(--ag-primary); background: var(--ag-primary-soft); color: var(--ag-primary); }
 .ag-btn.ag-toolbtn[aria-pressed="true"] > svg { background: var(--ag-primary); color: #fff; }
@@ -2161,6 +2161,21 @@ h3.ag-ttl > span:last-child { min-width: 0; overflow-wrap: anywhere; }
 /* Liste "Geprüft" des Selbsttests (Wunsch des Nutzers 2026-11-19): runder Pfeil in der Karte, Fenster mit Gruppen, je Eintrag grünes Häkchen */
 .ag-st-ok .ag-st-checkedgo { margin-left: auto; align-self: center; }
 .ag-st-tap { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+/* Kachel "Empfangsprüfung" mit der Übersicht der Gruppen (1.165.0, Mockup empfang-uebersicht-v1, Variante A): Kopf wie bisher, darunter je Gruppe eine
+   Zeile; der Ampelpunkt steht unter dem Symbol der Kachel, der Name in der Flucht des Titels, Handys und letztes Signal rechtsbündig */
+.ag-st-ok.ag-st-dl { display: block; }
+.ag-st-dlhead { display: flex; align-items: center; gap: 12px; }
+.ag-st-dlrows { margin-top: 12px; border-top: 1px solid var(--ag-divider); }
+.ag-st-dlrow { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto auto; align-items: center; gap: 12px; min-height: 38px; border-bottom: 1px solid var(--ag-divider); font-size: 14px; }
+.ag-st-dlrow:last-child { border-bottom: 0; }
+.ag-st-dot { justify-self: center; width: 10px; height: 10px; border-radius: 50%; background: currentColor; box-shadow: 0 0 0 3px color-mix(in srgb, currentColor 22%, transparent); }
+.ag-st-dot.ok { color: var(--ag-success); }
+.ag-st-dot.err { color: var(--ag-error); }
+.ag-st-dot.run { color: var(--ag-warning, #f59e0b); }
+.ag-st-dot.off { color: var(--ag-text2); box-shadow: none; opacity: .55; }
+.ag-st-dlname { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+.ag-st-dln, .ag-st-dltime { color: var(--ag-text2); font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ag-st-dltime { min-width: 52px; text-align: right; }
 .ag-st-tap:hover { background: var(--ag-hover); }
 .ag-st-tap:focus-visible { outline: 2px solid var(--ag-primary); outline-offset: 2px; }
 .ag-st-checkedrow { margin-top: 4px; }

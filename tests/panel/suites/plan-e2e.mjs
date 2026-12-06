@@ -96,7 +96,7 @@ for (const lang of ["de", "en"]) {
       check(`${tag}: Stockwerk angelegt, Fläche mit Raster, eine Änderung`, await s.waitFor(`const d=r.getElementById('ag-plfloor'); return !d.open && !!r.querySelector('#ag-planedit [data-pe-stage].noimg') && r.querySelector('#ag-planedit .ag-pl-foot').textContent.includes('1 ${t.changes}')`));
       check(`${tag}: ungespeicherte Änderung: oranger Punkt, "Speichern" frei`, await s.ev("const c=r.querySelector('#ag-planedit .ag-pl-cnt.dirty'); return !!c && getComputedStyle(c, '::before').backgroundColor !== 'rgba(0, 0, 0, 0)'") && (await s.saveBtn()) === false);
       check(`${tag}: nichts ist gespeichert, bevor man speichert`, (await s.floors()).length === 0);
-      // 1.164.1 (Meldung des Nutzers 2026-12-06, "Löschen fragt immer"): auch ein leeres Stockwerk fragt, der Text nennt es
+      // 1.165.0 (Meldung des Nutzers 2026-12-06, "Löschen fragt immer"): auch ein leeres Stockwerk fragt, der Text nennt es
       await s.click('#ag-planedit [data-pe="floors"]');
       await s.waitFor("return r.getElementById('ag-plfloors').open");
       const emptyId = (await s.draft())[0].id;

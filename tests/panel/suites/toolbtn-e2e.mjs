@@ -90,7 +90,7 @@ for (const lang of ["de", "en"]) {
       await s.ctx.close();
     }
 
-    // ----- Plan-Editor: Steuerknöpfe des Planbilds und "Raster" (1.164.1, Wunsch des Nutzers 2026-12-06: "eher eckig, nicht wie eine Filterpille") -----
+    // ----- Plan-Editor: Steuerknöpfe des Planbilds und "Raster" (1.165.0, Wunsch des Nutzers 2026-12-06: "eher eckig, nicht wie eine Filterpille") -----
     {
       const s = await open(browser, mobile ? { mobile, lang, query: "&plan=sample" } : { lang, query: "&plan=sample", size: { width: 1400, height: 950 } });
       await s.tap('[data-list-layout="plan"]');

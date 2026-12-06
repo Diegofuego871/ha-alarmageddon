@@ -185,7 +185,7 @@ export class SelfTestUi {
     const okCard = `<div class="ag-card ag-st-ok ag-st-tap" data-st="checked-open" role="button" tabindex="0" aria-label="${esc(this._t("stCheckedOpen"))}"><span class="ag-mini ok">${ic("check", 18)}</span><div class="ag-grow"><b>${esc(this._t("stOkTitle"))}</b><small class="ag-t2 ag-block">${esc(this._t("stOkText"))}</small>${d?.checked ? `<small class="ag-t2 ag-block">${esc(this._t("stCheckedRow", { count: d.checked }))}</small>` : ""}</div>${go}</div>`;
     const checkedCard = d?.last ? `<div class="ag-card ag-st-ok ag-st-checkedrow ag-st-tap" data-st="checked-open" role="button" tabindex="0" aria-label="${esc(this._t("stCheckedOpen"))}"><span class="ag-mini">${ic("check", 18)}</span><div class="ag-grow"><b>${esc(this._t("stCheckedRow", { count: d.checked || 0 }))}</b><small class="ag-t2 ag-block">${esc(this._t("stCheckedHint"))}</small></div>${go}</div>` : "";
     const body = list.length ? `${this._groups(list)}${checkedCard}` : okCard;
-    // "Was prüft der Selbsttest?" steht zuoberst, über dem Ergebnis (1.164.1, Wunsch des Nutzers 2026-12-06), die Kachel der Empfangsprüfung zuletzt
+    // "Was prüft der Selbsttest?" steht zuoberst, über dem Ergebnis (1.165.0, Wunsch des Nutzers 2026-12-06), die Kachel der Empfangsprüfung zuletzt
     const about = `<details class="ag-st-about"><summary>${ic("info", 16)}<span>${esc(this._t("stAbout"))}</span></summary>${this._lines(this._t("stAboutText"))}<p class="ag-t2 ag-small">${esc(this._t("stWhen", { every: this._every(d?.minutes_disarmed || d?.minutes || 360), armed: this._every(d?.minutes_armed || 60) }))}</p></details>`;
     const dlTile = this._deliveryTile();
     this.host._setHtml(dlg, `<div class="ag-dlg-body ag-st-pop"><div class="ag-pop-head">${iconTitle("stethoscope", `ag-st-av ${this.tone()}`, this._t("stTitle"))}<div class="ag-t2 ag-small ag-st-meta">${esc(meta)}</div></div>
@@ -193,7 +193,7 @@ export class SelfTestUi {
       <div class="ag-dlg-btns"><button class="ag-btn" data-st="close">${esc(this._t("close"))}</button><button class="ag-btn primary" data-st="run" ${this.busy ? "disabled" : ""}>${ic("refresh", 18)}${esc(this._t("stRun"))}</button></div></div>`);
   }
 
-  // Kachel "Empfangsprüfung" unter dem Ergebnis (Wunsch des Nutzers 2026-11-30; bis 1.164.0 unter "Was prüft der Selbsttest?"): zeigt auf einen Blick, ob bei allen Handys alles ankommt, und führt über den runden Pfeil
+  // Kachel "Empfangsprüfung" unter dem Ergebnis (Wunsch des Nutzers 2026-11-30; bis 1.164.1 unter "Was prüft der Selbsttest?"): zeigt auf einen Blick, ob bei allen Handys alles ankommt, und führt über den runden Pfeil
   // zur Übersicht der Empfängergruppen. Rechnet nur aus den Daten der Gruppen (`recipient_groups`), nie ein eigener Abruf; ohne eine einzige Gruppe gibt es sie nicht.
   _deliveryTile() {
     const g = this.host.groups;
@@ -216,7 +216,31 @@ export class SelfTestUi {
       else title = "stDlNoneTitle";
     }
     const label = this._t("stDlOpen");
-    return `<div class="ag-card ag-st-ok ag-st-dl ag-st-tap" data-st="dl-open" role="button" tabindex="0" aria-label="${esc(label)}"><span class="ag-mini ${tone}">${ic(icon, 18)}</span><div class="ag-grow"><b>${esc(this._t(title))}</b><small class="ag-t2 ag-block">${esc(text)}</small></div><button type="button" class="ag-cbtn ag-st-checkedgo" data-st="dl-open" aria-label="${esc(label)}" title="${esc(label)}">${ic("chevRight", 16)}</button></div>`;
+    const head = `<div class="ag-st-dlhead"><span class="ag-mini ${tone}">${ic(icon, 18)}</span><div class="ag-grow"><b>${esc(this._t(title))}</b><small class="ag-t2 ag-block">${esc(text)}</small></div><button type="button" class="ag-cbtn ag-st-checkedgo" data-st="dl-open" aria-label="${esc(label)}" title="${esc(label)}">${ic("chevRight", 16)}</button></div>`;
+    return `<div class="ag-card ag-st-ok ag-st-dl ag-st-tap" data-st="dl-open" role="button" tabindex="0" aria-label="${esc(label)}">${head}${this._deliveryRows(on)}</div>`;
+  }
+
+  // Übersicht der überwachten Gruppen in der Kachel (1.165.0, Wunsch des Nutzers 2026-12-06, Mockup empfang-uebersicht-v1, Variante A): je Gruppe mit
+  // eingeschalteter Prüfung eine Zeile mit Ampelpunkt, Name, Handys mit Bestätigung von den prüfbaren und dem letzten Signal (jüngste Bestätigung eines
+  // ihrer Handys). Nur aus den Daten der Gruppen, nie ein Abruf; Reihenfolge wie die Liste der Gruppen. Ein Fehler in einer Gruppe lässt nur sie weg.
+  _deliveryRows(groups) {
+    const rows = groups.map((g) => {
+      try {
+        const dl = g.delivery || {};
+        const c = dl.counts || {};
+        const n = (k) => Number(c[k]) || 0;
+        const testable = n("ok") + n("failed") + n("pending");
+        const stamps = Object.values(dl.members || {}).map((m) => Date.parse(m?.last_ok)).filter(Number.isFinite);
+        const last = stamps.length ? new Date(Math.max(...stamps)).toISOString() : "";
+        const [tone, state] = n("failed") ? ["err", "stDlRowFailed"] : dl.running || n("pending") ? ["run", "stDlRowRunning"] : n("ok") ? ["ok", "stDlRowOk"] : testable ? ["off", "stDlRowNone"] : ["off", "stDlRowNa"];
+        const when = tone === "run" ? this._t("stDlRowRunning") : !testable ? this._t("stDlRowNa") : last ? this.host._fmtTime(last) : this._t("stDlRowNoSignal");
+        const tip = last ? this._t("stDlRowLast", { time: this.host._fmtTime(last) }) : when;
+        return `<div class="ag-st-dlrow"><i class="ag-st-dot ${tone}" role="img" aria-label="${esc(this._t(state))}" title="${esc(this._t(state))}"></i><span class="ag-st-dlname">${esc(g.name)}</span><span class="ag-st-dln">${testable ? `${n("ok")}/${testable}` : "–"}</span><span class="ag-st-dltime" title="${esc(tip)}">${esc(when)}</span></div>`;
+      } catch {
+        return ""; // eine beschädigte Gruppe lässt nur ihre Zeile weg
+      }
+    }).join("");
+    return rows ? `<div class="ag-st-dlrows">${rows}</div>` : "";
   }
 
   // Abstand in Worten (seit 1.67.0 in Minuten): ganze Stunden als Stunden, sonst Minuten

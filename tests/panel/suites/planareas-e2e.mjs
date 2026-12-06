@@ -101,7 +101,7 @@ for (const mobile of [false, true]) {
     await s.waitFor("return !r.getElementById('ag-plroom').open");
     let w = await room(W);
     check(`${tag}: übernommen: die Form ist ein Bereich ("wohnzimmer"), heisst wie in Home Assistant, Form und Kennung bleiben`, w.area === "wohnzimmer" && w.name === "Wohnzimmer" && w.pts.length === 6, JSON.stringify(w));
-    // 1.164.1 (Meldung des Nutzers 2026-12-06): der Papierkorb eines Bereichs fragt zuerst; der Text sagt, dass der Bereich in Home Assistant bleibt
+    // 1.165.0 (Meldung des Nutzers 2026-12-06): der Papierkorb eines Bereichs fragt zuerst; der Text sagt, dass der Bereich in Home Assistant bleibt
     {
       const n0 = await s.ev("return r.host.planEdit.floor().rooms.length");
       await s.tap('#ag-planedit [data-pe="side-tab"][data-tab="rooms"]');

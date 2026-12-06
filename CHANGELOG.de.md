@@ -7,20 +7,32 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [1.165.0] - 2026-12-06
+
+### Hinzugefügt
+
+- Fenster Selbsttest: die Kachel der Empfangsprüfung zeigt die überwachten Empfängergruppen, je eine Zeile mit Ampelpunkt (grün: alle Handys haben bestätigt, rot: mindestens ein Handy ohne Bestätigung, orange: Prüfung läuft, grau: nicht prüfbar), den Handys mit Bestätigung von den prüfbaren und der Zeit des letzten Signals (die jüngste Bestätigung eines ihrer Handys).
+
+### Geändert
+
+- Fenster Selbsttest: "Was prüft der Selbsttest?" steht zuoberst, über dem Ergebnis; die Kachel der Empfangsprüfung folgt nach dem Ergebnis.
+- Plan-Editor: die Steuerknöpfe "90° nach links", "90° nach rechts", "Zurücksetzen" (Planbild) und "Raster" (Steuerkreuz) sind eckig mit dem Symbol in einer Kachel wie "Voreinstellungen", statt wie Filterpillen auszusehen; "Raster" zeigt "an" mit Rahmen und Kachel in der Akzentfarbe. Am Handy stehen die drei Knöpfe des Planbilds gleich breit untereinander.
+
+### Behoben
+
+- Plan-Editor: das Löschen eines Bereichs oder einer Zone (in der Liste, in der Seitenleiste und in ihrem Fenster), das Löschen eines Stockwerks und das Entfernen eines Sensors vom Plan (Knopf und Entf-Taste) fragen jetzt zuerst, wie überall; auch bei einem leeren Stockwerk, und der Text nennt, was gelöscht wird. Bisher verschwanden Bereiche, Zonen und Sensoren sofort.
+
 ## [1.164.1] - 2026-12-06
 
 ### Geändert
 
 - Plan-Editor am Computer: die Werkzeuge in der Leiste links zeigen wie am Handy ihren Namen unter dem Symbol; die Linie unter dem letzten Werkzeug ist weg.
 - Texte sprechen nur noch von "Backup", nicht mehr von "Alarmageddon-Backup" (Titel der Fenster, Rückfragen und die Meldung eines gescheiterten automatischen Backups).
-- Fenster Selbsttest: "Was prüft der Selbsttest?" steht zuoberst, über dem Ergebnis; die Kachel der Empfangsprüfung folgt nach dem Ergebnis.
-- Plan-Editor: die Steuerknöpfe "90° nach links", "90° nach rechts", "Zurücksetzen" (Planbild) und "Raster" (Steuerkreuz) sind eckig mit dem Symbol in einer Kachel wie "Voreinstellungen", statt wie Filterpillen auszusehen; "Raster" zeigt "an" mit Rahmen und Kachel in der Akzentfarbe. Am Handy stehen die drei Knöpfe des Planbilds gleich breit untereinander.
 
 ### Behoben
 
 - Fenster "Ansicht", Kapitel "Namen": die Symbole der beiden Schalter bleiben am Handy klein und quadratisch (sie waren in die Breite gezogen).
 - Plan-Editor unter 1200 Pixel Breite: die Reiter der Seitenleiste zeigen das Symbol über dem Namen; bisher wurden die Namen abgeschnitten.
-- Plan-Editor: das Löschen eines Bereichs oder einer Zone (in der Liste, in der Seitenleiste und in ihrem Fenster), das Löschen eines Stockwerks und das Entfernen eines Sensors vom Plan (Knopf und Entf-Taste) fragen jetzt zuerst, wie überall; auch bei einem leeren Stockwerk, und der Text nennt, was gelöscht wird. Bisher verschwanden Bereiche, Zonen und Sensoren sofort.
 - Reiterleisten in mehreren Zeilen (zum Beispiel die Modi am Handy in zwei Reihen): die gegriffene Kapsel folgt dem Finger jetzt in jede Richtung, auch nach unten, oben und schräg, und gewählt wird der Reiter unter ihr (unterwegs behält sie ihre Grösse, ein breiter Reiter dazwischen lässt sie nicht mehr stecken). Bisher ging sie nur nach links und rechts. In Leisten mit einer Zeile scrollt eine Bewegung, die zuerst nach oben oder unten geht, weiter die Seite.
 - Plan-Editor: das Werkzeug "Verschieben" zeigt Pfeile in vier Richtungen statt eines Mauszeigers (auch in der Leiste am Computer).
 
@@ -3612,6 +3624,7 @@ Erste Vorabversion: der Kern der Alarmanlage mit Unterstützung für Apple HomeK
 - **Neustart:** Zustand, Verzögerungen und Alarm laufen nach einem Neustart oder beim Ändern der Optionen weiter. Eine Eingangsverzögerung, die während des Neustarts abgelaufen ist, wird zum Alarm. Ein Sensor, der aus "nicht verfügbar" als offen zurückkommt, löst nicht aus.
 - **Sprachen:** Englisch und Deutsch.
 
+[1.165.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.165.0
 [1.164.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.164.1
 [1.164.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.164.0
 [1.162.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.162.0

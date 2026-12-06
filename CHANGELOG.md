@@ -7,20 +7,32 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.165.0] - 2026-12-06
+
+### Added
+
+- Self-test window: the tile of the delivery check lists the monitored recipient groups, one line each with a traffic-light dot (green: all phones confirmed, red: at least one phone without confirmation, orange: check running, grey: not testable), the phones with confirmation out of the testable ones and the time of the last signal (the newest confirmation of one of its phones).
+
+### Changed
+
+- Self-test window: "What does the self-test check?" stands at the top, above the result; the tile of the delivery check follows the result.
+- Plan editor: the controls "Turn 90° left", "Turn 90° right", "Reset" (plan image) and "Grid" (control pad) are angular with the symbol in a tile, like "Presets", instead of looking like filter pills; "Grid" shows "on" with frame and tile in the accent colour. On the phone the three buttons of the plan image stand below each other with equal width.
+
+### Fixed
+
+- Plan editor: deleting an area or a zone (in the list, in the side panel and in its window), deleting a floor and removing a sensor from the plan (button and Delete key) now ask first, like everywhere else; an empty floor too, and the text names what is deleted. Until now areas, zones and sensors disappeared at once.
+
 ## [1.164.1] - 2026-12-06
 
 ### Changed
 
 - Plan editor on the computer: the tools in the bar on the left show their name below the symbol, as on the phone; the line below the last tool is gone.
 - Texts speak only of "Backup", no longer of "Alarmageddon backup" (titles of windows, confirmations and the message about a failed automatic backup).
-- Self-test window: "What does the self-test check?" stands at the top, above the result; the tile of the delivery check follows the result.
-- Plan editor: the controls "Turn 90° left", "Turn 90° right", "Reset" (plan image) and "Grid" (control pad) are angular with the symbol in a tile, like "Presets", instead of looking like filter pills; "Grid" shows "on" with frame and tile in the accent colour. On the phone the three buttons of the plan image stand below each other with equal width.
 
 ### Fixed
 
 - Window "View", chapter "Names": the symbols of the two switches stay small and square on the phone (they were stretched wide).
 - Plan editor below a width of 1200 pixels: the tabs of the side panel show the symbol above the name; until now the names were cut off.
-- Plan editor: deleting an area or a zone (in the list, in the side panel and in its window), deleting a floor and removing a sensor from the plan (button and Delete key) now ask first, like everywhere else; an empty floor too, and the text names what is deleted. Until now areas, zones and sensors disappeared at once.
 - Tab bars in several rows (for example the modes on the phone in two rows): the grabbed capsule now follows the finger in every direction, also down, up and diagonally, and the tab under it is chosen (it keeps its size on the way, so a wide tab in between no longer makes it stick). Until now it only moved left and right. In bars with one row, moving up or down first still scrolls the page.
 - Plan editor: the tool "Move" shows arrows in four directions instead of a mouse pointer (also in the side bar on the computer).
 
@@ -3612,6 +3624,7 @@ First pre-release: the alarm core with Apple HomeKit support. The graphical setu
 - **Restart:** state, delays and alarm continue after a restart or when the options change. An entry delay that ran out during the restart becomes an alarm. A sensor that comes back from "unavailable" as open does not trigger.
 - **Languages:** English and German.
 
+[1.165.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.165.0
 [1.164.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.164.1
 [1.164.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.164.0
 [1.162.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.162.0
