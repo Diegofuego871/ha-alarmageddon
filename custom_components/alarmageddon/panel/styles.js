@@ -180,9 +180,9 @@ button { font: inherit; color: inherit; }
 .ag-btn.ag-toolbtn[aria-pressed="true"] { border-color: var(--ag-primary); background: var(--ag-primary-soft); color: var(--ag-primary); }
 .ag-btn.ag-toolbtn[aria-pressed="true"] > svg { background: var(--ag-primary); color: #fff; }
 .ag-btn.ag-toolbtn:disabled > svg { background: var(--ag-divider); color: inherit; }
-/* Am Handy passen die drei Knöpfe des Planbilds nicht nebeneinander: untereinander, gleich breit, die Kacheln in einer Flucht */
-:host([narrow]) .ag-pl-imgbtns { display: grid; grid-template-columns: 1fr; }
-:host([narrow]) .ag-pl-imgbtns > .ag-btn { justify-content: flex-start; }
+/* Am Handy zwei gleich breite Spalten (1.165.1, Wunsch des Nutzers 2026-12-06): die beiden Drehungen nebeneinander, "Zurücksetzen" darunter, halb so breit */
+:host([narrow]) .ag-pl-imgbtns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+:host([narrow]) .ag-pl-imgbtns > .ag-btn { justify-content: flex-start; min-width: 0; padding: 0 10px 0 6px; gap: 6px; }
 .ag-tag { display: inline-flex; align-items: center; gap: 6px; height: 22px; padding: 0 9px; border-radius: 999px; font-size: 12px; font-weight: 500; white-space: nowrap; }
 .ag-tag.ok { color: var(--ag-success); background: var(--ag-success-soft); }
 .ag-tag.warn { color: var(--ag-warning-text); background: var(--ag-warning-soft); }

@@ -670,7 +670,9 @@ Klassen und Präfix (`--ag-`) für Alarmageddon neu. Details in
   "Ansicht" (Übersicht; auf dem Handy bleibt er der runde Symbolknopf ohne Kachel) und seit 1.163.0 "Alle aufklappen"/"Alle zuklappen" der Überwachung (Symbol `unfoldMore`/`unfoldLess` je Zustand). Andere `.ag-btn` bleiben rund. Ein neuer Knopf neben Pillen
   bekommt die Klasse und eine Prüfung in der Suite `toolbtn-e2e.mjs`. **Steuerknöpfe sind ebenso eckig, nie eine Pille** (seit 1.165.0, Wunsch des Nutzers
   2026-12-06: "eher eckig, nicht wie eine Filterpille"): im Plan-Editor "90° nach links/rechts", "Zurücksetzen" (Planbild) und der Schalter "Raster"
-  (`aria-pressed`, an: Rahmen und gefüllte Kachel in der Akzentfarbe); `.ag-chip` nur für Filter und Anzeigen, nie für einen Knopf, der etwas tut oder schaltet.
+  (`aria-pressed`, an: Rahmen und gefüllte Kachel in der Akzentfarbe); `.ag-chip` nur für Filter und Anzeigen, nie für einen Knopf, der etwas tut oder schaltet. Am Handy
+  stehen die Knöpfe des Planbilds in zwei gleich breiten Spalten (seit 1.165.1, Wunsch des Nutzers 2026-12-06: Drehungen nebeneinander mit kurzem Text `plImgTurn*Short`,
+  der lange als `title` und `aria-label`, "Zurücksetzen" halb so breit darunter; `.ag-pl-imgbtns`).
 - **Fenster mit Listen am Computer (seit 1.90.0, Wünsche des Nutzers 2026-11-25):** "Voreinstellungen je Sensorart" ist so breit wie der Inhalt des
   Panels dahinter (`sensors.js _fitPresets`, bündig, folgt der Fenstergrösse); "Sensoren hinzufügen" ist immer gleich hoch (`#ag-pick`: Höhe
   `min(92vh, 900px)`, nur die Liste `.ag-pick-list` scrollt), damit Suche und Knöpfe nie springen. Auf dem Handy bleiben beide Vollbild. Suite

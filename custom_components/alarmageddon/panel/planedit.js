@@ -1832,9 +1832,11 @@ export class PlanEditUi {
         <span class="ag-pl-imgnum"><input id="ag-pl-tf-${k}" type="number" inputmode="decimal" data-pe="tf" data-k="${k}" min="${nlo / sc}" max="${nhi / sc}" step="${1 / sc}" value="${val}" aria-label="${t(label)}"><small aria-hidden="true">${unit}</small></span></div>`;
     }).join("");
     const moved = JSON.stringify({ ...TF_DEFAULT, ...(f.tf || {}) }) !== JSON.stringify(TF_DEFAULT);
+    // Am Handy stehen die Drehungen nebeneinander in zwei Spalten (1.165.1): dort der kurze Text, der lange als Tooltip und für Screenreader
+    const turn = (v, icon, key) => `<button class="ag-btn ag-toolbtn" data-pe="tf-turn" data-v="${v}" title="${t(key)}" aria-label="${t(key)}">${ic(icon, 18)}${t(this.host.hasAttribute("narrow") ? `${key}Short` : key)}</button>`;
     return `<section class="ag-chap ag-pl-chap"><h3 class="ag-chap-t">${t("plImgTab")}</h3><p class="ag-chap-h">${t("plImgHint")}</p><div class="ag-card ag-pl-box" data-pe-part="image">
       ${rows}
-      <div class="ag-pl-btns ag-pl-imgbtns"><button class="ag-btn ag-toolbtn" data-pe="tf-turn" data-v="-900">${ic("rotateLeft", 18)}${t("plImgTurnL")}</button><button class="ag-btn ag-toolbtn" data-pe="tf-turn" data-v="900">${ic("rotateRight", 18)}${t("plImgTurnR")}</button>
+      <div class="ag-pl-btns ag-pl-imgbtns">${turn("-900", "rotateLeft", "plImgTurnL")}${turn("900", "rotateRight", "plImgTurnR")}
         <button class="ag-btn ag-toolbtn" data-pe="tf-reset" ${moved ? "" : "disabled"}>${ic("reset", 18)}${t("plImgReset")}</button></div></div></section>`;
   }
 

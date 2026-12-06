@@ -104,8 +104,13 @@ for (const lang of ["de", "en"]) {
         check(`${tag}: Planbild "${name}" eckig (12 px) mit Symbolkachel, keine Pille`, m && m.cls && m.radius === 12 && m.tile[0] === 26 && m.tileRadius === 8 && m.size[1] === 38, J(m));
       }
       if (mobile) {
-        const w = await s.ev("return [...r.querySelectorAll('#ag-planedit .ag-pl-imgbtns > .ag-btn')].map((b) => Math.round(b.getBoundingClientRect().width))");
-        check(`${tag}: am Handy stehen die drei Knöpfe des Planbilds gleich breit untereinander`, w.length === 3 && w.every((x) => x === w[0]), J(w));
+        // 1.165.1 (Wunsch des Nutzers 2026-12-06): die beiden Drehungen nebeneinander, "Zurücksetzen" darunter in der linken Hälfte; kurzer Text, der lange als Tooltip
+        const b = await s.ev("return [...r.querySelectorAll('#ag-planedit .ag-pl-imgbtns > .ag-btn')].map((x) => { const q=x.getBoundingClientRect(); return { l: Math.round(q.left), t: Math.round(q.top), w: Math.round(q.width), fits: x.scrollWidth <= x.clientWidth + 1, text: x.textContent.trim(), title: x.title }; })");
+        const short = lang === "de" ? ["90° links", "90° rechts"] : ["90° left", "90° right"];
+        const long = lang === "de" ? ["90° nach links", "90° nach rechts"] : ["Turn 90° left", "Turn 90° right"];
+        check(`${tag}: am Handy die Drehungen nebeneinander ("${short.join('", "')}"), "Zurücksetzen" halb so breit darunter links, nichts abgeschnitten`,
+          b.length === 3 && b[0].t === b[1].t && b[1].l > b[0].l && b.every((x) => x.w === b[0].w && x.fits) && b[2].l === b[0].l && b[2].t > b[0].t
+          && b[0].text === short[0] && b[1].text === short[1] && b[0].title === long[0] && b[1].title === long[1], J(b));
       }
       await s.tap('#ag-planedit [data-pe="side-tab"][data-tab="sensors"]');
       await s.ev("const p=r.host.planEdit; p.sel={ kind: 'mark', e: 'binary_sensor.fenster_bad' }; p.render(); return 1");
