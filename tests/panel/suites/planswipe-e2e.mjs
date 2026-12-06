@@ -1,28 +1,34 @@
 // 1.161.0 (Wunsch des Nutzers 2026-12-06): bei geschlossenem Schloss wechselt ein kräftiges waagrechtes Wischen über den Plan das Stockwerk
-// (nach links: das nächste der Leiste, nach rechts: das vorige, kein Umlauf). Nicht zu sensibel: kurze, langsame, schräge und senkrechte
-// Bewegungen wechseln nie (Scrollen darf nie aus Versehen das Stockwerk wechseln), ebenso nie mit der Maus, mit zwei Fingern, bei offenem Schloss
-// oder im Editor. Ein Tipp auf einen Sensor öffnet weiter das Mini-Fenster. Je Sprache, Computer und Handy (Fingergesten als Pointer-Ereignisse).
+// (nach links: das nächste der Leiste, nach rechts: das vorige, kein Umlauf). Seit 1.162.0 (Entscheid des Nutzers nach dem Mockup plan-wischen-v1:
+// Variante A, Zeitlimit 0,8 s und "Schwung zählt" an): nach einer toten Zone geht der Plan mit dem Finger mit, das Nachbarstockwerk schiebt sich
+// herein, die Kapsel der Leiste wandert mit, das Ziel leuchtet ab der Schwelle; beim Loslassen federt alles hinüber oder zurück. Nicht zu sensibel:
+// kurze, langsame, schräge und senkrechte Bewegungen wechseln nie, ebenso nie mit der Maus, mit zwei Fingern, bei offenem Schloss oder im Editor.
+// Ein Tipp auf einen Sensor öffnet weiter das Mini-Fenster. Je Sprache, Computer und Handy (Fingergesten als Pointer-Ereignisse).
 import { check, done, launch, open } from "../lib.mjs";
 
 const J = JSON.stringify;
 const browser = await launch();
-// Geste über dem Plan: Aufsetzen auf der Fläche (Mitte), Bewegen und Loslassen am Fenster wie im Browser; ms = Dauer der Geste
-const gesture = (s, { dx, dy = 0, ms = 120, type = "touch", id = 11, sel = ".ag-pl-card [data-pv-view]", cancel = false }) => s.ev(`
-  const f=r.querySelector(${J(sel)}); const b=f.getBoundingClientRect(); const x0=b.left+b.width*0.5, y0=b.top+b.height*0.5;
+// Geste über dem Plan: Aufsetzen auf der Fläche, Bewegen und Loslassen am Fenster wie im Browser. dx, dy in Anteilen der Breite; ms = Dauer;
+// keep = nicht loslassen (Zwischenzustand prüfen); danach wartet die Feder aus (settle)
+const gesture = (s, { dx, dy = 0, ms = 120, type = "touch", id = 11, sel = ".ag-pl-card [data-pv-view]", cancel = false, keep = false }) => s.ev(`
+  const f=r.querySelector(${J(sel)}); const b=f.getBoundingClientRect(); const x0=b.left+b.width*0.6, y0=b.top+b.height*0.5;
   const W=${dx} * b.width, H=${dy} * b.width;
   const o=(x, y) => ({ bubbles: true, composed: true, pointerId: ${id}, pointerType: ${J(type)}, isPrimary: true, button: 0, clientX: x, clientY: y });
   f.dispatchEvent(new PointerEvent('pointerdown', o(x0, y0)));
+  window.__g = { o, x0, y0, W, H };
   return new Promise((res) => {
-    const steps = 6; let i = 0;
+    const steps = 8; let i = 0;
     const step = () => {
       i += 1;
       window.dispatchEvent(new PointerEvent('pointermove', o(x0 + W * i / steps, y0 + H * i / steps)));
-      if (i < steps) return setTimeout(step, ${Math.max(0, Math.round((ms || 0) / 6))});
-      window.dispatchEvent(new PointerEvent(${cancel ? "'pointercancel'" : "'pointerup'"}, o(x0 + W, y0 + H)));
+      if (i < steps) return setTimeout(step, ${Math.max(1, Math.round((ms || 0) / 8))});
+      if (!${keep}) window.dispatchEvent(new PointerEvent(${cancel ? "'pointercancel'" : "'pointerup'"}, o(x0 + W, y0 + H)));
       res(1);
     };
-    setTimeout(step, ${Math.max(0, Math.round((ms || 0) / 6))});
+    setTimeout(step, ${Math.max(1, Math.round((ms || 0) / 8))});
   });`);
+const release = (s) => s.ev("const g=window.__g; window.dispatchEvent(new PointerEvent('pointerup', g.o(g.x0 + g.W, g.y0 + g.H))); return 1");
+const settled = (s) => s.waitFor("return !r.host.plan._swOn() && !r.querySelector('.ag-pl-card .ag-pl-swpane') && !r.querySelector('.ag-pl-card [data-seg-hold]')", 4000);
 
 for (const lang of ["de", "en"]) {
   for (const mobile of [false, true]) {
@@ -32,47 +38,75 @@ for (const lang of ["de", "en"]) {
     await s.waitFor("return !!r.querySelector('.ag-pl-card .ag-pl-stage')");
     const floors = await s.ev("return r.host.plan.floors.map((f) => f.id)");
     const cur = () => s.ev("return r.host.plan.current().id");
-    // Beginn beim ersten Stockwerk der Leiste
+    const swipe = async (o) => { await gesture(s, o); await settled(s); };
     await s.ev(`r.host.plan.pickFloor(${J(floors[0])}); r.host._renderList(); return 1`);
     check(`${tag}: Beispielplan mit mindestens drei Stockwerken, Schloss zu`, floors.length >= 3 && (await s.ev("return r.host.plan.unlocked === false")), J(floors));
     check(`${tag}: bei geschlossenem Schloss gehört der waagrechte Finger dem Plan, senkrecht scrollt die Seite (touch-action)`, await s.ev("return getComputedStyle(r.querySelector('.ag-pl-card [data-pv-view]')).touchAction === 'pan-y pinch-zoom'"));
 
-    // ----- Kräftig nach links: das nächste Stockwerk, mit Hereingleiten -----
-    await gesture(s, { dx: -0.45 });
-    check(`${tag}: kräftig nach links gewischt: nächstes Stockwerk der Leiste`, (await cur()) === floors[1], await cur());
-    check(`${tag}: das neue Stockwerk gleitet von rechts herein`, await s.ev("return r.querySelector('.ag-pl-card [data-pv-view]').classList.contains('sw-l')"));
-    check(`${tag}: die Leiste zeigt das neue Stockwerk gewählt`, await s.waitFor(`return !!r.querySelector('.ag-pl-floors [data-pv="floor"][data-id=${J(floors[1])}].on, .ag-pl-floors [data-pv="floor"][data-id=${J(floors[1])}][aria-pressed="true"], .ag-pl-floors [data-pv="floor"][data-id=${J(floors[1])}][aria-selected="true"]')`, 3000));
-    await gesture(s, { dx: 0.45 });
+    // ----- Tote Zone: die ersten Pixel bewegen nichts -----
+    await gesture(s, { dx: -12 / 900, keep: true });
+    check(`${tag}: in der toten Zone bewegt sich der Plan nicht`, await s.ev("return (r.host.plan._swPos || 0) === 0"), await s.ev("return r.host.plan._swPos"));
+    await release(s);
+    await settled(s);
+
+    // ----- Mitten in der Geste: der Plan geht mit, das nächste Stockwerk schiebt sich herein, die Kapsel wandert, das Ziel leuchtet -----
+    const pill0 = await s.ev("const p=r.querySelector('.ag-pl-card .ag-pl-strip > .ag-pill'); return p ? new DOMMatrixReadOnly(getComputedStyle(p).transform).m41 : null");
+    await gesture(s, { dx: -0.4, keep: true });
+    const mid = await s.ev(`const f=r.querySelector('.ag-pl-card [data-pv-view]'); const panes=[...f.querySelectorAll(':scope > .ag-pl-swpane')]; const fb=f.getBoundingClientRect();
+      const nx=panes.find((p) => p.dataset.swd === '1'); const cu=panes.find((p) => p.dataset.swd === '0'); const p=r.querySelector('.ag-pl-card .ag-pl-strip > .ag-pill');
+      return { swiping: f.classList.contains('swiping'), panes: panes.length, curLeft: Math.round(cu.getBoundingClientRect().left - fb.left), nextLeft: nx ? Math.round(nx.getBoundingClientRect().left - fb.left) : null, w: Math.round(fb.width),
+        hold: !!r.querySelector('.ag-pl-card .ag-pl-strip[data-seg-hold]'), pill: p ? new DOMMatrixReadOnly(getComputedStyle(p).transform).m41 : null, armed: r.querySelector('.ag-pl-card .ag-pl-strip > button.armed')?.dataset.id || '' }`);
+    check(`${tag}: mitten in der Geste: das gewählte Stockwerk geht nach links mit, das nächste ist am rechten Rand zu sehen`, mid.swiping && mid.panes === 2 && mid.curLeft < -mid.w * 0.15 && mid.nextLeft !== null && mid.nextLeft > 0 && mid.nextLeft < mid.w, J(mid));
+    if (!mobile || pill0 !== null) check(`${tag}: die Kapsel der Leiste wandert mit (gehalten vom Plan), das Ziel leuchtet ab der Schwelle`, mid.hold && mid.pill > pill0 && mid.armed === floors[1], J({ ...mid, pill0 }));
+    await release(s);
+    check(`${tag}: losgelassen über der Schwelle: nächstes Stockwerk der Leiste`, (await cur()) === floors[1], await cur());
+    check(`${tag}: danach federt es aus und die Ansicht zeichnet wieder nur das Stockwerk selbst`, await settled(s));
+    check(`${tag}: die Kapsel steht danach beim neuen Stockwerk`, await s.ev(`const p=r.querySelector('.ag-pl-card .ag-pl-strip > .ag-pill'); const b=r.querySelector('.ag-pl-card .ag-pl-strip > button[data-id=${J(floors[1])}]'); return !p || Math.abs(new DOMMatrixReadOnly(getComputedStyle(p).transform).m41 - b.offsetLeft) < 2`));
+    await swipe({ dx: 0.45 });
     check(`${tag}: kräftig nach rechts gewischt: zurück zum vorigen`, (await cur()) === floors[0], await cur());
-    await gesture(s, { dx: 0.45 });
-    check(`${tag}: am ersten Stockwerk nach rechts: bleibt (kein Umlauf)`, (await cur()) === floors[0], await cur());
+    await gesture(s, { dx: 0.45, keep: true });
+    check(`${tag}: am ersten Stockwerk nach rechts: der Plan gibt nur wenig nach (Gummiband)`, await s.ev("return r.host.plan._swPos > 0 && r.host.plan._swPos <= 0.121"), await s.ev("return r.host.plan._swPos"));
+    await release(s);
+    await settled(s);
+    check(`${tag}: … und bleibt (kein Umlauf)`, (await cur()) === floors[0], await cur());
 
     // ----- Nicht zu sensibel -----
-    await gesture(s, { dx: -0.15 });
-    check(`${tag}: kurzes Wischen (15 % der Breite) wechselt nicht`, (await cur()) === floors[0], await cur());
-    await gesture(s, { dx: -0.45, dy: 0.45 });
+    await swipe({ dx: -0.15, ms: 500 });
+    check(`${tag}: kurzes, ruhiges Wischen (15 % der Breite) wechselt nicht, federt zurück`, (await cur()) === floors[0], await cur());
+    await swipe({ dx: -0.12, ms: 40 });
+    check(`${tag}: ganz kurzes schnelles Wischen (12 %) wechselt nicht`, (await cur()) === floors[0], await cur());
+    await swipe({ dx: -0.45, dy: 0.45 });
     check(`${tag}: schräges Wischen (wie Scrollen) wechselt nicht`, (await cur()) === floors[0], await cur());
-    await gesture(s, { dx: -0.1, dy: 0.6 });
+    await swipe({ dx: -0.1, dy: 0.6 });
     check(`${tag}: senkrechtes Wischen wechselt nicht`, (await cur()) === floors[0], await cur());
-    await gesture(s, { dx: -0.45, cancel: true });
+    await swipe({ dx: -0.45, cancel: true });
     check(`${tag}: abgebrochene Geste (der Browser scrollt) wechselt nicht`, (await cur()) === floors[0], await cur());
-    await gesture(s, { dx: -0.45, ms: 1300 });
-    check(`${tag}: langsames Schieben (1,3 s) wechselt nicht`, (await cur()) === floors[0], await cur());
-    await gesture(s, { dx: -0.45, type: "mouse" });
-    check(`${tag}: mit der Maus gezogen wechselt nicht`, (await cur()) === floors[0], await cur());
+    await swipe({ dx: -0.45, ms: 1300 });
+    check(`${tag}: langsames Schieben (1,3 s) wechselt nicht (Zeitlimit 0,8 s)`, (await cur()) === floors[0], await cur());
+    await swipe({ dx: -0.45, type: "mouse" });
+    check(`${tag}: mit der Maus gezogen wechselt nicht`, (await cur()) === floors[0] && (await s.ev("return !r.querySelector('.ag-pl-card .ag-pl-swpane')")), await cur());
     // Zwei Finger: der zweite setzt auf, bevor der erste loslässt
-    await s.ev("const f=r.querySelector('.ag-pl-card [data-pv-view]'); const b=f.getBoundingClientRect(); f.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,composed:true,pointerId:21,pointerType:'touch',clientX:b.left+b.width*0.6,clientY:b.top+b.height*0.3})); return 1");
-    await gesture(s, { dx: -0.45, id: 22 });
-    await s.ev("window.dispatchEvent(new PointerEvent('pointerup',{bubbles:true,pointerId:21,pointerType:'touch',clientX:0,clientY:0})); return 1");
+    await gesture(s, { dx: -0.2, id: 22, keep: true });
+    await s.ev("const f=r.querySelector('.ag-pl-card [data-pv-view]'); const b=f.getBoundingClientRect(); f.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,composed:true,pointerId:21,pointerType:'touch',clientX:b.left+b.width*0.3,clientY:b.top+b.height*0.3})); return 1");
+    await s.ev("const g=window.__g; for (let i=1;i<=4;i++) window.dispatchEvent(new PointerEvent('pointermove', g.o(g.x0 + g.W - i * 40, g.y0))); window.dispatchEvent(new PointerEvent('pointerup', g.o(g.x0 + g.W - 200, g.y0))); window.dispatchEvent(new PointerEvent('pointerup',{bubbles:true,pointerId:21,pointerType:'touch',clientX:0,clientY:0})); return 1");
+    await settled(s);
     check(`${tag}: mit zwei Fingern wechselt nichts`, (await cur()) === floors[0], await cur());
-    // Danach geht ein einzelnes kräftiges Wischen wieder
-    await gesture(s, { dx: -0.45, id: 23 });
-    check(`${tag}: danach wechselt ein kräftiges Wischen wieder`, (await cur()) === floors[1], await cur());
+
+    // ----- Schwung: ein schnelles, kürzeres Wischen (ab 18 %) wechselt -----
+    await swipe({ dx: -0.24, ms: 60, id: 23 });
+    check(`${tag}: schnelles Wischen mit Schwung (24 % in 60 ms) wechselt`, (await cur()) === floors[1], await cur());
+    await swipe({ dx: 0.24, ms: 60, id: 24 });
+    check(`${tag}: … und zurück`, (await cur()) === floors[0], await cur());
 
     // ----- Bis ans Ende, kein Umlauf -----
-    for (let i = 2; i < floors.length; i++) await gesture(s, { dx: -0.45, id: 30 + i });
-    await gesture(s, { dx: -0.45, id: 40 });
+    for (let i = 1; i < floors.length; i++) await swipe({ dx: -0.45, id: 30 + i });
+    await swipe({ dx: -0.45, id: 40 });
     check(`${tag}: am letzten Stockwerk nach links: bleibt (kein Umlauf)`, (await cur()) === floors.at(-1), await cur());
+    // Zweimal schnell hintereinander: die zweite Geste beginnt, während die erste noch federt
+    await s.ev(`r.host.plan.pickFloor(${J(floors[0])}); r.host._renderList(); return 1`);
+    await gesture(s, { dx: -0.45, id: 41 });
+    await swipe({ dx: -0.45, id: 42 });
+    check(`${tag}: zweimal schnell hintereinander gewischt: zwei Stockwerke weiter, nichts bleibt hängen`, (await cur()) === floors[2], await cur());
 
     // ----- Ein Tipp auf einen Sensor öffnet weiter das Mini-Fenster -----
     await s.ev(`r.host.plan.pickFloor(${J(floors[0])}); r.host._renderList(); return 1`);
@@ -85,7 +119,7 @@ for (const lang of ["de", "en"]) {
     // ----- Offenes Schloss: Wischen verschiebt den Plan, wechselt nie das Stockwerk -----
     await s.tap('.ag-pl-card [data-pv="lock"]');
     await s.waitFor("return r.host.plan.unlocked === true");
-    await gesture(s, { dx: -0.45, id: 50 });
+    await swipe({ dx: -0.45, id: 50 });
     check(`${tag}: bei offenem Schloss wechselt Wischen nicht das Stockwerk`, (await cur()) === floors[0], await cur());
     await s.tap('.ag-pl-card [data-pv="lock"]');
     await s.waitFor("return r.host.plan.unlocked === false");

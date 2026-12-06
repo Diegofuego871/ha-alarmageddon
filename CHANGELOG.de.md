@@ -7,6 +7,12 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [1.162.0] - 2026-12-06
+
+### Geändert
+
+- Plan, Wischen zwischen Stockwerken: der Plan geht jetzt nach wenigen Pixeln weich anlaufend mit dem Finger mit; das Nachbarstockwerk schiebt sich von der Seite herein, die Kapsel der Stockwerk-Leiste wandert mit, das Ziel leuchtet auf, sobald weit genug gewischt ist. Beim Loslassen federt alles ins neue Stockwerk hinüber oder zurück und nimmt den Schwung des Fingers mit. Neben dem kräftigen Wischen (30 % der Breite in höchstens 0,8 s) wechselt jetzt auch ein schnelles, kürzeres Wischen (ab 18 %). Am ersten und letzten Stockwerk gibt der Plan nur wenig nach und federt zurück. Wie bisher nie beim Scrollen, mit der Maus, mit zwei Fingern, bei offenem Schloss oder im Editor.
+
 ## [1.161.0] - 2026-12-06
 
 ### Hinzugefügt
@@ -3551,6 +3557,7 @@ Erste Vorabversion: der Kern der Alarmanlage mit Unterstützung für Apple HomeK
 - **Neustart:** Zustand, Verzögerungen und Alarm laufen nach einem Neustart oder beim Ändern der Optionen weiter. Eine Eingangsverzögerung, die während des Neustarts abgelaufen ist, wird zum Alarm. Ein Sensor, der aus "nicht verfügbar" als offen zurückkommt, löst nicht aus.
 - **Sprachen:** Englisch und Deutsch.
 
+[1.162.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.162.0
 [1.161.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.161.0
 [1.160.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.160.0
 [1.159.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.159.0

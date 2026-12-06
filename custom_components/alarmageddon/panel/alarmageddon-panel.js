@@ -891,6 +891,12 @@ class AlarmageddonPanel extends HTMLElement {
           pill.setAttribute("aria-hidden", "true");
           bar.appendChild(pill);
         }
+        // Der Besitzer führt die Kapsel selbst (Wischen zwischen Stockwerken im Plan, 1.162.0): nur ihre Lage beim gewählten Knopf merken, nichts bewegen
+        if (bar.hasAttribute("data-seg-hold")) {
+          if (fresh) instant(pill, rect);
+          this._segLast.set(key, { ...rect, live: null, start: null, t: 0 });
+          continue;
+        }
         const same = (a, b) => a.x === b.x && a.y === b.y && a.w === b.w && a.h === b.h;
         const moved = Boolean(prev) && !same(prev, rect);
         const now = Date.now();

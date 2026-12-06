@@ -32,7 +32,16 @@ const SWIPE_SHARE = 0.3; // mindestens so viel der Breite des Plans waagrecht
 const SWIPE_MIN = 90; // und mindestens so viele Pixel
 const SWIPE_SLOPE = 0.5; // senkrecht höchstens so viel der waagrechten Strecke (sonst ist es Scrollen)
 const SWIPE_MS = 800; // die Geste dauert höchstens so lange (ein langsames Schieben ist kein Wischen)
-const SWIPE_ANIM_MS = 260; // Hereingleiten des neuen Stockwerks, wie in styles.js (ag-pl-swl, ag-pl-swr)
+// Mitziehen (1.162.0, Entscheid des Nutzers 2026-12-06 nach dem Mockup plan-wischen-v1: Variante A, Zeitlimit und Schwung an): der Plan geht erst
+// nach einer toten Zone mit, weich anlaufend; das Nachbarstockwerk schiebt sich herein; beim Loslassen federt alles hinüber oder zurück
+const SWIPE_DEAD = 18; // so viele Pixel bewegt sich nichts
+const SWIPE_SOFT = 40; // danach läuft der Plan über so viele Pixel weich an
+const SWIPE_GAP = 0.06; // Abstand zwischen zwei Stockwerken (Anteil der Breite)
+const SWIPE_EDGE = 0.12; // am ersten und letzten Stockwerk gibt der Plan höchstens so viel nach (Gummiband)
+const SWIPE_FLICK_SHARE = 0.18; // Schwung: ein schnelles Wischen wechselt schon ab so viel der Breite
+const SWIPE_FLICK_V = 0.9; // ab dieser Geschwindigkeit (Pixel je Millisekunde) am Ende der Geste
+const SWIPE_K = 300; // Feder: Steifigkeit
+const SWIPE_DAMP = 0.86; // Feder: Dämpfung (1 = ohne Nachschwingen)
 const EMPTY = { rev: 0, floors: [], images: {}, limits: {} };
 const NO_PLAN = { rev: 0, floors: [] }; // eine Anlage ohne eigenen Plan
 const RETRY_MS = 60000; // ein Bild, das nicht ladbar war, wird frühestens nach dieser Zeit wieder geholt
@@ -265,8 +274,16 @@ export class PlanUi {
       // Kein Festhalten des Zeigers: ein Tipp auf einen Sensor muss weiter als Klick auf ihm ankommen (Mini-Fenster)
       if (ev.pointerType !== "touch" && ev.pointerType !== "pen") return;
       if (this._sw && performance.now() - this._sw.t > SWIPE_MS * 4) this._sw = null; // ein Loslassen, das nie ankam, sperrt nichts
-      if (this._sw && this._sw.id !== ev.pointerId) this._sw.ok = false;
-      else if (this.floors.length > 1) this._sw = { id: ev.pointerId, sx: ev.clientX, sy: ev.clientY, t: performance.now(), w: frame.getBoundingClientRect().width, ok: true };
+      if (this._sw && this._sw.id !== ev.pointerId) {
+        this._sw.ok = false;
+        if (this._sw.mode === "swipe") this._swSettle(0);
+        return;
+      }
+      if (this.floors.length < 2) return;
+      // Eine Feder läuft noch (schnell nacheinander gewischt): sie steht sofort am Ziel, die neue Geste beginnt dort
+      if (this._swRaf) this._swStop();
+      const now = performance.now();
+      this._sw = { id: ev.pointerId, sx: ev.clientX, sy: ev.clientY, t: now, w: frame.getBoundingClientRect().width, ok: true, mode: null, dx: 0, dy: 0, hist: [[now, ev.clientX]] };
       return;
     }
     if (ev.target.closest("[data-pv-zoom]") || (ev.pointerType === "mouse" && ev.button !== 0)) return;
@@ -312,9 +329,30 @@ export class PlanUi {
   onPointerMove(ev) {
     const sw = this._sw;
     if (sw && ev.pointerId === sw.id && sw.ok) {
-      // Geht der Finger eher senkrecht, ist es Scrollen: dann wechselt diese Geste nie das Stockwerk, auch wenn sie danach waagrecht weitergeht
-      const dx = Math.abs(ev.clientX - sw.sx), dy = Math.abs(ev.clientY - sw.sy);
-      if (dy > 12 && dy > dx * SWIPE_SLOPE) sw.ok = false;
+      const dx = ev.clientX - sw.sx, dy = ev.clientY - sw.sy;
+      const now = performance.now();
+      sw.hist.push([now, ev.clientX]);
+      while (sw.hist.length > 2 && now - sw.hist[0][0] > 100) sw.hist.shift();
+      // Geht der Finger zuerst eher senkrecht, ist es Scrollen: dann wechselt diese Geste nie das Stockwerk, auch wenn sie danach waagrecht weitergeht
+      if (!sw.mode && Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx) * SWIPE_SLOPE) sw.ok = false;
+      else if (!sw.mode && Math.abs(dx) > 10) {
+        sw.mode = "swipe";
+        this._capture(ev); // ab jetzt ist es kein Tipp mehr: das Panel hält den Finger, auch wenn die Übersicht neu zeichnet
+        this.tip = null;
+        this._swPos = 0;
+        this._swPill = null;
+        this.host._renderList(); // zeichnet die Nachbarn dazu
+      }
+      if (sw.ok && sw.mode === "swipe") {
+        sw.dx = dx;
+        sw.dy = dy;
+        const has = Boolean(this._swNeighbor(dx < 0 ? 1 : -1));
+        const ad = Math.abs(dx) - SWIPE_DEAD;
+        let px = ad <= 0 ? 0 : ad < SWIPE_SOFT ? (ad * ad) / (2 * SWIPE_SOFT) : ad - SWIPE_SOFT / 2;
+        if (!has) px = Math.min(sw.w * SWIPE_EDGE, px * 0.25);
+        this._swPos = (Math.sign(dx) * px) / sw.w;
+        this._swPaint(has && Math.abs(dx) >= Math.max(SWIPE_MIN, sw.w * SWIPE_SHARE) && Math.abs(dy) <= Math.abs(dx) * SWIPE_SLOPE);
+      }
     }
     if (!this.unlocked) return;
     const floor = this.current();
@@ -342,9 +380,7 @@ export class PlanUi {
     const sw = this._sw;
     if (sw && ev?.pointerId === sw.id) {
       this._sw = null;
-      const dx = ev.clientX - sw.sx, dy = ev.clientY - sw.sy;
-      if (sw.ok && !this.unlocked && ev.type !== "pointercancel" && Math.abs(dx) >= Math.max(SWIPE_MIN, sw.w * SWIPE_SHARE)
-        && Math.abs(dy) <= Math.abs(dx) * SWIPE_SLOPE && performance.now() - sw.t <= SWIPE_MS) this._swipeFloor(dx < 0 ? 1 : -1);
+      if (sw.mode === "swipe") this._swRelease(sw, ev);
     }
     if (ev?.pointerId !== undefined && this._touch.delete(ev.pointerId) && this._pinch) {
       if (this._touch.size < 2) this._pinch = null;
@@ -362,25 +398,126 @@ export class PlanUi {
     }
   }
 
-  // Nach links gewischt: das nächste Stockwerk (in der Reihenfolge der Leiste), nach rechts: das vorige; am Ende bleibt es stehen (kein Umlauf)
-  _swipeFloor(step) {
-    const floors = this.floors;
-    const at = floors.indexOf(this.current());
-    const next = floors[at + step];
-    if (at < 0 || !next) return;
-    this._dragged = Date.now(); // der Klick nach dem Wischen öffnet nichts
-    this.tip = null;
-    this.pickFloor(next.id);
-    this._swAnim = { dir: step, at: performance.now() };
-    this.host._renderList();
+  // ----- Wischen zwischen Stockwerken (1.161.0; Mitziehen und Federn seit 1.162.0, Variante A des Mockups plan-wischen-v1) -----
+
+  // Läuft eine Geste über den Plan oder federt er noch: dann zeichnet die Ansicht die Nachbarn mit (sonst nur das Stockwerk selbst)
+  _swOn() {
+    return Boolean(this._sw?.mode === "swipe" || this._swRaf || this._swPos);
   }
 
-  // Hereingleiten nach dem Wischen: die Übersicht zeichnet laufend neu, darum hängt die Animation an der Zeit seit dem Wischen (wie das Schloss)
-  _swipeClass() {
-    const a = this._swAnim;
-    const ms = a ? Math.round(performance.now() - a.at) : -1;
-    if (ms < 0 || ms >= SWIPE_ANIM_MS) return { cls: "", style: "" };
-    return { cls: a.dir > 0 ? "sw-l" : "sw-r", style: `; --sw-d: -${ms}ms` };
+  // Das Stockwerk neben dem gewählten in Richtung step (1 = das nächste der Leiste), null am Ende
+  _swNeighbor(step) {
+    const floors = this.floors;
+    const at = floors.indexOf(this.current());
+    return at < 0 ? null : floors[at + step] || null;
+  }
+
+  // Bis zu drei Stockwerke nebeneinander, jedes mit seiner eigenen Ansicht. Ein Nachbar mit anderem Seitenverhältnis steht eingepasst darin
+  // (oben bündig, waagrecht mittig), nie verzerrt; das gewählte Stockwerk liegt wie sonst direkt im Rahmen
+  _swTrack(floor, model, view) {
+    const H = floor.h || 750;
+    return [-1, 0, 1].map((d) => {
+      const f = d ? this._swNeighbor(d) : floor;
+      if (!f) return "";
+      const fh = f.h || 750;
+      const stage = this.stageHtml(f, { model, view: d ? this.viewOf(f) : view });
+      if (!d) return `<div class="ag-pl-swpane" data-swd="0" style="${this._swPaneStyle(0)}">${stage}</div>`;
+      const fit = fh <= H ? `left:0;top:0;width:100%;height:${((fh / H) * 100).toFixed(3)}%` : `left:${((100 - (H / fh) * 100) / 2).toFixed(3)}%;top:0;width:${((H / fh) * 100).toFixed(3)}%;height:100%`;
+      return `<div class="ag-pl-swpane" data-swd="${d}" style="${this._swPaneStyle(d)}"><div class="ag-pl-swfit" style="${fit}">${stage}</div></div>`;
+    }).join("");
+  }
+
+  _swPaneStyle(d) {
+    const pos = this._swPos || 0;
+    const k = Math.min(1, Math.abs(pos));
+    return `transform:translateX(${((d * (1 + SWIPE_GAP) + pos) * 100).toFixed(3)}%)${d ? `;opacity:${(0.55 + 0.45 * k).toFixed(3)}` : ""}`;
+  }
+
+  // Ein Bild der Bewegung, ohne neu zu zeichnen: die Flächen verschieben, die Kapsel der Leiste mitnehmen, das Ziel ab der Schwelle hervorheben
+  _swPaint(armed = false) {
+    const frame = this._frame();
+    if (!frame) return;
+    for (const p of frame.querySelectorAll(":scope > .ag-pl-swpane")) p.style.cssText = this._swPaneStyle(Number(p.dataset.swd));
+    const bar = this.host._root.querySelector(".ag-pl-card .ag-pl-strip");
+    if (!bar) return;
+    const pos = this._swPos || 0;
+    const target = pos < 0 ? this._swNeighbor(1) : pos > 0 ? this._swNeighbor(-1) : null;
+    this._swArmedId = armed && target ? target.id : null;
+    for (const b of bar.querySelectorAll(":scope > button")) b.classList.toggle("armed", b.dataset.id === this._swArmedId);
+    const on = bar.querySelector(":scope > button.on");
+    if (!on || !bar.hasAttribute("data-seg-hold")) return;
+    let pill = bar.querySelector(":scope > .ag-pill");
+    if (!pill) {
+      // Gleich nach dem Neuzeichnen hat das Panel die Kapsel noch nicht gesetzt (das geschieht kurz danach): dann setzt sie der Plan selbst
+      pill = bar.ownerDocument.createElement("i");
+      pill.className = "ag-pill";
+      pill.setAttribute("aria-hidden", "true");
+      bar.appendChild(pill);
+    }
+    const to = target ? [...bar.querySelectorAll(":scope > button")].find((b) => b.dataset.id === target.id) : null;
+    const k = to ? Math.min(1, Math.abs(pos)) : 0;
+    const lerp = (a, b) => a + (b - a) * k;
+    const r = { x: lerp(on.offsetLeft, to ? to.offsetLeft : on.offsetLeft), y: on.offsetTop, w: lerp(on.offsetWidth, to ? to.offsetWidth : on.offsetWidth), h: on.offsetHeight };
+    this._swPill = r;
+    pill.style.transition = "none";
+    pill.style.width = `${r.w}px`;
+    pill.style.height = `${r.h}px`;
+    pill.style.transform = `translate(${r.x}px, ${r.y}px)`;
+  }
+
+  // Loslassen: weit genug (Schwelle in der Zeit) oder mit Schwung ins nächste Stockwerk, sonst zurück; die Feder nimmt die Geschwindigkeit des Fingers mit
+  _swRelease(sw, ev) {
+    this._dragged = Date.now(); // der Klick nach dem Wischen öffnet nichts
+    const now = performance.now();
+    const ad = Math.abs(sw.dx);
+    const step = sw.dx < 0 ? 1 : -1;
+    const next = this._swNeighbor(step);
+    const [t0, x0] = sw.hist[0];
+    const vel = (ev.clientX - x0) / Math.max(1, now - t0); // Pixel je Millisekunde am Ende der Geste
+    const clean = Boolean(next) && sw.ok && ev.type !== "pointercancel" && Math.abs(sw.dy) <= ad * SWIPE_SLOPE && !this.unlocked;
+    const far = clean && ad >= Math.max(SWIPE_MIN, sw.w * SWIPE_SHARE) && now - sw.t <= SWIPE_MS;
+    const flick = clean && ad >= sw.w * SWIPE_FLICK_SHARE && Math.abs(vel) >= SWIPE_FLICK_V && Math.sign(vel) === Math.sign(sw.dx);
+    this._swArmedId = null;
+    if (far || flick) {
+      // Gleich umschalten (Leiste, gemerkte Wahl); das neue Stockwerk steht dort, wo es gerade zu sehen ist, und federt in die Mitte
+      this.pickFloor(next.id);
+      this._swPos = (this._swPos || 0) + step * (1 + SWIPE_GAP);
+      this.host._renderList();
+    }
+    this._swSettle((vel * 1000) / Math.max(1, sw.w));
+  }
+
+  // Die Feder zur Mitte (kurz, mit wenig Nachschwingen); danach zeichnet die Ansicht wieder nur das Stockwerk selbst
+  _swSettle(v0 = 0) {
+    cancelAnimationFrame(this._swRaf);
+    let x = this._swPos || 0;
+    let u = v0;
+    let last = performance.now();
+    const c = 2 * Math.sqrt(SWIPE_K) * SWIPE_DAMP;
+    const frame = (t) => {
+      const dt = Math.min(0.032, Math.max(0, (t - last) / 1000));
+      last = t;
+      u += (-SWIPE_K * x - c * u) * dt;
+      x += u * dt;
+      if (Math.abs(x) < 0.0008 && Math.abs(u) < 0.02) return this._swStop();
+      this._swPos = x;
+      this._swPaint();
+      this._swRaf = requestAnimationFrame(frame);
+    };
+    this._swRaf = requestAnimationFrame(frame);
+  }
+
+  // Ende der Bewegung: einmal mit gehaltener Kapsel zeichnen (das Panel merkt sich ihre Lage beim neuen Stockwerk), dann gewöhnlich; so springt sie nie zurück
+  _swStop() {
+    cancelAnimationFrame(this._swRaf);
+    this._swRaf = 0;
+    this._swPos = 0;
+    this._swPill = null;
+    this._swArmedId = null;
+    this._swHold = true;
+    this.host._renderList();
+    this._swHold = false;
+    this.host._renderList();
   }
 
   onWheel(ev) {
@@ -878,11 +1015,14 @@ export class PlanUi {
     }
     const floor = this.current();
     if (this.roomId && !floor.rooms.some((room) => room.id === this.roomId)) this.roomId = null;
-    const strip = `<div class="ag-seg small ag-pl-strip" role="tablist" data-seg="planfloor">${floors.map((f) => {
+    // Beim Wischen führt der Plan die Kapsel selbst (data-seg-hold, nur im Panel mit gleitender Kapsel); die Lage steht im Neuzeichnen mit drin
+    const hold = Boolean(this.host._segSync) && (this._swOn() || this._swHold);
+    const pill = hold && this._swPill ? `<i class="ag-pill" aria-hidden="true" style="transition:none;width:${this._swPill.w}px;height:${this._swPill.h}px;transform:translate(${this._swPill.x}px, ${this._swPill.y}px)"></i>` : "";
+    const strip = `<div class="ag-seg small ag-pl-strip" role="tablist" data-seg="planfloor"${hold ? " data-seg-hold" : ""}>${floors.map((f) => {
       const a = model.floorActive.get(f.id);
       const badge = a.n ? `<span class="ag-pl-badge ${a.alarm ? "alarm" : ""}" aria-label="${t("plFloorBadge", { count: a.n, floor: f.name })}">${a.n}</span>` : "";
-      return `<button role="tab" data-pv="floor" data-id="${esc(f.id)}" class="${f.id === floor.id ? "on" : ""}" aria-selected="${f.id === floor.id}" title="${esc(f.name)}">${floorIcon(f)}<span>${esc(narrow ? f.short : f.name)}</span>${badge}</button>`;
-    }).join("")}</div>`;
+      return `<button role="tab" data-pv="floor" data-id="${esc(f.id)}" class="${f.id === floor.id ? "on" : ""} ${f.id === this._swArmedId ? "armed" : ""}" aria-selected="${f.id === floor.id}" title="${esc(f.name)}">${floorIcon(f)}<span>${esc(narrow ? f.short : f.name)}</span>${badge}</button>`;
+    }).join("")}${pill}</div>`;
     const edit = viewer ? "" : narrow
       ? `<button class="ag-iconbtn" data-pv="edit" title="${t("plEdit")}" aria-label="${t("plEdit")}">${ic("pencil", 20)}</button>`
       : `<button class="ag-btn" data-pv="edit">${ic("pencil", 18)}${t("plEdit")}</button>`;
@@ -901,10 +1041,9 @@ export class PlanUi {
       : "";
     const missing = floor.image && this.img(floor.image) === "error" ? `<div class="ag-pl-note warn">${ic("alert", 18)}<span>${t("plMissingImage")}</span></div>` : "";
     const empty = !viewer && !floor.marks.length && !floor.rooms.length ? `<div class="ag-pl-note">${ic("info", 18)}<span><b>${t("plFloorEmpty")}</b> ${t("plFloorEmptyText")}</span></div>` : "";
-    const swipe = this._swipeClass();
     // data-pv="card": ein Klick auf eine leere Stelle der Karte hebt die Auswahl eines Raums auf (Wunsch des Nutzers 2026-12-01)
     const main = `<div class="ag-card ag-pl-card" data-pv="card"><div class="ag-pl-head ${this.unlocked ? "unl" : ""}"><div class="ag-pl-floors"><span class="ag-oav on" aria-hidden="true">${ic("layers", 20)}</span>${strip}${keep}</div><span class="ag-wf-btns ag-pl-headbtns">${lock}${edit}</span></div>
-      <div class="ag-pl-viewbox" style="--plh: ${floor.h || 750}"><div class="ag-pl-view ${this.unlocked ? "free" : ""} ${PlanUi.viewIsDefault(view) ? "" : "zoomed"} ${swipe.cls}" data-pv-view style="aspect-ratio: 1000 / ${floor.h || 750}${swipe.style}">${this.stageHtml(floor, { model, view })}</div>${this._tipHtml(floor, model)}${zoom}</div>${missing}${empty}${viewer && this.host.planLegend === false ? "" : this._legend()}</div>`;
+      <div class="ag-pl-viewbox" style="--plh: ${floor.h || 750}"><div class="ag-pl-view ${this.unlocked ? "free" : ""} ${PlanUi.viewIsDefault(view) ? "" : "zoomed"} ${this._swOn() ? "swiping" : ""}" data-pv-view style="aspect-ratio: 1000 / ${floor.h || 750}">${this._swOn() ? this._swTrack(floor, model, view) : this.stageHtml(floor, { model, view })}</div>${this._tipHtml(floor, model)}${zoom}</div>${missing}${empty}${viewer && this.host.planLegend === false ? "" : this._legend()}</div>`;
     if (viewer) return main;
     return `<div class="ag-pl-grid">${main}<div class="ag-pl-side">${this._roomCard(floor, model)}${this._activeCard(rows, model)}</div></div>`;
   }

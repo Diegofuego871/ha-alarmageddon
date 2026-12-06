@@ -2635,12 +2635,14 @@ svg .ag-dl-i { background: none; }
 .ag-pl-view > .ag-pl-stage { position: absolute; left: 0; top: 0; width: 100%; height: 100%; aspect-ratio: auto; }
 .ag-pl-view.zoomed, .ag-pl-view.free { overflow: hidden; }
 .ag-pl-view.free { touch-action: none; cursor: grab; outline: 2px dashed var(--ag-primary); outline-offset: 2px; }
-/* Wischen zwischen den Stockwerken (1.161.0): bei geschlossenem Schloss scrollt der Finger senkrecht die Seite, waagrecht gehört er dem Plan */
+/* Wischen zwischen den Stockwerken (1.161.0): bei geschlossenem Schloss scrollt der Finger senkrecht die Seite, waagrecht gehört er dem Plan.
+   Seit 1.162.0 geht der Plan mit (Variante A): Flächen nebeneinander, vom Plan Bild für Bild verschoben; die Kapsel der Leiste führt er selbst */
 .ag-pl-view:not(.free) { touch-action: pan-y pinch-zoom; }
-@keyframes ag-pl-swl { from { transform: translateX(32px); opacity: .3; } to { transform: none; opacity: 1; } }
-@keyframes ag-pl-swr { from { transform: translateX(-32px); opacity: .3; } to { transform: none; opacity: 1; } }
-.ag-pl-view.sw-l { animation: ag-pl-swl 260ms cubic-bezier(.2, .8, .2, 1) both; animation-delay: var(--sw-d, 0ms); }
-.ag-pl-view.sw-r { animation: ag-pl-swr 260ms cubic-bezier(.2, .8, .2, 1) both; animation-delay: var(--sw-d, 0ms); }
+.ag-pl-view.swiping { overflow: hidden; }
+.ag-pl-swpane { position: absolute; inset: 0; will-change: transform, opacity; }
+.ag-pl-swfit { position: absolute; overflow: hidden; }
+.ag-pl-swpane > .ag-pl-stage, .ag-pl-swfit > .ag-pl-stage { position: absolute; left: 0; top: 0; width: 100%; height: 100%; aspect-ratio: auto; }
+.ag-seg.ag-pl-strip > button.armed:not(.on) { color: var(--ag-primary); }
 .ag-pl-view.free .ag-pl-room { cursor: grab; }
 .ag-pl-viewbox > .ag-pl-zoom { right: 10px; bottom: 10px; }
 .ag-pl-lock.on { background: var(--ag-primary-soft); color: var(--ag-primary); }
