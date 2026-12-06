@@ -73,6 +73,9 @@ for (const lang of ["de", "en"]) {
     await s.ev("r.querySelector('[data-pv=\"edit\"]').click(); return 1");
     await s.waitFor("return r.getElementById('ag-planedit')?.open && !!r.querySelector('#ag-planedit [data-seg=\"pltool\"]')");
     await scan(s, "Plan-Editor");
+    // 1.163.0 (Wunsch des Nutzers 2026-12-06): am Handy tragen die Werkzeuge ihren Namen, das Symbol steht darüber
+    if (mobile) check(`${tag}: Plan-Editor am Handy: jedes Werkzeug mit Namen, das Symbol über dem Namen`, await s.ev(`const b=[...r.querySelectorAll('#ag-planedit [data-seg="pltool"] > button')];
+      return b.length === 4 && b.every((x) => { const i=x.querySelector(':scope > svg').getBoundingClientRect(); const t=x.querySelector(':scope > span'); const q=t.getBoundingClientRect(); return t.textContent.trim().length > 0 && q.width > 0 && q.top >= i.bottom - 1; })`));
     for (const tab of await s.ev("return [...r.querySelectorAll('#ag-planedit [data-pe=\"side-tab\"]')].map((b) => b.dataset.tab)")) {
       await s.ev(`r.querySelector('#ag-planedit [data-pe="side-tab"][data-tab="${tab}"]').click(); return 1`);
       await scan(s, `Plan-Editor, Reiter ${tab}`);

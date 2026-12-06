@@ -138,6 +138,12 @@ button { font: inherit; color: inherit; }
 .ag-pill { position: absolute; z-index: 0; left: 0; top: 0; border-radius: 11px; background: var(--ag-bg); pointer-events: none; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ag-text) 7%, transparent);
   transition: transform .46s cubic-bezier(.3, 1.35, .5, 1), width .46s cubic-bezier(.3, 1.35, .5, 1), height .46s cubic-bezier(.3, 1.35, .5, 1), opacity .46s ease; }
 .ag-pill.go { opacity: .8; }
+/* Kapsel greifen (1.163.0, Wunsch des Nutzers 2026-12-06): waagrecht gehört der gewählte Reiter dem Finger, senkrecht scrollt die Seite;
+   beim Ziehen leuchtet der Reiter unter der Kapsel, der bisherige tritt zurück (bei den Reitern der Modi bleibt der Text neutral) */
+.ag-seg > button.on { touch-action: pan-y; }
+.ag-seg.ag-seg-drag > button:active { transform: none; }
+.ag-seg.ag-seg-drag:not(.ag-modeseg) > button.on:not(.ag-seg-near) { color: var(--ag-text2); font-weight: 400; }
+.ag-seg.ag-seg-drag:not(.ag-modeseg) > button.ag-seg-near { color: var(--ag-primary); }
 @media (prefers-reduced-motion: reduce) { .ag-pill, .ag-seg > button { transition: none; } }
 /* Reiterleisten der Modi (Variante E der Mockups, 2026-11-16; seit 1.64.0 überall, Wunsch des Nutzers): Sensoren, Aktionen, Meldungen und Anlage,
    immer mit der Klasse ag-modeseg. Spur und Text bleiben neutral. Die Icons tragen die Farbe der Gruppe (Dunkelrot wie die Zone "Alarm" für die
@@ -2932,11 +2938,14 @@ dialog.ag-dlg.ag-pl-dlg { width: min(1480px, calc(100vw - 32px)); }
 .ag-pl-bar .ag-grow { flex: 1 1 auto; }
 .ag-seg.ag-pl-tools > button { padding: 0 14px; }
 :host([narrow]) .ag-seg.ag-pl-tools { display: grid !important; grid-auto-flow: column !important; grid-template-columns: none !important; grid-auto-columns: minmax(0, 1fr) !important; flex: 1 1 auto; width: auto; }
-:host([narrow]) .ag-seg.ag-pl-tools > button > span { display: none; }
-.ag-pl-addfloor { border: 1.5px dashed var(--ag-text3); background: transparent; color: var(--ag-text2); }
-/* Handy: nur das Plus (Name steht im Tooltip und in aria-label), damit drei Stockwerke samt Stift in die Zeile passen und das dritte nicht halb abgeschnitten wird */
-:host([narrow]) .ag-pl-addfloor { padding: 0; width: 44px; justify-content: center; }
-:host([narrow]) .ag-pl-addfloor > span { display: none; }
+:host([narrow]) .ag-seg.ag-pl-tools > button { font-size: 12.5px; }
+/* Stockwerk hinzufügen (1.163.0, Variante C): letzter Knopf der Leiste, Trennstrich davor, grüner Kreis mit weissem Plus */
+.ag-seg.ag-pl-strip > button.ag-pl-add { min-width: 46px; padding: 0 8px; margin-left: 7px; color: #fff; }
+.ag-seg.ag-pl-strip > button.ag-pl-add::before { content: ""; position: absolute; left: 50%; top: 50%; width: 30px; height: 30px; margin: -15px 0 0 -15px; border-radius: 50%; background: var(--ag-primary); box-shadow: 0 1px 4px rgba(0, 0, 0, .35); }
+.ag-seg.ag-pl-strip > button.ag-pl-add::after { content: ""; position: absolute; left: -5px; top: 9px; bottom: 9px; width: 1px; background: var(--ag-divider); }
+.ag-seg.ag-pl-strip > button.ag-pl-add > svg { position: relative; margin: 0; }
+:host([narrow]) .ag-seg.ag-pl-strip > button.ag-pl-add { min-width: 46px; padding: 0 8px; }
+.ag-seg.ag-pl-strip > button.ag-pl-add:hover::before { filter: brightness(1.1); }
 .ag-pl-main { position: relative; min-width: 0; }
 /* ----- Plan bearbeiten am Computer (1.114.0, Variante A des Mockups docs/mockups/plan-bearbeiten-v1; Wunsch des Nutzers 2026-12-01: "der Plan wirkt so gross,
    die Sensoren haben zu wenig Platz"): Werkzeugleiste links, die Fläche in fester Höhe mit Zoom und Verschieben, ziehbarer Trenner, rechts die Seitenleiste.

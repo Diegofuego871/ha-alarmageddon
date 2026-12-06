@@ -32,6 +32,17 @@ for (const lang of ["de", "en"]) {
     await s.tap('[data-pv="edit"]');
     await s.waitFor("return !!r.querySelector('#ag-planedit .ag-pl-stage')");
     await s.page.waitForTimeout(500);
+    // 1.163.0 (Variante C des Mockups stockwerk-plus-v1): "Stockwerk hinzufügen" ist der letzte Knopf der Stockwerk-Leiste, ein Kreis in der Akzentfarbe,
+    // nie die Kapsel und nie Ziel beim Ziehen (data-seg-skip); den gestrichelten Knopf gibt es nicht mehr
+    const add = await s.ev(`const st=r.querySelector('#ag-planedit .ag-pl-strip'); const b=st.querySelector(':scope > button[data-pe="floor-add"]'); const bs=[...st.querySelectorAll(':scope > button')];
+      const c=b && getComputedStyle(b, '::before'); const tabs=bs.filter((x) => x !== b).map((x) => Math.round(x.getBoundingClientRect().width));
+      return { last: bs.at(-1) === b, skip: !!b?.hasAttribute('data-seg-skip'), round: c?.borderRadius, bg: c?.backgroundColor, primary: getComputedStyle(r.host).getPropertyValue('--ag-primary').trim(),
+        dashed: !!r.querySelector('#ag-planedit .ag-pl-addfloor'), w: b ? Math.round(b.getBoundingClientRect().width) : 0, tabs, on: !!b?.classList.contains('on') }`);
+    check(`${tag}: Editor: "Stockwerk hinzufügen" als letzter Knopf der Stockwerk-Leiste (runder Kreis, schmal, nie gewählt), kein gestrichelter Knopf`,
+      add.last && add.skip && add.round === "50%" && !add.dashed && add.w > 0 && add.w <= 60 && !add.on && add.bg !== "rgba(0, 0, 0, 0)", JSON.stringify(add));
+    await s.tap('#ag-planedit [data-pe="floor-add"]');
+    check(`${tag}: Editor: das Plus öffnet das Formular für ein neues Stockwerk`, await s.waitFor("return r.getElementById('ag-plfloor')?.open"));
+    await s.ev("r.getElementById('ag-plfloor').close(); return 1");
     check(`${tag}: Editor: Werkzeugleiste links (vier Werkzeuge), Rückgängig und Wiederholen in der Fusszeile (seit 1.154.0), Fläche, Trenner, Seitenleiste`, await s.ev("const d=r.getElementById('ag-planedit'); return d.querySelectorAll('.ag-pl-rail [data-pe=tool]').length === 4 && !d.querySelector('.ag-pl-rail [data-pe=undo]') && !!d.querySelector('.ag-pl-foot [data-pe=undo]') && !!d.querySelector('.ag-pl-foot [data-pe=redo]') && !!d.querySelector('[data-pe-vp]') && !!d.querySelector('[data-pe-grip]') && !!d.querySelector('.ag-pl-work > .ag-pl-side') && !d.querySelector('.ag-pl-bar [data-pe=tool]')"));
     const vp = await rect("#ag-planedit [data-pe-vp]");
     const st = await rect("#ag-planedit .ag-pl-stage");

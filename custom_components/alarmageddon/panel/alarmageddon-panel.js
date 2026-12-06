@@ -5,6 +5,7 @@
 
 // Gleicher Cache-Buster wie die Seite (?v=...), damit nie eine alte Datei zur neuen passt (LEARNINGS)
 const V = new URL(import.meta.url).search;
+const SEG_DRAG_MIN = 8; // so viele Pixel, bevor die gegriffene Kapsel dem Finger folgt (darunter ist es ein Tipp)
 // Alle Module zugleich laden statt eines nach dem anderen (1.58.0): jedes `await import` in Folge wartete auf das vorige, die Übersicht
 // erschien erst nach einem Dutzend Anfragen hintereinander. panel.html meldet die Dateien zusätzlich vorab an (modulepreload).
 const [
@@ -947,6 +948,122 @@ class AlarmageddonPanel extends HTMLElement {
       this._segSync();
     });
     this._segMO.observe(root, { childList: true, subtree: true, attributes: true, attributeFilter: ["class"] });
+    this._segKeyOf = keyOf;
+    // Kapsel greifen (1.163.0, Wunsch des Nutzers 2026-12-06): den gewählten Reiter mit dem Finger packen, hinüberziehen und loslassen
+    root.addEventListener("pointerdown", (ev) => this._segGrab(ev), { passive: true });
+    window.addEventListener("pointermove", (ev) => this._segMove(ev), { passive: true });
+    window.addEventListener("pointerup", (ev) => this._segDrop(ev, true));
+    window.addEventListener("pointercancel", (ev) => this._segDrop(ev, false));
+    // Der Klick, den der Browser nach dem Loslassen auf den gegriffenen Reiter schickt, gehört zur Geste und tut nichts; nur in dieser Leiste,
+    // jeder andere Klick gilt sofort
+    root.addEventListener("click", (ev) => {
+      const no = this._segNoClick;
+      if (!no || !ev.isTrusted) return;
+      const bar = ev.target?.closest?.(".ag-seg");
+      if (no.until > Date.now() && bar && this._segKeyOf(bar) === no.key) {
+        ev.stopPropagation();
+        ev.preventDefault();
+      }
+      this._segNoClick = null;
+    }, true);
+  }
+
+  // ----- Kapsel greifen und ziehen (1.163.0) -----
+  // Jede Reiterleiste mit Kapsel (.ag-seg, auch die Hauptreiter): der gewählte Reiter lässt sich mit dem Finger (oder Stift) greifen; nach
+  // SEG_DRAG_MIN Pixeln waagrecht folgt die Kapsel dem Finger (nur innerhalb der Leiste), der Reiter unter ihr leuchtet, und beim Loslassen
+  // wird er gewählt wie mit einem Tipp; die Kapsel federt von ihrer Lage an seinen Platz (dieselbe Fahrt wie beim Tippen). Geht der Finger
+  // zuerst senkrecht, scrollt die Seite und nichts passiert. Ein Tipp bleibt ein Tipp. Die Maus zieht nie (dort genügt der Klick).
+  // Knöpfe mit data-seg-skip (eine Aktion in der Leiste, kein Reiter) sind nie Ziel; Leisten, die schon jemand führt (data-seg-hold), nie greifbar.
+  _segBtns(bar) {
+    return [...bar.querySelectorAll(":scope > button")].filter((b) => !b.hasAttribute("data-seg-skip") && b.offsetWidth > 0);
+  }
+
+  _segGrab(ev) {
+    if (ev.pointerType === "mouse" || this._segDrag) return;
+    const btn = ev.target?.closest?.(".ag-seg > button.on");
+    const bar = btn?.parentElement;
+    if (!bar || bar.hasAttribute("data-seg-hold") || btn.disabled || this._segBtns(bar).length < 2) return;
+    const pill = bar.querySelector(":scope > .ag-pill");
+    if (!pill) return;
+    this._segDrag = { id: ev.pointerId, bar, key: this._segKeyOf(bar), btn, pill, sx: ev.clientX, sy: ev.clientY, mode: null, off: 0, cur: null };
+  }
+
+  _segFind(g) {
+    if (g.bar.isConnected) return g.bar;
+    // Neu gezeichnet: dieselbe Leiste (Fenster und Name) wieder suchen
+    const bar = [...this._root.querySelectorAll(".ag-seg")].find((b) => this._segKeyOf(b) === g.key) || null;
+    if (bar) {
+      g.bar = bar;
+      g.pill = bar.querySelector(":scope > .ag-pill") || g.pill;
+      bar.setAttribute("data-seg-hold", "");
+      bar.classList.add("ag-seg-drag");
+    }
+    return bar;
+  }
+
+  _segMove(ev) {
+    const g = this._segDrag;
+    if (!g || ev.pointerId !== g.id) return;
+    const dx = ev.clientX - g.sx, dy = ev.clientY - g.sy;
+    if (!g.mode) {
+      if (Math.abs(dy) > SEG_DRAG_MIN && Math.abs(dy) > Math.abs(dx)) {
+        this._segDrag = null; // senkrecht: das ist Scrollen
+        return;
+      }
+      if (Math.abs(dx) < SEG_DRAG_MIN) return;
+      g.mode = "drag";
+      g.off = g.sx - g.bar.getBoundingClientRect().left - g.btn.offsetLeft + g.bar.scrollLeft; // wo der Finger die Kapsel gepackt hat
+      g.bar.setAttribute("data-seg-hold", "");
+      g.bar.classList.add("ag-seg-drag");
+      try { g.bar.setPointerCapture(ev.pointerId); } catch (_e) { /* nur Komfort */ }
+    }
+    const bar = this._segFind(g);
+    if (!bar) return;
+    const btns = this._segBtns(bar);
+    if (!btns.length) return;
+    const left = btns[0].offsetLeft, right = Math.max(...btns.map((b) => b.offsetLeft + b.offsetWidth));
+    const w0 = g.cur?.w ?? g.btn.offsetWidth;
+    const x = Math.max(left, Math.min(right - w0, ev.clientX - bar.getBoundingClientRect().left + bar.scrollLeft - g.off));
+    const cx = x + w0 / 2;
+    // Breite gleitend zwischen den zwei Reitern, zwischen denen die Mitte der Kapsel steht; Höhe und Zeile vom nächsten Reiter
+    const mid = (b) => b.offsetLeft + b.offsetWidth / 2;
+    const near = btns.reduce((a, b) => (Math.abs(mid(b) - cx) < Math.abs(mid(a) - cx) ? b : a));
+    const row = btns.filter((b) => b.offsetTop === near.offsetTop);
+    const i = row.findIndex((b) => mid(b) > cx);
+    const a = row[Math.max(0, i < 0 ? row.length - 1 : i - 1)], b2 = row[i < 0 ? row.length - 1 : i];
+    const k = a === b2 ? 0 : Math.max(0, Math.min(1, (cx - mid(a)) / (mid(b2) - mid(a))));
+    const w = a.offsetWidth + (b2.offsetWidth - a.offsetWidth) * k;
+    g.cur = { x: Math.max(left, Math.min(right - w, cx - w / 2)), y: near.offsetTop, w, h: near.offsetHeight };
+    g.near = near;
+    for (const b of btns) b.classList.toggle("ag-seg-near", b === near);
+    const pill = bar.querySelector(":scope > .ag-pill") || g.pill;
+    pill.style.transition = "none";
+    pill.style.width = `${g.cur.w}px`;
+    pill.style.height = `${g.cur.h}px`;
+    pill.style.transform = `translate(${g.cur.x}px, ${g.cur.y}px)`;
+  }
+
+  _segDrop(ev, pick) {
+    const g = this._segDrag;
+    if (!g || ev.pointerId !== g.id) return;
+    this._segDrag = null;
+    if (g.mode !== "drag") return; // ein Tipp: der Klick tut, was er immer tut
+    const bar = this._segFind(g) || g.bar;
+    this._segNoClick = { until: Date.now() + 500, key: this._segKeyOf(bar) };
+    try { bar.releasePointerCapture(ev.pointerId); } catch (_e) { /* schon frei */ }
+    bar.removeAttribute("data-seg-hold");
+    bar.classList.remove("ag-seg-drag");
+    for (const b of bar.querySelectorAll(":scope > button.ag-seg-near")) b.classList.remove("ag-seg-near");
+    const pill = bar.querySelector(":scope > .ag-pill");
+    if (pill) {
+      pill.style.transition = "";
+      void pill.offsetWidth;
+    }
+    // Von der Lage unter dem Finger losfahren (wie eine Fahrt, die mitten drin neu gezeichnet wird), mit dem Nachfedern der Kapsel
+    if (g.cur) this._segLast.set(this._segKeyOf(bar), { ...g.cur, live: { ...g.cur }, start: null, t: Date.now() });
+    const target = pick && g.near && g.near.isConnected && !g.near.disabled && !g.near.classList.contains("on") ? g.near : null;
+    if (target) target.click();
+    window.requestAnimationFrame(() => this._segSync?.());
   }
 
   // Protokoll am Computer (1.133.0, Meldung des Nutzers): die drei Reiter darunter sind genau so breit wie die Hauptreiter darüber und liegen

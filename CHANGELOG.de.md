@@ -7,7 +7,20 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [1.164.0] - 2026-12-06
+
+### Hinzugefügt
+
+- Reiterleisten: in jeder Leiste mit Reitern (Übersicht, Protokoll und Konfiguration, die Reiter darunter, die Darstellung der Übersicht, die Leisten in Fenstern und im Plan-Editor) lässt sich der gewählte Reiter mit dem Finger greifen und hinüberziehen. Die Kapsel folgt dem Finger, der Reiter darunter leuchtet, und beim Loslassen ist er gewählt und die Kapsel federt an ihren Platz. Ein Tipp wählt weiterhin; geht der Finger zuerst nach oben oder unten, scrollt die Seite; mit der Maus wird nicht gezogen.
+
+### Geändert
+
+- Plan-Editor am Handy: die Werkzeuge tragen ihre Namen (Symbol oben, Name darunter).
+- Plan-Editor: "Stockwerk hinzufügen" ist jetzt der letzte Knopf der Stockwerk-Leiste, ein rundes Plus in der Akzentfarbe nach einem feinen Trennstrich, statt des gestrichelten Kreises neben der Leiste.
+
 ## [1.163.0] - 2026-12-06
+
+Nicht veröffentlicht; enthalten in 1.164.0.
 
 ### Hinzugefügt
 
@@ -3582,7 +3595,7 @@ Erste Vorabversion: der Kern der Alarmanlage mit Unterstützung für Apple HomeK
 - **Neustart:** Zustand, Verzögerungen und Alarm laufen nach einem Neustart oder beim Ändern der Optionen weiter. Eine Eingangsverzögerung, die während des Neustarts abgelaufen ist, wird zum Alarm. Ein Sensor, der aus "nicht verfügbar" als offen zurückkommt, löst nicht aus.
 - **Sprachen:** Englisch und Deutsch.
 
-[1.163.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.163.0
+[1.164.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.164.0
 [1.162.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.162.0
 [1.161.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.161.0
 [1.160.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.160.0

@@ -1638,12 +1638,16 @@ export class PlanEditUi {
     const t = (k, v) => esc(this._t(k, v));
     const f = this.floor();
     const tools = [["select", "plToolSelect", "cursor"], ["sensor", "plToolSensor", "sensor"], ["rect", "plToolRect", "rect"], ["poly", "plToolPoly", "poly"]];
-    const toolbar = `<div class="ag-seg small ag-pl-tools" role="tablist" data-seg="pltool">${tools.map(([k, label, icon]) => `<button role="tab" data-pe="tool" data-tool="${k}" class="${this.tool === k ? "on" : ""}" aria-selected="${this.tool === k}" title="${t(label)}" aria-label="${t(label)}">${ic(icon, 20)}<span>${t(label)}</span></button>`).join("")}</div>`;
+    // Am Handy gestapelt: Symbol oben, Name darunter (1.163.0, Wunsch des Nutzers 2026-12-06: die Werkzeuge waren ohne Beschriftung)
+    const toolbar = `<div class="ag-seg small ag-pl-tools ${this.host.hasAttribute("narrow") ? "ag-pl-stack" : ""}" role="tablist" data-seg="pltool">${tools.map(([k, label, icon]) => `<button role="tab" data-pe="tool" data-tool="${k}" class="${this.tool === k ? "on" : ""}" aria-selected="${this.tool === k}" title="${t(label)}" aria-label="${t(label)}">${ic(icon, 20)}<span>${t(label)}</span></button>`).join("")}</div>`;
     // Rückgängig und Wiederholen stehen seit 1.154.0 in der Fusszeile (Wunsch des Nutzers 2026-12-05, wie bei Aktionen und Überwachung)
     const bar = `<div class="ag-pl-bar">${toolbar}</div>`;
+    // "Stockwerk hinzufügen" ist der letzte Knopf der Leiste (1.163.0, Variante C des Mockups stockwerk-plus-v1, Entscheid des Nutzers 2026-12-06):
+    // nach einem feinen Trennstrich ein grüner Kreis mit weissem Plus. Eine Aktion, kein Stockwerk: nie die Kapsel, nie Ziel beim Ziehen (data-seg-skip);
+    // die Stockwerke bleiben gleich breit, das Plus nimmt nur seinen Platz
+    const floors = this.draft.floors;
     const strip = `<div class="ag-pl-bar"><div class="ag-pl-floors"><span class="ag-oav on" aria-hidden="true">${ic("layers", 20)}</span>
-      <div class="ag-seg small ag-pl-strip" role="tablist" data-seg="plfloor">${this.draft.floors.map((x) => `<button role="tab" data-pe="floor" data-id="${esc(x.id)}" class="${f && x.id === f.id ? "on" : ""}" aria-selected="${Boolean(f && x.id === f.id)}" title="${esc(x.name)}">${floorIcon(x)}<span>${esc(this.host.hasAttribute("narrow") ? x.short : x.name)}</span></button>`).join("")}</div>
-      <button class="ag-btn ag-pl-addfloor" data-pe="floor-add" title="${t("plAddFloorTip")}" aria-label="${t("plAddFloorTip")}">${ic("plus", 18)}<span>${t("plAddFloor")}</span></button>
+      <div class="ag-seg small ag-pl-strip" role="tablist" data-seg="plfloor" style="grid-template-columns: repeat(${floors.length}, minmax(0, 1fr)) auto">${floors.map((x) => `<button role="tab" data-pe="floor" data-id="${esc(x.id)}" class="${f && x.id === f.id ? "on" : ""}" aria-selected="${Boolean(f && x.id === f.id)}" title="${esc(x.name)}">${floorIcon(x)}<span>${esc(this.host.hasAttribute("narrow") ? x.short : x.name)}</span></button>`).join("")}<button type="button" role="button" class="ag-pl-add" data-pe="floor-add" data-seg-skip title="${t("plAddFloorTip")}" aria-label="${t("plAddFloorTip")}">${ic("plus", 20)}</button></div>
       <button class="ag-iconbtn ag-pl-round" data-pe="floors" title="${t("plManageFloors")}" aria-label="${t("plManageFloors")}">${ic("pencil", 18)}</button></div></div>`;
     // Werkzeug "Sensor" ohne gewählten Sensor (Meldung des Nutzers 2026-12-01: "geht am Handy nicht"): nie still bleiben, sondern sagen, was zu tun ist; auf dem Handy liegt die Ablage unter der Fläche
     const toolHint = f && this.tool === "sensor" && !this.pick

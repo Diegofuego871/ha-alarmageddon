@@ -7,7 +7,20 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.164.0] - 2026-12-06
+
+### Added
+
+- Tab bars: in every bar with tabs (overview, log and configuration, the tabs below them, the layout of the overview, the bars in windows and in the plan editor) the chosen tab can be grabbed with a finger and dragged across. The capsule follows the finger, the tab below it lights up, and on release it is chosen and the capsule springs into place. A tap still chooses; moving up or down first scrolls the page; the mouse does not drag.
+
+### Changed
+
+- Plan editor on the phone: the tools show their names (symbol above, name below).
+- Plan editor: "Add floor" is now the last button of the floor bar, a round plus in the accent colour after a thin divider, instead of the dashed circle next to the bar.
+
 ## [1.163.0] - 2026-12-06
+
+Not released; included in 1.164.0.
 
 ### Added
 
@@ -3582,7 +3595,7 @@ First pre-release: the alarm core with Apple HomeKit support. The graphical setu
 - **Restart:** state, delays and alarm continue after a restart or when the options change. An entry delay that ran out during the restart becomes an alarm. A sensor that comes back from "unavailable" as open does not trigger.
 - **Languages:** English and German.
 
-[1.163.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.163.0
+[1.164.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.164.0
 [1.162.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.162.0
 [1.161.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.161.0
 [1.160.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.160.0
