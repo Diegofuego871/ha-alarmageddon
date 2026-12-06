@@ -7,7 +7,15 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.161.0] - 2026-12-06
+
+### Added
+
+- Floor plan: while the lock is closed, a strong horizontal swipe with one finger changes the floor (to the left the next one, to the right the previous one, no wrap-around); the new floor glides in. Short, slow, slanted and vertical movements never change it, so scrolling does not switch the floor by accident; not with the mouse, two fingers, an open lock or in the editor.
+
 ## [1.160.1] - 2026-12-06
+
+Not released; included in 1.161.0.
 
 ### Changed
 
@@ -3543,7 +3551,7 @@ First pre-release: the alarm core with Apple HomeKit support. The graphical setu
 - **Restart:** state, delays and alarm continue after a restart or when the options change. An entry delay that ran out during the restart becomes an alarm. A sensor that comes back from "unavailable" as open does not trigger.
 - **Languages:** English and German.
 
-[1.160.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.160.1
+[1.161.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.161.0
 [1.160.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.160.0
 [1.159.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.159.0
 [1.158.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.158.0

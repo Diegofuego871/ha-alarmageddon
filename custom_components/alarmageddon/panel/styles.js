@@ -2635,6 +2635,12 @@ svg .ag-dl-i { background: none; }
 .ag-pl-view > .ag-pl-stage { position: absolute; left: 0; top: 0; width: 100%; height: 100%; aspect-ratio: auto; }
 .ag-pl-view.zoomed, .ag-pl-view.free { overflow: hidden; }
 .ag-pl-view.free { touch-action: none; cursor: grab; outline: 2px dashed var(--ag-primary); outline-offset: 2px; }
+/* Wischen zwischen den Stockwerken (1.161.0): bei geschlossenem Schloss scrollt der Finger senkrecht die Seite, waagrecht gehört er dem Plan */
+.ag-pl-view:not(.free) { touch-action: pan-y pinch-zoom; }
+@keyframes ag-pl-swl { from { transform: translateX(32px); opacity: .3; } to { transform: none; opacity: 1; } }
+@keyframes ag-pl-swr { from { transform: translateX(-32px); opacity: .3; } to { transform: none; opacity: 1; } }
+.ag-pl-view.sw-l { animation: ag-pl-swl 260ms cubic-bezier(.2, .8, .2, 1) both; animation-delay: var(--sw-d, 0ms); }
+.ag-pl-view.sw-r { animation: ag-pl-swr 260ms cubic-bezier(.2, .8, .2, 1) both; animation-delay: var(--sw-d, 0ms); }
 .ag-pl-view.free .ag-pl-room { cursor: grab; }
 .ag-pl-viewbox > .ag-pl-zoom { right: 10px; bottom: 10px; }
 .ag-pl-lock.on { background: var(--ag-primary-soft); color: var(--ag-primary); }

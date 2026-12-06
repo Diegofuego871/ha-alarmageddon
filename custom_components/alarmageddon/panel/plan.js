@@ -26,6 +26,13 @@ const MARK_ZOOM_POW = 0.45; // Sensoren wachsen beim Hineinzoomen gedämpft mit:
 const MARK_ZOOM_MAX = 2.2;
 const LOCK_MS = 400; // Dauer der Schloss-Animation, wie in styles.js (ag-lk-open, ag-lk-close)
 const VIEW_KEEP = 0.15; // so viel der Fläche bleibt mindestens im Rahmen (Anteil des Rahmens)
+// Wischen zwischen den Stockwerken (1.161.0, Wunsch des Nutzers 2026-12-06: "nicht zu sensibel, relativ stark rüberwischen", damit Scrollen nie
+// aus Versehen das Stockwerk wechselt): nur bei geschlossenem Schloss, nur mit Finger oder Stift, nie im Editor
+const SWIPE_SHARE = 0.3; // mindestens so viel der Breite des Plans waagrecht
+const SWIPE_MIN = 90; // und mindestens so viele Pixel
+const SWIPE_SLOPE = 0.5; // senkrecht höchstens so viel der waagrechten Strecke (sonst ist es Scrollen)
+const SWIPE_MS = 800; // die Geste dauert höchstens so lange (ein langsames Schieben ist kein Wischen)
+const SWIPE_ANIM_MS = 260; // Hereingleiten des neuen Stockwerks, wie in styles.js (ag-pl-swl, ag-pl-swr)
 const EMPTY = { rev: 0, floors: [], images: {}, limits: {} };
 const NO_PLAN = { rev: 0, floors: [] }; // eine Anlage ohne eigenen Plan
 const RETRY_MS = 60000; // ein Bild, das nicht ladbar war, wird frühestens nach dieser Zeit wieder geholt
@@ -253,7 +260,16 @@ export class PlanUi {
       frame.__agWheel = true;
       frame.addEventListener("wheel", (e) => this.onWheel(e), { passive: false });
     }
-    if (!this.unlocked || ev.target.closest("[data-pv-zoom]") || (ev.pointerType === "mouse" && ev.button !== 0)) return;
+    if (!this.unlocked) {
+      // Wischen nur mit dem Finger (oder Stift) und nur mit einem: ein zweiter Finger bricht ab (Zoom der Seite, nie ein Stockwerkwechsel).
+      // Kein Festhalten des Zeigers: ein Tipp auf einen Sensor muss weiter als Klick auf ihm ankommen (Mini-Fenster)
+      if (ev.pointerType !== "touch" && ev.pointerType !== "pen") return;
+      if (this._sw && performance.now() - this._sw.t > SWIPE_MS * 4) this._sw = null; // ein Loslassen, das nie ankam, sperrt nichts
+      if (this._sw && this._sw.id !== ev.pointerId) this._sw.ok = false;
+      else if (this.floors.length > 1) this._sw = { id: ev.pointerId, sx: ev.clientX, sy: ev.clientY, t: performance.now(), w: frame.getBoundingClientRect().width, ok: true };
+      return;
+    }
+    if (ev.target.closest("[data-pv-zoom]") || (ev.pointerType === "mouse" && ev.button !== 0)) return;
     const floor = this.current();
     if (!floor) return;
     if (ev.pointerType === "touch") {
@@ -294,6 +310,12 @@ export class PlanUi {
   }
 
   onPointerMove(ev) {
+    const sw = this._sw;
+    if (sw && ev.pointerId === sw.id && sw.ok) {
+      // Geht der Finger eher senkrecht, ist es Scrollen: dann wechselt diese Geste nie das Stockwerk, auch wenn sie danach waagrecht weitergeht
+      const dx = Math.abs(ev.clientX - sw.sx), dy = Math.abs(ev.clientY - sw.sy);
+      if (dy > 12 && dy > dx * SWIPE_SLOPE) sw.ok = false;
+    }
     if (!this.unlocked) return;
     const floor = this.current();
     const frame = this._frame();
@@ -317,6 +339,13 @@ export class PlanUi {
   }
 
   onPointerEnd(ev) {
+    const sw = this._sw;
+    if (sw && ev?.pointerId === sw.id) {
+      this._sw = null;
+      const dx = ev.clientX - sw.sx, dy = ev.clientY - sw.sy;
+      if (sw.ok && !this.unlocked && ev.type !== "pointercancel" && Math.abs(dx) >= Math.max(SWIPE_MIN, sw.w * SWIPE_SHARE)
+        && Math.abs(dy) <= Math.abs(dx) * SWIPE_SLOPE && performance.now() - sw.t <= SWIPE_MS) this._swipeFloor(dx < 0 ? 1 : -1);
+    }
     if (ev?.pointerId !== undefined && this._touch.delete(ev.pointerId) && this._pinch) {
       if (this._touch.size < 2) this._pinch = null;
       return;
@@ -331,6 +360,27 @@ export class PlanUi {
       this.tip = this.tip === g.mark ? null : g.mark;
       this.host._renderList();
     }
+  }
+
+  // Nach links gewischt: das nächste Stockwerk (in der Reihenfolge der Leiste), nach rechts: das vorige; am Ende bleibt es stehen (kein Umlauf)
+  _swipeFloor(step) {
+    const floors = this.floors;
+    const at = floors.indexOf(this.current());
+    const next = floors[at + step];
+    if (at < 0 || !next) return;
+    this._dragged = Date.now(); // der Klick nach dem Wischen öffnet nichts
+    this.tip = null;
+    this.pickFloor(next.id);
+    this._swAnim = { dir: step, at: performance.now() };
+    this.host._renderList();
+  }
+
+  // Hereingleiten nach dem Wischen: die Übersicht zeichnet laufend neu, darum hängt die Animation an der Zeit seit dem Wischen (wie das Schloss)
+  _swipeClass() {
+    const a = this._swAnim;
+    const ms = a ? Math.round(performance.now() - a.at) : -1;
+    if (ms < 0 || ms >= SWIPE_ANIM_MS) return { cls: "", style: "" };
+    return { cls: a.dir > 0 ? "sw-l" : "sw-r", style: `; --sw-d: -${ms}ms` };
   }
 
   onWheel(ev) {
@@ -851,9 +901,10 @@ export class PlanUi {
       : "";
     const missing = floor.image && this.img(floor.image) === "error" ? `<div class="ag-pl-note warn">${ic("alert", 18)}<span>${t("plMissingImage")}</span></div>` : "";
     const empty = !viewer && !floor.marks.length && !floor.rooms.length ? `<div class="ag-pl-note">${ic("info", 18)}<span><b>${t("plFloorEmpty")}</b> ${t("plFloorEmptyText")}</span></div>` : "";
+    const swipe = this._swipeClass();
     // data-pv="card": ein Klick auf eine leere Stelle der Karte hebt die Auswahl eines Raums auf (Wunsch des Nutzers 2026-12-01)
     const main = `<div class="ag-card ag-pl-card" data-pv="card"><div class="ag-pl-head ${this.unlocked ? "unl" : ""}"><div class="ag-pl-floors"><span class="ag-oav on" aria-hidden="true">${ic("layers", 20)}</span>${strip}${keep}</div><span class="ag-wf-btns ag-pl-headbtns">${lock}${edit}</span></div>
-      <div class="ag-pl-viewbox" style="--plh: ${floor.h || 750}"><div class="ag-pl-view ${this.unlocked ? "free" : ""} ${PlanUi.viewIsDefault(view) ? "" : "zoomed"}" data-pv-view style="aspect-ratio: 1000 / ${floor.h || 750}">${this.stageHtml(floor, { model, view })}</div>${this._tipHtml(floor, model)}${zoom}</div>${missing}${empty}${viewer && this.host.planLegend === false ? "" : this._legend()}</div>`;
+      <div class="ag-pl-viewbox" style="--plh: ${floor.h || 750}"><div class="ag-pl-view ${this.unlocked ? "free" : ""} ${PlanUi.viewIsDefault(view) ? "" : "zoomed"} ${swipe.cls}" data-pv-view style="aspect-ratio: 1000 / ${floor.h || 750}${swipe.style}">${this.stageHtml(floor, { model, view })}</div>${this._tipHtml(floor, model)}${zoom}</div>${missing}${empty}${viewer && this.host.planLegend === false ? "" : this._legend()}</div>`;
     if (viewer) return main;
     return `<div class="ag-pl-grid">${main}<div class="ag-pl-side">${this._roomCard(floor, model)}${this._activeCard(rows, model)}</div></div>`;
   }

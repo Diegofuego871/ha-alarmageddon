@@ -7,7 +7,15 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [1.161.0] - 2026-12-06
+
+### Hinzugefügt
+
+- Plan: bei geschlossenem Schloss wechselt ein kräftiges waagrechtes Wischen mit einem Finger das Stockwerk (nach links das nächste, nach rechts das vorige, kein Umlauf); das neue Stockwerk gleitet herein. Kurze, langsame, schräge und senkrechte Bewegungen wechseln nie, so wechselt Scrollen nicht aus Versehen das Stockwerk; nicht mit der Maus, mit zwei Fingern, bei offenem Schloss oder im Editor.
+
 ## [1.160.1] - 2026-12-06
+
+Nicht veröffentlicht; enthalten in 1.161.0.
 
 ### Geändert
 
@@ -3543,7 +3551,7 @@ Erste Vorabversion: der Kern der Alarmanlage mit Unterstützung für Apple HomeK
 - **Neustart:** Zustand, Verzögerungen und Alarm laufen nach einem Neustart oder beim Ändern der Optionen weiter. Eine Eingangsverzögerung, die während des Neustarts abgelaufen ist, wird zum Alarm. Ein Sensor, der aus "nicht verfügbar" als offen zurückkommt, löst nicht aus.
 - **Sprachen:** Englisch und Deutsch.
 
-[1.160.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.160.1
+[1.161.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.161.0
 [1.160.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.160.0
 [1.159.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.159.0
 [1.158.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.158.0
