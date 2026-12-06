@@ -49,9 +49,9 @@ for (const lang of ["de", "en"]) {
       await openCard(1);
       const fl = await s.ev(`const f=r.querySelectorAll('.ag-log-pane[data-pane="watch"] .ag-wt')[1].querySelector('.ag-inc-foot'); const fb=f.getBoundingClientRect(); const b=[...f.children].map((x) => x.getBoundingClientRect());
         const seen=f.querySelector('[data-log="wt-seen"]'), del=f.querySelector('[data-log="wt-delete"]').getBoundingClientRect();
-        return { n: b.length, same: b.every((x) => Math.abs(x.width - b[0].width) < 1.5), half: Math.abs(b[0].width * 2 + 8 - fb.width) < 3, row: Math.abs(b[0].top - b[1].top) < 1, right: Math.abs(del.right - fb.right) < 1.5 && del.top > b[0].bottom,
+        return { n: b.length, same: b.every((x) => Math.abs(x.width - b[0].width) < 1.5), half: Math.abs(b[0].width * 2 + 8 - fb.width) < 3, row: Math.abs(b[0].top - b[1].top) < 1, left: Math.abs(del.left - fb.left) < 1.5 && del.top > b[0].bottom && Math.abs(del.left - seen.getBoundingClientRect().left) < 1.5,
           one: [...f.children].every((x) => x.scrollWidth <= x.clientWidth + 1 && x.getBoundingClientRect().height <= 46), text: seen.textContent.trim(), aria: seen.getAttribute('aria-label') }`);
-      check(`${tag}: Knöpfe des Vorfalls: zwei gleich breite Spalten, "Löschen" rechts halb breit, alles einzeilig, kurzer Text mit langer Beschriftung`, fl.n === 3 && fl.same && fl.half && fl.row && fl.right && fl.one && fl.text === (lang === "de" ? "Gelesen" : "Read") || fl.text === (lang === "de" ? "Ungelesen" : "Unread"), J(fl));
+      check(`${tag}: Knöpfe des Vorfalls: zwei gleich breite Spalten, "Löschen" links unter "Gelesen" halb breit, alles einzeilig, kurzer Text mit langer Beschriftung`, fl.n === 3 && fl.same && fl.half && fl.row && fl.left && fl.one && fl.text === (lang === "de" ? "Gelesen" : "Read") || fl.text === (lang === "de" ? "Ungelesen" : "Unread"), J(fl));
       check(`${tag}: der kurze Text trägt die lange Beschriftung`, /markieren|Mark as/.test(fl.aria || ""), J(fl));
     }
     check(`${tag}: Werteachse mit mehreren Werten, Zeitachse mit Uhrzeiten`, c.y.length >= 4 && c.x.length >= 1 && c.x.every((x) => /^\d{1,2}:\d{2}/.test(x)), J([c.y, c.x]));

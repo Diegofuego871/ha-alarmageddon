@@ -16,6 +16,7 @@ Enthält die Änderungen aus 1.156.2.
 - Jede Rückfrage im Panel ist jetzt dasselbe kleine Fenster in der Mitte, auch am Handy; der Hintergrund bleibt sichtbar (Mockup `loeschen-bestaetigung-v1`, Variante B). Oben ein Symbol im Kreis (rot beim Löschen, sonst orange), darunter Titel und Text mit dem Namen in Fett, "Abbrechen" links. Abbrechen, Escape oder ein Tipp neben das Fenster schliessen es. Bisher erschien eine Rückfrage je nach Stelle als Blatt von unten, als Fenster über den ganzen Bildschirm oder als schmales Fenster.
 - Löschen fragt überall gleich, der Knopf heisst immer "Löschen" und ist rot: Aktionen, Gruppen, Regeln und Schritte der Überwachung, Vorfälle, Alarme, Backups (bisher mit grünem Knopf), Codes, Empfängergruppen, HealthCheck-Dienste, eigene Töne und Stockwerke. Die Titel heissen "… löschen?" statt "… entfernen?". Die Rückfrage zum Backup nennt das Backup.
 - "Änderungen verwerfen?" und die Rückfragen des Einrichtungsassistenten nutzen dasselbe Fenster.
+- Protokoll, Knöpfe unter einem Vorfall am Handy: "Löschen" steht jetzt links unter "Gelesen"/"Ungelesen" (bei nur zwei Knöpfen, wie beim Alarm, daneben).
 - Empfängergruppen: eine Gruppe von Home Assistant zeigt den Papierkorb ausgegraut (sie lässt sich hier nicht löschen, der Tooltip sagt es); bisher blieb sein Platz leer.
 
 ## [1.156.2] - 2026-12-06

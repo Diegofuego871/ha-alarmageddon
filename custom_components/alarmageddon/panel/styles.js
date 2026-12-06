@@ -1714,10 +1714,10 @@ button.ag-sv-tag.alarm { background: var(--ag-error-soft); color: var(--ag-error
 @media (prefers-reduced-motion: reduce) { .ag-unread-dot { animation: none; } }
 /* "Als gelesen/ungelesen markieren" und "Alarm löschen" stehen immer auf gleicher Höhe nebeneinander (Wunsch des Nutzers); auf dem Handy teilen sie sich die Breite, der Text darf umbrechen */
 /* 1.155.0 (Meldung des Nutzers 2026-12-05): nie Text auf drei Zeilen in einem Knopf; die Knöpfe brechen um und teilen sich die Breite, Text in einer Zeile */
-/* Handy (1.156.1, Wunsch des Nutzers 2026-12-06): zwei gleich breite Spalten, "Löschen" immer rechts und nur so breit wie eine Spalte */
+/* Handy (1.156.2, Wünsche des Nutzers 2026-12-06): zwei gleich breite Spalten, "Löschen" nur so breit wie eine Spalte; bei drei Knöpfen steht es
+   links unter "Gelesen" (Reihenfolge im Quelltext), bei zwei (Alarm) daneben */
 :host([narrow]) .ag-inc-foot { display: grid; grid-template-columns: 1fr 1fr; }
 :host([narrow]) .ag-inc-foot > .ag-btn { min-width: 0; justify-content: center; white-space: nowrap; padding-inline: 10px; }
-:host([narrow]) .ag-inc-foot > .ag-inc-del { grid-column: 2; }
 .ag-inc-foot { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--ag-divider); }
 .ag-inc-del { color: var(--ag-error); border-color: color-mix(in srgb, var(--ag-error) 45%, var(--ag-divider)); }
 .ag-inc-del:hover { background: var(--ag-error-soft); }
