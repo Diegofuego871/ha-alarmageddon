@@ -685,8 +685,8 @@ export class SystemUi {
       <div class="ag-tools ag-pop-tools ag-bktools" ${this.backups?.length ? "" : "hidden"}>${searchField("data-sys", "bk-search", this.bkQ || "", this._t("bkFilter"), this._t("clearSearch"))}
         <button type="button" class="ag-chip ${this.bkAutoOnly ? "on" : ""}" data-sys="bk-auto-only" aria-pressed="${Boolean(this.bkAutoOnly)}">${ic("restore", 16)}${esc(this._t("bkFilterAuto"))}</button></div></div>
       <div class="ag-bkbody">${this._bkBody()}</div>${this._bkAbout()}
-      <div class="ag-dlg-btns ag-bkfoot"><button class="ag-btn" data-sys="export">${ic("arrowDown", 18)}${esc(this._t("bkExport"))}</button>
-        <button class="ag-btn" data-sys="import">${ic("arrowUp", 18)}${esc(this._t("bkImport"))}</button><input type="file" accept="application/json,.json" data-sys="import-file" hidden>
+      <div class="ag-dlg-btns ag-bkfoot"><button class="ag-btn" data-sys="export">${ic("arrowLine", 18)}${esc(this._t("bkExport"))}</button>
+        <button class="ag-btn" data-sys="import">${ic("arrowLineUp", 18)}${esc(this._t("bkImport"))}</button><input type="file" accept="application/json,.json" data-sys="import-file" hidden>
         <span class="ag-grow"></span><button class="ag-btn" data-sys="bk-close">${esc(this._t("close"))}</button></div></div>`;
     if (!dlg.open) dlg.showModal();
   }

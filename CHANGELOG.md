@@ -7,6 +7,12 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.162.1] - 2026-12-06
+
+### Fixed
+
+- Backups window: the buttons "Export" and "Import" showed angle brackets that elsewhere in the panel mean "open a menu" or "move". They now show file arrows like Home Assistant: "Export" the arrow down onto a line (the same symbol as "Download" in each row: the file goes to your device), "Import" the arrow up from a line (the file goes to Home Assistant).
+
 ## [1.162.0] - 2026-12-06
 
 ### Changed
@@ -3557,6 +3563,7 @@ First pre-release: the alarm core with Apple HomeKit support. The graphical setu
 - **Restart:** state, delays and alarm continue after a restart or when the options change. An entry delay that ran out during the restart becomes an alarm. A sensor that comes back from "unavailable" as open does not trigger.
 - **Languages:** English and German.
 
+[1.162.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.162.1
 [1.162.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.162.0
 [1.161.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.161.0
 [1.160.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.160.0

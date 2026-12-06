@@ -117,6 +117,12 @@ for (const lang of ["de", "en"]) {
     await s.tap('[data-sys="bk-open"]');
     await s.waitFor("return r.getElementById('ag-bklist').open");
     check(`${tag}: Fusszeile des Fensters: Exportieren, Importieren und Schliessen`, await s.ev("const f=r.querySelector('#ag-bklist .ag-dlg-btns'); const b=[...f.querySelectorAll('button')].map((x) => x.dataset.sys); return b.join() === 'export,import,bk-close'"));
+    // 1.162.0 (Wunsch des Nutzers 2026-12-06): keine Winkel (bedeuten im Panel "Menü aufklappen" oder "verschieben"), sondern Pfeile mit Linie wie
+    // Home Assistant: Exportieren = auf dein Gerät, dasselbe Symbol wie "Herunterladen" in der Zeile; Importieren = zu Home Assistant
+    const arrows = await s.ev(`const d=(sel) => r.querySelector(sel + ' svg path')?.getAttribute('d') || '';
+      return { exp: d('#ag-bklist [data-sys="export"]'), imp: d('#ag-bklist [data-sys="import"]'), row: d('#ag-bklist [data-sys="bk-download"]') }`);
+    check(`${tag}: Exportieren trägt den Pfeil nach unten auf eine Linie (wie "Herunterladen" in der Zeile), Importieren den Pfeil nach oben von einer Linie weg`,
+      arrows.exp.startsWith("M19.92,12.08L12,20") && (!arrows.row || arrows.row === arrows.exp) && arrows.imp.startsWith("M4.08,9.92L12,2") && !arrows.exp.startsWith("M7.41") && !arrows.imp.startsWith("M7.41"), JSON.stringify(arrows));
     const [download] = await Promise.all([s.page.waitForEvent("download", { timeout: 5000 }).catch(() => null), s.tap('[data-sys="export"]')]);
     check(`${tag}: Export lädt Datei`, !!download && /^alarmageddon-\d{4}-\d{2}-\d{2}\.json$/.test(download.suggestedFilename()), download?.suggestedFilename());
     const file = `${outDir}backup-test.json`;
