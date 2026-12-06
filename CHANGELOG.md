@@ -7,7 +7,17 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.160.0] - 2026-12-06
+
+### Changed
+
+- Every window with a list is a sortable table now, with the search at the top and the round buttons as before (mockup `listen-tabelle-v1`). Routines: columns active (switch), name, when, then and applies in; warnings stand below the name. Your own sounds: columns sound, length, size and used. Backups: the size has a column of its own. On a computer all these windows have the same width (1040 px), so the table and all buttons fit; the forms for codes, recipient groups and HealthCheck services are as wide as their list. On a phone the main columns stand in one row and the buttons in a row below, as before for the backups; the column headers sort there too.
+- HealthCheck services: the list shows the last successful signal with its time instead of the URL (the URL is in the form and can still be searched). On a phone the columns service and status sort in the header; the choice "Sort by" is gone.
+- Recipient groups: on a phone the column members shows only their number instead of the pills, which made the rows very tall.
+
 ## [1.159.1] - 2026-12-06
+
+Not released; included in 1.160.0.
 
 ### Fixed
 
@@ -3524,7 +3534,7 @@ First pre-release: the alarm core with Apple HomeKit support. The graphical setu
 - **Restart:** state, delays and alarm continue after a restart or when the options change. An entry delay that ran out during the restart becomes an alarm. A sensor that comes back from "unavailable" as open does not trigger.
 - **Languages:** English and German.
 
-[1.159.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.159.1
+[1.160.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.160.0
 [1.159.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.159.0
 [1.158.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.158.0
 [1.157.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.157.0

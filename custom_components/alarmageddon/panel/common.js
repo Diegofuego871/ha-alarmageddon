@@ -500,6 +500,17 @@ export const matchQuery = (q, ...parts) => {
 };
 // Das Suchfeld dazu, im Design der übrigen Listen: `attr` ist das Ereignis-Attribut des Moduls (data-sys ...), `name` der Wert darin;
 // der Knopf zum Leeren heisst `<name>-clear`
+// Der Tabellenkopf eines Fensters mit Liste klebt unter dessen klebendem Kopf (Titel und Suche), nicht dahinter (Vorgabe: der Tabellenkopf scrollt nie weg).
+// Die Höhe des Kopfs kennt erst der Browser, darum nach dem Zeichnen und im nächsten Bild (nach showModal) gemessen (seit 1.160.0 für alle Fenster mit Listen)
+export function stickHead(dlg) {
+  const run = () => {
+    const head = dlg?.querySelector(".ag-pop-head");
+    if (head) dlg.style.setProperty("--ag-pophead", `${head.offsetHeight}px`);
+  };
+  run();
+  window.requestAnimationFrame(run);
+}
+
 export const searchField = (attr, name, value, label, clearLabel) => `<label class="list-search">${ic("search", 18)}<input type="search" ${attr}="${name}" placeholder="${esc(label)}" value="${esc(value)}" aria-label="${esc(label)}" autocomplete="off">
   <button type="button" class="ag-clear" ${attr}="${name}-clear" aria-label="${esc(clearLabel)}" ${value ? "" : "hidden"}>${ic("close", 16)}</button></label>`;
 

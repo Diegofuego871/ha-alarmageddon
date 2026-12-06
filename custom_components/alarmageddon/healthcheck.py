@@ -94,6 +94,8 @@ class HealthCheck:
         self._settings = settings
         self._store = Store(hass, 1, HEALTHCHECK_STORE_KEY)
         self.status: dict[str, dict[str, Any]] = {}  # je Eintrag das letzte Lebenszeichen: Zeit, "ok"/"fail" gesendet, Ergebnis, HTTP-Status
+        # je Eintrag der Zeitpunkt des letzten erfolgreichen Aufrufs (1.160.0, Wunsch des Nutzers 2026-12-06: die Liste nennt ihn statt der URL)
+        self.last_ok: dict[str, str] = {}
         self._config: dict[str, dict[str, Any]] = {}  # Stand der Einträge beim letzten Abgleich (geänderte senden sofort neu)
         self._later: dict[str, CALLBACK_TYPE] = {}
         self._hold_until = 0.0  # nach dem Start erst nach HEALTHCHECK_START_DELAY
@@ -126,6 +128,13 @@ class HealthCheck:
                 if isinstance(hid, str) and isinstance(value, (int, float)) and not isinstance(value, bool) and value > 0:
                     self._fail_since[hid] = float(value)
             self._down = {hid for hid in stored.get("down") or [] if isinstance(hid, str)} if isinstance(stored.get("down"), list) else set()
+            for hid, value in (stored.get("last_ok") or {}).items() if isinstance(stored.get("last_ok"), dict) else ():
+                if isinstance(hid, str) and isinstance(value, str) and dt_util.parse_datetime(value) is not None:
+                    self.last_ok[hid] = value
+        # Bis 1.159.x gab es "last_ok" nicht: ein erfolgreicher letzter Aufruf zählt als letzter Erfolg
+        for hid, status in self.status.items():
+            if hid not in self.last_ok and status["result"] == "ok":
+                self.last_ok[hid] = status["at"]
 
     @callback
     def async_start(self) -> None:
@@ -153,7 +162,7 @@ class HealthCheck:
         await self.log.async_save()
 
     def _stored(self) -> dict[str, Any]:
-        return {"status": self.status, "fails": dict(self._fails), "fail_since": dict(self._fail_since), "down": sorted(self._down)}
+        return {"status": self.status, "fails": dict(self._fails), "fail_since": dict(self._fail_since), "down": sorted(self._down), "last_ok": dict(self.last_ok)}
 
     def items(self) -> list[dict[str, Any]]:
         return list(self._settings.healthchecks)
@@ -162,8 +171,9 @@ class HealthCheck:
         return next((i for i in self.items() if i["id"] == hid), None)
 
     def listing(self) -> list[dict[str, Any]]:
-        """Einträge für das Panel: die gespeicherten Werte (mit der URL, Entscheid des Nutzers), das letzte Lebenszeichen und seit wann der Zustand gilt."""
-        return [{**item, "status": self.status.get(item["id"]), "log": self.log.brief(item["id"])} for item in self.items()]
+        """Einträge für das Panel: die gespeicherten Werte (mit der URL, Entscheid des Nutzers), das letzte Lebenszeichen, der letzte erfolgreiche Aufruf
+        und seit wann der Zustand gilt."""
+        return [{**item, "status": self.status.get(item["id"]), "last_ok": self.last_ok.get(item["id"]), "log": self.log.brief(item["id"])} for item in self.items()]
 
     def summary(self) -> dict[str, int]:
         """Zustand der Dienste für die Statusentität (Dashboard-Karte, 1.72.0; Wunsch des Nutzers 2026-11-20, 14:01): Zahl der Dienste und wie viele
@@ -220,6 +230,7 @@ class HealthCheck:
             self._last_auto.pop(hid, None)  # geändert: gleich mit den neuen Werten
             if hid not in current:
                 self.status.pop(hid, None)
+                self.last_ok.pop(hid, None)
                 self._last_try.pop(hid, None)
                 self._fresh.discard(hid)
                 self._fails.pop(hid, None)
@@ -394,6 +405,8 @@ class HealthCheck:
         status = {"at": now.isoformat(), "sent": sent, "result": result, "code": code, "test": bool(test)}
         if self.item(hid) is not None:  # inzwischen gelöscht: nichts mehr festhalten
             self.status[hid] = status
+            if result == "ok":
+                self.last_ok[hid] = status["at"]
             if not test:
                 try:
                     self._notify(item, result, code, now)

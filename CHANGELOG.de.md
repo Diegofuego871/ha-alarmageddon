@@ -7,7 +7,17 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [1.160.0] - 2026-12-06
+
+### Geändert
+
+- Jedes Fenster mit einer Liste ist jetzt eine sortierbare Tabelle, oben die Suche, die runden Knöpfe wie bisher (Mockup `listen-tabelle-v1`). Routinen: Spalten Aktiv (Schalter), Name, Wann, Dann und Gilt in; Warnungen stehen unter dem Namen. Eigene Töne: Spalten Ton, Länge, Grösse und Verwendet. Backups: die Grösse hat eine eigene Spalte. Am Computer sind alle diese Fenster gleich breit (1040 px), damit Tabelle und alle Knöpfe Platz haben; die Formulare der Codes, Empfängergruppen und HealthCheck-Dienste sind so breit wie ihre Liste. Auf dem Handy stehen die wichtigsten Spalten in einer Zeile und die Knöpfe in einer Zeile darunter, wie bisher bei den Backups; auch dort sortieren die Spaltenköpfe.
+- HealthCheck-Dienste: die Liste zeigt statt der URL das letzte erfolgreiche Signal mit Zeitpunkt (die URL steht im Formular und bleibt durchsuchbar). Auf dem Handy sortieren die Spalten Dienst und Status im Kopf; die Auswahl "Sortieren nach" gibt es nicht mehr.
+- Empfängergruppen: auf dem Handy zeigt die Spalte Mitglieder nur ihre Zahl statt der Pillen, die die Zeilen sehr hoch machten.
+
 ## [1.159.1] - 2026-12-06
+
+Nicht veröffentlicht; enthalten in 1.160.0.
 
 ### Behoben
 
@@ -3524,7 +3534,7 @@ Erste Vorabversion: der Kern der Alarmanlage mit Unterstützung für Apple HomeK
 - **Neustart:** Zustand, Verzögerungen und Alarm laufen nach einem Neustart oder beim Ändern der Optionen weiter. Eine Eingangsverzögerung, die während des Neustarts abgelaufen ist, wird zum Alarm. Ein Sensor, der aus "nicht verfügbar" als offen zurückkommt, löst nicht aus.
 - **Sprachen:** Englisch und Deutsch.
 
-[1.159.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.159.1
+[1.160.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.160.0
 [1.159.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.159.0
 [1.158.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.158.0
 [1.157.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.157.0

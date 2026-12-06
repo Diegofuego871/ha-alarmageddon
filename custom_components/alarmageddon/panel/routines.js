@@ -5,7 +5,7 @@
 // Dieselben Regeln wie routines.check_routines und schemas.py: der Server prüft alles noch einmal.
 
 const V = new URL(import.meta.url).search;
-const { ic, esc, fmtDur, MODE_KEY, MODE_ICON, chapter, iconTitle, matchQuery, searchField } = await import(`./common.js${V}`);
+const { ic, esc, fmtDur, MODE_KEY, MODE_ICON, chapter, iconTitle, matchQuery, searchField, stickHead } = await import(`./common.js${V}`);
 const { loaderHtml, loaderStart } = await import(`./loader.js${V}`);
 
 const ALL_MODES = ["home", "away", "night"];
@@ -68,6 +68,7 @@ export class RoutinesUi {
     this.index = -1; // Platz in der Liste; -1 = neue Routine
     this.pick = null; // Geräteauswahl: { path, q, filter, area }
     this.q = ""; // Suche im Fenster "Routinen": alles, was die Zeile zeigt, dazu die Entitäts-IDs der Geräte
+    this.sort = { key: "name", dir: "asc" }; // Spalte der Tabelle im Fenster "Routinen" (1.160.0)
     this.viewing = null; // Vorschau einer Routine im Fenster "Routinen" (1.62.0): ihre Stelle im Entwurf, null = die Liste
     this.ents = null; // Geräte vom Server { list, byId }, null = noch nicht geladen
     this.loading = false;
@@ -226,13 +227,25 @@ export class RoutinesUi {
         <button class="ag-btn primary" data-sys="rt-view-edit" data-index="${index}">${ic("pencil", 18)}${esc(this._t("rtViewEdit"))}</button></div></div>`;
   }
 
-  // Die Zeilen, die zur Suche passen (jede behält ihre Stelle im Entwurf: Knöpfe wirken auf die richtige Routine)
+  // Die Zeilen, die zur Suche passen, als sortierbare Tabelle (seit 1.160.0, Wunsch des Nutzers 2026-12-06, Mockup `listen-tabelle-v1`): jede Zeile
+  // behält ihre Stelle im Entwurf (`data-index`), die Knöpfe wirken auf die richtige Routine, auch sortiert und gefiltert
   _rowsHtml() {
     const d = this.draft;
     const modes = this._modes || [];
     const pending = this.unsaved().ids;
-    const rows = d.routines.map((r, i) => (this._matches(r, modes, pending.has(r.id)) ? this._row(r, i, modes, pending.has(r.id)) : "")).join("");
-    return rows ? `<div class="ag-card ag-setlist ag-codes ag-rt">${rows}</div>` : `<div class="ag-card ag-popempty"><span class="ag-t2">${esc(this._t("rtNoMatch"))}</span></div>`;
+    const lang = this.ui.host?._lang || "en";
+    const cmp = (a, b) => (typeof a === "number" ? a - b : String(a).localeCompare(String(b), lang, { sensitivity: "base", numeric: true }));
+    const scope = (r) => this._tags(r, modes).filter(([cls]) => cls === "none").map((tag) => tag[3] || tag[1]).join(", ");
+    const val = { on: (r) => (r.enabled !== false ? 0 : 1), name: (r) => r.name, when: (r) => this.whenText(r), then: (r) => this.thenText(r), scope }[this.sort.key] || ((r) => r.name);
+    const list = d.routines.map((r, i) => [r, i]).filter(([r]) => this._matches(r, modes, pending.has(r.id)))
+      .sort(([a], [b]) => cmp(val(a), val(b)) * (this.sort.dir === "desc" ? -1 : 1) || cmp(a.name, b.name));
+    if (!list.length) return `<div class="ag-card ag-popempty"><span class="ag-t2">${esc(this._t("rtNoMatch"))}</span></div>`;
+    const th = (k, label, cls) => {
+      const on = this.sort.key === k;
+      return `<th class="${cls}" aria-sort="${on ? (this.sort.dir === "desc" ? "descending" : "ascending") : "none"}"><button type="button" class="ag-sortbtn ${on ? "on" : ""}" data-sys="rt-sort" data-key="${k}" title="${esc(this._t("sortBy", { column: label }))}">${esc(label)}<span class="ag-sortic">${on ? ic(this.sort.dir === "desc" ? "arrowDown" : "arrowUp", 14) : ""}</span></button></th>`;
+    };
+    const head = `<tr>${th("on", this._t("rtActive"), "ag-rt-on")}${th("name", this._t("rtColName"), "ag-rt-name")}${th("when", this._t("rtColWhen"), "ag-rt-when")}${th("then", this._t("rtColThen"), "ag-rt-then")}${th("scope", this._t("rtColScope"), "ag-rt-scope")}<th class="ag-rt-acts"></th></tr>`;
+    return `<div class="ag-card ag-codewrap ag-ltwrap ag-rt"><table class="ag-table ag-poptable ag-rttable">${head}${list.map(([r, i]) => this._row(r, i, modes, pending.has(r.id))).join("")}</table></div>`;
   }
 
   // Passt die Routine zur Suche? Alles, was die Zeile zeigt (Name, Auslöser und Wirkung in Worten, die Marken), dazu die Entitäts-IDs der
@@ -258,6 +271,7 @@ export class RoutinesUi {
     const body = dlg.querySelector(".ag-dlg-body");
     const top = body?.scrollTop || 0;
     dlg.innerHTML = this.listHtml();
+    stickHead(dlg);
     const again = dlg.querySelector(".ag-dlg-body");
     if (again && top) again.scrollTop = top;
   }
@@ -273,23 +287,31 @@ export class RoutinesUi {
     const names = STATES.filter((s) => r.states.includes(s[0]));
     if (r.states.length === 1 && r.states[0] === "disarmed") tags.push(["none", this._t("rtOnlyDisarmed")]);
     else if (r.states.length === 1 && r.states[0] === "armed") tags.push(["none", this._armedLabel(r) === this._t("rtStArmed") ? this._t("rtOnlyArmed") : this._t("rtIn", { states: this._armedLabel(r) })]);
-    else tags.push(["none", this._t("rtIn", { states: names.map((s) => (s[0] === "armed" ? this._armedLabel(r) : this._t(s[1]))).join(", ") })]);
+    else {
+      // Vierter Wert: der Text für die Spalte "Gilt in" der Tabelle, ohne "In:" (die Spalte ist seine Beschriftung)
+      const states = names.map((s) => (s[0] === "armed" ? this._armedLabel(r) : this._t(s[1]))).join(", ");
+      tags.push(["none", this._t("rtIn", { states }), false, states]);
+    }
     if (r.action !== "off" && !modes.includes(r.action)) tags.push(["warn", this._t("rtModeOff"), true]);
     return tags;
   }
 
+  // Eine Zeile der Tabelle: Aktiv (Schalter in der Zelle, die Spalte ist seine Beschriftung), Name mit den Warnungen, Wann, Dann, Gilt in, Knöpfe.
+  // Am Handy stehen Wann und Dann klein unter dem Namen, "Gilt in" nur in der Vorschau (Spalten am Computer)
   _row(r, i, modes, pending = false) {
     const on = r.enabled !== false;
     const tags = this._tags(r, modes);
-    const icon = r.trigger.type === "schedule" ? "clock" : DEVICE_ICON[(r.trigger.tree.items[0]?.items?.[0] || r.trigger.tree.items[0])?.entity_id?.split(".")[0]] || "sensor";
-    return `<div class="ag-setrow ag-csrow ag-rtrow ${on ? "" : "dim"}"><button class="ag-toggle ${on ? "on" : ""}" data-sys="rt-on" data-index="${i}" role="switch" aria-checked="${on}" aria-label="${esc(this._t("rtActive"))}"></button>
-      <span class="ag-oav ${on ? "on" : ""}">${ic(icon, 20)}</span>
-      <div class="ag-settx"><b>${esc(r.name)}</b><small>${esc(this.whenText(r))}</small><small>→ ${esc(this.thenText(r))}</small>
-        <div class="ag-rttags">${tags.map(([cls, text, warn]) => `<span class="ag-tag ${cls}">${warn ? ic("alert", 13) : ""}${esc(text)}</span>`).join("")}</div>${pending ? `<small class="ag-unsaved">${esc(this._t("unsavedOne"))}</small>` : ""}</div>
-      <div class="ag-wf-btns"><button class="ag-iconbtn" data-sys="rt-view" data-index="${i}" aria-label="${esc(this._t("rtView"))}" title="${esc(this._t("rtView"))}">${ic("eye", 18)}</button>
+    const warn = tags.filter(([cls]) => cls !== "none");
+    const scope = tags.filter(([cls]) => cls === "none").map((tag) => tag[3] || tag[1]).join(", ");
+    const when = this.whenText(r), then = this.thenText(r);
+    return `<tr class="ag-rtrow ${on ? "" : "dim"}" data-index="${i}"><td class="ag-rt-on"><button class="ag-toggle ${on ? "on" : ""}" data-sys="rt-on" data-index="${i}" role="switch" aria-checked="${on}" aria-label="${esc(`${this._t("rtActive")}: ${r.name}`)}"></button></td>
+      <td class="ag-rt-name"><div class="ag-settx"><b>${esc(r.name)}</b><small class="ag-rt-m" title="${esc(when)}">${esc(when)}</small><small class="ag-rt-m">→ ${esc(then)}</small>
+        ${warn.length ? `<div class="ag-rttags">${warn.map(([cls, text]) => `<span class="ag-tag ${cls}">${ic("alert", 13)}${esc(text)}</span>`).join("")}</div>` : ""}${pending ? `<small class="ag-unsaved">${esc(this._t("unsavedOne"))}</small>` : ""}</div></td>
+      <td class="ag-rt-when"><span class="ag-rt-clamp" title="${esc(when)}">${esc(when)}</span></td><td class="ag-rt-then">${esc(then)}</td><td class="ag-rt-scope ag-t2">${esc(scope)}</td>
+      <td class="ag-acts"><div class="ag-wf-btns"><button class="ag-iconbtn" data-sys="rt-view" data-index="${i}" aria-label="${esc(this._t("rtView"))}" title="${esc(this._t("rtView"))}">${ic("eye", 18)}</button>
         <button class="ag-iconbtn" data-sys="rt-edit" data-index="${i}" aria-label="${esc(this._t("rtEdit"))}" title="${esc(this._t("rtEdit"))}">${ic("pencil", 18)}</button>
         <button class="ag-iconbtn" data-sys="rt-dup" data-index="${i}" aria-label="${esc(this._t("rtDuplicate"))}" title="${esc(this._t("rtDuplicate"))}" ${this.draft.routines.length >= MAX_ROUTINES ? "disabled" : ""}>${ic("copy", 18)}</button>
-        <button class="ag-iconbtn" data-sys="rt-del" data-index="${i}" aria-label="${esc(this._t("rtDelete"))}">${ic("trash", 18)}</button></div></div>`;
+        <button class="ag-iconbtn" data-sys="rt-del" data-index="${i}" aria-label="${esc(this._t("rtDelete"))}">${ic("trash", 18)}</button></div></td></tr>`;
   }
 
   // ----- Editor -----
@@ -675,6 +697,12 @@ export class RoutinesUi {
       input.value = "";
       input.dispatchEvent(new Event("input", { bubbles: true }));
       input.focus();
+    }
+    else if (act === "rt-sort") {
+      const key = el.dataset.key;
+      this.sort = this.sort.key === key ? { key, dir: this.sort.dir === "asc" ? "desc" : "asc" } : { key, dir: "asc" };
+      const rows = this.listDlg.querySelector(".ag-rtrows");
+      if (rows) rows.innerHTML = this._rowsHtml();
     }
     else if (act === "rt-add" || act === "rt-add-page") this.open(-1);
     else if (act === "rt-edit") this.open(i);

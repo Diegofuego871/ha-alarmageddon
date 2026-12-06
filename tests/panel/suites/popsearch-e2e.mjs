@@ -37,7 +37,7 @@ for (const [lang, mobile] of [["de", false], ["de", true], ["en", false]]) {
   await type(Q, "22:30");
   check(`${tag}: Routinen: Uhrzeit des Zeitplans`, JSON.stringify(await names()) === '["Nachts scharf"]', JSON.stringify(await names()));
   await type(Q, t.bypass);
-  check(`${tag}: Routinen: Text einer Marke ("Umgeht den Code")`, JSON.stringify(await names()) === '["Morgens aus","Heimkommen"]', JSON.stringify(await names()));
+  check(`${tag}: Routinen: Text einer Marke ("Umgeht den Code"), nach Name sortiert (seit 1.160.0)`, JSON.stringify(await names()) === '["Heimkommen","Morgens aus"]', JSON.stringify(await names()));
   await type(Q, `heim  ${t.unlocked}`);
   check(`${tag}: Routinen: mehrere Wörter müssen alle vorkommen (Name und Zustand des Geräts)`, JSON.stringify(await names()) === '["Heimkommen"]', JSON.stringify(await names()));
   await type(Q, `heim 22:30`);

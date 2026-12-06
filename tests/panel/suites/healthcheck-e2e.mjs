@@ -105,9 +105,10 @@ for (const lang of ["de", "en"]) {
     check(`${tag}: Speichern: Formular zu, Hinweis "${t.saved}", Zeile in der Liste`, await s.waitFor(`return !r.getElementById('ag-hcform').open && r.querySelectorAll('#ag-hclist [data-hc-row]').length === 1`));
     let call = await lastCall("healthcheck_save");
     check(`${tag}: an den Server: Name, URL, Zusatz, 300 Sekunden, ohne Kennung und ohne zweites Intervall`, call && call.name === "Healthchecks Haus" && call.url === HC && call.fail_suffix === "/fail" && call.interval === 300 && !("interval_armed" in call) && !("check_id" in call), JSON.stringify(call));
-    const row1 = await s.ev("const row=r.querySelector('#ag-hclist [data-hc-row]'); const a=row.querySelector('.ag-hcaddr'); return { text: row.innerText, name: row.querySelector('.ag-hcname')?.textContent, title: a.title, cut: a.scrollWidth > a.clientWidth + 1 }");
-    check(`${tag}: Zeile zeigt den Namen, die URL gekürzt (ganz im Tooltip), "Healthchecks.io" und das Intervall 5 min`,
-      row1.name === "Healthchecks Haus" && row1.title === HC && row1.cut && row1.text.includes("Healthchecks.io") && row1.text.includes("5 min"), JSON.stringify(row1));
+    // Seit 1.160.0 (Wunsch des Nutzers 2026-12-06): statt der URL steht in der Zeile der letzte erfolgreiche Aufruf (die URL nur im Formular)
+    const row1 = await s.ev("const row=r.querySelector('#ag-hclist [data-hc-row]'); return { text: row.innerText, name: row.querySelector('.ag-hcname')?.textContent, ok: row.querySelector('.ag-hcok')?.textContent || '', addr: !!row.querySelector('.ag-hcaddr') }");
+    check(`${tag}: Zeile zeigt den Namen und "${lang === "de" ? "Noch kein erfolgreiches Signal" : "No successful signal yet"}", keine URL${mobile ? "" : ', dazu "Healthchecks.io" und das Intervall 5 min'}`,
+      row1.name === "Healthchecks Haus" && row1.ok === (lang === "de" ? "Noch kein erfolgreiches Signal" : "No successful signal yet") && !row1.addr && !row1.text.includes("hc-ping.com") && (mobile || (row1.text.includes("Healthchecks.io") && row1.text.includes("5 min"))), JSON.stringify(row1));
     // Knöpfe der Zeile: rund wie bei Routinen und Tönen; auf dem Handy in einer eigenen Zeile unter dem Eintrag, rechts
     // Seit 1.68.0 fünf: "Protokoll" zuerst (Wunsch des Nutzers: links von "Fehler senden")
     const btns = await s.ev("const row=r.querySelector('#ag-hclist [data-hc-row]'); const b=[...row.querySelectorAll('.ag-wf-btns .ag-iconbtn')]; const cs=getComputedStyle(b[0]); const u=row.querySelector('td.ag-hcurl').getBoundingClientRect(); const box=row.querySelector('.ag-wf-btns').getBoundingClientRect(); return { n: b.length, acts: b.map((x) => x.dataset.hc).join(), w: Math.round(b[0].getBoundingClientRect().width), border: cs.borderTopStyle, below: box.top >= u.bottom - 1, right: Math.round(u.right - b[b.length - 1].getBoundingClientRect().right), left: Math.round(b[0].getBoundingClientRect().left - u.left) }");
@@ -171,7 +172,8 @@ for (const lang of ["de", "en"]) {
       o = await order();
       check(`${tag}: noch einmal: absteigend`, JSON.stringify(o) === JSON.stringify([garage, hc]) && !!(await s.ev("return r.querySelector('#ag-hclist th[aria-sort=\"descending\"]')")), JSON.stringify(o));
     } else {
-      check(`${tag}: Handy: Zuletzt, Intervall und Status stehen unter Name und URL (Spalten ausgeblendet)`, await s.ev("const row=r.querySelector('#ag-hclist [data-hc-row]'); const m=row.querySelector('.ag-hc-m'); return getComputedStyle(m).display !== 'none' && getComputedStyle(row.querySelector('.ag-hcint')).display === 'none' && getComputedStyle(row.querySelector('.ag-hcst')).display === 'none'"));
+      // Seit 1.160.0 (Mockup listen-tabelle-v1): am Handy die Spalten Dienst und Status, unter dem Namen das letzte erfolgreiche Signal; Zuletzt und Intervall ausgeblendet
+      check(`${tag}: Handy: Spalten Dienst und Status, darunter das letzte erfolgreiche Signal (Zuletzt und Intervall ausgeblendet)`, await s.ev("const row=r.querySelector('#ag-hclist [data-hc-row]'); return getComputedStyle(row.querySelector('.ag-hcok')).display !== 'none' && getComputedStyle(row.querySelector('td.ag-hcst')).display !== 'none' && getComputedStyle(row.querySelector('.ag-hcint')).display === 'none' && getComputedStyle(row.querySelector('.ag-hclast')).display === 'none'"));
       check(`${tag}: Handy: Tabelle passt ohne seitliches Scrollen`, await s.ev("const d=r.getElementById('ag-hclist'); const b=d.querySelector('.ag-dlg-body'); return b.scrollWidth <= b.clientWidth + 1 && d.querySelector('.ag-hctable').getBoundingClientRect().right <= innerWidth"));
     }
     await s.tap(`#ag-hclist [data-hc="test-ok"][data-id="${hc}"]`);

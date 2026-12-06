@@ -320,7 +320,7 @@ async def test_save_edit_delete_and_limits(hass: HomeAssistant, freezer, hass_ws
     too_many = await add(client)
     assert too_many["success"] is False and too_many["error"]["code"] == "too_many"
     edited = await add(client, check_id=ids[0], url=BS, fail_suffix="/fail", interval=86400)
-    first = {k: v for k, v in edited["result"]["healthchecks"][0].items() if k not in ("status", "log")}
+    first = {k: v for k, v in edited["result"]["healthchecks"][0].items() if k not in ("status", "log", "last_ok")}
     assert edited["success"] and first == {"id": ids[0], "name": "Haus", "url": BS, "fail_suffix": "/fail", "interval": 86400}
     # Name ist Pflicht (Wunsch des Nutzers 2026-11-19)
     for bad_name in ("", "   ", "x" * 61):
@@ -635,3 +635,44 @@ async def test_page_url_is_saved_changed_and_cleared(hass: HomeAssistant, freeze
     assert cleared["success"] and "page_url" not in cleared["result"]["healthchecks"][0]
     # ein Dienst ohne Link bleibt ohne Link
     assert "page_url" not in (await add(client))["result"]["healthchecks"][1]
+
+
+# ----- Letzter erfolgreicher Aufruf (1.160.0, Wunsch des Nutzers 2026-12-06: die Liste nennt ihn statt der URL) -----
+
+async def test_the_list_names_the_last_successful_call_and_keeps_it_when_one_fails(hass: HomeAssistant, freezer, hass_ws_client, aioclient_mock: AiohttpClientMocker) -> None:
+    """Ein erfolgreicher Aufruf setzt `last_ok`; ein gescheiterter danach lässt ihn stehen; `data` liefert ihn je Dienst."""
+    aioclient_mock.get(HC, status=200)
+    await setup_alarm(hass)
+    client = await hass_ws_client(hass)
+    saved = await add(client)
+    hid = saved["result"]["id"]
+    await advance(hass, freezer, 2)
+    healthcheck = hass.data[DATA_HEALTHCHECK]
+    first = healthcheck.last_ok[hid]
+    assert first == healthcheck.status[hid]["at"]
+    aioclient_mock.clear_requests()
+    aioclient_mock.get(HC, status=503)
+    await advance(hass, freezer, 301)
+    assert healthcheck.status[hid]["result"] == "http" and healthcheck.last_ok[hid] == first
+    data = await ws(client, type=f"{DOMAIN}/data")
+    item = next(i for i in data["result"]["healthchecks"] if i["id"] == hid)
+    assert item["last_ok"] == first and item["status"]["result"] == "http"
+
+
+async def test_the_last_successful_call_survives_a_restart_and_goes_with_the_service(hass: HomeAssistant, freezer, hass_storage, hass_ws_client, aioclient_mock: AiohttpClientMocker) -> None:
+    """`last_ok` steht in der Ablage (ein beschädigter Wert fällt weg); bis 1.159.x zählt ein erfolgreicher letzter Aufruf; ein entfernter Dienst nimmt ihn mit."""
+    aioclient_mock.get(HC, status=503)
+    hass_storage["alarmageddon.settings"] = {"version": 1, "key": "alarmageddon.settings", "data": {"healthchecks": [
+        {"id": "abc", "url": HC, "fail_suffix": "/fail", "interval": 600}, {"id": "def", "url": BS, "fail_suffix": "", "interval": 600}]}}
+    hass_storage[HEALTHCHECK_STORE_KEY] = {"version": 1, "key": HEALTHCHECK_STORE_KEY, "data": {
+        "status": {"abc": {"at": "2026-11-18T10:00:00+00:00", "sent": "ok", "result": "http", "code": 503},
+                   "def": {"at": "2026-11-18T09:00:00+00:00", "sent": "ok", "result": "ok", "code": 200}},
+        "last_ok": {"abc": "2026-11-18T08:00:00+00:00", "kaputt": "nie", "xyz": 5}}}
+    await setup_alarm(hass)
+    healthcheck = hass.data[DATA_HEALTHCHECK]
+    assert healthcheck.last_ok == {"abc": "2026-11-18T08:00:00+00:00", "def": "2026-11-18T09:00:00+00:00"}
+    client = await hass_ws_client(hass)
+    assert (await ws(client, type=f"{DOMAIN}/healthcheck_delete", check_id="abc"))["success"]
+    assert "abc" not in healthcheck.last_ok
+    await healthcheck.async_stop()
+    assert hass_storage[HEALTHCHECK_STORE_KEY]["data"]["last_ok"] == {"def": "2026-11-18T09:00:00+00:00"}

@@ -1866,7 +1866,8 @@ h3.ag-ttl > span:last-child { min-width: 0; overflow-wrap: anywhere; }
 :host([narrow]) .ag-cs-pop .ag-csrow .ag-csbtns { flex: 0 0 100%; justify-content: flex-end; gap: 14px; margin-top: 2px; }
 .ag-bklast { align-items: center; } .ag-bklast-tx { flex: 1; min-width: 0; } .ag-bklast-tx b { font-weight: 500; } .ag-bklast-v { color: var(--ag-text2); font-size: 13px; }
 .ag-bktable td.ag-bkdate { display: table-cell; font-size: 13px; white-space: nowrap; }
-.ag-bksize { display: block; margin-top: 2px; font-size: 12px; opacity: .8; font-variant-numeric: tabular-nums; }
+.ag-bksize { font-variant-numeric: tabular-nums; }
+.ag-bktable td.ag-bksizecol { white-space: nowrap; font-size: 13px; }
 .ag-bktable .ag-bkname { display: inline; }
 .ag-bktable .ag-bkauto-tag { margin-left: 0; }
 .ag-bktable .ag-bkname + .ag-bkauto-tag { margin-left: 8px; }
@@ -1900,11 +1901,14 @@ h3.ag-ttl > span:last-child { min-width: 0; overflow-wrap: anywhere; }
 :host([narrow]) .ag-bkwrap .ag-bktable tr:first-child th, :host([narrow]) .ag-hc-pop .ag-hctable tr:first-child th { background: transparent; border-radius: inherit; }
 :host([narrow]) .ag-bkwrap .ag-bktable tr:first-child th { position: static; box-shadow: none; }
 :host([narrow]) .ag-bktable th:first-child, :host([narrow]) .ag-bktable tr[data-bk] > td:first-child { flex: 1 1 0; min-width: 0; }
-:host([narrow]) .ag-bktable th:nth-child(2), :host([narrow]) .ag-bktable td.ag-bkdate { flex: 0 0 128px; }
+:host([narrow]) .ag-bktable th:nth-child(2), :host([narrow]) .ag-bktable td.ag-bkdate { flex: 0 0 112px; }
+:host([narrow]) .ag-bktable th.ag-bksizecol, :host([narrow]) .ag-bktable td.ag-bksizecol { flex: 0 0 66px; text-align: right; }
+:host([narrow]) .ag-bktable th.ag-bksizecol .ag-sortbtn { justify-content: flex-end; }
+:host([narrow]) .ag-bktable td.ag-bksizecol { padding: 12px 12px 6px 0; font-size: 12px; }
 :host([narrow]) .ag-bktable th:last-child { display: none; }
 :host([narrow]) .ag-bktable td { height: auto; border-bottom: 0; }
 :host([narrow]) .ag-bktable tr[data-bk] > td:first-child { padding: 12px 6px 6px 12px; }
-:host([narrow]) .ag-bktable td.ag-bkdate { padding: 12px 12px 6px 6px; }
+:host([narrow]) .ag-bktable td.ag-bkdate { padding: 12px 6px 6px 6px; }
 :host([narrow]) .ag-bktable td.ag-acts { flex: 0 0 100%; width: auto; padding: 0 12px 12px; border-bottom: 1px solid var(--ag-divider); }
 :host([narrow]) .ag-bktable tr:last-child td.ag-acts { border-bottom: 0; }
 :host([narrow]) .ag-bkbtns { width: 100%; justify-content: flex-end; gap: 14px; margin-top: 0; }
@@ -2065,16 +2069,6 @@ h3.ag-ttl > span:last-child { min-width: 0; overflow-wrap: anywhere; }
 :host([narrow]) .ag-acc { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .ag-hcrow { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 10px 4px 6px; }
 .ag-hccount { flex: none; white-space: nowrap; }
-.ag-hcsort { display: none; align-items: center; justify-content: flex-end; gap: 8px; min-width: 0; flex: 1 1 auto; }
-.ag-hcsort > .ag-t2 { white-space: nowrap; font-size: 13px; }
-.ag-hcsort .ag-iconbtn { flex: none; border: 1px solid var(--ag-divider); color: var(--ag-text); }
-.ag-hcsort .ag-input { width: auto; min-width: 112px; flex: 0 0 auto; padding-top: 8px; padding-bottom: 8px; }
-@media (max-width: 440px) { .ag-hcsort > .ag-t2 { display: none; } } /* auf schmalen Handys reicht die Auswahl (der Name steht als Beschriftung im Eintrag) */
-:host([narrow]) .ag-hcsort { display: flex; }
-/* Die Sortierzeile klebt unter Titel und Suche (Vorgabe: Kopf scrollt nie weg), sie ersetzt auf dem Handy den Tabellenkopf */
-:host([narrow]) .ag-hc-pop .ag-hcrow { position: sticky; top: calc(var(--ag-pophead, 22px) - 22px); z-index: 2; margin: 0 -22px; padding: 10px 22px 6px; background: var(--ag-card); }
-/* Auf dem Handy sortiert die Auswahl: die Kopfzeile der Tabelle fällt weg */
-:host([narrow]) .ag-hc-pop .ag-hctable tr:first-child { display: none; }
 .ag-hctable td { vertical-align: middle; }
 .ag-hc-pop .ag-hctable th, :host([narrow]) .ag-hc-pop .ag-hctable th { top: calc(var(--ag-pophead, 22px) - 22px); }
 /* Desktop: feste Spalten; der Dienst bekommt den Rest, die URL darunter auf eine Zeile gekürzt (ganz im Tooltip und im Formular) */
@@ -2086,7 +2080,8 @@ h3.ag-ttl > span:last-child { min-width: 0; overflow-wrap: anywhere; }
 .ag-hctable th.ag-hcacts { width: 284px; }
 .ag-hctable td.ag-hcurl { min-width: 0; }
 .ag-hcname { display: block; font-weight: 600; overflow-wrap: anywhere; }
-.ag-hcaddr { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 12px; color: var(--ag-text2); margin-top: 2px; }
+/* Statt der URL der letzte erfolgreiche Aufruf (1.160.0, Wunsch des Nutzers 2026-12-06) */
+.ag-hcok { display: block; font-size: 12px; margin-top: 2px; }
 .ag-hctable .ag-hcinfo { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin-top: 4px; font-size: 12px; }
 .ag-hctable td.ag-hclast, .ag-hctable td.ag-hcint { white-space: nowrap; font-size: 13px; }
 .ag-hctable td.ag-acts { padding-right: 12px; }
@@ -2099,23 +2094,25 @@ h3.ag-ttl > span:last-child { min-width: 0; overflow-wrap: anywhere; }
 .ag-hcstate.warn::before { background: var(--ag-warning); }
 .ag-hcstate.err { color: var(--ag-error); }
 .ag-hcstate.err::before { background: var(--ag-error); }
-.ag-hc-m { display: none; }
-/* Handy (Wunsch des Nutzers 2026-11-19): je Eintrag Name, URL, Stand, Intervall und letztes Lebenszeichen über die ganze Breite, darunter eine eigene Zeile mit den
-   runden Knöpfen wie bei Routinen und Tönen. Die Zeilen der Tabelle werden dazu Flex-Zeilen; der Kopf (nur "Dienst") klebt weiter. */
+/* Handy (seit 1.160.0, Wunsch des Nutzers 2026-12-06): Spalten "Dienst" (Name und letzter Erfolg) und "Status", sortierbar im klebenden Kopf, darunter eine
+   eigene Zeile mit den runden Knöpfen. Die Zeilen der Tabelle werden dazu Flex-Zeilen. */
 :host([narrow]) .ag-hctable, :host([narrow]) .ag-hctable tbody { display: block; width: 100%; }
 :host([narrow]) .ag-hctable tr { display: flex; flex-wrap: wrap; align-items: center; }
 /* Kopf: als Flex-Zeile kann die Zelle nicht kleben (ihr Block ist die Zeile), darum klebt die ganze erste Zeile */
 :host([narrow]) .ag-hc-pop .ag-hctable tr:first-child { position: sticky; top: calc(var(--ag-pophead, 22px) - 22px); z-index: 2; background: var(--ag-card); box-shadow: 0 1px 0 var(--ag-divider); }
 :host([narrow]) .ag-hc-pop .ag-hctable tr:first-child th { position: static; box-shadow: none; }
-:host([narrow]) .ag-hctable th.ag-hcurl { flex: 1 1 100%; padding: 0; }
+:host([narrow]) .ag-hctable th.ag-hcurl { flex: 1 1 0; min-width: 0; padding: 0; }
 :host([narrow]) .ag-hctable th.ag-hcurl .ag-sortbtn { padding: 14px 12px; }
-:host([narrow]) .ag-hctable th.ag-hclast, :host([narrow]) .ag-hctable th.ag-hcint, :host([narrow]) .ag-hctable th.ag-hcst, :host([narrow]) .ag-hctable th.ag-hcacts,
-:host([narrow]) .ag-hctable td.ag-hclast, :host([narrow]) .ag-hctable td.ag-hcint, :host([narrow]) .ag-hctable td.ag-hcst { display: none; }
+:host([narrow]) .ag-hctable th.ag-hcst { flex: 0 0 auto; width: auto; padding: 0; }
+:host([narrow]) .ag-hctable th.ag-hcst .ag-sortbtn { padding: 14px 12px; justify-content: flex-end; }
+:host([narrow]) .ag-hctable th.ag-hclast, :host([narrow]) .ag-hctable th.ag-hcint, :host([narrow]) .ag-hctable th.ag-hcacts,
+:host([narrow]) .ag-hctable td.ag-hclast, :host([narrow]) .ag-hctable td.ag-hcint, :host([narrow]) .ag-hctable .ag-hcinfo { display: none; }
 :host([narrow]) .ag-hctable td { height: auto; }
-:host([narrow]) .ag-hctable td.ag-hcurl { flex: 1 1 100%; min-width: 0; border-bottom: 0; padding: 12px 12px 6px; }
+:host([narrow]) .ag-hctable td.ag-hcurl { flex: 1 1 0; min-width: 0; border-bottom: 0; padding: 12px 6px 6px 12px; }
+:host([narrow]) .ag-hctable td.ag-hcst { flex: 0 1 auto; max-width: 48%; border-bottom: 0; padding: 12px 12px 6px 6px; text-align: right; }
+:host([narrow]) .ag-hctable td.ag-hcst .ag-hcstate { justify-content: flex-end; font-size: 12px; }
 :host([narrow]) .ag-hctable td.ag-acts { flex: 1 1 100%; width: auto; padding: 0 12px 12px; }
 :host([narrow]) .ag-hctable tr:last-child td.ag-acts { border-bottom: 0; }
-:host([narrow]) .ag-hc-m { display: flex; flex-direction: column; gap: 3px; margin-top: 6px; font-size: 12px; }
 :host([narrow]) .ag-hcbtns { gap: 14px; margin-top: 0; }
 /* Sechs Knöpfe (mit "Alarm senden") passen mit dem kleineren Abstand noch in die Zeile; sonst bricht sie um, nie über den Rand (1.73.0) */
 :host([narrow]) .ag-hcbtns { flex-wrap: wrap; }
@@ -2474,7 +2471,7 @@ button.ag-wf-prob { cursor: pointer; } button.ag-wf-prob:hover { background: col
 .ag-grp-lock-ic svg { width: 13px; height: 13px; }
 .ag-grp-badge.warn { background: color-mix(in srgb, var(--ag-warn, #e69500) 18%, transparent); color: var(--ag-warn, #b26a00); }
 .ag-grp-mem { display: flex; flex-wrap: wrap; gap: 6px; }
-.ag-grp-under { display: none; margin-top: 8px; }
+.ag-grp-count { display: none; }
 .ag-grp-title { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
 .ag-grp-tags { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
 .ag-grp-tags .ag-grp-badge, .ag-grp-tags .ag-grp-lock-ic { margin-left: 0; }
@@ -2597,8 +2594,11 @@ button.ag-wf-prob { cursor: pointer; } button.ag-wf-prob:hover { background: col
 .ag-dl-dot { display: inline-block; flex: none; width: 10px; height: 10px; border-radius: 50%; margin-right: 8px; }
 .ag-dl-c, .ag-dl-i { background-clip: padding-box; }
 svg .ag-dl-i { background: none; }
-:host([narrow]) .ag-grptable th.ag-grp-th-members, :host([narrow]) .ag-grptable td.ag-grp-memcol { display: none; }
-:host([narrow]) .ag-grp-under { display: block; }
+:host([narrow]) .ag-grptable td.ag-grp-memcol .ag-grp-mem { display: none; }
+:host([narrow]) .ag-grptable td.ag-grp-memcol .ag-grp-count { display: block; }
+:host([narrow]) .ag-grptable td.ag-grp-memcol { flex: 0 0 auto; padding: 10px 12px 6px 6px; text-align: right; white-space: nowrap; font-size: 13px; }
+:host([narrow]) .ag-grptable th.ag-grp-th-members { flex: 0 0 auto; }
+:host([narrow]) .ag-grptable th.ag-grp-th-members .ag-sortbtn { justify-content: flex-end; }
 /* Handy (Meldung des Nutzers 2026-11-29): Stift und Papierkorb immer in einer Zeile, der Papierkorb rechts; reicht der Platz neben dem Text nicht, beginnen sie eine Zeile darunter
    (der Eintrag wächst nach unten). Dafür sind die Zeilen Flex-Zeilen mit Umbruch statt Tabellenzeilen. */
 :host([narrow]) .ag-grptable, :host([narrow]) .ag-grptable tbody { display: block; }
@@ -2612,7 +2612,7 @@ svg .ag-dl-i { background: none; }
 :host([narrow]) .ag-grptable td.ag-acts:empty { display: none; }
 :host([narrow]) .ag-grptable td.ag-acts .ag-wf-btns { flex-direction: row; flex-wrap: nowrap; gap: 8px; justify-content: flex-end; }
 :host([narrow]) .ag-grptable th.ag-codeacts { display: none; }
-:host([narrow]) .ag-grptable th.ag-grp-th-name { flex: 1 1 100%; }
+:host([narrow]) .ag-grptable th.ag-grp-th-name { flex: 1 1 0; min-width: 0; }
 
 /* ----- Plan der Übersicht (1.112.0): dritte Ansicht neben Liste und Karten, mit Bearbeiten in eigenem Fenster. Farben wie überall (--ag-*), nie ein
    festes Blau. Ruhig neutral, orange bei offen oder Bewegung, rot bei Alarm und Gefahrmeldern, grau gestrichelt bei nicht erreichbar. ----- */
@@ -3186,4 +3186,60 @@ dialog.ag-dlg.ag-rp-dlg[open] { display: flex; flex-direction: column; overflow:
 @media (prefers-reduced-motion: reduce) { .ag-pl-mk, .ag-pl-room { transition: none; } }
 :host([narrow]) .ag-ov-tools .ag-seg[data-seg="layout"] { order: 0; flex: 1 1 100%; width: 100%; }
 .ag-ov-tools[data-layout="plan"] [data-list="group"] { display: none; }
+/* Fenster mit Listen als sortierbare Tabellen (1.160.0, Wunsch und Entscheide des Nutzers 2026-12-06, Mockup "listen-tabelle-v1"): am Computer alle gleich
+   breit, damit Spalten und Knöpfe ganz Platz haben; Routinen und Töne wie die Tabellen der Backups und HealthCheck-Dienste (Kopf klebt unter Titel und
+   Suche, am Handy die Spalten in einer Zeile und die runden Knöpfe darunter) */
+:host(:not([narrow])) dialog.ag-wide#ag-rtlist, :host(:not([narrow])) dialog.ag-wide#ag-cslist, :host(:not([narrow])) dialog.ag-wide#ag-codelist,
+:host(:not([narrow])) dialog.ag-wide#ag-hclist, :host(:not([narrow])) dialog.ag-wide#ag-bklist, :host(:not([narrow])) dialog.ag-wide#ag-grouplist,
+:host(:not([narrow])) dialog.ag-wide#ag-codes, :host(:not([narrow])) dialog.ag-wide#ag-group, :host(:not([narrow])) dialog.ag-wide#ag-hcform { width: min(1040px, calc(100vw - 32px)); } /* die Formulare der Codes, Gruppen und Dienste sind so breit wie ihre Liste (codes-e2e, delivery-e2e, healthcheck-e2e) */
+.ag-ltwrap { overflow: visible; padding: 0; }
+.ag-poptable th { padding: 0; height: 46px; position: sticky; top: calc(var(--ag-pophead, 22px) - 22px); z-index: 2; background: var(--ag-card); box-shadow: 0 1px 0 var(--ag-divider); }
+.ag-ltwrap .ag-poptable tr:first-child th:first-child { border-top-left-radius: 17px; }
+.ag-ltwrap .ag-poptable tr:first-child th:last-child { border-top-right-radius: 17px; }
+.ag-poptable .ag-sortbtn { padding: 14px; }
+.ag-poptable td { padding-top: 10px; padding-bottom: 10px; vertical-align: middle; }
+.ag-poptable tr:last-child td { border-bottom: 0; }
+.ag-poptable td.ag-acts { width: 1%; white-space: nowrap; padding-right: 12px; }
+.ag-poptable td.ag-acts .ag-wf-btns { justify-content: flex-end; }
+.ag-poptable .ag-settx b { font-weight: 500; overflow-wrap: anywhere; }
+.ag-poptable .ag-settx small { display: block; }
+.ag-rttable th.ag-rt-on, .ag-rttable td.ag-rt-on { width: 1%; }
+.ag-rttable td.ag-rt-on { padding-right: 4px; }
+.ag-rttable .ag-settx .ag-rt-m { display: none; }
+.ag-rttable { table-layout: fixed; }
+.ag-rttable th.ag-rt-on { width: 84px; } .ag-rttable th.ag-rt-when { width: 18%; } .ag-rttable th.ag-rt-then { width: 14%; } .ag-rttable th.ag-rt-scope { width: 18%; } .ag-rttable th.ag-rt-acts { width: 236px; }
+.ag-rttable td { overflow-wrap: break-word; } /* nur trennen, was allein nicht in die Zeile passt: "Ausgangsverzögerung" bleibt ganz */
+.ag-rttable .ag-rt-clamp { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.ag-rttable tr.dim > td:not(.ag-rt-on):not(.ag-acts) { opacity: .55; }
+.ag-rttable td.ag-rt-when, .ag-rttable td.ag-rt-then { font-size: 13px; }
+.ag-rttable td.ag-rt-scope { font-size: 12.5px; }
+.ag-rttable .ag-rttags { margin-top: 4px; }
+.ag-cstable .ag-cs-ton { display: flex; align-items: center; gap: 12px; }
+.ag-cstable .ag-settx .ag-cs-m { display: none; }
+.ag-cstable td.ag-cs-len, .ag-cstable td.ag-cs-size { white-space: nowrap; font-size: 13px; font-variant-numeric: tabular-nums; }
+.ag-cstable td.ag-cs-used { font-size: 13px; }
+.ag-csedit-in { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+.ag-csedit-in .ag-settx { flex: 1 1 220px; min-width: 0; }
+.ag-cs-up { margin-top: 12px; }
+:host([narrow]) .ag-poptable, :host([narrow]) .ag-poptable tbody { display: block; width: 100%; }
+:host([narrow]) .ag-poptable tr { display: flex; flex-wrap: wrap; align-items: center; border-bottom: 1px solid var(--ag-divider); }
+:host([narrow]) .ag-poptable tr:last-child { border-bottom: 0; }
+:host([narrow]) .ag-ltwrap .ag-poptable tr:first-child { position: sticky; top: calc(var(--ag-pophead, 22px) - 22px); z-index: 2; background: var(--ag-card); border-radius: 17px 17px 0 0; box-shadow: 0 1px 0 var(--ag-divider); border-bottom: 0; }
+:host([narrow]) .ag-ltwrap .ag-poptable tr:first-child th { position: static; box-shadow: none; background: transparent; border-radius: inherit; }
+:host([narrow]) .ag-poptable th, :host([narrow]) .ag-poptable td { border-bottom: 0; height: auto; }
+:host([narrow]) .ag-poptable .ag-sortbtn { padding: 14px 8px; font-size: 10.5px; letter-spacing: 0; }
+:host([narrow]) .ag-poptable td { padding: 10px 8px; }
+:host([narrow]) .ag-poptable td.ag-acts { flex: 0 0 100%; width: auto; padding: 0 12px 12px; }
+:host([narrow]) .ag-poptable td.ag-acts .ag-wf-btns { width: 100%; justify-content: flex-end; gap: 14px; margin: 0; }
+:host([narrow]) .ag-rttable .ag-rt-when, :host([narrow]) .ag-rttable .ag-rt-then, :host([narrow]) .ag-rttable .ag-rt-scope, :host([narrow]) .ag-rttable th.ag-rt-acts { display: none; }
+:host([narrow]) .ag-rttable .ag-rt-on { flex: none; width: auto; padding-left: 12px; }
+:host([narrow]) .ag-rttable .ag-rt-name { flex: 1 1 0; min-width: 0; }
+:host([narrow]) .ag-rttable { table-layout: auto; }
+:host([narrow]) .ag-rttable .ag-settx .ag-rt-m { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12.5px; }
+:host([narrow]) .ag-cstable .ag-cs-len, :host([narrow]) .ag-cstable .ag-cs-used, :host([narrow]) .ag-cstable th.ag-cs-acts { display: none; }
+:host([narrow]) .ag-cstable .ag-cs-name { flex: 1 1 0; min-width: 0; padding-left: 12px; }
+:host([narrow]) .ag-cstable .ag-cs-size { flex: 0 0 auto; padding-right: 12px; text-align: right; }
+:host([narrow]) .ag-cstable th.ag-cs-size .ag-sortbtn { justify-content: flex-end; }
+:host([narrow]) .ag-cstable .ag-settx .ag-cs-m { display: block; font-size: 12.5px; }
+:host([narrow]) .ag-cstable tr.ag-csedit td { flex: 1 1 100%; }
 `;

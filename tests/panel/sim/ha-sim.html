@@ -264,11 +264,13 @@
     const sample = [
       { id: "a1b2c3d4e5f6", name: "Healthchecks Haus", url: "https://hc-ping.com/5b2f3c1e-8d4a-4f6b-9c7e-2a1d0e9f8b3c", fail_suffix: "/fail", interval: 300, status: st(2 * 60e3, "ok", "ok", 200) },
       { id: "b2c3d4e5f6a1", name: "Cronitor", url: "https://cronitor.link/p/3f9a6c2e8b1d4e7f/haus-alarm", page_url: "https://cronitor.io/app", fail_suffix: "?state=fail&message=Self-test+failed", interval: 3600, status: st(34 * 60e3, "ok", "ok", 200) },
-      { id: "c3d4e5f6a1b2", name: "Better Stack Büro", url: "https://uptime.betterstack.com/api/v1/heartbeat/Qx7pW2mZk9RtV4sN", fail_suffix: "/fail", interval: 900, status: st(6 * 60e3, "ok", "timeout", null) },
+      { id: "c3d4e5f6a1b2", name: "Better Stack Büro", url: "https://uptime.betterstack.com/api/v1/heartbeat/Qx7pW2mZk9RtV4sN", fail_suffix: "/fail", interval: 900, status: st(6 * 60e3, "ok", "timeout", null), last_ok: iso(21 * 60e3) },
     ];
+    // Letzter erfolgreicher Aufruf (1.160.0) wie der Server: ohne eigene Angabe der letzte Aufruf, wenn er klappte
+    for (const i of sample) if (!("last_ok" in i)) i.last_ok = i.status?.result === "ok" ? i.status.at : null;
     const extra = [
       { id: "d4e5f6a1b2c3", name: "Uptime Kuma", url: "https://status.example.org/api/push/Kp4Rz8Lm2N?status=up&msg=OK", fail_suffix: "?status=down", interval: 60, status: null },
-      { id: "e5f6a1b2c3d4", name: "Garage", url: "https://ping.example.net/check/garage", fail_suffix: "", interval: 86400, status: st(5 * 3600e3, "ok", "ok", 204) },
+      { id: "e5f6a1b2c3d4", name: "Garage", url: "https://ping.example.net/check/garage", fail_suffix: "", interval: 86400, status: st(5 * 3600e3, "ok", "ok", 204), last_ok: iso(5 * 3600e3) },
     ];
     // Empfängergruppen (1.100.0): Dienste, die es schon gibt, und die Gruppen (leer; `?groups=sample` mit erfundenen Beispielen)
     var baseServices = ["notify.mobile_app_diego", "notify.mobile_app_partnerin", "notify.mobile_app_tablet"];
@@ -1159,6 +1161,7 @@
       const result = window.__hcResult || "ok";
       const status = { at: new Date().toISOString(), sent: msg.kind, result, code: result === "ok" ? 200 : result === "http" ? 404 : null, test: true };
       item.status = status;
+      if (result === "ok") item.last_ok = status.at;
       return { status: JSON.parse(JSON.stringify(status)), healthchecks: out() };
     }
     if (msg.type === "alarmageddon/battery_forecast") {

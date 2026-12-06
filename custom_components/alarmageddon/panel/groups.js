@@ -149,8 +149,10 @@ export class GroupsUi {
       const hist = `<button class="ag-iconbtn" data-grp="dl-open" data-service="${esc(g.service)}" ${on || dl?.last_run ? "" : "disabled"} title="${esc(t("dlHistory"))}" aria-label="${esc(`${t("dlHistory")}: ${g.name}`)}">${ic("chartBox", 18)}</button>`;
       const edit = g.ha ? `<button class="ag-iconbtn" data-grp="edit" data-service="${esc(g.service)}" title="${esc(`${t("groupEdit")}: ${g.name}`)}" aria-label="${esc(`${t("groupEdit")}: ${g.name}`)}">${ic("pencil", 18)}</button>` : btn("edit", "pencil", `${t("groupEdit")}: ${g.name}`, g.id);
       const acts = `<div class="ag-wf-btns ag-codebtns">${dl ? hist + play : ""}${edit}${g.ha ? `<button class="ag-iconbtn ag-grp-nodel" disabled title="${esc(t("groupHaNoDelete"))}" aria-label="${esc(`${t("groupHaNoDelete")}: ${g.name}`)}">${ic("trash", 18)}</button>` : btn("del", "trash", `${t("deleteOk")}: ${g.name}`, g.id)}</div>`; // Reihenfolge wie beim HealthCheck (Wunsch des Nutzers 2026-11-30): Verlauf, Test (grünes Häkchen, beim Lauf der rote Stopp), Stift, Papierkorb; eine Gruppe von Home Assistant lässt den Platz des Papierkorbs leer: alle Knöpfe stehen in jeder Zeile an derselben Stelle (Wunsch des Nutzers 2026-11-30)
-      return `<tr data-group="${esc(g.id || `ha:${g.name}`)}" class="${g.ha ? "ag-grp-ha" : ""}"><td class="ag-codename ag-grp-name"><div class="ag-grp-title"><b>${esc(g.name)}</b>${badge ? `<span class="ag-grp-tags">${badge}</span>` : ""}</div>${this._statusHtml(g)}
-        <div class="ag-grp-under">${this._pills(g.members)}</div></td><td class="ag-grp-memcol">${this._pills(g.members)}</td><td class="ag-acts">${acts}</td></tr>`;
+      // Am Handy statt der Pillen die Zahl der Mitglieder in der Spalte (1.160.0, Entscheid des Nutzers 2026-12-06): die Pillen machten die Zeilen sehr hoch
+      const count = g.members.length === 1 ? t("groupMemberCount1") : t("groupMemberCount", { n: g.members.length });
+      return `<tr data-group="${esc(g.id || `ha:${g.name}`)}" class="${g.ha ? "ag-grp-ha" : ""}"><td class="ag-codename ag-grp-name"><div class="ag-grp-title"><b>${esc(g.name)}</b>${badge ? `<span class="ag-grp-tags">${badge}</span>` : ""}</div>${this._statusHtml(g)}</td>
+        <td class="ag-grp-memcol">${this._pills(g.members)}<span class="ag-grp-count ag-t2">${esc(count)}</span></td><td class="ag-acts">${acts}</td></tr>`;
     }).join("");
     const th = (k, label) => {
       const on = this.sort.key === k;

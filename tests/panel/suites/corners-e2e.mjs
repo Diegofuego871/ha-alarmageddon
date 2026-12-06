@@ -1,6 +1,6 @@
 // 1.73.0: Ecken der Tabellen in den Fenstern (Wunsch des Nutzers 2026-11-20, Bildschirmfotos der HealthCheck-Dienste und der Backups auf dem Handy: "die Ecken
 // oder die Ränder sind quasi abgeschnitten"). Ursache: die klebende Kopfzeile hat eckige Ecken und deckt den runden Rand der Karte (18 px) zu. Geprüft wird
-// in jedem Fenster mit einer Tabelle (HealthCheck-Dienste, Backups, Codes; die Töne sind eine Zeilenliste ohne Tabelle), auf dem Handy und am Computer, in beiden Farbthemen:
+// in jedem Fenster mit einer Tabelle (HealthCheck-Dienste, Backups, Codes, seit 1.160.0 auch Routinen und Töne), auf dem Handy und am Computer, in beiden Farbthemen:
 // jedes Element der Kopfzeile, das die obere linke oder rechte Ecke der Karte berührt und etwas malt (Hintergrund), trägt dort mindestens den inneren
 // Radius der Karte (17 px). Dazu ein Pixeltest am Handy: die Ecke der Karte ist rund (der Hintergrund des Fensters scheint in der Ecke durch).
 import { check, done, launch, open } from "../lib.mjs";
@@ -9,6 +9,9 @@ const WINDOWS = [
   { name: "HealthCheck-Dienste", open: '.ag-hcsum [data-hc="open"]', id: "ag-hclist", ready: "r.querySelectorAll('#ag-hclist [data-hc-row]').length >= 2", query: "&hc=sample" },
   { name: "Backups", open: '[data-sys="bk-open"]', id: "ag-bklist", ready: "r.querySelectorAll('#ag-bklist tr').length >= 3", query: "", before: "window.__backups = [{ id: 'b1', name: 'Vor dem Umbau', data: { created: new Date().toISOString(), systems: [{ title: 'Haus' }] } }, { id: 'b2', name: '', auto: true, data: { created: new Date(Date.now() - 864e5).toISOString(), systems: [{ title: 'Haus' }] } }]; return 1" },
   { name: "Codes", open: '[data-sys="code-open"]', id: "ag-codelist", ready: "true", query: "" },
+  // 1.160.0: Routinen und Töne sind Tabellen (Wunsch des Nutzers 2026-12-06)
+  { name: "Routinen", open: '[data-sys="rt-open"]', id: "ag-rtlist", ready: "r.querySelectorAll('#ag-rtlist tr.ag-rtrow').length >= 2", query: "" },
+  { name: "Eigene Töne", open: '[data-sys="cs-open"]', id: "ag-cslist", ready: "r.querySelectorAll('#ag-cslist tr.ag-csrow').length >= 1", query: "&sounds=1" },
 ];
 
 const browser = await launch();
@@ -25,7 +28,7 @@ for (const theme of ["light", "dark"]) {
       }
       const ok = await s.waitFor(`const d=r.getElementById('${w.id}'); return d.open && ${w.ready}`);
       await s.page.waitForTimeout(300);
-      const res = await s.ev(`const d=r.getElementById('${w.id}'); const card=d.querySelector('.ag-bkwrap, .ag-table-wrap, .ag-card table')?.closest('.ag-card, .ag-table-wrap') || d.querySelector('.ag-bkwrap');
+      const res = await s.ev(`const d=r.getElementById('${w.id}'); const card=d.querySelector('.ag-bkwrap, .ag-ltwrap, .ag-table-wrap, .ag-card table')?.closest('.ag-card, .ag-table-wrap') || d.querySelector('.ag-bkwrap');
         if (!card) return { none: true };
         const cb=card.getBoundingClientRect(); const cr=parseFloat(getComputedStyle(card).borderTopLeftRadius) || 0; const clipped=getComputedStyle(card).overflow !== 'visible'; // eine Karte mit overflow hidden schneidet die Kopfzeile selbst rund
         const bad=[]; let touching=0;

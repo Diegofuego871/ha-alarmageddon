@@ -84,15 +84,19 @@ for (const lang of ["de", "en"]) {
     await s.ev("return r.host.systemUi.loadBackups().then(() => 1)");
     await s.waitFor("return r.querySelectorAll('.ag-bktable tr[data-bk]').length === 14");
     const heads = await s.ev("return [...r.querySelectorAll('.ag-bktable th')].map((h) => h.textContent.trim())");
-    check(`${tag}: Spalten Name, Datum, Alarmanlagen (Datum eigene Spalte)`, heads.length === 4 && heads[1] === (lang === "de" ? "DATUM" : "DATE") || heads[1].toLowerCase() === (lang === "de" ? "datum" : "date"), JSON.stringify(heads));
+    // 1.160.0 (Wunsch des Nutzers 2026-12-06): die Grösse ist eine eigene Spalte, sortierbar, auch am Handy
+    check(`${tag}: Spalten Name, Datum, Grösse, Alarmanlagen (Datum und Grösse eigene Spalten)`, heads.length === 5 && heads[1].toLowerCase() === (lang === "de" ? "datum" : "date") && heads[2].toLowerCase() === (lang === "de" ? "grösse" : "size"), JSON.stringify(heads));
+    check(`${tag}: die Grösse steht in ihrer Spalte, sichtbar, nicht unter dem Datum`, await s.ev("const row=r.querySelector('.ag-bktable tr[data-bk]'); const c=row.querySelector('td.ag-bksizecol'); return !!c && c.getBoundingClientRect().width > 0 && /B$/.test(c.textContent.trim()) && !row.querySelector('td.ag-bkdate .ag-bksize')"));
     check(`${tag}: Standard: nach Datum, neueste oben`, await s.ev("const ids=[...r.querySelectorAll('.ag-bktable tr[data-bk]')].map((x) => x.dataset.bk); return ids[0] === 'b0' && ids[13] === 'b13' && r.querySelector('.ag-bktable th[aria-sort=\"descending\"] [data-key=\"date\"]')"));
     await s.ev("r.querySelector('[data-sys=\"bk-sort\"][data-key=\"date\"]').scrollIntoView({block:'center'}); return 1");
     await s.tap('[data-sys="bk-sort"][data-key="date"]');
     check(`${tag}: Datum nochmal: älteste oben`, await s.waitFor("return r.querySelector('.ag-bktable tr[data-bk]').dataset.bk === 'b13' && !!r.querySelector('.ag-bktable th[aria-sort=\"ascending\"]')"));
     if (!mobile) { // Auf dem Handy fehlt die Spalte (die Anlagen stehen unter dem Namen)
       await s.tap('[data-sys="bk-sort"][data-key="systems"]');
-      check(`${tag}: Sortieren nach Alarmanlagen (aufsteigend: Garage zuerst)`, await s.waitFor("const f=r.querySelector('.ag-bktable tr[data-bk] td:nth-child(3)').textContent; return f === 'Garage'"));
+      check(`${tag}: Sortieren nach Alarmanlagen (aufsteigend: Garage zuerst)`, await s.waitFor("const f=r.querySelector('.ag-bktable tr[data-bk] td.ag-bksys').textContent; return f === 'Garage'"));
     }
+    await s.tap('[data-sys="bk-sort"][data-key="size"]');
+    check(`${tag}: Sortieren nach Grösse: die grösste zuerst`, await s.waitFor("const n=(t) => { const m=t.trim().match(/([0-9.,]+)\\s*(MB|kB|B)$/); return m ? parseFloat(m[1].replace(',', '.')) * ({ B: 1, kB: 1e3, MB: 1e6 })[m[2]] : NaN; }; const v=[...r.querySelectorAll('.ag-bktable tr[data-bk] td.ag-bksizecol')].map((c) => n(c.textContent)); return v.length === 14 && v.every((x) => x > 0) && v.every((x, i) => i === 0 || v[i - 1] >= x) && !!r.querySelector('.ag-bktable th[aria-sort=descending] [data-key=size]')"));
     await s.tap('[data-sys="bk-sort"][data-key="name"]');
     check(`${tag}: Sortieren nach Name (ohne Namen zuerst)`, await s.waitFor("return !/Stand/.test(r.querySelector('.ag-bktable tr[data-bk] td').textContent)"));
     check(`${tag}: die Liste steht im Popup (nicht auf der Seite), das Popup scrollt, der Tabellenkopf klebt oben beim Rollen`, await s.ev(`const d=r.getElementById('ag-bklist'); const body=d.querySelector('.ag-dlg-body'); if (r.querySelector('.ag-sys-form .ag-bktable')) return false; if (!(body.scrollHeight > body.clientHeight + 20)) return false; body.scrollTop = 400; const h=r.querySelector('#ag-bklist .ag-bktable th').getBoundingClientRect(); const top=body.getBoundingClientRect().top; return body.scrollTop > 0 && h.top >= top - 1 && h.top <= top + 60`));

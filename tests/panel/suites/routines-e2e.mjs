@@ -64,8 +64,11 @@ for (const lang of ["de", "en"]) {
     check(`${tag}: Liste mit drei Routinen`, await s.waitFor("return r.querySelectorAll('.ag-rtrow').length === 3"));
     check(`${tag}: kein Kapitel "Zeitplan" mehr`, await s.ev("return !r.querySelector('.ag-sched') && !r.querySelector('[data-sys=\"sch-add\"]')"));
     const rows = await s.ev("return [...r.querySelectorAll('.ag-rtrow')].map((row) => ({ name: row.querySelector('b').textContent, text: row.innerText, bypass: !!row.querySelector('.ag-tag.err'), icon: !!row.querySelector('.ag-oav svg'), toggleLeft: row.querySelector('.ag-toggle').getBoundingClientRect().right <= row.querySelector('.ag-settx').getBoundingClientRect().left }))");
-    check(`${tag}: Zeile mit Zeit, Gerät und Marke "Umgeht den Code"`, rows[0].text.includes("22:30") && rows[1].bypass && rows[1].text.includes(t.bypass) && !rows[0].bypass
-      && rows[2].text.includes("Haustür-Schloss") && rows[2].text.includes("Marco") && rows[2].text.includes("22:00") && rows.every((x) => x.icon && x.toggleLeft), JSON.stringify(rows));
+    // Seit 1.160.0 nach Name sortiert: Heimkommen, Morgens aus, Nachts scharf
+    const byName = Object.fromEntries(rows.map((x) => [x.name, x]));
+    check(`${tag}: Zeile mit Zeit, Gerät und Marke "Umgeht den Code", nach Name sortiert`, JSON.stringify(rows.map((x) => x.name)) === '["Heimkommen","Morgens aus","Nachts scharf"]'
+      && byName["Nachts scharf"].text.includes("22:30") && byName["Morgens aus"].bypass && byName["Morgens aus"].text.includes(t.bypass) && !byName["Nachts scharf"].bypass
+      && byName.Heimkommen.text.includes("Haustür-Schloss") && byName.Heimkommen.text.includes("Marco") && byName.Heimkommen.text.includes("22:00") && rows.every((x) => x.toggleLeft), JSON.stringify(rows)); // seit 1.160.0 eine Tabelle ohne Symbol je Zeile (Mockup listen-tabelle-v1)
     check(`${tag}: keine zusätzliche Option "Deaktivieren per Routine erlauben" auf der Seite`, await s.ev("return !r.querySelector('[data-sys=\"rt-disarm\"]') && !r.querySelector('.ag-rt > .ag-setrow .ag-toggle:not([data-sys=\"rt-on\"])')"));
 
     // ----- Neue Routine mit Gerät, Gruppe, Oder -----
@@ -195,7 +198,8 @@ for (const lang of ["de", "en"]) {
     const before = await s.ev("return r.querySelectorAll('.ag-rtrow').length");
     await tapIn('[data-sys="rt-dup"][data-index="1"]');
     await openList();
-    check(`${tag}: Duplizieren: eine Zeile mehr, Kopie hinter dem Original, ausgeschaltet, Name mit "${t.copy}", Änderung offen`, await s.waitFor(`const rows=[...r.querySelectorAll('.ag-rtrow')]; return rows.length === ${before} + 1 && rows[2].querySelector('b').textContent.includes(${JSON.stringify(t.copy)}) && rows[2].classList.contains('dim') && r.host.systemUi.dirtyCount() === 1`));
+    // Seit 1.160.0 ist die Liste nach Name sortiert: die Kopie steht im Entwurf hinter dem Original (data-index 2) und in der Tabelle dort, wo ihr Name hingehört
+    check(`${tag}: Duplizieren: eine Zeile mehr, Kopie im Entwurf hinter dem Original, ausgeschaltet, Name mit "${t.copy}", Änderung offen`, await s.waitFor(`const rows=[...r.querySelectorAll('.ag-rtrow')]; const copy=r.querySelector('.ag-rtrow[data-index="2"]'); const orig=r.querySelector('.ag-rtrow[data-index="1"] b').textContent; return rows.length === ${before} + 1 && copy.querySelector('b').textContent.includes(${JSON.stringify(t.copy)}) && copy.querySelector('b').textContent.startsWith(orig) && copy.classList.contains('dim') && r.host.systemUi.dirtyCount() === 1`));
     await tapIn('[data-sys="rt-dup"][data-index="1"]');
     await openList();
     check(`${tag}: zweite Kopie bekommt einen anderen Namen`, await s.ev(`const n=[...r.querySelectorAll('.ag-rtrow b')].map((b) => b.textContent); return n.length === ${before} + 2 && new Set(n.map((x) => x.toLowerCase())).size === n.length`));

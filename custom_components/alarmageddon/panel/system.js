@@ -4,8 +4,8 @@
 // dem Optionsdialog auch hier. Einen Hauptcode gibt es seit 1.90.0 nicht mehr (Entscheid des Nutzers "Abschaffen"): nur noch Codes pro Person.
 
 const V = new URL(import.meta.url).search;
-const { ic, esc, MODE_KEY, MODE_ICON, errText, chapter, iconTitle, dangerTitle, bkAboutBody, matchQuery, searchField, accentGrid, accentColor, accentPreview, ACC_PV, rowIcon, perModeIcon } = await import(`./common.js${V}`);
-const { customList, uploadHtml, uploadError, uploadSound, usage, soundInfo, soundBadge } = await import(`./customsounds.js${V}`);
+const { ic, esc, MODE_KEY, MODE_ICON, errText, chapter, iconTitle, dangerTitle, bkAboutBody, matchQuery, searchField, accentGrid, accentColor, accentPreview, ACC_PV, rowIcon, perModeIcon, stickHead } = await import(`./common.js${V}`);
+const { customList, uploadHtml, uploadError, uploadSound, usage, soundInfo, soundBadge, fmtSize, fmtSeconds } = await import(`./customsounds.js${V}`);
 const { RoutinesUi, normRoutines, canon } = await import(`./routines.js${V}`);
 
 const MAX = 3600;
@@ -87,7 +87,7 @@ export class SystemUi {
     this.bkMax = 10;
     this.bkMaxAuto = 5;
     this.scope = "away"; // Modus, dessen Werte gerade angezeigt werden (Ansicht, nicht Teil des Entwurfs)
-    this.cs = { rename: null, text: "", error: "", upload: null, playing: null }; // Eigene Töne (1.39.0): Ansicht, nie Teil des Entwurfs
+    this.cs = { rename: null, text: "", error: "", upload: null, playing: null, sort: { key: "name", dir: "asc" } }; // Eigene Töne (1.39.0): Ansicht, nie Teil des Entwurfs
     this.rt = new RoutinesUi(this); // Routinen (1.44.0): Liste im Entwurf, Editor als Fenster
   }
 
@@ -506,35 +506,48 @@ export class SystemUi {
     // gezeichnet werden (das Suchfeld behält den Fokus, ein offenes Formular zum Hochladen seine gewählte Datei)
     const tools = list.length ? `<div class="ag-tools ag-pop-tools">${searchField("data-sys", "cs-search", this.cs.q || "", t("csFilter"), t("clearSearch"))}</div>` : "";
     const body = list.length || up
-      ? `<div class="ag-card ag-setlist ag-codes" data-cs="manage"><div class="ag-csrows">${rows}</div>${up}</div>`
+      ? `<div data-cs="manage"><div class="ag-csrows">${rows}</div>${up ? `<div class="ag-card ag-setlist ag-codes ag-cs-up">${up}</div>` : ""}</div>`
       : `<div class="ag-card ag-rtempty" data-cs="manage"><span class="ag-t2">${esc(t("csEmpty"))}</span>${add("primary")}</div>`;
     // Titel und Suchfeld im klebenden Kopf (1.63.0, wie bei den Routinen)
     return `<div class="ag-dlg-body ag-cs-pop"><div class="ag-pop-head">${iconTitle("speaker", TINT.sounds, t("csTitle"))}${tools}</div>${body}
       <div class="ag-dlg-btns"><button class="ag-btn" data-sys="cs-close">${esc(t("close"))}</button>${list.length && !up ? add("primary") : ""}</div></div>`;
   }
 
-  // Die Zeilen der Töne, die zur Suche passen: Name, Länge und Grösse, "genutzt" in Worten und die Anlagen, die den Ton nutzen. Die Zeile,
-  // die gerade umbenannt wird, bleibt immer stehen.
+  // Die Töne, die zur Suche passen, als sortierbare Tabelle (seit 1.160.0, Wunsch des Nutzers 2026-12-06, Mockup `listen-tabelle-v1`): Ton, Länge,
+  // Grösse (eigene Spalte, auch am Handy), Nutzung; am Handy stehen Länge und Nutzung klein unter dem Namen. Gesucht wird in Name, Länge und
+  // Grösse, "genutzt" in Worten und den Anlagen, die den Ton nutzen. Die Zeile, die gerade umbenannt wird, bleibt immer stehen.
   _csRows() {
     const t = (k, v) => this._t(k, v);
     const list = customList(this.host);
     const q = this.cs.q || "";
-    const rows = list.map((s) => {
+    const lang = this.host._lang || "en";
+    const cmp = (a, b) => (typeof a === "number" ? a - b : String(a).localeCompare(String(b), lang, { sensitivity: "base", numeric: true }));
+    const items = list.map((s) => {
       const u = usage(this.host, s.id);
-      const used = t(u.steps > 1 ? "csUsedMany" : u.steps ? "csUsed" : "csUnused", { n: u.steps });
-      if (this.cs.rename !== s.id && !matchQuery(q, s.name, soundInfo(s), used, u.systems)) return "";
+      return { s, u, used: t(u.steps > 1 ? "csUsedMany" : u.steps ? "csUsed" : "csUnused", { n: u.steps }) };
+    }).filter(({ s, u, used }) => this.cs.rename === s.id || matchQuery(q, s.name, soundInfo(s), used, u.systems));
+    if (!items.length) return list.length ? `<div class="ag-card ag-popempty"><span class="ag-t2">${esc(t("csNoMatch"))}</span></div>` : "";
+    const sort = this.cs.sort;
+    const val = { name: (x) => x.s.name, len: (x) => Number(x.s.seconds) || 0, size: (x) => Number(x.s.size) || 0, used: (x) => x.u.steps }[sort.key] || ((x) => x.s.name);
+    items.sort((a, b) => cmp(val(a), val(b)) * (sort.dir === "desc" ? -1 : 1) || cmp(a.s.name, b.s.name));
+    const btn = (act, icon, key, s, cls = "") => `<button class="ag-iconbtn ${cls}" data-sys="${act}" ${act === "cs-play" || act === "cs-stop" ? `data-url="${esc(s.url)}"` : `data-id="${esc(s.id)}"`} aria-label="${esc(t(key))}" title="${esc(t(key))}">${ic(act === "cs-stop" ? "stop" : act === "cs-play" ? "play" : act === "cs-rename" ? "pencil" : "trash", 18)}</button>`;
+    const rows = items.map(({ s, used }) => {
       if (this.cs.rename === s.id) {
-        return `<div class="ag-setrow ag-csrow"><div class="ag-settx"><input class="ag-input" type="text" maxlength="40" value="${esc(this.cs.text)}" data-sys="cs-name-edit" aria-label="${esc(t("upName"))}">
+        return `<tr class="ag-csrow ag-csedit"><td colspan="5"><div class="ag-csedit-in"><div class="ag-settx"><input class="ag-input" type="text" maxlength="40" value="${esc(this.cs.text)}" data-sys="cs-name-edit" aria-label="${esc(t("upName"))}">
           <small class="ag-dlg-err ag-up-err" aria-live="polite">${esc(this.cs.error)}</small></div>
-          <div class="ag-btnrow"><button class="ag-btn primary" data-sys="cs-rename-ok">${esc(t("save"))}</button><button class="ag-btn" data-sys="cs-rename-cancel">${esc(t("cancel"))}</button></div></div>`;
+          <div class="ag-btnrow"><button class="ag-btn primary" data-sys="cs-rename-ok">${esc(t("save"))}</button><button class="ag-btn" data-sys="cs-rename-cancel">${esc(t("cancel"))}</button></div></div></td></tr>`;
       }
       const playing = this.cs.playing === s.url;
-      return `<div class="ag-setrow ag-csrow" data-sound="${esc(s.id)}">${soundBadge(s.id, playing)}<div class="ag-settx"><b>${esc(s.name)}</b><small>${esc(soundInfo(s))} · ${esc(used)}</small></div>
-        <div class="ag-wf-btns ag-csbtns"><button class="ag-iconbtn ${playing ? "ag-running" : ""}" data-sys="${playing ? "cs-stop" : "cs-play"}" data-url="${esc(s.url)}" aria-label="${esc(t(playing ? "pvStop" : "pvPlay"))}" title="${esc(t(playing ? "pvStop" : "pvPlay"))}">${ic(playing ? "stop" : "play", 18)}</button>
-          <button class="ag-iconbtn" data-sys="cs-rename" data-id="${esc(s.id)}" aria-label="${esc(t("csRename"))}" title="${esc(t("csRename"))}">${ic("pencil", 18)}</button>
-          <button class="ag-iconbtn" data-sys="cs-delete" data-id="${esc(s.id)}" aria-label="${esc(t("csDelete"))}" title="${esc(t("csDelete"))}">${ic("trash", 18)}</button></div></div>`;
+      const len = fmtSeconds(Number(s.seconds) || 0);
+      return `<tr class="ag-csrow" data-sound="${esc(s.id)}"><td class="ag-cs-name"><div class="ag-cs-ton">${soundBadge(s.id, playing)}<div class="ag-settx"><b>${esc(s.name)}</b><small class="ag-cs-m">${esc(`${len} · ${used}`)}</small></div></div></td>
+        <td class="ag-cs-len ag-t2">${esc(len)}</td><td class="ag-cs-size ag-t2">${esc(fmtSize(Number(s.size) || 0))}</td><td class="ag-cs-used ag-t2">${esc(used)}</td>
+        <td class="ag-acts"><div class="ag-wf-btns ag-csbtns">${btn(playing ? "cs-stop" : "cs-play", "", playing ? "pvStop" : "pvPlay", s, playing ? "ag-running" : "")}${btn("cs-rename", "", "csRename", s)}${btn("cs-delete", "", "csDelete", s)}</div></td></tr>`;
     }).join("");
-    return rows || (list.length ? `<div class="ag-setrow ag-popempty"><span class="ag-t2">${esc(t("csNoMatch"))}</span></div>` : "");
+    const th = (k, label, cls) => {
+      const on = sort.key === k;
+      return `<th class="${cls}" aria-sort="${on ? (sort.dir === "desc" ? "descending" : "ascending") : "none"}"><button type="button" class="ag-sortbtn ${on ? "on" : ""}" data-sys="cs-sort" data-key="${k}" title="${esc(t("sortBy", { column: label }))}">${esc(label)}<span class="ag-sortic">${on ? ic(sort.dir === "desc" ? "arrowDown" : "arrowUp", 14) : ""}</span></button></th>`;
+    };
+    return `<div class="ag-card ag-codewrap ag-ltwrap"><table class="ag-table ag-poptable ag-cstable"><tr>${th("name", t("csColName"), "ag-cs-name")}${th("len", t("csColLength"), "ag-cs-len")}${th("size", t("csColSize"), "ag-cs-size")}${th("used", t("csColUsed"), "ag-cs-used")}<th class="ag-cs-acts"></th></tr>${rows}</table></div>`;
   }
 
   openCsList() {
@@ -558,6 +571,7 @@ export class SystemUi {
     if (!dlg || (!dlg.open && !force)) return;
     const top = dlg.querySelector(".ag-dlg-body")?.scrollTop || 0;
     dlg.innerHTML = this.csListHtml();
+    stickHead(dlg);
     const again = dlg.querySelector(".ag-dlg-body");
     if (again && top) again.scrollTop = top;
   }
@@ -765,24 +779,25 @@ export class SystemUi {
     if (this.backups === null) return "";
     const lang = this.host._lang || "en";
     const date = (iso) => (iso ? new Date(iso).toLocaleString(lang, { dateStyle: "medium", timeStyle: "short" }) : "–");
-    // Grösse je Backup (1.151.0): seine Datei und die Töne und Planbilder, die es nennt; ohne Angabe des Servers steht nichts da
+    // Grösse je Backup (1.151.0): seine Datei und die Töne und Planbilder, die es nennt; ohne Angabe des Servers steht nichts da. Seit 1.160.0 eine eigene,
+    // sortierbare Spalte, auch am Handy (Wunsch des Nutzers 2026-12-06)
     const size = (b) => (Number.isFinite(b.size) && b.size >= 0 ? `<span class="ag-bksize" title="${esc(this._t("bkSizeTitle"))}">${esc(bkSize(b.size, lang))}</span>` : "");
     if (!this.backups.length) return `<div class="ag-t2 ag-small" style="margin:10px 4px 0">${esc(this._t("bkEmpty"))}</div>`;
     const btn = (act, icon, key, id) => `<button class="ag-iconbtn" data-sys="${act}" data-id="${esc(id)}" title="${esc(this._t(key))}" aria-label="${esc(this._t(key))}">${ic(icon, 18)}</button>`;
     // Sortierbare Spalten (Standard: Datum, neueste oben); die Tabelle rollt für sich ab zehn Zeilen, der Kopf bleibt stehen
     const sort = this.bkSort || (this.bkSort = { key: "date", dir: "desc" });
-    const val = { name: (b) => (b.name || "").toLowerCase(), date: (b) => b.created || "", systems: (b) => (b.systems || []).join(", ").toLowerCase() }[sort.key];
+    const val = { name: (b) => (b.name || "").toLowerCase(), date: (b) => b.created || "", size: (b) => (Number.isFinite(b.size) ? b.size : -1), systems: (b) => (b.systems || []).join(", ").toLowerCase() }[sort.key];
     // Suche: Name, "Automatisch", Datum (wie angezeigt) und die Anlagen; der Filter "Automatisch" zeigt nur die automatischen Sicherungen
     const shown = this.backups.filter((b) => (!this.bkAutoOnly || b.auto) && matchQuery(this.bkQ, b.name, b.auto ? this._t("bkAutoTag") : "", date(b.created), b.systems));
     const list = shown.sort((x, y) => (val(x) < val(y) ? -1 : val(x) > val(y) ? 1 : 0) * (sort.dir === "desc" ? -1 : 1) || (x.created < y.created ? 1 : -1));
-    const rows = list.map((b) => `<tr data-bk="${esc(b.id)}"><td>${b.name || !b.auto ? `<b class="ag-bkname">${esc(b.name || "–")}</b>` : ""}${b.auto ? `<span class="ag-tag none ag-bkauto-tag">${esc(this._t("bkAutoTag"))}</span>` : ""}<small class="ag-t2 ag-bksys-m">${esc((b.systems || []).join(", ") || "–")}</small></td><td class="ag-t2 ag-bkdate">${esc(date(b.created))}${size(b)}</td><td class="ag-t2 ag-bksys">${esc((b.systems || []).join(", ") || "–")}</td>
+    const rows = list.map((b) => `<tr data-bk="${esc(b.id)}"><td>${b.name || !b.auto ? `<b class="ag-bkname">${esc(b.name || "–")}</b>` : ""}${b.auto ? `<span class="ag-tag none ag-bkauto-tag">${esc(this._t("bkAutoTag"))}</span>` : ""}<small class="ag-t2 ag-bksys-m">${esc((b.systems || []).join(", ") || "–")}</small></td><td class="ag-t2 ag-bkdate">${esc(date(b.created))}</td><td class="ag-t2 ag-bksizecol">${size(b)}</td><td class="ag-t2 ag-bksys">${esc((b.systems || []).join(", ") || "–")}</td>
         <td class="ag-acts"><div class="ag-wf-btns ag-bkbtns">${btn("bk-download", "arrowLine", "bkDownload", b.id)}${btn("bk-restore", "restore", "bkRestoreOne", b.id)}${btn("bk-delete", "trash", "bkDelete", b.id)}</div></td></tr>`).join("");
     const th = (key, label) => {
       const on = sort.key === key;
       return `<th aria-sort="${on ? (sort.dir === "desc" ? "descending" : "ascending") : "none"}"><button type="button" class="ag-sortbtn ${on ? "on" : ""}" data-sys="bk-sort" data-key="${key}" title="${esc(this._t("sortBy", { column: label }))}">${esc(label)}<span class="ag-sortic">${on ? ic(sort.dir === "desc" ? "arrowDown" : "arrowUp", 14) : ""}</span></button></th>`;
     };
     return `<div class="ag-t2 ag-small" style="margin:10px 4px 6px">${esc(this._t("bkCount", { count: this.backups.filter((b) => !b.auto).length, max: this.bkMax }))}${this.backups.some((b) => b.auto) ? ` · ${esc(this._t("bkCountAuto", { count: this.backups.filter((b) => b.auto).length, max: this.bkMaxAuto }))}` : ""}</div>
-      ${rows ? `<div class="ag-card ag-bkwrap"><table class="ag-table ag-bktable"><tr>${th("name", this._t("bkColName"))}${th("date", this._t("bkColDate"))}${th("systems", this._t("bkColSystems")).replace("<th ", '<th class="ag-bksys" ')}<th></th></tr>${rows}</table></div>`
+      ${rows ? `<div class="ag-card ag-bkwrap"><table class="ag-table ag-bktable"><tr>${th("name", this._t("bkColName"))}${th("date", this._t("bkColDate"))}${th("size", this._t("bkColSize")).replace("<th ", '<th class="ag-bksizecol" ')}${th("systems", this._t("bkColSystems")).replace("<th ", '<th class="ag-bksys" ')}<th></th></tr>${rows}</table></div>`
         : `<div class="ag-card ag-popempty"><span class="ag-t2">${esc(this._t("bkNoMatch"))}</span></div>`}`;
   }
 
@@ -1357,7 +1372,7 @@ export class SystemUi {
     // Automatische Sicherung: Schalter und Abstand gelten sofort (wie die Sicherung selbst), nicht als Entwurf der Seite
     if (act === "bk-sort") {
       const cur = this.bkSort || { key: "date", dir: "desc" };
-      this.bkSort = { key: el.dataset.key, dir: cur.key === el.dataset.key ? (cur.dir === "asc" ? "desc" : "asc") : el.dataset.key === "date" ? "desc" : "asc" };
+      this.bkSort = { key: el.dataset.key, dir: cur.key === el.dataset.key ? (cur.dir === "asc" ? "desc" : "asc") : ["date", "size"].includes(el.dataset.key) ? "desc" : "asc" };
       this.renderBackups();
       return true;
     }
@@ -1426,6 +1441,14 @@ export class SystemUi {
       return true;
     }
     // Eigene Töne
+    if (act === "cs-sort") {
+      const key = el.dataset.key;
+      const sort = this.cs.sort;
+      this.cs.sort = sort.key === key ? { key, dir: sort.dir === "asc" ? "desc" : "asc" } : { key, dir: "asc" };
+      const rows = this._csDlg().querySelector(".ag-csrows");
+      if (rows) rows.innerHTML = this._csRows();
+      return true;
+    }
     if (act.startsWith("cs-")) {
       if (act === "cs-play") {
         this._csStopAudio();
