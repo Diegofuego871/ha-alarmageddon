@@ -255,7 +255,7 @@ export class HealthCheckUi {
     const rows = list.map((i) => {
       const known = suggest(i.url);
       // Statt der URL der letzte erfolgreiche Aufruf (1.160.0, Wunsch des Nutzers 2026-12-06); die URL steht im Formular und bleibt durchsuchbar
-      return `<tr data-hc-row="${esc(i.id)}"><td class="ag-hcurl"><b class="ag-hcname">${esc(i.name || i.url)}</b><small class="ag-t2 ag-hcok">${esc(i.last_ok ? t("hcLastOk", { time: this._when(i.last_ok) }) : t("hcLastOkNone"))}</small>
+      return `<tr data-hc-row="${esc(i.id)}"><td class="ag-hcurl"><b class="ag-hcname">${esc(i.name || i.url)}</b><small class="ag-t2 ag-hcok">${i.last_ok ? esc(t("hcLastOk", { time: "\u0000" })).replace("\u0000", `<span class="ag-nowrap">${esc(this._when(i.last_ok))}</span>`) : esc(t("hcLastOkNone"))}</small>
           <small class="ag-t2 ag-hcinfo">${known ? `<span class="ag-tag none">${esc(known.name)}</span> ` : ""}${esc(i.fail_suffix ? t("hcSuffixShort", { suffix: i.fail_suffix }) : t("hcSuffixNone"))}</small></td>
         <td class="ag-t2 ag-hclast">${esc(i.status ? this._when(i.status.at) : "–")}</td>
         <td class="ag-t2 ag-hcint">${esc(fmtDur(i.interval))}</td>

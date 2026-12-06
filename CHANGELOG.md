@@ -7,6 +7,13 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.160.1] - 2026-12-06
+
+### Changed
+
+- The windows with lists (routines, your own sounds, codes, HealthCheck services, recipient groups, backups) and their forms are as wide as before 1.160.0 on a computer again (880 px, like every window); only small windows such as confirmations stay small. Routines: "Applies in" no longer has a column of its own, it stands in small type below "then" (there is not enough room for five columns and four buttons).
+- HealthCheck services: the time of the last successful signal never breaks in the middle ("02:21:05 PM").
+
 ## [1.160.0] - 2026-12-06
 
 ### Changed
@@ -3534,6 +3541,7 @@ First pre-release: the alarm core with Apple HomeKit support. The graphical setu
 - **Restart:** state, delays and alarm continue after a restart or when the options change. An entry delay that ran out during the restart becomes an alarm. A sensor that comes back from "unavailable" as open does not trigger.
 - **Languages:** English and German.
 
+[1.160.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.160.1
 [1.160.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.160.0
 [1.159.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.159.0
 [1.158.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.158.0

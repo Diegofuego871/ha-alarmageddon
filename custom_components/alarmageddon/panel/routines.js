@@ -235,8 +235,7 @@ export class RoutinesUi {
     const pending = this.unsaved().ids;
     const lang = this.ui.host?._lang || "en";
     const cmp = (a, b) => (typeof a === "number" ? a - b : String(a).localeCompare(String(b), lang, { sensitivity: "base", numeric: true }));
-    const scope = (r) => this._tags(r, modes).filter(([cls]) => cls === "none").map((tag) => tag[3] || tag[1]).join(", ");
-    const val = { on: (r) => (r.enabled !== false ? 0 : 1), name: (r) => r.name, when: (r) => this.whenText(r), then: (r) => this.thenText(r), scope }[this.sort.key] || ((r) => r.name);
+    const val = { on: (r) => (r.enabled !== false ? 0 : 1), name: (r) => r.name, when: (r) => this.whenText(r), then: (r) => this.thenText(r) }[this.sort.key] || ((r) => r.name);
     const list = d.routines.map((r, i) => [r, i]).filter(([r]) => this._matches(r, modes, pending.has(r.id)))
       .sort(([a], [b]) => cmp(val(a), val(b)) * (this.sort.dir === "desc" ? -1 : 1) || cmp(a.name, b.name));
     if (!list.length) return `<div class="ag-card ag-popempty"><span class="ag-t2">${esc(this._t("rtNoMatch"))}</span></div>`;
@@ -244,7 +243,7 @@ export class RoutinesUi {
       const on = this.sort.key === k;
       return `<th class="${cls}" aria-sort="${on ? (this.sort.dir === "desc" ? "descending" : "ascending") : "none"}"><button type="button" class="ag-sortbtn ${on ? "on" : ""}" data-sys="rt-sort" data-key="${k}" title="${esc(this._t("sortBy", { column: label }))}">${esc(label)}<span class="ag-sortic">${on ? ic(this.sort.dir === "desc" ? "arrowDown" : "arrowUp", 14) : ""}</span></button></th>`;
     };
-    const head = `<tr>${th("on", this._t("rtActive"), "ag-rt-on")}${th("name", this._t("rtColName"), "ag-rt-name")}${th("when", this._t("rtColWhen"), "ag-rt-when")}${th("then", this._t("rtColThen"), "ag-rt-then")}${th("scope", this._t("rtColScope"), "ag-rt-scope")}<th class="ag-rt-acts"></th></tr>`;
+    const head = `<tr>${th("on", this._t("rtActive"), "ag-rt-on")}${th("name", this._t("rtColName"), "ag-rt-name")}${th("when", this._t("rtColWhen"), "ag-rt-when")}${th("then", this._t("rtColThen"), "ag-rt-then")}<th class="ag-rt-acts"></th></tr>`;
     return `<div class="ag-card ag-codewrap ag-ltwrap ag-rt"><table class="ag-table ag-poptable ag-rttable">${head}${list.map(([r, i]) => this._row(r, i, modes, pending.has(r.id))).join("")}</table></div>`;
   }
 
@@ -296,18 +295,19 @@ export class RoutinesUi {
     return tags;
   }
 
-  // Eine Zeile der Tabelle: Aktiv (Schalter in der Zelle, die Spalte ist seine Beschriftung), Name mit den Warnungen, Wann, Dann, Gilt in, Knöpfe.
-  // Am Handy stehen Wann und Dann klein unter dem Namen, "Gilt in" nur in der Vorschau (Spalten am Computer)
+  // Eine Zeile der Tabelle: Aktiv (Schalter in der Zelle, die Spalte ist seine Beschriftung), Name mit den Warnungen, Wann, Dann mit "Gilt in" klein
+  // darunter, Knöpfe. Seit 1.160.1 hat "Gilt in" keine eigene Spalte (Fenster wieder 880 px, Variante A, Entscheid des Nutzers 2026-12-06).
+  // Am Handy stehen Wann und Dann klein unter dem Namen, "Gilt in" nur in der Vorschau
   _row(r, i, modes, pending = false) {
     const on = r.enabled !== false;
     const tags = this._tags(r, modes);
     const warn = tags.filter(([cls]) => cls !== "none");
-    const scope = tags.filter(([cls]) => cls === "none").map((tag) => tag[3] || tag[1]).join(", ");
+    const scope = tags.filter(([cls]) => cls === "none").map((tag) => (tag[3] ? this._t("rtScopeLine", { states: tag[3] }) : tag[1])).join(", ");
     const when = this.whenText(r), then = this.thenText(r);
     return `<tr class="ag-rtrow ${on ? "" : "dim"}" data-index="${i}"><td class="ag-rt-on"><button class="ag-toggle ${on ? "on" : ""}" data-sys="rt-on" data-index="${i}" role="switch" aria-checked="${on}" aria-label="${esc(`${this._t("rtActive")}: ${r.name}`)}"></button></td>
       <td class="ag-rt-name"><div class="ag-settx"><b>${esc(r.name)}</b><small class="ag-rt-m" title="${esc(when)}">${esc(when)}</small><small class="ag-rt-m">→ ${esc(then)}</small>
         ${warn.length ? `<div class="ag-rttags">${warn.map(([cls, text]) => `<span class="ag-tag ${cls}">${ic("alert", 13)}${esc(text)}</span>`).join("")}</div>` : ""}${pending ? `<small class="ag-unsaved">${esc(this._t("unsavedOne"))}</small>` : ""}</div></td>
-      <td class="ag-rt-when"><span class="ag-rt-clamp" title="${esc(when)}">${esc(when)}</span></td><td class="ag-rt-then">${esc(then)}</td><td class="ag-rt-scope ag-t2">${esc(scope)}</td>
+      <td class="ag-rt-when"><span class="ag-rt-clamp" title="${esc(when)}">${esc(when)}</span></td><td class="ag-rt-then">${esc(then)}<small class="ag-rt-sub ag-t2">${esc(scope)}</small></td>
       <td class="ag-acts"><div class="ag-wf-btns"><button class="ag-iconbtn" data-sys="rt-view" data-index="${i}" aria-label="${esc(this._t("rtView"))}" title="${esc(this._t("rtView"))}">${ic("eye", 18)}</button>
         <button class="ag-iconbtn" data-sys="rt-edit" data-index="${i}" aria-label="${esc(this._t("rtEdit"))}" title="${esc(this._t("rtEdit"))}">${ic("pencil", 18)}</button>
         <button class="ag-iconbtn" data-sys="rt-dup" data-index="${i}" aria-label="${esc(this._t("rtDuplicate"))}" title="${esc(this._t("rtDuplicate"))}" ${this.draft.routines.length >= MAX_ROUTINES ? "disabled" : ""}>${ic("copy", 18)}</button>

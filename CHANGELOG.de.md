@@ -7,6 +7,13 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [1.160.1] - 2026-12-06
+
+### Geändert
+
+- Die Fenster mit Listen (Routinen, eigene Töne, Codes, HealthCheck-Dienste, Empfängergruppen, Backups) und ihre Formulare sind am Computer wieder so breit wie vor 1.160.0 (880 px, wie jedes Fenster); nur kleine Fenster wie Rückfragen bleiben klein. Routinen: "Gilt in" hat keine eigene Spalte mehr, es steht klein unter "Dann" (für fünf Spalten und vier Knöpfe reicht der Platz nicht).
+- HealthCheck-Dienste: die Uhrzeit des letzten erfolgreichen Signals bricht nie mitten durch ("02:21:05 PM").
+
 ## [1.160.0] - 2026-12-06
 
 ### Geändert
@@ -3534,6 +3541,7 @@ Erste Vorabversion: der Kern der Alarmanlage mit Unterstützung für Apple HomeK
 - **Neustart:** Zustand, Verzögerungen und Alarm laufen nach einem Neustart oder beim Ändern der Optionen weiter. Eine Eingangsverzögerung, die während des Neustarts abgelaufen ist, wird zum Alarm. Ein Sensor, der aus "nicht verfügbar" als offen zurückkommt, löst nicht aus.
 - **Sprachen:** Englisch und Deutsch.
 
+[1.160.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.160.1
 [1.160.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.160.0
 [1.159.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.159.0
 [1.158.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.158.0

@@ -2082,6 +2082,7 @@ h3.ag-ttl > span:last-child { min-width: 0; overflow-wrap: anywhere; }
 .ag-hcname { display: block; font-weight: 600; overflow-wrap: anywhere; }
 /* Statt der URL der letzte erfolgreiche Aufruf (1.160.0, Wunsch des Nutzers 2026-12-06) */
 .ag-hcok { display: block; font-size: 12px; margin-top: 2px; }
+.ag-hcok .ag-nowrap { white-space: nowrap; } /* die Uhrzeit bricht nie mitten durch ("02:21:05 PM") */
 .ag-hctable .ag-hcinfo { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin-top: 4px; font-size: 12px; }
 .ag-hctable td.ag-hclast, .ag-hctable td.ag-hcint { white-space: nowrap; font-size: 13px; }
 .ag-hctable td.ag-acts { padding-right: 12px; }
@@ -3186,12 +3187,9 @@ dialog.ag-dlg.ag-rp-dlg[open] { display: flex; flex-direction: column; overflow:
 @media (prefers-reduced-motion: reduce) { .ag-pl-mk, .ag-pl-room { transition: none; } }
 :host([narrow]) .ag-ov-tools .ag-seg[data-seg="layout"] { order: 0; flex: 1 1 100%; width: 100%; }
 .ag-ov-tools[data-layout="plan"] [data-list="group"] { display: none; }
-/* Fenster mit Listen als sortierbare Tabellen (1.160.0, Wunsch und Entscheide des Nutzers 2026-12-06, Mockup "listen-tabelle-v1"): am Computer alle gleich
-   breit, damit Spalten und Knöpfe ganz Platz haben; Routinen und Töne wie die Tabellen der Backups und HealthCheck-Dienste (Kopf klebt unter Titel und
-   Suche, am Handy die Spalten in einer Zeile und die runden Knöpfe darunter) */
-:host(:not([narrow])) dialog.ag-wide#ag-rtlist, :host(:not([narrow])) dialog.ag-wide#ag-cslist, :host(:not([narrow])) dialog.ag-wide#ag-codelist,
-:host(:not([narrow])) dialog.ag-wide#ag-hclist, :host(:not([narrow])) dialog.ag-wide#ag-bklist, :host(:not([narrow])) dialog.ag-wide#ag-grouplist,
-:host(:not([narrow])) dialog.ag-wide#ag-codes, :host(:not([narrow])) dialog.ag-wide#ag-group, :host(:not([narrow])) dialog.ag-wide#ag-hcform { width: min(1040px, calc(100vw - 32px)); } /* die Formulare der Codes, Gruppen und Dienste sind so breit wie ihre Liste (codes-e2e, delivery-e2e, healthcheck-e2e) */
+/* Fenster mit Listen als sortierbare Tabellen (1.160.0, Wunsch und Entscheide des Nutzers 2026-12-06, Mockup "listen-tabelle-v1"): Routinen und Töne wie
+   die Tabellen der Backups und HealthCheck-Dienste (Kopf klebt unter Titel und Suche, am Handy die Spalten in einer Zeile und die runden Knöpfe darunter).
+   Breite: wie jedes Fenster dialog.ag-wide (880 px); 1.160.0 machte die Listen 1040 px breit, seit 1.160.1 wieder wie vorher (Wunsch des Nutzers 2026-12-06) */
 .ag-ltwrap { overflow: visible; padding: 0; }
 .ag-poptable th { padding: 0; height: 46px; position: sticky; top: calc(var(--ag-pophead, 22px) - 22px); z-index: 2; background: var(--ag-card); box-shadow: 0 1px 0 var(--ag-divider); }
 .ag-ltwrap .ag-poptable tr:first-child th:first-child { border-top-left-radius: 17px; }
@@ -3207,12 +3205,12 @@ dialog.ag-dlg.ag-rp-dlg[open] { display: flex; flex-direction: column; overflow:
 .ag-rttable td.ag-rt-on { padding-right: 4px; }
 .ag-rttable .ag-settx .ag-rt-m { display: none; }
 .ag-rttable { table-layout: fixed; }
-.ag-rttable th.ag-rt-on { width: 84px; } .ag-rttable th.ag-rt-when { width: 18%; } .ag-rttable th.ag-rt-then { width: 14%; } .ag-rttable th.ag-rt-scope { width: 18%; } .ag-rttable th.ag-rt-acts { width: 236px; }
+.ag-rttable th.ag-rt-on { width: 60px; } .ag-rttable th.ag-rt-name { width: 190px; } .ag-rttable th.ag-rt-then { width: 180px; } .ag-rttable th.ag-rt-acts { width: 232px; } /* 880 px: Wann nimmt den Rest */
 .ag-rttable td { overflow-wrap: break-word; } /* nur trennen, was allein nicht in die Zeile passt: "Ausgangsverzögerung" bleibt ganz */
 .ag-rttable .ag-rt-clamp { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .ag-rttable tr.dim > td:not(.ag-rt-on):not(.ag-acts) { opacity: .55; }
 .ag-rttable td.ag-rt-when, .ag-rttable td.ag-rt-then { font-size: 13px; }
-.ag-rttable td.ag-rt-scope { font-size: 12.5px; }
+.ag-rttable .ag-rt-sub { display: block; font-size: 12px; margin-top: 3px; }
 .ag-rttable .ag-rttags { margin-top: 4px; }
 .ag-cstable .ag-cs-ton { display: flex; align-items: center; gap: 12px; }
 .ag-cstable .ag-settx .ag-cs-m { display: none; }
@@ -3231,7 +3229,7 @@ dialog.ag-dlg.ag-rp-dlg[open] { display: flex; flex-direction: column; overflow:
 :host([narrow]) .ag-poptable td { padding: 10px 8px; }
 :host([narrow]) .ag-poptable td.ag-acts { flex: 0 0 100%; width: auto; padding: 0 12px 12px; }
 :host([narrow]) .ag-poptable td.ag-acts .ag-wf-btns { width: 100%; justify-content: flex-end; gap: 14px; margin: 0; }
-:host([narrow]) .ag-rttable .ag-rt-when, :host([narrow]) .ag-rttable .ag-rt-then, :host([narrow]) .ag-rttable .ag-rt-scope, :host([narrow]) .ag-rttable th.ag-rt-acts { display: none; }
+:host([narrow]) .ag-rttable .ag-rt-when, :host([narrow]) .ag-rttable .ag-rt-then, :host([narrow]) .ag-rttable th.ag-rt-acts { display: none; }
 :host([narrow]) .ag-rttable .ag-rt-on { flex: none; width: auto; padding-left: 12px; }
 :host([narrow]) .ag-rttable .ag-rt-name { flex: 1 1 0; min-width: 0; }
 :host([narrow]) .ag-rttable { table-layout: auto; }

@@ -1,5 +1,6 @@
 // 1.160.0 (Wunsch und Entscheide des Nutzers 2026-12-06, Mockup listen-tabelle-v1): jedes Fenster mit einer Liste ist eine sortierbare Tabelle, oben die
-// Suche, die runden Knöpfe wie bisher. Geprüft: am Computer alle sechs Fenster gleich breit (1040 px), Routinen und Töne als Tabelle mit ihren Spalten
+// Suche, die runden Knöpfe wie bisher. Seit 1.160.1 (Wunsch des Nutzers 2026-12-06) wieder so breit wie vor 1.160.0 (880 px, wie jedes Fenster), die Routinen
+// mit "Gilt in" klein unter "Dann" (Variante A). Geprüft: am Computer alle sechs Fenster 880 px breit, Routinen und Töne als Tabelle mit ihren Spalten
 // (Computer alle, Handy die wichtigsten, der Rest klein unter dem Namen), Sortieren über die Spaltenköpfe, die Knöpfe wirken auch sortiert auf die
 // richtige Zeile, am Handy stehen die Knöpfe in einer eigenen Zeile, der Kopf klebt beim Rollen unter Titel und Suche, nichts ragt seitlich hinaus;
 // Empfängergruppen am Handy mit der Zahl der Mitglieder statt der Pillen. Je Sprache, Computer und Handy, echte Klicks und Taps.
@@ -29,7 +30,7 @@ for (const lang of ["de", "en"]) {
         await s.ev(`r.getElementById(${J(id)}).close(); return 1`);
         if (sub) await s.tap('[data-sub="system"]');
       }
-      check(`${tag}: alle sechs Fenster mit Listen sind 1040 px breit`, Object.values(widths).every((w) => w === 1040), J(widths));
+      check(`${tag}: alle sechs Fenster mit Listen sind 880 px breit (wie vor 1.160.0)`, Object.values(widths).every((w) => w === 880), J(widths));
     }
 
     // ----- Routinen -----
@@ -37,7 +38,14 @@ for (const lang of ["de", "en"]) {
     await s.waitFor("return r.getElementById('ag-rtlist').open && r.querySelectorAll('#ag-rtlist tr.ag-rtrow').length === 3");
     const rtNames = () => s.ev("return [...r.querySelectorAll('#ag-rtlist tr.ag-rtrow .ag-settx > b')].map((b) => b.textContent)");
     const keys = await s.ev(visibleKeys("ag-rtlist", "data-sys=rt-sort"));
-    check(`${tag}: Routinen: Tabelle mit den Spalten ${mobile ? "Aktiv, Name" : "Aktiv, Name, Wann, Dann, Gilt in"}`, J(keys) === J(mobile ? ["on", "name"] : ["on", "name", "when", "then", "scope"]), J(keys));
+    check(`${tag}: Routinen: Tabelle mit den Spalten ${mobile ? "Aktiv, Name" : "Aktiv, Name, Wann, Dann"}`, J(keys) === J(mobile ? ["on", "name"] : ["on", "name", "when", "then"]), J(keys));
+    if (!mobile) {
+      // "Gilt in" klein unter "Dann"; nichts in einer Zelle ragt in die Nachbarzelle (Marken, lange Auslöser, "Ausgangsverzögerung")
+      const sub = await s.ev("return [...r.querySelectorAll('#ag-rtlist tr.ag-rtrow td.ag-rt-then .ag-rt-sub')].map((x) => x.getBoundingClientRect().height > 0 ? x.textContent : '')");
+      check(`${tag}: Routinen: "${lang === "de" ? "Gilt in" : "Applies in"}" steht klein unter "Dann"`, sub.length === 3 && sub.every((x) => x) && sub.some((x) => x.startsWith(lang === "de" ? "Gilt in: " : "Applies in: ")), J(sub));
+      const spill = await s.ev("const out=[]; for (const td of r.querySelectorAll('#ag-rtlist tr.ag-rtrow td')) { const b=td.getBoundingClientRect(); for (const e of td.querySelectorAll('*')) { const q=e.getBoundingClientRect(); if (q.width && (q.right > b.right + 1 || q.left < b.left - 1)) out.push(td.className + ': ' + (e.textContent || e.className).slice(0, 30)); } } return out");
+      check(`${tag}: Routinen: nichts ragt aus seiner Zelle`, spill.length === 0, J(spill));
+    }
     const small = await s.ev("const m=r.querySelector('#ag-rtlist tr.ag-rtrow .ag-rt-m'); return m.getBoundingClientRect().height > 0");
     check(`${tag}: Routinen: Wann und Dann klein unter dem Namen ${mobile ? "nur am Handy" : "nicht am Computer"}`, small === mobile, String(small));
     const n0 = await rtNames();
