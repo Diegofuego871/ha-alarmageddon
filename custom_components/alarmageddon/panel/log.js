@@ -19,6 +19,155 @@ const WT_STEPS = [1, 2, 5, 10, 15, 30, 60, 120, 180, 360, 720, 1440, 2880, 10080
 const RETRY_MS = 800;
 const RETRY_FAST = 5;
 
+// Beschriftungen der Vorfall-Grafik liegen nie übereinander (seit 1.159.1, Meldung des Nutzers 2026-12-06: "Grenze" und "In Ordnung"
+// überdeckten sich, die Uhrzeit des Endes stand neben ihrer Linie). Erst nach dem Zeichnen gemessen, weil nur der Browser die Breite der
+// Texte kennt; die Lage in Prozent im HTML gilt, bis gemessen ist. Nur Anzeige: ein Fehler lässt die Beschriftung, wie sie ist.
+const WT_GAP_X = 4; // Abstand zwischen zwei Uhrzeiten
+const WT_GAP_Y = 2; // Abstand zwischen zwei Werten der Achse
+const WT_GAP_PILL = 3; // Abstand zwischen den Schildern in der Grafik
+const WT_GUTTER = 46; // Rand der Werteachse wie in styles.js (.ag-wt-area); breitere Werte machen ihn breiter
+const WT_TOL = 2; // so weit darf die Linie neben ihrer Pille liegen (zwei Linien dicht beieinander: die Pillen stehen links und rechts davon)
+
+// Der Reihe nach (sortiert nach p) ohne Überlappen in [min, max] legen: erst nach unten schieben, dann vom Ende her zurück
+function wtStack(items, min, max, gap) {
+  let end = -Infinity;
+  for (const it of items) {
+    it.t = Math.max(it.p, end + gap, min);
+    end = it.t + it.h;
+  }
+  let limit = max + gap;
+  for (let i = items.length - 1; i >= 0; i--) {
+    const it = items[i];
+    if (it.t + it.h > limit - gap) it.t = limit - gap - it.h;
+    limit = it.t;
+  }
+}
+
+// Uhrzeiten auf der Zeitachse: jede Pille steht an ihrer Linie (die Linie liegt in der Pille oder höchstens WT_TOL daneben), keine überdeckt eine
+// andere, alle bleiben im Rahmen. Gelingt das nicht, fällt zuerst ein Wechsel der Grenze weg (die Legende nennt ihn). Beginn und Ende bleiben;
+// tragen sie denselben Text (Tage) und liegen dicht beieinander, steht nur das Ende da. Geht es auch dann nicht, stehen sie ohne Überlappen nebeneinander.
+function wtTicks(items, minL, maxR) {
+  const place = (list, strict) => {
+    // Erlaubter Bereich je Pille (linker Rand): die Linie bleibt drin; bevorzugt mittig
+    for (const it of list) [it.lo, it.hi] = strict ? [it.a - it.w - WT_TOL, it.a + WT_TOL] : [-Infinity, Infinity];
+    let prev = -Infinity;
+    for (const it of list) {
+      const min = Math.max(it.lo, prev + WT_GAP_X, minL);
+      it.l = Math.max(min, Math.min(it.a - it.w / 2, it.hi));
+      prev = it.l + it.w;
+    }
+    let next = maxR + WT_GAP_X;
+    for (let i = list.length - 1; i >= 0; i--) {
+      const it = list[i];
+      it.l = Math.min(it.l, next - WT_GAP_X - it.w, it.hi);
+      if (it.l < Math.max(it.lo, minL) - 0.5) return false;
+      next = it.l;
+    }
+    return true;
+  };
+  let shown = [...items].sort((x, y) => x.a - y.a);
+  for (;;) {
+    if (place(shown, true)) return shown;
+    const low = shown.filter((it) => it.pri < 2);
+    if (!low.length) break;
+    const near = (it) => Math.min(...shown.filter((o) => o !== it).map((o) => Math.abs(o.a - it.a)));
+    const drop = low.reduce((m, it) => (near(it) < near(m) ? it : m));
+    shown = shown.filter((it) => it !== drop);
+  }
+  const same = shown.length === 2 && shown[0].text === shown[1].text && shown[1].a - shown[0].a < shown[1].w / 2;
+  if (same && place([shown[1]], true)) return [shown[1]];
+  if (place(shown, false)) return shown;
+  shown = shown.slice(-1);
+  place(shown, false);
+  return shown;
+}
+
+export function wtLayout(plot) {
+  const area = plot?.querySelector(":scope > .ag-wt-area");
+  if (!area) return;
+  // Der Rand der Werteachse wächst mit dem breitesten Wert ("2.000 ppm" ist am Handy breiter als der feste Rand): nie ein Wert in der Grafik
+  const ysAll = [...plot.querySelectorAll(":scope > .ag-wt-lab.y")];
+  const need = Math.ceil(Math.max(0, ...ysAll.map((el) => el.offsetLeft + el.offsetWidth))) + WT_GAP_X;
+  area.style.marginLeft = need > WT_GUTTER ? `${need}px` : "";
+  const P = plot.getBoundingClientRect(), A = area.getBoundingClientRect();
+  if (!A.width || !A.height) return; // nicht sichtbar: der ResizeObserver meldet sich, sobald es Platz gibt
+  const H = plot.clientHeight;
+  // Werte der Achse (im Rand links): Grenzen und "In Ordnung" rücken auseinander, eine runde Zahl, die sie berührt, fällt weg
+  const ys = [...plot.querySelectorAll(":scope > .ag-wt-lab.y")];
+  for (const el of ys) Object.assign(el, { hidden: false }), Object.assign(el.style, { top: `${el.dataset.at}%`, transform: "" });
+  const keys = ys.filter((el) => el.matches(".lim, .okl")).map((el) => ({ el, h: el.offsetHeight, c: (Number(el.dataset.at) / 100) * H }));
+  for (const k of keys) k.p = k.c - k.h / 2;
+  keys.sort((x, y) => x.p - y.p);
+  wtStack(keys, 1, H - 1, WT_GAP_Y);
+  for (const k of keys) Object.assign(k.el.style, { top: `${k.t}px`, transform: "none" });
+  for (const el of ys) {
+    if (keys.some((k) => k.el === el)) continue;
+    const h = el.offsetHeight, t = (Number(el.dataset.at) / 100) * H - h / 2;
+    el.hidden = t < 0 || t + h > H || keys.some((k) => t < k.t + k.h + WT_GAP_Y && t + h > k.t - WT_GAP_Y);
+  }
+  // Uhrzeiten (Beginn, Ende, Wechsel der Grenze) und runde Zeiten auf der Zeitachse
+  const ticks = [...area.querySelectorAll(":scope > .ag-wt-tick")];
+  for (const el of ticks) Object.assign(el, { hidden: false }), Object.assign(el.style, { left: el.dataset.p, transform: "" });
+  const row = ticks[0]?.getBoundingClientRect();
+  // In den Rand der Werteachse darf eine Uhrzeit nur, wo dort kein Wert steht
+  const yBusy = row && ys.some((el) => !el.hidden && (() => { const b = el.getBoundingClientRect(); return b.bottom > row.top - WT_GAP_Y && b.top < row.bottom + WT_GAP_Y; })());
+  const minL = yBusy ? 2 : P.left + 4 - A.left, maxR = A.width - 4;
+  const items = ticks.map((el) => ({ el, a: (Number(el.dataset.at) / 100) * A.width, w: el.offsetWidth, pri: el.classList.contains("chg") ? 1 : 2, text: el.textContent }));
+  const shown = wtTicks(items, minL, maxR);
+  for (const it of items) {
+    if (!shown.includes(it)) it.el.hidden = true;
+    else Object.assign(it.el.style, { left: `${it.l}px`, transform: "none" });
+  }
+  for (const el of area.querySelectorAll(":scope > .ag-wt-lab.x")) {
+    el.hidden = false;
+    const b = el.getBoundingClientRect(), l = b.left - A.left, r = b.right - A.left;
+    el.hidden = l < minL || r > maxR || shown.some((it) => l < it.l + it.w + WT_GAP_X && r > it.l - WT_GAP_X);
+  }
+  // Marke des Vorfalls oben: nie über den rechten Rand und nie über einen Wert der Achse (der Wert ragt am Handy in die Grafik)
+  const fl = area.querySelector(":scope > .ag-wt-flag");
+  if (fl) {
+    fl.style.cssText = fl.dataset.css || "";
+    let b = fl.getBoundingClientRect();
+    const put = (l) => Object.assign(fl.style, { left: `${Math.max(2, Math.min(l, maxR - b.width))}px`, right: "auto" });
+    if (b.right - A.left > maxR) put(maxR - b.width);
+    b = fl.getBoundingClientRect();
+    for (const el of ys) {
+      if (el.hidden) continue;
+      const y = el.getBoundingClientRect();
+      if (!(y.right > b.left && y.left < b.right && y.bottom > b.top && y.top < b.bottom)) continue;
+      if (!el.matches(".lim, .okl")) el.hidden = true;
+      else put(y.right - A.left + WT_GAP_X);
+      b = fl.getBoundingClientRect();
+    }
+  }
+  // Schilder "Grenze" und "In Ordnung": an ihrer Linie; liegen sie übereinander, steht das obere über und das untere unter seiner Linie.
+  // Nie über der Marke des Vorfalls oben und nie über den Uhrzeiten unten.
+  const pills = [...area.querySelectorAll(":scope > .ag-wt-pill")];
+  for (const el of pills) Object.assign(el.style, { top: `${el.dataset.at}%`, transform: "" });
+  const tagged = pills.map((el) => ({ el, h: el.offsetHeight, w: el.offsetWidth, c: (Number(el.dataset.at) / 100) * A.height })).sort((x, y) => x.c - y.c);
+  for (const it of tagged) it.p = it.c - it.h / 2;
+  if (tagged.length === 2 && tagged[0].p + tagged[0].h + WT_GAP_PILL > tagged[1].p) {
+    tagged[0].p = tagged[0].c - tagged[0].h - WT_GAP_PILL;
+    tagged[1].p = tagged[1].c + WT_GAP_PILL;
+  }
+  const flag = fl?.getBoundingClientRect();
+  const widest = Math.max(0, ...tagged.map((it) => it.w));
+  const pillLeft = A.right - 8 - widest;
+  const minT = flag && flag.right > pillLeft ? flag.bottom - A.top + WT_GAP_PILL : 2;
+  const bottoms = [...shown.map((it) => it.el), ...area.querySelectorAll(":scope > .ag-wt-lab.x:not([hidden])")].map((el) => el.getBoundingClientRect().top - A.top);
+  const maxB = (bottoms.length ? Math.min(...bottoms) : A.height) - WT_GAP_PILL;
+  wtStack(tagged, minT, maxB, WT_GAP_PILL);
+  for (const it of tagged) Object.assign(it.el.style, { top: `${it.t}px`, transform: "none" });
+}
+
+function wtLayoutSafe(plot) {
+  try {
+    wtLayout(plot);
+  } catch {
+    // nur Anzeige
+  }
+}
+
 // Zeiträume des Protokolls; "day" = ein gewählter Tag, "span" = von … bis (je ganze Tage)
 const RANGES = ["all", "3h", "24h", "today", "yesterday", "7d", "30d", "day", "span"];
 const HOURS = { "3h": 3, "24h": 24, "7d": 168, "30d": 720 };
@@ -433,17 +582,10 @@ export class LogUi {
     const startAt = new Date(w.start).getTime(), endAt = w.end ? new Date(w.end).getTime() : null;
     const pMax = narrow ? 87 : 95;
     const changes = segs.filter((g) => g.at !== null && g.at >= t0 && g.at <= t1).map((g) => [g.at, "chg"]);
+    // `p` ist die Lage, bis gemessen ist; `wtLayout` legt die Pillen danach an ihre Linie (`at`) und auseinander (seit 1.159.1)
     const marks = [[startAt, "start"], ...(endAt !== null ? [[endAt, "end"]] : []), ...changes].filter(([at]) => at >= t0 && at <= t1).map(([at, kind]) => ({ at, kind, p: Math.min(Math.max(Number(px(at)), 0), pMax) })); // links hat die Marke Platz im Rand der Werteachse
     const gap = narrow ? 15 : 8;
-    if (!changes.length) {
-      if (marks.length === 2 && marks[1].p - marks[0].p < gap) { const mid = (marks[0].p + marks[1].p) / 2; marks[0].p = mid - gap / 2; marks[1].p = mid + gap / 2; }
-    } else {
-      // Mit Wechseln der Grenze: der Reihe nach auseinanderrücken, am rechten Rand zurückschieben
-      marks.sort((a, b) => a.p - b.p);
-      for (let i = 1; i < marks.length; i++) marks[i].p = Math.max(marks[i].p, marks[i - 1].p + gap);
-      if (marks[marks.length - 1].p > pMax) { marks[marks.length - 1].p = pMax; for (let i = marks.length - 2; i >= 0; i--) marks[i].p = Math.max(0, Math.min(marks[i].p, marks[i + 1].p - gap)); }
-    }
-    for (let i = ticksX.length - 1; i >= 0; i--) if (marks.some((m) => Math.abs(m.p - Number(px(ticksX[i]))) < gap)) ticksX.splice(i, 1);
+    for (let i = ticksX.length - 1; i >= 0; i--) if (marks.some((m) => Math.abs(Number(px(m.at)) - Number(px(ticksX[i]))) < gap)) ticksX.splice(i, 1);
     // Pufferzone zwischen Grenze und "In Ordnung" (leicht getönt): dort bleibt die Regel ausgelöst
     const buffers = segs.flatMap((g) => (!g.oks.length ? [] : g.side === "outside" ? [[y(g.limits[0]), y(g.oks[0])], [y(g.oks[1]), y(g.limits[1])]] : [[y(g.limits[0]), y(g.oks[0])]]).map(([a, b]) => [a, b, g]));
     const sx = (g) => [x(g.from), x(g.to)];
@@ -471,21 +613,21 @@ export class LogUi {
     const start = startAt;
     const flagText = w.end ? this._t("wtFlagEnded", { from: tick(start), to: tick(new Date(w.end).getTime()) }) : this._t("wtFlagSince", { time: days ? this._day(w.start) : tick(start) });
     const flagAt = Number(px(Math.max(start, t0)));
+    const flagCss = flagAt > 55 ? "right:8px" : `left:${(flagAt + 1).toFixed(2)}%`;
     const pill = limits.length ? this._t(side === "outside" ? "wtLimitOutside" : side === "below" ? "wtLimitBelow" : "wtLimitAbove", { a: this._num(limits[0], w.unit), b: this._num(limits[1], w.unit) }) : "";
     const pillAt = side === "below" ? limits[0] : limits[limits.length - 1];
-    // Schild der Linie "In Ordnung"; liegt sie dicht an der Grenze, steht es links statt unter dem Schild der Grenze
+    // Schild der Linie "In Ordnung"; liegt sie dicht an der Grenze, weichen die Schilder nach oben und unten aus (`wtLayout`, seit 1.159.1)
     const okAt = oks.length ? (side === "above" ? oks[0] : oks[oks.length - 1]) : 0;
     const okPill = !oks.length ? "" : this._t(side === "outside" ? "wtOkInside" : side === "below" ? "wtOkAbove" : "wtOkBelow", { a: this._num(oks[0], w.unit), b: this._num(oks[1], w.unit) });
-    const okNear = oks.length > 0 && Math.abs(y(okAt) - y(pillAt)) < 24;
-    // Ein Wert direkt auf der Zeitachse trägt keine Beschriftung (1.155.0): sie läge unter der Uhrzeit des Beginns; die Hilfslinie bleibt
-    const yLabels = ticksY.filter((v) => y(v) < H - B - 12).map((v) => `<span class="ag-wt-lab y" style="top:${py(v)}%">${esc(this._num(v, w.unit))}</span>`).join("")
-      + allLimits.map((l) => `<span class="ag-wt-lab y lim" style="top:${py(l)}%">${esc(this._num(l, w.unit))}</span>`).join("")
-      + allOks.map((l) => `<span class="ag-wt-lab y okl" style="top:${py(l)}%">${esc(this._num(l, w.unit))}</span>`).join("");
+    // Ein Wert direkt auf der Zeitachse trägt keine Beschriftung (1.155.0): sie läge unter der Uhrzeit des Beginns; die Hilfslinie bleibt.
+    // `data-at` ist die Lage der Linie in Prozent; danach misst und verschiebt `wtLayout`
+    const yLab = (v, cls) => `<span class="ag-wt-lab y${cls}" data-at="${py(v)}" style="top:${py(v)}%">${esc(this._num(v, w.unit))}</span>`;
+    const yLabels = ticksY.filter((v) => y(v) < H - B - 12).map((v) => yLab(v, "")).join("") + allLimits.map((l) => yLab(l, " lim")).join("") + allOks.map((l) => yLab(l, " okl")).join("");
     const labels = ticksX.map((at) => `<span class="ag-wt-lab x" style="left:${px(at)}%">${esc(tick(at))}</span>`).join("")
-      + marks.map((m) => `<span class="ag-wt-tick ${m.kind}" style="left:${m.p.toFixed(2)}%"${m.kind === "chg" ? ` title="${t("wtLimitChanged", { time: tick(m.at) })}" aria-label="${t("wtLimitChanged", { time: tick(m.at) })}"` : ""}>${esc(tick(m.at))}</span>`).join("")
-      + (pill ? `<span class="ag-wt-pill" style="top:${py(pillAt)}%">${esc(pill)}</span>` : "")
-      + (okPill ? `<span class="ag-wt-pill okl ${okNear ? "left" : ""}" style="top:${py(okAt)}%">${esc(okPill)}</span>` : "")
-      + `<span class="ag-wt-flag" style="${flagAt > 55 ? "right:8px" : `left:${(flagAt + 1).toFixed(2)}%`}">${esc(flagText)}</span>`;
+      + marks.map((m) => `<span class="ag-wt-tick ${m.kind}" data-at="${px(m.at)}" data-p="${m.p.toFixed(2)}%" style="left:${m.p.toFixed(2)}%"${m.kind === "chg" ? ` title="${t("wtLimitChanged", { time: tick(m.at) })}" aria-label="${t("wtLimitChanged", { time: tick(m.at) })}"` : ""}>${esc(tick(m.at))}</span>`).join("")
+      + (pill ? `<span class="ag-wt-pill" data-at="${py(pillAt)}" style="top:${py(pillAt)}%">${esc(pill)}</span>` : "")
+      + (okPill ? `<span class="ag-wt-pill okl" data-at="${py(okAt)}" style="top:${py(okAt)}%">${esc(okPill)}</span>` : "")
+      + `<span class="ag-wt-flag" data-css="${flagCss}" style="${flagCss}">${esc(flagText)}</span>`;
     return `<div class="ag-wt-plot" data-pts="${pts.length}" data-side="${side}" data-ok="${oks.join("|")}" data-segs="${segs.length}">${yLabels}<div class="ag-wt-area">${svg}${labels}</div></div>`;
   }
 
@@ -911,6 +1053,23 @@ export class LogUi {
       this.host._placePills();
     }
     this._count();
+    this._wtLayout(view);
+  }
+
+  // Beschriftungen der Vorfall-Grafiken legen (1.159.1): nach jedem Zeichnen und wenn sich die Breite ändert (Drehen, Fenstergrösse)
+  _wtLayout(view) {
+    const plots = [...view.querySelectorAll(".ag-wt-plot")];
+    if (!this._wtRo && typeof ResizeObserver === "function") {
+      this._wtRo = new ResizeObserver((list) => {
+        for (const e of list) wtLayoutSafe(e.target.closest(".ag-wt-plot"));
+      });
+    }
+    this._wtRo?.disconnect();
+    for (const p of plots) {
+      wtLayoutSafe(p);
+      const area = p.querySelector(":scope > .ag-wt-area");
+      if (area) this._wtRo?.observe(area);
+    }
   }
 
   // Zeitraum, Daten und Anlage (select und date lösen "change" aus)

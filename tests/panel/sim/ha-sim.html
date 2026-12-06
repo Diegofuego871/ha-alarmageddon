@@ -155,6 +155,13 @@
     window.__systems[0].incident_unseen = { id: window.__watch[0].id, running: true };
     // &watchlimits=1 (1.156.0): beim laufenden Vorfall wurde die Grenze vor 20 Minuten von 8 auf 10 °C geändert, oben steht die geltende
     if (params.get("watchlimits")) Object.assign(window.__watch[0], { limit: "10", limits: [[at(40), "8", "above", 1], [at(20), "10", "above", 1]] });
+    // &watchtight=1 (1.159.1, Fall des Nutzers 2026-12-06, erfundene Werte): ein beendeter Vorfall, die Grenze zwei Minuten nach dem Beginn von 500 auf
+    // 2000 ppm gestellt, "In Ordnung" 1800 ppm dicht darunter, das Ende ganz rechts: Schilder und Uhrzeiten dürfen sich nie überdecken
+    if (params.get("watchtight")) {
+      Object.assign(window.__watch[0], { rule: "CO2 hoch", entity_id: "sensor.buero_co2", sensor: "Büro CO2", unit: "ppm", limit: "2000", margin: 200, start: at(83), end: at(2), reason: "ok",
+        value: "620", value_end: "640", high: 790, low: 600, samples: curve(83, 2, [620, 650, 700, 640, 790, 640]), limits: [[at(83), "500", "above", 200], [at(81), "2000", "above", 200]], seen: true });
+      window.__systems[0].incident_unseen = null;
+    }
   }
   if (params.get("alarmunseen") && window.__systems[0]) window.__systems[0].alarm_unseen = { id: iso((params.get("alarmunseen") === "running" ? 2 : 95) * 60e3), running: params.get("alarmunseen") === "running" };
   if (params.get("wizard") && window.__systems[0]) window.__systems[0].wizard = { state: params.get("wizard"), until: params.get("wzuntil") || null, step: params.get("wzstep") || "welcome" };

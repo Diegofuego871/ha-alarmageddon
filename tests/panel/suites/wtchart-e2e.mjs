@@ -40,9 +40,9 @@ for (const lang of ["de", "en"]) {
     // 1.155.0 (Meldung des Nutzers 2026-12-05): die Werte der Achse stehen ganz im eigenen Rand links der Grafik, keine Beschriftung ragt aus dem
     // Rahmen, und die Knöpfe unter der Grafik tragen ihren Text in einer Zeile
     const gutter = await s.ev(`const p=r.querySelector('.ag-log-pane[data-pane="watch"] .ag-wt .ag-wt-plot'); const pb=p.getBoundingClientRect(), ab=p.querySelector('.ag-wt-area').getBoundingClientRect();
-      const ys=[...p.querySelectorAll(':scope > .ag-wt-lab.y')].map((e) => e.getBoundingClientRect()); const all=[...p.querySelectorAll('.ag-wt-lab, .ag-wt-tick, .ag-wt-pill, .ag-wt-flag')].map((e) => e.getBoundingClientRect());
+      const ys=[...p.querySelectorAll(':scope > .ag-wt-lab.y:not([hidden])')].map((e) => e.getBoundingClientRect()); const all=[...p.querySelectorAll('.ag-wt-lab:not([hidden]), .ag-wt-tick:not([hidden]), .ag-wt-pill, .ag-wt-flag')].map((e) => e.getBoundingClientRect());
       const foot=[...r.querySelectorAll('.ag-log-pane[data-pane="watch"] .ag-wt .ag-inc-foot > .ag-btn')].map((b) => ({ h: b.getBoundingClientRect().height, lines: Math.round(b.scrollHeight / parseFloat(getComputedStyle(b).lineHeight || 20)) }));
-      const tk=[...p.querySelectorAll('.ag-wt-tick')].map((e) => e.getBoundingClientRect()); const hit=ys.some((y) => tk.some((t) => y.left < t.right && y.right > t.left && y.top < t.bottom && y.bottom > t.top)); return { hit, yIn: !hit && ys.length > 0 && ys.every((y) => y.left >= pb.left - 0.5 && y.right <= ab.left + 0.5), inside: all.every((e) => e.left >= pb.left - 0.5 && e.right <= pb.right + 0.5), btn: foot.every((f) => f.h <= 46), n: foot.length }`);
+      const tk=[...p.querySelectorAll('.ag-wt-tick:not([hidden])')].map((e) => e.getBoundingClientRect()); const hit=ys.some((y) => tk.some((t) => y.left < t.right && y.right > t.left && y.top < t.bottom && y.bottom > t.top)); return { hit, yIn: !hit && ys.length > 0 && ys.every((y) => y.left >= pb.left - 0.5 && y.right <= ab.left + 0.5), inside: all.every((e) => e.left >= pb.left - 0.5 && e.right <= pb.right + 0.5), btn: foot.every((f) => f.h <= 46), n: foot.length }`);
     check(`${tag}: Werteachse ganz sichtbar im Rand links, keine Beschriftung ausserhalb, Knöpfe einzeilig`, gutter.yIn && gutter.inside && gutter.btn && gutter.n >= 2, J(gutter));
     if (mobile) {
       // 1.156.1 (Wunsch des Nutzers 2026-12-06): am Handy zwei gleich breite Spalten, "Löschen" rechts und nur so breit wie eine Spalte, kurzer Text
@@ -60,7 +60,7 @@ for (const lang of ["de", "en"]) {
     const extra = (n = 0) => s.ev(`const p=r.querySelectorAll('.ag-log-pane[data-pane="watch"] .ag-wt')[${n}].querySelector('.ag-wt-plot'); const q=(x) => x ? Math.round(x.getBoundingClientRect().left + x.getBoundingClientRect().width / 2) : null;
       return { ok: p.dataset.ok, lines: p.querySelectorAll('.ag-wt-ok').length, buf: p.querySelectorAll('.ag-wt-buf').length, okPill: p.querySelector('.ag-wt-pill.okl')?.textContent || '', yok: p.querySelector('.ag-wt-lab.y.okl')?.textContent || '',
         ticks: [...p.querySelectorAll('.ag-wt-tick')].map((x) => [x.classList.contains('end') ? 'end' : 'start', x.textContent, q(x)]), edges: [...p.querySelectorAll('.ag-wt-edge')].map((x) => [x.classList.contains('end') ? 'end' : 'start', q(x)]),
-        flag: p.querySelector('.ag-wt-flag').textContent, labs: [...p.querySelectorAll('.ag-wt-lab.x')].map((x) => q(x)), zone: p.querySelectorAll('.ag-wt-zone').length }`);
+        flag: p.querySelector('.ag-wt-flag').textContent, labs: [...p.querySelectorAll('.ag-wt-lab.x:not([hidden])')].map((x) => q(x)), zone: p.querySelectorAll('.ag-wt-zone').length }`);
     const e0 = await extra();
     check(`${tag}: grüne Linie "${t.ok}" bei 7 °C mit Pufferzone, keine rote Fläche mehr`, e0.ok === "7" && e0.lines === 1 && e0.buf === 1 && e0.okPill === t.ok && /7/.test(e0.yok) && e0.zone === 0, J(e0));
     check(`${tag}: der Beginn steht mit seiner Uhrzeit auf der Zeitachse, unter der senkrechten Linie`, e0.ticks.length === 1 && e0.ticks[0][0] === "start" && e0.flag.endsWith(e0.ticks[0][1]) && e0.edges.length === 1 && Math.abs(e0.edges[0][1] - e0.ticks[0][2]) <= 14, J(e0));
@@ -157,7 +157,7 @@ for (const lang of ["de", "en"]) {
       return { segs: p.dataset.segs, ok: p.dataset.ok, lines, oks, pill: p.querySelector('.ag-wt-pill:not(.okl)')?.textContent || '', okPill: p.querySelector('.ag-wt-pill.okl')?.textContent || '',
         ylim: [...p.querySelectorAll('.ag-wt-lab.y.lim')].map((x) => x.textContent), tick: tk?.textContent || '', title: tk?.getAttribute('title') || '', tickMid: tk ? mid(tk) : null, edgeMid: ed ? mid(ed) : null,
         buf: p.querySelectorAll('.ag-wt-buf').length, legend: c.querySelector('.ag-wt-legend').textContent, fact: [...c.querySelectorAll('.ag-wt-fact')].map((f) => f.textContent).join(' | '),
-        outside: [...p.querySelectorAll('.ag-wt-lab, .ag-wt-tick, .ag-wt-pill, .ag-wt-flag')].filter((x) => { const b=x.getBoundingClientRect(); return b.left < pb.left - 0.5 || b.right > pb.right + 0.5; }).map((x) => [x.className, x.textContent, Math.round(x.getBoundingClientRect().left - pb.left), Math.round(x.getBoundingClientRect().right - pb.right)]) }`);
+        outside: [...p.querySelectorAll('.ag-wt-lab:not([hidden]), .ag-wt-tick:not([hidden]), .ag-wt-pill, .ag-wt-flag')].filter((x) => { const b=x.getBoundingClientRect(); return b.left < pb.left - 0.5 || b.right > pb.right + 0.5; }).map((x) => [x.className, x.textContent, Math.round(x.getBoundingClientRect().left - pb.left), Math.round(x.getBoundingClientRect().right - pb.right)]) }`);
     const [l0, l1] = lim.lines;
     check(`${tag}: Grenze geändert: zwei Abschnitte, 8 °C bis zum Wechsel, danach 10 °C (höher), an derselben Stelle aneinander`,
       lim.segs === "2" && lim.lines.length === 2 && l0.seg === "0" && l1.seg === "1" && Math.abs(l0.x2 - l1.x1) < 0.2 && l0.x1 < 5 && l1.x2 > 590 && l1.y < l0.y, J(lim.lines));
@@ -173,6 +173,49 @@ for (const lang of ["de", "en"]) {
     check(`${tag}: mit Wechsel der Grenze liegt keine Beschriftung ausserhalb der Grafik`, lim.outside.length === 0, J(lim.outside));
     check(`${tag}: keine Fehler in der Konsole (Grenze geändert)`, g.errors.length === 0, g.errors.join(" | "));
     await g.page.close();
+
+    // 1.159.1 (Meldung des Nutzers 2026-12-06, &watchtight=1): Grenze zwei Minuten nach dem Beginn von 500 auf 2000 ppm gestellt, "In Ordnung"
+    // 1800 ppm dicht darunter, das Ende ganz rechts. Keine Beschriftung überdeckt eine andere, keine ragt aus der Grafik, jede Uhrzeit steht an
+    // ihrer Linie (die Linie liegt in der Pille oder höchstens 2 px daneben), die Schilder weichen nach oben und unten aus, kein Wert ragt in die Grafik
+    const k = await open(browser, { mobile, lang, query: "&watch=sample&monitor=1&watchtight=1" });
+    await k.page.waitForTimeout(400);
+    await k.tap('[data-tab="log"]');
+    await k.page.waitForTimeout(300);
+    await k.tap('[data-log="pane"][data-pane="watch"]');
+    await k.waitFor("return r.querySelectorAll('.ag-log-pane[data-pane=\"watch\"] .ag-wt').length === 2");
+    await k.ev("const c=r.querySelectorAll('.ag-log-pane[data-pane=\"watch\"] .ag-wt')[0]; if (!c.classList.contains('open')) c.querySelector('[data-log=\"wt-toggle\"]').click(); return 1");
+    await k.waitFor("return !!r.querySelector('.ag-wt.open [data-wt-chart] svg')");
+    const tight = () => k.ev(`const p=r.querySelector('.ag-wt.open .ag-wt-plot'); const pb=p.getBoundingClientRect(), ab=p.querySelector('.ag-wt-area').getBoundingClientRect();
+      const els=[...p.querySelectorAll('.ag-wt-lab, .ag-wt-tick, .ag-wt-pill, .ag-wt-flag')].filter((e) => !e.hidden).map((e) => [e.className + ': ' + e.textContent, e.getBoundingClientRect()]);
+      const hits=[]; for (let i=0;i<els.length;i++) for (let j=i+1;j<els.length;j++) { const a=els[i][1], b=els[j][1]; if (a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top) hits.push(els[i][0] + ' / ' + els[j][0]); }
+      const out=els.filter(([, b]) => b.left < pb.left - 0.5 || b.right > pb.right + 0.5 || b.top < pb.top - 0.5 || b.bottom > pb.bottom + 0.5).map(([n]) => n);
+      const edges=[...p.querySelectorAll('.ag-wt-edge')].map((e) => [[...e.classList].find((c) => c !== 'ag-wt-edge'), e.getBoundingClientRect().left + e.getBoundingClientRect().width / 2]);
+      const far=[...p.querySelectorAll('.ag-wt-tick')].filter((t) => !t.hidden).filter((t) => { const b=t.getBoundingClientRect(); const kind=[...t.classList].find((c) => c !== 'ag-wt-tick'); return !edges.some(([e, x]) => e === kind && x >= b.left - 2.5 && x <= b.right + 2.5); }).map((t) => t.textContent);
+      const ticks=[...p.querySelectorAll('.ag-wt-tick')].filter((t) => !t.hidden).map((t) => [...t.classList].find((c) => c !== 'ag-wt-tick'));
+      const yIn=[...p.querySelectorAll(':scope > .ag-wt-lab.y')].filter((e) => !e.hidden).every((e) => e.getBoundingClientRect().right <= ab.left + 0.5);
+      const lim=p.querySelector('.ag-wt-pill:not(.okl)').getBoundingClientRect(), ok=p.querySelector('.ag-wt-pill.okl').getBoundingClientRect();
+      const ly=[...p.querySelectorAll('.ag-wt-limit[data-seg="1"]')].map((l) => l.getBoundingClientRect().top)[0], oy=[...p.querySelectorAll('.ag-wt-ok[data-seg="1"]')].map((l) => l.getBoundingClientRect().top)[0];
+      return { hits, out, far, ticks, yIn, sides: lim.bottom <= ly + 1 && ok.top >= oy - 1 }`);
+    for (const range of ["inc", 3, 168]) {
+      if (range !== "inc") {
+        await k.ev(`r.querySelector('.ag-wt.open [data-log="wt-range"][data-range="${range}"]').click(); return 1`);
+        await k.waitFor(`const c=r.querySelector('.ag-wt.open [data-wt-chart]'); return c && c.dataset.range === '${range}' && !c.classList.contains('busy')`, 6000);
+        await k.page.waitForTimeout(200);
+      }
+      const x = await tight();
+      check(`${tag}: dichte Grenzen (${range}): keine Beschriftung überdeckt eine andere oder ragt hinaus, jeder Wert der Achse steht im Rand`, x.hits.length === 0 && x.out.length === 0 && x.yIn, J(x));
+      check(`${tag}: dichte Grenzen (${range}): jede Uhrzeit an ihrer Linie, Beginn und Ende immer da`, x.far.length === 0 && x.ticks.includes("end") && (x.ticks.includes("start") || range === 168), J(x));
+      check(`${tag}: dichte Grenzen (${range}): Schild "Grenze" über, "In Ordnung" unter seiner Linie`, x.sides, J(x));
+      // Am Handy im Zeitraum "3 Std." haben drei Uhrzeiten ("11:37 AM") neben dem Ende keinen Platz: dann fällt der Wechsel weg (die Legende nennt ihn)
+      if (range === "inc" || (range === 3 && !mobile)) check(`${tag}: dichte Grenzen (${range}): Beginn und Wechsel zwei Minuten auseinander stehen beide da`, x.ticks.includes("start") && x.ticks.includes("chg"), J(x));
+    }
+    // Andere Breite (Drehen, Fenstergrösse): die Beschriftung wird neu gelegt
+    await k.page.setViewportSize(mobile ? { width: 360, height: 780 } : { width: 1100, height: 800 });
+    await k.page.waitForTimeout(500);
+    const z = await tight();
+    check(`${tag}: dichte Grenzen nach einer anderen Breite: weiter ohne Überdecken und an den Linien`, z.hits.length === 0 && z.out.length === 0 && z.far.length === 0, J(z));
+    check(`${tag}: keine Fehler in der Konsole (dichte Grenzen)`, k.errors.length === 0, k.errors.join(" | "));
+    await k.page.close();
   }
 }
 await browser.close();

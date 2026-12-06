@@ -7,6 +7,12 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [1.159.1] - 2026-12-06
+
+### Behoben
+
+- Grafik eines Vorfalls: Beschriftungen überdecken sich nicht mehr. Die Schilder "Grenze" und "In Ordnung" stehen über und unter ihrer Linie, wenn die beiden Linien dicht beieinander liegen (bisher rückte "In Ordnung" nach links und lief in "Grenze"). Jede Uhrzeit auf der Zeitachse steht an ihrer Linie: Beginn, Ende und Wechsel der Grenze stehen links und rechts nebeneinander, wenn sie dicht beieinander liegen, das Ende am rechten Rand endet an seiner Linie (bisher wurde es davon weggeschoben). Ein Wert der Achse, der breiter ist als sein Rand ("2.000 ppm" am Handy), macht den Rand breiter, statt in die Grafik zu ragen; die Marke "Vorfall … bis …" überdeckt nie einen Wert. Die Beschriftungen werden nach dem Zeichnen gemessen und bei einer anderen Breite neu gelegt (Handy drehen, Fenstergrösse). Haben drei Uhrzeiten nebeneinander keinen Platz, fällt der Wechsel der Grenze auf der Achse weg (die Legende nennt ihn weiter).
+
 ## [1.159.0] - 2026-12-06
 
 ### Geändert
@@ -3518,6 +3524,7 @@ Erste Vorabversion: der Kern der Alarmanlage mit Unterstützung für Apple HomeK
 - **Neustart:** Zustand, Verzögerungen und Alarm laufen nach einem Neustart oder beim Ändern der Optionen weiter. Eine Eingangsverzögerung, die während des Neustarts abgelaufen ist, wird zum Alarm. Ein Sensor, der aus "nicht verfügbar" als offen zurückkommt, löst nicht aus.
 - **Sprachen:** Englisch und Deutsch.
 
+[1.159.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.159.1
 [1.159.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.159.0
 [1.158.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.158.0
 [1.157.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.157.0

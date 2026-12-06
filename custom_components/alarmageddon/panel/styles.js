@@ -1325,7 +1325,7 @@ dialog.ag-sheetdlg > .ag-dlg-btns { margin: 0; bottom: 0; }
 .ag-wt-legend i.chg { width: 0; height: 12px; border-top: 0; border-left: 2px dashed var(--ag-text2); }
 .ag-wt-chg { font-weight: 400; font-size: 12px; color: var(--ag-text2); white-space: nowrap; }
 .ag-wt-lab.y.okl { color: var(--ag-success, #43a047); font-weight: 600; }
-.ag-wt-pill.okl { background: var(--ag-success, #43a047); } .ag-wt-pill.okl.left { right: auto; left: 60px; }
+.ag-wt-pill.okl { background: var(--ag-success, #43a047); }
 .ag-wt-legend i.okl { border-top: 2px dashed var(--ag-success, #43a047); } .ag-wt-legend i.buf { height: 11px; border: 0; border-radius: 3px; background: color-mix(in srgb, var(--ag-text) 16%, transparent); }
 .ag-wt-limit { stroke: var(--ag-error); stroke-width: 1.8; stroke-dasharray: 7 5; vector-effect: non-scaling-stroke; }
 .ag-wt-line { fill: none; stroke: color-mix(in srgb, var(--ag-text) 62%, transparent); stroke-width: 2.2; vector-effect: non-scaling-stroke; stroke-linejoin: round; }

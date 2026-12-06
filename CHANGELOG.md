@@ -7,6 +7,12 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.159.1] - 2026-12-06
+
+### Fixed
+
+- Incident chart: labels no longer overlap. The labels "Limit" and "OK" sit above and below their line when the two lines are close (before, "OK" was moved to the left and ran into "Limit"). Each time on the time axis stands at its line: start, end and limit change sit to the left and right of each other when they are close, the end at the right edge ends at its line (before, it was pushed away from it). A value of the axis that is wider than its margin ("2,000 ppm" on a phone) widens the margin instead of running into the chart; the label "Incident … to …" never covers a value. The labels are measured after drawing and are laid out again when the width changes (turning the phone, resizing the window). If three times do not fit next to each other, the limit change drops out of the axis (the legend still names it).
+
 ## [1.159.0] - 2026-12-06
 
 ### Changed
@@ -3518,6 +3524,7 @@ First pre-release: the alarm core with Apple HomeKit support. The graphical setu
 - **Restart:** state, delays and alarm continue after a restart or when the options change. An entry delay that ran out during the restart becomes an alarm. A sensor that comes back from "unavailable" as open does not trigger.
 - **Languages:** English and German.
 
+[1.159.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.159.1
 [1.159.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.159.0
 [1.158.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.158.0
 [1.157.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.157.0
