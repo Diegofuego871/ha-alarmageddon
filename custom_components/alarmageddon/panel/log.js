@@ -143,7 +143,11 @@ export function wtLayout(plot) {
   // Schilder "Grenze" und "In Ordnung": an ihrer Linie; liegen sie übereinander, steht das obere über und das untere unter seiner Linie.
   // Nie über der Marke des Vorfalls oben und nie über den Uhrzeiten unten.
   const pills = [...area.querySelectorAll(":scope > .ag-wt-pill")];
-  for (const el of pills) Object.assign(el.style, { top: `${el.dataset.at}%`, transform: "" });
+  for (const el of pills) {
+    Object.assign(el.style, { top: `${el.dataset.at}%`, transform: "", maxWidth: "", whiteSpace: "", lineHeight: "", textAlign: "" });
+    // Breiter als die Grafik (schmales Handy, breite Schrift): auf zwei Zeilen, nie in den Rand der Werteachse
+    if (el.offsetWidth > A.width - 16) Object.assign(el.style, { maxWidth: `${Math.max(60, A.width - 16)}px`, whiteSpace: "normal", lineHeight: "1.2", textAlign: "right" });
+  }
   const tagged = pills.map((el) => ({ el, h: el.offsetHeight, w: el.offsetWidth, c: (Number(el.dataset.at) / 100) * A.height })).sort((x, y) => x.c - y.c);
   for (const it of tagged) it.p = it.c - it.h / 2;
   if (tagged.length === 2 && tagged[0].p + tagged[0].h + WT_GAP_PILL > tagged[1].p) {

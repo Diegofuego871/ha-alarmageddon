@@ -209,11 +209,14 @@ for (const lang of ["de", "en"]) {
       // Am Handy im Zeitraum "3 Std." haben drei Uhrzeiten ("11:37 AM") neben dem Ende keinen Platz: dann fällt der Wechsel weg (die Legende nennt ihn)
       if (range === "inc" || (range === 3 && !mobile)) check(`${tag}: dichte Grenzen (${range}): Beginn und Wechsel zwei Minuten auseinander stehen beide da`, x.ticks.includes("start") && x.ticks.includes("chg"), J(x));
     }
-    // Andere Breite (Drehen, Fenstergrösse): die Beschriftung wird neu gelegt
-    await k.page.setViewportSize(mobile ? { width: 360, height: 780 } : { width: 1100, height: 800 });
-    await k.page.waitForTimeout(500);
-    const z = await tight();
-    check(`${tag}: dichte Grenzen nach einer anderen Breite: weiter ohne Überdecken und an den Linien`, z.hits.length === 0 && z.out.length === 0 && z.far.length === 0, J(z));
+    // Andere Breite (Drehen, Fenstergrösse): die Beschriftung wird neu gelegt; am Handy auch sehr schmal (320 px): ein zu breites Schild
+    // bricht dann auf zwei Zeilen um, statt über die Werte der Achse zu laufen (in der CI mit breiterer Schrift schon bei 360 px)
+    for (const size of mobile ? [{ width: 360, height: 780 }, { width: 320, height: 700 }] : [{ width: 1100, height: 800 }]) {
+      await k.page.setViewportSize(size);
+      await k.page.waitForTimeout(500);
+      const z = await tight();
+      check(`${tag}: dichte Grenzen bei ${size.width} px Breite: weiter ohne Überdecken und an den Linien`, z.hits.length === 0 && z.out.length === 0 && z.far.length === 0 && z.sides, J(z));
+    }
     check(`${tag}: keine Fehler in der Konsole (dichte Grenzen)`, k.errors.length === 0, k.errors.join(" | "));
     await k.page.close();
   }
