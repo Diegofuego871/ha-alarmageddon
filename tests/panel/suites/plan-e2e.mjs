@@ -321,7 +321,8 @@ for (const lang of ["de", "en"]) {
       await s.click('[data-pv="edit"]');
       check(`${tag}: Bearbeiten öffnet mit dem gleichen Stockwerk und keinen Änderungen`, await s.waitFor("return r.getElementById('ag-planedit').open && r.host.planEdit.floorId === 'fl_aaaaaaaa0002'") && (await s.foot()).includes(lang === "de" ? "Keine Änderungen" : "No changes") && (await s.saveBtn()) === true);
       check(`${tag}: im Bearbeiten ist alles neutral (keine Farben, kein Zustand)`, await s.ev("return !r.querySelector('#ag-planedit .ag-pl-room.warn, #ag-planedit .ag-pl-room.alarm, #ag-planedit .ag-pl-mk.warn, #ag-planedit .ag-pl-mk.alarm')"));
-      if (mobile) check(`${tag}: Editor: drei Stockwerke passen in die Zeile, keines ist abgeschnitten`, await s.ev("const st=r.querySelector('#ag-planedit .ag-pl-strip'); return st.querySelectorAll('button').length === 3 && st.scrollWidth <= st.clientWidth + 1"));
+      // Seit 1.164.0 steht "Stockwerk hinzufügen" als letzter Knopf in der Leiste: drei Stockwerke und das Plus passen, nichts ist abgeschnitten
+      if (mobile) check(`${tag}: Editor: drei Stockwerke und das Plus passen in die Zeile, keines ist abgeschnitten`, await s.ev("const st=r.querySelector('#ag-planedit .ag-pl-strip'); return st.querySelectorAll(':scope > button[data-pe=\"floor\"]').length === 3 && !!st.querySelector(':scope > button[data-pe=\"floor-add\"]') && st.scrollWidth <= st.clientWidth + 1"));
       const room0 = (await s.draft())[1].rooms[1];
       let [rx, ry] = await s.at(430, 160);
       await s.pressAt(rx, ry);
