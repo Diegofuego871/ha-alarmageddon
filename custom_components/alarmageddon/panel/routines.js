@@ -719,9 +719,17 @@ export class RoutinesUi {
       this.ui.saveState = null;
       this.ui.render();
     } else if (act === "rt-del") {
-      d.routines.splice(i, 1);
-      this.ui.saveState = null;
-      this.ui.render();
+      // Löschen fragt immer nach (Regel 1.157.0: kleines Fenster, roter Knopf "Löschen"); entfernt wird nur aus dem Entwurf und nur die Routine,
+      // nach der gefragt wurde (die Liste kann bis zur Antwort sortiert oder gefiltert werden, darum über das Objekt, nie über den Index)
+      const routine = d.routines[i];
+      if (!routine) return true;
+      this.host._confirm(this._t("rtDelTitle"), this._t("rtDelText", { name: routine.name || this._t("rtDelete") }), this._t("deleteOk"), true).then((ok) => {
+        const at = this.draft?.routines?.indexOf(routine) ?? -1;
+        if (!ok || at < 0) return;
+        this.draft.routines.splice(at, 1);
+        this.ui.saveState = null;
+        this.ui.render();
+      });
     } else if (act === "rt-on") {
       d.routines[i].enabled = d.routines[i].enabled === false;
       this.ui.saveState = null;

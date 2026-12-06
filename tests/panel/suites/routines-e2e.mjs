@@ -5,10 +5,12 @@ import { check, done, launch, open, outDir } from "../lib.mjs";
 
 const T = {
   de: {
+    delTitle: "Routine löschen?", delOk: "Löschen",
     unlocked: "aufgeschlossen", bypass: "Umgeht den Code", disarmOff: "Deaktivieren per Routine ist aus", taken: "diesen Namen schon", noDevice: "mindestens ein Gerät",
     emptyGroup: "mindestens eine Bedingung", unsafe: "den Code umgeht", confirmFirst: "Zuerst unter", copy: "Kopie", short: "Kurzes Drücken", noDay: "mindestens einen Tag", saved: "Gespeichert", skipped: "Routine \"Heimkommen\" übersprungen: gilt nicht im Zustand: Beim Alarm",
   },
   en: {
+    delTitle: "Delete routine?", delOk: "Delete",
     unlocked: "unlocked", bypass: "Bypasses the code", disarmOff: "Disarming by routine is off", taken: "already has this name", noDevice: "at least one device",
     emptyGroup: "at least one condition", unsafe: "bypasses the code", confirmFirst: "Confirm under", copy: "copy", short: "Short press", noDay: "at least one day", saved: "Saved", skipped: "Routine \"Heimkommen\" skipped: not allowed in this state: During the alarm",
   },
@@ -225,6 +227,8 @@ for (const lang of ["de", "en"]) {
     await openList();
     check(`${tag}: Zeile nennt die Taste und die Art`, await s.ev(`return [...r.querySelectorAll('.ag-rtrow')].at(-1).innerText.includes(${JSON.stringify(t.short)})`));
     await tapIn('[data-sys="rt-del"][data-index="4"]');
+    await s.waitFor("return r.getElementById('ag-confirm').open");
+    await s.tap('#ag-confirm [data-c="yes"]');
     await openList();
     await s.waitFor("return r.querySelectorAll('.ag-rtrow').length === 4");
 
@@ -252,8 +256,18 @@ for (const lang of ["de", "en"]) {
     await s.tap('[data-sys="rt-save"]');
     await openList();
     await s.waitFor("return !r.getElementById('ag-step').open && r.querySelectorAll('.ag-rtrow').length === 5");
-    // Löschen einer Routine (Nachts scharf)
+    // Löschen einer Routine (Nachts scharf): seit 1.160.1 (Meldung des Nutzers 2026-12-06) mit der einheitlichen Rückfrage (Regel 1.157.0);
+    // "Abbrechen" lässt die Routine stehen, erst "Löschen" entfernt sie aus dem Entwurf
+    const delName = await s.ev("return r.querySelector('.ag-rtrow[data-index=\"0\"] .ag-settx > b').textContent");
     await tapIn('[data-sys="rt-del"][data-index="0"]');
+    const ask = await s.waitFor(`const d=r.getElementById('ag-confirm'); return d.open && d.classList.contains('ag-cfdlg') && !!d.querySelector('.ag-cf-ic.danger') && d.innerText.includes(${JSON.stringify(t.delTitle)}) && d.innerText.includes(${JSON.stringify(delName)}) && d.querySelector('[data-c="yes"]').innerText.trim() === ${JSON.stringify(t.delOk)}`);
+    check(`${tag}: Papierkorb fragt nach ("${t.delTitle}", Name "${delName}", roter Knopf "${t.delOk}")`, ask);
+    await s.tap('#ag-confirm [data-c="no"]');
+    await openList();
+    check(`${tag}: Abbrechen lässt die Routine stehen (fünf Routinen)`, await s.waitFor(`return !r.getElementById('ag-confirm').open && r.querySelectorAll('.ag-rtrow').length === 5 && [...r.querySelectorAll('.ag-rtrow .ag-settx > b')].some((b) => b.textContent === ${JSON.stringify(delName)})`));
+    await tapIn('[data-sys="rt-del"][data-index="0"]');
+    await s.waitFor("return r.getElementById('ag-confirm').open");
+    await s.tap('#ag-confirm [data-c="yes"]');
     await openList();
     check(`${tag}: gelöscht: vier Routinen, Änderung offen`, await s.waitFor("return r.querySelectorAll('.ag-rtrow').length === 4 && r.host.systemUi.dirtyCount() === 1"));
     await savePage();

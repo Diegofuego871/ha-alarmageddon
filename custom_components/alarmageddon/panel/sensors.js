@@ -512,7 +512,7 @@ export class SensorsUi {
         <button class="ag-iconbtn" data-sen="close-detail" aria-label="${esc(this._t("cancel"))}">${ic("close", 22)}</button></div>
         <div class="ag-side-body">${aliasRow}<div class="ag-label" style="margin-top:14px">${esc(this._t("lockNow"))}</div><div class="ag-measure" data-lock-state><b>${esc(info.missing ? this._t("missing") : this._t(lv.text))}</b></div>
           <div class="ag-t2 ag-small" style="margin-top:8px" data-lock-hint>${esc(this._t("lockSheetHint"))}</div>
-          <button class="ag-btn" data-sen="remove" data-ent="${esc(id)}" style="margin-top:16px">${ic("trash", 18)}${esc(this._t("removeSensor"))}</button></div>`;
+          <button class="ag-btn ag-senremove" data-sen="remove" data-ent="${esc(id)}" style="margin-top:16px">${ic("trash", 18)}${esc(this._t("removeSensor"))}</button></div>`;
     }
     if (info.kind === "value") {
       const unit = h._state(id)?.attributes?.unit_of_measurement || info.unit || "";
@@ -523,7 +523,7 @@ export class SensorsUi {
         <button class="ag-iconbtn" data-sen="close-detail" aria-label="${esc(this._t("cancel"))}">${ic("close", 22)}</button></div>
         <div class="ag-side-body">${aliasRow}<div class="ag-label" style="margin-top:14px">${esc(this._t("measureNow"))}</div><div class="ag-measure"><b>${esc(now)}</b></div>
           <div class="ag-t2 ag-small" style="margin-top:8px">${esc(this._t("measureSheetHint"))}</div>
-          <button class="ag-btn" data-sen="remove" data-ent="${esc(id)}" style="margin-top:16px">${ic("trash", 18)}${esc(this._t("removeSensor"))}</button></div>`;
+          <button class="ag-btn ag-senremove" data-sen="remove" data-ent="${esc(id)}" style="margin-top:16px">${ic("trash", 18)}${esc(this._t("removeSensor"))}</button></div>`;
     }
     const entryRow = `<div class="ag-orow"><span class="ag-oav ${d.entrySensors.has(id) ? "on" : ""}">${ic("timer", 20)}</span><div class="ag-otx"><b>${esc(this._t("colEntry"))}</b><small>${esc(this._t("optEntryHint"))}</small></div>${this._entryToggle(r)}</div>`;
     const mode = this.sheetMode(id);
@@ -565,7 +565,7 @@ export class SensorsUi {
         <div style="flex:1;min-width:0"><h3>${esc(headTitle)}</h3>${headSecond}${headChips}</div>
         <button class="ag-iconbtn" data-sen="close-detail" aria-label="${esc(this._t("cancel"))}">${ic("close", 22)}</button></div>
       <div class="ag-side-body">${aliasRow}<div class="ag-label" style="margin-top:14px">${esc(this._t("behaviour"))}</div>${banner}${offBlock}${entryRow}${delayRow}${opts}
-        <button class="ag-btn" data-sen="remove" data-ent="${esc(id)}" style="margin-top:16px">${ic("trash", 18)}${esc(this._t("removeSensor"))}</button>
+        <button class="ag-btn ag-senremove" data-sen="remove" data-ent="${esc(id)}" style="margin-top:16px">${ic("trash", 18)}${esc(this._t("removeSensor"))}</button>
         <div class="ag-t2 ag-small" style="margin-top:6px">${esc(this._t("removeSensorHint"))}</div></div>`;
   }
 
@@ -660,6 +660,17 @@ export class SensorsUi {
   }
 
   // ----- Sensoren auswählen ("+") und entfernen -----
+
+  // Rückfrage vor dem Entfernen (1.160.1, Wunsch des Nutzers 2026-12-06): dasselbe kleine Fenster wie jede Rückfrage (Regel 1.157.0), aber
+  // "Entfernen", nie "Löschen": der Sensor bleibt in Home Assistant, er kommt nur aus der Liste der Anlage (mit seinen Zonen und eigenen Werten).
+  // Gilt für den Papierkorb der Tabelle und den Knopf im Sensor-Blatt; der Assistent ruft removeSensor direkt (dort ist es ein Haken in einer Auswahl)
+  askRemove(id) {
+    const h = this.host;
+    return h._confirm(this._t("senRemoveTitle"), this._t("senRemoveText", { name: h._name(id) || id }), this._t("remove"), true, "trash").then((ok) => {
+      if (ok) this.removeSensor(id);
+      return ok;
+    });
+  }
 
   removeSensor(id) {
     const d = this.ensureDraft();
@@ -1310,7 +1321,7 @@ export class SensorsUi {
     } else if (act === "add") {
       this.openPick();
     } else if (act === "remove") {
-      this.removeSensor(id);
+      this.askRemove(id);
     } else if (act === "pick-toggle") {
       this.togglePick(id);
     } else if (act === "pick-filter") {

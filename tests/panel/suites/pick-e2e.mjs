@@ -48,11 +48,23 @@ for (const lang of ["de", "en"]) {
 
     // Entfernen: Fenster Bad (in Zonen) verschwindet samt Zonen
     // Handy: der Papierkorb steht im Blatt des Sensors (die Tabelle ist kompakt)
+    // Seit 1.160.1 (Wunsch des Nutzers 2026-12-06) mit der einheitlichen Rückfrage, aber "Entfernen", nie "Löschen" (der Sensor bleibt in Home Assistant);
+    // im Blatt steht der Knopf linksbündig und nur so breit wie sein Text
+    const removeBtn = mobile ? '#ag-sheet [data-sen="remove"][data-ent="binary_sensor.fenster_bad"]' : '[data-sen="remove"][data-ent="binary_sensor.fenster_bad"]';
     if (mobile) {
       await s.tap('[data-sen="detail"][data-ent="binary_sensor.fenster_bad"]');
       await s.waitFor("return r.getElementById('ag-sheet').open");
-      await s.tap('#ag-sheet [data-sen="remove"][data-ent="binary_sensor.fenster_bad"]');
-    } else await s.tap('[data-sen="remove"][data-ent="binary_sensor.fenster_bad"]');
+      const btn = await s.ev("const b=r.querySelector('#ag-sheet [data-sen=\"remove\"]'); const body=b.parentElement.getBoundingClientRect(); const q=b.getBoundingClientRect(); return { left: Math.round(q.left - body.left), w: Math.round(q.width), body: Math.round(body.width), lines: Math.round(q.height) }");
+      check(`${tag}: Knopf "${lang === "de" ? "Aus der Liste entfernen" : "Remove from list"}" linksbündig, nicht über die ganze Breite, einzeilig`, btn.left <= 20 && btn.w < btn.body - 60 && btn.lines <= 48, JSON.stringify(btn));
+    }
+    await s.tap(removeBtn);
+    const ask = await s.waitFor(`const d=r.getElementById('ag-confirm'); const ok=d.querySelector('[data-c="yes"]').innerText.trim(); return d.open && d.classList.contains('ag-cfdlg') && !!d.querySelector('.ag-cf-ic.danger') && d.innerText.includes(${JSON.stringify(lang === "de" ? "Sensor entfernen?" : "Remove sensor?")}) && ok === ${JSON.stringify(lang === "de" ? "Entfernen" : "Remove")} && !/L\u00f6schen|Delete/.test(d.innerText)`);
+    check(`${tag}: Entfernen fragt nach ("${lang === "de" ? "Sensor entfernen?" : "Remove sensor?"}", roter Knopf "${lang === "de" ? "Entfernen" : "Remove"}", nirgends "${lang === "de" ? "Löschen" : "Delete"}")`, ask);
+    await s.tap('#ag-confirm [data-c="no"]');
+    check(`${tag}: Abbrechen lässt den Sensor in der Liste`, await s.waitFor(`return !r.getElementById('ag-confirm').open && !!r.querySelector('${ent("binary_sensor.fenster_bad")}') && r.querySelectorAll('[data-sen="detail"]').length === ${zoned.length + 2}`));
+    await s.tap(removeBtn);
+    await s.waitFor("return r.getElementById('ag-confirm').open");
+    await s.tap('#ag-confirm [data-c="yes"]');
     check(`${tag}: entfernt`, await s.waitFor(`return !r.querySelector('${ent("binary_sensor.fenster_bad")}') && r.querySelectorAll('[data-sen="detail"]').length === ${zoned.length + 1}`));
     await s.sim("window.__reloadMs = 1600");
     await s.tap('[data-sen="save"]');

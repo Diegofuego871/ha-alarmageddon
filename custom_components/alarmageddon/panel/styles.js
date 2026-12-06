@@ -459,6 +459,7 @@ h3.ag-ttl.ag-cf-t { display: block; margin: 12px 0 0; font-size: 18px; font-weig
 .ag-side-head { display: flex; gap: 12px; align-items: center; padding: 16px 18px; border-bottom: 1px solid var(--ag-divider); }
 .ag-side-head h3 { margin: 0; font-size: 19px; font-weight: 500; overflow-wrap: anywhere; }
 .ag-side-body { padding: 12px 18px 16px; display: flex; flex-direction: column; gap: 4px; }
+.ag-side-body > .ag-senremove { align-self: flex-start; max-width: 100%; } /* linksbündig, so breit wie sein Text, nie über die ganze Breite (1.160.1, Wunsch des Nutzers) */
 .ag-zline { display: flex; gap: 6px; flex-wrap: wrap; padding: 4px 0 10px; }
 .ag-orow { display: flex; gap: 12px; align-items: flex-start; padding: 12px 0; border-bottom: 1px solid var(--ag-divider); }
 .ag-orow:last-child { border-bottom: 0; }
@@ -3211,6 +3212,7 @@ dialog.ag-dlg.ag-rp-dlg[open] { display: flex; flex-direction: column; overflow:
 .ag-rttable tr.dim > td:not(.ag-rt-on):not(.ag-acts) { opacity: .55; }
 .ag-rttable td.ag-rt-when, .ag-rttable td.ag-rt-then { font-size: 13px; }
 .ag-rttable .ag-rt-sub { display: block; font-size: 12px; margin-top: 3px; }
+.ag-poptable .ag-settx { min-width: 0; } /* in der Tabelle bestimmt die Spalte die Breite (sonst ragt der Name bei 880 px in "Wann", 1.160.1) */
 .ag-rttable .ag-rttags { margin-top: 4px; }
 .ag-cstable .ag-cs-ton { display: flex; align-items: center; gap: 12px; }
 .ag-cstable .ag-settx .ag-cs-m { display: none; }

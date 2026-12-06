@@ -13,6 +13,8 @@ die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
 - Die Fenster mit Listen (Routinen, eigene Töne, Codes, HealthCheck-Dienste, Empfängergruppen, Backups) und ihre Formulare sind am Computer wieder so breit wie vor 1.160.0 (880 px, wie jedes Fenster); nur kleine Fenster wie Rückfragen bleiben klein. Routinen: "Gilt in" hat keine eigene Spalte mehr, es steht klein unter "Dann" (für fünf Spalten und vier Knöpfe reicht der Platz nicht).
 - HealthCheck-Dienste: die Uhrzeit des letzten erfolgreichen Signals bricht nie mitten durch ("02:21:05 PM").
+- Routinen: der Papierkorb fragt zuerst nach, im selben kleinen Fenster wie jede Rückfrage ("Routine löschen?"); bis jetzt verschwand die Routine sofort aus der Liste (weg war sie erst mit dem Speichern).
+- Sensoren: "Aus der Liste entfernen" (im Sensor-Blatt und am Papierkorb der Tabelle) fragt zuerst nach ("Sensor entfernen?", roter Knopf "Entfernen", nie "Löschen": der Sensor bleibt in Home Assistant). Der Knopf im Blatt steht links und ist nur so breit wie sein Text, nicht mehr über die ganze Breite.
 
 ## [1.160.0] - 2026-12-06
 

@@ -13,6 +13,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 - The windows with lists (routines, your own sounds, codes, HealthCheck services, recipient groups, backups) and their forms are as wide as before 1.160.0 on a computer again (880 px, like every window); only small windows such as confirmations stay small. Routines: "Applies in" no longer has a column of its own, it stands in small type below "then" (there is not enough room for five columns and four buttons).
 - HealthCheck services: the time of the last successful signal never breaks in the middle ("02:21:05 PM").
+- Routines: the bin asks first, in the same small window as every confirmation ("Delete routine?"); before, a routine was gone from the list at once (it was only gone for good after saving).
+- Sensors: "Remove from list" (in the sensor sheet and the bin of the table) asks first ("Remove sensor?", red button "Remove", never "Delete": the sensor stays in Home Assistant). The button in the sheet stands on the left and is only as wide as its text, no longer across the whole width.
 
 ## [1.160.0] - 2026-12-06
 

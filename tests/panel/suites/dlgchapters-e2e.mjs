@@ -40,6 +40,9 @@ for (const lang of ["de", "en"]) {
       { name: "Änderungen verwerfen", id: "ag-discard", open: "r.host._dirty = () => true; r.host._guard(() => 1); return 1", cf: true, danger: false },
       { name: "Backup löschen", id: "ag-confirm", open: "r.host.systemUi.backups = [{ id: 'b1', name: 'Test', created: new Date().toISOString() }]; r.host.systemUi.openDeleteBackup('b1'); return 1", cf: true, danger: true },
       { name: "Code löschen", id: "ag-confirm", open: "r.host.systemUi.system = r.host.systemUi.system || {}; r.host.systemUi.system.codes = [{ id: 'c1', name: 'Test' }]; r.host.systemUi.openRemoveCode('c1'); return 1", cf: true, danger: true },
+      // 1.160.1 (Meldung des Nutzers 2026-12-06): auch das Löschen einer Routine fragt mit demselben Fenster
+      { name: "Routine löschen", id: "ag-confirm", open: "r.host.systemUi.rt.openList(); r.getElementById('ag-rtlist').querySelector('[data-sys=\"rt-del\"]').click(); return 1", cf: true, danger: true, after: "r.getElementById('ag-rtlist').close(); return 1" },
+      { name: "Sensor entfernen (Entfernen, nie Löschen)", id: "ag-confirm", open: "r.host.sensors.askRemove('binary_sensor.haustuer'); return 1", cf: true, danger: true },
       { name: "Code eingeben", id: "ag-code", open: "r.host._openCode(r.host._system(), 'off'); return 1", cls: "ag-tint-codes" },
     ];
     for (const d of TILES) {
@@ -48,6 +51,7 @@ for (const lang of ["de", "en"]) {
         const c = await s.ev(`const d=r.getElementById('${d.id}'); const b=d.getBoundingClientRect(); const i=d.querySelector('.ag-cf-ic'); return { open: d.open, svg: !!i?.querySelector('svg'), size: i ? Math.round(i.getBoundingClientRect().width) : 0, danger: !!i?.classList.contains('danger'), title: !!d.querySelector('h3.ag-ttl.ag-cf-t'), small: b.width <= 362, mid: Math.abs(b.left + b.width / 2 - innerWidth / 2) < 2 && Math.abs(b.top + b.height / 2 - innerHeight / 2) < 2, x: !!d.querySelector('[data-dlg-x]') }`);
         check(`${tag}: ${d.name}: die einheitliche Rückfrage (Symbol im Kreis ${d.danger ? "rot" : "orange"}, klein in der Mitte, ohne X)`, c.open && c.svg && c.size >= 50 && c.danger === d.danger && c.title && c.small && c.mid && !c.x, JSON.stringify(c));
         await s.ev(`const d=r.getElementById('${d.id}'); d.close(); return 1`);
+        if (d.after) await s.ev(d.after);
         continue;
       }
       const t = await s.ev(`const d=r.getElementById('${d.id}'); const h=d.querySelector('h3.ag-ttl'); const av=h?.querySelector('.ag-ttl-av'); return { open: d.open, svg: !!av?.querySelector('svg'), tile: av ? Math.round(av.getBoundingClientRect().width) : 0, cls: !!av?.classList.contains('${d.cls}'), plain: !!d.querySelector('h3:not(.ag-ttl)') }`);
