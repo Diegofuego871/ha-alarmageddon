@@ -1,6 +1,6 @@
 """
 Verlauf im Backup (Entscheid des Nutzers 2026-12-05, "Variante A"): Statistik der Sensoren, Empfangsverlauf und Protokoll der HealthCheck-Dienste
-gehören ins Alarmageddon-Backup, in eigene, heruntergeladene und automatische gleich. Wiederherstellen ergänzt nur, was fehlt; jeder Wert aus einer
+gehören ins Backup, in eigene, heruntergeladene und automatische gleich. Wiederherstellen ergänzt nur, was fehlt; jeder Wert aus einer
 Datei wird einzeln geprüft; der Verlauf ist Zusatz und hält nie das Backup oder das Wiederherstellen der Einstellungen auf.
 """
 

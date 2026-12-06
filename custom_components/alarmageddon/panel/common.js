@@ -533,7 +533,7 @@ export const rowIcon = (name, on = false, cls = "") => `<span class="ag-oav ${on
 export const perModeIcon = (on) => rowIcon("tune", on);
 
 export const iconTitle = (icon, cls, text) => `<h3 class="ag-ttl"><span class="ag-oav ag-ttl-av ${cls}" aria-hidden="true">${ic(icon, 24)}</span><span>${esc(text)}</span></h3>`;
-// "Was ist im Alarmageddon-Backup?": Zeilen mit "# " sind Zwischentitel, mit "- " eigene Punkte, alles andere ein Absatz (1.99.0, Wunsch des Nutzers: Punkte einzeln aufzählen)
+// "Was ist im Backup?": Zeilen mit "# " sind Zwischentitel, mit "- " eigene Punkte, alles andere ein Absatz (1.99.0, Wunsch des Nutzers: Punkte einzeln aufzählen)
 export const bkAboutBody = (text) => {
   let out = "";
   let open = false;

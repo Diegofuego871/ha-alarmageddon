@@ -1655,8 +1655,7 @@ export class PlanEditUi {
       : "";
     const wide = !this.host.hasAttribute("narrow");
     // Am Computer (1.114.0, Variante A des Mockups "Plan bearbeiten"): Werkzeuge links, die Fläche in fester Höhe mit Zoom, ziehbarer Trenner, rechts die Seitenleiste
-    const rail = `<div class="ag-pl-rail" role="toolbar">${tools.map(([k, label, icon]) => `<button class="ag-iconbtn ${this.tool === k ? "on" : ""}" data-pe="tool" data-tool="${k}" title="${t(label)}" aria-label="${t(label)}" aria-pressed="${this.tool === k}">${ic(icon, 22)}</button>`).join("")}<hr>
-</div>`;
+    const rail = `<div class="ag-pl-rail" role="toolbar">${tools.map(([k, label, icon]) => `<button class="ag-iconbtn ${this.tool === k ? "on" : ""}" data-pe="tool" data-tool="${k}" title="${t(label)}" aria-label="${t(label)}" aria-pressed="${this.tool === k}">${ic(icon, 22)}<span>${t(label)}</span></button>`).join("")}</div>`;
     const body = f
       ? (wide
         ? `<div class="ag-pl-work" style="--pl-side:${this.sideW}px">${rail}<div class="ag-pl-vp" data-pe-vp><div class="ag-pl-main" data-pe-part="stage">${this._stageHtml(f)}</div>${this._zoomHtml()}</div>
@@ -1786,13 +1785,15 @@ export class PlanEditUi {
     {
       // Reiter Sensoren / Bereiche & Zonen / Planbild statt der Karten untereinander: am Computer seit 1.114.0, am Handy seit 1.123.0 (Wunsch des
       // Nutzers 2026-12-03: die Liste unter dem Plan war zu lang); dort stehen sie direkt unter dem Plan, mit dem Symbol über dem Text
-      const narrow = this.host.hasAttribute("narrow");
+      // Auch auf mittelgrossen Anzeigen (unter 1200 px) Symbol über dem Text: die Seitenleiste ist dort nur 340 px breit, nebeneinander wurden
+      // die Namen abgeschnitten (1.164.1)
+      const stack = this.host.hasAttribute("narrow") || this.host.hasAttribute("compact");
       const tab = this.sideTab === "rooms" ? "rooms" : this.sideTab === "image" && f.image ? "image" : "sensors";
       // Je Reiter ein Symbol, bei den Bereichen und Zonen keine Zahl mehr (seit 1.119.0, Wunsch des Nutzers 2026-12-03)
       const tabs = [["sensors", t("plTray"), "sensor"], ["rooms", t("plRoomsTab"), "poly"], ...(f.image ? [["image", t("plImgTab"), "plan"]] : [])];
       // Die Reiter stehen immer zuoberst und bleiben beim Rollen stehen (1.122.0, Wunsch des Nutzers 2026-12-03: mit einer gewählten Form oder
       // einem gewählten Sensor rutschten sie unter deren Karten und sprangen umher)
-      parts.unshift(`<div class="ag-seg small ag-pl-sidetabs ${narrow ? "ag-pl-stack" : ""}" role="tablist" data-seg="plside">${tabs.map(([k, label, icon]) => `<button role="tab" data-pe="side-tab" data-tab="${k}" class="${tab === k ? "on" : ""}" aria-selected="${tab === k}">${ic(icon, 16)}<span>${label}</span></button>`).join("")}</div>`);
+      parts.unshift(`<div class="ag-seg small ag-pl-sidetabs ${stack ? "ag-pl-stack" : ""}" role="tablist" data-seg="plside">${tabs.map(([k, label, icon]) => `<button role="tab" data-pe="side-tab" data-tab="${k}" class="${tab === k ? "on" : ""}" aria-selected="${tab === k}">${ic(icon, 16)}<span>${label}</span></button>`).join("")}</div>`);
       parts.push(tab === "rooms" ? this._roomsCard(f) : tab === "image" ? this._imageCard(f) : this._trayCard(f));
     }
     return parts.join("");

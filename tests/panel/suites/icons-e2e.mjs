@@ -200,8 +200,9 @@ for (const lang of ["de", "en"]) {
     await v.waitFor("return r.getElementById('ag-view').open && !!r.querySelector('#ag-view [data-list=\"names\"]')", 8000);
     await geo("Ansicht, Namen", "#ag-view .ag-namesrow", 2);
     const names = await v.ev(`const rows=[...r.querySelectorAll('#ag-view .ag-namesrow')]; return { icons: rows.map((x) => !!x.querySelector(':scope > .ag-oav svg') && x.querySelector(':scope > .ag-oav').classList.contains('on') === (x.querySelector('.ag-toggle').getAttribute('aria-checked') === 'true')),
+      square: rows.map((x) => { const q=x.querySelector(':scope > .ag-oav').getBoundingClientRect(); return Math.abs(q.width - q.height) < 1.5 && q.width < 50; }),
       cols: [...r.querySelectorAll('#ag-view .ag-colrow:not(.ag-namesrow)')].filter((x) => x.getBoundingClientRect().width).some((x) => x.querySelector(':scope > .ag-oav')) }`);
-    check(`${tag}: Ansicht: beide Zeilen der Namen mit Symbol, in der Akzentfarbe wie ihr Schalter; die Spalten ohne Symbol`, names.icons.length === 2 && names.icons.every(Boolean) && !names.cols, J(names));
+    check(`${tag}: Ansicht: beide Zeilen der Namen mit Symbol (kleine quadratische Kachel, nie in die Breite gezogen), in der Akzentfarbe wie ihr Schalter; die Spalten ohne Symbol`, names.icons.length === 2 && names.icons.every(Boolean) && names.square.every(Boolean) && !names.cols, J(names));
     await v.ev("r.querySelector('#ag-view [data-list=\"alias\"]').click(); return 1");
     check(`${tag}: Ansicht: Schalter aus, das Symbol wird grau`, await v.waitFor("const x=r.querySelector('#ag-view [data-list=\"alias\"]'); const o=x.closest('.ag-namesrow').querySelector(':scope > .ag-oav'); return x.getAttribute('aria-checked') === 'false' && !o.classList.contains('on')"));
     check(`${tag}: keine Fehler der Seite (Ansicht)`, v.errors.length === 0, v.errors.join(" | "));

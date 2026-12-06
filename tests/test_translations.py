@@ -141,6 +141,24 @@ def test_german_says_backup() -> None:
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="Node.js fehlt")
+def test_texts_say_only_backup() -> None:
+    """
+    Es heisst überall nur "Backup", nie "Alarmageddon-Backup" (Wunsch des Nutzers, 2026-12-06, seit 1.164.1: "nur noch von Backup sprechen";
+    1.99.0 bis 1.164.0 hiess es in Titeln "Alarmageddon-Backup"): Panel, Texte von Home Assistant und Meldungen.
+    """
+    word = re.compile(r"alarmageddon[- ]backup", re.IGNORECASE)
+    script = "import(process.argv[1]).then(({ STRINGS }) => console.log(JSON.stringify(STRINGS)))"
+    result = subprocess.run(
+        ["node", "-e", script, (INTEGRATION / "panel" / "strings.js").as_uri()], capture_output=True, text=True, check=True
+    )
+    panel = {f"{lang}.{key}": text for lang, texts in json.loads(result.stdout).items() for key, text in texts.items() if word.search(text)}
+    assert panel == {}
+    for name in ("strings.json", "translations/en.json", "translations/de.json"):
+        assert [text for text in _texts(_load(name)) if word.search(text)] == [], name
+    assert not word.search((INTEGRATION / "notify.py").read_text(encoding="utf-8"))
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="Node.js fehlt")
 def test_texts_for_users_never_say_hash() -> None:
     """
     Im Panel und in den Texten von Home Assistant heisst es "verschlüsselt gespeichert" / "stored encrypted", nie "Hash" (Vorgabe des Nutzers,

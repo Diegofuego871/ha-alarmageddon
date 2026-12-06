@@ -46,6 +46,9 @@ for (const lang of ["de", "en"]) {
     check(`${tag}: Editor: Werkzeugleiste links (vier Werkzeuge), Rückgängig und Wiederholen in der Fusszeile (seit 1.154.0), Fläche, Trenner, Seitenleiste`, await s.ev("const d=r.getElementById('ag-planedit'); return d.querySelectorAll('.ag-pl-rail [data-pe=tool]').length === 4 && !d.querySelector('.ag-pl-rail [data-pe=undo]') && !!d.querySelector('.ag-pl-foot [data-pe=undo]') && !!d.querySelector('.ag-pl-foot [data-pe=redo]') && !!d.querySelector('[data-pe-vp]') && !!d.querySelector('[data-pe-grip]') && !!d.querySelector('.ag-pl-work > .ag-pl-side') && !d.querySelector('.ag-pl-bar [data-pe=tool]')"));
     const vp = await rect("#ag-planedit [data-pe-vp]");
     const st = await rect("#ag-planedit .ag-pl-stage");
+    // Am Computer tragen die Werkzeuge ihren Namen unter dem Symbol (1.164.1, Wunsch des Nutzers 2026-12-06), keiner abgeschnitten, alle gleich breit
+    const rail = await s.ev("return [...r.querySelectorAll('#ag-planedit .ag-pl-rail [data-pe=tool]')].map((b)=>{ const q=b.getBoundingClientRect(); const i=b.querySelector('svg').getBoundingClientRect(); const t=b.querySelector('span'); const k=t?.getBoundingClientRect(); return { w: Math.round(q.width), text: t?.textContent || '', below: !!k && k.top >= i.bottom - 1, fits: !!t && t.scrollWidth <= t.clientWidth + 1 && k.left >= q.left - 0.5 && k.right <= q.right + 0.5 }; })");
+    check(`${tag}: Editor: jedes Werkzeug zeigt seinen Namen unter dem Symbol, keiner abgeschnitten, alle gleich breit, keine Linie mehr am Ende der Leiste`, rail.length === 4 && rail.every((x) => x.text && x.below && x.fits && x.w === rail[0].w) && !(await s.ev("return !!r.querySelector('#ag-planedit .ag-pl-rail hr')")), JSON.stringify(rail));
     check(`${tag}: Editor: der ganze Plan passt in die Fläche (100 %)`, st.x >= vp.x - 1 && st.r <= vp.r + 1 && st.y >= vp.y - 1 && st.b <= vp.b + 1, JSON.stringify({ vp, st }));
     check(`${tag}: Editor: das Fenster ist nicht höher als der Bildschirm, die Fusszeile ist zu sehen`, await s.ev("const d=r.getElementById('ag-planedit').getBoundingClientRect(); const f=r.querySelector('#ag-planedit .ag-pl-foot').getBoundingClientRect(); return d.bottom <= innerHeight + 1 && f.bottom <= innerHeight + 1 && f.top >= 0"));
     const label = () => s.ev("return r.querySelector('[data-pe-part=zoomlabel]').value.trim()");
@@ -284,6 +287,22 @@ for (const lang of ["de", "en"]) {
   await s.page.waitForTimeout(150);
   check(`${tag}: Raum-Fenster: Suche filtert auch auf dem Handy`, await s.ev("return r.querySelectorAll('#ag-plroom [data-pe-part=roomrows] .ag-pl-row').length === 3"));
   await s.page.context().close();
+}
+// Mittelgrosse Anzeige unter 1200 px (1.164.1): die Seitenleiste ist schmal, ihre Reiter stehen mit dem Symbol über dem Text und werden nie
+// abgeschnitten; die Werkzeuge tragen ihren Namen
+for (const lang of ["de", "en"]) {
+  const s = await open(browser, { lang, query: "&plan=sample", size: { width: 1100, height: 900 } });
+  await s.tap('[data-list-layout="plan"]');
+  await s.waitFor("return !!r.querySelector('.ag-pl-card .ag-pl-stage')");
+  await s.tap('[data-pv="edit"]');
+  await s.waitFor("return !!r.querySelector('#ag-planedit .ag-pl-sidetabs')");
+  await s.page.waitForTimeout(400);
+  const tabs = await s.ev("const bar=r.querySelector('#ag-planedit .ag-pl-sidetabs'); return { stack: bar.classList.contains('ag-pl-stack'), tabs: [...bar.querySelectorAll('[data-pe=side-tab]')].map((b)=>{ const i=b.querySelector('svg').getBoundingClientRect(); const t=b.querySelector('span'); const k=t.getBoundingClientRect(); const q=b.getBoundingClientRect(); return { below: k.top >= i.bottom - 1, fits: t.scrollWidth <= t.clientWidth + 1 && t.scrollHeight <= t.clientHeight + 1 && k.left >= q.left - 0.5 && k.right <= q.right + 0.5 }; }) }");
+  check(`${lang}/1100: Seitenleiste: Reiter mit Symbol über dem Text, kein Name abgeschnitten`, tabs.stack && tabs.tabs.length >= 2 && tabs.tabs.every((x) => x.below && x.fits), JSON.stringify(tabs));
+  const tools = await s.ev("return [...r.querySelectorAll('#ag-planedit .ag-pl-rail [data-pe=tool] span')].map((t)=>t.scrollWidth <= t.clientWidth + 1)");
+  check(`${lang}/1100: Werkzeuge mit Namen, keiner abgeschnitten`, tools.length === 4 && tools.every(Boolean), JSON.stringify(tools));
+  check(`${lang}/1100: keine Fehler im Browser`, s.errors.length === 0, s.errors.join(" | "));
+  await s.ctx.close();
 }
 // Grösse der Sensoren auf mittelgrossen Anzeigen (1.133.0, Meldung des Nutzers: am iPad 11" wirkten sie zu gross): bis 1366 px Breite 20 % kleiner,
 // am grossen Bildschirm wie bisher 32 px; Messwerte gehen mit.

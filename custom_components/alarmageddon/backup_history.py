@@ -1,5 +1,5 @@
 """
-Verlauf im Backup (Entscheid des Nutzers 2026-12-05, "Variante A"): was die drei gemeinsamen Ablagen aufbewahren, gehört ins Alarmageddon-Backup.
+Verlauf im Backup (Entscheid des Nutzers 2026-12-05, "Variante A"): was die drei gemeinsamen Ablagen aufbewahren, gehört ins Backup.
 
 - `stats`: Statistik der Sensoren (`sensor_history.SensorStats`, Stundenwerte, 30 Tage),
 - `reception`: Empfangsverlauf (`reception.ReceptionLog`, abgeschlossene Blöcke und Stunden, rund 31 Tage),

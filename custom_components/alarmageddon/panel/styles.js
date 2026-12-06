@@ -432,7 +432,7 @@ h3.ag-ttl.ag-cf-t { display: block; margin: 12px 0 0; font-size: 18px; font-weig
 .ag-lmeta { display: flex; gap: 14px; flex-wrap: wrap; align-items: center; font-size: 13px; }
 .ag-colist { display: flex; flex-direction: column; border: 1px solid var(--ag-divider); border-radius: 14px; padding: 2px 12px; }
 .ag-colrow { display: flex; align-items: center; gap: 4px; padding: 5px 0; border-bottom: 1px solid var(--ag-divider); }
-.ag-colrow > span { flex: 1; min-width: 0; }
+.ag-colrow > span:not(.ag-oav) { flex: 1; min-width: 0; } /* die Kachel eines Symbols bleibt quadratisch (1.164.1) */
 .ag-colrow .ag-iconbtn { width: 34px; height: 34px; }
 .ag-iconbtn:disabled { opacity: .3; cursor: default; }
 .ag-colrow:last-child { border-bottom: 0; }
@@ -2021,7 +2021,7 @@ h3.ag-ttl > span:last-child { min-width: 0; overflow-wrap: anywhere; }
 .ag-st-about p { margin: 8px 0 0; }
 /* Backup: "Was ist im Backup?" über der Karte, sonst wie beim Selbsttest */
 .ag-bk-about { margin: 14px 0 4px; }
-.ag-bk-sub { display: block; margin: 10px 0 4px; font-weight: 600; } /* Zwischentitel in "Was ist im Alarmageddon-Backup?" */
+.ag-bk-sub { display: block; margin: 10px 0 4px; font-weight: 600; } /* Zwischentitel in "Was ist im Backup?" */
 .ag-bk-sub:first-child { margin-top: 0; }
 .ag-hc-about { margin-top: 14px; }
 .ag-hc-about .ag-hc-exh { margin: 10px 0 4px; font-weight: 500; }
@@ -2951,11 +2951,12 @@ dialog.ag-dlg.ag-pl-dlg { width: min(1480px, calc(100vw - 32px)); }
 /* ----- Plan bearbeiten am Computer (1.114.0, Variante A des Mockups docs/mockups/plan-bearbeiten-v1; Wunsch des Nutzers 2026-12-01: "der Plan wirkt so gross,
    die Sensoren haben zu wenig Platz"): Werkzeugleiste links, die Fläche in fester Höhe mit Zoom und Verschieben, ziehbarer Trenner, rechts die Seitenleiste.
    Auf dem Handy bleibt das bisherige Raster (.ag-pl-grid). ----- */
-.ag-pl-work { display: grid; grid-template-columns: 60px minmax(0, 1fr) 10px var(--pl-side, 420px); gap: 8px; height: clamp(420px, calc(100vh - 300px), 1200px); min-height: 0; }
+.ag-pl-work { display: grid; grid-template-columns: auto minmax(0, 1fr) 10px var(--pl-side, 420px); gap: 8px; height: clamp(420px, calc(100vh - 300px), 1200px); min-height: 0; }
 .ag-pl-rail { display: flex; flex-direction: column; gap: 6px; padding: 6px; border: 1px solid var(--ag-divider); border-radius: 16px; align-self: start; background: var(--ag-card); }
-.ag-pl-rail .ag-iconbtn { width: 46px; height: 46px; border-radius: 12px; }
+/* Am Computer wie am Handy Symbol und Name (1.164.1, Wunsch des Nutzers 2026-12-06), alle Werkzeuge gleich breit */
+.ag-pl-rail .ag-iconbtn { width: 100%; min-width: 64px; height: auto; min-height: 56px; padding: 7px 6px 6px; border-radius: 12px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; }
+.ag-pl-rail .ag-iconbtn > span { font-size: 12px; line-height: 1.15; text-align: center; white-space: nowrap; }
 .ag-pl-rail .ag-iconbtn.on { background: var(--ag-primary-soft); color: var(--ag-primary); }
-.ag-pl-rail hr { border: 0; border-top: 1px solid var(--ag-divider); margin: 2px 8px; width: auto; }
 .ag-pl-vp { position: relative; min-width: 0; min-height: 0; border: 1px solid var(--ag-divider); border-radius: 16px; overflow: hidden; background: color-mix(in srgb, var(--ag-text2) 9%, var(--ag-card)); touch-action: none; cursor: grab; }
 .ag-pl-vp.space, .ag-pl-vp.panning { cursor: grabbing; }
 /* Handy (1.116.0): die Fläche hat eine eigene Höhe (der ganze Plan in der Breite, höchstens 58 % der Höhe); im Rollmodus scrollt ein Wischen die Seite */
@@ -2994,15 +2995,15 @@ dialog.ag-dlg.ag-pl-dlg { width: min(1480px, calc(100vw - 32px)); }
 .ag-pl-work .ag-pl-row .tx small { white-space: normal; }
 .ag-pl-sidetabs { width: 100%; display: flex; flex: none; }
 /* Immer zuoberst angeheftet; der Schatten in der Farbe des Fensters deckt, was darunter durchrollt */
-/* Am Handy (1.123.0): drei gleich breite Reiter unter dem Plan, der Text darf umbrechen */
-:host([narrow]) .ag-pl-sidetabs > button { flex: 1 1 0; padding: 6px 4px; font-size: 12.5px; }
-:host([narrow]) .ag-pl-sidetabs > button > span { white-space: normal; overflow: visible; text-align: center; }
+/* Am Handy (1.123.0) und seit 1.164.1 auch unter 1200 px: drei gleich breite Reiter, Symbol über dem Text, der Text darf umbrechen */
+:host([compact]) .ag-pl-sidetabs > button { flex: 1 1 0; padding: 6px 4px; font-size: 12.5px; }
+:host([compact]) .ag-pl-sidetabs > button > span { white-space: normal; overflow: visible; text-align: center; }
 :host(:not([narrow])) .ag-pl-side > .ag-pl-sidetabs { position: sticky; top: 0; z-index: 4; box-shadow: 0 -12px 0 12px var(--ag-card), 0 6px 8px -4px rgba(0,0,0,.18); }
 .ag-pl-sidetabs > button { flex: 1 1 auto; justify-content: center; gap: 6px; padding: 0 8px; min-width: 0; }
 .ag-pl-sidetabs > button > svg { flex: none; }
 .ag-pl-sidetabs > button > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ag-pl-work .ag-pl-box .ag-pl-btns { flex-wrap: wrap; }
-:host([compact]) .ag-pl-work { grid-template-columns: 60px minmax(0, 1fr) 10px min(var(--pl-side, 420px), 340px); }
+:host([compact]) .ag-pl-work { grid-template-columns: auto minmax(0, 1fr) 10px min(var(--pl-side, 420px), 340px); }
 /* Beim Bearbeiten passt die ganze Fläche ins Fenster: ihre Breite folgt der verfügbaren Höhe (Seitenverhältnis des Plans), nie höher als der Bildschirm */
 :host(:not([narrow])) .ag-pl-ed .ag-pl-stage.edit { width: min(100%, max(360px, calc((100vh - 370px) * 1000 / var(--plh, 750)))); margin-inline: auto; }
 .ag-pl-pad { display: flex; align-items: center; justify-content: space-between; gap: 12px; }

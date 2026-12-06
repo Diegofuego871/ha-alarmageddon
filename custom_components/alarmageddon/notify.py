@@ -169,7 +169,7 @@ TEXTS: dict[str, dict[str, str]] = {
         "st_step_hung": "{system}: the watchdog had to step in ({label})",
         "st_notify_failed": "{system}: notification via {service} failed",
         "st_start_failed": "{system}: a part could not start ({part})",
-        "st_backup_failed": "{system}: the automatic Alarmageddon backup failed",
+        "st_backup_failed": "{system}: the automatic backup failed",
         "st_ping_failed": "{system}: the health check \"{name}\" ({service}) failed",
         "time_format": "%m/%d %H:%M",
         # HealthCheck-Dienste (1.68.0): eigene Meldungen, nie mit der URL
@@ -309,7 +309,7 @@ TEXTS: dict[str, dict[str, str]] = {
         "st_step_hung": "{system}: der Wächter musste eingreifen ({label})",
         "st_notify_failed": "{system}: die Meldung über {service} ging nicht hinaus",
         "st_start_failed": "{system}: ein Teil konnte nicht starten ({part})",
-        "st_backup_failed": "{system}: das automatische Alarmageddon-Backup ist gescheitert",
+        "st_backup_failed": "{system}: das automatische Backup ist gescheitert",
         "st_ping_failed": "{system}: das Lebenszeichen \"{name}\" ({service}) ging nicht hinaus",
         "time_format": "%d.%m. %H:%M",
         "hc_down_title": "⚠️ HealthCheck-Dienst \"{name}\" antwortet nicht",

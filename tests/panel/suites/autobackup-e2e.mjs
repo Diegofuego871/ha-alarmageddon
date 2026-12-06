@@ -6,8 +6,8 @@ import { readFileSync } from "node:fs";
 // Symbol "archive" aus dem Panel (seit 1.64.0 das eigene Symbol von "Sicherungen anzeigen")
 const ARCHIVE = readFileSync(new URL("../../../custom_components/alarmageddon/panel/common.js", import.meta.url), "utf8").match(/\barchive: "([^"]+)"/)[1];
 
-const T = { de: { auto: "Automatisch", every: ["Täglich", "Wöchentlich", "Monatlich"], about: "Was ist im Alarmageddon-Backup?", not: "Nicht enthalten", log: "Protokoll und Alarme", stats: "Statistik der Sensoren und Empfangsverlauf", hc: "Protokoll der HealthCheck-Dienste", st: "Ergebnisse des Selbsttests" },
-  en: { auto: "Automatic", every: ["Daily", "Weekly", "Monthly"], about: "What is in the Alarmageddon backup?", not: "Not included", log: "The log and the alarms", stats: "Statistics of the sensors and the reception history", hc: "The log of the HealthCheck services", st: "Results of the self-test" } };
+const T = { de: { auto: "Automatisch", every: ["Täglich", "Wöchentlich", "Monatlich"], about: "Was ist im Backup?", not: "Nicht enthalten", log: "Protokoll und Alarme", stats: "Statistik der Sensoren und Empfangsverlauf", hc: "Protokoll der HealthCheck-Dienste", st: "Ergebnisse des Selbsttests" },
+  en: { auto: "Automatic", every: ["Daily", "Weekly", "Monthly"], about: "What is in the backup?", not: "Not included", log: "The log and the alarms", stats: "Statistics of the sensors and the reception history", hc: "The log of the HealthCheck services", st: "Results of the self-test" } };
 
 const browser = await launch();
 for (const lang of ["de", "en"]) {
