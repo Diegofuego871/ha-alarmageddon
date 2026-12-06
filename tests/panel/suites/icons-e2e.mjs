@@ -191,6 +191,21 @@ for (const lang of ["de", "en"]) {
     }
     check(`${tag}: keine Fehler der Seite (Überwachung, Routine)`, m.errors.length === 0, m.errors.join(" | "));
     await m.ctx.close();
+
+    // ----- Fenster "Ansicht", Kapitel "Namen" (1.163.0, Wunsch des Nutzers 2026-12-06): Symbol oben links, Schalter, Text; die Spalten darüber ohne Symbol -----
+    const v = await open(browser, { mobile, lang, tab: "overview" });
+    cur = v;
+    await v.waitFor("return !!r.querySelector('[data-list=\"view\"]')", 10000);
+    await v.tap('[data-list="view"]');
+    await v.waitFor("return r.getElementById('ag-view').open && !!r.querySelector('#ag-view [data-list=\"names\"]')", 8000);
+    await geo("Ansicht, Namen", "#ag-view .ag-namesrow", 2);
+    const names = await v.ev(`const rows=[...r.querySelectorAll('#ag-view .ag-namesrow')]; return { icons: rows.map((x) => !!x.querySelector(':scope > .ag-oav svg') && x.querySelector(':scope > .ag-oav').classList.contains('on') === (x.querySelector('.ag-toggle').getAttribute('aria-checked') === 'true')),
+      cols: [...r.querySelectorAll('#ag-view .ag-colrow:not(.ag-namesrow)')].filter((x) => x.getBoundingClientRect().width).some((x) => x.querySelector(':scope > .ag-oav')) }`);
+    check(`${tag}: Ansicht: beide Zeilen der Namen mit Symbol, in der Akzentfarbe wie ihr Schalter; die Spalten ohne Symbol`, names.icons.length === 2 && names.icons.every(Boolean) && !names.cols, J(names));
+    await v.ev("r.querySelector('#ag-view [data-list=\"alias\"]').click(); return 1");
+    check(`${tag}: Ansicht: Schalter aus, das Symbol wird grau`, await v.waitFor("const x=r.querySelector('#ag-view [data-list=\"alias\"]'); const o=x.closest('.ag-namesrow').querySelector(':scope > .ag-oav'); return x.getAttribute('aria-checked') === 'false' && !o.classList.contains('on')"));
+    check(`${tag}: keine Fehler der Seite (Ansicht)`, v.errors.length === 0, v.errors.join(" | "));
+    await v.ctx.close();
   }
 }
 await browser.close();

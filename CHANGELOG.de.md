@@ -16,6 +16,7 @@ die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 ### Geändert
 
 - Überwachung: der Knopf "Alle aufklappen" / "Alle zuklappen" sieht nicht mehr aus wie eine Filterpille. Er ist eckig wie "Voreinstellungen" mit dem Symbol in einer Kachel, und das Symbol folgt dem Zustand (Pfeile auseinander zum Aufklappen, zueinander zum Zuklappen).
+- Fenster "Ansicht", Kapitel "Namen": "Anzeigenamen verwenden" und "Gerätename vor dem Sensornamen" beginnen jetzt wie jede Einstellungszeile mit einem Symbol (Etikett und Chip, in der Akzentfarbe, solange der Schalter an ist).
 
 ### Behoben
 

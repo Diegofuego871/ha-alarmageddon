@@ -1691,8 +1691,11 @@ button.ag-sv-tag.alarm { background: var(--ag-error-soft); color: var(--ag-error
 :host([narrow]) .ag-hl .ag-sv-tile[data-tab="latency"] .ag-sv-tx small { display: none; }
 :host([narrow]) .ag-hl .ag-sv-tile[data-tab="history"] .ag-sv-tx small, :host([narrow]) .ag-hl .ag-sv-tile[data-tab="service"] .ag-sv-tx small { font-weight: 600; color: inherit; }
 /* Ansicht: Schalter für die Namen der Sensoren (gilt für alle Geräte und die Meldungen, darum mit eigenem Hinweis darunter) */
-.ag-namesrow { align-items: center; gap: 12px; }
-.ag-namesrow .ag-settx { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.ag-namesrow { align-items: flex-start; gap: 12px; }
+/* Symbol oben links, der Schalter mittig auf der Kachel, der Text beginnt auf ihrer Höhe (Regel "Symbol oben links", 1.163.0) */
+.ag-namesrow > .ag-oav { order: -2; }
+.ag-namesrow > .ag-toggle { margin-top: calc((var(--ag-tile) - 22px) / 2); flex: none; }
+.ag-namesrow .ag-settx { flex: 1; min-width: 0; min-height: var(--ag-tile); display: flex; flex-direction: column; justify-content: center; gap: 2px; }
 .ag-namesrow .ag-settx b { font-weight: 500; }
 .ag-namesrow .ag-settx small { color: var(--ag-text2); font-size: 12.5px; overflow-wrap: anywhere; }
 .ag-namesnote { margin-top: 6px; }

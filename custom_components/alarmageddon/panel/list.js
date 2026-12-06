@@ -2,7 +2,7 @@
 // Sortierung; zeigt Zustand, Batterie, Empfang, Firmware und mehr. Ansicht pro Browser gemerkt (localStorage).
 
 const V = new URL(import.meta.url).search;
-const { ic, esc, DC, GONE, TYPES, chapter, iconTitle, PLAN_GLOWS, lockView } = await import(`./common.js${V}`);
+const { ic, esc, DC, GONE, TYPES, chapter, iconTitle, PLAN_GLOWS, lockView, rowIcon } = await import(`./common.js${V}`);
 
 const COLUMNS = ["area", "systems", "state", "battery", "forecast", "signal", "firmware", "model", "integration", "changed"];
 // Ansicht je Gerätetyp (wie Device Panel): Desktop und Handy haben eigene Spalten (Liste), Angaben (Karten), Gruppierung und Sortierung.
@@ -512,14 +512,16 @@ export class ListUi {
     return this.host._data?.display?.use_display_names !== false;
   }
 
-  // Zwei Schalter (1.126.0, Entscheid des Nutzers): "Anzeigenamen verwenden" und, für Sensoren ohne Anzeigenamen, "Gerätename vor dem Sensornamen"
+  // Zwei Schalter (1.126.0, Entscheid des Nutzers): "Anzeigenamen verwenden" und, für Sensoren ohne Anzeigenamen, "Gerätename vor dem Sensornamen".
+  // Seit 1.163.0 (Wunsch des Nutzers 2026-12-06) wie jede Einstellungszeile mit Symbol links vor dem Schalter: das Etikett des Anzeigenamens
+  // (wie im Sensorblatt) und der Chip des Geräts (wie der Reiter "Gerät"), in der Akzentfarbe, solange der Schalter an ist
   _namesHtml() {
     const on = this._withDevice();
     const alias = this._useAlias();
     const busy = this.namesBusy ? "disabled" : "";
-    return chapter(this._t("viewNames"), `<div class="ag-colist"><div class="ag-colrow ag-namesrow"><span class="ag-settx"><b>${esc(this._t("viewNamesAlias"))}</b><small>${esc(this._t(alias ? "viewNamesAliasOn" : "viewNamesAliasOff"))}</small></span>
+    return chapter(this._t("viewNames"), `<div class="ag-colist"><div class="ag-colrow ag-namesrow">${rowIcon("label", alias)}<span class="ag-settx"><b>${esc(this._t("viewNamesAlias"))}</b><small>${esc(this._t(alias ? "viewNamesAliasOn" : "viewNamesAliasOff"))}</small></span>
         <button class="ag-toggle ${alias ? "on" : ""}" data-list="alias" role="switch" aria-checked="${alias}" aria-label="${esc(this._t("viewNamesAlias"))}" ${busy}></button></div>
-      <div class="ag-colrow ag-namesrow"><span class="ag-settx"><b>${esc(this._t("viewNamesDevice"))}</b><small>${esc(this._t(on ? "viewNamesOn" : "viewNamesOff"))}</small></span>
+      <div class="ag-colrow ag-namesrow">${rowIcon("chip", on)}<span class="ag-settx"><b>${esc(this._t("viewNamesDevice"))}</b><small>${esc(this._t(on ? "viewNamesOn" : "viewNamesOff"))}</small></span>
         <button class="ag-toggle ${on ? "on" : ""}" data-list="names" role="switch" aria-checked="${on}" aria-label="${esc(this._t("viewNamesDevice"))}" ${busy}></button></div></div>
       <div class="ag-t2 ag-small ag-namesnote">${esc(this._t("viewNamesAll"))}</div>`);
   }

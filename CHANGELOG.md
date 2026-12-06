@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 ### Changed
 
 - Monitoring: the button "Expand all" / "Collapse all" no longer looks like a filter pill. It is squared like "Presets" with its symbol in a tile, and the symbol follows the state (arrows apart to expand, towards each other to collapse).
+- Window "View", chapter "Names": "Use display names" and "Device name before the sensor name" now start with a symbol like every settings row (a label and a chip, in the accent colour while the switch is on).
 
 ### Fixed
 
