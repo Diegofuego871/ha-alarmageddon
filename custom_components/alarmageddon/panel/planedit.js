@@ -411,6 +411,12 @@ export class PlanEditUi {
     }
   }
 
+  // Rückfrage wie überall beim Löschen und Entfernen (1.164.1, Meldung des Nutzers 2026-12-06: im Plan-Editor fehlte sie); weg ist er erst mit "Speichern"
+  async _askRemoveMark(e) {
+    const ok = await this.host._confirm(this._t("plRemoveMarkTitle"), this._t("plRemoveMarkText", { name: this._name(e) || e }), this._t("remove"), true);
+    if (ok) this._removeMark(e);
+  }
+
   _removeMark(e) {
     this._edit(() => {
       for (const fl of this.draft.floors) fl.marks = fl.marks.filter((m) => m.e !== e);
@@ -1055,8 +1061,8 @@ export class PlanEditUi {
     }
     if ((k === "Delete" || k === "Backspace") && this.sel && !this.drawing && !target.closest("button")) {
       ev.preventDefault();
-      if (this.sel.kind === "mark") this._removeMark(this.sel.e);
-      else if (this.sel.corner !== null) this._deleteCorner();
+      if (this.sel.kind === "mark") this._askRemoveMark(this.sel.e);
+      else if (this.sel.corner !== null) this._deleteCorner(); // eine Ecke ändert nur die Form, Rückgängig genügt
       return true;
     }
     if ((ev.ctrlKey || ev.metaKey) && k.toLowerCase() === "z") {
@@ -1211,6 +1217,17 @@ export class PlanEditUi {
     this.roomForm = null;
     this.host._closeDialog("ag-plroom");
     this.render();
+  }
+
+  // Rückfrage vor dem Löschen eines Bereichs oder einer Zone (1.164.1, Meldung des Nutzers 2026-12-06): aus der Liste, der Seitenleiste und
+  // dem Fenster der Form; der Bereich in Home Assistant und die Sensoren bleiben
+  async _askDeleteRoom(id) {
+    const room = this.floor()?.rooms.find((r) => r.id === id);
+    if (!room) return false;
+    const key = room.area ? "plAreaDel" : "plZoneDel";
+    const ok = await this.host._confirm(this._t(`${key}Title`), this._t(`${key}Text`, { name: room.name || "" }), this._t("deleteOk"), true);
+    if (ok) this._deleteRoom(id);
+    return ok;
   }
 
   _deleteRoom(id) {
@@ -1428,10 +1445,12 @@ export class PlanEditUi {
   async _deleteFloor(id) {
     const fl = this.draft.floors.find((x) => x.id === id);
     if (!fl) return;
-    if (fl.marks.length || fl.rooms.length) {
-      const ok = await this.host._confirm(this._t("plDeleteTitle"), this._t("plDeleteText", { rooms: this._nRooms(fl.rooms), sensors: this._nSensors(fl.marks.length) }), this._t("deleteOk"), true);
-      if (!ok) return;
-    }
+    // Immer fragen, auch bei einem leeren Stockwerk (1.164.1: "Löschen fragt immer"); der Text nennt den Namen
+    const text = fl.marks.length || fl.rooms.length
+      ? this._t("plDeleteText", { name: fl.name, rooms: this._nRooms(fl.rooms), sensors: this._nSensors(fl.marks.length) })
+      : this._t("plDeleteTextEmpty", { name: fl.name });
+    if (!(await this.host._confirm(this._t("plDeleteTitle"), text, this._t("deleteOk"), true))) return;
+    if (!this.draft.floors.some((x) => x.id === id)) return;
     this._edit(() => (this.draft.floors = this.draft.floors.filter((x) => x.id !== id)));
     this.drawing = null;
     this.sel = null;
@@ -1815,8 +1834,8 @@ export class PlanEditUi {
     const moved = JSON.stringify({ ...TF_DEFAULT, ...(f.tf || {}) }) !== JSON.stringify(TF_DEFAULT);
     return `<section class="ag-chap ag-pl-chap"><h3 class="ag-chap-t">${t("plImgTab")}</h3><p class="ag-chap-h">${t("plImgHint")}</p><div class="ag-card ag-pl-box" data-pe-part="image">
       ${rows}
-      <div class="ag-pl-btns"><button class="ag-btn" data-pe="tf-turn" data-v="-900">${ic("undo", 18)}${t("plImgTurnL")}</button><button class="ag-btn" data-pe="tf-turn" data-v="900">${t("plImgTurnR")}</button>
-        <button class="ag-btn" data-pe="tf-reset" ${moved ? "" : "disabled"}>${ic("reset", 18)}${t("plImgReset")}</button></div></div></section>`;
+      <div class="ag-pl-btns ag-pl-imgbtns"><button class="ag-btn ag-toolbtn" data-pe="tf-turn" data-v="-900">${ic("rotateLeft", 18)}${t("plImgTurnL")}</button><button class="ag-btn ag-toolbtn" data-pe="tf-turn" data-v="900">${ic("rotateRight", 18)}${t("plImgTurnR")}</button>
+        <button class="ag-btn ag-toolbtn" data-pe="tf-reset" ${moved ? "" : "disabled"}>${ic("reset", 18)}${t("plImgReset")}</button></div></div></section>`;
   }
 
   // Ein Regler oder ein Zahlenfeld wurde bewegt: sofort am Entwurf und an der Fläche zeigen; ein Schritt für "Rückgängig" erst beim Loslassen (onChange)
@@ -1864,7 +1883,7 @@ export class PlanEditUi {
     return `<section class="ag-chap ag-pl-chap"><h3 class="ag-chap-t">${t("plPad")}</h3><p class="ag-chap-h">${t("plPadHint")}</p><div class="ag-card ag-pl-box" data-pe-pad>
       <div class="ag-pl-pad"><div class="col"><div class="ag-t2 ag-small">${t("plStep")}</div>
         <div class="ag-seg small" role="tablist" data-seg="plstep">${STEPS.map((s) => `<button role="tab" data-pe="step" data-step="${s}" class="${this.step === s ? "on" : ""}" aria-selected="${this.step === s}"><span>${s}</span></button>`).join("")}</div>
-        <button class="ag-chip ${this.grid ? "on" : ""}" data-pe="grid" aria-pressed="${this.grid}">${t("plGrid")}</button></div>
+        <button class="ag-btn ag-toolbtn ag-pl-gridbtn ${this.grid ? "on" : ""}" data-pe="grid" aria-pressed="${this.grid}">${ic("snapGrid", 18)}${t("plGrid")}</button></div>
         <div class="ag-pl-dpad" role="group" aria-label="${t("plPad")}"><span></span>${arrow("up", 0, -1, "plUp")}<span></span>${arrow("lf", -1, 0, "plLeft")}
           <button class="mid" data-pe="point" ${can ? "" : "disabled"} title="${t(drawing ? "plSetPoint" : "done")}" aria-label="${t(drawing ? "plSetPoint" : "done")}">${ic("check", 24)}</button>${arrow("rt", 1, 0, "plRight")}<span></span>${arrow("dn", 0, 1, "plDown")}<span></span></div></div></div></section>`;
   }
@@ -2212,15 +2231,19 @@ export class PlanEditUi {
         return true;
       }
       case "room-del-form":
+        // Erst fragen (über dem Fenster der Form), dann schliessen und löschen; Abbrechen lässt das Fenster offen
         if (this.roomForm?.id) {
           const rid = this.roomForm.id;
-          this.roomForm = null;
-          this.host._closeDialog("ag-plroom");
-          this._deleteRoom(rid);
+          this._askDeleteRoom(rid).then((ok) => {
+            if (!ok || this.roomForm?.id !== rid) return;
+            this.roomForm = null;
+            this.host._closeDialog("ag-plroom");
+            this.render();
+          });
         }
         return true;
       case "draw-done": this.finishDrawing(); return true;
-      case "mark-remove": if (this.sel?.kind === "mark") this._removeMark(this.sel.e); return true;
+      case "mark-remove": if (this.sel?.kind === "mark") this._askRemoveMark(this.sel.e); return true;
       case "mark-edit": this.openMarkForm(id); return true;
       case "mark-ok": this.markOk(); return true;
       case "mark-cancel":
@@ -2245,7 +2268,7 @@ export class PlanEditUi {
         this.render();
         return true;
       case "room-edit": this.openRoomForm(id); return true;
-      case "room-del": this._deleteRoom(id); return true;
+      case "room-del": this._askDeleteRoom(id); return true;
       case "room-cancel":
         this.roomForm = null;
         this.host._closeDialog("ag-plroom");

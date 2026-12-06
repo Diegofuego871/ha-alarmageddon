@@ -13,11 +13,14 @@ die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
 - Plan-Editor am Computer: die Werkzeuge in der Leiste links zeigen wie am Handy ihren Namen unter dem Symbol; die Linie unter dem letzten Werkzeug ist weg.
 - Texte sprechen nur noch von "Backup", nicht mehr von "Alarmageddon-Backup" (Titel der Fenster, Rückfragen und die Meldung eines gescheiterten automatischen Backups).
+- Fenster Selbsttest: "Was prüft der Selbsttest?" steht zuoberst, über dem Ergebnis; die Kachel der Empfangsprüfung folgt nach dem Ergebnis.
+- Plan-Editor: die Steuerknöpfe "90° nach links", "90° nach rechts", "Zurücksetzen" (Planbild) und "Raster" (Steuerkreuz) sind eckig mit dem Symbol in einer Kachel wie "Voreinstellungen", statt wie Filterpillen auszusehen; "Raster" zeigt "an" mit Rahmen und Kachel in der Akzentfarbe. Am Handy stehen die drei Knöpfe des Planbilds gleich breit untereinander.
 
 ### Behoben
 
 - Fenster "Ansicht", Kapitel "Namen": die Symbole der beiden Schalter bleiben am Handy klein und quadratisch (sie waren in die Breite gezogen).
 - Plan-Editor unter 1200 Pixel Breite: die Reiter der Seitenleiste zeigen das Symbol über dem Namen; bisher wurden die Namen abgeschnitten.
+- Plan-Editor: das Löschen eines Bereichs oder einer Zone (in der Liste, in der Seitenleiste und in ihrem Fenster), das Löschen eines Stockwerks und das Entfernen eines Sensors vom Plan (Knopf und Entf-Taste) fragen jetzt zuerst, wie überall; auch bei einem leeren Stockwerk, und der Text nennt, was gelöscht wird. Bisher verschwanden Bereiche, Zonen und Sensoren sofort.
 - Reiterleisten in mehreren Zeilen (zum Beispiel die Modi am Handy in zwei Reihen): die gegriffene Kapsel folgt dem Finger jetzt in jede Richtung, auch nach unten, oben und schräg, und gewählt wird der Reiter unter ihr (unterwegs behält sie ihre Grösse, ein breiter Reiter dazwischen lässt sie nicht mehr stecken). Bisher ging sie nur nach links und rechts. In Leisten mit einer Zeile scrollt eine Bewegung, die zuerst nach oben oder unten geht, weiter die Seite.
 - Plan-Editor: das Werkzeug "Verschieben" zeigt Pfeile in vier Richtungen statt eines Mauszeigers (auch in der Leiste am Computer).
 

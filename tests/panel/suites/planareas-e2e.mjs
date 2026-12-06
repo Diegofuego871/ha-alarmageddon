@@ -101,6 +101,20 @@ for (const mobile of [false, true]) {
     await s.waitFor("return !r.getElementById('ag-plroom').open");
     let w = await room(W);
     check(`${tag}: übernommen: die Form ist ein Bereich ("wohnzimmer"), heisst wie in Home Assistant, Form und Kennung bleiben`, w.area === "wohnzimmer" && w.name === "Wohnzimmer" && w.pts.length === 6, JSON.stringify(w));
+    // 1.164.1 (Meldung des Nutzers 2026-12-06): der Papierkorb eines Bereichs fragt zuerst; der Text sagt, dass der Bereich in Home Assistant bleibt
+    {
+      const n0 = await s.ev("return r.host.planEdit.floor().rooms.length");
+      await s.tap('#ag-planedit [data-pe="side-tab"][data-tab="rooms"]');
+      const del = `#ag-planedit .ag-pl-row [data-pe="room-del"][data-id="${W}"]`;
+      await s.ev(`r.querySelector('${del}').scrollIntoView({ block: "center" }); return 1`);
+      await s.tap(del);
+      const q = await s.waitFor("return !!r.getElementById('ag-confirm')?.open") && await s.ev("const c=r.getElementById('ag-confirm'); return { title: c.querySelector('h3')?.textContent || '', text: c.textContent, red: !!c.querySelector('[data-c=yes].danger') }");
+      const want = lang === "de" ? "Bereich löschen?" : "Delete area?";
+      check(`${tag}: Papierkorb eines Bereichs fragt ("${want}", rot, "Wohnzimmer" genannt, Home Assistant behält den Bereich)`, q && q.title === want && q.red && q.text.includes('"Wohnzimmer"') && q.text.includes("Home Assistant"), JSON.stringify(q));
+      await s.ev("r.querySelector('#ag-confirm [data-c=no]').click(); return 1");
+      await s.page.waitForTimeout(200);
+      check(`${tag}: Abbrechen: der Bereich bleibt`, (await s.ev("return r.host.planEdit.floor().rooms.length")) === n0 && (await room(W))?.area === "wohnzimmer");
+    }
     // Derselbe Bereich für eine zweite Form: erlaubt, beide heissen gleich
     await s.ev(`r.host.planEdit.openRoomForm(${JSON.stringify(K)}); return 1`);
     await s.waitFor("return r.getElementById('ag-plroom').open");

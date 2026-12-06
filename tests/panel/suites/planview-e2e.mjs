@@ -386,10 +386,58 @@ for (const mobile of [false, true]) {
       await s.tap('#ag-planedit [data-pe="room-edit"][data-id="rm_aaaaaaaa0024"]');
       await s.waitFor("return r.getElementById('ag-plroom').open");
       check(`${tag}: Raum-Fenster: Knöpfe "Neu zeichnen" und "Raum löschen" in der Fusszeile`, await s.ev("const d=r.getElementById('ag-plroom'); return !!d.querySelector('.ag-dlg-btns [data-pe=room-redraw]') && !!d.querySelector('.ag-dlg-btns [data-pe=room-del-form]')"));
+      // 1.164.1 (Meldung des Nutzers 2026-12-06): jeder Papierkorb des Plan-Editors fragt zuerst, wie überall (rot, Name in "", Abbrechen behält)
+      const ask = () => s.ev("const c=r.getElementById('ag-confirm'); return c?.open ? { title: c.querySelector('h3')?.textContent || '', text: c.textContent, red: !!c.querySelector('[data-c=yes].danger') } : null");
+      const answer = async (yes) => { await s.ev(`r.querySelector('#ag-confirm [data-c=${yes ? "yes" : "no"}]').click(); return 1`); await s.page.waitForTimeout(250); };
+      const zoneTitle = lang === "de" ? "Zone löschen?" : "Delete zone?";
       await s.tap('#ag-plroom [data-pe="room-del-form"]');
+      await s.waitFor("return !!r.getElementById('ag-confirm')?.open");
+      const q1 = await ask();
+      check(`${tag}: "Löschen" im Fenster der Form fragt zuerst ("${zoneTitle}", roter Knopf, Name in "")`, q1 && q1.title === zoneTitle && q1.red && q1.text.includes('"Bad"'), JSON.stringify(q1));
+      await answer(false);
+      check(`${tag}: Abbrechen: die Zone bleibt, das Fenster der Form bleibt offen`, await s.ev("return r.getElementById('ag-plroom').open && r.host.planEdit.floor().rooms.length === 4"));
+      await s.tap('#ag-plroom [data-pe="room-del-form"]');
+      await s.waitFor("return !!r.getElementById('ag-confirm')?.open");
+      await answer(true);
       check(`${tag}: "Raum löschen" im Fenster: das Fenster schliesst, der Raum ist weg, die Sensoren bleiben auf dem Plan`, await s.waitFor("return !r.getElementById('ag-plroom').open && r.host.planEdit.floor().rooms.length === 3 && r.host.planEdit.floor().marks.some((m) => m.e === 'binary_sensor.fenster_bad')"));
       await s.tap('#ag-planedit [data-pe=undo]');
       check(`${tag}: Rückgängig holt den gelöschten Raum zurück`, await s.ev("return r.host.planEdit.floor().rooms.length === 4"));
+      // Papierkorb in der Liste "Bereiche & Zonen" (Bildschirmfoto des Nutzers) und in der Karte der gewählten Form
+      await s.tap('#ag-planedit [data-pe="side-tab"][data-tab="rooms"]');
+      const listDel = '#ag-planedit .ag-pl-row [data-pe="room-del"][data-id="rm_aaaaaaaa0024"]';
+      await s.ev(`r.querySelector('${listDel}').scrollIntoView({ block: "center" }); return 1`);
+      await s.tap(listDel);
+      const q2 = await s.waitFor("return !!r.getElementById('ag-confirm')?.open") && await ask();
+      check(`${tag}: Papierkorb in der Liste der Formen fragt zuerst ("${zoneTitle}"), nichts ist gelöscht`, q2 && q2.title === zoneTitle && q2.red && await s.ev("return r.host.planEdit.floor().rooms.length === 4"), JSON.stringify(q2));
+      await answer(false);
+      check(`${tag}: Abbrechen in der Liste: die Zone bleibt`, await s.ev("return r.host.planEdit.floor().rooms.length === 4 && !r.getElementById('ag-confirm').open"));
+      await s.tap(listDel);
+      await s.waitFor("return !!r.getElementById('ag-confirm')?.open");
+      await answer(true);
+      check(`${tag}: Löschen in der Liste: die Zone ist weg (ein Rückgängig-Schritt)`, await s.ev("return r.host.planEdit.floor().rooms.length === 3"));
+      await s.tap('#ag-planedit [data-pe=undo]');
+      await s.tap('#ag-planedit [data-pe="room-pick"][data-id="rm_aaaaaaaa0024"]');
+      await s.tap('#ag-planedit .ag-pl-box [data-pe="room-del"][data-id="rm_aaaaaaaa0024"]');
+      const q3 = await s.waitFor("return !!r.getElementById('ag-confirm')?.open") && await ask();
+      check(`${tag}: "Löschen" in der Karte der gewählten Form fragt ebenso`, q3 && q3.title === zoneTitle && await s.ev("return r.host.planEdit.floor().rooms.length === 4"), JSON.stringify(q3));
+      await answer(false);
+      // Sensor vom Plan entfernen: Knopf in der Karte des gewählten Sensors und die Entf-Taste
+      const marks0 = await s.ev("return r.host.planEdit.floor().marks.length");
+      await s.ev("const p=r.host.planEdit; p.sel={ kind: 'mark', e: 'binary_sensor.fenster_bad' }; p.render(); return 1");
+      await s.tap('#ag-planedit [data-pe="mark-remove"]');
+      const q4 = await s.waitFor("return !!r.getElementById('ag-confirm')?.open") && await ask();
+      const markTitle = lang === "de" ? "Vom Plan entfernen?" : "Remove from plan?";
+      check(`${tag}: "Vom Plan entfernen" fragt zuerst ("${markTitle}", roter Knopf "${lang === "de" ? "Entfernen" : "Remove"}")`, q4 && q4.title === markTitle && q4.red && await s.ev(`return r.querySelector('#ag-confirm [data-c=yes]').textContent.trim() === ${JSON.stringify(lang === "de" ? "Entfernen" : "Remove")} && r.host.planEdit.floor().marks.length === ${marks0}`), JSON.stringify(q4));
+      await answer(false);
+      check(`${tag}: Abbrechen: der Sensor bleibt auf dem Plan`, await s.ev(`return r.host.planEdit.floor().marks.length === ${marks0}`));
+      if (!mobile) {
+        await s.ev("r.getElementById('ag-planedit').focus(); return 1");
+        await s.page.keyboard.press("Delete");
+        check(`${tag}: Entf-Taste bei gewähltem Sensor fragt ebenso`, await s.waitFor("return !!r.getElementById('ag-confirm')?.open") && (await ask())?.title === markTitle);
+        await answer(true);
+        check(`${tag}: bestätigt: der Sensor ist vom Plan, Rückgängig holt ihn zurück`, await s.ev(`return r.host.planEdit.floor().marks.length === ${marks0 - 1}`));
+        await s.tap('#ag-planedit [data-pe=undo]');
+      }
       // Fenster "Stockwerke verwalten" mit Kapitel
       await s.tap('#ag-planedit [data-pe="floors"]');
       await s.waitFor("return r.getElementById('ag-plfloors').open");

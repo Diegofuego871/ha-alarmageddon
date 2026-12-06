@@ -89,6 +89,36 @@ for (const lang of ["de", "en"]) {
       check(`${tag}: Sensoransicht: keine Fehler der Seite`, s.errors.length === 0, s.errors.join(" | "));
       await s.ctx.close();
     }
+
+    // ----- Plan-Editor: Steuerknöpfe des Planbilds und "Raster" (1.164.1, Wunsch des Nutzers 2026-12-06: "eher eckig, nicht wie eine Filterpille") -----
+    {
+      const s = await open(browser, mobile ? { mobile, lang, query: "&plan=sample" } : { lang, query: "&plan=sample", size: { width: 1400, height: 950 } });
+      await s.tap('[data-list-layout="plan"]');
+      await s.waitFor("return !!r.querySelector('.ag-pl-card .ag-pl-stage')", 8000);
+      await s.tap('[data-pv="edit"]');
+      await s.waitFor("return !!r.querySelector('#ag-planedit .ag-pl-stage')", 8000);
+      await s.tap('#ag-planedit [data-pe="side-tab"][data-tab="image"]');
+      await s.waitFor("return !!r.querySelector('#ag-planedit [data-pe=tf-reset]')", 8000);
+      for (const [sel, name] of [['#ag-planedit [data-pe="tf-turn"][data-v="-900"]', "90° links"], ['#ag-planedit [data-pe="tf-turn"][data-v="900"]', "90° rechts"], ['#ag-planedit [data-pe="tf-reset"]', "Zurücksetzen"]]) {
+        const m = await s.ev(MEASURE(sel));
+        check(`${tag}: Planbild "${name}" eckig (12 px) mit Symbolkachel, keine Pille`, m && m.cls && m.radius === 12 && m.tile[0] === 26 && m.tileRadius === 8 && m.size[1] === 38, J(m));
+      }
+      if (mobile) {
+        const w = await s.ev("return [...r.querySelectorAll('#ag-planedit .ag-pl-imgbtns > .ag-btn')].map((b) => Math.round(b.getBoundingClientRect().width))");
+        check(`${tag}: am Handy stehen die drei Knöpfe des Planbilds gleich breit untereinander`, w.length === 3 && w.every((x) => x === w[0]), J(w));
+      }
+      await s.tap('#ag-planedit [data-pe="side-tab"][data-tab="sensors"]');
+      await s.ev("const p=r.host.planEdit; p.sel={ kind: 'mark', e: 'binary_sensor.fenster_bad' }; p.render(); return 1");
+      await s.waitFor("return !!r.querySelector('#ag-planedit [data-pe=grid]')", 8000);
+      const g = await s.ev(MEASURE('#ag-planedit [data-pe="grid"]'));
+      const off = await s.ev("const b=r.querySelector('#ag-planedit [data-pe=grid]'); return { pressed: b.getAttribute('aria-pressed'), chip: b.classList.contains('ag-chip'), tile: getComputedStyle(b.querySelector('svg')).backgroundColor }");
+      check(`${tag}: "Raster" eckig (12 px) mit Symbolkachel, keine Pille`, g && g.cls && g.radius === 12 && g.tile[0] === 26 && g.size[1] === 38 && !off.chip && off.pressed === "false", J({ g, off }));
+      await s.tap('#ag-planedit [data-pe="grid"]');
+      const on = await s.ev("const b=r.querySelector('#ag-planedit [data-pe=grid]'); const st=getComputedStyle(b); return { pressed: b.getAttribute('aria-pressed'), border: st.borderColor, tile: getComputedStyle(b.querySelector('svg')).backgroundColor, grid: r.host.planEdit.grid }");
+      check(`${tag}: "Raster" an: gedrückt, Rahmen und Kachel in der Akzentfarbe`, on.pressed === "true" && on.grid === true && on.tile !== off.tile && on.border === on.tile, J({ on, off }));
+      check(`${tag}: Plan-Editor: keine Fehler der Seite`, s.errors.length === 0, s.errors.join(" | "));
+      await s.ctx.close();
+    }
   }
 }
 await browser.close();

@@ -185,14 +185,15 @@ export class SelfTestUi {
     const okCard = `<div class="ag-card ag-st-ok ag-st-tap" data-st="checked-open" role="button" tabindex="0" aria-label="${esc(this._t("stCheckedOpen"))}"><span class="ag-mini ok">${ic("check", 18)}</span><div class="ag-grow"><b>${esc(this._t("stOkTitle"))}</b><small class="ag-t2 ag-block">${esc(this._t("stOkText"))}</small>${d?.checked ? `<small class="ag-t2 ag-block">${esc(this._t("stCheckedRow", { count: d.checked }))}</small>` : ""}</div>${go}</div>`;
     const checkedCard = d?.last ? `<div class="ag-card ag-st-ok ag-st-checkedrow ag-st-tap" data-st="checked-open" role="button" tabindex="0" aria-label="${esc(this._t("stCheckedOpen"))}"><span class="ag-mini">${ic("check", 18)}</span><div class="ag-grow"><b>${esc(this._t("stCheckedRow", { count: d.checked || 0 }))}</b><small class="ag-t2 ag-block">${esc(this._t("stCheckedHint"))}</small></div>${go}</div>` : "";
     const body = list.length ? `${this._groups(list)}${checkedCard}` : okCard;
+    // "Was prüft der Selbsttest?" steht zuoberst, über dem Ergebnis (1.164.1, Wunsch des Nutzers 2026-12-06), die Kachel der Empfangsprüfung zuletzt
     const about = `<details class="ag-st-about"><summary>${ic("info", 16)}<span>${esc(this._t("stAbout"))}</span></summary>${this._lines(this._t("stAboutText"))}<p class="ag-t2 ag-small">${esc(this._t("stWhen", { every: this._every(d?.minutes_disarmed || d?.minutes || 360), armed: this._every(d?.minutes_armed || 60) }))}</p></details>`;
     const dlTile = this._deliveryTile();
     this.host._setHtml(dlg, `<div class="ag-dlg-body ag-st-pop"><div class="ag-pop-head">${iconTitle("stethoscope", `ag-st-av ${this.tone()}`, this._t("stTitle"))}<div class="ag-t2 ag-small ag-st-meta">${esc(meta)}</div></div>
-      <div class="ag-st-list">${body}${about}${dlTile}</div>
+      <div class="ag-st-list">${about}${body}${dlTile}</div>
       <div class="ag-dlg-btns"><button class="ag-btn" data-st="close">${esc(this._t("close"))}</button><button class="ag-btn primary" data-st="run" ${this.busy ? "disabled" : ""}>${ic("refresh", 18)}${esc(this._t("stRun"))}</button></div></div>`);
   }
 
-  // Kachel "Empfangsprüfung" unter "Was prüft der Selbsttest?" (Wunsch des Nutzers 2026-11-30): zeigt auf einen Blick, ob bei allen Handys alles ankommt, und führt über den runden Pfeil
+  // Kachel "Empfangsprüfung" unter dem Ergebnis (Wunsch des Nutzers 2026-11-30; bis 1.164.0 unter "Was prüft der Selbsttest?"): zeigt auf einen Blick, ob bei allen Handys alles ankommt, und führt über den runden Pfeil
   // zur Übersicht der Empfängergruppen. Rechnet nur aus den Daten der Gruppen (`recipient_groups`), nie ein eigener Abruf; ohne eine einzige Gruppe gibt es sie nicht.
   _deliveryTile() {
     const g = this.host.groups;

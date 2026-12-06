@@ -13,11 +13,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 - Plan editor on the computer: the tools in the bar on the left show their name below the symbol, as on the phone; the line below the last tool is gone.
 - Texts speak only of "Backup", no longer of "Alarmageddon backup" (titles of windows, confirmations and the message about a failed automatic backup).
+- Self-test window: "What does the self-test check?" stands at the top, above the result; the tile of the delivery check follows the result.
+- Plan editor: the controls "Turn 90° left", "Turn 90° right", "Reset" (plan image) and "Grid" (control pad) are angular with the symbol in a tile, like "Presets", instead of looking like filter pills; "Grid" shows "on" with frame and tile in the accent colour. On the phone the three buttons of the plan image stand below each other with equal width.
 
 ### Fixed
 
 - Window "View", chapter "Names": the symbols of the two switches stay small and square on the phone (they were stretched wide).
 - Plan editor below a width of 1200 pixels: the tabs of the side panel show the symbol above the name; until now the names were cut off.
+- Plan editor: deleting an area or a zone (in the list, in the side panel and in its window), deleting a floor and removing a sensor from the plan (button and Delete key) now ask first, like everywhere else; an empty floor too, and the text names what is deleted. Until now areas, zones and sensors disappeared at once.
 - Tab bars in several rows (for example the modes on the phone in two rows): the grabbed capsule now follows the finger in every direction, also down, up and diagonally, and the tab under it is chosen (it keeps its size on the way, so a wide tab in between no longer makes it stick). Until now it only moved left and right. In bars with one row, moving up or down first still scrolls the page.
 - Plan editor: the tool "Move" shows arrows in four directions instead of a mouse pointer (also in the side bar on the computer).
 
