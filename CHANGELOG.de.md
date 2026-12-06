@@ -9,6 +9,8 @@ die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
 ## [1.157.0] - 2026-12-06
 
+Enthält die Änderungen aus 1.156.2.
+
 ### Geändert
 
 - Jede Rückfrage im Panel ist jetzt dasselbe kleine Fenster in der Mitte, auch am Handy; der Hintergrund bleibt sichtbar (Mockup `loeschen-bestaetigung-v1`, Variante B). Oben ein Symbol im Kreis (rot beim Löschen, sonst orange), darunter Titel und Text mit dem Namen in Fett, "Abbrechen" links. Abbrechen, Escape oder ein Tipp neben das Fenster schliessen es. Bisher erschien eine Rückfrage je nach Stelle als Blatt von unten, als Fenster über den ganzen Bildschirm oder als schmales Fenster.
@@ -17,6 +19,8 @@ die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 - Empfängergruppen: eine Gruppe von Home Assistant zeigt den Papierkorb ausgegraut (sie lässt sich hier nicht löschen, der Tooltip sagt es); bisher blieb sein Platz leer.
 
 ## [1.156.2] - 2026-12-06
+
+Nicht veröffentlicht; enthalten in 1.157.0.
 
 ### Geändert
 
@@ -3502,7 +3506,6 @@ Erste Vorabversion: der Kern der Alarmanlage mit Unterstützung für Apple HomeK
 - **Sprachen:** Englisch und Deutsch.
 
 [1.157.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.157.0
-[1.156.2]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.156.2
 [1.156.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.156.1
 [1.156.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.156.0
 [1.154.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.154.0
