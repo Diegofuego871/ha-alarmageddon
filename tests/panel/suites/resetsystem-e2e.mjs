@@ -56,7 +56,7 @@ for (const lang of ["de", "en"]) {
     check(`${tag}: richtiger Name (Leerzeichen am Rand egal): Knopf frei`, await s.ev("return !r.querySelector('#ag-reset button[type=\"submit\"]').disabled"));
     await (await s.el('#ag-reset-input')).fill('Garage');
     await s.tap('#ag-reset button[type="submit"]');
-    check(`${tag}: zweite Warnung: Rückfrage mit Namen, Knopf "rot", noch nichts an den Server`, await s.waitFor("const d=r.getElementById('ag-confirm'); return d.open && d.querySelector('h3').textContent.includes('Garage') && !!d.querySelector('[data-c=\"yes\"].danger') && d.querySelector('.ag-t2').textContent.length > 40") && (await s.sim("return (window.__resets || []).length === 0")));
+    check(`${tag}: zweite Warnung: Rückfrage mit Namen, Knopf "rot", noch nichts an den Server`, await s.waitFor("const d=r.getElementById('ag-confirm'); return d.open && d.querySelector('h3').textContent.includes('Garage') && !!d.querySelector('[data-c=\"yes\"].danger') && d.querySelector('.ag-cf-text').textContent.length > 40") && (await s.sim("return (window.__resets || []).length === 0")));
     await s.tap('#ag-confirm [data-c="no"]');
     check(`${tag}: "Abbrechen" in der Rückfrage: nur die Rückfrage schliesst, der Dialog bleibt, nichts zurückgesetzt, Knopf wieder frei`, await s.waitFor("return !r.getElementById('ag-confirm').open && r.getElementById('ag-reset').open && !r.querySelector('#ag-reset button[type=\"submit\"]').disabled") && (await s.sim("return (window.__resets || []).length === 0")));
     await (await s.el('#ag-reset-input')).fill('Garage');

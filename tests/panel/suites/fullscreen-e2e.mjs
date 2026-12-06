@@ -65,12 +65,13 @@ for (const lang of ["de", "en"]) {
     expectFull('"Voreinstellungen"', await probe("ag-presets"));
     check(`${tag}: "Voreinstellungen": alle drei Knöpfe der Leiste sind ganz zu sehen (nichts abgeschnitten)`, await s.ev("const d=r.getElementById('ag-presets'); const bar=d.querySelector(':scope > .ag-dlg-btns'); const bb=bar.getBoundingClientRect(); const btns=[...bar.querySelectorAll('button')]; return btns.length === 3 && btns.every((b) => { const q=b.getBoundingClientRect(); return q.left >= bb.left && q.right <= bb.right + 0.5 && b.scrollWidth <= b.clientWidth + 1; })"));
     await s.page.screenshot({ path: `${outDir}fullscreen-presets-${lang}.png` });
-    // Mit einer Änderung fragt das X nach: die Rückfrage bleibt ein kurzes Blatt von unten
+    // Mit einer Änderung fragt das X nach: seit 1.157.0 ist die Rückfrage das kleine Fenster in der Mitte (nie Vollbild)
     await s.ev("r.getElementById('ag-presets').querySelector('.ag-box').click(); return 1");
     await s.ev("r.getElementById('ag-presets').querySelector(':scope > .ag-dlg-x').click(); return 1");
     await opened("ag-confirm");
     const ask = await probe("ag-confirm");
-    check(`${tag}: Rückfrage "Verwerfen?" bleibt ein kurzes Blatt von unten`, !!ask && !ask.full && ask.h < 420 && ask.bottom === 0, JSON.stringify(ask));
+    const mid = await s.ev("const b=r.getElementById('ag-confirm').getBoundingClientRect(); return Math.abs(b.left + b.width / 2 - innerWidth / 2) < 2 && Math.abs(b.top + b.height / 2 - innerHeight / 2) < 2 && b.width <= 362");
+    check(`${tag}: Rückfrage "Verwerfen?" ist das kleine Fenster in der Mitte`, !!ask && !ask.full && ask.h < 420 && ask.bottom > 0 && mid, JSON.stringify(ask));
     await s.ev("r.getElementById('ag-confirm').querySelector('[data-c=\"yes\"]').click(); return 1");
     await s.waitFor("return !r.getElementById('ag-confirm').open && !r.getElementById('ag-presets').open");
 

@@ -7,6 +7,15 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.157.0] - 2026-12-06
+
+### Changed
+
+- Every question in the panel is now the same small window in the middle of the screen, also on a phone; the background stays visible (mockup `loeschen-bestaetigung-v1`, variant B). At the top is an icon in a circle (red for deleting, orange otherwise), then the title and the text with the name in bold, "Cancel" on the left. Cancel, Escape or a tap next to the window close it. Before, a question opened as a sheet from the bottom, a full-screen window or a narrow window, depending on the place.
+- Deleting asks the same way everywhere and the button always says "Delete" in red: actions, groups, rules and steps of the monitoring, incidents, alarms, backups (before with a green button), codes, recipient groups, HealthCheck services, own sounds and floors. Titles say "… delete?" instead of "… remove?". The backup question names the backup.
+- "Discard changes?" and the questions of the setup wizard use the same window.
+- Recipient groups: a group of Home Assistant shows the bin greyed out (it cannot be deleted here, the tooltip says so); before, its place was empty.
+
 ## [1.156.2] - 2026-12-06
 
 ### Changed
@@ -3492,6 +3501,7 @@ First pre-release: the alarm core with Apple HomeKit support. The graphical setu
 - **Restart:** state, delays and alarm continue after a restart or when the options change. An entry delay that ran out during the restart becomes an alarm. A sensor that comes back from "unavailable" as open does not trigger.
 - **Languages:** English and German.
 
+[1.157.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.157.0
 [1.156.2]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.156.2
 [1.156.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.156.1
 [1.156.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.156.0

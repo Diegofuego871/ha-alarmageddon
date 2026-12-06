@@ -528,5 +528,15 @@ export const bkAboutBody = (text) => {
   return open ? out + "</ul>" : out;
 };
 // Titel eines Fensters mit der roten Symbolkachel der Danger Zone (Zurücksetzen, Löschen, Entfernen; 1.99.0)
+// Rückfrage (1.157.0, Mockup loeschen-bestaetigung-v1, Variante B, Entscheid des Nutzers 2026-12-06): jede Rückfrage ist dasselbe kleine
+// Fenster in der Mitte (`dialog.ag-cfdlg`), Symbol im Kreis oben (rot beim Löschen, sonst orange), Titel und Text mittig, Knöpfe gleich breit.
+// Der erste Name in "" steht fett. `buttons` ist fertiges HTML (Abbrechen immer links), `note` ein Hinweis darunter, `stack` Knöpfe untereinander.
+export function askHtml(icon, title, text, buttons, { danger = false, note = "", stack = false } = {}) {
+  const body = esc(text).replace(/&quot;([^&]+?)&quot;/, "<b>&quot;$1&quot;</b>");
+  return `<div class="ag-cf"><span class="ag-cf-ic ${danger ? "danger" : ""}" aria-hidden="true">${ic(icon, 26)}</span><h3 class="ag-ttl ag-cf-t">${esc(title)}</h3>`
+    + `${text ? `<div class="ag-cf-text">${body}</div>` : ""}${note ? `<small class="ag-warntext ag-cf-note">${ic("alert", 14)} ${esc(note)}</small>` : ""}`
+    + `<div class="ag-cf-btns ${stack ? "stack" : ""}">${buttons}</div></div>`;
+}
+
 export const dangerTitle = (icon, text) => `<h3 class="ag-ttl ag-ttl-danger"><span class="ag-oav ag-ttl-av ag-oav-danger" aria-hidden="true">${ic(icon, 24)}</span><span>${esc(text)}</span></h3>`;
 export const chapter = (title, body, hint = "", extra = "") => `<section class="ag-chap ${extra}"><h3 class="ag-chap-t">${esc(title)}</h3>${hint ? `<p class="ag-chap-h">${esc(hint)}</p>` : ""}${body}</section>`;

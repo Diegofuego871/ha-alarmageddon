@@ -34,15 +34,22 @@ for (const lang of ["de", "en"]) {
     }
     // Rückfragen und kleine Fenster: Titel mit Symbolkachel (1.99.0, Meldung des Nutzers 2026-11-29), nicht schlichter Text
     const TILES = [
-      { name: "Rückfrage (_confirm)", id: "ag-confirm", open: "r.host._confirm('Titel', 'Text', 'OK'); return 1", cls: "ag-tint-exit" },
-      { name: "Zweite Warnung (_confirm, rot)", id: "ag-confirm", open: "r.host._confirm('Titel', 'Text', 'OK', true, 'restore'); return 1", cls: "ag-oav-danger" },
-      { name: "Änderungen verwerfen", id: "ag-discard", open: "r.host._dirty = () => true; r.host._guard(() => 1); return 1", cls: "ag-tint-exit" },
-      { name: "Backup löschen", id: "ag-codes", open: "r.host.systemUi.backups = [{ id: 'b1', name: 'Test', created: new Date().toISOString() }]; r.host.systemUi.openDeleteBackup('b1'); return 1", cls: "ag-oav-danger" },
-      { name: "Code entfernen", id: "ag-codes", open: "r.host.systemUi.system = r.host.systemUi.system || {}; r.host.systemUi.system.codes = [{ id: 'c1', name: 'Test' }]; r.host.systemUi.openRemoveCode('c1'); return 1", cls: "ag-oav-danger" },
+      // 1.157.0: jede Rückfrage ist dasselbe kleine Fenster (common.js askHtml): Symbol im Kreis, rot beim Löschen, sonst orange
+      { name: "Zweite Warnung (_confirm, rot)", id: "ag-confirm", open: "r.host._confirm('Titel', 'Text', 'OK', true, 'restore'); return 1", cf: true, danger: true },
+      { name: "Rückfrage ohne Löschen (_confirm)", id: "ag-confirm", open: "r.host._confirm('Titel', 'Text', 'OK'); return 1", cf: true, danger: false },
+      { name: "Änderungen verwerfen", id: "ag-discard", open: "r.host._dirty = () => true; r.host._guard(() => 1); return 1", cf: true, danger: false },
+      { name: "Backup löschen", id: "ag-confirm", open: "r.host.systemUi.backups = [{ id: 'b1', name: 'Test', created: new Date().toISOString() }]; r.host.systemUi.openDeleteBackup('b1'); return 1", cf: true, danger: true },
+      { name: "Code löschen", id: "ag-confirm", open: "r.host.systemUi.system = r.host.systemUi.system || {}; r.host.systemUi.system.codes = [{ id: 'c1', name: 'Test' }]; r.host.systemUi.openRemoveCode('c1'); return 1", cf: true, danger: true },
       { name: "Code eingeben", id: "ag-code", open: "r.host._openCode(r.host._system(), 'off'); return 1", cls: "ag-tint-codes" },
     ];
     for (const d of TILES) {
       await s.ev(d.open);
+      if (d.cf) {
+        const c = await s.ev(`const d=r.getElementById('${d.id}'); const b=d.getBoundingClientRect(); const i=d.querySelector('.ag-cf-ic'); return { open: d.open, svg: !!i?.querySelector('svg'), size: i ? Math.round(i.getBoundingClientRect().width) : 0, danger: !!i?.classList.contains('danger'), title: !!d.querySelector('h3.ag-ttl.ag-cf-t'), small: b.width <= 362, mid: Math.abs(b.left + b.width / 2 - innerWidth / 2) < 2 && Math.abs(b.top + b.height / 2 - innerHeight / 2) < 2, x: !!d.querySelector('[data-dlg-x]') }`);
+        check(`${tag}: ${d.name}: die einheitliche Rückfrage (Symbol im Kreis ${d.danger ? "rot" : "orange"}, klein in der Mitte, ohne X)`, c.open && c.svg && c.size >= 50 && c.danger === d.danger && c.title && c.small && c.mid && !c.x, JSON.stringify(c));
+        await s.ev(`const d=r.getElementById('${d.id}'); d.close(); return 1`);
+        continue;
+      }
       const t = await s.ev(`const d=r.getElementById('${d.id}'); const h=d.querySelector('h3.ag-ttl'); const av=h?.querySelector('.ag-ttl-av'); return { open: d.open, svg: !!av?.querySelector('svg'), tile: av ? Math.round(av.getBoundingClientRect().width) : 0, cls: !!av?.classList.contains('${d.cls}'), plain: !!d.querySelector('h3:not(.ag-ttl)') }`);
       check(`${tag}: ${d.name}: Titel mit Symbolkachel (h3.ag-ttl, Klasse ${d.cls}), kein schlichter Titel`, t.open && t.svg && t.tile >= 34 && t.cls && !t.plain, JSON.stringify(t));
       await s.ev(`const d=r.getElementById('${d.id}'); d.close(); return 1`);

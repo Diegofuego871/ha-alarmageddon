@@ -574,7 +574,7 @@ export class SystemUi {
     if (!sound) return;
     const u = usage(h, id);
     const text = this._t(u.steps > 1 ? "csDeleteUsedMany" : u.steps ? "csDeleteUsed" : "csDeleteText", { name: sound.name, n: u.steps, systems: u.systems.join(", ") });
-    if (!(await h._confirm(this._t("csDeleteTitle", { name: sound.name }), text, this._t("csDelete")))) return;
+    if (!(await h._confirm(this._t("csDeleteTitle", { name: sound.name }), text, this._t("deleteOk"), true))) return;
     try {
       const res = await h._hass.callWS({ type: "alarmageddon/delete_sound", sound_id: id });
       h._data.custom_sounds = res.sounds;
@@ -866,25 +866,23 @@ export class SystemUi {
     }
   }
 
-  openDeleteBackup(id) {
+  // Rückfrage wie überall (1.157.0, host._confirm): ein kleines Fenster in der Mitte über der Liste der Backups
+  async openDeleteBackup(id) {
     const b = (this.backups || []).find((x) => x.id === id);
     if (!b) return;
     const lang = this.host._lang || "en";
-    const dlg = this._codeDlg(false);
-    dlg.innerHTML = `<div class="ag-dlg-body">${dangerTitle("trash", this._t("bkDeleteTitle"))}<div class="ag-t2">${esc(b.created ? new Date(b.created).toLocaleString(lang, { dateStyle: "medium", timeStyle: "short" }) : "")}</div>
-      <div class="ag-dlg-err" aria-live="polite"></div>
-      <div class="ag-dlg-btns"><button class="ag-btn" data-sys="code-close">${esc(this._t("cancel"))}</button><button class="ag-btn primary" data-sys="bk-delete-go" data-id="${esc(id)}">${esc(this._t("bkDelete"))}</button></div></div>`;
-    dlg.showModal();
+    const when = b.created ? new Date(b.created).toLocaleString(lang, { dateStyle: "medium", timeStyle: "short" }) : "";
+    const name = b.name || this._t("bkDeleteUnnamed", { when });
+    if (await this.host._confirm(this._t("bkDeleteTitle"), this._t("bkDeleteText", { name }), this._t("deleteOk"), true)) await this.deleteBackup(id);
   }
 
   async deleteBackup(id) {
     try {
       const res = await this.host._hass.callWS({ type: "alarmageddon/backup_delete", backup_id: id });
       this.backups = res.backups || [];
-      this._codeDlg().close();
       this.renderBackups();
     } catch (err) {
-      this._codeError(this._t("errGeneric", { message: errText(err) }));
+      this.host._toast(this._t("errGeneric", { message: errText(err) }));
     }
   }
 
@@ -1178,14 +1176,11 @@ export class SystemUi {
       : this._t("codeWeak", { reasons: found.map((k) => this._t(`codeWeak_${k}`)).join(", ") });
   }
 
-  openRemoveCode(id) {
+  // Rückfrage wie überall (1.157.0, host._confirm)
+  async openRemoveCode(id) {
     const c = (this.system.codes || []).find((x) => x.id === id);
     if (!c) return;
-    const dlg = this._codeDlg(false);
-    dlg.innerHTML = `<div class="ag-dlg-body">${dangerTitle("trash", this._t("codeRemoveTitle"))}<div class="ag-t2">${esc(this._t("codeRemoveText", { name: c.name }))}</div>
-      <div class="ag-dlg-err" aria-live="polite"></div>
-      <div class="ag-dlg-btns"><button class="ag-btn" data-sys="code-close">${esc(this._t("cancel"))}</button><button class="ag-btn danger" data-sys="code-remove" data-id="${esc(id)}">${ic("trash", 18)}${esc(this._t("remove"))}</button></div></div>`;
-    dlg.showModal();
+    if (await this.host._confirm(this._t("codeRemoveTitle"), this._t("codeRemoveText", { name: c.name }), this._t("deleteOk"), true)) await this.removeCode(id);
   }
 
   _codeError(text) {
@@ -1246,11 +1241,10 @@ export class SystemUi {
       await this.host._hass.callWS({ type: "alarmageddon/remove_code", entry_id: this.system.entry_id, code_id: id });
       this.system.codes = (this.system.codes || []).filter((c) => c.id !== id);
       this._afterCodeGone(this.system);
-      this._codeDlg().close();
       this.render();
       this.host._fetch();
     } catch (err) {
-      this._codeError(this._codeErrText(err));
+      this.host._toast(this._codeErrText(err));
     }
   }
 
@@ -1569,8 +1563,6 @@ export class SystemUi {
       this.restoreBackup(el.dataset.id);
     } else if (act === "bk-delete") {
       this.openDeleteBackup(el.dataset.id);
-    } else if (act === "bk-delete-go") {
-      this.deleteBackup(el.dataset.id);
     } else if (act === "export") {
       this.exportBackup();
     } else if (act === "rs") {
@@ -1610,8 +1602,6 @@ export class SystemUi {
       this._codeDlg().close();
     } else if (act === "code-save") {
       this.saveCode();
-    } else if (act === "code-remove") {
-      this.removeCode(el.dataset.id);
     } else {
       return false;
     }

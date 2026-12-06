@@ -977,7 +977,7 @@ export class MonitorUi {
       // Rückfrage vor dem Löschen (1.155.0, Wunsch des Nutzers 2026-12-05, wie bei den Aktionen); gelöscht wird nur aus dem Entwurf
       const rule = d.monitors[i];
       if (!rule) return true;
-      this.host._confirm(this._t("monDelTitle"), this._t("monDelText", { name: rule.name || this._t("monDelete") }), this._t("stepDelOk"), true, "trash").then((ok) => {
+      this.host._confirm(this._t("monDelTitle"), this._t("monDelText", { name: rule.name || this._t("monDelete") }), this._t("deleteOk"), true).then((ok) => {
         const now = this.draft?.monitors;
         if (!ok || !now || now[i] !== rule) return;
         now.splice(i, 1);
@@ -1003,7 +1003,7 @@ export class MonitorUi {
       const step = list?.[k];
       if (!step) return true;
       const name = el.closest(".ag-wf-step")?.querySelector(".ag-wf-text > b")?.textContent.trim() || this._t("stepDelete");
-      this.host._confirm(this._t("stepDelTitle"), this._t("stepDelText", { name }), this._t("stepDelOk"), true, "trash").then((ok) => {
+      this.host._confirm(this._t("stepDelTitle"), this._t("stepDelText", { name }), this._t("deleteOk"), true).then((ok) => {
         const now = this.draft?.monitors[i]?.[`steps_${zone}`];
         if (!ok || !now || now[k] !== step) return;
         now.splice(k, 1);

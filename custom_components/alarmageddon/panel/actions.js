@@ -2664,7 +2664,7 @@ export class ActionsUi {
       if (!step) return true;
       const group = step.type === "group";
       const name = (() => { const c = el.closest(".ag-wf-step"); return (group ? c?.querySelector(":scope > .ag-wf-ghead .ag-wf-gpill > span") : c?.querySelector(":scope > .ag-wf-text > b"))?.textContent.trim(); })() || this._t(group ? "grpTitle" : "stepDelete");
-      this.host._confirm(this._t(group ? "stepDelGroupTitle" : "stepDelTitle"), this._t(group ? "stepDelGroupText" : "stepDelText", { name }), this._t("stepDelOk"), true, "trash").then((ok) => {
+      this.host._confirm(this._t(group ? "stepDelGroupTitle" : "stepDelTitle"), this._t(group ? "stepDelGroupText" : "stepDelText", { name }), this._t("deleteOk"), true).then((ok) => {
         const now = this.steps(zone);
         if (!ok || now[i] !== step) return; // nur die Aktion, nach der gefragt wurde
         this._setSteps(now.filter((_s, k) => k !== i), zone);

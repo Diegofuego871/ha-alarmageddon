@@ -568,7 +568,7 @@ export class LogUi {
     const h = this.host;
     const w = this.watch().find((x) => x.id === id);
     if (!w || this.deleting) return;
-    if (!(await h._confirm(this._t("wtDeleteTitle"), this._t("wtDeleteText", { rule: w.rule || "?", time: this._day(w.start) }), this._t("logDeleteOk"), true, "trash"))) return;
+    if (!(await h._confirm(this._t("wtDeleteTitle"), this._t("wtDeleteText", { rule: w.rule || "?", time: this._day(w.start) }), this._t("deleteOk"), true))) return;
     this.deleting = true;
     try {
       await h._hass.callWS({ type: "alarmageddon/delete_incident", entry_id: entryId, incident: id });
@@ -779,7 +779,7 @@ export class LogUi {
     const record = this.incidents().find((r) => r.id === id);
     if (!record || this.deleting) return;
     const text = this._t("logDeleteText", { system: record.system, time: `${this._day(record.start)}` });
-    if (!(await h._confirm(this._t("logDeleteTitle"), text, this._t("logDeleteOk")))) return;
+    if (!(await h._confirm(this._t("logDeleteTitle"), text, this._t("deleteOk"), true))) return;
     this.deleting = true;
     try {
       await h._hass.callWS({ type: "alarmageddon/delete_recording", entry_id: entryId, recording: id });

@@ -6,7 +6,7 @@
 // "Weiter" speichert den Schritt; der Server merkt sich den Schritt, damit es nach "Später" genau dort weitergeht.
 
 const V = new URL(import.meta.url).search;
-const { ic, esc, onceBtn, DC, DEFAULT_PRESETS, OPENINGS, MOTION, AIR, measureKind, MODE_KEY, MODE_ICON, errText, matchQuery, searchField, rowIcon, iconTitle } = await import(`./common.js${V}`);
+const { ic, esc, onceBtn, DC, DEFAULT_PRESETS, OPENINGS, MOTION, AIR, measureKind, MODE_KEY, MODE_ICON, errText, matchQuery, searchField, rowIcon, iconTitle, askHtml } = await import(`./common.js${V}`);
 const { NOTIFY_ICON, NOTIFY_TONE } = await import(`./notify.js${V}`);
 const { celebrate, chipSvg } = await import(`./celebrate.js${V}`);
 
@@ -1053,13 +1053,14 @@ export class WizardUi {
     const dlg = this.host._root.getElementById("ag-wzask");
     if (!dlg || !this.ask) return;
     const t = (k) => esc(this._t(k));
+    // 1.157.0: dasselbe kleine Fenster wie jede Rückfrage (common.js askHtml)
     dlg.innerHTML = this.ask.kind === "dirty"
-      ? `<div class="ag-dlg-body">${iconTitle("alert", "ag-tint ag-tint-exit on", this._t("wzDirtyTitle"))}<div class="ag-t2">${t("wzDirtyText")}</div>
-        <div class="ag-dlg-btns"><button class="ag-btn" data-wz="ask-close">${t("cancel")}</button><button class="ag-btn primary" data-wz="dirty-go">${t("wzDirtyGo")}</button></div></div>`
-      : `<div class="ag-dlg-body ag-wz-ask">${iconTitle("clock", "ag-tint ag-tint-wizard on", this._t("wzAskTitle"))}<div class="ag-t2">${t("wzAskText")}</div>
-        <button class="ag-btn primary" data-wz="ask-later">${ic("clock", 18)}<span><b>${t("wzAskTomorrow")}</b><small>${t("wzAskTomorrowHint")}</small></span></button>
+      ? askHtml("alert", this._t("wzDirtyTitle"), this._t("wzDirtyText"),
+        `<button class="ag-btn" data-wz="ask-close">${t("cancel")}</button><button class="ag-btn primary" data-wz="dirty-go">${t("wzDirtyGo")}</button>`)
+      : `<div class="ag-wz-ask">${askHtml("clock", this._t("wzAskTitle"), this._t("wzAskText"),
+        `<button class="ag-btn primary" data-wz="ask-later">${ic("clock", 18)}<span><b>${t("wzAskTomorrow")}</b><small>${t("wzAskTomorrowHint")}</small></span></button>
         <button class="ag-btn" data-wz="ask-hide">${ic("eyeOff", 18)}<span><b>${t("wzAskHide")}</b><small>${t("wzAskHideHint")}</small></span></button>
-        <button class="ag-btn" data-wz="ask-close">${ic("undo", 18)}<span><b>${t("wzAskStay")}</b></span></button></div>`;
+        <button class="ag-btn" data-wz="ask-close">${ic("undo", 18)}<span><b>${t("wzAskStay")}</b></span></button>`, { stack: true })}</div>`;
     if (!dlg.open) dlg.showModal();
   }
 

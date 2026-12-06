@@ -109,12 +109,14 @@ for (const lang of ["de", "en"]) {
 
     // ----- Entfernen -----
     await s.tap('#ag-grouplist tr[data-group="g_gaeste"] [data-grp="del"]');
-    check(`${tag}: Entfernen fragt mit dem Namen der Gruppe und ihrem Dienst; die Rückfrage trägt die rote Kachel`, await s.waitFor("const d=r.getElementById('ag-group'); return d.open && d.querySelector('h3.ag-ttl-danger') && d.innerText.includes('Gäste') && d.innerText.includes('notify.gaste')"));
-    await s.tap('#ag-group [data-grp="form-close"]');
-    check(`${tag}: Abbrechen entfernt nichts`, await s.waitFor("return !r.getElementById('ag-group').open") && await s.ev("return !!r.querySelector('#ag-grouplist tr[data-group=\"g_gaeste\"]')"));
+    // 1.157.0: die einheitliche Rückfrage (kleines Fenster in der Mitte, roter Kreis)
+    check(`${tag}: Löschen fragt mit dem Namen der Gruppe und ihrem Dienst; die Rückfrage trägt den roten Kreis`, await s.waitFor("const d=r.getElementById('ag-confirm'); return d.open && d.querySelector('.ag-cf-ic.danger') && d.innerText.includes('Gäste') && d.innerText.includes('notify.gaste')"));
+    await s.tap('#ag-confirm [data-c="no"]');
+    check(`${tag}: Abbrechen löscht nichts`, await s.waitFor("return !r.getElementById('ag-confirm').open") && await s.ev("return !!r.querySelector('#ag-grouplist tr[data-group=\"g_gaeste\"]')"));
     await s.tap('#ag-grouplist tr[data-group="g_gaeste"] [data-grp="del"]');
-    await s.tap('#ag-group [data-grp="remove-go"]');
-    check(`${tag}: Entfernen löscht die Gruppe und ihren Dienst; die Liste folgt`, await s.waitFor("const d=r.getElementById('ag-grouplist'); return !r.getElementById('ag-group').open && !d.querySelector('tr[data-group=\"g_gaeste\"]')") && await s.ev("return !(r.host._data.notify_services || []).includes('notify.gaste')"));
+    await s.waitFor("return r.getElementById('ag-confirm').open");
+    await s.tap('#ag-confirm [data-c="yes"]');
+    check(`${tag}: Löschen entfernt die Gruppe und ihren Dienst; die Liste folgt`, await s.waitFor("const d=r.getElementById('ag-grouplist'); return !r.getElementById('ag-confirm').open && !d.querySelector('tr[data-group=\"g_gaeste\"]')") && await s.ev("return !(r.host._data.notify_services || []).includes('notify.gaste')"));
     check(`${tag}: keine Fehler der Seite`, s.errors.length === 0, s.errors.join(" | "));
     await s.ctx.close();
 

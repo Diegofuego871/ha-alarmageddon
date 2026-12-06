@@ -418,7 +418,7 @@ export class HealthCheckUi {
     const h = this.host;
     const item = this.items.find((i) => i.id === id);
     if (!item) return;
-    const ok = await h._confirm(this._t("hcDeleteTitle"), this._t("hcDeleteText", { name: item.name || item.url }), this._t("remove"));
+    const ok = await h._confirm(this._t("hcDeleteTitle"), this._t("hcDeleteText", { name: item.name || item.url }), this._t("deleteOk"), true);
     if (!ok) return;
     try {
       const res = await h._hass.callWS({ type: "alarmageddon/healthcheck_delete", check_id: id });

@@ -1429,7 +1429,7 @@ export class PlanEditUi {
     const fl = this.draft.floors.find((x) => x.id === id);
     if (!fl) return;
     if (fl.marks.length || fl.rooms.length) {
-      const ok = await this.host._confirm(this._t("plDeleteTitle"), this._t("plDeleteText", { rooms: this._nRooms(fl.rooms), sensors: this._nSensors(fl.marks.length) }), this._t("plDelete"), true, "trash");
+      const ok = await this.host._confirm(this._t("plDeleteTitle"), this._t("plDeleteText", { rooms: this._nRooms(fl.rooms), sensors: this._nSensors(fl.marks.length) }), this._t("deleteOk"), true);
       if (!ok) return;
     }
     this._edit(() => (this.draft.floors = this.draft.floors.filter((x) => x.id !== id)));

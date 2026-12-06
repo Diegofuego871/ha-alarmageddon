@@ -9,7 +9,7 @@ const V = new URL(import.meta.url).search;
 // erschien erst nach einem Dutzend Anfragen hintereinander. panel.html meldet die Dateien zusätzlich vorab an (modulepreload).
 const [
   { pickLang, translate }, { CSS },
-  { ic, esc, MODE_ICON, MODE_KEY, ARMED, DC, GONE, POLL_MS, SOFT_MS, WS_TIMEOUT_MS, errText, isConnectionError, LOW_BATTERY, copyBtn, copyValue, chapter, iconTitle, dangerTitle, bkAboutBody, accentColor, motionColor, MOTION_FALLBACK, accentGrid, volumeClamp, volumePaint },
+  { ic, esc, MODE_ICON, MODE_KEY, ARMED, DC, GONE, POLL_MS, SOFT_MS, WS_TIMEOUT_MS, errText, isConnectionError, LOW_BATTERY, copyBtn, copyValue, chapter, iconTitle, dangerTitle, askHtml, bkAboutBody, accentColor, motionColor, MOTION_FALLBACK, accentGrid, volumeClamp, volumePaint },
   { ListUi }, { SensorsUi }, { SystemUi }, { ActionsUi }, { NotifyUi }, { LogUi }, { SensorView }, { loaderHtml, loaderStart }, { filePicked }, { SelfTestUi }, { HealthCheckUi }, { HealthLogView }, { WizardUi }, { GroupsUi }, { PlanUi }, { PlanEditUi }, { ReplayUi },
 ] = await Promise.all(["strings", "styles", "common", "list", "sensors", "system", "actions", "notify", "log", "sensorview", "loader", "customsounds", "selftest", "healthcheck", "healthlog", "wizard", "groups", "plan", "planedit", "replay"].map((name) => import(`./${name}.js${V}`)));
 /** Nach so langer Abwesenheit startet das Panel wieder auf der Übersicht (Merkzettel für Reiter und Unterreiter) */
@@ -121,9 +121,9 @@ class AlarmageddonPanel extends HTMLElement {
 
   _init() {
     this._root.innerHTML = `<style>${CSS}</style><div class="ag-root"><div class="ag-content"></div>
-      <dialog class="ag-dlg" id="ag-code"></dialog><dialog class="ag-dlg" id="ag-rename"></dialog><dialog class="ag-dlg" id="ag-add"></dialog><dialog class="ag-dlg ag-wide" id="ag-accent"></dialog><dialog class="ag-dlg" id="ag-reset"></dialog><dialog class="ag-dlg" id="ag-delete"></dialog><dialog class="ag-dlg" id="ag-discard"></dialog><dialog class="ag-dlg" id="ag-view"></dialog>
+      <dialog class="ag-dlg" id="ag-code"></dialog><dialog class="ag-dlg" id="ag-rename"></dialog><dialog class="ag-dlg" id="ag-add"></dialog><dialog class="ag-dlg ag-wide" id="ag-accent"></dialog><dialog class="ag-dlg" id="ag-reset"></dialog><dialog class="ag-dlg" id="ag-delete"></dialog><dialog class="ag-dlg ag-cfdlg" id="ag-discard"></dialog><dialog class="ag-dlg" id="ag-view"></dialog>
       <dialog class="ag-dlg ag-wide" id="ag-presets"></dialog><dialog class="ag-dlg ag-wide" id="ag-papply"></dialog><dialog class="ag-dlg ag-wide" id="ag-rtlist"></dialog><dialog class="ag-dlg ag-wide" id="ag-bklist"></dialog><dialog class="ag-dlg ag-wide" id="ag-cslist"></dialog><dialog class="ag-dlg ag-wide" id="ag-codelist"></dialog><dialog class="ag-dlg ag-wide" id="ag-grouplist"></dialog><dialog class="ag-dlg ag-wide" id="ag-group"></dialog><dialog class="ag-dlg ag-wide ag-svdlg" id="ag-dlview"></dialog><dialog class="ag-dlg ag-sheetdlg" id="ag-sheet"></dialog>
-      <dialog class="ag-dlg ag-wide" id="ag-ntex"></dialog><dialog class="ag-dlg ag-wide" id="ag-step"></dialog><dialog class="ag-dlg ag-wide" id="ag-xfer"></dialog><dialog class="ag-dlg ag-wide" id="ag-mon"></dialog><dialog class="ag-dlg ag-wide" id="ag-monstep"></dialog><dialog class="ag-dlg" id="ag-codes"></dialog><dialog class="ag-dlg" id="ag-confirm"></dialog><dialog class="ag-dlg ag-wide" id="ag-pick"></dialog><dialog class="ag-dlg ag-wide ag-svdlg" id="ag-sensor"></dialog><dialog class="ag-dlg ag-wide" id="ag-selftest"></dialog><dialog class="ag-dlg ag-wide" id="ag-stchecked"></dialog><dialog class="ag-dlg ag-wide" id="ag-hclist"></dialog><dialog class="ag-dlg ag-wide ag-svdlg" id="ag-hclog"></dialog><dialog class="ag-dlg ag-wide" id="ag-hcform"></dialog><dialog class="ag-dlg" id="ag-wzask"></dialog><dialog class="ag-dlg ag-wide" id="ag-ntkind"></dialog><dialog class="ag-dlg ag-wide" id="ag-wzpick"></dialog>
+      <dialog class="ag-dlg ag-wide" id="ag-ntex"></dialog><dialog class="ag-dlg ag-wide" id="ag-step"></dialog><dialog class="ag-dlg ag-wide" id="ag-xfer"></dialog><dialog class="ag-dlg ag-wide" id="ag-mon"></dialog><dialog class="ag-dlg ag-wide" id="ag-monstep"></dialog><dialog class="ag-dlg" id="ag-codes"></dialog><dialog class="ag-dlg ag-cfdlg" id="ag-confirm"></dialog><dialog class="ag-dlg ag-wide" id="ag-pick"></dialog><dialog class="ag-dlg ag-wide ag-svdlg" id="ag-sensor"></dialog><dialog class="ag-dlg ag-wide" id="ag-selftest"></dialog><dialog class="ag-dlg ag-wide" id="ag-stchecked"></dialog><dialog class="ag-dlg ag-wide" id="ag-hclist"></dialog><dialog class="ag-dlg ag-wide ag-svdlg" id="ag-hclog"></dialog><dialog class="ag-dlg ag-wide" id="ag-hcform"></dialog><dialog class="ag-dlg ag-cfdlg" id="ag-wzask"></dialog><dialog class="ag-dlg ag-wide" id="ag-ntkind"></dialog><dialog class="ag-dlg ag-wide" id="ag-wzpick"></dialog>
       <dialog class="ag-dlg ag-pl-dlg" id="ag-planedit"></dialog><dialog class="ag-dlg ag-pl-dlg ag-rp-dlg" id="ag-replay"></dialog><dialog class="ag-dlg ag-wide" id="ag-plfloors"></dialog><dialog class="ag-dlg ag-wide" id="ag-plfloor"></dialog><dialog class="ag-dlg ag-wide" id="ag-plroom"></dialog><dialog class="ag-dlg" id="ag-plmark"></dialog><dialog class="ag-dlg" id="ag-senalias"></dialog></div>`;
     this._content = this._root.querySelector(".ag-content");
     if (typeof ResizeObserver !== "undefined") new ResizeObserver(() => this._stickySync()).observe(this._content);
@@ -2036,8 +2036,8 @@ class AlarmageddonPanel extends HTMLElement {
     if (!this._dirty()) return action();
     this._pending = action;
     const dlg = this._root.getElementById("ag-discard");
-    dlg.innerHTML = `<div class="ag-dlg-body">${iconTitle("alert", "ag-tint ag-tint-exit on", this._t("discardTitle"))}<div class="ag-t2">${esc(this._t("discardText"))}</div>
-      <div class="ag-dlg-btns"><button class="ag-btn" data-act="discard">${esc(this._t("discard"))}</button><button class="ag-btn primary" data-act="keep">${esc(this._t("keepEditing"))}</button></div></div>`;
+    dlg.innerHTML = askHtml("alert", this._t("discardTitle"), this._t("discardText"),
+      `<button class="ag-btn" data-act="discard">${esc(this._t("discard"))}</button><button class="ag-btn primary" data-act="keep">${esc(this._t("keepEditing"))}</button>`);
     dlg.showModal();
     dlg.querySelector('[data-act="keep"]').focus();
   }
@@ -2052,14 +2052,14 @@ class AlarmageddonPanel extends HTMLElement {
 
   _initDialogs() {
     const decorate = (dlg) => {
-      if (dlg.id === "ag-discard" || dlg.querySelector(":scope > .ag-dlg-x") || !dlg.firstElementChild) return;
+      if (dlg.classList.contains("ag-cfdlg") || dlg.querySelector(":scope > .ag-dlg-x") || !dlg.firstElementChild) return;
       dlg.insertAdjacentHTML("afterbegin", `<button type="button" class="ag-dlg-x" data-dlg-x title="${esc(this._t("close"))}" aria-label="${esc(this._t("close"))}">${ic("close", 18)}</button>`);
     };
     // Handy: jedes Fenster füllt den Bildschirm, die Leiste mit den Knöpfen steht ganz unten und scrollt nie mit. Dafür kommt sie
     // aus dem scrollenden Inhalt heraus direkt ins Fenster (nach jedem Neuzeichnen wieder). Ausnahme: ein Formular als Inhalt
     // (Umbenennen, Code): dort bleibt sie im Formular, damit "Speichern" es abschickt; diese Fenster scrollen nicht.
     const dock = (dlg) => {
-      if (!this.hasAttribute("narrow") || dlg.id === "ag-discard" || dlg.id === "ag-confirm") return;
+      if (!this.hasAttribute("narrow") || dlg.classList.contains("ag-cfdlg")) return;
       const body = dlg.querySelector(":scope > .ag-dlg-body");
       const bar = body && body.tagName !== "FORM" ? body.querySelector(":scope > .ag-dlg-btns:last-child") : null;
       if (!bar) return;
@@ -2095,7 +2095,7 @@ class AlarmageddonPanel extends HTMLElement {
         }
         const c = this._content;
         const top = this._dlgScroll;
-        if (!c || top === undefined || dlg.id === "ag-confirm") return;
+        if (!c || top === undefined || dlg.classList.contains("ag-cfdlg")) return;
         c.scrollTop = top;
         window.requestAnimationFrame(() => (c.scrollTop = top));
       });
@@ -2106,7 +2106,7 @@ class AlarmageddonPanel extends HTMLElement {
           ev.preventDefault();
           return;
         }
-        if (dlg.id === "ag-discard" || dlg.id === "ag-confirm" || !this._dlgDirty(dlg)) return;
+        if (dlg.classList.contains("ag-cfdlg") || !this._dlgDirty(dlg)) return;
         ev.preventDefault();
         this._dlgAskClose(dlg);
       });
@@ -2160,7 +2160,12 @@ class AlarmageddonPanel extends HTMLElement {
   _onDlgClick(ev) {
     if (this._dlgConfirmed) return;
     const dlg = ev.target.closest?.("dialog.ag-dlg");
-    if (!dlg || dlg.id === "ag-confirm" || dlg.id === "ag-discard") return;
+    if (!dlg) return;
+    // Rückfrage: ein Tipp neben das Fenster (auf den Hintergrund) wirkt wie "Abbrechen"
+    if (dlg.classList.contains("ag-cfdlg")) {
+      if (ev.target === dlg) dlg.querySelector('[data-c="no"], [data-act="keep"], [data-wz="ask-close"]')?.click();
+      return;
+    }
     const x = ev.target.closest("[data-dlg-x]");
     const cancel = ev.target.closest(DLG_CANCEL);
     if (!x && !cancel) return;
@@ -2175,11 +2180,12 @@ class AlarmageddonPanel extends HTMLElement {
   }
 
   // Einfache Rückfrage; löst mit true oder false auf
-  _confirm(title, text, okLabel, danger = false, icon = "alert") {
+  _confirm(title, text, okLabel, danger = false, icon = "alert", note = "") {
     const dlg = this._root.getElementById("ag-confirm");
     return new Promise((resolve) => {
-      dlg.innerHTML = `<div class="ag-dlg-body">${danger ? dangerTitle(icon, title) : iconTitle(icon, "ag-tint ag-tint-exit on", title)}<div class="ag-t2">${esc(text)}</div>
-        <div class="ag-dlg-btns"><button class="ag-btn" data-c="no">${esc(this._t("cancel"))}</button><button class="ag-btn ${danger ? "danger" : "primary"}" data-c="yes">${esc(okLabel)}</button></div></div>`;
+      // 1.157.0: überall dasselbe kleine Fenster in der Mitte (common.js askHtml); Löschen rot mit Papierkorb, Abbrechen links
+      const ok = `<button class="ag-btn ${danger ? "danger" : "primary"}" data-c="yes">${danger ? ic("trash", 18) : ""}${esc(okLabel)}</button>`;
+      dlg.innerHTML = askHtml(danger ? "trash" : icon, title, text, `<button class="ag-btn" data-c="no">${esc(this._t("cancel"))}</button>${ok}`, { danger, note });
       let answer = false;
       dlg.onclick = (ev) => {
         // Das X der Rückfrage hatte keine Wirkung (Meldung des Nutzers 2026-12-03): es schliesst wie "Abbrechen"

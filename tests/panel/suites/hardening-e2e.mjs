@@ -101,12 +101,12 @@ for (const lang of ["de", "en"]) {
     check(`${tag}: der Code bleibt nach dem Schliessen nicht im Fenster stehen`, await s.waitFor("return [...r.querySelectorAll('#ag-codes input[type=\"password\"]')].length === 2 && [...r.querySelectorAll('#ag-codes input[type=\"password\"]')].every((i) => i.value === '')"));
     // Entfernen mit Rückfrage (im Fenster)
     await s.tap('#ag-codelist [data-sys="code-del"][data-id="c_anna"]');
-    check(`${tag}: Rückfrage Entfernen`, await s.waitFor("return r.getElementById('ag-codes').open && !!r.querySelector('#ag-codes [data-sys=\"code-remove\"]')"));
-    // Rückfragen bleiben schmal, nach einem breiten Formular im selben Fenster (1.67.0: nur Formulare in der Standardbreite)
-    const ask = await s.ev("const d=r.getElementById('ag-codes'); return { w: Math.round(d.getBoundingClientRect().width), wide: d.classList.contains('ag-wide'), vw: innerWidth }");
-    check(`${tag}: Rückfrage Entfernen schmal (nicht in der Breite der Formulare)`, !ask.wide && (ask.w <= 420 || ask.w === ask.vw), JSON.stringify(ask));
-    await s.tap('#ag-codes [data-sys="code-remove"]');
-    check(`${tag}: Code entfernt`, await s.waitFor("return !r.getElementById('ag-codes').open && ![...r.querySelectorAll('#ag-codelist tr[data-code]')].some((x) => x.innerText.includes('Anna'))"));
+    check(`${tag}: Rückfrage Löschen`, await s.waitFor("return r.getElementById('ag-confirm').open && !!r.querySelector('#ag-confirm .ag-cf-ic.danger')"));
+    // 1.157.0: die Rückfrage ist das kleine Fenster in der Mitte, auch am Handy
+    const ask = await s.ev("const d=r.getElementById('ag-confirm').getBoundingClientRect(); return { w: Math.round(d.width), vw: innerWidth, mid: Math.abs(d.left + d.width / 2 - innerWidth / 2) < 2 && Math.abs(d.top + d.height / 2 - innerHeight / 2) < 2 }");
+    check(`${tag}: Rückfrage Löschen klein und in der Mitte`, ask.w <= 362 && ask.w < ask.vw && ask.mid, JSON.stringify(ask));
+    await s.tap('#ag-confirm [data-c="yes"]');
+    check(`${tag}: Code entfernt`, await s.waitFor("return !r.getElementById('ag-confirm').open && ![...r.querySelectorAll('#ag-codelist tr[data-code]')].some((x) => x.innerText.includes('Anna'))"));
     await s.tap('#ag-codelist [data-sys="code-list-close"]');
     await s.waitFor("return !r.getElementById('ag-codelist').open");
     await s.page.screenshot({ path: `${outDir}system-${lang}-${mobile ? "mobile" : "desktop"}.png`, fullPage: true });
@@ -171,9 +171,9 @@ for (const lang of ["de", "en"]) {
     check(`${tag}: Wiederherstellen fragt mit den gefundenen Anlagen`, await s.waitFor("const d=r.getElementById('ag-codes'); return d.open && d.innerText.includes('Haus') && !!d.querySelector('[data-sys=\"import-go\"]')"));
     await s.tap('#ag-codes [data-sys="code-close"]');
     await s.tap('.ag-bktable tr[data-bk] [data-sys="bk-delete"]');
-    check(`${tag}: Löschen fragt nach`, await s.waitFor("const d=r.getElementById('ag-codes'); return d.open && !!d.querySelector('[data-sys=\"bk-delete-go\"]')"));
-    await s.tap('#ag-codes [data-sys="bk-delete-go"]');
-    check(`${tag}: gelöscht`, await s.waitFor("return !r.getElementById('ag-codes').open && r.querySelectorAll('.ag-bktable tr[data-bk]').length === 1"));
+    check(`${tag}: Löschen fragt nach`, await s.waitFor("const d=r.getElementById('ag-confirm'); return d.open && d.querySelector('[data-c=\"yes\"]').classList.contains('danger')"));
+    await s.tap('#ag-confirm [data-c="yes"]');
+    check(`${tag}: gelöscht`, await s.waitFor("return !r.getElementById('ag-confirm').open && r.querySelectorAll('.ag-bktable tr[data-bk]').length === 1"));
     await closeBk();
     for (let i = 0; i < 11; i += 1) await makeBk("");
     await openBk();

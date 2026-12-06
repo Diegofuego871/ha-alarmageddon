@@ -7,6 +7,15 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [1.157.0] - 2026-12-06
+
+### Geändert
+
+- Jede Rückfrage im Panel ist jetzt dasselbe kleine Fenster in der Mitte, auch am Handy; der Hintergrund bleibt sichtbar (Mockup `loeschen-bestaetigung-v1`, Variante B). Oben ein Symbol im Kreis (rot beim Löschen, sonst orange), darunter Titel und Text mit dem Namen in Fett, "Abbrechen" links. Abbrechen, Escape oder ein Tipp neben das Fenster schliessen es. Bisher erschien eine Rückfrage je nach Stelle als Blatt von unten, als Fenster über den ganzen Bildschirm oder als schmales Fenster.
+- Löschen fragt überall gleich, der Knopf heisst immer "Löschen" und ist rot: Aktionen, Gruppen, Regeln und Schritte der Überwachung, Vorfälle, Alarme, Backups (bisher mit grünem Knopf), Codes, Empfängergruppen, HealthCheck-Dienste, eigene Töne und Stockwerke. Die Titel heissen "… löschen?" statt "… entfernen?". Die Rückfrage zum Backup nennt das Backup.
+- "Änderungen verwerfen?" und die Rückfragen des Einrichtungsassistenten nutzen dasselbe Fenster.
+- Empfängergruppen: eine Gruppe von Home Assistant zeigt den Papierkorb ausgegraut (sie lässt sich hier nicht löschen, der Tooltip sagt es); bisher blieb sein Platz leer.
+
 ## [1.156.2] - 2026-12-06
 
 ### Geändert
@@ -3492,6 +3501,7 @@ Erste Vorabversion: der Kern der Alarmanlage mit Unterstützung für Apple HomeK
 - **Neustart:** Zustand, Verzögerungen und Alarm laufen nach einem Neustart oder beim Ändern der Optionen weiter. Eine Eingangsverzögerung, die während des Neustarts abgelaufen ist, wird zum Alarm. Ein Sensor, der aus "nicht verfügbar" als offen zurückkommt, löst nicht aus.
 - **Sprachen:** Englisch und Deutsch.
 
+[1.157.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.157.0
 [1.156.2]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.156.2
 [1.156.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.156.1
 [1.156.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.156.0

@@ -357,7 +357,22 @@ dialog.ag-dlg[open] > .ag-dlg-body { overflow: auto; min-height: 0; overscroll-b
 :host([narrow]) dialog.ag-dlg > .ag-dlg-btns.ag-bkfoot { flex-wrap: nowrap; gap: 6px; padding-left: 12px; padding-right: 12px; } /* Exportieren, Importieren, Schliessen in einer Zeile (390 px) */
 :host([narrow]) dialog.ag-dlg > .ag-dlg-btns.ag-bkfoot .ag-btn { padding-left: 10px; padding-right: 10px; gap: 5px; }
 :host([narrow]) .ag-dlg-body > .ag-dlg-btns { margin-top: auto; }
-:host([narrow]) dialog#ag-discard, :host([narrow]) dialog#ag-confirm { margin: auto 0 0; height: fit-content; max-height: 92vh; border-radius: 22px 22px 0 0; padding-bottom: env(safe-area-inset-bottom, 0px); }
+/* Rückfrage (1.157.0, Variante B): kleines Fenster in der Mitte, auch am Handy; der Hintergrund bleibt sichtbar */
+dialog.ag-dlg.ag-cfdlg, :host([narrow]) dialog.ag-dlg.ag-cfdlg { margin: auto; width: min(360px, calc(100vw - 48px)); max-width: calc(100vw - 48px); height: fit-content; max-height: 86vh; border-radius: 22px; border: 1px solid var(--ag-divider); padding: 0; }
+dialog.ag-dlg.ag-cfdlg::backdrop { background: rgba(0,0,0,.42); }
+dialog.ag-dlg.ag-cfdlg[open] { overflow: auto; overscroll-behavior: contain; }
+.ag-cf { display: flex; flex-direction: column; align-items: center; text-align: center; padding: 26px 22px 20px; }
+.ag-cf-ic { flex: none; width: 56px; height: 56px; border-radius: 50%; display: grid; place-items: center; background: var(--ag-warning-soft); color: var(--ag-warning-text); }
+.ag-cf-ic.danger { background: var(--ag-error-soft); color: var(--ag-error); }
+h3.ag-ttl.ag-cf-t { display: block; margin: 12px 0 0; font-size: 18px; font-weight: 600; line-height: 1.3; color: var(--ag-text); }
+.ag-cf-text { margin-top: 8px; color: var(--ag-text2); font-size: 14px; line-height: 1.45; overflow-wrap: anywhere; }
+.ag-cf-text b { color: var(--ag-text); font-weight: 600; }
+.ag-cf-note { margin-top: 10px; text-align: left; }
+/* Zwei gleich breite Knöpfe; ist ein Text zu lang für die Hälfte, steht jeder Knopf in einer eigenen Zeile (nie ein Knopf mit zwei Zeilen) */
+.ag-cf-btns { display: flex; flex-wrap: wrap; gap: 10px; width: 100%; margin-top: 20px; }
+.ag-cf-btns > .ag-btn { flex: 1 1 calc(50% - 5px); min-height: 44px; justify-content: center; white-space: nowrap; text-align: center; padding-inline: 12px; }
+.ag-cf-btns.stack { flex-direction: column; }
+.ag-cf-btns.stack > .ag-btn { flex: none; width: 100%; }
 
 /* 0.3.0: Übersicht mit Liste, Konfiguration */
 .ag-h2 { margin: 0; font-size: 18px; font-weight: 500; }
@@ -1906,7 +1921,6 @@ h3.ag-ttl > span:last-child { min-width: 0; overflow-wrap: anywhere; }
 .ag-codetable th.ag-codeacts { width: 1%; }
 .ag-codetable td.ag-acts { padding-right: 12px; }
 .ag-codebtns { justify-content: flex-end; gap: 8px; }
-.ag-btn-gap { width: 44px; height: 44px; flex: none; }
 :host([narrow]) .ag-codetable td { padding-left: 6px; padding-right: 6px; }
 :host([narrow]) .ag-codetable td:first-child { padding-left: 12px; }
 :host([narrow]) .ag-codetable th { padding: 0; }
@@ -2292,11 +2306,10 @@ h3.ag-ttl > span:last-child { min-width: 0; overflow-wrap: anywhere; }
 .ag-wz-sum .ag-oav { --ag-tile: 38px; color: var(--ag-primary); background: var(--ag-primary-soft); }
 .ag-wz-readyrow { flex-wrap: wrap; }
 .ag-wz-readyrow .ag-ready { padding: 0; border: 0; }
-.ag-wz-ask { display: flex; flex-direction: column; gap: 10px; }
-.ag-wz-ask > .ag-btn { width: 100%; min-height: 48px; height: auto; padding: 8px 16px; justify-content: flex-start; text-align: left; border-radius: 16px; }
-.ag-wz-ask > .ag-btn span { display: flex; flex-direction: column; }
-.ag-wz-ask > .ag-btn small { color: var(--ag-text2); font-size: 12.5px; font-weight: 400; }
-.ag-wz-ask > .ag-btn.primary small { color: rgba(255,255,255,.88); }
+.ag-wz-ask .ag-cf-btns > .ag-btn { min-height: 48px; height: auto; padding: 8px 16px; justify-content: flex-start; text-align: left; border-radius: 16px; }
+.ag-wz-ask .ag-cf-btns > .ag-btn span { display: flex; flex-direction: column; }
+.ag-wz-ask .ag-cf-btns > .ag-btn small { color: var(--ag-text2); font-size: 12.5px; font-weight: 400; }
+.ag-wz-ask .ag-cf-btns > .ag-btn.primary small { color: rgba(255,255,255,.88); }
 .ag-tint-wizard { --ag-tint: #546e7a; }
 .ag-tint-xfer { --ag-tint: #ad1457; }
 :host([dark]) .ag-tint-wizard { --ag-tint: #90a4ae; }

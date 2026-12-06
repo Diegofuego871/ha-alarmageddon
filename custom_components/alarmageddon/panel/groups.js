@@ -148,7 +148,7 @@ export class GroupsUi {
       const play = `<button class="ag-iconbtn ${running ? "ag-running" : ""}" data-grp="dl-test" data-service="${esc(g.service)}" ${on ? "" : "disabled"} title="${esc(on ? t(running ? "dlStop" : "dlTest") : t("dlTestOff"))}" aria-label="${esc(`${t(running ? "dlStop" : "dlTest")}: ${g.name}`)}">${ic(running ? "stop" : "check", 18)}</button>`;
       const hist = `<button class="ag-iconbtn" data-grp="dl-open" data-service="${esc(g.service)}" ${on || dl?.last_run ? "" : "disabled"} title="${esc(t("dlHistory"))}" aria-label="${esc(`${t("dlHistory")}: ${g.name}`)}">${ic("chartBox", 18)}</button>`;
       const edit = g.ha ? `<button class="ag-iconbtn" data-grp="edit" data-service="${esc(g.service)}" title="${esc(`${t("groupEdit")}: ${g.name}`)}" aria-label="${esc(`${t("groupEdit")}: ${g.name}`)}">${ic("pencil", 18)}</button>` : btn("edit", "pencil", `${t("groupEdit")}: ${g.name}`, g.id);
-      const acts = `<div class="ag-wf-btns ag-codebtns">${dl ? hist + play : ""}${edit}${g.ha ? `<span class="ag-btn-gap" aria-hidden="true"></span>` : btn("del", "trash", `${t("remove")}: ${g.name}`, g.id)}</div>`; // Reihenfolge wie beim HealthCheck (Wunsch des Nutzers 2026-11-30): Verlauf, Test (grünes Häkchen, beim Lauf der rote Stopp), Stift, Papierkorb; eine Gruppe von Home Assistant lässt den Platz des Papierkorbs leer: alle Knöpfe stehen in jeder Zeile an derselben Stelle (Wunsch des Nutzers 2026-11-30)
+      const acts = `<div class="ag-wf-btns ag-codebtns">${dl ? hist + play : ""}${edit}${g.ha ? `<button class="ag-iconbtn ag-grp-nodel" disabled title="${esc(t("groupHaNoDelete"))}" aria-label="${esc(`${t("groupHaNoDelete")}: ${g.name}`)}">${ic("trash", 18)}</button>` : btn("del", "trash", `${t("deleteOk")}: ${g.name}`, g.id)}</div>`; // Reihenfolge wie beim HealthCheck (Wunsch des Nutzers 2026-11-30): Verlauf, Test (grünes Häkchen, beim Lauf der rote Stopp), Stift, Papierkorb; eine Gruppe von Home Assistant lässt den Platz des Papierkorbs leer: alle Knöpfe stehen in jeder Zeile an derselben Stelle (Wunsch des Nutzers 2026-11-30)
       return `<tr data-group="${esc(g.id || `ha:${g.name}`)}" class="${g.ha ? "ag-grp-ha" : ""}"><td class="ag-codename ag-grp-name"><div class="ag-grp-title"><b>${esc(g.name)}</b>${badge ? `<span class="ag-grp-tags">${badge}</span>` : ""}</div>${this._statusHtml(g)}
         <div class="ag-grp-under">${this._pills(g.members)}</div></td><td class="ag-grp-memcol">${this._pills(g.members)}</td><td class="ag-acts">${acts}</td></tr>`;
     }).join("");
@@ -698,30 +698,25 @@ export class GroupsUi {
     }
   }
 
-  openRemove(id) {
+  // Rückfrage wie überall (1.157.0, host._confirm); der Hinweis "noch als Empfänger gewählt" steht darunter
+  async openRemove(id) {
     const g = this.data.own.find((x) => x.id === id);
     if (!g) return;
-    const dlg = this._formDlg();
-    dlg.classList.remove("ag-wide");
-    dlg.innerHTML = `<div class="ag-dlg-body">${dangerTitle("trash", this._t("groupRemoveTitle"))}<div class="ag-t2">${esc(this._t("groupRemoveText", { name: g.name, service: g.service }))}</div>
-      ${this._isRecipient(g.service) ? `<small class="ag-warntext">${ic("alert", 14)} ${esc(this._t("groupRemoveUsed"))}</small>` : ""}
-      <div class="ag-dlg-err" aria-live="polite"></div>
-      <div class="ag-dlg-btns"><button class="ag-btn" data-grp="form-close">${esc(this._t("cancel"))}</button><button class="ag-btn danger" data-grp="remove-go" data-id="${esc(id)}">${ic("trash", 18)}${esc(this._t("remove"))}</button></div></div>`;
-    dlg.showModal();
+    const note = this._isRecipient(g.service) ? this._t("groupRemoveUsed") : "";
+    if (await this.host._confirm(this._t("groupRemoveTitle"), this._t("groupRemoveText", { name: g.name, service: g.service }), this._t("deleteOk"), true, "trash", note)) await this.remove(id);
   }
 
   async remove(id) {
-    const dlg = this._formDlg();
-    await this._sendOnce("remove", dlg.querySelector('[data-grp="remove-go"]'), async () => {
-      try {
-        await this.host._hass.callWS({ type: "alarmageddon/remove_group", group_id: id });
-      } catch (err) {
-        this._formError(this._errText(err));
-        return;
-      }
-      dlg.close();
+    if (this._removing) return;
+    this._removing = true;
+    try {
+      await this.host._hass.callWS({ type: "alarmageddon/remove_group", group_id: id });
       await this._changed();
-    });
+    } catch (err) {
+      this.host._toast(this._errText(err));
+    } finally {
+      this._removing = false;
+    }
   }
 
   // ----- Ereignisse -----
@@ -778,7 +773,6 @@ export class GroupsUi {
       this.edit = null;
       this._formDlg().close();
     } else if (act === "save") this.save();
-    else if (act === "remove-go") this.remove(el.dataset.id);
     else if (act === "filter") {
       this.filter = el.dataset.filter;
       this.refresh();

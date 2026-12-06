@@ -57,9 +57,9 @@ for (const lang of ["de", "en"]) {
     await s.tap('[data-sys="code-open"]');
     await s.waitFor("return r.getElementById('ag-codelist').open");
     await s.tap('#ag-codelist [data-sys="code-del"][data-id="c_anna"]');
-    await s.waitFor("return !!r.querySelector('#ag-codes [data-sys=\"code-remove\"]')");
-    await s.tap('#ag-codes [data-sys="code-remove"]');
-    await s.waitFor("return !r.getElementById('ag-codes').open");
+    await s.waitFor("return r.getElementById('ag-confirm').open");
+    await s.tap('#ag-confirm [data-c="yes"]');
+    await s.waitFor("return !r.getElementById('ag-confirm').open");
     check(`${tag}: Fenster ohne Codes: nur der Hinweis mit dem blauen Knopf, keine Tabelle, keine Zeile eines Hauptcodes`,
       await s.waitFor("const d=r.getElementById('ag-codelist'); return !d.querySelector('.ag-codetable') && !!d.querySelector('.ag-rtempty [data-sys=\"code-add\"].primary') && !d.querySelector('[data-sys^=\"main-\"]')"));
     await s.tap('#ag-codelist [data-sys="code-list-close"]');

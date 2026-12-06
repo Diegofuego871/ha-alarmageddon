@@ -182,13 +182,15 @@ for (const mobile of [false, true]) {
     await s.tap('#ag-plmark [data-pe="mk-label"][data-v="on"]');
     await s.tap('#ag-plmark [data-pe="mark-ok"]');
     await s.waitFor("return !r.getElementById('ag-plmark').open");
-    // Rückfrage: das X schliesst sie wie "Abbrechen" (Meldung des Nutzers 2026-12-03: es hatte keine Wirkung)
+    // Rückfrage: seit 1.157.0 ohne X; ein Tipp neben das Fenster schliesst sie wie "Abbrechen"
     await s.tap('#ag-planedit [data-pe="floors"]');
     await s.waitFor("return r.getElementById('ag-plfloors').open");
     await s.tap('#ag-plfloors [data-pe="floor-del"][data-id="fl_aaaaaaaa0003"]');
     await s.waitFor("return r.getElementById('ag-confirm').open");
-    await s.tap('#ag-confirm [data-dlg-x]');
-    check(`${tag}: Rückfrage "Stockwerk löschen?": das X schliesst sie, nichts wird gelöscht`, await s.waitFor("return !r.getElementById('ag-confirm').open") && await s.ev("return r.host.planEdit.draft.floors.length === 3"));
+    check(`${tag}: Rückfrage "Stockwerk löschen?" ohne X`, await s.ev("return !r.querySelector('#ag-confirm [data-dlg-x]')"));
+    // Tipp unten links in die Fläche des Panels (oben liegt der Kopf von Home Assistant ausserhalb des Panels)
+    { const vp = s.page.viewportSize(); await s.page.mouse.click(8, vp.height - 12); }
+    check(`${tag}: Rückfrage "Stockwerk löschen?": ein Tipp daneben schliesst sie, nichts wird gelöscht`, await s.waitFor("return !r.getElementById('ag-confirm').open") && await s.ev("return r.host.planEdit.draft.floors.length === 3"));
     await s.ev("r.getElementById('ag-plfloors').close(); return 1");
 
     // ----- Symbol und Schriftgrösse des Stockwerks -----
