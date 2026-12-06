@@ -91,6 +91,10 @@ export const P = {
   tone: "M5,9V15H9L14,20V4L9,9M18.5,12C18.5,10.23 17.5,8.71 16,7.97V16C17.5,15.29 18.5,13.76 18.5,12Z",
   history: "M13,3A9,9 0 0,0 4,12H1L4.89,15.89L4.96,16.03L9,12H6A7,7 0 0,1 13,5A7,7 0 0,1 20,12A7,7 0 0,1 13,19C11.07,19 9.32,18.21 8.06,16.94L6.64,18.36C8.27,20 10.5,21 13,21A9,9 0 0,0 22,12A9,9 0 0,0 13,3M12,8V13L16.28,15.54L17,14.33L13.5,12.25V8H12Z",
   fileMove: "M14,17H18V14L23,18.5L18,23V20H14V17M13,9H18.5L13,3.5V9M6,2H14L20,8V12.34C19.37,12.12 18.7,12 18,12A6,6 0 0,0 12,18C12,19.54 12.58,20.94 13.53,22H6C4.89,22 4,21.1 4,20V4A2,2 0 0,1 6,2Z",
+  // Alle auf- und zuklappen (1.163.0, Wunsch des Nutzers 2026-12-06: der Knopf sah aus wie eine Filterpille): Pfeile auseinander = aufklappen,
+  // Pfeile zueinander = zuklappen; das Symbol folgt dem, was der Knopf tut
+  unfoldMore: "M12,18.17L8.83,15L7.42,16.41L12,21L16.59,16.41L15.17,15M12,5.83L15.17,9L16.58,7.59L12,3L7.41,7.59L8.83,9L12,5.83Z",
+  unfoldLess: "M16.59,5.41L15.17,4L12,7.17L8.83,4L7.41,5.41L12,10L16.59,5.41M7.41,18.59L8.83,20L12,16.83L15.17,20L16.58,18.59L12,14L7.41,18.59Z",
   // Datei-Pfeile (1.162.1, Wunsch und Entscheid des Nutzers 2026-12-06: "importieren zeigt auf den Strich, exportieren vom Strich weg", überall
   // gleich): fileIn = eine Datei kommt herein (Importieren, Ton hochladen, Planbild wählen), fileOut = eine Datei geht hinaus (Exportieren, Backup
   // herunterladen, CSV exportieren). Nie die Winkel arrowDown/arrowUp dafür (sie bedeuten Menü oder Verschieben) und nie ein anderes Datei-Symbol.

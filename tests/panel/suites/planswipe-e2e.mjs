@@ -105,6 +105,19 @@ for (const lang of ["de", "en"]) {
     for (let i = 1; i < floors.length; i++) await swipe({ dx: -0.45, id: 30 + i });
     await swipe({ dx: -0.45, id: 40 });
     check(`${tag}: am letzten Stockwerk nach links: bleibt (kein Umlauf)`, (await cur()) === floors.at(-1), await cur());
+    // 1.163.0 (Meldung des Nutzers 2026-12-06: am letzten Stockwerk mit Schwung weiter gewischt, verschwand der Plan): die Feder läuft nie weiter
+    // hinaus als das Gummiband, auch nicht bei schnellem Schwung und nicht bei einem abgebrochenen Finger (iOS meldet dann x = 0)
+    const watchPos = () => s.ev("window.__swMax = 0; const p=r.host.plan; const f=() => { window.__swMax = Math.max(window.__swMax, Math.abs(p._swPos || 0)); if (p._swOn()) requestAnimationFrame(f); }; requestAnimationFrame(f); return 1");
+    for (const [how, end] of [["Schwung", "const g=window.__g; window.dispatchEvent(new PointerEvent('pointerup', g.o(g.x0 + g.W, g.y0))); return 1"],
+      ["abgebrochener Finger", "const g=window.__g; window.dispatchEvent(new PointerEvent('pointercancel', g.o(0, 0))); return 1"]]) {
+      await gesture(s, { dx: -0.3, ms: 40, id: 45, keep: true });
+      await watchPos();
+      await s.ev(end);
+      await settled(s);
+      const max = await s.ev("return window.__swMax");
+      check(`${tag}: am letzten Stockwerk weiter gewischt (${how}): der Plan bleibt im Bild (höchstens das Gummiband) und das Stockwerk bleibt`, max <= 0.121 && (await cur()) === floors.at(-1)
+        && await s.ev("const f=r.querySelector('.ag-pl-card [data-pv-view]').getBoundingClientRect(); const g=r.querySelector('.ag-pl-card .ag-pl-stage').getBoundingClientRect(); return Math.abs(g.left - f.left) < 2"), J({ max, cur: await cur() }));
+    }
     // Zweimal schnell hintereinander: die zweite Geste beginnt, während die erste noch federt
     await s.ev(`r.host.plan.pickFloor(${J(floors[0])}); r.host._renderList(); return 1`);
     await gesture(s, { dx: -0.45, id: 41 });

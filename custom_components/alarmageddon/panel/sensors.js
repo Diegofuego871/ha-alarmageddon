@@ -282,8 +282,11 @@ export class SensorsUi {
   rows() {
     const h = this.host;
     const q = this.q.trim().toLowerCase();
+    // Im Schritt "Zuordnung" des Assistenten fehlen die Schlösser (1.163.0): sie gehören zu keinem Modus, gesperrte Kästchen würden nur verwirren
+    const zonesStep = Boolean(h.wizard?.active && h.wizard.step === "zones");
     return this._chosen()
       .filter(([id, info]) => {
+        if (zonesStep && info.type === "lock") return false;
         if (this.filter !== "all" && sensorKind(info) !== this.filter) return false;
         if (!q) return true;
         return [h._name(id), id, info.area, info.integration].some((v) => String(v || "").toLowerCase().includes(q));

@@ -8,13 +8,13 @@ const T = {
   de: { moreTitles: ["Plan", "Routinen", "Codes pro Person", "Eigene Töne", "HealthCheck", "Dashboard-Karte"], tAlarm: "Alarmmeldung", tMaint: "Wartungsmeldung", tMsgAlarm: "Testmeldung Alarm", tMsgMaint: "Testmeldung Wartung", monAdd: "Messwerte hinzufügen", monChosen: "gewählt", more: "Weitere Funktionen", openCfg: "Konfiguration öffnen", welcome: "Willkommen bei Alarmageddon", welcomeShort: "Willkommen", title: "Einrichtungsassistent", start: "Los geht's", next: "Weiter", finish: "Fertig", skipCode: "Ohne Code weiter",
     askTitle: "Assistent später fortsetzen?", later: "Später", stepOf: (n, total) => `Schritt ${n} von ${total}`, chapter: "Einrichtungsassistent", del: "Anlage löschen",
     stDone: "Abgeschlossen", stLater: "Verschoben bis", stHidden: "Ausgeblendet, bei Schritt 4", run: "Assistent starten", resume: "Fortsetzen", restart: "Von vorn", hideNow: "Nicht mehr anzeigen",
-    dirty: "Ungespeicherte Änderungen", chosen: (n, total) => `${n} von ${total} gewählt`, codeSome: "Codes dieser Anlage: Diego", codeAnna: "Codes dieser Anlage: Anna", codeWhen: "Wann der Code verlangt wird", sumPresets: "Standard-Voreinstellungen", sumCode: "Diego",
+    dirty: "Ungespeicherte Änderungen", chosen: (n, total) => `${n} von ${total} gewählt`, lockRow: "Schloss · nur Anzeige", codeSome: "Codes dieser Anlage: Diego", codeAnna: "Codes dieser Anlage: Anna", codeWhen: "Wann der Code verlangt wird", sumPresets: "Standard-Voreinstellungen", sumCode: "Diego",
     siren: "Sirene 3 Minuten", sound: "Alarmton", sumZones: "3 Sensoren · Eingang: Haustür · Verlassen: 60 s · Deaktivieren: 45 s", sumNotify: "an diego · 9 von 10 Meldungen an",
     sumActions: "nur die Alarmmeldung", found: "Gefunden: 3 Sensoren", entry: "Eingangsverzögerung", modes: ["Anwesend", "Abwesend", "Nacht"] },
   en: { moreTitles: ["Floor plan", "Routines", "Codes per person", "Your own sounds", "HealthCheck", "Dashboard card"], tAlarm: "Alarm notification", tMaint: "Maintenance notification", tMsgAlarm: "Test notification: alarm", tMsgMaint: "Test notification: maintenance", monAdd: "Add measurements", monChosen: "chosen", more: "More features", openCfg: "Open configuration", welcome: "Welcome to Alarmageddon", welcomeShort: "Welcome", title: "Setup assistant", start: "Let's go", next: "Next", finish: "Finish", skipCode: "Continue without code",
     askTitle: "Continue the assistant later?", later: "Later", stepOf: (n, total) => `Step ${n} of ${total}`, chapter: "Setup assistant", del: "Delete alarm system",
     stDone: "Completed", stLater: "Postponed until", stHidden: "Hidden, at step 4", run: "Start assistant", resume: "Continue", restart: "Start over", hideNow: "Don't show again",
-    dirty: "Unsaved changes", chosen: (n, total) => `${n} of ${total} chosen`, codeSome: "Codes of this alarm system: Diego", codeAnna: "Codes of this alarm system: Anna", codeWhen: "When the code is needed", sumPresets: "Standard presets", sumCode: "Diego",
+    dirty: "Unsaved changes", chosen: (n, total) => `${n} of ${total} chosen`, lockRow: "Lock · display only", codeSome: "Codes of this alarm system: Diego", codeAnna: "Codes of this alarm system: Anna", codeWhen: "When the code is needed", sumPresets: "Standard presets", sumCode: "Diego",
     siren: "Siren 3 minutes", sound: "Alarm sound", sumZones: "3 sensors · entry: Haustür · leave: 60 s · disarm: 45 s", sumNotify: "to diego · 9 of 10 notifications on",
     sumActions: "only the alarm notification", found: "Found: 3 sensors", entry: "Entry delay", modes: ["Home", "Away", "Night"] },
 };
@@ -147,7 +147,8 @@ for (const lang of ["de", "en"]) {
     await s.tap('[data-wz="next"]');
     await H.waitStep("modes");
     await s.tap('[data-wz="next"]');
-    check(`${tag}: Sensoren: alle 11 Ja/Nein-Sensoren der Anlage gewählt`, await H.waitStep("sensors") && (await s.waitFor(`return r.querySelector('.ag-wz-count')?.textContent === ${J(t.chosen(11, 11))}`)));
+    // 1.162.1: die zwei Schlösser des Hauses stehen als Kandidaten dabei (nur Anzeige), gewählt sind die 11 Sensoren der Anlage
+    check(`${tag}: Sensoren: alle 11 Ja/Nein-Sensoren der Anlage gewählt, die zwei Schlösser des Hauses nicht`, await H.waitStep("sensors") && (await s.waitFor(`return r.querySelector('.ag-wz-count')?.textContent === ${J(t.chosen(11, 13))}`)));
     await s.ctx.close();
     s = await open(browser, { mobile, lang, query: "&wizard=open&wzstep=code" });
     H = helpers(s);
@@ -197,25 +198,36 @@ for (const lang of ["de", "en"]) {
     check(`${tag}: "Weiter" speichert die Modi (Nacht an)`, await H.waitStep("sensors") && J((await H.sys("e_ferienhaus")).modes) === J(["home", "away", "night"]), J((await H.sys("e_ferienhaus")).modes));
 
     // Sensoren
-    check(`${tag}: Sensoren: alle 11 Ja/Nein-Sensoren des Hauses, keiner gewählt`, await s.waitFor(`return r.querySelectorAll('.ag-wz-list [data-wz="pick"]').length === 11 && r.querySelector('.ag-wz-count').textContent === ${J(t.chosen(0, 11))}`));
+    check(`${tag}: Sensoren: alle 11 Ja/Nein-Sensoren und die 2 Schlösser des Hauses, keiner gewählt`, await s.waitFor(`return r.querySelectorAll('.ag-wz-list [data-wz="pick"]').length === 13 && r.querySelector('.ag-wz-count').textContent === ${J(t.chosen(0, 13))}`));
     const rows = () => s.ev("return [...r.querySelectorAll('.ag-wz-list [data-wz=\"pick\"]')].map((b) => b.dataset.ent)");
-    for (const [f, n] of [["openings", 6], ["motion", 3], ["safety", 2]]) {
+    for (const [f, n] of [["openings", 6], ["motion", 3], ["safety", 2], ["locks", 2]]) {
       await s.tap(`[data-wz="filter"][data-f="${f}"]`);
       check(`${tag}: Filter "${f}": ${n} Sensoren`, await s.waitFor(`return r.querySelectorAll('.ag-wz-list [data-wz="pick"]').length === ${n} && r.querySelector('[data-wz="filter"][data-f="${f}"]').classList.contains('on')`), J(await rows()));
     }
+    // 1.162.1 (Entscheid des Nutzers 2026-12-06, Pille "Schlösser"): Schlösser sind nur Anzeige, das sagt jede Zeile und der Hinweis darunter;
+    // gewählt kommen sie in die Liste der Schlösser, nie in die Sensoren oder eine Zone
+    await s.tap('[data-wz="filter"][data-f="locks"]');
+    check(`${tag}: Pille "Schlösser" vor "Weitere"; jede Zeile "${t.lockRow}", darunter der Hinweis`, await s.waitFor(`const chips=[...r.querySelectorAll('[data-wz="filter"]')].map((b) => b.dataset.f);
+      const rows=[...r.querySelectorAll('.ag-wz-list [data-wz="pick"]')]; return chips.indexOf('locks') === chips.length - 2 && rows.length === 2 && rows.every((b) => b.dataset.ent.startsWith('lock.') && b.querySelector('small').textContent === ${J(t.lockRow)} && !!b.querySelector('svg.ag-lk'))
+      && !!r.querySelector('.ag-wz-lockinfo')`));
+    await s.tap('[data-wz="pick"][data-ent="lock.haustuer"]');
+    check(`${tag}: Schloss gewählt: in der Liste der Schlösser, nicht bei den Sensoren und in keiner Zone`, await s.waitFor(`const d=r.host.sensors.draft; return r.querySelector('[data-wz="pick"][data-ent="lock.haustuer"]').getAttribute('aria-checked') === 'true'
+      && d.locks.has('lock.haustuer') && !d.sensors.has('lock.haustuer') && Object.values(d.zones).every((z) => !z.has('lock.haustuer')) && r.querySelector('.ag-wz-count').textContent === ${J(t.chosen(1, 13))}`));
+    await s.tap('[data-wz="filter"][data-f="other"]');
+    check(`${tag}: "Weitere" zeigt keine Schlösser, ohne Schloss kein Hinweis`, await s.waitFor(`return [...r.querySelectorAll('.ag-wz-list [data-wz="pick"]')].every((b) => !b.dataset.ent.startsWith('lock.')) && !r.querySelector('.ag-wz-lockinfo')`));
     await s.tap('[data-wz="filter"][data-f="all"]');
     const search = await s.el('[data-wz="q"]');
     await search.fill("flur");
-    check(`${tag}: Suche "flur": drei Sensoren, das Feld behält den Fokus`, await s.waitFor(`return r.querySelectorAll('.ag-wz-list [data-wz="pick"]').length === 3 && r.activeElement === r.querySelector('[data-wz="q"]')`), J(await rows()));
+    check(`${tag}: Suche "flur": drei Sensoren und das Schloss der Haustür, das Feld behält den Fokus`, await s.waitFor(`return r.querySelectorAll('.ag-wz-list [data-wz="pick"]').length === 4 && r.activeElement === r.querySelector('[data-wz="q"]')`), J(await rows()));
     for (const id of [DOOR, MOTION, SMOKE]) await s.tap(`[data-wz="pick"][data-ent="${id}"]`);
-    check(`${tag}: drei gewählt (Kästchen, Zähler)`, await s.waitFor(`return [...r.querySelectorAll('.ag-wz-list [data-wz="pick"]')].every((b) => b.getAttribute('aria-checked') === 'true') && r.querySelector('.ag-wz-count').textContent === ${J(t.chosen(3, 11))}`));
+    check(`${tag}: drei Sensoren und ein Schloss gewählt (Kästchen, Zähler)`, await s.waitFor(`return [...r.querySelectorAll('.ag-wz-list [data-wz="pick"]')].every((b) => b.getAttribute('aria-checked') === 'true') && r.querySelector('.ag-wz-count').textContent === ${J(t.chosen(4, 13))}`));
     await (await s.el('[data-wz="q"]')).fill(""); // nach dem Wählen neu gezeichnet: das Feld neu holen
-    await s.waitFor("return r.querySelectorAll('.ag-wz-list [data-wz=\"pick\"]').length === 11");
+    await s.waitFor("return r.querySelectorAll('.ag-wz-list [data-wz=\"pick\"]').length === 13");
     await s.tap('[data-wz="next"]');
     check(`${tag}: Voreinstellungen: gleiche Tabelle wie im Fenster, Schritt "presets" vom Server gemerkt`, await H.waitStep("presets") && (await s.waitFor("return !!r.querySelector('.ag-wz-slot .ag-wz-presets') && !!r.querySelector('.ag-wz-slot [data-sen]') || !!r.querySelector('.ag-wz-slot table')")));
     await s.tap('[data-wz="next"]');
     let sys = (await H.waitStep("zones")) && (await H.sys("e_ferienhaus"));
-    check(`${tag}: gespeichert: die drei Sensoren, Vorschlag nach Art (Tür in jedem Modus, Bewegung bei Abwesend, Rauch in keiner Zone)`, !!sys && J([...sys.sensors].sort()) === J([MOTION, DOOR, SMOKE].sort())
+    check(`${tag}: gespeichert: die drei Sensoren, Vorschlag nach Art (Tür in jedem Modus, Bewegung bei Abwesend, Rauch in keiner Zone), das Schloss nur bei den Schlössern`, !!sys && J([...sys.sensors].sort()) === J([MOTION, DOOR, SMOKE].sort()) && J(sys.locks) === J(["lock.haustuer"])
       && J(sys.zones.home) === J([DOOR]) && J([...sys.zones.away].sort()) === J([MOTION, DOOR].sort()) && J(sys.zones.night) === J([DOOR]), J(sys && { sensors: sys.sensors, zones: sys.zones }));
 
     // Zuordnung und Eingang: die echte Tabelle, ohne Suche, Filter und Knöpfe je Zeile; darunter die Zeiten

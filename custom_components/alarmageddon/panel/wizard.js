@@ -18,6 +18,8 @@ const SUB = { welcome: "system", modes: "system", sensors: "sensors", presets: "
 const EMBED = { zones: true, actions: true, monitor: true };
 // Rauch, Wasser, Gas und Hitze: lösen über "Immer aktiv" aus, nicht über eine Zone
 const SAFETY = new Set(["smoke", "gas", "carbon_monoxide", "moisture", "heat"]);
+// Schloss = Entität der Domäne "lock" (wie LOCK_RE des Servers); im Assistenten nur zum Anzeigen wählbar (1.162.1)
+const isLock = (id) => typeof id === "string" && id.startsWith("lock.");
 // Meldungen mit Schalter im Assistenten (die Alarmmeldung ist immer an; "Scharf geschaltet" und "Deaktiviert" stehen bei den Aktionen). Seit 1.91.0
 // mit Symbol und Farbe wie unter Konfiguration › Benachrichtigungen (NOTIFY_ICON, NOTIFY_TONE; bis 1.90.0 eigene, teils andere Symbole)
 const KINDS = ["arm_failed", "sensor_offline", "alarm_again", "code_locked", "battery_low", "sensor_unavailable", "selftest", "healthcheck", "delivery"];
@@ -627,24 +629,32 @@ export class WizardUi {
       ${this._info("info", esc(this._t("wzModesInfo")))}`;
   }
 
-  // Alle passenden Ja/Nein-Sensoren des Hauses (die Kandidaten von "Sensoren hinzufügen"), gewählt ist, was im Entwurf der Anlage steht
+  // Alle passenden Ja/Nein-Sensoren des Hauses (die Kandidaten von "Sensoren hinzufügen"), gewählt ist, was im Entwurf der Anlage steht.
+  // Seit 1.162.1 (Entscheid des Nutzers 2026-12-06, Pille "Schlösser") auch die Schlösser: sie kommen in die Liste der Schlösser der Anlage
+  // (`locks`, nur Anzeige), nie in `sensors` und nie in eine Zone; die Zuordnung zu den Modi sieht sie darum nie. Messwerte hat der Schritt "Überwachung".
   _candidates() {
     const h = this.host;
     const d = h.sensors.ensureDraft();
     const all = { ...(h._candidates || {}), ...(h._data?.sensors || {}) };
-    const ids = new Set([...Object.keys(all).filter((id) => all[id].kind !== "value" && all[id].type !== "lock" && !all[id].missing), ...(d?.sensors || [])]);
-    return [...ids].map((id) => ({ id, info: all[id] || {}, name: h._name(id), area: all[id]?.area || this._t("noArea") }))
+    const ids = new Set([...Object.keys(all).filter((id) => all[id].kind !== "value" && !all[id].missing), ...(d?.sensors || []), ...(d?.locks || [])]);
+    return [...ids].map((id) => ({ id, info: all[id] || {}, lock: isLock(id), name: h._name(id), area: all[id]?.area || this._t("noArea") }))
       .sort((a, b) => Number(!a.info.area) - Number(!b.info.area) || a.area.localeCompare(b.area) || a.name.localeCompare(b.name));
+  }
+
+  // Gewählt? Ein Schloss steht in der Liste der Schlösser, jeder andere Sensor in der Liste der Sensoren
+  _chosen(d, id) {
+    return isLock(id) ? d.locks.has(id) : d.sensors.has(id);
   }
 
   _filtered() {
     const q = this.q.trim().toLowerCase();
     return this._candidates().filter((r) => {
       const dc = r.info.device_class;
+      if (r.lock ? !["all", "locks"].includes(this.filter) : this.filter === "locks") return false;
       if (this.filter === "openings" && !OPENINGS.has(dc)) return false;
       if (this.filter === "motion" && !MOTION.has(dc)) return false;
       if (this.filter === "safety" && !SAFETY.has(dc)) return false;
-      if (this.filter === "other" && (OPENINGS.has(dc) || MOTION.has(dc) || SAFETY.has(dc))) return false;
+      if (this.filter === "other" && !r.lock && (OPENINGS.has(dc) || MOTION.has(dc) || SAFETY.has(dc))) return false;
       return !q || q.split(/\s+/).every((w) => `${r.name} ${r.area} ${r.id} ${r.info.integration || ""}`.toLowerCase().includes(w));
     });
   }
@@ -656,26 +666,30 @@ export class WizardUi {
     const narrow = h.hasAttribute("narrow");
     const all = this._candidates();
     const rows = this._filtered();
-    const chosen = all.filter((r) => d.sensors.has(r.id)).length;
-    const chips = [["all", "filterAll"], ["openings", "filterOpenings"], ["motion", "filterMotion"], ["safety", "wzFilterSafety"], ["other", "filterOther"]]
+    const chosen = all.filter((r) => this._chosen(d, r.id)).length;
+    // Pille "Schlösser" nur, wenn das Haus Schlösser hat (wie unter Konfiguration vor "Weitere")
+    const hasLocks = all.some((r) => r.lock);
+    const chips = [["all", "filterAll"], ["openings", "filterOpenings"], ["motion", "filterMotion"], ["safety", "wzFilterSafety"], ...(hasLocks ? [["locks", "filterLocks"]] : []), ["other", "filterOther"]]
       .map(([k, label]) => `<button class="ag-chip ${this.filter === k ? "on" : ""}" data-wz="filter" data-f="${k}">${esc(this._t(label))}</button>`).join("");
     const count = `<span class="ag-wz-count">${esc(this._t("wzChosen", { n: chosen, total: all.length }))}</span>`;
     let area = null;
     const list = !h._candidates ? `<div class="ag-wz-wait"><span class="ag-t2">${esc(this._t("loading"))}</span></div>`
       : !rows.length ? `<div class="ag-t2 ag-small" style="padding:14px">${esc(this._t(all.length ? "pickNone" : "wzNoCandidates"))}</div>`
         : rows.map((r) => {
-          const on = d.sensors.has(r.id);
-          const [icon, label] = DC[r.info.device_class] || ["sensor", "dcOther"];
+          const on = this._chosen(d, r.id);
+          const [icon, label] = r.lock ? ["lockShut", "typeLock"] : DC[r.info.device_class] || ["sensor", "dcOther"];
+          const sub = r.lock ? [this._t("typeLock"), this._t("wzLockOnly")] : [this._t(label), r.info.integration];
           const head = r.area !== area ? `<div class="ag-group-label">${esc((area = r.area))}</div>` : "";
           return `${head}<button class="ag-erow ${on ? "on" : ""}" data-wz="pick" data-ent="${esc(r.id)}" role="checkbox" aria-checked="${on}">
             <span class="ag-box ${on ? "on" : ""}">${on ? ic("check", 18) : ""}</span><span class="ag-av">${ic(icon, 18)}</span>
-            <span style="flex:1;min-width:0"><b style="font-weight:500">${esc(r.name)}</b><small class="ag-t2">${esc([this._t(label), r.info.integration].filter(Boolean).join(" · "))}</small></span></button>`;
+            <span style="flex:1;min-width:0"><b style="font-weight:500">${esc(r.name)}</b><small class="ag-t2">${esc(sub.filter(Boolean).join(" · "))}</small></span></button>`;
         }).join("");
     return `<div class="ag-wz-tools"><label class="list-search">${ic("search", 18)}<input type="search" data-wz="q" placeholder="${esc(this._t("search"))}" value="${esc(this.q)}" aria-label="${esc(this._t("search"))}">
           <button type="button" class="ag-clear" data-wz="q-clear" aria-label="${esc(this._t("clearSearch"))}" ${this.q ? "" : "hidden"}>${ic("close", 16)}</button></label>
         <div class="ag-wz-chips">${chips}</div>${narrow ? "" : count}</div>
       ${narrow ? `<div class="ag-wz-quick">${count}</div>` : ""}
       <div class="ag-card ag-wz-list"><div class="ag-elist">${list}</div></div>
+      ${h._candidates && rows.some((r) => r.lock) ? this._info("info", esc(this._t("wzLocksInfo")), "ag-wz-lockinfo") : ""}
       <div class="ag-wz-quick"><button class="ag-link" data-wz="all">${esc(this._t("wzAllInList"))}</button><button class="ag-link" data-wz="none">${esc(this._t("wzNoneInList"))}</button></div>`;
   }
 
@@ -1113,7 +1127,8 @@ export class WizardUi {
     } else if (act === "pick") {
       const id = el.dataset.ent;
       const d = h.sensors.ensureDraft();
-      if (d.sensors.has(id)) h.sensors.removeSensor(id);
+      if (this._chosen(d, id)) h.sensors.removeSensor(id);
+      else if (isLock(id)) d.locks.add(id); // nur Anzeige: keine Zone, kein Vorschlag
       else {
         d.sensors.add(id);
         this._suggest(id);
@@ -1123,10 +1138,13 @@ export class WizardUi {
     } else if (act === "all" || act === "none") {
       const d = h.sensors.ensureDraft();
       for (const r of this._filtered()) {
-        if (act === "all" && !d.sensors.has(r.id)) {
-          d.sensors.add(r.id);
-          this._suggest(r.id);
-        } else if (act === "none" && d.sensors.has(r.id)) h.sensors.removeSensor(r.id);
+        if (act === "all" && !this._chosen(d, r.id)) {
+          if (r.lock) d.locks.add(r.id);
+          else {
+            d.sensors.add(r.id);
+            this._suggest(r.id);
+          }
+        } else if (act === "none" && this._chosen(d, r.id)) h.sensors.removeSensor(r.id);
       }
       this.render();
     } else if (act === "entry-sensor") {

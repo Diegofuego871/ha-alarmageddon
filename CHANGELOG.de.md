@@ -7,7 +7,23 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [1.163.0] - 2026-12-06
+
+### Hinzugefügt
+
+- Einrichtungsassistent, Schritt "Sensoren": auch die Schlösser des Hauses lassen sich dort wählen (Pille "Schlösser", nur wenn es welche gibt). Jede Zeile sagt "Schloss · nur Anzeige", ein Hinweis darunter erklärt es: ein gewähltes Schloss kommt in die Liste der Schlösser der Anlage wie unter Konfiguration › Sensoren, nie in die Zuordnung zu den Modi, und löst nie einen Alarm aus.
+
+### Geändert
+
+- Überwachung: der Knopf "Alle aufklappen" / "Alle zuklappen" sieht nicht mehr aus wie eine Filterpille. Er ist eckig wie "Voreinstellungen" mit dem Symbol in einer Kachel, und das Symbol folgt dem Zustand (Pfeile auseinander zum Aufklappen, zueinander zum Zuklappen).
+
+### Behoben
+
+- Plan, Wischen zwischen Stockwerken: am ersten oder letzten Stockwerk konnte ein schnelles Wischen über das Ende hinaus den Plan aus dem Bild werfen (besonders, wenn das Handy die Berührung abbrach). Die Feder geht jetzt nie weiter hinaus als das Gummiband und nur wenig über die Mitte.
+
 ## [1.162.1] - 2026-12-06
+
+Nicht veröffentlicht; enthalten in 1.163.0.
 
 ### Behoben
 
@@ -3565,7 +3581,7 @@ Erste Vorabversion: der Kern der Alarmanlage mit Unterstützung für Apple HomeK
 - **Neustart:** Zustand, Verzögerungen und Alarm laufen nach einem Neustart oder beim Ändern der Optionen weiter. Eine Eingangsverzögerung, die während des Neustarts abgelaufen ist, wird zum Alarm. Ein Sensor, der aus "nicht verfügbar" als offen zurückkommt, löst nicht aus.
 - **Sprachen:** Englisch und Deutsch.
 
-[1.162.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.162.1
+[1.163.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.163.0
 [1.162.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.162.0
 [1.161.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.161.0
 [1.160.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.160.0

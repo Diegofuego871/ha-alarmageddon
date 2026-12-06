@@ -56,6 +56,25 @@ for (const lang of ["de", "en"]) {
       await s.ctx.close();
     }
 
+    // ----- Überwachung: "Alle aufklappen"/"Alle zuklappen" (1.163.0, Wunsch des Nutzers 2026-12-06: sah aus wie eine Filterpille) -----
+    {
+      const s = await open(browser, { mobile, lang, tab: "config", query: "&monitor=1" });
+      await s.tap('[data-sub="actions"]');
+      await s.waitFor("return !!r.querySelector('[data-trigger=\"monitor\"]')", 8000);
+      await s.tap('[data-trigger="monitor"]');
+      await s.waitFor("return !!r.querySelector('[data-wf=\"mon-fold-all\"]')", 8000);
+      const m = await s.ev(MEASURE('[data-wf="mon-fold-all"]'));
+      check(`${tag}: "Alle aufklappen" eckig (12 px) mit Symbolkachel, nicht rund wie eine Pille`, m && m.cls && m.radius === 12 && !transparent(m.tileBg) && m.tileRadius === 8 && m.size[1] === 38, J(m));
+      const icon = () => s.ev("const b=r.querySelector('[data-wf=\"mon-fold-all\"]'); return { d: b.querySelector('svg path').getAttribute('d').slice(0, 12), exp: b.getAttribute('aria-expanded') }");
+      const closed = await icon();
+      await s.tap('[data-wf="mon-fold-all"]');
+      await s.waitFor("return [...r.querySelectorAll('.ag-mon-rule')].every((x) => !x.classList.contains('folded'))");
+      const opened = await icon();
+      check(`${tag}: das Symbol folgt dem Zustand (Pfeile auseinander zum Aufklappen, zueinander zum Zuklappen)`, closed.exp === "false" && opened.exp === "true" && closed.d.startsWith("M12,18.17") && opened.d.startsWith("M16.59,5.41"), J({ closed, opened }));
+      check(`${tag}: Überwachung: keine Fehler der Seite`, s.errors.length === 0, s.errors.join(" | "));
+      await s.ctx.close();
+    }
+
     // ----- Sensoransicht, Reiter "Gerät": "In der Konfiguration zeigen" wie "Voreinstellungen" (Wunsch des Nutzers 2026-11-28) -----
     {
       const s = await open(browser, { mobile, lang, tab: "overview" });

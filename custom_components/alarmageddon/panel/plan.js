@@ -42,6 +42,10 @@ const SWIPE_FLICK_SHARE = 0.18; // Schwung: ein schnelles Wischen wechselt schon
 const SWIPE_FLICK_V = 0.9; // ab dieser Geschwindigkeit (Pixel je Millisekunde) am Ende der Geste
 const SWIPE_K = 300; // Feder: Steifigkeit
 const SWIPE_DAMP = 0.86; // Feder: Dämpfung (1 = ohne Nachschwingen)
+// Nie aus dem Bild (1.163.0, Meldung des Nutzers 2026-12-06: am letzten Stockwerk mit Schwung weiter gewischt, verschwand der Plan): die Feder
+// nimmt höchstens so viel Schwung mit (Breiten je Sekunde), läuft nie weiter hinaus als beim Loslassen und höchstens so weit über die Mitte
+const SWIPE_V_MAX = 6;
+const SWIPE_OVER = 0.04;
 const EMPTY = { rev: 0, floors: [], images: {}, limits: {} };
 const NO_PLAN = { rev: 0, floors: [] }; // eine Anlage ohne eigenen Plan
 const RETRY_MS = 60000; // ein Bild, das nicht ladbar war, wird frühestens nach dieser Zeit wieder geholt
@@ -473,18 +477,22 @@ export class PlanUi {
     const step = sw.dx < 0 ? 1 : -1;
     const next = this._swNeighbor(step);
     const [t0, x0] = sw.hist[0];
-    const vel = (ev.clientX - x0) / Math.max(1, now - t0); // Pixel je Millisekunde am Ende der Geste
+    // Die Lage am Ende: bei "pointerup" die des Ereignisses, sonst die zuletzt bekannte (iOS meldet bei "pointercancel" oft x = 0: das wäre ein
+    // riesiger Schwung, und die Feder würfe den Plan aus dem Bild)
+    const endX = ev.type === "pointerup" && Number.isFinite(ev.clientX) ? ev.clientX : sw.hist[sw.hist.length - 1][1];
+    const vel = (endX - x0) / Math.max(1, now - t0); // Pixel je Millisekunde am Ende der Geste
     const clean = Boolean(next) && sw.ok && ev.type !== "pointercancel" && Math.abs(sw.dy) <= ad * SWIPE_SLOPE && !this.unlocked;
     const far = clean && ad >= Math.max(SWIPE_MIN, sw.w * SWIPE_SHARE) && now - sw.t <= SWIPE_MS;
     const flick = clean && ad >= sw.w * SWIPE_FLICK_SHARE && Math.abs(vel) >= SWIPE_FLICK_V && Math.sign(vel) === Math.sign(sw.dx);
     this._swArmedId = null;
+    let v0 = (vel * 1000) / Math.max(1, sw.w);
     if (far || flick) {
       // Gleich umschalten (Leiste, gemerkte Wahl); das neue Stockwerk steht dort, wo es gerade zu sehen ist, und federt in die Mitte
       this.pickFloor(next.id);
       this._swPos = (this._swPos || 0) + step * (1 + SWIPE_GAP);
       this.host._renderList();
-    }
-    this._swSettle((vel * 1000) / Math.max(1, sw.w));
+    } else if (Math.sign(v0) === Math.sign(this._swPos || 0)) v0 = 0; // zurück an seinen Platz: Schwung nach aussen zählt nicht (Gummiband)
+    this._swSettle(Math.max(-SWIPE_V_MAX, Math.min(SWIPE_V_MAX, v0)));
   }
 
   // Die Feder zur Mitte (kurz, mit wenig Nachschwingen); danach zeichnet die Ansicht wieder nur das Stockwerk selbst
@@ -492,6 +500,7 @@ export class PlanUi {
     cancelAnimationFrame(this._swRaf);
     let x = this._swPos || 0;
     let u = v0;
+    const from = x; // nie weiter hinaus als beim Loslassen, über die Mitte höchstens SWIPE_OVER
     let last = performance.now();
     const c = 2 * Math.sqrt(SWIPE_K) * SWIPE_DAMP;
     const frame = (t) => {
@@ -499,6 +508,13 @@ export class PlanUi {
       last = t;
       u += (-SWIPE_K * x - c * u) * dt;
       x += u * dt;
+      if (Math.abs(x) > Math.abs(from)) {
+        x = from;
+        u = 0;
+      } else if (from && Math.sign(x) === -Math.sign(from) && Math.abs(x) > SWIPE_OVER) {
+        x = -Math.sign(from) * SWIPE_OVER;
+        u = 0;
+      }
       if (Math.abs(x) < 0.0008 && Math.abs(u) < 0.02) return this._swStop();
       this._swPos = x;
       this._swPaint();

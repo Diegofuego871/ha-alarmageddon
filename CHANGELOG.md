@@ -7,7 +7,23 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.163.0] - 2026-12-06
+
+### Added
+
+- Setup assistant, step "Sensors": the locks of the house can be chosen there too (pill "Locks", only when there are any). Each row says "Lock · display only", a note below explains it: a chosen lock goes into the alarm system's list of locks like under Configuration › Sensors, never into the assignment to the modes, and never triggers an alarm.
+
+### Changed
+
+- Monitoring: the button "Expand all" / "Collapse all" no longer looks like a filter pill. It is squared like "Presets" with its symbol in a tile, and the symbol follows the state (arrows apart to expand, towards each other to collapse).
+
+### Fixed
+
+- Floor plan, swiping between floors: at the first or last floor a quick swipe beyond the end could throw the plan out of view (especially when the phone cancelled the touch). The spring now never goes further out than the rubber band, and only a little past the middle.
+
 ## [1.162.1] - 2026-12-06
+
+Not released; included in 1.163.0.
 
 ### Fixed
 
@@ -3565,7 +3581,7 @@ First pre-release: the alarm core with Apple HomeKit support. The graphical setu
 - **Restart:** state, delays and alarm continue after a restart or when the options change. An entry delay that ran out during the restart becomes an alarm. A sensor that comes back from "unavailable" as open does not trigger.
 - **Languages:** English and German.
 
-[1.162.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.162.1
+[1.163.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.163.0
 [1.162.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.162.0
 [1.161.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.161.0
 [1.160.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.160.0
