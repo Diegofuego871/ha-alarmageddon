@@ -274,7 +274,7 @@ for (const mobile of [false, true]) {
       const z = await rect("#ag-planedit .ag-pl-stage");
       check(`${tag}: Editor: "+" vergrössert den Plan`, z.w > st.w * 1.08, `${z.w} / ${st.w}`);
       await s.tap('#ag-planedit [data-pe="zoom-fit"]');
-      await s.tap('#ag-planedit [data-pe="tool"][data-tool="rect"]');
+      await s.tap('#ag-planedit [data-pe="tool"][data-tool="draw"]');
       check(`${tag}: Editor: beim Zeichnen (Rechteck) bleibt die Fläche fest`, await s.ev("const vp=r.querySelector('#ag-planedit [data-pe-vp]'); return !vp.classList.contains('scrolly') && getComputedStyle(r.querySelector('#ag-planedit .ag-pl-stage')).touchAction === 'none'"));
       await s.tap('#ag-planedit [data-pe="tool"][data-tool="select"]');
       // Raum-Fenster am Handy (Meldung des Nutzers 2026-12-02): volle Breite, Abstand zwischen Suche, Pillen und Liste, Lage und Grösse je in einer Zeile

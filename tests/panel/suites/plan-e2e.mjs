@@ -178,8 +178,9 @@ for (const lang of ["de", "en"]) {
       check(`${tag}: Ziehen verschiebt den Sensor (Ziel 600 / 400)`, Math.abs(moved.x - 600) <= 8 && Math.abs(moved.y - 400) <= 8, JSON.stringify(moved));
       check(`${tag}: nach dem Ziehen ist die Geste zu Ende (nichts hängt)`, await s.ev("return r.host.planEdit.g === null"));
 
-      // Rechteck ziehen -> Raum
-      await s.click('#ag-planedit [data-pe="tool"][data-tool="rect"]');
+      // Rechteck ziehen -> Raum (seit 1.166.0 über "Zeichnen", das mit dem Rechteck beginnt)
+      await s.click('#ag-planedit [data-pe="tool"][data-tool="draw"]');
+      check(`${tag}: "Zeichnen" beginnt mit dem Rechteck, die zweite Leiste zeigt "Rechteck" und "Freie Form"`, await s.ev("return r.host.planEdit.tool === 'rect' && !!r.querySelector('#ag-planedit [data-pe=tool][data-tool=rect].on') && !!r.querySelector('#ag-planedit [data-pe=tool][data-tool=poly]')"));
       const [ax, ay] = await s.at(450, 250); const [bx, by] = await s.at(850, 550);
       await s.drag(ax, ay, bx, by);
       await s.wait(250);
@@ -192,7 +193,10 @@ for (const lang of ["de", "en"]) {
       await s.click('#ag-plroom [data-pe="room-ok"]');
       draft = await s.draft();
       check(`${tag}: Raum hinzugefügt (4 Ecken, Sensor, ausgewählt)`, draft[0].rooms.length === 1 && draft[0].rooms[0].pts.length === 4 && draft[0].rooms[0].sensors.join() === "binary_sensor.haustuer" && (await s.ev("return r.host.planEdit.sel?.kind === 'room'")), JSON.stringify(draft[0].rooms));
-      check(`${tag}: Raum gewählt: Griffe an den Ecken und Mitten der Kanten`, await s.ev("return r.querySelectorAll('#ag-planedit [data-pe-handle]').length === 4 && r.querySelectorAll('#ag-planedit [data-pe-mid]').length === 4"));
+      // 1.166.0: ein gezeichnetes Rechteck öffnet mit dem Rahmen (acht Griffe); "Freie Form" zeigt die Ecken und die Punkte auf den Kanten
+      check(`${tag}: Rechteck gewählt: Rahmen mit acht Griffen, keine einzelnen Ecken`, await s.ev("return r.querySelectorAll('#ag-planedit [data-pe-frame]').length === 8 && r.querySelectorAll('#ag-planedit [data-pe-handle]').length === 0"));
+      await s.click('#ag-planedit [data-pe="shape-mode"][data-v="free"]');
+      check(`${tag}: als freie Form: Griffe an den Ecken und Mitten der Kanten`, await s.ev("return r.querySelectorAll('#ag-planedit [data-pe-handle]').length === 4 && r.querySelectorAll('#ag-planedit [data-pe-mid]').length === 4"));
 
       // Ecke ziehen, Kante teilen, Ecke löschen
       const room = draft[0].rooms[0];
@@ -212,7 +216,8 @@ for (const lang of ["de", "en"]) {
       await s.nudge(-1, 0);
       check(`${tag}: gewählte Ecke bewegt das Steuerkreuz (nicht der ganze Raum)`, (await s.draft())[0].rooms[0].pts[0][0] === room.pts[0][0] - 5 && (await s.draft())[0].rooms[0].pts[1][0] === room.pts[1][0]);
 
-      // Vieleck: mit der Maus ein Klick je Punkt, mit dem Finger Fadenkreuz und Punkt setzen
+      // Freie Form: mit der Maus ein Klick je Punkt, mit dem Finger Fadenkreuz und Punkt setzen
+      await s.click('#ag-planedit [data-pe="tool"][data-tool="draw"]');
       await s.click('#ag-planedit [data-pe="tool"][data-tool="poly"]');
       const pts = [[100, 450], [380, 450], [380, 700], [100, 650]];
       for (const [px, py] of pts) {

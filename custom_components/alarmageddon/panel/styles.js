@@ -2880,7 +2880,8 @@ dialog.ag-dlg#ag-plmark { width: min(560px, calc(100vw - 24px)); }
 .ag-pl-h::after { content: ""; position: absolute; inset: -12px; }
 .ag-pl-h.on { width: 22px; height: 22px; background: var(--ag-primary); border-color: #fff; box-shadow: 0 0 0 4px color-mix(in srgb, var(--ag-primary) 30%, transparent); }
 .ag-pl-h.first { box-shadow: 0 0 0 5px color-mix(in srgb, var(--ag-success) 45%, transparent); border-color: var(--ag-success); }
-.ag-pl-h.mid { width: 12px; height: 12px; opacity: .7; border-style: dashed; }
+.ag-pl-h.mid { width: 18px; height: 18px; border-width: 1.5px; background: var(--ag-card); }
+.ag-pl-h.mid::before { content: "+"; position: absolute; inset: 0; display: grid; place-items: center; color: var(--ag-primary); font: 700 14px/1 system-ui, sans-serif; }
 .ag-pl-cx, .ag-pl-cy { position: absolute; background: color-mix(in srgb, var(--ag-primary) 70%, transparent); pointer-events: none; }
 .ag-pl-cx { top: 0; bottom: 0; width: 1.5px; transform: translateX(-50%); }
 .ag-pl-cy { left: 0; right: 0; height: 1.5px; transform: translateY(-50%); }
@@ -2960,6 +2961,17 @@ dialog.ag-dlg.ag-pl-dlg { width: min(1480px, calc(100vw - 32px)); }
 .ag-pl-sub { color: var(--ag-text2); font-size: 13px; margin-top: -6px; }
 .ag-pl-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .ag-pl-bar .ag-grow { flex: 1 1 auto; }
+/* Werkzeuge (1.166.0, Wunsch und Entscheide des Nutzers 2026-12-06): die zweite Leiste steht nur, wenn sie gebraucht wird, linksbündig unter der
+   Hauptleiste und berührt sie nie (eigener Abstand); am Computer stehen ihre Wahlen eingerückt unter dem Werkzeug */
+.ag-pl-toolbar { flex-direction: column; align-items: stretch; gap: 10px; }
+.ag-pl-subbar { align-self: flex-start; }
+:host([narrow]) .ag-pl-subbar { width: calc(66.7% - 4px); }
+:host([narrow]) .ag-pl-subbar > button { font-size: 12.5px; }
+.ag-pl-railsub { display: flex; flex-direction: column; gap: 4px; padding: 4px; border-radius: 12px; background: color-mix(in srgb, var(--ag-text) 6%, transparent); }
+.ag-pl-railsub .ag-iconbtn { min-height: 50px; }
+/* Rechteck: gestrichelter Rahmen um die ganze Form mit eckigen Griffen; freie Form: runde Ecken und ein Plus zwischen zwei Ecken */
+.ag-pl-frame { position: absolute; box-sizing: border-box; border: 1.5px dashed var(--ag-primary); pointer-events: none; }
+.ag-pl-h.sq { border-radius: 4px; }
 .ag-seg.ag-pl-tools > button { padding: 0 14px; }
 :host([narrow]) .ag-seg.ag-pl-tools { display: grid !important; grid-auto-flow: column !important; grid-template-columns: none !important; grid-auto-columns: minmax(0, 1fr) !important; flex: 1 1 auto; width: auto; }
 :host([narrow]) .ag-seg.ag-pl-tools > button { font-size: 12.5px; }
@@ -3008,6 +3020,11 @@ dialog.ag-dlg.ag-pl-dlg { width: min(1480px, calc(100vw - 32px)); }
 :host([narrow]) .ag-pl-zoomin > input { font-size: 16px; width: 40px; } /* unter 16 px zoomt iOS beim Tippen die Seite */
 .ag-pl-zoom b { min-width: 54px; text-align: center; font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .ag-pl-vphint { position: absolute; left: 12px; bottom: 12px; z-index: 3; padding: 6px 12px; border-radius: 999px; font-size: 12px; color: var(--ag-text2); background: var(--ag-card); border: 1px solid var(--ag-divider); pointer-events: none; }
+/* Am Computer stehen Hinweis und Zoomleiste in einer Zeile (1.166.0): passt beides nicht nebeneinander (schmale Fläche, längere Sprache), rückt der Hinweis
+   über die Zoomleiste, statt sie zu verdecken (bis 1.165.x verdeckte er bei rund 1180 px Breite die Zahl des Zooms) */
+.ag-pl-vpbar { position: absolute; left: 12px; right: 12px; bottom: 12px; z-index: 3; display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; pointer-events: none; }
+.ag-pl-vpbar > .ag-pl-zoom { position: static; margin-left: auto; pointer-events: auto; }
+.ag-pl-vpbar > .ag-pl-vphint { position: static; order: -1; }
 .ag-pl-grip { position: relative; align-self: stretch; cursor: col-resize; touch-action: none; border-radius: 4px; }
 .ag-pl-grip::before { content: ""; position: absolute; left: 3px; right: 3px; top: 0; bottom: 0; border-radius: 3px; background: var(--ag-divider); }
 .ag-pl-grip::after { content: ""; position: absolute; left: 1px; right: 1px; top: 50%; height: 56px; transform: translateY(-50%); border-radius: 4px; background: var(--ag-text3); opacity: .55; }

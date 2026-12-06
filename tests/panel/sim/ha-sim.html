@@ -1689,6 +1689,7 @@
         if (!/^rm_[0-9a-f]{12}$/.test(r.id) || r.pts.length < 3 || r.pts.length > PLAN_LIMITS.points) throw err("invalid_room");
         if (r.pts.some(([x, y]) => !(x >= 0 && x <= 1000 && y >= 0 && y <= h))) throw err("invalid_room");
         if (r.size !== undefined && !["s", "m", "l", "xl"].includes(r.size)) throw err("invalid_room");
+        if (r.shape !== undefined && !["rect", "free"].includes(r.shape)) throw err("invalid_room"); // wie der Server (plans.ROOM_SHAPES, seit 1.166.0)
         // Lage des Namens wie der Server (plans._room): "left"/"right" nimmt der Editor seit 1.141.0 nicht mehr an, "manual" braucht einen Punkt auf dem Plan
         if (r.label !== undefined && !["off", "center", "top", "bottom", "manual"].includes(r.label)) throw err("invalid_room");
         if (r.label === "manual" && !(Number.isInteger(r.lx) && Number.isInteger(r.ly) && r.lx >= 0 && r.lx <= 1000 && r.ly >= 0 && r.ly <= h)) throw err("invalid_room");

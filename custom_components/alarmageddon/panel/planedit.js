@@ -45,6 +45,29 @@ const snapOf = (floors) => JSON.stringify(floors);
 const newId = (kind) => `${kind}_${[...crypto.getRandomValues(new Uint8Array(6))].map((b) => b.toString(16).padStart(2, "0")).join("")}`;
 const rectPts = ([ax, ay], [bx, by]) => [[Math.min(ax, bx), Math.min(ay, by)], [Math.max(ax, bx), Math.min(ay, by)], [Math.max(ax, bx), Math.max(ay, by)], [Math.min(ax, bx), Math.max(ay, by)]];
 const areaOf = (pts) => Math.abs(pts.reduce((s, p, i) => s + p[0] * pts[(i + 1) % pts.length][1] - pts[(i + 1) % pts.length][0] * p[1], 0));
+// Rahmen um die Punkte einer Form
+const boxOf = (pts) => {
+  const xs = pts.map((p) => p[0]);
+  const ys = pts.map((p) => p[1]);
+  return { x0: Math.min(...xs), y0: Math.min(...ys), x1: Math.max(...xs), y1: Math.max(...ys) };
+};
+// Ein gerades Viereck: vier Ecken, die Kanten abwechselnd waagrecht und senkrecht (so erkennt der Editor ein Rechteck aus Plänen bis 1.165.x)
+const axisRect = (pts) => {
+  if (!Array.isArray(pts) || pts.length !== 4) return false;
+  const edge = (i) => {
+    const [a, b] = [pts[i], pts[(i + 1) % 4]];
+    return a[1] === b[1] && a[0] !== b[0] ? "h" : a[0] === b[0] && a[1] !== b[1] ? "v" : "";
+  };
+  const e = [0, 1, 2, 3].map(edge);
+  return e.every(Boolean) && e[0] !== e[1] && e[1] !== e[2] && e[2] !== e[3];
+};
+// Die acht Griffe des Rahmens (1.166.0): oben links, oben, oben rechts, rechts, unten rechts, unten, unten links, links; je Griff die Seiten, die er zieht
+const FRAME_SIDES = [["l", "t"], ["t"], ["r", "t"], ["r"], ["r", "b"], ["b"], ["l", "b"], ["l"]];
+const framePoints = ({ x0, y0, x1, y1 }) => {
+  const [mx, my] = [(x0 + x1) / 2, (y0 + y1) / 2];
+  return [[x0, y0], [mx, y0], [x1, y0], [x1, my], [x1, y1], [mx, y1], [x0, y1], [x0, my]];
+};
+const FRAME_MIN = 10; // ein Rahmen wird nie schmaler oder niedriger (Planeinheiten) und klappt nie um
 const PLACEABLE = /^(?:binary_sensor|sensor|lock)\./; // lock seit 1.149.0 (Schlösser als reine Anzeige); // seit 1.128.0 auch Messwerte der Anlagen (Wunsch des Nutzers 2026-12-03)
 
 // ----- Bild vorbereiten (im Browser) -----
@@ -124,7 +147,9 @@ export class PlanEditUi {
     this.imgs = {}; // hochgeladene Bilder, die noch kein gespeicherter Plan nennt: Kennung -> { w, h, size, url }
     this.floorId = "";
     this.tool = "select";
-    this.sel = null; // { kind: "mark", e } | { kind: "room", id, corner }
+    this.drawShape = "rect"; // zuletzt gewählte Form beim Zeichnen (1.166.0): "Zeichnen" beginnt wieder mit ihr
+    this.modeFor = null; // { id, mode }: von Hand gewählte Art, die gewählte Form zu bearbeiten (1.166.0); sonst gilt, wie sie gezeichnet wurde
+    this.sel = null; // { kind: "mark", e } | { kind: "room", id, corner, frame }
     this.pick = null; // Sensor aus der Liste, der mit dem nächsten Tipp gesetzt wird
     this.step = 5;
     this.grid = false;
@@ -699,8 +724,21 @@ export class PlanEditUi {
       this.render();
       return;
     }
+    const frame = ev.target.closest("[data-pe-frame]");
+    const frameRoom = frame && this.sel?.kind === "room" ? f.rooms.find((r) => r.id === this.sel.id) : null;
+    if (frameRoom) {
+      this.sel.frame = Number(frame.dataset.peFrame);
+      this.sel.corner = null;
+      g.kind = "frame";
+      g.idx = this.sel.frame;
+      g.orig = clone(frameRoom.pts);
+      g.lab = frameRoom.label === "manual" ? [frameRoom.lx, frameRoom.ly] : null;
+      this._soon();
+      return;
+    }
     if (handle && this.sel?.kind === "room") {
       this.sel.corner = Number(handle.dataset.peHandle);
+      this.sel.frame = null;
       g.kind = "corner";
       this._soon();
       return;
@@ -833,6 +871,9 @@ export class PlanEditUi {
       // Wie ein Sensor: nur innerhalb der Planfläche (Grenzen wie auf dem Server)
       const room = f.rooms.find((r) => r.id === this.sel?.id);
       if (room?.label === "manual") [room.lx, room.ly] = this._snap([clamp(raw[0] - g.off[0], 0, W), clamp(raw[1] - g.off[1], 0, f.h)]);
+    } else if (g.kind === "frame") {
+      const room = f.rooms.find((r) => r.id === this.sel?.id);
+      if (room) this._scaleRoom(room, g.orig, g.lab, g.idx, raw[0] - g.raw[0], raw[1] - g.raw[1], f.h);
     } else if (g.kind === "corner") {
       const room = f.rooms.find((r) => r.id === this.sel?.id);
       if (room && this.sel.corner !== null) room.pts[this.sel.corner] = p;
@@ -845,6 +886,40 @@ export class PlanEditUi {
       }
     } else return;
     this._soon();
+  }
+
+  // Am Rahmen ziehen (1.166.0, Wunsch des Nutzers 2026-12-06: "im Rechteck-Mode muss sich auch eine freie Form grösser und kleiner ziehen lassen,
+  // als ob es ein Rechteck wäre"): die Seiten des Griffs wandern um (dx, dy), die gegenüberliegenden bleiben stehen; alle Punkte und ein manueller
+  // Name werden im selben Verhältnis gestreckt, die Kanten bleiben parallel. Nie über den Plan hinaus, nie schmaler als FRAME_MIN, nie umgeklappt.
+  // Die Sensoren bleiben, wo sie sind (wie beim Verschieben der Form); was die Form neu überdeckt, nimmt sie beim Loslassen auf.
+  _scaleRoom(room, orig, lab, idx, dx, dy, h) {
+    const b = boxOf(orig);
+    const n = { ...b };
+    const sides = FRAME_SIDES[idx] || [];
+    const sx = (v) => this._snap([v, 0])[0];
+    const sy = (v) => this._snap([0, v])[1];
+    if (sides.includes("l")) n.x0 = clamp(Math.round(sx(b.x0 + dx)), 0, Math.max(0, b.x1 - FRAME_MIN));
+    if (sides.includes("r")) n.x1 = clamp(Math.round(sx(b.x1 + dx)), Math.min(W, b.x0 + FRAME_MIN), W);
+    if (sides.includes("t")) n.y0 = clamp(Math.round(sy(b.y0 + dy)), 0, Math.max(0, b.y1 - FRAME_MIN));
+    if (sides.includes("b")) n.y1 = clamp(Math.round(sy(b.y1 + dy)), Math.min(h, b.y0 + FRAME_MIN), h);
+    const map = (x, y) => [
+      clamp(Math.round(b.x1 > b.x0 ? n.x0 + ((x - b.x0) * (n.x1 - n.x0)) / (b.x1 - b.x0) : x), 0, W),
+      clamp(Math.round(b.y1 > b.y0 ? n.y0 + ((y - b.y0) * (n.y1 - n.y0)) / (b.y1 - b.y0) : y), 0, h),
+    ];
+    room.pts = orig.map(([x, y]) => map(x, y));
+    if (lab && room.label === "manual") [room.lx, room.ly] = map(lab[0], lab[1]);
+  }
+
+  // Wie eine Form bearbeitet wird (1.166.0, Wunsch des Nutzers 2026-12-06): "rect" am Rahmen (die ganze Form wird grösser oder kleiner, auch eine
+  // freie Form) oder "free" an den einzelnen Ecken. Vorgewählt ist, wie sie zuletzt gezeichnet wurde (room.shape); ohne Angabe (Pläne bis 1.165.x)
+  // gilt ein gerades Viereck als Rechteck. Umschalten ändert nur die Art des Bearbeitens, nie die gespeicherte Form.
+  _shapeOf(room) {
+    if (room?.shape === "rect" || room?.shape === "free") return room.shape;
+    return axisRect(room?.pts) ? "rect" : "free";
+  }
+
+  _editMode(room) {
+    return room && this.modeFor?.id === room.id ? this.modeFor.mode : this._shapeOf(room);
   }
 
   _clampDelta(pts, dx, dy, h) {
@@ -900,7 +975,7 @@ export class PlanEditUi {
     }
     if (g.kind === "corner" && f) this._normalise(f);
     if (g.kind === "mark" && f && this.sel?.kind === "mark") this._adopt(f, this.sel.e);
-    if ((g.kind === "corner" || g.kind === "room") && g.moved && f) this._adoptInto(f, this._selRoom());
+    if ((g.kind === "corner" || g.kind === "room" || g.kind === "frame") && g.moved && f) this._adoptInto(f, this._selRoom());
     this._pushUndo(g.before);
     this.render();
   }
@@ -956,7 +1031,9 @@ export class PlanEditUi {
     } else {
       const room = f.rooms.find((r) => r.id === this.sel.id);
       if (!room) return;
-      if (this.sel.corner !== null) {
+      if ((this.sel.frame ?? null) !== null && this._editMode(room) === "rect") {
+        this._scaleRoom(room, clone(room.pts), room.label === "manual" ? [room.lx, room.ly] : null, this.sel.frame, dx * s, dy * s, f.h);
+      } else if (this.sel.corner !== null) {
         const c = room.pts[this.sel.corner];
         room.pts[this.sel.corner] = [clamp(c[0] + dx * s, 0, W), clamp(c[1] + dy * s, 0, f.h)];
       } else if (room.label === "manual") {
@@ -1131,11 +1208,13 @@ export class PlanEditUi {
           again.ly = clamp(Math.round(a.h > 0 ? b.y + ((again.ly - a.y) / a.h) * b.h : again.ly + b.y - a.y), 0, f.h);
         }
         again.pts = shape;
+        again.shape = this.drawing.rect ? "rect" : "free"; // wie zuletzt gezeichnet (1.166.0)
         this._adoptInto(f, again);
       });
       this.drawing = null;
       this.redraw = null;
       this.tool = "select";
+      this.modeFor = null;
       this.sel = { kind: "room", id: again.id, corner: null };
       this.render();
       this.host._toast(this._t("plRedrawDone", { name: again.name }));
@@ -1151,7 +1230,7 @@ export class PlanEditUi {
     let n = f.rooms.filter((r) => !r.area).length + 1;
     while (names.has(this._t("plRoomNameDefault", { n }).toLowerCase())) n++;
     const inside = new Set(f.marks.filter((m) => inPoly([m.x, m.y], pts)).map((m) => m.e));
-    this.roomForm = { id: null, mode: "zone", area: "", name: this._t("plRoomNameDefault", { n }), sensors: inside, pts, snap: "", error: "", q: "", filter: "all", kind: "all" };
+    this.roomForm = { id: null, mode: "zone", area: "", name: this._t("plRoomNameDefault", { n }), sensors: inside, pts, shape: this.drawing?.rect ? "rect" : "free", snap: "", error: "", q: "", filter: "all", kind: "all" };
     this.roomForm.snap = this._roomSnap();
     this.renderRoom();
     this.host._root.getElementById("ag-plroom").showModal();
@@ -1209,7 +1288,7 @@ export class PlanEditUi {
       });
     } else {
       const id = newId("rm");
-      this._edit(() => f.rooms.push({ id, name, pts: r.pts, sensors, ...(area ? { area: r.area } : {}) }));
+      this._edit(() => f.rooms.push({ id, name, pts: r.pts, sensors, ...(r.shape ? { shape: r.shape } : {}), ...(area ? { area: r.area } : {}) }));
       this.drawing = null;
       this.tool = "select";
       this.sel = { kind: "room", id, corner: null };
@@ -1656,11 +1735,23 @@ export class PlanEditUi {
   _html() {
     const t = (k, v) => esc(this._t(k, v));
     const f = this.floor();
-    const tools = [["select", "plToolSelect", "move"], ["sensor", "plToolSensor", "sensor"], ["rect", "plToolRect", "rect"], ["poly", "plToolPoly", "poly"]];
+    // Drei Werkzeuge (1.166.0, Wunsch und Entscheide des Nutzers 2026-12-06, Mockups werkzeuge-plan-v1 bis -v4): Verschieben, Platzieren, Zeichnen.
+    // Was zu einem Werkzeug gehört, steht nur dann, wenn es gebraucht wird, in einer zweiten Leiste darunter (linksbündig, mit Abstand): beim Zeichnen
+    // die Form, bei einer gewählten Form die Art, sie zu bearbeiten; beides "Rechteck" oder "Freie Form"
+    const drawingTool = this.tool === "rect" || this.tool === "poly";
+    const tools = [["select", "plToolSelect", "move"], ["sensor", "plToolPlace", "sensor"], ["draw", "plToolDraw", "poly"]];
+    const toolOn = (k) => (k === "draw" ? drawingTool : this.tool === k);
+    const selRoom = this.tool === "select" && this.sel?.kind === "room" ? f?.rooms.find((r) => r.id === this.sel.id) : null;
+    const mode = selRoom ? this._editMode(selRoom) : "";
+    const sub = drawingTool
+      ? { kind: "tool", label: t("plShapeBar"), items: [["rect", "plShapeRect", "rect", this.tool === "rect"], ["poly", "plShapeFree", "poly", this.tool === "poly"]] }
+      : selRoom ? { kind: "mode", label: t("plEditAs"), items: [["rect", "plShapeRect", "rect", mode === "rect"], ["free", "plShapeFree", "poly", mode === "free"]] } : null;
+    const subAttrs = (v) => (sub.kind === "tool" ? `data-pe="tool" data-tool="${v}"` : `data-pe="shape-mode" data-v="${v}"`);
     // Am Handy gestapelt: Symbol oben, Name darunter (1.163.0, Wunsch des Nutzers 2026-12-06: die Werkzeuge waren ohne Beschriftung)
-    const toolbar = `<div class="ag-seg small ag-pl-tools ${this.host.hasAttribute("narrow") ? "ag-pl-stack" : ""}" role="tablist" data-seg="pltool">${tools.map(([k, label, icon]) => `<button role="tab" data-pe="tool" data-tool="${k}" class="${this.tool === k ? "on" : ""}" aria-selected="${this.tool === k}" title="${t(label)}" aria-label="${t(label)}">${ic(icon, 20)}<span>${t(label)}</span></button>`).join("")}</div>`;
+    const toolbar = `<div class="ag-seg small ag-pl-tools ${this.host.hasAttribute("narrow") ? "ag-pl-stack" : ""}" role="tablist" data-seg="pltool">${tools.map(([k, label, icon]) => `<button role="tab" data-pe="tool" data-tool="${k}" class="${toolOn(k) ? "on" : ""}" aria-selected="${toolOn(k)}" title="${t(label)}" aria-label="${t(label)}">${ic(icon, 20)}<span>${t(label)}</span></button>`).join("")}</div>`;
+    const subbar = sub ? `<div class="ag-seg small ag-pl-subbar" role="tablist" aria-label="${sub.label}" data-seg="plsub" data-sub="${sub.kind}">${sub.items.map(([v, label, icon, on]) => `<button role="tab" ${subAttrs(v)} class="${on ? "on" : ""}" aria-selected="${on}">${ic(icon, 18)}<span>${t(label)}</span></button>`).join("")}</div>` : "";
     // Rückgängig und Wiederholen stehen seit 1.154.0 in der Fusszeile (Wunsch des Nutzers 2026-12-05, wie bei Aktionen und Überwachung)
-    const bar = `<div class="ag-pl-bar">${toolbar}</div>`;
+    const bar = `<div class="ag-pl-bar ag-pl-toolbar">${toolbar}${subbar}</div>`;
     // "Stockwerk hinzufügen" ist der letzte Knopf der Leiste (1.163.0, Variante C des Mockups stockwerk-plus-v1, Entscheid des Nutzers 2026-12-06):
     // nach einem feinen Trennstrich ein grüner Kreis mit weissem Plus. Eine Aktion, kein Stockwerk: nie die Kapsel, nie Ziel beim Ziehen (data-seg-skip);
     // die Stockwerke bleiben gleich breit, das Plus nimmt nur seinen Platz
@@ -1674,10 +1765,15 @@ export class PlanEditUi {
       : "";
     const wide = !this.host.hasAttribute("narrow");
     // Am Computer (1.114.0, Variante A des Mockups "Plan bearbeiten"): Werkzeuge links, die Fläche in fester Höhe mit Zoom, ziehbarer Trenner, rechts die Seitenleiste
-    const rail = `<div class="ag-pl-rail" role="toolbar">${tools.map(([k, label, icon]) => `<button class="ag-iconbtn ${this.tool === k ? "on" : ""}" data-pe="tool" data-tool="${k}" title="${t(label)}" aria-label="${t(label)}" aria-pressed="${this.tool === k}">${ic(icon, 22)}<span>${t(label)}</span></button>`).join("")}</div>`;
+    // Am Computer stehen die Wahlen der zweiten Leiste eingerückt unter ihrem Werkzeug
+    const railBtn = (attrs, on, icon, label) => `<button class="ag-iconbtn ${on ? "on" : ""}" ${attrs} title="${t(label)}" aria-label="${t(label)}" aria-pressed="${on}">${ic(icon, 22)}<span>${t(label)}</span></button>`;
+    const railSub = (k) => (sub && ((k === "draw" && sub.kind === "tool") || (k === "select" && sub.kind === "mode"))
+      ? `<div class="ag-pl-railsub" role="group" aria-label="${sub.label}" data-sub="${sub.kind}">${sub.items.map(([v, label, icon, on]) => railBtn(subAttrs(v), on, icon, label)).join("")}</div>`
+      : "");
+    const rail = `<div class="ag-pl-rail" role="toolbar">${tools.map(([k, label, icon]) => railBtn(`data-pe="tool" data-tool="${k}"`, toolOn(k), icon, label) + railSub(k)).join("")}</div>`;
     const body = f
       ? (wide
-        ? `<div class="ag-pl-work" style="--pl-side:${this.sideW}px">${rail}<div class="ag-pl-vp" data-pe-vp><div class="ag-pl-main" data-pe-part="stage">${this._stageHtml(f)}</div>${this._zoomHtml()}</div>
+        ? `<div class="ag-pl-work" style="--pl-side:${this.sideW}px">${rail}<div class="ag-pl-vp" data-pe-vp><div class="ag-pl-main" data-pe-part="stage">${this._stageHtml(f)}</div><div class="ag-pl-vpbar">${this._zoomHtml()}</div></div>
           <div class="ag-pl-grip" data-pe-grip role="separator" aria-orientation="vertical" tabindex="0" title="${t("plGripTip")}" aria-label="${t("plGripTip")}"></div><div class="ag-pl-side" data-pe-part="side">${this._sideHtml(f)}</div></div>`
         : `<div class="ag-pl-grid"><div class="ag-pl-vpwrap"><div class="ag-pl-vp" data-pe-vp style="--plh:${f.h}"><div class="ag-pl-main" data-pe-part="stage">${this._stageHtml(f)}</div></div><div class="ag-pl-zoomrow">${this._zoomHtml()}</div></div><div class="ag-pl-side" data-pe-part="side">${this._sideHtml(f)}</div></div>`)
       : `<div class="ag-card ag-pl-empty"><span class="ag-oav on" style="width:56px;height:56px;border-radius:18px" aria-hidden="true">${ic("layers", 30)}</span><h2>${t("plNoPlanTitle")}</h2><p class="ag-t2">${t("plNoPlanText")}</p>
@@ -1718,8 +1814,16 @@ export class PlanEditUi {
       if (d.cur) extra += this._cross(d.cur, H, this._t("plCoord", { n: d.rect ? (d.a ? 2 : 1) : d.pts.length + 1, x: this._fmtPct(d.cur[0], W), y: this._fmtPct(d.cur[1], H) }));
     } else if (this.sel?.kind === "room") {
       const room = f.rooms.find((r) => r.id === this.sel.id);
-      if (room) {
+      if (room && this._editMode(room) === "rect") {
+        // Rechteck (1.166.0): ein gestrichelter Rahmen um die ganze Form mit acht eckigen Griffen; keine Ecken einzeln, kein Punkt zum Einfügen
+        const b = boxOf(room.pts);
+        const fr = this.sel.frame ?? null;
+        extra += `<span class="ag-pl-frame" style="left:${b.x0 / 10}%;top:${(b.y0 / H) * 100}%;width:${(b.x1 - b.x0) / 10}%;height:${((b.y1 - b.y0) / H) * 100}%"></span>`;
+        extra += framePoints(b).map((p, i) => `<span class="ag-pl-h sq ${fr === i ? "on" : ""}" data-pe-frame="${i}" style="${pct(p)}"></span>`).join("");
+        if (fr !== null) extra += this._chip(framePoints(b)[fr], H, this._t("plFrameSize", { w: this._fmtPct(b.x1 - b.x0, W), h: this._fmtPct(b.y1 - b.y0, H) }));
+      } else if (room) {
         extra += room.pts.map((p, i) => `<span class="ag-pl-h ${this.sel.corner === i ? "on" : ""}" data-pe-handle="${i}" style="${pct(p)}"></span>`).join("");
+        // Freie Form: ein Plus zwischen zwei Ecken fügt einen Punkt ein
         extra += room.pts.map((p, i) => {
           const q = room.pts[(i + 1) % room.pts.length];
           return `<span class="ag-pl-h mid" data-pe-mid="${i}" style="${pct([(p[0] + q[0]) / 2, (p[1] + q[1]) / 2])}"></span>`;
@@ -1789,7 +1893,7 @@ export class PlanEditUi {
       if (room) {
         const c = this.sel.corner;
         parts.push(`<div class="ag-card ag-pl-box"><div class="ag-pl-boxhead"><span class="ag-oav on" aria-hidden="true">${ic(room.area ? "area" : "rect", 20)}</span><b title="${esc(room.name)}">${esc(room.name)}</b><span class="ag-pl-kind">${t(room.area ? "plKindArea" : "plKindZone")}</span></div>
-          <div class="ag-pl-note">${ic("move", 18)}<span>${c !== null ? t("plCornerHint", { n: c + 1 }) : room.label === "manual" ? t("plLabelMoveHint") : t("plRoomMoveHint")}</span></div>
+          <div class="ag-pl-note">${ic("move", 18)}<span>${this._editMode(room) === "rect" ? `${t("plFrameHint")} ${(this.sel.frame ?? null) !== null ? t("plFrameSelHint") : room.label === "manual" ? t("plFrameLabelHint") : t("plFrameMoveHint")}` : c !== null ? t("plCornerHint", { n: c + 1 }) : room.label === "manual" ? t("plLabelMoveHint") : t("plRoomMoveHint")}</span></div>
           <div class="ag-pl-btns"><button class="ag-btn" data-pe="room-edit" data-id="${esc(room.id)}">${ic("pencil", 18)}${t(room.area ? "plAreaEdit" : "plZoneEdit")}</button>
           <button class="ag-btn" data-pe="room-redraw" data-id="${esc(room.id)}">${ic("poly", 18)}${t("plRedraw")}</button>
           ${c !== null && room.pts.length > 3 ? `<button class="ag-btn" data-pe="corner-del">${ic("minus", 18)}${t("plCornerDel")}</button>` : ""}
@@ -2089,8 +2193,18 @@ export class PlanEditUi {
     const id = el.dataset.id;
     const f = this.floor();
     switch (act) {
+      case "shape-mode":
+        if (this.sel?.kind === "room") {
+          this.modeFor = { id: this.sel.id, mode: el.dataset.v === "rect" ? "rect" : "free" };
+          this.sel.corner = null;
+          this.sel.frame = null;
+          this.render();
+        }
+        return true;
       case "tool":
-        this.tool = el.dataset.tool;
+        // "Zeichnen" beginnt mit der zuletzt gewählten Form; "Rechteck" und "Freie Form" der zweiten Leiste merken sie
+        this.tool = el.dataset.tool === "draw" ? this.drawShape : el.dataset.tool;
+        if (this.tool === "rect" || this.tool === "poly") this.drawShape = this.tool;
         if (this.tool !== "rect" && this.tool !== "poly") this.redraw = null;
         if (this.drawing && this.tool !== (this.drawing.rect ? "rect" : "poly")) this.drawing = null;
         if (this.tool === "rect" || this.tool === "poly") {
@@ -2227,7 +2341,7 @@ export class PlanEditUi {
         this.drawing = null;
         this.sel = null;
         this.pick = null;
-        this.tool = "rect"; // die meisten Formen sind Rechtecke (Wunsch des Nutzers 2026-12-03); das Vieleck bleibt wählbar
+        this.tool = this._shapeOf(room) === "free" ? "poly" : "rect"; // wie die Form zuletzt gezeichnet wurde (1.166.0); die andere bleibt wählbar
         this.render();
         this._showStage();
         return true;

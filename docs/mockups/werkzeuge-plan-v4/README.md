@@ -46,3 +46,7 @@ Verschieben die Art des Bearbeitens). Am Handy ist sie oben neben dem Plan sicht
   setzt es neu. Bestehende Formen mit genau vier geraden Ecken gelten einmal als Rechteck, alle anderen als freie Form. Im Backup mit dem Plan.
 - Der Umschalter selbst wird nicht gespeichert; jede neu gewählte Form beginnt mit ihrer Vorwahl.
 - Rahmen ändert alle Punkte gemeinsam (ein Rückgängig-Schritt je Ziehen); die Sensoren der Form wandern mit, wie heute beim Verschieben.
+
+**Gebaut in 1.166.0** (Entscheide des Nutzers: M2, "Rechteck | Freie Form" für beide Leisten, zweite Leiste linksbündig und nur wenn nötig): die
+Sensoren bleiben beim Ziehen am Rahmen an ihrem Platz (wie beim Verschieben einer Form), die Form nimmt beim Loslassen auf, was sie neu überdeckt.
+Die Form merkt "rect" oder "free"; ohne Angabe gilt ein gerades Viereck als Rechteck.

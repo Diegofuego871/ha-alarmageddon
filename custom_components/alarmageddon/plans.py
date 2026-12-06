@@ -87,6 +87,8 @@ AREA = re.compile(PLAN_AREA_RE)
 # Planeinheiten, der Name steht mittig darauf); "left" und "right" gibt es nicht mehr ("der Nutzen ist klein"): sie kommen nur noch aus Ablagen,
 # Backups und Aufzeichnungen bis 1.141.x und werden beim Einlesen zu "manual" an der Stelle, an der der Name stand (`_legacy_label`)
 ROOM_LABELS = ("off", "center", "top", "bottom", "manual")
+# Wie eine Form zuletzt gezeichnet wurde (seit 1.166.0): bestimmt nur, wie der Editor sie zuerst bearbeiten lässt (am Rahmen oder an den Ecken)
+ROOM_SHAPES = ("rect", "free")
 LEGACY_ROOM_LABELS = ("left", "right")
 # Symbol eines Stockwerks in der Leiste der Stockwerke (seit 1.119.0, Wunsch des Nutzers 2026-12-03): nur diese Schlüssel, nie ein freier Wert
 # (er käme als Symbol ins Panel); dieselbe Liste wie `FLOOR_ICONS` in panel/plan.js
@@ -412,6 +414,12 @@ def _room(raw: Any, path: str, width: int, height: int, seen_rooms: set[str], na
         if not isinstance(size, str) or size not in ROOM_SIZES:
             raise PlanError("invalid_room", f"{path}.size")
         room["size"] = size
+    # Nur diese Werte (nie ein freier Wert vom Browser); ohne Angabe (Pläne bis 1.165.x) erkennt der Editor ein gerades Viereck als Rechteck
+    shape = raw.get("shape")
+    if shape is not None:
+        if not isinstance(shape, str) or shape not in ROOM_SHAPES:
+            raise PlanError("invalid_room", f"{path}.shape")
+        room["shape"] = shape
     return room
 
 

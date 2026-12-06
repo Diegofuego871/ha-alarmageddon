@@ -236,6 +236,26 @@ def test_the_room_name_size_is_kept_and_a_room_without_one_follows_the_floor(siz
     assert "size" not in pl.validate_floors([floor(rooms=[room()])], {})[0]["rooms"][0]
 
 
+@pytest.mark.parametrize("shape", ["rect", "free"])
+def test_the_shape_a_room_was_drawn_with_is_kept_and_older_rooms_have_none(shape: str) -> None:
+    """
+    Wie eine Form gezeichnet wurde (1.166.0, Wunsch des Nutzers 2026-12-06): "rect" oder "free" bleibt stehen und bestimmt, wie der Editor sie zuerst
+    bearbeiten lässt; ältere Formen tragen nichts (der Editor erkennt dann ein gerades Viereck als Rechteck), ihre Ablage ändert sich nicht.
+    """
+    got = pl.validate_floors([floor(rooms=[{**room(), "shape": shape}])], {})
+    assert got[0]["rooms"][0]["shape"] == shape
+    assert pl.validate_floors(got, {}) == got, "die gespeicherte Form ist stabil"
+    assert "shape" not in pl.validate_floors([floor(rooms=[room()])], {})[0]["rooms"][0]
+
+
+@pytest.mark.parametrize("shape", ["", "Rect", "polygon", "circle", 1, True, ["rect"], {"v": "rect"}, "rect;color:red"])
+def test_an_unknown_room_shape_is_refused(shape) -> None:
+    """Nur "rect" und "free": nie ein freier Wert vom Browser im Plan."""
+    with pytest.raises(pl.PlanError) as err:
+        pl.validate_floors([floor(rooms=[{**room(), "shape": shape}])], {})
+    assert err.value.code == "invalid_room" and "shape" in err.value.path
+
+
 @pytest.mark.parametrize("size", ["s", "l", "xl"])
 def test_the_floor_name_size_is_kept_and_the_default_is_never_stored(size: str) -> None:
     """Schriftgrösse der Raumnamen je Stockwerk (1.117.0): jeder erlaubte Wert bleibt stehen; "m" ist der Standard und fehlt in der gespeicherten Form."""

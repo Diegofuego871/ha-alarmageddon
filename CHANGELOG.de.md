@@ -7,7 +7,25 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [1.166.0] - 2026-12-06
+
+### Hinzugefügt
+
+- Plan-Editor: jeder Bereich und jede Zone lässt sich als "Rechteck" oder als "Freie Form" bearbeiten. Als Rechteck liegt ein gestrichelter Rahmen mit acht eckigen Griffen um die ganze Form: ein Griff an der Ecke zieht in beide Richtungen, einer an der Kante in eine; die ganze Form wird grösser oder kleiner, alle Kanten bleiben parallel, auch bei einer freien Form (die Sensoren bleiben an ihrem Platz, ein von Hand gesetzter Name wandert mit). Beim Ziehen steht die Grösse am Griff. Als freie Form hat jede Ecke ihren runden Griff, ein Plus zwischen zwei Ecken fügt eine neue ein, wie bisher.
+- Vorgewählt ist, wie die Form gezeichnet wurde: neue Formen merken es sich (gespeichert mit dem Plan und im Backup), ältere Formen mit vier geraden Ecken öffnen als Rechteck, alle anderen als freie Form. Umschalten ändert nur, wie man bearbeitet, nie die Form selbst; "Neu zeichnen" merkt die neue Art.
+
+### Geändert
+
+- Plan-Editor: drei Werkzeuge "Verschieben", "Platzieren" und "Zeichnen" statt vier. Eine zweite Leiste erscheint nur, wenn sie gebraucht wird: beim Zeichnen mit der Form ("Rechteck" oder "Freie Form", "Zeichnen" merkt die letzte), bei einem mit "Verschieben" gewählten Bereich oder einer Zone mit der Art, sie zu bearbeiten. Am Handy steht sie linksbündig unter den Werkzeugen mit eigenem Abstand, am Computer eingerückt direkt unter ihrem Werkzeug.
+- "Freie Form" ersetzt überall "Vieleck".
+
+### Behoben
+
+- Plan-Editor am Computer: auf einer schmalen Fläche (etwa in einem Fenster von rund 1200 Pixel Breite) verdeckte der Hinweis "Strg + Mausrad: Zoom …" die Zahl des Zooms. Passen beide nicht nebeneinander, steht der Hinweis jetzt über der Zoomleiste.
+
 ## [1.165.1] - 2026-12-06
+
+Nicht veröffentlicht; enthalten in 1.166.0.
 
 ### Geändert
 
@@ -3630,7 +3648,7 @@ Erste Vorabversion: der Kern der Alarmanlage mit Unterstützung für Apple HomeK
 - **Neustart:** Zustand, Verzögerungen und Alarm laufen nach einem Neustart oder beim Ändern der Optionen weiter. Eine Eingangsverzögerung, die während des Neustarts abgelaufen ist, wird zum Alarm. Ein Sensor, der aus "nicht verfügbar" als offen zurückkommt, löst nicht aus.
 - **Sprachen:** Englisch und Deutsch.
 
-[1.165.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.165.1
+[1.166.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.166.0
 [1.165.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.165.0
 [1.164.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.164.1
 [1.164.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.164.0
