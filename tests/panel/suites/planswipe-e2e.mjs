@@ -50,14 +50,17 @@ for (const lang of ["de", "en"]) {
     await settled(s);
 
     // ----- Mitten in der Geste: der Plan geht mit, das nächste Stockwerk schiebt sich herein, die Kapsel wandert, das Ziel leuchtet -----
+    // Vorher steht die Kapsel still beim gewählten Stockwerk (nach pickFloor fährt sie rund 0,46 s dorthin; mitten in der Fahrt gemessen wäre der Vergleich Zufall)
+    await s.waitFor("const p=r.querySelector('.ag-pl-card .ag-pl-strip > .ag-pill'); return !p || p.getAnimations().length === 0", 3000);
     const pill0 = await s.ev("const p=r.querySelector('.ag-pl-card .ag-pl-strip > .ag-pill'); return p ? new DOMMatrixReadOnly(getComputedStyle(p).transform).m41 : null");
+    const lefts = await s.ev(`const b=(id) => r.querySelector('.ag-pl-card .ag-pl-strip > button[data-id="' + id + '"]')?.offsetLeft; return [b(${J(floors[0])}), b(${J(floors[1])})]`);
     await gesture(s, { dx: -0.4, keep: true });
     const mid = await s.ev(`const f=r.querySelector('.ag-pl-card [data-pv-view]'); const panes=[...f.querySelectorAll(':scope > .ag-pl-swpane')]; const fb=f.getBoundingClientRect();
       const nx=panes.find((p) => p.dataset.swd === '1'); const cu=panes.find((p) => p.dataset.swd === '0'); const p=r.querySelector('.ag-pl-card .ag-pl-strip > .ag-pill');
       return { swiping: f.classList.contains('swiping'), panes: panes.length, curLeft: Math.round(cu.getBoundingClientRect().left - fb.left), nextLeft: nx ? Math.round(nx.getBoundingClientRect().left - fb.left) : null, w: Math.round(fb.width),
         hold: !!r.querySelector('.ag-pl-card .ag-pl-strip[data-seg-hold]'), pill: p ? new DOMMatrixReadOnly(getComputedStyle(p).transform).m41 : null, armed: r.querySelector('.ag-pl-card .ag-pl-strip > button.armed')?.dataset.id || '' }`);
     check(`${tag}: mitten in der Geste: das gewählte Stockwerk geht nach links mit, das nächste ist am rechten Rand zu sehen`, mid.swiping && mid.panes === 2 && mid.curLeft < -mid.w * 0.15 && mid.nextLeft !== null && mid.nextLeft > 0 && mid.nextLeft < mid.w, J(mid));
-    if (!mobile || pill0 !== null) check(`${tag}: die Kapsel der Leiste wandert mit (gehalten vom Plan), das Ziel leuchtet ab der Schwelle`, mid.hold && mid.pill > pill0 && mid.armed === floors[1], J({ ...mid, pill0 }));
+    if (!mobile || pill0 !== null) check(`${tag}: die Kapsel der Leiste wandert mit (gehalten vom Plan), das Ziel leuchtet ab der Schwelle`, mid.hold && Math.abs(pill0 - lefts[0]) < 1 && mid.pill > lefts[0] + 5 && mid.pill < lefts[1] - 5 && mid.armed === floors[1], J({ ...mid, pill0, lefts }));
     await release(s);
     check(`${tag}: losgelassen über der Schwelle: nächstes Stockwerk der Leiste`, (await cur()) === floors[1], await cur());
     check(`${tag}: danach federt es aus und die Ansicht zeichnet wieder nur das Stockwerk selbst`, await settled(s));
