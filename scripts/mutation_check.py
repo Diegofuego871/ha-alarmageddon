@@ -2384,6 +2384,13 @@ MUTATIONS = [
      '        self._update_incidents(rules)\n        for rule in rules:\n            if rule["id"] in self._active:\n                self._schedule_reminder(rule)\n            self._evaluate(rule)\n',
      '        for rule in rules:\n            if rule["id"] in self._active:\n                self._schedule_reminder(rule)\n            self._evaluate(rule)\n        self._update_incidents(rules)\n',
      "tests/test_monitor_incidents.py -k no_longer_met_ends"),
+    # Ende einer "oder"-Regel mit nicht erreichbarem Sensor (1.159.0, Entscheid des Nutzers 2026-12-06, "A")
+    ("Überwachung 1.159.0: ein ausgefallener Sensor, der nie ausgelöst hat, hält die oder-Regel weiter offen", "monitor.py",
+     '    lenient = active and bool(trigger) and tree.get("op") == "or"', '    lenient = False', "tests/test_monitor.py -k another_sensor_is_unreachable"),
+    ("Überwachung 1.159.0: ein Ausfall des auslösenden Sensors meldet wieder in Ordnung", "monitor.py",
+     'item.get("entity_id") and item["entity_id"] != trigger:', 'item.get("entity_id"):', "tests/test_monitor.py -k triggering_sensor_drops_out"),
+    ("Überwachung 1.159.0: auch bei und zählt ein ausgefallener Sensor als in Ordnung", "monitor.py",
+     '    lenient = active and bool(trigger) and tree.get("op") == "or"', '    lenient = active and bool(trigger)', "tests/test_monitor.py -k and_rule_still_waits"),
     # Verlauf im Backup und je Backup eine eigene Datei (Entscheide des Nutzers 2026-12-05)
     ('Backup-Verlauf: ein neuer Verlauf allein legt ein weiteres automatisches Backup an', 'backup.py',
      'skip = ("created", "integration_version", "history")', 'skip = ("created", "integration_version")', 'tests/test_backup_history.py -k only_the_history'),

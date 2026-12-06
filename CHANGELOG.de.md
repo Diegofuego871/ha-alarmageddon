@@ -7,6 +7,12 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [1.159.0] - 2026-12-06
+
+### Geändert
+
+- Überwachung: in einer Regel, deren Sensoren mit "oder" verknüpft sind, hält ein nicht erreichbarer Sensor das Ende nur noch auf, wenn er selbst ausgelöst hat. Bisher hielt jeder nicht erreichbare Sensor der Regel sie offen, so lief eine CO2-Regel mit mehreren Räumen wegen eines dauerhaft ausgefallenen Sensors immer weiter, obwohl alle anderen Räume in Ordnung waren. Fällt der Sensor aus, der ausgelöst hat, meldet die Regel weiter nie "wieder in Ordnung"; Regeln mit "und" bleiben wie bisher.
+
 ## [1.158.0] - 2026-12-06
 
 ### Geändert
@@ -3512,6 +3518,7 @@ Erste Vorabversion: der Kern der Alarmanlage mit Unterstützung für Apple HomeK
 - **Neustart:** Zustand, Verzögerungen und Alarm laufen nach einem Neustart oder beim Ändern der Optionen weiter. Eine Eingangsverzögerung, die während des Neustarts abgelaufen ist, wird zum Alarm. Ein Sensor, der aus "nicht verfügbar" als offen zurückkommt, löst nicht aus.
 - **Sprachen:** Englisch und Deutsch.
 
+[1.159.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.159.0
 [1.158.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.158.0
 [1.157.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.157.0
 [1.156.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.156.1

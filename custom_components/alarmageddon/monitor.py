@@ -140,8 +140,17 @@ def value_met(leaf: dict[str, Any], value: float, active: bool, margin: float) -
     return value < limit + shift or value > upper - shift
 
 
-def eval_monitor(hass: HomeAssistant, ctl: AlarmController, tree: dict[str, Any], now: datetime, active: bool, margin: float) -> bool | None:
-    """Wahr, falsch oder None (nicht beurteilbar: Sensor liefert keinen Wert). None zählt nie als erfüllt und nie als erledigt."""
+def eval_monitor(hass: HomeAssistant, ctl: AlarmController, tree: dict[str, Any], now: datetime, active: bool, margin: float,
+                 trigger: str = "") -> bool | None:
+    """
+    Wahr, falsch oder None (nicht beurteilbar: Sensor liefert keinen Wert). None zählt nie als erfüllt und nie als erledigt.
+
+    Ausnahme (1.159.0, Entscheid des Nutzers 2026-12-06, "A"): in einer laufenden Regel, deren oberste Verknüpfung "oder" ist, hält ein
+    nicht erreichbarer Sensor das Ende nur auf, wenn er selbst ausgelöst hat (`trigger`). Ein anderer Sensor der Liste zählt dann als
+    "nicht erfüllt": er hat nie ausgelöst, und ein dauerhaft ausgefallener Sensor hielte die Regel sonst für immer offen. Ein Funkabriss
+    des auslösenden Sensors meldet weiter nie "wieder in Ordnung"; bei "und" und in Gruppen bleibt alles wie bisher. Ohne bekannten
+    Auslöser (ältere Ablage) gilt ebenfalls das Bisherige: nicht raten.
+    """
 
     def leaf_value(leaf: dict[str, Any]) -> bool | None:
         kind = leaf["kind"]
@@ -157,8 +166,17 @@ def eval_monitor(hass: HomeAssistant, ctl: AlarmController, tree: dict[str, Any]
             return None
         return state.state == leaf["state"]
 
-    values = [combine(item["op"], [leaf_value(x) for x in item["items"]]) if "items" in item else leaf_value(item) for item in tree["items"]]
-    return combine(tree["op"], values)
+    lenient = active and bool(trigger) and tree.get("op") == "or"
+
+    def top_value(item: dict[str, Any]) -> bool | None:
+        if "items" in item:
+            return combine(item["op"], [leaf_value(x) for x in item["items"]])
+        value = leaf_value(item)
+        if value is None and lenient and item.get("entity_id") and item["entity_id"] != trigger:
+            return False
+        return value
+
+    return combine(tree["op"], [top_value(item) for item in tree["items"]])
 
 
 def _format(value: float) -> str:
@@ -308,7 +326,9 @@ class MonitorEngine:
                 self._evaluate(rule)
 
     def _result(self, rule: dict[str, Any]) -> bool | None:
-        return eval_monitor(self.hass, self._ctl, rule["tree"], dt_util.utcnow(), rule["id"] in self._active, float(rule.get("margin") or 0))
+        active = self._active.get(rule["id"])
+        trigger = active.get("entity", "") if isinstance(active, dict) else ""
+        return eval_monitor(self.hass, self._ctl, rule["tree"], dt_util.utcnow(), active is not None, float(rule.get("margin") or 0), str(trigger or ""))
 
     @callback
     def _evaluate(self, rule: dict[str, Any]) -> None:

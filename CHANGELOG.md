@@ -7,6 +7,12 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.159.0] - 2026-12-06
+
+### Changed
+
+- Monitoring: in a rule whose sensors are linked with "or", a sensor that does not respond only holds the end back if it triggered the rule itself. Before, any unreachable sensor of the rule kept it open, so a permanently dead sensor kept a CO2 rule with several rooms running for ever although every other room was fine. If the sensor that triggered drops out, the rule still never reports "back to normal"; rules with "and" stay as before.
+
 ## [1.158.0] - 2026-12-06
 
 ### Changed
@@ -3512,6 +3518,7 @@ First pre-release: the alarm core with Apple HomeKit support. The graphical setu
 - **Restart:** state, delays and alarm continue after a restart or when the options change. An entry delay that ran out during the restart becomes an alarm. A sensor that comes back from "unavailable" as open does not trigger.
 - **Languages:** English and German.
 
+[1.159.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.159.0
 [1.158.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.158.0
 [1.157.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.157.0
 [1.156.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.156.1

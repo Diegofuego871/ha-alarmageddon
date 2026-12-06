@@ -220,6 +220,47 @@ async def test_or_group_with_unreachable_sensor_still_fires_on_the_other(hass: H
     assert len(pushes) == 1
 
 
+# ----- Ende einer "oder"-Regel mit nicht erreichbarem Sensor (1.159.0, Entscheid des Nutzers 2026-12-06, "A") -----
+
+
+async def _hum(hass: HomeAssistant, value: str) -> None:
+    hass.states.async_set(HUM, value, {"unit_of_measurement": "%"})
+    await settle(hass)
+
+
+async def test_or_rule_ends_although_another_sensor_is_unreachable(hass: HomeAssistant) -> None:
+    """Ein dauerhaft ausgefallener Sensor, der nie ausgelöst hat, hält eine "oder"-Regel nicht mehr für immer offen."""
+    hass.states.async_set(HUM, "unavailable")
+    _entry, pushes = await _setup(hass, [_rule(_value(), _value(HUM, limit=70), op="or", hold=0)])
+    await set_temp(hass, "9")
+    assert len(pushes) == 1
+    await set_temp(hass, "5")
+    assert len(pushes) == 2  # wieder in Ordnung, obwohl HUM nichts liefert
+
+
+async def test_or_rule_never_ends_when_the_triggering_sensor_drops_out(hass: HomeAssistant) -> None:
+    """Fällt der Sensor aus, der ausgelöst hat, meldet die Regel weiter nie "wieder in Ordnung", auch wenn alle anderen tief liegen."""
+    await _hum(hass, "50")
+    _entry, pushes = await _setup(hass, [_rule(_value(), _value(HUM, limit=70), op="or", hold=0)])
+    await set_temp(hass, "9")
+    assert len(pushes) == 1
+    await set_temp(hass, "unavailable")
+    await _hum(hass, "40")
+    assert len(pushes) == 1
+    await set_temp(hass, "5")
+    assert len(pushes) == 2
+
+
+async def test_and_rule_still_waits_for_an_unreachable_sensor(hass: HomeAssistant) -> None:
+    """Bei "und" bleibt alles wie bisher: jeder Sensor ist Teil der Auslösung, ein Ausfall ist nie "wieder in Ordnung"."""
+    await _hum(hass, "80")
+    _entry, pushes = await _setup(hass, [_rule(_value(), _value(HUM, limit=70), op="and", hold=0)])
+    await set_temp(hass, "9")
+    assert len(pushes) == 1
+    await _hum(hass, "unavailable")
+    assert len(pushes) == 1
+
+
 # ----- Anlage, Modus, Bedingungen -----
 
 
