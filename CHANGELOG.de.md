@@ -12,6 +12,7 @@ die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 ### Behoben
 
 - Reiterleisten in mehreren Zeilen (zum Beispiel die Modi am Handy in zwei Reihen): die gegriffene Kapsel folgt dem Finger jetzt in jede Richtung, auch nach unten, oben und schräg, und gewählt wird der Reiter unter ihr (unterwegs behält sie ihre Grösse, ein breiter Reiter dazwischen lässt sie nicht mehr stecken). Bisher ging sie nur nach links und rechts. In Leisten mit einer Zeile scrollt eine Bewegung, die zuerst nach oben oder unten geht, weiter die Seite.
+- Plan-Editor: das Werkzeug "Verschieben" zeigt Pfeile in vier Richtungen statt eines Mauszeigers (auch in der Leiste am Computer).
 
 ## [1.164.0] - 2026-12-06
 

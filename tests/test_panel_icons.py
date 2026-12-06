@@ -51,3 +51,12 @@ def test_file_arrows_point_the_right_way() -> None:
     # Die alten Namen gibt es nicht mehr: ein Symbol, eine Bedeutung
     for old in ("arrowLine:", "arrowLineUp:", "upload:"):
         assert old not in common
+
+
+def test_plan_tool_move_uses_the_four_way_arrow() -> None:
+    """Werkzeug "Verschieben" im Plan-Editor (1.164.1, Wunsch des Nutzers 2026-12-06): Pfeile in vier Richtungen statt eines Mauszeigers."""
+    planedit = (PANEL / "planedit.js").read_text(encoding="utf-8")
+    common = (PANEL / "common.js").read_text(encoding="utf-8")
+    assert '["select", "plToolSelect", "move"]' in planedit
+    assert re.search(r'^\s*move: "M13,6V11H18V7\.75L22\.25,12', common, re.M)
+    assert '"cursor"' not in planedit and not re.search(r"^\s*cursor:", common, re.M)

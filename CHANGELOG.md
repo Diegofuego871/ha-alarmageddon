@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 ### Fixed
 
 - Tab bars in several rows (for example the modes on the phone in two rows): the grabbed capsule now follows the finger in every direction, also down, up and diagonally, and the tab under it is chosen (it keeps its size on the way, so a wide tab in between no longer makes it stick). Until now it only moved left and right. In bars with one row, moving up or down first still scrolls the page.
+- Plan editor: the tool "Move" shows arrows in four directions instead of a mouse pointer (also in the side bar on the computer).
 
 ## [1.164.0] - 2026-12-06
 

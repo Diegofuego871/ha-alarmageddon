@@ -1637,7 +1637,7 @@ export class PlanEditUi {
   _html() {
     const t = (k, v) => esc(this._t(k, v));
     const f = this.floor();
-    const tools = [["select", "plToolSelect", "cursor"], ["sensor", "plToolSensor", "sensor"], ["rect", "plToolRect", "rect"], ["poly", "plToolPoly", "poly"]];
+    const tools = [["select", "plToolSelect", "move"], ["sensor", "plToolSensor", "sensor"], ["rect", "plToolRect", "rect"], ["poly", "plToolPoly", "poly"]];
     // Am Handy gestapelt: Symbol oben, Name darunter (1.163.0, Wunsch des Nutzers 2026-12-06: die Werkzeuge waren ohne Beschriftung)
     const toolbar = `<div class="ag-seg small ag-pl-tools ${this.host.hasAttribute("narrow") ? "ag-pl-stack" : ""}" role="tablist" data-seg="pltool">${tools.map(([k, label, icon]) => `<button role="tab" data-pe="tool" data-tool="${k}" class="${this.tool === k ? "on" : ""}" aria-selected="${this.tool === k}" title="${t(label)}" aria-label="${t(label)}">${ic(icon, 20)}<span>${t(label)}</span></button>`).join("")}</div>`;
     // Rückgängig und Wiederholen stehen seit 1.154.0 in der Fusszeile (Wunsch des Nutzers 2026-12-05, wie bei Aktionen und Überwachung)
@@ -1763,7 +1763,7 @@ export class PlanEditUi {
       // Der Anzeigename des Plans steht gleich unter dem Namen des Sensors (1.125.0, Wunsch des Nutzers 2026-12-03: beide Namen auf einen Blick)
       const alias = this._markOf(e)?.name || "";
       parts.push(`<div class="ag-card ag-pl-box"><div class="ag-pl-boxhead"><span class="ag-av">${ic(icon, 18)}</span><span class="ag-pl-boxname"><b title="${esc(this.host._realName(e))}">${esc(this.host._realName(e))}</b>${alias ? `<small class="ag-t2" data-pe-alias title="${esc(alias)}">${t("plMarkAliasLine", { name: alias })}</small>` : ""}</span></div>
-        <div class="ag-pl-note">${ic("cursor", 18)}<span>${t("plMarkSelected", { name: this._name(e) })}</span></div>
+        <div class="ag-pl-note">${ic("move", 18)}<span>${t("plMarkSelected", { name: this._name(e) })}</span></div>
         <div class="ag-pl-btns"><button class="ag-btn" data-pe="mark-edit" data-id="${esc(e)}">${ic("pencil", 18)}${t("plMarkEdit")}</button><button class="ag-btn" data-pe="mark-remove">${ic("trash", 18)}${t("plRemoveMark")}</button></div></div>`);
       parts.push(this._padCard(false));
     } else if (this.sel?.kind === "room") {
@@ -1771,7 +1771,7 @@ export class PlanEditUi {
       if (room) {
         const c = this.sel.corner;
         parts.push(`<div class="ag-card ag-pl-box"><div class="ag-pl-boxhead"><span class="ag-oav on" aria-hidden="true">${ic(room.area ? "area" : "rect", 20)}</span><b title="${esc(room.name)}">${esc(room.name)}</b><span class="ag-pl-kind">${t(room.area ? "plKindArea" : "plKindZone")}</span></div>
-          <div class="ag-pl-note">${ic("cursor", 18)}<span>${c !== null ? t("plCornerHint", { n: c + 1 }) : room.label === "manual" ? t("plLabelMoveHint") : t("plRoomMoveHint")}</span></div>
+          <div class="ag-pl-note">${ic("move", 18)}<span>${c !== null ? t("plCornerHint", { n: c + 1 }) : room.label === "manual" ? t("plLabelMoveHint") : t("plRoomMoveHint")}</span></div>
           <div class="ag-pl-btns"><button class="ag-btn" data-pe="room-edit" data-id="${esc(room.id)}">${ic("pencil", 18)}${t(room.area ? "plAreaEdit" : "plZoneEdit")}</button>
           <button class="ag-btn" data-pe="room-redraw" data-id="${esc(room.id)}">${ic("poly", 18)}${t("plRedraw")}</button>
           ${c !== null && room.pts.length > 3 ? `<button class="ag-btn" data-pe="corner-del">${ic("minus", 18)}${t("plCornerDel")}</button>` : ""}
