@@ -1058,8 +1058,8 @@ export class WizardUi {
       ? askHtml("alert", this._t("wzDirtyTitle"), this._t("wzDirtyText"),
         `<button class="ag-btn" data-wz="ask-close">${t("cancel")}</button><button class="ag-btn primary" data-wz="dirty-go">${t("wzDirtyGo")}</button>`)
       : `<div class="ag-wz-ask">${askHtml("clock", this._t("wzAskTitle"), this._t("wzAskText"),
-        `<button class="ag-btn primary" data-wz="ask-later">${ic("clock", 18)}<span><b>${t("wzAskTomorrow")}</b><small>${t("wzAskTomorrowHint")}</small></span></button>
-        <button class="ag-btn" data-wz="ask-hide">${ic("eyeOff", 18)}<span><b>${t("wzAskHide")}</b><small>${t("wzAskHideHint")}</small></span></button>
+        `<button class="ag-btn primary" data-wz="ask-later">${ic("clock", 18)}<span><b>${t("wzAskTomorrow")}</b></span></button>
+        <button class="ag-btn" data-wz="ask-hide">${ic("eyeOff", 18)}<span><b>${t("wzAskHide")}</b></span></button>
         <button class="ag-btn" data-wz="ask-close">${ic("undo", 18)}<span><b>${t("wzAskStay")}</b></span></button>`, { stack: true })}</div>`;
     if (!dlg.open) dlg.showModal();
   }

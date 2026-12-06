@@ -85,6 +85,10 @@ for (const lang of ["de", "en"]) {
     check(`${tag}: "Später" fragt: "Morgen wieder anzeigen", "Nicht mehr anzeigen", "Weiter einrichten"`, await s.waitFor(`const d=r.getElementById('ag-wzask'); return d.open && d.innerText.includes(${J(t.askTitle)})
       && !!d.querySelector('[data-wz="ask-later"]') && !!d.querySelector('[data-wz="ask-hide"]') && !!d.querySelector('[data-wz="ask-close"]')`));
     if (mobile) check(`${tag}: Handy: das Fenster liegt ganz im Bild`, await s.ev("const d=r.getElementById('ag-wzask').getBoundingClientRect(); return d.left >= 0 && d.right <= innerWidth + 1 && d.bottom <= innerHeight + 1"));
+    // 1.162.1 (Meldung des Nutzers 2026-12-06): die Knöpfe tragen nur ihren Text, ohne Zusatzzeile; nichts ragt aus seinem Knopf (Fenster höchstens 360 px)
+    const askBtns = await s.ev(`return [...r.querySelectorAll('#ag-wzask .ag-cf-btns > .ag-btn')].map((b) => { const bb=b.getBoundingClientRect(); const tb=b.querySelector('b').getBoundingClientRect();
+      return { small: !!b.querySelector('small'), fits: tb.right <= bb.right + 0.5 && tb.left >= bb.left - 0.5, oneLine: tb.height < 30 }; })`);
+    check(`${tag}: "Später": drei Knöpfe ohne Zusatzzeile, jeder Text einzeilig und ganz im Knopf`, askBtns.length === 3 && askBtns.every((b) => !b.small && b.fits && b.oneLine), JSON.stringify(askBtns));
     await s.tap('#ag-wzask [data-wz="ask-close"]');
     check(`${tag}: "Weiter einrichten" schliesst nur das Fenster`, await s.waitFor("return !r.getElementById('ag-wzask').open && r.querySelector('.ag-wz')?.dataset.step === 'welcome'"));
     await s.page.keyboard.press("Escape");

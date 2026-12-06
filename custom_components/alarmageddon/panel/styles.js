@@ -2310,8 +2310,6 @@ h3.ag-ttl > span:last-child { min-width: 0; overflow-wrap: anywhere; }
 .ag-wz-readyrow .ag-ready { padding: 0; border: 0; }
 .ag-wz-ask .ag-cf-btns > .ag-btn { min-height: 48px; height: auto; padding: 8px 16px; justify-content: flex-start; text-align: left; border-radius: 16px; }
 .ag-wz-ask .ag-cf-btns > .ag-btn span { display: flex; flex-direction: column; }
-.ag-wz-ask .ag-cf-btns > .ag-btn small { color: var(--ag-text2); font-size: 12.5px; font-weight: 400; }
-.ag-wz-ask .ag-cf-btns > .ag-btn.primary small { color: rgba(255,255,255,.88); }
 .ag-tint-wizard { --ag-tint: #546e7a; }
 .ag-tint-xfer { --ag-tint: #ad1457; }
 :host([dark]) .ag-tint-wizard { --ag-tint: #90a4ae; }

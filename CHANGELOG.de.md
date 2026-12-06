@@ -13,6 +13,7 @@ die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
 - Fenster der Backups: die Knöpfe "Exportieren" und "Importieren" trugen Winkel, die im Panel sonst "Menü aufklappen" oder "verschieben" bedeuten. Jetzt tragen sie Datei-Pfeile, im ganzen Panel gleich: was hinausgeht, zeigt vom Strich weg ("Exportieren", "Herunterladen" in jeder Zeile der Backups, "Als CSV exportieren" im Protokoll), was hereinkommt, zeigt auf den Strich ("Importieren", Datei wählen für einen eigenen Ton oder ein Planbild).
 - Rückfragen: der Fokusring eines roten Knopfs (Löschen, Entfernen) ist ebenfalls rot, nicht mehr in der Akzentfarbe.
+- Einrichtungsassistent, "Später": die drei Knöpfe tragen nur noch ihren Text; die kleinen Zusatzzeilen passten nicht ins schmale Fenster (die Erklärung steht im Text darüber).
 
 ## [1.162.0] - 2026-12-06
 
