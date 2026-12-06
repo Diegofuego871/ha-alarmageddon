@@ -18,7 +18,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 - Window "View", chapter "Names": the symbols of the two switches stay small and square on the phone (they were stretched wide).
 - Plan editor below a width of 1200 pixels: the tabs of the side panel show the symbol above the name; until now the names were cut off.
-
 - Tab bars in several rows (for example the modes on the phone in two rows): the grabbed capsule now follows the finger in every direction, also down, up and diagonally, and the tab under it is chosen (it keeps its size on the way, so a wide tab in between no longer makes it stick). Until now it only moved left and right. In bars with one row, moving up or down first still scrolls the page.
 - Plan editor: the tool "Move" shows arrows in four directions instead of a mouse pointer (also in the side bar on the computer).
 
