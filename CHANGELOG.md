@@ -7,6 +7,12 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.158.0] - 2026-12-06
+
+### Changed
+
+- Floor plan: a sensor that is excepted from the maintenance notification "Sensor unavailable" keeps its red dashed mark with "!", but muted in a pale red, so it carries less weight than a sensor that is reported. The same for the orange battery mark of a sensor excepted from "Battery low".
+
 ## [1.157.0] - 2026-12-06
 
 Includes the changes from 1.156.2.
@@ -3506,6 +3512,7 @@ First pre-release: the alarm core with Apple HomeKit support. The graphical setu
 - **Restart:** state, delays and alarm continue after a restart or when the options change. An entry delay that ran out during the restart becomes an alarm. A sensor that comes back from "unavailable" as open does not trigger.
 - **Languages:** English and German.
 
+[1.158.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.158.0
 [1.157.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.157.0
 [1.156.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.156.1
 [1.156.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.156.0

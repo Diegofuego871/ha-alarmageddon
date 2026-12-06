@@ -2814,6 +2814,10 @@ dialog.ag-dlg#ag-plmark { width: min(560px, calc(100vw - 24px)); }
 .ag-pl-mk.orphan { border-style: dashed; border-color: var(--ag-text3); color: var(--ag-text3); }
 /* Störung (nicht erreichbar): rot gestrichelt mit rotem Ausrufezeichen; der Alarm ist rot gefüllt */
 .ag-pl-mk.gone { border: 2px dashed var(--ag-error); color: var(--ag-error); }
+/* Ausnahme der Wartungsmeldung (1.158.0): dieselbe Farbe, pastellartig gedämpft */
+.ag-pl-mk.gone.quiet { border-color: color-mix(in srgb, var(--ag-error) 42%, var(--ag-card)); color: color-mix(in srgb, var(--ag-error) 50%, var(--ag-card)); }
+.ag-pl-mk.quiet .ag-pl-flt { background: color-mix(in srgb, var(--ag-error) 45%, var(--ag-card)); }
+.ag-pl-mk.quiet .ag-pl-bat { background: color-mix(in srgb, var(--ag-warning) 45%, var(--ag-card)); }
 .ag-pl-flt { position: absolute; top: -8px; right: -8px; min-width: 16px; height: 16px; border-radius: 50%; background: var(--ag-error); color: #fff; display: grid; place-items: center; border: 1.5px solid var(--ag-card); font-size: 11px; font-weight: 700; line-height: 1; box-sizing: border-box; }
 .ag-pl-mk.dim { opacity: .35; }
 /* Messwert auf dem Plan (1.128.0): der Wert im Rahmen statt eines Symbols, so hoch wie nötig, nie umbrochen */

@@ -257,6 +257,19 @@ for (const lang of ["de", "en"]) {
       await s.sim(`window.__setState("binary_sensor.rauchmelder_flur", "off")`);
       await s.sim(`window.__setState("binary_sensor.fenster_bad", "unavailable")`);
       check(`${tag}: nicht erreichbarer Sensor (Störung): rot gestrichelt mit rotem "!", statt des Batterie-Punkts`, await s.waitFor(`const m=r.querySelector('.ag-pl-stage [data-entity="binary_sensor.fenster_bad"]'); const p=document.createElement('span'); p.style.color='var(--ag-error)'; r.querySelector('.ag-pl-card').appendChild(p); const red=getComputedStyle(p).color; p.remove(); const f=m?.querySelector('.ag-pl-flt'); return !!m && m.classList.contains('gone') && getComputedStyle(m).borderTopStyle === 'dashed' && getComputedStyle(m).borderTopColor === red && !!f && f.textContent === '!' && getComputedStyle(f).backgroundColor === red && !m.querySelector('.ag-pl-bat')`));
+      // 1.158.0 (Wunsch des Nutzers 2026-12-06): ist der Sensor von "Sensor nicht erreichbar" ausgenommen, bleibt die Marke rot, aber gedämpft
+      const flt = () => s.ev(`const m=r.querySelector('.ag-pl-stage [data-entity="binary_sensor.fenster_bad"]'); const f=m?.querySelector('.ag-pl-flt'); return { quiet: !!m?.classList.contains('quiet'), border: m ? getComputedStyle(m).borderTopColor : '', dot: f ? getComputedStyle(f).backgroundColor : '' }`);
+      const loud = await flt();
+      await s.sim(`window.__notify.exclude = { battery_low: [], sensor_unavailable: ["binary_sensor.fenster_bad"] }`);
+      await s.ev("r.host._fetch(); return 1");
+      await s.waitFor(`return !!r.querySelector('.ag-pl-stage [data-entity="binary_sensor.fenster_bad"].quiet')`);
+      const soft = await flt();
+      // Farben kommen als rgb(…) oder, gemischt, als color(srgb r g b) mit Werten von 0 bis 1
+      const red = (c) => { const a = /rgba?\(([\d.]+), ([\d.]+), ([\d.]+)/.exec(c); const b = /color\(srgb ([\d.]+) ([\d.]+) ([\d.]+)/.exec(c); const v = a ? a.slice(1).map(Number) : b ? b.slice(1).map((x) => Number(x) * 255) : [0, 0, 0]; return v[0] > v[1] + 30 && v[0] > v[2] + 30; };
+      check(`${tag}: ausgenommen von "Sensor nicht erreichbar": Marke und "!" gedämpft, aber weiter rötlich`, !loud.quiet && soft.quiet && soft.border !== loud.border && soft.dot !== loud.dot && red(soft.border) && red(soft.dot), JSON.stringify({ loud, soft }));
+      await s.sim(`window.__notify.exclude = { battery_low: [], sensor_unavailable: [] }`);
+      await s.ev("r.host._fetch(); return 1");
+      check(`${tag}: ohne Ausnahme wieder in voller Stärke`, await s.waitFor(`const m=r.querySelector('.ag-pl-stage [data-entity="binary_sensor.fenster_bad"]'); return !!m && !m.classList.contains('quiet')`));
       check(`${tag}: nicht erreichbarer Sensor: Raum grau (nie farbig)`, await s.waitFor("const f=[...r.querySelectorAll('.ag-pl-stage:not(.edit) .ag-pl-room')].find((p) => p.querySelector('title').textContent === 'Bad'); return !!f && f.classList.contains('gone')"));
       await s.sim(`window.__setState("binary_sensor.fenster_bad", "off")`);
       // Nachleuchten der Bewegung

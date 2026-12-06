@@ -752,6 +752,12 @@ export class PlanUi {
         return `<span class="ag-pl-rlab ${anchor === "mid" ? "" : `a-${anchor}`} ${["s", "l", "xl"].includes(room.size || floor.size) ? `z-${room.size || floor.size}` : ""} ${drag ? "mv" : ""} ${o.labelCls?.(room) || ""}" ${drag} style="${pct(x, y)}">${esc(room.name)}</span>`;
       }).join("")
       : "";
+    // Ausnahmen der Wartungsmeldungen (1.158.0, Wunsch des Nutzers 2026-12-06): ein Sensor, für den "Sensor nicht erreichbar" oder "Batterie
+    // schwach" nicht gemeldet wird, zeigt die Marke gedämpft (Klasse quiet); Farbe und Form bleiben, nur das Gewicht sinkt. Ohne Daten (Karte
+    // fürs Dashboard) nie gedämpft.
+    const ex = h._data?.notify?.exclude || {};
+    const noOffline = new Set(Array.isArray(ex.sensor_unavailable) ? ex.sensor_unavailable : []);
+    const noBattery = new Set(Array.isArray(ex.battery_low) ? ex.battery_low : []);
     const marks = floor.marks.map((mk) => {
       const name = h._name(mk.e);
       if (rp) {
@@ -776,7 +782,8 @@ export class PlanUi {
       // Der Sensor, dessen Mini-Fenster offen ist (1.144.0, Wunsch des Nutzers 2026-12-05): er bleibt vergrössert und umrandet, die übrigen treten
       // zurück (.has-tip an der Fläche), damit bei nahe beieinander liegenden Sensoren klar ist, welchen man getroffen hat
       const picked = !o.edit && this.tip === mk.e ? "picked" : "";
-      const cls = `ag-pl-mk ${measure ? "val" : ""} ${kind} ${dim} ${picked} ${o.markCls?.(mk.e) || ""}`;
+      const quiet = !o.edit && ((kind === "gone" && noOffline.has(mk.e)) || (kind !== "gone" && r?.low && noBattery.has(mk.e))) ? "quiet" : "";
+      const cls = `ag-pl-mk ${measure ? "val" : ""} ${kind} ${dim} ${picked} ${quiet} ${o.markCls?.(mk.e) || ""}`;
       const attr = o.edit ? `data-pe-mark="${esc(mk.e)}"` : r ? `data-pv="mark" data-entity="${esc(mk.e)}" aria-haspopup="dialog" aria-expanded="${this.tip === mk.e}"` : "disabled";
       // Name am Sensor (seit 1.120.0): der Anzeigename des Plans, sonst der Name des Sensors; "on"/"off" am Sensor übersteuert die Einstellung der Ansicht
       const showName = mk.label === "on" || (mk.label !== "off" && opts.names);

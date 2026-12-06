@@ -7,6 +7,12 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [1.158.0] - 2026-12-06
+
+### Geändert
+
+- Plan: ein Sensor, der von der Wartungsmeldung "Sensor nicht erreichbar" ausgenommen ist, behält seine rot gestrichelte Marke mit "!", aber gedämpft in blassem Rot, damit er weniger Gewicht hat als ein Sensor, der gemeldet wird. Ebenso die orange Batterie-Marke eines Sensors, der von "Batterie schwach" ausgenommen ist.
+
 ## [1.157.0] - 2026-12-06
 
 Enthält die Änderungen aus 1.156.2.
@@ -3506,6 +3512,7 @@ Erste Vorabversion: der Kern der Alarmanlage mit Unterstützung für Apple HomeK
 - **Neustart:** Zustand, Verzögerungen und Alarm laufen nach einem Neustart oder beim Ändern der Optionen weiter. Eine Eingangsverzögerung, die während des Neustarts abgelaufen ist, wird zum Alarm. Ein Sensor, der aus "nicht verfügbar" als offen zurückkommt, löst nicht aus.
 - **Sprachen:** Englisch und Deutsch.
 
+[1.158.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.158.0
 [1.157.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.157.0
 [1.156.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.156.1
 [1.156.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.156.0
