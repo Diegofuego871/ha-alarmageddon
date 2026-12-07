@@ -26,3 +26,5 @@ für das Bild etwas niedriger als sonst, damit Leiste, Plan und Fusszeile in ein
 
 Empfehlung: **A am Computer, am Handy wie B** (eine Regel: der Knopf steht unten rechts in der Karte des Plans; am Handy, wo neben der Legende der
 Platz fehlt, in einer eigenen Zeile mit Text). Der Knopf "Einrichten", wenn es noch keinen Plan gibt, bleibt, wie er ist.
+
+**Entscheid des Nutzers (2026-12-07):** A am Computer, B am Handy. Gebaut in 1.168.0.

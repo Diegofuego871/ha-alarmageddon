@@ -126,26 +126,29 @@ for (const mobile of [false, true]) {
         btns: [...h.querySelectorAll('.ag-pl-headbtns > *')].map((x) => x.dataset.pv).join(), label: k.getAttribute('aria-label'), size: [kb.width, kb.height, lb.width, lb.height].map(Math.round).join() }`);
     // 1.156.2 (Wunsch des Nutzers 2026-12-05): die Diskette ist so gross wie Schloss und Stift (44 px, Regel "Runde Knöpfe sind überall gleich")
     check(`${tag}: die Diskette ist gleich gross wie das Schloss (44 px)`, row.size === "44,44,44,44", row.size);
-    check(`${tag}: entsperrt: nur die runde Diskette direkt neben den Stockwerken, ohne Text, kein Info-Knopf, Schloss und Stift rechts`, row.inFloors && row.round && row.disk && row.nextToFloors && !row.info && !row.hint && row.btns === "lock,edit" && row.label === (lang === "de" ? "Ansicht auf diesem Gerät speichern" : "Save this view on this device"), JSON.stringify(row));
-    check(`${tag}: die Diskette hat deutlich Abstand zum Schloss (gleiche Zeile mindestens 40 px, sonst eine eigene Zeile darunter)`, row.farFromLock >= 40, String(row.farFromLock));
+    check(`${tag}: entsperrt: nur die runde Diskette direkt neben den Stockwerken, ohne Text, kein Info-Knopf, oben rechts nur das Schloss (seit 1.168.0)`, row.inFloors && row.round && row.disk && row.nextToFloors && !row.info && !row.hint && row.btns === "lock" && row.label === (lang === "de" ? "Ansicht auf diesem Gerät speichern" : "Save this view on this device"), JSON.stringify(row));
+    // Seit 1.168.0 steht oben rechts nur noch das Schloss: bei drei Stockwerken passt am Handy alles in eine Zeile; es gilt derselbe Abstand wie bei zwei (30 px)
+    check(`${tag}: die Diskette hat deutlich Abstand zum Schloss (gleiche Zeile mindestens 30 px, sonst eine eigene Zeile darunter)`, row.farFromLock >= 30, String(row.farFromLock));
+    // 1.168.0 (Mockup plan-bearbeiten-knopf-v1, Entscheid des Nutzers 2026-12-07: A am Computer, B am Handy): "Plan bearbeiten" unten rechts in der Karte,
+    // eckig mit Text; am Computer in der Zeile der Legende, am Handy darunter in einer eigenen Zeile mit Trennlinie und über die ganze Breite
+    const editFoot = await s.ev(`const c=r.querySelector('.ag-pl-card'); const b=c.querySelector('.ag-pl-cardfoot [data-pv=edit]'); const l=c.querySelector('.ag-pl-cardfoot .ag-pl-legend'); if (!b || !l) return null;
+      const bb=b.getBoundingClientRect(), lb=l.getBoundingClientRect(), cb=c.getBoundingClientRect(), row=c.querySelector('.ag-pl-editrow');
+      return { tool: b.classList.contains('ag-toolbtn'), radius: parseFloat(getComputedStyle(b).borderRadius), text: b.textContent.trim(), fits: b.scrollWidth <= b.clientWidth + 1, h: Math.round(bb.height),
+        sameRow: bb.top < lb.bottom && bb.bottom > lb.top, rightOfLegend: bb.left >= lb.right - 1, below: bb.top >= lb.bottom, rightGap: Math.round(cb.right - bb.right), wide: bb.width / (cb.width - 2 * (bb.left - cb.left)),
+        line: getComputedStyle(row).borderTopStyle, last: c.lastElementChild === c.querySelector('.ag-pl-cardfoot'), flush: Math.abs(lb.left - c.querySelector('.ag-pl-head').getBoundingClientRect().left) < 2 }`);
+    check(`${tag}: "Plan bearbeiten" steht in der Fusszeile der Karte, eckig, mit Text, ganz lesbar; die Legende beginnt bündig mit dem Kopf der Karte`, editFoot && editFoot.tool && editFoot.radius === 12 && editFoot.flush && editFoot.text === (lang === "de" ? "Plan bearbeiten" : "Edit plan") && editFoot.fits && editFoot.last, JSON.stringify(editFoot));
+    if (mobile) check(`${tag}: am Handy eine eigene Zeile unter der Legende mit Trennlinie, der Knopf über die ganze Breite und mindestens 44 px hoch`, editFoot && editFoot.below && editFoot.line === "solid" && editFoot.wide > 0.98 && editFoot.h >= 44, JSON.stringify(editFoot));
+    else check(`${tag}: am Computer Legende links, der Knopf rechts in derselben Zeile`, editFoot && editFoot.sameRow && editFoot.rightOfLegend && editFoot.line === "none" && editFoot.rightGap < 40, JSON.stringify(editFoot));
     if (mobile) {
       // Zwei Stockwerke wie beim Nutzer: alles auf einer Zeile, und die Diskette steht trotzdem weit weg vom Schloss
       await s.sim("const f=window.__planGet().floors; window.__setPlans(f.slice(0, 2)); return 1");
       await s.ev("r.host._fetch(); return 1");
       await s.waitFor("return r.querySelectorAll('.ag-pl-card [data-pv=floor]').length === 2");
       const two = await s.ev("const h=r.querySelector('.ag-pl-card .ag-pl-head'); const k=h.querySelector('[data-pv=view-keep]').getBoundingClientRect(); const l=h.querySelector('[data-pv=lock]').getBoundingClientRect(); return { same: Math.abs(k.top - l.top) < 4, gap: l.left - k.right }");
-      check(`${tag}: zwei Stockwerke: Diskette, Schloss und Stift auf einer Zeile, mit mindestens 30 px Abstand zwischen Diskette und Schloss`, two.same && two.gap >= 30, JSON.stringify(two));
-      // 1.139.1 (Wunsch des Nutzers 2026-12-04): Schloss und Stift stehen am Handy mit mindestens 12 px Abstand, entsperrt und gesperrt
-      const gapLE = "const h=r.querySelector('.ag-pl-card .ag-pl-head'); const l=h.querySelector('[data-pv=lock]').getBoundingClientRect(); const e=h.querySelector('[data-pv=edit]').getBoundingClientRect(); return Math.round((e.left - l.right) * 10) / 10";
-      const unlGap = await s.ev(gapLE);
-      check(`${tag}: entsperrt: Schloss und Stift mit mindestens 12 px Abstand`, unlGap >= 11.5, String(unlGap));
-      await s.tap('.ag-pl-card [data-pv="lock"]');
-      const lockGap = await s.ev(gapLE);
-      check(`${tag}: gesperrt: Schloss und Stift mit mindestens 12 px Abstand`, lockGap >= 11.5, String(lockGap));
-      // 1.155.0 (Wunsch des Nutzers 2026-12-05): Schloss und Stift wie jeder runde Knopf (HealthCheck-Liste): 44 px, am Handy 14 px Abstand
-      const size = await s.ev("const h=r.querySelector('.ag-pl-card .ag-pl-head'); return ['lock','edit'].map((k) => { const b=h.querySelector(`[data-pv=${k}]`).getBoundingClientRect(); return [Math.round(b.width), Math.round(b.height)]; })");
-      check(`${tag}: Schloss und Stift 44 px wie die übrigen runden Knöpfe, Abstand 14 px`, JSON.stringify(size) === "[[44,44],[44,44]]" && Math.abs(lockGap - 14) < 1 && Math.abs(unlGap - 14) < 1, JSON.stringify({ size, lockGap, unlGap }));
-      await s.tap('.ag-pl-card [data-pv="lock"]');
+      check(`${tag}: zwei Stockwerke: Diskette und Schloss auf einer Zeile, mit mindestens 30 px Abstand`, two.same && two.gap >= 30, JSON.stringify(two));
+      // 1.155.0 (Wunsch des Nutzers 2026-12-05): das Schloss wie jeder runde Knopf 44 px; seit 1.168.0 steht es allein oben rechts
+      const lockSize = await s.ev("const b=r.querySelector('.ag-pl-card .ag-pl-head [data-pv=lock]').getBoundingClientRect(); return [Math.round(b.width), Math.round(b.height)].join()");
+      check(`${tag}: das Schloss ist 44 px gross und steht allein oben rechts`, lockSize === "44,44" && !(await s.ev("return !!r.querySelector('.ag-pl-card .ag-pl-head [data-pv=edit]')")), lockSize);
       await s.sim("window.__setPlans(window.__sampleFloors()); return 1");
       await s.ev("r.host._fetch(); return 1");
       await s.waitFor("return r.querySelectorAll('.ag-pl-card [data-pv=floor]').length === 3");

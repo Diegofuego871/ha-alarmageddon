@@ -377,7 +377,11 @@ Umsetzung:
   Kapsel; die Stockwerke bleiben gleich breit), nie wieder ein gestrichelter Knopf. Suiten `planlayout-e2e.mjs`, `tabicons-e2e.mjs`. **"Stockwerke verwalten"** (seit 1.167.0, Mockup
   `stockwerke-knopf-v1`, Variante B, Entscheid des Nutzers 2026-12-07) ist ein eckiger Knopf `.ag-toolbtn.ag-pl-floorsbtn` mit dem Symbol `layers` (wie der Titel seines Fensters)
   und Text (am Handy `plFloorsTitle`), nie wieder ein zweiter Stift im Editor (mit dem Stift kommt man hinein); die Ebenen-Kachel vor der Leiste gibt es im Editor nicht mehr;
-  passt er am Handy nicht neben die Leiste, steht er in einer eigenen Zeile, der Text wird nie gekürzt. Suite `toolbtn-e2e.mjs`.
+  passt er am Handy nicht neben die Leiste, steht er in einer eigenen Zeile, der Text wird nie gekürzt. Suite `toolbtn-e2e.mjs`. **"Plan bearbeiten"** (seit 1.168.0, Mockup
+  `plan-bearbeiten-knopf-v1`, Entscheid des Nutzers 2026-12-07: A am Computer, B am Handy) steht unten rechts in der Karte des Plans (`plan.js _footHtml`, `.ag-pl-cardfoot`,
+  `.ag-pl-editrow`, `.ag-pl-editbtn`; nie `.ag-pl-foot`, das ist die Fusszeile des Editors), eckig mit Text: am Computer rechts neben der Legende, am Handy in einer eigenen Zeile
+  mit Trennlinie über die ganze Breite. **Oben rechts in der Karte steht nur das Schloss**, links neben den Stockwerken nur die Diskette; dort nie wieder ein weiterer Knopf. Suite
+  `planview-e2e.mjs`.
 - Werkzeuge und Formen im Plan-Editor (seit 1.166.0, Wünsche und Entscheide des Nutzers 2026-12-06, Mockups `werkzeuge-plan-v1` bis `-v4`, Variante B mit M2): **drei
   Werkzeuge** "Verschieben", "Platzieren", "Zeichnen" (`data-tool` `select`, `sensor`, `draw`; intern zeichnet `this.tool` weiter mit `rect` oder `poly`, `drawShape` merkt die
   letzte Form). **Die zweite Leiste erscheint nur, wenn sie gebraucht wird** (beim Zeichnen die Form, bei einer mit "Verschieben" gewählten Form die Art des Bearbeitens),
@@ -584,7 +588,7 @@ Alarmageddon ist ein Sicherheitsprodukt: Tests sichern Zusagen, nicht Zeilen. Ve
 Klassen und Präfix (`--ag-`) für Alarmageddon neu. Details in
 `docs/DESIGN.md`.
 
-- **Runde Knöpfe sind überall gleich (seit 1.155.0, Wunsch des Nutzers 2026-12-05):** 44 px, Abstand 10 px, am Handy 14 px (`.ag-wf-btns`); auch Schloss und Stift des Plans (`.ag-pl-headbtns`) und die Diskette neben den Stockwerken (`.ag-pl-save`, seit 1.156.1; Suite `planview-e2e.mjs`). Nie wieder eine eigene Grösse für eine Reihe runder Knöpfe ohne Absprache.
+- **Runde Knöpfe sind überall gleich (seit 1.155.0, Wunsch des Nutzers 2026-12-05):** 44 px, Abstand 10 px, am Handy 14 px (`.ag-wf-btns`); auch das Schloss des Plans (`.ag-pl-headbtns`, seit 1.168.0 allein: "Plan bearbeiten" steht unten rechts in der Karte) und die Diskette neben den Stockwerken (`.ag-pl-save`, seit 1.156.1; Suite `planview-e2e.mjs`). Nie wieder eine eigene Grösse für eine Reihe runder Knöpfe ohne Absprache.
 - **Datei-Pfeile (seit 1.162.1, Wunsch und Entscheide des Nutzers 2026-12-06):** was hinausgeht, zeigt vom Strich weg (`fileOut`: Exportieren, Backup herunterladen, CSV exportieren), was hereinkommt, zeigt auf den Strich (`fileIn`: Importieren, Ton hochladen, Planbild wählen); überall gleich, nie die Winkel `arrowDown`/`arrowUp` dafür (sie bedeuten Menü oder Verschieben). Ein neuer Knopf mit einer Datei kommt in `tests/test_panel_icons.py`.
 - **Roter Knopf, roter Fokusring (seit 1.162.1, Wunsch des Nutzers 2026-12-06):** ein roter Knopf (`.ag-btn.danger`, `.ag-btn-danger-text`, laufender Test `.ag-running`) trägt nie einen Ring in der Akzentfarbe, sondern einen roten (`styles.js`; Suite `dlgchapters-e2e.mjs`). Rot bleibt Alarm, Störung und Löschen vorbehalten.
 - **Jede Reiterleiste trägt Symbole (Vorgabe des Nutzers, 2026-12-05, seit 1.143.0):** jeder Reiter einer Reiterleiste hat ein sprechendes Symbol vor

@@ -2895,6 +2895,15 @@ dialog.ag-dlg#ag-plmark { width: min(560px, calc(100vw - 24px)); }
 .ag-pl-coord.flip-y { transform: translate(14px, calc(-100% - 14px)); }
 .ag-pl-coord.flip-x.flip-y { transform: translate(calc(-100% - 14px), calc(-100% - 14px)); }
 .ag-pl-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 12.5px; color: var(--ag-text2); }
+/* "Plan bearbeiten" unten rechts in der Karte (1.168.0, Entscheid des Nutzers 2026-12-07: A am Computer, B am Handy): am Computer Legende links und Knopf
+   rechts in derselben Zeile, am Handy eine eigene Zeile mit Trennlinie, der Knopf über die ganze Breite */
+.ag-pl-cardfoot { display: flex; align-items: center; gap: 12px 16px; }
+.ag-pl-cardfoot > .ag-pl-legend { flex: 1 1 auto; min-width: 0; }
+.ag-pl-editrow { flex: none; display: flex; justify-content: flex-end; }
+.ag-pl-editbtn { height: 40px; white-space: nowrap; }
+:host([narrow]) .ag-pl-cardfoot { flex-direction: column; align-items: stretch; gap: 12px; }
+:host([narrow]) .ag-pl-editrow { padding-top: 12px; border-top: 1px solid var(--ag-divider); }
+:host([narrow]) .ag-pl-editbtn { width: 100%; height: 44px; justify-content: center; }
 .ag-pl-legend span { display: inline-flex; align-items: center; gap: 7px; }
 .ag-pl-legend i { width: 14px; height: 14px; border-radius: 4px; display: inline-block; border: 1.5px solid; box-sizing: border-box; }
 .ag-pl-legend .l0 { background: color-mix(in srgb, var(--ag-text) 6%, transparent); border-color: color-mix(in srgb, var(--ag-text2) 40%, transparent); }
