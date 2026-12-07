@@ -14,6 +14,12 @@ const MEASURE = (sel) => `const b = r.querySelector('${sel}'); if (!b) return nu
   b.classList.remove('ag-toolbtn'); out.before = box(b); b.classList.add('ag-toolbtn');
   const chip = r.querySelector('.ag-chip'); out.chipRadius = chip ? parseFloat(getComputedStyle(chip).borderRadius) : null;
   return out;`;
+// Knopf "Stockwerke verwalten" im Plan-Editor (1.167.0): Form, Text, Lage zur Leiste und Symbol (verglichen mit dem Stift, der den Editor öffnet)
+const FLOORS_BTN = `const b=r.querySelector('#ag-planedit [data-pe="floors"]'); const strip=r.querySelector('#ag-planedit .ag-pl-strip'); const q=b.getBoundingClientRect(), sq=strip.getBoundingClientRect();
+  return { tool: b.classList.contains('ag-toolbtn'), radius: parseFloat(getComputedStyle(b).borderRadius), text: b.textContent.trim(), fits: b.scrollWidth <= b.clientWidth + 1,
+    h: Math.round(q.height), stripH: Math.round(sq.height), sameRow: Math.abs((q.top + q.height / 2) - (sq.top + sq.height / 2)) < 2, below: q.top >= sq.bottom, left: Math.round(q.left - sq.left),
+    tile: !!r.querySelector('#ag-planedit .ag-pl-floors > .ag-oav'), icon: b.querySelector('svg')?.innerHTML, pencil: r.querySelector('.ag-pl-card [data-pv=edit] svg')?.innerHTML };`;
+const FLOORS_TEXT = { de: ["Stockwerke verwalten", "Stockwerke"], en: ["Manage floors", "Floors"] };
 const transparent = (c) => c === "rgba(0, 0, 0, 0)" || c === "transparent";
 
 const browser = await launch();
@@ -97,6 +103,17 @@ for (const lang of ["de", "en"]) {
       await s.waitFor("return !!r.querySelector('.ag-pl-card .ag-pl-stage')", 8000);
       await s.tap('[data-pv="edit"]');
       await s.waitFor("return !!r.querySelector('#ag-planedit .ag-pl-stage')", 8000);
+      // "Stockwerke verwalten" (1.167.0, Mockup stockwerke-knopf-v1, Variante B, Entscheid des Nutzers 2026-12-07): eckig mit Text und dem Symbol der
+      // Stockwerke, kein zweiter Stift im Editor (man kam mit dem Stift hinein); die Kachel mit den Ebenen vor der Leiste fällt weg
+      const fb = await s.ev(FLOORS_BTN);
+      check(`${tag}: Plan-Editor: "Stockwerke verwalten" eckig (12 px) mit Text "${FLOORS_TEXT[lang][mobile ? 1 : 0]}", ganz lesbar, keine Ebenen-Kachel mehr vor der Leiste`,
+        fb.tool && fb.radius === 12 && fb.text === FLOORS_TEXT[lang][mobile ? 1 : 0] && fb.fits && !fb.tile, J(fb));
+      check(`${tag}: Plan-Editor: der Knopf trägt das Symbol der Stockwerke (wie der Titel seines Fensters), nie den Stift des Editors`, fb.icon && fb.icon !== fb.pencil, J({ icon: fb.icon?.slice(0, 60), pencil: fb.pencil?.slice(0, 60) }));
+      if (mobile) check(`${tag}: drei Stockwerke am Handy: der Knopf steht in einer eigenen Zeile links unter der Leiste, mindestens 44 px hoch`, fb.below && fb.left === 0 && fb.h >= 44, J(fb));
+      else check(`${tag}: am Computer steht der Knopf neben der Leiste, gleich hoch wie sie`, fb.sameRow && fb.h === fb.stripH, J(fb));
+      await s.tap('#ag-planedit [data-pe="floors"]');
+      check(`${tag}: der Knopf öffnet "Stockwerke verwalten", sein Symbol ist das des Fensters`, await s.waitFor(`const d=r.getElementById('ag-plfloors'); return d.open && d.querySelector('.ag-ttl svg, h3 svg')?.innerHTML === ${J(fb.icon)}`));
+      await s.ev("r.querySelector('#ag-plfloors [data-pe=floors-close]').click(); return 1");
       await s.tap('#ag-planedit [data-pe="side-tab"][data-tab="image"]');
       await s.waitFor("return !!r.querySelector('#ag-planedit [data-pe=tf-reset]')", 8000);
       for (const [sel, name] of [['#ag-planedit [data-pe="tf-turn"][data-v="-900"]', "90° links"], ['#ag-planedit [data-pe="tf-turn"][data-v="900"]', "90° rechts"], ['#ag-planedit [data-pe="tf-reset"]', "Zurücksetzen"]]) {
@@ -122,6 +139,20 @@ for (const lang of ["de", "en"]) {
       const on = await s.ev("const b=r.querySelector('#ag-planedit [data-pe=grid]'); const st=getComputedStyle(b); return { pressed: b.getAttribute('aria-pressed'), border: st.borderColor, tile: getComputedStyle(b.querySelector('svg')).backgroundColor, grid: r.host.planEdit.grid }");
       check(`${tag}: "Raster" an: gedrückt, Rahmen und Kachel in der Akzentfarbe`, on.pressed === "true" && on.grid === true && on.tile !== off.tile && on.border === on.tile, J({ on, off }));
       check(`${tag}: Plan-Editor: keine Fehler der Seite`, s.errors.length === 0, s.errors.join(" | "));
+      await s.ctx.close();
+    }
+    // Zwei Stockwerke am Handy wie beim Nutzer: der Knopf passt neben die Leiste, gleich hoch wie sie
+    if (mobile) {
+      const s = await open(browser, { mobile, lang, query: "&plan=sample" });
+      await s.sim("const f=window.__planGet().floors; window.__setPlans(f.slice(0, 2)); return 1");
+      await s.ev("r.host._fetch(); return 1");
+      await s.tap('[data-list-layout="plan"]');
+      await s.waitFor("return !!r.querySelector('.ag-pl-card .ag-pl-stage')", 8000);
+      await s.tap('[data-pv="edit"]');
+      await s.waitFor("return r.querySelectorAll('#ag-planedit [data-pe=floor]').length === 2", 8000);
+      const fb = await s.ev(FLOORS_BTN);
+      check(`${tag}: zwei Stockwerke am Handy: "${FLOORS_TEXT[lang][1]}" steht neben der Leiste, gleich hoch, ganz lesbar`, fb.sameRow && fb.h === fb.stripH && fb.fits && fb.text === FLOORS_TEXT[lang][1], J(fb));
+      check(`${tag}: zwei Stockwerke: keine Fehler der Seite`, s.errors.length === 0, s.errors.join(" | "));
       await s.ctx.close();
     }
   }

@@ -7,6 +7,12 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [1.167.0] - 2026-12-07
+
+### Geändert
+
+- Plan-Editor: der Knopf neben den Stockwerken ist kein runder Stift mehr, sondern ein eckiger Knopf mit dem Symbol der Stockwerke und Text, "Stockwerke verwalten" (am Handy "Stockwerke"), wie "Voreinstellungen". Er öffnet wie bisher das Fenster "Stockwerke verwalten"; im Editor gibt es keinen zweiten Stift mehr (der runde Stift des Plans öffnet den Editor). Am Computer fällt die Kachel mit den Ebenen vor der Leiste weg, das Symbol steht jetzt im Knopf. Am Handy steht der Knopf neben den Stockwerken, wenn er Platz hat, sonst in einer eigenen Zeile darunter.
+
 ## [1.166.0] - 2026-12-06
 
 ### Hinzugefügt
@@ -3648,6 +3654,7 @@ Erste Vorabversion: der Kern der Alarmanlage mit Unterstützung für Apple HomeK
 - **Neustart:** Zustand, Verzögerungen und Alarm laufen nach einem Neustart oder beim Ändern der Optionen weiter. Eine Eingangsverzögerung, die während des Neustarts abgelaufen ist, wird zum Alarm. Ein Sensor, der aus "nicht verfügbar" als offen zurückkommt, löst nicht aus.
 - **Sprachen:** Englisch und Deutsch.
 
+[1.167.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.167.0
 [1.166.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.166.0
 [1.165.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.165.0
 [1.164.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.164.1

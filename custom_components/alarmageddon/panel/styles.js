@@ -2731,6 +2731,10 @@ svg .ag-dl-i { background: none; }
 :host(:not([narrow])) .ag-pl-grid > .ag-pl-side { position: sticky; top: calc(var(--ag-th-top, 0px) + 12px); max-height: calc(var(--ag-ch, 100vh) - var(--ag-th-top, 0px) - 24px); overflow: auto; scrollbar-width: thin; }
 .ag-pl-head { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .ag-pl-floors { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1 1 auto; }
+/* Knopf "Stockwerke verwalten" (1.167.0): eckig wie "Voreinstellungen", so hoch wie die Leiste; passt er nicht daneben, steht er in einer eigenen Zeile, der Text wird nie gekürzt */
+#ag-planedit .ag-pl-floors { flex-wrap: wrap; }
+.ag-pl-floors > .ag-pl-floorsbtn { flex: none; align-self: stretch; min-height: 40px; white-space: nowrap; }
+:host([narrow]) .ag-pl-floors > .ag-pl-floorsbtn { min-height: 44px; }
 .ag-pl-floors > .ag-oav { flex: none; width: 36px; height: 36px; border-radius: 12px; }
 :host([narrow]) .ag-pl-floors > .ag-oav { display: none; }
 .ag-seg.ag-pl-strip { flex: 0 1 auto; overflow-x: auto; scrollbar-width: none; max-width: 100%; }

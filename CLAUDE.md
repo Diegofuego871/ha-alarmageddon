@@ -374,7 +374,10 @@ Umsetzung:
   am Computer (Leiste `.ag-pl-rail`, Name unter dem Symbol, alle gleich breit, Spalte `auto`); unter 1200 px (`compact`) stehen auch die Reiter der Seitenleiste gestapelt
   (sonst wurden die Namen abgeschnitten); "Stockwerk hinzufügen" ist der
   letzte Knopf der Stockwerk-Leiste (Variante C des Mockups `stockwerk-plus-v1`: Trennstrich, Kreis in der Akzentfarbe mit weissem Plus, `.ag-pl-add`, `data-seg-skip`, nie die
-  Kapsel; die Stockwerke bleiben gleich breit), nie wieder ein gestrichelter Knopf. Suiten `planlayout-e2e.mjs`, `tabicons-e2e.mjs`.
+  Kapsel; die Stockwerke bleiben gleich breit), nie wieder ein gestrichelter Knopf. Suiten `planlayout-e2e.mjs`, `tabicons-e2e.mjs`. **"Stockwerke verwalten"** (seit 1.167.0, Mockup
+  `stockwerke-knopf-v1`, Variante B, Entscheid des Nutzers 2026-12-07) ist ein eckiger Knopf `.ag-toolbtn.ag-pl-floorsbtn` mit dem Symbol `layers` (wie der Titel seines Fensters)
+  und Text (am Handy `plFloorsTitle`), nie wieder ein zweiter Stift im Editor (mit dem Stift kommt man hinein); die Ebenen-Kachel vor der Leiste gibt es im Editor nicht mehr;
+  passt er am Handy nicht neben die Leiste, steht er in einer eigenen Zeile, der Text wird nie gekürzt. Suite `toolbtn-e2e.mjs`.
 - Werkzeuge und Formen im Plan-Editor (seit 1.166.0, Wünsche und Entscheide des Nutzers 2026-12-06, Mockups `werkzeuge-plan-v1` bis `-v4`, Variante B mit M2): **drei
   Werkzeuge** "Verschieben", "Platzieren", "Zeichnen" (`data-tool` `select`, `sensor`, `draw`; intern zeichnet `this.tool` weiter mit `rect` oder `poly`, `drawShape` merkt die
   letzte Form). **Die zweite Leiste erscheint nur, wenn sie gebraucht wird** (beim Zeichnen die Form, bei einer mit "Verschieben" gewählten Form die Art des Bearbeitens),

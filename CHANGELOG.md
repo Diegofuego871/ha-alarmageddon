@@ -7,6 +7,12 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.167.0] - 2026-12-07
+
+### Changed
+
+- Plan editor: the button next to the floors is no longer a round pencil but an angular button with the floor symbol and text, "Manage floors" (on the phone "Floors"), like "Presets". It opens the window "Manage floors" as before; there is no second pencil in the editor any more (the round pencil of the plan opens the editor). On the computer the floor tile in front of the floor bar is gone, the symbol is on the button now. On the phone the button stands next to the floors when it fits, otherwise in its own line below.
+
 ## [1.166.0] - 2026-12-06
 
 ### Added
@@ -3648,6 +3654,7 @@ First pre-release: the alarm core with Apple HomeKit support. The graphical setu
 - **Restart:** state, delays and alarm continue after a restart or when the options change. An entry delay that ran out during the restart becomes an alarm. A sensor that comes back from "unavailable" as open does not trigger.
 - **Languages:** English and German.
 
+[1.167.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.167.0
 [1.166.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.166.0
 [1.165.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.165.0
 [1.164.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.164.1
