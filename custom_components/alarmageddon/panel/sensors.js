@@ -624,7 +624,7 @@ export class SensorsUi {
     else if (this.saveState && this.saveState !== "saved") status = `<span class="ag-err">${esc(this.saveState)}</span>`;
     else status = `<span class="ag-t2">${esc(n === 0 ? this._t("noChanges") : n === 1 ? this._t("change") : this._t("changes", { count: n }))}</span>`;
     h._setHtml(foot, `${status}<span class="ag-grow"></span><button class="ag-btn" data-sen="cancel" ${n ? "" : "disabled"}>${esc(this._t("cancel"))}</button>
-      <button class="ag-btn primary" data-sen="save" ${n && !this.saving ? "" : "disabled"}>${ic("check", 18)}${esc(this._t("save"))}</button>`);
+      <button class="ag-btn primary" data-sen="save" ${n && !this.saving ? "" : "disabled"}>${ic("floppy", 18)}${esc(this._t("save"))}</button>`);
   }
 
   async save() {
@@ -835,7 +835,7 @@ export class SensorsUi {
     return `<div class="ag-dlg-body">${iconTitle("tune", "on", this._t("presetsTitle"))}<div class="ag-t2">${esc(this._t("presetsText"))}</div>
       ${table}
       <div class="ag-dlg-btns"><button class="ag-btn" data-sen="presets-restore" style="margin-right:auto">${esc(this._t("presetsRestore"))}</button>
-        <button class="ag-btn" data-sen="presets-cancel">${esc(this._t("cancel"))}</button><button class="ag-btn primary" data-sen="presets-save">${esc(this._t("save"))}</button></div></div>`;
+        <button class="ag-btn" data-sen="presets-cancel">${esc(this._t("cancel"))}</button><button class="ag-btn primary" data-sen="presets-save">${ic("floppy", 18)}${esc(this._t("save"))}</button></div></div>`;
   }
 
   // Steht die Ansicht im Assistenten (Schritt "Voreinstellungen"), wird dort neu gezeichnet, sonst das Fenster
@@ -1197,7 +1197,7 @@ export class SensorsUi {
     const real = h._realName(f.id);
     h._setHtml(dlg, `<div class="ag-dlg-body">${iconTitle("label", "on", `${this._t("aliasTitle")}: ${real}`)}
       ${chapter(this._t("aliasTitle"), `<label class="ag-pl-field"><input class="ag-input" data-sen="alias-name" maxlength="${ALIAS_MAX}" value="${esc(f.name)}" placeholder="${esc(real)}" autocomplete="off" aria-label="${t("aliasTitle")}"><button type="button" class="ag-clear" data-sen="alias-clear" aria-label="${t("plClearField")}" title="${t("plClearField")}" ${f.name ? "" : "hidden"}>${ic("close", 16)}</button></label>${f.error ? `<div class="ag-err ag-small" role="alert">${t(f.error)}</div>` : ""}`, this._t("aliasHint"))}
-      <div class="ag-dlg-btns"><button class="ag-btn" data-sen="alias-cancel">${t("cancel")}</button><button class="ag-btn primary" data-sen="alias-save" ${f.busy ? "disabled" : ""}>${ic("check", 18)}${t("save")}</button></div></div>`);
+      <div class="ag-dlg-btns"><button class="ag-btn" data-sen="alias-cancel">${t("cancel")}</button><button class="ag-btn primary" data-sen="alias-save" ${f.busy ? "disabled" : ""}>${ic("floppy", 18)}${t("save")}</button></div></div>`);
   }
 
   async saveAlias() {

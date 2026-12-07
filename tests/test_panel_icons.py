@@ -60,3 +60,22 @@ def test_plan_tool_move_uses_the_four_way_arrow() -> None:
     assert '["select", "plToolSelect", "move"]' in planedit
     assert re.search(r'^\s*move: "M13,6V11H18V7\.75L22\.25,12', common, re.M)
     assert '"cursor"' not in planedit and not re.search(r"^\s*cursor:", common, re.M)
+
+
+def test_every_save_button_shows_the_floppy() -> None:
+    """Jeder Knopf "Speichern" trägt die Diskette, nie den Haken (1.172.1, Wunsch des Nutzers 2026-12-07: "überall wo bei einem Button
+    'Speichern' steht, die Diskette"). Der Haken bleibt für "Übernehmen" und "Fertig" in Fenstern, die nichts speichern."""
+    button = re.compile(r"<button\b(?:(?!</button>).)*?</button>", re.S)
+    found = []
+    for path in sorted(PANEL.glob("*.js")):
+        if path.name == "strings.js":
+            continue
+        for match in button.finditer(path.read_text(encoding="utf-8")):
+            html = match.group(0)
+            if re.search(r't\("save"\)|"upGo"', html):
+                found.append((path.name, html[:80]))
+                icons = _icons(html)
+                assert "floppy" in icons and "check" not in icons, (path.name, html[:200])
+    # Alle Stellen von heute (Aktionen, Überwachung, Sensoren, Voreinstellungen, Anzeigename, Meldungen, Anlage, Codes, Umbenennen eines Tons,
+    # Ton hochladen, Routinen, HealthCheck, Empfängergruppen zweimal, Plan-Editor): fehlt eine, hat sich der Aufbau geändert
+    assert len(found) >= 15, found

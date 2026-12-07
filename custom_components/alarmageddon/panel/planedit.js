@@ -1812,7 +1812,7 @@ export class PlanEditUi {
     const undo = `<button class="ag-btn ag-undobtn" data-pe="undo" title="${t("plUndo")}" aria-label="${t("plUndo")}" ${this.undoStack.length ? "" : "disabled"}>${ic("undo", 18)}${narrow ? "" : t("plUndo")}</button>
       <button class="ag-btn ag-undobtn" data-pe="redo" title="${t("plRedo")}" aria-label="${t("plRedo")}" ${this.redoStack.length ? "" : "disabled"}><span style="display:grid;transform:scaleX(-1)">${ic("undo", 18)}</span>${narrow ? "" : t("plRedo")}</button>`;
     return `${note}${left}${undo}<span class="ag-grow"></span><span class="ag-pl-fbtns"><button class="ag-btn" data-pe="cancel">${t(n ? "cancel" : "close")}</button>
-      <button class="ag-btn primary" data-pe="save" ${n && !this.busy && !this.conflict ? "" : "disabled"}>${ic("check", 18)}${t("save")}</button></span>`;
+      <button class="ag-btn primary" data-pe="save" ${n && !this.busy && !this.conflict ? "" : "disabled"}>${ic("floppy", 18)}${t("save")}</button></span>`;
   }
 
   _stageHtml(f) {

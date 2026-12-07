@@ -626,7 +626,7 @@ export class RoutinesUi {
       ${chapter(this._t("rtFlowTitle"), this.flowHtml())}
       <div class="ag-dlg-err ${message ? "show" : ""}" aria-live="polite">${esc(message)}</div>
       <div class="ag-dlg-btns"><button class="ag-btn" data-sys="rt-cancel">${esc(this._t("cancel"))}</button>
-        <button class="ag-btn primary" data-sys="rt-save" ${this.problems().length ? "disabled" : ""}>${ic("check", 18)}${esc(this._t("save"))}</button></div></div>`;
+        <button class="ag-btn primary" data-sys="rt-save" ${this.problems().length ? "disabled" : ""}>${ic("floppy", 18)}${esc(this._t("save"))}</button></div></div>`;
   }
 
   // ----- Geräteauswahl (ersetzt den Inhalt des Fensters, bis ein Gerät gewählt ist) -----

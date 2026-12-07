@@ -7,6 +7,12 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.172.1] - 2026-12-07
+
+### Changed
+
+- Every button "Save" in the panel carries the floppy disk instead of the check mark: in the footers of sensors, actions, monitoring, messages, alarm system and plan editor, and in the windows for routines, codes, HealthCheck services, recipient groups, display name, presets, renaming and uploading a sound (those last three had no symbol). The check mark stays for "Apply" in windows that only change the draft.
+
 ## [1.172.0] - 2026-12-07
 
 ### Changed
@@ -3699,6 +3705,7 @@ First pre-release: the alarm core with Apple HomeKit support. The graphical setu
 - **Restart:** state, delays and alarm continue after a restart or when the options change. An entry delay that ran out during the restart becomes an alarm. A sensor that comes back from "unavailable" as open does not trigger.
 - **Languages:** English and German.
 
+[1.172.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.172.1
 [1.172.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.172.0
 [1.171.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.171.0
 [1.170.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.170.0

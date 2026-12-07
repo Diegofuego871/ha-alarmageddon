@@ -313,7 +313,7 @@ export class NotifyUi {
     else if (this.saveState && this.saveState !== "saved") status = `<span class="ag-err">${esc(this.saveState)}</span>`;
     else status = `<span class="ag-t2">${esc(n === 0 ? this._t("noChanges") : n === 1 ? this._t("change") : this._t("changes", { count: n }))}</span>`;
     h._setHtml(foot, `${status}<span class="ag-grow"></span><button class="ag-btn" data-nt="cancel" ${n ? "" : "disabled"}>${esc(this._t("cancel"))}</button>
-      <button class="ag-btn primary" data-nt="save" ${n && !bad && !this.saving ? "" : "disabled"}>${ic("check", 18)}${esc(this._t("save"))}</button>`);
+      <button class="ag-btn primary" data-nt="save" ${n && !bad && !this.saving ? "" : "disabled"}>${ic("floppy", 18)}${esc(this._t("save"))}</button>`);
     // Testmeldungen gehen mit dem gespeicherten Stand hinaus: mit offenen Änderungen gesperrt (auch im Fenster), ausgeschaltete Meldungen immer
     for (const b of [h._view, this._dlg()].flatMap((root) => [...(root?.querySelectorAll('[data-nt="test"]') || [])])) {
       if (b.classList.contains("ag-running")) continue;

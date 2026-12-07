@@ -536,7 +536,7 @@ export class GroupsUi {
         <div class="ag-t2 ag-small">${esc(g.name)} · ${esc(t("groupHaTip"))}</div>
         ${chapter(t("dlTitle"), dlChapter)}${this._aboutHtml()}
         <div class="ag-dlg-err" aria-live="polite"></div>
-        <div class="ag-dlg-btns">${this._expertFoot()}<button type="button" class="ag-btn" data-grp="form-close">${esc(t("cancel"))}</button><button class="ag-btn primary" data-grp="save" ${this._canSave() ? "" : "disabled"}>${ic("check", 18)}${esc(t("save"))}</button></div></div>`;
+        <div class="ag-dlg-btns">${this._expertFoot()}<button type="button" class="ag-btn" data-grp="form-close">${esc(t("cancel"))}</button><button class="ag-btn primary" data-grp="save" ${this._canSave() ? "" : "disabled"}>${ic("floppy", 18)}${esc(t("save"))}</button></div></div>`;
       dlg.showModal();
       return;
     }
@@ -550,7 +550,7 @@ export class GroupsUi {
       ${chapter(t("groupMembers"), `<div class="ag-grp-members">${this._membersHtml()}</div>`, t("groupMembersHint"))}
       ${chapter(t("dlTitle"), dlChapter)}${this._aboutHtml()}
       <div class="ag-dlg-err" aria-live="polite"></div>
-      <div class="ag-dlg-btns">${this._expertFoot()}<button type="button" class="ag-btn" data-grp="form-close">${esc(t("cancel"))}</button><button class="ag-btn primary" data-grp="save" ${this._canSave() ? "" : "disabled"}>${ic("check", 18)}${esc(t("save"))}</button></div></div>`;
+      <div class="ag-dlg-btns">${this._expertFoot()}<button type="button" class="ag-btn" data-grp="form-close">${esc(t("cancel"))}</button><button class="ag-btn primary" data-grp="save" ${this._canSave() ? "" : "disabled"}>${ic("floppy", 18)}${esc(t("save"))}</button></div></div>`;
     dlg.showModal();
     this.host.systemUi._focusName(dlg, "name");
   }

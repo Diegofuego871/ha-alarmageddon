@@ -419,7 +419,7 @@ export class MonitorUi {
     const undo = `<button class="ag-btn ag-undobtn" data-wf="mon-draft-undo" ${this.undoStack.length ? "" : "disabled"} aria-label="${esc(this._t("wfUndo"))}" title="${esc(this._t("wfUndo"))}">${ic("undo", 18)}${this.host.hasAttribute("narrow") ? "" : esc(this._t("wfUndo"))}</button>
       <button class="ag-btn ag-undobtn" data-wf="mon-draft-redo" ${this.redoStack.length ? "" : "disabled"} aria-label="${esc(this._t("wfRedo"))}" title="${esc(this._t("wfRedo"))}"><span style="display:grid;transform:scaleX(-1)">${ic("undo", 18)}</span>${this.host.hasAttribute("narrow") ? "" : esc(this._t("wfRedo"))}</button>`;
     h._setHtml(foot, `${status}${undo}<span class="ag-grow"></span><span class="ag-footact"><button class="ag-btn" data-wf="mon-cancel" ${n ? "" : "disabled"}>${esc(this._t("cancel"))}</button>
-      <button class="ag-btn primary" data-wf="mon-save" ${n && !this.saving ? "" : "disabled"}>${ic("check", 18)}${esc(this._t("save"))}</button></span>`);
+      <button class="ag-btn primary" data-wf="mon-save" ${n && !this.saving ? "" : "disabled"}>${ic("floppy", 18)}${esc(this._t("save"))}</button></span>`);
   }
 
   async save() {

@@ -535,7 +535,7 @@ export class SystemUi {
       if (this.cs.rename === s.id) {
         return `<tr class="ag-csrow ag-csedit"><td colspan="5"><div class="ag-csedit-in"><div class="ag-settx"><input class="ag-input" type="text" maxlength="40" value="${esc(this.cs.text)}" data-sys="cs-name-edit" aria-label="${esc(t("upName"))}">
           <small class="ag-dlg-err ag-up-err" aria-live="polite">${esc(this.cs.error)}</small></div>
-          <div class="ag-btnrow"><button class="ag-btn primary" data-sys="cs-rename-ok">${esc(t("save"))}</button><button class="ag-btn" data-sys="cs-rename-cancel">${esc(t("cancel"))}</button></div></div></td></tr>`;
+          <div class="ag-btnrow"><button class="ag-btn primary" data-sys="cs-rename-ok">${ic("floppy", 18)}${esc(t("save"))}</button><button class="ag-btn" data-sys="cs-rename-cancel">${esc(t("cancel"))}</button></div></div></td></tr>`;
       }
       const playing = this.cs.playing === s.url;
       const len = fmtSeconds(Number(s.seconds) || 0);
@@ -1147,7 +1147,7 @@ export class SystemUi {
   _codeFormEnd(attrs) {
     return `<div class="ag-codewarn" hidden aria-live="polite">${ic("alert", 18)}<span></span></div>
       <div class="ag-dlg-err" aria-live="polite"></div>
-      <div class="ag-dlg-btns"><button class="ag-btn" data-sys="code-close">${esc(this._t("cancel"))}</button><button class="ag-btn primary" data-sys="code-save" ${attrs}>${ic("check", 18)}${esc(this._t("save"))}</button></div></div>`;
+      <div class="ag-dlg-btns"><button class="ag-btn" data-sys="code-close">${esc(this._t("cancel"))}</button><button class="ag-btn primary" data-sys="code-save" ${attrs}>${ic("floppy", 18)}${esc(this._t("save"))}</button></div></div>`;
   }
 
   // Der Fokus geht gleich ins erste Feld ("Name"), damit man lostippen kann, aber das Fenster scrollt dabei nicht (Wunsch des
@@ -1290,7 +1290,7 @@ export class SystemUi {
     }
     else status = `<span class="ag-t2">${esc(n === 0 ? this._t("noChanges") : n === 1 ? this._t("change") : this._t("changes", { count: n }))}</span>`;
     h._setHtml(foot, `${status}<span class="ag-grow"></span><button class="ag-btn" data-sys="cancel" ${n ? "" : "disabled"}>${esc(this._t("cancel"))}</button>
-      <button class="ag-btn primary" data-sys="save" ${n && !bad && !this.saving ? "" : "disabled"}>${ic("check", 18)}${esc(this._t("save"))}</button>`);
+      <button class="ag-btn primary" data-sys="save" ${n && !bad && !this.saving ? "" : "disabled"}>${ic("floppy", 18)}${esc(this._t("save"))}</button>`);
   }
 
   async save() {
