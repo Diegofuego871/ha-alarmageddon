@@ -1,7 +1,8 @@
 // 1.166.0 (Wunsch und Entscheide des Nutzers 2026-12-06, Mockups werkzeuge-plan-v1 bis -v4): drei Werkzeuge "Verschieben", "Platzieren", "Zeichnen";
 // eine zweite Leiste nur, wenn sie gebraucht wird, linksbündig und mit Abstand unter der Hauptleiste (am Computer eingerückt unter dem Werkzeug):
 // beim Zeichnen die Form, bei einer gewählten Form die Art, sie zu bearbeiten, beides "Rechteck" oder "Freie Form". Im Rechteck zieht man am Rahmen
-// um die ganze Form (auch eine freie Form wird so grösser oder kleiner, alle Kanten bleiben parallel); vorgewählt ist, wie die Form gezeichnet wurde.
+// um die ganze Form (auch eine freie Form wird so grösser oder kleiner, alle Kanten bleiben parallel). Seit 1.169.0 (Wunsch des Nutzers 2026-12-07) beginnt
+// jede gewählte Form als Rechteck, egal wie sie gezeichnet wurde; "Freie Form" gilt nur, solange sie gewählt bleibt.
 // Je Sprache, Computer und Handy.
 import { check, done, launch, open } from "../lib.mjs";
 
@@ -43,7 +44,7 @@ for (const lang of ["de", "en"]) {
     check(`${tag}: "Zeichnen" merkt die zuletzt gewählte Form ("${t.free}")`, await s.waitFor("return r.host.planEdit.tool === 'poly'") && J(await subs()) === J([t.rect, `${t.free}*`]), J(await subs()));
     await s.tap('#ag-planedit [data-pe="tool"][data-tool="select"]');
 
-    // Ältere Formen ohne Angabe: ein gerades Viereck öffnet als Rechteck (Rahmen, acht Griffe), sonst als freie Form (Ecken und Plus)
+    // Jede Form öffnet als Rechteck (Rahmen, acht Griffe), auch eine freie Form; "Freie Form" zeigt Ecken und Plus
     const pick = (id) => s.ev(`const p=r.host.planEdit; p.sel={ kind: 'room', id: '${id}', corner: null }; p.render(); return 1`);
     const handles = () => s.ev("return { frame: r.querySelectorAll('#ag-planedit [data-pe-frame]').length, corners: r.querySelectorAll('#ag-planedit [data-pe-handle]').length, mids: r.querySelectorAll('#ag-planedit [data-pe-mid]').length, box: !!r.querySelector('#ag-planedit .ag-pl-frame') }");
     await pick("rm_aaaaaaaa0024");
@@ -52,10 +53,22 @@ for (const lang of ["de", "en"]) {
     check(`${tag}: "Bad" (gerades Viereck) öffnet als Rechteck: gestrichelter Rahmen, acht Griffe, keine einzelnen Ecken`, h.frame === 8 && h.corners === 0 && h.mids === 0 && h.box && J(await subs()) === J([`${t.rect}*`, t.free]), J({ h, subs: await subs() }));
     await pick("rm_aaaaaaaa0023");
     h = await handles();
-    check(`${tag}: "Wohnzimmer" (sechs Ecken) öffnet als freie Form: Ecken und ein Plus je Kante`, h.frame === 0 && h.corners === 6 && h.mids === 6 && J(await subs()) === J([t.rect, `${t.free}*`]), J({ h, subs: await subs() }));
+    check(`${tag}: "Wohnzimmer" (freie Form mit sechs Ecken) öffnet ebenfalls als Rechteck (seit 1.169.0)`, h.frame === 8 && h.corners === 0 && h.mids === 0 && J(await subs()) === J([`${t.rect}*`, t.free]), J({ h, subs: await subs() }));
+    await s.tap('#ag-planedit [data-pe="shape-mode"][data-v="free"]');
+    h = await handles();
+    check(`${tag}: "${t.free}" zeigt Ecken und ein Plus je Kante`, h.frame === 0 && h.corners === 6 && h.mids === 6 && J(await subs()) === J([t.rect, `${t.free}*`]), J({ h, subs: await subs() }));
     // 1.168.1 (Meldung des Nutzers 2026-12-07): das Plus war ein Schriftzeichen und sass je nach Schrift neben der Mitte; es ist gezeichnet und mittig
     const plus = await s.ev("return [...r.querySelectorAll('#ag-planedit [data-pe-mid]')].map((e) => { const c=getComputedStyle(e, '::before'); return { content: c.content, w: c.width, h: c.height, ml: c.marginLeft, mr: c.marginRight, mt: c.marginTop, mb: c.marginBottom, grad: (c.backgroundImage.match(/linear-gradient/g) || []).length }; })");
     check(`${tag}: das Plus zwischen zwei Ecken ist gezeichnet (kein Schriftzeichen) und sitzt genau in der Mitte des Kreises`, plus.length === 6 && plus.every((p) => p.content === '""' && p.grad === 2 && p.w === p.h && p.ml === p.mr && p.mt === p.mb && parseFloat(p.ml) > 0 && parseFloat(p.mt) > 0), J(plus[0]));
+
+    // "Freie Form" gilt nur, solange die Form gewählt bleibt: eine andere Form und die Rückkehr beginnen wieder als Rechteck
+    await pick("rm_aaaaaaaa0024");
+    check(`${tag}: eine andere Form beginnt wieder als Rechteck`, (await handles()).frame === 8);
+    await pick("rm_aaaaaaaa0023");
+    check(`${tag}: zurück zum "Wohnzimmer": wieder als Rechteck, "${t.free}" ist nicht gemerkt`, (await handles()).frame === 8 && J(await subs()) === J([`${t.rect}*`, t.free]), J(await subs()));
+    await s.tap('#ag-planedit [data-pe="shape-mode"][data-v="free"]');
+    check(`${tag}: ein Klick auf die Fläche neben der Form, dann wieder die Form: Rechteck`, (await handles()).corners === 6 && await s.ev("const p=r.host.planEdit; p.sel=null; p.render(); p.sel={ kind: 'room', id: 'rm_aaaaaaaa0023', corner: null }; p.render(); return r.querySelectorAll('#ag-planedit [data-pe-frame]').length === 8"));
+    await s.tap('#ag-planedit [data-pe="shape-mode"][data-v="free"]');
 
     // Umschalten auf "Rechteck" und am Rahmen ziehen: die ganze freie Form wird kleiner, alle Kanten bleiben parallel
     await s.tap('#ag-planedit [data-pe="shape-mode"][data-v="rect"]');
@@ -91,7 +104,7 @@ for (const lang of ["de", "en"]) {
     check(`${tag}: auch wenn "${t.tools[1]}" schon gewählt ist, führt ein erneuter Tipp zu "Sensoren"`, (await sideTab()) === "sensors", await sideTab());
     await s.tap('#ag-planedit [data-pe="tool"][data-tool="select"]');
 
-    // Neue Formen merken, wie sie gezeichnet wurden ("rect" oder "free"), und öffnen beim Bearbeiten so
+    // Neue Formen merken, wie sie gezeichnet wurden ("rect" oder "free"; "Neu zeichnen" beginnt damit), öffnen beim Bearbeiten aber als Rechteck
     const fresh = await s.ev(`const p=r.host.planEdit; const out={};
       for (const [rect, pts] of [[true, null], [false, [[120, 520], [260, 500], [300, 640], [140, 660]]]]) {
         p.drawing = rect ? { rect: true, pts: [], a: [100, 480], cur: [280, 620] } : { rect: false, pts, a: null, cur: null };
@@ -101,7 +114,11 @@ for (const lang of ["de", "en"]) {
       return out`);
     check(`${tag}: neue Formen merken die Art: Rechteck "rect", freie Form "free"`, fresh.rect?.shape === "rect" && fresh.free?.shape === "free", J(fresh));
     await pick(fresh.free.id);
-    check(`${tag}: eine neue freie Form öffnet mit Ecken`, (await handles()).corners === 4 && (await handles()).frame === 0);
+    check(`${tag}: auch eine neue freie Form öffnet als Rechteck (seit 1.169.0)`, (await handles()).frame === 8 && (await handles()).corners === 0);
+    await s.tap(`#ag-planedit .ag-pl-box [data-pe="room-redraw"][data-id="${fresh.free.id}"]`);
+    check(`${tag}: "Neu zeichnen" beginnt bei ihr weiter mit der freien Form`, (await s.ev("return r.host.planEdit.tool")) === "poly", await s.ev("return r.host.planEdit.tool"));
+    await s.tap('#ag-planedit [data-pe="draw-cancel"]');
+    await pick(fresh.free.id);
     if (!mobile && lang === "de") {
       await s.ev("r.host.planEdit.save(); return 1");
       await s.page.waitForTimeout(800);

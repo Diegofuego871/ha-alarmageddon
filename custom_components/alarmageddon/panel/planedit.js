@@ -148,7 +148,7 @@ export class PlanEditUi {
     this.floorId = "";
     this.tool = "select";
     this.drawShape = "rect"; // zuletzt gewählte Form beim Zeichnen (1.166.0): "Zeichnen" beginnt wieder mit ihr
-    this.modeFor = null; // { id, mode }: von Hand gewählte Art, die gewählte Form zu bearbeiten (1.166.0); sonst gilt, wie sie gezeichnet wurde
+    this.modeFor = null; // { id, mode }: von Hand gewählte Art, die gewählte Form zu bearbeiten (1.166.0); gilt nur, solange diese Form gewählt bleibt
     this.sel = null; // { kind: "mark", e } | { kind: "room", id, corner, frame }
     this.pick = null; // Sensor aus der Liste, der mit dem nächsten Tipp gesetzt wird
     this.step = 5;
@@ -910,16 +910,19 @@ export class PlanEditUi {
     if (lab && room.label === "manual") [room.lx, room.ly] = map(lab[0], lab[1]);
   }
 
-  // Wie eine Form bearbeitet wird (1.166.0, Wunsch des Nutzers 2026-12-06): "rect" am Rahmen (die ganze Form wird grösser oder kleiner, auch eine
-  // freie Form) oder "free" an den einzelnen Ecken. Vorgewählt ist, wie sie zuletzt gezeichnet wurde (room.shape); ohne Angabe (Pläne bis 1.165.x)
-  // gilt ein gerades Viereck als Rechteck. Umschalten ändert nur die Art des Bearbeitens, nie die gespeicherte Form.
+  // Wie die Form zuletzt gezeichnet wurde (room.shape, 1.166.0); ohne Angabe (Pläne bis 1.165.x) gilt ein gerades Viereck als Rechteck.
+  // "Neu zeichnen" beginnt mit dieser Form.
   _shapeOf(room) {
     if (room?.shape === "rect" || room?.shape === "free") return room.shape;
     return axisRect(room?.pts) ? "rect" : "free";
   }
 
+  // Wie eine Form bearbeitet wird (1.166.0, Wunsch des Nutzers 2026-12-06): "rect" am Rahmen (die ganze Form wird grösser oder kleiner, auch eine
+  // freie Form) oder "free" an den einzelnen Ecken. Jede gewählte Form beginnt als Rechteck, egal wie sie gezeichnet wurde (seit 1.169.0, Wunsch des
+  // Nutzers 2026-12-07: verschieben und grösser ziehen ist viel häufiger als einzelne Ecken); "Freie Form" gilt, bis eine andere oder keine Form
+  // gewählt ist. Umschalten ändert nur die Art des Bearbeitens, nie die gespeicherte Form.
   _editMode(room) {
-    return room && this.modeFor?.id === room.id ? this.modeFor.mode : this._shapeOf(room);
+    return room && this.modeFor?.id === room.id ? this.modeFor.mode : "rect";
   }
 
   _clampDelta(pts, dx, dy, h) {
@@ -1752,6 +1755,8 @@ export class PlanEditUi {
     const tools = [["select", "plToolSelect", "move"], ["sensor", "plToolPlace", "sensor"], ["draw", "plToolDraw", "poly"]];
     const toolOn = (k) => (k === "draw" ? drawingTool : this.tool === k);
     const selRoom = this.tool === "select" && this.sel?.kind === "room" ? f?.rooms.find((r) => r.id === this.sel.id) : null;
+    // Die von Hand gewählte Art gilt nur für die gewählte Form: wird sie abgewählt oder eine andere gewählt, beginnt die nächste wieder als Rechteck
+    if (this.modeFor && this.modeFor.id !== (this.sel?.kind === "room" ? this.sel.id : null)) this.modeFor = null;
     const mode = selRoom ? this._editMode(selRoom) : "";
     const sub = drawingTool
       ? { kind: "tool", label: t("plShapeBar"), items: [["rect", "plShapeRect", "rect", this.tool === "rect"], ["poly", "plShapeFree", "poly", this.tool === "poly"]] }

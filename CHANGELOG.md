@@ -7,6 +7,12 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.169.0] - 2026-12-07
+
+### Changed
+
+- Plan editor: every selected area or zone starts in "Rectangle" mode, however it was drawn, because moving it or dragging it larger or smaller is far more common than editing single corners. "Freeform" applies until another shape or none is selected; "Redraw" still starts with the kind the shape was drawn with.
+
 ## [1.168.1] - 2026-12-07
 
 ### Changed
@@ -3672,6 +3678,7 @@ First pre-release: the alarm core with Apple HomeKit support. The graphical setu
 - **Restart:** state, delays and alarm continue after a restart or when the options change. An entry delay that ran out during the restart becomes an alarm. A sensor that comes back from "unavailable" as open does not trigger.
 - **Languages:** English and German.
 
+[1.169.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.169.0
 [1.168.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.168.1
 [1.168.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.168.0
 [1.167.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.167.0

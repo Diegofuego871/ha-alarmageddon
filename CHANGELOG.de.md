@@ -7,6 +7,12 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [1.169.0] - 2026-12-07
+
+### Geändert
+
+- Plan-Editor: jeder gewählte Bereich und jede gewählte Zone beginnt als "Rechteck", egal wie die Form gezeichnet wurde, weil Verschieben und grösser oder kleiner ziehen viel häufiger sind als einzelne Ecken. "Freie Form" gilt, bis eine andere oder keine Form gewählt ist; "Neu zeichnen" beginnt weiter mit der Art, mit der die Form gezeichnet wurde.
+
 ## [1.168.1] - 2026-12-07
 
 ### Geändert
@@ -3672,6 +3678,7 @@ Erste Vorabversion: der Kern der Alarmanlage mit Unterstützung für Apple HomeK
 - **Neustart:** Zustand, Verzögerungen und Alarm laufen nach einem Neustart oder beim Ändern der Optionen weiter. Eine Eingangsverzögerung, die während des Neustarts abgelaufen ist, wird zum Alarm. Ein Sensor, der aus "nicht verfügbar" als offen zurückkommt, löst nicht aus.
 - **Sprachen:** Englisch und Deutsch.
 
+[1.169.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.169.0
 [1.168.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.168.1
 [1.168.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.168.0
 [1.167.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.167.0
