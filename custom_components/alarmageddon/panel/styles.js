@@ -2942,8 +2942,9 @@ dialog.ag-dlg#ag-plmark { width: min(560px, calc(100vw - 24px)); }
 .ag-pl-note.ag-pl-toolhint .ag-btn { margin-left: auto; }
 /* Entsperrt (1.139.0, Wunsch des Nutzers 2026-12-04): ein runder Knopf mit Diskette direkt rechts neben den Stockwerken, weit weg vom Schloss;
    ohne Änderung des Ausschnitts gesperrt */
-.ag-pl-floors > .ag-pl-save { flex: none; width: 44px; height: 44px; margin-left: 4px; color: var(--ag-primary); border-color: color-mix(in srgb, var(--ag-primary) 55%, transparent); background: var(--ag-primary-soft); }
-.ag-pl-floors > .ag-pl-save:disabled { color: var(--ag-text3); border-color: var(--ag-divider); background: transparent; opacity: .7; }
+/* Ansicht speichern (seit 1.172.0, Variante E des Mockups diskette-auge-v1): eckig mit Kachel wie "Ansicht", nur das Symbol, 44 × 44 px;
+   gesperrt (Ausschnitt unverändert) wird die Kachel grau wie bei jedem gesperrten .ag-toolbtn */
+.ag-pl-floors > .ag-btn.ag-toolbtn.ag-pl-save { flex: none; width: 44px; height: 44px; min-height: 44px; padding: 0; gap: 0; justify-content: center; margin-left: 4px; }
 .ag-pl-head + .ag-pl-note { margin-top: 10px; }
 /* Handy entsperrt: die Stockwerke (mit der Diskette) behalten die ganze Breite, Schloss und Stift stehen sonst darunter rechtsbündig */
 :host([narrow]) .ag-pl-head.unl { flex-wrap: wrap; row-gap: 10px; column-gap: 8px; }

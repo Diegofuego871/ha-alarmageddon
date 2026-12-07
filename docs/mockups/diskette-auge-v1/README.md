@@ -50,3 +50,5 @@ Aufbau wie der Knopf "Ansicht" (`.ag-btn.ag-toolbtn`): Ecken 12 px, Symbol in de
 
 Empfehlung: **G** (eckig mit Kachel, Symbol A; am Computer mit Text "Ansicht speichern", am Handy nur das Symbol, also F). Er folgt genau dem Knopf
 "Ansicht" und bleibt mit der Diskette als Hauptsymbol eindeutig vom Schloss getrennt. Wer rund bleiben will: **A**.
+
+**Entscheid des Nutzers (2026-12-07):** E (eckig mit Kachel, Auge mit Disketten-Plakette, überall nur das Symbol). Gebaut in 1.172.0.

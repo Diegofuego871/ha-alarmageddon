@@ -7,6 +7,12 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.172.0] - 2026-12-07
+
+### Changed
+
+- Floor plan with the lock open: the button that saves the section on this device looks like the button "View" (square with rounded corners, the symbol in a tile in the accent colour) and shows an eye with a small floppy disk instead of a round button with a floppy disk. It stays in the same place right of the floors, is as large as before (44 × 44 px) and does the same; as long as the section has not changed, the tile is grey. Also on the dashboard card "Plan".
+
 ## [1.171.0] - 2026-12-07
 
 ### Changed
@@ -3693,6 +3699,7 @@ First pre-release: the alarm core with Apple HomeKit support. The graphical setu
 - **Restart:** state, delays and alarm continue after a restart or when the options change. An entry delay that ran out during the restart becomes an alarm. A sensor that comes back from "unavailable" as open does not trigger.
 - **Languages:** English and German.
 
+[1.172.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.172.0
 [1.171.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.171.0
 [1.170.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.170.0
 [1.168.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.168.1

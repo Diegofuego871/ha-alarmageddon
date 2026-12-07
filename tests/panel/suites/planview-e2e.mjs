@@ -113,20 +113,26 @@ for (const mobile of [false, true]) {
     }
     // Seit 1.117.0: das Schloss allein merkt nichts, nur "Ansicht fixieren"
     check(`${tag}: entsperrt und verändert: die Diskette ist da und frei, gemerkt ist noch nichts`, await s.ev("const b=r.querySelector('.ag-pl-card [data-pv=view-keep]'); return !!b && !b.disabled && !localStorage.getItem('alarmageddon.planview')"));
+    // Seit 1.172.0: wählbar trägt die Kachel die Akzentfarbe, gesperrt ist sie grau (wie jeder gesperrte .ag-toolbtn)
+    const tint = () => s.ev("const k=r.querySelector('.ag-pl-card [data-pv=view-keep] > svg'); return [getComputedStyle(k).backgroundColor, getComputedStyle(k).color].join()");
+    const tintOn = await tint();
     await s.tap('.ag-pl-card [data-pv="lock"]');
     check(`${tag}: Schloss ohne Speichern geschlossen: der ganze Plan ist wieder da, nichts ist gemerkt`, await s.ev("const st=r.querySelector('.ag-pl-card .ag-pl-view > .ag-pl-stage').getBoundingClientRect(); const f=r.querySelector('.ag-pl-card [data-pv-view]').getBoundingClientRect(); return Math.abs(st.width / f.width - 1) < 0.01 && !localStorage.getItem('alarmageddon.planview') && !r.querySelector('.ag-pl-card [data-pv=view-keep]')"));
     await s.tap('.ag-pl-card [data-pv="lock"]');
     check(`${tag}: frisch entsperrt, nichts verändert: die Diskette ist gesperrt`, await s.ev("return r.querySelector('.ag-pl-card [data-pv=view-keep]').disabled"));
-    // 1.139.0 (Wunsch des Nutzers 2026-12-04): kein Info-Knopf und kein "Fixieren" mehr, nur ein runder Knopf mit Diskette direkt rechts neben den
-    // Stockwerken, weit weg vom Schloss; überall gleich (Computer, Tablet, Handy)
+    const tintOff = await tint();
+    check(`${tag}: gesperrt sieht die Kachel anders aus als wählbar`, tintOff !== tintOn, `${tintOn} / ${tintOff}`);
+    // 1.139.0 (Wunsch des Nutzers 2026-12-04): kein Info-Knopf und kein "Fixieren" mehr, nur ein Knopf zum Merken direkt rechts neben den
+    // Stockwerken, weit weg vom Schloss; überall gleich (Computer, Tablet, Handy). Seit 1.172.0 (Mockup diskette-auge-v1, Variante E, Entscheid des
+    // Nutzers 2026-12-07) eckig mit Kachel wie "Ansicht": Ecken 12 px, Symbol Auge mit Diskette in der Kachel, ohne Text
     const row = await s.ev(`const h=r.querySelector('.ag-pl-card .ag-pl-head'); const k=h.querySelector('[data-pv=view-keep]'); const strip=h.querySelector('.ag-pl-strip'); const lock=h.querySelector('[data-pv=lock]');
       const kb=k.getBoundingClientRect(), sb=strip.getBoundingClientRect(), lb=lock.getBoundingClientRect();
-      return { inFloors: !!k.closest('.ag-pl-floors'), round: Math.abs(kb.width - kb.height) < 1.5 && parseFloat(getComputedStyle(k).borderTopLeftRadius) >= kb.width / 2 - 1, disk: !!k.querySelector('svg') && !k.textContent.trim(),
+      return { inFloors: !!k.closest('.ag-pl-floors'), tile: k.classList.contains('ag-toolbtn') && Math.abs(kb.width - kb.height) < 1.5 && parseFloat(getComputedStyle(k).borderTopLeftRadius) === 12, tint: getComputedStyle(k.querySelector(':scope > svg')).backgroundColor, disk: !!k.querySelector(':scope > svg mask#ag-vs') && !k.textContent.trim(),
         nextToFloors: Math.abs(kb.left - sb.right) < 16 && Math.abs((kb.top + kb.height / 2) - (sb.top + sb.height / 2)) < 3, farFromLock: lb.top >= kb.bottom + 8 ? 999 : lb.left - kb.right, info: !!h.querySelector('[data-pv=lock-info]'), hint: !!r.querySelector('.ag-pl-card [data-pv-lockhint]'),
         btns: [...h.querySelectorAll('.ag-pl-headbtns > *')].map((x) => x.dataset.pv).join(), label: k.getAttribute('aria-label'), size: [kb.width, kb.height, lb.width, lb.height].map(Math.round).join() }`);
-    // 1.156.2 (Wunsch des Nutzers 2026-12-05): die Diskette ist so gross wie Schloss und Stift (44 px, Regel "Runde Knöpfe sind überall gleich")
-    check(`${tag}: die Diskette ist gleich gross wie das Schloss (44 px)`, row.size === "44,44,44,44", row.size);
-    check(`${tag}: entsperrt: nur die runde Diskette direkt neben den Stockwerken, ohne Text, kein Info-Knopf, oben rechts nur das Schloss (seit 1.168.0)`, row.inFloors && row.round && row.disk && row.nextToFloors && !row.info && !row.hint && row.btns === "lock" && row.label === (lang === "de" ? "Ansicht auf diesem Gerät speichern" : "Save this view on this device"), JSON.stringify(row));
+    // 1.156.2 (Wunsch des Nutzers 2026-12-05): der Knopf ist so gross wie das Schloss (44 px)
+    check(`${tag}: der Knopf "Ansicht speichern" ist gleich gross wie das Schloss (44 px)`, row.size === "44,44,44,44", row.size);
+    check(`${tag}: entsperrt: nur der eckige Knopf mit Kachel (Auge mit Diskette) direkt neben den Stockwerken, ohne Text, kein Info-Knopf, oben rechts nur das Schloss (seit 1.168.0)`, row.inFloors && row.tile && row.disk && row.nextToFloors && !row.info && !row.hint && row.btns === "lock" && row.label === (lang === "de" ? "Ansicht auf diesem Gerät speichern" : "Save this view on this device"), JSON.stringify(row));
     // Seit 1.168.0 steht oben rechts nur noch das Schloss: bei drei Stockwerken passt am Handy alles in eine Zeile; es gilt derselbe Abstand wie bei zwei (30 px)
     check(`${tag}: die Diskette hat deutlich Abstand zum Schloss (gleiche Zeile mindestens 30 px, sonst eine eigene Zeile darunter)`, row.farFromLock >= 30, String(row.farFromLock));
     // 1.168.0 (Mockup plan-bearbeiten-knopf-v1, Entscheid des Nutzers 2026-12-07: A am Computer, B am Handy): "Plan bearbeiten" unten rechts in der Karte,
