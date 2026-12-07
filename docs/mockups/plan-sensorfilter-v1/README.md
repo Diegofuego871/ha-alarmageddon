@@ -11,6 +11,10 @@ Gezeichnet im echten Panel des Nachbaus (dunkles Theme, grüne Akzentfarbe), nur
 der Grösse eines Hauses (47 Sensoren, 2 nicht platziert, Stockwerk im Editor: Erdgeschoss). Quelle: `src/shots.mjs` (Aufruf in `tests/panel`:
 `node ../../docs/mockups/plan-sensorfilter-v1/src/shots.mjs`).
 
+Übersicht aller Varianten am Handy, beschriftet:
+
+![](uebersicht.png)
+
 | Variante | Handy | Handy, "Alle" und "Temperatur" | Computer |
 | --- | --- | --- | --- |
 | Heute | ![](heute-handy.png) | | ![](heute-computer.png) |
