@@ -658,6 +658,11 @@ herstellt (dann ist der Entwurf sauber und "Abbrechen" gesperrt).
   Zusage an der Reihenfolge ("erst scharf, dann wäre die Bestätigung fällig"), rückt der Test in zwei Schritten vor und prüft dazwischen den Zustand.
   Sonst besteht er je nach Lauf auch ohne die Schutzmassnahme: die Mutationsprobe übersah die Zeile "Ausgangsverzögerung: offen zurück noch in der
   Verzögerung" in der CI gelegentlich (2026-12-05, `tests/test_exit_delay_offline.py -k returning_during`).
+- `async_fire_time_changed` (und damit `advance`) feuert alles, was in den nächsten **0,5 s** fällig ist (`RANDOM_MICROSECOND_MAX`, ein Zuschlag der
+  Testbibliothek von Home Assistant). Zwei Schritte reichen darum nur, wenn der erste mindestens 0,5 s vor dem späteren Zeitgeber endet: im Test oben
+  stand der erste Schritt bei Scharfwerden + 0,5 s, das Fenster reichte bis zur Bestätigung (+1 s), und die Probe übersah die Zeile wieder (Tag
+  v1.171.0, 2026-12-07; lokal 2 von 25 Läufen). Seither geht der erste Schritt genau bis zum Scharfwerden. Wackelt eine Zeile der Mutationsprobe,
+  den Test mit eingebauter Mutation 25 Mal laufen lassen: ein einziges "bestanden" ist der Beweis.
 - Macht eine Korrektur den Code robuster, kann eine Zeile der Mutationsprobe ihren Test verlieren: seit der Gegendienst auch nach einem gescheiterten
   Aufruf vorgemerkt wird, fing `test_a_failing_selftest_never_skips_the_counter_service` den ausgebauten `try` im Selbsttest nicht mehr. Nach einer
   Änderung an `workflow._action` oder `_bounded` die Zeilen mit `tests/test_action_hang.py` gezielt laufen lassen (lokal reichen die neuen Zeilen nicht).

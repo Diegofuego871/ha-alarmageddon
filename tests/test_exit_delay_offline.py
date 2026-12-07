@@ -96,8 +96,10 @@ async def test_returning_during_the_exit_delay_is_ordinary(hass: HomeAssistant, 
     await _set(hass, WINDOW, "on")
     # In zwei Schritten: zuerst wird die Anlage scharf, erst danach wäre die Bestätigung fällig. In einem Schritt feuerten beide Zeitgeber im selben
     # Augenblick, in zufälliger Reihenfolge: kam die Bestätigung zuerst (noch in der Verzögerung), bestand der Test auch ohne die Schutzmassnahme
-    # (in der CI übersah die Mutationsprobe sie deshalb gelegentlich, 2026-12-05).
-    await advance(hass, freezer, 1.5)
+    # (in der CI übersah die Mutationsprobe sie deshalb gelegentlich, 2026-12-05). Der erste Schritt geht genau bis zum Scharfwerden (DELAY), nicht
+    # darüber: async_fire_time_changed feuert alles, was in den nächsten 0,5 s fällig ist (RANDOM_MICROSECOND_MAX). Mit 1,5 s reichte das Fenster bis
+    # DELAY + 1, also genau bis zur Bestätigung, und beide feuerten doch wieder im selben Durchgang (Tag v1.171.0, 2026-12-07; lokal 2 von 25 Läufen).
+    await advance(hass, freezer, 1)
     assert state(hass) == AlarmControlPanelState.ARMED_HOME
     await advance(hass, freezer, RETURN_CONFIRM + 1)
     assert state(hass) == AlarmControlPanelState.ARMED_HOME
