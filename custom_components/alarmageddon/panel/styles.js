@@ -3086,8 +3086,10 @@ dialog.ag-dlg.ag-pl-dlg { width: min(1480px, calc(100vw - 32px)); }
 .ag-pl-btns { display: flex; gap: 8px; flex-wrap: wrap; }
 /* Filter der Sensorliste und des Fensters eines Bereichs oder einer Zone (1.173.0, Mockup "plan-sensorfilter-v1", Variante A, Entscheid des Nutzers
    2026-12-07): "wo?" als Reiterleiste über die ganze Breite (Zahl neben dem Symbol, Text darunter), darunter "Art" mit Pillen und die Zeile "N von M" */
-.ag-pl-filters { display: flex; flex-direction: column; }
-.ag-seg.ag-pl-place { display: flex; width: 100%; max-width: 560px; margin: 12px 0 2px; }
+/* Abstand zum Suchfeld 12 px: Ablage und Fenster am Computer stehen in einer Spalte mit 10 px Lücke, das Fenster am Handy ohne */
+.ag-pl-filters { display: flex; flex-direction: column; margin-top: 2px; }
+:host([narrow]) #ag-plroom .ag-pl-filters { margin-top: 12px; }
+.ag-seg.ag-pl-place { display: flex; width: 100%; max-width: 560px; margin: 0 0 2px; }
 /* Symbol und Zahl nebeneinander, der Text darunter über beide Spalten; das Symbol bleibt ein direktes Kind des Reiters wie in jeder Leiste */
 .ag-seg.ag-pl-stack.ag-pl-place > button { flex: 1 1 0; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-content: center;
   align-items: center; gap: 2px 4px; padding: 6px 2px; white-space: normal; text-align: center; }
