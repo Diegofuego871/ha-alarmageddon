@@ -7,6 +7,13 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.171.0] - 2026-12-07
+
+### Changed
+
+- Overview on the phone: the choice of alarm system, area and type no longer sticks at the top. It stands in a row of its own below the filter pills and scrolls away under the fixed header, so the plan and the list get more room; the bar (List, Cards, Plan), the search and the filter pills stay at the top as before. The spacing is the same everywhere: pills to the choices, choices to the plan or list, and the strip below the pills while scrolling. The fixed header now also covers the margin on the left and right, where the shadow of the card below used to show as a thin line.
+- Dashboard card "Plan": the bar of floors carries the sliding capsule as in the panel. It glides to the chosen floor, moves along while swiping between floors and can be grabbed with a finger and dragged to another floor. Panel and card use the same building block for it.
+
 ## [1.170.0] - 2026-12-07
 
 ### Changed
@@ -14,6 +21,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - Sensor view of doors, windows and locks: every change is a row of its own with its own time, "Opened" and "Closed" (for locks "Unlocked" and "Locked", the closing with a green dot), the duration at the closing. Until now there was one row per opening with its duration, and the time of closing or locking did not appear. A sensor that was already open before the chosen period only shows its closing; if it goes unreachable while open, the row "Unreachable" follows instead of a closing. The number above the list counts these rows for the whole period, also when the list only shows the newest 300 sections (the server sends it as `rows_total`). Motion and other sensors keep one row per event.
 
 ## [1.169.0] - 2026-12-07
+
+Not released; included in 1.170.0.
 
 ### Changed
 
@@ -3684,8 +3693,8 @@ First pre-release: the alarm core with Apple HomeKit support. The graphical setu
 - **Restart:** state, delays and alarm continue after a restart or when the options change. An entry delay that ran out during the restart becomes an alarm. A sensor that comes back from "unavailable" as open does not trigger.
 - **Languages:** English and German.
 
+[1.171.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.171.0
 [1.170.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.170.0
-[1.169.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.169.0
 [1.168.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.168.1
 [1.168.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.168.0
 [1.167.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.167.0

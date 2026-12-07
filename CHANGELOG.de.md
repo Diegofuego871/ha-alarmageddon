@@ -7,6 +7,13 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [1.171.0] - 2026-12-07
+
+### Geändert
+
+- Übersicht am Handy: die Auswahl nach Anlage, Bereich und Art klebt nicht mehr oben. Sie steht in einer eigenen Zeile unter den Filterpillen und scrollt unter den festen Kopf, damit Plan und Liste mehr Platz haben; die Leiste (Liste, Karten, Plan), die Suche und die Filterpillen bleiben wie bisher oben stehen. Die Abstände sind überall gleich: Pillen bis zur Auswahl, Auswahl bis zum Plan oder zur Liste und beim Scrollen der Streifen unter den Pillen. Der feste Kopf deckt jetzt auch den Rand links und rechts, wo der Schatten der Karte darunter als feine Linie hervorschaute.
+- Dashboard-Karte "Plan": die Leiste der Stockwerke trägt die gleitende Kapsel wie im Panel. Sie gleitet zum gewählten Stockwerk, wandert beim Wischen zwischen den Stockwerken mit und lässt sich mit dem Finger greifen und zu einem anderen Stockwerk ziehen. Panel und Karte nutzen dafür denselben Baustein.
+
 ## [1.170.0] - 2026-12-07
 
 ### Geändert
@@ -14,6 +21,8 @@ die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 - Sensoransicht von Türen, Fenstern und Schlössern: jeder Wechsel steht in einer eigenen Zeile mit eigener Uhrzeit, "Geöffnet" und "Geschlossen" (bei Schlössern "Entriegelt" und "Verriegelt", das Schliessen mit grünem Punkt), die Dauer beim Schliessen. Bisher gab es eine Zeile je Öffnung mit ihrer Dauer, die Zeit des Schliessens oder Verriegelns stand nirgends. Ein Sensor, der schon vor dem gewählten Zeitraum offen war, zeigt nur sein Schliessen; fällt er offen aus, folgt statt des Schliessens die Zeile "Nicht erreichbar". Die Zahl über der Liste zählt diese Zeilen für den ganzen Zeitraum, auch wenn die Liste nur die neuesten 300 Abschnitte zeigt (der Server liefert sie als `rows_total`). Bewegung und andere Sensoren behalten eine Zeile je Ereignis.
 
 ## [1.169.0] - 2026-12-07
+
+Nicht veröffentlicht; enthalten in 1.170.0.
 
 ### Geändert
 
@@ -3684,8 +3693,8 @@ Erste Vorabversion: der Kern der Alarmanlage mit Unterstützung für Apple HomeK
 - **Neustart:** Zustand, Verzögerungen und Alarm laufen nach einem Neustart oder beim Ändern der Optionen weiter. Eine Eingangsverzögerung, die während des Neustarts abgelaufen ist, wird zum Alarm. Ein Sensor, der aus "nicht verfügbar" als offen zurückkommt, löst nicht aus.
 - **Sprachen:** Englisch und Deutsch.
 
+[1.171.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.171.0
 [1.170.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.170.0
-[1.169.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.169.0
 [1.168.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.168.1
 [1.168.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.168.0
 [1.167.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.167.0

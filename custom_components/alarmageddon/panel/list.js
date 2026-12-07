@@ -302,7 +302,9 @@ export class ListUi {
 
   // ----- Darstellung -----
 
-  toolsHtml() {
+  // Auswahl nach Anlage, Bereich und Art. Am Handy stehen sie unter dem festen Kopf in einer eigenen Zeile, die beim Scrollen darunter verschwindet
+  // (selectsHtml, seit 1.171.0, Wunsch des Nutzers 2026-12-07: "mehr Platz für den Plan"); Leiste, Suche und Pillen bleiben stehen.
+  _selects() {
     const systems = this.host._systems();
     const areas = [...new Set(this.rows().map((r) => r.area))].sort((a, b) => a.localeCompare(b));
     const sysSel = systems.length > 1
@@ -310,11 +312,21 @@ export class ListUi {
       : "";
     const areaSel = `<select class="ag-select" data-list="area" aria-label="${esc(this._t("allAreas"))}"><option value="">${esc(this._t("allAreas"))}</option>${areas.map((a) => `<option ${this.area === a ? "selected" : ""}>${esc(a)}</option>`).join("")}</select>`;
     const typeSel = `<select class="ag-select" data-list="type" aria-label="${esc(this._t("allTypes"))}"><option value="">${esc(this._t("allTypes"))}</option>${TYPES.map(([k, , label]) => `<option value="${k}" ${this.type === k ? "selected" : ""}>${esc(this._t(label))}</option>`).join("")}${this.rows().some((r) => r.measure) ? `<option value="measure" ${this.type === "measure" ? "selected" : ""}>${esc(this._t("filterMeasure"))}</option>` : ""}${this.rows().some((r) => r.lock) ? `<option value="lock" ${this.type === "lock" ? "selected" : ""}>${esc(this._t("filterLocks"))}</option>` : ""}</select>`;
+    return `${sysSel}${areaSel}${typeSel}`;
+  }
+
+  selectsHtml() {
+    return `<div class="ag-tools ag-ov-selrow">${this._selects()}</div>`;
+  }
+
+  toolsHtml() {
+    // Am Handy stehen die Auswahlfelder ausserhalb des festen Kopfs (selectsHtml); sonst in der Werkzeugzeile wie bisher
+    const selects = this.host.hasAttribute("narrow") ? "" : this._selects();
     return `<div class="ag-list-head"><h2 class="ag-h2">${esc(this._t("listTitle"))}</h2><span class="ag-t2 ag-list-count"></span></div>
       <div class="ag-tools">
         <label class="list-search">${ic("search", 18)}<input type="search" data-list="search" placeholder="${esc(this._t("search"))}" value="${esc(this.q)}" aria-label="${esc(this._t("search"))}">
           <button class="ag-clear" data-list="clear" aria-label="${esc(this._t("clearSearch"))}" ${this.q ? "" : "hidden"}>${ic("close", 16)}</button></label>
-        <span class="ag-lchips"></span>${sysSel}${areaSel}${typeSel}
+        <span class="ag-lchips"></span>${selects}
         ${this.host._segHtml("layout", [["list", this._t("layoutList"), "groups"], ["cards", this._t("layoutCards"), "grid"], ["plan", this._t("layoutPlan"), "plan"]], this.view.layout, "data-list-layout", "small")}
         ${this.host.hasAttribute("narrow") ? "" : `<select class="ag-select" data-list="group" aria-label="${esc(this._t("viewGroup"))}">${GROUPS.map((g) => `<option value="${g}" ${this.view.group === g ? "selected" : ""}>${esc(this._t(GROUP_LABEL[g]))}</option>`).join("")}</select>`}
         <button class="ag-btn ag-toolbtn" data-list="view" title="${esc(this._t("view"))}" aria-label="${esc(this._t("view"))}">${ic("viewOptions", 20)}${esc(this._t("view"))}</button></div>`;

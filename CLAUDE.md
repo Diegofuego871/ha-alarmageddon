@@ -617,8 +617,9 @@ Klassen und Präfix (`--ag-`) für Alarmageddon neu. Details in
   Reiterleiste mit Kapsel lässt sich der gewählte Reiter mit Finger oder Stift greifen (nie mit der Maus); nach `SEG_DRAG_MIN` Pixeln waagrecht folgt die Kapsel dem Finger
   (nur in der Leiste, `data-seg-hold` hält `_segSync` fern), der Reiter darunter trägt `.ag-seg-near`, Loslassen wählt ihn per `click()` wie ein Tipp und die Kapsel fährt von
   ihrer Lage (`_segLast` mit `live`) mit dem Nachfedern an ihren Platz; senkrecht zuerst ist Scrollen (nur in einzeiligen Leisten: eine Leiste in mehreren Zeilen trägt `data-seg-rows`, seit 1.164.1, Meldung des Nutzers 2026-12-06, dort folgt die Kapsel frei in jede Richtung in der Grösse des gegriffenen Reiters, gewählt wird der Reiter unter ihrer Mitte, `touch-action: none` am gewählten Reiter), ein Tipp bleibt ein Tipp, der Klick nach der Geste wird geschluckt
-  (`_segNoClick`). Zentral im Panel (`_segGrab`, `_segMove`, `_segDrop`), keine Leiste braucht eigenen Code; ein Knopf in einer Leiste, der kein Reiter ist (eine Aktion), trägt
-  `data-seg-skip`. Suite `segdrag-e2e.mjs`.
+  (`_segNoClick`). Zentral im Baustein `panel/seg.js` (`installSeg(host, root)`: `_segSync`, `_segGrab`, `_segMove`, `_segDrop` am host; seit 1.171.0, vorher im Panel), den Panel und Karte fürs Dashboard
+  (`plancard.js`, Wunsch des Nutzers 2026-12-07: "genauso wie im Panel") nutzen, nie eine zweite Fassung; die Karte startet ihn in `connectedCallback` und hält ihn in `disconnectedCallback` an (`stop()`).
+  Keine Leiste braucht eigenen Code; ein Knopf in einer Leiste, der kein Reiter ist (eine Aktion), trägt `data-seg-skip`. Suiten `segdrag-e2e.mjs`, `planswipe-e2e.mjs` (Karte).
 - **Auch der Zeitraum ist eine Reiterleiste mit Kapsel (seit 1.73.0, Wunsch des Nutzers 2026-11-21):** die Leiste 3 Std. bis 1 Jahr in der Sensoransicht und im
   Protokoll der HealthCheck-Dienste ist `.ag-seg.ag-sv-range` mit `data-seg` (in der Sensoransicht je Reiter einer), die Kapsel fährt auch, wenn das Fenster beim Laden
   neu zeichnet (`_segSync` merkt die Lage je Leiste). Nie wieder eine eigene Leiste ohne Kapsel (`.ag-sv-seg` gibt es nur noch als Stil für andere Stellen). Suite
@@ -651,6 +652,10 @@ Klassen und Präfix (`--ag-`) für Alarmageddon neu. Details in
   Reiter behält seinen Entwurf, ein gelber Punkt am Reiter zeigt offene
   Änderungen. Rückfrage nur dort, wo ein Entwurf wirklich ersetzt oder
   verworfen würde (andere Anlage, Neuladen der Seite).
+- **Übersicht am Handy (seit 1.171.0, Wunsch des Nutzers 2026-12-07):** fest stehen nur Leiste (Liste, Karten, Plan), Suche und Filterpillen (`.ag-ov-tools`); die Auswahl nach Anlage,
+  Bereich und Art steht darunter in einer eigenen Zeile (`.ag-ov-sels`, `list.selectsHtml`) und scrollt unter den festen Kopf. Alle Abstände gleich (`--ag-gap`: Pillen bis Auswahl, Auswahl bis
+  Inhalt, Streifen unter den Pillen beim Scrollen); der feste Kopf deckt den Rand links und rechts (`box-shadow` in `--ag-bg`), sonst schaut der Schatten der Karte darunter hervor. Am Computer bleibt
+  die Auswahl in der Werkzeugzeile. Suite `ovsels-e2e.mjs`.
 - **Tabellenkopf klebt immer (Vorgabe des Nutzers, 2026-11-09):** Die oberste
   Zeile jeder Tabelle (Beschriftung, Filtern, Sortieren) scrollt nie weg, auf
   Desktop und auf dem Handy; nur die Zeilen darunter scrollen. Auf dem Handy

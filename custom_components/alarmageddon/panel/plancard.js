@@ -12,6 +12,7 @@ const V = new URL(import.meta.url).search;
 const { pickLang, translate } = await import(`./strings.js${V}`);
 const { CSS } = await import(`./styles.js${V}`);
 const { ic, esc, LOW_BATTERY, fmtStamp, accentColor, motionColor, MOTION_FALLBACK, isConnectionError } = await import(`./common.js${V}`);
+const { installSeg } = await import(`./seg.js${V}`);
 
 const KEY = "card"; // Kennung der Anlage innerhalb der Karte (die echte kennt ein Benutzer ohne Administratorrechte nicht)
 const RELOAD_MS = 5 * 60000; // so oft fragt die Karte nach, ob sich der Plan geändert hat
@@ -160,6 +161,10 @@ class AlarmageddonPlanCard extends HTMLElement {
     win.addEventListener("pointerup", this._onEnd);
     win.addEventListener("pointercancel", this._onEnd);
     this.ownerDocument.addEventListener("visibilitychange", this._onVisible);
+    // Gleitende Kapsel der Stockwerke wie im Panel (seg.js, seit 1.171.0, Wunsch des Nutzers 2026-12-07): sie gleitet beim Wechsel, wandert beim
+    // Wischen mit und lässt sich mit dem Finger greifen. Nur solange die Karte auf der Seite steht.
+    this._seg?.stop();
+    this._seg = installSeg(this, this._root);
     this._ro = new ResizeObserver(() => {
       const narrow = this.offsetWidth > 0 && this.offsetWidth < NARROW_PX;
       if (narrow !== this.hasAttribute("narrow")) {
@@ -183,6 +188,8 @@ class AlarmageddonPlanCard extends HTMLElement {
     win.removeEventListener("pointerup", this._onEnd);
     win.removeEventListener("pointercancel", this._onEnd);
     this.ownerDocument.removeEventListener("visibilitychange", this._onVisible);
+    this._seg?.stop();
+    this._seg = null;
     this._ro?.disconnect();
     clearInterval(this._timer);
     clearTimeout(this._retry);

@@ -4,7 +4,7 @@
 // herein, die Kapsel der Leiste wandert mit, das Ziel leuchtet ab der Schwelle; beim Loslassen federt alles hinüber oder zurück. Nicht zu sensibel:
 // kurze, langsame, schräge und senkrechte Bewegungen wechseln nie, ebenso nie mit der Maus, mit zwei Fingern, bei offenem Schloss oder im Editor.
 // Ein Tipp auf einen Sensor öffnet weiter das Mini-Fenster. Je Sprache, Computer und Handy (Fingergesten als Pointer-Ereignisse).
-import { check, done, launch, open } from "../lib.mjs";
+import { check, done, launch, open, PORT } from "../lib.mjs";
 
 const J = JSON.stringify;
 const browser = await launch();
@@ -149,6 +149,56 @@ for (const lang of ["de", "en"]) {
 
     check(`${tag}: keine Fehler der Seite`, s.errors.length === 0, s.errors.join(" | "));
     await s.ctx.close();
+  }
+}
+
+// ----- Karte fürs Dashboard (1.171.0, Wunsch des Nutzers 2026-12-07: "genauso wie im Panel") -----
+// Dieselbe Geste über denselben PlanUi; seit 1.171.0 trägt die Leiste der Stockwerke auch dort die Kapsel (seg.js, derselbe Baustein wie im Panel):
+// sie wandert beim Wischen mit, steht danach beim neuen Stockwerk und lässt sich mit dem Finger greifen. Nachbau eines Dashboards (?dash=plancard).
+const CARD = 'document.querySelector("alarmageddon-plan-card")';
+for (const lang of ["de", "en"]) {
+  for (const mobile of [false, true]) {
+    const tag = `${lang}/${mobile ? "Handy" : "Computer"}/Karte`;
+    const ctx = await browser.newContext(mobile ? { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 } : { viewport: { width: 1400, height: 950 } });
+    const page = await ctx.newPage();
+    const errors = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
+    await page.goto(`http://127.0.0.1:${PORT}/ha-sim.html?lang=${lang}&plan=sample&dash=plancard`);
+    await page.waitForFunction(() => window.__ready, null, { timeout: 10000 });
+    // Dieselben Hilfen wie oben, aber im Schatten der Karte (r) und mit der Karte als host
+    const s = {
+      ev: (code) => page.evaluate(new Function(`const c=${CARD}; const r=c.shadowRoot; ${code}`)),
+      waitFor: (code, timeout = 5000) => page.waitForFunction(new Function(`const c=${CARD}; const r=c.shadowRoot; if (!c || !r) return false; ${code}`), null, { timeout }).then(() => true, () => false),
+    };
+    await s.waitFor("return !!r.querySelector('.ag-pl-card .ag-pl-stage')", 8000);
+    const floors = await s.ev("return c.plan.floors.map((f) => f.id)");
+    const cur = () => s.ev("return c.plan.current().id");
+    await s.ev(`c.plan.pickFloor(${J(floors[0])}); c._renderList(); return 1`);
+    await s.waitFor("const p=r.querySelector('.ag-pl-card .ag-pl-strip > .ag-pill'); return !!p && p.getAnimations().length === 0", 3000);
+    const pillAt = (id) => s.ev(`const p=r.querySelector('.ag-pl-card .ag-pl-strip > .ag-pill'); const b=r.querySelector('.ag-pl-card .ag-pl-strip > button[data-id=' + JSON.stringify(${J(id)}) + ']'); return p && b ? Math.round(new DOMMatrixReadOnly(getComputedStyle(p).transform).m41 - b.offsetLeft) : null`);
+    check(`${tag}: die Leiste der Stockwerke trägt die Kapsel beim gewählten Stockwerk (wie im Panel)`, (await pillAt(floors[0])) === 0, String(await pillAt(floors[0])));
+    const lefts = await s.ev(`const b=(id) => r.querySelector('.ag-pl-card .ag-pl-strip > button[data-id="' + id + '"]')?.offsetLeft; return [b(${J(floors[0])}), b(${J(floors[1])})]`);
+    await gesture(s, { dx: -0.4, keep: true, id: 70 });
+    const mid = await s.ev("const p=r.querySelector('.ag-pl-card .ag-pl-strip > .ag-pill'); return { panes: r.querySelectorAll('.ag-pl-card [data-pv-view] > .ag-pl-swpane').length, hold: !!r.querySelector('.ag-pl-card .ag-pl-strip[data-seg-hold]'), pill: p ? new DOMMatrixReadOnly(getComputedStyle(p).transform).m41 : null, armed: r.querySelector('.ag-pl-card .ag-pl-strip > button.armed')?.dataset.id || '' }");
+    check(`${tag}: mitten im Wischen: das nächste Stockwerk schiebt sich herein, die Kapsel wandert mit, das Ziel leuchtet`,
+      mid.panes >= 2 && mid.hold && mid.pill > lefts[0] + 5 && mid.pill < lefts[1] - 5 && mid.armed === floors[1], J({ mid, lefts }));
+    await release(s);
+    await s.waitFor("return !c.plan._swOn() && !r.querySelector('.ag-pl-card .ag-pl-swpane') && !r.querySelector('.ag-pl-card [data-seg-hold]')", 4000);
+    check(`${tag}: losgelassen: nächstes Stockwerk, die Kapsel steht bei ihm`, (await cur()) === floors[1] && (await s.waitFor(`const p=r.querySelector('.ag-pl-card .ag-pl-strip > .ag-pill'); const b=r.querySelector('.ag-pl-card .ag-pl-strip > button[data-id=${J(floors[1])}]'); return !!p && !!b && Math.abs(new DOMMatrixReadOnly(getComputedStyle(p).transform).m41 - b.offsetLeft) < 1`, 3000)), String(await pillAt(floors[1])));
+
+    // Kapsel greifen: den gewählten Reiter mit dem Finger zum nächsten ziehen und loslassen wählt ihn (dieselbe Geste wie im Panel)
+    const grabbed = await s.ev(`const bar=r.querySelector('.ag-pl-card .ag-pl-strip'); const on=bar.querySelector(':scope > button.on'); const to=bar.querySelector(':scope > button[data-id=' + JSON.stringify(${J(floors[2])}) + ']');
+      const a=on.getBoundingClientRect(), z=to.getBoundingClientRect(); const y=a.top + a.height / 2;
+      const o=(x) => ({ bubbles: true, composed: true, pointerId: 71, pointerType: 'touch', isPrimary: true, button: 0, clientX: x, clientY: y });
+      on.dispatchEvent(new PointerEvent('pointerdown', o(a.left + a.width / 2)));
+      return new Promise((res) => { let i=0; const step=() => { i++; const x=a.left + a.width / 2 + (z.left + z.width / 2 - a.left - a.width / 2) * i / 8; window.dispatchEvent(new PointerEvent('pointermove', o(x)));
+        if (i < 8) return setTimeout(step, 16); const near=bar.querySelector(':scope > button.ag-seg-near')?.dataset.id || ''; window.dispatchEvent(new PointerEvent('pointerup', o(x))); res(near); }; setTimeout(step, 16); });`);
+    check(`${tag}: die Kapsel lässt sich greifen und zum nächsten Stockwerk ziehen, Loslassen wählt es`, grabbed === floors[2] && (await s.waitFor(`return c.plan.current().id === ${J(floors[2])}`, 3000)), J({ grabbed, cur: await cur() }));
+    // Die Karte kommt und geht mit ihrer Seite: danach hört der Baustein auf und beginnt beim Wiederkommen neu (nie doppelt)
+    const again = await s.ev("const parent=c.parentNode, next=c.nextSibling; parent.removeChild(c); parent.insertBefore(c, next); return new Promise((res) => setTimeout(() => res({ pills: r.querySelectorAll('.ag-pl-card .ag-pl-strip > .ag-pill').length }), 400))");
+    check(`${tag}: entfernt und wieder eingesetzt: genau eine Kapsel, keine Fehler`, again.pills === 1 && errors.length === 0, J({ again, errors }));
+    await ctx.close();
   }
 }
 await browser.close();

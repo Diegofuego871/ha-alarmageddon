@@ -1459,6 +1459,13 @@ h3.ag-ttl.ag-ttl-danger { color: var(--ag-error); } /* Fenster Zurücksetzen und
 :host([narrow]) .ag-ov-tools .ag-lchips .ag-chip { flex: none; }
 :host([narrow]) .ag-ov-tools .ag-grow { display: none; }
 :host([narrow]) .ag-ov-tools select.ag-select { order: 4; flex: 1 1 0; min-width: 0; }
+/* Handy (1.171.0, Wunsch des Nutzers 2026-12-07): die Auswahlfelder stehen unter dem festen Kopf und scrollen darunter weg. Überall derselbe Abstand
+   (--ag-gap): Pillen bis Auswahlfelder, Auswahlfelder bis Plan oder Liste und beim Scrollen der Streifen unter den Pillen (Innenabstand des festen Kopfs) */
+:host([narrow]) .ag-ov-tools .ag-tools { padding-bottom: 0; }
+.ag-ov-selrow { display: flex; gap: 8px; padding: 0; }
+.ag-ov-selrow > select.ag-select { flex: 1 1 0; min-width: 0; }
+/* Der feste Kopf deckt auch den Rand links und rechts (--ag-px): sonst schaut der Schatten der Karte darunter beim Scrollen als feine Linie hervor */
+:host([narrow]) .ag-ov-tools.ag-stk { box-shadow: calc(-1 * var(--ag-px)) 0 0 var(--ag-bg), var(--ag-px) 0 0 var(--ag-bg); }
 /* ----- Sensoransicht (1.9.0): Desktop Fenster in der Breite der Voreinstellungen, Handy ganzer Bildschirm. Oben fest, nur die Liste scrollt ----- */
 dialog.ag-svdlg[open] { height: min(92vh, 860px); }
 /* Das X der Ansichten (1.73.0, Wunsch des Nutzers 2026-11-20, iPad): 44 px wie die runden Knöpfe der Kopfzeile und auf deren Höhe (Kopf beginnt 20 px unter dem Rand, Zeile 44 px) */
