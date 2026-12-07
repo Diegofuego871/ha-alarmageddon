@@ -33,3 +33,7 @@ der Grösse eines Hauses (47 Sensoren, 2 nicht platziert, Stockwerk im Editor: E
 Empfehlung: **A** (dein Vorschlag mit der Reiterleiste). Er beantwortet beide Fragen getrennt und zeigt die Zahlen dort, wo sie sich ändern. Die
 Reiter tragen Symbol und Zahl oben, den Text darunter (wie die Werkzeuge im Editor), sonst passt "Nicht platziert" mit Zahl am Handy nicht.
 Dasselbe Muster eignet sich für das Fenster eines Bereichs oder einer Zone ("Im Bereich / Nicht platziert / Alle" mit Zahlen).
+
+**Entscheid des Nutzers (2026-12-07):** A, und dasselbe Muster im Fenster eines Bereichs oder einer Zone. Gebaut in 1.173.0; im Fenster mit drei Reitern
+(der bisherige Filter "Auf diesem Stockwerk" entfällt, mit vier Reitern brach die Leiste am Handy um). Die Zahlen zählen wie in den Bildern: ein Reiter
+mit der Suche über alle Arten, eine Art nur im gewählten Reiter.

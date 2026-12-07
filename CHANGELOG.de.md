@@ -7,7 +7,20 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [1.173.0] - 2026-12-07
+
+### Geändert
+
+- Plan-Editor, Liste der Sensoren: die Filter zeigen jetzt, wie sie zusammenhängen (Mockup "plan-sensorfilter-v1", Variante A). Oben eine Reiterleiste "Nicht platziert / Platziert / Alle" mit der Zahl der Sensoren je Reiter, darunter "Art" mit "Alle Arten" vorne und jeder Art mit ihrer Zahl, dann eine Zeile wie "6 von 47 Sensoren" und, solange eine Art gewählt ist, "Art zurücksetzen". Bisher standen "Nicht platziert", "Alle" und die Arten als gleich aussehende Pillen in einer Reihe, die Arten ohne Zahlen, und es war nicht klar, dass "Alle" nur die Platzierung meinte. Ein Reiter zählt die Sensoren, die zur Suche passen, über alle Arten; eine Art zählt nur im gewählten Reiter, Arten ohne Treffer dort fallen weg (die gewählte bleibt). Neu: "Platziert" (auch Sensoren auf anderen Stockwerken).
+- Fenster eines Bereichs oder einer Zone: dasselbe Muster mit "Im Bereich" (oder "In der Zone") / "Nicht platziert" / "Alle" und den Arten mit Zahlen; ein angekreuzter Sensor ändert die Zahlen sofort, die Liste bleibt, wie sie ist. Den Filter "Auf diesem Stockwerk" gibt es nicht mehr: das Fenster bietet nur die Sensoren dieses Stockwerks und die nicht platzierten, er war also "Alle" ohne "Nicht platziert"; mit vier Reitern passte die Leiste am Handy nicht in eine Zeile.
+
+### Behoben
+
+- Fenster eines Bereichs oder einer Zone: ein Sensor der Form, der auf einem anderen Stockwerk steht, hiess "noch nicht platziert" und zählte als nicht platziert; jetzt steht dort "auf <Stockwerk>".
+
 ## [1.172.1] - 2026-12-07
+
+Nicht veröffentlicht; enthalten in 1.173.0.
 
 ### Geändert
 
@@ -3705,7 +3718,7 @@ Erste Vorabversion: der Kern der Alarmanlage mit Unterstützung für Apple HomeK
 - **Neustart:** Zustand, Verzögerungen und Alarm laufen nach einem Neustart oder beim Ändern der Optionen weiter. Eine Eingangsverzögerung, die während des Neustarts abgelaufen ist, wird zum Alarm. Ein Sensor, der aus "nicht verfügbar" als offen zurückkommt, löst nicht aus.
 - **Sprachen:** Englisch und Deutsch.
 
-[1.172.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.172.1
+[1.173.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.173.0
 [1.172.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.172.0
 [1.171.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.171.0
 [1.170.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.170.0

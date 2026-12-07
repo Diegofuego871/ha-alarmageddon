@@ -7,7 +7,20 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.173.0] - 2026-12-07
+
+### Changed
+
+- Plan editor, list of sensors: the filters now show how they belong together (mockup "plan-sensorfilter-v1", variant A). On top a tab bar "Not placed / Placed / All" with the number of sensors on every tab, below "Type" with "All types" first and every type with its number, then a line such as "6 of 47 sensors" and, while a type is chosen, "Reset type". Until now "Not placed", "All" and the types stood as pills of the same look in one row, the types without numbers, and it was not clear that "All" only meant the placement. A tab counts the sensors that match the search, of every type; a type counts only within the chosen tab, and types without a match there disappear (the chosen one stays). New: "Placed" (also sensors on other floors).
+- Window of an area or zone: the same pattern with "In the area" (or "In the zone") / "Not placed" / "All" and the types with numbers; ticking a sensor updates the numbers at once, the list stays as it is. The filter "On this floor" is gone: the window only offers the sensors of this floor and the unplaced ones, so it was "All" without "Not placed"; with four tabs the bar would not fit in one line on a phone.
+
+### Fixed
+
+- Window of an area or zone: a sensor of the shape that stands on another floor said "not placed yet" and counted as not placed; it now says "on <floor>".
+
 ## [1.172.1] - 2026-12-07
+
+Not released; included in 1.173.0.
 
 ### Changed
 
@@ -3705,7 +3718,7 @@ First pre-release: the alarm core with Apple HomeKit support. The graphical setu
 - **Restart:** state, delays and alarm continue after a restart or when the options change. An entry delay that ran out during the restart becomes an alarm. A sensor that comes back from "unavailable" as open does not trigger.
 - **Languages:** English and German.
 
-[1.172.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.172.1
+[1.173.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.173.0
 [1.172.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.172.0
 [1.171.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.171.0
 [1.170.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.170.0

@@ -12,7 +12,7 @@ const EXEMPT = [
 ];
 // Leisten, die diese Suite mindestens gesehen haben muss (sonst prüft sie zu wenig)
 const MUST = ["tabs", "mode-", "layout", "view-layout", "view-group", "view-dir", "view-home", "log-pane", "sub", "wf-trigger", "sys-scope", "accprev", "trigger", "action", "op-root",
-  "mon-op-root", "mon-opx", "mon-kind", "pltool", "plside", "plmode", "sv-panes", "waitmode", "gmode"];
+  "mon-op-root", "mon-opx", "mon-kind", "pltool", "plside", "plmode", "sv-panes", "waitmode", "gmode", "pltray", "plroomf"];
 
 const SCAN = `const EXEMPT=${J(EXEMPT.map(([k]) => k))}; const out=[];
   for (const bar of r.querySelectorAll('.ag-seg')) {

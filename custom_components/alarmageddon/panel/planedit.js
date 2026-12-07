@@ -5,7 +5,7 @@
 // Das Bild bereitet der Browser vor (Format, Grösse) und lädt es mit der Anmeldung von Home Assistant hoch; erst der gespeicherte Plan nennt es.
 
 const V = new URL(import.meta.url).search;
-const { ic, esc, DC, iconTitle, steadyText, chapter, matchQuery, searchField, sensorKind, sensorFilters, sensorArt } = await import(`./common.js${V}`);
+const { ic, esc, DC, iconTitle, steadyText, chapter, matchQuery, searchField, sensorKind, sensorArt, SENSOR_FILTERS } = await import(`./common.js${V}`);
 const { inPoly, labelSpot, FLOOR_ICONS, floorIcon } = await import(`./plan.js${V}`);
 
 const W = 1000; // Breite jedes Plans in Einheiten (wie auf dem Server)
@@ -40,6 +40,10 @@ const LABEL_POS = ["top", "center", "bottom", "manual"];
 const MAX_SIDE = 2400; // der Browser verkleinert grosse Bilder darauf (Server: höchstens 4096)
 const MAX_BYTES = 3 * 1024 * 1024;
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+// Reiter "wo?" der Sensorliste (1.173.0): Schlüssel, Symbol, Text
+const TRAY_PLACES = [["open", "crosshairs", "plNotPlaced"], ["placed", "check", "plPlacedTab"], ["all", "groups", "plAll"]];
+const inPlace = (at, place) => place === "all" || (place === "open" ? !at : Boolean(at));
+const kindCounts = (items) => items.reduce((m, r) => m.set(r.kind, (m.get(r.kind) || 0) + 1), new Map());
 const clone = (x) => JSON.parse(JSON.stringify(x));
 const snapOf = (floors) => JSON.stringify(floors);
 const newId = (kind) => `${kind}_${[...crypto.getRandomValues(new Uint8Array(6))].map((b) => b.toString(16).padStart(2, "0")).join("")}`;
@@ -157,7 +161,7 @@ export class PlanEditUi {
     this.undoStack = [];
     this.redoStack = [];
     this.q = "";
-    this.all = false; // Liste: alle Sensoren statt nur die nicht platzierten
+    this.place = "open"; // Liste: Reiter "Nicht platziert" (open), "Platziert" (placed) oder "Alle" (all)
     this.kind = "all"; // Liste: nur diese Art (Pillen wie in "Sensoren hinzufügen")
     this._lastPos = new Map(); // Form -> Lage des Namens, bevor er ausgeschaltet wurde
     this.redraw = null; // Raum, dessen Form gerade neu gezeichnet wird (Name und Sensoren bleiben)
@@ -259,7 +263,7 @@ export class PlanEditUi {
     this.undoStack = [];
     this.redoStack = [];
     this.q = "";
-    this.all = false;
+    this.place = "open";
     this.kind = "all";
     this.sideTab = "sensors";
     this.busy = false;
@@ -1669,10 +1673,13 @@ export class PlanEditUi {
     foot.innerHTML = this._footHtml();
   }
 
+  // Nur Filter und Zeilen (beim Tippen in der Suche): das Suchfeld behält den Fokus; die Zahlen folgen der Suche
   renderTray() {
     const rows = this.dlg?.querySelector("[data-pe-part=trayrows]");
     if (!rows) return;
     this.host._lastHtml.delete(this.dlg);
+    const filters = this.dlg.querySelector("[data-pe-part=trayfilter]");
+    if (filters) filters.innerHTML = this._trayFilterHtml();
     rows.innerHTML = this._trayRows();
   }
 
@@ -1686,15 +1693,15 @@ export class PlanEditUi {
     if (dlg && this.form) this.host._setHtml(dlg, this._formHtml());
   }
 
-  // Nur Pillen und Zeilen (beim Tippen und Filtern): das Suchfeld behält den Fokus, ein offenes Formular seinen Inhalt
-  _renderRoomList() {
+  // Nur Filter und Zeilen (beim Tippen und Filtern): das Suchfeld behält den Fokus, ein offenes Formular seinen Inhalt
+  _renderRoomList(withRows = true) {
     const dlg = this.host._root.getElementById("ag-plroom");
     if (!dlg || !this.roomForm) return;
     this.host._lastHtml.delete(dlg);
     const chips = dlg.querySelector("[data-pe-part=roomchips]");
     const rows = dlg.querySelector("[data-pe-part=roomrows]");
     if (chips) chips.innerHTML = this._roomChips();
-    if (rows) rows.innerHTML = this._roomRows();
+    if (rows && withRows) rows.innerHTML = this._roomRows();
   }
 
   _selRoom() {
@@ -2019,16 +2026,24 @@ export class PlanEditUi {
     return [...this.host.list.members()].filter(([id, systems]) => PLACEABLE.test(id) && systems.some((m) => m.entry === this.entry)).map(([id]) => id);
   }
 
+  // Filter der Sensorliste (1.173.0, Mockup "plan-sensorfilter-v1", Variante A, Entscheid des Nutzers 2026-12-07): bis 1.172.x standen
+  // "Nicht platziert", "Alle" und die Arten als gleich aussehende Pillen in einer Reihe, ohne zu zeigen, wie sie zusammenhängen. Jetzt zwei Fragen,
+  // zwei Bedienelemente: "wo?" als Reiterleiste (eine Wahl), "welche Art?" als Pillen mit "Alle Arten" vorne, beide mit Zahlen. Die Zahl eines
+  // Reiters zählt mit der Suche über alle Arten, die Zahl einer Art nur im gewählten Reiter; Arten ohne Treffer fallen weg, die gewählte bleibt.
+  _trayItems() {
+    const info = (id) => this.host._sensor(id);
+    return this._sensors().map((id) => ({ id, name: this._name(id), area: info(id).area || "", at: this._placed(id), kind: sensorKind(info(id)) }));
+  }
+
   _trayRows() {
     const t = (k, v) => esc(this._t(k, v));
     const cur = this.floor();
-    const all = this._sensors();
-    if (!all.length) return `<div class="ag-pl-none ag-t2">${t("plTrayNone")}</div>`;
+    const items = this._trayItems();
+    if (!items.length) return `<div class="ag-pl-none ag-t2">${t("plTrayNone")}</div>`;
     const info = (id) => this.host._sensor(id);
-    const rows = all.map((id) => ({ id, name: this._name(id), area: info(id).area || "", at: this._placed(id) }))
-      .filter((r) => (this.all || !r.at) && (this.kind === "all" || sensorKind(info(r.id)) === this.kind) && matchQuery(this.q, r.name, r.id, r.area))
+    const rows = items.filter((r) => inPlace(r.at, this.place) && (this.kind === "all" || r.kind === this.kind) && matchQuery(this.q, r.name, r.id, r.area))
       .sort((a, b) => Number(Boolean(a.at)) - Number(Boolean(b.at)) || a.name.localeCompare(b.name));
-    if (!rows.length) return `<div class="ag-pl-none ag-t2">${t(this.q ? "noSensors" : "plTrayEmpty")}</div>`;
+    if (!rows.length) return `<div class="ag-pl-none ag-t2">${t(!this.q && this.place === "open" && this.kind === "all" ? "plTrayEmpty" : "noSensors")}</div>`;
     return rows.map((r) => {
       const here = r.at && r.at.id === cur.id;
       const sub = [r.area, here ? this._t("plPlaced") : r.at ? this._t("plPlacedOn", { floor: r.at.name }) : ""].filter(Boolean).join(" · ");
@@ -2039,21 +2054,42 @@ export class PlanEditUi {
     }).join("");
   }
 
-  // Pillen nach Art des Sensors (wie im Fenster "Sensoren hinzufügen"): nur Arten, zu denen es Sensoren gibt
-  _kindChips(all) {
-    const kinds = sensorFilters(all.map((id) => this.host._sensor(id))).filter(([k]) => k !== "all");
-    if (this.kind !== "all" && !kinds.some(([k]) => k === this.kind)) this.kind = "all";
-    return kinds.map(([k, label]) => `<button class="ag-chip ${this.kind === k ? "on" : ""}" data-pe="tray-kind" data-v="${k}">${esc(this._t(label))}</button>`).join("");
+  // Zahlen der Filter: Reiter mit der Suche über alle Arten, Arten im gewählten Reiter
+  _trayFacets() {
+    const items = this._trayItems();
+    if (this.kind !== "all" && !items.some((r) => r.kind === this.kind)) this.kind = "all"; // die Art gibt es nicht mehr
+    const found = items.filter((r) => matchQuery(this.q, r.name, r.id, r.area));
+    const inTab = found.filter((r) => inPlace(r.at, this.place));
+    return { total: items.length, tabs: Object.fromEntries(TRAY_PLACES.map(([k]) => [k, found.filter((r) => inPlace(r.at, k)).length])), kinds: kindCounts(inTab),
+      inTab: inTab.length, shown: inTab.filter((r) => this.kind === "all" || r.kind === this.kind).length };
+  }
+
+  _trayFilterHtml() {
+    const fc = this._trayFacets();
+    return `${this._placeBar("pltray", "tray-filter", TRAY_PLACES.map(([k, icon, label]) => [k, icon, this._t(label), fc.tabs[k]]), this.place)}
+      ${this._kindsHtml("tray-kind", this.kind, fc.kinds, fc.inTab)}
+      <div class="ag-pl-shown ag-t2" data-pe-part="trayshown"><span>${esc(this._t("plShownOf", { n: fc.shown, total: fc.total }))}</span>${this.kind !== "all" ? `<button type="button" class="ag-link" data-pe="tray-kind" data-v="all">${esc(this._t("plKindReset"))}</button>` : ""}</div>`;
+  }
+
+  // Reiterleiste "wo?" (Liste und Fenster eines Bereichs oder einer Zone): Symbol mit Zahl oben, Text darunter, damit "Nicht platziert" mit Zahl
+  // auch am Handy in einen Reiter passt (wie die Werkzeuge im Editor)
+  _placeBar(name, attr, tabs, cur) {
+    return `<div class="ag-seg small ag-pl-stack ag-pl-place" role="tablist" data-seg="${name}" aria-label="${esc(this._t("plPlaceLabel"))}">${tabs.map(([k, icon, label, n]) => `<button type="button" role="tab" data-pe="${attr}" data-v="${k}" class="${cur === k ? "on" : ""}" aria-selected="${cur === k}">${ic(icon, 20)}<span class="ag-pl-tabn">${n}</span><span class="ag-pl-tabtx" data-t="${esc(label)}"><span>${esc(label)}</span></span></button>`).join("")}</div>`;
+  }
+
+  // Pillen "welche Art?": "Alle Arten" vorne, danach die Arten mit Treffern (die gewählte auch ohne), je mit Zahl
+  _kindsHtml(attr, cur, counts, inTab) {
+    const chip = (k, label, n) => `<button type="button" class="ag-chip ${cur === k ? "on" : ""}" data-pe="${attr}" data-v="${k}" aria-pressed="${cur === k}">${esc(label)} <span class="ag-t2">${n}</span></button>`;
+    return `<div class="ag-label ag-pl-kindlbl">${esc(this._t("plKindLabel"))}</div><div class="ag-pl-btns ag-pl-kinds">${[chip("all", this._t("plAllKinds"), inTab),
+      ...SENSOR_FILTERS.filter(([k]) => k !== "all" && (counts.get(k) || cur === k)).map(([k, label]) => chip(k, this._t(label), counts.get(k) || 0))].join("")}</div>`;
   }
 
   _trayCard() {
     const t = (k, v) => esc(this._t(k, v));
-    const all = this._sensors();
-    const open = all.filter((id) => !this._placed(id)).length;
+    const open = this._sensors().filter((id) => !this._placed(id)).length;
     return `<section class="ag-chap ag-pl-chap"><h3 class="ag-chap-t">${t("plTray")}<span class="ag-t2">${t("plTrayCount", { count: open })}</span></h3><p class="ag-chap-h">${t("plTrayTap")}</p><div class="ag-card ag-pl-box" data-pe-tray>
       ${searchField("data-pe", "tray-search", this.q, this._t("plSearch"), this._t("clearSearch"))}
-      <div class="ag-pl-btns"><button class="ag-chip ${this.all ? "" : "on"}" data-pe="tray-filter" data-v="open">${t("plNotPlaced")} <span class="ag-t2">${open}</span></button>
-        <button class="ag-chip ${this.all ? "on" : ""}" data-pe="tray-filter" data-v="all">${t("plAll")} <span class="ag-t2">${all.length}</span></button>${this._kindChips(all)}</div>
+      <div class="ag-pl-filters" data-pe-part="trayfilter">${this._trayFilterHtml()}</div>
       <div class="ag-pl-trayrows" data-pe-part="trayrows">${this._trayRows()}</div></div></section>`;
   }
 
@@ -2124,38 +2160,47 @@ export class PlanEditUi {
     return area ? this._roomChoices().map((c) => c.id).filter((id) => this.host._sensor(id).area_id === area) : [];
   }
 
+  // Reiter "wo?" im Fenster eines Bereichs oder einer Zone (1.173.0, dasselbe Muster wie die Sensorliste): Im Bereich / In der Zone, Nicht platziert,
+  // Alle. Die Pille "Auf diesem Stockwerk" (bis 1.172.x) fällt weg: zur Wahl stehen ohnehin nur die Sensoren dieses Stockwerks und die nicht
+  // platzierten, sie war also "Alle" ohne "Nicht platziert"; mit vier Reitern bricht die Leiste am Handy um
+  _roomTabs() {
+    const r = this.roomForm;
+    return [["chosen", r.mode === "area" ? "area" : "rect", r.mode === "area" ? "plChosenArea" : "plChosenZone", (c) => r.sensors.has(c.id)],
+      ["open", "crosshairs", "plNotPlaced", (c) => !c.here && !c.at], ["all", "groups", "plAll", () => true]];
+  }
+
+  _roomItems() {
+    return this._roomChoices().map((c) => ({ ...c, at: c.here ? null : this._placed(c.id), kind: sensorKind(this.host._sensor(c.id)) }));
+  }
+
   _roomRows() {
     const t = (k, v) => esc(this._t(k, v));
     const r = this.roomForm;
-    const all = this._roomChoices();
-    const rows = all.filter((c) => {
-      if (r.filter === "chosen" && !r.sensors.has(c.id)) return false;
-      if (r.filter === "here" && !c.here) return false;
-      if (r.filter === "open" && c.here) return false;
-      if (r.kind !== "all" && sensorKind(this.host._sensor(c.id)) !== r.kind) return false;
-      return matchQuery(r.q, c.name, c.id, c.area);
-    });
+    const tab = this._roomTabs().find(([k]) => k === r.filter) || this._roomTabs().at(-1);
+    const rows = this._roomItems().filter((c) => tab[3](c) && (r.kind === "all" || c.kind === r.kind) && matchQuery(r.q, c.name, c.id, c.area));
     if (!rows.length) return `<div class="ag-pl-none ag-t2">${t(r.q || r.filter !== "all" || r.kind !== "all" ? "noSensors" : "plRoomNone")}</div>`;
-    return rows.map(({ id, name, area, here }) => {
+    return rows.map(({ id, name, area, here, at }) => {
       const on = r.sensors.has(id);
       const [icon] = sensorArt(this.host._sensor(id));
-      const sub = [area, this._t(here ? "plRowHere" : "plRowOpen")].filter(Boolean).join(" · ");
+      const sub = [area, here ? this._t("plRowHere") : at ? this._t("plPlacedOn", { floor: at.name }) : this._t("plRowOpen")].filter(Boolean).join(" · ");
       return `<div class="ag-pl-row" data-pe="rm-sensor" data-id="${esc(id)}" role="checkbox" aria-checked="${on}" tabindex="0"><span class="ag-box ${on ? "on" : ""}">${on ? ic("check", 16) : ""}</span>
         <span class="ag-av">${ic(icon, 18)}</span><span class="tx"><b title="${esc(name)}">${esc(name)}</b><small>${esc(sub)}</small></span></div>`;
     }).join("");
   }
 
-  // Pillen des Raum-Fensters: Alle, Gewählt, Hier platziert, Nicht platziert und die Arten (wie in "Sensoren hinzufügen")
+  // Filter des Raum-Fensters: Reiter "wo?" und Arten, je mit Zahlen (wie die Sensorliste)
   _roomChips() {
-    const t = (k) => esc(this._t(k));
     const r = this.roomForm;
-    const all = this._roomChoices();
-    const kinds = sensorFilters(all.map((c) => this.host._sensor(c.id))).filter(([k]) => k !== "all");
-    if (r.kind !== "all" && !kinds.some(([k]) => k === r.kind)) r.kind = "all";
-    const chip = (attr, v, on, label, n) => `<button type="button" class="ag-chip ${on ? "on" : ""}" data-pe="${attr}" data-v="${v}">${label}${n === undefined ? "" : ` <span class="ag-t2">${n}</span>`}</button>`;
-    return [chip("rm-filter", "all", r.filter === "all", t("plAll"), all.length), chip("rm-filter", "chosen", r.filter === "chosen", t(r.mode === "area" ? "plChosenArea" : "plChosenZone"), r.sensors.size),
-      chip("rm-filter", "here", r.filter === "here", t("plPlacedHere"), all.filter((c) => c.here).length), chip("rm-filter", "open", r.filter === "open", t("plNotPlaced"), all.filter((c) => !c.here).length),
-      ...kinds.map(([k, label]) => chip("rm-kind", k, r.kind === k, esc(this._t(label))))].join("");
+    const items = this._roomItems();
+    if (r.kind !== "all" && !items.some((c) => c.kind === r.kind)) r.kind = "all";
+    const found = items.filter((c) => matchQuery(r.q, c.name, c.id, c.area));
+    const tabs = this._roomTabs();
+    const tab = tabs.find(([k]) => k === r.filter) || tabs.at(-1);
+    const inTab = found.filter(tab[3]);
+    const shown = inTab.filter((c) => r.kind === "all" || c.kind === r.kind).length;
+    return `${this._placeBar("plroomf", "rm-filter", tabs.map(([k, icon, label, test]) => [k, icon, this._t(label), found.filter(test).length]), tab[0])}
+      ${this._kindsHtml("rm-kind", r.kind, kindCounts(inTab), inTab.length)}
+      <div class="ag-pl-shown ag-t2"><span>${esc(this._t("plShownOf", { n: shown, total: items.length }))}</span>${r.kind !== "all" ? `<button type="button" class="ag-link" data-pe="rm-kind" data-v="all">${esc(this._t("plKindReset"))}</button>` : ""}</div>`;
   }
 
   // Beschriftung des Raums auf dem Plan: Schalter und Lage (Mitte, oben, unten, links, rechts)
@@ -2201,7 +2246,7 @@ export class PlanEditUi {
       : chapter(this._t("plRoomName"), `<label class="ag-pl-field"><input class="ag-input" data-pe="rm-name" maxlength="${this.limits.name || 40}" value="${esc(r.name)}" autocomplete="off" aria-label="${t("plRoomName")}"><button type="button" class="ag-clear" data-pe="field-clear" data-for="rm-name" aria-label="${t("plClearField")}" title="${t("plClearField")}" ${r.name ? "" : "hidden"}>${ic("close", 16)}</button></label>${problem}`);
     return `<div class="ag-dlg-body ag-pl-roombody">${iconTitle(adding ? "poly" : "pencil", "on", this._roomTitle())}
       <div class="ag-pl-roomtop">${mode}${ident}</div>
-      ${chapter(this._t(area ? "plAreaSensorsTitle" : "plZoneSensorsTitle"), `${searchField("data-pe", "rm-search", r.q, this._t("plSearch"), this._t("clearSearch"))}<div class="ag-pl-btns ag-pl-roomchips" data-pe-part="roomchips">${this._roomChips()}</div>
+      ${chapter(this._t(area ? "plAreaSensorsTitle" : "plZoneSensorsTitle"), `${searchField("data-pe", "rm-search", r.q, this._t("plSearch"), this._t("clearSearch"))}<div class="ag-pl-filters ag-pl-roomchips" data-pe-part="roomchips">${this._roomChips()}</div>
         <div class="ag-pl-sensorpick" data-pe-part="roomrows">${this._roomRows()}</div>`, adding ? this._t("plSuggestSensors") : "")}
       <div class="ag-dlg-btns ag-pl-roombtns">${adding ? "" : `<button class="ag-btn" data-pe="room-redraw" data-id="${esc(this.roomForm.id)}">${ic("poly", 18)}${t("plRedraw")}</button><button class="ag-btn" data-pe="room-del-form">${ic("trash", 18)}${t(area ? "plAreaDelete" : "plZoneDelete")}</button><span class="ag-grow"></span>`}<button class="ag-btn" data-pe="room-cancel">${t("cancel")}</button><button class="ag-btn primary" data-pe="room-ok">${ic(adding ? "plus" : "check", 18)}${t(adding ? "plAddBtn" : "apply")}</button></div></div>`;
   }
@@ -2432,13 +2477,13 @@ export class PlanEditUi {
       }
       case "rm-filter":
         if (this.roomForm) {
-          this.roomForm.filter = el.dataset.v || "all";
+          this.roomForm.filter = this._roomTabs().some(([k]) => k === el.dataset.v) ? el.dataset.v : "all";
           this._renderRoomList();
         }
         return true;
       case "rm-kind":
         if (this.roomForm) {
-          this.roomForm.kind = this.roomForm.kind === el.dataset.v ? "all" : el.dataset.v;
+          this.roomForm.kind = el.dataset.v || "all";
           this._renderRoomList();
         }
         return true;
@@ -2507,6 +2552,8 @@ export class PlanEditUi {
         const box = el.querySelector(".ag-box");
         box.classList.toggle("on", r.sensors.has(id));
         box.innerHTML = r.sensors.has(id) ? ic("check", 16) : "";
+        // Die Zahlen folgen sofort (1.173.0); die Zeilen bleiben, damit eine abgewählte Zeile unter "In der Zone" nicht unter dem Finger verschwindet
+        this._renderRoomList(false);
         return true;
       }
       case "tray": {
@@ -2554,7 +2601,7 @@ export class PlanEditUi {
         this.render();
         return true;
       case "tray-filter":
-        this.all = el.dataset.v === "all";
+        this.place = TRAY_PLACES.some(([k]) => k === el.dataset.v) ? el.dataset.v : "open";
         this.render();
         return true;
       case "tray-search-clear": {

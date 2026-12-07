@@ -191,7 +191,7 @@ for (const lang of ["de", "en"]) {
     const names = () => s.ev("return [...r.querySelectorAll('#ag-plroom [data-pe-part=roomrows] .ag-pl-row b')].map((b)=>b.textContent)");
     const all = await names();
     check(`${tag}: Raum-Fenster: Sensoren dieses Stockwerks und alle nicht platzierten, keine von einem anderen Stockwerk`, all.length === 8 && all.some((n) => /Fenster Bad|Bathroom window/i.test(n)) && !all.some((n) => /Garage/i.test(n)) && !all.some((n) => /Wasser|Water/i.test(n)), JSON.stringify(all));
-    check(`${tag}: Raum-Fenster: Suchfeld und Pillen (Alle, Im Raum, Hier platziert, Nicht platziert, Arten)`, await s.ev("const d=r.getElementById('ag-plroom'); const f=[...d.querySelectorAll('[data-pe=rm-filter]')].map((b)=>b.dataset.v); return !!d.querySelector('[data-pe=rm-search]') && ['all','chosen','here','open'].every((k)=>f.includes(k)) && d.querySelectorAll('[data-pe=rm-kind]').length >= 2"));
+    check(`${tag}: Raum-Fenster: Suchfeld, Reiter (In der Zone, Nicht platziert, Alle; seit 1.173.0) und Arten`, await s.ev("const d=r.getElementById('ag-plroom'); const f=[...d.querySelectorAll('[data-pe=rm-filter]')].map((b)=>b.dataset.v); return !!d.querySelector('[data-pe=rm-search]') && f.join() === 'chosen,open,all' && d.querySelectorAll('[data-pe=rm-kind]').length >= 2"));
     await s.tap('#ag-plroom [data-pe="rm-filter"][data-v="open"]');
     const openOnly = await names();
     check(`${tag}: Pille "Nicht platziert": nur der Sensor, der nirgends steht`, openOnly.length === 1 && /Fenster Bad|Bathroom window/i.test(openOnly[0]), JSON.stringify(openOnly));
@@ -282,7 +282,7 @@ for (const lang of ["de", "en"]) {
   await s.ev("const b=[...r.querySelectorAll('#ag-planedit [data-pe=room-edit]')][2]; b.scrollIntoView({block:'center'}); b.click(); return 1");
   await s.waitFor("return r.getElementById('ag-plroom').open");
   await s.page.waitForTimeout(400);
-  check(`${tag}: Raum-Fenster: Vollbild auf dem Handy, Suchfeld, Pillen und Auswahl Zone oder Bereich da`, await s.ev("const d=r.getElementById('ag-plroom'); const b=d.getBoundingClientRect(); return b.width >= innerWidth - 40 && !!d.querySelector('[data-pe=rm-search]') && d.querySelectorAll('[data-pe=rm-filter]').length === 4 && d.querySelectorAll('[data-pe=rm-mode]').length === 2"));
+  check(`${tag}: Raum-Fenster: Vollbild auf dem Handy, Suchfeld, Pillen und Auswahl Zone oder Bereich da`, await s.ev("const d=r.getElementById('ag-plroom'); const b=d.getBoundingClientRect(); return b.width >= innerWidth - 40 && !!d.querySelector('[data-pe=rm-search]') && d.querySelectorAll('[data-pe=rm-filter]').length === 3 && d.querySelectorAll('[data-pe=rm-mode]').length === 2"));
   await s.ev("const i=r.querySelector('#ag-plroom [data-pe=rm-search]'); i.value='fenster'; i.dispatchEvent(new Event('input',{bubbles:true})); return 1");
   await s.page.waitForTimeout(150);
   check(`${tag}: Raum-Fenster: Suche filtert auch auf dem Handy`, await s.ev("return r.querySelectorAll('#ag-plroom [data-pe-part=roomrows] .ag-pl-row').length === 3"));

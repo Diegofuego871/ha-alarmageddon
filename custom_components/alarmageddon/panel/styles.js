@@ -3084,6 +3084,25 @@ dialog.ag-dlg.ag-pl-dlg { width: min(1480px, calc(100vw - 32px)); }
 .ag-pl-dpad .dn .ag-ic { transform: rotate(90deg); }
 .ag-pl-dpad .lf .ag-ic { transform: rotate(180deg); }
 .ag-pl-btns { display: flex; gap: 8px; flex-wrap: wrap; }
+/* Filter der Sensorliste und des Fensters eines Bereichs oder einer Zone (1.173.0, Mockup "plan-sensorfilter-v1", Variante A, Entscheid des Nutzers
+   2026-12-07): "wo?" als Reiterleiste über die ganze Breite (Zahl neben dem Symbol, Text darunter), darunter "Art" mit Pillen und die Zeile "N von M" */
+.ag-pl-filters { display: flex; flex-direction: column; }
+.ag-seg.ag-pl-place { display: flex; width: 100%; max-width: 560px; margin: 12px 0 2px; }
+/* Symbol und Zahl nebeneinander, der Text darunter über beide Spalten; das Symbol bleibt ein direktes Kind des Reiters wie in jeder Leiste */
+.ag-seg.ag-pl-stack.ag-pl-place > button { flex: 1 1 0; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-content: center;
+  align-items: center; gap: 2px 4px; padding: 6px 2px; white-space: normal; text-align: center; }
+.ag-pl-place > button > svg { justify-self: end; }
+.ag-pl-place > button > .ag-pl-tabn { justify-self: start; }
+/* Der Text liegt über einer unsichtbaren fetten Form (attr(data-t)): bricht der gewählte, fette Reiter um, sind alle gleich hoch, die Leiste springt nie */
+.ag-pl-place > button > .ag-pl-tabtx { grid-column: 1 / -1; display: grid; }
+.ag-pl-tabtx > span, .ag-pl-tabtx::after { grid-area: 1 / 1; }
+.ag-pl-tabtx::after { content: attr(data-t); font-weight: 500; visibility: hidden; }
+.ag-pl-tabn { display: inline-block; min-width: 18px; padding: 0 6px; border-radius: 10px; font-size: 12px; line-height: 18px; text-align: center; font-weight: 600;
+  font-variant-numeric: tabular-nums; background: var(--ag-divider); color: var(--ag-text2); }
+.ag-seg > button.on .ag-pl-tabn { background: var(--ag-primary); color: #fff; }
+.ag-pl-kindlbl { margin: 12px 2px 6px; }
+.ag-pl-shown { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 10px 2px 2px; font-size: 13px; }
+.ag-pl-shown > .ag-link { padding: 0; min-height: 24px; }
 /* Fusszeile: eigenes Kind des Fensters unter dem Rollbereich (seit 1.116.0; als klebende Zeile im Rollbereich blieb auf dem Handy darunter ein Spalt,
    durch den der Inhalt schien, Meldung des Nutzers 2026-12-02). Auf dem Handy eine einzige Zeile: Zähler links, Knöpfe rechts. */
 .ag-pl-foot { flex: none; z-index: 4; padding: 12px 22px calc(12px + env(safe-area-inset-bottom, 0px)); display: flex; align-items: center; gap: 10px; flex-wrap: wrap; background: var(--ag-card); border-top: 1px solid var(--ag-divider); }
@@ -3123,7 +3142,6 @@ dialog#ag-planedit[open] > .ag-pl-ed { flex: 1 1 auto; padding-bottom: 14px; }
 :host(:not([narrow])) dialog.ag-dlg#ag-plroom, :host(:not([narrow])) dialog.ag-dlg#ag-plfloors, :host(:not([narrow])) dialog.ag-dlg#ag-plfloor { width: min(1480px, calc(100vw - 32px)); }
 /* Handy (1.117.0, Meldung des Nutzers 2026-12-02: "die Pillen berühren das Textfenster"): die Fenster füllen die Breite, Suche, Pillen und Liste
    haben Abstand, Lage und Schriftgrösse stehen je in einer Zeile, die vier Knöpfe unten in zwei gleichen Spalten */
-:host([narrow]) #ag-plroom .ag-pl-roomchips { margin-top: 10px; }
 :host([narrow]) #ag-plroom .ag-pl-sensorpick { margin-top: 10px; }
 :host([narrow]) .ag-seg.ag-pl-lblpos { display: grid !important; grid-template-columns: repeat(4, minmax(0, 1fr)) !important; }
 :host([narrow]) .ag-seg.ag-pl-lblpos > button, :host([narrow]) .ag-pl-lblsize > .ag-seg > button { font-size: 12.5px; padding: 0 2px; min-width: 0; }
