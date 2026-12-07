@@ -338,6 +338,8 @@ for (const mobile of [false, true]) {
       await s.page.mouse.move(bx, by, { steps: 6 });
       await s.page.mouse.up();
       await s.page.waitForTimeout(250);
+      const apply = lang === "de" ? "Übernehmen" : "Apply";
+      check(`${tag}: "Neu zeichnen" schliesst mit Diskette und "${apply}" ab (seit 1.168.1)`, await s.ev(`const b=r.querySelector('#ag-planedit [data-pe=draw-done]'); return b.textContent.trim() === ${JSON.stringify(apply)} && !!b.querySelector('svg path')?.getAttribute('d').startsWith('M15,9H5V5H15')`));
       await s.tap('#ag-planedit [data-pe="draw-done"]');
       await s.page.waitForTimeout(250);
       const after = JSON.parse(await roomOf());

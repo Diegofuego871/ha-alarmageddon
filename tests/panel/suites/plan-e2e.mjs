@@ -15,8 +15,8 @@ function png(w, h) {
 }
 
 const T = {
-  de: { floor: "Erdgeschoss", fshort: "EG", sug0: "KG", saved: "Plan gespeichert", empty: "Bitte einen Namen eingeben.", taken: "Dieser Name ist schon vergeben.", room1: "Zone 1", changes: "Änderung", pdf: "PDF-Dateien werden nicht unterstützt", unreadable: "Dein Browser konnte dieses Bild nicht lesen.", small: "Das Bild ist zu klein", server: "Der Server konnte das Bild nicht speichern.", network: "Es besteht keine Verbindung zu Home Assistant.", conflict: "Der Plan wurde inzwischen geändert", delTitle: "Stockwerk löschen?" },
-  en: { floor: "Ground floor", fshort: "GF", sug0: "B", saved: "Plan saved", empty: "Please enter a name.", taken: "This name is already used.", room1: "Zone 1", changes: "change", pdf: "PDF files are not supported", unreadable: "Your browser could not read this image.", small: "The image is too small", server: "The server could not store the image.", network: "There is no connection to Home Assistant.", conflict: "The plan has changed in the meantime", delTitle: "Delete floor?" },
+  de: { floor: "Erdgeschoss", fshort: "EG", sug0: "KG", saved: "Plan gespeichert", empty: "Bitte einen Namen eingeben.", taken: "Dieser Name ist schon vergeben.", room1: "Zone 1", create: "Anlegen", changes: "Änderung", pdf: "PDF-Dateien werden nicht unterstützt", unreadable: "Dein Browser konnte dieses Bild nicht lesen.", small: "Das Bild ist zu klein", server: "Der Server konnte das Bild nicht speichern.", network: "Es besteht keine Verbindung zu Home Assistant.", conflict: "Der Plan wurde inzwischen geändert", delTitle: "Stockwerk löschen?" },
+  en: { floor: "Ground floor", fshort: "GF", sug0: "B", saved: "Plan saved", empty: "Please enter a name.", taken: "This name is already used.", room1: "Zone 1", create: "Create", changes: "change", pdf: "PDF files are not supported", unreadable: "Your browser could not read this image.", small: "The image is too small", server: "The server could not store the image.", network: "There is no connection to Home Assistant.", conflict: "The plan has changed in the meantime", delTitle: "Delete floor?" },
 };
 
 const browser = await launch();
@@ -184,7 +184,9 @@ for (const lang of ["de", "en"]) {
       const [ax, ay] = await s.at(450, 250); const [bx, by] = await s.at(850, 550);
       await s.drag(ax, ay, bx, by);
       await s.wait(250);
-      check(`${tag}: Rechteck ziehen: "Fertig" ist frei`, (await s.ev("return r.querySelector('#ag-planedit [data-pe=draw-done]')?.disabled")) === false);
+      check(`${tag}: Rechteck ziehen: "${t.create}" ist frei`, (await s.ev("return r.querySelector('#ag-planedit [data-pe=draw-done]')?.disabled")) === false);
+      // 1.168.1 (Wunsch des Nutzers 2026-12-07): statt "Fertig" Diskette und "Anlegen", der Hinweis der freien Form nennt denselben Knopf
+      check(`${tag}: eine neue Form schliesst "${t.create}" mit der Diskette ab (nie mehr "Fertig" mit Haken)`, await s.ev(`const b=r.querySelector('#ag-planedit [data-pe=draw-done]'); return b.textContent.trim() === ${JSON.stringify(t.create)} && !!b.querySelector('svg path')?.getAttribute('d').startsWith('M15,9H5V5H15')`));
       await s.click('#ag-planedit [data-pe="draw-done"]');
       check(`${tag}: Raum-Dialog: Name "${t.room1}", Sensor im Raum ist vorgewählt`, await s.waitFor(`const d=r.getElementById('ag-plroom'); return d.open && d.querySelector('[data-pe=rm-name]').value === ${JSON.stringify(t.room1)} && d.querySelector('[data-pe=rm-sensor][data-id=\"binary_sensor.haustuer\"]').getAttribute('aria-checked') === 'true'`));
       await s.click('#ag-plroom [data-pe="rm-sensor"][data-id="binary_sensor.haustuer"]');
@@ -226,7 +228,8 @@ for (const lang of ["de", "en"]) {
         await s.wait(120);
         if (mobile) { await s.click('#ag-planedit [data-pe="point"]'); await s.wait(80); }
       }
-      check(`${tag}: Vieleck: vier Punkte gesetzt, "Fertig" frei`, (await s.ev("return r.host.planEdit.drawing?.pts.length")) === 4 && (await s.ev("return r.querySelector('#ag-planedit [data-pe=draw-done]').disabled")) === false, String(await s.ev("return r.host.planEdit.drawing?.pts.length")));
+      check(`${tag}: freie Form: der Hinweis nennt "${t.create}"`, await s.ev(`return r.querySelector('#ag-planedit .ag-pl-box .ag-pl-note')?.textContent.includes(${JSON.stringify(`"${t.create}"`)})`));
+      check(`${tag}: Vieleck: vier Punkte gesetzt, "${t.create}" frei`, (await s.ev("return r.host.planEdit.drawing?.pts.length")) === 4 && (await s.ev("return r.querySelector('#ag-planedit [data-pe=draw-done]').disabled")) === false, String(await s.ev("return r.host.planEdit.drawing?.pts.length")));
       await s.click('#ag-planedit [data-pe="draw-back"]');
       check(`${tag}: "Punkt zurück" nimmt den letzten Punkt weg`, (await s.ev("return r.host.planEdit.drawing?.pts.length")) === 3);
       await s.click('#ag-planedit [data-pe="draw-done"]');

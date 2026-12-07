@@ -7,6 +7,18 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.168.1] - 2026-12-07
+
+### Changed
+
+- Plan editor: the button that finishes drawing a shape no longer says "Done" with a check mark, but shows a floppy disk with "Create" for a new area or zone and "Apply" for "Redraw". The hint for drawing a freeform names the same button. The plan is stored as before only with "Save".
+- Plan editor on the computer: the zoom bar ("−", zoom value, "+", "Fit the whole plan", "Set view") and the hint on Ctrl + mouse wheel now stand in a line below the plan surface instead of lying on the plan, where they covered handles and the size shown while dragging.
+- Plan editor: "Place" brings the tab "Sensors" with the tray to the front of the side panel; a selected area or zone is deselected, as when switching to that tab.
+
+### Fixed
+
+- Plan editor: the plus between two corners of a freeform sat slightly next to the centre of its circle, depending on the font of the system. It is now drawn instead of being a character and sits exactly in the centre.
+
 ## [1.168.0] - 2026-12-07
 
 ### Changed
@@ -3660,6 +3672,7 @@ First pre-release: the alarm core with Apple HomeKit support. The graphical setu
 - **Restart:** state, delays and alarm continue after a restart or when the options change. An entry delay that ran out during the restart becomes an alarm. A sensor that comes back from "unavailable" as open does not trigger.
 - **Languages:** English and German.
 
+[1.168.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.168.1
 [1.168.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.168.0
 [1.167.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.167.0
 [1.166.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.166.0

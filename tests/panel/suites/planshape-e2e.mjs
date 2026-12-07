@@ -53,6 +53,9 @@ for (const lang of ["de", "en"]) {
     await pick("rm_aaaaaaaa0023");
     h = await handles();
     check(`${tag}: "Wohnzimmer" (sechs Ecken) öffnet als freie Form: Ecken und ein Plus je Kante`, h.frame === 0 && h.corners === 6 && h.mids === 6 && J(await subs()) === J([t.rect, `${t.free}*`]), J({ h, subs: await subs() }));
+    // 1.168.1 (Meldung des Nutzers 2026-12-07): das Plus war ein Schriftzeichen und sass je nach Schrift neben der Mitte; es ist gezeichnet und mittig
+    const plus = await s.ev("return [...r.querySelectorAll('#ag-planedit [data-pe-mid]')].map((e) => { const c=getComputedStyle(e, '::before'); return { content: c.content, w: c.width, h: c.height, ml: c.marginLeft, mr: c.marginRight, mt: c.marginTop, mb: c.marginBottom, grad: (c.backgroundImage.match(/linear-gradient/g) || []).length }; })");
+    check(`${tag}: das Plus zwischen zwei Ecken ist gezeichnet (kein Schriftzeichen) und sitzt genau in der Mitte des Kreises`, plus.length === 6 && plus.every((p) => p.content === '""' && p.grad === 2 && p.w === p.h && p.ml === p.mr && p.mt === p.mb && parseFloat(p.ml) > 0 && parseFloat(p.mt) > 0), J(plus[0]));
 
     // Umschalten auf "Rechteck" und am Rahmen ziehen: die ganze freie Form wird kleiner, alle Kanten bleiben parallel
     await s.tap('#ag-planedit [data-pe="shape-mode"][data-v="rect"]');
@@ -77,6 +80,16 @@ for (const lang of ["de", "en"]) {
     await s.tap('#ag-planedit [data-pe="shape-mode"][data-v="free"]');
     h = await handles();
     check(`${tag}: zurück auf "${t.free}": wieder Ecken und Plus`, h.frame === 0 && h.corners === 6 && h.mids === 6, J(h));
+
+    // "Platzieren" holt rechts den Reiter "Sensoren" nach vorn (seit 1.168.1, Wunsch des Nutzers 2026-12-07): dort liegt die Ablage
+    const sideTab = () => s.ev("return r.querySelector('#ag-planedit [data-pe=side-tab].on')?.dataset.tab || ''");
+    check(`${tag}: mit gewählter Form steht rechts "Bereiche & Zonen"`, (await sideTab()) === "rooms", await sideTab());
+    await s.tap('#ag-planedit [data-pe="tool"][data-tool="sensor"]');
+    check(`${tag}: "${t.tools[1]}" holt den Reiter "Sensoren" mit der Ablage nach vorn, die Form ist nicht mehr gewählt`, (await sideTab()) === "sensors" && await s.ev("return r.host.planEdit.sel === null && !!r.querySelector('#ag-planedit [data-pe=tray], #ag-planedit .ag-pl-trayrows')"), await sideTab());
+    await s.tap('#ag-planedit [data-pe="side-tab"][data-tab="rooms"]');
+    await s.tap('#ag-planedit [data-pe="tool"][data-tool="sensor"]');
+    check(`${tag}: auch wenn "${t.tools[1]}" schon gewählt ist, führt ein erneuter Tipp zu "Sensoren"`, (await sideTab()) === "sensors", await sideTab());
+    await s.tap('#ag-planedit [data-pe="tool"][data-tool="select"]');
 
     // Neue Formen merken, wie sie gezeichnet wurden ("rect" oder "free"), und öffnen beim Bearbeiten so
     const fresh = await s.ev(`const p=r.host.planEdit; const out={};
@@ -107,8 +120,9 @@ for (const lang of ["de", "en"]) {
     await s.waitFor("return !!r.querySelector('.ag-pl-card .ag-pl-stage')");
     await s.tap('[data-pv="edit"]');
     await s.waitFor("return !!r.querySelector('#ag-planedit .ag-pl-stage')");
-    const m = await s.ev("const g=(q)=>r.querySelector('#ag-planedit '+q).getBoundingClientRect(); const v=g('.ag-pl-vp'), h=g('.ag-pl-vphint'), z=g('.ag-pl-zoom'); return { vp: Math.round(v.width), free: h.right <= z.left || h.bottom <= z.top, inside: z.left >= v.left && z.right <= v.right && h.left >= v.left && z.bottom <= v.bottom }");
-    check(`${lang}/Computer ${width} px: der Hinweis überdeckt die Zoomleiste nie, beide in der Fläche`, m.free && m.inside, J(m));
+    // Seit 1.168.1 (Meldung des Nutzers 2026-12-07: die Leiste deckte Griffe und die Grösse ab) stehen beide unter der Fläche, nie auf dem Plan
+    const m = await s.ev("const g=(q)=>r.querySelector('#ag-planedit '+q).getBoundingClientRect(); const v=g('.ag-pl-vp'), h=g('.ag-pl-vphint'), z=g('.ag-pl-zoom'); return { vp: Math.round(v.width), free: h.right <= z.left || h.bottom <= z.top, below: h.top >= v.bottom && z.top >= v.bottom, inside: z.left >= v.left - 1 && z.right <= v.right + 1 && h.left >= v.left - 1, gap: Math.round(Math.min(h.top, z.top) - v.bottom), vpH: Math.round(v.height) }");
+    check(`${lang}/Computer ${width} px: Hinweis und Zoomleiste stehen unter der Fläche (nie auf dem Plan), überdecken sich nie, in der Breite der Fläche`, m.free && m.below && m.inside && m.gap >= 4 && m.gap <= 16 && m.vpH >= 300, J(m));
     await s.ctx.close();
   }
 }

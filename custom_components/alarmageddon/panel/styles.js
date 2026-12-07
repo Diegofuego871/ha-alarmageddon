@@ -2885,7 +2885,8 @@ dialog.ag-dlg#ag-plmark { width: min(560px, calc(100vw - 24px)); }
 .ag-pl-h.on { width: 22px; height: 22px; background: var(--ag-primary); border-color: #fff; box-shadow: 0 0 0 4px color-mix(in srgb, var(--ag-primary) 30%, transparent); }
 .ag-pl-h.first { box-shadow: 0 0 0 5px color-mix(in srgb, var(--ag-success) 45%, transparent); border-color: var(--ag-success); }
 .ag-pl-h.mid { width: 18px; height: 18px; border-width: 1.5px; background: var(--ag-card); }
-.ag-pl-h.mid::before { content: "+"; position: absolute; inset: 0; display: grid; place-items: center; color: var(--ag-primary); font: 700 14px/1 system-ui, sans-serif; }
+/* Das Plus ist gezeichnet, nie ein Schriftzeichen: "+" sitzt je nach Schrift des Systems höher oder tiefer (Meldung des Nutzers 2026-12-07, 1.168.1) */
+.ag-pl-h.mid::before { content: ""; position: absolute; inset: 0; margin: auto; width: 8px; height: 8px; background: linear-gradient(var(--ag-primary) 0 0) center / 100% 2px no-repeat, linear-gradient(var(--ag-primary) 0 0) center / 2px 100% no-repeat; }
 .ag-pl-cx, .ag-pl-cy { position: absolute; background: color-mix(in srgb, var(--ag-primary) 70%, transparent); pointer-events: none; }
 .ag-pl-cx { top: 0; bottom: 0; width: 1.5px; transform: translateX(-50%); }
 .ag-pl-cy { left: 0; right: 0; height: 1.5px; transform: translateY(-50%); }
@@ -3035,9 +3036,12 @@ dialog.ag-dlg.ag-pl-dlg { width: min(1480px, calc(100vw - 32px)); }
 .ag-pl-vphint { position: absolute; left: 12px; bottom: 12px; z-index: 3; padding: 6px 12px; border-radius: 999px; font-size: 12px; color: var(--ag-text2); background: var(--ag-card); border: 1px solid var(--ag-divider); pointer-events: none; }
 /* Am Computer stehen Hinweis und Zoomleiste in einer Zeile (1.166.0): passt beides nicht nebeneinander (schmale Fläche, längere Sprache), rückt der Hinweis
    über die Zoomleiste, statt sie zu verdecken (bis 1.165.x verdeckte er bei rund 1180 px Breite die Zahl des Zooms) */
-.ag-pl-vpbar { position: absolute; left: 12px; right: 12px; bottom: 12px; z-index: 3; display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; pointer-events: none; }
-.ag-pl-vpbar > .ag-pl-zoom { position: static; margin-left: auto; pointer-events: auto; }
-.ag-pl-vpbar > .ag-pl-vphint { position: static; order: -1; }
+/* Am Computer: Fläche und darunter eine Zeile mit Hinweis und Zoomleiste (seit 1.168.1 nie mehr auf dem Plan); passt beides nicht, rückt der Hinweis darüber */
+.ag-pl-vpcol { display: flex; flex-direction: column; gap: 8px; min-width: 0; min-height: 0; }
+.ag-pl-vpcol > .ag-pl-vp { flex: 1 1 0; }
+.ag-pl-vpbar { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.ag-pl-vpbar > .ag-pl-zoom { position: static; margin-left: auto; box-shadow: none; }
+.ag-pl-vpbar > .ag-pl-vphint { position: static; order: -1; padding: 0 4px; border: 0; background: none; }
 .ag-pl-grip { position: relative; align-self: stretch; cursor: col-resize; touch-action: none; border-radius: 4px; }
 .ag-pl-grip::before { content: ""; position: absolute; left: 3px; right: 3px; top: 0; bottom: 0; border-radius: 3px; background: var(--ag-divider); }
 .ag-pl-grip::after { content: ""; position: absolute; left: 1px; right: 1px; top: 50%; height: 56px; transform: translateY(-50%); border-radius: 4px; background: var(--ag-text3); opacity: .55; }

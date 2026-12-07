@@ -7,6 +7,18 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [1.168.1] - 2026-12-07
+
+### Geändert
+
+- Plan-Editor: der Knopf, der das Zeichnen einer Form abschliesst, heisst nicht mehr "Fertig" mit Haken, sondern zeigt eine Diskette mit "Anlegen" für einen neuen Bereich oder eine neue Zone und "Übernehmen" bei "Neu zeichnen". Der Hinweis zum Zeichnen einer freien Form nennt denselben Knopf. Gespeichert wird der Plan wie bisher erst mit "Speichern".
+- Plan-Editor am Computer: die Zoomleiste ("−", Zoomwert, "+", "Ganzen Plan einpassen", "Ansicht festlegen") und der Hinweis zu Strg + Mausrad stehen jetzt in einer Zeile unter der Fläche des Plans statt auf dem Plan, wo sie Griffe und die Grösse beim Ziehen verdeckten.
+- Plan-Editor: "Platzieren" holt in der Seitenleiste den Reiter "Sensoren" mit der Ablage nach vorn; eine gewählte Zone oder ein gewählter Bereich ist danach nicht mehr gewählt, wie beim Wechsel auf diesen Reiter.
+
+### Behoben
+
+- Plan-Editor: das Plus zwischen zwei Ecken einer freien Form sass je nach Schrift des Systems leicht neben der Mitte seines Kreises. Es ist jetzt gezeichnet statt ein Schriftzeichen und sitzt genau in der Mitte.
+
 ## [1.168.0] - 2026-12-07
 
 ### Geändert
@@ -3660,6 +3672,7 @@ Erste Vorabversion: der Kern der Alarmanlage mit Unterstützung für Apple HomeK
 - **Neustart:** Zustand, Verzögerungen und Alarm laufen nach einem Neustart oder beim Ändern der Optionen weiter. Eine Eingangsverzögerung, die während des Neustarts abgelaufen ist, wird zum Alarm. Ein Sensor, der aus "nicht verfügbar" als offen zurückkommt, löst nicht aus.
 - **Sprachen:** Englisch und Deutsch.
 
+[1.168.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.168.1
 [1.168.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.168.0
 [1.167.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.167.0
 [1.166.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.166.0

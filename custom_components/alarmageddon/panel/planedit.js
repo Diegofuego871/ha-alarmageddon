@@ -1709,8 +1709,18 @@ export class PlanEditUi {
     requestAnimationFrame(() => this.dlg?.querySelector("[data-pe-stage]")?.scrollIntoView({ block: "center", behavior: "smooth" }));
   }
 
+  // Die Ablage steht im Reiter "Sensoren": "Platzieren" holt ihn nach vorn (seit 1.168.1, Wunsch des Nutzers 2026-12-07); eine gewählte Form fällt
+  // dabei weg wie bei jedem Wechsel auf diesen Reiter (1.123.0). Gibt zurück, ob sich etwas geändert hat.
+  _sensorsTab() {
+    if (this.sideTab === "sensors") return false;
+    this.sideTab = "sensors";
+    if (this.sel?.kind === "room") this.sel = null;
+    return true;
+  }
+
   // Auf dem Handy die Ablage der Sensoren in den Blick holen (sie liegt unter der Fläche)
   _showTray() {
+    if (this._sensorsTab()) this.render();
     if (!this.host.hasAttribute("narrow")) return;
     requestAnimationFrame(() => this.dlg?.querySelector("[data-pe-part=side]")?.scrollIntoView({ block: "start", behavior: "smooth" }));
   }
@@ -1767,6 +1777,7 @@ export class PlanEditUi {
       : "";
     const wide = !this.host.hasAttribute("narrow");
     // Am Computer (1.114.0, Variante A des Mockups "Plan bearbeiten"): Werkzeuge links, die Fläche in fester Höhe mit Zoom, ziehbarer Trenner, rechts die Seitenleiste
+    // Hinweis und Zoomleiste stehen unter der Fläche, nie auf dem Plan (seit 1.168.1, Meldung des Nutzers 2026-12-07: sie deckten Griffe und die Grösse ab)
     // Am Computer stehen die Wahlen der zweiten Leiste eingerückt unter ihrem Werkzeug
     const railBtn = (attrs, on, icon, label) => `<button class="ag-iconbtn ${on ? "on" : ""}" ${attrs} title="${t(label)}" aria-label="${t(label)}" aria-pressed="${on}">${ic(icon, 22)}<span>${t(label)}</span></button>`;
     const railSub = (k) => (sub && ((k === "draw" && sub.kind === "tool") || (k === "select" && sub.kind === "mode"))
@@ -1775,7 +1786,7 @@ export class PlanEditUi {
     const rail = `<div class="ag-pl-rail" role="toolbar">${tools.map(([k, label, icon]) => railBtn(`data-pe="tool" data-tool="${k}"`, toolOn(k), icon, label) + railSub(k)).join("")}</div>`;
     const body = f
       ? (wide
-        ? `<div class="ag-pl-work" style="--pl-side:${this.sideW}px">${rail}<div class="ag-pl-vp" data-pe-vp><div class="ag-pl-main" data-pe-part="stage">${this._stageHtml(f)}</div><div class="ag-pl-vpbar">${this._zoomHtml()}</div></div>
+        ? `<div class="ag-pl-work" style="--pl-side:${this.sideW}px">${rail}<div class="ag-pl-vpcol"><div class="ag-pl-vp" data-pe-vp><div class="ag-pl-main" data-pe-part="stage">${this._stageHtml(f)}</div></div><div class="ag-pl-vpbar">${this._zoomHtml()}</div></div>
           <div class="ag-pl-grip" data-pe-grip role="separator" aria-orientation="vertical" tabindex="0" title="${t("plGripTip")}" aria-label="${t("plGripTip")}"></div><div class="ag-pl-side" data-pe-part="side">${this._sideHtml(f)}</div></div>`
         : `<div class="ag-pl-grid"><div class="ag-pl-vpwrap"><div class="ag-pl-vp" data-pe-vp style="--plh:${f.h}"><div class="ag-pl-main" data-pe-part="stage">${this._stageHtml(f)}</div></div><div class="ag-pl-zoomrow">${this._zoomHtml()}</div></div><div class="ag-pl-side" data-pe-part="side">${this._sideHtml(f)}</div></div>`)
       : `<div class="ag-card ag-pl-empty"><span class="ag-oav on" style="width:56px;height:56px;border-radius:18px" aria-hidden="true">${ic("layers", 30)}</span><h2>${t("plNoPlanTitle")}</h2><p class="ag-t2">${t("plNoPlanText")}</p>
@@ -1869,10 +1880,12 @@ export class PlanEditUi {
     const d = this.drawing;
     if (d) {
       const n = d.rect ? (d.a ? 1 : 0) : d.pts.length;
+      // Abschliessen mit Diskette (seit 1.168.1, Wunsch des Nutzers 2026-12-07): eine neue Form wird angelegt, eine neu gezeichnete übernommen
+      const done = this._redrawName() ? "apply" : "plCreate";
       parts.push(`<div class="ag-card ag-pl-box"><div class="ag-pl-boxhead"><span class="ag-oav on" aria-hidden="true">${ic(d.rect ? "rect" : "poly", 20)}</span><b>${this._redrawName() ? t("plRedrawTitle", { name: this._redrawName() }) : t("plNewShape")}</b></div>
-        <div class="ag-pl-note">${ic("crosshairs", 18)}<span>${t(d.rect ? "plRectHint" : "plDrawHint")}</span></div>
+        <div class="ag-pl-note">${ic("crosshairs", 18)}<span>${t(d.rect ? "plRectHint" : "plDrawHint", { done: this._t(done) })}</span></div>
         <div class="ag-pl-btns"><button class="ag-btn" data-pe="draw-back" ${n ? "" : "disabled"}>${ic("undo", 18)}${t("plPointBack")}</button><button class="ag-btn" data-pe="draw-cancel">${t(this._redrawName() ? "cancel" : "plCancelDraw")}</button>
-        <button class="ag-btn primary" data-pe="draw-done" ${this._canFinish() ? "" : "disabled"}>${ic("check", 18)}${t("plDone")}</button></div></div>`);
+        <button class="ag-btn primary" data-pe="draw-done" ${this._canFinish() ? "" : "disabled"}>${ic("floppy", 18)}${t(done)}</button></div></div>`);
       parts.push(this._padCard(true));
       return parts.join("");
     }
@@ -2213,6 +2226,7 @@ export class PlanEditUi {
           this.sel = null;
           this.pick = null;
         }
+        if (this.tool === "sensor") this._sensorsTab();
         this.render();
         if (this.tool === "sensor" && !this.pick) this._showTray();
         return true;
