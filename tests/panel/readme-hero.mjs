@@ -34,18 +34,8 @@ async function scene(lang, mobile) {
   const alarm = (state, attrs = {}) => page.evaluate(([s, a]) => window.__setState("alarm_control_panel.haus", s, a), [state, attrs]);
   const iso = (offset = 0) => new Date(Date.now() + offset).toISOString();
 
-  // Der Nachbau nennt "Diego": jeder Text, der es enthält, zeigt stattdessen "Marco"
-  await frame.evaluate(() => {
-    const root = document.querySelector("alarmageddon-panel").shadowRoot;
-    const fix = () => {
-      const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
-      for (let node = walker.nextNode(); node; node = walker.nextNode()) if (node.nodeValue.includes("Diego")) node.nodeValue = node.nodeValue.replaceAll("Diego", "Marco");
-    };
-    new MutationObserver(fix).observe(root, { childList: true, subtree: true, characterData: true });
-    fix();
-  });
   // Ausgangslage: Haus scharf (Abwesend), Plan des Erdgeschosses
-  await alarm("armed_away", { arm_mode: "away", changed_by: "Marco", armed_by: "Marco", armed_at: iso(-95 * 60e3), triggered_by: null, deadline: null });
+  await alarm("armed_away", { arm_mode: "away", changed_by: "Leo", armed_by: "Leo", armed_at: iso(-95 * 60e3), triggered_by: null, deadline: null });
   await run("r.querySelector('[data-list-layout=\"plan\"]').click()");
   await until("return !!r.querySelector('.ag-pl-stage .ag-pl-mk')");
   await run("const b=[...r.querySelectorAll('.ag-pl-floors [data-pv=\"floor\"], .ag-pl-floors button')].find((x) => /Erdgeschoss|EG/.test(x.textContent)); b?.click()");

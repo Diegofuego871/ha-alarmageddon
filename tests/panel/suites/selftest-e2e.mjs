@@ -77,7 +77,7 @@ for (const lang of ["de", "en"]) {
     check(`${tag}: der Befund zählt jetzt in der Kachel mit ("N brauchen Aufmerksamkeit" um eins höher)`, Number((x.h2.match(/\d+/) || [0])[0]) === Number((before.match(/\d+/) || [0])[0]) + 1, `${before} -> ${x.h2}`);
     await s.tap('#ag-selftest [data-st="close"]');
     // Alle Anlagen deaktiviert: der Abstand bei nicht scharfer Anlage (6 Stunden), ohne den Hinweis
-    await s.sim('window.__setState("alarm_control_panel.haus", "disarmed", { arm_mode: null, changed_by: "Diego" }); return 1');
+    await s.sim('window.__setState("alarm_control_panel.haus", "disarmed", { arm_mode: null, changed_by: "Leo" }); return 1');
     await s.ev("return r.host._fetch().then(() => 1)");
     await s.tap('[data-st="open"]');
     check(`${tag}: deaktiviert: Kopf "${t.every6}" ohne "${t.armedNow}"`, await s.waitFor(`const m=r.querySelector('.ag-st-meta')?.textContent || ''; return r.getElementById('ag-selftest').open && m.includes(${JSON.stringify(t.every6)}) && !m.includes(${JSON.stringify(t.armedNow)})`),

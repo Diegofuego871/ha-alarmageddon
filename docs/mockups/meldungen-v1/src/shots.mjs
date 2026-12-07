@@ -185,7 +185,7 @@ const CSS = `
 async function shot(name, { mobile = false, theme = "light", html = null, dialog = null, scrollTo = null, height = null }) {
   const s = await open(browser, { mobile, lang: "de", theme, tab: "config", prefs: { sub: "notify" } });
   await s.waitFor("return !!r.querySelector('.ag-nt .ag-chap')");
-  await s.sim("window.__notify.alarm_targets = ['notify.mobile_app_diego', 'notify.mobile_app_partnerin']; window.__notify.maintenance_targets = ['notify.mobile_app_diego']; return 1");
+  await s.sim("window.__notify.alarm_targets = ['notify.mobile_app_leo', 'notify.mobile_app_partnerin']; window.__notify.maintenance_targets = ['notify.mobile_app_leo']; return 1");
   await s.ev("r.host._fetch(); return 1");
   await s.waitFor("return r.host._data?.notify?.maintenance_targets?.length === 1");
   await s.ev("r.host.notify.reset(); r.host.notify.render(); return 1");
@@ -193,7 +193,7 @@ async function shot(name, { mobile = false, theme = "light", html = null, dialog
   await s.ev(`const nt=r.querySelector('.ag-nt'); const first=nt.querySelector('.ag-chap').outerHTML; if (arg.html !== null) nt.innerHTML = first + arg.html + (arg.dialog || '');
     const st=document.createElement('style'); st.textContent=arg.css; r.appendChild(st);
     // Erfundene Namen
-    const w=document.createTreeWalker(r, NodeFilter.SHOW_TEXT); for (let n=w.nextNode(); n; n=w.nextNode()) n.nodeValue=n.nodeValue.replace(/diego/gi, 'marco').replace(/partnerin/g, 'anna');
+    const w=document.createTreeWalker(r, NodeFilter.SHOW_TEXT); for (let n=w.nextNode(); n; n=w.nextNode()) n.nodeValue=n.nodeValue.replace(/leo/gi, 'marco').replace(/partnerin/g, 'anna');
     return 1`, { html, dialog, css: CSS });
   // Ganze Seite: so hoch wie der Inhalt (am Computer höchstens 2600 px)
   const full = await s.ev("return r.host._content.scrollHeight + r.host._content.getBoundingClientRect().top + 90");

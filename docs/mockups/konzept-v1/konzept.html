@@ -631,7 +631,7 @@ monitoring: {battery_pct: 20, offline_h: 12, …}</pre>
   var SC=[
     {id:'a',n:'Einbruch, abwesend',sub:'Zone Abwesend · armed_away',trig:['Zone: Abwesend','Zustand: Abwesend scharf','Eingangsverzögerung 30 s'],
      steps:[
-      {t:'0 s',ic:'notify',h:'Kritische Push-Meldung',p:'An: Diego (Pixel), Partnerin (iPhone). Aktionen: Deaktivieren, Sirene verzögern.',undo:'Meldung ersetzen durch "Alarm beendet"',on:1},
+      {t:'0 s',ic:'notify',h:'Kritische Push-Meldung',p:'An: Leo (Pixel), Partnerin (iPhone). Aktionen: Deaktivieren, Sirene verzögern.',undo:'Meldung ersetzen durch "Alarm beendet"',on:1},
       {t:'0 s',ic:'cover',h:'Rollläden Erdgeschoss hochfahren',p:'cover.open_cover · 6 Rollläden',undo:'keine',on:1},
       {t:'0 s',ic:'light',h:'Alle Lichter an, Flur blinkt',p:'light.turn_on · Gruppe "Erdgeschoss"',undo:'Zustand vor Alarm wiederherstellen',on:1},
       {t:'30 s',ic:'siren',h:'Sirene einschalten',p:'siren.turn_on · Flur-Sirene · Dauer max. 3 Min.',undo:'siren.turn_off',on:1},
@@ -640,7 +640,7 @@ monitoring: {battery_pct: 20, offline_h: 12, …}</pre>
      ]},
     {id:'b',n:'Einbruch, anwesend (Nacht)',sub:'Zone Anwesend · armed_home',trig:['Zone: Anwesend','Zustand: Anwesend scharf','Eingangsverzögerung 0 s'],
      steps:[
-      {t:'0 s',ic:'notify',h:'Kritische Push-Meldung',p:'An: Diego, Partnerin. Aktionen: Ist okay, Sirene sofort.',undo:'Meldung ersetzen',on:1},
+      {t:'0 s',ic:'notify',h:'Kritische Push-Meldung',p:'An: Leo, Partnerin. Aktionen: Ist okay, Sirene sofort.',undo:'Meldung ersetzen',on:1},
       {t:'0 s',ic:'light',h:'Flurlicht gedimmt einschalten',p:'light.turn_on · Flur · 30 %, warmweiss',undo:'Zustand wiederherstellen',on:1},
       {t:'20 s',ic:'media',h:'Leiser Warnton im Schlafzimmer',p:'media_player.play_media · Schlafzimmer · 25 %',undo:'media_player.media_stop',on:1},
       {t:'60 s',ic:'siren',h:'Sirene einschalten',p:'siren.turn_on · nur wenn nicht quittiert',undo:'siren.turn_off',on:1}

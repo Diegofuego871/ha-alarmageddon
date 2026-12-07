@@ -43,7 +43,7 @@ for (const lang of ["de", "en"]) {
     check(`${tag}: den neuesten Alarm im Protokoll von Hand öffnen löscht den Kreis`, (await lg.ev("return !r.querySelector('.ag-albtn')")) === true && (await lg.sim("return (window.__alarmSeen || []).length")) === 1);
     await lg.ctx.close();
     const old = await open(browser, { mobile, lang, tab: "log", query: "&alarmunseen=1" });
-    await old.sim(`window.__moreRecordings = [{ id: new Date(Date.now() - 400 * 60e3).toISOString(), start: new Date(Date.now() - 400 * 60e3).toISOString(), end: new Date(Date.now() - 390 * 60e3).toISOString(), ended_by: "Diego", mode: "away", sensor: "binary_sensor.fenster_bad", entries: [{ t: new Date(Date.now() - 400 * 60e3).toISOString(), kind: "state", state: "triggered", sensor: "binary_sensor.fenster_bad" }] }]; return 1`);
+    await old.sim(`window.__moreRecordings = [{ id: new Date(Date.now() - 400 * 60e3).toISOString(), start: new Date(Date.now() - 400 * 60e3).toISOString(), end: new Date(Date.now() - 390 * 60e3).toISOString(), ended_by: "Leo", mode: "away", sensor: "binary_sensor.fenster_bad", entries: [{ t: new Date(Date.now() - 400 * 60e3).toISOString(), kind: "state", state: "triggered", sensor: "binary_sensor.fenster_bad" }] }]; return 1`);
     await old.sim("return 1");
     await old.ev("const h=r.host; h.log.load?.(true); return 1");
     await old.page.waitForTimeout(800);

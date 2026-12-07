@@ -110,7 +110,7 @@
           steps_out: [{ type: "notify", critical: false, targets: [], title: "Kühlschrank zu warm", message: "{sensor}: {value} {unit}, seit {since}." }, { type: "action", action: "switch.turn_on", target: ["switch.steckdose_flur"], data: {} }],
           steps_ok: [{ type: "notify", critical: false, targets: [] }] },
         { id: "m_tuer", name: "Kühlschranktür offen", enabled: true, hold: 300, margin: 0, remind: 0,
-          tree: { op: "and", items: [{ kind: "state", entity_id: "binary_sensor.garagentor", state: "on" }] }, steps_out: [{ type: "notify", critical: true, volume: 0.8, targets: ["notify.mobile_app_diego"] }], steps_ok: [] },
+          tree: { op: "and", items: [{ kind: "state", entity_id: "binary_sensor.garagentor", state: "on" }] }, steps_out: [{ type: "notify", critical: true, volume: 0.8, targets: ["notify.mobile_app_leo"] }], steps_ok: [] },
       ] : [],
       monitor_active: params.get("monitor") === "1" ? { m_tuer: { since: iso(12 * 60e3), entity_id: "binary_sensor.garagentor" } } : {},
       night_enabled: true, sensor_options: { "binary_sensor.terrassentuer": { offline_alarm: true }, "binary_sensor.rauchmelder_flur": { always: true } },
@@ -123,8 +123,8 @@
         { type: "action", action: "siren.turn_on", target: ["siren.flur"], data: {}, restore: true },
         { type: "sound", players: ["media_player.sonos_wohnzimmer"], sound: "siren", volume: 0.7, repeat: 5, restore: true },
       ] },
-      events: [ { t: iso(3 * 3600e3), state: "armed_away", mode: "away", by: "Diego" }, { t: iso(3.3 * 3600e3), state: "disarmed", mode: null, by: "Wandtablet" },
-                { t: iso(5 * 86400e3), state: "armed_home", mode: "home", by: "Diego" }, { t: iso(40 * 86400e3), state: "disarmed", mode: null, by: "Diego" } ] },
+      events: [ { t: iso(3 * 3600e3), state: "armed_away", mode: "away", by: "Leo" }, { t: iso(3.3 * 3600e3), state: "disarmed", mode: null, by: "Wandtablet" },
+                { t: iso(5 * 86400e3), state: "armed_home", mode: "home", by: "Leo" }, { t: iso(40 * 86400e3), state: "disarmed", mode: null, by: "Leo" } ] },
     { entry_id: "e_garage", title: "Garage", entity_id: "alarm_control_panel.garage", modes: ["home", "away"],
       zones: { home: ["binary_sensor.garagentor"], away: ["binary_sensor.garagentor", "binary_sensor.bewegung_garage"] },
       sensors: params.get("sensors") === "few" ? [] : BINARY,
@@ -202,7 +202,7 @@
   set("media_player.sonos_kueche", "idle", { friendly_name: "Sonos Küche", volume_level: 0.3 });
   set("script.alles_licht_an", "off", { friendly_name: "Alles Licht an" });
   set("scene.film", "unknown", { friendly_name: "Szene Film" });
-  set("alarm_control_panel.haus", "armed_away", { friendly_name: "Haus", arm_mode: "away", changed_by: "Diego", code_format: "number" }, now - 3 * 3600e3);
+  set("alarm_control_panel.haus", "armed_away", { friendly_name: "Haus", arm_mode: "away", changed_by: "Leo", code_format: "number" }, now - 3 * 3600e3);
   set("alarm_control_panel.garage", "disarmed", { friendly_name: "Garage", arm_mode: null, changed_by: "Automation", code_format: null }, now - 20 * 60e3);
 
   // Entitäten-Registry für das Panel (hass.entities); der Nachbau braucht keine Einträge
@@ -210,7 +210,7 @@
   // Wie der Server nach dem Update auf 1.87.0: "Muss beim Scharfschalten erreichbar sein" für Tür, Fenster und Bewegung
   window.__presets = { door: ["reachable", "arm_on_close"], window: ["reachable"], motion: ["open_ok", "reachable"], environment: ["always"], tamper: ["offline_alarm"], other: [] };
   const T = (enabled, critical) => ({ enabled, critical, volume: 0.8 });
-  window.__notify = { exclude: { battery_low: [], sensor_unavailable: [] }, alarm_targets: ["notify.mobile_app_diego"], maintenance_targets: [], disarm_action: false, open_action: true, silence_action: false, battery_threshold: 20, battery_checks: 3, offline_minutes: 60, selftest_minutes: 360, selftest_minutes_armed: 60,
+  window.__notify = { exclude: { battery_low: [], sensor_unavailable: [] }, alarm_targets: ["notify.mobile_app_leo"], maintenance_targets: [], disarm_action: false, open_action: true, silence_action: false, battery_threshold: 20, battery_checks: 3, offline_minutes: 60, selftest_minutes: 360, selftest_minutes_armed: 60,
     types: { triggered: T(true, true), pending: T(false, false), armed: T(false, false), disarmed: T(false, false), arm_failed: T(true, false), sensor_offline: T(true, true),
       sensor_report: T(true, true), alarm_again: T(true, true), code_locked: T(true, false), battery_low: T(true, false), sensor_unavailable: T(true, false), selftest: T(true, false), healthcheck: T(true, false), delivery: T(true, false) },
     // HealthCheck-Dienst antwortet nicht (seit 1.69.0 eine Wartungsmeldung wie der Selbsttest) wie der Server (const.py DEFAULT_NOTIFY)
@@ -244,7 +244,7 @@
       E("siren.flur", "Sirene Flur", "output", params.get("selftest") !== "problems"), E("light.flur", "Licht Flur", "output"), E("cover.rollladen_kueche", "Rollladen Küche", "output"),
       E("media_player.sonos_kueche", "Sonos Küche", "player"), E("lock.haustuer", "Haustür-Schloss", "trigger"),
       { type: "service", id: "cover.open_cover", name: "cover.open_cover", role: "", ok: true, entries: ["e_haus"] },
-      { type: "recipient", id: "notify.mobile_app_diego", name: "notify.mobile_app_diego", role: "", ok: true, entries: [] },
+      { type: "recipient", id: "notify.mobile_app_leo", name: "notify.mobile_app_leo", role: "", ok: true, entries: [] },
       { type: "recipient", id: "notify.mobile_app_altes_handy", name: "notify.mobile_app_altes_handy", role: "", ok: params.get("selftest") !== "problems", entries: [] },
     ] };
     window.__selftest.checked = window.__selftestChecked.items.length;
@@ -273,15 +273,15 @@
       { id: "e5f6a1b2c3d4", name: "Garage", url: "https://ping.example.net/check/garage", fail_suffix: "", interval: 86400, status: st(5 * 3600e3, "ok", "ok", 204), last_ok: iso(5 * 3600e3) },
     ];
     // Empfängergruppen (1.100.0): Dienste, die es schon gibt, und die Gruppen (leer; `?groups=sample` mit erfundenen Beispielen)
-    var baseServices = ["notify.mobile_app_diego", "notify.mobile_app_partnerin", "notify.mobile_app_tablet"];
+    var baseServices = ["notify.mobile_app_leo", "notify.mobile_app_partnerin", "notify.mobile_app_tablet"];
     window.__groups = params.get("groups") === "sample" || params.get("groups") === "unused"
       ? {
         own: [
-          { id: "g_familie", name: "Familie", service: "notify.familie", members: ["notify.mobile_app_diego", "notify.mobile_app_partnerin"], registered: true },
+          { id: "g_familie", name: "Familie", service: "notify.familie", members: ["notify.mobile_app_leo", "notify.mobile_app_partnerin"], registered: true },
           { id: "g_gaeste", name: "Gäste", service: "notify.gaste", members: ["notify.mobile_app_tablet"], registered: true },
-          { id: "g_wartung", name: "Wartung", service: "notify.wartung", members: ["notify.mobile_app_diego"], registered: false },
+          { id: "g_wartung", name: "Wartung", service: "notify.wartung", members: ["notify.mobile_app_leo"], registered: false },
         ],
-        ha: [{ name: "alle_handys", service: "notify.alle_handys", used: true, members: ["notify.mobile_app_diego", "notify.mobile_app_partnerin", "notify.mobile_app_tablet"] },
+        ha: [{ name: "alle_handys", service: "notify.alle_handys", used: true, members: ["notify.mobile_app_leo", "notify.mobile_app_partnerin", "notify.mobile_app_tablet"] },
           // `?groups=unused`: eine Gruppe von Home Assistant, die nirgends Empfänger ist (standardmässig ausgeblendet)
           ...(params.get("groups") === "unused" ? [{ name: "reserve", service: "notify.reserve", used: false, members: ["notify.mobile_app_tablet"] }] : [])],
       }
@@ -302,12 +302,12 @@
       const now = Date.now() / 1000;
       window.__dl.cfg["notify.familie"] = { ...DL_DEFAULT, enabled: true, rhythm: "weekly", weekday: 6, time: "10:00" };
       window.__dl.members["notify.familie"] = {
-        "notify.mobile_app_diego": { state: "ok", since: new Date(Date.now() - 2 * 86400e3).toISOString(), last_ok: new Date(Date.now() - 2 * 86400e3).toISOString(), stage: 1 },
+        "notify.mobile_app_leo": { state: "ok", since: new Date(Date.now() - 2 * 86400e3).toISOString(), last_ok: new Date(Date.now() - 2 * 86400e3).toISOString(), stage: 1 },
         "notify.mobile_app_partnerin": { state: "failed", since: new Date(Date.now() - 86400e3).toISOString(), last_ok: new Date(Date.now() - 9 * 86400e3).toISOString() },
       };
       window.__dl.last["notify.familie"] = new Date(Date.now() - 86400e3).toISOString();
       for (let i = 12; i >= 1; i--) {
-        window.__dl.log.push({ t: now - i * 86400, g: "notify.familie", m: "notify.mobile_app_diego", r: "ok", s: i % 5 === 0 ? 2 : 1, b: "cycle", d: 4 + (i * 7) % 40, tr: [1] });
+        window.__dl.log.push({ t: now - i * 86400, g: "notify.familie", m: "notify.mobile_app_leo", r: "ok", s: i % 5 === 0 ? 2 : 1, b: "cycle", d: 4 + (i * 7) % 40, tr: [1] });
         window.__dl.log.push({ t: now - i * 86400 + 5, g: "notify.familie", m: "notify.mobile_app_partnerin", r: i <= 2 ? "failed" : "ok", s: i <= 2 ? 0 : i % 4 === 0 ? 3 : 1, b: i === 6 ? "test" : "cycle", d: i <= 2 ? undefined : 9 + (i * 11) % 90, tr: [1, 2] });
       }
     }
@@ -627,7 +627,7 @@
         // Nach dem Speichern lädt HA die Anlage neu: sie fehlt kurz in der Antwort und hat danach eine neue Kennung (instance)
         version: "1.20.0",
         systems: window.__systems.filter((s) => !(window.__reload && window.__reload.id === s.entry_id && Date.now() < window.__reload.until)).map(({ code, pcodes, instance, event_notify_own, ...s }) => ({ ...s, instance: instance || "i0", event_notify: eventNotify(event_notify_own), wizard: wzPayload(s.wizard) })), sensors,
-        users: [{ id: "u_anna", name: "Anna" }, { id: "u_diego", name: "Diego" }, { id: "u_gast", name: "Gast" }], presets: window.__presets, notify: window.__notify, display: { names_with_device: window.__namesWithDevice !== false, use_display_names: window.__useAliases !== false }, auto_backup: window.__autoBackup || { enabled: true, every: "weekly" },
+        users: [{ id: "u_anna", name: "Anna" }, { id: "u_leo", name: "Leo" }, { id: "u_gast", name: "Gast" }], presets: window.__presets, notify: window.__notify, display: { names_with_device: window.__namesWithDevice !== false, use_display_names: window.__useAliases !== false }, auto_backup: window.__autoBackup || { enabled: true, every: "weekly" },
         selftest: window.__systems.length ? selftestPayload() : null,
         healthchecks: window.__systems.length ? window.__healthchecks.map((i) => ({ ...i, log: window.__hcLogBrief(i) })) : [], healthcheck_max: 5,
         plans: window.__planPayload(msg.plan_revs, msg.plan_tag),
@@ -673,13 +673,13 @@
       // Erfundene Alarme: einer quittiert (Fenster, Bewegung, Fenster wieder zu), optional ein laufender (?alarm=open)
       const ago = (min) => (off) => iso(min * 60e3 - off * 1000);
       const c = ago(95);
-      const closed = { id: c(0), start: c(0), end: c(190), ended_by: "Diego", mode: "away", sensor: "binary_sensor.fenster_bad", entries: [
+      const closed = { id: c(0), start: c(0), end: c(190), ended_by: "Leo", mode: "away", sensor: "binary_sensor.fenster_bad", entries: [
         { t: c(0), kind: "sensor", sensor: "binary_sensor.fenster_bad", to: "on" },
         { t: c(1), kind: "state", state: "triggered", sensor: "binary_sensor.fenster_bad" },
         { t: c(80), kind: "sensor", sensor: "binary_sensor.bewegung_flur", to: "on" },
         { t: c(95), kind: "sensor", sensor: "binary_sensor.bewegung_flur", to: "off" },
         { t: c(180), kind: "sensor", sensor: "binary_sensor.fenster_bad", to: "off" },
-        { t: c(190), kind: "state", state: "disarmed", by: "Diego" },
+        { t: c(190), kind: "state", state: "disarmed", by: "Leo" },
       ] };
       const r = ago(2);
       const running = { id: r(0), start: r(0), end: null, ended_by: null, mode: "away", sensor: "binary_sensor.garagentor", entries: [
@@ -691,7 +691,7 @@
       ] };
       // Wiedergabe auf dem Plan (1.121.0, ?replay=sample): ein Alarm mit Abbild des Plans und Vorlauf, über zwei Stockwerke
       const p = ago(200);
-      const replayed = { id: p(0), start: p(0), end: p(23), ended_by: "Diego", mode: "away", sensor: "binary_sensor.terrassentuer", replay: { plan: true, pre: true }, entries: [
+      const replayed = { id: p(0), start: p(0), end: p(23), ended_by: "Leo", mode: "away", sensor: "binary_sensor.terrassentuer", replay: { plan: true, pre: true }, entries: [
         { t: p(-0.4), kind: "sensor", sensor: "binary_sensor.terrassentuer", to: "on" },
         { t: p(0), kind: "state", state: "triggered", sensor: "binary_sensor.terrassentuer" },
         { t: p(4), kind: "sensor", sensor: "binary_sensor.bewegung_wohnzimmer", to: "on" },
@@ -700,7 +700,7 @@
         { t: p(16), kind: "sensor", sensor: "binary_sensor.fenster_bad", to: "on" },
         { t: p(19), kind: "sensor", sensor: "binary_sensor.bewegung_garage", to: "on" },
         { t: p(21), kind: "sensor", sensor: "binary_sensor.fenster_gast", to: "on" },
-        { t: p(23), kind: "state", state: "disarmed", by: "Diego" },
+        { t: p(23), kind: "state", state: "disarmed", by: "Leo" },
       ] };
       window.__replayOf = { [replayed.id]: () => ({
         plan: { floors: window.__sampleFloors().map((f) => (f.id === "fl_aaaaaaaa0002" ? { ...f, marks: f.marks.filter((m) => m.e !== "binary_sensor.fenster_bad").map((m) => (m.e === "binary_sensor.bewegung_flur" ? { ...m, x: 200, y: 250 } : m)),
@@ -1494,22 +1494,22 @@
       const needCode = sys.has_code && (msg.mode === "off" || sys.code_arm_required);
       if (needCode && !Object.values(sys.pcodes).includes(msg.code)) throw err("invalid_code", "Wrong code");
       if (msg.mode === "off") {
-        window.__setState(sys.entity_id, "disarmed", { arm_mode: null, changed_by: "Diego", deadline: null, triggered_by: null });
-        sys.events.unshift({ t: new Date().toISOString(), state: "disarmed", mode: null, by: "Diego" });
+        window.__setState(sys.entity_id, "disarmed", { arm_mode: null, changed_by: "Leo", deadline: null, triggered_by: null });
+        sys.events.unshift({ t: new Date().toISOString(), state: "disarmed", mode: null, by: "Leo" });
         return { ok: true };
       }
       const openOk = (id) => sys.sensor_options[id]?.open_ok ?? (window.__presets[SENSORS[id]?.type] || []).includes("open_ok");
       if ((sys.zones[msg.mode] || []).some((id) => states[id]?.state === "on" && !openOk(id))) throw err("open_sensors", "Open sensors");
       const delay = sys.mode_settings[msg.mode]?.exit_delay || 0;
-      if (delay) window.__setState(sys.entity_id, "arming", { arm_mode: msg.mode, changed_by: "Diego", deadline: new Date(Date.now() + delay * 1000).toISOString() });
-      else window.__setState(sys.entity_id, ARM_STATE[msg.mode], { arm_mode: msg.mode, changed_by: "Diego", deadline: null });
-      sys.events.unshift({ t: new Date().toISOString(), state: delay ? "arming" : ARM_STATE[msg.mode], mode: msg.mode, by: "Diego" });
+      if (delay) window.__setState(sys.entity_id, "arming", { arm_mode: msg.mode, changed_by: "Leo", deadline: new Date(Date.now() + delay * 1000).toISOString() });
+      else window.__setState(sys.entity_id, ARM_STATE[msg.mode], { arm_mode: msg.mode, changed_by: "Leo", deadline: null });
+      sys.events.unshift({ t: new Date().toISOString(), state: delay ? "arming" : ARM_STATE[msg.mode], mode: msg.mode, by: "Leo" });
       return { ok: true };
     }
     if (msg.type === "alarmageddon/acknowledge") {
       if (states[sys.entity_id]?.state !== "triggered") throw err("not_triggered", "There is no running alarm");
       const mode = states[sys.entity_id].attributes.arm_mode;
-      window.__setState(sys.entity_id, mode ? ARM_STATE[mode] : "disarmed", { arm_mode: mode || null, changed_by: "Diego", deadline: null, triggered_by: null });
+      window.__setState(sys.entity_id, mode ? ARM_STATE[mode] : "disarmed", { arm_mode: mode || null, changed_by: "Leo", deadline: null, triggered_by: null });
       return { ok: true };
     }
     throw err("unknown_command");
@@ -1518,7 +1518,7 @@
   // ?admin=0: ein Benutzer ohne Administratorrechte (nur für die Dashboard-Karte "Plan"; das Panel gibt es für ihn nicht)
   const IS_ADMIN = params.get("admin") !== "0";
   function makeHass() {
-    return { states: { ...states }, services: SERVICES, entities: { ...entities }, language: lang, locale: { language: lang }, user: { id: "u_diego", name: "Diego", is_admin: IS_ADMIN }, themes: { darkMode: params.get("theme") === "dark" }, callWS, fetchWithAuth: (path, init) => window.hass_fetchWithAuth(path, init) };
+    return { states: { ...states }, services: SERVICES, entities: { ...entities }, language: lang, locale: { language: lang }, user: { id: "u_leo", name: "Leo", is_admin: IS_ADMIN }, themes: { darkMode: params.get("theme") === "dark" }, callWS, fetchWithAuth: (path, init) => window.hass_fetchWithAuth(path, init) };
   }
   // Eigene Töne (1.39.0): die Liste des Servers und das Hochladen per HTTP (hass.fetchWithAuth); Regeln wie auf dem Server in klein
   window.__customSounds = params.get("sounds") === "1" ? [{ id: "custom_0123456789ab", name: "Haustür-Sirene", seconds: 4.2, size: 370000, url: "/alarmageddon_custom/custom_0123456789ab.wav" }] : [];

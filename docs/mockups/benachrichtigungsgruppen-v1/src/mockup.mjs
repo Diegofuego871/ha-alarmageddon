@@ -45,7 +45,7 @@ const SETUP = `return import(new URL('/alarmageddon_panel/common.js', location.h
   \`;
   r.appendChild(css);
 
-  const SV = ['notify.mobile_app_diegos_iphone', 'notify.mobile_app_sandras_iphone', 'notify.mobile_app_ipad_wohnzimmer', 'notify.mobile_app_gastzimmer', 'notify.telegram_familie'];
+  const SV = ['notify.mobile_app_leos_iphone', 'notify.mobile_app_sandras_iphone', 'notify.mobile_app_ipad_wohnzimmer', 'notify.mobile_app_gastzimmer', 'notify.telegram_familie'];
   const short = (s) => s.replace('notify.', '');
   const GROUPS = [
     { name: 'Familie', svc: 'notify.familie', members: [SV[0], SV[1]], yaml: false },

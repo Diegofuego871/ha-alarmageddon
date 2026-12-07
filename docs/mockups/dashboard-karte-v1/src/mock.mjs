@@ -42,14 +42,14 @@ const CSS = `
 // Aufnahme der echten Kacheln in verschiedenen Zuständen; "Alarmanlage Wohnung" ist die Anlage "Haus" des Nachbaus
 async function capture(lang) {
   const s = await open(browser, { mobile: false, lang, theme: "dark", size: { width: 1440, height: 900 } });
-  await s.sim(`window.__systems[0].title = 'Alarmanlage Wohnung'; window.__systems[0].modes = ['home', 'away']; for (const id of Object.keys(window.hass.states)) if (id.endsWith('_batterie')) window.__setState(id, '80'); window.__setState('binary_sensor.garagentor', 'off'); for (const sys of window.__systems) for (const e of sys.events) if (e.by === 'Diego') e.by = 'Marco';`);
+  await s.sim(`window.__systems[0].title = 'Alarmanlage Wohnung'; window.__systems[0].modes = ['home', 'away']; for (const id of Object.keys(window.hass.states)) if (id.endsWith('_batterie')) window.__setState(id, '80'); window.__setState('binary_sensor.garagentor', 'off'); for (const sys of window.__systems) for (const e of sys.events) if (e.by === 'Leo') e.by = 'Marco';`);
   const state = async (st, attrs) => {
     await s.sim(`window.__setState('alarm_control_panel.haus', ${JSON.stringify(st)}, ${JSON.stringify({ changed_by: "Marco", triggered_by: null, deadline: null, ...attrs })})`);
     await s.frame.evaluate(() => document.querySelector("alarmageddon-panel")._fetch());
     await s.page.waitForTimeout(500);
   };
   const grab = () => s.ev(`
-    const fix = (h) => h.replaceAll('Diego', 'Marco');
+    const fix = (h) => h.replaceAll('Leo', 'Marco');
     const card = r.querySelector('[data-system="e_haus"]').outerHTML;
     const status = r.querySelector('.ag-status')?.outerHTML || '';
     const band = r.querySelector('.ag-alarm')?.outerHTML || '';

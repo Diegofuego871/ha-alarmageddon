@@ -17,7 +17,7 @@ Repository kopieren (nichts ist zu löschen). Danach die Prüfungen aus `CLAUDE.
 | Wunsch | Umsetzung |
 | --- | --- |
 | Der Rotton der Alarmansicht passt nicht zum neuen Farbkonzept (Handy geprüft, bitte beides ansehen) | Alarmband mit Verlauf und rotem Rand wie die scharfe Kachel, eigene Mischung im dunklen Design; die Kachel bleibt im Alarm rot (`ag-alarmed`); geprüft auf Handy und Desktop, hell und dunkel |
-| Unter "Alarm" steht "seit 07:16 · Diego": sieht aus, als hätte Diego ausgelöst | Erste Zeile: "seit …" und der Auslöser. Zweite Zeile: "<Modus> scharf seit … · <Name>". Neue Attribute `armed_at`, `armed_by` |
+| Unter "Alarm" steht "seit 07:16 · Leo": sieht aus, als hätte Leo ausgelöst | Erste Zeile: "seit …" und der Auslöser. Zweite Zeile: "<Modus> scharf seit … · <Name>". Neue Attribute `armed_at`, `armed_by` |
 | Im Protokoll gehen die Striche wieder durch die Symbole | Linienstücke je Zeile über und unter dem Symbol, enden davor; keine durchgehende Linie mehr |
 | Das Fenster jede Sekunde aktualisieren | `LogUi._poll`: 1 Sekunde bei laufendem Alarm, sonst 5 |
 | Zeitraum wählen auf dem Handy: beide Daten in einer Zeile unter der Auswahl | `.ag-ldates`: eigene Zeile, gleich breit |

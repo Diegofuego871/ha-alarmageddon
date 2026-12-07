@@ -1130,7 +1130,7 @@ class AlarmageddonPanel extends HTMLElement {
       sub.push(esc(this._t("since", { time: this._fmtTime(attrs.state_since || st.last_changed) })));
     }
     // Während Eingangsverzögerung und Alarm steht hier, was ausgelöst hat. Wer scharf geschaltet hat, steht in einer eigenen Zeile
-    // darunter (1.11.0): vorher stand "Alarm · seit 07:16 · Diego", als hätte Diego den Alarm ausgelöst.
+    // darunter (1.11.0): vorher stand "Alarm · seit 07:16 · Leo", als hätte Leo den Alarm ausgelöst.
     const alarmish = state === "pending" || state === "triggered";
     if (alarmish && attrs.triggered_by) sub.push(esc(this._name(attrs.triggered_by)));
     else if (attrs.changed_by && (!alarmish || !attrs.arm_mode)) sub.push(esc(attrs.changed_by));

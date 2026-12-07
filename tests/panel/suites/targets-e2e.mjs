@@ -67,7 +67,7 @@ for (const lang of ["de", "en"]) {
       await s.waitFor(`return !!r.querySelector('${box} .ag-warntext')`);
       await s.tap(`${box} [data-nt="kt-reset"]`);
       check(`${tag}: "Zurücksetzen" nimmt die Warnung weg und kehrt zum Standard zurück`, await s.waitFor(`const b=r.querySelector('${box}'); return !b.querySelector('.ag-warntext') && b.querySelectorAll('.ag-ntk-pills .ag-rpill').length > 0 && r.host.notify.draft.types.${kind}.targets.length === 0`));
-      await s.ev(`const d=r.host.notify.draft; d.types.${kind}.targets=[d.types.${kind}.targets[0] || 'notify.mobile_app_diego']; r.host.notify.render(); return 1`);
+      await s.ev(`const d=r.host.notify.draft; d.types.${kind}.targets=[d.types.${kind}.targets[0] || 'notify.mobile_app_leo']; r.host.notify.render(); return 1`);
       await s.tap(`${box} [data-nt="kt-del"]`);
       await s.waitFor(`return !!r.querySelector('${box} .ag-warntext')`);
       await applyKind();

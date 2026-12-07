@@ -8,14 +8,14 @@ const T = {
   de: { moreTitles: ["Plan", "Routinen", "Codes pro Person", "Eigene Töne", "HealthCheck", "Dashboard-Karte"], tAlarm: "Alarmmeldung", tMaint: "Wartungsmeldung", tMsgAlarm: "Testmeldung Alarm", tMsgMaint: "Testmeldung Wartung", monAdd: "Messwerte hinzufügen", monChosen: "gewählt", more: "Weitere Funktionen", openCfg: "Konfiguration öffnen", welcome: "Willkommen bei Alarmageddon", welcomeShort: "Willkommen", title: "Einrichtungsassistent", start: "Los geht's", next: "Weiter", finish: "Fertig", skipCode: "Ohne Code weiter",
     askTitle: "Assistent später fortsetzen?", later: "Später", stepOf: (n, total) => `Schritt ${n} von ${total}`, chapter: "Einrichtungsassistent", del: "Anlage löschen",
     stDone: "Abgeschlossen", stLater: "Verschoben bis", stHidden: "Ausgeblendet, bei Schritt 4", run: "Assistent starten", resume: "Fortsetzen", restart: "Von vorn", hideNow: "Nicht mehr anzeigen",
-    dirty: "Ungespeicherte Änderungen", chosen: (n, total) => `${n} von ${total} gewählt`, lockRow: "Schloss · nur Anzeige", codeSome: "Codes dieser Anlage: Diego", codeAnna: "Codes dieser Anlage: Anna", codeWhen: "Wann der Code verlangt wird", sumPresets: "Standard-Voreinstellungen", sumCode: "Diego",
-    siren: "Sirene 3 Minuten", sound: "Alarmton", sumZones: "3 Sensoren · Eingang: Haustür · Verlassen: 60 s · Deaktivieren: 45 s", sumNotify: "an diego · 9 von 10 Meldungen an",
+    dirty: "Ungespeicherte Änderungen", chosen: (n, total) => `${n} von ${total} gewählt`, lockRow: "Schloss · nur Anzeige", codeSome: "Codes dieser Anlage: Leo", codeAnna: "Codes dieser Anlage: Anna", codeWhen: "Wann der Code verlangt wird", sumPresets: "Standard-Voreinstellungen", sumCode: "Leo",
+    siren: "Sirene 3 Minuten", sound: "Alarmton", sumZones: "3 Sensoren · Eingang: Haustür · Verlassen: 60 s · Deaktivieren: 45 s", sumNotify: "an leo · 9 von 10 Meldungen an",
     sumActions: "nur die Alarmmeldung", found: "Gefunden: 3 Sensoren", entry: "Eingangsverzögerung", modes: ["Anwesend", "Abwesend", "Nacht"] },
   en: { moreTitles: ["Floor plan", "Routines", "Codes per person", "Your own sounds", "HealthCheck", "Dashboard card"], tAlarm: "Alarm notification", tMaint: "Maintenance notification", tMsgAlarm: "Test notification: alarm", tMsgMaint: "Test notification: maintenance", monAdd: "Add measurements", monChosen: "chosen", more: "More features", openCfg: "Open configuration", welcome: "Welcome to Alarmageddon", welcomeShort: "Welcome", title: "Setup assistant", start: "Let's go", next: "Next", finish: "Finish", skipCode: "Continue without code",
     askTitle: "Continue the assistant later?", later: "Later", stepOf: (n, total) => `Step ${n} of ${total}`, chapter: "Setup assistant", del: "Delete alarm system",
     stDone: "Completed", stLater: "Postponed until", stHidden: "Hidden, at step 4", run: "Start assistant", resume: "Continue", restart: "Start over", hideNow: "Don't show again",
-    dirty: "Unsaved changes", chosen: (n, total) => `${n} of ${total} chosen`, lockRow: "Lock · display only", codeSome: "Codes of this alarm system: Diego", codeAnna: "Codes of this alarm system: Anna", codeWhen: "When the code is needed", sumPresets: "Standard presets", sumCode: "Diego",
-    siren: "Siren 3 minutes", sound: "Alarm sound", sumZones: "3 sensors · entry: Haustür · leave: 60 s · disarm: 45 s", sumNotify: "to diego · 9 of 10 notifications on",
+    dirty: "Unsaved changes", chosen: (n, total) => `${n} of ${total} chosen`, lockRow: "Lock · display only", codeSome: "Codes of this alarm system: Leo", codeAnna: "Codes of this alarm system: Anna", codeWhen: "When the code is needed", sumPresets: "Standard presets", sumCode: "Leo",
+    siren: "Siren 3 minutes", sound: "Alarm sound", sumZones: "3 sensors · entry: Haustür · leave: 60 s · disarm: 45 s", sumNotify: "to leo · 9 of 10 notifications on",
     sumActions: "only the alarm notification", found: "Found: 3 sensors", entry: "Entry delay", modes: ["Home", "Away", "Night"] },
 };
 const DOOR = "binary_sensor.haustuer";
@@ -134,7 +134,7 @@ for (const lang of ["de", "en"]) {
     } else {
       check(`${tag}: Desktop: Schritte davor erledigt und wählbar, danach gesperrt`, await s.ev("const li=[...r.querySelectorAll('.ag-wz-steps li')]; const i=li.findIndex((x) => x.classList.contains('cur')); return i === 6 && li.slice(0, 6).every((x) => x.classList.contains('done') && !x.querySelector('button').disabled) && li.slice(7).every((x) => x.querySelector('button').disabled)"));
     }
-    check(`${tag}: Meldungen der Anlage vorgewählt: Empfänger der Alarme (diego), zwei Gruppen`, await s.waitFor("const g=r.querySelectorAll('.ag-recip'); return g.length === 2 && g[0].dataset.group === 'alarm_targets' && g[0].querySelector('.ag-rpill')?.innerText.includes('diego') && g[1].dataset.group === 'maintenance_targets'"));
+    check(`${tag}: Meldungen der Anlage vorgewählt: Empfänger der Alarme (leo), zwei Gruppen`, await s.waitFor("const g=r.querySelectorAll('.ag-recip'); return g.length === 2 && g[0].dataset.group === 'alarm_targets' && g[0].querySelector('.ag-rpill')?.innerText.includes('leo') && g[1].dataset.group === 'maintenance_targets'"));
     await s.ctx.close();
 
     // ----- Erneut starten: was eingerichtet ist, ist vorgewählt -----
@@ -276,7 +276,7 @@ for (const lang of ["de", "en"]) {
     // Seit 1.89.0: mit einem Code die Schalter dazu, ohne Code noch keine. Seit 1.90.0 keine Zeile "Hauptcode" mehr (Entscheid des Nutzers: abgeschafft)
     check(`${tag}: Code: keine Zeile "Hauptcode", noch keine Schalter`, await s.ev(`const sl=r.querySelector('.ag-wz-slot'); return !sl.querySelector('.ag-mainrow, [data-sys^="main-"]') && !sl.querySelector('.ag-toggle')`));
     await s.tap('[data-wz="code-add"]');
-    check(`${tag}: "Code hinzufügen" öffnet das Fenster der Codes, mit dem eigenen Benutzer und Namen vorbelegt`, await s.waitFor("const d=r.getElementById('ag-codes'); return d.open && d.querySelector('[data-key=\"name\"]').value === 'Diego' && d.querySelector('select[data-key=\"user_id\"]').value === 'u_diego'"));
+    check(`${tag}: "Code hinzufügen" öffnet das Fenster der Codes, mit dem eigenen Benutzer und Namen vorbelegt`, await s.waitFor("const d=r.getElementById('ag-codes'); return d.open && d.querySelector('[data-key=\"name\"]').value === 'Leo' && d.querySelector('select[data-key=\"user_id\"]').value === 'u_leo'"));
     await (await s.el("#ag-cf-code")).fill("4826");
     await (await s.el("#ag-cf-code2")).fill("4826");
     await s.tap('#ag-codes [data-sys="code-save"]');
@@ -321,7 +321,7 @@ for (const lang of ["de", "en"]) {
     if (mobile) check(`${tag}: Handy: die zwei Testknöpfe teilen sich die Breite`, await s.ev("const b=[...r.querySelectorAll('[data-wz=\"nt-test\"]')].map((x) => x.getBoundingClientRect()); return Math.abs(b[0].width - b[1].width) < 2 && Math.abs(b[0].top - b[1].top) < 2 && b[0].width > 120"));
     await s.tap('[data-wz="next"]');
     const nt = (await H.waitStep("actions")) && (await s.sim("return JSON.parse(JSON.stringify(window.__notify))"));
-    check(`${tag}: gespeichert: Wartung an partnerin, "Batterie schwach" aus, Alarme weiter an diego`, !!nt && nt.maintenance_targets.includes("notify.mobile_app_partnerin") && nt.types.battery_low.enabled === false && J(nt.alarm_targets) === J(["notify.mobile_app_diego"]), J(nt && { m: nt.maintenance_targets, b: nt.types.battery_low }));
+    check(`${tag}: gespeichert: Wartung an partnerin, "Batterie schwach" aus, Alarme weiter an leo`, !!nt && nt.maintenance_targets.includes("notify.mobile_app_partnerin") && nt.types.battery_low.enabled === false && J(nt.alarm_targets) === J(["notify.mobile_app_leo"]), J(nt && { m: nt.maintenance_targets, b: nt.types.battery_low }));
 
     // Alarmaktionen: der echte Editor, Schnellwahl ohne Licht
     check(`${tag}: Alarmaktionen: der Editor der Aktionen ist eingebettet (Ablauf des Alarms, nicht Überwachung), Schnellwahl Sirene und Alarmton`, await s.waitFor(`const slot=r.querySelector('.ag-wz-slot'); const q=[...slot.querySelectorAll('[data-wz="quick"]')].map((b) => b.innerText.trim());
@@ -391,8 +391,8 @@ for (const lang of ["de", "en"]) {
     check(`${tag}: Zusammenfassung: Modi, Sensoren mit Eingang und Zeiten, Voreinstellungen, Code (seit 1.90.0 nur Codes pro Person), Meldungen, Aktionen`, sum[0].includes(t.modes[2]) && sum[1] === t.sumZones && sum[2] === t.sumPresets && sum[3] === t.sumCode && sum[4] === t.sumNotify && sum[5] === t.sumActions, J(sum));
     check(`${tag}: Ausprobieren: Test der Aktionen, Testmeldung, Bereit zum Scharfschalten je Modus`, await s.ev("return !!r.querySelector('[data-wz=\"wf-test\"]') && !!r.querySelector('[data-wz=\"nt-test\"]') && r.querySelectorAll('.ag-wz-readyrow .ag-rchip').length === 3"));
     const tryRows = await s.ev("return [...r.querySelectorAll('[data-wz=\"nt-test\"]')].map((b) => { const row=b.closest('.ag-setrow'); return { g: b.dataset.group, b: row.querySelector('b').textContent, s: row.querySelector('small').textContent, off: b.disabled }; })");
-    check(`${tag}: Ausprobieren: zwei Testmeldungen, "${t.tMsgAlarm}" an diego, "${t.tMsgMaint}" an partnerin`, J(tryRows.map((x) => [x.g, x.b, x.off])) === J([["alarm", t.tMsgAlarm, false], ["maintenance", t.tMsgMaint, false]])
-      && tryRows[0].s.includes("diego") && !tryRows[0].s.includes("partnerin") && tryRows[1].s.includes("partnerin") && !tryRows[1].s.includes("diego"), J(tryRows));
+    check(`${tag}: Ausprobieren: zwei Testmeldungen, "${t.tMsgAlarm}" an leo, "${t.tMsgMaint}" an partnerin`, J(tryRows.map((x) => [x.g, x.b, x.off])) === J([["alarm", t.tMsgAlarm, false], ["maintenance", t.tMsgMaint, false]])
+      && tryRows[0].s.includes("leo") && !tryRows[0].s.includes("partnerin") && tryRows[1].s.includes("partnerin") && !tryRows[1].s.includes("leo"), J(tryRows));
     await s.sim("window.__testNotify = []; return 1");
     await s.tap('[data-wz="nt-test"][data-group="maintenance"]');
     check(`${tag}: Ausprobieren: "${t.tMsgMaint}" sendet an die Empfänger der Wartung`, await s.waitFor("return (window.parent.__testNotify || []).join() === 'group:maintenance'", 8000));

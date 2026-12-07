@@ -22,7 +22,7 @@ def attrs(hass: HomeAssistant) -> dict:
 async def test_state_since_is_set_on_a_change_and_not_on_a_repeated_state(hass: HomeAssistant, freezer) -> None:
     entry = await setup_alarm(hass)
     ctl = entry.runtime_data.controller
-    await ctl.async_arm("home", None, "Diego")
+    await ctl.async_arm("home", None, "Leo")
     await settle(hass)
     first = attrs(hass)["state_since"]
     assert dt_util.parse_datetime(first) is not None
@@ -38,7 +38,7 @@ async def test_state_since_is_set_on_a_change_and_not_on_a_repeated_state(hass: 
 async def test_state_since_survives_a_restart_and_does_not_take_the_time_of_the_restart(hass: HomeAssistant, freezer) -> None:
     entry = await setup_alarm(hass)
     ctl = entry.runtime_data.controller
-    await ctl.async_arm("home", None, "Diego")
+    await ctl.async_arm("home", None, "Leo")
     await settle(hass)
     before = attrs(hass)["state_since"]
     data = ctl.restore_data()
@@ -55,7 +55,7 @@ async def test_state_since_is_now_when_the_state_changed_during_the_restart(hass
     """Lief die Eingangsverzögerung während des Neustarts ab, wurde die Anlage erst jetzt zum Alarm."""
     entry = await setup_alarm(hass)
     ctl = entry.runtime_data.controller
-    await ctl.async_arm("home", None, "Diego")
+    await ctl.async_arm("home", None, "Leo")
     await settle(hass)
     data = {**ctl.restore_data(), "deadline": (dt_util.utcnow() - timedelta(seconds=5)).isoformat(), "state_since": "2020-01-01T00:00:00+00:00"}
     ctl.async_restore("pending", data)
@@ -68,7 +68,7 @@ async def test_state_since_is_now_when_the_state_changed_during_the_restart(hass
 async def test_an_older_stored_state_without_the_time_loads_without_error(hass: HomeAssistant) -> None:
     entry = await setup_alarm(hass)
     ctl = entry.runtime_data.controller
-    await ctl.async_arm("home", None, "Diego")
+    await ctl.async_arm("home", None, "Leo")
     await settle(hass)
     old = {k: v for k, v in ctl.restore_data().items() if k != "state_since"}
     ctl.state_since = None

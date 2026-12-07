@@ -17,8 +17,8 @@ const WEAK = [["1234", "sequence"], ["9753", "sequence"], ["0000", "same"], ["12
   ["1987", "year"], ["24121990", "date"], ["8395", null], ["52816", null], ["739164", null]];
 const EYE_OFF = "M2,5.27L3.28,4L20,20.72";
 const ALERT = "M13,14H11V10H13M13,18H11V16H13M1,21H23L12,2L1,21Z";
-// Weitere Codes im Nachbau: Bert mit Diego (der Server liefert den Namen des Benutzers, seit 1.100.0 also "Diego"), Chiara ohne Benutzer, david mit einem Benutzer, den es nicht mehr gibt, Émile ohne Benutzer
-const MORE = `const sys = window.__systems[0]; sys.codes.push({ id: 'c_bert', name: 'Diego', user_id: 'u_diego' }, { id: 'c_chiara', name: 'Chiara', user_id: null },
+// Weitere Codes im Nachbau: Bert mit Leo (der Server liefert den Namen des Benutzers, seit 1.100.0 also "Leo"), Chiara ohne Benutzer, david mit einem Benutzer, den es nicht mehr gibt, Émile ohne Benutzer
+const MORE = `const sys = window.__systems[0]; sys.codes.push({ id: 'c_bert', name: 'Leo', user_id: 'u_leo' }, { id: 'c_chiara', name: 'Chiara', user_id: null },
   { id: 'c_david', name: 'david', user_id: 'u_weg' }, { id: 'c_emile', name: 'Émile', user_id: null }); Object.assign(sys.pcodes, { c_bert: '5791', c_chiara: '8642', c_david: '3197', c_emile: '6420' }); return 1`;
 const NAMES = "return [...r.querySelectorAll('#ag-codelist tr[data-code]')].map((x) => x.querySelector('.ag-codename').innerText.trim())";
 const USERS = "return [...r.querySelectorAll('#ag-codelist tr[data-code]')].map((x) => x.querySelector('.ag-codeuser').innerText.trim())";
@@ -87,9 +87,9 @@ for (const [lang, mobile, width] of [["de", false, null], ["de", true, null], ["
   if (!width) await s.page.screenshot({ path: `${outDir}codes-list-${lang}-${mobile ? "mobile" : "desktop"}.png` });
 
   // ----- Sortieren -----
-  check(`${tag}: Sortierung: zuerst nach Name aufsteigend`, JSON.stringify(await s.ev(NAMES)) === JSON.stringify(sorted(["Anna", "Diego", "Chiara", "david", "Émile"])), JSON.stringify(await s.ev(NAMES)));
+  check(`${tag}: Sortierung: zuerst nach Name aufsteigend`, JSON.stringify(await s.ev(NAMES)) === JSON.stringify(sorted(["Anna", "Leo", "Chiara", "david", "Émile"])), JSON.stringify(await s.ev(NAMES)));
   await s.tap('#ag-codelist [data-sys="code-sort"][data-key="name"]');
-  check(`${tag}: Sortierung: Name noch einmal: absteigend, Kopf zeigt es an`, JSON.stringify(await s.ev(NAMES)) === JSON.stringify(sorted(["Anna", "Diego", "Chiara", "david", "Émile"], -1))
+  check(`${tag}: Sortierung: Name noch einmal: absteigend, Kopf zeigt es an`, JSON.stringify(await s.ev(NAMES)) === JSON.stringify(sorted(["Anna", "Leo", "Chiara", "david", "Émile"], -1))
     && await s.ev("return r.querySelector('#ag-codelist th:has([data-key=\"name\"])').getAttribute('aria-sort') === 'descending'"), JSON.stringify(await s.ev(NAMES)));
   for (const [dir, label] of [[1, "aufsteigend"], [-1, "absteigend"]]) {
     await s.tap('#ag-codelist [data-sys="code-sort"][data-key="user"]');
@@ -100,8 +100,8 @@ for (const [lang, mobile, width] of [["de", false, null], ["de", true, null], ["
   }
 
   // ----- Suche -----
-  await (await s.el('#ag-codelist [data-sys="code-search"]')).fill("diego");
-  check(`${tag}: Suche nach dem Benutzer findet die Person, das Feld behält den Fokus`, await s.waitFor(`${NAMES.replace("return ", "const n=")}; return n.length === 1 && n[0] === 'Diego' && r.activeElement?.dataset.sys === 'code-search'`));
+  await (await s.el('#ag-codelist [data-sys="code-search"]')).fill("leo");
+  check(`${tag}: Suche nach dem Benutzer findet die Person, das Feld behält den Fokus`, await s.waitFor(`${NAMES.replace("return ", "const n=")}; return n.length === 1 && n[0] === 'Leo' && r.activeElement?.dataset.sys === 'code-search'`));
   await (await s.el('#ag-codelist [data-sys="code-search"]')).fill("zzz");
   check(`${tag}: Suche ohne Treffer: Hinweis statt Tabelle`, await s.waitFor(`return !r.querySelector('#ag-codelist .ag-codetable') && r.querySelector('#ag-codelist .ag-codebody').innerText.includes(${JSON.stringify(t.noMatch)})`));
   await s.tap('#ag-codelist [data-sys="code-search-clear"]');
@@ -117,13 +117,13 @@ for (const [lang, mobile, width] of [["de", false, null], ["de", true, null], ["
   const form = await s.ev(`const d=r.getElementById('ag-codes'); const v=(k) => d.querySelector('[data-key="' + k + '"]'); return { title: d.querySelector('h3').innerText.trim(), user: v('user_id').value, name: v('name').value,
     code: v('code').value, code2: v('code2').value, types: [v('code').type, v('code2').type].join(), keep: d.innerText.includes(${JSON.stringify(t.keep)}), dirty: r.host._dlgDirty(d),
     other: [...v('user_id').options].some((o) => o.value === 'u_anna'), locked: v('name').disabled, note: !d.querySelector('.ag-codename-note').hidden }`);
-  check(`${tag}: Bearbeiten: Titel, Name und Benutzer stehen drin, beide Codefelder leer und verdeckt, Hinweis "leer lassen"`, form.title === t.edit && form.user === "u_diego" && form.name === "Diego" && form.locked && form.note && form.code === "" && form.code2 === "" && form.types === "password,password" && form.keep, JSON.stringify(form));
+  check(`${tag}: Bearbeiten: Titel, Name und Benutzer stehen drin, beide Codefelder leer und verdeckt, Hinweis "leer lassen"`, form.title === t.edit && form.user === "u_leo" && form.name === "Leo" && form.locked && form.note && form.code === "" && form.code2 === "" && form.types === "password,password" && form.keep, JSON.stringify(form));
   check(`${tag}: Bearbeiten: unverändert gilt nicht als Änderung; der Benutzer einer anderen Person ist nicht wählbar`, form.dirty === false && !form.other, JSON.stringify(form));
   // 1.100.0 (Wunsch des Nutzers 2026-11-29): mit Benutzer ist der Name gesperrt und folgt Home Assistant; ohne Benutzer ist er frei
   await (await s.el('#ag-codes [data-key="user_id"]')).selectOption("");
-  check(`${tag}: Benutzer entfernt: Namensfeld wird frei, Hinweis weg, Name bleibt stehen`, await s.ev("const d=r.getElementById('ag-codes'); const n=d.querySelector('[data-key=\"name\"]'); return !n.disabled && n.value === 'Diego' && d.querySelector('.ag-codename-note').hidden"));
-  await (await s.el('#ag-codes [data-key="user_id"]')).selectOption("u_diego");
-  check(`${tag}: Benutzer gewählt: Namensfeld zeigt seinen Namen und ist gesperrt, Hinweis da`, await s.ev("const d=r.getElementById('ag-codes'); const n=d.querySelector('[data-key=\"name\"]'); return n.disabled && n.value === 'Diego' && !d.querySelector('.ag-codename-note').hidden"));
+  check(`${tag}: Benutzer entfernt: Namensfeld wird frei, Hinweis weg, Name bleibt stehen`, await s.ev("const d=r.getElementById('ag-codes'); const n=d.querySelector('[data-key=\"name\"]'); return !n.disabled && n.value === 'Leo' && d.querySelector('.ag-codename-note').hidden"));
+  await (await s.el('#ag-codes [data-key="user_id"]')).selectOption("u_leo");
+  check(`${tag}: Benutzer gewählt: Namensfeld zeigt seinen Namen und ist gesperrt, Hinweis da`, await s.ev("const d=r.getElementById('ag-codes'); const n=d.querySelector('[data-key=\"name\"]'); return n.disabled && n.value === 'Leo' && !d.querySelector('.ag-codename-note').hidden"));
   await (await s.el('#ag-codes [data-key="user_id"]')).selectOption("");
   await (await s.el('#ag-codes [data-key="name"]')).fill("Bert B.");
   await s.tap('#ag-codes [data-sys="code-save"]');

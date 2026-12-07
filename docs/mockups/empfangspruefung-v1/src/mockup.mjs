@@ -59,7 +59,7 @@ async function browserSetup(r) {
   const WEEKS = ["Dez.", "Jan.", "Feb.", "März", "Apr.", "Mai", "Juni", "Juli", "Aug.", "Sep.", "Okt.", "Nov."];
   // je Monat die Stufe, mit der das Gerät bestätigt hat (s1 stiller Befehl, s2 Bild-Abruf, s3 Push-Aktion), miss = nicht erreichbar, na = nicht prüfbar, none = keine Prüfung
   const MEM = [
-    ["mobile_app_diegos_iphone", ["s1", "s1", "s1", "s1", "s1", "s1", "s1", "s1", "s1", "s1", "s1", "s1"]],
+    ["mobile_app_leos_iphone", ["s1", "s1", "s1", "s1", "s1", "s1", "s1", "s1", "s1", "s1", "s1", "s1"]],
     ["mobile_app_sandras_iphone", ["s1", "s1", "s2", "s1", "s1", "s1", "s2", "s1", "s1", "s1", "s2", "s1"]],
     ["mobile_app_ipad_wohnzimmer", ["s3", "s1", "s1", "s3", "s1", "s1", "s1", "s3", "s1", "s1", "s1", "s3"]],
     ["mobile_app_gastzimmer", ["s1", "s1", "s1", "none", "none", "miss", "miss", "miss", "miss", "miss", "miss", "miss"]],
@@ -88,7 +88,7 @@ async function browserSetup(r) {
         + '<div class="ag-sv-list"><div class="ag-sv-lbar"><div class="ag-seg small ag-sv-panes"><button class="on"><span>Ereignisse<span class="ag-sv-n">9</span></span></button><button><span>Alle Prüfungen<span class="ag-sv-n">48</span></span></button></div>'
         + '<label class="list-search">' + ic("search", 18) + '<input type="search" placeholder="Ereignisse durchsuchen" autocomplete="off"></label></div>'
         + '<div class="ag-sv-rows"><table class="ag-sv-table"><thead><tr><th class="c1">Zeit</th><th>Mitglied</th><th>Methode</th><th class="c5">Ergebnis</th><th class="c6">Auslöser</th></tr></thead><tbody><tr class="day"><td colspan="5">So, 1. Nov.</td></tr>'
-        + tr("10:00:03", "diegos_iphone", "1 Stiller Befehl", "bestätigt nach 4 s", "ok", "Zyklus")
+        + tr("10:00:03", "leos_iphone", "1 Stiller Befehl", "bestätigt nach 4 s", "ok", "Zyklus")
         + tr("10:00:03", "sandras_iphone", "2 Bild-Abruf", "bestätigt nach 14 s", "back", "Zyklus")
         + tr("10:00:03", "ipad_wohnzimmer", "3 Push-Aktion", "bestätigt nach 6 min", "report", "Zyklus")
         + tr("10:00:03", "gastzimmer", "1, 2, 3", "nicht bestätigt, Frist bis 13:00", "fail", "Zyklus")

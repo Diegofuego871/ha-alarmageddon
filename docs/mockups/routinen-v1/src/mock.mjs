@@ -38,7 +38,7 @@ const ROUTINES = [
   { icon: "lock", name: "Haus verlassen", when: "Wenn <b>Haustür-Schloss</b> abgeschlossen wird", then: "Anlage scharf: Abwesend", tags: [["none", "Zuletzt heute 07:41"]] },
   { icon: "lock", name: "Heimkommen", when: "Wenn <b>Haustür-Schloss</b> aufgeschlossen wird", then: "Anlage deaktivieren", tags: [["err", "Umgeht den Code", true], ["none", "Zuletzt gestern 18:12"]] },
   { icon: "toggle", name: "Gute Nacht", when: "Wenn <b>Nachtmodus</b> (Schalter) eingeschaltet wird", then: "Anlage scharf: Nacht", tags: [["none", "Noch nie ausgelöst"]] },
-  { icon: "person", name: "Alle weg", off: true, when: "Wenn <b>Diego</b> und <b>Anna</b> nicht mehr zu Hause sind", then: "Anlage scharf: Abwesend", tags: [["none", "Aus"]] },
+  { icon: "person", name: "Alle weg", off: true, when: "Wenn <b>Leo</b> und <b>Anna</b> nicht mehr zu Hause sind", then: "Anlage scharf: Abwesend", tags: [["none", "Aus"]] },
 ];
 const LIST = `<section class="ag-chap" id="mk-routines"><h3 class="ag-chap-t">Routinen</h3>
   <p class="ag-chap-h">Ein Gerät von Home Assistant schaltet diese Anlage, zum Beispiel ein Smart Lock beim Abschliessen. Eine Routine gilt nur für diese Anlage.</p>

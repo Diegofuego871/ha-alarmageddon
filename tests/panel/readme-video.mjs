@@ -1,6 +1,6 @@
 // Kurzfilme der README (kein Test): ein Alarm läuft live ab, Handy und Desktop, Englisch und Deutsch.
 // Aufruf im Wurzelverzeichnis: `node tests/panel/readme-video.mjs`; braucht ffmpeg. Ausgabe: docs/img/alarm-live-<handy|desktop>-<sprache>.gif
-// Nur erfundene Daten (CLAUDE.md): der Nachbau liefert sie, "Diego" wird hier durch "Marco" ersetzt.
+// Nur erfundene Daten (CLAUDE.md): der Nachbau liefert sie.
 import { mkdirSync, rmSync, readdirSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
@@ -33,19 +33,8 @@ async function scene(lang, mobile) {
   const alarm = (state, attrs = {}) => page.evaluate(([s, a]) => window.__setState("alarm_control_panel.haus", s, a), [state, attrs]);
   const iso = (offset = 0) => new Date(Date.now() + offset).toISOString();
 
-  // Der Nachbau nennt "Diego": jeder Text, der es enthält, zeigt stattdessen "Marco" (auch später gezeichnete)
-  await frame.evaluate(() => {
-    const root = document.querySelector("alarmageddon-panel").shadowRoot;
-    const fix = () => {
-      const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
-      for (let node = walker.nextNode(); node; node = walker.nextNode()) if (node.nodeValue.includes("Diego")) node.nodeValue = node.nodeValue.replaceAll("Diego", "Marco");
-    };
-    new MutationObserver(fix).observe(root, { childList: true, subtree: true, characterData: true });
-    fix();
-  });
   // Ausgangslage: Haus scharf (Abwesend), erfundener Name
-  await page.evaluate(() => { for (const s of window.__systems) for (const e of s.events) if (e.by === "Diego") e.by = "Marco"; });
-  await alarm("armed_away", { arm_mode: "away", changed_by: "Marco", armed_by: "Marco", armed_at: iso(-95 * 60e3), triggered_by: null, deadline: null });
+  await alarm("armed_away", { arm_mode: "away", changed_by: "Leo", armed_by: "Leo", armed_at: iso(-95 * 60e3), triggered_by: null, deadline: null });
   await frame.evaluate(() => document.querySelector("alarmageddon-panel")._fetch());
   await wait(page, 900);
   const t0 = (Date.now() - started) / 1000; // ab hier gilt der Film

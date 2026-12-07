@@ -66,7 +66,7 @@ for (const lang of ["de", "en"]) {
     check(`${tag}: Fenster: Schalter "Meldung senden" an, Standardtext in Titel und Text, Platzhalter mit {person}, ohne {alarm} und {sensor}`, fields.on && fields.title.includes("{name}") && fields.message.includes("{person}")
       && JSON.stringify(fields.tokens) === JSON.stringify(["{name}", "{mode}", "{person}", "{time}"]), JSON.stringify(fields));
     check(`${tag}: Fenster: Standard-Empfänger vorgewählt, nicht kritisch, "in Home Assistant stehen lassen", Klickziel Übersicht, Testmeldung; keine Knöpfe der Alarmmeldung, keine Wahl der Art`,
-      fields.pills.some((p) => p.includes("diego")) && fields.ownTargets && fields.crit === "false" && fields.persist && fields.click === "overview" && fields.test && fields.buttons === 0 && fields.kinds === 0, JSON.stringify(fields));
+      fields.pills.some((p) => p.includes("leo")) && fields.ownTargets && fields.crit === "false" && fields.persist && fields.click === "overview" && fields.test && fields.buttons === 0 && fields.kinds === 0, JSON.stringify(fields));
     await (await s.el('#ag-step [data-key="ntTitle"]')).fill("Zuhause: {mode} von {person}");
     check(`${tag}: Vorschau füllt die Platzhalter mit Beispielwerten (keine geschweifte Klammer bleibt)`, await s.waitFor(`const p=r.getElementById('ag-ntprev').textContent; return p.includes('Zuhause: ') && !/[{}]/.test(p)`), await s.ev("return r.getElementById('ag-ntprev').textContent"));
     await s.tap('#ag-step [data-wf="nt-crit"]');

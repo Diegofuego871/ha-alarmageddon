@@ -95,7 +95,7 @@ for (const lang of ["de", "en"]) {
     // ----- Benachrichtigungen und eigene Töne -----
     {
       const s = await open(browser, { mobile, lang, tab: "config", query: "&sounds=1" });
-      await s.sim("window.__delay = { 'alarmageddon/test_notify': 4000 }; window.__notify.maintenance_targets = ['notify.mobile_app_diego']; return 1");
+      await s.sim("window.__delay = { 'alarmageddon/test_notify': 4000 }; window.__notify.maintenance_targets = ['notify.mobile_app_leo']; return 1");
       await s.tap('[data-sub="notify"]');
       await s.waitFor("return !!r.querySelector('.ag-nt [data-nt=\"test\"]')");
       await cycle(s, "Testmeldung im Reiter Benachrichtigungen", '.ag-nt [data-nt="test"][data-kind="sensor_offline"]');

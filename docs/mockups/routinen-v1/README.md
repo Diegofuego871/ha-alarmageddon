@@ -53,6 +53,6 @@ Push-Knöpfen, Protokoll).
 ### Offen (Entscheid des Nutzers)
 
 1. Ist **Deaktivieren** in der ersten Version überhaupt dabei (mit Bestätigung und Marke), oder nur Scharfschalten und Quittieren?
-2. Mehrere Auslöser je Routine ("wenn Diego **oder** Anna …")? Meine Empfehlung: erst später; ein Auslöser je Routine, dafür viele Routinen.
+2. Mehrere Auslöser je Routine ("wenn Leo **oder** Anna …")? Meine Empfehlung: erst später; ein Auslöser je Routine, dafür viele Routinen.
 3. Bedingung "nur wenn die Anlage deaktiviert ist" (verhindert, dass "Schloss abgeschlossen" eine scharfe Anlage umschaltet)? Empfehlung: ja, als
    Schalter in der Routine, Standard an.

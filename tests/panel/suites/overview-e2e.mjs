@@ -73,7 +73,7 @@ for (const lang of ["de", "en"]) {
 
     // Kachel der Anlage: scharf roter Verlauf von unten, mit dem Modus dunkler (Anwesend < Nacht < Abwesend); deaktiviert grüner Verlauf
     const tint = async (state, mode) => {
-      await s.sim(`window.__setState("alarm_control_panel.haus", "${state}", { arm_mode: ${mode ? `"${mode}"` : "null"}, changed_by: "Diego", deadline: null })`);
+      await s.sim(`window.__setState("alarm_control_panel.haus", "${state}", { arm_mode: ${mode ? `"${mode}"` : "null"}, changed_by: "Leo", deadline: null })`);
       await s.page.waitForTimeout(300);
       return s.ev(`const c=r.querySelector('[data-system="e_haus"]'); const bg=getComputedStyle(c).backgroundImage; const m=bg.match(/color\\(srgb ([0-9. ]+) \\/ ([0-9.]+)\\)/); return bg.includes('gradient') && m ? { a: parseFloat(m[2]), rgb: m[1].split(' ').map(Number) } : null`);
     };
@@ -83,7 +83,7 @@ for (const lang of ["de", "en"]) {
     const seg4 = `const g=r.querySelector('[data-system="e_haus"] .ag-seg'); const bs=[...g.querySelectorAll('button')]; const on=g.querySelector('button.on').getBoundingClientRect(); const pill=g.querySelector('.ag-pill')?.getBoundingClientRect(); const icons=bs.filter((b) => { const i=b.querySelector('svg'), x=b.querySelector('span'); if (!i || getComputedStyle(i).display === 'none') return false; const a=i.getBoundingClientRect(), c=x.getBoundingClientRect(); return ${mobile ? "a.bottom <= c.top + 1" : "a.right <= c.left + 1"}; }).length; return bs.length === 4 && bs.every((b) => b.scrollWidth <= b.clientWidth + 1) && icons === 4 && !!pill && Math.abs(pill.left - on.left) + Math.abs(pill.right - on.right) < 3`;
     check(`${tag}: vier Modi: keine Beschriftung läuft in die nächste (${mobile ? "auf dem Handy das Symbol über dem Text" : "Symbol neben dem Text"}), die Kapsel sitzt um den gewählten Modus`, await s.waitFor(seg4));
     check(`${tag}: Kachel deaktiviert: grüner Verlauf`, !!aOff && aOff.rgb[1] > aOff.rgb[0], JSON.stringify(aOff));
-    await s.sim(`window.__setState("alarm_control_panel.haus", "disarmed", { arm_mode: null, changed_by: "Diego", deadline: null })`);
+    await s.sim(`window.__setState("alarm_control_panel.haus", "disarmed", { arm_mode: null, changed_by: "Leo", deadline: null })`);
 
     // Alarm: rotes Band zuoberst mit Deaktivieren
     await s.sim(`window.__setState("alarm_control_panel.haus", "triggered", { arm_mode: "home", triggered_by: "binary_sensor.fenster_kueche" })`);

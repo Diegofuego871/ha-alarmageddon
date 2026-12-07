@@ -301,7 +301,7 @@ async def test_a_running_alarm_stays_first_when_older_alarms_come_back(hass: Hom
 
 
 def _record(**kw: Any) -> dict[str, Any]:
-    return {"id": "2026-11-30T12:22:20+00:00", "start": "2026-11-30T12:22:20+00:00", "end": "2026-11-30T12:22:43+00:00", "ended_by": "Diego", "mode": "home", "sensor": WINDOW,
+    return {"id": "2026-11-30T12:22:20+00:00", "start": "2026-11-30T12:22:20+00:00", "end": "2026-11-30T12:22:43+00:00", "ended_by": "Leo", "mode": "home", "sensor": WINDOW,
             "entries": [{"t": "2026-11-30T12:22:20+00:00", "kind": "sensor", "sensor": WINDOW, "to": "on"}], "seen": False, **kw}
 
 

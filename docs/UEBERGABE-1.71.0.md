@@ -69,7 +69,7 @@ Wünsche und Entscheide des Nutzers vom 2026-11-20 nach dem Ausprobieren von 1.7
   geht **nichts** hinaus (sonst nähme `_send` die Empfänger einer Art). `alarmageddon/test_notify` nimmt `group` (`alarm`, `maintenance`) statt `kind`;
   genau eines von beiden, sonst `invalid_format`. Nur Administratoren wie bisher (`COMMANDS` in `test_security.py` unverändert gültig).
 - **Panel:** im Schritt "Meldungen" zwei Play-Knöpfe nebeneinander, "Alarmmeldung" und "Wartungsmeldung" (Handy je halbe Breite); unter "Ausprobieren"
-  zwei Zeilen "Testmeldung Alarm" und "Testmeldung Wartung", je mit ihren Empfängern ("An diego."). Ein Knopf ohne Empfänger seiner Gruppe (im
+  zwei Zeilen "Testmeldung Alarm" und "Testmeldung Wartung", je mit ihren Empfängern ("An leo."). Ein Knopf ohne Empfänger seiner Gruppe (im
   Entwurf der Seite) ist gesperrt. Wie bisher speichert der Knopf offene Änderungen der Seite still, bevor er sendet (`wizard.js _notifyTest(group)`);
   der Hinweis sagt nichts vom Speichern. `NotifyUi.test(null, null, group)` mit eigenem Schlüssel `nt:group:<gruppe>` für den Play-Knopf.
 

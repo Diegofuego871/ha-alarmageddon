@@ -2,8 +2,8 @@
 import { check, done, launch, open, outDir } from "../lib.mjs";
 
 const T = {
-  de: { tab: "Protokoll", first: "Fenster Bad hat angesprochen", ack: "Quittiert von Diego", running: "Läuft", alarms: "Alarme", events: "Alle Ereignisse", calm: "wieder ruhig" },
-  en: { tab: "Log", first: "Fenster Bad responded", ack: "Acknowledged by Diego", running: "Running", alarms: "Alarms", events: "All events", calm: "calm again" },
+  de: { tab: "Protokoll", first: "Fenster Bad hat angesprochen", ack: "Quittiert von Leo", running: "Läuft", alarms: "Alarme", events: "Alle Ereignisse", calm: "wieder ruhig" },
+  en: { tab: "Log", first: "Fenster Bad responded", ack: "Acknowledged by Leo", running: "Running", alarms: "Alarms", events: "All events", calm: "calm again" },
 };
 
 const browser = await launch();
@@ -24,13 +24,13 @@ for (const lang of ["de", "en"]) {
     check(`${tag}: drei Reiter über der Liste: Alarme (gewählt), Überwachung (seit 1.130.0) und Alle Ereignisse, ohne Anzahl`, await s.ev(`const b=[...r.querySelectorAll('.ag-log-seg [data-log="pane"]')]; const lab=b.map((e) => e.querySelector('span').textContent); return b.length === 3 && lab[0] === '${t.alarms}' && lab[2] === '${t.events}' && b[0].classList.contains('on') && !/\\d/.test(b[0].textContent) && !r.querySelector('.ag-chap-t') && !r.querySelector('[data-pane="alarms"].ag-log-pane').hidden && r.querySelector('[data-pane="events"].ag-log-pane').hidden`));
     check(`${tag}: die drei Reiter liegen genau unter den drei Hauptreitern (gleiche linke Kante, gleiche Breite; 1.133.0 auch am Computer)`, await s.ev(`const box=(q) => [...r.querySelectorAll(q)].map((x) => { const b=x.getBoundingClientRect(); return [b.left, b.width]; }); const a=box('.ag-tabs > button'), b=box('.ag-log-seg > button'); return a.length === 3 && b.length === 3 && a.every((x, i) => Math.abs(x[0] - b[i][0]) <= 1 && Math.abs(x[1] - b[i][1]) <= 1)`), JSON.stringify(await s.ev("return [...r.querySelectorAll('.ag-tabs > button, .ag-log-seg > button')].map((x) => [Math.round(x.getBoundingClientRect().left), Math.round(x.getBoundingClientRect().width)])")));
     check(`${tag}: die drei Reiter füllen die Leiste (gleich breit, auch am Handy), kein Text läuft über`, await s.ev(`const seg=r.querySelector('.ag-log-seg'); const b=[...seg.querySelectorAll(':scope > button')]; const w=b.map((x) => x.getBoundingClientRect().width); return b.length === 3 && Math.max(...w) - Math.min(...w) <= 1 && b.every((x) => x.scrollWidth <= x.clientWidth + 1) && seg.scrollWidth <= seg.clientWidth + 1`));
-    check(`${tag}: quittiert von Diego`, await s.ev(`return r.querySelector('.ag-inc-head .ag-tag.ok').textContent.trim() === '${t.ack}'`));
+    check(`${tag}: quittiert von Leo`, await s.ev(`return r.querySelector('.ag-inc-head .ag-tag.ok').textContent.trim() === '${t.ack}'`));
     check(`${tag}: zwei Bahnen (Fenster, Bewegung)`, await s.ev("const n=[...r.querySelectorAll('.ag-lg-row:not(.ag-lg-axisrow) .ag-lg-name')].map((e) => e.innerText.trim()); return n.length === 2 && n[0] === 'Fenster Bad' && n[1] === 'Bewegung Flur'"));
     check(`${tag}: Balken je Bahn, Fenster fast die ganze Dauer`, await s.ev("const rows=[...r.querySelectorAll('.ag-lg-row:not(.ag-lg-axisrow)')]; const w=(row) => parseFloat(row.querySelector('.ag-lg-bar').style.width); return rows.every((x) => x.querySelectorAll('.ag-lg-bar').length === 1) && w(rows[0]) > 90 && w(rows[1]) < 20"));
     check(`${tag}: Bewegung beginnt nach dem Fenster`, await s.ev("const rows=[...r.querySelectorAll('.ag-lg-row:not(.ag-lg-axisrow)')]; return parseFloat(rows[0].querySelector('.ag-lg-bar').style.left) === 0 && parseFloat(rows[1].querySelector('.ag-lg-bar').style.left) > 30"));
     check(`${tag}: Marken für Alarm und Quittieren`, await s.ev("return r.querySelectorAll('.ag-lg-mark').length / r.querySelectorAll('.ag-lg-row:not(.ag-lg-axisrow)').length === 2"));
     check(`${tag}: Zeitachse mit drei Uhrzeiten`, await s.ev("return r.querySelectorAll('.ag-lg-axis span').length === 3 && /\\d{2}:\\d{2}:\\d{2}/.test(r.querySelector('.ag-lg-axis span').textContent)"));
-    check(`${tag}: Reihenfolge mit sechs Einträgen`, await s.ev(`const li=[...r.querySelectorAll('.ag-seq-item')]; return li.length === 6 && li[0].innerText.includes('${t.first}') && li[2].innerText.includes('Bewegung Flur') && li[5].innerText.includes('Diego') && li[3].innerText.includes('${t.calm}')`));
+    check(`${tag}: Reihenfolge mit sechs Einträgen`, await s.ev(`const li=[...r.querySelectorAll('.ag-seq-item')]; return li.length === 6 && li[0].innerText.includes('${t.first}') && li[2].innerText.includes('Bewegung Flur') && li[5].innerText.includes('Leo') && li[3].innerText.includes('${t.calm}')`));
     check(`${tag}: Abstand zum Anfang`, await s.ev("const li=[...r.querySelectorAll('.ag-seq-item time small')]; return li.length === 6 && /\\+/.test(li[2].textContent) && !/\\+/.test(li[0].textContent)"));
     // Reiter "Alle Ereignisse": die Liste der Ereignisse mit ihren Filtern
     await s.tap('[data-log="pane"][data-pane="events"]');

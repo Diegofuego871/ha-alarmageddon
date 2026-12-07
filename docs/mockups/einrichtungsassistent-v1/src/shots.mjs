@@ -381,7 +381,7 @@ async function shot(name, { mobile = false, variant = "b", sub = "system", query
     // Erfundene Namen, keine Herstellernamen (CLAUDE.md)
     const walker = document.createTreeWalker(r, NodeFilter.SHOW_TEXT);
     for (let n = walker.nextNode(); n; n = walker.nextNode()) {
-      n.nodeValue = n.nodeValue.replaceAll("Diego", "Marco").replaceAll("diego", "marco").replaceAll("partnerin", "anna").replaceAll("Sonos", "Lautsprecher");
+      n.nodeValue = n.nodeValue.replaceAll("Leo", "Marco").replaceAll("leo", "marco").replaceAll("partnerin", "anna").replaceAll("Sonos", "Lautsprecher");
     }
   }, [CSS, html, move, ask ? askHtml(mobile) : ""]);
   if (scrollTo) await s.frame.evaluate((sel) => {
@@ -451,7 +451,7 @@ for (const mobile of [false, true]) {
     last.before(el);
     r.host._content.scrollTop = el.offsetTop - 140;
     const walker = document.createTreeWalker(r, NodeFilter.SHOW_TEXT);
-    for (let n = walker.nextNode(); n; n = walker.nextNode()) n.nodeValue = n.nodeValue.replaceAll("Diego", "Marco");
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) n.nodeValue = n.nodeValue.replaceAll("Leo", "Marco");
   }, [chapterHtml, CSS]);
   await s.page.waitForTimeout(300);
   await s.page.screenshot({ path: `${out}anlage-kapitel-${mobile ? "handy" : "desktop"}.png` });

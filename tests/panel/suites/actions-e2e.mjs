@@ -192,12 +192,12 @@ for (const lang of ["de", "en"]) {
     await s.tap('#ag-step [data-wf="nt-crit"]');
 
     // Empfänger: Standard sind die Alarm-Empfänger der Konfiguration, hier lassen sie sich ersetzen
-    check(`${tag}: Empfänger: Standard zeigt die Alarm-Empfänger, kein eigener Wert`, await s.ev("const d=r.getElementById('ag-step'); const sw=d.querySelector('[data-wf=\"nt-tgt-own\"]'); const sec=sw.closest('.ag-sec, section, div[class*=\"sec\"]') || d; return sw.getAttribute('aria-checked') === 'false' && d.innerText.includes('mobile_app_diego'.replace('mobile_app_','')) && !d.querySelector('[data-wf=\"nt-tgt-add\"]') && !d.querySelector('[data-wf=\"nt-tgt-del\"]')"));
+    check(`${tag}: Empfänger: Standard zeigt die Alarm-Empfänger, kein eigener Wert`, await s.ev("const d=r.getElementById('ag-step'); const sw=d.querySelector('[data-wf=\"nt-tgt-own\"]'); const sec=sw.closest('.ag-sec, section, div[class*=\"sec\"]') || d; return sw.getAttribute('aria-checked') === 'false' && d.innerText.includes('mobile_app_leo'.replace('mobile_app_','')) && !d.querySelector('[data-wf=\"nt-tgt-add\"]') && !d.querySelector('[data-wf=\"nt-tgt-del\"]')"));
     await s.tap('#ag-step [data-wf="nt-tgt-own"]');
-    check(`${tag}: Empfänger: eigene Liste startet mit den Alarm-Empfängern, Auswahl ohne diese`, await s.waitFor("const d=r.getElementById('ag-step'); const o=[...d.querySelectorAll('[data-wf=\"nt-tgt-add\"] option')].map((x) => x.value).filter(Boolean); return d.querySelectorAll('[data-wf=\"nt-tgt-del\"]').length === 1 && o.length === 2 && !o.includes('notify.mobile_app_diego')"));
+    check(`${tag}: Empfänger: eigene Liste startet mit den Alarm-Empfängern, Auswahl ohne diese`, await s.waitFor("const d=r.getElementById('ag-step'); const o=[...d.querySelectorAll('[data-wf=\"nt-tgt-add\"] option')].map((x) => x.value).filter(Boolean); return d.querySelectorAll('[data-wf=\"nt-tgt-del\"]').length === 1 && o.length === 2 && !o.includes('notify.mobile_app_leo')"));
     await (await s.el('#ag-step [data-wf="nt-tgt-add"]')).selectOption("notify.mobile_app_tablet");
-    await s.tap('#ag-step [data-wf="nt-tgt-del"][data-target="notify.mobile_app_diego"]');
-    check(`${tag}: Empfänger: Tablet hinzugefügt, Diego entfernt`, await s.waitFor("const d=r.getElementById('ag-step'); return [...d.querySelectorAll('[data-wf=\"nt-tgt-del\"]')].map((b) => b.dataset.target).join() === 'notify.mobile_app_tablet'"));
+    await s.tap('#ag-step [data-wf="nt-tgt-del"][data-target="notify.mobile_app_leo"]');
+    check(`${tag}: Empfänger: Tablet hinzugefügt, Leo entfernt`, await s.waitFor("const d=r.getElementById('ag-step'); return [...d.querySelectorAll('[data-wf=\"nt-tgt-del\"]')].map((b) => b.dataset.target).join() === 'notify.mobile_app_tablet'"));
     await s.tap('#ag-step [data-wf="apply"]');
     check(`${tag}: Empfänger im Schritt gespeichert`, await s.waitFor("const st=r.host.actions.draft.wf.away[0]; return !r.getElementById('ag-step').open && JSON.stringify(st.targets) === JSON.stringify(['notify.mobile_app_tablet'])"));
     await s.tap('.ag-wf-step[data-index="0"] [data-wf="edit"]');
@@ -331,7 +331,7 @@ for (const lang of ["de", "en"]) {
 
     // ----- Benachrichtigungen -----
     check(`${tag}: Benachrichtigungen offen`, await s.waitFor("return !!r.querySelector('.ag-nt [data-nt=\"target-add\"]')"));
-    check(`${tag}: Empfänger als Dropdown, gewählte als Pille`, await s.ev("const sels=r.querySelectorAll('select[data-nt=\"target-add\"]'); return sels.length === 2 && sels[0].options.length === 3 && sels[1].options.length === 4 && r.querySelectorAll('.ag-nt .ag-recip .ag-rpill').length === 1 && r.querySelector('.ag-nt .ag-recip .ag-rpill').innerText.includes('diego')"));
+    check(`${tag}: Empfänger als Dropdown, gewählte als Pille`, await s.ev("const sels=r.querySelectorAll('select[data-nt=\"target-add\"]'); return sels.length === 2 && sels[0].options.length === 3 && sels[1].options.length === 4 && r.querySelectorAll('.ag-nt .ag-recip .ag-rpill').length === 1 && r.querySelector('.ag-nt .ag-recip .ag-rpill').innerText.includes('leo')"));
     check(`${tag}: Kapitel mit Titel (Standard-Empfänger, Störungsmeldungen, Wartungsmeldungen; seit 1.69.0 ohne Kapitel der HealthCheck-Dienste)`, await s.ev("return [...r.querySelectorAll('.ag-chap:not(.ag-grpchap) > .ag-chap-t')].length === 3"));
     // Seit 1.69.0 (Variante C) ist jede Meldung eine Karte mit Stift; die Einstellungen stehen im Fenster #ag-ntkind, "Übernehmen" ändert den Entwurf
     const edit = async (kind) => {
@@ -406,7 +406,7 @@ for (const lang of ["de", "en"]) {
     check(`${tag}: die früheren Werte der vier Meldungen des Ablaufs bleiben unberührt erhalten`, nt && nt.types.armed.enabled === false && nt.types.disarmed.enabled === false && nt.types.pending.enabled === false
       && nt.types.sensor_report.enabled === true && nt.types.sensor_report.critical === true && nt.types.sensor_report.volume === 0.8, JSON.stringify(nt?.types));
     // Pille entfernen mit x
-    await s.tap('[data-nt="target-del"][data-key="alarm_targets"][data-target="notify.mobile_app_diego"]');
+    await s.tap('[data-nt="target-del"][data-key="alarm_targets"][data-target="notify.mobile_app_leo"]');
     check(`${tag}: Pille mit x entfernt`, await s.waitFor("return r.querySelectorAll('.ag-nt .ag-recip .ag-rpill').length === 1 && !!r.querySelector('.ag-recip .ag-warntext')"));
     await s.tap('[data-nt="cancel"]');
     // Testmeldung einer Art

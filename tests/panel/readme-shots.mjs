@@ -40,11 +40,9 @@ async function shotNow(lang, name, { mobile = false, tab = "overview", prepare, 
   const frameEl = await page.waitForSelector("#panel-frame");
   const frame = await frameEl.contentFrame();
   await frame.waitForFunction(new Function(`const r=${R}; return r && r.querySelector(".ag-view")`), null, { timeout: 10000 });
-  // Erfundene Namen und der Ablauf der README
+  // Der Ablauf der README
   await page.evaluate(([flow, after, armed, disarmed]) => {
-    const swap = (v) => (typeof v === "string" ? v.replaceAll("Diego", "Marco") : v);
     for (const s of window.__systems) {
-      for (const e of s.events) e.by = swap(e.by);
       s.workflows = { home: flow, away: flow };
       s.workflows_after = { home: after, away: after };
       s.workflows_armed = { home: armed, away: armed };
@@ -64,9 +62,8 @@ async function shotNow(lang, name, { mobile = false, tab = "overview", prepare, 
   await frame.evaluate((lang) => {
     const root = document.querySelector("alarmageddon-panel").shadowRoot;
     const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
-    // Erfundene Namen, und keine Herstellernamen im Bild (CLAUDE.md, "Neutrale Texte"): der Lautsprecher des Nachbaus heisst neutral
+    // Keine Herstellernamen im Bild (CLAUDE.md, "Neutrale Texte"): der Lautsprecher des Nachbaus heisst neutral
     for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-      if (node.nodeValue.includes("Diego")) node.nodeValue = node.nodeValue.replaceAll("Diego", "Marco");
       if (node.nodeValue.includes("Sonos")) node.nodeValue = node.nodeValue.replaceAll("Sonos", lang === "de" ? "Lautsprecher" : "Speaker");
       // Integrationen nennt die Liste des Einrichtungsassistenten; ein Hersteller steht dort neutral als Technik
       if (node.nodeValue.includes("Shelly")) node.nodeValue = node.nodeValue.replaceAll("Shelly", lang === "de" ? "WLAN" : "Wi-Fi");
@@ -314,7 +311,7 @@ for (const lang of ["en", "de"]) {
   await shot(lang, "codes", { tab: "config", height: 750, prepare: async ({ page, frame }) => {
     await page.evaluate(() => {
       const sys = window.__systems[0];
-      sys.codes.push({ id: "c_marco", name: "Marco", user_id: "u_diego" }, { id: "c_lena", name: "Lena", user_id: null });
+      sys.codes.push({ id: "c_marco", name: "Marco", user_id: "u_leo" }, { id: "c_lena", name: "Lena", user_id: null });
       Object.assign(sys.pcodes, { c_marco: "5791", c_lena: "8642" });
     });
     await frame.evaluate(() => document.querySelector("alarmageddon-panel")._fetch());
@@ -352,7 +349,7 @@ for (const lang of ["en", "de"]) {
   } });
   // Alarm auf dem Handy: rotes Band, Kachel mit Auslöser und "scharf seit … von …" (1.11.0)
   await shot(lang, "alarm", { mobile: true, prepare: async ({ page }) => {
-    await page.evaluate(() => window.__setState("alarm_control_panel.haus", "triggered", { arm_mode: "away", changed_by: "Marco", armed_by: "Marco", armed_at: new Date(Date.now() - 95 * 60e3).toISOString(), triggered_by: "binary_sensor.haustuer", deadline: null }));
+    await page.evaluate(() => window.__setState("alarm_control_panel.haus", "triggered", { arm_mode: "away", changed_by: "Leo", armed_by: "Leo", armed_at: new Date(Date.now() - 95 * 60e3).toISOString(), triggered_by: "binary_sensor.haustuer", deadline: null }));
   } });
 }
 // Dashboard-Karten (1.34.0): Bedienteil und Status nebeneinander in einem Dashboard (sim/card-sim.html)

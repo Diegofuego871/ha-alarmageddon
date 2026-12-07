@@ -2838,7 +2838,7 @@ The alarm in the red of the armed system, a tile that says who armed and what tr
 ### Changed
 
 - **The alarm in the same red as "armed".** The alarm band was a flat area in the error colour and looked pale next to the other reds in dark mode. It now has the same gradient and the same red border as the armed tile. The tile of the alarm system stays red during an alarm (at its strongest); until now it lost its red exactly then. There is a gap between band and tile.
-- **During an alarm the tile says what triggered and who armed.** Below "Alarm" it said "since 07:16 · Diego", as if Diego had triggered the alarm. Now it says "since 07:16" with the sensor that triggered, and on a line of its own "Armed away since 06:50 · Diego". The same applies during the entry delay.
+- **During an alarm the tile says what triggered and who armed.** Below "Alarm" it said "since 07:16 · Leo", as if Leo had triggered the alarm. Now it says "since 07:16" with the sensor that triggered, and on a line of its own "Armed away since 06:50 · Leo". The same applies during the entry delay.
 - **Log: a running alarm updates every second.** Duration and bar now run up evenly instead of jumping every 5 seconds. Without a running alarm it stays at 5 seconds.
 - **Log on the phone: "from" and "to" side by side.** With "Choose period" the selection is on the first line and the two date fields are below it, equally wide (until now one narrow next to the selection, the other wide below).
 

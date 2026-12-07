@@ -2,7 +2,7 @@
 import { ic, tabs, SENSORS, battHtml, TYPE_ICON } from "./base.mjs";
 
 export const SYSTEMS = [
-  { name: "Haus", state: "away", since: "seit 08:12", by: "Diego", zonesN: 9, open: [], hints: ["Fenster Bad: Batterie 19 %"], night: true },
+  { name: "Haus", state: "away", since: "seit 08:12", by: "Leo", zonesN: 9, open: [], hints: ["Fenster Bad: Batterie 19 %"], night: true },
   { name: "Garage", state: "off", since: "seit gestern 18:40", by: "Automation", zonesN: 3, open: ["Garagentor"], hints: [], night: false },
   { name: "Gartenhaus", state: "arming", since: "noch 0:42", by: "Apple Home", zonesN: 2, open: [], hints: [], night: false },
 ];
@@ -66,7 +66,7 @@ function sysCard(s) {
 const LOG = [
   ["10:41", "Gartenhaus", "Wird scharf (Abwesend) · Apple Home"],
   ["10:28", "Garage", "Garagentor geöffnet"],
-  ["08:12", "Haus", "Abwesend scharf · Diego"],
+  ["08:12", "Haus", "Abwesend scharf · Leo"],
   ["07:55", "Haus", "Deaktiviert · Wandtablet"],
   ["gestern", "Haus", "Fenster Bad: Batterie unter 20 %"],
 ];

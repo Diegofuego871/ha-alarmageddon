@@ -24,7 +24,7 @@ for (const lang of ["de", "en"]) {
     const t = T[lang];
     const s = await open(browser, { mobile, lang, tab: "config", prefs: { sub: "notify" } });
     await s.waitFor(`return !!r.querySelector('${CARD("battery_low")}')`);
-    await s.sim("window.__notify.maintenance_targets = ['notify.mobile_app_diego']; window.__notify.types.sensor_unavailable.enabled = false; return 1");
+    await s.sim("window.__notify.maintenance_targets = ['notify.mobile_app_leo']; window.__notify.types.sensor_unavailable.enabled = false; return 1");
     await s.ev("r.host._fetch(); return 1");
     await s.waitFor("return r.host._data?.notify?.maintenance_targets?.length === 1");
     await s.ev("r.host.notify.reset(); r.host.notify.render(); return 1");

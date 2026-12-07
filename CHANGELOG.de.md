@@ -2838,7 +2838,7 @@ Der Alarm im Rot der scharfen Anlage, eine Kachel, die sagt, wer scharf geschalt
 ### Geändert
 
 - **Der Alarm im selben Rot wie "scharf".** Das Alarmband war eine flache Fläche in der Fehlerfarbe und stand im dunklen Design blass neben den übrigen Rottönen. Es hat jetzt denselben Verlauf und denselben roten Rand wie die scharfe Kachel. Die Kachel der Anlage bleibt im Alarm rot (am kräftigsten); vorher verlor sie ihr Rot genau dann. Zwischen Band und Kachel steht ein Abstand.
-- **Die Kachel sagt im Alarm, was ausgelöst hat und wer scharf geschaltet hat.** Unter "Alarm" stand "seit 07:16 · Diego", als hätte Diego den Alarm ausgelöst. Jetzt steht dort "seit 07:16" mit dem Sensor, der ausgelöst hat, und in einer eigenen Zeile "Abwesend scharf seit 06:50 · Diego". Dasselbe gilt in der Eingangsverzögerung.
+- **Die Kachel sagt im Alarm, was ausgelöst hat und wer scharf geschaltet hat.** Unter "Alarm" stand "seit 07:16 · Leo", als hätte Leo den Alarm ausgelöst. Jetzt steht dort "seit 07:16" mit dem Sensor, der ausgelöst hat, und in einer eigenen Zeile "Abwesend scharf seit 06:50 · Leo". Dasselbe gilt in der Eingangsverzögerung.
 - **Protokoll: ein laufender Alarm aktualisiert sich jede Sekunde.** Dauer und Balken laufen gleichmässig hoch statt alle 5 Sekunden zu springen. Ohne laufenden Alarm bleibt es bei 5 Sekunden.
 - **Protokoll auf dem Handy: "von" und "bis" nebeneinander.** Bei "Zeitraum wählen" steht die Auswahl in der ersten Zeile, die beiden Datumsfelder stehen gleich breit darunter (vorher das eine schmal neben der Auswahl, das andere breit darunter).
 

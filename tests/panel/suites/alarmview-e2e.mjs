@@ -1,6 +1,6 @@
 // 1.11.0: Ansicht während eines Alarms und das Protokoll.
 // - Kachel und Alarmband im selben Rot wie "scharf" (Verlauf, roter Rand); die Kachel nennt, was ausgelöst hat, und in einer eigenen
-//   Zeile, seit wann und von wem scharf geschaltet wurde (vorher "Alarm · seit 07:16 · Diego", als hätte Diego ausgelöst).
+//   Zeile, seit wann und von wem scharf geschaltet wurde (vorher "Alarm · seit 07:16 · Leo", als hätte Leo ausgelöst).
 // - Protokoll: die Verbindung der Schritte läuft nie hinter oder über einem Symbol; ein laufender Alarm lädt jede Sekunde nach;
 //   auf dem Handy stehen "von" und "bis" gleich breit nebeneinander unter der Auswahl des Zeitraums.
 import { check, done, launch, open, outDir } from "../lib.mjs";
@@ -15,15 +15,15 @@ for (const lang of ["de", "en"]) {
       const s = await open(browser, { mobile, lang, theme, query: "&alarm=open" }); // mit einem laufenden Alarm im Protokoll
       await s.waitFor("return !!r.querySelector('[data-system=\"e_haus\"] .ag-sys-state')");
       const armedText = await s.ev("return r.querySelector('[data-system=\"e_haus\"] .ag-sys-state').textContent.trim()");
-      const trigger = (attrs) => s.sim(`window.__setState("${HAUS}", "triggered", Object.assign({ arm_mode: "away", changed_by: "Diego", armed_by: "Diego", armed_at: new Date(Date.now() - 1800e3).toISOString(), triggered_by: "binary_sensor.haustuer", deadline: null }, ${JSON.stringify(attrs || {})}))`);
+      const trigger = (attrs) => s.sim(`window.__setState("${HAUS}", "triggered", Object.assign({ arm_mode: "away", changed_by: "Leo", armed_by: "Leo", armed_at: new Date(Date.now() - 1800e3).toISOString(), triggered_by: "binary_sensor.haustuer", deadline: null }, ${JSON.stringify(attrs || {})}))`);
       const tile = () => s.ev(`const t=r.querySelector('[data-system="e_haus"]'); const subs=[...t.querySelectorAll('.ag-sys-sub')]; return { alarmed: t.classList.contains('ag-alarmed') && t.classList.contains('ag-armed'), state: t.querySelector('.ag-sys-state').textContent.trim(), first: subs[0]?.innerText.trim() || '', armed: t.querySelector('.ag-sys-armed')?.innerText.trim() || '', icon: !!t.querySelector('.ag-sys-armed svg') }`);
 
       // ----- Alarm bei scharfer Anlage -----
       await trigger();
       await s.waitFor("return !!r.querySelector('.ag-alarm')");
       const t1 = await tile();
-      check(`${tag}: Kachel im Alarm: erste Zeile nennt Zeit und Auslöser, nicht wer scharf geschaltet hat`, t1.alarmed && /\d\d:\d\d/.test(t1.first) && t1.first.includes("Haustür") && !t1.first.includes("Diego"), JSON.stringify(t1));
-      check(`${tag}: zweite Zeile: "${armedText}" mit Zeit und Name (mit Symbol des Modus)`, t1.armed.startsWith(armedText) && /\d\d:\d\d/.test(t1.armed) && t1.armed.endsWith("Diego") && t1.icon, JSON.stringify(t1));
+      check(`${tag}: Kachel im Alarm: erste Zeile nennt Zeit und Auslöser, nicht wer scharf geschaltet hat`, t1.alarmed && /\d\d:\d\d/.test(t1.first) && t1.first.includes("Haustür") && !t1.first.includes("Leo"), JSON.stringify(t1));
+      check(`${tag}: zweite Zeile: "${armedText}" mit Zeit und Name (mit Symbol des Modus)`, t1.armed.startsWith(armedText) && /\d\d:\d\d/.test(t1.armed) && t1.armed.endsWith("Leo") && t1.icon, JSON.stringify(t1));
       const look = await s.ev(`const probe=document.createElement('i'); probe.style.color='var(--ag-error)'; r.appendChild(probe); const err=getComputedStyle(probe).color; probe.remove(); const band=r.querySelector('.ag-alarm'), t=r.querySelector('[data-system="e_haus"]'); const bb=band.getBoundingClientRect(), tb=t.getBoundingClientRect(); const cs=getComputedStyle(band), ts=getComputedStyle(t);
         return { err, band: cs.backgroundImage.slice(0, 16), flat: cs.backgroundColor, ring: cs.boxShadow.includes('0px 0px 0px 1px'), tile: ts.backgroundImage.slice(0, 16), border: ts.borderTopColor, gap: Math.round(tb.top - bb.bottom), text: cs.color, below: tb.top >= bb.bottom }`);
       check(`${tag}: Alarmband und Kachel im selben Rot: beide mit Verlauf und rotem Rand (keine flache Fläche mehr)`, look.band.startsWith("linear-gradient") && look.ring && look.tile.startsWith("linear-gradient") && look.border === look.err && look.text === "rgb(255, 255, 255)", JSON.stringify(look));
@@ -35,11 +35,11 @@ for (const lang of ["de", "en"]) {
         await trigger({ armed_at: null, armed_by: null });
         await s.waitFor("return !/\\d\\d:\\d\\d/.test(r.querySelector('[data-system=\"e_haus\"] .ag-sys-armed')?.innerText || '00:00')");
         const t2 = await tile();
-        check(`${tag}: ohne gespeicherte Zeit: "${armedText} · Diego"`, t2.armed === `${armedText} · Diego`, JSON.stringify(t2));
+        check(`${tag}: ohne gespeicherte Zeit: "${armedText} · Leo"`, t2.armed === `${armedText} · Leo`, JSON.stringify(t2));
         await trigger({ arm_mode: null, triggered_by: null, armed_at: null, armed_by: null });
         await s.waitFor("return !r.querySelector('[data-system=\"e_haus\"] .ag-sys-armed')");
         const t3 = await tile();
-        check(`${tag}: Alarm von Hand ohne scharfe Anlage: keine zweite Zeile, der Name steht in der ersten`, t3.armed === "" && t3.first.includes("Diego"), JSON.stringify(t3));
+        check(`${tag}: Alarm von Hand ohne scharfe Anlage: keine zweite Zeile, der Name steht in der ersten`, t3.armed === "" && t3.first.includes("Leo"), JSON.stringify(t3));
 
         // ----- Protokoll -----
         await s.tap('[data-tab="log"]');
