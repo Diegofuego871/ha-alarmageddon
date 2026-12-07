@@ -382,7 +382,8 @@ Umsetzung:
   `.ag-pl-subbar`; nie `.ag-pl-sub`, das ist der Hinweistext), am Computer eingerückt unter ihrem Werkzeug (`.ag-pl-railsub`). **Jede Form lässt sich als Rechteck oder als freie
   Form bearbeiten** (`_editMode`, Umschalter `data-pe="shape-mode"`, gemerkt nur für die gewählte Form in `modeFor`, nie gespeichert): Rechteck = gestrichelter Rahmen um die
   ganze Form mit acht eckigen Griffen (`data-pe-frame`, `_scaleRoom`: alle Punkte und ein manueller Name im selben Verhältnis, Kanten parallel, nie über den Plan, nie
-  schmaler als `FRAME_MIN`, nie umgeklappt; Sensoren bleiben, `_adoptInto` beim Loslassen; ein Rückgängig-Schritt je Geste; das Steuerkreuz zieht einen gewählten Griff),
+  schmaler als `FRAME_MIN`, nie umgeklappt; **die Sensoren bleiben an ihrem Platz** (Entscheid des Nutzers 2026-12-07, "A": nie mitwandern wie bei "Neu zeichnen", gleich wie
+  beim Verschieben der Form und beim Ziehen einer Ecke), `_adoptInto` beim Loslassen; ein Rückgängig-Schritt je Geste; das Steuerkreuz zieht einen gewählten Griff),
   freie Form = Ecken und Plus wie bisher. Vorgewählt ist `room.shape` (`plans.ROOM_SHAPES`: "rect", "free"; gesetzt beim Zeichnen und bei "Neu zeichnen", sonst nie ein
   freier Wert); ohne Angabe (Pläne bis 1.165.x) gilt ein gerades Viereck als Rechteck (`_shapeOf`, `axisRect`), nichts wird umgerechnet. Tests `tests/test_plans.py -k
   "shape_a_room_was_drawn or unknown_room_shape"`, Zeilen "Plan 1.166.0" in `scripts/mutation_check.py`, Suite `planshape-e2e.mjs`. Am Computer stehen

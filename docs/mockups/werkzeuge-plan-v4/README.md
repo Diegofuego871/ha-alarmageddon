@@ -48,5 +48,6 @@ Verschieben die Art des Bearbeitens). Am Handy ist sie oben neben dem Plan sicht
 - Rahmen ändert alle Punkte gemeinsam (ein Rückgängig-Schritt je Ziehen); die Sensoren der Form wandern mit, wie heute beim Verschieben.
 
 **Gebaut in 1.166.0** (Entscheide des Nutzers: M2, "Rechteck | Freie Form" für beide Leisten, zweite Leiste linksbündig und nur wenn nötig): die
-Sensoren bleiben beim Ziehen am Rahmen an ihrem Platz (wie beim Verschieben einer Form), die Form nimmt beim Loslassen auf, was sie neu überdeckt.
+Sensoren bleiben beim Ziehen am Rahmen an ihrem Platz (wie beim Verschieben einer Form), die Form nimmt beim Loslassen auf, was sie neu überdeckt
+(Entscheid des Nutzers 2026-12-07, "A").
 Die Form merkt "rect" oder "free"; ohne Angabe gilt ein gerades Viereck als Rechteck.
