@@ -20,6 +20,7 @@ from custom_components.alarmageddon.sensor_history import (
     armed_intervals,
     async_get_stats,
     battery_changes,
+    change_rows,
     mode_at,
     periods,
 )
@@ -115,6 +116,20 @@ def test_periods_from_states() -> None:
         ("on", at(30), None, True),  # läuft noch
     ]
     assert periods([], at(0)) == []
+
+
+def test_change_rows_count_opening_and_closing_as_their_own_rows() -> None:
+    """
+    1.170.0 (Wunsch des Nutzers 2026-12-07): Türen, Fenster und Schlösser zeigen Öffnen und Schliessen in eigenen Zeilen; die Zahl über der Liste
+    zählt genau diese Zeilen (wie das Panel): kein Öffnen für einen Abschnitt, der schon vor dem Zeitraum lief, kein Schliessen vor einem Ausfall.
+    """
+    items = [(at(-30), "on"), (at(5), "off"), (at(10), "on"), (at(12), "unavailable"), (at(20), "on"), (at(21), "off"), (at(30), "on")]
+    found = periods(items, at(0))
+    # 0-5: nur Schliessen; 10-12: nur Öffnen (danach Ausfall); Ausfall: eine Zeile; 20-21: beides; ab 30: Öffnen, läuft noch
+    assert change_rows(found, at(0)) == 1 + 1 + 1 + 2 + 1
+    assert change_rows([], at(0)) == 0
+    # Ein offener Abschnitt seit vor dem Zeitraum, der noch läuft, bleibt als eine Zeile sichtbar
+    assert change_rows(periods([(at(-30), "on")], at(0)), at(0)) == 1
 
 
 def test_armed_intervals_from_the_event_log() -> None:

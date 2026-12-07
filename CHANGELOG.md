@@ -7,6 +7,12 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.170.0] - 2026-12-07
+
+### Changed
+
+- Sensor view of doors, windows and locks: every change is a row of its own with its own time, "Opened" and "Closed" (for locks "Unlocked" and "Locked", the closing with a green dot), the duration at the closing. Until now there was one row per opening with its duration, and the time of closing or locking did not appear. A sensor that was already open before the chosen period only shows its closing; if it goes unreachable while open, the row "Unreachable" follows instead of a closing. The number above the list counts these rows for the whole period, also when the list only shows the newest 300 sections (the server sends it as `rows_total`). Motion and other sensors keep one row per event.
+
 ## [1.169.0] - 2026-12-07
 
 ### Changed
@@ -3678,6 +3684,7 @@ First pre-release: the alarm core with Apple HomeKit support. The graphical setu
 - **Restart:** state, delays and alarm continue after a restart or when the options change. An entry delay that ran out during the restart becomes an alarm. A sensor that comes back from "unavailable" as open does not trigger.
 - **Languages:** English and German.
 
+[1.170.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.170.0
 [1.169.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.169.0
 [1.168.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.168.1
 [1.168.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.168.0

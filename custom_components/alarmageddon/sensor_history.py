@@ -341,6 +341,25 @@ def periods(items: list[tuple[datetime, str]], start: datetime) -> list[dict[str
     return out
 
 
+def change_rows(found: list[dict[str, Any]], start: datetime) -> int:
+    """
+    Zeilen der Liste, wenn jeder Wechsel eine eigene Zeile ist (1.170.0, Wunsch des Nutzers 2026-12-07: Türen, Fenster und Schlösser zeigen
+    Öffnen und Schliessen getrennt). Rechnet wie das Panel (sensorview._stateEventsSpec): ein Ausfall ist eine Zeile; eine Öffnung eine Zeile für
+    den Beginn (nur, wenn er im Zeitraum liegt, oder solange sie läuft) und eine für das Ende (nur, wenn danach kein Ausfall beginnt).
+    """
+    gone = {p["start"] for p in found if p["kind"] == "gone"}
+    count = 0
+    for period in found:
+        if period["kind"] != "on":
+            count += 1
+            continue
+        if period["start"] > start or period["end"] is None:
+            count += 1
+        if period["end"] is not None and period["end"] not in gone:
+            count += 1
+    return count
+
+
 def armed_intervals(events: list[dict[str, Any]], start: datetime, now: datetime) -> list[dict[str, Any]]:
     """Wann die Anlage scharf war (auch Eingangsverzögerung und Alarm), aus ihrem Ereignisprotokoll: [{from, to, mode}]."""
     changes = sorted(
@@ -424,6 +443,7 @@ async def async_state_history(hass: HomeAssistant, stats: SensorStats, entity_id
         # Die Zahl der Ereignisse im gewählten Zeitraum, auch wenn die Liste nur die neuesten EVENTS_MAX zeigt (1.66.1, Vorgabe des Nutzers
         # 2026-11-19: die Zahl über der Liste entspricht immer dem Zeitraum, nie einer Obergrenze oder dem Total)
         "events": list(reversed(rows))[:EVENTS_MAX], "truncated": len(rows) > EVENTS_MAX, "events_total": len(rows),
+        "rows_total": change_rows(found, start),
         "events_from": _iso(items[0][0]) if items else None,
         "since": since,
         "armed": [{"from": _iso(i["from"]), "to": _iso(i["to"]), "mode": i["mode"]} for i in armed],

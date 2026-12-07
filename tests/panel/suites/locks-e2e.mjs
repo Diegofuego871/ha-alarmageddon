@@ -9,9 +9,9 @@ const LOCK = "lock.haustuer";
 const CELLAR = "lock.keller";
 const T = {
   de: { pill: "Schlösser", type: "Schloss", locked: "verriegelt", unlocked: "entriegelt", open: "offen", jammed: "klemmt", only: "Nur Anzeige", never: "löst nie einen Alarm aus", add: (n) => `Hinzufügen (${n})`,
-    btn: "Schloss", pick: "Schlösser wählen", none: "noch kein Schloss", ev: "Entriegelt", kpi: "entriegelt", saved: "Gespeichert", display: "Nur Anzeige", name: "Haustür Schloss", cellar: "Kellertür Schloss" },
+    btn: "Schloss", pick: "Schlösser wählen", none: "noch kein Schloss", ev: "Entriegelt", evLocked: "Verriegelt", kpi: "entriegelt", saved: "Gespeichert", display: "Nur Anzeige", name: "Haustür Schloss", cellar: "Kellertür Schloss" },
   en: { pill: "Locks", type: "Lock", locked: "locked", unlocked: "unlocked", open: "open", jammed: "jammed", only: "Display only", never: "never triggers an alarm", add: (n) => `Add (${n})`,
-    btn: "Lock", pick: "Choose locks", none: "No lock has been added", ev: "Unlocked", kpi: "unlocked", saved: "Saved", display: "Display only", name: "Haustür Schloss", cellar: "Kellertür Schloss" },
+    btn: "Lock", pick: "Choose locks", none: "No lock has been added", ev: "Unlocked", evLocked: "Locked", kpi: "unlocked", saved: "Saved", display: "Display only", name: "Haustür Schloss", cellar: "Kellertür Schloss" },
 };
 
 const browser = await launch();
@@ -263,7 +263,7 @@ for (const lang of ["de", "en"]) {
       const sv = await s.ev(`const d=r.getElementById('ag-sensor'); return { title: d.querySelector('.ag-sv-name b').textContent, pill: d.querySelector('.ag-sv-pill').textContent.trim(), pillCls: d.querySelector('.ag-sv-pill').className, chips: d.querySelector('.ag-sv-meta')?.textContent || '',
         tabs: [...d.querySelectorAll('.ag-sv-tile')].map((b) => b.dataset.tab), tile: d.querySelector('.ag-sv-tile[data-tab="state"] b').textContent, text: d.textContent, drawn: !!d.querySelector('.ag-sv-head .ag-av svg.ag-lkg.open'), flavor: d.querySelector('.ag-sv').dataset.flavor }`);
       check(`${tag}: Sensoransicht: Titel, Zustand "${t.unlocked}", Art "${t.type}", Reiter Verlauf, Batterie, Gerät`, sv.title === t.name && sv.pill === t.unlocked && sv.pillCls.includes("act") && sv.chips.includes(t.type) && sv.tabs.includes("state") && sv.tabs.includes("battery") && sv.tabs.includes("device") && !sv.tabs.includes("value") && sv.tile.startsWith(t.unlocked) && sv.drawn, J({ ...sv, text: "" }));
-      check(`${tag}: Sensoransicht: Ereignisse heissen "${t.ev}", die Kennzahlen "${t.kpi}"`, sv.text.includes(t.ev) && sv.text.includes(t.kpi), sv.text.slice(0, 400));
+      check(`${tag}: Sensoransicht: Ereignisse heissen "${t.ev}" und "${t.evLocked}" (je Wechsel eine Zeile, seit 1.170.0), die Kennzahlen "${t.kpi}"`, sv.text.includes(t.ev) && sv.text.includes(t.evLocked) && sv.text.includes(t.kpi), sv.text.slice(0, 400));
       await shot(s, "sensorview");
       await s.ev("r.getElementById('ag-sensor').close(); return 1");
       // Klemmt: Störung wie "nicht erreichbar"

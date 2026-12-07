@@ -9,7 +9,7 @@ const V = new URL(import.meta.url).search;
 const { DC, MODE_ICON, MODE_KEY, TYPES, batteryIc, copyBtn, copyValue, errText, esc, ic, lockView, matchQuery, searchField, signalBars, signalIc } = await import(`./common.js${V}`);
 const { loaderHtml, loaderStart } = await import(`./loader.js${V}`);
 // Worte des Verlaufs für ein Schloss (1.149.0): gleiche Ansicht wie Tür und Fenster, aber "entriegelt" statt "offen"
-const LOCK_KEYS = { svOpen: "lockUnlocked", svKOpened: "svKUnlocked", svKOpenTotal: "svKUnlockedTotal", svKLongest: "svKLongestUnlocked", svKLastOpened: "svKLastUnlocked", svEvOpened: "svEvUnlocked", svDurOpen: "svDurUnlocked" };
+const LOCK_KEYS = { svOpen: "lockUnlocked", svKOpened: "svKUnlocked", svKOpenTotal: "svKUnlockedTotal", svKLongest: "svKLongestUnlocked", svKLastOpened: "svKLastUnlocked", svEvOpened: "svEvUnlocked", svEvClosed: "svEvLocked", svDurOpen: "svDurUnlocked" };
 const { normMonitor } = await import(`./monitor.js${V}`);
 
 const RANGES = { state: [3, 12, 24, 168, 720], value: [3, 12, 24, 168, 720], signal: [3, 12, 24, 168, 720], battery: [720, 2160, 8760] };
@@ -440,23 +440,47 @@ export class SensorView {
     const from = d.events_from ? new Date(d.events_from).getTime() : null;
     const notes = [];
     if (from !== null && from - start > HOUR) notes.push(this._t("svListFrom", { date: new Date(from).toLocaleDateString(this._locale(), { day: "numeric", month: "long" }) }));
-    // Zahl des Zeitraums (1.66.1): auch wenn die Liste nur die neuesten zeigt, gilt über der Liste immer die Zahl des gewählten Zeitraums
-    const total = Number.isInteger(d.events_total) ? d.events_total : d.events.length;
-    if (d.truncated) notes.push(this._t("svListTruncated", { shown: d.events.length, total }));
     const what = (e) => (e.kind === "gone" ? this._t("svGoneEvent") : this._t(flavor === "open" ? this._k("svEvOpened") : flavor === "motion" ? "svEvMotion" : "svEvTrig"));
     const len = (e) => (e.end === null ? this._t("svOngoing") : e.kind === "on" && flavor === "open" ? this._t(this._k("svDurOpen"), { time: this._dur(e.seconds) }) : this._dur(e.seconds));
     const tagText = (e) => (e.mode ? this._t(MODE_KEY[e.mode] || "armed") : this._t("svDisarmed"));
     const tag = (e) => (e.mode ? `<span class="ag-sv-tag arm">${ic(MODE_ICON[e.mode] || "shield", 12)}${esc(tagText(e))}</span>` : `<span class="ag-sv-tag">${esc(tagText(e))}</span>`);
     const alarm = (e) => (e.alarm ? `<button type="button" class="ag-sv-tag alarm" data-sv="alarm" data-id="${esc(e.alarm)}" title="${esc(this._t("svToAlarm"))}">${ic("alert", 12)}${esc(this._t("svAlarm"))}</button>` : "");
-    const rows = d.events.map((e) => {
-      const t = new Date(e.start).getTime();
-      const dot = `<span class="ag-sv-dot ${e.alarm ? "alarm" : e.kind === "gone" ? "gone" : ""}"></span>`;
+    // Je Wechsel eine Zeile (1.170.0, Wunsch des Nutzers 2026-12-07: "wann wurde es verriegelt?"): bei Türen, Fenstern und Schlössern steht das
+    // Öffnen (Entriegeln) und das Schliessen (Verriegeln) je mit eigener Uhrzeit da, die Dauer beim Schliessen. Kein Öffnen für einen Abschnitt, der
+    // schon vor dem Zeitraum offen war (seine Zeit wäre nur der Beginn des Zeitraums), kein Schliessen, wenn danach ein Ausfall beginnt (der steht
+    // als eigene Zeile da). Der Server zählt gleich (`rows_total`, sensor_history.change_rows). Andere Sensoren bleiben bei einer Zeile je Abschnitt.
+    const items = [];
+    if (flavor === "open") {
+      const from = new Date(d.start).getTime();
+      const goneAt = new Set(d.events.filter((e) => e.kind === "gone").map((e) => new Date(e.start).getTime()));
+      const modeAt = (ms) => (d.armed || []).find((a) => new Date(a.from).getTime() <= ms && (a.to === null || ms < new Date(a.to).getTime()))?.mode || null;
+      for (const e of d.events) {
+        const dur = e.end === null ? Infinity : Number(e.seconds) || 0;
+        if (e.kind !== "on") {
+          items.push({ e, at: e.start, kind: e.kind, label: what(e), small: len(e), dur });
+          continue;
+        }
+        const end = e.end === null ? null : new Date(e.end).getTime();
+        if (end !== null && !goneAt.has(end)) items.push({ e: { ...e, mode: modeAt(end), alarm: null }, at: e.end, kind: "off", label: this._t(this._k("svEvClosed")), small: len(e), dur });
+        if (new Date(e.start).getTime() > from || end === null) items.push({ e, at: e.start, kind: "on", label: what(e), small: end === null ? len(e) : "", dur });
+      }
+    } else {
+      for (const e of d.events) items.push({ e, at: e.start, kind: e.kind, label: what(e), small: len(e), dur: e.end === null ? Infinity : Number(e.seconds) || 0 });
+    }
+    // Zahl des Zeitraums (1.66.1): auch wenn die Liste nur die neuesten zeigt, gilt über der Liste immer die Zahl des gewählten Zeitraums
+    const total = flavor === "open"
+      ? (Number.isInteger(d.rows_total) ? d.rows_total : items.length)
+      : (Number.isInteger(d.events_total) ? d.events_total : d.events.length);
+    if (d.truncated) notes.push(this._t("svListTruncated", { shown: items.length, total }));
+    const rows = items.map(({ e, at, kind, label, small, dur }) => {
+      const t = new Date(at).getTime();
+      const dot = `<span class="ag-sv-dot ${e.alarm ? "alarm" : kind === "gone" ? "gone" : kind === "off" ? "closed" : ""}"></span>`;
       return {
         t,
-        sort: { time: t, event: what(e), duration: e.end === null ? Infinity : Number(e.seconds) || 0, system: tagText(e) },
-        hay: [what(e), len(e), tagText(e), e.alarm ? this._t("svAlarm") : "", this._dayLabel(new Date(t)), this._clock(e.start)],
-        wide: (time) => `<tr data-kind="${e.kind}"><td>${esc(time)}</td><td><span class="ag-sv-ev">${dot}${esc(what(e))}${alarm(e)}</span></td><td>${esc(len(e))}</td><td>${tag(e)}</td></tr>`,
-        narrow: (time) => `<tr data-kind="${e.kind}"><td>${esc(time)}</td><td><span class="ag-sv-ev">${dot}<span>${esc(what(e))}${alarm(e)}<small>${esc(len(e))}</small></span></span></td><td class="r">${tag(e)}</td></tr>`,
+        sort: { time: t, event: label, duration: dur, system: tagText(e) },
+        hay: [label, small, tagText(e), e.alarm ? this._t("svAlarm") : "", this._dayLabel(new Date(t)), this._clock(at)],
+        wide: (time) => `<tr data-kind="${kind}"><td>${esc(time)}</td><td><span class="ag-sv-ev">${dot}${esc(label)}${alarm(e)}</span></td><td>${esc(small)}</td><td>${tag(e)}</td></tr>`,
+        narrow: (time) => `<tr data-kind="${kind}"><td>${esc(time)}</td><td><span class="ag-sv-ev">${dot}<span>${esc(label)}${alarm(e)}${small ? `<small>${esc(small)}</small>` : ""}</span></span></td><td class="r">${tag(e)}</td></tr>`,
       };
     });
     return {

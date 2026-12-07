@@ -78,6 +78,8 @@ async def test_state_history_from_recorder_event_log_and_recordings(recorder_moc
     assert (summary["gone_count"], summary["gone_seconds"]) == (1, 1200) and 98 < summary["available"] < 99
     assert sum(b[1] for b in result["buckets"]) == 2 and sum(b[2] for b in result["buckets"]) == 720
     assert result["entry_id"] == entry.entry_id and result["truncated"] is False and result["events_total"] == len(events) == 3
+    # Je Wechsel eine Zeile (1.170.0): zwei Öffnungen mit ihrem Schliessen und der Ausfall
+    assert result["rows_total"] == 5
     # Kürzerer Zeitraum: nur was darin liegt (3 Stunden: der Ausfall bei 150 Minuten liegt davor)
     short = (await _ask(client, 2, entity_id=WINDOW, hours=3))["result"]
     assert short["events"] == [] and short["summary"]["count"] == 0 and short["events_total"] == 0
@@ -85,6 +87,7 @@ async def test_state_history_from_recorder_event_log_and_recordings(recorder_moc
     monkeypatch.setattr(sensor_history, "EVENTS_MAX", 2)
     capped = (await _ask(client, 3, entity_id=WINDOW, hours=24))["result"]
     assert (len(capped["events"]), capped["events_total"], capped["truncated"]) == (2, 3, True)
+    assert capped["rows_total"] == 5  # die Zahl der Zeilen gilt für den ganzen Zeitraum, nicht für die gekürzte Liste
     assert [e["kind"] for e in capped["events"]] == ["gone", "on"]
 
 

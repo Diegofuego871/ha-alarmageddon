@@ -4,8 +4,8 @@
 import { check, done, launch, open, outDir } from "../lib.mjs";
 
 const T = {
-  de: { ha: "In HA öffnen", tabs: ["Verlauf", "Batterie", "Empfang", "Gerät"], ranges: ["3 Std.", "12 Std.", "1 Tag", "7 Tage", "30 Tage"], bat: ["30 Tage", "90 Tage", "1 Jahr"], opened: "Geöffnet", motion: "Bewegung erkannt", gone: "Nicht erreichbar", alarm: "Alarm ausgelöst", error: "Der Verlauf konnte nicht geladen werden", maker: "Hersteller", from: "Die Liste reicht bis" },
-  en: { ha: "Open in HA", tabs: ["History", "Battery", "Signal", "Device"], ranges: ["3 h", "12 h", "1 day", "7 days", "30 days"], bat: ["30 days", "90 days", "1 year"], opened: "Opened", motion: "Motion detected", gone: "Unreachable", alarm: "Alarm triggered", error: "The history could not be loaded", maker: "Manufacturer", from: "The list goes back to" },
+  de: { ha: "In HA öffnen", tabs: ["Verlauf", "Batterie", "Empfang", "Gerät"], ranges: ["3 Std.", "12 Std.", "1 Tag", "7 Tage", "30 Tage"], bat: ["30 Tage", "90 Tage", "1 Jahr"], opened: "Geöffnet", closed: "Geschlossen", openFor: "2 min offen", motion: "Bewegung erkannt", gone: "Nicht erreichbar", alarm: "Alarm ausgelöst", error: "Der Verlauf konnte nicht geladen werden", maker: "Hersteller", from: "Die Liste reicht bis" },
+  en: { ha: "Open in HA", tabs: ["History", "Battery", "Signal", "Device"], ranges: ["3 h", "12 h", "1 day", "7 days", "30 days"], bat: ["30 days", "90 days", "1 year"], opened: "Opened", closed: "Closed", openFor: "2 min open", motion: "Motion detected", gone: "Unreachable", alarm: "Alarm triggered", error: "The history could not be loaded", maker: "Manufacturer", from: "The list goes back to" },
 };
 const DOOR = "binary_sensor.haustuer";
 const MOTION = "binary_sensor.bewegung_flur";
@@ -102,6 +102,15 @@ for (const lang of ["de", "en"]) {
     check(`${tag}: nur die Liste scrollt: Kopf, Kacheln und Grafik bleiben stehen, der Kopf der Tabelle klebt`, scroll.can && scroll.moved > 100 && scroll.fix < 1 && scroll.th < 1.5 && scroll.dlgScroll === 0, JSON.stringify(scroll));
     const rows = await dlg("return { n: d.querySelectorAll('.ag-sv-table tbody tr:not(.day)').length, days: d.querySelectorAll('.ag-sv-table tr.day').length, text: d.querySelector('.ag-sv-table').innerText, note: d.querySelector('.ag-sv-note')?.textContent || '' }");
     check(`${tag}: Liste nach Tagen gruppiert, mit Öffnungen, Ausfall und Zustand der Anlage`, rows.n >= 20 && rows.days >= 6 && rows.text.includes(t.opened) && rows.text.includes(t.gone), `${rows.n}/${rows.days}`);
+    // 1.170.0 (Wunsch des Nutzers 2026-12-07): je Wechsel eine Zeile; die neueste Öffnung (vor 20 Minuten, 2 Minuten offen) steht als
+    // "Geschlossen" mit ihrer Dauer über "Geöffnet", je mit eigener Uhrzeit, das Schliessen grün
+    const pair = await dlg("return [...d.querySelectorAll('.ag-sv-table tbody tr:not(.day)')].slice(0, 2).map((x) => ({ kind: x.dataset.kind, time: x.cells[0].innerText.trim(), text: x.innerText.replace(/\\s+/g, ' '), green: getComputedStyle(x.querySelector('.ag-sv-dot')).backgroundColor }))");
+    const mins = (x) => { const m = /(\d{1,2}):(\d{2})/.exec(x || ""); return m ? Number(m[1]) * 60 + Number(m[2]) : NaN; };
+    const gap = (mins(pair[0]?.time) - mins(pair[1]?.time) + 1440) % 1440;
+    check(`${tag}: Schliessen und Öffnen je in eigener Zeile: oben "${t.closed}" mit "${t.openFor}", darunter "${t.opened}" 2 Minuten früher`,
+      pair.length === 2 && pair[0].kind === "off" && pair[0].text.includes(t.closed) && pair[0].text.includes(t.openFor) && pair[1].kind === "on" && pair[1].text.includes(t.opened) && !pair[1].text.includes(t.openFor) && gap === 2, JSON.stringify({ pair, gap }));
+    check(`${tag}: der Punkt beim Schliessen ist grün, beim Öffnen nicht`, pair[0].green !== pair[1].green && /rgb\((\d+), (\d+), (\d+)\)/.test(pair[0].green) && (([, r, g]) => Number(g) > Number(r))(/rgb\((\d+), (\d+), (\d+)\)/.exec(pair[0].green)), JSON.stringify(pair.map((x) => x.green)));
+    check(`${tag}: jede Öffnung hat ihr Schliessen (gleich viele, ausser einer laufenden)`, Math.abs((await dlg("return d.querySelectorAll('.ag-sv-table tbody tr[data-kind=\"off\"]').length")) - (await dlg("return d.querySelectorAll('.ag-sv-table tbody tr[data-kind=\"on\"]').length"))) <= 1);
     await s.page.screenshot({ path: `${outDir}sensor-door-${lang}-${mobile ? "mobile" : "desktop"}.png` });
     await dlg("d.querySelector('.ag-sv-range [data-hours=\"720\"]').click(); return 1");
     await s.waitFor("const d=r.getElementById('ag-sensor'); return d.querySelectorAll('.ag-sv-chart .sv-track').length === 30");

@@ -157,8 +157,11 @@ for (const lang of ["de", "en"]) {
     await m.waitFor(`const d=r.getElementById("ag-sensor"); return d.open && !!d.querySelector('.ag-sv-chart svg') && !d.querySelector('.ag-sv[data-busy]')`, 8000);
     await m.tap('#ag-sensor .ag-sv-range [data-hours="720"]');
     await m.waitFor(`const d=r.getElementById("ag-sensor"); return r.host.sensorView.data?.hours === 720 && !d.querySelector('.ag-sv[data-busy]')`, 8000);
-    const many = await m.ev("const d=r.getElementById('ag-sensor'); return { n: Number(d.querySelector('[data-pane=\"events\"] .ag-sv-n').textContent), rows: d.querySelectorAll('.ag-sv-rows tbody tr:not(.day)').length, total: r.host.sensorView.data.events_total, note: [...d.querySelectorAll('.ag-sv-note')].map((x) => x.innerText).join(' ') }");
-    check(`${tag}: 30 Tage mit ${many.total} Ereignissen: Zahl ${many.total} (nicht 300), Liste die neuesten 300, Hinweis mit beiden Zahlen`, many.total > 300 && many.n === many.total && many.rows === 300 && many.note.includes("300") && many.note.includes(String(many.total)), JSON.stringify(many));
+    // Seit 1.170.0 je Wechsel eine Zeile (Öffnen und Schliessen getrennt): der Server zählt die Zeilen des Zeitraums (rows_total), die Liste zeigt die
+    // Zeilen der neuesten 300 Abschnitte; Zahl und Hinweis nennen Zeilen, nie Abschnitte
+    const many = await m.ev("const d=r.getElementById('ag-sensor'); const v=r.host.sensorView.data; return { n: Number(d.querySelector('[data-pane=\"events\"] .ag-sv-n').textContent), rows: d.querySelectorAll('.ag-sv-rows tbody tr:not(.day)').length, total: v.rows_total, intervals: v.events.length, note: [...d.querySelectorAll('.ag-sv-note')].map((x) => x.innerText).join(' ') }");
+    check(`${tag}: 30 Tage mit ${many.total} Zeilen: Zahl ${many.total}, Liste die Zeilen der neuesten 300 Abschnitte (Öffnen und Schliessen), Hinweis mit beiden Zahlen`,
+      many.total > 600 && many.n === many.total && many.intervals === 300 && many.rows > 300 && many.rows <= 600 && many.note.includes(String(many.rows)) && many.note.includes(String(many.total)), JSON.stringify(many));
     check(`${tag}: keine Fehler im Browser (viele Ereignisse)`, m.errors.length === 0, m.errors.join(" | "));
     await m.ctx.close();
   }

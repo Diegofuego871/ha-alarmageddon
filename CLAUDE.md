@@ -286,6 +286,10 @@ Umsetzung:
   verfügbar" und "unbekannt" übersprungen; nicht erreichbar: Beginn der Unterbrechung; ohne Wechsel im Verlauf die gemerkte `last_changes`;
   der jetzige Zustand von HA kommt dazu, wenn der Recorder nachhinkt). Unbekannt: nur der Zustand, keine Zeit (`sensorview.js _since`).
   Gilt für jede neue Zeitangabe "seit" eines Sensors. Tests `test_sensor_since.py`, `test_sensor_history_recorder.py -k since`, Suite `sensor-e2e.mjs`.
+  **Je Wechsel eine Zeile (seit 1.170.0, Wunsch des Nutzers 2026-12-07: "wann wurde es verriegelt?"):** bei Türen, Fenstern und Schlössern (`flavor` "open") stehen Öffnen und Schliessen
+  (Entriegeln, Verriegeln) in eigenen Zeilen (`sensorview._stateEventsSpec`, `data-kind` "on"/"off", Punkt `.closed` grün, Dauer beim Schliessen, Zustand der Anlage zur Zeit der Zeile aus `armed`); kein
+  Öffnen für einen Abschnitt, der vor dem Zeitraum begann, kein Schliessen vor einem Ausfall. Die Zahl zählt Zeilen: `rows_total` (`sensor_history.change_rows`), Server und Panel rechnen gleich
+  (Tests `test_sensor_history.py -k change_rows`, `test_sensor_history_recorder.py`, Suiten `sensor-e2e.mjs`, `svrules-e2e.mjs`, `locks-e2e.mjs`). Bewegung und andere Sensoren bleiben bei einer Zeile je Abschnitt.
 - Sensoransicht der Überwachung (seit 1.65.0, Entscheide des Nutzers vom 2026-11-18): jeder Messwert und jeder Sensor, der in einer Regel
   der Überwachung vorkommt, hat über der Liste die Reiter "Ereignisse" und "Regeln", je mit Suche (`matchQuery`) und Sortierung nach jeder
   Spalte; die Leiste scrollt mit, der Tabellenkopf bleibt stehen; beim Tippen nur die Zeilen neu (`sensorview.js _renderRows`). Der Pfeil führt

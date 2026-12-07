@@ -951,7 +951,10 @@
         const lastOn = all.find((e) => e.kind === "on" && e.end)?.end ?? null;
         const realT = cur?.state === "on" ? cur.last_changed : lastOn;
         const since = gone ? { state: "gone", t: cur?.last_changed ?? null, real: "off", real_t: lastOn } : { state: cur.state, t: realT, real: cur.state, real_t: realT };
-        return { kind: "state", hours: msg.hours, now: at(now), start: at(start), entry_id: window.__systems[0].entry_id, buckets, events, truncated: all.length > 300, events_total: all.length,
+        // Zeilen je Wechsel wie der Server (sensor_history.change_rows, 1.170.0): Öffnen nur im Zeitraum oder solange es läuft, Schliessen nicht vor einem Ausfall
+        const goneAt = new Set(all.filter((e) => e.kind === "gone").map((e) => new Date(e.start).getTime()));
+        const rowsTotal = all.reduce((n, e) => n + (e.kind !== "on" ? 1 : (new Date(e.start).getTime() > start || e.end === null ? 1 : 0) + (e.end !== null && !goneAt.has(new Date(e.end).getTime()) ? 1 : 0)), 0);
+        return { kind: "state", hours: msg.hours, now: at(now), start: at(start), entry_id: window.__systems[0].entry_id, buckets, events, truncated: all.length > 300, events_total: all.length, rows_total: rowsTotal,
           events_from: at(Math.max(start, now - 240 * H)), since,
           armed: [{ from: at(Math.max(start, now - 30 * H)), to: at(now - 21 * H), mode: "away" }, { from: at(Math.max(start, now - 7 * H)), to: at(now - 2 * H), mode: "away" }].filter((a) => new Date(a.to) > new Date(a.from)),
           summary: { count, seconds: count * 60, longest: 120, last: events[0]?.start ?? null, busiest_hour: 18, per_day: msg.hours >= 24 ? Math.round((count / (msg.hours / 24)) * 10) / 10 : null,
