@@ -7,6 +7,13 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.177.0] - 2026-12-08
+
+### Added
+
+- Plan editor, "Auto-align": the edges of the other areas and zones on the floor count as lines too. An edge that runs close along an edge of another shape (within 2 % of the plan width, at most 15 degrees slanted, along at least 60 % of its length) goes exactly onto it, so neighbouring zones meet without a gap or an overlap. Several shapes in a row on the same line count together. If a line of the plan image lies clearly closer, it wins; otherwise the other shape goes first. Until now only the plan image counted, and the grey outlines of the other zones in the editor are not part of the image. Auto-align now also works on a floor without a plan image, as long as there is another area or zone.
+- Plan editor, "Auto-align": an edge that finds no line but is nearly horizontal or vertical (up to 4 degrees) becomes exactly horizontal or vertical, through its middle; points of a free form on that side move onto it. A deliberately slanted edge (more than 4 degrees) stays. The suggestion says how many edges were straightened.
+
 ## [1.176.0] - 2026-12-08
 
 ### Added
@@ -3749,6 +3756,7 @@ First pre-release: the alarm core with Apple HomeKit support. The graphical setu
 - **Restart:** state, delays and alarm continue after a restart or when the options change. An entry delay that ran out during the restart becomes an alarm. A sensor that comes back from "unavailable" as open does not trigger.
 - **Languages:** English and German.
 
+[1.177.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.177.0
 [1.176.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.176.0
 [1.175.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.175.0
 [1.173.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.173.0

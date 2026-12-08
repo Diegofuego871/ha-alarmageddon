@@ -7,6 +7,13 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [1.177.0] - 2026-12-08
+
+### Hinzugefügt
+
+- Plan-Editor, "Auto-Ausrichten": die Kanten der anderen Bereiche und Zonen des Stockwerks zählen jetzt auch als Linien. Eine Kante, die nah an einer Kante einer anderen Form entlangläuft (innerhalb von 2 % der Planbreite, höchstens 15 Grad schräg, auf mindestens 60 % ihrer Länge), kommt genau darauf zu liegen, so stossen benachbarte Zonen ohne Spalt und ohne Überlappung aneinander. Mehrere Formen hintereinander auf derselben Linie zählen zusammen. Liegt eine Linie des Planbilds deutlich näher, gewinnt sie; sonst geht die andere Form vor. Bisher zählte nur das Planbild, und die grauen Umrisse der anderen Zonen im Editor sind nicht Teil des Bildes. Auto-Ausrichten geht jetzt auch auf einem Stockwerk ohne Planbild, sobald es einen anderen Bereich oder eine andere Zone gibt.
+- Plan-Editor, "Auto-Ausrichten": eine Kante, die keine Linie findet, aber fast waagrecht oder senkrecht ist (bis 4 Grad), wird genau waagrecht oder senkrecht, durch ihre Mitte; Punkte einer freien Form auf dieser Seite rücken darauf. Eine gewollt schräge Kante (über 4 Grad) bleibt. Der Vorschlag nennt, wie viele Kanten gerade gerichtet wurden.
+
 ## [1.176.0] - 2026-12-08
 
 ### Hinzugefügt
@@ -3749,6 +3756,7 @@ Erste Vorabversion: der Kern der Alarmanlage mit Unterstützung für Apple HomeK
 - **Neustart:** Zustand, Verzögerungen und Alarm laufen nach einem Neustart oder beim Ändern der Optionen weiter. Eine Eingangsverzögerung, die während des Neustarts abgelaufen ist, wird zum Alarm. Ein Sensor, der aus "nicht verfügbar" als offen zurückkommt, löst nicht aus.
 - **Sprachen:** Englisch und Deutsch.
 
+[1.177.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.177.0
 [1.176.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.176.0
 [1.175.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.175.0
 [1.173.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.173.0

@@ -19,6 +19,9 @@ export const ALIGN = {
   THIN: 4, // zwei gegenläufige Sprünge so nah beieinander sind ein Strich: die Kante geht in seine Mitte
   CHAIN_TURN: 12, // Kanten einer freien Form, die weniger als so viele Grad abbiegen, gehören zu einer Seite und werden zusammen gesucht
   CHAIN_DEV: 8, // ... solange kein Punkt dazwischen weiter als so viele Einheiten neben der Seite liegt
+  STRAIGHTEN: 4, // eine Kante ohne Linie, die höchstens so viele Grad von waagrecht oder senkrecht abweicht, wird genau gerade gerichtet
+  GUIDE_ANGLE: 15, // eine Kante einer anderen Form zählt nur, wenn sie höchstens so viele Grad schräg zur Kante liegt
+  GUIDE_PREFER: 2, // eine Kante einer anderen Form gewinnt, solange sie höchstens so viele Einheiten weiter weg liegt als die Linie im Bild
   MAX_PIXELS: 9_000_000,
 };
 
@@ -239,7 +242,59 @@ function crosses(pts) {
   return false;
 }
 
+// Kanten anderer Formen als Führung (seit 1.176.0, Wunsch des Nutzers 2026-12-08: "können wir uns auch an anderen Zonen Linien orientieren?"): liegt
+// eine Kante einer anderen Form desselben Stockwerks im Streifen der Kante, fast parallel, und läuft sie auf mindestens MIN_COVER der Kante mit, kommt die
+// Kante genau auf ihre Gerade: so stossen Zonen ohne Spalt und ohne Überlappung aneinander. Mehrere Kanten auf derselben Geraden (zwei Zonen hintereinander)
+// zählen zusammen. `guides` sind Strecken [[x, y], [x, y]]; Ergebnis { a, b, dist, cover } auf der Geraden der Führung oder null
+export function guideFit(a, b, guides, o = ALIGN) {
+  const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+  if (len < o.MIN_LEN || !guides?.length) return null;
+  const dx = (b[0] - a[0]) / len, dy = (b[1] - a[1]) / len;
+  const margin = Math.min(o.RADIUS, len * 0.1);
+  const n = Math.max(8, Math.floor(len - 2 * margin));
+  const sinMax = Math.sin((o.GUIDE_ANGLE * Math.PI) / 180);
+  const groups = [];
+  for (const [p, q] of guides) {
+    const gl = Math.hypot(q[0] - p[0], q[1] - p[1]);
+    if (gl < 1) continue;
+    const gx = (q[0] - p[0]) / gl, gy = (q[1] - p[1]) / gl;
+    if (Math.abs(cross(dx, dy, gx, gy)) > sinMax) continue;
+    // Abstand der Enden der Kante zur Geraden der Führung, mit Vorzeichen (gleiche Gerade: gleiche Abstände, auch bei umgekehrter Richtung)
+    const sgn = dx * gx + dy * gy < 0 ? -1 : 1;
+    const da = sgn * cross(gx, gy, a[0] - p[0], a[1] - p[1]), db = sgn * cross(gx, gy, b[0] - p[0], b[1] - p[1]);
+    if (Math.abs(da) > o.RADIUS || Math.abs(db) > o.RADIUS) continue;
+    let g = groups.find((x) => Math.abs(x.da - da) <= 0.75 && Math.abs(x.db - db) <= 0.75);
+    if (!g) groups.push((g = { da, db, p, q, cov: new Uint8Array(n) }));
+    for (let i = 0; i < n; i += 1) {
+      const u = margin + ((len - 2 * margin) * (i + 0.5)) / n;
+      const t = (a[0] + dx * u - p[0]) * gx + (a[1] + dy * u - p[1]) * gy;
+      if (t >= -0.5 && t <= gl + 0.5) g.cov[i] = 1;
+    }
+  }
+  let best = null;
+  for (const g of groups) {
+    const cover = g.cov.reduce((sum, v) => sum + v, 0) / n;
+    const dist = (Math.abs(g.da) + Math.abs(g.db)) / 2;
+    if (cover >= o.MIN_COVER && (!best || dist < best.dist)) best = { g, cover, dist };
+  }
+  return best ? { a: foot(a, best.g.p, best.g.q), b: foot(b, best.g.p, best.g.q), dist: best.dist, cover: best.cover } : null;
+}
+
 const areaOf = (pts) => Math.abs(pts.reduce((s, p, i) => s + cross(p[0], p[1], pts[(i + 1) % pts.length][0], pts[(i + 1) % pts.length][1]), 0)) / 2;
+
+// Eine fast waagrechte oder senkrechte Strecke genau gerade, durch ihre Mitte; null, wenn sie schräger ist, zu kurz oder schon gerade
+function straightLine(a, b, o) {
+  const dx = b[0] - a[0], dy = b[1] - a[1];
+  if (Math.hypot(dx, dy) < o.MIN_LEN || dx === 0 || dy === 0) return null;
+  const deg = (Math.atan2(Math.min(Math.abs(dx), Math.abs(dy)), Math.max(Math.abs(dx), Math.abs(dy))) * 180) / Math.PI;
+  if (deg > o.STRAIGHTEN) return null;
+  if (Math.abs(dx) >= Math.abs(dy)) {
+    const y = (a[1] + b[1]) / 2;
+    return { a: [a[0], y], b: [b[0], y], fit: null, straight: true };
+  }
+  const x = (a[0] + b[0]) / 2;
+  return { a: [x, a[1]], b: [x, b[1]], fit: null, straight: true };
+}
 
 // Seiten einer Form: [erste Kante, Anzahl Kanten]. Eine Seite beginnt an einer Ecke, die deutlich abbiegt, und nimmt die folgenden Kanten auf, solange
 // sie weniger als CHAIN_TURN Grad von ihrer ersten abweichen und kein Punkt weiter als CHAIN_DEV neben der Sehne liegt. Biegt keine Ecke deutlich ab
@@ -279,21 +334,28 @@ export function sidesOf(pts, o = ALIGN) {
   return sides;
 }
 
-// Die ganze Form: neue Ecken aus den Schnittpunkten der ausgerichteten Kanten. Ergebnis { pts, found, moved }: `found` Kanten haben eine Linie,
+// Die ganze Form: neue Ecken aus den Schnittpunkten der ausgerichteten Kanten. Ergebnis { pts, found, moved, guided, straightened }: `found` Kanten haben
+// eine Linie (`guided` davon die Kante einer anderen Form), `straightened` Kanten ohne Linie wurden gerade gerichtet,
 // `moved` Ecken stehen danach anders; `pts` ist null, wenn sich nichts ändert oder das Ergebnis keine saubere Form wäre (dann bleibt alles)
-export function alignShape(img, pts, W, H, o = ALIGN) {
+export function alignShape(img, pts, W, H, o = ALIGN, guides = []) {
   const n = pts.length;
-  const none = { pts: null, found: 0, moved: 0 };
-  if (!img || n < 3) return none;
-  const thr = contrastOf(img);
+  const none = { pts: null, found: 0, moved: 0, guided: 0, straightened: 0 };
+  if ((!img && !guides?.length) || n < 3) return none;
+  const thr = img ? contrastOf(img) : 0;
   const fitLine = (a, b) => {
-    const fit = edgeFit(img, a, b, thr, o);
-    if (!fit) return null;
-    const p = [a[0] + fit.nx * fit.t0, a[1] + fit.ny * fit.t0], q = [b[0] + fit.nx * fit.t1, b[1] + fit.ny * fit.t1];
-    // Fast waagrecht oder senkrecht (höchstens STRAIGHT Einheiten Gefälle über die ganze Kante): genau gerade ziehen, ein Rechteck bleibt eines
-    const axis = Math.abs(q[0] - p[0]) >= Math.abs(q[1] - p[1]) ? 1 : 0;
-    if (Math.abs(q[axis] - p[axis]) <= o.STRAIGHT) p[axis] = q[axis] = (p[axis] + q[axis]) / 2;
-    return { a: p, b: q, fit };
+    const fit = img ? edgeFit(img, a, b, thr, o) : null;
+    let line = null;
+    if (fit) {
+      const p = [a[0] + fit.nx * fit.t0, a[1] + fit.ny * fit.t0], q = [b[0] + fit.nx * fit.t1, b[1] + fit.ny * fit.t1];
+      // Fast waagrecht oder senkrecht (höchstens STRAIGHT Einheiten Gefälle über die ganze Kante): genau gerade ziehen, ein Rechteck bleibt eines
+      const axis = Math.abs(q[0] - p[0]) >= Math.abs(q[1] - p[1]) ? 1 : 0;
+      if (Math.abs(q[axis] - p[axis]) <= o.STRAIGHT) p[axis] = q[axis] = (p[axis] + q[axis]) / 2;
+      line = { a: p, b: q, fit, dist: (Math.abs(fit.t0) + Math.abs(fit.t1)) / 2 };
+    }
+    // Eine Kante einer anderen Form geht vor, solange sie nicht deutlich weiter weg liegt; sie bleibt genau, wie sie ist (nie gerade gezogen)
+    const guide = guideFit(a, b, guides, o);
+    if (guide && (!line || guide.dist <= line.dist + o.GUIDE_PREFER)) return { a: guide.a, b: guide.b, fit: { guide: true }, guide: true };
+    return line;
   };
   // Seiten (seit 1.176.0, Meldung des Nutzers 2026-12-08: "gerade bei freiform klappt es noch nicht so gut"): eine freie Form hat oft mehrere Punkte
   // auf einer Wand. Solche Kanten werden zusammen als eine Seite gesucht (mehr Länge, auch kurze Stücke unter MIN_LEN zählen mit), die Punkte
@@ -312,27 +374,36 @@ export function alignShape(img, pts, W, H, o = ALIGN) {
       const line = fitLine(lines[i].a, lines[i].b);
       if (line) lines[i] = { ...line, side: -1 };
     }
+    // Keine Linie für die ganze Seite, aber fast waagrecht oder senkrecht (seit 1.176.0, Bild des Nutzers 2026-12-08: "erkennen, dass eine Linie nicht
+    // schön horizontal ist zum Plan, und korrigieren"): genau gerade richten, durch die Mitte der Seite; die Punkte dazwischen rücken darauf
+    const own = Array.from({ length: count }, (_, k) => (first + k) % n);
+    if (own.every((i) => !lines[i].fit)) {
+      const line = straightLine(pts[first], pts[(first + count) % n], o);
+      if (line) for (const i of own) lines[i] = { ...line, side: count > 1 ? first : -1 };
+    }
   }
   const found = lines.filter((l) => l.fit).length;
-  if (!found) return none;
+  const straightened = lines.filter((l) => l.straight).length;
+  if (!found && !straightened) return none;
   const limit = 2.5 * o.RADIUS;
   const next = pts.map((p, i) => {
     const before = lines[(i + n - 1) % n], after = lines[i];
-    if (!before.fit && !after.fit) return p;
+    if (!before.fit && !before.straight && !after.fit && !after.straight) return p;
     // Ein Punkt mitten in einer Seite rückt senkrecht auf ihre Linie
     if (before.side >= 0 && before.side === after.side) return [clamp(Math.round(foot(p, after.a, after.b)[0]), 0, W), clamp(Math.round(foot(p, after.a, after.b)[1]), 0, H)];
     let q = meet(before.a, before.b, after.a, after.b);
     // Fast gerade durchlaufende Kanten haben keinen brauchbaren Schnittpunkt: die Ecke rückt auf die ausgerichtete Linie (bei zweien in die Mitte)
     if (!q || Math.hypot(q[0] - p[0], q[1] - p[1]) > limit) {
-      const feet = [before, after].filter((l) => l.fit).map((l) => foot(p, l.a, l.b));
+      const feet = [before, after].filter((l) => l.fit || l.straight).map((l) => foot(p, l.a, l.b));
       q = [feet.reduce((s, f) => s + f[0], 0) / feet.length, feet.reduce((s, f) => s + f[1], 0) / feet.length];
     }
     return [clamp(Math.round(q[0]), 0, W), clamp(Math.round(q[1]), 0, H)];
   });
   const clean = next.filter((p, i) => { const q = next[(i + n - 1) % n]; return p[0] !== q[0] || p[1] !== q[1]; });
-  if (clean.length !== n || areaOf(clean) < 1 || crosses(clean)) return { pts: null, found, moved: 0 };
+  const guided = lines.filter((l) => l.guide).length;
+  if (clean.length !== n || areaOf(clean) < 1 || crosses(clean)) return { pts: null, found, moved: 0, guided, straightened };
   const moved = next.filter((p, i) => p[0] !== pts[i][0] || p[1] !== pts[i][1]).length;
-  return { pts: moved ? next : null, found, moved };
+  return { pts: moved ? next : null, found, moved, guided, straightened };
 }
 
 // Planbild als Graustufen in der Auflösung des Plans (im Browser): `url` ist die blob-Adresse des Editors. Transparenz gilt als weiss.

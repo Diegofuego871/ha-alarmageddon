@@ -137,12 +137,54 @@ for (const s of [1, 2]) {
 }
 check("Kern: Seiten einer freien Form: Punkte auf einer Geraden gehören zu einer Seite, ein echter Knick (20 Grad) trennt", J(sidesOf([[0, 0], [100, 2], [200, 0], [200, 200], [0, 200]])) === J([[0, 2], [2, 1], [3, 1], [4, 1]])
   && sidesOf([[0, 0], [100, 0], [200, 35], [200, 200], [0, 200]]).every(([, c]) => c === 1), J([sidesOf([[0, 0], [100, 2], [200, 0], [200, 200], [0, 200]]), sidesOf([[0, 0], [100, 0], [200, 35], [200, 200], [0, 200]])]));
+// 1.176.0 (Wunsch des Nutzers 2026-12-08: "können wir uns auch an anderen Zonen Linien orientieren?"): die Kanten anderer Formen sind Führungen
+{
+  const box = [[122, 110], [470, 110], [470, 393], [122, 393]];
+  const edges = (pts) => pts.map((p, i) => [p, pts[(i + 1) % pts.length]]);
+  let r = alignShape(null, box, W, H, ALIGN, edges([[116, 400], [480, 400], [480, 600], [116, 600]]));
+  check("Kern: ohne Planbild, eine Zone darunter: die untere Kante legt sich genau an ihre Kante, der Rest bleibt",
+    r.found === 1 && r.guided === 1 && J(r.pts) === J([[122, 110], [470, 110], [470, 400], [122, 400]]), J(r));
+  r = alignShape(null, box, W, H, ALIGN, [[[100, 400], [300, 400]], [[300, 400], [500, 400]]]);
+  check("Kern: zwei Zonen hintereinander auf derselben Geraden zählen zusammen (je allein unter 60 %)",
+    r.found === 1 && J(r.pts?.[2]) === J([470, 400]) && J(r.pts?.[3]) === J([122, 400]), J(r));
+  r = alignShape(null, box, W, H, ALIGN, [[[100, 400], [300, 400]]]);
+  check("Kern: eine Kante, die nur ein Stück mitläuft (unter 60 %), zieht nichts", r.pts === null && r.found === 0, J(r));
+  r = alignShape(null, box, W, H, ALIGN, [[[300, 380], [300, 420]], [[120, 380], [140, 420]]]);
+  check("Kern: quer oder schräg liegende Kanten anderer Formen ziehen nichts", r.pts === null && r.found === 0, J(r));
+  r = alignShape(null, [[122, 110], [470, 110], [470, 393], [122, 393]], W, H, ALIGN, edges([[116, 400], [480, 405], [480, 600], [116, 600]]));
+  check("Kern: eine leicht schräge Kante einer anderen Zone wird genau übernommen (nie gerade gezogen)", J(r.pts?.slice(2)) === J([[470, 405], [122, 400]]), J(r));
+  for (const s of [1, 2]) {
+    const A = walls(s);
+    r = alignShape(A, box, W, H, ALIGN, [[[116, 401], [480, 401]]]);
+    check(`Kern/${s}x: Wand bei 400, Kante einer Zone bei 401: die Zone geht vor (höchstens ${ALIGN.GUIDE_PREFER} Einheiten weiter weg), die übrigen Kanten an die Wände`,
+      J(r.pts) === J([[116, 116], [480, 116], [480, 401], [116, 401]]) && r.guided === 1, J(r));
+    r = alignShape(A, box, W, H, ALIGN, [[[116, 404], [480, 404]]]);
+    check(`Kern/${s}x: Kante einer Zone deutlich weiter weg als die Wand: die Wand gewinnt`, J(r.pts) === J([[116, 116], [480, 116], [480, 400], [116, 400]]) && r.guided === 0, J(r));
+  }
+}
+// 1.176.0 (Bild des Nutzers 2026-12-08, Zone "Schlafzimmer": "erkennen, dass eine Linie nicht schön horizontal ist, und korrigieren"): fast gerade Kanten
+// ohne Linie werden genau waagrecht oder senkrecht
+for (const s of [1, 2]) {
+  const A = walls(s);
+  let r = alignShape(A, [[180, 280], [400, 284], [400, 370], [180, 370]], W, H);
+  check(`Kern/${s}x: leicht schiefe Kante mitten im Raum (1 Grad, keine Linie): genau waagrecht durch ihre Mitte, der Rest bleibt`,
+    r.found === 0 && r.straightened === 1 && J(r.pts) === J([[180, 282], [400, 282], [400, 370], [180, 370]]), J(r));
+  r = alignShape(A, [[180, 280], [184, 370], [400, 370], [400, 280]], W, H);
+  check(`Kern/${s}x: leicht schiefe senkrechte Kante: genau senkrecht`, r.straightened === 1 && J(r.pts?.slice(0, 2)) === J([[182, 280], [182, 370]]), J(r));
+  r = alignShape(A, [[180, 280], [290, 282], [400, 284], [400, 370], [180, 370]], W, H);
+  check(`Kern/${s}x: freie Form mit einem Punkt mitten auf der schiefen Seite: die ganze Seite wird gerade, der Punkt rückt darauf`,
+    J(r.pts?.slice(0, 3)) === J([[180, 282], [290, 282], [400, 282]]), J(r));
+  r = alignShape(A, [[180, 280], [400, 303], [400, 370], [180, 370]], W, H);
+  check(`Kern/${s}x: eine Kante mit 6 Grad ist gewollt schräg: sie bleibt`, r.pts === null && r.straightened === 0, J(r));
+  r = alignShape(A, [[124, 110], [470, 112], [470, 393], [122, 393]], W, H);
+  check(`Kern/${s}x: eine Kante mit Linie folgt der Linie, nie zusätzlich gerade gerichtet`, r.found === 4 && r.straightened === 0 && J(r.pts) === J([[116, 116], [480, 116], [480, 400], [116, 400]]), J(r));
+}
 check("Kern: ohne Bild oder mit weniger als drei Ecken kein Vorschlag", alignShape(null, [[0, 0], [10, 0], [10, 10]], W, H).pts === null && alignShape(walls(1), [[0, 0], [10, 0]], W, H).pts === null);
 
 // ----- Teil 2: Ablauf im Editor -----
 const T = {
-  de: { btn: "Auto-Ausrichten", short: "Ausrichten", ok: "Übernehmen", no: "Verwerfen", none: "Keine Linie", noImage: "kein Planbild" },
-  en: { btn: "Auto-align", short: "Align", ok: "Apply", no: "Discard", none: "No line", noImage: "no plan image" },
+  de: { btn: "Auto-Ausrichten", short: "Ausrichten", ok: "Übernehmen", no: "Verwerfen", none: "Keine Linie", noImage: "weder ein Planbild noch andere Bereiche oder Zonen" },
+  en: { btn: "Auto-align", short: "Align", ok: "Apply", no: "Discard", none: "No line", noImage: "neither a plan image nor other areas or zones" },
 };
 const browser = await launch();
 for (const lang of ["de", "en"]) {
@@ -199,10 +241,20 @@ for (const lang of ["de", "en"]) {
     await setup([[360, 500], [660, 500], [660, 600], [360, 600]]);
     await press('[data-pe="room-align"]');
     check(`${tag}: mitten im leeren Raum: Meldung "${t.none} …", kein Vorschlag`, await s.waitFor(`return (r.querySelector('.ag-toast')?.textContent || '').includes(${J(t.none)}) && !r.querySelector('#ag-planedit [data-pe-align]')`, 5000));
-    // Stockwerk ohne Planbild: gesperrt mit Grund
-    await s.ev("const e=r.host.planEdit; const f=e.draft.floors.find((x)=>x.name==='Keller'); e.floorId=f.id; e.sel={kind:'room', id:f.rooms[0].id, corner:null}; e.sideTab='rooms'; e.render(); return 1");
+    // Stockwerk ohne Planbild und ohne andere Form: gesperrt mit Grund
+    await s.ev("const e=r.host.planEdit; const f=e.draft.floors.find((x)=>x.name==='Keller'); f.rooms=f.rooms.slice(0, 1); e.floorId=f.id; e.sel={kind:'room', id:f.rooms[0].id, corner:null}; e.sideTab='rooms'; e.align=null; e.render(); return 1");
     await s.page.waitForTimeout(300);
-    check(`${tag}: Stockwerk ohne Planbild: der Knopf ist gesperrt und nennt den Grund`, await s.ev(`const b=r.querySelector('#ag-planedit [data-pe="room-align"]'); return !!b && b.disabled && b.getAttribute('title').includes(${J(t.noImage)})`));
+    check(`${tag}: Stockwerk ohne Planbild und ohne andere Form: der Knopf ist gesperrt und nennt den Grund`, await s.ev(`const b=r.querySelector('#ag-planedit [data-pe="room-align"]'); return !!b && b.disabled && b.getAttribute('title').includes(${J(t.noImage)})`));
+    // 1.176.0: ohne Planbild, aber mit einer anderen Zone: die Kante legt sich an die Kante der anderen Zone, nichts sonst ändert sich
+    await s.ev(`const e=r.host.planEdit; const f=e.floor(); const a=JSON.parse(JSON.stringify(f.rooms[0])); a.id='zz_a'; a.name='Zone A'; delete a.area; a.pts=[[100,100],[300,100],[300,300],[100,300]]; a.sensors=[]; delete a.out;
+      const b=JSON.parse(JSON.stringify(a)); b.id='zz_b'; b.name='Zone B'; b.pts=[[100,306],[300,306],[300,450],[100,450]]; f.rooms=[a,b]; e.sel={kind:'room', id:'zz_b', corner:null}; e.align=null; e.render(); return 1`);
+    await s.page.waitForTimeout(300);
+    check(`${tag}: ohne Planbild, mit einer anderen Zone: der Knopf ist frei`, await s.ev(`const b=r.querySelector('#ag-planedit [data-pe="room-align"]'); return !!b && !b.disabled`));
+    await press('[data-pe="room-align"]');
+    await s.waitFor("return !!r.querySelector('#ag-planedit [data-pe-align]')", 5000);
+    await press(mobile ? '.ag-pl-alignbar [data-pe="align-ok"]' : '[data-pe="align-ok"]');
+    const zb = await s.ev("return r.host.planEdit.floor().rooms.find((x)=>x.id==='zz_b').pts");
+    check(`${tag}: übernommen: die obere Kante von Zone B liegt genau auf der unteren Kante von Zone A, die übrigen bleiben`, J(zb) === J([[100, 300], [300, 300], [300, 450], [100, 450]]), J(zb));
     check(`${tag}: keine Fehler in der Konsole`, !s.errors.length, s.errors.join(" | "));
     await s.ctx.close();
   }

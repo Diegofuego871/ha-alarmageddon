@@ -1376,28 +1376,39 @@ export class PlanEditUi {
   // Am Handy steht die Karte der Form unter dem Plan ausserhalb des Bildes: dort stehen die beiden Knöpfe direkt unter dem Plan
   _alignBarHtml(f) {
     const al = this.host.hasAttribute("narrow") ? this._alignFor(f) : null;
-    return al ? `<div class="ag-pl-alignbar"><span class="ag-pl-alignsum">${ic("alignWall", 18)}<span>${esc(this._t("plAlignSum", { found: al.found, edges: al.edges }))}</span></span>${this._alignBtns()}</div>` : "";
+    return al ? `<div class="ag-pl-alignbar"><span class="ag-pl-alignsum">${ic("alignWall", 18)}<span>${esc(this._t(al.straight ? "plAlignSumStraight" : "plAlignSum", { found: al.found, edges: al.edges, straight: al.straight }))}</span></span>${this._alignBtns()}</div>` : "";
+  }
+
+  // Kanten der anderen Bereiche und Zonen des Stockwerks: an ihnen richtet sich eine Form ebenso aus wie an den Linien des Planbilds (seit 1.176.0)
+  _alignGuides(f, id) {
+    return f.rooms.filter((r) => r.id !== id).flatMap((r) => r.pts.map((p, i) => [p, r.pts[(i + 1) % r.pts.length]]));
+  }
+
+  // Ausrichten geht mit einem Planbild oder mit einer anderen Form auf dem Stockwerk
+  _alignable(f) {
+    return typeof this.plan.blobs.get(f.image) === "string" || f.rooms.length > 1;
   }
 
   async _alignRoom(id) {
     const f = this.floor();
     const url = f?.image ? this.plan.blobs.get(f.image) : null;
-    if (!f?.rooms.some((r) => r.id === id) || typeof url !== "string" || this._aligning) return;
+    if (!f?.rooms.some((r) => r.id === id) || !this._alignable(f) || this._aligning) return;
     this._aligning = true;
     try {
       const { alignShape, grayOf } = await import(`./planalign.js${V}`);
       const key = `${f.image}:${f.h}`;
-      if (this._gray?.key !== key) this._gray = { key, img: await grayOf(url, W, f.h) };
+      if (typeof url === "string" && this._gray?.key !== key) this._gray = { key, img: await grayOf(url, W, f.h) };
       // Das Lesen des Bildes dauert einen Augenblick: gerechnet wird mit der Form von jetzt, und nur, wenn sie noch gewählt ist
       const now = this.floor();
       const room = now?.id === f.id && this.sel?.kind === "room" && this.sel.id === id ? now.rooms.find((r) => r.id === id) : null;
       if (!room || !this.active) return;
-      const res = alignShape(this._gray.img, room.pts, W, now.h);
+      const img = typeof url === "string" && this._gray?.key === key ? this._gray.img : null;
+      const res = alignShape(img, room.pts, W, now.h, undefined, this._alignGuides(now, id));
       if (!res.pts) {
         this.host._toast(this._t(res.found ? "plAlignAlready" : "plAlignNone"));
         return;
       }
-      this.align = { id, pts: res.pts, base: JSON.stringify(room.pts), found: res.found, edges: room.pts.length };
+      this.align = { id, pts: res.pts, base: JSON.stringify(room.pts), found: res.found, edges: room.pts.length, straight: res.straightened || 0 };
       this.render();
       this._showStage();
     } catch {
@@ -2078,11 +2089,11 @@ export class PlanEditUi {
         const c = this.sel.corner;
         const al = this._alignFor(f);
         parts.push(`<div class="ag-card ag-pl-box"><div class="ag-pl-boxhead"><span class="ag-oav on" aria-hidden="true">${ic(room.area ? "area" : "rect", 20)}</span><b title="${esc(room.name)}">${esc(room.name)}</b><span class="ag-pl-kind">${t(room.area ? "plKindArea" : "plKindZone")}</span></div>
-          ${al ? `<div class="ag-pl-note ag-pl-alignnote">${ic("alignWall", 18)}<span>${t("plAlignHint", { found: al.found, edges: al.edges })}</span></div>
+          ${al ? `<div class="ag-pl-note ag-pl-alignnote">${ic("alignWall", 18)}<span>${t(al.straight ? "plAlignHintStraight" : "plAlignHint", { found: al.found, edges: al.edges, straight: al.straight })}</span></div>
           ${this.host.hasAttribute("narrow") ? "" : this._alignBtns()}</div>` : `<div class="ag-pl-note">${ic("move", 18)}<span>${this._editMode(room) === "rect" ? `${t("plFrameHint")} ${(this.sel.frame ?? null) !== null ? t("plFrameSelHint") : room.label === "manual" ? t("plFrameLabelHint") : t("plFrameMoveHint")}` : c !== null ? t("plCornerHint", { n: c + 1 }) : room.label === "manual" ? t("plLabelMoveHint") : t("plRoomMoveHint")}</span></div>
           <div class="ag-pl-btns ag-pl-acts">${this._act("room-edit", "pencil", room.area ? "plAreaEdit" : "plZoneEdit", "plActEdit", `data-id="${esc(room.id)}"`)}
           ${this._act("room-redraw", "poly", "plRedraw", "", `data-id="${esc(room.id)}"`)}
-          ${this._act("room-align", "alignWall", "plAlign", "plAlignShort", `data-id="${esc(room.id)}" ${typeof this.plan.blobs.get(f.image) === "string" ? "" : "disabled"}`, f.image ? "plAlignTip" : "plAlignNoImage")}
+          ${this._act("room-align", "alignWall", "plAlign", "plAlignShort", `data-id="${esc(room.id)}" ${this._alignable(f) ? "" : "disabled"}`, this._alignable(f) || f.image ? "plAlignTip" : "plAlignNoImage")}
           ${c !== null && room.pts.length > 3 ? this._act("corner-del", "minus", "plCornerDel") : ""}
           ${this._act("room-del", "trash", room.area ? "plAreaDelete" : "plZoneDelete", "deleteOk", `data-id="${esc(room.id)}"`)}</div></div>`}`);
         // Welche Sensoren zur Form gehören, steht schon im Entwurf da (vor dem Speichern)
