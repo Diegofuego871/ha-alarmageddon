@@ -3157,6 +3157,10 @@ dialog#ag-planedit[open] > .ag-pl-ed { flex: 1 1 auto; padding-bottom: 14px; }
 #ag-plfloor .ag-chap > input.ag-input, #ag-plroom .ag-chap > input.ag-input { width: 100%; box-sizing: border-box; }
 #ag-plfloor .ag-chap > input.ag-input[data-pe="fl-short"] { width: 140px; }
 .ag-pl-drop { border: 2px dashed color-mix(in srgb, var(--ag-primary) 60%, transparent); border-radius: 16px; padding: 14px; display: flex; gap: 14px; align-items: center; background: var(--ag-primary-soft); }
+.ag-pl-drop { cursor: pointer; transition: background .15s, border-color .15s; }
+/* Eine Datei schwebt über der Fläche: kräftiger Rand, dunklere Fläche (1.177.0) */
+.ag-pl-drop.over { border-style: solid; border-color: var(--ag-primary); background: color-mix(in srgb, var(--ag-primary) 24%, transparent); }
+.ag-pl-drop .tx small.ag-pl-drophint { color: var(--ag-primary); font-weight: 500; }
 .ag-pl-drop .thumb { width: 92px; height: 64px; border-radius: 10px; background: #fbfaf6; border: 1px solid var(--ag-divider); flex: none; overflow: hidden; display: grid; place-items: center; color: var(--ag-text3); }
 .ag-pl-drop .thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .ag-pl-drop .tx { font-size: 13.5px; line-height: 1.35; min-width: 0; }
@@ -3165,6 +3169,12 @@ dialog#ag-planedit[open] > .ag-pl-ed { flex: 1 1 auto; padding-bottom: 14px; }
 .ag-pl-sug .ag-chip { height: 30px; font-size: 12.5px; padding: 0 11px; }
 .ag-pl-floorrow { display: flex; align-items: center; gap: 10px; padding: 8px 4px; border-bottom: 1px solid var(--ag-divider); flex-wrap: wrap; }
 .ag-pl-floorrow:last-child { border-bottom: 0; }
+/* Stockwerke am Greifer umordnen (1.177.0): dieselbe Linie und dieselbe Markierung wie die Spalten im Fenster "Ansicht" */
+.ag-pl-floorlist { position: relative; }
+.ag-pl-floorrow .ag-pl-floorgrip { width: 36px; height: 40px; border: 0; background: none; cursor: grab; touch-action: none; color: var(--ag-text2); flex: none; }
+.ag-pl-floorlist.sorting, .ag-pl-floorlist.sorting * { cursor: grabbing !important; user-select: none; -webkit-user-select: none; }
+.ag-pl-floorrow.drag { background: var(--ag-primary-soft); border-radius: 10px; box-shadow: 0 0 0 6px var(--ag-primary-soft); }
+.ag-pl-floorrow.drag .ag-pl-floorgrip { color: var(--ag-primary); }
 .ag-pl-floorrow .tx { flex: 1 1 150px; min-width: 0; line-height: 1.25; }
 .ag-pl-floorrow .tx b { font-weight: 500; font-size: 14px; }
 .ag-pl-floorrow .tx small { display: block; color: var(--ag-text2); font-size: 12px; }

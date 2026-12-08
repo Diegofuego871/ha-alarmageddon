@@ -173,6 +173,7 @@ export class PlanEditUi {
     this.step = 5;
     this.grid = false;
     this.drawing = null; // { rect, pts, cur, a }
+    this.fdrag = null; // Stockwerk am Greifer ziehen (Fenster "Stockwerke")
     this.undoStack = [];
     this.redoStack = [];
     this.q = "";
@@ -664,6 +665,7 @@ export class PlanEditUi {
 
   onPointerDown(ev) {
     if (!this.active) return;
+    if (this._floorGrab(ev)) return;
     // Ein Vorschlag von "Automatisch ausrichten" gilt nur, solange nichts anderes geschieht: ein Griff auf die Fläche verwirft ihn
     if (this.align && ev.target.closest?.("[data-pe-stage]")) {
       this.align = null;
@@ -849,6 +851,13 @@ export class PlanEditUi {
   }
 
   onPointerMove(ev) {
+    if (this.fdrag) {
+      if (ev.pointerId === this.fdrag.id) {
+        this.fdrag.y = ev.clientY;
+        this._floorPlace();
+      }
+      return;
+    }
     if (this.active && this._touch.has(ev.pointerId)) {
       this._touch.set(ev.pointerId, [ev.clientX, ev.clientY]);
       if (this._pinch && this._touch.size === 2) {
@@ -973,6 +982,10 @@ export class PlanEditUi {
   }
 
   onPointerEnd(ev) {
+    if (this.fdrag) {
+      this._floorDrop(ev);
+      return;
+    }
     this._stopRepeat();
     if (ev?.pointerId !== undefined && this._touch.delete(ev.pointerId) && this._pinch) {
       if (this._touch.size < 2) this._pinch = null;
@@ -1135,6 +1148,14 @@ export class PlanEditUi {
   onKeyDown(ev) {
     if (!this.active || !this.dlg?.open) return false;
     const target = ev.target;
+    // Tastatur-Ersatz für das Ziehen: Pfeil hoch und runter am Greifer verschieben das Stockwerk um eine Stelle
+    const grip = target?.closest?.('#ag-plfloors [data-pe="floor-grip"]');
+    if (grip && (ev.key === "ArrowUp" || ev.key === "ArrowDown")) {
+      ev.preventDefault();
+      this._moveFloor(grip.dataset.id, ev.key === "ArrowUp" ? -1 : 1);
+      this._focusFloorGrip(grip.dataset.id);
+      return true;
+    }
     const inName = target?.matches?.("input[data-pe]");
     if (ev.key === "Enter" && inName) {
       if (target.dataset.pe === "zoom-value") {
@@ -1503,6 +1524,7 @@ export class PlanEditUi {
     this.form = { id, name: f?.name || "", short: f?.short || "", shortTouched: Boolean(f), image: f?.image || null, size: LABEL_SIZES.includes(f?.size) ? f.size : "m", icon: FLOOR_ICONS.includes(f?.icon) ? f.icon : "", sizeAll: false, busy: false, error: "", problem: "", snap: "" };
     this.form.snap = this._formSnap();
     this.renderForm();
+    this._dropInit(this.host._root.getElementById("ag-plfloor"));
     this.host._root.getElementById("ag-plfloor").showModal();
     this._focus("#ag-plfloor [data-pe=fl-name]", true);
   }
@@ -1695,6 +1717,84 @@ export class PlanEditUi {
     this.renderFloors();
   }
 
+  // Stockwerk am Greifer ziehen (seit 1.177.0, Meldung des Nutzers 2026-12-08: der Greifer tat nichts). Wie die Spalten im Fenster "Ansicht": während des
+  // Ziehens wird nichts neu gezeichnet, nur die Linie wandert; die Reihenfolge ändert erst beim Loslassen, als ein Rückgängig-Schritt
+  _floorGrab(ev) {
+    const grip = ev.target?.closest?.('#ag-plfloors [data-pe="floor-grip"]');
+    if (!grip || this.fdrag || (ev.pointerType === "mouse" && ev.button !== 0)) return false;
+    const row = grip.closest(".ag-pl-floorrow");
+    const box = row?.parentElement;
+    if (!box) return false;
+    ev.preventDefault();
+    const line = box.ownerDocument.createElement("i");
+    line.className = "ag-col-drop";
+    line.hidden = true;
+    line.setAttribute("aria-hidden", "true");
+    box.appendChild(line);
+    row.classList.add("drag");
+    box.classList.add("sorting");
+    try {
+      grip.setPointerCapture(ev.pointerId);
+    } catch {
+      /* ohne Zeigerfang: die Zuhörer am Fenster reichen */
+    }
+    this.fdrag = { id: ev.pointerId, floor: row.dataset.id, row, box, line, grip, y: ev.clientY, slot: null, from: -1 };
+    this._floorPlace();
+    return true;
+  }
+
+  // Vor welcher Zeile eingefügt würde (0 bis Anzahl); an der eigenen Stelle gibt es keine Linie
+  _floorPlace() {
+    const d = this.fdrag;
+    const rows = [...d.box.querySelectorAll(":scope > .ag-pl-floorrow")];
+    const from = rows.indexOf(d.row);
+    let slot = 0;
+    for (const r of rows) {
+      const b = r.getBoundingClientRect();
+      if (d.y > b.top + b.height / 2) slot += 1;
+    }
+    d.from = from;
+    if (slot === from || slot === from + 1) {
+      d.slot = null;
+      d.line.hidden = true;
+      return;
+    }
+    d.slot = slot;
+    const at = slot < rows.length ? rows[slot].offsetTop : rows[rows.length - 1].offsetTop + rows[rows.length - 1].offsetHeight;
+    d.line.style.top = `${at}px`;
+    d.line.hidden = false;
+  }
+
+  _floorDrop(ev) {
+    const d = this.fdrag;
+    if (ev && ev.pointerId !== undefined && ev.pointerId !== d.id) return;
+    this.fdrag = null;
+    try {
+      d.grip.releasePointerCapture(d.id);
+    } catch {
+      /* schon frei */
+    }
+    d.line.remove();
+    d.row.classList.remove("drag");
+    d.box.classList.remove("sorting");
+    if (ev?.type === "pointercancel" || d.slot === null) return;
+    const list = this.draft.floors;
+    const from = list.findIndex((x) => x.id === d.floor);
+    if (from < 0) return;
+    const to = d.slot > from ? d.slot - 1 : d.slot;
+    this._edit(() => {
+      const [floor] = list.splice(from, 1);
+      list.splice(to, 0, floor);
+    });
+    this.render();
+    this.renderFloors();
+    this._focusFloorGrip(d.floor);
+  }
+
+  _focusFloorGrip(id) {
+    [...(this.host._root.querySelectorAll('#ag-plfloors [data-pe="floor-grip"]') || [])].find((b) => b.dataset.id === id)?.focus({ preventScroll: true });
+  }
+
   _moveFloor(id, dir) {
     const list = this.draft.floors;
     const i = list.findIndex((x) => x.id === id);
@@ -1849,6 +1949,39 @@ export class PlanEditUi {
   renderFloors() {
     const dlg = this.host._root.getElementById("ag-plfloors");
     if (dlg) this.host._setHtml(dlg, this._floorsHtml());
+  }
+
+  // Planbild aus dem Explorer in die grüne Fläche ziehen (seit 1.177.0, Wunsch des Nutzers 2026-12-08). Die Zuhörer hängen einmal am Fenster, das bleibt,
+  // während sein Inhalt neu gezeichnet wird. Jede gezogene Datei im Fenster wird abgefangen: ohne preventDefault öffnet der Browser die Datei selbst und
+  // verlässt Home Assistant. Genommen wird nur, was auf der Fläche losgelassen wird, und nur die erste Datei; geprüft wird wie bei "Bild wählen"
+  _dropInit(dlg) {
+    if (!dlg || dlg._agDrop) return;
+    dlg._agDrop = true;
+    const zone = (target) => target?.closest?.(".ag-pl-drop") || null;
+    const files = (ev) => [...(ev.dataTransfer?.types || [])].includes("Files");
+    const free = () => Boolean(this.form) && !this.form.busy;
+    dlg.addEventListener("dragover", (ev) => {
+      if (!files(ev)) return;
+      ev.preventDefault();
+      const ok = Boolean(zone(ev.target)) && free();
+      ev.dataTransfer.dropEffect = ok ? "copy" : "none";
+      this._dropOver(dlg, ok);
+    });
+    dlg.addEventListener("dragleave", (ev) => {
+      if (!zone(ev.relatedTarget)) this._dropOver(dlg, false);
+    });
+    dlg.addEventListener("drop", (ev) => {
+      if (!files(ev)) return;
+      ev.preventDefault();
+      this._dropOver(dlg, false);
+      if (!zone(ev.target) || !free()) return;
+      const file = ev.dataTransfer.files?.[0];
+      if (file) this.pickImage(file);
+    });
+  }
+
+  _dropOver(dlg, on) {
+    dlg.querySelector(".ag-pl-drop")?.classList.toggle("over", on);
   }
 
   renderForm() {
@@ -2292,12 +2425,14 @@ export class PlanEditUi {
 
   _floorsHtml() {
     const t = (k, v) => esc(this._t(k, v));
-    const list = [...this.draft.floors].reverse(); // oben das höchste Stockwerk, wie im Haus
+    // Reihenfolge wie in der Leiste der Stockwerke: die oberste Zeile steht dort ganz links (seit 1.177.0, Meldung des Nutzers 2026-12-08; bis 1.176.0
+    // stand das höchste Stockwerk oben und damit ganz rechts in der Leiste)
+    const list = this.draft.floors;
     const size = (n) => (n >= 1048576 ? `${(n / 1048576).toLocaleString(undefined, { maximumFractionDigits: 1 })} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
     const rows = list.map((f, i) => {
       const info = f.image ? this.imgInfo(f.image) : null;
       const sub = [this._t("plFloorCounts", { sensors: this._nSensors(f.marks.length), rooms: this._nRooms(f.rooms) }), info ? this._t("plFloorImage", { size: size(info.size || 0) }) : this._t("plFloorNoImage")].join(" · ");
-      return `<div class="ag-pl-floorrow">${this.host.hasAttribute("narrow") ? "" : `<span style="color:var(--ag-text3)">${ic("grip", 20)}</span>`}<span class="ag-av">${ic("layers", 18)}</span>
+      return `<div class="ag-pl-floorrow" data-id="${esc(f.id)}">${this.host.hasAttribute("narrow") ? "" : `<button type="button" class="ag-iconbtn ag-pl-floorgrip" data-pe="floor-grip" data-id="${esc(f.id)}" aria-label="${esc(this._t("plFloorGrip", { name: f.name }))}" title="${esc(this._t("plFloorGripTitle"))}">${ic("grip", 20)}</button>`}<span class="ag-av">${ic("layers", 18)}</span>
         <span class="tx"><b>${esc(f.name)} <span class="ag-t2" style="font-weight:400">· ${esc(f.short)}</span></b><small>${esc(sub)}</small></span>
         <span class="acts ag-wf-btns"><button class="ag-iconbtn" data-pe="floor-up" data-id="${esc(f.id)}" ${i === 0 ? "disabled" : ""} title="${esc(this._t("stepUp"))}" aria-label="${esc(this._t("stepUp"))}">${ic("arrowUp", 18)}</button>
         <button class="ag-iconbtn" data-pe="floor-down" data-id="${esc(f.id)}" ${i === list.length - 1 ? "disabled" : ""} title="${esc(this._t("stepDown"))}" aria-label="${esc(this._t("stepDown"))}">${ic("arrowDown", 18)}</button>
@@ -2319,8 +2454,8 @@ export class PlanEditUi {
     const size = info ? (info.size >= 1048576 ? `${(info.size / 1048576).toLocaleString(undefined, { maximumFractionDigits: 1 })} MB` : `${Math.max(1, Math.round(info.size / 1024))} KB`) : "";
     const problem = f.problem ? `<div class="ag-err ag-small" role="alert">${t(f.problem, { max: this.limits.floors || 12 })}</div>` : "";
     const imgError = f.error ? `<div class="ag-err ag-small" role="alert">${esc(this._t(`plErr_${f.error}`) === `plErr_${f.error}` ? this._t("plErr_server") : this._t(`plErr_${f.error}`))}</div>` : "";
-    const drop = `<div class="ag-pl-drop"><div class="thumb">${thumb}</div><div class="tx">${f.busy ? `<b>${t("plUploading")}</b>` : info ? `<b>${esc(f.fileName || this._t("plImage"))}</b><small>${t("plImageInfo", { w: info.w, h: info.h, size })}</small>` : `<b>${t("plNoImage")}</b>`}
-      <small>${t("plImageShrunk")}</small>${info && !adding ? `<small>${t("plImageKeep")}</small>` : ""}</div></div>
+    const drop = `<div class="ag-pl-drop" data-pe="fl-zone" title="${t("plPickImage")}"><div class="thumb">${thumb}</div><div class="tx">${f.busy ? `<b>${t("plUploading")}</b>` : info ? `<b>${esc(f.fileName || this._t("plImage"))}</b><small>${t("plImageInfo", { w: info.w, h: info.h, size })}</small>` : `<b>${t("plNoImage")}</b>`}
+      ${this.host.hasAttribute("narrow") ? "" : `<small class="ag-pl-drophint">${t("plDropHint")}</small>`}<small>${t("plImageShrunk")}</small>${info && !adding ? `<small>${t("plImageKeep")}</small>` : ""}</div></div>
       <div class="ag-pl-btns" style="margin-top:8px"><button class="ag-btn" data-pe="fl-pick" ${f.busy ? "disabled" : ""}>${ic("fileIn", 18)}${t(info ? "plChangeImage" : "plPickImage")}</button>${info ? `<button class="ag-btn" data-pe="fl-noimg" ${f.busy ? "disabled" : ""}>${t("plRemoveImage")}</button>` : ""}</div>
       <input type="file" hidden data-pe="fl-file" accept="image/png,image/jpeg,image/webp,image/svg+xml,image/gif,image/*">${imgError}`;
     const sug = adding ? `<div class="ag-pl-sug">${this._suggest().map((s, i) => `<button class="ag-chip" data-pe="fl-sug" data-i="${i}">${esc(s)}</button>`).join("")}</div>` : "";
@@ -2495,14 +2630,16 @@ export class PlanEditUi {
       case "floors-close": this.host._closeDialog("ag-plfloors"); return true;
       case "floor-edit": this.openFloorForm(id); return true;
       case "floor-del": this._deleteFloor(id); return true;
-      case "floor-up": this._moveFloor(id, 1); return true; // oben = später in der Liste
-      case "floor-down": this._moveFloor(id, -1); return true;
+      case "floor-up": this._moveFloor(id, -1); return true; // oben = weiter links in der Leiste
+      case "floor-down": this._moveFloor(id, 1); return true;
+      case "floor-grip": return true; // der Greifer wird gezogen (onPointerDown) oder mit den Pfeiltasten bedient (onKeyDown); ein Klick tut nichts
       case "floor-cancel":
         this.form = null;
         this.host._closeDialog("ag-plfloor");
         return true;
       case "floor-ok": this.floorOk(); return true;
-      case "fl-pick": this.host._root.querySelector("#ag-plfloor [data-pe=fl-file]")?.click(); return true;
+      case "fl-zone": // ein Klick auf die Fläche wählt wie der Knopf
+      case "fl-pick": if (!this.form?.busy) this.host._root.querySelector("#ag-plfloor [data-pe=fl-file]")?.click(); return true;
       case "field-clear": {
         const input = el.closest(".ag-pl-field")?.querySelector("input");
         if (input) {

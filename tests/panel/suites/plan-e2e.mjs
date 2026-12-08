@@ -366,12 +366,39 @@ for (const lang of ["de", "en"]) {
 
       // Stockwerke verwalten
       await s.click('#ag-planedit [data-pe="floors"]');
-      check(`${tag}: Stockwerke: Liste mit dem höchsten oben`, await s.waitFor("const d=r.getElementById('ag-plfloors'); return d.open && [...d.querySelectorAll('[data-pe=floor-edit]')].map((b) => b.dataset.id).join() === 'fl_aaaaaaaa0003,fl_aaaaaaaa0002,fl_aaaaaaaa0001'"));
+      // 1.177.0 (Meldung des Nutzers 2026-12-08): die Liste steht in der Reihenfolge der Leiste, die oberste Zeile ist dort ganz links
+      check(`${tag}: Stockwerke: Liste in der Reihenfolge der Leiste (oberste Zeile = ganz links)`, await s.waitFor("const d=r.getElementById('ag-plfloors'); const bar=[...r.querySelectorAll('#ag-planedit [data-pe=floor]')].map((b)=>b.dataset.id); return d.open && [...d.querySelectorAll('[data-pe=floor-edit]')].map((b) => b.dataset.id).join() === 'fl_aaaaaaaa0001,fl_aaaaaaaa0002,fl_aaaaaaaa0003' && (!bar.length || bar.join() === 'fl_aaaaaaaa0001,fl_aaaaaaaa0002,fl_aaaaaaaa0003')"));
       const one = lang === "de" ? "1 Sensor · 1 Zone" : "1 sensor · 1 zone";
       check(`${tag}: Stockwerke: Einzahl bei einem Sensor und einem Raum ("${one}")`, await s.ev(`return [...r.querySelectorAll('#ag-plfloors .ag-pl-floorrow small')].some((e) => e.textContent.startsWith(${JSON.stringify(one)}))`));
-      await s.click('#ag-plfloors [data-pe="floor-down"][data-id="fl_aaaaaaaa0003"]');
-      check(`${tag}: Stockwerk nach unten: Reihenfolge ändert sich`, (await s.draft()).map((f) => f.id).join() === "fl_aaaaaaaa0001,fl_aaaaaaaa0003,fl_aaaaaaaa0002");
+      await s.click('#ag-plfloors [data-pe="floor-down"][data-id="fl_aaaaaaaa0001"]');
+      check(`${tag}: Stockwerk nach unten: in der Leiste eine Stelle nach rechts`, (await s.draft()).map((f) => f.id).join() === "fl_aaaaaaaa0002,fl_aaaaaaaa0001,fl_aaaaaaaa0003");
       await s.click('#ag-planedit [data-pe="undo"]').catch(() => {});
+      if (!mobile) {
+        // Am Greifer ziehen: die Linie zeigt die Stelle, die Reihenfolge ändert erst beim Loslassen, ein Rückgängig-Schritt; Pfeiltasten am Greifer
+        const fb = await (await s.page.$("#panel-frame")).boundingBox();
+        const box = (id) => s.ev(`const b=[...r.querySelectorAll('#ag-plfloors [data-pe=floor-grip]')].find((x)=>x.dataset.id===${JSON.stringify(id)}).getBoundingClientRect(); const row=b; return { x: b.left + b.width / 2, y: b.top + b.height / 2 }`);
+        const rowTop = (id) => s.ev(`return r.querySelector('#ag-plfloors .ag-pl-floorrow[data-id=${id}]').getBoundingClientRect().top`);
+        const g3 = await box("fl_aaaaaaaa0003");
+        const top1 = await rowTop("fl_aaaaaaaa0001");
+        const undoBefore = await s.ev("return r.host.planEdit.undoStack.length");
+        await s.page.mouse.move(fb.x + g3.x, fb.y + g3.y);
+        await s.page.mouse.down();
+        await s.page.mouse.move(fb.x + g3.x, fb.y + (g3.y + top1) / 2, { steps: 6 });
+        await s.page.mouse.move(fb.x + g3.x, fb.y + top1 + 3, { steps: 6 });
+        const during = await s.ev("const b=r.querySelector('#ag-plfloors .ag-pl-floorlist'); const l=b.querySelector('.ag-col-drop'); return { line: !!l && !l.hidden, drag: b.querySelector('.ag-pl-floorrow.drag')?.dataset.id, order: r.host.planEdit.draft.floors.map((f)=>f.id).join() }");
+        check(`${tag}: Stockwerk am Greifer ziehen: Linie an der Einfügestelle, Zeile hervorgehoben, Reihenfolge noch unverändert`, during.line && during.drag === "fl_aaaaaaaa0003" && during.order === "fl_aaaaaaaa0001,fl_aaaaaaaa0002,fl_aaaaaaaa0003", JSON.stringify(during));
+        await s.page.mouse.up();
+        await s.wait(200);
+        const after = await s.ev("return { order: r.host.planEdit.draft.floors.map((f)=>f.id).join(), list: [...r.querySelectorAll('#ag-plfloors [data-pe=floor-edit]')].map((b)=>b.dataset.id).join(), bar: [...r.querySelectorAll('#ag-planedit [data-pe=floor]')].map((b)=>b.dataset.id).join(), undo: r.host.planEdit.undoStack.length, left: !!r.querySelector('#ag-plfloors .ag-col-drop') }");
+        check(`${tag}: losgelassen: das Stockwerk steht zuoberst und in der Leiste ganz links, ein Rückgängig-Schritt, keine Linie mehr`, after.order === "fl_aaaaaaaa0003,fl_aaaaaaaa0001,fl_aaaaaaaa0002" && after.list === after.order && (!after.bar || after.bar === after.order) && after.undo === undoBefore + 1 && !after.left, JSON.stringify(after));
+        await s.ev("[...r.querySelectorAll('#ag-plfloors [data-pe=floor-grip]')].find((x)=>x.dataset.id==='fl_aaaaaaaa0003').focus(); return 1");
+        await s.page.keyboard.press("ArrowDown");
+        await s.wait(150);
+        check(`${tag}: Pfeil nach unten am Greifer: eine Stelle weiter, der Greifer behält den Fokus`, (await s.draft()).map((f) => f.id).join() === "fl_aaaaaaaa0001,fl_aaaaaaaa0003,fl_aaaaaaaa0002" && await s.ev("return r.activeElement?.dataset?.pe === 'floor-grip' && r.activeElement.dataset.id === 'fl_aaaaaaaa0003'"));
+        await s.click('#ag-planedit [data-pe="undo"]').catch(() => {});
+        await s.click('#ag-planedit [data-pe="undo"]').catch(() => {});
+        check(`${tag}: zweimal Rückgängig: die alte Reihenfolge`, (await s.draft()).map((f) => f.id).join() === "fl_aaaaaaaa0001,fl_aaaaaaaa0002,fl_aaaaaaaa0003");
+      }
       await s.click('#ag-plfloors [data-pe="floor-del"][data-id="fl_aaaaaaaa0003"]');
       check(`${tag}: Stockwerk mit Inhalt löschen fragt nach`, await s.waitFor(`const c=r.getElementById('ag-confirm'); return !!c && c.open && c.textContent.includes(${JSON.stringify(t.delTitle)})`));
       await s.ev("r.querySelector('#ag-confirm [data-c=no]')?.click()");

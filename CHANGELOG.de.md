@@ -7,6 +7,17 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [1.178.0] - 2026-12-08
+
+### Hinzugefügt
+
+- Plan-Editor: ein Planbild lässt sich vom Computer (zum Beispiel aus dem Datei-Explorer) in die grüne Fläche des Stockwerk-Fensters ziehen. Schwebt eine Datei darüber, wird die Fläche kräftiger; losgelassen wird das Bild genau wie mit "Bild wählen" vorbereitet und hochgeladen. Eine Datei, die anderswo im Fenster losgelassen wird, wird abgefangen, so öffnet der Browser sie nicht mehr selbst und verlässt Home Assistant nicht. Ein Klick auf die Fläche öffnet ebenfalls die Dateiwahl.
+- Plan-Editor, Fenster "Stockwerke": der Greifer links an jeder Zeile funktioniert jetzt. Ein Stockwerk an seine neue Stelle ziehen (eine Linie zeigt, wo es landet; es wechselt erst beim Loslassen, ein Schritt für "Rückgängig"), oder am Greifer die Pfeiltasten verwenden.
+
+### Geändert
+
+- Plan-Editor, Fenster "Stockwerke": die Liste steht jetzt in derselben Reihenfolge wie die Leiste der Stockwerke, die oberste Zeile ist ganz links. Bisher stand das höchste Stockwerk oben und damit in der Leiste ganz rechts. Nach oben und unten verschiebt ein Stockwerk in der Leiste um eine Stelle nach links oder rechts.
+
 ## [1.177.0] - 2026-12-08
 
 ### Hinzugefügt
@@ -3756,6 +3767,7 @@ Erste Vorabversion: der Kern der Alarmanlage mit Unterstützung für Apple HomeK
 - **Neustart:** Zustand, Verzögerungen und Alarm laufen nach einem Neustart oder beim Ändern der Optionen weiter. Eine Eingangsverzögerung, die während des Neustarts abgelaufen ist, wird zum Alarm. Ein Sensor, der aus "nicht verfügbar" als offen zurückkommt, löst nicht aus.
 - **Sprachen:** Englisch und Deutsch.
 
+[1.178.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.178.0
 [1.177.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.177.0
 [1.176.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.176.0
 [1.175.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.175.0

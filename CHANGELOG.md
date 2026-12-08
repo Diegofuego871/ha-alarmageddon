@@ -7,6 +7,17 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.178.0] - 2026-12-08
+
+### Added
+
+- Plan editor: a plan image can be dragged from the computer (for example from the file explorer) into the green area of the floor window. While a file hovers over it, the area turns stronger; dropped, the image is prepared and uploaded exactly as with "Choose image". A file dropped elsewhere in the window is caught, so the browser no longer opens it itself and leaves Home Assistant. A click on the area opens the file selection too.
+- Plan editor, window "Floors": the grip on the left of each row works now. Drag a floor to its new place (a line shows where it lands; it moves only when you let go, one step for "Undo"), or use the arrow keys on the grip.
+
+### Changed
+
+- Plan editor, window "Floors": the list now has the same order as the floor bar, the top row is on the far left. Until now the highest floor stood on top and thereby on the far right in the bar. Up and down move a floor one place to the left or right in the bar.
+
 ## [1.177.0] - 2026-12-08
 
 ### Added
@@ -3756,6 +3767,7 @@ First pre-release: the alarm core with Apple HomeKit support. The graphical setu
 - **Restart:** state, delays and alarm continue after a restart or when the options change. An entry delay that ran out during the restart becomes an alarm. A sensor that comes back from "unavailable" as open does not trigger.
 - **Languages:** English and German.
 
+[1.178.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.178.0
 [1.177.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.177.0
 [1.176.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.176.0
 [1.175.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.175.0
