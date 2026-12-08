@@ -232,7 +232,8 @@ export class PlanUi {
     if (el) el.style.cssText = `${el.style.cssText.split("/*v*/")[0]}/*v*/${PlanUi.viewStyle(c)}`;
     this._frame()?.classList.toggle("zoomed", !PlanUi.viewIsDefault(c));
     const label = this.host._root.querySelector(".ag-pl-card [data-pv-part=zoomlabel]");
-    if (label) label.textContent = `${Math.round(c.z * 100)} %`;
+    // Solange jemand im Feld tippt, bleibt stehen, was er tippt
+    if (label && !label.matches(":focus")) label.value = String(Math.round(c.z * 100));
     if (save) this._saveViews();
     this._paintKeep();
   }
@@ -280,6 +281,39 @@ export class PlanUi {
     const z = Math.min(VIEW_ZOOM_MAX, Math.max(VIEW_ZOOM_MIN, v.z * factor));
     const k = z / v.z;
     this._setView(floor, { z, x: fx - (fx - v.x) * k, y: fy - (fy - v.y) * k }, save);
+  }
+
+  // Zoom als Zahl (1.184.0, Wunsch des Nutzers 2026-12-08, wie im Editor): das Feld nimmt ganze Prozent an, alles andere stellt den Stand von jetzt wieder her
+  _zoomTo(percent) {
+    const floor = this.current();
+    const p = Number(percent);
+    if (floor && this.unlocked && Number.isFinite(p) && p > 0) {
+      const v = this.viewOf(floor);
+      this._zoomView(floor, Math.min(VIEW_ZOOM_MAX, Math.max(VIEW_ZOOM_MIN, Math.round(p) / 100)) / v.z, 0.5, 0.5);
+    }
+    const label = this.host._root.querySelector(".ag-pl-card [data-pv-part=zoomlabel]");
+    if (label && floor) label.value = String(Math.round(this.viewOf(floor).z * 100));
+  }
+
+  onChange(el) {
+    if (el.dataset?.pv !== "zoom-value") return false;
+    this._zoomTo(el.value.replace(/[^0-9]/g, ""));
+    return true;
+  }
+
+  // Enter im Zahlfeld übernimmt den Wert (das Feld gibt den Fokus ab)
+  onKeyDown(ev) {
+    const t = ev.target;
+    if (ev.key !== "Enter" || t?.dataset?.pv !== "zoom-value") return false;
+    ev.preventDefault();
+    t.blur();
+    return true;
+  }
+
+  // Tippt jemand gerade eine Zahl, zeichnet die Ansicht nie neu (das Feld verlöre den Fokus)
+  typingZoom() {
+    const a = this.host._root.activeElement;
+    return !!a?.matches?.(".ag-pl-card [data-pv=zoom-value]");
   }
 
   _frame() {
@@ -1075,7 +1109,7 @@ export class PlanUi {
     const lock = `<button class="ag-iconbtn ag-pl-lock ${this.unlocked ? "on" : ""} ${this._lockMoving() === null ? "" : "go"}" ${this._lockMoving() === null ? "" : `style="--lk-d:-${this._lockMoving()}ms"`} data-pv="lock" aria-pressed="${this.unlocked}" title="${t(this.unlocked ? "plLockClose" : "plLockOpen")}" aria-label="${t(this.unlocked ? "plLockClose" : "plLockOpen")}">${this._lockIcon()}</button>`;
     const zoom = this.unlocked
       ? `<div class="ag-pl-zoom" data-pv-zoom role="group" aria-label="${t("plZoom")}"><button class="ag-iconbtn" data-pv="zoom-out" title="${t("plZoomOut")}" aria-label="${t("plZoomOut")}">${ic("minus", 20)}</button>
-        <b data-pv-part="zoomlabel">${Math.round(view.z * 100)} %</b><button class="ag-iconbtn" data-pv="zoom-in" title="${t("plZoomIn")}" aria-label="${t("plZoomIn")}">${ic("plus", 20)}</button>
+        <label class="ag-pl-zoomin" title="${t("plZoomValue")}"><input type="text" inputmode="numeric" maxlength="4" autocomplete="off" data-pv="zoom-value" data-pv-part="zoomlabel" value="${Math.round(view.z * 100)}" aria-label="${t("plZoomValue")}"><span>%</span></label><button class="ag-iconbtn" data-pv="zoom-in" title="${t("plZoomIn")}" aria-label="${t("plZoomIn")}">${ic("plus", 20)}</button>
         <button class="ag-iconbtn" data-pv="zoom-fit" title="${t("plZoomFit")}" aria-label="${t("plZoomFit")}">${ic("fit", 20)}</button></div>`
       : "";
     // Entsperrt (1.139.0, Wunsch des Nutzers 2026-12-04, ersetzt Info-Knopf und "Fixieren" aus 1.135.0): nur ein Knopf zum Merken der Ansicht, direkt
@@ -1170,6 +1204,8 @@ export class PlanUi {
       this.unlocked = false;
       this.host._renderList();
       this.host._toast(this._t("plViewKept"));
+    } else if (act === "zoom-value") {
+      el.select?.();
     } else if (act === "zoom-in" || act === "zoom-out" || act === "zoom-fit") {
       const floor = this.current();
       if (floor && this.unlocked) {

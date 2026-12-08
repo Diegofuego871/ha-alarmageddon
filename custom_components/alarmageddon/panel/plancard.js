@@ -71,6 +71,10 @@ class AlarmageddonPlanCard extends HTMLElement {
     this._root.innerHTML = `<style>${CSS}${PLAN_CARD_CSS}</style><div class="ag-plc"></div>`;
     this._wrap = this._root.querySelector(".ag-plc");
     this._root.addEventListener("click", (ev) => this._onClick(ev));
+    this._root.addEventListener("change", (ev) => {
+      if (ev.target.dataset?.pv) this.plan?.onChange(ev.target);
+    });
+    this._root.addEventListener("keydown", (ev) => this.plan?.onKeyDown(ev));
     this._root.addEventListener("pointerdown", (ev) => this.plan?.onPointerDown(ev));
     this._root.addEventListener("pointerover", (ev) => this.plan?.onPointerOver(ev));
     this._onMove = (ev) => this.plan?.onPointerMove(ev);
@@ -395,6 +399,7 @@ class AlarmageddonPlanCard extends HTMLElement {
   }
 
   _render() {
+    if (this.plan?.typingZoom?.()) return; // das Zahlfeld des Zooms behält den Fokus
     let html;
     try {
       html = this._html();

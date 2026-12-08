@@ -3080,7 +3080,7 @@ dialog.ag-dlg.ag-pl-dlg { width: min(1480px, calc(100vw - 32px)); }
 .ag-pl-roombtns { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .ag-pl-roombtns .ag-grow { flex: 1 1 auto; }
 .ag-pl-zoom .ag-pl-keep { height: 34px; padding: 0 12px; margin-left: 4px; font-size: 13px; gap: 6px; border: 0; background: var(--ag-primary-soft); color: var(--ag-primary); }
-:host([narrow]) .ag-pl-zoomrow .ag-pl-zoom { width: 100%; justify-content: flex-end; border: 0; background: none; padding: 0; }
+:host([narrow]) .ag-pl-zoomrow .ag-pl-zoom { width: 100%; justify-content: flex-end; flex-wrap: wrap; row-gap: 6px; border: 0; background: none; padding: 0; }
 :host([narrow]) .ag-pl-zoomrow .ag-pl-zoom .ag-pl-keep { margin-left: 0; margin-right: auto; order: -1; height: 36px; }
 .ag-pl-zoomrow { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .ag-pl-zoomrow .ag-pl-zoom { position: static; padding: 2px; box-shadow: none; }
@@ -3095,11 +3095,12 @@ dialog.ag-dlg.ag-pl-dlg { width: min(1480px, calc(100vw - 32px)); }
 .ag-pl-vp.space .ag-pl-stage, .ag-pl-vp.panning .ag-pl-stage { pointer-events: none; }
 .ag-pl-zoom { position: absolute; right: 12px; bottom: 12px; z-index: 3; display: flex; align-items: center; gap: 2px; padding: 4px; border-radius: 999px; background: var(--ag-card); border: 1px solid var(--ag-divider); box-shadow: 0 2px 10px rgba(0, 0, 0, .14); cursor: default; }
 .ag-pl-zoom .ag-iconbtn { width: 34px; height: 34px; }
-.ag-pl-zoomin { display: inline-flex; align-items: center; gap: 2px; height: 30px; padding: 0 8px; border-radius: 9px; border: 1px solid var(--ag-divider); background: var(--ag-subtle); font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; cursor: text; }
+.ag-pl-zoomin { display: inline-flex; align-items: center; gap: 2px; height: 36px; padding: 0 10px; border-radius: 10px; border: 1px solid var(--ag-divider); background: var(--ag-subtle); font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; cursor: text; }
+.ag-pl-zoomctl { display: inline-flex; align-items: center; gap: 2px; } /* die Zoom-Knöpfe brechen nie einzeln um */
+.ag-pl-card .ag-pl-zoomin { height: 34px; } /* in der Ansicht sind die Zoom-Knöpfe 34 px hoch, im Editor 36 px */
 .ag-pl-zoomin:focus-within { border-color: var(--ag-primary); }
-.ag-pl-zoomin > input { width: 34px; padding: 0; border: 0; outline: 0; background: none; color: inherit; font: inherit; text-align: right; }
-:host([narrow]) .ag-pl-zoomin > input { font-size: 16px; width: 40px; } /* unter 16 px zoomt iOS beim Tippen die Seite */
-.ag-pl-zoom b { min-width: 54px; text-align: center; font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.ag-pl-zoomin > input { width: 42px; padding: 0; border: 0; outline: 0; background: none; color: inherit; font: inherit; text-align: right; }
+:host([narrow]) .ag-pl-zoomin > input { font-size: 16px; width: 48px; } /* unter 16 px zoomt iOS beim Tippen die Seite */
 .ag-pl-vphint { position: absolute; left: 12px; bottom: 12px; z-index: 3; padding: 6px 12px; border-radius: 999px; font-size: 12px; color: var(--ag-text2); background: var(--ag-card); border: 1px solid var(--ag-divider); pointer-events: none; }
 /* Am Computer stehen Hinweis und Zoomleiste in einer Zeile (1.166.0): passt beides nicht nebeneinander (schmale Fläche, längere Sprache), rückt der Hinweis
    über die Zoomleiste, statt sie zu verdecken (bis 1.165.x verdeckte er bei rund 1180 px Breite die Zahl des Zooms) */

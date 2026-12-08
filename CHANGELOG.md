@@ -7,6 +7,17 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.184.0] - 2026-12-08
+
+### Added
+
+- Plan in the overview, unlocked: the zoom percentage is a field like in the editor (wish of the user, screenshot on the phone): tap it, type a whole number (50 to 800) and press Enter; a value that is too large or too small is limited, anything that is not a number leaves the zoom as it is. The view does not redraw while you type, even if a sensor changes. The dashboard card "Plan" has the same field.
+
+### Changed
+
+- The zoom field is a little larger in the overview and in the editor (higher and wider; on the phone 16 px text so that iOS does not zoom the page when typing).
+- Plan editor: the button below the plan is now called "Set view as default" (it applies the section as the view of the floor for all devices) and carries the same icon as the save button of the view in the overview (eye with a disk). On the phone it moves to its own line if the text does not fit next to the zoom buttons, and the zoom buttons never break across lines (wish of the user).
+
 ## [1.183.1] - 2026-12-08
 
 ### Added
@@ -3848,6 +3859,7 @@ First pre-release: the alarm core with Apple HomeKit support. The graphical setu
 - **Restart:** state, delays and alarm continue after a restart or when the options change. An entry delay that ran out during the restart becomes an alarm. A sensor that comes back from "unavailable" as open does not trigger.
 - **Languages:** English and German.
 
+[1.184.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.184.0
 [1.183.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.183.1
 [1.183.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.183.0
 [1.182.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.182.0

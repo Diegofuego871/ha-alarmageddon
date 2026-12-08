@@ -551,10 +551,10 @@ export class PlanEditUi {
 
   _zoomHtml() {
     const t = (k) => esc(this._t(k));
-    return `<div class="ag-pl-zoom" data-pe-zoom role="group" aria-label="${t("plZoom")}"><button class="ag-iconbtn" data-pe="zoom-out" title="${t("plZoomOut")}" aria-label="${t("plZoomOut")}">${ic("minus", 20)}</button>
+    return `<div class="ag-pl-zoom" data-pe-zoom role="group" aria-label="${t("plZoom")}"><span class="ag-pl-zoomctl"><button class="ag-iconbtn" data-pe="zoom-out" title="${t("plZoomOut")}" aria-label="${t("plZoomOut")}">${ic("minus", 20)}</button>
       <label class="ag-pl-zoomin" title="${t("plZoomValue")}"><input type="text" inputmode="numeric" maxlength="4" autocomplete="off" data-pe="zoom-value" data-pe-part="zoomlabel" value="${Math.round(this.view.z * 100)}" aria-label="${t("plZoomValue")}"><span>%</span></label><button class="ag-iconbtn" data-pe="zoom-in" title="${t("plZoomIn")}" aria-label="${t("plZoomIn")}">${ic("plus", 20)}</button>
-      <button class="ag-iconbtn" data-pe="zoom-fit" title="${t("plZoomFit")}" aria-label="${t("plZoomFit")}">${ic("fit", 20)}</button>
-      <button class="ag-btn ag-pl-keep" data-pe="view-keep" title="${t("plViewKeepAllTip")}">${ic("fit", 18)}<span>${t("plViewKeepAll")}</span></button></div><div class="ag-pl-vphint">${t("plZoomHint")}</div>`;
+      <button class="ag-iconbtn" data-pe="zoom-fit" title="${t("plZoomFit")}" aria-label="${t("plZoomFit")}">${ic("fit", 20)}</button></span>
+      <button class="ag-btn ag-pl-keep" data-pe="view-keep" title="${t("plViewKeepAllTip")}">${ic("viewSave", 18)}<span>${t("plViewKeepAll")}</span></button></div><div class="ag-pl-vphint">${t("plZoomHint")}</div>`;
   }
 
   // Die Grösse und Lage der Fläche in der Ansicht: 100 % = der ganze Plan passt hinein; das Bild und alles darauf folgt (alles steht in Prozent)
