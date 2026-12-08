@@ -22,7 +22,7 @@ for (const mobile of [false, true]) {
     const vb=r.querySelector('.ag-pl-card .ag-pl-viewbox'); const a=getComputedStyle(vb, '::after'); const z=r.querySelector('.ag-pl-card .ag-pl-zoom')?.getBoundingClientRect();
     return { inL: cb.left + parseFloat(cs.paddingLeft), inR: cb.right - parseFloat(cs.paddingRight), f: { l: f.left, r: f.right, t: f.top, b: f.bottom, w: f.width },
       st: { l: st.left, r: st.right, w: st.width }, dash: a.content !== 'none' && a.borderLeftStyle === 'dashed' ? { l: f.left + parseFloat(a.left), r: f.right - parseFloat(a.right) } : null,
-      zoomR: z ? z.right : null }`);
+      zoomR: z ? z.right : null, zoomL: z ? z.left : null, zoomT: z ? z.top : null, viewB: vb.getBoundingClientRect().bottom }`);
   const hit = (x, y) => s.ev(`const e=r.elementFromPoint(${x}, ${y}); return e ? (e.closest('[data-pv-view]') ? 'frame' : e.closest('.ag-pl-card') ? 'card' : 'other') : 'none'`);
 
   // Gesperrt und ungezoomt: wie bisher, der Plan füllt genau den Rahmen
@@ -34,13 +34,13 @@ for (const mobile of [false, true]) {
   else check(`${tag}: der Rahmen ist so breit wie die Karte (wie bisher)`, Math.abs(g.f.l - g.inL) < 1.5 && Math.abs(g.inR - g.f.r) < 1.5, JSON.stringify(g));
   if (!mobile) check(`${tag}: gesperrt: die Fläche neben dem Rahmen gehört nicht zum Plan`, (await hit(g.f.r + side / 2, (g.f.t + g.f.b) / 2)) === "card");
 
-  // Entsperrt: die gestrichelte Linie umfasst die ganze Breite, die Zoomleiste steht unten rechts in ihr
+  // Entsperrt: die gestrichelte Linie umfasst die ganze Breite; die Zoomleiste steht seit 1.185.0 links in der Zeile unter der Fläche (vorher unten rechts in ihr)
   await s.tap('.ag-pl-card [data-pv="lock"]');
   await s.page.waitForTimeout(500);
   await show();
   g = await geo();
   check(`${tag}: entsperrt: die gestrichelte Linie reicht von Rand zu Rand der Karte (4 px Abstand wie bisher)`, g.dash && Math.abs(g.dash.l - (g.inL - 4)) < 1.5 && Math.abs(g.dash.r - (g.inR + 4)) < 1.5, JSON.stringify(g));
-  check(`${tag}: entsperrt: die Zoomleiste steht unten rechts in der Fläche`, g.zoomR !== null && Math.abs(g.zoomR - (g.inR - 10)) < 1.5, JSON.stringify(g));
+  check(`${tag}: entsperrt: die Zoomleiste steht links in der Zeile unter der Fläche (nie auf dem Plan)`, g.zoomL !== null && Math.abs(g.zoomL - g.inL) < 1.5 && g.zoomT >= g.viewB, JSON.stringify(g));
   if (!mobile) check(`${tag}: entsperrt: auf der Fläche neben dem Rahmen greift man den Plan`, (await hit(g.f.r + side / 2, (g.f.t + g.f.b) / 2)) === "frame" && (await hit(g.f.l - side / 2, (g.f.t + g.f.b) / 2)) === "frame");
 
   // Herauszoomen und auf der Fläche rechts weit nach links ziehen: der Plan geht bis an den Rand der Karte, ein Teil bleibt sichtbar

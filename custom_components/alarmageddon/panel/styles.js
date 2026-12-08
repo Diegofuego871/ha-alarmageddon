@@ -107,6 +107,15 @@ button { font: inherit; color: inherit; }
 /* Einziger Scroll-Container (LEARNINGS: das iframe-Dokument scrollt nie selbst) */
 .ag-content { flex: 1; overflow: auto; overscroll-behavior: contain; padding: 0 var(--ag-px) calc(32px + env(safe-area-inset-bottom, 0px)); display: flex; flex-direction: column; gap: 18px; }
 .ag-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+/* Nie seitlich wischen (1.185.0, Meldung des Nutzers 2026-12-08 mit Bildschirmfotos vom iPhone: über und unter dem Plan, in der Liste und im Plan-Editor
+   zog ein Wischen nach links oder rechts das ganze Panel mit, nur auf dem Plan nicht, der schon "pan-y" trug). Mit dem Finger geht in jeder senkrechten
+   Rollfläche, in den Fenstern und im Panel selbst nur senkrechtes Scrollen und Zoomen. Ein Rollbereich setzt touch-action für seinen Inhalt zurück, darum
+   steht die Regel an jedem; waagrechte Rollbereiche (Pillen, Stockwerke, breite Tabellen) bleiben frei und geben ein Wischen über ihr Ende hinaus nie
+   weiter. Gesten im Code (Kapsel greifen, Wischen zwischen Stockwerken, Ziehen) bekommen ihre Pointer-Ereignisse wie bisher. Suite noswipe-e2e.mjs */
+:host, dialog, .ag-content, dialog.ag-dlg[open] > .ag-dlg-body, .ag-step-ed, dialog.ag-dlg.ag-cfdlg[open], .ag-sheet > .ag-side-body, dialog.ag-sheetdlg > .ag-side-body,
+.ag-combo-list, .ag-elist, .ag-sv-list, .ag-hl-menu, .ag-wz-side, .ag-xf-scroll, #ag-ntex .ag-ntx-list, .ag-pl-grid > .ag-pl-side, .ag-pl-work > .ag-pl-side,
+.ag-rp-body, .ag-rp-list, .ag-pl-sensorpick, .ag-pl-trayrows { touch-action: pan-y pinch-zoom; }
+.ag-lchips, .ag-pl-strip, .ag-table-wrap, .ag-seg { overscroll-behavior-x: contain; }
 /* Fest beim Scrollen (Abstand und Ebene setzt _stickySync): eigener Grund, und ein Schatten in Grundfarbe deckt die Lücke darunter zu */
 .ag-stk { position: sticky; background: var(--ag-bg); }
 /* Der Grund reicht links und rechts bis an den Rand (1.183.0, Meldung des Nutzers 2026-12-08: "wenn ich runter scrolle, gibt es plötzlich eine Linie links und
@@ -2686,7 +2695,6 @@ svg .ag-dl-i { background: none; }
 .ag-pl-swpane > .ag-pl-stage, .ag-pl-swfit > .ag-pl-stage { position: absolute; left: 0; top: 0; width: 100%; height: 100%; aspect-ratio: auto; }
 .ag-seg.ag-pl-strip > button.armed:not(.on) { color: var(--ag-primary); }
 .ag-pl-view.free .ag-pl-room { cursor: grab; }
-.ag-pl-viewbox > .ag-pl-zoom { right: 10px; bottom: 10px; }
 /* Fläche über die ganze Breite der Karte (1.182.0, Wunsch des Nutzers 2026-12-08: "einfach die nutzbare Fläche erweitern, dass sie nicht durch die
    gestrichelte Linie limitiert ist"): der Rahmen behält die Form des Plans und bleibt die Grundlage jeder Ansicht (gemerkte Ansichten, Mini-Fenster,
    Zoom um den Zeiger), sichtbar und bedienbar ist aber alles bis an den Rand der Karte (--pl-side links und rechts; am Handy 0). Ausserhalb des Rahmens
@@ -2700,7 +2708,6 @@ svg .ag-dl-i { background: none; }
   .ag-pl-view.free::before { content: ""; position: absolute; top: 0; bottom: 0; left: calc(-1 * var(--pl-side)); right: calc(-1 * var(--pl-side)); }
   .ag-pl-viewbox.free::after { content: ""; position: absolute; top: -4px; bottom: -4px; left: calc(-4px - var(--pl-side)); right: calc(-4px - var(--pl-side));
     border: 2px dashed var(--ag-primary); border-radius: 18px; pointer-events: none; }
-  .ag-pl-viewbox > .ag-pl-zoom { right: calc(10px - var(--pl-side)); }
   .ag-pl-view.swiping { overflow: hidden; clip-path: none; }
 }
 .ag-pl-lock.on { background: var(--ag-primary-soft); color: var(--ag-primary); }
@@ -2961,16 +2968,31 @@ dialog.ag-dlg#ag-plmark { width: min(560px, calc(100vw - 24px)); }
 .ag-pl-coord.flip-x { transform: translate(calc(-100% - 14px), 14px); }
 .ag-pl-coord.flip-y { transform: translate(14px, calc(-100% - 14px)); }
 .ag-pl-coord.flip-x.flip-y { transform: translate(calc(-100% - 14px), calc(-100% - 14px)); }
+/* Steuerung unter dem Plan (1.185.0, Mockup plan-steuerung-v1, Entscheide des Nutzers 2026-12-08): in der Ansicht und im Editor dieselbe Zeile direkt unter dem
+   Plan, links die Zoom-Leiste (nur, wenn sie wirkt), rechts die eckigen Knöpfe, 44 px hoch. Am Handy nimmt "Speichern" den Platz zwischen Zoom und Stift;
+   passt ein Text nicht (fitCtl), nur Symbole, beide Knöpfe gleich breit. */
+.ag-pl-ctl { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.ag-pl-ctl > .ag-pl-zoom { position: static; box-shadow: none; flex: none; padding: 4px; }
+.ag-pl-ctlbtns { display: flex; align-items: center; gap: 10px; margin-left: auto; min-width: 0; justify-content: flex-end; }
+.ag-btn.ag-pl-ctlbtn { height: 44px; min-height: 44px; min-width: 0; flex: 0 1 auto; white-space: nowrap; overflow: hidden; }
+.ag-btn.ag-pl-ctlbtn > span { overflow: hidden; }
+.ag-btn.ag-pl-ctlbtn.icon { flex: none; width: 44px; padding: 0; gap: 0; justify-content: center; }
+/* Am Handy knapp gebaut, damit "Speichern" auf den üblichen Breiten (390 px) neben Zoom und Stift passt */
+:host([narrow]) .ag-pl-ctl, :host([narrow]) .ag-pl-ctlbtns { gap: 6px; }
+:host([narrow]) .ag-pl-ctl > .ag-pl-zoom { padding: 2px; }
+:host([narrow]) .ag-pl-ctl > .ag-pl-zoom .ag-iconbtn { width: 30px; height: 34px; }
+:host([narrow]) .ag-pl-ctl > .ag-pl-zoom .ag-pl-zoomin { height: 34px; padding: 0 3px; }
+:host([narrow]) .ag-pl-ctl > .ag-pl-zoom .ag-pl-zoomin > input { width: 42px; }
+:host([narrow]) .ag-pl-ctl > .ag-pl-zoom + .ag-pl-ctlbtns { flex: 1 1 auto; }
+:host([narrow]) .ag-pl-ctl > .ag-pl-zoom + .ag-pl-ctlbtns > .ag-pl-ctlbtn:not(.icon) { flex: 1 1 auto; justify-content: center; padding: 0 6px; gap: 6px; font-size: 14px; }
+:host([narrow]) .ag-pl-ctl > .ag-pl-zoom + .ag-pl-ctlbtns > .ag-pl-ctlbtn > svg { padding: 3px; }
+.ag-pl-ctl.tight > .ag-pl-ctlbtns { flex: 1 1 auto; }
+.ag-pl-ctl.tight .ag-btn.ag-pl-ctlbtn, :host([narrow]) .ag-pl-ctl.tight > .ag-pl-zoom + .ag-pl-ctlbtns > .ag-pl-ctlbtn { flex: 1 1 0; width: auto; padding: 0; gap: 0; justify-content: center; }
+.ag-pl-ctl.tight .ag-btn.ag-pl-ctlbtn > span { display: none; }
+/* Im Editor: dieselbe Zeile unter der Fläche, der Hinweis zur Maus am Computer darunter */
 .ag-pl-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 12.5px; color: var(--ag-text2); }
 /* "Plan bearbeiten" unten rechts in der Karte (1.168.0, Entscheid des Nutzers 2026-12-07: A am Computer, B am Handy): am Computer Legende links und Knopf
    rechts in derselben Zeile, am Handy eine eigene Zeile mit Trennlinie, der Knopf über die ganze Breite */
-.ag-pl-cardfoot { display: flex; align-items: center; gap: 12px 16px; }
-.ag-pl-cardfoot > .ag-pl-legend { flex: 1 1 auto; min-width: 0; }
-.ag-pl-editrow { flex: none; display: flex; justify-content: flex-end; }
-.ag-pl-editbtn { height: 40px; white-space: nowrap; }
-:host([narrow]) .ag-pl-cardfoot { flex-direction: column; align-items: stretch; gap: 12px; }
-:host([narrow]) .ag-pl-editrow { padding-top: 12px; border-top: 1px solid var(--ag-divider); }
-:host([narrow]) .ag-pl-editbtn { width: 50%; height: 44px; justify-content: center; }
 .ag-pl-legend span { display: inline-flex; align-items: center; gap: 7px; }
 .ag-pl-legend i { width: 14px; height: 14px; border-radius: 4px; display: inline-block; border: 1.5px solid; box-sizing: border-box; }
 .ag-pl-legend .l0 { background: color-mix(in srgb, var(--ag-text) 6%, transparent); border-color: color-mix(in srgb, var(--ag-text2) 40%, transparent); }
@@ -2999,13 +3021,8 @@ dialog.ag-dlg#ag-plmark { width: min(560px, calc(100vw - 24px)); }
 .ag-pl-row .ag-iconbtn { width: 34px; height: 34px; flex: none; }
 .ag-pl-note.ag-pl-toolhint { margin: 0 0 10px; align-items: center; flex-wrap: wrap; }
 .ag-pl-note.ag-pl-toolhint .ag-btn { margin-left: auto; }
-/* Entsperrt (1.139.0, Wunsch des Nutzers 2026-12-04): ein runder Knopf mit Diskette direkt rechts neben den Stockwerken, weit weg vom Schloss;
-   ohne Änderung des Ausschnitts gesperrt */
-/* Ansicht speichern (seit 1.172.0, Variante E des Mockups diskette-auge-v1): eckig mit Kachel wie "Ansicht", nur das Symbol, 44 × 44 px;
-   gesperrt (Ausschnitt unverändert) wird die Kachel grau wie bei jedem gesperrten .ag-toolbtn */
-.ag-pl-floors > .ag-btn.ag-toolbtn.ag-pl-save { flex: none; width: 44px; height: 44px; min-height: 44px; padding: 0; gap: 0; justify-content: center; margin-left: 4px; }
 .ag-pl-head + .ag-pl-note { margin-top: 10px; }
-/* Handy entsperrt: die Stockwerke (mit der Diskette) behalten die ganze Breite, Schloss und Stift stehen sonst darunter rechtsbündig */
+/* Handy entsperrt: die Stockwerke behalten die ganze Breite, Schloss und Stift stehen sonst darunter rechtsbündig */
 :host([narrow]) .ag-pl-head.unl { flex-wrap: wrap; row-gap: 10px; column-gap: 8px; }
 /* Die Stockwerke werden nie zusammengedrückt: passen sie mit den Knöpfen nicht auf eine Zeile, rutschen die Knöpfe darunter (rechtsbündig) */
 :host([narrow]) .ag-pl-head.unl > .ag-pl-floors { flex: 1 0 auto; }
@@ -3079,12 +3096,7 @@ dialog.ag-dlg.ag-pl-dlg { width: min(1480px, calc(100vw - 32px)); }
 :host([narrow]) .ag-pl-vpwrap { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .ag-pl-roombtns { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .ag-pl-roombtns .ag-grow { flex: 1 1 auto; }
-.ag-pl-zoom .ag-pl-keep { height: 34px; padding: 0 12px; margin-left: 4px; font-size: 13px; gap: 6px; border: 0; background: var(--ag-primary-soft); color: var(--ag-primary); }
-:host([narrow]) .ag-pl-zoomrow .ag-pl-zoom { width: 100%; justify-content: flex-end; flex-wrap: wrap; row-gap: 6px; border: 0; background: none; padding: 0; }
-:host([narrow]) .ag-pl-zoomrow .ag-pl-zoom .ag-pl-keep { margin-left: 0; margin-right: auto; order: -1; height: 36px; }
-.ag-pl-zoomrow { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.ag-pl-zoomrow .ag-pl-zoom { position: static; padding: 2px; box-shadow: none; }
-.ag-pl-zoomrow .ag-pl-zoom .ag-iconbtn { width: 36px; height: 36px; }
+.ag-pl-zoomrow { display: flex; flex-direction: column; align-items: stretch; gap: 8px; }
 :host([narrow]) .ag-pl-vpwrap > .ag-pl-vp { height: clamp(200px, calc((100vw - 34px) * var(--plh, 750) / 1000 + 8px), 58dvh); cursor: default; }
 :host([narrow]) .ag-pl-vphint { display: none; }
 .ag-pl-vp.scrolly, .ag-pl-vp.scrolly .ag-pl-stage.edit { touch-action: pan-y; }
@@ -3107,9 +3119,8 @@ dialog.ag-dlg.ag-pl-dlg { width: min(1480px, calc(100vw - 32px)); }
 /* Am Computer: Fläche und darunter eine Zeile mit Hinweis und Zoomleiste (seit 1.168.1 nie mehr auf dem Plan); passt beides nicht, rückt der Hinweis darüber */
 .ag-pl-vpcol { display: flex; flex-direction: column; gap: 8px; min-width: 0; min-height: 0; }
 .ag-pl-vpcol > .ag-pl-vp { flex: 1 1 0; }
-.ag-pl-vpbar { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.ag-pl-vpbar > .ag-pl-zoom { position: static; margin-left: auto; box-shadow: none; }
-.ag-pl-vpbar > .ag-pl-vphint { position: static; order: -1; padding: 0 4px; border: 0; background: none; }
+.ag-pl-vpbar { flex: none; display: flex; flex-direction: column; align-items: stretch; gap: 6px; }
+.ag-pl-vpbar > .ag-pl-vphint { position: static; padding: 0 4px; border: 0; background: none; }
 .ag-pl-grip { position: relative; align-self: stretch; cursor: col-resize; touch-action: none; border-radius: 4px; }
 .ag-pl-grip::before { content: ""; position: absolute; left: 3px; right: 3px; top: 0; bottom: 0; border-radius: 3px; background: var(--ag-divider); }
 .ag-pl-grip::after { content: ""; position: absolute; left: 1px; right: 1px; top: 50%; height: 56px; transform: translateY(-50%); border-radius: 4px; background: var(--ag-text3); opacity: .55; }

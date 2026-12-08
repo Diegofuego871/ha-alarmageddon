@@ -51,7 +51,7 @@ for (const mobile of [false, true]) {
     await s.tap('.ag-pl-card [data-pv="edit"]');
     await s.waitFor("return !!r.querySelector('#ag-planedit [data-pe=\"zoom-value\"]')");
     const ed = await s.ev("const i=r.querySelector('#ag-planedit [data-pe=\"zoom-value\"]'); const l=i.closest('label').getBoundingClientRect(); return {h:l.height, w:i.getBoundingClientRect().width, fs:parseFloat(getComputedStyle(i).fontSize)}");
-    check(`${tag}: Editor: das Feld ist 36 px hoch und breit genug, am Handy 16 px Schrift`, ed.h >= 35.5 && ed.w >= 41 && (!mobile || ed.fs >= 16), JSON.stringify(ed));
+    check(`${tag}: Editor: das Feld ist 36 px hoch (am Handy wie in der Ansicht 34 px, seit 1.185.0) und breit genug, am Handy 16 px Schrift`, ed.h >= (mobile ? 33.5 : 35.5) && ed.w >= 41 && (!mobile || ed.fs >= 16), JSON.stringify(ed));
     check(`${tag}: keine Fehler in der Konsole`, s.errors.length === 0, s.errors.join(" | "));
     await s.ctx.close();
   }

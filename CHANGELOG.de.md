@@ -7,6 +7,16 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [1.185.0] - 2026-12-08
+
+### Geändert
+
+- Plan: eine Zeile mit der Steuerung direkt unter dem Plan, gleich in der Übersicht und im Editor (Wunsch des Nutzers, Mockup `plan-steuerung-v1`, Variante D): links die Zoom-Leiste, nur wo sie wirkt (Schloss offen, Editor); rechts die Knöpfe. Schloss zu: "Plan bearbeiten". Schloss offen: "Ansicht auf diesem Gerät speichern" und "Plan bearbeiten", am Computer beide mit Text, am Handy "Speichern" mit Text und der Stift allein. Editor: "Ansicht als Standard festlegen" (am Handy "Als Standard"). Passt ein Text nicht neben die Zoom-Leiste, bleiben nur die Symbole und teilen sich den Platz zu gleichen Teilen; der ganze Text steht im Tooltip. Vorher schwebte die Zoom-Leiste auf dem Plan, der Knopf zum Speichern stand neben den Stockwerken und "Plan bearbeiten" unter der Legende.
+
+### Behoben
+
+- Handy: ein Wischen nach links oder rechts über oder unter dem Plan, in der Liste, in den Karten, in Fenstern und im Plan-Editor zog das ganze Panel seitlich mit (Meldung des Nutzers mit Bildschirmfotos vom iPhone; nur auf dem Plan nicht). Jede senkrechte Rollfläche, die Fenster und das Panel selbst lassen mit dem Finger jetzt nur senkrechtes Scrollen und Zoomen zu; Zeilen, die seitlich scrollen (Filterpillen, Stockwerke, breite Tabellen), wischen weiter und geben ein Wischen über ihr Ende hinaus nicht mehr weiter. Neue Suite `noswipe-e2e.mjs`.
+
 ## [1.184.0] - 2026-12-08
 
 ### Hinzugefügt
@@ -3859,6 +3869,7 @@ Erste Vorabversion: der Kern der Alarmanlage mit Unterstützung für Apple HomeK
 - **Neustart:** Zustand, Verzögerungen und Alarm laufen nach einem Neustart oder beim Ändern der Optionen weiter. Eine Eingangsverzögerung, die während des Neustarts abgelaufen ist, wird zum Alarm. Ein Sensor, der aus "nicht verfügbar" als offen zurückkommt, löst nicht aus.
 - **Sprachen:** Englisch und Deutsch.
 
+[1.185.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.185.0
 [1.184.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.184.0
 [1.183.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.183.1
 [1.183.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.183.0

@@ -9,7 +9,7 @@ const V = new URL(import.meta.url).search;
 // erschien erst nach einem Dutzend Anfragen hintereinander. panel.html meldet die Dateien zusätzlich vorab an (modulepreload).
 const [
   { pickLang, translate }, { CSS },
-  { ic, esc, MODE_ICON, MODE_KEY, ARMED, DC, GONE, POLL_MS, SOFT_MS, WS_TIMEOUT_MS, errText, isConnectionError, LOW_BATTERY, copyBtn, copyValue, chapter, iconTitle, dangerTitle, askHtml, bkAboutBody, accentColor, motionColor, MOTION_FALLBACK, accentGrid, volumeClamp, volumePaint },
+  { ic, esc, fitCtl, MODE_ICON, MODE_KEY, ARMED, DC, GONE, POLL_MS, SOFT_MS, WS_TIMEOUT_MS, errText, isConnectionError, LOW_BATTERY, copyBtn, copyValue, chapter, iconTitle, dangerTitle, askHtml, bkAboutBody, accentColor, motionColor, MOTION_FALLBACK, accentGrid, volumeClamp, volumePaint },
   { ListUi }, { SensorsUi }, { SystemUi }, { ActionsUi }, { NotifyUi }, { LogUi }, { SensorView }, { loaderHtml, loaderStart }, { filePicked }, { SelfTestUi }, { HealthCheckUi }, { HealthLogView }, { WizardUi }, { GroupsUi }, { PlanUi }, { PlanEditUi }, { ReplayUi }, { installSeg },
 ] = await Promise.all(["strings", "styles", "common", "list", "sensors", "system", "actions", "notify", "log", "sensorview", "loader", "customsounds", "selftest", "healthcheck", "healthlog", "wizard", "groups", "plan", "planedit", "replay", "seg"].map((name) => import(`./${name}.js${V}`)));
 /** Nach so langer Abwesenheit startet das Panel wieder auf der Übersicht (Merkzettel für Reiter und Unterreiter) */
@@ -873,6 +873,7 @@ class AlarmageddonPanel extends HTMLElement {
     if (!c) return;
     window.cancelAnimationFrame(this._stickyRaf);
     this._stickyRaf = window.requestAnimationFrame(() => {
+      fitCtl(this._content); // Zeile unter dem Plan: Texte nur, wenn sie passen (1.185.0)
       // Übersicht: auch die Karten der Anlagen bleiben stehen, aber nur wenn das Fenster hoch genug ist (sonst bliebe zu wenig für die Liste)
       c.style.setProperty("--ag-ch", `${c.clientHeight}px`); // Höhe des Bereichs: das Blatt neben der Tabelle scrollt darin
       const tall = c.clientHeight >= 760 && !this.hasAttribute("compact") && !this.hasAttribute("narrow");

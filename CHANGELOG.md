@@ -7,6 +7,16 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.185.0] - 2026-12-08
+
+### Changed
+
+- Plan: one row of controls directly below the plan, the same in the overview and in the editor (wish of the user, mockup `plan-steuerung-v1`, variant D): on the left the zoom bar, only where it works (lock open, editor); on the right the buttons. Lock closed: "Edit plan". Lock open: "Save this view on this device" and "Edit plan", on the computer both with text, on the phone "Save" with text and the pencil alone. Editor: "Set view as default" (on the phone "As default"). If a text does not fit next to the zoom bar, only the icons remain and share the space equally; the full text stays as tooltip. Before, the zoom bar floated on the plan, the save button stood next to the floors and "Edit plan" below the legend; with the lock open there was no way to the editor except the button below the legend.
+
+### Fixed
+
+- Phone: a swipe to the left or right above or below the plan, in the list, in the cards, in windows and in the plan editor moved the whole panel sideways (report of the user with screenshots from the iPhone; only on the plan it did not). Every vertical scroll area, the windows and the panel itself now allow only vertical scrolling and zooming with the finger; rows that scroll sideways (filter pills, floors, wide tables) keep scrolling and no longer pass a swipe beyond their end on. New suite `noswipe-e2e.mjs`.
+
 ## [1.184.0] - 2026-12-08
 
 ### Added
@@ -3859,6 +3869,7 @@ First pre-release: the alarm core with Apple HomeKit support. The graphical setu
 - **Restart:** state, delays and alarm continue after a restart or when the options change. An entry delay that ran out during the restart becomes an alarm. A sensor that comes back from "unavailable" as open does not trigger.
 - **Languages:** English and German.
 
+[1.185.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.185.0
 [1.184.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.184.0
 [1.183.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.183.1
 [1.183.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.183.0

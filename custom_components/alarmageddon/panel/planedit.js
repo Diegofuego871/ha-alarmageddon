@@ -5,7 +5,7 @@
 // Das Bild bereitet der Browser vor (Format, Grösse) und lädt es mit der Anmeldung von Home Assistant hoch; erst der gespeicherte Plan nennt es.
 
 const V = new URL(import.meta.url).search;
-const { ic, esc, DC, iconTitle, steadyText, chapter, matchQuery, searchField, sensorKind, sensorArt, SENSOR_FILTERS } = await import(`./common.js${V}`);
+const { ic, esc, fitCtl, DC, iconTitle, steadyText, chapter, matchQuery, searchField, sensorKind, sensorArt, SENSOR_FILTERS } = await import(`./common.js${V}`);
 const { inPoly, labelSpot, FLOOR_ICONS, floorIcon } = await import(`./plan.js${V}`);
 
 const W = 1000; // Breite jedes Plans in Einheiten (wie auf dem Server)
@@ -549,12 +549,15 @@ export class PlanEditUi {
     }
   }
 
+  // Dieselbe Zeile wie unter dem Plan der Übersicht (1.185.0, Mockup plan-steuerung-v1): links die Zoom-Leiste, rechts "Ansicht als Standard festlegen"
+  // (am Handy kurz; passt auch das nicht, nur das Symbol, fitCtl). Das Schloss gibt es hier nicht.
   _zoomHtml() {
     const t = (k) => esc(this._t(k));
-    return `<div class="ag-pl-zoom" data-pe-zoom role="group" aria-label="${t("plZoom")}"><span class="ag-pl-zoomctl"><button class="ag-iconbtn" data-pe="zoom-out" title="${t("plZoomOut")}" aria-label="${t("plZoomOut")}">${ic("minus", 20)}</button>
+    const short = this.host.hasAttribute("narrow");
+    return `<div class="ag-pl-ctl"><div class="ag-pl-zoom" data-pe-zoom role="group" aria-label="${t("plZoom")}"><span class="ag-pl-zoomctl"><button class="ag-iconbtn" data-pe="zoom-out" title="${t("plZoomOut")}" aria-label="${t("plZoomOut")}">${ic("minus", 20)}</button>
       <label class="ag-pl-zoomin" title="${t("plZoomValue")}"><input type="text" inputmode="numeric" maxlength="4" autocomplete="off" data-pe="zoom-value" data-pe-part="zoomlabel" value="${Math.round(this.view.z * 100)}" aria-label="${t("plZoomValue")}"><span>%</span></label><button class="ag-iconbtn" data-pe="zoom-in" title="${t("plZoomIn")}" aria-label="${t("plZoomIn")}">${ic("plus", 20)}</button>
-      <button class="ag-iconbtn" data-pe="zoom-fit" title="${t("plZoomFit")}" aria-label="${t("plZoomFit")}">${ic("fit", 20)}</button></span>
-      <button class="ag-btn ag-pl-keep" data-pe="view-keep" title="${t("plViewKeepAllTip")}">${ic("viewSave", 18)}<span>${t("plViewKeepAll")}</span></button></div><div class="ag-pl-vphint">${t("plZoomHint")}</div>`;
+      <button class="ag-iconbtn" data-pe="zoom-fit" title="${t("plZoomFit")}" aria-label="${t("plZoomFit")}">${ic("fit", 20)}</button></span></div>
+      <span class="ag-pl-ctlbtns"><button class="ag-btn ag-toolbtn ag-pl-ctlbtn ag-pl-keep" data-pe="view-keep" data-fit title="${t("plViewKeepAllTip")}" aria-label="${t("plViewKeepAll")}">${ic("viewSave", 18)}<span>${t(short ? "plViewKeepAllShort" : "plViewKeepAll")}</span></button></span></div><div class="ag-pl-vphint">${t("plZoomHint")}</div>`;
   }
 
   // Die Grösse und Lage der Fläche in der Ansicht: 100 % = der ganze Plan passt hinein; das Bild und alles darauf folgt (alles steht in Prozent)
@@ -572,7 +575,10 @@ export class PlanEditUi {
     // Ändert sich die Grösse der Fläche (Fenster, Trenner), neu einpassen
     if (typeof ResizeObserver !== "undefined" && this._roEl !== vp) {
       this._ro?.disconnect();
-      this._ro = new ResizeObserver(() => this._applyView());
+      this._ro = new ResizeObserver(() => {
+        this._applyView();
+        fitCtl(this.dlg); // Zeile unter der Fläche: Text nur, wenn er passt (1.185.0)
+      });
       this._ro.observe(vp);
       this._roEl = vp;
     }

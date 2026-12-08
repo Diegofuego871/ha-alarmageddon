@@ -1059,10 +1059,6 @@ export class PlanUi {
   }
 
   // Fusszeile der Karte: Legende links, "Plan bearbeiten" rechts (am Handy darunter in einer eigenen Zeile); ohne Knopf (Karte fürs Dashboard) nur die Legende
-  _footHtml(legend, edit) {
-    return edit ? `<div class="ag-pl-cardfoot">${legend}${edit}</div>` : legend;
-  }
-
   _legend() {
     const t = (k) => esc(this._t(k));
     return `<div class="ag-pl-legend"><span><i class="l0"></i>${t("plLegendCalm")}</span><span><i class="l1"></i>${t("plLegendWarn")}</span><span><i class="l2"></i>${t("plLegendAlarm")}</span><span><i class="l4">${BAT_LOW}</i>${t("plLegendLow")}</span><span><i class="l3"></i>${t("plLegendGone")}</span></div>`;
@@ -1101,9 +1097,15 @@ export class PlanUi {
       const badge = a.n ? `<span class="ag-pl-badge ${a.alarm ? "alarm" : ""}" aria-label="${t("plFloorBadge", { count: a.n, floor: f.name })}">${a.n}</span>` : "";
       return `<button role="tab" data-pv="floor" data-id="${esc(f.id)}" class="${f.id === floor.id ? "on" : ""} ${f.id === this._swArmedId ? "armed" : ""}" aria-selected="${f.id === floor.id}" title="${esc(f.name)}">${floorIcon(f)}<span>${esc(narrow ? f.short : f.name)}</span>${badge}</button>`;
     }).join("")}${pill}</div>`;
-    // "Plan bearbeiten" steht unten rechts in der Karte (1.168.0, Mockup plan-bearbeiten-knopf-v1, Entscheid des Nutzers 2026-12-07: A am Computer, B am
-    // Handy): oben rechts gehört allein dem Schloss, links neben den Stockwerken der Diskette; eckig mit Text wie die übrigen Werkzeugknöpfe
-    const edit = viewer ? "" : `<div class="ag-pl-editrow"><button class="ag-btn ag-toolbtn ag-pl-editbtn" data-pv="edit">${ic("pencil", 18)}<span>${t("plEditTitle")}</span></button></div>`;
+    // Steuerung unter dem Plan (1.185.0, Mockup plan-steuerung-v1, Entscheide des Nutzers 2026-12-08): eine Zeile direkt unter dem Plan, links die Zoom-Leiste
+    // (nur, wenn sie wirkt: Schloss offen), rechts die Knöpfe. Schloss zu: "Plan bearbeiten". Schloss offen: "Ansicht auf diesem Gerät speichern" und "Plan
+    // bearbeiten" (am Computer beide mit Text; am Handy "Speichern" mit Text im freien Platz und der Stift allein, Variante D). Passt ein Text nicht, stehen nur
+    // die Symbole da und teilen sich den Platz zu gleichen Teilen (fitCtl in common.js). Vorher: Diskette neben den Stockwerken, Zoom im Plan schwebend,
+    // "Plan bearbeiten" unter der Legende (1.168.0).
+    const penOnly = this.unlocked && narrow;
+    const edit = viewer
+      ? ""
+      : `<button class="ag-btn ag-toolbtn ag-pl-ctlbtn ag-pl-editbtn${penOnly ? " icon" : ""}" data-pv="edit"${penOnly ? "" : " data-fit"} title="${t("plEditTitle")}" aria-label="${t("plEditTitle")}">${ic("pencil", 18)}${penOnly ? "" : `<span>${t("plEditTitle")}</span>`}</button>`;
     if (this.tip && !floor.marks.some((mk) => mk.e === this.tip)) this.tip = null;
     const view = this.viewOf(floor);
     const lock = `<button class="ag-iconbtn ag-pl-lock ${this.unlocked ? "on" : ""} ${this._lockMoving() === null ? "" : "go"}" ${this._lockMoving() === null ? "" : `style="--lk-d:-${this._lockMoving()}ms"`} data-pv="lock" aria-pressed="${this.unlocked}" title="${t(this.unlocked ? "plLockClose" : "plLockOpen")}" aria-label="${t(this.unlocked ? "plLockClose" : "plLockOpen")}">${this._lockIcon()}</button>`;
@@ -1112,17 +1114,16 @@ export class PlanUi {
         <label class="ag-pl-zoomin" title="${t("plZoomValue")}"><input type="text" inputmode="numeric" maxlength="4" autocomplete="off" data-pv="zoom-value" data-pv-part="zoomlabel" value="${Math.round(view.z * 100)}" aria-label="${t("plZoomValue")}"><span>%</span></label><button class="ag-iconbtn" data-pv="zoom-in" title="${t("plZoomIn")}" aria-label="${t("plZoomIn")}">${ic("plus", 20)}</button>
         <button class="ag-iconbtn" data-pv="zoom-fit" title="${t("plZoomFit")}" aria-label="${t("plZoomFit")}">${ic("fit", 20)}</button></div>`
       : "";
-    // Entsperrt (1.139.0, Wunsch des Nutzers 2026-12-04, ersetzt Info-Knopf und "Fixieren" aus 1.135.0): nur ein Knopf zum Merken der Ansicht, direkt
-    // rechts neben den Stockwerken und damit weit weg vom Schloss (am Handy traf man sonst leicht den falschen Knopf); überall gleich. Seit 1.172.0
-    // (Mockup `diskette-auge-v1`, Variante E, Entscheid des Nutzers 2026-12-07) eckig mit Kachel wie "Ansicht", Symbol Auge mit Diskette, ohne Text
+    // Entsperrt: Ausschnitt auf diesem Gerät merken (seit 1.139.0; seit 1.185.0 in der Zeile unter dem Plan statt neben den Stockwerken), ohne Änderung gesperrt
     const keep = this.unlocked
-      ? `<button class="ag-btn ag-toolbtn ag-pl-save" data-pv="view-keep" title="${t("plViewKeep")}" aria-label="${t("plViewKeep")}" ${this.viewChanged() ? "" : "disabled"}>${ic("viewSave", 20)}</button>`
+      ? `<button class="ag-btn ag-toolbtn ag-pl-ctlbtn ag-pl-keepbtn" data-pv="view-keep" data-fit title="${t("plViewKeep")}" aria-label="${t("plViewKeep")}" ${this.viewChanged() ? "" : "disabled"}>${ic("viewSave", 18)}<span>${t(narrow ? "plViewKeepShort" : "plViewKeep")}</span></button>`
       : "";
+    const ctl = zoom || keep || edit ? `<div class="ag-pl-ctl">${zoom}<span class="ag-pl-ctlbtns">${keep}${edit}</span></div>` : "";
     const missing = floor.image && this.img(floor.image) === "error" ? `<div class="ag-pl-note warn">${ic("alert", 18)}<span>${t("plMissingImage")}</span></div>` : "";
     const empty = !viewer && !floor.marks.length && !floor.rooms.length ? `<div class="ag-pl-note">${ic("info", 18)}<span><b>${t("plFloorEmpty")}</b> ${t("plFloorEmptyText")}</span></div>` : "";
     // data-pv="card": ein Klick auf eine leere Stelle der Karte hebt die Auswahl eines Raums auf (Wunsch des Nutzers 2026-12-01)
-    const main = `<div class="ag-card ag-pl-card" data-pv="card"><div class="ag-pl-head ${this.unlocked ? "unl" : ""}"><div class="ag-pl-floors"><span class="ag-oav on" aria-hidden="true">${ic("layers", 20)}</span>${strip}${keep}</div><span class="ag-wf-btns ag-pl-headbtns">${lock}</span></div>
-      <div class="ag-pl-viewbox ${this.unlocked ? "free" : ""}" style="--plh: ${floor.h || 750}"><div class="ag-pl-view ${this.unlocked ? "free" : ""} ${PlanUi.viewIsDefault(view) ? "" : "zoomed"} ${this._swOn() ? "swiping" : ""}" data-pv-view style="aspect-ratio: 1000 / ${floor.h || 750}">${this._swOn() ? this._swTrack(floor, model, view) : this.stageHtml(floor, { model, view })}</div>${this._tipHtml(floor, model)}${zoom}</div>${missing}${empty}${this._footHtml(viewer && this.host.planLegend === false ? "" : this._legend(), edit)}</div>`;
+    const main = `<div class="ag-card ag-pl-card" data-pv="card"><div class="ag-pl-head ${this.unlocked ? "unl" : ""}"><div class="ag-pl-floors"><span class="ag-oav on" aria-hidden="true">${ic("layers", 20)}</span>${strip}</div><span class="ag-wf-btns ag-pl-headbtns">${lock}</span></div>
+      <div class="ag-pl-viewbox ${this.unlocked ? "free" : ""}" style="--plh: ${floor.h || 750}"><div class="ag-pl-view ${this.unlocked ? "free" : ""} ${PlanUi.viewIsDefault(view) ? "" : "zoomed"} ${this._swOn() ? "swiping" : ""}" data-pv-view style="aspect-ratio: 1000 / ${floor.h || 750}">${this._swOn() ? this._swTrack(floor, model, view) : this.stageHtml(floor, { model, view })}</div>${this._tipHtml(floor, model)}</div>${ctl}${missing}${empty}${viewer && this.host.planLegend === false ? "" : this._legend()}</div>`;
     if (viewer) return main;
     return `<div class="ag-pl-grid">${main}<div class="ag-pl-side">${this._roomCard(floor, model)}${this._activeCard(rows, model)}</div></div>`;
   }

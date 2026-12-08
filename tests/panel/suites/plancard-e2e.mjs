@@ -97,12 +97,13 @@ for (const lang of ["de", "en"]) {
       const v0 = await viewOf(s);
       check(`${tag}: gesperrt: der ganze Plan, kein Knopf zum Merken, keine Zoom-Knöpfe`, Math.abs(v0.z - 1) < 0.01 && await s.ev("return !r.querySelector('[data-pv=\"view-keep\"]') && !r.querySelector('[data-pv-zoom]') && !r.querySelector('.ag-pl-view.free') && r.querySelector('[data-pv=\"lock\"]').getAttribute('aria-pressed') === 'false'"), J(v0));
       await s.tap('[data-pv="lock"]');
-      check(`${tag}: Schloss offen: Rahmen frei, Zoom-Knöpfe und die Diskette neben den Stockwerken (noch gesperrt)`, await s.waitFor("const k=r.querySelector('.ag-pl-floors [data-pv=\"view-keep\"]'); return !!r.querySelector('.ag-pl-view.free') && !!r.querySelector('[data-pv-zoom]') && !!k && k.disabled && r.querySelector('[data-pv=\"lock\"]').getAttribute('aria-pressed') === 'true'"));
+      check(`${tag}: Schloss offen: Rahmen frei, Zoom-Knöpfe und der Knopf zum Merken in der Zeile unter dem Plan (noch gesperrt, seit 1.185.0)`, await s.waitFor("const k=r.querySelector('.ag-pl-ctl [data-pv=\"view-keep\"]'); return !!r.querySelector('.ag-pl-view.free') && !!r.querySelector('[data-pv-zoom]') && !!k && k.disabled && r.querySelector('[data-pv=\"lock\"]').getAttribute('aria-pressed') === 'true'"));
       // 1.172.0 (Mockup diskette-auge-v1, Variante E, Entscheid des Nutzers 2026-12-07): der Knopf zum Merken ist in der Karte derselbe wie im Panel,
       // eckig mit Kachel wie "Ansicht" (44 × 44 px, Ecken 12 px), Symbol Auge mit Diskette, ohne Text; gesperrt eine graue Kachel
-      const keepBtn = await s.ev(`const k=r.querySelector('.ag-pl-floors [data-pv="view-keep"]'); const b=k.getBoundingClientRect(); const svg=k.querySelector(':scope > svg');
+      const keepBtn = await s.ev(`const k=r.querySelector('.ag-pl-ctl [data-pv="view-keep"]'); const b=k.getBoundingClientRect(); const svg=k.querySelector(':scope > svg');
         return { tool: k.classList.contains('ag-toolbtn'), size: [b.width, b.height].map(Math.round).join(), radius: parseFloat(getComputedStyle(k).borderTopLeftRadius), icon: !!svg?.querySelector('mask#ag-vs'), text: k.textContent.trim(), tile: getComputedStyle(svg).backgroundColor }`);
-      check(`${tag}: der Knopf zum Merken ist eckig mit Kachel wie im Panel (Auge mit Diskette, 44 px, ohne Text)`, keepBtn.tool && keepBtn.size === "44,44" && keepBtn.radius === 12 && keepBtn.icon && !keepBtn.text && keepBtn.tile !== "rgba(0, 0, 0, 0)", JSON.stringify(keepBtn));
+      // Seit 1.185.0 in der Zeile unter dem Plan wie im Panel, 44 px hoch, mit Text, wo er passt
+      check(`${tag}: der Knopf zum Merken ist eckig mit Kachel wie im Panel (Auge mit Diskette, 44 px hoch)`, keepBtn.tool && keepBtn.size.endsWith(",44") && keepBtn.radius === 12 && keepBtn.icon && keepBtn.tile !== "rgba(0, 0, 0, 0)", JSON.stringify(keepBtn));
       // Ein Sensor lässt sich auch bei offenem Schloss antippen
       await s.tap('[data-pv="mark"][data-entity="binary_sensor.bewegung_wohnzimmer"]');
       check(`${tag}: ein Tipp auf einen Sensor öffnet das Mini-Fenster auch bei offenem Schloss`, await s.waitFor("return !!r.querySelector('.ag-pl-tip')"));
