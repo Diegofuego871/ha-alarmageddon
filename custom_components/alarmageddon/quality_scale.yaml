@@ -1,0 +1,160 @@
+# Selbsteinschätzung nach der Integration Quality Scale von Home Assistant (1.183.1, Wunsch des Nutzers 2026-12-08).
+# Regeln wie in hassfest (script/hassfest/quality_scale.py, Stand 2026-12-08), je Regel "done", "todo" oder "exempt" mit Begründung.
+# hassfest prüft diese Datei nur bei Integrationen im Kern; hier prüft sie tests/test_quality_scale.py (alle Regeln, gültige Werte, einige Angaben
+# am Code). Bewusst keine Stufe im Manifest: eine Stufe vergibt Home Assistant nur nach eigener Prüfung.
+rules:
+  # Bronze
+  action-setup:
+    status: done
+    comment: Der Dienst "acknowledge" wird in async_setup angemeldet (seit 1.87.0), nicht mit der Entität.
+  appropriate-polling:
+    status: exempt
+    comment: Keine Abfrage. Alle Werte kommen über Ereignisse von Home Assistant (should_poll ist aus).
+  brands:
+    status: done
+    comment: Bilder liegen in der Integration unter brand/ (icon, logo, je mit @2x).
+  common-modules:
+    status: done
+    comment: Gemeinsame Basis der Entitäten in entity.py; einen Koordinator gibt es nicht (keine Abfrage).
+  config-flow:
+    status: done
+    comment: Einrichtung und Optionen über Dialoge mit data_description; die übrige Einrichtung im Panel.
+  config-flow-test-coverage:
+    status: done
+    comment: config_flow.py ist zu 100 % abgedeckt, jeder Fehlerfall hat einen Test (tests/test_config_flow.py).
+  dependency-transparency:
+    status: done
+    comment: Keine Pakete in requirements.
+  docs-actions:
+    status: done
+    comment: Der Dienst "acknowledge" steht im Handbuch (Abschnitt Entities / Entitäten).
+  docs-conditions:
+    status: exempt
+    comment: Alarmageddon bietet keine eigenen Bedingungen.
+  docs-high-level-description: done
+  docs-installation-instructions: done
+  docs-removal-instructions:
+    status: todo
+    comment: Das Handbuch beschreibt das Löschen einer Anlage, nicht das Entfernen der Integration (HACS) und was danach bleibt.
+  docs-triggers:
+    status: exempt
+    comment: Alarmageddon bietet keine eigenen Auslöser.
+  entity-event-setup:
+    status: done
+    comment: Zuhörer in async_added_to_hass, abgemeldet über async_on_remove.
+  entity-unique-id: done
+  has-entity-name: done
+  runtime-data:
+    status: done
+    comment: Laufzeitdaten in entry.runtime_data (AlarmageddonConfigEntry).
+  test-before-configure:
+    status: exempt
+    comment: Keine Verbindung zu einem Gerät oder Dienst; die Einrichtung fragt nur den Namen und den Nachtmodus.
+  test-before-setup:
+    status: exempt
+    comment: Keine Verbindung zu einem Gerät oder Dienst, die beim Start scheitern könnte.
+  unique-config-entry:
+    status: exempt
+    comment: Mehrere Anlagen je Home Assistant sind gewollt (Vorgabe des Nutzers); ein Name, den es schon gibt, wird abgelehnt (name_taken).
+
+  # Silber
+  action-exceptions:
+    status: done
+    comment: Dienste und Bedienung melden Fehler als ServiceValidationError mit Übersetzung.
+  config-entry-unloading: done
+  docs-configuration-parameters:
+    status: todo
+    comment: Die Felder des Optionsdialogs von Home Assistant stehen nicht als solche im Handbuch (das Panel ist beschrieben).
+  docs-installation-parameters:
+    status: todo
+    comment: Die Felder beim Hinzufügen einer Anlage (Name, Nachtmodus) stehen nicht im Handbuch.
+  entity-unavailable:
+    status: exempt
+    comment: Keine eigene Verbindung; die Entitäten rechnen aus Entitäten von Home Assistant. Ein nicht erreichbarer Sensor ist ein Befund, nie eine nicht verfügbare Anlage.
+  integration-owner: done
+  log-when-unavailable:
+    status: exempt
+    comment: Keine eigene Verbindung, die ausfallen könnte (siehe entity-unavailable).
+  parallel-updates:
+    status: done
+    comment: PARALLEL_UPDATES = 0 in jeder Plattform (seit 1.87.0).
+  reauthentication-flow:
+    status: exempt
+    comment: Keine Zugangsdaten.
+  test-coverage:
+    status: done
+    comment: Jedes Modul über 95 % der Zeilen (seit 1.183.1); die CI misst es und warnt (scripts/coverage_report.py).
+
+  # Gold
+  devices:
+    status: done
+    comment: Ein Gerät je Anlage.
+  diagnostics:
+    status: done
+    comment: Diagnose ohne Codes, Hashes und Salz (diagnostics.py, seit 1.87.0).
+  discovery:
+    status: exempt
+    comment: Nichts zu entdecken; eine Alarmanlage ist eine Einrichtung des Nutzers, kein Gerät im Netz.
+  discovery-update-info:
+    status: exempt
+    comment: Keine Entdeckung (siehe discovery).
+  docs-data-update:
+    status: todo
+    comment: Dass alles über Ereignisse läuft und in welchen Abständen Wartung und Selbsttest prüfen, steht nur verstreut im Handbuch.
+  docs-examples:
+    status: todo
+    comment: Beispiele für Automationen mit den Entitäten (Bereit zum Scharfschalten, Status, Dienst "acknowledge") fehlen.
+  docs-known-limitations:
+    status: done
+    comment: README "Honest limits" und Handbuch "Limits".
+  docs-supported-devices:
+    status: done
+    comment: Jeder Sensor von Home Assistant, unabhängig von der Funktechnik.
+  docs-supported-functions:
+    status: done
+    comment: Handbuch, Abschnitt Entities / Entitäten.
+  docs-troubleshooting:
+    status: todo
+    comment: Hilfe steht je Befund im Selbsttest, ein eigener Abschnitt zur Fehlersuche im Handbuch fehlt.
+  docs-use-cases:
+    status: done
+    comment: README und Handbuch ("Why without automations").
+  dynamic-devices:
+    status: exempt
+    comment: Ein Gerät je Anlage; eine neue Anlage ist ein neuer Eintrag.
+  entity-category:
+    status: done
+    comment: Der Selbsttest ist eine Diagnose-Entität.
+  entity-device-class:
+    status: done
+    comment: Zonen (safety), Selbsttest (problem); "Bereit" und Status haben keine passende Klasse.
+  entity-disabled-by-default:
+    status: todo
+    comment: Entscheid des Nutzers offen (2026-12-08); Empfehlung "gilt nicht", denn jede Entität dient Automationen oder HomeKit.
+  entity-translations: done
+  exception-translations:
+    status: done
+    comment: Alle Fehler der Bedienung mit translation_key (strings.json, exceptions).
+  icon-translations:
+    status: done
+    comment: Symbol des Statussensors in icons.json (seit 1.183.1); die übrigen Entitäten nehmen das Symbol ihrer Geräteklasse.
+  reconfiguration-flow:
+    status: todo
+    comment: Entscheid des Nutzers offen (2026-12-08); alles lässt sich im Panel ändern, auch der Name, ein eigener Dialog wäre ein dritter Weg.
+  repair-issues:
+    status: done
+    comment: Befunde des Selbsttests und nicht ladbare Anlagen unter Reparaturen.
+  stale-devices:
+    status: exempt
+    comment: Das Gerät einer Anlage geht mit ihr weg.
+
+  # Platin
+  async-dependency:
+    status: exempt
+    comment: Keine Bibliothek in requirements.
+  inject-websession:
+    status: done
+    comment: Der HealthCheck nutzt die Sitzung von Home Assistant (async_get_clientsession).
+  strict-typing:
+    status: todo
+    comment: Kein mypy in der CI. Gemessen 2026-12-08 - 506 Meldungen streng, 137 normal, viele aus Prüfungen über Hilfsfunktionen, die mypy nicht erkennt.

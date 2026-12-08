@@ -37,8 +37,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_e
 
 
 class StatusSensor(AlarmageddonEntity, SensorEntity):
+    # Das Symbol steht in icons.json (Quality Scale "icon-translations", 1.183.1; bis 1.183.0 als _attr_icon, dasselbe Symbol)
     _attr_translation_key = "status"
-    _attr_icon = "mdi:shield-check"
 
     def __init__(self, entry: ConfigEntry, controller: AlarmController) -> None:
         super().__init__(entry, "status")

@@ -49,8 +49,14 @@ jobs:
         run: python -m pyflakes custom_components/alarmageddon/*.py tests/*.py scripts/*.py
 
       - name: Tests
-        # Auf alle Kerne des Runners verteilt (pytest-xdist kommt mit pytest-homeassistant-custom-component; seit 2026-12-03); lokal genügt `python -m pytest`
-        run: python -m pytest -q -n auto
+        # Auf alle Kerne des Runners verteilt (pytest-xdist kommt mit pytest-homeassistant-custom-component; seit 2026-12-03); lokal genügt `python -m pytest`.
+        # Seit 1.183.1 mit Messung der Testabdeckung (pytest-cov kommt ebenfalls mit; Quality Scale "test-coverage", Entscheid des Nutzers 2026-12-08)
+        run: python -m pytest -q -n auto --cov=custom_components/alarmageddon --cov-report=json:coverage.json
+
+      - name: Testabdeckung je Modul
+        # Nennt Module mit 95 % der Zeilen oder weniger als Warnung und schreibt eine Tabelle in die Zusammenfassung; hält den Lauf nie auf
+        if: ${{ !cancelled() }}
+        run: python scripts/coverage_report.py coverage.json
 
   mutation:
     name: Mutationsprobe (${{ matrix.part }}/4)

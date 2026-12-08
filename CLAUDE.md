@@ -680,6 +680,19 @@ Alarmageddon ist ein Sicherheitsprodukt: Tests sichern Zusagen, nicht Zeilen. Ve
   grün sein; Actions mit fester Commit-Version.
 - Releases als GitHub-Release mit Tag (siehe "Git und Releases").
 
+## Quality Scale (seit 1.183.1, Wunsch des Nutzers 2026-12-08)
+
+- `custom_components/alarmageddon/quality_scale.yaml` ist die Selbsteinschätzung nach der Integration Quality Scale von Home Assistant: alle Regeln wie
+  `ALL_RULES` in `script/hassfest/quality_scale.py`, je Regel `done`, `todo` oder `exempt`, Ausnahmen und offene Regeln mit Begründung. Keine Stufe im
+  Manifest (eine Stufe vergibt nur Home Assistant). hassfest prüft die Datei nur im Kern; `tests/test_quality_scale.py` prüft Vollständigkeit, Werte und
+  einige Angaben am Code. Wer eine Regel berührt (Symbole, Ausnahmen, Dienste, Doku, Dialoge), führt die Datei nach; kommt in hassfest eine Regel dazu,
+  `RULES` im Test und die Datei ergänzen.
+- Symbole von Entitäten stehen in `icons.json` über `translation_key`, nie `_attr_icon` oder eine Eigenschaft `icon` (Test).
+- Testabdeckung: die CI misst sie je Modul (`pytest --cov`, `scripts/coverage_report.py`) und warnt bei 95 % oder weniger (kein Fehler, Entscheid des
+  Nutzers 2026-12-08: zuerst nur messen). Jedes Modul bleibt über 95 %; neuer Code bringt seine Tests mit, eine Warnung wird im selben Zug behoben.
+- Offene Pakete (Stand 1.183.1): B nur Doku, C zwei veraltete Dialogtexte und Symbol des Dienstes, D Entscheide (`reconfiguration-flow`,
+  `entity-disabled-by-default`, `strict-typing`); siehe `docs/HANDOVER.md`.
+
 ## Design-Regeln
 
 Übernommen aus ha-device-panel (`docs/reference/device-panel-DESIGN.md`),

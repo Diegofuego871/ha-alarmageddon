@@ -454,8 +454,10 @@ Details for those who want to know exactly.
 pip install -r requirements_test.txt
 python -m pytest                      # tests against a real Home Assistant
 python scripts/mutation_check.py      # removes each safeguard, a test must fail
+python -m pytest --cov=custom_components/alarmageddon --cov-report=json:coverage.json && python scripts/coverage_report.py coverage.json   # coverage per module
 cd tests/panel && npm ci && node run.mjs   # interface tests (Playwright)
 ```
 
+- Quality Scale of Home Assistant: a self-assessment rule by rule in `custom_components/alarmageddon/quality_scale.yaml` (done, open, or does not apply, each with its reason). Home Assistant awards a tier only to integrations in its core.
 - The images of the README and of this manual come from the simulator: `node tests/panel/readme-shots.mjs`, then `python scripts/optimize_images.py`; the diagrams from `python scripts/make_diagrams.py`.
 - Concept and decisions: [docs/CONCEPT.md](https://github.com/Diegofuego871/ha-alarmageddon/blob/main/docs/CONCEPT.md) (German). Changes: [CHANGELOG.md](https://github.com/Diegofuego871/ha-alarmageddon/blob/main/CHANGELOG.md).

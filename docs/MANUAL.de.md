@@ -454,8 +454,10 @@ Details für alle, die es genau wissen wollen.
 pip install -r requirements_test.txt
 python -m pytest                      # Tests gegen ein echtes Home Assistant
 python scripts/mutation_check.py      # baut jede Schutzmassnahme aus, ein Test muss scheitern
+python -m pytest --cov=custom_components/alarmageddon --cov-report=json:coverage.json && python scripts/coverage_report.py coverage.json   # Abdeckung je Modul
 cd tests/panel && npm ci && node run.mjs   # Tests der Oberfläche (Playwright)
 ```
 
+- Quality Scale von Home Assistant: eine Selbsteinschätzung Regel für Regel in `custom_components/alarmageddon/quality_scale.yaml` (erfüllt, offen oder gilt nicht, je mit Begründung). Eine Stufe vergibt Home Assistant nur Integrationen im Kern.
 - Die Bilder der README und dieses Handbuchs stammen aus dem Nachbau: `node tests/panel/readme-shots.mjs`, danach `python scripts/optimize_images.py`; die Schaubilder aus `python scripts/make_diagrams.py`.
 - Konzept und Entscheide: [docs/CONCEPT.md](https://github.com/Diegofuego871/ha-alarmageddon/blob/main/docs/CONCEPT.md). Änderungen: [CHANGELOG.de.md](https://github.com/Diegofuego871/ha-alarmageddon/blob/main/CHANGELOG.de.md).

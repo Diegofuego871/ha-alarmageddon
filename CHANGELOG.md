@@ -7,6 +7,21 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.183.1] - 2026-12-08
+
+### Added
+
+- Self-assessment against the Integration Quality Scale of Home Assistant (`quality_scale.yaml`, wish of the user): every one of the 54 rules with its state and the reason; a test keeps the file complete and checks several statements against the code. Home Assistant awards a tier only to integrations in its core, so the manifest names none.
+- Tests: the test run on GitHub now measures the test coverage per module and warns about every module at 95 % or below; new tests for paths that ran in no test so far (covers and lights return to their position, brightness and colour temperature after an alarm; a failure while saving the state never stops a step, a group, a tone or an "undo"; a step whose remaining time cannot be determined runs with its set duration; "Silence alarm" works even if remembering it fails; damaged entries of the delivery check and of the health check are dropped). Every module is now above 95 %.
+
+### Changed
+
+- The status sensor takes its icon from the icon translations of the integration (`icons.json`) instead of the code. It is the same icon; the state no longer carries an attribute `icon`.
+
+### Removed
+
+- Unused code in the self-test (a second way to remove the repair issues that nothing called). No change in behaviour.
+
 ## [1.183.0] - 2026-12-08
 
 ### Added
@@ -3830,6 +3845,7 @@ First pre-release: the alarm core with Apple HomeKit support. The graphical setu
 - **Restart:** state, delays and alarm continue after a restart or when the options change. An entry delay that ran out during the restart becomes an alarm. A sensor that comes back from "unavailable" as open does not trigger.
 - **Languages:** English and German.
 
+[1.183.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.183.1
 [1.183.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.183.0
 [1.182.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.182.0
 [1.181.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.181.1

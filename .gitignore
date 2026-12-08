@@ -221,6 +221,7 @@ __marimo__/
 
 # Tests
 .pytest_cache/
+coverage.json
 tests/panel/node_modules/
 tests/panel/output/
 

@@ -7,6 +7,21 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [1.183.1] - 2026-12-08
+
+### Hinzugefügt
+
+- Selbsteinschätzung nach der Integration Quality Scale von Home Assistant (`quality_scale.yaml`, Wunsch des Nutzers): alle 54 Regeln mit Stand und Begründung; ein Test hält die Datei vollständig und prüft mehrere Angaben am Code. Eine Stufe vergibt Home Assistant nur Integrationen im Kern, darum nennt das Manifest keine.
+- Tests: der Testlauf auf GitHub misst jetzt die Testabdeckung je Modul und warnt bei jedem Modul mit 95 % oder weniger; neue Tests für Wege, die bisher in keinem Test liefen (Rollläden und Licht kehren nach einem Alarm auf Lage, Helligkeit und Farbtemperatur von vorher zurück; ein Fehler beim Speichern des Stands hält nie einen Schritt, eine Gruppe, einen Ton oder ein "Rückgängig" auf; ein Schritt, dessen Restzeit sich nicht bestimmen lässt, läuft mit seiner eingestellten Dauer; "Alarmton stumm" wirkt auch, wenn das Merken scheitert; beschädigte Einträge der Empfangsprüfung und des HealthCheck fallen weg). Jedes Modul liegt jetzt über 95 %.
+
+### Geändert
+
+- Der Statussensor nimmt sein Symbol aus den Symbol-Übersetzungen der Integration (`icons.json`) statt aus dem Code. Es ist dasselbe Symbol; der Zustand trägt kein Attribut `icon` mehr.
+
+### Entfernt
+
+- Unbenutzter Code im Selbsttest (ein zweiter Weg zum Entfernen der Reparaturen, den nichts aufrief). Das Verhalten ändert sich nicht.
+
 ## [1.183.0] - 2026-12-08
 
 ### Hinzugefügt
@@ -3830,6 +3845,7 @@ Erste Vorabversion: der Kern der Alarmanlage mit Unterstützung für Apple HomeK
 - **Neustart:** Zustand, Verzögerungen und Alarm laufen nach einem Neustart oder beim Ändern der Optionen weiter. Eine Eingangsverzögerung, die während des Neustarts abgelaufen ist, wird zum Alarm. Ein Sensor, der aus "nicht verfügbar" als offen zurückkommt, löst nicht aus.
 - **Sprachen:** Englisch und Deutsch.
 
+[1.183.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.183.1
 [1.183.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.183.0
 [1.182.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.182.0
 [1.181.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.181.1

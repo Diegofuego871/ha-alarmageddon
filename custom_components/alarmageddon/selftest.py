@@ -604,13 +604,6 @@ class SelfTest:
     async def async_save(self) -> None:
         await self._store.async_save(self._data())
 
-    @callback
-    def async_remove_issues(self) -> None:
-        """Die letzte Anlage ist entfernt: auch ihre Meldungen unter "Reparaturen"."""
-        for issue_id in {*self._issues, ISSUE_GLOBAL}:
-            ir.async_delete_issue(self.hass, DOMAIN, issue_id)
-        self._issues.clear()
-
     def _data(self) -> dict[str, Any]:
         return {"last": self.last, "config": self.config, "incidents": self.incidents, "reported": self.reported, "checked": self.checked}
 
@@ -957,8 +950,8 @@ async def async_get_selftest(hass: HomeAssistant, settings: Any) -> SelfTest:
     return selftest
 
 
-async def async_stop_selftest(hass: HomeAssistant, remove: bool = False) -> None:
+async def async_stop_selftest(hass: HomeAssistant) -> None:
+    # Die Reparaturen der entfernten Anlage und die gemeinsame entfernt `async_remove_entry` (__init__.py); bis 1.183.0 stand hier dafür ein
+    # zweiter Weg (`remove`, `async_remove_issues`), den nichts aufrief (Quality Scale "test-coverage", 1.183.1)
     if (selftest := hass.data.pop(DATA_SELFTEST, None)) is not None:
-        if remove:
-            selftest.async_remove_issues()
         await selftest.async_stop()
