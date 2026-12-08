@@ -372,7 +372,8 @@ for (const lang of ["de", "en"]) {
       check(`${tag}: Stockwerke: Einzahl bei einem Sensor und einem Raum ("${one}")`, await s.ev(`return [...r.querySelectorAll('#ag-plfloors .ag-pl-floorrow small')].some((e) => e.textContent.startsWith(${JSON.stringify(one)}))`));
       await s.click('#ag-plfloors [data-pe="floor-down"][data-id="fl_aaaaaaaa0001"]');
       check(`${tag}: Stockwerk nach unten: in der Leiste eine Stelle nach rechts`, (await s.draft()).map((f) => f.id).join() === "fl_aaaaaaaa0002,fl_aaaaaaaa0001,fl_aaaaaaaa0003");
-      await s.click('#ag-planedit [data-pe="undo"]').catch(() => {});
+      await s.click('#ag-plfloors [data-pe="floor-up"][data-id="fl_aaaaaaaa0001"]');
+      check(`${tag}: Stockwerk nach oben: in der Leiste wieder eine Stelle nach links`, (await s.draft()).map((f) => f.id).join() === "fl_aaaaaaaa0001,fl_aaaaaaaa0002,fl_aaaaaaaa0003");
       if (!mobile) {
         // Am Greifer ziehen: die Linie zeigt die Stelle, die Reihenfolge ändert erst beim Loslassen, ein Rückgängig-Schritt; Pfeiltasten am Greifer
         const fb = await (await s.page.$("#panel-frame")).boundingBox();
@@ -395,8 +396,9 @@ for (const lang of ["de", "en"]) {
         await s.page.keyboard.press("ArrowDown");
         await s.wait(150);
         check(`${tag}: Pfeil nach unten am Greifer: eine Stelle weiter, der Greifer behält den Fokus`, (await s.draft()).map((f) => f.id).join() === "fl_aaaaaaaa0001,fl_aaaaaaaa0003,fl_aaaaaaaa0002" && await s.ev("return r.activeElement?.dataset?.pe === 'floor-grip' && r.activeElement.dataset.id === 'fl_aaaaaaaa0003'"));
-        await s.click('#ag-planedit [data-pe="undo"]').catch(() => {});
-        await s.click('#ag-planedit [data-pe="undo"]').catch(() => {});
+        // Das Fenster "Stockwerke" liegt über dem Editor; Rückgängig gilt dort wie mit dem Knopf in der Fusszeile
+        await s.ev("r.host.planEdit.undo(); r.host.planEdit.undo(); return 1");
+        await s.wait(150);
         check(`${tag}: zweimal Rückgängig: die alte Reihenfolge`, (await s.draft()).map((f) => f.id).join() === "fl_aaaaaaaa0001,fl_aaaaaaaa0002,fl_aaaaaaaa0003");
       }
       await s.click('#ag-plfloors [data-pe="floor-del"][data-id="fl_aaaaaaaa0003"]');
