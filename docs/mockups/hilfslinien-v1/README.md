@@ -1,5 +1,9 @@
 # Hilfslinien beim Verschieben von Sensoren (v1)
 
+**Entscheid des Nutzers (2026-12-08):** Variante **B** (Linie über den ganzen Plan), "das gleich auch bei anderen Elementen wie wenn man den Raumnamen manuell
+platziert". Umgesetzt in 1.183.0 für Sensoren und frei gesetzte Namen. Anders als unten beschrieben merkt sich der Schalter "Hilfslinien" nichts über das
+Schliessen des Editors hinaus (wie das Raster, das sich ebenfalls nicht merkt).
+
 Wunsch des Nutzers (2026-12-08, Bild des Plan-Editors mit zwei Bewegungsmeldern übereinander): "Könnte man beim Verschieben noch Hilfslinien anzeigen?
 Damit es zum Beispiel einfach ist, Sensoren genau auf einer Flucht auszurichten? Wenn man dann sehr nah an der Flucht eines anderen Sensors ist, könnte er
 dort etwas festkleben als Hilfe. ... so wie in PowerPoint."

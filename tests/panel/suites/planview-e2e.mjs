@@ -136,14 +136,15 @@ for (const mobile of [false, true]) {
     // Seit 1.168.0 steht oben rechts nur noch das Schloss: bei drei Stockwerken passt am Handy alles in eine Zeile; es gilt derselbe Abstand wie bei zwei (30 px)
     check(`${tag}: die Diskette hat deutlich Abstand zum Schloss (gleiche Zeile mindestens 30 px, sonst eine eigene Zeile darunter)`, row.farFromLock >= 30, String(row.farFromLock));
     // 1.168.0 (Mockup plan-bearbeiten-knopf-v1, Entscheid des Nutzers 2026-12-07: A am Computer, B am Handy): "Plan bearbeiten" unten rechts in der Karte,
-    // eckig mit Text; am Computer in der Zeile der Legende, am Handy darunter in einer eigenen Zeile mit Trennlinie und über die ganze Breite
+    // eckig mit Text; am Computer in der Zeile der Legende, am Handy darunter in einer eigenen Zeile mit Trennlinie (seit 1.183.0 halb so breit, rechtsbündig)
     const editFoot = await s.ev(`const c=r.querySelector('.ag-pl-card'); const b=c.querySelector('.ag-pl-cardfoot [data-pv=edit]'); const l=c.querySelector('.ag-pl-cardfoot .ag-pl-legend'); if (!b || !l) return null;
       const bb=b.getBoundingClientRect(), lb=l.getBoundingClientRect(), cb=c.getBoundingClientRect(), row=c.querySelector('.ag-pl-editrow');
       return { tool: b.classList.contains('ag-toolbtn'), radius: parseFloat(getComputedStyle(b).borderRadius), text: b.textContent.trim(), fits: b.scrollWidth <= b.clientWidth + 1, h: Math.round(bb.height),
         sameRow: bb.top < lb.bottom && bb.bottom > lb.top, rightOfLegend: bb.left >= lb.right - 1, below: bb.top >= lb.bottom, rightGap: Math.round(cb.right - bb.right), wide: bb.width / (cb.width - 2 * (bb.left - cb.left)),
-        line: getComputedStyle(row).borderTopStyle, last: c.lastElementChild === c.querySelector('.ag-pl-cardfoot'), flush: Math.abs(lb.left - c.querySelector('.ag-pl-head').getBoundingClientRect().left) < 2 }`);
+        half: Math.round(bb.width / row.getBoundingClientRect().width * 1000) / 1000, flushRight: Math.abs(row.getBoundingClientRect().right - bb.right) < 1, line: getComputedStyle(row).borderTopStyle, last: c.lastElementChild === c.querySelector('.ag-pl-cardfoot'), flush: Math.abs(lb.left - c.querySelector('.ag-pl-head').getBoundingClientRect().left) < 2 }`);
     check(`${tag}: "Plan bearbeiten" steht in der Fusszeile der Karte, eckig, mit Text, ganz lesbar; die Legende beginnt bündig mit dem Kopf der Karte`, editFoot && editFoot.tool && editFoot.radius === 12 && editFoot.flush && editFoot.text === (lang === "de" ? "Plan bearbeiten" : "Edit plan") && editFoot.fits && editFoot.last, JSON.stringify(editFoot));
-    if (mobile) check(`${tag}: am Handy eine eigene Zeile unter der Legende mit Trennlinie, der Knopf über die ganze Breite und mindestens 44 px hoch`, editFoot && editFoot.below && editFoot.line === "solid" && editFoot.wide > 0.98 && editFoot.h >= 44, JSON.stringify(editFoot));
+    // Seit 1.183.0 (Wunsch des Nutzers 2026-12-08: "den Button nur bis zur Mitte, rechtsbündig") halb so breit wie die Zeile, rechts
+    if (mobile) check(`${tag}: am Handy eine eigene Zeile unter der Legende mit Trennlinie, der Knopf halb so breit, rechtsbündig, mindestens 44 px hoch`, editFoot && editFoot.below && editFoot.line === "solid" && Math.abs(editFoot.half - 0.5) < 0.01 && editFoot.flushRight && editFoot.h >= 44, JSON.stringify(editFoot));
     else check(`${tag}: am Computer Legende links, der Knopf rechts in derselben Zeile`, editFoot && editFoot.sameRow && editFoot.rightOfLegend && editFoot.line === "none" && editFoot.rightGap < 40, JSON.stringify(editFoot));
     if (mobile) {
       // Zwei Stockwerke wie beim Nutzer: alles auf einer Zeile, und die Diskette steht trotzdem weit weg vom Schloss

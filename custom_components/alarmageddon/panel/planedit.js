@@ -17,6 +17,8 @@ const TF_RANGE = { x: [-2000, 2000], y: [-2000, 2000], s: [200, 5000], r: [-1800
 const TF_SLIDER = { x: [-1000, 1000], y: [-1000, 1000], s: [200, 3000], r: [-1800, 1800] };
 const TF_SCALE = { x: 1, y: 1, s: 10, r: 10 }; // Anzeige = gespeicherter Wert / Faktor (Prozent, Grad, Planeinheiten)
 const SNAP = 10; // Raster in Einheiten (1 % der Breite)
+// Hilfslinien (1.183.0): so nah (Bildschirmpunkte, bei jedem Zoom gleich) an der Flucht eines anderen Sensors oder Namens rastet das Gezogene ein
+const GUIDE_PX = 8;
 const UNDO_MAX = 100;
 const TAP_PX = 6; // Bewegung auf dem Bildschirm, ab der ein Tippen ein Ziehen ist
 const COALESCE_MS = 900; // Pfeile hintereinander am selben Ziel sind ein Schritt für "Rückgängig"
@@ -202,6 +204,8 @@ export class PlanEditUi {
     this.pick = null; // Sensor aus der Liste, der mit dem nächsten Tipp gesetzt wird
     this.step = 5;
     this.grid = false;
+    this.guides = true; // Hilfslinien beim Ziehen von Sensoren und Namen (1.183.0), Standard an
+    this.guideLines = null; // { x, y, refs }: Fluchten in der Lage, wie man sie sieht, solange gezogen wird
     this.drawing = null; // { rect, pts, cur, a }
     this.fdrag = null; // Stockwerk am Greifer ziehen (Fenster "Stockwerke")
     this.undoStack = [];
@@ -701,6 +705,50 @@ export class PlanEditUi {
     return [clamp(Math.round(x / SNAP) * SNAP, 0, W), clamp(Math.round(y / SNAP) * SNAP, 0, f.h)];
   }
 
+  // Hilfslinien (1.183.0, Wunsch und Entscheid des Nutzers 2026-12-08, Mockup `hilfslinien-v1`, Variante B: "so wie in PowerPoint", "das gleich auch bei
+  // anderen Elementen wie wenn man den Raumnamen manuell platziert"): liegt die Mitte eines gezogenen Sensors oder Namens waagrecht oder senkrecht nahe
+  // (GUIDE_PX) an der Mitte eines anderen Sensors oder Namens dieses Stockwerks, rastet sie dort ein; beide Richtungen für sich. Gerechnet wird in der
+  // Lage, wie man sie sieht (auch bei gedrehtem Planbild), das Raster gilt für die Richtung ohne Flucht. Alt beim Ziehen (Mac: Wahltaste) oder der
+  // Schalter "Hilfslinien" schalten es ab. Gibt den Punkt im Plan zurück, ganze Zahlen wie immer; merkt die Linien für die Zeichnung (guideLines).
+  _guided(f, p, self, ev) {
+    this.guideLines = null;
+    const pg = this._snap(p);
+    const stage = this.dlg?.querySelector("[data-pe-stage]");
+    const sw = stage?.getBoundingClientRect().width;
+    if (!this.guides || ev?.altKey || !sw) return pg;
+    const tf = this.plan.constructor.tfMap(f.tf, f.h);
+    const tol = (GUIDE_PX * W) / sw;
+    const [dx, dy] = tf.fwd(p);
+    const refs = [];
+    for (const m of f.marks) if (m.e !== self.e) refs.push({ at: tf.fwd([m.x, m.y]), e: m.e });
+    for (const r of f.rooms) {
+      if (r.label === "off" || r.id === self.room || r.id === this.redraw) continue;
+      const [x, y, anchor] = labelSpot(r.pts, r.label || "center", r);
+      if (anchor === "mid") refs.push({ at: tf.fwd([x, y]) });
+    }
+    let bx = null;
+    let by = null;
+    for (const ref of refs) {
+      if (Math.abs(ref.at[0] - dx) <= tol && (bx === null || Math.abs(ref.at[0] - dx) < Math.abs(bx - dx))) bx = ref.at[0];
+      if (Math.abs(ref.at[1] - dy) <= tol && (by === null || Math.abs(ref.at[1] - dy) < Math.abs(by - dy))) by = ref.at[1];
+    }
+    if (bx === null && by === null) return pg;
+    const g = tf.fwd(pg);
+    const [x, y] = tf.inv([bx ?? g[0], by ?? g[1]]);
+    const near = (a, b) => b !== null && Math.abs(a - b) < 0.5;
+    this.guideLines = { x: bx, y: by, refs: new Set(refs.filter((r) => r.e && (near(r.at[0], bx) || near(r.at[1], by))).map((r) => r.e)) };
+    return [clamp(Math.round(x), 0, W), clamp(Math.round(y), 0, f.h)];
+  }
+
+  // Die Linien quer über den ganzen Plan (Variante B), gestrichelt in der Akzentfarbe; gezeichnet in der Ebene des Plans, darum mit der Umkehrung der Lage
+  _guidesSvg(f) {
+    const gl = this.guideLines;
+    if (!gl) return "";
+    const inv = this.plan.constructor.tfMap(f.tf, f.h).inv;
+    const line = ([a, b]) => `<line class="ag-pl-guide" x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}"/>`;
+    return [gl.x !== null ? line([inv([gl.x, 0]), inv([gl.x, f.h])]) : "", gl.y !== null ? line([inv([0, gl.y]), inv([W, gl.y])]) : ""].join("");
+  }
+
   // ----- Zeigen und Ziehen -----
 
   onPointerDown(ev) {
@@ -958,11 +1006,11 @@ export class PlanEditUi {
     else if (g.kind === "rect" && d) d.cur = p;
     else if (g.kind === "mark") {
       const m = f.marks.find((x) => x.e === this.sel?.e);
-      if (m) [m.x, m.y] = this._snap([clamp(raw[0] - g.off[0], 0, W), clamp(raw[1] - g.off[1], 0, f.h)]);
+      if (m) [m.x, m.y] = this._guided(f, [clamp(raw[0] - g.off[0], 0, W), clamp(raw[1] - g.off[1], 0, f.h)], { e: m.e }, ev);
     } else if (g.kind === "label") {
       // Wie ein Sensor: nur innerhalb der Planfläche (Grenzen wie auf dem Server)
       const room = f.rooms.find((r) => r.id === this.sel?.id);
-      if (room?.label === "manual") [room.lx, room.ly] = this._snap([clamp(raw[0] - g.off[0], 0, W), clamp(raw[1] - g.off[1], 0, f.h)]);
+      if (room?.label === "manual") [room.lx, room.ly] = this._guided(f, [clamp(raw[0] - g.off[0], 0, W), clamp(raw[1] - g.off[1], 0, f.h)], { room: room.id }, ev);
     } else if (g.kind === "frame") {
       const room = f.rooms.find((r) => r.id === this.sel?.id);
       if (room) this._scaleRoom(room, g.orig, g.lab, g.idx, raw[0] - g.raw[0], raw[1] - g.raw[1], f.h);
@@ -1028,6 +1076,7 @@ export class PlanEditUi {
       this._floorDrop(ev);
       return;
     }
+    this.guideLines = null; // Hilfslinien gibt es nur während des Ziehens
     this._stopRepeat();
     if (ev?.pointerId !== undefined && this._touch.delete(ev.pointerId) && this._pinch) {
       if (this._touch.size < 2) this._pinch = null;
@@ -2347,8 +2396,8 @@ export class PlanEditUi {
     // Ausgeschlossene Sensoren der gewählten Form tragen einen gestrichelten Ring (1.174.0)
     const selOut = new Set(this.sel?.kind === "room" ? outOf(f.rooms.find((r) => r.id === this.sel.id)) : []);
     return this.plan.stageHtml(shown, {
-      edit: true, tool: this.tool, drawing: Boolean(d), grid: this.grid, svgExtra: svg, extra,
-      markCls: (e) => `${d ? "dim" : ""} ${this.sel?.kind === "mark" && this.sel.e === e ? "sel" : ""} ${selOut.has(e) ? "out" : ""}`,
+      edit: true, tool: this.tool, drawing: Boolean(d), grid: this.grid, svgExtra: svg + this._guidesSvg(f), extra,
+      markCls: (e) => `${d ? "dim" : ""} ${this.sel?.kind === "mark" && this.sel.e === e ? "sel" : ""} ${selOut.has(e) ? "out" : ""} ${this.guideLines?.refs.has(e) ? "guided" : ""}`,
       roomCls: (id) => (this.sel?.kind === "room" && this.sel.id === id ? "sel" : ""),
       labelCls: (room) => (this.sel?.kind === "room" && this.sel.id === room.id ? "sel" : ""),
     });
@@ -2503,7 +2552,8 @@ export class PlanEditUi {
     return `<section class="ag-chap ag-pl-chap"><h3 class="ag-chap-t">${t("plPad")}</h3><p class="ag-chap-h">${t("plPadHint")}</p><div class="ag-card ag-pl-box" data-pe-pad>
       <div class="ag-pl-pad"><div class="col"><div class="ag-t2 ag-small">${t("plStep")}</div>
         <div class="ag-seg small" role="tablist" data-seg="plstep">${STEPS.map((s) => `<button role="tab" data-pe="step" data-step="${s}" class="${this.step === s ? "on" : ""}" aria-selected="${this.step === s}"><span>${s}</span></button>`).join("")}</div>
-        <button class="ag-btn ag-toolbtn ag-pl-gridbtn ${this.grid ? "on" : ""}" data-pe="grid" aria-pressed="${this.grid}">${ic("snapGrid", 18)}${t("plGrid")}</button></div>
+        <button class="ag-btn ag-toolbtn ag-pl-gridbtn ${this.grid ? "on" : ""}" data-pe="grid" aria-pressed="${this.grid}">${ic("snapGrid", 18)}${t("plGrid")}</button>
+        <button class="ag-btn ag-toolbtn ag-pl-gridbtn ${this.guides ? "on" : ""}" data-pe="guides" aria-pressed="${this.guides}" title="${t("plGuidesTip")}">${ic("guides", 18)}${t("plGuides")}</button></div>
         <div class="ag-pl-dpad" role="group" aria-label="${t("plPad")}"><span></span>${arrow("up", 0, -1, "plUp")}<span></span>${arrow("lf", -1, 0, "plLeft")}
           <button class="mid" data-pe="point" ${can ? "" : "disabled"} title="${t(drawing ? "plSetPoint" : "done")}" aria-label="${t(drawing ? "plSetPoint" : "done")}">${ic("check", 24)}</button>${arrow("rt", 1, 0, "plRight")}<span></span>${arrow("dn", 0, 1, "plDown")}<span></span></div></div></div></section>`;
   }
@@ -2889,6 +2939,10 @@ export class PlanEditUi {
         return true;
       case "grid":
         this.grid = !this.grid;
+        this.render();
+        return true;
+      case "guides":
+        this.guides = !this.guides;
         this.render();
         return true;
       case "nudge":

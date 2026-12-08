@@ -108,7 +108,8 @@ for (const mobile of [false, true]) {
     check(`${tag}: Hinweis: ohne gewählte Ecke bewegt das Steuerkreuz den Namen`, await s.ev(`return r.querySelector('#ag-planedit .ag-pl-side').textContent.includes(${JSON.stringify(T[lang].hint)})`));
 
     // ----- Ziehen -----
-    await s.ev("const st=r.querySelector('#ag-planedit [data-pe-stage]'); st.scrollIntoView({block:'center'}); return 1");
+    // Ohne Hilfslinien (1.183.0): hier zählt die Lage genau unter dem Finger; das Einrasten an einer Flucht prüft planguides-e2e.mjs
+    await s.ev("r.host.planEdit.guides = false; const st=r.querySelector('#ag-planedit [data-pe-stage]'); st.scrollIntoView({block:'center'}); return 1");
     await s.page.waitForTimeout(250);
     const g0 = await label("#ag-planedit", "Küche");
     const lab0 = await draftRoom(KUECHE);

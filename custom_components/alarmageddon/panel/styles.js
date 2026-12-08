@@ -109,6 +109,9 @@ button { font: inherit; color: inherit; }
 .ag-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 /* Fest beim Scrollen (Abstand und Ebene setzt _stickySync): eigener Grund, und ein Schatten in Grundfarbe deckt die Lücke darunter zu */
 .ag-stk { position: sticky; background: var(--ag-bg); }
+/* Der Grund reicht links und rechts bis an den Rand (1.183.0, Meldung des Nutzers 2026-12-08: "wenn ich runter scrolle, gibt es plötzlich eine Linie links und
+   oberhalb der Spalte", in allen Reitern): sonst schaut neben den festen Kopfzeilen der Schatten der Karten hervor, die darunter durchlaufen (bis 1.182.x nur am Handy) */
+.ag-content .ag-stk { box-shadow: calc(-1 * var(--ag-px)) 0 0 var(--ag-bg), var(--ag-px) 0 0 var(--ag-bg); }
 .ag-stk:not(.ag-stk-last) { padding-bottom: var(--ag-gap, 18px); margin-bottom: calc(-1 * var(--ag-gap, 18px)); }
 /* Auf sehr breiten Bildschirmen bleibt der Inhalt höchstens 1680 px breit, der Rest ist Weissraum links und rechts */
 .ag-content > .ag-head { padding-top: 20px; }
@@ -1464,8 +1467,6 @@ h3.ag-ttl.ag-ttl-danger { color: var(--ag-error); } /* Fenster Zurücksetzen und
 :host([narrow]) .ag-ov-tools .ag-tools { padding-bottom: 0; }
 .ag-ov-selrow { display: flex; gap: 8px; padding: 0; }
 .ag-ov-selrow > select.ag-select { flex: 1 1 0; min-width: 0; }
-/* Der feste Kopf deckt auch den Rand links und rechts (--ag-px): sonst schaut der Schatten der Karte darunter beim Scrollen als feine Linie hervor */
-:host([narrow]) .ag-ov-tools.ag-stk { box-shadow: calc(-1 * var(--ag-px)) 0 0 var(--ag-bg), var(--ag-px) 0 0 var(--ag-bg); }
 /* ----- Sensoransicht (1.9.0): Desktop Fenster in der Breite der Voreinstellungen, Handy ganzer Bildschirm. Oben fest, nur die Liste scrollt ----- */
 dialog.ag-svdlg[open] { height: min(92vh, 860px); }
 /* Das X der Ansichten (1.73.0, Wunsch des Nutzers 2026-11-20, iPad): 44 px wie die runden Knöpfe der Kopfzeile und auf deren Höhe (Kopf beginnt 20 px unter dem Rand, Zeile 44 px) */
@@ -2936,6 +2937,9 @@ dialog.ag-dlg#ag-plmark { width: min(560px, calc(100vw - 24px)); }
 :host([narrow]) .ag-pl-mk.val { width: auto; min-width: 28px; height: 22px; padding: 0 6px; border-radius: 7px; }
 :host([narrow]) .ag-pl-val { font-size: 11px; }
 .ag-pl-mk.sel { outline: 2.5px solid var(--ag-primary); outline-offset: 3px; cursor: grab; }
+/* Hilfslinien beim Ziehen (1.183.0, Mockup "hilfslinien-v1", Variante B): gestrichelt über den ganzen Plan, die Sensoren in der Flucht mit schwachem Ring */
+.ag-pl-guide { stroke: var(--ag-primary); stroke-width: 1.3px; stroke-dasharray: 6 5; vector-effect: non-scaling-stroke; }
+.ag-pl-mk.guided { box-shadow: 0 0 0 2px color-mix(in srgb, var(--ag-primary) 60%, transparent), 0 2px 7px rgba(0,0,0,.3); }
 .ag-pl-stage.edit .ag-pl-mk { cursor: grab; }
 /* Batterie schwach (seit 1.140.1, Variante A): orange Kapsel mit liegender Batterie, andere Form als das runde "!" der Störung */
 .ag-pl-bat { position: absolute; top: -8px; right: -10px; width: 21px; height: 14px; border-radius: 7px; background: var(--ag-warning); color: #fff; display: grid; place-items: center; border: 1.5px solid var(--ag-card); box-sizing: border-box; }
@@ -2966,7 +2970,7 @@ dialog.ag-dlg#ag-plmark { width: min(560px, calc(100vw - 24px)); }
 .ag-pl-editbtn { height: 40px; white-space: nowrap; }
 :host([narrow]) .ag-pl-cardfoot { flex-direction: column; align-items: stretch; gap: 12px; }
 :host([narrow]) .ag-pl-editrow { padding-top: 12px; border-top: 1px solid var(--ag-divider); }
-:host([narrow]) .ag-pl-editbtn { width: 100%; height: 44px; justify-content: center; }
+:host([narrow]) .ag-pl-editbtn { width: 50%; height: 44px; justify-content: center; }
 .ag-pl-legend span { display: inline-flex; align-items: center; gap: 7px; }
 .ag-pl-legend i { width: 14px; height: 14px; border-radius: 4px; display: inline-block; border: 1.5px solid; box-sizing: border-box; }
 .ag-pl-legend .l0 { background: color-mix(in srgb, var(--ag-text) 6%, transparent); border-color: color-mix(in srgb, var(--ag-text2) 40%, transparent); }

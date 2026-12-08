@@ -101,10 +101,10 @@ export class SensorView {
   }
 
   open(id) {
-    if (id !== this.id) {
-      this.resetList();
-      this.since = null;
-    }
+    // Reiter, Suche und Sortierung der Liste beginnen bei jedem Öffnen von vorn (1.183.0, Wunsch des Nutzers 2026-12-08: "die Sortierung geht vergessen,
+    // wenn ich das Popup schliesse und wieder öffne; Standard ist immer Zeit, neueste ganz oben"); bis 1.182.x nur beim Wechsel des Sensors
+    this.resetList();
+    if (id !== this.id) this.since = null;
     this.id = id;
     this.tab = this.measure ? "value" : "state";
     this.data = null;
@@ -561,8 +561,9 @@ export class SensorView {
     return this.tab === "value" ? this._monEventsSpec(d) : this._stateEventsSpec(d, this.flavor());
   }
 
-  // Tabelle: Suche (jedes Wort muss vorkommen) und Sortierung je Spalte nur mit Reitern; nach Zeit sortiert mit einer Zeile je Tag, sonst steht der
-  // Tag bei der Uhrzeit. Ohne Reiter genau wie bis 1.64.0 (neueste zuerst, nicht sortierbar).
+  // Tabelle: Suche (jedes Wort muss vorkommen, nur mit Reitern) und Sortierung je Spalte; nach Zeit sortiert mit einer Zeile je Tag, sonst steht der
+  // Tag bei der Uhrzeit. Seit 1.183.0 (Wunsch des Nutzers 2026-12-08) lässt sich auch die Liste ohne Reiter nach jeder Spalte sortieren (bis 1.182.x
+  // neueste zuerst, nicht sortierbar); sortable = false bleibt für Listen, die ihre Reihenfolge selbst festlegen.
   _rowsHtml(spec, sortable) {
     if (!spec.rows.length) return spec.empty;
     const q = sortable ? this.lq[this.pane] : "";
@@ -599,7 +600,7 @@ export class SensorView {
   // (auf dem Handy bleibt so mehr Platz für die Zeilen), der Tabellenkopf bleibt stehen
   _listArea(spec) {
     const tail = spec.notes.map((n) => `<p class="ag-sv-note">${esc(n)}</p>`).join("");
-    if (!this.withPanes()) return this._rowsHtml(spec, false) + tail;
+    if (!this.withPanes()) return `<div class="ag-sv-rows">${this._rowsHtml(spec, true)}</div>${tail}`;
     const rules = this.monRules();
     const pane = this.pane;
     const btn = (key, label, icon, n) => `<button role="tab" data-sv="pane" data-pane="${key}" class="${pane === key ? "on" : ""}" aria-selected="${pane === key}">${ic(icon, 20)}<span>${esc(this._t(label))}<span class="ag-sv-n">${n}</span></span></button>`;

@@ -121,9 +121,9 @@ for (const lang of ["de", "en"]) {
     check(`${tag}: Ja/Nein-Sensor in einer Regel: dieselben Reiter, die Ereignisse sind sortierbar`, await dlg("return d.querySelectorAll('.ag-sv-lbar [data-sv=\"pane\"]').length === 2 && !!d.querySelector('.ag-sv-rows th [data-sv=\"lsort\"][data-key=\"time\"]')"));
     await s.tap('#ag-sensor [data-sv="pane"][data-pane="rules"]');
     check(`${tag}: Garagentor: Regel "Kühlschranktür offen" mit Zustand "${t.out}"`, await s.waitFor(`const tr=r.getElementById("ag-sensor").querySelector('.ag-sv-rows tr[data-rule="m_tuer"]'); return !!tr && tr.querySelector('.ag-sv-state.out')?.textContent.trim() === ${JSON.stringify(t.out)}`));
-    // ----- Sensor ausserhalb der Überwachung: unverändert -----
+    // ----- Sensor ausserhalb der Überwachung: ohne Reiter und Suchfeld; seit 1.183.0 sortiert der Tabellenkopf auch hier (Wunsch des Nutzers 2026-12-08, Suite svsort-e2e.mjs) -----
     await openView(DOOR);
-    check(`${tag}: Sensor ohne Regel (Haustür): keine Reiter, kein Suchfeld, Tabellenkopf ohne Sortierung wie bisher`, await dlg("return !d.querySelector('.ag-sv-lbar') && !d.querySelector('[data-sv=\"lsort\"]') && !!d.querySelector('.ag-sv-table th')"));
+    check(`${tag}: Sensor ohne Regel (Haustür): keine Reiter, kein Suchfeld, der Tabellenkopf sortiert`, await dlg("return !d.querySelector('.ag-sv-lbar') && !!d.querySelector('.ag-sv-rows [data-sv=\"lsort\"][data-key=\"time\"]') && !!d.querySelector('.ag-sv-table th')"));
     // ----- Messwert ohne Regel: Reiter mit Hinweis -----
     await openView(HUM);
     await s.tap('#ag-sensor [data-sv="pane"][data-pane="rules"]');

@@ -155,6 +155,8 @@ const RAW = {
   // Reiterleisten (1.143.0, Wunsch des Nutzers 2026-12-05: jede Reiterleiste trägt Symbole). Grenze eines Messwerts: die Linie ist die Grenze, der
   // Pfeil zeigt, auf welcher Seite der Wert liegen muss; "ausserhalb" hat zwei Grenzen und Pfeile nach beiden Seiten
   opAbove: `<path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M4 19h16M12 15V5M8 9l4-4 4 4"/>`,
+  // Hilfslinien im Plan-Editor (1.183.0): zwei gestrichelte Fluchten, die sich an einem Sensor kreuzen
+  guides: `<path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-dasharray="2.6 3.2" d="M12 2.5v19M2.5 12h19"/><rect x="8" y="8" width="8" height="8" rx="2.2" fill="currentColor"/>`,
   opBelow: `<path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M4 5h16M12 9v10M8 15l4 4 4-4"/>`,
   opOutside: `<path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M4 10h16M4 14h16M12 7V2.5M9.5 5 12 2.5 14.5 5M12 17v4.5M9.5 19 12 21.5 14.5 19"/>`,
   // "Gleichzeitig" (bis 1.142.0 "Nebenher") in der Wahl des Ablaufs (1.142.1, Wunsch des Nutzers 2026-12-05): zwei Pfeile nebeneinander, beide laufen zugleich

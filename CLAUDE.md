@@ -299,7 +299,9 @@ Umsetzung:
   der Überwachung vorkommt, hat über der Liste die Reiter "Ereignisse" und "Regeln", je mit Suche (`matchQuery`) und Sortierung nach jeder
   Spalte; die Leiste scrollt mit, der Tabellenkopf bleibt stehen; beim Tippen nur die Zeilen neu (`sensorview.js _renderRows`). Der Pfeil führt
   zur Regel (`openMonitorRule`: andere Anlage nur über `_guard`, Suche der Liste leer, aufgeklappt, unter den festen Leisten, `ag-flash`).
-  **Jede Grenze ist in der Grafik zu sehen** (`_valueLine`), nie eine still weggelassene. Andere Sensoren bleiben ohne Reiter. Suite
+  **Jede Grenze ist in der Grafik zu sehen** (`_valueLine`), nie eine still weggelassene. Andere Sensoren bleiben ohne Reiter und Suchfeld, ihre Liste
+  sortiert seit 1.183.0 ebenso nach jeder Spalte (Wunsch des Nutzers 2026-12-08, Suite `svsort-e2e.mjs`). **Sortierung, Suche und Reiter beginnen bei jedem Öffnen
+  von vorn** (`sensorview.open` ruft immer `resetList`; Standard Zeit, neueste oben; bis 1.182.x nur beim Wechsel des Sensors). Suite
   `svrules-e2e.mjs`. **Zahl der Ereignisse (seit 1.66.1, Vorgabe des Nutzers 2026-11-19):** die Zahl auf dem Reiter "Ereignisse" ist nie
   ein Total, sondern immer die Zahl des oben gewählten Zeitraums, gleich wie die Liste; der Server liefert `events_total` (Zustand und
   Messwert), die Liste höchstens `EVENTS_MAX` (300) neueste mit Hinweis `svListTruncated` ("neueste N von M"). **Benennung (Entscheid des Nutzers, 19:47):** die Einträge der Überwachung heissen überall "Regeln" (Sensoransicht,
@@ -389,7 +391,7 @@ Umsetzung:
   passt er am Handy nicht neben die Leiste, steht er in einer eigenen Zeile, der Text wird nie gekürzt. Suite `toolbtn-e2e.mjs`. **"Plan bearbeiten"** (seit 1.168.0, Mockup
   `plan-bearbeiten-knopf-v1`, Entscheid des Nutzers 2026-12-07: A am Computer, B am Handy) steht unten rechts in der Karte des Plans (`plan.js _footHtml`, `.ag-pl-cardfoot`,
   `.ag-pl-editrow`, `.ag-pl-editbtn`; nie `.ag-pl-foot`, das ist die Fusszeile des Editors), eckig mit Text: am Computer rechts neben der Legende, am Handy in einer eigenen Zeile
-  mit Trennlinie über die ganze Breite. **Oben rechts in der Karte steht nur das Schloss**, links neben den Stockwerken nur die Diskette; dort nie wieder ein weiterer Knopf. Suite
+  mit Trennlinie (seit 1.183.0 halb so breit und rechtsbündig, Wunsch des Nutzers 2026-12-08: "den Button nur bis zur Mitte, rechtsbündig"; bis 1.182.x über die ganze Breite). **Oben rechts in der Karte steht nur das Schloss**, links neben den Stockwerken nur die Diskette; dort nie wieder ein weiterer Knopf. Suite
   `planview-e2e.mjs`.
 - Werkzeuge und Formen im Plan-Editor (seit 1.166.0, Wünsche und Entscheide des Nutzers 2026-12-06, Mockups `werkzeuge-plan-v1` bis `-v4`, Variante B mit M2): **drei
   Werkzeuge** "Verschieben", "Platzieren", "Zeichnen" (`data-tool` `select`, `sensor`, `draw`; intern zeichnet `this.tool` weiter mit `rect` oder `poly`, `drawShape` merkt die
@@ -404,6 +406,14 @@ Umsetzung:
   freier Wert) bestimmt nur noch, womit "Neu zeichnen" beginnt; ohne Angabe (Pläne bis 1.165.x) gilt ein gerades Viereck als Rechteck (`_shapeOf`, `axisRect`), nichts wird umgerechnet. Tests `tests/test_plans.py -k
   "shape_a_room_was_drawn or unknown_room_shape"`, Zeilen "Plan 1.166.0" in `scripts/mutation_check.py`, Suite `planshape-e2e.mjs`. Am Computer stehen
   der Hinweis "Strg + Mausrad" und die Zoomleiste in einer umbrechenden Zeile (`.ag-pl-vpbar`) **unter der Fläche, nie auf dem Plan** (seit 1.168.1, Meldung des Nutzers 2026-12-07: sie deckten Griffe und die Grösse ab; `.ag-pl-vpcol`): passt beides nicht, rückt der Hinweis darüber, nie überdecken (dieselbe Suite). "Platzieren" holt den Reiter "Sensoren" nach vorn (`_sensorsTab`, seit 1.168.1).
+- Hilfslinien beim Ziehen (seit 1.183.0, `planedit._guided`, `_guidesSvg`; Wunsch und Entscheid des Nutzers 2026-12-08, Mockup `hilfslinien-v1`, Variante B, "so wie in
+  PowerPoint", "das gleich auch bei anderen Elementen wie wenn man den Raumnamen manuell platziert"): zieht man einen Sensor oder einen frei gesetzten Namen (`label`
+  "manual") nahe (`GUIDE_PX` Bildschirmpunkte, bei jedem Zoom gleich) an die Flucht der Mitte eines anderen Sensors oder angezeigten Namens dieses Stockwerks, rastet er
+  waagrecht und senkrecht je für sich dort ein; gerechnet in der Lage, wie man sie sieht (`tfMap`, auch gedreht), das Raster gilt für die Richtung ohne Flucht; die
+  Linie läuft gestrichelt in der Akzentfarbe über den ganzen Plan (`.ag-pl-guide`, in der Ebene über die Umkehrung von `tf` gezeichnet), Sensoren in der Flucht tragen
+  `.guided`. **Nur während des Ziehens** (`guideLines` fällt in `onPointerEnd` weg), nie gespeichert; Schalter "Hilfslinien" (`data-pe="guides"`, direkt nach "Raster",
+  Standard an, nur im Speicher wie das Raster), am Computer Alt beim Ziehen ohne; Steuerkreuz und Pfeiltasten rasten nie ein. Ecken von Formen rasten (noch) nicht ein.
+  Suite `planguides-e2e.mjs`; wer eine weitere ziehbare Sache dazunimmt, ruft `_guided` und ergänzt die Suite.
 - Filter der Sensorliste im Plan-Editor und im Fenster eines Bereichs oder einer Zone (seit 1.173.0, Mockup `plan-sensorfilter-v1`, Variante A, Entscheid des Nutzers
   2026-12-07): zwei Fragen, zwei Bedienelemente. "Wo?" ist eine Reiterleiste mit Zahl je Reiter (`planedit._placeBar`, `.ag-pl-place`; seit 1.181.1 steht die Zahl als Pille oben rechts im Reiter, Symbol und Text mittig untereinander, Mockup `reiter-zahl-v1`, Variante A, Entscheid des Nutzers 2026-12-08, Suite `plfilter-e2e.mjs` prüft die Lage; Liste `pltray` "Nicht platziert /
   Platziert / Alle", Fenster `plroomf` "In der Zone"/"Im Bereich" / "Nicht platziert" / "Alle"), "welche Art?" sind Pillen mit "Alle Arten" vorne, je mit Zahl (`_kindsHtml`), darunter
@@ -739,7 +749,8 @@ Klassen und Präfix (`--ag-`) für Alarmageddon neu. Details in
   verworfen würde (andere Anlage, Neuladen der Seite).
 - **Übersicht am Handy (seit 1.171.0, Wunsch des Nutzers 2026-12-07):** fest stehen nur Leiste (Liste, Karten, Plan), Suche und Filterpillen (`.ag-ov-tools`); die Auswahl nach Anlage,
   Bereich und Art steht darunter in einer eigenen Zeile (`.ag-ov-sels`, `list.selectsHtml`) und scrollt unter den festen Kopf. Alle Abstände gleich (`--ag-gap`: Pillen bis Auswahl, Auswahl bis
-  Inhalt, Streifen unter den Pillen beim Scrollen); der feste Kopf deckt den Rand links und rechts (`box-shadow` in `--ag-bg`), sonst schaut der Schatten der Karte darunter hervor. Am Computer bleibt
+  Inhalt, Streifen unter den Pillen beim Scrollen); der feste Kopf deckt den Rand links und rechts (`box-shadow` in `--ag-bg`), sonst schaut der Schatten der Karte darunter hervor
+  (seit 1.183.0 jeder feste Teil `.ag-content .ag-stk` auf jeder Seite und am Computer, Meldung des Nutzers 2026-12-08; Suite `stickygap-e2e.mjs`). Am Computer bleibt
   die Auswahl in der Werkzeugzeile. Suite `ovsels-e2e.mjs`.
 - **Tabellenkopf klebt immer (Vorgabe des Nutzers, 2026-11-09):** Die oberste
   Zeile jeder Tabelle (Beschriftung, Filtern, Sortieren) scrollt nie weg, auf

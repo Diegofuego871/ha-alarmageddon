@@ -50,5 +50,22 @@ for (const lang of ["de", "en"]) {
     await s.ctx.close();
   }
 }
+// 1.183.0 (Meldung des Nutzers 2026-12-08: "wenn ich runter scrolle, gibt es plötzlich eine Linie links und oberhalb der Spalte", "in allen Reitern der Ansicht",
+// "und Konfiguration auch"): jeder feste Teil deckt links und rechts den Rand (--ag-px) in Seitenfarbe, sonst schaut der Schatten der Karten hervor, die
+// darunter durchlaufen. Vorher nur die Filterzeile der Übersicht am Handy.
+for (const mobile of [false, true]) {
+  const tag = `${mobile ? "Handy" : "Computer"}`;
+  for (const place of [{ name: "Übersicht, Liste", tab: "overview" }, { name: "Übersicht, Karten", tab: "overview", layout: "cards" }, { name: "Konfiguration", tab: "config" }]) {
+    const s = await open(browser, { mobile, lang: "de", tab: place.tab, query: "&house=40", ...(mobile ? {} : { size: { width: 2000, height: 900 } }) });
+    await s.page.waitForTimeout(400);
+    if (place.layout) { await s.tap(`[data-list-layout="${place.layout}"]`); await s.page.waitForTimeout(300); }
+    await s.ev("r.host._content.scrollTop = 700; return 1");
+    await s.page.waitForTimeout(400);
+    const stk = await s.ev(`const c=r.host._content; const px=parseFloat(getComputedStyle(c).paddingLeft); return { px, all: [...c.querySelectorAll('.ag-stk')].map((e) => { const cs=getComputedStyle(e);
+      return { cls: e.className.split(' ')[0], ok: cs.boxShadow.includes(cs.backgroundColor + ' -' + px + 'px 0px 0px 0px') && cs.boxShadow.includes(cs.backgroundColor + ' ' + px + 'px 0px 0px 0px') }; }) }`);
+    check(`${tag}, ${place.name}: jeder feste Teil deckt links und rechts den Rand in Seitenfarbe (${stk.px} px), kein Schatten schaut beim Scrollen hervor`, stk.all.length > 0 && stk.all.every((x) => x.ok), JSON.stringify(stk));
+    await s.ctx.close();
+  }
+}
 await browser.close();
 done();

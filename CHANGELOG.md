@@ -7,6 +7,23 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.183.0] - 2026-12-08
+
+### Added
+
+- Plan editor: guides while dragging, as in presentation programs (wish of the user). Drag a sensor or a freely placed name close to the line of another sensor or name, horizontally or vertically, and it snaps to it; a dashed line runs across the whole plan and the sensors on that line get a ring. Only while dragging; the switch "Guides" next to "Grid" turns them off, on the computer Alt (Mac: Option) while dragging does too. The arrow pad keeps moving by exactly one step. Works with a rotated plan image as well.
+- Sensor view: the list of events can be sorted by every column for every sensor (wish of the user): a tap on the column header sorts, a second tap reverses. Until now only sensors of the monitoring could be sorted.
+
+### Changed
+
+- Sensor view: the sorting, the search and the tab of the list start again each time the window opens: by time, newest at the top (wish of the user). Until now they were kept while the same sensor was opened again.
+- Sensor list: the column "Forecast" is now called "Battery left" (wish of the user); it shows how long the battery is expected to last.
+- Plan in the overview, on the phone: the button "Edit plan" is half as wide and aligned to the right (wish of the user); until now it spanned the full width.
+
+### Fixed
+
+- Overview and configuration, on the computer: when scrolling down, a thin line appeared left and right of the fixed header rows (the shadow of the cards running underneath). The fixed rows now cover the margin on both sides, as they already did on the phone for the filters of the overview.
+
 ## [1.182.0] - 2026-12-08
 
 ### Changed
@@ -3813,6 +3830,7 @@ First pre-release: the alarm core with Apple HomeKit support. The graphical setu
 - **Restart:** state, delays and alarm continue after a restart or when the options change. An entry delay that ran out during the restart becomes an alarm. A sensor that comes back from "unavailable" as open does not trigger.
 - **Languages:** English and German.
 
+[1.183.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.183.0
 [1.182.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.182.0
 [1.181.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.181.1
 [1.181.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.181.0

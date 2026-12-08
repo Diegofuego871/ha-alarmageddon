@@ -7,6 +7,23 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [1.183.0] - 2026-12-08
+
+### Hinzugefügt
+
+- Plan-Editor: Hilfslinien beim Ziehen, wie in Präsentationsprogrammen (Wunsch des Nutzers). Zieht man einen Sensor oder einen frei gesetzten Namen nahe an die Flucht eines anderen Sensors oder Namens, waagrecht oder senkrecht, rastet er dort ein; eine gestrichelte Linie läuft über den ganzen Plan, und die Sensoren in der Flucht tragen einen Ring. Nur während des Ziehens; der Schalter "Hilfslinien" neben "Raster" schaltet sie ab, am Computer auch Alt (Mac: Wahltaste) beim Ziehen. Das Steuerkreuz verschiebt weiter genau um den Schritt. Gilt auch bei gedrehtem Planbild.
+- Sensoransicht: die Liste der Ereignisse lässt sich bei jedem Sensor nach jeder Spalte sortieren (Wunsch des Nutzers): ein Tipp auf den Spaltenkopf sortiert, ein zweiter kehrt die Richtung um. Bisher waren nur Sensoren der Überwachung sortierbar.
+
+### Geändert
+
+- Sensoransicht: Sortierung, Suche und Reiter der Liste beginnen bei jedem Öffnen des Fensters von vorn: nach Zeit, neueste ganz oben (Wunsch des Nutzers). Bisher blieben sie, solange derselbe Sensor wieder geöffnet wurde.
+- Sensorliste: die Spalte "Prognose" heisst jetzt "Restlaufzeit" (Wunsch des Nutzers); sie zeigt, wie lange die Batterie voraussichtlich noch hält.
+- Plan der Übersicht am Handy: der Knopf "Plan bearbeiten" ist halb so breit und rechtsbündig (Wunsch des Nutzers); bisher ging er über die ganze Breite.
+
+### Behoben
+
+- Übersicht und Konfiguration am Computer: beim Scrollen nach unten erschien links und rechts der festen Kopfzeilen eine feine Linie (der Schatten der Karten, die darunter durchlaufen). Die festen Zeilen decken jetzt den Rand auf beiden Seiten ab, wie am Handy schon die Filter der Übersicht.
+
 ## [1.182.0] - 2026-12-08
 
 ### Geändert
@@ -3813,6 +3830,7 @@ Erste Vorabversion: der Kern der Alarmanlage mit Unterstützung für Apple HomeK
 - **Neustart:** Zustand, Verzögerungen und Alarm laufen nach einem Neustart oder beim Ändern der Optionen weiter. Eine Eingangsverzögerung, die während des Neustarts abgelaufen ist, wird zum Alarm. Ein Sensor, der aus "nicht verfügbar" als offen zurückkommt, löst nicht aus.
 - **Sprachen:** Englisch und Deutsch.
 
+[1.183.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.183.0
 [1.182.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.182.0
 [1.181.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.181.1
 [1.181.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.181.0
