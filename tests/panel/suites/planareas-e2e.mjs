@@ -28,7 +28,7 @@ for (const mobile of [false, true]) {
       const x1 = await segX();
       check(`${tag}: Wechsel zum Plan: die Reiter bleiben an ihrer Stelle`, Math.abs(x1 - x0) < 1, `${x0} -> ${x1}`);
       await s.tap('.ag-pl-card [data-pv="lock"]');
-      check(`${tag}: Schloss offen: kein Info-Knopf mehr (seit 1.139.0), der Knopf zum Merken ist da (seit 1.185.0 unter dem Plan)`, await s.ev("return !r.querySelector('.ag-pl-card [data-pv=lock-info]') && !!r.querySelector('.ag-pl-card .ag-pl-ctl [data-pv=view-keep]')"));
+      check(`${tag}: Schloss offen: kein Info-Knopf mehr (seit 1.139.0), die Diskette ist da`, await s.ev("return !r.querySelector('.ag-pl-card [data-pv=lock-info]') && !!r.querySelector('.ag-pl-card .ag-pl-floors [data-pv=view-keep]')"));
       await s.tap('.ag-pl-card [data-pv="lock"]');
       check(`${tag}: Schloss zu: keine Diskette`, await s.ev("return !r.querySelector('.ag-pl-card [data-pv=view-keep]')"));
     }

@@ -44,3 +44,5 @@ Empfehlung: **A am Computer, C am Handy** (eine Zeile, die in allen drei Zustän
 als Symbole, weil Zoom-Leiste und zwei beschriftete Knöpfe nicht in eine Zeile passen).
 
 Entscheide des Nutzers (2026-12-08): Zoom nur, wenn er wirkt; am Handy D, solange der Text "Speichern" passt, sonst zwei gleich breite Symbole (der Text hat Vorrang); am Computer beide Knöpfe mit Text. Gebaut in 1.185.0.
+
+**Zurückgenommen in 1.185.2** (Meldung des Nutzers: Wischen auf dem iPhone fehlerhaft, "mach bitte alles zurück in dem Bereich"); der Entwurf bleibt für einen späteren Anlauf.

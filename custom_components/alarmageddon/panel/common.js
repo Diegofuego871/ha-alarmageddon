@@ -396,18 +396,6 @@ export async function copyValue(el, doc) {
 }
 
 // Maskieren auch von Anführungszeichen: Namen landen in Attributen (LEARNINGS)
-// Zeile unter dem Plan (1.185.0, Mockup plan-steuerung-v1, Entscheid des Nutzers 2026-12-08): passt ein Text der Knöpfe ([data-fit]) nicht neben die Zoom-Leiste,
-// stehen nur die Symbole da, und die Knöpfe teilen sich den Platz zu gleichen Teilen (Klasse tight). Der Text hat Vorrang: zuerst wird ohne tight gemessen.
-export function fitCtl(root) {
-  for (const row of root?.querySelectorAll?.(".ag-pl-ctl") || []) {
-    if (!row.isConnected || !row.clientWidth) continue;
-    row.classList.remove("tight");
-    const cut = (e) => e && e.scrollWidth > e.clientWidth + 1;
-    const over = cut(row) || [...row.querySelectorAll("[data-fit]")].some((b) => cut(b) || cut(b.querySelector(":scope > span")));
-    row.classList.toggle("tight", over);
-  }
-}
-
 export const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 
 export const MODE_ICON = { off: "shieldOff", home: "shieldHome", away: "shieldAway", night: "moon" };

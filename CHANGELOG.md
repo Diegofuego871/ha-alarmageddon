@@ -7,6 +7,12 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.185.2] - 2026-12-08
+
+### Fixed
+
+- iPhone: swiping sideways still worked badly with 1.185.1 (report of the user). Everything around the plan is back to the state of 1.184.0: the gestures, the zoom bar on the plan, the save button next to the floors, "Edit plan" below the legend and the button "Set view as default" in the editor. The row of controls below the plan from 1.185.0 is removed again.
+
 ## [1.185.1] - 2026-12-08
 
 ### Changed
@@ -3879,6 +3885,7 @@ First pre-release: the alarm core with Apple HomeKit support. The graphical setu
 - **Restart:** state, delays and alarm continue after a restart or when the options change. An entry delay that ran out during the restart becomes an alarm. A sensor that comes back from "unavailable" as open does not trigger.
 - **Languages:** English and German.
 
+[1.185.2]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.185.2
 [1.185.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.185.1
 [1.185.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.185.0
 [1.184.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.184.0

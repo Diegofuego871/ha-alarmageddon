@@ -673,3 +673,7 @@ herstellt (dann ist der Entwurf sauber und "Abbrechen" gesperrt).
 verschiebt. Im Nachbau (Chromium, Berührungen über CDP) lief jede Suite grün, auf dem iPhone des Nutzers waren danach die Gesten im Code "sehr buggy":
 Wischen zwischen den Stockwerken auf dem Plan, Greifen und Ziehen der Kapsel. In 1.185.1 wieder entfernt. `touch-action` nur an dem Element setzen, das die
 Geste selbst führt (wie `.ag-pl-view`, `.ag-seg > button.on`); eine Änderung an Gesten nur mit Prüfung auf dem iPhone ausliefern.
+
+Nachtrag (1.185.2): auch nach dem Entfernen der `touch-action`-Regeln meldete der Nutzer das Wischen auf dem iPhone als fehlerhaft; darum ging alles rund um den
+Plan auf 1.184.0 zurück. Eine Änderung am Plan, die Gesten berühren kann (auch nur durch Neuzeichnen oder Messen im laufenden Betrieb), in kleinen Schritten
+ausliefern und jeden Schritt auf dem iPhone bestätigen lassen.
