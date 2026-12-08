@@ -7,7 +7,15 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.179.0] - 2026-12-08
+
+### Changed
+
+- Plan editor: an SVG plan image is taken over sharp. Until now the browser rasterized it in its own size, often only a few hundred pixels wide, so lines became blurred when zooming in. Now it is rasterized with up to 4096 pixels on the long side (at most 12 million pixels, the limit of the server) and kept as PNG; only if the file would be too big, it tries smaller PNG sizes before falling back to JPEG. Photos and other raster images stay at most 2400 pixels: enlarging them would not make them sharper.
+
 ## [1.178.0] - 2026-12-08
+
+Not released; included in 1.179.0.
 
 ### Added
 
@@ -3767,7 +3775,7 @@ First pre-release: the alarm core with Apple HomeKit support. The graphical setu
 - **Restart:** state, delays and alarm continue after a restart or when the options change. An entry delay that ran out during the restart becomes an alarm. A sensor that comes back from "unavailable" as open does not trigger.
 - **Languages:** English and German.
 
-[1.178.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.178.0
+[1.179.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.179.0
 [1.177.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.177.0
 [1.176.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.176.0
 [1.175.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.175.0

@@ -7,7 +7,15 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [1.179.0] - 2026-12-08
+
+### Geändert
+
+- Plan-Editor: ein SVG als Planbild wird scharf übernommen. Bisher rasterte der Browser es in seiner eigenen Grösse, oft nur wenige hundert Pixel breit, darum wurden die Linien beim Hineinzoomen unscharf. Jetzt wird es mit bis zu 4096 Pixeln an der langen Seite gerastert (höchstens 12 Millionen Bildpunkte, die Grenze des Servers) und als PNG behalten; nur wenn die Datei zu gross würde, werden zuerst kleinere PNG versucht, erst danach JPEG. Fotos und andere Rasterbilder bleiben bei höchstens 2400 Pixeln: grösser würden sie nicht schärfer.
+
 ## [1.178.0] - 2026-12-08
+
+Nicht veröffentlicht; enthalten in 1.179.0.
 
 ### Hinzugefügt
 
@@ -3767,7 +3775,7 @@ Erste Vorabversion: der Kern der Alarmanlage mit Unterstützung für Apple HomeK
 - **Neustart:** Zustand, Verzögerungen und Alarm laufen nach einem Neustart oder beim Ändern der Optionen weiter. Eine Eingangsverzögerung, die während des Neustarts abgelaufen ist, wird zum Alarm. Ein Sensor, der aus "nicht verfügbar" als offen zurückkommt, löst nicht aus.
 - **Sprachen:** Englisch und Deutsch.
 
-[1.178.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.178.0
+[1.179.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.179.0
 [1.177.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.177.0
 [1.176.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.176.0
 [1.175.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.175.0

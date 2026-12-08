@@ -34,6 +34,11 @@ for (const lang of ["de", "en"]) {
       check(`${tag}: daneben losgelassen: der Browser öffnet die Datei nicht, es wird nichts hochgeladen`, v.prevented && await s.ev("return !r.host.planEdit.form.image && !r.host.planEdit.form.busy"), JSON.stringify(v));
       v = await fire("drop", "#ag-plfloor .ag-pl-drop .thumb");
       check(`${tag}: auf der Fläche losgelassen: das Bild wird vorbereitet, hochgeladen und gezeigt`, v.prevented && await s.waitFor("const f=r.host.planEdit.form; return !!f.image && !f.busy && !!r.querySelector('#ag-plfloor .ag-pl-drop .thumb img') && !r.querySelector('#ag-plfloor .ag-err')", 8000), JSON.stringify(v));
+      // 1.178.0 (Wunsch des Nutzers 2026-12-08: "Auflösung bei SVG-Import erhöhen, gestochen scharf"): ein kleines SVG wird mit 4096 Pixeln an der langen Seite gerastert
+      const svg = await s.ev(`return (async () => { const txt='<svg xmlns="http://www.w3.org/2000/svg" width="400" height="300" viewBox="0 0 400 300"><rect width="400" height="300" fill="#fff"/><path d="M20 20H380V280H20Z" fill="none" stroke="#333" stroke-width="2"/></svg>';
+        const dt=new DataTransfer(); dt.items.add(new File([txt],'plan.svg',{type:'image/svg+xml'}));
+        const el=r.querySelector('#ag-plfloor .ag-pl-drop .tx'); el.dispatchEvent(new DragEvent('drop', { bubbles:true, composed:true, cancelable:true, dataTransfer: dt })); return 1; })()`);
+      check(`${tag}: ein SVG von 400 × 300 wird scharf gerastert: 4000 × 3000 (lange Seite bis 4096, höchstens 12 Millionen Bildpunkte wie der Server)`, svg && await s.waitFor("const e=r.host.planEdit; const f=e.form; const i=f.image && e.imgInfo(f.image); return !!i && !f.busy && i.w === 4000 && i.h === 3000", 8000), JSON.stringify(await s.ev("const e=r.host.planEdit; const f=e.form; return f.image && e.imgInfo(f.image)")));
       // Klick auf die Fläche öffnet die Dateiwahl
       const chooser = s.page.waitForEvent("filechooser", { timeout: 3000 }).then(() => true).catch(() => false);
       await s.ev("r.querySelector('#ag-plfloor .ag-pl-drop .tx').click(); return 1");

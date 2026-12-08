@@ -38,6 +38,10 @@ const POS_ICON = { center: "posCenter", top: "posTop", bottom: "posBottom", manu
 // Mitte und Unten in einer Linie, dazu "Manuell": der Name steht an einem frei gezogenen Punkt; "Links" und "Rechts" gibt es nicht mehr
 const LABEL_POS = ["top", "center", "bottom", "manual"];
 const MAX_SIDE = 2400; // der Browser verkleinert grosse Bilder darauf (Server: höchstens 4096)
+// Ein SVG ist gezeichnet, nicht fotografiert: es wird in der Grösse gerastert, die der Server höchstens annimmt (seit 1.178.0, Wunsch des Nutzers
+// 2026-12-08: "gestochen scharf"; bis 1.177.0 in seiner eigenen, oft kleinen Grösse). Wird das PNG zu gross, erst kleinere PNG, nie zuerst JPEG (verwischt Linien)
+const SVG_SIDES = [4096, 3200, 2400];
+const MAX_PIXELS = 12_000_000; // wie MAX_PLAN_PIXELS des Servers
 const MAX_BYTES = 3 * 1024 * 1024;
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 // Reiter "wo?" der Sensorliste (1.173.0): Schlüssel, Symbol, Text
@@ -111,6 +115,30 @@ async function decode(file) {
   }
 }
 
+// SVG gross rastern: lange Seite der Reihe nach SVG_SIDES (nie über MAX_PIXELS), als PNG; erst wenn keines unter MAX_BYTES bleibt, JPEG
+async function svgImage(img, w, h) {
+  if (!w || !h) throw { code: "unreadable" };
+  const canvas = document.createElement("canvas");
+  let last = null;
+  for (const side of SVG_SIDES) {
+    const scale = Math.min(side / Math.max(w, h), Math.sqrt(MAX_PIXELS / (w * h)));
+    const tw = Math.max(64, Math.round(w * scale)), th = Math.max(64, Math.round(h * scale));
+    canvas.width = tw;
+    canvas.height = th;
+    const ctx = canvas.getContext("2d");
+    ctx.fillStyle = "#fff"; // transparente Stellen werden weiss (ein Plan ist Papier)
+    ctx.fillRect(0, 0, tw, th);
+    ctx.drawImage(img, 0, 0, tw, th);
+    const blob = await toBlob(canvas, "image/png");
+    if (blob && blob.size <= MAX_BYTES) return { blob, w: tw, h: th };
+    last = { tw, th };
+  }
+  const blob = last && (await toBlob(canvas, "image/jpeg", 0.85));
+  if (!blob) throw { code: "unreadable" };
+  if (blob.size > MAX_BYTES) throw { code: "too_big" };
+  return { blob, w: last.tw, h: last.th };
+}
+
 // Ergebnis: { blob, w, h }. Wirft { code } mit dem Schlüssel des Fehlertextes (plErr_<code>).
 export async function prepareImage(file) {
   if (file.type === "application/pdf" || /\.pdf$/i.test(file.name || "")) throw { code: "is_document" };
@@ -122,6 +150,8 @@ export async function prepareImage(file) {
   }
   const w = bmp.width || bmp.naturalWidth;
   const h = bmp.height || bmp.naturalHeight;
+  const svg = file.type === "image/svg+xml" || /\.svg$/i.test(file.name || "");
+  if (svg) return await svgImage(bmp, w, h);
   if (Math.min(w, h) < 64) throw { code: "too_small" };
   const scale = Math.min(1, MAX_SIDE / Math.max(w, h));
   // PNG und WebP in Ordnung bleiben unverändert; JPEG immer neu (die Drehung aus den Angaben der Kamera wird so eingerechnet: der Server liest die Masse
