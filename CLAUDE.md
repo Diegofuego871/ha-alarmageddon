@@ -682,6 +682,15 @@ Alarmageddon ist ein Sicherheitsprodukt: Tests sichern Zusagen, nicht Zeilen. Ve
 
 ## Quality Scale (seit 1.183.1, Wunsch des Nutzers 2026-12-08)
 
+- **Verbindliche Vorgabe (Entscheid des Nutzers 2026-12-08):** alles, was neu entwickelt oder geändert wird, hält die Regeln der Integration Quality Scale
+  von Home Assistant ein (Bronze bis Gold, soweit eine Regel auf Alarmageddon zutrifft). **Lässt sich eine Abweichung nicht vermeiden, wird sie vorher mit
+  dem Nutzer abgesprochen**: Regel, Grund, Auswirkung, Empfehlung; erst nach seiner Bestätigung umsetzen und in `quality_scale.yaml` begründen. Nie still
+  eine Regel brechen oder eine erfüllte Regel auf `todo` oder `exempt` setzen.
+- **Immer wieder neu prüfen:** bei jeder funktionalen Änderung die betroffenen Regeln prüfen (neue Entität: `translation_key`, Symbol in `icons.json`,
+  Geräteklasse, Kategorie; neuer Dienst: Anmeldung in `async_setup`, übersetzte Fehler, Symbol, Doku; neue Einstellung im Dialog: `data_description`, Doku;
+  neues Modul: Tests über 95 %; neue Ablage oder Datei: Abschnitt "Alarmageddon entfernen" im Handbuch). Beim Anheben der aktuellen Testumgebung
+  (`requirements_test_current.txt`) die Regelliste mit `ALL_RULES` in hassfest vergleichen (`RULES` im Test) und die Bewertung in `quality_scale.yaml`
+  durchgehen.
 - `custom_components/alarmageddon/quality_scale.yaml` ist die Selbsteinschätzung nach der Integration Quality Scale von Home Assistant: alle Regeln wie
   `ALL_RULES` in `script/hassfest/quality_scale.py`, je Regel `done`, `todo` oder `exempt`, Ausnahmen und offene Regeln mit Begründung. Keine Stufe im
   Manifest (eine Stufe vergibt nur Home Assistant). hassfest prüft die Datei nur im Kern; `tests/test_quality_scale.py` prüft Vollständigkeit, Werte und
@@ -923,6 +932,8 @@ Klassen und Präfix (`--ag-`) für Alarmageddon neu. Details in
 7. `.pyc`/`__pycache__` nie committen.
 8. Nach dem Push die Release-Angaben ausgeben (siehe "Git und Releases").
 9. `docs/HANDOVER.md` nachführen (Stand, offene Punkte).
+10. Quality Scale prüfen (siehe "Quality Scale"): betroffene Regeln eingehalten, `quality_scale.yaml` nachgeführt, Warnungen der Testabdeckung behoben;
+    eine unvermeidbare Abweichung vorher mit dem Nutzer absprechen.
 
 ## Prüfungen vor jedem Commit
 
