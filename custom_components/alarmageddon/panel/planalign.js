@@ -17,6 +17,8 @@ export const ALIGN = {
   TILT_GAIN: 0.1, // gedreht wird nur, wenn es so viel mehr abdeckt als parallel
   STRAIGHT: 1.2, // so wenig Gefälle über die ganze Kante gilt als waagrecht oder senkrecht
   THIN: 4, // zwei gegenläufige Sprünge so nah beieinander sind ein Strich: die Kante geht in seine Mitte
+  CHAIN_TURN: 12, // Kanten einer freien Form, die weniger als so viele Grad abbiegen, gehören zu einer Seite und werden zusammen gesucht
+  CHAIN_DEV: 8, // ... solange kein Punkt dazwischen weiter als so viele Einheiten neben der Seite liegt
   MAX_PIXELS: 9_000_000,
 };
 
@@ -67,18 +69,47 @@ export function edgeFit(img, a, b, thr, o = ALIGN) {
   const margin = Math.min(R, len * 0.1);
   const n = Math.max(8, Math.floor(len - 2 * margin));
   const at = sampler(img);
-  // Sprung quer zur Kante je Stelle und Versatz: +1 heller in Richtung der Normalen, -1 dunkler, 0 keiner; dazu seine Stärke
+  // Sprung quer zur Kante je Stelle und Versatz: +1 heller in Richtung der Normalen, -1 dunkler, 0 keiner; dazu seine Stärke und seine genaue Lage.
+  // Gemessen wird quer zur Kante in Vierteln einer Planeinheit (SUB), gezählt je ganzer Einheit der stärkste Wert des über eine Einheit geglätteten Sprungs darin (seit 1.176.0: bis 1.175.0
+  // nur je ganzer Einheit; ein Strich von einem Bildpunkt fiel je nach Lage zwischen zwei Messpunkte und blieb unsichtbar, Bild des Nutzers 2026-12-08)
+  const SUB = 4;
+  const off0 = -R - 2;
+  const M = (2 * R + 4) * SUB + 1;
   const sign = new Int8Array(n * K);
   const mag = new Float32Array(n * K);
   const grad = new Float32Array(n * K);
-  const row = new Float32Array(K + 2);
+  const F = K * SUB; // Sprünge je Viertel: Versatz -R - 0.5 + f / SUB
+  const steps = new Float32Array(n * F);
+  const prof = new Float32Array(M);
   const uOf = (i) => margin + ((len - 2 * margin) * (i + 0.5)) / n;
+  const raw = new Float32Array(n * F);
   for (let i = 0; i < n; i += 1) {
     const u = uOf(i);
     const bx = a[0] + dx * u, by = a[1] + dy * u;
-    for (let k = 0; k < K + 2; k += 1) row[k] = at(bx + nx * (k - R - 1), by + ny * (k - R - 1));
+    for (let j = 0; j < M; j += 1) prof[j] = at(bx + nx * (off0 + j / SUB), by + ny * (off0 + j / SUB));
+    // prof beginnt bei -R - 2, der Versatz -R - 0.5 liegt bei Index 1.5 * SUB; der Sprung ist die Änderung über eine Einheit davor und danach
+    for (let f = 0; f < F; f += 1) raw[i * F + f] = prof[f + 1.5 * SUB + SUB] - prof[f + 1.5 * SUB - SUB];
+  }
+  // Entlang der Kante über drei Messpunkte gemittelt: eine Linie läuft durch, Bildrauschen nicht (ein Möbelstück mit Kontrast knapp unter der Schwelle
+  // bleibt darunter, statt je nach Rauschen mal zu ziehen)
+  for (let i = 0; i < n; i += 1) {
+    const i0 = Math.max(0, i - 1), i1 = Math.min(n - 1, i + 1);
+    for (let f = 0; f < F; f += 1) {
+      let sum = 0;
+      for (let ii = i0; ii <= i1; ii += 1) sum += raw[ii * F + f];
+      steps[i * F + f] = sum / (i1 - i0 + 1);
+    }
+  }
+  for (let i = 0; i < n; i += 1) {
     for (let k = 0; k < K; k += 1) {
-      const g = row[k + 2] - row[k];
+      // Je Einheit der stärkste Wert des gleitenden Mittels über eine Einheit: ein dünner Strich liegt ganz in einem der Fenster und zählt fast voll,
+      // Bildrauschen ist schon gedämpft (der stärkste einzelne Viertelwert hob es an: Möbel mit wenig Kontrast zogen eine Form an)
+      let g = 0;
+      for (let f = k * SUB; f < (k + 1) * SUB; f += 1) {
+        let m = 0;
+        for (let d = -SUB / 2; d < SUB / 2; d += 1) m += steps[i * F + clamp(f + d, 0, F - 1)] / SUB;
+        if (Math.abs(m) > Math.abs(g)) g = m;
+      }
       grad[i * K + k] = g;
       if (Math.abs(g) >= thr) {
         sign[i * K + k] = g > 0 ? 1 : -1;
@@ -128,21 +159,23 @@ export function edgeFit(img, a, b, thr, o = ALIGN) {
   // Parallel hat Vorrang: gedreht wird nur, wenn es deutlich mehr abdeckt (eine gerade Kante bleibt gerade, ein Rechteck ein Rechteck)
   let pick = straight && straight.cover >= tilted.cover - o.TILT_GAIN ? straight : tilted;
   // Feinanpassung: die gewählte Lage ist auf ganze Einheiten gerastert und endet vor den Ecken. Eine Ausgleichsgerade durch die genauen Stellen der
-  // Sprünge (je Stelle der stärkste nahe der Lage, zwischen den Rasterpunkten geschätzt) gibt den Versatz an beiden Enden der Kante
+  // Sprünge gibt den Versatz an beiden Enden der Kante. Die Stelle je Messpunkt ist die Mitte des Sprungs nahe der Lage (Schwerpunkt der Viertel, die
+  // mindestens halb so stark springen wie der stärkste): eine scharfe Kante springt über zwei Einheiten gleich stark, ihre Mitte ist die Kante
   const refine = (k0, k1, s) => {
     const us = [], ts = [];
     for (let i = 0; i < n; i += 1) {
       const kc = Math.round(k0 + ((k1 - k0) * i) / (n - 1));
-      let best = -1, top = 0;
-      for (let k = Math.max(1, kc - 2); k <= Math.min(K - 2, kc + 2); k += 1) {
-        const g = grad[i * K + k] * s;
-        if (g >= thr && g > top) { top = g; best = k; }
+      const lo = Math.max(0, (kc - 2) * SUB), hi = Math.min(F, (kc + 3) * SUB);
+      let top = 0;
+      for (let f = lo; f < hi; f += 1) top = Math.max(top, steps[i * F + f] * s);
+      if (top < thr) continue;
+      let sw = 0, so = 0;
+      for (let f = lo; f < hi; f += 1) {
+        const g = steps[i * F + f] * s;
+        if (g >= 0.5 * top) { sw += g; so += g * (-R - 0.5 + f / SUB); }
       }
-      if (best < 0) continue;
-      const l = grad[i * K + best - 1] * s, r = grad[i * K + best + 1] * s;
-      const den = l - 2 * top + r;
       us.push(uOf(i));
-      ts.push(best - R + (den < 0 ? clamp((0.5 * (l - r)) / den, -0.5, 0.5) : 0));
+      ts.push(so / sw);
     }
     if (us.length < 8) return null;
     let alpha = 0, beta = 0;
@@ -208,6 +241,44 @@ function crosses(pts) {
 
 const areaOf = (pts) => Math.abs(pts.reduce((s, p, i) => s + cross(p[0], p[1], pts[(i + 1) % pts.length][0], pts[(i + 1) % pts.length][1]), 0)) / 2;
 
+// Seiten einer Form: [erste Kante, Anzahl Kanten]. Eine Seite beginnt an einer Ecke, die deutlich abbiegt, und nimmt die folgenden Kanten auf, solange
+// sie weniger als CHAIN_TURN Grad von ihrer ersten abweichen und kein Punkt weiter als CHAIN_DEV neben der Sehne liegt. Biegt keine Ecke deutlich ab
+// (eine runde Form), ist jede Kante eine Seite
+export function sidesOf(pts, o = ALIGN) {
+  const n = pts.length;
+  const dir = (i) => {
+    const a = pts[i % n], b = pts[(i + 1) % n];
+    const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+    return [(b[0] - a[0]) / l, (b[1] - a[1]) / l];
+  };
+  const angle = (i, j) => {
+    const p = dir(i), q = dir(j);
+    return (Math.acos(clamp(p[0] * q[0] + p[1] * q[1], -1, 1)) * 180) / Math.PI;
+  };
+  const start = pts.findIndex((_, i) => angle((i + n - 1) % n, i) >= o.CHAIN_TURN);
+  if (start < 0) return pts.map((_, i) => [i, 1]);
+  const sides = [];
+  let done = 0;
+  while (done < n) {
+    const first = (start + done) % n;
+    let count = 1;
+    while (done + count < n && angle(first, first + count) < o.CHAIN_TURN) {
+      const a = pts[first], b = pts[(first + count + 1) % n];
+      const len = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+      let ok = true;
+      for (let k = 1; k <= count; k += 1) {
+        const p = pts[(first + k) % n];
+        if (Math.abs(cross(b[0] - a[0], b[1] - a[1], p[0] - a[0], p[1] - a[1])) / len > o.CHAIN_DEV) ok = false;
+      }
+      if (!ok) break;
+      count += 1;
+    }
+    sides.push([first, count]);
+    done += count;
+  }
+  return sides;
+}
+
 // Die ganze Form: neue Ecken aus den Schnittpunkten der ausgerichteten Kanten. Ergebnis { pts, found, moved }: `found` Kanten haben eine Linie,
 // `moved` Ecken stehen danach anders; `pts` ist null, wenn sich nichts ändert oder das Ergebnis keine saubere Form wäre (dann bleibt alles)
 export function alignShape(img, pts, W, H, o = ALIGN) {
@@ -215,22 +286,41 @@ export function alignShape(img, pts, W, H, o = ALIGN) {
   const none = { pts: null, found: 0, moved: 0 };
   if (!img || n < 3) return none;
   const thr = contrastOf(img);
-  const lines = pts.map((a, i) => {
-    const b = pts[(i + 1) % n];
+  const fitLine = (a, b) => {
     const fit = edgeFit(img, a, b, thr, o);
-    if (!fit) return { a, b, fit: null };
+    if (!fit) return null;
     const p = [a[0] + fit.nx * fit.t0, a[1] + fit.ny * fit.t0], q = [b[0] + fit.nx * fit.t1, b[1] + fit.ny * fit.t1];
     // Fast waagrecht oder senkrecht (höchstens STRAIGHT Einheiten Gefälle über die ganze Kante): genau gerade ziehen, ein Rechteck bleibt eines
     const axis = Math.abs(q[0] - p[0]) >= Math.abs(q[1] - p[1]) ? 1 : 0;
     if (Math.abs(q[axis] - p[axis]) <= o.STRAIGHT) p[axis] = q[axis] = (p[axis] + q[axis]) / 2;
     return { a: p, b: q, fit };
-  });
+  };
+  // Seiten (seit 1.176.0, Meldung des Nutzers 2026-12-08: "gerade bei freiform klappt es noch nicht so gut"): eine freie Form hat oft mehrere Punkte
+  // auf einer Wand. Solche Kanten werden zusammen als eine Seite gesucht (mehr Länge, auch kurze Stücke unter MIN_LEN zählen mit), die Punkte
+  // dazwischen rücken auf die Linie der Seite. Findet die Seite keine Linie, wird jede Kante für sich gesucht wie bisher
+  const lines = pts.map((a, i) => ({ a, b: pts[(i + 1) % n], fit: null, side: -1 }));
+  for (const [first, count] of sidesOf(pts, o)) {
+    if (count > 1) {
+      const line = fitLine(pts[first], pts[(first + count) % n]);
+      if (line) {
+        for (let k = 0; k < count; k += 1) lines[(first + k) % n] = { ...line, side: first };
+        continue;
+      }
+    }
+    for (let k = 0; k < count; k += 1) {
+      const i = (first + k) % n;
+      const line = fitLine(lines[i].a, lines[i].b);
+      if (line) lines[i] = { ...line, side: -1 };
+    }
+  }
   const found = lines.filter((l) => l.fit).length;
   if (!found) return none;
   const limit = 2.5 * o.RADIUS;
   const next = pts.map((p, i) => {
     const before = lines[(i + n - 1) % n], after = lines[i];
     if (!before.fit && !after.fit) return p;
+    // Ein Punkt mitten in einer Seite rückt senkrecht auf ihre Linie
+    if (before.side >= 0 && before.side === after.side) return [clamp(Math.round(foot(p, after.a, after.b)[0]), 0, W), clamp(Math.round(foot(p, after.a, after.b)[1]), 0, H)];
     let q = meet(before.a, before.b, after.a, after.b);
     // Fast gerade durchlaufende Kanten haben keinen brauchbaren Schnittpunkt: die Ecke rückt auf die ausgerichtete Linie (bei zweien in die Mitte)
     if (!q || Math.hypot(q[0] - p[0], q[1] - p[1]) > limit) {
@@ -251,8 +341,10 @@ export async function grayOf(url, W, H, o = ALIGN) {
   image.decoding = "async";
   image.src = url;
   await image.decode();
-  let s = image.naturalWidth >= 1600 ? 2 : 1;
-  if (W * s * H * s > o.MAX_PIXELS) s = 1;
+  // In der Auflösung des Planbilds selbst (seit 1.176.0, bis 1.175.0 höchstens zwei Bildpunkte je Planeinheit): ein Strich von einem Bildpunkt
+  // bleibt so ein Bildpunkt und wird beim Verkleinern nicht blass
+  let s = Math.max(1, image.naturalWidth / W);
+  if (W * s * H * s > o.MAX_PIXELS) s = Math.max(1, Math.sqrt(o.MAX_PIXELS / (W * H)));
   const w = Math.round(W * s), h = Math.round(H * s);
   const canvas = document.createElement("canvas");
   canvas.width = w;

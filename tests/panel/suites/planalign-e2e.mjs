@@ -2,7 +2,7 @@
 // eine Tür unterbricht die Linie nur kurz, eine grosse Öffnung oder ein Durchgang zieht nichts an. Teil 1 prüft den Rechenkern (planalign.js, ohne
 // Browser) an nachgebauten Plänen, Teil 2 den Ablauf im Editor: Vorschlag gestrichelt, "Übernehmen" (ein Rückgängig-Schritt) und "Verwerfen".
 import { check, done, launch, open } from "../lib.mjs";
-import { alignShape, ALIGN } from "../../../custom_components/alarmageddon/panel/planalign.js";
+import { alignShape, sidesOf, ALIGN } from "../../../custom_components/alarmageddon/panel/planalign.js";
 
 const W = 1000, H = 800;
 const J = JSON.stringify;
@@ -61,6 +61,25 @@ function strokes(s) {
   c.rect(100, 399, 500, 401, 40);
   return c.img;
 }
+// Planbild mit Kantenglättung wie aus einem echten Bild: `nat` Bildpunkte je Planeinheit, gezeichnet vierfach feiner und gemittelt; Rechtecke
+// [x0, y0, x1, y1, Helligkeit] in Planeinheiten
+function smooth(nat, shapes, bg = 221) {
+  const S = nat * 4, w = Math.round(W * S), h = Math.round(H * S);
+  const hi = new Uint8Array(w * h).fill(bg);
+  for (const [x0, y0, x1, y1, v] of shapes) for (let y = Math.round(y0 * S); y < Math.round(y1 * S); y += 1) for (let x = Math.round(x0 * S); x < Math.round(x1 * S); x += 1) hi[y * w + x] = v;
+  const ow = Math.round(W * nat), oh = Math.round(H * nat), data = new Uint8Array(ow * oh);
+  for (let y = 0; y < oh; y += 1) for (let x = 0; x < ow; x += 1) {
+    let sum = 0;
+    for (let yy = y * 4; yy < y * 4 + 4; yy += 1) for (let xx = x * 4; xx < x * 4 + 4; xx += 1) sum += hi[yy * w + xx];
+    data[y * ow + x] = Math.round(sum / 16);
+  }
+  return { data, w: ow, h: oh, s: nat };
+}
+// Wie auf dem Bild des Nutzers (2026-12-08, Zone "Treppe"): heller Grund, dünne hellgraue Striche von einem Bildpunkt, rechts eine dicke Wand
+const stairs = (nat, line = 175) => smooth(nat, [
+  [0, 104 - 0.5 / nat, 530, 104 + 0.5 / nat, line], [135 - 0.5 / nat, 104, 135 + 0.5 / nat, 288, line], [135, 288 - 0.5 / nat, 505, 288 + 0.5 / nat, line],
+  [530, 0, 555, 285, 128], [505, 285, 640, 285 + 1 / nat, line], [280, 430, 525, 430 + 1 / nat, line],
+]);
 const near = (got, want, tol = 1) => Array.isArray(got) && got.length === want.length && got.every((p, i) => Math.abs(p[0] - want[i][0]) <= tol && Math.abs(p[1] - want[i][1]) <= tol);
 const area = (pts) => Math.abs(pts.reduce((sum, p, i) => sum + p[0] * pts[(i + 1) % pts.length][1] - pts[(i + 1) % pts.length][0] * p[1], 0)) / 2;
 
@@ -100,6 +119,24 @@ for (const s of [1, 2]) {
   }
   check(`${tag}: 150 zufällige Formen: immer ganze Koordinaten auf dem Plan, gleich viele Ecken, keine springt weiter als ${2.5 * ALIGN.RADIUS} Einheiten`, !bad, bad);
 }
+// 1.176.0: dünne helle Striche (bis 1.175.0 lag ein Strich von einem Bildpunkt oft zwischen zwei Messpunkten) und freie Formen mit Punkten auf einer Seite
+for (const nat of [2.4, 1.2, 1]) {
+  const r = alignShape(stairs(nat), [[130, 104], [530, 104], [530, 278], [130, 270]], W, H);
+  check(`Kern/${nat} Bildpunkte je Einheit: dünne helle Striche wie auf dem Bild des Nutzers: alle vier Kanten liegen danach genau auf Strich und Wand, auch die schief gezeichnete untere`,
+    r.found === 4 && near(r.pts, [[135, 104], [530, 104], [530, 288], [135, 288]], 0), J(r));
+}
+for (const s of [1, 2]) {
+  const A = walls(s);
+  let r = alignShape(A, [[122, 110], [300, 113], [470, 108], [474, 250], [468, 393], [300, 396], [122, 390]], W, H);
+  check(`Kern/${s}x: freie Form mit Punkten mitten auf den Seiten: die Punkte rücken auf die Wand, die Ecken in die Ecken`,
+    near(r.pts, [[116, 116], [300, 116], [480, 116], [480, 250], [480, 400], [300, 400], [116, 400]], 0), J(r));
+  const top = [[122, 112], [150, 110], [180, 113], [210, 109], [240, 112], [270, 110], [300, 111], [330, 113], [360, 110], [390, 112], [420, 109], [470, 111]];
+  r = alignShape(A, [...top, [470, 393], [122, 393]], W, H);
+  check(`Kern/${s}x: freie Form mit vielen kurzen Stücken (je unter ${ALIGN.MIN_LEN} Einheiten) entlang einer Wand: die ganze Seite liegt danach an der Wand`,
+    !!r.pts && r.pts.slice(0, 12).every((p) => p[1] === 116) && J(r.pts[0]) === J([116, 116]) && J(r.pts[11]) === J([480, 116]), J(r));
+}
+check("Kern: Seiten einer freien Form: Punkte auf einer Geraden gehören zu einer Seite, ein echter Knick (20 Grad) trennt", J(sidesOf([[0, 0], [100, 2], [200, 0], [200, 200], [0, 200]])) === J([[0, 2], [2, 1], [3, 1], [4, 1]])
+  && sidesOf([[0, 0], [100, 0], [200, 35], [200, 200], [0, 200]]).every(([, c]) => c === 1), J([sidesOf([[0, 0], [100, 2], [200, 0], [200, 200], [0, 200]]), sidesOf([[0, 0], [100, 0], [200, 35], [200, 200], [0, 200]])]));
 check("Kern: ohne Bild oder mit weniger als drei Ecken kein Vorschlag", alignShape(null, [[0, 0], [10, 0], [10, 10]], W, H).pts === null && alignShape(walls(1), [[0, 0], [10, 0]], W, H).pts === null);
 
 // ----- Teil 2: Ablauf im Editor -----

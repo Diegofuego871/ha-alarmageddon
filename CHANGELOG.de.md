@@ -7,6 +7,19 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [1.176.0] - 2026-12-08
+
+### Hinzugefügt
+
+- Plan-Editor: die Liste "Bereiche und Zonen" hat ein Suchfeld wie die Sensorliste. Gesucht wird im Namen und in der Art ("Bereich", "Zone"); beim Tippen zeigt die Zahl im Titel "N von M", das X leert das Feld.
+
+### Geändert
+
+- Plan-Editor, "Auto-Ausrichten": dünne helle Striche werden zuverlässig gefunden. Bisher mass der Editor quer zur Kante nur einmal je Planeinheit, so fiel ein Strich von einem Bildpunkt oft zwischen zwei Messpunkte und blieb unsichtbar: auf Plänen mit dünnen grauen Linien behielt eine Kante ihre Schräge oder blieb neben ihrer Linie. Jetzt misst er in Vierteln einer Einheit, gleicht Bildrauschen entlang der Kante aus und rechnet mit der vollen Auflösung des Planbilds. Schwache Möbel ziehen weiterhin nichts an; sehr blasse Linien (unter etwa einem Achtel der Helligkeitsspanne) findet er unter Umständen weiterhin nicht.
+- Plan-Editor, "Auto-Ausrichten" bei einer freien Form: mehrere Punkte an einer Wand gelten jetzt als eine Seite. Die ganze Seite wird als eine Linie gesucht (so werden auch kurze Stücke zwischen nahen Punkten ausgerichtet), die Punkte dazwischen rücken auf diese Linie. Ein echter Knick der Wand (ab 12 Grad) bleibt eine Ecke.
+- Plan-Editor: der Knopf "Auto-Ausrichten" hat ein eigenes Symbol (eine Form in einer Wandecke mit Funken) statt des Magneten.
+- README Englisch und Deutsch: kürzer und übersichtlicher, auch am Handy in HACS: die Funktionen als Liste statt als Tabelle mit drei Spalten (sie war breiter als der Bildschirm), weniger Abzeichen, Knöpfe zum Öffnen in HACS und zum Hinzufügen der Integration, Bilder laden erst beim Hinscrollen, der Kaffee-Knopf am Schluss.
+
 ## [1.175.0] - 2026-12-08
 
 ### Hinzugefügt
@@ -3736,6 +3749,7 @@ Erste Vorabversion: der Kern der Alarmanlage mit Unterstützung für Apple HomeK
 - **Neustart:** Zustand, Verzögerungen und Alarm laufen nach einem Neustart oder beim Ändern der Optionen weiter. Eine Eingangsverzögerung, die während des Neustarts abgelaufen ist, wird zum Alarm. Ein Sensor, der aus "nicht verfügbar" als offen zurückkommt, löst nicht aus.
 - **Sprachen:** Englisch und Deutsch.
 
+[1.176.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.176.0
 [1.175.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.175.0
 [1.173.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.173.0
 [1.172.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.172.0

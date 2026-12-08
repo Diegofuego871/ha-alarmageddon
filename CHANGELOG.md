@@ -7,6 +7,19 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.176.0] - 2026-12-08
+
+### Added
+
+- Plan editor: the list "Areas and zones" has a search field like the sensor list. It searches the name and the kind ("Area", "Zone"); while you type, the count in the title shows "N of M", the X empties the field.
+
+### Changed
+
+- Plan editor, "Auto-align": thin light lines are found reliably. Until now the editor measured across an edge only once per plan unit, so a stroke one pixel wide often fell between two measuring points and stayed invisible: on plans with thin grey lines an edge kept its slant or stayed next to its line. Now it measures in quarters of a unit, evens out image noise along the edge and works at the full resolution of the plan image. Faint furniture still does not pull anything; very faint lines (less than about an eighth of the brightness range) may still not be found.
+- Plan editor, "Auto-align" with a free form: several points on one wall now count as one side. The whole side is searched as one line (so short pieces between close points are aligned too), and the points in between move onto that line. A real bend of the wall (from 12 degrees) stays a corner.
+- Plan editor: the button "Auto-align" has its own symbol (a shape in the corner of a wall with a spark) instead of the magnet.
+- README in English and German: shorter and clearer, also on a phone in HACS: the features as a list instead of a table with three columns (it was wider than the screen), fewer badges, buttons to open the repository in HACS and to add the integration, images load only when you scroll to them, the coffee button at the end.
+
 ## [1.175.0] - 2026-12-08
 
 ### Added
@@ -3736,6 +3749,7 @@ First pre-release: the alarm core with Apple HomeKit support. The graphical setu
 - **Restart:** state, delays and alarm continue after a restart or when the options change. An entry delay that ran out during the restart becomes an alarm. A sensor that comes back from "unavailable" as open does not trigger.
 - **Languages:** English and German.
 
+[1.176.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.176.0
 [1.175.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.175.0
 [1.173.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.173.0
 [1.172.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.172.0

@@ -176,6 +176,7 @@ export class PlanEditUi {
     this.undoStack = [];
     this.redoStack = [];
     this.q = "";
+    this.rq = ""; // Suche in der Liste "Bereiche und Zonen" (seit 1.176.0, Wunsch des Nutzers 2026-12-08: "gleich wie bei den Sensoren")
     this.place = "open"; // Liste: Reiter "Nicht platziert" (open), "Platziert" (placed) oder "Alle" (all)
     this.align = null; // Vorschlag von "Automatisch ausrichten": { id, pts, base, found, edges }, gilt nur für die gewählte, unveränderte Form
     this._gray = null; // Planbild als Graustufen, je Bild einmal gelesen
@@ -280,6 +281,7 @@ export class PlanEditUi {
     this.undoStack = [];
     this.redoStack = [];
     this.q = "";
+    this.rq = "";
     this.place = "open";
     this.kind = "all";
     this.align = null;
@@ -1374,7 +1376,7 @@ export class PlanEditUi {
   // Am Handy steht die Karte der Form unter dem Plan ausserhalb des Bildes: dort stehen die beiden Knöpfe direkt unter dem Plan
   _alignBarHtml(f) {
     const al = this.host.hasAttribute("narrow") ? this._alignFor(f) : null;
-    return al ? `<div class="ag-pl-alignbar"><span class="ag-pl-alignsum">${ic("magnet", 18)}<span>${esc(this._t("plAlignSum", { found: al.found, edges: al.edges }))}</span></span>${this._alignBtns()}</div>` : "";
+    return al ? `<div class="ag-pl-alignbar"><span class="ag-pl-alignsum">${ic("alignWall", 18)}<span>${esc(this._t("plAlignSum", { found: al.found, edges: al.edges }))}</span></span>${this._alignBtns()}</div>` : "";
   }
 
   async _alignRoom(id) {
@@ -1822,6 +1824,17 @@ export class PlanEditUi {
     rows.innerHTML = this._trayRows();
   }
 
+  // Nur Zahl und Zeilen der Liste "Bereiche und Zonen" (beim Tippen in der Suche): das Suchfeld behält den Fokus
+  renderRooms() {
+    const rows = this.dlg?.querySelector("[data-pe-part=roomlist]");
+    if (!rows) return;
+    this.host._lastHtml.delete(this.dlg);
+    const f = this.floor();
+    const count = this.dlg.querySelector("[data-pe-part=roomscount]");
+    if (count) count.textContent = this._roomsCount(f);
+    rows.innerHTML = this._roomListRows(f);
+  }
+
   renderFloors() {
     const dlg = this.host._root.getElementById("ag-plfloors");
     if (dlg) this.host._setHtml(dlg, this._floorsHtml());
@@ -2065,11 +2078,11 @@ export class PlanEditUi {
         const c = this.sel.corner;
         const al = this._alignFor(f);
         parts.push(`<div class="ag-card ag-pl-box"><div class="ag-pl-boxhead"><span class="ag-oav on" aria-hidden="true">${ic(room.area ? "area" : "rect", 20)}</span><b title="${esc(room.name)}">${esc(room.name)}</b><span class="ag-pl-kind">${t(room.area ? "plKindArea" : "plKindZone")}</span></div>
-          ${al ? `<div class="ag-pl-note ag-pl-alignnote">${ic("magnet", 18)}<span>${t("plAlignHint", { found: al.found, edges: al.edges })}</span></div>
+          ${al ? `<div class="ag-pl-note ag-pl-alignnote">${ic("alignWall", 18)}<span>${t("plAlignHint", { found: al.found, edges: al.edges })}</span></div>
           ${this.host.hasAttribute("narrow") ? "" : this._alignBtns()}</div>` : `<div class="ag-pl-note">${ic("move", 18)}<span>${this._editMode(room) === "rect" ? `${t("plFrameHint")} ${(this.sel.frame ?? null) !== null ? t("plFrameSelHint") : room.label === "manual" ? t("plFrameLabelHint") : t("plFrameMoveHint")}` : c !== null ? t("plCornerHint", { n: c + 1 }) : room.label === "manual" ? t("plLabelMoveHint") : t("plRoomMoveHint")}</span></div>
           <div class="ag-pl-btns ag-pl-acts">${this._act("room-edit", "pencil", room.area ? "plAreaEdit" : "plZoneEdit", "plActEdit", `data-id="${esc(room.id)}"`)}
           ${this._act("room-redraw", "poly", "plRedraw", "", `data-id="${esc(room.id)}"`)}
-          ${this._act("room-align", "magnet", "plAlign", "plAlignShort", `data-id="${esc(room.id)}" ${typeof this.plan.blobs.get(f.image) === "string" ? "" : "disabled"}`, f.image ? "plAlignTip" : "plAlignNoImage")}
+          ${this._act("room-align", "alignWall", "plAlign", "plAlignShort", `data-id="${esc(room.id)}" ${typeof this.plan.blobs.get(f.image) === "string" ? "" : "disabled"}`, f.image ? "plAlignTip" : "plAlignNoImage")}
           ${c !== null && room.pts.length > 3 ? this._act("corner-del", "minus", "plCornerDel") : ""}
           ${this._act("room-del", "trash", room.area ? "plAreaDelete" : "plZoneDelete", "deleteOk", `data-id="${esc(room.id)}"`)}</div></div>`}`);
         // Welche Sensoren zur Form gehören, steht schon im Entwurf da (vor dem Speichern)
@@ -2240,13 +2253,30 @@ export class PlanEditUi {
       <div class="ag-pl-trayrows" data-pe-part="trayrows">${this._trayRows()}</div></div></section>`;
   }
 
-  _roomsCard(f) {
+  // Gesucht wird in allem, was die Zeile zeigt: Name, Art ("Bereich"/"Zone") und die Kennung des Bereichs
+  _roomListRows(f) {
     const t = (k, v) => esc(this._t(k, v));
-    const rows = f.rooms.map((r) => `<div class="ag-pl-row hit ${this.sel?.kind === "room" && this.sel.id === r.id ? "pick" : ""}" data-pe="room-pick" data-id="${esc(r.id)}" data-kind="${r.area ? "area" : "zone"}"><span class="ag-av">${ic(r.area ? "area" : "rect", 18)}</span>
+    if (!f.rooms.length) return `<div class="ag-pl-none ag-t2">${t("plRoomsNone")}</div>`;
+    const rows = f.rooms.filter((r) => matchQuery(this.rq, r.name, this._t(r.area ? "plKindArea" : "plKindZone"), r.area || ""));
+    if (!rows.length) return `<div class="ag-pl-none ag-t2">${t("plRoomsNoMatch")}</div>`;
+    return rows.map((r) => `<div class="ag-pl-row hit ${this.sel?.kind === "room" && this.sel.id === r.id ? "pick" : ""}" data-pe="room-pick" data-id="${esc(r.id)}" data-kind="${r.area ? "area" : "zone"}"><span class="ag-av">${ic(r.area ? "area" : "rect", 18)}</span>
       <span class="tx"><b title="${esc(r.name)}">${esc(r.name)}</b><small>${esc(`${this._t(r.area ? "plKindArea" : "plKindZone")} · ${this._nSensors(r.sensors.length)}`)}</small></span>
       <span class="ag-wf-btns"><button class="ag-iconbtn" data-pe="room-edit" data-id="${esc(r.id)}" title="${t(r.area ? "plAreaEdit" : "plZoneEdit")}" aria-label="${t(r.area ? "plAreaEdit" : "plZoneEdit")}">${ic("pencil", 18)}</button>
       <button class="ag-iconbtn" data-pe="room-del" data-id="${esc(r.id)}" title="${t(r.area ? "plAreaDelete" : "plZoneDelete")}" aria-label="${t(r.area ? "plAreaDelete" : "plZoneDelete")}">${ic("trash", 18)}</button></span></div>`).join("");
-    return `<section class="ag-chap ag-pl-chap"><h3 class="ag-chap-t">${t("plRooms")}<span class="ag-t2">${f.rooms.length}</span></h3><div class="ag-card ag-pl-box">${rows || `<div class="ag-pl-none ag-t2">${t("plRoomsNone")}</div>`}</div></section>`;
+  }
+
+  // Zahl im Titel: alle, beim Suchen "N von M" (wie "N von M Sensoren" der Sensorliste)
+  _roomsCount(f) {
+    if (!this.rq.trim()) return String(f.rooms.length);
+    const n = f.rooms.filter((r) => matchQuery(this.rq, r.name, this._t(r.area ? "plKindArea" : "plKindZone"), r.area || "")).length;
+    return this._t("plOf", { n, total: f.rooms.length });
+  }
+
+  _roomsCard(f) {
+    const t = (k, v) => esc(this._t(k, v));
+    const search = f.rooms.length ? searchField("data-pe", "room-search", this.rq, this._t("plRoomsSearch"), this._t("clearSearch")) : "";
+    return `<section class="ag-chap ag-pl-chap"><h3 class="ag-chap-t">${t("plRooms")}<span class="ag-t2" data-pe-part="roomscount">${esc(this._roomsCount(f))}</span></h3><div class="ag-card ag-pl-box" data-pe-rooms>
+      ${search}<div class="ag-pl-roomlist" data-pe-part="roomlist">${this._roomListRows(f)}</div></div></section>`;
   }
 
   _floorsHtml() {
@@ -2795,6 +2825,17 @@ export class PlanEditUi {
         this.renderTray();
         return true;
       }
+      case "room-search-clear": {
+        const input = this.host._root.querySelector("#ag-planedit [data-pe=room-search]");
+        this.rq = "";
+        if (input) {
+          input.value = "";
+          input.focus();
+        }
+        el.hidden = true;
+        this.renderRooms();
+        return true;
+      }
       case "save": this.save(); return true;
       case "reload": this.reload(); return true;
       case "cancel": this.close(); return true;
@@ -2816,6 +2857,13 @@ export class PlanEditUi {
       const clear = this.host._root.querySelector("#ag-planedit [data-pe=tray-search-clear]");
       if (clear) clear.hidden = !this.q;
       this.renderTray();
+      return true;
+    }
+    if (act === "room-search") {
+      this.rq = el.value;
+      const clear = this.host._root.querySelector("#ag-planedit [data-pe=room-search-clear]");
+      if (clear) clear.hidden = !this.rq;
+      this.renderRooms();
       return true;
     }
     if (act === "fl-name" && this.form) {

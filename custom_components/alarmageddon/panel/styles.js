@@ -3152,6 +3152,8 @@ dialog#ag-planedit[open] > .ag-pl-ed { flex: 1 1 auto; padding-bottom: 14px; }
 .ag-pl-foot .ag-pl-cnt.dirty::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--ag-warning); }
 .ag-pl-foot .ag-err { color: var(--ag-error); flex: 1 1 100%; font-size: 13px; }
 .ag-pl-trayrows { display: flex; flex-direction: column; max-height: min(340px, 38vh); overflow: auto; overscroll-behavior: contain; }
+/* Zeilen der Liste "Bereiche und Zonen" unter ihrer Suche (1.176.0): Abstand wie vorher direkt in der Karte */
+.ag-pl-roomlist { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 #ag-plfloor .ag-chap > input.ag-input, #ag-plroom .ag-chap > input.ag-input { width: 100%; box-sizing: border-box; }
 #ag-plfloor .ag-chap > input.ag-input[data-pe="fl-short"] { width: 140px; }
 .ag-pl-drop { border: 2px dashed color-mix(in srgb, var(--ag-primary) 60%, transparent); border-radius: 16px; padding: 14px; display: flex; gap: 14px; align-items: center; background: var(--ag-primary-soft); }
