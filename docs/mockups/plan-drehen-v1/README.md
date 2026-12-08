@@ -1,5 +1,10 @@
 # Plan der Übersicht: ganze Breite und Drehen (v1)
 
+**Entscheid des Nutzers (2026-12-08):** "Das Einzige, was ich möchte, ist, dass mehr Fläche nutzbar ist, um den Plan zu verschieben ... drehen nur beim
+Planbild, einfach die nutzbare Fläche erweitern, dass sie nicht durch die gestrichelte Linie limitiert ist. Mehr möchte ich nicht." Umgesetzt in 1.182.0 ist
+nur das Bild "A, nicht gedreht" (Fläche über die ganze Breite); **kein Drehen in der Ansicht** (die Varianten A bis C zum Drehen entfallen), die Zoomleiste
+bleibt unten rechts in der Fläche, am Handy ändert sich nichts. Drehen gibt es weiter allein unter "Planbild" im Editor.
+
 Wunsch des Nutzers (2026-12-08, Bild eines Plans im Hochformat mit leeren Flächen links und rechts): "Wieso geht dieser Bereich nicht auch weiter raus?"
 Danach: "Es soll dem User überlassen sein. Wenn er ihn weiter raus bewegen möchte oder drehen etc., soll er das dürfen. Wichtig ist auch das Handy zu
 beachten."

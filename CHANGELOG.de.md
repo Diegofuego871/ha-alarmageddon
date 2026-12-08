@@ -7,6 +7,12 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [1.182.0] - 2026-12-08
+
+### Geändert
+
+- Plan der Übersicht am Computer: bei offenem Schloss reicht die Fläche zum Zoomen und Verschieben über die ganze Breite der Karte (Wunsch des Nutzers). Die gestrichelte Linie umfasst die ganze Breite, man zieht auch neben dem Plan, und gezoomt oder verschoben wird der Plan erst am Rand der Karte abgeschnitten. Bisher war die Fläche ein Rahmen in der Form des Plans; bei einem Plan im Hochformat war er schmal, und alles daneben wurde abgeschnitten, obwohl die Karte Platz hatte. Ungezoomt sieht der Plan aus wie bisher, gemerkte Ansichten behalten ihre Bedeutung, und am Handy (dort ist die Fläche schon so breit wie die Karte) ändert sich nichts. Die Plan-Karte fürs Dashboard verhält sich gleich.
+
 ## [1.181.1] - 2026-12-08
 
 ### Geändert
@@ -3807,6 +3813,7 @@ Erste Vorabversion: der Kern der Alarmanlage mit Unterstützung für Apple HomeK
 - **Neustart:** Zustand, Verzögerungen und Alarm laufen nach einem Neustart oder beim Ändern der Optionen weiter. Eine Eingangsverzögerung, die während des Neustarts abgelaufen ist, wird zum Alarm. Ein Sensor, der aus "nicht verfügbar" als offen zurückkommt, löst nicht aus.
 - **Sprachen:** Englisch und Deutsch.
 
+[1.182.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.182.0
 [1.181.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.181.1
 [1.181.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.181.0
 [1.180.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.180.0

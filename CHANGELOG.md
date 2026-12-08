@@ -7,6 +7,12 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.182.0] - 2026-12-08
+
+### Changed
+
+- Plan in the overview, on the computer: with the lock open the area for zooming and moving spans the whole width of the card (wish of the user). The dashed line surrounds the whole width, you can also drag next to the plan, and zoomed or moved the plan is only cut off at the edge of the card. Until now the area was a frame shaped like the plan; for a plan in portrait format it was narrow, and everything outside it was cut off although the card had room. Without zoom the plan looks as before, saved views keep their meaning, and on the phone (where the area is already as wide as the card) nothing changes. The plan card for the dashboard behaves the same.
+
 ## [1.181.1] - 2026-12-08
 
 ### Changed
@@ -3807,6 +3813,7 @@ First pre-release: the alarm core with Apple HomeKit support. The graphical setu
 - **Restart:** state, delays and alarm continue after a restart or when the options change. An entry delay that ran out during the restart becomes an alarm. A sensor that comes back from "unavailable" as open does not trigger.
 - **Languages:** English and German.
 
+[1.182.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.182.0
 [1.181.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.181.1
 [1.181.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.181.0
 [1.180.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.180.0

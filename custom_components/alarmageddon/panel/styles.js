@@ -2686,6 +2686,22 @@ svg .ag-dl-i { background: none; }
 .ag-seg.ag-pl-strip > button.armed:not(.on) { color: var(--ag-primary); }
 .ag-pl-view.free .ag-pl-room { cursor: grab; }
 .ag-pl-viewbox > .ag-pl-zoom { right: 10px; bottom: 10px; }
+/* Fläche über die ganze Breite der Karte (1.182.0, Wunsch des Nutzers 2026-12-08: "einfach die nutzbare Fläche erweitern, dass sie nicht durch die
+   gestrichelte Linie limitiert ist"): der Rahmen behält die Form des Plans und bleibt die Grundlage jeder Ansicht (gemerkte Ansichten, Mini-Fenster,
+   Zoom um den Zeiger), sichtbar und bedienbar ist aber alles bis an den Rand der Karte (--pl-side links und rechts; am Handy 0). Ausserhalb des Rahmens
+   zeigt die Karte nur, wenn gezoomt ist oder das Schloss offen steht; beim Wischen schneidet wie bisher der Rahmen (die Nachbarn kommen von seinem
+   Rand). Ohne Container-Einheiten bleibt alles beim Rahmen (Regeln oben). */
+@supports (width: 1cqw) {
+  .ag-pl-card { container-type: inline-size; }
+  .ag-pl-viewbox { --pl-side: max(0px, calc((100cqw - 100%) / 2)); }
+  .ag-pl-view.zoomed, .ag-pl-view.free { overflow: visible; clip-path: inset(0 calc(-1 * var(--pl-side)) 0 calc(-1 * var(--pl-side)) round 14px); }
+  .ag-pl-view.free { outline: none; }
+  .ag-pl-view.free::before { content: ""; position: absolute; top: 0; bottom: 0; left: calc(-1 * var(--pl-side)); right: calc(-1 * var(--pl-side)); }
+  .ag-pl-viewbox.free::after { content: ""; position: absolute; top: -4px; bottom: -4px; left: calc(-4px - var(--pl-side)); right: calc(-4px - var(--pl-side));
+    border: 2px dashed var(--ag-primary); border-radius: 18px; pointer-events: none; }
+  .ag-pl-viewbox > .ag-pl-zoom { right: calc(10px - var(--pl-side)); }
+  .ag-pl-view.swiping { overflow: hidden; clip-path: none; }
+}
 .ag-pl-lock.on { background: var(--ag-primary-soft); color: var(--ag-primary); }
 /* Schloss der Plan-Ansicht (1.135.0, Variante A des Mockups schloss-animation-v1): der Bügel hebt sich und klappt um das rechte Bein auf, der Körper
    nickt kurz; beim Schliessen rastet er mit leichtem Federn ein. Nur CSS-Animationen; --lk-d (negativ) setzt sie nach einem Neuzeichnen fort. */

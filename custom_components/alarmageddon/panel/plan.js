@@ -26,6 +26,11 @@ const MARK_ZOOM_POW = 0.45; // Sensoren wachsen beim Hineinzoomen gedämpft mit:
 const MARK_ZOOM_MAX = 2.2;
 const LOCK_MS = 400; // Dauer der Schloss-Animation, wie in styles.js (ag-lk-open, ag-lk-close)
 const VIEW_KEEP = 0.15; // so viel der Fläche bleibt mindestens im Rahmen (Anteil des Rahmens)
+// Fläche über die ganze Breite der Karte (1.182.0, Wunsch des Nutzers 2026-12-08: "einfach die nutzbare Fläche erweitern, dass sie nicht durch die
+// gestrichelte Linie limitiert ist"): der Rahmen behält die Form des Plans und bleibt die Grundlage jeder Ansicht; daneben zeigt und bedient die Karte
+// bis an ihren Rand (CSS --pl-side). Gemerkte Ansichten werden beim Laden nur grob begrenzt (so viele Rahmenbreiten seitlich), damit ein auf einem
+// breiten Bildschirm weit hinausgeschobener Plan nicht schon beim Laden zurückspringt; begrenzt wird beim Verschieben mit der Breite von jetzt.
+const VIEW_SIDE_LOOSE = 4;
 // Wischen zwischen den Stockwerken (1.161.0, Wunsch des Nutzers 2026-12-06: "nicht zu sensibel, relativ stark rüberwischen", damit Scrollen nie
 // aus Versehen das Stockwerk wechselt): nur bei geschlossenem Schloss, nur mit Finger oder Stift, nie im Editor
 const SWIPE_SHARE = 0.3; // mindestens so viel der Breite des Plans waagrecht
@@ -160,7 +165,7 @@ export class PlanUi {
       const raw = JSON.parse(this.host._loadPref("planview", "") || "{}");
       const out = {};
       for (const [id, v] of Object.entries(raw && typeof raw === "object" ? raw : {})) {
-        if (v && [v.z, v.x, v.y].every(Number.isFinite)) out[id] = { ...this._clampView(v), ...(typeof v.b === "string" && v.b ? { b: v.b } : {}) };
+        if (v && [v.z, v.x, v.y].every(Number.isFinite)) out[id] = { ...this._clampView(v, VIEW_SIDE_LOOSE), ...(typeof v.b === "string" && v.b ? { b: v.b } : {}) };
       }
       return out;
     } catch {
@@ -170,10 +175,28 @@ export class PlanUi {
 
   // z: 1 = ganzer Plan; x, y: linke obere Ecke der Fläche als Anteil des Rahmens. Wie im Editor (seit 1.117.0, Wunsch des Nutzers 2026-12-02:
   // "so wie es im Edit-Mode funktioniert, ist es perfekt"): frei verschieben und auch kleiner als 100 %, ein Teil des Plans bleibt immer im Rahmen.
-  _clampView(v) {
+  // side (1.182.0): so viel Fläche liegt links und rechts neben dem Rahmen (Anteil der Rahmenbreite); waagrecht darf der Plan bis dorthin
+  _clampView(v, side = 0) {
     const z = Math.min(VIEW_ZOOM_MAX, Math.max(VIEW_ZOOM_MIN, v.z));
-    const lim = (n) => Math.min(1 - VIEW_KEEP, Math.max(VIEW_KEEP - z, n));
-    return { z, x: lim(v.x), y: lim(v.y) };
+    const s = Number.isFinite(side) && side > 0 ? side : 0;
+    const lim = (n, e = 0) => Math.min(1 + e - VIEW_KEEP, Math.max(VIEW_KEEP - e - z, n));
+    return { z, x: lim(v.x, s), y: lim(v.y) };
+  }
+
+  // Fläche neben dem Rahmen als Anteil seiner Breite, gemessen wie das CSS sie rechnet (--pl-side: halbe Differenz von Inhalt der Karte und Rahmen);
+  // ohne Container-Einheiten im Browser bleibt es beim Rahmen (0)
+  _sideShare() {
+    try {
+      const f = this._frame();
+      const card = f?.closest(".ag-pl-card");
+      if (!f || !card || !globalThis.CSS?.supports?.("width", "1cqw")) return 0;
+      const cs = getComputedStyle(card);
+      const inner = card.clientWidth - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0);
+      const fw = f.getBoundingClientRect().width;
+      return fw > 0 ? Math.max(0, (inner - fw) / 2 / fw) : 0;
+    } catch {
+      return 0;
+    }
   }
 
   static viewIsDefault(v) {
@@ -199,7 +222,7 @@ export class PlanUi {
   }
 
   _setView(floor, v, save = false) {
-    const c = this._clampView(v);
+    const c = this._clampView(v, this._sideShare());
     const base = this.baseView(floor);
     const sig = PlanUi.viewSig(floor);
     // Wie die Ansicht des Plans: nichts Eigenes merken
@@ -1065,7 +1088,7 @@ export class PlanUi {
     const empty = !viewer && !floor.marks.length && !floor.rooms.length ? `<div class="ag-pl-note">${ic("info", 18)}<span><b>${t("plFloorEmpty")}</b> ${t("plFloorEmptyText")}</span></div>` : "";
     // data-pv="card": ein Klick auf eine leere Stelle der Karte hebt die Auswahl eines Raums auf (Wunsch des Nutzers 2026-12-01)
     const main = `<div class="ag-card ag-pl-card" data-pv="card"><div class="ag-pl-head ${this.unlocked ? "unl" : ""}"><div class="ag-pl-floors"><span class="ag-oav on" aria-hidden="true">${ic("layers", 20)}</span>${strip}${keep}</div><span class="ag-wf-btns ag-pl-headbtns">${lock}</span></div>
-      <div class="ag-pl-viewbox" style="--plh: ${floor.h || 750}"><div class="ag-pl-view ${this.unlocked ? "free" : ""} ${PlanUi.viewIsDefault(view) ? "" : "zoomed"} ${this._swOn() ? "swiping" : ""}" data-pv-view style="aspect-ratio: 1000 / ${floor.h || 750}">${this._swOn() ? this._swTrack(floor, model, view) : this.stageHtml(floor, { model, view })}</div>${this._tipHtml(floor, model)}${zoom}</div>${missing}${empty}${this._footHtml(viewer && this.host.planLegend === false ? "" : this._legend(), edit)}</div>`;
+      <div class="ag-pl-viewbox ${this.unlocked ? "free" : ""}" style="--plh: ${floor.h || 750}"><div class="ag-pl-view ${this.unlocked ? "free" : ""} ${PlanUi.viewIsDefault(view) ? "" : "zoomed"} ${this._swOn() ? "swiping" : ""}" data-pv-view style="aspect-ratio: 1000 / ${floor.h || 750}">${this._swOn() ? this._swTrack(floor, model, view) : this.stageHtml(floor, { model, view })}</div>${this._tipHtml(floor, model)}${zoom}</div>${missing}${empty}${this._footHtml(viewer && this.host.planLegend === false ? "" : this._legend(), edit)}</div>`;
     if (viewer) return main;
     return `<div class="ag-pl-grid">${main}<div class="ag-pl-side">${this._roomCard(floor, model)}${this._activeCard(rows, model)}</div></div>`;
   }
