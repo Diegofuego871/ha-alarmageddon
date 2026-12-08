@@ -122,37 +122,26 @@ for (const mobile of [false, true]) {
     check(`${tag}: frisch entsperrt, nichts verändert: die Diskette ist gesperrt`, await s.ev("return r.querySelector('.ag-pl-card [data-pv=view-keep]').disabled"));
     const tintOff = await tint();
     check(`${tag}: gesperrt sieht die Kachel anders aus als wählbar`, tintOff !== tintOn, `${tintOn} / ${tintOff}`);
-    // 1.139.0 (Wunsch des Nutzers 2026-12-04): kein Info-Knopf und kein "Fixieren" mehr, nur ein Knopf zum Merken direkt rechts neben den
-    // Stockwerken, weit weg vom Schloss; überall gleich (Computer, Tablet, Handy). Seit 1.172.0 (Mockup diskette-auge-v1, Variante E, Entscheid des
-    // Nutzers 2026-12-07) eckig mit Kachel wie "Ansicht": Ecken 12 px, Symbol Auge mit Diskette in der Kachel, ohne Text
-    const row = await s.ev(`const h=r.querySelector('.ag-pl-card .ag-pl-head'); const k=h.querySelector('[data-pv=view-keep]'); const strip=h.querySelector('.ag-pl-strip'); const lock=h.querySelector('[data-pv=lock]');
-      const kb=k.getBoundingClientRect(), sb=strip.getBoundingClientRect(), lb=lock.getBoundingClientRect();
-      return { inFloors: !!k.closest('.ag-pl-floors'), tile: k.classList.contains('ag-toolbtn') && Math.abs(kb.width - kb.height) < 1.5 && parseFloat(getComputedStyle(k).borderTopLeftRadius) === 12, tint: getComputedStyle(k.querySelector(':scope > svg')).backgroundColor, disk: !!k.querySelector(':scope > svg mask#ag-vs') && !k.textContent.trim(),
-        nextToFloors: Math.abs(kb.left - sb.right) < 16 && Math.abs((kb.top + kb.height / 2) - (sb.top + sb.height / 2)) < 3, farFromLock: lb.top >= kb.bottom + 8 ? 999 : lb.left - kb.right, info: !!h.querySelector('[data-pv=lock-info]'), hint: !!r.querySelector('.ag-pl-card [data-pv-lockhint]'),
-        btns: [...h.querySelectorAll('.ag-pl-headbtns > *')].map((x) => x.dataset.pv).join(), label: k.getAttribute('aria-label'), size: [kb.width, kb.height, lb.width, lb.height].map(Math.round).join() }`);
-    // 1.156.2 (Wunsch des Nutzers 2026-12-05): der Knopf ist so gross wie das Schloss (44 px)
-    check(`${tag}: der Knopf "Ansicht speichern" ist gleich gross wie das Schloss (44 px)`, row.size === "44,44,44,44", row.size);
-    check(`${tag}: entsperrt: nur der eckige Knopf mit Kachel (Auge mit Diskette) direkt neben den Stockwerken, ohne Text, kein Info-Knopf, oben rechts nur das Schloss (seit 1.168.0)`, row.inFloors && row.tile && row.disk && row.nextToFloors && !row.info && !row.hint && row.btns === "lock" && row.label === (lang === "de" ? "Ansicht auf diesem Gerät speichern" : "Save this view on this device"), JSON.stringify(row));
-    // Seit 1.168.0 steht oben rechts nur noch das Schloss: bei drei Stockwerken passt am Handy alles in eine Zeile; es gilt derselbe Abstand wie bei zwei (30 px)
-    check(`${tag}: die Diskette hat deutlich Abstand zum Schloss (gleiche Zeile mindestens 30 px, sonst eine eigene Zeile darunter)`, row.farFromLock >= 30, String(row.farFromLock));
-    // 1.168.0 (Mockup plan-bearbeiten-knopf-v1, Entscheid des Nutzers 2026-12-07: A am Computer, B am Handy): "Plan bearbeiten" unten rechts in der Karte,
-    // eckig mit Text; am Computer in der Zeile der Legende, am Handy darunter in einer eigenen Zeile mit Trennlinie (seit 1.183.0 halb so breit, rechtsbündig)
-    const editFoot = await s.ev(`const c=r.querySelector('.ag-pl-card'); const b=c.querySelector('.ag-pl-cardfoot [data-pv=edit]'); const l=c.querySelector('.ag-pl-cardfoot .ag-pl-legend'); if (!b || !l) return null;
-      const bb=b.getBoundingClientRect(), lb=l.getBoundingClientRect(), cb=c.getBoundingClientRect(), row=c.querySelector('.ag-pl-editrow');
-      return { tool: b.classList.contains('ag-toolbtn'), radius: parseFloat(getComputedStyle(b).borderRadius), text: b.textContent.trim(), fits: b.scrollWidth <= b.clientWidth + 1, h: Math.round(bb.height),
-        sameRow: bb.top < lb.bottom && bb.bottom > lb.top, rightOfLegend: bb.left >= lb.right - 1, below: bb.top >= lb.bottom, rightGap: Math.round(cb.right - bb.right), wide: bb.width / (cb.width - 2 * (bb.left - cb.left)),
-        half: Math.round(bb.width / row.getBoundingClientRect().width * 1000) / 1000, flushRight: Math.abs(row.getBoundingClientRect().right - bb.right) < 1, line: getComputedStyle(row).borderTopStyle, last: c.lastElementChild === c.querySelector('.ag-pl-cardfoot'), flush: Math.abs(lb.left - c.querySelector('.ag-pl-head').getBoundingClientRect().left) < 2 }`);
-    check(`${tag}: "Plan bearbeiten" steht in der Fusszeile der Karte, eckig, mit Text, ganz lesbar; die Legende beginnt bündig mit dem Kopf der Karte`, editFoot && editFoot.tool && editFoot.radius === 12 && editFoot.flush && editFoot.text === (lang === "de" ? "Plan bearbeiten" : "Edit plan") && editFoot.fits && editFoot.last, JSON.stringify(editFoot));
-    // Seit 1.183.0 (Wunsch des Nutzers 2026-12-08: "den Button nur bis zur Mitte, rechtsbündig") halb so breit wie die Zeile, rechts
-    if (mobile) check(`${tag}: am Handy eine eigene Zeile unter der Legende mit Trennlinie, der Knopf halb so breit, rechtsbündig, mindestens 44 px hoch`, editFoot && editFoot.below && editFoot.line === "solid" && Math.abs(editFoot.half - 0.5) < 0.01 && editFoot.flushRight && editFoot.h >= 44, JSON.stringify(editFoot));
-    else check(`${tag}: am Computer Legende links, der Knopf rechts in derselben Zeile`, editFoot && editFoot.sameRow && editFoot.rightOfLegend && editFoot.line === "none" && editFoot.rightGap < 40, JSON.stringify(editFoot));
+    // 1.185.0 (Mockup plan-steuerung-v1, Entscheide des Nutzers 2026-12-08): "Ansicht speichern" steht in der Zeile unter dem Plan (1.139.0 bis 1.184.x neben den
+    // Stockwerken), eckig mit Kachel, 44 px hoch; oben rechts nur das Schloss, kein Info-Knopf. Lage und Texte der Zeile prüft planctl-e2e.mjs
+    const row = await s.ev(`const c=r.querySelector('.ag-pl-card'); const k=c.querySelector('[data-pv=view-keep]'); const kb=k.getBoundingClientRect(), lb=c.querySelector('.ag-pl-head [data-pv=lock]').getBoundingClientRect();
+      return { inCtl: !!k.closest('.ag-pl-ctl'), inHead: !!k.closest('.ag-pl-head'), tile: k.classList.contains('ag-toolbtn') && parseFloat(getComputedStyle(k).borderTopLeftRadius) === 12, info: !!c.querySelector('[data-pv=lock-info]'),
+        btns: [...c.querySelectorAll('.ag-pl-headbtns > *')].map((x) => x.dataset.pv).join(), size: [Math.round(kb.height), Math.round(lb.width), Math.round(lb.height)].join() }`);
+    check(`${tag}: "Ansicht speichern" in der Zeile unter dem Plan, eckig mit Kachel, 44 px hoch; oben rechts nur das Schloss (44 px), kein Info-Knopf`, row.inCtl && !row.inHead && row.tile && !row.info && row.btns === "lock" && row.size === "44,44,44", JSON.stringify(row));
+    // "Plan bearbeiten" steht rechts in derselben Zeile (mit geschlossenem Schloss allein), eckig, mit Text; die Legende darunter
+    await s.tap('.ag-pl-card [data-pv="lock"]');
+    await s.waitFor("return !r.querySelector('.ag-pl-card .ag-pl-ctl .ag-pl-zoom')");
+    await s.page.waitForTimeout(200);
+    const editFoot = await s.ev(`const c=r.querySelector('.ag-pl-card'); const b=c.querySelector('.ag-pl-ctl [data-pv=edit]'); if (!b) return null; const bb=b.getBoundingClientRect(), rb=c.querySelector('.ag-pl-ctl').getBoundingClientRect();
+      return { tool: b.classList.contains('ag-toolbtn'), radius: parseFloat(getComputedStyle(b).borderRadius), text: b.textContent.trim(), fits: b.scrollWidth <= b.clientWidth + 1, h: Math.round(bb.height), right: Math.abs(rb.right - bb.right) < 1,
+        legendBelow: c.querySelector('.ag-pl-legend').getBoundingClientRect().top >= bb.bottom }`);
+    check(`${tag}: "Plan bearbeiten" rechts in der Zeile unter dem Plan, eckig, mit Text, ganz lesbar, 44 px hoch; die Legende darunter`, editFoot && editFoot.tool && editFoot.radius === 12 && editFoot.text === (lang === "de" ? "Plan bearbeiten" : "Edit plan") && editFoot.fits && editFoot.h === 44 && editFoot.right && editFoot.legendBelow, JSON.stringify(editFoot));
+    await s.tap('.ag-pl-card [data-pv="lock"]');
+    await s.waitFor("return !!r.querySelector('.ag-pl-card .ag-pl-ctl .ag-pl-zoom')");
     if (mobile) {
-      // Zwei Stockwerke wie beim Nutzer: alles auf einer Zeile, und die Diskette steht trotzdem weit weg vom Schloss
       await s.sim("const f=window.__planGet().floors; window.__setPlans(f.slice(0, 2)); return 1");
       await s.ev("r.host._fetch(); return 1");
       await s.waitFor("return r.querySelectorAll('.ag-pl-card [data-pv=floor]').length === 2");
-      const two = await s.ev("const h=r.querySelector('.ag-pl-card .ag-pl-head'); const k=h.querySelector('[data-pv=view-keep]').getBoundingClientRect(); const l=h.querySelector('[data-pv=lock]').getBoundingClientRect(); return { same: Math.abs(k.top - l.top) < 4, gap: l.left - k.right }");
-      check(`${tag}: zwei Stockwerke: Diskette und Schloss auf einer Zeile, mit mindestens 30 px Abstand`, two.same && two.gap >= 30, JSON.stringify(two));
       // 1.155.0 (Wunsch des Nutzers 2026-12-05): das Schloss wie jeder runde Knopf 44 px; seit 1.168.0 steht es allein oben rechts
       const lockSize = await s.ev("const b=r.querySelector('.ag-pl-card .ag-pl-head [data-pv=lock]').getBoundingClientRect(); return [Math.round(b.width), Math.round(b.height)].join()");
       check(`${tag}: das Schloss ist 44 px gross und steht allein oben rechts`, lockSize === "44,44" && !(await s.ev("return !!r.querySelector('.ag-pl-card .ag-pl-head [data-pv=edit]')")), lockSize);
@@ -460,13 +449,13 @@ for (const mobile of [false, true]) {
     await s.tap('#ag-planedit [data-pe="zoom-fit"]');
     await s.tap('#ag-planedit [data-pe="zoom-out"]');
     await s.tap('#ag-planedit [data-pe="zoom-out"]'); // seit 1.133.0 je 10 Prozentpunkte: zweimal bis 80 %
-    check(`${tag}: Editor: der Knopf "Ansicht fixieren" steht bei den Zoomknöpfen`, await s.ev("return !!r.querySelector('#ag-planedit [data-pe-zoom] [data-pe=view-keep]')"));
+    check(`${tag}: Editor: der Knopf "Ansicht als Standard festlegen" steht in der Zeile der Zoomknöpfe (seit 1.185.0 rechts daneben)`, await s.ev("return !!r.querySelector('#ag-planedit .ag-pl-ctl [data-pe-zoom]') && !!r.querySelector('#ag-planedit .ag-pl-ctl [data-pe=view-keep]')"));
     await s.tap('#ag-planedit [data-pe="view-keep"]');
     // 1.117.1 (Meldung des Nutzers 2026-12-02: "löst nicht ein Speichern aus"): die Bestätigung stand hinter dem Fenster, also unsichtbar
     const seen = await s.ev(`const m=r.querySelector('.ag-toast'); if (!m) return null; const b=m.getBoundingClientRect(); const f=r.querySelector('#ag-planedit > .ag-pl-foot').getBoundingClientRect();
       const hit=r.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2); return { text: m.textContent, top: !!hit?.closest('.ag-toast'), in: !!m.closest('#ag-planedit'), above: b.bottom <= f.top, inside: b.left >= 0 && b.right <= innerWidth }`);
     check(`${tag}: Editor: "Ansicht fixieren" bestätigt sichtbar im Fenster, über der Fusszeile`, seen && seen.text.includes(lang === "de" ? "alle Geräte" : "all devices") && seen.top && seen.in && seen.above && seen.inside, JSON.stringify(seen));
-    const frame = await s.ev(`const b=r.querySelector('#ag-planedit [data-pe=view-keep]'); const z=b.closest('.ag-pl-zoom'); const w=(e) => parseFloat(getComputedStyle(e).borderTopWidth) || 0; return { btn: w(b), box: w(z) }`);
+    const frame = await s.ev(`const b=r.querySelector('#ag-planedit [data-pe=view-keep]'); const z=b.closest('.ag-pl-zoom') || b.parentElement; const w=(e) => parseFloat(getComputedStyle(e).borderTopWidth) || 0; return { btn: w(b), box: w(z) }`);
     check(`${tag}: Editor: der Knopf "Ansicht fixieren" steht nie mit eigenem Rahmen in einem Rahmen`, !(frame.btn > 0 && frame.box > 0), JSON.stringify(frame));
     await s.ev("r.querySelector('.ag-toast')?.remove(); return 1");
     // Seit 1.119.0 (Wunsch des Nutzers 2026-12-03): der Ausschnitt gilt für alle Geräte. Er steht im Entwurf des Plans (ein Rückgängig-Schritt,

@@ -138,7 +138,7 @@ for (const lang of ["de", "en"]) {
     await s.tap('[data-pv="edit"]');
     await s.waitFor("return !!r.querySelector('#ag-planedit .ag-pl-stage')");
     // Seit 1.168.1 (Meldung des Nutzers 2026-12-07: die Leiste deckte Griffe und die Grösse ab) stehen beide unter der Fläche, nie auf dem Plan
-    const m = await s.ev("const g=(q)=>r.querySelector('#ag-planedit '+q).getBoundingClientRect(); const v=g('.ag-pl-vp'), h=g('.ag-pl-vphint'), z=g('.ag-pl-zoom'); return { vp: Math.round(v.width), free: h.right <= z.left || h.bottom <= z.top, below: h.top >= v.bottom && z.top >= v.bottom, inside: z.left >= v.left - 1 && z.right <= v.right + 1 && h.left >= v.left - 1, gap: Math.round(Math.min(h.top, z.top) - v.bottom), vpH: Math.round(v.height) }");
+    const m = await s.ev("const g=(q)=>r.querySelector('#ag-planedit '+q).getBoundingClientRect(); const v=g('.ag-pl-vp'), h=g('.ag-pl-vphint'), z=g('.ag-pl-zoom'); return { vp: Math.round(v.width), free: h.right <= z.left || h.bottom <= z.top || z.bottom <= h.top, below: h.top >= v.bottom && z.top >= v.bottom, inside: z.left >= v.left - 1 && z.right <= v.right + 1 && h.left >= v.left - 1, gap: Math.round(Math.min(h.top, z.top) - v.bottom), vpH: Math.round(v.height) }");
     check(`${lang}/Computer ${width} px: Hinweis und Zoomleiste stehen unter der Fläche (nie auf dem Plan), überdecken sich nie, in der Breite der Fläche`, m.free && m.below && m.inside && m.gap >= 4 && m.gap <= 16 && m.vpH >= 300, J(m));
     await s.ctx.close();
   }

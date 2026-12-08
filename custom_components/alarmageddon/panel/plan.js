@@ -232,7 +232,8 @@ export class PlanUi {
     if (el) el.style.cssText = `${el.style.cssText.split("/*v*/")[0]}/*v*/${PlanUi.viewStyle(c)}`;
     this._frame()?.classList.toggle("zoomed", !PlanUi.viewIsDefault(c));
     const label = this.host._root.querySelector(".ag-pl-card [data-pv-part=zoomlabel]");
-    if (label) label.textContent = `${Math.round(c.z * 100)} %`;
+    // Solange jemand im Feld tippt, bleibt stehen, was er tippt
+    if (label && !label.matches(":focus")) label.value = String(Math.round(c.z * 100));
     if (save) this._saveViews();
     this._paintKeep();
   }
@@ -282,6 +283,47 @@ export class PlanUi {
     this._setView(floor, { z, x: fx - (fx - v.x) * k, y: fy - (fy - v.y) * k }, save);
   }
 
+  // Zoom als Zahl (1.184.0, Wunsch des Nutzers 2026-12-08, wie im Editor): das Feld nimmt ganze Prozent an, alles andere stellt den Stand von jetzt wieder her
+  _zoomTo(percent) {
+    const floor = this.current();
+    const p = Number(percent);
+    if (floor && this.unlocked && Number.isFinite(p) && p > 0) {
+      const v = this.viewOf(floor);
+      this._zoomView(floor, Math.min(VIEW_ZOOM_MAX, Math.max(VIEW_ZOOM_MIN, Math.round(p) / 100)) / v.z, 0.5, 0.5);
+    }
+    const label = this.host._root.querySelector(".ag-pl-card [data-pv-part=zoomlabel]");
+    if (label && floor) label.value = String(Math.round(this.viewOf(floor).z * 100));
+  }
+
+  onChange(el) {
+    if (el.dataset?.pv !== "zoom-value") return false;
+    this._zoomTo(el.value.replace(/[^0-9]/g, ""));
+    return true;
+  }
+
+  // Enter im Zahlfeld übernimmt den Wert (das Feld gibt den Fokus ab)
+  onKeyDown(ev) {
+    const t = ev.target;
+    if (ev.key !== "Enter" || t?.dataset?.pv !== "zoom-value") return false;
+    ev.preventDefault();
+    t.blur();
+    return true;
+  }
+
+  // Tippt jemand gerade eine Zahl, zeichnet die Ansicht nie neu (das Feld verlöre den Fokus)
+  // Sicher seit 1.186.0: nur bei offenem Schloss und nur für das Feld, das gerade im Bild steht. Auf dem iPhone behält ein Feld den Fokus oft auch nach einem
+  // Tipp anderswo; darum löst jeder Tipp ausserhalb des Feldes und das Schliessen des Schlosses den Fokus selbst (_releaseZoom), nie hängt das Neuzeichnen.
+  typingZoom() {
+    if (!this.unlocked) return false;
+    const a = this.host._root.activeElement;
+    return !!(a?.isConnected && a.matches?.(".ag-pl-card [data-pv=zoom-value]"));
+  }
+
+  _releaseZoom(target) {
+    const a = this.host._root.activeElement;
+    if (a?.matches?.(".ag-pl-card [data-pv=zoom-value]") && a !== target) a.blur();
+  }
+
   _frame() {
     return this.host._root.querySelector(".ag-pl-card [data-pv-view]");
   }
@@ -289,6 +331,7 @@ export class PlanUi {
   // ----- Zeiger in der Ansicht (nur bei offenem Schloss): Ziehen verschiebt, zwei Finger und das Mausrad zoomen -----
 
   onPointerDown(ev) {
+    this._releaseZoom(ev.target);
     const frame = ev.target.closest?.(".ag-pl-card [data-pv-view]");
     if (!frame) return;
     if (!frame.__agWheel) {
@@ -1025,10 +1068,6 @@ export class PlanUi {
   }
 
   // Fusszeile der Karte: Legende links, "Plan bearbeiten" rechts (am Handy darunter in einer eigenen Zeile); ohne Knopf (Karte fürs Dashboard) nur die Legende
-  _footHtml(legend, edit) {
-    return edit ? `<div class="ag-pl-cardfoot">${legend}${edit}</div>` : legend;
-  }
-
   _legend() {
     const t = (k) => esc(this._t(k));
     return `<div class="ag-pl-legend"><span><i class="l0"></i>${t("plLegendCalm")}</span><span><i class="l1"></i>${t("plLegendWarn")}</span><span><i class="l2"></i>${t("plLegendAlarm")}</span><span><i class="l4">${BAT_LOW}</i>${t("plLegendLow")}</span><span><i class="l3"></i>${t("plLegendGone")}</span></div>`;
@@ -1067,28 +1106,33 @@ export class PlanUi {
       const badge = a.n ? `<span class="ag-pl-badge ${a.alarm ? "alarm" : ""}" aria-label="${t("plFloorBadge", { count: a.n, floor: f.name })}">${a.n}</span>` : "";
       return `<button role="tab" data-pv="floor" data-id="${esc(f.id)}" class="${f.id === floor.id ? "on" : ""} ${f.id === this._swArmedId ? "armed" : ""}" aria-selected="${f.id === floor.id}" title="${esc(f.name)}">${floorIcon(f)}<span>${esc(narrow ? f.short : f.name)}</span>${badge}</button>`;
     }).join("")}${pill}</div>`;
-    // "Plan bearbeiten" steht unten rechts in der Karte (1.168.0, Mockup plan-bearbeiten-knopf-v1, Entscheid des Nutzers 2026-12-07: A am Computer, B am
-    // Handy): oben rechts gehört allein dem Schloss, links neben den Stockwerken der Diskette; eckig mit Text wie die übrigen Werkzeugknöpfe
-    const edit = viewer ? "" : `<div class="ag-pl-editrow"><button class="ag-btn ag-toolbtn ag-pl-editbtn" data-pv="edit">${ic("pencil", 18)}<span>${t("plEditTitle")}</span></button></div>`;
+    // Steuerung unter dem Plan (1.185.0, Mockup plan-steuerung-v1, Entscheide des Nutzers 2026-12-08): eine Zeile direkt unter dem Plan, links die Zoom-Leiste
+    // (nur, wenn sie wirkt: Schloss offen), rechts die Knöpfe. Schloss zu: "Plan bearbeiten". Schloss offen: "Ansicht auf diesem Gerät speichern" und "Plan
+    // bearbeiten" (am Computer beide mit Text; am Handy "Speichern" mit Text im freien Platz und der Stift allein, Variante D). Passt ein Text nicht, stehen nur
+    // die Symbole da und teilen sich den Platz zu gleichen Teilen (fitCtl in common.js). Vorher: Diskette neben den Stockwerken, Zoom im Plan schwebend,
+    // "Plan bearbeiten" unter der Legende (1.168.0).
+    const penOnly = this.unlocked && narrow;
+    const edit = viewer
+      ? ""
+      : `<button class="ag-btn ag-toolbtn ag-pl-ctlbtn ag-pl-editbtn${penOnly ? " icon" : ""}" data-pv="edit"${penOnly ? "" : " data-fit"} title="${t("plEditTitle")}" aria-label="${t("plEditTitle")}">${ic("pencil", 18)}${penOnly ? "" : `<span>${t("plEditTitle")}</span>`}</button>`;
     if (this.tip && !floor.marks.some((mk) => mk.e === this.tip)) this.tip = null;
     const view = this.viewOf(floor);
     const lock = `<button class="ag-iconbtn ag-pl-lock ${this.unlocked ? "on" : ""} ${this._lockMoving() === null ? "" : "go"}" ${this._lockMoving() === null ? "" : `style="--lk-d:-${this._lockMoving()}ms"`} data-pv="lock" aria-pressed="${this.unlocked}" title="${t(this.unlocked ? "plLockClose" : "plLockOpen")}" aria-label="${t(this.unlocked ? "plLockClose" : "plLockOpen")}">${this._lockIcon()}</button>`;
     const zoom = this.unlocked
       ? `<div class="ag-pl-zoom" data-pv-zoom role="group" aria-label="${t("plZoom")}"><button class="ag-iconbtn" data-pv="zoom-out" title="${t("plZoomOut")}" aria-label="${t("plZoomOut")}">${ic("minus", 20)}</button>
-        <b data-pv-part="zoomlabel">${Math.round(view.z * 100)} %</b><button class="ag-iconbtn" data-pv="zoom-in" title="${t("plZoomIn")}" aria-label="${t("plZoomIn")}">${ic("plus", 20)}</button>
+        <label class="ag-pl-zoomin" title="${t("plZoomValue")}"><input type="text" inputmode="numeric" maxlength="4" autocomplete="off" data-pv="zoom-value" data-pv-part="zoomlabel" value="${Math.round(view.z * 100)}" aria-label="${t("plZoomValue")}"><span>%</span></label><button class="ag-iconbtn" data-pv="zoom-in" title="${t("plZoomIn")}" aria-label="${t("plZoomIn")}">${ic("plus", 20)}</button>
         <button class="ag-iconbtn" data-pv="zoom-fit" title="${t("plZoomFit")}" aria-label="${t("plZoomFit")}">${ic("fit", 20)}</button></div>`
       : "";
-    // Entsperrt (1.139.0, Wunsch des Nutzers 2026-12-04, ersetzt Info-Knopf und "Fixieren" aus 1.135.0): nur ein Knopf zum Merken der Ansicht, direkt
-    // rechts neben den Stockwerken und damit weit weg vom Schloss (am Handy traf man sonst leicht den falschen Knopf); überall gleich. Seit 1.172.0
-    // (Mockup `diskette-auge-v1`, Variante E, Entscheid des Nutzers 2026-12-07) eckig mit Kachel wie "Ansicht", Symbol Auge mit Diskette, ohne Text
+    // Entsperrt: Ausschnitt auf diesem Gerät merken (seit 1.139.0; seit 1.185.0 in der Zeile unter dem Plan statt neben den Stockwerken), ohne Änderung gesperrt
     const keep = this.unlocked
-      ? `<button class="ag-btn ag-toolbtn ag-pl-save" data-pv="view-keep" title="${t("plViewKeep")}" aria-label="${t("plViewKeep")}" ${this.viewChanged() ? "" : "disabled"}>${ic("viewSave", 20)}</button>`
+      ? `<button class="ag-btn ag-toolbtn ag-pl-ctlbtn ag-pl-keepbtn" data-pv="view-keep" data-fit title="${t("plViewKeep")}" aria-label="${t("plViewKeep")}" ${this.viewChanged() ? "" : "disabled"}>${ic("viewSave", 18)}<span>${t(narrow ? "plViewKeepShort" : "plViewKeep")}</span></button>`
       : "";
+    const ctl = zoom || keep || edit ? `<div class="ag-pl-ctl">${zoom}<span class="ag-pl-ctlbtns">${keep}${edit}</span></div>` : "";
     const missing = floor.image && this.img(floor.image) === "error" ? `<div class="ag-pl-note warn">${ic("alert", 18)}<span>${t("plMissingImage")}</span></div>` : "";
     const empty = !viewer && !floor.marks.length && !floor.rooms.length ? `<div class="ag-pl-note">${ic("info", 18)}<span><b>${t("plFloorEmpty")}</b> ${t("plFloorEmptyText")}</span></div>` : "";
     // data-pv="card": ein Klick auf eine leere Stelle der Karte hebt die Auswahl eines Raums auf (Wunsch des Nutzers 2026-12-01)
-    const main = `<div class="ag-card ag-pl-card" data-pv="card"><div class="ag-pl-head ${this.unlocked ? "unl" : ""}"><div class="ag-pl-floors"><span class="ag-oav on" aria-hidden="true">${ic("layers", 20)}</span>${strip}${keep}</div><span class="ag-wf-btns ag-pl-headbtns">${lock}</span></div>
-      <div class="ag-pl-viewbox ${this.unlocked ? "free" : ""}" style="--plh: ${floor.h || 750}"><div class="ag-pl-view ${this.unlocked ? "free" : ""} ${PlanUi.viewIsDefault(view) ? "" : "zoomed"} ${this._swOn() ? "swiping" : ""}" data-pv-view style="aspect-ratio: 1000 / ${floor.h || 750}">${this._swOn() ? this._swTrack(floor, model, view) : this.stageHtml(floor, { model, view })}</div>${this._tipHtml(floor, model)}${zoom}</div>${missing}${empty}${this._footHtml(viewer && this.host.planLegend === false ? "" : this._legend(), edit)}</div>`;
+    const main = `<div class="ag-card ag-pl-card" data-pv="card"><div class="ag-pl-head ${this.unlocked ? "unl" : ""}"><div class="ag-pl-floors"><span class="ag-oav on" aria-hidden="true">${ic("layers", 20)}</span>${strip}</div><span class="ag-wf-btns ag-pl-headbtns">${lock}</span></div>
+      <div class="ag-pl-viewbox ${this.unlocked ? "free" : ""}" style="--plh: ${floor.h || 750}"><div class="ag-pl-view ${this.unlocked ? "free" : ""} ${PlanUi.viewIsDefault(view) ? "" : "zoomed"} ${this._swOn() ? "swiping" : ""}" data-pv-view style="aspect-ratio: 1000 / ${floor.h || 750}">${this._swOn() ? this._swTrack(floor, model, view) : this.stageHtml(floor, { model, view })}</div>${this._tipHtml(floor, model)}</div>${ctl}${missing}${empty}${viewer && this.host.planLegend === false ? "" : this._legend()}</div>`;
     if (viewer) return main;
     return `<div class="ag-pl-grid">${main}<div class="ag-pl-side">${this._roomCard(floor, model)}${this._activeCard(rows, model)}</div></div>`;
   }
@@ -1157,6 +1201,7 @@ export class PlanUi {
       this.tip = null;
       this.host._renderList();
     } else if (act === "lock") {
+      this._releaseZoom(null);
       // Seit 1.117.0 (Wunsch des Nutzers 2026-12-02): das Schloss allein merkt nichts. Wer nur umherfährt und es wieder schliesst, bekommt die
       // gemerkte Ansicht zurück; nur "Ansicht fixieren" speichert den Ausschnitt.
       this.unlocked = !this.unlocked;
@@ -1170,6 +1215,8 @@ export class PlanUi {
       this.unlocked = false;
       this.host._renderList();
       this.host._toast(this._t("plViewKept"));
+    } else if (act === "zoom-value") {
+      el.select?.();
     } else if (act === "zoom-in" || act === "zoom-out" || act === "zoom-fit") {
       const floor = this.current();
       if (floor && this.unlocked) {

@@ -11,7 +11,7 @@
 const V = new URL(import.meta.url).search;
 const { pickLang, translate } = await import(`./strings.js${V}`);
 const { CSS } = await import(`./styles.js${V}`);
-const { ic, esc, LOW_BATTERY, fmtStamp, accentColor, motionColor, MOTION_FALLBACK, isConnectionError } = await import(`./common.js${V}`);
+const { ic, esc, fitCtl, LOW_BATTERY, fmtStamp, accentColor, motionColor, MOTION_FALLBACK, isConnectionError } = await import(`./common.js${V}`);
 const { installSeg } = await import(`./seg.js${V}`);
 
 const KEY = "card"; // Kennung der Anlage innerhalb der Karte (die echte kennt ein Benutzer ohne Administratorrechte nicht)
@@ -71,6 +71,10 @@ class AlarmageddonPlanCard extends HTMLElement {
     this._root.innerHTML = `<style>${CSS}${PLAN_CARD_CSS}</style><div class="ag-plc"></div>`;
     this._wrap = this._root.querySelector(".ag-plc");
     this._root.addEventListener("click", (ev) => this._onClick(ev));
+    this._root.addEventListener("change", (ev) => {
+      if (ev.target.dataset?.pv) this.plan?.onChange(ev.target);
+    });
+    this._root.addEventListener("keydown", (ev) => this.plan?.onKeyDown(ev));
     this._root.addEventListener("pointerdown", (ev) => this.plan?.onPointerDown(ev));
     this._root.addEventListener("pointerover", (ev) => this.plan?.onPointerOver(ev));
     this._onMove = (ev) => this.plan?.onPointerMove(ev);
@@ -395,6 +399,7 @@ class AlarmageddonPlanCard extends HTMLElement {
   }
 
   _render() {
+    if (this.plan?.typingZoom?.()) return; // das Zahlfeld des Zooms behält den Fokus
     let html;
     try {
       html = this._html();
@@ -406,6 +411,7 @@ class AlarmageddonPlanCard extends HTMLElement {
     this._last = html;
     this._wrap.innerHTML = html;
     this._fit();
+    fitCtl(this._wrap); // Zeile unter dem Plan wie im Panel (1.185.0)
   }
 
   // Im Raster der Abschnitte gibt das Dashboard die Höhe vor: der Plan bekommt, was Kopf, Legende und Ränder der Karte übrig lassen

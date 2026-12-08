@@ -9,7 +9,7 @@ const V = new URL(import.meta.url).search;
 // erschien erst nach einem Dutzend Anfragen hintereinander. panel.html meldet die Dateien zusätzlich vorab an (modulepreload).
 const [
   { pickLang, translate }, { CSS },
-  { ic, esc, MODE_ICON, MODE_KEY, ARMED, DC, GONE, POLL_MS, SOFT_MS, WS_TIMEOUT_MS, errText, isConnectionError, LOW_BATTERY, copyBtn, copyValue, chapter, iconTitle, dangerTitle, askHtml, bkAboutBody, accentColor, motionColor, MOTION_FALLBACK, accentGrid, volumeClamp, volumePaint },
+  { ic, esc, fitCtl, MODE_ICON, MODE_KEY, ARMED, DC, GONE, POLL_MS, SOFT_MS, WS_TIMEOUT_MS, errText, isConnectionError, LOW_BATTERY, copyBtn, copyValue, chapter, iconTitle, dangerTitle, askHtml, bkAboutBody, accentColor, motionColor, MOTION_FALLBACK, accentGrid, volumeClamp, volumePaint },
   { ListUi }, { SensorsUi }, { SystemUi }, { ActionsUi }, { NotifyUi }, { LogUi }, { SensorView }, { loaderHtml, loaderStart }, { filePicked }, { SelfTestUi }, { HealthCheckUi }, { HealthLogView }, { WizardUi }, { GroupsUi }, { PlanUi }, { PlanEditUi }, { ReplayUi }, { installSeg },
 ] = await Promise.all(["strings", "styles", "common", "list", "sensors", "system", "actions", "notify", "log", "sensorview", "loader", "customsounds", "selftest", "healthcheck", "healthlog", "wizard", "groups", "plan", "planedit", "replay", "seg"].map((name) => import(`./${name}.js${V}`)));
 /** Nach so langer Abwesenheit startet das Panel wieder auf der Übersicht (Merkzettel für Reiter und Unterreiter) */
@@ -163,6 +163,7 @@ class AlarmageddonPanel extends HTMLElement {
     });
     this._root.addEventListener("keydown", (ev) => {
       if (this.planEdit.onKeyDown(ev)) return;
+      if (this.plan.onKeyDown(ev)) return;
       if (this.list.onKeyDown(ev)) return;
       // Einrichtungsassistent: Escape fragt "Später?" (nur ohne offenes Fenster, das Escape selbst schliesst)
       if (ev.key === "Escape" && this.wizard.active && !this._root.querySelector("dialog[open]")) {
@@ -872,6 +873,7 @@ class AlarmageddonPanel extends HTMLElement {
     if (!c) return;
     window.cancelAnimationFrame(this._stickyRaf);
     this._stickyRaf = window.requestAnimationFrame(() => {
+      fitCtl(this._content); // Zeile unter dem Plan: Texte nur, wenn sie passen (1.185.0)
       // Übersicht: auch die Karten der Anlagen bleiben stehen, aber nur wenn das Fenster hoch genug ist (sonst bliebe zu wenig für die Liste)
       c.style.setProperty("--ag-ch", `${c.clientHeight}px`); // Höhe des Bereichs: das Blatt neben der Tabelle scrollt darin
       const tall = c.clientHeight >= 760 && !this.hasAttribute("compact") && !this.hasAttribute("narrow");
@@ -1078,6 +1080,7 @@ class AlarmageddonPanel extends HTMLElement {
     const toolsEl = this._view?.querySelector(".ag-ov-tools");
     const listEl = this._view?.querySelector(".ag-ov-list");
     if (!toolsEl || !listEl) return;
+    if (this.plan?.typingZoom?.()) return; // das Zahlfeld des Zooms behält den Fokus
     const rows = this.list.rows();
     toolsEl.dataset.layout = this.list.view.layout; // bei "Plan" fällt die Gruppierung weg (CSS)
     this._setHtml(toolsEl.querySelector(".ag-lchips"), this.list.chipsHtml(rows));
@@ -2457,6 +2460,7 @@ class AlarmageddonPanel extends HTMLElement {
     }
     const el = ev.target;
     if (el.dataset?.pe && this.planEdit.onChange(el)) return;
+    if (el.dataset?.pv && this.plan.onChange(el)) return;
     if (el.dataset?.wz && this.wizard.onChange(el)) return;
     if (el.dataset?.grp && this.groups.onChange(el)) return;
     // Eigene Töne: Datei gewählt (im Fenster eines Tonschritts oder im Fenster "Eigene Töne"); der Name steht sofort neben dem Knopf

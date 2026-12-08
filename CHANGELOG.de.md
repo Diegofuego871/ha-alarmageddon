@@ -7,6 +7,16 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [1.186.0] - 2026-12-08
+
+### Hinzugefügt
+
+- Alles rund um den Plan aus 1.184.0 bis 1.185.1 ist zurück, nachdem die Ursache des fehlerhaften Wischens auf dem iPhone gefunden und behoben ist (1.185.4): die Zeile mit der Steuerung direkt unter dem Plan in Übersicht, Dashboard-Karte und Editor (links die Zoom-Leiste nur, wo sie wirkt, rechts die Knöpfe; am Handy "Speichern" mit Text und der Stift allein), das Feld zum Eintippen des Zooms in der entsperrten Ansicht und im Editor "Ansicht als Standard festlegen" ausgegraut, bis der Plan verschoben oder gezoomt wurde (Wunsch des Nutzers).
+
+### Behoben
+
+- Zoom-Feld der Ansicht: auf dem iPhone behält ein Feld den Fokus oft auch nach einem Tipp anderswo. Ein Tipp ausserhalb des Feldes und das Schliessen des Schlosses lösen den Fokus jetzt immer, und die Ansicht wartet beim Neuzeichnen nie auf das Feld (in 1.184.0 konnte ein hängender Fokus das Neuzeichnen für immer aufhalten).
+
 ## [1.185.4] - 2026-12-08
 
 ### Behoben
@@ -3897,6 +3907,7 @@ Erste Vorabversion: der Kern der Alarmanlage mit Unterstützung für Apple HomeK
 - **Neustart:** Zustand, Verzögerungen und Alarm laufen nach einem Neustart oder beim Ändern der Optionen weiter. Eine Eingangsverzögerung, die während des Neustarts abgelaufen ist, wird zum Alarm. Ein Sensor, der aus "nicht verfügbar" als offen zurückkommt, löst nicht aus.
 - **Sprachen:** Englisch und Deutsch.
 
+[1.186.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.186.0
 [1.185.4]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.185.4
 [1.185.3]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.185.3
 [1.185.2]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.185.2
