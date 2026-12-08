@@ -304,6 +304,7 @@ export class PlanEditUi {
   }
 
   open() {
+    this._keepBaseFor = null; // "Ansicht als Standard festlegen" beginnt ausgegraut (_paintKeep)
     this.entry = this.host._sel;
     const data = this.data;
     this.draft = { floors: clone(data.floors) };
@@ -554,10 +555,14 @@ export class PlanEditUi {
   _zoomHtml() {
     const t = (k) => esc(this._t(k));
     const short = this.host.hasAttribute("narrow");
+    const f = this.floor();
+    const target = this._keepTarget(f);
+    const here = [this.view.z, this.view.x, this.view.y].map((n) => Math.round(n * 100)).join();
+    const off = target === undefined || this._keepBaseFor !== f?.id || here === this._keepBase || JSON.stringify(f?.view || null) === JSON.stringify(target);
     return `<div class="ag-pl-ctl"><div class="ag-pl-zoom" data-pe-zoom role="group" aria-label="${t("plZoom")}"><span class="ag-pl-zoomctl"><button class="ag-iconbtn" data-pe="zoom-out" title="${t("plZoomOut")}" aria-label="${t("plZoomOut")}">${ic("minus", 20)}</button>
       <label class="ag-pl-zoomin" title="${t("plZoomValue")}"><input type="text" inputmode="numeric" maxlength="4" autocomplete="off" data-pe="zoom-value" data-pe-part="zoomlabel" value="${Math.round(this.view.z * 100)}" aria-label="${t("plZoomValue")}"><span>%</span></label><button class="ag-iconbtn" data-pe="zoom-in" title="${t("plZoomIn")}" aria-label="${t("plZoomIn")}">${ic("plus", 20)}</button>
       <button class="ag-iconbtn" data-pe="zoom-fit" title="${t("plZoomFit")}" aria-label="${t("plZoomFit")}">${ic("fit", 20)}</button></span></div>
-      <span class="ag-pl-ctlbtns"><button class="ag-btn ag-toolbtn ag-pl-ctlbtn ag-pl-keep" data-pe="view-keep" data-fit title="${t("plViewKeepAllTip")}" aria-label="${t("plViewKeepAll")}">${ic("viewSave", 18)}<span>${t(short ? "plViewKeepAllShort" : "plViewKeepAll")}</span></button></span></div><div class="ag-pl-vphint">${t("plZoomHint")}</div>`;
+      <span class="ag-pl-ctlbtns"><button class="ag-btn ag-toolbtn ag-pl-ctlbtn ag-pl-keep" data-pe="view-keep" data-fit title="${t("plViewKeepAllTip")}" aria-label="${t("plViewKeepAll")}"${off ? " disabled" : ""}>${ic("viewSave", 18)}<span>${t(short ? "plViewKeepAllShort" : "plViewKeepAll")}</span></button></span></div><div class="ag-pl-vphint">${t("plZoomHint")}</div>`;
   }
 
   // Die Grösse und Lage der Fläche in der Ansicht: 100 % = der ganze Plan passt hinein; das Bild und alles darauf folgt (alles steht in Prozent)
@@ -617,6 +622,7 @@ export class PlanEditUi {
     const label = this.dlg.querySelector("[data-pe-part=zoomlabel]");
     // Solange jemand im Feld tippt, bleibt stehen, was er tippt
     if (label && !label.matches(":focus")) label.value = String(Math.round(this.view.z * 100));
+    this._paintKeep();
   }
 
   // Zoom als Zahl (1.133.0, Wunsch des Nutzers): das Feld nimmt ganze Prozent an, alles andere stellt den Stand von jetzt wieder her
@@ -659,14 +665,42 @@ export class PlanEditUi {
   // "Ansicht fixieren" im Editor: der Ausschnitt, den man hier mit Zoom und Verschieben eingestellt hat, wird zur Ansicht dieses Stockwerks.
   // Seit 1.119.0 (Wunsch des Nutzers 2026-12-03) für alle Geräte und Nutzer: er steht im Plan (`view`, Promille), ist ein Schritt des Entwurfs
   // (Rückgängig, zählt als Änderung) und gilt nach "Speichern". Was dieses Gerät mit dem Schloss selbst gemerkt hatte, fällt weg.
-  keepView() {
-    const f = this.floor();
+  // Der Ausschnitt der Fläche als Ansicht des Stockwerks (in Tausendsteln, wie gespeichert); null = der ganze Plan
+  _keepTarget(f) {
     const fit = this._fit;
-    if (!f || !fit) return;
+    if (!f || !fit) return undefined;
     const z = this.view.z;
     const v = this.plan._clampView({ z, x: 0.5 - z / 2 + this.view.x / fit, y: 0.5 - z / 2 + this.view.y / ((fit * f.h) / W) });
     const view = { z: Math.round(v.z * 1000), x: Math.round(v.x * 1000), y: Math.round(v.y * 1000) };
-    const plain = view.z === 1000 && view.x === 0 && view.y === 0;
+    return view.z === 1000 && view.x === 0 && view.y === 0 ? null : view;
+  }
+
+  // "Ansicht als Standard festlegen" ist ausgegraut, bis man den Plan im Editor verschiebt oder zoomt (1.185.1, Wunsch des Nutzers 2026-12-08: "ausgrauen bis
+  // zum Zeitpunkt, wo man es schiebt, und dann beginnt sie drückbar zu werden", wie "Ansicht auf diesem Gerät speichern" in der Übersicht); gemalt bei jedem
+  // Zoomen und Verschieben
+  _paintKeep() {
+    const btn = this.dlg?.querySelector("[data-pe=view-keep]");
+    if (!btn) return;
+    const f = this.floor();
+    const target = this._keepTarget(f);
+    if (target === undefined) return;
+    // Ausgangspunkt: der Ausschnitt beim Öffnen des Editors, beim Wechsel des Stockwerks und nach dem Festlegen (auch eine auf diesem Gerät gemerkte Ansicht)
+    // (gemessen am Ausschnitt selbst, nicht an seinem Wert im Plan: eine andere Grösse des Fensters verschiebt nichts)
+    const here = [this.view.z, this.view.x, this.view.y].map((n) => Math.round(n * 100)).join();
+    if (this._keepBaseFor !== f.id) {
+      this._keepBaseFor = f.id;
+      this._keepBase = here;
+    }
+    const off = here === this._keepBase || JSON.stringify(f.view || null) === JSON.stringify(target);
+    if (btn.disabled !== off) btn.disabled = off;
+  }
+
+  keepView() {
+    const f = this.floor();
+    const target = this._keepTarget(f);
+    if (target === undefined) return;
+    const plain = target === null;
+    const view = target;
     if (JSON.stringify(f.view || null) !== JSON.stringify(plain ? null : view)) {
       this._edit(() => {
         if (plain) delete f.view;
@@ -675,6 +709,8 @@ export class PlanEditUi {
     }
     delete this.plan.views[f.id];
     this.plan._saveViews();
+    this._keepBaseFor = f.id;
+    this._keepBase = [this.view.z, this.view.x, this.view.y].map((n) => Math.round(n * 100)).join();
     this.render();
     this.host._toast(this._t("plViewKeptAll"));
   }

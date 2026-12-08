@@ -107,15 +107,6 @@ button { font: inherit; color: inherit; }
 /* Einziger Scroll-Container (LEARNINGS: das iframe-Dokument scrollt nie selbst) */
 .ag-content { flex: 1; overflow: auto; overscroll-behavior: contain; padding: 0 var(--ag-px) calc(32px + env(safe-area-inset-bottom, 0px)); display: flex; flex-direction: column; gap: 18px; }
 .ag-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
-/* Nie seitlich wischen (1.185.0, Meldung des Nutzers 2026-12-08 mit Bildschirmfotos vom iPhone: über und unter dem Plan, in der Liste und im Plan-Editor
-   zog ein Wischen nach links oder rechts das ganze Panel mit, nur auf dem Plan nicht, der schon "pan-y" trug). Mit dem Finger geht in jeder senkrechten
-   Rollfläche, in den Fenstern und im Panel selbst nur senkrechtes Scrollen und Zoomen. Ein Rollbereich setzt touch-action für seinen Inhalt zurück, darum
-   steht die Regel an jedem; waagrechte Rollbereiche (Pillen, Stockwerke, breite Tabellen) bleiben frei und geben ein Wischen über ihr Ende hinaus nie
-   weiter. Gesten im Code (Kapsel greifen, Wischen zwischen Stockwerken, Ziehen) bekommen ihre Pointer-Ereignisse wie bisher. Suite noswipe-e2e.mjs */
-:host, dialog, .ag-content, dialog.ag-dlg[open] > .ag-dlg-body, .ag-step-ed, dialog.ag-dlg.ag-cfdlg[open], .ag-sheet > .ag-side-body, dialog.ag-sheetdlg > .ag-side-body,
-.ag-combo-list, .ag-elist, .ag-sv-list, .ag-hl-menu, .ag-wz-side, .ag-xf-scroll, #ag-ntex .ag-ntx-list, .ag-pl-grid > .ag-pl-side, .ag-pl-work > .ag-pl-side,
-.ag-rp-body, .ag-rp-list, .ag-pl-sensorpick, .ag-pl-trayrows { touch-action: pan-y pinch-zoom; }
-.ag-lchips, .ag-pl-strip, .ag-table-wrap, .ag-seg { overscroll-behavior-x: contain; }
 /* Fest beim Scrollen (Abstand und Ebene setzt _stickySync): eigener Grund, und ein Schatten in Grundfarbe deckt die Lücke darunter zu */
 .ag-stk { position: sticky; background: var(--ag-bg); }
 /* Der Grund reicht links und rechts bis an den Rand (1.183.0, Meldung des Nutzers 2026-12-08: "wenn ich runter scrolle, gibt es plötzlich eine Linie links und

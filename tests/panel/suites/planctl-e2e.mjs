@@ -52,6 +52,12 @@ for (const [dev, opt] of SIZES) {
     const std = x.btns.find((b) => b.act === "view-keep");
     check(`${tag}: Editor: Zoom links, "Ansicht als Standard festlegen" rechts`, x.zoom && Math.abs(x.zl - x.left) < 2 && std && Math.abs(std.r - x.right) < 2 && !std.cut, JSON.stringify(x));
     check(`${tag}: Editor: Text ${dev === "Computer" ? "lang" : "kurz oder nur Symbol"}`, dev === "Computer" ? std.text === (lang === "de" ? "Ansicht als Standard festlegen" : "Set view as default") : std.text === (lang === "de" ? "Als Standard" : "As default") || (x.tight && std.text === ""), JSON.stringify(x));
+    // 1.185.1 (Meldung des Nutzers 2026-12-08): "Ansicht als Standard festlegen" ist erst frei, wenn der Ausschnitt von der festgelegten Ansicht abweicht
+    check(`${tag}: Editor: "Ansicht als Standard festlegen" gesperrt, solange nichts verschoben ist`, await s.waitFor("return r.querySelector('dialog[open] [data-pe=view-keep]').disabled"));
+    await s.tap('dialog[open] [data-pe="zoom-in"]');
+    check(`${tag}: Editor: nach dem Zoomen frei`, await s.waitFor("return !r.querySelector('dialog[open] [data-pe=view-keep]').disabled"));
+    await s.tap('dialog[open] [data-pe="view-keep"]');
+    check(`${tag}: Editor: nach dem Festlegen wieder gesperrt`, await s.waitFor("return r.querySelector('dialog[open] [data-pe=view-keep]').disabled"));
     check(`${tag}: Editor ohne Schloss`, await s.ev("return !r.querySelector('dialog[open] [data-pv=lock]')"));
     check(`${tag}: keine Fehler`, s.errors.length === 0, s.errors.join(" | "));
     await s.ctx.close();

@@ -7,7 +7,19 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.185.1] - 2026-12-08
+
+### Changed
+
+- Plan editor: "Set view as default" is greyed out until the plan is moved or zoomed in the editor, and greyed out again after setting it (wish of the user), like "Save this view on this device" in the overview.
+
+### Fixed
+
+- iPhone: the swipe gestures of the panel worked badly since 1.185.0 (report of the user: swiping between floors on the plan, grabbing the capsule of a tab bar and dragging it). The rule of 1.185.0 that allowed only vertical scrolling with the finger is removed again; all gestures work as in 1.184.0. A swipe to the side above or below the plan can move the panel sideways again, as before 1.185.0.
+
 ## [1.185.0] - 2026-12-08
+
+Not released; included in 1.185.1 (without the change against swiping sideways, which 1.185.1 removes again).
 
 ### Changed
 
@@ -3869,7 +3881,7 @@ First pre-release: the alarm core with Apple HomeKit support. The graphical setu
 - **Restart:** state, delays and alarm continue after a restart or when the options change. An entry delay that ran out during the restart becomes an alarm. A sensor that comes back from "unavailable" as open does not trigger.
 - **Languages:** English and German.
 
-[1.185.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.185.0
+[1.185.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.185.1
 [1.184.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.184.0
 [1.183.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.183.1
 [1.183.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.183.0

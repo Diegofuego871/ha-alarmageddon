@@ -666,3 +666,10 @@ herstellt (dann ist der Entwurf sauber und "Abbrechen" gesperrt).
 - Macht eine Korrektur den Code robuster, kann eine Zeile der Mutationsprobe ihren Test verlieren: seit der Gegendienst auch nach einem gescheiterten
   Aufruf vorgemerkt wird, fing `test_a_failing_selftest_never_skips_the_counter_service` den ausgebauten `try` im Selbsttest nicht mehr. Nach einer
   Änderung an `workflow._action` oder `_bounded` die Zeilen mit `tests/test_action_hang.py` gezielt laufen lassen (lokal reichen die neuen Zeilen nicht).
+
+## `touch-action` nie breit an Vorfahren (1.185.1)
+
+1.185.0 setzte `touch-action: pan-y pinch-zoom` an `:host`, `dialog` und jede senkrechte Rollfläche, damit ein Wischen zur Seite das Panel nicht mehr
+verschiebt. Im Nachbau (Chromium, Berührungen über CDP) lief jede Suite grün, auf dem iPhone des Nutzers waren danach die Gesten im Code "sehr buggy":
+Wischen zwischen den Stockwerken auf dem Plan, Greifen und Ziehen der Kapsel. In 1.185.1 wieder entfernt. `touch-action` nur an dem Element setzen, das die
+Geste selbst führt (wie `.ag-pl-view`, `.ag-seg > button.on`); eine Änderung an Gesten nur mit Prüfung auf dem iPhone ausliefern.
