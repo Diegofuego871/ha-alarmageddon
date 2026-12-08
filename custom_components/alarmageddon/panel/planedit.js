@@ -211,6 +211,8 @@ export class PlanEditUi {
     this.place = "open"; // Liste: Reiter "Nicht platziert" (open), "Platziert" (placed) oder "Alle" (all)
     this.align = null; // Vorschlag von "Automatisch ausrichten": { id, pts, base, found, edges }, gilt nur für die gewählte, unveränderte Form
     this._gray = null; // Planbild als Graustufen, je Bild einmal gelesen
+    this.found = null; // Vorschläge von "Räume erkennen" (1.180.0): { floorId, image, base, items: [{ pts, at, on, num, name, sensors }], skipped }
+    this._finding = false;
     this.kind = "all"; // Liste: nur diese Art (Pillen wie in "Sensoren hinzufügen")
     this._lastPos = new Map(); // Form -> Lage des Namens, bevor er ausgeschaltet wurde
     this.redraw = null; // Raum, dessen Form gerade neu gezeichnet wird (Name und Sensoren bleiben)
@@ -317,6 +319,8 @@ export class PlanEditUi {
     this.kind = "all";
     this.align = null;
     this._gray = null;
+    this.found = null;
+    this._finding = false;
     this.sideTab = "sensors";
     this.busy = false;
     this.error = "";
@@ -696,6 +700,8 @@ export class PlanEditUi {
   onPointerDown(ev) {
     if (!this.active) return;
     if (this._floorGrab(ev)) return;
+    // Die Nummer eines Vorschlags von "Räume erkennen" ist ein Knopf: der Klick wählt ihn an oder ab, die Fläche bleibt, wie sie ist
+    if (ev.target.closest?.("[data-pe=found-toggle]")) return;
     // Ein Vorschlag von "Automatisch ausrichten" gilt nur, solange nichts anderes geschieht: ein Griff auf die Fläche verwirft ihn
     if (this.align && ev.target.closest?.("[data-pe-stage]")) {
       this.align = null;
@@ -1426,8 +1432,142 @@ export class PlanEditUi {
 
   // Am Handy steht die Karte der Form unter dem Plan ausserhalb des Bildes: dort stehen die beiden Knöpfe direkt unter dem Plan
   _alignBarHtml(f) {
-    const al = this.host.hasAttribute("narrow") ? this._alignFor(f) : null;
-    return al ? `<div class="ag-pl-alignbar"><span class="ag-pl-alignsum">${ic("alignWall", 18)}<span>${esc(this._t(al.straight ? "plAlignSumStraight" : "plAlignSum", { found: al.found, edges: al.edges, straight: al.straight }))}</span></span>${this._alignBtns()}</div>` : "";
+    const narrow = this.host.hasAttribute("narrow");
+    const al = narrow ? this._alignFor(f) : null;
+    if (al) return `<div class="ag-pl-alignbar"><span class="ag-pl-alignsum">${ic("alignWall", 18)}<span>${esc(this._t(al.straight ? "plAlignSumStraight" : "plAlignSum", { found: al.found, edges: al.edges, straight: al.straight }))}</span></span>${this._alignBtns()}</div>`;
+    // Ebenso die Vorschläge von "Räume erkennen" (1.180.0): Zahl und die beiden Knöpfe direkt unter dem Plan, die Liste steht in der Karte darunter
+    const fd = narrow && !this.drawing ? this._foundFor(f) : null;
+    return fd ? `<div class="ag-pl-alignbar ag-pl-foundbar"><span class="ag-pl-alignsum">${ic("roomsFind", 18)}<span>${esc(this._t("plFoundSum", { n: fd.items.length, k: fd.items.filter((x) => x.on).length }))}</span></span>${this._foundBtns(fd)}</div>` : "";
+  }
+
+  // ----- Räume erkennen (1.180.0, Wunsch des Nutzers 2026-12-08; Mockup "raeume-erkennen-v1", Variante A, Entscheid des Nutzers 2026-12-08) -----
+  // Gerechnet wird im Browser (planrooms.js auf dem Graustufenbild von planalign.grayOf); der Server dekodiert weiterhin nie ein Bild. Das Ergebnis ist
+  // ein Vorschlag: nummeriert und gestrichelt auf dem Plan, angelegt erst mit "Übernehmen" (ein Rückgängig-Schritt), als Zonen "Raum N"; Namen, Zone
+  // oder Bereich gibt man danach mit dem Stift. Die Erkennung läuft auch über einen Plan mit gezeichneten Formen (Bedingung des Nutzers): was schon
+  // gezeichnet ist, bleibt, wie es ist, und wird nie noch einmal vorgeschlagen. Die Vorschläge gelten für dieses Stockwerk, solange seine Formen
+  // unverändert sind; jede Änderung an einer Form verwirft sie.
+  _roomsSig(f) {
+    return JSON.stringify(f.rooms.map((r) => r.pts));
+  }
+
+  _foundFor(f) {
+    const fd = this.found;
+    if (!fd) return null;
+    if (!f || f.id !== fd.floorId || f.image !== fd.image || this.redraw || this._roomsSig(f) !== fd.base) {
+      this.found = null;
+      return null;
+    }
+    return fd;
+  }
+
+  _detectable(f) {
+    return Boolean(f?.image) && typeof this.plan.blobs.get(f.image) === "string";
+  }
+
+  _detectBtn(f) {
+    const ok = this._detectable(f);
+    const tip = this._t(ok ? "plDetectTip" : "plDetectNoImage");
+    return `<button type="button" class="ag-btn ag-toolbtn" data-pe="rooms-detect" ${ok && !this._finding ? "" : "disabled"} title="${esc(tip)}" aria-label="${esc(`${this._t("plDetect")}: ${tip}`)}">${ic("roomsFind", 18)}${esc(this._t(this._finding ? "plDetectBusy" : "plDetect"))}</button>`;
+  }
+
+  _foundBtns(fd) {
+    const k = fd.items.filter((x) => x.on).length;
+    return `<div class="ag-pl-btns ag-pl-acts"><button type="button" class="ag-btn primary" data-pe="found-ok" ${k ? "" : "disabled"}>${ic("check", 18)}${esc(this._t("plFoundOk", { n: k }))}</button><button type="button" class="ag-btn" data-pe="found-no">${ic("close", 18)}${esc(this._t("plFoundNo"))}</button></div>`;
+  }
+
+  _foundCard(f, fd) {
+    const t = (k, v) => esc(this._t(k, v));
+    const k = fd.items.filter((x) => x.on).length;
+    const hint = `${this._t(fd.items.length === 1 ? "plFoundHint1" : "plFoundHint", { n: fd.items.length, name: fd.items[0].name })}${fd.skipped ? ` ${this._t("plFoundSkipped", { n: fd.skipped })}` : ""}`;
+    const rows = fd.items.map((x, i) => `<button type="button" class="ag-pl-row ag-pl-frow ${x.on ? "" : "off"}" data-pe="found-toggle" data-i="${i}" role="checkbox" aria-checked="${x.on}">
+      <span class="ag-box ${x.on ? "on" : ""}">${x.on ? ic("check", 16) : ""}</span><span class="ag-pl-fbadge ${x.on ? "" : "off"}">${x.num}</span>
+      <span class="tx"><b>${esc(x.name)}</b><small>${esc(`${this._t("plKindZone")} · ${this._nSensors(x.sensors)}`)}</small></span></button>`).join("");
+    return `<section class="ag-chap ag-pl-chap"><h3 class="ag-chap-t">${t("plFound")}<span class="ag-t2" data-pe-part="roomscount">${t("plOf", { n: k, total: fd.items.length })}</span></h3><div class="ag-card ag-pl-box" data-pe-rooms data-pe-found-card>
+      <div class="ag-pl-note">${ic("roomsFind", 18)}<span>${esc(hint)}</span></div><div class="ag-pl-frows">${rows}</div>${this.host.hasAttribute("narrow") ? "" : this._foundBtns(fd)}</div></section>`;
+  }
+
+  async _detectRooms() {
+    const f = this.floor();
+    const url = f?.image ? this.plan.blobs.get(f.image) : null;
+    if (!f || typeof url !== "string" || this._finding) return;
+    this._finding = true;
+    this.render();
+    try {
+      const [{ grayOf }, { detectRooms, labelPoint }] = await Promise.all([import(`./planalign.js${V}`), import(`./planrooms.js${V}`)]);
+      const key = `${f.image}:${f.h}`;
+      if (this._gray?.key !== key) this._gray = { key, img: await grayOf(url, W, f.h) };
+      // Das Lesen des Bildes dauert einen Augenblick: gerechnet wird mit dem Stockwerk von jetzt
+      const now = this.floor();
+      if (!this.active || now?.id !== f.id || now.image !== f.image || this._gray?.key !== key) return;
+      const res = detectRooms(this._gray.img, W, now.h, now.rooms.map((r) => r.pts));
+      if (!res.rooms.length) {
+        this.host._toast(res.skipped ? this._t("plDetectNoMore", { n: res.skipped }) : this._t("plDetectNone"));
+        return;
+      }
+      // Jeder Vorschlag bekommt seine Nummer gleich: "Raum 3" auf dem Plan wird als "Raum 3" angelegt (Nummern, die eine Zone schon trägt, fallen aus)
+      const names = new Set(now.rooms.filter((r) => !r.area).map((r) => r.name.toLowerCase()));
+      let n = 1;
+      const items = res.rooms.map((r) => {
+        while (names.has(this._t("plRoomN", { n }).toLowerCase())) n += 1;
+        const num = n;
+        n += 1;
+        return { pts: r.pts, at: labelPoint(r.pts), on: true, num, name: this._t("plRoomN", { n: num }), sensors: now.marks.filter((m) => inPoly([m.x, m.y], r.pts)).length };
+      });
+      this.found = { floorId: now.id, image: now.image, base: this._roomsSig(now), items, skipped: res.skipped };
+      this.sel = null;
+      this.sideTab = "rooms";
+      this._finding = false;
+      this.render();
+      this._showStage();
+    } catch {
+      this.host._toast(this._t("plDetectFailed"));
+    } finally {
+      if (this._finding) {
+        this._finding = false;
+        this.render();
+      }
+    }
+  }
+
+  _foundToggle(i, focus) {
+    const fd = this._foundFor(this.floor());
+    const x = fd?.items[i];
+    if (!x) return;
+    x.on = !x.on;
+    this.render();
+    if (focus) this.dlg?.querySelector(`[data-pe-found-card] [data-pe=found-toggle][data-i="${i}"]`)?.focus({ preventScroll: true });
+  }
+
+  _foundApply() {
+    const f = this.floor();
+    const fd = this._foundFor(f);
+    if (!fd) return;
+    const pick = fd.items.filter((x) => x.on);
+    const free = Math.max(0, (this.limits.rooms || 60) - f.rooms.length);
+    const use = pick.slice(0, free);
+    this.found = null;
+    if (use.length) {
+      this._edit(() => {
+        // Zonen brauchen auf dem Stockwerk verschiedene Namen: ist eine Nummer inzwischen vergeben (umbenannt), nimmt der Raum die nächste freie
+        const names = new Set(f.rooms.filter((r) => !r.area).map((r) => r.name.toLowerCase()));
+        let n = 1;
+        for (const x of use) {
+          let name = x.name;
+          if (names.has(name.toLowerCase())) {
+            while (names.has(this._t("plRoomN", { n }).toLowerCase())) n += 1;
+            name = this._t("plRoomN", { n });
+          }
+          names.add(name.toLowerCase());
+          const room = { id: newId("rm"), name, pts: x.pts.map((p) => [p[0], p[1]]), sensors: [], shape: axisRect(x.pts) ? "rect" : "free" };
+          f.rooms.push(room);
+          // Wie beim Zeichnen: die neue Zone nimmt die Sensoren auf, die in ihr liegen
+          this._adoptInto(f, room);
+        }
+      });
+      this.host._toast(use.length === 1 ? this._t("plFoundMade1") : this._t("plFoundMade", { n: use.length }));
+    }
+    if (pick.length > use.length) this.host._toast(this._t("plFoundLimit", { n: free }));
+    this.render();
   }
 
   // Kanten der anderen Bereiche und Zonen des Stockwerks: an ihnen richtet sich eine Form ebenso aus wie an den Linien des Planbilds (seit 1.176.0)
@@ -2188,6 +2328,13 @@ export class PlanEditUi {
         }
       }
     }
+    // Vorschläge von "Räume erkennen" (1.180.0): gestrichelt mit Nummer, abgewählte grau; nur Anzeige, angelegt wird erst mit "Übernehmen"
+    const fd = d ? null : this._foundFor(f);
+    if (fd) {
+      svg += fd.items.map((x) => `<polygon class="ag-pl-draw ag-pl-found ${x.on ? "" : "off"}" data-pe-found points="${x.pts.map((p) => p.join(",")).join(" ")}"/>`).join("");
+      extra += fd.items.map((x, i) => `<button type="button" class="ag-pl-fnum ${x.on ? "" : "off"}" data-pe="found-toggle" data-i="${i}" style="${pct(x.at)}" aria-pressed="${x.on}"
+        title="${esc(x.name)}" aria-label="${esc(x.name)}">${x.num}</button>`).join("");
+    }
     // Beim Neuzeichnen ist die alte Form schon weg (seit 1.118.0, Wunsch des Nutzers 2026-12-02): nur in der Anzeige, der Entwurf
     // behält den Raum bis "Fertig"; "Abbrechen" zeigt ihn wieder
     const shown = this.redraw ? { ...f, rooms: f.rooms.filter((r) => r.id !== this.redraw) } : f;
@@ -2430,7 +2577,10 @@ export class PlanEditUi {
   // Gesucht wird in allem, was die Zeile zeigt: Name, Art ("Bereich"/"Zone") und die Kennung des Bereichs
   _roomListRows(f) {
     const t = (k, v) => esc(this._t(k, v));
-    if (!f.rooms.length) return `<div class="ag-pl-none ag-t2">${t("plRoomsNone")}</div>`;
+    if (!f.rooms.length) {
+      return `<div class="ag-pl-detect"><p class="ag-t2">${t("plRoomsNone")}</p>${this._detectBtn(f)}<p class="ag-t2">${t(this._detectable(f) ? "plDetectTip" : "plDetectNoImage")}</p>
+        <small class="ag-t2">${t("plDetectOrDraw")}</small></div>`;
+    }
     const rows = f.rooms.filter((r) => matchQuery(this.rq, r.name, this._t(r.area ? "plKindArea" : "plKindZone"), r.area || ""));
     if (!rows.length) return `<div class="ag-pl-none ag-t2">${t("plRoomsNoMatch")}</div>`;
     return rows.map((r) => `<div class="ag-pl-row hit ${this.sel?.kind === "room" && this.sel.id === r.id ? "pick" : ""}" data-pe="room-pick" data-id="${esc(r.id)}" data-kind="${r.area ? "area" : "zone"}"><span class="ag-av">${ic(r.area ? "area" : "rect", 18)}</span>
@@ -2448,9 +2598,13 @@ export class PlanEditUi {
 
   _roomsCard(f) {
     const t = (k, v) => esc(this._t(k, v));
+    const fd = this._foundFor(f);
+    if (fd) return this._foundCard(f, fd);
     const search = f.rooms.length ? searchField("data-pe", "room-search", this.rq, this._t("plRoomsSearch"), this._t("clearSearch")) : "";
+    // "Räume erkennen" gibt es immer, auch unter einer Liste mit gezeichneten Formen (1.180.0); in der leeren Liste steht der Knopf mit Erklärung
+    const detect = f.rooms.length ? `<div class="ag-pl-detectrow">${this._detectBtn(f)}</div>` : "";
     return `<section class="ag-chap ag-pl-chap"><h3 class="ag-chap-t">${t("plRooms")}<span class="ag-t2" data-pe-part="roomscount">${esc(this._roomsCount(f))}</span></h3><div class="ag-card ag-pl-box" data-pe-rooms>
-      ${search}<div class="ag-pl-roomlist" data-pe-part="roomlist">${this._roomListRows(f)}</div></div></section>`;
+      ${search}<div class="ag-pl-roomlist" data-pe-part="roomlist">${this._roomListRows(f)}</div>${detect}</div></section>`;
   }
 
   _floorsHtml() {
@@ -2906,6 +3060,13 @@ export class PlanEditUi {
         return true;
       }
       case "room-align": this._alignRoom(id); return true;
+      case "rooms-detect": this._detectRooms(); return true;
+      case "found-toggle": this._foundToggle(Number(el.dataset.i), el.matches(".ag-pl-frow") && el === this.host._root.activeElement); return true;
+      case "found-ok": this._foundApply(); return true;
+      case "found-no":
+        this.found = null;
+        this.render();
+        return true;
       case "align-ok": this._alignApply(); return true;
       case "align-no":
         this.align = null;

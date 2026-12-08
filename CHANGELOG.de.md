@@ -7,7 +7,18 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [1.180.0] - 2026-12-08
+
+### Hinzugefügt
+
+- Plan-Editor: "Räume erkennen" sucht die Räume im Planbild und schlägt sie vor, nummeriert und gestrichelt auf dem Plan (Wunsch des Nutzers). Der Knopf steht in der leeren Liste "Bereiche und Zonen" und unter der Liste, sobald es Formen gibt; ohne Planbild ist er gesperrt und nennt den Grund. In der Karte "Vorschläge" ist jeder Raum eine Zeile zum Ankreuzen (zuerst alle angekreuzt); ein Tipp auf die Zeile oder auf die Nummer auf dem Plan wählt ihn an oder ab, abgewählte Räume bleiben grau auf dem Plan. "N übernehmen" legt die angekreuzten Räume als Zonen "Raum 1", "Raum 2" … an, in einem Schritt für "Rückgängig" (jeder behält die Nummer vom Plan), "Verwerfen" lässt alles, wie es war. Namen und Zone oder Bereich gibst du danach mit dem Stift, wie bei jeder Form. Am Handy stehen die beiden Knöpfe direkt unter dem Plan.
+- "Räume erkennen" läuft auch über einen Plan mit gezeichneten Formen: was schon gezeichnet ist, bleibt, wie es ist, und wird nie noch einmal vorgeschlagen (ein Raum, der zur Hälfte in einer vorhandenen Form liegt, gilt als gezeichnet); vorgeschlagen werden nur die fehlenden Räume mit den nächsten freien Nummern, und die Karte sagt, wie viele übersprungen wurden. Wird eine Form geändert, während Vorschläge stehen, fallen sie weg.
+- So werden Räume gefunden: gerechnet wird nur im Browser, der Server dekodiert weiterhin nie ein Bild. Türen und Fenster in einer geraden Wand werden geschlossen (Lücken bis etwa einem Viertel der Planbreite, nie über eine Wand hinweg, die quer durch die Lücke geht, ein Flur zwischen Zimmern bleibt also offen); bei dicken Wänden zählen Türbögen, Schraffuren, Möbel und Schrift nicht, lange dünne Linien bleiben Wände. Die Kanten liegen in der Mitte einer Innenwand und reichen durch eine Aussenwand, so gehören Tür- und Fensterkontakte auf der Aussenwand zum Raum. Eine neue Zone nimmt die Sensoren auf, die in ihr liegen, wie eine gezeichnete.
+- Bekannte Grenzen: ein offener Übergang ohne Wand ergibt einen Raum; sehr breite Öffnungen werden nicht geschlossen; schräge und runde Wände ergeben einen vereinfachten Umriss ("Auto-Ausrichten" hilft danach). Geprüft an sieben nachgebauten Plänen und an einem Bildschirmfoto eines echten Plans; Fotos, Scans und Handskizzen sind ungeprüft.
+
 ## [1.179.0] - 2026-12-08
+
+Nicht veröffentlicht; enthalten in 1.180.0.
 
 ### Geändert
 
@@ -15,7 +26,7 @@ die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
 ## [1.178.0] - 2026-12-08
 
-Nicht veröffentlicht; enthalten in 1.179.0.
+Nicht veröffentlicht; enthalten in 1.180.0.
 
 ### Hinzugefügt
 
@@ -3775,7 +3786,7 @@ Erste Vorabversion: der Kern der Alarmanlage mit Unterstützung für Apple HomeK
 - **Neustart:** Zustand, Verzögerungen und Alarm laufen nach einem Neustart oder beim Ändern der Optionen weiter. Eine Eingangsverzögerung, die während des Neustarts abgelaufen ist, wird zum Alarm. Ein Sensor, der aus "nicht verfügbar" als offen zurückkommt, löst nicht aus.
 - **Sprachen:** Englisch und Deutsch.
 
-[1.179.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.179.0
+[1.180.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.180.0
 [1.177.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.177.0
 [1.176.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.176.0
 [1.175.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.175.0

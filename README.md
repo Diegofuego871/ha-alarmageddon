@@ -18,7 +18,7 @@
 ## What you get
 
 - **🧙 Set up in minutes.** An assistant asks which sensors keep watch, what happens on an alarm and who is told. "Later" picks up tomorrow exactly where you stopped.
-- **🗺️ A plan that lights up.** Upload a floor plan, tap to place the sensors, draw rooms. Open doors and motion glow, an alarm turns red.
+- **🗺️ A plan that lights up.** Upload a floor plan, let the rooms be detected or draw them, tap to place the sensors. Open doors and motion glow, an alarm turns red.
 - **🎬 Every alarm on replay.** Each alarm is recorded, including the minutes before, and plays back on the plan: who moved where, in which order.
 - **🚨 Alarm actions as a flow.** Push notification, siren, sound, lights, scenes, repeating groups. Every step can be tested with one button.
 - **📱 Push notifications included.** Alarm, armed, disarmed, battery low, sensor unreachable. Critical if you like, with buttons to acknowledge or disarm.

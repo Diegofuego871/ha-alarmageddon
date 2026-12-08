@@ -452,6 +452,17 @@ Umsetzung:
   mehr als `GUIDE_PREFER` näher liegt. Ausrichten geht ohne Planbild, sobald eine andere Form da ist (`_alignable`). Eine Seite ohne Linie, die höchstens
   `STRAIGHTEN` Grad von waagrecht oder senkrecht abweicht, wird gerade gerichtet (`straightLine`, durch die Mitte; Ergebnis `straightened`, Texte
   `plAlignHintStraight`, `plAlignSumStraight`); eine Seite mit Linie folgt nur der Linie.
+- Räume erkennen (seit 1.180.0, `panel/planrooms.js`; Wunsch und Entscheide des Nutzers 2026-12-08, Mockup `raeume-erkennen-v1`, Variante A, mit der Bedingung "auch im
+  Nachhinein noch möglich, wenn man bereits einen Raum eingezeichnet hat"): Knopf "Räume erkennen" (`data-pe="rooms-detect"`, Symbol `roomsFind`) in der Karte "Bereiche und
+  Zonen", in der leeren Liste mit Erklärung, sonst unter der Liste; ohne Planbild gesperrt mit Grund. **Gerechnet wird nur im Browser** (`planalign.grayOf`, `detectRooms`),
+  der Server dekodiert nie ein Bild. Das Ergebnis ist ein Vorschlag (`planedit.found`: gestrichelt `[data-pe-found]`, Nummern `.ag-pl-fnum` als Knöpfe, Karte
+  `[data-pe-found-card]` mit Zeilen zum Ankreuzen, am Handy die Knöpfe direkt unter dem Plan `.ag-pl-foundbar`), angelegt erst mit "N übernehmen" (`_foundApply`, ein
+  Rückgängig-Schritt) als Zonen "Raum N" (`plRoomN`: jeder Vorschlag behält die Nummer vom Plan, Nummern vergebener Zonen fallen aus, Grenze `limits.rooms`), `shape`
+  "rect" oder "free", Sensoren über `_adoptInto`. **Schon Gezeichnetes wird nie verändert und nie noch einmal vorgeschlagen** (`taken`: ein Raum, der zur Hälfte in einer
+  Form liegt, gilt als gezeichnet; `skipped` nennt die Zahl); eine Änderung an einer Form, ein anderes Stockwerk oder ein anderes Bild verwirft die Vorschläge (`_foundFor`).
+  Kern: Wandraster, bei dicken Wänden dünne Striche weg (lange gerade bleiben, `LONG`), Lücken in einer Wand schliessen (`closeGaps`, `GAP`, nie über eine Wand, die quer
+  durch die Lücke geht), Becken mit Engstellen, gerade Kanten in die Mitte einer Innenwand und durch eine Aussenwand (`toWallMiddle`). Wer die Regeln in `ROOMS` ändert,
+  ergänzt einen Fall in `tests/panel/roomplans.mjs` und der Suite `plrooms-e2e.mjs`. Nicht geprüft: Fotos, Scans, Handskizzen (CHANGELOG und Handbuch sagen es).
 - Fenster "Stockwerke" und Planbild (seit 1.178.0, Meldungen und Wunsch des Nutzers 2026-12-08): die Liste steht in der Reihenfolge der Leiste der Stockwerke
   (`draft.floors`, oberste Zeile = ganz links; bis 1.177.0 umgekehrt "wie im Haus"), "nach oben" = eine Stelle nach links. Der Greifer (`data-pe="floor-grip"`,
   nur am Computer) zieht wie die Spalten im Fenster "Ansicht" (`_floorGrab`, `_floorPlace`, `_floorDrop`: nichts wird während des Ziehens neu gezeichnet, nur die

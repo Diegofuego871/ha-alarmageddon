@@ -2757,7 +2757,7 @@ svg .ag-dl-i { background: none; }
 /* Ebene mit dem ganzen Inhalt (1.117.0): Bild, Räume und Sensoren gehen bei der Lage des Planbilds gemeinsam mit. Symbole, Texte und Griffe
    drehen und skalieren um ihren Ankerpunkt zurück (Variablen der Ebene), damit sie aufrecht und gleich gross bleiben. */
 .ag-pl-layer { position: absolute; inset: 0; transform-origin: 50% 50%; }
-.ag-pl-layer.tf > :is(.ag-pl-mk, .ag-pl-rlab, .ag-pl-mlab, .ag-pl-h, .ag-pl-cc, .ag-pl-coord) { transform-origin: 0 0; rotate: var(--pl-ir, 0deg); scale: var(--pl-is, 1); }
+.ag-pl-layer.tf > :is(.ag-pl-mk, .ag-pl-rlab, .ag-pl-mlab, .ag-pl-h, .ag-pl-cc, .ag-pl-coord, .ag-pl-fnum) { transform-origin: 0 0; rotate: var(--pl-ir, 0deg); scale: var(--pl-is, 1); }
 /* Sensoren und ihre Namen wachsen beim Hineinzoomen gedämpft mit (1.129.0, --pl-mz aus PlanUi.markZoom); der Anker bleibt der gesetzte Punkt */
 .ag-pl-layer > :is(.ag-pl-mk, .ag-pl-mlab) { transform-origin: 0 0; scale: calc(var(--pl-mz, 1) * var(--pl-ds, 1) * var(--pl-hv, 1)); }
 .ag-pl-layer.tf > :is(.ag-pl-mk, .ag-pl-mlab) { scale: calc(var(--pl-is, 1) * var(--pl-mz, 1) * var(--pl-ds, 1) * var(--pl-hv, 1)); }
@@ -2823,6 +2823,23 @@ svg .ag-dl-i { background: none; }
 .ag-pl-stage.edit .ag-pl-room.sel { stroke: var(--ag-primary); stroke-width: 2.5; fill: color-mix(in srgb, var(--ag-primary) 14%, transparent); }
 .ag-pl-stage.edit.drawing .ag-pl-room { pointer-events: none; }
 .ag-pl-draw.ag-pl-alignprev { pointer-events: none; stroke-width: 3; }
+/* Räume erkennen (1.180.0): Vorschläge gestrichelt mit Nummer, abgewählte grau ohne Fläche; die Nummer ist ein Knopf zum An- und Abwählen */
+.ag-pl-draw.ag-pl-found { pointer-events: none; stroke-width: 3; stroke-dasharray: 10 7; fill: color-mix(in srgb, var(--ag-primary) 16%, transparent); }
+.ag-pl-draw.ag-pl-found.off { fill: none; stroke: color-mix(in srgb, var(--ag-text) 45%, transparent); }
+.ag-pl-fnum { position: absolute; transform: translate(-50%, -50%); z-index: 6; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 50%; display: grid; place-items: center;
+  background: var(--ag-primary); color: #fff; font: inherit; font-size: 15px; font-weight: 700; line-height: 1; box-shadow: 0 1px 4px rgba(0,0,0,.35); cursor: pointer; touch-action: manipulation; }
+.ag-pl-fnum.off { background: var(--ag-card); color: var(--ag-text2); border: 2px dashed color-mix(in srgb, var(--ag-text) 45%, transparent); box-shadow: none; }
+.ag-pl-fnum:focus-visible { outline: 2px solid var(--ag-primary); outline-offset: 3px; }
+.ag-pl-frows { display: flex; flex-direction: column; width: 100%; }
+.ag-pl-frow { width: 100%; margin: 0; padding: 10px 4px; border: 0; border-bottom: 1px solid var(--ag-divider); background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; gap: 10px; }
+.ag-pl-frow:last-child { border-bottom: 0; }
+.ag-pl-frow .ag-box { margin: 0; flex: none; }
+.ag-pl-frow.off .tx { opacity: .55; }
+.ag-pl-fbadge { flex: none; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: var(--ag-primary); color: #fff; font-size: 13px; font-weight: 700; }
+.ag-pl-fbadge.off { background: var(--ag-divider); color: var(--ag-text2); }
+.ag-pl-detect { display: flex; flex-direction: column; align-items: center; gap: 12px; width: 100%; padding: 6px 0 4px; text-align: center; }
+.ag-pl-detect p { margin: 0; font-size: 13px; line-height: 1.4; }
+.ag-pl-detectrow { display: flex; justify-content: center; width: 100%; margin-top: 4px; }
 /* Automatisch ausrichten (1.175.0): am Handy stehen "Übernehmen" und "Verwerfen" direkt unter dem Plan (die Karte der Form liegt dort ausserhalb des Bildes) */
 .ag-pl-alignbar { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; padding: 10px 12px; border-radius: 14px; background: var(--ag-primary-soft); }
 .ag-pl-alignsum { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 500; }

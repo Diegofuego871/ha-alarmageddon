@@ -7,7 +7,18 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.180.0] - 2026-12-08
+
+### Added
+
+- Plan editor: "Detect rooms" finds the rooms in the plan image and suggests them, numbered and dashed on the plan (wish of the user). The button stands in the empty list "Areas and zones" and below the list once shapes exist; without a plan image it is locked and names the reason. In the card "Suggestions" each room is a row to tick (all ticked at first); a tap on a row or on the number on the plan ticks or unticks it, unticked rooms stay grey on the plan. "Take over N" creates the ticked rooms as zones "Room 1", "Room 2" … in one step for "Undo" (each keeps the number shown on the plan), "Discard" leaves everything as it was. Give each room its name and choose zone or area afterwards with the pencil, as with any shape. On the phone the two buttons stand directly below the plan.
+- "Detect rooms" also runs over a plan with drawn shapes: what is already drawn stays as it is and is never suggested again (a room that lies half in an existing shape counts as drawn); only the missing rooms are suggested, with the next free numbers, and the card says how many were skipped. Changing a shape while suggestions are shown discards them.
+- How rooms are found: everything is computed in the browser, the server still never decodes an image. Doors and windows in a straight wall are closed (gaps up to about a quarter of the plan width, never across a wall that crosses the gap, so a hallway between rooms stays open); with thick walls, door arcs, hatching, furniture and lettering are ignored, long thin lines stay walls. Edges go to the middle of an inner wall and through an outer wall, so door and window contacts on the outer wall belong to the room. A new zone takes the sensors lying in it, like a drawn one.
+- Known limits: an open passage without a wall gives one room; very wide openings are not closed; sloped and round walls give a simplified outline ("Auto-align" helps afterwards). Tested on seven reconstructed plans and on a screenshot of a real plan; photos, scans and hand sketches are untested.
+
 ## [1.179.0] - 2026-12-08
+
+Not released; included in 1.180.0.
 
 ### Changed
 
@@ -15,7 +26,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [1.178.0] - 2026-12-08
 
-Not released; included in 1.179.0.
+Not released; included in 1.180.0.
 
 ### Added
 
@@ -3775,7 +3786,7 @@ First pre-release: the alarm core with Apple HomeKit support. The graphical setu
 - **Restart:** state, delays and alarm continue after a restart or when the options change. An entry delay that ran out during the restart becomes an alarm. A sensor that comes back from "unavailable" as open does not trigger.
 - **Languages:** English and German.
 
-[1.179.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.179.0
+[1.180.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.180.0
 [1.177.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.177.0
 [1.176.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.176.0
 [1.175.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.175.0
