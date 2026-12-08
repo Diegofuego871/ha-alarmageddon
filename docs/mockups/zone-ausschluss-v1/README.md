@@ -50,3 +50,6 @@ Verschieben passiert ist; Rückgängig gibt es ohnehin.
 
 **Offene Frage zu A:** Soll ein ausgeschlossener Sensor, den man **selbst** in die Zone zieht (nicht die Zone über ihn), ausgeschlossen bleiben?
 Vorschlag: ja, ausgeschlossen bleibt er, bis man ihn im Fenster wieder ankreuzt; so gibt es nur einen Weg zurück, und er ist sichtbar.
+
+**Entscheid des Nutzers (2026-12-08):** A; ein ausgeschlossener Sensor, den man selbst in die Zone zieht, bleibt draussen. Dazu der Wunsch, Sensoren
+direkt in der Liste "Ausgeschlossen" der Seitenleiste wieder aufzunehmen: Mockup `zone-ausschluss-v2`.
