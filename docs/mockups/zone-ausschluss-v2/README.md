@@ -40,6 +40,9 @@ ist. Das Fenster der Zone bleibt wie in v1 A (Marke "Ausgeschlossen" an der Zeil
 
 Empfehlung: **A1**.
 
+**Entscheid des Nutzers (2026-12-08):** "oke mach A": gebaut ist A1 in 1.174.0 (der runde Knopf ist im Plan-Editor 40 px wie die übrigen runden Knöpfe dort).
+Für die offene Frage unten gilt der Vorschlag: ein ausgeschlossener Sensor, der nicht mehr in der Form liegt, fällt aus der Liste.
+
 ## Was zu A gehört (gilt für alle drei)
 
 - Ausgeschlossen wird ein Sensor, wenn man ihn im Fenster der Zone abwählt und er in der Form liegt (sonst gibt es nichts zu merken).

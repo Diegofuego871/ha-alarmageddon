@@ -385,6 +385,18 @@ def _room(raw: Any, path: str, width: int, height: int, seen_rooms: set[str], na
         if not isinstance(sensor, str) or not SENSOR.match(sensor) or sensor in sensors:
             raise PlanError("invalid_plan", f"{path}.sensors")
         sensors.append(sensor)
+    # Ausgeschlossene Sensoren (seit 1.174.0, Frage und Entscheid des Nutzers 2026-12-08, Mockups "zone-ausschluss-v1"/"-v2"): Sensoren, die in der Form
+    # liegen, aber von Hand abgewählt wurden; Verschieben, Vergrössern und Neu zeichnen nehmen sie nicht wieder auf. Nur Kennungen, nie einer, der
+    # zur Form gehört; ohne Eintrag fehlt das Feld. Ob ein Sensor noch in der Form liegt, prüft validate_floors (dort sind die Symbole bekannt)
+    out_raw = raw.get("out", [])
+    if not isinstance(out_raw, list) or len(out_raw) > MAX_PLAN_ROOM_SENSORS:
+        raise PlanError("invalid_plan", f"{path}.out")
+    out: list[str] = []
+    for sensor in out_raw:
+        if not isinstance(sensor, str) or not SENSOR.match(sensor) or sensor in out:
+            raise PlanError("invalid_plan", f"{path}.out")
+        if sensor not in sensors:
+            out.append(sensor)
     # Lage des Raumnamens auf dem Plan (1.114.0): nur diese Werte; "center" ist der Standard und wird nie gespeichert (ältere Pläne bleiben unverändert)
     label = raw.get("label", "center")
     spot: tuple[int, int] | None = None
@@ -420,6 +432,8 @@ def _room(raw: Any, path: str, width: int, height: int, seen_rooms: set[str], na
         if not isinstance(shape, str) or shape not in ROOM_SHAPES:
             raise PlanError("invalid_room", f"{path}.shape")
         room["shape"] = shape
+    if out:
+        room["out"] = out
     return room
 
 
@@ -537,6 +551,14 @@ def validate_floors(raw: Any, images: dict[str, dict[str, Any]], legacy: bool = 
             raise PlanError("limit_reached", f"{path}.rooms")
         room_names: set[str] = set()
         rooms = [_room(room, f"{path}.rooms[{ri}]", PLAN_WIDTH, height, seen_rooms, room_names, legacy, floor_size) for ri, room in enumerate(rooms_raw)]
+        # Ein ausgeschlossener Sensor zählt nur, solange er auf diesem Stockwerk in der Form liegt (1.174.0): liegt er ausserhalb (Form verkleinert,
+        # Sensor verschoben oder vom Plan entfernt), fällt er weg; kommt er später wieder hinein, nimmt die Form ihn wieder auf
+        at = {m["e"]: (m["x"], m["y"]) for m in marks}
+        for room in rooms:
+            if "out" in room:
+                room["out"] = [e for e in room["out"] if e in at and _in_poly(at[e][0], at[e][1], room["pts"])]
+                if not room["out"]:
+                    del room["out"]
         floor = {"id": floor_id, "name": name, "short": short, "image": image, "h": height, "marks": marks, "rooms": rooms}
         if tf:
             floor["tf"] = tf
@@ -745,6 +767,10 @@ def only_sensors(floors: list[dict[str, Any]], keep: set[str]) -> list[dict[str,
         floor["marks"] = [m for m in floor["marks"] if m["e"] in keep]
         for room in floor["rooms"]:
             room["sensors"] = [e for e in room["sensors"] if e in keep]
+            if "out" in room:
+                room["out"] = [e for e in room["out"] if e in keep]
+                if not room["out"]:
+                    del room["out"]
     return out
 
 

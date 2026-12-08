@@ -44,6 +44,21 @@ const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const TRAY_PLACES = [["open", "crosshairs", "plNotPlaced"], ["placed", "check", "plPlacedTab"], ["all", "groups", "plAll"]];
 const inPlace = (at, place) => place === "all" || (place === "open" ? !at : Boolean(at));
 const kindCounts = (items) => items.reduce((m, r) => m.set(r.kind, (m.get(r.kind) || 0) + 1), new Map());
+// Ausgeschlossene Sensoren einer Form (1.174.0): liegen darin, gehören aber nicht dazu; ohne Eintrag fehlt das Feld (wie auf dem Server)
+const outOf = (room) => (Array.isArray(room?.out) ? room.out : []);
+const insideOf = (f, pts) => new Set((f?.marks || []).filter((m) => pts && inPoly([m.x, m.y], pts)).map((m) => m.e));
+const setOut = (room, list) => {
+  if (list.length) room.out = list;
+  else delete room.out;
+};
+const dropOut = (room, e) => {
+  if (outOf(room).includes(e)) setOut(room, outOf(room).filter((x) => x !== e));
+};
+const pruneOut = (f, room) => {
+  if (!room.out) return;
+  const inside = insideOf(f, room.pts);
+  setOut(room, outOf(room).filter((e) => inside.has(e) && !room.sensors.includes(e)));
+};
 const clone = (x) => JSON.parse(JSON.stringify(x));
 const snapOf = (floors) => JSON.stringify(floors);
 const newId = (kind) => `${kind}_${[...crypto.getRandomValues(new Uint8Array(6))].map((b) => b.toString(16).padStart(2, "0")).join("")}`;
@@ -423,21 +438,28 @@ export class PlanEditUi {
     const m = f?.marks.find((x) => x.e === e);
     if (!m) return;
     const inside = new Set(f.rooms.filter((r) => inPoly([m.x, m.y], r.pts)));
+    // Liegt er nirgends mehr darin, zählt er auch nirgends mehr als ausgeschlossen (1.174.0)
+    for (const fl of this.draft.floors) for (const r of fl.rooms) if (!inside.has(r)) dropOut(r, e);
     if (!inside.size) return;
-    for (const room of inside) if (!room.sensors.includes(e) && room.sensors.length < (this.limits.room_sensors || 100)) room.sensors.push(e);
+    // Ein ausgeschlossener Sensor bleibt draussen, auch wenn man ihn selbst hineinzieht (Entscheid des Nutzers 2026-12-08); zurück nur von Hand
+    for (const room of inside) if (!outOf(room).includes(e) && !room.sensors.includes(e) && room.sensors.length < (this.limits.room_sensors || 100)) room.sensors.push(e);
     for (const fl of this.draft.floors) for (const r of fl.rooms) if (!inside.has(r)) r.sensors = r.sensors.filter((x) => x !== e);
   }
 
   // Eine Form, die über Sensoren gezogen, vergrössert oder neu gezeichnet wird, nimmt sie auf (seit 1.120.0, Wunsch des Nutzers 2026-12-03:
   // "sollte die Sensoren automatisch in dieser Zone erscheinen"): im selben Rückgängig-Schritt, schon im Entwurf zu sehen. Sensoren, die
   // danach ausserhalb liegen, bleiben zugeordnet (sie können von Hand gewählt sein)
+  // Seit 1.174.0 (Frage und Entscheid des Nutzers 2026-12-08, Mockups "zone-ausschluss-v1"/"-v2"): von Hand ausgeschlossene Sensoren (`room.out`)
+  // nimmt sie nie wieder auf; einer, der danach ausserhalb liegt, fällt aus der Liste (wie auf dem Server, plans.validate_floors)
   _adoptInto(f, room) {
     if (!f || !room) return;
+    const out = outOf(room);
     for (const m of f.marks) {
-      if (room.sensors.includes(m.e) || !inPoly([m.x, m.y], room.pts)) continue;
+      if (room.sensors.includes(m.e) || out.includes(m.e) || !inPoly([m.x, m.y], room.pts)) continue;
       if (room.sensors.length >= (this.limits.room_sensors || 100)) break;
       room.sensors.push(m.e);
     }
+    pruneOut(f, room);
   }
 
   // Rückfrage wie überall beim Löschen und Entfernen (1.165.0, Meldung des Nutzers 2026-12-06: im Plan-Editor fehlte sie); weg ist er erst mit "Speichern"
@@ -448,7 +470,10 @@ export class PlanEditUi {
 
   _removeMark(e) {
     this._edit(() => {
-      for (const fl of this.draft.floors) fl.marks = fl.marks.filter((m) => m.e !== e);
+      for (const fl of this.draft.floors) {
+        fl.marks = fl.marks.filter((m) => m.e !== e);
+        for (const r of fl.rooms) dropOut(r, e);
+      }
     });
     this.sel = null;
     this.render();
@@ -1285,6 +1310,8 @@ export class PlanEditUi {
       return;
     }
     const sensors = [...r.sensors];
+    // Was in der Form liegt und hier nicht angekreuzt ist, ist ausgeschlossen (1.174.0): Verschieben und Vergrössern nehmen es nicht wieder auf
+    const out = [...insideOf(f, this._formPts())].filter((e) => !r.sensors.has(e));
     if (r.id) {
       this._edit(() => {
         const room = f.rooms.find((x) => x.id === r.id);
@@ -1292,10 +1319,11 @@ export class PlanEditUi {
         if (area) room.area = r.area;
         else delete room.area;
         room.sensors = sensors;
+        setOut(room, out);
       });
     } else {
       const id = newId("rm");
-      this._edit(() => f.rooms.push({ id, name, pts: r.pts, sensors, ...(r.shape ? { shape: r.shape } : {}), ...(area ? { area: r.area } : {}) }));
+      this._edit(() => f.rooms.push({ id, name, pts: r.pts, sensors, ...(r.shape ? { shape: r.shape } : {}), ...(area ? { area: r.area } : {}), ...(out.length ? { out } : {}) }));
       this.drawing = null;
       this.tool = "select";
       this.sel = { kind: "room", id, corner: null };
@@ -1303,6 +1331,36 @@ export class PlanEditUi {
     this.roomForm = null;
     this.host._closeDialog("ag-plroom");
     this.render();
+  }
+
+  // Knopf der gewählten Form oder des gewählten Sensors (1.174.0, Meldung des Nutzers 2026-12-08): alle gleich breit in zwei Spalten. Am Handy passt
+  // der lange Text nicht in eine halbe Karte: dort steht ein kurzer (die Karte nennt die Form schon), der lange bleibt als Tooltip und aria-label
+  _act(act, icon, key, shortKey = "", attrs = "") {
+    const long = this._t(key);
+    const text = shortKey && this.host.hasAttribute("narrow") ? this._t(shortKey) : long;
+    return `<button class="ag-btn" data-pe="${act}" ${attrs} title="${esc(long)}" aria-label="${esc(long)}">${ic(icon, 18)}${esc(text)}</button>`;
+  }
+
+  // Ausgeschlossene Sensoren der gewählten Form (1.174.0, Mockup "zone-ausschluss-v2", Variante A1, Entscheid des Nutzers 2026-12-08): je Sensor eine
+  // Zeile mit rundem Plus-Knopf, der ihn wieder aufnimmt; nur, was noch in der Form liegt (wie auf dem Server)
+  _outHtml(f, room) {
+    const t = (k, v) => esc(this._t(k, v));
+    const inside = insideOf(f, room.pts);
+    const list = outOf(room).filter((e) => inside.has(e)).sort((a, b) => this._name(a).localeCompare(this._name(b)));
+    if (!list.length) return "";
+    const area = (e) => this.host._sensor(e).area || "";
+    return `<div class="ag-pl-outhead">${ic("eyeOff", 16)}<span>${t("plExcluded")}</span><span class="ag-pl-outn">${list.length}</span></div><div class="ag-pl-outrows">${list.map((e) => {
+      const [icon] = sensorArt(this.host._sensor(e));
+      const sub = [area(e), this._t("plRowInside")].filter(Boolean).join(" · ");
+      return `<div class="ag-pl-row" data-out="${esc(e)}"><span class="ag-av">${ic(icon, 18)}</span><span class="tx"><b title="${esc(this._name(e))}">${esc(this._name(e))}</b><small>${esc(sub)}</small></span>
+        <span class="ag-wf-btns"><button type="button" class="ag-iconbtn" data-pe="room-readd" data-id="${esc(room.id)}" data-e="${esc(e)}" title="${t("plReadd")}" aria-label="${esc(this._t("plReaddFor", { name: this._name(e) }))}">${ic("plus", 20)}</button></span></div>`;
+    }).join("")}</div><p class="ag-pl-outnote">${t("plExcludedNote")}</p>`;
+  }
+
+  // Umriss der Form im Fenster: eine neue Form bringt ihre Punkte mit, eine bestehende hat sie im Entwurf
+  _formPts() {
+    const r = this.roomForm;
+    return r?.pts || this.floor()?.rooms.find((x) => x.id === r?.id)?.pts || null;
   }
 
   // Rückfrage vor dem Löschen eines Bereichs oder einer Zone (1.165.0, Meldung des Nutzers 2026-12-06): aus der Liste, der Seitenleiste und
@@ -1862,9 +1920,11 @@ export class PlanEditUi {
     // Beim Neuzeichnen ist die alte Form schon weg (seit 1.118.0, Wunsch des Nutzers 2026-12-02): nur in der Anzeige, der Entwurf
     // behält den Raum bis "Fertig"; "Abbrechen" zeigt ihn wieder
     const shown = this.redraw ? { ...f, rooms: f.rooms.filter((r) => r.id !== this.redraw) } : f;
+    // Ausgeschlossene Sensoren der gewählten Form tragen einen gestrichelten Ring (1.174.0)
+    const selOut = new Set(this.sel?.kind === "room" ? outOf(f.rooms.find((r) => r.id === this.sel.id)) : []);
     return this.plan.stageHtml(shown, {
       edit: true, tool: this.tool, drawing: Boolean(d), grid: this.grid, svgExtra: svg, extra,
-      markCls: (e) => `${d ? "dim" : ""} ${this.sel?.kind === "mark" && this.sel.e === e ? "sel" : ""}`,
+      markCls: (e) => `${d ? "dim" : ""} ${this.sel?.kind === "mark" && this.sel.e === e ? "sel" : ""} ${selOut.has(e) ? "out" : ""}`,
       roomCls: (id) => (this.sel?.kind === "room" && this.sel.id === id ? "sel" : ""),
       labelCls: (room) => (this.sel?.kind === "room" && this.sel.id === room.id ? "sel" : ""),
     });
@@ -1913,7 +1973,7 @@ export class PlanEditUi {
       const alias = this._markOf(e)?.name || "";
       parts.push(`<div class="ag-card ag-pl-box"><div class="ag-pl-boxhead"><span class="ag-av">${ic(icon, 18)}</span><span class="ag-pl-boxname"><b title="${esc(this.host._realName(e))}">${esc(this.host._realName(e))}</b>${alias ? `<small class="ag-t2" data-pe-alias title="${esc(alias)}">${t("plMarkAliasLine", { name: alias })}</small>` : ""}</span></div>
         <div class="ag-pl-note">${ic("move", 18)}<span>${t("plMarkSelected", { name: this._name(e) })}</span></div>
-        <div class="ag-pl-btns"><button class="ag-btn" data-pe="mark-edit" data-id="${esc(e)}">${ic("pencil", 18)}${t("plMarkEdit")}</button><button class="ag-btn" data-pe="mark-remove">${ic("trash", 18)}${t("plRemoveMark")}</button></div></div>`);
+        <div class="ag-pl-btns ag-pl-acts">${this._act("mark-edit", "pencil", "plMarkEdit", "", `data-id="${esc(e)}"`)}${this._act("mark-remove", "trash", "plRemoveMark", "remove")}</div></div>`);
       parts.push(this._padCard(false));
     } else if (this.sel?.kind === "room") {
       const room = f.rooms.find((r) => r.id === this.sel.id);
@@ -1921,13 +1981,13 @@ export class PlanEditUi {
         const c = this.sel.corner;
         parts.push(`<div class="ag-card ag-pl-box"><div class="ag-pl-boxhead"><span class="ag-oav on" aria-hidden="true">${ic(room.area ? "area" : "rect", 20)}</span><b title="${esc(room.name)}">${esc(room.name)}</b><span class="ag-pl-kind">${t(room.area ? "plKindArea" : "plKindZone")}</span></div>
           <div class="ag-pl-note">${ic("move", 18)}<span>${this._editMode(room) === "rect" ? `${t("plFrameHint")} ${(this.sel.frame ?? null) !== null ? t("plFrameSelHint") : room.label === "manual" ? t("plFrameLabelHint") : t("plFrameMoveHint")}` : c !== null ? t("plCornerHint", { n: c + 1 }) : room.label === "manual" ? t("plLabelMoveHint") : t("plRoomMoveHint")}</span></div>
-          <div class="ag-pl-btns"><button class="ag-btn" data-pe="room-edit" data-id="${esc(room.id)}">${ic("pencil", 18)}${t(room.area ? "plAreaEdit" : "plZoneEdit")}</button>
-          <button class="ag-btn" data-pe="room-redraw" data-id="${esc(room.id)}">${ic("poly", 18)}${t("plRedraw")}</button>
-          ${c !== null && room.pts.length > 3 ? `<button class="ag-btn" data-pe="corner-del">${ic("minus", 18)}${t("plCornerDel")}</button>` : ""}
-          <button class="ag-btn" data-pe="room-del" data-id="${esc(room.id)}">${ic("trash", 18)}${t(room.area ? "plAreaDelete" : "plZoneDelete")}</button></div></div>`);
+          <div class="ag-pl-btns ag-pl-acts">${this._act("room-edit", "pencil", room.area ? "plAreaEdit" : "plZoneEdit", "plActEdit", `data-id="${esc(room.id)}"`)}
+          ${this._act("room-redraw", "poly", "plRedraw", "", `data-id="${esc(room.id)}"`)}
+          ${c !== null && room.pts.length > 3 ? this._act("corner-del", "minus", "plCornerDel") : ""}
+          ${this._act("room-del", "trash", room.area ? "plAreaDelete" : "plZoneDelete", "deleteOk", `data-id="${esc(room.id)}"`)}</div></div>`);
         // Welche Sensoren zur Form gehören, steht schon im Entwurf da (vor dem Speichern)
         const own = room.sensors.map((e) => this._name(e)).sort((a, b) => a.localeCompare(b));
-        parts.push(`<section class="ag-chap ag-pl-chap" data-pe-part="selsensors"><h3 class="ag-chap-t">${t(room.area ? "plAreaSensorsTitle" : "plZoneSensorsTitle")}<span class="ag-t2">${own.length}</span></h3><div class="ag-card ag-pl-box ag-pl-selsens">${own.length ? own.map((n) => `<span class="ag-chip" title="${esc(n)}">${esc(n)}</span>`).join("") : `<span class="ag-t2 ag-small">${t("plRoomNone")}</span>`}</div></section>`);
+        parts.push(`<section class="ag-chap ag-pl-chap" data-pe-part="selsensors"><h3 class="ag-chap-t">${t(room.area ? "plAreaSensorsTitle" : "plZoneSensorsTitle")}<span class="ag-t2">${own.length}</span></h3><div class="ag-card ag-pl-box ag-pl-selsens">${own.length ? own.map((n) => `<span class="ag-chip" title="${esc(n)}">${esc(n)}</span>`).join("") : `<span class="ag-t2 ag-small">${t("plRoomNone")}</span>`}${this._outHtml(f, room)}</div></section>`);
         parts.push(`<section class="ag-chap ag-pl-chap" data-pe-part="sellabel"><h3 class="ag-chap-t">${t("plLabelTitle")}</h3><div class="ag-card ag-pl-box ag-pl-sellabel">${this._roomLabelHtml(room)}</div></section>`);
         parts.push(this._padCard(false));
       }
@@ -2179,13 +2239,19 @@ export class PlanEditUi {
     const tab = this._roomTabs().find(([k]) => k === r.filter) || this._roomTabs().at(-1);
     const rows = this._roomItems().filter((c) => tab[3](c) && (r.kind === "all" || c.kind === r.kind) && matchQuery(r.q, c.name, c.id, c.area));
     if (!rows.length) return `<div class="ag-pl-none ag-t2">${t(r.q || r.filter !== "all" || r.kind !== "all" ? "noSensors" : "plRoomNone")}</div>`;
-    return rows.map(({ id, name, area, here, at }) => {
-      const on = r.sensors.has(id);
-      const [icon] = sensorArt(this.host._sensor(id));
-      const sub = [area, here ? this._t("plRowHere") : at ? this._t("plPlacedOn", { floor: at.name }) : this._t("plRowOpen")].filter(Boolean).join(" · ");
-      return `<div class="ag-pl-row" data-pe="rm-sensor" data-id="${esc(id)}" role="checkbox" aria-checked="${on}" tabindex="0"><span class="ag-box ${on ? "on" : ""}">${on ? ic("check", 16) : ""}</span>
-        <span class="ag-av">${ic(icon, 18)}</span><span class="tx"><b title="${esc(name)}">${esc(name)}</b><small>${esc(sub)}</small></span></div>`;
-    }).join("");
+    const inside = insideOf(this.floor(), this._formPts());
+    return rows.map((c) => this._roomRowHtml(c, inside)).join("");
+  }
+
+  _roomRowHtml({ id, name, area, here, at }, inside) {
+    const r = this.roomForm;
+    const on = r.sensors.has(id);
+    const [icon] = sensorArt(this.host._sensor(id));
+    const sub = [area, inside.has(id) ? this._t("plRowInside") : here ? this._t("plRowHere") : at ? this._t("plPlacedOn", { floor: at.name }) : this._t("plRowOpen")].filter(Boolean).join(" · ");
+    // Liegt er in der Form und ist nicht angekreuzt, ist er ausgeschlossen (1.174.0): die Marke sagt es, bevor man übernimmt
+    const out = inside.has(id) && !on ? `<span class="ag-pl-outpill">${ic("eyeOff", 14)}${esc(this._t("plExcluded"))}</span>` : "";
+    return `<div class="ag-pl-row" data-pe="rm-sensor" data-id="${esc(id)}" role="checkbox" aria-checked="${on}" tabindex="0"><span class="ag-box ${on ? "on" : ""}">${on ? ic("check", 16) : ""}</span>
+        <span class="ag-av">${ic(icon, 18)}</span><span class="tx"><b title="${esc(name)}">${esc(name)}</b><small>${esc(sub)}</small>${out}</span></div>`;
   }
 
   // Filter des Raum-Fensters: Reiter "wo?" und Arten, je mit Zahlen (wie die Sensorliste)
@@ -2198,9 +2264,10 @@ export class PlanEditUi {
     const tab = tabs.find(([k]) => k === r.filter) || tabs.at(-1);
     const inTab = found.filter(tab[3]);
     const shown = inTab.filter((c) => r.kind === "all" || c.kind === r.kind).length;
+    const info = insideOf(this.floor(), this._formPts()).size ? `<div class="ag-pl-outinfo">${ic("info", 18)}<span>${esc(this._t("plOutInfo"))}</span></div>` : "";
     return `${this._placeBar("plroomf", "rm-filter", tabs.map(([k, icon, label, test]) => [k, icon, this._t(label), found.filter(test).length]), tab[0])}
       ${this._kindsHtml("rm-kind", r.kind, kindCounts(inTab), inTab.length)}
-      <div class="ag-pl-shown ag-t2"><span>${esc(this._t("plShownOf", { n: shown, total: items.length }))}</span>${r.kind !== "all" ? `<button type="button" class="ag-link" data-pe="rm-kind" data-v="all">${esc(this._t("plKindReset"))}</button>` : ""}</div>`;
+      <div class="ag-pl-shown ag-t2"><span>${esc(this._t("plShownOf", { n: shown, total: items.length }))}</span>${r.kind !== "all" ? `<button type="button" class="ag-link" data-pe="rm-kind" data-v="all">${esc(this._t("plKindReset"))}</button>` : ""}</div>${info}`;
   }
 
   // Beschriftung des Raums auf dem Plan: Schalter und Lage (Mitte, oben, unten, links, rechts)
@@ -2543,6 +2610,22 @@ export class PlanEditUi {
         }
         return true;
       }
+      case "room-readd": {
+        const room = f?.rooms.find((x) => x.id === id);
+        const e = el.dataset.e;
+        if (!room || !outOf(room).includes(e)) return true;
+        if (room.sensors.length >= (this.limits.room_sensors || 100)) {
+          this.host._toast(this._t("plRoomFull"));
+          return true;
+        }
+        this._edit(() => {
+          dropOut(room, e);
+          if (!room.sensors.includes(e)) room.sensors.push(e);
+        });
+        this.render();
+        this.host._toast(this._t("plReadded", { name: this._name(e), room: room.name }));
+        return true;
+      }
       case "rm-sensor": {
         const r = this.roomForm;
         if (!r) return true;
@@ -2552,6 +2635,10 @@ export class PlanEditUi {
         const box = el.querySelector(".ag-box");
         box.classList.toggle("on", r.sensors.has(id));
         box.innerHTML = r.sensors.has(id) ? ic("check", 16) : "";
+        // Marke "Ausgeschlossen" der Zeile nachführen (nur diese Zeile; die übrigen bleiben stehen)
+        const c = this._roomItems().find((x) => x.id === id);
+        if (c) el.outerHTML = this._roomRowHtml(c, insideOf(this.floor(), this._formPts()));
+        this.host._root.querySelector(`#ag-plroom [data-pe="rm-sensor"][data-id="${CSS.escape(id)}"]`)?.focus({ preventScroll: true });
         // Die Zahlen folgen sofort (1.173.0); die Zeilen bleiben, damit eine abgewählte Zeile unter "In der Zone" nicht unter dem Finger verschwindet
         this._renderRoomList(false);
         return true;

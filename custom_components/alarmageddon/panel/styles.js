@@ -2800,6 +2800,22 @@ svg .ag-dl-i { background: none; }
 .ag-pl-fits { font-size: 14px; }
 .ag-pl-selsens { display: flex; flex-wrap: wrap; gap: 6px; }
 .ag-pl-selsens > .ag-chip { cursor: default; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; pointer-events: none; }
+/* Ausgeschlossene Sensoren einer Form (1.174.0, Mockup "zone-ausschluss-v2", Variante A1): Abschnitt unter den Pillen, je Sensor eine Zeile mit rundem
+   Plus-Knopf; im Fenster der Form die Marke an der Zeile und ein Hinweis; auf dem Plan ein gestrichelter Ring, solange die Form gewählt ist */
+.ag-pl-outhead { display: flex; align-items: center; gap: 6px; width: 100%; margin: 10px 0 0; font-size: 12px; letter-spacing: .04em; text-transform: uppercase; color: var(--ag-text2); }
+.ag-pl-outhead .ag-ic { color: var(--ag-text3); }
+.ag-pl-outn { margin-left: 2px; padding: 0 6px; border-radius: 9px; background: var(--ag-divider); font-weight: 600; letter-spacing: 0; }
+.ag-pl-outrows { display: flex; flex-direction: column; width: 100%; }
+.ag-pl-outrows .ag-pl-row { cursor: default; }
+.ag-pl-outrows .ag-av { opacity: .75; }
+.ag-pl-outnote { width: 100%; margin: 6px 0 0; font-size: 12.5px; line-height: 1.35; color: var(--ag-text2); }
+.ag-pl-outpill { display: inline-flex; align-self: flex-start; align-items: center; gap: 4px; margin-top: 4px; padding: 2px 9px; border-radius: 11px; font-size: 12px;
+  font-weight: 600; background: var(--ag-divider); color: var(--ag-text2); white-space: nowrap; }
+.ag-pl-outpill .ag-ic { width: 14px; height: 14px; }
+.ag-pl-outinfo { display: flex; gap: 8px; align-items: flex-start; margin: 10px 0 0; padding: 8px 10px; border-radius: 12px; background: var(--ag-primary-soft);
+  font-size: 13px; line-height: 1.35; }
+.ag-pl-outinfo .ag-ic { flex: none; color: var(--ag-primary); }
+.ag-pl-stage.edit .ag-pl-mk.out { outline: 2px dashed color-mix(in srgb, var(--ag-text) 55%, transparent); outline-offset: 4px; opacity: .7; }
 .ag-pl-fits.on { color: var(--ag-primary); font-weight: 600; }
 .ag-pl-room.gone { fill: color-mix(in srgb, var(--ag-text3) 25%, transparent); stroke-dasharray: 6 4; }
 .ag-pl-room.pick { stroke: var(--ag-primary); stroke-width: 3; }
@@ -3068,6 +3084,13 @@ dialog.ag-dlg.ag-pl-dlg { width: min(1480px, calc(100vw - 32px)); }
 .ag-pl-sidetabs > button > svg { flex: none; }
 .ag-pl-sidetabs > button > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ag-pl-work .ag-pl-box .ag-pl-btns { flex-wrap: wrap; }
+/* Knöpfe der gewählten Form und des gewählten Sensors (1.174.0, Meldung des Nutzers 2026-12-08: "nicht schön gleich gross"): alle gleich breit, in
+   zwei Spalten; passt der längste Text nicht in eine halbe Karte, untereinander über die ganze Breite. Nie mehr als zwei Spalten, nie zwei Zeilen
+   Text; ein einzelner Knopf in der letzten Zeile bleibt eine Spalte breit */
+.ag-pl-btns.ag-pl-acts { display: grid; grid-template-columns: repeat(auto-fit, minmax(max(176px, calc(50% - 4px)), 1fr)); gap: 8px; }
+.ag-pl-acts > .ag-btn { width: 100%; min-width: 0; justify-content: center; white-space: nowrap; }
+:host([narrow]) .ag-pl-btns.ag-pl-acts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+:host([narrow]) .ag-pl-acts > .ag-btn { padding-left: 10px; padding-right: 10px; }
 :host([compact]) .ag-pl-work { grid-template-columns: auto minmax(0, 1fr) 10px min(var(--pl-side, 420px), 340px); }
 /* Beim Bearbeiten passt die ganze Fläche ins Fenster: ihre Breite folgt der verfügbaren Höhe (Seitenverhältnis des Plans), nie höher als der Bildschirm */
 :host(:not([narrow])) .ag-pl-ed .ag-pl-stage.edit { width: min(100%, max(360px, calc((100vh - 370px) * 1000 / var(--plh, 750)))); margin-inline: auto; }

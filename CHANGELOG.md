@@ -7,6 +7,16 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.174.0] - 2026-12-08
+
+### Added
+
+- Plan editor: a zone or area remembers sensors you excluded by hand. Until now a shape took in every sensor it was moved, resized or redrawn over, also one you had unticked in its window before; the next small move put it back. Now a sensor that lies inside the shape and is unticked in the window of the zone or area is excluded (the row carries the mark "Excluded", a hint above the list explains it). Moving, resizing, dragging a corner and "Redraw" do not add it again, and neither does dragging the sensor itself around inside the shape. With the shape selected, the side panel lists these sensors under "Excluded", each with a round plus button "Add again", and on the plan they carry a dashed ring. A sensor that no longer lies inside the shape, or was removed from the plan, drops out of the list; if it comes back inside later, the shape takes it in again. The list is saved with the plan and is part of the backup.
+
+### Changed
+
+- Plan editor: the buttons of a selected zone, area or sensor are equally wide and stand in two columns (they used to be as wide as their text). On a phone they carry short texts ("Edit", "Redraw", "Delete"; the full text stays as tooltip) so that two fit next to each other.
+
 ## [1.173.0] - 2026-12-07
 
 ### Changed
@@ -3718,6 +3728,7 @@ First pre-release: the alarm core with Apple HomeKit support. The graphical setu
 - **Restart:** state, delays and alarm continue after a restart or when the options change. An entry delay that ran out during the restart becomes an alarm. A sensor that comes back from "unavailable" as open does not trigger.
 - **Languages:** English and German.
 
+[1.174.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.174.0
 [1.173.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.173.0
 [1.172.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.172.0
 [1.171.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.171.0

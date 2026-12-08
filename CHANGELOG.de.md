@@ -7,6 +7,16 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [1.174.0] - 2026-12-08
+
+### Hinzugefügt
+
+- Plan-Editor: eine Zone oder ein Bereich merkt sich Sensoren, die du von Hand ausgeschlossen hast. Bisher nahm eine Form jeden Sensor auf, über den sie verschoben, vergrössert oder neu gezeichnet wurde, auch einen, den du vorher in ihrem Fenster abgewählt hattest; die nächste kleine Verschiebung holte ihn zurück. Jetzt ist ein Sensor ausgeschlossen, der in der Form liegt und im Fenster der Zone oder des Bereichs abgewählt wird (die Zeile trägt die Marke "Ausgeschlossen", ein Hinweis über der Liste erklärt es). Verschieben, Vergrössern, Ziehen einer Ecke und "Neu zeichnen" nehmen ihn nicht wieder auf, ebenso wenig das Ziehen des Sensors selbst innerhalb der Form. Ist die Form gewählt, nennt die Seitenleiste diese Sensoren unter "Ausgeschlossen", je mit einem runden Plus-Knopf "Wieder aufnehmen", und auf dem Plan tragen sie einen gestrichelten Ring. Ein Sensor, der nicht mehr in der Form liegt oder vom Plan entfernt wurde, fällt aus der Liste; kommt er später wieder hinein, nimmt die Form ihn wieder auf. Die Liste wird mit dem Plan gespeichert und gehört ins Backup.
+
+### Geändert
+
+- Plan-Editor: die Knöpfe einer gewählten Zone, eines gewählten Bereichs oder Sensors sind gleich breit und stehen in zwei Spalten (bisher war jeder so breit wie sein Text). Am Handy tragen sie kurze Texte ("Bearbeiten", "Neu zeichnen", "Löschen"; der ganze Text bleibt als Tooltip), damit zwei nebeneinander passen.
+
 ## [1.173.0] - 2026-12-07
 
 ### Geändert
@@ -3718,6 +3728,7 @@ Erste Vorabversion: der Kern der Alarmanlage mit Unterstützung für Apple HomeK
 - **Neustart:** Zustand, Verzögerungen und Alarm laufen nach einem Neustart oder beim Ändern der Optionen weiter. Eine Eingangsverzögerung, die während des Neustarts abgelaufen ist, wird zum Alarm. Ein Sensor, der aus "nicht verfügbar" als offen zurückkommt, löst nicht aus.
 - **Sprachen:** Englisch und Deutsch.
 
+[1.174.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.174.0
 [1.173.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.173.0
 [1.172.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.172.0
 [1.171.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.171.0

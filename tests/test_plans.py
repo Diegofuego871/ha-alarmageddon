@@ -256,6 +256,68 @@ def test_an_unknown_room_shape_is_refused(shape) -> None:
     assert err.value.code == "invalid_room" and "shape" in err.value.path
 
 
+# ----- Ausgeschlossene Sensoren einer Form (1.174.0, Frage und Entscheid des Nutzers 2026-12-08, Mockups "zone-ausschluss-v1"/"-v2") -----
+
+INSIDE = "binary_sensor.terrassentuer"
+OUTSIDE = "binary_sensor.fenster_bad"
+
+
+def _out_floor(out, sensors=None, marks=None) -> dict:
+    marks = marks if marks is not None else [{"e": INSIDE, "x": 400, "y": 200}, {"e": OUTSIDE, "x": 700, "y": 600}]
+    return floor(marks=marks, rooms=[{**room(sensors=sensors), "out": out}])
+
+
+def test_an_excluded_sensor_that_lies_inside_is_kept_and_a_shape_without_one_has_no_field() -> None:
+    """Ein Sensor, der in der Form liegt und von Hand abgewählt wurde, bleibt gemerkt; ohne Eintrag fehlt das Feld (ältere Pläne bleiben unverändert)."""
+    got = pl.validate_floors([_out_floor([INSIDE])], {})
+    assert got[0]["rooms"][0]["out"] == [INSIDE]
+    assert pl.validate_floors(got, {}) == got, "die gespeicherte Form ist stabil"
+    assert "out" not in pl.validate_floors([_out_floor([])], {})[0]["rooms"][0]
+    assert "out" not in pl.validate_floors([floor(rooms=[room()])], {})[0]["rooms"][0]
+
+
+def test_an_excluded_sensor_outside_the_shape_not_placed_or_part_of_it_falls_away() -> None:
+    """
+    Gemerkt wird nur, was auf diesem Stockwerk in der Form liegt und nicht dazugehört: liegt der Sensor ausserhalb (Form verkleinert, Sensor
+    verschoben), ist er nicht platziert oder gehört er zur Form, fällt er still weg; kommt er später wieder hinein, nimmt die Form ihn wieder auf.
+    """
+    assert "out" not in pl.validate_floors([_out_floor([OUTSIDE])], {})[0]["rooms"][0]
+    assert "out" not in pl.validate_floors([_out_floor([INSIDE], marks=[])], {})[0]["rooms"][0]
+    got = pl.validate_floors([_out_floor([INSIDE], sensors=[INSIDE])], {})[0]["rooms"][0]
+    assert got["sensors"] == [INSIDE] and "out" not in got
+    other = floor("fl_000000000002", "Obergeschoss", short="OG", marks=[{"e": INSIDE, "x": 400, "y": 200}])
+    first = floor(marks=[], rooms=[{**room(), "out": [INSIDE]}])
+    assert "out" not in pl.validate_floors([first, other], {})[0]["rooms"][0], "der Sensor steht auf einem anderen Stockwerk"
+
+
+@pytest.mark.parametrize("out", ["binary_sensor.x", [1], [None], ["light.flur"], ["binary_sensor.x; color:red"], [INSIDE, INSIDE], {"e": INSIDE}])
+def test_an_invalid_list_of_excluded_sensors_is_refused(out) -> None:
+    """Nur eine Liste von Kennungen von Sensoren, jede einmal: nie ein freier Wert vom Browser im Plan."""
+    with pytest.raises(pl.PlanError) as err:
+        pl.validate_floors([_out_floor(out)], {})
+    assert err.value.code == "invalid_plan" and err.value.path.endswith(".out")
+
+
+def test_the_list_of_excluded_sensors_is_limited() -> None:
+    too_many = [f"binary_sensor.s{i}" for i in range(pl.MAX_PLAN_ROOM_SENSORS + 1)]
+    with pytest.raises(pl.PlanError):
+        pl.validate_floors([_out_floor(too_many)], {})
+
+
+def test_only_sensors_also_drops_foreign_excluded_sensors() -> None:
+    """Umstellung auf einen Plan je Anlage: ein ausgeschlossener Sensor einer anderen Anlage fällt weg wie seine Zuordnung."""
+    shared = pl.validate_floors([_out_floor([INSIDE])], {})
+    assert "out" not in pl.only_sensors(shared, {OUTSIDE})[0]["rooms"][0]
+    assert pl.only_sensors(shared, {INSIDE})[0]["rooms"][0]["out"] == [INSIDE]
+    assert shared[0]["rooms"][0]["out"] == [INSIDE], "das Original bleibt unberührt"
+
+
+def test_an_excluded_sensor_survives_a_backup_and_a_recorded_plan() -> None:
+    """Teil des Plans: im Backup und im Abbild einer Alarm-Aufzeichnung bleibt die Liste stehen (die Wiedergabe braucht sie nicht, stört aber nicht)."""
+    floors = pl.validate_floors([_out_floor([INSIDE])], {})
+    assert pl.valid_snapshot({"floors": floors})["floors"][0]["rooms"][0]["out"] == [INSIDE]
+
+
 @pytest.mark.parametrize("size", ["s", "l", "xl"])
 def test_the_floor_name_size_is_kept_and_the_default_is_never_stored(size: str) -> None:
     """Schriftgrösse der Raumnamen je Stockwerk (1.117.0): jeder erlaubte Wert bleibt stehen; "m" ist der Standard und fehlt in der gespeicherten Form."""
