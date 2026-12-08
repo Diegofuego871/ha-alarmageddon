@@ -7,6 +7,12 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [1.185.4] - 2026-12-08
+
+### Behoben
+
+- iPhone: ein seitliches Wischen auf dem Plan verschob seit 1.182.0 das ganze Panel, statt das Stockwerk zu wechseln (Meldung des Nutzers mit Bildschirmaufnahme; auch die Ursache der Wischprobleme in 1.185.0 bis 1.185.3). War der Plan gezoomt (etwa mit einer gespeicherten Standardansicht), ragte er über seinen Rahmen hinaus und wurde nur optisch abgeschnitten; für das Scrollen zählte die Seite seine volle Breite und war breiter als der Bildschirm (am Handy 610 statt 390 px). Die Plan-Karte schneidet ihren Inhalt jetzt seitlich ab, die Seite ist nie breiter als der Bildschirm; die breite Fläche am Computer bleibt. Neue Suite `planoverflow-e2e.mjs`.
+
 ## [1.185.3] - 2026-12-08
 
 ### Geändert
@@ -3891,6 +3897,7 @@ Erste Vorabversion: der Kern der Alarmanlage mit Unterstützung für Apple HomeK
 - **Neustart:** Zustand, Verzögerungen und Alarm laufen nach einem Neustart oder beim Ändern der Optionen weiter. Eine Eingangsverzögerung, die während des Neustarts abgelaufen ist, wird zum Alarm. Ein Sensor, der aus "nicht verfügbar" als offen zurückkommt, löst nicht aus.
 - **Sprachen:** Englisch und Deutsch.
 
+[1.185.4]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.185.4
 [1.185.3]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.185.3
 [1.185.2]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.185.2
 [1.185.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.185.1

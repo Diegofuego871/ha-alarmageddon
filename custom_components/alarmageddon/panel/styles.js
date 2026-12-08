@@ -2693,7 +2693,10 @@ svg .ag-dl-i { background: none; }
    zeigt die Karte nur, wenn gezoomt ist oder das Schloss offen steht; beim Wischen schneidet wie bisher der Rahmen (die Nachbarn kommen von seinem
    Rand). Ohne Container-Einheiten bleibt alles beim Rahmen (Regeln oben). */
 @supports (width: 1cqw) {
-  .ag-pl-card { container-type: inline-size; }
+  /* overflow-x: clip (1.185.4): clip-path schneidet nur, was man sieht; für das Scrollen zählte ein gezoomter Plan in voller Breite, die Seite war breiter als
+     der Bildschirm und auf dem iPhone verschob ein seitliches Wischen das ganze Panel statt das Stockwerk zu wechseln (seit 1.182.0). clip schafft keine
+     Rollfläche und lässt die Höhe frei. */
+  .ag-pl-card { container-type: inline-size; overflow-x: clip; }
   .ag-pl-viewbox { --pl-side: max(0px, calc((100cqw - 100%) / 2)); }
   .ag-pl-view.zoomed, .ag-pl-view.free { overflow: visible; clip-path: inset(0 calc(-1 * var(--pl-side)) 0 calc(-1 * var(--pl-side)) round 14px); }
   .ag-pl-view.free { outline: none; }

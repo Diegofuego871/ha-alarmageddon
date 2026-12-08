@@ -682,3 +682,10 @@ Nachtrag (1.185.3): Mit 1.185.2 (Panel-Code gleich wie 1.184.0) blieb das Wische
 aufhält, solange ein Eingabefeld den Fokus hat. Auf dem iPhone behält ein Feld den Fokus oft auch nach einem Tipp anderswo; ein solcher Schutz kann das
 Neuzeichnen für immer aufhalten. **Nie das Neuzeichnen einer ganzen Ansicht vom Fokus eines Feldes abhängig machen**; stattdessen nur das Feld schonen (Wert
 und Fokus nach dem Zeichnen wiederherstellen) oder den Fokus beim Tipp anderswo selbst lösen.
+
+Ursache gefunden (1.185.4): nicht `touch-action` und nicht das Zoom-Feld, sondern Überlauf seit 1.182.0. **`clip-path` schneidet nur, was man sieht, nie die
+Rollfläche:** ein Element, das mit `overflow: visible` über seinen Rahmen hinausragt, macht die Seite breiter, auch wenn es unsichtbar abgeschnitten ist;
+auf dem iPhone schluckt dann das Scrollen der Seite jede seitliche Geste. Wer etwas über einen Rahmen hinausragen lässt, begrenzt es an einem Vorfahren mit
+`overflow: clip` (schafft keine Rollfläche) und prüft `scrollWidth` der Rollfläche im gezoomten und verschobenen Zustand. Eingrenzen mit dem Nutzer über
+ältere Versionen (Bisektion) war der schnellste Weg; Tests in Chromium hatten den Fall (gezoomte gemerkte Ansicht) nicht abgedeckt.
+

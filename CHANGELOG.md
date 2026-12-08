@@ -7,6 +7,12 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.185.4] - 2026-12-08
+
+### Fixed
+
+- iPhone: swiping sideways on the plan moved the whole panel instead of switching the floor, since 1.182.0 (report of the user with a screen recording; the cause of the trouble with swiping in 1.185.0 to 1.185.3 as well). When the plan was zoomed (for example with a saved default view), it reached beyond its frame and was only cut off visually; for scrolling the page counted its full width and was wider than the screen (on the phone 610 instead of 390 px). The plan card now cuts its content off at the sides, so the page is never wider than the screen; the wide area on the computer stays. New suite `planoverflow-e2e.mjs`.
+
 ## [1.185.3] - 2026-12-08
 
 ### Changed
@@ -3891,6 +3897,7 @@ First pre-release: the alarm core with Apple HomeKit support. The graphical setu
 - **Restart:** state, delays and alarm continue after a restart or when the options change. An entry delay that ran out during the restart becomes an alarm. A sensor that comes back from "unavailable" as open does not trigger.
 - **Languages:** English and German.
 
+[1.185.4]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.185.4
 [1.185.3]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.185.3
 [1.185.2]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.185.2
 [1.185.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.185.1
