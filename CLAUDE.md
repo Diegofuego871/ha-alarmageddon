@@ -701,7 +701,8 @@ Alarmageddon ist ein Sicherheitsprodukt: Tests sichern Zusagen, nicht Zeilen. Ve
   Nutzers 2026-12-08: zuerst nur messen). Jedes Modul bleibt über 95 %; neuer Code bringt seine Tests mit, eine Warnung wird im selben Zug behoben.
 - Symbole von Diensten ebenso in `icons.json` (jeder Dienst aus `services.yaml`, Test). Eine erfüllte Doku-Regel nennt ihren Abschnitt im Handbuch, der Test
   sucht ihn in beiden Sprachen (`test_documented_rules_point_to_both_manuals`); wer einen solchen Abschnitt umbenennt, passt den Test an.
-- Offen (Stand 1.183.1): Paket D, Entscheide des Nutzers zu `reconfiguration-flow`, `entity-disabled-by-default`, `strict-typing`; siehe `docs/HANDOVER.md`.
+- Entschieden (2026-12-08): `reconfiguration-flow`, `entity-disabled-by-default` und `strict-typing` werden nicht umgesetzt; sie bleiben `todo` mit diesem Vermerk
+  in `quality_scale.yaml`. Neu bewerten nur auf Wunsch des Nutzers oder wenn eine neue Entität oder Funktion die Regel berührt.
 
 ## Design-Regeln
 

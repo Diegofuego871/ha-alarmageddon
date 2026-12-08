@@ -130,7 +130,7 @@ rules:
     comment: Zonen (safety), Selbsttest (problem); "Bereit" und Status haben keine passende Klasse.
   entity-disabled-by-default:
     status: todo
-    comment: Entscheid des Nutzers offen (2026-12-08); Empfehlung "gilt nicht", denn jede Entität dient Automationen oder HomeKit.
+    comment: Entscheid des Nutzers 2026-12-08, nicht umsetzen. Neue Anlagen hätten die Entitäten sonst zunächst aus (HomeKit, Automationen); sie bleiben ein.
   entity-translations: done
   exception-translations:
     status: done
@@ -140,7 +140,7 @@ rules:
     comment: Symbol des Statussensors und des Dienstes "acknowledge" in icons.json (seit 1.183.1); die übrigen Entitäten nehmen das Symbol ihrer Geräteklasse.
   reconfiguration-flow:
     status: todo
-    comment: Entscheid des Nutzers offen (2026-12-08); alles lässt sich im Panel ändern, auch der Name, ein eigener Dialog wäre ein dritter Weg.
+    comment: Entscheid des Nutzers 2026-12-08, nicht umsetzen. Alles lässt sich im Panel ändern, auch der Name; ein eigener Dialog wäre ein dritter Weg.
   repair-issues:
     status: done
     comment: Befunde des Selbsttests und nicht ladbare Anlagen unter Reparaturen.
@@ -157,4 +157,4 @@ rules:
     comment: Der HealthCheck nutzt die Sitzung von Home Assistant (async_get_clientsession).
   strict-typing:
     status: todo
-    comment: Kein mypy in der CI. Gemessen 2026-12-08 - 506 Meldungen streng, 137 normal, viele aus Prüfungen über Hilfsfunktionen, die mypy nicht erkennt.
+    comment: Entscheid des Nutzers 2026-12-08, nicht umsetzen. Kein mypy in der CI. Gemessen 2026-12-08 - 506 Meldungen streng, 137 normal, viele aus Prüfungen über Hilfsfunktionen, die mypy nicht erkennt.
