@@ -7,7 +7,15 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [1.175.0] - 2026-12-08
+
+### Hinzugefügt
+
+- Plan-Editor: "Auto-Ausrichten" legt die Kanten einer gewählten Zone oder eines gewählten Bereichs an die Linien des Planbilds. Für jede Kante sucht der Editor in einem schmalen Streifen auf beiden Seiten (bis 2 % der Planbreite) nach einer Wandkante oder einem Strich im Bild. Eine Kante wird nur an eine Linie gezogen, die auf mindestens 60 % ihrer Länge mitläuft: eine Tür unterbricht die Linie nur kurz und stört nicht, eine grosse Öffnung, ein Durchgang oder ein Möbelstück zieht nichts an. Schräge Wände gehen ebenso, und eine leicht verdreht gezeichnete Kante wird auf ihre Wand gedreht; fast waagrechte und senkrechte Kanten kommen genau gerade heraus. Bei einer dicken Wand geht die Kante an die Seite, an der sie schon am nächsten liegt, bei einem dünnen Strich in seine Mitte. Kurze Kanten (unter 4 % der Planbreite) werden nicht gesucht; sie folgen ihren Nachbarn. Das Ergebnis ist ein Vorschlag: gestrichelt auf dem Plan, mit "Übernehmen" (ein Rückgängig-Schritt) und "Verwerfen"; ein Griff auf den Plan verwirft ihn. Sensoren bleiben an ihrem Platz. Keine Ecke springt weiter als 5 % der Planbreite, und passt nichts, ändert sich nichts und eine Meldung sagt es. Gerechnet wird ganz im Browser; der Server dekodiert weiterhin nie ein Bild. Auf einem Stockwerk ohne Planbild ist der Knopf gesperrt. Geprüft an nachgebauten Plänen (dicke graue Wände, Strichzeichnungen, schräge Wände); auf Fotos oder Handskizzen findet es unter Umständen weniger Linien.
+
 ## [1.174.0] - 2026-12-08
+
+Nicht veröffentlicht; enthalten in 1.175.0.
 
 ### Hinzugefügt
 
@@ -3728,7 +3736,7 @@ Erste Vorabversion: der Kern der Alarmanlage mit Unterstützung für Apple HomeK
 - **Neustart:** Zustand, Verzögerungen und Alarm laufen nach einem Neustart oder beim Ändern der Optionen weiter. Eine Eingangsverzögerung, die während des Neustarts abgelaufen ist, wird zum Alarm. Ein Sensor, der aus "nicht verfügbar" als offen zurückkommt, löst nicht aus.
 - **Sprachen:** Englisch und Deutsch.
 
-[1.174.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.174.0
+[1.175.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.175.0
 [1.173.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.173.0
 [1.172.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.172.0
 [1.171.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.171.0

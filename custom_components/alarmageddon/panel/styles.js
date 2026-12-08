@@ -2822,6 +2822,12 @@ svg .ag-dl-i { background: none; }
 .ag-pl-stage.edit .ag-pl-room { fill: color-mix(in srgb, var(--ag-text) 3%, transparent); stroke: color-mix(in srgb, var(--ag-text2) 45%, transparent); stroke-width: 1.5; cursor: default; }
 .ag-pl-stage.edit .ag-pl-room.sel { stroke: var(--ag-primary); stroke-width: 2.5; fill: color-mix(in srgb, var(--ag-primary) 14%, transparent); }
 .ag-pl-stage.edit.drawing .ag-pl-room { pointer-events: none; }
+.ag-pl-draw.ag-pl-alignprev { pointer-events: none; stroke-width: 3; }
+/* Automatisch ausrichten (1.175.0): am Handy stehen "Übernehmen" und "Verwerfen" direkt unter dem Plan (die Karte der Form liegt dort ausserhalb des Bildes) */
+.ag-pl-alignbar { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; padding: 10px 12px; border-radius: 14px; background: var(--ag-primary-soft); }
+.ag-pl-alignsum { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 500; }
+.ag-pl-alignsum .ag-ic { flex: none; color: var(--ag-primary); }
+.ag-pl-alignbar .ag-btn:not(.primary) { background: var(--ag-card); }
 .ag-pl-draw { fill: color-mix(in srgb, var(--ag-primary) 12%, transparent); stroke: var(--ag-primary); stroke-width: 2.5; stroke-dasharray: 8 5; vector-effect: non-scaling-stroke; }
 .ag-pl-gridline { stroke: color-mix(in srgb, var(--ag-text2) 22%, transparent); stroke-width: 1; vector-effect: non-scaling-stroke; }
 .ag-pl-rlab { position: absolute; transform: translate(-50%, -50%); font-size: 12px; font-weight: 500; color: color-mix(in srgb, var(--ag-text) 75%, transparent); text-shadow: 0 0 4px var(--ag-pl-paper), 0 0 4px var(--ag-pl-paper); pointer-events: none; white-space: nowrap; max-width: 30%; overflow: hidden; text-overflow: ellipsis; }

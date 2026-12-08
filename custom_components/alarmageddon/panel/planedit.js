@@ -177,6 +177,8 @@ export class PlanEditUi {
     this.redoStack = [];
     this.q = "";
     this.place = "open"; // Liste: Reiter "Nicht platziert" (open), "Platziert" (placed) oder "Alle" (all)
+    this.align = null; // Vorschlag von "Automatisch ausrichten": { id, pts, base, found, edges }, gilt nur für die gewählte, unveränderte Form
+    this._gray = null; // Planbild als Graustufen, je Bild einmal gelesen
     this.kind = "all"; // Liste: nur diese Art (Pillen wie in "Sensoren hinzufügen")
     this._lastPos = new Map(); // Form -> Lage des Namens, bevor er ausgeschaltet wurde
     this.redraw = null; // Raum, dessen Form gerade neu gezeichnet wird (Name und Sensoren bleiben)
@@ -280,6 +282,8 @@ export class PlanEditUi {
     this.q = "";
     this.place = "open";
     this.kind = "all";
+    this.align = null;
+    this._gray = null;
     this.sideTab = "sensors";
     this.busy = false;
     this.error = "";
@@ -658,6 +662,12 @@ export class PlanEditUi {
 
   onPointerDown(ev) {
     if (!this.active) return;
+    // Ein Vorschlag von "Automatisch ausrichten" gilt nur, solange nichts anderes geschieht: ein Griff auf die Fläche verwirft ihn
+    if (this.align && ev.target.closest?.("[data-pe-stage]")) {
+      this.align = null;
+      this.render();
+      return;
+    }
     // Zwei Finger auf der Fläche: Zoom (die laufende Geste wird verworfen, nichts bleibt halb verschoben)
     if (ev.pointerType === "touch" && ev.target.closest?.("[data-pe-vp]") && !ev.target.closest("[data-pe-zoom]")) {
       this._touch.set(ev.pointerId, [ev.clientX, ev.clientY]);
@@ -1335,10 +1345,79 @@ export class PlanEditUi {
 
   // Knopf der gewählten Form oder des gewählten Sensors (1.174.0, Meldung des Nutzers 2026-12-08): alle gleich breit in zwei Spalten. Am Handy passt
   // der lange Text nicht in eine halbe Karte: dort steht ein kurzer (die Karte nennt die Form schon), der lange bleibt als Tooltip und aria-label
-  _act(act, icon, key, shortKey = "", attrs = "") {
-    const long = this._t(key);
-    const text = shortKey && this.host.hasAttribute("narrow") ? this._t(shortKey) : long;
+  _act(act, icon, key, shortKey = "", attrs = "", tipKey = "") {
+    const long = this._t(tipKey || key);
+    const text = shortKey && this.host.hasAttribute("narrow") ? this._t(shortKey) : this._t(key);
     return `<button class="ag-btn" data-pe="${act}" ${attrs} title="${esc(long)}" aria-label="${esc(long)}">${ic(icon, 18)}${esc(text)}</button>`;
+  }
+
+  // ----- Automatisch ausrichten (1.175.0, Wunsch des Nutzers 2026-12-08): Kanten der gewählten Form an die Linien des Planbilds legen -----
+  // Gerechnet wird im Browser (planalign.js, das Bild liegt als blob-Adresse vor); der Server dekodiert weiterhin nie ein Bild. Das Ergebnis ist
+  // ein Vorschlag: gestrichelt auf dem Plan, übernommen erst mit "Übernehmen" (ein Rückgängig-Schritt). Er gilt nur für die gewählte Form, solange
+  // sie unverändert ist; alles andere verwirft ihn.
+  _alignFor(f) {
+    const al = this.align;
+    if (!al) return null;
+    const room = this.sel?.kind === "room" && this.sel.id === al.id && !this.drawing && !this.redraw ? f?.rooms.find((r) => r.id === al.id) : null;
+    if (!room || JSON.stringify(room.pts) !== al.base) {
+      this.align = null;
+      return null;
+    }
+    return al;
+  }
+
+  _alignBtns() {
+    const t = (k) => esc(this._t(k));
+    return `<div class="ag-pl-btns ag-pl-acts"><button class="ag-btn primary" data-pe="align-ok">${ic("check", 18)}${t("plAlignOk")}</button><button class="ag-btn" data-pe="align-no">${ic("close", 18)}${t("plAlignNo")}</button></div>`;
+  }
+
+  // Am Handy steht die Karte der Form unter dem Plan ausserhalb des Bildes: dort stehen die beiden Knöpfe direkt unter dem Plan
+  _alignBarHtml(f) {
+    const al = this.host.hasAttribute("narrow") ? this._alignFor(f) : null;
+    return al ? `<div class="ag-pl-alignbar"><span class="ag-pl-alignsum">${ic("magnet", 18)}<span>${esc(this._t("plAlignSum", { found: al.found, edges: al.edges }))}</span></span>${this._alignBtns()}</div>` : "";
+  }
+
+  async _alignRoom(id) {
+    const f = this.floor();
+    const url = f?.image ? this.plan.blobs.get(f.image) : null;
+    if (!f?.rooms.some((r) => r.id === id) || typeof url !== "string" || this._aligning) return;
+    this._aligning = true;
+    try {
+      const { alignShape, grayOf } = await import(`./planalign.js${V}`);
+      const key = `${f.image}:${f.h}`;
+      if (this._gray?.key !== key) this._gray = { key, img: await grayOf(url, W, f.h) };
+      // Das Lesen des Bildes dauert einen Augenblick: gerechnet wird mit der Form von jetzt, und nur, wenn sie noch gewählt ist
+      const now = this.floor();
+      const room = now?.id === f.id && this.sel?.kind === "room" && this.sel.id === id ? now.rooms.find((r) => r.id === id) : null;
+      if (!room || !this.active) return;
+      const res = alignShape(this._gray.img, room.pts, W, now.h);
+      if (!res.pts) {
+        this.host._toast(this._t(res.found ? "plAlignAlready" : "plAlignNone"));
+        return;
+      }
+      this.align = { id, pts: res.pts, base: JSON.stringify(room.pts), found: res.found, edges: room.pts.length };
+      this.render();
+      this._showStage();
+    } catch {
+      this.host._toast(this._t("plAlignFailed"));
+    } finally {
+      this._aligning = false;
+    }
+  }
+
+  _alignApply() {
+    const f = this.floor();
+    const al = this._alignFor(f);
+    const room = al && f.rooms.find((r) => r.id === al.id);
+    this.align = null;
+    if (room) {
+      // Wie beim Verschieben und Vergrössern: die Sensoren bleiben an ihrem Platz, die Form nimmt auf, was neu in ihr liegt (nie Ausgeschlossene)
+      this._edit(() => {
+        room.pts = al.pts.map((p) => [p[0], p[1]]);
+        this._adoptInto(f, room);
+      });
+    }
+    this.render();
   }
 
   // Ausgeschlossene Sensoren der gewählten Form (1.174.0, Mockup "zone-ausschluss-v2", Variante A1, Entscheid des Nutzers 2026-12-08): je Sensor eine
@@ -1721,6 +1800,8 @@ export class PlanEditUi {
     if (!part || !f) return;
     this.host._lastHtml.delete(this.dlg);
     part.innerHTML = this._stageHtml(f);
+    const bar = this.dlg.querySelector("[data-pe-part=alignbar]");
+    if (bar) bar.innerHTML = this._alignBarHtml(f);
     this._applyView();
   }
 
@@ -1858,7 +1939,7 @@ export class PlanEditUi {
       ? (wide
         ? `<div class="ag-pl-work" style="--pl-side:${this.sideW}px">${rail}<div class="ag-pl-vpcol"><div class="ag-pl-vp" data-pe-vp><div class="ag-pl-main" data-pe-part="stage">${this._stageHtml(f)}</div></div><div class="ag-pl-vpbar">${this._zoomHtml()}</div></div>
           <div class="ag-pl-grip" data-pe-grip role="separator" aria-orientation="vertical" tabindex="0" title="${t("plGripTip")}" aria-label="${t("plGripTip")}"></div><div class="ag-pl-side" data-pe-part="side">${this._sideHtml(f)}</div></div>`
-        : `<div class="ag-pl-grid"><div class="ag-pl-vpwrap"><div class="ag-pl-vp" data-pe-vp style="--plh:${f.h}"><div class="ag-pl-main" data-pe-part="stage">${this._stageHtml(f)}</div></div><div class="ag-pl-zoomrow">${this._zoomHtml()}</div></div><div class="ag-pl-side" data-pe-part="side">${this._sideHtml(f)}</div></div>`)
+        : `<div class="ag-pl-grid"><div class="ag-pl-vpwrap"><div class="ag-pl-vp" data-pe-vp style="--plh:${f.h}"><div class="ag-pl-main" data-pe-part="stage">${this._stageHtml(f)}</div></div><div class="ag-pl-zoomrow">${this._zoomHtml()}</div><div data-pe-part="alignbar">${this._alignBarHtml(f)}</div></div><div class="ag-pl-side" data-pe-part="side">${this._sideHtml(f)}</div></div>`)
       : `<div class="ag-card ag-pl-empty"><span class="ag-oav on" style="width:56px;height:56px;border-radius:18px" aria-hidden="true">${ic("layers", 30)}</span><h2>${t("plNoPlanTitle")}</h2><p class="ag-t2">${t("plNoPlanText")}</p>
         <button class="ag-btn primary" data-pe="floor-add">${ic("plus", 18)}${t("plAddFloor")}</button></div>`;
     return `<div class="ag-dlg-body ag-pl-ed">${iconTitle("pencil", "on", this._t("plEditTitle"))}<div class="ag-pl-sub">${t("plEditHint")}</div>
@@ -1895,6 +1976,9 @@ export class PlanEditUi {
       if (!d.rect) extra += d.pts.map((p, i) => `<span class="ag-pl-h ${i === 0 ? "first" : ""}" data-pe-handle="${i}" style="${pct(p)}"></span>`).join("");
       else if (d.a) extra += `<span class="ag-pl-h on" style="${pct(d.a)}"></span>`;
       if (d.cur) extra += this._cross(d.cur, H, this._t("plCoord", { n: d.rect ? (d.a ? 2 : 1) : d.pts.length + 1, x: this._fmtPct(d.cur[0], W), y: this._fmtPct(d.cur[1], H) }));
+    } else if (this._alignFor(f)) {
+      // Vorschlag von "Automatisch ausrichten": gestrichelt über der Form, die bis "Übernehmen" bleibt, wie sie ist (keine Griffe)
+      svg += `<polygon class="ag-pl-draw ag-pl-alignprev" data-pe-align points="${this.align.pts.map((p) => p.join(",")).join(" ")}"/>`;
     } else if (this.sel?.kind === "room") {
       const room = f.rooms.find((r) => r.id === this.sel.id);
       if (room && this._editMode(room) === "rect") {
@@ -1979,12 +2063,15 @@ export class PlanEditUi {
       const room = f.rooms.find((r) => r.id === this.sel.id);
       if (room) {
         const c = this.sel.corner;
+        const al = this._alignFor(f);
         parts.push(`<div class="ag-card ag-pl-box"><div class="ag-pl-boxhead"><span class="ag-oav on" aria-hidden="true">${ic(room.area ? "area" : "rect", 20)}</span><b title="${esc(room.name)}">${esc(room.name)}</b><span class="ag-pl-kind">${t(room.area ? "plKindArea" : "plKindZone")}</span></div>
-          <div class="ag-pl-note">${ic("move", 18)}<span>${this._editMode(room) === "rect" ? `${t("plFrameHint")} ${(this.sel.frame ?? null) !== null ? t("plFrameSelHint") : room.label === "manual" ? t("plFrameLabelHint") : t("plFrameMoveHint")}` : c !== null ? t("plCornerHint", { n: c + 1 }) : room.label === "manual" ? t("plLabelMoveHint") : t("plRoomMoveHint")}</span></div>
+          ${al ? `<div class="ag-pl-note ag-pl-alignnote">${ic("magnet", 18)}<span>${t("plAlignHint", { found: al.found, edges: al.edges })}</span></div>
+          ${this.host.hasAttribute("narrow") ? "" : this._alignBtns()}</div>` : `<div class="ag-pl-note">${ic("move", 18)}<span>${this._editMode(room) === "rect" ? `${t("plFrameHint")} ${(this.sel.frame ?? null) !== null ? t("plFrameSelHint") : room.label === "manual" ? t("plFrameLabelHint") : t("plFrameMoveHint")}` : c !== null ? t("plCornerHint", { n: c + 1 }) : room.label === "manual" ? t("plLabelMoveHint") : t("plRoomMoveHint")}</span></div>
           <div class="ag-pl-btns ag-pl-acts">${this._act("room-edit", "pencil", room.area ? "plAreaEdit" : "plZoneEdit", "plActEdit", `data-id="${esc(room.id)}"`)}
           ${this._act("room-redraw", "poly", "plRedraw", "", `data-id="${esc(room.id)}"`)}
+          ${this._act("room-align", "magnet", "plAlign", "plAlignShort", `data-id="${esc(room.id)}" ${typeof this.plan.blobs.get(f.image) === "string" ? "" : "disabled"}`, f.image ? "plAlignTip" : "plAlignNoImage")}
           ${c !== null && room.pts.length > 3 ? this._act("corner-del", "minus", "plCornerDel") : ""}
-          ${this._act("room-del", "trash", room.area ? "plAreaDelete" : "plZoneDelete", "deleteOk", `data-id="${esc(room.id)}"`)}</div></div>`);
+          ${this._act("room-del", "trash", room.area ? "plAreaDelete" : "plZoneDelete", "deleteOk", `data-id="${esc(room.id)}"`)}</div></div>`}`);
         // Welche Sensoren zur Form gehören, steht schon im Entwurf da (vor dem Speichern)
         const own = room.sensors.map((e) => this._name(e)).sort((a, b) => a.localeCompare(b));
         parts.push(`<section class="ag-chap ag-pl-chap" data-pe-part="selsensors"><h3 class="ag-chap-t">${t(room.area ? "plAreaSensorsTitle" : "plZoneSensorsTitle")}<span class="ag-t2">${own.length}</span></h3><div class="ag-card ag-pl-box ag-pl-selsens">${own.length ? own.map((n) => `<span class="ag-chip" title="${esc(n)}">${esc(n)}</span>`).join("") : `<span class="ag-t2 ag-small">${t("plRoomNone")}</span>`}${this._outHtml(f, room)}</div></section>`);
@@ -2610,6 +2697,12 @@ export class PlanEditUi {
         }
         return true;
       }
+      case "room-align": this._alignRoom(id); return true;
+      case "align-ok": this._alignApply(); return true;
+      case "align-no":
+        this.align = null;
+        this.render();
+        return true;
       case "room-readd": {
         const room = f?.rooms.find((x) => x.id === id);
         const e = el.dataset.e;

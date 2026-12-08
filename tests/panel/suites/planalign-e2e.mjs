@@ -1,0 +1,174 @@
+// 1.175.0 (Wunsch des Nutzers 2026-12-08): "Automatisch ausrichten" legt die Kanten einer Form an die Linien des Planbilds, auch an schräge Wände;
+// eine Tür unterbricht die Linie nur kurz, eine grosse Öffnung oder ein Durchgang zieht nichts an. Teil 1 prüft den Rechenkern (planalign.js, ohne
+// Browser) an nachgebauten Plänen, Teil 2 den Ablauf im Editor: Vorschlag gestrichelt, "Übernehmen" (ein Rückgängig-Schritt) und "Verwerfen".
+import { check, done, launch, open } from "../lib.mjs";
+import { alignShape, ALIGN } from "../../../custom_components/alarmageddon/panel/planalign.js";
+
+const W = 1000, H = 800;
+const J = JSON.stringify;
+
+// ----- Teil 1: Rechenkern -----
+function canvas(s, fill) {
+  const w = W * s, h = H * s;
+  const data = new Uint8Array(w * h).fill(fill);
+  const poly = (pts, v) => {
+    const ys = pts.map((p) => p[1]);
+    for (let y = Math.floor(Math.min(...ys) * s); y < Math.ceil(Math.max(...ys) * s); y += 1) {
+      const yy = (y + 0.5) / s;
+      const xs = [];
+      for (let i = 0; i < pts.length; i += 1) {
+        const a = pts[i], b = pts[(i + 1) % pts.length];
+        if ((a[1] > yy) !== (b[1] > yy)) xs.push(a[0] + ((yy - a[1]) * (b[0] - a[0])) / (b[1] - a[1]));
+      }
+      xs.sort((p, q) => p - q);
+      for (let k = 0; k + 1 < xs.length; k += 2) for (let x = Math.round(xs[k] * s); x < Math.round(xs[k + 1] * s); x += 1) if (x >= 0 && x < w && y >= 0 && y < h) data[y * w + x] = v;
+    }
+  };
+  const rect = (x0, y0, x1, y1, v) => poly([[x0, y0], [x1, y0], [x1, y1], [x0, y1]], v);
+  const noise = (amount) => {
+    let r = 12345;
+    for (let i = 0; i < data.length; i += 1) {
+      r = (r * 1103515245 + 12345) & 0x7fffffff;
+      data[i] = Math.max(0, Math.min(255, data[i] + ((r >> 16) % (2 * amount + 1)) - amount));
+    }
+  };
+  return { img: { data, w, h, s }, poly, rect, noise };
+}
+// Plan mit dicken grauen Wänden auf hellem Boden, Türen, einer schrägen Wand und einem Möbelstück (wie ein gerenderter Grundriss)
+function walls(s) {
+  const c = canvas(s, 255);
+  c.rect(100, 100, 900, 700, 130);
+  c.rect(116, 116, 884, 684, 225);
+  c.rect(480, 116, 492, 684, 130);
+  c.rect(480, 300, 492, 380, 225); // Tür
+  c.rect(116, 400, 480, 410, 130);
+  c.rect(200, 400, 290, 410, 225); // Tür
+  c.poly([[492, 500], [884, 380], [884, 392], [492, 512]], 130); // schräge Wand
+  c.poly([[640, 455], [700, 437], [700, 449], [640, 467]], 225); // Tür in der Schrägen
+  c.rect(540, 160, 700, 240, 200); // Möbel
+  c.noise(6);
+  return c.img;
+}
+// Strichzeichnung: dünne dunkle Striche, die Mittelwand mit einer grossen Öffnung (nur 42 % Strich)
+function strokes(s) {
+  const c = canvas(s, 250);
+  c.rect(100, 99, 900, 101, 40);
+  c.rect(100, 699, 900, 701, 40);
+  c.rect(99, 100, 101, 700, 40);
+  c.rect(899, 100, 901, 700, 40);
+  c.rect(499, 100, 501, 700, 40);
+  c.rect(499, 250, 501, 600, 250);
+  c.rect(100, 399, 500, 401, 40);
+  return c.img;
+}
+const near = (got, want, tol = 1) => Array.isArray(got) && got.length === want.length && got.every((p, i) => Math.abs(p[0] - want[i][0]) <= tol && Math.abs(p[1] - want[i][1]) <= tol);
+const area = (pts) => Math.abs(pts.reduce((sum, p, i) => sum + p[0] * pts[(i + 1) % pts.length][1] - pts[(i + 1) % pts.length][0] * p[1], 0)) / 2;
+
+for (const s of [1, 2]) {
+  const tag = `Kern/${s}x`;
+  const A = walls(s);
+  let r = alignShape(A, [[122, 110], [470, 110], [470, 393], [122, 393]], W, H);
+  check(`${tag}: Raum 5 bis 10 daneben gezeichnet: liegt danach genau an den Innenseiten der Wände (Türen stören nicht)`, r.found === 4 && near(r.pts, [[116, 116], [480, 116], [480, 400], [116, 400]], 0), J(r));
+  r = alignShape(A, [[500, 122], [876, 122], [876, 385], [500, 490]], W, H);
+  check(`${tag}: schräge Wand, zu flach gezeichnet: die Kante folgt der Schrägen (mit Tür darin)`, r.found === 4 && near(r.pts, [[492, 116], [884, 116], [884, 380], [492, 500]]), J(r));
+  r = alignShape(A, [[497, 520], [880, 400], [880, 678], [497, 678]], W, H);
+  check(`${tag}: Raum unter der Schrägen: ihre untere Seite`, near(r.pts, [[492, 512], [884, 392], [884, 684], [492, 684]]), J(r));
+  r = alignShape(A, [[124, 110], [470, 122], [476, 393], [118, 405]], W, H);
+  check(`${tag}: stark verdreht gezeichnet: wieder ein genaues Rechteck`, near(r.pts, [[116, 116], [480, 116], [480, 400], [116, 400]], 0), J(r));
+  r = alignShape(A, [[116, 116], [480, 116], [480, 400], [116, 400]], W, H);
+  check(`${tag}: schon ausgerichtet: Linien gefunden, kein Vorschlag`, r.pts === null && r.found === 4 && r.moved === 0, J(r));
+  r = alignShape(A, [[180, 280], [400, 280], [400, 370], [180, 370]], W, H);
+  check(`${tag}: mitten im Raum, keine Linie in der Nähe: nichts gefunden, nichts bewegt`, r.pts === null && r.found === 0, J(r));
+  r = alignShape(A, [[122, 122], [474, 122], [474, 250], [300, 250], [300, 392], [122, 392]], W, H);
+  check(`${tag}: L-Form: die Kanten im offenen Raum bleiben genau, wo sie sind`, r.pts && J(r.pts.slice(2, 5)) === J([[480, 250], [300, 250], [300, 392]]) && J(r.pts[0]) === J([116, 116]), J(r));
+  r = alignShape(A, [[560, 150], [690, 150], [690, 250], [560, 250]], W, H);
+  check(`${tag}: ein Möbelstück mit schwachem Kontrast zieht keine Form an`, r.pts === null || r.found === 0, J(r));
+  const B = strokes(s);
+  r = alignShape(B, [[106, 94], [493, 94], [493, 406], [106, 406]], W, H);
+  check(`${tag}: Strichzeichnung: die Kanten gehen in die Mitte der Striche; die Kante an der Wand mit grosser Öffnung (42 %) bleibt`, r.found === 3 && near(r.pts, [[100, 100], [493, 100], [493, 400], [100, 400]], 0), J(r));
+  // Zufällige Formen: das Ergebnis ist immer eine saubere Form, und keine Ecke springt weit
+  let seed = 7, bad = "";
+  const rnd = () => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; };
+  for (let k = 0; k < 150 && !bad; k += 1) {
+    const cx = 150 + rnd() * 700, cy = 150 + rnd() * 500, n = 3 + Math.floor(rnd() * 5);
+    const pts = Array.from({ length: n }, (_, i) => { const a = (i / n) * 2 * Math.PI + rnd() * 0.5; const d = 60 + rnd() * 160; return [Math.round(Math.max(0, Math.min(W, cx + Math.cos(a) * d))), Math.round(Math.max(0, Math.min(H, cy + Math.sin(a) * d)))]; });
+    const res = alignShape(A, pts, W, H);
+    if (!res.pts) continue;
+    const far = res.pts.some((p, i) => Math.hypot(p[0] - pts[i][0], p[1] - pts[i][1]) > 2.5 * ALIGN.RADIUS + 1.5);
+    const out = res.pts.some((p) => !Number.isInteger(p[0]) || !Number.isInteger(p[1]) || p[0] < 0 || p[1] < 0 || p[0] > W || p[1] > H);
+    if (res.pts.length !== n || far || out || area(res.pts) < 1) bad = J({ pts, got: res.pts });
+  }
+  check(`${tag}: 150 zufällige Formen: immer ganze Koordinaten auf dem Plan, gleich viele Ecken, keine springt weiter als ${2.5 * ALIGN.RADIUS} Einheiten`, !bad, bad);
+}
+check("Kern: ohne Bild oder mit weniger als drei Ecken kein Vorschlag", alignShape(null, [[0, 0], [10, 0], [10, 10]], W, H).pts === null && alignShape(walls(1), [[0, 0], [10, 0]], W, H).pts === null);
+
+// ----- Teil 2: Ablauf im Editor -----
+const T = {
+  de: { btn: "Auto-Ausrichten", short: "Ausrichten", ok: "Übernehmen", no: "Verwerfen", none: "Keine Linie", noImage: "kein Planbild" },
+  en: { btn: "Auto-align", short: "Align", ok: "Apply", no: "Discard", none: "No line", noImage: "no plan image" },
+};
+const browser = await launch();
+for (const lang of ["de", "en"]) {
+  for (const mobile of [false, true]) {
+    const tag = `${lang}/${mobile ? "Handy" : "Computer"}`;
+    const t = T[lang];
+    const s = await open(browser, { lang, query: "&plan=sample", ...(mobile ? { mobile: true } : { size: { width: 1400, height: 950 } }) });
+    await s.tap('[data-list-layout="plan"]');
+    await s.waitFor("return !!r.querySelector('.ag-pl-card .ag-pl-stage .ag-pl-img')");
+    await s.tap('[data-pv="edit"]');
+    await s.waitFor("return !!r.querySelector('#ag-planedit .ag-pl-stage .ag-pl-img')");
+    const OFF = [[307, 47], [553, 46], [551, 292], [309, 294]];
+    const setup = (pts) => s.ev(`const e=r.host.planEdit; const f=e.draft.floors.find((x)=>x.name==='Erdgeschoss'); e.floorId=f.id; const rm=f.rooms.find((x)=>x.name==='Küche');
+      rm.pts=${J(pts)}; e.sel={kind:'room', id:rm.id, corner:null}; e.sideTab='rooms'; e.align=null; e.render(); return 1`);
+    const st = () => s.ev(`const e=r.host.planEdit; const d=r.getElementById('ag-planedit'); const rm=e.floor().rooms.find((x)=>x.name==='Küche');
+      return { pts: rm.pts, undo: e.undoStack.length, prev: d.querySelector('[data-pe-align]')?.getAttribute('points') || null, handles: d.querySelectorAll('[data-pe-frame], [data-pe-handle]').length,
+        ok: d.querySelectorAll('[data-pe=align-ok]').length, bar: !!d.querySelector('.ag-pl-alignbar'), toast: r.querySelector('.ag-toast')?.textContent || '' }`);
+    const press = async (sel) => { await s.ev(`r.querySelector('#ag-planedit ${sel}').click(); return 1`); await s.page.waitForTimeout(350); };
+    await setup(OFF);
+    await s.page.waitForTimeout(300);
+    const btns = await s.ev("return [...r.querySelectorAll('#ag-planedit .ag-pl-acts > .ag-btn')].map((x) => { const b=x.getBoundingClientRect(); return { pe: x.dataset.pe, text: x.textContent.trim(), w: Math.round(b.width), y: Math.round(b.top), over: x.scrollWidth > x.clientWidth + 1, icon: !!x.querySelector('svg'), off: x.disabled }; })");
+    check(`${tag}: vier gleich breite Knöpfe in zwei Zeilen, "${mobile ? t.short : t.btn}" mit Symbol an dritter Stelle, nichts abgeschnitten`, btns.length === 4 && btns[2].pe === "room-align" && btns[2].text === (mobile ? t.short : t.btn) && btns[2].icon && !btns[2].off
+      && new Set(btns.map((x) => x.w)).size === 1 && btns[0].y === btns[1].y && btns[2].y === btns[3].y && btns[2].y > btns[0].y && btns.every((x) => !x.over), J(btns));
+    // Vorschlag
+    await press('[data-pe="room-align"]');
+    await s.waitFor("return !!r.querySelector('#ag-planedit [data-pe-align]')", 5000);
+    let v = await st();
+    const want = "300,44 560,44 560,300 300,300";
+    check(`${tag}: Vorschlag gestrichelt an den Linien des Plans (oben die Innenseite der dicken Aussenwand), die Form selbst ist noch unverändert`, v.prev === want && J(v.pts) === J(OFF) && v.undo === 0, J(v));
+    check(`${tag}: solange der Vorschlag steht: keine Griffe, "${t.ok}" und "${t.no}" genau einmal${mobile ? " (direkt unter dem Plan)" : " (in der Karte der Form)"}`, v.handles === 0 && v.ok === 1 && v.bar === mobile
+      && await s.ev(`const b=[...r.querySelectorAll('#ag-planedit [data-pe=align-ok], #ag-planedit [data-pe=align-no]')]; const w=b.map((x)=>Math.round(x.getBoundingClientRect().width)); return b.length === 2 && w[0] === w[1] && b[0].textContent.trim() === ${J(t.ok)} && b[1].textContent.trim() === ${J(t.no)}`), J(v));
+    if (mobile) check(`${tag}: der Plan mit dem Vorschlag und die beiden Knöpfe stehen im Bild`, await s.waitFor("const d=r.getElementById('ag-planedit'); const a=d.querySelector('[data-pe-stage]').getBoundingClientRect(); const b=d.querySelector('[data-pe=align-ok]').getBoundingClientRect(); return a.top >= 0 && b.bottom <= innerHeight", 3000));
+    // Verwerfen
+    await press('[data-pe="align-no"]');
+    v = await st();
+    check(`${tag}: "${t.no}": der Vorschlag ist weg, die Form unverändert, die Griffe wieder da`, v.prev === null && J(v.pts) === J(OFF) && v.undo === 0 && v.handles > 0, J(v));
+    // Ein Griff auf die Fläche verwirft ebenfalls
+    await press('[data-pe="room-align"]');
+    await s.waitFor("return !!r.querySelector('#ag-planedit [data-pe-align]')", 5000);
+    await s.ev("const st=r.querySelector('#ag-planedit [data-pe-stage]'); st.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, composed: true, pointerId: 7, pointerType: 'mouse', button: 0, clientX: 5, clientY: 5 })); st.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, composed: true, pointerId: 7, pointerType: 'mouse' })); return 1");
+    await s.page.waitForTimeout(300);
+    v = await st();
+    check(`${tag}: ein Griff auf die Fläche verwirft den Vorschlag, nichts ändert sich`, v.prev === null && J(v.pts) === J(OFF) && v.undo === 0, J(v));
+    // Übernehmen und Rückgängig
+    await press('[data-pe="room-align"]');
+    await s.waitFor("return !!r.querySelector('#ag-planedit [data-pe-align]')", 5000);
+    await press('[data-pe="align-ok"]');
+    v = await st();
+    check(`${tag}: "${t.ok}": die Form liegt an den Linien, ein Rückgängig-Schritt`, J(v.pts) === J([[300, 44], [560, 44], [560, 300], [300, 300]]) && v.undo === 1 && v.prev === null, J(v));
+    await press('[data-pe="undo"]');
+    v = await st();
+    check(`${tag}: Rückgängig stellt die gezeichnete Form wieder her`, J(v.pts) === J(OFF), J(v));
+    // Keine Linie in der Nähe
+    await setup([[360, 500], [660, 500], [660, 600], [360, 600]]);
+    await press('[data-pe="room-align"]');
+    check(`${tag}: mitten im leeren Raum: Meldung "${t.none} …", kein Vorschlag`, await s.waitFor(`return (r.querySelector('.ag-toast')?.textContent || '').includes(${J(t.none)}) && !r.querySelector('#ag-planedit [data-pe-align]')`, 5000));
+    // Stockwerk ohne Planbild: gesperrt mit Grund
+    await s.ev("const e=r.host.planEdit; const f=e.draft.floors.find((x)=>x.name==='Keller'); e.floorId=f.id; e.sel={kind:'room', id:f.rooms[0].id, corner:null}; e.sideTab='rooms'; e.render(); return 1");
+    await s.page.waitForTimeout(300);
+    check(`${tag}: Stockwerk ohne Planbild: der Knopf ist gesperrt und nennt den Grund`, await s.ev(`const b=r.querySelector('#ag-planedit [data-pe="room-align"]'); return !!b && b.disabled && b.getAttribute('title').includes(${J(t.noImage)})`));
+    check(`${tag}: keine Fehler in der Konsole`, !s.errors.length, s.errors.join(" | "));
+    await s.ctx.close();
+  }
+}
+await browser.close();
+done();

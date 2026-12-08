@@ -53,7 +53,7 @@ for (const lang of ["de", "en"]) {
     // Knöpfe der gewählten Form (Meldung des Nutzers 2026-12-08: "nicht schön gleich gross"): gleich breit in zwei Spalten, kein Text abgeschnitten
     const acts = () => s.ev("return [...r.querySelectorAll('#ag-planedit .ag-pl-acts > .ag-btn')].map((x) => { const b=x.getBoundingClientRect(); return { w: Math.round(b.width), x: Math.round(b.left), y: Math.round(b.top), over: x.scrollWidth > x.clientWidth + 1, label: x.getAttribute('aria-label'), text: x.textContent.trim() }; })");
     const a0 = await acts();
-    check(`${tag}: Knöpfe der Zone: drei, gleich breit, zwei Spalten, nichts abgeschnitten`, a0.length === 3 && new Set(a0.map((x) => x.w)).size === 1 && a0[0].y === a0[1].y && a0[2].y > a0[0].y && a0[2].x === a0[0].x && a0.every((x) => !x.over), JSON.stringify(a0));
+    check(`${tag}: Knöpfe der Zone: vier (seit 1.175.0 mit "Auto-Ausrichten"), gleich breit, zwei Spalten, nichts abgeschnitten`, a0.length === 4 && new Set(a0.map((x) => x.w)).size === 1 && a0[0].y === a0[1].y && a0[2].y === a0[3].y && a0[2].y > a0[0].y && a0[2].x === a0[0].x && a0.every((x) => !x.over), JSON.stringify(a0));
     check(`${tag}: Zone "Wohnzimmer" gewählt, ohne Ausgeschlossene kein Abschnitt`, await s.ev(`const e=r.host.planEdit; return e.sel?.id === '${ROOM}' && !r.querySelector('#ag-planedit .ag-pl-outhead')`));
     await s.ev(`r.querySelector('#ag-planedit [data-pe="room-edit"][data-id="${ROOM}"]').click(); return 1`);
     await s.waitFor("return r.getElementById('ag-plroom')?.open");
@@ -132,7 +132,7 @@ for (const lang of ["de", "en"]) {
       f.marks.find((m)=>m.e==='${WIN}').x=900; rm.sensors=rm.sensors.filter((x)=>x!=='${DOOR}' && x!=='${WIN}'); rm.out=['${WIN}','${DOOR}']; e.sel={kind:'room', id:'${ROOM}', corner:null}; e.sideTab='rooms'; e.render(); return 1`);
     await s.page.waitForTimeout(400);
     const am = await s.ev("return [...r.querySelectorAll('#ag-planedit .ag-pl-acts > .ag-btn')].map((x) => { const b=x.getBoundingClientRect(); return { w: Math.round(b.width), y: Math.round(b.top), over: x.scrollWidth > x.clientWidth + 1, long: (x.getAttribute('aria-label') || '').length > x.textContent.trim().length || x.getAttribute('aria-label') === x.textContent.trim() }; })");
-    check(`${tag}: Knöpfe der Zone am Handy: gleich breit in zwei Spalten, kurze Texte mit dem langen als aria-label, nichts abgeschnitten`, am.length === 3 && new Set(am.map((x) => x.w)).size === 1 && am[0].y === am[1].y && am.every((x) => !x.over && x.long), JSON.stringify(am));
+    check(`${tag}: Knöpfe der Zone am Handy: gleich breit in zwei Spalten, kurze Texte mit dem langen als aria-label, nichts abgeschnitten`, am.length === 4 && new Set(am.map((x) => x.w)).size === 1 && am[0].y === am[1].y && am[2].y === am[3].y && am.every((x) => !x.over && x.long), JSON.stringify(am));
     const lay = await s.ev(`const rows=[...r.querySelectorAll('#ag-planedit .ag-pl-outrows .ag-pl-row')]; return rows.map((x) => { const b=x.querySelector('[data-pe=room-readd]').getBoundingClientRect(); const n=x.querySelector('.tx b');
       return { w: Math.round(b.width), name: n.scrollWidth <= n.clientWidth + 1, inside: b.right <= x.getBoundingClientRect().right + 1 }; })`);
     check(`${tag}: zwei Zeilen, runder Knopf 40 px wie die übrigen im Editor, Namen ungekürzt, nichts ragt hinaus`, lay.length === 2 && lay.every((x) => x.w === 40 && x.name && x.inside), JSON.stringify(lay));

@@ -7,7 +7,15 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.175.0] - 2026-12-08
+
+### Added
+
+- Plan editor: "Auto-align" lays the edges of a selected zone or area onto the lines of the plan image. For every edge the editor looks in a narrow strip on both sides (up to 2 % of the plan width) for a wall edge or a stroke in the image. An edge is only pulled onto a line that runs along at least 60 % of its length: a door interrupts the line only briefly and does not matter, a large opening, a passage or a piece of furniture does not pull anything. Slanted walls work as well, and an edge that was drawn slightly rotated is turned onto its wall; nearly horizontal and vertical edges come out exactly straight. With a thick wall the edge goes to the side it already lies closest to, with a thin stroke to its middle. Short edges (under 4 % of the plan width) are not searched; they follow their neighbours. The result is a suggestion: dashed on the plan, with "Apply" (one undo step) and "Discard"; touching the plan discards it. Sensors stay where they are. No corner moves further than 5 % of the plan width, and if nothing fits, nothing changes and a message says so. Everything is calculated in the browser; the server still never decodes an image. On a floor without a plan image the button is disabled. Checked on rebuilt plans (thick grey walls, line drawings, slanted walls); on photos or hand sketches it may find fewer lines.
+
 ## [1.174.0] - 2026-12-08
+
+Not released; included in 1.175.0.
 
 ### Added
 
@@ -3728,7 +3736,7 @@ First pre-release: the alarm core with Apple HomeKit support. The graphical setu
 - **Restart:** state, delays and alarm continue after a restart or when the options change. An entry delay that ran out during the restart becomes an alarm. A sensor that comes back from "unavailable" as open does not trigger.
 - **Languages:** English and German.
 
-[1.174.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.174.0
+[1.175.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.175.0
 [1.173.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.173.0
 [1.172.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.172.0
 [1.171.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.171.0
