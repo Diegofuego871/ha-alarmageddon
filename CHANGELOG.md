@@ -19,8 +19,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [1.185.0] - 2026-12-08
 
-Not released; included in 1.185.1 (without the change against swiping sideways, which 1.185.1 removes again).
-
 ### Changed
 
 - Plan: one row of controls directly below the plan, the same in the overview and in the editor (wish of the user, mockup `plan-steuerung-v1`, variant D): on the left the zoom bar, only where it works (lock open, editor); on the right the buttons. Lock closed: "Edit plan". Lock open: "Save this view on this device" and "Edit plan", on the computer both with text, on the phone "Save" with text and the pencil alone. Editor: "Set view as default" (on the phone "As default"). If a text does not fit next to the zoom bar, only the icons remain and share the space equally; the full text stays as tooltip. Before, the zoom bar floated on the plan, the save button stood next to the floors and "Edit plan" below the legend; with the lock open there was no way to the editor except the button below the legend.
@@ -3882,6 +3880,7 @@ First pre-release: the alarm core with Apple HomeKit support. The graphical setu
 - **Languages:** English and German.
 
 [1.185.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.185.1
+[1.185.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.185.0
 [1.184.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.184.0
 [1.183.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.183.1
 [1.183.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.183.0

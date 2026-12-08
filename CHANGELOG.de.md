@@ -19,8 +19,6 @@ die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
 ## [1.185.0] - 2026-12-08
 
-Nicht veröffentlicht; enthalten in 1.185.1 (ohne die Änderung gegen das seitliche Wischen, die 1.185.1 wieder entfernt).
-
 ### Geändert
 
 - Plan: eine Zeile mit der Steuerung direkt unter dem Plan, gleich in der Übersicht und im Editor (Wunsch des Nutzers, Mockup `plan-steuerung-v1`, Variante D): links die Zoom-Leiste, nur wo sie wirkt (Schloss offen, Editor); rechts die Knöpfe. Schloss zu: "Plan bearbeiten". Schloss offen: "Ansicht auf diesem Gerät speichern" und "Plan bearbeiten", am Computer beide mit Text, am Handy "Speichern" mit Text und der Stift allein. Editor: "Ansicht als Standard festlegen" (am Handy "Als Standard"). Passt ein Text nicht neben die Zoom-Leiste, bleiben nur die Symbole und teilen sich den Platz zu gleichen Teilen; der ganze Text steht im Tooltip. Vorher schwebte die Zoom-Leiste auf dem Plan, der Knopf zum Speichern stand neben den Stockwerken und "Plan bearbeiten" unter der Legende.
@@ -3882,6 +3880,7 @@ Erste Vorabversion: der Kern der Alarmanlage mit Unterstützung für Apple HomeK
 - **Sprachen:** Englisch und Deutsch.
 
 [1.185.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.185.1
+[1.185.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.185.0
 [1.184.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.184.0
 [1.183.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.183.1
 [1.183.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.183.0
