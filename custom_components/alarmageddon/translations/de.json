@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "Neue Alarmanlage",
-        "description": "Jede Alarmanlage ist ein eigenes Gerät mit eigener Alarm-Entität. Die Sensoren wählst du danach in den Optionen.",
+        "description": "Jede Alarmanlage ist ein eigenes Gerät mit eigener Alarm-Entität. Danach in der Seitenleiste Alarmageddon öffnen: der Einrichtungsassistent führt durch Sensoren, Zonen, Meldungen und Alarmaktionen.",
         "data": {
           "name": "Name",
           "night_enabled": "Modus \"Nacht\""
@@ -23,7 +23,7 @@
     "step": {
       "init": {
         "title": "Alarmanlage",
-        "description": "Zonen, Verzögerungen und Verhalten dieser Alarmanlage. Die grafische Einrichtung im Seitenpanel folgt in einer späteren Version.",
+        "description": "Zonen, Verzögerungen und Verhalten dieser Alarmanlage. Diese und alle weiteren Einstellungen stehen auch im Seitenpanel Alarmageddon (Konfiguration), viele davon je Modus.",
         "sections": {
           "zones": {
             "name": "Zonen",

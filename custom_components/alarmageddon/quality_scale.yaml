@@ -34,8 +34,8 @@ rules:
   docs-high-level-description: done
   docs-installation-instructions: done
   docs-removal-instructions:
-    status: todo
-    comment: Das Handbuch beschreibt das Löschen einer Anlage, nicht das Entfernen der Integration (HACS) und was danach bleibt.
+    status: done
+    comment: Handbuch "Removing Alarmageddon" / "Alarmageddon entfernen" mit allem, was bewusst bleibt (seit 1.183.1).
   docs-triggers:
     status: exempt
     comment: Alarmageddon bietet keine eigenen Auslöser.
@@ -63,11 +63,11 @@ rules:
     comment: Dienste und Bedienung melden Fehler als ServiceValidationError mit Übersetzung.
   config-entry-unloading: done
   docs-configuration-parameters:
-    status: todo
-    comment: Die Felder des Optionsdialogs von Home Assistant stehen nicht als solche im Handbuch (das Panel ist beschrieben).
+    status: done
+    comment: Handbuch "Options dialog of Home Assistant" / "Optionsdialog von Home Assistant" (seit 1.183.1); das Panel ist ausführlich beschrieben.
   docs-installation-parameters:
-    status: todo
-    comment: Die Felder beim Hinzufügen einer Anlage (Name, Nachtmodus) stehen nicht im Handbuch.
+    status: done
+    comment: Handbuch "Adding an alarm system" / "Eine Anlage hinzufügen" mit Name und Nachtmodus (seit 1.183.1).
   entity-unavailable:
     status: exempt
     comment: Keine eigene Verbindung; die Entitäten rechnen aus Entitäten von Home Assistant. Ein nicht erreichbarer Sensor ist ein Befund, nie eine nicht verfügbare Anlage.
@@ -99,11 +99,11 @@ rules:
     status: exempt
     comment: Keine Entdeckung (siehe discovery).
   docs-data-update:
-    status: todo
-    comment: Dass alles über Ereignisse läuft und in welchen Abständen Wartung und Selbsttest prüfen, steht nur verstreut im Handbuch.
+    status: done
+    comment: Handbuch "How the values update" / "Wie sich die Werte aktualisieren" (seit 1.183.1).
   docs-examples:
-    status: todo
-    comment: Beispiele für Automationen mit den Entitäten (Bereit zum Scharfschalten, Status, Dienst "acknowledge") fehlen.
+    status: done
+    comment: Handbuch "Examples for automations" / "Beispiele für Automationen" mit Status, Bereit und Dienst "acknowledge" (seit 1.183.1).
   docs-known-limitations:
     status: done
     comment: README "Honest limits" und Handbuch "Limits".
@@ -114,8 +114,8 @@ rules:
     status: done
     comment: Handbuch, Abschnitt Entities / Entitäten.
   docs-troubleshooting:
-    status: todo
-    comment: Hilfe steht je Befund im Selbsttest, ein eigener Abschnitt zur Fehlersuche im Handbuch fehlt.
+    status: done
+    comment: Handbuch "Troubleshooting" / "Fehlersuche" (seit 1.183.1), dazu die Hilfe je Befund im Selbsttest.
   docs-use-cases:
     status: done
     comment: README und Handbuch ("Why without automations").
@@ -137,7 +137,7 @@ rules:
     comment: Alle Fehler der Bedienung mit translation_key (strings.json, exceptions).
   icon-translations:
     status: done
-    comment: Symbol des Statussensors in icons.json (seit 1.183.1); die übrigen Entitäten nehmen das Symbol ihrer Geräteklasse.
+    comment: Symbol des Statussensors und des Dienstes "acknowledge" in icons.json (seit 1.183.1); die übrigen Entitäten nehmen das Symbol ihrer Geräteklasse.
   reconfiguration-flow:
     status: todo
     comment: Entscheid des Nutzers offen (2026-12-08); alles lässt sich im Panel ändern, auch der Name, ein eigener Dialog wäre ein dritter Weg.

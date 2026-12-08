@@ -10,7 +10,9 @@ All the details about Alarmageddon. The quick start (idea, installation, tour) i
 - [Safety mechanisms](#safety-mechanisms) and their limits
 - [Why without automations](#why-without-automations): what a dedicated integration does differently from a set of automations
 - [Apple HomeKit](#apple-homekit)
-- [Entities](#entities)
+- [Entities](#entities): how the values update, examples for automations
+- [Adding, options and removal](#adding-options-and-removal): the dialogs of Home Assistant, removing Alarmageddon
+- [Troubleshooting](#troubleshooting)
 - [Good to know](#good-to-know): how an alarm runs, numbers and limits, options per sensor, actions, routines, backup, for developers
 
 ## The interface
@@ -335,6 +337,115 @@ Many alarm systems in Home Assistant are built from the integration "Manual Alar
 Zone and "Ready" entities exist only for the modes that are switched on.
 
 Service `alarmageddon.acknowledge` (target: the alarm entity, optional `code`): silences a running alarm; usable by every user, used by the dashboard card.
+
+### How the values update
+
+Alarmageddon does not poll. It listens to the state changes of the sensors in Home Assistant: the alarm entity, the zones, "Ready to arm" and the status change in the same moment as a sensor. Only these parts run on a timer:
+
+| What | When |
+| --- | --- |
+| Maintenance check ("Battery weak", "Sensor not reachable") | Every 15 minutes. "Battery weak" after 3 checks in a row below the threshold (20 % by default), "Sensor not reachable" after 60 minutes by default (both under Configuration › Notifications) |
+| Self-test | 5 minutes after the start, shortly after every save, then every 360 minutes, every 60 minutes while an alarm system is not disarmed (both 5 to 1440 minutes, Configuration › Alarm system) |
+| HealthCheck services | Each in its own interval (1 minute to 24 hours) |
+| Reception check of a recipient group | Only on its schedule; off by default |
+| Automatic backup | Weekly by default |
+| Panel | States live; lists, counts and the status tile every 30 seconds while the panel is visible |
+
+### Examples for automations
+
+The entity IDs depend on the name of the alarm system; in the automation editor you pick the entity instead of typing it. The examples use an alarm system called "House", added in a Home Assistant running in English (it builds the IDs from the names in its language). For arming at set times or when a device does something, Alarmageddon has its own routines with more safeguards (Configuration › Alarm system › Routines).
+
+A light turns red as soon as the status counts a problem (alarm, unreachable sensor, weak battery, self-test):
+
+```yaml
+triggers:
+  - trigger: numeric_state
+    entity_id: sensor.house_status
+    above: 0
+actions:
+  - action: light.turn_on
+    target:
+      entity_id: light.hall_status
+    data:
+      color_name: red
+```
+
+In the evening, name the sensors that would block arming "Home":
+
+```yaml
+triggers:
+  - trigger: time
+    at: "22:30:00"
+conditions:
+  - condition: state
+    entity_id: binary_sensor.house_ready_to_arm_home
+    state: "off"
+actions:
+  - action: notify.mobile_app_phone
+    data:
+      message: "Still open: {{ state_attr('binary_sensor.house_ready_to_arm_home', 'blocking_sensors') | join(', ') }}"
+```
+
+Acknowledge a running alarm with a button:
+
+```yaml
+triggers:
+  - trigger: state
+    entity_id: input_button.acknowledge_alarm
+actions:
+  - action: alarmageddon.acknowledge
+    target:
+      entity_id: alarm_control_panel.house
+```
+
+If acknowledging asks for a code (Configuration › Alarm system), the action needs `data: {code: ...}`. A code written into an automation is stored in plain text in `automations.yaml`; better leave the code requirement off for acknowledging, or use the dashboard card.
+
+## Adding, options and removal
+
+### Adding an alarm system
+
+In the panel with "Add alarm system" at the top, or under Settings › Devices & services › "Add integration" › "Alarmageddon". The dialog of Home Assistant asks for:
+
+| Field | Meaning |
+| --- | --- |
+| Name | For example "House" or "Garage". The device and the alarm entity get this name; every alarm system needs its own name |
+| Night mode | Adds the mode "Night" with its own zone. Off by default; can be switched later |
+
+Everything else is set up in the panel: the setup assistant opens by itself the first time the panel shows the new alarm system.
+
+### Options dialog of Home Assistant
+
+Settings › Devices & services › Alarmageddon, "Configure" at the alarm system. Everything in it is also in the panel, there partly per mode. Three sections:
+
+| Section | Fields |
+| --- | --- |
+| Zones | Zone "Home", "Away", "Night": the sensors watched in each mode. A sensor can be in several zones |
+| Delays (seconds) | Exit delay per mode (0 arms at once), entry delay, sensors with entry delay (each must be in a zone of a mode that is switched on). A changed entry delay applies to all modes |
+| Behaviour | Night mode; code required to arm; code required to acknowledge; code required to switch modes (on by default). The code switches need a code per person, which is added in the panel |
+
+The mode in which the alarm system is armed cannot be switched off; the dialog says so.
+
+### Removing Alarmageddon
+
+1. Delete every alarm system: Settings › Devices & services › Alarmageddon, menu (⋮) at the alarm system › "Delete", or in the panel under Configuration › Alarm system, Danger Zone. Each alarm system takes its log, alarm recordings, floor plan and state with it. With the last one the side panel disappears and the shared histories go too (self-test, log of the HealthCheck services, maintenance state, sensor statistics, reception history, state of the reception check).
+2. Remove the cards `custom:alarmageddon-card`, `custom:alarmageddon-status-card` and `custom:alarmageddon-plan-card` from your dashboards; without the integration they show an error.
+3. HACS › Alarmageddon › menu (⋮) › "Remove", then restart Home Assistant.
+
+What stays on purpose, so that a new installation can restore a backup: in the folder `config/.storage` the files `alarmageddon.settings` (presets, notification settings, display names, HealthCheck services with their addresses, recipient groups), the backups (`alarmageddon.backups_index`, `alarmageddon.backup.*`, `alarmageddon.backup_blob.*`), the custom sounds (`alarmageddon.custom_sounds` and the folder `config/alarmageddon_sounds`) and `alarmageddon.plans` with the folder `config/alarmageddon_plans` (both may be empty). To remove everything, delete these files and folders while Home Assistant is stopped (for example with Samba, SSH or the File editor). That deletes the backups for good: download one first if you might need it. The backups of Home Assistant itself still contain the files.
+
+## Troubleshooting
+
+| Problem | What to do |
+| --- | --- |
+| The self-test reports problems | Its window explains each problem: what is wrong, where (with "Open"), what it means, causes and how to fix it. The same problems are listed under Settings › Repairs |
+| No sound on the speakers | Speakers fetch the sound file from Home Assistant: set its address under Settings › System › Network (the log names this). The play button of a step tests the speaker |
+| Push messages do not arrive | Send a test message (play button of the message). The reception check of a recipient group shows whether every phone receives them (Configuration › Notifications) |
+| Arming is refused | "Ready to arm" names the blocking sensors (attributes `blocking_sensors` and `unreachable_sensors`); the message "Arming not possible" offers "Try again" and "Arm anyway" |
+| An alarm system does not load | The self-test names it, also under Settings › Repairs; the log of Home Assistant has the reason |
+| Apple Home shows a mode wrongly or asks for a code | See [Apple HomeKit](#apple-homekit) |
+| The panel looks wrong after an update | Restart Home Assistant after the update in HACS, then reload the page (in the app: close it and open it again) |
+
+For a bug report: the diagnostics (Settings › Devices & services › Alarmageddon, menu (⋮) at the alarm system › "Download diagnostics") and, if needed, a detailed log ("Enable debug logging" on the same page, reproduce the problem, then "Disable debug logging"; the browser then downloads the log). Neither ever contains a code, hash or salt. Issues: [GitHub](https://github.com/Diegofuego871/ha-alarmageddon/issues).
 
 ## Good to know
 

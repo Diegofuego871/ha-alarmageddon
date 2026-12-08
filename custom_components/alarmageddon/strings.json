@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "New alarm system",
-        "description": "Each alarm system is its own device with its own alarm entity. You choose the sensors afterwards in the options.",
+        "description": "Each alarm system is its own device with its own alarm entity. Then open Alarmageddon in the sidebar: the setup assistant guides you through sensors, zones, notifications and alarm actions.",
         "data": {
           "name": "Name",
           "night_enabled": "Night mode"
@@ -23,7 +23,7 @@
     "step": {
       "init": {
         "title": "Alarm system",
-        "description": "Zones, delays and behaviour of this alarm system. The graphical setup in the side panel follows in a later version.",
+        "description": "Zones, delays and behaviour of this alarm system. These and all other settings are also in the side panel Alarmageddon (Configuration), many of them per mode.",
         "sections": {
           "zones": {
             "name": "Zones",

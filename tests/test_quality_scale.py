@@ -98,6 +98,32 @@ def test_icons_come_from_icon_translations() -> None:
     assert icons["sensor"]["status"] == {"default": "mdi:shield-check"}
 
 
+def test_every_service_has_an_icon() -> None:
+    """Jeder Dienst aus services.yaml hat ein Symbol in icons.json (hassfest verlangt das nur im Kern)."""
+    services = set(yaml.safe_load((INTEGRATION / "services.yaml").read_text(encoding="utf-8")))
+    icons = json.loads((INTEGRATION / "icons.json").read_text(encoding="utf-8")).get("services", {})
+    assert services and services == set(icons)
+    assert all(str(v.get("service", "")).startswith("mdi:") for v in icons.values())
+
+
+@pytest.mark.parametrize("rule", ["docs-removal-instructions", "docs-installation-parameters", "docs-configuration-parameters", "docs-data-update",
+                                  "docs-examples", "docs-troubleshooting"])
+def test_documented_rules_point_to_both_manuals(rule: str) -> None:
+    """Eine erfüllte Doku-Regel nennt ihren Abschnitt; er steht in beiden Handbüchern (gleicher Aufbau prüft test_translations)."""
+    assert _done(rule)
+    heading = {
+        "docs-removal-instructions": ("### Removing Alarmageddon", "### Alarmageddon entfernen"),
+        "docs-installation-parameters": ("### Adding an alarm system", "### Eine Anlage hinzufügen"),
+        "docs-configuration-parameters": ("### Options dialog of Home Assistant", "### Optionsdialog von Home Assistant"),
+        "docs-data-update": ("### How the values update", "### Wie sich die Werte aktualisieren"),
+        "docs-examples": ("### Examples for automations", "### Beispiele für Automationen"),
+        "docs-troubleshooting": ("## Troubleshooting", "## Fehlersuche"),
+    }[rule]
+    docs = INTEGRATION.parents[1] / "docs"
+    assert heading[0] in (docs / "MANUAL.md").read_text(encoding="utf-8").splitlines()
+    assert heading[1] in (docs / "MANUAL.de.md").read_text(encoding="utf-8").splitlines()
+
+
 async def test_the_status_sensor_takes_its_icon_from_the_translation(hass: HomeAssistant) -> None:
     """Home Assistant findet das Symbol über den Übersetzungsschlüssel; ein eigenes Symbol am Zustand gibt es nicht mehr."""
     entry = await setup_alarm(hass)

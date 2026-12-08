@@ -13,9 +13,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 - Self-assessment against the Integration Quality Scale of Home Assistant (`quality_scale.yaml`, wish of the user): every one of the 54 rules with its state and the reason; a test keeps the file complete and checks several statements against the code. Home Assistant awards a tier only to integrations in its core, so the manifest names none.
 - Tests: the test run on GitHub now measures the test coverage per module and warns about every module at 95 % or below; new tests for paths that ran in no test so far (covers and lights return to their position, brightness and colour temperature after an alarm; a failure while saving the state never stops a step, a group, a tone or an "undo"; a step whose remaining time cannot be determined runs with its set duration; "Silence alarm" works even if remembering it fails; damaged entries of the delivery check and of the health check are dropped). Every module is now above 95 %.
+- Manual: new sections "How the values update", "Examples for automations", "Adding, options and removal" (the dialogs of Home Assistant and how to remove Alarmageddon, with everything that stays on purpose) and "Troubleshooting".
+- The service "Acknowledge alarm" has its own icon in the list of actions of Home Assistant.
 
 ### Changed
 
+- Dialogs of Home Assistant: two outdated texts corrected. When adding an alarm system the dialog said the sensors were chosen afterwards in the options; it now points to the side panel and its setup assistant. The options dialog said the graphical setup would follow in a later version; it now says that these and all other settings are also in the side panel.
 - The status sensor takes its icon from the icon translations of the integration (`icons.json`) instead of the code. It is the same icon; the state no longer carries an attribute `icon`.
 
 ### Removed

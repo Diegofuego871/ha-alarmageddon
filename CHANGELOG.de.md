@@ -13,9 +13,12 @@ die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
 - Selbsteinschätzung nach der Integration Quality Scale von Home Assistant (`quality_scale.yaml`, Wunsch des Nutzers): alle 54 Regeln mit Stand und Begründung; ein Test hält die Datei vollständig und prüft mehrere Angaben am Code. Eine Stufe vergibt Home Assistant nur Integrationen im Kern, darum nennt das Manifest keine.
 - Tests: der Testlauf auf GitHub misst jetzt die Testabdeckung je Modul und warnt bei jedem Modul mit 95 % oder weniger; neue Tests für Wege, die bisher in keinem Test liefen (Rollläden und Licht kehren nach einem Alarm auf Lage, Helligkeit und Farbtemperatur von vorher zurück; ein Fehler beim Speichern des Stands hält nie einen Schritt, eine Gruppe, einen Ton oder ein "Rückgängig" auf; ein Schritt, dessen Restzeit sich nicht bestimmen lässt, läuft mit seiner eingestellten Dauer; "Alarmton stumm" wirkt auch, wenn das Merken scheitert; beschädigte Einträge der Empfangsprüfung und des HealthCheck fallen weg). Jedes Modul liegt jetzt über 95 %.
+- Handbuch: neue Abschnitte "Wie sich die Werte aktualisieren", "Beispiele für Automationen", "Hinzufügen, Optionen und Entfernen" (die Dialoge von Home Assistant und wie man Alarmageddon entfernt, mit allem, was bewusst bleibt) und "Fehlersuche".
+- Der Dienst "Alarm quittieren" hat ein eigenes Symbol in der Liste der Aktionen von Home Assistant.
 
 ### Geändert
 
+- Dialoge von Home Assistant: zwei veraltete Texte korrigiert. Beim Hinzufügen einer Anlage hiess es, die Sensoren wähle man danach in den Optionen; jetzt verweist der Text auf das Seitenpanel und seinen Einrichtungsassistenten. Im Optionsdialog hiess es, die grafische Einrichtung folge in einer späteren Version; jetzt steht dort, dass diese und alle weiteren Einstellungen auch im Seitenpanel stehen.
 - Der Statussensor nimmt sein Symbol aus den Symbol-Übersetzungen der Integration (`icons.json`) statt aus dem Code. Es ist dasselbe Symbol; der Zustand trägt kein Attribut `icon` mehr.
 
 ### Entfernt

@@ -10,7 +10,9 @@ Alle Einzelheiten zu Alarmageddon. Der schnelle Einstieg (Idee, Installation, Ru
 - [Sicherheitsmechanismen](#sicherheitsmechanismen) und ihre Grenzen
 - [Warum ohne Automationen](#warum-ohne-automationen): was eine eigene Integration anders macht als ein Bündel von Automationen
 - [Apple HomeKit](#apple-homekit)
-- [Entitäten](#entitäten)
+- [Entitäten](#entitäten): wie sich die Werte aktualisieren, Beispiele für Automationen
+- [Hinzufügen, Optionen und Entfernen](#hinzufügen-optionen-und-entfernen): die Dialoge von Home Assistant, Alarmageddon entfernen
+- [Fehlersuche](#fehlersuche)
 - [Gut zu wissen](#gut-zu-wissen): Ablauf eines Alarms, Zahlen und Grenzen, Optionen pro Sensor, Aktionen, Routinen, Backup, für Entwickler
 
 ## Die Oberfläche
@@ -335,6 +337,115 @@ Viele Alarmanlagen in Home Assistant bestehen aus der Integration "Manual Alarm 
 Zonen- und "Bereit"-Entitäten gibt es nur für die eingeschalteten Modi.
 
 Dienst `alarmageddon.acknowledge` (Ziel: die Alarm-Entität, optional `code`): stellt einen laufenden Alarm ab; für jede Person nutzbar, von der Dashboard-Karte verwendet.
+
+### Wie sich die Werte aktualisieren
+
+Alarmageddon fragt nichts ab. Es hört auf die Zustandswechsel der Sensoren in Home Assistant: Alarm-Entität, Zonen, "Bereit" und Status ändern sich im selben Moment wie ein Sensor. Nur diese Teile laufen nach Zeit:
+
+| Was | Wann |
+| --- | --- |
+| Wartung ("Batterie schwach", "Sensor nicht erreichbar") | Alle 15 Minuten. "Batterie schwach" nach 3 Prüfungen hintereinander unter der Schwelle (Standard 20 %), "Sensor nicht erreichbar" standardmässig nach 60 Minuten (beides unter Konfiguration › Meldungen) |
+| Selbsttest | 5 Minuten nach dem Start, kurz nach jedem Speichern, danach alle 360 Minuten, alle 60 Minuten, solange eine Anlage nicht deaktiviert ist (beides 5 bis 1440 Minuten, Konfiguration › Anlage) |
+| HealthCheck-Dienste | Jeder in seinem eigenen Abstand (1 Minute bis 24 Stunden) |
+| Empfangsprüfung einer Empfängergruppe | Nur nach ihrem Zeitplan; standardmässig aus |
+| Automatisches Backup | Standardmässig wöchentlich |
+| Panel | Zustände sofort; Listen, Zahlen und die Statuskachel alle 30 Sekunden, solange das Panel sichtbar ist |
+
+### Beispiele für Automationen
+
+Die Kennungen der Entitäten hängen vom Namen der Anlage ab; im Automations-Editor wählst du die Entität aus, statt sie abzutippen. Die Beispiele zeigen eine Anlage namens "Haus", eingerichtet in einem deutschsprachigen Home Assistant (es bildet die Kennungen aus den Namen in seiner Sprache). Zum Scharfschalten nach Uhrzeit oder wenn ein Gerät etwas tut, hat Alarmageddon eigene Routinen mit mehr Sicherungen (Konfiguration › Anlage › Routinen).
+
+Ein Licht wird rot, sobald der Status ein Problem zählt (Alarm, nicht erreichbarer Sensor, schwache Batterie, Selbsttest):
+
+```yaml
+triggers:
+  - trigger: numeric_state
+    entity_id: sensor.haus_status
+    above: 0
+actions:
+  - action: light.turn_on
+    target:
+      entity_id: light.flur_status
+    data:
+      color_name: red
+```
+
+Am Abend die Sensoren nennen, die das Scharfschalten "Anwesend" verhindern würden:
+
+```yaml
+triggers:
+  - trigger: time
+    at: "22:30:00"
+conditions:
+  - condition: state
+    entity_id: binary_sensor.haus_bereit_fur_anwesend
+    state: "off"
+actions:
+  - action: notify.mobile_app_handy
+    data:
+      message: "Noch offen: {{ state_attr('binary_sensor.haus_bereit_fur_anwesend', 'blocking_sensors') | join(', ') }}"
+```
+
+Einen laufenden Alarm mit einem Knopf quittieren:
+
+```yaml
+triggers:
+  - trigger: state
+    entity_id: input_button.alarm_quittieren
+actions:
+  - action: alarmageddon.acknowledge
+    target:
+      entity_id: alarm_control_panel.haus
+```
+
+Verlangt das Quittieren einen Code (Konfiguration › Anlage), braucht die Aktion `data: {code: ...}`. Ein Code in einer Automation steht im Klartext in `automations.yaml`; besser den Code fürs Quittieren ausgeschaltet lassen oder die Dashboard-Karte nutzen.
+
+## Hinzufügen, Optionen und Entfernen
+
+### Eine Anlage hinzufügen
+
+Im Panel mit "Anlage hinzufügen" ganz oben oder unter Einstellungen › Geräte & Dienste › "Integration hinzufügen" › "Alarmageddon". Der Dialog von Home Assistant fragt nach:
+
+| Feld | Bedeutung |
+| --- | --- |
+| Name | Zum Beispiel "Haus" oder "Garage". Gerät und Alarm-Entität bekommen diesen Namen; jede Anlage braucht einen eigenen |
+| Nachtmodus | Fügt den Modus "Nacht" mit eigener Zone hinzu. Standardmässig aus; später umschaltbar |
+
+Alles Weitere richtest du im Panel ein: der Einrichtungsassistent öffnet sich von selbst, wenn das Panel die neue Anlage zum ersten Mal zeigt.
+
+### Optionsdialog von Home Assistant
+
+Einstellungen › Geräte & Dienste › Alarmageddon, "Konfigurieren" bei der Anlage. Alles darin gibt es auch im Panel, dort teils je Modus. Drei Abschnitte:
+
+| Abschnitt | Felder |
+| --- | --- |
+| Zonen | Zone "Anwesend", "Abwesend", "Nacht": die Sensoren, die im jeweiligen Modus überwacht werden. Ein Sensor kann in mehreren Zonen sein |
+| Verzögerungen (Sekunden) | Ausgangsverzögerung je Modus (0 schaltet sofort scharf), Eingangsverzögerung, Sensoren mit Eingangsverzögerung (jeder muss in einer Zone eines eingeschalteten Modus sein). Eine geänderte Eingangsverzögerung gilt für alle Modi |
+| Verhalten | Nachtmodus; Code zum Scharfschalten; Code zum Quittieren; Code beim Wechsel des Modus (standardmässig an). Die Schalter zum Code brauchen einen Code pro Person, den du im Panel anlegst |
+
+Den Modus, in dem die Anlage scharf ist, kann man nicht abschalten; der Dialog sagt es.
+
+### Alarmageddon entfernen
+
+1. Jede Anlage löschen: Einstellungen › Geräte & Dienste › Alarmageddon, Menü (⋮) bei der Anlage, Löschen, oder im Panel unter Konfiguration › Anlage, Danger Zone. Jede Anlage nimmt ihr Protokoll, ihre Aufzeichnungen der Alarme, ihren Plan und ihren Stand mit. Mit der letzten verschwindet das Seitenpanel, und die gemeinsamen Verläufe gehen ebenfalls (Selbsttest, Protokoll der HealthCheck-Dienste, Stand der Wartung, Statistik der Sensoren, Empfangsverlauf, Stand der Empfangsprüfung).
+2. Die Karten `custom:alarmageddon-card`, `custom:alarmageddon-status-card` und `custom:alarmageddon-plan-card` aus den Dashboards entfernen; ohne die Integration zeigen sie einen Fehler.
+3. HACS › Alarmageddon › Menü (⋮), entfernen, danach Home Assistant neu starten.
+
+Was bewusst bleibt, damit eine neue Installation ein Backup wiederherstellen kann: im Ordner `config/.storage` die Dateien `alarmageddon.settings` (Voreinstellungen, Einstellungen der Meldungen, Anzeigenamen, HealthCheck-Dienste mit ihren Adressen, Empfängergruppen), die Backups (`alarmageddon.backups_index`, `alarmageddon.backup.*`, `alarmageddon.backup_blob.*`), die eigenen Töne (`alarmageddon.custom_sounds` und der Ordner `config/alarmageddon_sounds`) und `alarmageddon.plans` mit dem Ordner `config/alarmageddon_plans` (beide können leer sein). Wer alles entfernen will, löscht diese Dateien und Ordner bei gestopptem Home Assistant (zum Beispiel über Samba, SSH oder den File editor). Damit sind die Backups endgültig weg: vorher eines herunterladen, wenn du es noch brauchen könntest. Die Backups von Home Assistant selbst enthalten die Dateien weiterhin.
+
+## Fehlersuche
+
+| Problem | Was tun |
+| --- | --- |
+| Der Selbsttest meldet Probleme | Sein Fenster erklärt jedes Problem: was los ist, wo (mit "Öffnen"), was es bedeutet, Ursachen und wie du es behebst. Dieselben Probleme stehen unter Einstellungen › Reparaturen |
+| Kein Ton auf den Lautsprechern | Lautsprecher holen die Tondatei bei Home Assistant: dessen Adresse unter Einstellungen › System › Netzwerk eintragen (das Log nennt es). Der Play-Knopf eines Schritts testet den Lautsprecher |
+| Push-Meldungen kommen nicht an | Eine Testmeldung senden (Play-Knopf der Meldung). Die Empfangsprüfung einer Empfängergruppe zeigt, ob jedes Handy sie bekommt (Konfiguration › Meldungen) |
+| Scharfschalten wird abgelehnt | "Bereit" nennt die Sensoren, die es verhindern (Attribute `blocking_sensors` und `unreachable_sensors`); die Meldung "Scharfschalten nicht möglich" bietet "Erneut versuchen" und "Trotzdem scharf schalten" |
+| Eine Anlage lädt nicht | Der Selbsttest nennt sie, auch unter Einstellungen › Reparaturen; das Log von Home Assistant nennt den Grund |
+| Apple Home zeigt einen Modus falsch oder verlangt einen Code | Siehe [Apple HomeKit](#apple-homekit) |
+| Das Panel sieht nach einem Update falsch aus | Nach dem Update in HACS Home Assistant neu starten, dann die Seite neu laden (in der App: schliessen und wieder öffnen) |
+
+Für eine Fehlermeldung: die Diagnose (Einstellungen › Geräte & Dienste › Alarmageddon, Menü (⋮) bei der Anlage, Diagnose herunterladen) und bei Bedarf ein ausführliches Log (auf derselben Seite die Debug-Protokollierung einschalten, das Problem nachstellen und sie wieder ausschalten, dabei lädt der Browser das Log herunter). Beides enthält nie einen Code, einen Hash oder ein Salz. Fehler melden: [GitHub](https://github.com/Diegofuego871/ha-alarmageddon/issues).
 
 ## Gut zu wissen
 

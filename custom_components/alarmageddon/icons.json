@@ -5,5 +5,10 @@
         "default": "mdi:shield-check"
       }
     }
+  },
+  "services": {
+    "acknowledge": {
+      "service": "mdi:bell-check"
+    }
   }
 }

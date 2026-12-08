@@ -690,8 +690,9 @@ Alarmageddon ist ein Sicherheitsprodukt: Tests sichern Zusagen, nicht Zeilen. Ve
 - Symbole von Entitäten stehen in `icons.json` über `translation_key`, nie `_attr_icon` oder eine Eigenschaft `icon` (Test).
 - Testabdeckung: die CI misst sie je Modul (`pytest --cov`, `scripts/coverage_report.py`) und warnt bei 95 % oder weniger (kein Fehler, Entscheid des
   Nutzers 2026-12-08: zuerst nur messen). Jedes Modul bleibt über 95 %; neuer Code bringt seine Tests mit, eine Warnung wird im selben Zug behoben.
-- Offene Pakete (Stand 1.183.1): B nur Doku, C zwei veraltete Dialogtexte und Symbol des Dienstes, D Entscheide (`reconfiguration-flow`,
-  `entity-disabled-by-default`, `strict-typing`); siehe `docs/HANDOVER.md`.
+- Symbole von Diensten ebenso in `icons.json` (jeder Dienst aus `services.yaml`, Test). Eine erfüllte Doku-Regel nennt ihren Abschnitt im Handbuch, der Test
+  sucht ihn in beiden Sprachen (`test_documented_rules_point_to_both_manuals`); wer einen solchen Abschnitt umbenennt, passt den Test an.
+- Offen (Stand 1.183.1): Paket D, Entscheide des Nutzers zu `reconfiguration-flow`, `entity-disabled-by-default`, `strict-typing`; siehe `docs/HANDOVER.md`.
 
 ## Design-Regeln
 
