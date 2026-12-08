@@ -163,7 +163,6 @@ class AlarmageddonPanel extends HTMLElement {
     });
     this._root.addEventListener("keydown", (ev) => {
       if (this.planEdit.onKeyDown(ev)) return;
-      if (this.plan.onKeyDown(ev)) return;
       if (this.list.onKeyDown(ev)) return;
       // Einrichtungsassistent: Escape fragt "Später?" (nur ohne offenes Fenster, das Escape selbst schliesst)
       if (ev.key === "Escape" && this.wizard.active && !this._root.querySelector("dialog[open]")) {
@@ -1079,7 +1078,6 @@ class AlarmageddonPanel extends HTMLElement {
     const toolsEl = this._view?.querySelector(".ag-ov-tools");
     const listEl = this._view?.querySelector(".ag-ov-list");
     if (!toolsEl || !listEl) return;
-    if (this.plan?.typingZoom?.()) return; // das Zahlfeld des Zooms behält den Fokus
     const rows = this.list.rows();
     toolsEl.dataset.layout = this.list.view.layout; // bei "Plan" fällt die Gruppierung weg (CSS)
     this._setHtml(toolsEl.querySelector(".ag-lchips"), this.list.chipsHtml(rows));
@@ -2459,7 +2457,6 @@ class AlarmageddonPanel extends HTMLElement {
     }
     const el = ev.target;
     if (el.dataset?.pe && this.planEdit.onChange(el)) return;
-    if (el.dataset?.pv && this.plan.onChange(el)) return;
     if (el.dataset?.wz && this.wizard.onChange(el)) return;
     if (el.dataset?.grp && this.groups.onChange(el)) return;
     // Eigene Töne: Datei gewählt (im Fenster eines Tonschritts oder im Fenster "Eigene Töne"); der Name steht sofort neben dem Knopf

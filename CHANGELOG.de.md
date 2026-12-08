@@ -7,6 +7,12 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [1.185.3] - 2026-12-08
+
+### Geändert
+
+- Plan in der Übersicht und Dashboard-Karte "Plan": die Prozentzahl des Zooms der entsperrten Ansicht ist wieder reiner Text wie bis 1.183.x; das Feld zum Eintippen (seit 1.184.0) ist vorerst entfernt. Vermuteter Grund für das fehlerhafte Wischen auf dem iPhone seit 1.184.0 (Meldung des Nutzers): solange das Feld den Fokus hatte, zeichnete die Übersicht nicht neu, und auf dem iPhone behält ein Feld den Fokus oft auch nach einem Tipp anderswo; das Ende jeder Wischgeste zwischen den Stockwerken braucht dieses Neuzeichnen. Diese Version prüft den Verdacht: wischt es wieder sauber, kommt das Feld mit sicherem Fokus zurück. Das Feld im Plan-Editor bleibt.
+
 ## [1.185.2] - 2026-12-08
 
 ### Behoben
@@ -3885,6 +3891,7 @@ Erste Vorabversion: der Kern der Alarmanlage mit Unterstützung für Apple HomeK
 - **Neustart:** Zustand, Verzögerungen und Alarm laufen nach einem Neustart oder beim Ändern der Optionen weiter. Eine Eingangsverzögerung, die während des Neustarts abgelaufen ist, wird zum Alarm. Ein Sensor, der aus "nicht verfügbar" als offen zurückkommt, löst nicht aus.
 - **Sprachen:** Englisch und Deutsch.
 
+[1.185.3]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.185.3
 [1.185.2]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.185.2
 [1.185.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.185.1
 [1.185.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.185.0

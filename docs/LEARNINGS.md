@@ -677,3 +677,8 @@ Geste selbst führt (wie `.ag-pl-view`, `.ag-seg > button.on`); eine Änderung a
 Nachtrag (1.185.2): auch nach dem Entfernen der `touch-action`-Regeln meldete der Nutzer das Wischen auf dem iPhone als fehlerhaft; darum ging alles rund um den
 Plan auf 1.184.0 zurück. Eine Änderung am Plan, die Gesten berühren kann (auch nur durch Neuzeichnen oder Messen im laufenden Betrieb), in kleinen Schritten
 ausliefern und jeden Schritt auf dem iPhone bestätigen lassen.
+
+Nachtrag (1.185.3): Mit 1.185.2 (Panel-Code gleich wie 1.184.0) blieb das Wischen auf dem iPhone fehlerhaft. Verdacht auf 1.184.0: ein Schutz, der das Neuzeichnen
+aufhält, solange ein Eingabefeld den Fokus hat. Auf dem iPhone behält ein Feld den Fokus oft auch nach einem Tipp anderswo; ein solcher Schutz kann das
+Neuzeichnen für immer aufhalten. **Nie das Neuzeichnen einer ganzen Ansicht vom Fokus eines Feldes abhängig machen**; stattdessen nur das Feld schonen (Wert
+und Fokus nach dem Zeichnen wiederherstellen) oder den Fokus beim Tipp anderswo selbst lösen.

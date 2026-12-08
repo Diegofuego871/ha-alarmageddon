@@ -1,5 +1,6 @@
-// 1.184.0 (Wunsch des Nutzers 2026-12-08, Bildschirmfoto am Handy): der Zoom der Plan-Ansicht ist wie im Editor ein Zahlfeld, und das Feld ist in
-// Ansicht und Editor etwas grösser (höher, breiter) als bis 1.183.x. Die Ansicht zeichnet nie neu, solange das Feld den Fokus hat.
+// Zoom-Feld des Plan-Editors (seit 1.184.0 etwas grösser: 36 px hoch, breiter, am Handy 16 px Schrift). Die Ansicht der Übersicht hatte in 1.184.0
+// dasselbe Feld; seit 1.185.3 ist es dort wieder eine reine Zahl (Verdacht: ein auf dem iPhone hängender Fokus im Feld hielt das Neuzeichnen der Übersicht
+// auf, das Wischen zwischen den Stockwerken war fehlerhaft). Ein neues Feld in der Ansicht nur nach Prüfung auf dem iPhone des Nutzers.
 import { check, done, launch, open } from "../lib.mjs";
 
 const browser = await launch();
@@ -10,44 +11,10 @@ for (const mobile of [false, true]) {
     const s = await open(browser, mobile ? { mobile: true, lang, query: "&plan=sample" } : { lang, query: "&plan=sample", size: { width: 1400, height: 950 } });
     await s.tap('[data-list-layout="plan"]');
     await s.waitFor("return !!r.querySelector('.ag-pl-stage .ag-pl-img')");
-    const field = '.ag-pl-card [data-pv="zoom-value"]';
-    const value = () => s.ev(`return r.querySelector(${JSON.stringify(field)}).value.trim()`);
-    const stageW = () => s.ev("return r.querySelector('.ag-pl-card [data-pv-view] > .ag-pl-stage').getBoundingClientRect().width");
-
-    check(`${tag}: gesperrt: kein Zahlfeld (Zoom gibt es nur bei offenem Schloss)`, await s.ev(`return !r.querySelector(${JSON.stringify(field)})`));
     await s.tap('.ag-pl-card [data-pv="lock"]');
-    await s.waitFor(`return !!r.querySelector(${JSON.stringify(field)})`);
-    check(`${tag}: entsperrt: Zahlfeld statt Text, zeigt 100`, (await value()) === "100");
-    const box = await s.ev(`const i=r.querySelector(${JSON.stringify(field)}); const l=i.closest('label').getBoundingClientRect(); const b=r.querySelector('.ag-pl-card [data-pv=zoom-in]').getBoundingClientRect(); return {h:l.height, w:i.getBoundingClientRect().width, bh:b.height, fs:parseFloat(getComputedStyle(i).fontSize), inputmode:i.inputMode}`);
-    check(`${tag}: das Feld ist so hoch wie die Zoom-Knöpfe (34 px), breit genug für vier Ziffern, am Handy 16 px Schrift (kein Zoomen der Seite durch iOS)`, box.h >= 33.5 && Math.abs(box.h - box.bh) <= 0.5 && box.w >= 41 && box.inputmode === "numeric" && (!mobile || box.fs >= 16), JSON.stringify(box));
+    await s.waitFor("return !!r.querySelector('.ag-pl-card [data-pv-zoom]')");
+    check(`${tag}: Ansicht: der Zoom zeigt eine Zahl, kein Eingabefeld (seit 1.185.3)`, await s.ev("return !r.querySelector('.ag-pl-card [data-pv-zoom] input') && r.querySelector('.ag-pl-card [data-pv-part=zoomlabel]').textContent.replace(/\\s/g, '') === '100%'"));
 
-    const w0 = await stageW();
-    const type = async (text) => {
-      await s.tap(field);
-      await s.waitFor(`const i=r.querySelector(${JSON.stringify(field)}); return i.matches(':focus') && i.selectionEnd - i.selectionStart === i.value.length`);
-      await s.page.keyboard.type(text);
-      await s.page.keyboard.press("Enter");
-    };
-    await type("150");
-    check(`${tag}: 150 eingetippt: der Plan ist 1,5-mal so gross, das Feld zeigt 150 und hat den Fokus abgegeben`, Math.abs((await stageW()) / w0 - 1.5) < 0.02 && (await value()) === "150" && (await s.ev(`return !r.querySelector(${JSON.stringify(field)}).matches(':focus')`)), `${(await stageW()) / w0} ${await value()}`);
-    await type("abc");
-    check(`${tag}: keine Zahl: der Zoom bleibt, das Feld zeigt wieder 150`, (await value()) === "150" && Math.abs((await stageW()) / w0 - 1.5) < 0.02);
-    await type("99999");
-    check(`${tag}: zu grosse Zahl: begrenzt auf 800`, (await value()) === "800", await value());
-    await type("1");
-    check(`${tag}: zu kleine Zahl: begrenzt auf 50`, (await value()) === "50", await value());
-    await s.tap('.ag-pl-card [data-pv="zoom-fit"]');
-    check(`${tag}: Einpassen: wieder 100`, (await value()) === "100", await value());
-
-    // Beim Tippen zeichnet die Ansicht nie neu: ein neuer Zustand eines Sensors lässt Fokus und halbe Eingabe stehen
-    await s.tap(field);
-    await s.page.keyboard.type("2");
-    await s.sim("window.__setState('binary_sensor.bewegung_wohnzimmer', 'on')");
-    await s.page.waitForTimeout(700);
-    check(`${tag}: während des Tippens bleiben Fokus und Eingabe, auch wenn sich ein Sensor ändert`, await s.ev(`const i=r.querySelector(${JSON.stringify(field)}); return i && i.matches(':focus') && i.value === '2'`), await value());
-    await s.page.keyboard.press("Enter");
-
-    // Editor: das Feld ist ebenso gross
     await s.tap('.ag-pl-card [data-pv="edit"]');
     await s.waitFor("return !!r.querySelector('#ag-planedit [data-pe=\"zoom-value\"]')");
     const ed = await s.ev("const i=r.querySelector('#ag-planedit [data-pe=\"zoom-value\"]'); const l=i.closest('label').getBoundingClientRect(); return {h:l.height, w:i.getBoundingClientRect().width, fs:parseFloat(getComputedStyle(i).fontSize)}");

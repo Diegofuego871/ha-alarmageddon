@@ -7,6 +7,12 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.185.3] - 2026-12-08
+
+### Changed
+
+- Plan in the overview and dashboard card "Plan": the zoom percentage of the unlocked view is plain text again, as up to 1.183.x; the field to type a number (since 1.184.0) is removed for now. Suspected cause of the faulty swiping on the iPhone since 1.184.0 (report of the user): while the field had the focus, the overview did not redraw, and on the iPhone a field often keeps the focus after tapping somewhere else; the end of every swipe between floors needs that redraw. This version tests the suspicion: if swiping works again, the field comes back with a safe focus. The field in the plan editor stays.
+
 ## [1.185.2] - 2026-12-08
 
 ### Fixed
@@ -3885,6 +3891,7 @@ First pre-release: the alarm core with Apple HomeKit support. The graphical setu
 - **Restart:** state, delays and alarm continue after a restart or when the options change. An entry delay that ran out during the restart becomes an alarm. A sensor that comes back from "unavailable" as open does not trigger.
 - **Languages:** English and German.
 
+[1.185.3]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.185.3
 [1.185.2]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.185.2
 [1.185.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.185.1
 [1.185.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.185.0

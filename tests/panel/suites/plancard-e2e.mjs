@@ -111,7 +111,7 @@ for (const lang of ["de", "en"]) {
       await s.tap('[data-pv="zoom-in"]');
       await s.tap('[data-pv="zoom-in"]');
       const v1 = await viewOf(s);
-      check(`${tag}: "Vergrössern" zoomt um die Mitte (zweimal: rund 156 %)`, Math.abs(v1.z - 1.5625) < 0.02 && v1.x < -0.2 && await s.ev("return r.querySelector('[data-pv-part=zoomlabel]').value.trim() === '156'"), J(v1));
+      check(`${tag}: "Vergrössern" zoomt um die Mitte (zweimal: rund 156 %)`, Math.abs(v1.z - 1.5625) < 0.02 && v1.x < -0.2 && await s.ev("return r.querySelector('[data-pv-part=zoomlabel]').textContent.replace(/\\s/g, '') === '156%'"), J(v1));
       // Verschieben: am Computer mit der Maus und dem Mausrad, am Handy mit dem Finger (Zeiger-Ereignisse wie vom Browser)
       const fr = await s.ev("const q=r.querySelector('[data-pv-view]').getBoundingClientRect(); return { x: q.left, y: q.top, w: q.width, h: q.height }");
       if (!mobile) {

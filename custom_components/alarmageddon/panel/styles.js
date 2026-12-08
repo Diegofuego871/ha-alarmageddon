@@ -3097,7 +3097,7 @@ dialog.ag-dlg.ag-pl-dlg { width: min(1480px, calc(100vw - 32px)); }
 .ag-pl-zoom .ag-iconbtn { width: 34px; height: 34px; }
 .ag-pl-zoomin { display: inline-flex; align-items: center; gap: 2px; height: 36px; padding: 0 10px; border-radius: 10px; border: 1px solid var(--ag-divider); background: var(--ag-subtle); font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; cursor: text; }
 .ag-pl-zoomctl { display: inline-flex; align-items: center; gap: 2px; } /* die Zoom-Knöpfe brechen nie einzeln um */
-.ag-pl-card .ag-pl-zoomin { height: 34px; } /* in der Ansicht sind die Zoom-Knöpfe 34 px hoch, im Editor 36 px */
+.ag-pl-zoom b { min-width: 54px; text-align: center; font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .ag-pl-zoomin:focus-within { border-color: var(--ag-primary); }
 .ag-pl-zoomin > input { width: 42px; padding: 0; border: 0; outline: 0; background: none; color: inherit; font: inherit; text-align: right; }
 :host([narrow]) .ag-pl-zoomin > input { font-size: 16px; width: 48px; } /* unter 16 px zoomt iOS beim Tippen die Seite */
