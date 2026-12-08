@@ -7,6 +7,21 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.181.0] - 2026-12-08
+
+### Added
+
+- Setup assistant, step "Modes": a new chapter "Monitoring" with the row "Monitor readings" (for example a fridge that gets too warm or a damp cellar; never an alarm; off by default). The row is always there; without suitable readings it says so, and sensors can be added later. Only when it is switched on, the step "Monitoring" follows; the step list and "Step 1 of N" follow the switch at once, saved with "Next".
+
+### Changed
+
+- Setup assistant: the step "Monitoring" appears only when monitoring is switched on in the step "Modes", and it has no switch of its own any more. Until now it appeared as soon as Home Assistant had suitable readings, with its own switch "Use monitoring".
+- Plan editor: on the computer the window "Edit plan" is as wide as the panel behind it and aligned with it (until now at most 1480 pixels, centred). The windows opened from it (zone or area, floors, floor) are as wide as any other window (880 pixels) instead of as wide as the editor.
+
+### Fixed
+
+- Setup assistant: after a jump from "More features" on the page "Done" (for example to the routines) and closing that window, the animation of the page "Done" no longer plays again.
+
 ## [1.180.0] - 2026-12-08
 
 ### Added
@@ -3786,6 +3801,7 @@ First pre-release: the alarm core with Apple HomeKit support. The graphical setu
 - **Restart:** state, delays and alarm continue after a restart or when the options change. An entry delay that ran out during the restart becomes an alarm. A sensor that comes back from "unavailable" as open does not trigger.
 - **Languages:** English and German.
 
+[1.181.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.181.0
 [1.180.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.180.0
 [1.177.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.177.0
 [1.176.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.176.0

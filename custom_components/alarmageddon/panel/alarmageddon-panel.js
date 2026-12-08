@@ -938,6 +938,21 @@ class AlarmageddonPanel extends HTMLElement {
   }
 
   // Meldung unten; mit `action` ({ label, run }) steht ein Knopf daneben (zum Beispiel "Rückgängig" nach dem Verschieben einer Aktion) und die Meldung bleibt länger
+  // Fenster am Computer so breit wie der Inhalt des Panels dahinter und darüber ausgerichtet; auf dem Handy bleibt es, wie der Stil es setzt (nichts
+  // gesetzt). Für "Voreinstellungen je Sensorart" (1.90.0) und "Plan bearbeiten" (1.181.0, Wunsch des Nutzers 2026-12-08: "gleich breit wie die Anlage dahinter")
+  _fitToContent(dlg) {
+    const reset = () => Object.assign(dlg.style, { width: "", maxWidth: "", marginLeft: "", marginRight: "" });
+    const content = this.hasAttribute("narrow") ? null : this._content;
+    const rect = content?.getBoundingClientRect();
+    if (!rect?.width) return reset();
+    // Innenfläche des Inhalts (ohne den Rand, auf breiten Bildschirmen die Polster, die ihn mittig halten)
+    const cs = getComputedStyle(content);
+    const inner = { left: rect.left + parseFloat(cs.paddingLeft), width: rect.width - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) };
+    const width = Math.min(inner.width, window.innerWidth - 32);
+    const left = Math.min(Math.max(16, inner.left), window.innerWidth - 16 - width);
+    Object.assign(dlg.style, { width: `${width}px`, maxWidth: `${width}px`, marginLeft: `${left}px`, marginRight: "auto" });
+  }
+
   _toast(text, action = null) {
     clearTimeout(this._toastTimer);
     this._toastKeep?.disconnect();

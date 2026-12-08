@@ -10,13 +10,13 @@ const T = {
     stDone: "Abgeschlossen", stLater: "Verschoben bis", stHidden: "Ausgeblendet, bei Schritt 4", run: "Assistent starten", resume: "Fortsetzen", restart: "Von vorn", hideNow: "Nicht mehr anzeigen",
     dirty: "Ungespeicherte Änderungen", chosen: (n, total) => `${n} von ${total} gewählt`, lockRow: "Schloss · nur Anzeige", codeSome: "Codes dieser Anlage: Leo", codeAnna: "Codes dieser Anlage: Anna", codeWhen: "Wann der Code verlangt wird", sumPresets: "Standard-Voreinstellungen", sumCode: "Leo",
     siren: "Sirene 3 Minuten", sound: "Alarmton", sumZones: "3 Sensoren · Eingang: Haustür · Verlassen: 60 s · Deaktivieren: 45 s", sumNotify: "an leo · 9 von 10 Meldungen an",
-    sumActions: "nur die Alarmmeldung", found: "Gefunden: 3 Sensoren", entry: "Eingangsverzögerung", modes: ["Anwesend", "Abwesend", "Nacht"] },
+    sumActions: "nur die Alarmmeldung", found: "Gefunden: 3 Sensoren", monNone: "Noch keine passenden Messwerte gefunden", entry: "Eingangsverzögerung", modes: ["Anwesend", "Abwesend", "Nacht"] },
   en: { moreTitles: ["Floor plan", "Routines", "Codes per person", "Your own sounds", "HealthCheck", "Dashboard card"], tAlarm: "Alarm notification", tMaint: "Maintenance notification", tMsgAlarm: "Test notification: alarm", tMsgMaint: "Test notification: maintenance", monAdd: "Add measurements", monChosen: "chosen", more: "More features", openCfg: "Open configuration", welcome: "Welcome to Alarmageddon", welcomeShort: "Welcome", title: "Setup assistant", start: "Let's go", next: "Next", finish: "Finish", skipCode: "Continue without code",
     askTitle: "Continue the assistant later?", later: "Later", stepOf: (n, total) => `Step ${n} of ${total}`, chapter: "Setup assistant", del: "Delete alarm system",
     stDone: "Completed", stLater: "Postponed until", stHidden: "Hidden, at step 4", run: "Start assistant", resume: "Continue", restart: "Start over", hideNow: "Don't show again",
     dirty: "Unsaved changes", chosen: (n, total) => `${n} of ${total} chosen`, lockRow: "Lock · display only", codeSome: "Codes of this alarm system: Leo", codeAnna: "Codes of this alarm system: Anna", codeWhen: "When the code is needed", sumPresets: "Standard presets", sumCode: "Leo",
     siren: "Siren 3 minutes", sound: "Alarm sound", sumZones: "3 sensors · entry: Haustür · leave: 60 s · disarm: 45 s", sumNotify: "to leo · 9 of 10 notifications on",
-    sumActions: "only the alarm notification", found: "Found: 3 sensors", entry: "Entry delay", modes: ["Home", "Away", "Night"] },
+    sumActions: "only the alarm notification", found: "Found: 3 sensors", monNone: "No suitable readings found yet", entry: "Entry delay", modes: ["Home", "Away", "Night"] },
 };
 const DOOR = "binary_sensor.haustuer";
 const MOTION = "binary_sensor.bewegung_flur";
@@ -54,8 +54,9 @@ for (const lang of ["de", "en"]) {
       check(`${tag}: Handy: "Später" hat ein Uhr-Symbol davor (wie "Morgen wieder anzeigen")`, await s.ev("const b=r.querySelector('[data-wz=\"later\"]'); const v=b.querySelector('svg'); return !!v && v.getBoundingClientRect().right <= b.getBoundingClientRect().right && b.firstElementChild === v"));
       check(`${tag}: Handy: Fusszeile am unteren Rand, Knöpfe gross genug`, await s.ev("const f=r.querySelector('.ag-wz-foot').getBoundingClientRect(); const b=r.querySelector('[data-wz=\"next\"]').getBoundingClientRect(); return Math.abs(f.bottom - innerHeight) <= 1 && b.height >= 40 && b.right <= innerWidth"));
     } else {
-      check(`${tag}: Desktop: Schrittliste links mit allen Schritten (Überwachung: es gibt Messwerte), nur der aktuelle wählbar`, await s.waitFor(`const li=[...r.querySelectorAll('.ag-wz-steps li')]; return li.length === 10 && li[0].classList.contains('cur')
-        && li.slice(1).every((x) => x.querySelector('button').disabled) && li.some((x) => x.querySelector('[data-step="monitor"]'))`));
+      // Seit 1.181.0 (Wunsch des Nutzers 2026-12-08) erscheint "Überwachung" nur, wenn sie im Schritt "Modi" eingeschaltet ist (Standard aus)
+      check(`${tag}: Desktop: Schrittliste links ohne "Überwachung" (aus), nur der aktuelle wählbar`, await s.waitFor(`const li=[...r.querySelectorAll('.ag-wz-steps li')]; return li.length === 9 && li[0].classList.contains('cur')
+        && li.slice(1).every((x) => x.querySelector('button').disabled) && !li.some((x) => x.querySelector('[data-step="monitor"]'))`));
       // Fenster über dem Panel (1.89.0, Wünsche des Nutzers 2026-11-25): deckt das ganze Panel ab, deckender Hintergrund, vom Panel nichts zu sehen;
       // der Inhalt des Panels dahinter ist leer und inert; auf grossen Bildschirmen höchstens 1680 px breit und mittig wie das Panel
       const POP = `const root=r.querySelector('.ag-root').getBoundingClientRect(); const pop=r.querySelector('.ag-root > .ag-wzpop'); const c=pop?.querySelector(':scope > .ag-content');
@@ -78,7 +79,8 @@ for (const lang of ["de", "en"]) {
       await s.ev("r.querySelector('.ag-toast')?.remove(); return 1");
     }
     if (mobile) check(`${tag}: Handy: kein Fenster, der Assistent füllt den Inhalt wie bisher`, await s.ev("return !r.querySelector('.ag-wzpop') && !!r.querySelector('.ag-root > .ag-content > .ag-wz')"));
-    check(`${tag}: Kachel "Überwachung" nicht abgeblendet (passende Sensoren vorhanden)`, await s.waitFor("return [...r.querySelectorAll('.ag-wz-tile')].filter((x) => x.classList.contains('dim')).length === 0"));
+    // Seit 1.181.0 erscheint "Überwachung" nur eingeschaltet (im Schritt "Modi"), auch wenn es passende Messwerte gibt
+    check(`${tag}: Kachel "Überwachung" abgeblendet (aus, obwohl es passende Messwerte gibt)`, await s.waitFor("const t=[...r.querySelectorAll('.ag-wz-tile')]; return t.filter((x) => x.classList.contains('dim')).length === 1 && t.length === 8 && t[7].classList.contains('dim')"));
     check(`${tag}: von selbst geöffnet: kein Aufruf an den Server`, (await H.calls()).length === 0);
 
     await s.tap('[data-wz="later"]');
@@ -117,7 +119,8 @@ for (const lang of ["de", "en"]) {
     await s.page.waitForTimeout(900);
     check(`${tag}: "später" vor dem Tag: kein Assistent`, await s.ev("return !r.querySelector('.ag-wz')"));
     await s.ctx.close();
-    s = await open(browser, { mobile, lang, query: "&wizard=later&wzuntil=2000-01-01&wzstep=notify" });
+    // Mit eingeschalteter Überwachung (acht Schritte)
+    s = await open(browser, { mobile, lang, query: "&wizard=later&wzuntil=2000-01-01&wzstep=notify&monitoron=1" });
     H = helpers(s);
     check(`${tag}: "später" ab dem Tag: der Assistent öffnet beim Schritt "Meldungen", ${t.stepOf(6, 8)}`, await H.waitStep("notify")
       && (await s.waitFor(`return r.querySelector('.ag-wz-kicker').textContent.startsWith(${J(t.stepOf(6, 8))})`)));
@@ -166,6 +169,9 @@ for (const lang of ["de", "en"]) {
     if (!mobile) check(`${tag}: ohne Messwerte: 9 Schritte, keine Überwachung`, await s.ev("return r.querySelectorAll('.ag-wz-steps li').length === 9 && !r.querySelector('.ag-wz-steps [data-step=\"monitor\"]')"));
     await s.tap('[data-wz="next"]');
     check(`${tag}: ohne Messwerte: ${t.stepOf(1, 7)}`, await H.waitStep("modes") && (await s.ev(`return r.querySelector('.ag-wz-kicker').textContent.startsWith(${J(t.stepOf(1, 7))})`)));
+    // Die Zeile "Messwerte überwachen" steht immer da (Entscheid des Nutzers 2026-12-08), ohne passende Messwerte mit Hinweis
+    check(`${tag}: ohne Messwerte: Zeile "Messwerte überwachen" trotzdem da, aus, mit Hinweis "${t.monNone}"`, await s.waitFor(`const b=r.querySelector('[data-wz="monitor"]'); return !!b && !b.classList.contains('on') && !!r.host.wizard.measures
+      && b.closest('.ag-orow').querySelector('small').textContent.includes(${J(t.monNone)})`, 10000));
     // "Immer aktiv" aus: ein Rauchmelder kommt dann in jeden Modus (sonst löste er nie aus)
     await s.tap('[data-wz="always"]');
     await s.waitFor("return !r.querySelector('[data-wz=\"always\"]').classList.contains('on')");
@@ -191,11 +197,18 @@ for (const lang of ["de", "en"]) {
     check(`${tag}: Modi: Anwesend und Abwesend an, Nacht aus (Standard der neuen Anlage); der Server merkt den Schritt`, await H.waitStep("modes")
       && (await s.waitFor("const b=[...r.querySelectorAll('[data-wz=\"mode\"]')]; return b.length === 3 && b[0].classList.contains('on') && b[1].classList.contains('on') && !b[2].classList.contains('on')"))
       && (await H.calls()).at(-1)?.action === "step" && (await H.calls()).at(-1)?.step === "modes");
-    if (mobile) check(`${tag}: Handy: "${t.stepOf(1, 8)} · …" und Fortschritt`, await s.ev(`return r.querySelector('.ag-wz-kicker').textContent.startsWith(${J(t.stepOf(1, 8))} + ' · ') && r.querySelectorAll('.ag-wz-prog button').length === 8`));
+    if (mobile) check(`${tag}: Handy: "${t.stepOf(1, 7)} · …" und Fortschritt (Überwachung aus)`, await s.ev(`return r.querySelector('.ag-wz-kicker').textContent.startsWith(${J(t.stepOf(1, 7))} + ' · ') && r.querySelectorAll('.ag-wz-prog button').length === 7`));
     await s.tap('[data-wz="mode"][data-mode="night"]');
     check(`${tag}: Schalter "Nacht" geht an (Entwurf)`, await s.waitFor("return r.querySelector('[data-wz=\"mode\"][data-mode=\"night\"]').classList.contains('on')"));
+    // "Messwerte überwachen" (1.181.0): an im Entwurf, der Schritt "Überwachung" erscheint sofort in der Liste und zählt mit
+    await s.tap('[data-wz="monitor"]');
+    check(`${tag}: "Messwerte überwachen" an: ${mobile ? `"${t.stepOf(1, 8)}", 8 Punkte im Fortschritt` : "Schritt \"Überwachung\" erscheint in der Liste"} (noch nicht gespeichert)`, await s.waitFor(mobile
+      ? `return r.querySelector('[data-wz="monitor"]').classList.contains('on') && r.querySelector('.ag-wz-kicker').textContent.startsWith(${J(t.stepOf(1, 8))}) && r.querySelectorAll('.ag-wz-prog button').length === 8`
+      : "return r.querySelector('[data-wz=\"monitor\"]').classList.contains('on') && r.querySelectorAll('.ag-wz-steps li').length === 10 && !!r.querySelector('.ag-wz-steps [data-step=\"monitor\"]')")
+      && !(await H.sys("e_ferienhaus")).monitor_enabled);
     await s.tap('[data-wz="next"]');
-    check(`${tag}: "Weiter" speichert die Modi (Nacht an)`, await H.waitStep("sensors") && J((await H.sys("e_ferienhaus")).modes) === J(["home", "away", "night"]), J((await H.sys("e_ferienhaus")).modes));
+    check(`${tag}: "Weiter" speichert die Modi (Nacht an) und "Messwerte überwachen"`, await H.waitStep("sensors") && J((await H.sys("e_ferienhaus")).modes) === J(["home", "away", "night"]) && (await H.sys("e_ferienhaus")).monitor_enabled === true,
+      J(await H.sys("e_ferienhaus")));
 
     // Sensoren
     check(`${tag}: Sensoren: alle 11 Ja/Nein-Sensoren und die 2 Schlösser des Hauses, keiner gewählt`, await s.waitFor(`return r.querySelectorAll('.ag-wz-list [data-wz="pick"]').length === 13 && r.querySelector('.ag-wz-count').textContent === ${J(t.chosen(0, 13))}`));
@@ -343,9 +356,9 @@ for (const lang of ["de", "en"]) {
     const wzState = () => s.ev("const w=r.host.wizard; return JSON.stringify({ step: w.step, busy: w.busy, error: w.error, wait: r.host._wait, dirty: [r.host.sensors, r.host.systemUi, r.host.actions, r.host.notify].map((u) => u.dirtyCount()) })");
     const PICK = "#ag-wzpick";
     const rowsOf = (sel) => s.ev(`return [...r.querySelectorAll('${sel}')].map((b) => b.dataset.ent || b.querySelector('[data-ent]')?.dataset.ent)`);
-    check(`${tag}: Überwachung: ${t.found}, aus, noch keine Messwerte`, await H.waitStep("monitor") && (await s.waitFor(`return r.querySelector('.ag-wz-pre').innerText.includes(${J(t.found)}) && !r.querySelector('[data-wz="mon-use"]').classList.contains('on') && !r.querySelector('[data-wz="mpick-open"]')`)));
-    await s.tap('[data-wz="mon-use"]');
-    check(`${tag}: einschalten gilt sofort; danach eine leere Liste mit "${t.monAdd}" (keine Knöpfe für alle Messwerte) und die Regeln darunter`, await s.waitFor("return r.querySelector('[data-wz=\"mon-use\"]').classList.contains('on') && !r.querySelector('[data-wz=\"mon-use\"]').disabled && !!r.querySelector('.ag-wz-mempty [data-wz=\"mpick-open\"]:not([disabled])') && !r.querySelector('.ag-wz-mrow, .ag-wz-pre .ag-chip[data-ent]') && !!r.querySelector('.ag-wz-slot .ag-wf-head')", 15000)
+    // Seit 1.181.0 ohne eigenen Schalter: eingeschaltet wurde im Schritt "Modi"
+    check(`${tag}: Überwachung: ${t.found}, kein eigener Schalter, eine leere Liste mit "${t.monAdd}" (keine Knöpfe für alle Messwerte) und die Regeln darunter`, await H.waitStep("monitor") && (await s.waitFor(`return r.querySelector('.ag-wz-pre').innerText.includes(${J(t.found)}) && !r.querySelector('[data-wz="mon-use"]')
+      && !!r.querySelector('.ag-wz-mempty [data-wz="mpick-open"]:not([disabled])') && !r.querySelector('.ag-wz-mrow, .ag-wz-pre .ag-chip[data-ent]') && !!r.querySelector('.ag-wz-slot .ag-wf-head')`, 15000))
       && (await H.sys("e_ferienhaus")).monitor_enabled === true, await wzState());
     await s.tap('[data-wz="mpick-open"]');
     check(`${tag}: Fenster "${t.monAdd}": drei Messwerte nach Bereich, Filter Alle, Temperatur, Luftfeuchtigkeit, Luftqualität; "Hinzufügen" gesperrt`, await s.waitFor(`const d=r.getElementById('ag-wzpick'); return d.open && d.querySelector('h3').textContent === ${J(t.monAdd)} && d.querySelectorAll('[data-wz="mpick-toggle"]').length === 3
@@ -421,7 +434,7 @@ for (const lang of ["de", "en"]) {
     await s.ctx.close();
 
     // ----- Fortsetzen bei "Überwachung" (Fehler bis 2026-11-20: der Assistent sprang zu "Fertig", solange die Messwerte noch luden) -----
-    s = await open(browser, { mobile, lang, query: "&wizard=later&wzuntil=2000-01-01&wzstep=monitor" });
+    s = await open(browser, { mobile, lang, query: "&wizard=later&wzuntil=2000-01-01&wzstep=monitor&monitoron=1" });
     H = helpers(s);
     const resumed = await H.waitStep("monitor");
     await s.page.waitForTimeout(1500);
@@ -430,11 +443,10 @@ for (const lang of ["de", "en"]) {
 
     // ----- Lange Namen im Fenster "Messwerte hinzufügen" (Bildschirmfoto des Nutzers 2026-11-20, 11:30, Handy: die Zeilen schrumpften in der Liste
     // fester Höhe, Namen und Art liefen in die nächste Zeile) -----
-    s = await open(browser, { mobile, lang, query: "&wizard=open&wzstep=monitor" });
+    s = await open(browser, { mobile, lang, query: "&wizard=open&wzstep=monitor&monitoron=1" });
     H = helpers(s);
     await H.waitStep("monitor");
     await s.waitFor("return !!r.host.wizard.measures");
-    if (!(await s.ev("return r.querySelector('[data-wz=\"mon-use\"]').classList.contains('on')"))) await s.tap('[data-wz="mon-use"]');
     await s.waitFor("return !!r.querySelector('[data-wz=\"mpick-open\"]:not([disabled])') && !r.host.wizard.busy", 15000);
     await s.ev(`const m=r.host.wizard.measures; ['Luftqualität Messgerät Badezimmer Obergeschoss - Kohlendioxid','Bewegungsmelder Badezimmer Obergeschoss PIR 96D52C Light Light Level',
       'Bewegungsmelder Badezimmer Obergeschoss PIR 96D52C Temperature','Lüftungsanlage Untergeschoss Extract air relative humidity','Kühlschrank Vorratsraum Temperatur - Temperature',

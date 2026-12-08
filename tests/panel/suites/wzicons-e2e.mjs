@@ -53,7 +53,7 @@ for (const lang of ["de", "en"]) {
     };
 
     // ----- Modi, Code: schon seit 1.90.0 so, bleiben so -----
-    for (const [name, min] of [["modes", 4], ["code", 2]]) {
+    for (const [name, min] of [["modes", 5], ["code", 2]]) {
       const s = await step(name);
       await geo(s, name, min);
       check(`${tag}: ${name}: keine Fehler der Seite`, s.errors.length === 0, s.errors.join(" | "));
@@ -106,15 +106,24 @@ for (const lang of ["de", "en"]) {
       await s.ctx.close();
     }
 
-    // ----- Überwachung: "Überwachung verwenden" mit Auge, "Messwerte" mit Symbol (auch leer, dann ohne zweites Symbol im Rahmen) -----
+    // ----- Modi: "Messwerte überwachen" (1.181.0) mit Auge in der Farbe der Überwachung, aus grau, an farbig -----
     {
-      const s = await step("monitor");
+      const s = await step("modes");
+      const ic = () => s.ev("const x=r.querySelector('[data-wz=\"monitor\"]').closest('.ag-orow'); const o=x.querySelector(':scope > .ag-oav'); return { svg: !!o.querySelector('svg'), tone: o.classList.contains('ag-tint-monitor'), on: o.classList.contains('on') }");
+      const off = await ic();
+      await s.tap('[data-wz="monitor"]');
+      const on = await ic();
+      check(`${tag}: "Messwerte überwachen": Symbol in der Farbe der Überwachung, aus ohne, an mit Farbe`, off.svg && off.tone && !off.on && on.on, J({ off, on }));
+      await s.ctx.close();
+    }
+
+    // ----- Überwachung: kein eigener Schalter mehr (1.181.0), "Messwerte" mit Symbol (auch leer, dann ohne zweites Symbol im Rahmen) -----
+    {
+      const s = await step("monitor", "&monitoron=1");
       await s.waitFor("return !!r.host.wizard.measures", 10000);
-      if (!(await s.ev("return r.querySelector('[data-wz=\"mon-use\"]').classList.contains('on')"))) await s.tap('[data-wz="mon-use"]');
       await s.waitFor("return !!r.querySelector('.ag-wz-mempty') && !r.host.wizard.busy", 15000);
-      await geo(s, "monitor", 1);
-      const use = await s.ev("const x=r.querySelector('[data-wz=\"mon-use\"]').closest('.ag-setrow'); return { icon: !!x.querySelector(':scope > .ag-oav.on svg') }");
-      check(`${tag}: "Überwachung verwenden": Auge, blau wie der Schalter`, use.icon, J(use));
+      await geo(s, "monitor", 0);
+      check(`${tag}: Überwachung: kein eigener Schalter (eingeschaltet wird unter "Modi")`, await s.ev("return !r.querySelector('[data-wz=\"mon-use\"]')"));
       const empty = await s.ev("const t=r.querySelector('.ag-wz-mtitle'); const o=t?.querySelector(':scope > .ag-oav'); const x=t?.querySelector('.ag-settx'); return { icon: !!o?.querySelector('svg'), left: o && x ? x.getBoundingClientRect().left > o.getBoundingClientRect().right : false, twice: !!r.querySelector('.ag-wz-mempty > svg') }");
       check(`${tag}: leere Messwerte: Titel mit Symbol links, im Rahmen kein zweites`, empty.icon && empty.left && !empty.twice, J(empty));
       check(`${tag}: monitor: keine Fehler der Seite`, s.errors.length === 0, s.errors.join(" | "));

@@ -156,13 +156,13 @@ for (const lang of ["de", "en"]) {
       await w.waitFor(`return r.querySelector('.ag-wz')?.dataset.step === ${JSON.stringify(step)}`);
     };
     await w.waitFor("return r.querySelector('.ag-wz')?.dataset.step === 'modes'");
-    await auditW("Modi", 4);
+    await auditW("Modi", 5);
     await goW("zones");
     await auditW("Zuordnung und Eingang", mobile ? 3 : 0);
     await goW("notify");
     await auditW("Meldungen", 5);
     await goW("monitor");
-    await w.waitFor("return !!r.querySelector('[data-wz=\"mon-use\"]')");
+    await w.waitFor("return !!r.querySelector('.ag-wz-monsensors')");
     await auditW("Überwachung", 1);
     check(`${tag}: Assistent: keine Fehler im Browser`, w.errors.length === 0, w.errors.join(" | "));
     await w.ctx.close();

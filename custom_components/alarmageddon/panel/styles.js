@@ -3197,9 +3197,9 @@ dialog#ag-planedit[open] > .ag-pl-ed { flex: 1 1 auto; padding-bottom: 14px; }
 .ag-pl-floorrow .tx small { display: block; color: var(--ag-text2); font-size: 12px; }
 .ag-pl-floorrow .acts { display: flex; gap: 2px; margin-left: auto; }
 .ag-pl-floorrow .ag-iconbtn { width: 36px; height: 36px; }
-/* Fenster im Plan-Editor (1.114.0, Meldung des Nutzers 2026-12-01: "das Popup im Popup grösser und übersichtlicher"): so breit wie das Fenster "Plan bearbeiten",
-   das Raum-Fenster mit fester Höhe (nur die Liste der Sensoren scrollt, Suche und Knöpfe springen nie). Auf dem Handy bleiben sie Vollbild. */
-:host(:not([narrow])) dialog.ag-dlg#ag-plroom, :host(:not([narrow])) dialog.ag-dlg#ag-plfloors, :host(:not([narrow])) dialog.ag-dlg#ag-plfloor { width: min(1480px, calc(100vw - 32px)); }
+/* Fenster im Plan-Editor: so breit wie jedes Fenster (dialog.ag-wide, 880 px; seit 1.181.0, Wunsch des Nutzers 2026-12-08: "müssen nicht ganz so breit sein";
+   1.114.0 bis 1.180.0 so breit wie "Plan bearbeiten"), das Raum-Fenster mit fester Höhe (nur die Liste der Sensoren scrollt, Suche und Knöpfe springen nie).
+   Auf dem Handy bleiben sie Vollbild. */
 /* Handy (1.117.0, Meldung des Nutzers 2026-12-02: "die Pillen berühren das Textfenster"): die Fenster füllen die Breite, Suche, Pillen und Liste
    haben Abstand, Lage und Schriftgrösse stehen je in einer Zeile, die vier Knöpfe unten in zwei gleichen Spalten */
 :host([narrow]) #ag-plroom .ag-pl-sensorpick { margin-top: 10px; }

@@ -68,12 +68,12 @@ export class WizardUi {
 
   // ----- Schritte -----
 
-  // "Überwachung" nur, wenn es passende Sensoren gibt oder sie schon eingeschaltet ist
+  // "Überwachung" nur, wenn sie eingeschaltet ist (seit 1.181.0, Wunsch und Entscheid des Nutzers 2026-12-08: gefragt wird im Schritt "Modi", die Zeile
+  // steht dort immer; bis 1.180.0 erschien der Schritt, sobald es passende Messwerte gab, mit eigenem Schalter). Im Entwurf zählt der Schalter schon
+  // vor dem Speichern: Schrittliste und "Schritt 1 von N" folgen ihm sofort
   _monitorFits(s = this.system) {
-    // Solange die Messwerte noch nicht geladen sind, bleibt ein angefangener Schritt "Überwachung" stehen (sonst sprang der Assistent nach
-    // "Später" am nächsten Tag zu "Fertig", statt genau dort weiterzumachen)
-    if (this.measures === null && this.step === "monitor") return true;
-    return Boolean(s?.monitor_enabled || s?.monitor_sensors?.length || (this.measures && Object.keys(this.measures).length));
+    const d = this.host.systemUi?.draft;
+    return Boolean(d && s && d.entry === s.entry_id ? d.monitor : s?.monitor_enabled);
   }
 
   steps(s = this.system) {
@@ -352,6 +352,8 @@ export class WizardUi {
         dlg.addEventListener("close", () => {
           if (this.active) return;
           this._resumeTop = top;
+          // Die Seite "Fertig" kennt man schon: die Animation läuft nicht noch einmal (Meldung des Nutzers 2026-12-08)
+          this._quietDone = true;
           this.start("done");
         }, { once: true });
       } else if (n < 40) window.setTimeout(() => wait(n + 1), 50);
@@ -418,8 +420,14 @@ export class WizardUi {
       h.sensors.applySel = null;
     }
     const firstDone = this.step === "done" && !this._doneShown;
-    if (firstDone) this._celebrating = true; // auch bei "Bewegung reduzieren" (Wunsch des Nutzers 2026-11-30, wie der Zauberstab)
-    else if (this.step !== "done") this._stopCelebrate();
+    // auch bei "Bewegung reduzieren" (Wunsch des Nutzers 2026-11-30, wie der Zauberstab); nie nach der Rückkehr aus "Weitere Funktionen" (`_quietDone`)
+    if (firstDone) {
+      this._celebrating = !this._quietDone;
+      this._quietDone = false;
+    } else if (this.step !== "done") {
+      this._stopCelebrate();
+      this._quietDone = false;
+    }
     const side = root.querySelector(".ag-wz-side");
     if (side) h._setHtml(side, this._sideHtml());
     h._setHtml(root.querySelector(".ag-wz-head"), this._headHtml());
@@ -624,8 +632,12 @@ export class WizardUi {
     const row = (attrs, on, icon, title, hint, tone = "") => `<div class="ag-orow ag-moderow"><span class="ag-oav ${tone ? `ag-tint ag-tint-${tone}` : ""} ${on ? "on" : ""}">${ic(icon, 20)}</span><div class="ag-otx"><b>${esc(title)}</b><small>${esc(hint)}</small></div>${this._toggle(on, attrs, title)}</div>`;
     const modes = ALL_MODES.map((m) => row(`data-wz="mode" data-mode="${m}"`, d.modes[m], MODE_ICON[m], this._t(MODE_KEY[m]), this._t(`wzMode_${m}`), "alarm")).join("");
     const none = !ALL_MODES.some((m) => d.modes[m]) ? `<small class="ag-err">${esc(this._t("sysModesNone"))}</small>` : "";
+    // Messwerte überwachen (1.181.0): immer da, auch ohne passende Messwerte (dann mit Hinweis); nur eingeschaltet folgt der Schritt "Überwachung"
+    const noMeasures = this.measures && !Object.keys(this.measures).length ? ` ${this._t("wzMonNoneFound")}` : "";
+    const monitor = row('data-wz="monitor"', d.monitor, "eye", this._t("wzMonTitle"), `${this._t("wzMonHint")}${noMeasures}`, "monitor");
     return `<div class="ag-card ag-setlist">${modes}</div>${none}
       ${this._chap(this._t("wfAlways"), `<div class="ag-card ag-setlist">${row('data-wz="always"', d.always, "flash", this._t("wzAlwaysTitle"), this._t("wzAlwaysHint"), "alarm")}</div>`)}
+      ${this._chap(this._t("wzMonChap"), `<div class="ag-card ag-setlist ag-wz-monrow">${monitor}</div>`)}
       ${this._info("info", esc(this._t("wzModesInfo")))}`;
   }
 
@@ -867,10 +879,8 @@ export class WizardUi {
 
   _monitorHtml() {
     if (this.measures === null) return `<div class="ag-wz-wait"><span class="ag-t2">${esc(this._t("loading"))}</span></div>`;
-    const s = this.system;
     const measures = this.measures || {};
     const chosen = [...this._monChosen()];
-    const on = Boolean(s.monitor_enabled);
     const free = Object.keys(measures).filter((id) => !chosen.includes(id)).length;
     if (!chosen.some((id) => this.mf === "all" || measureKind(this._monInfo(id).device_class) === this.mf)) this.mf = "all";
     const add = `<button class="ag-btn" data-wz="mpick-open" ${this.busy || !free ? "disabled" : ""}>${ic("plus", 18)}${esc(this._t("wzMonAdd"))}</button>`;
@@ -883,9 +893,9 @@ export class WizardUi {
         <div class="ag-wz-tools ag-wz-mtools">${searchField("data-wz", "mon-q", this.mq, this._t("search"), this._t("clearSearch"))}<div class="ag-wz-chips">${this._monChips(chosen, this.mf, "mon-filter")}</div>
           <span class="ag-wz-count">${esc(this._t("wzMonCount", { n: chosen.length }))}</span></div>
         <div class="ag-elist ag-wz-mlist">${this._monListHtml()}</div>`;
+    // Eingeschaltet wird im Schritt "Modi" (1.181.0): hier stehen nur noch die Messwerte
     return `${this._info("eye", this._t("wzL_monitor", { n: Object.keys(measures).length }))}
-      <div class="ag-card ag-setlist"><div class="ag-setrow ag-wz-sw">${rowIcon("eye", on, "ag-tint ag-tint-monitor")}${this._toggle(on, `data-wz="mon-use" ${this.busy ? "disabled" : ""}`, this._t("wzMonUse"))}<div class="ag-settx"><b>${esc(this._t("wzMonUse"))}</b><small>${esc(this._t("wzMonUseHint"))}</small></div></div>
-        ${on ? `<div class="ag-setrow ag-wz-monsensors">${body}</div>` : ""}</div>`;
+      <div class="ag-card ag-setlist"><div class="ag-setrow ag-wz-monsensors">${body}</div></div>`;
   }
 
   // ----- Fenster "Messwerte hinzufügen" (#ag-wzpick), aufgebaut wie "Sensoren hinzufügen" -----
@@ -1121,6 +1131,10 @@ export class WizardUi {
       const d = h.systemUi.ensureDraft();
       d.always = !d.always;
       this.render();
+    } else if (act === "monitor") {
+      const d = h.systemUi.ensureDraft();
+      d.monitor = !d.monitor;
+      this.render();
     } else if (act === "filter") {
       this.filter = el.dataset.f;
       this.render();
@@ -1170,8 +1184,6 @@ export class WizardUi {
       this._notifyTest(el.dataset.group || "alarm");
     } else if (act === "quick") {
       h.actions.quickAdd(el.dataset.q);
-    } else if (act === "mon-use") {
-      this._monitorUse();
     } else if (act === "mon-remove") {
       this._monitorSensor(el.dataset.ent);
     } else if (act === "mon-filter") {
@@ -1289,21 +1301,6 @@ export class WizardUi {
   }
 
   // Überwachung ein/aus und ihre Sensoren gelten sofort: erst danach gibt es den Reiter der Regeln und die Sensoren darin
-  async _monitorUse() {
-    const h = this.host;
-    if (this.busy) return;
-    this.busy = true;
-    this.render();
-    try {
-      const d = h.systemUi.ensureDraft();
-      d.monitor = !d.monitor;
-      await this._save(h.systemUi);
-    } finally {
-      this.busy = false;
-      if (this.active) h._renderView(true);
-    }
-  }
-
   async _monitorSensor(id) {
     const h = this.host;
     if (this.busy) return;

@@ -7,7 +7,7 @@ const browser = await launch();
 for (const lang of ["de", "en"]) {
   for (const mobile of [false, true]) {
     const tag = `${lang}/${mobile ? "Handy" : "Desktop"}`;
-    const s = await open(browser, { mobile, lang, query: "&wizard=open&wzstep=monitor" });
+    const s = await open(browser, { mobile, lang, query: "&wizard=open&wzstep=monitor&monitoron=1" });
     const stepIs = (st) => s.waitFor(`return r.querySelector('.ag-wz')?.dataset.step === ${JSON.stringify(st)} && !r.querySelector('.ag-wz-next[disabled]')`, 12000);
     // Zustand aller Scrollbereiche: Inhalt, Elternelemente, Seite
     const tops = () => s.ev("let el=r.host._content; const out=[]; while (el) { out.push(el.scrollTop || 0); el = el.parentElement || el.getRootNode?.().host || null; } return { chain: out, win: window.scrollY };");

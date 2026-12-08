@@ -4,6 +4,8 @@
 // echte Klicks/Taps.
 import { check, done, launch, open } from "../lib.mjs";
 
+const J = JSON.stringify;
+
 const GO = [
   { go: "routines", dlg: "ag-rtlist", de: "Routinen öffnen", en: "Open Routines" },
   { go: "codes", dlg: "ag-codelist", de: "Codes pro Person öffnen", en: "Open Codes per person" },
@@ -36,6 +38,11 @@ for (const lang of ["de", "en"]) {
       check(`${tag}: ${g.go}: nichts wird abgeschlossen`, state === 0, String(state));
       await s.ev(`r.getElementById('${g.dlg}').close(); return 1`);
       check(`${tag}: ${g.go}: das Schliessen des Fensters führt zurück zum Assistenten auf "Fertig"`, await s.waitFor("return r.querySelector('.ag-wz')?.dataset.step === 'done' && r.querySelectorAll('.ag-wz-morerow').length === 6", 15000));
+      // Meldung des Nutzers 2026-12-08: nach der Rückkehr lief die Animation der Seite "Fertig" noch einmal
+      const cel = [await s.ev("return !!r.querySelector('.ag-wzcel') || !!r.querySelector('#ag-wz-chip.pending')")];
+      await s.page.waitForTimeout(500);
+      cel.push(await s.ev("return !!r.querySelector('.ag-wzcel') || !!r.querySelector('#ag-wz-chip.pending')"));
+      check(`${tag}: ${g.go}: nach der Rückkehr läuft die Animation von "Fertig" nicht noch einmal, das Schild steht sichtbar`, !cel.some(Boolean) && await s.ev("return !!r.querySelector('#ag-wz-chip svg')"), J(cel));
       const before = await s.ev("return window.__left[window.__left.length - 1]");
       await s.waitFor(`return Math.abs(r.host._content.scrollTop - ${before}) <= 2`, 4000);
       const after = await s.ev("return r.host._content.scrollTop");

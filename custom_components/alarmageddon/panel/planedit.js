@@ -336,6 +336,12 @@ export class PlanEditUi {
     this.host._lastHtml.delete(dlg);
     this.render();
     dlg.showModal();
+    // Am Computer so breit wie der Inhalt des Panels dahinter (1.181.0, Wunsch des Nutzers 2026-12-08); folgt der Fenstergrösse
+    this.host._fitToContent(dlg);
+    if (!dlg._plFit) {
+      dlg._plFit = true;
+      window.addEventListener("resize", () => { if (dlg.open) this.host._fitToContent(dlg); });
+    }
     if (!this.draft.floors.length) this.openFloorForm(null);
   }
 

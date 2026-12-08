@@ -866,16 +866,7 @@ export class SensorsUi {
   // das Panel dahinter"): die Tabelle hat sechs Spalten und lief in der Breite der übrigen Fenster (880 px) seitlich über. Auf dem Handy bleibt
   // es der ganze Bildschirm (Stil der Fenster, nichts gesetzt).
   _fitPresets(dlg) {
-    const reset = () => Object.assign(dlg.style, { width: "", maxWidth: "", marginLeft: "", marginRight: "" });
-    const content = this.host.hasAttribute("narrow") ? null : this.host._content;
-    const rect = content?.getBoundingClientRect();
-    if (!rect?.width) return reset();
-    // Innenfläche des Inhalts (ohne den Rand, auf breiten Bildschirmen die Polster, die ihn mittig halten)
-    const cs = getComputedStyle(content);
-    const inner = { left: rect.left + parseFloat(cs.paddingLeft), width: rect.width - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) };
-    const width = Math.min(inner.width, window.innerWidth - 32);
-    const left = Math.min(Math.max(16, inner.left), window.innerWidth - 16 - width);
-    Object.assign(dlg.style, { width: `${width}px`, maxWidth: `${width}px`, marginLeft: `${left}px`, marginRight: "auto" });
+    this.host._fitToContent(dlg);
   }
 
   // wizard: im Schritt "Voreinstellungen" des Assistenten (1.97.0): kein Fenster zu schliessen und keine Meldung, ein Fehler steht in presetError;

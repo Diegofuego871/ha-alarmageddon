@@ -7,6 +7,21 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [1.181.0] - 2026-12-08
+
+### Hinzugefügt
+
+- Einrichtungsassistent, Schritt "Modi": ein neues Kapitel "Überwachung" mit der Zeile "Messwerte überwachen" (zum Beispiel ein Kühlschrank, der zu warm wird, oder ein feuchter Keller; nie ein Alarm; Standard aus). Die Zeile steht immer da; ohne passende Messwerte sagt sie es, Sensoren lassen sich später hinzufügen. Nur eingeschaltet folgt der Schritt "Überwachung"; Schrittliste und "Schritt 1 von N" folgen dem Schalter sofort, gespeichert wird mit "Weiter".
+
+### Geändert
+
+- Einrichtungsassistent: der Schritt "Überwachung" erscheint nur, wenn die Überwachung im Schritt "Modi" eingeschaltet ist, und hat keinen eigenen Schalter mehr. Bisher erschien er, sobald Home Assistant passende Messwerte hatte, mit eigenem Schalter "Überwachung verwenden".
+- Plan-Editor: am Computer ist das Fenster "Plan bearbeiten" so breit wie das Panel dahinter und bündig damit (bisher höchstens 1480 Pixel, mittig). Die Fenster, die sich daraus öffnen (Zone oder Bereich, Stockwerke, Stockwerk), sind so breit wie jedes Fenster (880 Pixel) statt so breit wie der Editor.
+
+### Behoben
+
+- Einrichtungsassistent: nach einem Sprung aus "Weitere Funktionen" auf der Seite "Fertig" (zum Beispiel zu den Routinen) und dem Schliessen dieses Fensters läuft die Animation der Seite "Fertig" nicht mehr noch einmal.
+
 ## [1.180.0] - 2026-12-08
 
 ### Hinzugefügt
@@ -3786,6 +3801,7 @@ Erste Vorabversion: der Kern der Alarmanlage mit Unterstützung für Apple HomeK
 - **Neustart:** Zustand, Verzögerungen und Alarm laufen nach einem Neustart oder beim Ändern der Optionen weiter. Eine Eingangsverzögerung, die während des Neustarts abgelaufen ist, wird zum Alarm. Ein Sensor, der aus "nicht verfügbar" als offen zurückkommt, löst nicht aus.
 - **Sprachen:** Englisch und Deutsch.
 
+[1.181.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.181.0
 [1.180.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.180.0
 [1.177.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.177.0
 [1.176.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.176.0

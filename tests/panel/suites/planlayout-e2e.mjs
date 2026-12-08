@@ -6,6 +6,11 @@ import { check, done, launch, open } from "../lib.mjs";
 const browser = await launch();
 const SIZES = [{ width: 1400, height: 950 }, { width: 2560, height: 1300 }];
 
+// 1.181.0 (Wunsch des Nutzers 2026-12-08): "Plan bearbeiten" am Computer so breit wie der Inhalt des Panels dahinter und bündig; die Fenster daraus so breit
+// wie jedes Fenster (880 px), nicht mehr so breit wie der Editor
+const FIT = `const d=r.getElementById('ag-planedit').getBoundingClientRect(); const c=r.host._content; const cr=c.getBoundingClientRect(); const cs=getComputedStyle(c);
+  const left=cr.left+parseFloat(cs.paddingLeft), width=Math.min(cr.width-parseFloat(cs.paddingLeft)-parseFloat(cs.paddingRight), innerWidth-32);
+  return { d: [Math.round(d.left), Math.round(d.width)], c: [Math.round(Math.min(Math.max(16, left), innerWidth-16-width)), Math.round(width)], vw: innerWidth }`;
 for (const lang of ["de", "en"]) {
   for (const size of SIZES) {
     const tag = `${lang}/${size.width}`;
@@ -187,7 +192,9 @@ for (const lang of ["de", "en"]) {
     await s.page.waitForTimeout(500);
     const rd = await rect("#ag-plroom");
     const pd = await rect("#ag-planedit");
-    check(`${tag}: Raum-Fenster: so breit wie das Fenster "Plan bearbeiten"`, Math.abs(rd.w - pd.w) < 3, `${rd.w} vs ${pd.w}`);
+    const pfit = await s.ev(FIT);
+    check(`${tag}: "Plan bearbeiten" so breit wie das Panel dahinter und bündig`, Math.abs(pfit.d[0] - pfit.c[0]) <= 1 && Math.abs(pfit.d[1] - pfit.c[1]) <= 1, JSON.stringify(pfit));
+    check(`${tag}: Raum-Fenster: so breit wie jedes Fenster (880 px), schmaler als "Plan bearbeiten"`, Math.abs(rd.w - Math.min(880, pfit.vw - 32)) < 3 && rd.w < pd.w, `${rd.w} vs ${pd.w}`);
     const names = () => s.ev("return [...r.querySelectorAll('#ag-plroom [data-pe-part=roomrows] .ag-pl-row b')].map((b)=>b.textContent)");
     const all = await names();
     check(`${tag}: Raum-Fenster: Sensoren dieses Stockwerks und alle nicht platzierten, keine von einem anderen Stockwerk`, all.length === 8 && all.some((n) => /Fenster Bad|Bathroom window/i.test(n)) && !all.some((n) => /Garage/i.test(n)) && !all.some((n) => /Wasser|Water/i.test(n)), JSON.stringify(all));
@@ -260,7 +267,7 @@ for (const lang of ["de", "en"]) {
     await s.waitFor("return r.getElementById('ag-plfloors').open");
     const fd = await rect("#ag-plfloors");
     const pd2 = await rect("#ag-planedit");
-    check(`${tag}: Fenster "Stockwerke": so breit wie das Fenster "Plan bearbeiten"`, Math.abs(fd.w - pd2.w) < 3, `${fd.w} vs ${pd2.w}`);
+    check(`${tag}: Fenster "Stockwerke": so breit wie jedes Fenster (880 px), schmaler als "Plan bearbeiten"`, Math.abs(fd.w - Math.min(880, size.width - 32)) < 3 && fd.w < pd2.w, `${fd.w} vs ${pd2.w}`);
     await s.page.context().close();
   }
 }
