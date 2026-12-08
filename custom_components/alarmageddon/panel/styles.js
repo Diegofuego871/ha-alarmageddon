@@ -3131,18 +3131,18 @@ dialog.ag-dlg.ag-pl-dlg { width: min(1480px, calc(100vw - 32px)); }
 .ag-pl-dpad .lf .ag-ic { transform: rotate(180deg); }
 .ag-pl-btns { display: flex; gap: 8px; flex-wrap: wrap; }
 /* Filter der Sensorliste und des Fensters eines Bereichs oder einer Zone (1.173.0, Mockup "plan-sensorfilter-v1", Variante A, Entscheid des Nutzers
-   2026-12-07): "wo?" als Reiterleiste über die ganze Breite (Zahl neben dem Symbol, Text darunter), darunter "Art" mit Pillen und die Zeile "N von M" */
+   2026-12-07): "wo?" als Reiterleiste über die ganze Breite (Symbol, Text darunter, Zahl oben rechts), darunter "Art" mit Pillen und die Zeile "N von M" */
 /* Abstand zum Suchfeld 12 px: Ablage und Fenster am Computer stehen in einer Spalte mit 10 px Lücke, das Fenster am Handy ohne */
 .ag-pl-filters { display: flex; flex-direction: column; margin-top: 2px; }
 :host([narrow]) #ag-plroom .ag-pl-filters { margin-top: 12px; }
 .ag-seg.ag-pl-place { display: flex; width: 100%; max-width: 560px; margin: 0 0 2px; }
-/* Symbol und Zahl nebeneinander, der Text darunter über beide Spalten; das Symbol bleibt ein direktes Kind des Reiters wie in jeder Leiste */
-.ag-seg.ag-pl-stack.ag-pl-place > button { flex: 1 1 0; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-content: center;
-  align-items: center; gap: 2px 4px; padding: 6px 2px; white-space: normal; text-align: center; }
-.ag-pl-place > button > svg { justify-self: end; }
-.ag-pl-place > button > .ag-pl-tabn { justify-self: start; }
+/* Symbol und Text mittig untereinander, die Zahl als Pille oben rechts im Reiter (1.181.1, Mockup "reiter-zahl-v1", Variante A, Entscheid des Nutzers
+   2026-12-08); das Symbol bleibt ein direktes Kind des Reiters wie in jeder Leiste, der Text hat die ganze Breite */
+.ag-seg.ag-pl-stack.ag-pl-place > button { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 3px; padding: 7px 2px; white-space: normal; text-align: center; }
+.ag-pl-place > button > .ag-pl-tabn { position: absolute; top: 5px; right: 6px; }
 /* Der Text liegt über einer unsichtbaren fetten Form (attr(data-t)): bricht der gewählte, fette Reiter um, sind alle gleich hoch, die Leiste springt nie */
-.ag-pl-place > button > .ag-pl-tabtx { grid-column: 1 / -1; display: grid; }
+.ag-pl-place > button > .ag-pl-tabtx { width: 100%; display: grid; }
 .ag-pl-tabtx > span, .ag-pl-tabtx::after { grid-area: 1 / 1; }
 .ag-pl-tabtx::after { content: attr(data-t); font-weight: 500; visibility: hidden; }
 .ag-pl-tabn { display: inline-block; min-width: 18px; padding: 0 6px; border-radius: 10px; font-size: 12px; line-height: 18px; text-align: center; font-weight: 600;

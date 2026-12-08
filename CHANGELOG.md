@@ -7,6 +7,12 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.181.1] - 2026-12-08
+
+### Changed
+
+- Plan editor: in the bar "where?" of the sensor list and of the window of a zone or an area ("Not placed / Placed / All", "In the area / Not placed / All") the number of each tab now stands as a pill in its top right corner; symbol and name stand centred one below the other (wish of the user; until now the number stood next to the symbol). The numbers and what they count are unchanged.
+
 ## [1.181.0] - 2026-12-08
 
 ### Added
@@ -3801,6 +3807,7 @@ First pre-release: the alarm core with Apple HomeKit support. The graphical setu
 - **Restart:** state, delays and alarm continue after a restart or when the options change. An entry delay that ran out during the restart becomes an alarm. A sensor that comes back from "unavailable" as open does not trigger.
 - **Languages:** English and German.
 
+[1.181.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.181.1
 [1.181.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.181.0
 [1.180.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.180.0
 [1.177.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.177.0

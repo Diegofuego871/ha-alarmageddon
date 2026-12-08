@@ -7,6 +7,12 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [1.181.1] - 2026-12-08
+
+### Geändert
+
+- Plan-Editor: in der Leiste "wo?" der Sensorliste und des Fensters einer Zone oder eines Bereichs ("Nicht platziert / Platziert / Alle", "Im Bereich / Nicht platziert / Alle") steht die Zahl jedes Reiters jetzt als Pille oben rechts im Reiter, Symbol und Name mittig untereinander (Wunsch des Nutzers; bisher stand die Zahl neben dem Symbol). Die Zahlen und was sie zählen bleiben gleich.
+
 ## [1.181.0] - 2026-12-08
 
 ### Hinzugefügt
@@ -3801,6 +3807,7 @@ Erste Vorabversion: der Kern der Alarmanlage mit Unterstützung für Apple HomeK
 - **Neustart:** Zustand, Verzögerungen und Alarm laufen nach einem Neustart oder beim Ändern der Optionen weiter. Eine Eingangsverzögerung, die während des Neustarts abgelaufen ist, wird zum Alarm. Ein Sensor, der aus "nicht verfügbar" als offen zurückkommt, löst nicht aus.
 - **Sprachen:** Englisch und Deutsch.
 
+[1.181.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.181.1
 [1.181.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.181.0
 [1.180.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.180.0
 [1.177.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.177.0

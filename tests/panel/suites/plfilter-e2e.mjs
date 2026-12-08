@@ -27,6 +27,13 @@ for (const lang of ["de", "en"]) {
     const tabs = (root, attr) => s.ev(`return [...r.querySelectorAll('${root} [data-pe=${attr}]')].filter((b) => b.closest('.ag-seg')).map((b) => ({ v: b.dataset.v, n: Number(b.querySelector('.ag-pl-tabn')?.textContent), tx: b.querySelector('.ag-pl-tabtx')?.textContent.trim(), on: b.classList.contains('on'), icon: !!b.querySelector(':scope > svg'), h: b.offsetHeight }))`);
     const kinds = (root, attr) => s.ev(`return [...r.querySelectorAll('${root} .ag-pl-kinds [data-pe=${attr}]')].map((b) => ({ v: b.dataset.v, n: Number(b.querySelector('.ag-t2')?.textContent), on: b.classList.contains('on') }))`);
     const shown = (root) => s.ev(`const e=r.querySelector('${root} .ag-pl-shown'); return { text: e?.querySelector('span')?.textContent.trim() || '', reset: !!e?.querySelector('.ag-link') }`);
+    // 1.181.1 (Mockup "reiter-zahl-v1", Variante A): Symbol und Text mittig untereinander, die Zahl als Pille oben rechts im Reiter, nie über Symbol oder Text
+    const corner = (seg) => s.ev(`return [...r.querySelectorAll('${seg} > button')].map((b) => { const B=b.getBoundingClientRect(); const n=b.querySelector('.ag-pl-tabn').getBoundingClientRect();
+      const i=b.querySelector(':scope > svg').getBoundingClientRect(); const g=document.createRange(); g.selectNodeContents(b.querySelector('.ag-pl-tabtx > span')); const t=g.getBoundingClientRect();
+      const mid=B.left + B.width / 2; return { v: b.dataset.v, right: Math.round(B.right - n.right), top: Math.round(n.top - B.top), h: Math.round(n.height),
+        clearIcon: n.left >= i.right, aboveText: n.bottom <= t.top + 1, inside: n.left >= B.left && n.right <= B.right && n.top >= B.top,
+        icon: Math.round(Math.abs(i.left + i.width / 2 - mid)), text: Math.round(Math.abs(t.left + t.width / 2 - mid)) }; })`);
+    const cornerOk = (c) => c.every((x) => x.inside && x.right >= 2 && x.right <= 10 && x.top >= 2 && x.top <= 8 && x.h <= 20 && x.clearIcon && x.aboveText && x.icon <= 2 && x.text <= 3);
     const rows = (sel) => s.ev(`return r.querySelectorAll('${sel} .ag-pl-row').length`);
     const tap = async (sel) => { await s.tap(sel); await s.page.waitForTimeout(120); };
 
@@ -35,6 +42,7 @@ for (const lang of ["de", "en"]) {
     check(`${tag}: Liste: drei Reiter "${t.open} / ${t.placed} / ${t.all}" mit Symbol, "${t.open}" gewählt`, tb.map((x) => x.v).join() === "open,placed,all" && tb.map((x) => x.tx).join() === [t.open, t.placed, t.all].join() && tb.every((x) => x.icon) && tb[0].on, JSON.stringify(tb));
     check(`${tag}: Liste: Zahlen 1 / 7 / 8 (ein Sensor nicht platziert)`, tb.map((x) => x.n).join() === "1,7,8", JSON.stringify(tb.map((x) => x.n)));
     check(`${tag}: Liste: "${t.of(1, 8)}", ohne "${t.reset}"`, (await shown(D)).text === t.of(1, 8) && !(await shown(D)).reset, JSON.stringify(await shown(D)));
+    check(`${tag}: Liste: Zahl als Pille oben rechts in jedem Reiter, Symbol und Text mittig, nichts überdeckt`, cornerOk(await corner(`${D} .ag-seg[data-seg=pltray]`)), JSON.stringify(await corner(`${D} .ag-seg[data-seg=pltray]`)));
     // Jeder Reiter: die Zahl ist genau die Zahl der Zeilen; die Leiste bleibt gleich hoch
     const heights = new Set();
     for (const x of tb) {
@@ -80,6 +88,7 @@ for (const lang of ["de", "en"]) {
     tb = await tabs(R, "rm-filter");
     check(`${tag}: Zone: Reiter "${t.inZone} / ${t.open} / ${t.all}" mit Symbol, "${t.all}" gewählt`, tb.map((x) => x.v).join() === "chosen,open,all" && tb.map((x) => x.tx).join() === [t.inZone, t.open, t.all].join() && tb.every((x) => x.icon) && tb[2].on, JSON.stringify(tb));
     check(`${tag}: Zone: die Leiste passt in eine Zeile, nichts abgeschnitten`, await s.ev(`const b=[...r.querySelectorAll('${R} .ag-seg[data-seg=plroomf] > button')]; const y=new Set(b.map((x) => Math.round(x.getBoundingClientRect().top))); return y.size === 1 && b.every((x) => x.scrollWidth <= x.clientWidth + 1)`));
+    check(`${tag}: Zone: Zahl als Pille oben rechts in jedem Reiter, Symbol und Text mittig, nichts überdeckt`, cornerOk(await corner(`${R} .ag-seg[data-seg=plroomf]`)), JSON.stringify(await corner(`${R} .ag-seg[data-seg=plroomf]`)));
     for (const x of tb) {
       await tap(`${R} [data-pe="rm-filter"][data-v="${x.v}"]`);
       const n = await rows(`${R} [data-pe-part=roomrows]`);
