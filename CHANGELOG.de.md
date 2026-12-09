@@ -7,6 +7,12 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [1.187.1] - 2026-12-09
+
+### Behoben
+
+- Handy: Tippte man auf das Zoom-Feld unter dem Plan, verschwand die Zeile mit dem Feld unter der Tastatur (Meldung des Nutzers mit Bildschirmfoto). Das Panel läuft in einem Rahmen fester Höhe, darum schob iOS das Feld nicht selbst hoch. Jetzt rollt das Panel die Zeile knapp über die Tastatur, sobald sie erscheint, in der Übersicht, im Editor und in der Dashboard-Karte "Plan"; verliert das Feld den Fokus, ist alles wie vorher. Am Computer ändert sich nichts. Neue Suite `planzoomkb-e2e.mjs`.
+
 ## [1.187.0] - 2026-12-09
 
 ### Geändert
@@ -3913,6 +3919,7 @@ Erste Vorabversion: der Kern der Alarmanlage mit Unterstützung für Apple HomeK
 - **Neustart:** Zustand, Verzögerungen und Alarm laufen nach einem Neustart oder beim Ändern der Optionen weiter. Eine Eingangsverzögerung, die während des Neustarts abgelaufen ist, wird zum Alarm. Ein Sensor, der aus "nicht verfügbar" als offen zurückkommt, löst nicht aus.
 - **Sprachen:** Englisch und Deutsch.
 
+[1.187.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.187.1
 [1.187.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.187.0
 [1.186.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.186.0
 [1.185.4]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.185.4

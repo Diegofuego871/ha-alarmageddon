@@ -9,7 +9,7 @@ const V = new URL(import.meta.url).search;
 // erschien erst nach einem Dutzend Anfragen hintereinander. panel.html meldet die Dateien zusätzlich vorab an (modulepreload).
 const [
   { pickLang, translate }, { CSS },
-  { ic, esc, fitCtl, MODE_ICON, MODE_KEY, ARMED, DC, GONE, POLL_MS, SOFT_MS, WS_TIMEOUT_MS, errText, isConnectionError, LOW_BATTERY, copyBtn, copyValue, chapter, iconTitle, dangerTitle, askHtml, bkAboutBody, accentColor, motionColor, MOTION_FALLBACK, accentGrid, volumeClamp, volumePaint },
+  { ic, esc, fitCtl, keepAboveKeyboard, MODE_ICON, MODE_KEY, ARMED, DC, GONE, POLL_MS, SOFT_MS, WS_TIMEOUT_MS, errText, isConnectionError, LOW_BATTERY, copyBtn, copyValue, chapter, iconTitle, dangerTitle, askHtml, bkAboutBody, accentColor, motionColor, MOTION_FALLBACK, accentGrid, volumeClamp, volumePaint },
   { ListUi }, { SensorsUi }, { SystemUi }, { ActionsUi }, { NotifyUi }, { LogUi }, { SensorView }, { loaderHtml, loaderStart }, { filePicked }, { SelfTestUi }, { HealthCheckUi }, { HealthLogView }, { WizardUi }, { GroupsUi }, { PlanUi }, { PlanEditUi }, { ReplayUi }, { installSeg },
 ] = await Promise.all(["strings", "styles", "common", "list", "sensors", "system", "actions", "notify", "log", "sensorview", "loader", "customsounds", "selftest", "healthcheck", "healthlog", "wizard", "groups", "plan", "planedit", "replay", "seg"].map((name) => import(`./${name}.js${V}`)));
 /** Nach so langer Abwesenheit startet das Panel wieder auf der Übersicht (Merkzettel für Reiter und Unterreiter) */
@@ -154,6 +154,11 @@ class AlarmageddonPanel extends HTMLElement {
     // Wählt man ein Feld mit Inhalt an, steht der Cursor nach dem letzten Zeichen (Vorgabe des Nutzers, 2026-11-16), nicht davor
     this._root.addEventListener("pointerdown", (ev) => { this._tapAt = Date.now(); this._tapEl = ev.target; }, true);
     this._root.addEventListener("focusin", (ev) => this._caretToEnd(ev.target));
+    // Zoom-Feld unter dem Plan (Ansicht und Editor) am Handy über der Tastatur halten (1.187.1)
+    this._root.addEventListener("focusin", (ev) => {
+      const el = ev.target;
+      if (el?.matches?.("[data-pv=zoom-value], [data-pe=zoom-value]")) keepAboveKeyboard(el, el.closest(".ag-pl-ctl"));
+    });
     this._root.addEventListener("pointerdown", (ev) => {
       if (this.list.onPointerDown(ev)) return; // Spalten im Fenster "Ansicht" umordnen (1.132.0)
       this.planEdit.onPointerDown(ev);

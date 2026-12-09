@@ -7,6 +7,12 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.187.1] - 2026-12-09
+
+### Fixed
+
+- Phone: tapping the zoom field below the plan hid the row with the field under the keyboard (report of the user with a screenshot). The panel runs in a frame of fixed height, so iOS did not move the field up by itself. Now the panel scrolls the row just above the keyboard as soon as it appears, in the overview, in the editor and in the dashboard card "Plan"; when the field loses the focus, everything is as before. On the computer nothing changes. New suite `planzoomkb-e2e.mjs`.
+
 ## [1.187.0] - 2026-12-09
 
 ### Changed
@@ -3913,6 +3919,7 @@ First pre-release: the alarm core with Apple HomeKit support. The graphical setu
 - **Restart:** state, delays and alarm continue after a restart or when the options change. An entry delay that ran out during the restart becomes an alarm. A sensor that comes back from "unavailable" as open does not trigger.
 - **Languages:** English and German.
 
+[1.187.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.187.1
 [1.187.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.187.0
 [1.186.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.186.0
 [1.185.4]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.185.4

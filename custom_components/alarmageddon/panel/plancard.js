@@ -11,7 +11,7 @@
 const V = new URL(import.meta.url).search;
 const { pickLang, translate } = await import(`./strings.js${V}`);
 const { CSS } = await import(`./styles.js${V}`);
-const { ic, esc, fitCtl, LOW_BATTERY, fmtStamp, accentColor, motionColor, MOTION_FALLBACK, isConnectionError } = await import(`./common.js${V}`);
+const { ic, esc, fitCtl, keepAboveKeyboard, LOW_BATTERY, fmtStamp, accentColor, motionColor, MOTION_FALLBACK, isConnectionError } = await import(`./common.js${V}`);
 const { installSeg } = await import(`./seg.js${V}`);
 
 const KEY = "card"; // Kennung der Anlage innerhalb der Karte (die echte kennt ein Benutzer ohne Administratorrechte nicht)
@@ -75,6 +75,10 @@ class AlarmageddonPlanCard extends HTMLElement {
       if (ev.target.dataset?.pv) this.plan?.onChange(ev.target);
     });
     this._root.addEventListener("keydown", (ev) => this.plan?.onKeyDown(ev));
+    this._root.addEventListener("focusin", (ev) => {
+      const el = ev.target;
+      if (el?.matches?.("[data-pv=zoom-value]")) keepAboveKeyboard(el, el.closest(".ag-pl-ctl"));
+    });
     this._root.addEventListener("pointerdown", (ev) => this.plan?.onPointerDown(ev));
     this._root.addEventListener("pointerover", (ev) => this.plan?.onPointerOver(ev));
     this._onMove = (ev) => this.plan?.onPointerMove(ev);

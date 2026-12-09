@@ -395,6 +395,72 @@ export async function copyValue(el, doc) {
   return ok;
 }
 
+// Feld über der Bildschirmtastatur halten (seit 1.187.1, Meldung des Nutzers 2026-12-09: das Zoom-Feld unter dem Plan verschwand am iPhone unter der
+// Tastatur). Das Panel steht in einem iframe fester Höhe und scrollt nur in .ag-content; iOS schiebt das Feld darum nicht selbst hoch. Die Tastatur
+// verkleinert nur die sichtbare Fläche des obersten Fensters (visualViewport von top, gleiche Herkunft), darum wird dort gemessen und die Lage der
+// iframes dazugerechnet. Sobald die Tastatur da ist, rollt der nächste Rollbereich so weit, dass `row` knapp darüber steht. Fehlt unten Platz, hält ein
+// Abstand unter `row` ihn frei, bis das Feld den Fokus verliert (nur das eigene Element, nie eines von Home Assistant). Nur mit Touch; jeder Fehler lässt
+// alles, wie es ist.
+export const KB_GAP = 12;
+function topView() {
+  let w = window;
+  let dy = 0;
+  try {
+    while (w !== w.top && w.frameElement) {
+      dy += w.frameElement.getBoundingClientRect().top + (w.frameElement.clientTop || 0);
+      w = w.parent;
+    }
+    return { w, dy, vv: w.visualViewport };
+  } catch (_err) {
+    return { w: window, dy: 0, vv: window.visualViewport };
+  }
+}
+export function keepAboveKeyboard(input, row) {
+  try {
+    if (!input || !row || input.__agKb || !window.matchMedia?.("(pointer: coarse)").matches) return;
+    const { vv } = topView();
+    if (!vv) return;
+    const before = row.style.marginBottom;
+    let added = 0;
+    const scroller = () => {
+      for (let n = row.parentElement || row.getRootNode().host; n; n = n.parentElement || n.getRootNode?.().host) {
+        const oy = window.getComputedStyle(n).overflowY;
+        if ((oy === "auto" || oy === "scroll") && n.scrollHeight > n.clientHeight + 1) return n;
+      }
+      return document.scrollingElement || document.documentElement;
+    };
+    const fit = () => {
+      if (!input.isConnected || input.getRootNode().activeElement !== input) return;
+      const { w, dy } = topView();
+      const bottom = vv.offsetTop + vv.height;
+      // Ohne Tastatur ist nichts zu tun (bevor sie erscheint oder ohne Bildschirmtastatur)
+      if (bottom >= w.innerHeight - 40) return;
+      const need = row.getBoundingClientRect().bottom + dy + KB_GAP - bottom;
+      if (need <= 0) return;
+      added += need;
+      row.style.marginBottom = `${added}px`;
+      const sc = scroller();
+      if (sc === document.scrollingElement || sc === document.documentElement) window.scrollBy(0, need);
+      else sc.scrollTop += need;
+    };
+    const timers = [150, 400, 800].map((ms) => window.setTimeout(fit, ms));
+    const done = () => {
+      timers.forEach((id) => window.clearTimeout(id));
+      vv.removeEventListener("resize", fit);
+      vv.removeEventListener("scroll", fit);
+      input.removeEventListener("blur", done);
+      input.__agKb = false;
+      if (row.isConnected) row.style.marginBottom = before;
+    };
+    input.__agKb = true;
+    vv.addEventListener("resize", fit);
+    vv.addEventListener("scroll", fit);
+    input.addEventListener("blur", done);
+  } catch (_err) {
+    // reine Bequemlichkeit: lieber verdeckt als ein Fehler im Panel
+  }
+}
+
 // Maskieren auch von Anführungszeichen: Namen landen in Attributen (LEARNINGS)
 // Zeile unter dem Plan (1.185.0, Mockup plan-steuerung-v1, Entscheid des Nutzers 2026-12-08): passt ein Text der Knöpfe ([data-fit]) nicht neben die Zoom-Leiste,
 // stehen nur die Symbole da, und die Knöpfe teilen sich den Platz zu gleichen Teilen (Klasse tight). Der Text hat Vorrang: zuerst wird ohne tight gemessen.
