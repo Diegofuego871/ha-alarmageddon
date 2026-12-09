@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 ### Fixed
 
 - Plan: a zoom typed into the number field below the plan only counted after leaving the field. While the keyboard was open, "Save" stayed greyed out and a tap on it did nothing; closing the lock afterwards brought back the previously saved view (report of the user with screenshots). Now "Save" is available as soon as the typed number differs, takes it over and saves exactly this view, also when the field keeps the focus (iPhone). Closing the lock alone still saves nothing and brings back the saved view.
+- Phone: the dark strip at the very bottom of the panel is gone (report of the user with screenshots: "it may go all the way down", like the dashboards of Home Assistant). Home Assistant keeps this strip free above the home bar for every iframe panel; the panel now extends itself over it, so the plan, lists and the overview reach the bottom edge. Only bottom bars, buttons and messages keep the space for the home bar. Scrolling and swiping between floors work the same, also when the finger starts in the former strip. The panel only changes its own frame and only when the layout of Home Assistant is the expected one; otherwise everything stays as in 1.189.1.
 
 ## [1.189.1] - 2026-12-09
 

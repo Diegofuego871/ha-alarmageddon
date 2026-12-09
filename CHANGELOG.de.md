@@ -12,6 +12,7 @@ die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 ### Behoben
 
 - Plan: ein im Zahlfeld unter dem Plan getippter Zoom galt erst beim Verlassen des Feldes. Solange die Tastatur offen war, blieb "Speichern" ausgegraut und ein Tipp darauf ohne Wirkung; schloss man danach das Schloss, kam die bisher gespeicherte Ansicht zurück (Meldung des Nutzers mit Bildschirmfotos). Jetzt ist "Speichern" frei, sobald die getippte Zahl abweicht, übernimmt sie und speichert genau diese Ansicht, auch wenn das Feld den Fokus behält (iPhone). Das Schloss allein speichert weiterhin nichts und holt die gespeicherte Ansicht zurück.
+- Handy: der dunkle Streifen ganz unten im Panel ist weg (Meldung des Nutzers mit Bildschirmfotos: "Sie darf auch bis ganz nach unten", wie die Dashboards von Home Assistant). Home Assistant hält diesen Streifen bei jedem iframe-Panel über dem Home-Balken frei; das Panel verlängert sich jetzt selbst darüber, so reichen Plan, Listen und Übersicht bis an den unteren Rand. Nur Fusszeilen, Knöpfe und Meldungen halten den Platz für den Home-Balken frei. Scrollen und Wischen zwischen Stockwerken gehen wie bisher, auch wenn der Finger im früheren Streifen aufsetzt. Das Panel ändert nur seinen eigenen Rahmen und nur, wenn der Aufbau von Home Assistant der erwartete ist; sonst bleibt alles wie in 1.189.1.
 
 ## [1.189.1] - 2026-12-09
 

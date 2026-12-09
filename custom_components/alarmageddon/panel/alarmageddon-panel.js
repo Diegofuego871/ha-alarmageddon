@@ -259,17 +259,69 @@ class AlarmageddonPanel extends HTMLElement {
   // Home Assistant lassen das iframe über dem Home-Balken enden (hass-subpage: padding-bottom mit dem Abstand); dann hält das Panel den Abstand nicht noch
   // einmal frei (--ag-sb: 0px). Reicht das iframe bis an den unteren Rand (ältere Versionen, eigenes Fenster), bleibt env(safe-area-inset-bottom).
   // Nur Anzeige: jeder Fehler (anderes Fenster, kein Zugriff) lässt den Abstand, wie er ist.
+  // Seit 1.189.2 (Wunsch des Nutzers 2026-12-09: "Sie darf auch bis ganz nach unten", wie das Dashboard von Home Assistant): das Panel verlängert sein iframe
+  // über den Streifen, den hass-subpage freihält, und hält den Abstand dann selbst frei (--ag-sb = der Abstand von Home Assistant in px). So reichen Plan
+  // und Listen bis an den unteren Rand, nur Fusszeilen und Meldungen bleiben über dem Home-Balken. Gelesen wird nur der Aufbau von Home Assistant
+  // (iframe in der Inhaltsfläche von hass-subpage mit padding-bottom); passt etwas nicht oder endet das iframe danach nicht am Rand, bleibt alles wie in
+  // 1.189.1. Geändert wird nur das eigene iframe, nie Home Assistant selbst.
   _checkSafeBottom() {
-    let held = false;
+    let sb = null; // null: env(safe-area-inset-bottom) gilt
     try {
       const frame = window.frameElement;
       const top = window.parent;
-      if (frame && top && top !== window) held = top.innerHeight - frame.getBoundingClientRect().bottom >= 1;
+      if (frame && top && top !== window) {
+        const pad = this._subpagePad(frame);
+        if (pad >= 1 && this._stretchFrame(frame, top, pad)) sb = `${Math.round(pad * 100) / 100}px`;
+        else {
+          this._unstretchFrame(frame);
+          if (top.innerHeight - frame.getBoundingClientRect().bottom >= 1) sb = "0px";
+        }
+      }
     } catch {
-      held = false;
+      sb = null;
     }
-    if (held) this.style.setProperty("--ag-sb", "0px");
+    if (sb !== null) this.style.setProperty("--ag-sb", sb);
     else this.style.removeProperty("--ag-sb");
+  }
+
+  // Abstand, den hass-subpage unter dem iframe freihält (padding-bottom seiner Inhaltsfläche), sonst 0
+  _subpagePad(frame) {
+    const area = frame.assignedSlot?.parentElement;
+    if (!area?.classList?.contains("content") || area.getRootNode()?.host?.localName !== "hass-subpage") return 0;
+    const view = area.ownerDocument?.defaultView;
+    return parseFloat(view?.getComputedStyle(area).paddingBottom) || 0;
+  }
+
+  // Das iframe wächst um den Abstand nach unten; die negative Marge hält die Inhaltsfläche von Home Assistant ohne Rollbalken. In px, nicht über die Variable
+  // von Home Assistant: so ändert sich die Grösse des iframes, wenn sich der Abstand ändert (Drehen), und der Beobachter rechnet neu. Gilt nur, wenn das iframe
+  // danach wirklich am unteren Rand endet, sonst zurück.
+  _stretchFrame(frame, top, pad) {
+    const px = `${Math.round(pad * 100) / 100}px`;
+    if (frame.dataset.agStretch !== px) {
+      // Was vorher am iframe stand, kommt beim Zurücknehmen genau so zurück
+      if (!frame.dataset.agStretch) frame.dataset.agWas = JSON.stringify([frame.style.getPropertyValue("height"), frame.style.getPropertyValue("margin-bottom")]);
+      frame.style.setProperty("height", `calc(100% + ${px})`);
+      frame.style.setProperty("margin-bottom", `-${px}`);
+      frame.dataset.agStretch = px;
+    }
+    if (Math.abs(top.innerHeight - frame.getBoundingClientRect().bottom) < 1) return true;
+    this._unstretchFrame(frame);
+    return false;
+  }
+
+  _unstretchFrame(frame) {
+    if (!frame.dataset.agStretch) return;
+    let was = ["", ""];
+    try {
+      was = JSON.parse(frame.dataset.agWas || "[]");
+    } catch {
+      was = ["", ""];
+    }
+    const put = (prop, v) => (typeof v === "string" && v ? frame.style.setProperty(prop, v) : frame.style.removeProperty(prop));
+    put("height", was[0]);
+    put("margin-bottom", was[1]);
+    delete frame.dataset.agStretch;
+    delete frame.dataset.agWas;
   }
 
   _checkNarrow(initial = false) {

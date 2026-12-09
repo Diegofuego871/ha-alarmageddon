@@ -40,7 +40,7 @@ export async function open(browser, { mobile = false, lang = "de", theme = "ligh
       for (const [k, v] of Object.entries(extra)) localStorage.setItem(k.startsWith("@") ? k.slice(1) : `alarmageddon.${k}`, typeof v === "string" && v.startsWith("ago:") ? String(Date.now() - Number(v.slice(4)) * 60000) : v);
     } catch {}
   }, [tab, prefs]);
-  await page.goto(`http://127.0.0.1:${PORT}/ha-sim.html?lang=${lang}&theme=${theme}${query}`);
+  await page.goto(`http://127.0.0.1:${PORT}/ha-sim.html?lang=${lang}&theme=${theme}${query}${process.env.SIM_QUERY || ""}`); // SIM_QUERY: Zusatz für alle Suiten, etwa "&subpage=34" (1.189.2)
   const frame = await (await page.waitForSelector("#panel-frame")).contentFrame();
   await frame.waitForFunction(new Function(`const r=${R}; return r && ((r.querySelector(".ag-view") && r.querySelector(".ag-sys, .ag-gbody .ag-card, .ag-empty, .ag-inc, .ag-cfg")) || r.querySelector(".ag-wz .ag-wz-head h2"))`), null, { timeout: 10000 });
   const ev = (code, arg) => frame.evaluate(new Function("arg", `const r=${R};` + code), arg);

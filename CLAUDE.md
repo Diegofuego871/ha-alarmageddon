@@ -54,7 +54,7 @@ Feste Vorgaben des Nutzers (2026-11-08):
   Ansicht wird auf Desktop und Handy (390 × 844) gebaut und geprüft. **Unterer Sicherheitsabstand (seit 1.189.1, Meldung des Nutzers
   2026-12-09):** nie `env(safe-area-inset-bottom)` direkt, immer `var(--ag-sb)`; das Panel setzt ihn auf 0, wenn Home Assistant das iframe schon über
   dem Home-Balken enden lässt (`hass-subpage` hält den Bereich frei, der dunkle Streifen ganz unten gehört HA und lässt sich aus dem iframe nicht
-  nutzen; `alarmageddon-panel.js _checkSafeBottom`), sonst ginge der Platz doppelt verloren. Suite `safebottom-e2e.mjs`.
+  nutzen; `alarmageddon-panel.js _checkSafeBottom`), sonst ginge der Platz doppelt verloren. **Seit 1.189.2 (Wunsch des Nutzers 2026-12-09: "Sie darf auch bis ganz nach unten"):** steht das iframe in der Inhaltsfläche von `hass-subpage` mit `padding-bottom`, verlängert das Panel sein eigenes iframe darüber (`_subpagePad`, `_stretchFrame`: Höhe in px, nie über die Variable von HA, sonst merkt der Beobachter das Drehen nicht; die vorigen Werte kommen beim Zurücknehmen genau zurück) und setzt `--ag-sb` auf diesen Abstand; endet das iframe danach nicht am Rand, gilt 1.189.1. Nie etwas an Home Assistant selbst ändern, nur am eigenen iframe. Scrollen und Wischen prüft die Suite mit echten Fingergesten (CDP); Nachbau `?subpage=34`, für alle Suiten lokal `SIM_QUERY=&subpage=34`. Suite `safebottom-e2e.mjs`.
 
 ## Sprache (Vorgabe des Nutzers, wörtlich)
 

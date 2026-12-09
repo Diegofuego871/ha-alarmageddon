@@ -19,6 +19,8 @@ Alle Einzelheiten zu Alarmageddon. Der schnelle Einstieg (Idee, Installation, Ru
 
 **Reiterleisten (seit 1.164.0):** in jeder Leiste mit Reitern (Übersicht, Protokoll und Konfiguration, die Reiter darunter, die Darstellung der Übersicht, die Leisten in Fenstern) lässt sich der gewählte Reiter mit dem Finger greifen und hinüberziehen: die Kapsel folgt dem Finger, der Reiter darunter leuchtet, und beim Loslassen ist er gewählt, die Kapsel federt an ihren Platz. Ein Tipp wählt wie bisher; geht der Finger zuerst nach oben oder unten, scrollt die Seite. In Leisten mit mehreren Zeilen (seit 1.164.1, etwa die Modi am Handy in zwei Reihen) folgt die Kapsel in jede Richtung, auch schräg; die Seite scrollt dort über die übrigen Reiter.
 
+**Unterer Rand am Handy (seit 1.189.2):** das Panel reicht bis an den unteren Rand des Bildschirms, wie die Dashboards von Home Assistant; nur Fusszeilen, Knöpfe und Meldungen halten den Platz für den Home-Balken frei. Home Assistant hält unter jedem iframe-Panel einen dunklen Streifen frei; das Panel verlängert sich darüber, solange Home Assistant den erwarteten Aufbau hat, sonst bleibt der Streifen.
+
 ### Einrichtungsassistent
 
 Eine neue Anlage öffnet von selbst den Einrichtungsassistenten, einmal, beim ersten Mal, wenn das Panel sie zeigt (ob sie im Panel oder unter Einstellungen › Geräte & Dienste hinzugefügt wurde). Er fragt nur das Wichtigste und erklärt unterwegs, was es bedeutet:

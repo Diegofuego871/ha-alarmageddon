@@ -1746,7 +1746,28 @@
       window.__cards.push(card);
       window.__ready = true;
     });
-  } else document.getElementById("panel-frame").src = "/alarmageddon_panel/panel.html?v=sim";
+  } else {
+    // ?subpage=34 (1.189.2): Aufbau von Home Assistant für iframe-Panels: das iframe liegt in der Inhaltsfläche von hass-subpage (offener Shadow-Root,
+    // Slot in .content), die unten den Home-Balken freihält (padding-bottom: var(--safe-area-inset-bottom)), wie ha-panel-iframe und hass-subpage im Frontend
+    const sp = Number(params.get("subpage") || 0);
+    if (sp > 0) {
+      customElements.define("hass-subpage", class extends HTMLElement {
+        constructor() {
+          super();
+          this.attachShadow({ mode: "open" }).innerHTML = `<style>:host { display: block; flex: 1; min-height: 0; overflow: hidden; position: relative; }
+            .content { position: relative; height: calc(100% - var(--safe-area-inset-bottom, 0px)); padding-bottom: var(--safe-area-inset-bottom, 0px); overflow: auto; }</style>
+            <div class="content"><slot></slot></div>`;
+        }
+      });
+      document.documentElement.style.setProperty("--safe-area-inset-bottom", `${sp}px`);
+      const frame = document.getElementById("panel-frame");
+      const sub = document.createElement("hass-subpage");
+      frame.replaceWith(sub);
+      frame.style.cssText = "height: 100%; flex: none;";
+      sub.appendChild(frame);
+    }
+    document.getElementById("panel-frame").src = "/alarmageddon_panel/panel.html?v=sim";
+  }
   // ?churn=ms: laufend wechselnde Messwerte (jedes Mal ein neues hass-Objekt, wie im echten Home Assistant)
   if (HOUSE && Number(params.get("churn"))) {
     let turn = 0;

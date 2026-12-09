@@ -19,6 +19,8 @@ All the details about Alarmageddon. The quick start (idea, installation, tour) i
 
 **Tab bars (since 1.164.0):** in every bar with tabs (Overview, Log and Configuration, the tabs below them, the layout of the overview, the bars in windows) the chosen tab can be grabbed with a finger and dragged across: the capsule follows the finger, the tab below it lights up, and on release it is chosen while the capsule springs into place. A tap chooses as before; if the finger first moves up or down, the page scrolls. In bars with several rows (since 1.164.1, for example the modes on the phone in two rows) the capsule follows in every direction, diagonally too; the page scrolls there over the other tabs.
 
+**Bottom edge on the phone (since 1.189.2):** the panel reaches the bottom edge of the screen, like the dashboards of Home Assistant; only bottom bars, buttons and messages keep the space for the home bar free. Home Assistant keeps a dark strip free below every iframe panel; the panel extends itself over it as long as Home Assistant has the expected layout, otherwise the strip stays.
+
 ### Setup assistant
 
 A new alarm system opens the setup assistant by itself, once, the first time the panel shows it (whether it was added in the panel or under Settings › Devices & services). It asks only for the essentials and explains on the way what they mean:
