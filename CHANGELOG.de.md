@@ -7,6 +7,12 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [2.0.1] - 2026-12-09
+
+### Behoben
+
+- Wischen zwischen den Stockwerken des Plans tat manchmal nichts, vor allem beim langsamen Wischen, und danach taten auch die nächsten Wischbewegungen nichts, bis es plötzlich wieder ging (Meldung des Nutzers). Ursache: Bis ein Wischen erkannt ist (die ersten Pixel), hält das Panel den Finger nicht fest, damit ein Tipp auf einen Sensor weiter sein Mini-Fenster öffnet. Zeichnete die Übersicht in diesem Moment neu (zum Beispiel, weil ein Sensor seinen Zustand änderte), lag der Finger auf einem Element, das es nicht mehr gab: Das Panel verlor die Geste und hielt sie bis zu drei Sekunden für noch laufend. Ein langsames Wischen bleibt länger in dieser ersten Phase und war darum öfter betroffen. Jetzt wartet die Übersicht mit dem Neuzeichnen, solange ein Finger auf dem Plan liegt und noch kein Wischen erkannt ist (höchstens bis das Wischen erkannt ist oder der Finger sich hebt), und der Plan folgt der Geste auch, wenn das Element unter dem Finger ersetzt wird. Dasselbe gilt für die Plan-Karte fürs Dashboard.
+
 ## [2.0.0] - 2026-12-09
 
 ### Geändert
@@ -3982,6 +3988,7 @@ Erste Vorabversion: der Kern der Alarmanlage mit Unterstützung für Apple HomeK
 - **Neustart:** Zustand, Verzögerungen und Alarm laufen nach einem Neustart oder beim Ändern der Optionen weiter. Eine Eingangsverzögerung, die während des Neustarts abgelaufen ist, wird zum Alarm. Ein Sensor, der aus "nicht verfügbar" als offen zurückkommt, löst nicht aus.
 - **Sprachen:** Englisch und Deutsch.
 
+[2.0.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.0.1
 [2.0.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.0.0
 [1.189.2]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.189.2
 [1.189.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.189.1

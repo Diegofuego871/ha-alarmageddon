@@ -105,6 +105,10 @@ hat dort einen echten Fehler oder Umweg gekostet.
   `homeassistant.helpers.frame`) nennt Datei und Zeile jeder Fundstelle.
   Vor jedem HA-Release die Entwickler-Blogs ("developers.home-assistant.io/blog") auf
   Veraltungen lesen, die Laufzeit-Meldungen auslösen.
+- **Gesten und Neuzeichnen (2.0.1):** ersetzt `innerHTML` das Element, auf dem ein Finger liegt, kommen dessen `pointermove`/`pointerup` nur noch beim
+  entfernten Element an (nicht am Shadow-Root, nicht am Fenster), solange der Zeiger nicht mit `setPointerCapture` an einem verbundenen Element hängt. Eine Geste,
+  die erst nach einigen Pixeln festhält (damit ein Tipp ein Klick bleibt), braucht darum beides: kein Neuzeichnen bis dahin (`plan.js holdsRender`) und Mithören am
+  Element unter dem Finger (`_swWatch`). Prüfen nur mit echten Fingern (CDP `Input.dispatchTouchEvent`), synthetische PointerEvents am Fenster zeigen es nie.
 - **Seit 2.0.0 eigenes Panel** (`panel_custom` mit `embed_iframe` und `handle_safe_area`, ab Home Assistant 2026.9): ein iframe-Panel lässt Home Assistant seit 2026.8
   absichtlich über dem Home-Balken enden (`ha-panel-iframe`, `hass-subpage`), das lässt sich aus dem iframe nicht sauber ändern (1.189.2 versuchte es, wirkungslos).
   Das eigene Panel zeichnet seinen Menüknopf selbst (`hass-toggle-menu`) und hält die Abstände aus `--safe-area-inset-*` selbst frei. Für ältere Versionen bleibt:

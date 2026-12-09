@@ -375,6 +375,7 @@ export class PlanUi {
       if (this._swRaf) this._swStop();
       const now = performance.now();
       this._sw = { id: ev.pointerId, sx: ev.clientX, sy: ev.clientY, t: now, w: frame.getBoundingClientRect().width, ok: true, mode: null, dx: 0, dy: 0, hist: [[now, ev.clientX]] };
+      this._swWatch(ev.target, ev.pointerId);
       return;
     }
     if (ev.target.closest("[data-pv-zoom]") || (ev.pointerType === "mouse" && ev.button !== 0)) return;
@@ -425,8 +426,10 @@ export class PlanUi {
       sw.hist.push([now, ev.clientX]);
       while (sw.hist.length > 2 && now - sw.hist[0][0] > 100) sw.hist.shift();
       // Geht der Finger zuerst eher senkrecht, ist es Scrollen: dann wechselt diese Geste nie das Stockwerk, auch wenn sie danach waagrecht weitergeht
-      if (!sw.mode && Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx) * SWIPE_SLOPE) sw.ok = false;
-      else if (!sw.mode && Math.abs(dx) > 10) {
+      if (!sw.mode && Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx) * SWIPE_SLOPE) {
+        sw.ok = false;
+        this._flushRender();
+      } else if (!sw.mode && Math.abs(dx) > 10) {
         sw.mode = "swipe";
         this._capture(ev); // ab jetzt ist es kein Tipp mehr: das Panel hält den Finger, auch wenn die Übersicht neu zeichnet
         this.tip = null;
@@ -471,7 +474,9 @@ export class PlanUi {
     const sw = this._sw;
     if (sw && ev?.pointerId === sw.id) {
       this._sw = null;
+      this._swUnwatch?.();
       if (sw.mode === "swipe") this._swRelease(sw, ev);
+      else this._flushRender();
     }
     if (ev?.pointerId !== undefined && this._touch.delete(ev.pointerId) && this._pinch) {
       if (this._touch.size < 2) this._pinch = null;
@@ -490,6 +495,43 @@ export class PlanUi {
   }
 
   // ----- Wischen zwischen Stockwerken (1.161.0; Mitziehen und Federn seit 1.162.0, Variante A des Mockups plan-wischen-v1) -----
+
+  // Liegt ein Finger auf dem Plan, ist aber noch kein Wischen erkannt (2.0.1, Meldung des Nutzers 2026-12-09: langsames Wischen "teilweise etwas
+  // buggy", schnelles immer gut): bis dahin hält das Panel den Finger nicht fest (ein Tipp auf einen Sensor muss als Klick ankommen). Zeichnete die
+  // Übersicht jetzt neu (ein Sensor ändert seinen Zustand), läge der Finger auf einem entfernten Element: seine Ereignisse erreichen weder Panel noch
+  // Fenster, die Geste ginge verloren und sperrte jede weitere bis SWIPE_STALE. Darum wartet das Neuzeichnen der Liste bis zum Erkennen oder Loslassen.
+  holdsRender() {
+    const sw = this._sw;
+    const hold = Boolean(sw && sw.ok && !sw.mode && performance.now() - sw.t < SWIPE_STALE);
+    if (hold) this._renderLater = true;
+    return hold;
+  }
+
+  // Das zurückgehaltene Neuzeichnen nachholen (Loslassen, Scrollen erkannt)
+  _flushRender() {
+    if (!this._renderLater) return;
+    this._renderLater = false;
+    this.host._renderList?.();
+  }
+
+  // Zweite Sicherung: zeichnet doch etwas anderes das Element unter dem Finger neu, kommen seine Ereignisse nur noch beim entfernten Element an.
+  // Dort hört der Plan für die Dauer der Geste mit und reicht sie weiter (nur, solange das Element nicht mehr auf der Seite steht: sonst kommen sie
+  // ohnehin über das Fenster an, nie doppelt). So geht kein Loslassen verloren.
+  _swWatch(el, id) {
+    this._swUnwatch?.();
+    if (!el?.addEventListener) return;
+    const types = ["pointermove", "pointerup", "pointercancel"];
+    const pass = (e) => {
+      if (e.pointerId !== id || el.isConnected) return;
+      if (e.type === "pointermove") this.onPointerMove(e);
+      else this.onPointerEnd(e);
+    };
+    for (const t of types) el.addEventListener(t, pass);
+    this._swUnwatch = () => {
+      for (const t of types) el.removeEventListener(t, pass);
+      this._swUnwatch = null;
+    };
+  }
 
   // Läuft eine Geste über den Plan oder federt er noch: dann zeichnet die Ansicht die Nachbarn mit (sonst nur das Stockwerk selbst)
   _swOn() {

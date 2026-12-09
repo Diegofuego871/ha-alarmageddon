@@ -1182,6 +1182,7 @@ class AlarmageddonPanel extends HTMLElement {
     const listEl = this._view?.querySelector(".ag-ov-list");
     if (!toolsEl || !listEl) return;
     if (this.plan?.typingZoom?.()) return; // das Zahlfeld des Zooms behält den Fokus
+    if (this.plan?.holdsRender?.()) return; // ein Finger liegt auf dem Plan, das Wischen ist noch nicht erkannt (2.0.1): danach nachgeholt
     const rows = this.list.rows();
     toolsEl.dataset.layout = this.list.view.layout; // bei "Plan" fällt die Gruppierung weg (CSS)
     this._setHtml(toolsEl.querySelector(".ag-lchips"), this.list.chipsHtml(rows));

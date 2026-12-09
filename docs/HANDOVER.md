@@ -3,6 +3,11 @@
 Einstieg für jede neue Claude-Code-Session. Zuerst diese Datei lesen, dann
 `CLAUDE.md`, `docs/CONCEPT.md`, `docs/LEARNINGS.md`, `docs/DESIGN.md`.
 
+- 2.0.1 (2026-12-09): langsames Wischen über den Plan ging manchmal verloren und sperrte die nächsten Gesten bis `SWIPE_STALE` (Meldung des Nutzers: "teilweise etwas
+  buggy", schnell immer gut). Ursache: Neuzeichnen der Liste, solange der Finger liegt und das Wischen noch nicht erkannt ist (kein `setPointerCapture`, damit ein Tipp
+  ein Klick bleibt): der Finger lag auf einem entfernten Element. Korrektur `plan.js holdsRender` (Panel `_renderList` und Karte `_render` warten, `_flushRender` holt
+  nach) und `_swWatch` (hört am Element unter dem Finger mit, reicht nur weiter, wenn es nicht mehr verbunden ist). Suite `planslow-e2e.mjs` (echter CDP-Finger,
+  Gegenprobe ohne Korrektur). Übergabe zum eigenen Panel an die Session "ha-device-panel" geschickt (Wunsch des Nutzers).
 - 2.0.0 (2026-12-09): eigenes Panel ab Home Assistant 2026.9 (`panel_custom`, `embed_iframe`, `handle_safe_area`; `panel.py handles_safe_area`, `panel/entry.js`,
   `panel/frame.js`), unsichtbare Leiste mit Menüknopf (Variante D des Mockups `eigenes-panel-v1`), Abstände selbst (`--ag-sb`, `--ag-st`), Umweg aus 1.189.2 entfernt.
   Recherche in `home-assistant/frontend`, `core`, `ios`, `android` (siehe README des Mockups). Nachbau: eigenes Panel Standard, `?iframe=1` alt. Suiten `ownpanel-e2e.mjs`,

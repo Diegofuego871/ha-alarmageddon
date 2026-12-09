@@ -7,6 +7,12 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.0.1] - 2026-12-09
+
+### Fixed
+
+- Swiping between floors on the plan sometimes did nothing, mostly when swiping slowly, and then a few more swipes in a row did nothing either, until it suddenly worked again (report of the user). Cause: until a swipe is recognised (the first few pixels), the panel does not hold the finger, so that a tap on a sensor still opens its small window. If the overview was redrawn in that moment (for example because a sensor changed its state), the finger lay on an element that no longer existed: the panel lost the gesture and treated it as still running for up to three seconds. A slow swipe spends longer in that first phase, so it was hit more often. Now the overview waits with redrawing while a finger lies on the plan and no swipe is recognised yet (at most until the swipe is recognised or the finger is lifted), and the plan follows the gesture even if the element under the finger is replaced. The same applies to the plan card for dashboards.
+
 ## [2.0.0] - 2026-12-09
 
 ### Changed
@@ -3982,6 +3988,7 @@ First pre-release: the alarm core with Apple HomeKit support. The graphical setu
 - **Restart:** state, delays and alarm continue after a restart or when the options change. An entry delay that ran out during the restart becomes an alarm. A sensor that comes back from "unavailable" as open does not trigger.
 - **Languages:** English and German.
 
+[2.0.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.0.1
 [2.0.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.0.0
 [1.189.2]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.189.2
 [1.189.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.189.1

@@ -408,6 +408,7 @@ class AlarmageddonPlanCard extends HTMLElement {
 
   _render() {
     if (this.plan?.typingZoom?.()) return; // das Zahlfeld des Zooms behält den Fokus
+    if (this.plan?.holdsRender?.()) return; // ein Finger liegt auf dem Plan, das Wischen ist noch nicht erkannt (2.0.1): danach nachgeholt
     let html;
     try {
       html = this._html();
