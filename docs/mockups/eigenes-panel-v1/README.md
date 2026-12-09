@@ -31,6 +31,11 @@ und `vergleich-cde-plan-handy.png` (von links: C, D, E):
 
 **Empfehlung zu D und E: E.**
 
+Variante C in hell und dunkel (Wunsch des Nutzers 2026-12-09), Quelle `src/shots-c.mjs`: am Handy `c-handy-hell-dunkel.png` (von links: dunkel oben,
+dunkel Plan, hell oben, hell Plan), am Computer `c-oben-computer-hell-dunkel.png` und `c-plan-computer-hell-dunkel.png` (links dunkel, rechts hell). Die
+Statusleiste trägt die Farbe des Hintergrunds von Home Assistant (dunkel schwarz, hell hellgrau); am Computer gibt es keinen Kopf, das Panel beginnt
+mit Logo und Anlage, der Menüknopf erscheint dort nur bei ausgeblendeter Seitenleiste.
+
 Ursprüngliche Empfehlung zu A bis C: **A.** Es sieht aus und verhält sich wie die Dashboards, auf die sich der Wunsch bezieht: der Menüknopf ist immer erreichbar, nichts Neues
 zu lernen, der ganze Gewinn liegt unten, wo er gewünscht ist. B gewinnt am Handy nur 16 pt mehr und weicht am Computer von den übrigen Seiten ab; C
 versteckt das Menü beim Scrollen.
