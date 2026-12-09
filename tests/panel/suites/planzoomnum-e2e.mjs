@@ -61,6 +61,31 @@ for (const mobile of [false, true]) {
     await s.tap('.ag-pl-card [data-pv="lock"]');
     await s.waitFor(`return !!r.querySelector(${JSON.stringify(field)})`);
 
+    // 1.189.2 (Meldung des Nutzers 2026-12-09): eine getippte Zahl gilt erst beim Verlassen des Feldes. Solange die Tastatur offen war, blieb "Speichern"
+    // gesperrt und ein Tipp darauf ohne Wirkung; danach schloss man das Schloss und bekam den alten Ausschnitt zurück. Jetzt ist "Speichern" beim Tippen
+    // frei und übernimmt die getippte Zahl, auch wenn das Feld den Fokus behält (am iPhone geben Knöpfe ihn nicht ab: Klick ohne Zeiger nachgestellt).
+    const keep = '.ag-pl-card [data-pv="view-keep"]';
+    for (const how of ["tap", "click"]) {
+      await s.ev(`r.host._savePref("planview", ""); r.host.plan.views = {}; r.host._renderList(); return 1`);
+      await s.waitFor(`return !!r.querySelector(${JSON.stringify(field)})`);
+      await s.tap(field);
+      await s.page.keyboard.type(how === "tap" ? "70" : "130");
+      const want = how === "tap" ? 0.7 : 1.3;
+      check(`${tag} (${how}): Zahl getippt, Feld hat den Fokus: "Speichern" ist frei`, await s.ev(`return r.querySelector(${JSON.stringify(field)}).matches(':focus') && !r.querySelector(${JSON.stringify(keep)}).disabled`));
+      if (how === "tap") await s.tap(keep);
+      else await s.ev(`r.querySelector(${JSON.stringify(keep)}).click(); return 1`);
+      await s.page.waitForTimeout(300);
+      const res = await s.ev(`const p=r.host.plan; const sv=JSON.parse(r.host._loadPref("planview","") || "{}")[p.current().id]; return {unl:p.unlocked, z:p.viewOf(p.current()).z, saved: sv && sv.z, w: r.querySelector('.ag-pl-card [data-pv-view] > .ag-pl-stage').style.width}`);
+      check(`${tag} (${how}): "Speichern" übernimmt die getippte Zahl, merkt sie und schliesst das Schloss; gesperrt gilt dieselbe Ansicht`, !res.unl && Math.abs(res.z - want) < 0.001 && Math.abs(res.saved - want) < 0.001 && Math.abs(parseFloat(res.w) - want * 100) < 0.01, JSON.stringify(res));
+      await s.tap('.ag-pl-card [data-pv="lock"]');
+      await s.waitFor(`return !!r.querySelector(${JSON.stringify(field)})`);
+    }
+    await s.ev(`r.host._savePref("planview", ""); r.host.plan.views = {}; r.host._renderList(); return 1`);
+    await s.tap(field);
+    await s.page.keyboard.type("100");
+    check(`${tag}: getippt wird der Stand von jetzt (100): "Speichern" bleibt gesperrt`, await s.ev(`return r.querySelector(${JSON.stringify(keep)}).disabled`));
+    await s.page.keyboard.press("Enter");
+
     // Editor: das Feld ist ebenso gross
     await s.tap('.ag-pl-card [data-pv="edit"]');
     await s.waitFor("return !!r.querySelector('#ag-planedit [data-pe=\"zoom-value\"]')");

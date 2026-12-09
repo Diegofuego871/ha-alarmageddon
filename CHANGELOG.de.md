@@ -7,6 +7,12 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [1.189.2] - 2026-12-09
+
+### Behoben
+
+- Plan: ein im Zahlfeld unter dem Plan getippter Zoom galt erst beim Verlassen des Feldes. Solange die Tastatur offen war, blieb "Speichern" ausgegraut und ein Tipp darauf ohne Wirkung; schloss man danach das Schloss, kam die bisher gespeicherte Ansicht zurück (Meldung des Nutzers mit Bildschirmfotos). Jetzt ist "Speichern" frei, sobald die getippte Zahl abweicht, übernimmt sie und speichert genau diese Ansicht, auch wenn das Feld den Fokus behält (iPhone). Das Schloss allein speichert weiterhin nichts und holt die gespeicherte Ansicht zurück.
+
 ## [1.189.1] - 2026-12-09
 
 ### Behoben
@@ -3962,6 +3968,7 @@ Erste Vorabversion: der Kern der Alarmanlage mit Unterstützung für Apple HomeK
 - **Neustart:** Zustand, Verzögerungen und Alarm laufen nach einem Neustart oder beim Ändern der Optionen weiter. Eine Eingangsverzögerung, die während des Neustarts abgelaufen ist, wird zum Alarm. Ein Sensor, der aus "nicht verfügbar" als offen zurückkommt, löst nicht aus.
 - **Sprachen:** Englisch und Deutsch.
 
+[1.189.2]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.189.2
 [1.189.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.189.1
 [1.189.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.189.0
 [1.188.2]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.188.2

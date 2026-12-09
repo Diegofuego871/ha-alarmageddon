@@ -2436,6 +2436,7 @@ class AlarmageddonPanel extends HTMLElement {
 
   _onInput(ev) {
     const el = ev.target;
+    if (el.dataset?.pv && this.plan?.onInput?.(el)) return;
     // Regler der Lautstärke (1.143.0): das Zahlfeld stellt den Regler und meldet sich über ihn (an ihm hängt die Behandlung der Seite); der Regler
     // stellt Spur, Symbol und Zahlfeld. Ein leeres oder unlesbares Feld ändert beim Tippen nichts (beim Verlassen zeigt es wieder den Wert).
     const vs = el.closest?.(".ag-vs");

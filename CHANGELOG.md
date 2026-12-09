@@ -7,6 +7,12 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.189.2] - 2026-12-09
+
+### Fixed
+
+- Plan: a zoom typed into the number field below the plan only counted after leaving the field. While the keyboard was open, "Save" stayed greyed out and a tap on it did nothing; closing the lock afterwards brought back the previously saved view (report of the user with screenshots). Now "Save" is available as soon as the typed number differs, takes it over and saves exactly this view, also when the field keeps the focus (iPhone). Closing the lock alone still saves nothing and brings back the saved view.
+
 ## [1.189.1] - 2026-12-09
 
 ### Fixed
@@ -3962,6 +3968,7 @@ First pre-release: the alarm core with Apple HomeKit support. The graphical setu
 - **Restart:** state, delays and alarm continue after a restart or when the options change. An entry delay that ran out during the restart becomes an alarm. A sensor that comes back from "unavailable" as open does not trigger.
 - **Languages:** English and German.
 
+[1.189.2]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.189.2
 [1.189.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.189.1
 [1.189.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.189.0
 [1.188.2]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.188.2

@@ -264,7 +264,19 @@ export class PlanUi {
 
   _paintKeep() {
     const btn = this.host._root.querySelector(".ag-pl-card [data-pv=view-keep]");
-    if (btn) btn.disabled = !this.viewChanged();
+    if (btn) btn.disabled = !this.viewChanged() && this._pendingZoom() === null;
+  }
+
+  // Getippter, noch nicht übernommener Zoom (1.189.2, Meldung des Nutzers 2026-12-09): das Feld übernimmt erst beim Verlassen; solange die Tastatur offen
+  // ist, war "Speichern" darum gesperrt und ein Tipp darauf blieb ohne Wirkung. Die Zahl in Prozent, wenn sie vom Stand abweicht, sonst null.
+  _pendingZoom() {
+    const el = this.host._root.querySelector(".ag-pl-card [data-pv=zoom-value]");
+    const floor = this.current();
+    if (!this.unlocked || !floor || !el?.matches?.(":focus")) return null;
+    const p = Number(String(el.value).replace(/[^0-9]/g, ""));
+    if (!Number.isFinite(p) || p <= 0) return null;
+    const want = Math.round(Math.min(VIEW_ZOOM_MAX, Math.max(VIEW_ZOOM_MIN, Math.round(p) / 100)) * 100);
+    return want === Math.round(this.viewOf(floor).z * 100) ? null : want;
   }
 
   // Grösse der Sensoren und Messwerte beim Zoomen (1.129.0, Meldung des Nutzers 2026-12-03: beim Hineinzoomen blieben sie gleich gross und
@@ -295,6 +307,13 @@ export class PlanUi {
     }
     const label = this.host._root.querySelector(".ag-pl-card [data-pv-part=zoomlabel]");
     if (label && floor) label.value = String(Math.round(this.viewOf(floor).z * 100));
+  }
+
+  // Beim Tippen nur den Knopf "Speichern" nachführen (der Zoom selbst gilt erst beim Verlassen oder mit Enter)
+  onInput(el) {
+    if (el?.dataset?.pv !== "zoom-value") return false;
+    this._paintKeep();
+    return true;
   }
 
   onChange(el) {
@@ -1183,7 +1202,7 @@ export class PlanUi {
       : "";
     // Entsperrt: Ausschnitt auf diesem Gerät merken (seit 1.139.0; seit 1.185.0 in der Zeile unter dem Plan statt neben den Stockwerken), ohne Änderung gesperrt
     const keep = this.unlocked
-      ? `<button class="ag-btn ag-toolbtn ag-pl-ctlbtn ag-pl-keepbtn" data-pv="view-keep" data-fit title="${t("plViewKeep")}" aria-label="${t("plViewKeep")}" ${this.viewChanged() ? "" : "disabled"}>${ic("viewSave", 18)}<span>${t(narrow ? "plViewKeepShort" : "plViewKeep")}</span></button>`
+      ? `<button class="ag-btn ag-toolbtn ag-pl-ctlbtn ag-pl-keepbtn" data-pv="view-keep" data-fit title="${t("plViewKeep")}" aria-label="${t("plViewKeep")}" ${this.viewChanged() || this._pendingZoom() !== null ? "" : "disabled"}>${ic("viewSave", 18)}<span>${t(narrow ? "plViewKeepShort" : "plViewKeep")}</span></button>`
       : "";
     // Handy, Schloss zu (1.187.1, Wunsch des Nutzers 2026-12-09: "wie eine Schablone immer gleich gross"): eine unsichtbare Zoom-Leiste hält ihren Platz frei,
     // "Plan bearbeiten" ist so breit wie die Knöpfe neben der Zoom-Leiste (Schloss offen, Editor) und springt beim Öffnen des Schlosses nie in der Breite.
@@ -1275,9 +1294,13 @@ export class PlanUi {
       this.views = this._loadViews();
       this.host._renderList();
     } else if (act === "view-keep") {
+      // Ein getippter Zoom gilt zuerst (das Feld hat auf dem iPhone oft noch den Fokus)
+      const pending = this._pendingZoom();
+      if (pending !== null) this._zoomTo(pending);
       this._saveViews();
       if (this.unlocked) this._lockAt = performance.now();
       this.unlocked = false;
+      this._releaseZoom(null);
       this.host._renderList();
       this.host._toast(this._t("plViewKept"));
     } else if (act === "zoom-value") {

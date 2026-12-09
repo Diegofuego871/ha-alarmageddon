@@ -74,6 +74,9 @@ class AlarmageddonPlanCard extends HTMLElement {
     this._root.addEventListener("change", (ev) => {
       if (ev.target.dataset?.pv) this.plan?.onChange(ev.target);
     });
+    this._root.addEventListener("input", (ev) => {
+      if (ev.target.dataset?.pv) this.plan?.onInput(ev.target);
+    });
     this._root.addEventListener("keydown", (ev) => this.plan?.onKeyDown(ev));
     this._root.addEventListener("focusin", (ev) => {
       const el = ev.target;
