@@ -484,19 +484,36 @@ export class PlanUi {
     return at < 0 ? null : floors[at + step] || null;
   }
 
-  // Bis zu drei Stockwerke nebeneinander, jedes mit seiner eigenen Ansicht. Ein Nachbar mit anderem Seitenverhältnis steht eingepasst darin
-  // (oben bündig, waagrecht mittig), nie verzerrt; das gewählte Stockwerk liegt wie sonst direkt im Rahmen
+  // Bis zu drei Stockwerke nebeneinander, jedes mit seiner eigenen Ansicht, jedes in einer eigenen, gerundeten und abgeschnittenen Fläche (seit 1.188.1,
+  // Meldung des Nutzers 2026-12-09: ein gezoomter Plan ragte in den Platz des Nachbarn, Reste des anderen Plans schienen durch). Jede Fläche ist im Rahmen
+  // eingepasst (oben bündig, waagrecht mittig), nie verzerrt; auch das gewählte Stockwerk, weil der Rahmen während der Bewegung gleitet (_swFrameH)
   _swTrack(floor, model, view) {
-    const H = floor.h || 750;
+    const H = this._swFrameH(floor);
     return [-1, 0, 1].map((d) => {
       const f = d ? this._swNeighbor(d) : floor;
       if (!f) return "";
       const fh = f.h || 750;
       const stage = this.stageHtml(f, { model, view: d ? this.viewOf(f) : view });
-      if (!d) return `<div class="ag-pl-swpane" data-swd="0" style="${this._swPaneStyle(0)}">${stage}</div>`;
-      const fit = fh <= H ? `left:0;top:0;width:100%;height:${((fh / H) * 100).toFixed(3)}%` : `left:${((100 - (H / fh) * 100) / 2).toFixed(3)}%;top:0;width:${((H / fh) * 100).toFixed(3)}%;height:100%`;
-      return `<div class="ag-pl-swpane" data-swd="${d}" style="${this._swPaneStyle(d)}"><div class="ag-pl-swfit" style="${fit}">${stage}</div></div>`;
+      return `<div class="ag-pl-swpane" data-swd="${d}" style="${this._swPaneStyle(d)}"><div class="ag-pl-swfit" data-swh="${fh}" style="${PlanUi.swFit(fh, H)}">${stage}</div></div>`;
     }).join("");
+  }
+
+  // Lage einer Fläche im Rahmen der Höhe H (Planeinheiten bei Breite 1000): oben bündig, waagrecht mittig, nie verzerrt
+  static swFit(fh, H) {
+    return fh <= H ? `left:0;top:0;width:100%;height:${((fh / H) * 100).toFixed(3)}%` : `left:${((100 - (H / fh) * 100) / 2).toFixed(3)}%;top:0;width:${((H / fh) * 100).toFixed(3)}%;height:100%`;
+  }
+
+  // Höhe des Rahmens während der Bewegung (seit 1.188.1): sie gleitet mit der Lage vom gewählten Stockwerk zum Ziel, statt beim Umschalten zu springen
+  // (bis 1.188.0 sprang bei unterschiedlich hohen Plänen alles unter dem Plan um einige Pixel). Nach dem Umschalten steht das alte Stockwerk eine
+  // ganze Breite entfernt: die Höhe ist dann noch die alte und gleitet mit der Feder zur neuen.
+  _swFrameH(floor = this.current()) {
+    const h = floor?.h || 750;
+    if (!this._swOn()) return h;
+    const pos = this._swPos || 0;
+    const other = pos < 0 ? this._swNeighbor(1) : pos > 0 ? this._swNeighbor(-1) : null;
+    if (!other) return h;
+    const k = Math.min(1, Math.abs(pos) / (1 + SWIPE_GAP));
+    return h + ((other.h || 750) - h) * k;
   }
 
   _swPaneStyle(d) {
@@ -510,6 +527,11 @@ export class PlanUi {
     const frame = this._frame();
     if (!frame) return;
     for (const p of frame.querySelectorAll(":scope > .ag-pl-swpane")) p.style.cssText = this._swPaneStyle(Number(p.dataset.swd));
+    // Rahmen und Flächen folgen der gleitenden Höhe
+    const H = this._swFrameH();
+    frame.style.aspectRatio = `1000 / ${H.toFixed(2)}`;
+    frame.parentElement?.style.setProperty("--plh", H.toFixed(2));
+    for (const fit of frame.querySelectorAll(":scope > .ag-pl-swpane > .ag-pl-swfit")) fit.style.cssText = PlanUi.swFit(Number(fit.dataset.swh) || 750, H);
     const bar = this.host._root.querySelector(".ag-pl-card .ag-pl-strip");
     if (!bar) return;
     const pos = this._swPos || 0;
@@ -1138,9 +1160,10 @@ export class PlanUi {
     const ctl = zoom || keep || edit ? `<div class="ag-pl-ctl">${zoom || ghost}<span class="ag-pl-ctlbtns">${keep}${edit}</span></div>` : "";
     const missing = floor.image && this.img(floor.image) === "error" ? `<div class="ag-pl-note warn">${ic("alert", 18)}<span>${t("plMissingImage")}</span></div>` : "";
     const empty = !viewer && !floor.marks.length && !floor.rooms.length ? `<div class="ag-pl-note">${ic("info", 18)}<span><b>${t("plFloorEmpty")}</b> ${t("plFloorEmptyText")}</span></div>` : "";
+    const frameH = Number(this._swFrameH(floor).toFixed(2));
     // data-pv="card": ein Klick auf eine leere Stelle der Karte hebt die Auswahl eines Raums auf (Wunsch des Nutzers 2026-12-01)
     const main = `<div class="ag-card ag-pl-card" data-pv="card"><div class="ag-pl-head ${this.unlocked ? "unl" : ""}"><div class="ag-pl-floors"><span class="ag-oav on" aria-hidden="true">${ic("layers", 20)}</span>${strip}</div><span class="ag-wf-btns ag-pl-headbtns">${lock}</span></div>
-      <div class="ag-pl-viewbox ${this.unlocked ? "free" : ""}" style="--plh: ${floor.h || 750}"><div class="ag-pl-view ${this.unlocked ? "free" : ""} ${PlanUi.viewIsDefault(view) ? "" : "zoomed"} ${this._swOn() ? "swiping" : ""}" data-pv-view style="aspect-ratio: 1000 / ${floor.h || 750}">${this._swOn() ? this._swTrack(floor, model, view) : this.stageHtml(floor, { model, view })}</div>${this._tipHtml(floor, model)}</div>${ctl}${missing}${empty}${viewer && this.host.planLegend === false ? "" : this._legend()}</div>`;
+      <div class="ag-pl-viewbox ${this.unlocked ? "free" : ""}" style="--plh: ${frameH}"><div class="ag-pl-view ${this.unlocked ? "free" : ""} ${PlanUi.viewIsDefault(view) ? "" : "zoomed"} ${this._swOn() ? "swiping" : ""}" data-pv-view style="aspect-ratio: 1000 / ${frameH}">${this._swOn() ? this._swTrack(floor, model, view) : this.stageHtml(floor, { model, view })}</div>${this._tipHtml(floor, model)}</div>${ctl}${missing}${empty}${viewer && this.host.planLegend === false ? "" : this._legend()}</div>`;
     if (viewer) return main;
     return `<div class="ag-pl-grid">${main}<div class="ag-pl-side">${this._roomCard(floor, model)}${this._activeCard(rows, model)}</div></div>`;
   }

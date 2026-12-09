@@ -2685,7 +2685,8 @@ svg .ag-dl-i { background: none; }
 .ag-pl-view:not(.free) { touch-action: pan-y pinch-zoom; }
 .ag-pl-view.swiping { overflow: hidden; }
 .ag-pl-swpane { position: absolute; inset: 0; will-change: transform, opacity; }
-.ag-pl-swfit { position: absolute; overflow: hidden; }
+/* Jede Fläche abgeschnitten und gerundet wie der Rahmen (1.188.1): ein gezoomter Plan ragt nie in den Platz des Nachbarn */
+.ag-pl-swfit { position: absolute; overflow: hidden; border-radius: 14px; }
 .ag-pl-swpane > .ag-pl-stage, .ag-pl-swfit > .ag-pl-stage { position: absolute; left: 0; top: 0; width: 100%; height: 100%; aspect-ratio: auto; }
 .ag-seg.ag-pl-strip > button.armed:not(.on) { color: var(--ag-primary); }
 .ag-pl-view.free .ag-pl-room { cursor: grab; }

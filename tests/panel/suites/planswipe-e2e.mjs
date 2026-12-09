@@ -61,9 +61,23 @@ for (const lang of ["de", "en"]) {
         hold: !!r.querySelector('.ag-pl-card .ag-pl-strip[data-seg-hold]'), pill: p ? new DOMMatrixReadOnly(getComputedStyle(p).transform).m41 : null, armed: r.querySelector('.ag-pl-card .ag-pl-strip > button.armed')?.dataset.id || '' }`);
     check(`${tag}: mitten in der Geste: das gewählte Stockwerk geht nach links mit, das nächste ist am rechten Rand zu sehen`, mid.swiping && mid.panes === 2 && mid.curLeft < -mid.w * 0.15 && mid.nextLeft !== null && mid.nextLeft > 0 && mid.nextLeft < mid.w, J(mid));
     if (!mobile || pill0 !== null) check(`${tag}: die Kapsel der Leiste wandert mit (gehalten vom Plan), das Ziel leuchtet ab der Schwelle`, mid.hold && Math.abs(pill0 - lefts[0]) < 1 && mid.pill > lefts[0] + 5 && mid.pill < lefts[1] - 5 && mid.armed === floors[1], J({ ...mid, pill0, lefts }));
+    // Seit 1.188.1 (Bildschirmaufnahme des Nutzers 2026-12-09: Reste des anderen Plans, Sprung der Höhe): jede Fläche ist abgeschnitten und gerundet,
+    // auch die des gewählten Stockwerks, und der Rahmen gleitet in der Höhe vom einen Stockwerk zum anderen
+    const hs = await s.ev(`const hOf=(id) => r.host.plan.floors.find((f) => f.id === id).h || 750; const f=r.querySelector('.ag-pl-card [data-pv-view]');
+      const fits=[...f.querySelectorAll(':scope > .ag-pl-swpane')].map((p) => p.firstElementChild);
+      return { a: hOf(${J(floors[0])}), b: hOf(${J(floors[1])}), w: f.getBoundingClientRect().width, h: f.getBoundingClientRect().height,
+        r: (f.getBoundingClientRect().height / f.getBoundingClientRect().width) * 1000, clipped: fits.length === 2 && fits.every((x) => x && x.classList.contains('ag-pl-swfit') && getComputedStyle(x).overflow === 'hidden' && parseFloat(getComputedStyle(x).borderTopLeftRadius) > 0) }`);
+    check(`${tag}: mitten in der Geste ist jede Fläche abgeschnitten und gerundet, auch die des gewählten Stockwerks (nichts ragt in den Platz des Nachbarn)`, hs.clipped, J(hs));
+    // Gemessen als Seitenverhältnis (Höhe je 1000 Breite): am Computer folgt der Rahmen der sichtbaren Höhe und ändert die Breite, am Handy die Höhe
+    const hA = hs.a, hB = hs.b;
+    check(`${tag}: Beispiel mit verschieden hohen Stockwerken; mitten in der Geste liegt das Seitenverhältnis des Rahmens zwischen beiden`, Math.abs(hA - hB) > 20 && hs.r < Math.max(hA, hB) - 2 && hs.r > Math.min(hA, hB) + 2, J(hs));
+    await s.ev(`const f=() => r.querySelector('.ag-pl-card [data-pv-view]'); window.__hs=[]; const tick=() => { const x=f(); if (x) { const b=x.getBoundingClientRect(); window.__hs.push((b.height / b.width) * 1000); } if (window.__hs.length < 400) window.__hsRaf=requestAnimationFrame(tick); }; tick(); return 1`);
     await release(s);
     check(`${tag}: losgelassen über der Schwelle: nächstes Stockwerk der Leiste`, (await cur()) === floors[1], await cur());
     check(`${tag}: danach federt es aus und die Ansicht zeichnet wieder nur das Stockwerk selbst`, await settled(s));
+    const glide = await s.ev(`cancelAnimationFrame(window.__hsRaf); const h=window.__hs; let step=0; for (let i=1;i<h.length;i++) step=Math.max(step, Math.abs(h[i]-h[i-1]));
+      return { step, n: h.length, last: h.at(-1), mid: h.filter((x) => x > ${Math.min(hA, hB)} + 2 && x < ${Math.max(hA, hB)} - 2).length }`);
+    check(`${tag}: beim Ausfedern gleitet das Seitenverhältnis des Rahmens zum neuen Stockwerk, ohne Sprung, und endet genau dort`, glide.step < Math.abs(hA - hB) * 0.4 && glide.mid >= 3 && Math.abs(glide.last - hB) < 3, J({ ...glide, hA, hB }));
     check(`${tag}: die Kapsel steht danach beim neuen Stockwerk`, await s.ev(`const p=r.querySelector('.ag-pl-card .ag-pl-strip > .ag-pill'); const b=r.querySelector('.ag-pl-card .ag-pl-strip > button[data-id=${J(floors[1])}]'); return !p || Math.abs(new DOMMatrixReadOnly(getComputedStyle(p).transform).m41 - b.offsetLeft) < 2`));
     await swipe({ dx: 0.45 });
     check(`${tag}: kräftig nach rechts gewischt: zurück zum vorigen`, (await cur()) === floors[0], await cur());
