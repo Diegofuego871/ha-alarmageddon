@@ -31,6 +31,17 @@ und `vergleich-cde-plan-handy.png` (von links: C, D, E):
 
 **Empfehlung zu D und E: E.**
 
+- **F: C mit festem Menüknopf** (Frage des Nutzers 2026-12-09: "den Hamburger nicht trotzdem oben fixieren"): keine Leiste; der Menüknopf schwebt als
+  runder Knopf fest oben links über dem Inhalt (Hintergrundfarbe, feiner Rand, Schatten), die erste Zeile hält ihm den Platz frei. Beim Scrollen läuft der
+  Inhalt unter ihm durch und wird an dieser Ecke verdeckt (im Bild der Rand der Leiste "Liste / Karten / Plan"). `f-handy-hell-dunkel.png` (von links:
+  dunkel oben, dunkel Plan, hell oben, hell Plan), Quelle `src/shots-c.mjs` mit `MK_FLOAT=1`.
+
+**Menü durch Wischen vom Rand:** die Companion-App (iPhone, iPad) bringt das selbst mit: Wischen vom linken Bildschirmrand öffnet die Seitenleiste von
+Home Assistant (Quelltext `home-assistant/ios`: `UIScreenEdgePanGestureRecognizer` am WebView, Standard `.swipeRight: .showSidebar`, Nachricht
+`sidebar/show` an das Frontend; einstellbar in den Einstellungen der App unter Gesten). Das ist nativ und wirkt über jedem Panel, unabhängig von
+Variante und Panel-Art. Im Browser (Safari, Computer) gibt es das nicht; das Web-Frontend schliesst die Seitenleiste nur durch Wischen
+(`ha-drawer`), öffnen nicht. Darum bleibt ein Menüknopf nötig.
+
 Variante C in hell und dunkel (Wunsch des Nutzers 2026-12-09), Quelle `src/shots-c.mjs`: am Handy `c-handy-hell-dunkel.png` (von links: dunkel oben,
 dunkel Plan, hell oben, hell Plan), am Computer `c-oben-computer-hell-dunkel.png` und `c-plan-computer-hell-dunkel.png` (links dunkel, rechts hell). Die
 Statusleiste trägt die Farbe des Hintergrunds von Home Assistant (dunkel schwarz, hell hellgrau); am Computer gibt es keinen Kopf, das Panel beginnt

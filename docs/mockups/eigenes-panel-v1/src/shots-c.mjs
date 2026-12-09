@@ -26,10 +26,11 @@ const frame = (phone, dark) => `(() => {
   return 1;
 })()`;
 
+const FLOAT = process.env.MK_FLOAT === "1"; // Variante F: Menüknopf schwebt fest oben links
 const browser = await launch();
 const shots = [];
 for (const dark of [true, false]) {
-  for (const phone of [true, false]) {
+  for (const phone of FLOAT ? [true] : [true, false]) {
     for (const where of ["oben", "plan"]) {
       const theme = dark ? "dark" : "light";
       const s = await open(browser, phone ? { mobile: true, lang: "de", theme, query: "&plan=sample" } : { lang: "de", theme, query: "&plan=sample", size: { width: 1440, height: 900 } });
@@ -37,7 +38,12 @@ for (const dark of [true, false]) {
       await s.ev(`r.host._checkSafeBottom = () => {}; r.host._fetch = () => {}; r.host.style.setProperty('--ag-sb', '${phone ? HB : 0}px'); return 1`);
       if (phone) {
         // Menüknopf vor dem Logo (am Computer nur bei ausgeblendeter Seitenleiste, darum hier nicht)
-        await s.ev(`const h=r.querySelector('.ag-head'); const hs=h.querySelector('.ag-headsys'); if (hs) hs.style.flex='1 1 calc(100% - 116px)'; h.insertAdjacentHTML('afterbegin', '<button class="ag-iconbtn" style="width:44px;height:44px;border-radius:50%;flex:none;display:grid;place-items:center;color:var(--ag-text);background:transparent;border:0" aria-label="Menü">${MENU}</button>'); return 1`);
+        if (FLOAT) {
+          // Platz in der ersten Zeile freihalten, der Knopf selbst steht fest über dem Inhalt
+          await s.ev(`const h=r.querySelector('.ag-head'); const hs=h.querySelector('.ag-headsys'); if (hs) hs.style.flex='1 1 calc(100% - 116px)'; h.insertAdjacentHTML('afterbegin', '<span style="width:44px;height:44px;flex:none"></span>'); r.querySelector('.ag-content').insertAdjacentHTML('beforebegin', '<button style="position:absolute;z-index:60;top:12px;left:12px;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;color:var(--ag-text);background:var(--ag-bg);border:1px solid var(--ag-divider);box-shadow:0 2px 8px rgba(0,0,0,.25)" aria-label="Menü">${MENU}</button>'); return 1`);
+        } else {
+          await s.ev(`const h=r.querySelector('.ag-head'); const hs=h.querySelector('.ag-headsys'); if (hs) hs.style.flex='1 1 calc(100% - 116px)'; h.insertAdjacentHTML('afterbegin', '<button class="ag-iconbtn" style="width:44px;height:44px;border-radius:50%;flex:none;display:grid;place-items:center;color:var(--ag-text);background:transparent;border:0" aria-label="Menü">${MENU}</button>'); return 1`);
+        }
       }
       if (where === "plan") {
         await s.tap('[data-list-layout="plan"]');
@@ -45,7 +51,7 @@ for (const dark of [true, false]) {
         await s.ev(`const c=r.querySelector('.ag-content'); const k=r.querySelector('.ag-pl-card'); c.scrollTop += k.getBoundingClientRect().top - ${phone ? 250 : 160}; return 1`);
       }
       await s.page.waitForTimeout(500);
-      const name = `c-${where}-${phone ? "handy" : "computer"}-${dark ? "dunkel" : "hell"}.png`;
+      const name = `${FLOAT ? "f" : "c"}-${where}-${phone ? "handy" : "computer"}-${dark ? "dunkel" : "hell"}.png`;
       await s.page.screenshot({ path: OUT + name });
       shots.push(name);
       await s.ctx.close();
