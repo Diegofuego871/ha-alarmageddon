@@ -11,7 +11,8 @@ export const launch = () => chromium.launch(process.env.CHROMIUM_PATH ? { execut
 
 export const DESKTOP = { viewport: { width: 1400, height: 950 } };
 export const MOBILE = { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 };
-export const R = 'document.querySelector("alarmageddon-panel").shadowRoot';
+// ?. (2.0.0): im eigenen Panel entsteht das Element erst nach dem Laden des Moduls; eine Prüfung davor wartet weiter statt zu werfen
+export const R = 'document.querySelector("alarmageddon-panel")?.shadowRoot';
 
 let failures = 0;
 export function check(name, ok, detail = "") {

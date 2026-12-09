@@ -36,6 +36,8 @@ for (const mobile of [false, true]) {
     const res = performance.getEntriesByType("resource").filter((e) => /\.js(\?|$)/.test(e.name)).map((e) => ({ name: new URL(e.name).pathname.split("/").pop(), start: e.startTime }));
     return { links, res };
   });
+  // entry.js und frame.js sind der Einstieg (2.0.0, eigenes Panel): sie laufen vor der Liste und melden sie erst an
+  load.res = load.res.filter((x) => !["entry.js", "frame.js"].includes(x.name));
   const starts = load.res.map((x) => x.start);
   check(`${tag}: jedes geladene Modul ist vorab angemeldet (${load.links.length} Hinweise, ${load.res.length} Dateien)`, load.res.length >= 12 && load.res.every((x) => load.links.includes(x.name)), JSON.stringify(load.res.filter((x) => !load.links.includes(x.name))));
   check(`${tag}: die Module starten gleichzeitig, nicht eines nach dem anderen (Spanne ${Math.round(Math.max(...starts) - Math.min(...starts))} ms)`, Math.max(...starts) - Math.min(...starts) < 150);
