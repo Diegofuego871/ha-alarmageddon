@@ -7,6 +7,12 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.187.0] - 2026-12-09
+
+### Changed
+
+- Plan: swiping between floors is easier (report of the user: "a bit too strenuous", the plan seemed to stick). A quarter of the width (at least 60 instead of 90 pixels) is enough instead of 30 %, the time limit of 0.8 seconds is gone (a calm drag over the threshold also changes the floor), a quick flick changes from 10 % of the width instead of 18 %, and the plan follows the finger more directly (it starts after 10 instead of 18 pixels and lags behind by at most 20 instead of 38 pixels). Scrolling the page still never changes the floor.
+
 ## [1.186.0] - 2026-12-08
 
 ### Added
@@ -3907,6 +3913,7 @@ First pre-release: the alarm core with Apple HomeKit support. The graphical setu
 - **Restart:** state, delays and alarm continue after a restart or when the options change. An entry delay that ran out during the restart becomes an alarm. A sensor that comes back from "unavailable" as open does not trigger.
 - **Languages:** English and German.
 
+[1.187.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.187.0
 [1.186.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.186.0
 [1.185.4]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.185.4
 [1.185.3]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.185.3

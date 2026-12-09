@@ -1,6 +1,6 @@
 // 1.161.0 (Wunsch des Nutzers 2026-12-06): bei geschlossenem Schloss wechselt ein kräftiges waagrechtes Wischen über den Plan das Stockwerk
 // (nach links: das nächste der Leiste, nach rechts: das vorige, kein Umlauf). Seit 1.162.0 (Entscheid des Nutzers nach dem Mockup plan-wischen-v1:
-// Variante A, Zeitlimit 0,8 s und "Schwung zählt" an): nach einer toten Zone geht der Plan mit dem Finger mit, das Nachbarstockwerk schiebt sich
+// Variante A, Zeitlimit 0,8 s und "Schwung zählt" an; seit 1.187.0 leichter: 25 % ohne Zeitlimit, Schwung ab 10 %): nach einer toten Zone geht der Plan mit dem Finger mit, das Nachbarstockwerk schiebt sich
 // herein, die Kapsel der Leiste wandert mit, das Ziel leuchtet ab der Schwelle; beim Loslassen federt alles hinüber oder zurück. Nicht zu sensibel:
 // kurze, langsame, schräge und senkrechte Bewegungen wechseln nie, ebenso nie mit der Maus, mit zwei Fingern, bei offenem Schloss oder im Editor.
 // Ein Tipp auf einen Sensor öffnet weiter das Mini-Fenster. Je Sprache, Computer und Handy (Fingergesten als Pointer-Ereignisse).
@@ -44,7 +44,7 @@ for (const lang of ["de", "en"]) {
     check(`${tag}: bei geschlossenem Schloss gehört der waagrechte Finger dem Plan, senkrecht scrollt die Seite (touch-action)`, await s.ev("return getComputedStyle(r.querySelector('.ag-pl-card [data-pv-view]')).touchAction === 'pan-y pinch-zoom'"));
 
     // ----- Tote Zone: die ersten Pixel bewegen nichts -----
-    await gesture(s, { dx: -12 / 900, keep: true });
+    await gesture(s, { dx: -6 / 900, keep: true });
     check(`${tag}: in der toten Zone bewegt sich der Plan nicht`, await s.ev("return (r.host.plan._swPos || 0) === 0"), await s.ev("return r.host.plan._swPos"));
     await release(s);
     await settled(s);
@@ -76,16 +76,21 @@ for (const lang of ["de", "en"]) {
     // ----- Nicht zu sensibel -----
     await swipe({ dx: -0.15, ms: 500 });
     check(`${tag}: kurzes, ruhiges Wischen (15 % der Breite) wechselt nicht, federt zurück`, (await cur()) === floors[0], await cur());
-    await swipe({ dx: -0.12, ms: 40 });
-    check(`${tag}: ganz kurzes schnelles Wischen (12 %) wechselt nicht`, (await cur()) === floors[0], await cur());
+    await swipe({ dx: -0.07, ms: 40 });
+    check(`${tag}: ganz kurzes schnelles Wischen (7 %) wechselt nicht`, (await cur()) === floors[0], await cur());
     await swipe({ dx: -0.45, dy: 0.45 });
     check(`${tag}: schräges Wischen (wie Scrollen) wechselt nicht`, (await cur()) === floors[0], await cur());
     await swipe({ dx: -0.1, dy: 0.6 });
     check(`${tag}: senkrechtes Wischen wechselt nicht`, (await cur()) === floors[0], await cur());
     await swipe({ dx: -0.45, cancel: true });
     check(`${tag}: abgebrochene Geste (der Browser scrollt) wechselt nicht`, (await cur()) === floors[0], await cur());
-    await swipe({ dx: -0.45, ms: 1300 });
-    check(`${tag}: langsames Schieben (1,3 s) wechselt nicht (Zeitlimit 0,8 s)`, (await cur()) === floors[0], await cur());
+    // Seit 1.187.0 (Meldung des Nutzers 2026-12-09: "etwas zu anstrengend") ohne Zeitlimit: ruhiges Mitziehen über die Schwelle wechselt, darunter nie
+    await swipe({ dx: -0.2, ms: 1300 });
+    check(`${tag}: langsames Schieben unter der Schwelle (20 %) wechselt nicht`, (await cur()) === floors[0], await cur());
+    await swipe({ dx: -0.3, ms: 1300 });
+    check(`${tag}: ruhiges Mitziehen über die Schwelle (30 %, 1,3 s) wechselt (seit 1.187.0)`, (await cur()) === floors[1], await cur());
+    await swipe({ dx: 0.3, ms: 1300 });
+    check(`${tag}: … und ebenso zurück`, (await cur()) === floors[0], await cur());
     await swipe({ dx: -0.45, type: "mouse" });
     check(`${tag}: mit der Maus gezogen wechselt nicht`, (await cur()) === floors[0] && (await s.ev("return !r.querySelector('.ag-pl-card .ag-pl-swpane')")), await cur());
     // Zwei Finger: der zweite setzt auf, bevor der erste loslässt
@@ -95,10 +100,10 @@ for (const lang of ["de", "en"]) {
     await settled(s);
     check(`${tag}: mit zwei Fingern wechselt nichts`, (await cur()) === floors[0], await cur());
 
-    // ----- Schwung: ein schnelles, kürzeres Wischen (ab 18 %) wechselt -----
-    await swipe({ dx: -0.24, ms: 60, id: 23 });
-    check(`${tag}: schnelles Wischen mit Schwung (24 % in 60 ms) wechselt`, (await cur()) === floors[1], await cur());
-    await swipe({ dx: 0.24, ms: 60, id: 24 });
+    // ----- Schwung: ein schnelles, kürzeres Wischen (ab 10 %, seit 1.187.0; vorher 18 %) wechselt -----
+    await swipe({ dx: -0.15, ms: 60, id: 23 });
+    check(`${tag}: schnelles Wischen mit Schwung (15 % in 60 ms) wechselt`, (await cur()) === floors[1], await cur());
+    await swipe({ dx: 0.15, ms: 60, id: 24 });
     check(`${tag}: … und zurück`, (await cur()) === floors[0], await cur());
 
     // ----- Bis ans Ende, kein Umlauf -----

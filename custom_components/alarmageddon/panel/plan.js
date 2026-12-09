@@ -33,18 +33,20 @@ const VIEW_KEEP = 0.15; // so viel der Fläche bleibt mindestens im Rahmen (Ante
 const VIEW_SIDE_LOOSE = 4;
 // Wischen zwischen den Stockwerken (1.161.0, Wunsch des Nutzers 2026-12-06: "nicht zu sensibel, relativ stark rüberwischen", damit Scrollen nie
 // aus Versehen das Stockwerk wechselt): nur bei geschlossenem Schloss, nur mit Finger oder Stift, nie im Editor
-const SWIPE_SHARE = 0.3; // mindestens so viel der Breite des Plans waagrecht
-const SWIPE_MIN = 90; // und mindestens so viele Pixel
+// Leichter seit 1.187.0 (Meldung des Nutzers 2026-12-09: "etwas zu anstrengend", "klebt"): 25 % statt 30 %, 60 statt 90 px, kein Zeitlimit mehr (ein
+// ruhiges Mitziehen über die Schwelle wechselt), Schwung ab 10 % und 0,5 px/ms, der Plan hängt dem Finger nur noch 20 statt 38 px nach.
+const SWIPE_SHARE = 0.25; // mindestens so viel der Breite des Plans waagrecht
+const SWIPE_MIN = 60; // und mindestens so viele Pixel
 const SWIPE_SLOPE = 0.5; // senkrecht höchstens so viel der waagrechten Strecke (sonst ist es Scrollen)
-const SWIPE_MS = 800; // die Geste dauert höchstens so lange (ein langsames Schieben ist kein Wischen)
+const SWIPE_STALE = 3200; // ein Loslassen, das so lange nicht ankam, gilt als verloren (bis 1.186.0 auch Zeitlimit der Geste: 0,8 s)
 // Mitziehen (1.162.0, Entscheid des Nutzers 2026-12-06 nach dem Mockup plan-wischen-v1: Variante A, Zeitlimit und Schwung an): der Plan geht erst
 // nach einer toten Zone mit, weich anlaufend; das Nachbarstockwerk schiebt sich herein; beim Loslassen federt alles hinüber oder zurück
-const SWIPE_DEAD = 18; // so viele Pixel bewegt sich nichts
-const SWIPE_SOFT = 40; // danach läuft der Plan über so viele Pixel weich an
+const SWIPE_DEAD = 10; // so viele Pixel bewegt sich nichts
+const SWIPE_SOFT = 20; // danach läuft der Plan über so viele Pixel weich an
 const SWIPE_GAP = 0.06; // Abstand zwischen zwei Stockwerken (Anteil der Breite)
 const SWIPE_EDGE = 0.12; // am ersten und letzten Stockwerk gibt der Plan höchstens so viel nach (Gummiband)
-const SWIPE_FLICK_SHARE = 0.18; // Schwung: ein schnelles Wischen wechselt schon ab so viel der Breite
-const SWIPE_FLICK_V = 0.9; // ab dieser Geschwindigkeit (Pixel je Millisekunde) am Ende der Geste
+const SWIPE_FLICK_SHARE = 0.1; // Schwung: ein schnelles Wischen wechselt schon ab so viel der Breite
+const SWIPE_FLICK_V = 0.5; // ab dieser Geschwindigkeit (Pixel je Millisekunde) am Ende der Geste
 const SWIPE_K = 300; // Feder: Steifigkeit
 const SWIPE_DAMP = 0.86; // Feder: Dämpfung (1 = ohne Nachschwingen)
 // Nie aus dem Bild (1.163.0, Meldung des Nutzers 2026-12-06: am letzten Stockwerk mit Schwung weiter gewischt, verschwand der Plan): die Feder
@@ -343,7 +345,7 @@ export class PlanUi {
       // Wischen nur mit dem Finger (oder Stift) und nur mit einem: ein zweiter Finger bricht ab (Zoom der Seite, nie ein Stockwerkwechsel).
       // Kein Festhalten des Zeigers: ein Tipp auf einen Sensor muss weiter als Klick auf ihm ankommen (Mini-Fenster)
       if (ev.pointerType !== "touch" && ev.pointerType !== "pen") return;
-      if (this._sw && performance.now() - this._sw.t > SWIPE_MS * 4) this._sw = null; // ein Loslassen, das nie ankam, sperrt nichts
+      if (this._sw && performance.now() - this._sw.t > SWIPE_STALE) this._sw = null; // ein Loslassen, das nie ankam, sperrt nichts
       if (this._sw && this._sw.id !== ev.pointerId) {
         this._sw.ok = false;
         if (this._sw.mode === "swipe") this._swSettle(0);
@@ -548,7 +550,7 @@ export class PlanUi {
     const endX = ev.type === "pointerup" && Number.isFinite(ev.clientX) ? ev.clientX : sw.hist[sw.hist.length - 1][1];
     const vel = (endX - x0) / Math.max(1, now - t0); // Pixel je Millisekunde am Ende der Geste
     const clean = Boolean(next) && sw.ok && ev.type !== "pointercancel" && Math.abs(sw.dy) <= ad * SWIPE_SLOPE && !this.unlocked;
-    const far = clean && ad >= Math.max(SWIPE_MIN, sw.w * SWIPE_SHARE) && now - sw.t <= SWIPE_MS;
+    const far = clean && ad >= Math.max(SWIPE_MIN, sw.w * SWIPE_SHARE);
     const flick = clean && ad >= sw.w * SWIPE_FLICK_SHARE && Math.abs(vel) >= SWIPE_FLICK_V && Math.sign(vel) === Math.sign(sw.dx);
     this._swArmedId = null;
     let v0 = (vel * 1000) / Math.max(1, sw.w);
