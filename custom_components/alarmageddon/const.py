@@ -123,7 +123,7 @@ CODE_LOCKOUT_STEPS: Final = (CODE_LOCKOUT_SECONDS, 120, 240, 480, 900)
 MANUFACTURER: Final = "Alarmageddon"
 
 # Panel (eingebautes iframe-Panel, siehe LEARNINGS)
-PANEL_VERSION: Final = 509  # Cache-Buster: bei jeder Änderung unter panel/ erhöhen
+PANEL_VERSION: Final = 510  # Cache-Buster: bei jeder Änderung unter panel/ erhöhen
 PANEL_URL_PATH: Final = "alarmageddon"
 PANEL_STATIC_URL_PATH: Final = "/alarmageddon_panel"
 PANEL_DIR: Final = "panel"
@@ -641,7 +641,7 @@ DELIVERY_RHYTHMS: Final = ("interval", "weekly", "monthly", "quarterly")  # Reih
 DELIVERY_STAGES: Final = (1, 2, 3)  # 1 stiller Befehl, 2 Bild-Abruf, 3 Push-Aktion; je Gruppe einzeln wählbar, mindestens eine
 DELIVERY_FAIL_UNITS: Final = {"minutes": 60, "hours": 3600, "days": 86400}  # Einheiten der Frist, Sekunden je Einheit
 DELIVERY_FAIL_MIN: Final = 60  # kürzeste Frist: 1 Minute
-DELIVERY_FAIL_MAX: Final = 14 * 86400  # längste Frist: 14 Tage
+DELIVERY_FAIL_MAX: Final = 365 * 86400  # längste Frist: 365 Tage (bis 1.188.2: 14 Tage; Wunsch des Nutzers 2026-12-09, lange Fristen erlaubt, mit Hinweisen im Panel)
 # Frist, bis ein Gerät als ausgefallen gilt (Entscheid des Nutzers 2026-11-29): sie beginnt, wenn alle gewählten Stufen ohne Antwort blieben; erst danach ein Befund
 DELIVERY_DEFAULT: Final = {"enabled": False, "rhythm": "monthly", "weekday": 6, "time": "10:00", "stages": [1, 2, 3], "fail_after": {"value": 3, "unit": "hours"}, "repeat": {"enabled": True, "count": 3}, "every": {"value": 1, "unit": "days"}, "expert": False, "wait_after": {}}  # every: nur bei Rhythmus "interval"; Wochentag 0 = Montag, 6 = Sonntag; repeat: erneut versuchen, höchstens `count` Mal
 DELIVERY_WAIT_MIN: Final = 60  # Expertenmodus (1.108.0): jede Wartezeit mindestens 1 Minute, höchstens so lang wie die längste Frist (`DELIVERY_FAIL_MAX`)

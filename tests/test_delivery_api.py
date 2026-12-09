@@ -48,9 +48,9 @@ async def test_unknown_groups_and_wrong_numbers_are_refused(hass: HomeAssistant,
     client = await hass_ws_client(hass)
     assert (await ws(client, type=f"{DOMAIN}/save_delivery", service="notify.unbekannt", config=CFG))["error"]["code"] == "unknown_group"
     for bad in (
-        {**CFG, "fail_after": {"value": 20161, "unit": "minutes"}},  # über 14 Tage
+        {**CFG, "fail_after": {"value": 525601, "unit": "minutes"}},  # über 365 Tage und über dem Schema (seit 1.189.0)
         {**CFG, "fail_after": {"value": 0, "unit": "minutes"}},
-        {**CFG, "fail_after": {"value": 15, "unit": "days"}},  # passt in das Schema, liegt aber über 14 Tagen
+        {**CFG, "fail_after": {"value": 366, "unit": "days"}},  # passt in das Schema, liegt aber über 365 Tagen
         {**CFG, "repeat": {"enabled": True, "count": 501}},
         {**CFG, "repeat": {"enabled": True, "count": 0}},
         {**CFG, "repeat": {"enabled": "yes", "count": 3}},
@@ -66,10 +66,10 @@ async def test_unknown_groups_and_wrong_numbers_are_refused(hass: HomeAssistant,
         {**CFG, "expert": "yes"},  # Expertenmodus (1.108.0)
         {**CFG, "expert": True, "wait_after": {"4": {"value": 5, "unit": "minutes"}}},  # nur Stufe 1 bis 3
         {**CFG, "expert": True, "wait_after": {"1": {"value": 0, "unit": "minutes"}}},
-        {**CFG, "expert": True, "wait_after": {"1": {"value": 20161, "unit": "minutes"}}},  # über dem Schema
+        {**CFG, "expert": True, "wait_after": {"1": {"value": 525601, "unit": "minutes"}}},  # über dem Schema
         {**CFG, "expert": True, "wait_after": {"1": {"value": 5, "unit": "seconds"}}},
-        {**CFG, "expert": True, "wait_after": {"1": {"value": 14, "unit": "days"}, "2": {"value": 15, "unit": "days"}}},  # über 14 Tage
-        {**CFG, "stages": [1, 3], "expert": True, "wait_after": {"3": {"value": 15, "unit": "days"}}},  # über 14 Tage, nur diese Zeit ist falsch (der Server nimmt sie nie still als Automatik)
+        {**CFG, "expert": True, "wait_after": {"1": {"value": 14, "unit": "days"}, "2": {"value": 366, "unit": "days"}}},  # über 365 Tage
+        {**CFG, "stages": [1, 3], "expert": True, "wait_after": {"3": {"value": 366, "unit": "days"}}},  # über 365 Tage, nur diese Zeit ist falsch (der Server nimmt sie nie still als Automatik)
         {**CFG, "stages": [1, 3], "expert": True, "wait_after": {"1": {"value": 3, "unit": "hours"}}},  # Stufe 3 begänne nach der Frist (2 Stunden)
         {**CFG, "stages": [1, 3], "expert": True, "wait_after": {"1": {"value": 30, "unit": "minutes"}, "3": {"value": 1, "unit": "hours"}}},  # 5 Wiederholungen à 90 Minuten reichen nicht
     ):

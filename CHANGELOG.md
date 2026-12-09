@@ -7,6 +7,18 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.189.0] - 2026-12-09
+
+### Changed
+
+- Reception check: "Counts as failed after" and the waits of the expert mode now allow up to 365 days instead of 14 (wish of the user). If the limit is longer than the time between two checks, an orange note below the field says so: while a check is running, the checks in between are skipped (as before, now visible). A restart of Home Assistant ends a running check without a result; with a long limit that happens more often.
+
+### Fixed
+
+- Reception check: an invalid limit coloured the field red without saying why. Now the allowed range is written in red below the field.
+- Reception check: with long limits the times in the timeline "How it works" ran into the symbols ("114 h 17 min 9 s"). They now use at most two units ("4 d 18 h"), also at the arrows between the steps.
+- Reception check: after a check that lasted longer than the time between two checks, the self-test reported the skipped weekly, monthly or quarterly checks as overdue. Now the times that passed during a check count as done for every rhythm, as they already did for a custom interval.
+
 ## [1.188.2] - 2026-12-09
 
 ### Fixed
@@ -3944,6 +3956,7 @@ First pre-release: the alarm core with Apple HomeKit support. The graphical setu
 - **Restart:** state, delays and alarm continue after a restart or when the options change. An entry delay that ran out during the restart becomes an alarm. A sensor that comes back from "unavailable" as open does not trigger.
 - **Languages:** English and German.
 
+[1.189.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.189.0
 [1.188.2]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.188.2
 [1.188.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.188.1
 [1.188.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.188.0

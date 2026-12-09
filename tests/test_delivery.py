@@ -612,6 +612,23 @@ async def test_after_a_long_check_the_slots_that_passed_are_treated_as_done(hass
     assert check.groups[GROUP]["done_slot"] == check.groups[GROUP]["last_run"]
 
 
+async def test_after_a_long_check_with_a_calendar_rhythm_the_skipped_slots_are_never_overdue(hass: HomeAssistant) -> None:
+    """
+    Seit 1.189.0 (Frist bis 365 Tage): dauert eine Prüfung länger als der Abstand der Prüfzeiten, fallen die Zeiten dazwischen aus. Danach gelten sie als bearbeitet,
+    auch bei wöchentlich, monatlich und alle 3 Monate (bis 1.188.2 nur beim eigenen Abstand): sonst meldete der Selbsttest sie als überfällig.
+    """
+    import datetime as dt
+
+    check, phone = await build(hass, rhythm="weekly")
+    phone.answer["location"] = True
+    check.groups[GROUP]["armed_from"] = (dt_util_now() - dt.timedelta(days=90)).isoformat()
+    check.groups[GROUP]["done_slot"] = (dt_util_now() - dt.timedelta(days=60)).isoformat()  # die letzte Prüfzeit, mit der die lange Prüfung begann
+    check.async_run(GROUP)
+    await finish(hass, check)
+    assert check.groups[GROUP]["done_slot"] == check.groups[GROUP]["last_run"]
+    assert check.overdue() == []
+
+
 async def test_the_messages_are_replaced_first_by_a_quiet_one_so_at_most_one_stays_when_ios_ignores_the_clearing(hass: HomeAssistant) -> None:
     """
     Wunsch des Nutzers 2026-11-30: iOS führt "clear_notification" oft nicht aus (die Meldung blieb stehen). Darum geht vor dem Abräumen eine leise Meldung unter demselben Tag hinaus, die

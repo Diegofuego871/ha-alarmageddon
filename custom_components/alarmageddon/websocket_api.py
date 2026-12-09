@@ -1995,14 +1995,14 @@ DELIVERY_CONFIG = vol.Schema(
         vol.Required("weekday"): vol.All(int, vol.Range(min=0, max=6)),
         vol.Required("time"): vol.All(str, vol.Match(r"^([01]\d|2[0-3]):[0-5]\d$")),
         vol.Required("stages"): vol.All([vol.In((1, 2, 3))], vol.Length(min=1, max=3)),
-        vol.Required("fail_after"): {vol.Required("value"): vol.All(int, vol.Range(min=1, max=20160)), vol.Required("unit"): vol.In(tuple(DELIVERY_FAIL_UNITS))},
+        vol.Required("fail_after"): {vol.Required("value"): vol.All(int, vol.Range(min=1, max=525600)), vol.Required("unit"): vol.In(tuple(DELIVERY_FAIL_UNITS))},
         vol.Optional("every"): {vol.Required("value"): vol.All(int, vol.Range(min=1, max=525600)), vol.Required("unit"): vol.In(tuple(DELIVERY_FAIL_UNITS))},
         # Erneut versuchen (Wunsch des Nutzers 2026-11-29): Schalter und Anzahl; der Abstand ist immer automatisch
         vol.Required("repeat"): {vol.Required("enabled"): bool, vol.Required("count"): vol.All(int, vol.Range(min=1, max=DELIVERY_REPEAT_MAX))},
         # Expertenmodus (1.108.0): eigene Wartezeiten nach Stufe 1, 2 und 3 (nach der letzten gewählten bis zum Neustart)
         vol.Optional("expert"): bool,
         vol.Optional("wait_after"): {
-            vol.Optional(key): {vol.Required("value"): vol.All(int, vol.Range(min=1, max=20160)), vol.Required("unit"): vol.In(tuple(DELIVERY_FAIL_UNITS))} for key in ("1", "2", "3")
+            vol.Optional(key): {vol.Required("value"): vol.All(int, vol.Range(min=1, max=525600)), vol.Required("unit"): vol.In(tuple(DELIVERY_FAIL_UNITS))} for key in ("1", "2", "3")
         },
     },
     extra=vol.PREVENT_EXTRA,
@@ -2029,7 +2029,7 @@ async def ws_save_delivery(hass: HomeAssistant, connection, msg: dict[str, Any])
         return
     seconds = msg["config"]["fail_after"]["value"] * DELIVERY_FAIL_UNITS[msg["config"]["fail_after"]["unit"]]
     if not DELIVERY_FAIL_MIN <= seconds <= DELIVERY_FAIL_MAX:
-        connection.send_error(msg["id"], "invalid_delivery", "The limit must be between 1 minute and 14 days")
+        connection.send_error(msg["id"], "invalid_delivery", "The limit must be between 1 minute and 365 days")
         return
     every = msg["config"].get("every")
     if every is not None and not DELIVERY_EVERY_MIN <= every["value"] * DELIVERY_FAIL_UNITS[every["unit"]] <= DELIVERY_EVERY_MAX:
@@ -2037,7 +2037,7 @@ async def ws_save_delivery(hass: HomeAssistant, connection, msg: dict[str, Any])
         return
     for wait in msg["config"].get("wait_after", {}).values():
         if not DELIVERY_WAIT_MIN <= wait["value"] * DELIVERY_FAIL_UNITS[wait["unit"]] <= DELIVERY_FAIL_MAX:
-            connection.send_error(msg["id"], "invalid_delivery", "A wait must be between 1 minute and 14 days")
+            connection.send_error(msg["id"], "invalid_delivery", "A wait must be between 1 minute and 365 days")
             return
     if (problem := expert_problem(valid_delivery_config(msg["config"]))) is not None:
         connection.send_error(msg["id"], "invalid_delivery", f"The waits do not fit the limit ({problem})")

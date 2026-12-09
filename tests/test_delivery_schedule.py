@@ -147,18 +147,21 @@ def test_a_chosen_subset_of_the_stages_is_kept_in_order(stages, expected) -> Non
         ({"value": 1, "unit": "minutes"}, 60),
         ({"value": 3, "unit": "hours"}, 10800),
         ({"value": 14, "unit": "days"}, 14 * 86400),
+        ({"value": 30, "unit": "days"}, 30 * 86400),  # seit 1.189.0 (Wunsch des Nutzers 2026-12-09: lange Fristen erlaubt; bis 1.188.2 höchstens 14 Tage)
         ({"value": 1440, "unit": "minutes"}, 86400),
-        ({"value": 336, "unit": "hours"}, DELIVERY_FAIL_MAX),
+        ({"value": 365, "unit": "days"}, DELIVERY_FAIL_MAX),
+        ({"value": 8760, "unit": "hours"}, DELIVERY_FAIL_MAX),
+        ({"value": 525600, "unit": "minutes"}, DELIVERY_FAIL_MAX),
     ],
 )
-def test_the_limit_accepts_one_minute_up_to_fourteen_days(fail_after, seconds) -> None:
+def test_the_limit_accepts_one_minute_up_to_365_days(fail_after, seconds) -> None:
     cfg = valid_delivery_config({"fail_after": fail_after})
     assert cfg["fail_after"] == fail_after and fail_after_seconds(cfg) == seconds
 
 
 @pytest.mark.parametrize(
     "fail_after",
-    [{"value": 0, "unit": "minutes"}, {"value": -5, "unit": "hours"}, {"value": 15, "unit": "days"}, {"value": 337, "unit": "hours"}, {"value": 20161, "unit": "minutes"},
+    [{"value": 0, "unit": "minutes"}, {"value": -5, "unit": "hours"}, {"value": 366, "unit": "days"}, {"value": 8761, "unit": "hours"}, {"value": 525601, "unit": "minutes"},
      {"value": 1.5, "unit": "hours"}, {"value": True, "unit": "days"}, {"value": 3, "unit": "weeks"}, {"value": "3", "unit": "hours"}, {"unit": "hours"}, {"value": 3}, "3h", 5, []],
 )
 def test_a_limit_outside_the_range_or_of_the_wrong_shape_falls_back_to_the_default(fail_after) -> None:
@@ -269,7 +272,7 @@ def test_expert_cycle_is_the_sum_of_the_waits_of_the_chosen_stages() -> None:
     assert retry_interval(cfg(expert=True, stages=[2], wait_after={"2": {"value": 1, "unit": "minutes"}}, repeat={"enabled": True, "count": 2})) == 60
 
 
-@pytest.mark.parametrize("bad", [{"value": 0, "unit": "minutes"}, {"value": 20161, "unit": "minutes"}, {"value": 1, "unit": "seconds"}, {"value": True, "unit": "minutes"}, "x", None])
+@pytest.mark.parametrize("bad", [{"value": 0, "unit": "minutes"}, {"value": 525601, "unit": "minutes"}, {"value": 366, "unit": "days"}, {"value": 1, "unit": "seconds"}, {"value": True, "unit": "minutes"}, "x", None])
 def test_expert_waits_are_validated_one_by_one(bad) -> None:
     out = cfg(expert=True, wait_after={"1": bad, "2": {"value": 5, "unit": "minutes"}, "9": {"value": 5, "unit": "minutes"}})
     assert out["wait_after"] == {"2": {"value": 5, "unit": "minutes"}}

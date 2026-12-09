@@ -330,8 +330,9 @@ class DeliveryCheck:
         finally:
             self._pending.pop(service, None)
             group["last_run"] = dt_util.utcnow().isoformat()
-            if cfg["rhythm"] == "interval":
-                group["done_slot"] = group["last_run"]  # die Zeiten, die während der Prüfung verstrichen, gelten als bearbeitet: nie eine Prüfung gleich hinter der anderen
+            # Die Zeiten, die während der Prüfung verstrichen, gelten als bearbeitet: nie eine Prüfung gleich hinter der anderen. Seit 1.189.0 bei jedem Rhythmus (vorher nur beim
+            # eigenen Abstand): mit einer Frist länger als der Abstand (bis 365 Tage) meldete der Selbsttest nach einer langen Prüfung sonst die übersprungenen Zeiten als überfällig
+            group["done_slot"] = group["last_run"]
             self._save()
             self._changed()
 

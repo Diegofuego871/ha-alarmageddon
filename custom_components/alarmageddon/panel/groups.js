@@ -30,13 +30,18 @@ const DL_ERRORS = ["off", "running", "unknown_group", "unknown_member", "invalid
 const dlClone = (cfg) => ({ ...DL_DEFAULT, ...(cfg || {}), stages: [...(cfg?.stages || DL_DEFAULT.stages)], fail_after: { ...(cfg?.fail_after || DL_DEFAULT.fail_after) }, repeat: { ...DL_DEFAULT.repeat, ...(cfg?.repeat || {}) }, every: { ...(cfg?.every || DL_DEFAULT.every) }, expert: cfg?.expert === true, wait_after: Object.fromEntries(Object.entries(cfg?.wait_after || {}).map(([k, v]) => [k, { ...v }])) });
 // Sekunden einer Angabe (Zahl und Einheit); NaN bei einer ungültigen Zahl
 const dlSeconds = (f) => (Number.isInteger(f?.value) && DL_UNITS[f.unit] ? f.value * DL_UNITS[f.unit] : NaN);
-// Grenzen wie der Server: Frist 1 Minute bis 14 Tage
-const dlFailOk = (f) => dlSeconds(f) >= 60 && dlSeconds(f) <= 14 * 86400;
+// Grenzen wie der Server (DELIVERY_FAIL_MIN, DELIVERY_FAIL_MAX): Frist 1 Minute bis 365 Tage (bis 1.188.2: 14 Tage; Wunsch des Nutzers 2026-12-09)
+const DL_FAIL_MAX = 365 * 86400;
+const dlFailOk = (f) => dlSeconds(f) >= 60 && dlSeconds(f) <= DL_FAIL_MAX;
+// Kürzester Abstand zweier Prüfzeiten (1.189.0): ein eigener Abstand genau, wöchentlich 7 Tage, monatlich 28 Tage, alle 3 Monate 84 Tage (der Wochentag kann den Abstand
+// so weit verkürzen). Ist die Frist länger, fallen Prüfzeiten aus, solange eine Prüfung läuft (der Server startet nie eine zweite).
+const DL_GAPS = { weekly: 7 * 86400, monthly: 28 * 86400, quarterly: 84 * 86400 };
+const dlGap = (c) => (c.rhythm === "interval" ? dlSeconds(c.every) : DL_GAPS[c.rhythm] ?? NaN);
 // Eigener Abstand (1.104.0): 1 Minute bis 365 Tage, wie der Server (DELIVERY_EVERY_MIN/MAX)
 const dlEveryOk = (f) => dlSeconds(f) >= 60 && dlSeconds(f) <= 365 * 86400;
 // Erneut versuchen (1.104.0): Schalter und Anzahl 1 bis 20 (der Abstand ist immer automatisch); bei ausgeschaltetem Schalter zählt die Anzahl nicht
-// Expertenmodus (1.108.0): eigene Wartezeit nach einer Stufe, 1 Minute bis 14 Tage wie die Frist (Server: DELIVERY_WAIT_MIN, DELIVERY_FAIL_MAX)
-const dlWaitOk = (f) => dlSeconds(f) >= 60 && dlSeconds(f) <= 14 * 86400;
+// Expertenmodus (1.108.0): eigene Wartezeit nach einer Stufe, 1 Minute bis 365 Tage wie die Frist (Server: DELIVERY_WAIT_MIN, DELIVERY_FAIL_MAX)
+const dlWaitOk = (f) => dlSeconds(f) >= 60 && dlSeconds(f) <= DL_FAIL_MAX;
 // Sekunden als Zahl und grösste Einheit, die genau aufgeht (Tage, Stunden, sonst auf ganze Minuten gerundet, mindestens 1)
 const dlSplit = (sec) => (sec >= 86400 && sec % 86400 === 0 ? { value: sec / 86400, unit: "days" } : sec >= 3600 && sec % 3600 === 0 ? { value: sec / 3600, unit: "hours" } : { value: Math.max(1, Math.round(sec / 60)), unit: "minutes" });
 // Die Anzahl der Wiederholungen gilt nur im Expertenmodus; sonst immer 20 (Wunsch des Nutzers 2026-11-30, Server: `repeat_count`)
@@ -403,7 +408,7 @@ export class GroupsUi {
     const wkeys = c.expert ? this._waitKeys(c) : [];
     const stSorted = [...c.stages].sort();
     const waitRow = (n, key) => this._frow(t(n === stSorted[stSorted.length - 1] ? "dlWaitRestart" : "dlWaitNext"), this._numUnit(`w${n}`, c.wait_after[n]?.value, c.wait_after[n]?.unit || "minutes", key), !dlWaitOk(c.wait_after[n]));
-    const then = (n) => c.expert && wkeys.includes(n) && n !== stSorted[stSorted.length - 1] ? `<div class="ag-dl-then ex"><span class="ag-dl-thenln"></span>${waitRow(n, "dlWaitNext")}</div>` : c.expert ? `<div class="ag-dl-then" aria-hidden="true"><span class="ag-dl-thenln"></span><small>${esc(t("dlThen"))}</small></div>` : `<div class="ag-dl-then" aria-hidden="true"><span class="ag-dl-thenln"></span><small>${esc(waits && c.stages.includes(n) ? t("dlThenIn", { time: fmtDur(waits[n]) }) : t("dlThen"))}</small></div>`;
+    const then = (n) => c.expert && wkeys.includes(n) && n !== stSorted[stSorted.length - 1] ? `<div class="ag-dl-then ex"><span class="ag-dl-thenln"></span>${waitRow(n, "dlWaitNext")}</div>` : c.expert ? `<div class="ag-dl-then" aria-hidden="true"><span class="ag-dl-thenln"></span><small>${esc(t("dlThen"))}</small></div>` : `<div class="ag-dl-then" aria-hidden="true"><span class="ag-dl-thenln"></span><small>${esc(waits && c.stages.includes(n) ? t("dlThenIn", { time: this._dur(waits[n]) }) : t("dlThen"))}</small></div>`;
     const failBad = !dlFailOk(c.fail_after);
     // Erneut versuchen (Wunsch des Nutzers 2026-11-29): Schalter links, Text rechts; die Anzahl steht allein in einer eigenen Zeile und nur bei eingeschaltetem Schalter
     const countBad = !dlCountFine(c);
@@ -427,6 +432,7 @@ export class GroupsUi {
       <div class="ag-dl-stages">${stage(1, "eyeOff")}${then(1)}${stage(2, "eye")}${then(2)}${stage(3, "bell")}</div>
       ${restart}
       ${this._frow(t("dlFailAfter"), this._numUnit("fail", c.fail_after.value, c.fail_after.unit, "dlFailAfter"), failBad)}
+      <div class="ag-dl-failnote">${this._failNote(c)}</div>
       ${repeat}
       ${expert}</div>`;
     const flow = `<div class="ag-dl-flowwrap" ${c.enabled ? "" : "hidden"}><div class="ag-dl-flowt">${esc(t("dlFlow"))}</div><div class="ag-dl-flow-box">${this._flowHtml()}</div></div>`;
@@ -469,12 +475,27 @@ export class GroupsUi {
     const quiet = c.stages.filter((n) => n < 3);
     const retry = round;
     if (quiet.length && repeating && elapsed < fail) {
-      rows.push({ at: null, cls: "again", icon: "history", title: t("dlFlowAgain", { every: fmtDur(retry), count: this._count(c), steps: quiet.map((n) => t(`dlStageShort${n}`)).join(" + ") }), note: "" });
+      rows.push({ at: null, cls: "again", icon: "history", title: t("dlFlowAgain", { every: this._dur(retry), count: this._count(c), steps: quiet.map((n) => t(`dlStageShort${n}`)).join(" + ") }), note: "" });
     } else if (c.stages.length) rows.push({ at: null, cls: "again", icon: "history", title: t("dlFlowNoAgain"), note: "" });
     rows.push({ at: fail, cls: "fail", icon: "alert", title: t("dlFlowEnd"), note: t("dlFlowEndNote") });
-    const line = (r) => `<li class="ag-dl-fl ${r.cls}"><span class="ag-dl-flt">${r.at === null ? "" : r.at === 0 ? esc(t("dlFlowNow")) : esc(fmtDur(r.at))}</span><span class="ag-dl-fld">${r.icon ? ic(r.icon, 14) : ""}</span>
+    const line = (r) => `<li class="ag-dl-fl ${r.cls}"><span class="ag-dl-flt">${r.at === null ? "" : r.at === 0 ? esc(t("dlFlowNow")) : esc(this._dur(r.at))}</span><span class="ag-dl-fld">${r.icon ? ic(r.icon, 14) : ""}</span>
       <span class="ag-dl-flx"><b>${esc(r.title)}</b>${r.note ? `<small>${esc(r.note)}</small>` : ""}</span></li>`;
     return `<ol class="ag-dl-fl-list">${rows.map(line).join("")}</ol>`;
+  }
+
+  // Dauer in der Zeitleiste und an den Pfeilen (1.189.0, Frist bis 365 Tage): höchstens zwei Einheiten, ab einem Tag in Tagen und Stunden ("4 T 18 h" statt
+  // "114 h 17 min 9 s", das in der Zeitleiste über die Symbole ragte); unter einer Stunde genau wie jede Dauer
+  _dur(seconds) {
+    const n = Math.max(0, Math.round(Number(seconds) || 0));
+    if (n < 3600) return fmtDur(n);
+    if (n < 86400) {
+      const m = Math.round(n / 60);
+      const h = Math.floor(m / 60);
+      return m % 60 ? `${h} h ${m % 60} min` : `${h} h`;
+    }
+    const hours = Math.round(n / 3600);
+    const d = Math.floor(hours / 24);
+    return this._t("dlDurDays", { d }) + (hours % 24 ? ` ${hours % 24} h` : "");
   }
 
   // Länge einer Runde wie der Server (`round_seconds`): Frist / (Anzahl + 1), nie unter 30 Sekunden; ohne Wiederholung die ganze Frist
@@ -492,9 +513,26 @@ export class GroupsUi {
     return { 1: own(1) ?? round * 0.25, 2: own(2) ?? round * 0.25, 3: own(3) ?? round * 0.5 };
   }
 
+  // Unter "Ausfall gilt nach" (1.189.0, Bildschirmfoto des Nutzers 2026-12-09: das Feld war nur rot, ohne Grund): rot der erlaubte Bereich bei einer ungültigen Frist,
+  // orange, wenn die Frist länger ist als der Abstand der Prüfungen (Speichern bleibt möglich: es ist eine Entscheidung, kein Fehler)
+  _failNote(c) {
+    if (!c.enabled) return "";
+    if (!dlFailOk(c.fail_after)) return `<small class="ag-dl-failbad">${ic("alert", 14)}<span>${esc(this._t("dlFailRange"))}</span></small>`;
+    const gap = dlGap(c);
+    if (Number.isFinite(gap) && dlSeconds(c.fail_after) > gap) {
+      // ganze Tage in Tagen ("28 Tage", nicht "672 h"), sonst wie jede Dauer im Formular
+      const days = gap % 86400 === 0 ? gap / 86400 : 0;
+      const text = days === 1 ? this._t("dlGapDay") : days ? this._t("dlGapDays", { n: days }) : this._dur(gap);
+      return `<small class="ag-warntext ag-dl-failgap">${ic("alert", 14)}<span>${esc(this._t("dlFailGap", { gap: text }))}</span></small>`;
+    }
+    return "";
+  }
+
   _redrawFlow() {
     const box = this._formDlg()?.querySelector(".ag-dl-flow-box");
     if (box && this.edit) box.innerHTML = this._flowHtml();
+    const note = this._formDlg()?.querySelector(".ag-dl-failnote");
+    if (note && this.edit) note.innerHTML = this._failNote(this.edit.dl);
     // Die Wartezeit an den Pfeilen zwischen den Stufen folgt beim Tippen (Frist und Anzahl ändern nur die Zeitleiste, nicht das ganze Formular)
     const c = this.edit?.dl;
     if (!c) return;
@@ -507,7 +545,7 @@ export class GroupsUi {
     }
     if (c.expert) return;
     this._formDlg().querySelectorAll(".ag-dl-then small").forEach((el, i) => {
-      el.textContent = waits && c.stages.includes(i + 1) ? this._t("dlThenIn", { time: fmtDur(waits[i + 1]) }) : this._t("dlThen");
+      el.textContent = waits && c.stages.includes(i + 1) ? this._t("dlThenIn", { time: this._dur(waits[i + 1]) }) : this._t("dlThen");
     });
   }
 

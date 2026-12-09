@@ -1044,7 +1044,7 @@
       if (msg.type === "alarmageddon/save_delivery") {
         const c = msg.config;
         const sec = (f) => f.value * { minutes: 60, hours: 3600, days: 86400 }[f.unit];
-        if (sec(c.fail_after) < 60 || sec(c.fail_after) > 14 * 86400) throw err("invalid_delivery");
+        if (sec(c.fail_after) < 60 || sec(c.fail_after) > 365 * 86400) throw err("invalid_delivery");
         if (!c.repeat || typeof c.repeat.enabled !== "boolean" || !Number.isInteger(c.repeat.count) || c.repeat.count < 1 || c.repeat.count > 500 || "retry" in c) throw err("invalid_delivery");
         if (c.every && (sec(c.every) < 60 || sec(c.every) > 365 * 86400)) throw err("invalid_delivery");
         window.__dl.cfg[msg.service] = JSON.parse(JSON.stringify(c));

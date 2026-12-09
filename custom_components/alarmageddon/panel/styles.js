@@ -2575,6 +2575,11 @@ button.ag-wf-prob { cursor: pointer; } button.ag-wf-prob:hover { background: col
 .ag-dl-stage:first-child { border-top: 0; }
 .ag-dl-stages .ag-dl-stage, .ag-dl-rep .ag-dl-stage { border-top: 0; }
 .ag-dl-rep { display: grid; gap: 14px; }
+/* Hinweis unter "Ausfall gilt nach" (1.189.0): rot der erlaubte Bereich, orange eine Frist länger als der Abstand der Prüfungen */
+.ag-dl-failnote:empty { display: none; }
+.ag-dl-failnote small { display: flex; gap: 8px; align-items: flex-start; }
+.ag-dl-failnote small svg { flex: none; margin-top: 2px; }
+.ag-dl-failbad { color: var(--ag-error); }
 /* Pfeil zwischen den Stufen (Variante A des Mockups empfangspruefung-stufen-v1): eine dünne Linie mit Pfeilspitze genau unter der Kachel, daneben "Keine Antwort? Dann ..."; kein Kreis, kein Rahmen, nichts sieht anklickbar aus */
 .ag-dl-then { display: flex; align-items: center; gap: 12px; height: 30px; margin: -4px 0; color: var(--ag-text2, color-mix(in srgb, var(--ag-text) 60%, transparent)); pointer-events: none; }
 .ag-dl-thenln { flex: none; width: var(--ag-tile, 40px); height: 100%; position: relative; }
@@ -2626,8 +2631,8 @@ button.ag-wf-prob { cursor: pointer; } button.ag-wf-prob:hover { background: col
 .ag-dl-flowwrap[hidden] { display: none; }
 .ag-dl-flowt { font-weight: 600; margin: 4px 0 10px; }
 .ag-dl-fl-list { list-style: none; margin: 0; padding: 0; display: grid; }
-.ag-dl-fl { display: grid; grid-template-columns: 58px 26px minmax(0, 1fr); align-items: start; position: relative; padding-bottom: 12px; }
-.ag-dl-fl::before { content: ""; position: absolute; left: 70px; top: 24px; bottom: 0; width: 2px; background: color-mix(in srgb, var(--ag-text) 18%, transparent); }
+.ag-dl-fl { display: grid; grid-template-columns: 76px 26px minmax(0, 1fr); align-items: start; position: relative; padding-bottom: 12px; }
+.ag-dl-fl::before { content: ""; position: absolute; left: 88px; top: 24px; bottom: 0; width: 2px; background: color-mix(in srgb, var(--ag-text) 18%, transparent); }
 .ag-dl-fl:last-child { padding-bottom: 0; }
 .ag-dl-fl:last-child::before { display: none; }
 .ag-dl-flt { font-size: 12.5px; opacity: .75; padding-top: 3px; white-space: nowrap; }

@@ -7,6 +7,18 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [1.189.0] - 2026-12-09
+
+### Geändert
+
+- Empfangsprüfung: "Ausfall gilt nach" und die Wartezeiten des Expertenmodus erlauben jetzt bis 365 Tage statt 14 (Wunsch des Nutzers). Ist die Frist länger als der Abstand zwischen zwei Prüfungen, sagt das ein oranger Hinweis unter dem Feld: solange eine Prüfung läuft, fallen die Prüfungen dazwischen aus (wie bisher, jetzt sichtbar). Ein Neustart von Home Assistant beendet eine laufende Prüfung ohne Ergebnis; mit einer langen Frist geschieht das häufiger.
+
+### Behoben
+
+- Empfangsprüfung: eine ungültige Frist färbte das Feld rot, ohne den Grund zu nennen. Jetzt steht der erlaubte Bereich rot unter dem Feld.
+- Empfangsprüfung: bei langen Fristen ragten die Zeiten der Zeitleiste "So läuft es ab" in die Symbole ("114 h 17 min 9 s"). Sie stehen jetzt in höchstens zwei Einheiten ("4 T 18 h"), ebenso an den Pfeilen zwischen den Stufen.
+- Empfangsprüfung: nach einer Prüfung, die länger dauerte als der Abstand zwischen zwei Prüfungen, meldete der Selbsttest die übersprungenen wöchentlichen, monatlichen oder vierteljährlichen Prüfungen als überfällig. Jetzt gelten die Zeiten, die während einer Prüfung verstrichen, bei jedem Rhythmus als erledigt, wie bisher schon beim eigenen Abstand.
+
 ## [1.188.2] - 2026-12-09
 
 ### Behoben
@@ -3944,6 +3956,7 @@ Erste Vorabversion: der Kern der Alarmanlage mit Unterstützung für Apple HomeK
 - **Neustart:** Zustand, Verzögerungen und Alarm laufen nach einem Neustart oder beim Ändern der Optionen weiter. Eine Eingangsverzögerung, die während des Neustarts abgelaufen ist, wird zum Alarm. Ein Sensor, der aus "nicht verfügbar" als offen zurückkommt, löst nicht aus.
 - **Sprachen:** Englisch und Deutsch.
 
+[1.189.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.189.0
 [1.188.2]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.188.2
 [1.188.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.188.1
 [1.188.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.188.0

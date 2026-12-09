@@ -121,11 +121,27 @@ for (const lang of ["de", "en"]) {
     await (await s.el('#ag-group select[data-grp="dl-rhythm"]')).selectOption("monthly");
     await (await s.el('#ag-group input[data-which="fail"]')).fill("0");
     check(`${tag}: Frist 0: Feld rot, Speichern gesperrt`, await s.ev("const d=r.getElementById('ag-group'); return d.querySelector('input[data-which=\"fail\"]').closest('.ag-dl-pair').classList.contains('bad') && d.querySelector('[data-grp=\"save\"]').disabled"));
+    // Seit 1.189.0 (Bildschirmfoto des Nutzers 2026-12-09: 30 Tage nur rot, ohne Grund): Frist bis 365 Tage; unter dem Feld steht rot der erlaubte Bereich, orange ein Hinweis, wenn die
+    // Frist länger ist als der Abstand der Prüfungen (Speichern bleibt dann möglich)
+    const note = () => s.ev("const n=r.querySelector('#ag-group .ag-dl-failnote'); const bad=n?.querySelector('.ag-dl-failbad'); const gap=n?.querySelector('.ag-dl-failgap'); const vis=(e) => !!e && e.getBoundingClientRect().height > 0; return { bad: vis(bad) ? bad.innerText.trim() : '', gap: vis(gap) ? gap.innerText.trim() : '', save: !r.querySelector('#ag-group [data-grp=\"save\"]').disabled }");
+    let n0 = await note();
+    check(`${tag}: Frist 0: darunter rot der erlaubte Bereich (1 Minute bis 365 Tage)`, /365/.test(n0.bad) && !n0.gap && !n0.save, JSON.stringify(n0));
     await (await s.el('#ag-group select[data-which="fail"]')).selectOption("days");
+    await (await s.el('#ag-group input[data-which="fail"]')).fill("366");
+    n0 = await note();
+    check(`${tag}: Frist 366 Tage: ungültig, rot der erlaubte Bereich, Speichern gesperrt`, /365/.test(n0.bad) && !n0.save, JSON.stringify(n0));
+    await (await s.el('#ag-group input[data-which="fail"]')).fill("30");
+    n0 = await note();
+    check(`${tag}: Frist 30 Tage bei "monatlich": gültig, Speichern frei, kein roter Text, aber der orange Hinweis nennt den Abstand (28 Tage)`, n0.save && !n0.bad && /28/.test(n0.gap), JSON.stringify(n0));
+    // Lange Fristen (1.189.0): die Zeiten der Zeitleiste stehen in höchstens zwei Einheiten ("1 T 10 h" statt "34 h 17 min 9 s") und ragen nie über ihre Spalte in die Symbole
+    const flow = await s.ev("const els=[...r.querySelectorAll('#ag-group .ag-dl-flt')].filter((e) => e.innerText.trim()); return { texts: els.map((e) => e.innerText.trim()), fit: els.every((e) => e.scrollWidth <= e.clientWidth + 1) }");
+    check(`${tag}: Frist 30 Tage: die Zeiten der Zeitleiste sind kurz (Tage und Stunden) und passen in ihre Spalte`, flow.fit && flow.texts.length >= 3 && flow.texts.every((x) => !/\bs$/.test(x) && x.split(" ").length <= 4) && flow.texts.some((x) => /\b(T|d)\b/.test(x)), JSON.stringify(flow));
     await (await s.el('#ag-group input[data-which="fail"]')).fill("15");
-    check(`${tag}: Frist 15 Tage (über 14): ungültig`, await s.ev("return r.querySelector('#ag-group [data-grp=\"save\"]').disabled"));
+    n0 = await note();
+    check(`${tag}: Frist 15 Tage bei "monatlich": gültig (bis 1.188.2 ungültig), kein Hinweis`, n0.save && !n0.bad && !n0.gap, JSON.stringify(n0));
     await (await s.el('#ag-group input[data-which="fail"]')).fill("2");
-    check(`${tag}: Frist 2 Tage: gültig, Speichern frei`, await s.ev("return !r.querySelector('#ag-group [data-grp=\"save\"]').disabled"));
+    n0 = await note();
+    check(`${tag}: Frist 2 Tage: gültig, Speichern frei, kein Hinweis`, n0.save && !n0.bad && !n0.gap, JSON.stringify(n0));
     // ----- Expertenmodus (1.108.0, Wunsch des Nutzers 2026-11-30): Schalter unten links in der Fusszeile; eigene Wartezeiten ersetzen den Text zwischen den Stufen; Fehler rot, nie still gekürzt -----
     // Stand hier: Frist 2 Tage, erneut versuchen an (3 Mal), Stufen 1, 2 und 3 -> automatisch Runde 12 h, Wartezeiten 3 h, 3 h, 6 h
     const ex = (js) => s.ev(`const d=r.getElementById('ag-group'); ${js}`);
