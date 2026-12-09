@@ -7,6 +7,19 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.0.0] - 2026-12-09
+
+### Changed
+
+- The side panel is now its own panel of Home Assistant (with Home Assistant 2026.9 or newer) and reaches the bottom edge of the screen, like the dashboards (wish of the user, report with screenshots: the dark strip at the very bottom was still there with 1.189.2). Home Assistant keeps that strip free below every iframe panel on purpose; an own panel may keep the space for the status bar and the home bar itself, which Home Assistant offers since 2026.9 ("handle_safe_area"). Now the plan, lists and the overview reach the bottom edge; only bottom bars, buttons and messages keep the space for the home bar. At the top the status bar sits on the background of the panel.
+- Instead of the header of Home Assistant there is an invisible bar with only the menu button (44 points, the smallest safe touch target), in the colour of the background. It opens the sidebar of Home Assistant and shows a dot for open notifications, like the button of Home Assistant. Like Home Assistant, it appears only where the sidebar is not visible: on the phone, or on the computer with the sidebar hidden. On the computer with a visible sidebar the panel starts directly with logo and alarm system. Bars that stay at the top while scrolling stick below it; nothing is covered.
+- Swiping in from the left edge opens the sidebar in the Companion app on the iPhone and iPad (on by default, setting "Gestures" of the app). The Android app has this gesture too, but without an action by default, and not when the gesture navigation of Android uses the left edge for "back"; the menu button is there for that.
+- With Home Assistant before 2026.9 the panel stays an iframe panel as before, with the header of Home Assistant and the strip at the bottom; nothing else changes there.
+
+### Removed
+
+- The workaround from 1.189.2 that stretched the frame of the panel over the strip at the bottom: it had no effect on the iPhone. The own panel replaces it.
+
 ## [1.189.2] - 2026-12-09
 
 ### Fixed
@@ -3969,6 +3982,7 @@ First pre-release: the alarm core with Apple HomeKit support. The graphical setu
 - **Restart:** state, delays and alarm continue after a restart or when the options change. An entry delay that ran out during the restart becomes an alarm. A sensor that comes back from "unavailable" as open does not trigger.
 - **Languages:** English and German.
 
+[2.0.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.0.0
 [1.189.2]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.189.2
 [1.189.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.189.1
 [1.189.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.189.0

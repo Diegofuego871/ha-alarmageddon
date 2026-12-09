@@ -1,15 +1,16 @@
-"""Seitenpanel: eingebautes iframe-Panel, einmal pro HA, egal wie viele Anlagen."""
+"""Seitenpanel: eigenes Panel (seit 2.0.0) oder eingebautes iframe-Panel, einmal pro HA, egal wie viele Anlagen."""
 
 from __future__ import annotations
 
 import asyncio
+import inspect
 import logging
 import re
 from pathlib import Path
 
 from aiohttp import web
 
-from homeassistant.components import frontend
+from homeassistant.components import frontend, panel_custom
 from homeassistant.components.http import KEY_HASS, HomeAssistantView, StaticPathConfig
 from homeassistant.core import HomeAssistant
 
@@ -24,6 +25,8 @@ from .const import (
     SOUNDS_URL_PATH,
     DATA_STATIC,
     PANEL_DIR,
+    PANEL_ELEMENT,
+    PANEL_ENTRY_FILE,
     PANEL_HTML_FILE,
     PANEL_ICON,
     PANEL_STATIC_URL_PATH,
@@ -34,6 +37,7 @@ from .const import (
 
 _LOGGER = logging.getLogger(__name__)
 PANEL_PAGE_URL = f"{PANEL_STATIC_URL_PATH}/{PANEL_HTML_FILE}?v={PANEL_VERSION}"
+PANEL_MODULE_URL = f"{PANEL_STATIC_URL_PATH}/{PANEL_ENTRY_FILE}?v={PANEL_VERSION}"
 CARD_URL = f"{PANEL_STATIC_URL_PATH}/card.js?v={PANEL_VERSION}"
 
 
@@ -109,15 +113,33 @@ async def _register(hass: HomeAssistant) -> None:
         icon = Path(__file__).parent / "brand" / "icon.png"
         await hass.http.async_register_static_paths([StaticPathConfig(ICON_URL_PATH, str(icon), True)])
         hass.data[DATA_ICON] = True
-    frontend.async_register_built_in_panel(
-        hass,
-        component_name="iframe",
-        sidebar_title=PANEL_TITLE,
-        sidebar_icon=PANEL_ICON,
-        frontend_url_path=PANEL_URL_PATH,
-        config={"url": PANEL_PAGE_URL},
-        require_admin=True,
-    )
+    if handles_safe_area():
+        # Seit 2.0.0 (Wunsch des Nutzers 2026-12-09, Mockup eigenes-panel-v1, Variante D): ein eigenes Panel, das bis an den unteren Rand
+        # reicht. Ein iframe-Panel lässt Home Assistant seit 2026.8 absichtlich über dem Home-Balken enden (ha-panel-iframe); mit
+        # handle_safe_area hält das Panel die Abstände selbst frei und zeichnet seinen Menüknopf selbst. embed_iframe: das Panel läuft wie
+        # bisher in einem eigenen Dokument (eigene Stile, eigenes Scrollen); Home Assistant schreibt die Abstände dort hinein.
+        await panel_custom.async_register_panel(
+            hass,
+            frontend_url_path=PANEL_URL_PATH,
+            webcomponent_name=PANEL_ELEMENT,
+            sidebar_title=PANEL_TITLE,
+            sidebar_icon=PANEL_ICON,
+            module_url=PANEL_MODULE_URL,
+            embed_iframe=True,
+            require_admin=True,
+            handle_safe_area=True,
+        )
+    else:
+        # Home Assistant vor 2026.9 kennt handle_safe_area nicht: eingebautes iframe-Panel wie bis 1.189.x (Kopf und Abstände von Home Assistant)
+        frontend.async_register_built_in_panel(
+            hass,
+            component_name="iframe",
+            sidebar_title=PANEL_TITLE,
+            sidebar_icon=PANEL_ICON,
+            frontend_url_path=PANEL_URL_PATH,
+            config={"url": PANEL_PAGE_URL},
+            require_admin=True,
+        )
     hass.data[DATA_PANEL] = True
     _register_cards(hass)
 
@@ -134,6 +156,14 @@ def _register_cards(hass: HomeAssistant) -> None:
         hass.data[DATA_CARDS] = True
     except Exception:  # noqa: BLE001 - die Karten sind Zusatz
         _LOGGER.exception("The dashboard cards could not be registered; the alarm system and the panel run without them")
+
+
+def handles_safe_area() -> bool:
+    """Kennt diese Version von Home Assistant eigene Panels, die die Abstände selbst freihalten (ab 2026.9)? Im Zweifel nein: dann iframe-Panel."""
+    try:
+        return "handle_safe_area" in inspect.signature(panel_custom.async_register_panel).parameters
+    except (TypeError, ValueError):
+        return False
 
 
 def async_remove_panel(hass: HomeAssistant) -> None:

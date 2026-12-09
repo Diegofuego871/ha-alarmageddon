@@ -12,6 +12,7 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry
 from custom_components.alarmageddon.code import hash_code
 from custom_components.alarmageddon.const import PANEL_URL_PATH
 from custom_components.alarmageddon.devices import system_device
+from custom_components.alarmageddon.panel import handles_safe_area
 
 from .conftest import ALARM, FRONT_DOOR, MOTION, WINDOW, setup_alarm
 
@@ -26,7 +27,8 @@ async def test_one_panel_for_several_systems(hass: HomeAssistant) -> None:
     garage = await setup_alarm(hass, "Garage")
     assert _panel_registered(hass)
     panel = hass.data["frontend_panels"][PANEL_URL_PATH]
-    assert panel.component_name == "iframe" and panel.require_admin
+    # Seit 2.0.0: eigenes Panel, wo Home Assistant handle_safe_area kennt (ab 2026.9), sonst iframe-Panel wie bisher
+    assert panel.component_name == ("custom" if handles_safe_area() else "iframe") and panel.require_admin
     await hass.config_entries.async_unload(haus.entry_id)
     assert _panel_registered(hass)
     await hass.config_entries.async_unload(garage.entry_id)

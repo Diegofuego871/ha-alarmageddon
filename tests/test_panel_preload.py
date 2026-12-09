@@ -14,17 +14,28 @@ PANEL = pathlib.Path(__file__).resolve().parents[1] / "custom_components" / "ala
 
 
 def _preloaded() -> set[str]:
-    html = (PANEL / "panel.html").read_text(encoding="utf-8")
-    block = re.search(r"const MODULES = \[(.*?)\];", html, re.S)
-    assert block, "die Liste MODULES fehlt in panel.html"
+    # Seit 2.0.0 in frame.js, gemeinsam für panel.html (iframe-Panel) und entry.js (eigenes Panel)
+    source = (PANEL / "frame.js").read_text(encoding="utf-8")
+    block = re.search(r"export const MODULES = \[(.*?)\];", source, re.S)
+    assert block, "die Liste MODULES fehlt in frame.js"
     return set(re.findall(r'"([a-z-]+)"', block.group(1)))
 
 
 def test_every_module_of_the_panel_is_preloaded() -> None:
     # card.js und plancard.js gehören nicht zum Panel: Home Assistant lädt card.js für die Dashboard-Karten selbst, die Karte "Plan" (1.151.0)
     # holt ihr Modul erst, wenn ein Dashboard sie zeigt
-    files = {path.stem for path in PANEL.glob("*.js")} - {"card", "plancard"}
+    # entry.js und frame.js sind der Einstieg selbst (2.0.0): sie laufen vor der Liste
+    files = {path.stem for path in PANEL.glob("*.js")} - {"card", "plancard", "entry", "frame"}
     assert _preloaded() == files
+
+
+@pytest.mark.parametrize("entry", ["panel.html", "entry.js"])
+def test_both_entries_preload_and_take_the_theme(entry: str) -> None:
+    """Beide Einstiege (iframe-Panel und eigenes Panel, 2.0.0) holen frame.js mit dem Cache-Buster, melden die Module vorab an und übernehmen das Design."""
+    source = (PANEL / entry).read_text(encoding="utf-8")
+    assert "./frame.js${" in source
+    assert "preload(document" in source
+    assert "watchTheme(window)" in source
 
 
 def test_the_panel_imports_its_modules_together() -> None:

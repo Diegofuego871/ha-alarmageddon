@@ -73,6 +73,8 @@ export const CSS = `
   /* Unterer Sicherheitsabstand (Home-Balken des iPhones). Seit 1.189.1 setzt das Panel ihn auf 0, wenn Home Assistant das iframe schon über dem Balken
      enden lässt (hass-subpage hält den Bereich selbst frei): sonst fehlte der Platz doppelt (Meldung des Nutzers 2026-12-09) */
   --ag-sb: env(safe-area-inset-bottom, 0px);
+  /* Oberer Sicherheitsabstand (Statusleiste): nur im eigenen Panel (2.0.0), im iframe-Panel liegt der Kopf von Home Assistant darüber */
+  --ag-st: 0px;
   --ag-card: var(--card-background-color, #fff);
   --ag-bg: var(--primary-background-color, #f4f6f9);
   --ag-text: var(--primary-text-color, #1f2328);
@@ -358,6 +360,24 @@ dialog.ag-dlg[open] > .ag-dlg-body { overflow: auto; min-height: 0; overscroll-b
 .ag-toast-act { flex: none; padding: 4px 4px; border: 0; background: none; color: #8ecbff; font: inherit; font-weight: 600; cursor: pointer; text-transform: none; }
 .ag-toast-act:hover { text-decoration: underline; }
 .ag-root { position: relative; display: flex; flex-direction: column; height: 100%; }
+/* Eigenes Panel (2.0.0, handle_safe_area): Home Assistant zeichnet keinen Kopf und hält keine Abstände frei; es schreibt sie als --safe-area-inset-* in das
+   Dokument des Panels. Oben die Statusleiste in der Hintergrundfarbe, links und rechts die Ränder (Querformat), unten reicht der Inhalt bis an den Rand
+   und nur Fusszeilen, Knöpfe und Meldungen halten den Home-Balken frei (--ag-sb). */
+:host([own-head]) { --ag-sb: var(--safe-area-inset-bottom, 0px); --ag-st: var(--safe-area-inset-top, 0px); box-sizing: border-box;
+  padding: 0 var(--safe-area-inset-right, 0px) 0 var(--safe-area-inset-left, 0px); }
+:host([own-head]) .ag-root { padding-top: var(--ag-st); }
+/* Unsichtbare Leiste mit dem Menüknopf (Mockup eigenes-panel-v1, Variante D, Entscheid des Nutzers 2026-12-09): so klein wie möglich (44 px, die kleinste
+   sichere Trefferfläche), in der Hintergrundfarbe; feste Leisten kleben darunter, nichts wird verdeckt. Nur wenn Home Assistant den Knopf auch zeigen würde. */
+.ag-menubar { display: none; flex: none; height: 44px; align-items: center; padding: 0 calc(var(--ag-px, 12px) - 10px); background: var(--ag-bg); }
+:host([menu]) .ag-menubar { display: flex; --ag-px: 12px; }
+:host([menu]:not([narrow])) .ag-menubar { --ag-px: max(24px, calc((100vw - 1680px) / 2)); }
+.ag-menubtn { position: relative; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--ag-text); display: grid;
+  place-items: center; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+@media (hover: hover) and (pointer: fine) { .ag-menubtn:hover { background: var(--ag-hover); } }
+.ag-menubtn:focus-visible { outline: 2px solid var(--ag-primary); outline-offset: 0; }
+.ag-menudot { display: none; position: absolute; top: 7px; right: 7px; width: 12px; height: 12px; border-radius: 50%; box-sizing: border-box;
+  background: var(--accent-color, #ff9800); border: 2px solid var(--ag-bg); pointer-events: none; }
+.ag-menubtn.has .ag-menudot { display: block; }
 
 /* Handy (Companion App): einspaltig, Reiter mit Symbol und kurzem Text (Entscheid des Nutzers) */
 :host([narrow]) .ag-content { padding: 0 var(--ag-px) calc(24px + var(--ag-sb)); gap: 12px; }
@@ -371,8 +391,8 @@ dialog.ag-dlg[open] > .ag-dlg-body { overflow: auto; min-height: 0; overscroll-b
 /* Handy: jedes Fenster füllt den Bildschirm (kein Rand oben, kein verschenkter Platz). X oben rechts, die Leiste mit den Knöpfen
    ganz unten: sie steht ausserhalb des scrollenden Inhalts (alarmageddon-panel.js dock) und bewegt sich darum nie, auch nicht beim
    Ziehen über das Ende hinaus. Nur die kurzen Rückfragen (Verwerfen, Bestätigen) bleiben ein Blatt von unten. */
-:host([narrow]) dialog.ag-dlg { margin: 0; width: 100vw; max-width: 100vw; height: 100dvh; max-height: 100dvh; border-radius: 0; padding-bottom: 0; }
-:host([narrow]) dialog.ag-dlg[open] { max-height: 100dvh; }
+:host([narrow]) dialog.ag-dlg { margin: var(--ag-st) 0 0; width: 100vw; max-width: 100vw; height: calc(100dvh - var(--ag-st)); max-height: calc(100dvh - var(--ag-st)); border-radius: 0; padding-bottom: 0; }
+:host([narrow]) dialog.ag-dlg[open] { max-height: calc(100dvh - var(--ag-st)); }
 :host([narrow]) dialog.ag-dlg[open] > .ag-dlg-body { flex: 1; overscroll-behavior: none; }
 :host([narrow]) dialog.ag-dlg > .ag-dlg-btns { position: static; flex: none; margin: 0; padding: 12px 16px calc(12px + var(--ag-sb)); }
 /* Drei Knöpfe passen nebeneinander (schmalere Polster); reicht der Platz auf einem sehr schmalen Handy nicht, brechen sie um statt abgeschnitten zu werden */

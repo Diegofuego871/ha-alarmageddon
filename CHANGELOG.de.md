@@ -7,6 +7,19 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [2.0.0] - 2026-12-09
+
+### Geändert
+
+- Das Seitenpanel ist jetzt ein eigenes Panel von Home Assistant (mit Home Assistant 2026.9 oder neuer) und reicht bis an den unteren Rand des Bildschirms, wie die Dashboards (Wunsch des Nutzers, Meldung mit Bildschirmfotos: der dunkle Streifen ganz unten war mit 1.189.2 noch da). Home Assistant hält diesen Streifen unter jedem iframe-Panel absichtlich frei; ein eigenes Panel darf die Abstände für Statusleiste und Home-Balken selbst freihalten, das bietet Home Assistant seit 2026.9 an ("handle_safe_area"). Jetzt reichen Plan, Listen und Übersicht bis an den unteren Rand; nur Fusszeilen, Knöpfe und Meldungen halten den Platz für den Home-Balken frei. Oben liegt die Statusleiste auf dem Hintergrund des Panels.
+- Statt des Kopfs von Home Assistant gibt es eine unsichtbare Leiste nur mit dem Menüknopf (44 pt, die kleinste sichere Trefferfläche), in der Farbe des Hintergrunds. Er öffnet die Seitenleiste von Home Assistant und zeigt einen Punkt für offene Mitteilungen, wie der Knopf von Home Assistant. Wie bei Home Assistant erscheint er nur, wo die Seitenleiste nicht zu sehen ist: am Handy, oder am Computer mit ausgeblendeter Seitenleiste. Am Computer mit sichtbarer Seitenleiste beginnt das Panel direkt mit Logo und Anlage. Leisten, die beim Scrollen oben stehen bleiben, kleben darunter; nichts wird verdeckt.
+- Wischen vom linken Rand öffnet die Seitenleiste in der Companion-App am iPhone und iPad (ab Werk an, Einstellung "Gesten" der App). Die Android-App kennt diese Geste ebenfalls, ab Werk aber ohne Aktion, und nicht, wenn die Gestensteuerung von Android den linken Rand für "Zurück" nutzt; dafür ist der Menüknopf da.
+- Mit Home Assistant vor 2026.9 bleibt das Panel ein iframe-Panel wie bisher, mit dem Kopf von Home Assistant und dem Streifen unten; sonst ändert sich dort nichts.
+
+### Entfernt
+
+- Der Umweg aus 1.189.2, der den Rahmen des Panels über den Streifen unten verlängerte: er wirkte am iPhone nicht. Das eigene Panel ersetzt ihn.
+
 ## [1.189.2] - 2026-12-09
 
 ### Behoben
@@ -3969,6 +3982,7 @@ Erste Vorabversion: der Kern der Alarmanlage mit Unterstützung für Apple HomeK
 - **Neustart:** Zustand, Verzögerungen und Alarm laufen nach einem Neustart oder beim Ändern der Optionen weiter. Eine Eingangsverzögerung, die während des Neustarts abgelaufen ist, wird zum Alarm. Ein Sensor, der aus "nicht verfügbar" als offen zurückkommt, löst nicht aus.
 - **Sprachen:** Englisch und Deutsch.
 
+[2.0.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.0.0
 [1.189.2]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.189.2
 [1.189.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.189.1
 [1.189.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.189.0

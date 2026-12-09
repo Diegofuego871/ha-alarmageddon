@@ -1521,8 +1521,27 @@
   // ?admin=0: ein Benutzer ohne Administratorrechte (nur für die Dashboard-Karte "Plan"; das Panel gibt es für ihn nicht)
   const IS_ADMIN = params.get("admin") !== "0";
   function makeHass() {
-    return { states: { ...states }, services: SERVICES, entities: { ...entities }, language: lang, locale: { language: lang }, user: { id: "u_leo", name: "Leo", is_admin: IS_ADMIN }, themes: { darkMode: params.get("theme") === "dark" }, callWS, fetchWithAuth: (path, init) => window.hass_fetchWithAuth(path, init) };
+    return { states: { ...states }, services: SERVICES, entities: { ...entities }, language: lang, locale: { language: lang }, user: { id: "u_leo", name: "Leo", is_admin: IS_ADMIN }, themes: { darkMode: params.get("theme") === "dark" }, callWS, fetchWithAuth: (path, init) => window.hass_fetchWithAuth(path, init),
+      // Eigenes Panel (2.0.0): Seitenleiste von Home Assistant (?sidebar=always_hidden), Kioskmodus, Mitteilungen über die Verbindung (?notes=1)
+      dockedSidebar: params.get("sidebar") || "docked", kioskMode: params.get("kiosk") === "1", connection: SIM_CONN };
   }
+  // Mitteilungen von Home Assistant (persistent_notification/subscribe) wie im Frontend; Tests: window.__note(id) fügt hinzu, window.__unnote(id) entfernt
+  window.__notes = params.get("notes") === "1" ? { n1: { notification_id: "n1", title: "Neue Version", message: "Erfunden", created_at: "2026-12-09T10:00:00Z" } } : {};
+  window.__noteSubs = [];
+  window.__noteUnsubs = 0;
+  var SIM_CONN = {
+    subscribeMessage(cb, msg) {
+      if (msg?.type !== "persistent_notification/subscribe") return Promise.resolve(() => {});
+      window.__noteSubs.push(cb);
+      setTimeout(() => cb({ type: "current", notifications: { ...window.__notes } }), 0);
+      return Promise.resolve(() => {
+        window.__noteUnsubs += 1;
+        window.__noteSubs = window.__noteSubs.filter((x) => x !== cb);
+      });
+    },
+  };
+  window.__note = (id) => { const n = { notification_id: id, title: id, message: "", created_at: "2026-12-09T10:00:00Z" }; window.__notes[id] = n; for (const cb of window.__noteSubs) cb({ type: "added", notifications: { [id]: n } }); };
+  window.__unnote = (id) => { const n = window.__notes[id]; delete window.__notes[id]; for (const cb of window.__noteSubs) cb({ type: "removed", notifications: { [id]: n } }); };
   // Eigene Töne (1.39.0): die Liste des Servers und das Hochladen per HTTP (hass.fetchWithAuth); Regeln wie auf dem Server in klein
   window.__customSounds = params.get("sounds") === "1" ? [{ id: "custom_0123456789ab", name: "Haustür-Sirene", seconds: 4.2, size: 370000, url: "/alarmageddon_custom/custom_0123456789ab.wav" }] : [];
   window.__uploads = [];
@@ -1766,7 +1785,50 @@
       frame.style.cssText = "height: 100%; flex: none;";
       sub.appendChild(frame);
     }
-    document.getElementById("panel-frame").src = "/alarmageddon_panel/panel.html?v=sim";
+    if (sp > 0 || params.get("iframe") === "1") document.getElementById("panel-frame").src = "/alarmageddon_panel/panel.html?v=sim";
+    else mountCustomPanel();
+  }
+  // Eigenes Panel wie ab Home Assistant 2026.9 (2.0.0, panel_custom mit embed_iframe und handle_safe_area): kein Kopf von Home Assistant, ein leeres iframe
+  // über die ganze Höhe, darin das Modul entry.js als <script type="module">, danach das Element mit hass, narrow, panel und route. Die Abstände schreibt Home
+  // Assistant als --safe-area-inset-* in das Dokument (?inset=oben,unten in px). ?early=1: das Element entsteht vor dem Laden des Moduls (Aufwerten).
+  // Ein Tipp auf den Menüknopf zählt window.__menuToggles. ?iframe=1: das iframe-Panel bis 1.189.x (panel.html, Kopf von Home Assistant).
+  function mountCustomPanel() {
+    document.querySelector(".hahead").style.display = "none";
+    const frame = document.getElementById("panel-frame");
+    const doc = frame.contentWindow.document;
+    doc.open();
+    doc.write("<!doctype html><html><head></head><body></body></html>");
+    doc.close();
+    const [top, bottom] = String(params.get("inset") || "0,0").split(",").map((n) => Number(n) || 0);
+    const root = doc.documentElement.style;
+    root.setProperty("--safe-area-inset-top", `${top}px`);
+    root.setProperty("--safe-area-inset-bottom", `${bottom}px`);
+    root.setProperty("--safe-area-inset-left", "0px");
+    root.setProperty("--safe-area-inset-right", "0px");
+    window.__insets = (t, b) => { root.setProperty("--safe-area-inset-top", `${t}px`); root.setProperty("--safe-area-inset-bottom", `${b}px`); };
+    const ha = document.querySelector("home-assistant");
+    let el = null;
+    const make = () => {
+      el = doc.createElement("alarmageddon-panel");
+      el.narrow = window.innerWidth <= 870;
+      el.panel = { url_path: "alarmageddon", title: "Alarmageddon", component_name: "custom" };
+      el.route = { prefix: "/alarmageddon", path: "" };
+      el.hass = ha.hass;
+      el.addEventListener("hass-toggle-menu", () => { window.__menuToggles = (window.__menuToggles || 0) + 1; });
+      doc.body.appendChild(el);
+    };
+    window.__menuToggles = 0;
+    if (params.get("early") === "1") make();
+    const script = doc.createElement("script");
+    script.type = "module";
+    script.src = "/alarmageddon_panel/entry.js?v=sim";
+    script.onload = () => {
+      if (!el) make();
+      let last = ha.hass;
+      setInterval(() => { if (ha.hass && ha.hass !== last) { last = ha.hass; el.hass = ha.hass; } }, 50);
+      window.addEventListener("resize", () => { el.narrow = window.innerWidth <= 870; });
+    };
+    doc.head.appendChild(script);
   }
   // ?churn=ms: laufend wechselnde Messwerte (jedes Mal ein neues hass-Objekt, wie im echten Home Assistant)
   if (HOUSE && Number(params.get("churn"))) {

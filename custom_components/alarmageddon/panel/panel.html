@@ -29,30 +29,16 @@
 <body>
 <alarmageddon-panel></alarmageddon-panel>
 <script type="module">
-  // Home Assistant bettet diese Seite als eingebautes iframe-Panel ein
+  // Home Assistant vor 2026.9 bettet diese Seite als eingebautes iframe-Panel ein (ab 2026.9 ist Alarmageddon ein eigenes Panel, entry.js)
   // (gleiche Herkunft, Sandbox mit allow-same-origin und allow-scripts).
   // Die Seite baut keine eigene Verbindung auf, sondern nutzt das hass-
   // Objekt des Elternfensters: dieselbe, bereits angemeldete WebSocket-
   // Verbindung für callWS und dieselbe Sprache wie die HA-Oberfläche.
 
-  // Farben, die das Panel per var(--...) nutzt. CSS-Variablen erben nicht
-  // über die Dokumentgrenze eines iframes; ohne diese Übernahme wäre das
-  // Panel auch im dunklen Design hell.
-  const THEME_VARS = [
-    "--primary-background-color",
-    "--secondary-background-color",
-    "--card-background-color",
-    "--primary-text-color",
-    "--secondary-text-color",
-    "--disabled-text-color",
-    "--divider-color",
-    "--error-color",
-    "--warning-color",
-    "--primary-color",
-    "--success-color",
-    "--ha-font-family-body",
-    "--paper-font-body1_-_font-family",
-  ];
+  // Farben des Designs übernehmen und alle Module gleichzeitig anfordern (seit 2.0.0 in frame.js, gemeinsam mit dem eigenen Panel entry.js)
+  const { preload, watchTheme } = await import(`./frame.js${location.search}`);
+  watchTheme(window);
+  preload(document, location.href, location.search);
 
   function parentHass() {
     try {
@@ -63,45 +49,7 @@
     }
   }
 
-  // Werte am iframe-Element im Elternfenster lesen statt am <html>: dort
-  // sind alle Variablen aufgelöst, die HA entlang des Pfads bis zum Panel
-  // setzt - genau die, die das Panel als Custom Panel geerbt hätte.
-  function syncTheme() {
-    let cs;
-    try {
-      const source = window.frameElement || window.parent.document.documentElement;
-      cs = window.parent.getComputedStyle(source);
-    } catch (err) {
-      return;
-    }
-    const style = document.documentElement.style;
-    for (const name of THEME_VARS) {
-      const value = cs.getPropertyValue(name).trim();
-      if (value) style.setProperty(name, value);
-      else style.removeProperty(name);
-    }
-    // Native Bedienelemente (Auswahllisten, Suchfeld) passend hell/dunkel.
-    style.colorScheme = cs.colorScheme || "";
-  }
-
-  syncTheme();
-
-  // Gleicher Cache-Buster wie an dieser Seite (?v=...), damit nach einem
-  // Update nie eine alte JS-Datei zur neuen Seite geladen wird. Erst nach
-  // dem Import ist das Element definiert - hass vorher zu setzen, würde
-  // den Setter der Klasse umgehen.
-  //
-  // Alle Module des Panels gleichzeitig anfordern (1.58.0). Sie importieren einander der Reihe nach; ohne diese Hinweise
-  // holte der Browser 15 Dateien nacheinander, jede erst nach der vorigen (über eine langsame Verbindung mehrere Sekunden
-  // bis zur Übersicht). Neue Datei unter panel/: hier eintragen (tests/test_panel_preload.py prüft die Liste).
-  const MODULES = ["alarmageddon-panel", "strings", "styles", "common", "loader", "list", "sensors", "system", "customsounds",
-    "routines", "actions", "monitor", "notify", "log", "sensorview", "selftest", "healthcheck", "healthlog", "delivery", "groups", "celebrate", "wizard", "xfer", "plan", "planedit", "planalign", "planrooms", "replay", "seg"];
-  for (const name of MODULES) {
-    const link = document.createElement("link");
-    link.rel = "modulepreload";
-    link.href = `./${name}.js${location.search}`;
-    document.head.appendChild(link);
-  }
+  // Erst nach dem Import ist das Element definiert - hass vorher zu setzen, würde den Setter der Klasse umgehen.
   await import(`./alarmageddon-panel.js${location.search}`);
 
   const el = document.querySelector("alarmageddon-panel");
@@ -139,23 +87,8 @@
     }, 200);
   }
 
-  // HA ersetzt sein hass-Objekt bei jeder Änderung; regelmässig nachziehen
-  // hält Sprache und Verbindung aktuell. Ein Designwechsel in HA ändert
-  // Attribute am <html> des Elternfensters - der Observer übernimmt ihn
-  // sofort, das Intervall fängt alles andere ab.
+  // HA ersetzt sein hass-Objekt bei jeder Änderung; regelmässig nachziehen hält Sprache und Verbindung aktuell.
   setInterval(applyHass, 250);
-  setInterval(syncTheme, 5000);
-
-  try {
-    const themeObserver = new MutationObserver(syncTheme);
-    themeObserver.observe(window.parent.document.documentElement, {
-      attributes: true,
-      attributeFilter: ["style", "class"],
-    });
-    window.addEventListener("pagehide", () => themeObserver.disconnect());
-  } catch (err) {
-    // Ohne Zugriff aufs Elternfenster bleibt es beim Intervall.
-  }
 </script>
 </body>
 </html>

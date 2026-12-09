@@ -45,6 +45,9 @@ class AlarmageddonPanel extends HTMLElement {
     super();
     this._root = this.attachShadow({ mode: "open" });
     this._hass = null;
+    // Eigenes Panel (seit 2.0.0, entry.js): eigener Menüknopf und eigene Abstände; im iframe-Panel zeichnet Home Assistant beides
+    this._ownHead = !!globalThis.__agOwnHead;
+    this._haNarrow = false;
     this._data = null;
     this._awayAtStart = this._awayLong(); // die Standardansicht gilt, sobald die Ansicht des Geräts bekannt ist (connectedCallback)
     this._tab = this._loadPref("tab", "overview");
@@ -92,6 +95,7 @@ class AlarmageddonPanel extends HTMLElement {
       this._init();
       return;
     }
+    this._syncMenu();
     // Wird bei jeder Zustandsänderung in HA aufgerufen: nur günstige Arbeit (LEARNINGS)
     if (this.sensors.paint) return; // während des Ziehens nichts neu aufbauen
     const [hard, soft] = this._stateSigs();
@@ -119,13 +123,81 @@ class AlarmageddonPanel extends HTMLElement {
     return this._hass;
   }
 
+  // Eigenes Panel (2.0.0): Home Assistant setzt narrow (schmale Ansicht, dann zeigt es den Menüknopf), panel und route als Eigenschaften
+  set narrow(value) {
+    this._haNarrow = !!value;
+    this._syncMenu();
+  }
+
+  get narrow() {
+    return this._haNarrow;
+  }
+
+  // Home Assistant lädt entry.js über ein <script type="module">; dessen load-Ereignis kann vor dem Ende des await auf oberster Ebene kommen. Dann
+  // setzt es hass, narrow, panel und route auf das Element, bevor die Klasse definiert ist: als eigene Werte, die die Setter verdecken. Beim Aufwerten
+  // gehen sie darum einmal durch die Setter (Muster "upgrade property").
+  connectedCallback() {
+    for (const key of ["hass", "narrow", "panel", "route"]) {
+      if (Object.prototype.hasOwnProperty.call(this, key)) {
+        const value = this[key];
+        delete this[key];
+        this[key] = value;
+      }
+    }
+  }
+
+  // Menüknopf (2.0.0, Mockup eigenes-panel-v1, Variante D): wie bei Home Assistant nur in der schmalen Ansicht oder bei ausgeblendeter Seitenleiste,
+  // nie im Kioskmodus und nie, wenn die App die Seitenleiste selbst zeigt (hasSidebar). Der Punkt zeigt offene Mitteilungen.
+  _syncMenu() {
+    const h = this._hass;
+    const show = !!(this._ownHead && h && !h.kioskMode && h.auth?.external?.config?.hasSidebar !== true && (this._haNarrow || h.dockedSidebar === "always_hidden"));
+    if (show !== this.hasAttribute("menu")) this.toggleAttribute("menu", show);
+    if (show) this._watchNotes();
+    else this._unwatchNotes();
+  }
+
+  _watchNotes() {
+    const conn = this._hass?.connection;
+    if (this._notesSub || !conn?.subscribeMessage) return;
+    const notes = {};
+    const paint = () => this._root.querySelector(".ag-menubtn")?.classList.toggle("has", Object.keys(notes).length > 0);
+    try {
+      this._notesSub = Promise.resolve(
+        conn.subscribeMessage((msg) => {
+          if (msg?.type === "removed") for (const id of Object.keys(msg.notifications || {})) delete notes[id];
+          else Object.assign(notes, msg?.notifications || {});
+          paint();
+        }, { type: "persistent_notification/subscribe" }),
+      ).catch(() => null);
+    } catch {
+      this._notesSub = null;
+    }
+  }
+
+  _unwatchNotes() {
+    const sub = this._notesSub;
+    this._notesSub = null;
+    if (sub) sub.then((unsub) => (typeof unsub === "function" ? unsub() : null)).catch(() => null);
+    this._root.querySelector(".ag-menubtn")?.classList.remove("has");
+  }
+
+  // Der Menüknopf öffnet die Seitenleiste von Home Assistant: das Ereignis geht an das Element, Home Assistant leitet es aus dem iframe weiter
+  _toggleMenu() {
+    this.dispatchEvent(new CustomEvent("hass-toggle-menu", { bubbles: true, composed: true }));
+  }
+
   _init() {
-    this._root.innerHTML = `<style>${CSS}</style><div class="ag-root"><div class="ag-content"></div>
+    this._root.innerHTML = `<style>${CSS}</style><div class="ag-root"><div class="ag-menubar"><button type="button" class="ag-menubtn" data-act="ha-menu"><svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true"><path d="M3,6H21V8H3V6M3,11H21V13H3V11M3,16H21V18H3V16Z"/></svg><span class="ag-menudot"></span></button></div><div class="ag-content"></div>
       <dialog class="ag-dlg" id="ag-code"></dialog><dialog class="ag-dlg" id="ag-rename"></dialog><dialog class="ag-dlg" id="ag-add"></dialog><dialog class="ag-dlg ag-wide" id="ag-accent"></dialog><dialog class="ag-dlg" id="ag-reset"></dialog><dialog class="ag-dlg" id="ag-delete"></dialog><dialog class="ag-dlg ag-cfdlg" id="ag-discard"></dialog><dialog class="ag-dlg" id="ag-view"></dialog>
       <dialog class="ag-dlg ag-wide" id="ag-presets"></dialog><dialog class="ag-dlg ag-wide" id="ag-papply"></dialog><dialog class="ag-dlg ag-wide" id="ag-rtlist"></dialog><dialog class="ag-dlg ag-wide" id="ag-bklist"></dialog><dialog class="ag-dlg ag-wide" id="ag-cslist"></dialog><dialog class="ag-dlg ag-wide" id="ag-codelist"></dialog><dialog class="ag-dlg ag-wide" id="ag-grouplist"></dialog><dialog class="ag-dlg ag-wide" id="ag-group"></dialog><dialog class="ag-dlg ag-wide ag-svdlg" id="ag-dlview"></dialog><dialog class="ag-dlg ag-sheetdlg" id="ag-sheet"></dialog>
       <dialog class="ag-dlg ag-wide" id="ag-ntex"></dialog><dialog class="ag-dlg ag-wide" id="ag-step"></dialog><dialog class="ag-dlg ag-wide" id="ag-xfer"></dialog><dialog class="ag-dlg ag-wide" id="ag-mon"></dialog><dialog class="ag-dlg ag-wide" id="ag-monstep"></dialog><dialog class="ag-dlg" id="ag-codes"></dialog><dialog class="ag-dlg ag-cfdlg" id="ag-confirm"></dialog><dialog class="ag-dlg ag-wide" id="ag-pick"></dialog><dialog class="ag-dlg ag-wide ag-svdlg" id="ag-sensor"></dialog><dialog class="ag-dlg ag-wide" id="ag-selftest"></dialog><dialog class="ag-dlg ag-wide" id="ag-stchecked"></dialog><dialog class="ag-dlg ag-wide" id="ag-hclist"></dialog><dialog class="ag-dlg ag-wide ag-svdlg" id="ag-hclog"></dialog><dialog class="ag-dlg ag-wide" id="ag-hcform"></dialog><dialog class="ag-dlg ag-cfdlg" id="ag-wzask"></dialog><dialog class="ag-dlg ag-wide" id="ag-ntkind"></dialog><dialog class="ag-dlg ag-wide" id="ag-wzpick"></dialog>
       <dialog class="ag-dlg ag-pl-dlg" id="ag-planedit"></dialog><dialog class="ag-dlg ag-pl-dlg ag-rp-dlg" id="ag-replay"></dialog><dialog class="ag-dlg ag-wide" id="ag-plfloors"></dialog><dialog class="ag-dlg ag-wide" id="ag-plfloor"></dialog><dialog class="ag-dlg ag-wide" id="ag-plroom"></dialog><dialog class="ag-dlg" id="ag-plmark"></dialog><dialog class="ag-dlg" id="ag-senalias"></dialog></div>`;
     this._content = this._root.querySelector(".ag-content");
+    this.toggleAttribute("own-head", this._ownHead);
+    const menu = this._root.querySelector(".ag-menubtn");
+    menu.setAttribute("aria-label", this._t("haMenu"));
+    menu.title = this._t("haMenu");
+    this._syncMenu();
     if (typeof ResizeObserver !== "undefined") new ResizeObserver(() => this._stickySync()).observe(this._content);
     // Gleitende Kapsel der Reiterleisten (seg.js, seit 1.171.0 gemeinsam mit der Karte fürs Dashboard)
     this._segHandle = installSeg(this, this._root);
@@ -243,6 +315,7 @@ class AlarmageddonPanel extends HTMLElement {
 
   // Das Panel lebt so lange wie das iframe; wird es doch entfernt, laufen keine Zeitgeber und Beobachter weiter
   disconnectedCallback() {
+    this._unwatchNotes();
     clearInterval(this._poll);
     clearInterval(this._tick);
     clearTimeout(this._toastTimer);
@@ -255,73 +328,24 @@ class AlarmageddonPanel extends HTMLElement {
     this.log.stop();
   }
 
-  // Unterer Sicherheitsabstand (1.189.1, Bildschirmfotos des Nutzers 2026-12-09: unter den Fusszeilen blieb am iPhone doppelt Platz frei). Neuere Versionen von
-  // Home Assistant lassen das iframe über dem Home-Balken enden (hass-subpage: padding-bottom mit dem Abstand); dann hält das Panel den Abstand nicht noch
-  // einmal frei (--ag-sb: 0px). Reicht das iframe bis an den unteren Rand (ältere Versionen, eigenes Fenster), bleibt env(safe-area-inset-bottom).
-  // Nur Anzeige: jeder Fehler (anderes Fenster, kein Zugriff) lässt den Abstand, wie er ist.
-  // Seit 1.189.2 (Wunsch des Nutzers 2026-12-09: "Sie darf auch bis ganz nach unten", wie das Dashboard von Home Assistant): das Panel verlängert sein iframe
-  // über den Streifen, den hass-subpage freihält, und hält den Abstand dann selbst frei (--ag-sb = der Abstand von Home Assistant in px). So reichen Plan
-  // und Listen bis an den unteren Rand, nur Fusszeilen und Meldungen bleiben über dem Home-Balken. Gelesen wird nur der Aufbau von Home Assistant
-  // (iframe in der Inhaltsfläche von hass-subpage mit padding-bottom); passt etwas nicht oder endet das iframe danach nicht am Rand, bleibt alles wie in
-  // 1.189.1. Geändert wird nur das eigene iframe, nie Home Assistant selbst.
+  // Unterer Sicherheitsabstand (1.189.1, Bildschirmfotos des Nutzers 2026-12-09: unter den Fusszeilen blieb am iPhone doppelt Platz frei). Im iframe-Panel
+  // lassen neuere Versionen von Home Assistant das iframe über dem Home-Balken enden (hass-subpage: padding-bottom mit dem Abstand); dann hält das Panel den
+  // Abstand nicht noch einmal frei (--ag-sb: 0px). Reicht das iframe bis an den unteren Rand (ältere Versionen, eigenes Fenster), bleibt
+  // env(safe-area-inset-bottom). Nur Anzeige: jeder Fehler (anderes Fenster, kein Zugriff) lässt den Abstand, wie er ist. Der Umweg aus 1.189.2 (das iframe
+  // über den Streifen verlängern) wirkte am iPhone nicht und ist seit 2.0.0 weg: das eigene Panel reicht offiziell bis an den Rand (handle_safe_area), seine
+  // Abstände setzt das CSS aus --safe-area-inset-* (:host([own-head])).
   _checkSafeBottom() {
-    let sb = null; // null: env(safe-area-inset-bottom) gilt
+    if (this._ownHead) return;
+    let held = false;
     try {
       const frame = window.frameElement;
       const top = window.parent;
-      if (frame && top && top !== window) {
-        const pad = this._subpagePad(frame);
-        if (pad >= 1 && this._stretchFrame(frame, top, pad)) sb = `${Math.round(pad * 100) / 100}px`;
-        else {
-          this._unstretchFrame(frame);
-          if (top.innerHeight - frame.getBoundingClientRect().bottom >= 1) sb = "0px";
-        }
-      }
+      if (frame && top && top !== window) held = top.innerHeight - frame.getBoundingClientRect().bottom >= 1;
     } catch {
-      sb = null;
+      held = false;
     }
-    if (sb !== null) this.style.setProperty("--ag-sb", sb);
+    if (held) this.style.setProperty("--ag-sb", "0px");
     else this.style.removeProperty("--ag-sb");
-  }
-
-  // Abstand, den hass-subpage unter dem iframe freihält (padding-bottom seiner Inhaltsfläche), sonst 0
-  _subpagePad(frame) {
-    const area = frame.assignedSlot?.parentElement;
-    if (!area?.classList?.contains("content") || area.getRootNode()?.host?.localName !== "hass-subpage") return 0;
-    const view = area.ownerDocument?.defaultView;
-    return parseFloat(view?.getComputedStyle(area).paddingBottom) || 0;
-  }
-
-  // Das iframe wächst um den Abstand nach unten; die negative Marge hält die Inhaltsfläche von Home Assistant ohne Rollbalken. In px, nicht über die Variable
-  // von Home Assistant: so ändert sich die Grösse des iframes, wenn sich der Abstand ändert (Drehen), und der Beobachter rechnet neu. Gilt nur, wenn das iframe
-  // danach wirklich am unteren Rand endet, sonst zurück.
-  _stretchFrame(frame, top, pad) {
-    const px = `${Math.round(pad * 100) / 100}px`;
-    if (frame.dataset.agStretch !== px) {
-      // Was vorher am iframe stand, kommt beim Zurücknehmen genau so zurück
-      if (!frame.dataset.agStretch) frame.dataset.agWas = JSON.stringify([frame.style.getPropertyValue("height"), frame.style.getPropertyValue("margin-bottom")]);
-      frame.style.setProperty("height", `calc(100% + ${px})`);
-      frame.style.setProperty("margin-bottom", `-${px}`);
-      frame.dataset.agStretch = px;
-    }
-    if (Math.abs(top.innerHeight - frame.getBoundingClientRect().bottom) < 1) return true;
-    this._unstretchFrame(frame);
-    return false;
-  }
-
-  _unstretchFrame(frame) {
-    if (!frame.dataset.agStretch) return;
-    let was = ["", ""];
-    try {
-      was = JSON.parse(frame.dataset.agWas || "[]");
-    } catch {
-      was = ["", ""];
-    }
-    const put = (prop, v) => (typeof v === "string" && v ? frame.style.setProperty(prop, v) : frame.style.removeProperty(prop));
-    put("height", was[0]);
-    put("margin-bottom", was[1]);
-    delete frame.dataset.agStretch;
-    delete frame.dataset.agWas;
   }
 
   _checkNarrow(initial = false) {
@@ -2302,6 +2326,7 @@ class AlarmageddonPanel extends HTMLElement {
   // ----- Ereignisse -----
 
   _onClick(ev) {
+    if (ev.target.closest?.(".ag-menubtn")) return this._toggleMenu();
     // Einrichtungsassistent (1.69.0): eigene Knöpfe; die eingebetteten Ansichten laufen weiter über ihre Reiter (_tab/_sub stehen auf dem Schritt)
     const wz = ev.target.closest("[data-wz]");
     if (wz && this.wizard.onClick(wz)) return;

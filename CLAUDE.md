@@ -54,7 +54,20 @@ Feste Vorgaben des Nutzers (2026-11-08):
   Ansicht wird auf Desktop und Handy (390 × 844) gebaut und geprüft. **Unterer Sicherheitsabstand (seit 1.189.1, Meldung des Nutzers
   2026-12-09):** nie `env(safe-area-inset-bottom)` direkt, immer `var(--ag-sb)`; das Panel setzt ihn auf 0, wenn Home Assistant das iframe schon über
   dem Home-Balken enden lässt (`hass-subpage` hält den Bereich frei, der dunkle Streifen ganz unten gehört HA und lässt sich aus dem iframe nicht
-  nutzen; `alarmageddon-panel.js _checkSafeBottom`), sonst ginge der Platz doppelt verloren. **Seit 1.189.2 (Wunsch des Nutzers 2026-12-09: "Sie darf auch bis ganz nach unten"):** steht das iframe in der Inhaltsfläche von `hass-subpage` mit `padding-bottom`, verlängert das Panel sein eigenes iframe darüber (`_subpagePad`, `_stretchFrame`: Höhe in px, nie über die Variable von HA, sonst merkt der Beobachter das Drehen nicht; die vorigen Werte kommen beim Zurücknehmen genau zurück) und setzt `--ag-sb` auf diesen Abstand; endet das iframe danach nicht am Rand, gilt 1.189.1. Nie etwas an Home Assistant selbst ändern, nur am eigenen iframe. Scrollen und Wischen prüft die Suite mit echten Fingergesten (CDP); Nachbau `?subpage=34`, für alle Suiten lokal `SIM_QUERY=&subpage=34`. Suite `safebottom-e2e.mjs`.
+  nutzen; `alarmageddon-panel.js _checkSafeBottom`), sonst ginge der Platz doppelt verloren. Der Umweg aus 1.189.2 (das iframe über den Streifen von `hass-subpage` verlängern) wirkte am iPhone nicht und ist seit 2.0.0 entfernt; nie wieder an Rahmen von
+  Home Assistant herumbauen, die es absichtlich so setzt (Recherche zuerst im Quelltext von `home-assistant/frontend`). Suite `safebottom-e2e.mjs` (iframe-Panel, `&iframe=1`).
+- **Eigenes Panel (seit 2.0.0, Wunsch und Entscheide des Nutzers 2026-12-09, Mockup `eigenes-panel-v1`, Variante D):** ab Home Assistant 2026.9 meldet sich Alarmageddon
+  als `panel_custom` mit `embed_iframe` und `handle_safe_area` an (`panel.py`, `handles_safe_area()` prüft die Schnittstelle; sonst iframe-Panel wie bis 1.189.x mit
+  `panel.html`). Home Assistant lädt `panel/entry.js` in ein eigenes iframe und setzt `hass`, `narrow`, `panel`, `route` als Eigenschaften; das Element wertet Werte,
+  die vor seiner Definition gesetzt wurden, in `connectedCallback` auf (das `load` des Moduls kann vor dem Ende des `await` kommen). Abstände schreibt Home Assistant als
+  `--safe-area-inset-*` in das Dokument: `:host([own-head])` setzt `--ag-sb` (unten) und `--ag-st` (oben, auch für die Fenster am Handy) daraus, oben liegt die Statusleiste
+  auf der Hintergrundfarbe, unten reicht der Inhalt bis an den Rand. **Kein Kopf von Home Assistant:** die unsichtbare Leiste `.ag-menubar` (44 px, Hintergrundfarbe, nur
+  der Menüknopf `.ag-menubtn`) erscheint nur, wo Home Assistant den Knopf zeigt (`narrow` von Home Assistant oder `dockedSidebar` "always_hidden", nie im Kioskmodus, nie
+  mit `hasSidebar` der App; `_syncMenu`), sendet `hass-toggle-menu` und zeigt offene Mitteilungen als Punkt (`persistent_notification/subscribe` nur bei sichtbarem
+  Knopf). Feste Leisten kleben darunter, nichts wird verdeckt; nie wieder ein schwebender Knopf über dem Inhalt (F verdeckte die festen Leisten). Wischen vom Rand gehört
+  der App (iOS ab Werk, Android ab Werk aus), nicht dem Panel. Farben und Vorladen gemeinsam in `frame.js` (Liste `MODULES` dort). Nachbau: das eigene Panel ist
+  Standard (`?inset=oben,unten`, `?notes=1`, `?sidebar=always_hidden`, `?kiosk=1`, `?early=1`), `?iframe=1` das alte. Suite `ownpanel-e2e.mjs` (auch echte Fingergesten),
+  Tests `tests/test_custom_panel.py`.
 
 ## Sprache (Vorgabe des Nutzers, wörtlich)
 

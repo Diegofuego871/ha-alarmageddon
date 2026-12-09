@@ -36,6 +36,17 @@ und `vergleich-cde-plan-handy.png` (von links: C, D, E):
   Inhalt unter ihm durch und wird an dieser Ecke verdeckt (im Bild der Rand der Leiste "Liste / Karten / Plan"). `f-handy-hell-dunkel.png` (von links:
   dunkel oben, dunkel Plan, hell oben, hell Plan), Quelle `src/shots-c.mjs` mit `MK_FLOAT=1`.
 
+**Entscheid des Nutzers (2026-12-09): D.** Zuerst F gewählt; F verdeckt am Handy aber dauerhaft den linken Rand der festen Leisten (Übersicht: "Liste /
+Karten / Plan", Suche, Filter; andere Seiten: Filter, Tabellenköpfe). Darum: "Eine unsichtbare Leiste mit dem Menü, so klein wie möglich. Dann haben wir
+das Problem mit dem Scrollen und Überlappen nicht. Und unten geht es bis ganz nach unten." Umsetzung: Leiste in der Hintergrundfarbe, 44 pt hoch, nur der
+Menüknopf (mit Punkt für Mitteilungen), nur wenn Home Assistant den Knopf auch zeigen würde (Handy, oder Seitenleiste ausgeblendet); am Computer mit
+sichtbarer Seitenleiste keine Leiste. Version 2.0.0.
+
+**Android (Quelltext `home-assistant/android`):** die App meldet die Abstände als `--app-safe-area-inset-*` an Home Assistant, Home Assistant reicht sie an
+ein Panel mit `handle_safe_area` weiter: gleich wie am iPhone. Die Randgeste "Wischen vom linken Rand" gibt es auch, ab Werk aber ohne Aktion
+(`PrefsRepositoryImpl.getGestureAction`), und bei der Gestensteuerung von Android, die den linken Rand für "Zurück" belegt, bietet die App sie nicht an
+(`isEdgeReservedForSystemGestures`). Der Menüknopf ist darum nötig.
+
 **Menü durch Wischen vom Rand:** die Companion-App (iPhone, iPad) bringt das selbst mit: Wischen vom linken Bildschirmrand öffnet die Seitenleiste von
 Home Assistant (Quelltext `home-assistant/ios`: `UIScreenEdgePanGestureRecognizer` am WebView, Standard `.swipeRight: .showSidebar`, Nachricht
 `sidebar/show` an das Frontend; einstellbar in den Einstellungen der App unter Gesten). Das ist nativ und wirkt über jedem Panel, unabhängig von

@@ -105,6 +105,9 @@ hat dort einen echten Fehler oder Umweg gekostet.
   `homeassistant.helpers.frame`) nennt Datei und Zeile jeder Fundstelle.
   Vor jedem HA-Release die Entwickler-Blogs ("developers.home-assistant.io/blog") auf
   Veraltungen lesen, die Laufzeit-Meldungen auslösen.
+- **Seit 2.0.0 eigenes Panel** (`panel_custom` mit `embed_iframe` und `handle_safe_area`, ab Home Assistant 2026.9): ein iframe-Panel lässt Home Assistant seit 2026.8
+  absichtlich über dem Home-Balken enden (`ha-panel-iframe`, `hass-subpage`), das lässt sich aus dem iframe nicht sauber ändern (1.189.2 versuchte es, wirkungslos).
+  Das eigene Panel zeichnet seinen Menüknopf selbst (`hass-toggle-menu`) und hält die Abstände aus `--safe-area-inset-*` selbst frei. Für ältere Versionen bleibt:
 - **Panel als eingebautes iframe-Panel** registrieren
   (`frontend.async_register_built_in_panel(component_name="iframe", …,
   require_admin=True)`), nicht als Custom Panel. HA rendert dann Kopfzeile,

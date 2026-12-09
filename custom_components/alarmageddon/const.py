@@ -123,11 +123,14 @@ CODE_LOCKOUT_STEPS: Final = (CODE_LOCKOUT_SECONDS, 120, 240, 480, 900)
 MANUFACTURER: Final = "Alarmageddon"
 
 # Panel (eingebautes iframe-Panel, siehe LEARNINGS)
-PANEL_VERSION: Final = 513  # Cache-Buster: bei jeder Änderung unter panel/ erhöhen
+PANEL_VERSION: Final = 514  # Cache-Buster: bei jeder Änderung unter panel/ erhöhen
 PANEL_URL_PATH: Final = "alarmageddon"
 PANEL_STATIC_URL_PATH: Final = "/alarmageddon_panel"
 PANEL_DIR: Final = "panel"
 PANEL_HTML_FILE: Final = "panel.html"
+# Eigenes Panel (seit 2.0.0): Modul, das Home Assistant im iframe des Panels lädt, und der Name des Elements
+PANEL_ENTRY_FILE: Final = "entry.js"
+PANEL_ELEMENT: Final = "alarmageddon-panel"
 PANEL_TITLE: Final = "Alarmageddon"
 PANEL_ICON: Final = "mdi:shield-home"
 DATA_CARDS: Final = f"{DOMAIN}_cards"

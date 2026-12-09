@@ -5,6 +5,7 @@ export const STRINGS = {
   en: {
     title: "Alarmageddon",
     tabOverview: "Overview",
+    haMenu: "Show the sidebar of Home Assistant",
     tabOverviewShort: "Overview",
     emptyTitle: "No alarm system yet",
     emptyText: "Add an alarm system under Settings › Devices & services. It then appears here.",
@@ -3090,6 +3091,7 @@ export const STRINGS = {
   de: {
     title: "Alarmageddon",
     tabOverview: "Übersicht",
+    haMenu: "Seitenleiste von Home Assistant anzeigen",
     tabOverviewShort: "Übersicht",
     emptyTitle: "Noch keine Alarmanlage",
     emptyText: "Lege eine Alarmanlage unter Einstellungen › Geräte & Dienste an. Sie erscheint dann hier.",
