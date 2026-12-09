@@ -21,7 +21,17 @@ Quelle: `src/shots.mjs` (Aufruf in `tests/panel`: `node ../../docs/mockups/eigen
 - **C: Kein eigener Kopf.** Der Menüknopf steht am Handy vor dem Logo in der ersten Zeile des Panels und scrollt mit weg; für das Menü scrollt man nach
   oben. Gewinn: unten 34 pt, oben 56 pt. Am Computer wie B. (`c-*.png`)
 
-**Empfehlung: A.** Es sieht aus und verhält sich wie die Dashboards, auf die sich der Wunsch bezieht: der Menüknopf ist immer erreichbar, nichts Neues
+Nachtrag (2026-12-09): Entscheid zuerst A, dann Frage des Nutzers nach C "mit dem Schwarz bis ganz oben" und sein Vorschlag, den Menüknopf in einem
+unsichtbaren, schwarzen Kopf festzuhalten, damit er nicht mitscrollt. Dazu D und E (nur Handy; am Computer wie B), Vergleich `vergleich-cde-oben-handy.png`
+und `vergleich-cde-plan-handy.png` (von links: C, D, E):
+
+- **D: schwarze Leiste nur mit dem Menüknopf** (44 pt, Mindestgrösse einer Trefferfläche), fest oben; Logo, Anlage und Reiter scrollen darunter weg.
+- **E: die erste Zeile des Panels bleibt fest oben, schwarz** (Menüknopf, Logo, Anlage, Plus, rund 60 pt); nur die Reiter scrollen weg. Keine leere
+  Leiste, die Anlage lässt sich jederzeit wechseln. Oben ungescrollt 44 pt weniger als D, gescrollt 16 pt mehr.
+
+**Empfehlung zu D und E: E.**
+
+Ursprüngliche Empfehlung zu A bis C: **A.** Es sieht aus und verhält sich wie die Dashboards, auf die sich der Wunsch bezieht: der Menüknopf ist immer erreichbar, nichts Neues
 zu lernen, der ganze Gewinn liegt unten, wo er gewünscht ist. B gewinnt am Handy nur 16 pt mehr und weicht am Computer von den übrigen Seiten ab; C
 versteckt das Menü beim Scrollen.
 

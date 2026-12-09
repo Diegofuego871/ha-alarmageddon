@@ -13,11 +13,11 @@ const frame = (v, phone) => `(() => {
   const st = document.createElement("style");
   st.textContent = \`
     body { background: #111; }
-    home-assistant { box-sizing: border-box; padding-top: ${phone ? SB : 0}px; padding-bottom: ${phone && v === "heute" ? HB : 0}px; background: ${v === "c" ? "#111" : "#1c1c1c"}; }
+    home-assistant { box-sizing: border-box; padding-top: ${phone ? SB : 0}px; padding-bottom: ${phone && v === "heute" ? HB : 0}px; background: ${["c", "d", "e"].includes(v) ? "#111" : "#1c1c1c"}; }
     home-assistant::after { content: ""; display: ${phone && v === "heute" ? "block" : "none"}; position: fixed; left: 0; right: 0; bottom: 0; height: ${HB}px; background: #111; }
     .hahead { gap: 24px; color: #e6e6e6; background: #1c1c1c; border-bottom: 1px solid rgba(255,255,255,.08); }
     .hahead svg { flex: none; }
-    #mk-sb { position: fixed; top: 0; left: 0; right: 0; height: ${SB}px; display: ${phone ? "flex" : "none"}; align-items: center; justify-content: space-between; padding: 6px 30px 0 44px; box-sizing: border-box; font: 600 17px -apple-system, system-ui, sans-serif; color: #fff; z-index: 20; background: ${v === "c" ? "#111" : "transparent"}; }
+    #mk-sb { position: fixed; top: 0; left: 0; right: 0; height: ${SB}px; display: ${phone ? "flex" : "none"}; align-items: center; justify-content: space-between; padding: 6px 30px 0 44px; box-sizing: border-box; font: 600 17px -apple-system, system-ui, sans-serif; color: #fff; z-index: 20; background: ${["c", "d", "e"].includes(v) ? "#111" : "transparent"}; }
     #mk-sb i { display: inline-block; width: 26px; height: 12px; border: 1.5px solid #fff; border-radius: 4px; margin-left: 6px; position: relative; }
     #mk-sb i::after { content: ""; position: absolute; inset: 2px 6px 2px 2px; background: #fff; border-radius: 1px; }
     #mk-hb { position: fixed; left: 50%; bottom: 8px; width: 134px; height: 5px; margin-left: -67px; border-radius: 3px; background: #fff; z-index: 20; display: ${phone ? "block" : "none"}; }
@@ -25,7 +25,15 @@ const frame = (v, phone) => `(() => {
   document.head.appendChild(st);
   document.body.insertAdjacentHTML("beforeend", '<div id="mk-sb"><span>18:53</span><span>5G<i></i></span></div><div id="mk-hb"></div>');
   const h = document.querySelector(".hahead");
-  if (${JSON.stringify(v)} === "c" || (${!phone} && (${JSON.stringify(v)} === "b"))) h.style.display = "none";
+  if (${JSON.stringify(v)} === "d") {
+    // D: schwarze Leiste nur mit dem Menüknopf (44 pt), fest oben
+    h.style.cssText = "height:44px;background:#111;border:0;padding:0 10px;";
+    h.innerHTML = '${MENU}';
+  } else if (${JSON.stringify(v)} === "e") {
+    // E: die erste Zeile des Panels (Menü, Logo, Anlage, Plus) fest oben, schwarz
+    h.style.cssText = "height:60px;background:#111;border:0;padding:0 14px 0 10px;gap:12px;display:flex;align-items:center;";
+    h.innerHTML = '${MENU}<img src="/alarmageddon_icon.png" width="40" height="40" style="flex:none"><div style="flex:1;min-width:0;height:44px;border:2px solid #03a9f4;border-radius:24px;display:flex;align-items:center;justify-content:space-between;padding:0 18px 0 22px;box-sizing:border-box;color:#03a9f4;background:rgba(3,169,244,.12);font:500 22px system-ui"><span>Haus</span><span style="font-size:14px">&#9660;</span></div><div style="flex:none;width:44px;height:44px;border-radius:50%;border:1px solid rgba(255,255,255,.15);display:grid;place-items:center;font:300 26px system-ui;color:#e6e6e6">+</div>';
+  } else if (${JSON.stringify(v)} === "c" || (${!phone} && (${JSON.stringify(v)} === "b"))) h.style.display = "none";
   else {
     const small = ${JSON.stringify(v)} === "b";
     h.style.height = small ? "40px" : "56px";
@@ -38,8 +46,8 @@ const frame = (v, phone) => `(() => {
 const browser = await launch();
 const shots = [];
 for (const phone of [true, false]) {
-  for (const v of ["heute", "a", "b", "c"]) {
-    if (!phone && v === "c") continue; // am Computer wie B
+  for (const v of ["heute", "a", "b", "c", "d", "e"]) {
+    if (!phone && ["c", "d", "e"].includes(v)) continue; // am Computer wie B
     for (const where of phone ? ["oben", "plan"] : ["plan"]) {
       const s = await open(browser, phone ? { mobile: true, lang: "de", theme: "dark", query: "&plan=sample" } : { lang: "de", theme: "dark", query: "&plan=sample", size: { width: 1440, height: 900 } });
       await s.sim(`return ${frame(v, phone)}`);
@@ -47,6 +55,9 @@ for (const phone of [true, false]) {
       await s.ev(`r.host._checkSafeBottom = () => {}; r.host._fetch = () => {}; r.host.style.setProperty('--ag-sb', '${phone && v !== "heute" ? HB : 0}px'); return 1`);
       if (v === "c" && phone) {
         await s.ev(`const h=r.querySelector('.ag-head'); const hs=h.querySelector('.ag-headsys'); if (hs) hs.style.flex='1 1 calc(100% - 116px)'; h.insertAdjacentHTML('afterbegin', '<button class="ag-iconbtn" style="width:44px;height:44px;border-radius:50%;flex:none;display:grid;place-items:center;color:var(--ag-text);background:transparent;border:0" aria-label="Menü">${MENU}</button>'); return 1`);
+      }
+      if (v === "e" && phone) {
+        await s.ev(`const h=r.querySelector('.ag-head'); for (const x of h.querySelectorAll(':scope > .ag-logo, :scope > .ag-headsys, :scope > .ag-iconbtn, :scope > button:not([data-tab])')) x.style.display='none'; return 1`);
       }
       if (where === "plan") {
         await s.tap('[data-list-layout="plan"]');
