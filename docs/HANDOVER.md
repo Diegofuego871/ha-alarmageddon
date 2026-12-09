@@ -3,6 +3,9 @@
 Einstieg für jede neue Claude-Code-Session. Zuerst diese Datei lesen, dann
 `CLAUDE.md`, `docs/CONCEPT.md`, `docs/LEARNINGS.md`, `docs/DESIGN.md`.
 
+- 2.1.0 (2026-12-09): Hauptreiter in der Leiste mit dem Menüknopf (Mockup `kopf-reiter-v1`, Variante A "Einsaugen", Entscheid des Nutzers): `_renderMini`,
+  `_morphMini`, `_dockTo`, `_fitDockSpace` in `alarmageddon-panel.js`, Stile `.ag-tabmini*` in `styles.js`; mit der Leiste klebt der Kopf nicht mehr. Suite
+  `headtabs-e2e.mjs`. Offen: am iPhone bestätigen (flüssiges Einsaugen, Greifen der Kapsel, Andockstelle nach dem Wechsel).
 - 2.0.1 (2026-12-09): langsames Wischen über den Plan ging manchmal verloren und sperrte die nächsten Gesten bis `SWIPE_STALE` (Meldung des Nutzers: "teilweise etwas
   buggy", schnell immer gut). Ursache: Neuzeichnen der Liste, solange der Finger liegt und das Wischen noch nicht erkannt ist (kein `setPointerCapture`, damit ein Tipp
   ein Klick bleibt): der Finger lag auf einem entfernten Element. Korrektur `plan.js holdsRender` (Panel `_renderList` und Karte `_render` warten, `_flushRender` holt

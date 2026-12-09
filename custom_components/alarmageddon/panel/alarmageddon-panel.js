@@ -15,6 +15,11 @@ const [
 /** Nach so langer Abwesenheit startet das Panel wieder auf der Übersicht (Merkzettel für Reiter und Unterreiter) */
 const AWAY_MS = 10 * 60 * 1000; // nach so langer Abwesenheit gilt die Standardansicht (1.131.0; bis 1.130.0 eine halbe Stunde, immer zur Übersicht)
 // Knopf des Einrichtungsassistenten im Kopf (1.71.0): der Zauberstab schwingt einmal, so lange nach dem Erscheinen (Wunsch des Nutzers: "nach 5 Sekunden")
+// Hauptreiter in der Kopfleiste (2.1.0, Wunsch des Nutzers 2026-12-09, Mockup kopf-reiter-v1, Variante A "Einsaugen"): sobald die Reiter beim Scrollen
+// die Leiste mit dem Menüknopf erreichen, werden sie Pixel für Pixel verkleinert hineingezogen. MINI_LEAD: so viele Pixel vor der Leiste beginnt es,
+// MINI_SPAN: über diesen Anteil ihrer Höhe läuft es.
+const MINI_LEAD = 6;
+const MINI_SPAN = 0.95;
 const WAVE_MS = 5000; // erste Welle: so lange nach dem Erscheinen des Knopfes
 const AL_WAVE_MS = 400; // erste Welle, wenn der rote Kreis nach einem Alarm erscheint (nicht erst nach 5 s)
 const WAVE_PAUSE_MS = 30000; // Pause zwischen den Wellen (Wunsch des Nutzers 2026-11-20)
@@ -151,7 +156,11 @@ class AlarmageddonPanel extends HTMLElement {
   _syncMenu() {
     const h = this._hass;
     const show = !!(this._ownHead && h && !h.kioskMode && h.auth?.external?.config?.hasSidebar !== true && (this._haNarrow || h.dockedSidebar === "always_hidden"));
-    if (show !== this.hasAttribute("menu")) this.toggleAttribute("menu", show);
+    if (show !== this.hasAttribute("menu")) {
+      this.toggleAttribute("menu", show);
+      this._stickySync?.();
+      this._syncMini?.(true);
+    }
     if (show) this._watchNotes();
     else this._unwatchNotes();
   }
@@ -187,7 +196,7 @@ class AlarmageddonPanel extends HTMLElement {
   }
 
   _init() {
-    this._root.innerHTML = `<style>${CSS}</style><div class="ag-root"><div class="ag-menubar"><button type="button" class="ag-menubtn" data-act="ha-menu"><svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true"><path d="M3,6H21V8H3V6M3,11H21V13H3V11M3,16H21V18H3V16Z"/></svg><span class="ag-menudot"></span></button></div><div class="ag-content"></div>
+    this._root.innerHTML = `<style>${CSS}</style><div class="ag-root"><div class="ag-menubar"><button type="button" class="ag-menubtn" data-act="ha-menu"><svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true"><path d="M3,6H21V8H3V6M3,11H21V13H3V11M3,16H21V18H3V16Z"/></svg><span class="ag-menudot"></span></button></div><div class="ag-content"></div><div class="ag-tabmini-wrap"><i class="ag-tabmini-bg" aria-hidden="true"></i><div class="ag-tabmini-slot"></div></div>
       <dialog class="ag-dlg" id="ag-code"></dialog><dialog class="ag-dlg" id="ag-rename"></dialog><dialog class="ag-dlg" id="ag-add"></dialog><dialog class="ag-dlg ag-wide" id="ag-accent"></dialog><dialog class="ag-dlg" id="ag-reset"></dialog><dialog class="ag-dlg" id="ag-delete"></dialog><dialog class="ag-dlg ag-cfdlg" id="ag-discard"></dialog><dialog class="ag-dlg" id="ag-view"></dialog>
       <dialog class="ag-dlg ag-wide" id="ag-presets"></dialog><dialog class="ag-dlg ag-wide" id="ag-papply"></dialog><dialog class="ag-dlg ag-wide" id="ag-rtlist"></dialog><dialog class="ag-dlg ag-wide" id="ag-bklist"></dialog><dialog class="ag-dlg ag-wide" id="ag-cslist"></dialog><dialog class="ag-dlg ag-wide" id="ag-codelist"></dialog><dialog class="ag-dlg ag-wide" id="ag-grouplist"></dialog><dialog class="ag-dlg ag-wide" id="ag-group"></dialog><dialog class="ag-dlg ag-wide ag-svdlg" id="ag-dlview"></dialog><dialog class="ag-dlg ag-sheetdlg" id="ag-sheet"></dialog>
       <dialog class="ag-dlg ag-wide" id="ag-ntex"></dialog><dialog class="ag-dlg ag-wide" id="ag-step"></dialog><dialog class="ag-dlg ag-wide" id="ag-xfer"></dialog><dialog class="ag-dlg ag-wide" id="ag-mon"></dialog><dialog class="ag-dlg ag-wide" id="ag-monstep"></dialog><dialog class="ag-dlg" id="ag-codes"></dialog><dialog class="ag-dlg ag-cfdlg" id="ag-confirm"></dialog><dialog class="ag-dlg ag-wide" id="ag-pick"></dialog><dialog class="ag-dlg ag-wide ag-svdlg" id="ag-sensor"></dialog><dialog class="ag-dlg ag-wide" id="ag-selftest"></dialog><dialog class="ag-dlg ag-wide" id="ag-stchecked"></dialog><dialog class="ag-dlg ag-wide" id="ag-hclist"></dialog><dialog class="ag-dlg ag-wide ag-svdlg" id="ag-hclog"></dialog><dialog class="ag-dlg ag-wide" id="ag-hcform"></dialog><dialog class="ag-dlg ag-cfdlg" id="ag-wzask"></dialog><dialog class="ag-dlg ag-wide" id="ag-ntkind"></dialog><dialog class="ag-dlg ag-wide" id="ag-wzpick"></dialog>
@@ -198,7 +207,10 @@ class AlarmageddonPanel extends HTMLElement {
     menu.setAttribute("aria-label", this._t("haMenu"));
     menu.title = this._t("haMenu");
     this._syncMenu();
-    if (typeof ResizeObserver !== "undefined") new ResizeObserver(() => this._stickySync()).observe(this._content);
+    if (typeof ResizeObserver !== "undefined") new ResizeObserver(() => { this._stickySync(); this._syncMini(true); }).observe(this._content);
+    this._content.addEventListener("scroll", () => this._syncMini(), { passive: true });
+    // Scrollt die Person selbst, gilt die Andockstelle eines Reiterwechsels nicht mehr (nie zurückspringen, _fitDockSpace)
+    for (const type of ["touchstart", "wheel", "keydown", "pointerdown"]) this._content.addEventListener(type, () => (this._dockUntil = 0), { passive: true });
     // Gleitende Kapsel der Reiterleisten (seg.js, seit 1.171.0 gemeinsam mit der Karte fürs Dashboard)
     this._segHandle = installSeg(this, this._root);
     // Wie auch immer der Code-Dialog schliesst (Abbrechen, Escape, Erfolg): Auswahl wieder nach dem echten Zustand
@@ -835,6 +847,8 @@ class AlarmageddonPanel extends HTMLElement {
     this._wizardPopup(this.wizard.active && !this.hasAttribute("narrow"));
     // Einrichtungsassistent (1.69.0): eigenes Gerüst statt Kopf und Reitern; die eingebetteten Ansichten zeichnen in seinen Platz (_view)
     this._content.classList.toggle("ag-wzc", this.wizard.active);
+    this._dockTop = 0; // die Andockstelle gilt nur für den Wechsel über die Kopfreiter (_dockTo)
+    this._renderMini();
     if (this.wizard.active) {
       this._lastHtml.delete(this._content);
       this._keepScroll(() => (this._content.innerHTML = this.wizard.frameHtml()));
@@ -961,6 +975,163 @@ class AlarmageddonPanel extends HTMLElement {
     seg.style.width = w ? `${w}px` : "";
   }
 
+  // ----- Hauptreiter in der Kopfleiste (2.1.0) -----
+  // Eine eigene Reiterleiste (data-seg "tabsmini") in der Leiste mit dem Menüknopf. Sie liegt im Gerüst nach dem Inhalt (die Suiten und jeder
+  // querySelector finden zuerst die grossen Reiter) und darüber absolut an der Stelle der Leiste. Greifen und Ziehen der Kapsel bringt seg.js mit.
+  _renderMini() {
+    const slot = this._root?.querySelector(".ag-tabmini-slot");
+    if (!slot) return;
+    const html = this.wizard?.active ? "" : this._segHtml("tabsmini", [
+      ["overview", this._t("tabOverviewShort"), "shieldHome"],
+      ["log", this._t("tabLogShort"), "groups"],
+      ["config", this._t("tabConfigShort"), "cog"],
+    ], this._tab, "data-tab", "ag-tabmini");
+    if (slot.innerHTML !== html) slot.innerHTML = html;
+    this._miniNat = null;
+  }
+
+  _syncMini(reset = false) {
+    try {
+      this._morphMini(reset);
+    } catch (_e) {
+      // Nur Anzeige: ein Fehler lässt die grossen Reiter stehen
+      const big = this._content?.querySelector(":scope > .ag-head > .ag-tabs");
+      if (big) big.style.visibility = "";
+    }
+  }
+
+  // Wie weit die grossen Reiter in der Leiste stecken (0 = unten im Inhalt, 1 = ganz in der Leiste)
+  _miniProgress(big) {
+    const r = big.getBoundingClientRect();
+    const rel = r.top - this._content.getBoundingClientRect().top;
+    return Math.max(0, Math.min(1, (MINI_LEAD - rel) / Math.max(1, r.height * MINI_SPAN)));
+  }
+
+  _morphMini(reset) {
+    const wrap = this._root?.querySelector(".ag-tabmini-wrap");
+    const mini = wrap?.querySelector(".ag-tabmini");
+    const bg = wrap?.querySelector(".ag-tabmini-bg");
+    const big = this._content?.querySelector(":scope > .ag-head > .ag-tabs");
+    if (reset) this._miniNat = null;
+    if (!wrap) return;
+    const show = Boolean(mini && big && this.hasAttribute("menu") && !this.wizard?.active);
+    const p = show ? this._miniProgress(big) : 0;
+    const parts = (seg) => [...seg.querySelectorAll(":scope > button")].map((b) => [b.querySelector("svg"), b.querySelector("span")]);
+    if (!(p > 0)) {
+      if (big) big.style.visibility = "";
+      if (wrap.classList.contains("on")) {
+        wrap.classList.remove("on", "settle");
+        for (const el of mini ? parts(mini).flat() : []) if (el) el.style.transform = "";
+      }
+      this._miniDocked = false;
+      return;
+    }
+    big.style.visibility = "hidden";
+    wrap.classList.add("on");
+    const wr = wrap.getBoundingClientRect();
+    const rel = (el) => {
+      const r = el.getBoundingClientRect();
+      return { x: r.left - wr.left, y: r.top - wr.top, w: r.width, h: r.height };
+    };
+    // Lage der kleinen Reiter ohne Verschiebung (einmal je Zeichnen oder Grössenänderung gemessen)
+    if (!this._miniNat) {
+      for (const el of parts(mini).flat()) if (el) el.style.transform = "";
+      this._miniNat = { box: rel(mini), parts: parts(mini).map((pair) => pair.map((el) => (el ? rel(el) : null))), radius: parseFloat(getComputedStyle(mini).borderTopLeftRadius) || 14 };
+    }
+    const nat = this._miniNat;
+    const e = p < 0.5 ? 4 * p * p * p : 1 - (-2 * p + 2) ** 3 / 2;
+    const lerp = (a, b) => a + (b - a) * e;
+    const from = rel(big);
+    const bigRadius = parseFloat(getComputedStyle(big).borderTopLeftRadius) || nat.radius;
+    Object.assign(bg.style, {
+      transform: `translate(${lerp(from.x, nat.box.x)}px, ${lerp(from.y, nat.box.y)}px)`,
+      width: `${lerp(from.w, nat.box.w)}px`,
+      height: `${lerp(from.h, nat.box.h)}px`,
+      borderRadius: `${lerp(bigRadius, nat.radius)}px`,
+    });
+    // Symbol und Text jedes Reiters wandern von ihrer Lage in den grossen Reitern an ihre Lage in der Leiste (das Symbol vom Platz über dem Text
+    // an den Platz daneben) und schrumpfen dabei
+    const bigParts = parts(big);
+    parts(mini).forEach((pair, i) => pair.forEach((el, j) => {
+      const n = nat.parts[i]?.[j], b = bigParts[i]?.[j];
+      if (!el || !n || !b || !n.h) return;
+      const br = rel(b);
+      const k = e >= 1 ? 1 : lerp(br.h / n.h, 1);
+      el.style.transform = e >= 1 ? "" : `translate(${lerp(br.x, n.x) - n.x}px, ${lerp(br.y, n.y) - n.y}px) scale(${k})`;
+    }));
+    // Kapsel: unterwegs führt sie diese Funktion (data-seg-hold hält seg.js fern), angedockt wieder seg.js (Greifen und Ziehen)
+    const pill = mini.querySelector(":scope > .ag-pill");
+    const on = mini.querySelector(":scope > button.on");
+    if (p < 1) {
+      mini.setAttribute("data-seg-hold", "");
+      const bp = big.querySelector(":scope > .ag-pill") || big.querySelector(":scope > button.on");
+      if (pill && on && bp) {
+        const a = rel(bp);
+        const x0 = a.x - nat.box.x, y0 = a.y - nat.box.y;
+        pill.style.transition = "none";
+        pill.style.width = `${lerp(a.w, on.offsetWidth)}px`;
+        pill.style.height = `${lerp(a.h, on.offsetHeight)}px`;
+        pill.style.transform = `translate(${lerp(x0, on.offsetLeft)}px, ${lerp(y0, on.offsetTop)}px)`;
+      }
+      if (this._miniDocked) wrap.classList.remove("settle");
+      this._miniDocked = false;
+      return;
+    }
+    if (mini.hasAttribute("data-seg-hold")) {
+      mini.removeAttribute("data-seg-hold");
+      if (pill) pill.style.transition = "";
+      this._segSync?.(true);
+    }
+    if (!this._miniDocked) {
+      this._miniDocked = true;
+      // Angedockt: kurzes Nachfedern wie im Mockup (nicht bei "Bewegung reduzieren")
+      if (!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
+        wrap.classList.remove("settle");
+        void wrap.offsetWidth;
+        wrap.classList.add("settle");
+      }
+    }
+  }
+
+  // Scrollstelle, an der die grossen Reiter ganz in der Leiste stecken; der Inhalt bekommt unten so viel Platz, dass sie erreichbar ist
+  _dockTo() {
+    const c = this._content;
+    const big = c?.querySelector(":scope > .ag-head > .ag-tabs");
+    if (!c || !big || !this.hasAttribute("menu")) return;
+    const off = big.getBoundingClientRect().top - c.getBoundingClientRect().top + c.scrollTop;
+    this._dockTop = Math.ceil(off - MINI_LEAD + big.offsetHeight * MINI_SPAN) + 1;
+    // Die neue Seite baut sich noch auf (Protokoll lädt, Kopf und Leisten messen nach): so lange setzt jedes Nachmessen die Stelle noch einmal
+    this._dockUntil = Date.now() + 1200;
+    const apply = () => {
+      if (!this._dockTop) return;
+      this._fitDockSpace();
+      if (c.scrollTop < this._dockTop) c.scrollTop = this._dockTop;
+      this._syncMini();
+    };
+    apply();
+    window.requestAnimationFrame(apply);
+  }
+
+  _fitDockSpace() {
+    const c = this._content;
+    if (!c) return;
+    let sp = c.querySelector(":scope > .ag-dockspace");
+    if (!this._dockTop || !this.hasAttribute("menu")) {
+      sp?.remove();
+      return;
+    }
+    if (!sp) {
+      sp = this.ownerDocument.createElement("div");
+      sp.className = "ag-dockspace";
+      sp.setAttribute("aria-hidden", "true");
+      c.appendChild(sp);
+    }
+    const need = this._dockTop + c.clientHeight - (c.scrollHeight - sp.offsetHeight);
+    const h = `${Math.max(0, Math.ceil(need))}px`;
+    if (sp.style.height !== h) sp.style.height = h;
+    if (Date.now() < (this._dockUntil || 0) && c.scrollTop < this._dockTop) c.scrollTop = this._dockTop;
+  }
+
   _placePills(still = false) {
     try { this._alignLogTabs(); } catch (_e) { /* nur Anzeige */ }
     this._segSync?.(still);
@@ -983,7 +1154,8 @@ class AlarmageddonPanel extends HTMLElement {
       const narrowOv = (this.hasAttribute("narrow") || this.hasAttribute("compact")) && stickyOverview;
       const items = [
         // Übersicht auf dem Handy: Kopfzeile und Karten scrollen weg, Suche, Filter und Tabellenkopf stehen ganz oben (Vorgabe des Nutzers)
-        narrowOv ? null : c.querySelector(":scope > .ag-head"),
+        // Mit der Kopfleiste (2.1.0) scrollt der Kopf weg: seine Reiter wandern in die Leiste
+        narrowOv || this.hasAttribute("menu") ? null : c.querySelector(":scope > .ag-head"),
         v?.querySelector(":scope > .ag-cfg"),
         // Ausnahme "Plan": der Plan braucht die Höhe selbst, die Karten scrollen weg (sonst blieben bei 900 px Fensterhöhe rund 300 px für den Plan)
         stickyOverview && tall && this.list.view.layout !== "plan" ? v.querySelector(":scope > .ag-ov-top") : null,
@@ -1019,6 +1191,8 @@ class AlarmageddonPanel extends HTMLElement {
       // Mit Streifen darüber (keepGap) beginnt der feste Tabellenkopf 2 px unter dem Streifen statt bündig an seiner Kante: sonst blitzt beim
       // Scrollen zwischen beiden eine Pixelzeile der Tabellenzeilen auf (der Streifen liegt darüber und deckt die 2 px, der Abstand bleibt gleich)
       c.style.setProperty("--ag-th-top", `${top - (keepGap ? 2 : 0)}px`);
+      this._fitDockSpace();
+      this._syncMini();
       // Handy: passt die Tabelle nicht in die Breite (viele gewählte Spalten), scrollt sie seitwärts statt Spalten abzuschneiden; dann klebt der Kopf nicht
       if (this.hasAttribute("narrow")) {
         for (const wrap of c.querySelectorAll(".ag-table-wrap.ag-stickwrap")) {
@@ -2391,9 +2565,12 @@ class AlarmageddonPanel extends HTMLElement {
     // Reiterwechsel verwirft nie etwas: jeder Reiter behält seinen Entwurf, ein gelber Punkt zeigt, wo noch etwas offen ist.
     // Rückfrage nur dort, wo ein Entwurf wirklich ersetzt würde (andere Anlage) und beim Neuladen der Seite.
     if (tab && tab.dataset.tab !== this._tab) {
+      const docked = Boolean(tab.closest(".ag-tabmini"));
       this._tab = tab.dataset.tab;
       this._savePref("tab", this._tab);
       this._render();
+      // Aus der Kopfleiste gewählt (2.1.0, Wunsch des Nutzers): die Seite beginnt oben, aber gerade so weit gescrollt, dass die Reiter in der Leiste bleiben
+      if (docked) this._dockTo();
       return;
     }
     const sub = ev.target.closest("[data-sub]");

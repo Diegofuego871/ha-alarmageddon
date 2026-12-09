@@ -68,6 +68,13 @@ Feste Vorgaben des Nutzers (2026-11-08):
   der App (iOS ab Werk, Android ab Werk aus), nicht dem Panel. Farben und Vorladen gemeinsam in `frame.js` (Liste `MODULES` dort). Nachbau: das eigene Panel ist
   Standard (`?inset=oben,unten`, `?notes=1`, `?sidebar=always_hidden`, `?kiosk=1`, `?early=1`), `?iframe=1` das alte. Suite `ownpanel-e2e.mjs` (auch echte Fingergesten),
   Tests `tests/test_custom_panel.py`.
+- **Hauptreiter in der Leiste (seit 2.1.0, Wunsch und Entscheid des Nutzers 2026-12-09, Mockup `kopf-reiter-v1`, Variante A "Einsaugen"):** wo die Leiste
+  steht (`menu`), saugt `_morphMini` die grossen Reiter beim Scrollen Pixel für Pixel in eine eigene Reiterleiste (`data-seg="tabsmini"`, `.ag-tabmini` in
+  `.ag-tabmini-wrap`, im Gerüst **nach** dem Inhalt: jeder `querySelector('[data-tab=…]')` findet zuerst die grossen Reiter), Hintergrund als eigenes Element
+  (`.ag-tabmini-bg`), Symbol und Text je Reiter per FLIP, die Kapsel unterwegs mit `data-seg-hold`, angedockt wieder seg.js (Greifen und Ziehen). Mit der Leiste
+  klebt `.ag-head` nie (`_stickySync`). Ein Wechsel **über die Leiste** springt an die Andockstelle (`_dockTo`, `_dockTop`; Platz unten über `.ag-dockspace`,
+  `_fitDockSpace`; setzt sie noch `_dockUntil` lang, aber nie mehr, sobald die Person selbst scrollt), über die grossen Reiter wie bisher nach oben. Suite
+  `headtabs-e2e.mjs` (echte Fingergesten).
 
 ## Sprache (Vorgabe des Nutzers, wörtlich)
 

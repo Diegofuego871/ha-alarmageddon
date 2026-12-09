@@ -7,6 +7,18 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [2.1.0] - 2026-12-09
+
+### Hinzugefügt
+
+- Hauptreiter in der Leiste (Wunsch des Nutzers, Mockup "kopf-reiter-v1", Variante A "Einsaugen"): wo die unsichtbare Leiste mit dem Menüknopf zu sehen ist (am Handy, oder am Computer mit ausgeblendeter Seitenleiste), wandern die drei Hauptreiter "Übersicht", "Protokoll" und "Konfiguration" beim Scrollen in die Leiste. Sobald sie sie erreichen, werden sie Pixel für Pixel kleiner, das Symbol wandert neben den Text, und sie bleiben dort, klein, rechts vom Menüknopf, mit einem kurzen Nachfedern bei der Ankunft. Scrollt man zurück nach oben, kommen sie wieder heraus. So lässt sich der Reiter auch weiter unten auf der Seite wechseln.
+- Ein Reiter, der in der Leiste gewählt wird, öffnet seine Seite oben, gerade so weit gescrollt, dass die Reiter in der Leiste bleiben (Wunsch des Nutzers); kurze Seiten bekommen unten gerade so viel Platz dafür. Ein Reiter in den grossen Reitern öffnet seine Seite wie bisher ganz oben.
+- Wie in jeder Reiterleiste lässt sich die Kapsel in der Leiste mit dem Finger greifen und zu einem anderen Reiter ziehen.
+
+### Geändert
+
+- Mit der Leiste bleibt die Kopfzeile (Logo, Anlage und Reiter) in Protokoll und Konfiguration beim Scrollen nicht mehr oben stehen; ihre Reiter stehen dafür in der Leiste. Ohne Leiste (Computer mit sichtbarer Seitenleiste, Kioskmodus, Home Assistant vor 2026.9) ändert sich nichts.
+
 ## [2.0.1] - 2026-12-09
 
 ### Behoben
@@ -3988,6 +4000,7 @@ Erste Vorabversion: der Kern der Alarmanlage mit Unterstützung für Apple HomeK
 - **Neustart:** Zustand, Verzögerungen und Alarm laufen nach einem Neustart oder beim Ändern der Optionen weiter. Eine Eingangsverzögerung, die während des Neustarts abgelaufen ist, wird zum Alarm. Ein Sensor, der aus "nicht verfügbar" als offen zurückkommt, löst nicht aus.
 - **Sprachen:** Englisch und Deutsch.
 
+[2.1.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.1.0
 [2.0.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.0.1
 [2.0.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.0.0
 [1.189.2]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.189.2

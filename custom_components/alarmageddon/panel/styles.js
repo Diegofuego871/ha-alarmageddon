@@ -371,10 +371,29 @@ dialog.ag-dlg[open] > .ag-dlg-body { overflow: auto; min-height: 0; overscroll-b
 .ag-menubar { display: none; flex: none; height: 44px; align-items: center; padding: 0 calc(var(--ag-px, 12px) - 10px); background: var(--ag-bg); }
 :host([menu]) .ag-menubar { display: flex; --ag-px: 12px; }
 :host([menu]:not([narrow])) .ag-menubar { --ag-px: max(24px, calc((100vw - 1680px) / 2)); }
-.ag-menubtn { position: relative; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--ag-text); display: grid;
+.ag-menubtn { position: relative; z-index: 31; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--ag-text); display: grid;
   place-items: center; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 @media (hover: hover) and (pointer: fine) { .ag-menubtn:hover { background: var(--ag-hover); } }
 .ag-menubtn:focus-visible { outline: 2px solid var(--ag-primary); outline-offset: 0; }
+/* Hauptreiter in der Kopfleiste (2.1.0, Mockup kopf-reiter-v1, Variante A): rechts neben dem Menüknopf, absolut über der Leiste (im Gerüst nach dem
+   Inhalt, damit querySelector zuerst die grossen Reiter findet). Unsichtbar, bis die grossen Reiter die Leiste erreichen; der Hintergrund ist ein
+   eigenes Element, das beim Einsaugen von der Form der grossen Reiter zur kleinen gleitet (alarmageddon-panel.js _morphMini). */
+.ag-tabmini-wrap { display: none; position: absolute; z-index: 30; top: var(--ag-st); left: calc(var(--ag-px) + 40px); right: var(--ag-px); height: 44px; align-items: center;
+  visibility: hidden; pointer-events: none; --ag-px: 12px; }
+:host([menu]) .ag-tabmini-wrap { display: flex; }
+:host([menu]:not([narrow])) .ag-tabmini-wrap { --ag-px: max(24px, calc((100vw - 1680px) / 2)); }
+.ag-tabmini-wrap.on { visibility: visible; }
+.ag-tabmini-bg { position: absolute; left: 0; top: 0; border-radius: 12px; background: color-mix(in srgb, var(--ag-text) 7%, var(--ag-card)); pointer-events: none; transform-origin: 0 0; }
+.ag-tabmini-slot { position: relative; z-index: 1; flex: 1; min-width: 0; display: flex; }
+.ag-seg.ag-tabmini { width: min(100%, 460px); height: 38px; padding: 3px; border-radius: 12px; background: transparent; }
+.ag-tabmini-wrap.on .ag-seg.ag-tabmini { pointer-events: auto; }
+.ag-seg.ag-tabmini > button { min-height: 32px; padding: 0 6px; gap: 5px; font-size: 12.5px; }
+.ag-seg.ag-tabmini > button > svg { width: 17px; height: 17px; flex: none; }
+.ag-seg.ag-tabmini > button > svg, .ag-seg.ag-tabmini > button > span { transform-origin: 0 0; }
+.ag-seg.ag-tabmini > .ag-pill { border-radius: 9px; }
+.ag-tabmini-wrap.settle .ag-tabmini-slot, .ag-tabmini-wrap.settle .ag-tabmini-bg { animation: ag-mini-settle .42s cubic-bezier(.3, 1.6, .5, 1); }
+@keyframes ag-mini-settle { 0% { scale: .96 1.08; } 55% { scale: 1.015 .97; } 100% { scale: 1 1; } }
+.ag-dockspace { flex: none; pointer-events: none; }
 .ag-menudot { display: none; position: absolute; top: 7px; right: 7px; width: 12px; height: 12px; border-radius: 50%; box-sizing: border-box;
   background: var(--accent-color, #ff9800); border: 2px solid var(--ag-bg); pointer-events: none; }
 .ag-menubtn.has .ag-menudot { display: block; }

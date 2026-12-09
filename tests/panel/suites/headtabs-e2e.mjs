@@ -1,0 +1,96 @@
+// 2.1.0 (Wunsch des Nutzers 2026-12-09, Mockup kopf-reiter-v1, Variante A "Einsaugen"): wo die Leiste mit dem Menüknopf steht, werden die drei
+// Hauptreiter beim Scrollen Pixel für Pixel verkleinert in die Leiste gezogen und bleiben dort. Ein Wechsel über die Leiste beginnt die neue Seite
+// oben, gerade so weit gescrollt, dass die Reiter in der Leiste bleiben. Die Kapsel lässt sich greifen und ziehen wie in jeder Reiterleiste.
+// Geprüft mit echten Fingergesten (CDP), je Sprache; dazu Computer mit sichtbarer Seitenleiste, Kioskmodus und das alte iframe-Panel (keine Leiste).
+import { launch, open, check, done } from "../lib.mjs";
+
+const J = JSON.stringify;
+const browser = await launch();
+const ST = 47;
+
+for (const lang of ["de", "en"]) {
+  const s = await open(browser, { mobile: true, lang, theme: "dark", query: `&inset=${ST},34` });
+  const state = () => s.ev(`const c=r.querySelector('.ag-content'); const big=c.querySelector(':scope > .ag-head > .ag-tabs'); const w=r.querySelector('.ag-tabmini-wrap');
+    const m=w.querySelector('.ag-tabmini'); const on=m && m.querySelector(':scope > button.on'); const pill=m && m.querySelector(':scope > .ag-pill');
+    const wr=w.getBoundingClientRect(); const mr=m ? m.getBoundingClientRect() : null; const pr=pill ? pill.getBoundingClientRect() : null; const orr=on ? on.getBoundingClientRect() : null;
+    return { st: c.scrollTop, tab: r.host._tab, on: w.classList.contains('on'), bigVis: big ? big.style.visibility : 'none', hold: !!m && m.hasAttribute('data-seg-hold'),
+      wrapTop: Math.round(wr.top), wrapH: Math.round(wr.height), miniTop: mr && Math.round(mr.top), miniBottom: mr && Math.round(mr.bottom), miniLeft: mr && Math.round(mr.left),
+      menuRight: Math.round(r.querySelector('.ag-menubtn').getBoundingClientRect().right),
+      pillOk: !!(pr && orr) && Math.abs(pr.left - orr.left) < 1.5 && Math.abs(pr.width - orr.width) < 1.5, p: big ? r.host._miniProgress(big) : -1,
+      transforms: m ? [...m.querySelectorAll(':scope > button > svg, :scope > button > span')].map((x) => x.style.transform).filter(Boolean).length : -1, dock: r.host._dockTop || 0 }`);
+  const scrollTo = async (y) => {
+    await s.ev(`const c=r.querySelector('.ag-content'); c.dispatchEvent(new Event('touchstart')); c.scrollTop = ${y}; return 1`); // wie ein Finger: zuerst berühren, dann scrollen
+    await s.page.waitForTimeout(250);
+  };
+
+  // ----- Oben: grosse Reiter, nichts in der Leiste -----
+  await scrollTo(0);
+  let a = await state();
+  check(`${lang}: oben stehen die grossen Reiter, die Leiste zeigt nur den Menüknopf`, !a.on && a.bigVis === "" && a.p === 0, J(a));
+  check(`${lang}: jeder Selektor auf einen Reiter findet zuerst die grossen Reiter (Suiten, Tastatur)`, await s.ev(`return !!r.querySelector('[data-tab="log"]').closest('.ag-head')`));
+  check(`${lang}: mit der Leiste klebt der Kopf nicht mehr (er scrollt weg, die Reiter wandern in die Leiste)`, await s.ev("return !r.querySelector('.ag-content > .ag-head').classList.contains('ag-stk')"));
+
+  // ----- Unterwegs: halb eingesogen -----
+  const off = await s.ev("const c=r.querySelector('.ag-content'); const b=c.querySelector(':scope > .ag-head > .ag-tabs'); return Math.round(b.getBoundingClientRect().top - c.getBoundingClientRect().top + c.scrollTop)");
+  const h = await s.ev("return r.querySelector('.ag-content > .ag-head > .ag-tabs').offsetHeight");
+  await scrollTo(off + Math.round(h * 0.4));
+  a = await state();
+  check(`${lang}: halb gescrollt: die Reiter stecken halb in der Leiste, die grossen sind verborgen, die Kapsel führt das Panel`, a.on && a.bigVis === "hidden" && a.p > 0.2 && a.p < 0.8 && a.hold && a.transforms > 0, J(a));
+
+  // ----- Ganz eingesogen: klein in der Leiste, angedockt -----
+  await scrollTo(off + h + 200);
+  await s.page.waitForTimeout(500);
+  a = await state();
+  check(`${lang}: weit unten: die Reiter stehen klein in der Leiste (rechts vom Menüknopf, innerhalb der 44 Punkte)`, a.on && a.p === 1 && a.miniTop >= ST - 1 && a.miniBottom <= ST + 44 + 1 && a.miniLeft >= a.menuRight, J(a));
+  check(`${lang}: angedockt: keine Verschiebung mehr, die Kapsel sitzt am gewählten Reiter und gehört wieder seg.js`, !a.hold && a.transforms === 0 && a.pillOk, J(a));
+
+  // ----- Wechsel über die Leiste: neue Seite oben, gerade so weit gescrollt, dass die Reiter in der Leiste bleiben -----
+  await s.tap('.ag-tabmini [data-tab="log"]');
+  await s.page.waitForTimeout(900);
+  a = await state();
+  check(`${lang}: Tipp auf "Protokoll" in der Leiste: Reiter gewechselt, die Seite steht an der Andockstelle, die Reiter bleiben in der Leiste`, a.tab === "log" && a.dock > 0 && a.st === a.dock && a.p === 1 && a.on, J(a));
+  const top = await s.ev("const c=r.querySelector('.ag-content'); return c.querySelector('.ag-log-seg').getBoundingClientRect().top - c.getBoundingClientRect().top");
+  check(`${lang}: die Seite beginnt oben: der erste Inhalt unter den Reitern steht direkt unter der Leiste`, top > -2 && top < 40, String(top));
+
+  // ----- Kapsel greifen und ziehen (echter Finger): von "Protokoll" nach "Konfig." -----
+  const cdp = await s.ctx.newCDPSession(s.page);
+  const pos = async (key) => s.ev(`const b=r.querySelector('.ag-tabmini [data-tab="${key}"]').getBoundingClientRect(); const o=frameElement ? frameElement.getBoundingClientRect() : { left: 0, top: 0 }; return [b.left + o.left + b.width / 2, b.top + o.top + b.height / 2]`);
+  const [x0, y0] = await pos("log"), [x1] = await pos("config");
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: x0, y: y0 }] });
+  for (let i = 1; i <= 12; i++) {
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: x0 + ((x1 - x0) * i) / 12, y: y0 }] });
+    await s.page.waitForTimeout(16);
+  }
+  const mid = await s.ev("const m=r.querySelector('.ag-tabmini'); return { drag: m.classList.contains('ag-seg-drag'), near: m.querySelector('.ag-seg-near')?.dataset.tab || '' }");
+  check(`${lang}: die Kapsel in der Leiste folgt dem Finger, "Konfig." leuchtet als Ziel`, mid.drag && mid.near === "config", J(mid));
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  await s.page.waitForTimeout(900);
+  a = await state();
+  check(`${lang}: Loslassen wählt "Konfig.", die Seite steht wieder an der Andockstelle`, a.tab === "config" && a.st === a.dock && a.p === 1 && a.on && a.pillOk, J(a));
+
+  // ----- Zurück nach oben: die Reiter kommen wieder heraus -----
+  await scrollTo(0);
+  await s.page.waitForTimeout(300);
+  a = await state();
+  check(`${lang}: zurück nach oben: grosse Reiter wieder da, die Leiste leer`, !a.on && a.bigVis === "", J(a));
+  // Wechsel über die grossen Reiter: wie bisher oben
+  await s.tap('.ag-head [data-tab="overview"]');
+  await s.page.waitForTimeout(500);
+  a = await state();
+  check(`${lang}: Wechsel über die grossen Reiter: die Seite beginnt ganz oben wie bisher`, a.tab === "overview" && a.st === 0 && !a.on && !a.dock, J(a));
+  check(`${lang}: Handy: keine Fehler der Seite`, s.errors.length === 0, s.errors.join(" | "));
+  await s.ctx.close();
+
+  // ----- Ohne Leiste: Computer mit sichtbarer Seitenleiste, Kioskmodus, altes iframe-Panel -----
+  for (const [name, opts] of [["Computer mit Seitenleiste", { lang, size: { width: 1440, height: 900 } }], ["Kioskmodus", { mobile: true, lang, query: "&kiosk=1" }], ["iframe-Panel", { mobile: true, lang, query: "&iframe=1" }]]) {
+    const d = await open(browser, opts);
+    await d.ev("r.querySelector('.ag-content').scrollTop = 600; return 1");
+    await d.page.waitForTimeout(300);
+    const st = await d.ev("const w=r.querySelector('.ag-tabmini-wrap'); return { shown: getComputedStyle(w).display !== 'none', on: w.classList.contains('on'), big: r.querySelector('.ag-content > .ag-head > .ag-tabs')?.style.visibility ?? '' }");
+    check(`${lang}: ${name}: keine Reiter in einer Leiste, die grossen Reiter bleiben`, !st.shown && !st.on && st.big === "", J(st));
+    check(`${lang}: ${name}: keine Fehler der Seite`, d.errors.length === 0, d.errors.join(" | "));
+    await d.ctx.close();
+  }
+}
+await browser.close();
+done();

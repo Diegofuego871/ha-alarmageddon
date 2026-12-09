@@ -7,6 +7,18 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.1.0] - 2026-12-09
+
+### Added
+
+- Main tabs in the bar (wish of the user, mockup "kopf-reiter-v1", variant A "suck in"): wherever the invisible bar with the menu button is visible (on the phone, or on the computer with the sidebar hidden), the three main tabs "Overview", "Log" and "Configuration" move into the bar while scrolling. As soon as they reach it, they shrink pixel by pixel, the icon moves next to the text, and they stay there, small, to the right of the menu button, with a short spring when they arrive. Scrolling back up brings them out again. So the tabs can be switched further down the page too.
+- A tab chosen in the bar opens its page at the top, scrolled just far enough that the tabs stay in the bar (wish of the user); short pages get just enough room at the bottom for that. A tab chosen in the big tabs opens its page at the very top as before.
+- Like every tab bar, the capsule in the bar can be grabbed with a finger and dragged to another tab.
+
+### Changed
+
+- With the bar the header row (logo, alarm system and tabs) no longer stays at the top while scrolling in Log and Configuration; its tabs are in the bar instead. Without the bar (computer with a visible sidebar, kiosk mode, Home Assistant before 2026.9) nothing changes.
+
 ## [2.0.1] - 2026-12-09
 
 ### Fixed
@@ -3988,6 +4000,7 @@ First pre-release: the alarm core with Apple HomeKit support. The graphical setu
 - **Restart:** state, delays and alarm continue after a restart or when the options change. An entry delay that ran out during the restart becomes an alarm. A sensor that comes back from "unavailable" as open does not trigger.
 - **Languages:** English and German.
 
+[2.1.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.1.0
 [2.0.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.0.1
 [2.0.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.0.0
 [1.189.2]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.189.2
