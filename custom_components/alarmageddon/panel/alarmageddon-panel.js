@@ -1172,6 +1172,10 @@ class AlarmageddonPanel extends HTMLElement {
       // wie der darüber. Der Teil behält seinen Innenabstand in der Seitenfarbe: so scheinen die Zeilen nicht in der Lücke durch, und
       // Tabellenkopf oder Karten "schmelzen" nicht mit der Reiterleiste zusammen.
       const keepGap = Boolean(stickyOverview) || this.hasAttribute("narrow");
+      // Mit der Leiste scrollt der Kopf weg (2.1.0): der erste feste Teil steht dann direkt unter ihr und bekommt oben denselben Abstand
+      const firstGap = this.hasAttribute("menu") && !narrowOv && items[0] && items[0] !== c.querySelector(":scope > .ag-head");
+      for (const el of c.querySelectorAll(".ag-stk-first")) if (!firstGap || el !== items[0]) el.classList.remove("ag-stk-first");
+      if (firstGap) items[0].classList.add("ag-stk-first");
       items.forEach((el, i) => {
         el.classList.add("ag-stk");
         el.classList.toggle("ag-stk-last", i === items.length - 1 && !keepGap);
@@ -1202,7 +1206,7 @@ class AlarmageddonPanel extends HTMLElement {
       }
       // Nicht mehr feste Teile (Wechsel der Ansicht) wieder freigeben
       for (const el of c.querySelectorAll(".ag-stk")) if (!items.includes(el)) {
-        el.classList.remove("ag-stk", "ag-stk-last");
+        el.classList.remove("ag-stk", "ag-stk-last", "ag-stk-first");
         el.style.top = "";
         el.style.zIndex = "";
       }

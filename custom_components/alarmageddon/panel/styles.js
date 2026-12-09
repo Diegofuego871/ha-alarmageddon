@@ -387,7 +387,10 @@ dialog.ag-dlg[open] > .ag-dlg-body { overflow: auto; min-height: 0; overscroll-b
 .ag-tabmini-slot { position: relative; z-index: 1; flex: 1; min-width: 0; display: flex; }
 .ag-seg.ag-tabmini { width: min(100%, 460px); height: 38px; padding: 3px; border-radius: 12px; background: transparent; }
 .ag-tabmini-wrap.on .ag-seg.ag-tabmini { pointer-events: auto; }
-.ag-seg.ag-tabmini > button { min-height: 32px; padding: 0 6px; gap: 5px; font-size: 12.5px; }
+.ag-seg.ag-tabmini > button, :host([narrow]) .ag-seg.ag-tabmini > button { min-height: 0; height: 32px; padding: 0 6px; gap: 5px; font-size: 12.5px; }
+/* Klebt der Kopf wegen der Leiste nicht (2.1.0), hält der erste feste Teil oben denselben Abstand wie unten (Innenabstand in Seitenfarbe, ohne die Lage
+   in Ruhe zu ändern) */
+.ag-content .ag-stk.ag-stk-first { margin-top: calc(-1 * var(--ag-gap)); padding-top: var(--ag-gap); }
 .ag-seg.ag-tabmini > button > svg { width: 17px; height: 17px; flex: none; }
 .ag-seg.ag-tabmini > button > svg, .ag-seg.ag-tabmini > button > span { transform-origin: 0 0; }
 .ag-seg.ag-tabmini > .ag-pill { border-radius: 9px; }

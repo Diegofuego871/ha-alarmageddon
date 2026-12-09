@@ -1,5 +1,6 @@
 // 1.10.0: Handy: Unter der Reiterleiste (Sensoren, Aktionen, Meldungen, Anlage) bleibt beim Scrollen derselbe Abstand wie über ihr.
 // Vorher stand der Tabellenkopf beim Scrollen ohne Abstand direkt an der Leiste. Am Computer bleibt es wie bisher (Kopf direkt darunter).
+// Seit 2.1.0 scrollt am Handy der Kopf weg (die Hauptreiter stehen dann in der Leiste mit dem Menüknopf): "über der Leiste" misst dann ab der Leiste.
 import { check, done, launch, open, outDir } from "../lib.mjs";
 
 const browser = await launch();
@@ -10,7 +11,7 @@ for (const lang of ["de", "en"]) {
     await s.waitFor("return !!r.querySelector('.ag-stickwrap .ag-table th')");
     await s.page.waitForTimeout(500);
     // Abstände: über der Leiste der Unterreiter (zu den Hauptreitern) und unter ihr (zum nächsten sichtbaren Inhalt)
-    const measure = (what) => s.ev(`const box=(el) => el.getBoundingClientRect(); const main=box(r.querySelector('[data-tab="config"]').closest('.ag-seg')); const sub=box(r.querySelector('[data-sub="sensors"]').closest('.ag-seg')); const c=r.host._content;
+    const measure = (what) => s.ev(`const box=(el) => el.getBoundingClientRect(); const mainOf=() => { const t=box(r.querySelector('[data-tab="config"]').closest('.ag-seg')); const bar=r.querySelector('.ag-menubar'); const b=bar && bar.offsetHeight ? box(bar).bottom : -1e9; return { bottom: Math.max(t.bottom, b) }; }; const main=mainOf(); const sub=box(r.querySelector('[data-sub="sensors"]').closest('.ag-seg')); const c=r.host._content;
       const below=${what === "th" ? "box(r.querySelector('.ag-stickwrap .ag-table th')).top" : "(() => { const tops=[...r.querySelectorAll('.ag-wf-step, .ag-wf-start, .ag-wf-add, .ag-card')].map((e) => box(e)).filter((b) => b.bottom > sub.bottom + 1 && b.height > 0).map((b) => Math.max(b.top, sub.bottom)); return Math.min(...tops); })()"};
       const x=sub.left + sub.width / 2; const hit=r.elementFromPoint(x, sub.bottom + 3);
       return { above: Math.round((sub.top - main.bottom) * 10) / 10, below: Math.round((below - sub.bottom) * 10) / 10, scroll: Math.round(c.scrollTop), cover: !!hit && !!hit.closest('.ag-cfg'), bg: getComputedStyle(r.querySelector('.ag-cfg')).backgroundColor }`);
@@ -37,7 +38,7 @@ for (const lang of ["de", "en"]) {
       await s.page.waitForTimeout(400);
       await scrollTo(260);
       // Die Karten laufen unter den Streifen in Seitenfarbe: gemessen wird, was an der Stelle zu sehen ist (nicht wo die Karte beginnt)
-      const acts = await s.ev(`const box=(el) => el.getBoundingClientRect(); const main=box(r.querySelector('[data-tab="config"]').closest('.ag-seg')); const sub=box(r.querySelector('[data-sub="actions"]').closest('.ag-seg')); const above=sub.top - main.bottom; const x=sub.left + sub.width / 2;
+      const acts = await s.ev(`const box=(el) => el.getBoundingClientRect(); const mainOf=() => { const t=box(r.querySelector('[data-tab="config"]').closest('.ag-seg')); const bar=r.querySelector('.ag-menubar'); const b=bar && bar.offsetHeight ? box(bar).bottom : -1e9; return { bottom: Math.max(t.bottom, b) }; }; const main=mainOf(); const sub=box(r.querySelector('[data-sub="actions"]').closest('.ag-seg')); const above=sub.top - main.bottom; const x=sub.left + sub.width / 2;
         const strip=(dy) => !!r.elementFromPoint(x, sub.bottom + dy)?.closest('.ag-cfg'); return { above: Math.round(above * 10) / 10, top: strip(1.5), end: strip(above - 1.5), after: strip(above + 2.5), scroll: Math.round(r.host._content.scrollTop) }`);
       check(`${tag}: Aktionen, gescrollt: unter der Reiterleiste ein Streifen in Seitenfarbe, so hoch wie der Abstand darüber (${acts.above} px)`, acts.scroll > 100 && acts.above >= 6 && acts.top && acts.end && !acts.after, JSON.stringify(acts));
       await s.page.screenshot({ path: `${outDir}stickygap-actions-${lang}.png` });
