@@ -71,12 +71,19 @@ for (const lang of ["de", "en"]) {
     // Gemessen als Seitenverhältnis (Höhe je 1000 Breite): am Computer folgt der Rahmen der sichtbaren Höhe und ändert die Breite, am Handy die Höhe
     const hA = hs.a, hB = hs.b;
     check(`${tag}: Beispiel mit verschieden hohen Stockwerken; mitten in der Geste liegt das Seitenverhältnis des Rahmens zwischen beiden`, Math.abs(hA - hB) > 20 && hs.r < Math.max(hA, hB) - 2 && hs.r > Math.min(hA, hB) + 2, J(hs));
+    // Seit 1.188.2 (Meldung des Nutzers 2026-12-09: "noch immer nicht schön sauber"): das Bild des Nachbarn ist schon geladen, wenn es hereinkommt
+    // (vorab geholt), und übersteht jedes Neuzeichnen als dasselbe Element (nie ein neues <img>, das kurz leer bleibt)
+    const pre = await s.ev(`const im=r.querySelector('.ag-pl-card [data-pv-view] .ag-pl-swpane[data-swd="1"] img.ag-pl-img'); if (im) im.__keep = 1; return { has: !!im, ok: !!im && im.complete && im.naturalWidth > 0 }`);
+    check(`${tag}: mitten in der Geste ist das Planbild des nächsten Stockwerks schon geladen (vorab geholt)`, pre.has && pre.ok, J(pre));
+    await s.ev("r.host._renderList(); return 1");
+    check(`${tag}: ein Neuzeichnen mitten in der Geste behält das Planbild als dasselbe Element`, await s.ev(`const im=r.querySelector('.ag-pl-card [data-pv-view] .ag-pl-swpane[data-swd="1"] img.ag-pl-img'); return !!im && im.__keep === 1`));
     await s.ev(`const f=() => r.querySelector('.ag-pl-card [data-pv-view]'); window.__hs=[]; const tick=() => { const x=f(); if (x) { const b=x.getBoundingClientRect(); window.__hs.push((b.height / b.width) * 1000); } if (window.__hs.length < 400) window.__hsRaf=requestAnimationFrame(tick); }; tick(); return 1`);
     await release(s);
     check(`${tag}: losgelassen über der Schwelle: nächstes Stockwerk der Leiste`, (await cur()) === floors[1], await cur());
     check(`${tag}: danach federt es aus und die Ansicht zeichnet wieder nur das Stockwerk selbst`, await settled(s));
     const glide = await s.ev(`cancelAnimationFrame(window.__hsRaf); const h=window.__hs; let step=0; for (let i=1;i<h.length;i++) step=Math.max(step, Math.abs(h[i]-h[i-1]));
       return { step, n: h.length, last: h.at(-1), mid: h.filter((x) => x > ${Math.min(hA, hB)} + 2 && x < ${Math.max(hA, hB)} - 2).length }`);
+    check(`${tag}: nach Wechsel und Ausfedern ist das Planbild noch dasselbe Element (kein Neuladen, kein leerer Moment)`, await s.ev("const im=r.querySelector('.ag-pl-card [data-pv-view] img.ag-pl-img'); return !!im && im.__keep === 1"));
     check(`${tag}: beim Ausfedern gleitet das Seitenverhältnis des Rahmens zum neuen Stockwerk, ohne Sprung, und endet genau dort`, glide.step < Math.abs(hA - hB) * 0.4 && glide.mid >= 3 && Math.abs(glide.last - hB) < 3, J({ ...glide, hA, hB }));
     check(`${tag}: die Kapsel steht danach beim neuen Stockwerk`, await s.ev(`const p=r.querySelector('.ag-pl-card .ag-pl-strip > .ag-pill'); const b=r.querySelector('.ag-pl-card .ag-pl-strip > button[data-id=${J(floors[1])}]'); return !p || Math.abs(new DOMMatrixReadOnly(getComputedStyle(p).transform).m41 - b.offsetLeft) < 2`));
     await swipe({ dx: 0.45 });

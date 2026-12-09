@@ -7,6 +7,12 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [1.188.2] - 2026-12-09
+
+### Behoben
+
+- Plan: das Wischen zwischen den Stockwerken flackert nicht mehr (Meldung des Nutzers: "noch immer nicht schön sauber"). Die Übersicht zeichnet den Plan während des Wischens mehrmals neu (zu Beginn, beim Loslassen, am Ende der Feder und bei jeder Änderung eines Sensors); jedes Mal entstand das Planbild neu und musste neu dekodiert werden, am iPhone war dazwischen kurz eine leere Fläche zu sehen. Jetzt bleiben die Planbilder bei jedem Neuzeichnen dieselben, im Panel und in der Karte fürs Dashboard. Ausserdem werden die Bilder aller Stockwerke vorab geladen und erst fertig dekodiert gezeigt; das nächste Stockwerk erscheint nicht mehr ohne Bild, das mitten in der Bewegung auftaucht.
+
 ## [1.188.1] - 2026-12-09
 
 ### Behoben
@@ -3938,6 +3944,7 @@ Erste Vorabversion: der Kern der Alarmanlage mit Unterstützung für Apple HomeK
 - **Neustart:** Zustand, Verzögerungen und Alarm laufen nach einem Neustart oder beim Ändern der Optionen weiter. Eine Eingangsverzögerung, die während des Neustarts abgelaufen ist, wird zum Alarm. Ein Sensor, der aus "nicht verfügbar" als offen zurückkommt, löst nicht aus.
 - **Sprachen:** Englisch und Deutsch.
 
+[1.188.2]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.188.2
 [1.188.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.188.1
 [1.188.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.188.0
 [1.187.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.187.0

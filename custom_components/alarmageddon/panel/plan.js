@@ -779,13 +779,44 @@ export class PlanUi {
     try {
       const res = await this.host._hass.fetchWithAuth(url);
       if (!res.ok) throw new Error(String(res.status));
-      this.blobs.set(id, URL.createObjectURL(await res.blob()));
+      const blob = URL.createObjectURL(await res.blob());
+      // Erst fertig dekodiert zeigen (seit 1.188.2): das erste Erscheinen ist dann schon ein ganzes Bild, nie eine leere Fläche
+      try {
+        const im = new Image();
+        im.src = blob;
+        await im.decode();
+      } catch {}
+      this.blobs.set(id, blob);
     } catch {
       this.blobs.set(id, { error: true, at: Date.now() });
     }
     this.host._renderList?.();
     this.host.planEdit?.render?.(true);
     this.host.replay?.onImage?.();
+  }
+
+  // Neu zeichnen, ohne die Planbilder neu zu laden (seit 1.188.2, Meldung des Nutzers 2026-12-09: das Wischen war nicht sauber). Die Übersicht
+  // ersetzt beim Neuzeichnen das ganze HTML; jedes <img> wäre neu und müsste das Bild neu dekodieren, iOS zeigt dazwischen eine leere Fläche
+  // (beim Beginn der Geste, beim Loslassen, am Ende der Feder, bei jeder Zustandsänderung). Darum kommt jedes bisherige Bild mit derselben Adresse
+  // an die Stelle des neuen; es behält sein dekodiertes Bild. Nur ein Zusatz: ein Fehler darin lässt das neue HTML einfach stehen.
+  keepImages(root, apply) {
+    const old = new Map();
+    for (const im of root?.querySelectorAll?.("img.ag-pl-img") || []) {
+      const src = im.getAttribute("src");
+      if (src) old.set(src, [...(old.get(src) || []), im]);
+    }
+    const result = apply();
+    try {
+      if (old.size) for (const im of root.querySelectorAll("img.ag-pl-img")) {
+        const list = old.get(im.getAttribute("src"));
+        const prev = list?.find((o) => o !== im && !o.isConnected);
+        if (!prev) continue;
+        list.splice(list.indexOf(prev), 1);
+        prev.className = im.className;
+        im.replaceWith(prev);
+      }
+    } catch {}
+    return result;
   }
 
   // Ein Bild, das auf dem Server (und im Entwurf) nirgends mehr vorkommt, gibt seinen Speicher frei
@@ -1111,6 +1142,9 @@ export class PlanUi {
     // etwas ändert (Bearbeiten, Karten "Jetzt aktiv" und des Bereichs mit ihren Pfeilen zur Sensoransicht). Ohne Plan zeichnet die Karte selbst
     const viewer = this.host.viewer === true;
     if (!floors.length) return viewer ? "" : this._emptyHtml();
+    // Bilder aller Stockwerke vorab holen (seit 1.188.2): sonst lädt das Bild eines Nachbarn erst, wenn es beim Wischen hereinkommt, erscheint
+    // mitten in der Bewegung und zeichnet dabei die ganze Ansicht neu
+    for (const f of floors) if (f.image) this.img(f.image);
     const t = (k, v) => esc(this._t(k, v));
     const model = this.model(rows);
     // Ohne gültige Wahl (nie gewählt oder das Stockwerk gibt es nicht mehr): das Stockwerk mit Alarm, sonst mit den meisten aktiven Sensoren, sonst das

@@ -414,7 +414,9 @@ class AlarmageddonPlanCard extends HTMLElement {
     }
     if (html === this._last) return;
     this._last = html;
-    this._wrap.innerHTML = html;
+    // Planbilder bleiben beim Neuzeichnen dieselben Elemente (1.188.2, wie im Panel): nie kurz leer beim Wischen
+    if (this.plan?.keepImages) this.plan.keepImages(this._wrap, () => (this._wrap.innerHTML = html));
+    else this._wrap.innerHTML = html;
     this._fit();
     fitCtl(this._wrap); // Zeile unter dem Plan wie im Panel (1.185.0)
   }

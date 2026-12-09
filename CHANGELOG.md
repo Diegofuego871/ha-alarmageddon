@@ -7,6 +7,12 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.188.2] - 2026-12-09
+
+### Fixed
+
+- Plan: swiping between floors no longer flickers (report of the user: "still not clean"). The overview redraws the plan several times during a swipe (when it starts, on release, when it settles and whenever a sensor changes); every time the plan image was created anew and had to be decoded again, so on the iPhone it briefly showed an empty area. Now the plan images stay the same through every redraw, in the panel and in the dashboard card. In addition the images of all floors are loaded in advance and only shown once fully decoded, so the next floor no longer appears without its image and pops in during the movement.
+
 ## [1.188.1] - 2026-12-09
 
 ### Fixed
@@ -3938,6 +3944,7 @@ First pre-release: the alarm core with Apple HomeKit support. The graphical setu
 - **Restart:** state, delays and alarm continue after a restart or when the options change. An entry delay that ran out during the restart becomes an alarm. A sensor that comes back from "unavailable" as open does not trigger.
 - **Languages:** English and German.
 
+[1.188.2]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.188.2
 [1.188.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.188.1
 [1.188.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.188.0
 [1.187.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.187.0

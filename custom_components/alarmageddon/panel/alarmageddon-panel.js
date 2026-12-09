@@ -1093,7 +1093,10 @@ class AlarmageddonPanel extends HTMLElement {
     const shown = rows.filter((r) => this.list._matches(r)).length;
     const count = toolsEl.querySelector(".ag-list-count");
     if (count) count.textContent = rows.length ? this._t("listCount", { shown, total: rows.length }) : "";
-    this._setHtml(listEl, this.list.bodyHtml(rows, this.hasAttribute("narrow")));
+    const body = this.list.bodyHtml(rows, this.hasAttribute("narrow"));
+    // Planbilder bleiben beim Neuzeichnen dieselben Elemente (1.188.2): nie kurz leer beim Wischen
+    if (this.plan?.keepImages) this.plan.keepImages(listEl, () => this._setHtml(listEl, body));
+    else this._setHtml(listEl, body);
     this._stickySync();
   }
 
