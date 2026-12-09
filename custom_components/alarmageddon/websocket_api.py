@@ -151,6 +151,7 @@ from .const import (
     WIZARD_ACTIONS,
     WIZARD_STEPS,
 )
+from . import battery_guard
 from .devices import battery_of, device_field, device_sensors, display_name, free_entity_id, main_device, system_device
 from .monitor import check_monitors, number
 from .routines import LEAF_STATES, check_routines
@@ -424,6 +425,22 @@ async def _last_changes(hass: HomeAssistant, settings, entities: list[str]) -> d
     return {e: settings.last_changes[e] for e in entities if e in settings.last_changes}
 
 
+def _battery_levels(hass: HomeAssistant, sensors: dict[str, Any]) -> dict[str, int]:
+    """
+    Glaubwürdiger Stand je Batteriesensor der genannten Sensoren (1.188.0, battery_guard.py). Das Panel und die Karte fürs Dashboard lesen den
+    Batteriestand aus hass.states; einen Abfall um mindestens BATTERY_JUMP Punkte unter diesen Stand zeigen sie nicht. Ein Fehler lässt nur
+    den einen Wert weg (dann zeigt das Panel den Wert von Home Assistant).
+    """
+    out: dict[str, int] = {}
+    for battery in sorted({item.get("battery") for item in sensors.values() if isinstance(item, dict) and item.get("battery")}):
+        try:
+            if (state := hass.states.get(battery)) is not None and (level := battery_guard.credible(hass, battery, state)) is not None:
+                out[battery] = round(level)
+        except Exception:  # noqa: BLE001
+            _LOGGER.exception("Battery level of %s could not be read", battery)
+    return out
+
+
 @websocket_api.websocket_command({
     vol.Required("type"): f"{DOMAIN}/data",
     # Pläne, die das Panel schon hat (1.141.0): Revision je Anlage und Kennung des Laufs; dieselben Stockwerke gehen dann nicht noch einmal mit
@@ -534,6 +551,8 @@ async def ws_data(hass: HomeAssistant, connection, msg: dict[str, Any]) -> None:
         "sensors": sensors,
         "presets": settings.presets,
         "last_changes": await _last_changes(hass, settings, sorted(chosen)),
+        # Glaubwürdiger Batteriestand je Batteriesensor (1.188.0): das Panel zeigt einen unmöglich schnellen Abfall erst nach Bestätigung
+        "battery_levels": _battery_levels(hass, sensors),
         "notify": settings.notify,
         # Anzeige der Namen (für alle Geräte und die Meldungen): "Gerät - Sensor" oder nur der Name des Sensors
         "display": _display(settings),
@@ -2138,6 +2157,7 @@ async def ws_plan_view(hass: HomeAssistant, connection, msg: dict[str, Any]) -> 
             for entity_id, item in info.items() if entity_id in placed
         },
         "battery_threshold": settings.notify["battery_threshold"],
+        "battery_levels": _battery_levels(hass, info),
     })
 
 

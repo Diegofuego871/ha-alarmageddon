@@ -9,7 +9,7 @@ const V = new URL(import.meta.url).search;
 // erschien erst nach einem Dutzend Anfragen hintereinander. panel.html meldet die Dateien zusätzlich vorab an (modulepreload).
 const [
   { pickLang, translate }, { CSS },
-  { ic, esc, fitCtl, keepAboveKeyboard, MODE_ICON, MODE_KEY, ARMED, DC, GONE, POLL_MS, SOFT_MS, WS_TIMEOUT_MS, errText, isConnectionError, LOW_BATTERY, copyBtn, copyValue, chapter, iconTitle, dangerTitle, askHtml, bkAboutBody, accentColor, motionColor, MOTION_FALLBACK, accentGrid, volumeClamp, volumePaint },
+  { ic, esc, fitCtl, keepAboveKeyboard, credibleBattery, MODE_ICON, MODE_KEY, ARMED, DC, GONE, POLL_MS, SOFT_MS, WS_TIMEOUT_MS, errText, isConnectionError, LOW_BATTERY, copyBtn, copyValue, chapter, iconTitle, dangerTitle, askHtml, bkAboutBody, accentColor, motionColor, MOTION_FALLBACK, accentGrid, volumeClamp, volumePaint },
   { ListUi }, { SensorsUi }, { SystemUi }, { ActionsUi }, { NotifyUi }, { LogUi }, { SensorView }, { loaderHtml, loaderStart }, { filePicked }, { SelfTestUi }, { HealthCheckUi }, { HealthLogView }, { WizardUi }, { GroupsUi }, { PlanUi }, { PlanEditUi }, { ReplayUi }, { installSeg },
 ] = await Promise.all(["strings", "styles", "common", "list", "sensors", "system", "actions", "notify", "log", "sensorview", "loader", "customsounds", "selftest", "healthcheck", "healthlog", "wizard", "groups", "plan", "planedit", "replay", "seg"].map((name) => import(`./${name}.js${V}`)));
 /** Nach so langer Abwesenheit startet das Panel wieder auf der Übersicht (Merkzettel für Reiter und Unterreiter) */
@@ -572,9 +572,10 @@ class AlarmageddonPanel extends HTMLElement {
     return this._data?.notify?.battery_threshold ?? LOW_BATTERY;
   }
 
+  // Glaubwürdiger Stand (1.188.0): ein Messfehler färbt nichts orange, solange der Server ihn nicht bestätigt hat
   _battery(entityId) {
     const bat = this._sensor(entityId).battery;
-    const v = bat ? Number(this._state(bat)?.state) : NaN;
+    const v = credibleBattery(bat ? Number(this._state(bat)?.state) : NaN, Number(this._data?.battery_levels?.[bat] ?? NaN));
     return Number.isFinite(v) ? Math.round(v) : null;
   }
 

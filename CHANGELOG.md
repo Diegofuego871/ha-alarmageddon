@@ -7,7 +7,16 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.188.0] - 2026-12-09
+
+### Changed
+
+- Battery level: measuring errors are caught in the background (wish of the user). Some sensors briefly report an impossible value (for example 80 % - 3 % - 78 % within minutes); until now that sent "Low battery" and coloured the sensor orange in the overview, on the plan, on the status card and in the dashboard card. Now a drop of at least 25 points that is faster than a battery can discharge (2 points per minute plus 10) is held: until it is confirmed, the last credible level applies everywhere. It is confirmed by another report of the device with a matching value at least 10 minutes later (also the same number again), otherwise after 6 hours; if the level comes back before, the wrong value is dropped silently. A rise, a slow drop and a large drop after a long time without a report count at once. The history and the forecast of the sensor view leave out such a short drop (until now the rise after it even counted as a battery change). The rule follows Device Panel 2.43.0, with one difference: there a held value counts after 30 minutes even if the sensor has not reported again. Nothing of this is shown; a held level survives a restart of Home Assistant. The "3 checks in a row" for the notification stay.
+- Log: the tab "Alarms" carries a red symbol, the tab "Monitoring" an orange one, like the tabs of the modes (wish of the user); the texts stay as they are.
+
 ## [1.187.1] - 2026-12-09
+
+Not released; included in 1.188.0.
 
 ### Changed
 
@@ -3923,7 +3932,7 @@ First pre-release: the alarm core with Apple HomeKit support. The graphical setu
 - **Restart:** state, delays and alarm continue after a restart or when the options change. An entry delay that ran out during the restart becomes an alarm. A sensor that comes back from "unavailable" as open does not trigger.
 - **Languages:** English and German.
 
-[1.187.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.187.1
+[1.188.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.188.0
 [1.187.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.187.0
 [1.186.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.186.0
 [1.185.4]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.185.4

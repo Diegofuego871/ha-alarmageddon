@@ -1312,6 +1312,9 @@ dialog.ag-sheetdlg > .ag-dlg-btns { margin: 0; bottom: 0; }
 .ag-albtn { --ag-primary: var(--ag-error); --ag-primary-soft: color-mix(in srgb, var(--ag-error) 14%, transparent); }
 /* Reiter des Protokolls (seit 1.130.0 drei): am Computer gleich breit; am Handy so breit wie ihr Text, damit auch "Alle Ereignisse" Platz hat */
 :host(:not([narrow])) .ag-log-seg > button { flex: 1 1 0; min-width: 0; }
+/* Reiter des Protokolls (1.188.0, Wunsch des Nutzers 2026-12-09, wie die Reiter der Modi): das Symbol von "Alarme" rot, von "Überwachung" orange; der Text bleibt, wie er ist */
+.ag-seg.ag-log-seg > button[data-pane="alarms"] > svg { color: var(--ag-seg-alarm); }
+.ag-seg.ag-log-seg > button[data-pane="watch"] > svg { color: var(--ag-seg-monitor); }
 /* Vorfall der Überwachung (1.130.0): derselbe Kreis in Orange, nie rot */
 .ag-albtn.ag-wtbtn { --ag-primary: var(--ag-warning); --ag-primary-soft: color-mix(in srgb, var(--ag-warning) 16%, transparent); }
 .ag-unread-dot.ag-wt-dot { background: var(--ag-warning); }

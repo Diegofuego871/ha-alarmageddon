@@ -2560,6 +2560,20 @@ MUTATIONS = [
      'e.state is ConfigEntryState.LOADED and e.options.get(CONF_PLAN_CARD) is True}', 'e.options.get(CONF_PLAN_CARD) is True}', 'tests/test_plan_card.py -k unloaded_system_and_after_switching_off'),
     ('Plan-Karte 1.151.0: ein Fehler beim Nachsehen der freigegebenen Bilder gibt das Bild frei', 'plans.py',
      '    except Exception:  # noqa: BLE001 - im Zweifel kein Bild\n        return False', '    except Exception:  # noqa: BLE001 - im Zweifel kein Bild\n        return True', 'tests/test_plan_card.py -k failure_while_looking_up'),
+    ("Batterie-Wächter 1.188.0: ein unmöglich schneller Abfall gilt nicht mehr als verdächtig (Messfehler meldet und färbt orange)", "battery_guard.py",
+     "    drop = previous - level\n    if drop < JUMP_POINTS:", "    drop = 0.0\n    if drop < JUMP_POINTS:", "tests/test_battery_guard.py -k \"spike_never or only_an_impossibly\""),
+    ("Batterie-Wächter 1.188.0: ein zurückgekehrter Stand verwirft den Messfehler nicht", "battery_guard.py",
+     "        if value >= entry.level - RECOVER:", "        if False:", "tests/test_battery_guard.py -k spike_never"),
+    ("Batterie-Wächter 1.188.0: eine zweite Meldung bestätigt schon vor zehn Minuten", "battery_guard.py",
+     "        if reported - entry.since >= CONFIRM_SECONDS:", "        if True:", "tests/test_battery_guard.py -k another_report"),
+    ("Batterie-Wächter 1.188.0: ohne zweite Meldung gilt der Ausreisser nie (Batterie bliebe stumm)", "battery_guard.py",
+     "        if entry.pending is not None and now - entry.since >= HOLD_SECONDS:", "        if False:", "tests/test_battery_guard.py -k counts_after_hours"),
+    ("Batterie-Wächter 1.188.0: die Statusentität zählt den rohen Wert (Statuskarte orange)", "sensor.py",
+     "            value = credible(self.hass, battery, state) if state is not None else None\n            if value is not None and value < threshold:",
+     "            value = float(state.state) if state is not None and state.state.replace('.', '', 1).isdigit() else None\n            if value is not None and value < threshold:",
+     "tests/test_battery_guard.py -k spike_never"),
+    ("Batterie-Wächter 1.188.0: das Panel bekommt keinen glaubwürdigen Stand (Übersicht und Plan orange)", "websocket_api.py",
+     "        \"battery_levels\": _battery_levels(hass, sensors),", "        \"battery_levels\": {},", "tests/test_battery_guard.py -k panel_gets"),
 ]
 
 

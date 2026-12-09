@@ -13,6 +13,7 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 # Beim Sammeln importieren: später zeigt custom_components je nach Reihenfolge auf das Testpaket von HA (LEARNINGS).
 from custom_components.alarmageddon import backup as backup_module
+from custom_components.alarmageddon import battery_guard as battery_guard_module
 from custom_components.alarmageddon.config_flow import default_options
 from custom_components.alarmageddon.const import CONF_NAME, DOMAIN
 
@@ -45,6 +46,18 @@ def no_deprecated_home_assistant_use(caplog):
         if "Detected that custom integration 'alarmageddon'" in record.getMessage()
     ]
     assert not hits, f"Veraltete Schnittstelle von Home Assistant benutzt: {hits[0]}"
+
+
+@pytest.fixture(autouse=True)
+def battery_guard_only_where_tested(request, monkeypatch):
+    """
+    Der Batterie-Wächter (1.188.0) hält einen plötzlichen Abfall, bis er bestätigt ist. Ältere Tests setzen einen schwachen Stand in derselben
+    Sekunde wie den vollen und prüfen anderes (Meldung, Statusentität, Prognose): für sie gilt jeder Stand sofort. Tests mit der Marke
+    `battery_guard` (tests/test_battery_guard.py) prüfen den Wächter selbst und mit Wartung, Statusentität, Panel-Daten und Verlauf.
+    """
+    if request.node.get_closest_marker("battery_guard") is None:
+        monkeypatch.setattr(battery_guard_module, "suspicious", lambda *_a, **_k: False)
+    yield
 
 
 @pytest.fixture(autouse=True)

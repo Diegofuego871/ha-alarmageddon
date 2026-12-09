@@ -527,6 +527,14 @@ export const sensorFilters = (infos) => {
   return SENSOR_FILTERS.filter(([k]) => k === "all" || kinds.has(k));
 };
 export const LOW_BATTERY = 20;
+// Messfehler im Batteriestand (1.188.0, battery_guard.py): ein Abfall um mindestens so viele Punkte unter den glaubwürdigen Stand des Servers
+// (`battery_levels`) wird erst nach dessen Bestätigung gezeigt. Der Server rechnet mit derselben Zahl (JUMP_POINTS, ein Test vergleicht beide).
+export const BATTERY_JUMP = 25;
+export function credibleBattery(raw, level) {
+  if (!Number.isFinite(raw)) return raw;
+  return Number.isFinite(level) && raw <= level - BATTERY_JUMP ? level : raw;
+}
+
 export const POLL_MS = 30000;
 // Messwerte, Batterie und Empfang: so oft werden die Ansichten höchstens neu gezeichnet, wenn sich nur solche Werte ändern (1.60.0).
 // Zustände der Anlagen und der Sensoren (offen, zu, Bewegung, Alarm) erscheinen sofort.

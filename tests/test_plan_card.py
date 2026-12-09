@@ -34,7 +34,7 @@ GARAGE = "alarm_control_panel.garage"
 GARAGE_DOOR = "binary_sensor.garagentor"
 STRANGER = "binary_sensor.fremder_sensor"
 # Was die Karte zum Zeichnen braucht, und nichts sonst
-ANSWER_KEYS = {"name", "accent", "shared", "tag", "rev", "floors", "images", "sensors", "battery_threshold"}
+ANSWER_KEYS = {"name", "accent", "shared", "tag", "rev", "floors", "images", "sensors", "battery_threshold", "battery_levels"}
 SENSOR_KEYS = {"name", "device_class", "unit", "battery"}
 _ids = itertools.count(1)
 

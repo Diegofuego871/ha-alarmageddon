@@ -26,6 +26,7 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
+from . import battery_guard
 from .const import BACKUP_HISTORY_FUTURE, BACKUP_HISTORY_MAX_SENSORS, DOMAIN
 from .forecast import forecast_days
 from .last_change import _item, binary_state, state_since
@@ -581,6 +582,10 @@ async def async_numeric_history(hass: HomeAssistant, entity_id: str, kind: str, 
     points = await async_numeric(hass, entity_id, start, hours)
     state = hass.states.get(entity_id)
     current = _number(state.state) if state else None
+    if kind == "battery":
+        # Messfehler (1.188.0, battery_guard.py): der glaubwürdige Stand und ein Verlauf ohne Ausreisser, die gleich zurückkehrten
+        current = battery_guard.credible(hass, entity_id, state) if state else None
+        points = battery_guard.despike(points)
     # Die Linie läuft bis jetzt (1.17.11): Der Verlauf kennt nur Wechsel. Ein Wert, der sich im Zeitraum nicht ändert, ergab
     # nur den Stand am Anfang, also einen einzigen Punkt, und statt der Grafik stand "noch keine Werte". Der aktuelle Wert
     # ist der letzte Punkt; er gilt auch, wenn der Verlauf dem Sensor hinterherhinkt.
@@ -618,9 +623,9 @@ def battery_summary(points: list[tuple[datetime, float]], threshold: float) -> d
 async def async_battery_points(hass: HomeAssistant, entity_id: str, hours: int) -> list[tuple[datetime, float]]:
     """Punkte der Batterie wie in der Sensoransicht: Statistik (sonst Verlauf), die Linie endet mit dem aktuellen Wert bei "jetzt"."""
     now = dt_util.utcnow()
-    points = await async_numeric(hass, entity_id, now - timedelta(hours=hours), hours)
+    points = battery_guard.despike(await async_numeric(hass, entity_id, now - timedelta(hours=hours), hours))
     state = hass.states.get(entity_id)
-    current = _number(state.state) if state else None
+    current = battery_guard.credible(hass, entity_id, state) if state else None
     if current is not None and points and (now - points[-1][0]).total_seconds() >= LIVE_POINT_GAP:
         points = [*points, (now, current)]
     return points

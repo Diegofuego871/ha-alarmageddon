@@ -603,7 +603,7 @@
       }
       return JSON.parse(JSON.stringify({ name: sys.title, accent: sys.accent || "ha", shared: sys.plan_card === true, tag: PLAN_TAG, rev: P.rev, floors: P.floors,
         images: Object.fromEntries(Object.entries(PL.images).filter(([id]) => usedHere.has(id)).map(([id, i]) => [id, { w: i.w, h: i.h, url: `/api/alarmageddon/plan_images/${id}` }])),
-        sensors, battery_threshold: window.__notify.battery_threshold }));
+        sensors, battery_threshold: window.__notify.battery_threshold, battery_levels: window.__batteryLevels || {} }));
     }
     if (msg.type === "alarmageddon/data" || msg.type === "alarmageddon/sensor_candidates") {
       // Wie der Server (seit 1.60.0): "data" nennt nur die Sensoren der Anlagen (Zonen, Liste, eigene Werte, Überwachung), die Kandidaten
@@ -633,6 +633,8 @@
         healthchecks: window.__systems.length ? window.__healthchecks.map((i) => ({ ...i, log: window.__hcLogBrief(i) })) : [], healthcheck_max: 5,
         plans: window.__planPayload(msg.plan_revs, msg.plan_tag),
         // Letzte echte Änderung (offen <-> zu) vom Server; die meisten Sensoren haben (noch) keine
+        // Glaubwürdiger Batteriestand (1.188.0) wie der Server (battery_guard.py); Tests setzen window.__batteryLevels
+        battery_levels: window.__batteryLevels || {},
         last_changes: { "binary_sensor.haustuer": iso(5 * 86400e3), "binary_sensor.fenster_kueche": iso(2 * 3600e3), ...(chosen.has("lock.haustuer") ? { "lock.haustuer": iso(3 * 3600e3) } : {}) },
         notify_services: [...baseServices, ...window.__groups.own.map((g) => g.service), ...window.__groups.ha.map((g) => g.service)].sort(),
         // Empfängergruppen (1.100.0): eigene (mit Dienst) und die von Home Assistant (nur lesbar); `?groups=sample` füllt sie mit erfundenen Beispielen

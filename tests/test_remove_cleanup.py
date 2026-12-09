@@ -19,6 +19,7 @@ from custom_components.alarmageddon.const import (
     SETTINGS_STORE_KEY,
 )
 from custom_components.alarmageddon.reception import STORE_KEY as RECEPTION_STORE_KEY
+from custom_components.alarmageddon.battery_guard import BATTERY_GUARD_STORE_KEY, DATA_BATTERY_GUARD
 from custom_components.alarmageddon.sensor_history import STATS_STORE_KEY
 from custom_components.alarmageddon.settings import async_get_settings
 
@@ -50,7 +51,7 @@ async def test_removing_the_last_system_drops_the_shared_histories_but_keeps_bac
     settings = await async_get_settings(hass)
     settings.note_change(WINDOW, "2026-01-01T00:00:00+00:00")
     keep = {BACKUPS_STORE_KEY: {"backups": []}, CUSTOM_SOUNDS_STORE_KEY: {"sounds": []}, SETTINGS_STORE_KEY: {"presets": {}}}
-    gone = {HEALTHLOG_STORE_KEY: {"calls": {}}, MAINTENANCE_STORE_KEY: {"battery": {}}, STATS_STORE_KEY: {"x": {}}, RECEPTION_STORE_KEY: {"y": {}}}
+    gone = {HEALTHLOG_STORE_KEY: {"calls": {}}, MAINTENANCE_STORE_KEY: {"battery": {}}, STATS_STORE_KEY: {"x": {}}, RECEPTION_STORE_KEY: {"y": {}}, BATTERY_GUARD_STORE_KEY: {"entries": {}}}
     for key, data in {**keep, **gone}.items():
         _store(hass_storage, key, data)
     assert DATA_RECEPTION in hass.data
@@ -62,4 +63,5 @@ async def test_removing_the_last_system_drops_the_shared_histories_but_keeps_bac
     assert SETTINGS_STORE_KEY in hass_storage or settings.presets is not None
     assert settings.last_changes == {}
     assert DATA_RECEPTION not in hass.data, "nichts im Speicher schreibt die Verläufe wieder"
+    assert DATA_BATTERY_GUARD not in hass.data, "der Batterie-Wächter schreibt seine Ablage nicht wieder"
     assert f"{RECORDINGS_STORE_KEY}.{entry.entry_id}" not in hass_storage

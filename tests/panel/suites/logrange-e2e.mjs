@@ -22,6 +22,14 @@ for (const lang of ["de", "en"]) {
     // ----- Ohne gemerkte Wahl: 7 Tage; eine Wahl bleibt, auch nach dem Neuladen -----
     const s = await open(browser, { mobile, lang, tab: "log" });
     await s.waitFor("return !!r.querySelector('[data-log=\"range\"]') && !r.querySelector('.ag-log-wait')", 8000);
+    // 1.188.0 (Wunsch des Nutzers 2026-12-09): Symbol "Alarme" rot, "Überwachung" orange (wie die Reiter der Modi), der Text bleibt; in hell und dunkel
+    for (const dark of [false, true]) {
+      await s.ev(`r.host.toggleAttribute('dark', ${dark}); return true`);
+      const ic = await s.ev(`const c = (p, q) => getComputedStyle(r.querySelector('.ag-log-seg [data-pane=' + p + '] > ' + q)).color; const v = (n) => { const d = document.createElement('i'); r.querySelector('.ag-log-seg').appendChild(d); d.style.color = 'var(' + n + ')'; const x = getComputedStyle(d).color; d.remove(); return x; };
+        return { alarm: c('alarms', 'svg'), watch: c('watch', 'svg'), all: c('events', 'svg'), allText: c('events', 'span'), watchText: c('watch', 'span'), red: v('--ag-seg-alarm'), orange: v('--ag-seg-monitor') }`);
+      check(`${tag}/${dark ? "dunkel" : "hell"}: Reiter des Protokolls: Symbol "Alarme" rot, "Überwachung" orange, "Alle Ereignisse" und die Texte unverändert`, ic.alarm === ic.red && ic.watch === ic.orange && ic.all === ic.allText && ic.watchText !== ic.orange, J(ic));
+    }
+    await s.ev("r.host.removeAttribute('dark'); return true");
     const first = await s.ev(RANGE);
     check(`${tag}: ohne gemerkte Wahl "Letzte 7 Tage", nichts gespeichert`, first.value === "7d" && first.saved === null, J(first));
     check(`${tag}: der Alarm von vor 95 Minuten ist zu sehen`, await s.waitFor("return r.querySelectorAll('.ag-inc').length === 1"));

@@ -22,6 +22,7 @@ from homeassistant.components.alarm_control_panel import AlarmControlPanelState
 
 from .const import DATA_HEALTHCHECK, DATA_SELFTEST, DEFAULT_NOTIFY, SIGNAL_HEALTHCHECK, SIGNAL_NOTIFY_SETTINGS, SIGNAL_SELFTEST
 from .controller import AlarmController
+from .battery_guard import credible
 from .devices import battery_of
 from .settings import excluded_sensors
 from .entity import AlarmageddonEntity
@@ -82,11 +83,9 @@ class StatusSensor(AlarmageddonEntity, SensorEntity):
         for sensor, battery in sorted(batteries.items()):
             if sensor in no_battery:
                 continue
+            # Glaubwürdiger Stand (1.188.0): ein Messfehler färbt die Statuskarte nie
             state = self.hass.states.get(battery)
-            try:
-                value = float(state.state) if state is not None and state.state not in GONE else None
-            except ValueError:
-                value = None
+            value = credible(self.hass, battery, state) if state is not None else None
             if value is not None and value < threshold:
                 low.append({"entity_id": sensor, "battery": round(value)})
         return self._ctl.state == AlarmControlPanelState.TRIGGERED, offline, low

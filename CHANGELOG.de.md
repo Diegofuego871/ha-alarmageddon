@@ -7,7 +7,16 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [1.188.0] - 2026-12-09
+
+### Geändert
+
+- Batteriestand: Messfehler werden im Hintergrund abgefangen (Wunsch des Nutzers). Manche Sensoren melden kurz einen unmöglichen Wert (zum Beispiel 80 % - 3 % - 78 % innerhalb von Minuten); bisher ging dann "Batterie schwach" hinaus, und der Sensor war in der Übersicht, auf dem Plan, auf der Statuskarte und in der Karte fürs Dashboard orange. Jetzt wird ein Abfall um mindestens 25 Punkte, der schneller ist, als eine Batterie sich entladen kann (2 Punkte je Minute plus 10), gehalten: bis zur Bestätigung gilt überall der letzte glaubwürdige Stand. Bestätigt wird er durch eine weitere Meldung des Geräts mit passendem Wert frühestens 10 Minuten später (auch dieselbe Zahl noch einmal), sonst nach 6 Stunden; kehrt der Stand vorher zurück, fällt der falsche Wert still weg. Ein Anstieg, ein langsamer Abfall und ein grosser Abfall nach langer Zeit ohne Meldung gelten sofort. Verlauf und Prognose der Sensoransicht lassen einen solchen kurzen Abfall weg (bisher zählte der Anstieg danach sogar als Batteriewechsel). Die Regel folgt Device Panel 2.43.0, mit einem Unterschied: dort gilt ein gehaltener Wert nach 30 Minuten, auch wenn der Sensor nicht mehr gemeldet hat. Davon ist nichts zu sehen; ein gehaltener Stand übersteht einen Neustart von Home Assistant. Die "3 Prüfungen hintereinander" für die Meldung bleiben.
+- Protokoll: der Reiter "Alarme" trägt ein rotes, der Reiter "Überwachung" ein oranges Symbol, wie die Reiter der Modi (Wunsch des Nutzers); die Texte bleiben, wie sie sind.
+
 ## [1.187.1] - 2026-12-09
+
+Nicht veröffentlicht; enthalten in 1.188.0.
 
 ### Geändert
 
@@ -3923,7 +3932,7 @@ Erste Vorabversion: der Kern der Alarmanlage mit Unterstützung für Apple HomeK
 - **Neustart:** Zustand, Verzögerungen und Alarm laufen nach einem Neustart oder beim Ändern der Optionen weiter. Eine Eingangsverzögerung, die während des Neustarts abgelaufen ist, wird zum Alarm. Ein Sensor, der aus "nicht verfügbar" als offen zurückkommt, löst nicht aus.
 - **Sprachen:** Englisch und Deutsch.
 
-[1.187.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.187.1
+[1.188.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.188.0
 [1.187.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.187.0
 [1.186.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.186.0
 [1.185.4]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.185.4

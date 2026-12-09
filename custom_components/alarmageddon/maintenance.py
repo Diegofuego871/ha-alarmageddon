@@ -40,6 +40,7 @@ from .const import (
     MAINTENANCE_START_DELAY,
     MAINTENANCE_STORE_KEY,
 )
+from .battery_guard import credible
 from .devices import battery_of, notify_name
 from .settings import excluded_sensors
 from .notify import async_persist, async_send, build_payload, text
@@ -47,13 +48,6 @@ from .notify import async_persist, async_send, build_payload, text
 _LOGGER = logging.getLogger(__name__)
 
 GONE = (STATE_UNAVAILABLE, STATE_UNKNOWN)
-
-
-def _number(value: str | None) -> float | None:
-    try:
-        return float(value) if value not in (None, *GONE) else None
-    except (TypeError, ValueError):
-        return None
 
 
 class Maintenance:
@@ -113,8 +107,9 @@ class Maintenance:
             if sensor in no_battery:
                 self._low.pop(sensor, None)  # fällt die Ausnahme später weg, beginnt die Zählung neu
                 continue
+            # Glaubwürdiger Stand (1.188.0): ein unmöglich schneller Abfall (Messfehler) zählt erst nach Bestätigung
             state = self.hass.states.get(battery)
-            value = _number(state.state if state else None)
+            value = credible(self.hass, battery, state) if state is not None else None
             if value is None:
                 continue
             if value < threshold:

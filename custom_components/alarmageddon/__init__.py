@@ -72,6 +72,7 @@ from .selftest import ISSUE_GLOBAL, async_get_selftest, async_note, async_resolv
 from .healthcheck import async_get_healthcheck, async_stop_healthcheck
 from .delivery import async_get_delivery, async_stop_delivery
 from .recipient_groups import async_get_recipient_groups, async_stop_recipient_groups
+from . import battery_guard
 from .sensor_history import DATA_STATS, STATS_STORE_KEY, async_get_stats
 from .settings import async_get_settings, fold_bypass, sensor_type
 from .workflow import WorkflowRunner, async_remove_workflow_store
@@ -295,6 +296,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: AlarmageddonConfigEntry)
         hass.config_entries.async_update_entry(entry, options=folded)
     # Selbsttest (1.65.0) zuerst: er hält fest, wenn ein Teil der Anlage nicht startet. Er ist Zusatz wie die Wartung.
     selftest = await _isolated(entry, async_get_selftest(hass, settings), "loading the self-test")
+    # Batterie-Wächter (1.188.0): vor Wartung, Statusentität und Panel, damit ein Ausreisser von vor dem Neustart weiter gehalten wird
+    await _isolated(entry, battery_guard.async_get(hass), "loading the battery guard")
     controller = AlarmController(hass, entry, settings)
     controller.stats = await _isolated(entry, async_get_stats(hass), "loading the sensor statistics", "stats", hass)
     await _isolated(entry, async_get_reception(hass), "starting the reception log", "reception", hass)
@@ -467,7 +470,8 @@ async def async_erase_shared_history(hass: HomeAssistant) -> None:
     if (log := hass.data.pop(DATA_RECEPTION, None)) is not None:
         log.async_discard()
     hass.data.pop(DATA_STATS, None)
-    for key in (HEALTHLOG_STORE_KEY, MAINTENANCE_STORE_KEY, STATS_STORE_KEY, RECEPTION_STORE_KEY):
+    hass.data.pop(battery_guard.DATA_BATTERY_GUARD, None)  # Batterie-Wächter (1.188.0): Instanz zuerst weg, dann seine Ablage
+    for key in (HEALTHLOG_STORE_KEY, MAINTENANCE_STORE_KEY, STATS_STORE_KEY, RECEPTION_STORE_KEY, battery_guard.BATTERY_GUARD_STORE_KEY):
         await Store(hass, 1, key).async_remove()
 
 

@@ -129,7 +129,7 @@ VIEWER_COMMANDS: dict[str, dict[str, Any]] = {
     "plan_view": {"entity_id": "ALARM"},
 }
 # Was eine Antwort an einen solchen Benutzer höchstens enthält
-VIEWER_ANSWER = {"plan_view": {"name", "accent", "shared", "tag", "rev", "floors", "images", "sensors", "battery_threshold"}}
+VIEWER_ANSWER = {"plan_view": {"name", "accent", "shared", "tag", "rev", "floors", "images", "sensors", "battery_threshold", "battery_levels"}}
 
 
 def _viewer_message(command: str, entity_id: str = ALARM) -> dict[str, Any]:

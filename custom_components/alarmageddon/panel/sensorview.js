@@ -6,7 +6,7 @@
 // Benennung wie überall im Panel "Regeln" (Entscheid des Nutzers, 2026-11-18, 19:47; eine erste Fassung hiess dort "Aktionen").
 // Die Daten kommen ausgewertet vom Server (sensor_history.py); hier wird nur gezeichnet.
 const V = new URL(import.meta.url).search;
-const { DC, MODE_ICON, MODE_KEY, TYPES, batteryIc, copyBtn, copyValue, errText, esc, ic, lockView, matchQuery, searchField, signalBars, signalIc } = await import(`./common.js${V}`);
+const { DC, MODE_ICON, MODE_KEY, TYPES, batteryIc, copyBtn, credibleBattery, copyValue, errText, esc, ic, lockView, matchQuery, searchField, signalBars, signalIc } = await import(`./common.js${V}`);
 const { loaderHtml, loaderStart } = await import(`./loader.js${V}`);
 // Worte des Verlaufs für ein Schloss (1.149.0): gleiche Ansicht wie Tür und Fenster, aber "entriegelt" statt "offen"
 const LOCK_KEYS = { svOpen: "lockUnlocked", svKOpened: "svKUnlocked", svKOpenTotal: "svKUnlockedTotal", svKLongest: "svKLongestUnlocked", svKLastOpened: "svKLastUnlocked", svEvOpened: "svEvUnlocked", svEvClosed: "svEvLocked", svDurOpen: "svDurUnlocked" };
@@ -342,7 +342,9 @@ export class SensorView {
   _tileIcon(tab, info) {
     if (tab === "battery") {
       const st = info.battery ? this.host._hass?.states?.[info.battery] : null;
-      const v = st && st.state !== "unavailable" && st.state !== "unknown" ? Number(st.state) : NaN;
+      // Glaubwürdiger Stand wie in der Übersicht (1.188.0): ein Messfehler zeigt keine leere Batterie
+      const raw = st && st.state !== "unavailable" && st.state !== "unknown" ? Number(st.state) : NaN;
+      const v = credibleBattery(raw, Number(this.host._data?.battery_levels?.[info.battery] ?? NaN));
       return batteryIc(v, 22, this.host._lowBattery?.() ?? 20);
     }
     if (tab === "signal") {

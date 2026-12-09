@@ -11,7 +11,7 @@
 const V = new URL(import.meta.url).search;
 const { pickLang, translate } = await import(`./strings.js${V}`);
 const { CSS } = await import(`./styles.js${V}`);
-const { ic, esc, fitCtl, keepAboveKeyboard, LOW_BATTERY, fmtStamp, accentColor, motionColor, MOTION_FALLBACK, isConnectionError } = await import(`./common.js${V}`);
+const { ic, esc, fitCtl, keepAboveKeyboard, credibleBattery, LOW_BATTERY, fmtStamp, accentColor, motionColor, MOTION_FALLBACK, isConnectionError } = await import(`./common.js${V}`);
 const { installSeg } = await import(`./seg.js${V}`);
 
 const KEY = "card"; // Kennung der Anlage innerhalb der Karte (die echte kennt ein Benutzer ohne Administratorrechte nicht)
@@ -250,9 +250,10 @@ class AlarmageddonPlanCard extends HTMLElement {
     return this._sensor(id).name || id;
   }
 
+  // Glaubwürdiger Stand wie im Panel (1.188.0)
   _battery(id) {
     const bat = this._sensor(id).battery;
-    const v = bat ? Number(this._state(bat)?.state) : NaN;
+    const v = credibleBattery(bat ? Number(this._state(bat)?.state) : NaN, Number(this._view?.battery_levels?.[bat] ?? NaN));
     return Number.isFinite(v) ? Math.round(v) : null;
   }
 
