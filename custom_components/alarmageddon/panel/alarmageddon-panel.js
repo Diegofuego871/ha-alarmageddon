@@ -222,9 +222,11 @@ class AlarmageddonPanel extends HTMLElement {
     win.addEventListener("pagehide", () => this._markSeen());
     new ResizeObserver(() => {
       this._checkNarrow();
+      this._checkSafeBottom();
       this._placePills(true);
     }).observe(this);
     this._checkNarrow(true);
+    this._checkSafeBottom();
     this._homeAtStart();
     this._render();
     this._fetch();
@@ -251,6 +253,23 @@ class AlarmageddonPanel extends HTMLElement {
     this._stickyRO?.disconnect();
     this._segHandle?.stop();
     this.log.stop();
+  }
+
+  // Unterer Sicherheitsabstand (1.189.1, Bildschirmfotos des Nutzers 2026-12-09: unter den Fusszeilen blieb am iPhone doppelt Platz frei). Neuere Versionen von
+  // Home Assistant lassen das iframe über dem Home-Balken enden (hass-subpage: padding-bottom mit dem Abstand); dann hält das Panel den Abstand nicht noch
+  // einmal frei (--ag-sb: 0px). Reicht das iframe bis an den unteren Rand (ältere Versionen, eigenes Fenster), bleibt env(safe-area-inset-bottom).
+  // Nur Anzeige: jeder Fehler (anderes Fenster, kein Zugriff) lässt den Abstand, wie er ist.
+  _checkSafeBottom() {
+    let held = false;
+    try {
+      const frame = window.frameElement;
+      const top = window.parent;
+      if (frame && top && top !== window) held = top.innerHeight - frame.getBoundingClientRect().bottom >= 1;
+    } catch {
+      held = false;
+    }
+    if (held) this.style.setProperty("--ag-sb", "0px");
+    else this.style.removeProperty("--ag-sb");
   }
 
   _checkNarrow(initial = false) {

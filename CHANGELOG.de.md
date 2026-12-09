@@ -7,6 +7,12 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [1.189.1] - 2026-12-09
+
+### Behoben
+
+- Handy: unter den Fussleisten (zum Beispiel "Speichern" im Plan-Editor oder "Fertig" im Fenster "Ansicht") blieb der Platz für den Home-Balken des iPhones doppelt frei (Meldung des Nutzers mit Bildschirmfotos). Neuere Versionen von Home Assistant lassen das Panel schon über dem Home-Balken enden (der dunkle Streifen ganz unten gehört zu Home Assistant); das Panel erkennt das jetzt und hält denselben Platz nicht noch einmal frei. Der Plan und jedes Fenster bekommen so rund 34 Punkte mehr Platz. Lässt Home Assistant das Panel bis an den unteren Rand reichen (ältere Versionen), bleibt der Abstand wie bisher.
+
 ## [1.189.0] - 2026-12-09
 
 ### Geändert
@@ -3956,6 +3962,7 @@ Erste Vorabversion: der Kern der Alarmanlage mit Unterstützung für Apple HomeK
 - **Neustart:** Zustand, Verzögerungen und Alarm laufen nach einem Neustart oder beim Ändern der Optionen weiter. Eine Eingangsverzögerung, die während des Neustarts abgelaufen ist, wird zum Alarm. Ein Sensor, der aus "nicht verfügbar" als offen zurückkommt, löst nicht aus.
 - **Sprachen:** Englisch und Deutsch.
 
+[1.189.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.189.1
 [1.189.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.189.0
 [1.188.2]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.188.2
 [1.188.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.188.1

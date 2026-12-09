@@ -70,6 +70,9 @@ const WAVE_STARS = WAVE_FLY.map((f, i) => {
 
 export const CSS = `
 :host {
+  /* Unterer Sicherheitsabstand (Home-Balken des iPhones). Seit 1.189.1 setzt das Panel ihn auf 0, wenn Home Assistant das iframe schon über dem Balken
+     enden lässt (hass-subpage hält den Bereich selbst frei): sonst fehlte der Platz doppelt (Meldung des Nutzers 2026-12-09) */
+  --ag-sb: env(safe-area-inset-bottom, 0px);
   --ag-card: var(--card-background-color, #fff);
   --ag-bg: var(--primary-background-color, #f4f6f9);
   --ag-text: var(--primary-text-color, #1f2328);
@@ -105,7 +108,7 @@ button { font: inherit; color: inherit; }
 .ag-t2 { color: var(--ag-text2); }
 
 /* Einziger Scroll-Container (LEARNINGS: das iframe-Dokument scrollt nie selbst) */
-.ag-content { flex: 1; overflow: auto; overscroll-behavior: contain; padding: 0 var(--ag-px) calc(32px + env(safe-area-inset-bottom, 0px)); display: flex; flex-direction: column; gap: 18px; }
+.ag-content { flex: 1; overflow: auto; overscroll-behavior: contain; padding: 0 var(--ag-px) calc(32px + var(--ag-sb)); display: flex; flex-direction: column; gap: 18px; }
 .ag-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 /* Fest beim Scrollen (Abstand und Ebene setzt _stickySync): eigener Grund, und ein Schatten in Grundfarbe deckt die Lücke darunter zu */
 .ag-stk { position: sticky; background: var(--ag-bg); }
@@ -284,7 +287,7 @@ button { font: inherit; color: inherit; }
 .ag-orow > .ag-toggle, .ag-ef-row > .ag-toggle, .ag-setrow > .ag-toggle, .ag-colrow > .ag-toggle, .ag-schrow > .ag-toggle { order: -1; }
 .ag-batt { font-variant-numeric: tabular-nums; color: var(--ag-text2); }
 .ag-batt.low { color: var(--ag-error); font-weight: 500; }
-.ag-foot { position: sticky; bottom: calc(-32px - env(safe-area-inset-bottom, 0px)); margin: auto calc(-1 * var(--ag-px)) calc(-32px - env(safe-area-inset-bottom, 0px)); padding: 12px var(--ag-px) calc(12px + env(safe-area-inset-bottom, 0px)); display: flex; gap: 10px; align-items: center; background: var(--ag-card); border-top: 1px solid var(--ag-divider); z-index: 30; }
+.ag-foot { position: sticky; bottom: calc(-32px - var(--ag-sb)); margin: auto calc(-1 * var(--ag-px)) calc(-32px - var(--ag-sb)); padding: 12px var(--ag-px) calc(12px + var(--ag-sb)); display: flex; gap: 10px; align-items: center; background: var(--ag-card); border-top: 1px solid var(--ag-divider); z-index: 30; }
 .ag-foot > span:first-child { min-width: 0; font-size: 13.5px; }
 .ag-foot .ag-saved { color: var(--ag-success); font-weight: 500; }
 .ag-foot .ag-err, .ag-settx .ag-err { color: var(--ag-error); }
@@ -329,7 +332,7 @@ dialog.ag-dlg[open] > .ag-dlg-body { overflow: auto; min-height: 0; overscroll-b
 .ag-dlg-x:hover { background: var(--ag-subtle); color: var(--ag-text); }
 .ag-dlg-x:focus-visible { outline: 2px solid var(--ag-primary); outline-offset: 2px; }
 .ag-dlg-body > h3, .ag-dlg-body > .ag-sys-top { padding-right: 54px; min-height: 42px; }
-.ag-dlg-btns { position: sticky; bottom: -22px; z-index: 4; margin: 0 -22px -22px; padding: 14px 22px calc(14px + env(safe-area-inset-bottom, 0px)); background: var(--ag-card); border-top: 1px solid var(--ag-divider); }
+.ag-dlg-btns { position: sticky; bottom: -22px; z-index: 4; margin: 0 -22px -22px; padding: 14px 22px calc(14px + var(--ag-sb)); background: var(--ag-card); border-top: 1px solid var(--ag-divider); }
 .ag-step-ed { max-height: none; overflow: auto; }
 .ag-dlg-body { padding: 22px; display: flex; flex-direction: column; gap: 14px; }
 .ag-dlg h3 { margin: 0; font-size: 19px; font-weight: 500; }
@@ -350,28 +353,28 @@ dialog.ag-dlg[open] > .ag-dlg-body { overflow: auto; min-height: 0; overscroll-b
 .ag-addhint { display: flex; align-items: flex-start; gap: 8px; }
 .ag-addhint .ag-ic { flex: none; margin-top: 2px; }
 /* z-index 50: auch über dem Fenster des Einrichtungsassistenten (.ag-wzpop, 40), sonst blieben seine Meldungen (Testmeldung) verdeckt */
-.ag-toast { display: flex; align-items: center; gap: 14px; position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(24px + env(safe-area-inset-bottom, 0px)); width: max-content; max-width: calc(100% - 32px); background: #323232; color: #fff; padding: 12px 18px; border-radius: 12px; box-shadow: var(--ag-shadow); z-index: 50; font-size: 14px; }
+.ag-toast { display: flex; align-items: center; gap: 14px; position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(24px + var(--ag-sb)); width: max-content; max-width: calc(100% - 32px); background: #323232; color: #fff; padding: 12px 18px; border-radius: 12px; box-shadow: var(--ag-shadow); z-index: 50; font-size: 14px; }
 .ag-toast.ag-toast-top { position: fixed; max-width: calc(100vw - 32px); z-index: 60; }
 .ag-toast-act { flex: none; padding: 4px 4px; border: 0; background: none; color: #8ecbff; font: inherit; font-weight: 600; cursor: pointer; text-transform: none; }
 .ag-toast-act:hover { text-decoration: underline; }
 .ag-root { position: relative; display: flex; flex-direction: column; height: 100%; }
 
 /* Handy (Companion App): einspaltig, Reiter mit Symbol und kurzem Text (Entscheid des Nutzers) */
-:host([narrow]) .ag-content { padding: 0 var(--ag-px) calc(24px + env(safe-area-inset-bottom, 0px)); gap: 12px; }
+:host([narrow]) .ag-content { padding: 0 var(--ag-px) calc(24px + var(--ag-sb)); gap: 12px; }
 :host([narrow]) .ag-sysgrid { grid-template-columns: 1fr; gap: 12px; }
 :host([narrow]) .ag-sys { padding: 14px; gap: 12px; }
 :host([narrow]) .ag-tabs { flex: 1 1 100%; }
 :host([narrow]) .ag-alarm-btns { margin-left: 0; width: 100%; flex-direction: column; }
 :host([narrow]) .ag-alarm .ag-btn { width: 100%; }
 :host([narrow]) .list-search { flex: 1 1 100%; min-width: 0; }
-:host([narrow]) .ag-foot { margin: auto -12px calc(-24px - env(safe-area-inset-bottom, 0px)); padding: 10px 12px calc(10px + env(safe-area-inset-bottom, 0px)); bottom: calc(-24px - env(safe-area-inset-bottom, 0px)); }
+:host([narrow]) .ag-foot { margin: auto -12px calc(-24px - var(--ag-sb)); padding: 10px 12px calc(10px + var(--ag-sb)); bottom: calc(-24px - var(--ag-sb)); }
 /* Handy: jedes Fenster füllt den Bildschirm (kein Rand oben, kein verschenkter Platz). X oben rechts, die Leiste mit den Knöpfen
    ganz unten: sie steht ausserhalb des scrollenden Inhalts (alarmageddon-panel.js dock) und bewegt sich darum nie, auch nicht beim
    Ziehen über das Ende hinaus. Nur die kurzen Rückfragen (Verwerfen, Bestätigen) bleiben ein Blatt von unten. */
 :host([narrow]) dialog.ag-dlg { margin: 0; width: 100vw; max-width: 100vw; height: 100dvh; max-height: 100dvh; border-radius: 0; padding-bottom: 0; }
 :host([narrow]) dialog.ag-dlg[open] { max-height: 100dvh; }
 :host([narrow]) dialog.ag-dlg[open] > .ag-dlg-body { flex: 1; overscroll-behavior: none; }
-:host([narrow]) dialog.ag-dlg > .ag-dlg-btns { position: static; flex: none; margin: 0; padding: 12px 16px calc(12px + env(safe-area-inset-bottom, 0px)); }
+:host([narrow]) dialog.ag-dlg > .ag-dlg-btns { position: static; flex: none; margin: 0; padding: 12px 16px calc(12px + var(--ag-sb)); }
 /* Drei Knöpfe passen nebeneinander (schmalere Polster); reicht der Platz auf einem sehr schmalen Handy nicht, brechen sie um statt abgeschnitten zu werden */
 :host([narrow]) dialog.ag-dlg > .ag-dlg-btns { gap: 8px; flex-wrap: wrap; }
 :host([narrow]) dialog.ag-dlg > .ag-dlg-btns .ag-btn { padding-left: 14px; padding-right: 14px; min-width: 0; }
@@ -1255,7 +1258,7 @@ select.ag-select[data-act="system"] { height: 52px; padding-left: 22px; font-siz
 .ag-egg-x { display: inline-block; margin-top: 18px; padding: 10px 26px; border-radius: 999px; background: #26272b; color: #e8e8ea; }
 .ag-egg.full { padding: 0; }
 .ag-egg.full .ag-egg-scrim { background: #0e0f11; }
-.ag-egg.full .ag-egg-pop { width: 100%; height: 100%; border: 0; border-radius: 0; box-shadow: none; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: env(safe-area-inset-top, 0px) 22px env(safe-area-inset-bottom, 0px); }
+.ag-egg.full .ag-egg-pop { width: 100%; height: 100%; border: 0; border-radius: 0; box-shadow: none; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: env(safe-area-inset-top, 0px) 22px var(--ag-sb); }
 .ag-egg.full .ag-egg-stage { width: min(280px, 72vw); height: min(280px, 72vw); margin-bottom: 18px; }
 .ag-egg.full .ag-egg-pop h2 { font-size: 30px; }
 .ag-egg.full .ag-egg-v { font-size: 20px; }
@@ -1632,7 +1635,7 @@ button.ag-sv-tag.alarm { background: var(--ag-error-soft); color: var(--ag-error
 .ag-sv-chips { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
 .ag-sv-config { align-self: flex-start; margin-top: 8px; }
 /* Handy: ganzer Bildschirm, X oben rechts; Zustand und "In HA öffnen" in einer zweiten Zeile des Kopfs */
-:host([narrow]) dialog.ag-dlg.ag-svdlg { padding-bottom: env(safe-area-inset-bottom, 0px); }
+:host([narrow]) dialog.ag-dlg.ag-svdlg { padding-bottom: var(--ag-sb); }
 :host([narrow]) .ag-sv-list { overscroll-behavior: none; }
 :host([narrow]) .ag-sv-fix { padding: 12px 16px 0; }
 :host([narrow]) .ag-sv-head { display: grid; grid-template-columns: 44px 1fr auto; column-gap: 12px; row-gap: 10px; padding-right: 0; }
@@ -2251,7 +2254,7 @@ h3.ag-ttl > span:last-child { min-width: 0; overflow-wrap: anywhere; }
 .ag-wz-body { flex: 1; padding: 22px 40px 28px; max-width: 1120px; display: flex; flex-direction: column; gap: 18px; }
 .ag-wz-pre:empty, .ag-wz-post:empty, .ag-wz-slot:empty { display: none; }
 .ag-wz-pre, .ag-wz-post, .ag-wz-slot { display: flex; flex-direction: column; gap: 18px; }
-.ag-wz-foot { position: sticky; bottom: 0; z-index: 20; display: flex; align-items: center; gap: 10px; padding: 14px 40px calc(14px + env(safe-area-inset-bottom, 0px)); background: var(--ag-card); border-top: 1px solid var(--ag-divider); }
+.ag-wz-foot { position: sticky; bottom: 0; z-index: 20; display: flex; align-items: center; gap: 10px; padding: 14px 40px calc(14px + var(--ag-sb)); background: var(--ag-card); border-top: 1px solid var(--ag-divider); }
 /* Breiter Bildschirm (Wunsch des Nutzers 2026-11-20, 11:38): "Später" oben und "Weiter" unten stehen am rechten Rand des Inhalts (.ag-wz-body, höchstens
    1120 px mit 40 px Rand), nicht am Rand des Bildschirms; die Leiste unten bleibt über die ganze Breite */
 .ag-wz:not(.narrow) .ag-wz-foot { padding-right: max(40px, calc(100% - 1080px)); }
@@ -2391,7 +2394,7 @@ h3.ag-ttl > span:last-child { min-width: 0; overflow-wrap: anywhere; }
 .ag-wz.narrow .ag-wz-lead { font-size: 14px; }
 .ag-wz.narrow .ag-wz-body { padding: 14px 12px 20px; gap: 14px; }
 .ag-wz.narrow .ag-wz-pre, .ag-wz.narrow .ag-wz-post, .ag-wz.narrow .ag-wz-slot { gap: 14px; }
-.ag-wz.narrow .ag-wz-foot { padding: 10px 12px calc(10px + env(safe-area-inset-bottom, 0px)); }
+.ag-wz.narrow .ag-wz-foot { padding: 10px 12px calc(10px + var(--ag-sb)); }
 .ag-wz.narrow .ag-wz-foot .ag-btn { min-height: 44px; }
 /* Handy: "Zurück" und "Weiter" teilen sich die Breite je zur Hälfte (Wunsch des Nutzers 2026-11-20, 11:37); im ersten Schritt nur "Weiter" über die
    ganze Breite, ein Fehler steht darüber in eigener Zeile */
@@ -3194,8 +3197,8 @@ dialog.ag-dlg.ag-pl-dlg { width: min(1480px, calc(100vw - 32px)); }
 .ag-pl-shown > .ag-link { padding: 0; min-height: 24px; }
 /* Fusszeile: eigenes Kind des Fensters unter dem Rollbereich (seit 1.116.0; als klebende Zeile im Rollbereich blieb auf dem Handy darunter ein Spalt,
    durch den der Inhalt schien, Meldung des Nutzers 2026-12-02). Auf dem Handy eine einzige Zeile: Zähler links, Knöpfe rechts. */
-.ag-pl-foot { flex: none; z-index: 4; padding: 12px 22px calc(12px + env(safe-area-inset-bottom, 0px)); display: flex; align-items: center; gap: 10px; flex-wrap: wrap; background: var(--ag-card); border-top: 1px solid var(--ag-divider); }
-:host([narrow]) .ag-pl-foot { padding: 8px 12px calc(8px + env(safe-area-inset-bottom, 0px)); gap: 8px; flex-wrap: wrap; }
+.ag-pl-foot { flex: none; z-index: 4; padding: 12px 22px calc(12px + var(--ag-sb)); display: flex; align-items: center; gap: 10px; flex-wrap: wrap; background: var(--ag-card); border-top: 1px solid var(--ag-divider); }
+:host([narrow]) .ag-pl-foot { padding: 8px 12px calc(8px + var(--ag-sb)); gap: 8px; flex-wrap: wrap; }
 .ag-pl-foot .ag-pl-cnt { min-width: 0; font-size: 13.5px; }
 .ag-pl-fbtns { display: inline-flex; gap: 10px; }
 :host([narrow]) .ag-pl-foot .ag-pl-cnt { flex: 0 1 auto; font-size: 12.5px; white-space: nowrap; }
@@ -3277,7 +3280,7 @@ dialog.ag-dlg.ag-rp-dlg[open] { display: flex; flex-direction: column; overflow:
 .ag-rp-head .ag-ttl { margin: 0; }
 .ag-rp-sub { margin: 4px 0 0 60px; font-size: 13.5px; }
 .ag-rp-body { flex: 1 1 auto; min-height: 0; overflow: auto; padding: 4px 22px 16px; }
-.ag-rp-foot { flex: none; display: flex; gap: 10px; padding: 12px 22px calc(12px + env(safe-area-inset-bottom, 0px)); border-top: 1px solid var(--ag-divider); background: var(--ag-card); }
+.ag-rp-foot { flex: none; display: flex; gap: 10px; padding: 12px 22px calc(12px + var(--ag-sb)); border-top: 1px solid var(--ag-divider); background: var(--ag-card); }
 .ag-rp-cols { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 20px; align-items: start; }
 .ag-rp-main { min-width: 0; }
 .ag-rp-top { margin-bottom: 10px; }
@@ -3370,7 +3373,7 @@ dialog.ag-dlg.ag-rp-dlg[open] { display: flex; flex-direction: column; overflow:
 :host([narrow]) .ag-rp-head { padding: 14px 64px 8px 14px; }
 :host([narrow]) .ag-rp-sub { margin-left: 0; }
 :host([narrow]) .ag-rp-body { padding: 4px 12px 14px; }
-:host([narrow]) .ag-rp-foot { padding: 8px 12px calc(8px + env(safe-area-inset-bottom, 0px)); }
+:host([narrow]) .ag-rp-foot { padding: 8px 12px calc(8px + var(--ag-sb)); }
 :host([narrow]) .ag-rp-foot .ag-btn { flex: 1 1 0; }
 :host([narrow]) .ag-rp-foot .ag-grow { display: none; }
 :host([narrow]) .ag-rp-cols { grid-template-columns: minmax(0, 1fr); gap: 16px; }

@@ -51,7 +51,10 @@ Feste Vorgaben des Nutzers (2026-11-08):
   aus (mehrspaltig, Kacheln füllen die Fläche, keine schmale Mittelspalte)
   und ist auf dem Handy in der Companion App ebenso gut bedienbar (Tippen
   statt Ziehen, grosse Trefferflächen, Blätter von unten, Safe-Area). Jede
-  Ansicht wird auf Desktop und Handy (390 × 844) gebaut und geprüft.
+  Ansicht wird auf Desktop und Handy (390 × 844) gebaut und geprüft. **Unterer Sicherheitsabstand (seit 1.189.1, Meldung des Nutzers
+  2026-12-09):** nie `env(safe-area-inset-bottom)` direkt, immer `var(--ag-sb)`; das Panel setzt ihn auf 0, wenn Home Assistant das iframe schon über
+  dem Home-Balken enden lässt (`hass-subpage` hält den Bereich frei, der dunkle Streifen ganz unten gehört HA und lässt sich aus dem iframe nicht
+  nutzen; `alarmageddon-panel.js _checkSafeBottom`), sonst ginge der Platz doppelt verloren. Suite `safebottom-e2e.mjs`.
 
 ## Sprache (Vorgabe des Nutzers, wörtlich)
 

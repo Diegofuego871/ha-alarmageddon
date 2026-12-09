@@ -7,6 +7,12 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.189.1] - 2026-12-09
+
+### Fixed
+
+- Phone: below the bottom bars (for example "Save" in the plan editor or "Done" in the window "View") the space for the home bar of the iPhone was kept free twice (report of the user with screenshots). Newer versions of Home Assistant already end the panel above the home bar (the dark strip at the very bottom belongs to Home Assistant); the panel now notices this and no longer adds the same space again. That gives the plan and every window about 34 points more room. If Home Assistant lets the panel reach the bottom edge (older versions), the panel keeps the space as before.
+
 ## [1.189.0] - 2026-12-09
 
 ### Changed
@@ -3956,6 +3962,7 @@ First pre-release: the alarm core with Apple HomeKit support. The graphical setu
 - **Restart:** state, delays and alarm continue after a restart or when the options change. An entry delay that ran out during the restart becomes an alarm. A sensor that comes back from "unavailable" as open does not trigger.
 - **Languages:** English and German.
 
+[1.189.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.189.1
 [1.189.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.189.0
 [1.188.2]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.188.2
 [1.188.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v1.188.1
