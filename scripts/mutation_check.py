@@ -1300,7 +1300,7 @@ MUTATIONS = [
      'recorder.async_mark_seen(msg["recording"], msg["seen"])', 'recorder.async_mark_seen(msg["recording"], True)', "tests/test_alarm_seen.py -k unread"),
     # Aufräumen beim Löschen einer Anlage (1.82.0, Wunsch des Nutzers 2026-11-22)
     ("Löschen: die letzte Anlage lässt Verläufe und Wartungsstand liegen", "__init__.py",
-     "    for key in (HEALTHLOG_STORE_KEY, MAINTENANCE_STORE_KEY, STATS_STORE_KEY, RECEPTION_STORE_KEY):\n        await Store(hass, 1, key).async_remove()", "    pass", "tests/test_remove_cleanup.py -k last_system"),
+     "    for key in (HEALTHLOG_STORE_KEY, MAINTENANCE_STORE_KEY, STATS_STORE_KEY, RECEPTION_STORE_KEY, battery_guard.BATTERY_GUARD_STORE_KEY):\n        await Store(hass, 1, key).async_remove()", "    pass", "tests/test_remove_cleanup.py -k last_system"),
     ("Löschen: nach der letzten Anlage schreibt die Empfangsaufzeichnung im Speicher weiter", "__init__.py",
      "    if (log := hass.data.pop(DATA_RECEPTION, None)) is not None:\n        log.async_discard()", "    pass", "tests/test_remove_cleanup.py -k last_system"),
     ("Löschen: eine Anlage nimmt auch die Sensoren mit, die eine andere noch nutzt", "__init__.py",
