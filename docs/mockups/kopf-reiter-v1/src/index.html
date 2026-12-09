@@ -1,0 +1,262 @@
+<title>Reiter im Kopf</title>
+<meta name="claude:search" content="Bewegliches Mockup für das Seitenpanel einer Alarmanlage auf dem Handy. Beim Scrollen werden die drei Hauptreiter Übersicht, Protokoll und Konfiguration verkleinert in die Leiste oben eingesogen und bleiben dort kleben. Zwei Varianten zum Vergleichen, hell und dunkel, mit automatischer Vorführung. Ähnlich einem einklappenden App-Kopf mit Reitern.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: ein Bedienelement zum Ausprobieren, nüchtern
+   IDEA das echte Panel in der Companion-App, scrollbar, mit dem Kopf, der die Reiter einsaugt
+   PICTURE das Handy selbst (390 breit), gross, daneben nur die Steuerung
+   COLOUR dunkel wie Home Assistant beim Nutzer (Grund #111, Karten #1c1c1c, Akzent Grün), hell als Gegenstück
+   TYPE Roboto wie Home Assistant
+   LAYOUT Laptop: Titel und Steuerung links, Handy rechts; Handy: Titel, Steuerung, Handy darunter */
+:root{color-scheme:light dark;--pg:light-dark(#eef0ee,#0b0c0b);--pink:light-dark(#1b1d1b,#e8ebe8);--pmut:light-dark(#5a605a,#9aa19a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{background:var(--pg);color:var(--pink);font:16px/1.5 Roboto,system-ui,sans-serif;margin:0;overflow-x:clip}
+.wrap{max-width:1100px;margin:0 auto;padding-block:28px 40px;padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px));display:grid;grid-template-columns:minmax(0,1fr) auto;gap:40px;align-items:start}
+h1{font-size:clamp(30px,4vw,44px);line-height:1.05;letter-spacing:-.02em;margin:0 0 10px;font-weight:700}
+.lead{color:var(--pmut);margin:0 0 22px;max-width:34em}
+.ctl{display:grid;gap:14px;margin-bottom:22px}
+.ctl label{font-size:14px;color:var(--pmut);display:block;margin-bottom:6px}
+.seg{display:inline-flex;background:light-dark(#dfe3df,#1d201d);border-radius:12px;padding:4px;gap:4px;flex-wrap:wrap}
+.seg button{font:500 14px Roboto,system-ui,sans-serif;border:0;border-radius:9px;padding:9px 14px;min-height:40px;background:transparent;color:var(--pink);cursor:pointer}
+.seg button[aria-pressed=true]{background:light-dark(#fff,#2e332e);box-shadow:0 1px 2px #0003}
+.demo{font:500 15px Roboto,system-ui,sans-serif;border:0;border-radius:12px;padding:11px 18px;min-height:44px;background:#2e7d32;color:#fff;cursor:pointer}
+.demo:disabled{opacity:.6}
+.notes{font-size:15px;color:var(--pmut);max-width:34em}
+.notes b{color:var(--pink)}
+.notes li{margin-bottom:6px}
+.sample{font-size:13px;color:var(--pmut)}
+/* Handy */
+.phone{--bg:#111;--card:#1c1c1c;--card2:#232523;--line:#2c2f2c;--ink:#e6e6e6;--mut:#9a9a9a;--acc:#5cb85c;--accs:#5cb85c26;--pill:#0b0b0b;position:relative;width:min(390px,calc(100vw - 32px));aspect-ratio:390/844;border-radius:46px;overflow:hidden;background:var(--bg);color:var(--ink);box-shadow:0 0 0 10px light-dark(#1f221f,#262a26),0 0 0 11px #0005;font-family:Roboto,system-ui,sans-serif;user-select:none;-webkit-user-select:none}
+.phone.light{--bg:#fafafa;--card:#fff;--card2:#f1f3f1;--line:#e2e5e2;--ink:#1f1f1f;--mut:#6b6f6b;--acc:#2e7d32;--accs:#2e7d321f;--pill:#fff}
+.sb{position:absolute;left:0;right:0;top:0;height:47px;background:var(--bg);display:flex;align-items:center;justify-content:space-between;padding:0 30px 0 38px;font:600 16px system-ui,sans-serif;z-index:5}
+.sb i{display:flex;gap:6px;align-items:center;font-style:normal}
+.sb i span{display:inline-block;width:22px;height:11px;border:1.5px solid currentColor;border-radius:3px;position:relative}
+.sb i span::after{content:"";position:absolute;inset:1.5px 5px 1.5px 1.5px;background:currentColor;border-radius:1px}
+.bar{position:absolute;left:0;right:0;top:47px;height:44px;background:var(--bg);z-index:5;transition:box-shadow .25s}
+.bar.docked{box-shadow:0 1px 0 var(--line)}
+.ham{position:absolute;left:2px;top:0;width:44px;height:44px;border:0;border-radius:50%;background:transparent;color:var(--ink);display:grid;place-items:center}
+.sc{position:absolute;left:0;right:0;top:91px;bottom:0;overflow-y:auto;overscroll-behavior:contain;padding:0 12px 40px;scrollbar-width:none}
+.sc::-webkit-scrollbar{display:none}
+.home{position:absolute;left:50%;bottom:8px;width:134px;height:5px;margin-left:-67px;border-radius:3px;background:var(--ink);opacity:.85;z-index:6;pointer-events:none}
+/* grosse Reiter */
+.tabs{position:relative;display:grid;grid-template-columns:repeat(3,1fr);background:var(--card);border:1px solid var(--line);border-radius:22px;padding:4px;height:74px;margin-top:2px}
+.tabs .cap{position:absolute;top:4px;bottom:4px;left:4px;width:calc((100% - 8px)/3);border-radius:18px;background:var(--pill);box-shadow:0 1px 3px #0004}
+.tabs button{position:relative;border:0;background:transparent;color:var(--mut);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font:500 13px Roboto,system-ui,sans-serif;cursor:pointer}
+.tabs button.on{color:var(--acc)}
+.tabs svg{width:26px;height:26px}
+/* eingesogene Reiter */
+.mini{position:absolute;z-index:7;pointer-events:none;visibility:hidden;border-radius:16px;background:var(--card);border:1px solid var(--line)}
+.mini.live{visibility:visible;pointer-events:auto}
+.mini .cap{position:absolute;border-radius:12px;background:var(--pill);box-shadow:0 1px 3px #0004}
+.mini button{position:absolute;top:0;bottom:0;border:0;background:transparent;padding:0;cursor:pointer;color:var(--mut)}
+.mini button.on{color:var(--acc)}
+.mini button svg,.mini button span{position:absolute;left:0;top:0;transform-origin:0 0;white-space:nowrap;font-weight:500}
+.mini.settle{animation:settle .42s cubic-bezier(.3,1.6,.5,1)}
+@keyframes settle{0%{transform:scale(.94,1.08)}55%{transform:scale(1.025,.97)}100%{transform:none}}
+/* Inhalt */
+.card{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:16px;margin-top:12px}
+.sys{background:linear-gradient(170deg,var(--card) 40%,color-mix(in srgb,var(--acc) 22%,var(--card)));}
+.row{display:flex;gap:14px;align-items:center}
+.ic{width:52px;height:52px;border-radius:14px;background:var(--accs);color:var(--acc);display:grid;place-items:center;flex:none}
+.ic svg{width:28px;height:28px}
+.t1{font-size:20px;font-weight:500}
+.ok{color:var(--acc);font-size:15px}
+.mut{color:var(--mut);font-size:14px}
+.modes{display:grid;grid-template-columns:repeat(3,1fr);background:var(--card2);border-radius:16px;padding:4px;margin-top:14px}
+.modes div{display:flex;gap:6px;align-items:center;justify-content:center;height:42px;border-radius:12px;font-size:14px;color:var(--mut)}
+.modes div.on{background:var(--pill);color:var(--acc)}
+.modes svg{width:16px;height:16px}
+.half{display:grid;grid-template-columns:1fr 1fr;border-top:1px solid var(--line);margin-top:14px;padding-top:12px;gap:10px}
+.half div{display:flex;gap:10px;align-items:center;font-size:14px}
+.half .ic{width:34px;height:34px;border-radius:10px}
+.half .ic svg{width:18px;height:18px}
+.tools{position:sticky;top:0;z-index:2;background:var(--bg);padding:10px 0 8px;margin:12px -12px 0;padding-left:12px;padding-right:12px}
+.lay{display:grid;grid-template-columns:repeat(3,1fr);background:var(--card);border:1px solid var(--line);border-radius:16px;padding:4px}
+.lay div{height:40px;display:flex;align-items:center;justify-content:center;gap:6px;border-radius:12px;font-size:14px;color:var(--mut)}
+.lay div.on{background:var(--pill);color:var(--acc)}
+.srch{display:flex;gap:8px;margin-top:8px}
+.srch div{flex:1;height:40px;border:1px solid var(--line);border-radius:12px;display:flex;align-items:center;gap:8px;padding:0 12px;color:var(--mut);font-size:14px}
+.srch svg{width:18px;height:18px}
+.chips{display:flex;gap:6px;margin-top:8px;overflow:hidden}
+.chips span{flex:none;border:1px solid var(--line);border-radius:999px;padding:5px 12px;font-size:13px;color:var(--mut)}
+.chips span.on{background:var(--accs);color:var(--acc);border-color:transparent}
+.sen{display:flex;gap:12px;align-items:center;padding:11px 2px;border-bottom:1px solid var(--line)}
+.sen:last-child{border-bottom:0}
+.sen .ic{width:38px;height:38px;border-radius:11px;background:var(--card2);color:var(--mut)}
+.sen .ic svg{width:20px;height:20px}
+.sen b{font-weight:500;font-size:15px;display:block}
+.sen .st{margin-left:auto;font-size:13px;color:var(--mut);white-space:nowrap}
+.sen .st.open{color:#4a90e2}
+.h2{font-size:15px;font-weight:500;margin:18px 4px 2px;display:flex;align-items:center;gap:8px}
+.h2::before{content:"";width:14px;height:2px;background:var(--acc);border-radius:2px}
+@media(max-width:820px){.wrap{grid-template-columns:minmax(0,1fr);gap:18px}.phone{justify-self:center}.notes{order:3}}
+@media(prefers-reduced-motion:reduce){.mini.settle{animation:none}}
+</style>
+
+<div class="wrap">
+  <div>
+    <h1>Reiter im Kopf</h1>
+    <p class="lead">Scrolle im Handy. Sobald die Reiter "Übersicht", "Protokoll" und "Konfig." oben ankommen, werden sie verkleinert in die Leiste mit dem Menüknopf gezogen und bleiben dort. So wechselst du auch weit unten mit einem Tipp den Reiter.</p>
+    <div class="ctl">
+      <div><label id="lv">Variante</label><div class="seg" role="group" aria-labelledby="lv"><button id="vA" aria-pressed="true">A · Einsaugen (empfohlen)</button><button id="vB" aria-pressed="false">B · Einblenden</button></div></div>
+      <div><label id="lt">Darstellung</label><div class="seg" role="group" aria-labelledby="lt"><button id="tD" aria-pressed="true">Dunkel</button><button id="tL" aria-pressed="false">Hell</button></div></div>
+      <div><button class="demo" id="demo">Vorführen: langsam hinunter und zurück</button></div>
+    </div>
+    <ul class="notes">
+      <li><b>A · Einsaugen:</b> Die Reiter folgen dem Scrollen Pixel für Pixel. Sie schrumpfen, das Symbol wandert neben den Text, und am Ende federn sie kurz nach. Scrollst du zurück, kommen sie genauso heraus.</li>
+      <li><b>B · Einblenden:</b> Die grossen Reiter scrollen weg wie heute. Erst danach gleiten kleine Reiter in die Leiste.</li>
+      <li>Ein Wechsel des Reiters behält die Scrollposition, wie im Panel heute. Die Leiste bleibt 44 Punkte hoch. Nichts darunter verschiebt sich, und Suche und Filter kleben weiter darunter.</li>
+    </ul>
+    <p class="sample">Mockup mit erfundenen Daten, keine echte Anlage.</p>
+  </div>
+
+  <div class="phone" id="ph">
+    <div class="sb"><span>9:41</span><i><span></span></i></div>
+    <div class="bar" id="bar"><button class="ham" aria-label="Seitenleiste"><svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M3,6H21V8H3V6M3,11H21V13H3V11M3,16H21V18H3V16Z"/></svg></button></div>
+    <div class="sc" id="sc">
+      <div class="tabs" id="tabs"><div class="cap" id="cap"></div></div>
+      <div id="body"></div>
+    </div>
+    <div class="mini" id="mini"><div class="cap" id="mcap"></div></div>
+    <div class="home"></div>
+  </div>
+</div>
+
+<script>
+{
+const P = {"shieldHome": "M12,1L3,5V11C3,16.5 6.8,21.7 12,23C17.2,21.7 21,16.5 21,11V5L12,1M12,7L17,11V17H14V13H10V17H7V11L12,7Z", "groups": "M3,4H7V8H3V4M9,5V7H21V5H9M3,10H7V14H3V10M9,11V13H21V11H9M3,16H7V20H3V16M9,17V19H21V17H9Z", "cog": "M12,15.5A3.5,3.5 0 0,1 8.5,12A3.5,3.5 0 0,1 12,8.5A3.5,3.5 0 0,1 15.5,12A3.5,3.5 0 0,1 12,15.5M19.43,12.97C19.47,12.65 19.5,12.33 19.5,12C19.5,11.67 19.47,11.34 19.43,11L21.54,9.37C21.73,9.22 21.78,8.95 21.66,8.73L19.66,5.27C19.54,5.05 19.27,4.96 19.05,5.05L16.56,6.05C16.04,5.66 15.5,5.32 14.87,5.07L14.5,2.42C14.46,2.18 14.25,2 14,2H10C9.75,2 9.54,2.18 9.5,2.42L9.13,5.07C8.5,5.32 7.96,5.66 7.44,6.05L4.95,5.05C4.73,4.96 4.46,5.05 4.34,5.27L2.34,8.73C2.21,8.95 2.27,9.22 2.46,9.37L4.57,11C4.53,11.34 4.5,11.67 4.5,12C4.5,12.33 4.53,12.65 4.57,12.97L2.46,14.63C2.27,14.78 2.21,15.05 2.34,15.27L4.34,18.73C4.46,18.95 4.73,19.03 4.95,18.95L7.44,17.94C7.96,18.34 8.5,18.68 9.13,18.93L9.5,21.58C9.54,21.82 9.75,22 10,22H14C14.25,22 14.46,21.82 14.5,21.58L14.87,18.93C15.5,18.67 16.04,18.34 16.56,17.94L19.05,18.95C19.27,19.03 19.54,18.95 19.66,18.73L21.66,15.27C21.78,15.05 21.73,14.78 21.54,14.63L19.43,12.97Z", "shieldOff": "M1,4.27L2.28,3L21,21.72L19.73,23L17.5,20.77C16.06,22 14.11,22.67 12,23C6.84,21.74 3,16.55 3,11V6.27L1,4.27M12,1L21,5V11C21,13.28 20.36,15.5 19.27,17.38L5.3,3.41L12,1Z", "shieldAway": "M12,1L3,5V11C3,16.55 6.84,21.74 12,23C17.16,21.74 21,16.55 21,11V5L12,1M12,5A3,3 0 0,1 15,8A3,3 0 0,1 12,11A3,3 0 0,1 9,8A3,3 0 0,1 12,5M17.13,17C15.92,18.85 14.11,20.24 12,20.92C9.89,20.24 8.08,18.85 6.87,17C6.53,16.5 6.24,16 6,15.47C6,13.82 8.71,12.47 12,12.47C15.29,12.47 18,13.79 18,15.47C17.76,16 17.47,16.5 17.13,17Z", "search": "M9.5,3A6.5,6.5 0 0,1 16,9.5C16,11.11 15.41,12.59 14.44,13.73L14.71,14H15.5L20.5,19L19,20.5L14,15.5V14.71L13.73,14.44C12.59,15.41 11.11,16 9.5,16A6.5,6.5 0 0,1 3,9.5A6.5,6.5 0 0,1 9.5,3M9.5,5C7,5 5,7 5,9.5C5,12 7,14 9.5,14C12,14 14,12 14,9.5C14,7 12,5 9.5,5Z", "eye": "M12,9A3,3 0 0,1 15,12A3,3 0 0,1 12,15A3,3 0 0,1 9,12A3,3 0 0,1 12,9M12,4.5C17,4.5 21.27,7.61 23,12C21.27,16.39 17,19.5 12,19.5C7,19.5 2.73,16.39 1,12C2.73,7.61 7,4.5 12,4.5M3.18,12C4.83,15.36 8.24,17.5 12,17.5C15.76,17.5 19.17,15.36 20.82,12C19.17,8.64 15.76,6.5 12,6.5C8.24,6.5 4.83,8.64 3.18,12Z", "doorOpen": "M12,3C10.89,3 10,3.89 10,5H3V19H2V21H22V19H21V5C21,3.89 20.11,3 19,3H12M12,5H19V19H12V5M5,11H7V13H5V11Z", "motion": "M13.5,5.5C14.59,5.5 15.5,4.58 15.5,3.5C15.5,2.38 14.59,1.5 13.5,1.5C12.39,1.5 11.5,2.38 11.5,3.5C11.5,4.58 12.39,5.5 13.5,5.5M9.89,19.38L10.89,15L13,17V23H15V15.5L12.89,13.5L13.5,10.5C14.79,12 16.79,13 19,13V11C17.09,11 15.5,10 14.69,8.58L13.69,7C13.29,6.38 12.69,6 12,6C11.69,6 11.5,6.08 11.19,6.08L6,8.28V13H8V9.58L9.79,8.88L8.19,17L3.29,16L2.89,18L9.89,19.38Z", "window": "M4,3H20V19H4V3M6,5V10H11V5H6M13,5V10H18V5H13M6,12V17H11V12H6M13,12V17H18V12H13M2,20H22V22H2V20Z", "bell": "M21,19V20H3V19L5,17V11C5,7.9 7.03,5.17 10,4.29C10,4.19 10,4.1 10,4A2,2 0 0,1 12,2A2,2 0 0,1 14,4C14,4.1 14,4.19 14,4.29C16.97,5.17 19,7.9 19,11V17L21,19M14,21A2,2 0 0,1 12,23A2,2 0 0,1 10,21", "check": "M21,7L9,19L3.5,13.5L4.91,12.09L9,16.17L19.59,5.59L21,7Z"};
+const LOCK = "M12,17A2,2 0 0,0 14,15C14,13.89 13.1,13 12,13A2,2 0 0,0 10,15A2,2 0 0,0 12,17M18,8A2,2 0 0,1 20,10V20A2,2 0 0,1 18,22H6A2,2 0 0,1 4,20V10C4,8.89 4.9,8 6,8H7V6A5,5 0 0,1 12,1A5,5 0 0,1 17,6V8H18M12,3A3,3 0 0,0 9,6V8H15V6A3,3 0 0,0 12,3Z";
+const svg = (k, s = 24) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="${k === "lock" ? LOCK : P[k] || ""}"/></svg>`;
+const TABS = [["Übersicht", "shieldHome"], ["Protokoll", "groups"], ["Konfig.", "cog"]];
+const $ = (id) => document.getElementById(id);
+const ph = $("ph"), sc = $("sc"), tabs = $("tabs"), cap = $("cap"), mini = $("mini"), mcap = $("mcap"), bar = $("bar"), body = $("body");
+let active = 0, pillAt = 0, variant = "A", docked = false;
+
+tabs.insertAdjacentHTML("beforeend", TABS.map(([t, k], i) => `<button data-i="${i}">${svg(k, 26)}<span>${t}</span></button>`).join(""));
+mini.insertAdjacentHTML("beforeend", TABS.map(([t, k], i) => `<button data-i="${i}" aria-label="${t}">${svg(k)}<span>${t}</span></button>`).join(""));
+const mbtns = [...mini.querySelectorAll("button")];
+
+// Breite der Texte in der kleinen Form (12,5 px)
+const meas = document.createElement("canvas").getContext("2d");
+meas.font = "500 12.5px Roboto, system-ui, sans-serif";
+const tw = TABS.map(([t]) => meas.measureText(t).width);
+
+const sensors = [["Haustür", "Eingang", "doorOpen", "Geschlossen"], ["Fenster Küche", "Küche", "window", "Offen", 1], ["Bewegung Flur", "Flur", "motion", "Keine Bewegung"], ["Terrassentür", "Wohnzimmer", "doorOpen", "Geschlossen"], ["Fenster Bad", "Bad", "window", "Geschlossen"], ["Bewegung Keller", "Keller", "motion", "Keine Bewegung"], ["Kellertür", "Keller", "doorOpen", "Geschlossen"], ["Fenster Büro", "Büro", "window", "Geschlossen"], ["Garagentor", "Garage", "doorOpen", "Geschlossen"], ["Bewegung Wohnzimmer", "Wohnzimmer", "motion", "Keine Bewegung"], ["Fenster Schlafzimmer", "Schlafzimmer", "window", "Geschlossen"], ["Schloss Haustür", "Eingang", "lock", "Verriegelt"]];
+const senRows = (list) => `<div class="card" style="padding:4px 14px">${list.map(([n, a, k, s, o]) => `<div class="sen"><div class="ic">${svg(k, 20)}</div><div><b>${n}</b><span class="mut">${a}</span></div><span class="st ${o ? "open" : ""}">${s}</span></div>`).join("")}</div>`;
+const VIEWS = [
+  () => `<div class="card sys"><div class="row"><div class="ic">${svg("shieldOff")}</div><div><div class="t1">Zuhause</div><div class="ok">Deaktiviert</div><div class="mut">seit 7. Dez. · Routine: Nachtruhe</div></div></div>
+    <div class="modes"><div class="on">${svg("shieldOff", 16)}Aus</div><div>${svg("shieldHome", 16)}Anwesend</div><div>${svg("shieldAway", 16)}Abwesend</div></div></div>
+    <div class="card"><div class="row"><div class="ic">${svg("check")}</div><div><div class="mut">Status</div><div class="t1">Alles in Ordnung</div><div class="mut">Kein Sensor braucht Aufmerksamkeit.</div></div></div>
+    <div class="half"><div><span class="ic">${svg("eye", 18)}</span>Selbsttest<br>keine Probleme</div><div><span class="ic">${svg("bell", 18)}</span>HealthCheck<br>in Ordnung</div></div></div>
+    <div class="tools"><div class="lay"><div class="on">Liste</div><div>Karten</div><div>Plan</div></div>
+    <div class="srch"><div>${svg("search", 18)}Sensor suchen</div></div>
+    <div class="chips"><span class="on">Alle 12</span><span>Probleme 0</span><span>Offen 1</span><span>Belegung 0</span><span>Batterie schwach 0</span></div></div>
+    ${senRows(sensors)}`,
+  () => `<div class="h2">Heute</div>${senRows([["Deaktiviert", "07:12 · Lea, Code", "shieldOff", "Anlage"], ["Fenster Küche geöffnet", "07:05", "window", "Sensor"], ["Scharf: Anwesend", "22:41 gestern · Routine", "shieldHome", "Anlage"], ["Haustür geschlossen", "22:39 gestern", "doorOpen", "Sensor"]])}
+    <div class="h2">Diese Woche</div>${senRows([["Selbsttest ohne Befund", "Mo 06:00", "eye", "Prüfung"], ["Scharf: Abwesend", "Mo 08:10 · Jonas", "shieldAway", "Anlage"], ["Deaktiviert", "Mo 17:32 · Lea", "shieldOff", "Anlage"], ["Bewegung Flur", "Mo 17:33", "motion", "Sensor"], ["Schloss Haustür verriegelt", "So 21:02", "lock", "Schloss"], ["Batterie Fenster Bad 31 %", "So 09:00", "bell", "Wartung"], ["Scharf: Anwesend", "Sa 23:05", "shieldHome", "Anlage"], ["Deaktiviert", "Sa 07:44", "shieldOff", "Anlage"]])}`,
+  () => `<div class="h2">Anlage</div>${senRows([["Modi", "Anwesend, Abwesend", "shieldHome", ""], ["Codes pro Person", "3 Codes", "lock", ""], ["Routinen", "4 Routinen", "groups", ""], ["Akzentfarbe", "Grün", "eye", ""]])}
+    <div class="h2">Sensoren</div>${senRows(sensors.slice(0, 7).map(([n, a, k]) => [n, a, k, "Eigene Werte"]))}
+    <div class="h2">Meldungen</div>${senRows([["Alarm", "2 Empfänger", "bell", "An"], ["Batterie schwach", "Wartung", "bell", "An"], ["Sensor nicht erreichbar", "Wartung", "bell", "An"], ["Selbsttest", "Wartung", "eye", "An"]])}`,
+];
+const scrollOf = [0, 0, 0];
+
+const lerp = (a, b, t) => a + (b - a) * t;
+const clamp = (v) => Math.max(0, Math.min(1, v));
+const ease = (t) => (t < .5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
+
+function paintTabs() {
+  cap.style.left = `calc(4px + ${pillAt} * (100% - 8px) / 3)`;
+  tabs.querySelectorAll("button").forEach((b, i) => b.classList.toggle("on", i === active));
+  mbtns.forEach((b, i) => b.classList.toggle("on", i === active));
+}
+
+function layout() {
+  const fr = ph.getBoundingClientRect(), tr = tabs.getBoundingClientRect(), s = fr.width / 390;
+  const from = { x: tr.left - fr.left, y: tr.top - fr.top, w: tr.width, h: tr.height };
+  const to = { x: 50 * s, y: 47 * s + 5, w: fr.width - 50 * s - 10, h: 34 };
+  const barBottom = (47 + 44) * s;
+  let p, op = 1, dy = 0;
+  if (variant === "A") {
+    p = clamp((barBottom + 6 - from.y) / (from.h * 0.95));
+    tabs.style.visibility = p > 0 ? "hidden" : "visible";
+  } else {
+    const q = clamp((barBottom - (from.y + from.h) + 10) / 34);
+    tabs.style.visibility = "visible";
+    p = q > 0 ? 1 : 0; op = q; dy = (1 - q) * -14;
+  }
+  const e = variant === "A" ? ease(p) : 1;
+  mini.classList.toggle("live", p > 0);
+  if (!(p > 0)) { if (docked) { docked = false; bar.classList.remove("docked"); } return; }
+  const x = lerp(from.x, to.x, e), y = lerp(from.y, to.y, e), w = lerp(from.w, to.w, e), h = lerp(from.h, to.h, e);
+  Object.assign(mini.style, { left: `${x}px`, top: `${y + dy}px`, width: `${w}px`, height: `${h}px`, opacity: op, borderRadius: `${lerp(22, 12, e)}px` });
+  const pad = lerp(4, 3, e), bw = (w - 2 * pad - 2) / 3;
+  Object.assign(mcap.style, { left: `${pad + pillAt * bw}px`, top: `${pad}px`, width: `${bw}px`, height: `${h - 2 * pad - 2}px`, borderRadius: `${lerp(18, 9, e)}px` });
+  const isz = lerp(26, 16, e), fs = lerp(13, 12.5, e), bh = h - 2;
+  mbtns.forEach((b, i) => {
+    b.style.left = `${pad + i * bw}px`; b.style.width = `${bw}px`;
+    const tW = tw[i] * fs / 12.5;
+    // gross: Symbol mittig über dem Text; klein: Symbol links neben dem Text
+    const total = 16 + 6 + tw[i];
+    const ix0 = bw / 2 - 13, iy0 = bh / 2 - 13 - 10, tx0 = bw / 2 - tW / 2, ty0 = bh / 2 + 6;
+    const ix1 = bw / 2 - total / 2, iy1 = bh / 2 - 8, tx1 = ix1 + 22, ty1 = bh / 2 - 8;
+    const [ic, tx] = b.children;
+    ic.style.transform = `translate(${lerp(ix0, ix1, e)}px,${lerp(iy0, iy1, e)}px) scale(${isz / 24})`;
+    tx.style.fontSize = `${fs}px`;
+    tx.style.transform = `translate(${lerp(tx0, tx1, e)}px,${lerp(ty0, ty1, e)}px)`;
+  });
+  const now = p >= 1;
+  if (now !== docked) {
+    docked = now; bar.classList.toggle("docked", now);
+    if (now && variant === "A") { mini.classList.remove("settle"); void mini.offsetWidth; mini.classList.add("settle"); }
+  }
+}
+
+function render(i) {
+  scrollOf[active] = sc.scrollTop;
+  const keep = sc.scrollTop;
+  active = i;
+  body.innerHTML = VIEWS[i]();
+  sc.scrollTop = Math.min(keep, sc.scrollHeight - sc.clientHeight); // wie im Panel: die Scrollposition bleibt
+  paintTabs(); layout();
+}
+
+function go(i) {
+  if (i === active) return;
+  const from = pillAt, t0 = performance.now();
+  const step = (t) => {
+    const k = Math.min(1, (t - t0) / 320), b = 1 + 2.2 * (k - 1) ** 3 + 1.2 * (k - 1) ** 2;
+    pillAt = from + (i - from) * b; paintTabs(); layout();
+    if (k < 1) requestAnimationFrame(step);
+  };
+  render(i);
+  requestAnimationFrame(step);
+}
+
+for (const el of [tabs, mini]) el.addEventListener("click", (ev) => { const b = ev.target.closest("button[data-i]"); if (b) go(Number(b.dataset.i)); });
+sc.addEventListener("scroll", layout, { passive: true });
+new ResizeObserver(layout).observe(ph);
+
+const press = (a, b) => { a.setAttribute("aria-pressed", "true"); b.setAttribute("aria-pressed", "false"); };
+$("vA").onclick = () => { variant = "A"; press($("vA"), $("vB")); layout(); };
+$("vB").onclick = () => { variant = "B"; press($("vB"), $("vA")); layout(); };
+$("tD").onclick = () => { ph.classList.remove("light"); press($("tD"), $("tL")); };
+$("tL").onclick = () => { ph.classList.add("light"); press($("tL"), $("tD")); };
+$("demo").onclick = () => {
+  const btn = $("demo"); btn.disabled = true;
+  const legs = [[sc.scrollTop, 0, 500], [0, 420, 3200], [420, 420, 900], [420, 0, 2600]];
+  let n = 0, t0 = performance.now();
+  const step = (t) => {
+    const [a, b, d] = legs[n], k = Math.min(1, (t - t0) / d);
+    sc.scrollTop = a + (b - a) * (k < .5 ? 2 * k * k : 1 - (-2 * k + 2) ** 2 / 2);
+    if (k >= 1) { n += 1; t0 = t; if (n >= legs.length) { btn.disabled = false; return; } }
+    requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+};
+
+render(0);
+}
+</script>
