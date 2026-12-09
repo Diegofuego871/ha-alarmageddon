@@ -1129,7 +1129,13 @@ export class PlanUi {
     const keep = this.unlocked
       ? `<button class="ag-btn ag-toolbtn ag-pl-ctlbtn ag-pl-keepbtn" data-pv="view-keep" data-fit title="${t("plViewKeep")}" aria-label="${t("plViewKeep")}" ${this.viewChanged() ? "" : "disabled"}>${ic("viewSave", 18)}<span>${t(narrow ? "plViewKeepShort" : "plViewKeep")}</span></button>`
       : "";
-    const ctl = zoom || keep || edit ? `<div class="ag-pl-ctl">${zoom}<span class="ag-pl-ctlbtns">${keep}${edit}</span></div>` : "";
+    // Handy, Schloss zu (1.187.1, Wunsch des Nutzers 2026-12-09: "wie eine Schablone immer gleich gross"): eine unsichtbare Zoom-Leiste hält ihren Platz frei,
+    // "Plan bearbeiten" ist so breit wie die Knöpfe neben der Zoom-Leiste (Schloss offen, Editor) und springt beim Öffnen des Schlosses nie in der Breite.
+    // Ohne Attribute des Panels, inert und aria-hidden: sie lässt sich weder antippen noch erreichen.
+    const ghost = !zoom && edit && narrow
+      ? `<div class="ag-pl-zoom ag-pl-zoomghost" aria-hidden="true" inert><span class="ag-iconbtn">${ic("minus", 20)}</span><span class="ag-pl-zoomin"><input type="text" tabindex="-1" value="100" readonly><span>%</span></span><span class="ag-iconbtn">${ic("plus", 20)}</span><span class="ag-iconbtn">${ic("fit", 20)}</span></div>`
+      : "";
+    const ctl = zoom || keep || edit ? `<div class="ag-pl-ctl">${zoom || ghost}<span class="ag-pl-ctlbtns">${keep}${edit}</span></div>` : "";
     const missing = floor.image && this.img(floor.image) === "error" ? `<div class="ag-pl-note warn">${ic("alert", 18)}<span>${t("plMissingImage")}</span></div>` : "";
     const empty = !viewer && !floor.marks.length && !floor.rooms.length ? `<div class="ag-pl-note">${ic("info", 18)}<span><b>${t("plFloorEmpty")}</b> ${t("plFloorEmptyText")}</span></div>` : "";
     // data-pv="card": ein Klick auf eine leere Stelle der Karte hebt die Auswahl eines Raums auf (Wunsch des Nutzers 2026-12-01)

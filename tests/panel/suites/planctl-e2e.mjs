@@ -13,13 +13,20 @@ for (const [dev, opt] of SIZES) {
     await s.waitFor("return !!r.querySelector('.ag-pl-stage .ag-pl-img')");
     // Lage und Inhalt der Zeile (nach dem Messen der Breite)
     const row = (scope) => s.ev(`const c = r.querySelector(arg); if (!c) return null; const v = c.previousElementSibling; const q = (e) => e && e.getBoundingClientRect();
-      const b = q(c), z = q(c.querySelector('.ag-pl-zoom')), btns = [...c.querySelectorAll('.ag-pl-ctlbtn')].map((x) => ({ act: x.dataset.pv || x.dataset.pe, text: x.querySelector('span') && getComputedStyle(x.querySelector('span')).display !== 'none' ? x.querySelector('span').textContent : '', w: Math.round(x.getBoundingClientRect().width), l: x.getBoundingClientRect().left, r: x.getBoundingClientRect().right, cut: x.scrollWidth > x.clientWidth + 1 || (x.querySelector('span')?.scrollWidth || 0) > (x.querySelector('span')?.clientWidth || 0) + 1 }));
-      return { tight: c.classList.contains('tight'), zoom: !!z, zl: z && z.left, zr: z && z.right, left: b.left, right: b.right, below: v ? Math.round(b.top - q(v).bottom) : null, btns }`, scope);
+      const b = q(c), z = q(c.querySelector('.ag-pl-zoom:not(.ag-pl-zoomghost)')), g = q(c.querySelector('.ag-pl-zoomghost')), btns = [...c.querySelectorAll('.ag-pl-ctlbtn')].map((x) => ({ act: x.dataset.pv || x.dataset.pe, text: x.querySelector('span') && getComputedStyle(x.querySelector('span')).display !== 'none' ? x.querySelector('span').textContent : '', w: Math.round(x.getBoundingClientRect().width), l: x.getBoundingClientRect().left, r: x.getBoundingClientRect().right, cut: x.scrollWidth > x.clientWidth + 1 || (x.querySelector('span')?.scrollWidth || 0) > (x.querySelector('span')?.clientWidth || 0) + 1 }));
+      return { tight: c.classList.contains('tight'), zoom: !!z, ghost: g ? { l: g.left, r: g.right, w: g.width, vis: getComputedStyle(c.querySelector('.ag-pl-zoomghost')).visibility } : null, zl: z && z.left, zr: z && z.right, left: b.left, right: b.right, below: v ? Math.round(b.top - q(v).bottom) : null, btns }`, scope);
     const settle = () => s.page.waitForTimeout(350);
     await settle();
     let x = await row(".ag-pl-card .ag-pl-ctl");
     check(`${tag}: Zeile direkt unter dem Plan`, x && x.below >= 0 && x.below <= 20, JSON.stringify(x));
     check(`${tag}: Schloss zu: keine Zoom-Leiste, rechts nur "Plan bearbeiten" mit Text`, x && !x.zoom && x.btns.length === 1 && x.btns[0].act === "edit" && /plan/i.test(x.btns[0].text) && Math.abs(x.btns[0].r - x.right) < 2, JSON.stringify(x));
+    const closed = x;
+    // 1.187.1 (Wunsch des Nutzers 2026-12-09, nur am Handy): bei geschlossenem Schloss hält eine unsichtbare Zoom-Leiste ihren Platz frei, "Plan bearbeiten"
+    // beginnt dort, wo bei offenem Schloss "Speichern" beginnt (Schablone); am Computer bleibt der Knopf so breit wie sein Text
+    if (dev === "Computer") check(`${tag}: Computer: kein Platzhalter, der Knopf so breit wie sein Text`, !x.ghost && x.btns[0].l > x.left + 300, JSON.stringify(x));
+    else if (dev === "Handy") check(`${tag}: Handy: unsichtbarer Platzhalter links, "Plan bearbeiten" füllt den Rest bis zum Rand`, x.ghost && x.ghost.vis === "hidden" && Math.abs(x.ghost.l - x.left) < 2 && x.btns[0].l > x.ghost.r && x.btns[0].l - x.ghost.r < 12, JSON.stringify(x));
+    else check(`${tag}: schmales Handy: der Text hat Vorrang: passt er neben dem Platzhalter nicht, fällt der Platzhalter weg (nie nur der Stift)`, !x.tight && /plan/i.test(x.btns[0].text) && (x.ghost === null || (x.btns[0].l > x.ghost.r)), JSON.stringify(x));
+    if (dev !== "Computer") check(`${tag}: der Platzhalter ist nicht antippbar und nicht erreichbar`, await s.ev("const g=r.querySelector('.ag-pl-zoomghost'); return g.inert && g.getAttribute('aria-hidden') === 'true' && !g.querySelector('[data-pv]') && getComputedStyle(g).pointerEvents === 'none'"));
     check(`${tag}: kein Knopf der Ansicht neben den Stockwerken, keine Zoom-Leiste im Plan`, await s.ev("return !r.querySelector('.ag-pl-floors [data-pv=view-keep], .ag-pl-viewbox .ag-pl-zoom')"));
     await s.tap('[data-pv="lock"]');
     await s.waitFor("return !!r.querySelector('.ag-pl-ctl .ag-pl-zoom')");
@@ -28,6 +35,7 @@ for (const [dev, opt] of SIZES) {
     x = await row(".ag-pl-card .ag-pl-ctl");
     const keep = x.btns.find((b) => b.act === "view-keep"), edit = x.btns.find((b) => b.act === "edit");
     check(`${tag}: Schloss offen: Zoom links, Speichern und Bearbeiten rechts`, x.zoom && Math.abs(x.zl - x.left) < 2 && keep && edit && keep.r <= edit.l && Math.abs(edit.r - x.right) < 2, JSON.stringify(x));
+    if (dev === "Handy") check(`${tag}: Handy: Schablone: die echte Zoom-Leiste steht wie der Platzhalter, "Speichern" beginnt, wo "Plan bearbeiten" bei geschlossenem Schloss begann`, !x.ghost && Math.abs(x.zl - closed.ghost.l) < 1 && Math.abs(x.zr - closed.ghost.r) < 1 && Math.abs(keep.l - closed.btns[0].l) < 1, JSON.stringify({ closed, x }));
     check(`${tag}: Speichern ist frei, sobald die Ansicht geändert ist`, await s.ev("return !r.querySelector('.ag-pl-ctl [data-pv=view-keep]').disabled"));
     check(`${tag}: nichts abgeschnitten, nichts ragt aus der Zeile`, x.btns.every((b) => !b.cut && b.r <= x.right + 1) && x.zr <= keep.l, JSON.stringify(x));
     if (dev === "Computer") {

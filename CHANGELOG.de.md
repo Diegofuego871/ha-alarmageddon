@@ -9,6 +9,10 @@ die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
 ## [1.187.1] - 2026-12-09
 
+### Geändert
+
+- Handy: Bei geschlossenem Schloss ist "Plan bearbeiten" unter dem Plan so breit wie die Knöpfe neben der Zoom-Leiste bei offenem Schloss und im Editor (Wunsch des Nutzers): ein unsichtbarer Platzhalter hält den Platz der Zoom-Leiste frei, die Zeile ist so immer gleich aufgeteilt, und der Knopf ändert beim Öffnen des Schlosses seine Breite nicht mehr. Passt der Text neben dem Platzhalter nicht (schmale Handys), weicht der Platzhalter, der Text bleibt. Am Computer ändert sich nichts.
+
 ### Behoben
 
 - Handy: Tippte man auf das Zoom-Feld unter dem Plan, verschwand die Zeile mit dem Feld unter der Tastatur (Meldung des Nutzers mit Bildschirmfoto). Das Panel läuft in einem Rahmen fester Höhe, darum schob iOS das Feld nicht selbst hoch. Jetzt rollt das Panel die Zeile knapp über die Tastatur, sobald sie erscheint, in der Übersicht, im Editor und in der Dashboard-Karte "Plan"; verliert das Feld den Fokus, ist alles wie vorher. Am Computer ändert sich nichts. Neue Suite `planzoomkb-e2e.mjs`.

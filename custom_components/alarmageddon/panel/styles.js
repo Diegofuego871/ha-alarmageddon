@@ -2980,6 +2980,12 @@ dialog.ag-dlg#ag-plmark { width: min(560px, calc(100vw - 24px)); }
 :host([narrow]) .ag-pl-ctl > .ag-pl-zoom + .ag-pl-ctlbtns { flex: 1 1 auto; }
 :host([narrow]) .ag-pl-ctl > .ag-pl-zoom + .ag-pl-ctlbtns > .ag-pl-ctlbtn:not(.icon) { flex: 1 1 auto; justify-content: center; padding: 0 6px; gap: 6px; font-size: 14px; }
 :host([narrow]) .ag-pl-ctl > .ag-pl-zoom + .ag-pl-ctlbtns > .ag-pl-ctlbtn > svg { padding: 3px; }
+/* Platzhalter der Zoom-Leiste am Handy bei geschlossenem Schloss (1.187.1): gleich gross wie die echte Leiste, unsichtbar */
+.ag-pl-zoom.ag-pl-zoomghost { visibility: hidden; pointer-events: none; }
+.ag-pl-zoom.ag-pl-zoomghost > .ag-iconbtn { display: inline-flex; align-items: center; justify-content: center; }
+:host([narrow]) .ag-pl-ctl.noghost > .ag-pl-zoomghost { display: none; }
+:host([narrow]) .ag-pl-ctl.noghost > .ag-pl-zoom + .ag-pl-ctlbtns { flex: 0 1 auto; }
+:host([narrow]) .ag-pl-ctl.noghost > .ag-pl-zoom + .ag-pl-ctlbtns > .ag-pl-ctlbtn:not(.icon) { flex: 0 1 auto; padding: 0 14px 0 6px; gap: 8px; font-size: inherit; }
 .ag-pl-ctl.tight > .ag-pl-ctlbtns { flex: 1 1 auto; }
 .ag-pl-ctl.tight .ag-btn.ag-pl-ctlbtn, :host([narrow]) .ag-pl-ctl.tight > .ag-pl-zoom + .ag-pl-ctlbtns > .ag-pl-ctlbtn { flex: 1 1 0; width: auto; padding: 0; gap: 0; justify-content: center; }
 .ag-pl-ctl.tight .ag-btn.ag-pl-ctlbtn > span { display: none; }

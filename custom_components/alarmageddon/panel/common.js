@@ -467,10 +467,12 @@ export function keepAboveKeyboard(input, row) {
 export function fitCtl(root) {
   for (const row of root?.querySelectorAll?.(".ag-pl-ctl") || []) {
     if (!row.isConnected || !row.clientWidth) continue;
-    row.classList.remove("tight");
+    row.classList.remove("tight", "noghost");
     const cut = (e) => e && e.scrollWidth > e.clientWidth + 1;
-    const over = cut(row) || [...row.querySelectorAll("[data-fit]")].some((b) => cut(b) || cut(b.querySelector(":scope > span")));
-    row.classList.toggle("tight", over);
+    const over = () => cut(row) || [...row.querySelectorAll("[data-fit]")].some((b) => cut(b) || cut(b.querySelector(":scope > span")));
+    // Platzhalter der Zoom-Leiste (1.187.1): passt der Text daneben nicht (schmale Handys), fällt zuerst der Platzhalter weg, erst dann der Text
+    if (over() && row.querySelector(":scope > .ag-pl-zoomghost")) row.classList.add("noghost");
+    row.classList.toggle("tight", over());
   }
 }
 

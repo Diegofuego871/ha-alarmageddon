@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [1.187.1] - 2026-12-09
 
+### Changed
+
+- Phone: with the lock closed, "Edit plan" below the plan is as wide as the buttons next to the zoom bar when the lock is open and in the editor (wish of the user): an invisible placeholder keeps the place of the zoom bar, so the row always has the same layout and the button no longer changes its width when you open the lock. If the text does not fit next to the placeholder (narrow phones), the placeholder gives way and the text stays. On the computer nothing changes.
+
 ### Fixed
 
 - Phone: tapping the zoom field below the plan hid the row with the field under the keyboard (report of the user with a screenshot). The panel runs in a frame of fixed height, so iOS did not move the field up by itself. Now the panel scrolls the row just above the keyboard as soon as it appears, in the overview, in the editor and in the dashboard card "Plan"; when the field loses the focus, everything is as before. On the computer nothing changes. New suite `planzoomkb-e2e.mjs`.
