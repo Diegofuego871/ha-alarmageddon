@@ -1,0 +1,33 @@
+# Eigenes Panel mit eigenem Kopf (v1, für 2.0.0)
+
+Wunsch des Nutzers (2026-12-09, Bildschirmfotos am iPhone): "Der schwarze Rand unten ist immer noch da. Eigentlich hätte ich den ganz weg ... Sie darf auch
+bis ganz nach unten." Die Dashboards von Home Assistant reichen bis an den unteren Rand, das Panel nicht.
+
+**Ursache (Recherche im Quelltext von Home Assistant):** Alarmageddon ist ein iframe-Panel. Home Assistant lässt iframe-Panels seit 2026.8 absichtlich
+über dem Home-Balken enden (`ha-panel-iframe`, Änderung #53127 vom 2026-07-15). Der offizielle Weg für ein Panel bis an den Rand ist ein eigenes Panel
+(`panel_custom`) mit `handle_safe_area` (Frontend ab 2026.8, Backend ab Home Assistant 2026.9.0). Dann zeichnet Home Assistant keinen Kopf mehr; das
+Panel zeichnet ihn selbst und hält die Abstände für Statusleiste und Home-Balken selbst frei. Entscheid des Nutzers: offizieller Weg, als Version 2.0.0.
+
+Gezeichnet im echten Panel des Nachbaus (dunkles Theme, erfundene Daten); nachgestellt sind nur Statusleiste, Kopf, Streifen und Home-Balken.
+Quelle: `src/shots.mjs` (Aufruf in `tests/panel`: `node ../../docs/mockups/eigenes-panel-v1/src/shots.mjs`). Vergleich am Handy nebeneinander:
+`vergleich-oben-handy.png`, `vergleich-plan-handy.png` (von links: heute, A, B, C).
+
+- **Heute:** Kopf von Home Assistant (56 pt, Menüknopf, Titel), unten der dunkle Streifen über dem Home-Balken (`heute-*.png`).
+- **A: Kopf wie heute, unten bis an den Rand.** Alarmageddon zeichnet denselben Kopf selbst (56 pt, Menüknopf am Handy, Titel), er bleibt oben stehen
+  wie bei den Dashboards. Am Computer wie heute nur der Titel (der Menüknopf erscheint nur, wenn die Seitenleiste ausgeblendet ist, wie bei Home
+  Assistant). Gewinn: der Streifen unten (34 pt am iPhone). (`a-*.png`)
+- **B: Kompakter Kopf wie die Apps von Home Assistant.** Am Handy ein Kopf von 40 pt, am Computer gar keiner (das Panel beginnt mit Logo und Anlage).
+  Gewinn: unten 34 pt, am Handy oben 16 pt, am Computer oben 56 pt. (`b-*.png`)
+- **C: Kein eigener Kopf.** Der Menüknopf steht am Handy vor dem Logo in der ersten Zeile des Panels und scrollt mit weg; für das Menü scrollt man nach
+  oben. Gewinn: unten 34 pt, oben 56 pt. Am Computer wie B. (`c-*.png`)
+
+**Empfehlung: A.** Es sieht aus und verhält sich wie die Dashboards, auf die sich der Wunsch bezieht: der Menüknopf ist immer erreichbar, nichts Neues
+zu lernen, der ganze Gewinn liegt unten, wo er gewünscht ist. B gewinnt am Handy nur 16 pt mehr und weicht am Computer von den übrigen Seiten ab; C
+versteckt das Menü beim Scrollen.
+
+Für alle Varianten gleich:
+
+- Ein Wischen von der untersten Kante gehört immer iOS (App-Umschalter), wie bei Home Assistant selbst. Der Inhalt reicht bis unten, Fusszeilen, Knöpfe
+  und Meldungen bleiben über dem Home-Balken.
+- Home Assistant vor 2026.9: Alarmageddon bleibt dort ein iframe-Panel wie bisher (der Streifen bleibt), nichts geht kaputt.
+- Der Punkt am Menüknopf für Mitteilungen (Home Assistant zeigt ihn bei offenen Mitteilungen) wird nachgebaut.
