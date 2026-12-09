@@ -70,7 +70,7 @@ Umsetzung:
   Wiedergabe (`tests/panel/readme-hero.mjs`), Raster aller Funktionen, Sicherheit im Fokus, Vergleich mit Automationen, drei Schritte mit dem GIF des
   Assistenten (`readme-wizard.mjs`), Rundgang, ehrliche Grenzen, das Handbuch gross verlinkt; alle Einzelheiten stehen im Handbuch `docs/MANUAL.md` und `docs/MANUAL.de.md` (gleicher Aufbau, ein Test prüft es).
   Neue Einzelheiten gehören ins Handbuch, nicht in die README. **Seit 1.176.0 (Entscheid des Nutzers 2026-12-08: "übersichtlich und einladend", viele lesen sie
-  in HACS in der Companion App)** gilt für den Aufbau: Logo, Titel, kurzer Einstieg, höchstens drei Abzeichen, Sprache, Hero-GIF, Funktionen als **Liste, nie als
+  in HACS in der Companion App)** gilt für den Aufbau: Logo, Titel, kurzer Einstieg, höchstens drei Abzeichen (seit 2026-12-09, Entscheid des Nutzers: Version, "active installs" statt Tests, HACS + hassfest; die Zahl schreibt der Workflow `badge-installs.yml` täglich nach `badges/installs.json`, shields.io liest sie als Endpoint, nie direkt die Statistik von Home Assistant: über 700 KB, Timeout 408), Sprache, Hero-GIF, Funktionen als **Liste, nie als
   Tabelle mit mehreren Spalten** (HACS zeigt HTML-Tabellen am Handy breiter als den Bildschirm), drei Schritte mit den Knöpfen "In HACS öffnen" und "Integration
   hinzufügen" (my.home-assistant), jedes Bild ausser dem Hero-GIF mit `loading="lazy"`; der Knopf "Buy Me a Coffee" steht **am Schluss** (2026-11-18 bis
   1.175.0 direkt unter den Abzeichen; `width`/`height` als Attribute, GitHub entfernt `style`). HACS filtert HTML wie das Frontend von Home Assistant
