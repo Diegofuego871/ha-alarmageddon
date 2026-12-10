@@ -32,7 +32,7 @@ for (const lang of ["de", "en"]) {
     await openSensor(DOOR);
     check(`${tag}: Klick auf den Sensor öffnet die Sensoransicht, nicht Home Assistant`, (await dlg("return d.open")) && (await s.ev("return r.host.__more.length")) === 0);
     const box = await dlg("const b=d.getBoundingClientRect(); return { w: Math.round(b.width), h: Math.round(b.height), x: Math.round(b.left), y: Math.round(b.top), vw: innerWidth, vh: innerHeight }");
-    if (mobile) check(`${tag}: Handy: ganzer Bildschirm`, box.w === box.vw && box.h === box.vh && box.x === 0 && box.y === 0, JSON.stringify(box));
+    if (mobile) check(`${tag}: Handy: ganzer Bildschirm, seit 2.1.2 18 px unter dem oberen Rand`, box.w === box.vw && box.h === box.vh - 18 && box.x === 0 && box.y === 18, JSON.stringify(box));
     else {
       // Gleiche Breite wie das Fenster der Voreinstellungen (dialog.ag-wide), nie breiter
       const wide = await s.ev("const p=r.getElementById('ag-presets'); p.showModal(); const w=Math.round(p.getBoundingClientRect().width); p.close(); return w");

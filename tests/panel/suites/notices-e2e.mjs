@@ -265,7 +265,7 @@ for (const lang of ["de", "en"]) {
     const view = await s.ev(`const d=r.getElementById('ag-rtlist'); const v=d.querySelector('.ag-rt-view'); const btn=[...d.querySelectorAll('.ag-dlg-btns .ag-btn')]; const box=d.getBoundingClientRect();
       return { open: d.open, title: v.querySelector('h3').textContent.trim(), inputs: v.querySelectorAll('input, select, textarea, .ag-toggle, [data-sys="rt-search"]').length, rows: v.querySelectorAll('.ag-rtrow').length,
         chapter: v.textContent.includes(${JSON.stringify(t.preview)}), flow: v.querySelectorAll('.ag-flow, .ag-rtflow, svg').length, buttons: btn.map((b) => [b.dataset.sys, b.textContent.trim(), b.classList.contains('primary')]),
-        full: Math.round(box.width) >= window.innerWidth - 1 && Math.round(box.height) >= window.innerHeight - 1, x: !!d.querySelector(':scope > .ag-dlg-x'), fits: v.scrollWidth <= v.clientWidth + 1 }`);
+        full: Math.round(box.width) >= window.innerWidth - 1 && Math.round(box.height) >= window.innerHeight - 18 - 1, x: !!d.querySelector(':scope > .ag-dlg-x'), fits: v.scrollWidth <= v.clientWidth + 1 }`);
     check(`${tag}: Vorschau im selben Fenster: Name der Routine als Titel, Kapitel "${t.preview}" mit der Grafik`, view.open && view.title === name && view.chapter && view.flow > 0 && view.rows === 0, JSON.stringify(view));
     check(`${tag}: Vorschau ist nur zum Lesen: keine Felder, keine Schalter`, view.inputs === 0, JSON.stringify(view));
     check(`${tag}: Fusszeile: "${t.close}" und blau "${t.edit}"`, JSON.stringify(view.buttons) === JSON.stringify([["rt-view-close", t.close, false], ["rt-view-edit", t.edit, true]]), JSON.stringify(view.buttons));

@@ -80,7 +80,7 @@ for (const [lang, mobile, width] of [["de", false, null], ["de", true, null], ["
   // Darstellung: kein seitliches Scrollen, Handy: ganzer Bildschirm, X oben rechts, Fusszeile unten
   const lay = await s.ev(`const d=r.getElementById('ag-codelist'); const b=d.querySelector('.ag-dlg-body'); const tb=d.querySelector('.ag-codetable').getBoundingClientRect(); const db=d.getBoundingClientRect();
     const x=d.querySelector(':scope > .ag-dlg-x').getBoundingClientRect(); const foot=d.querySelector('.ag-dlg-btns').getBoundingClientRect(); const bb=b.getBoundingClientRect();
-    return { wide: b.scrollWidth <= b.clientWidth + 1 && tb.right <= bb.right + 1, full: Math.round(db.width) >= innerWidth - 1 && Math.round(db.height) >= innerHeight - 1,
+    return { wide: b.scrollWidth <= b.clientWidth + 1 && tb.right <= bb.right + 1, full: Math.round(db.width) >= innerWidth - 1 && Math.round(db.height) >= innerHeight - 18 - 1,
       x: x.right >= db.right - 30 && x.top <= db.top + 30, foot: foot.bottom >= db.bottom - 2, rowsOk: [...d.querySelectorAll('tr[data-code]')].every((tr) => tr.getBoundingClientRect().height < 90) }`);
   check(`${tag}: Fenster: nichts ragt seitlich hinaus, jede Zeile bleibt niedrig`, lay.wide && lay.rowsOk, JSON.stringify(lay));
   if (mobile) check(`${tag}: Fenster: ganzer Bildschirm, X oben rechts, Fusszeile unten`, lay.full && lay.x && lay.foot, JSON.stringify(lay));
@@ -199,7 +199,7 @@ for (const [lang, mobile, width] of [["de", false, null], ["de", true, null], ["
   check(`${tag}: Warnung bei 1357 (Zahlenfolge), "Speichern" frei`, (await s.ev(warnState)).shown && await s.ev("return !r.querySelector('#ag-codes [data-sys=\"code-save\"]').disabled"));
   if (!width) await (await s.el("#ag-codes")).screenshot({ path: `${outDir}codes-warn-${lang}-${mobile ? "mobile" : "desktop"}.png` });
   if (mobile) {
-    const full = await s.ev("const d=r.getElementById('ag-codes').getBoundingClientRect(); const f=r.querySelector('#ag-codes .ag-dlg-btns').getBoundingClientRect(); return { full: Math.round(d.width) >= innerWidth - 1 && Math.round(d.height) >= innerHeight - 1, foot: f.bottom >= d.bottom - 2, wide: r.querySelector('#ag-codes .ag-dlg-body').scrollWidth <= r.querySelector('#ag-codes .ag-dlg-body').clientWidth + 1 }");
+    const full = await s.ev("const d=r.getElementById('ag-codes').getBoundingClientRect(); const f=r.querySelector('#ag-codes .ag-dlg-btns').getBoundingClientRect(); return { full: Math.round(d.width) >= innerWidth - 1 && Math.round(d.height) >= innerHeight - 18 - 1, foot: f.bottom >= d.bottom - 2, wide: r.querySelector('#ag-codes .ag-dlg-body').scrollWidth <= r.querySelector('#ag-codes .ag-dlg-body').clientWidth + 1 }");
     check(`${tag}: Fenster "Code hinzufügen": ganzer Bildschirm, Fusszeile unten, nichts ragt hinaus`, full.full && full.foot && full.wide, JSON.stringify(full));
   }
   await s.tap('#ag-codes [data-sys="code-save"]');

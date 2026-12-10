@@ -1082,7 +1082,18 @@ class AlarmageddonPanel extends HTMLElement {
     }
     if (mini.hasAttribute("data-seg-hold")) {
       mini.removeAttribute("data-seg-hold");
-      if (pill) pill.style.transition = "";
+      // Angedockt: die Kapsel steht sofort am gewählten Reiter (2.1.3, Bildschirmfotos des Nutzers). seg.js allein liesse sie stehen, wenn ihre Fahrt nach
+      // einem Wechsel noch als laufend gilt: dann bliebe die Lage aus dem Einsaugen (ein dunkles Viereck unter der Leiste). Darum hier setzen und merken.
+      if (pill && on) {
+        const rect = { x: on.offsetLeft, y: on.offsetTop, w: on.offsetWidth, h: on.offsetHeight };
+        pill.style.transition = "none";
+        pill.style.width = `${rect.w}px`;
+        pill.style.height = `${rect.h}px`;
+        pill.style.transform = `translate(${rect.x}px, ${rect.y}px)`;
+        void pill.offsetWidth;
+        pill.style.transition = "";
+        this._segLast?.set(`page|${mini.dataset.seg}`, { ...rect, live: null, start: null, t: 0 });
+      } else if (pill) pill.style.transition = "";
       this._segSync?.(true);
     }
     // Kein Nachfedern beim Andocken (2.1.1, Bildschirmaufnahme des Nutzers 2026-12-10: Hintergrund und Reiter federten um verschiedene Punkte und

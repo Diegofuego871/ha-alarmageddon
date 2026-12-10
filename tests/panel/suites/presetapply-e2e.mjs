@@ -92,7 +92,7 @@ for (const lang of ["de", "en"]) {
     check(`${tag}: X leert die Suche, alle 7 wieder da, Wahl bleibt (5)`, await s.waitFor("const rows=[...r.querySelectorAll('#ag-papply .ag-papply-row')]; return rows.length === 7 && rows.filter((x) => x.querySelector('[aria-checked=\"true\"]')).length === 5"));
     // Grösse: am Computer fest hoch, nur die Liste scrollt; auf dem Handy Vollbild; nie seitlich hinaus
     const box = await s.ev("const d=r.getElementById('ag-papply').getBoundingClientRect(); const l=r.querySelector('#ag-papply .ag-papply-list'); return { h: Math.round(d.height), w: Math.round(d.width), vw: innerWidth, vh: innerHeight, side: r.getElementById('ag-papply').querySelector('.ag-dlg-body').scrollWidth > r.getElementById('ag-papply').querySelector('.ag-dlg-body').clientWidth + 1, list: l.clientHeight }");
-    check(`${tag}: ${mobile ? "Vollbild" : "fest hoch (900 px, höchstens 92 %)"}, nichts ragt seitlich hinaus`, (mobile ? box.w === box.vw && Math.abs(box.h - box.vh) <= 1 : Math.abs(box.h - Math.min(box.vh * 0.92, 900)) <= 1) && !box.side && box.list > 100, J(box));
+    check(`${tag}: ${mobile ? "Vollbild" : "fest hoch (900 px, höchstens 92 %)"}, nichts ragt seitlich hinaus`, (mobile ? box.w === box.vw && Math.abs(box.h - (box.vh - 18)) <= 1 : Math.abs(box.h - Math.min(box.vh * 0.92, 900)) <= 1) && !box.side && box.list > 100, J(box));
     // X mit geänderter Wahl fragt
     await s.tap('#ag-papply .ag-dlg-x');
     check(`${tag}: X mit geänderter Wahl fragt vor dem Verwerfen`, await s.waitFor("return r.getElementById('ag-confirm').open && r.getElementById('ag-papply').open"));

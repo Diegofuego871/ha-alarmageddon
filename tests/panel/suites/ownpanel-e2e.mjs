@@ -45,8 +45,10 @@ for (const lang of ["de", "en"]) {
   await s.ev("r.querySelector('.ag-content').scrollTop = 0; return 1");
   await s.tap('[data-list="view"]');
   await s.waitFor("return !!r.querySelector('dialog[open] .ag-dlg-btns')", 3000);
-  const dlg = await s.ev("const d=r.querySelector('dialog[open]'); const b=d.getBoundingClientRect(); return { top: b.top, bottom: b.bottom, ih: innerHeight, foot: getComputedStyle(d.querySelector('.ag-dlg-btns')).paddingBottom }");
-  check(`${lang}: Fenster am Handy: oben unter der Statusleiste, unten bis an den Rand, Fusszeile 12 + ${HB} px`, Math.abs(dlg.top - ST) < 1 && Math.abs(dlg.bottom - dlg.ih) < 1 && dlg.foot === `${12 + HB}px`, J(dlg));
+  const dlg = await s.ev("const d=r.querySelector('dialog[open]'); const b=d.getBoundingClientRect(); const cs=getComputedStyle(d); return { top: b.top, bottom: b.bottom, ih: innerHeight, foot: getComputedStyle(d.querySelector('.ag-dlg-btns')).paddingBottom, rt: cs.borderTopLeftRadius, rb: cs.borderBottomLeftRadius, back: getComputedStyle(d, '::backdrop').backgroundColor, bg: getComputedStyle(r.host).getPropertyValue('--ag-bg').trim(), hostBg: getComputedStyle(r.querySelector('.ag-root')).backgroundColor }");
+  // Seit 2.1.2 (Wunsch des Nutzers 2026-12-10): 18 px Luft unter der Statusleiste in der Farbe des Seitengrunds, oben gerundet
+  check(`${lang}: Fenster am Handy: 18 px unter der Statusleiste, oben gerundet, unten bis an den Rand, Fusszeile 12 + ${HB} px`, Math.abs(dlg.top - ST - 18) < 1 && dlg.rt === "18px" && dlg.rb === "0px" && Math.abs(dlg.bottom - dlg.ih) < 1 && dlg.foot === `${12 + HB}px`, J(dlg));
+  check(`${lang}: Fenster am Handy: der Streifen darüber ist deckend in der Farbe des Seitengrunds (wie der Kopf)`, !/rgba\(.*,\s*0?\.\d+\)$/.test(dlg.back) && dlg.back !== "rgba(0, 0, 0, 0)", J(dlg));
   await s.ev("r.querySelector('dialog[open]').close(); return 1");
 
   // Drehen: Home Assistant schreibt andere Abstände, das Panel folgt ohne Neuladen

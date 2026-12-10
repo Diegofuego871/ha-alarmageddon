@@ -7,6 +7,16 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [2.1.2] - 2026-12-10
+
+### Geändert
+
+- Fenster am Handy beginnen 18 Punkte unter der Statusleiste, etwa auf der Höhe, auf der das Symbol des Fensters beginnt, und ihre oberen Ecken sind gerundet (Wunsch des Nutzers). Der Streifen darüber hat die Farbe des Seitengrunds wie die Leiste mit dem Menüknopf, so wirken die Fenster nicht mehr unter die Statusleiste gequetscht. Kleine Rückfragen in der Mitte bleiben, wie sie sind.
+
+### Behoben
+
+- Ein Wechsel des Reiters in der Leiste mit dem Menüknopf konnte ein dunkles Viereck unter der Leiste zurücklassen, und die Kapsel stand nicht beim gewählten Reiter (Bildschirmfotos des Nutzers): kamen die Reiter in der Leiste an, während die Kapsel noch zum neuen Reiter glitt, blieb sie dort stehen, wo sie beim Einsaugen war. Jetzt sitzt sie immer am gewählten Reiter, sobald die Reiter in der Leiste stehen.
+
 ## [2.1.1] - 2026-12-10
 
 ### Geändert
@@ -4011,6 +4021,7 @@ Erste Vorabversion: der Kern der Alarmanlage mit Unterstützung für Apple HomeK
 - **Neustart:** Zustand, Verzögerungen und Alarm laufen nach einem Neustart oder beim Ändern der Optionen weiter. Eine Eingangsverzögerung, die während des Neustarts abgelaufen ist, wird zum Alarm. Ein Sensor, der aus "nicht verfügbar" als offen zurückkommt, löst nicht aus.
 - **Sprachen:** Englisch und Deutsch.
 
+[2.1.2]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.1.2
 [2.1.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.1.1
 [2.1.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.1.0
 [2.0.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.0.1

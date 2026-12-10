@@ -111,7 +111,7 @@ for (const mobile of [false, true]) {
 
     // ----- Fenster -----
     const box = await s.ev("const d=r.getElementById('ag-replay').getBoundingClientRect(); const b=r.querySelector('#ag-replay .ag-rp-body'); return { w: d.width, vw: innerWidth, h: d.height, vh: innerHeight, over: b.scrollWidth - b.clientWidth }");
-    check(`${tag}: ${mobile ? "Vollbild" : "grosses Fenster"}, nichts ragt seitlich hinaus`, (mobile ? box.w >= box.vw - 1 && box.h >= box.vh - 1 : box.w > 1100) && box.over <= 1, JSON.stringify(box));
+    check(`${tag}: ${mobile ? "Vollbild (seit 2.1.2 18 px unter der Statusleiste)" : "grosses Fenster"}, nichts ragt seitlich hinaus`, (mobile ? box.w >= box.vw - 1 && box.h >= box.vh - 18 - 1 : box.w > 1100) && box.over <= 1, JSON.stringify(box));
     if (mobile) check(`${tag}: die vier Tempi stehen in einer Zeile`, await s.ev("const y=[...r.querySelectorAll('#ag-replay [data-rp=speed]')].map((b) => Math.round(b.getBoundingClientRect().top)); return new Set(y).size === 1"));
     await s.tap('#ag-replay [data-rp="play"]');
     await s.tap('#ag-replay [data-rp="close"]');

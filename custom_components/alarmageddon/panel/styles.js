@@ -412,8 +412,12 @@ dialog.ag-dlg[open] > .ag-dlg-body { overflow: auto; min-height: 0; overscroll-b
 /* Handy: jedes Fenster füllt den Bildschirm (kein Rand oben, kein verschenkter Platz). X oben rechts, die Leiste mit den Knöpfen
    ganz unten: sie steht ausserhalb des scrollenden Inhalts (alarmageddon-panel.js dock) und bewegt sich darum nie, auch nicht beim
    Ziehen über das Ende hinaus. Nur die kurzen Rückfragen (Verwerfen, Bestätigen) bleiben ein Blatt von unten. */
-:host([narrow]) dialog.ag-dlg { margin: var(--ag-st) 0 0; width: 100vw; max-width: 100vw; height: calc(100dvh - var(--ag-st)); max-height: calc(100dvh - var(--ag-st)); border-radius: 0; padding-bottom: 0; }
-:host([narrow]) dialog.ag-dlg[open] { max-height: calc(100dvh - var(--ag-st)); }
+/* Fenster am Handy (seit 2.1.2, Wunsch des Nutzers 2026-12-10): oben 18 px Luft unter der Statusleiste in der Farbe des Seitengrunds (wie der Kopf mit dem
+   Menüknopf), die oberen Ecken gerundet; unten reicht das Fenster bis an den Rand. --ag-dt ist die Oberkante jedes solchen Fensters. */
+:host([narrow]) { --ag-dt: calc(var(--ag-st) + 18px); }
+:host([narrow]) dialog.ag-dlg { margin: var(--ag-dt) 0 0; width: 100vw; max-width: 100vw; height: calc(100dvh - var(--ag-dt)); max-height: calc(100dvh - var(--ag-dt)); border-radius: 18px 18px 0 0; padding-bottom: 0; }
+:host([narrow]) dialog.ag-dlg[open] { max-height: calc(100dvh - var(--ag-dt)); }
+:host([narrow]) dialog.ag-dlg:not(.ag-cfdlg)::backdrop { background: var(--ag-bg, rgba(0,0,0,.45)); }
 :host([narrow]) dialog.ag-dlg[open] > .ag-dlg-body { flex: 1; overscroll-behavior: none; }
 :host([narrow]) dialog.ag-dlg > .ag-dlg-btns { position: static; flex: none; margin: 0; padding: 12px 16px calc(12px + var(--ag-sb)); }
 /* Drei Knöpfe passen nebeneinander (schmalere Polster); reicht der Platz auf einem sehr schmalen Handy nicht, brechen sie um statt abgeschnitten zu werden */

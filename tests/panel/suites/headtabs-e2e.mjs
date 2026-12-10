@@ -16,7 +16,7 @@ for (const lang of ["de", "en"]) {
     return { st: c.scrollTop, tab: r.host._tab, on: w.classList.contains('on'), bigVis: big ? big.style.visibility : 'none', hold: !!m && m.hasAttribute('data-seg-hold'),
       wrapTop: Math.round(wr.top), wrapH: Math.round(wr.height), miniTop: mr && Math.round(mr.top), miniBottom: mr && Math.round(mr.bottom), miniLeft: mr && Math.round(mr.left),
       menuRight: Math.round(r.querySelector('.ag-menubtn').getBoundingClientRect().right), contentTop: Math.round(c.getBoundingClientRect().top),
-      pillOk: !!(pr && orr) && Math.abs(pr.left - orr.left) < 1.5 && Math.abs(pr.width - orr.width) < 1.5, p: big ? r.host._miniProgress(big) : -1,
+      pillOk: !!(pr && orr) && Math.abs(pr.left - orr.left) < 1.5 && Math.abs(pr.width - orr.width) < 1.5 && Math.abs(pr.top - orr.top) < 1.5 && Math.abs(pr.height - orr.height) < 1.5, p: big ? r.host._miniProgress(big) : -1,
       transforms: m ? [...m.querySelectorAll(':scope > button > svg, :scope > button > span')].map((x) => x.style.transform).filter(Boolean).length : -1, dock: r.host._dockTop || 0 }`);
   const scrollTo = async (y) => {
     await s.ev(`const c=r.querySelector('.ag-content'); c.dispatchEvent(new Event('touchstart')); c.scrollTop = ${y}; return 1`); // wie ein Finger: zuerst berühren, dann scrollen
@@ -62,6 +62,23 @@ for (const lang of ["de", "en"]) {
   check(`${lang}: Tipp auf "Protokoll" in der Leiste: Reiter gewechselt, die Seite steht an der Andockstelle, die Reiter bleiben in der Leiste`, a.tab === "log" && a.dock > 0 && a.st === a.dock && a.p === 1 && a.on, J(a));
   const top = await s.ev("const c=r.querySelector('.ag-content'); return c.querySelector('.ag-log-seg').getBoundingClientRect().top - c.getBoundingClientRect().top");
   check(`${lang}: die Seite beginnt oben: der erste Inhalt unter den Reitern steht direkt unter der Leiste`, top > -2 && top < 40, String(top));
+
+  // Wechsel über die Leiste, während die Kapsel noch gleitet und die Reiter kurz nicht ganz angedockt sind (2.1.3, Bildschirmfotos des Nutzers: ein schwarzes
+  // Viereck unter der Leiste blieb stehen, die Kapsel stand nicht beim gewählten Reiter): danach sitzt die Kapsel genau am gewählten Reiter
+  for (const [from, to] of [["log", "overview"], ["overview", "log"]]) {
+    await s.tap(`.ag-tabmini [data-tab="${from}"]`);
+    await s.page.waitForTimeout(700);
+    await s.tap(`.ag-tabmini [data-tab="${to}"]`);
+    const d = await s.ev("return r.host._dockTop");
+    await s.ev(`const c=r.querySelector('.ag-content'); c.dispatchEvent(new Event('touchstart')); c.scrollTop = ${d} - 30; return 1`);
+    await s.page.waitForTimeout(40);
+    await s.ev(`const c=r.querySelector('.ag-content'); c.scrollTop = ${d} + 5; return 1`);
+    await s.page.waitForTimeout(600);
+    const st = await state();
+    check(`${lang}: Wechsel ${from} → ${to} über die Leiste mitten in der Gleitfahrt: die Kapsel sitzt danach am gewählten Reiter, nichts bleibt stehen`, st.tab === to && st.p === 1 && !st.hold && st.pillOk, J(st));
+  }
+  await s.tap('.ag-tabmini [data-tab="log"]');
+  await s.page.waitForTimeout(800);
 
   // ----- Kapsel greifen und ziehen (echter Finger): von "Protokoll" nach "Konfig." -----
   const cdp = await s.ctx.newCDPSession(s.page);

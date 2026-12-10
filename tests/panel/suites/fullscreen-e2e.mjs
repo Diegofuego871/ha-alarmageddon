@@ -9,7 +9,7 @@ const PROBE = `const d=r.getElementById(ID); if (!d || !d.open) return null; con
   const bar=d.querySelector('.ag-dlg-btns'); const scroller=[...d.querySelectorAll('.ag-dlg-body, .ag-side-body, .ag-sv-list')].find((e) => ['auto', 'scroll'].includes(getComputedStyle(e).overflowY));
   let moved=null; if (bar && scroller) { const before=bar.getBoundingClientRect().top; scroller.scrollTop=scroller.scrollHeight; moved=Math.abs(bar.getBoundingClientRect().top - before); scroller.scrollTop=0; }
   const bb=bar?.getBoundingClientRect();
-  return { full: Math.round(b.width) === innerWidth && Math.round(b.height) === innerHeight && Math.round(b.top) === 0 && Math.round(b.left) === 0, h: Math.round(b.height), bottom: Math.round(innerHeight - b.bottom),
+  return { full: Math.round(b.width) === innerWidth && Math.round(b.height) === innerHeight - 18 && Math.round(b.top) === 18 && Math.round(b.left) === 0, rb: getComputedStyle(d).borderBottomLeftRadius, h: Math.round(b.height), bottom: Math.round(innerHeight - b.bottom),
     radius: getComputedStyle(d).borderTopLeftRadius, x: xb ? { top: Math.round(xb.top - b.top), right: Math.round(b.right - xb.right) } : null, dialogScrolls: d.scrollHeight > d.clientHeight + 1,
     bar: bar ? { docked: bar.parentElement === d, form: bar.parentElement.tagName === 'FORM', inScroller: !!scroller && scroller.contains(bar), gap: Math.round(b.bottom - bb.bottom), moved, canScroll: !!scroller && scroller.scrollHeight > scroller.clientHeight + 1 } : null }`;
 
@@ -26,7 +26,7 @@ for (const lang of ["de", "en"]) {
       await s.waitFor(`return !r.getElementById("${id}").open`);
     };
     const expectFull = (name, p, { bar = true, form = false } = {}) => {
-      check(`${tag}: ${name}: ganzer Bildschirm, ohne Rand und ohne runde Ecken`, !!p && p.full && p.radius === "0px" && !p.dialogScrolls, JSON.stringify(p));
+      check(`${tag}: ${name}: ganzer Bildschirm ab 18 px unter dem oberen Rand (seit 2.1.2), oben gerundet, unten ohne runde Ecken`, !!p && p.full && p.radius === "18px" && p.rb === "0px" && !p.dialogScrolls, JSON.stringify(p));
       check(`${tag}: ${name}: X ganz oben rechts`, !!p?.x && p.x.top <= 16 && p.x.right <= 16, JSON.stringify(p?.x));
       if (!bar) return;
       check(`${tag}: ${name}: Leiste mit den Knöpfen ganz unten`, !!p?.bar && p.bar.gap === 0, JSON.stringify(p?.bar));

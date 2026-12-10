@@ -7,6 +7,16 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.1.2] - 2026-12-10
+
+### Changed
+
+- Windows on the phone begin 18 points below the status bar, about where the icon of the window starts, and their top corners are rounded (wish of the user). The strip above them has the colour of the page background, like the bar with the menu button, so the windows no longer look squeezed in under the status bar. Small questions in the middle of the screen stay as they are.
+
+### Fixed
+
+- Switching to another tab in the bar with the menu button could leave a dark rectangle below the bar, and the capsule did not sit at the chosen tab (screenshots of the user): when the tabs arrived in the bar while the capsule was still gliding to the new tab, it stayed where it was during the drawing in. It now always sits at the chosen tab as soon as the tabs are in the bar.
+
 ## [2.1.1] - 2026-12-10
 
 ### Changed
@@ -4011,6 +4021,7 @@ First pre-release: the alarm core with Apple HomeKit support. The graphical setu
 - **Restart:** state, delays and alarm continue after a restart or when the options change. An entry delay that ran out during the restart becomes an alarm. A sensor that comes back from "unavailable" as open does not trigger.
 - **Languages:** English and German.
 
+[2.1.2]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.1.2
 [2.1.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.1.1
 [2.1.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.1.0
 [2.0.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.0.1
