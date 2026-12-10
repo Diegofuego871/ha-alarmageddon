@@ -48,11 +48,19 @@ export async function open(browser, { mobile = false, lang = "de", theme = "ligh
   const sim = (code, arg) => page.evaluate(new Function("arg", code), arg);
   const el = (sel) => frame.evaluateHandle(new Function(`return ${R}.querySelector(${JSON.stringify(sel)})`)).then((h) => h.asElement());
   const waitFor = (code, timeout = 5000) => frame.waitForFunction(new Function(`const r=${R};` + code), null, { timeout }).then(() => true, () => false);
+  // Die Übersicht zeichnet laufend neu (Zustände, Planbilder): wird das Element zwischen Suchen und Antippen ersetzt, sucht der Test es neu (höchstens dreimal)
   const tap = async (sel) => {
-    const h = await el(sel);
-    if (!h) throw new Error(`nicht gefunden: ${sel}`);
-    if (mobile) await h.tap();
-    else await h.click();
+    for (let i = 0; ; i++) {
+      const h = await el(sel);
+      if (!h) throw new Error(`nicht gefunden: ${sel}`);
+      try {
+        if (mobile) await h.tap();
+        else await h.click();
+        return;
+      } catch (err) {
+        if (i >= 2 || !/not attached/i.test(String(err?.message))) throw err;
+      }
+    }
   };
   return { ctx, page, frame, ev, sim, el, tap, waitFor, errors };
 }
