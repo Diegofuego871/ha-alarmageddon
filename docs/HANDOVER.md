@@ -7,7 +7,8 @@ Einstieg für jede neue Claude-Code-Session. Zuerst diese Datei lesen, dann
   "Entfernen" gedrückt halten (`HOLD_MS` 450 ms, Ring) und ziehen; Auswahl `{type: "multi", pieces, walls, openings}` (`plan3dedit._markBox`, `_selSets`), Kern
   `plan3d.pickBox`, `groupsOf`, `setHeights`, `hideMany`; Seitenleiste mit Höhe, Entfernen/Zeigen, Art der Öffnungen ("Wie erkannt"), Dicke. Verschieben: zwei Finger,
   rechte oder mittlere Maustaste (vorher Ziehen in "Auswählen"). Suite `plan3d-e2e.mjs` (Kern 2.4 und Ablauf, Hilfen `holdDrag`, `tapIn`). 2.3.1 nie getaggt
-  (im CHANGELOG "Nicht veröffentlicht; enthalten in 2.4.0"). **Offen:** am iPhone prüfen (Gedrückthalten, Vibration nur wo der Browser sie kennt; iOS kennt sie nicht).
+  (im CHANGELOG "Nicht veröffentlicht; enthalten in 2.4.0"). Dazu (Bildschirmfoto des Nutzers): 3D am Computer über die ganze Breite der Karte (CSS `.ag-pl-view.d3 > .ag-pl-stage3d`
+  mit `--pl-side`, Kamera `plan._aspect3d` aus der Fläche). **Offen:** am iPhone prüfen (Gedrückthalten, Vibration nur wo der Browser sie kennt; iOS kennt sie nicht).
 - 2.3.1 (2026-12-10): Karte im Fenster "3D-Modell bearbeiten" am iPhone sehr klein (Meldung des Nutzers, Plan im Hochformat): `plan3dedit._contentBox` (Ausschnitt
   aus Wänden, Öffnungen, gezeichneten Wänden, Sensoren), `_fitView` (erster Ausschnitt und Knopf "Modell einpassen"), `_fitHeight` (Handy: Höhe nach der Form des
   Modells bis zur Werkzeugleiste, `_vpH` steht im HTML, nie eine Schleife), Untertitel am Handy weg. Suite `plan3d-e2e.mjs` (Ausschnitt, Handy breit und hoch). 2.2.1 wurde

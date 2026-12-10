@@ -176,6 +176,10 @@ for (const mobile of [false, true]) {
   const shown = await s.waitFor("return !!r.querySelector('.ag-pl-card [data-pl-3d] canvas')", 8000);
   check(`${tag}: ein Stockwerk mit 3D-Modell startet in 3D (Standard), die Zeichenfläche steht in der Karte`, shown, J(await st()));
   check(`${tag}: WebGL zeichnet (kein Rückfall auf 2D)`, await s.ev("return r.host.plan.scene?.ok === true"));
+  // 2.4.0 (Bildschirmfoto des Nutzers 2026-12-10: am Computer nutzte das Modell nur den Rahmen in der Form des Plans): die Fläche reicht bis an den Rand der Karte
+  const wide = await s.ev("const v=r.querySelector('.ag-pl-card [data-pv-view]').getBoundingClientRect(), st=r.querySelector('.ag-pl-card [data-pl-3d]').getBoundingClientRect(), c=r.querySelector('.ag-pl-card'); const cs=getComputedStyle(c); const inner=c.clientWidth-parseFloat(cs.paddingLeft)-parseFloat(cs.paddingRight); return { st: st.width, view: v.width, inner, h: Math.abs(st.height - v.height), aspect: r.host.plan._aspect3d(r.host.plan._frame3d()), ratio: st.width / st.height }");
+  if (mobile) check(`${tag}: 3D: die Fläche ist so breit wie der Rahmen`, Math.abs(wide.st - wide.view) < 2, J(wide));
+  else check(`${tag}: 3D: die Fläche reicht bis an den Rand der Karte, so hoch wie der Rahmen, die Kamera rechnet mit ihrer Form`, wide.st > wide.view + 20 && Math.abs(wide.st - wide.inner) < 4 && wide.h < 2 && Math.abs(wide.aspect - wide.ratio) < 0.01, J(wide));
   const marks = await s.ev(`const box=r.querySelector('[data-pl-3d]').getBoundingClientRect(); const m=[...r.querySelectorAll('[data-pl-3d] .ag-pl-mk')]; return {n:m.length, inside:m.filter(e=>{const b=e.getBoundingClientRect(); const x=b.left+b.width/2, y=b.top+b.height/2; return x>=box.left&&x<=box.right&&y>=box.top&&y<=box.bottom}).length}`);
   check(`${tag}: jeder Sensor des Stockwerks steht als Marke im Bild des Modells`, marks.n === 8 && marks.inside === 8, J(marks));
   let a = await st();

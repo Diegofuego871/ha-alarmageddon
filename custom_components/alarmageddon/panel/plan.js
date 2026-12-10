@@ -810,7 +810,7 @@ export class PlanUi {
     // In 3D (2.2.0): die projizierte Stelle des Sensors
     if (this._d3?.floor === floor && this.p3) {
       const a = this._d3.at.get(mk.e);
-      const pr = a && this.p3.project(this.p3.camera(this.cam(floor), H, 1000 / this._frame3d(), this._grow, this._top3d()).vp, H, a[0], a[1], a[2] * this._grow);
+      const pr = a && this.p3.project(this.p3.camera(this.cam(floor), H, this._aspect3d(this._frame3d()), this._grow, this._top3d()).vp, H, a[0], a[1], a[2] * this._grow);
       if (pr) [fx, fy] = pr;
     }
     const flip = `${fx > 0.5 ? "flip-x" : ""} ${fy > 0.55 ? "flip-y" : ""}`;
@@ -1589,10 +1589,23 @@ export class PlanUi {
       if (bw > 0.05 && bh > 0.05) this._d3.H3 = Math.max(Math.min(H, 560), Math.min(H, (H * bh * 1.12) / bw));
     }
     const fh = this._frame3d();
-    const camv = p.camera(this.cam(floor), H, 1000 / fh, this._grow, this._top3d());
+    const camv = p.camera(this.cam(floor), H, this._aspect3d(fh), this._grow, this._top3d());
     const pos = (mk) => this._at3d(camv, H, at.get(mk.e));
     return `<div class="ag-pl-stage3d ${this.host.list.view.plan.dark ? "dk" : ""}" data-pl-3d style="aspect-ratio: 1000 / ${fh.toFixed(2)}" role="group" aria-label="${esc(this._t("pl3dLabel", { floor: floor.name }))}">
       <div class="ag-pl-3dmarks">${this._marksHtml(floor, { model }, pos)}</div></div>`;
+  }
+
+  // Seitenverhältnis der Fläche in 3D (2.4.0, Bildschirmfoto des Nutzers 2026-12-10: das Modell nutzte am Computer nur den Rahmen in der Form des Plans,
+  // nicht die ganze gestrichelte Fläche): am Computer reicht die Fläche wie in 2D bis an den Rand der Karte (CSS --pl-side), die Kamera rechnet mit ihrer
+  // wirklichen Form. In der Draufsicht passt der Plan weiter in der Höhe, also genau in den Rahmen wie in 2D. Ohne gezeichnete Fläche geschätzt
+  _aspect3d(fh) {
+    try {
+      const r = this.host._root?.querySelector?.(".ag-pl-card [data-pl-3d]")?.getBoundingClientRect();
+      if (r && r.width > 0 && r.height > 0) return r.width / r.height;
+      return (1000 / fh) * (1 + 2 * (this.host.hasAttribute?.("narrow") ? 0 : this._sideShare()));
+    } catch {
+      return 1000 / fh;
+    }
   }
 
   // Oberkante des Modells für den Ausschnitt (im Wandmodus "Niedrig" die gekappte Höhe)
@@ -1694,7 +1707,7 @@ export class PlanUi {
       const st = view?.querySelector("[data-pl-3d]");
       if (st) st.style.aspectRatio = ratio;
     }
-    const camv = this.p3.camera(this.cam(floor), d.H, 1000 / fh, this._grow, this._top3d());
+    const camv = this.p3.camera(this.cam(floor), d.H, this._aspect3d(fh), this._grow, this._top3d());
     for (const el of this.host._root.querySelectorAll(".ag-pl-card [data-pl-3d] .ag-pl-3dmarks > [data-entity], .ag-pl-card [data-pl-3d] .ag-pl-3dmarks > [data-pl-for]")) {
       const style = this._at3d(camv, d.H, d.at.get(el.dataset.entity || el.dataset.plFor));
       if (style === null) el.style.display = "none";

@@ -2760,6 +2760,9 @@ svg .ag-dl-i { background: none; }
   .ag-pl-viewbox.free::after { content: ""; position: absolute; top: -4px; bottom: -4px; left: calc(-4px - var(--pl-side)); right: calc(-4px - var(--pl-side));
     border: 2px dashed var(--ag-primary); border-radius: 18px; pointer-events: none; }
   .ag-pl-view.swiping { overflow: hidden; clip-path: none; }
+  /* 3D am Computer (2.4.0, Bildschirmfoto des Nutzers 2026-12-10): die Fläche des Modells reicht wie der Plan in 2D bis an den Rand der Karte; die Höhe bleibt die des Rahmens */
+  :host(:not([narrow])) .ag-pl-view.d3 { overflow: visible; }
+  :host(:not([narrow])) .ag-pl-view.d3 > .ag-pl-stage3d { margin-left: calc(-1 * var(--pl-side)); width: calc(100% + 2 * var(--pl-side)); height: 100%; aspect-ratio: auto !important; }
 }
 .ag-pl-lock.on { background: var(--ag-primary-soft); color: var(--ag-primary); }
 /* Schloss der Plan-Ansicht (1.135.0, Variante A des Mockups schloss-animation-v1): der Bügel hebt sich und klappt um das rechte Bein auf, der Körper

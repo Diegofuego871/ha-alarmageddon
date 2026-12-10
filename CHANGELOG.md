@@ -17,6 +17,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 - Window "Edit 3D model": with "Select", dragging with one finger or the left mouse button now marks an area instead of moving the map. The map moves with two fingers, the right or middle mouse button, in every tool; the mouse wheel and the zoom bar zoom as before. The hints above the map are shorter.
 
+### Fixed
+
+- 3D view of the plan on the computer: the model used only the frame in the shape of the plan, not the whole dashed area (screenshot of the user with a plan in portrait format: a narrow model in the middle, empty space left and right). In 3D the area now reaches the edge of the card, as the plan does in 2D since 1.182.0, and the model is fitted into this wider area; seen from above it still fits the plan frame exactly, so switching between 2D and 3D does not jump. On the phone nothing changes.
+
 ## [2.3.1] - 2026-12-10
 
 Not released; included in 2.4.0.

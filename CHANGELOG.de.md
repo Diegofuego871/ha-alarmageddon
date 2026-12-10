@@ -17,6 +17,10 @@ die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
 - Fenster "3D-Modell bearbeiten": mit "Auswählen" markiert Ziehen mit einem Finger oder der linken Maustaste jetzt einen Bereich, statt die Karte zu verschieben. Die Karte verschieben zwei Finger, die rechte oder die mittlere Maustaste, in jedem Werkzeug; Mausrad und Zoomleiste zoomen wie bisher. Die Hinweise über der Karte sind kürzer.
 
+### Behoben
+
+- 3D-Ansicht des Plans am Computer: das Modell nutzte nur den Rahmen in der Form des Plans, nicht die ganze gestrichelte Fläche (Bildschirmfoto des Nutzers mit einem Plan im Hochformat: schmales Modell in der Mitte, links und rechts leer). In 3D reicht die Fläche jetzt bis an den Rand der Karte, wie der Plan in 2D seit 1.182.0, und das Modell wird in diese breitere Fläche eingepasst; von oben gesehen passt es weiter genau in den Rahmen des Plans, der Wechsel zwischen 2D und 3D springt nicht. Am Handy ändert sich nichts.
+
 ## [2.3.1] - 2026-12-10
 
 Nicht veröffentlicht; enthalten in 2.4.0.
