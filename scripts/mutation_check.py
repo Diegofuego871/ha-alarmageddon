@@ -1700,7 +1700,7 @@ MUTATIONS = [
     ("Plan: Bild eines Stockwerks muss nicht bekannt sein", "plans.py",
      '            if image not in images:\n                raise PlanError("image_missing"', '            if False:\n                raise PlanError("image_missing"', "tests/test_plans.py -k every_wrong_field"),
     ("Plan: Sensor ausserhalb des Plans wird angenommen", "plans.py",
-     "if not _int(x) or not _int(y) or not 0 <= x <= PLAN_WIDTH or not 0 <= y <= height:", "if not _int(x) or not _int(y):", "tests/test_plans.py -k every_wrong_field"),
+     "            if not _int(x) or not _int(y) or not 0 <= x <= PLAN_WIDTH or not 0 <= y <= height:", "            if not _int(x) or not _int(y):", "tests/test_plans.py -k every_wrong_field"),
     ("Plan: ein Sensor darf auf zwei Stockwerken stehen", "plans.py", ' or mark["e"] in seen_marks:', ":", "tests/test_plans.py -k one_floor_only"),
     ("Plan: Raum ausserhalb des Plans wird angenommen", "plans.py", "        if not 0 <= x <= width or not 0 <= y <= height:", "        if False:", "tests/test_plans.py -k every_wrong_field"),
     ("Plan: Raum ohne Fläche wird angenommen", "plans.py", " or _area(points) == 0:", ":", "tests/test_plans.py -k every_wrong_field"),
