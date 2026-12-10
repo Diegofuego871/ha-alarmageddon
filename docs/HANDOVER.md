@@ -3,6 +3,10 @@
 Einstieg für jede neue Claude-Code-Session. Zuerst diese Datei lesen, dann
 `CLAUDE.md`, `docs/CONCEPT.md`, `docs/LEARNINGS.md`, `docs/DESIGN.md`.
 
+- 2.2.1 (2026-12-10): Seitenleiste des Plan-Editors rollte bei jeder Korrektur unter "Erkannte Wände" nach oben (Meldung des Nutzers): `planedit.render` hält
+  `scrollTop` von `[data-pe-part=side]` (auch im nächsten Bild), die Leiste "Art der Öffnung" steht immer (gesperrt ohne Wahl, `pl3dKindPick`), die Kennzahlen
+  nennen "ausgeblendet" immer (gleiche Höhe). Suite `plan3d-e2e.mjs` misst die Lage der Karte bei jedem Tipp (ohne Korrektur rot). Danach: Paket 2 des 3D-Modells
+  (Wunsch des Nutzers: eigenes Fenster für das 3D-Modell, Wände zeichnen und streichen, Höhe einzelner Wände, bessere Korrektur), zuerst Mockup.
 - 2.2.0 (2026-12-10): **3D-Modell eines Stockwerks, Stufe 1** (Mockup `plan-3d-v1`, Freigabe des Nutzers "Ja mach stufe 1"). Rechenkern und eigener WebGL-Zeichner
   `panel/plan3d.js` (`detectModel` aus `wallGrid` mit `open`/`raw`, Öffnungen Tür/Fenster/Durchgang, Massstab aus der Türbreite, `applyFixes`, `pickAt`, `boxes`, Kamera
   `camera`/`project` ohne GPU, `Scene3D`, `floorCanvas`); Server `plans._floor_model` (`floor.model`: on, h, std, cam, hide, kinds; Grenzen in `MODEL_*`,

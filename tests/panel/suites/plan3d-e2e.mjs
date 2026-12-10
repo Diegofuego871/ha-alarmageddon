@@ -175,10 +175,15 @@ for (const mobile of [false, true]) {
   const mapAt = async (x, y) => {
     const [cx, cy, w] = await s.ev("const c=r.querySelector('canvas[data-pe=m3-map]'); c.scrollIntoView({block:'center'}); const b=c.getBoundingClientRect(); const o=frameElement?frameElement.getBoundingClientRect():{left:0,top:0}; return [b.left+o.left, b.top+o.top, b.width]");
     const px = cx + (x / 1000) * w, py = cy + (y / 1000) * w;
+    const before = await s.ev("return r.querySelector('canvas[data-pe=m3-map]').getBoundingClientRect().top");
     if (mobile) await s.page.touchscreen.tap(px, py);
     else await s.page.mouse.click(px, py);
     await s.page.waitForTimeout(250);
+    // 2.2.1 (Meldung des Nutzers 2026-12-10): jede Korrektur zeichnet das Fenster neu, die Karte darf dabei nie wegrollen
+    const after = await s.ev("return r.querySelector('canvas[data-pe=m3-map]').getBoundingClientRect().top");
+    jumps.push(Math.round(after - before));
   };
+  const jumps = [];
   // Fenster oben (430, 41) wählen und zur Wand machen
   await mapAt(430, 41);
   check(`${tag}: ein Tipp auf eine Öffnung wählt sie, die Leiste "Art" erscheint mit der erkannten Art`, (await s.ev("return r.querySelector('[data-pe=m3-kind].on')?.dataset.v")) === "window");
@@ -192,6 +197,7 @@ for (const mobile of [false, true]) {
   await s.tap('[data-pe="undo"]');
   check(`${tag}: Rückgängig nimmt das Ausblenden zurück`, !(await s.ev("return r.host.planEdit.floor().model")).hide);
   await mapAt(600, 648);
+  check(`${tag}: die Karte "Erkannte Wände" bleibt bei jedem Tipp an ihrer Stelle (die Seitenleiste rollt nie nach oben)`, jumps.length >= 3 && jumps.every((d) => Math.abs(d) <= 2), J(jumps));
   // Wandhöhe 2,80 m
   await s.ev("const i=r.querySelector('input[type=number][data-pe=m3-h]'); i.value='2.8'; i.dispatchEvent(new Event('input',{bubbles:true})); i.dispatchEvent(new Event('change',{bubbles:true})); return 1");
   check(`${tag}: Wandhöhe 2,80 m im Entwurf (Zentimeter)`, (await s.ev("return r.host.planEdit.floor().model.h")) === 280);

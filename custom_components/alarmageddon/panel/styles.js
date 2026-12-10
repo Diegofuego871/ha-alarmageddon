@@ -3055,6 +3055,7 @@ dialog.ag-dlg#ag-plmark { width: min(560px, calc(100vw - 24px)); }
 .ag-pl-m3legend i.h { background: rgba(140, 146, 156, .35); border: 1px dashed #8a9099; box-sizing: border-box; }
 .ag-pl-m3kind { display: grid; gap: 6px; margin-top: 10px; }
 .ag-pl-m3kind > .ag-seg { max-width: 100%; }
+.ag-pl-m3kind.off > .ag-seg { opacity: .55; }
 .ag-pl-ctl > .ag-pl-zoom { position: static; box-shadow: none; flex: none; padding: 4px; }
 .ag-pl-ctlbtns { display: flex; align-items: center; gap: 10px; margin-left: auto; min-width: 0; justify-content: flex-end; }
 .ag-btn.ag-pl-ctlbtn { height: 44px; min-height: 44px; min-width: 0; flex: 0 1 auto; white-space: nowrap; overflow: hidden; }

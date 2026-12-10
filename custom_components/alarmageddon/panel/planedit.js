@@ -2160,7 +2160,16 @@ export class PlanEditUi {
     const key = had && dlg.contains(had) ? this._focusKey(had) : "";
     // Das grosse Planbild nicht bei jedem Neuzeichnen neu aufbauen (Hänger beim Werkzeugwechsel): das alte Element kommt an die Stelle des neuen
     const oldImg = dlg.querySelector(".ag-pl-img");
+    // Die Seitenleiste ist am Computer ein eigener Rollbereich: ohne das sprang sie bei jedem Neuzeichnen nach oben (Meldung des Nutzers 2026-12-10,
+    // eine Korrektur unter "Erkannte Wände" holte die Liste jedes Mal an den Anfang)
+    const sideTop = dlg.querySelector("[data-pe-part=side]")?.scrollTop || 0;
     this.host._setHtml(dlg, this._html());
+    const side = dlg.querySelector("[data-pe-part=side]");
+    if (side && sideTop) {
+      side.scrollTop = sideTop;
+      // Vorschau und Karte füllen sich erst nach dem Zeichnen: im nächsten Bild noch einmal, falls der Browser die Stelle gekürzt hat
+      requestAnimationFrame(() => { if (side.isConnected && side.scrollTop !== sideTop) side.scrollTop = sideTop; });
+    }
     try {
       const fresh = dlg.querySelector(".ag-pl-img");
       if (oldImg && fresh && oldImg !== fresh && oldImg.getAttribute("src") === fresh.getAttribute("src")) {
@@ -2573,22 +2582,23 @@ export class PlanEditUi {
         const st = p3.stats(geo);
         const wallM = ((m.h || p3.WALL_H_DEFAULT) / 100).toFixed(2);
         const sel = this.m3sel != null && geo.openings[this.m3sel] ? geo.openings[this.m3sel] : null;
-        const kindTab = (k, icon) => `<button type="button" role="tab" data-pe="m3-kind" data-v="${k}" class="${sel?.kind === k ? "on" : ""}" aria-selected="${sel?.kind === k}">${ic(icon, 18)}<span>${t(`pl3dKind_${k}`)}</span></button>`;
+        const kindTab = (k, icon) => `<button type="button" role="tab" data-pe="m3-kind" data-v="${k}" class="${sel?.kind === k ? "on" : ""}" aria-selected="${sel?.kind === k}" ${sel ? "" : "disabled"}>${ic(icon, 18)}<span>${t(`pl3dKind_${k}`)}</span></button>`;
         const fixes = (m.hide?.length || 0) + (m.kinds?.length || 0);
         const std = m.std === "2d" ? "2d" : "3d";
         const stdTab = (k, icon) => `<button type="button" role="tab" data-pe="m3-std" data-v="${k}" class="${std === k ? "on" : ""}" aria-selected="${std === k}">${ic(icon, 18)}<span>${t(k === "2d" ? "pl2d" : "pl3d")}</span></button>`;
         body = `<div class="ag-pl-m3row"><span class="ag-pl-m3lab">${t("pl3dWallH")}</span>
             <input type="range" class="ag-pl-imgrange" data-pe="m3-h" min="${p3.WALL_H_MIN / 100}" max="${p3.WALL_H_MAX / 100}" step="0.05" value="${wallM}" aria-label="${t("pl3dWallH")}">
             <span class="ag-pl-imgnum"><input type="number" inputmode="decimal" data-pe="m3-h" min="${p3.WALL_H_MIN / 100}" max="${p3.WALL_H_MAX / 100}" step="0.05" value="${wallM}" aria-label="${t("pl3dWallH")}"><small aria-hidden="true">m</small></span></div>
-          <div class="ag-pl-m3stats" data-pe-part="m3stats">${t("pl3dStats", { walls: st.walls, doors: st.doors, windows: st.windows, passes: st.passes })}${st.hidden ? ` · ${t("pl3dHidden", { count: st.hidden })}` : ""}</div>
+          <div class="ag-pl-m3stats" data-pe-part="m3stats">${t("pl3dStats", { walls: st.walls, doors: st.doors, windows: st.windows, passes: st.passes })} · ${t("pl3dHidden", { count: st.hidden })}</div>
           <p class="ag-t2 ag-small ag-pl-m3scale">${t(geo.doors ? "pl3dScale" : "pl3dScaleNone", { m: (1000 * geo.mpu).toFixed(1).replace(".", this.host._lang === "de" ? "," : ".") })}</p>
           ${chapter(this._t("pl3dPreview"), `<div class="ag-pl-m3prev" data-pe-m3prev style="aspect-ratio: 1000 / ${f.h}"></div>
             <div class="ag-pl-m3std"><div class="ag-seg small" role="tablist" data-seg="pl3dstd" aria-label="${t("pl3dStd")}">${stdTab("2d", "map2d")}${stdTab("3d", "cube")}</div>
             <button class="ag-btn ag-toolbtn" data-pe="m3-cam" ${std === "3d" ? "" : "disabled"} title="${t("pl3dCamHint")}">${ic("viewSave", 18)}${t("pl3dCamSet")}</button></div>`, this._t("pl3dStdHint"))}
           ${chapter(this._t("pl3dMap"), `<div class="ag-pl-m3map" style="aspect-ratio: 1000 / ${f.h}"><canvas data-pe="m3-map" aria-label="${t("pl3dMapHint")}"></canvas></div>
             <div class="ag-pl-m3legend"><span><i class="w"></i>${t("pl3dKind_wall")}</span><span><i class="d"></i>${t("pl3dKind_door")}</span><span><i class="f"></i>${t("pl3dKind_window")}</span><span><i class="p"></i>${t("pl3dKind_pass")}</span><span><i class="h"></i>${t("pl3dHiddenLegend")}</span></div>
-            ${sel ? `<div class="ag-pl-m3kind"><span class="ag-t2 ag-small">${t("pl3dKind")}${sel.fixed ? ` · ${t("pl3dKindAuto", { kind: this._t(`pl3dKind_${sel.auto}`) })}` : ""}</span>
-              <div class="ag-seg small ${this.host.hasAttribute("narrow") ? "ag-pl-stack" : ""}" role="tablist" data-seg="pl3dkind">${kindTab("door", "door")}${kindTab("window", "window")}${kindTab("pass", "doorOpen")}${kindTab("wall", "cube")}</div></div>` : ""}
+            ${/* Immer da, ohne gewählte Öffnung gesperrt: verschwände sie beim Abwählen, würde der Inhalt kürzer und die Seitenleiste rollte nach (2.2.1) */ ""}
+            <div class="ag-pl-m3kind ${sel ? "" : "off"}"><span class="ag-t2 ag-small">${sel ? `${t("pl3dKind")}${sel.fixed ? ` · ${t("pl3dKindAuto", { kind: this._t(`pl3dKind_${sel.auto}`) })}` : ""}` : t("pl3dKindPick")}</span>
+              <div class="ag-seg small ${this.host.hasAttribute("narrow") ? "ag-pl-stack" : ""}" role="tablist" data-seg="pl3dkind">${kindTab("door", "door")}${kindTab("window", "window")}${kindTab("pass", "doorOpen")}${kindTab("wall", "cube")}</div></div>
             <div class="ag-pl-btns"><button class="ag-btn ag-toolbtn" data-pe="m3-reset" ${fixes ? "" : "disabled"}>${ic("reset", 18)}${t("pl3dReset")}</button></div>`, this._t("pl3dMapHint"))}`;
       }
     }

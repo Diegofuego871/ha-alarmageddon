@@ -7,6 +7,12 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [2.2.1] - 2026-12-10
+
+### Behoben
+
+- Plan-Editor, Kapitel "3D-Modell": jede Korrektur auf der Karte "Erkannte Wände" rollte die Seitenleiste wieder ganz nach oben (Meldung des Nutzers). Die Seitenleiste behält jetzt ihre Stelle, wenn das Fenster neu zeichnet, und die Karte ändert beim Arbeiten ihre Höhe nicht mehr: die Leiste "Art der Öffnung" bleibt immer stehen (ausgegraut, bis du eine Öffnung antippst), und die Kennzahlen nennen immer, wie viele Stücke ausgeblendet sind.
+
 ## [2.2.0] - 2026-12-10
 
 ### Hinzugefügt
@@ -4038,6 +4044,7 @@ Erste Vorabversion: der Kern der Alarmanlage mit Unterstützung für Apple HomeK
 - **Neustart:** Zustand, Verzögerungen und Alarm laufen nach einem Neustart oder beim Ändern der Optionen weiter. Eine Eingangsverzögerung, die während des Neustarts abgelaufen ist, wird zum Alarm. Ein Sensor, der aus "nicht verfügbar" als offen zurückkommt, löst nicht aus.
 - **Sprachen:** Englisch und Deutsch.
 
+[2.2.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.2.1
 [2.2.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.2.0
 [2.1.3]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.1.3
 [2.1.2]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.1.2
