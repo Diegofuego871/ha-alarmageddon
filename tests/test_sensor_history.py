@@ -35,8 +35,9 @@ def at(minutes: float) -> datetime:
     return T0 + timedelta(minutes=minutes)
 
 
-def test_stats_count_openings_and_split_the_open_time_over_the_hours(hass: HomeAssistant) -> None:
+def test_stats_count_openings_and_split_the_open_time_over_the_hours(hass: HomeAssistant, freezer) -> None:
     """Eine Öffnung zählt in der Stunde, in der sie beginnt; die Zeit "offen" wird auf die Stunden verteilt."""
+    freezer.move_to(T0)  # Stundenwerte älter als 30 Tage fallen weg: die Uhr steht auf der Zeit des Tests
     stats = SensorStats(hass)
     stats.note(WINDOW, "off", "on", at(0))  # 08:50
     stats.note(WINDOW, "on", "off", at(25))  # 09:15: 10 min in Stunde 8, 15 min in Stunde 9
@@ -46,11 +47,12 @@ def test_stats_count_openings_and_split_the_open_time_over_the_hours(hass: HomeA
     assert rows == [[at(-50).isoformat(), 1, 600], [at(10).isoformat(), 1, 900 + 60]]
 
 
-def test_stats_ignore_duplicates_and_do_not_count_the_return_from_unavailable(hass: HomeAssistant) -> None:
+def test_stats_ignore_duplicates_and_do_not_count_the_return_from_unavailable(hass: HomeAssistant, freezer) -> None:
     """
     Zwei Anlagen mit demselben Sensor melden denselben Wechsel: er zählt einmal. "Nicht verfügbar" -> "offen" (nach jedem
     Neustart) ist keine Auslösung, die Zeit offen läuft aber ab dann.
     """
+    freezer.move_to(T0)  # Stundenwerte älter als 30 Tage fallen weg: die Uhr steht auf der Zeit des Tests
     stats = SensorStats(hass)
     for _ in range(2):
         stats.note(MOTION, "off", "on", at(0))
@@ -61,8 +63,9 @@ def test_stats_ignore_duplicates_and_do_not_count_the_return_from_unavailable(ha
     assert stats.buckets(MOTION, at(-60), at(60)) == [[at(-50).isoformat(), 1, 120 + 60]]
 
 
-def test_an_open_sensor_counts_up_to_now_and_unknown_time_before_start_is_skipped(hass: HomeAssistant) -> None:
+def test_an_open_sensor_counts_up_to_now_and_unknown_time_before_start_is_skipped(hass: HomeAssistant, freezer) -> None:
     """Ein noch offener Sensor zählt in der Abfrage bis jetzt mit; war er schon vor dem Start offen, ist die Dauer davor unbekannt."""
+    freezer.move_to(T0)  # Stundenwerte älter als 30 Tage fallen weg: die Uhr steht auf der Zeit des Tests
     stats = SensorStats(hass)
     stats.note(WINDOW, "on", "off", at(3))  # offen seit vor dem Start: keine Sekunden
     assert stats.buckets(WINDOW, at(-60), at(10)) == []
