@@ -3,6 +3,11 @@
 Einstieg für jede neue Claude-Code-Session. Zuerst diese Datei lesen, dann
 `CLAUDE.md`, `docs/CONCEPT.md`, `docs/LEARNINGS.md`, `docs/DESIGN.md`.
 
+- 2.5.0 (2026-12-10): Bereiche im 3D-Modell (Meldung des Nutzers mit Bildschirmfoto: eine schraffierte Treppe liess sich nicht entfernen, "Höchstens 200
+  Korrekturen"): `floor.model.areas` [[x0, y0, x1, y1(, cm)]], Server `plans._model_area`, Kern `plan3d.applyFixes` (Höhe Zug < Bereich < Stück), `areaBox`,
+  `addHideArea`, `setAreaHeight`, `showAreas`, `hiddenByArea`; Fenster `_eraseBox`, `_show`, `_asArea`, `_multiHeight` (mehrere Gruppen immer als Bereich).
+  Tests `test_plans.py -k 2_5`, 2 Zeilen "Plan 3D 2.5.0", Suite `plan3d-e2e.mjs`.
+  **Offen:** an der Treppe des Nutzers prüfen.
 - 2.4.0 (2026-12-10): Bereich markieren im Fenster "3D-Modell bearbeiten", in jedem Werkzeug (Wunsch des Nutzers): "Auswählen" Ziehen, "Wand zeichnen" und
   "Entfernen" gedrückt halten (`HOLD_MS` 450 ms, Ring) und ziehen; Auswahl `{type: "multi", pieces, walls, openings}` (`plan3dedit._markBox`, `_selSets`), Kern
   `plan3d.pickBox`, `groupsOf`, `setHeights`, `hideMany`; Seitenleiste mit Höhe, Entfernen/Zeigen, Art der Öffnungen ("Wie erkannt"), Dicke. Verschieben: zwei Finger,

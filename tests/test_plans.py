@@ -1322,7 +1322,31 @@ def test_an_invalid_correction_of_2_3_is_refused(model) -> None:
     assert err.value.code == "invalid_plan"
 
 
-@pytest.mark.parametrize("key, item", [("heights", [1, 1, 100]), ("walls", [1, 1, 9, 9, 8]), ("links", None)])
+def test_the_areas_of_2_5_are_kept_in_their_stored_form() -> None:
+    """2.5.0: ein Bereich blendet aus ([x0, y0, x1, y1]) oder gibt eine Höhe ([..., cm]); ein Eintrag statt eines Punkts je Stück."""
+    model = {"on": True, "areas": [[100, 200, 300, 400], [0, 0, 1000, 700, 60]]}
+    got = pl.validate_floors([floor(model=model)], {})
+    assert got[0]["model"] == model and pl.validate_floors(got, {}) == got
+    assert pl.validate_floors([floor(model={"on": True, "areas": []})], {})[0]["model"] == {"on": True}
+
+
+@pytest.mark.parametrize(
+    "model",
+    [
+        {"on": True, "areas": [[1, 1, 1, 9]]}, {"on": True, "areas": [[1, 9, 9, 9]]}, {"on": True, "areas": [[9, 1, 1, 9]]}, {"on": True, "areas": [[1, 1, 9]]},
+        {"on": True, "areas": [[1, 1, 1001, 9]]}, {"on": True, "areas": [[1, 1, 9, 701]]}, {"on": True, "areas": [[1.5, 1, 9, 9]]}, {"on": True, "areas": [[1, 1, 9, 9, 29]]},
+        {"on": True, "areas": [[1, 1, 9, 9, 401]]}, {"on": True, "areas": [[1, 1, 9, 9, "60"]]}, {"on": True, "areas": [[1, 1, 9, 9, 60, 1]]}, {"on": True, "areas": "1,1,9,9"},
+    ],
+    ids=str,
+)
+def test_an_invalid_area_of_2_5_is_refused(model) -> None:
+    """Nur ganze Zahlen im Plan, immer mit Fläche, Höhe in den Grenzen; nie ein freier Wert."""
+    with pytest.raises(pl.PlanError) as err:
+        pl.validate_floors([floor(model=model)], {})
+    assert err.value.code == "invalid_plan"
+
+
+@pytest.mark.parametrize("key, item", [("heights", [1, 1, 100]), ("walls", [1, 1, 9, 9, 8]), ("links", None), ("areas", [1, 1, 9, 9])])
 def test_the_lists_of_2_3_are_limited(key, item) -> None:
     items = [[f"binary_sensor.s{i}"] for i in range(MAX_PLAN_MODEL_FIXES + 1)] if item is None else [item] * (MAX_PLAN_MODEL_FIXES + 1)
     with pytest.raises(pl.PlanError) as err:

@@ -7,6 +7,16 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [2.5.0] - 2026-12-10
+
+### Geändert
+
+- Fenster "3D-Modell bearbeiten": mehrere Wandstücke auf einmal markieren oder entfernen wird jetzt als ein Bereich gespeichert (ein Rechteck auf dem Planbild) statt als ein Korrekturpunkt je Stück. Das gilt für ein Rechteck in "Entfernen" und für "Entfernen" und "Höhe" eines markierten Bereichs: ein Eintrag blendet jedes Stück aus, dessen Mitte darin liegt, oder gibt ihm eine eigene Höhe. Bereiche stehen als gestrichelter Rahmen auf der Karte (grau: ausgeblendet, Akzentfarbe: eigene Höhe). Ein Tipp auf ein ausgeblendetes Stück in einem Bereich holt den ganzen Bereich zurück; "Wieder zeigen" und "Raumhöhe" einer Markierung nehmen die Bereiche weg, die sie berührt. Ein einzelnes Stück oder ein ganzer Wandzug wird weiter als Punkt gespeichert. Eine Höhe, die ein einzelnes Stück per Tipp bekommen hat, gilt weiter vor dem Bereich. Der Server prüft jeden Bereich (ganze Zahlen im Plan, immer mit Fläche, Höhe 0,30 bis 4,00 m); er gehört wie die übrigen Korrekturen ins Backup.
+
+### Behoben
+
+- Fenster "3D-Modell bearbeiten": eine schraffierte Fläche wie eine Treppe liess sich nicht entfernen (Meldung des Nutzers mit Bildschirmfoto: "Höchstens 200 Korrekturen einer Art je Stockwerk"). Die Erkennung macht aus jedem Schraffurstrich ein kleines Wandstück, und Entfernen speicherte einen Punkt je Stück, mehr als der Server je Liste annimmt (200, eine Grenze gegen übergrosse Pläne). Mit Bereichen ist es ein Eintrag.
+
 ## [2.4.0] - 2026-12-10
 
 ### Hinzugefügt
@@ -4087,6 +4097,7 @@ Erste Vorabversion: der Kern der Alarmanlage mit Unterstützung für Apple HomeK
 - **Neustart:** Zustand, Verzögerungen und Alarm laufen nach einem Neustart oder beim Ändern der Optionen weiter. Eine Eingangsverzögerung, die während des Neustarts abgelaufen ist, wird zum Alarm. Ein Sensor, der aus "nicht verfügbar" als offen zurückkommt, löst nicht aus.
 - **Sprachen:** Englisch und Deutsch.
 
+[2.5.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.5.0
 [2.4.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.4.0
 [2.3.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.3.0
 [2.2.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.2.0

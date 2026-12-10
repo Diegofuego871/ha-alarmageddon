@@ -1572,7 +1572,7 @@ export class PlanUi {
     const paneless = new Set([...ops.values()].filter((v) => v.type === "window").map((v) => v.i));
     this._d3 = {
       floor, H, at, rooms, boxes: p.boxes(fixed, wallCm, p.M3, { paneless }), cap: hs.low * k, top: hs.wall * k, hs, mpu: fixed.mpu, anim,
-      sig: JSON.stringify([floor.image, H, floor.tf || null, wallCm, floor.model.hide || [], floor.model.kinds || [], floor.model.heights || [], floor.model.walls || [], [...paneless], Boolean(floor.model.thin)]),
+      sig: JSON.stringify([floor.image, H, floor.tf || null, wallCm, floor.model.hide || [], floor.model.kinds || [], floor.model.heights || [], floor.model.walls || [], floor.model.areas || [], [...paneless], Boolean(floor.model.thin)]),
     };
     // Am Handy (2.3.0, Bildschirmfoto des Nutzers 2026-12-10: unter dem gekippten Modell blieb ein grosser leerer Streifen): der Rahmen ist in 3D nur so
     // hoch, wie das Modell es braucht. Gekippt begrenzt die Breite, also folgt die Höhe dem Seitenverhältnis des Modells im Bild; in der Draufsicht (2D)

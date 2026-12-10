@@ -7,6 +7,16 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.5.0] - 2026-12-10
+
+### Changed
+
+- Window "Edit 3D model": marking or removing several wall pieces at once is now stored as one area (a rectangle on the plan image) instead of one correction point per piece. Removing with a rectangle in "Remove", "Remove" and "Height" for a marked area all use it: one entry hides every piece whose centre lies inside, or gives it its own height. Areas show as a dashed frame on the map (grey: hidden, accent colour: own height). A tap on a hidden piece inside an area brings the whole area back; "Show again" and "Room height" for a marked area remove the areas it touches. A single piece or one whole wall run is still stored as a point. A height that a single piece got by tap still wins over the area. The server checks every area (whole numbers inside the plan, always with an area, height 0.30 to 4.00 m); it is part of the backup like the other corrections.
+
+### Fixed
+
+- Window "Edit 3D model": a hatched area such as a staircase could not be removed (report of the user with a screenshot: "At most 200 corrections of one kind per floor"). The detection turns every hatch line into a small wall piece, and removing stored one point per piece, more than the server accepts per list (200, a limit against oversized plans). With areas, removing it is one entry.
+
 ## [2.4.0] - 2026-12-10
 
 ### Added
@@ -4087,6 +4097,7 @@ First pre-release: the alarm core with Apple HomeKit support. The graphical setu
 - **Restart:** state, delays and alarm continue after a restart or when the options change. An entry delay that ran out during the restart becomes an alarm. A sensor that comes back from "unavailable" as open does not trigger.
 - **Languages:** English and German.
 
+[2.5.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.5.0
 [2.4.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.4.0
 [2.3.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.3.0
 [2.2.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.2.0

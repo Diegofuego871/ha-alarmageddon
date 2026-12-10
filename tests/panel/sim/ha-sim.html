@@ -1733,7 +1733,7 @@
         const m = f.model;
         const R = { a: [-180, 180], t: [15, 89], z: [500, 3000] };
         const pt = (q, kind) => Array.isArray(q) && q.length === (kind ? 3 : 2) && Number.isInteger(q[0]) && Number.isInteger(q[1]) && q[0] >= 0 && q[0] <= 1000 && q[1] >= 0 && q[1] <= h && (!kind || ["door", "window", "pass", "wall"].includes(q[2]));
-        if (!m || typeof m !== "object" || typeof m.on !== "boolean" || Object.keys(m).some((key) => !["on", "h", "std", "cam", "hide", "kinds", "heights", "walls", "links", "thin"].includes(key))) throw err("invalid_plan");
+        if (!m || typeof m !== "object" || typeof m.on !== "boolean" || Object.keys(m).some((key) => !["on", "h", "std", "cam", "hide", "kinds", "heights", "walls", "links", "thin", "areas"].includes(key))) throw err("invalid_plan");
         if (m.h !== undefined && !(Number.isInteger(m.h) && m.h >= 200 && m.h <= 400)) throw err("invalid_plan");
         if (m.std !== undefined && !["2d", "3d"].includes(m.std)) throw err("invalid_plan");
         if (m.cam !== undefined && (!m.cam || Object.keys(m.cam).length !== 3 || Object.keys(R).some((key) => !Number.isInteger(m.cam[key]) || m.cam[key] < R[key][0] || m.cam[key] > R[key][1]))) throw err("invalid_plan");
@@ -1746,6 +1746,7 @@
           heights: (q) => Array.isArray(q) && (q.length === 3 || (q.length === 4 && q[3] === 1)) && xy(q[0], q[1]) && cm(q[2]),
           walls: (q) => Array.isArray(q) && (q.length === 5 || (q.length === 6 && cm(q[5]))) && xy(q[0], q[1]) && xy(q[2], q[3]) && !(q[0] === q[2] && q[1] === q[3]) && Number.isInteger(q[4]) && q[4] >= 2 && q[4] <= 40,
           links: (q) => Array.isArray(q) && (q.length === 1 || (q.length === 3 && xy(q[1], q[2]))) && /^(?:binary_sensor|sensor|lock)\.[a-z0-9_]+$/.test(q[0]),
+          areas: (q) => Array.isArray(q) && (q.length === 4 || (q.length === 5 && cm(q[4]))) && xy(q[0], q[1]) && xy(q[2], q[3]) && q[0] < q[2] && q[1] < q[3],
         };
         for (const key of Object.keys(ok)) if (m[key] !== undefined && (!Array.isArray(m[key]) || m[key].length > 200 || m[key].some((q) => !ok[key](q)))) throw err("invalid_plan");
         if (m.links && new Set(m.links.map((q) => q[0])).size !== m.links.length) throw err("invalid_plan");
@@ -1782,7 +1783,7 @@
       if (m.h === 250) delete m.h;
       if (m.std === "3d") delete m.std;
       if (m.cam && m.cam.a === -30 && m.cam.t === 50 && m.cam.z === 1000) delete m.cam;
-      for (const key of ["hide", "kinds", "heights", "walls", "links"]) if (Array.isArray(m[key]) && !m[key].length) delete m[key];
+      for (const key of ["hide", "kinds", "heights", "walls", "links", "areas"]) if (Array.isArray(m[key]) && !m[key].length) delete m[key];
       if (m.thin === false) delete m.thin;
       if (m.on === false && Object.keys(m).length === 1) delete f.model;
     }

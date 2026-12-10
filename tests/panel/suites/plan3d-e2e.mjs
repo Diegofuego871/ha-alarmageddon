@@ -115,6 +115,17 @@ const kinds = (m) => m.openings.map((o) => o.kind).sort().join(",");
     check("Kern 2.4 Entfernen: erst halb, dann ganz ausgeblendet ist ein einziger Punkt mit Zug", hd.length === 1 && hd[0][2] === 1 && hedge.every((i) => ff.pieces[i].hidden), J(hd));
     check("Kern 2.4 Entfernen: ein ausgeblendeter Zug bekommt nie einen zweiten Punkt", J(M.hideMany(hd, m, all.pieces, true)) === J(hd));
     check("Kern 2.4 Zeigen: wieder zeigen nimmt die Punkte weg", M.hideMany(hd, m, half, false).length === 0);
+    // 2.5.0, Bereiche (Meldung des Nutzers 2026-12-10: eine schraffierte Treppe aus über 200 Stücken liess sich nicht entfernen): ein Eintrag für alle
+    const ab = M.areaBox(box, p.H);
+    let ar = M.addHideArea([], ab);
+    ff = M.applyFixes(m, { areas: ar });
+    check("Kern 2.5 Bereich: ein Eintrag blendet alle Stücke mit der Mitte darin aus", ar.length === 1 && hedge.every((i) => ff.pieces[i].hidden) && ff.pieces.filter((q) => q.hidden).length === all.pieces.length, J(ar));
+    check("Kern 2.5 Bereich: derselbe Bereich zweimal bleibt ein Eintrag", M.addHideArea(ar, ab).length === 1);
+    check("Kern 2.5 Bereich: wieder zeigen nimmt den Bereich weg, der ein Stück enthält", M.showAreas(ar, m, [hedge[3]]).length === 0 && M.hiddenByArea(ar, m, hedge[3]));
+    ar = M.setAreaHeight([], m, ab, all.pieces, 80);
+    ff = M.applyFixes(m, { areas: ar, heights: [[...[(m.pieces[hedge[0]].x0 + m.pieces[hedge[0]].x1) >> 1, (m.pieces[hedge[0]].y0 + m.pieces[hedge[0]].y1) >> 1], 150]] });
+    check("Kern 2.5 Bereich mit Höhe: alle Stücke darin 0,80 m, ein eigener Punkt eines Stücks gilt vor dem Bereich", ff.pieces[hedge[0]].hcm === 150 && hedge.slice(1).every((i) => ff.pieces[i].hcm === 80), J(ar));
+    check("Kern 2.5 Bereich mit Höhe: Raumhöhe nimmt ihn weg", M.setAreaHeight(ar, m, ab, [hedge[5]], null).length === 0);
     const fw = M.applyFixes(m, { walls: M.addWall(M.addWall([], 300, 200, 400, 300, 8), 600, 100, 700, 100, 8) });
     check("Kern 2.4 Markieren: gezeichnete Wände nur mit beiden Enden im Rechteck", J(M.pickBox(fw, 290, 190, 410, 310).walls) === J([0]) && J(M.pickBox(fw, 290, 190, 650, 310).walls) === J([0]));
   }
@@ -367,8 +378,8 @@ for (const mobile of [false, true]) {
   let mk = await s.ev("const p=r.host.plan3dEdit; const s=p.sel; return s ? { type: s.type, pieces: s.pieces?.length, openings: s.openings?.length, title: r.querySelector('[data-p3-part=sel]').textContent } : null");
   check(`${tag}: Fenster: Ziehen in "Auswählen" markiert den Bereich (Wandstücke und Öffnungen, "Markierter Bereich")`, mk?.type === "multi" && mk.pieces > 10 && mk.openings >= 2 && /Markierter Bereich/.test(mk.title), J(mk));
   await tapIn('[data-p3="h-mode"][data-v="own"]');
-  let hm = await s.ev("const p=r.host.plan3dEdit; const M=p.model(); return { undo: p.undo.length, n: (p.draft.heights||[]).length, all: p.sel.pieces.filter((i)=>!M.pieces[i].hidden).every((i)=>M.pieces[i].hcm===100) }");
-  check(`${tag}: Fenster: "Eigene" Höhe gilt für alles Markierte (1,00 m), ein Schritt`, hm.undo === 1 && hm.n >= 1 && hm.all, J(hm));
+  let hm = await s.ev("const p=r.host.plan3dEdit; const M=p.model(); return { undo: p.undo.length, n: (p.draft.areas||[]).filter((a)=>a.length===5).length, all: p.sel.pieces.filter((i)=>!M.pieces[i].hidden).every((i)=>M.pieces[i].hcm===100) }");
+  check(`${tag}: Fenster: "Eigene" Höhe gilt für alles Markierte (1,00 m), ein Schritt, gespeichert als ein Bereich mit Höhe`, hm.undo === 1 && hm.n === 1 && hm.all, J(hm));
   await s.ev("const i=r.querySelector('input[type=number][data-p3=h-val]'); i.value='0.60'; i.dispatchEvent(new Event('input',{bubbles:true})); i.dispatchEvent(new Event('change',{bubbles:true})); return 1");
   hm = await s.ev("const p=r.host.plan3dEdit; const M=p.model(); return { undo: p.undo.length, all: p.sel.pieces.filter((i)=>!M.pieces[i].hidden).every((i)=>M.pieces[i].hcm===60) }");
   check(`${tag}: Fenster: die Zahl 0,60 m gilt für alles Markierte`, hm.undo === 2 && hm.all, J(hm));
@@ -389,6 +400,16 @@ for (const mobile of [false, true]) {
   await tapIn('[data-p3="sel-hide"]');
   mk = await s.ev("const p=r.host.plan3dEdit; const M=p.model(); return { hidden: M.pieces.filter((q)=>q.hidden).length, all: M.pieces.length, show: !!r.querySelector('[data-p3=sel-hide]')?.textContent.match(/Wieder zeigen/) }");
   check(`${tag}: Fenster: "Entfernen" blendet alles Markierte aus, danach heisst der Knopf "Wieder zeigen"`, mk.hidden === mk.all && mk.show, J(mk));
+  mk = await s.ev("const p=r.host.plan3dEdit; return { areas: p.draft.areas, hide: (p.draft.hide||[]).length }");
+  check(`${tag}: Fenster: alles Markierte entfernen ist ein einziger Bereich, nie ein Punkt je Stück`, mk.areas?.filter((a) => a.length === 4).length === 1 && mk.hide === 0, J(mk));
+  await s.ev("const p=r.host.plan3dEdit; p.draft=JSON.parse(p.base); p.undo=[]; p.redo=[]; p.sel=null; p.render(); return 1");
+  await pickTool("erase");
+  await holdDrag(bx0, by0, bx1, by1, false);
+  mk = await s.ev("const p=r.host.plan3dEdit; const M=p.model(); return { areas: (p.draft.areas||[]).length, hide: (p.draft.hide||[]).length, hidden: M.pieces.filter((q)=>q.hidden).length, all: M.pieces.length }");
+  check(`${tag}: Fenster: ein Rechteck über viele Stücke in "Entfernen" ist ein Bereich`, mk.areas === 1 && mk.hide === 0 && mk.hidden === mk.all, J(mk));
+  await tapAt(500, 729);
+  mk = await s.ev("const p=r.host.plan3dEdit; const M=p.model(); return { areas: (p.draft.areas||[]).length, hidden: M.pieces.filter((q)=>q.hidden).length }");
+  check(`${tag}: Fenster: ein Tipp auf ein Stück im Bereich holt den Bereich zurück`, mk.areas === 0 && mk.hidden === 0, J(mk));
   // Zurück auf den Stand beim Öffnen, die folgenden Prüfungen beginnen dort
   await s.ev("const p=r.host.plan3dEdit; p.draft=JSON.parse(p.base); p.undo=[]; p.redo=[]; p.sel=null; p.tool='select'; p.render(); return 1");
   await s.page.waitForTimeout(200);
@@ -420,7 +441,7 @@ for (const mobile of [false, true]) {
   await pickTool("erase");
   await dragAt(540, 505, 880, 540);
   e = await ed();
-  check(`${tag}: Fenster: ein Rechteck blendet die Brüstung aus`, (e.draft.hide || []).length >= 1, J(e.draft.hide));
+  check(`${tag}: Fenster: ein Rechteck blendet die Brüstung aus (ein Punkt oder ein Bereich)`, (e.draft.hide || []).length + (e.draft.areas || []).length >= 1 && (await s.ev("const p=r.host.plan3dEdit; const M=p.model(); return M.pieces.some((q)=>q.hidden && q.y0>495 && q.y1<550 && q.x0>530)")), J([e.draft.hide, e.draft.areas]));
   await pickTool("select");
   await tapAt(430, 40);
   e = await ed();

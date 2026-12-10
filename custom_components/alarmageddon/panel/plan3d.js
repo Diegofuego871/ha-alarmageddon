@@ -326,8 +326,18 @@ export function applyFixes(model, fix = {}) {
   };
   const hidden = new Set(), hcm = new Map();
   for (const q of list(fix.hide)) for (const i of targets(q, q[2] === 1)) hidden.add(i);
-  // Erst die Höhen ganzer Züge, dann die einzelner Stücke: ein Stück im Zug kann eine eigene behalten
-  for (const whole of [true, false]) for (const q of list(fix.heights)) if ((q[3] === 1) === whole) for (const i of targets(q, whole)) hcm.set(i, q[2]);
+  // Bereiche (2.5.0): ein Rechteck blendet alle Stücke mit der Mitte darin aus oder gibt ihnen eine Höhe (ein Eintrag statt eines Punkts je Stück)
+  for (const a of list(fix.areas)) {
+    if (!validArea(a)) continue;
+    P.forEach((p, i) => {
+      if (!inArea(a, p)) return;
+      if (a.length === 4) hidden.add(i);
+    });
+  }
+  // Höhen: erst ganze Züge, dann Bereiche (der spätere gilt), dann einzelne Stücke; ein Stück kann so immer eine eigene behalten
+  for (const q of list(fix.heights)) if (q[3] === 1) for (const i of targets(q, true)) hcm.set(i, q[2]);
+  for (const a of list(fix.areas)) if (validArea(a) && a.length === 5) P.forEach((p, i) => { if (inArea(a, p)) hcm.set(i, a[4]); });
+  for (const q of list(fix.heights)) if (q[3] !== 1) for (const i of targets(q, false)) hcm.set(i, q[2]);
   const out = {
     ...model,
     pieces: P.map((p, i) => ({ ...p, hidden: hidden.has(i), ...(hcm.has(i) ? { hcm: hcm.get(i) } : {}) })),
@@ -370,6 +380,38 @@ export function pickAt(model, x, y, tol = 6) {
 }
 
 const center = (r) => [Math.round((r.x0 + r.x1) / 2), Math.round((r.y0 + r.y1) / 2)];
+
+// ----- Bereiche (2.5.0, Meldung des Nutzers 2026-12-10: eine schraffierte Treppe bestand aus über 200 Stücken, "Entfernen" scheiterte an der Grenze
+// der Korrekturen): [x0, y0, x1, y1] blendet aus, [x0, y0, x1, y1, cm] gibt eine Höhe; gilt für jedes Stück, dessen Mitte darin liegt -----
+function validArea(a) {
+  return Array.isArray(a) && (a.length === 4 || a.length === 5) && a.every(Number.isFinite) && a[0] < a[2] && a[1] < a[3];
+}
+function inArea(a, p) {
+  const x = (p.x0 + p.x1) / 2, y = (p.y0 + p.y1) / 2;
+  return x >= a[0] && x <= a[2] && y >= a[1] && y <= a[3];
+}
+// Rechteck in ganzen Planeinheiten, im Bild (Höhe H)
+export function areaBox(b, H) {
+  const c = (v, hi) => Math.max(0, Math.min(hi, Math.round(v)));
+  const x0 = c(Math.min(b[0], b[2]), 1000), x1 = c(Math.max(b[0], b[2]), 1000), y0 = c(Math.min(b[1], b[3]), H), y1 = c(Math.max(b[1], b[3]), H);
+  return x1 > x0 && y1 > y0 ? [x0, y0, x1, y1] : null;
+}
+// Bereich zum Ausblenden anfügen (ein gleicher fällt vorher weg)
+export function addHideArea(areas, box) {
+  const list = arr(areas).filter((a) => !(a.length === 4 && a.slice(0, 4).join() === box.join()));
+  return [...list, [...box]];
+}
+// Bereich mit Höhe: null nimmt jeden Höhenbereich weg, der ein Stück der Liste enthält
+export function setAreaHeight(areas, model, box, pieces, cm) {
+  const list = arr(areas).filter((a) => !(a.length === 5 && (a.slice(0, 4).join() === box.join() || (cm == null && pieces.some((i) => inArea(a, model.pieces[i]))))));
+  return cm == null ? list : [...list, [...box, Math.round(cm)]];
+}
+// Wieder zeigen: jeder Bereich zum Ausblenden, der eines der Stücke enthält, fällt weg (alles darin kommt zurück)
+export function showAreas(areas, model, pieces) {
+  return arr(areas).filter((a) => !(a.length === 4 && pieces.some((i) => inArea(a, model.pieces[i]))));
+}
+// Ist das Stück über einen Bereich ausgeblendet?
+export const hiddenByArea = (areas, model, i) => arr(areas).some((a) => validArea(a) && a.length === 4 && inArea(a, model.pieces[i]));
 const arr = (v) => (Array.isArray(v) ? v : []);
 
 // Trifft ein Punkt (der Liste hide oder heights) das Stück i? Ein Punkt mit Zug trifft jedes Stück seines Zugs

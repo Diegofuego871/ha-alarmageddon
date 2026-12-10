@@ -126,7 +126,7 @@ export class Plan3dEditUi {
 
   _tidy() {
     const m = this.draft;
-    for (const key of ["hide", "kinds", "heights", "walls", "links"]) if (Array.isArray(m[key]) && !m[key].length) delete m[key];
+    for (const key of ["hide", "kinds", "heights", "walls", "links", "areas"]) if (Array.isArray(m[key]) && !m[key].length) delete m[key];
     if (m.thin !== true) delete m.thin;
   }
 
@@ -304,7 +304,7 @@ export class Plan3dEditUi {
     const t = (k, v) => esc(this._t(k, v));
     const thin = this.draft.thin === true;
     const st = M ? this.p3.stats(M) : null;
-    const fixes = ["hide", "kinds", "heights", "walls", "links"].reduce((n, k) => n + (this.draft[k]?.length || 0), 0);
+    const fixes = ["hide", "kinds", "heights", "walls", "links", "areas"].reduce((n, k) => n + (this.draft[k]?.length || 0), 0);
     return chapter(this._t("p3Detect"), `<div class="ag-card ag-p3-card">
       <div class="ag-p3-row"><span class="ag-p3-lab">${t("p3Walls")}</span><div class="ag-seg small" role="tablist" data-seg="p3thin"><button role="tab" data-p3="thin" data-v="0" class="${thin ? "" : "on"}" aria-selected="${!thin}">${ic("cube", 18)}<span>${t("p3Thin0")}</span></button><button role="tab" data-p3="thin" data-v="1" class="${thin ? "on" : ""}" aria-selected="${thin}">${ic("poly", 18)}<span>${t("p3Thin1")}</span></button></div></div>
       <p class="ag-t2 ag-small">${t("p3ThinHint")}</p>
@@ -572,6 +572,14 @@ export class Plan3dEditUi {
         g.stroke();
       }
     }
+    // Bereiche (2.5.0): gestrichelter Rahmen, grau zum Ausblenden, in der Akzentfarbe mit Höhe
+    for (const ar of this.draft.areas || []) {
+      g.setLineDash([6 * px, 4 * px]);
+      g.strokeStyle = ar.length === 5 ? acc : "#8a9099";
+      g.lineWidth = 1.5 * px;
+      g.strokeRect(ar[0], ar[1], ar[2] - ar[0], ar[3] - ar[1]);
+      g.setLineDash([]);
+    }
     // Sensoren mit Öffnung: Punkt, gestrichelte Linie zu ihrer Öffnung
     const links = this._links(M);
     for (const mk of this._marks()) {
@@ -800,7 +808,7 @@ export class Plan3dEditUi {
     else if (groups.length === 1 && !nw && !no) this.sel = { type: "piece", i: groups[0][0], whole: groups[0][1] };
     else if (!np && nw === 1 && !no) this.sel = { type: "drawn", i: got.walls[0] };
     else if (!np && !nw && no === 1) this.sel = { type: "opening", i: got.openings[0] };
-    else this.sel = { type: "multi", pieces: got.pieces, walls: got.walls, openings: got.openings };
+    else this.sel = { type: "multi", pieces: got.pieces, walls: got.walls, openings: got.openings, box: this.p3.areaBox(b, this.floor()?.h || 750) };
     this.linking = null;
     this.render();
   }
@@ -937,17 +945,33 @@ export class Plan3dEditUi {
       this.sel = null;
     } else if (hit?.type === "piece") {
       const whole = this.p3.chainOf(M, hit.index).length > 1;
-      if ((this.draft.hide || []).length >= LIMIT && !M.pieces[hit.index].hidden) {
-        this.host._toast(this._t("p3Limit", { n: LIMIT }));
-        return;
+      if (M.pieces[hit.index].hidden) this._edit((m) => this._show(m, [hit.index], whole), false);
+      else {
+        if ((this.draft.hide || []).length >= LIMIT) {
+          this.host._toast(this._t("p3Limit", { n: LIMIT }));
+          return;
+        }
+        this._edit((m) => { m.hide = this.p3.toggleHide(m.hide, this.geo(), hit.index, whole); }, false);
       }
-      this._edit((m) => { m.hide = this.p3.toggleHide(m.hide, this.geo(), hit.index, whole); }, false);
       this.sel = null;
     }
     this.render();
   }
 
-  // Entfernen per Rechteck: alles, dessen Mitte darin liegt; ein Zug, der ganz darin liegt, mit einem Punkt
+  // Wieder zeigen: Punkte, die die Stücke treffen, und Bereiche, die sie enthalten, fallen weg (whole: der ganze Zug des ersten Stücks)
+  _show(m, pieces, whole = false) {
+    const G = this.geo();
+    const list = whole && pieces.length === 1 ? this.p3.chainOf(G, pieces[0]) : pieces;
+    m.hide = this.p3.hideMany(m.hide, G, list, false);
+    m.areas = this.p3.showAreas(m.areas, G, list);
+  }
+
+  // Mehr als ein Stück oder Zug wird als ein Bereich gespeichert (ein Eintrag), sonst als Punkt wie ein Tipp
+  _asArea(M, pieces) {
+    return this.p3.groupsOf(M, pieces).length > 1;
+  }
+
+  // Entfernen per Rechteck: alles, dessen Mitte darin liegt; mehrere Stücke als ein Bereich (2.5.0), ein einzelnes Stück oder ein Zug als Punkt
   _eraseBox(b) {
     const M = this.model();
     if (!M) return this._drawMap();
@@ -959,6 +983,21 @@ export class Plan3dEditUi {
     const G = this.geo();
     let count = 0;
     let over = false;
+    const box = this.p3.areaBox(b, this.floor()?.h || 750);
+    if (box && this._asArea(M, [...picked])) {
+      if ((this.draft.areas || []).length >= LIMIT) {
+        this.host._toast(this._t("p3Limit", { n: LIMIT }));
+        return this._drawMap();
+      }
+      this._edit((m) => {
+        m.areas = this.p3.addHideArea(m.areas, box);
+        for (const i of [...walls].sort((a, c) => c - a)) m.walls = this.p3.removeWall(m.walls, i);
+      }, false);
+      this.sel = null;
+      this.render();
+      this.host._toast(this._t("p3Erased", { count: picked.size + walls.length }));
+      return;
+    }
     this._edit((m) => {
       const done = new Set();
       for (const i of picked) {
@@ -1081,23 +1120,30 @@ export class Plan3dEditUi {
         if (s?.type === "multi" && G && M) {
           const ps = s.pieces.filter((i) => M.pieces[i]);
           const allHidden = ps.length > 0 && !s.walls.length && ps.every((i) => M.pieces[i].hidden);
-          const hide = this.p3.hideMany(this.draft.hide, G, ps, !allHidden);
-          if (hide.length > LIMIT) {
+          const area = !allHidden && s.box && this._asArea(M, ps);
+          const hide = allHidden || area ? this.draft.hide : this.p3.hideMany(this.draft.hide, G, ps, true);
+          if ((hide || []).length > LIMIT || (area && (this.draft.areas || []).length >= LIMIT)) {
             this.host._toast(this._t("p3Limit", { n: LIMIT }));
             return true;
           }
           const n = allHidden ? ps.length : ps.filter((i) => !M.pieces[i].hidden).length + s.walls.length;
           // Gezeichnete Wände werden gelöscht (wie beim Entfernen per Rechteck), die Auswahl bleibt auf den Stücken
-          if (s.walls.length && !allHidden) this.sel = ps.length || s.openings?.length ? { type: "multi", pieces: ps, walls: [], openings: s.openings || [] } : null;
+          if (s.walls.length && !allHidden) this.sel = ps.length || s.openings?.length ? { ...s, pieces: ps, walls: [] } : null;
           this._edit((m) => {
-            m.hide = hide;
+            if (allHidden) this._show(m, ps);
+            else if (area) m.areas = this.p3.addHideArea(m.areas, s.box);
+            else m.hide = hide;
             if (!allHidden) for (const i of [...s.walls].sort((a, c) => c - a)) m.walls = this.p3.removeWall(m.walls, i);
           });
           this.host._toast(this._t(allHidden ? "p3Shown" : "p3Erased", { count: n }));
           return true;
         }
         if (s?.type === "piece" && G) {
-          if ((this.draft.hide || []).length >= LIMIT && !M?.pieces[s.i]?.hidden) {
+          if (M?.pieces[s.i]?.hidden) {
+            this._edit((m) => this._show(m, [s.i], s.whole));
+            return true;
+          }
+          if ((this.draft.hide || []).length >= LIMIT) {
             this.host._toast(this._t("p3Limit", { n: LIMIT }));
             return true;
           }
@@ -1115,15 +1161,13 @@ export class Plan3dEditUi {
         const wallCm = this.draft.h || this.p3.WALL_H_DEFAULT;
         if (s?.type === "multi" && G) {
           const cm = own ? Math.min(wallCm, 100) : null;
-          const next = this.p3.setHeights(this.draft.heights, G, s.pieces, cm);
-          if (next.length > LIMIT) {
+          const draft = JSON.parse(JSON.stringify(this.draft));
+          this._multiHeight(draft, s, cm);
+          if ((draft.heights || []).length > LIMIT || (draft.areas || []).length > LIMIT) {
             this.host._toast(this._t("p3Limit", { n: LIMIT }));
             return true;
           }
-          this._edit((m) => {
-            m.heights = next;
-            for (const i of s.walls) m.walls = this.p3.setWallHeight(m.walls, i, cm);
-          });
+          this._edit((m) => this._multiHeight(m, s, cm));
         } else if (s?.type === "piece" && G) {
           if (own && (this.draft.heights || []).length >= LIMIT) {
             this.host._toast(this._t("p3Limit", { n: LIMIT }));
@@ -1188,7 +1232,7 @@ export class Plan3dEditUi {
         this.host._confirm(this._t("p3ResetTitle"), this._t("p3ResetText"), this._t("p3ResetOk"), true, "reset").then((ok) => {
           if (!ok) return;
           this.sel = null;
-          this._edit((m) => { for (const key of ["hide", "kinds", "heights", "walls", "links"]) delete m[key]; });
+          this._edit((m) => { for (const key of ["hide", "kinds", "heights", "walls", "links", "areas"]) delete m[key]; });
         });
         return true;
       default:
@@ -1227,11 +1271,24 @@ export class Plan3dEditUi {
     const G = this.geo();
     if (s?.type === "piece" && G) this.draft.heights = this.p3.setHeight(this.draft.heights, G, s.i, s.whole, cm);
     else if (s?.type === "drawn") this.draft.walls = this.p3.setWallHeight(this.draft.walls, s.i, cm);
-    else if (s?.type === "multi" && G) {
-      const next = this.p3.setHeights(this.draft.heights, G, s.pieces, cm);
-      if (next.length <= LIMIT) this.draft.heights = next;
-      for (const i of s.walls) this.draft.walls = this.p3.setWallHeight(this.draft.walls, i, cm);
+    else if (s?.type === "multi" && G) this._multiHeight(this.draft, s, cm);
+    this._tidy();
+  }
+
+  // Höhe für eine Markierung: mehrere Stücke als Bereich mit Höhe (eigene Höhen der Stücke darin fallen weg, damit der Bereich gilt), sonst Punkte;
+  // null nimmt Höhenbereiche und Punkte der markierten Stücke weg
+  _multiHeight(m, s, cm) {
+    const G = this.geo();
+    const M = this.model();
+    const ps = s.pieces.filter((i) => G.pieces[i]);
+    if (s.box && M && this._asArea(M, ps)) {
+      m.areas = this.p3.setAreaHeight(m.areas, G, s.box, ps, cm);
+      m.heights = this.p3.setHeights(m.heights, G, ps, null);
+    } else {
+      if (cm == null) m.areas = this.p3.setAreaHeight(m.areas, G, s.box || [0, 0, 0, 0], ps, null);
+      m.heights = this.p3.setHeights(m.heights, G, ps, cm);
     }
+    for (const i of s.walls) m.walls = this.p3.setWallHeight(m.walls, i, cm);
     this._tidy();
   }
 
