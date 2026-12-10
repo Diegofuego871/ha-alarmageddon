@@ -4,18 +4,18 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Plan in 3D</title>
-<meta name="description" content="Bewegliches Mockup: aus dem Planbild eines Stockwerks entsteht im Browser ein 3D-Modell mit hochgezogenen Wänden, Türen, Fenstern und Sensoren. Erfundene Daten.">
+<meta name="description" content="Bewegliches Mockup: aus dem Planbild eines Stockwerks entsteht im Browser ein 3D-Modell mit Wänden, Türen, Fenstern, Zonen und lebendigen Sensoren. Erfundene Daten.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
-/* Mockup "3D-Ansicht des Plans" (v1). Werte und Bausteine wie im Panel (styles.js): Karten 18 px, Reiterleisten mit Kapsel,
-   eckige Steuerknöpfe 44 px, runde Knöpfe 44 px, Kapitel mit Strich davor. Alles erfunden. */
+/* Mockup "3D-Ansicht des Plans" (v1, verfeinert nach den Entscheiden des Nutzers 2026-12-10). Werte und Bausteine wie im Panel (styles.js):
+   Karten 18 px, Reiterleisten mit Kapsel, eckige Steuerknöpfe 44 px, runde Knöpfe 44 px, Kapitel mit Strich davor. Alles erfunden. */
 :root {
   color-scheme: light;
   --bg: #f4f6f9; --card: #fff; --text: #1f2328; --text2: #6b7280; --text3: #a3a9b3; --div: rgba(15,23,42,.09);
   --acc: #1e88e5; --ok: #2e9e4f; --warn: #f59e0b; --err: #e5484d;
   --door: #2e9e4f; --win: #0097b2; --pass: #8a5cd6;
-  --wall: #eef1f5; --wall-top: #4a5059; --wall-edge: #8f98a4; --glass: #7cc8e6; --leaf: #f6efe4; --floor-tint: #ffffff;
+  --wall: #eef1f5; --wall-top: #4a5059; --wall-edge: #8f98a4; --glass: #7cc8e6; --leaf: #f3ece0; --floor-tint: #ffffff; --smoke: #5f666e; --water: #2f86e0;
   --stage: #e9edf2;
   --shadow-s: 0 1px 2px rgba(0,0,0,.06), 0 1px 8px rgba(0,0,0,.05);
 }
@@ -25,7 +25,7 @@
     --bg: #111318; --card: #1c1e23; --text: #e6e7ea; --text2: #9aa1ab; --text3: #666d78; --div: rgba(255,255,255,.09);
     --acc: #4ea3f1; --ok: #43b866; --warn: #f5a524; --err: #ef5b5f;
     --door: #43b866; --win: #2cc3dc; --pass: #a687ea;
-    --wall: #c3c9d2; --wall-top: #2b3038; --wall-edge: #5f6874; --glass: #5fb7d8; --leaf: #d9d1c4; --floor-tint: #d2d2d2;
+    --wall: #c3c9d2; --wall-top: #2b3038; --wall-edge: #5f6874; --glass: #5fb7d8; --leaf: #d9d1c4; --floor-tint: #d2d2d2; --smoke: #5a6068; --water: #3d95ec;
     --stage: #15171b;
     --shadow-s: 0 1px 2px rgba(0,0,0,.3), 0 1px 8px rgba(0,0,0,.25);
   }
@@ -35,7 +35,7 @@
   --bg: #111318; --card: #1c1e23; --text: #e6e7ea; --text2: #9aa1ab; --text3: #666d78; --div: rgba(255,255,255,.09);
   --acc: #4ea3f1; --ok: #43b866; --warn: #f5a524; --err: #ef5b5f;
   --door: #43b866; --win: #2cc3dc; --pass: #a687ea;
-  --wall: #c3c9d2; --wall-top: #2b3038; --wall-edge: #5f6874; --glass: #5fb7d8; --leaf: #d9d1c4; --floor-tint: #d2d2d2;
+  --wall: #c3c9d2; --wall-top: #2b3038; --wall-edge: #5f6874; --glass: #5fb7d8; --leaf: #d9d1c4; --floor-tint: #d2d2d2; --smoke: #5a6068; --water: #3d95ec;
   --stage: #15171b;
   --shadow-s: 0 1px 2px rgba(0,0,0,.3), 0 1px 8px rgba(0,0,0,.25);
 }
@@ -49,17 +49,18 @@
 * { box-sizing: border-box; min-width: 0; }
 html { -webkit-text-size-adjust: 100%; }
 body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.5 Roboto, system-ui, -apple-system, "Segoe UI", sans-serif; -webkit-font-smoothing: antialiased; overflow-x: clip; }
-button { font: inherit; color: inherit; }
+button, input { font: inherit; color: inherit; }
 svg.i { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; display: block; }
 .wrap { max-width: 1400px; margin: 0 auto; padding: 18px 24px 48px; }
+code { font-size: .92em; }
 
 /* Kopf der Seite (nicht Teil des Panels) */
-.top { display: flex; align-items: flex-end; justify-content: space-between; gap: 18px 28px; flex-wrap: wrap; margin-bottom: 16px; }
+.top { display: flex; align-items: flex-end; justify-content: space-between; gap: 14px 28px; flex-wrap: wrap; margin-bottom: 16px; }
 .top h1 { margin: 0; font-size: 26px; line-height: 1.15; letter-spacing: -.01em; font-weight: 700; }
-.top p { margin: 4px 0 0; color: var(--text2); max-width: 46em; }
+.top p { margin: 4px 0 0; color: var(--text2); max-width: 52em; }
 .mockctl { display: flex; gap: 10px 14px; flex-wrap: wrap; align-items: center; }
 .mockctl .lbl { font-size: 12px; color: var(--text2); margin-right: -6px; }
-.badge { display: inline-block; font-size: 11px; font-weight: 600; letter-spacing: .02em; padding: 1px 8px; border-radius: 999px; background: var(--acc-soft); color: var(--acc-text); vertical-align: 2px; }
+.badge { display: inline-block; font-size: 11px; font-weight: 600; letter-spacing: .02em; padding: 1px 8px; border-radius: 999px; background: var(--acc-soft); color: var(--acc-text); vertical-align: 4px; }
 
 /* Reiterleiste mit Kapsel (wie .ag-seg) */
 .seg { position: relative; display: inline-grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 2px; padding: 3px; border-radius: 14px; background: var(--segbg); isolation: isolate; max-width: 100%; }
@@ -71,68 +72,86 @@ svg.i { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-widt
 .seg > .pill { position: absolute; z-index: 0; left: 0; top: 0; border-radius: 11px; background: var(--bg); pointer-events: none; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 7%, transparent);
   transition: transform .46s cubic-bezier(.3,1.35,.5,1), width .46s cubic-bezier(.3,1.35,.5,1), height .46s cubic-bezier(.3,1.35,.5,1), opacity .3s; }
 .seg.small > button { min-height: 32px; font-size: 13px; padding: 0 10px; }
-@media (prefers-reduced-motion: reduce) { .seg > .pill { transition: none; } }
+.seg .dot3 { width: 6px; height: 6px; border-radius: 50%; background: var(--acc); margin-left: -2px; }
+@media (prefers-reduced-motion: reduce) { .seg > .pill { transition-duration: .2s; } }
 
 /* Knöpfe */
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 38px; padding: 0 16px; border-radius: 999px; border: 1px solid var(--div); background: var(--card); color: var(--text); font-weight: 500; white-space: nowrap; cursor: pointer; }
 .btn:hover { background: color-mix(in srgb, var(--text) 4%, var(--card)); }
-.btn:focus-visible, .round:focus-visible, .tg:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
+.btn:focus-visible, .round:focus-visible, .tg:focus-visible, .ev:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
 .btn.primary { background: var(--acc); border-color: var(--acc); color: #fff; }
 .btn:disabled { opacity: .45; cursor: default; }
 /* eckiger Steuerknopf (.ag-toolbtn): Ecken 12 px, Symbol in einer Kachel */
 .tool { border-radius: 12px; padding: 0 12px 0 6px; min-height: 44px; height: 44px; }
 .tool > svg.i { box-sizing: content-box; padding: 5px; border-radius: 8px; background: var(--acc-soft); color: var(--acc); }
-.tool[aria-pressed="true"] { border-color: var(--acc); background: var(--acc-soft); color: var(--acc); }
-.tool[aria-pressed="true"] > svg.i { background: var(--acc); color: #fff; }
-.tool.iconly { padding: 0; width: 44px; }
+.tool.primary > svg.i { background: rgba(255,255,255,.2); color: #fff; }
 .round { width: 44px; height: 44px; border-radius: 50%; border: 1px solid color-mix(in srgb, var(--text2) 40%, transparent); background: var(--card); color: var(--text); display: grid; place-items: center; cursor: pointer; padding: 0; flex: none; }
 .round:hover { background: color-mix(in srgb, var(--text) 4%, var(--card)); }
 .round.open { border-color: var(--acc); color: var(--acc); background: var(--acc-soft); }
 
+/* Das gezeichnete Schloss (wie common.js lockSvg): Bügel und Körper getrennt, der Bügel klappt nur bei einem echten Wechsel */
+.lk { overflow: visible; width: 20px; height: 20px; display: block; }
+.lk .sh { fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; transform-box: view-box; transform-origin: 16px 10px; }
+.lk .bd { fill: currentColor; transform-box: view-box; transform-origin: 12px 15.5px; }
+.lk.open .sh { transform: translateY(-2.6px) rotate(24deg); }
+.lk.go.open .sh { animation: lkopen .4s ease-out both; }
+.lk.go:not(.open) .sh { animation: lkclose .4s ease-out both; }
+.lk.go .bd { animation: lknod .32s ease both; }
+@keyframes lkopen { 0% { transform: none; } 60% { transform: translateY(-3.2px) rotate(30deg); } 100% { transform: translateY(-2.6px) rotate(24deg); } }
+@keyframes lkclose { 0% { transform: translateY(-2.6px) rotate(24deg); } 60% { transform: translateY(.6px) rotate(-3deg); } 100% { transform: none; } }
+@keyframes lknod { 0% { transform: none; } 40% { transform: translateY(1.2px) scale(1.04, .96); } 100% { transform: none; } }
+
 /* Erster Bildschirm */
 .hero { display: grid; grid-template-columns: minmax(0, 1fr) 430px; gap: 20px; align-items: start; }
+.leftcol { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
 .card { background: var(--card); border-radius: 18px; box-shadow: var(--shadow-s); border: 1px solid var(--div); }
 .plcard { padding: 16px; display: flex; flex-direction: column; gap: 12px; }
 .plhead { display: flex; align-items: center; gap: 10px; }
-.plhead .seg { flex: 0 1 auto; }
 .plhead .grow { flex: 1; }
 
-/* Fläche des Plans: behält die Form des Plans */
-.vp { position: relative; width: 100%; aspect-ratio: 1000 / 680; transition: height .6s cubic-bezier(.3,1,.4,1); border-radius: 14px; overflow: hidden; background: var(--stage); touch-action: pan-y pinch-zoom; user-select: none; -webkit-user-select: none; cursor: default; }
-.vp.three { touch-action: none; cursor: grab; background: radial-gradient(120% 90% at 50% 30%, color-mix(in srgb, var(--acc) 6%, var(--stage)), var(--stage)); }
-.vp.three.drag { cursor: grabbing; }
+/* Fläche des Plans */
+.vp { position: relative; width: 100%; aspect-ratio: 1000 / 680; border-radius: 14px; overflow: hidden; background: var(--stage); touch-action: pan-y pinch-zoom; user-select: none; -webkit-user-select: none; cursor: default; transition: height .6s cubic-bezier(.3,1,.4,1); }
+.vp.three { background: radial-gradient(120% 90% at 50% 30%, color-mix(in srgb, var(--acc) 6%, var(--stage)), var(--stage)); }
+.vp.free { touch-action: none; cursor: grab; }
+.vp.free.drag { cursor: grabbing; }
 .vp.pan { cursor: grab; }
 .vp canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .vp svg.lines { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
 .vp svg.lines line { stroke: color-mix(in srgb, var(--text) 55%, transparent); stroke-width: 1.4; stroke-dasharray: 3 3; }
 .vp svg.lines circle { fill: color-mix(in srgb, var(--text) 55%, transparent); }
 .vp .nogl { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; padding: 20px; color: var(--text2); }
-.vp-hint { position: absolute; left: 10px; bottom: 10px; z-index: 4; font-size: 12px; padding: 4px 10px; border-radius: 999px; background: color-mix(in srgb, var(--card) 88%, transparent); color: var(--text2); box-shadow: 0 1px 3px rgba(0,0,0,.15); pointer-events: none; opacity: 0; transition: opacity .3s; }
-.vp.three .vp-hint { opacity: 1; }
+.vp-hint { position: absolute; left: 10px; bottom: 10px; z-index: 2900; font-size: 12px; padding: 4px 10px; border-radius: 999px; background: color-mix(in srgb, var(--card) 88%, transparent); color: var(--text2); box-shadow: 0 1px 3px rgba(0,0,0,.15); pointer-events: none; opacity: 0; transition: opacity .3s; }
+.vp.free .vp-hint { opacity: 1; }
+.vp-mode { position: absolute; right: 10px; top: 10px; z-index: 2900; font-size: 12px; padding: 3px 10px; border-radius: 999px; background: color-mix(in srgb, var(--card) 88%, transparent); color: var(--text2); box-shadow: 0 1px 3px rgba(0,0,0,.15); pointer-events: none; }
 
 /* Sensoren (wie .ag-pl-mk) */
 .mk { position: absolute; left: 0; top: 0; z-index: 3; width: 32px; height: 32px; margin: -16px 0 0 -16px; border-radius: 10px; padding: 0; display: grid; place-items: center; cursor: pointer;
-  background: color-mix(in srgb, var(--text) 7%, var(--card)); color: var(--text2); border: 2px solid var(--card); box-shadow: 0 2px 7px rgba(0,0,0,.3); will-change: transform; }
+  background: color-mix(in srgb, var(--text) 7%, var(--card)); color: var(--text2); border: 2px solid var(--card); box-shadow: 0 2px 7px rgba(0,0,0,.3); will-change: transform; transition: opacity .2s; }
 .mk svg.i { width: 17px; height: 17px; }
+.mk .lk { width: 18px; height: 18px; }
 .mk.warn { background: color-mix(in srgb, var(--acc) 34%, var(--card)); color: var(--acc-text); border-color: var(--acc); box-shadow: 0 0 0 5px color-mix(in srgb, var(--acc) 28%, transparent), 0 2px 7px rgba(0,0,0,.3); }
+.mk.rule { background: color-mix(in srgb, var(--warn) 34%, var(--card)); color: var(--warn-text); border-color: var(--warn); box-shadow: 0 0 0 5px color-mix(in srgb, var(--warn) 28%, transparent), 0 2px 7px rgba(0,0,0,.3); }
+.mk.alarm { background: var(--err); color: #fff; border-color: #fff; box-shadow: 0 0 0 6px color-mix(in srgb, var(--err) 32%, transparent), 0 2px 7px rgba(0,0,0,.35); }
 .mk.pulse::after { content: ""; position: absolute; inset: -4px; border-radius: 13px; border: 2px solid var(--acc); animation: pulse 1.6s ease-out infinite; pointer-events: none; }
+.mk.alarm::after { content: ""; position: absolute; inset: -4px; border-radius: 13px; border: 2px solid var(--err); animation: pulse 1.1s ease-out infinite; pointer-events: none; }
 @keyframes pulse { 0% { opacity: .9; transform: scale(1); } 100% { opacity: 0; transform: scale(1.7); } }
 .mk.gone { border: 2px dashed var(--err); color: var(--err); }
 .mk .flt { position: absolute; top: -8px; right: -8px; width: 16px; height: 16px; border-radius: 50%; background: var(--err); color: #fff; display: grid; place-items: center; border: 1.5px solid var(--card); font-size: 11px; font-weight: 700; line-height: 1; }
 .mk .bat { position: absolute; top: -8px; right: -10px; width: 21px; height: 14px; border-radius: 7px; background: var(--warn); color: #fff; display: grid; place-items: center; border: 1.5px solid var(--card); }
 .mk .bat svg { width: 13px; height: 8px; display: block; }
-.mk.picked { outline: 2.5px solid var(--acc); outline-offset: 3px; z-index: 4; }
+.mk.val { width: auto; min-width: 34px; height: 26px; margin: -13px 0 0 0; padding: 0 8px; border-radius: 9px; transform-origin: 0 0; }
+.mk.val span { font-size: 12px; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; line-height: 1; }
+.mk.picked { outline: 2.5px solid var(--acc); outline-offset: 3px; }
 .mk:focus-visible { outline: 2px solid var(--acc); outline-offset: 3px; }
 .mk.off { visibility: hidden; }
 .mk.behind { opacity: .42; }
-.mk { transition: opacity .2s; }
-.tip { position: absolute; z-index: 3000; width: 220px; padding: 12px 14px; border-radius: 14px; background: var(--card); color: var(--text); box-shadow: 0 10px 30px rgba(0,0,0,.25); border: 1px solid var(--div); font-size: 13px; pointer-events: auto; }
+.tip { position: absolute; z-index: 3000; width: 230px; padding: 12px 14px; border-radius: 14px; background: var(--card); color: var(--text); box-shadow: 0 10px 30px rgba(0,0,0,.25); border: 1px solid var(--div); font-size: 13px; pointer-events: auto; }
 .tip[hidden] { display: none; }
 .tip b { display: block; font-size: 14px; margin-bottom: 4px; }
 .tip .st { display: flex; align-items: center; gap: 7px; font-weight: 500; }
 .tip .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--text3); flex: none; }
 .tip .row { color: var(--text2); display: flex; justify-content: space-between; gap: 10px; }
-.tip .row span:last-child { color: var(--text); font-variant-numeric: tabular-nums; }
+.tip .row span:last-child { color: var(--text); font-variant-numeric: tabular-nums; text-align: right; }
 
 /* Steuerzeile unter dem Plan (wie .ag-pl-ctl) */
 .ctl { display: flex; align-items: center; gap: 10px; min-height: 44px; }
@@ -144,12 +163,30 @@ svg.i { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-widt
 .ctl .seg > button { min-height: 38px; }
 .walls { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .walls .lbl { font-weight: 500; }
-.walls .hint { color: var(--text2); font-size: 12.5px; }
 .legend { display: flex; gap: 6px 14px; flex-wrap: wrap; color: var(--text2); font-size: 12.5px; }
 .legend i { display: inline-block; width: 12px; height: 12px; border-radius: 4px; vertical-align: -1px; margin-right: 6px; }
 [data-only] { display: none !important; }
 .locked-open [data-only~="open"] { display: inherit !important; }
 .is3d [data-only~="3d"] { display: flex !important; }
+
+/* Mockup-Steuerung: Ereignisse (nicht Teil des Panels) */
+.evcard { border: 1.5px dashed color-mix(in srgb, var(--text2) 45%, transparent); border-radius: 18px; padding: 12px 14px 14px; background: color-mix(in srgb, var(--bg) 60%, transparent); }
+.evhead { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+.evhead b { font-size: 14px; }
+.evhead .tag { font-size: 11px; font-weight: 600; letter-spacing: .03em; text-transform: uppercase; color: var(--text2); border: 1px solid var(--div); border-radius: 999px; padding: 1px 8px; }
+.evhead .grow { flex: 1; }
+.evs { display: flex; flex-wrap: wrap; gap: 8px; }
+.ev { display: inline-flex; align-items: center; gap: 7px; min-height: 36px; padding: 0 12px 0 8px; border-radius: 10px; border: 1px solid var(--div); background: var(--card); cursor: pointer; font-size: 13px; }
+.ev svg.i { width: 18px; height: 18px; color: var(--text2); }
+.ev .lk { width: 18px; height: 18px; color: var(--text2); }
+.ev em { font-style: normal; color: var(--text2); }
+.ev[aria-pressed="true"] { border-color: var(--acc); background: var(--acc-soft); }
+.ev[aria-pressed="true"] em, .ev[aria-pressed="true"] svg.i, .ev[aria-pressed="true"] .lk { color: var(--acc-text); }
+.ev.danger[aria-pressed="true"] { border-color: var(--err); background: color-mix(in srgb, var(--err) 12%, transparent); }
+.ev.danger[aria-pressed="true"] em, .ev.danger[aria-pressed="true"] svg.i, .ev.danger[aria-pressed="true"] .lk { color: var(--err); }
+.ev.rule[aria-pressed="true"] { border-color: var(--warn); background: color-mix(in srgb, var(--warn) 14%, transparent); }
+.ev.rule[aria-pressed="true"] em, .ev.rule[aria-pressed="true"] svg.i { color: var(--warn-text); }
+.evnote { margin: 10px 0 0; font-size: 12.5px; color: var(--text2); }
 
 /* Editor-Ausschnitt */
 .edcard { padding: 16px; display: flex; flex-direction: column; gap: 14px; }
@@ -160,14 +197,14 @@ svg.i { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-widt
 .sidetabs > button { flex-direction: column; gap: 2px; min-height: 50px; font-size: 12.5px; }
 .chap-t { display: flex; align-items: center; gap: 10px; margin: 0 4px 10px; font-size: 17px; font-weight: 600; }
 .chap-t::before { content: ""; flex: none; width: 4px; height: 20px; border-radius: 2px; background: var(--acc); }
+.chap-t small { font-weight: 400; color: var(--text2); font-size: 14px; }
 .chap-h { margin: -4px 4px 12px; color: var(--text2); font-size: 13.5px; line-height: 1.45; }
 .box { background: var(--card); border: 1px solid var(--div); border-radius: 16px; padding: 12px 14px; }
 .slrow { display: grid; grid-template-columns: 88px 1fr 54px; align-items: center; gap: 10px; min-height: 34px; color: var(--text2); font-size: 13px; }
 .slrow output { text-align: right; color: var(--text); font-variant-numeric: tabular-nums; }
 input[type=range] { width: 100%; accent-color: var(--acc); }
 .btnrow { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
-.btnrow .tool { flex: 1 1 auto; }
-.btnrow .tool { padding: 0 8px 0 5px; font-size: 13px; gap: 6px; }
+.btnrow .tool { flex: 1 1 auto; padding: 0 8px 0 5px; font-size: 13px; gap: 6px; }
 .setrow { display: flex; align-items: flex-start; gap: 12px; }
 .setrow .txt { flex: 1; }
 .setrow .txt b { font-weight: 500; display: block; }
@@ -176,20 +213,37 @@ input[type=range] { width: 100%; accent-color: var(--acc); }
 .tg::after { content: ""; position: absolute; top: 2px; left: 2px; width: 18px; height: 18px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.3); transition: left .18s; }
 .tg[aria-checked="true"] { background: var(--acc); }
 .tg[aria-checked="true"]::after { left: 20px; }
+.sect { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--div); }
+.sect > .h { font-weight: 500; margin-bottom: 6px; display: flex; align-items: center; gap: 8px; }
+.sect > .h small { color: var(--text2); font-weight: 400; font-size: 12.5px; }
+.whrow { display: grid; grid-template-columns: 1fr auto; gap: 12px; align-items: center; }
+.num { display: inline-flex; align-items: center; gap: 6px; }
+.num input { width: 72px; height: 38px; border-radius: 10px; border: 1px solid var(--div); background: var(--card); padding: 0 8px; text-align: right; font-variant-numeric: tabular-nums; }
+.num input:focus-visible { outline: 2px solid var(--acc); outline-offset: 1px; }
+.hint { color: var(--text2); font-size: 12.5px; margin: 6px 0 0; }
 .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 12px 0 8px; }
 .stat { border-radius: 12px; background: var(--sub); padding: 8px 6px; text-align: center; }
 .stat b { display: block; font-size: 20px; line-height: 1.1; font-variant-numeric: tabular-nums; }
 .stat span { font-size: 11.5px; color: var(--text2); display: inline-flex; align-items: center; white-space: nowrap; }
-.stat i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 4px; vertical-align: 1px; }
-.scale { color: var(--text2); font-size: 12.5px; margin: 0 0 10px; }
-.edmap { position: relative; width: 100%; aspect-ratio: 1000 / 680; border-radius: 12px; overflow: hidden; background: #fff; border: 1px solid var(--div); touch-action: pan-y pinch-zoom; cursor: pointer; }
+.stat i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 4px; }
+.scale { color: var(--text2); font-size: 12.5px; margin: 0; }
+.links { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.links li { display: grid; grid-template-columns: 30px 1fr; gap: 10px; align-items: center; padding: 6px 8px; border-radius: 10px; background: var(--sub); font-size: 13px; }
+.links .ic { width: 30px; height: 30px; border-radius: 9px; display: grid; place-items: center; color: #fff; }
+.links .ic svg.i { width: 17px; height: 17px; }
+.links b { font-weight: 500; }
+.links span.arr { color: var(--text2); margin: 0 4px; }
+.stdrow { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.stdrow .v { font-variant-numeric: tabular-nums; }
+.stdpill { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; background: var(--sub); font-size: 12.5px; }
+.edmap { position: relative; width: 100%; aspect-ratio: 1000 / 680; border-radius: 12px; overflow: hidden; background: #fff; border: 1px solid var(--div); touch-action: pan-y pinch-zoom; cursor: pointer; margin-top: 8px; }
 .edmap canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 .edfoot { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 10px; flex-wrap: wrap; }
 .edfoot .n { color: var(--text2); font-size: 13px; }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
 .chip { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border-radius: 999px; background: var(--card); border: 1px solid var(--div); font-size: 12px; color: var(--text2); }
 .chip i { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
-.off3d { color: var(--text2); font-size: 13px; padding: 6px 0 0; }
+.off3d { color: var(--text2); font-size: 13px; padding: 8px 0 0; }
 .newtag { font-size: 11px; font-weight: 600; padding: 1px 8px; border-radius: 999px; background: var(--acc); color: #fff; letter-spacing: .02em; }
 
 /* So entsteht es */
@@ -200,7 +254,7 @@ h2 + p.sub { margin: 0 0 14px; color: var(--text2); max-width: 60em; }
 .how canvas { width: 100%; aspect-ratio: 1000 / 680; display: block; border-radius: 10px; background: #fff; border: 1px solid var(--div); }
 .how figcaption { margin-top: 10px; font-size: 13px; color: var(--text2); }
 .how figcaption b { color: var(--text); font-weight: 600; display: block; font-size: 14px; }
-.num { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--acc); color: #fff; font-size: 12px; font-weight: 700; margin-right: 8px; vertical-align: 1px; }
+.n1 { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--acc); color: #fff; font-size: 12px; font-weight: 700; margin-right: 8px; vertical-align: 1px; }
 
 /* Konzept */
 .concept { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; }
@@ -211,21 +265,24 @@ h2 + p.sub { margin: 0 0 14px; color: var(--text2); max-width: 60em; }
 .concept li { margin-bottom: 5px; }
 .concept p { margin: 0 0 8px; }
 .concept .wide { grid-column: 1 / -1; }
-.rec { display: inline-block; font-size: 11px; font-weight: 600; padding: 0 7px; border-radius: 999px; background: color-mix(in srgb, var(--ok) 18%, transparent); color: color-mix(in srgb, var(--ok) 75%, var(--text)); margin-left: 4px; vertical-align: 1px; }
+.ok { display: inline-block; font-size: 11px; font-weight: 600; padding: 0 7px; border-radius: 999px; background: color-mix(in srgb, var(--ok) 18%, transparent); color: color-mix(in srgb, var(--ok) 75%, var(--text)); margin-right: 4px; vertical-align: 1px; }
+.tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
+.tbl th, .tbl td { text-align: left; padding: 7px 8px; border-bottom: 1px solid var(--div); vertical-align: top; }
+.tbl th { color: var(--text2); font-weight: 500; font-size: 12.5px; }
+.tbl td:first-child { font-weight: 500; white-space: nowrap; }
+.tblwrap { overflow-x: auto; }
 footer { margin-top: 30px; color: var(--text2); font-size: 12.5px; }
 
-.toast { position: fixed; left: 50%; bottom: calc(20px + env(safe-area-inset-bottom, 0px)); transform: translate(-50%, 20px); opacity: 0; transition: opacity .25s, transform .25s; background: var(--text); color: var(--bg); padding: 10px 16px; border-radius: 12px; font-size: 13.5px; z-index: 50; pointer-events: none; max-width: calc(100vw - 32px); }
+.toast { position: fixed; left: 50%; bottom: calc(20px + env(safe-area-inset-bottom, 0px)); transform: translate(-50%, 20px); opacity: 0; transition: opacity .25s, transform .25s; background: var(--text); color: var(--bg); padding: 10px 16px; border-radius: 12px; font-size: 13.5px; z-index: 5000; pointer-events: none; max-width: calc(100vw - 32px); }
 .toast.on { opacity: 1; transform: translate(-50%, 0); }
 .flash { animation: flash 1.2s ease-out; }
 @keyframes flash { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--acc) 60%, transparent); } 100% { box-shadow: 0 0 0 16px transparent; } }
 
 .short { display: none; }
-@media (max-width: 1180px) {
-  .hero { grid-template-columns: minmax(0, 1fr) 380px; }
-}
+@media (max-width: 1180px) { .hero { grid-template-columns: minmax(0, 1fr) 380px; } }
 @media (max-width: 980px) {
   .hero { grid-template-columns: 1fr; }
-  .how { grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
+  .how { gap: 10px; }
   .how figure { padding: 8px; }
 }
 @media (max-width: 700px) {
@@ -234,7 +291,9 @@ footer { margin-top: 30px; color: var(--text2); font-size: 12.5px; }
   .top p { font-size: 13px; }
   .plcard, .edcard { padding: 12px; gap: 10px; }
   .mk { width: 26px; height: 26px; margin: -13px 0 0 -13px; border-radius: 8px; }
-  .mk svg.i { width: 15px; height: 15px; }
+  .mk svg.i, .mk .lk { width: 15px; height: 15px; }
+  .mk.val { height: 22px; margin: -11px 0 0 0; padding: 0 6px; border-radius: 7px; }
+  .mk.val span { font-size: 11px; }
   .ctl { gap: 8px; }
   .ctl .push { gap: 8px; }
   .zoom { padding: 2px; }
@@ -249,11 +308,14 @@ footer { margin-top: 30px; color: var(--text2); font-size: 12.5px; }
   .concept { grid-template-columns: 1fr; }
   .stats { grid-template-columns: repeat(2, 1fr); gap: 6px; }
   .stat { display: flex; align-items: baseline; justify-content: center; gap: 8px; }
-  .vp-hint { left: 8px; bottom: 8px; font-size: 11px; padding: 3px 9px; }
   .slrow { grid-template-columns: 76px 1fr 48px; }
   .walls .seg > button { padding: 0 8px; font-size: 12.5px; }
-  .tip { width: 184px; padding: 10px 12px; font-size: 12.5px; }
-  .vp { transition: height .6s cubic-bezier(.3,1,.4,1); }
+  .tip { width: 196px; padding: 10px 12px; font-size: 12.5px; }
+  .vp-hint { left: 8px; bottom: 8px; font-size: 11px; padding: 3px 9px; }
+  .ev { min-height: 40px; }
+  .sect > .h { flex-wrap: wrap; row-gap: 0; }
+  .sect > .h small { flex-basis: 100%; }
+  .tbl { font-size: 12.5px; }
 }
 </style>
 </head>
@@ -261,52 +323,58 @@ footer { margin-top: 30px; color: var(--text2); font-size: 12.5px; }
 <div class="wrap">
   <header class="top">
     <div>
-      <h1>3D-Ansicht des Plans <span class="badge">Mockup v1</span></h1>
-      <p>Ein Knopf, und aus dem Planbild wird ein Modell: Wände hochgezogen, Türen und Fenster als Öffnungen, Böden, Möbel und Schrift bleiben flach. Schloss öffnen, dann "3D". Ziehen dreht wie eine Weltkugel.</p>
+      <h1>3D-Ansicht des Plans <span class="badge">Mockup v1 · verfeinert</span></h1>
+      <p>Aus dem Planbild wird ein Modell: Wände hochgezogen, Türen und Fenster als Öffnungen, Böden, Möbel und Schrift flach. Die Sensoren leben darin: Türen schwingen auf, Fenster kippen, Rauch wabert, Wasser breitet sich aus. 3D gehört zur Ansicht wie die Lage.</p>
     </div>
     <div class="mockctl" aria-label="Steuerung des Mockups">
       <span class="lbl">Thema</span>
       <div class="seg small" id="themeSeg"><button data-v="auto" class="on">System</button><button data-v="light">Hell</button><button data-v="dark">Dunkel</button></div>
-      <span class="lbl">Umschalter</span>
-      <div class="seg small" id="varSeg"><button data-v="a" class="on">A · Reiter</button><button data-v="b">B · Knopf</button></div>
-      <button class="btn" id="demoBtn"><svg class="i" viewBox="0 0 24 24"><path d="M8 5l11 7-11 7z"/></svg>Vorführen</button>
     </div>
   </header>
 
   <main class="hero">
-    <section class="card plcard" id="plcard" aria-label="Plan, Übersicht">
-      <div class="plhead">
-        <div class="seg" id="floorSeg"><button class="on" data-v="eg"><svg class="i" viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v9H4z"/><path d="M10 20v-5h4v5"/></svg>Erdgeschoss</button><button data-v="og"><svg class="i" viewBox="0 0 24 24"><path d="M4 20h4v-4h4v-4h4V8h4"/></svg>Obergeschoss</button></div>
-        <span class="grow"></span>
-        <button class="round" id="lockBtn" aria-label="Ansicht entsperren" title="Ansicht entsperren"></button>
-      </div>
-      <div class="vp" id="vp">
-        <svg class="lines" id="lines"></svg>
-        <div class="vp-hint"><span class="long">Ziehen: drehen · Zwei Finger oder Mausrad: zoomen · Doppeltipp: zurück</span><span class="short">Ziehen: drehen · Doppeltipp: zurück</span></div>
-        <div class="tip" id="tip" hidden></div>
-      </div>
-      <div class="ctl">
-        <div class="zoom" data-only="open" id="zoomBar"><button data-z="-1" aria-label="Verkleinern"><svg class="i" viewBox="0 0 24 24"><path d="M6 12h12"/></svg></button><output id="zoomOut">100 %</output><button data-z="1" aria-label="Vergrössern"><svg class="i" viewBox="0 0 24 24"><path d="M6 12h12M12 6v12"/></svg></button></div>
-        <div class="seg" id="dimSeg" style="display:none"><button data-v="2d" class="on"><svg class="i" viewBox="0 0 24 24"><path d="M3 6.5l6-2.5 6 2.5 6-2.5v13.5l-6 2.5-6-2.5-6 2.5z"/><path d="M9 4v13.5M15 6.5V20"/></svg>2D</button><button data-v="3d"><svg class="i" viewBox="0 0 24 24"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/></svg>3D</button></div>
-        <button class="btn tool" id="dimBtn" style="display:none" aria-pressed="false"><svg class="i" viewBox="0 0 24 24"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/></svg>3D</button>
-        <div class="push">
-          <button class="btn tool txt" id="saveBtn" data-only="open" title="Ansicht auf diesem Gerät speichern"><svg class="i" viewBox="0 0 24 24"><path d="M5 3h11l3 3v13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M7 3v5h8V3"/><rect x="7" y="13" width="10" height="6" rx="1"/></svg><span>Ansicht speichern</span></button>
-          <button class="btn tool txt" id="editBtn" title="Plan bearbeiten"><svg class="i" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg><span>Plan bearbeiten</span></button>
+    <div class="leftcol">
+      <section class="card plcard" id="plcard" aria-label="Plan, Übersicht">
+        <div class="plhead">
+          <div class="seg" id="floorSeg"><button class="on" data-v="eg"><svg class="i" viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v9H4z"/><path d="M10 20v-5h4v5"/></svg>Erdgeschoss</button><button data-v="og"><svg class="i" viewBox="0 0 24 24"><path d="M4 20h4v-4h4v-4h4V8h4"/></svg>Obergeschoss</button></div>
+          <span class="grow"></span>
+          <button class="round" id="lockBtn" aria-label="Ansicht entsperren" title="Ansicht entsperren"></button>
         </div>
-      </div>
-      <div class="walls" data-only="3d">
-        <span class="lbl">Wände</span>
-        <div class="seg" id="wallSeg">
-          <button data-v="front" class="on"><svg class="i" viewBox="0 0 24 24"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z" stroke-dasharray="2.2 2.6"/><path d="M12 12l8-4.5M12 12v9"/></svg><span class="long">Vorne durchsichtig</span><span class="short">Durchsichtig</span></button>
-          <button data-v="full"><svg class="i" viewBox="0 0 24 24"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/></svg>Ganz</button>
-          <button data-v="low"><svg class="i" viewBox="0 0 24 24"><path d="M4 12l8-4 8 4v4l-8 4-8-4z"/><path d="M4 12l8 4 8-4M12 16v4"/></svg>Niedrig</button>
+        <div class="vp" id="vp">
+          <svg class="lines" id="lines"></svg>
+          <div class="vp-hint"><span class="long">Ziehen: drehen · Zwei Finger oder Mausrad: zoomen · Doppeltipp: zurück</span><span class="short">Ziehen: drehen · Doppeltipp: zurück</span></div>
+          <div class="tip" id="tip" hidden></div>
         </div>
-      </div>
-      <div class="legend"><span><i style="background:var(--acc)"></i>Offen, Bewegung</span><span><i style="background:var(--warn)"></i>Wartung</span><span><i style="border:2px dashed var(--err)"></i>Nicht erreichbar</span></div>
-    </section>
+        <div class="ctl">
+          <div class="zoom" data-only="open" id="zoomBar"><button data-z="-1" aria-label="Verkleinern"><svg class="i" viewBox="0 0 24 24"><path d="M6 12h12"/></svg></button><output id="zoomOut">100 %</output><button data-z="1" aria-label="Vergrössern"><svg class="i" viewBox="0 0 24 24"><path d="M6 12h12M12 6v12"/></svg></button></div>
+          <div class="seg" id="dimSeg" style="display:none"><button data-v="2d" class="on"><svg class="i" viewBox="0 0 24 24"><path d="M3 6.5l6-2.5 6 2.5 6-2.5v13.5l-6 2.5-6-2.5-6 2.5z"/><path d="M9 4v13.5M15 6.5V20"/></svg>2D</button><button data-v="3d"><svg class="i" viewBox="0 0 24 24"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/></svg>3D</button></div>
+          <div class="push">
+            <button class="btn tool txt" id="saveBtn" data-only="open" title="Ansicht auf diesem Gerät speichern (2D oder 3D, Blickwinkel, Zoom)"><svg class="i" viewBox="0 0 24 24"><path d="M5 3h11l3 3v13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M7 3v5h8V3"/><rect x="7" y="13" width="10" height="6" rx="1"/></svg><span>Ansicht speichern</span></button>
+            <button class="btn tool txt" id="editBtn" title="Plan bearbeiten"><svg class="i" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg><span>Plan bearbeiten</span></button>
+          </div>
+        </div>
+        <div class="walls" data-only="3d">
+          <span class="lbl">Wände</span>
+          <div class="seg" id="wallSeg">
+            <button data-v="front" class="on"><svg class="i" viewBox="0 0 24 24"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z" stroke-dasharray="2.2 2.6"/><path d="M12 12l8-4.5M12 12v9"/></svg><span class="long">Vorne durchsichtig</span><span class="short">Durchsichtig</span></button>
+            <button data-v="full"><svg class="i" viewBox="0 0 24 24"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/></svg>Ganz</button>
+            <button data-v="low"><svg class="i" viewBox="0 0 24 24"><path d="M4 12l8-4 8 4v4l-8 4-8-4z"/><path d="M4 12l8 4 8-4M12 16v4"/></svg>Niedrig</button>
+          </div>
+        </div>
+        <div class="legend"><span><i style="background:var(--acc)"></i>Offen, Bewegung</span><span><i style="background:var(--err)"></i>Gefahr, Alarm</span><span><i style="background:var(--warn)"></i>Wartung, Regel</span><span><i style="border:2px dashed var(--err)"></i>Störung</span></div>
+      </section>
+
+      <section class="evcard" id="evcard" aria-label="Mockup-Steuerung: Ereignisse vorführen">
+        <div class="evhead"><span class="tag">Mockup</span><b>Ereignisse vorführen</b><span class="grow"></span>
+          <button class="btn" id="resetEv"><svg class="i" viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.5-5.8"/><path d="M4 4v4h4"/></svg>Ruhe</button>
+          <button class="btn primary" id="demoBtn"><svg class="i" viewBox="0 0 24 24"><path d="M8 5l11 7-11 7z"/></svg>Vorführen</button></div>
+        <div class="evs" id="evs"></div>
+        <p class="evnote">Schaltet die erfundenen Sensoren des Erdgeschosses um, wie es Home Assistant melden würde. Nicht Teil des Panels.</p>
+      </section>
+    </div>
 
     <aside class="card edcard" id="edcard" aria-label="Plan bearbeiten, Reiter Planbild">
-      <div class="edtitle"><span class="tile"><svg class="i" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg></span><div>Plan bearbeiten<small>Ausschnitt der Seitenleiste · Erdgeschoss</small></div></div>
+      <div class="edtitle"><span class="tile"><svg class="i" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg></span><div>Plan bearbeiten<small id="edFloor">Ausschnitt der Seitenleiste · Erdgeschoss</small></div></div>
       <div class="seg sidetabs" id="sideSeg">
         <button class="on"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 16l5-5 4 4 3-3 6 6"/><circle cx="15.5" cy="8.5" r="1.5"/></svg>Planbild</button>
         <button data-dead><svg class="i" viewBox="0 0 24 24"><path d="M4 4h9v7h7v9H4z"/><path d="M13 4l7 7"/></svg>Bereiche &amp; Zonen</button>
@@ -317,8 +385,6 @@ footer { margin-top: 30px; color: var(--text2); font-size: 12.5px; }
         <div class="box">
           <div class="slrow"><span>Zoom</span><input type="range" min="50" max="200" value="100" data-out="o1" data-u=" %"><output id="o1">100 %</output></div>
           <div class="slrow"><span>Drehung</span><input type="range" min="-180" max="180" value="0" data-out="o2" data-u="°"><output id="o2">0°</output></div>
-          <div class="slrow"><span>Waagrecht</span><input type="range" min="-200" max="200" value="0" data-out="o3" data-u=""><output id="o3">0</output></div>
-          <div class="slrow"><span>Senkrecht</span><input type="range" min="-200" max="200" value="0" data-out="o4" data-u=""><output id="o4">0</output></div>
           <div class="btnrow">
             <button class="btn tool"><svg class="i" viewBox="0 0 24 24"><path d="M4 9h11a5 5 0 0 1 0 10h-3"/><path d="M8 5L4 9l4 4"/></svg>90° links</button>
             <button class="btn tool"><svg class="i" viewBox="0 0 24 24"><path d="M20 9H9a5 5 0 0 0 0 10h3"/><path d="M16 5l4 4-4 4"/></svg>90° rechts</button>
@@ -327,15 +393,19 @@ footer { margin-top: 30px; color: var(--text2); font-size: 12.5px; }
         </div>
       </section>
       <section id="chap3d">
-        <h3 class="chap-t">3D-Modell <span class="newtag">Neu</span></h3>
-        <p class="chap-h">Entsteht von selbst aus dem Planbild. Nur Anzeige: das Modell hat nie Einfluss auf den Alarm.</p>
+        <h3 class="chap-t">3D-Modell <small id="chapFloor">· Erdgeschoss</small> <span class="newtag">Neu</span></h3>
+        <p class="chap-h">Je Stockwerk. Entsteht von selbst aus dem Planbild. Nur Anzeige: das Modell hat nie Einfluss auf den Alarm.</p>
         <div class="box">
           <div class="setrow">
             <span class="tile"><svg class="i" viewBox="0 0 24 24"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/></svg></span>
             <button class="tg" id="modelTg" role="switch" aria-checked="true" aria-label="3D-Modell erstellen"></button>
-            <div class="txt"><b>3D-Modell erstellen</b><span>Automatisch. In der Ansicht mit offenem Schloss zwischen 2D und 3D wechseln.</span></div>
+            <div class="txt"><b>3D-Modell erstellen</b><span id="modelTxt">Automatisch. Das Stockwerk startet danach in 3D; mit offenem Schloss lässt sich zwischen 2D und 3D wechseln.</span></div>
           </div>
           <div id="modelBody">
+            <div class="sect">
+              <div class="h">Wandhöhe <small>Türsturz 2,05 m und Brüstung 0,90 m bleiben fest</small></div>
+              <div class="whrow"><input type="range" id="whRange" min="2" max="4" step="0.05" value="2.5" aria-label="Wandhöhe"><span class="num"><input type="number" id="whNum" min="2" max="4" step="0.05" value="2.50" aria-label="Wandhöhe in Metern">m</span></div>
+            </div>
             <div class="stats">
               <div class="stat"><b id="sWalls">–</b><span><i style="background:var(--acc)"></i>Wandstücke</span></div>
               <div class="stat"><b id="sDoors">–</b><span><i style="background:var(--door)"></i>Türen</span></div>
@@ -343,196 +413,258 @@ footer { margin-top: 30px; color: var(--text2); font-size: 12.5px; }
               <div class="stat"><b id="sPass">–</b><span><i style="background:var(--pass)"></i>Durchgänge</span></div>
             </div>
             <p class="scale" id="scaleTxt">Massstab aus der Türbreite geschätzt …</p>
-            <div class="edmap" id="edmap"><canvas id="edcv"></canvas></div>
-            <div class="chips"><span class="chip"><i style="background:var(--acc)"></i>Wand</span><span class="chip"><i style="background:var(--door)"></i>Tür</span><span class="chip"><i style="background:var(--win)"></i>Fenster</span><span class="chip"><i style="background:var(--pass)"></i>Durchgang</span><span class="chip"><i style="background:repeating-linear-gradient(45deg,var(--text3) 0 2px,transparent 2px 4px);border:1px dashed var(--text3)"></i>Ausgeblendet</span></div>
-            <div class="edfoot"><span class="n" id="hidN">Wandstück antippen: aus- oder einblenden</span><button class="btn tool" id="showAll" disabled><svg class="i" viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>Alles wieder einblenden</button></div>
+            <div class="sect">
+              <div class="h">Mit Sensoren verknüpft <small>automatisch erkannt</small></div>
+              <ul class="links" id="links"></ul>
+              <p class="hint" id="linksHint">Nächste Öffnung passender Art bis 0,8 m. Von Hand ändern: später.</p>
+            </div>
+            <div class="sect">
+              <div class="h">Standardansicht <small>für alle Geräte</small></div>
+              <div class="stdrow"><span class="stdpill v" id="stdTxt">–</span><button class="btn tool" id="stdBtn"><svg class="i" viewBox="0 0 24 24"><path d="M3 12s3.5-7 9-7 9 7 9 7-3.5 7-9 7-9-7-9-7z"/><circle cx="12" cy="12" r="3"/></svg>Als Standard</button></div>
+              <p class="hint">Übernimmt die jetzige Ansicht (2D oder 3D, Blickwinkel, Zoom). Im Panel ist das der Knopf unter dem Plan des Editors.</p>
+            </div>
+            <div class="sect">
+              <div class="h">Erkannte Wände</div>
+              <div class="edmap" id="edmap"><canvas id="edcv"></canvas></div>
+              <div class="chips"><span class="chip"><i style="background:var(--acc)"></i>Wand</span><span class="chip"><i style="background:var(--door)"></i>Tür</span><span class="chip"><i style="background:var(--win)"></i>Fenster</span><span class="chip"><i style="background:var(--pass)"></i>Durchgang</span><span class="chip"><i style="background:repeating-linear-gradient(45deg,var(--text3) 0 2px,transparent 2px 4px);border:1px dashed var(--text3)"></i>Ausgeblendet</span></div>
+              <div class="edfoot"><span class="n" id="hidN">Wandstück antippen: aus- oder einblenden</span><button class="btn tool" id="showAll" disabled><svg class="i" viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>Alles wieder einblenden</button></div>
+            </div>
           </div>
-          <p class="off3d" id="modelOff" hidden>Kein 3D-Modell: die Ansicht bietet nur 2D an.</p>
+          <p class="off3d" id="modelOff" hidden></p>
         </div>
       </section>
     </aside>
   </main>
 
   <h2>So entsteht es</h2>
-  <p class="sub" id="howSub">Drei Bilder aus der echten Rechnung dieses Mockups, im Browser auf dem Planbild oben (vereinfachte Fassung von <code>planrooms.js</code>, <code>wallGrid</code>).</p>
+  <p class="sub">Drei Bilder aus der echten Rechnung dieses Mockups, im Browser auf dem Planbild des Erdgeschosses (vereinfachte Fassung von <code>planrooms.js</code>, <code>wallGrid</code>).</p>
   <div class="how">
-    <figure class="card"><canvas id="h1" width="600" height="408"></canvas><figcaption><b><span class="num">1</span>Planbild</b>Wie hochgeladen: Wände, Türen mit Bogen, Fenster mit Glaslinien, Möbel, Schrift, Masslinie, Geländer.</figcaption></figure>
-    <figure class="card"><canvas id="h2" width="600" height="408"></canvas><figcaption><b><span class="num">2</span>Nur Wände</b>Raster aus Zellen von 2 Einheiten; was nicht mindestens drei Zellen dick ist, fällt weg (Bögen, Flügel, Glaslinien, Möbel, Schrift, Geländer). Kleine Reste ebenso.</figcaption></figure>
-    <figure class="card"><canvas id="h3" width="600" height="408"></canvas><figcaption><b><span class="num">3</span>Öffnungen</b>Lücken in geraden Wänden werden geschlossen; was dazukommt, sind die Öffnungen. Glaslinien darin: Fenster. Viertelbogen an einer Laibung: Tür. Sonst: Durchgang.</figcaption></figure>
+    <figure class="card"><canvas id="h1" width="600" height="408"></canvas><figcaption><b><span class="n1">1</span>Planbild</b>Wie hochgeladen: Wände, Türen mit Bogen, Fenster mit Glaslinien, Möbel, Schrift, Masslinie, Geländer.</figcaption></figure>
+    <figure class="card"><canvas id="h2" width="600" height="408"></canvas><figcaption><b><span class="n1">2</span>Nur Wände</b>Raster aus Zellen von 2 Einheiten; was nicht mindestens drei Zellen dick ist, fällt weg (Bögen, Flügel, Glaslinien, Möbel, Schrift, Geländer). Kleine Reste ebenso.</figcaption></figure>
+    <figure class="card"><canvas id="h3" width="600" height="408"></canvas><figcaption><b><span class="n1">3</span>Öffnungen</b>Lücken in geraden Wänden werden geschlossen; was dazukommt, sind die Öffnungen. Glaslinien darin: Fenster. Viertelbogen an einer Laibung: Tür. Sonst: Durchgang.</figcaption></figure>
   </div>
 
   <h2>Konzept</h2>
   <p class="sub">Knapp, zum Entscheiden. Vereinfachte Rechnung im Mockup, die echte Erkennung liegt schon im Panel (Räume erkennen, Türerkennung seit 2.1.3).</p>
   <div class="concept">
-    <div class="card"><h3>Machbarkeit</h3>
-      <p><b>Ja</b>, auf sauberen Plänen mit dicken Wänden. Die Wände kennt das Panel schon aus "Räume erkennen" (<code>wallGrid</code>: Raster, dünne Striche weg, Lücken schliessen); die Türerkennung (<code>findDoors</code>) liefert Scharnier, Richtung und Breite. Das 3D-Modell ist eine Anzeige daraus: Wandzellen zu Quadern zusammengefasst, Öffnungen mit Sturz und Brüstung.</p>
-      <p>Gerechnet nur im Browser, wie bisher; der Server dekodiert nie ein Bild. Rechenzeit hier: <b id="msTxt">–</b>.</p>
-    </div>
-    <div class="card"><h3>Was erkannt wird</h3>
+    <div class="card"><h3>Entschieden 2026-12-10</h3>
       <ul>
-        <li><b>Wände</b> hochgezogen (2,50 m), dicke und dünne gerade Innenwände.</li>
-        <li><b>Türen</b>: Lücke mit Viertelbogen, nie als runde Wand; darüber der Sturz (2,05 m), der Flügel offen.</li>
-        <li><b>Fenster</b>: Lücke mit Glaslinien, Brüstung (0,90 m) und Sturz, Glas dazwischen.</li>
-        <li><b>Durchgänge</b>: Lücke ohne Bogen und Glas, nur Sturz.</li>
-        <li><b>Massstab</b> aus der mittleren Türbreite (≈ 0,90 m); ohne Tür eine feste Annahme.</li>
-        <li><b>Flach</b> bleiben Böden, Möbel, Schrift, Geländer, Schraffuren: sie stehen auf dem Planbild am Boden.</li>
+        <li><span class="ok">A</span>Umschalter ist die Reiterleiste "2D | 3D" unter dem Plan, nur bei offenem Schloss. Variante B (ein Knopf "3D") ist verworfen.</li>
+        <li>3D gehört zur Ansicht wie die Lage: wer ein Modell erstellt, dessen Stockwerk startet in 3D. "Ansicht speichern" merkt 2D oder 3D, Blickwinkel und Zoom je Gerät; das Schloss stellt genau das wieder her, ohne gemerkte Ansicht den Standard des Stockwerks. "Als Standard" im Editor setzt ihn für alle Geräte.</li>
+        <li>Je Stockwerk eigenes 3D an oder aus; gewechselt wird mit der Stockwerk-Leiste.</li>
+        <li>Wandhöhe je Stockwerk einstellbar (2,00 bis 4,00 m, Standard 2,50 m).</li>
+        <li>Zonen färben den Boden, Sensoren werden zu Dingen im Modell.</li>
+      </ul>
+    </div>
+    <div class="card"><h3>Später oder offen</h3>
+      <ul>
+        <li>Mehrere Stockwerke übereinander (braucht die Lage der Planbilder zueinander).</li>
+        <li>Karte fürs Dashboard: später.</li>
+        <li>Verknüpfung Sensor ↔ Öffnung von Hand ändern (heute automatisch).</li>
+        <li>Wandmodus "Vorne durchsichtig" als Standard, je Gerät gemerkt?</li>
+        <li>Nachleuchten der Zonen: hier 3 Sekunden, im Panel der Wert der Ansicht ("Bewegung nachleuchten").</li>
+      </ul>
+    </div>
+    <div class="card wide"><h3>So erscheint jede Art von Sensor im 3D</h3>
+      <div class="tblwrap"><table class="tbl">
+        <thead><tr><th>Art</th><th>Ort und Höhe</th><th>Ruhe</th><th>Ereignis, Animation</th><th>Störung</th></tr></thead>
+        <tbody>
+          <tr><td>Tür</td><td>Mit der nächsten erkannten Tür verknüpft, Marke auf 2 m</td><td>Flügel in der Lücke (zu)</td><td>Flügel dreht um das Scharnier auf 75° (0,6 s), Zone in der Akzentfarbe</td><td rowspan="3">Marke rot gestrichelt mit "!", Teil im Modell grau, nie animiert</td></tr>
+          <tr><td>Fenster</td><td>Mit dem nächsten erkannten Fenster verknüpft</td><td>Glas in der Lücke</td><td>Flügel kippt nach innen (12°); Home Assistant kennt nur offen oder zu, darum ein Bild für "offen"</td></tr>
+          <tr><td>Schloss</td><td>An der Tür, 1,05 m, Farbmarke am Rahmen</td><td>Verriegelt, ruhig</td><td>Entriegelt: Bügel offen in der Akzentfarbe, Bügel bewegt sich nur bei einem echten Wechsel; nur Anzeige, nie ein Knopf</td></tr>
+          <tr><td>Rauch</td><td>Flache Scheibe an der Decke</td><td>Ruhig</td><td>Roter Ring pulsiert, Rauch wabert von der Decke nach unten, Zone rot</td><td rowspan="6">Wie oben; Batterie schwach: orange Marke</td></tr>
+          <tr><td>Wasser</td><td>Am Boden</td><td>Ruhig</td><td>Blaue Lache breitet sich langsam aus, Zone rot</td></tr>
+          <tr><td>Bewegung</td><td>Decke in der Ecke</td><td>Ruhig</td><td>Durchsichtiger Kegel blitzt in der Akzentfarbe auf, Zone mit Nachleuchten</td></tr>
+          <tr><td>Messwert</td><td>Schwebende Wertpille auf 1,5 m (Temperatur, CO2)</td><td>Wert</td><td>Ausgelöste Regel der Überwachung: Pille orange</td></tr>
+          <tr><td>Gas, CO, Glasbruch</td><td>Wie Rauch (Gas am Boden)</td><td>Ruhig</td><td>Gefahr: roter Ring, Zone rot, ohne Partikel</td></tr>
+          <tr><td>Garagentor, Vibration</td><td>Tor an der erkannten Öffnung; Vibration am Gegenstand</td><td>Zu, ruhig</td><td>Tor fährt hoch; Vibration: kurzes Zittern der Marke, Zone in der Akzentfarbe</td></tr>
+        </tbody>
+      </table></div>
+    </div>
+    <div class="card"><h3>Machbarkeit</h3>
+      <p><b>Ja</b>, auf sauberen Plänen mit dicken Wänden. Die Wände kennt das Panel schon aus "Räume erkennen" (<code>wallGrid</code>); die Türerkennung (<code>findDoors</code>) liefert Scharnier, Richtung und Breite, also genau, was eine Tür zum Drehen braucht. Rechenzeit hier: <b id="msTxt">–</b>.</p>
+      <p>Gerechnet nur im Browser; der Server dekodiert nie ein Bild.</p>
+    </div>
+    <div class="card"><h3>Was gespeichert werden müsste (Vorschlag)</h3>
+      <ul>
+        <li>Je Stockwerk <code>model3d</code>: <code>on</code>, <code>wall_h</code>, ausgeblendete Wandstücke als Punkte (überstehen eine neue Erkennung), eigene Verknüpfungen; geprüft im Server, im Backup.</li>
+        <li><code>floor.view</code> (Standard für alle) und die gemerkte Ansicht je Gerät (<code>planview</code>) bekommen <code>mode</code> "2d" oder "3d" und den Blickwinkel (Drehung, Neigung).</li>
+        <li>Erkannt wird jedes Mal neu im Browser; nichts davon braucht der Server zum Rechnen.</li>
       </ul>
     </div>
     <div class="card"><h3>Grenzen</h3>
       <ul>
         <li>Fotos, Scans, Handskizzen: Wände nicht sicher erkennbar.</li>
-        <li>Pläne nur aus dünnen Linien: Rückfall auf die Umrisse der gezeichneten Bereiche und Zonen als Wände (ohne Türen und Fenster).</li>
-        <li>Gefüllt gezeichnete Möbel (hier die Kochinsel) gelten als Wand: Antippen im Editor blendet sie aus.</li>
-        <li>Schräge und runde Wände: im Raster treppig; schräge später über die Kanten aus "Auto-Ausrichten".</li>
-        <li>Masse sind geschätzt; ein Plan ohne Tür bekommt eine feste Wandhöhe.</li>
+        <li>Pläne nur aus dünnen Linien: Rückfall auf die Umrisse der Bereiche und Zonen als Wände.</li>
+        <li>Gefüllt gezeichnete Möbel (hier die Kochinsel) gelten als Wand: im Editor ausblenden.</li>
+        <li>Schräge und runde Wände: im Raster treppig.</li>
       </ul>
     </div>
     <div class="card"><h3>Aufwand und Risiken</h3>
       <ul>
-        <li><b>Zeichner</b>: eigener kleiner WebGL-Zeichner ohne Bibliothek (Quader, eine Textur, zwei Lichter, Durchsichtigkeit), rund 600 bis 900 Zeilen; three.js gebündelt wäre über 600 KB für das Panel.</li>
-        <li><b>Leistung</b>: rund 30 bis 300 Quader, WebGL 1 genügt; gezeichnet wird nur, solange sich etwas bewegt (Akku). Alte Handys: Schatten und Kanten weglassen.</li>
-        <li><b>Speichern</b>: erkannt wird jedes Mal neu im Browser; gespeichert werden nur ausgeblendete Wandstücke, als Punkte je Stockwerk (überstehen eine neue Erkennung), im Backup.</li>
-        <li><b>Nur Anzeige</b>: nie Einfluss auf Alarm, Scharfschalten oder Meldungen; ein Fehler im Modell lässt die 2D-Ansicht stehen.</li>
-        <li>Tests: Kern ohne Browser an nachgebauten Plänen wie bei "Räume erkennen", Suite mit echten Fingergesten.</li>
+        <li>Eigener kleiner WebGL-Zeichner (Quader, Flächen, eine Textur, einfache Partikel), rund 900 bis 1300 Zeilen mit den Animationen.</li>
+        <li>Akku: gezeichnet wird nur, solange sich etwas bewegt; Rauchpartikel nur während eines Alarms. Mit "Bewegung reduzieren" kürzer, aber erkennbar.</li>
+        <li>Nur Anzeige: nie Einfluss auf Alarm, Scharfschalten oder Meldungen; ein Fehler im Modell lässt die 2D-Ansicht stehen.</li>
       </ul>
     </div>
-    <div class="card wide"><h3>Offene Entscheide</h3>
-      <ol>
-        <li><b>Ort des Umschalters</b>: A Reiterleiste "2D | 3D" in der Steuerzeile unter dem Plan, nur bei offenem Schloss <span class="rec">Empfehlung</span>; oder B ein eckiger Knopf "3D". A zeigt auf einen Blick, wo man ist, und folgt der Regel "Auswahl ist eine Reiterleiste mit Kapsel".</li>
-        <li><b>Wände</b>: "Vorne durchsichtig" als Standard <span class="rec">Empfehlung</span> (kein Sensor wird verdeckt), dazu "Ganz" und "Niedrig (Puppenhaus)"; gemerkt je Gerät.</li>
-        <li><b>Schloss zu in 3D</b>: im Mockup führt Schliessen zurück zu 2D (das Schloss stellt die gemerkte Ansicht her). Alternative: 3D bleibt stehen und das Schloss sperrt nur das Drehen.</li>
-        <li><b>Mehrere Stockwerke übereinander</b>: spätere Stufe (braucht Ausrichtung der Planbilder zueinander).</li>
-        <li><b>Karte fürs Dashboard</b>: 3D dort auch anbieten (derselbe Zeichner) oder nur im Panel.</li>
-        <li><b>Wandhöhe</b>: fest 2,50 m oder als Zahl im Kapitel "3D-Modell".</li>
-      </ol>
-    </div>
   </div>
-  <footer>Erfundene Daten: Grundriss, Räume, Sensoren, Zeiten und Werte sind ausgedacht. Rechnung vereinfacht nach <code>planrooms.js</code> (Raster, Öffnen 3 × 3 gegen dünne Striche, Lücken schliessen, Klassifizieren der Öffnungen, Quader nach Greedy-Meshing).</footer>
+  <footer>Erfundene Daten: Grundrisse, Räume, Sensoren, Zeiten und Werte sind ausgedacht. Rechnung vereinfacht nach <code>planrooms.js</code> (Raster, Öffnen 3 × 3, Lücken schliessen, Öffnungen klassifizieren, Quader nach Greedy-Meshing).</footer>
 </div>
 <div class="toast" id="toast" role="status"></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
 "use strict";
-// ---------------------------------------------------------------------------------------------------------------
-// 1. Erfundener Grundriss (Planeinheiten: 1000 breit, 680 hoch; gezeichnet mit 2 Bildpunkten je Einheit)
-// ---------------------------------------------------------------------------------------------------------------
 const W = 1000, H = 680, S = 2;
-const WALLS = [
-  [40, 60, 860, 74], [40, 606, 860, 620], [40, 60, 54, 620], [846, 60, 860, 620], // aussen, 14 dick
-  [54, 330, 846, 340], // innen waagrecht
-  [330, 74, 340, 330], [520, 74, 530, 330], // innen oben
-  [250, 340, 260, 606], [400, 340, 410, 606], // innen unten
-];
-// Öffnungen im Bild: Tür mit Scharnier (Ende "a" = Anfang, "b" = Ende der Lücke) und Seite, in die sie aufgeht
-const DOORS = [
-  { r: [300, 606, 354, 620], end: "a", side: -1 }, // Haustür, geht nach innen auf
-  { r: [250, 420, 260, 470], end: "a", side: -1 }, // Büro
-  { r: [270, 330, 320, 340], end: "a", side: -1 }, // Schlafen
-  { r: [354, 330, 400, 340], end: "b", side: -1 }, // Bad
-  { r: [846, 430, 860, 490], end: "b", side: -1 }, // Terrasse
-];
-const PASSES = [[400, 380, 410, 450], [600, 330, 720, 340]];
-const WINDOWS = [[120, 60, 220, 74], [400, 60, 460, 74], [640, 60, 760, 74], [40, 150, 54, 250], [40, 450, 54, 540], [490, 606, 590, 620], [700, 606, 800, 620], [846, 130, 860, 240]];
+const DEG = Math.PI / 180;
+const $ = (s) => document.querySelector(s);
+const Q = new URLSearchParams(location.search);
+const STILL = Q.get("still") === "1";
+const RM = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-function drawPlan(ctx) {
-  ctx.save();
-  ctx.scale(S, S);
+// ---------------------------------------------------------------------------------------------------------------
+// 1. Erfundene Grundrisse (Planeinheiten: 1000 breit, 680 hoch; gezeichnet mit 2 Bildpunkten je Einheit)
+// ---------------------------------------------------------------------------------------------------------------
+const PLANS = {
+  eg: {
+    id: "eg", name: "Erdgeschoss",
+    walls: [[40, 60, 860, 74], [40, 606, 860, 620], [40, 60, 54, 620], [846, 60, 860, 620], [54, 330, 846, 340], [330, 74, 340, 330], [520, 74, 530, 330], [250, 340, 260, 606], [400, 340, 410, 606]],
+    doors: [{ r: [300, 606, 354, 620], end: "a", side: -1 }, { r: [250, 420, 260, 470], end: "a", side: -1 }, { r: [270, 330, 320, 340], end: "a", side: -1 }, { r: [354, 330, 400, 340], end: "b", side: -1 }, { r: [846, 430, 860, 490], end: "b", side: -1 }],
+    passes: [[400, 380, 410, 450], [600, 330, 720, 340]],
+    windows: [[120, 60, 220, 74], [400, 60, 460, 74], [640, 60, 760, 74], [40, 150, 54, 250], [40, 450, 54, 540], [490, 606, 590, 620], [700, 606, 800, 620], [846, 130, 860, 240]],
+    zones: [
+      { id: "flur", name: "Flur", pts: [[255, 335], [405, 335], [405, 614], [255, 614]] },
+      { id: "wohnen", name: "Wohnen", pts: [[405, 335], [854, 335], [854, 614], [405, 614]] },
+      { id: "kueche", name: "Küche", pts: [[525, 66], [854, 66], [854, 335], [525, 335]] },
+      { id: "bad", name: "Bad", pts: [[335, 66], [525, 66], [525, 335], [335, 335]] },
+    ],
+    model: { on: true, wallH: 2.5, hidden: new Set() },
+    std: { mode: "3d", yaw: -28, pitch: 50, zoom: 1 },
+    sensors: [
+      { id: "door", name: "Kontakt Haustür", obj: "Haustür", kind: "door", x: 344, y: 613, st: "closed", since: "seit 07:42", bat: 86 },
+      { id: "lock", name: "Schloss Haustür", kind: "lock", x: 308, y: 613, st: "locked", since: "seit 07:43", bat: 71 },
+      { id: "terr", name: "Kontakt Terrassentür", obj: "Terrassentür", kind: "door", x: 853, y: 470, st: "closed", since: "seit 08:15", bat: 74 },
+      { id: "winW", name: "Kontakt Fenster Wohnen", obj: "Fenster Wohnen", kind: "window", x: 540, y: 613, st: "closed", since: "seit gestern 19:02", bat: 91 },
+      { id: "winS", name: "Kontakt Fenster Schlafen", obj: "Fenster Schlafen", kind: "window", x: 47, y: 200, st: "gone", since: "seit gestern 22:10", bat: null },
+      { id: "motF", name: "Bewegung Flur", kind: "motion", x: 266, y: 346, aim: [330, 520], st: "idle", since: "seit 14:05", bat: 63 },
+      { id: "motW", name: "Bewegung Wohnen", kind: "motion", x: 838, y: 348, aim: [640, 500], st: "idle", since: "seit 13:51", bat: 58 },
+      { id: "smoke", name: "Rauchmelder Küche", kind: "smoke", x: 690, y: 150, st: "ok", since: "seit 3 Tagen", bat: 64 },
+      { id: "water", name: "Wassermelder Bad", kind: "water", x: 496, y: 150, st: "ok", since: "seit 12 Tagen", bat: 8 },
+      { id: "co2", name: "CO2 Wohnen", kind: "measure", unit: "ppm", x: 560, y: 470, val: 640, st: "ok", since: "aktualisiert 14:31", bat: null },
+    ],
+    extra: (ctx, h) => {
+      ctx.strokeStyle = "#d4d4d4"; ctx.lineWidth = .8;
+      for (let y = 392; y < 598; y += 12) { ctx.beginPath(); ctx.moveTo(864, y); ctx.lineTo(948, y); ctx.stroke(); }
+      ctx.strokeStyle = "#6f6f6f"; ctx.lineWidth = 1;
+      for (const o of [0, 6, 12]) { ctx.beginPath(); ctx.moveTo(860, 381 + o); ctx.lineTo(959 - o, 381 + o); ctx.lineTo(959 - o, 599 - o); ctx.lineTo(860, 599 - o); ctx.stroke(); }
+      ctx.strokeStyle = "#8a8a8a"; ctx.lineWidth = 1.1;
+      h.rr(120, 92, 104, 116, 4); h.rr(128, 98, 40, 22, 6); h.rr(176, 98, 40, 22, 6); h.line(120, 130, 224, 130);
+      h.rr(86, 96, 26, 26); h.rr(232, 96, 26, 26); h.rr(60, 250, 30, 70);
+      h.rr(410, 82, 98, 44, 10); h.rr(416, 88, 86, 32, 12); h.rr(350, 200, 26, 34, 10); h.rr(470, 236, 40, 22, 8); h.circ(490, 247, 6);
+      h.rr(540, 80, 300, 32, 2); h.rr(580, 86, 34, 20, 3); for (const [x, y] of [[680, 90], [698, 90], [680, 104], [698, 104]]) h.circ(x, y, 5);
+      h.rr(600, 380, 200, 40, 8); h.rr(760, 420, 40, 100, 8); h.rr(640, 440, 80, 40, 4);
+      h.rr(470, 470, 100, 64, 4); for (const [x, y] of [[490, 462], [550, 462], [490, 542], [550, 542]]) h.circ(x, y, 9);
+      h.rr(70, 560, 130, 36, 2); h.circ(135, 540, 13); h.rr(360, 480, 32, 110, 2);
+      ctx.fillStyle = "#9a9a9a"; ctx.fillRect(620, 200, 140, 40); // Kochinsel, gefüllt: wird als Wand erkannt
+      h.dim(40, 860, 34, "14,20 m"); h.north(940, 40);
+      h.label("Schlafen", "14,8 m²", 190, 262); h.label("Bad", "8,3 m²", 440, 186); h.label("Küche", "14,3 m²", 690, 286);
+      h.label("Büro", "10,1 m²", 150, 450); h.label("Flur", "6,8 m²", 320, 470); h.label("Wohnen / Essen", "34,6 m²", 690, 572); h.label("Terrasse", "", 912, 500);
+    },
+  },
+  og: {
+    id: "og", name: "Obergeschoss",
+    walls: [[120, 90, 760, 104], [120, 546, 760, 560], [120, 90, 134, 560], [746, 90, 760, 560], [134, 330, 746, 340], [420, 104, 430, 330], [300, 340, 310, 546]],
+    doors: [{ r: [340, 330, 390, 340], end: "a", side: -1 }, { r: [460, 330, 510, 340], end: "b", side: -1 }, { r: [300, 400, 310, 446], end: "a", side: -1 }],
+    passes: [],
+    windows: [[200, 90, 320, 104], [520, 90, 660, 104], [746, 150, 760, 260], [120, 420, 134, 480], [380, 546, 480, 560]],
+    zones: [
+      { id: "z1", name: "Zimmer 1", pts: [[127, 97], [425, 97], [425, 335], [127, 335]] },
+      { id: "z2", name: "Zimmer 2", pts: [[425, 97], [753, 97], [753, 335], [425, 335]] },
+      { id: "obad", name: "Bad", pts: [[127, 335], [305, 335], [305, 553], [127, 553]] },
+      { id: "gang", name: "Gang", pts: [[305, 335], [753, 335], [753, 553], [305, 553]] },
+    ],
+    model: { on: false, wallH: 2.4, hidden: new Set() },
+    std: { mode: "2d", yaw: -28, pitch: 50, zoom: 1 },
+    sensors: [
+      { id: "winZ1", name: "Kontakt Fenster Zimmer 1", obj: "Fenster Zimmer 1", kind: "window", x: 260, y: 97, st: "closed", since: "seit 06:58", bat: 88 },
+      { id: "motG", name: "Bewegung Gang", kind: "motion", x: 316, y: 540, aim: [420, 440], st: "idle", since: "seit 12:20", bat: 77 },
+      { id: "smokeG", name: "Rauchmelder Gang", kind: "smoke", x: 460, y: 440, st: "ok", since: "seit 9 Tagen", bat: 81 },
+      { id: "tempZ2", name: "Temperatur Zimmer 2", kind: "measure", unit: "°C", x: 560, y: 215, val: 21.4, st: "ok", since: "aktualisiert 14:29", bat: 66 },
+    ],
+    extra: (ctx, h) => {
+      ctx.strokeStyle = "#8a8a8a"; ctx.lineWidth = 1.1;
+      h.rr(170, 150, 90, 116, 4); h.rr(176, 156, 78, 20, 6); h.rr(330, 150, 80, 40, 2); h.circ(370, 206, 11); // Zimmer 1
+      h.rr(470, 120, 130, 50, 3); h.rr(660, 190, 66, 116, 4); h.rr(666, 196, 54, 20, 6); // Zimmer 2
+      h.rr(150, 360, 70, 120, 10); h.rr(156, 366, 58, 108, 12); h.rr(250, 500, 34, 30, 8); // Bad
+      ctx.strokeStyle = "#7a7a7a"; h.rr(570, 370, 160, 140, 1); for (let x = 590; x < 730; x += 20) h.line(x, 370, x, 510); // Treppe
+      h.line(580, 440, 720, 440); h.line(720, 440, 708, 432); h.line(720, 440, 708, 448);
+      h.dim(120, 760, 64, "11,08 m");
+      h.label("Zimmer 1", "15,3 m²", 280, 220); h.label("Zimmer 2", "16,9 m²", 560, 270); h.label("Bad", "6,1 m²", 216, 500); h.label("Gang", "", 420, 470); h.label("Treppe", "", 650, 532);
+    },
+  },
+};
+
+function drawPlan(ctx, P) {
+  ctx.save(); ctx.scale(S, S);
   ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, W, H);
-  // Terrasse: Bodenbretter hell (heller als die Schwelle, gehören nie zur Wand)
-  ctx.strokeStyle = "#d4d4d4"; ctx.lineWidth = .8;
-  for (let y = 392; y < 598; y += 12) { ctx.beginPath(); ctx.moveTo(864, y); ctx.lineTo(948, y); ctx.stroke(); }
-  // Geländer: drei parallele dünne Linien (wie in echten Plänen)
-  ctx.strokeStyle = "#6f6f6f"; ctx.lineWidth = 1;
-  for (const o of [0, 6, 12]) {
-    ctx.beginPath(); ctx.moveTo(860, 381 + o); ctx.lineTo(959 - o, 381 + o); ctx.lineTo(959 - o, 599 - o); ctx.lineTo(860, 599 - o); ctx.stroke();
-  }
-  // Möbel: dünne Umrisse
-  ctx.strokeStyle = "#8a8a8a"; ctx.lineWidth = 1.1;
-  const rr = (x, y, w, h, r = 3) => { ctx.beginPath(); ctx.roundRect(x, y, w, h, r); ctx.stroke(); };
-  const circ = (x, y, r) => { ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.stroke(); };
-  rr(120, 92, 104, 116, 4); rr(128, 98, 40, 22, 6); rr(176, 98, 40, 22, 6); ctx.beginPath(); ctx.moveTo(120, 130); ctx.lineTo(224, 130); ctx.stroke(); // Bett
-  rr(86, 96, 26, 26); rr(232, 96, 26, 26); // Nachttische
-  rr(60, 250, 30, 70); // Schrank
-  rr(410, 82, 98, 44, 10); rr(416, 88, 86, 32, 12); // Badewanne
-  rr(350, 200, 26, 34, 10); rr(470, 236, 40, 22, 8); circ(490, 247, 6); // WC, Lavabo
-  rr(540, 80, 300, 32, 2); rr(580, 86, 34, 20, 3); for (const [x, y] of [[680, 90], [698, 90], [680, 104], [698, 104]]) circ(x, y, 5); // Küchenzeile
-  rr(600, 380, 200, 40, 8); rr(760, 420, 40, 100, 8); rr(640, 440, 80, 40, 4); // Sofa, Salontisch
-  rr(470, 470, 100, 64, 4); for (const [x, y] of [[490, 462], [550, 462], [490, 542], [550, 542]]) circ(x, y, 9); // Esstisch
-  rr(70, 560, 130, 36, 2); circ(135, 540, 13); // Schreibtisch
-  rr(360, 480, 32, 110, 2); // Garderobe
-  // Kochinsel: gefüllt gezeichnet (wird als Wand erkannt; im Editor ausblendbar)
-  ctx.fillStyle = "#9a9a9a"; ctx.fillRect(620, 200, 140, 40);
-  // Wände
+  const h = {
+    rr: (x, y, w, hh, r = 3) => { ctx.beginPath(); ctx.roundRect(x, y, w, hh, r); ctx.stroke(); },
+    circ: (x, y, r) => { ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.stroke(); },
+    line: (a, b, c, d) => { ctx.beginPath(); ctx.moveTo(a, b); ctx.lineTo(c, d); ctx.stroke(); },
+    label: (t, a, x, y) => { ctx.textAlign = "center"; ctx.fillStyle = "#333"; ctx.font = "600 15px Roboto, Arial, sans-serif"; ctx.fillText(t, x, y); ctx.fillStyle = "#777"; ctx.font = "11px Roboto, Arial, sans-serif"; ctx.fillText(a, x, y + 15); },
+    dim: (x0, x1, y, t) => {
+      ctx.strokeStyle = "#666"; ctx.lineWidth = .8; ctx.beginPath(); ctx.moveTo(x0, y); ctx.lineTo(x1, y); ctx.moveTo(x0, y - 8); ctx.lineTo(x0, y + 8); ctx.moveTo(x1, y - 8); ctx.lineTo(x1, y + 8);
+      ctx.moveTo(x0 - 5, y + 5); ctx.lineTo(x0 + 5, y - 5); ctx.moveTo(x1 - 5, y + 5); ctx.lineTo(x1 + 5, y - 5); ctx.stroke();
+      const m = (x0 + x1) / 2; ctx.fillStyle = "#fff"; ctx.fillRect(m - 30, y - 7, 60, 14); ctx.fillStyle = "#555"; ctx.font = "500 11px Roboto, Arial, sans-serif"; ctx.textAlign = "center"; ctx.fillText(t, m, y + 4);
+    },
+    north: (x, y) => { ctx.strokeStyle = "#666"; ctx.lineWidth = .9; h.circ(x, y, 14); h.line(x, y + 12, x, y - 12); h.line(x, y - 12, x - 5, y - 4); ctx.fillStyle = "#555"; ctx.font = "600 10px Roboto, Arial, sans-serif"; ctx.textAlign = "center"; ctx.fillText("N", x, y - 18); },
+  };
+  P.extra(ctx, h);
   ctx.fillStyle = "#4b4b4b";
-  for (const [x0, y0, x1, y1] of WALLS) ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
+  for (const [x0, y0, x1, y1] of P.walls) ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
   ctx.fillStyle = "#fff";
-  for (const d of DOORS) { const [x0, y0, x1, y1] = d.r; ctx.fillRect(x0, y0, x1 - x0, y1 - y0); }
-  for (const [x0, y0, x1, y1] of PASSES) ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
-  for (const [x0, y0, x1, y1] of WINDOWS) ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
-  // Fenster: drei Glaslinien in der Lücke
+  for (const d of P.doors) { const [x0, y0, x1, y1] = d.r; ctx.fillRect(x0, y0, x1 - x0, y1 - y0); }
+  for (const [x0, y0, x1, y1] of [...P.passes, ...P.windows]) ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
   ctx.strokeStyle = "#555"; ctx.lineWidth = 1;
-  for (const [x0, y0, x1, y1] of WINDOWS) {
+  for (const [x0, y0, x1, y1] of P.windows) {
     const horiz = x1 - x0 > y1 - y0;
-    for (const f of [.2, .5, .8]) {
-      ctx.beginPath();
-      if (horiz) { const y = y0 + f * (y1 - y0); ctx.moveTo(x0, y); ctx.lineTo(x1, y); } else { const x = x0 + f * (x1 - x0); ctx.moveTo(x, y0); ctx.lineTo(x, y1); }
-      ctx.stroke();
-    }
+    for (const f of [.2, .5, .8]) { if (horiz) h.line(x0, y0 + f * (y1 - y0), x1, y0 + f * (y1 - y0)); else h.line(x0 + f * (x1 - x0), y0, x0 + f * (x1 - x0), y1); }
   }
-  // Türen: Flügel und Viertelbogen
   ctx.strokeStyle = "#444";
-  for (const d of DOORS) {
-    const [x0, y0, x1, y1] = d.r, horiz = x1 - x0 > y1 - y0;
-    const w = horiz ? x1 - x0 : y1 - y0;
+  for (const d of P.doors) {
+    const [x0, y0, x1, y1] = d.r, horiz = x1 - x0 > y1 - y0, w = horiz ? x1 - x0 : y1 - y0;
     let hx, hy, ux, uy, nx, ny;
     if (horiz) { hx = d.end === "a" ? x0 : x1; hy = d.side < 0 ? y0 : y1; ux = d.end === "a" ? 1 : -1; uy = 0; nx = 0; ny = d.side; }
     else { hy = d.end === "a" ? y0 : y1; hx = d.side < 0 ? x0 : x1; uy = d.end === "a" ? 1 : -1; ux = 0; ny = 0; nx = d.side; }
-    ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(hx, hy); ctx.lineTo(hx + nx * w, hy + ny * w); ctx.stroke();
+    ctx.lineWidth = 2; h.line(hx, hy, hx + nx * w, hy + ny * w);
     ctx.lineWidth = .9; ctx.beginPath();
     for (let k = 0; k <= 30; k += 1) { const a = (Math.PI / 2) * (k / 30), c = Math.cos(a), s = Math.sin(a); const px = hx + w * (c * ux + s * nx), py = hy + w * (c * uy + s * ny); k ? ctx.lineTo(px, py) : ctx.moveTo(px, py); }
     ctx.stroke();
   }
-  // Masslinie
-  ctx.strokeStyle = "#666"; ctx.lineWidth = .8;
-  ctx.beginPath(); ctx.moveTo(40, 34); ctx.lineTo(860, 34); ctx.moveTo(40, 26); ctx.lineTo(40, 42); ctx.moveTo(860, 26); ctx.lineTo(860, 42);
-  ctx.moveTo(35, 39); ctx.lineTo(45, 29); ctx.moveTo(855, 39); ctx.lineTo(865, 29); ctx.stroke();
-  ctx.fillStyle = "#555"; ctx.font = "500 11px Roboto, Arial, sans-serif"; ctx.textAlign = "center";
-  ctx.fillStyle = "#fff"; ctx.fillRect(420, 27, 60, 14); ctx.fillStyle = "#555"; ctx.fillText("14,20 m", 450, 38);
-  // Nordpfeil
-  ctx.strokeStyle = "#666"; ctx.lineWidth = .9; circ(940, 40, 14); ctx.beginPath(); ctx.moveTo(940, 52); ctx.lineTo(940, 28); ctx.lineTo(935, 36); ctx.stroke();
-  ctx.fillStyle = "#555"; ctx.font = "600 10px Roboto, Arial, sans-serif"; ctx.fillText("N", 940, 22);
-  // Raumnamen
-  const label = (t, a, x, y) => { ctx.fillStyle = "#333"; ctx.font = "600 15px Roboto, Arial, sans-serif"; ctx.fillText(t, x, y); ctx.fillStyle = "#777"; ctx.font = "11px Roboto, Arial, sans-serif"; ctx.fillText(a, x, y + 15); };
-  label("Schlafen", "14,8 m²", 190, 262); label("Bad", "8,3 m²", 440, 186); label("Küche", "14,3 m²", 690, 286);
-  label("Büro", "10,1 m²", 150, 450); label("Flur", "6,8 m²", 320, 470); label("Wohnen / Essen", "34,6 m²", 690, 572); label("Terrasse", "", 912, 500);
   ctx.restore();
 }
 
 // ---------------------------------------------------------------------------------------------------------------
-// 2. Erkennung (vereinfachte Fassung von planrooms.js wallGrid): Raster, Öffnen 3 × 3, Kleines weg, Lücken schliessen,
-//    Öffnungen klassifizieren, Massstab aus der Türbreite, Quader nach Greedy-Meshing
+// 2. Erkennung (vereinfachte Fassung von planrooms.js wallGrid)
 // ---------------------------------------------------------------------------------------------------------------
-const O = { CELL: 2, GAP: 140, SMALL: 80, DOOR_HITS: 0.85, DOOR_EMPTY: 0.3, GLASS: 0.7, DOOR_M: 0.9, WALL_M: 2.5, LINTEL_M: 2.05, SILL_M: 0.9, LOW_M: 1.0 };
+const O = { CELL: 2, GAP: 140, SMALL: 80, DOOR_HITS: 0.85, DOOR_EMPTY: 0.3, GLASS: 0.7, DOOR_M: 0.9, LINTEL_M: 2.05, SILL_M: 0.9, LOW_M: 1.0, LINK: 45 };
 
 function detect(img) {
   const t0 = performance.now();
   const C = O.CELL, ps = S * C, gw = Math.ceil(W / C), gh = Math.ceil(H / C);
-  // Graustufen, Schwelle zwischen dunkel (0,5 %) und hell (90 %)
   const px = img.data, n = img.width * img.height;
   const hist = new Uint32Array(256), minc = new Uint8Array(gw * gh).fill(255);
   for (let i = 0, p = 0; i < n; i += 1, p += 4) {
     const g = (px[p] * 0.3 + px[p + 1] * 0.59 + px[p + 2] * 0.11) | 0;
     hist[g] += 1;
-    const x = i % img.width, y = (i / img.width) | 0;
-    const c = ((y / ps) | 0) * gw + ((x / ps) | 0);
+    const x = i % img.width, y = (i / img.width) | 0, c = ((y / ps) | 0) * gw + ((x / ps) | 0);
     if (g < minc[c]) minc[c] = g;
   }
   const at = (share) => { let s = 0; for (let v = 0; v < 256; v += 1) { s += hist[v]; if (s >= n * share) return v; } return 255; };
   const thr = (at(0.005) + at(0.9)) / 2;
   const raw = new Uint8Array(gw * gh);
   for (let i = 0; i < raw.length; i += 1) raw[i] = minc[i] < thr ? 1 : 0;
-  // Öffnen 3 × 3: dünne Striche weg (im echten Kern bleiben lange gerade Striche als dünne Innenwände, hier nicht)
+  // Öffnen 3 × 3 gegen dünne Striche (der echte Kern behält zusätzlich lange gerade Striche als dünne Innenwände)
   const core = new Uint8Array(gw * gh), thin = new Uint8Array(gw * gh);
   for (let y = 1; y < gh - 1; y += 1) for (let x = 1; x < gw - 1; x += 1) {
     let all = 1;
@@ -548,17 +680,14 @@ function detect(img) {
   const walls = dropSmall(thin, gw, gh, Math.round(O.SMALL / C));
   const t = thickness(walls, gw, gh), minRun = 2 * t;
   const closed = closeGaps(walls, gw, gh, Math.round(O.GAP / C), minRun, t + 2);
-  // Öffnungen = geschlossen minus Wand
   const opMask = new Uint8Array(gw * gh);
   for (let i = 0; i < opMask.length; i += 1) opMask[i] = closed[i] && !walls[i] ? 1 : 0;
   const openings = components(opMask, gw, gh).filter((c) => c.n >= 6).map((c) => classify(c, raw, gw, gh));
   const doors = openings.filter((o) => o.kind === "door");
   const doorW = doors.length ? doors.reduce((s, d) => s + d.len, 0) / doors.length : 50;
-  const mpu = O.DOOR_M / doorW; // Meter je Planeinheit
-  const pieces = mesh(walls, gw, gh, 2 * t).map((r) => ({ x0: r.x * C, y0: r.y * C, x1: (r.x + r.w) * C, y1: (r.y + r.h) * C, cells: r.w * r.h }));
-  return { raw, walls, closed, gw, gh, t, thr, openings, pieces, mpu, doorW, ms: performance.now() - t0 };
+  const pieces = mesh(walls, gw, gh, 2 * t).map((r) => ({ x0: r.x * C, y0: r.y * C, x1: (r.x + r.w) * C, y1: (r.y + r.h) * C }));
+  return { raw, walls, gw, gh, t, openings, pieces, mpu: O.DOOR_M / doorW, doorW, ms: performance.now() - t0 };
 }
-
 function dropSmall(g, gw, gh, small) {
   const out = g.slice(), seen = new Uint8Array(gw * gh), st = [];
   for (let s = 0; s < out.length; s += 1) {
@@ -580,7 +709,6 @@ function dropSmall(g, gw, gh, small) {
   }
   return out;
 }
-
 function thickness(g, gw, gh) {
   const hist = new Uint32Array(41);
   const scan = (len, at) => { let run = 0; for (let k = 0; k <= len; k += 1) { if (k < len && at(k)) run += 1; else { if (run && run <= 40) hist[run] += 1; run = 0; } } };
@@ -589,7 +717,6 @@ function thickness(g, gw, gh) {
   let best = 1; for (let v = 1; v <= 40; v += 1) if (hist[v] > hist[best]) best = v;
   return best;
 }
-
 function closeGaps(g, gw, gh, gap, minRun, reach) {
   const out = g.slice();
   const isW = (x, y) => x >= 0 && y >= 0 && x < gw && y < gh && g[y * gw + x] === 1;
@@ -609,7 +736,6 @@ function closeGaps(g, gw, gh, gap, minRun, reach) {
   for (let x = 0; x < gw; x += 1) scan(gh, (y) => g[y * gw + x], (y) => { out[y * gw + x] = 1; }, (y) => isW(x - reach, y) && isW(x + reach, y));
   return out;
 }
-
 function components(m, gw, gh) {
   const seen = new Uint8Array(gw * gh), out = [];
   for (let s = 0; s < m.length; s += 1) {
@@ -630,12 +756,10 @@ function components(m, gw, gh) {
   }
   return out;
 }
-
-// Fenster: mindestens zwei Glaslinien über fast die ganze Lücke; Tür: Viertelbogen mit Halbmesser = Lückenbreite an einer Laibung; sonst Durchgang
 function classify(c, raw, gw, gh) {
   const C = O.CELL, horiz = c.x1 - c.x0 >= c.y1 - c.y0;
   const L = horiz ? c.x1 - c.x0 + 1 : c.y1 - c.y0 + 1;
-  const base = { x0: c.x0 * C, y0: c.y0 * C, x1: (c.x1 + 1) * C, y1: (c.y1 + 1) * C, horiz, len: L * C };
+  const base = { x0: c.x0 * C, y0: c.y0 * C, x1: (c.x1 + 1) * C, y1: (c.y1 + 1) * C, horiz, len: L * C, sensors: [] };
   let glass = 0;
   if (horiz) for (let y = c.y0; y <= c.y1; y += 1) { let k = 0; for (let x = c.x0; x <= c.x1; x += 1) k += raw[y * gw + x]; if (k >= O.GLASS * L) glass += 1; }
   else for (let x = c.x0; x <= c.x1; x += 1) { let k = 0; for (let y = c.y0; y <= c.y1; y += 1) k += raw[y * gw + x]; if (k >= O.GLASS * L) glass += 1; }
@@ -660,8 +784,6 @@ function classify(c, raw, gw, gh) {
   }
   return { ...base, kind: "pass" };
 }
-
-// Greedy-Meshing: zuerst waagrechte Quader (breiter als hoch), dann senkrechte aus dem Rest; so teilen sich die Wände an Öffnungen und Ecken
 function mesh(g, gw, gh, minW) {
   const used = new Uint8Array(gw * gh), out = [];
   const free = (x, y) => g[y * gw + x] && !used[y * gw + x];
@@ -684,40 +806,71 @@ function mesh(g, gw, gh, minW) {
   }
   return out;
 }
+// Sensor ↔ Öffnung: nächste Öffnung passender Art (Tür und Schloss an Türen, Fenster an Fenstern) bis O.LINK Einheiten
+function linkSensors(P) {
+  for (const s of P.sensors) {
+    const want = s.kind === "door" || s.kind === "lock" ? "door" : s.kind === "window" ? "window" : null;
+    s.link = null;
+    if (!want) continue;
+    let best = null, bd = O.LINK;
+    P.D.openings.forEach((o, i) => {
+      if (o.kind !== want) return;
+      const d = Math.hypot(Math.max(o.x0 - s.x, 0, s.x - o.x1), Math.max(o.y0 - s.y, 0, s.y - o.y1));
+      if (d < bd) { bd = d; best = i; }
+    });
+    if (best != null) { s.link = best; P.D.openings[best].sensors.push(s); }
+  }
+  for (const o of P.D.openings) { const c = o.sensors.find((s) => s.obj); o.name = c ? c.obj : null; }
+}
+const inPoly = (pts, x, y) => {
+  let c = false;
+  for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+    const [xi, yi] = pts[i], [xj, yj] = pts[j];
+    if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) c = !c;
+  }
+  return c;
+};
 
 // ---------------------------------------------------------------------------------------------------------------
-// 3. Zustand der Seite
+// 3. Zustand
 // ---------------------------------------------------------------------------------------------------------------
-const Q = new URLSearchParams(location.search);
-const STILL = Q.get("still") === "1";
-const st = { unlocked: false, is3d: false, variant: "a", wallMode: "front", model: true, hidden: new Set(), zoom: 1, tip: null };
-const $ = (s) => document.querySelector(s);
+const st = { floor: "eg", unlocked: false, is3d: false, wallMode: "front", zoom: 1, tip: null };
+const saved = { eg: null, og: null }; // gemerkte Ansicht je Gerät (im Panel: planview im Browser)
+const cur = () => PLANS[st.floor];
 const vp = $("#vp"), plcard = $("#plcard");
-let D = null; // Ergebnis der Erkennung
-let planCanvas = null;
+const cssVar = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+function toast(t) { const el = $("#toast"); el.textContent = t; el.classList.add("on"); clearTimeout(toast.h); toast.h = setTimeout(() => el.classList.remove("on"), 2600); }
+const clock = () => { const d = new Date(); return `seit ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`; };
+const f1 = (v, d = 1) => v.toFixed(d).replace(".", ",");
 
-const SENSORS = [
-  { id: "door", name: "Haustür", kind: "door", x: 327, y: 612, h: 2.0, st: "open", txt: "Offen", since: "seit 14:32", bat: 86 },
-  { id: "terr", name: "Terrassentür", kind: "door", x: 853, y: 470, h: 2.0, st: "idle", txt: "Geschlossen", since: "seit 08:15", bat: 74 },
-  { id: "winW", name: "Fenster Wohnen", kind: "window", x: 560, y: 613, h: 2.0, st: "idle", txt: "Geschlossen", since: "seit gestern 19:02", bat: 91 },
-  { id: "winS", name: "Fenster Schlafen", kind: "window", x: 47, y: 200, h: 2.0, st: "gone", txt: "Nicht erreichbar", since: "seit gestern 22:10", bat: null },
-  { id: "motF", name: "Bewegung Flur", kind: "motion", x: 270, y: 592, h: 2.3, st: "active", txt: "Bewegung", since: "seit 14:33", bat: 63 },
-  { id: "motW", name: "Bewegung Wohnen", kind: "motion", x: 834, y: 352, h: 2.3, st: "idle", txt: "Keine Bewegung", since: "seit 14:05", bat: 58 },
-  { id: "smoke", name: "Rauchmelder Küche", kind: "smoke", x: 690, y: 160, h: 2.5, st: "idle", txt: "Kein Rauch", since: "seit 3 Tagen", bat: 64 },
-  { id: "water", name: "Wassermelder Bad", kind: "water", x: 496, y: 150, h: 0, st: "idle", txt: "Trocken", since: "seit 12 Tagen", bat: 8 },
-];
 const ICON = {
   door: '<rect x="6" y="3" width="12" height="18" rx="1"/><circle cx="15" cy="12" r=".6" fill="currentColor"/>',
   window: '<rect x="4" y="4" width="16" height="16" rx="1.5"/><path d="M12 4v16M4 12h16"/>',
   motion: '<circle cx="13.5" cy="4.5" r="1.8"/><path d="M9 21l2.5-6.5 3 3V21M11.5 14.5l1.5-5.5 4 3.5h2.5M13 9L9 11l-1 3.5"/>',
   smoke: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M12 4v2M12 18v2"/>',
   water: '<path d="M12 3s-6 7-6 11a6 6 0 0 0 12 0c0-4-6-11-6-11z"/>',
+  measure: '<path d="M10 4a2 2 0 0 1 4 0v9.5a4 4 0 1 1-4 0z"/>',
 };
-const KIND_TXT = { door: "Tür", window: "Fenster", motion: "Bewegung", smoke: "Rauch", water: "Wasser" };
-const LOCK_SHUT = '<svg class="i" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
-const LOCK_OPEN = '<svg class="i" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 7.6-1.8"/></svg>';
+const LOCK_PARTS = '<path class="sh" d="M8 10.5V7a4 4 0 0 1 8 0v3.5"/><path class="bd" fill-rule="evenodd" d="M6.5 10h11A1.5 1.5 0 0 1 19 11.5v8a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 5 19.5v-8A1.5 1.5 0 0 1 6.5 10Zm5.5 3.6a1.9 1.9 0 1 0 0 3.8 1.9 1.9 0 0 0 0-3.8Z"/>';
+const lockSvg = (open, go) => `<svg class="lk${open ? " open" : ""}${go ? " go" : ""}" viewBox="0 0 24 24" aria-hidden="true">${LOCK_PARTS}</svg>`;
+const KIND_TXT = { door: "Tür", window: "Fenster", lock: "Schloss", motion: "Bewegung", smoke: "Rauch", water: "Wasser", measure: "Messwert" };
 
-function toast(t) { const el = $("#toast"); el.textContent = t; el.classList.add("on"); clearTimeout(toast.h); toast.h = setTimeout(() => el.classList.remove("on"), 2400); }
+// Zustände wie Home Assistant sie meldet
+const isOn = (s) => (s.kind === "door" || s.kind === "window" ? s.st === "open" : s.kind === "lock" ? s.st === "unlocked" : s.kind === "motion" ? s.st === "active" : false);
+const isDanger = (s) => (s.kind === "smoke" || s.kind === "water") && s.st === "alarm";
+const isFault = (s) => s.st === "gone" || s.st === "jammed";
+function stateTxt(s) {
+  if (s.st === "gone") return "Nicht erreichbar";
+  if (s.kind === "door") return s.st === "open" ? "Offen" : "Geschlossen";
+  if (s.kind === "window") return s.st === "open" ? "Offen (gekippt)" : "Geschlossen";
+  if (s.kind === "lock") return { locked: "Verriegelt", unlocked: "Entriegelt", jammed: "Blockiert" }[s.st];
+  if (s.kind === "motion") return s.st === "active" ? "Bewegung" : "Keine Bewegung";
+  if (s.kind === "smoke") return s.st === "alarm" ? "Rauch erkannt" : "Kein Rauch";
+  if (s.kind === "water") return s.st === "alarm" ? "Wasser erkannt" : "Trocken";
+  if (s.kind === "measure") return valTxt(s) + (s.st === "high" ? " · Regel ausgelöst" : "");
+  return "";
+}
+const valTxt = (s) => (s.unit === "°C" ? f1(s.val) + " °C" : Math.round(s.val) + " " + s.unit);
 
 // Reiterleisten mit Kapsel
 function segSync(seg, instant) {
@@ -735,31 +888,33 @@ function segSet(seg, v) { for (const b of seg.querySelectorAll(":scope > button"
 const allSegs = () => document.querySelectorAll(".seg");
 
 // ---------------------------------------------------------------------------------------------------------------
-// 4. 3D-Szene (three.js r128 nur im Mockup; im Produkt ein eigener kleiner Zeichner)
+// 4. 3D-Szene (three.js r128 nur im Mockup)
 // ---------------------------------------------------------------------------------------------------------------
-let renderer, scene, camera, floorMat, items = [], dirty = true;
+let renderer, scene, camera, floorMat, floorMesh, dyn, flat, UNIT, UNIT_EDGES, _v, ray, smokeTex, glowTex;
+let items = [], objs = [], zoneObjs = [], dirty = true, lastT = 0;
 const cam = { yaw: 0, pitch: 89.9, dist: 1000, tx: 0, tz: 0, grow: 0 };
 let anim = null;
-const DEG = Math.PI / 180;
 const FOV = 34;
-const cssVar = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
-
-function fitDist() { return (H / 2) / Math.tan((FOV / 2) * DEG); }
-function view2d() { return { yaw: 0, pitch: 89.9, dist: fitDist() / st.zoom, tx: 0, tz: 0, grow: 0 }; }
-// Am Handy wird die Fläche in 3D höher (fast quadratisch): das gekippte Modell braucht mehr Höhe als der flache Plan
 const narrow = () => vp.clientWidth < 500;
 const vpRatio = (three) => (three && narrow() ? 0.96 : H / W);
 const fitFor = (aspect) => Math.max(H / 2, W / 2 / aspect) / Math.tan((FOV / 2) * DEG);
-const dist3d = () => fitFor(1 / vpRatio(true)) * (narrow() ? 1.28 : 1.4);
+const fitDist = () => (H / 2) / Math.tan((FOV / 2) * DEG);
+const dist3d = () => fitFor(1 / vpRatio(true)) * (narrow() ? 1.18 : 1.4);
 function sizeVp() { const w = vp.clientWidth; if (w) vp.style.height = Math.round(w * vpRatio(st.is3d)) + "px"; }
-function view3d() { return { yaw: -28, pitch: 50, dist: dist3d() / st.zoom, tx: 10, tz: 30, grow: 1 }; }
+// Ansicht (gespeichert oder Standard) → Kamera
+function camFor(v) {
+  const z = v.zoom || 1;
+  if (v.mode === "3d") return { yaw: v.yaw, pitch: v.pitch, dist: dist3d() / z, tx: v.tx ?? 10, tz: v.tz ?? 30, grow: 1 };
+  return { yaw: 0, pitch: 89.9, dist: fitDist() / z, tx: v.tx ?? 0, tz: v.tz ?? 0, grow: 0 };
+}
+const viewNow = () => ({ mode: st.is3d ? "3d" : "2d", yaw: Math.round(st.is3d ? cam.yaw : -28), pitch: Math.round(st.is3d ? cam.pitch : 50), zoom: Math.round(st.zoom * 100) / 100, tx: cam.tx, tz: cam.tz });
+const activeView = (P) => { const v = saved[P.id] || P.std; return P.model.on ? v : { ...v, mode: "2d" }; };
+const viewTxt = (v) => (v.mode === "3d" ? `3D · Drehung ${Math.round(v.yaw)}° · Neigung ${Math.round(v.pitch)}° · ${Math.round((v.zoom || 1) * 100)} %` : `2D · ${Math.round((v.zoom || 1) * 100)} %`);
 
 function initThree() {
   if (!window.THREE) { vp.insertAdjacentHTML("beforeend", '<div class="nogl">three.js konnte nicht geladen werden (Mockup braucht cdnjs).</div>'); return false; }
-  try {
-    renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
-  } catch (e) { vp.insertAdjacentHTML("beforeend", '<div class="nogl">WebGL ist hier nicht verfügbar.</div>'); return false; }
-  UNIT = new THREE.BoxGeometry(1, 1, 1); UNIT_EDGES = new THREE.EdgesGeometry(UNIT); _v = new THREE.Vector3();
+  try { renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true }); } catch (e) { vp.insertAdjacentHTML("beforeend", '<div class="nogl">WebGL ist hier nicht verfügbar.</div>'); return false; }
+  UNIT = new THREE.BoxGeometry(1, 1, 1); UNIT_EDGES = new THREE.EdgesGeometry(UNIT); _v = new THREE.Vector3(); ray = new THREE.Raycaster();
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.outputEncoding = THREE.sRGBEncoding;
   renderer.setClearColor(0x000000, 0);
@@ -768,73 +923,273 @@ function initThree() {
   camera = new THREE.PerspectiveCamera(FOV, W / H, 5, 20000);
   scene.add(new THREE.HemisphereLight(0xffffff, 0x9aa0a8, 0.78));
   const sun = new THREE.DirectionalLight(0xffffff, 0.5); sun.position.set(-500, 900, -350); scene.add(sun);
-  // Boden: das Planbild als Textur (unbeleuchtet: in 2D genau das Bild)
-  const tex = new THREE.CanvasTexture(planCanvas);
-  tex.encoding = THREE.sRGBEncoding; tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
-  floorMat = new THREE.MeshBasicMaterial({ map: tex });
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(W, H), floorMat);
-  floor.rotation.x = -Math.PI / 2; scene.add(floor);
-  buildModel();
-  applyTheme();
+  floorMat = new THREE.MeshBasicMaterial();
+  floorMesh = new THREE.Mesh(new THREE.PlaneGeometry(W, H), floorMat); floorMesh.rotation.x = -Math.PI / 2; scene.add(floorMesh);
+  dyn = new THREE.Group(); flat = new THREE.Group(); scene.add(dyn, flat);
+  smokeTex = softTex(); glowTex = gradTex();
   new ResizeObserver(resize).observe(vp);
   resize();
   requestAnimationFrame(loop);
   return true;
 }
+function softTex() {
+  const c = document.createElement("canvas"); c.width = c.height = 64; const g = c.getContext("2d");
+  const r = g.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, "rgba(255,255,255,1)"); r.addColorStop(.5, "rgba(255,255,255,.45)"); r.addColorStop(1, "rgba(255,255,255,0)");
+  g.fillStyle = r; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c);
+}
+function gradTex() {
+  const c = document.createElement("canvas"); c.width = 4; c.height = 64; const g = c.getContext("2d");
+  const r = g.createLinearGradient(0, 64, 0, 0); r.addColorStop(0, "rgba(255,255,255,1)"); r.addColorStop(1, "rgba(255,255,255,0)");
+  g.fillStyle = r; g.fillRect(0, 0, 4, 64); return new THREE.CanvasTexture(c);
+}
+const col = (n) => new THREE.Color(cssVar(n)).convertSRGBToLinear();
+const w3 = (x, y, h = 0) => new THREE.Vector3(x - W / 2, h, y - H / 2);
 
-let UNIT, UNIT_EDGES, _v;
+// Höhen des Stockwerks in Planeinheiten
+function dims(P) {
+  const u = 1 / P.D.mpu, wallH = P.model.wallH;
+  const lintelM = Math.min(O.LINTEL_M, wallH - 0.1);
+  return { u, WALL: wallH * u, LINTEL: lintelM * u, SILL: O.SILL_M * u, LEAF: Math.min(2.0, lintelM - 0.03) * u, wallH };
+}
+function sensorH(P, s) {
+  const wallH = P.model.wallH;
+  return { door: Math.min(2.0, wallH - .2), window: Math.min(2.0, wallH - .2), lock: 1.05, motion: wallH - .12, smoke: wallH, water: 0.05, measure: 1.5 }[s.kind] / P.D.mpu;
+}
+
+function clearGroup(g) { while (g.children.length) g.remove(g.children[0]); }
 function addBox(kind, x0, z0, x1, z1, y0, y1, piece) {
-  let mats, edges = null;
-  if (kind === "glass") mats = new THREE.MeshLambertMaterial({ transparent: true, opacity: .32, depthWrite: false });
-  else if (kind === "leaf") mats = new THREE.MeshLambertMaterial({ transparent: true, opacity: .95 });
-  else {
-    const side = new THREE.MeshLambertMaterial({ transparent: true }), top = new THREE.MeshLambertMaterial({ transparent: true });
-    mats = [side, side, top, side, side, side];
-  }
-  const m = new THREE.Mesh(UNIT, mats);
+  const side = new THREE.MeshLambertMaterial({ transparent: true }), top = new THREE.MeshLambertMaterial({ transparent: true });
+  const m = new THREE.Mesh(UNIT, [side, side, top, side, side, side]);
   m.position.set((x0 + x1) / 2 - W / 2, 0, (z0 + z1) / 2 - H / 2);
   m.scale.set(Math.max(1, x1 - x0), 1, Math.max(1, z1 - z0));
-  if (kind !== "glass" && kind !== "leaf") {
-    edges = new THREE.LineSegments(UNIT_EDGES, new THREE.LineBasicMaterial({ transparent: true }));
-    m.add(edges);
-  }
-  scene.add(m);
-  const it = { kind, mesh: m, edges, y0, y1, piece, cx: m.position.x, cz: m.position.z, op: 1 };
-  items.push(it);
-  return it;
+  const edges = new THREE.LineSegments(UNIT_EDGES, new THREE.LineBasicMaterial({ transparent: true }));
+  m.add(edges); scene.add(m);
+  items.push({ kind, mesh: m, edges, y0, y1, piece, cx: m.position.x, cz: m.position.z, op: 1 });
 }
-function buildModel() {
+const box = (w, h, d, mat) => { const m = new THREE.Mesh(UNIT, mat); m.scale.set(w, h, d); return m; };
+
+function buildFloor() {
+  const P = cur(), D = P.D, dm = dims(P);
   for (const it of items) scene.remove(it.mesh);
-  items = [];
-  const u = 1 / D.mpu; // Einheiten je Meter
-  const WALL = O.WALL_M * u, LINTEL = O.LINTEL_M * u, SILL = O.SILL_M * u;
-  D.pieces.forEach((p, i) => addBox("wall", p.x0, p.y0, p.x1, p.y1, 0, WALL, i));
-  for (const o of D.openings) {
-    addBox("lintel", o.x0, o.y0, o.x1, o.y1, LINTEL, WALL, null);
-    if (o.kind === "window") {
-      addBox("sill", o.x0, o.y0, o.x1, o.y1, 0, SILL, null);
-      const mx = (o.x0 + o.x1) / 2, my = (o.y0 + o.y1) / 2;
-      if (o.horiz) addBox("glass", o.x0, my - 1, o.x1, my + 1, SILL, LINTEL, null); else addBox("glass", mx - 1, o.y0, mx + 1, o.y1, SILL, LINTEL, null);
+  items = []; objs = []; zoneObjs = [];
+  clearGroup(dyn); clearGroup(flat);
+  if (!P.tex) { P.tex = new THREE.CanvasTexture(P.canvas); P.tex.encoding = THREE.sRGBEncoding; P.tex.anisotropy = renderer.capabilities.getMaxAnisotropy(); }
+  floorMat.map = P.tex; floorMat.needsUpdate = true;
+  if (P.model.on) {
+    D.pieces.forEach((p, i) => addBox("wall", p.x0, p.y0, p.x1, p.y1, 0, dm.WALL, i));
+    for (const o of D.openings) {
+      addBox("lintel", o.x0, o.y0, o.x1, o.y1, dm.LINTEL, dm.WALL, null);
+      if (o.kind === "window") addBox("sill", o.x0, o.y0, o.x1, o.y1, 0, dm.SILL, null);
     }
-    if (o.kind === "door") {
-      const h = o.hinge, ex = h.x + h.nx * h.r, ey = h.y + h.ny * h.r, th = 1.6;
-      const x0 = Math.min(h.x, ex) - (h.nx ? 0 : th), x1 = Math.max(h.x, ex) + (h.nx ? 0 : th);
-      const z0 = Math.min(h.y, ey) - (h.ny ? 0 : th), z1 = Math.max(h.y, ey) + (h.ny ? 0 : th);
-      addBox("leaf", x0 + h.ux * th, z0 + h.uy * th, x1 + h.ux * th, z1 + h.uy * th, 0, 2.0 * u, null);
+    for (const o of D.openings) { if (o.kind === "door") objs.push(doorObj(P, o, dm)); if (o.kind === "window") objs.push(paneObj(P, o, dm)); }
+    for (const s of P.sensors) {
+      if (s.kind === "smoke") objs.push(smokeObj(P, s, dm));
+      if (s.kind === "water") objs.push(waterObj(P, s));
+      if (s.kind === "motion") objs.push(motionObj(P, s, dm));
+      if (s.kind === "lock" && s.link != null) objs.push(lockMarkObj(P, s, D.openings[s.link], dm));
     }
+  } else {
+    for (const s of P.sensors) if (s.kind === "water") objs.push(waterObj(P, s));
   }
+  for (const z of P.zones) zoneObjs.push(zoneObj(P, z));
+  applyTheme();
+  buildMarkers();
   dirty = true;
 }
+
+// Tür: Flügel dreht um sein Scharnier. Verknüpfte Tür: zu = in der Lücke (0°), offen = 75°. Ohne Sensor: offen wie im Plan (90°), blass
+function doorObj(P, o, dm) {
+  const h = o.hinge, s = o.sensors.find((x) => x.kind === "door");
+  const piv = new THREE.Group(); piv.position.copy(w3(h.x, h.y));
+  const mat = new THREE.MeshLambertMaterial({ transparent: true, opacity: s ? .96 : .42 });
+  const leaf = box(h.r - 1.5, dm.LEAF, 2.6, mat); leaf.position.set((h.r - 1.5) / 2 + 0.8, dm.LEAF / 2, 0);
+  const e = new THREE.LineSegments(UNIT_EDGES, new THREE.LineBasicMaterial({ transparent: true, opacity: s ? .9 : .35 })); leaf.add(e);
+  piv.add(leaf); dyn.add(piv);
+  const target = () => (!s ? 90 : s.st === "open" ? 75 : 0);
+  const ob = { kind: "door", piv, mat, edges: e.material, s, ang: target(), from: 0, to: 0, t0: 0, dur: 1, h: dm.LEAF, linked: !!s };
+  const apply = () => { const a = ob.ang * DEG, dx = Math.cos(a) * h.ux + Math.sin(a) * h.nx, dz = Math.cos(a) * h.uy + Math.sin(a) * h.ny; piv.rotation.y = Math.atan2(-dz, dx); };
+  ob.update = (now) => {
+    const t = target();
+    if (ob.to !== t) { ob.from = ob.ang; ob.to = t; ob.t0 = now; ob.dur = STILL ? 1 : RM() ? 300 : 600; }
+    let busy = false;
+    if (ob.ang !== ob.to) { const p = Math.min(1, (now - ob.t0) / ob.dur); ob.ang = ob.from + (ob.to - ob.from) * easeOut(p); busy = p < 1; if (!busy) ob.ang = ob.to; }
+    apply();
+    const k = st.wallMode === "low" ? Math.min(1, O.LOW_M / P.D.mpu / ob.h) : 1;
+    leaf.scale.y = ob.h * k; leaf.position.y = ob.h * k / 2;
+    piv.visible = cam.grow > .02;
+    return busy;
+  };
+  ob.to = ob.ang; apply();
+  return ob;
+}
+// Fenster: Glas in der Lücke; ein verknüpftes kippt nach innen um die untere Kante (12°). Nicht erreichbar: grau, ruhig
+function paneObj(P, o, dm) {
+  const s = o.sensors.find((x) => x.kind === "window");
+  const zs = P.zones.flatMap((z) => z.pts); const cx = zs.reduce((a, p) => a + p[0], 0) / zs.length, cy = zs.reduce((a, p) => a + p[1], 0) / zs.length;
+  const mx = (o.x0 + o.x1) / 2, my = (o.y0 + o.y1) / 2;
+  const n = o.horiz ? Math.sign(cy - my) || 1 : Math.sign(cx - mx) || 1; // nach innen
+  const piv = new THREE.Group(); piv.position.copy(w3(mx, my, dm.SILL));
+  const hh = dm.LINTEL - dm.SILL, len = o.horiz ? o.x1 - o.x0 : o.y1 - o.y0;
+  const mat = new THREE.MeshLambertMaterial({ transparent: true, opacity: .38, depthWrite: false });
+  const pane = o.horiz ? box(len - 2, hh - 1, 1.6, mat) : box(1.6, hh - 1, len - 2, mat); pane.position.y = hh / 2;
+  const frameMat = new THREE.LineBasicMaterial({ transparent: true, opacity: .8 });
+  pane.add(new THREE.LineSegments(UNIT_EDGES, frameMat));
+  piv.add(pane); dyn.add(piv);
+  const ob = { kind: "pane", piv, mat, frameMat, s, ang: 0, from: 0, to: 0, t0: 0, dur: 1, sill: dm.SILL, hh };
+  const target = () => (s && s.st === "open" ? 12 : 0);
+  ob.update = (now) => {
+    const t = target();
+    if (ob.to !== t) { ob.from = ob.ang; ob.to = t; ob.t0 = now; ob.dur = STILL ? 1 : RM() ? 300 : 650; }
+    let busy = false;
+    if (ob.ang !== ob.to) { const p = Math.min(1, (now - ob.t0) / ob.dur); ob.ang = ob.from + (ob.to - ob.from) * easeOut(p); busy = p < 1; if (!busy) ob.ang = ob.to; }
+    const a = ob.ang * DEG * n;
+    if (o.horiz) { piv.rotation.x = a; piv.rotation.z = 0; } else { piv.rotation.z = -a; piv.rotation.x = 0; }
+    piv.visible = cam.grow > .02 && st.wallMode !== "low";
+    return busy;
+  };
+  ob.to = ob.ang = target();
+  return ob;
+}
+// Schloss: kleine Farbmarke am Türrahmen (Akzentfarbe entriegelt, dunkel verriegelt, rot blockiert)
+function lockMarkObj(P, s, o, dm) {
+  const h = o.hinge, ex = h.x + h.ux * h.r, ey = h.y + h.uy * h.r; // Laibung gegenüber dem Scharnier
+  const mat = new THREE.MeshLambertMaterial({ emissive: 0x000000 });
+  const m = box(o.horiz ? 3 : 6, 0.22 / P.D.mpu, o.horiz ? 6 : 3, mat);
+  m.position.copy(w3(ex - h.ux * 1.5 + h.nx * 2, ey - h.uy * 1.5 + h.ny * 2, 1.05 / P.D.mpu));
+  dyn.add(m);
+  return { kind: "lockmark", update: () => { const c = s.st === "jammed" ? col("--err") : s.st === "unlocked" ? col("--acc") : col("--wall-top"); mat.color = c; mat.emissive = s.st === "locked" ? new THREE.Color(0) : c.clone().multiplyScalar(.35); m.visible = cam.grow > .02; return false; } };
+}
+// Rauchmelder: Scheibe an der Decke; bei Alarm pulsiert ein roter Ring, Rauch wabert von der Decke nach unten
+function smokeObj(P, s, dm) {
+  const g = new THREE.Group(); g.position.copy(w3(s.x, s.y, dm.WALL));
+  const disc = new THREE.Mesh(new THREE.CylinderGeometry(9, 9, 2.4, 28), new THREE.MeshLambertMaterial({ color: 0xffffff })); disc.position.y = -1.4; g.add(disc);
+  const ringMat = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false });
+  const ring = new THREE.Mesh(new THREE.RingGeometry(10, 13.5, 40), ringMat); ring.rotation.x = Math.PI / 2; ring.position.y = -3; g.add(ring);
+  const N = 120, pos = new Float32Array(N * 3), pt = [];
+  const geo = new THREE.BufferGeometry(); geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+  const pMat = new THREE.PointsMaterial({ size: 280, map: smokeTex, transparent: true, opacity: 0, depthWrite: false, sizeAttenuation: true });
+  const pts = new THREE.Points(geo, pMat); pts.frustumCulled = false; g.add(pts);
+  const fall = 1.45 / P.D.mpu;
+  const spawn = (p, fresh) => { const a = Math.random() * Math.PI * 2, r = Math.random() * 22; p.x = Math.cos(a) * r; p.z = Math.sin(a) * r; p.y = -4 - (fresh ? Math.random() * fall : 0); p.vx = Math.cos(a) * (8 + Math.random() * 16); p.vz = Math.sin(a) * (8 + Math.random() * 16); p.vy = -(9 + Math.random() * 12); p.ph = Math.random() * 6; };
+  for (let i = 0; i < N; i += 1) { const p = {}; spawn(p, true); pt.push(p); }
+  dyn.add(g);
+  let amt = 0, t = 0;
+  const ob = { kind: "smoke", s };
+  ob.update = (now, dt) => {
+    const on = s.st === "alarm";
+    amt += ((on ? 1 : 0) - amt) * Math.min(1, dt * (on ? 1.2 : 2.5));
+    if (Math.abs(amt - (on ? 1 : 0)) < .01) amt = on ? 1 : 0;
+    t += dt;
+    g.visible = cam.grow > .02;
+    ringMat.color = col("--err");
+    if (amt > 0) {
+      const ph = (t % 1.1) / 1.1; ring.scale.setScalar(1 + ph * (RM() ? .6 : 1.6)); ringMat.opacity = on ? (1 - ph) * .85 : 0;
+      for (let i = 0; i < N; i += 1) {
+        const p = pt[i]; p.x += (p.vx + Math.sin(t * 1.3 + p.ph) * 9) * dt * (RM() ? .6 : 1); p.z += (p.vz + Math.cos(t * 1.1 + p.ph) * 9) * dt * (RM() ? .6 : 1); p.y += p.vy * dt * (RM() ? .6 : 1);
+        p.vx *= .995; p.vz *= .995;
+        if (p.y < -fall || Math.hypot(p.x, p.z) > 140) { if (on) spawn(p, false); else p.y = -9999; }
+        pos[i * 3] = p.x; pos[i * 3 + 1] = p.y; pos[i * 3 + 2] = p.z;
+      }
+      geo.attributes.position.needsUpdate = true;
+      pMat.opacity = .55 * amt; pMat.color = col("--smoke");
+    } else { ringMat.opacity = 0; pMat.opacity = 0; }
+    pts.visible = amt > 0 && cam.grow > .3;
+    return amt > 0;
+  };
+  ob.prefill = () => { for (let k = 0; k < 220; k += 1) ob.update(0, 1 / 30); };
+  return ob;
+}
+// Wassermelder: am Boden; bei Alarm breitet sich eine blaue Lache langsam aus (auch in 2D sichtbar)
+function waterObj(P, s) {
+  const mat = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false });
+  const m = new THREE.Mesh(new THREE.CircleGeometry(1, 48), mat); m.rotation.x = -Math.PI / 2; m.position.copy(w3(s.x, s.y, 1.2));
+  const ringMat = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false });
+  const ring = new THREE.Mesh(new THREE.RingGeometry(.92, 1, 48), ringMat); ring.rotation.x = -Math.PI / 2; ring.position.copy(w3(s.x, s.y, 1.4));
+  flat.add(m, ring);
+  let r = 0, t = 0;
+  const R = 62;
+  const ob = { kind: "water", s };
+  ob.update = (now, dt) => {
+    const on = s.st === "alarm"; t += dt;
+    const sp = RM() ? 1.6 : 0.55; // Anteil je Sekunde
+    if (on) r = Math.min(1, r + dt * sp * (1 - r * .6)); else r = Math.max(0, r - dt * 1.5);
+    const rr = Math.max(.01, r * R * (1 + Math.sin(t * 2) * .015));
+    m.scale.setScalar(rr); ring.scale.setScalar(rr);
+    mat.color = col("--water"); ringMat.color = col("--water");
+    mat.opacity = r > 0 ? .42 * Math.min(1, r * 3) : 0; ringMat.opacity = r > 0 ? .75 * Math.min(1, r * 3) : 0;
+    m.visible = ring.visible = r > 0;
+    return on ? r < 1 || true : r > 0;
+  };
+  ob.prefill = () => { if (s.st === "alarm") r = 1; };
+  return ob;
+}
+// Bewegungsmelder: Decke in der Ecke; bei Bewegung blitzt ein durchsichtiger Kegel in der Akzentfarbe auf
+function motionObj(P, s, dm) {
+  const apex = w3(s.x, s.y, dm.WALL - 4), aim = w3(s.aim[0], s.aim[1], 0);
+  const dir = aim.clone().sub(apex), len = dir.length(); dir.normalize();
+  const g = new THREE.Group(); g.position.copy(apex);
+  g.quaternion.setFromUnitVectors(new THREE.Vector3(0, -1, 0), dir);
+  const mat = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false });
+  const cone = new THREE.Mesh(new THREE.ConeGeometry(len * .42, len, 40, 1, true), mat); cone.position.y = -len / 2; cone.rotation.x = Math.PI; g.add(cone);
+  const dome = new THREE.Mesh(new THREE.SphereGeometry(5, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshLambertMaterial({ color: 0xffffff }));
+  dome.position.copy(w3(s.x, s.y, dm.WALL)); dome.rotation.x = Math.PI;
+  dyn.add(g, dome);
+  let last = s.st, t0 = -1e9;
+  const ob = { kind: "motion", s };
+  ob.flash = (now) => { t0 = now; };
+  ob.update = (now) => {
+    if (s.st !== last) { if (s.st === "active") t0 = now; last = s.st; }
+    const dur = RM() ? 800 : 1500;
+    let p = (now - t0) / dur, op = 0;
+    if (STILL && s.st === "active") p = .25;
+    if (p >= 0 && p < 1) op = p < .2 ? p / .2 : 1 - (p - .2) / .8;
+    mat.color = col("--acc"); mat.opacity = .34 * op;
+    g.visible = op > 0 && cam.grow > .3; dome.visible = cam.grow > .02;
+    return p >= 0 && p < 1;
+  };
+  return ob;
+}
+// Zone: Bodenfläche knapp über dem Boden und weiche Kante an der Wand. Akzentfarbe = offen oder Bewegung (mit Nachleuchten), rot = Gefahr
+function zoneObj(P, z) {
+  const shape = new THREE.Shape(z.pts.map(([x, y]) => new THREE.Vector2(x - W / 2, -(y - H / 2))));
+  const fm = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false });
+  const floor = new THREE.Mesh(new THREE.ShapeGeometry(shape), fm); floor.rotation.x = -Math.PI / 2; floor.position.y = 0.8; flat.add(floor);
+  const gm = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, map: glowTex });
+  const gh = 0.5 / P.D.mpu, edges = [];
+  for (let i = 0; i < z.pts.length; i += 1) {
+    const [ax, ay] = z.pts[i], [bx, by] = z.pts[(i + 1) % z.pts.length];
+    const len = Math.hypot(bx - ax, by - ay), e = new THREE.Mesh(new THREE.PlaneGeometry(len, gh), gm);
+    e.position.copy(w3((ax + bx) / 2, (ay + by) / 2, gh / 2)); e.rotation.y = Math.atan2(-(by - ay), bx - ax);
+    dyn.add(e); edges.push(e);
+  }
+  const members = P.sensors.filter((s) => s.kind !== "measure" && inPoly(z.pts, s.x, s.y));
+  let op = 0, hue = "acc", glowUntil = 0;
+  const ob = { z, members };
+  ob.update = (now, dt) => {
+    const danger = members.some(isDanger), on = members.some((s) => isOn(s) && !isFault(s));
+    if (on) glowUntil = now + (STILL ? 0 : 3000); // Nachleuchten (im Panel "Bewegung nachleuchten", hier verkürzt)
+    const want = danger || on || now < glowUntil ? 1 : 0;
+    if (danger) hue = "err"; else if (want) hue = "acc";
+    op += (want - op) * Math.min(1, dt * (STILL ? 99 : 4));
+    if (Math.abs(want - op) < .01) op = want;
+    const c = col(hue === "err" ? "--err" : "--acc");
+    fm.color = c; gm.color = c; fm.opacity = .26 * op; gm.opacity = .5 * op;
+    floor.visible = op > 0; for (const e of edges) e.visible = op > 0 && cam.grow > .1;
+    return Math.abs(want - op) > 0 || (!on && now < glowUntil);
+  };
+  return ob;
+}
+const easeOut = (p) => 1 - Math.pow(1 - p, 3);
+
 function applyTheme() {
   if (!renderer) return;
-  const c = (n) => new THREE.Color(cssVar(n)).convertSRGBToLinear();
-  const wall = c("--wall"), top = c("--wall-top"), edge = c("--wall-edge"), glass = c("--glass"), leaf = c("--leaf");
-  for (const it of items) {
-    if (it.kind === "glass") it.mesh.material.color = glass;
-    else if (it.kind === "leaf") it.mesh.material.color = leaf;
-    else { it.mesh.material[0].color = wall; it.mesh.material[2].color = top; it.edges.material.color = edge; }
+  const wall = col("--wall"), top = col("--wall-top"), edge = col("--wall-edge");
+  for (const it of items) { it.mesh.material[0].color = wall; it.mesh.material[2].color = top; it.edges.material.color = edge; }
+  for (const o of objs) {
+    if (o.kind === "door") { o.mat.color = col("--leaf"); o.edges.color = edge; }
+    if (o.kind === "pane") { const g = o.s && o.s.st === "gone"; o.mat.color = g ? col("--text3") : col("--glass"); o.frameMat.color = g ? col("--text3") : edge; }
   }
-  floorMat.color = c("--floor-tint");
+  floorMat.color = col("--floor-tint");
   dirty = true;
 }
 function resize() {
@@ -844,13 +1199,12 @@ function resize() {
   camera.aspect = w / h; camera.updateProjectionMatrix();
   dirty = true;
 }
-
 const ease = (p) => (p < .5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2);
-function animateTo(to, dur = 1100, wallsLate = true) {
+function animateTo(to, dur = 1100) {
   const from = { ...cam };
   if (STILL) { Object.assign(cam, to); dirty = true; return; }
-  if (matchMedia("(prefers-reduced-motion: reduce)").matches) dur = Math.min(dur, 450);
-  anim = { from, to, t0: performance.now(), dur, up: to.grow > from.grow, wallsLate };
+  if (RM()) dur = Math.min(dur, 450);
+  anim = { from, to, t0: performance.now(), dur, up: to.grow > from.grow };
 }
 function step(now) {
   if (!anim) return;
@@ -859,54 +1213,49 @@ function step(now) {
   const dy = ((b.yaw - a.yaw + 540) % 360 + 360) % 360 - 180;
   cam.yaw = a.yaw + dy * e; cam.pitch = a.pitch + (b.pitch - a.pitch) * e; cam.dist = a.dist + (b.dist - a.dist) * e;
   cam.tx = a.tx + (b.tx - a.tx) * e; cam.tz = a.tz + (b.tz - a.tz) * e;
-  // Wände: beim Kippen wachsen sie ab einem Viertel aus dem Boden; zurück sinken sie zuerst, dann richtet sich die Kamera auf
   const cl = (v) => Math.min(1, Math.max(0, v));
+  // Wände wachsen ab einem Viertel aus dem Boden; zurück sinken sie zuerst, dann richtet sich die Kamera auf
   if (anim.up) cam.grow = a.grow + (b.grow - a.grow) * ease(cl((p - .22) / .78));
   else if (b.grow < a.grow) cam.grow = b.grow + (a.grow - b.grow) * (1 - ease(cl(p / .6)));
   else cam.grow = b.grow;
-  if (p >= 1) { anim = null; }
+  if (p >= 1) anim = null;
   dirty = true;
 }
-
 function placeCamera() {
   const p = cam.pitch * DEG, y = cam.yaw * DEG;
   camera.position.set(cam.tx + cam.dist * Math.cos(p) * Math.sin(y), cam.dist * Math.sin(p), cam.tz + cam.dist * Math.cos(p) * Math.cos(y));
-  camera.up.set(0, 1, 0);
-  camera.lookAt(cam.tx, 0, cam.tz);
-  camera.updateMatrixWorld();
-}
-function heights(it) {
-  const cap = st.wallMode === "low" ? O.LOW_M / D.mpu : Infinity;
-  const a = Math.min(it.y0, cap), b = Math.min(it.y1, cap);
-  return [a, b];
+  camera.up.set(0, 1, 0); camera.lookAt(cam.tx, 0, cam.tz); camera.updateMatrixWorld();
 }
 function updateItems() {
   const front = st.wallMode === "front" && cam.pitch < 80;
   const yr = cam.yaw * DEG, cx = Math.sin(yr), cz = Math.cos(yr), R = Math.max(W, H) / 2;
+  const cap = st.wallMode === "low" ? O.LOW_M / cur().D.mpu : Infinity;
   let busy = false;
   for (const it of items) {
-    const hid = it.piece != null && st.hidden.has(it.piece);
-    const [a, b] = heights(it);
+    const hid = it.piece != null && cur().model.hidden.has(it.piece);
+    const a = Math.min(it.y0, cap), b = Math.min(it.y1, cap);
     const vis = !hid && cam.grow > 0.01 && b - a > 0.5;
     it.mesh.visible = vis;
     if (!vis) continue;
     it.mesh.scale.y = Math.max(0.01, (b - a) * cam.grow);
     it.mesh.position.y = (a + (b - a) / 2) * cam.grow;
-    if (it.kind === "glass") continue;
-    // Vorne durchsichtig: was zwischen Kamera und Mitte liegt, wird durchscheinend
     const s = ((it.cx - cam.tx) * cx + (it.cz - cam.tz) * cz) / R;
     const want = front && s > 0.06 ? 0.16 : 1;
     it.op += (want - it.op) * (STILL ? 1 : 0.2);
     if (Math.abs(want - it.op) > 0.01) busy = true; else it.op = want;
-    const mats = Array.isArray(it.mesh.material) ? [it.mesh.material[0], it.mesh.material[2]] : [it.mesh.material];
-    for (const m of mats) { m.opacity = it.kind === "leaf" ? Math.min(.95, it.op) : it.op; m.depthWrite = it.op > .98; }
-    if (it.edges) it.edges.material.opacity = it.op * (it.op < 1 ? .6 : 1);
+    for (const m of [it.mesh.material[0], it.mesh.material[2]]) { m.opacity = it.op; m.depthWrite = it.op > .98; }
+    it.edges.material.opacity = it.op * (it.op < 1 ? .6 : 1);
   }
   return busy;
 }
 function loop(now) {
+  const dt = Math.min(.1, (now - (lastT || now)) / 1000); lastT = now;
   step(now);
-  if (dirty || anim) {
+  dyn.scale.y = Math.max(0.001, cam.grow);
+  let live = false;
+  for (const o of objs) if (o.update(now, dt)) live = true;
+  for (const z of zoneObjs) if (z.update(now, dt)) live = true;
+  if (dirty || anim || live) {
     placeCamera();
     const busy = updateItems();
     renderer.render(scene, camera);
@@ -917,49 +1266,55 @@ function loop(now) {
 }
 
 // ---------------------------------------------------------------------------------------------------------------
-// 5. Sensoren als Marken über der Fläche (projiziert), mit Linie zum Boden
+// 5. Sensoren als Marken (projiziert), mit Linie zum Boden
 // ---------------------------------------------------------------------------------------------------------------
 const marks = new Map();
+const BAT = '<span class="bat"><svg viewBox="0 0 13 8"><rect x=".6" y=".6" width="10.4" height="6.8" rx="1.4" fill="none" stroke="#fff" stroke-width="1.2"/><rect x="11.4" y="2.6" width="1.4" height="2.8" fill="#fff"/><rect x="2" y="2" width="2" height="4" fill="#fff"/></svg></span>';
+function markHtml(s, go) {
+  const body = s.kind === "measure" ? `<span>${valTxt(s)}</span>` : s.kind === "lock" ? lockSvg(s.st !== "locked", go) : `<svg class="i" viewBox="0 0 24 24">${ICON[s.kind]}</svg>`;
+  return body + (isFault(s) ? '<span class="flt">!</span>' : "") + (s.bat != null && s.bat < 15 ? BAT : "");
+}
+function markCls(s) {
+  return "mk" + (s.kind === "measure" ? " val" : "") + (isFault(s) ? " gone" : isDanger(s) ? " alarm" : s.kind === "measure" && s.st === "high" ? " rule" : isOn(s) ? " warn" : "") + (s.kind === "motion" && s.st === "active" ? " pulse" : "");
+}
 function buildMarkers() {
+  for (const m of marks.values()) { m.el.remove(); m.ln.remove(); m.dot.remove(); }
+  marks.clear();
   const svg = $("#lines");
-  for (const s of SENSORS) {
+  for (const s of cur().sensors) {
     const b = document.createElement("button");
-    b.className = "mk" + (s.st === "open" || s.st === "active" ? " warn" : "") + (s.st === "active" ? " pulse" : "") + (s.st === "gone" ? " gone" : "");
-    b.setAttribute("aria-label", `${s.name}: ${s.txt}`);
-    b.innerHTML = `<svg class="i" viewBox="0 0 24 24">${ICON[s.kind]}</svg>` + (s.st === "gone" ? '<span class="flt">!</span>' : "") +
-      (s.bat != null && s.bat < 15 ? '<span class="bat"><svg viewBox="0 0 13 8"><rect x=".6" y=".6" width="10.4" height="6.8" rx="1.4" fill="none" stroke="#fff" stroke-width="1.2"/><rect x="11.4" y="2.6" width="1.4" height="2.8" fill="#fff"/><rect x="2" y="2" width="2" height="4" fill="#fff"/></svg></span>' : "");
     b.addEventListener("click", (e) => { e.stopPropagation(); openTip(st.tip === s.id ? null : s.id); });
     b.addEventListener("pointerdown", (e) => e.stopPropagation());
     b.addEventListener("pointerup", (e) => e.stopPropagation());
     vp.appendChild(b);
-    const ln = document.createElementNS("http://www.w3.org/2000/svg", "line");
-    const dot = document.createElementNS("http://www.w3.org/2000/svg", "circle"); dot.setAttribute("r", "2.5");
+    const ln = document.createElementNS("http://www.w3.org/2000/svg", "line"), dot = document.createElementNS("http://www.w3.org/2000/svg", "circle"); dot.setAttribute("r", "2.5");
     svg.append(ln, dot);
     marks.set(s.id, { s, el: b, ln, dot });
+    paintMark(s, false);
   }
 }
-function project(x, y, z) {
-  _v.set(x - W / 2, y, z - H / 2).project(camera);
-  return [(_v.x + 1) / 2 * vp.clientWidth, (1 - _v.y) / 2 * vp.clientHeight, _v.z];
+function paintMark(s, go) {
+  const m = marks.get(s.id); if (!m) return;
+  m.el.className = markCls(s);
+  m.el.innerHTML = markHtml(s, go);
+  m.el.setAttribute("aria-label", `${s.name}: ${stateTxt(s)}`);
 }
-// Verdeckt eine (nicht durchsichtige) Wand den Sensor, tritt seine Marke zurück; die eigene Wand (Tür- und Fensterkontakte) zählt nie
-let ray;
+function project(x, y, z) { _v.set(x - W / 2, y, z - H / 2).project(camera); return [(_v.x + 1) / 2 * vp.clientWidth, (1 - _v.y) / 2 * vp.clientHeight, _v.z]; }
 function hiddenBehind(s, hy, targets) {
   if (!targets.length) return false;
-  ray = ray || new THREE.Raycaster();
-  const p = new THREE.Vector3(s.x - W / 2, hy, s.y - H / 2), dir = p.clone().sub(camera.position), d = dir.length();
+  const p = w3(s.x, s.y, hy), dir = p.clone().sub(camera.position), d = dir.length();
   ray.set(camera.position, dir.normalize()); ray.far = d - 18;
   return ray.intersectObjects(targets, false).length > 0;
 }
 function placeMarkers() {
-  const w = vp.clientWidth, h = vp.clientHeight;
-  const targets = cam.grow > .5 ? items.filter((it) => it.mesh.visible && it.kind !== "glass" && it.op > .5).map((it) => it.mesh) : [];
+  const w = vp.clientWidth, h = vp.clientHeight, P = cur();
+  const targets = cam.grow > .5 ? items.filter((it) => it.mesh.visible && it.op > .5).map((it) => it.mesh) : [];
   for (const { s, el, ln, dot } of marks.values()) {
-    const hy = (s.h / D.mpu) * cam.grow;
+    const hy = (P.model.on ? sensorH(P, s) : 0) * cam.grow;
     const [x, y, z] = project(s.x, hy, s.y), [fx, fy] = project(s.x, 0, s.y);
     const out = z > 1 || x < -20 || y < -20 || x > w + 20 || y > h + 20;
     el.classList.toggle("off", out);
-    el.style.transform = `translate(${x}px, ${y}px)`;
+    el.style.transform = `translate(${x}px, ${y}px)` + (s.kind === "measure" ? " translateX(-50%)" : "");
     el.style.zIndex = String(3 + Math.round((1 - z) * 1000));
     const behind = !out && hiddenBehind(s, hy, targets);
     el.classList.toggle("behind", behind);
@@ -968,6 +1323,7 @@ function placeMarkers() {
     ln.style.display = dot.style.display = show ? "" : "none";
     if (show) { ln.setAttribute("x1", x); ln.setAttribute("y1", y); ln.setAttribute("x2", fx); ln.setAttribute("y2", fy); dot.setAttribute("cx", fx); dot.setAttribute("cy", fy); }
     el.classList.toggle("picked", st.tip === s.id);
+    el.dataset.x = x; el.dataset.y = y;
   }
   placeTip();
 }
@@ -975,109 +1331,106 @@ function openTip(id) {
   st.tip = id;
   const tip = $("#tip");
   if (!id) { tip.hidden = true; dirty = true; return; }
-  const s = SENSORS.find((x) => x.id === id);
-  const col = s.st === "gone" ? "var(--err)" : s.st === "open" || s.st === "active" ? "var(--acc)" : "var(--ok)";
-  tip.innerHTML = `<b>${s.name}</b><div class="st"><span class="dot" style="background:${col}"></span>${s.txt}</div>
+  const P = cur(), s = P.sensors.find((x) => x.id === id);
+  if (!s) { st.tip = null; tip.hidden = true; return; }
+  const c = isFault(s) ? "var(--err)" : isDanger(s) ? "var(--err)" : s.st === "high" ? "var(--warn)" : isOn(s) ? "var(--acc)" : "var(--ok)";
+  const link = s.link != null ? P.D.openings[s.link].name || "Öffnung" : null;
+  tip.innerHTML = `<b>${s.name}</b><div class="st"><span class="dot" style="background:${c}"></span>${stateTxt(s)}</div>
     <div class="row"><span>Zustand</span><span>${s.since}</span></div>
     <div class="row"><span>Batterie</span><span style="${s.bat != null && s.bat < 15 ? "color:var(--warn-text);font-weight:600" : ""}">${s.bat == null ? "–" : s.bat + " %"}</span></div>
-    <div class="row"><span>Höhe</span><span>${s.h.toFixed(1).replace(".", ",")} m (${KIND_TXT[s.kind]})</span></div>`;
-  tip.hidden = false;
-  dirty = true;
+    ${link ? `<div class="row"><span>Im Modell</span><span>${link}</span></div>` : ""}
+    <div class="row"><span>Höhe</span><span>${f1(sensorH(P, s) * P.D.mpu, 2)} m (${KIND_TXT[s.kind]})</span></div>`;
+  tip.hidden = false; dirty = true;
 }
 function placeTip() {
   const tip = $("#tip");
   if (tip.hidden || !st.tip) return;
-  const m = marks.get(st.tip), w = vp.clientWidth, h = vp.clientHeight;
-  const r = m.el.style.transform.match(/translate\(([-\d.]+)px, ([-\d.]+)px\)/);
-  if (!r) return;
-  const x = +r[1], y = +r[2], tw = tip.offsetWidth, th = tip.offsetHeight;
-  let left = Math.min(Math.max(8, x - tw / 2), w - tw - 8), top = y - th - 24;
+  const m = marks.get(st.tip); if (!m) return;
+  const w = vp.clientWidth, h = vp.clientHeight, x = +m.el.dataset.x, y = +m.el.dataset.y, tw = tip.offsetWidth, th = tip.offsetHeight;
+  const left = Math.min(Math.max(8, x - tw / 2), w - tw - 8); let top = y - th - 24;
   if (top < 8) top = y + 24;
   if (top + th > h - 8) top = Math.max(8, h - th - 8);
   tip.style.left = left + "px"; tip.style.top = top + "px";
 }
 
 // ---------------------------------------------------------------------------------------------------------------
-// 6. Bedienung: Schloss, 2D/3D, Zoom, Drehen, Zwei-Finger-Zoom, Doppeltipp
+// 6. Ansicht: Schloss, 2D/3D, Zoom, Drehen, gemerkte Ansicht, Standard des Stockwerks
 // ---------------------------------------------------------------------------------------------------------------
+let lockGo = false;
 function render() {
+  const P = cur();
   plcard.classList.toggle("locked-open", st.unlocked);
   plcard.classList.toggle("is3d", st.is3d);
   const lb = $("#lockBtn");
-  lb.innerHTML = st.unlocked ? LOCK_OPEN : LOCK_SHUT;
+  lb.innerHTML = lockSvg(st.unlocked, lockGo); lockGo = false;
   lb.classList.toggle("open", st.unlocked);
   lb.setAttribute("aria-label", st.unlocked ? "Ansicht sperren" : "Ansicht entsperren"); lb.title = lb.getAttribute("aria-label");
-  const can3d = st.unlocked && st.model;
-  $("#dimSeg").style.display = can3d && st.variant === "a" ? "inline-grid" : "none";
-  $("#dimBtn").style.display = can3d && st.variant === "b" ? "inline-flex" : "none";
-  $("#dimBtn").setAttribute("aria-pressed", String(st.is3d));
+  $("#dimSeg").style.display = st.unlocked && P.model.on ? "inline-grid" : "none";
   segSet($("#dimSeg"), st.is3d ? "3d" : "2d");
   vp.classList.toggle("three", st.is3d);
-  sizeVp();
+  vp.classList.toggle("free", st.is3d && st.unlocked);
   vp.classList.toggle("pan", st.unlocked && !st.is3d);
+  sizeVp();
   $("#zoomOut").textContent = Math.round(st.zoom * 100) + " %";
   requestAnimationFrame(() => allSegs().forEach((s) => segSync(s)));
 }
+function goView(v, dur = 900) { st.is3d = v.mode === "3d"; st.zoom = v.zoom || 1; animateTo(camFor(v), dur); render(); }
 function setLock(open) {
   st.unlocked = open;
-  if (!open && st.is3d) set3d(false); // Schloss zu: zurück zur ruhigen 2D-Ansicht
-  if (!open) { st.zoom = 1; animateTo(view2d(), 500); }
-  render();
+  // Schloss zu: die gemerkte Ansicht dieses Geräts, sonst der Standard des Stockwerks (auch 2D oder 3D und Blickwinkel)
+  if (!open) goView(activeView(cur()), 800);
+  lockGo = true; render();
 }
 function set3d(on) {
-  if (on && !st.model) return;
-  st.is3d = on; st.zoom = 1;
-  animateTo(on ? view3d() : view2d(), on ? 1150 : 950);
-  render();
+  const P = cur();
+  if (on && !P.model.on) return;
+  const base = activeView(P).mode === "3d" ? activeView(P) : { ...P.std, mode: "3d" };
+  goView(on ? { ...base, zoom: 1, mode: "3d", yaw: base.yaw ?? -28, pitch: base.pitch ?? 50 } : { mode: "2d", zoom: 1 }, on ? 1150 : 950);
 }
 function setZoom(z) {
   st.zoom = Math.min(3, Math.max(0.5, z));
   if (!anim) { cam.dist = (st.is3d ? dist3d() : fitDist()) / st.zoom; dirty = true; }
   $("#zoomOut").textContent = Math.round(st.zoom * 100) + " %";
 }
-function resetView() { st.zoom = 1; animateTo(st.is3d ? view3d() : view2d(), 600); render(); }
+function switchFloor(id) {
+  if (id === st.floor) return;
+  st.floor = id; openTip(null);
+  segSet($("#floorSeg"), id);
+  buildFloor();
+  const v = activeView(cur());
+  st.is3d = v.mode === "3d"; st.zoom = v.zoom || 1;
+  Object.assign(cam, camFor(v)); anim = null;
+  render(); renderEditor();
+}
 
 $("#lockBtn").addEventListener("click", () => setLock(!st.unlocked));
 $("#dimSeg").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) set3d(b.dataset.v === "3d"); });
-$("#dimBtn").addEventListener("click", () => set3d(!st.is3d));
 $("#zoomBar").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) setZoom(Math.round((st.zoom + 0.1 * +b.dataset.z) * 10) / 10); });
 $("#wallSeg").addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; st.wallMode = b.dataset.v; segSet($("#wallSeg"), st.wallMode); dirty = true; });
-$("#saveBtn").addEventListener("click", () => toast("Ansicht auf diesem Gerät gespeichert (im Mockup ohne Wirkung)"));
+$("#saveBtn").addEventListener("click", () => { saved[st.floor] = viewNow(); toast(`Auf diesem Gerät gemerkt (${cur().name}): ${viewTxt(saved[st.floor])}`); });
 $("#editBtn").addEventListener("click", () => { const ed = $("#edcard"); ed.scrollIntoView({ behavior: "smooth", block: "start" }); ed.classList.remove("flash"); void ed.offsetWidth; ed.classList.add("flash"); });
-$("#floorSeg").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b && b.dataset.v === "og") toast("Im Mockup gibt es nur das Erdgeschoss"); });
+$("#floorSeg").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) switchFloor(b.dataset.v); });
 
 const ptrs = new Map();
-let drag = null, lastTap = 0;
+let drag = null, lastTap = 0, pinch = null;
 vp.addEventListener("pointerdown", (e) => {
   ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
-  const moving = st.is3d || (st.unlocked && e.pointerType === "mouse");
+  const moving = st.unlocked && (st.is3d || e.pointerType === "mouse");
   if (!moving) return;
   vp.setPointerCapture(e.pointerId);
-  if (ptrs.size === 1) drag = { x: e.clientX, y: e.clientY, moved: 0 };
-  else drag = null;
+  drag = ptrs.size === 1 ? { x: e.clientX, y: e.clientY, moved: 0 } : null;
   if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), z: st.zoom }; }
-  vp.classList.add("drag");
-  anim = null;
+  vp.classList.add("drag"); anim = null;
 });
-let pinch = null;
 vp.addEventListener("pointermove", (e) => {
   if (!ptrs.has(e.pointerId)) return;
   ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
-  if (ptrs.size === 2 && pinch && st.is3d) {
-    const [a, b] = [...ptrs.values()];
-    setZoom(pinch.z * Math.hypot(a.x - b.x, a.y - b.y) / pinch.d);
-    return;
-  }
+  if (ptrs.size === 2 && pinch && st.is3d) { const [a, b] = [...ptrs.values()]; setZoom(pinch.z * Math.hypot(a.x - b.x, a.y - b.y) / pinch.d); return; }
   if (!drag) return;
   const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
   drag.x = e.clientX; drag.y = e.clientY; drag.moved += Math.abs(dx) + Math.abs(dy);
-  if (st.is3d) {
-    // Drehen wie eine Weltkugel: waagrecht um die Hochachse, senkrecht kippen (nie unter den Boden, nie ganz flach)
-    cam.yaw -= dx * 0.4; cam.pitch = Math.min(88, Math.max(18, cam.pitch + dy * 0.3));
-  } else if (st.unlocked) {
-    const k = (cam.dist * Math.tan((FOV / 2) * DEG) * 2) / vp.clientHeight;
-    cam.tx -= dx * k; cam.tz -= dy * k;
-  }
+  if (st.is3d) { cam.yaw -= dx * 0.4; cam.pitch = Math.min(88, Math.max(18, cam.pitch + dy * 0.3)); } // wie eine Weltkugel, nie unter den Boden
+  else { const k = (cam.dist * Math.tan((FOV / 2) * DEG) * 2) / vp.clientHeight; cam.tx -= dx * k; cam.tz -= dy * k; }
   dirty = true;
 });
 const up = (e) => {
@@ -1085,168 +1438,224 @@ const up = (e) => {
   if (ptrs.size < 2) pinch = null;
   if (drag && drag.moved < 6 && ptrs.size === 0) {
     const now = performance.now();
-    if (now - lastTap < 320 && st.is3d) { resetView(); lastTap = 0; } else { lastTap = now; openTip(null); }
-  } else if (!drag && ptrs.size === 0 && !st.is3d) openTip(null);
+    if (now - lastTap < 320 && st.is3d) { goView(saved[st.floor]?.mode === "3d" ? saved[st.floor] : { ...cur().std, mode: "3d" }, 600); lastTap = 0; } else { lastTap = now; openTip(null); }
+  } else if (!drag && ptrs.size === 0) openTip(null);
   if (ptrs.size === 0) { drag = null; vp.classList.remove("drag"); }
 };
 vp.addEventListener("pointerup", up);
 vp.addEventListener("pointercancel", up);
-vp.addEventListener("wheel", (e) => {
-  if (!(st.is3d || st.unlocked)) return; // gesperrt: das Mausrad scrollt die Seite
-  e.preventDefault();
-  setZoom(st.zoom * Math.exp(-e.deltaY * 0.0015));
-}, { passive: false });
+vp.addEventListener("wheel", (e) => { if (!st.unlocked) return; e.preventDefault(); setZoom(st.zoom * Math.exp(-e.deltaY * 0.0015)); }, { passive: false });
 
 // ---------------------------------------------------------------------------------------------------------------
-// 7. Editor-Ausschnitt: erkannte Wandstücke, Öffnungen, Ausblenden
+// 7. Ereignisse (Mockup-Steuerung)
+// ---------------------------------------------------------------------------------------------------------------
+const EVS = [
+  { k: "door", s: "door", icon: ICON.door, label: "Haustür", on: (s) => s.st === "open", set: (s, v) => { s.st = v ? "open" : "closed"; }, txt: (v) => (v ? "offen" : "zu") },
+  { k: "terr", s: "terr", icon: ICON.door, label: "Terrassentür", on: (s) => s.st === "open", set: (s, v) => { s.st = v ? "open" : "closed"; }, txt: (v) => (v ? "offen" : "zu") },
+  { k: "win", s: "winW", icon: ICON.window, label: "Fenster Wohnen", on: (s) => s.st === "open", set: (s, v) => { s.st = v ? "open" : "closed"; }, txt: (v) => (v ? "gekippt" : "zu") },
+  { k: "lock", s: "lock", lock: true, label: "Schloss Haustür", on: (s) => s.st === "unlocked", set: (s, v) => { s.st = v ? "unlocked" : "locked"; }, txt: (v) => (v ? "entriegelt" : "verriegelt") },
+  { k: "jam", s: "lock", lock: true, cls: "danger", label: "Schloss", on: (s) => s.st === "jammed", set: (s, v) => { s.st = v ? "jammed" : "locked"; }, txt: (v) => (v ? "blockiert" : "nicht blockiert") },
+  { k: "smoke", s: "smoke", icon: ICON.smoke, cls: "danger", label: "Rauch Küche", on: (s) => s.st === "alarm", set: (s, v) => { s.st = v ? "alarm" : "ok"; }, txt: (v) => (v ? "Alarm" : "ruhig") },
+  { k: "water", s: "water", icon: ICON.water, cls: "danger", label: "Wasser Bad", on: (s) => s.st === "alarm", set: (s, v) => { s.st = v ? "alarm" : "ok"; }, txt: (v) => (v ? "Alarm" : "trocken") },
+  { k: "motion", s: "motF", icon: ICON.motion, label: "Bewegung Flur", on: (s) => s.st === "active", set: (s, v) => { s.st = v ? "active" : "idle"; }, txt: (v) => (v ? "erkannt" : "keine") },
+  { k: "co2", s: "co2", icon: ICON.measure, cls: "rule", label: "CO2 hoch", on: (s) => s.st === "high", set: (s, v) => { s.st = v ? "high" : "ok"; s.val = v ? 1480 : 640; }, txt: (v) => (v ? "1480 ppm" : "640 ppm") },
+];
+const egS = (id) => PLANS.eg.sensors.find((s) => s.id === id);
+function renderEvs() {
+  $("#evs").innerHTML = EVS.map((e) => {
+    const s = egS(e.s), v = e.on(s);
+    const ic = e.lock ? lockSvg(e.k === "lock" ? v : false, false) : `<svg class="i" viewBox="0 0 24 24">${e.icon}</svg>`;
+    return `<button class="ev ${e.cls || ""}" data-ev="${e.k}" aria-pressed="${v}">${ic}${e.label} <em>${e.txt(v)}</em></button>`;
+  }).join("");
+}
+function fire(k, val) {
+  if (st.floor !== "eg") switchFloor("eg");
+  const e = EVS.find((x) => x.k === k), s = egS(e.s), v = val ?? !e.on(s);
+  if (e.on(s) === v) return;
+  const wasLock = s.kind === "lock" ? s.st : null;
+  e.set(s, v); s.since = clock();
+  paintMark(s, s.kind === "lock" && wasLock !== s.st);
+  if (st.tip === s.id) openTip(s.id);
+  renderEvs(); dirty = true;
+  if (s.kind === "lock") applyTheme();
+}
+$("#evs").addEventListener("click", (e) => { const b = e.target.closest("[data-ev]"); if (b) fire(b.dataset.ev); });
+function calm() { for (const e of EVS) { const s = egS(e.s); if (e.on(s)) fire(e.k, false); } }
+$("#resetEv").addEventListener("click", calm);
+let demoRun = 0;
+$("#demoBtn").addEventListener("click", async () => {
+  const id = ++demoRun, btn = $("#demoBtn"); btn.disabled = true;
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  const go = async (k, v, ms) => { if (id !== demoRun) return; fire(k, v); await wait(ms); };
+  plcard.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  if (st.floor !== "eg") switchFloor("eg");
+  calm();
+  if (!st.is3d) { goView(activeView(PLANS.eg).mode === "3d" ? activeView(PLANS.eg) : { ...PLANS.eg.std, mode: "3d" }, 1100); await wait(1300); }
+  await go("lock", true, 900); await go("door", true, 1300); await go("motion", true, 1800);
+  await go("door", false, 900); await go("lock", false, 1000); await go("motion", false, 400);
+  await go("win", true, 1200); await go("co2", true, 1400); await go("water", true, 2600);
+  await go("smoke", true, 4200);
+  await go("jam", true, 1600);
+  calm();
+  btn.disabled = false;
+});
+
+// ---------------------------------------------------------------------------------------------------------------
+// 8. Editor-Kapitel "3D-Modell" (gilt für das gewählte Stockwerk)
 // ---------------------------------------------------------------------------------------------------------------
 const edmap = $("#edmap"), edcv = $("#edcv");
 let edHover = -1;
-function edDraw() {
-  const w = edmap.clientWidth, h = edmap.clientHeight, dpr = Math.min(2, window.devicePixelRatio || 1);
-  if (!w) return;
-  edcv.width = Math.round(w * dpr); edcv.height = Math.round(h * dpr);
-  const c = edcv.getContext("2d"), k = (w / W) * dpr;
-  c.fillStyle = "#fff"; c.fillRect(0, 0, edcv.width, edcv.height);
-  c.globalAlpha = .32; c.drawImage(planCanvas, 0, 0, edcv.width, edcv.height); c.globalAlpha = 1;
-  const acc = cssVar("--acc"), col = { door: cssVar("--door"), window: cssVar("--win"), pass: cssVar("--pass") };
-  const hatch = c.createPattern(hatchTile(dpr), "repeat");
-  D.pieces.forEach((p, i) => {
-    const x = p.x0 * k, y = p.y0 * k, ww = (p.x1 - p.x0) * k, hh = (p.y1 - p.y0) * k;
-    if (st.hidden.has(i)) {
-      c.fillStyle = hatch; c.fillRect(x, y, ww, hh);
-      c.setLineDash([3 * dpr, 2 * dpr]); c.strokeStyle = "#8a9099"; c.lineWidth = 1 * dpr; c.strokeRect(x + .5, y + .5, ww - 1, hh - 1); c.setLineDash([]);
-    } else { c.fillStyle = acc; c.globalAlpha = i === edHover ? 1 : .82; c.fillRect(x, y, ww, hh); c.globalAlpha = 1; }
-    if (i === edHover) { c.strokeStyle = acc; c.lineWidth = 2 * dpr; c.strokeRect(x - 3 * dpr, y - 3 * dpr, ww + 6 * dpr, hh + 6 * dpr); }
-  });
-  for (const o of D.openings) {
-    c.fillStyle = col[o.kind]; c.fillRect(o.x0 * k, o.y0 * k, (o.x1 - o.x0) * k, (o.y1 - o.y0) * k);
-    if (o.kind === "door") {
-      const hg = o.hinge; c.strokeStyle = col.door; c.lineWidth = 1.6 * dpr; c.beginPath();
-      c.moveTo(hg.x * k, hg.y * k); c.lineTo((hg.x + hg.nx * hg.r) * k, (hg.y + hg.ny * hg.r) * k);
-      for (let a = 90; a >= 0; a -= 6) { const r = a * DEG; c.lineTo((hg.x + hg.r * (Math.cos(r) * hg.ux + Math.sin(r) * hg.nx)) * k, (hg.y + hg.r * (Math.cos(r) * hg.uy + Math.sin(r) * hg.ny)) * k); }
-      c.stroke();
-    }
-  }
-}
-function hatchTile(dpr) {
-  const t = document.createElement("canvas"); t.width = t.height = Math.round(6 * dpr);
-  const c = t.getContext("2d"); c.strokeStyle = "#9aa0a8"; c.lineWidth = 1.2 * dpr;
-  c.beginPath(); c.moveTo(0, t.height); c.lineTo(t.width, 0); c.stroke();
-  return t;
-}
-function edPick(e) {
-  const r = edmap.getBoundingClientRect(), k = r.width / W;
-  const ux = (e.clientX - r.left) / k, uy = (e.clientY - r.top) / k, tol = 12 / k;
-  let best = -1, bd = tol, ba = Infinity;
-  D.pieces.forEach((p, i) => {
-    const dx = Math.max(p.x0 - ux, 0, ux - p.x1), dy = Math.max(p.y0 - uy, 0, uy - p.y1), d = Math.hypot(dx, dy), area = (p.x1 - p.x0) * (p.y1 - p.y0);
-    if (d < bd || (d === bd && area < ba)) { bd = d; ba = area; best = i; }
-  });
-  return best;
-}
-function edStats() {
-  const vis = D.pieces.length - st.hidden.size;
-  $("#sWalls").textContent = vis;
+function renderEditor() {
+  const P = cur(), on = P.model.on;
+  $("#edFloor").textContent = "Ausschnitt der Seitenleiste · " + P.name;
+  $("#chapFloor").textContent = "· " + P.name;
+  $("#modelTg").setAttribute("aria-checked", String(on));
+  $("#modelBody").hidden = !on;
+  $("#modelOff").hidden = on;
+  $("#modelOff").textContent = `Kein 3D-Modell für das ${P.name}: die Ansicht bietet nur 2D an. Einschalten erstellt das Modell aus dem Planbild; das Stockwerk startet danach in 3D.`;
+  $("#whRange").value = P.model.wallH; $("#whNum").value = P.model.wallH.toFixed(2);
+  const D = P.D;
+  $("#sWalls").textContent = D.pieces.length - P.model.hidden.size;
   $("#sDoors").textContent = D.openings.filter((o) => o.kind === "door").length;
   $("#sWins").textContent = D.openings.filter((o) => o.kind === "window").length;
   $("#sPass").textContent = D.openings.filter((o) => o.kind === "pass").length;
-  const f = (v, d = 2) => v.toFixed(d).replace(".", ",");
-  $("#scaleTxt").textContent = `Massstab aus der Türbreite geschätzt (Ø ${f(D.doorW, 0)} Einheiten = 0,90 m): 1 m ≈ ${f(1 / D.mpu, 0)} Einheiten, Plan ${f(W * D.mpu, 1)} m breit. Wände 2,50 m, Türsturz 2,05 m, Brüstung 0,90 m.`;
-  $("#hidN").textContent = st.hidden.size ? `${st.hidden.size} ausgeblendet · Antippen blendet wieder ein` : "Wandstück antippen: aus- oder einblenden";
-  $("#showAll").disabled = !st.hidden.size;
+  $("#scaleTxt").textContent = `Massstab aus der Türbreite geschätzt (Ø ${Math.round(D.doorW)} Einheiten = 0,90 m): 1 m ≈ ${Math.round(1 / D.mpu)} Einheiten, Plan ${f1(W * D.mpu)} m breit.`;
+  const linked = D.openings.filter((o) => o.sensors.length);
+  const rest = D.openings.filter((o) => !o.sensors.length && o.kind !== "pass").length;
+  $("#links").innerHTML = linked.map((o) => `<li><span class="ic" style="background:${o.kind === "door" ? "var(--door)" : "var(--win)"}"><svg class="i" viewBox="0 0 24 24">${ICON[o.kind === "door" ? "door" : "window"]}</svg></span><span><b>${o.name || "Öffnung"}</b><span class="arr">←</span>${o.sensors.map((s) => s.name).join(", ")}</span></li>`).join("") || '<li><span></span><span>Keine Öffnung mit Sensor.</span></li>';
+  $("#linksHint").textContent = `Nächste Öffnung passender Art bis ${f1(O.LINK * D.mpu)} m. ${rest} weitere Türen und Fenster ohne Sensor stehen ruhig. Von Hand ändern: später.`;
+  $("#stdTxt").textContent = viewTxt(P.std);
+  $("#hidN").textContent = P.model.hidden.size ? `${P.model.hidden.size} ausgeblendet · Antippen blendet wieder ein` : "Wandstück antippen: aus- oder einblenden";
+  $("#showAll").disabled = !P.model.hidden.size;
+  requestAnimationFrame(edDraw);
+}
+function edDraw() {
+  const P = cur(), D = P.D, w = edmap.clientWidth, h = edmap.clientHeight, dpr = Math.min(2, window.devicePixelRatio || 1);
+  if (!w || !P.model.on) return;
+  edcv.width = Math.round(w * dpr); edcv.height = Math.round(h * dpr);
+  const c = edcv.getContext("2d"), k = (w / W) * dpr;
+  c.fillStyle = "#fff"; c.fillRect(0, 0, edcv.width, edcv.height);
+  c.globalAlpha = .32; c.drawImage(P.canvas, 0, 0, edcv.width, edcv.height); c.globalAlpha = 1;
+  const acc = cssVar("--acc"), cc = { door: cssVar("--door"), window: cssVar("--win"), pass: cssVar("--pass") };
+  const t = document.createElement("canvas"); t.width = t.height = Math.round(6 * dpr);
+  const tc = t.getContext("2d"); tc.strokeStyle = "#9aa0a8"; tc.lineWidth = 1.2 * dpr; tc.beginPath(); tc.moveTo(0, t.height); tc.lineTo(t.width, 0); tc.stroke();
+  const hatch = c.createPattern(t, "repeat");
+  D.pieces.forEach((p, i) => {
+    const x = p.x0 * k, y = p.y0 * k, ww = (p.x1 - p.x0) * k, hh = (p.y1 - p.y0) * k;
+    if (P.model.hidden.has(i)) { c.fillStyle = hatch; c.fillRect(x, y, ww, hh); c.setLineDash([3 * dpr, 2 * dpr]); c.strokeStyle = "#8a9099"; c.lineWidth = dpr; c.strokeRect(x + .5, y + .5, ww - 1, hh - 1); c.setLineDash([]); }
+    else { c.fillStyle = acc; c.globalAlpha = i === edHover ? 1 : .82; c.fillRect(x, y, ww, hh); c.globalAlpha = 1; }
+    if (i === edHover) { c.strokeStyle = acc; c.lineWidth = 2 * dpr; c.strokeRect(x - 3 * dpr, y - 3 * dpr, ww + 6 * dpr, hh + 6 * dpr); }
+  });
+  for (const o of D.openings) {
+    c.fillStyle = cc[o.kind]; c.fillRect(o.x0 * k, o.y0 * k, (o.x1 - o.x0) * k, (o.y1 - o.y0) * k);
+    if (o.kind === "door") arc(c, o.hinge, k, cc.door, 1.6 * dpr);
+  }
+}
+function arc(c, hg, k, color, lw) {
+  c.strokeStyle = color; c.lineWidth = lw; c.beginPath();
+  c.moveTo(hg.x * k, hg.y * k); c.lineTo((hg.x + hg.nx * hg.r) * k, (hg.y + hg.ny * hg.r) * k);
+  for (let a = 90; a >= 0; a -= 6) { const r = a * DEG; c.lineTo((hg.x + hg.r * (Math.cos(r) * hg.ux + Math.sin(r) * hg.nx)) * k, (hg.y + hg.r * (Math.cos(r) * hg.uy + Math.sin(r) * hg.ny)) * k); }
+  c.stroke();
+}
+function edPick(e) {
+  const r = edmap.getBoundingClientRect(), k = r.width / W, ux = (e.clientX - r.left) / k, uy = (e.clientY - r.top) / k;
+  let best = -1, bd = 12 / k, ba = Infinity;
+  cur().D.pieces.forEach((p, i) => {
+    const d = Math.hypot(Math.max(p.x0 - ux, 0, ux - p.x1), Math.max(p.y0 - uy, 0, uy - p.y1)), area = (p.x1 - p.x0) * (p.y1 - p.y0);
+    if (d < bd || (d === bd && area < ba)) { bd = d; ba = area; best = i; }
+  });
+  return best;
 }
 edmap.addEventListener("pointermove", (e) => { if (e.pointerType !== "mouse") return; const i = edPick(e); if (i !== edHover) { edHover = i; edDraw(); } });
 edmap.addEventListener("pointerleave", () => { if (edHover !== -1) { edHover = -1; edDraw(); } });
 edmap.addEventListener("click", (e) => {
   const i = edPick(e); if (i < 0) return;
-  if (st.hidden.has(i)) st.hidden.delete(i); else st.hidden.add(i);
-  toast(st.hidden.has(i) ? "Wandstück ausgeblendet: wirkt sofort im 3D-Modell" : "Wandstück wieder eingeblendet");
-  edDraw(); edStats(); dirty = true;
+  const hid = cur().model.hidden;
+  if (hid.has(i)) hid.delete(i); else hid.add(i);
+  toast(hid.has(i) ? "Wandstück ausgeblendet: wirkt sofort im 3D-Modell" : "Wandstück wieder eingeblendet");
+  renderEditor(); dirty = true;
 });
-$("#showAll").addEventListener("click", () => { st.hidden.clear(); edDraw(); edStats(); dirty = true; toast("Alle Wandstücke wieder eingeblendet"); });
-$("#modelTg").addEventListener("click", (e) => {
-  st.model = !st.model;
-  e.currentTarget.setAttribute("aria-checked", String(st.model));
-  $("#modelBody").hidden = !st.model; $("#modelOff").hidden = st.model;
-  if (!st.model && st.is3d) set3d(false);
-  render();
+$("#showAll").addEventListener("click", () => { cur().model.hidden.clear(); renderEditor(); dirty = true; toast("Alle Wandstücke wieder eingeblendet"); });
+$("#modelTg").addEventListener("click", () => {
+  const P = cur(); P.model.on = !P.model.on;
+  if (P.model.on) {
+    // Wer ein Modell erstellt, dessen Stockwerk startet danach in 3D
+    P.std = { mode: "3d", yaw: -28, pitch: 50, zoom: 1 };
+    toast(`3D-Modell für das ${P.name} erstellt: das Stockwerk startet jetzt in 3D`);
+  } else { P.std = { ...P.std, mode: "2d" }; toast(`3D-Modell für das ${P.name} entfernt: nur 2D`); }
+  buildFloor();
+  goView(st.unlocked && !P.model.on ? { mode: "2d", zoom: st.zoom } : activeView(P), 1100);
+  renderEditor();
+});
+const setWall = (v, fromNum) => {
+  const P = cur(); v = Math.min(4, Math.max(2, Math.round(v * 20) / 20));
+  if (Number.isNaN(v)) return;
+  P.model.wallH = v;
+  $("#whRange").value = v; if (!fromNum) $("#whNum").value = v.toFixed(2);
+  buildFloor();
+};
+$("#whRange").addEventListener("input", (e) => setWall(+e.target.value));
+$("#whNum").addEventListener("change", (e) => { setWall(+e.target.value); e.target.value = cur().model.wallH.toFixed(2); });
+$("#stdBtn").addEventListener("click", () => {
+  const P = cur(); P.std = viewNow();
+  if (!P.model.on) P.std.mode = "2d";
+  renderEditor(); toast(`Standard für das ${P.name}, alle Geräte: ${viewTxt(P.std)}`);
 });
 document.querySelectorAll(".slrow input").forEach((r) => r.addEventListener("input", () => { $("#" + r.dataset.out).textContent = r.value + r.dataset.u; }));
 $("#sideSeg").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b && b.hasAttribute("data-dead")) toast("Im Mockup nur der Reiter \"Planbild\""); });
 
 // ---------------------------------------------------------------------------------------------------------------
-// 8. "So entsteht es": drei Bilder aus der Rechnung
+// 9. "So entsteht es", Thema, Start
 // ---------------------------------------------------------------------------------------------------------------
 function drawHow() {
-  const C = O.CELL;
-  const c1 = $("#h1").getContext("2d"); c1.drawImage(planCanvas, 0, 0, 600, 408);
-  const k = 600 / W;
-  // Wandzellen als zusammengefasste Quader (dieselben wie im 3D-Modell): keine Fugen zwischen den Zellen
-  const grid = (c, g, color) => { c.fillStyle = color; for (const p of D.pieces) c.fillRect(p.x0 * k, p.y0 * k, (p.x1 - p.x0) * k, (p.y1 - p.y0) * k); };
-  const c2 = $("#h2").getContext("2d"); c2.fillStyle = "#fff"; c2.fillRect(0, 0, 600, 408); grid(c2, D.walls, "#3a3f47");
-  const c3 = $("#h3").getContext("2d"); c3.fillStyle = "#fff"; c3.fillRect(0, 0, 600, 408); grid(c3, D.walls, "#c9ced6");
-  const col = { door: "#2e9e4f", window: "#0097b2", pass: "#8a5cd6" };
-  for (const o of D.openings) {
-    c3.fillStyle = col[o.kind]; c3.fillRect(o.x0 * k, o.y0 * k, (o.x1 - o.x0) * k, (o.y1 - o.y0) * k);
-    if (o.kind === "door") {
-      const hg = o.hinge; c3.strokeStyle = col.door; c3.lineWidth = 1.6; c3.beginPath();
-      c3.moveTo(hg.x * k, hg.y * k); c3.lineTo((hg.x + hg.nx * hg.r) * k, (hg.y + hg.ny * hg.r) * k);
-      for (let a = 90; a >= 0; a -= 6) { const r = a * DEG; c3.lineTo((hg.x + hg.r * (Math.cos(r) * hg.ux + Math.sin(r) * hg.nx)) * k, (hg.y + hg.r * (Math.cos(r) * hg.uy + Math.sin(r) * hg.ny)) * k); }
-      c3.stroke();
-    }
-  }
+  const P = PLANS.eg, D = P.D, k = 600 / W;
+  $("#h1").getContext("2d").drawImage(P.canvas, 0, 0, 600, 408);
+  const grid = (c, color) => { c.fillStyle = color; for (const p of D.pieces) c.fillRect(p.x0 * k, p.y0 * k, (p.x1 - p.x0) * k, (p.y1 - p.y0) * k); };
+  const c2 = $("#h2").getContext("2d"); c2.fillStyle = "#fff"; c2.fillRect(0, 0, 600, 408); grid(c2, "#3a3f47");
+  const c3 = $("#h3").getContext("2d"); c3.fillStyle = "#fff"; c3.fillRect(0, 0, 600, 408); grid(c3, "#c9ced6");
+  const cc = { door: "#2e9e4f", window: "#0097b2", pass: "#8a5cd6" };
+  for (const o of D.openings) { c3.fillStyle = cc[o.kind]; c3.fillRect(o.x0 * k, o.y0 * k, (o.x1 - o.x0) * k, (o.y1 - o.y0) * k); if (o.kind === "door") arc(c3, o.hinge, k, cc.door, 1.6); }
   c3.font = "600 12px Roboto, Arial, sans-serif";
-  [["Tür", col.door], ["Fenster", col.window], ["Durchgang", col.pass]].forEach(([t, cc], i) => { const x = 12 + i * 92; c3.fillStyle = cc; c3.fillRect(x, 384, 12, 12); c3.fillStyle = "#333"; c3.fillText(t, x + 17, 394); });
-  $("#msTxt").textContent = `${Math.round(D.ms)} ms (${D.pieces.length} Wandstücke, ${D.openings.length} Öffnungen, Wanddicke ${D.t * C} Einheiten)`;
+  [["Tür", cc.door], ["Fenster", cc.window], ["Durchgang", cc.pass]].forEach(([t, c], i) => { const x = 12 + i * 92; c3.fillStyle = c; c3.fillRect(x, 384, 12, 12); c3.fillStyle = "#333"; c3.fillText(t, x + 17, 394); });
+  $("#msTxt").textContent = `${Math.round(D.ms)} ms (Erdgeschoss: ${D.pieces.length} Wandstücke, ${D.openings.length} Öffnungen)`;
 }
-
-// ---------------------------------------------------------------------------------------------------------------
-// 9. Thema, Vorführen, Start
-// ---------------------------------------------------------------------------------------------------------------
 function setTheme(v) {
   if (v === "auto") document.documentElement.removeAttribute("data-theme"); else document.documentElement.setAttribute("data-theme", v);
-  segSet($("#themeSeg"), v);
-  applyTheme(); edDraw();
+  segSet($("#themeSeg"), v); applyTheme(); edDraw();
 }
 $("#themeSeg").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) setTheme(b.dataset.v); });
 matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => { applyTheme(); edDraw(); });
-$("#varSeg").addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; st.variant = b.dataset.v; segSet($("#varSeg"), st.variant); render(); });
-$("#demoBtn").addEventListener("click", async () => {
-  const btn = $("#demoBtn"); btn.disabled = true;
-  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-  plcard.scrollIntoView({ behavior: "smooth", block: "nearest" });
-  if (st.is3d) { set3d(false); await wait(1100); }
-  if (!st.unlocked) { setLock(true); await wait(700); }
-  set3d(true); await wait(1500);
-  animateTo({ ...cam, yaw: cam.yaw + 120, pitch: 40 }, 3200); await wait(3400);
-  openTip("door"); await wait(1600); openTip(null);
-  animateTo(view3d(), 1200); await wait(1300);
-  btn.disabled = false;
-});
 
 async function start() {
   try { await Promise.race([document.fonts.ready, new Promise((r) => setTimeout(r, 1500))]); } catch (e) { /* Schrift egal */ }
-  planCanvas = document.createElement("canvas"); planCanvas.width = W * S; planCanvas.height = H * S;
-  const ctx = planCanvas.getContext("2d", { willReadFrequently: true });
-  drawPlan(ctx);
-  D = detect(ctx.getImageData(0, 0, planCanvas.width, planCanvas.height));
-  window.__D = D;
+  for (const P of Object.values(PLANS)) {
+    P.canvas = document.createElement("canvas"); P.canvas.width = W * S; P.canvas.height = H * S;
+    const ctx = P.canvas.getContext("2d", { willReadFrequently: true });
+    drawPlan(ctx, P);
+    P.D = detect(ctx.getImageData(0, 0, P.canvas.width, P.canvas.height));
+    linkSensors(P);
+  }
+  window.__P = PLANS;
   // URL-Zustand für Bildschirmfotos
   if (Q.get("theme")) setTheme(Q.get("theme"));
-  if (Q.get("variant") === "b") { st.variant = "b"; segSet($("#varSeg"), "b"); }
-  if (Q.get("hide") === "island") { const i = D.pieces.findIndex((p) => p.x0 <= 690 && p.x1 >= 690 && p.y0 <= 220 && p.y1 >= 220); if (i >= 0) st.hidden.add(i); }
+  if (Q.get("hide") === "island") { const D = PLANS.eg.D, i = D.pieces.findIndex((p) => p.x0 <= 690 && p.x1 >= 690 && p.y0 <= 220 && p.y1 >= 220); if (i >= 0) PLANS.eg.model.hidden.add(i); }
   if (Q.get("walls")) { st.wallMode = Q.get("walls"); segSet($("#wallSeg"), st.wallMode); }
-  edStats(); drawHow();
+  for (const k of (Q.get("ev") || "").split(",").filter(Boolean)) { const e = EVS.find((x) => x.k === k); if (e) e.set(egS(e.s), true); }
+  if (Q.get("floor") === "og") st.floor = "og";
+  segSet($("#floorSeg"), st.floor);
+  renderEvs(); drawHow();
   new ResizeObserver(() => { sizeVp(); edDraw(); allSegs().forEach((s) => segSync(s, true)); }).observe(document.body);
-  edDraw();
+  renderEditor();
   if (!initThree()) { render(); return; }
-  Object.assign(cam, view2d());
-  buildMarkers();
-  if (Q.get("lock") === "1") setLock(true);
-  if (Q.get("view") === "3d") { st.unlocked = true; set3d(true); }
-  if (Q.get("yaw")) { const y = +Q.get("yaw"); if (anim) anim.to.yaw = y; else cam.yaw = y; }
-  if (Q.get("pitch")) { const p = +Q.get("pitch"); if (anim) anim.to.pitch = p; else cam.pitch = p; }
+  buildFloor();
+  const v = activeView(cur());
+  st.is3d = v.mode === "3d"; st.zoom = v.zoom || 1; Object.assign(cam, camFor(v));
+  if (Q.get("lock") === "1") st.unlocked = true;
+  if (Q.get("view")) { st.is3d = Q.get("view") === "3d" && cur().model.on; Object.assign(cam, camFor(st.is3d ? { ...cur().std, mode: "3d" } : { mode: "2d" })); }
+  if (Q.get("yaw")) cam.yaw = +Q.get("yaw");
+  if (Q.get("pitch")) cam.pitch = +Q.get("pitch");
+  if (Q.get("zoom")) { st.zoom = +Q.get("zoom"); cam.dist /= st.zoom; }
+  if (STILL) for (const o of objs) o.prefill && o.prefill();
   if (Q.get("tip")) openTip(Q.get("tip"));
   render();
   allSegs().forEach((s) => segSync(s, true));
