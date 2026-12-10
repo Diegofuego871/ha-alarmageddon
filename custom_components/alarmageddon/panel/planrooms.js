@@ -6,6 +6,9 @@
 // 1. Raster aus Zellen (CELL Planeinheiten); eine Zelle ist Wand, wenn ein Bildpunkt darin deutlich dunkler ist als der helle Grund.
 // 2. Sind die Wände dick, fallen dünne Striche weg (Türbögen, Schraffuren, Möbel, Schrift), lange gerade Linien bleiben (dünne Innenwände); sind alle
 //    Striche dünn, fallen nur kleine freistehende Stücke weg (Schrift).
+// 2a. Türen (2.1.3): an jeder Wandlücke ein Viertelkreis mit der Breite der Lücke an einer Laibung (Doppeltür: zwei halbe), mit Flügel auch in der Ecke;
+//    Bogen und Flügel fallen aus dem Raster, die Lücke der Tür wird geschlossen. Die Wanddicke zählt nach Fläche (viele dünne Linien machen dicke Wände
+//    nicht dünn), lange dünne Linien bleiben nur, wenn sie an einer dicken Wand hängen (ein Möbelstück ist kein Raum).
 // 3. Türen und Fenster werden geschlossen: Lücken bis GAP zwischen zwei langen Wandstücken in derselben Zeile oder Spalte, nie über eine Wand hinweg, die
 //    quer durch die Lücke geht (ein Flur zwischen zwei Zimmern bleibt offen).
 // 4. Räume sind Becken mit grossem Abstand zur Wand (Wasserscheide); zwei Becken wachsen nur über eine breite Verbindung zusammen (NECK), nie mit dem
@@ -32,6 +35,9 @@ export const ROOMS = {
   THICK: 3, // sind die Wände mindestens so dick (Zellen), fallen dünne Striche weg: Türbögen, Türflügel, Schraffuren, Möbel, Schrift
   GAP: 250, // Lücken in einer geraden Wand bis zu dieser Breite (Planeinheiten) werden geschlossen: Türen und Fenster
   RUN_THIN: 10,
+  DOOR_HITS: 0.85, // Tür: so viele Punkte des Viertelkreises (15 bis 75 Grad) müssen auf einem Strich liegen
+  DOOR_EMPTY: 0.3,
+  DOOR_MIN: 20, // kleinere Bögen (Halbmesser in Planeinheiten) sind keine Tür: Möbel, Schrift, Zeichen // ... und höchstens so viele Punkte auf dem inneren Kreis (0,6 Halbmesser): eine Schraffur oder ein dunkler Fleck ist keine Tür
   SMALL: 80, // freistehende Striche, die in keine Richtung länger sind (Planeinheiten), fallen weg: Schrift, Zahlen, kleine Zeichen // ... wenn die Wand auf beiden Seiten der Lücke mindestens so lang ist (Zellen; bei dicken Wänden das Doppelte der Wanddicke) // ein Raum, dessen grösster Kreis kleiner ist als dieser Anteil des mittleren Raums, ist eine Türtasche oder ein Rest unter einer Treppe
   GROW: 40, // jede gerade Kante wächst bis zur Wand, höchstens so weit (Planeinheiten): was ein Fenster oder eine Tür an Fläche abgeschnitten hat, kommt zurück
   GROW_BLOCK: 0.1, // eine Kante wächst nicht weiter, sobald mehr als dieser Anteil ihrer Länge auf Wand oder einen anderen Raum trifft
@@ -82,9 +88,173 @@ export function wallGrid(img, W, H, o = ROOMS) {
   // Dünne Striche: Schrift zuerst weg, sonst schlösse eine Zeile Text über eine Tür hinweg; ein kurzes Wandstück fällt dabei mit weg, die Lücke
   // links und rechts davon schliesst sich dann in einem Zug
   const small = Math.round(o.SMALL / o.CELL);
-  const pre = t >= o.THICK ? thinOut(wall, gw, gh, Math.round(o.LONG / o.CELL)) : dropSmall(wall, gw, gh, small);
-  const closed = closeGaps(pre, gw, gh, Math.round(o.GAP / o.CELL), t >= o.THICK ? 2 * t : o.RUN_THIN, t + 2);
-  return { wall: dropSmall(closed, gw, gh, small), gw, gh, thick: t };
+  const thinned = t >= o.THICK ? thinOut(wall, gw, gh, Math.round(o.LONG / o.CELL)) : dropSmall(wall, gw, gh, small);
+  const minRun = t >= o.THICK ? 2 * t : o.RUN_THIN;
+  // Türflügel und Türbögen sind nie Wand (2.1.3, Meldung des Nutzers 2026-12-10: Türen wurden als runde Wand erkannt): gefunden im ganzen Raster, auch
+  // wenn dünne Striche schon weg sind (dicke Wände), entfernt aus dem Raster ohne dünne Striche
+  const doors = findDoors(wall, gw, gh, Math.round(o.GAP / o.CELL), minRun, o);
+  const pre = shutDoors(clearDoors(thinned, gw, gh, doors), gw, gh, doors, t);
+  const closed = closeGaps(pre, gw, gh, Math.round(o.GAP / o.CELL), minRun, t + 2);
+  return { wall: dropSmall(closed, gw, gh, small), gw, gh, thick: t, doors: doors.map((d) => ({ ...d, x: d.x * o.CELL, y: d.y * o.CELL, r: d.r * o.CELL })) };
+}
+
+// Türen finden: an jeder Lücke zwischen zwei langen Wandstücken einer Zeile (Spalte) wird an beiden Laibungen und auf beiden Seiten der Wand ein
+// Viertelkreis mit der Breite der Lücke als Halbmesser geprüft (bei Doppeltüren die halbe Breite an beiden Laibungen). Eine Tür ist es, wenn fast jeder
+// Punkt des Bogens auf einem Strich liegt (DOOR_HITS) und der Bogen nicht in einer dunklen Fläche liegt (DOOR_EMPTY). Eine gerade Wand schneidet einen
+// Kreis höchstens zweimal: sie wird nie für einen Bogen gehalten. Lage in Zellen (Mitte einer Zelle = ganze Zahl), `u` zeigt der Wand entlang zur
+// anderen Laibung, `n` in den Raum, in den die Tür aufgeht.
+function findDoors(wall, gw, gh, gap, minRun, o) {
+  const at = (x, y) => x >= 0 && y >= 0 && x < gw && y < gh && wall[y * gw + x] === 1;
+  const near = (px, py) => {
+    const x = Math.round(px), y = Math.round(py);
+    for (let dy = -1; dy <= 1; dy += 1) for (let dx = -1; dx <= 1; dx += 1) if (at(x + dx, y + dy)) return true;
+    return false;
+  };
+  const K = 16;
+  const isArc = (d) => {
+    let hits = 0, inner = 0, ring = 0;
+    const pt = (f, c, s) => near(d.x + f * (c * d.ux + s * d.nx), d.y + f * (c * d.uy + s * d.ny));
+    for (let k = 0; k < K; k += 1) {
+      const a = ((15 + (60 * k) / (K - 1)) * Math.PI) / 180, c = Math.cos(a), s = Math.sin(a);
+      if (pt(d.r, c, s)) hits += 1;
+      if (pt(0.6 * d.r, c, s)) inner += 1;
+      // Ein Bogen ist ein dünner Strich: knapp innen und aussen ist es leer (eine Schraffur oder eine Fläche ist überall voll)
+      if (pt(d.r - 3, c, s)) ring += 1;
+      if (pt(d.r + 3, c, s)) ring += 1;
+    }
+    return d.r >= o.DOOR_MIN / o.CELL && hits >= o.DOOR_HITS * K && inner <= o.DOOR_EMPTY * K && ring <= o.DOOR_EMPTY * 2 * K ? hits : 0;
+  };
+  // Der Flügel: eine gerade Linie von der Laibung in den Raum, so lang wie der Halbmesser (gleich daneben oder ein, zwei Zellen in der Lücke)
+  const hasLeaf = (d) => {
+    for (const shift of [0, 1, 2]) {
+      let hits = 0;
+      for (let k = 0; k < 10; k += 1) {
+        const t = (0.15 + 0.08 * k) * d.r;
+        if (near(d.x + shift * d.ux + t * d.nx, d.y + shift * d.uy + t * d.ny)) hits += 1;
+      }
+      if (hits >= 9) return true;
+    }
+    return false;
+  };
+  // Alle Kandidaten mit Güte (Treffer auf dem Bogen, Flügel); am Ende gilt je Tür nur der beste
+  const cands = [];
+  // strict: beide Seiten der Lücke sind lange Wandstücke; sonst (Tür in der Ecke) gilt nur ein Bogen mit Flügel
+  const tryGap = (a, b, line, horiz, strict) => {
+    const w = b - a + 1;
+    if (w < 3) return;
+    // Die Laibung an der Vorderkante der Wand (davor ist frei) passt am besten; Laibungen in der Wand drin sehen denselben Bogen etwas verschoben
+    const front = (d) => !at(Math.floor(d.x - 0.5 * d.ux + 0.5 * d.nx + 0.5), Math.floor(d.y - 0.5 * d.uy + 0.5 * d.ny + 0.5));
+    const score = (d) => {
+      const hits = isArc(d);
+      if (!hits) return 0;
+      const leaf = hasLeaf(d);
+      return strict || leaf ? hits + (leaf ? 4 : 0) + (front(d) ? 3 : 0) : 0;
+    };
+    for (const side of [1, -1]) {
+      const nx = horiz ? 0 : side, ny = horiz ? side : 0;
+      const off = line + side * 0.5; // die Laibung an der Seite der Wand, in die die Tür aufgeht
+      const hinge = (end, dir, r) => (horiz ? { x: end, y: off, ux: dir, uy: 0, nx, ny, r } : { x: off, y: end, ux: 0, uy: dir, nx, ny, r });
+      for (const dr of [0, -1, 1, -2, 2]) {
+        for (const d of [hinge(a - 0.5, 1, w + dr), hinge(b + 0.5, -1, w + dr)]) {
+          const q = score(d);
+          if (q) cands.push({ d, q: q - Math.abs(dr) * 0.5 });
+        }
+      }
+      // Doppeltür: zwei Flügel mit der halben Breite
+      const l = hinge(a - 0.5, 1, w / 2), r = hinge(b + 0.5, -1, w / 2);
+      const ql = score(l), qr = score(r);
+      if (ql && qr) cands.push({ d: l, q: ql }, { d: r, q: qr });
+    }
+  };
+  const scan = (len, lines, cell, horiz) => {
+    // Mindestens eine Seite der Lücke ist ein langes Wandstück; die andere darf eine Wand sein, die die Zeile nur kreuzt (Tür in der Ecke). Der Bogen
+    // entscheidet, nicht die Lücke: an einer Lücke ohne Bogen wird nichts gefunden
+    for (let line = 0; line < lines; line += 1) {
+      let prevEnd = -1, prevLong = false, run = 0;
+      for (let k = 0; k <= len; k += 1) {
+        if (k < len && cell(k, line)) { run += 1; continue; }
+        if (run) {
+          const start = k - run, long = run >= minRun;
+          if (prevEnd >= 0 && (long || prevLong) && start - prevEnd - 1 <= gap) tryGap(prevEnd + 1, start - 1, line, horiz, long && prevLong);
+          prevEnd = k - 1;
+          prevLong = long;
+        }
+        run = 0;
+      }
+    }
+  };
+  scan(gw, gh, (x, y) => at(x, y), true);
+  scan(gh, gw, (y, x) => at(x, y), false);
+  // Je Tür nur der beste Kandidat: dieselbe Tür aus mehreren Zeilen einer dicken Wand, von der anderen Laibung oder der anderen Seite der Wand aus
+  // gesehen fällt weg (eine Tür geht nur zu einer Seite auf)
+  cands.sort((p, q) => q.q - p.q);
+  const doors = [];
+  for (const { d } of cands) {
+    const clash = doors.some((e) => {
+      if (Math.hypot(e.x - d.x, e.y - d.y) <= Math.max(6, 0.5 * e.r)) return true;
+      const along = (d.x - e.x) * e.ux + (d.y - e.y) * e.uy, across = Math.abs((d.x - e.x) * e.nx + (d.y - e.y) * e.ny);
+      return (e.ux === d.ux && e.uy === d.uy) || (e.ux === -d.ux && e.uy === -d.uy) ? along > 0 && along < e.r - 2 && across <= 12 : false;
+    });
+    if (!clash) doors.push(d);
+  }
+  return doors;
+}
+
+// Die Lücke jeder Tür schliessen (von der Laibung über die Breite des Flügels, durch die ganze Wand): auch an einer Tür in der Ecke, deren Lücke nicht
+// zwischen zwei langen Wandstücken liegt (closeGaps schlösse sie nicht)
+function shutDoors(wall, gw, gh, doors, t) {
+  const cell = (px, py) => {
+    const x = Math.floor(px + 0.5), y = Math.floor(py + 0.5);
+    return x >= 0 && y >= 0 && x < gw && y < gh ? y * gw + x : -1;
+  };
+  const src = wall.slice();
+  for (const d of doors) {
+    // So tief, wie die Laibung Wand ist (höchstens die Wanddicke): nie über die Wand hinaus
+    for (let q = 1; q <= Math.max(1, t); q += 1) {
+      const jamb = cell(d.x - 0.5 * d.ux - (q - 0.5) * d.nx, d.y - 0.5 * d.uy - (q - 0.5) * d.ny);
+      if (jamb < 0 || !src[jamb]) break;
+      for (let k = 0; k < Math.round(d.r); k += 1) {
+        const i = cell(d.x + (k + 0.5) * d.ux - (q - 0.5) * d.nx, d.y + (k + 0.5) * d.uy - (q - 0.5) * d.ny);
+        if (i >= 0) wall[i] = 1;
+      }
+    }
+  }
+  return wall;
+}
+
+// Bogen und Flügel jeder Tür aus dem Raster nehmen. Nie die Wand selbst (alles bis 1,5 Zellen vor der Laibung) und nie eine lange gerade Linie, die durch
+// den Bogen oder am Flügel entlang läuft (eine echte Wand: auf der Seite, in die die Tür aufgeht, länger als 1,4 Halbmesser). Gezählt wird nur auf dieser
+// Seite: das Ende eines Bogens setzt oft eine Wand fort, die an der Laibung endet; als Teil dieser Wand bliebe es stehen und sähe aus wie eine Wand quer
+// durch die Lücke (dann bliebe die Tür offen)
+function clearDoors(wall, gw, gh, doors) {
+  if (!doors.length) return wall;
+  const out = wall.slice();
+  for (const d of doors) {
+    const swing = (x, y) => x >= 0 && y >= 0 && x < gw && y < gh && wall[y * gw + x] === 1 && (x - d.x) * d.nx + (y - d.y) * d.ny >= 1.5;
+    const runAt = (x, y, dx, dy) => {
+      let n = 1;
+      for (let k = 1; swing(x + k * dx, y + k * dy); k += 1) n += 1;
+      for (let k = 1; swing(x - k * dx, y - k * dy); k += 1) n += 1;
+      return n;
+    };
+    const R = Math.ceil(d.r) + 3;
+    const cx = Math.round(d.x), cy = Math.round(d.y);
+    for (let y = Math.max(0, cy - R); y <= Math.min(gh - 1, cy + R); y += 1) {
+      for (let x = Math.max(0, cx - R); x <= Math.min(gw - 1, cx + R); x += 1) {
+        if (!wall[y * gw + x]) continue;
+        const dx = x - d.x, dy = y - d.y;
+        const along = dx * d.ux + dy * d.uy, out2 = dx * d.nx + dy * d.ny;
+        if (out2 < 1.5) continue;
+        const onArc = along >= -1.5 && Math.abs(Math.hypot(dx, dy) - d.r) <= 1.6;
+        const onLeaf = Math.abs(along) <= 1.6 && out2 <= d.r + 1.5;
+        if (!onArc && !onLeaf) continue;
+        const long = 1.4 * d.r;
+        if (runAt(x, y, 1, 0) >= long || runAt(x, y, 0, 1) >= long) continue;
+        out[y * gw + x] = 0;
+      }
+    }
+  }
+  return out;
 }
 
 // Freistehende kleine Striche weg (Schrift, Zahlen, Zeichen): zusammenhängende Wandstücke, deren Rahmen in beiden Richtungen kürzer ist als `small`
@@ -149,8 +319,33 @@ function thinOut(wall, gw, gh, long) {
       run = 0;
     }
   };
-  for (let y = 0; y < gh; y += 1) keepRuns(gw, (x) => wall[y * gw + x], (x) => { out[y * gw + x] = 1; });
-  for (let x = 0; x < gw; x += 1) keepRuns(gh, (y) => wall[y * gw + x], (y) => { out[y * gw + x] = 1; });
+  const lines = new Uint8Array(gw * gh);
+  for (let y = 0; y < gh; y += 1) keepRuns(gw, (x) => wall[y * gw + x], (x) => { lines[y * gw + x] = 1; });
+  for (let x = 0; x < gw; x += 1) keepRuns(gh, (y) => wall[y * gw + x], (y) => { lines[y * gw + x] = 1; });
+  // Eine dünne Innenwand hängt an den dicken Wänden; ein Möbelstück (Tisch, Bett, Sofa) steht frei und wäre sonst ein eigener Raum (2.1.3, Bildschirmfoto
+  // des Nutzers 2026-12-10). Lange Linien bleiben darum nur, wenn ihr Stück eine dicke Wand berührt
+  const seen = new Uint8Array(gw * gh);
+  const stack = [];
+  for (let s0 = 0; s0 < lines.length; s0 += 1) {
+    if (!lines[s0] || seen[s0] || out[s0]) continue;
+    const part = [];
+    let touches = false;
+    stack.push(s0);
+    seen[s0] = 1;
+    while (stack.length) {
+      const i = stack.pop();
+      part.push(i);
+      const x = i % gw, y = (i / gw) | 0;
+      for (let dy = -1; dy <= 1; dy += 1) for (let dx = -1; dx <= 1; dx += 1) {
+        const xx = x + dx, yy = y + dy;
+        if (xx < 0 || yy < 0 || xx >= gw || yy >= gh) continue;
+        const j = yy * gw + xx;
+        if (out[j]) touches = true;
+        else if (lines[j] && !seen[j]) { seen[j] = 1; stack.push(j); }
+      }
+    }
+    if (touches) for (const i of part) out[i] = 1;
+  }
   return out;
 }
 
@@ -169,8 +364,10 @@ function thickness(wall, gw, gh) {
   };
   for (let y = 0; y < gh; y += 1) scan(gw, (x) => wall[y * gw + x]);
   for (let x = 0; x < gw; x += 1) scan(gh, (y) => wall[y * gw + x]);
+  // Nach Fläche gewichtet (2.1.3): viele dünne Linien (Geländer, Glaslinien, Möbel, Schrift) machen sonst aus dicken Wänden "dünne", und dünne
+  // Striche blieben als Wand stehen (Möbel als Raum, Bildschirmfoto des Nutzers 2026-12-10)
   let best = 1;
-  for (let v = 1; v <= 40; v += 1) if (hist[v] > hist[best]) best = v;
+  for (let v = 1; v <= 40; v += 1) if (hist[v] * v > hist[best] * best) best = v;
   return best;
 }
 

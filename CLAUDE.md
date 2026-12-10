@@ -494,7 +494,12 @@ Umsetzung:
   "rect" oder "free", Sensoren über `_adoptInto`. **Schon Gezeichnetes wird nie verändert und nie noch einmal vorgeschlagen** (`taken`: ein Raum, der zur Hälfte in einer
   Form liegt, gilt als gezeichnet; `skipped` nennt die Zahl); eine Änderung an einer Form, ein anderes Stockwerk oder ein anderes Bild verwirft die Vorschläge (`_foundFor`).
   Kern: Wandraster, bei dicken Wänden dünne Striche weg (lange gerade bleiben, `LONG`), Lücken in einer Wand schliessen (`closeGaps`, `GAP`, nie über eine Wand, die quer
-  durch die Lücke geht), Becken mit Engstellen, gerade Kanten in die Mitte einer Innenwand und durch eine Aussenwand (`toWallMiddle`). Wer die Regeln in `ROOMS` ändert,
+  durch die Lücke geht), Becken mit Engstellen, gerade Kanten in die Mitte einer Innenwand und durch eine Aussenwand (`toWallMiddle`). **Türen (seit 2.1.3, Bildschirmfotos des Nutzers 2026-12-10: Schwenkfläche als Raum oder Keil):** `findDoors` prüft an jeder Wandlücke (mindestens eine Seite ein langes
+  Wandstück; nur eine Seite lang = Tür in der Ecke, dann nur mit Flügel) einen Viertelkreis mit der Breite der Lücke an einer Laibung (Doppeltür: zwei halbe), dünn
+  (`DOOR_HITS`, `DOOR_EMPTY`, Ring r ± 3 leer, `DOOR_MIN`), je Tür nur der beste Kandidat; `clearDoors` nimmt Bogen und Flügel aus dem Raster (nie die Wand, nie eine
+  lange Linie auf der Schwenkseite), `shutDoors` schliesst die Lücke (nur so tief, wie die Laibung Wand ist). `wallGrid` liefert `doors` (Laibung, `u`, `n`, `r` in
+  Planeinheiten), Grundlage für ein späteres 3D-Modell. Wanddicke nach Fläche gewichtet (`thickness`), lange dünne Linien bleiben nur an einer dicken Wand
+  (`thinOut`: ein Möbelstück ist kein Raum). Testpläne `lineArcs`, `userDoors`. Wer die Regeln in `ROOMS` ändert,
   ergänzt einen Fall in `tests/panel/roomplans.mjs` und der Suite `plrooms-e2e.mjs`. Nicht geprüft: Fotos, Scans, Handskizzen (CHANGELOG und Handbuch sagen es).
 - Fenster "Stockwerke" und Planbild (seit 1.178.0, Meldungen und Wunsch des Nutzers 2026-12-08): die Liste steht in der Reihenfolge der Leiste der Stockwerke
   (`draft.floors`, oberste Zeile = ganz links; bis 1.177.0 umgekehrt "wie im Haus"), "nach oben" = eine Stelle nach links. Der Greifer (`data-pe="floor-grip"`,

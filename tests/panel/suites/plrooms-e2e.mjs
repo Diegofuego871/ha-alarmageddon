@@ -3,7 +3,7 @@
 // über einen Plan mit gezeichneten Formen; was schon gezeichnet ist, bleibt und wird nie noch einmal vorgeschlagen.
 // Teil 1 prüft den Rechenkern (planrooms.js, ohne Browser) an nachgebauten Plänen, Teil 2 den Ablauf im Editor am Beispielplan des Nachbaus.
 import { check, done, launch, open } from "../lib.mjs";
-import { detectRooms, labelPoint } from "../../../custom_components/alarmageddon/panel/planrooms.js";
+import { detectRooms, labelPoint, wallGrid } from "../../../custom_components/alarmageddon/panel/planrooms.js";
 import * as P from "../roomplans.mjs";
 
 const J = JSON.stringify;
@@ -19,7 +19,7 @@ const box = (pts) => [Math.min(...pts.map((p) => p[0])), Math.min(...pts.map((p)
 const near = (a, b, tol) => a.length === b.length && a.every((v, i) => Math.abs(v - b[i]) <= tol);
 
 // ----- Teil 1: Rechenkern -----
-for (const name of ["userLike", "lineDrawing", "cadDouble", "smallScale", "patio", "corridor"]) {
+for (const name of ["userLike", "lineDrawing", "cadDouble", "smallScale", "patio", "corridor", "lineArcs", "userDoors"]) {
   const p = P[name](2);
   const t0 = performance.now();
   const res = detectRooms(p.img, p.W, p.H);
@@ -47,6 +47,31 @@ for (const name of ["userLike", "lineDrawing", "cadDouble", "smallScale", "patio
   // Eine grob von Hand gezeichnete Form genügt (sie deckt die Hälfte des Raums)
   const rough = detectRooms(p.img, p.W, p.H, [[[650, 70], [870, 70], [870, 250], [650, 250]]]);
   check("Kern: eine grob gezeichnete Form über dem Anbau genügt, er wird nicht vorgeschlagen", rough.rooms.length === 3 && rough.skipped === 1 && !rough.rooms.some((r) => near(box(r.pts), [640, 60, 880, 336], 4)), J(rough));
+}
+{
+  // 2.1.3 (Meldung des Nutzers 2026-12-10, Bildschirmfotos): Türflügel und Türbögen sind nie Wand. Die Schwenkfläche wird nie ein eigener Raum und nie ein
+  // Keil in einem Raum; mit Bögen kommen genau dieselben Räume heraus wie ohne
+  const plain = detectRooms(P.lineDrawing(2).img, 1000, 800).rooms.map((r) => r.pts);
+  for (const nat of [2, 1]) {
+    const p = P.lineArcs(nat);
+    const res = detectRooms(p.img, p.W, p.H).rooms.map((r) => r.pts);
+    const g = wallGrid(p.img, p.W, p.H);
+    check(`Kern Strichzeichnung mit Türbögen (${nat}): dieselben Räume wie ohne Bögen, ${p.doors} Türen erkannt`, J(res) === J(plain) && g.doors.length === p.doors, `${J(res)} ${J(g.doors)}`);
+  }
+  // Wie die Bilder des Nutzers: dicke graue Wände, Flügel als schmales Rechteck, viele dünne Linien; Tür in der Ecke und Doppeltür
+  for (const nat of [2, 1]) {
+    const p = P.userDoors(nat);
+    const boxes = detectRooms(p.img, p.W, p.H).rooms.map((r) => box(r.pts));
+    const want = [[100, 100, 506, 406], [506, 100, 900, 406], [100, 406, 506, 700], [506, 406, 900, 700]];
+    check(`Kern Türen wie im Plan des Nutzers (${nat}): genau die vier Räume als Rechtecke (keine Schwenkfläche, kein Möbelstück als Raum)`, boxes.length === 4 && want.every((w, i) => near(boxes[i], w, 2)), J(boxes));
+    const g = wallGrid(p.img, p.W, p.H);
+    const at = (x, y) => g.doors.some((d) => Math.abs(d.x - x) <= 4 && Math.abs(d.y - y) <= 4);
+    check(`Kern Türen wie im Plan des Nutzers (${nat}): ${p.doors} Türen, auch in der Ecke und beide Flügel der Doppeltür`, g.doors.length === p.doors && at(112, 400) && at(640, 412) && at(800, 412), J(g.doors));
+    check(`Kern Türen (${nat}): Halbmesser gleich der Türbreite, Richtung in den Raum, in den die Tür aufgeht`, g.doors.every((d) => d.r >= 76 && d.r <= 86) && g.doors.some((d) => at(112, 400) && d.ny === -1 && d.ux === 1), J(g.doors));
+  }
+  // Ohne Bögen wird nie eine Tür erfunden (Schraffur, Möbel, Lücken ohne Bogen)
+  for (const name of ["lineDrawing", "patio", "corridor"]) check(`Kern ${name}: keine Tür ohne Bogen`, wallGrid(P[name](2).img, 1000, 800).doors.length === 0);
+  check("Kern verkleinerter Plan mit schraffierter Treppe: genau die fünf Türen, keine in der Schraffur", [2, 1].every((nat) => wallGrid(P.smallScale(nat).img, 1000, 800).doors.length === 5));
 }
 {
   // Flur zwischen Zimmern mit Wänden auf gleicher Höhe: der Flur bleibt ein Raum

@@ -127,3 +127,53 @@ export function corridor(nat = 2) {
   for (const [x, a] of [[420, 180], [420, 380], [420, 580], [560, 200], [560, 400], [560, 600]]) c.rect(x, a, x + T, a + 60, 240);
   return { img: c.img(), W, H, expect: 7 };
 }
+// 2.1.3 (Meldung des Nutzers 2026-12-10, Bildschirmfotos: Türen wurden als runde Wand erkannt, die Schwenkfläche sogar als eigener Raum)
+// Strichzeichnung wie lineDrawing, aber jede Tür mit Flügel und Viertelbogen: es müssen dieselben Räume herauskommen
+export function lineArcs(nat = 2) {
+  const W = 1000, H = 800, c = canvas(W, H, nat, 255);
+  const L = (x0, y0, x1, y1) => c.line(x0, y0, x1, y1, 1.5, 20);
+  L(100, 100, 900, 100); L(100, 700, 900, 700); L(100, 100, 100, 700); L(900, 100, 900, 700);
+  L(500, 100, 500, 330); L(500, 400, 500, 700);
+  L(100, 400, 250, 400); L(320, 400, 500, 400);
+  L(500, 450, 720, 450); L(790, 450, 900, 450);
+  L(700, 100, 700, 450);
+  L(500, 330, 570, 330); c.arc(500, 330, 70, 0, Math.PI / 2, 1.5, 20); // Tür 330..400 nach rechts
+  L(250, 400, 250, 470); c.arc(250, 400, 70, 0, Math.PI / 2, 1.5, 20); // Tür 250..320 nach unten
+  L(720, 450, 720, 380); c.arc(720, 450, 70, -Math.PI / 2, 0, 1.5, 20); // Tür 720..790 nach oben
+  return { img: c.img(), W, H, expect: 5, doors: 3 };
+}
+// Wie die Bilder des Nutzers: graue dicke Wände, Türflügel als schmales Rechteck, dünner Bogen, dazu viele dünne Linien (Geländer, Glaslinien, Möbel):
+// damit gelten die Wände als dünn und dünne Striche bleiben stehen. Eine Tür in der Ecke (der Flügel liegt an der Aussenwand) und eine Doppeltür
+export function userDoors(nat = 2) {
+  const W = 1000, H = 800, c = canvas(W, H, nat, 255);
+  const G = 130, F = 228, T = 12, D = 40;
+  c.rect(100, 100, 900, 700, F);
+  const R = (x0, y0, x1, y1) => c.rect(x0, y0, x1, y1, G);
+  R(100, 100, 900, 100 + T); R(100, 700 - T, 900, 700); R(100, 100, 100 + T, 700); R(900 - T, 100, 900, 700);
+  R(100, 400, 900, 400 + T); R(500, 112, 500 + T, 400); R(500, 412, 500 + T, 688);
+  // Flügel als schmales Rechteck (3 breit, hell gefüllt) an der Laibung `hinge`, Bogen zur anderen Laibung
+  const leafH = (x, face, w, s) => { c.rect(x - (s < 0 ? 0 : 0), Math.min(face, face + s * w), x + 3, Math.max(face, face + s * w), D); c.rect(x + 0.8, Math.min(face, face + s * w) + 1, x + 2.2, Math.max(face, face + s * w) - 1, 250); };
+  const doorH = (y0, a, b, up) => {
+    c.rect(a, y0, b, y0 + T, F);
+    const w = b - a, face = up ? y0 : y0 + T, s = up ? -1 : 1;
+    leafH(a, face, w, s);
+    c.arc(a, face, w, up ? -Math.PI / 2 : 0, up ? 0 : Math.PI / 2, 1, D);
+  };
+  const doorV = (x0, a, b, right) => {
+    c.rect(x0, a, x0 + T, b, F);
+    const w = b - a, face = right ? x0 + T : x0, s = right ? 1 : -1;
+    c.rect(Math.min(face, face + s * w), a, Math.max(face, face + s * w), a + 3, D);
+    c.arc(face, a, w, right ? 0 : Math.PI / 2, right ? Math.PI / 2 : Math.PI, 1, D);
+  };
+  doorH(400, 112, 192, true); // in der Ecke: der Flügel liegt an der Aussenwand
+  doorV(500, 520, 600, true); doorH(688, 300, 380, true);
+  // Doppeltür 640..800 nach unten: zwei Flügel mit halber Breite
+  c.rect(640, 400, 800, 412, F);
+  leafH(640, 412, 80, 1); c.arc(640, 412, 80, 0, Math.PI / 2, 1, D);
+  leafH(797, 412, 80, 1); c.arc(800, 412, 80, Math.PI / 2, Math.PI, 1, D);
+  for (const y of [70, 76, 82, 88]) c.line(100, y, 900, y, 1, 60);
+  for (const [a, b] of [[180, 300], [620, 760]]) { c.rect(a, 100, b, 112, 255); for (const y of [100.5, 106, 111.5]) c.line(a, y, b, y, 1, 60); }
+  c.rect(888, 200, 900, 320, 255); for (const x of [888.5, 894, 899.5]) c.line(x, 200, x, 320, 1, 60);
+  for (const [x0, y0, x1, y1] of [[600, 500, 760, 560], [150, 470, 260, 640], [560, 150, 700, 230]]) { c.line(x0, y0, x1, y0, 1, 70); c.line(x0, y1, x1, y1, 1, 70); c.line(x0, y0, x0, y1, 1, 70); c.line(x1, y0, x1, y1, 1, 70); }
+  return { img: c.img(), W, H, expect: 4, doors: 5 };
+}

@@ -12,6 +12,7 @@ die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 ### Behoben
 
 - Angedockt bleiben die Hauptreiter in der Leiste mit dem Menüknopf, bis man selbst nach oben scrollt (Bildschirmaufnahme des Nutzers): ein kürzerer Unterreiter (zum Beispiel "Überwachung" oder "Alarme" im Protokoll nach "Alle Ereignisse") oder eine Seite, die sich neu zeichnete, machte die Seite kürzer, der Browser setzte die Scrollstelle nach oben und die Reiter kamen wieder aus der Leiste. Die Seite bekommt jetzt noch vor dem nächsten Bild unten gerade so viel Platz, die Reiter bleiben in der Leiste.
+- "Räume erkennen" hält Türen nicht mehr für Wände (Bildschirmfotos des Nutzers): die Schwenkfläche einer Tür wurde als eigener Raum vorgeschlagen oder schnitt einen Keil aus einem Raum. Jede Lücke in einer Wand wird jetzt auf einen Viertelkreis geprüft, der so breit ist wie die Lücke und an einer Laibung ansetzt (bei Doppeltüren zwei halbe; mit Türflügel auch direkt in einer Ecke); Bogen und Flügel gelten nicht mehr als Wand, die Lücke der Tür wird geschlossen. Dicke Wände bleiben dick, auch wenn der Plan viele dünne Linien hat (Geländer, Glaslinien, Möbel), und eine lange dünne Linie gilt nur als dünne Wand, wenn sie an einer Wand hängt: ein Tisch oder ein Bett wird nicht mehr als Raum vorgeschlagen.
 
 ## [2.1.2] - 2026-12-10
 

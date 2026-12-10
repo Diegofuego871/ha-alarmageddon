@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 ### Fixed
 
 - Once in the bar with the menu button, the main tabs stay there until you scroll back up yourself (screen recording of the user): choosing a shorter sub-tab (for example "Monitoring" or "Alarms" in the log after "All events"), or a page that drew itself again, shortened the page, the browser moved the scroll position up and the tabs came out of the bar again. The page now gets just enough room at the bottom before the next frame, and the tabs stay in the bar.
+- "Detect rooms" no longer takes doors for walls (screenshots of the user): the swing of a door was proposed as a room of its own or cut a wedge out of a room. Each gap in a wall is now checked for a quarter circle as wide as the gap at one of its jambs (two halves for a double door; with the door leaf also right in a corner); door arc and leaf are no longer walls, and the gap of the door is closed. Thick walls stay thick on plans with many thin lines (railings, glass lines, furniture), and a long thin line counts as a thin wall only if it touches a wall: a table or a bed is no longer proposed as a room.
 
 ## [2.1.2] - 2026-12-10
 
