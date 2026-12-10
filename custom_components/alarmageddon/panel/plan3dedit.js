@@ -8,6 +8,7 @@ const { ic, esc, iconTitle, steadyText, chapter } = await import(`./common.js${V
 
 const UNDO_MAX = 100;
 const TAP_PX = 6; // ab dieser Bewegung (Bildschirmpunkte) ist ein Tippen ein Ziehen
+const HOLD_MS = 450; // so lange gedrückt halten, dann markiert Ziehen in jedem Werkzeug einen Bereich (2.4.0)
 const SNAP_PX = 12; // Enden einer neuen Wand rasten so nah an Wänden ein (Bildschirmpunkte, bei jedem Zoom gleich)
 const AXIS_DEG = 6; // eine fast gerade Wand wird genau waagrecht oder senkrecht
 const HIT_PX = 10; // Toleranz beim Antippen (Bildschirmpunkte)
@@ -248,6 +249,27 @@ export class Plan3dEditUi {
       inner = `<div class="ag-p3-row ag-p3-title"><b>${ic(s.whole && chain.length > 1 ? "link" : "rect", 18)}${title}</b><span class="ag-p3-pill">${info}</span></div>
         ${hidden ? `<p class="ag-t2 ag-small">${t("p3IsHidden")}</p>` : this._heightHtml(p.hcm, wallCm)}
         <div class="ag-p3-btns">${scope}<button class="ag-btn ${hidden ? "" : "ag-p3-danger"}" data-p3="sel-hide">${ic(hidden ? "eye" : "eyeOff", 18)}${t(hidden ? "p3Show" : "p3Remove")}</button></div>`;
+    } else if (s.type === "multi") {
+      const ps = s.pieces.filter((i) => M.pieces[i]), ws = s.walls.filter((i) => M.drawn?.[i]), os = (s.openings || []).filter((i) => M.openings[i]);
+      const n = ps.length + ws.length + os.length;
+      const allHidden = ps.length > 0 && !ws.length && ps.every((i) => M.pieces[i].hidden);
+      const shown = [...ps.filter((i) => !M.pieces[i].hidden).map((i) => M.pieces[i].hcm), ...ws.map((i) => M.drawn[i].hcm)];
+      const own = shown.length > 0 && shown.every(Number.isFinite);
+      const hidden = ps.filter((i) => M.pieces[i].hidden).length;
+      const parts = [ps.length && t(ps.length === 1 ? "p3MarkedPiece1" : "p3MarkedPieces", { count: ps.length }), ws.length && t(ws.length === 1 ? "p3MarkedWall1" : "p3MarkedWalls", { count: ws.length }), os.length && t(os.length === 1 ? "p3MarkedOpening1" : "p3MarkedOpenings", { count: os.length })].filter(Boolean);
+      // Art der Öffnungen: der Reiter ist gewählt, wenn alle dieselbe haben
+      const kinds = new Set(os.map((i) => M.openings[i].kind));
+      const one = kinds.size === 1 ? [...kinds][0] : null;
+      const kindBar = os.length ? `<div class="ag-p3-row"><span class="ag-p3-lab">${t("p3Openings")}</span></div><div class="ag-seg small ${this.narrow ? "ag-pl-stack" : ""}" role="tablist" data-seg="p3kindm">${["door", "window", "pass", "wall"].map((k) => `<button role="tab" data-p3="kind" data-v="${k}" class="${one === k ? "on" : ""}" aria-selected="${one === k}">${ic(KIND_ICON[k], 18)}<span>${t(`pl3dKind_${k}`)}</span></button>`).join("")}</div>
+        <div class="ag-p3-btns"><button class="ag-btn" data-p3="kind-auto" ${os.some((i) => M.openings[i].fixed) ? "" : "disabled"}>${ic("refresh", 18)}${t("p3KindAuto")}</button></div>` : "";
+      const tk = new Set(ws.map((i) => this._thickKind(M.drawn[i].t, M)));
+      const thickBar = ws.length ? `<div class="ag-p3-row"><span class="ag-p3-lab">${t("p3Thick")}</span><div class="ag-seg small" role="tablist" data-seg="p3tm">${["in", "out"].map((k) => `<button role="tab" data-p3="w-thick" data-v="${k}" class="${tk.size === 1 && tk.has(k) ? "on" : ""}" aria-selected="${tk.size === 1 && tk.has(k)}">${ic(k === "in" ? "wallDraw" : "cube", 18)}<span>${t(k === "in" ? "p3Inner" : "p3Outer")}</span></button>`).join("")}</div></div>` : "";
+      const walls = ps.length || ws.length;
+      inner = `<div class="ag-p3-row ag-p3-title"><b>${ic("selectArea", 18)}${t("p3Marked")}</b><span class="ag-p3-pill">${t(n === 1 ? "p3MarkedN1" : "p3MarkedN", { count: n })}</span></div>
+        <p class="ag-t2 ag-small" data-p3-part="parts">${parts.join(" · ")}${hidden && !allHidden ? ` · ${t("p3MarkedHidden", { count: hidden })}` : ""}</p>
+        ${!walls ? "" : allHidden ? `<p class="ag-t2 ag-small">${t("p3IsHidden")}</p>` : this._heightHtml(own ? shown[0] : NaN, wallCm)}
+        ${thickBar}${kindBar}
+        ${walls ? `<div class="ag-p3-btns"><button class="ag-btn ${allHidden ? "" : "ag-p3-danger"}" data-p3="sel-hide">${ic(allHidden ? "eye" : "eyeOff", 18)}${t(allHidden ? "p3Show" : "p3Remove")}</button></div>` : ""}`;
     } else if (s.type === "drawn" && M.drawn?.[s.i]) {
       const w = M.drawn[s.i];
       const len = Math.hypot(w.x1 - w.x0, w.y1 - w.y0) * M.mpu;
@@ -475,7 +497,7 @@ export class Plan3dEditUi {
     const dark = "#0d47a1";
     const px = 1 / s;
     const sel = this.sel;
-    const selPieces = new Set(sel?.type === "piece" ? (sel.whole ? this.p3.chainOf(M, sel.i) : [sel.i]) : []);
+    const { pieces: selPieces, walls: selWalls, openings: selOps } = this._selSets(M);
     const hatch = (() => {
       const c = document.createElement("canvas");
       c.width = c.height = 8;
@@ -519,8 +541,8 @@ export class Plan3dEditUi {
     M.openings.forEach((op, i) => {
       g.fillStyle = op.kind === "wall" ? acc : MAP_COL[op.kind] || acc;
       g.fillRect(op.x0, op.y0, Math.max(2 * px, op.x1 - op.x0), Math.max(2 * px, op.y1 - op.y0));
-      if ((sel?.type === "opening" && sel.i === i) || (this.linking && op.kind !== "wall")) {
-        g.strokeStyle = sel?.type === "opening" && sel.i === i ? "#111" : acc;
+      if (selOps.has(i) || (this.linking && op.kind !== "wall")) {
+        g.strokeStyle = selOps.has(i) ? "#111" : acc;
         g.setLineDash(this.linking ? [4 * px, 3 * px] : []);
         g.lineWidth = 2 * px;
         g.strokeRect(op.x0 - 4 * px, op.y0 - 4 * px, op.x1 - op.x0 + 8 * px, op.y1 - op.y0 + 8 * px);
@@ -538,7 +560,7 @@ export class Plan3dEditUi {
       g.stroke();
     };
     for (const [i, wl] of (M.drawn || []).entries()) {
-      const on = sel?.type === "drawn" && sel.i === i;
+      const on = selWalls.has(i);
       poly(wl.corners, Number.isFinite(wl.hcm) ? hatch : acc, on ? dark : "#01579b");
       for (const [x, y] of [[wl.x0, wl.y0], [wl.x1, wl.y1]]) {
         g.beginPath();
@@ -613,13 +635,26 @@ export class Plan3dEditUi {
         g.fillText(text, mx, my);
       }
     }
-    // Rechteck zum Entfernen
+    // Gedrückt gehalten: ein Ring zeigt, dass Ziehen jetzt markiert
+    if (this._g?.hold && !this.box) {
+      g.beginPath();
+      g.arc(this._g.pt[0], this._g.pt[1], 16 * px, 0, 2 * Math.PI);
+      g.fillStyle = "rgba(30, 136, 229, .16)";
+      g.fill();
+      g.setLineDash([5 * px, 4 * px]);
+      g.strokeStyle = acc;
+      g.lineWidth = 2 * px;
+      g.stroke();
+      g.setLineDash([]);
+    }
+    // Rechteck: rot zum Entfernen, in der Akzentfarbe zum Markieren
     if (this.box) {
       const [x0, y0, x1, y1] = this.box;
-      g.fillStyle = "rgba(229, 72, 77, .08)";
+      const red = !this.boxMark;
+      g.fillStyle = red ? "rgba(229, 72, 77, .08)" : "rgba(30, 136, 229, .08)";
       g.fillRect(Math.min(x0, x1), Math.min(y0, y1), Math.abs(x1 - x0), Math.abs(y1 - y0));
       g.setLineDash([8 * px, 6 * px]);
-      g.strokeStyle = "#e5484d";
+      g.strokeStyle = red ? "#e5484d" : acc;
       g.lineWidth = 2 * px;
       g.strokeRect(Math.min(x0, x1), Math.min(y0, y1), Math.abs(x1 - x0), Math.abs(y1 - y0));
       g.setLineDash([]);
@@ -633,7 +668,9 @@ export class Plan3dEditUi {
   // ----- Gesten auf der Karte -----
 
   _down(e) {
-    if (e.pointerType === "mouse" && e.button !== 0) return;
+    // Maus: links wirkt das Werkzeug, mittlere und rechte Taste verschieben die Karte (Ziehen mit links markiert einen Bereich)
+    if (e.pointerType === "mouse" && ![0, 1, 2].includes(e.button)) return;
+    if (e.pointerType === "mouse" && e.button === 1) e.preventDefault();
     this._pts = this._pts || new Map();
     // Ein erster Finger beginnt immer eine neue Geste: kam das Loslassen eines früheren nie an, gälte der Tipp sonst als zweiter Finger (Zoom)
     if (e.isPrimary) {
@@ -652,7 +689,19 @@ export class Plan3dEditUi {
       return;
     }
     const pt = this._toPlan(e);
-    this._g = { id: e.pointerId, x: e.clientX, y: e.clientY, pt, moved: false, cx: this.view.cx, cy: this.view.cy, shift: e.shiftKey };
+    const pan = e.pointerType === "mouse" && e.button !== 0;
+    this.boxMark = false;
+    this._g = { id: e.pointerId, x: e.clientX, y: e.clientY, pt, moved: false, cx: this.view.cx, cy: this.view.cy, shift: e.shiftKey, pan };
+    if (pan) return;
+    // Gedrückt halten: danach markiert Ziehen einen Bereich, auch beim Zeichnen und Entfernen
+    const g = this._g;
+    g.timer = setTimeout(() => {
+      if (this._g !== g || g.moved) return;
+      g.hold = true;
+      this.drawing = null;
+      try { navigator.vibrate?.(12); } catch { /* ohne Rückmeldung */ }
+      this._drawMap();
+    }, HOLD_MS);
     if (this.tool === "draw" && !this.drawing?.p0) {
       const sn = this._snap(pt);
       this.drawing = { p0: sn.pt, s0: sn.hit, p1: null };
@@ -675,7 +724,8 @@ export class Plan3dEditUi {
     }
     const g = this._g;
     const pt = this._toPlan(e);
-    if (this.tool === "draw" && this.drawing?.p0 && (!g || g.id === e.pointerId || e.pointerType === "mouse")) {
+    if (g && !g.moved && Math.hypot(e.clientX - g.x, e.clientY - g.y) > TAP_PX) clearTimeout(g.timer);
+    if (this.tool === "draw" && this.drawing?.p0 && !g?.pan && !g?.hold && (!g || g.id === e.pointerId || e.pointerType === "mouse")) {
       const sn = this._snap(pt, this.drawing.p0, e.shiftKey);
       this.drawing.p1 = sn.pt;
       this.drawing.s1 = sn.hit;
@@ -686,10 +736,12 @@ export class Plan3dEditUi {
     if (!g || g.id !== e.pointerId) return;
     if (!g.moved && Math.hypot(e.clientX - g.x, e.clientY - g.y) > TAP_PX) g.moved = true;
     if (!g.moved) return;
-    if (this.tool === "erase") {
+    if (!g.pan && (g.hold || this.tool === "erase" || this.tool === "select")) {
+      // Ziehen markiert einen Bereich (Auswählen oder nach Gedrückthalten: zum Bearbeiten; Entfernen: alles darin weg)
       this.box = [g.pt[0], g.pt[1], pt[0], pt[1]];
+      this.boxMark = Boolean(g.hold || this.tool !== "erase");
     } else {
-      // Auswählen: Ziehen verschiebt die Karte
+      // Mittlere oder rechte Maustaste verschiebt die Karte (am Handy zwei Finger)
       const { s } = this._xf();
       this.view.cx = g.cx - (e.clientX - g.x) / s;
       this.view.cy = g.cy - (e.clientY - g.y) / s;
@@ -705,6 +757,7 @@ export class Plan3dEditUi {
     }
     const g = this._g;
     if (!g || g.id !== e.pointerId) return;
+    clearTimeout(g.timer);
     this._g = null;
     if (cancel) {
       this.box = null;
@@ -712,7 +765,13 @@ export class Plan3dEditUi {
       this._drawMap();
       return;
     }
+    if (g.pan) return;
     const pt = this._toPlan(e);
+    if (g.hold) {
+      const b = this.box;
+      this.box = null;
+      return b && g.moved ? this._markBox(b) : this._drawMap();
+    }
     if (this.tool === "draw") return this._drawEnd(pt, g.moved, e.shiftKey);
     if (this.tool === "erase") {
       if (g.moved && this.box) {
@@ -722,7 +781,39 @@ export class Plan3dEditUi {
       }
       return this._eraseAt(pt);
     }
+    if (g.moved && this.box) {
+      const b = this.box;
+      this.box = null;
+      return this._markBox(b);
+    }
     if (!g.moved) this._tap(pt);
+  }
+
+  // Bereich markieren (2.4.0): alles im Rechteck ist gewählt; ein einzelnes Stück, ein ganzer Zug oder eine gezeichnete Wand wird wie mit einem Tipp gewählt
+  _markBox(b) {
+    const M = this.model();
+    if (!M) return this._drawMap();
+    const got = this.p3.pickBox(M, ...b);
+    const groups = this.p3.groupsOf(M, got.pieces);
+    const np = got.pieces.length, nw = got.walls.length, no = got.openings.length;
+    if (!np && !nw && !no) this.sel = null;
+    else if (groups.length === 1 && !nw && !no) this.sel = { type: "piece", i: groups[0][0], whole: groups[0][1] };
+    else if (!np && nw === 1 && !no) this.sel = { type: "drawn", i: got.walls[0] };
+    else if (!np && !nw && no === 1) this.sel = { type: "opening", i: got.openings[0] };
+    else this.sel = { type: "multi", pieces: got.pieces, walls: got.walls, openings: got.openings };
+    this.linking = null;
+    this.render();
+  }
+
+  // Wandstücke und gezeichnete Wände der Auswahl (für Hervorheben und Vorschau)
+  _selSets(M) {
+    const s = this.sel;
+    const none = new Set();
+    if (s?.type === "multi") return { pieces: new Set(s.pieces), walls: new Set(s.walls), openings: new Set(s.openings || []) };
+    if (s?.type === "piece") return { pieces: new Set(s.whole ? this.p3.chainOf(M, s.i) : [s.i]), walls: none, openings: none };
+    if (s?.type === "drawn") return { pieces: none, walls: new Set([s.i]), openings: none };
+    if (s?.type === "opening") return { pieces: none, walls: none, openings: new Set([s.i]) };
+    return { pieces: none, walls: none, openings: none };
   }
 
   _wheel(e) {
@@ -899,11 +990,11 @@ export class Plan3dEditUi {
     const list = p3.boxes(M, wallCm);
     // Gewählte Wände in der Akzentfarbe: dieselben Quader, als "sel" gezeichnet
     const sel = this.sel;
-    const pieceSel = new Set(sel?.type === "piece" ? (sel.whole ? p3.chainOf(M, sel.i) : [sel.i]) : []);
+    const { pieces: pieceSel, walls: wallSel } = this._selSets(M);
     const visible = M.pieces.map((p, i) => (p.hidden ? -1 : i)).filter((i) => i >= 0);
     visible.forEach((pi, k) => { if (pieceSel.has(pi)) list[k] = [...list[k].slice(0, 6), "sel", list[k][7]]; });
-    if (sel?.type === "drawn") {
-      const at = list.length - (M.drawn || []).length + sel.i;
+    for (const wi of wallSel) {
+      const at = list.length - (M.drawn || []).length + wi;
       if (list[at]) list[at] = [...list[at].slice(0, 6), "sel", list[at][7]];
     }
     const hs = p3.heights(M, wallCm);
@@ -987,6 +1078,24 @@ export class Plan3dEditUi {
         this.render();
         return true;
       case "sel-hide":
+        if (s?.type === "multi" && G && M) {
+          const ps = s.pieces.filter((i) => M.pieces[i]);
+          const allHidden = ps.length > 0 && !s.walls.length && ps.every((i) => M.pieces[i].hidden);
+          const hide = this.p3.hideMany(this.draft.hide, G, ps, !allHidden);
+          if (hide.length > LIMIT) {
+            this.host._toast(this._t("p3Limit", { n: LIMIT }));
+            return true;
+          }
+          const n = allHidden ? ps.length : ps.filter((i) => !M.pieces[i].hidden).length + s.walls.length;
+          // Gezeichnete Wände werden gelöscht (wie beim Entfernen per Rechteck), die Auswahl bleibt auf den Stücken
+          if (s.walls.length && !allHidden) this.sel = ps.length || s.openings?.length ? { type: "multi", pieces: ps, walls: [], openings: s.openings || [] } : null;
+          this._edit((m) => {
+            m.hide = hide;
+            if (!allHidden) for (const i of [...s.walls].sort((a, c) => c - a)) m.walls = this.p3.removeWall(m.walls, i);
+          });
+          this.host._toast(this._t(allHidden ? "p3Shown" : "p3Erased", { count: n }));
+          return true;
+        }
         if (s?.type === "piece" && G) {
           if ((this.draft.hide || []).length >= LIMIT && !M?.pieces[s.i]?.hidden) {
             this.host._toast(this._t("p3Limit", { n: LIMIT }));
@@ -1004,7 +1113,18 @@ export class Plan3dEditUi {
       case "h-mode": {
         const own = el.dataset.v === "own";
         const wallCm = this.draft.h || this.p3.WALL_H_DEFAULT;
-        if (s?.type === "piece" && G) {
+        if (s?.type === "multi" && G) {
+          const cm = own ? Math.min(wallCm, 100) : null;
+          const next = this.p3.setHeights(this.draft.heights, G, s.pieces, cm);
+          if (next.length > LIMIT) {
+            this.host._toast(this._t("p3Limit", { n: LIMIT }));
+            return true;
+          }
+          this._edit((m) => {
+            m.heights = next;
+            for (const i of s.walls) m.walls = this.p3.setWallHeight(m.walls, i, cm);
+          });
+        } else if (s?.type === "piece" && G) {
           if (own && (this.draft.heights || []).length >= LIMIT) {
             this.host._toast(this._t("p3Limit", { n: LIMIT }));
             return true;
@@ -1014,7 +1134,12 @@ export class Plan3dEditUi {
         return true;
       }
       case "w-thick":
-        if (s?.type === "drawn" && M) {
+        if (s?.type === "multi" && M && s.walls.length) {
+          const tt = this._thick(el.dataset.v, M);
+          this.wallT = el.dataset.v;
+          const set = new Set(s.walls);
+          this._edit((m) => { m.walls = m.walls.map((w, k) => (set.has(k) ? [w[0], w[1], w[2], w[3], tt, ...w.slice(5)] : w)); });
+        } else if (s?.type === "drawn" && M) {
           const tt = this._thick(el.dataset.v, M);
           this.wallT = el.dataset.v;
           this._edit((m) => { m.walls = m.walls.map((w, k) => (k === s.i ? [w[0], w[1], w[2], w[3], tt, ...w.slice(5)] : w)); });
@@ -1022,6 +1147,23 @@ export class Plan3dEditUi {
         return true;
       case "kind":
         if (s?.type === "opening" && M?.openings[s.i]) this._edit((m) => { m.kinds = this.p3.setKind(m.kinds, M.openings[s.i], el.dataset.v, M.openings); });
+        else if (s?.type === "multi" && M) {
+          const os = (s.openings || []).filter((i) => M.openings[i]);
+          let kinds = this.draft.kinds;
+          for (const i of os) kinds = this.p3.setKind(kinds, M.openings[i], el.dataset.v, M.openings);
+          if ((kinds || []).length > LIMIT) {
+            this.host._toast(this._t("p3Limit", { n: LIMIT }));
+            return true;
+          }
+          this._edit((m) => { m.kinds = kinds; });
+        }
+        return true;
+      case "kind-auto":
+        if (s?.type === "multi" && M) {
+          let kinds = this.draft.kinds;
+          for (const i of (s.openings || []).filter((j) => M.openings[j])) kinds = this.p3.setKind(kinds, M.openings[i], M.openings[i].auto, M.openings);
+          this._edit((m) => { m.kinds = kinds; });
+        }
         return true;
       case "link-pick":
         if (s?.type === "mark") {
@@ -1085,6 +1227,11 @@ export class Plan3dEditUi {
     const G = this.geo();
     if (s?.type === "piece" && G) this.draft.heights = this.p3.setHeight(this.draft.heights, G, s.i, s.whole, cm);
     else if (s?.type === "drawn") this.draft.walls = this.p3.setWallHeight(this.draft.walls, s.i, cm);
+    else if (s?.type === "multi" && G) {
+      const next = this.p3.setHeights(this.draft.heights, G, s.pieces, cm);
+      if (next.length <= LIMIT) this.draft.heights = next;
+      for (const i of s.walls) this.draft.walls = this.p3.setWallHeight(this.draft.walls, i, cm);
+    }
     this._tidy();
   }
 
@@ -1101,7 +1248,7 @@ export class Plan3dEditUi {
     if ((ev.key === "Delete" || ev.key === "Backspace") && !/input|textarea/i.test(ev.target.tagName)) {
       const s = this.sel;
       if (s?.type === "drawn") return this._key("sel-del");
-      if (s?.type === "piece") return this._key("sel-hide");
+      if (s?.type === "piece" || s?.type === "multi") return this._key("sel-hide");
     }
     return false;
   }

@@ -7,7 +7,19 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.4.0] - 2026-12-10
+
+### Added
+
+- Window "Edit 3D model": mark an area in every tool (wish of the user). With "Select", dragging draws a rectangle; with "Draw wall" and "Remove", press and hold, then drag (a ring shows that marking has started; a plain drag still draws or removes). Everything inside is selected: wall pieces and openings with their centre inside, drawn walls with both ends inside. A whole wall run inside the rectangle is kept as one point. The selection names its parts ("9 wall pieces · 3 openings") and changes all of them at once: height (room height or own, 0.30 to 4.00 m), remove or show again, kind of the openings (door, window, opening, wall, or "As detected") and the thickness of drawn walls. Each change is one step for "Undo". If the rectangle holds only one piece, run, drawn wall or opening, it is selected as with a tap.
+
+### Changed
+
+- Window "Edit 3D model": with "Select", dragging with one finger or the left mouse button now marks an area instead of moving the map. The map moves with two fingers, the right or middle mouse button, in every tool; the mouse wheel and the zoom bar zoom as before. The hints above the map are shorter.
+
 ## [2.3.1] - 2026-12-10
+
+Not released; included in 2.4.0.
 
 ### Fixed
 
@@ -4071,7 +4083,7 @@ First pre-release: the alarm core with Apple HomeKit support. The graphical setu
 - **Restart:** state, delays and alarm continue after a restart or when the options change. An entry delay that ran out during the restart becomes an alarm. A sensor that comes back from "unavailable" as open does not trigger.
 - **Languages:** English and German.
 
-[2.3.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.3.1
+[2.4.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.4.0
 [2.3.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.3.0
 [2.2.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.2.0
 [2.1.3]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.1.3

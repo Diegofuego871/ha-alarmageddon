@@ -7,7 +7,19 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [2.4.0] - 2026-12-10
+
+### Hinzugefügt
+
+- Fenster "3D-Modell bearbeiten": einen Bereich markieren, in jedem Werkzeug (Wunsch des Nutzers). Mit "Auswählen" zieht Ziehen ein Rechteck auf; mit "Wand zeichnen" und "Entfernen" gedrückt halten und dann ziehen (ein Ring zeigt, dass das Markieren begonnen hat; gewöhnliches Ziehen zeichnet oder entfernt wie bisher). Gewählt ist alles darin: Wandstücke und Öffnungen mit ihrer Mitte darin, gezeichnete Wände mit beiden Enden darin. Ein ganzer Wandzug im Rechteck bleibt ein einziger Punkt. Die Auswahl nennt ihre Teile ("9 Wandstücke · 3 Öffnungen") und ändert alle zugleich: Höhe (Raumhöhe oder eigene, 0,30 bis 4,00 m), entfernen oder wieder zeigen, Art der Öffnungen (Tür, Fenster, Durchgang, Wand oder "Wie erkannt") und die Dicke gezeichneter Wände. Jede Änderung ist ein Schritt für "Rückgängig". Liegt im Rechteck nur ein Stück, ein Zug, eine gezeichnete Wand oder eine Öffnung, ist sie gewählt wie mit einem Tipp.
+
+### Geändert
+
+- Fenster "3D-Modell bearbeiten": mit "Auswählen" markiert Ziehen mit einem Finger oder der linken Maustaste jetzt einen Bereich, statt die Karte zu verschieben. Die Karte verschieben zwei Finger, die rechte oder die mittlere Maustaste, in jedem Werkzeug; Mausrad und Zoomleiste zoomen wie bisher. Die Hinweise über der Karte sind kürzer.
+
 ## [2.3.1] - 2026-12-10
+
+Nicht veröffentlicht; enthalten in 2.4.0.
 
 ### Behoben
 
@@ -4071,7 +4083,7 @@ Erste Vorabversion: der Kern der Alarmanlage mit Unterstützung für Apple HomeK
 - **Neustart:** Zustand, Verzögerungen und Alarm laufen nach einem Neustart oder beim Ändern der Optionen weiter. Eine Eingangsverzögerung, die während des Neustarts abgelaufen ist, wird zum Alarm. Ein Sensor, der aus "nicht verfügbar" als offen zurückkommt, löst nicht aus.
 - **Sprachen:** Englisch und Deutsch.
 
-[2.3.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.3.1
+[2.4.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.4.0
 [2.3.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.3.0
 [2.2.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.2.0
 [2.1.3]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.1.3

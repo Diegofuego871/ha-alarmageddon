@@ -406,6 +406,55 @@ export function setHeight(heights, model, i, whole, cm) {
   return [...keep, whole ? [...center(p), Math.round(cm), 1] : [...center(p), Math.round(cm)]];
 }
 
+// ----- Bereich markieren (2.4.0) -----
+// Was liegt im Rechteck? Wandstücke und Öffnungen mit ihrer Mitte darin (auch ausgeblendete Stücke), gezeichnete Wände mit beiden Enden darin.
+// Ergebnis { pieces, walls, openings } (Indizes)
+export function pickBox(model, x0, y0, x1, y1) {
+  if (!model) return { pieces: [], walls: [], openings: [] };
+  const [a, b] = [Math.min(x0, x1), Math.max(x0, x1)], [c, d] = [Math.min(y0, y1), Math.max(y0, y1)];
+  const inside = (x, y) => x >= a && x <= b && y >= c && y <= d;
+  return {
+    pieces: model.pieces.map((p, i) => (inside((p.x0 + p.x1) / 2, (p.y0 + p.y1) / 2) ? i : -1)).filter((i) => i >= 0),
+    walls: (model.drawn || []).filter((w) => inside(w.x0, w.y0) && inside(w.x1, w.y1)).map((w) => w.i),
+    openings: model.openings.map((op, i) => (inside((op.x0 + op.x1) / 2, (op.y0 + op.y1) / 2) ? i : -1)).filter((i) => i >= 0),
+  };
+}
+
+// Gruppen markierter Stücke: ein Zug, der ganz markiert ist, ist eine Gruppe (ein Punkt mit Zug), sonst jedes Stück für sich. Ergebnis [[Index, ganzer Zug]]
+export function groupsOf(model, pieces) {
+  const set = new Set(pieces);
+  const done = new Set();
+  const out = [];
+  for (const i of pieces) {
+    if (done.has(i)) continue;
+    const chain = chainOf(model, i);
+    const whole = chain.length > 1 && chain.every((j) => set.has(j));
+    out.push([i, whole]);
+    for (const j of whole ? chain : [i]) done.add(j);
+  }
+  return out;
+}
+
+// Eigene Höhe (null: Raumhöhe) für alle markierten Stücke
+export function setHeights(heights, model, pieces, cm) {
+  let list = arr(heights);
+  for (const [i, whole] of groupsOf(model, pieces)) list = setHeight(list, model, i, whole, cm);
+  return list;
+}
+
+// Markierte Stücke aus- (hide) oder wieder einblenden; einblenden nimmt jeden Punkt weg, der eines davon trifft (ein Zug kommt als Ganzes zurück)
+export function hideMany(hide, model, pieces, on) {
+  let list = arr(hide);
+  if (!on) return list.filter((q) => !pieces.some((i) => hitsPiece(model, q, i, 2)));
+  for (const [i, whole] of groupsOf(model, pieces)) {
+    const group = whole ? chainOf(model, i) : [i];
+    if (group.every((g) => list.some((q) => hitsPiece(model, q, g, 2)))) continue; // schon ausgeblendet: nie ein zweiter Punkt
+    list = list.filter((q) => !(q[2] !== 1 && group.some((g) => hitsPiece(model, q, g, 2))));
+    list = [...list, whole ? [...center(model.pieces[i]), 1] : center(model.pieces[i])];
+  }
+  return list;
+}
+
 // Art einer Öffnung festlegen; die erkannte Art nimmt die Korrektur wieder weg
 export function setKind(kinds, opening, kind, openings = [opening]) {
   const i = openings.indexOf(opening);

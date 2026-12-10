@@ -93,6 +93,31 @@ const kinds = (m) => m.openings.map((o) => o.kind).sort().join(",");
   const last = M.boxes(f, 250).at(-1);
   check("Kern 2.3 Wand: eine schräge Wand ist ein Quader mit ihren vier Ecken und eigener Höhe", last[7]?.length === 4 && Math.abs(last[5] - 1.5 / m.mpu) < 0.01, J(last).slice(0, 120));
   check("Kern 2.3 Wand: ein Tipp auf die Wand trifft sie", J(M.pickAt(f, 352, 248)) === J({ type: "drawn", index: 0, d: 0 }), J(M.pickAt(f, 352, 248)));
+  // 2.4.0 (Wunsch des Nutzers 2026-12-10): einen Bereich markieren, auch zum Ändern der Höhe
+  {
+    const hx = hedge.map((i) => (m.pieces[i].x0 + m.pieces[i].x1) / 2), hy = hedge.map((i) => (m.pieces[i].y0 + m.pieces[i].y1) / 2);
+    const box = [Math.min(...hx) - 2, Math.min(...hy) - 2, Math.max(...hx) + 2, Math.max(...hy) + 2];
+    const all = M.pickBox(m, ...box);
+    check("Kern 2.4 Markieren: das Rechteck um das Gebüsch trifft genau seine Stücke, sie sind eine Gruppe (ganzer Zug)", J([...all.pieces].sort((a, b) => a - b)) === J([...hedge].sort((a, b) => a - b)) && J(M.groupsOf(m, all.pieces).map((g) => g[1])) === J([true]), J([all.pieces.length, hedge.length]));
+    const half = M.pickBox(m, box[0], box[1], 500, box[3]).pieces;
+    const hg = M.groupsOf(m, half);
+    check("Kern 2.4 Markieren: ein halber Zug sind einzelne Stücke", half.length > 5 && half.length < hedge.length && hg.length === half.length && hg.every((g) => !g[1]), J([half.length, hg.length]));
+    let hh = M.setHeights([], m, all.pieces, 100);
+    let ff = M.applyFixes(m, { heights: hh });
+    check("Kern 2.4 Höhe: der ganze markierte Zug bekommt 1,00 m mit einem Punkt", hh.length === 1 && hh[0][3] === 1 && hedge.every((i) => ff.pieces[i].hcm === 100), J(hh));
+    hh = M.setHeights([], m, half, 60);
+    ff = M.applyFixes(m, { heights: hh });
+    check("Kern 2.4 Höhe: ein halber Zug bekommt die Höhe je Stück, der Rest bleibt", hh.length === half.length && half.every((i) => ff.pieces[i].hcm === 60) && hedge.filter((i) => !half.includes(i)).every((i) => !Number.isFinite(ff.pieces[i].hcm)));
+    check("Kern 2.4 Höhe: Raumhöhe für die Markierung nimmt ihre Punkte weg", M.setHeights(hh, m, half, null).length === 0);
+    let hd = M.hideMany([], m, half, true);
+    hd = M.hideMany(hd, m, all.pieces, true);
+    ff = M.applyFixes(m, { hide: hd });
+    check("Kern 2.4 Entfernen: erst halb, dann ganz ausgeblendet ist ein einziger Punkt mit Zug", hd.length === 1 && hd[0][2] === 1 && hedge.every((i) => ff.pieces[i].hidden), J(hd));
+    check("Kern 2.4 Entfernen: ein ausgeblendeter Zug bekommt nie einen zweiten Punkt", J(M.hideMany(hd, m, all.pieces, true)) === J(hd));
+    check("Kern 2.4 Zeigen: wieder zeigen nimmt die Punkte weg", M.hideMany(hd, m, half, false).length === 0);
+    const fw = M.applyFixes(m, { walls: M.addWall(M.addWall([], 300, 200, 400, 300, 8), 600, 100, 700, 100, 8) });
+    check("Kern 2.4 Markieren: gezeichnete Wände nur mit beiden Enden im Rechteck", J(M.pickBox(fw, 290, 190, 410, 310).walls) === J([0]) && J(M.pickBox(fw, 290, 190, 650, 310).walls) === J([0]));
+  }
   check("Kern 2.3 Wand: Höhe ändern und löschen", J(M.setWallHeight(w, 0, null)) === J([[300, 200, 400, 300, 8]]) && M.removeWall(w, 0).length === 0);
   const thin = M.detectModel(wallGrid(p.img, p.W, p.H, { ...ROOMS, LONG: M.M3.THIN_LONG }));
   const isThin = (mm) => mm.pieces.some((q) => q.y0 > 295 && q.y1 < 305 && q.x1 < 200);
@@ -303,6 +328,66 @@ for (const mobile of [false, true]) {
     }
   };
   const ed = () => s.ev("const p=r.host.plan3dEdit; return { sel: p.sel, draft: p.draft, undo: p.undo.length }");
+  // 2.4.0 (Wunsch des Nutzers 2026-12-10: "der Markierungsmodus soll überall gehen"): Ziehen markiert in "Auswählen", Gedrückthalten und Ziehen in jedem Werkzeug
+  const holdDrag = async (x0, y0, x1, y1, hold) => {
+    const [a0, c0] = await at(x0, y0), [d1, e1] = await at(x1, y1);
+    if (mobile) {
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: a0, y: c0 }] });
+      if (hold) await s.page.waitForTimeout(700);
+      for (let i = 1; i <= 8; i++) await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: a0 + ((d1 - a0) * i) / 8, y: c0 + ((e1 - c0) * i) / 8 }] });
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    } else {
+      await s.page.mouse.move(a0, c0);
+      await s.page.mouse.down();
+      if (hold) await s.page.waitForTimeout(700);
+      for (let i = 1; i <= 8; i++) await s.page.mouse.move(a0 + ((d1 - a0) * i) / 8, c0 + ((e1 - c0) * i) / 8);
+      await s.page.mouse.up();
+    }
+    await s.page.waitForTimeout(250);
+  };
+  // Ein Knopf unter der Karte: erst ins Bild rollen, dann antippen (der Tipp mitten im Rollen ging in Chromium verloren)
+  // Ein Schritt mehr im Entwurf zeigt, dass der Tipp ankam; sonst ein zweiter Versuch mit Vermerk im Log (selten in der CI, nie im Nachbau von Hand gesehen)
+  const tapIn = async (sel) => {
+    const before = await s.ev("return r.host.plan3dEdit.undo.length");
+    for (let n = 0; n < 2; n++) {
+      await s.ev(`r.querySelector(${J(sel)}).scrollIntoView({block:'center'}); return 1`);
+      await s.page.waitForTimeout(250);
+      await s.tap(sel);
+      if (await s.waitFor(`return r.host.plan3dEdit.undo.length !== ${before}`, 1200)) return;
+      console.log(`WARN ${tag}: Tipp auf ${sel} ging verloren, zweiter Versuch`);
+    }
+  };
+  const cbox = await s.ev("const p=r.host.plan3dEdit; return p._contentBox(p.model())");
+  const [bx0, by0, bx1, by1] = [cbox[0] + 4, cbox[1] + 4, cbox[2] - 4, cbox[3] - 4];
+  await holdDrag(bx0, by0, bx1, by1, false);
+  let mk = await s.ev("const p=r.host.plan3dEdit; const s=p.sel; return s ? { type: s.type, pieces: s.pieces?.length, openings: s.openings?.length, title: r.querySelector('[data-p3-part=sel]').textContent } : null");
+  check(`${tag}: Fenster: Ziehen in "Auswählen" markiert den Bereich (Wandstücke und Öffnungen, "Markierter Bereich")`, mk?.type === "multi" && mk.pieces > 10 && mk.openings >= 2 && /Markierter Bereich/.test(mk.title), J(mk));
+  await tapIn('[data-p3="h-mode"][data-v="own"]');
+  let hm = await s.ev("const p=r.host.plan3dEdit; const M=p.model(); return { undo: p.undo.length, n: (p.draft.heights||[]).length, all: p.sel.pieces.filter((i)=>!M.pieces[i].hidden).every((i)=>M.pieces[i].hcm===100) }");
+  check(`${tag}: Fenster: "Eigene" Höhe gilt für alles Markierte (1,00 m), ein Schritt`, hm.undo === 1 && hm.n >= 1 && hm.all, J(hm));
+  await s.ev("const i=r.querySelector('input[type=number][data-p3=h-val]'); i.value='0.60'; i.dispatchEvent(new Event('input',{bubbles:true})); i.dispatchEvent(new Event('change',{bubbles:true})); return 1");
+  hm = await s.ev("const p=r.host.plan3dEdit; const M=p.model(); return { undo: p.undo.length, all: p.sel.pieces.filter((i)=>!M.pieces[i].hidden).every((i)=>M.pieces[i].hcm===60) }");
+  check(`${tag}: Fenster: die Zahl 0,60 m gilt für alles Markierte`, hm.undo === 2 && hm.all, J(hm));
+  await tapIn('[data-p3="kind"][data-v="pass"]');
+  hm = await s.ev("const p=r.host.plan3dEdit; const M=p.model(); return p.sel.openings.map((i)=>M.openings[i].kind)");
+  check(`${tag}: Fenster: die Art "Durchgang" gilt für alle markierten Öffnungen`, hm.length >= 2 && hm.every((k) => k === "pass"), J(hm));
+  await tapIn('[data-p3="kind-auto"]');
+  hm = await s.ev("const p=r.host.plan3dEdit; return (p.draft.kinds||[]).length");
+  check(`${tag}: Fenster: "Wie erkannt" nimmt die Art aller markierten Öffnungen zurück`, hm === 0, J(hm));
+  await pickTool("draw");
+  await holdDrag(bx0, by0, bx1, by1, true);
+  mk = await s.ev("const p=r.host.plan3dEdit; return { sel: p.sel?.type, walls: (p.draft.walls||[]).length, drawing: !!p.drawing }");
+  check(`${tag}: Fenster: in "Wand zeichnen" markiert Gedrückthalten und Ziehen, ohne eine Wand zu zeichnen`, mk.sel === "multi" && mk.walls === 0 && !mk.drawing, J(mk));
+  await pickTool("erase");
+  await holdDrag(bx0, by0, bx1, by1, true);
+  mk = await s.ev("const p=r.host.plan3dEdit; return { sel: p.sel?.type, hide: (p.draft.hide||[]).length }");
+  check(`${tag}: Fenster: in "Entfernen" markiert Gedrückthalten und Ziehen, ohne zu entfernen`, mk.sel === "multi" && mk.hide === 0, J(mk));
+  await tapIn('[data-p3="sel-hide"]');
+  mk = await s.ev("const p=r.host.plan3dEdit; const M=p.model(); return { hidden: M.pieces.filter((q)=>q.hidden).length, all: M.pieces.length, show: !!r.querySelector('[data-p3=sel-hide]')?.textContent.match(/Wieder zeigen/) }");
+  check(`${tag}: Fenster: "Entfernen" blendet alles Markierte aus, danach heisst der Knopf "Wieder zeigen"`, mk.hidden === mk.all && mk.show, J(mk));
+  // Zurück auf den Stand beim Öffnen, die folgenden Prüfungen beginnen dort
+  await s.ev("const p=r.host.plan3dEdit; p.draft=JSON.parse(p.base); p.undo=[]; p.redo=[]; p.sel=null; p.tool='select'; p.render(); return 1");
+  await s.page.waitForTimeout(200);
   // Das Gebüsch vor dem Haus (gebogen, im Modell viele kleine Quader): ein Tipp wählt den ganzen Zug
   await tapAt(500, 729);
   let e = await ed();
