@@ -3,6 +3,8 @@
 Einstieg für jede neue Claude-Code-Session. Zuerst diese Datei lesen, dann
 `CLAUDE.md`, `docs/CONCEPT.md`, `docs/LEARNINGS.md`, `docs/DESIGN.md`.
 
+- 2.1.1 (2026-12-10): Leiste 50 px (Luft unter Knopf und Reitern, Wunsch des Nutzers), kein Nachfedern beim Andocken (Bildschirmaufnahme: Hintergrund und
+  Reiter verschoben sich gegeneinander), Symbol wandert beim Einsaugen zuerst seitlich (lag sonst kurz über dem Text). Suite `headtabs-e2e.mjs` prüft beides.
 - 2.1.0 (2026-12-09): Hauptreiter in der Leiste mit dem Menüknopf (Mockup `kopf-reiter-v1`, Variante A "Einsaugen", Entscheid des Nutzers): `_renderMini`,
   `_morphMini`, `_dockTo`, `_fitDockSpace` in `alarmageddon-panel.js`, Stile `.ag-tabmini*` in `styles.js`; mit der Leiste klebt der Kopf nicht mehr. Suite
   `headtabs-e2e.mjs`. Offen: am iPhone bestätigen (flüssiges Einsaugen, Greifen der Kapsel, Andockstelle nach dem Wechsel).

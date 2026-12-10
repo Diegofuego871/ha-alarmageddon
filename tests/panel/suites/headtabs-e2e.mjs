@@ -1,4 +1,4 @@
-// 2.1.0 (Wunsch des Nutzers 2026-12-09, Mockup kopf-reiter-v1, Variante A "Einsaugen"): wo die Leiste mit dem Menüknopf steht, werden die drei
+// 2.1.0 (Wunsch des Nutzers 2026-12-09, Mockup kopf-reiter-v1, Variante A "Einsaugen"; 2.1.1 ohne Nachfedern, Leiste 50 px): wo die Leiste mit dem Menüknopf steht, werden die drei
 // Hauptreiter beim Scrollen Pixel für Pixel verkleinert in die Leiste gezogen und bleiben dort. Ein Wechsel über die Leiste beginnt die neue Seite
 // oben, gerade so weit gescrollt, dass die Reiter in der Leiste bleiben. Die Kapsel lässt sich greifen und ziehen wie in jeder Reiterleiste.
 // Geprüft mit echten Fingergesten (CDP), je Sprache; dazu Computer mit sichtbarer Seitenleiste, Kioskmodus und das alte iframe-Panel (keine Leiste).
@@ -15,7 +15,7 @@ for (const lang of ["de", "en"]) {
     const wr=w.getBoundingClientRect(); const mr=m ? m.getBoundingClientRect() : null; const pr=pill ? pill.getBoundingClientRect() : null; const orr=on ? on.getBoundingClientRect() : null;
     return { st: c.scrollTop, tab: r.host._tab, on: w.classList.contains('on'), bigVis: big ? big.style.visibility : 'none', hold: !!m && m.hasAttribute('data-seg-hold'),
       wrapTop: Math.round(wr.top), wrapH: Math.round(wr.height), miniTop: mr && Math.round(mr.top), miniBottom: mr && Math.round(mr.bottom), miniLeft: mr && Math.round(mr.left),
-      menuRight: Math.round(r.querySelector('.ag-menubtn').getBoundingClientRect().right),
+      menuRight: Math.round(r.querySelector('.ag-menubtn').getBoundingClientRect().right), contentTop: Math.round(c.getBoundingClientRect().top),
       pillOk: !!(pr && orr) && Math.abs(pr.left - orr.left) < 1.5 && Math.abs(pr.width - orr.width) < 1.5, p: big ? r.host._miniProgress(big) : -1,
       transforms: m ? [...m.querySelectorAll(':scope > button > svg, :scope > button > span')].map((x) => x.style.transform).filter(Boolean).length : -1, dock: r.host._dockTop || 0 }`);
   const scrollTo = async (y) => {
@@ -37,11 +37,22 @@ for (const lang of ["de", "en"]) {
   a = await state();
   check(`${lang}: halb gescrollt: die Reiter stecken halb in der Leiste, die grossen sind verborgen, die Kapsel führt das Panel`, a.on && a.bigVis === "hidden" && a.p > 0.2 && a.p < 0.8 && a.hold && a.transforms > 0, J(a));
 
+  // Unterwegs liegt kein Symbol über seinem Text (2.1.1, Bildschirmaufnahme des Nutzers: das Symbol lag kurz über dem "Ü")
+  const overlaps = [];
+  for (const k of [0.15, 0.3, 0.45, 0.6, 0.75, 0.9]) {
+    await scrollTo(off + Math.round(h * k));
+    overlaps.push(await s.ev(`return [...r.querySelectorAll('.ag-tabmini > button')].map((b) => { const i=b.querySelector('svg').getBoundingClientRect(), t=b.querySelector('span').getBoundingClientRect();
+      const ox=Math.min(i.right, t.right) - Math.max(i.left, t.left), oy=Math.min(i.bottom, t.bottom) - Math.max(i.top, t.top); return ox > 3 && oy > 3 ? Math.round(ox) + 'x' + Math.round(oy) : 0; })`));
+  }
+  check(`${lang}: beim Einsaugen liegt nie ein Symbol über seinem Text`, overlaps.flat().every((v) => v === 0), J(overlaps));
+
   // ----- Ganz eingesogen: klein in der Leiste, angedockt -----
-  await scrollTo(off + h + 200);
+  await s.ev(`const c=r.querySelector('.ag-content'); c.dispatchEvent(new Event('touchstart')); c.scrollTop = ${off + h + 200}; return 1`);
+  await s.page.waitForTimeout(80);
+  check(`${lang}: gleich nach dem Andocken federt nichts (2.1.1: Hintergrund und Reiter verschoben sich sonst kurz gegeneinander)`, await s.ev("const w=r.querySelector('.ag-tabmini-wrap'); return [w, ...w.querySelectorAll('*')].every((e) => e.getAnimations().filter((a) => !(a instanceof CSSTransition)).length === 0)"));
   await s.page.waitForTimeout(500);
   a = await state();
-  check(`${lang}: weit unten: die Reiter stehen klein in der Leiste (rechts vom Menüknopf, innerhalb der 44 Punkte)`, a.on && a.p === 1 && a.miniTop >= ST - 1 && a.miniBottom <= ST + 44 + 1 && a.miniLeft >= a.menuRight, J(a));
+  check(`${lang}: weit unten: die Reiter stehen klein in der Leiste (rechts vom Menüknopf, auf der Höhe des Knopfs), darunter bleibt Luft bis zum Inhalt (2.1.1)`, a.on && a.p === 1 && a.miniTop >= ST - 1 && a.miniBottom <= ST + 44 + 1 && a.contentTop - a.miniBottom >= 8 && a.miniLeft >= a.menuRight, J(a));
   check(`${lang}: angedockt: keine Verschiebung mehr, die Kapsel sitzt am gewählten Reiter und gehört wieder seg.js`, !a.hold && a.transforms === 0 && a.pillOk, J(a));
 
   // ----- Wechsel über die Leiste: neue Seite oben, gerade so weit gescrollt, dass die Reiter in der Leiste bleiben -----

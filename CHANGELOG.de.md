@@ -7,6 +7,17 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [2.1.1] - 2026-12-10
+
+### Geändert
+
+- Die Leiste mit dem Menüknopf ist ein paar Punkte höher (50 statt 44): Menüknopf und kleine Reiter bleiben, wo sie sind, darunter bleibt etwas mehr Luft bis zum Inhalt (Wunsch des Nutzers).
+
+### Behoben
+
+- Gleich nachdem die Reiter in der Leiste angekommen waren, verschoben sie sich kurz leicht hin und her (Bildschirmaufnahme des Nutzers): das kurze Nachfedern bei der Ankunft bewegte Hintergrund und Reiter um verschiedene Punkte. Das Nachfedern ist weg; in der Leiste bewegt sich nichts mehr.
+- Beim Einsaugen lag das Symbol eines Reiters kurz über dem ersten Buchstaben seines Textes; es wandert jetzt zuerst neben den Text und dann auf seine Höhe.
+
 ## [2.1.0] - 2026-12-09
 
 ### Hinzugefügt
@@ -4000,6 +4011,7 @@ Erste Vorabversion: der Kern der Alarmanlage mit Unterstützung für Apple HomeK
 - **Neustart:** Zustand, Verzögerungen und Alarm laufen nach einem Neustart oder beim Ändern der Optionen weiter. Eine Eingangsverzögerung, die während des Neustarts abgelaufen ist, wird zum Alarm. Ein Sensor, der aus "nicht verfügbar" als offen zurückkommt, löst nicht aus.
 - **Sprachen:** Englisch und Deutsch.
 
+[2.1.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.1.1
 [2.1.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.1.0
 [2.0.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.0.1
 [2.0.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.0.0

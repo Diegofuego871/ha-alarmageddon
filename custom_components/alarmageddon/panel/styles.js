@@ -368,7 +368,8 @@ dialog.ag-dlg[open] > .ag-dlg-body { overflow: auto; min-height: 0; overscroll-b
 :host([own-head]) .ag-root { padding-top: var(--ag-st); }
 /* Unsichtbare Leiste mit dem Menüknopf (Mockup eigenes-panel-v1, Variante D, Entscheid des Nutzers 2026-12-09): so klein wie möglich (44 px, die kleinste
    sichere Trefferfläche), in der Hintergrundfarbe; feste Leisten kleben darunter, nichts wird verdeckt. Nur wenn Home Assistant den Knopf auch zeigen würde. */
-.ag-menubar { display: none; flex: none; height: 44px; align-items: center; padding: 0 calc(var(--ag-px, 12px) - 10px); background: var(--ag-bg); }
+/* 50 px (seit 2.1.1, Wunsch des Nutzers 2026-12-10): Knopf und Reiter oben in 44 px, darunter etwas Luft bis zum Inhalt */
+.ag-menubar { display: none; flex: none; height: 50px; align-items: flex-start; padding: 0 calc(var(--ag-px, 12px) - 10px); background: var(--ag-bg); }
 :host([menu]) .ag-menubar { display: flex; --ag-px: 12px; }
 :host([menu]:not([narrow])) .ag-menubar { --ag-px: max(24px, calc((100vw - 1680px) / 2)); }
 .ag-menubtn { position: relative; z-index: 31; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--ag-text); display: grid;
@@ -394,8 +395,6 @@ dialog.ag-dlg[open] > .ag-dlg-body { overflow: auto; min-height: 0; overscroll-b
 .ag-seg.ag-tabmini > button > svg { width: 17px; height: 17px; flex: none; }
 .ag-seg.ag-tabmini > button > svg, .ag-seg.ag-tabmini > button > span { transform-origin: 0 0; }
 .ag-seg.ag-tabmini > .ag-pill { border-radius: 9px; }
-.ag-tabmini-wrap.settle .ag-tabmini-slot, .ag-tabmini-wrap.settle .ag-tabmini-bg { animation: ag-mini-settle .42s cubic-bezier(.3, 1.6, .5, 1); }
-@keyframes ag-mini-settle { 0% { scale: .96 1.08; } 55% { scale: 1.015 .97; } 100% { scale: 1 1; } }
 .ag-dockspace { flex: none; pointer-events: none; }
 .ag-menudot { display: none; position: absolute; top: 7px; right: 7px; width: 12px; height: 12px; border-radius: 50%; box-sizing: border-box;
   background: var(--accent-color, #ff9800); border: 2px solid var(--ag-bg); pointer-events: none; }

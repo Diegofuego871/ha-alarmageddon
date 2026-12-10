@@ -61,7 +61,7 @@ Feste Vorgaben des Nutzers (2026-11-08):
   `panel.html`). Home Assistant lädt `panel/entry.js` in ein eigenes iframe und setzt `hass`, `narrow`, `panel`, `route` als Eigenschaften; das Element wertet Werte,
   die vor seiner Definition gesetzt wurden, in `connectedCallback` auf (das `load` des Moduls kann vor dem Ende des `await` kommen). Abstände schreibt Home Assistant als
   `--safe-area-inset-*` in das Dokument: `:host([own-head])` setzt `--ag-sb` (unten) und `--ag-st` (oben, auch für die Fenster am Handy) daraus, oben liegt die Statusleiste
-  auf der Hintergrundfarbe, unten reicht der Inhalt bis an den Rand. **Kein Kopf von Home Assistant:** die unsichtbare Leiste `.ag-menubar` (44 px, Hintergrundfarbe, nur
+  auf der Hintergrundfarbe, unten reicht der Inhalt bis an den Rand. **Kein Kopf von Home Assistant:** die unsichtbare Leiste `.ag-menubar` (seit 2.1.1 50 px: Knopf und kleine Reiter oben in 44 px, darunter Luft, Wunsch des Nutzers 2026-12-10; Hintergrundfarbe, nur
   der Menüknopf `.ag-menubtn`) erscheint nur, wo Home Assistant den Knopf zeigt (`narrow` von Home Assistant oder `dockedSidebar` "always_hidden", nie im Kioskmodus, nie
   mit `hasSidebar` der App; `_syncMenu`), sendet `hass-toggle-menu` und zeigt offene Mitteilungen als Punkt (`persistent_notification/subscribe` nur bei sichtbarem
   Knopf). Feste Leisten kleben darunter, nichts wird verdeckt; nie wieder ein schwebender Knopf über dem Inhalt (F verdeckte die festen Leisten). Wischen vom Rand gehört
@@ -71,7 +71,7 @@ Feste Vorgaben des Nutzers (2026-11-08):
 - **Hauptreiter in der Leiste (seit 2.1.0, Wunsch und Entscheid des Nutzers 2026-12-09, Mockup `kopf-reiter-v1`, Variante A "Einsaugen"):** wo die Leiste
   steht (`menu`), saugt `_morphMini` die grossen Reiter beim Scrollen Pixel für Pixel in eine eigene Reiterleiste (`data-seg="tabsmini"`, `.ag-tabmini` in
   `.ag-tabmini-wrap`, im Gerüst **nach** dem Inhalt: jeder `querySelector('[data-tab=…]')` findet zuerst die grossen Reiter), Hintergrund als eigenes Element
-  (`.ag-tabmini-bg`), Symbol und Text je Reiter per FLIP, die Kapsel unterwegs mit `data-seg-hold`, angedockt wieder seg.js (Greifen und Ziehen). Mit der Leiste
+  (`.ag-tabmini-bg`), Symbol und Text je Reiter per FLIP, die Kapsel unterwegs mit `data-seg-hold`, angedockt wieder seg.js (Greifen und Ziehen). **Nie ein Nachfedern beim Andocken** (bis 2.1.0: Hintergrund und Reiter federten um verschiedene Punkte und verschoben sich gegeneinander, Bildschirmaufnahme des Nutzers 2026-12-10); waagrecht läuft der FLIP doppelt so schnell wie senkrecht, damit kein Symbol über seinem Text liegt. Mit der Leiste
   klebt `.ag-head` nie (`_stickySync`). Ein Wechsel **über die Leiste** springt an die Andockstelle (`_dockTo`, `_dockTop`; Platz unten über `.ag-dockspace`,
   `_fitDockSpace`; setzt sie noch `_dockUntil` lang, aber nie mehr, sobald die Person selbst scrollt), über die grossen Reiter wie bisher nach oben. Suite
   `headtabs-e2e.mjs` (echte Fingergesten).

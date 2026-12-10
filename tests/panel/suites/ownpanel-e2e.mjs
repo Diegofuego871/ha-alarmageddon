@@ -17,8 +17,8 @@ for (const lang of ["de", "en"]) {
     return { own: r.host.hasAttribute('own-head'), menu: r.host.hasAttribute('menu'), top: b.top, h: b.height, btnW: kb.width, btnH: kb.height, contentTop: c.top, label: k.getAttribute('aria-label'),
       sb: getComputedStyle(r.host).getPropertyValue('--ag-sb').trim(), bg: getComputedStyle(r.querySelector('.ag-menubar')).backgroundColor, host: getComputedStyle(r.host).backgroundColor }`);
   check(`${lang}: eigenes Panel: Merkmal gesetzt, Leiste mit Menüknopf sichtbar`, m.own && m.menu, J(m));
-  check(`${lang}: die Leiste beginnt unter der Statusleiste (${ST} px) und ist so klein wie möglich (44 px), der Knopf 44 × 44`, Math.abs(m.top - ST) < 1 && Math.abs(m.h - 44) < 1 && m.btnW === 44 && m.btnH === 44, J(m));
-  check(`${lang}: die Leiste ist unsichtbar (Hintergrundfarbe des Panels), der Inhalt beginnt direkt darunter`, m.bg === m.host && Math.abs(m.contentTop - ST - 44) < 1, J(m));
+  check(`${lang}: die Leiste beginnt unter der Statusleiste (${ST} px) und ist klein (50 px: Knopf 44 × 44, darunter etwas Luft, seit 2.1.1), der Knopf 44 × 44`, Math.abs(m.top - ST) < 1 && Math.abs(m.h - 50) < 1 && m.btnW === 44 && m.btnH === 44, J(m));
+  check(`${lang}: die Leiste ist unsichtbar (Hintergrundfarbe des Panels), der Inhalt beginnt direkt darunter`, m.bg === m.host && Math.abs(m.contentTop - ST - 50) < 1, J(m));
   check(`${lang}: der Knopf ist beschriftet`, m.label === (lang === "de" ? "Seitenleiste von Home Assistant anzeigen" : "Show the sidebar of Home Assistant"), m.label);
   check(`${lang}: unten hält das Panel den Home-Balken selbst frei (--ag-sb = ${HB} px)`, m.sb === `${HB}px`, m.sb);
   check(`${lang}: Punkt für offene Mitteilungen am Menüknopf`, await s.waitFor("return r.querySelector('.ag-menubtn').classList.contains('has') && getComputedStyle(r.querySelector('.ag-menudot')).display === 'block'", 3000));
@@ -106,7 +106,7 @@ for (const lang of ["de", "en"]) {
   // ----- Computer mit ausgeblendeter Seitenleiste: der Knopf erscheint, wie bei Home Assistant -----
   const dh = await open(browser, { lang, query: "&sidebar=always_hidden", size: { width: 1440, height: 900 } });
   const dhm = await dh.ev("const k=r.querySelector('.ag-menubtn').getBoundingClientRect(); const lg=r.querySelector('.ag-logo')?.getBoundingClientRect(); return { menu: r.host.hasAttribute('menu'), h: r.querySelector('.ag-menubar').getBoundingClientRect().height, iconLeft: k.left + 10, logoLeft: lg ? lg.left : null }");
-  check(`${lang}: Computer, Seitenleiste ausgeblendet: Leiste mit Menüknopf, das Symbol in der Flucht des Logos`, dhm.menu && dhm.h === 44 && Math.abs(dhm.iconLeft - dhm.logoLeft) < 2, J(dhm));
+  check(`${lang}: Computer, Seitenleiste ausgeblendet: Leiste mit Menüknopf, das Symbol in der Flucht des Logos`, dhm.menu && dhm.h === 50 && Math.abs(dhm.iconLeft - dhm.logoLeft) < 2, J(dhm));
   await dh.tap(".ag-menubtn");
   check(`${lang}: Computer: Klick öffnet die Seitenleiste`, (await dh.sim("return window.__menuToggles")) === 1);
   await dh.ctx.close();

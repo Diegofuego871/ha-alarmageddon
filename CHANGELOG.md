@@ -7,6 +7,17 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.1.1] - 2026-12-10
+
+### Changed
+
+- The bar with the menu button is a few points taller (50 instead of 44): the menu button and the small tabs stay where they are, with a little more room below them before the content begins (wish of the user).
+
+### Fixed
+
+- Right after the tabs arrived in the bar, they shifted slightly back and forth for a moment (screen recording of the user): the short spring on arrival moved the background and the tabs around different points. The spring is gone; once in the bar, nothing moves any more.
+- While being drawn into the bar, the icon of a tab could lie over the first letter of its text for a moment; it now moves beside the text first and then down to its height.
+
 ## [2.1.0] - 2026-12-09
 
 ### Added
@@ -4000,6 +4011,7 @@ First pre-release: the alarm core with Apple HomeKit support. The graphical setu
 - **Restart:** state, delays and alarm continue after a restart or when the options change. An entry delay that ran out during the restart becomes an alarm. A sensor that comes back from "unavailable" as open does not trigger.
 - **Languages:** English and German.
 
+[2.1.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.1.1
 [2.1.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.1.0
 [2.0.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.0.1
 [2.0.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.0.0

@@ -1020,7 +1020,7 @@ class AlarmageddonPanel extends HTMLElement {
     if (!(p > 0)) {
       if (big) big.style.visibility = "";
       if (wrap.classList.contains("on")) {
-        wrap.classList.remove("on", "settle");
+        wrap.classList.remove("on");
         for (const el of mini ? parts(mini).flat() : []) if (el) el.style.transform = "";
       }
       this._miniDocked = false;
@@ -1051,13 +1051,17 @@ class AlarmageddonPanel extends HTMLElement {
     });
     // Symbol und Text jedes Reiters wandern von ihrer Lage in den grossen Reitern an ihre Lage in der Leiste (das Symbol vom Platz über dem Text
     // an den Platz daneben) und schrumpfen dabei
+    // Waagrecht läuft es doppelt so schnell wie senkrecht (2.1.1): das Symbol steht schon links neben dem Text, bevor es auf seine Höhe sinkt,
+    // und liegt unterwegs nie über dem ersten Buchstaben
+    const ex = Math.min(1, e * 2);
+    const lerpX = (a, b) => a + (b - a) * ex;
     const bigParts = parts(big);
     parts(mini).forEach((pair, i) => pair.forEach((el, j) => {
       const n = nat.parts[i]?.[j], b = bigParts[i]?.[j];
       if (!el || !n || !b || !n.h) return;
       const br = rel(b);
       const k = e >= 1 ? 1 : lerp(br.h / n.h, 1);
-      el.style.transform = e >= 1 ? "" : `translate(${lerp(br.x, n.x) - n.x}px, ${lerp(br.y, n.y) - n.y}px) scale(${k})`;
+      el.style.transform = e >= 1 ? "" : `translate(${lerpX(br.x, n.x) - n.x}px, ${lerp(br.y, n.y) - n.y}px) scale(${k})`;
     }));
     // Kapsel: unterwegs führt sie diese Funktion (data-seg-hold hält seg.js fern), angedockt wieder seg.js (Greifen und Ziehen)
     const pill = mini.querySelector(":scope > .ag-pill");
@@ -1073,7 +1077,6 @@ class AlarmageddonPanel extends HTMLElement {
         pill.style.height = `${lerp(a.h, on.offsetHeight)}px`;
         pill.style.transform = `translate(${lerp(x0, on.offsetLeft)}px, ${lerp(y0, on.offsetTop)}px)`;
       }
-      if (this._miniDocked) wrap.classList.remove("settle");
       this._miniDocked = false;
       return;
     }
@@ -1082,15 +1085,9 @@ class AlarmageddonPanel extends HTMLElement {
       if (pill) pill.style.transition = "";
       this._segSync?.(true);
     }
-    if (!this._miniDocked) {
-      this._miniDocked = true;
-      // Angedockt: kurzes Nachfedern wie im Mockup (nicht bei "Bewegung reduzieren")
-      if (!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
-        wrap.classList.remove("settle");
-        void wrap.offsetWidth;
-        wrap.classList.add("settle");
-      }
-    }
+    // Kein Nachfedern beim Andocken (2.1.1, Bildschirmaufnahme des Nutzers 2026-12-10: Hintergrund und Reiter federten um verschiedene Punkte und
+    // verschoben sich kurz gegeneinander): angedockt steht alles still
+    this._miniDocked = true;
   }
 
   // Scrollstelle, an der die grossen Reiter ganz in der Leiste stecken; der Inhalt bekommt unten so viel Platz, dass sie erreichbar ist
