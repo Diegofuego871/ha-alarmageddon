@@ -1,0 +1,1055 @@
+// Fenster "3D-Modell bearbeiten" (2.3.0, Wünsche und Entscheide des Nutzers 2026-12-10, Mockup plan-3d-v2, Variante A). Am Computer Werkzeuge links,
+// die flache Karte gross in der Mitte, rechts die Vorschau in 3D, die Auswahl und die Erkennung; am Handy Vollbild mit "Karte | 3D" und den Werkzeugen
+// unten. Korrigiert wird auf der flachen Karte, nie im gedrehten Modell. Das Fenster ändert nur seinen eigenen Entwurf des Modells (Rückgängig und
+// Wiederholen darin); "Übernehmen" legt ihn als einen Schritt in den Entwurf des Plan-Editors, gespeichert wird wie bisher mit dem Plan. Gerechnet wird
+// im Browser (plan3d.js), der Server prüft nur, was gespeichert wird (plans._floor_model). Das Modell zeigt nur an: nie hängt der Alarm daran.
+const V = new URL(import.meta.url).search;
+const { ic, esc, iconTitle, steadyText, chapter } = await import(`./common.js${V}`);
+
+const UNDO_MAX = 100;
+const TAP_PX = 6; // ab dieser Bewegung (Bildschirmpunkte) ist ein Tippen ein Ziehen
+const SNAP_PX = 12; // Enden einer neuen Wand rasten so nah an Wänden ein (Bildschirmpunkte, bei jedem Zoom gleich)
+const AXIS_DEG = 6; // eine fast gerade Wand wird genau waagrecht oder senkrecht
+const HIT_PX = 10; // Toleranz beim Antippen (Bildschirmpunkte)
+const MARK_PX = 14;
+const ZOOM = [1, 10];
+const LIMIT = 200; // wie MAX_PLAN_MODEL_FIXES auf dem Server (je Liste)
+const KIND_ICON = { door: "door", window: "window", pass: "doorOpen", wall: "cube" };
+const MAP_COL = { door: "#2e9e4f", window: "#0097b2", pass: "#8a5cd6" };
+
+const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+const json = (v) => JSON.stringify(v);
+
+export class Plan3dEditUi {
+  constructor(host) {
+    this.host = host;
+    this.active = false;
+  }
+
+  _t(key, vars) {
+    return this.host._t(key, vars);
+  }
+
+  get dlg() {
+    return this.host._root.getElementById("ag-pl3d");
+  }
+
+  get p3() {
+    return this.host.plan.p3;
+  }
+
+  get narrow() {
+    return this.host.hasAttribute("narrow");
+  }
+
+  floor() {
+    return this.host.planEdit.draft?.floors.find((f) => f.id === this.floorId) || null;
+  }
+
+  // Das Stockwerk mit dem Entwurf dieses Fensters (für die Erkennung: "Auch dünne Linien" rechnet ein eigenes Modell)
+  _floorDraft() {
+    const f = this.floor();
+    return f ? { ...f, model: this.draft } : null;
+  }
+
+  open(floorId) {
+    const f = this.host.planEdit.draft?.floors.find((x) => x.id === floorId);
+    if (!f?.image || !f.model?.on || !this.p3) return false;
+    this.floorId = floorId;
+    this.base = json(f.model);
+    this.draft = JSON.parse(this.base);
+    this.undo = [];
+    this.redo = [];
+    this.tool = "select";
+    this.sel = null;
+    this.linking = null;
+    this.drawing = null;
+    this.box = null;
+    this.pane = "map";
+    this.view = { z: 1, cx: 500, cy: f.h / 2 };
+    this.wallT = "in";
+    this.cam = this.p3.clampCam(f.model.cam || this.p3.CAM_DEFAULT);
+    this.active = true;
+    const dlg = this.dlg;
+    if (!dlg.__agClose) {
+      dlg.__agClose = true;
+      dlg.addEventListener("close", () => {
+        this.active = false;
+        this.drawing = null;
+      });
+    }
+    this.render();
+    dlg.showModal();
+    return true;
+  }
+
+  dirty() {
+    return Boolean(this.active && this.draft && json(this.draft) !== this.base);
+  }
+
+  close() {
+    this.active = false;
+    this.host._closeDialog("ag-pl3d");
+  }
+
+  // ----- Modell -----
+
+  geo() {
+    const f = this._floorDraft();
+    return f ? this.host.plan.geo(f) : null;
+  }
+
+  geoState() {
+    const f = this._floorDraft();
+    return f ? this.host.plan.geoState(f) : "none";
+  }
+
+  model() {
+    const g = this.geo();
+    return g ? this.p3.applyFixes(g, this.draft) : null;
+  }
+
+  // Eine Änderung am Entwurf: ein Schritt für "Rückgängig"; leere Listen und "thin" aus fallen weg (wie der Server)
+  _edit(fn, render = true) {
+    const before = json(this.draft);
+    fn(this.draft);
+    this._tidy();
+    if (json(this.draft) === before) return;
+    this.undo.push(before);
+    if (this.undo.length > UNDO_MAX) this.undo.shift();
+    this.redo = [];
+    if (render) this.render();
+  }
+
+  _tidy() {
+    const m = this.draft;
+    for (const key of ["hide", "kinds", "heights", "walls", "links"]) if (Array.isArray(m[key]) && !m[key].length) delete m[key];
+    if (m.thin !== true) delete m.thin;
+  }
+
+  _undo(dir) {
+    const from = dir < 0 ? this.undo : this.redo, to = dir < 0 ? this.redo : this.undo;
+    if (!from.length) return;
+    to.push(json(this.draft));
+    this.draft = JSON.parse(from.pop());
+    this.sel = null;
+    this.linking = null;
+    this.render();
+  }
+
+  apply() {
+    const f = this.floor();
+    if (!f) return this.close();
+    if (this.dirty()) {
+      const next = JSON.parse(json(this.draft));
+      this.host.planEdit._m3edit(f, (m) => {
+        for (const key of Object.keys(m)) delete m[key];
+        Object.assign(m, next);
+      });
+      this.host.planEdit.render();
+    }
+    this.close();
+  }
+
+  async cancel() {
+    if (this.dirty() && !(await this.host._confirm(this._t("p3DiscardTitle"), this._t("p3DiscardText"), this._t("p3Discard"), true, "alert"))) return;
+    this.close();
+  }
+
+  // ----- Darstellung -----
+
+  render() {
+    if (!this.active) return;
+    const dlg = this.dlg;
+    const f = this.floor();
+    if (!dlg || !f) return;
+    const t = (k, v) => esc(this._t(k, v));
+    const M = this.model();
+    const state = this.geoState();
+    const tools = [["select", "move", "p3ToolSelect"], ["draw", "wallDraw", "p3ToolDraw"], ["erase", "eraser", "p3ToolErase"]];
+    const hint = `<div class="ag-p3-hint" role="status">${t(this.linking ? "p3HintLink" : `p3Hint_${this.tool}`)}</div>`;
+    const spinner = state === "ready" ? "" : state === "error" ? `<div class="ag-pl-note warn">${ic("alert", 18)}<span>${t("pl3dFail")}</span></div>` : `<span class="ag-pl-load ag-p3-wait" aria-hidden="true">${ic("refresh", 22)}</span>`;
+    const zoom = `<div class="ag-p3-zoom"><button class="ag-btn ag-iconbtn" data-p3="zoom" data-v="-1" title="${t("plZoomOut")}" aria-label="${t("plZoomOut")}">${ic("minus", 18)}</button>
+      <b data-p3-part="zoom">${Math.round(this.view.z * 100)} %</b><button class="ag-btn ag-iconbtn" data-p3="zoom" data-v="1" title="${t("plZoomIn")}" aria-label="${t("plZoomIn")}">${ic("plus", 18)}</button>
+      <button class="ag-btn ag-iconbtn" data-p3="fit" title="${t("p3Fit")}" aria-label="${t("p3Fit")}">${ic("fit", 18)}</button></div>`;
+    // Am Handy steht der Hinweis unter der Karte (er deckte sonst ein Drittel davon ab)
+    const mapBox = this.narrow
+      ? `<div class="ag-p3-vp" data-p3-vp style="--p3h:${f.h}"><div data-p3-slot="map"></div>${spinner}</div><div class="ag-p3-underrow">${zoom}</div><p class="ag-t2 ag-small ag-p3-under" role="status">${t(this.linking ? "p3HintLink" : `p3Hint_${this.tool}`)}</p>`
+      : `<div class="ag-p3-vp" data-p3-vp style="--p3h:${f.h}"><div data-p3-slot="map"></div>${spinner}${hint}${zoom}</div>`;
+    const prevBox = `<div class="ag-p3-prev" data-p3-prev style="aspect-ratio: 1000 / ${f.h}"><div data-p3-slot="prev"></div><span class="ag-p3-tag">${t("p3PrevTag")}</span></div>`;
+    const side = `${this._selHtml(M)}${this._detectHtml(M)}${this._legendHtml()}`;
+    const head = `${iconTitle("cube", "on", this._t("p3Title", { floor: f.name }))}`;
+    let body;
+    if (!this.narrow) {
+      const rail = `<div class="ag-pl-rail ag-p3-rail" role="toolbar">${tools.map(([k, icon, label]) => `<button class="ag-iconbtn ${this.tool === k ? "on" : ""}" data-p3="tool" data-v="${k}" aria-pressed="${this.tool === k}" title="${t(label)}" aria-label="${t(label)}">${ic(icon, 22)}<span>${t(label)}</span></button>`).join("")}</div>`;
+      body = `<div class="ag-p3-work">${rail}${mapBox}<div class="ag-p3-side" data-p3-part="side">${chapter(this._t("p3Preview"), prevBox)}${side}</div></div>`;
+    } else {
+      const seg = `<div class="ag-seg small ag-p3-pane" role="tablist" data-seg="p3pane"><button role="tab" data-p3="pane" data-v="map" class="${this.pane === "map" ? "on" : ""}" aria-selected="${this.pane === "map"}">${ic("map2d", 18)}<span>${t("p3Map")}</span></button><button role="tab" data-p3="pane" data-v="3d" class="${this.pane === "3d" ? "on" : ""}" aria-selected="${this.pane === "3d"}">${ic("cube", 18)}<span>${t("p3View3d")}</span></button></div>`;
+      body = `${seg}${this.pane === "map" ? mapBox : prevBox}<div class="ag-p3-side" data-p3-part="side">${side}</div>`;
+    }
+    const tbar = this.narrow ? `<div class="ag-p3-tbar" role="toolbar">${tools.map(([k, icon, label]) => `<button class="${this.tool === k ? "on" : ""}" data-p3="tool" data-v="${k}" aria-pressed="${this.tool === k}">${ic(icon, 22)}<span>${t(label === "p3ToolDraw" ? "p3ToolDrawShort" : label)}</span></button>`).join("")}</div>` : "";
+    const sideEl = dlg.querySelector("[data-p3-part=side]");
+    const sideTop = sideEl?.scrollTop || 0, bodyTop = dlg.querySelector(".ag-dlg-body")?.scrollTop || 0;
+    this.host._setHtml(dlg, `<div class="ag-dlg-body ag-p3">${head}<div class="ag-pl-sub">${t("p3Sub")}</div>${body}</div>${tbar}<div class="ag-pl-foot ag-p3-foot" data-p3-part="foot">${this._footHtml()}</div>`);
+    // Die Seitenleiste und der Inhalt behalten ihre Stelle (wie im Plan-Editor seit 2.2.1)
+    const s2 = dlg.querySelector("[data-p3-part=side]");
+    if (s2 && sideTop) s2.scrollTop = sideTop;
+    const b2 = dlg.querySelector(".ag-dlg-body");
+    if (b2 && bodyTop) b2.scrollTop = bodyTop;
+    this._mount();
+  }
+
+  _footHtml() {
+    const t = (k, v) => esc(this._t(k, v));
+    const n = this.undo.length;
+    const left = steadyText(n ? `<span class="ag-pl-cnt dirty">${t(n === 1 ? "plChanges1" : "plChangesN", { count: n })}</span>` : `<span class="ag-pl-cnt ag-t2">${t("plNoChanges")}</span>`,
+      [["ag-pl-cnt ag-t2", this._t("plNoChanges")], ["ag-pl-cnt dirty", this._t("plChanges1")], ["ag-pl-cnt dirty", this._t("plChangesN", { count: 88 })]]);
+    const undo = `<button class="ag-btn ag-undobtn" data-p3="undo" title="${t("plUndo")}" aria-label="${t("plUndo")}" ${this.undo.length ? "" : "disabled"}>${ic("undo", 18)}${this.narrow ? "" : t("plUndo")}</button>
+      <button class="ag-btn ag-undobtn" data-p3="redo" title="${t("plRedo")}" aria-label="${t("plRedo")}" ${this.redo.length ? "" : "disabled"}><span style="display:grid;transform:scaleX(-1)">${ic("undo", 18)}</span>${this.narrow ? "" : t("plRedo")}</button>`;
+    return `${left}${undo}<span class="ag-grow"></span><span class="ag-pl-fbtns"><button class="ag-btn" data-p3="cancel">${t(this.dirty() ? "cancel" : "close")}</button>
+      <button class="ag-btn primary" data-p3="apply" ${this.dirty() ? "" : "disabled"}>${ic("check", 18)}${t("p3Apply")}</button></span>`;
+  }
+
+  // Länge in Metern, mit Komma auf Deutsch
+  _m(v) {
+    return v.toFixed(v < 10 ? 2 : 1).replace(".", this.host._lang === "de" ? "," : ".");
+  }
+
+  _heightHtml(cm, wallCm) {
+    const t = (k, v) => esc(this._t(k, v));
+    const own = Number.isFinite(cm);
+    const [lo, hi] = this.p3.PIECE_H;
+    const val = ((own ? cm : wallCm) / 100).toFixed(2);
+    const seg = `<div class="ag-seg small" role="tablist" data-seg="p3h"><button role="tab" data-p3="h-mode" data-v="room" class="${own ? "" : "on"}" aria-selected="${!own}">${ic("home", 18)}<span>${t("p3HRoom")}</span></button><button role="tab" data-p3="h-mode" data-v="own" class="${own ? "on" : ""}" aria-selected="${own}">${ic("height", 18)}<span>${t("p3HOwn")}</span></button></div>`;
+    const slider = own ? `<div class="ag-pl-m3row"><input type="range" class="ag-pl-imgrange" data-p3="h-val" min="${lo / 100}" max="${hi / 100}" step="0.05" value="${val}" aria-label="${t("p3Height")}">
+      <span class="ag-pl-imgnum"><input type="number" inputmode="decimal" data-p3="h-val" min="${lo / 100}" max="${hi / 100}" step="0.05" value="${val}" aria-label="${t("p3Height")}"><small aria-hidden="true">m</small></span></div>` : "";
+    return `<div class="ag-p3-row"><span class="ag-p3-lab">${t("p3Height")}</span>${seg}</div>${slider}`;
+  }
+
+  _selHtml(M) {
+    const t = (k, v) => esc(this._t(k, v));
+    const s = this.sel;
+    const f = this.floor();
+    const wallCm = this.draft.h || this.p3.WALL_H_DEFAULT;
+    let inner = "";
+    if (!M || !s) inner = `<p class="ag-t2 ag-small ag-p3-none">${t(`p3None_${this.tool}`)}</p>`;
+    else if (s.type === "piece" && M.pieces[s.i]) {
+      const chain = this.p3.chainOf(M, s.i);
+      const list = s.whole ? chain : [s.i];
+      const hidden = list.every((i) => M.pieces[i].hidden);
+      const p = M.pieces[s.i];
+      const title = s.whole && chain.length > 1 ? t("p3Chain") : t("p3Piece");
+      const info = s.whole && chain.length > 1 ? t("p3ChainInfo", { n: chain.length, m: this._m(this.p3.chainLength(M, chain)) }) : t("p3PieceInfo", { m: this._m(Math.max(p.x1 - p.x0, p.y1 - p.y0) * M.mpu) });
+      const scope = chain.length > 1 ? `<button class="ag-btn" data-p3="sel-scope">${ic(s.whole ? "rect" : "link", 18)}${t(s.whole ? "p3OnlyPiece" : "p3WholeChain")}</button>` : "";
+      inner = `<div class="ag-p3-row ag-p3-title"><b>${ic(s.whole && chain.length > 1 ? "link" : "rect", 18)}${title}</b><span class="ag-p3-pill">${info}</span></div>
+        ${hidden ? `<p class="ag-t2 ag-small">${t("p3IsHidden")}</p>` : this._heightHtml(p.hcm, wallCm)}
+        <div class="ag-p3-btns">${scope}<button class="ag-btn ${hidden ? "" : "ag-p3-danger"}" data-p3="sel-hide">${ic(hidden ? "eye" : "eyeOff", 18)}${t(hidden ? "p3Show" : "p3Remove")}</button></div>`;
+    } else if (s.type === "drawn" && M.drawn?.[s.i]) {
+      const w = M.drawn[s.i];
+      const len = Math.hypot(w.x1 - w.x0, w.y1 - w.y0) * M.mpu;
+      inner = `<div class="ag-p3-row ag-p3-title"><b>${ic("wallDraw", 18)}${t("p3Drawn")}</b><span class="ag-p3-pill">${t("p3PieceInfo", { m: this._m(len) })}</span></div>
+        <div class="ag-p3-row"><span class="ag-p3-lab">${t("p3Thick")}</span><div class="ag-seg small" role="tablist" data-seg="p3t">${["in", "out"].map((k) => `<button role="tab" data-p3="w-thick" data-v="${k}" class="${this._thickKind(w.t, M) === k ? "on" : ""}" aria-selected="${this._thickKind(w.t, M) === k}">${ic(k === "in" ? "wallDraw" : "cube", 18)}<span>${t(k === "in" ? "p3Inner" : "p3Outer")}</span></button>`).join("")}</div></div>
+        ${this._heightHtml(w.hcm, wallCm)}
+        <div class="ag-p3-btns"><button class="ag-btn ag-p3-danger" data-p3="sel-del">${ic("trash", 18)}${t("p3Delete")}</button></div>`;
+    } else if (s.type === "opening" && M.openings[s.i]) {
+      const op = M.openings[s.i];
+      const kindTab = (k) => `<button role="tab" data-p3="kind" data-v="${k}" class="${op.kind === k ? "on" : ""}" aria-selected="${op.kind === k}">${ic(KIND_ICON[k], 18)}<span>${t(`pl3dKind_${k}`)}</span></button>`;
+      const links = this._links(M);
+      const who = [...links.entries()].filter(([, i]) => i === s.i).map(([e]) => esc(this.host._name?.(e) || e));
+      inner = `<div class="ag-p3-row ag-p3-title"><b>${ic(KIND_ICON[op.kind], 18)}${t("p3Opening")}</b><span class="ag-p3-pill">${t("p3PieceInfo", { m: this._m(op.len * M.mpu) })}</span></div>
+        <div class="ag-seg small ${this.narrow ? "ag-pl-stack" : ""}" role="tablist" data-seg="p3kind">${["door", "window", "pass", "wall"].map(kindTab).join("")}</div>
+        <p class="ag-t2 ag-small">${t("pl3dKindAuto", { kind: this._t(`pl3dKind_${op.auto}`) })}${who.length ? ` · ${t("p3LinkedWith", { names: who.join(", ") })}` : ""}</p>`;
+    } else if (s.type === "mark") {
+      const links = this._links(M);
+      const manual = (this.draft.links || []).find((l) => l[0] === s.e);
+      const idx = links.get(s.e);
+      const op = idx !== undefined ? M.openings[idx] : null;
+      const status = op ? t(manual ? "p3LinkManual" : "p3LinkAuto", { op: this._t(`pl3dKind_${op.kind}`) }) : t("p3LinkNone");
+      inner = `<div class="ag-p3-row ag-p3-title"><b>${ic("link", 18)}${esc(this.host._name?.(s.e) || s.e)}</b></div>
+        <p class="ag-t2 ag-small">${status}</p>
+        <div class="ag-p3-btns"><button class="ag-btn ${this.linking ? "on" : ""}" data-p3="link-pick">${ic("crosshairs", 18)}${t("p3LinkPick")}</button><button class="ag-btn" data-p3="link-none" ${manual && manual.length === 1 ? "disabled" : ""}>${ic("close", 18)}${t("p3LinkClear")}</button>
+        <button class="ag-btn" data-p3="link-auto" ${manual ? "" : "disabled"}>${ic("refresh", 18)}${t("p3LinkReset")}</button></div>`;
+    }
+    void f;
+    return chapter(this._t("p3Sel"), `<div class="ag-card ag-p3-card" data-p3-part="sel">${inner}</div>`);
+  }
+
+  _detectHtml(M) {
+    const t = (k, v) => esc(this._t(k, v));
+    const thin = this.draft.thin === true;
+    const st = M ? this.p3.stats(M) : null;
+    const fixes = ["hide", "kinds", "heights", "walls", "links"].reduce((n, k) => n + (this.draft[k]?.length || 0), 0);
+    return chapter(this._t("p3Detect"), `<div class="ag-card ag-p3-card">
+      <div class="ag-p3-row"><span class="ag-p3-lab">${t("p3Walls")}</span><div class="ag-seg small" role="tablist" data-seg="p3thin"><button role="tab" data-p3="thin" data-v="0" class="${thin ? "" : "on"}" aria-selected="${!thin}">${ic("cube", 18)}<span>${t("p3Thin0")}</span></button><button role="tab" data-p3="thin" data-v="1" class="${thin ? "on" : ""}" aria-selected="${thin}">${ic("poly", 18)}<span>${t("p3Thin1")}</span></button></div></div>
+      <p class="ag-t2 ag-small">${t("p3ThinHint")}</p>
+      ${st ? `<div class="ag-pl-m3stats" data-p3-part="stats">${t("pl3dStats", { walls: st.walls, doors: st.doors, windows: st.windows, passes: st.passes })} · ${t("pl3dHidden", { count: st.hidden })} · ${t("p3DrawnCount", { count: st.drawn })}</div>` : ""}
+      <div class="ag-p3-btns"><button class="ag-btn" data-p3="reset" ${fixes ? "" : "disabled"}>${ic("reset", 18)}${t("pl3dReset")}</button></div></div>`);
+  }
+
+  _legendHtml() {
+    const t = (k) => esc(this._t(k));
+    return `<div class="ag-pl-m3legend"><span><i class="w"></i>${t("pl3dKind_wall")}</span><span><i class="o"></i>${t("p3OwnHeight")}</span><span><i class="g"></i>${t("p3DrawnLegend")}</span><span><i class="d"></i>${t("pl3dKind_door")}</span><span><i class="f"></i>${t("pl3dKind_window")}</span><span><i class="p"></i>${t("pl3dKind_pass")}</span><span><i class="h"></i>${t("pl3dHiddenLegend")}</span></div>`;
+  }
+
+  // Dicke einer neuen Wand: Innenwand 12 cm, Aussenwand wie die erkannten dicken Wände (mindestens 25 cm), in Planeinheiten des Bildes
+  _thick(kind, M) {
+    const [lo, hi] = this.p3.WALL_T;
+    const inner = clamp(Math.round(0.12 / M.mpu), lo, hi);
+    return kind === "out" ? clamp(Math.max(inner + 2, Math.round(0.25 / M.mpu), M.thick || 0), lo, hi) : inner;
+  }
+
+  _thickKind(tt, M) {
+    return Math.abs(tt - this._thick("out", M)) < Math.abs(tt - this._thick("in", M)) ? "out" : "in";
+  }
+
+  // Sensoren dieses Stockwerks, die eine Öffnung haben können (Tür, Fenster, Schloss)
+  _marks() {
+    const f = this.floor();
+    const plan = this.host.plan;
+    let rows = this._rows;
+    if (!rows || this._rowsAt !== this.host._data) {
+      rows = this._rows = new Map(this.host.list.rows().map((r) => [r.id, r]));
+      this._rowsAt = this.host._data;
+    }
+    return (f?.marks || []).map((mk) => ({ e: mk.e, x: mk.x, y: mk.y, kind: plan._kind3d(rows.get(mk.e)) })).filter((mk) => ["door", "window", "lock"].includes(mk.kind));
+  }
+
+  _links(M) {
+    return this.p3.linkMap(M, this._marks(), this.draft.links);
+  }
+
+  // ----- Karte -----
+
+  _mount() {
+    const dlg = this.dlg;
+    const slot = dlg?.querySelector("[data-p3-slot=map]");
+    if (slot) {
+      if (!this.cv) {
+        this.cv = document.createElement("canvas");
+        this.cv.className = "ag-p3-map";
+        this.cv.dataset.p3 = "map";
+        this.cv.addEventListener("pointerdown", (e) => this._down(e));
+        this.cv.addEventListener("pointermove", (e) => this._move(e));
+        this.cv.addEventListener("pointerup", (e) => this._up(e));
+        this.cv.addEventListener("pointercancel", (e) => this._up(e, true));
+        this.cv.addEventListener("wheel", (e) => this._wheel(e), { passive: false });
+        this.cv.addEventListener("contextmenu", (e) => e.preventDefault());
+      }
+      slot.replaceWith(this.cv);
+    }
+    const pslot = dlg?.querySelector("[data-p3-slot=prev]");
+    if (pslot && this.p3.webglOk()) {
+      if (!this.scene) {
+        this.scene = new this.p3.Scene3D();
+        const c = this.scene.canvas;
+        c.addEventListener("pointerdown", (e) => this._orbitDown(e));
+        c.addEventListener("pointermove", (e) => this._orbitMove(e));
+        c.addEventListener("pointerup", (e) => this._orbitUp(e));
+        c.addEventListener("pointercancel", (e) => this._orbitUp(e));
+        c.addEventListener("wheel", (e) => {
+          e.preventDefault();
+          this.cam = this.p3.clampCam({ ...this.cam, z: this.cam.z * Math.exp(-e.deltaY * 0.0016) });
+          this._drawPrev();
+        }, { passive: false });
+      }
+      pslot.replaceWith(this.scene.canvas);
+    }
+    requestAnimationFrame(() => {
+      this._drawMap();
+      this._drawPrev(true);
+    });
+  }
+
+  // Lage der Karte: Planeinheit -> Bildschirmpunkt der Zeichenfläche
+  _xf() {
+    const cv = this.cv;
+    const f = this.floor();
+    const w = cv?.clientWidth || 1, h = cv?.clientHeight || 1;
+    const bs = Math.min(w / 1000, h / (f?.h || 750)) * 0.96;
+    const s = bs * this.view.z;
+    return { s, ox: w / 2 - this.view.cx * s, oy: h / 2 - this.view.cy * s, w, h };
+  }
+
+  _toPlan(e) {
+    const r = this.cv.getBoundingClientRect();
+    const { s, ox, oy } = this._xf();
+    return [(e.clientX - r.left - ox) / s, (e.clientY - r.top - oy) / s];
+  }
+
+  _drawMap() {
+    const cv = this.cv;
+    const f = this.floor();
+    if (!cv?.isConnected || !f) return;
+    const dpr = Math.min(2, globalThis.devicePixelRatio || 1);
+    const { s, ox, oy, w, h } = this._xf();
+    if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) {
+      cv.width = Math.round(w * dpr);
+      cv.height = Math.round(h * dpr);
+    }
+    const g = cv.getContext("2d");
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    g.clearRect(0, 0, w, h);
+    g.fillStyle = this._css("--ag-card", "#fff");
+    g.fillRect(0, 0, w, h);
+    g.translate(ox, oy);
+    g.scale(s, s);
+    const url = this.host.plan.img(f.image);
+    if (url && url !== "loading" && url !== "error") {
+      let im = this._img;
+      if (!im || im.src !== url) {
+        im = this._img = new Image();
+        im.src = url;
+        im.decode().then(() => this._drawMap()).catch(() => {});
+      }
+      if (im.complete && im.naturalWidth) {
+        g.fillStyle = "#fbfaf6";
+        g.fillRect(0, 0, 1000, f.h);
+        g.globalAlpha = 0.32;
+        g.drawImage(im, 0, 0, 1000, f.h);
+        g.globalAlpha = 1;
+      }
+    }
+    const M = this.model();
+    if (!M) return;
+    const acc = this._css("--ag-primary", "rgb(30, 136, 229)");
+    const dark = "#0d47a1";
+    const px = 1 / s;
+    const sel = this.sel;
+    const selPieces = new Set(sel?.type === "piece" ? (sel.whole ? this.p3.chainOf(M, sel.i) : [sel.i]) : []);
+    const hatch = (() => {
+      const c = document.createElement("canvas");
+      c.width = c.height = 8;
+      const x = c.getContext("2d");
+      x.fillStyle = "rgba(255,255,255,.55)";
+      x.fillRect(0, 0, 8, 8);
+      x.strokeStyle = acc;
+      x.lineWidth = 3;
+      x.beginPath();
+      x.moveTo(-2, 10); x.lineTo(10, -2);
+      x.stroke();
+      return g.createPattern(c, "repeat");
+    })();
+    for (const [i, p] of M.pieces.entries()) {
+      const r = [p.x0, p.y0, Math.max(px, p.x1 - p.x0), Math.max(px, p.y1 - p.y0)];
+      if (p.hidden) {
+        g.fillStyle = "rgba(140, 146, 156, .3)";
+        g.fillRect(...r);
+        g.setLineDash([3 * px, 2 * px]);
+        g.strokeStyle = "#8a9099";
+        g.lineWidth = px;
+        g.strokeRect(...r);
+        g.setLineDash([]);
+      } else {
+        g.fillStyle = Number.isFinite(p.hcm) ? hatch : acc;
+        g.globalAlpha = selPieces.has(i) ? 1 : 0.82;
+        g.fillRect(...r);
+        g.globalAlpha = 1;
+        if (Number.isFinite(p.hcm)) {
+          g.strokeStyle = acc;
+          g.lineWidth = px;
+          g.strokeRect(...r);
+        }
+      }
+      if (selPieces.has(i)) {
+        g.strokeStyle = dark;
+        g.lineWidth = 2 * px;
+        g.strokeRect(r[0] - px, r[1] - px, r[2] + 2 * px, r[3] + 2 * px);
+      }
+    }
+    M.openings.forEach((op, i) => {
+      g.fillStyle = op.kind === "wall" ? acc : MAP_COL[op.kind] || acc;
+      g.fillRect(op.x0, op.y0, Math.max(2 * px, op.x1 - op.x0), Math.max(2 * px, op.y1 - op.y0));
+      if ((sel?.type === "opening" && sel.i === i) || (this.linking && op.kind !== "wall")) {
+        g.strokeStyle = sel?.type === "opening" && sel.i === i ? "#111" : acc;
+        g.setLineDash(this.linking ? [4 * px, 3 * px] : []);
+        g.lineWidth = 2 * px;
+        g.strokeRect(op.x0 - 4 * px, op.y0 - 4 * px, op.x1 - op.x0 + 8 * px, op.y1 - op.y0 + 8 * px);
+        g.setLineDash([]);
+      }
+    });
+    const poly = (corners, fill, stroke) => {
+      g.beginPath();
+      corners.forEach(([x, y], k) => (k ? g.lineTo(x, y) : g.moveTo(x, y)));
+      g.closePath();
+      g.fillStyle = fill;
+      g.fill();
+      g.strokeStyle = stroke;
+      g.lineWidth = 1.5 * px;
+      g.stroke();
+    };
+    for (const [i, wl] of (M.drawn || []).entries()) {
+      const on = sel?.type === "drawn" && sel.i === i;
+      poly(wl.corners, Number.isFinite(wl.hcm) ? hatch : acc, on ? dark : "#01579b");
+      for (const [x, y] of [[wl.x0, wl.y0], [wl.x1, wl.y1]]) {
+        g.beginPath();
+        g.arc(x, y, (on ? 6 : 4) * px, 0, 2 * Math.PI);
+        g.fillStyle = "#fff";
+        g.fill();
+        g.strokeStyle = "#01579b";
+        g.lineWidth = 2 * px;
+        g.stroke();
+      }
+    }
+    // Sensoren mit Öffnung: Punkt, gestrichelte Linie zu ihrer Öffnung
+    const links = this._links(M);
+    for (const mk of this._marks()) {
+      const idx = links.get(mk.e);
+      if (idx !== undefined) {
+        const op = M.openings[idx];
+        g.setLineDash([4 * px, 3 * px]);
+        g.strokeStyle = "#6b7280";
+        g.lineWidth = 1.2 * px;
+        g.beginPath();
+        g.moveTo(mk.x, mk.y);
+        g.lineTo((op.x0 + op.x1) / 2, (op.y0 + op.y1) / 2);
+        g.stroke();
+        g.setLineDash([]);
+      }
+      const on = sel?.type === "mark" && sel.e === mk.e;
+      g.beginPath();
+      g.arc(mk.x, mk.y, (on ? 8 : 6) * px, 0, 2 * Math.PI);
+      g.fillStyle = on ? dark : "#fff";
+      g.fill();
+      g.strokeStyle = mk.kind === "window" ? MAP_COL.window : mk.kind === "lock" ? "#7c4dff" : MAP_COL.door;
+      g.lineWidth = 3 * px;
+      g.stroke();
+    }
+    // Neue Wand beim Zeichnen: gestrichelt mit Länge
+    const d = this.drawing;
+    if (d?.p0) {
+      const p1 = d.p1 || d.p0;
+      g.setLineDash([10 * px, 6 * px]);
+      g.strokeStyle = acc;
+      g.lineCap = "round";
+      g.lineWidth = Math.max(this._thick(this.wallT, M), 4 * px);
+      g.beginPath();
+      g.moveTo(...d.p0);
+      g.lineTo(...p1);
+      g.stroke();
+      g.setLineDash([]);
+      g.lineCap = "butt";
+      for (const [pt, snapped] of [[d.p0, d.s0], [p1, d.s1]]) {
+        g.beginPath();
+        g.arc(pt[0], pt[1], (snapped ? 8 : 5) * px, 0, 2 * Math.PI);
+        g.fillStyle = snapped ? acc : "#fff";
+        g.fill();
+        g.strokeStyle = "#01579b";
+        g.lineWidth = 2 * px;
+        g.stroke();
+      }
+      const len = Math.hypot(p1[0] - d.p0[0], p1[1] - d.p0[1]) * M.mpu;
+      if (len > 0.05) {
+        const text = `${this._m(len)} m`;
+        g.font = `700 ${13 * px}px system-ui, sans-serif`;
+        const tw = g.measureText(text).width;
+        const mx = (d.p0[0] + p1[0]) / 2, my = (d.p0[1] + p1[1]) / 2 + 20 * px;
+        g.fillStyle = dark;
+        g.beginPath();
+        g.roundRect?.(mx - tw / 2 - 9 * px, my - 12 * px, tw + 18 * px, 24 * px, 12 * px);
+        g.fill();
+        g.fillStyle = "#fff";
+        g.textAlign = "center";
+        g.textBaseline = "middle";
+        g.fillText(text, mx, my);
+      }
+    }
+    // Rechteck zum Entfernen
+    if (this.box) {
+      const [x0, y0, x1, y1] = this.box;
+      g.fillStyle = "rgba(229, 72, 77, .08)";
+      g.fillRect(Math.min(x0, x1), Math.min(y0, y1), Math.abs(x1 - x0), Math.abs(y1 - y0));
+      g.setLineDash([8 * px, 6 * px]);
+      g.strokeStyle = "#e5484d";
+      g.lineWidth = 2 * px;
+      g.strokeRect(Math.min(x0, x1), Math.min(y0, y1), Math.abs(x1 - x0), Math.abs(y1 - y0));
+      g.setLineDash([]);
+    }
+  }
+
+  _css(name, fallback) {
+    return this.host.plan._css(name, fallback);
+  }
+
+  // ----- Gesten auf der Karte -----
+
+  _down(e) {
+    if (e.pointerType === "mouse" && e.button !== 0) return;
+    this._pts = this._pts || new Map();
+    // Ein erster Finger beginnt immer eine neue Geste: kam das Loslassen eines früheren nie an, gälte der Tipp sonst als zweiter Finger (Zoom)
+    if (e.isPrimary) {
+      this._pts.clear();
+      this._pinch = null;
+    }
+    this._pts.set(e.pointerId, [e.clientX, e.clientY]);
+    try { this.cv.setPointerCapture(e.pointerId); } catch { /* ohne Festhalten über das Fenster */ }
+    if (this._pts.size === 2) {
+      // Zwei Finger: zoomen und verschieben, nie zeichnen oder entfernen
+      const [a, b] = [...this._pts.values()];
+      this._pinch = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), z: this.view.z, mid: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], cx: this.view.cx, cy: this.view.cy };
+      this._g = null;
+      this.box = null;
+      if (this.drawing && !this.drawing.fixed) this.drawing = null;
+      return;
+    }
+    const pt = this._toPlan(e);
+    this._g = { id: e.pointerId, x: e.clientX, y: e.clientY, pt, moved: false, cx: this.view.cx, cy: this.view.cy, shift: e.shiftKey };
+    if (this.tool === "draw" && !this.drawing?.p0) {
+      const sn = this._snap(pt);
+      this.drawing = { p0: sn.pt, s0: sn.hit, p1: null };
+    }
+  }
+
+  _move(e) {
+    if (this._pts?.has(e.pointerId)) this._pts.set(e.pointerId, [e.clientX, e.clientY]);
+    if (this._pinch && this._pts?.size >= 2) {
+      const [a, b] = [...this._pts.values()];
+      const p = this._pinch;
+      const d = Math.hypot(a[0] - b[0], a[1] - b[1]) || 1;
+      this.view.z = clamp(p.z * (d / p.d), ZOOM[0], ZOOM[1]);
+      const { s } = this._xf();
+      this.view.cx = p.cx - ((a[0] + b[0]) / 2 - p.mid[0]) / s;
+      this.view.cy = p.cy - ((a[1] + b[1]) / 2 - p.mid[1]) / s;
+      this._paintZoom();
+      this._drawMap();
+      return;
+    }
+    const g = this._g;
+    const pt = this._toPlan(e);
+    if (this.tool === "draw" && this.drawing?.p0 && (!g || g.id === e.pointerId || e.pointerType === "mouse")) {
+      const sn = this._snap(pt, this.drawing.p0, e.shiftKey);
+      this.drawing.p1 = sn.pt;
+      this.drawing.s1 = sn.hit;
+      if (g && Math.hypot(e.clientX - g.x, e.clientY - g.y) > TAP_PX) g.moved = true;
+      this._drawMap();
+      return;
+    }
+    if (!g || g.id !== e.pointerId) return;
+    if (!g.moved && Math.hypot(e.clientX - g.x, e.clientY - g.y) > TAP_PX) g.moved = true;
+    if (!g.moved) return;
+    if (this.tool === "erase") {
+      this.box = [g.pt[0], g.pt[1], pt[0], pt[1]];
+    } else {
+      // Auswählen: Ziehen verschiebt die Karte
+      const { s } = this._xf();
+      this.view.cx = g.cx - (e.clientX - g.x) / s;
+      this.view.cy = g.cy - (e.clientY - g.y) / s;
+    }
+    this._drawMap();
+  }
+
+  _up(e, cancel = false) {
+    this._pts?.delete(e.pointerId);
+    if (this._pinch) {
+      if (!this._pts?.size) this._pinch = null;
+      return;
+    }
+    const g = this._g;
+    if (!g || g.id !== e.pointerId) return;
+    this._g = null;
+    if (cancel) {
+      this.box = null;
+      if (this.drawing && !this.drawing.p1) this.drawing = null;
+      this._drawMap();
+      return;
+    }
+    const pt = this._toPlan(e);
+    if (this.tool === "draw") return this._drawEnd(pt, g.moved, e.shiftKey);
+    if (this.tool === "erase") {
+      if (g.moved && this.box) {
+        const b = this.box;
+        this.box = null;
+        return this._eraseBox(b);
+      }
+      return this._eraseAt(pt);
+    }
+    if (!g.moved) this._tap(pt);
+  }
+
+  _wheel(e) {
+    e.preventDefault();
+    const r = this.cv.getBoundingClientRect();
+    const before = this._toPlan(e);
+    this.view.z = clamp(this.view.z * Math.exp(-e.deltaY * 0.0016), ZOOM[0], ZOOM[1]);
+    const { s } = this._xf();
+    // Um den Zeiger zoomen: der Punkt unter dem Zeiger bleibt stehen
+    this.view.cx = before[0] - (e.clientX - r.left - this.cv.clientWidth / 2) / s;
+    this.view.cy = before[1] - (e.clientY - r.top - this.cv.clientHeight / 2) / s;
+    this._paintZoom();
+    this._drawMap();
+  }
+
+  _paintZoom() {
+    const b = this.dlg?.querySelector("[data-p3-part=zoom]");
+    if (b) b.textContent = `${Math.round(this.view.z * 100)} %`;
+  }
+
+  // Ende einer neuen Wand: rastet an Wänden und Ecken ein, fast gerade wird gerade (Umschalt: immer gerade)
+  _snap(pt, from = null, shift = false) {
+    const M = this.model();
+    const { s } = this._xf();
+    const tol = SNAP_PX / s;
+    let best = null, bd = tol;
+    const cand = (x, y) => {
+      const d = Math.hypot(x - pt[0], y - pt[1]);
+      if (d < bd) { bd = d; best = [x, y]; }
+    };
+    if (M) {
+      for (const p of M.pieces) {
+        if (p.hidden) continue;
+        // Ecken und der nächste Punkt auf der Mittellinie des Stücks
+        for (const [x, y] of [[p.x0, p.y0], [p.x1, p.y0], [p.x1, p.y1], [p.x0, p.y1]]) cand(x, y);
+        const horiz = p.x1 - p.x0 >= p.y1 - p.y0;
+        if (horiz) cand(clamp(pt[0], p.x0, p.x1), (p.y0 + p.y1) / 2);
+        else cand((p.x0 + p.x1) / 2, clamp(pt[1], p.y0, p.y1));
+      }
+      for (const w of M.drawn || []) { cand(w.x0, w.y0); cand(w.x1, w.y1); }
+    }
+    let out = best || [...pt];
+    if (from && !best) {
+      const dx = out[0] - from[0], dy = out[1] - from[1];
+      const ang = (Math.atan2(Math.abs(dy), Math.abs(dx)) * 180) / Math.PI;
+      if (shift || ang < AXIS_DEG) out = [out[0], from[1]];
+      else if (shift || ang > 90 - AXIS_DEG) out = [from[0], out[1]];
+    }
+    const f = this.floor();
+    out = [clamp(Math.round(out[0]), 0, 1000), clamp(Math.round(out[1]), 0, f?.h || 750)];
+    return { pt: out, hit: Boolean(best) };
+  }
+
+  _drawEnd(pt, moved, shift) {
+    const d = this.drawing;
+    if (!d?.p0) return;
+    // Erst Anfang antippen, dann Ende antippen; oder in einem Zug ziehen
+    if (!moved && !d.fixed) {
+      d.fixed = true;
+      this._drawMap();
+      return;
+    }
+    const sn = this._snap(pt, d.p0, shift);
+    const p1 = sn.pt;
+    const M = this.model();
+    if (!M || Math.hypot(p1[0] - d.p0[0], p1[1] - d.p0[1]) * M.mpu < 0.1) {
+      if (moved) this.drawing = null;
+      this._drawMap();
+      return;
+    }
+    if ((this.draft.walls || []).length >= LIMIT) {
+      this.drawing = null;
+      this.host._toast(this._t("p3Limit", { n: LIMIT }));
+      return this.render();
+    }
+    const tt = this._thick(this.wallT, M);
+    this.drawing = null;
+    this._edit((m) => { m.walls = this.p3.addWall(m.walls, d.p0[0], d.p0[1], p1[0], p1[1], tt); }, false);
+    this.sel = { type: "drawn", i: (this.draft.walls || []).length - 1 };
+    this.render();
+  }
+
+  // Auswählen: Sensor vor Öffnung vor Wand. Ein Tipp wählt den ganzen Zug, ein zweiter Tipp darin nur das Stück
+  _tap(pt) {
+    const M = this.model();
+    if (!M) return;
+    const { s } = this._xf();
+    if (this.linking) {
+      const hit = this.p3.pickAt(M, pt[0], pt[1], HIT_PX / s);
+      if (hit?.type === "opening" && M.openings[hit.index].kind !== "wall") {
+        const e = this.linking;
+        this._edit((m) => { m.links = this.p3.setLink(m.links, e, M.openings[hit.index]); }, false);
+      }
+      this.linking = null;
+      return this.render();
+    }
+    const mark = this._marks().map((mk) => [mk, Math.hypot(mk.x - pt[0], mk.y - pt[1])]).filter(([, d]) => d <= MARK_PX / s).sort((a, b) => a[1] - b[1])[0];
+    if (mark) {
+      this.sel = { type: "mark", e: mark[0].e };
+      return this.render();
+    }
+    const hit = this.p3.pickAt(M, pt[0], pt[1], HIT_PX / s);
+    if (!hit) this.sel = null;
+    else if (hit.type === "piece") {
+      const chain = this.p3.chainOf(M, hit.index);
+      const prev = this.sel;
+      if (prev?.type === "piece" && prev.whole && chain.includes(prev.i) && chain.length > 1) this.sel = { type: "piece", i: hit.index, whole: false };
+      else this.sel = { type: "piece", i: hit.index, whole: chain.length > 1 };
+    } else this.sel = { type: hit.type, i: hit.index };
+    this.render();
+  }
+
+  // Entfernen per Tipp: ein Zug (oder ein einzelnes Stück) wird ausgeblendet, ein ausgeblendeter kommt zurück, eine gezeichnete Wand wird gelöscht
+  _eraseAt(pt) {
+    const M = this.model();
+    if (!M) return;
+    const { s } = this._xf();
+    const hit = this.p3.pickAt(M, pt[0], pt[1], HIT_PX / s);
+    if (hit?.type === "drawn") {
+      this._edit((m) => { m.walls = this.p3.removeWall(m.walls, hit.index); }, false);
+      this.sel = null;
+    } else if (hit?.type === "piece") {
+      const whole = this.p3.chainOf(M, hit.index).length > 1;
+      if ((this.draft.hide || []).length >= LIMIT && !M.pieces[hit.index].hidden) {
+        this.host._toast(this._t("p3Limit", { n: LIMIT }));
+        return;
+      }
+      this._edit((m) => { m.hide = this.p3.toggleHide(m.hide, this.geo(), hit.index, whole); }, false);
+      this.sel = null;
+    }
+    this.render();
+  }
+
+  // Entfernen per Rechteck: alles, dessen Mitte darin liegt; ein Zug, der ganz darin liegt, mit einem Punkt
+  _eraseBox(b) {
+    const M = this.model();
+    if (!M) return this._drawMap();
+    const [x0, x1] = [Math.min(b[0], b[2]), Math.max(b[0], b[2])], [y0, y1] = [Math.min(b[1], b[3]), Math.max(b[1], b[3])];
+    const inside = (x, y) => x >= x0 && x <= x1 && y >= y0 && y <= y1;
+    const picked = new Set(M.pieces.map((p, i) => (!p.hidden && inside((p.x0 + p.x1) / 2, (p.y0 + p.y1) / 2) ? i : -1)).filter((i) => i >= 0));
+    const walls = (M.drawn || []).filter((w) => inside(w.x0, w.y0) && inside(w.x1, w.y1)).map((w) => w.i);
+    if (!picked.size && !walls.length) return this._drawMap();
+    const G = this.geo();
+    let count = 0;
+    let over = false;
+    this._edit((m) => {
+      const done = new Set();
+      for (const i of picked) {
+        if (done.has(i)) continue;
+        const chain = this.p3.chainOf(G, i);
+        const whole = chain.length > 1 && chain.every((j) => picked.has(j));
+        if ((m.hide || []).length >= LIMIT) { over = true; break; }
+        m.hide = this.p3.toggleHide(m.hide, G, i, whole);
+        for (const j of whole ? chain : [i]) done.add(j);
+        count += whole ? chain.length : 1;
+      }
+      for (const i of [...walls].sort((a, c) => c - a)) m.walls = this.p3.removeWall(m.walls, i);
+    }, false);
+    this.sel = null;
+    this.render();
+    this.host._toast(over ? this._t("p3Limit", { n: LIMIT }) : this._t("p3Erased", { count: count + walls.length }));
+  }
+
+  // ----- Vorschau in 3D -----
+
+  _drawPrev(instant = false) {
+    const sc = this.scene;
+    const f = this.floor();
+    if (!sc?.ok || !sc.canvas.isConnected || !f) return;
+    const M = this.model();
+    if (!M) return;
+    const p3 = this.p3;
+    const wallCm = this.draft.h || p3.WALL_H_DEFAULT;
+    const list = p3.boxes(M, wallCm);
+    // Gewählte Wände in der Akzentfarbe: dieselben Quader, als "sel" gezeichnet
+    const sel = this.sel;
+    const pieceSel = new Set(sel?.type === "piece" ? (sel.whole ? p3.chainOf(M, sel.i) : [sel.i]) : []);
+    const visible = M.pieces.map((p, i) => (p.hidden ? -1 : i)).filter((i) => i >= 0);
+    visible.forEach((pi, k) => { if (pieceSel.has(pi)) list[k] = [...list[k].slice(0, 6), "sel", list[k][7]]; });
+    if (sel?.type === "drawn") {
+      const at = list.length - (M.drawn || []).length + sel.i;
+      if (list[at]) list[at] = [...list[at].slice(0, 6), "sel", list[at][7]];
+    }
+    const hs = p3.heights(M, wallCm);
+    const { k } = p3.tfFwd(f.tf, f.h);
+    sc.setModel(list, f.tf, f.h, json([f.image, f.h, f.tf || null, this.draft, sel]));
+    const url = this.host.plan.img(f.image);
+    const im = this._img && this._img.src === url && this._img.complete && this._img.naturalWidth ? this._img : null;
+    sc.setFloor(p3.floorCanvas({ img: im, H: f.h, tf: f.tf, paper: "#fbfaf6" }), json([f.image, Boolean(im), f.tf || null]));
+    const acc = this._css("--ag-primary", "rgb(30, 136, 229)");
+    sc.draw({ cam: this.cam, grow: 1, walls: "front", cap: 0, top: hs.wall * k, instant, stems: [],
+      colors: { side: "rgb(238, 241, 245)", top: "rgb(74, 80, 89)", edge: "rgb(143, 152, 164)", glass: "rgb(30, 136, 229)", stem: "rgb(120, 120, 120)", sel: acc, selTop: "rgb(13, 71, 161)" } });
+    if (!im && url && url !== "loading" && url !== "error" && !this._imgWait) {
+      this._imgWait = true;
+      const img = this._img && this._img.src === url ? this._img : (this._img = Object.assign(new Image(), { src: url }));
+      img.decode().then(() => { this._imgWait = false; this._drawPrev(true); this._drawMap(); }).catch(() => { this._imgWait = false; });
+    }
+  }
+
+  _orbitDown(e) {
+    if (e.pointerType === "mouse" && e.button !== 0) return;
+    this._og = { id: e.pointerId, x: e.clientX, y: e.clientY, a: this.cam.a, t: this.cam.t };
+    try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* ohne Festhalten */ }
+  }
+
+  _orbitMove(e) {
+    const g = this._og;
+    if (!g || g.id !== e.pointerId) return;
+    this.cam = this.p3.clampCam({ a: g.a - (e.clientX - g.x) * 0.4, t: g.t + (e.clientY - g.y) * 0.3, z: this.cam.z });
+    this._drawPrev(true);
+  }
+
+  _orbitUp(e) {
+    if (this._og?.id === e.pointerId) this._og = null;
+  }
+
+  // ----- Ereignisse -----
+
+  onClick(el) {
+    if (!this.active || !el.closest("#ag-pl3d")) return false;
+    const act = el.dataset.p3;
+    const M = this.model();
+    const G = this.geo();
+    const s = this.sel;
+    switch (act) {
+      case "tool":
+        this.tool = el.dataset.v;
+        this.drawing = null;
+        this.box = null;
+        this.linking = null;
+        if (this.tool !== "select") this.sel = this.tool === "draw" && s?.type === "drawn" ? s : null;
+        this.render();
+        return true;
+      case "pane":
+        this.pane = el.dataset.v === "3d" ? "3d" : "map";
+        this.render();
+        return true;
+      case "zoom":
+        this.view.z = clamp(this.view.z * (Number(el.dataset.v) > 0 ? 1.25 : 0.8), ZOOM[0], ZOOM[1]);
+        this._paintZoom();
+        this._drawMap();
+        return true;
+      case "fit":
+        this.view = { z: 1, cx: 500, cy: (this.floor()?.h || 750) / 2 };
+        this._paintZoom();
+        this._drawMap();
+        return true;
+      case "undo":
+        this._undo(-1);
+        return true;
+      case "redo":
+        this._undo(1);
+        return true;
+      case "cancel":
+        this.cancel();
+        return true;
+      case "apply":
+        this.apply();
+        return true;
+      case "sel-scope":
+        if (s?.type === "piece") this.sel = { ...s, whole: !s.whole };
+        this.render();
+        return true;
+      case "sel-hide":
+        if (s?.type === "piece" && G) {
+          if ((this.draft.hide || []).length >= LIMIT && !M?.pieces[s.i]?.hidden) {
+            this.host._toast(this._t("p3Limit", { n: LIMIT }));
+            return true;
+          }
+          this._edit((m) => { m.hide = this.p3.toggleHide(m.hide, G, s.i, s.whole); });
+        }
+        return true;
+      case "sel-del":
+        if (s?.type === "drawn") {
+          this.sel = null;
+          this._edit((m) => { m.walls = this.p3.removeWall(m.walls, s.i); });
+        }
+        return true;
+      case "h-mode": {
+        const own = el.dataset.v === "own";
+        const wallCm = this.draft.h || this.p3.WALL_H_DEFAULT;
+        if (s?.type === "piece" && G) {
+          if (own && (this.draft.heights || []).length >= LIMIT) {
+            this.host._toast(this._t("p3Limit", { n: LIMIT }));
+            return true;
+          }
+          this._edit((m) => { m.heights = this.p3.setHeight(m.heights, G, s.i, s.whole, own ? Math.min(wallCm, 100) : null); });
+        } else if (s?.type === "drawn") this._edit((m) => { m.walls = this.p3.setWallHeight(m.walls, s.i, own ? Math.min(wallCm, 100) : null); });
+        return true;
+      }
+      case "w-thick":
+        if (s?.type === "drawn" && M) {
+          const tt = this._thick(el.dataset.v, M);
+          this.wallT = el.dataset.v;
+          this._edit((m) => { m.walls = m.walls.map((w, k) => (k === s.i ? [w[0], w[1], w[2], w[3], tt, ...w.slice(5)] : w)); });
+        }
+        return true;
+      case "kind":
+        if (s?.type === "opening" && M?.openings[s.i]) this._edit((m) => { m.kinds = this.p3.setKind(m.kinds, M.openings[s.i], el.dataset.v, M.openings); });
+        return true;
+      case "link-pick":
+        if (s?.type === "mark") {
+          this.linking = this.linking ? null : s.e;
+          this.render();
+        }
+        return true;
+      case "link-none":
+        if (s?.type === "mark") this._edit((m) => { m.links = this.p3.setLink(m.links, s.e, null); });
+        return true;
+      case "link-auto":
+        if (s?.type === "mark") this._edit((m) => { m.links = this.p3.setLink(m.links, s.e, undefined); });
+        return true;
+      case "thin": {
+        const on = el.dataset.v === "1";
+        this.sel = null;
+        // Die Korrekturen sind Punkte auf dem Bild: sie gelten weiter, auch wenn die Erkennung andere Stücke liefert
+        this._edit((m) => { if (on) m.thin = true; else delete m.thin; });
+        return true;
+      }
+      case "reset":
+        this.host._confirm(this._t("p3ResetTitle"), this._t("p3ResetText"), this._t("p3ResetOk"), true, "reset").then((ok) => {
+          if (!ok) return;
+          this.sel = null;
+          this._edit((m) => { for (const key of ["hide", "kinds", "heights", "walls", "links"]) delete m[key]; });
+        });
+        return true;
+      default:
+        return false;
+    }
+  }
+
+  // Höhe mit Regler oder Zahl: sofort sichtbar, ein Schritt für "Rückgängig" erst beim Loslassen (onChange)
+  onInput(el) {
+    if (!this.active || el.dataset.p3 !== "h-val") return false;
+    const cm = Math.round(Number(String(el.value).replace(",", ".")) * 100);
+    const [lo, hi] = this.p3.PIECE_H;
+    if (!Number.isFinite(cm) || cm < lo || cm > hi) return true;
+    if (this._hBefore == null) this._hBefore = json(this.draft);
+    this._setHeight(cm);
+    for (const other of this.dlg.querySelectorAll("[data-p3=h-val]")) if (other !== el) other.value = (cm / 100).toFixed(2);
+    this._drawMap();
+    this._drawPrev(true);
+    return true;
+  }
+
+  onChange(el) {
+    if (!this.active || el.dataset.p3 !== "h-val") return false;
+    const before = this._hBefore;
+    this._hBefore = null;
+    if (before && before !== json(this.draft)) {
+      this.undo.push(before);
+      this.redo = [];
+    }
+    this.render();
+    return true;
+  }
+
+  _setHeight(cm) {
+    const s = this.sel;
+    const G = this.geo();
+    if (s?.type === "piece" && G) this.draft.heights = this.p3.setHeight(this.draft.heights, G, s.i, s.whole, cm);
+    else if (s?.type === "drawn") this.draft.walls = this.p3.setWallHeight(this.draft.walls, s.i, cm);
+    this._tidy();
+  }
+
+  onKeyDown(ev) {
+    if (!this.active || !ev.target?.closest?.("#ag-pl3d")) return false;
+    if (ev.key === "Escape" && (this.drawing || this.box || this.linking)) {
+      ev.preventDefault();
+      this.drawing = null;
+      this.box = null;
+      this.linking = null;
+      this.render();
+      return true;
+    }
+    if ((ev.key === "Delete" || ev.key === "Backspace") && !/input|textarea/i.test(ev.target.tagName)) {
+      const s = this.sel;
+      if (s?.type === "drawn") return this._key("sel-del");
+      if (s?.type === "piece") return this._key("sel-hide");
+    }
+    return false;
+  }
+
+  _key(act) {
+    const b = this.dlg?.querySelector(`[data-p3="${act}"]`);
+    if (!b) return false;
+    b.click();
+    return true;
+  }
+}

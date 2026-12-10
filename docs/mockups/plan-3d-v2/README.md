@@ -49,7 +49,14 @@ Neu gezeichnet ist nur, was Paket 2 bringen würde.
 - `model.thin`: `true` für "Auch dünne Linien".
 - Alles zusammen weiter unter `MAX_PLAN_MODEL_FIXES` oder eigenen Grenzen; Standardwerte nie gespeichert.
 
-## Offene Entscheide
+## Entscheide des Nutzers (2026-12-10), umgesetzt in 2.3.0
+
+- Variante A am Computer, am Handy wie gezeigt.
+- Alles in einer Version: auch bewegte Sensoren, Verknüpfungen von Hand und das grössere Modell am Handy (Rahmen so hoch wie das Modell).
+- Gebogene Linien als ein Zug (kein glatter Bogen).
+- Höhe einzelner Wände 0,30 bis 4,00 m.
+
+## Offene Entscheide (Stand vor dem Entscheid)
 
 - Variante A oder B (Computer); Handy wie gezeigt?
 - Rest von Paket 2 (bewegte Sensoren: Türflügel, Kippfenster, Schloss, Rauch, Wasser, Bewegungskegel; Verknüpfung Sensor ↔ Öffnung von Hand;

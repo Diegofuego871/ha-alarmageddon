@@ -177,3 +177,17 @@ export function userDoors(nat = 2) {
   for (const [x0, y0, x1, y1] of [[600, 500, 760, 560], [150, 470, 260, 640], [560, 150, 700, 230]]) { c.line(x0, y0, x1, y0, 1, 70); c.line(x0, y1, x1, y1, 1, 70); c.line(x0, y0, x0, y1, 1, 70); c.line(x1, y0, x1, y1, 1, 70); }
   return { img: c.img(), W, H, expect: 4, doors: 5 };
 }
+// 2.3.0: Haus mit dicken Wänden, einer Treppenbrüstung (gerade Linie mittlerer Dicke) und einem gebogenen Gebüsch vor dem Haus (wie beim Nutzer:
+// eine Kurve, die im Modell in viele kleine Quader zerfällt), dazu eine dünne Innenwand, die nur mit "Auch dünne Linien" eine Wand wird
+export function garden(nat = 2) {
+  const W = 1000, H = 800, c = canvas(W, H, nat, 255);
+  const G = 120, F = 232, T = 12;
+  c.rect(100, 80, 900, 560, F);
+  const R = (x0, y0, x1, y1) => c.rect(x0, y0, x1, y1, G);
+  R(100, 80, 900, 80 + T); R(100, 560 - T, 900, 560); R(100, 80, 100 + T, 560); R(900 - T, 80, 900, 560);
+  R(420, 92, 420 + T, 548);
+  c.line(560, 400, 820, 400, 6, G); // Treppenbrüstung
+  c.line(112, 300, 172, 300, 2, 70); // dünne kurze Innenwand an der Aussenwand (60 lang, unter LONG)
+  c.arc(520, 1800, 1200, -Math.PI / 2 - 0.42, -Math.PI / 2 + 0.36, 9, 70); // Gebüsch
+  return { img: c.img(), W, H };
+}

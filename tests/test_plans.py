@@ -1287,6 +1287,50 @@ def test_the_3d_model_of_a_floor_is_kept_and_defaults_are_never_stored() -> None
     assert kept == {"on": False, "hide": [[1, 2]]}, "ausgeschaltet bleiben die Korrekturen für das nächste Einschalten"
 
 
+def test_the_corrections_of_2_3_are_kept_in_their_stored_form() -> None:
+    """2.3.0: Zug ausblenden, Höhe je Stück und Zug, gezeichnete Wände (auch schräg), Verknüpfungen von Hand, "Auch dünne Linien"."""
+    model = {
+        "on": True, "hide": [[620, 220], [100, 640, 1]], "heights": [[690, 400, 100, 1], [300, 300, 30], [10, 10, 400]],
+        "walls": [[740, 300, 740, 460, 8], [100, 100, 300, 260, 12, 120]], "links": [[SENSOR, 300, 300], ["lock.haustuer"], ["binary_sensor.terrasse", 960, 380]],
+        "thin": True,
+    }
+    got = pl.validate_floors([floor(model=model)], {})
+    assert got[0]["model"] == model and pl.validate_floors(got, {}) == got, "die gespeicherte Form ist stabil"
+    plain = {"on": True, "heights": [], "walls": [], "links": [], "thin": False}
+    assert pl.validate_floors([floor(model=plain)], {})[0]["model"] == {"on": True}, "leere Listen und 'thin' aus werden nie gespeichert"
+
+
+@pytest.mark.parametrize(
+    "model",
+    [
+        {"on": True, "hide": [[5, 5, 2]]}, {"on": True, "hide": [[5, 5, True]]}, {"on": True, "hide": [[5, 5, 1, 1]]},
+        {"on": True, "heights": [[5, 5]]}, {"on": True, "heights": [[5, 5, 29]]}, {"on": True, "heights": [[5, 5, 401]]}, {"on": True, "heights": [[5, 5, 1.5]]},
+        {"on": True, "heights": [[5, 5, 100, 2]]}, {"on": True, "heights": [[5, 900, 100]]}, {"on": True, "heights": [[5, 5, "100"]]},
+        {"on": True, "walls": [[1, 1, 1, 1, 8]]}, {"on": True, "walls": [[1, 1, 9, 9, 1]]}, {"on": True, "walls": [[1, 1, 9, 9, 41]]}, {"on": True, "walls": [[1, 1, 9, 9]]},
+        {"on": True, "walls": [[1, 1, 1001, 9, 8]]}, {"on": True, "walls": [[1, 1, 9, 901, 8]]}, {"on": True, "walls": [[1, 1, 9, 9, 8, 20]]}, {"on": True, "walls": [[1, 1, 9, 9, 8, 100, 1]]},
+        {"on": True, "walls": [[1.5, 1, 9, 9, 8]]}, {"on": True, "walls": "1,1,9,9,8"},
+        {"on": True, "links": [["switch.licht"]]}, {"on": True, "links": [["binary_sensor.<b>"]]}, {"on": True, "links": [[SENSOR, 5]]}, {"on": True, "links": [[SENSOR, 5, 901]]},
+        {"on": True, "links": [[SENSOR], [SENSOR, 5, 5]]}, {"on": True, "links": [[5, 5, 5]]}, {"on": True, "links": [SENSOR]},
+        {"on": True, "thin": "yes"}, {"on": True, "thin": 1}, {"on": True, "thin": None},
+    ],
+    ids=str,
+)
+def test_an_invalid_correction_of_2_3_is_refused(model) -> None:
+    """Nur ganze Zahlen in Grenzen, Kennungen von Sensoren, nie ein freier Wert; eine Wand hat immer eine Länge, je Sensor eine Verknüpfung."""
+    with pytest.raises(pl.PlanError) as err:
+        pl.validate_floors([floor(model=model)], {})
+    assert err.value.code == "invalid_plan"
+
+
+@pytest.mark.parametrize("key, item", [("heights", [1, 1, 100]), ("walls", [1, 1, 9, 9, 8]), ("links", None)])
+def test_the_lists_of_2_3_are_limited(key, item) -> None:
+    items = [[f"binary_sensor.s{i}"] for i in range(MAX_PLAN_MODEL_FIXES + 1)] if item is None else [item] * (MAX_PLAN_MODEL_FIXES + 1)
+    with pytest.raises(pl.PlanError) as err:
+        pl.validate_floors([floor(model={"on": True, key: items})], {})
+    assert err.value.code == "limit_reached"
+    assert len(pl.validate_floors([floor(model={"on": True, key: items[:-1]})], {})[0]["model"][key]) == MAX_PLAN_MODEL_FIXES
+
+
 @pytest.mark.parametrize(
     "model",
     [
@@ -1328,13 +1372,18 @@ def test_the_kinds_of_openings_are_the_same_in_the_panel_and_on_the_server() -> 
     for key, (low, high) in pl.MODEL_CAM_RANGES.items():
         assert f"{key}: [{low}, {high}]" in source, key
     assert all(f"{key}: {value}" in source for key, value in pl.MODEL_CAM_DEFAULT.items())
+    assert f"export const PIECE_H = [{pl.MODEL_PIECE_H[0]}, {pl.MODEL_PIECE_H[1]}];" in source
+    assert f"export const WALL_T = [{pl.MODEL_WALL_T[0]}, {pl.MODEL_WALL_T[1]}];" in source
 
 
 async def test_the_3d_model_is_saved_with_the_plan_and_is_part_of_the_backup(hass: HomeAssistant, hass_ws_client) -> None:
     await setup_alarm(hass)
     ws = await hass_ws_client(hass)
     registry = hass.data[DATA_PLANS]
-    model = {"on": True, "h": 280, "cam": {"a": 10, "t": 40, "z": 1200}, "hide": [[100, 100]], "kinds": [[200, 300, "door"]]}
+    model = {
+        "on": True, "h": 280, "cam": {"a": 10, "t": 40, "z": 1200}, "hide": [[100, 100], [50, 50, 1]], "kinds": [[200, 300, "door"]],
+        "heights": [[690, 400, 100, 1]], "walls": [[740, 300, 740, 460, 8, 150]], "links": [[SENSOR, 200, 300]], "thin": True,
+    }
     result = await _save(ws, [floor(model=model)], _rev(registry))
     assert result["success"] and _mine(result["result"]["plans"])["floors"][0]["model"] == model
     assert result["result"]["plans"]["limits"]["fixes"] == MAX_PLAN_MODEL_FIXES

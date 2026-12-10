@@ -7,6 +7,25 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.3.0] - 2026-12-10
+
+### Added
+
+- Window "Edit 3D model" (mockup "plan-3d-v2", variant A): the chapter "3D model" under "Plan image" opens a large window for all corrections. On the computer the tools are on the left, the map of the detected walls in the middle and the 3D preview with the selection on the right; on the phone it fills the screen with "Map | 3D" and the tools at the bottom. "Apply" puts the changes into the plan draft as one step; they are saved with the plan as before.
+- Wall runs: walls that touch each other form a run up to the next junction. A tap selects the whole run, a second tap only the piece. A curved line such as a hedge, which the model builds from many small pieces, is hidden or changed with one tap.
+- Height of single walls: a wall piece, a whole run or a drawn wall can get its own height from 0.30 to 4.00 m (for example a stair railing or a hedge), shown hatched on the map.
+- Draw walls: tap start and end (or drag); the ends snap to walls, nearly straight walls become straight (Shift: always). Inner or outer wall thickness, own height, delete.
+- Remove: tap a wall or drag a rectangle; everything inside is hidden (a whole run with one point). A tap on a hidden wall brings it back.
+- Detection "Thin lines too": thin lines that touch a wall become inner walls (they were dropped next to thick walls).
+- Moving sensors in 3D: a door contact turns its door leaf open by 75°, a window contact tilts its window inwards, motion shows a cone, smoke a pulsing red ring with smoke under the ceiling, water a spreading pool. Drawn only while something moves.
+- Links between sensors and openings: door, window and lock sensors belong automatically to the nearest matching opening (up to 0.8 m); in the window a sensor can be linked to another opening by hand, to none, or back to automatic.
+- On the phone the 3D frame is only as tall as the model (with a plan in portrait format there was a large empty band below the model).
+
+### Changed
+
+- The chapter "3D model" in the plan editor now shows the switch, wall height, preview and the button "Edit 3D model"; the map "Detected walls" moved into the new window.
+- Corrections are kept as points on the plan image, as before, so they survive a new detection; the server checks every new value (heights, walls, links, "thin lines too") and they are part of the backup.
+
 ## [2.2.1] - 2026-12-10
 
 ### Fixed
@@ -4044,6 +4063,7 @@ First pre-release: the alarm core with Apple HomeKit support. The graphical setu
 - **Restart:** state, delays and alarm continue after a restart or when the options change. An entry delay that ran out during the restart becomes an alarm. A sensor that comes back from "unavailable" as open does not trigger.
 - **Languages:** English and German.
 
+[2.3.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.3.0
 [2.2.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.2.1
 [2.2.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.2.0
 [2.1.3]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.1.3

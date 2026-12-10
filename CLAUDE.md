@@ -501,19 +501,25 @@ Umsetzung:
   Planeinheiten), Grundlage für ein späteres 3D-Modell. Wanddicke nach Fläche gewichtet (`thickness`), lange dünne Linien bleiben nur an einer dicken Wand
   (`thinOut`: ein Möbelstück ist kein Raum). Testpläne `lineArcs`, `userDoors`. Wer die Regeln in `ROOMS` ändert,
   ergänzt einen Fall in `tests/panel/roomplans.mjs` und der Suite `plrooms-e2e.mjs`. Nicht geprüft: Fotos, Scans, Handskizzen (CHANGELOG und Handbuch sagen es).
-- 3D-Modell eines Stockwerks (seit 2.2.0, `panel/plan3d.js`; Wunsch und Entscheide des Nutzers 2026-12-10, Mockup `plan-3d-v1`, Stufe 1): Kapitel "3D-Modell" im
-  Editor unter "Planbild" (`planedit._model3dHtml`, `_mount3d`). **Gerechnet und gezeichnet wird nur im Browser** (`planalign.grayOf`, `planrooms.wallGrid` mit `open`/`raw`,
-  `plan3d.detectModel`; eigener WebGL-Zeichner `Scene3D`, nie eine fremde Bibliothek), der Server dekodiert nie ein Bild und speichert nur `floor.model` (`plans._floor_model`:
-  `on` Pflicht, `h` in Zentimetern `MODEL_WALL_H`, `std` "2d"/"3d", `cam` {a, t, z} in `MODEL_CAM_RANGES`, `hide` [[x, y]], `kinds` [[x, y, Art]] aus `MODEL_KINDS`, zusammen
-  höchstens `MAX_PLAN_MODEL_FIXES`; Standardwerte nie gespeichert, unbekannte Felder abgelehnt; Panel und Server gleich, Test). **Korrekturen sind Punkte auf dem Bild, nie
-  Nummern** (sie überstehen eine neue Erkennung); ein Punkt gehört genau einem Stück (`ownerOf`: ein dünnes Stück grenzt an seine Nachbarn). Korrigiert wird nur auf der
-  flachen Karte im Editor (`[data-pe=m3-map]`: Stück ausblenden, Art einer Öffnung), nie im gedrehten Modell. **Ansicht:** ein Stockwerk mit Modell startet in 3D (`std`);
-  "2D | 3D" (`data-seg="pldim"`) und "Wände" (`plwalls`: `front` Standard, `full`, `low`, je Gerät `plwalls`) nur bei offenem Schloss; die eigene Ansicht je Gerät trägt `m`
-  und `c` in `planview` (wie Zoom und Lage), das Schloss stellt sie wieder her; "Blickwinkel übernehmen" schreibt `cam` in den Entwurf. Marken und Mini-Fenster über
-  `plan3d.project` (ohne GPU gerechnet). **Nur Anzeige:** nie Einfluss auf den Alarm, die Karte fürs Dashboard bleibt 2D (`viewer`), ohne WebGL 2D. Stufe 2 (offen):
-  "Wand zeichnen", bewegte Sensoren, Verknüpfungen Sensor ↔ Öffnung von Hand, grösseres Modell am Handy, Stockwerke übereinander. Tests `tests/test_plans.py -k "3d_model
-  or kinds_of_openings"`, Zeilen "Plan 3D 2.2.0" in `scripts/mutation_check.py`, Suite `plan3d-e2e.mjs` (Kern an `roomplans.mjs`, Nachbau `&plan3d=1`); wer die Regeln in `M3`
-  ändert, ergänzt dort einen Fall.
+- 3D-Modell eines Stockwerks (seit 2.2.0, `panel/plan3d.js`; Wunsch und Entscheide des Nutzers 2026-12-10, Mockups `plan-3d-v1` und `plan-3d-v2`): Kapitel "3D-Modell" im
+  Editor unter "Planbild" (`planedit._model3dHtml`, `_mount3d`: Schalter, Wandhöhe, Vorschau mit "Blickwinkel übernehmen", Knopf `m3-open`). **Gerechnet und gezeichnet wird nur
+  im Browser** (`planalign.grayOf`, `planrooms.wallGrid` mit `open`/`raw`, `plan3d.detectModel`; eigener WebGL-Zeichner `Scene3D`, nie eine fremde Bibliothek), der Server
+  dekodiert nie ein Bild und speichert nur `floor.model` (`plans._floor_model`: `on` Pflicht, `h` in cm `MODEL_WALL_H`, `std`, `cam` in `MODEL_CAM_RANGES`, `hide` [[x, y(, 1)]],
+  `kinds` [[x, y, Art]], seit 2.3.0 `heights` [[x, y, cm(, 1)]] in `MODEL_PIECE_H`, `walls` [[x0, y0, x1, y1, Dicke(, cm)]] in `MODEL_WALL_T`, `links` [[Sensor(, x, y)]], `thin`
+  nur true; je Liste höchstens `MAX_PLAN_MODEL_FIXES`; Standardwerte nie gespeichert, unbekannte Felder abgelehnt; Panel und Server gleich, Test). **Korrekturen sind Punkte auf dem
+  Bild, nie Nummern** (sie überstehen eine neue Erkennung); ein Punkt gehört genau einem Stück (`ownerOf`), die 1 am Ende heisst "der ganze Zug". **Fenster "3D-Modell
+  bearbeiten" (seit 2.3.0, `panel/plan3dedit.js`, Dialog `#ag-pl3d`, `data-p3`, Variante A):** eigener Entwurf mit Rückgängig, "Übernehmen" = ein Schritt im Plan-Editor
+  (`_m3edit`); Werkzeuge Auswählen (Symbol `move` wie im Plan-Editor), Wand zeichnen (rastet ein, `_snap`), Entfernen (Tipp oder Rechteck); Korrigieren nur auf der flachen
+  Karte, nie im gedrehten Modell; am Handy Vollbild, "Karte | 3D", Werkzeuge unten, Zoom und Hinweis unter der Karte (nie darüber). **Wandzug** (`chains`, `chainOf`): Stücke,
+  die sich berühren, bis zu einer Kreuzung (T-Stoss: Berührung mitten an der Längsseite und weiterlaufend, `tee`); ein Tipp wählt den Zug, ein zweiter das Stück; ein
+  ausgeblendeter Zug kommt als Ganzes zurück. **Bewegte Teile** (`plan._dyn3d`, `doorLeaf` 75°, `windowPane` 12° nach innen `op.inn`, `cone`, `disc`; Scene3D `o.dyn`): nur an
+  verknüpften Öffnungen (`linkMap`: automatisch bis `LINK_M` 0,8 m, von Hand über `links`), gleitend, gezeichnet nur, solange sich etwas bewegt (Rauch läuft, solange der
+  Melder anspricht); ein verknüpftes Fenster zeichnet seinen Flügel selbst (`boxes(..., { paneless })`). **Ansicht:** ein Stockwerk mit Modell startet in 3D (`std`); "2D | 3D"
+  und "Wände" nur bei offenem Schloss; die eigene Ansicht je Gerät trägt `m` und `c` in `planview`; am Handy ist der Rahmen in 3D nur so hoch wie das Modell (`_d3.H3`,
+  `_frame3d` gleitet mit dem Übergang; Kamera, Marken und Mini-Fenster rechnen mit diesem Seitenverhältnis). "Auch dünne Linien" rechnet ein eigenes Modell (`_geoKey`,
+  `M3.THIN_LONG`). **Nur Anzeige:** nie Einfluss auf den Alarm, die Karte fürs Dashboard bleibt 2D, ohne WebGL 2D. Offen: Stockwerke übereinander, Karte fürs Dashboard, Garagentor,
+  Vibration. Tests `tests/test_plans.py -k "3d_model or 2_3 or kinds_of_openings"`, Zeilen "Plan 3D 2.2.0" und "Plan 3D 2.3.0" in `scripts/mutation_check.py`, Suite
+  `plan3d-e2e.mjs` (Kern an `roomplans.mjs`, auch `garden`; Nachbau `&plan3d=1` mit Gebüsch, Brüstung, Haustür an der Tür); wer die Regeln in `M3` ändert, ergänzt dort einen Fall.
 - Fenster "Stockwerke" und Planbild (seit 1.178.0, Meldungen und Wunsch des Nutzers 2026-12-08): die Liste steht in der Reihenfolge der Leiste der Stockwerke
   (`draft.floors`, oberste Zeile = ganz links; bis 1.177.0 umgekehrt "wie im Haus"), "nach oben" = eine Stelle nach links. Der Greifer (`data-pe="floor-grip"`,
   nur am Computer) zieht wie die Spalten im Fenster "Ansicht" (`_floorGrab`, `_floorPlace`, `_floorDrop`: nichts wird während des Ziehens neu gezeichnet, nur die

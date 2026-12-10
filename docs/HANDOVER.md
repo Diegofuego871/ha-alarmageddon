@@ -3,6 +3,11 @@
 Einstieg für jede neue Claude-Code-Session. Zuerst diese Datei lesen, dann
 `CLAUDE.md`, `docs/CONCEPT.md`, `docs/LEARNINGS.md`, `docs/DESIGN.md`.
 
+- 2.3.0 (2026-12-10): **Paket 2 des 3D-Modells** (Mockup `plan-3d-v2`, Entscheide des Nutzers: Variante A, alles in einer Version, gebogene Linien als Zug, Höhe
+  0,30 bis 4,00 m). Neues Modul `panel/plan3dedit.js` (Fenster `#ag-pl3d`), Kern `plan3d.js` (Wandzüge, Höhen, gezeichnete auch schräge Wände, Verknüpfungen, bewegte Teile,
+  Ecken im Zeichner), Server `plans._floor_model` (heights, walls, links, thin, Zug-Punkte), Ansicht `plan.js` (`_dyn3d`, `_frame3d`, `_geoKey`). Tests `test_plans.py -k 2_3`,
+  9 Zeilen "Plan 3D 2.3.0", Suite `plan3d-e2e.mjs` (128 Prüfungen). **Offen:** am iPhone und an echten Plänen des Nutzers prüfen (Gebüsch als Zug, Einrasten beim Zeichnen,
+  Rahmen am Handy, Leistung der Bewegungen); Stockwerke übereinander, Karte fürs Dashboard, Garagentor und Vibration aus dem Mockup v1 sind nicht gebaut.
 - 2.2.1 (2026-12-10): Seitenleiste des Plan-Editors rollte bei jeder Korrektur unter "Erkannte Wände" nach oben (Meldung des Nutzers): `planedit.render` hält
   `scrollTop` von `[data-pe-part=side]` (auch im nächsten Bild), die Leiste "Art der Öffnung" steht immer (gesperrt ohne Wahl, `pl3dKindPick`), die Kennzahlen
   nennen "ausgeblendet" immer (gleiche Höhe). Suite `plan3d-e2e.mjs` misst die Lage der Karte bei jedem Tipp (ohne Korrektur rot). Danach: Paket 2 des 3D-Modells

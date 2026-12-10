@@ -3,7 +3,7 @@
 // offenem Schloss, gemerkte Ansicht, Drehen, Zoom, Wandmodus) und Teil 3 das Kapitel "3D-Modell" im Editor (Schalter, Wandhöhe, Ausblenden, Art einer
 // Öffnung, Standardansicht), am Computer und am Handy mit echten Fingergesten.
 import { check, done, launch, open } from "../lib.mjs";
-import { wallGrid } from "../../../custom_components/alarmageddon/panel/planrooms.js";
+import { wallGrid, ROOMS } from "../../../custom_components/alarmageddon/panel/planrooms.js";
 import * as M from "../../../custom_components/alarmageddon/panel/plan3d.js";
 import * as P from "../roomplans.mjs";
 
@@ -36,10 +36,10 @@ const kinds = (m) => m.openings.map((o) => o.kind).sort().join(",");
   const m = model("userDoors");
   const win = m.openings.find((o) => o.kind === "window");
   const piece = m.pieces[0];
-  const fix = { hide: M.toggleHide([], piece, m.pieces), kinds: M.setKind([], win, "wall", m.openings) };
+  const fix = { hide: M.toggleHide([], m, 0), kinds: M.setKind([], win, "wall", m.openings) };
   const f = M.applyFixes(m, fix);
   check("Kern Korrektur: ein Wandstück ausgeblendet, ein Fenster zur Wand", f.pieces[0].hidden && f.pieces.filter((p) => p.hidden).length === 1 && f.openings.find((o) => o.x0 === win.x0 && o.y0 === win.y0).kind === "wall", J(fix));
-  check("Kern Korrektur: noch einmal antippen blendet wieder ein, die erkannte Art nimmt die Korrektur weg", M.toggleHide(fix.hide, piece, m.pieces).length === 0 && M.setKind(fix.kinds, win, "window", m.openings).length === 0);
+  check("Kern Korrektur: noch einmal antippen blendet wieder ein, die erkannte Art nimmt die Korrektur weg", M.toggleHide(fix.hide, m, 0).length === 0 && M.setKind(fix.kinds, win, "window", m.openings).length === 0);
   check("Kern Korrektur: Punkte auf dem Bild (ganze Zahlen im Plan), nie Nummern", [...fix.hide, ...fix.kinds].every((q) => Number.isInteger(q[0]) && Number.isInteger(q[1])));
   const plain = M.boxes(m), fixed = M.boxes(f);
   check("Kern Quader: das ausgeblendete Stück fehlt, das Fenster wird eine ganze Wand (Brüstung, Sturz und Glas fallen weg)", fixed.length === plain.length - 1 - 2 && fixed.filter((b) => b[6] === "glass").length === plain.filter((b) => b[6] === "glass").length - 1, `${plain.length} ${fixed.length}`);
@@ -64,6 +64,60 @@ const kinds = (m) => m.openings.map((o) => o.kind).sort().join(",");
   const c0 = M.project(top, H, 0, 0, 0), c1 = M.project(top, H, 1000, H, 0);
   check("Kern Kamera: in der Draufsicht (Übergang 0) füllt der Plan den Rahmen wie in 2D", Math.abs(c0[0]) < 0.02 && Math.abs(c0[1]) < 0.02 && Math.abs(c1[0] - 1) < 0.02 && Math.abs(c1[1] - 1) < 0.02, J([c0, c1]));
   check("Kern Kamera: Blickwinkel bleiben in den Grenzen des Servers", J(M.clampCam({ a: 200, t: 5, z: 9000 })) === J({ a: -160, t: 15, z: 3000 }), J(M.clampCam({ a: 200, t: 5, z: 9000 })));
+}
+
+// ----- Teil 1b: Rechenkern 2.3.0 (Wandzüge, Höhen, gezeichnete Wände, Verknüpfungen, bewegte Teile) -----
+{
+  const p = P.garden(2);
+  const m = M.detectModel(wallGrid(p.img, p.W, p.H));
+  const hedge = m.pieces.map((_, i) => i).filter((i) => m.pieces[i].y0 > 580);
+  const chain = M.chainOf(m, hedge[7]);
+  check("Kern 2.3 Gebüsch: alle Stücke der gebogenen Linie sind ein Zug", hedge.length > 20 && chain.length === hedge.length && hedge.every((i) => chain.includes(i)), `${chain.length} von ${hedge.length}`);
+  check("Kern 2.3 Gebüsch: die Länge des Zugs stimmt ungefähr (Bogen rund 11 m)", Math.abs(M.chainLength(m, chain) - 11.2) < 1.5, String(M.chainLength(m, chain)));
+  const walls = m.pieces.map((_, i) => i).filter((i) => m.pieces[i].y0 < 580 && Math.max(m.pieces[i].x1 - m.pieces[i].x0, m.pieces[i].y1 - m.pieces[i].y0) > 300);
+  check("Kern 2.3 Haus: eine Kreuzung (T-Stoss der Innenwand) trennt die Züge, das Gebüsch hängt nie am Haus", walls.every((i) => !M.chainOf(m, i).some((j) => hedge.includes(j))));
+  let hide = M.toggleHide([], m, hedge[3], true);
+  let f = M.applyFixes(m, { hide });
+  check("Kern 2.3 Ausblenden: ein Punkt blendet den ganzen Zug aus", hide.length === 1 && hide[0][2] === 1 && f.pieces.filter((q) => q.hidden).length === hedge.length, J(hide));
+  check("Kern 2.3 Ausblenden: ein Tipp auf ein Stück des ausgeblendeten Zugs holt den Zug zurück", M.toggleHide(hide, m, hedge[40], false).length === 0);
+  const stair = m.pieces.findIndex((q) => q.y0 > 390 && q.y1 < 410 && q.x0 > 540);
+  let hs = M.setHeight([], m, hedge[2], true, 120);
+  hs = M.setHeight(hs, m, stair, false, 100);
+  f = M.applyFixes(m, { heights: hs });
+  check("Kern 2.3 Höhe: ein Punkt gibt dem ganzen Zug 1,20 m, ein anderer der Brüstung 1,00 m", f.pieces.filter((q) => q.hcm === 120).length === hedge.length && f.pieces[stair].hcm === 100, J(hs));
+  const bx = M.boxes(f, 250);
+  check("Kern 2.3 Höhe: die Quader sind so hoch (1,00 m bei 12 m Planbreite)", bx.some((b) => Math.abs(b[5] - 1 / m.mpu) < 0.01), "");
+  check("Kern 2.3 Höhe: zurück auf Raumhöhe nimmt nur diesen Punkt weg", J(M.setHeight(hs, m, hedge[9], true, null)) === J([hs[1]]), J(M.setHeight(hs, m, hedge[9], true, null)));
+  const w = M.addWall([], 300, 200, 400, 300, 8, 150);
+  f = M.applyFixes(m, { walls: w });
+  const last = M.boxes(f, 250).at(-1);
+  check("Kern 2.3 Wand: eine schräge Wand ist ein Quader mit ihren vier Ecken und eigener Höhe", last[7]?.length === 4 && Math.abs(last[5] - 1.5 / m.mpu) < 0.01, J(last).slice(0, 120));
+  check("Kern 2.3 Wand: ein Tipp auf die Wand trifft sie", J(M.pickAt(f, 352, 248)) === J({ type: "drawn", index: 0, d: 0 }), J(M.pickAt(f, 352, 248)));
+  check("Kern 2.3 Wand: Höhe ändern und löschen", J(M.setWallHeight(w, 0, null)) === J([[300, 200, 400, 300, 8]]) && M.removeWall(w, 0).length === 0);
+  const thin = M.detectModel(wallGrid(p.img, p.W, p.H, { ...ROOMS, LONG: M.M3.THIN_LONG }));
+  const isThin = (mm) => mm.pieces.some((q) => q.y0 > 295 && q.y1 < 305 && q.x1 < 200);
+  check("Kern 2.3 Erkennung: eine kurze dünne Innenwand wird nur mit \"Auch dünne Linien\" eine Wand", isThin(thin) && !isThin(m));
+}
+{
+  const p = P.userDoors(2);
+  const m = M.detectModel(wallGrid(p.img, p.W, p.H));
+  const door = m.openings.findIndex((o) => o.kind === "door"), win = m.openings.findIndex((o) => o.kind === "window");
+  const od = m.openings[door], ow = m.openings[win];
+  const marks = [{ e: "binary_sensor.tuer", x: (od.x0 + od.x1) / 2, y: od.y0 - 10, kind: "door" }, { e: "binary_sensor.fenster", x: (ow.x0 + ow.x1) / 2, y: ow.y1 + 8, kind: "window" }, { e: "lock.tuer", x: od.x0 - 5, y: od.y0, kind: "lock" }, { e: "binary_sensor.weit", x: 500, y: 300, kind: "door" }, { e: "binary_sensor.flur", x: 500, y: 300, kind: "motion" }];
+  const links = M.linkMap(m, marks, []);
+  check("Kern 2.3 Verknüpfung: Kontakt und Schloss an der Tür, Fenster am Fenster, ein ferner Kontakt und Bewegung an keiner", links.get("binary_sensor.tuer") === door && links.get("lock.tuer") === door && links.get("binary_sensor.fenster") === win && !links.has("binary_sensor.weit") && !links.has("binary_sensor.flur"), J([...links]));
+  const manual = M.setLink(M.setLink([], "binary_sensor.fenster", null), "binary_sensor.weit", ow);
+  const l2 = M.linkMap(m, marks, manual);
+  check("Kern 2.3 Verknüpfung: von Hand gelöst und von Hand gesetzt gilt vor der automatischen", !l2.has("binary_sensor.fenster") && l2.get("binary_sensor.weit") === win, J([...l2]));
+  check("Kern 2.3 Verknüpfung: \"Automatisch\" nimmt die Hand weg", M.setLink(manual, "binary_sensor.weit", undefined).length === 1);
+  const hs = M.heights(m, 250);
+  const leaf = M.doorLeaf(od, 75, hs), shut = M.doorLeaf(od, 0, hs);
+  const tip = (t) => [t[3], t[4]];
+  check("Kern 2.3 Türflügel: zu liegt er in der Lücke, offen um 75° gedreht, so hoch wie der Sturz", Math.max(...shut.filter((_, i) => i % 3 === 2)) === hs.lintel && J(tip(shut)) !== J(tip(leaf)), "");
+  const pane = M.windowPane(ow, 12, hs);
+  const tops = pane.filter((_, i) => i % 3 === 2);
+  check("Kern 2.3 Fenster: der Flügel kippt um die untere Kante nach innen (oben tiefer als der Sturz)", Math.min(...tops) === hs.sill && Math.max(...tops) < hs.lintel && Math.max(...tops) > hs.sill, J(ow.inn));
+  check("Kern 2.3 Kegel und Lache: Dreiecke (je drei Ecken mit Höhe)", M.cone(10, 10, 100, 50).length % 9 === 0 && M.disc(10, 10, 1, 20).length % 9 === 0 && M.disc(10, 10, 1, 20, 10).length % 9 === 0);
 }
 
 // ----- Teil 2 und 3: Ansicht und Editor im Nachbau -----
@@ -150,7 +204,7 @@ for (const mobile of [false, true]) {
   check(`${tag}: in 3D gewechselt, aber nicht gespeichert: das Schloss stellt die gemerkte 2D-Ansicht wieder her`, (await st()).mode === "2d");
   await s.tap('[data-pv="lock"]');
   await s.tap('[data-pv="dim"][data-v="3d"]');
-  await s.waitFor("return !!r.querySelector('.ag-pl-card [data-pl-3d] canvas')", 4000);
+  await s.waitFor("return !!r.querySelector('.ag-pl-card [data-pl-3d] canvas') && !r.host.plan._growAnim", 4000);
   await drag("[data-pl-3d]", 80, 0);
   await s.tap('[data-pv="view-keep"]');
   await s.page.waitForTimeout(300);
@@ -165,54 +219,129 @@ for (const mobile of [false, true]) {
   await s.tap('[data-pv="lock"]');
   await s.tap('[data-pv="floor"][data-id="fl_aaaaaaaa0002"]');
 
-  // ----- Editor: Kapitel "3D-Modell" -----
+  // ----- Bewegte Teile (2.3.0): Haustür an der Tür, Küchenfenster am Fenster, Bewegung, Rauch -----
+  const anim = () => s.ev("const p=r.host.plan; const d=p._d3; return { list: d.anim.map((a)=>[a.type,a.e,a.on]), vals: Object.fromEntries([...(p._anim||new Map()).entries()].map(([k,v])=>[k.split('|')[1], v])), dyn: p._dyn3d().list.map((x)=>x.color) }");
+  for (const e of ["binary_sensor.haustuer", "binary_sensor.fenster_kueche", "binary_sensor.bewegung_flur", "binary_sensor.rauchmelder_flur"]) await s.sim(`window.__setState(${J(e)}, "off")`);
+  await s.page.waitForTimeout(1400);
+  a = await anim();
+  check(`${tag}: die Haustür gehört automatisch zur Tür, das Küchenfenster zum Fenster (bis 0,8 m)`, a.list.some((x) => x[0] === "door") && a.list.some((x) => x[0] === "window"), J(a.list));
+  check(`${tag}: zu: Türflügel in der Lücke (0°), Fenster zu (0°)`, Object.entries(a.vals).filter(([k]) => k.startsWith("op")).every(([, v]) => v === 0), J(a.vals));
+  for (const e of ["binary_sensor.haustuer", "binary_sensor.fenster_kueche", "binary_sensor.bewegung_flur", "binary_sensor.rauchmelder_flur"]) await s.sim(`window.__setState(${J(e)}, "on")`);
+  await s.page.waitForTimeout(1400);
+  a = await anim();
+  const opv = Object.entries(a.vals).filter(([k]) => k.startsWith("op")).map(([, v]) => v).sort((x, y) => x - y);
+  check(`${tag}: offen: der Türflügel dreht auf 75°, das Fenster kippt um 12° (gleitend, nicht springend)`, J(opv) === J([12, 75]), J(a.vals));
+  check(`${tag}: Bewegung zeigt den Kegel, Rauch den roten Ring und Rauch unter der Decke`, a.vals["binary_sensor.bewegung_flur"] > 0.1 && a.dyn.filter((c) => /229, 72, 77|219, 68, 55/.test(c)).length >= 1 && a.dyn.length >= 6, J(a));
+  for (const e of ["binary_sensor.haustuer", "binary_sensor.fenster_kueche", "binary_sensor.bewegung_flur", "binary_sensor.rauchmelder_flur"]) await s.sim(`window.__setState(${J(e)}, "off")`);
+  await s.page.waitForTimeout(1400);
+  a = await anim();
+  check(`${tag}: wieder zu: Flügel und Fenster zurück, nichts läuft weiter`, Object.entries(a.vals).filter(([k]) => k.startsWith("op")).every(([, v]) => v === 0) && !(await s.ev("return !!r.host.plan._raf3d")), J(a));
+
+  // ----- Editor: Kapitel "3D-Modell" (2.3.0: Schalter, Wandhöhe, Vorschau, Knopf zum Fenster) -----
   await s.tap('[data-pv="edit"]');
   await s.waitFor("return !!r.querySelector('#ag-planedit[open]')");
   await s.tap('[data-pe="side-tab"][data-tab="image"]');
   const prev = await s.waitFor("return !!r.querySelector('[data-pe-m3prev] canvas')", 8000);
-  check(`${tag}: Editor › Planbild: Kapitel "3D-Modell" mit Schalter, Wandhöhe, Vorschau und Karte der erkannten Wände`, prev && (await s.ev("return !!r.querySelector('[data-pe=m3-on].on') && !!r.querySelector('input[type=range][data-pe=m3-h]') && !!r.querySelector('canvas[data-pe=m3-map]')")));
-  check(`${tag}: die Kennzahlen nennen die erkannte Tür, das Fenster und den Durchgang`, /1.*1.*1/.test(await s.ev("return r.querySelector('[data-pe-part=m3stats]').textContent")), await s.ev("return r.querySelector('[data-pe-part=m3stats]').textContent"));
-  const mapAt = async (x, y) => {
-    const [cx, cy, w] = await s.ev("const c=r.querySelector('canvas[data-pe=m3-map]'); c.scrollIntoView({block:'center'}); const b=c.getBoundingClientRect(); const o=frameElement?frameElement.getBoundingClientRect():{left:0,top:0}; return [b.left+o.left, b.top+o.top, b.width]");
-    const px = cx + (x / 1000) * w, py = cy + (y / 1000) * w;
-    const before = await s.ev("return r.querySelector('canvas[data-pe=m3-map]').getBoundingClientRect().top");
-    if (mobile) await s.page.touchscreen.tap(px, py);
-    else await s.page.mouse.click(px, py);
-    await s.page.waitForTimeout(250);
-    // 2.2.1 (Meldung des Nutzers 2026-12-10): jede Korrektur zeichnet das Fenster neu, die Karte darf dabei nie wegrollen
-    const after = await s.ev("return r.querySelector('canvas[data-pe=m3-map]').getBoundingClientRect().top");
-    jumps.push(Math.round(after - before));
-  };
-  const jumps = [];
-  // Fenster oben (430, 41) wählen und zur Wand machen
-  await mapAt(430, 41);
-  check(`${tag}: ein Tipp auf eine Öffnung wählt sie, die Leiste "Art" erscheint mit der erkannten Art`, (await s.ev("return r.querySelector('[data-pe=m3-kind].on')?.dataset.v")) === "window");
-  await s.tap('[data-pe="m3-kind"][data-v="wall"]');
-  const f1 = await s.ev("return r.host.planEdit.floor().model");
-  check(`${tag}: "Wand" legt die Korrektur als Punkt in den Entwurf`, f1?.kinds?.length === 1 && f1.kinds[0][2] === "wall", J(f1));
-  // Ein Wandstück (Mitte der unteren Aussenwand) ausblenden
-  await mapAt(600, 648);
-  const f2 = await s.ev("return r.host.planEdit.floor().model");
-  check(`${tag}: ein Tipp auf ein Wandstück blendet es aus (Punkt im Entwurf)`, f2?.hide?.length === 1, J(f2));
-  await s.tap('[data-pe="undo"]');
-  check(`${tag}: Rückgängig nimmt das Ausblenden zurück`, !(await s.ev("return r.host.planEdit.floor().model")).hide);
-  await mapAt(600, 648);
-  check(`${tag}: die Karte "Erkannte Wände" bleibt bei jedem Tipp an ihrer Stelle (die Seitenleiste rollt nie nach oben)`, jumps.length >= 3 && jumps.every((d) => Math.abs(d) <= 2), J(jumps));
-  // Wandhöhe 2,80 m
+  check(`${tag}: Editor › Planbild: Kapitel "3D-Modell" mit Schalter, Wandhöhe, Vorschau und "3D-Modell bearbeiten"`, prev && (await s.ev("return !!r.querySelector('[data-pe=m3-on].on') && !!r.querySelector('input[type=range][data-pe=m3-h]') && !!r.querySelector('[data-pe=m3-open]') && !r.querySelector('canvas[data-pe=m3-map]')")));
+  check(`${tag}: die Kennzahlen nennen die erkannte Tür, das Fenster und die Durchgänge`, /Türen 1 · Fenster 1/.test(await s.ev("return r.querySelector('[data-pe-part=m3stats]').textContent")), await s.ev("return r.querySelector('[data-pe-part=m3stats]').textContent"));
   await s.ev("const i=r.querySelector('input[type=number][data-pe=m3-h]'); i.value='2.8'; i.dispatchEvent(new Event('input',{bubbles:true})); i.dispatchEvent(new Event('change',{bubbles:true})); return 1");
   check(`${tag}: Wandhöhe 2,80 m im Entwurf (Zentimeter)`, (await s.ev("return r.host.planEdit.floor().model.h")) === 280);
-  // Vorschau drehen und als Standard übernehmen
   await drag("[data-pe-m3prev]", 100, -30);
   await s.tap('[data-pe="m3-cam"]');
   const f3 = await s.ev("return r.host.planEdit.floor().model");
   check(`${tag}: "Blickwinkel übernehmen" legt Drehung, Neigung und Zoom der Vorschau als Standard fest (ganze Zahlen)`, f3.cam && Object.values(f3.cam).every(Number.isInteger) && f3.cam.a !== -30, J(f3.cam));
+
+  // ----- Fenster "3D-Modell bearbeiten" (2.3.0, Mockup plan-3d-v2, Variante A) -----
+  await s.tap('[data-pe="m3-open"]');
+  check(`${tag}: das Fenster öffnet über dem Plan-Editor, die Karte ist bereit`, await s.waitFor("return !!r.querySelector('#ag-pl3d[open] canvas.ag-p3-map') && r.host.plan3dEdit.geoState()==='ready'", 8000));
+  await s.page.waitForTimeout(400);
+  const at = (x, y) => s.ev(`const c=r.querySelector('canvas.ag-p3-map'); c.scrollIntoView({block:'nearest'}); const b=c.getBoundingClientRect(); const o=frameElement?frameElement.getBoundingClientRect():{left:0,top:0}; const t=r.host.plan3dEdit._xf(); return [b.left+o.left+t.ox+${x}*t.s, b.top+o.top+t.oy+${y}*t.s]`);
+  const jumps = [];
+  const tapAt = async (x, y) => {
+    const [px, py] = await at(x, y);
+    const before = await s.ev("return r.querySelector('canvas.ag-p3-map').getBoundingClientRect().top");
+    if (mobile) await s.page.touchscreen.tap(px, py);
+    else await s.page.mouse.click(px, py);
+    await s.page.waitForTimeout(220);
+    jumps.push(Math.round((await s.ev("return r.querySelector('canvas.ag-p3-map').getBoundingClientRect().top")) - before));
+  };
+  const dragAt = async (x0, y0, x1, y1) => {
+    const [a0, c0] = await at(x0, y0), [d1, e1] = await at(x1, y1);
+    if (mobile) {
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: a0, y: c0 }] });
+      for (let i = 1; i <= 8; i++) await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: a0 + ((d1 - a0) * i) / 8, y: c0 + ((e1 - c0) * i) / 8 }] });
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    } else {
+      await s.page.mouse.move(a0, c0);
+      await s.page.mouse.down();
+      for (let i = 1; i <= 8; i++) await s.page.mouse.move(a0 + ((d1 - a0) * i) / 8, c0 + ((e1 - c0) * i) / 8);
+      await s.page.mouse.up();
+    }
+    await s.page.waitForTimeout(250);
+  };
+  const ed = () => s.ev("const p=r.host.plan3dEdit; return { sel: p.sel, draft: p.draft, undo: p.undo.length }");
+  // Das Gebüsch vor dem Haus (gebogen, im Modell viele kleine Quader): ein Tipp wählt den ganzen Zug
+  await tapAt(500, 729);
+  let e = await ed();
+  const chainN = await s.ev("const p=r.host.plan3dEdit; return p.sel ? p.p3.chainOf(p.model(), p.sel.i).length : 0");
+  check(`${tag}: Fenster: ein Tipp aufs gebogene Gebüsch wählt den ganzen Wandzug`, e.sel?.type === "piece" && e.sel.whole && chainN > 10, J([e.sel, chainN]));
+  check(`${tag}: Fenster: die Auswahl nennt "Wandzug" mit Zahl der Stücke und Länge`, /Wandzug/.test(await s.ev("return r.querySelector('[data-p3-part=sel]').textContent")) && /\d+ Stücke · [\d,]+ m/.test(await s.ev("return r.querySelector('[data-p3-part=sel]').textContent")));
+  await tapAt(500, 729);
+  e = await ed();
+  check(`${tag}: Fenster: ein zweiter Tipp wählt nur das Stück`, e.sel?.type === "piece" && !e.sel.whole, J(e.sel));
+  await s.tap('[data-p3="sel-scope"]');
+  await s.tap('[data-p3="h-mode"][data-v="own"]');
+  await s.ev("const i=r.querySelector('input[type=number][data-p3=h-val]'); i.value='1.20'; i.dispatchEvent(new Event('input',{bubbles:true})); i.dispatchEvent(new Event('change',{bubbles:true})); return 1");
+  e = await ed();
+  check(`${tag}: Fenster: eigene Höhe 1,20 m für den ganzen Zug ist ein einziger Punkt`, e.draft.heights?.length === 1 && J(e.draft.heights[0].slice(2)) === J([120, 1]), J(e.draft.heights));
+  await s.tap('[data-p3="sel-hide"]');
+  e = await ed();
+  check(`${tag}: Fenster: "Entfernen" blendet den ganzen Zug mit einem Punkt aus`, e.draft.hide?.length === 1 && e.draft.hide[0][2] === 1, J(e.draft.hide));
+  await s.tap('[data-p3="undo"]');
+  e = await ed();
+  check(`${tag}: Fenster: Rückgängig holt ihn zurück, die Höhe bleibt`, !e.draft.hide && e.draft.heights?.length === 1, J(e.draft));
+  await s.tap('[data-p3="tool"][data-v="draw"]');
+  await tapAt(740, 304);
+  await tapAt(742, 458);
+  e = await ed();
+  check(`${tag}: Fenster: eine Wand mit zwei Tipps, fast gerade wird gerade, sie ist gewählt`, e.draft.walls?.length === 1 && e.draft.walls[0][0] === e.draft.walls[0][2] && e.sel?.type === "drawn", J([e.draft.walls, e.sel]));
+  await s.tap('[data-p3="tool"][data-v="erase"]');
+  await dragAt(540, 505, 880, 540);
+  e = await ed();
+  check(`${tag}: Fenster: ein Rechteck blendet die Brüstung aus`, (e.draft.hide || []).length >= 1, J(e.draft.hide));
+  await s.tap('[data-p3="tool"][data-v="select"]');
+  await tapAt(430, 40);
+  e = await ed();
+  if (e.sel?.type !== "mark") {
+    const pt = await at(430, 40);
+    console.log("DBG", J(pt), await s.ev("const o=frameElement?frameElement.getBoundingClientRect():{left:0,top:0}; const el=r.elementFromPoint(arg[0]-o.left,arg[1]-o.top); return el ? el.tagName + '.' + el.className : 'none'", pt), J(await s.ev("const c=r.querySelector('canvas.ag-p3-map').getBoundingClientRect(); return [c.top, c.bottom, innerHeight, r.host.plan3dEdit.tool, r.host.plan3dEdit.view]")));
+  }
+  check(`${tag}: Fenster: ein Tipp auf den Fenstersensor wählt ihn mit seiner Verknüpfung`, e.sel?.type === "mark" && e.sel.e === "binary_sensor.fenster_kueche" && /Automatisch verknüpft: Fenster/.test(await s.ev("return r.querySelector('[data-p3-part=sel]').textContent")), J(e.sel));
+  await s.tap('[data-p3="link-none"]');
+  e = await ed();
+  check(`${tag}: Fenster: "Keine" löst die Verknüpfung von Hand`, J(e.draft.links) === J([["binary_sensor.fenster_kueche"]]), J(e.draft.links));
+  await tapAt(310, 232);
+  await s.tap('[data-p3="link-pick"]');
+  await tapAt(300, 230);
+  e = await ed();
+  check(`${tag}: Fenster: "Öffnung wählen" und ein Tipp auf die Tür verknüpft die Haustür von Hand`, e.draft.links?.some((l) => l[0] === "binary_sensor.haustuer" && l.length === 3), J(e.draft.links));
+  check(`${tag}: Fenster: die Karte bleibt bei jedem Tipp an ihrer Stelle`, jumps.length >= 7 && jumps.every((d) => Math.abs(d) <= 2), J(jumps));
+  await s.tap('[data-p3="thin"][data-v="1"]');
+  check(`${tag}: Fenster: "Auch dünne Linien" rechnet ein eigenes Modell`, (await ed()).draft.thin === true && (await s.waitFor("return r.host.plan3dEdit.geoState()==='ready'", 8000)));
+  await s.tap('[data-p3="apply"]');
+  await s.waitFor("return !r.querySelector('#ag-pl3d[open]')", 3000);
+  const pm = await s.ev("return r.host.planEdit.floor().model");
+  check(`${tag}: Fenster: "Übernehmen" legt alles in den Entwurf des Plans (ein Schritt)`, pm.thin && pm.walls?.length === 1 && pm.links?.length === 2 && pm.heights?.length === 1 && pm.h === 280, J(pm));
   await s.tap('[data-pe="save"]').catch(async () => s.ev("r.host.planEdit.save(); return 1"));
   const saved = await s.waitFor("return !r.querySelector('#ag-planedit[open]')", 6000);
   const sp = await s.sim("return window.__planGet().floors[1].model");
-  check(`${tag}: Speichern schreibt das Modell in den Plan (Korrekturen, Wandhöhe, Blickwinkel)`, saved && sp?.on && sp.h === 280 && sp.hide?.length === 1 && sp.kinds?.[0]?.[2] === "wall" && J(sp.cam) === J(f3.cam), J(sp));
-  await s.waitFor("return !!r.querySelector('.ag-pl-card [data-pl-3d] canvas')", 6000);
+  check(`${tag}: Speichern schreibt das Modell in den Plan (Korrekturen, Wände, Verknüpfungen, Blickwinkel)`, saved && J(sp) === J(pm) && J(sp.cam) === J(f3.cam), J(sp));
+  await s.waitFor("return !!r.querySelector('.ag-pl-card [data-pl-3d] canvas') && r.host.plan.geoState(r.host.plan.current())==='ready'", 8000);
+  await s.page.waitForTimeout(400);
   a = await st();
   check(`${tag}: ein neuer Standard aus dem Editor gilt wieder (die eigene gemerkte Ansicht beruhte auf dem alten)`, a.mode === "3d" && J(a.cam) === J(f3.cam), J(a));
+  const d3 = await s.ev("const d=r.host.plan._d3; return { drawn: d.boxes.filter((b)=>b[7]).length, low: d.boxes.filter((b)=>b[5] < d.top * 0.6).length, win: d.anim.filter((x)=>x.type==='window').length }");
+  check(`${tag}: die Ansicht zeigt die gezeichnete Wand, den niedrigen Zug, und das Fenster ohne Sensor bewegt sich nicht`, d3.drawn === 1 && d3.low > 5 && d3.win === 0, J(d3));
 
   // Modell ausschalten: nur noch 2D, die Korrekturen bleiben für das nächste Einschalten
   await s.tap('[data-pv="edit"]');
@@ -225,7 +354,16 @@ for (const mobile of [false, true]) {
   const off = await s.sim("return window.__planGet().floors[1].model");
   await s.page.waitForTimeout(300);
   a = await st();
-  check(`${tag}: Modell aus: das Stockwerk zeigt 2D, die Korrekturen bleiben gespeichert`, off.on === false && off.hide?.length === 1 && a.mode === "2d" && !a.canvas, J([off, a]));
+  check(`${tag}: Modell aus: das Stockwerk zeigt 2D, die Korrekturen bleiben gespeichert`, off.on === false && off.walls?.length === 1 && off.hide?.length >= 1 && a.mode === "2d" && !a.canvas, J([off, a]));
+  // Am Handy ist der Rahmen in 3D nur so hoch wie das Modell (2.3.0, Bildschirmfoto des Nutzers): ein Plan im Hochformat
+  await s.sim(`const f = window.__planGet().floors; f[1].model = { on: true }; f[1].h = 1450; window.__setPlans(f); return 1`);
+  await s.ev("return r.host._fetch().then(() => 1)");
+  const okFr = await s.waitFor("return !!r.querySelector('.ag-pl-card [data-pl-3d] canvas') && !!r.host.plan._d3", 8000);
+  check(`${tag}: Plan im Hochformat: 3D ist bereit`, okFr);
+  await s.page.waitForTimeout(500);
+  const fr = await s.ev("const d=r.host.plan._d3; const v=r.querySelector('.ag-pl-card [data-pv-view]').getBoundingClientRect(); return { H: d.H, H3: d.H3, ratio: v.height / v.width }");
+  check(mobile ? "Handy: Plan im Hochformat: der Rahmen in 3D ist niedriger als der Plan (kein leerer Streifen unter dem Modell)" : "Computer: der Rahmen in 3D bleibt so hoch wie der Plan",
+    mobile ? fr.H3 < fr.H * 0.85 && Math.abs(fr.ratio - fr.H3 / 1000) < 0.03 : fr.H3 === fr.H && Math.abs(fr.ratio - fr.H / 1000) < 0.03, J(fr));
   check(`${tag}: keine Fehler der Seite`, s.errors.length === 0, s.errors.join(" | "));
   await s.ctx.close();
 }

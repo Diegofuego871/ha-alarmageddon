@@ -11,6 +11,8 @@ export const WALL_H_MAX = 400;
 export const WALL_H_DEFAULT = 250;
 export const CAM_RANGE = { a: [-180, 180], t: [15, 89], z: [500, 3000] };
 export const CAM_DEFAULT = { a: -30, t: 50, z: 1000 };
+export const PIECE_H = [30, 400]; // eigene Höhe eines Wandstücks, Zugs oder einer gezeichneten Wand in cm (2.3.0, Entscheid des Nutzers 2026-12-10)
+export const WALL_T = [2, 40]; // Dicke einer gezeichneten Wand in Planeinheiten
 
 export const M3 = {
   CELL: 2, // Zelle des Rasters in Planeinheiten (planrooms ROOMS.CELL)
@@ -25,6 +27,8 @@ export const M3 = {
   MAX_M: 60, // ... und nie breiter
   MIN_WALL: 0.08, // dünnste Wand im Modell in Metern (Strichzeichnungen: ein Strich ist sonst hauchdünn)
   OPEN_LINTEL: 1.4, // ein Durchgang bis zu dieser Breite (Meter) hat einen Sturz, ein breiterer reicht bis an die Decke
+  LINK_M: 0.8, // Sensor und Öffnung gehören bis zu diesem Abstand (Meter) automatisch zusammen (Mockup plan-3d-v1)
+  THIN_LONG: 24, // "Auch dünne Linien" (2.3.0): gerade Striche ab dieser Länge (Planeinheiten) bleiben Wände, statt planrooms ROOMS.LONG
 };
 
 const median = (list) => {
@@ -212,7 +216,12 @@ export function detectModel(grid, o = M3) {
         if (isOut(ax, ay) !== isOut(bx, by)) kind = "window";
       }
     }
-    openings.push({ ...box, horiz, auto: kind, kind, len: L * C, ...(door ? { hinge: { x: door.x, y: door.y, ux: door.ux, uy: door.uy, nx: door.nx, ny: door.ny, r: door.r } } : {}) });
+    // Innenseite (2.3.0, für das Kippfenster): die Seite, die nicht im Aussenraum liegt; ohne Aussenraum nach unten oder rechts
+    const dd = t + 3;
+    const [ix, iy, jx, jy] = horiz ? [(c.x0 + c.x1) >> 1, c.y0 - dd, (c.x0 + c.x1) >> 1, c.y1 + dd] : [c.x0 - dd, (c.y0 + c.y1) >> 1, c.x1 + dd, (c.y0 + c.y1) >> 1];
+    const inSign = isOut(jx, jy) && !isOut(ix, iy) ? -1 : 1;
+    const inn = horiz ? [0, inSign] : [inSign, 0];
+    openings.push({ ...box, horiz, inn, auto: kind, kind, len: L * C, ...(door ? { hinge: { x: door.x, y: door.y, ux: door.ux, uy: door.uy, nx: door.nx, ny: door.ny, r: door.r } } : {}) });
   }
   const pieces = mesh(open, gw, gh, 2 * t).map((r) => ({ x0: r.x * C, y0: r.y * C, x1: (r.x + r.w) * C, y1: (r.y + r.h) * C }));
   // Massstab: eine Tür ist im Mittel 0,9 m breit; ohne Tür ist der Plan PLAN_M breit. Nie ein Plan unter MIN_M oder über MAX_M
@@ -237,27 +246,110 @@ const ownerOf = (list, x, y, pad) => {
   return best;
 };
 
-// Korrekturen des Nutzers (plans._floor_model): ausgeblendete Wandstücke und Öffnungen mit anderer Art, als Punkte auf dem Bild
-export function applyFixes(model, fix = {}) {
-  if (!model) return null;
-  const hide = Array.isArray(fix.hide) ? fix.hide : [];
-  const kinds = Array.isArray(fix.kinds) ? fix.kinds : [];
-  return {
-    ...model,
-    pieces: model.pieces.map((p, i) => ({ ...p, hidden: hide.some(([x, y]) => ownerOf(model.pieces, x, y, 1) === i) })),
-    openings: model.openings.map((op, i) => {
-      const k = kinds.find(([x, y, kind]) => KINDS.includes(kind) && ownerOf(model.openings, x, y, 2) === i);
-      return { ...op, kind: k ? k[2] : op.auto, fixed: Boolean(k) };
-    }),
-  };
+// ----- Wandzüge (2.3.0, Bildschirmfotos des Nutzers 2026-12-10: ein gebogenes Gebüsch zerfiel in viele kleine Quader, jeder Tipp traf nur einen) -----
+// Stücke, die sich berühren, gehören zu einem Zug, bis zu einer Kreuzung. Kreuzung ist ein Stück, das ein anderes mitten an seiner Längsseite berührt
+// und von ihm weg weiterläuft (T-Stoss: eine Innenwand an der Aussenwand); in einer gebogenen Linie liegen die Stücke nur treppenartig aneinander
+const touches = (a, b) => a.x0 <= b.x1 && b.x0 <= a.x1 && a.y0 <= b.y1 && b.y0 <= a.y1;
+function tee(a, b) {
+  const horiz = a.x1 - a.x0 >= a.y1 - a.y0;
+  const th = horiz ? a.y1 - a.y0 : a.x1 - a.x0;
+  const end = Math.max(12, 1.5 * th);
+  const [lo, hi] = horiz ? [a.x0, a.x1] : [a.y0, a.y1];
+  const [c0, c1] = horiz ? [Math.max(a.x0, b.x0), Math.min(a.x1, b.x1)] : [Math.max(a.y0, b.y0), Math.min(a.y1, b.y1)];
+  const ext = horiz ? Math.max(b.y1 - a.y1, a.y0 - b.y0) : Math.max(b.x1 - a.x1, a.x0 - b.x0);
+  return c0 > lo + end && c1 < hi - end && ext >= Math.max(16, 2 * th);
 }
 
-// Was liegt an einem Punkt des Plans? Öffnungen zuerst (sie sind klein und liegen in der Wand), dann das kleinste Wandstück; tol in Planeinheiten
+// Zug je Stück (einmal je Modell gerechnet): { id: Nummer des Zugs je Stück, groups: Stücke je Zug }. Eine Kreuzung ist ein Zug für sich
+export function chains(model) {
+  if (model._chains) return model._chains;
+  const P = model.pieces, n = P.length;
+  const nb = P.map(() => []);
+  for (let i = 0; i < n; i += 1) for (let j = i + 1; j < n; j += 1) if (touches(P[i], P[j])) { nb[i].push(j); nb[j].push(i); }
+  const junction = P.map((a, i) => nb[i].some((j) => tee(a, P[j])));
+  const id = new Array(n).fill(-1), groups = [];
+  for (let s = 0; s < n; s += 1) {
+    if (id[s] >= 0) continue;
+    const g = groups.length, list = [s];
+    id[s] = g;
+    if (!junction[s]) {
+      for (let k = 0; k < list.length; k += 1) {
+        for (const j of nb[list[k]]) if (id[j] < 0 && !junction[j]) { id[j] = g; list.push(j); }
+      }
+    }
+    groups.push(list);
+  }
+  // Nicht aufzählbar: ein Abbild des Modells (applyFixes) trägt den Zug mit, JSON und Vergleiche sehen ihn nie
+  Object.defineProperty(model, "_chains", { value: { id, groups }, enumerable: false, configurable: true });
+  return model._chains;
+}
+
+export const chainOf = (model, i) => {
+  const c = chains(model);
+  return c.groups[c.id[i]] || [i];
+};
+
+// Länge eines Zugs in Metern: Fläche durch Dicke (die Stücke einer dicken Kurve liegen quer übereinander, die Summe ihrer Längen wäre viel zu gross)
+export function chainLength(model, list) {
+  const P = list.map((i) => model.pieces[i]);
+  const area = P.reduce((s, p) => s + (p.x1 - p.x0) * (p.y1 - p.y0), 0);
+  const thick = Math.max(1, median(P.map((p) => Math.min(p.x1 - p.x0, p.y1 - p.y0))), model.thick || 1);
+  return (area / thick) * model.mpu;
+}
+
+// Gezeichnete Wand (2.3.0): ein Quader entlang der Strecke, auch schräg. Ecken in der Reihenfolge wie ein Rechteck auf dem Bild (für die Seitenflächen)
+function wallCorners(x0, y0, x1, y1, t) {
+  const len = Math.hypot(x1 - x0, y1 - y0) || 1;
+  const dx = (x1 - x0) / len, dy = (y1 - y0) / len;
+  const nx = -dy * (t / 2), ny = dx * (t / 2);
+  return [[x0 - nx, y0 - ny], [x1 - nx, y1 - ny], [x1 + nx, y1 + ny], [x0 + nx, y0 + ny]];
+}
+
+// Abstand eines Punkts zur Strecke
+function segDist(x, y, x0, y0, x1, y1) {
+  const vx = x1 - x0, vy = y1 - y0, l2 = vx * vx + vy * vy || 1;
+  const k = Math.max(0, Math.min(1, ((x - x0) * vx + (y - y0) * vy) / l2));
+  return Math.hypot(x - (x0 + k * vx), y - (y0 + k * vy));
+}
+
+// Korrekturen des Nutzers (plans._floor_model), alles als Punkte auf dem Bild, damit sie eine neue Erkennung überstehen:
+// hide [x, y] blendet das Stück aus, [x, y, 1] seinen ganzen Zug; heights [x, y, cm] gibt dem Stück eine eigene Höhe, [x, y, cm, 1] dem Zug;
+// kinds [x, y, Art] ändert die Art einer Öffnung; walls [x0, y0, x1, y1, Dicke, cm?] sind gezeichnete Wände
+export function applyFixes(model, fix = {}) {
+  if (!model) return null;
+  const P = model.pieces;
+  const list = (v) => (Array.isArray(v) ? v : []);
+  const targets = (q, whole) => {
+    const o = ownerOf(P, q[0], q[1], 1);
+    if (o < 0) return [];
+    return whole ? chainOf(model, o) : [o];
+  };
+  const hidden = new Set(), hcm = new Map();
+  for (const q of list(fix.hide)) for (const i of targets(q, q[2] === 1)) hidden.add(i);
+  // Erst die Höhen ganzer Züge, dann die einzelner Stücke: ein Stück im Zug kann eine eigene behalten
+  for (const whole of [true, false]) for (const q of list(fix.heights)) if ((q[3] === 1) === whole) for (const i of targets(q, whole)) hcm.set(i, q[2]);
+  const out = {
+    ...model,
+    pieces: P.map((p, i) => ({ ...p, hidden: hidden.has(i), ...(hcm.has(i) ? { hcm: hcm.get(i) } : {}) })),
+    openings: model.openings.map((op, i) => {
+      const k = list(fix.kinds).find(([x, y, kind]) => KINDS.includes(kind) && ownerOf(model.openings, x, y, 2) === i);
+      return { ...op, kind: k ? k[2] : op.auto, fixed: Boolean(k) };
+    }),
+    drawn: list(fix.walls).filter((w) => Array.isArray(w) && w.length >= 5 && w.slice(0, 5).every(Number.isFinite)).map(([x0, y0, x1, y1, t, cm], i) => ({
+      i, x0, y0, x1, y1, t, ...(Number.isFinite(cm) ? { hcm: cm } : {}), corners: wallCorners(x0, y0, x1, y1, t),
+    })),
+  };
+  if (model._chains) Object.defineProperty(out, "_chains", { value: model._chains, enumerable: false, configurable: true });
+  return out;
+}
+
+// Was liegt an einem Punkt des Plans? Öffnungen zuerst (sie sind klein und liegen in der Wand), dann gezeichnete Wände, dann das kleinste Wandstück;
+// tol in Planeinheiten. Ergebnis { type: "opening" | "drawn" | "piece", index }
 export function pickAt(model, x, y, tol = 6) {
   if (!model) return null;
-  const best = (list, type) => {
+  const best = (items, type) => {
     let hit = null;
-    list.forEach((r, index) => {
+    items.forEach((r, index) => {
       if (!inBox(r, x, y, tol)) return;
       const area = (r.x1 - r.x0) * (r.y1 - r.y0);
       const d = Math.hypot(Math.max(r.x0 - x, 0, x - r.x1), Math.max(r.y0 - y, 0, y - r.y1));
@@ -267,26 +359,104 @@ export function pickAt(model, x, y, tol = 6) {
   };
   const op = best(model.openings, "opening");
   if (op && op.d === 0) return op;
+  let dr = null;
+  (model.drawn || []).forEach((w, index) => {
+    const d = Math.max(0, segDist(x, y, w.x0, w.y0, w.x1, w.y1) - w.t / 2);
+    if (d <= tol && (!dr || d < dr.d)) dr = { type: "drawn", index, d };
+  });
+  if (dr && dr.d === 0) return dr;
   const piece = best(model.pieces, "piece");
-  if (!op) return piece;
-  if (!piece) return op;
-  return op.d <= piece.d ? op : piece;
+  return [op, dr, piece].filter(Boolean).sort((a, b) => a.d - b.d)[0] || null;
 }
 
 const center = (r) => [Math.round((r.x0 + r.x1) / 2), Math.round((r.y0 + r.y1) / 2)];
+const arr = (v) => (Array.isArray(v) ? v : []);
 
-// Wandstück aus- oder einblenden: neue Liste der Punkte (alle Punkte im Stück fallen weg, oder ein Punkt in seiner Mitte kommt dazu)
-export function toggleHide(hide, piece, pieces = [piece]) {
-  const i = pieces.indexOf(piece);
-  const list = (Array.isArray(hide) ? hide : []).filter(([x, y]) => ownerOf(pieces, x, y, 1) !== i);
-  return list.length < (hide || []).length ? list : [...list, center(piece)];
+// Trifft ein Punkt (der Liste hide oder heights) das Stück i? Ein Punkt mit Zug trifft jedes Stück seines Zugs
+function hitsPiece(model, q, i, wholeFlag) {
+  const o = ownerOf(model.pieces, q[0], q[1], 1);
+  if (o < 0) return false;
+  return q[wholeFlag] === 1 ? chainOf(model, o).includes(i) : o === i;
+}
+
+// Stück (whole: seinen ganzen Zug) aus- oder einblenden; Ergebnis ist die neue Liste der Punkte. Ein ausgeblendeter Zug kommt als Ganzes zurück
+export function toggleHide(hide, model, i, whole = false) {
+  const group = whole ? chainOf(model, i) : [i];
+  const list = arr(hide);
+  const keep = list.filter((q) => !group.some((g) => hitsPiece(model, q, g, 2)));
+  if (keep.length < list.length) return keep;
+  const p = model.pieces[i];
+  return [...list, whole ? [...center(p), 1] : center(p)];
+}
+
+// Ist das Stück ausgeblendet (selbst oder über seinen Zug)?
+export const isHidden = (hide, model, i) => arr(hide).some((q) => hitsPiece(model, q, i, 2));
+
+// Eigene Höhe in cm (null: wieder Raumhöhe) für das Stück oder seinen Zug; bei einem Zug fallen auch die Höhen seiner einzelnen Stücke weg
+export function setHeight(heights, model, i, whole, cm) {
+  const group = whole ? chainOf(model, i) : [i];
+  const keep = arr(heights).filter((q) => {
+    const o = ownerOf(model.pieces, q[0], q[1], 1);
+    if (o < 0) return true;
+    if (whole) return !group.includes(o) && !(q[3] === 1 && chainOf(model, o).includes(i));
+    return !(q[3] !== 1 && o === i);
+  });
+  if (cm == null) return keep;
+  const p = model.pieces[i];
+  return [...keep, whole ? [...center(p), Math.round(cm), 1] : [...center(p), Math.round(cm)]];
 }
 
 // Art einer Öffnung festlegen; die erkannte Art nimmt die Korrektur wieder weg
 export function setKind(kinds, opening, kind, openings = [opening]) {
   const i = openings.indexOf(opening);
-  const list = (Array.isArray(kinds) ? kinds : []).filter(([x, y]) => ownerOf(openings, x, y, 2) !== i);
+  const list = arr(kinds).filter(([x, y]) => ownerOf(openings, x, y, 2) !== i);
   return !KINDS.includes(kind) || kind === opening.auto ? list : [...list, [...center(opening), kind]];
+}
+
+// Gezeichnete Wände: anfügen, Höhe ändern, löschen (Index in der Liste)
+export function addWall(walls, x0, y0, x1, y1, t, cm) {
+  const w = [x0, y0, x1, y1, t].map((v) => Math.round(v));
+  return [...arr(walls), cm == null ? w : [...w, Math.round(cm)]];
+}
+export function setWallHeight(walls, i, cm) {
+  return arr(walls).map((w, k) => (k === i ? (cm == null ? w.slice(0, 5) : [...w.slice(0, 5), Math.round(cm)]) : w));
+}
+export const removeWall = (walls, i) => arr(walls).filter((_, k) => k !== i);
+
+// ----- Verknüpfung Sensor ↔ Öffnung (2.3.0) -----
+// Tür-, Fenster- und Schloss-Sensoren gehören zur nächsten Öffnung passender Art bis LINK_M Meter weit (Schloss: Tür). Von Hand (links): [e, x, y] die
+// Öffnung an diesem Punkt, [e] keine. marks: [{ e, x, y, kind }] auf dem Bild. Ergebnis: Map Sensor -> Index der Öffnung (nur verknüpfte)
+const LINKABLE = { door: ["door", "pass"], lock: ["door", "pass"], window: ["window"] };
+export function linkMap(model, marks, links, o = M3) {
+  const out = new Map();
+  if (!model) return out;
+  const manual = new Map(arr(links).filter((l) => Array.isArray(l) && typeof l[0] === "string").map((l) => [l[0], l.length >= 3 ? [l[1], l[2]] : null]));
+  const R = o.LINK_M / model.mpu;
+  for (const mk of marks || []) {
+    if (manual.has(mk.e)) {
+      const pt = manual.get(mk.e);
+      const idx = pt ? ownerOf(model.openings, pt[0], pt[1], 2) : -1;
+      if (idx >= 0) out.set(mk.e, idx);
+      continue;
+    }
+    const want = LINKABLE[mk.kind];
+    if (!want) continue;
+    let best = -1, bd = Infinity;
+    model.openings.forEach((op, i) => {
+      if (!want.includes(op.kind)) return;
+      const d = Math.hypot(Math.max(op.x0 - mk.x, 0, mk.x - op.x1), Math.max(op.y0 - mk.y, 0, mk.y - op.y1));
+      if (d <= R && d < bd) { best = i; bd = d; }
+    });
+    if (best >= 0) out.set(mk.e, best);
+  }
+  return out;
+}
+
+// Verknüpfung ändern: opening = Öffnung (von Hand), null = keine, undefined = wieder automatisch
+export function setLink(links, e, opening) {
+  const keep = arr(links).filter((l) => l[0] !== e);
+  if (opening === undefined) return keep;
+  return [...keep, opening ? [e, ...center(opening)] : [e]];
 }
 
 // Höhen in Planeinheiten aus der Wandhöhe in Zentimetern (der Sturz nie höher als die Wand)
@@ -297,9 +467,13 @@ export function heights(model, wallCm = WALL_H_DEFAULT, o = M3) {
   return { u, wall, lintel, sill: Math.min(o.SILL * u, lintel - 0.3 * u), low: o.LOW * u, minWall: o.MIN_WALL * u };
 }
 
-// Alle Quader des Modells: [x0, y0, x1, y1, z0, z1, art]. Ausgeblendete Wandstücke fehlen; eine Öffnung mit Art "wall" ist eine ganze Wand; über Türen
-// und schmalen Durchgängen ein Sturz, unter und über Fenstern Brüstung und Sturz, dazwischen Glas. Zu dünne Wände werden auf MIN_WALL verbreitert.
-export function boxes(model, wallCm = WALL_H_DEFAULT, o = M3) {
+// Eigene Höhe eines Stücks oder einer gezeichneten Wand in Planeinheiten (PIECE_H in cm)
+const ownH = (cm, h) => (Number.isFinite(cm) ? (Math.min(PIECE_H[1], Math.max(PIECE_H[0], cm)) / 100) * h.u : h.wall);
+
+// Alle Quader des Modells: [x0, y0, x1, y1, z0, z1, art, ecken?]. Ausgeblendete Wandstücke fehlen; eine Öffnung mit Art "wall" ist eine ganze Wand; über Türen
+// und schmalen Durchgängen ein Sturz, unter und über Fenstern Brüstung und Sturz, dazwischen Glas (ausser in `o.paneless`: dort zeichnet die Ansicht den
+// Flügel selbst, weil er kippt). Zu dünne Wände werden auf MIN_WALL verbreitert. Gezeichnete Wände tragen ihre Ecken (auch schräg)
+export function boxes(model, wallCm = WALL_H_DEFAULT, o = M3, extra = {}) {
   const h = heights(model, wallCm, o);
   const out = [];
   const fat = (r) => {
@@ -308,16 +482,21 @@ export function boxes(model, wallCm = WALL_H_DEFAULT, o = M3) {
     if (y1 - y0 < h.minWall) { const m = (y0 + y1) / 2; y0 = m - h.minWall / 2; y1 = m + h.minWall / 2; }
     return [x0, y0, x1, y1];
   };
-  for (const p of model.pieces) if (!p.hidden) out.push([...fat(p), 0, h.wall, "wall"]);
-  for (const op of model.openings) {
+  for (const p of model.pieces) if (!p.hidden) out.push([...fat(p), 0, ownH(p.hcm, h), "wall"]);
+  model.openings.forEach((op, i) => {
     const r = fat(op);
     if (op.kind === "wall") out.push([...r, 0, h.wall, "wall"]);
     else if (op.kind === "window") {
       out.push([...r, 0, h.sill, "wall"], [...r, h.lintel, h.wall, "wall"]);
+      if (extra.paneless?.has(i)) return;
       const [x0, y0, x1, y1] = r;
       const g = 0.6;
       out.push(op.horiz ? [x0, (y0 + y1) / 2 - g, x1, (y0 + y1) / 2 + g, h.sill, h.lintel, "glass"] : [(x0 + x1) / 2 - g, y0, (x0 + x1) / 2 + g, y1, h.sill, h.lintel, "glass"]);
     } else if (op.kind === "door" || op.len * model.mpu <= o.OPEN_LINTEL) out.push([...r, h.lintel, h.wall, "wall"]);
+  });
+  for (const w of model.drawn || []) {
+    const xs = w.corners.map((c) => c[0]), ys = w.corners.map((c) => c[1]);
+    out.push([Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys), 0, ownH(w.hcm, h), "wall", w.corners]);
   }
   return out;
 }
@@ -325,7 +504,87 @@ export function boxes(model, wallCm = WALL_H_DEFAULT, o = M3) {
 // Grösse eines Modells für die Kennzahlen im Editor
 export function stats(model) {
   const n = (k) => model.openings.filter((op) => op.kind === k).length;
-  return { walls: model.pieces.filter((p) => !p.hidden).length, hidden: model.pieces.filter((p) => p.hidden).length, doors: n("door"), windows: n("window"), passes: n("pass"), fixed: model.openings.filter((op) => op.fixed).length };
+  return {
+    walls: model.pieces.filter((p) => !p.hidden).length, hidden: model.pieces.filter((p) => p.hidden).length, doors: n("door"), windows: n("window"), passes: n("pass"),
+    fixed: model.openings.filter((op) => op.fixed).length, drawn: (model.drawn || []).length, raised: model.pieces.filter((p) => Number.isFinite(p.hcm)).length,
+  };
+}
+
+// ----- Bewegte Teile (2.3.0, Mockup plan-3d-v1: Tür, Fenster, Bewegung, Rauch, Wasser) -----
+// Dreiecke in Planeinheiten des Bildes: [x, y, Höhe] je Ecke. Der Zeichner rechnet sie in die Lage der Ansicht um (Scene3D.draw, o.dyn)
+
+const quad = (a, b, c, d) => [...a, ...b, ...c, ...a, ...c, ...d];
+
+// Ein Quader aus vier Ecken am Boden (z0) und oben (z1)
+export function prism(corners, z0, z1) {
+  const lo = corners.map(([x, y]) => [x, y, z0]), hi = corners.map(([x, y]) => [x, y, z1]);
+  const t = [];
+  for (let j = 0; j < 4; j += 1) t.push(...quad(lo[j], lo[(j + 1) % 4], hi[(j + 1) % 4], hi[j]));
+  t.push(...quad(hi[0], hi[1], hi[2], hi[3]));
+  return t;
+}
+
+// Türflügel: dreht um das Scharnier um `deg` Grad (0 = zu, in der Lücke). Ohne erkanntes Scharnier liegt es am Anfang der Öffnung, der Flügel geht nach
+// innen auf
+export function doorLeaf(op, deg, hs) {
+  const horiz = op.horiz;
+  const mid = horiz ? (op.y0 + op.y1) / 2 : (op.x0 + op.x1) / 2;
+  const len = horiz ? op.x1 - op.x0 : op.y1 - op.y0;
+  const hi = op.hinge;
+  let hx, hy, ux, uy, nx, ny;
+  if (hi) {
+    ux = hi.ux; uy = hi.uy; nx = hi.nx; ny = hi.ny;
+    hx = horiz ? Math.min(op.x1, Math.max(op.x0, hi.x)) : mid;
+    hy = horiz ? mid : Math.min(op.y1, Math.max(op.y0, hi.y));
+  } else {
+    [ux, uy] = horiz ? [1, 0] : [0, 1];
+    [nx, ny] = op.inn || (horiz ? [0, 1] : [1, 0]);
+    hx = horiz ? op.x0 : mid;
+    hy = horiz ? mid : op.y0;
+  }
+  const a = (deg * Math.PI) / 180;
+  const dx = ux * Math.cos(a) + nx * Math.sin(a), dy = uy * Math.cos(a) + ny * Math.sin(a);
+  const th = Math.max(1, 0.04 * hs.u) / 2;
+  const ex = hx + dx * len, ey = hy + dy * len;
+  const px = -dy * th, py = dx * th;
+  return prism([[hx - px, hy - py], [ex - px, ey - py], [ex + px, ey + py], [hx + px, hy + py]], 0, hs.lintel);
+}
+
+// Fensterflügel: kippt nach innen um die untere Kante (0 = zu)
+export function windowPane(op, deg, hs) {
+  const [ix, iy] = op.inn || (op.horiz ? [0, 1] : [1, 0]);
+  const a = (deg * Math.PI) / 180;
+  const H = hs.lintel - hs.sill;
+  const off = H * Math.sin(a), top = hs.sill + H * Math.cos(a);
+  const mx = (op.x0 + op.x1) / 2, my = (op.y0 + op.y1) / 2;
+  const [p0, p1] = op.horiz ? [[op.x0, my], [op.x1, my]] : [[mx, op.y0], [mx, op.y1]];
+  const b0 = [...p0, hs.sill], b1 = [...p1, hs.sill];
+  const t0 = [p0[0] + ix * off, p0[1] + iy * off, top], t1 = [p1[0] + ix * off, p1[1] + iy * off, top];
+  return quad(b0, b1, t1, t0);
+}
+
+// Kegel von einem Punkt in der Höhe z zum Boden (Bewegungsmelder), Halbmesser unten r
+export function cone(x, y, z, r, n = 20) {
+  const t = [];
+  for (let k = 0; k < n; k += 1) {
+    const a0 = (2 * Math.PI * k) / n, a1 = (2 * Math.PI * (k + 1)) / n;
+    t.push(x, y, z, x + r * Math.cos(a0), y + r * Math.sin(a0), 0, x + r * Math.cos(a1), y + r * Math.sin(a1), 0);
+  }
+  return t;
+}
+
+// Scheibe in der Höhe z (Lache am Boden, Rauch unter der Decke), Ring mit `inner` > 0
+export function disc(x, y, z, r, inner = 0, n = 24) {
+  const t = [];
+  for (let k = 0; k < n; k += 1) {
+    const a0 = (2 * Math.PI * k) / n, a1 = (2 * Math.PI * (k + 1)) / n;
+    const o0 = [x + r * Math.cos(a0), y + r * Math.sin(a0), z], o1 = [x + r * Math.cos(a1), y + r * Math.sin(a1), z];
+    if (inner > 0) {
+      const i0 = [x + inner * Math.cos(a0), y + inner * Math.sin(a0), z], i1 = [x + inner * Math.cos(a1), y + inner * Math.sin(a1), z];
+      t.push(...quad(i0, o0, o1, i1));
+    } else t.push(x, y, z, ...o0, ...o1);
+  }
+  return t;
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------------------------------
@@ -494,9 +753,12 @@ export class Scene3D {
     this.H = H;
     const gl = this.gl;
     const { k, fwd } = tfFwd(tf, H);
+    this._k = k;
+    this._fwd = fwd;
     const v = [], e = [];
-    this.boxes = list.map(([x0, y0, x1, y1, z0, z1, kind], i) => {
-      const c = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]].map(([x, y]) => { const [vx, vy] = fwd(x, y); return [vx - 500, vy - H / 2]; });
+    this.boxes = list.map(([x0, y0, x1, y1, z0, z1, kind, corners], i) => {
+      // Gezeichnete Wände (2.3.0) tragen ihre Ecken, auch schräg; sonst das Rechteck
+      const c = (corners || [[x0, y0], [x1, y0], [x1, y1], [x0, y1]]).map(([x, y]) => { const [vx, vy] = fwd(x, y); return [vx - 500, vy - H / 2]; });
       const lo = z0 * k, hi = z1 * k;
       const P = (j, y) => [c[j][0], y, c[j][1]];
       const quad = (a, b, cc, d, n, top) => { for (const p of [a, b, cc, a, cc, d]) v.push(...p, ...n, top); };
@@ -587,10 +849,12 @@ export class Scene3D {
     const far = (b) => -((b.cx - ex[0]) ** 2 + (b.cz - ex[2]) ** 2);
     const solid = this.boxes.filter((b) => b.kind !== "glass" && b.op >= 0.999);
     const thin = this.boxes.filter((b) => b.kind === "glass" || b.op < 0.999).sort((a, b) => far(a) - far(b));
+    // Gewählte Wände (Vorschau im Fenster "3D-Modell bearbeiten", 2.3.0) in der Akzentfarbe
+    const sel = o.colors.sel ? rgb(o.colors.sel) : glass, selTop = o.colors.selTop ? rgb(o.colors.selTop) : sel;
     const one = (b) => {
-      const isGlass = b.kind === "glass";
-      gl.uniform3fv(U("uSide"), isGlass ? glass : side);
-      gl.uniform3fv(U("uTopC"), isGlass ? glass : topc);
+      const isGlass = b.kind === "glass", isSel = b.kind === "sel";
+      gl.uniform3fv(U("uSide"), isGlass ? glass : isSel ? sel : side);
+      gl.uniform3fv(U("uTopC"), isGlass ? glass : isSel ? selTop : topc);
       gl.uniform1f(U("uAlpha"), isGlass ? 0.38 * b.op : b.op);
       gl.drawArrays(gl.TRIANGLES, b.start, b.count);
     };
@@ -612,6 +876,28 @@ export class Scene3D {
         if (b.kind === "glass") continue;
         gl.uniform4f(C("uCol"), edge[0], edge[1], edge[2], 0.55 * b.op);
         gl.drawArrays(gl.LINES, b.eStart, b.eCount);
+      }
+    }
+    // Bewegte Teile (2.3.0): Dreiecke in Planeinheiten des Bildes [x, y, Höhe], je Gruppe eine Farbe; durchsichtige ohne Tiefe schreiben
+    if (o.dyn?.length && o.grow > 0.05 && this._fwd) {
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.vDyn || (this.vDyn = gl.createBuffer()));
+      for (const d of o.dyn) {
+        if (!d?.tris?.length) continue;
+        const w = new Float32Array(d.tris.length);
+        for (let j = 0; j < d.tris.length; j += 3) {
+          const [vx, vy] = this._fwd(d.tris[j], d.tris[j + 1]);
+          w[j] = vx - 500;
+          w[j + 1] = d.tris[j + 2] * this._k;
+          w[j + 2] = vy - H / 2;
+        }
+        gl.bufferData(gl.ARRAY_BUFFER, w, gl.DYNAMIC_DRAW);
+        attr(this.pCol, "aPos", 3, 3, 0);
+        const c = rgb(d.color);
+        const a = Math.max(0, Math.min(1, d.alpha ?? 1));
+        gl.uniform4f(C("uCol"), c[0], c[1], c[2], a);
+        if (a < 1) gl.depthMask(false);
+        gl.drawArrays(gl.TRIANGLES, 0, w.length / 3);
+        gl.depthMask(true);
       }
     }
     if (o.stems?.length && o.grow > 0.05) {

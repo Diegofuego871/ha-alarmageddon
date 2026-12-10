@@ -487,7 +487,11 @@ MODEL_WALL_H = (200, 400)
 MODEL_WALL_H_DEFAULT = 250
 MODEL_CAM_DEFAULT = {"a": -30, "t": 50, "z": 1000}
 MODEL_CAM_RANGES = {"a": (-180, 180), "t": (15, 89), "z": (500, 3000)}
-MODEL_KEYS = {"on", "h", "std", "cam", "hide", "kinds"}
+MODEL_KEYS = {"on", "h", "std", "cam", "hide", "kinds", "heights", "walls", "links", "thin"}
+# 2.3.0 (Entscheide des Nutzers 2026-12-10): eigene Höhe eines Wandstücks, Zugs oder einer gezeichneten Wand in cm, Dicke gezeichneter Wände in
+# Planeinheiten (wie plan3d.js PIECE_H, WALL_T; Test vergleicht beide Seiten)
+MODEL_PIECE_H = (30, 400)
+MODEL_WALL_T = (2, 40)
 
 
 def _model_point(item: Any, height: int, path: str, with_kind: bool) -> list[Any]:
@@ -500,6 +504,54 @@ def _model_point(item: Any, height: int, path: str, with_kind: bool) -> list[Any
     if with_kind and (not isinstance(item[2], str) or item[2] not in MODEL_KINDS):
         raise PlanError("invalid_plan", path)
     return [x, y, item[2]] if with_kind else [x, y]
+
+
+def _model_xy(x: Any, y: Any, height: int, path: str) -> None:
+    """Ein Punkt auf dem Bild (ganze Zahlen im Plan)."""
+    if not (_int(x) and _int(y) and 0 <= x <= PLAN_WIDTH and 0 <= y <= height):
+        raise PlanError("invalid_plan", path)
+
+
+def _model_hide(item: Any, height: int, path: str) -> list[int]:
+    """[x, y] blendet ein Wandstück aus, [x, y, 1] seinen ganzen Zug (2.3.0)."""
+    if not isinstance(item, list) or len(item) not in (2, 3) or (len(item) == 3 and (not _int(item[2]) or item[2] != 1)):
+        raise PlanError("invalid_plan", path)
+    _model_xy(item[0], item[1], height, path)
+    return [item[0], item[1], 1] if len(item) == 3 else [item[0], item[1]]
+
+
+def _model_height(item: Any, height: int, path: str) -> list[int]:
+    """[x, y, cm] eigene Höhe eines Wandstücks, [x, y, cm, 1] seines ganzen Zugs (2.3.0)."""
+    if not isinstance(item, list) or len(item) not in (3, 4) or (len(item) == 4 and (not _int(item[3]) or item[3] != 1)):
+        raise PlanError("invalid_plan", path)
+    _model_xy(item[0], item[1], height, path)
+    if not _int(item[2]) or not MODEL_PIECE_H[0] <= item[2] <= MODEL_PIECE_H[1]:
+        raise PlanError("invalid_plan", path)
+    return list(item)
+
+
+def _model_wall(item: Any, height: int, path: str) -> list[int]:
+    """Gezeichnete Wand [x0, y0, x1, y1, Dicke] oder mit eigener Höhe [..., cm] (2.3.0); nie ohne Länge."""
+    if not isinstance(item, list) or len(item) not in (5, 6):
+        raise PlanError("invalid_plan", path)
+    _model_xy(item[0], item[1], height, path)
+    _model_xy(item[2], item[3], height, path)
+    if item[0] == item[2] and item[1] == item[3]:
+        raise PlanError("invalid_plan", path)
+    if not _int(item[4]) or not MODEL_WALL_T[0] <= item[4] <= MODEL_WALL_T[1]:
+        raise PlanError("invalid_plan", path)
+    if len(item) == 6 and (not _int(item[5]) or not MODEL_PIECE_H[0] <= item[5] <= MODEL_PIECE_H[1]):
+        raise PlanError("invalid_plan", path)
+    return list(item)
+
+
+def _model_link(item: Any, height: int, path: str) -> list[Any]:
+    """Verknüpfung von Hand: [Sensor, x, y] mit der Öffnung an diesem Punkt, [Sensor] mit keiner (2.3.0)."""
+    if not isinstance(item, list) or len(item) not in (1, 3) or not isinstance(item[0], str) or not SENSOR.match(item[0]):
+        raise PlanError("invalid_plan", path)
+    if len(item) == 3:
+        _model_xy(item[1], item[2], height, path)
+    return list(item)
 
 
 def _floor_model(raw: Any, height: int, path: str) -> dict[str, Any] | None:
@@ -522,13 +574,27 @@ def _floor_model(raw: Any, height: int, path: str) -> dict[str, Any] | None:
             raise PlanError("invalid_plan", f"{path}.cam.{key}")
     cam = {key: cam_raw[key] for key in MODEL_CAM_RANGES}
     fixes: dict[str, list[list[Any]]] = {}
-    for key in ("hide", "kinds"):
+    checks = {
+        "hide": _model_hide,
+        "kinds": lambda item, h, p: _model_point(item, h, p, True),
+        "heights": _model_height,
+        "walls": _model_wall,
+        "links": _model_link,
+    }
+    for key, check in checks.items():
         items = raw.get(key, [])
         if not isinstance(items, list):
             raise PlanError("invalid_plan", f"{path}.{key}")
         if len(items) > MAX_PLAN_MODEL_FIXES:
             raise PlanError("limit_reached", f"{path}.{key}")
-        fixes[key] = [_model_point(item, height, f"{path}.{key}[{i}]", key == "kinds") for i, item in enumerate(items)]
+        fixes[key] = [check(item, height, f"{path}.{key}[{i}]") for i, item in enumerate(items)]
+    # Je Sensor höchstens eine Verknüpfung von Hand
+    if len({item[0] for item in fixes["links"]}) != len(fixes["links"]):
+        raise PlanError("invalid_plan", f"{path}.links")
+    # "Auch dünne Linien" (2.3.0): nur True wird gespeichert, ohne Angabe gilt aus
+    thin = raw.get("thin", False)
+    if thin is not True and thin is not False:
+        raise PlanError("invalid_plan", f"{path}.thin")
     model: dict[str, Any] = {"on": raw["on"]}
     if wall_h != MODEL_WALL_H_DEFAULT:
         model["h"] = wall_h
@@ -539,6 +605,8 @@ def _floor_model(raw: Any, height: int, path: str) -> dict[str, Any] | None:
     for key, items in fixes.items():
         if items:
             model[key] = items
+    if thin:
+        model["thin"] = True
     return model if model != {"on": False} else None
 
 

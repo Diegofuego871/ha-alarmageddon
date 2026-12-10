@@ -10,8 +10,8 @@ const V = new URL(import.meta.url).search;
 const [
   { pickLang, translate }, { CSS },
   { ic, esc, fitCtl, keepAboveKeyboard, credibleBattery, MODE_ICON, MODE_KEY, ARMED, DC, GONE, POLL_MS, SOFT_MS, WS_TIMEOUT_MS, errText, isConnectionError, LOW_BATTERY, copyBtn, copyValue, chapter, iconTitle, dangerTitle, askHtml, bkAboutBody, accentColor, motionColor, MOTION_FALLBACK, accentGrid, volumeClamp, volumePaint },
-  { ListUi }, { SensorsUi }, { SystemUi }, { ActionsUi }, { NotifyUi }, { LogUi }, { SensorView }, { loaderHtml, loaderStart }, { filePicked }, { SelfTestUi }, { HealthCheckUi }, { HealthLogView }, { WizardUi }, { GroupsUi }, { PlanUi }, { PlanEditUi }, { ReplayUi }, { installSeg },
-] = await Promise.all(["strings", "styles", "common", "list", "sensors", "system", "actions", "notify", "log", "sensorview", "loader", "customsounds", "selftest", "healthcheck", "healthlog", "wizard", "groups", "plan", "planedit", "replay", "seg"].map((name) => import(`./${name}.js${V}`)));
+  { ListUi }, { SensorsUi }, { SystemUi }, { ActionsUi }, { NotifyUi }, { LogUi }, { SensorView }, { loaderHtml, loaderStart }, { filePicked }, { SelfTestUi }, { HealthCheckUi }, { HealthLogView }, { WizardUi }, { GroupsUi }, { PlanUi }, { PlanEditUi }, { ReplayUi }, { installSeg }, { Plan3dEditUi },
+] = await Promise.all(["strings", "styles", "common", "list", "sensors", "system", "actions", "notify", "log", "sensorview", "loader", "customsounds", "selftest", "healthcheck", "healthlog", "wizard", "groups", "plan", "planedit", "replay", "seg", "plan3dedit"].map((name) => import(`./${name}.js${V}`)));
 /** Nach so langer Abwesenheit startet das Panel wieder auf der Übersicht (Merkzettel für Reiter und Unterreiter) */
 const AWAY_MS = 10 * 60 * 1000; // nach so langer Abwesenheit gilt die Standardansicht (1.131.0; bis 1.130.0 eine halbe Stunde, immer zur Übersicht)
 // Knopf des Einrichtungsassistenten im Kopf (1.71.0): der Zauberstab schwingt einmal, so lange nach dem Erscheinen (Wunsch des Nutzers: "nach 5 Sekunden")
@@ -77,6 +77,7 @@ class AlarmageddonPanel extends HTMLElement {
     this.wizard = new WizardUi(this); // Einrichtungsassistent (1.69.0)
     this.plan = new PlanUi(this); // Plan der Übersicht (1.112.0)
     this.planEdit = new PlanEditUi(this);
+    this.plan3dEdit = new Plan3dEditUi(this); // Fenster "3D-Modell bearbeiten" (2.3.0)
     this.replay = new ReplayUi(this); // Alarm auf dem Plan abspielen (1.121.0)
   }
 
@@ -200,7 +201,7 @@ class AlarmageddonPanel extends HTMLElement {
       <dialog class="ag-dlg" id="ag-code"></dialog><dialog class="ag-dlg" id="ag-rename"></dialog><dialog class="ag-dlg" id="ag-add"></dialog><dialog class="ag-dlg ag-wide" id="ag-accent"></dialog><dialog class="ag-dlg" id="ag-reset"></dialog><dialog class="ag-dlg" id="ag-delete"></dialog><dialog class="ag-dlg ag-cfdlg" id="ag-discard"></dialog><dialog class="ag-dlg" id="ag-view"></dialog>
       <dialog class="ag-dlg ag-wide" id="ag-presets"></dialog><dialog class="ag-dlg ag-wide" id="ag-papply"></dialog><dialog class="ag-dlg ag-wide" id="ag-rtlist"></dialog><dialog class="ag-dlg ag-wide" id="ag-bklist"></dialog><dialog class="ag-dlg ag-wide" id="ag-cslist"></dialog><dialog class="ag-dlg ag-wide" id="ag-codelist"></dialog><dialog class="ag-dlg ag-wide" id="ag-grouplist"></dialog><dialog class="ag-dlg ag-wide" id="ag-group"></dialog><dialog class="ag-dlg ag-wide ag-svdlg" id="ag-dlview"></dialog><dialog class="ag-dlg ag-sheetdlg" id="ag-sheet"></dialog>
       <dialog class="ag-dlg ag-wide" id="ag-ntex"></dialog><dialog class="ag-dlg ag-wide" id="ag-step"></dialog><dialog class="ag-dlg ag-wide" id="ag-xfer"></dialog><dialog class="ag-dlg ag-wide" id="ag-mon"></dialog><dialog class="ag-dlg ag-wide" id="ag-monstep"></dialog><dialog class="ag-dlg" id="ag-codes"></dialog><dialog class="ag-dlg ag-cfdlg" id="ag-confirm"></dialog><dialog class="ag-dlg ag-wide" id="ag-pick"></dialog><dialog class="ag-dlg ag-wide ag-svdlg" id="ag-sensor"></dialog><dialog class="ag-dlg ag-wide" id="ag-selftest"></dialog><dialog class="ag-dlg ag-wide" id="ag-stchecked"></dialog><dialog class="ag-dlg ag-wide" id="ag-hclist"></dialog><dialog class="ag-dlg ag-wide ag-svdlg" id="ag-hclog"></dialog><dialog class="ag-dlg ag-wide" id="ag-hcform"></dialog><dialog class="ag-dlg ag-cfdlg" id="ag-wzask"></dialog><dialog class="ag-dlg ag-wide" id="ag-ntkind"></dialog><dialog class="ag-dlg ag-wide" id="ag-wzpick"></dialog>
-      <dialog class="ag-dlg ag-pl-dlg" id="ag-planedit"></dialog><dialog class="ag-dlg ag-pl-dlg ag-rp-dlg" id="ag-replay"></dialog><dialog class="ag-dlg ag-wide" id="ag-plfloors"></dialog><dialog class="ag-dlg ag-wide" id="ag-plfloor"></dialog><dialog class="ag-dlg ag-wide" id="ag-plroom"></dialog><dialog class="ag-dlg" id="ag-plmark"></dialog><dialog class="ag-dlg" id="ag-senalias"></dialog></div>`;
+      <dialog class="ag-dlg ag-pl-dlg" id="ag-planedit"></dialog><dialog class="ag-dlg ag-pl-dlg" id="ag-pl3d"></dialog><dialog class="ag-dlg ag-pl-dlg ag-rp-dlg" id="ag-replay"></dialog><dialog class="ag-dlg ag-wide" id="ag-plfloors"></dialog><dialog class="ag-dlg ag-wide" id="ag-plfloor"></dialog><dialog class="ag-dlg ag-wide" id="ag-plroom"></dialog><dialog class="ag-dlg" id="ag-plmark"></dialog><dialog class="ag-dlg" id="ag-senalias"></dialog></div>`;
     this._content = this._root.querySelector(".ag-content");
     this.toggleAttribute("own-head", this._ownHead);
     const menu = this._root.querySelector(".ag-menubtn");
@@ -254,6 +255,11 @@ class AlarmageddonPanel extends HTMLElement {
       if (this._tab === "config" && this._sub === "actions") this.actions.onPointerDown(ev);
     });
     this._root.addEventListener("keydown", (ev) => {
+      // Im Fenster "3D-Modell bearbeiten" gelten nur seine Tasten, nie die des Plan-Editors darunter (Entf löschte sonst dort die Auswahl)
+      if (ev.target?.closest?.("#ag-pl3d")) {
+        this.plan3dEdit.onKeyDown(ev);
+        return;
+      }
       if (this.planEdit.onKeyDown(ev)) return;
       if (this.plan.onKeyDown(ev)) return;
       if (this.list.onKeyDown(ev)) return;
@@ -2379,6 +2385,7 @@ class AlarmageddonPanel extends HTMLElement {
     if (dlg.id === "ag-mon") return this.actions.mon.formDirty();
     // Plan bearbeiten (1.112.0): der Entwurf, das Formular eines Stockwerks und das eines Raumes
     if (dlg.id === "ag-planedit") return this.planEdit.dirty();
+    if (dlg.id === "ag-pl3d") return this.plan3dEdit.dirty();
     if (dlg.id === "ag-plfloor") return this.planEdit.floorDirty();
     if (dlg.id === "ag-plroom") return this.planEdit.roomDirty();
     if (dlg.id === "ag-plmark") return this.planEdit.markDirty();
@@ -2562,6 +2569,9 @@ class AlarmageddonPanel extends HTMLElement {
     if (pv && this.plan.onClick(pv, ev)) return;
     const pe = ev.target.closest("[data-pe]");
     if (pe && this.planEdit.onClick(pe, ev)) return;
+    // Fenster "3D-Modell bearbeiten" (2.3.0)
+    const p3e = ev.target.closest("[data-p3]");
+    if (p3e && this.plan3dEdit.onClick(p3e, ev)) return;
     // Alarm auf dem Plan abspielen (1.121.0)
     const rp = ev.target.closest("[data-rp]");
     if (rp && this.replay.onClick(rp)) return;
@@ -2765,6 +2775,7 @@ class AlarmageddonPanel extends HTMLElement {
     }
     if (el.dataset?.rp && this.replay.onInput(el)) return;
     if (el.dataset?.pe && this.planEdit.onInput(el)) return;
+    if (el.dataset?.p3 && this.plan3dEdit.onInput(el)) return;
     if (el.dataset?.wz && this.wizard.onInput(el)) return;
     if (el.dataset?.grp && this.groups.onInput(el)) return;
     if (el.dataset?.sv && el.closest("#ag-hclog") && this.hcLog.onInput(el)) return;
@@ -2796,6 +2807,7 @@ class AlarmageddonPanel extends HTMLElement {
     }
     const el = ev.target;
     if (el.dataset?.pe && this.planEdit.onChange(el)) return;
+    if (el.dataset?.p3 && this.plan3dEdit.onChange(el)) return;
     if (el.dataset?.pv && this.plan.onChange(el)) return;
     if (el.dataset?.wz && this.wizard.onChange(el)) return;
     if (el.dataset?.grp && this.groups.onChange(el)) return;

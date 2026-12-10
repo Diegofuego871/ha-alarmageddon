@@ -18,7 +18,7 @@
 ## Was du bekommst
 
 - **🧙 In Minuten eingerichtet.** Ein Assistent fragt, welche Sensoren wachen, was bei einem Alarm passiert und wer es erfährt. "Später" macht morgen genau dort weiter, wo du aufgehört hast.
-- **🗺️ Ein Plan, der aufleuchtet.** Grundriss hochladen, Räume erkennen lassen oder zeichnen, Sensoren antippen und platzieren. Offene Türen und Bewegung leuchten, ein Alarm wird rot.
+- **🗺️ Ein Plan, der aufleuchtet.** Grundriss hochladen, Räume erkennen lassen oder zeichnen, Sensoren antippen und platzieren. Offene Türen und Bewegung leuchten, ein Alarm wird rot. Auf Wunsch wird der Plan ein 3D-Modell, in dem Türen aufgehen und Fenster kippen.
 - **🎬 Jeder Alarm zum Nachschauen.** Jeder Alarm wird aufgezeichnet, mit den Minuten davor, und läuft auf dem Plan ab: wer sich wo bewegt hat, in welcher Reihenfolge.
 - **🚨 Alarmaktionen als Ablauf.** Push-Meldung, Sirene, Ton, Licht, Szenen, Gruppen, die sich wiederholen. Jeder Schritt lässt sich mit einem Knopf testen.
 - **📱 Push-Meldungen inklusive.** Alarm, scharf, deaktiviert, Batterie schwach, Sensor nicht erreichbar. Auf Wunsch kritisch, mit Knöpfen zum Quittieren oder Deaktivieren.

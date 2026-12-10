@@ -1585,12 +1585,13 @@
   const plan3dSvg = () => {
     const k = 1.6; const L = (x1, y1, x2, y2, w = 5) => `<line x1="${x1 * k}" y1="${y1 * k}" x2="${x2 * k}" y2="${y2 * k}" stroke-width="${w * k}"/>`;
     const thin = (x1, y1, x2, y2) => `<line x1="${x1 * k}" y1="${y1 * k}" x2="${x2 * k}" y2="${y2 * k}" stroke-width="1.5"/>`;
-    return `<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1100" viewBox="0 0 1600 1100"><rect width="1600" height="1100" fill="#fbfaf6"/>
+    return `<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1250" viewBox="0 0 1600 1250"><rect width="1600" height="1250" fill="#fbfaf6"/>
       <g stroke="#3a3f46" stroke-linecap="butt" fill="none">${L(34, 40, 380, 40, 12)}${L(480, 40, 966, 40, 12)}${L(960, 34, 960, 654, 12)}${L(966, 648, 34, 648, 12)}${L(40, 654, 40, 34, 12)}
       ${L(300, 46, 300, 200, 8)}${L(300, 260, 300, 642, 8)}${L(46, 360, 120, 360, 8)}${L(200, 360, 296, 360, 8)}${L(304, 300, 954, 300, 8)}</g>
       <g stroke="#3a3f46" fill="none">${thin(380, 34, 480, 34)}${thin(380, 40, 480, 40)}${thin(380, 46, 480, 46)}
       <line x1="${304 * k}" y1="${200 * k}" x2="${364 * k}" y2="${200 * k}" stroke-width="2"/><path d="M${364 * k},${200 * k} A${60 * k},${60 * k} 0 0 1 ${304 * k},${260 * k}" stroke-width="1.5"/></g>
-      <g stroke="#9aa1a9" stroke-width="3" fill="none"><rect x="${600 * k}" y="${80 * k}" width="${200 * k}" height="${90 * k}" rx="12"/><circle cx="${150 * k}" cy="${200 * k}" r="${40 * k}"/></g></svg>`;
+      <g stroke="#9aa1a9" stroke-width="3" fill="none"><rect x="${600 * k}" y="${80 * k}" width="${200 * k}" height="${90 * k}" rx="12"/><circle cx="${150 * k}" cy="${200 * k}" r="${40 * k}"/></g>
+      <g stroke="#3a3f46" fill="none">${L(560, 520, 860, 520, 5)}<path d="M${120 * k},${770 * k} Q${500 * k},${690 * k} ${900 * k},${765 * k}" stroke-width="${5 * k}"/></g></svg>`;
   };
   const sampleFloors = () => [
     { id: "fl_aaaaaaaa0001", name: "Keller", short: "KG", image: null, h: 750, marks: [{ e: "binary_sensor.wasser_keller", x: 300, y: 300 }],
@@ -1639,9 +1640,15 @@
     if (params.get("locks") === "1") PL.floors[1].marks.push({ e: "lock.haustuer", x: 700, y: 300 });
     // ?planlabel=manual (1.141.0): der Name der Küche steht an einem frei gewählten Punkt (oben rechts in der Küche)
     if (params.get("planlabel") === "manual") Object.assign(PL.floors[1].rooms[1], { label: "manual", lx: 500, ly: 80 });
-    if (params.get("plan3d") === "1") PL.floors[1].model = { on: true };
+    if (params.get("plan3d") === "1") {
+      PL.floors[1].model = { on: true };
+      PL.floors[1].h = 781; // das Bild ist höher (Gebüsch vor dem Haus, 2.3.0)
+      // 2.3.0: die Haustür liegt an der gezeichneten Tür des Grundrisses (Flügel dreht auf), das Küchenfenster am Fenster mit Glas (kippt)
+      const door = PL.floors[1].marks.find((m) => m.e === "binary_sensor.haustuer");
+      if (door) { door.x = 310; door.y = 232; }
+    }
     window.__aliasesFromPlan();
-    PL.images.plan_aaaaaaaa0001 = { w: 1600, h: 1100, size: svg.length, ext: "svg" };
+    PL.images.plan_aaaaaaaa0001 = { w: 1600, h: params.get("plan3d") === "1" ? 1250 : 1100, size: svg.length, ext: "svg" };
     PL.blobs.plan_aaaaaaaa0001 = new Blob([svg], { type: "image/svg+xml" });
     PL.rev = 3;
     // Der Plan soll etwas zeigen: Bewegung im Flur, Küchenfenster offen (das Garagentor ist ohnehin offen)
@@ -1726,11 +1733,23 @@
         const m = f.model;
         const R = { a: [-180, 180], t: [15, 89], z: [500, 3000] };
         const pt = (q, kind) => Array.isArray(q) && q.length === (kind ? 3 : 2) && Number.isInteger(q[0]) && Number.isInteger(q[1]) && q[0] >= 0 && q[0] <= 1000 && q[1] >= 0 && q[1] <= h && (!kind || ["door", "window", "pass", "wall"].includes(q[2]));
-        if (!m || typeof m !== "object" || typeof m.on !== "boolean" || Object.keys(m).some((key) => !["on", "h", "std", "cam", "hide", "kinds"].includes(key))) throw err("invalid_plan");
+        if (!m || typeof m !== "object" || typeof m.on !== "boolean" || Object.keys(m).some((key) => !["on", "h", "std", "cam", "hide", "kinds", "heights", "walls", "links", "thin"].includes(key))) throw err("invalid_plan");
         if (m.h !== undefined && !(Number.isInteger(m.h) && m.h >= 200 && m.h <= 400)) throw err("invalid_plan");
         if (m.std !== undefined && !["2d", "3d"].includes(m.std)) throw err("invalid_plan");
         if (m.cam !== undefined && (!m.cam || Object.keys(m.cam).length !== 3 || Object.keys(R).some((key) => !Number.isInteger(m.cam[key]) || m.cam[key] < R[key][0] || m.cam[key] > R[key][1]))) throw err("invalid_plan");
-        for (const key of ["hide", "kinds"]) if (m[key] !== undefined && (!Array.isArray(m[key]) || m[key].length > 200 || m[key].some((q) => !pt(q, key === "kinds")))) throw err("invalid_plan");
+        // 2.3.0: Zug ausblenden [x, y, 1], Höhen [x, y, cm(, 1)], Wände [x0, y0, x1, y1, Dicke(, cm)], Verknüpfungen [e(, x, y)], "thin" nur true
+        const xy = (x, y) => Number.isInteger(x) && Number.isInteger(y) && x >= 0 && x <= 1000 && y >= 0 && y <= h;
+        const cm = (v) => Number.isInteger(v) && v >= 30 && v <= 400;
+        const ok = {
+          hide: (q) => Array.isArray(q) && (q.length === 2 || (q.length === 3 && q[2] === 1)) && xy(q[0], q[1]),
+          kinds: (q) => pt(q, true),
+          heights: (q) => Array.isArray(q) && (q.length === 3 || (q.length === 4 && q[3] === 1)) && xy(q[0], q[1]) && cm(q[2]),
+          walls: (q) => Array.isArray(q) && (q.length === 5 || (q.length === 6 && cm(q[5]))) && xy(q[0], q[1]) && xy(q[2], q[3]) && !(q[0] === q[2] && q[1] === q[3]) && Number.isInteger(q[4]) && q[4] >= 2 && q[4] <= 40,
+          links: (q) => Array.isArray(q) && (q.length === 1 || (q.length === 3 && xy(q[1], q[2]))) && /^(?:binary_sensor|sensor|lock)\.[a-z0-9_]+$/.test(q[0]),
+        };
+        for (const key of Object.keys(ok)) if (m[key] !== undefined && (!Array.isArray(m[key]) || m[key].length > 200 || m[key].some((q) => !ok[key](q)))) throw err("invalid_plan");
+        if (m.links && new Set(m.links.map((q) => q[0])).size !== m.links.length) throw err("invalid_plan");
+        if (m.thin !== undefined && typeof m.thin !== "boolean") throw err("invalid_plan");
       }
       const rn = new Set();
       for (const r of f.rooms) {
@@ -1763,7 +1782,8 @@
       if (m.h === 250) delete m.h;
       if (m.std === "3d") delete m.std;
       if (m.cam && m.cam.a === -30 && m.cam.t === 50 && m.cam.z === 1000) delete m.cam;
-      for (const key of ["hide", "kinds"]) if (Array.isArray(m[key]) && !m[key].length) delete m[key];
+      for (const key of ["hide", "kinds", "heights", "walls", "links"]) if (Array.isArray(m[key]) && !m[key].length) delete m[key];
+      if (m.thin === false) delete m.thin;
       if (m.on === false && Object.keys(m).length === 1) delete f.model;
     }
     for (const f of T.floors) if (f.image && pending[f.image]) { PL.images[f.image] = { w: pending[f.image].w, h: pending[f.image].h, size: pending[f.image].size }; PL.blobs[f.image] = pending[f.image].blob; delete pending[f.image]; }

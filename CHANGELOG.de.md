@@ -7,6 +7,25 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [2.3.0] - 2026-12-10
+
+### Hinzugefügt
+
+- Fenster "3D-Modell bearbeiten" (Mockup "plan-3d-v2", Variante A): das Kapitel "3D-Modell" unter "Planbild" öffnet ein grosses Fenster für alle Korrekturen. Am Computer stehen links die Werkzeuge, in der Mitte die Karte der erkannten Wände und rechts die Vorschau in 3D mit der Auswahl; am Handy füllt es den Bildschirm mit "Karte | 3D" und den Werkzeugen unten. "Übernehmen" legt die Änderungen als einen Schritt in den Entwurf des Plans; gespeichert wird wie bisher mit dem Plan.
+- Wandzüge: Wände, die sich berühren, bilden einen Zug bis zur nächsten Kreuzung. Ein Tipp wählt den ganzen Zug, ein zweiter Tipp nur das Stück. Eine gebogene Linie wie eine Hecke, die das Modell aus vielen kleinen Stücken baut, wird mit einem Tipp ausgeblendet oder geändert.
+- Höhe einzelner Wände: ein Wandstück, ein ganzer Zug oder eine gezeichnete Wand bekommt eine eigene Höhe von 0,30 bis 4,00 m (zum Beispiel eine Treppenbrüstung oder eine Hecke), auf der Karte schraffiert.
+- Wände zeichnen: Anfang und Ende antippen (oder ziehen); die Enden rasten an Wänden ein, fast gerade Wände werden gerade (Umschalt: immer). Dicke einer Innen- oder Aussenwand, eigene Höhe, löschen.
+- Entfernen: eine Wand antippen oder ein Rechteck aufziehen; alles darin wird ausgeblendet (ein ganzer Zug mit einem Punkt). Ein Tipp auf eine ausgeblendete Wand holt sie zurück.
+- Erkennung "Auch dünne Linien": dünne Linien, die an eine Wand stossen, werden Innenwände (neben dicken Wänden fielen sie bisher weg).
+- Bewegte Sensoren in 3D: ein Türkontakt dreht seinen Türflügel um 75° auf, ein Fensterkontakt kippt sein Fenster nach innen, Bewegung zeigt einen Kegel, Rauch einen pulsierenden roten Ring mit Rauch unter der Decke, Wasser eine Lache, die sich ausbreitet. Gezeichnet wird nur, solange sich etwas bewegt.
+- Verknüpfung Sensor ↔ Öffnung: Tür-, Fenster- und Schloss-Sensoren gehören automatisch zur nächsten passenden Öffnung (bis 0,8 m); im Fenster lässt sich ein Sensor von Hand mit einer anderen Öffnung verknüpfen, mit keiner, oder wieder automatisch.
+- Am Handy ist der Rahmen in 3D nur so hoch wie das Modell (bei einem Plan im Hochformat blieb unter dem Modell ein grosser leerer Streifen).
+
+### Geändert
+
+- Das Kapitel "3D-Modell" im Plan-Editor zeigt jetzt Schalter, Wandhöhe, Vorschau und den Knopf "3D-Modell bearbeiten"; die Karte "Erkannte Wände" ist ins neue Fenster gewandert.
+- Korrekturen stehen wie bisher als Punkte auf dem Planbild und überstehen so eine neue Erkennung; der Server prüft jeden neuen Wert (Höhen, Wände, Verknüpfungen, "Auch dünne Linien"), alles gehört zum Backup.
+
 ## [2.2.1] - 2026-12-10
 
 ### Behoben
@@ -4044,6 +4063,7 @@ Erste Vorabversion: der Kern der Alarmanlage mit Unterstützung für Apple HomeK
 - **Neustart:** Zustand, Verzögerungen und Alarm laufen nach einem Neustart oder beim Ändern der Optionen weiter. Eine Eingangsverzögerung, die während des Neustarts abgelaufen ist, wird zum Alarm. Ein Sensor, der aus "nicht verfügbar" als offen zurückkommt, löst nicht aus.
 - **Sprachen:** Englisch und Deutsch.
 
+[2.3.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.3.0
 [2.2.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.2.1
 [2.2.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.2.0
 [2.1.3]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.1.3

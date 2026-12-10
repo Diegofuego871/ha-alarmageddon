@@ -24,7 +24,7 @@ export const THEME_VARS = [
 // nacheinander, jede erst nach der vorigen (über eine langsame Verbindung mehrere Sekunden bis zur Übersicht). Neue Datei unter panel/: hier eintragen
 // (tests/test_panel_preload.py prüft die Liste).
 export const MODULES = ["alarmageddon-panel", "strings", "styles", "common", "loader", "list", "sensors", "system", "customsounds",
-  "routines", "actions", "monitor", "notify", "log", "sensorview", "selftest", "healthcheck", "healthlog", "delivery", "groups", "celebrate", "wizard", "xfer", "plan", "planedit", "planalign", "planrooms", "plan3d", "replay", "seg"];
+  "routines", "actions", "monitor", "notify", "log", "sensorview", "selftest", "healthcheck", "healthlog", "delivery", "groups", "celebrate", "wizard", "xfer", "plan", "planedit", "planalign", "planrooms", "plan3d", "plan3dedit", "replay", "seg"];
 
 // Gleicher Cache-Buster wie am Einstieg (?v=...), damit nach einem Update nie eine alte Datei zum neuen Einstieg geladen wird
 export function preload(doc, base, search) {
