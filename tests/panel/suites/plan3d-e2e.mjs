@@ -294,6 +294,14 @@ for (const mobile of [false, true]) {
     }
     await s.page.waitForTimeout(250);
   };
+  // Werkzeug wählen: nach einer Geste zeichnet das Fenster neu; trifft der Tipp das alte Element (langsame CI), geht er verloren, darum warten und einmal wiederholen
+  const pickTool = async (k) => {
+    for (let n = 0; n < 2; n++) {
+      await s.page.waitForTimeout(150);
+      await s.tap(`[data-p3="tool"][data-v="${k}"]`);
+      if (await s.waitFor(`return r.host.plan3dEdit.tool === ${J(k)}`, 1500)) return;
+    }
+  };
   const ed = () => s.ev("const p=r.host.plan3dEdit; return { sel: p.sel, draft: p.draft, undo: p.undo.length }");
   // Das Gebüsch vor dem Haus (gebogen, im Modell viele kleine Quader): ein Tipp wählt den ganzen Zug
   await tapAt(500, 729);
@@ -315,16 +323,16 @@ for (const mobile of [false, true]) {
   await s.tap('[data-p3="undo"]');
   e = await ed();
   check(`${tag}: Fenster: Rückgängig holt ihn zurück, die Höhe bleibt`, !e.draft.hide && e.draft.heights?.length === 1, J(e.draft));
-  await s.tap('[data-p3="tool"][data-v="draw"]');
+  await pickTool("draw");
   await tapAt(740, 304);
   await tapAt(742, 458);
   e = await ed();
   check(`${tag}: Fenster: eine Wand mit zwei Tipps, fast gerade wird gerade, sie ist gewählt`, e.draft.walls?.length === 1 && e.draft.walls[0][0] === e.draft.walls[0][2] && e.sel?.type === "drawn", J([e.draft.walls, e.sel]));
-  await s.tap('[data-p3="tool"][data-v="erase"]');
+  await pickTool("erase");
   await dragAt(540, 505, 880, 540);
   e = await ed();
   check(`${tag}: Fenster: ein Rechteck blendet die Brüstung aus`, (e.draft.hide || []).length >= 1, J(e.draft.hide));
-  await s.tap('[data-p3="tool"][data-v="select"]');
+  await pickTool("select");
   await tapAt(430, 40);
   e = await ed();
   if (e.sel?.type !== "mark") {
