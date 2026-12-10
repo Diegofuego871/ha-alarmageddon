@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 ### Changed
 
 - Windows on the phone begin 18 points below the status bar, about where the icon of the window starts, and their top corners are rounded (wish of the user). The strip above them has the colour of the page background, like the bar with the menu button, so the windows no longer look squeezed in under the status bar. Small questions in the middle of the screen stay as they are.
+- The window "View" shows only what belongs to the chosen layout (wish of the user): the columns with "List", the details on the cards with "Cards". Both settings are kept as before.
 
 ### Fixed
 

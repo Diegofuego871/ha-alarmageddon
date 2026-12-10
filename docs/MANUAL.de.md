@@ -50,7 +50,7 @@ Alle Anlagen auf einen Blick: scharf schalten und deaktivieren, "Bereit für" je
 
 <p align="center"><img src="https://raw.githubusercontent.com/Diegofuego871/ha-alarmageddon/main/docs/img/mobile-de.png" alt="Übersicht auf dem Handy" width="270"></p>
 
-**Reihenfolge der Spalten und der Angaben auf den Karten (seit 1.132.0):** im Fenster "Ansicht" hat jede Zeile rechts einen Greifer. Zieh ihn nach oben oder unten; eine Linie in der Akzentfarbe zeigt, wo die Zeile eingefügt wird. Mit der Tastatur: Pfeil nach oben und unten am Greifer.
+**Reihenfolge der Spalten und der Angaben auf den Karten (seit 1.132.0):** im Fenster "Ansicht" hat jede Zeile rechts einen Greifer. Zieh ihn nach oben oder unten; eine Linie in der Akzentfarbe zeigt, wo die Zeile eingefügt wird. Mit der Tastatur: Pfeil nach oben und unten am Greifer. Seit 2.1.2 zeigt das Fenster nur, was zur gewählten Darstellung gehört: die Spalten bei "Liste", die Angaben auf den Karten bei "Karten".
 
 **Standardansicht (seit 1.131.0):** ganz unten im Fenster "Ansicht" wählst du, wohin das Panel zurückkehrt, wenn es länger als 10 Minuten nicht offen war: "Letzte Seite merken" (Standard, bleibt immer genau dort, auch in der Konfiguration), "Übersicht" mit der Darstellung "Zuletzt gewählt", Liste, Karten oder Plan, oder "Protokoll". Die Wahl gilt je Gerät. Ungespeicherte Änderungen, ein offenes Fenster und der Einrichtungsassistent werden nie unterbrochen.
 

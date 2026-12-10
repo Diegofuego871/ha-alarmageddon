@@ -51,6 +51,17 @@ for (const lang of ["de", "en"]) {
     await fireB("pointercancel", g2.y + 120);
     check(`${tag}: ein abgebrochenes Ziehen ändert nichts und räumt auf`, J(await order("cols")) === J(after) && (await s.ev("return !r.querySelector('#ag-view .ag-col-drop') && !r.querySelector('#ag-view .ag-colrow.drag')")), J(await order("cols")));
 
+    // ----- Nur, was zur Darstellung gehört (2.1.3, Wunsch des Nutzers): bei der Liste die Spalten, bei den Karten die Angaben -----
+    const chaps = () => s.ev("return { cols: !!r.querySelector('#ag-view [data-set=\"cols\"]'), fields: !!r.querySelector('#ag-view [data-set=\"fields\"]') }");
+    await s.ev("r.querySelector('#ag-view [data-list=\"vset\"][data-key=\"layout\"][data-value=\"list\"]').click(); return 1");
+    await s.page.waitForTimeout(200);
+    let ch = await chaps();
+    check(`${tag}: Darstellung "Liste": nur die Spalten, keine Angaben der Karten`, ch.cols && !ch.fields, J(ch));
+    await s.ev("r.querySelector('#ag-view [data-list=\"vset\"][data-key=\"layout\"][data-value=\"cards\"]').click(); return 1");
+    await s.page.waitForTimeout(200);
+    ch = await chaps();
+    check(`${tag}: Darstellung "Karten": nur die Angaben auf den Karten, keine Spalten`, !ch.cols && ch.fields, J(ch));
+
     // ----- Tastatur: Pfeiltasten am Greifer; der Fokus bleibt auf der Zeile -----
     const f0 = await order("fields");
     const fk = f0[1];

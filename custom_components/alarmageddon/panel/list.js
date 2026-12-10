@@ -497,8 +497,9 @@ export class ListUi {
       ${this.view.layout === "plan" ? this._planHtml() : `${chapter(this._t("viewGroup"), seg("group", [["area", "groupArea", "area"], ["type", "groupType", "sensor"], ["system", "groupSystem", "shield"], ["none", "groupNone", "minus"]]))}
       ${chapter(this._t("viewSort"), `<select class="ag-input" data-list="vsort" aria-label="${esc(this._t("viewSort"))}">${["name", ...COLUMNS].map((k) => `<option value="${k}" ${this.view.sort === k ? "selected" : ""}>${esc(this._t(k === "name" ? "colName" : COL_LABEL[k]))}</option>`).join("")}</select>
       <div style="margin-top:8px">${seg("dir", [["asc", "dirAsc", "orderUp"], ["desc", "dirDesc", "orderDown"]])}</div>`)}
-      ${chapter(this._t("viewColumns"), `<div class="ag-colist">${rows("cols")}</div>`)}
-      ${chapter(this._t("viewFields"), `<div class="ag-colist">${rows("fields")}</div>`)}`}
+      ${/* Nur, was zur gewählten Darstellung gehört (2.1.3, Wunsch des Nutzers 2026-12-10): Spalten bei der Liste, Angaben bei den Karten */ ""}
+      ${this.view.layout === "cards" ? "" : chapter(this._t("viewColumns"), `<div class="ag-colist">${rows("cols")}</div>`)}
+      ${this.view.layout === "cards" ? chapter(this._t("viewFields"), `<div class="ag-colist">${rows("fields")}</div>`) : ""}`}
       ${this._namesHtml()}
       ${this._homeHtml()}
       <div class="ag-dlg-btns"><button class="ag-btn" data-list="vreset" style="margin-right:auto">${esc(this._t("viewReset"))}</button><button class="ag-btn primary" data-list="vdone">${esc(this._t("done"))}</button></div></div>`;

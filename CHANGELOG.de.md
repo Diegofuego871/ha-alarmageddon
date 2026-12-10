@@ -12,6 +12,7 @@ die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 ### Geändert
 
 - Fenster am Handy beginnen 18 Punkte unter der Statusleiste, etwa auf der Höhe, auf der das Symbol des Fensters beginnt, und ihre oberen Ecken sind gerundet (Wunsch des Nutzers). Der Streifen darüber hat die Farbe des Seitengrunds wie die Leiste mit dem Menüknopf, so wirken die Fenster nicht mehr unter die Statusleiste gequetscht. Kleine Rückfragen in der Mitte bleiben, wie sie sind.
+- Das Fenster "Ansicht" zeigt nur, was zur gewählten Darstellung gehört (Wunsch des Nutzers): die Spalten bei "Liste", die Angaben auf den Karten bei "Karten". Beide Einstellungen bleiben erhalten.
 
 ### Behoben
 

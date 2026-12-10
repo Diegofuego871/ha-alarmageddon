@@ -50,7 +50,7 @@ All alarm systems at a glance: arm and disarm, "Ready for" per mode with the sen
 
 <p align="center"><img src="https://raw.githubusercontent.com/Diegofuego871/ha-alarmageddon/main/docs/img/mobile-en.png" alt="Overview on the phone" width="270"></p>
 
-**Order of columns and card details (since 1.132.0):** in the window "View" every row has a handle on the right. Drag it up or down; a line in the accent colour shows where the row will be inserted. With the keyboard: arrow up and down on the handle.
+**Order of columns and card details (since 1.132.0):** in the window "View" every row has a handle on the right. Drag it up or down; a line in the accent colour shows where the row will be inserted. With the keyboard: arrow up and down on the handle. Since 2.1.2 the window shows only what belongs to the chosen layout: the columns with "List", the card details with "Cards".
 
 **Default view (since 1.131.0):** at the bottom of the window "View" you choose where the panel returns to when it was not open for more than 10 minutes: "Remember last page" (default, always stays exactly there, also in the configuration), "Overview" with the layout "Last used", list, cards or plan, or "Log". The choice applies per device. Unsaved changes, an open window and the setup wizard are never interrupted.
 

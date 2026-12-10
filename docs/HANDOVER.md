@@ -5,7 +5,7 @@ Einstieg für jede neue Claude-Code-Session. Zuerst diese Datei lesen, dann
 
 - 2.1.2 (2026-12-10): Fenster am Handy 18 px unter der Statusleiste (`--ag-dt`), oben gerundet, Streifen darüber deckend in `--ag-bg` (`::backdrop`), Wunsch des Nutzers mit
   Bildschirmfoto. Kapsel der kleinen Reiter beim Andocken immer am gewählten Reiter (dunkles Viereck nach einem Wechsel, Bildschirmfotos). Suiten `ownpanel-e2e.mjs`,
-  `headtabs-e2e.mjs`, Erwartungen "Vollbild" am Handy angepasst (`fullscreen`, `codes`, `notices`, `presetapply`, `sensor`, `replay`).
+  `headtabs-e2e.mjs`, Fenster "Ansicht" zeigt nur Spalten (Liste) oder Angaben (Karten), Suite `colsort-e2e.mjs`. Erwartungen "Vollbild" am Handy angepasst (`fullscreen`, `codes`, `notices`, `presetapply`, `sensor`, `replay`).
 - 2.1.1 (2026-12-10): Leiste 50 px (Luft unter Knopf und Reitern, Wunsch des Nutzers), kein Nachfedern beim Andocken (Bildschirmaufnahme: Hintergrund und
   Reiter verschoben sich gegeneinander), Symbol wandert beim Einsaugen zuerst seitlich (lag sonst kurz über dem Text). Suite `headtabs-e2e.mjs` prüft beides.
 - 2.1.0 (2026-12-09): Hauptreiter in der Leiste mit dem Menüknopf (Mockup `kopf-reiter-v1`, Variante A "Einsaugen", Entscheid des Nutzers): `_renderMini`,
