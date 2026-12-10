@@ -1,0 +1,315 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>3D-Modell bearbeiten</title>
+<!-- Mockup plan-3d-v2 (2026-12-10, erfundene Daten). Erkennung und 3D-Zeichner sind die echten Module aus 2.2.0 (planalign.js, planrooms.js,
+     plan3d.js); dazu kommen hier nur gezeichnet, was Paket 2 neu bringen würde: Wandzug, gezeichnete Wand, Höhe je Wand, Entfernen per Rechteck.
+     Aufruf über einen Server im Wurzelverzeichnis des Repositorys: /docs/mockups/plan-3d-v2/src/index.html?screen=a-computer -->
+<style>
+:root { --p: #03a9f4; --p-soft: rgba(3, 169, 244, .14); --bg: #f2f4f7; --card: #fff; --tx: #1f2328; --tx2: #6b7280; --line: #e3e7ec; --warn: #f59e0b; --red: #e5484d; }
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--tx); font: 14px/1.4 -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+.screen { display: none; }
+.screen.on { display: block; }
+.dlg { background: var(--card); border-radius: 22px; box-shadow: 0 18px 50px rgba(0,0,0,.18); overflow: hidden; display: flex; flex-direction: column; }
+.desk { width: 1400px; height: 900px; padding: 26px; }
+.desk .dlg { height: 100%; }
+.head { display: flex; align-items: center; gap: 12px; padding: 18px 22px 10px; }
+.tile { width: 40px; height: 40px; border-radius: 12px; background: var(--p-soft); color: var(--p); display: grid; place-items: center; flex: none; }
+.head h3 { margin: 0; font-size: 19px; }
+.head small { display: block; color: var(--tx2); font-size: 12.5px; }
+.x { margin-left: auto; width: 40px; height: 40px; border-radius: 50%; border: 0; background: #f1f3f6; display: grid; place-items: center; color: var(--tx2); }
+.body { flex: 1; min-height: 0; display: grid; gap: 14px; padding: 6px 22px 12px; }
+.foot { display: flex; align-items: center; gap: 10px; padding: 12px 22px 16px; border-top: 1px solid var(--line); }
+.btn { display: inline-flex; align-items: center; gap: 7px; height: 40px; padding: 0 16px; border-radius: 999px; border: 1px solid var(--line); background: #fff; color: var(--tx); font-weight: 600; font-size: 14px; white-space: nowrap; }
+.btn.primary { background: var(--p); border-color: var(--p); color: #fff; }
+.btn.tool { border-radius: 12px; height: 44px; }
+.btn.tool .ic { background: var(--p-soft); color: var(--p); border-radius: 8px; width: 28px; height: 28px; display: grid; place-items: center; }
+.btn.ghost { border-color: transparent; background: transparent; color: var(--tx2); }
+.btn.danger { color: var(--red); }
+.btn[disabled] { opacity: .45; }
+.sp { flex: 1; }
+.muted { color: var(--tx2); font-size: 12.5px; }
+.count { color: var(--tx2); font-size: 13px; }
+.dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--warn); margin-right: 6px; }
+/* Werkzeugleiste wie im Plan-Editor: Symbol über dem Namen */
+.rail { display: flex; flex-direction: column; gap: 6px; padding: 6px; background: #f6f8fa; border-radius: 16px; align-self: start; }
+.rail button { width: 84px; border: 0; background: transparent; border-radius: 12px; padding: 9px 4px 7px; display: grid; justify-items: center; gap: 4px; color: var(--tx2); font-size: 11.5px; font-weight: 600; }
+.rail button.on { background: #fff; color: var(--p); box-shadow: 0 1px 4px rgba(0,0,0,.12); }
+.rail hr { border: 0; border-top: 1px solid var(--line); margin: 4px 8px; }
+.hbar { display: flex; gap: 6px; padding: 5px; background: #f6f8fa; border-radius: 14px; }
+.hbar button { border: 0; background: transparent; border-radius: 10px; padding: 7px 12px; display: inline-flex; align-items: center; gap: 7px; color: var(--tx2); font-weight: 600; font-size: 13px; }
+.hbar button.on { background: #fff; color: var(--p); box-shadow: 0 1px 4px rgba(0,0,0,.12); }
+.mapbox { position: relative; background: #fff; border: 1px solid var(--line); border-radius: 18px; overflow: hidden; }
+.mapbox > svg { display: block; width: 100%; height: 100%; }
+.zoom { position: absolute; left: 12px; bottom: 12px; display: flex; align-items: center; gap: 4px; background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 4px; }
+.zoom b { min-width: 52px; text-align: center; font-size: 13px; }
+.zoom span { width: 30px; height: 30px; border-radius: 8px; display: grid; place-items: center; background: #f1f3f6; }
+.hint { position: absolute; left: 50%; top: 12px; transform: translateX(-50%); background: rgba(31,35,40,.86); color: #fff; border-radius: 999px; padding: 7px 14px; font-size: 12.5px; white-space: nowrap; }
+.side { display: flex; flex-direction: column; gap: 14px; min-height: 0; overflow: hidden; }
+.chap h4 { margin: 0 0 8px; font-size: 14.5px; display: flex; align-items: center; gap: 8px; }
+.chap h4::before { content: ""; width: 3px; height: 16px; border-radius: 2px; background: var(--p); }
+.card { background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 12px 14px; }
+.prev { position: relative; border-radius: 16px; overflow: hidden; background: linear-gradient(180deg, #f7fbff, #eef3f8); border: 1px solid var(--line); }
+.prev canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.prev .tag { position: absolute; right: 10px; top: 10px; background: #fff; border-radius: 999px; padding: 4px 10px; font-size: 12px; color: var(--tx2); border: 1px solid var(--line); }
+.row { display: flex; align-items: center; gap: 10px; padding: 7px 0; }
+.row + .row { border-top: 1px solid var(--line); }
+.row .lab { width: 92px; color: var(--tx2); font-size: 13px; flex: none; }
+.seg { display: inline-flex; padding: 3px; background: #eef1f5; border-radius: 12px; gap: 2px; }
+.seg button { border: 0; background: transparent; padding: 6px 11px; border-radius: 9px; font-weight: 600; font-size: 12.5px; color: var(--tx2); display: inline-flex; gap: 6px; align-items: center; }
+.seg button.on { background: #fff; color: var(--tx); box-shadow: 0 1px 3px rgba(0,0,0,.14); }
+.slider { flex: 1; height: 22px; border-radius: 11px; background: #e6eaef; position: relative; overflow: hidden; }
+.slider i { position: absolute; inset: 0 auto 0 0; background: var(--p); border-radius: 11px; }
+.num { width: 76px; height: 34px; border: 1px solid var(--line); border-radius: 10px; display: flex; align-items: center; justify-content: flex-end; padding: 0 9px; font-weight: 600; gap: 4px; }
+.num small { color: var(--tx2); font-weight: 400; }
+.pill { display: inline-flex; align-items: center; gap: 6px; background: var(--p-soft); color: #0277bd; border-radius: 999px; padding: 3px 10px; font-size: 12px; font-weight: 600; }
+.pill.warn { background: #fff4e0; color: #b45309; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 12px; font-size: 12px; color: var(--tx2); }
+.legend i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 5px; vertical-align: -2px; }
+.btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+.btns .btn { justify-content: center; border-radius: 12px; }
+.pop { position: absolute; width: 340px; background: #fff; border-radius: 16px; box-shadow: 0 12px 34px rgba(0,0,0,.22); padding: 12px 14px; border: 1px solid var(--line); }
+.pop::after { content: ""; position: absolute; left: 30px; bottom: -8px; width: 16px; height: 16px; background: #fff; transform: rotate(45deg); border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.tabs { display: flex; gap: 6px; border-bottom: 1px solid var(--line); padding: 0 0 8px; }
+.note { display: flex; gap: 8px; align-items: flex-start; background: #f6f8fa; border-radius: 12px; padding: 9px 11px; font-size: 12.5px; color: var(--tx2); }
+/* Handy */
+.phone { width: 390px; height: 844px; background: var(--bg); position: relative; overflow: hidden; }
+.phone .dlg { position: absolute; inset: 47px 0 0; border-radius: 18px 18px 0 0; }
+.phone .head { padding: 12px 14px 6px; }
+.phone .head h3 { font-size: 17px; }
+.phone .body { padding: 4px 12px; gap: 10px; grid-template-rows: auto 1fr; }
+.tbar { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; padding: 6px 8px 22px; border-top: 1px solid var(--line); background: #fff; }
+.tbar button { border: 0; background: transparent; display: grid; justify-items: center; gap: 3px; font-size: 11px; font-weight: 600; color: var(--tx2); padding: 6px 0; border-radius: 12px; }
+.tbar button.on { color: var(--p); background: var(--p-soft); }
+.sheet { position: absolute; left: 0; right: 0; bottom: 0; background: #fff; border-radius: 20px 20px 0 0; box-shadow: 0 -10px 30px rgba(0,0,0,.18); padding: 8px 16px 26px; }
+.sheet .grab { width: 40px; height: 5px; border-radius: 3px; background: #d4d9df; margin: 0 auto 10px; }
+.status { position: absolute; top: 14px; left: 26px; right: 26px; display: flex; justify-content: space-between; font-weight: 600; font-size: 15px; }
+/* Kapitel im Plan-Editor (Reiter "Planbild") */
+.sidecol { width: 440px; padding: 18px; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+    <symbol id="i-cube" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" d="M12 3 4 7.5v9L12 21l8-4.5v-9L12 3Zm0 0v0M4 7.5 12 12l8-4.5M12 12v9"/></symbol>
+    <symbol id="i-cursor" viewBox="0 0 24 24"><path fill="currentColor" d="M5 3l14 7-6 1.6L10.5 18z"/></symbol>
+    <symbol id="i-wall" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" d="M4 20 20 4"/><circle cx="4" cy="20" r="2.5" fill="currentColor"/><circle cx="20" cy="4" r="2.5" fill="currentColor"/></symbol>
+    <symbol id="i-erase" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" d="m15 4 5 5-9 9H6l-2-2 11-12Zm-6 14h11"/></symbol>
+    <symbol id="i-box" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2" fill="none" stroke="currentColor" stroke-width="2" stroke-dasharray="3 2.4"/></symbol>
+    <symbol id="i-height" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M12 3v18M8 7l4-4 4 4M8 17l4 4 4-4"/></symbol>
+    <symbol id="i-eyeoff" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M3 3l18 18M10.6 6.2A9.8 9.8 0 0 1 12 6c5 0 9 6 9 6a16 16 0 0 1-3 3.5M6.3 7.6C4.2 9.2 3 12 3 12s4 6 9 6c1.3 0 2.5-.3 3.6-.8"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M4 7h16M9 7V4h6v3m-8 0 1 13h8l1-13"/></symbol>
+    <symbol id="i-chain" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M9 15l6-6M7 12l-2 2a3 3 0 0 0 4 4l2-2m2-8 2-2a3 3 0 0 1 4 4l-2 2"/></symbol>
+    <symbol id="i-piece" viewBox="0 0 24 24"><rect x="5" y="9" width="14" height="6" rx="1.5" fill="currentColor"/></symbol>
+    <symbol id="i-undo" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3"/></symbol>
+    <symbol id="i-redo" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="m15 14 5-5-5-5M20 9H10a6 6 0 0 0 0 12h3"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" d="m5 12 5 5 9-10"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" d="M6 6l12 12M18 6 6 18"/></symbol>
+    <symbol id="i-scan" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4M7 12h10"/></symbol>
+    <symbol id="i-map" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" d="M4 4h16v16H4zM4 12h8v8M12 4v8"/></symbol>
+    <symbol id="i-pen" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" d="m4 20 1-5L16 4l4 4L9 19z"/></symbol>
+    <symbol id="i-door" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" d="M6 21V4h10v17M4 21h16"/><circle cx="13" cy="12" r="1.2" fill="currentColor"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M12 11v6M12 7.5v.5"/></symbol>
+  </defs>
+</svg>
+<div id="root"></div>
+<script type="module">
+const base = "../../../../custom_components/alarmageddon/panel/";
+const A = await import(base + "planalign.js");
+const R = await import(base + "planrooms.js");
+const P3 = await import(base + "plan3d.js");
+
+const ic = (n, s = 20) => `<svg width="${s}" height="${s}"><use href="#i-${n}"/></svg>`;
+const screen = new URLSearchParams(location.search).get("screen") || "a-computer";
+
+// ----- Erfundener Grundriss (wie der Nachbau ?plan3d=1) plus Treppenbrüstung und ein gebogenes Gebüsch vor dem Haus -----
+const W = 1000, H = 781, K = 1.6;
+const L = (x1, y1, x2, y2, w = 5) => `<line x1="${x1 * K}" y1="${y1 * K}" x2="${x2 * K}" y2="${y2 * K}" stroke-width="${w * K}"/>`;
+const thin = (x1, y1, x2, y2) => `<line x1="${x1 * K}" y1="${y1 * K}" x2="${x2 * K}" y2="${y2 * K}" stroke-width="1.5"/>`;
+const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="${H * K}" viewBox="0 0 1600 ${H * K}"><rect width="1600" height="${H * K}" fill="#fbfaf6"/>
+  <g stroke="#3a3f46" stroke-linecap="butt" fill="none">${L(34, 40, 380, 40, 12)}${L(480, 40, 966, 40, 12)}${L(960, 34, 960, 654, 12)}${L(966, 648, 34, 648, 12)}${L(40, 654, 40, 34, 12)}
+  ${L(300, 46, 300, 200, 8)}${L(300, 260, 300, 642, 8)}${L(46, 360, 120, 360, 8)}${L(200, 360, 296, 360, 8)}${L(304, 300, 954, 300, 8)}${L(560, 520, 860, 520, 6)}</g>
+  <g stroke="#3a3f46" fill="none">${thin(380, 34, 480, 34)}${thin(380, 40, 480, 40)}${thin(380, 46, 480, 46)}
+  <line x1="${304 * K}" y1="${200 * K}" x2="${364 * K}" y2="${200 * K}" stroke-width="2"/><path d="M${364 * K},${200 * K} A${60 * K},${60 * K} 0 0 1 ${304 * K},${260 * K}" stroke-width="1.5"/></g>
+  <g stroke="#9aa1a9" stroke-width="2" fill="none">${[0, 1, 2, 3, 4, 5, 6, 7].map((i) => `<line x1="${(570 + i * 36) * K}" y1="${530 * K}" x2="${(570 + i * 36) * K}" y2="${636 * K}"/>`).join("")}<rect x="${600 * K}" y="${80 * K}" width="${200 * K}" height="${90 * K}" rx="12"/><circle cx="${150 * K}" cy="${200 * K}" r="${40 * K}"/></g>
+  <path d="M${380 * K},${770 * K} C${560 * K},${690 * K} ${800 * K},${740 * K} ${990 * K},${700 * K}" stroke="#4e7a4a" stroke-width="${9 * K}" fill="none"/></svg>`;
+const url = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" }));
+const img = new Image();
+img.src = url;
+await img.decode();
+const gray = await A.grayOf(url, W, H);
+const geo0 = P3.detectModel(R.wallGrid(gray, W, H));
+
+// Wandzug: zusammenhängende Stücke (berühren sich), hier das Gebüsch unter dem Haus
+const touch = (a, b) => a.x0 <= b.x1 + 1 && b.x0 <= a.x1 + 1 && a.y0 <= b.y1 + 1 && b.y0 <= a.y1 + 1;
+const hedge = geo0.pieces.filter((p) => p.y0 > 660);
+const stair = geo0.pieces.filter((p) => p.y0 > 505 && p.y1 < 535 && p.x0 > 540 && p.x1 < 880);
+const drawn = [{ x0: 736, y0: 304, x1: 744, y1: 460 }, { x0: 740, y0: 456, x1: 956, y1: 464 }];
+const h = P3.heights(geo0, 250);
+const lenM = (list) => (((Math.max(...list.map((p) => p.x1)) - Math.min(...list.map((p) => p.x0))) * geo0.mpu).toFixed(1).replace(".", ","));
+
+// ----- 3D: echter Zeichner; die Auswahl liegt als zweite Ebene darüber -----
+const colors = { side: "rgb(238, 241, 245)", top: "rgb(74, 80, 89)", edge: "rgb(143, 152, 164)", glass: "rgb(3, 169, 244)", stem: "rgb(120,120,120)" };
+const hiCol = { side: "rgb(3, 169, 244)", top: "rgb(2, 119, 189)", edge: "rgb(2, 119, 189)", glass: "rgb(3, 169, 244)", stem: "rgb(0,0,0)" };
+function boxesFor(o) {
+  const hideSet = new Set(o.hide || []);
+  const geo = { ...geo0, pieces: geo0.pieces.filter((p) => !hideSet.has(p)) };
+  let list = P3.boxes(geo, 250);
+  const low = new Set(o.low || []);
+  list = list.map((b) => {
+    const p = geo.pieces.find((q) => q.x0 === b[0] || Math.abs(q.x0 - b[0]) < 0.6 && Math.abs(q.y0 - b[1]) < 0.6);
+    return b;
+  });
+  // Höhe je Wand: Stücke der Brüstung auf 1,00 m
+  list = list.map((b) => (o.lowBoxes && stair.some((p) => Math.abs(p.x0 - b[0]) < 1 && Math.abs(p.y0 - b[1]) < 1.5) ? [b[0], b[1], b[2], b[3], 0, o.lowH / geo0.mpu, b[6]] : b));
+  for (const d of o.drawn || []) list.push([d.x0, d.y0, d.x1, d.y1, 0, h.wall, "wall"]);
+  return list;
+}
+function render3d(el, o) {
+  const cv = document.createElement("canvas");
+  el.prepend(cv);
+  const sc = new P3.Scene3D();
+  sc.canvas.style.cssText = "position:absolute;inset:0;width:100%;height:100%";
+  el.prepend(sc.canvas);
+  cv.remove();
+  const floor = P3.floorCanvas({ img, H, rooms: o.rooms || [] });
+  sc.setModel(boxesFor(o), {}, H, "m" + Math.random());
+  sc.setFloor(floor, "f" + Math.random());
+  const cam = o.cam || { a: -30, t: 50, z: 1150 };
+  sc.draw({ cam, grow: 1, walls: o.walls || "front", cap: 1e6, top: h.wall, colors, stems: [], instant: true });
+  if (o.sel?.length) {
+    const hi = new P3.Scene3D();
+    hi.canvas.style.cssText = "position:absolute;inset:0;width:100%;height:100%;opacity:.9";
+    el.append(hi.canvas);
+    const blank = document.createElement("canvas");
+    blank.width = 4; blank.height = 4;
+    hi.setModel(o.sel, {}, H, "s" + Math.random());
+    hi.setFloor(blank, "b");
+    // Boden der zweiten Ebene durchsichtig: Textur leer lassen (eine Ebene nur mit den gewählten Quadern)
+    hi.draw({ cam, grow: 1, walls: "full", cap: 1e6, top: h.wall, colors: hiCol, stems: [], instant: true });
+  }
+  if (o.tag) el.insertAdjacentHTML("beforeend", `<span class="tag">${o.tag}</span>`);
+}
+
+// ----- Flache Karte (SVG) -----
+function mapSvg(o) {
+  const hideSet = new Set(o.hide || []);
+  const sel = new Set(o.sel || []);
+  const col = { door: "#2e9e4f", window: "#0097b2", pass: "#8a5cd6", wall: "#03a9f4" };
+  const r = (p, fill, extra = "") => `<rect x="${p.x0}" y="${p.y0}" width="${Math.max(2, p.x1 - p.x0)}" height="${Math.max(2, p.y1 - p.y0)}" fill="${fill}" ${extra}/>`;
+  let out = `<svg viewBox="${o.view || `0 0 ${W} ${H}`}" preserveAspectRatio="xMidYMid meet"><image href="${url}" x="0" y="0" width="${W}" height="${H}" opacity=".28"/>`;
+  for (const p of geo0.pieces) {
+    if (hideSet.has(p)) out += r(p, "rgba(140,146,156,.3)", `stroke="#8a9099" stroke-width="1" stroke-dasharray="3 2"`);
+    else if (o.lowSet?.includes(p)) out += r(p, "url(#hatch)");
+    else out += r(p, sel.has(p) ? "#0277bd" : "#03a9f4", sel.has(p) ? "" : `opacity=".8"`);
+  }
+  for (const op of geo0.openings) out += r(op, col[op.kind]);
+  for (const d of o.drawn || []) out += r(d, "#03a9f4", `stroke="#01579b" stroke-width="1.2"`) + [[d.x0 + (d.x1 - d.x0) / 2, d.y0], [d.x0 + (d.x1 - d.x0) / 2, d.y1]].map(([x, y]) => (d.x1 - d.x0 < d.y1 - d.y0 ? `<circle cx="${x}" cy="${y}" r="5" fill="#fff" stroke="#01579b" stroke-width="2"/>` : "")).join("");
+  out += `<defs><pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="#b3e5fc"/><line x1="0" y1="0" x2="0" y2="6" stroke="#03a9f4" stroke-width="3"/></pattern></defs>`;
+  if (o.selBox) {
+    const b = o.selBox;
+    out += `<rect x="${b[0]}" y="${b[1]}" width="${b[2] - b[0]}" height="${b[3] - b[1]}" fill="none" stroke="#0277bd" stroke-width="2" stroke-dasharray="7 5" rx="6"/>`;
+  }
+  out += o.extra || "";
+  return `${out}</svg>`;
+}
+const bbox = (list, pad = 8) => [Math.min(...list.map((p) => p.x0)) - pad, Math.min(...list.map((p) => p.y0)) - pad, Math.max(...list.map((p) => p.x1)) + pad, Math.max(...list.map((p) => p.y1)) + pad];
+const chip = (x, y, text, fill = "#0277bd") => `<g transform="translate(${x} ${y})"><rect x="${-text.length * 4.1 - 10}" y="-14" width="${text.length * 8.2 + 20}" height="26" rx="13" fill="${fill}"/><text x="0" y="4" text-anchor="middle" font-size="13" font-weight="700" fill="#fff" font-family="-apple-system,Segoe UI,Roboto,sans-serif">${text}</text></g>`;
+
+const rail = (on) => `<div class="rail">${[["select", "cursor", "Auswählen"], ["draw", "wall", "Wand zeichnen"], ["erase", "erase", "Entfernen"]].map(([k, i, t]) => `<button class="${on === k ? "on" : ""}">${ic(i, 22)}${t}</button>`).join("")}</div>`;
+const inRect = hedge.filter((p) => p.x1 <= 690);
+const foot = (n) => `<div class="foot"><button class="btn ghost">${ic("undo", 18)}Rückgängig</button><button class="btn ghost">${ic("redo", 18)}Wiederholen</button><span class="count"><span class="dot"></span>${n} ${n === 1 ? "Änderung" : "Änderungen"}</span><span class="sp"></span><button class="btn">Abbrechen</button><button class="btn primary">${ic("check", 18)}Übernehmen</button></div>`;
+const headHtml = (sub) => `<div class="head"><span class="tile">${ic("cube", 22)}</span><div><h3>3D-Modell bearbeiten · Erdgeschoss</h3><small>${sub}</small></div><button class="x">${ic("x", 18)}</button></div>`;
+const heightRow = (on, m, pct) => `<div class="row"><span class="lab">Höhe</span><div class="seg"><button class="${on ? "" : "on"}">Raumhöhe</button><button class="${on ? "on" : ""}">Eigene</button></div></div>
+  ${on ? `<div class="row"><span class="lab"></span><div class="slider"><i style="width:${pct}%"></i></div><span class="num">${m}<small>m</small></span></div>` : ""}`;
+const detectCard = () => `<div class="chap"><h4>Erkennung</h4><div class="card"><div class="row"><span class="lab">Wände</span><div class="seg"><button>Nur dicke</button><button class="on">Auch dünne Linien</button></div></div>
+  <div class="row"><span class="muted">Dünne Linien werden zu Innenwänden, wenn sie an eine Wand stossen. Was falsch erkannt ist, entfernst du mit "Entfernen".</span></div></div></div>`;
+const legend = `<div class="legend"><span><i style="background:#03a9f4"></i>Wand</span><span><i style="background:url(#)"></i><i style="background:repeating-linear-gradient(45deg,#03a9f4 0 3px,#b3e5fc 3px 6px)"></i>Eigene Höhe</span><span><i style="background:#2e9e4f"></i>Tür</span><span><i style="background:#0097b2"></i>Fenster</span><span><i style="background:#8a5cd6"></i>Durchgang</span><span><i style="background:rgba(140,146,156,.3);border:1px dashed #8a9099"></i>Ausgeblendet</span></div>`;
+
+const root = document.getElementById("root");
+const mounts = [];
+const view3d = (o) => { const id = "v" + mounts.length; mounts.push([id, o]); return `<div class="prev" id="${id}" style="${o.style || ""}"></div>`; };
+
+const hb = bbox(hedge, 14);
+const sb = bbox(stair, 12);
+const pages = {
+  // Variante A: Werkzeuge links, Karte gross, rechts Vorschau und Eigenschaften der Auswahl
+  "a-computer": () => `<div class="desk"><div class="dlg">${headHtml("Korrigieren auf der Karte, das Ergebnis siehst du rechts in 3D. Gespeichert wird mit dem Plan.")}
+    <div class="body" style="grid-template-columns: auto 1fr 400px">${rail("select")}
+      <div class="mapbox">${mapSvg({ sel: hedge, selBox: hb, lowSet: stair, drawn, extra: chip((hb[0] + hb[2]) / 2, hb[1] - 16, "Wandzug · " + hedge.length + " Stücke") + chip((sb[0] + sb[2]) / 2, sb[1] - 14, "1,00 m", "#0288d1") })}
+        <div class="zoom"><span>−</span><b>100 %</b><span>+</span></div></div>
+      <div class="side">${view3d({ sel: boxesFor({}).filter((b) => hedge.some((p) => Math.abs(p.x0 - b[0]) < 1 && Math.abs(p.y0 - b[1]) < 1)), drawn, lowBoxes: true, lowH: 1.0, style: "height: 320px", tag: "Vorschau · ziehen zum Drehen" })}
+        <div class="chap"><h4>Auswahl</h4><div class="card">
+          <div class="row" style="justify-content:space-between"><b>${ic("chain", 18)} Wandzug</b><span class="pill">${hedge.length} Stücke · ${lenM(hedge)} m</span></div>
+          <div class="row"><span class="muted">Ein Tipp wählt den ganzen zusammenhängenden Zug, noch ein Tipp nur das Stück darunter.</span></div>
+          ${heightRow(false)}
+          <div class="btns"><button class="btn">${ic("piece", 18)}Nur dieses Stück</button><button class="btn danger">${ic("eyeoff", 18)}Entfernen</button></div></div></div>
+        ${detectCard()}
+        ${legend}</div></div>${foot(3)}</div></div>`,
+  // Variante A beim Zeichnen einer Wand
+  "a-zeichnen": () => `<div class="desk"><div class="dlg">${headHtml("Wand zeichnen: Anfang und Ende antippen. Endpunkte rasten an Wänden ein.")}
+    <div class="body" style="grid-template-columns: auto 1fr 400px">${rail("draw")}
+      <div class="mapbox">${mapSvg({ lowSet: stair, drawn: [drawn[0]], extra: `<line x1="744" y1="460" x2="900" y2="460" stroke="#03a9f4" stroke-width="8" stroke-dasharray="14 8" stroke-linecap="round"/>
+          <line x1="900" y1="40" x2="900" y2="648" stroke="#03a9f4" stroke-width="1.4" stroke-dasharray="6 5"/><circle cx="744" cy="460" r="7" fill="#fff" stroke="#01579b" stroke-width="3"/><circle cx="900" cy="460" r="7" fill="#03a9f4" stroke="#fff" stroke-width="3"/>
+          ${chip(822, 488, "2,34 m")}<circle cx="740" cy="460" r="13" fill="none" stroke="#01579b" stroke-width="1.5"/>` })}
+        <div class="hint">Klick setzt den Endpunkt · Esc bricht ab · Umschalt: nur gerade</div><div class="zoom"><span>−</span><b>100 %</b><span>+</span></div></div>
+      <div class="side">${view3d({ drawn: [drawn[0], { x0: 740, y0: 456, x1: 900, y1: 464 }], lowBoxes: true, lowH: 1.0, style: "height: 320px", sel: [[740, 456, 900, 464, 0, h.wall, "wall"]], tag: "Vorschau" })}
+        <div class="chap"><h4>Neue Wand</h4><div class="card">
+          <div class="row"><span class="lab">Dicke</span><div class="seg"><button class="on">Innenwand</button><button>Aussenwand</button></div></div>
+          ${heightRow(false)}
+          <div class="row"><span class="muted">Die Dicke folgt den erkannten Wänden dieses Plans (Innenwand 12 cm, Aussenwand 18 cm).</span></div></div></div>
+        <div class="note">${ic("info", 18)}<span>Gezeichnete Wände bleiben bei einer neuen Erkennung erhalten. Löschen: auswählen und "Löschen".</span></div>
+        ${legend}</div></div>${foot(1)}</div></div>`,
+  // Variante B: Karte und 3D gleich gross nebeneinander, Werkzeuge oben, Eigenschaften schweben an der Auswahl
+  "b-computer": () => `<div class="desk"><div class="dlg">${headHtml("Karte links, 3D rechts, beides gleich gross.")}
+    <div class="body" style="grid-template-columns: 1fr 1fr; grid-template-rows: auto 1fr">
+      <div class="hbar">${[["select", "cursor", "Auswählen"], ["draw", "wall", "Wand zeichnen"], ["erase", "erase", "Entfernen"]].map(([k, i, t]) => `<button class="${k === "select" ? "on" : ""}">${ic(i, 18)}${t}</button>`).join("")}<span class="sp"></span><div class="seg"><button>Nur dicke</button><button class="on">Auch dünne</button></div></div>
+      <div class="hbar" style="justify-content:flex-end"><div class="seg"><button class="on">Vorne durchsichtig</button><button>Ganz</button><button>Niedrig</button></div></div>
+      <div class="mapbox">${mapSvg({ sel: stair, selBox: sb, lowSet: [], drawn })}
+        <div class="pop" style="left:${(sb[0] / W) * 100 - 4}%; bottom:${100 - (sb[1] / H) * 100 + 6}%">
+          <div class="row" style="justify-content:space-between;padding-top:0"><b>${ic("wall", 18)} Wand</b><span class="pill">${stair.length} Stück · ${lenM(stair)} m</span></div>
+          ${heightRow(true, "1,00", 25)}
+          <div class="btns" style="grid-template-columns:1fr"><button class="btn danger">${ic("eyeoff", 18)}Entfernen</button></div></div>
+        <div class="zoom"><span>−</span><b>100 %</b><span>+</span></div></div>
+      ${view3d({ drawn, lowBoxes: true, lowH: 1.0, cam: { a: -150, t: 42, z: 1000 }, sel: boxesFor({ lowBoxes: true, lowH: 1.0 }).filter((b) => stair.some((p) => Math.abs(p.x0 - b[0]) < 1 && Math.abs(p.y0 - b[1]) < 1.5)), style: "min-height: 0", tag: "Brüstung der Treppe auf 1,00 m" })}
+    </div>${foot(4)}</div></div>`,
+  // Entfernen per Rechteck: mehrere Stücke auf einmal
+  "a-entfernen": () => `<div class="desk"><div class="dlg">${headHtml("Entfernen: antippen oder ein Rechteck aufziehen. Ausgeblendete Stücke kommen mit einem Tipp zurück.")}
+    <div class="body" style="grid-template-columns: auto 1fr 400px">${rail("erase")}
+      <div class="mapbox">${mapSvg({ hide: inRect, lowSet: stair, drawn, extra: `<rect x="360" y="660" width="330" height="120" fill="rgba(229,72,77,.08)" stroke="#e5484d" stroke-width="2" stroke-dasharray="8 6" rx="6"/>${chip(525, 648, inRect.length + " Stücke entfernen", "#e5484d")}` })}
+        <div class="hint">Rechteck aufziehen: alles darin wird ausgeblendet</div><div class="zoom"><span>−</span><b>100 %</b><span>+</span></div></div>
+      <div class="side">${view3d({ hide: inRect, drawn, lowBoxes: true, lowH: 1.0, style: "height: 320px", tag: "Vorschau" })}
+        <div class="chap"><h4>Entfernen</h4><div class="card"><div class="row"><span class="lab">Art</span><div class="seg"><button class="on">${ic("box", 16)}Rechteck</button><button>${ic("erase", 16)}Pinsel</button></div></div>
+          <div class="row"><span class="muted">Erkannte Stücke werden nur ausgeblendet (sie kommen mit einem Tipp zurück), gezeichnete Wände gelöscht.</span></div></div></div>
+        ${detectCard()}${legend}</div></div>${foot(5)}</div></div>`,
+  // Kapitel unter "Planbild": nur noch Schalter, kleine Vorschau und der Knopf zum Fenster
+  "kapitel": () => `<div class="sidecol"><div class="tabs"><span class="btn tool"><span class="ic">${ic("map", 18)}</span>Planbild</span></div>
+    <div class="chap" style="margin-top:14px"><h4>3D-Modell</h4><p class="muted" style="margin:-2px 0 10px">Aus dem Planbild dieses Stockwerks gerechnet. Nur Anzeige.</p><div class="card">
+      <div class="row"><span class="tile" style="width:34px;height:34px">${ic("cube", 20)}</span><span style="width:40px;height:22px;border-radius:11px;background:var(--p);position:relative;flex:none"><i style="position:absolute;right:2px;top:2px;width:18px;height:18px;border-radius:50%;background:#fff"></i></span><b>3D-Modell erstellen</b></div>
+      ${view3d({ drawn, lowBoxes: true, lowH: 1.0, style: "height: 220px; margin-top: 8px" })}
+      <div class="row" style="flex-wrap:wrap;gap:6px"><span class="pill">Wände 52</span><span class="pill">Türen 1</span><span class="pill">Fenster 1</span><span class="pill">Durchgänge 1</span><span class="pill warn">3 Korrekturen</span></div>
+      <button class="btn primary" style="width:100%;justify-content:center;border-radius:12px;margin-top:6px">${ic("pen", 18)}3D-Modell bearbeiten</button>
+      <div class="row"><span class="lab">Startet in</span><div class="seg"><button>2D</button><button class="on">3D</button></div></div></div></div></div>`,
+  // Handy: Vollbild, oben Karte | 3D, unten die Werkzeuge, die Auswahl als Blatt von unten
+  "a-handy": () => `<div class="phone"><div class="status"><span>9:41</span><span>●●●</span></div><div class="dlg">${headHtml("Erdgeschoss").replace("3D-Modell bearbeiten · Erdgeschoss", "3D-Modell bearbeiten")}
+    <div class="body"><div class="seg" style="justify-self:stretch;display:grid;grid-template-columns:1fr 1fr"><button class="on">${ic("map", 16)}Karte</button><button>${ic("cube", 16)}3D</button></div>
+      <div class="mapbox" style="height:390px">${mapSvg({ sel: stair, selBox: sb, view: "520 420 400 260", lowSet: [], drawn })}<div class="zoom"><span>−</span><b>240 %</b><span>+</span></div></div></div>
+    <div class="sheet" style="bottom:86px"><div class="grab"></div><div class="row" style="justify-content:space-between;padding-top:0"><b>${ic("wall", 18)} Wand</b><span class="pill">${stair.length} Stück · ${lenM(stair)} m</span></div>${heightRow(true, "1,00", 25)}
+      <div class="btns" style="grid-template-columns:1fr"><button class="btn danger">${ic("eyeoff", 18)}Entfernen</button></div></div>
+    <div class="tbar" style="position:absolute;left:0;right:0;bottom:0">${[["select", "cursor", "Auswählen"], ["draw", "wall", "Zeichnen"], ["erase", "erase", "Entfernen"], ["detect", "scan", "Erkennung"]].map(([k, i, t]) => `<button class="${k === "select" ? "on" : ""}">${ic(i, 22)}${t}</button>`).join("")}</div></div></div>`,
+  "a-handy-3d": () => `<div class="phone"><div class="status"><span>9:41</span><span>●●●</span></div><div class="dlg">${headHtml("Erdgeschoss").replace("3D-Modell bearbeiten · Erdgeschoss", "3D-Modell bearbeiten")}
+    <div class="body"><div class="seg" style="justify-self:stretch;display:grid;grid-template-columns:1fr 1fr"><button>${ic("map", 16)}Karte</button><button class="on">${ic("cube", 16)}3D</button></div>
+      ${view3d({ drawn, lowBoxes: true, lowH: 1.0, cam: { a: -150, t: 45, z: 1150 }, sel: boxesFor({ lowBoxes: true, lowH: 1.0 }).filter((b) => stair.some((p) => Math.abs(p.x0 - b[0]) < 1 && Math.abs(p.y0 - b[1]) < 1.5)), style: "height:430px", tag: "Ziehen zum Drehen" })}</div>
+    <div class="sheet" style="bottom:86px;padding-bottom:14px"><div class="grab"></div><div class="row" style="justify-content:space-between;padding-top:0"><b>${ic("wall", 18)} Wand · 1,00 m</b><span class="muted">Zum Ändern: Karte</span></div></div>
+    <div class="tbar" style="position:absolute;left:0;right:0;bottom:0">${[["select", "cursor", "Auswählen"], ["draw", "wall", "Zeichnen"], ["erase", "erase", "Entfernen"], ["detect", "scan", "Erkennung"]].map(([k, i, t]) => `<button class="${k === "select" ? "on" : ""}">${ic(i, 22)}${t}</button>`).join("")}</div></div></div>`,
+};
+root.innerHTML = `<div class="screen on">${pages[screen]()}</div>`;
+await new Promise((r) => requestAnimationFrame(r));
+for (const [id, o] of mounts) render3d(document.getElementById(id), o);
+window.__ready = { pieces: geo0.pieces.length, hedge: hedge.length, stair: stair.length, openings: geo0.openings.map((o) => o.kind), mpu: geo0.mpu };
+</script>
+</body>
+</html>
