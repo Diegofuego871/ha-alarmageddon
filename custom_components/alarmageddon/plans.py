@@ -549,8 +549,8 @@ def _model_area(item: Any, height: int, path: str) -> list[int]:
     """Bereich (2.5.0): [x0, y0, x1, y1] blendet die Stücke darin aus, [x0, y0, x1, y1, cm] gibt ihnen eine Höhe; nie ohne Fläche."""
     if not isinstance(item, list) or len(item) not in (4, 5):
         raise PlanError("invalid_plan", path)
-    _model_xy(item[0], item[1], height, path)
-    _model_xy(item[2], item[3], height, path)
+    for corner in ((item[0], item[1]), (item[2], item[3])):
+        _model_xy(*corner, height, path)
     if not (item[0] < item[2] and item[1] < item[3]):
         raise PlanError("invalid_plan", path)
     if len(item) == 5 and (not _int(item[4]) or not MODEL_PIECE_H[0] <= item[4] <= MODEL_PIECE_H[1]):

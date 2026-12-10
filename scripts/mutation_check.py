@@ -1915,6 +1915,8 @@ MUTATIONS = [
      '    if thin is not True and thin is not False:\n        raise PlanError("invalid_plan", f"{path}.thin")\n', "", 'tests/test_plans.py -k "2_3"'),
     ("Plan 3D 2.5.0: ein Bereich ohne Fläche (oder verkehrt) wird angenommen", "plans.py",
      "    if not (item[0] < item[2] and item[1] < item[3]):\n        raise PlanError(\"invalid_plan\", path)\n", "", 'tests/test_plans.py -k "2_5"'),
+    ("Plan 3D 2.5.0: die Ecken eines Bereichs dürfen ausserhalb des Plans liegen", "plans.py",
+     "        _model_xy(*corner, height, path)\n", "        pass\n", 'tests/test_plans.py -k "2_5"'),
     ("Plan 3D 2.5.0: ein Bereich mit Höhe ausserhalb von 0,30 bis 4,00 m wird angenommen", "plans.py",
      "if len(item) == 5 and (not _int(item[4]) or not MODEL_PIECE_H[0] <= item[4] <= MODEL_PIECE_H[1]):", "if len(item) == 5 and (not _int(item[4])):", 'tests/test_plans.py -k "2_5"'),
     ("Plan 3D 2.2.0: Standardwerte des Modells werden gespeichert (ältere Pläne änderten sich)", "plans.py",
