@@ -5,7 +5,7 @@
 // Das Bild bereitet der Browser vor (Format, Grösse) und lädt es mit der Anmeldung von Home Assistant hoch; erst der gespeicherte Plan nennt es.
 
 const V = new URL(import.meta.url).search;
-const { ic, esc, fitCtl, DC, iconTitle, steadyText, chapter, matchQuery, searchField, sensorKind, sensorArt, SENSOR_FILTERS } = await import(`./common.js${V}`);
+const { ic, esc, fitCtl, DC, iconTitle, steadyText, chapter, matchQuery, searchField, sensorKind, sensorArt, SENSOR_FILTERS, rowIcon } = await import(`./common.js${V}`);
 const { inPoly, labelSpot, FLOOR_ICONS, floorIcon } = await import(`./plan.js${V}`);
 
 const W = 1000; // Breite jedes Plans in Einheiten (wie auf dem Server)
@@ -2170,6 +2170,7 @@ export class PlanEditUi {
     } catch { /* nur Zugabe: bleibt das neue Bild, ist nur der Aufbau langsamer */ }
     this.host._placePills?.(true);
     this._applyView();
+    this._mount3d();
     if (key && !dlg.contains(this.host._root.activeElement)) dlg.querySelector(key)?.focus({ preventScroll: true });
   }
 
@@ -2546,7 +2547,213 @@ export class PlanEditUi {
     return `<section class="ag-chap ag-pl-chap"><h3 class="ag-chap-t">${t("plImgTab")}</h3><p class="ag-chap-h">${t("plImgHint")}</p><div class="ag-card ag-pl-box" data-pe-part="image">
       ${rows}
       <div class="ag-pl-btns ag-pl-imgbtns">${turn("-900", "rotateLeft", "plImgTurnL")}${turn("900", "rotateRight", "plImgTurnR")}
-        <button class="ag-btn ag-toolbtn" data-pe="tf-reset" ${moved ? "" : "disabled"}>${ic("reset", 18)}${t("plImgReset")}</button></div></div></section>`;
+        <button class="ag-btn ag-toolbtn" data-pe="tf-reset" ${moved ? "" : "disabled"}>${ic("reset", 18)}${t("plImgReset")}</button></div></div></section>${this._model3dHtml(f)}`;
+  }
+
+  // ----- Kapitel "3D-Modell" (2.2.0, Wunsch und Entscheide des Nutzers 2026-12-10, Mockup plan-3d-v1) -----
+  // Je Stockwerk: Schalter, Wandhöhe, Kennzahlen, eine Vorschau zum Drehen (ihr Blickwinkel wird der Standard), eine flache Karte der erkannten Wände und
+  // Öffnungen: ein Tipp blendet ein Wandstück aus oder ein, eine gewählte Öffnung bekommt eine andere Art. Alles ist Entwurf und ein Schritt für
+  // "Rückgängig"; gespeichert wird mit dem Plan. Gerechnet wird im Browser (plan.geo), korrigiert wird auf der flachen Karte, nie im gedrehten Modell.
+  _model3dHtml(f) {
+    if (!f?.image) return "";
+    const t = (k, v) => esc(this._t(k, v));
+    const plan = this.host.plan;
+    const p3 = plan.p3;
+    const m = f.model || { on: false };
+    const head = `<label class="ag-orow ag-pl-m3on">${rowIcon("cube", m.on)}<div class="ag-otx"><b>${t("pl3dOn")}</b><small>${t("pl3dOnHint")}</small></div>
+      <button type="button" class="ag-toggle ${m.on ? "on" : ""}" data-pe="m3-on" role="switch" aria-checked="${Boolean(m.on)}" aria-label="${t("pl3dOn")}"></button></label>`;
+    let body = "";
+    if (m.on && p3) {
+      const state = plan.geoState(f);
+      if (!p3.webglOk()) body = `<div class="ag-pl-note warn">${ic("alert", 18)}<span>${t("pl3dNoGl")}</span></div>`;
+      else if (state === "error") body = `<div class="ag-pl-note warn">${ic("alert", 18)}<span>${t("pl3dFail")}</span></div>`;
+      else if (state !== "ready") body = `<div class="ag-pl-m3wait" aria-hidden="true">${ic("refresh", 22)}</div>`;
+      else {
+        const geo = p3.applyFixes(plan.geo(f), m);
+        const st = p3.stats(geo);
+        const wallM = ((m.h || p3.WALL_H_DEFAULT) / 100).toFixed(2);
+        const sel = this.m3sel != null && geo.openings[this.m3sel] ? geo.openings[this.m3sel] : null;
+        const kindTab = (k, icon) => `<button type="button" role="tab" data-pe="m3-kind" data-v="${k}" class="${sel?.kind === k ? "on" : ""}" aria-selected="${sel?.kind === k}">${ic(icon, 18)}<span>${t(`pl3dKind_${k}`)}</span></button>`;
+        const fixes = (m.hide?.length || 0) + (m.kinds?.length || 0);
+        const std = m.std === "2d" ? "2d" : "3d";
+        const stdTab = (k, icon) => `<button type="button" role="tab" data-pe="m3-std" data-v="${k}" class="${std === k ? "on" : ""}" aria-selected="${std === k}">${ic(icon, 18)}<span>${t(k === "2d" ? "pl2d" : "pl3d")}</span></button>`;
+        body = `<div class="ag-pl-m3row"><span class="ag-pl-m3lab">${t("pl3dWallH")}</span>
+            <input type="range" class="ag-pl-imgrange" data-pe="m3-h" min="${p3.WALL_H_MIN / 100}" max="${p3.WALL_H_MAX / 100}" step="0.05" value="${wallM}" aria-label="${t("pl3dWallH")}">
+            <span class="ag-pl-imgnum"><input type="number" inputmode="decimal" data-pe="m3-h" min="${p3.WALL_H_MIN / 100}" max="${p3.WALL_H_MAX / 100}" step="0.05" value="${wallM}" aria-label="${t("pl3dWallH")}"><small aria-hidden="true">m</small></span></div>
+          <div class="ag-pl-m3stats" data-pe-part="m3stats">${t("pl3dStats", { walls: st.walls, doors: st.doors, windows: st.windows, passes: st.passes })}${st.hidden ? ` · ${t("pl3dHidden", { count: st.hidden })}` : ""}</div>
+          <p class="ag-t2 ag-small ag-pl-m3scale">${t(geo.doors ? "pl3dScale" : "pl3dScaleNone", { m: (1000 * geo.mpu).toFixed(1).replace(".", this.host._lang === "de" ? "," : ".") })}</p>
+          ${chapter(this._t("pl3dPreview"), `<div class="ag-pl-m3prev" data-pe-m3prev style="aspect-ratio: 1000 / ${f.h}"></div>
+            <div class="ag-pl-m3std"><div class="ag-seg small" role="tablist" data-seg="pl3dstd" aria-label="${t("pl3dStd")}">${stdTab("2d", "map2d")}${stdTab("3d", "cube")}</div>
+            <button class="ag-btn ag-toolbtn" data-pe="m3-cam" ${std === "3d" ? "" : "disabled"} title="${t("pl3dCamHint")}">${ic("viewSave", 18)}${t("pl3dCamSet")}</button></div>`, this._t("pl3dStdHint"))}
+          ${chapter(this._t("pl3dMap"), `<div class="ag-pl-m3map" style="aspect-ratio: 1000 / ${f.h}"><canvas data-pe="m3-map" aria-label="${t("pl3dMapHint")}"></canvas></div>
+            <div class="ag-pl-m3legend"><span><i class="w"></i>${t("pl3dKind_wall")}</span><span><i class="d"></i>${t("pl3dKind_door")}</span><span><i class="f"></i>${t("pl3dKind_window")}</span><span><i class="p"></i>${t("pl3dKind_pass")}</span><span><i class="h"></i>${t("pl3dHiddenLegend")}</span></div>
+            ${sel ? `<div class="ag-pl-m3kind"><span class="ag-t2 ag-small">${t("pl3dKind")}${sel.fixed ? ` · ${t("pl3dKindAuto", { kind: this._t(`pl3dKind_${sel.auto}`) })}` : ""}</span>
+              <div class="ag-seg small ${this.host.hasAttribute("narrow") ? "ag-pl-stack" : ""}" role="tablist" data-seg="pl3dkind">${kindTab("door", "door")}${kindTab("window", "window")}${kindTab("pass", "doorOpen")}${kindTab("wall", "cube")}</div></div>` : ""}
+            <div class="ag-pl-btns"><button class="ag-btn ag-toolbtn" data-pe="m3-reset" ${fixes ? "" : "disabled"}>${ic("reset", 18)}${t("pl3dReset")}</button></div>`, this._t("pl3dMapHint"))}`;
+      }
+    }
+    return `<section class="ag-chap ag-pl-chap" data-pe-part="model3d"><h3 class="ag-chap-t">${t("pl3dTitle")}</h3><p class="ag-chap-h">${t("pl3dHint")}</p>
+      <div class="ag-card ag-pl-box">${head}${body}</div></section>`;
+  }
+
+  // Nach dem Zeichnen: Vorschau (bleibende Zeichenfläche) und flache Karte
+  _mount3d() {
+    try {
+      const f = this.floor();
+      const plan = this.host.plan;
+      const p3 = plan.p3;
+      // Anderes Stockwerk: Auswahl und Blickwinkel der Vorschau beginnen neu
+      if (f && this._m3floor !== f.id) {
+        this._m3floor = f.id;
+        this._m3cam = null;
+        if (this.m3sel != null) {
+          this.m3sel = null;
+          this.render();
+          return;
+        }
+      }
+      const prev = this.dlg?.querySelector("[data-pe-m3prev]");
+      if (!prev || !f?.model?.on || !p3 || plan.geoState(f) !== "ready") return;
+      const geo = p3.applyFixes(plan.geo(f), f.model);
+      const wallCm = f.model.h || p3.WALL_H_DEFAULT;
+      if (!this._m3scene) this._m3scene = new p3.Scene3D();
+      const sc = this._m3scene;
+      if (!sc.ok) return;
+      if (sc.canvas.parentNode !== prev) prev.prepend(sc.canvas);
+      const hs = p3.heights(geo, wallCm);
+      const { k } = p3.tfFwd(f.tf, f.h);
+      this._m3top = hs.wall * k;
+      sc.setModel(p3.boxes(geo, wallCm), f.tf, f.h, JSON.stringify([f.image, f.h, f.tf || null, wallCm, f.model.hide || [], f.model.kinds || []]));
+      const url = plan.img(f.image);
+      let im = this._m3img;
+      if (url && url !== "loading" && url !== "error" && im?.src !== url) {
+        im = this._m3img = new Image();
+        im.src = url;
+        im.decode().then(() => this._mount3d()).catch(() => {});
+      }
+      const ready = im && im.complete && im.naturalWidth ? im : null;
+      sc.setFloor(p3.floorCanvas({ img: ready, H: f.h, tf: f.tf, paper: "#fbfaf6" }), JSON.stringify([f.image, Boolean(ready), f.tf || null]));
+      if (!this._m3cam) this._m3cam = p3.clampCam(f.model.cam || p3.CAM_DEFAULT);
+      if (!prev.__agOrbit) {
+        prev.__agOrbit = true;
+        prev.addEventListener("pointerdown", (e) => this._m3down(e));
+        prev.addEventListener("pointermove", (e) => this._m3move(e));
+        prev.addEventListener("pointerup", (e) => this._m3up(e));
+        prev.addEventListener("pointercancel", (e) => this._m3up(e));
+        prev.addEventListener("wheel", (e) => {
+          e.preventDefault();
+          this._m3cam = p3.clampCam({ ...this._m3cam, z: this._m3cam.z * Math.exp(-e.deltaY * 0.0016) });
+          this._m3draw();
+        }, { passive: false });
+      }
+      this._m3draw();
+      this._m3map(geo);
+    } catch {
+      /* nur Anzeige: ohne Vorschau bleiben Schalter und Karte bedienbar */
+    }
+  }
+
+  _m3draw() {
+    const sc = this._m3scene;
+    if (!sc?.ok || !sc.canvas.isConnected) return;
+    const busy = sc.draw({ cam: this._m3cam, grow: 1, walls: "front", cap: 0, top: this._m3top || 0, colors: { side: "rgb(238, 241, 245)", top: "rgb(74, 80, 89)", edge: "rgb(143, 152, 164)", glass: "rgb(30, 136, 229)", stem: "rgb(120, 120, 120)" }, stems: [] });
+    if (busy && !this._m3raf) this._m3raf = requestAnimationFrame(() => { this._m3raf = 0; this._m3draw(); });
+  }
+
+  _m3down(e) {
+    if (e.pointerType === "mouse" && e.button !== 0) return;
+    this._m3g = { id: e.pointerId, x: e.clientX, y: e.clientY, a: this._m3cam.a, t: this._m3cam.t };
+    try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* ohne Festhalten geht es über das Fenster weiter */ }
+  }
+
+  _m3move(e) {
+    const g = this._m3g;
+    if (!g || g.id !== e.pointerId) return;
+    this._m3cam = this.host.plan.p3.clampCam({ a: g.a - (e.clientX - g.x) * 0.4, t: g.t + (e.clientY - g.y) * 0.3, z: this._m3cam.z });
+    this._m3draw();
+  }
+
+  _m3up(e) {
+    if (this._m3g?.id === e.pointerId) this._m3g = null;
+  }
+
+  // Flache Karte: Planbild blass, Wandstücke in der Akzentfarbe (ausgeblendete schraffiert), Öffnungen nach Art; die gewählte Öffnung umrandet
+  _m3map(geo) {
+    const cv = this.dlg?.querySelector("canvas[data-pe=m3-map]");
+    const f = this.floor();
+    if (!cv || !f) return;
+    const dpr = Math.min(2, globalThis.devicePixelRatio || 1);
+    const w = cv.clientWidth, h = cv.clientHeight;
+    if (!w || !h) return;
+    cv.width = Math.round(w * dpr);
+    cv.height = Math.round(h * dpr);
+    const g = cv.getContext("2d");
+    const k = cv.width / 1000;
+    g.fillStyle = "#fff";
+    g.fillRect(0, 0, cv.width, cv.height);
+    const im = this._m3img;
+    if (im?.complete && im.naturalWidth) {
+      g.globalAlpha = 0.3;
+      g.drawImage(im, 0, 0, cv.width, (f.h / 1000) * cv.width);
+      g.globalAlpha = 1;
+    }
+    const acc = this._css("--ag-primary", "rgb(30, 136, 229)");
+    const col = { door: "#2e9e4f", window: "#0097b2", pass: "#8a5cd6", wall: acc };
+    for (const p of geo.pieces) {
+      const r = [p.x0 * k, p.y0 * k, Math.max(1, (p.x1 - p.x0) * k), Math.max(1, (p.y1 - p.y0) * k)];
+      if (p.hidden) {
+        g.fillStyle = "rgba(140, 146, 156, .35)";
+        g.fillRect(...r);
+        g.setLineDash([3 * dpr, 2 * dpr]);
+        g.strokeStyle = "#8a9099";
+        g.lineWidth = dpr;
+        g.strokeRect(...r);
+        g.setLineDash([]);
+      } else {
+        g.fillStyle = acc;
+        g.globalAlpha = 0.85;
+        g.fillRect(...r);
+        g.globalAlpha = 1;
+      }
+    }
+    geo.openings.forEach((op, i) => {
+      g.fillStyle = col[op.kind] || acc;
+      const r = [op.x0 * k, op.y0 * k, Math.max(2, (op.x1 - op.x0) * k), Math.max(2, (op.y1 - op.y0) * k)];
+      g.fillRect(...r);
+      if (i === this.m3sel) {
+        g.strokeStyle = "#111";
+        g.lineWidth = 2 * dpr;
+        g.strokeRect(r[0] - 4 * dpr, r[1] - 4 * dpr, r[2] + 8 * dpr, r[3] + 8 * dpr);
+      }
+    });
+  }
+
+  _css(name, fallback) {
+    try {
+      const probe = document.createElement("span");
+      probe.style.display = "none";
+      probe.style.color = `var(${name}, ${fallback})`;
+      this.dlg.appendChild(probe);
+      const c = getComputedStyle(probe).color;
+      probe.remove();
+      return c || fallback;
+    } catch {
+      return fallback;
+    }
+  }
+
+  // Das Modell ist fertig gerechnet (plan.geo): neu zeichnen, wenn das Fenster offen ist
+  on3d() {
+    if (this.active) this.render();
+  }
+
+  _m3edit(f, fn) {
+    this._edit(() => {
+      f.model = { ...(f.model || { on: false }) };
+      fn(f.model);
+      for (const key of ["hide", "kinds"]) if (Array.isArray(f.model[key]) && !f.model[key].length) delete f.model[key];
+      if (f.model.on === false && Object.keys(f.model).length === 1) delete f.model;
+    });
   }
 
   // Ein Regler oder ein Zahlenfeld wurde bewegt: sofort am Entwurf und an der Fläche zeigen; ein Schritt für "Rückgängig" erst beim Loslassen (onChange)
@@ -3235,6 +3442,62 @@ export class PlanEditUi {
         this.render();
         return true;
       }
+      case "m3-on":
+        if (!f?.image) return true;
+        // Wer ein Modell erstellt, dessen Stockwerk startet danach in 3D (Standard ohne Angabe); die Korrekturen bleiben beim Ausschalten
+        this._m3edit(f, (m) => { m.on = !m.on; });
+        this.m3sel = null;
+        this._m3cam = null;
+        this.render();
+        return true;
+      case "m3-map": {
+        const plan = this.host.plan;
+        if (!f?.model?.on || plan.geoState(f) !== "ready") return true;
+        const r = el.getBoundingClientRect();
+        const x = ((ev.clientX - r.left) / r.width) * 1000, y = ((ev.clientY - r.top) / r.width) * 1000;
+        const geo = plan.p3.applyFixes(plan.geo(f), f.model);
+        const hit = plan.p3.pickAt(geo, x, y, 8000 / r.width);
+        if (!hit) {
+          this.m3sel = null;
+        } else if (hit.type === "opening") {
+          this.m3sel = this.m3sel === hit.index ? null : hit.index;
+        } else {
+          this.m3sel = null;
+          this._m3edit(f, (m) => { m.hide = plan.p3.toggleHide(m.hide, geo.pieces[hit.index], geo.pieces); });
+        }
+        this.render();
+        return true;
+      }
+      case "m3-kind": {
+        const plan = this.host.plan;
+        const geo = f?.model?.on && plan.geoState(f) === "ready" ? plan.p3.applyFixes(plan.geo(f), f.model) : null;
+        const op = geo?.openings[this.m3sel];
+        if (!op || !plan.p3.KINDS.includes(el.dataset.v)) return true;
+        this._m3edit(f, (m) => { m.kinds = plan.p3.setKind(m.kinds, op, el.dataset.v, geo.openings); });
+        this.render();
+        return true;
+      }
+      case "m3-reset":
+        if (!f?.model) return true;
+        this._m3edit(f, (m) => { delete m.hide; delete m.kinds; });
+        this.m3sel = null;
+        this.render();
+        return true;
+      case "m3-std":
+        if (!f?.model?.on) return true;
+        this._m3edit(f, (m) => { if (el.dataset.v === "2d") m.std = "2d"; else delete m.std; });
+        this.render();
+        return true;
+      case "m3-cam": {
+        if (!f?.model?.on || !this._m3cam) return true;
+        const c = this._m3cam;
+        const cam = { a: Math.round(c.a), t: Math.round(c.t), z: Math.round(c.z) };
+        const d = this.host.plan.p3.CAM_DEFAULT;
+        this._m3edit(f, (m) => { if (cam.a === d.a && cam.t === d.t && cam.z === d.z) delete m.cam; else m.cam = cam; delete m.std; });
+        this.render();
+        this.host._toast(this._t("pl3dCamDone"));
+        return true;
+      }
       case "tf-reset":
         if (!f?.image) return true;
         this._edit(() => { delete f.tf; });
@@ -3291,6 +3554,17 @@ export class PlanEditUi {
     if (clear) clear.hidden = !el.value;
     if (act === "tf") {
       this._tfInput(el);
+      return true;
+    }
+    if (act === "m3-h") {
+      const f = this.floor();
+      const v = Math.round(Number(el.value) * 100);
+      if (!f?.model || !Number.isFinite(v) || v < 200 || v > 400) return true;
+      if (this._m3Before == null) this._m3Before = JSON.stringify(this.draft.floors);
+      f.model = { ...f.model, h: v };
+      if (v === 250) delete f.model.h;
+      for (const other of this.dlg?.querySelectorAll("[data-pe=m3-h]") || []) if (other !== el) other.value = (v / 100).toFixed(2);
+      this._mount3d();
       return true;
     }
     if (act === "tray-search") {
@@ -3351,6 +3625,12 @@ export class PlanEditUi {
       this.roomForm.area = this.areas.some((a) => a.id === el.value) ? el.value : "";
       this.roomForm.error = "";
       this.renderRoom();
+      return true;
+    }
+    if (el.dataset.pe === "m3-h") {
+      if (this._m3Before != null) this._pushUndo(this._m3Before);
+      this._m3Before = null;
+      this.render();
       return true;
     }
     if (el.dataset.pe === "tf") {

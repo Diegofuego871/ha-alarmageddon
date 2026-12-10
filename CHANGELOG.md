@@ -7,6 +7,15 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.2.0] - 2026-12-10
+
+### Added
+
+- 3D model of a floor (wish of the user, mockup "plan-3d-v1"): in the plan editor, tab "Plan image", the new chapter "3D model" raises the walls of the plan image. Doors and windows become openings (a window with sill, lintel and glass, a door with a lintel), floor, furniture and lettering stay flat on the floor with the plan image, and the zones colour the floor as in 2D. The scale is estimated from the width of the doors (0.9 m each); without a door the plan counts as 12 m wide. Wall height 2.00 to 4.00 m (default 2.50 m). Everything is computed in your browser; Home Assistant only stores the setting and your corrections.
+- Corrections in the editor: the card "Detected walls" shows what was recognised. A tap on a wall piece hides it (or shows it again), a tap on an opening lets you choose its kind (door, window, opening, wall). Corrections are stored as points on the plan image and survive a new detection; "Reset corrections" removes them.
+- A floor with a 3D model starts in 3D. With the lock open, the bar "2D | 3D" switches the view, dragging turns and tilts the model, two fingers or the mouse wheel zoom, a double tap returns to the default. "Save view" keeps 2D or 3D, angle and zoom on this device; closing the lock without saving returns to the saved view. In the editor, "Use this angle" makes the angle of the preview the default of the floor for every device. With the lock open, "Walls" chooses how walls are drawn: "See-through front" (default; the walls facing you are transparent), "Full" or "Low"; the choice is kept on this device. Sensors stand as markers at their place in the room; a tap opens the small window as in 2D.
+- Display only: the model never affects the alarm, and the dashboard card stays in 2D for now. Not tested: photos, scans and hand sketches; a browser without WebGL keeps the floor in 2D.
+
 ## [2.1.3] - 2026-12-10
 
 ### Fixed
@@ -4029,6 +4038,7 @@ First pre-release: the alarm core with Apple HomeKit support. The graphical setu
 - **Restart:** state, delays and alarm continue after a restart or when the options change. An entry delay that ran out during the restart becomes an alarm. A sensor that comes back from "unavailable" as open does not trigger.
 - **Languages:** English and German.
 
+[2.2.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.2.0
 [2.1.3]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.1.3
 [2.1.2]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.1.2
 [2.1.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.1.1

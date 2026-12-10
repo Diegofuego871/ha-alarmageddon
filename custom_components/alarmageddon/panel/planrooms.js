@@ -93,9 +93,15 @@ export function wallGrid(img, W, H, o = ROOMS) {
   // Türflügel und Türbögen sind nie Wand (2.1.3, Meldung des Nutzers 2026-12-10: Türen wurden als runde Wand erkannt): gefunden im ganzen Raster, auch
   // wenn dünne Striche schon weg sind (dicke Wände), entfernt aus dem Raster ohne dünne Striche
   const doors = findDoors(wall, gw, gh, Math.round(o.GAP / o.CELL), minRun, o);
-  const pre = shutDoors(clearDoors(thinned, gw, gh, doors), gw, gh, doors, t);
+  const cleared = clearDoors(thinned, gw, gh, doors);
+  const pre = shutDoors(cleared.slice(), gw, gh, doors, t);
   const closed = closeGaps(pre, gw, gh, Math.round(o.GAP / o.CELL), minRun, t + 2);
-  return { wall: dropSmall(closed, gw, gh, small), gw, gh, thick: t, doors: doors.map((d) => ({ ...d, x: d.x * o.CELL, y: d.y * o.CELL, r: d.r * o.CELL })) };
+  // Für das 3D-Modell (2.2.0): `open` sind die Wände mit ihren Öffnungen (Türen, Fenster, Durchgänge offen), `raw` das Raster mit allen Strichen
+  // (Glaslinien eines Fensters); `wall` (geschlossen) bleibt die Grundlage der Räume
+  return {
+    wall: dropSmall(closed, gw, gh, small), open: dropSmall(cleared, gw, gh, small), raw: wall, gw, gh, thick: t,
+    doors: doors.map((d) => ({ ...d, x: d.x * o.CELL, y: d.y * o.CELL, r: d.r * o.CELL })),
+  };
 }
 
 // Türen finden: an jeder Lücke zwischen zwei langen Wandstücken einer Zeile (Spalte) wird an beiden Laibungen und auf beiden Seiten der Wand ein

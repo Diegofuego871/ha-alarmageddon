@@ -3,6 +3,15 @@
 Einstieg für jede neue Claude-Code-Session. Zuerst diese Datei lesen, dann
 `CLAUDE.md`, `docs/CONCEPT.md`, `docs/LEARNINGS.md`, `docs/DESIGN.md`.
 
+- 2.2.0 (2026-12-10): **3D-Modell eines Stockwerks, Stufe 1** (Mockup `plan-3d-v1`, Freigabe des Nutzers "Ja mach stufe 1"). Rechenkern und eigener WebGL-Zeichner
+  `panel/plan3d.js` (`detectModel` aus `wallGrid` mit `open`/`raw`, Öffnungen Tür/Fenster/Durchgang, Massstab aus der Türbreite, `applyFixes`, `pickAt`, `boxes`, Kamera
+  `camera`/`project` ohne GPU, `Scene3D`, `floorCanvas`); Server `plans._floor_model` (`floor.model`: on, h, std, cam, hide, kinds; Grenzen in `MODEL_*`,
+  `MAX_PLAN_MODEL_FIXES`); Ansicht `plan.js` (2D | 3D und Wände bei offenem Schloss, `m`/`c` in `planview`, `mount3d` nach jedem Zeichnen der Übersicht); Editor
+  `planedit._model3dHtml`, `_mount3d` (Schalter, Wandhöhe, Vorschau mit "Blickwinkel übernehmen", Karte "Erkannte Wände" zum Ausblenden und Ändern der Art). Tests
+  `test_plans.py`, 7 Zeilen "Plan 3D 2.2.0", Suite `plan3d-e2e.mjs` (Nachbau `&plan3d=1`). Dabei gefunden und behoben: ein Punkt zum Ausblenden traf mit der Toleranz
+  auch das Nachbarstück eines dünnen Wandstücks (`ownerOf`). **Offen:** am iPhone und an echten Plänen des Nutzers prüfen (Massstab, Fenster, Leistung), WebGL in der CI
+  (Chromium headless lief lokal mit WebGL); Stufe 2 (Wand zeichnen, bewegte Sensoren, Verknüpfung Sensor ↔ Öffnung von Hand, grösseres Modell am Handy, Stockwerke
+  übereinander), Dashboard-Karte.
 - 2.1.3 (2026-12-10): angedockte Hauptreiter bleiben in der Leiste, bis die Person selbst nach oben scrollt (Bildschirmaufnahme: ein kürzerer Unterreiter im
   Protokoll zog sie heraus, weil der Browser die Scrollstelle kürzte): `_dockHold`, `_dockPoint`, `_holdDock` (MutationObserver am Inhalt, vor dem nächsten Bild),
   `_fitDockSpace` setzt die Stelle angedockt zurück. Suite `headtabs-e2e.mjs` (echte Fingertipps, Bild für Bild, Gegenprobe rot ohne Korrektur).

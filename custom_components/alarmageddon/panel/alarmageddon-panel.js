@@ -1418,6 +1418,7 @@ class AlarmageddonPanel extends HTMLElement {
     // Planbilder bleiben beim Neuzeichnen dieselben Elemente (1.188.2): nie kurz leer beim Wischen
     if (this.plan?.keepImages) this.plan.keepImages(listEl, () => this._setHtml(listEl, body));
     else this._setHtml(listEl, body);
+    this.plan?.mount3d?.(listEl); // 3D-Ansicht des Plans (2.2.0): die bleibende Zeichenfläche an ihre Stelle hängen
     this._stickySync();
   }
 

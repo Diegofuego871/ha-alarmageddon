@@ -7,6 +7,15 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [2.2.0] - 2026-12-10
+
+### Hinzugefügt
+
+- 3D-Modell eines Stockwerks (Wunsch des Nutzers, Mockup "plan-3d-v1"): im Plan-Editor, Reiter "Planbild", zieht das neue Kapitel "3D-Modell" die Wände des Planbilds hoch. Türen und Fenster werden Öffnungen (ein Fenster mit Brüstung, Sturz und Glas, eine Tür mit Sturz), Boden, Möbel und Schrift bleiben flach auf dem Boden mit dem Planbild, und die Zonen färben den Boden wie in 2D. Der Massstab wird aus der Breite der Türen geschätzt (je 0,9 m); ohne Tür gilt der Plan als 12 m breit. Wandhöhe 2,00 bis 4,00 m (Standard 2,50 m). Gerechnet wird ganz in deinem Browser; Home Assistant speichert nur die Einstellung und deine Korrekturen.
+- Korrekturen im Editor: die Karte "Erkannte Wände" zeigt, was erkannt wurde. Ein Tipp auf ein Wandstück blendet es aus (oder wieder ein), ein Tipp auf eine Öffnung lässt ihre Art wählen (Tür, Fenster, Durchgang, Wand). Korrekturen stehen als Punkte auf dem Planbild und überstehen eine neue Erkennung; "Korrekturen zurücksetzen" entfernt sie.
+- Ein Stockwerk mit 3D-Modell startet in 3D. Bei offenem Schloss wechselt die Leiste "2D | 3D" die Darstellung, Ziehen dreht und kippt das Modell, zwei Finger oder das Mausrad zoomen, ein Doppeltipp kehrt zum Standard zurück. "Ansicht speichern" merkt 2D oder 3D, Blickwinkel und Zoom auf diesem Gerät; das Schloss ohne Speichern zu schliessen kehrt zur gemerkten Ansicht zurück. Im Editor macht "Blickwinkel übernehmen" den Blickwinkel der Vorschau zum Standard des Stockwerks für jedes Gerät. Bei offenem Schloss wählt "Wände", wie Wände gezeichnet werden: "Vorne durchsichtig" (Standard; die Wände zum Betrachter sind durchsichtig), "Ganz" oder "Niedrig"; die Wahl gilt auf diesem Gerät. Sensoren stehen als Marken an ihrem Platz im Raum; ein Tipp öffnet das Mini-Fenster wie in 2D.
+- Nur Anzeige: das Modell hat nie Einfluss auf den Alarm, und die Karte fürs Dashboard bleibt vorerst in 2D. Nicht geprüft: Fotos, Scans und Handskizzen; ein Browser ohne WebGL zeigt das Stockwerk in 2D.
+
 ## [2.1.3] - 2026-12-10
 
 ### Behoben
@@ -4029,6 +4038,7 @@ Erste Vorabversion: der Kern der Alarmanlage mit Unterstützung für Apple HomeK
 - **Neustart:** Zustand, Verzögerungen und Alarm laufen nach einem Neustart oder beim Ändern der Optionen weiter. Eine Eingangsverzögerung, die während des Neustarts abgelaufen ist, wird zum Alarm. Ein Sensor, der aus "nicht verfügbar" als offen zurückkommt, löst nicht aus.
 - **Sprachen:** Englisch und Deutsch.
 
+[2.2.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.2.0
 [2.1.3]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.1.3
 [2.1.2]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.1.2
 [2.1.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.1.1

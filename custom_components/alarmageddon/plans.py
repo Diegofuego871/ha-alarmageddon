@@ -58,6 +58,7 @@ from .const import (
     MAX_PLAN_ROOM_SENSORS,
     MAX_PLAN_ROOMS,
     MAX_PLAN_SHORT,
+    MAX_PLAN_MODEL_FIXES,
     MAX_PLAN_SIDE,
     MAX_PLAN_TOTAL_BYTES,
     MIN_PLAN_SIDE,
@@ -476,6 +477,71 @@ def _floor_view(raw: Any, path: str) -> dict[str, int] | None:
     return None if view == FLOOR_VIEW_DEFAULT else view
 
 
+# 3D-Modell eines Stockwerks (2.2.0, Wunsch und Entscheide des Nutzers 2026-12-10, Mockup plan-3d-v1). Gerechnet wird es im Browser aus dem Planbild;
+# gespeichert wird nur, was der Nutzer festlegt: ob es das Modell gibt (`on`), die Wandhöhe in Zentimetern (`h`), die Ansicht, mit der das Stockwerk
+# startet (`std` "2d", sonst 3D, und der Blickwinkel `cam`: Drehung `a` in Grad, Neigung `t` in Grad, Zoom `z` in Promille), und die Korrekturen als
+# Punkte auf dem Bild: ausgeblendete Wandstücke (`hide`) und Öffnungen mit anderer Art (`kinds`). Punkte statt Nummern, damit eine Korrektur eine neue
+# Erkennung übersteht. Nur ganze Zahlen in Grenzen und Arten aus der Liste, nie ein freier Wert; der Standard wird nie gespeichert.
+MODEL_KINDS = ("door", "window", "pass", "wall")
+MODEL_WALL_H = (200, 400)
+MODEL_WALL_H_DEFAULT = 250
+MODEL_CAM_DEFAULT = {"a": -30, "t": 50, "z": 1000}
+MODEL_CAM_RANGES = {"a": (-180, 180), "t": (15, 89), "z": (500, 3000)}
+MODEL_KEYS = {"on", "h", "std", "cam", "hide", "kinds"}
+
+
+def _model_point(item: Any, height: int, path: str, with_kind: bool) -> list[Any]:
+    size = 3 if with_kind else 2
+    if not isinstance(item, list) or len(item) != size:
+        raise PlanError("invalid_plan", path)
+    x, y = item[0], item[1]
+    if not _int(x) or not _int(y) or not 0 <= x <= PLAN_WIDTH or not 0 <= y <= height:
+        raise PlanError("invalid_plan", path)
+    if with_kind and (not isinstance(item[2], str) or item[2] not in MODEL_KINDS):
+        raise PlanError("invalid_plan", path)
+    return [x, y, item[2]] if with_kind else [x, y]
+
+
+def _floor_model(raw: Any, height: int, path: str) -> dict[str, Any] | None:
+    """3D-Modell prüfen; None = nichts festgelegt (wird nicht gespeichert)."""
+    if raw is None:
+        return None
+    if not isinstance(raw, dict) or set(raw) - MODEL_KEYS or not isinstance(raw.get("on"), bool):
+        raise PlanError("invalid_plan", path)
+    wall_h = raw.get("h", MODEL_WALL_H_DEFAULT)
+    if not _int(wall_h) or not MODEL_WALL_H[0] <= wall_h <= MODEL_WALL_H[1]:
+        raise PlanError("invalid_plan", f"{path}.h")
+    std = raw.get("std", "3d")
+    if std not in ("2d", "3d"):
+        raise PlanError("invalid_plan", f"{path}.std")
+    cam_raw = raw.get("cam", MODEL_CAM_DEFAULT)
+    if not isinstance(cam_raw, dict) or set(cam_raw) != set(MODEL_CAM_RANGES):
+        raise PlanError("invalid_plan", f"{path}.cam")
+    for key, (low, high) in MODEL_CAM_RANGES.items():
+        if not _int(cam_raw[key]) or not low <= cam_raw[key] <= high:
+            raise PlanError("invalid_plan", f"{path}.cam.{key}")
+    cam = {key: cam_raw[key] for key in MODEL_CAM_RANGES}
+    fixes: dict[str, list[list[Any]]] = {}
+    for key in ("hide", "kinds"):
+        items = raw.get(key, [])
+        if not isinstance(items, list):
+            raise PlanError("invalid_plan", f"{path}.{key}")
+        if len(items) > MAX_PLAN_MODEL_FIXES:
+            raise PlanError("limit_reached", f"{path}.{key}")
+        fixes[key] = [_model_point(item, height, f"{path}.{key}[{i}]", key == "kinds") for i, item in enumerate(items)]
+    model: dict[str, Any] = {"on": raw["on"]}
+    if wall_h != MODEL_WALL_H_DEFAULT:
+        model["h"] = wall_h
+    if std != "3d":
+        model["std"] = std
+    if cam != MODEL_CAM_DEFAULT:
+        model["cam"] = cam
+    for key, items in fixes.items():
+        if items:
+            model[key] = items
+    return model if model != {"on": False} else None
+
+
 def validate_floors(raw: Any, images: dict[str, dict[str, Any]], legacy: bool = False) -> list[dict[str, Any]]:
     """
     Stockwerke prüfen und in die gespeicherte Form bringen (Reihenfolge der Schlüssel fest, Höhe aus dem Bild). `images`: die bekannten Bilder mit
@@ -519,6 +585,7 @@ def validate_floors(raw: Any, images: dict[str, dict[str, Any]], legacy: bool = 
                 raise PlanError("invalid_plan", f"{path}.h")
         tf = _image_tf(item.get("tf"), image is not None, f"{path}.tf")
         view = _floor_view(item.get("view"), f"{path}.view")
+        model = _floor_model(item.get("model"), height, f"{path}.model")
         icon = item.get("icon")
         if icon is not None and (not isinstance(icon, str) or icon not in FLOOR_ICONS):
             raise PlanError("invalid_plan", f"{path}.icon")
@@ -568,6 +635,8 @@ def validate_floors(raw: Any, images: dict[str, dict[str, Any]], legacy: bool = 
             floor["view"] = view
         if icon:
             floor["icon"] = icon
+        if model:
+            floor["model"] = model
         floors.append(floor)
     return floors
 
@@ -999,7 +1068,7 @@ class Plans:
             "areas": sorted(({"id": key, "name": name} for key, name in self._areas_safe().items()), key=lambda item: (item["name"].casefold(), item["id"])),
             "images": {key: {"w": item["w"], "h": item["h"], "size": item["size"], "url": f"{PLAN_IMAGES_URL}/{key}"} for key, item in self.images.items() if key in used},
             "limits": {
-                "floors": MAX_PLAN_FLOORS, "rooms": MAX_PLAN_ROOMS, "points": MAX_PLAN_POINTS, "marks": MAX_PLAN_MARKS, "name": MAX_PLAN_NAME, "alias": MAX_DISPLAY_NAME, "short": MAX_PLAN_SHORT,
+                "floors": MAX_PLAN_FLOORS, "rooms": MAX_PLAN_ROOMS, "points": MAX_PLAN_POINTS, "marks": MAX_PLAN_MARKS, "name": MAX_PLAN_NAME, "alias": MAX_DISPLAY_NAME, "short": MAX_PLAN_SHORT, "fixes": MAX_PLAN_MODEL_FIXES,
                 "image_bytes": MAX_PLAN_IMAGE_BYTES, "total_bytes": MAX_PLAN_TOTAL_BYTES, "side": MAX_PLAN_SIDE, "width": PLAN_WIDTH,
                 "height": PLAN_DEFAULT_HEIGHT, "used_bytes": sum(item["size"] for key, item in self.images.items() if key in used),
             },

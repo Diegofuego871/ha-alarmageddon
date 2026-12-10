@@ -3023,6 +3023,38 @@ dialog.ag-dlg#ag-plmark { width: min(560px, calc(100vw - 24px)); }
    Plan, links die Zoom-Leiste (nur, wenn sie wirkt), rechts die eckigen Knöpfe, 44 px hoch. Am Handy nimmt "Speichern" den Platz zwischen Zoom und Stift;
    passt ein Text nicht (fitCtl), nur Symbole, beide Knöpfe gleich breit. */
 .ag-pl-ctl { display: flex; align-items: center; gap: 10px; min-width: 0; }
+/* 3D-Ansicht des Plans (2.2.0): zweite Zeile bei offenem Schloss (2D | 3D, Wandmodus), Fläche mit der bleibenden Zeichenfläche und den Sensoren darüber */
+.ag-pl-ctl3d { display: flex; align-items: center; gap: 8px 10px; flex-wrap: wrap; min-width: 0; }
+.ag-pl-ctl3d > .ag-seg { flex: none; max-width: 100%; }
+.ag-pl-stage3d { position: relative; width: 100%; height: 100%; border-radius: 14px; overflow: hidden; border: 1px solid var(--ag-divider); user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+  background: radial-gradient(120% 90% at 50% 30%, color-mix(in srgb, var(--ag-primary) 6%, var(--ag-card)), var(--ag-card)); }
+.ag-pl-3dcv { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.ag-pl-3dmarks { position: absolute; inset: 0; pointer-events: none; }
+.ag-pl-3dmarks > .ag-pl-mk { pointer-events: auto; }
+.ag-pl-view.d3.free { cursor: grab; }
+.ag-pl-view.d3.free:active { cursor: grabbing; }
+/* Kapitel "3D-Modell" im Editor (2.2.0) */
+.ag-pl-m3on { margin: 0; }
+.ag-pl-m3wait { display: grid; place-items: center; padding: 24px; color: var(--ag-text3); }
+.ag-pl-m3row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px; margin-top: 12px; }
+.ag-pl-m3lab { font-weight: 500; }
+.ag-pl-m3stats { margin-top: 10px; font-size: 13px; color: var(--ag-text); font-variant-numeric: tabular-nums; }
+.ag-pl-m3scale { margin: 4px 0 0; }
+.ag-pl-m3prev { position: relative; width: 100%; border-radius: 12px; overflow: hidden; border: 1px solid var(--ag-divider); touch-action: none; cursor: grab;
+  background: radial-gradient(120% 90% at 50% 30%, color-mix(in srgb, var(--ag-primary) 6%, var(--ag-card)), var(--ag-card)); }
+.ag-pl-m3prev:active { cursor: grabbing; }
+.ag-pl-m3std { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 10px; }
+.ag-pl-m3map { position: relative; width: 100%; border-radius: 12px; overflow: hidden; border: 1px solid var(--ag-divider); background: #fff; }
+.ag-pl-m3map > canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: pointer; }
+.ag-pl-m3legend { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 8px; font-size: 12px; color: var(--ag-text2); }
+.ag-pl-m3legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; }
+.ag-pl-m3legend i.w { background: var(--ag-primary); }
+.ag-pl-m3legend i.d { background: #2e9e4f; }
+.ag-pl-m3legend i.f { background: #0097b2; }
+.ag-pl-m3legend i.p { background: #8a5cd6; }
+.ag-pl-m3legend i.h { background: rgba(140, 146, 156, .35); border: 1px dashed #8a9099; box-sizing: border-box; }
+.ag-pl-m3kind { display: grid; gap: 6px; margin-top: 10px; }
+.ag-pl-m3kind > .ag-seg { max-width: 100%; }
 .ag-pl-ctl > .ag-pl-zoom { position: static; box-shadow: none; flex: none; padding: 4px; }
 .ag-pl-ctlbtns { display: flex; align-items: center; gap: 10px; margin-left: auto; min-width: 0; justify-content: flex-end; }
 .ag-btn.ag-pl-ctlbtn { height: 44px; min-height: 44px; min-width: 0; flex: 0 1 auto; white-space: nowrap; overflow: hidden; }

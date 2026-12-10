@@ -123,7 +123,7 @@ CODE_LOCKOUT_STEPS: Final = (CODE_LOCKOUT_SECONDS, 120, 240, 480, 900)
 MANUFACTURER: Final = "Alarmageddon"
 
 # Panel (eingebautes iframe-Panel, siehe LEARNINGS)
-PANEL_VERSION: Final = 521  # Cache-Buster: bei jeder Änderung unter panel/ erhöhen
+PANEL_VERSION: Final = 522  # Cache-Buster: bei jeder Änderung unter panel/ erhöhen
 PANEL_URL_PATH: Final = "alarmageddon"
 PANEL_STATIC_URL_PATH: Final = "/alarmageddon_panel"
 PANEL_DIR: Final = "panel"
@@ -588,6 +588,7 @@ MAX_PLAN_NAME: Final = 40
 MAX_DISPLAY_NAME: Final = 80
 MAX_DISPLAY_NAMES: Final = 2000
 MAX_PLAN_SHORT: Final = 4
+MAX_PLAN_MODEL_FIXES: Final = 200  # Korrekturen am 3D-Modell je Stockwerk (ausgeblendete Wandstücke, geänderte Öffnungen), je Liste
 PLAN_IMAGE_GRACE: Final = 3600  # Sekunden, die ein hochgeladenes, nie gespeichertes Bild bleibt (offener Entwurf auf einem anderen Gerät)
 PREALARM_MAX_SECONDS: Final = 600
 SOUNDS_URL_PATH: Final = "/alarmageddon_sounds"

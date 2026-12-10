@@ -1573,13 +1573,24 @@
   const PLX = {};
   const planOf = (eid) => (eid === "e_haus" ? PL : (PLX[eid] ||= { rev: 0, floors: [] }));
   const allPlans = () => [PL, ...Object.values(PLX)];
-  const PLAN_LIMITS = { floors: 12, rooms: 60, points: 64, marks: 400, name: 40, alias: 80, short: 4, image_bytes: 3 * 1024 * 1024, total_bytes: 12 * 1024 * 1024, side: 4096, width: 1000, height: 750 };
+  const PLAN_LIMITS = { floors: 12, rooms: 60, points: 64, marks: 400, name: 40, alias: 80, short: 4, fixes: 200, image_bytes: 3 * 1024 * 1024, total_bytes: 12 * 1024 * 1024, side: 4096, width: 1000, height: 750 };
   const planSvg = () => {
     const k = 1.6; const L = (x1, y1, x2, y2, w = 5) => `<line x1="${x1 * k}" y1="${y1 * k}" x2="${x2 * k}" y2="${y2 * k}" stroke-width="${w}"/>`;
     return `<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1100" viewBox="0 0 1600 1100"><rect width="1600" height="1100" fill="#fbfaf6"/>
       <g stroke="#3a3f46" stroke-linecap="square" fill="none">${L(40, 40, 960, 40, 12)}${L(960, 40, 960, 648, 12)}${L(960, 648, 40, 648, 12)}${L(40, 648, 40, 40, 12)}
       ${L(300, 40, 300, 648)}${L(300, 300, 560, 300)}${L(560, 40, 560, 300)}${L(560, 300, 740, 300)}${L(740, 300, 740, 460)}${L(740, 460, 960, 460)}${L(40, 360, 300, 360)}</g>
       <g stroke="#9aa1a9" stroke-width="3" fill="none"><rect x="${600 * k}" y="${80 * k}" width="${200 * k}" height="${90 * k}" rx="12"/><rect x="${70 * k}" y="${400 * k}" width="${90 * k}" height="${150 * k}" rx="10"/><circle cx="${400 * k}" cy="${180 * k}" r="${44 * k}"/></g></svg>`;
+  };
+  // ?plan3d=1 (2.2.0): Grundriss mit Tür (Lücke, Flügel, Bogen), Fenster (Lücke mit drei Glaslinien) und Durchgang; das Erdgeschoss hat ein 3D-Modell
+  const plan3dSvg = () => {
+    const k = 1.6; const L = (x1, y1, x2, y2, w = 5) => `<line x1="${x1 * k}" y1="${y1 * k}" x2="${x2 * k}" y2="${y2 * k}" stroke-width="${w * k}"/>`;
+    const thin = (x1, y1, x2, y2) => `<line x1="${x1 * k}" y1="${y1 * k}" x2="${x2 * k}" y2="${y2 * k}" stroke-width="1.5"/>`;
+    return `<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1100" viewBox="0 0 1600 1100"><rect width="1600" height="1100" fill="#fbfaf6"/>
+      <g stroke="#3a3f46" stroke-linecap="butt" fill="none">${L(34, 40, 380, 40, 12)}${L(480, 40, 966, 40, 12)}${L(960, 34, 960, 654, 12)}${L(966, 648, 34, 648, 12)}${L(40, 654, 40, 34, 12)}
+      ${L(300, 46, 300, 200, 8)}${L(300, 260, 300, 642, 8)}${L(46, 360, 120, 360, 8)}${L(200, 360, 296, 360, 8)}${L(304, 300, 954, 300, 8)}</g>
+      <g stroke="#3a3f46" fill="none">${thin(380, 34, 480, 34)}${thin(380, 40, 480, 40)}${thin(380, 46, 480, 46)}
+      <line x1="${304 * k}" y1="${200 * k}" x2="${364 * k}" y2="${200 * k}" stroke-width="2"/><path d="M${364 * k},${200 * k} A${60 * k},${60 * k} 0 0 1 ${304 * k},${260 * k}" stroke-width="1.5"/></g>
+      <g stroke="#9aa1a9" stroke-width="3" fill="none"><rect x="${600 * k}" y="${80 * k}" width="${200 * k}" height="${90 * k}" rx="12"/><circle cx="${150 * k}" cy="${200 * k}" r="${40 * k}"/></g></svg>`;
   };
   const sampleFloors = () => [
     { id: "fl_aaaaaaaa0001", name: "Keller", short: "KG", image: null, h: 750, marks: [{ e: "binary_sensor.wasser_keller", x: 300, y: 300 }],
@@ -1615,7 +1626,7 @@
   window.__aliasesFromPlan = () => { for (const P of allPlans()) for (const f of P.floors) for (const m of f.marks) if (m.name && !window.__aliases[m.e]) window.__aliases[m.e] = m.name; };
   // ?plan=tall: wie "sample", aber das Erdgeschoss im Hochformat (1000 x 1450), wie ein hoher Grundriss auf einem grossen Bildschirm
   if (params.get("plan") === "sample" || params.get("plan") === "tall") {
-    const svg = planSvg();
+    const svg = params.get("plan3d") === "1" ? plan3dSvg() : planSvg();
     PL.floors = sampleFloors();
     if (params.get("plan") === "tall") PL.floors[1].h = 1450;
     // ?planmeasure=1 (1.128.0): zwei Messwerte der Überwachung stehen auf dem Plan, einer gehört zu einer Form (mit ?monitor=1)
@@ -1628,6 +1639,7 @@
     if (params.get("locks") === "1") PL.floors[1].marks.push({ e: "lock.haustuer", x: 700, y: 300 });
     // ?planlabel=manual (1.141.0): der Name der Küche steht an einem frei gewählten Punkt (oben rechts in der Küche)
     if (params.get("planlabel") === "manual") Object.assign(PL.floors[1].rooms[1], { label: "manual", lx: 500, ly: 80 });
+    if (params.get("plan3d") === "1") PL.floors[1].model = { on: true };
     window.__aliasesFromPlan();
     PL.images.plan_aaaaaaaa0001 = { w: 1600, h: 1100, size: svg.length, ext: "svg" };
     PL.blobs.plan_aaaaaaaa0001 = new Blob([svg], { type: "image/svg+xml" });
@@ -1709,6 +1721,17 @@
         if (!f.image || !f.tf || typeof f.tf !== "object" || Object.keys(f.tf).some((k) => !R[k] || !Number.isInteger(f.tf[k]) || f.tf[k] < R[k][0] || f.tf[k] > R[k][1])) throw err("invalid_plan");
       }
       if (f.size !== undefined && !["s", "m", "l", "xl"].includes(f.size)) throw err("invalid_plan");
+      // 3D-Modell (2.2.0) wie der Server (plans._floor_model): nur bekannte Felder, ganze Zahlen in Grenzen, Arten aus der Liste
+      if (f.model !== undefined) {
+        const m = f.model;
+        const R = { a: [-180, 180], t: [15, 89], z: [500, 3000] };
+        const pt = (q, kind) => Array.isArray(q) && q.length === (kind ? 3 : 2) && Number.isInteger(q[0]) && Number.isInteger(q[1]) && q[0] >= 0 && q[0] <= 1000 && q[1] >= 0 && q[1] <= h && (!kind || ["door", "window", "pass", "wall"].includes(q[2]));
+        if (!m || typeof m !== "object" || typeof m.on !== "boolean" || Object.keys(m).some((key) => !["on", "h", "std", "cam", "hide", "kinds"].includes(key))) throw err("invalid_plan");
+        if (m.h !== undefined && !(Number.isInteger(m.h) && m.h >= 200 && m.h <= 400)) throw err("invalid_plan");
+        if (m.std !== undefined && !["2d", "3d"].includes(m.std)) throw err("invalid_plan");
+        if (m.cam !== undefined && (!m.cam || Object.keys(m.cam).length !== 3 || Object.keys(R).some((key) => !Number.isInteger(m.cam[key]) || m.cam[key] < R[key][0] || m.cam[key] > R[key][1]))) throw err("invalid_plan");
+        for (const key of ["hide", "kinds"]) if (m[key] !== undefined && (!Array.isArray(m[key]) || m[key].length > 200 || m[key].some((q) => !pt(q, key === "kinds")))) throw err("invalid_plan");
+      }
       const rn = new Set();
       for (const r of f.rooms) {
         if (!/^rm_[0-9a-f]{12}$/.test(r.id) || r.pts.length < 3 || r.pts.length > PLAN_LIMITS.points) throw err("invalid_room");
@@ -1733,6 +1756,16 @@
     }
     T.floors = floors.map((f) => ({ ...JSON.parse(JSON.stringify(f)), h: f.image ? Math.round((1000 * (PL.images[f.image] || pending[f.image]).h) / (PL.images[f.image] || pending[f.image]).w) : f.h }));
     for (const f of T.floors) for (const r of f.rooms) if (r.label !== "manual") { delete r.lx; delete r.ly; } // wie der Server: nur "manual" hat einen Punkt
+    // Wie der Server: Standardwerte des 3D-Modells werden nie gespeichert, ein ausgeschaltetes Modell ohne Korrekturen fällt weg
+    for (const f of T.floors) {
+      const m = f.model;
+      if (!m) continue;
+      if (m.h === 250) delete m.h;
+      if (m.std === "3d") delete m.std;
+      if (m.cam && m.cam.a === -30 && m.cam.t === 50 && m.cam.z === 1000) delete m.cam;
+      for (const key of ["hide", "kinds"]) if (Array.isArray(m[key]) && !m[key].length) delete m[key];
+      if (m.on === false && Object.keys(m).length === 1) delete f.model;
+    }
     for (const f of T.floors) if (f.image && pending[f.image]) { PL.images[f.image] = { w: pending[f.image].w, h: pending[f.image].h, size: pending[f.image].size }; PL.blobs[f.image] = pending[f.image].blob; delete pending[f.image]; }
     syncAreas(T);
     T.rev += 1;

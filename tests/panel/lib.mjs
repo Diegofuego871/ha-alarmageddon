@@ -7,7 +7,8 @@ export const PORT = Number(process.env.PANEL_PORT || 8960);
 export const outDir = fileURLToPath(new URL("./output/", import.meta.url));
 mkdirSync(outDir, { recursive: true });
 // Eigener Chromium über CHROMIUM_PATH, sonst der von "npx playwright-core install chromium"
-export const launch = () => chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {});
+// args: weitere Schalter (das 3D-Modell braucht ohne GPU "--enable-unsafe-swiftshader", sonst hat Chromium seit Version 137 kein WebGL)
+export const launch = (args = []) => chromium.launch({ ...(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {}), ...(args.length ? { args } : {}) });
 
 export const DESKTOP = { viewport: { width: 1400, height: 950 } };
 export const MOBILE = { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 };

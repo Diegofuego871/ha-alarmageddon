@@ -18,7 +18,7 @@ def _preloaded() -> set[str]:
     source = (PANEL / "frame.js").read_text(encoding="utf-8")
     block = re.search(r"export const MODULES = \[(.*?)\];", source, re.S)
     assert block, "die Liste MODULES fehlt in frame.js"
-    return set(re.findall(r'"([a-z-]+)"', block.group(1)))
+    return set(re.findall(r'"([a-z0-9-]+)"', block.group(1)))
 
 
 def test_every_module_of_the_panel_is_preloaded() -> None:

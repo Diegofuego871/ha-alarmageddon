@@ -25,6 +25,7 @@ from homeassistant.helpers.storage import Store
 
 from custom_components.alarmageddon import backup, plans as pl
 from custom_components.alarmageddon.const import (
+    MAX_PLAN_MODEL_FIXES,
     BACKUPS_STORE_KEY,
     DATA_PLANS,
     DOMAIN,
@@ -1269,6 +1270,80 @@ async def test_the_view_is_saved_with_the_plan_and_is_part_of_the_backup(hass: H
     assert (await _save(ws, [floor()], _rev(registry)))["success"] and "view" not in _floors(registry)[0]
     await backup.async_restore(hass, backup.validate(json.loads(json.dumps(data)), hass))
     assert _floors(registry)[0]["view"] == view
+
+
+# ----- 3D-Modell eines Stockwerks (2.2.0, Wunsch und Entscheide des Nutzers 2026-12-10, Mockup plan-3d-v1) -----
+
+
+def test_the_3d_model_of_a_floor_is_kept_and_defaults_are_never_stored() -> None:
+    model = {"on": True, "h": 270, "std": "2d", "cam": {"a": 45, "t": 30, "z": 1500}, "hide": [[620, 220], [10, 699]], "kinds": [[300, 610, "window"], [0, 0, "wall"]]}
+    got = pl.validate_floors([floor(model=model)], {})
+    assert got[0]["model"] == model and pl.validate_floors(got, {}) == got, "die gespeicherte Form ist stabil"
+    plain = {"on": True, "h": 250, "std": "3d", "cam": dict(pl.MODEL_CAM_DEFAULT), "hide": [], "kinds": []}
+    assert pl.validate_floors([floor(model=plain)], {})[0]["model"] == {"on": True}, "Standardwerte werden nie gespeichert"
+    assert "model" not in pl.validate_floors([floor(model={"on": False})], {})[0], "ohne Modell und ohne Korrekturen fehlt das Feld"
+    assert "model" not in pl.validate_floors([floor()], {})[0], "ältere Pläne bleiben unverändert"
+    kept = pl.validate_floors([floor(model={"on": False, "hide": [[1, 2]]})], {})[0]["model"]
+    assert kept == {"on": False, "hide": [[1, 2]]}, "ausgeschaltet bleiben die Korrekturen für das nächste Einschalten"
+
+
+@pytest.mark.parametrize(
+    "model",
+    [
+        {}, {"h": 250}, {"on": "yes"}, {"on": 1}, {"on": True, "css": "red"}, [True], "3d", 5,
+        {"on": True, "h": 199}, {"on": True, "h": 401}, {"on": True, "h": 2.5}, {"on": True, "h": "250"}, {"on": True, "h": True},
+        {"on": True, "std": "4d"}, {"on": True, "std": None}, {"on": True, "std": 3},
+        {"on": True, "cam": {"a": 0, "t": 50}}, {"on": True, "cam": {"a": 181, "t": 50, "z": 1000}}, {"on": True, "cam": {"a": 0, "t": 14, "z": 1000}},
+        {"on": True, "cam": {"a": 0, "t": 90, "z": 1000}}, {"on": True, "cam": {"a": 0, "t": 50, "z": 499}}, {"on": True, "cam": {"a": 0, "t": 50, "z": 3001}},
+        {"on": True, "cam": {"a": 0, "t": 50, "z": 1000, "x": 1}}, {"on": True, "cam": [0, 50, 1000]},
+        {"on": True, "hide": [[1001, 5]]}, {"on": True, "hide": [[5, 701]]}, {"on": True, "hide": [[-1, 5]]}, {"on": True, "hide": [[5.5, 5]]}, {"on": True, "hide": [[5]]},
+        {"on": True, "hide": [[5, 5, "door"]]}, {"on": True, "hide": "5,5"}, {"on": True, "hide": [{"x": 5, "y": 5}]},
+        {"on": True, "kinds": [[5, 5]]}, {"on": True, "kinds": [[5, 5, "garage"]]}, {"on": True, "kinds": [[5, 5, "Door"]]}, {"on": True, "kinds": [[5, 5, "<b>"]]},
+        {"on": True, "kinds": [[5, 5, 1]]}, {"on": True, "kinds": [[5, 900, "door"]]},
+    ],
+    ids=str,
+)
+def test_an_invalid_3d_model_is_refused(model) -> None:
+    """Nur ganze Zahlen in Grenzen und Arten aus der Liste, nie ein freier Wert: er käme in die Zeichnung jedes Geräts."""
+    with pytest.raises(pl.PlanError) as err:
+        pl.validate_floors([floor(model=model)], {})
+    assert err.value.code == "invalid_plan"
+
+
+def test_the_corrections_of_a_3d_model_are_limited() -> None:
+    ok = {"on": True, "hide": [[i % 1000, 1] for i in range(MAX_PLAN_MODEL_FIXES)], "kinds": [[1, 1, "door"]] * MAX_PLAN_MODEL_FIXES}
+    assert len(pl.validate_floors([floor(model=ok)], {})[0]["model"]["hide"]) == MAX_PLAN_MODEL_FIXES
+    for key, item in (("hide", [1, 1]), ("kinds", [1, 1, "pass"])):
+        with pytest.raises(pl.PlanError) as err:
+            pl.validate_floors([floor(model={"on": True, key: [item] * (MAX_PLAN_MODEL_FIXES + 1)})], {})
+        assert err.value.code == "limit_reached"
+
+
+def test_the_kinds_of_openings_are_the_same_in_the_panel_and_on_the_server() -> None:
+    source = (Path(pl.__file__).parent / "panel" / "plan3d.js").read_text(encoding="utf-8")
+    listed = re.search(r"export const KINDS = \[(.*?)\];", source).group(1)
+    assert tuple(re.findall(r'"([a-z]+)"', listed)) == pl.MODEL_KINDS
+    for name, value in (("WALL_H_MIN", pl.MODEL_WALL_H[0]), ("WALL_H_MAX", pl.MODEL_WALL_H[1]), ("WALL_H_DEFAULT", pl.MODEL_WALL_H_DEFAULT)):
+        assert re.search(rf"export const {name} = {value};", source), name
+    for key, (low, high) in pl.MODEL_CAM_RANGES.items():
+        assert f"{key}: [{low}, {high}]" in source, key
+    assert all(f"{key}: {value}" in source for key, value in pl.MODEL_CAM_DEFAULT.items())
+
+
+async def test_the_3d_model_is_saved_with_the_plan_and_is_part_of_the_backup(hass: HomeAssistant, hass_ws_client) -> None:
+    await setup_alarm(hass)
+    ws = await hass_ws_client(hass)
+    registry = hass.data[DATA_PLANS]
+    model = {"on": True, "h": 280, "cam": {"a": 10, "t": 40, "z": 1200}, "hide": [[100, 100]], "kinds": [[200, 300, "door"]]}
+    result = await _save(ws, [floor(model=model)], _rev(registry))
+    assert result["success"] and _mine(result["result"]["plans"])["floors"][0]["model"] == model
+    assert result["result"]["plans"]["limits"]["fixes"] == MAX_PLAN_MODEL_FIXES
+    data = json.loads(json.dumps(await backup.async_export(hass, "2.2.0")))
+    assert data["systems"][0]["plan"]["floors"][0]["model"] == model
+    assert (await _save(ws, [floor()], _rev(registry)))["success"] and "model" not in _floors(registry)[0]
+    await backup.async_restore(hass, backup.validate(json.loads(json.dumps(data)), hass))
+    assert _floors(registry)[0]["model"] == model
+    assert (await _save(ws, [floor(model={"on": True, "kinds": [[1, 1, "x"]]})], _rev(registry)))["success"] is False
 
 
 # ----- Symbol eines Stockwerks (1.119.0, Wunsch des Nutzers 2026-12-03) -----

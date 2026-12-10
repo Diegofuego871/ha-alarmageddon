@@ -160,6 +160,19 @@ export class PlanUi {
     this.g = null; // laufende Geste (Verschieben)
     this._touch = new Map();
     this._pinch = null;
+    // 3D-Ansicht (2.2.0): Modell je Planbild, Bilder für den Boden, Übergang (0 = Draufsicht, 1 = 3D), Wandmodus je Gerät ("Vorne durchsichtig" Standard)
+    this._geos = new Map();
+    this._imgEls = new Map();
+    this._grow = 1;
+    const walls = host._loadPref?.("plwalls", "front");
+    this.walls3d = ["front", "full", "low"].includes(walls) ? walls : "front";
+    this.p3 = null;
+    if (host.viewer !== true) {
+      import(`./plan3d.js${V}`).then((mod) => {
+        this.p3 = mod;
+        host._renderList?.();
+      }).catch(() => {});
+    }
   }
 
   _loadViews() {
@@ -167,7 +180,11 @@ export class PlanUi {
       const raw = JSON.parse(this.host._loadPref("planview", "") || "{}");
       const out = {};
       for (const [id, v] of Object.entries(raw && typeof raw === "object" ? raw : {})) {
-        if (v && [v.z, v.x, v.y].every(Number.isFinite)) out[id] = { ...this._clampView(v, VIEW_SIDE_LOOSE), ...(typeof v.b === "string" && v.b ? { b: v.b } : {}) };
+        if (!v || ![v.z, v.x, v.y].every(Number.isFinite)) continue;
+        // 3D (2.2.0): Darstellung und Blickwinkel gehören zur gemerkten Ansicht
+        const m = v.m === "2d" || v.m === "3d" ? { m: v.m } : {};
+        const c = v.c && [v.c.a, v.c.t, v.c.z].every(Number.isFinite) ? { c: { a: v.c.a, t: v.c.t, z: v.c.z } } : {};
+        out[id] = { ...this._clampView(v, VIEW_SIDE_LOOSE), ...m, ...c, ...(typeof v.b === "string" && v.b ? { b: v.b } : {}) };
       }
       return out;
     } catch {
@@ -210,7 +227,11 @@ export class PlanUi {
   // bekommen hat (`b`: die Ansicht des Plans, auf der die gemerkte beruht): legt jemand im Editor eine neue fest, gilt wieder sie
   static viewSig(floor) {
     const v = floor?.view;
-    return v ? `${v.z},${v.x},${v.y}` : "";
+    const own = v ? `${v.z},${v.x},${v.y}` : "";
+    // Seit 2.2.0 zählt auch die Standardansicht des 3D-Modells (Darstellung und Blickwinkel): ein neuer Standard aus dem Editor gilt wieder
+    const m = floor?.model;
+    const d3 = m?.on && (m.std || m.cam) ? `|${m.std || ""}|${m.cam ? `${m.cam.a},${m.cam.t},${m.cam.z}` : ""}` : "";
+    return own + d3;
   }
 
   baseView(floor) {
@@ -219,17 +240,13 @@ export class PlanUi {
   }
 
   viewOf(floor) {
-    const own = this.views[floor.id];
-    return own && (own.b || "") === PlanUi.viewSig(floor) ? own : this.baseView(floor);
+    return this._own(floor) || this.baseView(floor);
   }
 
   _setView(floor, v, save = false) {
     const c = this._clampView(v, this._sideShare());
-    const base = this.baseView(floor);
-    const sig = PlanUi.viewSig(floor);
-    // Wie die Ansicht des Plans: nichts Eigenes merken
-    if (Math.abs(c.z - base.z) < 0.0005 && Math.abs(c.x - base.x) < 0.0005 && Math.abs(c.y - base.y) < 0.0005) delete this.views[floor.id];
-    else this.views[floor.id] = sig ? { ...c, b: sig } : c;
+    // Wie die Ansicht des Plans: nichts Eigenes merken (Darstellung und Blickwinkel des 3D-Modells bleiben, 2.2.0)
+    this._putOwn(floor, c);
     const el = this.host._root.querySelector(".ag-pl-card [data-pv-view] > .ag-pl-stage");
     if (el) el.style.cssText = `${el.style.cssText.split("/*v*/")[0]}/*v*/${PlanUi.viewStyle(c)}`;
     this._frame()?.classList.toggle("zoomed", !PlanUi.viewIsDefault(c));
@@ -275,6 +292,10 @@ export class PlanUi {
     if (!this.unlocked || !floor || !el?.matches?.(":focus")) return null;
     const p = Number(String(el.value).replace(/[^0-9]/g, ""));
     if (!Number.isFinite(p) || p <= 0) return null;
+    if (this.shown3d(floor)) {
+      const want3 = Math.min(300, Math.max(50, Math.round(p)));
+      return want3 === Math.round(this.cam(floor).z / 10) ? null : want3;
+    }
     const want = Math.round(Math.min(VIEW_ZOOM_MAX, Math.max(VIEW_ZOOM_MIN, Math.round(p) / 100)) * 100);
     return want === Math.round(this.viewOf(floor).z * 100) ? null : want;
   }
@@ -301,6 +322,10 @@ export class PlanUi {
   _zoomTo(percent) {
     const floor = this.current();
     const p = Number(percent);
+    if (floor && this.unlocked && Number.isFinite(p) && p > 0 && this.shown3d(floor)) {
+      this._setCam3(floor, { ...this.cam(floor), z: Math.round(p) * 10 });
+      return;
+    }
     if (floor && this.unlocked && Number.isFinite(p) && p > 0) {
       const v = this.viewOf(floor);
       this._zoomView(floor, Math.min(VIEW_ZOOM_MAX, Math.max(VIEW_ZOOM_MIN, Math.round(p) / 100)) / v.z, 0.5, 0.5);
@@ -359,6 +384,25 @@ export class PlanUi {
       // Am Element selbst und nicht passiv (wie im Editor): nur bei offenem Schloss zoomt das Mausrad, sonst scrollt die Seite
       frame.__agWheel = true;
       frame.addEventListener("wheel", (e) => this.onWheel(e), { passive: false });
+    }
+    // 3D (2.2.0): gesperrt dreht nichts und es wird nicht gewischt (Stockwerke über die Leiste); offen dreht ein Finger, zwei zoomen
+    if (this.shown3d(this.current())) {
+      if (!this.unlocked || ev.target.closest("[data-pv-zoom]") || (ev.pointerType === "mouse" && ev.button !== 0)) return;
+      if (ev.pointerType === "touch") {
+        this._touch.set(ev.pointerId, [ev.clientX, ev.clientY]);
+        if (this._touch.size === 2) {
+          const [a, b] = [...this._touch.values()];
+          this._pinch = { d: Math.max(1, Math.hypot(a[0] - b[0], a[1] - b[1])) };
+          this.g = null;
+          this._capture(ev);
+          return;
+        }
+      }
+      const c = this.cam(this.current());
+      const mark = ev.target.closest?.('[data-pv="mark"]')?.dataset.entity || null;
+      this.g = { id: ev.pointerId, sx: ev.clientX, sy: ev.clientY, a0: c.a, t0: c.t, moved: false, mark, d3: true };
+      this._capture(ev);
+      return;
     }
     if (!this.unlocked) {
       // Wischen nur mit dem Finger (oder Stift) und nur mit einem: ein zweiter Finger bricht ab (Zoom der Seite, nie ein Stockwerkwechsel).
@@ -453,6 +497,26 @@ export class PlanUi {
     const frame = this._frame();
     if (!floor || !frame) return;
     const r = frame.getBoundingClientRect();
+    if (this.shown3d(floor)) {
+      if (this._touch.has(ev.pointerId)) {
+        this._touch.set(ev.pointerId, [ev.clientX, ev.clientY]);
+        if (this._pinch && this._touch.size === 2) {
+          const [a, b] = [...this._touch.values()];
+          const d = Math.max(1, Math.hypot(a[0] - b[0], a[1] - b[1]));
+          const c = this.cam(floor);
+          this._setCam3(floor, { ...c, z: c.z * (d / this._pinch.d) });
+          this._pinch.d = d;
+          return;
+        }
+      }
+      const g3 = this.g;
+      if (!g3?.d3 || ev.pointerId !== g3.id) return;
+      if (!g3.moved && Math.hypot(ev.clientX - g3.sx, ev.clientY - g3.sy) > 6) g3.moved = true;
+      if (!g3.moved) return;
+      // Drehen wie eine Weltkugel: waagrecht um die Hochachse, senkrecht kippen (nie unter den Boden, nie ganz flach)
+      this._setCam3(floor, { a: g3.a0 - (ev.clientX - g3.sx) * 0.4, t: g3.t0 + (ev.clientY - g3.sy) * 0.3, z: this.cam(floor).z });
+      return;
+    }
     if (this._touch.has(ev.pointerId)) {
       this._touch.set(ev.pointerId, [ev.clientX, ev.clientY]);
       if (this._pinch && this._touch.size === 2) {
@@ -491,6 +555,14 @@ export class PlanUi {
       this._tapped = Date.now(); // der Klick, der vielleicht noch folgt, schaltet nicht ein zweites Mal um
       this.tip = this.tip === g.mark ? null : g.mark;
       this.host._renderList();
+    } else if (g.d3 && ev?.type !== "pointercancel") {
+      // Doppeltipp in 3D: zurück zur gemerkten Ansicht
+      const now = Date.now();
+      if (now - (this._tap3 || 0) < 320) {
+        this._tap3 = 0;
+        const floor = this.current();
+        if (floor) this._resetCam3(floor);
+      } else this._tap3 = now;
     }
   }
 
@@ -693,6 +765,11 @@ export class PlanUi {
     const frame = this._frame();
     if (!floor || !frame) return;
     ev.preventDefault();
+    if (this.shown3d(floor)) {
+      const c = this.cam(floor);
+      this._setCam3(floor, { ...c, z: c.z * Math.exp(-ev.deltaY * (ev.ctrlKey ? 0.01 : ev.deltaMode === 1 ? 0.05 : 0.0016)) });
+      return;
+    }
     const r = frame.getBoundingClientRect();
     this._zoomView(floor, Math.exp(-ev.deltaY * (ev.ctrlKey ? 0.01 : ev.deltaMode === 1 ? 0.05 : 0.0016)), (ev.clientX - r.left) / r.width, (ev.clientY - r.top) / r.height);
   }
@@ -728,8 +805,14 @@ export class PlanUi {
     // Lage im Rahmen (der Ausschnitt verschiebt und vergrössert die Fläche): das Fenster steht neben dem Sensor und klappt zur Mitte hin
     const v = this.viewOf(floor);
     const [sx, sy] = PlanUi.tfMap(floor.tf, H).fwd([mk.x, mk.y]);
-    const fx = v.x + (sx / 1000) * v.z;
-    const fy = v.y + (sy / H) * v.z;
+    let fx = v.x + (sx / 1000) * v.z;
+    let fy = v.y + (sy / H) * v.z;
+    // In 3D (2.2.0): die projizierte Stelle des Sensors
+    if (this._d3?.floor === floor && this.p3) {
+      const a = this._d3.at.get(mk.e);
+      const pr = a && this.p3.project(this.p3.camera(this.cam(floor), H, 1000 / H, this._grow, this._top3d()).vp, H, a[0], a[1], a[2] * this._grow);
+      if (pr) [fx, fy] = pr;
+    }
     const flip = `${fx > 0.5 ? "flip-x" : ""} ${fy > 0.55 ? "flip-y" : ""}`;
     // Nur der Anzeigename (1.136.0, Wunsch des Nutzers 2026-12-04; bis 1.135.x stand der Name des Sensors klein darunter): wer den Namen von Home
     // Assistant sucht, findet ihn mit "Öffnen" im Kopf der Sensoransicht
@@ -1137,20 +1220,37 @@ export class PlanUi {
         return `<span class="ag-pl-rlab ${anchor === "mid" ? "" : `a-${anchor}`} ${["s", "l", "xl"].includes(room.size || floor.size) ? `z-${room.size || floor.size}` : ""} ${drag ? "mv" : ""} ${o.labelCls?.(room) || ""}" ${drag} style="${pct(x, y)}">${esc(room.name)}</span>`;
       }).join("")
       : "";
+    const marks = this._marksHtml(floor, o, (mk) => pct(mk.x, mk.y));
+    const load = floor.image && img === "loading" ? `<span class="ag-pl-load" aria-hidden="true">${ic("refresh", 22)}</span>` : "";
+    const hasTip = !o.edit && !o.replay && this.tip && floor.marks.some((mk) => mk.e === this.tip) ? "has-tip" : "";
+    const stageCls = `ag-pl-stage ${opts.dark ? "dk" : ""} ${noImg ? "noimg" : ""} ${hasTip} ${o.edit ? `edit t-${o.tool || "select"} ${o.drawing ? "drawing" : ""}` : ""}`;
+    return `<div class="${stageCls}" style="aspect-ratio: 1000 / ${H}; --plh: ${H};${o.view ? `/*v*/${PlanUi.viewStyle(o.view)}` : ""}" ${o.edit ? "data-pe-stage" : ""} role="group" aria-label="${esc(this._t("plStageLabel", { floor: floor.name }))}">
+      ${load}<div class="ag-pl-layer ${PlanUi.tfStyle(floor.tf, H) ? "tf" : ""}" data-pl-layer style="${PlanUi.layerStyle(floor.tf, H)}">${url ? `<img class="ag-pl-img" src="${esc(url)}" alt="" draggable="false">` : ""}
+      <svg viewBox="0 0 1000 ${H}" preserveAspectRatio="none" aria-hidden="true">${grid}${rooms}${o.svgExtra || ""}</svg>${labels}${marks}${o.extra || ""}</div></div>`;
+  }
+
+  // Sensoren der Fläche (2D und 3D, 2.2.0): pos(mk) liefert den Stil der Lage oder null (nicht zu sehen)
+  _marksHtml(floor, o, pos) {
+    const h = this.host;
+    const opts = h.list.view.plan;
+    const m = o.model;
+    const rp = o.replay;
     // Ausnahmen der Wartungsmeldungen (1.158.0, Wunsch des Nutzers 2026-12-06): ein Sensor, für den "Sensor nicht erreichbar" oder "Batterie
     // schwach" nicht gemeldet wird, zeigt die Marke gedämpft (Klasse quiet); Farbe und Form bleiben, nur das Gewicht sinkt. Ohne Daten (Karte
     // fürs Dashboard) nie gedämpft.
     const ex = h._data?.notify?.exclude || {};
     const noOffline = new Set(Array.isArray(ex.sensor_unavailable) ? ex.sensor_unavailable : []);
     const noBattery = new Set(Array.isArray(ex.battery_low) ? ex.battery_low : []);
-    const marks = floor.marks.map((mk) => {
+    return floor.marks.map((mk) => {
+      const at = pos(mk);
+      if (at === null) return "";
       const name = h._name(mk.e);
       if (rp) {
         const kind = rp.mark(mk.e);
         const showName = mk.label === "on" || (mk.label !== "off" && opts.names);
-        const labelHtml = showName ? `<span class="ag-pl-mlab" style="${pct(mk.x, mk.y)}">${esc(mk.name || name)}</span>` : "";
+        const labelHtml = showName ? `<span class="ag-pl-mlab" data-pl-for="${esc(mk.e)}" style="${at}">${esc(mk.name || name)}</span>` : "";
         const text = [mk.name || name, rp.label(mk.e)].filter(Boolean).join(", ");
-        return `<span class="ag-pl-mk ${kind}" style="${pct(mk.x, mk.y)}" data-rp-mark="${esc(mk.e)}" role="img" aria-label="${esc(text)}" title="${esc(text)}">${ic(this.markIcon(mk.e, kind === "gone", true), 18)}${rp.badge(mk.e)}</span>${labelHtml}`;
+        return `<span class="ag-pl-mk ${kind}" style="${at}" data-rp-mark="${esc(mk.e)}" role="img" aria-label="${esc(text)}" title="${esc(text)}">${ic(this.markIcon(mk.e, kind === "gone", true), 18)}${rp.badge(mk.e)}</span>${labelHtml}`;
       }
       const r = m?.byId.get(mk.e);
       const kind = o.edit ? "" : r ? m.state.get(mk.e)?.kind || "" : "orphan";
@@ -1172,15 +1272,9 @@ export class PlanUi {
       const attr = o.edit ? `data-pe-mark="${esc(mk.e)}"` : r ? `data-pv="mark" data-entity="${esc(mk.e)}" aria-haspopup="dialog" aria-expanded="${this.tip === mk.e}"` : "disabled";
       // Name am Sensor (seit 1.120.0): der Anzeigename des Plans, sonst der Name des Sensors; "on"/"off" am Sensor übersteuert die Einstellung der Ansicht
       const showName = mk.label === "on" || (mk.label !== "off" && opts.names);
-      const labelHtml = showName ? `<span class="ag-pl-mlab ${picked}" style="${pct(mk.x, mk.y)}">${esc(mk.name || name)}</span>` : "";
-      return `<button type="button" class="${cls}" style="${pct(mk.x, mk.y)}" ${attr} aria-label="${esc(text)}" title="${esc(text)}">${icon}${bat}</button>${labelHtml}`;
+      const labelHtml = showName ? `<span class="ag-pl-mlab ${picked}" data-pl-for="${esc(mk.e)}" style="${at}">${esc(mk.name || name)}</span>` : "";
+      return `<button type="button" class="${cls}" style="${at}" ${attr} aria-label="${esc(text)}" title="${esc(text)}">${icon}${bat}</button>${labelHtml}`;
     }).join("");
-    const load = floor.image && img === "loading" ? `<span class="ag-pl-load" aria-hidden="true">${ic("refresh", 22)}</span>` : "";
-    const hasTip = !o.edit && !o.replay && this.tip && floor.marks.some((mk) => mk.e === this.tip) ? "has-tip" : "";
-    const stageCls = `ag-pl-stage ${opts.dark ? "dk" : ""} ${noImg ? "noimg" : ""} ${hasTip} ${o.edit ? `edit t-${o.tool || "select"} ${o.drawing ? "drawing" : ""}` : ""}`;
-    return `<div class="${stageCls}" style="aspect-ratio: 1000 / ${H}; --plh: ${H};${o.view ? `/*v*/${PlanUi.viewStyle(o.view)}` : ""}" ${o.edit ? "data-pe-stage" : ""} role="group" aria-label="${esc(this._t("plStageLabel", { floor: floor.name }))}">
-      ${load}<div class="ag-pl-layer ${PlanUi.tfStyle(floor.tf, H) ? "tf" : ""}" data-pl-layer style="${PlanUi.layerStyle(floor.tf, H)}">${url ? `<img class="ag-pl-img" src="${esc(url)}" alt="" draggable="false">` : ""}
-      <svg viewBox="0 0 1000 ${H}" preserveAspectRatio="none" aria-hidden="true">${grid}${rooms}${o.svgExtra || ""}</svg>${labels}${marks}${o.extra || ""}</div></div>`;
   }
 
   // Fusszeile der Karte: Legende links, "Plan bearbeiten" rechts (am Handy darunter in einer eigenen Zeile); ohne Knopf (Karte fürs Dashboard) nur die Legende
@@ -1236,10 +1330,14 @@ export class PlanUi {
       : `<button class="ag-btn ag-toolbtn ag-pl-ctlbtn ag-pl-editbtn${penOnly ? " icon" : ""}" data-pv="edit"${penOnly ? "" : " data-fit"} title="${t("plEditTitle")}" aria-label="${t("plEditTitle")}">${ic("pencil", 18)}${penOnly ? "" : `<span>${t("plEditTitle")}</span>`}</button>`;
     if (this.tip && !floor.marks.some((mk) => mk.e === this.tip)) this.tip = null;
     const view = this.viewOf(floor);
+    // 3D (2.2.0): gezeigt, sobald das Modell aus dem Planbild gerechnet ist; bis dahin die 2D-Fläche mit dem Zeichen "lädt"
+    const d3 = this.shown3d(floor) ? this.geo(floor) : null;
+    const wait3d = !d3 && !this._swOn() && this.mode(floor) === "3d" && this.geoState(floor) === "loading";
+    if (!d3) this._d3 = null;
     const lock = `<button class="ag-iconbtn ag-pl-lock ${this.unlocked ? "on" : ""} ${this._lockMoving() === null ? "" : "go"}" ${this._lockMoving() === null ? "" : `style="--lk-d:-${this._lockMoving()}ms"`} data-pv="lock" aria-pressed="${this.unlocked}" title="${t(this.unlocked ? "plLockClose" : "plLockOpen")}" aria-label="${t(this.unlocked ? "plLockClose" : "plLockOpen")}">${this._lockIcon()}</button>`;
     const zoom = this.unlocked
       ? `<div class="ag-pl-zoom" data-pv-zoom role="group" aria-label="${t("plZoom")}"><button class="ag-iconbtn" data-pv="zoom-out" title="${t("plZoomOut")}" aria-label="${t("plZoomOut")}">${ic("minus", 20)}</button>
-        <label class="ag-pl-zoomin" title="${t("plZoomValue")}"><input type="text" inputmode="numeric" maxlength="4" autocomplete="off" data-pv="zoom-value" data-pv-part="zoomlabel" value="${Math.round(view.z * 100)}" aria-label="${t("plZoomValue")}"><span>%</span></label><button class="ag-iconbtn" data-pv="zoom-in" title="${t("plZoomIn")}" aria-label="${t("plZoomIn")}">${ic("plus", 20)}</button>
+        <label class="ag-pl-zoomin" title="${t("plZoomValue")}"><input type="text" inputmode="numeric" maxlength="4" autocomplete="off" data-pv="zoom-value" data-pv-part="zoomlabel" value="${d3 ? Math.round(this.cam(floor).z / 10) : Math.round(view.z * 100)}" aria-label="${t("plZoomValue")}"><span>%</span></label><button class="ag-iconbtn" data-pv="zoom-in" title="${t("plZoomIn")}" aria-label="${t("plZoomIn")}">${ic("plus", 20)}</button>
         <button class="ag-iconbtn" data-pv="zoom-fit" title="${t("plZoomFit")}" aria-label="${t("plZoomFit")}">${ic("fit", 20)}</button></div>`
       : "";
     // Entsperrt: Ausschnitt auf diesem Gerät merken (seit 1.139.0; seit 1.185.0 in der Zeile unter dem Plan statt neben den Stockwerken), ohne Änderung gesperrt
@@ -1253,12 +1351,23 @@ export class PlanUi {
       ? `<div class="ag-pl-zoom ag-pl-zoomghost" aria-hidden="true" inert><span class="ag-iconbtn">${ic("minus", 20)}</span><span class="ag-pl-zoomin"><input type="text" tabindex="-1" value="100" readonly><span>%</span></span><span class="ag-iconbtn">${ic("plus", 20)}</span><span class="ag-iconbtn">${ic("fit", 20)}</span></div>`
       : "";
     const ctl = zoom || keep || edit ? `<div class="ag-pl-ctl">${zoom || ghost}<span class="ag-pl-ctlbtns">${keep}${edit}</span></div>` : "";
+    // Bei offenem Schloss und mit 3D-Modell eine zweite Zeile: Reiterleiste "2D | 3D" und in 3D der Wandmodus (je Gerät gemerkt)
+    let ctl3d = "";
+    if (this.unlocked && this.can3d(floor)) {
+      const is3d = this.mode(floor) === "3d";
+      const tab = (pv, v, on, icon, label) => `<button role="tab" data-pv="${pv}" data-v="${v}" class="${on ? "on" : ""}" aria-selected="${on}">${ic(icon, 18)}<span>${t(label)}</span></button>`;
+      const dim = `<div class="ag-seg small ag-pl-dim" role="tablist" data-seg="pldim" aria-label="${t("pl3dMode")}">${tab("dim", "2d", !is3d, "map2d", "pl2d")}${tab("dim", "3d", is3d, "cube", "pl3d")}</div>`;
+      const walls = is3d
+        ? `<div class="ag-seg small ag-pl-walls ${narrow ? "ag-pl-stack" : ""}" role="tablist" data-seg="plwalls" aria-label="${t("plWalls")}">${tab("walls", "front", this.walls3d === "front", "cubeScan", narrow ? "plWallsFrontShort" : "plWallsFront")}${tab("walls", "full", this.walls3d === "full", "cube", "plWallsFull")}${tab("walls", "low", this.walls3d === "low", "wallLow", "plWallsLow")}</div>`
+        : "";
+      ctl3d = `<div class="ag-pl-ctl3d">${dim}${walls}</div>`;
+    }
     const missing = floor.image && this.img(floor.image) === "error" ? `<div class="ag-pl-note warn">${ic("alert", 18)}<span>${t("plMissingImage")}</span></div>` : "";
     const empty = !viewer && !floor.marks.length && !floor.rooms.length ? `<div class="ag-pl-note">${ic("info", 18)}<span><b>${t("plFloorEmpty")}</b> ${t("plFloorEmptyText")}</span></div>` : "";
     const frameH = Number(this._swFrameH(floor).toFixed(2));
     // data-pv="card": ein Klick auf eine leere Stelle der Karte hebt die Auswahl eines Raums auf (Wunsch des Nutzers 2026-12-01)
     const main = `<div class="ag-card ag-pl-card" data-pv="card"><div class="ag-pl-head ${this.unlocked ? "unl" : ""}"><div class="ag-pl-floors"><span class="ag-oav on" aria-hidden="true">${ic("layers", 20)}</span>${strip}</div><span class="ag-wf-btns ag-pl-headbtns">${lock}</span></div>
-      <div class="ag-pl-viewbox ${this.unlocked ? "free" : ""}" style="--plh: ${frameH}"><div class="ag-pl-view ${this.unlocked ? "free" : ""} ${PlanUi.viewIsDefault(view) ? "" : "zoomed"} ${this._swOn() ? "swiping" : ""}" data-pv-view style="aspect-ratio: 1000 / ${frameH}">${this._swOn() ? this._swTrack(floor, model, view) : this.stageHtml(floor, { model, view })}</div>${this._tipHtml(floor, model)}</div>${ctl}${missing}${empty}${viewer && this.host.planLegend === false ? "" : this._legend()}</div>`;
+      <div class="ag-pl-viewbox ${this.unlocked ? "free" : ""}" style="--plh: ${frameH}"><div class="ag-pl-view ${this.unlocked ? "free" : ""} ${d3 ? "d3" : PlanUi.viewIsDefault(view) ? "" : "zoomed"} ${this._swOn() ? "swiping" : ""}" data-pv-view style="aspect-ratio: 1000 / ${frameH}">${this._swOn() ? this._swTrack(floor, model, view) : d3 ? this._stage3dHtml(floor, model, d3) : this.stageHtml(floor, { model, view })}${wait3d ? `<span class="ag-pl-load ag-pl-3dwait" aria-hidden="true">${ic("refresh", 22)}</span>` : ""}</div>${this._tipHtml(floor, model)}</div>${ctl}${ctl3d}${missing}${empty}${viewer && this.host.planLegend === false ? "" : this._legend()}</div>`;
     if (viewer) return main;
     return `<div class="ag-pl-grid">${main}<div class="ag-pl-side">${this._roomCard(floor, model)}${this._activeCard(rows, model)}</div></div>`;
   }
@@ -1297,6 +1406,285 @@ export class PlanUi {
     const body = rows.length ? rows.map((r) => this._row(r, model)).join("") : `<div class="ag-pl-none ag-t2">${t("plRoomNone")}</div>`;
     return `<div class="ag-card ag-pl-box"><div class="ag-pl-boxhead"><span class="ag-oav on" aria-hidden="true">${ic(room.area ? "area" : "poly", 20)}</span><b title="${esc(room.name)}">${esc(room.name)}</b><span class="ag-pl-kind">${t(room.area ? "plKindArea" : "plKindZone")}</span>
       <button class="ag-iconbtn" data-pv="room-close" title="${t("close")}" aria-label="${t("close")}">${ic("close", 18)}</button></div><div class="ag-t2 ag-small">${t("plRoomSheetText")}</div>${body}</div>`;
+  }
+
+  // ----- 3D-Ansicht (2.2.0, Wunsch und Entscheide des Nutzers 2026-12-10, Mockup plan-3d-v1) -----
+  // Ein Stockwerk mit 3D-Modell startet in 3D (Standard des Stockwerks, im Editor festgelegt); bei offenem Schloss wechselt die Reiterleiste "2D | 3D".
+  // Darstellung, Blickwinkel und Zoom gehören zur Ansicht wie der Ausschnitt in 2D: "Ansicht speichern" merkt sie auf diesem Gerät, das Schloss stellt
+  // die gemerkte Ansicht wieder her. Nur im Panel, nie in der Karte fürs Dashboard. Das Modell zeigt nur an.
+
+  can3d(floor) {
+    return Boolean(this.host.viewer !== true && this.p3 && floor?.image && floor.model?.on && this.p3.webglOk());
+  }
+
+  _std3d(floor) {
+    return floor?.model?.std === "2d" ? "2d" : "3d";
+  }
+
+  _stdCam(floor) {
+    return this.p3 ? this.p3.clampCam(floor?.model?.cam || this.p3.CAM_DEFAULT) : { a: -30, t: 50, z: 1000 };
+  }
+
+  // Eigene Ansicht dieses Geräts, solange sie auf der Ansicht des Plans beruht (viewSig)
+  _own(floor) {
+    const own = floor && this.views[floor.id];
+    return own && (own.b || "") === PlanUi.viewSig(floor) ? own : null;
+  }
+
+  mode(floor) {
+    if (!this.can3d(floor)) return "2d";
+    const own = this._own(floor);
+    return own?.m === "2d" || own?.m === "3d" ? own.m : this._std3d(floor);
+  }
+
+  cam(floor) {
+    const own = this._own(floor);
+    return own?.c && this.p3 ? this.p3.clampCam(own.c) : this._stdCam(floor);
+  }
+
+  // Eigene Ansicht ändern (Ausschnitt in 2D, Darstellung m, Blickwinkel c). Was dem Standard des Stockwerks gleicht, wird nicht gemerkt
+  _putOwn(floor, patch) {
+    const base = this.baseView(floor);
+    const next = { ...(this._own(floor) || base), ...patch };
+    delete next.b;
+    if (next.m && (!this.p3 || next.m === this._std3d(floor))) delete next.m;
+    if (next.c && this.p3) {
+      const c = this.p3.clampCam(next.c), d = this._stdCam(floor);
+      if (Math.abs(c.a - d.a) < 0.5 && Math.abs(c.t - d.t) < 0.5 && Math.abs(c.z - d.z) < 0.5) delete next.c;
+      else next.c = c;
+    }
+    const plain = Math.abs(next.z - base.z) < 0.0005 && Math.abs(next.x - base.x) < 0.0005 && Math.abs(next.y - base.y) < 0.0005;
+    const sig = PlanUi.viewSig(floor);
+    if (plain && !next.m && !next.c) delete this.views[floor.id];
+    else this.views[floor.id] = sig ? { ...next, b: sig } : next;
+  }
+
+  // Modell aus dem Planbild (im Browser gerechnet, je Bild und Höhe einmal); null, solange es lädt oder wenn es nicht geht
+  geo(floor) {
+    if (!this.p3 || !floor?.image) return null;
+    const key = `${floor.image}|${floor.h}`;
+    const g = this._geos.get(key);
+    if (g) return g.state === "ready" ? g.model : null;
+    const url = this.img(floor.image);
+    if (!url || url === "loading" || url === "error") return null;
+    this._geos.set(key, { state: "loading" });
+    (async () => {
+      try {
+        const [{ grayOf }, { wallGrid }] = await Promise.all([import(`./planalign.js${V}`), import(`./planrooms.js${V}`)]);
+        const gray = await grayOf(url, 1000, floor.h);
+        const model = this.p3.detectModel(wallGrid(gray, 1000, floor.h));
+        this._geos.set(key, model && model.pieces.length ? { state: "ready", model } : { state: "error" });
+      } catch {
+        this._geos.set(key, { state: "error" });
+      }
+      this.host._renderList?.();
+      this.host.planEdit?.on3d?.();
+    })();
+    return null;
+  }
+
+  geoState(floor) {
+    if (!this.p3 || !floor?.image) return "none";
+    this.geo(floor);
+    return this._geos.get(`${floor.image}|${floor.h}`)?.state || "loading";
+  }
+
+  // Wird dieses Stockwerk gerade in 3D gezeigt (gewählt und das Modell ist da)?
+  shown3d(floor) {
+    return Boolean(floor && !this._swOn() && this.mode(floor) === "3d" && this.geo(floor));
+  }
+
+  // Art eines Sensors für seine Höhe im Modell
+  _kind3d(r) {
+    if (r?.lock) return "lock";
+    if (PlanUi.isMeasure(r?.id || "")) return "measure";
+    const dc = r?.info?.device_class;
+    if (["door", "garage_door", "opening"].includes(dc)) return "door";
+    if (dc === "window") return "window";
+    if (MOTION.has(dc)) return "motion";
+    if (["smoke", "gas", "carbon_monoxide", "heat"].includes(dc)) return "smoke";
+    if (dc === "moisture") return "water";
+    return "other";
+  }
+
+  // Farbe einer CSS-Variablen als rgb(...) (für die Zeichenfläche und WebGL)
+  _css(name, fallback) {
+    try {
+      let probe = this._probe;
+      if (!probe?.isConnected) {
+        probe = this._probe = document.createElement("span");
+        probe.style.display = "none";
+        this.host._root.appendChild(probe);
+      }
+      probe.style.color = `var(${name}, ${fallback})`;
+      return getComputedStyle(probe).color || fallback;
+    } catch {
+      return fallback;
+    }
+  }
+
+  // Fläche der 3D-Ansicht: die Zeichenfläche hängt das Panel nach dem Zeichnen hinein (mount3d), die Sensoren stehen darüber an ihrer projizierten Stelle
+  _stage3dHtml(floor, model, geo) {
+    const p = this.p3;
+    const H = floor.h || 750;
+    const fixed = p.applyFixes(geo, floor.model);
+    const wallCm = floor.model.h || p.WALL_H_DEFAULT;
+    const hs = p.heights(fixed, wallCm);
+    const { k, fwd } = p.tfFwd(floor.tf, H);
+    const at = new Map();
+    for (const mk of floor.marks) {
+      const [vx, vy] = fwd(mk.x, mk.y);
+      at.set(mk.e, [vx, vy, (p.sensorHeight(this._kind3d(model.byId.get(mk.e)), wallCm / 100) / fixed.mpu) * k]);
+    }
+    const rooms = (this.host.list.view.plan.rooms ? floor.rooms : floor.rooms.filter((room) => model.roomKind(room))).map((room) => ({ pts: room.pts, kind: model.roomKind(room) }));
+    this._d3 = {
+      floor, H, at, rooms, boxes: p.boxes(fixed, wallCm), cap: hs.low * k, top: hs.wall * k,
+      sig: JSON.stringify([floor.image, H, floor.tf || null, wallCm, floor.model.hide || [], floor.model.kinds || []]),
+    };
+    const camv = p.camera(this.cam(floor), H, 1000 / H, this._grow, this._top3d());
+    const pos = (mk) => this._at3d(camv, H, at.get(mk.e));
+    return `<div class="ag-pl-stage3d ${this.host.list.view.plan.dark ? "dk" : ""}" data-pl-3d style="aspect-ratio: 1000 / ${H}" role="group" aria-label="${esc(this._t("pl3dLabel", { floor: floor.name }))}">
+      <div class="ag-pl-3dmarks">${this._marksHtml(floor, { model }, pos)}</div></div>`;
+  }
+
+  // Oberkante des Modells für den Ausschnitt (im Wandmodus "Niedrig" die gekappte Höhe)
+  _top3d() {
+    const d = this._d3;
+    return d ? (this.walls3d === "low" ? Math.min(d.top, d.cap) : d.top) : 0;
+  }
+
+  _at3d(camv, H, a) {
+    if (!a) return null;
+    const pr = this.p3.project(camv.vp, H, a[0], a[1], a[2] * this._grow);
+    return pr && pr[2] < 1 ? `left:${(pr[0] * 100).toFixed(3)}%;top:${(pr[1] * 100).toFixed(3)}%` : null;
+  }
+
+  // Nach jedem Zeichnen der Übersicht: die bleibende Zeichenfläche an ihre Stelle hängen, Boden und Modell nur bei einer Änderung neu
+  mount3d(root) {
+    try {
+      const box = root?.querySelector?.("[data-pl-3d]");
+      if (!box || !this._d3 || !this.p3) {
+        this._d3live = false;
+        return;
+      }
+      if (!this.scene) this.scene = new this.p3.Scene3D();
+      if (!this.scene.ok) return;
+      if (this.scene.canvas.parentNode !== box) box.prepend(this.scene.canvas);
+      this._d3live = true;
+      this.scene.setModel(this._d3.boxes, this._d3.floor.tf, this._d3.H, this._d3.sig);
+      this._paint3dFloor();
+      this._draw3d(true);
+      if (this._growAnim || this._busy3d) this._loop3d();
+    } catch {
+      /* nur Anzeige: ohne Zeichner bleiben die Sensoren auf heller Fläche stehen */
+    }
+  }
+
+  _paint3dFloor() {
+    const d = this._d3;
+    const url = this.img(d.floor.image);
+    let im = null;
+    if (url && url !== "loading" && url !== "error") {
+      im = this._imgEls.get(url);
+      if (!im) {
+        im = new Image();
+        im.decoding = "async";
+        im.src = url;
+        this._imgEls.set(url, im);
+        im.decode().then(() => this.mount3d(this.host._root)).catch(() => {});
+      }
+      if (!im.complete || !im.naturalWidth) im = null;
+    }
+    const dark = Boolean(this.host.list.view.plan.dark && this.host.hasAttribute?.("dark"));
+    const motion = this._css("--ag-motion", "rgb(30, 136, 229)"), red = this._css("--ag-error", "rgb(219, 68, 55)"), line = this._css("--ag-text2", "rgb(120, 120, 120)");
+    const mix = (c, a) => c.replace("rgb(", "rgba(").replace(")", `, ${a})`);
+    const rooms = d.rooms.map((r) => {
+      const soft = r.kind.includes("soft");
+      if (r.kind.startsWith("alarm")) return { pts: r.pts, fill: mix(red, soft ? 0.15 : 0.42), stroke: red, width: soft ? 2 : 3 };
+      if (r.kind.startsWith("warn")) return { pts: r.pts, fill: mix(motion, soft ? 0.12 : 0.36), stroke: motion, width: soft ? 1.5 : 2.5 };
+      if (r.kind === "gone") return { pts: r.pts, fill: mix(line, 0.18), stroke: mix(line, 0.5), width: 1.5 };
+      return { pts: r.pts, fill: mix(line, 0.04), stroke: mix(line, 0.35), width: 1.5 };
+    });
+    const sig = JSON.stringify([d.floor.image, Boolean(im), dark, d.floor.tf || null, rooms]);
+    if (sig === this.scene.texSig) return;
+    this.scene.setFloor(this.p3.floorCanvas({ img: im, H: d.H, tf: d.floor.tf, dark, paper: dark ? "#1f2125" : "#fbfaf6", rooms }), sig);
+  }
+
+  // Ein Bild zeichnen und die Sensoren an ihre Stelle rücken (ohne die Übersicht neu zu zeichnen)
+  _draw3d(instant = false) {
+    const d = this._d3;
+    if (!this.scene?.ok || !d || !this._d3live) return false;
+    const floor = d.floor;
+    const dark = this.host.hasAttribute?.("dark");
+    const colors = {
+      side: dark ? "rgb(196, 201, 210)" : "rgb(238, 241, 245)",
+      top: dark ? "rgb(46, 50, 58)" : "rgb(74, 80, 89)",
+      edge: dark ? "rgb(96, 104, 116)" : "rgb(143, 152, 164)",
+      glass: this._css("--ag-primary", "rgb(30, 136, 229)"),
+      stem: this._css("--ag-text2", "rgb(120, 120, 120)"),
+    };
+    const stems = [...d.at.values()].filter((a) => a[2] > 1);
+    this._busy3d = this.scene.draw({ cam: this.cam(floor), grow: this._grow, walls: this.walls3d, cap: d.cap, top: this._top3d(), colors, stems, instant });
+    const camv = this.p3.camera(this.cam(floor), d.H, 1000 / d.H, this._grow, this._top3d());
+    for (const el of this.host._root.querySelectorAll(".ag-pl-card [data-pl-3d] .ag-pl-3dmarks > [data-entity], .ag-pl-card [data-pl-3d] .ag-pl-3dmarks > [data-pl-for]")) {
+      const style = this._at3d(camv, d.H, d.at.get(el.dataset.entity || el.dataset.plFor));
+      if (style === null) el.style.display = "none";
+      else {
+        el.style.display = "";
+        const [l, t] = style.split(";");
+        el.style.left = l.slice(5);
+        el.style.top = t.slice(4);
+      }
+    }
+    return this._busy3d;
+  }
+
+  _loop3d() {
+    if (this._raf3d) return;
+    const step = () => {
+      this._raf3d = 0;
+      const a = this._growAnim;
+      if (a) {
+        const p = Math.min(1, (performance.now() - a.t0) / a.dur);
+        this._grow = a.from + (a.to - a.from) * (p < 0.5 ? 4 * p * p * p : 1 - (-2 * p + 2) ** 3 / 2);
+        if (p >= 1) {
+          this._growAnim = null;
+          a.done?.();
+        }
+      }
+      const busy = this._draw3d();
+      if (this._growAnim || busy) this._raf3d = requestAnimationFrame(step);
+    };
+    this._raf3d = requestAnimationFrame(step);
+  }
+
+  // Übergang 2D <-> 3D: die Kamera kippt, die Wände wachsen aus dem Boden (zurück sinken sie)
+  _growTo(to, done) {
+    const dur = globalThis.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches ? 350 : 1000;
+    this._growAnim = { from: this._grow, to, t0: performance.now(), dur, done };
+    this._loop3d();
+  }
+
+  _setCam3(floor, c) {
+    this._putOwn(floor, { m: "3d", c });
+    const tip = this.host._root.querySelector(".ag-pl-card .ag-pl-tip");
+    if (tip) {
+      this.tip = null;
+      tip.remove();
+      this.host._root.querySelector(".ag-pl-card .ag-pl-stage3d")?.classList.remove("has-tip");
+    }
+    const label = this.host._root.querySelector(".ag-pl-card [data-pv-part=zoomlabel]");
+    if (label && !label.matches(":focus")) label.value = String(Math.round(this.cam(floor).z / 10));
+    this._draw3d();
+    this._paintKeep();
+    this._loop3d();
+  }
+
+  // Zurück zur gemerkten Ansicht dieses Geräts (sonst zum Standard des Stockwerks): Doppeltipp, Knopf "Einpassen"
+  _resetCam3(floor) {
+    const stored = this._loadViews()[floor.id];
+    const c = stored && (stored.b || "") === PlanUi.viewSig(floor) && stored.c ? stored.c : this._stdCam(floor);
+    this._setCam3(floor, c);
   }
 
   // ----- Ereignisse; true = erledigt -----
@@ -1349,10 +1737,42 @@ export class PlanUi {
       el.select?.();
     } else if (act === "zoom-in" || act === "zoom-out" || act === "zoom-fit") {
       const floor = this.current();
-      if (floor && this.unlocked) {
+      if (floor && this.unlocked && this.shown3d(floor)) {
+        const c = this.cam(floor);
+        this._setCam3(floor, { ...c, z: act === "zoom-fit" ? 1000 : c.z * (act === "zoom-in" ? 1.25 : 0.8) });
+      } else if (floor && this.unlocked) {
         if (act === "zoom-fit") this._setView(floor, { z: 1, x: 0, y: 0 });
         else this._zoomView(floor, act === "zoom-in" ? 1.25 : 0.8, 0.5, 0.5);
       }
+    } else if (act === "dim") {
+      // 2D oder 3D (2.2.0): nur bei offenem Schloss; gemerkt erst mit "Ansicht speichern", das Schloss stellt die gemerkte wieder her
+      const floor = this.current();
+      if (!floor || !this.can3d(floor)) return true;
+      const want = el.dataset.v === "3d" ? "3d" : "2d";
+      if (want === this.mode(floor)) return true;
+      this.tip = null;
+      if (want === "3d") {
+        this._putOwn(floor, { m: "3d" });
+        this._grow = 0;
+        this.host._renderList();
+        this._growTo(1);
+      } else if (this.shown3d(floor)) {
+        this._growTo(0, () => {
+          this._putOwn(floor, { m: "2d" });
+          this._grow = 1;
+          this.host._renderList();
+        });
+      } else {
+        this._putOwn(floor, { m: "2d" });
+        this.host._renderList();
+      }
+      this._paintKeep();
+    } else if (act === "walls") {
+      const v = el.dataset.v;
+      if (!["front", "full", "low"].includes(v)) return true;
+      this.walls3d = v;
+      this.host._savePref("plwalls", v);
+      this.host._renderList();
     } else if (act === "edit") {
       this.host.planEdit?.open();
     } else if (act === "floor") {

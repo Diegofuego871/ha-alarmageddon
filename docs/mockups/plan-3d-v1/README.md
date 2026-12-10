@@ -106,6 +106,14 @@ ruhig. Die Anweisung "grau gestrichelt" passt zur Form im 2D-Plan, nicht zur Mar
   und den Blickwinkel (Drehung, Neigung).
 - Erkannt wird jedes Mal neu im Browser; der Server dekodiert weiterhin nie ein Bild.
 
+## Korrekturen und Stufen (Entscheid des Nutzers 2026-12-10, umgesetzt in 2.2.0)
+
+- Korrigiert wird auf der flachen Karte im Editor, nie im gedrehten Modell.
+- **Stufe 1 (2.2.0):** Wandstücke ausblenden und die Art einer Öffnung ändern (Tür, Fenster, Durchgang, Wand); gespeichert als Punkte auf dem Bild
+  (`floor.model.hide`, `kinds`), Wandhöhe, Standard 2D oder 3D und Blickwinkel je Stockwerk.
+- **Stufe 2 (offen):** "Wand zeichnen", bewegte Sensoren (Türflügel, Kippfenster, Schloss, Rauch, Wasser, Bewegungskegel), Verknüpfungen Sensor ↔ Öffnung
+  von Hand, grösseres Modell am Handy, Stockwerke übereinander, Karte fürs Dashboard.
+
 ## Aufwand und Risiken
 
 - Eigener kleiner WebGL-Zeichner (Quader, Flächen, eine Textur, einfache Partikel), mit den Animationen rund 900 bis 1300 Zeilen.
