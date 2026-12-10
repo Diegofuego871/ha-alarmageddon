@@ -7,6 +7,12 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [2.1.3] - 2026-12-10
+
+### Behoben
+
+- Angedockt bleiben die Hauptreiter in der Leiste mit dem Menüknopf, bis man selbst nach oben scrollt (Bildschirmaufnahme des Nutzers): ein kürzerer Unterreiter (zum Beispiel "Überwachung" oder "Alarme" im Protokoll nach "Alle Ereignisse") oder eine Seite, die sich neu zeichnete, machte die Seite kürzer, der Browser setzte die Scrollstelle nach oben und die Reiter kamen wieder aus der Leiste. Die Seite bekommt jetzt noch vor dem nächsten Bild unten gerade so viel Platz, die Reiter bleiben in der Leiste.
+
 ## [2.1.2] - 2026-12-10
 
 ### Geändert
@@ -4022,6 +4028,7 @@ Erste Vorabversion: der Kern der Alarmanlage mit Unterstützung für Apple HomeK
 - **Neustart:** Zustand, Verzögerungen und Alarm laufen nach einem Neustart oder beim Ändern der Optionen weiter. Eine Eingangsverzögerung, die während des Neustarts abgelaufen ist, wird zum Alarm. Ein Sensor, der aus "nicht verfügbar" als offen zurückkommt, löst nicht aus.
 - **Sprachen:** Englisch und Deutsch.
 
+[2.1.3]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.1.3
 [2.1.2]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.1.2
 [2.1.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.1.1
 [2.1.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.1.0

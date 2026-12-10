@@ -3,6 +3,9 @@
 Einstieg für jede neue Claude-Code-Session. Zuerst diese Datei lesen, dann
 `CLAUDE.md`, `docs/CONCEPT.md`, `docs/LEARNINGS.md`, `docs/DESIGN.md`.
 
+- 2.1.3 (2026-12-10): angedockte Hauptreiter bleiben in der Leiste, bis die Person selbst nach oben scrollt (Bildschirmaufnahme: ein kürzerer Unterreiter im
+  Protokoll zog sie heraus, weil der Browser die Scrollstelle kürzte): `_dockHold`, `_dockPoint`, `_holdDock` (MutationObserver am Inhalt, vor dem nächsten Bild),
+  `_fitDockSpace` setzt die Stelle angedockt zurück. Suite `headtabs-e2e.mjs` (echte Fingertipps, Bild für Bild, Gegenprobe rot ohne Korrektur).
 - 2.1.2 (2026-12-10): Fenster am Handy 18 px unter der Statusleiste (`--ag-dt`), oben gerundet, Streifen darüber deckend in `--ag-bg` (`::backdrop`), Wunsch des Nutzers mit
   Bildschirmfoto. Kapsel der kleinen Reiter beim Andocken immer am gewählten Reiter (dunkles Viereck nach einem Wechsel, Bildschirmfotos). Suiten `ownpanel-e2e.mjs`,
   `headtabs-e2e.mjs`, Fenster "Ansicht" zeigt nur Spalten (Liste) oder Angaben (Karten), Suite `colsort-e2e.mjs`. Erwartungen "Vollbild" am Handy angepasst (`fullscreen`, `codes`, `notices`, `presetapply`, `sensor`, `replay`).

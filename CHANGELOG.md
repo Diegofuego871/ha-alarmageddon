@@ -7,6 +7,12 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.1.3] - 2026-12-10
+
+### Fixed
+
+- Once in the bar with the menu button, the main tabs stay there until you scroll back up yourself (screen recording of the user): choosing a shorter sub-tab (for example "Monitoring" or "Alarms" in the log after "All events"), or a page that drew itself again, shortened the page, the browser moved the scroll position up and the tabs came out of the bar again. The page now gets just enough room at the bottom before the next frame, and the tabs stay in the bar.
+
 ## [2.1.2] - 2026-12-10
 
 ### Changed
@@ -4022,6 +4028,7 @@ First pre-release: the alarm core with Apple HomeKit support. The graphical setu
 - **Restart:** state, delays and alarm continue after a restart or when the options change. An entry delay that ran out during the restart becomes an alarm. A sensor that comes back from "unavailable" as open does not trigger.
 - **Languages:** English and German.
 
+[2.1.3]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.1.3
 [2.1.2]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.1.2
 [2.1.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.1.1
 [2.1.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.1.0

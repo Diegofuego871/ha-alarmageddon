@@ -211,6 +211,9 @@ class AlarmageddonPanel extends HTMLElement {
     this._content.addEventListener("scroll", () => this._syncMini(), { passive: true });
     // Scrollt die Person selbst, gilt die Andockstelle eines Reiterwechsels nicht mehr (nie zurückspringen, _fitDockSpace)
     for (const type of ["touchstart", "wheel", "keydown", "pointerdown"]) this._content.addEventListener(type, () => (this._dockUntil = 0), { passive: true });
+    // Angedockt bleibt angedockt (2.1.3): wird der Inhalt kürzer (anderer Unterreiter, weniger Einträge), kürzt der Browser die Scrollstelle. Noch vor
+    // dem nächsten Bild (Mikroaufgabe nach dem Neuzeichnen oder dem Umschalten eines Bereichs, "hidden") bekommt der Inhalt unten Platz und die Stelle bleibt, wo die Reiter in der Leiste stecken.
+    if (typeof MutationObserver !== "undefined") new MutationObserver(() => this._holdDock()).observe(this._content, { childList: true, subtree: true, attributes: true, attributeFilter: ["hidden", "class"] });
     // Gleitende Kapsel der Reiterleisten (seg.js, seit 1.171.0 gemeinsam mit der Karte fürs Dashboard)
     this._segHandle = installSeg(this, this._root);
     // Wie auch immer der Code-Dialog schliesst (Abbrechen, Escape, Erfolg): Auswahl wieder nach dem echten Zustand
@@ -847,7 +850,7 @@ class AlarmageddonPanel extends HTMLElement {
     this._wizardPopup(this.wizard.active && !this.hasAttribute("narrow"));
     // Einrichtungsassistent (1.69.0): eigenes Gerüst statt Kopf und Reitern; die eingebetteten Ansichten zeichnen in seinen Platz (_view)
     this._content.classList.toggle("ag-wzc", this.wizard.active);
-    this._dockTop = 0; // die Andockstelle gilt nur für den Wechsel über die Kopfreiter (_dockTo)
+    if (!this._dockHold) this._dockTop = 0; // die Andockstelle gilt nur angedockt oder für den Wechsel über die Kopfreiter (_dockTo)
     this._renderMini();
     if (this.wizard.active) {
       this._lastHtml.delete(this._content);
@@ -1015,7 +1018,17 @@ class AlarmageddonPanel extends HTMLElement {
     if (reset) this._miniNat = null;
     if (!wrap) return;
     const show = Boolean(mini && big && this.hasAttribute("menu") && !this.wizard?.active);
-    const p = show ? this._miniProgress(big) : 0;
+    let p = show ? this._miniProgress(big) : 0;
+    // Angedockt und nur vom Browser gekürzt (Inhalt kürzer geworden, die Stelle steht ganz unten): wieder an die Andockstelle, nie herausfallen.
+    // Scrollt die Person selbst nach oben, steht die Stelle nicht ganz unten: dann lösen sich die Reiter wie immer.
+    if (p < 1 && this._dockHold) {
+      const c = this._content;
+      if (show && c.scrollTop >= c.scrollHeight - c.clientHeight - 1) {
+        this._holdDock();
+        p = this._miniProgress(big);
+      }
+      if (p < 1) this._dockHold = false;
+    }
     const parts = (seg) => [...seg.querySelectorAll(":scope > button")].map((b) => [b.querySelector("svg"), b.querySelector("span")]);
     if (!(p > 0)) {
       if (big) big.style.visibility = "";
@@ -1082,7 +1095,7 @@ class AlarmageddonPanel extends HTMLElement {
     }
     if (mini.hasAttribute("data-seg-hold")) {
       mini.removeAttribute("data-seg-hold");
-      // Angedockt: die Kapsel steht sofort am gewählten Reiter (2.1.3, Bildschirmfotos des Nutzers). seg.js allein liesse sie stehen, wenn ihre Fahrt nach
+      // Angedockt: die Kapsel steht sofort am gewählten Reiter (2.1.2, Bildschirmfotos des Nutzers). seg.js allein liesse sie stehen, wenn ihre Fahrt nach
       // einem Wechsel noch als laufend gilt: dann bliebe die Lage aus dem Einsaugen (ein dunkles Viereck unter der Leiste). Darum hier setzen und merken.
       if (pill && on) {
         const rect = { x: on.offsetLeft, y: on.offsetTop, w: on.offsetWidth, h: on.offsetHeight };
@@ -1099,6 +1112,31 @@ class AlarmageddonPanel extends HTMLElement {
     // Kein Nachfedern beim Andocken (2.1.1, Bildschirmaufnahme des Nutzers 2026-12-10: Hintergrund und Reiter federten um verschiedene Punkte und
     // verschoben sich kurz gegeneinander): angedockt steht alles still
     this._miniDocked = true;
+    // Angedockt bleibt angedockt (2.1.3, Bildschirmaufnahme des Nutzers 2026-12-10: nach dem Wechsel eines Unterreiters fielen die Reiter heraus)
+    if (!this._dockHold) {
+      this._dockHold = true;
+      this._dockTop = this._dockPoint();
+      this._fitDockSpace();
+    }
+  }
+
+  // Scrollstelle, an der die grossen Reiter ganz in der Leiste stecken
+  _dockPoint() {
+    const c = this._content;
+    const big = c?.querySelector(":scope > .ag-head > .ag-tabs");
+    if (!c || !big) return 0;
+    const off = big.getBoundingClientRect().top - c.getBoundingClientRect().top + c.scrollTop;
+    return Math.ceil(off - MINI_LEAD + big.offsetHeight * MINI_SPAN) + 1;
+  }
+
+  // Hält die Reiter angedockt: Platz unten auffüllen und eine gekürzte Scrollstelle zurücksetzen (nur angedockt und nur mit der Leiste)
+  _holdDock() {
+    const c = this._content;
+    if (!this._dockHold || !c || !this.hasAttribute("menu") || this.wizard?.active) return;
+    this._dockTop = this._dockPoint() || this._dockTop;
+    if (!this._dockTop) return;
+    this._fitDockSpace();
+    if (c.scrollTop < this._dockTop) c.scrollTop = this._dockTop;
   }
 
   // Scrollstelle, an der die grossen Reiter ganz in der Leiste stecken; der Inhalt bekommt unten so viel Platz, dass sie erreichbar ist
@@ -1106,8 +1144,7 @@ class AlarmageddonPanel extends HTMLElement {
     const c = this._content;
     const big = c?.querySelector(":scope > .ag-head > .ag-tabs");
     if (!c || !big || !this.hasAttribute("menu")) return;
-    const off = big.getBoundingClientRect().top - c.getBoundingClientRect().top + c.scrollTop;
-    this._dockTop = Math.ceil(off - MINI_LEAD + big.offsetHeight * MINI_SPAN) + 1;
+    this._dockTop = this._dockPoint();
     // Die neue Seite baut sich noch auf (Protokoll lädt, Kopf und Leisten messen nach): so lange setzt jedes Nachmessen die Stelle noch einmal
     this._dockUntil = Date.now() + 1200;
     const apply = () => {
@@ -1137,7 +1174,9 @@ class AlarmageddonPanel extends HTMLElement {
     const need = this._dockTop + c.clientHeight - (c.scrollHeight - sp.offsetHeight);
     const h = `${Math.max(0, Math.ceil(need))}px`;
     if (sp.style.height !== h) sp.style.height = h;
-    if (Date.now() < (this._dockUntil || 0) && c.scrollTop < this._dockTop) c.scrollTop = this._dockTop;
+    // Kurz nach einem Wechsel über die Leiste und solange die Reiter angedockt sind (2.1.3): ein Neuzeichnen leert den Inhalt kurz und nimmt den Platz
+    // unten mit, der Browser kürzt dabei die Scrollstelle; mit dem Platz kommt sie zurück
+    if ((this._dockHold || Date.now() < (this._dockUntil || 0)) && c.scrollTop < this._dockTop) c.scrollTop = this._dockTop;
   }
 
   _placePills(still = false) {

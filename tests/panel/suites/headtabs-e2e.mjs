@@ -18,6 +18,14 @@ for (const lang of ["de", "en"]) {
       menuRight: Math.round(r.querySelector('.ag-menubtn').getBoundingClientRect().right), contentTop: Math.round(c.getBoundingClientRect().top),
       pillOk: !!(pr && orr) && Math.abs(pr.left - orr.left) < 1.5 && Math.abs(pr.width - orr.width) < 1.5 && Math.abs(pr.top - orr.top) < 1.5 && Math.abs(pr.height - orr.height) < 1.5, p: big ? r.host._miniProgress(big) : -1,
       transforms: m ? [...m.querySelectorAll(':scope > button > svg, :scope > button > span')].map((x) => x.style.transform).filter(Boolean).length : -1, dock: r.host._dockTop || 0 }`);
+  // Echter Finger (CDP) statt Playwright: dessen Tippen scrollt ein klebendes Element erst ins Bild und damit die Seite nach oben
+  const finger = async (sel) => {
+    const [x, y] = await s.ev(`const b=r.querySelector('${sel}').getBoundingClientRect(); const o=frameElement ? frameElement.getBoundingClientRect() : { left: 0, top: 0 }; return [b.left + o.left + b.width / 2, b.top + o.top + b.height / 2]`);
+    const cdp = await s.ctx.newCDPSession(s.page);
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] });
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    await cdp.detach();
+  };
   const scrollTo = async (y) => {
     await s.ev(`const c=r.querySelector('.ag-content'); c.dispatchEvent(new Event('touchstart')); c.scrollTop = ${y}; return 1`); // wie ein Finger: zuerst berühren, dann scrollen
     await s.page.waitForTimeout(250);
@@ -63,7 +71,42 @@ for (const lang of ["de", "en"]) {
   const top = await s.ev("const c=r.querySelector('.ag-content'); return c.querySelector('.ag-log-seg').getBoundingClientRect().top - c.getBoundingClientRect().top");
   check(`${lang}: die Seite beginnt oben: der erste Inhalt unter den Reitern steht direkt unter der Leiste`, top > -2 && top < 40, String(top));
 
-  // Wechsel über die Leiste, während die Kapsel noch gleitet und die Reiter kurz nicht ganz angedockt sind (2.1.3, Bildschirmfotos des Nutzers: ein schwarzes
+  // ----- Angedockt bleibt angedockt (2.1.3, Bildschirmaufnahme des Nutzers 2026-12-10): ein kürzerer Inhalt zieht die Reiter nie aus der Leiste -----
+  await finger('[data-log="pane"][data-pane="events"]');
+  await s.page.waitForTimeout(500);
+  const deep = await s.ev("const c=r.querySelector('.ag-content'); return c.scrollHeight - c.clientHeight");
+  await s.ev(`const c=r.querySelector('.ag-content'); c.dispatchEvent(new Event('touchstart')); c.scrollTop = ${deep}; return 1`);
+  await s.page.waitForTimeout(300);
+  for (const pane of ["watch", "alarms"]) {
+    // Bild für Bild nach dem Tipp: kein einziges Bild ohne angedockte Reiter
+    await s.ev(`window.__dockFrames = []; const c=r.querySelector('.ag-content'); const big=c.querySelector(':scope > .ag-head > .ag-tabs');
+      const tick = () => { window.__dockFrames.push(Math.round(r.host._miniProgress(big) * 100)); if (window.__dockFrames.length < 30) requestAnimationFrame(tick); }; requestAnimationFrame(tick); return 1`);
+    await finger(`[data-log="pane"][data-pane="${pane}"]`);
+    await s.page.waitForTimeout(700);
+    a = await state();
+    const frames = await s.ev("return window.__dockFrames");
+    check(`${lang}: weit unten in "Alle Ereignisse", dann Unterreiter "${pane}" (kürzer): die Reiter bleiben in der Leiste, in jedem Bild`, a.p === 1 && a.on && a.st >= a.dock && a.dock > 0 && frames.every((v) => v === 100), J({ a, frames }));
+    await finger('[data-log="pane"][data-pane="events"]');
+    await s.page.waitForTimeout(400);
+    await s.ev(`const c=r.querySelector('.ag-content'); c.dispatchEvent(new Event('touchstart')); c.scrollTop = c.scrollHeight - c.clientHeight; return 1`);
+    await s.page.waitForTimeout(300);
+  }
+  // Ein Neuzeichnen mit kürzerem Inhalt (der Inhalt wird kurz leer) zieht sie ebenso nie heraus
+  await s.ev("r.host._render(); return 1");
+  await s.page.waitForTimeout(500);
+  a = await state();
+  check(`${lang}: Neuzeichnen der Seite, angedockt: die Reiter bleiben in der Leiste`, a.p === 1 && a.on && a.st >= a.dock, J(a));
+  // Scrollt die Person selbst nach oben, lösen sich die Reiter wie immer
+  await finger('[data-log="pane"][data-pane="watch"]');
+  await s.page.waitForTimeout(500);
+  const d0 = await s.ev("return r.host._dockTop");
+  await scrollTo(d0 - Math.round(h * 0.5));
+  a = await state();
+  check(`${lang}: selbst nach oben gescrollt: die Reiter kommen wieder heraus, nichts zieht zurück`, a.p < 1 && a.st === d0 - Math.round(h * 0.5), J(a));
+  await scrollTo(d0 + 2);
+  await s.page.waitForTimeout(200);
+
+  // Wechsel über die Leiste, während die Kapsel noch gleitet und die Reiter kurz nicht ganz angedockt sind (2.1.2, Bildschirmfotos des Nutzers: ein schwarzes
   // Viereck unter der Leiste blieb stehen, die Kapsel stand nicht beim gewählten Reiter): danach sitzt die Kapsel genau am gewählten Reiter
   for (const [from, to] of [["log", "overview"], ["overview", "log"]]) {
     await s.tap(`.ag-tabmini [data-tab="${from}"]`);
@@ -95,6 +138,16 @@ for (const lang of ["de", "en"]) {
   await s.page.waitForTimeout(900);
   a = await state();
   check(`${lang}: Loslassen wählt "Konfig.", die Seite steht wieder an der Andockstelle`, a.tab === "config" && a.st === a.dock && a.p === 1 && a.on && a.pillOk, J(a));
+
+  // Unterreiter der Konfiguration, weit unten gewählt (2.1.3): die Reiter bleiben in der Leiste, die neue Seite beginnt an der Andockstelle
+  await s.ev(`const c=r.querySelector('.ag-content'); c.dispatchEvent(new Event('touchstart')); c.scrollTop = c.scrollHeight; return 1`);
+  await s.page.waitForTimeout(300);
+  for (const sub of ["system", "sensors"]) {
+    await finger(`[data-sub="${sub}"]`);
+    await s.page.waitForTimeout(700);
+    a = await state();
+    check(`${lang}: Unterreiter "${sub}" der Konfiguration weit unten gewählt: die Reiter bleiben in der Leiste`, a.p === 1 && a.on && a.st >= a.dock && a.dock > 0, J(a));
+  }
 
   // ----- Zurück nach oben: die Reiter kommen wieder heraus -----
   await scrollTo(0);
