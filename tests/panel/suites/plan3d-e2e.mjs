@@ -255,6 +255,21 @@ for (const mobile of [false, true]) {
   await s.tap('[data-pe="m3-open"]');
   check(`${tag}: das Fenster öffnet über dem Plan-Editor, die Karte ist bereit`, await s.waitFor("return !!r.querySelector('#ag-pl3d[open] canvas.ag-p3-map') && r.host.plan3dEdit.geoState()==='ready'", 8000));
   await s.page.waitForTimeout(400);
+  // 2.3.1 (Meldung des Nutzers 2026-12-10: am iPhone war die Karte sehr klein): der erste Ausschnitt zeigt das Modell, nicht das ganze Bild;
+  // am Handy ist die Karte so breit wie das Fenster und so hoch, wie das Modell braucht
+  const fit = await s.ev(`const p=r.host.plan3dEdit; const M=p.model(); const [x0,y0,x1,y1]=p._contentBox(M); const t=p._xf(); const c=r.querySelector('canvas.ag-p3-map').getBoundingClientRect(); const d=r.querySelector('#ag-pl3d').getBoundingClientRect();
+    return { z: p.view.z, fillW: (x1-x0)*t.s/t.w, fillH: (y1-y0)*t.s/t.h, cw: c.width, dw: d.width, ch: c.height, ih: innerHeight, sub: !!r.querySelector('#ag-pl3d .ag-pl-sub'), inside: t.ox + x0*t.s >= -1 && t.oy + y0*t.s >= -1 && t.ox + x1*t.s <= t.w + 1 && t.oy + y1*t.s <= t.h + 1 }`);
+  check(`${tag}: Fenster: der Ausschnitt passt das Modell ein (eine Seite füllt die Karte fast ganz, nichts ragt hinaus)`, fit.inside && Math.max(fit.fillW, fit.fillH) > 0.9, J(fit));
+  if (mobile) {
+    check(`${tag}: Fenster am Handy: die Karte ist fast so breit wie das Fenster und so hoch, wie das Modell braucht, ohne Untertitel`, fit.cw >= fit.dw - 50 && fit.ch >= fit.cw * 0.74 && !fit.sub, J(fit));
+    // Ein hoher Grundriss mit viel Rand (wie beim Nutzer): die Karte wächst bis zur Werkzeugleiste, nie darunter
+    await s.ev("const p=r.host.plan3dEdit; p.__box=p._contentBox; p._contentBox=()=>[300,60,700,720]; p._fitted=false; p._vpH=0; p.render(); return 1");
+    await s.page.waitForTimeout(500);
+    const tall = await s.ev("const p=r.host.plan3dEdit; const vp=r.querySelector('[data-p3-vp]').getBoundingClientRect(), bar=r.querySelector('.ag-p3-tbar').getBoundingClientRect(); return { h: vp.height, gap: bar.top - vp.bottom, z: p.view.z }");
+    await s.ev("const p=r.host.plan3dEdit; p._contentBox=p.__box; delete p.__box; p._fitted=false; p._vpH=0; p.render(); return 1");
+    await s.page.waitForTimeout(500);
+    check(`${tag}: Fenster am Handy: ein hoher Grundriss füllt die Höhe bis zur Werkzeugleiste und ist hineingezoomt`, tall.h > 420 && tall.gap >= 0 && tall.gap < 30 && tall.z > 1.5, J(tall));
+  }
   const at = (x, y) => s.ev(`const c=r.querySelector('canvas.ag-p3-map'); c.scrollIntoView({block:'nearest'}); const b=c.getBoundingClientRect(); const o=frameElement?frameElement.getBoundingClientRect():{left:0,top:0}; const t=r.host.plan3dEdit._xf(); return [b.left+o.left+t.ox+${x}*t.s, b.top+o.top+t.oy+${y}*t.s]`);
   const jumps = [];
   const tapAt = async (x, y) => {

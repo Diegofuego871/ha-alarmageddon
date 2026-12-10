@@ -7,6 +7,12 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [2.3.1] - 2026-12-10
+
+### Behoben
+
+- Fenster "3D-Modell bearbeiten" am Handy: die Karte war sehr klein (Meldung des Nutzers mit einem Plan im Hochformat): sie behielt die Form des ganzen Planbilds und war auf 56 % der Bildschirmhöhe begrenzt. Die Karte öffnet jetzt auf dem Modell selbst (Wände, Öffnungen, gezeichnete Wände und Sensoren, ohne den leeren Rand des Bildes), am Handy ist sie so breit wie das Fenster und so hoch, wie das Modell braucht, bis zur Werkzeugleiste unten; der Untertitel fällt dort weg. Der Knopf "Modell einpassen" (vorher "Ganzen Plan zeigen") kehrt auch am Computer zu diesem Ausschnitt zurück.
+
 ## [2.3.0] - 2026-12-10
 
 ### Hinzugefügt
@@ -27,6 +33,8 @@ die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 - Korrekturen stehen wie bisher als Punkte auf dem Planbild und überstehen so eine neue Erkennung; der Server prüft jeden neuen Wert (Höhen, Wände, Verknüpfungen, "Auch dünne Linien"), alles gehört zum Backup.
 
 ## [2.2.1] - 2026-12-10
+
+Nicht veröffentlicht; enthalten in 2.3.0.
 
 ### Behoben
 
@@ -4063,8 +4071,8 @@ Erste Vorabversion: der Kern der Alarmanlage mit Unterstützung für Apple HomeK
 - **Neustart:** Zustand, Verzögerungen und Alarm laufen nach einem Neustart oder beim Ändern der Optionen weiter. Eine Eingangsverzögerung, die während des Neustarts abgelaufen ist, wird zum Alarm. Ein Sensor, der aus "nicht verfügbar" als offen zurückkommt, löst nicht aus.
 - **Sprachen:** Englisch und Deutsch.
 
+[2.3.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.3.1
 [2.3.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.3.0
-[2.2.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.2.1
 [2.2.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.2.0
 [2.1.3]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.1.3
 [2.1.2]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.1.2

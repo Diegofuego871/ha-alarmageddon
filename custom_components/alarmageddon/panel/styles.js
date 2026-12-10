@@ -3062,7 +3062,7 @@ dialog.ag-dlg#ag-plmark { width: min(560px, calc(100vw - 24px)); }
 .ag-p3-work { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(320px, 400px); gap: 14px; margin-top: 12px; }
 .ag-p3-rail { align-self: start; }
 .ag-p3-vp { position: relative; min-height: 0; border: 1px solid var(--ag-divider); border-radius: 18px; overflow: hidden; background: var(--ag-card); }
-:host([narrow]) .ag-p3-vp { aspect-ratio: 1000 / var(--p3h); max-height: 56vh; min-height: 240px; margin-top: 10px; }
+:host([narrow]) .ag-p3-vp { flex: none; aspect-ratio: 1000 / var(--p3h); max-height: 64vh; min-height: 260px; margin: 10px -10px 0; }
 .ag-p3-map { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: crosshair; }
 .ag-p3-hint { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); max-width: calc(100% - 24px); box-sizing: border-box; background: rgba(31, 35, 40, .84); color: #fff; border-radius: 14px; padding: 6px 12px; font-size: 12.5px; line-height: 1.35; text-align: center; pointer-events: none; }
 :host([narrow]) .ag-p3-hint { font-size: 12px; top: 8px; }

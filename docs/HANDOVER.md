@@ -3,6 +3,10 @@
 Einstieg für jede neue Claude-Code-Session. Zuerst diese Datei lesen, dann
 `CLAUDE.md`, `docs/CONCEPT.md`, `docs/LEARNINGS.md`, `docs/DESIGN.md`.
 
+- 2.3.1 (2026-12-10): Karte im Fenster "3D-Modell bearbeiten" am iPhone sehr klein (Meldung des Nutzers, Plan im Hochformat): `plan3dedit._contentBox` (Ausschnitt
+  aus Wänden, Öffnungen, gezeichneten Wänden, Sensoren), `_fitView` (erster Ausschnitt und Knopf "Modell einpassen"), `_fitHeight` (Handy: Höhe nach der Form des
+  Modells bis zur Werkzeugleiste, `_vpH` steht im HTML, nie eine Schleife), Untertitel am Handy weg. Suite `plan3d-e2e.mjs` (Ausschnitt, Handy breit und hoch). 2.2.1 wurde
+  nie getaggt (im CHANGELOG "Nicht veröffentlicht; enthalten in 2.3.0"). **Offen:** am iPhone mit dem echten Plan prüfen.
 - 2.3.0 (2026-12-10): **Paket 2 des 3D-Modells** (Mockup `plan-3d-v2`, Entscheide des Nutzers: Variante A, alles in einer Version, gebogene Linien als Zug, Höhe
   0,30 bis 4,00 m). Neues Modul `panel/plan3dedit.js` (Fenster `#ag-pl3d`), Kern `plan3d.js` (Wandzüge, Höhen, gezeichnete auch schräge Wände, Verknüpfungen, bewegte Teile,
   Ecken im Zeichner), Server `plans._floor_model` (heights, walls, links, thin, Zug-Punkte), Ansicht `plan.js` (`_dyn3d`, `_frame3d`, `_geoKey`). Tests `test_plans.py -k 2_3`,

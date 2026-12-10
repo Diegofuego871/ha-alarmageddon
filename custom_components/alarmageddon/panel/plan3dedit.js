@@ -67,6 +67,8 @@ export class Plan3dEditUi {
     this.box = null;
     this.pane = "map";
     this.view = { z: 1, cx: 500, cy: f.h / 2 };
+    this._fitted = false; // der erste Ausschnitt zeigt das Modell, nicht das ganze Bild (2.3.1)
+    this._vpH = 0;
     this.wallT = "in";
     this.cam = this.p3.clampCam(f.model.cam || this.p3.CAM_DEFAULT);
     this.active = true;
@@ -173,8 +175,10 @@ export class Plan3dEditUi {
       <b data-p3-part="zoom">${Math.round(this.view.z * 100)} %</b><button class="ag-btn ag-iconbtn" data-p3="zoom" data-v="1" title="${t("plZoomIn")}" aria-label="${t("plZoomIn")}">${ic("plus", 18)}</button>
       <button class="ag-btn ag-iconbtn" data-p3="fit" title="${t("p3Fit")}" aria-label="${t("p3Fit")}">${ic("fit", 18)}</button></div>`;
     // Am Handy steht der Hinweis unter der Karte (er deckte sonst ein Drittel davon ab)
+    // Am Handy folgt die Höhe der Karte der Form des Modells (_fitHeight); sie steht schon im HTML, sonst sprünge sie bei jedem Zeichnen
+    const vpH = this.narrow && this._vpH ? `;height:${this._vpH}px;aspect-ratio:auto;max-height:none` : "";
     const mapBox = this.narrow
-      ? `<div class="ag-p3-vp" data-p3-vp style="--p3h:${f.h}"><div data-p3-slot="map"></div>${spinner}</div><div class="ag-p3-underrow">${zoom}</div><p class="ag-t2 ag-small ag-p3-under" role="status">${t(this.linking ? "p3HintLink" : `p3Hint_${this.tool}`)}</p>`
+      ? `<div class="ag-p3-vp" data-p3-vp style="--p3h:${f.h}${vpH}"><div data-p3-slot="map"></div>${spinner}</div><div class="ag-p3-underrow">${zoom}</div><p class="ag-t2 ag-small ag-p3-under" role="status">${t(this.linking ? "p3HintLink" : `p3Hint_${this.tool}`)}</p>`
       : `<div class="ag-p3-vp" data-p3-vp style="--p3h:${f.h}"><div data-p3-slot="map"></div>${spinner}${hint}${zoom}</div>`;
     const prevBox = `<div class="ag-p3-prev" data-p3-prev style="aspect-ratio: 1000 / ${f.h}"><div data-p3-slot="prev"></div><span class="ag-p3-tag">${t("p3PrevTag")}</span></div>`;
     const side = `${this._selHtml(M)}${this._detectHtml(M)}${this._legendHtml()}`;
@@ -190,7 +194,7 @@ export class Plan3dEditUi {
     const tbar = this.narrow ? `<div class="ag-p3-tbar" role="toolbar">${tools.map(([k, icon, label]) => `<button class="${this.tool === k ? "on" : ""}" data-p3="tool" data-v="${k}" aria-pressed="${this.tool === k}">${ic(icon, 22)}<span>${t(label === "p3ToolDraw" ? "p3ToolDrawShort" : label)}</span></button>`).join("")}</div>` : "";
     const sideEl = dlg.querySelector("[data-p3-part=side]");
     const sideTop = sideEl?.scrollTop || 0, bodyTop = dlg.querySelector(".ag-dlg-body")?.scrollTop || 0;
-    this.host._setHtml(dlg, `<div class="ag-dlg-body ag-p3">${head}<div class="ag-pl-sub">${t("p3Sub")}</div>${body}</div>${tbar}<div class="ag-pl-foot ag-p3-foot" data-p3-part="foot">${this._footHtml()}</div>`);
+    this.host._setHtml(dlg, `<div class="ag-dlg-body ag-p3">${head}${this.narrow ? "" : `<div class="ag-pl-sub">${t("p3Sub")}</div>`}${body}</div>${tbar}<div class="ag-pl-foot ag-p3-foot" data-p3-part="foot">${this._footHtml()}</div>`);
     // Die Seitenleiste und der Inhalt behalten ihre Stelle (wie im Plan-Editor seit 2.2.1)
     const s2 = dlg.querySelector("[data-p3-part=side]");
     if (s2 && sideTop) s2.scrollTop = sideTop;
@@ -360,6 +364,54 @@ export class Plan3dEditUi {
     });
   }
 
+  // Ausschnitt mit allem, was zum Modell gehört (Wände, Öffnungen, gezeichnete Wände, Sensoren mit Öffnung); ohne Inhalt das ganze Bild
+  _contentBox(M) {
+    const H = this.floor()?.h || 750;
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    const add = (a, b, c, d) => {
+      x0 = Math.min(x0, a, c); y0 = Math.min(y0, b, d);
+      x1 = Math.max(x1, a, c); y1 = Math.max(y1, b, d);
+    };
+    for (const p of M?.pieces || []) add(p.x0, p.y0, p.x1, p.y1);
+    for (const op of M?.openings || []) add(op.x0, op.y0, op.x1, op.y1);
+    for (const w of M?.drawn || []) add(w.x0, w.y0, w.x1, w.y1);
+    for (const mk of this._marks()) add(mk.x, mk.y, mk.x, mk.y);
+    if (!(x1 - x0 > 20 && y1 - y0 > 20)) return [0, 0, 1000, H];
+    const pad = Math.max(12, 0.04 * Math.max(x1 - x0, y1 - y0));
+    return [Math.max(0, x0 - pad), Math.max(0, y0 - pad), Math.min(1000, x1 + pad), Math.min(H, y1 + pad)];
+  }
+
+  // Am Handy: so hoch, wie das Modell bei voller Breite braucht, höchstens bis zur Werkzeugleiste (ohne Rollen sichtbar), mindestens 260 px
+  _fitHeight(M) {
+    if (!this.narrow) return false;
+    const vp = this.dlg?.querySelector("[data-p3-vp]");
+    const body = this.dlg?.querySelector(".ag-dlg-body");
+    const w = vp?.clientWidth || 0;
+    if (!w || !body) return false;
+    const [x0, y0, x1, y1] = this._contentBox(M);
+    const top = vp.getBoundingClientRect().top - body.getBoundingClientRect().top + body.scrollTop;
+    const room = body.clientHeight - top - 10;
+    const want = Math.round(clamp(w * ((y1 - y0) / (x1 - x0)) * 1.04, 260, Math.max(260, room)));
+    if (Math.abs(want - this._vpH) <= 2) return false; // nie eine Schleife, auch wenn der Platz fehlt
+    this._vpH = want;
+    Object.assign(vp.style, { height: `${want}px`, aspectRatio: "auto", maxHeight: "none" });
+    return true;
+  }
+
+  // Ausschnitt auf das Modell (Knopf "Einpassen" und beim Öffnen)
+  _fitView(M) {
+    const cv = this.cv;
+    const H = this.floor()?.h || 750;
+    const w = cv?.clientWidth || 0, h = cv?.clientHeight || 0;
+    if (!w || !h) return false;
+    const [x0, y0, x1, y1] = this._contentBox(M);
+    const bs = Math.min(w / 1000, h / H) * 0.96;
+    const z = clamp((Math.min(w / (x1 - x0), h / (y1 - y0)) * 0.96) / bs, ZOOM[0], ZOOM[1]);
+    this.view = { z, cx: (x0 + x1) / 2, cy: (y0 + y1) / 2 };
+    this._paintZoom();
+    return true;
+  }
+
   // Lage der Karte: Planeinheit -> Bildschirmpunkt der Zeichenfläche
   _xf() {
     const cv = this.cv;
@@ -387,6 +439,14 @@ export class Plan3dEditUi {
       cv.height = Math.round(h * dpr);
     }
     const g = cv.getContext("2d");
+    if (!this._fitted) {
+      const M0 = this.model();
+      if (M0 && this._fitHeight(M0)) return requestAnimationFrame(() => this._drawMap());
+      if (M0 && this._fitView(M0)) {
+        this._fitted = true;
+        return this._drawMap();
+      }
+    }
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     g.clearRect(0, 0, w, h);
     g.fillStyle = this._css("--ag-card", "#fff");
@@ -906,7 +966,7 @@ export class Plan3dEditUi {
         this._drawMap();
         return true;
       case "fit":
-        this.view = { z: 1, cx: 500, cy: (this.floor()?.h || 750) / 2 };
+        if (!this._fitView(this.model())) this.view = { z: 1, cx: 500, cy: (this.floor()?.h || 750) / 2 };
         this._paintZoom();
         this._drawMap();
         return true;

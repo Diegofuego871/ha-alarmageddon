@@ -7,6 +7,12 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.3.1] - 2026-12-10
+
+### Fixed
+
+- Window "Edit 3D model" on the phone: the map was very small (report of the user with a plan in portrait format): it kept the shape of the whole plan image and was cut to 56 % of the screen height. The map now opens on the model itself (walls, openings, drawn walls and sensors, without the empty margin of the image), on the phone it is as wide as the window and as tall as the model needs, up to the tool bar at the bottom; the subtitle is left out there. The button "Fit model" (before "Show whole plan") returns to this section on the computer too.
+
 ## [2.3.0] - 2026-12-10
 
 ### Added
@@ -27,6 +33,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - Corrections are kept as points on the plan image, as before, so they survive a new detection; the server checks every new value (heights, walls, links, "thin lines too") and they are part of the backup.
 
 ## [2.2.1] - 2026-12-10
+
+Not released; included in 2.3.0.
 
 ### Fixed
 
@@ -4063,8 +4071,8 @@ First pre-release: the alarm core with Apple HomeKit support. The graphical setu
 - **Restart:** state, delays and alarm continue after a restart or when the options change. An entry delay that ran out during the restart becomes an alarm. A sensor that comes back from "unavailable" as open does not trigger.
 - **Languages:** English and German.
 
+[2.3.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.3.1
 [2.3.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.3.0
-[2.2.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.2.1
 [2.2.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.2.0
 [2.1.3]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.1.3
 [2.1.2]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.1.2
