@@ -31,7 +31,7 @@ for (const lang of ["de", "en"]) {
     check(`${tag}: Fenster "${t.title}": Aktion mit jetzigem Ort, Reiter der Modi (Abwesend gewählt), alle Phasen für "Gerät schalten"`, await dlg(`const m=[...d.querySelectorAll('.ag-xf-modes button')].map((b) => b.dataset.wf + (b.classList.contains('on') ? '*' : '')); const p=[...d.querySelectorAll('.ag-xf-p')].map((b) => b.dataset.phase);
       return d.querySelector('.ag-ttl').textContent.trim() === ${J(t.title)} && m.join() === 'xf-mode:home,xf-mode:away*,xf-mode:night,xf-mode:always' && p.join() === 'arming,armed,report,entry,alarm,end,disarmed' && /Abwesend|Away/.test(d.querySelector('.ag-xf-what').innerText)`));
     check(`${tag}: ohne gewählte Stelle sind "Verschieben" und "Kopieren" gesperrt`, await dlg("return d.querySelector('[data-wf=\"xf-move\"]').disabled && d.querySelector('[data-wf=\"xf-copy\"]').disabled"));
-    if (mobile) check(`${tag}: auf dem Handy füllt das Fenster den Bildschirm`, await dlg("const b=d.getBoundingClientRect(); return b.width >= innerWidth - 2 && b.height >= innerHeight - 2"));
+    if (mobile) check(`${tag}: auf dem Handy füllt das Fenster den Bildschirm`, await dlg("const b=d.getBoundingClientRect(); return b.width >= innerWidth - 2 && b.height >= innerHeight - 18 - 2 && Math.abs(innerHeight - b.bottom) <= 1"));
     await s.tap('#ag-xfer [data-wf="xf-cancel"]');
     check(`${tag}: "Abbrechen" schliesst und ändert nichts`, !(await s.ev("return r.getElementById('ag-xfer').open")) && J(await types("main")) === J(["notify", "action", "wait", "action", "sound"]));
 

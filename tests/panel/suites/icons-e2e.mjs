@@ -131,7 +131,7 @@ for (const lang of ["de", "en"]) {
       const p = await s.ev(`const d = r.getElementById('ag-presets').getBoundingClientRect(); const c = r.host._content; const cr = c.getBoundingClientRect(); const cs = getComputedStyle(c);
         const left = cr.left + parseFloat(cs.paddingLeft), width = cr.width - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
         return { d: [Math.round(d.left), Math.round(d.width), Math.round(d.height)], c: [Math.round(left), Math.round(width)], vw: innerWidth, vh: innerHeight, over: document.documentElement.scrollWidth > innerWidth + 1 }`);
-      const ok = mobile ? p.d[0] === 0 && p.d[1] === p.vw && Math.abs(p.d[2] - p.vh) <= 1 : Math.abs(p.d[0] - p.c[0]) <= 1 && Math.abs(p.d[1] - p.c[1]) <= 1;
+      const ok = mobile ? p.d[0] === 0 && p.d[1] === p.vw && Math.abs(p.d[2] - (p.vh - 18)) <= 1 : Math.abs(p.d[0] - p.c[0]) <= 1 && Math.abs(p.d[1] - p.c[1]) <= 1;
       check(`${tag}${mobile ? "" : ` ${w}px`}: Voreinstellungen ${mobile ? "über den ganzen Bildschirm" : "so breit wie das Panel dahinter und bündig"}`, ok && !p.over, J(p));
       await s.ev("r.getElementById('ag-presets').close(); return 1");
       await s.page.waitForTimeout(200);

@@ -258,7 +258,7 @@ for (const mobile of [false, true]) {
     const vh = await s.ev("return innerHeight");
     check(`${tag}: Editor: die Fusszeile ist ein eigenes Kind des Fensters und schliesst unten bündig ab (kein Spalt)`, foot && Math.abs(foot.b - dlg.b) < 1.5, JSON.stringify({ foot, dlg }));
     if (mobile) {
-      check(`${tag}: Editor: das Fenster füllt den Bildschirm bis ganz unten (kein Streifen mit dem Hintergrund)`, Math.abs(dlg.b - vh) < 1.5 && dlg.y <= 1, JSON.stringify({ dlg, vh }));
+      check(`${tag}: Editor: das Fenster füllt den Bildschirm bis ganz unten (kein Streifen mit dem Hintergrund)`, Math.abs(dlg.b - vh) < 1.5 && Math.abs(dlg.y - 18) <= 1, JSON.stringify({ dlg, vh })); // seit 2.1.2 18 px unter dem oberen Rand
       const btn = await rect("#ag-planedit .ag-pl-foot [data-pe=save]");
       const cnt = await rect("#ag-planedit .ag-pl-foot .ag-pl-cnt");
       // Seit 1.154.0 (Wunsch des Nutzers 2026-12-05): Zähler, Rückgängig und Wiederholen oben, Abbrechen und Speichern gleich breit darunter
