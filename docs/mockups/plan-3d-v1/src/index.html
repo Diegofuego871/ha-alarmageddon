@@ -416,7 +416,7 @@ footer { margin-top: 30px; color: var(--text2); font-size: 12.5px; }
             <div class="sect">
               <div class="h">Mit Sensoren verknüpft <small>automatisch erkannt</small></div>
               <ul class="links" id="links"></ul>
-              <p class="hint" id="linksHint">Nächste Öffnung passender Art bis 0,8 m. Von Hand ändern: später.</p>
+              <p class="hint" id="linksHint">Nächste Öffnung passender Art bis 0,8 m. Von Hand änderbar (im Mockup nur die Anzeige).</p>
             </div>
             <div class="sect">
               <div class="h">Standardansicht <small>für alle Geräte</small></div>
@@ -454,15 +454,16 @@ footer { margin-top: 30px; color: var(--text2); font-size: 12.5px; }
         <li>Je Stockwerk eigenes 3D an oder aus; gewechselt wird mit der Stockwerk-Leiste.</li>
         <li>Wandhöhe je Stockwerk einstellbar (2,00 bis 4,00 m, Standard 2,50 m).</li>
         <li>Zonen färben den Boden, Sensoren werden zu Dingen im Modell.</li>
+        <li>Wandmodus "Vorne durchsichtig" ist Standard, die Wahl wird je Gerät gemerkt.</li>
+        <li>Verknüpfung Sensor ↔ Öffnung automatisch, im Kapitel "3D-Modell" von Hand änderbar.</li>
       </ul>
     </div>
-    <div class="card"><h3>Später oder offen</h3>
+    <div class="card"><h3>Später</h3>
       <ul>
         <li>Mehrere Stockwerke übereinander (braucht die Lage der Planbilder zueinander).</li>
         <li>Karte fürs Dashboard: später.</li>
-        <li>Verknüpfung Sensor ↔ Öffnung von Hand ändern (heute automatisch).</li>
-        <li>Wandmodus "Vorne durchsichtig" als Standard, je Gerät gemerkt?</li>
         <li>Nachleuchten der Zonen: hier 3 Sekunden, im Panel der Wert der Ansicht ("Bewegung nachleuchten").</li>
+        <li>Am Handy: das Modell in 3D grösser zeigen, ohne dass der Rand abschneidet.</li>
       </ul>
     </div>
     <div class="card wide"><h3>So erscheint jede Art von Sensor im 3D</h3>
@@ -1523,7 +1524,7 @@ function renderEditor() {
   const linked = D.openings.filter((o) => o.sensors.length);
   const rest = D.openings.filter((o) => !o.sensors.length && o.kind !== "pass").length;
   $("#links").innerHTML = linked.map((o) => `<li><span class="ic" style="background:${o.kind === "door" ? "var(--door)" : "var(--win)"}"><svg class="i" viewBox="0 0 24 24">${ICON[o.kind === "door" ? "door" : "window"]}</svg></span><span><b>${o.name || "Öffnung"}</b><span class="arr">←</span>${o.sensors.map((s) => s.name).join(", ")}</span></li>`).join("") || '<li><span></span><span>Keine Öffnung mit Sensor.</span></li>';
-  $("#linksHint").textContent = `Nächste Öffnung passender Art bis ${f1(O.LINK * D.mpu)} m. ${rest} weitere Türen und Fenster ohne Sensor stehen ruhig. Von Hand ändern: später.`;
+  $("#linksHint").textContent = `Nächste Öffnung passender Art bis ${f1(O.LINK * D.mpu)} m. ${rest} weitere Türen und Fenster ohne Sensor stehen ruhig. Von Hand änderbar (im Mockup nur die Anzeige).`;
   $("#stdTxt").textContent = viewTxt(P.std);
   $("#hidN").textContent = P.model.hidden.size ? `${P.model.hidden.size} ausgeblendet · Antippen blendet wieder ein` : "Wandstück antippen: aus- oder einblenden";
   $("#showAll").disabled = !P.model.hidden.size;

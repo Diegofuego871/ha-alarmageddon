@@ -25,10 +25,11 @@ Bewegung, CO2) und "Vorführen". three.js r128 kommt im Mockup von cdnjs; im Pro
 4. **Wandhöhe einstellbar** je Stockwerk, Regler mit Zahlfeld, 2,00 bis 4,00 m, Standard 2,50 m, wirkt sofort. Türsturz (2,05 m) und Brüstung
    (0,90 m) bleiben fest, der Sturz nie höher als die Wand.
 5. **Zonen und lebendige Sensoren** (siehe unten).
+6. **Wandmodus:** "Vorne durchsichtig" ist Standard; die Wahl ("Vorne durchsichtig", "Ganz", "Niedrig") wird je Gerät gemerkt.
+7. **Verknüpfung Sensor ↔ Öffnung** entsteht automatisch und lässt sich im Kapitel "3D-Modell" von Hand ändern (andere Öffnung wählen oder lösen).
 
-Später oder offen: mehrere Stockwerke übereinander; Karte fürs Dashboard; Verknüpfung Sensor ↔ Öffnung von Hand ändern; ob der Wandmodus
-("Vorne durchsichtig", "Ganz", "Niedrig") je Gerät gemerkt wird; Dauer des Nachleuchtens (im Mockup 3 Sekunden, im Panel der Wert "Bewegung
-nachleuchten" der Ansicht).
+Später: mehrere Stockwerke übereinander; Karte fürs Dashboard. Vorschlag: das Nachleuchten der Zonen folgt dem Wert "Bewegung nachleuchten" der
+Ansicht (im Mockup verkürzt auf 3 Sekunden). Bei der Umsetzung zu lösen: am Handy ist das Modell in 3D klein, grösser gezoomt schneidet der Rand ab.
 
 ## Machbarkeit und Erkennung
 
@@ -52,7 +53,7 @@ weichen Kante an der Wand, sobald ein Sensor darin anspricht. Farben wie im 2D-P
 rot nur für Gefahr oder Alarm, orange nur für Wartung und ausgelöste Regeln der Überwachung. Die Fläche ist auch in 2D zu sehen.
 
 Ein Tür-, Fenster- oder Schloss-Sensor wird automatisch mit der nächsten Öffnung passender Art verknüpft (bis 0,8 m). Das Kapitel zeigt die
-Verknüpfungen ("Haustür ← Kontakt Haustür, Schloss Haustür"); von Hand ändern kommt später.
+Verknüpfungen ("Haustür ← Kontakt Haustür, Schloss Haustür") und lässt sie von Hand ändern (Entscheid 2026-12-10; im Mockup nur die Anzeige).
 
 | Art | Ort und Höhe | Ruhe | Ereignis, Animation | Störung |
 | --- | --- | --- | --- | --- |

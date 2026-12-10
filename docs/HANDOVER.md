@@ -8,8 +8,10 @@ Einstieg für jede neue Claude-Code-Session. Zuerst diese Datei lesen, dann
   `_fitDockSpace` setzt die Stelle angedockt zurück. Suite `headtabs-e2e.mjs` (echte Fingertipps, Bild für Bild, Gegenprobe rot ohne Korrektur).
   Dazu "Räume erkennen" mit Türerkennung (`planrooms.findDoors`, `clearDoors`, `shutDoors`; Bildschirmfotos des Nutzers: Schwenkfläche als Raum oder Keil),
   Wanddicke nach Fläche, freistehende lange Linien (Möbel) weg. Testpläne `lineArcs`, `userDoors` in `roomplans.mjs`, Suite `plrooms-e2e.mjs`.
-  In Arbeit für eine spätere Version (vom Nutzer separat freizugeben): Mockup `plan-3d-v1` (3D-Modell aus dem Planbild, Kapitel unter "Planbild", Umschalter 2D/3D bei
-  offenem Schloss); `wallGrid` liefert dafür schon `doors`.
+  3D-Ansicht (für eine spätere Version, Umsetzung erst nach Freigabe des Nutzers): Mockup `plan-3d-v1` mit allen Entscheiden vom 2026-12-10 im README
+  (Reiterleiste "2D | 3D" bei offenem Schloss, 3D gehört zur gemerkten Ansicht und zum Standard des Stockwerks, je Stockwerk an/aus, Wandhöhe 2 bis 4 m,
+  Zonen färben den Boden, Sensoren als animierte Dinge, Wandmodus "Vorne durchsichtig" Standard und je Gerät gemerkt, Verknüpfung Sensor ↔ Öffnung
+  automatisch und von Hand änderbar). `wallGrid` liefert dafür schon `doors`.
 - 2.1.2 (2026-12-10): Fenster am Handy 18 px unter der Statusleiste (`--ag-dt`), oben gerundet, Streifen darüber deckend in `--ag-bg` (`::backdrop`), Wunsch des Nutzers mit
   Bildschirmfoto. Kapsel der kleinen Reiter beim Andocken immer am gewählten Reiter (dunkles Viereck nach einem Wechsel, Bildschirmfotos). Suiten `ownpanel-e2e.mjs`,
   `headtabs-e2e.mjs`, Fenster "Ansicht" zeigt nur Spalten (Liste) oder Angaben (Karten), Suite `colsort-e2e.mjs`. Erwartungen "Vollbild" am Handy angepasst (`fullscreen`, `codes`, `notices`, `presetapply`, `sensor`, `replay`).
