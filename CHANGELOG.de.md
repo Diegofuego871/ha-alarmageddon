@@ -15,6 +15,7 @@ die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
 ### Behoben
 
+- **Regeln der Überwachung:** die Einheit-Felder von "Muss gelten seit" und "Alle" (Wiederholen) sind jetzt gleich breit (sie richteten sich nach ihren Optionen).
 - **Fenster "Ansicht" am Handy:** nach der Wahl "Übersicht" als Standardansicht rollt das Fenster verlässlich, bis die neue Wahl ganz zu sehen ist (mit dem grösseren Abstand unter den Knöpfen blieb es manchmal ein paar Pixel zu früh stehen).
 
 ## [2.7.0] - 2026-12-11

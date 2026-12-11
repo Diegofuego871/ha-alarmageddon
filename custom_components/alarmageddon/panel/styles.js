@@ -1867,6 +1867,7 @@ button.ag-sv-tag.alarm { background: var(--ag-error-soft); color: var(--ag-error
 .ag-mon-rule .ag-wf-line + .ag-wf-line { margin-top: 14px; }
 .ag-valnum { width: 96px; min-width: 0; flex: 0 0 auto; }
 .ag-num .ag-unit { min-width: 0; width: auto; margin-left: 6px; }
+.ag-mon-timesel .ag-num .ag-unit, #ag-mon .ag-num select.ag-unit { width: 9.5em; flex: none; } /* Einheit der Dauer und der Wiederholung gleich gross (2.8.1) */
 .ag-rpills { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
 :host([narrow]) .ag-mon-intro { flex-direction: column; align-items: stretch; }
 :host([narrow]) .ag-mon-intro .ag-btn { align-self: flex-start; }

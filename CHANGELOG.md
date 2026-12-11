@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- **Rules of the monitoring:** the unit fields of "Must hold for" and "Repeat every" are now equally wide (they depended on their options).
 - **Window "View" on the phone:** after choosing "Overview" as the standard view, the window now scrolls reliably until the new choice is fully visible (with the larger distance below the buttons it sometimes stopped a few pixels short).
 
 ## [2.7.0] - 2026-12-11
