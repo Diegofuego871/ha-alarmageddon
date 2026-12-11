@@ -3043,7 +3043,7 @@ dialog.ag-dlg#ag-plmark { width: min(560px, calc(100vw - 24px)); }
 .ag-pl-m3lab { font-weight: 500; }
 .ag-pl-m3stats { margin-top: 10px; font-size: 13px; color: var(--ag-text); font-variant-numeric: tabular-nums; }
 .ag-pl-m3scale { margin: 4px 0 0; }
-.ag-pl-m3prev { position: relative; width: 100%; border-radius: 12px; overflow: hidden; border: 1px solid var(--ag-divider); touch-action: none; cursor: grab;
+.ag-pl-m3prev { position: relative; width: 100%; height: min(240px, 34vh); border-radius: 12px; overflow: hidden; border: 1px solid var(--ag-divider); touch-action: none; cursor: grab;
   background: radial-gradient(120% 90% at 50% 30%, color-mix(in srgb, var(--ag-primary) 6%, var(--ag-card)), var(--ag-card)); }
 .ag-pl-m3prev:active { cursor: grabbing; }
 .ag-pl-m3std { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 10px; }

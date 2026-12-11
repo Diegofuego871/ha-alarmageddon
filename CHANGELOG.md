@@ -7,6 +7,12 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.5.1] - 2026-12-11
+
+### Changed
+
+- Plan editor, chapter "3D model": the preview is smaller (a fixed height of at most 240 px instead of the shape of the whole plan, which made it very tall for a plan in portrait format), and the switch "2D | 3D" under it is gone: it only chose how a floor starts and made no visible difference in the editor. A floor with a model always starts in 3D; "Use this angle" still sets the default angle (and also resets an older "starts in 2D"). With the lock open, the overview still switches between 2D and 3D.
+
 ## [2.5.0] - 2026-12-10
 
 ### Changed
@@ -4097,6 +4103,7 @@ First pre-release: the alarm core with Apple HomeKit support. The graphical setu
 - **Restart:** state, delays and alarm continue after a restart or when the options change. An entry delay that ran out during the restart becomes an alarm. A sensor that comes back from "unavailable" as open does not trigger.
 - **Languages:** English and German.
 
+[2.5.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.5.1
 [2.5.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.5.0
 [2.4.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.4.0
 [2.3.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.3.0

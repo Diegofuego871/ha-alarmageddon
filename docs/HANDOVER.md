@@ -3,6 +3,8 @@
 Einstieg für jede neue Claude-Code-Session. Zuerst diese Datei lesen, dann
 `CLAUDE.md`, `docs/CONCEPT.md`, `docs/LEARNINGS.md`, `docs/DESIGN.md`.
 
+- 2.5.1 (2026-12-11): Plan-Editor, Kapitel "3D-Modell": Vorschau feste Höhe `min(240px, 34vh)` (`.ag-pl-m3prev`), Schalter "Startet in" (`m3-std`, `pl3dStd`) entfernt (Meldung des
+  Nutzers mit Bildschirmfoto: ohne sichtbare Wirkung); `std` bleibt im Server (`MODEL_KEYS`), "Blickwinkel übernehmen" löscht es. Ein älteres `std: "2d"` lässt sich nur so zurücksetzen.
 - 2.5.0 (2026-12-10): Bereiche im 3D-Modell (Meldung des Nutzers mit Bildschirmfoto: eine schraffierte Treppe liess sich nicht entfernen, "Höchstens 200
   Korrekturen"): `floor.model.areas` [[x0, y0, x1, y1(, cm)]], Server `plans._model_area`, Kern `plan3d.applyFixes` (Höhe Zug < Bereich < Stück), `areaBox`,
   `addHideArea`, `setAreaHeight`, `showAreas`, `hiddenByArea`; Fenster `_eraseBox`, `_show`, `_asArea`, `_multiHeight` (mehrere Gruppen immer als Bereich).

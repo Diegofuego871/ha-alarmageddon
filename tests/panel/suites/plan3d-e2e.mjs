@@ -286,6 +286,9 @@ for (const mobile of [false, true]) {
   check(`${tag}: die Kennzahlen nennen die erkannte Tür, das Fenster und die Durchgänge`, /Türen 1 · Fenster 1/.test(await s.ev("return r.querySelector('[data-pe-part=m3stats]').textContent")), await s.ev("return r.querySelector('[data-pe-part=m3stats]').textContent"));
   await s.ev("const i=r.querySelector('input[type=number][data-pe=m3-h]'); i.value='2.8'; i.dispatchEvent(new Event('input',{bubbles:true})); i.dispatchEvent(new Event('change',{bubbles:true})); return 1");
   check(`${tag}: Wandhöhe 2,80 m im Entwurf (Zentimeter)`, (await s.ev("return r.host.planEdit.floor().model.h")) === 280);
+  // 2.5.1 (Meldung des Nutzers 2026-12-10): die Vorschau ist klein, der Schalter "Startet in" ist weg
+  const pv = await s.ev("const b=r.querySelector('[data-pe-m3prev]').getBoundingClientRect(); return { h: b.height, std: !!r.querySelector('[data-pe=m3-std], [data-seg=pl3dstd]'), cam: !r.querySelector('[data-pe=m3-cam]')?.disabled }");
+  check(`${tag}: Editor: die Vorschau ist höchstens 240 px hoch, ohne Schalter "Startet in", "Blickwinkel übernehmen" immer wählbar`, pv.h <= 241 && pv.h > 100 && !pv.std && pv.cam, J(pv));
   await drag("[data-pe-m3prev]", 100, -30);
   await s.tap('[data-pe="m3-cam"]');
   const f3 = await s.ev("return r.host.planEdit.floor().model");
