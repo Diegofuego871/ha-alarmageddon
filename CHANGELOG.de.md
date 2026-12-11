@@ -7,6 +7,16 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [2.6.0] - 2026-12-11
+
+### Hinzugefügt
+
+- 3D-Modell: Zuschneiden (Wunsch des Nutzers: den Rand oder einen Garten abschneiden, statt einen zweiten Plan hochzuladen). Neues Werkzeug "Zuschneiden" im Fenster "3D-Modell bearbeiten": ein Rahmen auf der Karte mit acht Griffen; an einem Griff ziehen ändert die Grösse, im Rahmen ziehen verschiebt ihn, ausserhalb zieht man einen neuen auf. Was ausserhalb liegt, wird nicht erkannt (keine Hecke, keine Beschriftung am Rand, keine falsche Tür), der Boden wird nur innen gezeichnet, und die Kamera nimmt den Ausschnitt ins Bild: das Haus füllt es, statt klein in der Mitte zu stehen. Sensoren ausserhalb haben in 3D keinen Platz (in 2D bleiben sie wie bisher). Ein Eintrag je Stockwerk (ein Rechteck auf dem Planbild, auf jeder Seite mindestens 60 Einheiten), "Zuschnitt zurücksetzen" nimmt ihn weg, jede Geste ist ein Schritt für "Rückgängig". Auch die Vorschauen im Editor zeigen den Ausschnitt. Der Server prüft das Rechteck (ganze Zahlen im Plan); es gehört ins Backup. In 2D ändert sich nichts.
+
+### Geändert
+
+- Das Drehen der 3D-Ansicht mit Finger oder Maus fühlt sich besser an (Wunsch des Nutzers: "macht keinen grossen Spass"), in der Übersicht, in der Vorschau des Editors und in der Vorschau des Fensters: die Empfindlichkeit folgt der Grösse der Fläche (ein Wisch über die Fläche dreht am Handy und an einem grossen Bildschirm ähnlich weit), die Drehung läuft nach dem Loslassen mit Schwung aus und wird langsamer (ein Tipp oder ein neuer Finger hält sie an; ruht der Finger vor dem Loslassen, gibt es keinen Schwung), eine fast waagrechte Bewegung dreht nur und eine fast senkrechte kippt nur (kein unbeabsichtigtes Abdriften auf der anderen Achse), zwei Finger zoomen (Spreizen) und drehen (Verdrehen, im Uhrzeigersinn dreht das Modell im Uhrzeigersinn), und gezeichnet wird höchstens einmal je Bild. Ein Zoom-Knopf während eines Schwungs gilt, der Schwung hört auf.
+
 ## [2.5.1] - 2026-12-11
 
 ### Geändert
@@ -4103,6 +4113,7 @@ Erste Vorabversion: der Kern der Alarmanlage mit Unterstützung für Apple HomeK
 - **Neustart:** Zustand, Verzögerungen und Alarm laufen nach einem Neustart oder beim Ändern der Optionen weiter. Eine Eingangsverzögerung, die während des Neustarts abgelaufen ist, wird zum Alarm. Ein Sensor, der aus "nicht verfügbar" als offen zurückkommt, löst nicht aus.
 - **Sprachen:** Englisch und Deutsch.
 
+[2.6.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.6.0
 [2.5.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.5.1
 [2.5.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.5.0
 [2.4.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.4.0

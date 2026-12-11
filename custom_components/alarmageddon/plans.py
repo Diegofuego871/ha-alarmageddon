@@ -487,7 +487,9 @@ MODEL_WALL_H = (200, 400)
 MODEL_WALL_H_DEFAULT = 250
 MODEL_CAM_DEFAULT = {"a": -30, "t": 50, "z": 1000}
 MODEL_CAM_RANGES = {"a": (-180, 180), "t": (15, 89), "z": (500, 3000)}
-MODEL_KEYS = {"on", "h", "std", "cam", "hide", "kinds", "heights", "walls", "links", "thin", "areas"}
+MODEL_KEYS = {"on", "h", "std", "cam", "hide", "kinds", "heights", "walls", "links", "thin", "areas", "crop"}
+# 2.6.0 (Wunsch des Nutzers 2026-12-11): Zuschnitt des Modells, kleinste Seite in Planeinheiten (wie plan3d.js CROP_MIN)
+MODEL_CROP_MIN = 60
 # 2.3.0 (Entscheide des Nutzers 2026-12-10): eigene Höhe eines Wandstücks, Zugs oder einer gezeichneten Wand in cm, Dicke gezeichneter Wände in
 # Planeinheiten (wie plan3d.js PIECE_H, WALL_T; Test vergleicht beide Seiten)
 MODEL_PIECE_H = (30, 400)
@@ -558,6 +560,19 @@ def _model_area(item: Any, height: int, path: str) -> list[int]:
     return list(item)
 
 
+def _model_crop(raw: Any, height: int, path: str) -> list[int] | None:
+    """Zuschnitt (2.6.0): [x0, y0, x1, y1] auf dem Bild; nie ohne Fläche, nie kleiner als MODEL_CROP_MIN; der ganze Plan wird nicht gespeichert."""
+    if raw is None:
+        return None
+    if not isinstance(raw, list) or len(raw) != 4:
+        raise PlanError("invalid_plan", path)
+    _model_xy(raw[0], raw[1], height, path)
+    _model_xy(raw[2], raw[3], height, path)
+    if raw[2] - raw[0] < MODEL_CROP_MIN or raw[3] - raw[1] < MODEL_CROP_MIN:
+        raise PlanError("invalid_plan", path)
+    return None if raw == [0, 0, PLAN_WIDTH, height] else list(raw)
+
+
 def _model_link(item: Any, height: int, path: str) -> list[Any]:
     """Verknüpfung von Hand: [Sensor, x, y] mit der Öffnung an diesem Punkt, [Sensor] mit keiner (2.3.0)."""
     if not isinstance(item, list) or len(item) not in (1, 3) or not isinstance(item[0], str) or not SENSOR.match(item[0]):
@@ -605,6 +620,7 @@ def _floor_model(raw: Any, height: int, path: str) -> dict[str, Any] | None:
     # Je Sensor höchstens eine Verknüpfung von Hand
     if len({item[0] for item in fixes["links"]}) != len(fixes["links"]):
         raise PlanError("invalid_plan", f"{path}.links")
+    crop = _model_crop(raw.get("crop"), height, f"{path}.crop")
     # "Auch dünne Linien" (2.3.0): nur True wird gespeichert, ohne Angabe gilt aus
     thin = raw.get("thin", False)
     if thin is not True and thin is not False:
@@ -621,6 +637,8 @@ def _floor_model(raw: Any, height: int, path: str) -> dict[str, Any] | None:
             model[key] = items
     if thin:
         model["thin"] = True
+    if crop:
+        model["crop"] = crop
     return model if model != {"on": False} else None
 
 

@@ -702,6 +702,36 @@ export function tfFwd(tf, H) {
   return { k, fwd: (px, py) => { const dx = (px - cx) * k, dy = (py - cy) * k; return [cx + dx * cos - dy * sin + x, cy + dx * sin + dy * cos + y]; } };
 }
 
+// Zuschneiden (2.6.0): das Rechteck `crop` (Planeinheiten auf dem Bild) als Ausschnitt in Weltkoordinaten der Ansicht ([x0, z0, x1, z1], wie camera() ihn nimmt),
+// begrenzt auf den Rahmen; null ohne Zuschnitt oder ohne Fläche
+export function viewBox(tf, H, crop) {
+  if (!Array.isArray(crop) || crop.length !== 4 || !crop.every(Number.isFinite)) return null;
+  const { fwd } = tfFwd(tf, H);
+  const xs = [], zs = [];
+  for (const [x, y] of [[crop[0], crop[1]], [crop[2], crop[1]], [crop[2], crop[3]], [crop[0], crop[3]]]) {
+    const [vx, vy] = fwd(x, y);
+    xs.push(vx - 500);
+    zs.push(vy - H / 2);
+  }
+  const b = [Math.max(-500, Math.min(...xs)), Math.max(-H / 2, Math.min(...zs)), Math.min(500, Math.max(...xs)), Math.min(H / 2, Math.max(...zs))];
+  return b[2] - b[0] > 1 && b[3] - b[1] > 1 ? b : null;
+}
+
+// Liegt ein Punkt des Plans (auf dem Bild) im Zuschnitt? Ohne Zuschnitt immer
+export const inCrop = (crop, x, y) => !Array.isArray(crop) || (x >= crop[0] && x <= crop[2] && y >= crop[1] && y <= crop[3]);
+
+// Erkennung nur im Zuschnitt: ausserhalb wird das Graubild weiss (kein Wandstück, keine Öffnung); verändert das übergebene Bild
+export function cropGray(img, crop) {
+  if (!img || !Array.isArray(crop) || crop.length !== 4) return img;
+  const x0 = Math.max(0, Math.floor(crop[0] * img.s)), x1 = Math.min(img.w, Math.ceil(crop[2] * img.s));
+  const y0 = Math.max(0, Math.floor(crop[1] * img.s)), y1 = Math.min(img.h, Math.ceil(crop[3] * img.s));
+  for (let y = 0; y < img.h; y += 1) {
+    const inside = y >= y0 && y < y1;
+    for (let x = 0; x < img.w; x += 1) if (!inside || x < x0 || x >= x1) img.data[y * img.w + x] = 255;
+  }
+  return img;
+}
+
 const mul = (a, b) => {
   const o = new Float32Array(16);
   for (let c = 0; c < 4; c += 1) for (let r = 0; r < 4; r += 1) {
@@ -728,15 +758,20 @@ const lookAt = (e, t, u) => {
 
 // Kamera aus Blickwinkel (a Drehung, t Neigung in Grad, z Zoom in Promille) und Übergang (grow 0 = Draufsicht ohne Wände, 1 = ganz 3D).
 // Abstand: in der Draufsicht genau der Rahmen, gekippt etwas weiter weg, damit das ganze Stockwerk im Bild bleibt
-export function camera(cam, H, aspect, grow = 1, top = 0) {
+// box (2.6.0, Zuschneiden): der Ausschnitt [x0, z0, x1, z1] in Weltkoordinaten (viewBox), den die Kamera ins Bild nimmt; die Draufsicht (2D) zeigt immer den ganzen Rahmen
+export function camera(cam, H, aspect, grow = 1, top = 0, box = null) {
   const c = clampCam(cam);
   const e = grow * grow * (3 - 2 * grow);
   const t = TOP + (c.t - TOP) * e;
   const a = c.a * e;
   const fit = Math.max(H / 2, 500 / aspect) / Math.tan((FOV * DEG) / 2);
+  const full = [-500, -H / 2, 500, H / 2];
+  const bx = Array.isArray(box) && box.length === 4 ? box : full;
+  const [x0, z0, x1, z1] = full.map((v, i) => v + (bx[i] - v) * e);
+  const tg = [(x0 + x1) / 2, 0, (z0 + z1) / 2];
   const build = (dist) => {
-    const eye = [dist * Math.cos(t * DEG) * Math.sin(a * DEG), dist * Math.sin(t * DEG), dist * Math.cos(t * DEG) * Math.cos(a * DEG)];
-    return { vp: mul(perspective(FOV, aspect, Math.max(1, dist / 50), dist * 8), lookAt(eye, [0, 0, 0], [0, 1, 0])), eye, a, t, dist };
+    const eye = [tg[0] + dist * Math.cos(t * DEG) * Math.sin(a * DEG), dist * Math.sin(t * DEG), tg[2] + dist * Math.cos(t * DEG) * Math.cos(a * DEG)];
+    return { vp: mul(perspective(FOV, aspect, Math.max(1, dist / 50), dist * 8), lookAt(eye, tg, [0, 1, 0])), eye, a, t, dist, tg };
   };
   // Gekippt so weit weg, dass Boden und Oberkante der Wände (top, Planeinheiten) ganz im Bild stehen; in der Draufsicht genau der Rahmen
   let dist = fit;
@@ -744,7 +779,7 @@ export function camera(cam, H, aspect, grow = 1, top = 0) {
     for (let i = 0; i < 4; i += 1) {
       const v = build(dist).vp;
       let m = 0;
-      for (const [x, z] of [[-500, -H / 2], [500, -H / 2], [500, H / 2], [-500, H / 2]]) {
+      for (const [x, z] of [[x0, z0], [x1, z0], [x1, z1], [x0, z1]]) {
         for (const y of [0, top * e]) {
           const cw = v[3] * x + v[7] * y + v[11] * z + v[15];
           if (cw <= 0) { m = 2; continue; }
@@ -757,6 +792,191 @@ export function camera(cam, H, aspect, grow = 1, top = 0) {
     dist = fit + (dist - fit) * e;
   }
   return build(dist / (1 + ((c.z / 1000) - 1) * e));
+}
+
+// ----- Drehen mit Finger oder Maus (2.6.0, Wunsch des Nutzers 2026-12-11: "macht keinen grossen Spass"; Vorbilder: OrbitControls, Sketchfab, model-viewer) -----
+// Ein Finger dreht und kippt, wie eine Weltkugel; die Empfindlichkeit folgt der Grösse der Fläche (nie "300 Pixel für eine Umdrehung" auf einem grossen Bildschirm
+// und "50" auf dem Handy); nach dem Loslassen läuft die Drehung mit Schwung aus; eine fast waagrechte Bewegung kippt nicht und eine fast senkrechte dreht nicht;
+// zwei Finger zoomen (Spreizen) und drehen (Verdrehen). Gemeinsam für die Übersicht, die Vorschau im Editor und die Vorschau im Fenster.
+export const ORBIT = {
+  AZ: 330, // Grad Drehung für eine Bewegung über die kürzere Seite der Fläche
+  TILT: 130, // Grad Neigung für eine Bewegung über die kürzere Seite
+  MIN_SIDE: 240, // kürzere Seiten zählen so gross (kleine Vorschau: nicht zu scharf)
+  DEAD: 5, // Pixel, bevor aus einem Tippen ein Ziehen wird (Maus: 3)
+  LOCK: 12, // Pixel Bewegung einer Achse, bevor sie zählt ...
+  LOCK_RATIO: 0.45, // ... und mindestens so viel Anteil der anderen Achse
+  TWIST_DEAD: 7, // Grad Verdrehen mit zwei Fingern, bevor es dreht
+  TAU: 360, // ms: Zeitkonstante des Auslaufens
+  FLING_MIN: 0.03, // Grad je ms, ab der ein Schwung bleibt
+  FLING_MAX: 1.6,
+  STOP: 0.004, // Grad je ms: darunter steht die Drehung
+};
+
+export class Orbit {
+  // o: { get(): Blickwinkel, set(Blickwinkel), size(): [Breite, Höhe] der Fläche in Pixeln }
+  constructor(o) {
+    this.o = o;
+    this.ptr = new Map();
+    this.mode = null;
+    this.moved = false;
+    this.cam = null;
+    this.raf = 0;
+    this.rafApply = 0;
+    this.vel = null;
+    this._tick = (ts) => this._step(ts);
+  }
+
+  _k() {
+    const [w, h] = this.o.size();
+    const side = Math.max(ORBIT.MIN_SIDE, Math.min(w || 0, h || 0));
+    return { a: ORBIT.AZ / side, t: ORBIT.TILT / side };
+  }
+
+  down(e) {
+    this.stop();
+    this.ptr.set(e.pointerId, [e.clientX, e.clientY]);
+    if (this.ptr.size === 1) {
+      this.cam = { ...this.o.get() };
+      this.moved = false;
+      this.mode = "orbit";
+      this.g = { id: e.pointerId, sx: e.clientX, sy: e.clientY, lx: e.clientX, ly: e.clientY, tx: 0, ty: 0, pa: 0, pt: 0, az: false, tilt: false, mouse: e.pointerType === "mouse", hist: [[this._now(e), this.cam.a, this.cam.t]] };
+    } else if (this.ptr.size === 2) {
+      const [a, b] = [...this.ptr.values()];
+      this.cam = { ...this.o.get() };
+      this.mode = "pinch";
+      this.moved = true;
+      this.g = null;
+      this.pz = { d: Math.max(1, Math.hypot(b[0] - a[0], b[1] - a[1])), ang: Math.atan2(b[1] - a[1], b[0] - a[0]), cam: { ...this.cam }, twisting: false };
+    }
+  }
+
+  _now(e) {
+    return Number.isFinite(e?.timeStamp) && e.timeStamp > 0 ? e.timeStamp : performance.now();
+  }
+
+  // true: die Geste gehört der Drehung (der Aufrufer zeichnet nichts anderes damit)
+  move(e) {
+    if (!this.ptr.has(e.pointerId)) return false;
+    this.ptr.set(e.pointerId, [e.clientX, e.clientY]);
+    if (this.mode === "pinch" && this.ptr.size >= 2) {
+      const [a, b] = [...this.ptr.values()];
+      const z = this.pz;
+      const d = Math.max(1, Math.hypot(b[0] - a[0], b[1] - a[1]));
+      let da = ((Math.atan2(b[1] - a[1], b[0] - a[0]) - z.ang) / DEG) % 360;
+      if (da > 180) da -= 360;
+      if (da < -180) da += 360;
+      // Verdrehen erst ab einer kleinen Schwelle (Spreizen dreht nie von selbst), danach ohne Sprung
+      if (Math.abs(da) > ORBIT.TWIST_DEAD) z.twisting = true;
+      const twist = z.twisting ? da - Math.sign(da) * Math.min(Math.abs(da), ORBIT.TWIST_DEAD) : 0;
+      // Im Uhrzeigersinn verdreht dreht auch das Modell im Uhrzeigersinn (von oben gesehen)
+      this.cam = { a: z.cam.a + twist, t: z.cam.t, z: z.cam.z * (d / z.d) };
+      this._push();
+      return true;
+    }
+    const g = this.g;
+    if (this.mode !== "orbit" || !g || g.id !== e.pointerId) return false;
+    const dx = e.clientX - g.lx, dy = e.clientY - g.ly;
+    g.lx = e.clientX;
+    g.ly = e.clientY;
+    g.tx += dx;
+    g.ty += dy;
+    if (!this.moved) {
+      if (Math.hypot(e.clientX - g.sx, e.clientY - g.sy) < (g.mouse ? 3 : ORBIT.DEAD)) return true;
+      this.moved = true;
+    }
+    const ax = Math.abs(g.tx), ay = Math.abs(g.ty);
+    if (!g.az && ax >= Math.max(ORBIT.LOCK, ORBIT.LOCK_RATIO * ay)) g.az = true;
+    if (!g.tilt && ay >= Math.max(ORBIT.LOCK, ORBIT.LOCK_RATIO * ax)) g.tilt = true;
+    const k = this._k();
+    if (g.az) {
+      this.cam.a -= (g.tx - g.pa) * k.a;
+      g.pa = g.tx;
+    }
+    if (g.tilt) {
+      this.cam.t = Math.min(CAM_RANGE.t[1], Math.max(CAM_RANGE.t[0], this.cam.t + (g.ty - g.pt) * k.t));
+      g.pt = g.ty;
+    }
+    g.hist.push([this._now(e), this.cam.a, this.cam.t]);
+    while (g.hist.length > 2 && g.hist[g.hist.length - 1][0] - g.hist[0][0] > 120) g.hist.shift();
+    this._push();
+    return true;
+  }
+
+  up(e) {
+    if (!this.ptr.delete(e.pointerId)) return;
+    if (this.mode === "pinch") {
+      if (this.ptr.size < 2) {
+        // Der übrige Finger beginnt keine neue Drehung: erst alle loslassen
+        this.mode = this.ptr.size ? "idle" : null;
+        this.g = null;
+      }
+      return;
+    }
+    const g = this.g;
+    if (this.mode === "orbit" && g && g.id === e.pointerId) {
+      this.mode = null;
+      this.g = null;
+      if (this.moved && e.type !== "pointercancel") this._fling(this._now(e), g.hist);
+      return;
+    }
+    if (!this.ptr.size) this.mode = null;
+  }
+
+  // Schwung aus den letzten 120 ms (Grad je ms); ruhte der Finger vor dem Loslassen, bleibt keiner
+  _fling(now, hist) {
+    if (hist.length < 2) return;
+    const last = hist[hist.length - 1], first = hist[0];
+    const dt = last[0] - first[0];
+    if (dt < 8 || now - last[0] > 70) return;
+    const lim = (v) => Math.max(-ORBIT.FLING_MAX, Math.min(ORBIT.FLING_MAX, v));
+    const va = lim((last[1] - first[1]) / dt), vt = lim((last[2] - first[2]) / dt);
+    if (Math.hypot(va, vt) < ORBIT.FLING_MIN) return;
+    this.vel = { a: va, t: vt };
+    this.out = clampCam(this.cam);
+    this.tPrev = performance.now();
+    this.raf = requestAnimationFrame(this._tick);
+  }
+
+  _step(ts) {
+    this.raf = 0;
+    if (!this.vel) return;
+    // Hat inzwischen jemand anderes den Blickwinkel gesetzt (Zoom-Knopf, Doppeltipp), hört der Schwung auf und überschreibt nichts
+    const cur = this.o.get();
+    if (this.out && (Math.abs(((cur.a - this.out.a + 540) % 360) - 180) > 1 || Math.abs(cur.t - this.out.t) > 1 || Math.abs(cur.z - this.out.z) > 2)) {
+      this.vel = null;
+      return;
+    }
+    const dt = Math.min(50, Math.max(1, ts - this.tPrev));
+    this.tPrev = ts;
+    const f = Math.exp(-dt / ORBIT.TAU);
+    const run = ORBIT.TAU * (1 - f);
+    this.cam.a += this.vel.a * run;
+    const t = this.cam.t + this.vel.t * run;
+    this.cam.t = Math.min(CAM_RANGE.t[1], Math.max(CAM_RANGE.t[0], t));
+    if (this.cam.t !== t) this.vel.t = 0;
+    this.vel.a *= f;
+    this.vel.t *= f;
+    this.out = clampCam(this.cam);
+    this.o.set(this.out);
+    if (Math.hypot(this.vel.a, this.vel.t) < ORBIT.STOP) this.vel = null;
+    else this.raf = requestAnimationFrame(this._tick);
+  }
+
+  // Zeichnen höchstens einmal je Bild (ein iPhone mit 120 Hz meldet doppelt so viele Bewegungen)
+  _push() {
+    if (this.rafApply) return;
+    this.rafApply = requestAnimationFrame(() => {
+      this.rafApply = 0;
+      if (this.cam) this.o.set(clampCam(this.cam));
+    });
+  }
+
+  // Ein Tipp oder ein neuer Finger hält die auslaufende Drehung an
+  stop() {
+    if (this.raf) cancelAnimationFrame(this.raf);
+    this.raf = 0;
+    this.vel = null;
+  }
 }
 
 // Punkt des Plans (in Planeinheiten der Ansicht, Höhe in Planeinheiten) -> Anteil des Rahmens (0..1) und Tiefe; null hinter der Kamera
@@ -838,7 +1058,7 @@ export class Scene3D {
   }
 
   // Szene: Quader (boxes() in Planeinheiten des Bildes), Lage des Bildes (tf), Höhe des Plans, Farben; die Geometrie wird nur bei einer Änderung neu gebaut
-  setModel(list, tf, H, sig) {
+  setModel(list, tf, H, sig, box = null) {
     if (!this.ok || sig === this.sig) return;
     this.sig = sig;
     this.H = H;
@@ -869,9 +1089,11 @@ export class Scene3D {
     gl.bindBuffer(gl.ARRAY_BUFFER, this.vEdge);
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(e), gl.STATIC_DRAW);
     // Boden: der Rahmen der Ansicht (0..1000, 0..H), dazu eine Platte darunter
-    const hw = 500, hh = H / 2;
+    // Mit Zuschnitt (2.6.0) nur dessen Fläche: die Textur bleibt die des ganzen Rahmens, die Koordinaten folgen der Lage im Rahmen
+    const [fx0, fz0, fx1, fz1] = Array.isArray(box) && box.length === 4 ? box : [-500, -H / 2, 500, H / 2];
+    const u = (x) => (x + 500) / 1000, w = (z) => (z + H / 2) / H;
     gl.bindBuffer(gl.ARRAY_BUFFER, this.vFloor);
-    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-hw, 0, -hh, 0, 0, hw, 0, -hh, 1, 0, hw, 0, hh, 1, 1, -hw, 0, -hh, 0, 0, hw, 0, hh, 1, 1, -hw, 0, hh, 0, 1]), gl.STATIC_DRAW);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([fx0, 0, fz0, u(fx0), w(fz0), fx1, 0, fz0, u(fx1), w(fz0), fx1, 0, fz1, u(fx1), w(fz1), fx0, 0, fz0, u(fx0), w(fz0), fx1, 0, fz1, u(fx1), w(fz1), fx0, 0, fz1, u(fx0), w(fz1)]), gl.STATIC_DRAW);
   }
 
   // Boden: Planbild und Farben der Bereiche und Zonen, in einer Zeichenfläche zusammengesetzt (nur neu bei einer Änderung)
@@ -900,7 +1122,7 @@ export class Scene3D {
     gl.clearColor(0, 0, 0, 0);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     const H = this.H || 750;
-    const camv = camera(o.cam, H, w / h, o.grow, o.top || 0);
+    const camv = camera(o.cam, H, w / h, o.grow, o.top || 0, o.box);
     this.vp = camv.vp;
     gl.enable(gl.DEPTH_TEST);
     gl.enable(gl.BLEND);
@@ -922,7 +1144,7 @@ export class Scene3D {
     const front = o.walls === "front" && camv.t < 80;
     let busy = false;
     for (const b of this.boxes) {
-      const want = front && b.kind !== "glass" && ((b.cx * dx + b.cz * dz) / R) > 0.06 ? 0.16 : 1;
+      const want = front && b.kind !== "glass" && (((b.cx - camv.tg[0]) * dx + (b.cz - camv.tg[2]) * dz) / R) > 0.06 ? 0.16 : 1;
       b.op += (want - b.op) * (o.instant ? 1 : 0.22);
       if (Math.abs(want - b.op) < 0.01) b.op = want; else busy = true;
     }

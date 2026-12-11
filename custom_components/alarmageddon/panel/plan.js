@@ -388,20 +388,22 @@ export class PlanUi {
     // 3D (2.2.0): gesperrt dreht nichts und es wird nicht gewischt (Stockwerke über die Leiste); offen dreht ein Finger, zwei zoomen
     if (this.shown3d(this.current())) {
       if (!this.unlocked || ev.target.closest("[data-pv-zoom]") || (ev.pointerType === "mouse" && ev.button !== 0)) return;
-      if (ev.pointerType === "touch") {
-        this._touch.set(ev.pointerId, [ev.clientX, ev.clientY]);
-        if (this._touch.size === 2) {
-          const [a, b] = [...this._touch.values()];
-          this._pinch = { d: Math.max(1, Math.hypot(a[0] - b[0], a[1] - b[1])) };
-          this.g = null;
-          this._capture(ev);
-          return;
-        }
+      // Drehen, Zoomen und Schwung gemeinsam in plan3d.Orbit (2.6.0)
+      if (!this._orbit) {
+        this._orbit = new this.p3.Orbit({
+          get: () => this.cam(this.current()),
+          set: (c) => { const f = this.current(); if (f) this._setCam3(f, c); },
+          size: () => { const r = this._frame()?.getBoundingClientRect(); return [r?.width || 300, r?.height || 300]; },
+        });
       }
-      const c = this.cam(this.current());
-      const mark = ev.target.closest?.('[data-pv="mark"]')?.dataset.entity || null;
-      this.g = { id: ev.pointerId, sx: ev.clientX, sy: ev.clientY, a0: c.a, t0: c.t, moved: false, mark, d3: true };
+      this._orbit.down(ev);
       this._capture(ev);
+      if (this._orbit.ptr.size >= 2) {
+        this.g = null;
+        return;
+      }
+      const mark = ev.target.closest?.('[data-pv="mark"]')?.dataset.entity || null;
+      this.g = { id: ev.pointerId, sx: ev.clientX, sy: ev.clientY, moved: false, mark, d3: true };
       return;
     }
     if (!this.unlocked) {
@@ -498,23 +500,8 @@ export class PlanUi {
     if (!floor || !frame) return;
     const r = frame.getBoundingClientRect();
     if (this.shown3d(floor)) {
-      if (this._touch.has(ev.pointerId)) {
-        this._touch.set(ev.pointerId, [ev.clientX, ev.clientY]);
-        if (this._pinch && this._touch.size === 2) {
-          const [a, b] = [...this._touch.values()];
-          const d = Math.max(1, Math.hypot(a[0] - b[0], a[1] - b[1]));
-          const c = this.cam(floor);
-          this._setCam3(floor, { ...c, z: c.z * (d / this._pinch.d) });
-          this._pinch.d = d;
-          return;
-        }
-      }
-      const g3 = this.g;
-      if (!g3?.d3 || ev.pointerId !== g3.id) return;
-      if (!g3.moved && Math.hypot(ev.clientX - g3.sx, ev.clientY - g3.sy) > 6) g3.moved = true;
-      if (!g3.moved) return;
-      // Drehen wie eine Weltkugel: waagrecht um die Hochachse, senkrecht kippen (nie unter den Boden, nie ganz flach)
-      this._setCam3(floor, { a: g3.a0 - (ev.clientX - g3.sx) * 0.4, t: g3.t0 + (ev.clientY - g3.sy) * 0.3, z: this.cam(floor).z });
+      const orbit = this._orbit;
+      if (orbit?.move(ev) && this.g?.d3 && orbit.moved) this.g.moved = true;
       return;
     }
     if (this._touch.has(ev.pointerId)) {
@@ -535,6 +522,7 @@ export class PlanUi {
   }
 
   onPointerEnd(ev) {
+    this._orbit?.up(ev);
     const sw = this._sw;
     if (sw && ev?.pointerId === sw.id) {
       this._sw = null;
@@ -810,7 +798,7 @@ export class PlanUi {
     // In 3D (2.2.0): die projizierte Stelle des Sensors
     if (this._d3?.floor === floor && this.p3) {
       const a = this._d3.at.get(mk.e);
-      const pr = a && this.p3.project(this.p3.camera(this.cam(floor), H, this._aspect3d(this._frame3d()), this._grow, this._top3d()).vp, H, a[0], a[1], a[2] * this._grow);
+      const pr = a && this.p3.project(this.p3.camera(this.cam(floor), H, this._aspect3d(this._frame3d()), this._grow, this._top3d(), this._box3d(floor)).vp, H, a[0], a[1], a[2] * this._grow);
       if (pr) [fx, fy] = pr;
     }
     const flip = `${fx > 0.5 ? "flip-x" : ""} ${fy > 0.55 ? "flip-y" : ""}`;
@@ -1464,13 +1452,14 @@ export class PlanUi {
   // Modell aus dem Planbild (im Browser gerechnet, je Bild und Höhe einmal); null, solange es lädt oder wenn es nicht geht
   // Je Bild, Höhe und "Auch dünne Linien" (2.3.0) ein eigenes Modell
   _geoKey(floor) {
-    return `${floor.image}|${floor.h}|${floor.model?.thin ? 1 : 0}`;
+    return `${floor.image}|${floor.h}|${floor.model?.thin ? 1 : 0}|${(floor.model?.crop || []).join(",")}`;
   }
 
   geo(floor) {
     if (!this.p3 || !floor?.image) return null;
     const key = this._geoKey(floor);
     const thin = Boolean(floor.model?.thin);
+    const crop = floor.model?.crop || null;
     const g = this._geos.get(key);
     if (g) return g.state === "ready" ? g.model : null;
     const url = this.img(floor.image);
@@ -1479,7 +1468,7 @@ export class PlanUi {
     (async () => {
       try {
         const [{ grayOf }, { wallGrid, ROOMS }] = await Promise.all([import(`./planalign.js${V}`), import(`./planrooms.js${V}`)]);
-        const gray = await grayOf(url, 1000, floor.h);
+        const gray = this.p3.cropGray(await grayOf(url, 1000, floor.h), crop); // Zuschnitt (2.6.0): ausserhalb wird nichts erkannt
         const model = this.p3.detectModel(wallGrid(gray, 1000, floor.h, thin ? { ...ROOMS, LONG: this.p3.M3.THIN_LONG } : ROOMS));
         this._geos.set(key, model && model.pieces.length ? { state: "ready", model } : { state: "error" });
       } catch {
@@ -1487,6 +1476,7 @@ export class PlanUi {
       }
       this.host._renderList?.();
       this.host.planEdit?.on3d?.();
+      this.host.plan3dEdit?.on3d?.();
     })();
     return null;
   }
@@ -1540,14 +1530,16 @@ export class PlanUi {
     const hs = p.heights(fixed, wallCm);
     const { k, fwd } = p.tfFwd(floor.tf, H);
     const at = new Map();
+    const crop = floor.model.crop || null;
     for (const mk of floor.marks) {
+      if (!p.inCrop(crop, mk.x, mk.y)) continue; // ausserhalb des Zuschnitts hat ein Sensor in 3D keinen Platz
       const [vx, vy] = fwd(mk.x, mk.y);
       at.set(mk.e, [vx, vy, (p.sensorHeight(this._kind3d(model.byId.get(mk.e)), wallCm / 100) / fixed.mpu) * k]);
     }
     const rooms = (this.host.list.view.plan.rooms ? floor.rooms : floor.rooms.filter((room) => model.roomKind(room))).map((room) => ({ pts: room.pts, kind: model.roomKind(room) }));
     // Bewegte Teile (2.3.0): Tür- und Fenstersensoren an ihrer Öffnung (automatisch bis LINK_M oder von Hand), Bewegung, Rauch, Wasser an ihrem Platz.
     // Ein verknüpftes Fenster zeichnet seinen Flügel selbst (er kippt), darum ohne festes Glas
-    const marks3 = floor.marks.map((mk) => ({ e: mk.e, x: mk.x, y: mk.y, kind: this._kind3d(model.byId.get(mk.e)) }));
+    const marks3 = floor.marks.filter((mk) => p.inCrop(crop, mk.x, mk.y)).map((mk) => ({ e: mk.e, x: mk.x, y: mk.y, kind: this._kind3d(model.byId.get(mk.e)) }));
     const links = p.linkMap(fixed, marks3, floor.model.links);
     const anim = [];
     const ops = new Map();
@@ -1572,16 +1564,18 @@ export class PlanUi {
     const paneless = new Set([...ops.values()].filter((v) => v.type === "window").map((v) => v.i));
     this._d3 = {
       floor, H, at, rooms, boxes: p.boxes(fixed, wallCm, p.M3, { paneless }), cap: hs.low * k, top: hs.wall * k, hs, mpu: fixed.mpu, anim,
-      sig: JSON.stringify([floor.image, H, floor.tf || null, wallCm, floor.model.hide || [], floor.model.kinds || [], floor.model.heights || [], floor.model.walls || [], floor.model.areas || [], [...paneless], Boolean(floor.model.thin)]),
+      sig: JSON.stringify([floor.image, H, floor.tf || null, wallCm, floor.model.hide || [], floor.model.kinds || [], floor.model.heights || [], floor.model.walls || [], floor.model.areas || [], floor.model.crop || null, [...paneless], Boolean(floor.model.thin)]),
     };
     // Am Handy (2.3.0, Bildschirmfoto des Nutzers 2026-12-10: unter dem gekippten Modell blieb ein grosser leerer Streifen): der Rahmen ist in 3D nur so
     // hoch, wie das Modell es braucht. Gekippt begrenzt die Breite, also folgt die Höhe dem Seitenverhältnis des Modells im Bild; in der Draufsicht (2D)
     // ist es wieder die Höhe des Plans, dazwischen gleitet der Rahmen mit dem Übergang (_frame3d)
     this._d3.H3 = H;
     if (this.host.hasAttribute?.("narrow")) {
-      const full = p.camera(this.cam(floor), H, 1000 / H, 1, hs.wall * k).vp;
+      const box = this._box3d(floor);
+      const full = p.camera(this.cam(floor), H, 1000 / H, 1, hs.wall * k, box).vp;
       const xs = [], ys = [];
-      for (const [x, y] of [[0, 0], [1000, 0], [1000, H], [0, H]]) for (const z of [0, hs.wall * k]) {
+      const rect = box ? [[box[0] + 500, box[1] + H / 2], [box[2] + 500, box[1] + H / 2], [box[2] + 500, box[3] + H / 2], [box[0] + 500, box[3] + H / 2]] : [[0, 0], [1000, 0], [1000, H], [0, H]];
+      for (const [x, y] of rect) for (const z of [0, hs.wall * k]) {
         const pr = p.project(full, H, x, y, z);
         if (pr) { xs.push(pr[0]); ys.push(pr[1]); }
       }
@@ -1589,7 +1583,7 @@ export class PlanUi {
       if (bw > 0.05 && bh > 0.05) this._d3.H3 = Math.max(Math.min(H, 560), Math.min(H, (H * bh * 1.12) / bw));
     }
     const fh = this._frame3d();
-    const camv = p.camera(this.cam(floor), H, this._aspect3d(fh), this._grow, this._top3d());
+    const camv = p.camera(this.cam(floor), H, this._aspect3d(fh), this._grow, this._top3d(), this._box3d(floor));
     const pos = (mk) => this._at3d(camv, H, at.get(mk.e));
     return `<div class="ag-pl-stage3d ${this.host.list.view.plan.dark ? "dk" : ""}" data-pl-3d style="aspect-ratio: 1000 / ${fh.toFixed(2)}" role="group" aria-label="${esc(this._t("pl3dLabel", { floor: floor.name }))}">
       <div class="ag-pl-3dmarks">${this._marksHtml(floor, { model }, pos)}</div></div>`;
@@ -1606,6 +1600,11 @@ export class PlanUi {
     } catch {
       return 1000 / fh;
     }
+  }
+
+  // Ausschnitt der Kamera in 3D: der Zuschnitt des Stockwerks (2.6.0), sonst der ganze Rahmen (null)
+  _box3d(floor) {
+    return this.p3 && floor?.model?.crop ? this.p3.viewBox(floor.tf, floor.h || 750, floor.model.crop) : null;
   }
 
   // Oberkante des Modells für den Ausschnitt (im Wandmodus "Niedrig" die gekappte Höhe)
@@ -1641,7 +1640,7 @@ export class PlanUi {
       if (!this.scene.ok) return;
       if (this.scene.canvas.parentNode !== box) box.prepend(this.scene.canvas);
       this._d3live = true;
-      this.scene.setModel(this._d3.boxes, this._d3.floor.tf, this._d3.H, this._d3.sig);
+      this.scene.setModel(this._d3.boxes, this._d3.floor.tf, this._d3.H, this._d3.sig, this._box3d(this._d3.floor));
       this._paint3dFloor();
       this._draw3d(true);
       if (this._growAnim || this._busy3d) this._loop3d();
@@ -1695,7 +1694,7 @@ export class PlanUi {
     };
     const stems = [...d.at.values()].filter((a) => a[2] > 1);
     const dyn = this._dyn3d(instant);
-    this._busy3d = this.scene.draw({ cam: this.cam(floor), grow: this._grow, walls: this.walls3d, cap: d.cap, top: this._top3d(), colors, stems, instant, dyn: dyn.list }) || dyn.busy;
+    this._busy3d = this.scene.draw({ cam: this.cam(floor), grow: this._grow, walls: this.walls3d, cap: d.cap, top: this._top3d(), box: this._box3d(floor), colors, stems, instant, dyn: dyn.list }) || dyn.busy;
     const fh = this._frame3d();
     if (d.H3 && d.H3 !== d.H) {
       // Rahmen der Karte mitführen (nur am Handy verschieden): Höhe von Rahmen, Ansicht und Fläche
@@ -1707,7 +1706,7 @@ export class PlanUi {
       const st = view?.querySelector("[data-pl-3d]");
       if (st) st.style.aspectRatio = ratio;
     }
-    const camv = this.p3.camera(this.cam(floor), d.H, this._aspect3d(fh), this._grow, this._top3d());
+    const camv = this.p3.camera(this.cam(floor), d.H, this._aspect3d(fh), this._grow, this._top3d(), this._box3d(floor));
     for (const el of this.host._root.querySelectorAll(".ag-pl-card [data-pl-3d] .ag-pl-3dmarks > [data-entity], .ag-pl-card [data-pl-3d] .ag-pl-3dmarks > [data-pl-for]")) {
       const style = this._at3d(camv, d.H, d.at.get(el.dataset.entity || el.dataset.plFor));
       if (style === null) el.style.display = "none";

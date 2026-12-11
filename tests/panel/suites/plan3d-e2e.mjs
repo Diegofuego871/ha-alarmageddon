@@ -156,6 +156,126 @@ const kinds = (m) => m.openings.map((o) => o.kind).sort().join(",");
   check("Kern 2.3 Kegel und Lache: Dreiecke (je drei Ecken mit Höhe)", M.cone(10, 10, 100, 50).length % 9 === 0 && M.disc(10, 10, 1, 20).length % 9 === 0 && M.disc(10, 10, 1, 20, 10).length % 9 === 0);
 }
 
+// ----- Teil 1d: Zuschneiden (2.6.0, Wunsch des Nutzers 2026-12-11) -----
+{
+  const H = 700;
+  const near = (a, b) => a.every((v, i) => Math.abs(v - b[i]) < 0.01);
+  check("Kern Zuschnitt: das Rechteck ist der Ausschnitt in Weltkoordinaten (Mitte des Plans = 0)", near(M.viewBox(null, H, [100, 50, 900, 650]), [-400, -300, 400, 300]), J(M.viewBox(null, H, [100, 50, 900, 650])));
+  check("Kern Zuschnitt: ohne Zuschnitt oder ohne Fläche gibt es keinen Ausschnitt, ein Zuschnitt über den Rahmen hinaus wird begrenzt", M.viewBox(null, H, null) === null && M.viewBox(null, H, [10, 10, 10, 90]) === null && near(M.viewBox({ x: 400 }, H, [0, 0, 1000, H]), [-100, -350, 500, 350].map((v, i) => (i === 2 ? 500 : v))), J(M.viewBox({ x: 400 }, H, [0, 0, 1000, H])));
+  check("Kern Zuschnitt: ein Punkt liegt im Zuschnitt oder nicht (ohne Zuschnitt immer)", M.inCrop([100, 100, 300, 300], 200, 200) && !M.inCrop([100, 100, 300, 300], 400, 200) && M.inCrop(null, 5000, 5000) && M.inCrop([100, 100, 300, 300], 100, 300));
+  const img = { data: new Uint8Array(100 * 70).fill(0), w: 100, h: 70, s: 0.1 };
+  M.cropGray(img, [200, 100, 600, 500]);
+  let inside = 0, outside = 0;
+  for (let y = 0; y < 70; y++) for (let x = 0; x < 100; x++) (img.data[y * 100 + x] === 0 ? inside++ : outside++);
+  check("Kern Zuschnitt: die Erkennung sieht ausserhalb nur Weiss (Grösse des Ausschnitts bleibt)", inside === 40 * 40 && outside === 100 * 70 - 40 * 40, J([inside, outside]));
+  // Die Erkennung: das Gebüsch vor dem Haus fällt mit dem Zuschnitt weg, das Haus bleibt
+  const gp = P.garden(2);
+  const gfull = M.detectModel(wallGrid(gp.img, gp.W, gp.H));
+  const gcut = M.detectModel(wallGrid(M.cropGray(gp.img, [0, 0, 1000, 560]), gp.W, gp.H));
+  check("Kern Zuschnitt: mit dem Zuschnitt über dem Gebüsch gibt es keine Stücke mehr darunter, das Haus bleibt", gfull.pieces.some((q) => q.y0 > 580) && !gcut.pieces.some((q) => q.y0 > 575) && gcut.pieces.length > 5 && gcut.pieces.length < gfull.pieces.length, J([gfull.pieces.length, gcut.pieces.length]));
+  // Die Kamera: der Zuschnitt füllt das Bild wie sonst der ganze Plan (Mitte in der Mitte), der ganze Rahmen läge dabei weit ausserhalb
+  const box = M.viewBox(null, H, [100, 50, 500, 350]);
+  const cam = { a: -30, t: 50, z: 1000 };
+  const ext = (vp, rect) => {
+    const pts = rect.map(([x, y]) => M.project(vp, H, x, y, 0));
+    const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]);
+    return { w: Math.max(...xs) - Math.min(...xs), cx: (Math.max(...xs) + Math.min(...xs)) / 2, cy: (Math.max(...ys) + Math.min(...ys)) / 2, min: Math.min(...xs, ...ys), max: Math.max(...xs, ...ys) };
+  };
+  const rectOf = (b) => [[b[0] + 500, b[1] + H / 2], [b[2] + 500, b[1] + H / 2], [b[2] + 500, b[3] + H / 2], [b[0] + 500, b[3] + H / 2]];
+  const vpCut = M.camera(cam, H, 1, 1, 60, box).vp, vpWhole = M.camera(cam, H, 1, 1, 60).vp;
+  const cut = ext(vpCut, rectOf(box)), whole = ext(vpWhole, rectOf([-500, -H / 2, 500, H / 2])), frameCut = ext(vpCut, rectOf([-500, -H / 2, 500, H / 2]));
+  check("Kern Zuschnitt: die Kamera nimmt den Zuschnitt ins Bild wie sonst den ganzen Plan (ganz im Bild, mittig), der ganze Rahmen läge weit ausserhalb", cut.w > 0.6 && cut.min > 0 && cut.max < 1 && Math.abs(cut.cx - 0.5) < 0.08 && whole.w > 0.6 && frameCut.w > cut.w * 1.8, J([cut, whole, frameCut]));
+  const top = M.camera(cam, H, 1000 / H, 0, 200, box).vp, top0 = M.camera(cam, H, 1000 / H, 0, 200).vp;
+  check("Kern Zuschnitt: in der Draufsicht (2D) bleibt es der ganze Rahmen", J(Array.from(top)) === J(Array.from(top0)));
+}
+
+// ----- Teil 1c: Drehen mit Finger und Maus (2.6.0, plan3d.Orbit, ohne Browser) -----
+{
+  globalThis.requestAnimationFrame ??= (f) => setTimeout(() => f(performance.now()), 16);
+  globalThis.cancelAnimationFrame ??= (id) => clearTimeout(id);
+  const mk = (cam0 = { a: 0, t: 50, z: 1000 }, size = [400, 400]) => {
+    const st = { cam: { ...cam0 }, sets: 0 };
+    const o = new M.Orbit({ get: () => st.cam, set: (c) => { st.cam = c; st.sets += 1; }, size: () => size });
+    return { o, st };
+  };
+  const ev = (id, x, y, t, type = "pointermove") => ({ pointerId: id, clientX: x, clientY: y, timeStamp: t, pointerType: "touch", type });
+  const tick = (ms) => new Promise((ok) => setTimeout(ok, ms));
+  // Ein Finger nach rechts dreht gegen den Uhrzeigersinn der Kamera (a sinkt), ohne zu kippen; die Empfindlichkeit folgt der Grösse der Fläche
+  let { o, st } = mk();
+  o.down(ev(1, 100, 100, 0, "pointerdown"));
+  for (let i = 1; i <= 10; i++) o.move(ev(1, 100 + 10 * i, 100, i * 16));
+  await tick(40);
+  check("Kern Drehen: ein Finger nach rechts dreht um 100 Pixel proportional zur Fläche und kippt nie", Math.abs(st.cam.a - (0 - 100 * (M.ORBIT.AZ / 400))) < 0.5 && st.cam.t === 50, J(st.cam));
+  const small = mk({ a: 0, t: 50, z: 1000 }, [200, 200]);
+  small.o.down(ev(1, 100, 100, 0, "pointerdown"));
+  for (let i = 1; i <= 10; i++) small.o.move(ev(1, 100 + 10 * i, 100, i * 16));
+  await tick(40);
+  check("Kern Drehen: auf einer kleinen Fläche (Vorschau) dreht dieselbe Bewegung nicht schärfer als auf einer Mindestgrösse", Math.abs(small.st.cam.a) <= 100 * (M.ORBIT.AZ / M.ORBIT.MIN_SIDE) + 0.5 && Math.abs(small.st.cam.a) > Math.abs(st.cam.a) * 0.9, J([small.st.cam.a, st.cam.a]));
+  o.up(ev(1, 200, 100, 200, "pointerup"));
+  // Kippen: senkrecht nach unten kippt zur Draufsicht, höchstens bis zur Grenze; eine Bewegung unter der Schwelle ändert nichts (Tippen)
+  ({ o, st } = mk());
+  o.down(ev(1, 100, 100, 0, "pointerdown"));
+  for (let i = 1; i <= 30; i++) o.move(ev(1, 100, 100 + 10 * i, i * 16));
+  await tick(40);
+  check("Kern Drehen: senkrecht kippt (nach unten zur Draufsicht) bis zur Grenze und dreht nie", st.cam.t === M.CAM_RANGE.t[1] && st.cam.a === 0, J(st.cam));
+  o.up(ev(1, 100, 400, 600, "pointerup"));
+  ({ o, st } = mk());
+  o.down(ev(1, 100, 100, 0, "pointerdown"));
+  o.move(ev(1, 102, 101, 16));
+  await tick(40);
+  check("Kern Drehen: ein Tipp mit kleiner Bewegung dreht nichts", !o.moved && st.sets === 0, J([o.moved, st.sets]));
+  o.up(ev(1, 102, 101, 40, "pointerup"));
+  // Zwei Finger: Spreizen zoomt, Verdrehen im Uhrzeigersinn dreht das Modell im Uhrzeigersinn (von oben gesehen), erst ab einer Schwelle
+  const pc = M.camera;
+  const ang = (cam) => { const vp = pc(cam, 700, 1, 1, 0).vp; const a = M.project(vp, 700, 800, 350, 0), b = M.project(vp, 700, 500, 350, 0); return (Math.atan2(a[1] - b[1], a[0] - b[0]) * 180) / Math.PI; };
+  ({ o, st } = mk({ a: 0, t: 89, z: 1000 }));
+  o.down(ev(1, 100, 200, 0, "pointerdown"));
+  o.down(ev(2, 200, 200, 0, "pointerdown"));
+  // Beide Finger drehen um 40 Grad im Uhrzeigersinn (Bildschirm: y nach unten, Winkel wächst im Uhrzeigersinn) und spreizen auf das Doppelte
+  const rad = (40 * Math.PI) / 180, c = [150, 200];
+  o.move(ev(1, c[0] - 100 * Math.cos(rad), c[1] - 100 * Math.sin(rad), 16));
+  o.move(ev(2, c[0] + 100 * Math.cos(rad), c[1] + 100 * Math.sin(rad), 17));
+  await tick(40);
+  const turned = ang(st.cam) - ang({ a: 0, t: 89, z: 1000 });
+  check("Kern Drehen: zwei Finger spreizen zoomt (doppelter Abstand, doppelter Zoom)", Math.abs(st.cam.z - 2000) < 1, J(st.cam));
+  check("Kern Drehen: zwei Finger im Uhrzeigersinn verdreht drehen das Modell im Uhrzeigersinn (um die Schwelle weniger)", Math.abs(turned - (40 - M.ORBIT.TWIST_DEAD)) < 3, J([turned, st.cam]));
+  o.up(ev(2, 300, 200, 40, "pointerup"));
+  o.move(ev(1, 120, 260, 50));
+  await tick(30);
+  check("Kern Drehen: der zweite Finger bleibt liegen, ohne neu zu drehen", st.cam.t === 89, J(st.cam));
+  o.up(ev(1, 120, 260, 60, "pointerup"));
+  // Schwung: ein schneller Wisch läuft aus und steht dann; ein ruhender Finger vor dem Loslassen gibt keinen Schwung; ein neuer Finger hält ihn an
+  ({ o, st } = mk());
+  o.down(ev(1, 100, 100, 0, "pointerdown"));
+  for (let i = 1; i <= 8; i++) o.move(ev(1, 100 + 12 * i, 100, i * 8));
+  o.up(ev(1, 196, 100, performance.now() - 0, "pointerup"));
+  const t0 = st.cam.a;
+  await tick(300);
+  const t1 = st.cam.a;
+  await tick(2500);
+  const t2 = st.cam.a;
+  await tick(300);
+  check("Kern Drehen: ein schneller Wisch dreht nach dem Loslassen weiter, verlangsamt und steht dann still", Math.abs(t1 - t0) > 2 && Math.abs(st.cam.a - t2) < 0.001 && Math.abs(t2 - t1) < Math.abs(t1 - t0) * 3, J([t0, t1, t2]));
+  ({ o, st } = mk());
+  o.down(ev(1, 100, 100, 0, "pointerdown"));
+  for (let i = 1; i <= 8; i++) o.move(ev(1, 100 + 12 * i, 100, i * 8));
+  o.up(ev(1, 196, 100, 64 + 500, "pointerup"));
+  await tick(60);
+  const q0 = st.cam.a;
+  await tick(300);
+  check("Kern Drehen: ruhte der Finger vor dem Loslassen, bleibt kein Schwung", Math.abs(st.cam.a - q0) < 0.001, J([q0, st.cam.a]));
+  ({ o, st } = mk());
+  o.down(ev(1, 100, 100, 0, "pointerdown"));
+  for (let i = 1; i <= 8; i++) o.move(ev(1, 100 + 12 * i, 100, i * 8));
+  o.up(ev(1, 196, 100, performance.now(), "pointerup"));
+  await tick(60);
+  o.down(ev(2, 300, 300, performance.now(), "pointerdown"));
+  const h0 = st.cam.a;
+  await tick(200);
+  check("Kern Drehen: ein neuer Finger hält die auslaufende Drehung an", Math.abs(st.cam.a - h0) < 0.001, J([h0, st.cam.a]));
+  o.up(ev(2, 300, 300, performance.now(), "pointerup"));
+}
+
 // ----- Teil 2 und 3: Ansicht und Editor im Nachbau -----
 const browser = await launch(["--enable-unsafe-swiftshader"]);
 for (const mobile of [false, true]) {
@@ -166,16 +286,19 @@ for (const mobile of [false, true]) {
   const free = (sel) => s.ev(`const el=r.querySelector(${J(sel)}); el.scrollIntoView({block:'center'}); const b=el.getBoundingClientRect(); const o=frameElement?frameElement.getBoundingClientRect():{left:0,top:0};
     for (const [fx,fy] of [[.5,.5],[.3,.3],[.7,.3],[.3,.7],[.7,.7],[.5,.2],[.5,.8],[.2,.5],[.8,.5]]) { const x=b.left+b.width*fx, y=b.top+b.height*fy; const hit=r.elementFromPoint(x,y); if (hit && !hit.closest('.ag-pl-mk, .ag-pl-name, button')) return [x+o.left, y+o.top]; }
     return [b.left+o.left+b.width/2, b.top+o.top+b.height/2]`);
-  const drag = async (sel, dx, dy) => {
+  // fling: false = der Finger ruht vor dem Loslassen (kein Schwung, damit die Prüfungen nach dem Ziehen einen festen Stand sehen), true = ohne Pause (Schwung)
+  const drag = async (sel, dx, dy, fling = false) => {
     const [x, y] = await free(sel);
     if (mobile) {
       await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] });
       for (let i = 1; i <= 10; i++) await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: x + (dx * i) / 10, y: y + (dy * i) / 10 }] });
+      if (!fling) await s.page.waitForTimeout(120);
       await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
     } else {
       await s.page.mouse.move(x, y);
       await s.page.mouse.down();
       for (let i = 1; i <= 10; i++) await s.page.mouse.move(x + (dx * i) / 10, y + (dy * i) / 10);
+      if (!fling) await s.page.waitForTimeout(120);
       await s.page.mouse.up();
     }
     await s.page.waitForTimeout(150);
@@ -210,9 +333,27 @@ for (const mobile of [false, true]) {
   check(`${tag}: Schloss offen: Reiterleiste "2D | 3D" (3D gewählt) und der Wandmodus`, a.unl && a.seg && a.walls && (await s.ev("return r.querySelector('[data-seg=pldim] .on').dataset.v")) === "3d", J(a));
   check(`${tag}: jeder Reiter der beiden Leisten trägt ein Symbol`, await s.ev("return [...r.querySelectorAll('[data-seg=pldim] > button, [data-seg=plwalls] > button')].every(b=>b.querySelector('svg'))"));
   const before = (await st()).cam;
-  await drag("[data-pl-3d]", -120, 40);
+  await drag("[data-pl-3d]", -120, 70);
   a = await st();
   check(`${tag}: Ziehen dreht und kippt das Modell (wie eine Weltkugel)`, Math.abs(a.cam.a - before.a) > 20 && a.cam.t > before.t, J([before, a.cam]));
+  // 2.6.0 (Wunsch des Nutzers 2026-12-11: das Drehen macht keinen Spass): eine fast waagrechte Bewegung kippt nicht, ein Schwung läuft nach dem Loslassen aus
+  const lvl = (await st()).cam;
+  await drag("[data-pl-3d]", 110, 8);
+  a = await st();
+  check(`${tag}: eine fast waagrechte Bewegung dreht, ohne zu kippen (Achsenhilfe)`, Math.abs(a.cam.a - lvl.a) > 15 && Math.abs(a.cam.t - lvl.t) < 0.01, J([lvl, a.cam]));
+  const pre = (await st()).cam;
+  await drag("[data-pl-3d]", -100, 0, true);
+  const mid = (await st()).cam;
+  await s.page.waitForTimeout(500);
+  const post = (await st()).cam;
+  await s.page.waitForTimeout(1500);
+  const rest = (await st()).cam;
+  const dA = (x, y) => Math.abs(((x - y + 540) % 360) - 180);
+  check(`${tag}: nach einem schnellen Wischen läuft die Drehung mit Schwung aus und steht dann still`, dA(post.a, mid.a) > 3 && dA((await st()).cam.a, rest.a) < 0.001 && dA(rest.a, pre.a) > 15, J([pre, mid, post, rest]));
+  await s.tap('[data-pv="zoom-in"]');
+  const zin = (await st()).cam;
+  check(`${tag}: ein Knopf während eines Schwungs gilt (der Schwung überschreibt den Zoom nie)`, zin.z > rest.z, J([rest, zin]));
+  await s.tap('[data-pv="zoom-out"]');
   check(`${tag}: gedreht ist "Ansicht speichern" frei`, a.keep, J(a));
   await s.tap('[data-pv="zoom-in"]');
   a = await st();
@@ -276,6 +417,19 @@ for (const mobile of [false, true]) {
   await s.page.waitForTimeout(1400);
   a = await anim();
   check(`${tag}: wieder zu: Flügel und Fenster zurück, nichts läuft weiter`, Object.entries(a.vals).filter(([k]) => k.startsWith("op")).every(([, v]) => v === 0) && !(await s.ev("return !!r.host.plan._raf3d")), J(a));
+
+  // ----- Zuschneiden in der Ansicht (2.6.0): Sensoren ausserhalb fehlen in 3D, die Erkennung sieht nur den Zuschnitt, die Kamera nimmt ihn ins Bild -----
+  const v0 = await s.ev("const p=r.host.plan; const f=p.current(); return { marks: r.querySelectorAll('.ag-pl-card [data-pl-3d] .ag-pl-3dmarks .ag-pl-mk').length, box: p._box3d(f), pieces: p.geo(f).pieces.length }");
+  await s.ev("const p=r.host.plan; const f=p.current(); f.model = { ...f.model, crop: [0, 0, 900, 560] }; r.host._renderList(); return 1");
+  await s.waitFor("const p=r.host.plan; const f=p.current(); return p.geoState(f)==='ready' && !!r.querySelector('.ag-pl-card [data-pl-3d] canvas')", 10000);
+  await s.page.waitForTimeout(600);
+  const v1 = await s.ev("const p=r.host.plan; const f=p.current(); return { marks: r.querySelectorAll('.ag-pl-card [data-pl-3d] .ag-pl-3dmarks .ag-pl-mk').length, box: p._box3d(f), maxY: Math.max(...p.geo(f).pieces.map((q) => q.y0)), all: f.marks.length }");
+  check(`${tag}: Zuschnitt: die Kamera nimmt ihn ins Bild, Sensoren ausserhalb fehlen in 3D, die Erkennung sieht nur ihn`, !v0.box && v1.box && Math.abs(v1.box[2] - 400) < 1 && v1.marks < v0.marks && v1.maxY < 560 && v1.marks >= 4, J([v0, v1]));
+  await s.ev("const p=r.host.plan; const f=p.current(); delete f.model.crop; r.host._renderList(); return 1");
+  await s.waitFor("const p=r.host.plan; const f=p.current(); return p.geoState(f)==='ready' && !!r.querySelector('.ag-pl-card [data-pl-3d] canvas')", 10000);
+  await s.page.waitForTimeout(400);
+  const v2 = await s.ev("const p=r.host.plan; const f=p.current(); return { marks: r.querySelectorAll('.ag-pl-card [data-pl-3d] .ag-pl-3dmarks .ag-pl-mk').length, box: p._box3d(f) }");
+  check(`${tag}: ohne Zuschnitt ist wieder alles da`, !v2.box && v2.marks === v0.marks, J([v0, v2]));
 
   // ----- Editor: Kapitel "3D-Modell" (2.3.0: Schalter, Wandhöhe, Vorschau, Knopf zum Fenster) -----
   await s.tap('[data-pv="edit"]');
@@ -413,6 +567,31 @@ for (const mobile of [false, true]) {
   await tapAt(500, 729);
   mk = await s.ev("const p=r.host.plan3dEdit; const M=p.model(); return { areas: (p.draft.areas||[]).length, hidden: M.pieces.filter((q)=>q.hidden).length }");
   check(`${tag}: Fenster: ein Tipp auf ein Stück im Bereich holt den Bereich zurück`, mk.areas === 0 && mk.hidden === 0, J(mk));
+  // Zuschneiden im Fenster (2.6.0): am Griff ziehen, im Rahmen verschieben, ausserhalb neu aufziehen, zurücksetzen; ein Schritt je Geste
+  await s.ev("const p=r.host.plan3dEdit; p.draft=JSON.parse(p.base); p.undo=[]; p.redo=[]; p.sel=null; p.tool='select'; p.render(); return 1");
+  await pickTool("crop");
+  const H3 = await s.ev("return r.host.plan3dEdit.floor().h");
+  const cropNow = () => s.ev("const p=r.host.plan3dEdit; return { crop: p.draft.crop || null, undo: p.undo.length, hint: !!r.querySelector('[data-p3-part=sel] [data-p3=crop-reset]'), reset: !r.querySelector('[data-p3=crop-reset]').disabled }");
+  let cr = await cropNow();
+  check(`${tag}: Zuschneiden: ohne Zuschnitt ist "Zuschnitt zurücksetzen" gesperrt`, !cr.crop && cr.hint && !cr.reset, J(cr));
+  await dragAt(0, 0, 150, 90);
+  cr = await cropNow();
+  check(`${tag}: Zuschneiden: der Griff oben links zieht den Rahmen (ganze Zahlen, ein Schritt)`, cr.crop && Math.abs(cr.crop[0] - 150) < 8 && Math.abs(cr.crop[1] - 90) < 8 && cr.crop[2] === 1000 && cr.crop[3] === H3 && cr.undo === 1 && cr.reset, J(cr));
+  await dragAt(1000, H3, 800, H3 - 120);
+  const c2 = (await cropNow()).crop;
+  check(`${tag}: Zuschneiden: der Griff unten rechts zieht die andere Ecke`, c2 && Math.abs(c2[2] - 800) < 8 && Math.abs(c2[3] - (H3 - 120)) < 8 && c2[0] === cr.crop[0], J(c2));
+  await dragAt((c2[0] + c2[2]) / 2 - 30, (c2[1] + c2[3]) / 2, (c2[0] + c2[2]) / 2 - 80, (c2[1] + c2[3]) / 2 + 40);
+  const c3 = (await cropNow()).crop;
+  check(`${tag}: Zuschneiden: im Rahmen verschiebt ihn, ohne die Grösse zu ändern`, c3 && c3[2] - c3[0] === c2[2] - c2[0] && c3[3] - c3[1] === c2[3] - c2[1] && Math.abs(c3[0] - (c2[0] - 50)) < 8, J([c2, c3]));
+  await s.waitFor("return r.host.plan3dEdit.geoState()==='ready'", 8000);
+  const nin = await s.ev("const p=r.host.plan3dEdit; const c=p.draft.crop; return p.model().pieces.every((q)=>q.x0>=c[0]-20 && q.x1<=c[2]+20 && q.y0>=c[1]-20 && q.y1<=c[3]+20)");
+  check(`${tag}: Zuschneiden: die Erkennung rechnet nur im Rahmen (kein Wandstück ausserhalb)`, nin);
+  await s.tap('[data-p3="undo"]');
+  const c4 = (await cropNow()).crop;
+  check(`${tag}: Zuschneiden: Rückgängig macht den letzten Schritt rückgängig`, J(c4) === J(c2), J([c4, c2]));
+  await s.tap('[data-p3="crop-reset"]');
+  cr = await cropNow();
+  check(`${tag}: Zuschneiden: "Zuschnitt zurücksetzen" nimmt ihn weg (ein Schritt)`, !cr.crop && cr.undo === 3 + 0 || (!cr.crop && cr.undo >= 3), J(cr));
   // Zurück auf den Stand beim Öffnen, die folgenden Prüfungen beginnen dort
   await s.ev("const p=r.host.plan3dEdit; p.draft=JSON.parse(p.base); p.undo=[]; p.redo=[]; p.sel=null; p.tool='select'; p.render(); return 1");
   await s.page.waitForTimeout(200);

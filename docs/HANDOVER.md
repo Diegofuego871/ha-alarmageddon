@@ -3,6 +3,11 @@
 Einstieg für jede neue Claude-Code-Session. Zuerst diese Datei lesen, dann
 `CLAUDE.md`, `docs/CONCEPT.md`, `docs/LEARNINGS.md`, `docs/DESIGN.md`.
 
+- 2.6.0 (2026-12-11): **Zuschneiden und Drehen** (Wünsche des Nutzers: statt eines zweiten Plans ein Zuschnitt; das Drehen soll Spass machen). Zuschnitt `floor.model.crop`
+  (Server `plans._model_crop`, Panel `plan3d.viewBox/inCrop/cropGray`, Kamera `camera(..., box)`, Boden `setModel(..., box)`, Werkzeug im Fenster `plan3dedit`), Drehen `plan3d.Orbit`
+  (Schwung, Achsenhilfe, Zwei-Finger-Zoom und -Verdrehen, empfindlichkeit nach Flächengrösse). Tests `test_plans.py -k 2_6`, 3 Zeilen "Plan 3D 2.6.0", Suite `plan3d-e2e.mjs` (Teil 1c und 1d,
+  Zuschnitt in Ansicht und Fenster). **Offen:** am iPhone prüfen (Gefühl des Schwungs: `ORBIT.TAU`, `AZ`, `TILT` sind die Stellschrauben; Griffe am Finger: `CROP_HIT_PX`); "Boden hier
+  ausblenden" für einen Garten mitten im Plan und ein zweites Planbild nur für das Modell sind nicht gebaut (Entscheid des Nutzers: nur das Zuschneiden).
 - 2.5.1 (2026-12-11): Plan-Editor, Kapitel "3D-Modell": Vorschau feste Höhe `min(240px, 34vh)` (`.ag-pl-m3prev`), Schalter "Startet in" (`m3-std`, `pl3dStd`) entfernt (Meldung des
   Nutzers mit Bildschirmfoto: ohne sichtbare Wirkung); `std` bleibt im Server (`MODEL_KEYS`), "Blickwinkel übernehmen" löscht es. Ein älteres `std: "2d"` lässt sich nur so zurücksetzen.
 - 2.5.0 (2026-12-10): Bereiche im 3D-Modell (Meldung des Nutzers mit Bildschirmfoto: eine schraffierte Treppe liess sich nicht entfernen, "Höchstens 200

@@ -3094,7 +3094,7 @@ dialog.ag-dlg#ag-plmark { width: min(560px, calc(100vw - 24px)); }
 .ag-p3-danger { color: var(--ag-error); }
 .ag-p3-none { margin: 0; }
 .ag-p3-pane { display: grid; grid-template-columns: 1fr 1fr; margin-top: 10px; }
-.ag-p3-tbar { flex: none; display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 6px 10px; border-top: 1px solid var(--ag-divider); background: var(--ag-card); }
+.ag-p3-tbar { flex: none; display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; padding: 6px 10px; border-top: 1px solid var(--ag-divider); background: var(--ag-card); }
 .ag-p3-tbar > button { border: 0; background: transparent; color: var(--ag-text2); display: grid; justify-items: center; gap: 2px; padding: 6px 0; border-radius: 12px; font: inherit; font-size: 11.5px; font-weight: 600; min-height: 48px; }
 .ag-p3-tbar > button.on { color: var(--ag-primary); background: var(--ag-primary-soft); }
 .ag-pl-m3kind { display: grid; gap: 6px; margin-top: 10px; }

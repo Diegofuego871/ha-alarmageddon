@@ -8,6 +8,8 @@ const { ic, esc, iconTitle, steadyText, chapter } = await import(`./common.js${V
 
 const UNDO_MAX = 100;
 const TAP_PX = 6; // ab dieser Bewegung (Bildschirmpunkte) ist ein Tippen ein Ziehen
+const CROP_MIN = 60; // kleinste Seite des Zuschnitts in Planeinheiten (wie plans.MODEL_CROP_MIN)
+const CROP_HIT_PX = 22; // Trefferfläche eines Griffs am Finger (Bildschirmpunkte, bei jedem Zoom gleich)
 const HOLD_MS = 450; // so lange gedrückt halten, dann markiert Ziehen in jedem Werkzeug einen Bereich (2.4.0)
 const SNAP_PX = 12; // Enden einer neuen Wand rasten so nah an Wänden ein (Bildschirmpunkte, bei jedem Zoom gleich)
 const AXIS_DEG = 6; // eine fast gerade Wand wird genau waagrecht oder senkrecht
@@ -169,7 +171,7 @@ export class Plan3dEditUi {
     const t = (k, v) => esc(this._t(k, v));
     const M = this.model();
     const state = this.geoState();
-    const tools = [["select", "move", "p3ToolSelect"], ["draw", "wallDraw", "p3ToolDraw"], ["erase", "eraser", "p3ToolErase"]];
+    const tools = [["select", "move", "p3ToolSelect"], ["draw", "wallDraw", "p3ToolDraw"], ["erase", "eraser", "p3ToolErase"], ["crop", "crop", "p3ToolCrop"]];
     const hint = `<div class="ag-p3-hint" role="status">${t(this.linking ? "p3HintLink" : `p3Hint_${this.tool}`)}</div>`;
     const spinner = state === "ready" ? "" : state === "error" ? `<div class="ag-pl-note warn">${ic("alert", 18)}<span>${t("pl3dFail")}</span></div>` : `<span class="ag-pl-load ag-p3-wait" aria-hidden="true">${ic("refresh", 22)}</span>`;
     const zoom = `<div class="ag-p3-zoom"><button class="ag-btn ag-iconbtn" data-p3="zoom" data-v="-1" title="${t("plZoomOut")}" aria-label="${t("plZoomOut")}">${ic("minus", 18)}</button>
@@ -237,7 +239,14 @@ export class Plan3dEditUi {
     const f = this.floor();
     const wallCm = this.draft.h || this.p3.WALL_H_DEFAULT;
     let inner = "";
-    if (!M || !s) inner = `<p class="ag-t2 ag-small ag-p3-none">${t(`p3None_${this.tool}`)}</p>`;
+    if (this.tool === "crop") {
+      // Zuschneiden (2.6.0): Grösse des Zuschnitts in Metern, "Zuschnitt zurücksetzen" nimmt ihn weg
+      const b = this._cropBox();
+      const size = M ? `${this._m((b[2] - b[0]) * M.mpu)} × ${this._m((b[3] - b[1]) * M.mpu)} m` : "";
+      inner = `<div class="ag-p3-row ag-p3-title"><b>${ic("crop", 18)}${t("p3CropTitle")}</b>${size ? `<span class="ag-p3-pill">${size}</span>` : ""}</div>
+        <p class="ag-t2 ag-small">${t(this.draft.crop ? "p3CropOn" : "p3CropOff")}</p>
+        <div class="ag-p3-btns"><button class="ag-btn" data-p3="crop-reset" ${this.draft.crop ? "" : "disabled"}>${ic("reset", 18)}${t("p3CropReset")}</button></div>`;
+    } else if (!M || !s) inner = `<p class="ag-t2 ag-small ag-p3-none">${t(`p3None_${this.tool}`)}</p>`;
     else if (s.type === "piece" && M.pieces[s.i]) {
       const chain = this.p3.chainOf(M, s.i);
       const list = s.whole ? chain : [s.i];
@@ -368,10 +377,20 @@ export class Plan3dEditUi {
       if (!this.scene) {
         this.scene = new this.p3.Scene3D();
         const c = this.scene.canvas;
-        c.addEventListener("pointerdown", (e) => this._orbitDown(e));
-        c.addEventListener("pointermove", (e) => this._orbitMove(e));
-        c.addEventListener("pointerup", (e) => this._orbitUp(e));
-        c.addEventListener("pointercancel", (e) => this._orbitUp(e));
+        // Drehen wie in der Übersicht (plan3d.Orbit, 2.6.0)
+        this._orbit = new this.p3.Orbit({
+          get: () => this.cam,
+          set: (cam) => { this.cam = this.p3.clampCam(cam); this._drawPrev(true); },
+          size: () => { const r = c.getBoundingClientRect(); return [r.width, r.height]; },
+        });
+        c.addEventListener("pointerdown", (e) => {
+          if (e.pointerType === "mouse" && e.button !== 0) return;
+          this._orbit.down(e);
+          try { c.setPointerCapture(e.pointerId); } catch { /* ohne Festhalten */ }
+        });
+        c.addEventListener("pointermove", (e) => this._orbit.move(e));
+        c.addEventListener("pointerup", (e) => this._orbit.up(e));
+        c.addEventListener("pointercancel", (e) => this._orbit.up(e));
         c.addEventListener("wheel", (e) => {
           e.preventDefault();
           this.cam = this.p3.clampCam({ ...this.cam, z: this.cam.z * Math.exp(-e.deltaY * 0.0016) });
@@ -492,10 +511,13 @@ export class Plan3dEditUi {
       }
     }
     const M = this.model();
-    if (!M) return;
     const acc = this._css("--ag-primary", "rgb(30, 136, 229)");
-    const dark = "#0d47a1";
     const px = 1 / s;
+    if (!M) {
+      this._drawCrop(g, acc, px);
+      return;
+    }
+    const dark = "#0d47a1";
     const sel = this.sel;
     const { pieces: selPieces, walls: selWalls, openings: selOps } = this._selSets(M);
     const hatch = (() => {
@@ -643,6 +665,7 @@ export class Plan3dEditUi {
         g.fillText(text, mx, my);
       }
     }
+    this._drawCrop(g, acc, px);
     // Gedrückt gehalten: ein Ring zeigt, dass Ziehen jetzt markiert
     if (this._g?.hold && !this.box) {
       g.beginPath();
@@ -701,6 +724,12 @@ export class Plan3dEditUi {
     this.boxMark = false;
     this._g = { id: e.pointerId, x: e.clientX, y: e.clientY, pt, moved: false, cx: this.view.cx, cy: this.view.cy, shift: e.shiftKey, pan };
     if (pan) return;
+    // Zuschneiden: an einem Griff ziehen, im Rahmen verschieben, ausserhalb einen neuen aufziehen
+    if (this.tool === "crop") {
+      this._g.crop = { h: this._cropHit(pt, e.pointerType === "mouse"), box0: [...this._cropBox()], pt0: pt };
+      this._g.moved = true;
+      return;
+    }
     // Gedrückt halten: danach markiert Ziehen einen Bereich, auch beim Zeichnen und Entfernen
     const g = this._g;
     g.timer = setTimeout(() => {
@@ -732,6 +761,10 @@ export class Plan3dEditUi {
     }
     const g = this._g;
     const pt = this._toPlan(e);
+    if (g?.crop && g.id === e.pointerId) {
+      this._cropDrag(g, pt);
+      return;
+    }
     if (g && !g.moved && Math.hypot(e.clientX - g.x, e.clientY - g.y) > TAP_PX) clearTimeout(g.timer);
     if (this.tool === "draw" && this.drawing?.p0 && !g?.pan && !g?.hold && (!g || g.id === e.pointerId || e.pointerType === "mouse")) {
       const sn = this._snap(pt, this.drawing.p0, e.shiftKey);
@@ -767,6 +800,7 @@ export class Plan3dEditUi {
     if (!g || g.id !== e.pointerId) return;
     clearTimeout(g.timer);
     this._g = null;
+    if (g.crop) return this._cropEnd(cancel);
     if (cancel) {
       this.box = null;
       if (this.drawing && !this.drawing.p1) this.drawing = null;
@@ -811,6 +845,111 @@ export class Plan3dEditUi {
     else this.sel = { type: "multi", pieces: got.pieces, walls: got.walls, openings: got.openings, box: this.p3.areaBox(b, this.floor()?.h || 750) };
     this.linking = null;
     this.render();
+  }
+
+  // ----- Zuschneiden (2.6.0, Wunsch des Nutzers 2026-12-11) -----
+
+  // Der Zuschnitt, wie er gerade gezeigt wird: beim Ziehen der lebende, sonst der gespeicherte, sonst der ganze Plan
+  _cropBox() {
+    const f = this.floor();
+    return this.cropLive || this.draft.crop || [0, 0, 1000, f?.h || 750];
+  }
+
+  // Welcher Griff liegt unter dem Punkt? "nw" ... "w", "move" im Rahmen, sonst "new" (neuen aufziehen)
+  _cropHit(pt, mouse = false) {
+    const [x0, y0, x1, y1] = this._cropBox();
+    const { s } = this._xf();
+    const tol = (mouse ? CROP_HIT_PX * 0.6 : CROP_HIT_PX) / s;
+    const near = (a, b) => Math.abs(a - b) <= tol;
+    const mx = (x0 + x1) / 2, my = (y0 + y1) / 2;
+    const cand = [["nw", x0, y0], ["ne", x1, y0], ["se", x1, y1], ["sw", x0, y1], ["n", mx, y0], ["s", mx, y1], ["w", x0, my], ["e", x1, my]];
+    let best = null, bd = Infinity;
+    for (const [h, x, y] of cand) {
+      if (!near(pt[0], x) || !near(pt[1], y)) continue;
+      const d = Math.hypot(pt[0] - x, pt[1] - y);
+      if (d < bd) { bd = d; best = h; }
+    }
+    if (best) return best;
+    // Eine Kante ausserhalb der Griffe zieht ebenfalls (nur diese Seite)
+    if (pt[0] > x0 - tol && pt[0] < x1 + tol && near(pt[1], y0)) return "n";
+    if (pt[0] > x0 - tol && pt[0] < x1 + tol && near(pt[1], y1)) return "s";
+    if (pt[1] > y0 - tol && pt[1] < y1 + tol && near(pt[0], x0)) return "w";
+    if (pt[1] > y0 - tol && pt[1] < y1 + tol && near(pt[0], x1)) return "e";
+    return pt[0] > x0 && pt[0] < x1 && pt[1] > y0 && pt[1] < y1 ? "move" : "new";
+  }
+
+  _cropDrag(g, pt) {
+    const H = this.floor()?.h || 750;
+    const { h, box0, pt0 } = g.crop;
+    let b = [...box0];
+    const dx = pt[0] - pt0[0], dy = pt[1] - pt0[1];
+    if (h === "move") {
+      const w = b[2] - b[0], d = b[3] - b[1];
+      const x0 = clamp(b[0] + dx, 0, 1000 - w), y0 = clamp(b[1] + dy, 0, H - d);
+      b = [x0, y0, x0 + w, y0 + d];
+    } else if (h === "new") {
+      const a = [clamp(pt0[0], 0, 1000), clamp(pt0[1], 0, H)], c = [clamp(pt[0], 0, 1000), clamp(pt[1], 0, H)];
+      b = [Math.min(a[0], c[0]), Math.min(a[1], c[1]), Math.max(a[0], c[0]), Math.max(a[1], c[1])];
+      if (b[2] - b[0] < CROP_MIN) { if (b[0] + CROP_MIN <= 1000) b[2] = b[0] + CROP_MIN; else b[0] = b[2] - CROP_MIN; }
+      if (b[3] - b[1] < CROP_MIN) { if (b[1] + CROP_MIN <= H) b[3] = b[1] + CROP_MIN; else b[1] = b[3] - CROP_MIN; }
+    } else {
+      if (h.includes("w")) b[0] = clamp(b[0] + dx, 0, b[2] - CROP_MIN);
+      if (h.includes("e")) b[2] = clamp(b[2] + dx, b[0] + CROP_MIN, 1000);
+      if (h.includes("n")) b[1] = clamp(b[1] + dy, 0, b[3] - CROP_MIN);
+      if (h.includes("s")) b[3] = clamp(b[3] + dy, b[1] + CROP_MIN, H);
+    }
+    this.cropLive = b.map((v) => Math.round(v));
+    this._drawMap();
+  }
+
+  // Loslassen: der Zuschnitt wird im Entwurf gesetzt (ein Schritt für "Rückgängig"); der ganze Plan ist kein Zuschnitt. Abbrechen lässt alles, wie es war
+  _cropEnd(cancel) {
+    const box = this.cropLive;
+    this.cropLive = null;
+    const f = this.floor();
+    if (cancel || !box || !f) return this._drawMap();
+    const full = box[0] <= 0 && box[1] <= 0 && box[2] >= 1000 && box[3] >= f.h;
+    const same = full ? !this.draft.crop : JSON.stringify(this.draft.crop) === JSON.stringify(box);
+    if (same) return this._drawMap();
+    this.sel = null;
+    this._edit((m) => { if (full) delete m.crop; else m.crop = box; });
+  }
+
+  // Raster und Rahmen des Zuschnitts auf der Karte: ausserhalb abgedunkelt, der Rahmen gestrichelt, im Werkzeug mit Griffen
+  _drawCrop(g, acc, px) {
+    const f = this.floor();
+    const editing = this.tool === "crop";
+    const box = this.cropLive || this.draft.crop;
+    if (!box && !editing) return;
+    const [x0, y0, x1, y1] = box || [0, 0, 1000, f?.h || 750];
+    if (box) {
+      g.save();
+      g.beginPath();
+      g.rect(-5000, -5000, 11000, 11000);
+      g.rect(x0, y0, x1 - x0, y1 - y0);
+      g.fillStyle = "rgba(20, 24, 30, .42)";
+      g.fill("evenodd");
+      g.restore();
+    }
+    g.setLineDash([9 * px, 6 * px]);
+    g.strokeStyle = acc;
+    g.lineWidth = 2.5 * px;
+    g.strokeRect(x0, y0, x1 - x0, y1 - y0);
+    g.setLineDash([]);
+    if (!editing) return;
+    const mx = (x0 + x1) / 2, my = (y0 + y1) / 2, r = 7 * px;
+    for (const [x, y] of [[x0, y0], [x1, y0], [x1, y1], [x0, y1], [mx, y0], [mx, y1], [x0, my], [x1, my]]) {
+      g.fillStyle = "#fff";
+      g.fillRect(x - r, y - r, 2 * r, 2 * r);
+      g.strokeStyle = acc;
+      g.lineWidth = 2.5 * px;
+      g.strokeRect(x - r, y - r, 2 * r, 2 * r);
+    }
+  }
+
+  // Die Erkennung rechnet nach einer Änderung des Zuschnitts neu; ist sie fertig, zeichnet das Fenster neu
+  on3d() {
+    if (this.active) this.render();
   }
 
   // Wandstücke und gezeichnete Wände der Auswahl (für Hervorheben und Vorschau)
@@ -1038,35 +1177,19 @@ export class Plan3dEditUi {
     }
     const hs = p3.heights(M, wallCm);
     const { k } = p3.tfFwd(f.tf, f.h);
-    sc.setModel(list, f.tf, f.h, json([f.image, f.h, f.tf || null, this.draft, sel]));
+    const box = p3.viewBox(f.tf, f.h, this.draft.crop);
+    sc.setModel(list, f.tf, f.h, json([f.image, f.h, f.tf || null, this.draft, sel]), box);
     const url = this.host.plan.img(f.image);
     const im = this._img && this._img.src === url && this._img.complete && this._img.naturalWidth ? this._img : null;
     sc.setFloor(p3.floorCanvas({ img: im, H: f.h, tf: f.tf, paper: "#fbfaf6" }), json([f.image, Boolean(im), f.tf || null]));
     const acc = this._css("--ag-primary", "rgb(30, 136, 229)");
-    sc.draw({ cam: this.cam, grow: 1, walls: "front", cap: 0, top: hs.wall * k, instant, stems: [],
+    sc.draw({ cam: this.cam, grow: 1, walls: "front", cap: 0, top: hs.wall * k, box, instant, stems: [],
       colors: { side: "rgb(238, 241, 245)", top: "rgb(74, 80, 89)", edge: "rgb(143, 152, 164)", glass: "rgb(30, 136, 229)", stem: "rgb(120, 120, 120)", sel: acc, selTop: "rgb(13, 71, 161)" } });
     if (!im && url && url !== "loading" && url !== "error" && !this._imgWait) {
       this._imgWait = true;
       const img = this._img && this._img.src === url ? this._img : (this._img = Object.assign(new Image(), { src: url }));
       img.decode().then(() => { this._imgWait = false; this._drawPrev(true); this._drawMap(); }).catch(() => { this._imgWait = false; });
     }
-  }
-
-  _orbitDown(e) {
-    if (e.pointerType === "mouse" && e.button !== 0) return;
-    this._og = { id: e.pointerId, x: e.clientX, y: e.clientY, a: this.cam.a, t: this.cam.t };
-    try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* ohne Festhalten */ }
-  }
-
-  _orbitMove(e) {
-    const g = this._og;
-    if (!g || g.id !== e.pointerId) return;
-    this.cam = this.p3.clampCam({ a: g.a - (e.clientX - g.x) * 0.4, t: g.t + (e.clientY - g.y) * 0.3, z: this.cam.z });
-    this._drawPrev(true);
-  }
-
-  _orbitUp(e) {
-    if (this._og?.id === e.pointerId) this._og = null;
   }
 
   // ----- Ereignisse -----
@@ -1200,6 +1323,12 @@ export class Plan3dEditUi {
             return true;
           }
           this._edit((m) => { m.kinds = kinds; });
+        }
+        return true;
+      case "crop-reset":
+        if (this.draft.crop) {
+          this.sel = null;
+          this._edit((m) => { delete m.crop; });
         }
         return true;
       case "kind-auto":

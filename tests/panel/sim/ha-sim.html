@@ -1733,7 +1733,7 @@
         const m = f.model;
         const R = { a: [-180, 180], t: [15, 89], z: [500, 3000] };
         const pt = (q, kind) => Array.isArray(q) && q.length === (kind ? 3 : 2) && Number.isInteger(q[0]) && Number.isInteger(q[1]) && q[0] >= 0 && q[0] <= 1000 && q[1] >= 0 && q[1] <= h && (!kind || ["door", "window", "pass", "wall"].includes(q[2]));
-        if (!m || typeof m !== "object" || typeof m.on !== "boolean" || Object.keys(m).some((key) => !["on", "h", "std", "cam", "hide", "kinds", "heights", "walls", "links", "thin", "areas"].includes(key))) throw err("invalid_plan");
+        if (!m || typeof m !== "object" || typeof m.on !== "boolean" || Object.keys(m).some((key) => !["on", "h", "std", "cam", "hide", "kinds", "heights", "walls", "links", "thin", "areas", "crop"].includes(key))) throw err("invalid_plan");
         if (m.h !== undefined && !(Number.isInteger(m.h) && m.h >= 200 && m.h <= 400)) throw err("invalid_plan");
         if (m.std !== undefined && !["2d", "3d"].includes(m.std)) throw err("invalid_plan");
         if (m.cam !== undefined && (!m.cam || Object.keys(m.cam).length !== 3 || Object.keys(R).some((key) => !Number.isInteger(m.cam[key]) || m.cam[key] < R[key][0] || m.cam[key] > R[key][1]))) throw err("invalid_plan");
@@ -1750,6 +1750,9 @@
         };
         for (const key of Object.keys(ok)) if (m[key] !== undefined && (!Array.isArray(m[key]) || m[key].length > 200 || m[key].some((q) => !ok[key](q)))) throw err("invalid_plan");
         if (m.links && new Set(m.links.map((q) => q[0])).size !== m.links.length) throw err("invalid_plan");
+        // 2.6.0: Zuschnitt [x0, y0, x1, y1], mindestens 60 Einheiten je Seite
+        if (m.crop !== undefined && (!Array.isArray(m.crop) || m.crop.length !== 4 || !xy(m.crop[0], m.crop[1]) || !xy(m.crop[2], m.crop[3]) || m.crop[2] - m.crop[0] < 60 || m.crop[3] - m.crop[1] < 60)) throw err("invalid_plan");
+        if (m.crop && m.crop[0] === 0 && m.crop[1] === 0 && m.crop[2] === 1000 && m.crop[3] === h) delete m.crop;
         if (m.thin !== undefined && typeof m.thin !== "boolean") throw err("invalid_plan");
       }
       const rn = new Set();

@@ -1330,6 +1330,32 @@ def test_the_areas_of_2_5_are_kept_in_their_stored_form() -> None:
     assert pl.validate_floors([floor(model={"on": True, "areas": []})], {})[0]["model"] == {"on": True}
 
 
+def test_the_crop_of_2_6_is_kept_in_its_stored_form() -> None:
+    """2.6.0: der Zuschnitt [x0, y0, x1, y1]; der ganze Plan und "keiner" werden nie gespeichert."""
+    got = pl.validate_floors([floor(model={"on": True, "crop": [100, 50, 900, 650]})], {})
+    assert got[0]["model"] == {"on": True, "crop": [100, 50, 900, 650]} and pl.validate_floors(got, {}) == got
+    h = got[0]["h"]
+    assert pl.validate_floors([floor(model={"on": True, "crop": [0, 0, 1000, h]})], {})[0]["model"] == {"on": True}, "der ganze Plan ist kein Zuschnitt"
+    assert pl.validate_floors([floor(model={"on": True, "crop": None})], {})[0]["model"] == {"on": True}
+
+
+@pytest.mark.parametrize(
+    "model",
+    [
+        {"on": True, "crop": [1, 1, 1, 9]}, {"on": True, "crop": [100, 100, 100, 500]}, {"on": True, "crop": [900, 100, 100, 500]}, {"on": True, "crop": [100, 500, 900, 100]},
+        {"on": True, "crop": [100, 100, 150, 500]}, {"on": True, "crop": [100, 100, 500, 140]}, {"on": True, "crop": [-1, 0, 500, 500]}, {"on": True, "crop": [0, 0, 1001, 500]},
+        {"on": True, "crop": [0, 0, 500, 701]}, {"on": True, "crop": [0.5, 0, 500, 500]}, {"on": True, "crop": [0, 0, 500]}, {"on": True, "crop": [0, 0, 500, 500, 1]},
+        {"on": True, "crop": "0,0,500,500"}, {"on": True, "crop": {"x0": 0}}, {"on": True, "crop": ["0", 0, 500, 500]},
+    ],
+    ids=str,
+)
+def test_an_invalid_crop_of_2_6_is_refused(model) -> None:
+    """Nur ganze Zahlen im Plan, immer mit Fläche, nie kleiner als die kleinste Seite; nie ein freier Wert."""
+    with pytest.raises(pl.PlanError) as err:
+        pl.validate_floors([floor(model=model)], {})
+    assert err.value.code == "invalid_plan"
+
+
 @pytest.mark.parametrize(
     "model",
     [

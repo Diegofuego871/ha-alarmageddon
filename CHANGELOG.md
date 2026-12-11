@@ -7,6 +7,16 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.6.0] - 2026-12-11
+
+### Added
+
+- 3D model: crop (wish of the user: cut off the margin or a garden instead of uploading a second plan). New tool "Crop" in the window "Edit 3D model": a frame on the map with eight handles; drag a handle to resize, drag inside to move it, draw a new one outside. Everything outside is not detected (no hedge, no lettering at the edge, no false door), the floor is drawn only inside, and the camera fits the cut-out into the frame, so the house fills it instead of standing small in the middle. Sensors outside have no place in 3D (in 2D they stay as before). One entry per floor (a rectangle on the plan image, at least 60 units on each side), "Reset crop" removes it, each gesture is one step for "Undo". The previews in the editor show the cut-out too. The server checks the rectangle (whole numbers inside the plan); it is part of the backup. In 2D nothing changes.
+
+### Changed
+
+- Turning the 3D view with a finger or the mouse feels better (wish of the user: "it is no fun to play with"), in the overview, in the preview of the editor chapter and in the preview of the window: the sensitivity follows the size of the surface (a swipe across the surface turns about the same on a phone and on a large screen), the turn keeps coasting after you let go and slows down (a tap or a new finger stops it; a finger that rests before letting go gives no coasting), a nearly horizontal swipe only turns and a nearly vertical one only tilts (no accidental drift on the other axis), two fingers zoom (spread) and turn (twist, clockwise turns the model clockwise), and the screen is drawn at most once per frame. A zoom button during a coast takes over and the coast stops.
+
 ## [2.5.1] - 2026-12-11
 
 ### Changed
@@ -4103,6 +4113,7 @@ First pre-release: the alarm core with Apple HomeKit support. The graphical setu
 - **Restart:** state, delays and alarm continue after a restart or when the options change. An entry delay that ran out during the restart becomes an alarm. A sensor that comes back from "unavailable" as open does not trigger.
 - **Languages:** English and German.
 
+[2.6.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.6.0
 [2.5.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.5.1
 [2.5.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.5.0
 [2.4.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.4.0

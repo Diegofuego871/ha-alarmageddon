@@ -2617,7 +2617,8 @@ export class PlanEditUi {
       const hs = p3.heights(geo, wallCm);
       const { k } = p3.tfFwd(f.tf, f.h);
       this._m3top = hs.wall * k;
-      sc.setModel(p3.boxes(geo, wallCm), f.tf, f.h, JSON.stringify([f.image, f.h, f.tf || null, f.model]));
+      this._m3box = p3.viewBox(f.tf, f.h, f.model.crop);
+      sc.setModel(p3.boxes(geo, wallCm), f.tf, f.h, JSON.stringify([f.image, f.h, f.tf || null, f.model]), this._m3box);
       const url = plan.img(f.image);
       let im = this._m3img;
       if (url && url !== "loading" && url !== "error" && im?.src !== url) {
@@ -2630,10 +2631,20 @@ export class PlanEditUi {
       if (!this._m3cam) this._m3cam = p3.clampCam(f.model.cam || p3.CAM_DEFAULT);
       if (!prev.__agOrbit) {
         prev.__agOrbit = true;
-        prev.addEventListener("pointerdown", (e) => this._m3down(e));
-        prev.addEventListener("pointermove", (e) => this._m3move(e));
-        prev.addEventListener("pointerup", (e) => this._m3up(e));
-        prev.addEventListener("pointercancel", (e) => this._m3up(e));
+        // Drehen wie in der Übersicht (plan3d.Orbit, 2.6.0): Schwung, Zweifinger-Zoom, Achsenhilfe
+        const orbit = new p3.Orbit({
+          get: () => this._m3cam,
+          set: (c) => { this._m3cam = p3.clampCam(c); this._m3draw(); },
+          size: () => { const r = prev.getBoundingClientRect(); return [r.width, r.height]; },
+        });
+        prev.addEventListener("pointerdown", (e) => {
+          if (e.pointerType === "mouse" && e.button !== 0) return;
+          orbit.down(e);
+          try { prev.setPointerCapture(e.pointerId); } catch { /* ohne Festhalten geht es über das Fenster weiter */ }
+        });
+        prev.addEventListener("pointermove", (e) => orbit.move(e));
+        prev.addEventListener("pointerup", (e) => orbit.up(e));
+        prev.addEventListener("pointercancel", (e) => orbit.up(e));
         prev.addEventListener("wheel", (e) => {
           e.preventDefault();
           this._m3cam = p3.clampCam({ ...this._m3cam, z: this._m3cam.z * Math.exp(-e.deltaY * 0.0016) });
@@ -2649,25 +2660,8 @@ export class PlanEditUi {
   _m3draw() {
     const sc = this._m3scene;
     if (!sc?.ok || !sc.canvas.isConnected) return;
-    const busy = sc.draw({ cam: this._m3cam, grow: 1, walls: "front", cap: 0, top: this._m3top || 0, colors: { side: "rgb(238, 241, 245)", top: "rgb(74, 80, 89)", edge: "rgb(143, 152, 164)", glass: "rgb(30, 136, 229)", stem: "rgb(120, 120, 120)" }, stems: [] });
+    const busy = sc.draw({ cam: this._m3cam, grow: 1, walls: "front", cap: 0, top: this._m3top || 0, box: this._m3box, colors: { side: "rgb(238, 241, 245)", top: "rgb(74, 80, 89)", edge: "rgb(143, 152, 164)", glass: "rgb(30, 136, 229)", stem: "rgb(120, 120, 120)" }, stems: [] });
     if (busy && !this._m3raf) this._m3raf = requestAnimationFrame(() => { this._m3raf = 0; this._m3draw(); });
-  }
-
-  _m3down(e) {
-    if (e.pointerType === "mouse" && e.button !== 0) return;
-    this._m3g = { id: e.pointerId, x: e.clientX, y: e.clientY, a: this._m3cam.a, t: this._m3cam.t };
-    try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* ohne Festhalten geht es über das Fenster weiter */ }
-  }
-
-  _m3move(e) {
-    const g = this._m3g;
-    if (!g || g.id !== e.pointerId) return;
-    this._m3cam = this.host.plan.p3.clampCam({ a: g.a - (e.clientX - g.x) * 0.4, t: g.t + (e.clientY - g.y) * 0.3, z: this._m3cam.z });
-    this._m3draw();
-  }
-
-  _m3up(e) {
-    if (this._m3g?.id === e.pointerId) this._m3g = null;
   }
 
   _css(name, fallback) {
