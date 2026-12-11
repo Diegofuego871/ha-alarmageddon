@@ -1312,8 +1312,10 @@
         return out;
       };
       const leaf = (l) => (l.kind === "armed" ? { ...l, modes: l.modes ?? [] } : l.kind === "time" ? { ...l, days: l.days ?? [] } : l);
-      const norm = JSON.parse(JSON.stringify(msg.monitors)).map((m) => ({ ...m, enabled: m.enabled ?? true, tree: { op: m.tree.op, items: m.tree.items.map((i) => (i.items ? { ...i, items: i.items.map(leaf) } : leaf(i))) }, steps_out: (m.steps_out || []).map(step), steps_ok: (m.steps_ok || []).map(step) }));
+      const fold = (m) => { const { remind, ...r } = m; return { ...r, remind_min: r.remind_min || (remind || 0) * 60 }; }; // wie der Server: Erinnerung in Stunden (bis 2.6) wird zu Minuten
+      const norm = JSON.parse(JSON.stringify(msg.monitors)).map(fold).map((m) => ({ ...m, enabled: m.enabled ?? true, tree: { op: m.tree.op, items: m.tree.items.map((i) => (i.items ? { ...i, items: i.items.map(leaf) } : leaf(i))) }, steps_out: (m.steps_out || []).map(step), steps_ok: (m.steps_ok || []).map(step) }));
       if (new Set(norm.map((m) => m.name.trim().toLowerCase())).size !== norm.length) throw err("invalid_monitors", "id and name of a rule must be unique");
+      if (norm.some((m) => !Number.isInteger(m.remind_min) || m.remind_min < 0 || m.remind_min > 7 * 24 * 60)) throw err("invalid_monitors", "invalid reminder interval");
       const before = JSON.stringify(sys.monitors || []);
       sys.monitors = norm;
       window.__monitorSaves = (window.__monitorSaves || 0) + 1;

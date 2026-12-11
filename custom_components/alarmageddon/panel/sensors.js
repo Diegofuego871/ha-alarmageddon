@@ -605,7 +605,7 @@ export class SensorsUi {
     if (narrow) {
       h._setHtml(side, "");
       layout?.classList.remove("open");
-      h._setHtml(dlg, `<div class="ag-grab"></div>${this.sideHtml(this.detail)}<div class="ag-dlg-btns" style="padding:12px 18px"><button class="ag-btn primary" data-sen="close-detail">${esc(this._t("done"))}</button></div>`);
+      h._setHtml(dlg, `<div class="ag-grab"></div>${this.sideHtml(this.detail)}<div class="ag-dlg-btns" style="padding:12px 18px calc(12px + var(--ag-sbf))"><button class="ag-btn primary" data-sen="close-detail">${esc(this._t("done"))}</button></div>`);
       if (!dlg.open) dlg.showModal();
     } else {
       layout?.classList.add("open");

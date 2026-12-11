@@ -39,6 +39,7 @@ from homeassistant.util import dt as dt_util
 
 from .const import (
     CONF_MONITORS,
+    MONITOR_REMIND_MAX_MIN,
     DATA_MONITOR,
     DOMAIN,
     MAX_ROUTINE_GROUPS,
@@ -112,6 +113,20 @@ def check_monitors(hass: HomeAssistant, monitors: list[dict[str, Any]]) -> list[
 
 
 # ----- Auswertung -----
+
+
+def remind_minutes(rule: dict[str, Any]) -> int:
+    """
+    Abstand der Erinnerung in Minuten (0 = keine). Seit 2.7.0 steht er in "remind_min"; eine ältere, noch nicht neu gespeicherte Regel
+    trägt "remind" in Stunden. Ein beschädigter Wert gilt als keine Erinnerung, nie als Fehler.
+    """
+    try:
+        minutes = int(rule.get("remind_min") or 0)
+        if minutes <= 0:
+            minutes = int(rule.get("remind") or 0) * 60
+    except (TypeError, ValueError):
+        return 0
+    return max(0, min(minutes, MONITOR_REMIND_MAX_MIN))
 
 
 def number(state: Any) -> float | None:
@@ -425,13 +440,13 @@ class MonitorEngine:
 
     def _schedule_reminder(self, rule: dict[str, Any]) -> None:
         rid = rule["id"]
-        hours = int(rule.get("remind") or 0)
+        minutes = remind_minutes(rule)
         if (old := self._reminders.pop(rid, None)) is not None:
             old()
-        if hours <= 0 or rid not in self._active:
+        if minutes <= 0 or rid not in self._active:
             return
         last = dt_util.parse_datetime(self._active[rid]["last"]) or dt_util.utcnow()
-        wait = max(1.0, (last + timedelta(hours=hours) - dt_util.utcnow()).total_seconds())
+        wait = max(1.0, (last + timedelta(minutes=minutes) - dt_util.utcnow()).total_seconds())
         self._reminders[rid] = async_call_later(self.hass, wait, partial(self._remind, rid))
 
     @callback

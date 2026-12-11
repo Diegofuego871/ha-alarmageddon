@@ -19,7 +19,9 @@ for (const lang of ["de", "en"]) {
   await s.tap('[data-list="view"]');
   await s.waitFor("return !!r.querySelector('dialog[open] .ag-dlg-btns')", 3000);
   const pad = await s.ev("const d=r.querySelector('dialog[open] .ag-dlg-btns'); return d ? getComputedStyle(d).paddingBottom : ''");
-  check(`${lang}: Fusszeile des Fensters "Ansicht": unten nur der eigene Rand (12 px)`, pad === "12px", pad);
+  // 2.7.0 (Meldung des Nutzers 2026-12-11: der Knopf "Fertig" sass am iPhone direkt am Rand und wurde von der Rundung abgeschnitten): am Handy bleiben mindestens 18 px
+  // unter den Knöpfen (--ag-sbf), nie der Abstand des Home-Balkens dazu (12 px eigener Rand + 18 px, nicht + 34 px)
+  check(`${lang}: Fusszeile des Fensters "Ansicht": unten der eigene Rand (12 px) plus mindestens 18 px Abstand zum Bildschirmrand`, pad === "30px", pad);
   await s.ev("r.querySelector('dialog[open]').close(); return 1");
   await s.sim("document.querySelector('home-assistant').style.paddingBottom = '0px'; return 1");
   check(`${lang}: iframe wieder bis unten: der Abstand beim Home-Balken gilt wieder`, await s.waitFor("return r.host.style.getPropertyValue('--ag-sb').trim() === ''", 3000), JSON.stringify(await sb()));

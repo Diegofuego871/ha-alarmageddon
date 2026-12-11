@@ -123,7 +123,7 @@ CODE_LOCKOUT_STEPS: Final = (CODE_LOCKOUT_SECONDS, 120, 240, 480, 900)
 MANUFACTURER: Final = "Alarmageddon"
 
 # Panel (eingebautes iframe-Panel, siehe LEARNINGS)
-PANEL_VERSION: Final = 530  # Cache-Buster: bei jeder Änderung unter panel/ erhöhen
+PANEL_VERSION: Final = 531  # Cache-Buster: bei jeder Änderung unter panel/ erhöhen
 PANEL_URL_PATH: Final = "alarmageddon"
 PANEL_STATIC_URL_PATH: Final = "/alarmageddon_panel"
 PANEL_DIR: Final = "panel"
@@ -626,7 +626,8 @@ CONF_MONITORS: Final = "monitors"
 MAX_MONITORS: Final = 20
 MAX_MONITOR_STEPS: Final = 10  # Schritte je Ablauf einer Regel
 MONITOR_HOLD_MAX: Final = 7 * 24 * 3600  # "muss mindestens so lange gelten", Sekunden
-MONITOR_REMIND_MAX: Final = 72  # Erinnerung alle N Stunden, 0 = keine
+MONITOR_REMIND_MAX: Final = 72  # bis 2.6: Erinnerung alle N Stunden (nur noch zum Einlesen älterer Regeln), 0 = keine
+MONITOR_REMIND_MAX_MIN: Final = 7 * 24 * 60  # seit 2.7.0: Erinnerung alle N Minuten (1 Minute bis 7 Tage), fehlt = keine
 MONITOR_STORE_KEY: Final = f"{DOMAIN}.monitor"
 # Vorfälle der Überwachung (1.130.0): je Anlage eine Ablage, höchstens so viele Vorfälle und so viele Punkte der Grafik je Vorfall
 INCIDENTS_STORE_KEY: Final = f"{DOMAIN}.incidents"

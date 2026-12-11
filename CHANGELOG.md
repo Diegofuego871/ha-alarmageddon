@@ -7,6 +7,17 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.7.0] - 2026-12-11
+
+### Changed
+
+- **Rules of the monitoring: "Repeat" is a switch with a unit** (request of the user). The reminder of a rule is now a switch "Repeat"; only when it is on, the interval appears, with a unit to choose: minutes, hours or days (1 minute to 7 days; so far whole hours up to 72). Rules saved before keep their interval (it is read as hours, shown in the right unit and saved in minutes with the next save). The interval is stored in minutes (`remind_min`); the reminder still repeats only the push steps.
+- **Buttons at the bottom keep their distance from the screen edge** (report of the user, iPhone: the "Done" button of the sensor sheet sat right at the edge and was cut off by the rounded corner). On the phone, every bar with buttons at the bottom (windows, sensor sheet, footer of the pages, plan editor, assistant, replay) now keeps at least 18 px below the buttons; where the device reports a larger safe area, that one applies.
+
+### Fixed
+
+- **Crop tool: you now see at once what to do** (report of the user: on the phone nothing could be selected or made smaller). Choosing "Crop" shows the whole plan with the frame and all eight handles fully inside the map (so far the map stayed fitted to the detected walls, and the frame and its handles lay outside the visible area). The handles are larger (bigger still on the phone). The instruction now stands directly under the map on the phone as a highlighted box with "Reset crop" (it used to sit below the visible area), on the computer at the bottom of the map so that it no longer covers the top handles. Switching to or from the tool fits the map again. A second finger cancels a running frame drag.
+
 ## [2.6.0] - 2026-12-11
 
 ### Added
@@ -4113,6 +4124,7 @@ First pre-release: the alarm core with Apple HomeKit support. The graphical setu
 - **Restart:** state, delays and alarm continue after a restart or when the options change. An entry delay that ran out during the restart becomes an alarm. A sensor that comes back from "unavailable" as open does not trigger.
 - **Languages:** English and German.
 
+[2.7.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.7.0
 [2.6.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.6.0
 [2.5.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.5.1
 [2.5.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.5.0

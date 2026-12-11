@@ -413,6 +413,41 @@ async def test_reminder_repeats_only_push_steps(hass: HomeAssistant, freezer) ->
     assert len(pushes) == 4  # nur noch "wieder in Ordnung", keine Erinnerung mehr
 
 
+async def test_reminder_interval_is_in_minutes(hass: HomeAssistant, freezer) -> None:
+    """Seit 2.7.0 steht der Abstand in Minuten ("remind_min"); er gilt auch unter einer Stunde und über Tage."""
+    _entry, pushes = await _setup(hass, [{**_rule(_value(), hold=0), "remind_min": 15}])
+    await set_temp(hass, "12")
+    assert len(pushes) == 1
+    await tick(hass, freezer, 14 * 60)
+    assert len(pushes) == 1  # noch nicht
+    await tick(hass, freezer, 2 * 60)
+    assert len(pushes) == 2 and pushes[1].data["message"].startswith("Still the case: ")
+    await tick(hass, freezer, 15 * 60)
+    assert len(pushes) == 3
+
+
+async def test_reminder_in_hours_from_older_rules_still_works(hass: HomeAssistant) -> None:
+    from custom_components.alarmageddon.monitor import remind_minutes
+
+    assert remind_minutes({"remind": 2}) == 120
+    assert remind_minutes({"remind_min": 45, "remind": 2}) == 45  # die Angabe in Minuten hat Vorrang
+    assert remind_minutes({"remind": 0}) == 0 and remind_minutes({}) == 0
+    assert remind_minutes({"remind_min": "x"}) == 0 and remind_minutes({"remind_min": None, "remind": None}) == 0  # beschädigt: keine Erinnerung
+    assert remind_minutes({"remind_min": 10**9}) == 7 * 24 * 60
+
+
+async def test_saving_folds_the_old_hours_into_minutes(hass: HomeAssistant, hass_ws_client) -> None:
+    entry = await setup_alarm(hass)
+    hass.states.async_set(TEMP, "5", {"unit_of_measurement": "°C"})
+    client = await hass_ws_client(hass)
+    reply = await _ws(client, **_save(entry, [_rule(_value(), remind=3), {**_rule(_value(), name="Zwei", rid="m2", remind=5), "remind_min": 90}]))
+    assert reply["success"], reply
+    await hass.async_block_till_done()
+    first, second = entry.options["monitors"]
+    assert first["remind_min"] == 180 and "remind" not in first
+    assert second["remind_min"] == 90 and "remind" not in second  # Minuten haben Vorrang
+
+
 # ----- Neustart und Neuladen -----
 
 
@@ -507,6 +542,8 @@ BAD_RULES = {
     "not a number": _rule({"kind": "value", "entity_id": TEMP, "op": "above", "limit": "nan"}),
     "colour not offered": {**_rule(_value()), "color": "#123456"},
     "reminder too long": _rule(_value(), remind=100),
+    "reminder minutes too long": {**_rule(_value()), "remind_min": 7 * 24 * 60 + 1},
+    "reminder minutes negative": {**_rule(_value()), "remind_min": -1},
     "notify target not a service": _rule(_value(), out=[{"type": "notify", "targets": ["light.lampe"]}]),
 }
 

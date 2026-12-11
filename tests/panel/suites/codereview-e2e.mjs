@@ -91,14 +91,14 @@ for (const [lang, mobile] of [["de", false], ["de", true], ["en", false]]) {
     const sys = r.host.systemUi; sys.ensureDraft().auto.keep = 99; sys.renderFoot();
     const keep = r.querySelector('.ag-foot .ag-err')?.innerText || "";
     sys.reset(); sys.render();
-    mon.open(-1); mon.form.name = "Probe"; mon.form.tree.items = [{ kind: "value", entity_id: "sensor.keller_luftfeuchtigkeit", op: "above", limit: 70 }]; mon.form.remind = 99;
+    mon.open(-1); mon.form.name = "Probe"; mon.form.tree.items = [{ kind: "value", entity_id: "sensor.keller_luftfeuchtigkeit", op: "above", limit: 70 }]; mon.form.remindOn = true; mon.form.remindN = 99; mon.form.remindUnit = "d";
     const remind = (() => { const d = document.createElement("div"); d.innerHTML = mon.editorHtml(); return d.querySelector(".ag-dlg-err").textContent; })();
     mon.close();
     return { minutes: wait(70, "m"), seconds: wait(4000, "s"), ok: wait(30, "m"), keep, remind,
-      exp: { minutes: r.host._t("invalidMinutes", { min: 0, max: 60 }), seconds: r.host._t("invalidNumber", { min: 0, max: 3600 }), keep: r.host._t("invalidCount", { min: 1, max: 50 }), remind: r.host._t("invalidHours", { min: 0, max: 72 }) } }`);
+      exp: { minutes: r.host._t("invalidMinutes", { min: 0, max: 60 }), seconds: r.host._t("invalidNumber", { min: 0, max: 3600 }), keep: r.host._t("invalidCount", { min: 1, max: 50 }), remind: r.host._t("monErrRemind") } }`);
   check(`${tag}: Warten-Schritt der Überwachung: Grenze in der gewählten Einheit (60 min, 3600 s)`, texts.minutes === texts.exp.minutes && texts.seconds === texts.exp.seconds && texts.ok === ""
     && texts.minutes.includes("60") && texts.seconds.includes("3600"), JSON.stringify(texts));
-  check(`${tag}: Erinnerung: "Stunden", Anzahl automatischer Sicherungen: "Zahl", nie "Sekunden"`, texts.remind === texts.exp.remind && texts.keep === texts.exp.keep
+  check(`${tag}: Erinnerung: "Minuten bis Tage", Anzahl automatischer Sicherungen: "Zahl", nie "Sekunden"`, texts.remind === texts.exp.remind && texts.keep === texts.exp.keep
     && !/Sekunden|seconds/.test(texts.remind + texts.keep), JSON.stringify(texts));
 
   // ----- Ladeanzeige der Geräteauswahl (Routinen und Überwachung): drei Punkte, kein Text -----

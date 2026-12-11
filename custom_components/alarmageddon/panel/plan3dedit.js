@@ -172,7 +172,7 @@ export class Plan3dEditUi {
     const M = this.model();
     const state = this.geoState();
     const tools = [["select", "move", "p3ToolSelect"], ["draw", "wallDraw", "p3ToolDraw"], ["erase", "eraser", "p3ToolErase"], ["crop", "crop", "p3ToolCrop"]];
-    const hint = `<div class="ag-p3-hint" role="status">${t(this.linking ? "p3HintLink" : `p3Hint_${this.tool}`)}</div>`;
+    const hint = `<div class="ag-p3-hint${this.tool === "crop" && !this.linking ? " crop" : ""}" role="status">${t(this.linking ? "p3HintLink" : `p3Hint_${this.tool}`)}</div>`;
     const spinner = state === "ready" ? "" : state === "error" ? `<div class="ag-pl-note warn">${ic("alert", 18)}<span>${t("pl3dFail")}</span></div>` : `<span class="ag-pl-load ag-p3-wait" aria-hidden="true">${ic("refresh", 22)}</span>`;
     const zoom = `<div class="ag-p3-zoom"><button class="ag-btn ag-iconbtn" data-p3="zoom" data-v="-1" title="${t("plZoomOut")}" aria-label="${t("plZoomOut")}">${ic("minus", 18)}</button>
       <b data-p3-part="zoom">${Math.round(this.view.z * 100)} %</b><button class="ag-btn ag-iconbtn" data-p3="zoom" data-v="1" title="${t("plZoomIn")}" aria-label="${t("plZoomIn")}">${ic("plus", 18)}</button>
@@ -181,7 +181,7 @@ export class Plan3dEditUi {
     // Am Handy folgt die Höhe der Karte der Form des Modells (_fitHeight); sie steht schon im HTML, sonst sprünge sie bei jedem Zeichnen
     const vpH = this.narrow && this._vpH ? `;height:${this._vpH}px;aspect-ratio:auto;max-height:none` : "";
     const mapBox = this.narrow
-      ? `<div class="ag-p3-vp" data-p3-vp style="--p3h:${f.h}${vpH}"><div data-p3-slot="map"></div>${spinner}</div><div class="ag-p3-underrow">${zoom}</div><p class="ag-t2 ag-small ag-p3-under" role="status">${t(this.linking ? "p3HintLink" : `p3Hint_${this.tool}`)}</p>`
+      ? `<div class="ag-p3-vp" data-p3-vp style="--p3h:${f.h}${vpH}"><div data-p3-slot="map"></div>${spinner}</div><div class="ag-p3-underrow">${zoom}</div>${this.tool === "crop" && !this.linking ? this._cropCallout() : `<p class="ag-t2 ag-small ag-p3-under" role="status">${t(this.linking ? "p3HintLink" : `p3Hint_${this.tool}`)}</p>`}`
       : `<div class="ag-p3-vp" data-p3-vp style="--p3h:${f.h}"><div data-p3-slot="map"></div>${spinner}${hint}${zoom}</div>`;
     const prevBox = `<div class="ag-p3-prev" data-p3-prev style="aspect-ratio: 1000 / ${f.h}"><div data-p3-slot="prev"></div><span class="ag-p3-tag">${t("p3PrevTag")}</span></div>`;
     const side = `${this._selHtml(M)}${this._detectHtml(M)}${this._legendHtml()}`;
@@ -204,6 +204,13 @@ export class Plan3dEditUi {
     const b2 = dlg.querySelector(".ag-dlg-body");
     if (b2 && bodyTop) b2.scrollTop = bodyTop;
     this._mount();
+  }
+
+  // Zuschneiden am Handy: Anleitung und "Zurücksetzen" direkt unter der Karte, nie unterhalb des sichtbaren Bereichs (2.6.1)
+  _cropCallout() {
+    const t = (k, v) => esc(this._t(k, v));
+    return `<div class="ag-p3-callout" role="status" data-p3-part="crop-callout">${ic("crop", 22)}<span>${t("p3Hint_crop")}</span>
+      <button class="ag-btn ag-iconbtn" data-p3="crop-reset" title="${t("p3CropReset")}" aria-label="${t("p3CropReset")}" ${this.draft.crop ? "" : "disabled"}>${ic("reset", 18)}</button></div>`;
   }
 
   _footHtml() {
@@ -408,6 +415,7 @@ export class Plan3dEditUi {
   // Ausschnitt mit allem, was zum Modell gehört (Wände, Öffnungen, gezeichnete Wände, Sensoren mit Öffnung); ohne Inhalt das ganze Bild
   _contentBox(M) {
     const H = this.floor()?.h || 750;
+    if (this.tool === "crop") return [0, 0, 1000, H]; // Beim Zuschneiden zeigt die Karte immer den ganzen Plan mit Rahmen (2.6.1)
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
     const add = (a, b, c, d) => {
       x0 = Math.min(x0, a, c); y0 = Math.min(y0, b, d);
@@ -431,7 +439,8 @@ export class Plan3dEditUi {
     if (!w || !body) return false;
     const [x0, y0, x1, y1] = this._contentBox(M);
     const top = vp.getBoundingClientRect().top - body.getBoundingClientRect().top + body.scrollTop;
-    const room = body.clientHeight - top - 10;
+    // Beim Zuschneiden bleibt Platz für Zoomleiste und Hinweis unter der Karte, damit man sofort sieht, was zu tun ist (2.6.1)
+    const room = body.clientHeight - top - 10 - (this.tool === "crop" ? 215 : 0);
     const want = Math.round(clamp(w * ((y1 - y0) / (x1 - x0)) * 1.04, 260, Math.max(260, room)));
     if (Math.abs(want - this._vpH) <= 2) return false; // nie eine Schleife, auch wenn der Platz fehlt
     this._vpH = want;
@@ -446,11 +455,17 @@ export class Plan3dEditUi {
     const w = cv?.clientWidth || 0, h = cv?.clientHeight || 0;
     if (!w || !h) return false;
     const [x0, y0, x1, y1] = this._contentBox(M);
-    const bs = Math.min(w / 1000, h / H) * 0.96;
-    const z = clamp((Math.min(w / (x1 - x0), h / (y1 - y0)) * 0.96) / bs, ZOOM[0], ZOOM[1]);
+    const k = this._baseK();
+    const bs = Math.min(w / 1000, h / H) * k;
+    const z = clamp((Math.min(w / (x1 - x0), h / (y1 - y0)) * k) / bs, ZOOM[0], ZOOM[1]);
     this.view = { z, cx: (x0 + x1) / 2, cy: (y0 + y1) / 2 };
     this._paintZoom();
     return true;
+  }
+
+  // Rand um den Plan: beim Zuschneiden grösser, damit die Griffe am Bildrand ganz im Bild liegen (2.6.1)
+  _baseK() {
+    return this.tool === "crop" ? 0.84 : 0.96;
   }
 
   // Lage der Karte: Planeinheit -> Bildschirmpunkt der Zeichenfläche
@@ -458,7 +473,7 @@ export class Plan3dEditUi {
     const cv = this.cv;
     const f = this.floor();
     const w = cv?.clientWidth || 1, h = cv?.clientHeight || 1;
-    const bs = Math.min(w / 1000, h / (f?.h || 750)) * 0.96;
+    const bs = Math.min(w / 1000, h / (f?.h || 750)) * this._baseK();
     const s = bs * this.view.z;
     return { s, ox: w / 2 - this.view.cx * s, oy: h / 2 - this.view.cy * s, w, h };
   }
@@ -716,6 +731,7 @@ export class Plan3dEditUi {
       this._pinch = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), z: this.view.z, mid: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], cx: this.view.cx, cy: this.view.cy };
       this._g = null;
       this.box = null;
+      if (this.cropLive) { this.cropLive = null; this._drawMap(); }
       if (this.drawing && !this.drawing.fixed) this.drawing = null;
       return;
     }
@@ -937,7 +953,7 @@ export class Plan3dEditUi {
     g.strokeRect(x0, y0, x1 - x0, y1 - y0);
     g.setLineDash([]);
     if (!editing) return;
-    const mx = (x0 + x1) / 2, my = (y0 + y1) / 2, r = 7 * px;
+    const mx = (x0 + x1) / 2, my = (y0 + y1) / 2, r = (this.narrow ? 11 : 8) * px;
     for (const [x, y] of [[x0, y0], [x1, y0], [x1, y1], [x0, y1], [mx, y0], [mx, y1], [x0, my], [x1, my]]) {
       g.fillStyle = "#fff";
       g.fillRect(x - r, y - r, 2 * r, 2 * r);
@@ -1201,14 +1217,23 @@ export class Plan3dEditUi {
     const G = this.geo();
     const s = this.sel;
     switch (act) {
-      case "tool":
+      case "tool": {
+        const was = this.tool;
         this.tool = el.dataset.v;
+        if ((was === "crop") !== (this.tool === "crop")) {
+          // Beim Wechsel zum oder vom Zuschneiden passt sich der Ausschnitt neu an (ganzer Plan bzw. Modell)
+          this._fitted = false;
+          this._vpH = 0;
+          this.view = { z: 1, cx: 500, cy: (this.floor()?.h || 750) / 2 };
+        }
         this.drawing = null;
         this.box = null;
         this.linking = null;
         if (this.tool !== "select") this.sel = this.tool === "draw" && s?.type === "drawn" ? s : null;
+        this.cropLive = null;
         this.render();
         return true;
+      }
       case "pane":
         this.pane = el.dataset.v === "3d" ? "3d" : "map";
         this.render();

@@ -574,6 +574,17 @@ for (const mobile of [false, true]) {
   const cropNow = () => s.ev("const p=r.host.plan3dEdit; return { crop: p.draft.crop || null, undo: p.undo.length, hint: !!r.querySelector('[data-p3-part=sel] [data-p3=crop-reset]'), reset: !r.querySelector('[data-p3=crop-reset]').disabled }");
   let cr = await cropNow();
   check(`${tag}: Zuschneiden: ohne Zuschnitt ist "Zuschnitt zurücksetzen" gesperrt`, !cr.crop && cr.hint && !cr.reset, J(cr));
+  // 2.6.1 (Meldung des Nutzers 2026-12-11: "kann auf dem Plan nichts auswählen"): beim Wählen des Werkzeugs liegen alle acht Griffe ganz im Bild,
+  // der Plan ist ganz zu sehen, und die Anleitung ist ohne Rollen sichtbar (Handy: Hinweis unter der Karte mit "Zurücksetzen")
+  await s.page.waitForTimeout(400);
+  const vis = await s.ev(`const p=r.host.plan3dEdit; const H=p.floor().h; const {s,ox,oy,w,h}=p._xf(); const R=p.narrow?11:8;
+    const pts=[[0,0],[1000,0],[1000,H],[0,H],[500,0],[500,H],[0,H/2],[1000,H/2]];
+    const inside=pts.every(([x,y])=>{const X=ox+x*s,Y=oy+y*s;return X-R>=0&&X+R<=w&&Y-R>=0&&Y+R<=h;});
+    const cb=r.querySelector('[data-p3-part=crop-callout]'); const rc=cb&&cb.getBoundingClientRect(); const hint=r.querySelector('.ag-p3-hint.crop');
+    const body=r.querySelector('.ag-p3-tbar')||r.querySelector('.ag-dlg-body'); const br=body&&body.getBoundingClientRect();
+    return { inside, z:p.view.z, narrow:p.narrow, callout: !!cb, calloutVisible: !!rc && rc.bottom <= br.top + 1, hint: !!hint }`);
+  check(`${tag}: Zuschneiden: alle acht Griffe liegen ganz im Bild, der Plan ist ganz zu sehen`, vis.inside && Math.abs(vis.z - 1) < 0.01, J(vis));
+  check(`${tag}: Zuschneiden: die Anleitung ist sofort zu sehen (${mobile ? "Hinweis mit Zurücksetzen unter der Karte" : "Hinweis auf der Karte"})`, mobile ? vis.callout && vis.calloutVisible : vis.hint, J(vis));
   await dragAt(0, 0, 150, 90);
   cr = await cropNow();
   check(`${tag}: Zuschneiden: der Griff oben links zieht den Rahmen (ganze Zahlen, ein Schritt)`, cr.crop && Math.abs(cr.crop[0] - 150) < 8 && Math.abs(cr.crop[1] - 90) < 8 && cr.crop[2] === 1000 && cr.crop[3] === H3 && cr.undo === 1 && cr.reset, J(cr));

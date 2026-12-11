@@ -300,8 +300,16 @@ return { bg: seg.style.background, dark, alarm: bs.filter((b) => b.dataset.trigg
     await s.tap('#ag-mon [data-wf="mon-add-group"]');
     check(`${tag}: leere Gruppe sperrt Übernehmen`, await s.waitFor("const d=r.getElementById('ag-mon'); return d.querySelector('[data-wf=\"mon-save-form\"]').disabled && d.querySelector('.ag-dlg-err').textContent.length > 0"));
     await s.tap('#ag-mon [data-wf="mon-leaf-del"][data-path="3"]');
-    check(`${tag}: Rückkehr-Spanne nur mit Messwert, Dauer und Erinnerung vorhanden`, await s.ev("const d=r.getElementById('ag-mon'); return !!d.querySelector('[data-field=\"margin\"]') && !!d.querySelector('[data-field=\"holdN\"]') && !!d.querySelector('[data-field=\"remind\"]')"));
-    await (await s.el('#ag-mon [data-field="remind"]')).fill("4");
+    check(`${tag}: Rückkehr-Spanne nur mit Messwert, Dauer und Erinnerung vorhanden`, await s.ev("const d=r.getElementById('ag-mon'); return !!d.querySelector('[data-field=\"margin\"]') && !!d.querySelector('[data-field=\"holdN\"]') && !!d.querySelector('[data-wf=\"mon-remind-on\"]')"));
+    // 2.7.0 (Wunsch des Nutzers 2026-12-11): "Wiederholen" ist ein Schalter, erst an erscheint der Abstand mit Einheit (Minuten, Stunden, Tage)
+    check(`${tag}: Erinnerung: aus, kein Feld für den Abstand`, await s.ev("const d=r.getElementById('ag-mon'); const t=d.querySelector('[data-wf=\"mon-remind-on\"]'); return !t.classList.contains('on') && !d.querySelector('[data-field=\"remindN\"]')"));
+    await s.tap('#ag-mon [data-wf="mon-remind-on"]');
+    check(`${tag}: Erinnerung: an zeigt Zahl und Einheit mit Minuten, Stunden, Tage`, await s.ev("const d=r.getElementById('ag-mon'); const u=d.querySelector('[data-wf=\"mon-remindunit\"]'); return !!d.querySelector('[data-field=\"remindN\"]') && [...u.options].map((o) => o.value).join() === 'm,h,d'"));
+    await s.el('#ag-mon [data-wf="mon-remindunit"]').then((e) => e.selectOption("d"));
+    await (await s.el('#ag-mon [data-field="remindN"]')).fill("8");
+    check(`${tag}: Erinnerung: 8 Tage sind zu viel (höchstens 7), Übernehmen gesperrt`, await s.waitFor("const d=r.getElementById('ag-mon'); return d.querySelector('[data-wf=\"mon-save-form\"]').disabled && d.querySelector('.ag-dlg-err').textContent.length > 0"));
+    await s.el('#ag-mon [data-wf="mon-remindunit"]').then((e) => e.selectOption("h"));
+    await (await s.el('#ag-mon [data-field="remindN"]')).fill("4");
     await (await s.el('#ag-mon [data-field="margin"]')).fill("5");
     await s.tap('#ag-mon [data-wf="mon-save-form"]');
     check(`${tag}: Regel übernommen: dritte Regel, eine Änderung`, await s.waitFor("return r.querySelectorAll('.ag-mon-rule').length === 3 && /1/.test(r.querySelector('.ag-foot').innerText)"));
@@ -320,7 +328,7 @@ return { bg: seg.style.background, dark, alarm: bs.filter((b) => b.dataset.trigg
     await s.tap('[data-wf="mon-fold"][data-rule="0"]');
     check(`${tag}: Regel 1 zugeklappt vor dem Bearbeiten`, await s.waitFor("return r.querySelectorAll('.ag-mon-rule')[0].classList.contains('folded')"));
     await s.tap('[data-wf="mon-edit"][data-rule="0"]');
-    check(`${tag}: Bearbeiten: alles vorbelegt (Name, Grenze 8, Dauer 30 Minuten, Spanne 1, Erinnerung 2)`, await s.waitFor("const d=r.getElementById('ag-mon'); return d.open && d.querySelector('[data-wf=\"mon-name\"]').value === 'Kühlschrank zu warm' && d.querySelector('input[data-field=\"limit\"]').value === '8' && d.querySelector('[data-field=\"holdN\"]').value === '30' && d.querySelector('[data-wf=\"mon-holdunit\"]').value === 'm' && d.querySelector('[data-field=\"margin\"]').value === '1' && d.querySelector('[data-field=\"remind\"]').value === '2'"));
+    check(`${tag}: Bearbeiten: alles vorbelegt (Name, Grenze 8, Dauer 30 Minuten, Spanne 1, Erinnerung 2)`, await s.waitFor("const d=r.getElementById('ag-mon'); return d.open && d.querySelector('[data-wf=\"mon-name\"]').value === 'Kühlschrank zu warm' && d.querySelector('input[data-field=\"limit\"]').value === '8' && d.querySelector('[data-field=\"holdN\"]').value === '30' && d.querySelector('[data-wf=\"mon-holdunit\"]').value === 'm' && d.querySelector('[data-field=\"margin\"]').value === '1' && d.querySelector('[data-wf=\"mon-remind-on\"]').classList.contains('on') && d.querySelector('[data-field=\"remindN\"]').value === '2' && d.querySelector('[data-wf=\"mon-remindunit\"]').value === 'h'"));
     // Cursor: wählt man ein Feld mit Inhalt an, steht er nach dem letzten Zeichen (Text, Zahl), auch wenn man links antippt; kein "input"-Ereignis
     await s.ev("window.__inputs = 0; r.getElementById('ag-mon').addEventListener('input', () => { window.__inputs++; }, true); return 1");
     const nameBox = await (await s.el('#ag-mon [data-wf="mon-name"]')).boundingBox();
@@ -360,8 +368,8 @@ return { bg: seg.style.background, dark, alarm: bs.filter((b) => b.dataset.trigg
     check(`${tag}: Löschen: wieder drei Regeln`, await s.waitFor("return r.querySelectorAll('.ag-mon-rule').length === 3"));
     await s.tap('[data-wf="mon-save"]');
     await s.waitFor(`return /${t.saved}/.test(r.querySelector('.ag-foot').innerText)`, 8000);
-    const final = await s.sim("return JSON.stringify(window.__systems[0].monitors.map((m) => [m.name, m.hold, m.margin, m.remind, m.tree.op, m.tree.items.map((i) => i.kind + (i.op ? ':' + i.op : '') + (i.limit !== undefined ? ':' + i.limit : '') + (i.upper !== undefined ? '-' + i.upper : '') + (i.modes ? ':' + i.modes.join('+') : ''))]))");
-    check(`${tag}: der Server hat die neue Regel mit Grenzen, Modus, Dauer, Spanne und Erinnerung`, final.includes(JSON.stringify(["Keller feucht", 1800, 5, 4, "and", ["value:outside:40-70", "armed:away", "time"]])), final);
+    const final = await s.sim("return JSON.stringify(window.__systems[0].monitors.map((m) => [m.name, m.hold, m.margin, m.remind_min, m.tree.op, m.tree.items.map((i) => i.kind + (i.op ? ':' + i.op : '') + (i.limit !== undefined ? ':' + i.limit : '') + (i.upper !== undefined ? '-' + i.upper : '') + (i.modes ? ':' + i.modes.join('+') : ''))]))");
+    check(`${tag}: der Server hat die neue Regel mit Grenzen, Modus, Dauer, Spanne und Erinnerung`, final.includes(JSON.stringify(["Keller feucht", 1800, 5, 240, "and", ["value:outside:40-70", "armed:away", "time"]])), final);
     check(`${tag}: nach dem Neuladen ohne orange Punkte (auch mit der neuen Regel)`, await s.waitFor("return r.querySelectorAll('.ag-mon-rule').length === 3 && !r.querySelector('.has-edit') && /^(Keine Änderungen|No changes|Gespeichert|Saved)/.test(r.querySelector('.ag-foot').innerText.trim())", 8000));
 
     // Darstellung: Farbe der Karte (zehn Farben plus Standard)

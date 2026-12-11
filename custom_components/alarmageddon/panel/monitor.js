@@ -16,9 +16,12 @@ const MAX_STEPS = 10;
 const MAX_LEAVES = 10;
 const MAX_GROUPS = 3;
 const HOLD_MAX = 7 * 24 * 3600;
-const REMIND_MAX = 72;
+const REMIND_MAX_MIN = 7 * 24 * 60; // Erinnerung: 1 Minute bis 7 Tage (2.7.0)
 const WAIT_MAX = 3600;
 const UNITS = { s: 1, m: 60, h: 3600 };
+const REMIND_UNITS = { m: 1, h: 60, d: 1440 }; // Faktor auf Minuten
+// Abstand der Erinnerung in Minuten; Regeln bis 2.6 tragen "remind" in Stunden
+const remindOf = (m) => Number(m.remind_min) > 0 ? Number(m.remind_min) : (Number(m.remind) || 0) * 60;
 const OPENING = ["door", "window", "opening", "garage_door"];
 const MOTION = ["motion", "occupancy", "presence"];
 // Geräte, die ein Schritt "Gerät schalten" bedienen kann, und was er mit ihnen tut
@@ -58,7 +61,7 @@ const normLeaf = (l) => {
 };
 const normTree = (t) => ({ op: t.op, items: (t.items || []).map((i) => (i.items ? { op: i.op, items: i.items.map(normLeaf) } : normLeaf(i))) });
 export const normMonitor = (m) => ({
-  id: m.id, name: m.name, enabled: m.enabled !== false, ...(m.color ? { color: m.color } : {}), tree: normTree(m.tree), hold: Number(m.hold) || 0, margin: Number(m.margin) || 0, remind: Number(m.remind) || 0,
+  id: m.id, name: m.name, enabled: m.enabled !== false, ...(m.color ? { color: m.color } : {}), tree: normTree(m.tree), hold: Number(m.hold) || 0, margin: Number(m.margin) || 0, remind_min: remindOf(m),
   ...(m.incident === false ? { incident: false } : {}), // Als Vorfall festhalten (1.130.0): ohne Angabe an
   steps_out: (m.steps_out || []).map(normStep), steps_ok: (m.steps_ok || []).map(normStep),
 });
@@ -237,7 +240,7 @@ export class MonitorUi {
   ruleSub(m) {
     const parts = [this.treeText(m.tree), this.backText(m)].filter(Boolean);
     if (m.hold) parts.push(this._t("monHoldShort", { time: this.durText(m.hold) }));
-    if (m.remind) parts.push(this._t("monRemindShort", { n: fmtDur(m.remind * 3600) }));
+    if (remindOf(m)) parts.push(this._t("monRemindShort", { n: fmtDur(remindOf(m) * 60) }));
     return parts.join(" · ");
   }
 
@@ -451,7 +454,7 @@ export class MonitorUi {
   // ----- Editor der Regel -----
 
   blank() {
-    return { id: newId(), name: "", enabled: true, color: "", tree: { op: "and", items: [] }, holdN: 30, holdUnit: "m", margin: 0, remind: 0, steps_out: [], steps_ok: [] };
+    return { id: newId(), name: "", enabled: true, color: "", tree: { op: "and", items: [] }, holdN: 30, holdUnit: "m", margin: 0, remindOn: false, remindN: 1, remindUnit: "h", steps_out: [], steps_ok: [] };
   }
 
   open(index) {
@@ -461,7 +464,11 @@ export class MonitorUi {
       this.opened.add(d.monitors[index].id); // Bleistift: die Karte ist aufgeklappt, wenn man zurückkommt (auch nach "Abbrechen")
       const m = clone(d.monitors[index]);
       const unit = m.hold >= 3600 && m.hold % 3600 === 0 ? "h" : m.hold >= 60 && m.hold % 60 === 0 ? "m" : m.hold === 0 ? "m" : "s";
-      f = { ...m, holdN: m.hold / UNITS[unit], holdUnit: unit };
+      const rm = remindOf(m);
+      const ru = rm >= 1440 && rm % 1440 === 0 ? "d" : rm >= 60 && rm % 60 === 0 ? "h" : rm > 0 ? "m" : "h";
+      delete m.remind;
+      delete m.remind_min;
+      f = { ...m, holdN: m.hold / UNITS[unit], holdUnit: unit, remindOn: rm > 0, remindN: rm > 0 ? rm / REMIND_UNITS[ru] : 1, remindUnit: ru };
     } else f = this.blank();
     this.form = f;
     this.index = index;
@@ -505,6 +512,11 @@ export class MonitorUi {
     return path === "" || path === undefined ? this.form.tree.items : this.form.tree.items[Number(path)].items;
   }
 
+  // Abstand der Erinnerung in Minuten (NaN bei einer ungültigen Zahl)
+  remindMinutes(f = this.form) {
+    return Math.round(num(f.remindN) * REMIND_UNITS[f.remindUnit] * 1000) / 1000;
+  }
+
   holdSeconds(f = this.form) {
     return Math.round(num(f.holdN) * UNITS[f.holdUnit]);
   }
@@ -527,14 +539,16 @@ export class MonitorUi {
     if (!Number.isInteger(hold) || hold < 0 || hold > HOLD_MAX) bad.push("hold");
     const margin = num(f.margin);
     if (!(margin >= 0) || margin > 100000) bad.push("margin");
-    const remind = num(f.remind);
-    if (!Number.isInteger(remind) || remind < 0 || remind > REMIND_MAX) bad.push("remind");
+    if (f.remindOn) {
+      const rm = this.remindMinutes();
+      if (!Number.isInteger(rm) || rm < 1 || rm > REMIND_MAX_MIN) bad.push("remind");
+    }
     return bad;
   }
 
   build() {
     const f = this.form;
-    return normMonitor({ id: f.id, name: f.name.trim(), enabled: f.enabled !== false, color: f.color || "", tree: f.tree, hold: this.holdSeconds(), margin: this._hasValue() ? num(f.margin) : 0, remind: num(f.remind), incident: f.incident, steps_out: f.steps_out, steps_ok: f.steps_ok });
+    return normMonitor({ id: f.id, name: f.name.trim(), enabled: f.enabled !== false, color: f.color || "", tree: f.tree, hold: this.holdSeconds(), margin: this._hasValue() ? num(f.margin) : 0, remind_min: f.remindOn ? this.remindMinutes() : 0, incident: f.incident, steps_out: f.steps_out, steps_ok: f.steps_ok });
   }
 
   _hasValue() {
@@ -682,15 +696,19 @@ export class MonitorUi {
     const bad = new Set(this.problems());
     const message = bad.has("name") ? this._t("monErrName") : bad.has("nameTaken") ? this._t("monErrNameTaken") : bad.has("noDevice") ? this._t("monErrNoDevice") : bad.has("emptyGroup") ? this._t("monEmptyGroup")
       : bad.has("window") ? this._t("monErrWindow") : bad.has("tooMany") ? this._t("monErrTooMany") : bad.has("hold") ? this._t("monErrHold") : bad.has("margin") ? this._t("monErrMargin")
-      : bad.has("remind") ? this._t("invalidHours", { min: 0, max: REMIND_MAX }) : "";
+      : bad.has("remind") ? this._t("monErrRemind") : "";
     const nameField = `<input class="ag-input ag-rtname ${bad.has("name") || bad.has("nameTaken") ? "bad" : ""}" data-wf="mon-name" maxlength="${NAME_MAX}" value="${esc(f.name)}" placeholder="${esc(this._t("monNamePh"))}" aria-label="${esc(this._t("monName"))}">`;
     const unitSel = `<select class="ag-input ag-unit" data-wf="mon-holdunit" aria-label="${esc(this._t("monHoldUnit"))}">${[["s", "monUnitSeconds"], ["m", "monUnitMinutes"], ["h", "monUnitHours"]].map(([k, l]) => `<option value="${k}" ${f.holdUnit === k ? "selected" : ""}>${esc(this._t(l))}</option>`).join("")}</select>`;
+    const remindSel = `<select class="ag-input ag-unit" data-wf="mon-remindunit" aria-label="${esc(this._t("monRemindUnit"))}">${[["m", "monUnitMinutes"], ["h", "monUnitHours"], ["d", "monUnitDays"]].map(([k, l]) => `<option value="${k}" ${f.remindUnit === k ? "selected" : ""}>${esc(this._t(l))}</option>`).join("")}</select>`;
     const rows = `<div class="ag-card ag-setlist">
       <div class="ag-setrow"><div class="ag-settx"><b>${esc(this._t("monHold"))}</b><small>${esc(this._t("monHoldHint"))}</small></div>
         <span class="ag-num ${bad.has("hold") ? "bad" : ""}"><input type="number" min="0" step="any" inputmode="decimal" data-wf="mon-field" data-field="holdN" value="${esc(f.holdN)}" aria-label="${esc(this._t("monHold"))}">${unitSel}</span></div>
       ${this._hasValue() ? `<div class="ag-setrow"><div class="ag-settx"><b>${esc(this._t("monMargin"))}</b><small>${esc(this._t("monMarginHint"))}</small></div>${this._num("margin", f.margin, this._marginUnit(), bad.has("margin"))}</div>
       <div class="ag-setrow ag-mon-marginrow"><div class="ag-mon-margin">${this._marginHtml()}</div></div>` : ""}
-      <div class="ag-setrow"><div class="ag-settx"><b>${esc(this._t("monRemind"))}</b><small>${esc(this._t("monRemindHint"))}</small></div>${this._num("remind", f.remind, this._t("monUnitHours"), bad.has("remind"))}</div>
+      <div class="ag-setrow ag-mon-remindrow"><div class="ag-settx"><b>${esc(this._t("monRemind"))}</b><small>${esc(this._t("monRemindHint"))}</small></div>
+        <button type="button" class="ag-toggle ${f.remindOn ? "on" : ""}" data-wf="mon-remind-on" role="switch" aria-checked="${!!f.remindOn}" aria-label="${esc(this._t("monRemind"))}"></button></div>
+      ${f.remindOn ? `<div class="ag-setrow ag-mon-remindevery"><div class="ag-settx"><b>${esc(this._t("monRemindEvery"))}</b></div>
+        <span class="ag-num ${bad.has("remind") ? "bad" : ""}"><input type="number" min="0" step="any" inputmode="decimal" data-wf="mon-field" data-field="remindN" value="${esc(f.remindN)}" aria-label="${esc(this._t("monRemindEvery"))}">${remindSel}</span></div>` : ""}
       <div class="ag-setrow ag-mon-incrow"><div class="ag-settx"><b>${esc(this._t("monIncident"))}</b><small>${esc(this._t("monIncidentHint"))}</small></div>
         <button type="button" class="ag-toggle ${f.incident === false ? "" : "on"}" data-wf="mon-incident" role="switch" aria-checked="${f.incident !== false}" aria-label="${esc(this._t("monIncident"))}"></button></div></div>`;
     return `<div class="ag-dlg-body ag-rt-ed">${iconTitle("eye", "ag-tint ag-tint-monitor on", this._t(this.index >= 0 ? "monEditTitle" : "monNewTitle"))}
@@ -1037,6 +1055,9 @@ export class MonitorUi {
       if (kind === "value" || kind === "state" || lock) this.pick = { path, kind: lock ? "state" : kind, lock, q: "", filter: "all", multi: true, sel: new Set() };
       this.renderDlg();
       if (lock && !this.ents) this.load();
+    } else if (act === "mon-remind-on") {
+      this.form.remindOn = !this.form.remindOn;
+      this.renderDlg();
     } else if (act === "mon-incident") {
       this.form.incident = this.form.incident === false ? undefined : false;
       this.renderDlg();
@@ -1244,6 +1265,7 @@ export class MonitorUi {
     if (!act || !act.startsWith("mon-")) return false;
     if (act === "mon-state") this._node(el.dataset.path).state = el.value;
     else if (act === "mon-holdunit") this.form.holdUnit = el.value;
+    else if (act === "mon-remindunit") this.form.remindUnit = el.value;
     else if (act === "mon-target-add" && this.step) {
       if (el.value && !this.step.form.targets.includes(el.value)) this.step.form.targets.push(el.value);
       this.renderStep();

@@ -3,6 +3,7 @@
 Einstieg für jede neue Claude-Code-Session. Zuerst diese Datei lesen, dann
 `CLAUDE.md`, `docs/CONCEPT.md`, `docs/LEARNINGS.md`, `docs/DESIGN.md`.
 
+- 2.7.0 (2026-12-11): **Erinnerung der Überwachung als Schalter mit Einheit** (`remind_min` in Minuten 1 bis 7 Tage, `monitor.remind_minutes` liest ältere `remind` in Stunden, `schemas._fold_remind` rechnet beim Speichern um; Panel `remindOf`, Formular `remindOn/remindN/remindUnit`), **Abstand unter Knöpfen am Handy** (`--ag-sbf` = max(`--ag-sb`, 18 px) in allen Fusszeilen), dazu **Zuschneiden sofort verständlich** (Meldung des Nutzers: am Handy liess sich nichts wählen): im Werkzeug zeigt die Karte den ganzen Plan (`_contentBox`, `_baseK` 0,84), Griffe 8/11 px, am Handy Hinweisfeld mit Zurücksetzen unter der Karte (`_cropCallout`, `_fitHeight` reserviert 215 px), am Computer Hinweis unten rechts. Suite `plan3d-e2e.mjs` prüft Griffe im Bild und sichtbare Anleitung.
 - 2.6.0 (2026-12-11): **Zuschneiden und Drehen** (Wünsche des Nutzers: statt eines zweiten Plans ein Zuschnitt; das Drehen soll Spass machen). Zuschnitt `floor.model.crop`
   (Server `plans._model_crop`, Panel `plan3d.viewBox/inCrop/cropGray`, Kamera `camera(..., box)`, Boden `setModel(..., box)`, Werkzeug im Fenster `plan3dedit`), Drehen `plan3d.Orbit`
   (Schwung, Achsenhilfe, Zwei-Finger-Zoom und -Verdrehen, empfindlichkeit nach Flächengrösse). Tests `test_plans.py -k 2_6`, 3 Zeilen "Plan 3D 2.6.0", Suite `plan3d-e2e.mjs` (Teil 1c und 1d,

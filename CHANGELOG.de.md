@@ -7,6 +7,17 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [2.7.0] - 2026-12-11
+
+### Geändert
+
+- **Regeln der Überwachung: "Wiederholen" ist ein Schalter mit Einheit** (Wunsch des Nutzers). Die Erinnerung einer Regel ist jetzt ein Schalter "Wiederholen"; erst wenn er an ist, erscheint der Abstand, mit wählbarer Einheit: Minuten, Stunden oder Tage (1 Minute bis 7 Tage; bisher ganze Stunden bis 72). Früher gespeicherte Regeln behalten ihren Abstand (er wird als Stunden gelesen, in der passenden Einheit gezeigt und beim nächsten Speichern in Minuten abgelegt). Der Abstand steht in Minuten (`remind_min`); die Erinnerung wiederholt weiterhin nur die Push-Schritte.
+- **Knöpfe am unteren Rand halten Abstand zum Bildschirmrand** (Meldung des Nutzers, iPhone: der Knopf "Fertig" im Sensorblatt sass direkt am Rand und wurde von der Rundung des Bildschirms abgeschnitten). Am Handy halten alle Leisten mit Knöpfen am unteren Rand (Fenster, Sensorblatt, Fusszeile der Seiten, Plan-Editor, Assistent, Wiedergabe) mindestens 18 px unter den Knöpfen frei; meldet das Gerät einen grösseren Sicherheitsabstand, gilt dieser.
+
+### Behoben
+
+- **Werkzeug "Zuschneiden": man sieht sofort, was zu tun ist** (Meldung des Nutzers: am Handy liess sich nichts auswählen oder verkleinern). Mit "Zuschneiden" zeigt die Karte den ganzen Plan mit dem Rahmen und allen acht Griffen ganz im Bild (bisher blieb die Karte auf die erkannten Wände eingepasst, der Rahmen und seine Griffe lagen ausserhalb des sichtbaren Bereichs). Die Griffe sind grösser (am Handy noch grösser). Die Anleitung steht am Handy direkt unter der Karte als hervorgehobenes Feld mit "Zuschnitt zurücksetzen" (sie lag bisher unterhalb des sichtbaren Bereichs), am Computer unten auf der Karte, damit sie die oberen Griffe nicht mehr verdeckt. Der Wechsel zum oder vom Werkzeug passt die Karte neu an. Ein zweiter Finger bricht das Ziehen des Rahmens ab.
+
 ## [2.6.0] - 2026-12-11
 
 ### Hinzugefügt
@@ -4113,6 +4124,7 @@ Erste Vorabversion: der Kern der Alarmanlage mit Unterstützung für Apple HomeK
 - **Neustart:** Zustand, Verzögerungen und Alarm laufen nach einem Neustart oder beim Ändern der Optionen weiter. Eine Eingangsverzögerung, die während des Neustarts abgelaufen ist, wird zum Alarm. Ein Sensor, der aus "nicht verfügbar" als offen zurückkommt, löst nicht aus.
 - **Sprachen:** Englisch und Deutsch.
 
+[2.7.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.7.0
 [2.6.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.6.0
 [2.5.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.5.1
 [2.5.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.5.0

@@ -262,7 +262,7 @@ for (const mobile of [false, true]) {
       const btn = await rect("#ag-planedit .ag-pl-foot [data-pe=save]");
       const cnt = await rect("#ag-planedit .ag-pl-foot .ag-pl-cnt");
       // Seit 1.154.0 (Wunsch des Nutzers 2026-12-05): Zähler, Rückgängig und Wiederholen oben, Abbrechen und Speichern gleich breit darunter
-      check(`${tag}: Editor: Zähler ganz sichtbar über den Knöpfen, die Fusszeile höchstens 110 Pixel hoch`, cnt.y + cnt.h <= btn.y + 1 && cnt.w > 40 && foot.h <= 110, JSON.stringify({ foot, btn, cnt }));
+      check(`${tag}: Editor: Zähler ganz sichtbar über den Knöpfen, die Fusszeile höchstens 130 Pixel hoch (2.7.0: 18 px Abstand zum Bildschirmrand)`, cnt.y + cnt.h <= btn.y + 1 && cnt.w > 40 && foot.h <= 130, JSON.stringify({ foot, btn, cnt }));
       check(`${tag}: Editor: Fläche mit Zoomknöpfen (−, +, einpassen) auch auf dem Handy`, await s.ev("const d=r.getElementById('ag-planedit'); return !!d.querySelector('[data-pe-vp]') && ['zoom-in','zoom-out','zoom-fit'].every((k) => d.querySelector(`[data-pe=${k}]`))"));
       const vp = await rect("#ag-planedit [data-pe-vp]");
       const st = await rect("#ag-planedit .ag-pl-stage");

@@ -42,6 +42,7 @@ from .const import (
     MONITOR_COLORS,
     MONITOR_HOLD_MAX,
     MONITOR_REMIND_MAX,
+    MONITOR_REMIND_MAX_MIN,
     MAX_ROUTINE_TIMES,
     MAX_SCHEDULES,
     ROUTINE_ACTIONS,
@@ -523,14 +524,26 @@ MONITOR_SCHEMA = vol.Schema({
     vol.Optional("hold", default=0): vol.All(vol.Coerce(int), vol.Range(min=0, max=MONITOR_HOLD_MAX)),
     # Rückkehr-Spanne: ein Messwert gilt erst als wieder in Ordnung, wenn er so weit innerhalb der Grenze liegt (verhindert Flattern)
     vol.Optional("margin", default=0): vol.All(NUMBER, vol.Range(min=0, max=100000)),
-    # Erinnerung alle N Stunden, solange es anhält (0 = keine)
-    vol.Optional("remind", default=0): vol.All(vol.Coerce(int), vol.Range(min=0, max=MONITOR_REMIND_MAX)),
+    # Erinnerung alle N Minuten, solange es anhält (seit 2.7.0; 0 oder fehlend = keine). "remind" (Stunden) ist die Form bis 2.6 und wird eingelesen (_fold_remind)
+    vol.Optional("remind_min", default=0): vol.All(vol.Coerce(int), vol.Range(min=0, max=MONITOR_REMIND_MAX_MIN)),
+    vol.Optional("remind"): vol.All(vol.Coerce(int), vol.Range(min=0, max=MONITOR_REMIND_MAX)),
     # Als Vorfall festhalten (1.130.0): eigener Eintrag im Protokoll mit "gelesen/ungelesen"; ohne Angabe an, nur False schaltet ab
     vol.Optional("incident"): bool,
     vol.Optional("steps_out", default=list): MONITOR_STEPS,
     vol.Optional("steps_ok", default=list): MONITOR_STEPS,
 })
-MONITORS = vol.All([MONITOR_SCHEMA], vol.Length(max=MAX_MONITORS))
+
+
+def _fold_remind(rule: dict[str, Any]) -> dict[str, Any]:
+    """Die Erinnerung in Stunden (bis 2.6) wird zu Minuten; eine Angabe in Minuten hat Vorrang."""
+    hours = rule.pop("remind", 0) or 0
+    if not rule.get("remind_min") and hours:
+        rule["remind_min"] = hours * 60
+    return rule
+
+
+MONITOR_RULE = vol.All(MONITOR_SCHEMA, _fold_remind)
+MONITORS = vol.All([MONITOR_RULE], vol.Length(max=MAX_MONITORS))
 
 
 def _binary_sensors(value: Any) -> list[str]:
