@@ -7,7 +7,19 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [2.8.0] - 2026-12-11
+
+### Geändert
+
+- **Regeln der Überwachung stehen alphabetisch sortiert** (Wunsch des Nutzers: bisher standen sie in der Reihenfolge des Erstellens, das ergab wenig Sinn). Die Liste unter Konfiguration › Aktionen › Überwachung zeigt die Regeln nach Namen (Zahlen zählen nach Wert, Gross- und Kleinschreibung spielt keine Rolle); eine neue oder kopierte Regel rückt sofort an ihren Platz. Sortiert ist nur die Anzeige: die gespeicherte Reihenfolge und alle anderen Funktionen bleiben, nichts gilt als Änderung.
+
+### Behoben
+
+- **Fenster "Ansicht" am Handy:** nach der Wahl "Übersicht" als Standardansicht rollt das Fenster verlässlich, bis die neue Wahl ganz zu sehen ist (mit dem grösseren Abstand unter den Knöpfen blieb es manchmal ein paar Pixel zu früh stehen).
+
 ## [2.7.0] - 2026-12-11
+
+Nicht veröffentlicht; enthalten in 2.8.0.
 
 ### Geändert
 
@@ -4124,7 +4136,7 @@ Erste Vorabversion: der Kern der Alarmanlage mit Unterstützung für Apple HomeK
 - **Neustart:** Zustand, Verzögerungen und Alarm laufen nach einem Neustart oder beim Ändern der Optionen weiter. Eine Eingangsverzögerung, die während des Neustarts abgelaufen ist, wird zum Alarm. Ein Sensor, der aus "nicht verfügbar" als offen zurückkommt, löst nicht aus.
 - **Sprachen:** Englisch und Deutsch.
 
-[2.7.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.7.0
+[2.8.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.8.0
 [2.6.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.6.0
 [2.5.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.5.1
 [2.5.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.5.0

@@ -313,8 +313,11 @@ return { bg: seg.style.background, dark, alarm: bs.filter((b) => b.dataset.trigg
     await (await s.el('#ag-mon [data-field="margin"]')).fill("5");
     await s.tap('#ag-mon [data-wf="mon-save-form"]');
     check(`${tag}: Regel übernommen: dritte Regel, eine Änderung`, await s.waitFor("return r.querySelectorAll('.ag-mon-rule').length === 3 && /1/.test(r.querySelector('.ag-foot').innerText)"));
-    const added = await s.ev("const x=[...r.querySelectorAll('.ag-mon-rule')][2]; return { name: x.querySelector('.ag-chap-t').textContent, sub: x.querySelector('.ag-mon-head small').textContent }");
+    const added = await s.ev("const x=[...r.querySelectorAll('.ag-mon-rule')][0]; return { name: x.querySelector('.ag-chap-t').textContent, sub: x.querySelector('.ag-mon-head small').textContent }");
     check(`${tag}: ihre Zeile erklärt die Bedingung in Worten (ausserhalb 40 bis 70, scharf, Uhrzeit), Dauer und Erinnerung`, added.name === "Keller feucht" && /Keller Luftfeuchtigkeit/.test(added.sub) && /40/.test(added.sub) && /70/.test(added.sub) && /30/.test(added.sub) && /4/.test(added.sub), JSON.stringify(added));
+    // 2.8.0 (Wunsch des Nutzers 2026-12-11): die Regeln stehen alphabetisch nach Name, nicht in der Reihenfolge des Erstellens; die Reihenfolge der Daten bleibt
+    const order = await s.ev("const t=[...r.querySelectorAll('.ag-mon-rule .ag-chap-t')].map((x)=>x.textContent.trim()); return { t, sorted: [...t].sort((a,b)=>a.localeCompare(b, r.host._lang, {sensitivity:'base', numeric:true})), data: r.host.actions.mon.draft.monitors.map((m)=>m.name) }");
+    check(`${tag}: Regeln alphabetisch nach Namen (nicht in der Reihenfolge des Erstellens), die Daten behalten ihre Reihenfolge`, JSON.stringify(order.t) === JSON.stringify(order.sorted) && order.t[0] === "Keller feucht" && order.data[order.data.length - 1] === "Keller feucht", JSON.stringify(order));
     // Namen doppelt
     await s.tap('[data-wf="mon-add"]');
     await (await s.el('#ag-mon [data-wf="mon-name"]')).fill("keller FEUCHT");
@@ -326,7 +329,7 @@ return { bg: seg.style.background, dark, alarm: bs.filter((b) => b.dataset.trigg
     check(`${tag}: Abbrechen schliesst ohne neue Regel`, await s.ev("return r.querySelectorAll('.ag-mon-rule').length === 3"));
     // Regel bearbeiten, kopieren, löschen
     await s.tap('[data-wf="mon-fold"][data-rule="0"]');
-    check(`${tag}: Regel 1 zugeklappt vor dem Bearbeiten`, await s.waitFor("return r.querySelectorAll('.ag-mon-rule')[0].classList.contains('folded')"));
+    check(`${tag}: Regel 1 zugeklappt vor dem Bearbeiten`, await s.waitFor("return r.querySelectorAll('.ag-mon-rule')[1].classList.contains('folded')"));
     await s.tap('[data-wf="mon-edit"][data-rule="0"]');
     check(`${tag}: Bearbeiten: alles vorbelegt (Name, Grenze 8, Dauer 30 Minuten, Spanne 1, Erinnerung 2)`, await s.waitFor("const d=r.getElementById('ag-mon'); return d.open && d.querySelector('[data-wf=\"mon-name\"]').value === 'Kühlschrank zu warm' && d.querySelector('input[data-field=\"limit\"]').value === '8' && d.querySelector('[data-field=\"holdN\"]').value === '30' && d.querySelector('[data-wf=\"mon-holdunit\"]').value === 'm' && d.querySelector('[data-field=\"margin\"]').value === '1' && d.querySelector('[data-wf=\"mon-remind-on\"]').classList.contains('on') && d.querySelector('[data-field=\"remindN\"]').value === '2' && d.querySelector('[data-wf=\"mon-remindunit\"]').value === 'h'"));
     // Cursor: wählt man ein Feld mit Inhalt an, steht er nach dem letzten Zeichen (Text, Zahl), auch wenn man links antippt; kein "input"-Ereignis
@@ -355,13 +358,13 @@ return { bg: seg.style.background, dark, alarm: bs.filter((b) => b.dataset.trigg
     await s.tap('#ag-mon [data-wf="mon-cancel-form"]');
     if (await s.waitFor("return r.getElementById('ag-confirm')?.open", 800)) await s.tap('#ag-confirm [data-c="yes"]');
     await s.waitFor("return !r.getElementById('ag-mon').open");
-    check(`${tag}: Karte nennt den Rückkehr-Wert (${t.explOk1})`, await s.ev(`return r.querySelector('.ag-mon-rule .ag-mon-head small').textContent.includes(${JSON.stringify(t.explOk1)})`));
-    check(`${tag}: nach dem Bleistift und Zurück ist die Karte aufgeklappt`, await s.waitFor("const x=r.querySelectorAll('.ag-mon-rule')[0]; return !x.classList.contains('folded') && !!x.querySelector('.ag-wf-line')"));
+    check(`${tag}: Karte nennt den Rückkehr-Wert (${t.explOk1})`, await s.ev(`return [...r.querySelectorAll('.ag-mon-rule')].find((x) => x.querySelector('.ag-chap-t').textContent.trim() === 'Kühlschrank zu warm').querySelector('.ag-mon-head small').textContent.includes(${JSON.stringify(t.explOk1)})`));
+    check(`${tag}: nach dem Bleistift und Zurück ist die Karte aufgeklappt`, await s.waitFor("const x=r.querySelectorAll('.ag-mon-rule')[1]; return !x.classList.contains('folded') && !!x.querySelector('.ag-wf-line')"));
     await s.tap('[data-wf="mon-dup"][data-rule="0"]');
     await s.waitFor("return r.querySelectorAll('.ag-mon-rule').length === 4");
-    check(`${tag}: die Kopie ist zugeklappt`, await s.ev("return r.querySelectorAll('.ag-mon-rule')[1].classList.contains('folded')"));
+    check(`${tag}: die Kopie ist zugeklappt`, await s.ev("return r.querySelectorAll('.ag-mon-rule')[2].classList.contains('folded')"));
     await s.tap('[data-wf="mon-fold"][data-rule="1"]');
-    check(`${tag}: Kopieren: vierte Regel mit "${t.copy}" im Namen und denselben Schritten`, await s.waitFor(`const x=[...r.querySelectorAll('.ag-mon-rule')]; return x.length === 4 && x[1].querySelector('.ag-chap-t').textContent.includes(${JSON.stringify(t.copy)}) && x[1].querySelectorAll('.ag-wf-step').length === x[0].querySelectorAll('.ag-wf-step').length`));
+    check(`${tag}: Kopieren: vierte Regel mit "${t.copy}" im Namen und denselben Schritten`, await s.waitFor(`const x=[...r.querySelectorAll('.ag-mon-rule')]; return x.length === 4 && x[2].querySelector('.ag-chap-t').textContent.includes(${JSON.stringify(t.copy)}) && x[2].querySelectorAll('.ag-wf-step').length === x[1].querySelectorAll('.ag-wf-step').length`));
     await s.tap('[data-wf="mon-del"][data-rule="1"]');
     await s.waitFor("return r.getElementById('ag-confirm').open");
     await s.tap('#ag-confirm [data-c="yes"]');
@@ -379,17 +382,17 @@ return { bg: seg.style.background, dark, alarm: bs.filter((b) => b.dataset.trigg
     await s.tap('#ag-mon .ag-swatch[data-value="#29b6f6"]');
     check(`${tag}: Blau gewählt (Haken), Fokus-Reihenfolge bleibt`, await s.waitFor("const b=r.querySelector('#ag-mon .ag-swatch[data-value=\"#29b6f6\"]'); return b.getAttribute('aria-checked') === 'true' && !!b.querySelector('svg') && r.querySelector('#ag-mon .ag-swatch[aria-checked=\"true\"]') === b"));
     await s.tap('#ag-mon [data-wf="mon-save-form"]');
-    check(`${tag}: die Karte hat die Farbe als Verlauf und es gibt eine Änderung`, await s.waitFor("const x=r.querySelectorAll('.ag-mon-rule')[0]; return x.classList.contains('coloured') && getComputedStyle(x).backgroundImage.includes('radial-gradient') && getComputedStyle(x).getPropertyValue('--mc').trim() === '#29b6f6' && !r.querySelectorAll('.ag-mon-rule')[1].classList.contains('coloured') && /1/.test(r.querySelector('.ag-foot').innerText)"));
+    check(`${tag}: die Karte hat die Farbe als Verlauf und es gibt eine Änderung`, await s.waitFor("const x=r.querySelectorAll('.ag-mon-rule')[1]; return x.classList.contains('coloured') && getComputedStyle(x).backgroundImage.includes('radial-gradient') && getComputedStyle(x).getPropertyValue('--mc').trim() === '#29b6f6' && !r.querySelectorAll('.ag-mon-rule')[2].classList.contains('coloured') && /1/.test(r.querySelector('.ag-foot').innerText)"));
     await s.tap('[data-wf="mon-save"]');
     check(`${tag}: gespeichert, der Server hat die Farbe nur bei dieser Regel`, await s.waitFor("return /Gespeichert|Saved/.test(r.querySelector('.ag-foot').innerText)", 8000) && (await s.sim("return JSON.stringify(window.__systems[0].monitors.map((m) => m.color || null))")) === JSON.stringify(["#29b6f6", null, null]));
-    check(`${tag}: nach dem Neuladen noch gefärbt, kein oranger Punkt`, await s.waitFor("return r.querySelectorAll('.ag-mon-rule')[0]?.classList.contains('coloured') && !r.querySelector('.has-edit')", 8000));
+    check(`${tag}: nach dem Neuladen noch gefärbt, kein oranger Punkt`, await s.waitFor("return r.querySelectorAll('.ag-mon-rule')[1]?.classList.contains('coloured') && !r.querySelector('.has-edit')", 8000));
     await s.tap('[data-wf="mon-edit"][data-rule="0"]');
     await s.waitFor("return r.getElementById('ag-mon').open");
     check(`${tag}: beim Bearbeiten ist Blau gewählt`, await s.ev("return r.querySelector('#ag-mon .ag-swatch[aria-checked=\"true\"]').dataset.value === '#29b6f6'"));
     await s.tap('#ag-mon .ag-swatch[data-value=""]');
     await s.tap('#ag-mon [data-wf="mon-save-form"]');
     await s.tap('[data-wf="mon-save"]');
-    check(`${tag}: "Standard" entfernt die Farbe wieder (auch auf dem Server)`, await s.waitFor("return !r.querySelectorAll('.ag-mon-rule')[0].classList.contains('coloured')", 8000) && (await s.sim("return JSON.stringify(window.__systems[0].monitors.map((m) => m.color || null))")) === JSON.stringify([null, null, null]));
+    check(`${tag}: "Standard" entfernt die Farbe wieder (auch auf dem Server)`, await s.waitFor("return !r.querySelectorAll('.ag-mon-rule')[1].classList.contains('coloured')", 8000) && (await s.sim("return JSON.stringify(window.__systems[0].monitors.map((m) => m.color || null))")) === JSON.stringify([null, null, null]));
     await s.waitFor("return !r.querySelector('.has-edit')", 8000);
 
     // Ohne Messwerte in der Sensorliste: die Auswahl sagt, wo man sie hinzufügt

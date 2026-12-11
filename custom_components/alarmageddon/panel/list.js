@@ -649,7 +649,11 @@ export class ListUi {
       this.view.home = { ...this.view.home, [key]: el.dataset.value };
       this._saveView();
       this._redrawView();
-      if (key === "mode" && el.dataset.value === "overview") this._revealHome(".ag-home-sub");
+      if (key === "mode" && el.dataset.value === "overview") {
+        this._revealHome(".ag-home-sub");
+        // Das Fenster ändert nach dem Neuzeichnen noch seine Höhe (Fusszeile, Schriften): nach kurzer Zeit noch einmal prüfen
+        setTimeout(() => this._revealHome(".ag-home-sub"), 350);
+      }
     } else if (act === "vhome-info") {
       // Das <details> klappt selbst auf und zu (wie "Was ist im Backup?"); hier nur merken und das Aufgeklappte ins Bild rollen
       this.homeInfo = !el.closest("details")?.open;

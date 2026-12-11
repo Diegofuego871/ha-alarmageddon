@@ -281,7 +281,10 @@ export class MonitorUi {
   _listHtml() {
     const d = this.draft;
     if (!d.monitors.length) return `<div class="ag-card ag-empty"><span class="ag-t2">${esc(this._t("monEmpty"))}</span></div>`;
-    const shown = d.monitors.map((m, i) => (this._matches(m) ? this._rule(m, i) : "")).join("");
+    // Alphabetisch nach Name (2.7.1, Wunsch des Nutzers 2026-12-11), nur in der Anzeige: die Reihenfolge der Daten und die Stellen (data-rule) bleiben, nichts wird dadurch "geändert"
+    const cmp = (x, y) => x.name.localeCompare(y.name, this.host._lang || "en", { sensitivity: "base", numeric: true });
+    const order = d.monitors.map((m, i) => i).sort((x, y) => cmp(d.monitors[x], d.monitors[y]) || x - y);
+    const shown = order.map((i) => (this._matches(d.monitors[i]) ? this._rule(d.monitors[i], i) : "")).join("");
     return shown || `<div class="ag-card ag-empty"><span class="ag-t2">${esc(this._t("monNoMatch"))}</span></div>`;
   }
 

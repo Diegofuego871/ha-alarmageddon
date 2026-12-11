@@ -7,7 +7,19 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.8.0] - 2026-12-11
+
+### Changed
+
+- **Rules of the monitoring are sorted alphabetically** (request of the user: so far they stood in the order they were created, which made little sense). The list under Configuration › Actions › Monitoring shows the rules by name (numbers count by value, upper and lower case do not matter); a new or copied rule moves to its place at once. Only the display is sorted: the stored order and every other function stay as they were, nothing counts as a change.
+
+### Fixed
+
+- **Window "View" on the phone:** after choosing "Overview" as the standard view, the window now scrolls reliably until the new choice is fully visible (with the larger distance below the buttons it sometimes stopped a few pixels short).
+
 ## [2.7.0] - 2026-12-11
+
+Not released; included in 2.8.0.
 
 ### Changed
 
@@ -4124,7 +4136,7 @@ First pre-release: the alarm core with Apple HomeKit support. The graphical setu
 - **Restart:** state, delays and alarm continue after a restart or when the options change. An entry delay that ran out during the restart becomes an alarm. A sensor that comes back from "unavailable" as open does not trigger.
 - **Languages:** English and German.
 
-[2.7.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.7.0
+[2.8.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.8.0
 [2.6.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.6.0
 [2.5.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.5.1
 [2.5.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.5.0
