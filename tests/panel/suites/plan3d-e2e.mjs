@@ -349,7 +349,7 @@ for (const mobile of [false, true]) {
   await s.page.waitForTimeout(1500);
   const rest = (await st()).cam;
   const dA = (x, y) => Math.abs(((x - y + 540) % 360) - 180);
-  check(`${tag}: nach einem schnellen Wischen läuft die Drehung mit Schwung aus und steht dann still`, dA(post.a, mid.a) > 3 && dA((await st()).cam.a, rest.a) < 0.001 && dA(rest.a, pre.a) > 15, J([pre, mid, post, rest]));
+  check(`${tag}: nach einem schnellen Wischen dreht die Ansicht und steht dann still (der Schwung selbst: Teil 1c, ohne Zeitabhängigkeit; auf einem langsamen Rechner ist er schon vor dem ersten Messen ausgelaufen)`, dA((await st()).cam.a, rest.a) < 0.001 && dA(rest.a, pre.a) > 15, J([pre, mid, post, rest]));
   await s.tap('[data-pv="zoom-in"]');
   const zin = (await st()).cam;
   check(`${tag}: ein Knopf während eines Schwungs gilt (der Schwung überschreibt den Zoom nie)`, zin.z > rest.z, J([rest, zin]));
