@@ -7,6 +7,12 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.12.1] - 2026-12-12
+
+### Fixed
+
+- **A window showed a value typed the time before instead of the value of the draft** (report of the user). Example: the disarming tone set to 6 s in the mode "Away", then the same action opened in "Home" (4 s): the card showed 4 s, the field in the window 6 s. Equally, after "Cancel" the discarded value stood in the field again on the next opening. The panel only redraws a window when its content changes; a typed value changes the field but not the remembered content, so a window opened with the same content kept the old field. Every window now forgets its remembered content when it closes and is always drawn afresh on opening. Affected were all windows that did not already do this themselves, above all the editor of the actions.
+
 ## [2.12.0] - 2026-12-12
 
 ### Changed
@@ -4198,6 +4204,7 @@ First pre-release: the alarm core with Apple HomeKit support. The graphical setu
 - **Restart:** state, delays and alarm continue after a restart or when the options change. An entry delay that ran out during the restart becomes an alarm. A sensor that comes back from "unavailable" as open does not trigger.
 - **Languages:** English and German.
 
+[2.12.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.12.1
 [2.12.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.12.0
 [2.8.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.8.0
 [2.6.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.6.0

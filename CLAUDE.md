@@ -897,6 +897,7 @@ Klassen und Präfix (`--ag-`) für Alarmageddon neu. Details in
   Knopf gesperrt. Die Zeile steht immer da (seit 1.91.1, Meldung des Nutzers "Hier fehlt der Button"): ohne Abweichung mit gesperrtem Knopf und
   Hinweis, nie ausgeblendet. Eine neue Option in `OPTIONS` erscheint dort von selbst; eine neue Angabe, die wie `entry_delay` bleiben soll, ergänzt `keep` im
   Server (`ws_save_presets`) und im Panel (`_dropOwn`, `applyDiffs`). Suite `presetapply-e2e.mjs`, Tests `tests/test_presets_apply.py`.
+- **Fenster werden beim Öffnen immer frisch gezeichnet (seit 2.12.1, Meldung des Nutzers 2026-12-12):** `_setHtml` vergleicht nur mit dem zuletzt geschriebenen HTML; getippte Werte stehen nur im Feld. Darum vergisst jedes `<dialog>` beim Schliessen sein gemerktes HTML (Zuhörer `close` in `_setHtml`); sonst zeigte ein mit gleichem HTML geöffnetes Fenster einen früher getippten Wert (Aktion eines anderen Modus, verworfener Wert nach "Abbrechen"). Nie entfernen; ein Fenster, das kein `<dialog>` ist, braucht dieselbe Absicherung. Suite `dlgfresh-e2e.mjs`.
 - **Entwürfe und Daten des Servers (seit 1.91.0):** nach jedem Abruf (`_fetch`) fällt ein Entwurf weg, der gegen die bisherigen oder die neuen
   Daten unverändert ist; nur eine echte Änderung des Nutzers bleibt. Nie nur gegen die neuen Daten prüfen: eine Änderung des Servers (Zurücksetzen,
   anderes Gerät) stünde sonst als ungespeicherte Änderung da und würde zurückgeschrieben. Eine neue Seite mit Entwurf kommt in die Liste in `_fetch`

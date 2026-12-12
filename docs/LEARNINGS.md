@@ -27,6 +27,7 @@ zuoberst.
   der Basisklasse `cached_property`; als eigene `@property` überschreiben, sonst bleibt der erste Wert stehen.
 - **Gleitende Kapsel nach Neuaufbau:** Eine neu gezeichnete Kapsel beginnt bei Breite 0 und gleitet sichtbar von links
   heran. Beim ersten Setzen die Übergangsanimation kurz abschalten (`transition: none`, Reflow, zurück), nur Wechsel gleiten.
+- **Fenster und `setHtml` (2.12.1):** `_setHtml` vergleicht mit dem zuletzt geschriebenen HTML, nicht mit dem DOM. Getippte Werte stehen nur im Feld: ein Fenster, das mit identischem HTML wieder geöffnet wird, behielte sie. Darum vergisst jedes `<dialog>` beim Schliessen sein gemerktes HTML; nie wieder je Fenster von Hand `_lastHtml.delete` als einzige Absicherung.
 - **Optimistische Änderung und `setHtml`:** Wer Klassen im DOM vorab umstellt (Kapsel sofort beim Antippen), muss nach
   einem Fehler den gemerkten Text verwerfen (`_lastHtml.delete`), sonst überspringt `setHtml` den Neuaufbau, weil der
   Text gleich ist, und die falsche Auswahl bleibt stehen. Gleiches beim Schliessen eines Dialogs (Ereignis `close`).

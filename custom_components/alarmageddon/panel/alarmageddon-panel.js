@@ -749,7 +749,15 @@ class AlarmageddonPanel extends HTMLElement {
   // ----- Darstellung -----
 
   // Nur ersetzen, wenn sich der Text geändert hat; nie mit innerHTML vergleichen (LEARNINGS)
+  // Fenster (2.12.1, Meldung des Nutzers 2026-12-12): getippte Werte ändern nur das Feld, nie das gemerkte HTML. Wurde ein Fenster mit
+  // demselben HTML wieder geöffnet (Aktion im Modus "Abwesend" geändert, dann dieselbe Aktion in "Anwesend" geöffnet), blieb der getippte
+  // Wert des vorigen Öffnens im Feld stehen, obwohl der Entwurf etwas anderes hatte, und "Übernehmen" schrieb ihn in den falschen Modus.
+  // Darum vergisst jedes Fenster beim Schliessen sein gemerktes HTML: geöffnet wird immer frisch gezeichnet.
   _setHtml(el, html) {
+    if (el?.tagName === "DIALOG" && !el._agForget) {
+      el._agForget = true;
+      el.addEventListener("close", () => !el.open && this._lastHtml.delete(el)); // gleich wieder geöffnet: das neue HTML bleibt gemerkt
+    }
     if (!el || this._lastHtml.get(el) === html) return;
     this._lastHtml.set(el, html);
     if (el.tagName === "DIALOG") {
