@@ -651,7 +651,9 @@ for (const mobile of [false, true]) {
   // 2.13.0 (Wunsch des Nutzers 2026-12-12): unter der Fläche "2D | 3D"; in 3D steht statt der Zoom-Leiste nur "Ansicht als Standard festlegen" und legt den Blickwinkel fest
   check(`${tag}: Editor: unter der Fläche die Reiterleiste "2D | 3D"`, await s.ev("return !!r.querySelector('#ag-planedit [data-seg=pedim]') && r.querySelector('#ag-planedit [data-pe=dim].on').dataset.v === '2d'"));
   await s.tap('#ag-planedit [data-pe="dim"][data-v="3d"]');
-  check(`${tag}: in 3D zeigt die Fläche das Modell, ohne Zoom-Leiste; der Knopf ist gesperrt, solange nichts gedreht ist`, await s.waitFor("return !!r.querySelector('#ag-planedit .ag-pl-m3main canvas') && !r.querySelector('#ag-planedit [data-pe-zoom]') && r.querySelector('#ag-planedit [data-pe=view-keep3d]')?.disabled === true && !r.querySelector('#ag-planedit .ag-pl-m3prev')", 8000));
+  check(`${tag}: in 3D zeigt die Fläche das Modell, ohne Zoom-Leiste und ohne die Vorschau im Kapitel (dieselbe Zeichenfläche)`, await s.waitFor("return !!r.querySelector('#ag-planedit .ag-pl-m3main canvas') && !r.querySelector('#ag-planedit [data-pe-zoom]') && !!r.querySelector('#ag-planedit [data-pe=view-keep3d]') && !r.querySelector('#ag-planedit .ag-pl-m3prev')", 8000));
+  // Der Blickwinkel der Vorschau (oben gedreht) gilt auch hier; auf den gespeicherten gestellt, ist der Knopf gesperrt
+  check(`${tag}: der Knopf ist gesperrt, solange der Blickwinkel dem gespeicherten gleicht`, await s.ev("const p=r.host.planEdit; const f=p.floor(); p._m3cam=p.host.plan.p3.clampCam(f.model.cam || p.host.plan.p3.CAM_DEFAULT); p._paintKeep3d(); return r.querySelector('#ag-planedit [data-pe=view-keep3d]').disabled === true"));
   await drag("#ag-planedit .ag-pl-m3main", 120, -40);
   check(`${tag}: Drehen der Fläche gibt den Knopf frei`, await s.ev("return r.querySelector('#ag-planedit [data-pe=view-keep3d]').disabled === false"));
   await s.tap('#ag-planedit [data-pe="view-keep3d"]');
