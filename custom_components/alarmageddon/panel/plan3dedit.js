@@ -91,6 +91,12 @@ export class Plan3dEditUi {
     }
     this.render();
     dlg.showModal();
+    // Am Computer so breit wie das Fenster "Plan bearbeiten" dahinter (Wunsch des Nutzers 2026-12-12): beide folgen dem Inhalt des Panels
+    this.host._fitToContent(dlg);
+    if (!dlg._p3Fit) {
+      dlg._p3Fit = true;
+      window.addEventListener("resize", () => { if (dlg.open) { this.host._fitToContent(dlg); this._fitted = false; this._drawMap(); } });
+    }
     return true;
   }
 
@@ -637,7 +643,8 @@ export class Plan3dEditUi {
       poly(wl.corners, Number.isFinite(wl.hcm) ? hatch : acc, on ? dark : "#01579b");
       for (const [x, y] of [[wl.x0, wl.y0], [wl.x1, wl.y1]]) {
         g.beginPath();
-        g.arc(x, y, (on ? 6 : 4) * px, 0, 2 * Math.PI);
+        // Im Werkzeug "Auswählen" sind die Enden Griffe: grösser, damit man sieht, wo man zieht
+        g.arc(x, y, (on ? 8 : this.tool === "select" ? 6 : 4) * px, 0, 2 * Math.PI);
         g.fillStyle = "#fff";
         g.fill();
         g.strokeStyle = "#01579b";
@@ -681,16 +688,28 @@ export class Plan3dEditUi {
     const d = this.drawing;
     if (d?.p0) {
       const p1 = d.p1 || d.p0;
-      g.setLineDash([10 * px, 6 * px]);
-      g.strokeStyle = acc;
-      g.lineCap = "round";
-      g.lineWidth = Math.max(this._thick(this.wallT, M), 4 * px);
-      g.beginPath();
-      g.moveTo(...d.p0);
-      g.lineTo(...p1);
-      g.stroke();
-      g.setLineDash([]);
-      g.lineCap = "butt";
+      // Die Wand, wie sie wird (2.12.0, Meldung des Nutzers 2026-12-12: der Strich war vorn rund, Wände sind eckig): ein Rechteck in ihrer Dicke mit
+      // geraden Enden genau an den beiden Punkten, halb durchsichtig mit gestricheltem Rand
+      const th = Math.max(this._thick(this.wallT, M), 4 * px) / 2;
+      const ll = Math.hypot(p1[0] - d.p0[0], p1[1] - d.p0[1]);
+      if (ll > 0.5) {
+        const nx = (-(p1[1] - d.p0[1]) / ll) * th, ny = ((p1[0] - d.p0[0]) / ll) * th;
+        g.beginPath();
+        g.moveTo(d.p0[0] - nx, d.p0[1] - ny);
+        g.lineTo(p1[0] - nx, p1[1] - ny);
+        g.lineTo(p1[0] + nx, p1[1] + ny);
+        g.lineTo(d.p0[0] + nx, d.p0[1] + ny);
+        g.closePath();
+        g.fillStyle = acc;
+        g.globalAlpha = 0.5;
+        g.fill();
+        g.globalAlpha = 1;
+        g.setLineDash([8 * px, 5 * px]);
+        g.strokeStyle = dark;
+        g.lineWidth = 1.5 * px;
+        g.stroke();
+        g.setLineDash([]);
+      }
       for (const [pt, snapped] of [[d.p0, d.s0], [p1, d.s1]]) {
         g.beginPath();
         g.arc(pt[0], pt[1], (snapped ? 8 : 5) * px, 0, 2 * Math.PI);
@@ -793,16 +812,34 @@ export class Plan3dEditUi {
       return;
     }
     // Ende einer gewählten gezeichneten Wand ziehen (2.9.0)
-    if (this.tool === "select" && this.sel?.type === "drawn") {
-      const w = (this.draft.walls || [])[this.sel.i];
+    // Seit 2.12.0 (Meldung des Nutzers 2026-12-12: "kann Wände weder länger ziehen noch verschieben") bei jeder gezeichneten Wand, auch ohne sie vorher zu
+    // wählen: am Ende ziehen verlängert oder dreht sie, in der Mitte ziehen verschiebt sie. Ein Tipp ohne Ziehen wählt wie bisher
+    if (this.tool === "select" && !this.linking) {
+      const walls = this.draft.walls || [];
       const tol = (e.pointerType === "mouse" ? CROP_HIT_PX * 0.6 : CROP_HIT_PX) / this._xf().s;
-      if (w) {
-        const d0 = Math.hypot(pt[0] - w[0], pt[1] - w[1]), d1 = Math.hypot(pt[0] - w[2], pt[1] - w[3]);
-        if (Math.min(d0, d1) <= tol) {
-          this._g.wend = { i: this.sel.i, end: d0 <= d1 ? 0 : 1 };
-          this._g.moved = true;
-          return;
+      let best = null;
+      walls.forEach((w, i) => {
+        for (const end of [0, 1]) {
+          const d = Math.hypot(pt[0] - w[end ? 2 : 0], pt[1] - w[end ? 3 : 1]);
+          // Die schon gewählte Wand hat Vorrang, sonst das nächste Ende
+          const rank = d - (this.sel?.type === "drawn" && this.sel.i === i ? tol : 0);
+          if (d <= tol && (!best || rank < best.rank)) best = { i, end, rank };
         }
+      });
+      if (best) {
+        this.sel = { type: "drawn", i: best.i };
+        this._g.wend = { i: best.i, end: best.end };
+        this._g.moved = true;
+        return;
+      }
+      const body = walls.findIndex((w) => {
+        const vx = w[2] - w[0], vy = w[3] - w[1], l2 = vx * vx + vy * vy || 1;
+        const k = Math.max(0, Math.min(1, ((pt[0] - w[0]) * vx + (pt[1] - w[1]) * vy) / l2));
+        return Math.hypot(pt[0] - (w[0] + k * vx), pt[1] - (w[1] + k * vy)) <= Math.max(w[4] / 2, tol * 0.5);
+      });
+      if (body >= 0) {
+        this._g.wmove = { i: body, w0: [...walls[body]], pt0: pt };
+        return;
       }
     }
     // Gedrückt halten: danach markiert Ziehen einen Bereich, auch beim Zeichnen und Entfernen
@@ -843,6 +880,21 @@ export class Plan3dEditUi {
     if (g?.place && g.id === e.pointerId) {
       this.placeLive = { type: g.place.type, p0: g.place.p0, p1: pt };
       this._drawMap();
+      return;
+    }
+    if (g?.wmove && g.id === e.pointerId) {
+      if (!g.moved && Math.hypot(e.clientX - g.x, e.clientY - g.y) <= TAP_PX) return;
+      g.moved = true;
+      const H = this.floor()?.h || 750;
+      const w = g.wmove.w0;
+      // Die ganze Wand wandert mit, bleibt aber im Plan (Länge und Richtung ändern nie)
+      const dx = clamp(Math.round(pt[0] - g.wmove.pt0[0]), -Math.min(w[0], w[2]), 1000 - Math.max(w[0], w[2]));
+      const dy = clamp(Math.round(pt[1] - g.wmove.pt0[1]), -Math.min(w[1], w[3]), H - Math.max(w[1], w[3]));
+      const nw = [w[0] + dx, w[1] + dy, w[2] + dx, w[3] + dy, ...w.slice(4)];
+      this.sel = { type: "drawn", i: g.wmove.i };
+      this.live = { ...this.draft, walls: (this.draft.walls || []).map((q, i) => (i === g.wmove.i ? nw : q)) };
+      this._drawMap();
+      this._drawPrev(true);
       return;
     }
     if (g?.wend && g.id === e.pointerId) {
@@ -895,7 +947,8 @@ export class Plan3dEditUi {
     this._g = null;
     if (g.crop) return this._cropEnd(cancel);
     if (g.place) return this._placeEnd(cancel);
-    if (g.wend) {
+    if (g.wmove && !g.moved && !cancel) return this._tap(this._toPlan(e));
+    if (g.wend || g.wmove) {
       const live = this.live;
       this.live = null;
       if (cancel || !live) return this.render();

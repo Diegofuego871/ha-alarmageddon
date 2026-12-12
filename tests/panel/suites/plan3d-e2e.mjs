@@ -650,6 +650,10 @@ for (const mobile of [false, true]) {
   // ----- Fenster "3D-Modell bearbeiten" (2.3.0, Mockup plan-3d-v2, Variante A) -----
   await s.tap('[data-pe="m3-open"]');
   check(`${tag}: das Fenster öffnet über dem Plan-Editor, die Karte ist bereit`, await s.waitFor("return !!r.querySelector('#ag-pl3d[open] canvas.ag-p3-map') && r.host.plan3dEdit.geoState()==='ready'", 8000));
+  if (!mobile) {
+    const wd = await s.ev("const a=r.getElementById('ag-pl3d').getBoundingClientRect(), b=r.getElementById('ag-planedit').getBoundingClientRect(); return { a:[a.left,a.width], b:[b.left,b.width] }");
+    check(`${tag}: das Fenster ist so breit wie "Plan bearbeiten" dahinter und liegt bündig darüber`, Math.abs(wd.a[1] - wd.b[1]) < 2 && Math.abs(wd.a[0] - wd.b[0]) < 2, J(wd));
+  }
   await s.page.waitForTimeout(400);
   // 2.3.1 (Meldung des Nutzers 2026-12-10: am iPhone war die Karte sehr klein): der erste Ausschnitt zeigt das Modell, nicht das ganze Bild;
   // am Handy ist die Karte so breit wie das Fenster und so hoch, wie das Modell braucht
@@ -859,6 +863,30 @@ for (const mobile of [false, true]) {
   await dragAt(500, 300, 560, 360);
   const w9 = await s.ev("const p=r.host.plan3dEdit; return { w:p.draft.walls[0], undo:p.undo.length, live:p.live, sel:p.sel }");
   check(`${tag}: das Ende einer gewählten gezeichneten Wand lässt sich ziehen (das andere bleibt, ein Schritt, die Wand bleibt gewählt)`, w9.w[0] === 300 && w9.w[1] === 300 && Math.abs(w9.w[2] - 560) < 10 && Math.abs(w9.w[3] - 360) < 10 && w9.w[4] === 8 && w9.undo === 1 && !w9.live && w9.sel?.type === "drawn", J(w9));
+  // 2.12.0 (Meldung des Nutzers 2026-12-12): auch ohne vorherige Wahl am Ende ziehen; in der Mitte ziehen verschiebt die ganze Wand; ein Tipp wählt nur
+  await s.ev("const p=r.host.plan3dEdit; p.sel=null; p.render(); return 1");
+  await dragAt(300, 300, 240, 300);
+  let w10 = await s.ev("const p=r.host.plan3dEdit; return { w:p.draft.walls[0], undo:p.undo.length, sel:p.sel }");
+  check(`${tag}: ein Ende lässt sich ziehen, ohne die Wand vorher zu wählen (sie ist danach gewählt)`, Math.abs(w10.w[0] - 240) < 10 && Math.abs(w10.w[1] - 300) < 10 && w10.undo === 2 && w10.sel?.type === "drawn", J(w10));
+  const mid0 = [(w10.w[0] + w10.w[2]) / 2, (w10.w[1] + w10.w[3]) / 2];
+  await dragAt(mid0[0], mid0[1], mid0[0] + 70, mid0[1] - 50);
+  const w11 = await s.ev("const p=r.host.plan3dEdit; return { w:p.draft.walls[0], undo:p.undo.length, live:p.live, sel:p.sel }");
+  check(`${tag}: in der Mitte gezogen wandert die ganze Wand (Länge, Richtung und Dicke bleiben, ein Schritt)`, Math.abs(w11.w[0] - w10.w[0] - 70) < 10 && Math.abs(w11.w[1] - w10.w[1] + 50) < 10 && w11.w[2] - w11.w[0] === w10.w[2] - w10.w[0] && w11.w[3] - w11.w[1] === w10.w[3] - w10.w[1] && w11.w[4] === 8 && w11.undo === 3 && !w11.live && w11.sel?.type === "drawn", J([w10.w, w11]));
+  await s.ev("const p=r.host.plan3dEdit; p.sel=null; p.render(); return 1");
+  await tapAt((w11.w[0] + w11.w[2]) / 2, (w11.w[1] + w11.w[3]) / 2);
+  check(`${tag}: ein Tipp auf die Wand wählt sie nur (nichts verschoben, kein Schritt)`, await s.ev(`const p=r.host.plan3dEdit; return p.sel?.type==='drawn' && p.undo.length===3 && JSON.stringify(p.draft.walls[0])===${J(J(w11.w))}`));
+  await s.tap('[data-p3="undo"]');
+  await s.tap('[data-p3="undo"]');
+  // Beim Zeichnen ist die Vorschau eckig: an der Spitze der Strecke steht quer die volle Dicke der Wand (ein runder Strich wäre dort schmal)
+  await pickTool("draw");
+  const sq = await s.ev(`const p=r.host.plan3dEdit; p.wallT=p.wallT||'in'; p.drawing={ p0:[600,500], s0:false, p1:[700,500], s1:false, fixed:true }; p._drawMap();
+    const M=p.model(); const th=Math.max(p._thick(p.wallT, M), 4/p._xf().s)/2; const {s:k,ox,oy}=p._xf(); const dpr=p.cv.width/p.cv.clientWidth; const g=p.cv.getContext('2d');
+    const px=(x,y)=>[...g.getImageData(Math.round((ox+x*k)*dpr), Math.round((oy+y*k)*dpr), 1, 1).data];
+    const corner=px(700-0.4, 500-th*0.8), bg=px(700+th*2+6, 500-th*0.8); p.drawing=null; p._drawMap(); return { corner, bg, th }`);
+  check(`${tag}: die Wand ist beim Zeichnen eckig (auch in der Ecke am Ende der Strecke gefüllt, nie ein runder Strich)`, J(sq.corner) !== J(sq.bg), J(sq));
+  await pickTool("select");
+  await s.ev("const p=r.host.plan3dEdit; p.sel={type:'drawn', i:0}; p.render(); return 1");
+  await dragAt(500, 300, 560, 360);
   await s.tap('[data-p3="undo"]');
   check(`${tag}: Rückgängig stellt das Wandende zurück`, J(await s.ev("return r.host.plan3dEdit.draft.walls[0]")) === J([300, 300, 500, 300, 8]));
   // ----- 2.11.0: Hinweis nie auf den Wänden, kleine 3D-Vorschau am Handy, Drehung zur Auswahl, Hinweise zur Erkennung -----

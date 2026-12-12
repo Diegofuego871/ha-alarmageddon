@@ -11,6 +11,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- **"Edit 3D model": drawn walls can be lengthened and moved directly** (report of the user: "drawing walls is unusable"). In the tool "Select", drag an end of any drawn wall to lengthen or turn it and drag its middle to move the whole wall, without choosing it first; a tap still only selects. One undo step per drag. The ends are shown larger as handles.
+- **"Edit 3D model": a wall is square while you draw it.** The preview is a rectangle in the thickness of the wall with straight ends exactly at the two points; so far it was a dashed stroke with round ends, which made corners hard to hit.
+- **"Edit 3D model" on the computer is as wide as "Edit plan" behind it** and follows the window size.
+
 - **3D model: the detection runs in the background.** Working out walls and openings from a large plan image took noticeable time, and the panel stood still meanwhile. It now runs in a background worker of the browser; the panel stays usable. If the browser cannot start the worker or it does not answer within 20 seconds, the panel calculates itself as before, with the same result. Nothing is sent to the server for it, as before.
 
 ## [2.11.0] - 2026-12-12

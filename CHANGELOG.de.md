@@ -11,6 +11,10 @@ die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
 ### Geändert
 
+- **"3D-Modell bearbeiten": gezeichnete Wände lassen sich direkt verlängern und verschieben** (Meldung des Nutzers: "Wand zeichnen ist unbrauchbar"). Im Werkzeug "Auswählen" zieht man ein Ende jeder gezeichneten Wand, um sie zu verlängern oder zu drehen, und ihre Mitte, um die ganze Wand zu verschieben, ohne sie vorher zu wählen; ein Tipp wählt weiterhin nur. Ein Rückgängig-Schritt je Zug. Die Enden sind als Griffe grösser gezeichnet.
+- **"3D-Modell bearbeiten": eine Wand ist beim Zeichnen eckig.** Die Vorschau ist ein Rechteck in der Dicke der Wand mit geraden Enden genau an den beiden Punkten; bisher war sie ein gestrichelter Strich mit runden Enden, was Ecken schwer treffbar machte.
+- **"3D-Modell bearbeiten" ist am Computer so breit wie "Plan bearbeiten" dahinter** und folgt der Fenstergrösse.
+
 - **3D-Modell: die Erkennung rechnet im Hintergrund.** Wände und Öffnungen aus einem grossen Planbild zu rechnen dauerte spürbar, und das Panel stand solange still. Sie läuft jetzt in einem Hintergrund-Worker des Browsers; das Panel bleibt bedienbar. Kann der Browser den Worker nicht starten oder antwortet er nicht innert 20 Sekunden, rechnet das Panel wie bisher selbst, mit demselben Ergebnis. An den Server geht dafür weiterhin nichts.
 
 ## [2.11.0] - 2026-12-12
