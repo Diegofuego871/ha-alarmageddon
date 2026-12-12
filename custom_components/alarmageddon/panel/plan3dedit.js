@@ -269,7 +269,7 @@ export class Plan3dEditUi {
       const b = this._cropBox();
       const size = M ? `${this._m((b[2] - b[0]) * M.mpu)} × ${this._m((b[3] - b[1]) * M.mpu)} m` : "";
       inner = `<div class="ag-p3-row ag-p3-title"><b>${ic("crop", 18)}${t("p3CropTitle")}</b>${size ? `<span class="ag-p3-pill">${size}</span>` : ""}</div>
-        <p class="ag-t2 ag-small">${t(this.draft.crop ? "p3CropOn" : "p3CropOff")}</p>
+        <p class="ag-t2 ag-small">${t(this.draft.crop ? "p3CropOn" : this.floor()?.image && Array.isArray(this.floor()?.crop) ? "p3CropFloor" : "p3CropOff")}</p>
         <div class="ag-p3-btns"><button class="ag-btn" data-p3="crop-reset" ${this.draft.crop ? "" : "disabled"}>${ic("reset", 18)}${t("p3CropReset")}</button></div>`;
     } else if (this.scaleDraft && M) {
       // Massstab (2.9.0): die gemessene Strecke und ihre wirkliche Länge
@@ -426,7 +426,7 @@ export class Plan3dEditUi {
           get: () => this.cam,
           set: (cam) => { this.cam = this.p3.clampCam(cam); this._drawPrev(true); },
           size: () => { const r = c.getBoundingClientRect(); return [r.width, r.height]; },
-          box: () => { const f = this.floor(); const H = f?.h || 750; return this.p3.viewBox(f?.tf, H, this.draft.crop) || [-500, -H / 2, 500, H / 2]; },
+          box: () => { const f = this.floor(); const H = f?.h || 750; return this.p3.viewBox(f?.tf, H, this._crop()) || [-500, -H / 2, 500, H / 2]; },
         });
         c.addEventListener("pointerdown", (e) => {
           if (e.pointerType === "mouse" && e.button > 2) return;
@@ -1121,10 +1121,21 @@ export class Plan3dEditUi {
 
   // ----- Zuschneiden (2.6.0, Wunsch des Nutzers 2026-12-11) -----
 
-  // Der Zuschnitt, wie er gerade gezeigt wird: beim Ziehen der lebende, sonst der gespeicherte, sonst der ganze Plan
-  _cropBox() {
+  // Grenze des Zuschnitts (2.13.0): der Zuschnitt des Planbilds ist führend, das Modell bleibt darin; ohne ihn der ganze Plan
+  _outer() {
     const f = this.floor();
-    return this.cropLive || this.draft.crop || [0, 0, 1000, f?.h || 750];
+    return f?.image && Array.isArray(f.crop) ? f.crop : [0, 0, 1000, f?.h || 750];
+  }
+
+  // Zuschnitt, der für das Modell gilt: der eigene, sonst der des Planbilds (null = ganzer Plan)
+  _crop() {
+    const f = this.floor();
+    return this.draft.crop || (f?.image && Array.isArray(f.crop) ? f.crop : null);
+  }
+
+  // Der Zuschnitt, wie er gerade gezeigt wird: beim Ziehen der lebende, sonst der gespeicherte, sonst die Grenze
+  _cropBox() {
+    return this.cropLive || this._crop() || this._outer();
   }
 
   // Welcher Griff liegt unter dem Punkt? "nw" ... "w", "move" im Rahmen, sonst "new" (neuen aufziehen)
@@ -1151,24 +1162,25 @@ export class Plan3dEditUi {
   }
 
   _cropDrag(g, pt) {
-    const H = this.floor()?.h || 750;
+    // Nie über den Zuschnitt des Planbilds hinaus (2.13.0); ohne ihn der ganze Plan
+    const [L, T, R, B] = this._outer();
     const { h, box0, pt0 } = g.crop;
     let b = [...box0];
     const dx = pt[0] - pt0[0], dy = pt[1] - pt0[1];
     if (h === "move") {
       const w = b[2] - b[0], d = b[3] - b[1];
-      const x0 = clamp(b[0] + dx, 0, 1000 - w), y0 = clamp(b[1] + dy, 0, H - d);
+      const x0 = clamp(b[0] + dx, L, R - w), y0 = clamp(b[1] + dy, T, B - d);
       b = [x0, y0, x0 + w, y0 + d];
     } else if (h === "new") {
-      const a = [clamp(pt0[0], 0, 1000), clamp(pt0[1], 0, H)], c = [clamp(pt[0], 0, 1000), clamp(pt[1], 0, H)];
+      const a = [clamp(pt0[0], L, R), clamp(pt0[1], T, B)], c = [clamp(pt[0], L, R), clamp(pt[1], T, B)];
       b = [Math.min(a[0], c[0]), Math.min(a[1], c[1]), Math.max(a[0], c[0]), Math.max(a[1], c[1])];
-      if (b[2] - b[0] < CROP_MIN) { if (b[0] + CROP_MIN <= 1000) b[2] = b[0] + CROP_MIN; else b[0] = b[2] - CROP_MIN; }
-      if (b[3] - b[1] < CROP_MIN) { if (b[1] + CROP_MIN <= H) b[3] = b[1] + CROP_MIN; else b[1] = b[3] - CROP_MIN; }
+      if (b[2] - b[0] < CROP_MIN) { if (b[0] + CROP_MIN <= R) b[2] = b[0] + CROP_MIN; else b[0] = b[2] - CROP_MIN; }
+      if (b[3] - b[1] < CROP_MIN) { if (b[1] + CROP_MIN <= B) b[3] = b[1] + CROP_MIN; else b[1] = b[3] - CROP_MIN; }
     } else {
-      if (h.includes("w")) b[0] = clamp(b[0] + dx, 0, b[2] - CROP_MIN);
-      if (h.includes("e")) b[2] = clamp(b[2] + dx, b[0] + CROP_MIN, 1000);
-      if (h.includes("n")) b[1] = clamp(b[1] + dy, 0, b[3] - CROP_MIN);
-      if (h.includes("s")) b[3] = clamp(b[3] + dy, b[1] + CROP_MIN, H);
+      if (h.includes("w")) b[0] = clamp(b[0] + dx, L, b[2] - CROP_MIN);
+      if (h.includes("e")) b[2] = clamp(b[2] + dx, b[0] + CROP_MIN, R);
+      if (h.includes("n")) b[1] = clamp(b[1] + dy, T, b[3] - CROP_MIN);
+      if (h.includes("s")) b[3] = clamp(b[3] + dy, b[1] + CROP_MIN, B);
     }
     this.cropLive = b.map((v) => Math.round(v));
     this._drawMap();
@@ -1180,7 +1192,8 @@ export class Plan3dEditUi {
     this.cropLive = null;
     const f = this.floor();
     if (cancel || !box || !f) return this._drawMap();
-    const full = box[0] <= 0 && box[1] <= 0 && box[2] >= 1000 && box[3] >= f.h;
+    const o = this._outer();
+    const full = box[0] <= o[0] && box[1] <= o[1] && box[2] >= o[2] && box[3] >= o[3]; // die Grenze selbst ist kein eigener Zuschnitt
     const same = full ? !this.draft.crop : JSON.stringify(this.draft.crop) === JSON.stringify(box);
     if (same) return this._drawMap();
     this.sel = null;
@@ -1191,9 +1204,9 @@ export class Plan3dEditUi {
   _drawCrop(g, acc, px) {
     const f = this.floor();
     const editing = this.tool === "crop";
-    const box = this.cropLive || this.draft.crop;
+    const box = this.cropLive || this._crop();
     if (!box && !editing) return;
-    const [x0, y0, x1, y1] = box || [0, 0, 1000, f?.h || 750];
+    const [x0, y0, x1, y1] = box || this._outer();
     if (box) {
       g.save();
       g.beginPath();
@@ -1357,7 +1370,7 @@ export class Plan3dEditUi {
     if (!r) return;
     const { fwd } = this.p3.tfFwd(f.tf, f.h);
     const [sx, sy] = fwd((r.x0 + r.x1) / 2, (r.y0 + r.y1) / 2);
-    const box = this.p3.viewBox(f.tf, f.h, this.draft.crop) || [-500, -f.h / 2, 500, f.h / 2];
+    const box = this.p3.viewBox(f.tf, f.h, this._crop()) || [-500, -f.h / 2, 500, f.h / 2];
     const want = this.p3.faceAngle((box[0] + box[2]) / 2 + 500, (box[1] + box[3]) / 2 + f.h / 2, sx, sy);
     if (want === null) return;
     const turn = this.p3.turnTo(this.cam.a, want);
@@ -1475,7 +1488,7 @@ export class Plan3dEditUi {
     list.forEach((b, k) => { if (pieceSel.has(b[8]?.p) || wallSel.has(b[8]?.w)) list[k] = [...b.slice(0, 6), "sel", b[7]]; });
     const hs = p3.heights(M, wallCm);
     const { k } = p3.tfFwd(f.tf, f.h);
-    const box = p3.viewBox(f.tf, f.h, this.draft.crop);
+    const box = p3.viewBox(f.tf, f.h, this._crop());
     sc.setModel(list, f.tf, f.h, json([f.image, f.h, f.tf || null, this.draft, sel]), box);
     const url = this.host.plan.img(f.image);
     const im = this._img && this._img.src === url && this._img.complete && this._img.naturalWidth ? this._img : null;

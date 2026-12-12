@@ -504,6 +504,16 @@ Umsetzung:
   Planeinheiten), Grundlage für ein späteres 3D-Modell. Wanddicke nach Fläche gewichtet (`thickness`), lange dünne Linien bleiben nur an einer dicken Wand
   (`thinOut`: ein Möbelstück ist kein Raum). Testpläne `lineArcs`, `userDoors`. Wer die Regeln in `ROOMS` ändert,
   ergänzt einen Fall in `tests/panel/roomplans.mjs` und der Suite `plrooms-e2e.mjs`. Nicht geprüft: Fotos, Scans, Handskizzen (CHANGELOG und Handbuch sagen es).
+- Zuschnitt des Planbilds (seit 2.13.0, Wunsch und Entscheide des Nutzers 2026-12-12: "A", Empfehlungen zu Sensoren ausserhalb und 3D angenommen): `floor.crop`
+  [x0, y0, x1, y1] auf dem Bild, nur mit Bild, Regeln wie `model.crop` (`plans._floor_crop`, `_model_crop`, ganzer Plan nie gespeichert). **Der Zuschnitt des Planbilds ist
+  führend:** `model.crop` liegt immer darin (`plans.fit_model_crop`, Panel `planedit._normCrop`, Nachbau gleich; begrenzen, nie ablehnen), ohne eigenen nimmt das Modell ihn
+  (`PlanUi.crop3d`, im Fenster `_outer`/`_crop`). **Ansicht** (Übersicht, Dashboard-Karte): der Rahmen ist das Rechteck, das den Zuschnitt auf der Fläche umschliesst
+  (`PlanUi.cropBox`, `viewH`, `toView`); `stageHtml` vergrössert und verschiebt nur die Ebene (`data-pl-crop`), alle Koordinaten der Fläche bleiben; Sensoren ausserhalb fehlen.
+  **Nie im Editor** (ganzer Plan, ausserhalb `.ag-pl-cropdim`) **und nie in der Wiedergabe** (kein Sensor des Alarms darf fehlen). Gemerkte Ansichten beziehen sich auf den
+  Rahmen: `viewSig` trägt den Zuschnitt, `_normCrop` löscht `floor.view`; der Editor rechnet seinen Ausschnitt um (`PlanUi.viewFromCrop`, `viewToCrop`). Werkzeug "Zuschneiden"
+  im Kapitel "Planbild" (`data-pe="crop-tool"`, `this.cropping`): jeder Druck auf die Fläche gehört dem Rahmen (Griffe nach Abstand zu den echten Griffen, auch knapp
+  ausserhalb), ein Rückgängig-Schritt je Geste, Hinweis `.ag-pl-cropout` für Sensoren ausserhalb; ein anderes Planbild nimmt beide Zuschnitte weg. Tests
+  `tests/test_plans.py -k crop`, Zeilen "Plan 2.13.0" in `scripts/mutation_check.py`, Suite `plcrop-e2e.mjs`.
 - 3D-Modell eines Stockwerks (seit 2.2.0, `panel/plan3d.js`; Wunsch und Entscheide des Nutzers 2026-12-10, Mockups `plan-3d-v1` und `plan-3d-v2`): Kapitel "3D-Modell" im
   Editor unter "Planbild" (`planedit._model3dHtml`, `_mount3d`: Schalter, Wandhöhe, Vorschau ohne "Blickwinkel übernehmen" (seit 2.12.1 entfernt, Wunsch des Nutzers 2026-12-12; ein gespeichertes `cam` gilt weiter), Knopf `m3-open` halb so breit und linksbündig). **Gerechnet und gezeichnet wird nur
   im Browser** (`planalign.grayOf`, `planrooms.wallGrid` mit `open`/`raw`, `plan3d.detectModel`; eigener WebGL-Zeichner `Scene3D`, nie eine fremde Bibliothek), der Server

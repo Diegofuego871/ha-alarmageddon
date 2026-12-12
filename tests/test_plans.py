@@ -1878,3 +1878,59 @@ def test_manual_label_old_alarm_snapshots_are_converted_for_the_replay() -> None
     # Aus einem Backup (valid_snapshot) kommt dasselbe heraus
     assert pl.valid_snapshot(copy.deepcopy(old))["floors"][0]["rooms"][0]["lx"] == shown["floors"][0]["rooms"][0]["lx"]
     assert pl.snapshot_labels({"floors": "kaputt"}) == {"floors": "kaputt"} and pl.snapshot_labels(None) is None
+
+
+# ----- Zuschnitt des Planbilds (2.13.0, Wunsch und Entscheide des Nutzers 2026-12-12) -----
+
+IMG_CROP = {"plan_000000000001": {"w": 1000, "h": 700}}
+
+
+def test_the_crop_of_the_plan_image_is_kept_in_its_stored_form() -> None:
+    """2.13.0: [x0, y0, x1, y1] auf dem Bild, nur mit Bild; der ganze Plan und "keiner" werden nie gespeichert."""
+    got = pl.validate_floors([floor(image="plan_000000000001", crop=[100, 50, 900, 650])], IMG_CROP)
+    assert got[0]["crop"] == [100, 50, 900, 650] and pl.validate_floors(got, IMG_CROP) == got
+    assert "crop" not in pl.validate_floors([floor(image="plan_000000000001", crop=[0, 0, 1000, 700])], IMG_CROP)[0], "der ganze Plan ist kein Zuschnitt"
+    assert "crop" not in pl.validate_floors([floor(image="plan_000000000001", crop=None)], IMG_CROP)[0]
+
+
+@pytest.mark.parametrize(
+    "crop",
+    [[100, 100, 150, 500], [100, 100, 500, 140], [-1, 0, 500, 500], [0, 0, 1001, 500], [0, 0, 500, 701], [900, 100, 100, 500], [0.5, 0, 500, 500], [0, 0, 500], "0,0,500,500", ["0", 0, 500, 500]],
+    ids=str,
+)
+def test_an_invalid_crop_of_the_plan_image_is_refused(crop) -> None:
+    """Dieselben Regeln wie beim 3D-Modell: ganze Zahlen im Plan, nie kleiner als MODEL_CROP_MIN, nie ein freier Wert."""
+    with pytest.raises(pl.PlanError) as err:
+        pl.validate_floors([floor(image="plan_000000000001", crop=crop)], IMG_CROP)
+    assert err.value.code == "invalid_plan"
+
+
+def test_a_crop_needs_a_plan_image() -> None:
+    """Ohne Planbild gibt es nichts zuzuschneiden."""
+    with pytest.raises(pl.PlanError) as err:
+        pl.validate_floors([floor(crop=[100, 50, 900, 650])], {})
+    assert err.value.code == "invalid_plan" and err.value.path.endswith(".crop")
+
+
+@pytest.mark.parametrize(
+    ("model_crop", "expected"),
+    [
+        ([150, 100, 800, 600], [150, 100, 800, 600]),  # liegt darin: bleibt
+        ([0, 0, 1000, 700], None),  # grösser: gleich wie der des Planbilds, fällt weg
+        ([50, 20, 600, 500], [100, 50, 600, 500]),  # ragt hinaus: wird begrenzt
+        ([100, 50, 900, 650], None),  # gleich: fällt weg
+        ([850, 600, 1000, 700], None),  # Überlappung zu klein: fällt weg
+    ],
+    ids=str,
+)
+def test_the_crop_of_the_plan_image_leads_the_3d_model(model_crop, expected) -> None:
+    """Der Zuschnitt des Planbilds ist führend: das Modell bleibt darin, nie eine Ablehnung (Bestand und Backups bleiben gültig)."""
+    got = pl.validate_floors([floor(image="plan_000000000001", crop=[100, 50, 900, 650], model={"on": True, "crop": model_crop})], IMG_CROP)[0]
+    assert got["model"].get("crop") == expected
+    assert pl.validate_floors([got], IMG_CROP)[0] == got
+
+
+def test_the_crop_of_the_plan_image_is_in_the_snapshot_of_an_alarm() -> None:
+    """Die Wiedergabe zeigt den Plan von damals mit seinem Zuschnitt (Abbild aus einem Backup)."""
+    floors = pl.validate_floors([floor(image="plan_000000000001", crop=[100, 50, 900, 650])], IMG_CROP)
+    assert pl.valid_snapshot({"floors": floors})["floors"][0]["crop"] == [100, 50, 900, 650]

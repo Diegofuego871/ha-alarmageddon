@@ -92,6 +92,8 @@ const framePoints = ({ x0, y0, x1, y1 }) => {
   const [mx, my] = [(x0 + x1) / 2, (y0 + y1) / 2];
   return [[x0, y0], [mx, y0], [x1, y0], [x1, my], [x1, y1], [mx, y1], [x0, y1], [x0, my]];
 };
+const CROP_MIN = 60; // Zuschnitt des Planbilds (2.13.0): kleinste Seite, wie MODEL_CROP_MIN im Server
+const CROP_HANDLES = ["nw", "n", "ne", "e", "se", "s", "sw", "w"]; // in der Reihenfolge von framePoints
 const FRAME_MIN = 10; // ein Rahmen wird nie schmaler oder niedriger (Planeinheiten) und klappt nie um
 const PLACEABLE = /^(?:binary_sensor|sensor|lock)\./; // lock seit 1.149.0 (Schlösser als reine Anzeige); // seit 1.128.0 auch Messwerte der Anlagen (Wunsch des Nutzers 2026-12-03)
 
@@ -220,6 +222,7 @@ export class PlanEditUi {
     this.kind = "all"; // Liste: nur diese Art (Pillen wie in "Sensoren hinzufügen")
     this._lastPos = new Map(); // Form -> Lage des Namens, bevor er ausgeschaltet wurde
     this.redraw = null; // Raum, dessen Form gerade neu gezeichnet wird (Name und Sensoren bleiben)
+    this.cropping = false; // Werkzeug "Zuschneiden" des Planbilds offen (2.13.0)
     this._touch = new Map(); // Finger auf der Fläche (Zwei-Finger-Zoom)
     this._pinch = null;
     this.sideTab = "sensors"; // Seitenleiste am Computer: "sensors" | "rooms"
@@ -316,6 +319,7 @@ export class PlanEditUi {
     this.sel = null;
     this.pick = null;
     this.drawing = null;
+    this.cropping = false;
     this.undoStack = [];
     this.redoStack = [];
     this.q = "";
@@ -433,6 +437,75 @@ export class PlanEditUi {
     this.undoStack.push(before);
     if (this.undoStack.length > UNDO_MAX) this.undoStack.shift();
     this.redoStack = [];
+  }
+
+  // ----- Zuschnitt des Planbilds (2.13.0, Wunsch und Entscheide des Nutzers 2026-12-12) -----
+  // Der Zuschnitt liegt auf dem Bild (wie der des 3D-Modells); die Ansicht zeigt nur ihn, der Editor immer den ganzen Plan, ausserhalb abgedunkelt.
+
+  // Der Zuschnitt des Stockwerks, sonst der ganze Plan
+  _cropOf(f) {
+    return f?.image && Array.isArray(f.crop) ? f.crop : [0, 0, W, f?.h || DEFAULT_H];
+  }
+
+  // Ziehen: dieselben Regeln wie im Fenster "3D-Modell bearbeiten" (nie kleiner als CROP_MIN, nie über den Plan hinaus, nie umgeklappt)
+  _cropDrag(g, pt) {
+    const f = this.floor();
+    if (!f) return;
+    const H = f.h;
+    const { h, box0, pt0 } = g.crop;
+    let b = [...box0];
+    const dx = pt[0] - pt0[0], dy = pt[1] - pt0[1];
+    if (h === "move") {
+      const w = b[2] - b[0], d = b[3] - b[1];
+      const x0 = clamp(b[0] + dx, 0, W - w), y0 = clamp(b[1] + dy, 0, H - d);
+      b = [x0, y0, x0 + w, y0 + d];
+    } else if (h === "new") {
+      const a = [clamp(pt0[0], 0, W), clamp(pt0[1], 0, H)], c = [clamp(pt[0], 0, W), clamp(pt[1], 0, H)];
+      b = [Math.min(a[0], c[0]), Math.min(a[1], c[1]), Math.max(a[0], c[0]), Math.max(a[1], c[1])];
+      if (b[2] - b[0] < CROP_MIN) { if (b[0] + CROP_MIN <= W) b[2] = b[0] + CROP_MIN; else b[0] = b[2] - CROP_MIN; }
+      if (b[3] - b[1] < CROP_MIN) { if (b[1] + CROP_MIN <= H) b[3] = b[1] + CROP_MIN; else b[1] = b[3] - CROP_MIN; }
+    } else {
+      if (h.includes("w")) b[0] = clamp(b[0] + dx, 0, b[2] - CROP_MIN);
+      if (h.includes("e")) b[2] = clamp(b[2] + dx, b[0] + CROP_MIN, W);
+      if (h.includes("n")) b[1] = clamp(b[1] + dy, 0, b[3] - CROP_MIN);
+      if (h.includes("s")) b[3] = clamp(b[3] + dy, b[1] + CROP_MIN, H);
+    }
+    f.crop = b.map((v) => Math.round(v));
+    this.renderStage();
+  }
+
+  // Loslassen: ein Schritt für "Rückgängig"; Abbrechen stellt den Stand vor der Geste wieder her
+  _cropEnd(g, cancel) {
+    if (cancel) {
+      this.draft.floors = JSON.parse(g.before);
+      this.render();
+      return;
+    }
+    const f = this.floor();
+    if (f) this._normCrop(f, JSON.parse(g.before).find((x) => x.id === f.id)?.crop || null);
+    this._pushUndo(g.before);
+    this.render();
+  }
+
+  // Stand nach einer Änderung: der ganze Plan ist kein Zuschnitt; das 3D-Modell bleibt darin (wie plans.fit_model_crop im Server); ein neuer
+  // Rahmen macht die Standardansicht ungültig (sie bezieht sich auf den Rahmen), gemerkte Ansichten der Geräte fallen über viewSig weg
+  _normCrop(f, before) {
+    const c = f.crop;
+    if (!f.image || !Array.isArray(c) || (c[0] <= 0 && c[1] <= 0 && c[2] >= W && c[3] >= f.h)) delete f.crop;
+    const mc = f.model?.crop;
+    if (mc && f.crop) {
+      const b = [Math.max(mc[0], f.crop[0]), Math.max(mc[1], f.crop[1]), Math.min(mc[2], f.crop[2]), Math.min(mc[3], f.crop[3])];
+      if (b[2] - b[0] < CROP_MIN || b[3] - b[1] < CROP_MIN || JSON.stringify(b) === JSON.stringify(f.crop)) delete f.model.crop;
+      else f.model.crop = b;
+    }
+    if (JSON.stringify(f.crop || null) !== JSON.stringify(before || null)) delete f.view;
+  }
+
+  // Sensoren auf dem Stockwerk, die ausserhalb des Zuschnitts liegen: die Ansicht zeigt sie nicht (sie bleiben gespeichert)
+  _cropOutside(f) {
+    if (!f?.image || !Array.isArray(f.crop)) return [];
+    const [x0, y0, x1, y1] = f.crop;
+    return f.marks.filter((m) => m.x < x0 || m.x > x1 || m.y < y0 || m.y > y1);
   }
 
   // Eine Änderung mit einem Schritt für "Rückgängig"
@@ -574,7 +647,9 @@ export class PlanEditUi {
     if (this._viewFloor !== f.id) {
       this.view = { z: 1, x: 0, y: 0 };
       this._viewFloor = f.id;
-      const start = this.plan.viewOf(f); // der Editor beginnt mit dem Ausschnitt der Ansicht (des Plans oder auf diesem Gerät gemerkt)
+      // Der Editor beginnt mit dem Ausschnitt der Ansicht (des Plans oder auf diesem Gerät gemerkt); er zeigt immer den ganzen Plan, ein Zuschnitt
+      // des Planbilds (2.13.0) wird umgerechnet
+      const start = this.plan.constructor.viewFromCrop(f, this.plan.viewOf(f));
       this._viewInit = this.plan.constructor.viewIsDefault(start) ? null : start;
     }
     // Ändert sich die Grösse der Fläche (Fenster, Trenner), neu einpassen
@@ -600,7 +675,7 @@ export class PlanEditUi {
     const pad = narrow ? 3 : 16;
     // Auf dem Handy (seit 1.116.0, Meldung des Nutzers 2026-12-02: "ich kann nicht scrollen, wenn ich auf den Plan tippe"): mit dem Werkzeug
     // "Verschieben" und ohne Zoom scrollt ein Wischen auf dem Plan die Seite; Sensoren, Griffe und der gewählte Raum bleiben ziehbar (CSS)
-    vp.classList.toggle("scrolly", narrow && this.tool === "select" && !this.drawing && this.view.z <= 1.001);
+    vp.classList.toggle("scrolly", narrow && this.tool === "select" && !this.drawing && !this.cropping && this.view.z <= 1.001); // beim Zuschneiden gehört der Finger dem Rahmen
     const fit = Math.max(60, Math.min(vw - pad * 2, ((vh - pad * 2) * W) / f.h));
     this._fit = fit;
     if (this._viewInit) {
@@ -670,7 +745,8 @@ export class PlanEditUi {
     const fit = this._fit;
     if (!f || !fit) return undefined;
     const z = this.view.z;
-    const v = this.plan._clampView({ z, x: 0.5 - z / 2 + this.view.x / fit, y: 0.5 - z / 2 + this.view.y / ((fit * f.h) / W) });
+    // Gespeichert wird im Rahmen der Ansicht: mit Zuschnitt des Planbilds (2.13.0) umgerechnet
+    const v = this.plan._clampView(this.plan.constructor.viewToCrop(f, { z, x: 0.5 - z / 2 + this.view.x / fit, y: 0.5 - z / 2 + this.view.y / ((fit * f.h) / W) }));
     const view = { z: Math.round(v.z * 1000), x: Math.round(v.x * 1000), y: Math.round(v.y * 1000) };
     return view.z === 1000 && view.x === 0 && view.y === 0 ? null : view;
   }
@@ -837,6 +913,34 @@ export class PlanEditUi {
         /* ohne Festhalten läuft es über das Fenster des Browsers weiter */
       }
       return;
+    }
+    // Zuschneiden (2.13.0): jeder Druck auf die Fläche (auch knapp daneben: die Griffe am Rand des Bildes sind halb abgeschnitten) gehört dem Rahmen.
+    // Ein Griff (nach Abstand in Bildschirmpunkten) zieht seine Seite oder Ecke, im Rahmen verschiebt, ausserhalb zieht einen neuen auf.
+    // Verschoben wird die Fläche weiter mit der mittleren Maustaste, der Leertaste oder zwei Fingern
+    if (this.cropping && !this.g && ev.target.closest?.("[data-pe-vp]") && !ev.target.closest("[data-pe-zoom]") && ev.button !== 1 && !this._space && (ev.pointerType !== "mouse" || ev.button === 0)) {
+      const f = this.floor();
+      const stage = this.dlg.querySelector("[data-pe-stage]");
+      if (f && stage) {
+        const raw = this._at(ev);
+        const c = this._cropOf(f);
+        // Gemessen an den Griffen, wie sie stehen (am Rand des Bildes rückt das CSS sie etwas nach innen)
+        const tol = ev.pointerType === "mouse" ? 14 : 26;
+        let h = null, bd = Infinity;
+        for (const el of stage.querySelectorAll("[data-pe-crop]")) {
+          const b = el.getBoundingClientRect();
+          const dd = Math.hypot(ev.clientX - (b.left + b.width / 2), ev.clientY - (b.top + b.height / 2));
+          if (dd <= tol && dd < bd) { bd = dd; h = CROP_HANDLES[Number(el.dataset.peCrop)]; }
+        }
+        if (!h) h = raw[0] > c[0] && raw[0] < c[2] && raw[1] > c[1] && raw[1] < c[3] ? "move" : "new";
+        this.g = { id: ev.pointerId, kind: "crop", crop: { h, box0: [...c], pt0: raw }, sx: ev.clientX, sy: ev.clientY, moved: true, before: snapOf(this.draft.floors) };
+        ev.preventDefault();
+        try {
+          this.dlg.setPointerCapture(ev.pointerId);
+        } catch {
+          /* ohne Festhalten läuft es über das Fenster des Browsers weiter */
+        }
+        return;
+      }
     }
     // Fläche verschieben: mittlere Maustaste, Leertaste gehalten oder Ziehen auf dem Hintergrund neben dem Plan
     const vp = ev.target.closest?.("[data-pe-vp]");
@@ -1008,6 +1112,10 @@ export class PlanEditUi {
       this._applyView();
       return;
     }
+    if (g.kind === "crop") {
+      this._cropDrag(g, this._at(ev));
+      return;
+    }
     if (g.kind === "grip") {
       this.sideW = clamp(Math.round(g.w0 - (ev.clientX - g.sx)), SIDE_MIN, SIDE_MAX);
       this.dlg.querySelector(".ag-pl-work")?.style.setProperty("--pl-side", `${this.sideW}px`);
@@ -1133,6 +1241,10 @@ export class PlanEditUi {
     }
     if (g.kind === "grip") {
       this._saveSide();
+      return;
+    }
+    if (g.kind === "crop") {
+      this._cropEnd(g, ev?.type === "pointercancel");
       return;
     }
     const f = this.floor();
@@ -1940,6 +2052,12 @@ export class PlanEditUi {
       // "Für alle Räume übernehmen" (1.118.0): die Räume verlieren ihre eigene Grösse und folgen wieder dem Stockwerk
       if (form.sizeAll && this._ownSizes(form) > 0) for (const room of fl.rooms) delete room.size;
       const oldH = fl.h;
+      // Ein anderes Planbild (oder keines): der Zuschnitt beider Ansichten gehörte zum alten Bild (2.13.0)
+      if (fl.image !== form.image) {
+        if (fl.crop) delete fl.view;
+        delete fl.crop;
+        if (fl.model?.crop) delete fl.model.crop;
+      }
       fl.image = form.image;
       if (info) fl.h = clamp(Math.round((W * info.h) / info.w), 100, 4000);
       // Anderes Seitenverhältnis: Sensoren und Räume bleiben im Verhältnis zum Bild an ihrem Platz
@@ -2435,6 +2553,16 @@ export class PlanEditUi {
         }
       }
     }
+    // Zuschnitt des Planbilds (2.13.0): ausserhalb abgedunkelt, im Werkzeug mit Rahmen und acht Griffen
+    if (f.image && (this.cropping || Array.isArray(f.crop))) {
+      const [x0, y0, x1, y1] = this._cropOf(f);
+      svg += `<path class="ag-pl-cropdim" fill-rule="evenodd" d="M-2000,-2000H3000V${H + 2000}H-2000Z M${x0},${y0}V${y1}H${x1}V${y0}Z"/>`;
+      if (this.cropping) {
+        const b = { x0, y0, x1, y1 };
+        extra += `<span class="ag-pl-frame ag-pl-cropframe" data-pe-cropframe style="left:${x0 / 10}%;top:${(y0 / H) * 100}%;width:${(x1 - x0) / 10}%;height:${((y1 - y0) / H) * 100}%"></span>`;
+        extra += framePoints(b).map((p, i) => `<span class="ag-pl-h sq" data-pe-crop="${i}" style="${pct(p)}"></span>`).join("");
+      }
+    }
     // Vorschläge von "Räume erkennen" (1.180.0): gestrichelt mit Nummer, abgewählte grau; nur Anzeige, angelegt wird erst mit "Übernehmen"
     const fd = d ? null : this._foundFor(f);
     if (fd) {
@@ -2556,7 +2684,23 @@ export class PlanEditUi {
     return `<section class="ag-chap ag-pl-chap"><h3 class="ag-chap-t">${t("plImgTab")}</h3><p class="ag-chap-h">${t("plImgHint")}</p><div class="ag-card ag-pl-box" data-pe-part="image">
       ${rows}
       <div class="ag-pl-btns ag-pl-imgbtns">${turn("-900", "rotateLeft", "plImgTurnL")}${turn("900", "rotateRight", "plImgTurnR")}
-        <button class="ag-btn ag-toolbtn" data-pe="tf-reset" ${moved ? "" : "disabled"}>${ic("reset", 18)}${t("plImgReset")}</button></div></div></section>${this._model3dHtml(f)}`;
+        <button class="ag-btn ag-toolbtn" data-pe="tf-reset" ${moved ? "" : "disabled"}>${ic("reset", 18)}${t("plImgReset")}</button>
+        <button class="ag-btn ag-toolbtn ${this.cropping ? "on" : ""}" data-pe="crop-tool" aria-pressed="${Boolean(this.cropping)}">${ic("crop", 18)}${t("plCrop")}</button></div>
+      ${this._cropCardHtml(f)}</div></section>${this._model3dHtml(f)}`;
+  }
+
+  // Zuschneiden (2.13.0): Anleitung im Werkzeug, Stand, Sensoren ausserhalb, "Fertig" und "Zuschnitt aufheben"
+  _cropCardHtml(f) {
+    const t = (k, v) => esc(this._t(k, v));
+    const on = Array.isArray(f.crop);
+    const out = this._cropOutside(f);
+    const outNote = out.length
+      ? `<div class="ag-pl-note warn ag-pl-cropout" data-pe-part="cropout">${ic("alert", 18)}<span>${t("plCropOutside", { n: out.length })} ${out.map((m) => `"${esc(m.name || this.host._name(m.e))}"`).join(", ")}</span></div>`
+      : "";
+    if (!this.cropping) return on ? `<p class="ag-t2 ag-small ag-pl-cropstate">${t("plCropOn")}</p>${outNote}` : outNote;
+    return `<div class="ag-pl-cropcard" data-pe-part="cropcard"><p class="ag-t2 ag-small">${t("plCropHint")}</p>${outNote}
+      <div class="ag-pl-btns ag-pl-imgbtns"><button class="ag-btn ag-toolbtn" data-pe="crop-reset" ${on ? "" : "disabled"}>${ic("reset", 18)}${t("plCropReset")}</button>
+        <button class="ag-btn primary" data-pe="crop-done">${ic("check", 18)}${t("apply")}</button></div></div>`;
   }
 
   // ----- Kapitel "3D-Modell" (2.2.0, Wunsch und Entscheide des Nutzers 2026-12-10, Mockup plan-3d-v1) -----
@@ -2616,7 +2760,7 @@ export class PlanEditUi {
       const hs = p3.heights(geo, wallCm);
       const { k } = p3.tfFwd(f.tf, f.h);
       this._m3top = hs.wall * k;
-      this._m3box = p3.viewBox(f.tf, f.h, f.model.crop);
+      this._m3box = p3.viewBox(f.tf, f.h, plan.constructor.crop3d(f));
       const m3boxes = p3.boxes(geo, wallCm);
       sc.setModel(m3boxes, f.tf, f.h, JSON.stringify([f.image, f.h, f.tf || null, f.model]), this._m3box);
       const url = plan.img(f.image);
@@ -3025,6 +3169,7 @@ export class PlanEditUi {
         }
         return true;
       case "tool":
+        this.cropping = false; // ein anderes Werkzeug beendet das Zuschneiden
         // "Zeichnen" beginnt mit der zuletzt gewählten Form; "Rechteck" und "Freie Form" der zweiten Leiste merken sie
         this.tool = el.dataset.tool === "draw" ? this.drawShape : el.dataset.tool;
         if (this.tool === "rect" || this.tool === "poly") this.drawShape = this.tool;
@@ -3048,6 +3193,7 @@ export class PlanEditUi {
       case "redo": this.redo(); return true;
       case "floor":
         this.floorId = id;
+        this.cropping = false;
         this.sel = null;
         this.pick = null;
         this.drawing = null;
@@ -3393,12 +3539,38 @@ export class PlanEditUi {
         return true;
       // "Blickwinkel übernehmen" gibt es seit 2.12.1 nicht mehr (Wunsch des Nutzers 2026-12-12: "brauche ich nicht"); ein gespeicherter
       // Blickwinkel des Stockwerks (model.cam) gilt weiter, gemerkt wird mit dem Schloss der Ansicht je Gerät
+      case "crop-tool":
+        if (!f?.image) return true;
+        // Zuschneiden (2.13.0): solange das Werkzeug offen ist, zieht jede Geste auf dem Plan den Rahmen; nichts ist gewählt, nichts wird gezeichnet
+        this.cropping = !this.cropping;
+        if (this.cropping) {
+          this.sel = null;
+          this.drawing = null;
+          this.redraw = null;
+          this.tool = "select";
+        }
+        this.render();
+        return true;
+      case "crop-done":
+        this.cropping = false;
+        this.render();
+        return true;
+      case "crop-reset":
+        if (!f?.crop) return true;
+        this._edit(() => {
+          const before = f.crop;
+          delete f.crop;
+          this._normCrop(f, before);
+        });
+        this.render();
+        return true;
       case "tf-reset":
         if (!f?.image) return true;
         this._edit(() => { delete f.tf; });
         this.render();
         return true;
       case "side-tab":
+        this.cropping = false; // das Werkzeug gehört zum Reiter "Planbild"
         this.sideTab = ["rooms", "image"].includes(el.dataset.tab) ? el.dataset.tab : "sensors";
         // Jeder Reiter zeigt nur das Seine (1.123.0, Wunsch des Nutzers 2026-12-03): eine gewählte Form gehört zu "Bereiche & Zonen", ein gewählter
         // Sensor zu "Sensoren"; der Wechsel auf einen anderen Reiter hebt die Auswahl auf

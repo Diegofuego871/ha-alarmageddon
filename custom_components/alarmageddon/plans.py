@@ -579,6 +579,27 @@ def _model_crop(raw: Any, height: int, path: str) -> list[int] | None:
     return None if raw == [0, 0, PLAN_WIDTH, height] else list(raw)
 
 
+def _floor_crop(raw: Any, has_image: bool, height: int, path: str) -> list[int] | None:
+    """Zuschnitt des Planbilds (2.13.0, Wunsch des Nutzers 2026-12-12): dieselben Regeln wie der Zuschnitt des 3D-Modells, nur mit Bild."""
+    if raw is not None and not has_image:
+        raise PlanError("invalid_plan", path)
+    return _model_crop(raw, height, path)
+
+
+def fit_model_crop(model_crop: list[int] | None, floor_crop: list[int] | None) -> list[int] | None:
+    """
+    Der Zuschnitt des Planbilds ist führend (2.13.0): das 3D-Modell liegt immer darin. Ein eigener Zuschnitt des Modells wird auf ihn begrenzt;
+    gleich wie er, kleiner als MODEL_CROP_MIN oder ohne Überlappung fällt er weg (dann gilt der des Planbilds). Nie eine Ablehnung: ältere
+    Ablagen und Backups sollen gültig bleiben.
+    """
+    if not model_crop or not floor_crop:
+        return model_crop
+    box = [max(model_crop[0], floor_crop[0]), max(model_crop[1], floor_crop[1]), min(model_crop[2], floor_crop[2]), min(model_crop[3], floor_crop[3])]
+    if box[2] - box[0] < MODEL_CROP_MIN or box[3] - box[1] < MODEL_CROP_MIN or box == list(floor_crop):
+        return None
+    return box
+
+
 def _model_scale(seg: Any, height: int, path: str) -> list[int] | None:
     """Massstab (2.9.0): [x0, y0, x1, y1, cm], eine Strecke auf dem Bild und ihre wirkliche Länge; nie eine zu kurze Strecke."""
     if seg is None:
@@ -744,6 +765,13 @@ def validate_floors(raw: Any, images: dict[str, dict[str, Any]], legacy: bool = 
         tf = _image_tf(item.get("tf"), image is not None, f"{path}.tf")
         view = _floor_view(item.get("view"), f"{path}.view")
         model = _floor_model(item.get("model"), height, f"{path}.model")
+        crop = _floor_crop(item.get("crop"), image is not None, height, f"{path}.crop")
+        if model and crop:
+            fitted = fit_model_crop(model.get("crop"), crop)
+            if fitted:
+                model["crop"] = fitted
+            else:
+                model.pop("crop", None)
         icon = item.get("icon")
         if icon is not None and (not isinstance(icon, str) or icon not in FLOOR_ICONS):
             raise PlanError("invalid_plan", f"{path}.icon")
@@ -791,6 +819,8 @@ def validate_floors(raw: Any, images: dict[str, dict[str, Any]], legacy: bool = 
             floor["size"] = floor_size
         if view:
             floor["view"] = view
+        if crop:
+            floor["crop"] = crop
         if icon:
             floor["icon"] = icon
         if model:

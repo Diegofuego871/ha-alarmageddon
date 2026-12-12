@@ -3,6 +3,10 @@
 Einstieg für jede neue Claude-Code-Session. Zuerst diese Datei lesen, dann
 `CLAUDE.md`, `docs/CONCEPT.md`, `docs/LEARNINGS.md`, `docs/DESIGN.md`.
 
+- 2.13.0 (2026-12-12): **Planbild zuschneiden** (Wunsch des Nutzers, Entscheide "A", Sensoren ausserhalb bleiben gespeichert und werden genannt, der 2D-Zuschnitt ist führend
+  für 3D). Siehe CLAUDE.md "Zuschnitt des Planbilds". Abweichung vom Angebot an den Nutzer: der Editor zeigt immer den ganzen Plan (ausserhalb abgedunkelt), die Wiedergabe
+  eines Alarms ebenfalls. **Offen:** seit 2.12.1 lässt sich ein früher übernommener Blickwinkel (`model.cam`) oder ein altes `std: "2d"` nicht mehr aufheben (der Knopf
+  "Blickwinkel übernehmen" ist weg); Vorschlag an den Nutzer steht aus.
 - 2.12.1 (2026-12-12, Tag `v2.12.0` gesetzt): **Fenster zeigten einen früher getippten Wert** (Meldung des Nutzers mit Bildschirmfotos: Deaktivierungston in "Abwesend" auf 6 s, in "Anwesend" geöffnet stand 6 statt 4 im Feld; ebenso nach "Abbrechen" der verworfene Wert). Ursache: `_setHtml` schreibt nur, wenn das HTML vom gemerkten abweicht; getippte Werte ändern das Feld, nicht das gemerkte HTML. Behebung zentral: jedes `<dialog>` vergisst beim Schliessen sein gemerktes HTML (`alarmageddon-panel.js _setHtml`, Zuhörer `close`). Der Entwurf selbst war immer richtig ("Übernehmen" schrieb den Wert des Formulars), nur das Feld zeigte den alten. Suite `dlgfresh-e2e.mjs` (rot ohne Behebung).
 - **Offen, Auftrag des Nutzers 2026-12-12 ("alles direkt umsetzen, ausser Standardansicht per Knopf: beim Schloss bleiben"), 3D-Plan in Etappen, CI grün zwischen jeder:**
   1. **Erledigt in 2.9.0** (`scale`, `ops`, `flips`, Arten `slide`/`garage`; `plan3d.scaleOf/manualOps/flipped/minusRect/slideLeaf/garageLeaf`, Fenster `placing`, `_opRect`, `_placeEnd`, Wandende `g.wend`/`live`): Massstab einstellbar, Öffnungen von Hand setzen, Tür umdrehen/Art (Schiebetür, Garagentor), gezeichnete Wände nachträglich ändern.

@@ -3215,6 +3215,14 @@ dialog.ag-dlg.ag-pl-dlg { width: min(1480px, calc(100vw - 32px)); }
 .ag-pl-railsub .ag-iconbtn { min-height: 50px; }
 /* Rechteck: gestrichelter Rahmen um die ganze Form mit eckigen Griffen; freie Form: runde Ecken und ein Plus zwischen zwei Ecken */
 .ag-pl-frame { position: absolute; box-sizing: border-box; border: 1.5px dashed var(--ag-primary); pointer-events: none; }
+/* Zuschnitt des Planbilds (2.13.0): im Editor ausserhalb abgedunkelt, im Werkzeug mit Rahmen und Griffen; der Knopf zeigt, dass das Werkzeug offen ist */
+.ag-pl-cropdim { fill: rgba(0, 0, 0, .42); pointer-events: none; }
+.ag-pl-cropframe { border-width: 2px; }
+.ag-pl-stage.edit:has(.ag-pl-cropframe) { cursor: crosshair; }
+.ag-btn.ag-toolbtn[data-pe="crop-tool"].on { border-color: var(--ag-primary); color: var(--ag-primary); }
+.ag-pl-cropcard { display: grid; gap: 10px; margin-top: 12px; }
+.ag-pl-cropstate { margin: 10px 0 0; }
+.ag-pl-cropout { margin-top: 10px; }
 .ag-pl-h.sq { border-radius: 4px; }
 .ag-seg.ag-pl-tools > button { padding: 0 14px; }
 :host([narrow]) .ag-seg.ag-pl-tools { display: grid !important; grid-auto-flow: column !important; grid-template-columns: none !important; grid-auto-columns: minmax(0, 1fr) !important; flex: 1 1 auto; width: auto; }

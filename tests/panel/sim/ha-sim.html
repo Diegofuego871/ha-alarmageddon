@@ -1730,6 +1730,12 @@
         if (!f.image || !f.tf || typeof f.tf !== "object" || Object.keys(f.tf).some((k) => !R[k] || !Number.isInteger(f.tf[k]) || f.tf[k] < R[k][0] || f.tf[k] > R[k][1])) throw err("invalid_plan");
       }
       if (f.size !== undefined && !["s", "m", "l", "xl"].includes(f.size)) throw err("invalid_plan");
+      // Zuschnitt des Planbilds (2.13.0) wie der Server (plans._floor_crop): nur mit Bild, ganze Zahlen im Plan, mindestens 60 je Seite
+      if (f.crop !== undefined) {
+        const c = f.crop, ok = (x, y) => Number.isInteger(x) && Number.isInteger(y) && x >= 0 && x <= 1000 && y >= 0 && y <= h;
+        if (!f.image || !Array.isArray(c) || c.length !== 4 || !ok(c[0], c[1]) || !ok(c[2], c[3]) || c[2] - c[0] < 60 || c[3] - c[1] < 60) throw err("invalid_plan");
+        if (c[0] === 0 && c[1] === 0 && c[2] === 1000 && c[3] === h) delete f.crop;
+      }
       // 3D-Modell (2.2.0) wie der Server (plans._floor_model): nur bekannte Felder, ganze Zahlen in Grenzen, Arten aus der Liste
       if (f.model !== undefined) {
         const m = f.model;
@@ -1761,6 +1767,12 @@
         // 2.6.0: Zuschnitt [x0, y0, x1, y1], mindestens 60 Einheiten je Seite
         if (m.crop !== undefined && (!Array.isArray(m.crop) || m.crop.length !== 4 || !xy(m.crop[0], m.crop[1]) || !xy(m.crop[2], m.crop[3]) || m.crop[2] - m.crop[0] < 60 || m.crop[3] - m.crop[1] < 60)) throw err("invalid_plan");
         if (m.crop && m.crop[0] === 0 && m.crop[1] === 0 && m.crop[2] === 1000 && m.crop[3] === h) delete m.crop;
+        // Der Zuschnitt des Planbilds ist führend (2.13.0, wie plans.fit_model_crop)
+        if (m.crop && Array.isArray(f.crop)) {
+          const b = [Math.max(m.crop[0], f.crop[0]), Math.max(m.crop[1], f.crop[1]), Math.min(m.crop[2], f.crop[2]), Math.min(m.crop[3], f.crop[3])];
+          if (b[2] - b[0] < 60 || b[3] - b[1] < 60 || JSON.stringify(b) === JSON.stringify(f.crop)) delete m.crop;
+          else m.crop = b;
+        }
         if (m.thin !== undefined && typeof m.thin !== "boolean") throw err("invalid_plan");
       }
       const rn = new Set();

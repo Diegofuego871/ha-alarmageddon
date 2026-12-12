@@ -7,6 +7,12 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.13.0] - 2026-12-12
+
+### Added
+
+- **Crop the plan image** (wish of the user). In the plan editor, tab "Plan image", "Crop" next to "Reset" shows a frame with eight handles: drag a handle to resize, drag inside to move, draw a new frame outside; one undo step per gesture. The overview and the dashboard card then show only this part, enlarged to fill the frame, so a garden or an empty margin no longer takes room. The editor always shows the whole plan, darkened outside the frame. Sensors outside stay placed and are named in the chapter, but are not shown on the plan; the replay of an alarm always shows the whole plan. The crop is leading for the 3D model: the model takes it over, and in "Edit 3D model" you can only crop further inside it (an existing crop of the model is limited to it). A new crop resets the default view of the floor and the views kept on devices. Saved in the plan and in backups.
+
 ## [2.12.1] - 2026-12-12
 
 ### Changed
@@ -4209,6 +4215,7 @@ First pre-release: the alarm core with Apple HomeKit support. The graphical setu
 - **Restart:** state, delays and alarm continue after a restart or when the options change. An entry delay that ran out during the restart becomes an alarm. A sensor that comes back from "unavailable" as open does not trigger.
 - **Languages:** English and German.
 
+[2.13.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.13.0
 [2.12.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.12.1
 [2.12.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.12.0
 [2.8.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.8.0

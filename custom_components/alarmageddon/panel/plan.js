@@ -232,7 +232,9 @@ export class PlanUi {
     // Seit 2.2.0 zählt auch die Standardansicht des 3D-Modells (Darstellung und Blickwinkel): ein neuer Standard aus dem Editor gilt wieder
     const m = floor?.model;
     const d3 = m?.on && (m.std || m.cam) ? `|${m.std || ""}|${m.cam ? `${m.cam.a},${m.cam.t},${m.cam.z}${m.cam.px || m.cam.py ? `,${m.cam.px || 0},${m.cam.py || 0}` : ""}` : ""}` : "";
-    return own + d3;
+    // Zuschnitt (2.13.0): ein neuer Rahmen macht gemerkte Ansichten ungültig (sie beziehen sich auf den Rahmen), auch auf anderen Geräten
+    const crop = floor?.image && Array.isArray(floor.crop) ? `|c${floor.crop.join(",")}` : "";
+    return own + d3 + crop;
   }
 
   baseView(floor) {
@@ -621,7 +623,7 @@ export class PlanUi {
     return [-1, 0, 1].map((d) => {
       const f = d ? this._swNeighbor(d) : floor;
       if (!f) return "";
-      const fh = f.h || 750;
+      const fh = PlanUi.viewH(f);
       const stage = this.stageHtml(f, { model, view: d ? this.viewOf(f) : view });
       return `<div class="ag-pl-swpane" data-swd="${d}" style="${this._swPaneStyle(d)}"><div class="ag-pl-swfit" data-swh="${fh}" style="${PlanUi.swFit(fh, H)}">${stage}</div></div>`;
     }).join("");
@@ -636,13 +638,13 @@ export class PlanUi {
   // (bis 1.188.0 sprang bei unterschiedlich hohen Plänen alles unter dem Plan um einige Pixel). Nach dem Umschalten steht das alte Stockwerk eine
   // ganze Breite entfernt: die Höhe ist dann noch die alte und gleitet mit der Feder zur neuen.
   _swFrameH(floor = this.current()) {
-    const h = floor?.h || 750;
+    const h = PlanUi.viewH(floor);
     if (!this._swOn()) return h;
     const pos = this._swPos || 0;
     const other = pos < 0 ? this._swNeighbor(1) : pos > 0 ? this._swNeighbor(-1) : null;
     if (!other) return h;
     const k = Math.min(1, Math.abs(pos) / (1 + SWIPE_GAP));
-    return h + ((other.h || 750) - h) * k;
+    return h + (PlanUi.viewH(other) - h) * k;
   }
 
   _swPaneStyle(d) {
@@ -800,9 +802,9 @@ export class PlanUi {
     else if (!viewer) rows.push(line(t("colChanged"), r.changed ? `<span data-pl-tipchg>${when(r.changed)}</span>` : "–"));
     // Lage im Rahmen (der Ausschnitt verschiebt und vergrössert die Fläche): das Fenster steht neben dem Sensor und klappt zur Mitte hin
     const v = this.viewOf(floor);
-    const [sx, sy] = PlanUi.tfMap(floor.tf, H).fwd([mk.x, mk.y]);
+    const [sx, sy] = PlanUi.toView(floor, PlanUi.tfMap(floor.tf, H).fwd([mk.x, mk.y]));
     let fx = v.x + (sx / 1000) * v.z;
-    let fy = v.y + (sy / H) * v.z;
+    let fy = v.y + (sy / PlanUi.viewH(floor)) * v.z;
     // In 3D (2.2.0): die projizierte Stelle des Sensors
     if (this._d3?.floor === floor && this.p3) {
       const a = this._d3.at.get(mk.e);
@@ -1181,6 +1183,63 @@ export class PlanUi {
     };
   }
 
+  // Zuschnitt des Planbilds (2.13.0, Wunsch und Entscheide des Nutzers 2026-12-12, "A"): `floor.crop` liegt auf dem Bild (wie der des 3D-Modells);
+  // die Ansicht zeigt nur das Rechteck, das ihn auf der Fläche umschliesst, und dieses füllt den Rahmen. Alles in Planeinheiten der Fläche
+  // (Breite 1000, Höhe H). Ohne Bild oder Zuschnitt: null (der ganze Plan). Der Editor zeigt immer den ganzen Plan.
+  static cropBox(floor) {
+    const c = floor?.crop;
+    if (!floor?.image || !Array.isArray(c) || c.length !== 4 || !c.every(Number.isFinite)) return null;
+    const H = floor.h || 750;
+    const { fwd } = PlanUi.tfMap(floor.tf, H);
+    const pts = [[c[0], c[1]], [c[2], c[1]], [c[2], c[3]], [c[0], c[3]]].map(fwd);
+    const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]);
+    const b = [Math.max(0, Math.min(...xs)), Math.max(0, Math.min(...ys)), Math.min(1000, Math.max(...xs)), Math.min(H, Math.max(...ys))];
+    return b[2] - b[0] > 10 && b[3] - b[1] > 10 ? b : null;
+  }
+
+  // Höhe des Rahmens der Ansicht (Breite 1000): mit Zuschnitt die des Ausschnitts
+  static viewH(floor) {
+    const b = PlanUi.cropBox(floor);
+    return b ? (1000 * (b[3] - b[1])) / (b[2] - b[0]) : floor?.h || 750;
+  }
+
+  // Punkt der Fläche (Planeinheiten 1000 x H) -> Punkt des Rahmens der Ansicht (1000 x viewH)
+  static toView(floor, [x, y]) {
+    const b = PlanUi.cropBox(floor);
+    if (!b) return [x, y];
+    const k = 1000 / (b[2] - b[0]);
+    return [(x - b[0]) * k, (y - b[1]) * k];
+  }
+
+  // Zuschnitt, den das 3D-Modell nimmt (2.13.0): der eigene des Modells (liegt immer im Zuschnitt des Planbilds), sonst der des Planbilds
+  static crop3d(floor) {
+    return floor?.model?.crop || (floor?.image && Array.isArray(floor.crop) ? floor.crop : null);
+  }
+
+  // Ausschnitt (z, x, y wie viewOf) zwischen dem Rahmen der Ansicht (mit Zuschnitt) und dem ganzen Plan (Editor) umrechnen: derselbe sichtbare
+  // Bereich, links und oben bündig. Ohne Zuschnitt unverändert.
+  static viewFromCrop(floor, v) {
+    const b = PlanUi.cropBox(floor);
+    if (!b || !v) return v;
+    const H = floor.h || 750, bw = b[2] - b[0], bh = b[3] - b[1];
+    const z = (v.z * 1000) / bw;
+    return { z, x: (-z * (b[0] + (-v.x / v.z) * bw)) / 1000, y: (-z * (b[1] + (-v.y / v.z) * bh)) / H };
+  }
+
+  static viewToCrop(floor, v) {
+    const b = PlanUi.cropBox(floor);
+    if (!b || !v) return v;
+    const H = floor.h || 750, bw = b[2] - b[0], bh = b[3] - b[1];
+    const z = (v.z * bw) / 1000;
+    return { z, x: -z * ((((-v.x / v.z) * 1000) - b[0]) / bw), y: -z * ((((-v.y / v.z) * H) - b[1]) / bh) };
+  }
+
+  // Liegt ein Punkt des Bildes im Zuschnitt? Sensoren ausserhalb zeigt die Ansicht nicht (sie bleiben gespeichert)
+  static inCrop(floor, x, y) {
+    const c = floor?.image ? floor.crop : null;
+    return !Array.isArray(c) || (x >= c[0] && x <= c[2] && y >= c[1] && y <= c[3]);
+  }
+
   // Fläche mit Bild (oder Raster), Räumen, Beschriftungen und Sensoren. o:
   //   edit: Bearbeiten (neutral, mit data-pe-*), model: Zustände (nur Ansicht), tool, drawing, grid, sel (Auswahl: { kind, e|id }),
   //   svgExtra / extra: Zeichnung der Bearbeitung (Entwurf, Griffe, Fadenkreuz), markCls(id) und roomCls(id): zusätzliche Klassen
@@ -1217,12 +1276,18 @@ export class PlanUi {
         return `<span class="ag-pl-rlab ${anchor === "mid" ? "" : `a-${anchor}`} ${["s", "l", "xl"].includes(room.size || floor.size) ? `z-${room.size || floor.size}` : ""} ${drag ? "mv" : ""} ${o.labelCls?.(room) || ""}" ${drag} style="${pct(x, y)}">${esc(room.name)}</span>`;
       }).join("")
       : "";
-    const marks = this._marksHtml(floor, o, (mk) => pct(mk.x, mk.y));
+    // Zuschnitt (2.13.0): nur in der Ansicht (Übersicht und Karte fürs Dashboard), nie im Editor und nie in der Wiedergabe eines Alarms (dort darf
+    // kein Sensor des Alarms verschwinden); die Ebene wird so gross, dass der Ausschnitt den Rahmen füllt
+    const box = o.edit || rp ? null : PlanUi.cropBox(floor);
+    const VH = box ? (1000 * (box[3] - box[1])) / (box[2] - box[0]) : H;
+    const kk = box ? 1000 / (box[2] - box[0]) : 1;
+    const cropCss = box ? `inset:auto;left:${(-box[0] * kk / 10).toFixed(4)}%;top:${((-box[1] * kk / VH) * 100).toFixed(4)}%;width:${(kk * 100).toFixed(4)}%;height:${(((H * kk) / VH) * 100).toFixed(4)}%;` : "";
+    const marks = this._marksHtml(floor, o, (mk) => (box && !PlanUi.inCrop(floor, mk.x, mk.y) ? null : pct(mk.x, mk.y)));
     const load = floor.image && img === "loading" ? `<span class="ag-pl-load" aria-hidden="true">${ic("refresh", 22)}</span>` : "";
     const hasTip = !o.edit && !o.replay && this.tip && floor.marks.some((mk) => mk.e === this.tip) ? "has-tip" : "";
     const stageCls = `ag-pl-stage ${opts.dark ? "dk" : ""} ${noImg ? "noimg" : ""} ${hasTip} ${o.edit ? `edit t-${o.tool || "select"} ${o.drawing ? "drawing" : ""}` : ""}`;
-    return `<div class="${stageCls}" style="aspect-ratio: 1000 / ${H}; --plh: ${H};${o.view ? `/*v*/${PlanUi.viewStyle(o.view)}` : ""}" ${o.edit ? "data-pe-stage" : ""} role="group" aria-label="${esc(this._t("plStageLabel", { floor: floor.name }))}">
-      ${load}<div class="ag-pl-layer ${PlanUi.tfStyle(floor.tf, H) ? "tf" : ""}" data-pl-layer style="${PlanUi.layerStyle(floor.tf, H)}">${url ? `<img class="ag-pl-img" src="${esc(url)}" alt="" draggable="false">` : ""}
+    return `<div class="${stageCls}" style="aspect-ratio: 1000 / ${VH.toFixed(2)}; --plh: ${VH.toFixed(2)};${o.view ? `/*v*/${PlanUi.viewStyle(o.view)}` : ""}" ${o.edit ? "data-pe-stage" : ""} ${box ? "data-pl-crop" : ""} role="group" aria-label="${esc(this._t("plStageLabel", { floor: floor.name }))}">
+      ${load}<div class="ag-pl-layer ${PlanUi.tfStyle(floor.tf, H) ? "tf" : ""}" data-pl-layer style="${cropCss}${PlanUi.layerStyle(floor.tf, H)}">${url ? `<img class="ag-pl-img" src="${esc(url)}" alt="" draggable="false">` : ""}
       <svg viewBox="0 0 1000 ${H}" preserveAspectRatio="none" aria-hidden="true">${grid}${rooms}${o.svgExtra || ""}</svg>${labels}${marks}${o.extra || ""}</div></div>`;
   }
 
@@ -1508,7 +1573,7 @@ export class PlanUi {
   // Modell aus dem Planbild (im Browser gerechnet, je Bild und Höhe einmal); null, solange es lädt oder wenn es nicht geht
   // Je Bild, Höhe und "Auch dünne Linien" (2.3.0) ein eigenes Modell
   _geoKey(floor) {
-    return `${floor.image}|${floor.h}|${floor.model?.thin ? 1 : 0}|${(floor.model?.crop || []).join(",")}`;
+    return `${floor.image}|${floor.h}|${floor.model?.thin ? 1 : 0}|${(PlanUi.crop3d(floor) || []).join(",")}`;
   }
 
   // Erkennung im Hintergrund (2.12.0): das Modell, null (nichts erkannt) oder undefined (kein Worker, Fehler oder keine Antwort in WORKER_MS:
@@ -1556,7 +1621,7 @@ export class PlanUi {
     if (!this.p3 || !floor?.image) return null;
     const key = this._geoKey(floor);
     const thin = Boolean(floor.model?.thin);
-    const crop = floor.model?.crop || null;
+    const crop = PlanUi.crop3d(floor);
     const g = this._geos.get(key);
     if (g) return g.state === "ready" ? g.model : null;
     const url = this.img(floor.image);
@@ -1634,7 +1699,7 @@ export class PlanUi {
     const hs = p.heights(fixed, wallCm);
     const { k, fwd } = p.tfFwd(floor.tf, H);
     const at = new Map();
-    const crop = floor.model.crop || null;
+    const crop = PlanUi.crop3d(floor);
     for (const mk of floor.marks) {
       if (!p.inCrop(crop, mk.x, mk.y)) continue; // ausserhalb des Zuschnitts hat ein Sensor in 3D keinen Platz
       const [vx, vy] = fwd(mk.x, mk.y);
@@ -1668,7 +1733,7 @@ export class PlanUi {
     const paneless = new Set([...ops.values()].filter((v) => v.type === "window").map((v) => v.i));
     this._d3 = {
       floor, H, at, rooms, boxes: p.boxes(fixed, wallCm, p.M3, { paneless }), cap: hs.low * k, top: hs.wall * k, hs, mpu: fixed.mpu, anim,
-      sig: JSON.stringify([floor.image, H, floor.tf || null, wallCm, floor.model.hide || [], floor.model.kinds || [], floor.model.heights || [], floor.model.walls || [], floor.model.areas || [], floor.model.crop || null, floor.model.ops || [], floor.model.flips || [], floor.model.scale || null, [...paneless], Boolean(floor.model.thin)]),
+      sig: JSON.stringify([floor.image, H, floor.tf || null, wallCm, floor.model.hide || [], floor.model.kinds || [], floor.model.heights || [], floor.model.walls || [], floor.model.areas || [], PlanUi.crop3d(floor), floor.model.ops || [], floor.model.flips || [], floor.model.scale || null, [...paneless], Boolean(floor.model.thin)]),
     };
     // Am Handy (2.3.0, Bildschirmfoto des Nutzers 2026-12-10: unter dem gekippten Modell blieb ein grosser leerer Streifen): der Rahmen ist in 3D nur so
     // hoch, wie das Modell es braucht. Gekippt begrenzt die Breite, also folgt die Höhe dem Seitenverhältnis des Modells im Bild; in der Draufsicht (2D)
@@ -1708,7 +1773,7 @@ export class PlanUi {
 
   // Ausschnitt der Kamera in 3D: der Zuschnitt des Stockwerks (2.6.0), sonst der ganze Rahmen (null)
   _box3d(floor) {
-    return this.p3 && floor?.model?.crop ? this.p3.viewBox(floor.tf, floor.h || 750, floor.model.crop) : null;
+    return this.p3 && PlanUi.crop3d(floor) ? this.p3.viewBox(floor.tf, floor.h || 750, PlanUi.crop3d(floor)) : null;
   }
 
   // Oberkante des Modells für den Ausschnitt (im Wandmodus "Niedrig" die gekappte Höhe)
