@@ -3084,9 +3084,6 @@ dialog.ag-dlg#ag-plmark { width: min(560px, calc(100vw - 24px)); }
 .ag-p3-under { margin: 8px 2px 0; }
 .ag-p3-underrow { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 8px; }
 /* Kleine 3D-Vorschau neben der Zoomleiste (Handy, 2.11.0): dieselbe Zeichenfläche wie der Reiter "3D", ein Tipp wechselt dorthin */
-.ag-p3-mini { position: relative; flex: none; width: 88px; height: 64px; padding: 0; border: 1px solid var(--ag-divider); border-radius: 12px; overflow: hidden; background: linear-gradient(180deg, color-mix(in srgb, var(--ag-primary) 5%, var(--ag-card)), var(--ag-card)); cursor: pointer; }
-.ag-p3-mini > canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
-.ag-p3-minitag { position: absolute; left: 5px; bottom: 5px; display: inline-flex; align-items: center; gap: 3px; background: var(--ag-card); border: 1px solid var(--ag-divider); border-radius: 999px; padding: 1px 7px; font-size: 11px; color: var(--ag-text2); pointer-events: none; }
 .ag-p3-q { margin: 0; }
 .ag-p3-underrow > .ag-p3-zoom { position: static; }
 .ag-p3-wait { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); }

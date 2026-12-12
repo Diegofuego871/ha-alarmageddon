@@ -898,10 +898,11 @@ for (const mobile of [false, true]) {
     const hp = await s.ev("const h=r.querySelector('#ag-pl3d .ag-p3-hint').getBoundingClientRect(), v=r.querySelector('#ag-pl3d [data-p3-vp]').getBoundingClientRect(), z=r.querySelector('#ag-pl3d .ag-p3-zoom').getBoundingClientRect(); return { low: h.top > v.top + v.height * 0.6, in: h.right <= v.right && h.bottom <= v.bottom, free: h.left >= z.right - 1 }");
     check(`${tag}: der Hinweis steht bei jedem Werkzeug unten rechts auf der Karte (nie oben auf den Wänden), neben der Zoomleiste`, hp.low && hp.in && hp.free, J(hp));
   } else {
-    const mini = await s.ev("const m=r.querySelector('#ag-pl3d .ag-p3-mini'); const c=m&&m.querySelector('canvas'); const b=m&&m.getBoundingClientRect(); const tb=r.querySelector('#ag-pl3d .ag-p3-tbar').getBoundingClientRect(); const vp=r.querySelector('#ag-pl3d [data-p3-vp]').getBoundingClientRect(); return { there: !!c, w: b?.width, visible: !!b && b.bottom <= tb.top + 1, below: !!b && b.top >= vp.bottom - 1, pe: c ? getComputedStyle(c).pointerEvents : '' }");
-    check(`${tag}: neben der Zoomleiste steht eine kleine 3D-Vorschau (unter der Karte, ohne Rollen sichtbar, sie nimmt keine Geste an)`, mini.there && mini.w >= 80 && mini.visible && mini.below && mini.pe === "none", J(mini));
-    await s.tap('#ag-pl3d .ag-p3-mini');
-    check(`${tag}: ein Tipp auf die kleine Vorschau wechselt zum Reiter "3D" (dieselbe Zeichenfläche)`, await s.waitFor("const p=r.host.plan3dEdit; return p.pane==='3d' && !!r.querySelector('#ag-pl3d [data-p3-prev] canvas') && !r.querySelector('#ag-pl3d .ag-p3-mini')"));
+    // 2.12.1 (Wunsch des Nutzers 2026-12-12): keine kleine 3D-Vorschau mehr neben der Zoomleiste, der Reiter "3D" oben genügt
+    const mini = await s.ev("const z=r.querySelector('#ag-pl3d .ag-p3-underrow .ag-p3-zoom'); const tb=r.querySelector('#ag-pl3d .ag-p3-tbar').getBoundingClientRect(); const b=z&&z.getBoundingClientRect(); return { mini: !!r.querySelector('#ag-pl3d .ag-p3-mini'), zoom: !!z, visible: !!b && b.bottom <= tb.top + 1 }");
+    check(`${tag}: unter der Karte nur die Zoomleiste (ohne Rollen sichtbar), keine kleine 3D-Vorschau`, !mini.mini && mini.zoom && mini.visible, J(mini));
+    await s.tap('#ag-pl3d [data-p3="pane"][data-v="3d"]');
+    check(`${tag}: der Reiter "3D" zeigt die Vorschau`, await s.waitFor("const p=r.host.plan3dEdit; return p.pane==='3d' && !!r.querySelector('#ag-pl3d [data-p3-prev] canvas')"));
     await s.tap('#ag-pl3d [data-p3="pane"][data-v="map"]');
     await s.page.waitForTimeout(300);
   }

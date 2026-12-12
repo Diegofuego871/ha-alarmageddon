@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 ### Changed
 
 - **Plan editor, chapter "3D model": the button "Use this angle" is gone** (wish of the user). The preview still turns and zooms; the angle of the view is kept with "Save view" in the overview, an angle taken over earlier still applies. "Edit 3D model" is half as wide and left-aligned like the other settings.
+- **"Edit 3D model" on the phone: the small 3D preview next to the zoom bar is gone** (wish of the user); the tab "3D" at the top shows the model. The map has a little more room for it.
 
 ### Fixed
 

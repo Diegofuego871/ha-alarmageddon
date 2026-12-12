@@ -194,7 +194,7 @@ export class Plan3dEditUi {
     // Am Handy folgt die Höhe der Karte der Form des Modells (_fitHeight); sie steht schon im HTML, sonst sprünge sie bei jedem Zeichnen
     const vpH = this.narrow && this._vpH ? `;height:${this._vpH}px;aspect-ratio:auto;max-height:none` : "";
     const mapBox = this.narrow
-      ? `<div class="ag-p3-vp" data-p3-vp style="--p3h:${f.h}${vpH}"><div data-p3-slot="map"></div>${spinner}</div><div class="ag-p3-underrow">${zoom}<button class="ag-p3-mini" data-p3="pane" data-v="3d" title="${t("p3View3d")}" aria-label="${t("p3View3d")}"><div data-p3-slot="prev"></div><span class="ag-p3-minitag">${ic("cube", 14)}3D</span></button></div>${this.tool === "crop" && !this.linking ? this._cropCallout() : `<p class="ag-t2 ag-small ag-p3-under" role="status">${t(this._hintKey())}</p>`}`
+      ? `<div class="ag-p3-vp" data-p3-vp style="--p3h:${f.h}${vpH}"><div data-p3-slot="map"></div>${spinner}</div><div class="ag-p3-underrow">${zoom}</div>${this.tool === "crop" && !this.linking ? this._cropCallout() : `<p class="ag-t2 ag-small ag-p3-under" role="status">${t(this._hintKey())}</p>`}`
       : `<div class="ag-p3-vp" data-p3-vp style="--p3h:${f.h}"><div data-p3-slot="map"></div>${spinner}${hint}${zoom}</div>`;
     const prevBox = `<div class="ag-p3-prev" data-p3-prev style="aspect-ratio: 1000 / ${f.h}"><div data-p3-slot="prev"></div><span class="ag-p3-tag">${t("p3PrevTag")}</span></div>`;
     const side = `${this._selHtml(M)}${this._detectHtml(M)}${this._legendHtml()}`;
@@ -481,8 +481,9 @@ export class Plan3dEditUi {
     const [x0, y0, x1, y1] = this._contentBox(M);
     const top = vp.getBoundingClientRect().top - body.getBoundingClientRect().top + body.scrollTop;
     // Beim Zuschneiden bleibt Platz für Zoomleiste und Hinweis unter der Karte, damit man sofort sieht, was zu tun ist (2.6.1)
-    // Unter der Karte bleiben am Handy immer Zoomleiste und die kleine 3D-Vorschau sichtbar (2.11.0)
-    const room = body.clientHeight - top - 10 - (this.tool === "crop" ? 215 : 82);
+    // Unter der Karte bleibt am Handy immer die Zoomleiste sichtbar. Die kleine 3D-Vorschau daneben (2.11.0) gibt es seit 2.12.1 nicht mehr
+    // (Wunsch des Nutzers 2026-12-12: "kann schon oben via Reiter gemacht werden")
+    const room = body.clientHeight - top - 10 - (this.tool === "crop" ? 215 : 64);
     const want = Math.round(clamp(w * ((y1 - y0) / (x1 - x0)) * 1.04, 260, Math.max(260, room)));
     if (Math.abs(want - this._vpH) <= 2) return false; // nie eine Schleife, auch wenn der Platz fehlt
     this._vpH = want;

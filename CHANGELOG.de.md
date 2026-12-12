@@ -12,6 +12,7 @@ die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 ### Geändert
 
 - **Plan-Editor, Kapitel "3D-Modell": der Knopf "Blickwinkel übernehmen" ist weg** (Wunsch des Nutzers). Die Vorschau dreht und zoomt weiter; den Blickwinkel der Ansicht merkt man in der Übersicht mit "Ansicht speichern", ein früher übernommener gilt weiter. "3D-Modell bearbeiten" ist halb so breit und linksbündig wie die übrigen Einstellungen.
+- **"3D-Modell bearbeiten" am Handy: die kleine 3D-Vorschau neben der Zoomleiste ist weg** (Wunsch des Nutzers); das Modell zeigt der Reiter "3D" oben. Die Karte bekommt dafür etwas mehr Platz.
 
 ### Behoben
 
