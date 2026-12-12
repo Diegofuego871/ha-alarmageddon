@@ -640,12 +640,14 @@ for (const mobile of [false, true]) {
   await s.ev("const i=r.querySelector('input[type=number][data-pe=m3-h]'); i.value='2.8'; i.dispatchEvent(new Event('input',{bubbles:true})); i.dispatchEvent(new Event('change',{bubbles:true})); return 1");
   check(`${tag}: Wandhöhe 2,80 m im Entwurf (Zentimeter)`, (await s.ev("return r.host.planEdit.floor().model.h")) === 280);
   // 2.5.1 (Meldung des Nutzers 2026-12-10): die Vorschau ist klein, der Schalter "Startet in" ist weg
-  const pv = await s.ev("const b=r.querySelector('[data-pe-m3prev]').getBoundingClientRect(); return { h: b.height, std: !!r.querySelector('[data-pe=m3-std], [data-seg=pl3dstd]'), cam: !r.querySelector('[data-pe=m3-cam]')?.disabled }");
-  check(`${tag}: Editor: die Vorschau ist höchstens 240 px hoch, ohne Schalter "Startet in", "Blickwinkel übernehmen" immer wählbar`, pv.h <= 241 && pv.h > 100 && !pv.std && pv.cam, J(pv));
+  const pv = await s.ev("const b=r.querySelector('[data-pe-m3prev]').getBoundingClientRect(); return { h: b.height, std: !!r.querySelector('[data-pe=m3-std], [data-seg=pl3dstd]'), cam: !!r.querySelector('[data-pe=m3-cam]') }");
+  check(`${tag}: Editor: die Vorschau ist höchstens 240 px hoch, ohne Schalter "Startet in", ohne "Blickwinkel übernehmen" (2.12.1)`, pv.h <= 241 && pv.h > 100 && !pv.std && !pv.cam, J(pv));
+  // 2.12.1 (Wunsch des Nutzers 2026-12-12): Drehen der Vorschau ändert den Entwurf nie; "3D-Modell bearbeiten" halb so breit, linksbündig
   await drag("[data-pe-m3prev]", 100, -30);
-  await s.tap('[data-pe="m3-cam"]');
   const f3 = await s.ev("return r.host.planEdit.floor().model");
-  check(`${tag}: "Blickwinkel übernehmen" legt Drehung, Neigung und Zoom der Vorschau als Standard fest (ganze Zahlen)`, f3.cam && Object.values(f3.cam).every(Number.isInteger) && f3.cam.a !== -30, J(f3.cam));
+  check(`${tag}: Drehen der Vorschau ändert den Blickwinkel im Entwurf nicht`, !f3.cam, J(f3.cam));
+  const ob = await s.ev("const b=r.querySelector('[data-pe=m3-open]').getBoundingClientRect(), p=r.querySelector('.ag-p3-open').getBoundingClientRect(); return { l: b.left - p.left, w: b.width / p.width, fits: b.width >= r.querySelector('[data-pe=m3-open]').scrollWidth - 1 }");
+  check(`${tag}: "3D-Modell bearbeiten" linksbündig, halb so breit (oder so breit wie sein Text)`, Math.abs(ob.l) < 1 && ob.w > 0.45 && ob.w < (mobile ? 0.56 : 0.8) && ob.fits, J(ob));
 
   // ----- Fenster "3D-Modell bearbeiten" (2.3.0, Mockup plan-3d-v2, Variante A) -----
   await s.tap('[data-pe="m3-open"]');

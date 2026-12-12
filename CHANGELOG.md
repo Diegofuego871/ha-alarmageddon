@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [2.12.1] - 2026-12-12
 
+### Changed
+
+- **Plan editor, chapter "3D model": the button "Use this angle" is gone** (wish of the user). The preview still turns and zooms; the angle of the view is kept with "Save view" in the overview, an angle taken over earlier still applies. "Edit 3D model" is half as wide and left-aligned like the other settings.
+
 ### Fixed
 
 - **A window showed a value typed the time before instead of the value of the draft** (report of the user). Example: the disarming tone set to 6 s in the mode "Away", then the same action opened in "Home" (4 s): the card showed 4 s, the field in the window 6 s. Equally, after "Cancel" the discarded value stood in the field again on the next opening. The panel only redraws a window when its content changes; a typed value changes the field but not the remembered content, so a window opened with the same content kept the old field. Every window now forgets its remembered content when it closes and is always drawn afresh on opening. Affected were all windows that did not already do this themselves, above all the editor of the actions.

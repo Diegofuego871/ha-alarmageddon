@@ -2586,8 +2586,7 @@ export class PlanEditUi {
             <span class="ag-pl-imgnum"><input type="number" inputmode="decimal" data-pe="m3-h" min="${p3.WALL_H_MIN / 100}" max="${p3.WALL_H_MAX / 100}" step="0.05" value="${wallM}" aria-label="${t("pl3dWallH")}"><small aria-hidden="true">m</small></span></div>
           <div class="ag-pl-m3stats" data-pe-part="m3stats">${t("pl3dStats", { walls: st.walls, doors: st.doors, windows: st.windows, passes: st.passes })} · ${t("pl3dHidden", { count: st.hidden })} · ${t("p3DrawnCount", { count: st.drawn })}</div>
           <p class="ag-t2 ag-small ag-pl-m3scale">${t(geo.scaled ? "pl3dScaleManual" : geo.doors ? "pl3dScale" : "pl3dScaleNone", { m: (1000 * geo.mpu).toFixed(1).replace(".", this.host._lang === "de" ? "," : ".") })}</p>
-          ${chapter(this._t("pl3dPreview"), `<div class="ag-pl-m3prev" data-pe-m3prev></div>
-            <div class="ag-pl-m3std"><button class="ag-btn ag-toolbtn" data-pe="m3-cam" title="${t("pl3dCamHint")}">${ic("viewSave", 18)}${t("pl3dCamSet")}</button></div>`, this._t("pl3dStdHint"))}
+          ${chapter(this._t("pl3dPreview"), `<div class="ag-pl-m3prev" data-pe-m3prev></div>`, this._t("pl3dStdHint"))}
           <div class="ag-p3-open"><button class="ag-btn primary ag-p3-openbtn" data-pe="m3-open">${ic("pencil", 18)}${t("p3Open")}</button><p class="ag-t2 ag-small">${t("p3OpenHint")}</p></div>`;
       }
     }
@@ -3392,17 +3391,8 @@ export class PlanEditUi {
       case "m3-open":
         if (f?.model?.on) this.host.plan3dEdit.open(f.id);
         return true;
-      case "m3-cam": {
-        if (!f?.model?.on || !this._m3cam) return true;
-        const c = this._m3cam;
-        const px = Math.round(c.px || 0), py = Math.round(c.py || 0);
-        const cam = { a: Math.round(c.a), t: Math.round(c.t), z: Math.round(c.z), ...(px ? { px } : {}), ...(py ? { py } : {}) };
-        const d = this.host.plan.p3.CAM_DEFAULT;
-        this._m3edit(f, (m) => { if (cam.a === d.a && cam.t === d.t && cam.z === d.z && !px && !py) delete m.cam; else m.cam = cam; delete m.std; });
-        this.render();
-        this.host._toast(this._t("pl3dCamDone"));
-        return true;
-      }
+      // "Blickwinkel übernehmen" gibt es seit 2.12.1 nicht mehr (Wunsch des Nutzers 2026-12-12: "brauche ich nicht"); ein gespeicherter
+      // Blickwinkel des Stockwerks (model.cam) gilt weiter, gemerkt wird mit dem Schloss der Ansicht je Gerät
       case "tf-reset":
         if (!f?.image) return true;
         this._edit(() => { delete f.tf; });

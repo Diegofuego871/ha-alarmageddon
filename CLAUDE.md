@@ -505,7 +505,7 @@ Umsetzung:
   (`thinOut`: ein Möbelstück ist kein Raum). Testpläne `lineArcs`, `userDoors`. Wer die Regeln in `ROOMS` ändert,
   ergänzt einen Fall in `tests/panel/roomplans.mjs` und der Suite `plrooms-e2e.mjs`. Nicht geprüft: Fotos, Scans, Handskizzen (CHANGELOG und Handbuch sagen es).
 - 3D-Modell eines Stockwerks (seit 2.2.0, `panel/plan3d.js`; Wunsch und Entscheide des Nutzers 2026-12-10, Mockups `plan-3d-v1` und `plan-3d-v2`): Kapitel "3D-Modell" im
-  Editor unter "Planbild" (`planedit._model3dHtml`, `_mount3d`: Schalter, Wandhöhe, Vorschau mit "Blickwinkel übernehmen", Knopf `m3-open`). **Gerechnet und gezeichnet wird nur
+  Editor unter "Planbild" (`planedit._model3dHtml`, `_mount3d`: Schalter, Wandhöhe, Vorschau ohne "Blickwinkel übernehmen" (seit 2.12.1 entfernt, Wunsch des Nutzers 2026-12-12; ein gespeichertes `cam` gilt weiter), Knopf `m3-open` halb so breit und linksbündig). **Gerechnet und gezeichnet wird nur
   im Browser** (`planalign.grayOf`, `planrooms.wallGrid` mit `open`/`raw`, `plan3d.detectModel`; eigener WebGL-Zeichner `Scene3D`, nie eine fremde Bibliothek), der Server
   dekodiert nie ein Bild und speichert nur `floor.model` (`plans._floor_model`: `on` Pflicht, `h` in cm `MODEL_WALL_H`, `std`, `cam` in `MODEL_CAM_RANGES`, `hide` [[x, y(, 1)]],
   `kinds` [[x, y, Art]], seit 2.3.0 `heights` [[x, y, cm(, 1)]] in `MODEL_PIECE_H`, `walls` [[x0, y0, x1, y1, Dicke(, cm)]] in `MODEL_WALL_T`, `links` [[Sensor(, x, y)]], `thin`

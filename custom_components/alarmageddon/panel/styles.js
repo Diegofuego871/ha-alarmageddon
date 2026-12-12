@@ -3049,7 +3049,6 @@ dialog.ag-dlg#ag-plmark { width: min(560px, calc(100vw - 24px)); }
 .ag-pl-m3prev { position: relative; width: 100%; height: min(240px, 34vh); border-radius: 12px; overflow: hidden; border: 1px solid var(--ag-divider); touch-action: none; cursor: grab;
   background: radial-gradient(120% 90% at 50% 30%, color-mix(in srgb, var(--ag-primary) 6%, var(--ag-card)), var(--ag-card)); }
 .ag-pl-m3prev:active { cursor: grabbing; }
-.ag-pl-m3std { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 10px; }
 .ag-pl-m3map { position: relative; width: 100%; border-radius: 12px; overflow: hidden; border: 1px solid var(--ag-divider); background: #fff; }
 .ag-pl-m3map > canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: pointer; }
 .ag-pl-m3legend { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 8px; font-size: 12px; color: var(--ag-text2); }
@@ -3064,6 +3063,8 @@ dialog.ag-dlg#ag-plmark { width: min(560px, calc(100vw - 24px)); }
 /* Fenster "3D-Modell bearbeiten" (2.3.0, Mockup plan-3d-v2, Variante A): am Computer Werkzeuge, Karte, Seitenleiste; am Handy Vollbild, Werkzeuge unten */
 .ag-p3-open { display: grid; gap: 6px; margin-top: 12px; }
 .ag-p3-open .ag-btn { justify-content: center; border-radius: 12px; }
+/* "3D-Modell bearbeiten" (2.12.1, Wunsch des Nutzers 2026-12-12): halb so breit und linksbündig wie die übrigen Einstellungen, nie schmaler als sein Text */
+.ag-p3-open .ag-p3-openbtn { justify-self: start; width: 50%; min-width: max-content; }
 :host(:not([narrow])) dialog#ag-pl3d[open] > .ag-dlg-body.ag-p3 { display: flex; flex-direction: column; flex: 1 1 auto; overflow: hidden; padding-bottom: 14px; }
 .ag-p3-work { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(320px, 400px); gap: 14px; margin-top: 12px; }
 .ag-p3-rail { align-self: start; }

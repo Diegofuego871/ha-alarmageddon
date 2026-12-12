@@ -9,6 +9,10 @@ die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
 ## [2.12.1] - 2026-12-12
 
+### Geändert
+
+- **Plan-Editor, Kapitel "3D-Modell": der Knopf "Blickwinkel übernehmen" ist weg** (Wunsch des Nutzers). Die Vorschau dreht und zoomt weiter; den Blickwinkel der Ansicht merkt man in der Übersicht mit "Ansicht speichern", ein früher übernommener gilt weiter. "3D-Modell bearbeiten" ist halb so breit und linksbündig wie die übrigen Einstellungen.
+
 ### Behoben
 
 - **Ein Fenster zeigte einen beim letzten Mal getippten Wert statt des Werts im Entwurf** (Meldung des Nutzers). Beispiel: Deaktivierungston im Modus "Abwesend" auf 6 s gestellt, dann dieselbe Aktion in "Anwesend" (4 s) geöffnet: die Karte zeigte 4 s, das Feld im Fenster 6 s. Ebenso stand nach "Abbrechen" beim nächsten Öffnen wieder der verworfene Wert im Feld. Das Panel zeichnet ein Fenster nur neu, wenn sich sein Inhalt ändert; ein getippter Wert ändert das Feld, nicht den gemerkten Inhalt, darum behielt ein Fenster mit demselben Inhalt das alte Feld. Jedes Fenster vergisst seinen gemerkten Inhalt jetzt beim Schliessen und wird beim Öffnen immer frisch gezeichnet. Betroffen waren alle Fenster, die das nicht schon selbst taten, vor allem der Editor der Aktionen.
