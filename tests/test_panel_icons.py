@@ -42,13 +42,14 @@ def test_file_buttons_use_the_file_arrows(name: str, marker: str, icon: str) -> 
 
 
 def test_file_arrows_point_the_right_way() -> None:
-    """Seit 2.10.0 ein Viereck mit Pfeil: bei fileOut zeigt die Spitze oben aus dem Viereck (y = 2), bei fileIn unten hinein (y = 15)."""
+    """Seit 2.10.0 ein Viereck mit Pfeil: bei fileOut zeigt die Spitze oben aus dem Viereck (y = 2), bei fileIn unten hinein. Seit 2.13.2 reicht der
+    Pfeil tief ins Viereck (Spitze bzw. Schaft bei y = 18; Wunsch des Nutzers 2026-12-12: "in klein kaum zu erkennen")."""
     common = (PANEL / "common.js").read_text(encoding="utf-8")
     paths = dict(re.findall(r'^\s*(fileIn|fileOut): "([^"]+)"', common, re.M))
     assert set(paths) == {"fileIn", "fileOut"}
     box = "M5,10H8V12H5V20H19V12H16V10H19"
-    assert "L12,15L" in paths["fileIn"] and paths["fileIn"].startswith("M11,2H13") and box in paths["fileIn"]
-    assert paths["fileOut"].startswith("M12,2L8,6") and "V15H13" in paths["fileOut"] and box in paths["fileOut"]
+    assert "L12,18L" in paths["fileIn"] and paths["fileIn"].startswith("M11,2H13") and box in paths["fileIn"]
+    assert paths["fileOut"].startswith("M12,2L8,6") and "V18H13" in paths["fileOut"] and box in paths["fileOut"]
     # Die alten Namen gibt es nicht mehr: ein Symbol, eine Bedeutung
     for old in ("arrowLine:", "arrowLineUp:", "upload:"):
         assert old not in common

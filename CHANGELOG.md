@@ -7,6 +7,12 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.13.2] - 2026-12-12
+
+### Changed
+
+- **Import and export symbols are easier to recognise when small** (wish of the user). The arrow now reaches deep into the square: when importing, its tip sits just above the bottom; when exporting, it starts there.
+
 ## [2.13.1] - 2026-12-12
 
 ### Fixed
@@ -4224,6 +4230,7 @@ First pre-release: the alarm core with Apple HomeKit support. The graphical setu
 - **Restart:** state, delays and alarm continue after a restart or when the options change. An entry delay that ran out during the restart becomes an alarm. A sensor that comes back from "unavailable" as open does not trigger.
 - **Languages:** English and German.
 
+[2.13.2]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.13.2
 [2.13.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.13.1
 [2.13.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.13.0
 [2.12.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.12.0

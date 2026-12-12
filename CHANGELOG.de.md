@@ -7,6 +7,12 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [2.13.2] - 2026-12-12
+
+### Geändert
+
+- **Symbole für Importieren und Exportieren sind klein besser zu erkennen** (Wunsch des Nutzers). Der Pfeil reicht jetzt tief ins Viereck: beim Importieren steht seine Spitze knapp über dem Boden, beim Exportieren beginnt er dort.
+
 ## [2.13.1] - 2026-12-12
 
 ### Behoben
@@ -4224,6 +4230,7 @@ Erste Vorabversion: der Kern der Alarmanlage mit Unterstützung für Apple HomeK
 - **Neustart:** Zustand, Verzögerungen und Alarm laufen nach einem Neustart oder beim Ändern der Optionen weiter. Eine Eingangsverzögerung, die während des Neustarts abgelaufen ist, wird zum Alarm. Ein Sensor, der aus "nicht verfügbar" als offen zurückkommt, löst nicht aus.
 - **Sprachen:** Englisch und Deutsch.
 
+[2.13.2]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.13.2
 [2.13.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.13.1
 [2.13.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.13.0
 [2.12.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.12.0

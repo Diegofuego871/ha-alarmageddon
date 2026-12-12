@@ -103,8 +103,8 @@ export const P = {
   // gleich): fileIn = eine Datei kommt herein (Importieren, Ton hochladen, Planbild wählen), fileOut = eine Datei geht hinaus (Exportieren, Backup
   // herunterladen, CSV exportieren). Nie die Winkel arrowDown/arrowUp dafür (sie bedeuten Menü oder Verschieben) und nie ein anderes Datei-Symbol.
   // Viereck mit Pfeil (seit 2.10.0, Wunsch des Nutzers 2026-12-12: das kennt man vom Teilen): hinein = importieren, hinaus = exportieren
-  fileIn: "M11,2H13V11.17L14.59,9.59L16,11L12,15L8,11L9.41,9.59L11,11.17V2ZM5,10H8V12H5V20H19V12H16V10H19A2,2 0 0,1 21,12V20A2,2 0 0,1 19,22H5A2,2 0 0,1 3,20V12A2,2 0 0,1 5,10Z",
-  fileOut: "M12,2L8,6L9.41,7.41L11,5.83V15H13V5.83L14.59,7.41L16,6L12,2ZM5,10H8V12H5V20H19V12H16V10H19A2,2 0 0,1 21,12V20A2,2 0 0,1 19,22H5A2,2 0 0,1 3,20V12A2,2 0 0,1 5,10Z",
+  fileIn: "M11,2H13V14.17L14.59,12.59L16,14L12,18L8,14L9.41,12.59L11,14.17V2ZM5,10H8V12H5V20H19V12H16V10H19A2,2 0 0,1 21,12V20A2,2 0 0,1 19,22H5A2,2 0 0,1 3,20V12A2,2 0 0,1 5,10Z",
+  fileOut: "M12,2L8,6L9.41,7.41L11,5.83V18H13V5.83L14.59,7.41L16,6L12,2ZM5,10H8V12H5V20H19V12H16V10H19A2,2 0 0,1 21,12V20A2,2 0 0,1 19,22H5A2,2 0 0,1 3,20V12A2,2 0 0,1 5,10Z",
   calendar: "M19,19H5V8H19M16,1V3H8V1H6V3H5C3.89,3 3,3.89 3,5V19A2,2 0 0,0 5,21H19A2,2 0 0,0 21,19V5C21,3.89 20.1,3 19,3H18V1M17,12H12V17H17V12Z",
   // Routinen (1.44.0): Auslöser Zeitplan und Gerätearten
   clock: "M12,20A8,8 0 0,0 20,12A8,8 0 0,0 12,4A8,8 0 0,0 4,12A8,8 0 0,0 12,20M12,2A10,10 0 0,1 22,12A10,10 0 0,1 12,22C6.47,22 2,17.5 2,12A10,10 0 0,1 12,2M12.5,7V12.25L17,14.92L16.25,16.15L11,13V7H12.5Z",
