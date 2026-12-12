@@ -647,7 +647,7 @@ for (const mobile of [false, true]) {
   const f3 = await s.ev("return r.host.planEdit.floor().model");
   check(`${tag}: Drehen der Vorschau ändert den Blickwinkel im Entwurf nicht`, !f3.cam, J(f3.cam));
   const ob = await s.ev("const b=r.querySelector('[data-pe=m3-open]').getBoundingClientRect(), p=r.querySelector('.ag-p3-open').getBoundingClientRect(); return { l: b.left - p.left, w: b.width / p.width, fits: b.width >= r.querySelector('[data-pe=m3-open]').scrollWidth - 1 }");
-  check(`${tag}: "3D-Modell bearbeiten" linksbündig, halb so breit (oder so breit wie sein Text)`, Math.abs(ob.l) < 1 && ob.w > 0.45 && ob.w < (mobile ? 0.56 : 0.8) && ob.fits, J(ob));
+  check(`${tag}: "3D-Modell bearbeiten" linksbündig, halb so breit (oder so breit wie sein Text)`, Math.abs(ob.l) < 1 && ob.w > 0.45 && ob.w < (mobile ? 0.52 : 0.8) && ob.fits, J(ob));
 
   // ----- Fenster "3D-Modell bearbeiten" (2.3.0, Mockup plan-3d-v2, Variante A) -----
   await s.tap('[data-pe="m3-open"]');
@@ -983,7 +983,8 @@ for (const mobile of [false, true]) {
   await s.waitFor("return !!r.querySelector('.ag-pl-card [data-pl-3d] canvas') && r.host.plan.geoState(r.host.plan.current())==='ready'", 8000);
   await s.page.waitForTimeout(400);
   a = await st();
-  check(`${tag}: ein neuer Standard aus dem Editor gilt wieder (die eigene gemerkte Ansicht beruhte auf dem alten)`, a.mode === "3d" && J(a.cam) === J(f3.cam), J(a));
+  // Seit 2.12.1 legt der Editor keinen Blickwinkel mehr fest ("Blickwinkel übernehmen" entfernt): die Ansicht bleibt in 3D
+  check(`${tag}: nach dem Speichern bleibt die Ansicht in 3D`, a.mode === "3d", J(a));
   const d3 = await s.ev("const d=r.host.plan._d3; return { drawn: d.boxes.filter((b)=>b[7]).length, low: d.boxes.filter((b)=>b[5] < d.top * 0.6).length, win: d.anim.filter((x)=>x.type==='window').length }");
   check(`${tag}: die Ansicht zeigt die gezeichnete Wand, den niedrigen Zug, und das Fenster ohne Sensor bewegt sich nicht`, d3.drawn === 1 && d3.low > 5 && d3.win === 0, J(d3));
 

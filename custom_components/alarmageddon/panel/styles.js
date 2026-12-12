@@ -3064,7 +3064,7 @@ dialog.ag-dlg#ag-plmark { width: min(560px, calc(100vw - 24px)); }
 .ag-p3-open { display: grid; gap: 6px; margin-top: 12px; }
 .ag-p3-open .ag-btn { justify-content: center; border-radius: 12px; }
 /* "3D-Modell bearbeiten" (2.12.1, Wunsch des Nutzers 2026-12-12): halb so breit und linksbündig wie die übrigen Einstellungen, nie schmaler als sein Text */
-.ag-p3-open .ag-p3-openbtn { justify-self: start; width: 50%; min-width: max-content; }
+.ag-p3-open .ag-p3-openbtn { justify-self: start; width: 50%; min-width: max-content; } /* am Handy mit kurzem Text, damit er in die Hälfte passt */
 :host(:not([narrow])) dialog#ag-pl3d[open] > .ag-dlg-body.ag-p3 { display: flex; flex-direction: column; flex: 1 1 auto; overflow: hidden; padding-bottom: 14px; }
 .ag-p3-work { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(320px, 400px); gap: 14px; margin-top: 12px; }
 .ag-p3-rail { align-self: start; }
