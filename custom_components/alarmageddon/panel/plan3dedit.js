@@ -188,7 +188,7 @@ export class Plan3dEditUi {
     // Am Handy folgt die Höhe der Karte der Form des Modells (_fitHeight); sie steht schon im HTML, sonst sprünge sie bei jedem Zeichnen
     const vpH = this.narrow && this._vpH ? `;height:${this._vpH}px;aspect-ratio:auto;max-height:none` : "";
     const mapBox = this.narrow
-      ? `<div class="ag-p3-vp" data-p3-vp style="--p3h:${f.h}${vpH}"><div data-p3-slot="map"></div>${spinner}</div><div class="ag-p3-underrow">${zoom}</div>${this.tool === "crop" && !this.linking ? this._cropCallout() : `<p class="ag-t2 ag-small ag-p3-under" role="status">${t(this._hintKey())}</p>`}`
+      ? `<div class="ag-p3-vp" data-p3-vp style="--p3h:${f.h}${vpH}"><div data-p3-slot="map"></div>${spinner}</div><div class="ag-p3-underrow">${zoom}<button class="ag-p3-mini" data-p3="pane" data-v="3d" title="${t("p3View3d")}" aria-label="${t("p3View3d")}"><div data-p3-slot="prev"></div><span class="ag-p3-minitag">${ic("cube", 14)}3D</span></button></div>${this.tool === "crop" && !this.linking ? this._cropCallout() : `<p class="ag-t2 ag-small ag-p3-under" role="status">${t(this._hintKey())}</p>`}`
       : `<div class="ag-p3-vp" data-p3-vp style="--p3h:${f.h}"><div data-p3-slot="map"></div>${spinner}${hint}${zoom}</div>`;
     const prevBox = `<div class="ag-p3-prev" data-p3-prev style="aspect-ratio: 1000 / ${f.h}"><div data-p3-slot="prev"></div><span class="ag-p3-tag">${t("p3PrevTag")}</span></div>`;
     const side = `${this._selHtml(M)}${this._detectHtml(M)}${this._legendHtml()}`;
@@ -352,6 +352,7 @@ export class Plan3dEditUi {
       <div class="ag-p3-row"><span class="ag-p3-lab">${t("p3Walls")}</span><div class="ag-seg small" role="tablist" data-seg="p3thin"><button role="tab" data-p3="thin" data-v="0" class="${thin ? "" : "on"}" aria-selected="${!thin}">${ic("cube", 18)}<span>${t("p3Thin0")}</span></button><button role="tab" data-p3="thin" data-v="1" class="${thin ? "on" : ""}" aria-selected="${thin}">${ic("poly", 18)}<span>${t("p3Thin1")}</span></button></div></div>
       <p class="ag-t2 ag-small">${t("p3ThinHint")}</p>
       ${st ? `<div class="ag-pl-m3stats" data-p3-part="stats">${t("pl3dStats", { walls: st.walls, doors: st.doors, windows: st.windows, passes: st.passes })} · ${t("pl3dHidden", { count: st.hidden })} · ${t("p3DrawnCount", { count: st.drawn })}</div>` : ""}
+      ${M ? this.p3.quality(M).map((code) => `<div class="ag-pl-note warn ag-p3-q" data-q="${code}">${ic("alert", 18)}<span>${t(`p3Q_${code}`)}</span></div>`).join("") : ""}
       ${M ? `<div class="ag-p3-row"><span class="ag-p3-lab">${t("p3ScaleTitle")}</span></div>
       <p class="ag-t2 ag-small" data-p3-part="scale">${t(M.scaled ? "p3ScaleManual" : M.doors ? "p3ScaleDoor" : "p3ScaleGuess", { m: this._m(1000 * M.mpu) })}</p>
       <div class="ag-p3-btns"><button class="ag-btn ${this.placing === "scale" ? "on" : ""}" data-p3="scale-pick" aria-pressed="${this.placing === "scale"}">${ic("height", 18)}${t("p3ScalePick")}</button><button class="ag-btn" data-p3="scale-reset" ${this.draft.scale ? "" : "disabled"}>${ic("reset", 18)}${t("p3ScaleReset")}</button></div>` : ""}
@@ -422,6 +423,8 @@ export class Plan3dEditUi {
         });
         c.addEventListener("pointerdown", (e) => {
           if (e.pointerType === "mouse" && e.button > 2) return;
+          cancelAnimationFrame(this._lookRaf || 0); // eine Geste hält die Drehung zur Auswahl an
+          this._lookRaf = 0;
           this._orbit.down(e);
           try { c.setPointerCapture(e.pointerId); } catch { /* ohne Festhalten */ }
         });
@@ -471,7 +474,8 @@ export class Plan3dEditUi {
     const [x0, y0, x1, y1] = this._contentBox(M);
     const top = vp.getBoundingClientRect().top - body.getBoundingClientRect().top + body.scrollTop;
     // Beim Zuschneiden bleibt Platz für Zoomleiste und Hinweis unter der Karte, damit man sofort sieht, was zu tun ist (2.6.1)
-    const room = body.clientHeight - top - 10 - (this.tool === "crop" ? 215 : 0);
+    // Unter der Karte bleiben am Handy immer Zoomleiste und die kleine 3D-Vorschau sichtbar (2.11.0)
+    const room = body.clientHeight - top - 10 - (this.tool === "crop" ? 215 : 82);
     const want = Math.round(clamp(w * ((y1 - y0) / (x1 - x0)) * 1.04, 260, Math.max(260, room)));
     if (Math.abs(want - this._vpH) <= 2) return false; // nie eine Schleife, auch wenn der Platz fehlt
     this._vpH = want;
@@ -1284,6 +1288,36 @@ export class Plan3dEditUi {
       else this.sel = { type: "piece", i: hit.index, whole: chain.length > 1 };
     } else this.sel = { type: hit.type, i: hit.index };
     this.render();
+    this._lookAtSel();
+  }
+
+  // Die Vorschau dreht sich zur Auswahl (2.11.0): sie liegt danach hinten, die Wände davor zeichnet der Wandmodus blass. Nur wenn sie sonst vorn läge
+  // (mehr als 75 Grad daneben); eine Geste in der Vorschau hält die Drehung an
+  _lookAtSel() {
+    const M = this.model();
+    const f = this.floor();
+    const s = this.sel;
+    if (!M || !f || !s || !this.scene?.ok) return;
+    const r = s.type === "piece" ? M.pieces[s.i] : s.type === "opening" ? M.openings[s.i] : s.type === "drawn" ? M.drawn?.[s.i] : null;
+    if (!r) return;
+    const { fwd } = this.p3.tfFwd(f.tf, f.h);
+    const [sx, sy] = fwd((r.x0 + r.x1) / 2, (r.y0 + r.y1) / 2);
+    const box = this.p3.viewBox(f.tf, f.h, this.draft.crop) || [-500, -f.h / 2, 500, f.h / 2];
+    const want = this.p3.faceAngle((box[0] + box[2]) / 2 + 500, (box[1] + box[3]) / 2 + f.h / 2, sx, sy);
+    if (want === null) return;
+    const turn = this.p3.turnTo(this.cam.a, want);
+    if (Math.abs(turn) < 75) return;
+    cancelAnimationFrame(this._lookRaf || 0);
+    this._orbit?.stop();
+    const from = this.cam.a, t0 = performance.now();
+    const step = () => {
+      const p = Math.min(1, (performance.now() - t0) / 450);
+      const e = p * p * (3 - 2 * p);
+      this.cam = this.p3.clampCam({ ...this.cam, a: from + turn * e });
+      this._drawPrev(true);
+      this._lookRaf = p < 1 ? requestAnimationFrame(step) : 0;
+    };
+    this._lookRaf = requestAnimationFrame(step);
   }
 
   // Entfernen per Tipp: ein Zug (oder ein einzelnes Stück) wird ausgeblendet, ein ausgeblendeter kommt zurück, eine gezeichnete Wand wird gelöscht
@@ -1382,12 +1416,8 @@ export class Plan3dEditUi {
     // Gewählte Wände in der Akzentfarbe: dieselben Quader, als "sel" gezeichnet
     const sel = this.sel;
     const { pieces: pieceSel, walls: wallSel } = this._selSets(M);
-    const visible = M.pieces.map((p, i) => (p.hidden ? -1 : i)).filter((i) => i >= 0);
-    visible.forEach((pi, k) => { if (pieceSel.has(pi)) list[k] = [...list[k].slice(0, 6), "sel", list[k][7]]; });
-    for (const wi of wallSel) {
-      const at = list.length - (M.drawn || []).length + wi;
-      if (list[at]) list[at] = [...list[at].slice(0, 6), "sel", list[at][7]];
-    }
+    // Die Herkunft jedes Quaders steht in seinem neunten Feld (ein aufgeschnittenes Stück ergibt mehrere)
+    list.forEach((b, k) => { if (pieceSel.has(b[8]?.p) || wallSel.has(b[8]?.w)) list[k] = [...b.slice(0, 6), "sel", b[7]]; });
     const hs = p3.heights(M, wallCm);
     const { k } = p3.tfFwd(f.tf, f.h);
     const box = p3.viewBox(f.tf, f.h, this.draft.crop);

@@ -3070,8 +3070,8 @@ dialog.ag-dlg#ag-plmark { width: min(560px, calc(100vw - 24px)); }
 .ag-p3-vp { position: relative; min-height: 0; border: 1px solid var(--ag-divider); border-radius: 18px; overflow: hidden; background: var(--ag-card); }
 :host([narrow]) .ag-p3-vp { flex: none; aspect-ratio: 1000 / var(--p3h); max-height: 64vh; min-height: 260px; margin: 10px -10px 0; }
 .ag-p3-map { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: crosshair; }
-.ag-p3-hint { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); max-width: calc(100% - 24px); box-sizing: border-box; background: rgba(31, 35, 40, .84); color: #fff; border-radius: 14px; padding: 6px 12px; font-size: 12.5px; line-height: 1.35; text-align: center; pointer-events: none; }
-:host([narrow]) .ag-p3-hint { font-size: 12px; top: 8px; }
+.ag-p3-hint { position: absolute; right: 10px; bottom: 10px; max-width: calc(100% - 230px); box-sizing: border-box; background: rgba(31, 35, 40, .84); color: #fff; border-radius: 14px; padding: 6px 12px; font-size: 12.5px; line-height: 1.35; text-align: left; pointer-events: none; } /* seit 2.11.0 für jedes Werkzeug unten rechts: nie auf den Wänden am oberen Rand */
+:host([narrow]) .ag-p3-hint { font-size: 12px; }
 .ag-p3-hint.crop { top: auto; bottom: 10px; left: auto; right: 10px; transform: none; max-width: calc(100% - 230px); text-align: left; }
 .ag-p3-callout { display: flex; align-items: center; gap: 10px; margin: 8px 0 0; padding: 10px 12px; border-radius: 14px; background: var(--ag-primary-soft); border: 1px solid var(--ag-primary); font-size: 13px; line-height: 1.35; }
 .ag-p3-callout > svg { flex: none; color: var(--ag-primary); }
@@ -3081,7 +3081,12 @@ dialog.ag-dlg#ag-plmark { width: min(560px, calc(100vw - 24px)); }
 .ag-p3-zoom b { min-width: 54px; text-align: center; font-size: 13px; }
 .ag-p3-zoom .ag-iconbtn { width: 32px; height: 32px; min-width: 32px; padding: 0; border-radius: 8px; }
 .ag-p3-under { margin: 8px 2px 0; }
-.ag-p3-underrow { display: flex; justify-content: flex-start; margin-top: 8px; }
+.ag-p3-underrow { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 8px; }
+/* Kleine 3D-Vorschau neben der Zoomleiste (Handy, 2.11.0): dieselbe Zeichenfläche wie der Reiter "3D", ein Tipp wechselt dorthin */
+.ag-p3-mini { position: relative; flex: none; width: 88px; height: 64px; padding: 0; border: 1px solid var(--ag-divider); border-radius: 12px; overflow: hidden; background: linear-gradient(180deg, color-mix(in srgb, var(--ag-primary) 5%, var(--ag-card)), var(--ag-card)); cursor: pointer; }
+.ag-p3-mini > canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.ag-p3-minitag { position: absolute; left: 5px; bottom: 5px; display: inline-flex; align-items: center; gap: 3px; background: var(--ag-card); border: 1px solid var(--ag-divider); border-radius: 999px; padding: 1px 7px; font-size: 11px; color: var(--ag-text2); pointer-events: none; }
+.ag-p3-q { margin: 0; }
 .ag-p3-underrow > .ag-p3-zoom { position: static; }
 .ag-p3-wait { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); }
 .ag-p3-side { display: flex; flex-direction: column; gap: 12px; min-height: 0; overflow: auto; scrollbar-width: thin; padding-right: 2px; }

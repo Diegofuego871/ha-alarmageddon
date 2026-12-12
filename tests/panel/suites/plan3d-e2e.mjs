@@ -404,6 +404,26 @@ const kinds = (m) => m.openings.map((o) => o.kind).sort().join(",");
   check("Kern Blick: wer schon weiter hineingezoomt hat, wird nicht hinausgezoomt", M.focusCam({ a: 0, t: 45, z: 2500 }, 10, 10, 1).z === 2500);
 }
 
+// ----- Teil 1g: Hinweise zur Erkennung, Drehung zur Auswahl, Herkunft der Quader (2.11.0) -----
+{
+  const wall = (x0, y0, x1, y1) => ({ x0, y0, x1, y1 });
+  const house = { pieces: [wall(0, 0, 400, 10), wall(0, 10, 10, 300), wall(390, 10, 400, 300), wall(0, 300, 400, 310)], openings: [{ x0: 100, y0: 0, x1: 140, y1: 10, horiz: true, auto: "door", kind: "door", len: 40 }], mpu: 0.02, doors: 1, thick: 10 };
+  check("Kern Hinweise: ein Haus mit Tür braucht keinen Hinweis", M.quality(house).length === 0, J(M.quality(house)));
+  check("Kern Hinweise: ohne Tür ist der Massstab nur geschätzt (ausser er ist von Hand gesetzt)", M.quality({ ...house, doors: 0 }).includes("noscale") && !M.quality({ ...house, doors: 0, scaled: true }).includes("noscale"));
+  check("Kern Hinweise: kaum Wände (ausgeblendete zählen nicht, gezeichnete schon); dann kein zweiter Hinweis auf fehlende Öffnungen", J(M.quality({ ...house, pieces: [wall(0, 0, 400, 10)], openings: [] })) === J(["nowalls"]) && !M.quality({ ...house, pieces: house.pieces.map((q) => ({ ...q, hidden: true })), drawn: [{}, {}, {}, {}] }).includes("nowalls") && M.quality({ ...house, pieces: house.pieces.map((q) => ({ ...q, hidden: true })) }).includes("nowalls"));
+  check("Kern Hinweise: keine Öffnung (eine zur Wand gemachte zählt nicht)", M.quality({ ...house, openings: [] }).includes("noopenings") && M.quality({ ...house, openings: [{ ...house.openings[0], kind: "wall" }] }).includes("noopenings"));
+  const many = Array.from({ length: 60 }, (_, i) => wall(i * 12, 500, i * 12 + 8, 508));
+  check("Kern Hinweise: sehr viele kleine Stücke (Möbel, Schraffur)", M.quality({ ...house, pieces: [...house.pieces, ...many] }).includes("noisy") && !M.quality(house).includes("noisy") && M.quality(null).length === 0);
+  // Drehung zur Auswahl: die Kamera steht danach auf der anderen Seite der Mitte
+  const near = (a, b) => Math.abs(M.turnTo(a, b)) < 1e-6;
+  check("Kern Auswahl: ein Punkt hinten (oben im Plan) wird von vorn gesehen (0 Grad), einer rechts von links (-90), einer in der Mitte gar nicht", near(M.faceAngle(500, 350, 500, 50), 0) && near(M.faceAngle(500, 350, 900, 350), -90) && near(M.faceAngle(500, 350, 500, 650), 180) && M.faceAngle(500, 350, 505, 352) === null);
+  check("Kern Auswahl: der kürzeste Weg der Drehung (nie über 180 Grad)", M.turnTo(170, -170) === 20 && M.turnTo(-170, 170) === -20 && M.turnTo(0, 90) === 90 && M.turnTo(10, 10) === 0);
+  // Herkunft der Quader: ein aufgeschnittenes Stück ergibt mehrere Quader mit derselben Nummer
+  const cutm = M.applyFixes(house, { ops: [[200, 0, 260, 10, "door"]], walls: [[50, 150, 350, 150, 8]] });
+  const bx = M.boxes(cutm, 250);
+  check("Kern Herkunft: jeder Wandquader nennt sein Wandstück oder seine gezeichnete Wand, auch nach dem Aufschneiden", bx.filter((b) => b[8]?.p === 0).length === 2 && bx.filter((b) => b[8]?.p === 1).length === 1 && bx.filter((b) => b[8]?.w === 0).length === 1 && bx.filter((b) => b[6] === "wall" && b[4] === 0).every((b) => b[8]), J(bx.map((b) => b[8] || null)));
+}
+
 // ----- Teil 2 und 3: Ansicht und Editor im Nachbau -----
 const browser = await launch(["--enable-unsafe-swiftshader"]);
 for (const mobile of [false, true]) {
@@ -617,7 +637,7 @@ for (const mobile of [false, true]) {
     const tall = await s.ev("const p=r.host.plan3dEdit; const vp=r.querySelector('[data-p3-vp]').getBoundingClientRect(), bar=r.querySelector('.ag-p3-tbar').getBoundingClientRect(); return { h: vp.height, gap: bar.top - vp.bottom, z: p.view.z }");
     await s.ev("const p=r.host.plan3dEdit; p._contentBox=p.__box; delete p.__box; p._fitted=false; p._vpH=0; p.render(); return 1");
     await s.page.waitForTimeout(500);
-    check(`${tag}: Fenster am Handy: ein hoher Grundriss füllt die Höhe bis zur Werkzeugleiste und ist hineingezoomt`, tall.h > 420 && tall.gap >= 0 && tall.gap < 30 && tall.z > 1.5, J(tall));
+    check(`${tag}: Fenster am Handy: ein hoher Grundriss füllt die Höhe bis auf die Zeile mit Zoomleiste und kleiner 3D-Vorschau (2.11.0) und ist hineingezoomt`, tall.h > 380 && tall.gap >= 0 && tall.gap < 100 && tall.z > 1.5, J(tall));
   }
   const at = (x, y) => s.ev(`const c=r.querySelector('canvas.ag-p3-map'); c.scrollIntoView({block:'nearest'}); const b=c.getBoundingClientRect(); const o=frameElement?frameElement.getBoundingClientRect():{left:0,top:0}; const t=r.host.plan3dEdit._xf(); return [b.left+o.left+t.ox+${x}*t.s, b.top+o.top+t.oy+${y}*t.s]`);
   const jumps = [];
@@ -814,6 +834,35 @@ for (const mobile of [false, true]) {
   check(`${tag}: das Ende einer gewählten gezeichneten Wand lässt sich ziehen (das andere bleibt, ein Schritt, die Wand bleibt gewählt)`, w9.w[0] === 300 && w9.w[1] === 300 && Math.abs(w9.w[2] - 560) < 10 && Math.abs(w9.w[3] - 360) < 10 && w9.w[4] === 8 && w9.undo === 1 && !w9.live && w9.sel?.type === "drawn", J(w9));
   await s.tap('[data-p3="undo"]');
   check(`${tag}: Rückgängig stellt das Wandende zurück`, J(await s.ev("return r.host.plan3dEdit.draft.walls[0]")) === J([300, 300, 500, 300, 8]));
+  // ----- 2.11.0: Hinweis nie auf den Wänden, kleine 3D-Vorschau am Handy, Drehung zur Auswahl, Hinweise zur Erkennung -----
+  await s.ev("const p=r.host.plan3dEdit; p.draft=JSON.parse(p.base); p.undo=[]; p.redo=[]; p.sel=null; p.tool='select'; p.pane='map'; p.render(); return 1");
+  await s.page.waitForTimeout(300);
+  if (!mobile) {
+    const hp = await s.ev("const h=r.querySelector('#ag-pl3d .ag-p3-hint').getBoundingClientRect(), v=r.querySelector('#ag-pl3d [data-p3-vp]').getBoundingClientRect(), z=r.querySelector('#ag-pl3d .ag-p3-zoom').getBoundingClientRect(); return { low: h.top > v.top + v.height * 0.6, in: h.right <= v.right && h.bottom <= v.bottom, free: h.left >= z.right - 1 }");
+    check(`${tag}: der Hinweis steht bei jedem Werkzeug unten rechts auf der Karte (nie oben auf den Wänden), neben der Zoomleiste`, hp.low && hp.in && hp.free, J(hp));
+  } else {
+    const mini = await s.ev("const m=r.querySelector('#ag-pl3d .ag-p3-mini'); const c=m&&m.querySelector('canvas'); const b=m&&m.getBoundingClientRect(); const tb=r.querySelector('#ag-pl3d .ag-p3-tbar').getBoundingClientRect(); const vp=r.querySelector('#ag-pl3d [data-p3-vp]').getBoundingClientRect(); return { there: !!c, w: b?.width, visible: !!b && b.bottom <= tb.top + 1, below: !!b && b.top >= vp.bottom - 1, pe: c ? getComputedStyle(c).pointerEvents : '' }");
+    check(`${tag}: neben der Zoomleiste steht eine kleine 3D-Vorschau (unter der Karte, ohne Rollen sichtbar, sie nimmt keine Geste an)`, mini.there && mini.w >= 80 && mini.visible && mini.below && mini.pe === "none", J(mini));
+    await s.tap('#ag-pl3d .ag-p3-mini');
+    check(`${tag}: ein Tipp auf die kleine Vorschau wechselt zum Reiter "3D" (dieselbe Zeichenfläche)`, await s.waitFor("const p=r.host.plan3dEdit; return p.pane==='3d' && !!r.querySelector('#ag-pl3d [data-p3-prev] canvas') && !r.querySelector('#ag-pl3d .ag-p3-mini')"));
+    await s.tap('#ag-pl3d [data-p3="pane"][data-v="map"]');
+    await s.page.waitForTimeout(300);
+  }
+  // Drehung zur Auswahl: eine Wand vorn (unten im Plan) holt die Kamera auf die andere Seite
+  await s.ev("const p=r.host.plan3dEdit; p.cam=p.p3.clampCam({ a: 0, t: 50, z: 1000 }); p._drawPrev(true); return 1");
+  const low = await s.ev("const M=r.host.plan3dEdit.model(); const H=r.host.plan3dEdit.floor().h; const q=M.pieces.filter((x)=>x.x1-x.x0>200&&x.y1-x.y0<30).sort((a,b)=>b.y0-a.y0)[0]; return [(q.x0+q.x1)/2, (q.y0+q.y1)/2, H]");
+  await tapAt(low[0], low[1]);
+  await s.page.waitForTimeout(900);
+  const la = await s.ev("const p=r.host.plan3dEdit; return { a:p.cam.a, sel:p.sel?.type, raf:p._lookRaf||0 }");
+  check(`${tag}: eine gewählte Wand vorn dreht die Vorschau auf die andere Seite (sie liegt danach hinten, gut sichtbar)`, la.sel === "piece" && Math.abs(Math.abs(la.a) - 180) < 40 && !la.raf, J(la));
+  const a1 = la.a;
+  await tapAt(low[0] + 40, low[1]);
+  await s.page.waitForTimeout(700);
+  check(`${tag}: liegt die Auswahl schon gut sichtbar, dreht nichts mehr`, Math.abs((await s.ev("return r.host.plan3dEdit.cam.a")) - a1) < 0.5);
+  // Hinweise zur Erkennung: mit einem winzigen Zuschnitt ohne Wände steht der passende Hinweis im Kapitel "Erkennung"
+  check(`${tag}: das Beispiel braucht keinen Hinweis zur Erkennung`, await s.ev("return r.querySelectorAll('#ag-pl3d .ag-p3-q').length === 0"));
+  await s.ev("const p=r.host.plan3dEdit; const M=p.model(); p.sel=null; p._edit((m)=>{ m.kinds=M.openings.map((o)=>[Math.round((o.x0+o.x1)/2), Math.round((o.y0+o.y1)/2), 'wall']); }); return 1");
+  check(`${tag}: bleibt keine Öffnung übrig, sagt das Kapitel "Erkennung", was zu tun ist (Tür oder Fenster einsetzen)`, await s.waitFor("const q=[...r.querySelectorAll('#ag-pl3d .ag-p3-q')]; return q.length === 1 && q[0].dataset.q==='noopenings' && q[0].textContent.trim().length > 20", 4000), await s.ev("return [...r.querySelectorAll('#ag-pl3d .ag-p3-q')].map((x)=>x.dataset.q).join()"));
   // Zurück auf den Stand beim Öffnen, die folgenden Prüfungen beginnen dort
   await s.ev("const p=r.host.plan3dEdit; p.draft=JSON.parse(p.base); p.undo=[]; p.redo=[]; p.sel=null; p.tool='select'; p.render(); return 1");
   await s.page.waitForTimeout(200);

@@ -664,7 +664,8 @@ export function boxes(model, wallCm = WALL_H_DEFAULT, o = M3, extra = {}) {
   // Von Hand gesetzte Öffnungen (2.9.0) schneiden ihre Lücke in die Wandstücke und in gerade gezeichnete Wände
   const cuts = model.openings.filter((op) => Number.isInteger(op.manual)).map((op) => fat(op));
   const cut = (r) => cuts.reduce((list, c) => list.flatMap((q) => minusRect(q, c)), [r]);
-  for (const p of model.pieces) if (!p.hidden) for (const r of cut(fat(p))) out.push([...r, 0, ownH(p.hcm, h), "wall"]);
+  // Das neunte Feld nennt die Herkunft ({ p: Wandstück } oder { w: gezeichnete Wand }): ein aufgeschnittenes Stück ergibt mehrere Quader (2.11.0)
+  model.pieces.forEach((p, i) => { if (!p.hidden) for (const r of cut(fat(p))) out.push([...r, 0, ownH(p.hcm, h), "wall", undefined, { p: i }]); });
   model.openings.forEach((op, i) => {
     const r = fat(op);
     if (op.kind === "wall") out.push([...r, 0, h.wall, "wall"]);
@@ -679,11 +680,39 @@ export function boxes(model, wallCm = WALL_H_DEFAULT, o = M3, extra = {}) {
   for (const w of model.drawn || []) {
     const xs = w.corners.map((c) => c[0]), ys = w.corners.map((c) => c[1]);
     const box = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
-    if (cuts.length && (w.x0 === w.x1 || w.y0 === w.y1)) for (const r of cut(box)) out.push([...r, 0, ownH(w.hcm, h), "wall"]);
-    else out.push([...box, 0, ownH(w.hcm, h), "wall", w.corners]);
+    if (cuts.length && (w.x0 === w.x1 || w.y0 === w.y1)) for (const r of cut(box)) out.push([...r, 0, ownH(w.hcm, h), "wall", undefined, { w: w.i }]);
+    else out.push([...box, 0, ownH(w.hcm, h), "wall", w.corners, { w: w.i }]);
   }
   return out;
 }
+
+// Hinweise zur Qualität der Erkennung (2.11.0): Kennungen, die das Fenster als Text mit dem passenden nächsten Schritt zeigt.
+// "noscale": keine Tür und kein Massstab von Hand; "nowalls": kaum Wände; "noisy": sehr viele kleine Stücke (Möbel, Schraffur); "noopenings": keine Öffnung
+export const QUALITY = { FEW: 4, MANY: 350, SMALL: 14, SMALL_SHARE: 0.6 };
+export function quality(model, o = QUALITY) {
+  if (!model) return [];
+  const out = [];
+  const P = model.pieces.filter((p) => !p.hidden);
+  if (!model.doors && !model.scaled) out.push("noscale");
+  if (P.length + (model.drawn || []).length < o.FEW) out.push("nowalls");
+  else {
+    const small = P.filter((p) => Math.max(p.x1 - p.x0, p.y1 - p.y0) < o.SMALL).length;
+    if (P.length > o.MANY || (P.length >= 40 && small / P.length > o.SMALL_SHARE)) out.push("noisy");
+  }
+  if (!model.openings.some((op) => op.kind !== "wall") && !out.includes("nowalls")) out.push("noopenings");
+  return out;
+}
+
+// Von wo schaut die Kamera, damit ein Punkt (sx, sy) gut zu sehen ist? Von der gegenüberliegenden Seite der Mitte (cx, cy): der Punkt liegt dann hinten,
+// die Wände davor zeichnet der Wandmodus "vorne durchsichtig" ohnehin blass. Ergebnis: Drehung in Grad; null, wenn der Punkt in der Mitte liegt
+export function faceAngle(cx, cy, sx, sy) {
+  const dx = sx - cx, dy = sy - cy;
+  if (Math.hypot(dx, dy) < 20) return null;
+  return (Math.atan2(-dx, -dy) * 180) / Math.PI;
+}
+
+// Kürzester Weg von einer Drehung zur anderen (Grad, -180..180)
+export const turnTo = (from, to) => ((((to - from) % 360) + 540) % 360) - 180;
 
 // Grösse eines Modells für die Kennzahlen im Editor
 export function stats(model) {

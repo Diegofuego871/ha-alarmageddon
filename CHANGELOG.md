@@ -7,6 +7,22 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.11.0] - 2026-12-12
+
+### Added
+
+- **"Edit 3D model": hints on the detection.** The chapter "Detection" says when the result needs help and what to do: no door found (the scale is only a guess: "Measure"), hardly any walls ("Thin lines too" or draw them), very many small pieces such as furniture or hatching ("Crop" or "Remove"), no doors or windows ("Insert door or window").
+- **"Edit 3D model" on the phone: a small 3D preview next to the zoom bar** under the map, so that you see the effect of a correction without switching; a tap opens the tab "3D". The map is a little lower for it; nothing lies on the map.
+- **"Edit 3D model": the preview turns to the selection.** If a chosen wall, opening or drawn wall would lie at the front, the preview turns so that it lies at the back, where the walls in front are drawn faintly; a gesture in the preview stops the turn.
+
+### Changed
+
+- **"Edit 3D model" on the computer: the hint stands at the bottom right of the map for every tool**, next to the zoom bar; so far it lay at the top over the walls.
+
+### Fixed
+
+- "Edit 3D model": a chosen wall with an opening inserted by hand is highlighted completely in the preview (each box of the model now names the wall it comes from).
+
 ## [2.10.0] - 2026-12-12
 
 ### Added
@@ -4166,6 +4182,7 @@ First pre-release: the alarm core with Apple HomeKit support. The graphical setu
 - **Restart:** state, delays and alarm continue after a restart or when the options change. An entry delay that ran out during the restart becomes an alarm. A sensor that comes back from "unavailable" as open does not trigger.
 - **Languages:** English and German.
 
+[2.11.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.11.0
 [2.10.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.10.0
 [2.9.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.9.0
 [2.8.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.8.0
