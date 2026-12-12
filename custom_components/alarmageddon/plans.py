@@ -597,8 +597,8 @@ def _model_op(item: Any, height: int, path: str) -> list[Any]:
     """Von Hand gesetzte Öffnung (2.9.0): [x0, y0, x1, y1, Art], ein Rechteck in einer Wand; nie ohne Fläche, nie eine freie Art."""
     if not isinstance(item, list) or len(item) != 5:
         raise PlanError("invalid_plan", path)
-    _model_xy(item[0], item[1], height, path)
-    _model_xy(item[2], item[3], height, path)
+    for corner in ((item[0], item[1]), (item[2], item[3])):
+        _model_xy(corner[0], corner[1], height, path)
     if item[2] - item[0] < MODEL_OP_MIN or item[3] - item[1] < MODEL_OP_MIN:
         raise PlanError("invalid_plan", path)
     if not isinstance(item[4], str) or item[4] not in MODEL_OP_KINDS:
