@@ -25,7 +25,8 @@ def test_every_module_of_the_panel_is_preloaded() -> None:
     # card.js und plancard.js gehören nicht zum Panel: Home Assistant lädt card.js für die Dashboard-Karten selbst, die Karte "Plan" (1.151.0)
     # holt ihr Modul erst, wenn ein Dashboard sie zeigt
     # entry.js und frame.js sind der Einstieg selbst (2.0.0): sie laufen vor der Liste
-    files = {path.stem for path in PANEL.glob("*.js")} - {"card", "plancard", "entry", "frame"}
+    # plan3dworker.js (2.12.0) läuft als Worker in einem eigenen Kontext: ein Vorabladen im Dokument nützte ihm nichts
+    files = {path.stem for path in PANEL.glob("*.js")} - {"card", "plancard", "entry", "frame", "plan3dworker"}
     assert _preloaded() == files
 
 

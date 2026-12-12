@@ -7,6 +7,12 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [2.12.0] - 2026-12-12
+
+### Geändert
+
+- **3D-Modell: die Erkennung rechnet im Hintergrund.** Wände und Öffnungen aus einem grossen Planbild zu rechnen dauerte spürbar, und das Panel stand solange still. Sie läuft jetzt in einem Hintergrund-Worker des Browsers; das Panel bleibt bedienbar. Kann der Browser den Worker nicht starten oder antwortet er nicht innert 20 Sekunden, rechnet das Panel wie bisher selbst, mit demselben Ergebnis. An den Server geht dafür weiterhin nichts.
+
 ## [2.11.0] - 2026-12-12
 
 ### Hinzugefügt
@@ -4182,6 +4188,7 @@ Erste Vorabversion: der Kern der Alarmanlage mit Unterstützung für Apple HomeK
 - **Neustart:** Zustand, Verzögerungen und Alarm laufen nach einem Neustart oder beim Ändern der Optionen weiter. Eine Eingangsverzögerung, die während des Neustarts abgelaufen ist, wird zum Alarm. Ein Sensor, der aus "nicht verfügbar" als offen zurückkommt, löst nicht aus.
 - **Sprachen:** Englisch und Deutsch.
 
+[2.12.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.12.0
 [2.11.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.11.0
 [2.10.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.10.0
 [2.9.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.9.0

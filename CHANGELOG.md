@@ -7,6 +7,12 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.12.0] - 2026-12-12
+
+### Changed
+
+- **3D model: the detection runs in the background.** Working out walls and openings from a large plan image took noticeable time, and the panel stood still meanwhile. It now runs in a background worker of the browser; the panel stays usable. If the browser cannot start the worker or it does not answer within 20 seconds, the panel calculates itself as before, with the same result. Nothing is sent to the server for it, as before.
+
 ## [2.11.0] - 2026-12-12
 
 ### Added
@@ -4182,6 +4188,7 @@ First pre-release: the alarm core with Apple HomeKit support. The graphical setu
 - **Restart:** state, delays and alarm continue after a restart or when the options change. An entry delay that ran out during the restart becomes an alarm. A sensor that comes back from "unavailable" as open does not trigger.
 - **Languages:** English and German.
 
+[2.12.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.12.0
 [2.11.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.11.0
 [2.10.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.10.0
 [2.9.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.9.0

@@ -458,6 +458,14 @@ for (const mobile of [false, true]) {
   const shown = await s.waitFor("return !!r.querySelector('.ag-pl-card [data-pl-3d] canvas')", 8000);
   check(`${tag}: ein Stockwerk mit 3D-Modell startet in 3D (Standard), die Zeichenfläche steht in der Karte`, shown, J(await st()));
   check(`${tag}: WebGL zeichnet (kein Rückfall auf 2D)`, await s.ev("return r.host.plan.scene?.ok === true"));
+  // 2.12.0 (Auftrag des Nutzers 2026-12-12): die Erkennung rechnet im Hintergrund (Worker); fällt er aus, rechnet der Hauptthread mit demselben Ergebnis
+  const via = await s.ev("const p=r.host.plan; const g=p.geo(p.current()); return { via:p._geoVia, n:g?.pieces.length, o:g?.openings.length, mpu:g?.mpu, no:!!p._noWorker }");
+  check(`${tag}: die Erkennung des Modells lief im Hintergrund (Worker), das Panel stand dafür nicht still`, via.via === "worker" && via.n > 5 && !via.no, J(via));
+  await s.ev("const p=r.host.plan; p._geos.clear(); p._noWorker=true; p.geo(p.current()); return 1");
+  await s.waitFor("const p=r.host.plan; return !!p.geo(p.current())", 8000);
+  const main = await s.ev("const p=r.host.plan; const g=p.geo(p.current()); return { via:p._geoVia, n:g?.pieces.length, o:g?.openings.length, mpu:g?.mpu }");
+  check(`${tag}: ohne Worker rechnet der Hauptthread selbst und kommt auf dasselbe Modell (Rückfall)`, main.via === "main" && main.n === via.n && main.o === via.o && main.mpu === via.mpu, J([via, main]));
+  await s.ev("const p=r.host.plan; p._noWorker=false; return 1");
   // 2.4.0 (Bildschirmfoto des Nutzers 2026-12-10: am Computer nutzte das Modell nur den Rahmen in der Form des Plans): die Fläche reicht bis an den Rand der Karte
   const wide = await s.ev("const v=r.querySelector('.ag-pl-card [data-pv-view]').getBoundingClientRect(), st=r.querySelector('.ag-pl-card [data-pl-3d]').getBoundingClientRect(), c=r.querySelector('.ag-pl-card'); const cs=getComputedStyle(c); const inner=c.clientWidth-parseFloat(cs.paddingLeft)-parseFloat(cs.paddingRight); return { st: st.width, view: v.width, inner, h: Math.abs(st.height - v.height), aspect: r.host.plan._aspect3d(r.host.plan._frame3d()), ratio: st.width / st.height }");
   if (mobile) check(`${tag}: 3D: die Fläche ist so breit wie der Rahmen`, Math.abs(wide.st - wide.view) < 2, J(wide));

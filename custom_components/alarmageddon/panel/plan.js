@@ -7,6 +7,7 @@
 const V = new URL(import.meta.url).search;
 const { ic, esc, DC, isLock, lockView, lockSvg, fmtStamp } = await import(`./common.js${V}`);
 const { normMonitor } = await import(`./monitor.js${V}`);
+const WORKER_MS = 20000; // so lange darf die Erkennung im Hintergrund brauchen, dann rechnet der Hauptthread selbst (2.12.0)
 const TIP_RULES_MAX = 3; // so viele Regeln stehen im Mini-Fenster, der Rest über "+N weitere" in der Sensoransicht
 const RULE_ORDER = { out: 0, on: 1, off: 2 };
 // Marke "Batterie schwach" (seit 1.140.1, Mockup plan-marken-v1, Variante A, Entscheid des Nutzers 2026-12-04): gefüllte liegende Batterie mit fast
@@ -1509,6 +1510,47 @@ export class PlanUi {
     return `${floor.image}|${floor.h}|${floor.model?.thin ? 1 : 0}|${(floor.model?.crop || []).join(",")}`;
   }
 
+  // Erkennung im Hintergrund (2.12.0): das Modell, null (nichts erkannt) oder undefined (kein Worker, Fehler oder keine Antwort in WORKER_MS:
+  // der Aufrufer rechnet dann selbst). Ein Worker für alle Stockwerke; nach einem Ausfall wird er nicht mehr versucht
+  _detectInWorker(gray, H, thin, crop) {
+    if (this._noWorker || typeof Worker !== "function") return Promise.resolve(undefined);
+    return new Promise((done) => {
+      let w = this._worker;
+      const fail = () => {
+        this._noWorker = true;
+        try { this._worker?.terminate(); } catch { /* schon weg */ }
+        this._worker = null;
+        for (const cb of (this._workerJobs || new Map()).values()) cb(undefined);
+        this._workerJobs = new Map();
+      };
+      try {
+        if (!w) {
+          w = this._worker = new Worker(new URL(`./plan3dworker.js${V}`, import.meta.url), { type: "module" });
+          this._workerJobs = new Map();
+          w.onmessage = (e) => {
+            const { id, model, failed } = e.data || {};
+            const cb = this._workerJobs.get(id);
+            if (!cb) return;
+            this._workerJobs.delete(id);
+            if (failed) fail();
+            cb(failed ? undefined : model || null);
+          };
+          w.onerror = () => fail();
+          w.onmessageerror = () => fail();
+        }
+        const id = (this._workerSeq = (this._workerSeq || 0) + 1);
+        const timer = setTimeout(() => { if (this._workerJobs.has(id)) fail(); }, WORKER_MS);
+        this._workerJobs.set(id, (model) => { clearTimeout(timer); done(model); });
+        // Eine Kopie der Zahlen geht hinüber: das Graubild bleibt hier für den Rückfall ganz
+        const data = new Uint8Array(gray.data);
+        w.postMessage({ id, gray: { ...gray, data }, W: 1000, H, thin, crop }, [data.buffer]);
+      } catch {
+        fail();
+        done(undefined);
+      }
+    });
+  }
+
   geo(floor) {
     if (!this.p3 || !floor?.image) return null;
     const key = this._geoKey(floor);
@@ -1521,9 +1563,16 @@ export class PlanUi {
     this._geos.set(key, { state: "loading" });
     (async () => {
       try {
-        const [{ grayOf }, { wallGrid, ROOMS }] = await Promise.all([import(`./planalign.js${V}`), import(`./planrooms.js${V}`)]);
-        const gray = this.p3.cropGray(await grayOf(url, 1000, floor.h), crop); // Zuschnitt (2.6.0): ausserhalb wird nichts erkannt
-        const model = this.p3.detectModel(wallGrid(gray, 1000, floor.h, thin ? { ...ROOMS, LONG: this.p3.M3.THIN_LONG } : ROOMS));
+        const { grayOf } = await import(`./planalign.js${V}`);
+        // Das Graubild liest der Hauptthread (nur er hat das Planbild), gerechnet wird im Hintergrund (2.12.0); fällt der Worker aus, hier
+        const gray = await grayOf(url, 1000, floor.h);
+        let model = await this._detectInWorker(gray, floor.h, thin, crop);
+        if (model === undefined) {
+          const { wallGrid, ROOMS } = await import(`./planrooms.js${V}`);
+          const img = this.p3.cropGray(gray, crop); // Zuschnitt (2.6.0): ausserhalb wird nichts erkannt
+          model = this.p3.detectModel(wallGrid(img, 1000, floor.h, thin ? { ...ROOMS, LONG: this.p3.M3.THIN_LONG } : ROOMS));
+          this._geoVia = "main";
+        } else this._geoVia = "worker";
         this._geos.set(key, model && model.pieces.length ? { state: "ready", model } : { state: "error" });
       } catch {
         this._geos.set(key, { state: "error" });

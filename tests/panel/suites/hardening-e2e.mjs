@@ -122,7 +122,7 @@ for (const lang of ["de", "en"]) {
     const arrows = await s.ev(`const d=(sel) => r.querySelector(sel + ' svg path')?.getAttribute('d') || '';
       return { exp: d('#ag-bklist [data-sys="export"]'), imp: d('#ag-bklist [data-sys="import"]'), row: d('#ag-bklist [data-sys="bk-download"]') }`);
     check(`${tag}: Exportieren trägt den Pfeil vom Strich weg (wie "Herunterladen" in der Zeile), Importieren den Pfeil auf den Strich`,
-      arrows.exp.startsWith("M4.08,9.92L12,2L") && (!arrows.row || arrows.row === arrows.exp) && arrows.imp.startsWith("M19.92,12.08L12,20") && !arrows.exp.startsWith("M7.41") && !arrows.imp.startsWith("M7.41"), JSON.stringify(arrows));
+      arrows.exp.startsWith("M12,2L8,6") && (!arrows.row || arrows.row === arrows.exp) && arrows.imp.startsWith("M11,2H13V11.17") && !arrows.exp.startsWith("M7.41") && !arrows.imp.startsWith("M7.41"), JSON.stringify(arrows));
     const [download] = await Promise.all([s.page.waitForEvent("download", { timeout: 5000 }).catch(() => null), s.tap('[data-sys="export"]')]);
     check(`${tag}: Export lädt Datei`, !!download && /^alarmageddon-\d{4}-\d{2}-\d{2}\.json$/.test(download.suggestedFilename()), download?.suggestedFilename());
     const file = `${outDir}backup-test.json`;
