@@ -3049,6 +3049,11 @@ dialog.ag-dlg#ag-plmark { width: min(560px, calc(100vw - 24px)); }
 .ag-pl-m3prev { position: relative; width: 100%; height: min(240px, 34vh); border-radius: 12px; overflow: hidden; border: 1px solid var(--ag-divider); touch-action: none; cursor: grab;
   background: radial-gradient(120% 90% at 50% 30%, color-mix(in srgb, var(--ag-primary) 6%, var(--ag-card)), var(--ag-card)); }
 .ag-pl-m3prev:active { cursor: grabbing; }
+/* Fläche des Editors in 3D (2.13.0): dieselbe Zeichenfläche wie die Vorschau, über die ganze Fläche; Drehen gehört dem Finger */
+.ag-pl-m3main { position: absolute; inset: 0; touch-action: none; cursor: grab; background: radial-gradient(120% 90% at 50% 30%, color-mix(in srgb, var(--ag-primary) 6%, var(--ag-card)), var(--ag-card)); }
+.ag-pl-m3main:active { cursor: grabbing; }
+.ag-pl-m3main > canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.ag-pl-ed .ag-pl-ctl3d { margin-bottom: 8px; }
 .ag-pl-m3map { position: relative; width: 100%; border-radius: 12px; overflow: hidden; border: 1px solid var(--ag-divider); background: #fff; }
 .ag-pl-m3map > canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: pointer; }
 .ag-pl-m3legend { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 8px; font-size: 12px; color: var(--ag-text2); }

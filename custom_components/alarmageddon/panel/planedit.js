@@ -223,6 +223,7 @@ export class PlanEditUi {
     this._lastPos = new Map(); // Form -> Lage des Namens, bevor er ausgeschaltet wurde
     this.redraw = null; // Raum, dessen Form gerade neu gezeichnet wird (Name und Sensoren bleiben)
     this.cropping = false; // Werkzeug "Zuschneiden" des Planbilds offen (2.13.0)
+    this.d3 = false; // Fläche in 3D (2.13.0): Blickwinkel als Standard festlegen wie die Ansicht in 2D
     this._touch = new Map(); // Finger auf der Fläche (Zwei-Finger-Zoom)
     this._pinch = null;
     this.sideTab = "sensors"; // Seitenleiste am Computer: "sensors" | "rooms"
@@ -320,6 +321,7 @@ export class PlanEditUi {
     this.pick = null;
     this.drawing = null;
     this.cropping = false;
+    this.d3 = false;
     this.undoStack = [];
     this.redoStack = [];
     this.q = "";
@@ -632,7 +634,15 @@ export class PlanEditUi {
     const target = this._keepTarget(f);
     const here = [this.view.z, this.view.x, this.view.y].map((n) => Math.round(n * 100)).join();
     const off = target === undefined || this._keepBaseFor !== f?.id || here === this._keepBase || JSON.stringify(f?.view || null) === JSON.stringify(target);
-    return `<div class="ag-pl-ctl"><div class="ag-pl-zoom" data-pe-zoom role="group" aria-label="${t("plZoom")}"><span class="ag-pl-zoomctl"><button class="ag-iconbtn" data-pe="zoom-out" title="${t("plZoomOut")}" aria-label="${t("plZoomOut")}">${ic("minus", 20)}</button>
+    // 2D | 3D (2.13.0, Wunsch des Nutzers 2026-12-12: "den Blickwinkel ausserhalb des 3D-Editors festlegen ... genau gleich wie beim 2D-Plan an gleicher
+    // Stelle"): in 3D steht statt der Zoom-Leiste nur der Knopf; er legt Blickwinkel und Zoom als Standard des Stockwerks fest
+    const dim = this._can3d(f)
+      ? `<div class="ag-pl-ctl3d"><div class="ag-seg small ag-pl-dim" role="tablist" data-seg="pedim" aria-label="${t("pl3dMode")}">${[["2d", "map2d", "pl2d"], ["3d", "cube", "pl3d"]].map(([v, icon, label]) => `<button role="tab" data-pe="dim" data-v="${v}" class="${(v === "3d") === this.d3 ? "on" : ""}" aria-selected="${(v === "3d") === this.d3}">${ic(icon, 18)}<span>${t(label)}</span></button>`).join("")}</div></div>`
+      : "";
+    if (this.d3 && this._can3d(f)) {
+      return `${dim}<div class="ag-pl-ctl"><span class="ag-grow"></span><span class="ag-pl-ctlbtns"><button class="ag-btn ag-toolbtn ag-pl-ctlbtn ag-pl-keep" data-pe="view-keep3d" data-fit title="${t("pl3dKeepTip")}" aria-label="${t("plViewKeepAll")}"${this._keep3dOff(f) ? " disabled" : ""}>${ic("viewSave", 18)}<span>${t(short ? "plViewKeepAllShort" : "plViewKeepAll")}</span></button></span></div><div class="ag-pl-vphint">${t("pl3dKeepHint")}</div>`;
+    }
+    return `${dim}<div class="ag-pl-ctl"><div class="ag-pl-zoom" data-pe-zoom role="group" aria-label="${t("plZoom")}"><span class="ag-pl-zoomctl"><button class="ag-iconbtn" data-pe="zoom-out" title="${t("plZoomOut")}" aria-label="${t("plZoomOut")}">${ic("minus", 20)}</button>
       <label class="ag-pl-zoomin" title="${t("plZoomValue")}"><input type="text" inputmode="numeric" maxlength="4" autocomplete="off" data-pe="zoom-value" data-pe-part="zoomlabel" value="${Math.round(this.view.z * 100)}" aria-label="${t("plZoomValue")}"><span>%</span></label><button class="ag-iconbtn" data-pe="zoom-in" title="${t("plZoomIn")}" aria-label="${t("plZoomIn")}">${ic("plus", 20)}</button>
       <button class="ag-iconbtn" data-pe="zoom-fit" title="${t("plZoomFit")}" aria-label="${t("plZoomFit")}">${ic("fit", 20)}</button></span></div>
       <span class="ag-pl-ctlbtns"><button class="ag-btn ag-toolbtn ag-pl-ctlbtn ag-pl-keep" data-pe="view-keep" data-fit title="${t("plViewKeepAllTip")}" aria-label="${t("plViewKeepAll")}"${off ? " disabled" : ""}>${ic("viewSave", 18)}<span>${t(short ? "plViewKeepAllShort" : "plViewKeepAll")}</span></button></span></div><div class="ag-pl-vphint">${t("plZoomHint")}</div>`;
@@ -881,6 +891,8 @@ export class PlanEditUi {
       return;
     }
     // Zwei Finger auf der Fläche: Zoom (die laufende Geste wird verworfen, nichts bleibt halb verschoben)
+    // Die Fläche in 3D (2.13.0) dreht und zoomt selbst (plan3d.Orbit): keine Geste des Editors darüber
+    if (ev.target.closest?.(".ag-pl-m3main")) return;
     if (ev.pointerType === "touch" && ev.target.closest?.("[data-pe-vp]") && !ev.target.closest("[data-pe-zoom]")) {
       this._touch.set(ev.pointerId, [ev.clientX, ev.clientY]);
       if (this._touch.size === 2) {
@@ -2307,7 +2319,8 @@ export class PlanEditUi {
     const f = this.floor();
     if (!part || !f) return;
     this.host._lastHtml.delete(this.dlg);
-    part.innerHTML = this._stageHtml(f);
+    part.innerHTML = this._mainHtml(f);
+    if (this.d3) this._mount3d();
     const bar = this.dlg.querySelector("[data-pe-part=alignbar]");
     if (bar) bar.innerHTML = this._alignBarHtml(f);
     this._applyView();
@@ -2489,9 +2502,9 @@ export class PlanEditUi {
     const rail = `<div class="ag-pl-rail" role="toolbar">${tools.map(([k, label, icon]) => railBtn(`data-pe="tool" data-tool="${k}"`, toolOn(k), icon, label) + railSub(k)).join("")}</div>`;
     const body = f
       ? (wide
-        ? `<div class="ag-pl-work" style="--pl-side:${this.sideW}px">${rail}<div class="ag-pl-vpcol"><div class="ag-pl-vp" data-pe-vp><div class="ag-pl-main" data-pe-part="stage">${this._stageHtml(f)}</div></div><div class="ag-pl-vpbar">${this._zoomHtml()}</div></div>
+        ? `<div class="ag-pl-work" style="--pl-side:${this.sideW}px">${rail}<div class="ag-pl-vpcol"><div class="ag-pl-vp" data-pe-vp><div class="ag-pl-main" data-pe-part="stage">${this._mainHtml(f)}</div></div><div class="ag-pl-vpbar">${this._zoomHtml()}</div></div>
           <div class="ag-pl-grip" data-pe-grip role="separator" aria-orientation="vertical" tabindex="0" title="${t("plGripTip")}" aria-label="${t("plGripTip")}"></div><div class="ag-pl-side" data-pe-part="side">${this._sideHtml(f)}</div></div>`
-        : `<div class="ag-pl-grid"><div class="ag-pl-vpwrap"><div class="ag-pl-vp" data-pe-vp style="--plh:${f.h}"><div class="ag-pl-main" data-pe-part="stage">${this._stageHtml(f)}</div></div><div class="ag-pl-zoomrow">${this._zoomHtml()}</div><div data-pe-part="alignbar">${this._alignBarHtml(f)}</div></div><div class="ag-pl-side" data-pe-part="side">${this._sideHtml(f)}</div></div>`)
+        : `<div class="ag-pl-grid"><div class="ag-pl-vpwrap"><div class="ag-pl-vp" data-pe-vp style="--plh:${f.h}"><div class="ag-pl-main" data-pe-part="stage">${this._mainHtml(f)}</div></div><div class="ag-pl-zoomrow">${this._zoomHtml()}</div><div data-pe-part="alignbar">${this._alignBarHtml(f)}</div></div><div class="ag-pl-side" data-pe-part="side">${this._sideHtml(f)}</div></div>`)
       : `<div class="ag-card ag-pl-empty"><span class="ag-oav on" style="width:56px;height:56px;border-radius:18px" aria-hidden="true">${ic("layers", 30)}</span><h2>${t("plNoPlanTitle")}</h2><p class="ag-t2">${t("plNoPlanText")}</p>
         <button class="ag-btn primary" data-pe="floor-add">${ic("plus", 18)}${t("plAddFloor")}</button></div>`;
     return `<div class="ag-dlg-body ag-pl-ed">${iconTitle("pencil", "on", this._t("plEditTitle"))}<div class="ag-pl-sub">${t("plEditHint")}</div>
@@ -2511,6 +2524,45 @@ export class PlanEditUi {
       <button class="ag-btn ag-undobtn" data-pe="redo" title="${t("plRedo")}" aria-label="${t("plRedo")}" ${this.redoStack.length ? "" : "disabled"}><span style="display:grid;transform:scaleX(-1)">${ic("undo", 18)}</span>${narrow ? "" : t("plRedo")}</button>`;
     return `${note}${left}${undo}<span class="ag-grow"></span><span class="ag-pl-fbtns"><button class="ag-btn" data-pe="cancel">${t(n ? "cancel" : "close")}</button>
       <button class="ag-btn primary" data-pe="save" ${n && !this.busy && !this.conflict ? "" : "disabled"}>${ic("floppy", 18)}${t("save")}</button></span>`;
+  }
+
+  // Kann das Stockwerk im Editor in 3D gezeigt werden? (Modell an, WebGL)
+  _can3d(f) {
+    const p3 = this.host.plan.p3;
+    return Boolean(f?.image && f.model?.on && p3?.webglOk?.());
+  }
+
+  // Hauptfläche: der flache Plan oder, in 3D (2.13.0), dieselbe Zeichenfläche wie die Vorschau des Kapitels, gross
+  _mainHtml(f) {
+    if (this.d3 && this._can3d(f)) {
+      const wait = this.host.plan.geoState(f) !== "ready" ? `<span class="ag-pl-load" aria-hidden="true">${ic("refresh", 22)}</span>` : "";
+      return `<div class="ag-pl-m3main" data-pe-m3prev>${wait}</div>`;
+    }
+    return this._stageHtml(f);
+  }
+
+  // Blickwinkel der Fläche in 3D, wie er als Standard gespeichert würde (ganze Zahlen; Standardwerte und 0 nie)
+  _cam3dTarget(f) {
+    const c = this._m3cam;
+    const p3 = this.host.plan.p3;
+    if (!c || !p3) return undefined;
+    const px = Math.round(c.px || 0), py = Math.round(c.py || 0);
+    const cam = { a: Math.round(c.a), t: Math.round(c.t), z: Math.round(c.z), ...(px ? { px } : {}), ...(py ? { py } : {}) };
+    const d = p3.CAM_DEFAULT;
+    return cam.a === d.a && cam.t === d.t && cam.z === d.z && !px && !py ? null : cam;
+  }
+
+  // "Ansicht als Standard festlegen" in 3D: frei, sobald der Blickwinkel vom gespeicherten abweicht (oder ein altes "startet in 2D" besteht)
+  _keep3dOff(f) {
+    const target = this._cam3dTarget(f);
+    if (target === undefined) return true;
+    return JSON.stringify(target) === JSON.stringify(f?.model?.cam || null) && f?.model?.std !== "2d";
+  }
+
+  _paintKeep3d() {
+    const btn = this.dlg?.querySelector("[data-pe=view-keep3d]");
+    const off = this._keep3dOff(this.floor());
+    if (btn && btn.disabled !== off) btn.disabled = off;
   }
 
   _stageHtml(f) {
@@ -2730,7 +2782,7 @@ export class PlanEditUi {
             <span class="ag-pl-imgnum"><input type="number" inputmode="decimal" data-pe="m3-h" min="${p3.WALL_H_MIN / 100}" max="${p3.WALL_H_MAX / 100}" step="0.05" value="${wallM}" aria-label="${t("pl3dWallH")}"><small aria-hidden="true">m</small></span></div>
           <div class="ag-pl-m3stats" data-pe-part="m3stats">${t("pl3dStats", { walls: st.walls, doors: st.doors, windows: st.windows, passes: st.passes })} · ${t("pl3dHidden", { count: st.hidden })} · ${t("p3DrawnCount", { count: st.drawn })}</div>
           <p class="ag-t2 ag-small ag-pl-m3scale">${t(geo.scaled ? "pl3dScaleManual" : geo.doors ? "pl3dScale" : "pl3dScaleNone", { m: (1000 * geo.mpu).toFixed(1).replace(".", this.host._lang === "de" ? "," : ".") })}</p>
-          ${chapter(this._t("pl3dPreview"), `<div class="ag-pl-m3prev" data-pe-m3prev></div>`, this._t("pl3dStdHint"))}
+          ${this.d3 ? "" : chapter(this._t("pl3dPreview"), `<div class="ag-pl-m3prev" data-pe-m3prev></div>`, this._t("pl3dStdHint"))}
           <div class="ag-p3-open"><button class="ag-btn primary ag-p3-openbtn" data-pe="m3-open" title="${t("p3Open")}" aria-label="${t("p3Open")}">${ic("pencil", 18)}${t(this.host.hasAttribute("narrow") ? "p3OpenShort" : "p3Open")}</button><p class="ag-t2 ag-small">${t("p3OpenHint")}</p></div>`;
       }
     }
@@ -2809,6 +2861,7 @@ export class PlanEditUi {
     if (!sc?.ok || !sc.canvas.isConnected) return;
     const busy = sc.draw({ cam: this._m3cam, grow: 1, walls: "front", cap: 0, top: this._m3top || 0, box: this._m3box, colors: { side: "rgb(238, 241, 245)", top: "rgb(74, 80, 89)", edge: "rgb(143, 152, 164)", glass: "rgb(30, 136, 229)", stem: "rgb(120, 120, 120)" }, stems: [] });
     if (busy && !this._m3raf) this._m3raf = requestAnimationFrame(() => { this._m3raf = 0; this._m3draw(); });
+    this._paintKeep3d();
   }
 
   _css(name, fallback) {
@@ -3170,6 +3223,7 @@ export class PlanEditUi {
         return true;
       case "tool":
         this.cropping = false; // ein anderes Werkzeug beendet das Zuschneiden
+        this.d3 = false; // Werkzeuge arbeiten auf dem flachen Plan
         // "Zeichnen" beginnt mit der zuletzt gewählten Form; "Rechteck" und "Freie Form" der zweiten Leiste merken sie
         this.tool = el.dataset.tool === "draw" ? this.drawShape : el.dataset.tool;
         if (this.tool === "rect" || this.tool === "poly") this.drawShape = this.tool;
@@ -3185,6 +3239,23 @@ export class PlanEditUi {
         return true;
       case "show-tray": this._showTray(); return true;
       case "view-keep": this.keepView(); return true;
+      case "dim":
+        // 2D | 3D der Fläche (2.13.0); Zuschneiden und Auswahl gehören zum flachen Plan
+        this.d3 = el.dataset.v === "3d" && this._can3d(f);
+        this.cropping = false;
+        this.sel = null;
+        this.drawing = null;
+        this.render();
+        return true;
+      case "view-keep3d": {
+        // Blickwinkel und Zoom der Fläche als Standard des Stockwerks; das Stockwerk startet dann in 3D (ein altes "startet in 2D" fällt weg)
+        const cam = f?.model?.on ? this._cam3dTarget(f) : undefined;
+        if (cam === undefined) return true;
+        this._m3edit(f, (m) => { if (cam) m.cam = cam; else delete m.cam; delete m.std; });
+        this.render();
+        this.host._toast(this._t("plViewKeptAll"));
+        return true;
+      }
       case "zoom-in": this._zoomStep(1); return true;
       case "zoom-out": this._zoomStep(-1); return true;
       case "zoom-value": el.select?.(); return true;
@@ -3194,6 +3265,7 @@ export class PlanEditUi {
       case "floor":
         this.floorId = id;
         this.cropping = false;
+        this.d3 = false;
         this.sel = null;
         this.pick = null;
         this.drawing = null;

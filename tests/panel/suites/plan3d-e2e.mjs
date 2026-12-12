@@ -648,6 +648,17 @@ for (const mobile of [false, true]) {
   check(`${tag}: Drehen der Vorschau ändert den Blickwinkel im Entwurf nicht`, !f3.cam, J(f3.cam));
   const ob = await s.ev("const b=r.querySelector('[data-pe=m3-open]').getBoundingClientRect(), p=r.querySelector('.ag-p3-open').getBoundingClientRect(); return { l: b.left - p.left, w: b.width / p.width, fits: b.width >= r.querySelector('[data-pe=m3-open]').scrollWidth - 1 }");
   check(`${tag}: "3D-Modell bearbeiten" linksbündig, halb so breit (oder so breit wie sein Text)`, Math.abs(ob.l) < 1 && ob.w > 0.45 && ob.w < (mobile ? 0.52 : 0.8) && ob.fits, J(ob));
+  // 2.13.0 (Wunsch des Nutzers 2026-12-12): unter der Fläche "2D | 3D"; in 3D steht statt der Zoom-Leiste nur "Ansicht als Standard festlegen" und legt den Blickwinkel fest
+  check(`${tag}: Editor: unter der Fläche die Reiterleiste "2D | 3D"`, await s.ev("return !!r.querySelector('#ag-planedit [data-seg=pedim]') && r.querySelector('#ag-planedit [data-pe=dim].on').dataset.v === '2d'"));
+  await s.tap('#ag-planedit [data-pe="dim"][data-v="3d"]');
+  check(`${tag}: in 3D zeigt die Fläche das Modell, ohne Zoom-Leiste; der Knopf ist gesperrt, solange nichts gedreht ist`, await s.waitFor("return !!r.querySelector('#ag-planedit .ag-pl-m3main canvas') && !r.querySelector('#ag-planedit [data-pe-zoom]') && r.querySelector('#ag-planedit [data-pe=view-keep3d]')?.disabled === true && !r.querySelector('#ag-planedit .ag-pl-m3prev')", 8000));
+  await drag("#ag-planedit .ag-pl-m3main", 120, -40);
+  check(`${tag}: Drehen der Fläche gibt den Knopf frei`, await s.ev("return r.querySelector('#ag-planedit [data-pe=view-keep3d]').disabled === false"));
+  await s.tap('#ag-planedit [data-pe="view-keep3d"]');
+  const f4 = await s.ev("return r.host.planEdit.floor().model");
+  check(`${tag}: "Ansicht als Standard festlegen" legt Drehung, Neigung und Zoom als Standard fest (ganze Zahlen), das Stockwerk startet in 3D`, f4.cam && Object.values(f4.cam).every(Number.isInteger) && !f4.std, J(f4.cam));
+  await s.tap('#ag-planedit [data-pe="dim"][data-v="2d"]');
+  check(`${tag}: zurück auf 2D: der flache Plan mit Zoom-Leiste und die Vorschau im Kapitel`, await s.waitFor("return !!r.querySelector('#ag-planedit [data-pe-stage]') && !!r.querySelector('#ag-planedit [data-pe-zoom]') && !!r.querySelector('#ag-planedit [data-pe-m3prev] canvas')", 8000));
 
   // ----- Fenster "3D-Modell bearbeiten" (2.3.0, Mockup plan-3d-v2, Variante A) -----
   await s.tap('[data-pe="m3-open"]');
@@ -979,12 +990,11 @@ for (const mobile of [false, true]) {
   await s.tap('[data-pe="save"]').catch(async () => s.ev("r.host.planEdit.save(); return 1"));
   const saved = await s.waitFor("return !r.querySelector('#ag-planedit[open]')", 6000);
   const sp = await s.sim("return window.__planGet().floors[1].model");
-  check(`${tag}: Speichern schreibt das Modell in den Plan (Korrekturen, Wände, Verknüpfungen, Blickwinkel)`, saved && J(sp) === J(pm) && J(sp.cam) === J(f3.cam), J(sp));
+  check(`${tag}: Speichern schreibt das Modell in den Plan (Korrekturen, Wände, Verknüpfungen, Blickwinkel)`, saved && J(sp) === J(pm) && J(sp.cam) === J(f4.cam), J(sp));
   await s.waitFor("return !!r.querySelector('.ag-pl-card [data-pl-3d] canvas') && r.host.plan.geoState(r.host.plan.current())==='ready'", 8000);
   await s.page.waitForTimeout(400);
   a = await st();
-  // Seit 2.12.1 legt der Editor keinen Blickwinkel mehr fest ("Blickwinkel übernehmen" entfernt): die Ansicht bleibt in 3D
-  check(`${tag}: nach dem Speichern bleibt die Ansicht in 3D`, a.mode === "3d", J(a));
+  check(`${tag}: ein neuer Standard aus dem Editor gilt wieder (die eigene gemerkte Ansicht beruhte auf dem alten)`, a.mode === "3d" && J(a.cam) === J(f4.cam), J(a));
   const d3 = await s.ev("const d=r.host.plan._d3; return { drawn: d.boxes.filter((b)=>b[7]).length, low: d.boxes.filter((b)=>b[5] < d.top * 0.6).length, win: d.anim.filter((x)=>x.type==='window').length }");
   check(`${tag}: die Ansicht zeigt die gezeichnete Wand, den niedrigen Zug, und das Fenster ohne Sensor bewegt sich nicht`, d3.drawn === 1 && d3.low > 5 && d3.win === 0, J(d3));
 

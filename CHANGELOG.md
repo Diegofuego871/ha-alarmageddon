@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 ### Added
 
 - **Crop the plan image** (wish of the user). In the plan editor, tab "Plan image", "Crop" next to "Reset" shows a frame with eight handles: drag a handle to resize, drag inside to move, draw a new frame outside; one undo step per gesture. The overview and the dashboard card then show only this part, enlarged to fill the frame, so a garden or an empty margin no longer takes room. The editor always shows the whole plan, darkened outside the frame. Sensors outside stay placed and are named in the chapter, but are not shown on the plan; the replay of an alarm always shows the whole plan. The crop is leading for the 3D model: the model takes it over, and in "Edit 3D model" you can only crop further inside it (an existing crop of the model is limited to it). A new crop resets the default view of the floor and the views kept on devices. Saved in the plan and in backups.
+- **Plan editor: "2D | 3D" under the plan** (wish of the user). With a 3D model, the plan in the editor can be switched to 3D; turn and zoom it, then "Set view as default" under it makes this angle the default of the floor for every device without its own saved view, in the same place as the 2D view. This replaces the button "Use this angle" removed in 2.12.1 and also clears an old "starts in 2D".
 
 ## [2.12.1] - 2026-12-12
 
