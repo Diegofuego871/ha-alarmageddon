@@ -116,7 +116,7 @@ for (const lang of ["de", "en"]) {
       await s.ev("r.querySelector('#ag-plfloors [data-pe=floors-close]').click(); return 1");
       await s.tap('#ag-planedit [data-pe="side-tab"][data-tab="image"]');
       await s.waitFor("return !!r.querySelector('#ag-planedit [data-pe=tf-reset]')", 8000);
-      for (const [sel, name] of [['#ag-planedit [data-pe="tf-turn"][data-v="-900"]', "90° links"], ['#ag-planedit [data-pe="tf-turn"][data-v="900"]', "90° rechts"], ['#ag-planedit [data-pe="tf-reset"]', "Zurücksetzen"]]) {
+      for (const [sel, name] of [['#ag-planedit [data-pe="tf-turn"][data-v="-900"]', "90° links"], ['#ag-planedit [data-pe="tf-turn"][data-v="900"]', "90° rechts"], ['#ag-planedit [data-pe="tf-reset"]', "Zurücksetzen"], ['#ag-planedit [data-pe="crop-tool"]', "Zuschneiden"]]) {
         const m = await s.ev(MEASURE(sel));
         check(`${tag}: Planbild "${name}" eckig (12 px) mit Symbolkachel, keine Pille`, m && m.cls && m.radius === 12 && m.tile[0] === 26 && m.tileRadius === 8 && m.size[1] === 38, J(m));
       }
@@ -125,8 +125,8 @@ for (const lang of ["de", "en"]) {
         const b = await s.ev("return [...r.querySelectorAll('#ag-planedit .ag-pl-imgbtns > .ag-btn')].map((x) => { const q=x.getBoundingClientRect(); return { l: Math.round(q.left), t: Math.round(q.top), w: Math.round(q.width), fits: x.scrollWidth <= x.clientWidth + 1, text: x.textContent.trim(), title: x.title }; })");
         const short = lang === "de" ? ["90° links", "90° rechts"] : ["90° left", "90° right"];
         const long = lang === "de" ? ["90° nach links", "90° nach rechts"] : ["Turn 90° left", "Turn 90° right"];
-        check(`${tag}: am Handy die Drehungen nebeneinander ("${short.join('", "')}"), "Zurücksetzen" halb so breit darunter links, nichts abgeschnitten`,
-          b.length === 3 && b[0].t === b[1].t && b[1].l > b[0].l && b.every((x) => x.w === b[0].w && x.fits) && b[2].l === b[0].l && b[2].t > b[0].t
+        check(`${tag}: am Handy die Drehungen nebeneinander ("${short.join('", "')}"), "Zurücksetzen" halb so breit darunter links, rechts daneben "Zuschneiden" (2.13.0), nichts abgeschnitten`,
+          b.length === 4 && b[0].t === b[1].t && b[1].l > b[0].l && b.every((x) => x.w === b[0].w && x.fits) && b[2].l === b[0].l && b[2].t > b[0].t && b[3].t === b[2].t && b[3].l === b[1].l
           && b[0].text === short[0] && b[1].text === short[1] && b[0].title === long[0] && b[1].title === long[1], J(b));
       }
       await s.tap('#ag-planedit [data-pe="side-tab"][data-tab="sensors"]');
