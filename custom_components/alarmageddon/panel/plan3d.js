@@ -9,6 +9,7 @@ export const KINDS = ["door", "window", "pass", "wall", "slide", "garage"]; // s
 export const OP_KINDS = ["door", "window", "pass", "slide", "garage"]; // von Hand gesetzte Öffnung: nie "wall"
 export const OP_MIN = 6; // kleinste Seite einer von Hand gesetzten Öffnung (plans.MODEL_OP_MIN)
 export const SCALE_CM = [10, 10000]; // wirkliche Länge der Massstab-Strecke in cm (plans.MODEL_SCALE_CM)
+export const SCALE_PLAN_M = [2, 200]; // so breit darf der ganze Plan mit dem Massstab sein (Meter, plans.MODEL_SCALE_PLAN_M)
 export const SCALE_MIN = 20; // kürzeste Massstab-Strecke auf dem Bild (plans.MODEL_SCALE_MIN)
 export const WALL_H_MIN = 200;
 export const WALL_H_MAX = 400;
@@ -376,7 +377,9 @@ export function scaleOf(sc) {
   if (!Array.isArray(sc) || sc.length !== 5 || !sc.every(Number.isFinite)) return null;
   const len = Math.hypot(sc[2] - sc[0], sc[3] - sc[1]);
   if (len < SCALE_MIN || sc[4] < SCALE_CM[0] || sc[4] > SCALE_CM[1]) return null;
-  return sc[4] / 100 / len;
+  // Der ganze Plan (1000 Einheiten) wäre damit SCALE_PLAN_M breit: ein Tippfehler darf nie Wände ergeben, die tausende Einheiten hoch sind
+  const mpu = sc[4] / 100 / len;
+  return 1000 * mpu < SCALE_PLAN_M[0] || 1000 * mpu > SCALE_PLAN_M[1] ? null : mpu;
 }
 
 const validOp = (q) => Array.isArray(q) && q.length === 5 && q.slice(0, 4).every(Number.isFinite) && q[2] - q[0] >= OP_MIN && q[3] - q[1] >= OP_MIN && OP_KINDS.includes(q[4]);
@@ -1011,10 +1014,13 @@ export class Orbit {
     const [w] = this.o.size();
     const wpp = (this.o.wpp ? this.o.wpp() : 1000 / Math.max(1, w)) / (Math.max(CAM_RANGE.z[0], zoom) / 1000);
     const a = cam.a * DEG, s = Math.max(0.35, Math.sin(Math.min(CAM_RANGE.t[1], Math.max(CAM_RANGE.t[0], cam.t)) * DEG));
-    const lim = (v) => Math.min(CAM_PAN, Math.max(-CAM_PAN, v));
+    // Begrenzt schon beim Zählen auf den Ausschnitt (o.box: [x0, z0, x1, z1]): wer über den Rand hinaus zieht und umkehrt, bewegt den Inhalt sofort wieder
+    const b = this.o.box?.() || null;
+    const hx = b ? (b[2] - b[0]) / 2 : CAM_PAN, hy = b ? (b[3] - b[1]) / 2 : CAM_PAN;
+    const lim = (v, h) => Math.min(Math.min(CAM_PAN, h), Math.max(-Math.min(CAM_PAN, h), v));
     return {
-      px: lim((cam.px || 0) - dx * wpp * Math.cos(a) - (dy * wpp / s) * Math.sin(a)),
-      py: lim((cam.py || 0) + dx * wpp * Math.sin(a) - (dy * wpp / s) * Math.cos(a)),
+      px: lim((cam.px || 0) - dx * wpp * Math.cos(a) - (dy * wpp / s) * Math.sin(a), hx),
+      py: lim((cam.py || 0) + dx * wpp * Math.sin(a) - (dy * wpp / s) * Math.cos(a), hy),
     };
   }
 
@@ -1454,14 +1460,15 @@ export function floorCanvas(o) {
     g.shadowOffsetX = SHADE.DX * s;
     g.shadowOffsetY = SHADE.DY * s;
     g.fillStyle = o.dark ? "rgba(0, 0, 0, .4)" : "rgba(60, 66, 80, .22)";
+    // Alle Grundrisse in einem Pfad, einmal gefüllt: ein einziger Weichzeichner statt einem je Wandstück (bei einigen hundert Stücken am Handy spürbar)
+    g.beginPath();
     for (const b of o.shade) {
       if (b[4] !== 0 || b[6] === "glass") continue;
-      g.beginPath();
       const cs = b[7] || [[b[0], b[1]], [b[2], b[1]], [b[2], b[3]], [b[0], b[3]]];
       cs.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y)));
       g.closePath();
-      g.fill();
     }
+    g.fill("nonzero");
     g.shadowColor = "transparent";
   }
   g.restore();

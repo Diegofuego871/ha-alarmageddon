@@ -420,6 +420,7 @@ export class Plan3dEditUi {
           get: () => this.cam,
           set: (cam) => { this.cam = this.p3.clampCam(cam); this._drawPrev(true); },
           size: () => { const r = c.getBoundingClientRect(); return [r.width, r.height]; },
+          box: () => { const f = this.floor(); const H = f?.h || 750; return this.p3.viewBox(f?.tf, H, this.draft.crop) || [-500, -H / 2, 500, H / 2]; },
         });
         c.addEventListener("pointerdown", (e) => {
           if (e.pointerType === "mouse" && e.button > 2) return;
@@ -1425,7 +1426,8 @@ export class Plan3dEditUi {
     const url = this.host.plan.img(f.image);
     const im = this._img && this._img.src === url && this._img.complete && this._img.naturalWidth ? this._img : null;
     // Der Schatten im Boden hängt nur am Grundriss: Höhen, Arten und Verknüpfungen malen ihn nicht neu (der Regler der Höhe bleibt flüssig)
-    const { heights: _h, links: _l, h: _wh, cam: _c, std: _s, flips: _f, scale: _sc, ...foot } = this.live || this.draft;
+    // und nicht beim Ziehen eines Wandendes (this.live): erst der Entwurf nach dem Loslassen
+    const { heights: _h, links: _l, h: _wh, cam: _c, std: _s, flips: _f, scale: _sc, ...foot } = this.draft;
     const floorSig = json([f.image, Boolean(im), f.tf || null, foot]);
     if (floorSig !== sc.texSig) sc.setFloor(p3.floorCanvas({ img: im, H: f.h, tf: f.tf, paper: "#fbfaf6", shade: list }), floorSig);
     const acc = this._css("--ag-primary", "rgb(30, 136, 229)");
@@ -1573,7 +1575,7 @@ export class Plan3dEditUi {
         const d = this.scaleDraft;
         const cm = Math.round(Number(String(this.dlg.querySelector("[data-p3=scale-m]")?.value || "").replace(",", ".")) * 100);
         const [lo, hi] = this.p3.SCALE_CM;
-        if (!d || !Number.isFinite(cm) || cm < lo || cm > hi) {
+        if (!d || !Number.isFinite(cm) || cm < lo || cm > hi || this.p3.scaleOf([...d.p0, ...d.p1, cm]) === null) {
           this.host._toast(this._t("p3ScaleBad"));
           return true;
         }
@@ -1632,12 +1634,19 @@ export class Plan3dEditUi {
         else if (s?.type === "multi" && M) {
           const os = (s.openings || []).filter((i) => M.openings[i]);
           let kinds = this.draft.kinds;
-          for (const i of os) kinds = this.p3.setKind(kinds, M.openings[i], el.dataset.v, M.openings);
+          // Von Hand gesetzte Öffnungen tragen ihre Art selbst (nie "Wand"): kein toter Punkt in den Korrekturen der erkannten
+          const found = M.openings.filter((o) => !Number.isInteger(o.manual));
+          let ops = this.draft.ops;
+          for (const i of os) {
+            const op = M.openings[i];
+            if (Number.isInteger(op.manual)) ops = this.p3.setOpKind(ops, op.manual, el.dataset.v);
+            else kinds = this.p3.setKind(kinds, op, el.dataset.v, found);
+          }
           if ((kinds || []).length > LIMIT) {
             this.host._toast(this._t("p3Limit", { n: LIMIT }));
             return true;
           }
-          this._edit((m) => { m.kinds = kinds; });
+          this._edit((m) => { m.kinds = kinds; if (ops) m.ops = ops; });
         }
         return true;
       case "crop-reset":

@@ -1929,6 +1929,8 @@ MUTATIONS = [
      "        if not _int(shift) or not -MODEL_CAM_PAN <= shift <= MODEL_CAM_PAN:", "        if not _int(shift):", 'tests/test_plans.py -k "2_10"'),
     ("Plan 3D 2.10.0: der Blickwinkel nimmt fremde Felder an", "plans.py",
      ' or set(cam_raw) - set(MODEL_CAM_RANGES) - {"px", "py"}:', ":", 'tests/test_plans.py -k "2_10"'),
+    ("Plan 3D 2.12.0: ein Massstab darf den Plan absurd klein oder gross machen", "plans.py",
+     "    if not MODEL_SCALE_PLAN_M[0] <= plan_m <= MODEL_SCALE_PLAN_M[1]:", "    if False:", 'tests/test_plans.py -k "2_9"'),
     ("Plan 3D 2.9.0: eine Massstab-Strecke darf beliebig kurz sein", "plans.py",
      "    if (seg[2] - seg[0]) ** 2 + (seg[3] - seg[1]) ** 2 < MODEL_SCALE_MIN**2:", "    if False:", 'tests/test_plans.py -k "2_9"'),
     ("Plan 3D 2.9.0: die Länge des Massstabs ist nicht begrenzt", "plans.py",

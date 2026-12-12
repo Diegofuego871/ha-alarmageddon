@@ -1755,6 +1755,7 @@
         };
         // 2.9.0: Massstab [x0, y0, x1, y1, cm]
         if (m.scale !== undefined && (!Array.isArray(m.scale) || m.scale.length !== 5 || !xy(m.scale[0], m.scale[1]) || !xy(m.scale[2], m.scale[3]) || (m.scale[2] - m.scale[0]) ** 2 + (m.scale[3] - m.scale[1]) ** 2 < 400 || !Number.isInteger(m.scale[4]) || m.scale[4] < 10 || m.scale[4] > 10000)) throw err("invalid_plan");
+        if (m.scale) { const pm = m.scale[4] / 100 / Math.hypot(m.scale[2] - m.scale[0], m.scale[3] - m.scale[1]) * 1000; if (pm < 2 || pm > 200) throw err("invalid_plan"); }
         for (const key of Object.keys(ok)) if (m[key] !== undefined && (!Array.isArray(m[key]) || m[key].length > 200 || m[key].some((q) => !ok[key](q)))) throw err("invalid_plan");
         if (m.links && new Set(m.links.map((q) => q[0])).size !== m.links.length) throw err("invalid_plan");
         // 2.6.0: Zuschnitt [x0, y0, x1, y1], mindestens 60 Einheiten je Seite

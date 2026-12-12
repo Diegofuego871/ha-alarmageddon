@@ -287,6 +287,7 @@ const kinds = (m) => m.openings.map((o) => o.kind).sort().join(",");
   // Massstab
   check("Kern Massstab: 300 Einheiten = 6 m ergibt 0,02 m je Einheit", near(M.scaleOf([100, 100, 400, 100, 600]), 0.02) && near(M.scaleOf([0, 0, 300, 400, 1000]), 0.02));
   check("Kern Massstab: zu kurze Strecke, Länge ausserhalb der Grenzen oder kein Feld gelten nicht", M.scaleOf([0, 0, 10, 0, 500]) === null && M.scaleOf([0, 0, 300, 0, 5]) === null && M.scaleOf([0, 0, 300, 0, 20000]) === null && M.scaleOf(null) === null && M.scaleOf([0, 0, 300, 0]) === null && M.scaleOf(["0", 0, 300, 0, 500]) === null);
+  check("Kern Massstab: ein Massstab, mit dem der Plan absurd klein oder gross wäre (Tippfehler), gilt nicht", M.scaleOf([0, 0, 30, 0, 10000]) === null && M.scaleOf([0, 0, 1000, 0, 100]) === null && M.scaleOf([0, 0, 500, 0, 100]) !== null);
   const sc = M.applyFixes(base, { scale: [100, 100, 500, 100, 400] });
   check("Kern Massstab: von Hand schlägt die Schätzung (und ist als solcher vermerkt), ohne ihn bleibt sie", near(sc.mpu, 0.01) && sc.scaled === true && near(M.applyFixes(base, {}).mpu, 0.02) && !M.applyFixes(base, {}).scaled && near(M.applyFixes(base, { scale: [0, 0, 5, 0, 400] }).mpu, 0.02));
   check("Kern Massstab: die Höhen folgen ihm (halber Massstab = doppelt so viele Einheiten je Meter)", near(M.heights(sc, 250).wall, 2 * M.heights(base, 250).wall));
@@ -361,6 +362,24 @@ const kinds = (m) => m.openings.map((o) => o.kind).sort().join(",");
   const after = J(st.cam);
   await tick(120);
   check("Kern Verschieben: nach dem Loslassen läuft nichts nach (kein Schwung beim Verschieben)", J(st.cam) === after);
+  // Über den Rand hinaus und zurück: der Inhalt bewegt sich sofort wieder (gezählt wird nur bis zum Rand des Ausschnitts)
+  {
+    const st2 = { cam: { a: 0, t: 89, z: 1000 } };
+    const o2 = new M.Orbit({ get: () => st2.cam, set: (c) => { st2.cam = c; }, size: () => [1000, 700], box: () => [-500, -350, 500, 350] });
+    o2.down(mev(500, 300, 0, "pointerdown", 2));
+    o2.move(mev(-2500, 300, 16, "pointermove", 2));
+    await tick(40);
+    const edge = st2.cam.px;
+    o2.move(mev(-2400, 300, 32, "pointermove", 2));
+    await tick(40);
+    check("Kern Verschieben: am Rand bleibt der Blickpunkt stehen (nie weiter als der Ausschnitt)", edge === 500, J(edge));
+    o2.up(mev(-2400, 300, 48, "pointerup", 2));
+    o2.down(mev(500, 300, 100, "pointerdown", 2));
+    o2.move(mev(560, 300, 116, "pointermove", 2));
+    await tick(40);
+    check("Kern Verschieben: vom Rand zurück bewegt sich der Inhalt sofort (keine tote Strecke)", Math.abs(st2.cam.px - 440) < 1, J(st2.cam));
+    o2.up(mev(560, 300, 132, "pointerup", 2));
+  }
   // Gedreht um 90 Grad zeigt "rechts auf dem Bild" in eine andere Richtung am Boden
   ({ o, st } = mk({ a: 90, t: 89, z: 1000 }));
   o.down(mev(500, 300, 0, "pointerdown", 1));

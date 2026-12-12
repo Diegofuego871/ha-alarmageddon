@@ -486,6 +486,7 @@ MODEL_KINDS = ("door", "window", "pass", "wall", "slide", "garage")  # seit 2.9.
 MODEL_OP_KINDS = ("door", "window", "pass", "slide", "garage")  # von Hand gesetzte Öffnung (2.9.0): nie "wall"
 MODEL_OP_MIN = 6  # kleinste Seite einer von Hand gesetzten Öffnung (Planeinheiten)
 MODEL_SCALE_CM = (10, 10000)  # Länge der Massstab-Strecke in Wirklichkeit (cm)
+MODEL_SCALE_PLAN_M = (2, 200)  # so breit darf der ganze Plan mit dem Massstab sein (Meter)
 MODEL_SCALE_MIN = 20  # die Strecke ist auf dem Bild mindestens so lang (Planeinheiten)
 MODEL_WALL_H = (200, 400)
 MODEL_WALL_H_DEFAULT = 250
@@ -589,6 +590,10 @@ def _model_scale(seg: Any, height: int, path: str) -> list[int] | None:
     if (seg[2] - seg[0]) ** 2 + (seg[3] - seg[1]) ** 2 < MODEL_SCALE_MIN**2:
         raise PlanError("invalid_plan", path)
     if not _int(seg[4]) or not MODEL_SCALE_CM[0] <= seg[4] <= MODEL_SCALE_CM[1]:
+        raise PlanError("invalid_plan", path)
+    # Der ganze Plan wäre damit so viele Meter breit: ein Tippfehler darf nie ein Modell mit absurden Höhen ergeben
+    plan_m = seg[4] / 100 / ((seg[2] - seg[0]) ** 2 + (seg[3] - seg[1]) ** 2) ** 0.5 * PLAN_WIDTH
+    if not MODEL_SCALE_PLAN_M[0] <= plan_m <= MODEL_SCALE_PLAN_M[1]:
         raise PlanError("invalid_plan", path)
     return list(seg)
 

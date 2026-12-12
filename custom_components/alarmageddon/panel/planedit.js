@@ -2638,6 +2638,7 @@ export class PlanEditUi {
           get: () => this._m3cam,
           set: (c) => { this._m3cam = p3.clampCam(c); this._m3draw(); },
           size: () => { const r = prev.getBoundingClientRect(); return [r.width, r.height]; },
+          box: () => { const H = this.floor()?.h || 750; return this._m3box || [-500, -H / 2, 500, H / 2]; },
         });
         prev.addEventListener("pointerdown", (e) => {
           if (e.pointerType === "mouse" && e.button > 2) return;

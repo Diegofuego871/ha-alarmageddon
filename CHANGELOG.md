@@ -15,6 +15,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [2.11.0] - 2026-12-12
 
+Not released; included in 2.12.0.
+
 ### Added
 
 - **"Edit 3D model": hints on the detection.** The chapter "Detection" says when the result needs help and what to do: no door found (the scale is only a guess: "Measure"), hardly any walls ("Thin lines too" or draw them), very many small pieces such as furniture or hatching ("Crop" or "Remove"), no doors or windows ("Insert door or window").
@@ -31,6 +33,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [2.10.0] - 2026-12-12
 
+Not released; included in 2.12.0.
+
 ### Added
 
 - **3D view: move the view.** With the lock open, two fingers moved together (or the right or middle mouse button, or Shift and drag) shift the view, so that after zooming in you reach every corner of the floor. The point you look at always stays inside the model, so it can never be pushed out of the picture. "Fit" brings it back to the centre; closing the lock restores the saved view as before, and "Save view on this device" and "Use viewing angle" keep the shifted view.
@@ -43,6 +47,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [2.9.0] - 2026-12-12
 
+Not released; included in 2.12.0.
+
 ### Added
 
 - **3D model: set the scale yourself.** So far the scale was only estimated (from the width of a detected door, otherwise the plan counted as 12 m wide), and wall height, lintels, sills and the automatic link between sensor and opening depended on it. In the window "Edit 3D model", chapter "Detection", "Measure" lets you drag a line along something whose length you know and enter it in metres; "Estimate again" removes it. Note: a different scale also changes which sensors are within 0.8 m of an opening, so an automatic link (and its animation) can appear or disappear.
@@ -53,7 +59,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [2.8.1] - 2026-12-11
 
-Not released; included in 2.9.0.
+Not released; included in 2.12.0.
 
 ### Fixed
 
@@ -4189,9 +4195,6 @@ First pre-release: the alarm core with Apple HomeKit support. The graphical setu
 - **Languages:** English and German.
 
 [2.12.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.12.0
-[2.11.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.11.0
-[2.10.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.10.0
-[2.9.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.9.0
 [2.8.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.8.0
 [2.6.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.6.0
 [2.5.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.5.1

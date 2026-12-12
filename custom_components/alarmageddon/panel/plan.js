@@ -400,6 +400,7 @@ export class PlanUi {
           get: () => this.cam(this.current(), true),
           set: (c) => { const f = this.current(); if (f) this._setCam3(f, c); },
           size: () => { const r = this._frame()?.getBoundingClientRect(); return [r?.width || 300, r?.height || 300]; },
+          box: () => { const f = this.current(); const H = f?.h || 750; return this._box3d(f) || [-500, -H / 2, 500, H / 2]; },
         });
       }
       this._endFocus(); // eine Geste nimmt den vorübergehenden Blick auf einen Sensor weg

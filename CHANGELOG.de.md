@@ -15,6 +15,8 @@ die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
 ## [2.11.0] - 2026-12-12
 
+Nicht veröffentlicht; enthalten in 2.12.0.
+
 ### Hinzugefügt
 
 - **"3D-Modell bearbeiten": Hinweise zur Erkennung.** Das Kapitel "Erkennung" sagt, wenn das Ergebnis Hilfe braucht, und was zu tun ist: keine Tür gefunden (der Massstab ist nur geschätzt: "Messen"), kaum Wände ("Auch dünne Linien" oder zeichnen), sehr viele kleine Stücke wie Möbel oder Schraffur ("Zuschneiden" oder "Entfernen"), keine Türen oder Fenster ("Tür oder Fenster einsetzen").
@@ -31,6 +33,8 @@ die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
 ## [2.10.0] - 2026-12-12
 
+Nicht veröffentlicht; enthalten in 2.12.0.
+
 ### Hinzugefügt
 
 - **3D-Ansicht: verschieben.** Bei offenem Schloss verschieben zwei gemeinsam bewegte Finger (oder die rechte oder mittlere Maustaste, oder Umschalt und Ziehen) die Ansicht; so erreicht man hineingezoomt jede Ecke des Stockwerks. Der Blickpunkt bleibt immer im Modell, es lässt sich nie aus dem Bild schieben. "Einpassen" holt ihn zurück in die Mitte; das Schliessen des Schlosses stellt wie bisher die gemerkte Ansicht her, "Ansicht auf diesem Gerät speichern" und "Blickwinkel übernehmen" merken die verschobene Ansicht.
@@ -43,6 +47,8 @@ die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
 ## [2.9.0] - 2026-12-12
 
+Nicht veröffentlicht; enthalten in 2.12.0.
+
 ### Hinzugefügt
 
 - **3D-Modell: Massstab selbst festlegen.** Bisher war der Massstab nur geschätzt (aus der Breite einer erkannten Tür, sonst galt der Plan als 12 m breit), und Wandhöhe, Sturz, Brüstung und die automatische Verknüpfung von Sensor und Öffnung hingen davon ab. Im Fenster "3D-Modell bearbeiten", Kapitel "Erkennung", zieht man mit "Messen" eine Linie an etwas entlang, dessen Länge man kennt, und gibt sie in Metern ein; "Wieder schätzen" nimmt ihn weg. Hinweis: mit einem anderen Massstab ändert sich auch, welche Sensoren innerhalb von 0,8 m einer Öffnung liegen; eine automatische Verknüpfung (und ihre Animation) kann dadurch entstehen oder wegfallen.
@@ -53,7 +59,7 @@ die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
 ## [2.8.1] - 2026-12-11
 
-Nicht veröffentlicht; enthalten in 2.9.0.
+Nicht veröffentlicht; enthalten in 2.12.0.
 
 ### Behoben
 
@@ -4189,9 +4195,6 @@ Erste Vorabversion: der Kern der Alarmanlage mit Unterstützung für Apple HomeK
 - **Sprachen:** Englisch und Deutsch.
 
 [2.12.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.12.0
-[2.11.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.11.0
-[2.10.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.10.0
-[2.9.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.9.0
 [2.8.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.8.0
 [2.6.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.6.0
 [2.5.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.5.1
