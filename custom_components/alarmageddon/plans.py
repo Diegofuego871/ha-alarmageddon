@@ -491,6 +491,7 @@ MODEL_WALL_H = (200, 400)
 MODEL_WALL_H_DEFAULT = 250
 MODEL_CAM_DEFAULT = {"a": -30, "t": 50, "z": 1000}
 MODEL_CAM_RANGES = {"a": (-180, 180), "t": (15, 89), "z": (500, 3000)}
+MODEL_CAM_PAN = 1000  # Blickpunkt höchstens so weit neben der Mitte (Planeinheiten, seit 2.10.0)
 MODEL_KEYS = {"on", "h", "std", "cam", "hide", "kinds", "heights", "walls", "links", "thin", "areas", "crop", "scale", "ops", "flips"}
 # 2.6.0 (Wunsch des Nutzers 2026-12-11): Zuschnitt des Modells, kleinste Seite in Planeinheiten (wie plan3d.js CROP_MIN)
 MODEL_CROP_MIN = 60
@@ -635,12 +636,19 @@ def _floor_model(raw: Any, height: int, path: str) -> dict[str, Any] | None:
     if std not in ("2d", "3d"):
         raise PlanError("invalid_plan", f"{path}.std")
     cam_raw = raw.get("cam", MODEL_CAM_DEFAULT)
-    if not isinstance(cam_raw, dict) or set(cam_raw) != set(MODEL_CAM_RANGES):
+    # Verschieben (2.10.0): px, py dürfen dazu stehen (Blickpunkt neben der Mitte), 0 wird nie gespeichert
+    if not isinstance(cam_raw, dict) or not set(MODEL_CAM_RANGES) <= set(cam_raw) or set(cam_raw) - set(MODEL_CAM_RANGES) - {"px", "py"}:
         raise PlanError("invalid_plan", f"{path}.cam")
     for key, (low, high) in MODEL_CAM_RANGES.items():
         if not _int(cam_raw[key]) or not low <= cam_raw[key] <= high:
             raise PlanError("invalid_plan", f"{path}.cam.{key}")
     cam = {key: cam_raw[key] for key in MODEL_CAM_RANGES}
+    for key in ("px", "py"):
+        shift = cam_raw.get(key, 0)
+        if not _int(shift) or not -MODEL_CAM_PAN <= shift <= MODEL_CAM_PAN:
+            raise PlanError("invalid_plan", f"{path}.cam.{key}")
+        if shift:
+            cam[key] = shift
     fixes: dict[str, list[list[Any]]] = {}
     checks = {
         "hide": _model_hide,

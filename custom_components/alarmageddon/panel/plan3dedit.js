@@ -421,10 +421,11 @@ export class Plan3dEditUi {
           size: () => { const r = c.getBoundingClientRect(); return [r.width, r.height]; },
         });
         c.addEventListener("pointerdown", (e) => {
-          if (e.pointerType === "mouse" && e.button !== 0) return;
+          if (e.pointerType === "mouse" && e.button > 2) return;
           this._orbit.down(e);
           try { c.setPointerCapture(e.pointerId); } catch { /* ohne Festhalten */ }
         });
+        c.addEventListener("contextmenu", (e) => e.preventDefault()); // die rechte Maustaste verschiebt (2.10.0)
         c.addEventListener("pointermove", (e) => this._orbit.move(e));
         c.addEventListener("pointerup", (e) => this._orbit.up(e));
         c.addEventListener("pointercancel", (e) => this._orbit.up(e));
@@ -1393,7 +1394,10 @@ export class Plan3dEditUi {
     sc.setModel(list, f.tf, f.h, json([f.image, f.h, f.tf || null, this.draft, sel]), box);
     const url = this.host.plan.img(f.image);
     const im = this._img && this._img.src === url && this._img.complete && this._img.naturalWidth ? this._img : null;
-    sc.setFloor(p3.floorCanvas({ img: im, H: f.h, tf: f.tf, paper: "#fbfaf6" }), json([f.image, Boolean(im), f.tf || null]));
+    // Der Schatten im Boden hängt nur am Grundriss: Höhen, Arten und Verknüpfungen malen ihn nicht neu (der Regler der Höhe bleibt flüssig)
+    const { heights: _h, links: _l, h: _wh, cam: _c, std: _s, flips: _f, scale: _sc, ...foot } = this.live || this.draft;
+    const floorSig = json([f.image, Boolean(im), f.tf || null, foot]);
+    if (floorSig !== sc.texSig) sc.setFloor(p3.floorCanvas({ img: im, H: f.h, tf: f.tf, paper: "#fbfaf6", shade: list }), floorSig);
     const acc = this._css("--ag-primary", "rgb(30, 136, 229)");
     sc.draw({ cam: this.cam, grow: 1, walls: "front", cap: 0, top: hs.wall * k, box, instant, stems: [],
       colors: { side: "rgb(238, 241, 245)", top: "rgb(74, 80, 89)", edge: "rgb(143, 152, 164)", glass: "rgb(30, 136, 229)", stem: "rgb(120, 120, 120)", sel: acc, selTop: "rgb(13, 71, 161)" } });

@@ -1339,6 +1339,22 @@ def test_the_crop_of_2_6_is_kept_in_its_stored_form() -> None:
     assert pl.validate_floors([floor(model={"on": True, "crop": None})], {})[0]["model"] == {"on": True}
 
 
+def test_the_shifted_camera_of_2_10_is_kept_and_checked() -> None:
+    """2.10.0: der Blickpunkt darf neben der Mitte liegen (px, py); 0 wird nie gespeichert, ältere Blickwinkel bleiben, wie sie sind."""
+    cam = {"a": 20, "t": 40, "z": 1500, "px": -120, "py": 80}
+    got = pl.validate_floors([floor(model={"on": True, "cam": cam})], {})
+    assert got[0]["model"]["cam"] == cam and pl.validate_floors(got, {}) == got
+    assert pl.validate_floors([floor(model={"on": True, "cam": {"a": 20, "t": 40, "z": 1500, "px": 0, "py": 0}})], {})[0]["model"]["cam"] == {"a": 20, "t": 40, "z": 1500}
+    assert pl.validate_floors([floor(model={"on": True, "cam": {"a": -30, "t": 50, "z": 1000, "px": 0}})], {})[0]["model"] == {"on": True}
+    for bad in ({"px": 1001}, {"py": -1001}, {"px": 1.5}, {"px": "5"}, {"pz": 1}, {"px": True}):
+        with pytest.raises(pl.PlanError):
+            pl.validate_floors([floor(model={"on": True, "cam": {"a": 20, "t": 40, "z": 1500, **bad}})], {})
+    with pytest.raises(pl.PlanError):
+        pl.validate_floors([floor(model={"on": True, "cam": {"a": 20, "t": 40, "px": 5}})], {})
+    source = (Path(pl.__file__).parent / "panel" / "plan3d.js").read_text(encoding="utf-8")
+    assert int(re.search(r"export const CAM_PAN = (\d+);", source).group(1)) == pl.MODEL_CAM_PAN
+
+
 def test_scale_openings_and_flips_of_2_9_are_kept_in_their_stored_form() -> None:
     """2.9.0: Massstab [x0, y0, x1, y1, cm], von Hand gesetzte Öffnungen [x0, y0, x1, y1, Art], umgedreht [x, y, 1..3], Arten Schiebetür und Garagentor."""
     model = {"on": True, "kinds": [[10, 10, "slide"], [20, 20, "garage"]], "ops": [[100, 30, 190, 38, "door"], [300, 30, 420, 38, "garage"]],

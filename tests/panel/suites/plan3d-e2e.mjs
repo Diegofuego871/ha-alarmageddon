@@ -327,6 +327,83 @@ const kinds = (m) => m.openings.map((o) => o.kind).sort().join(",");
   check("Kern Arten: ein Türsensor verknüpft sich mit einem Garagentor in der Nähe", lk.get("binary_sensor.tor") === 0);
 }
 
+// ----- Teil 1f: Verschieben in 3D und Blick auf einen Sensor (2.10.0, Auftrag des Nutzers 2026-12-12; ohne Browser, ohne Zeitabhängigkeit) -----
+{
+  globalThis.requestAnimationFrame ??= (f) => setTimeout(() => f(performance.now()), 16);
+  globalThis.cancelAnimationFrame ??= (id) => clearTimeout(id);
+  const tick = (ms) => new Promise((ok) => setTimeout(ok, ms));
+  const H = 700;
+  // Blickwinkel: ältere ohne Verschiebung bleiben genau gleich, 0 steht nie da, die Grenze gilt
+  check("Kern Verschieben: ein Blickwinkel ohne Verschiebung bleibt, wie er war; 0 wird nie mitgeführt; die Grenze gilt", J(M.clampCam({ a: 10, t: 40, z: 1200 })) === J({ a: 10, t: 40, z: 1200 }) && J(M.clampCam({ a: 10, t: 40, z: 1200, px: 0, py: 0.2 })) === J({ a: 10, t: 40, z: 1200 }) && M.clampCam({ a: 0, t: 40, z: 1000, px: 5000, py: -5000 }).px === M.CAM_PAN && M.clampCam({ a: 0, t: 40, z: 1000, px: 5000, py: -5000 }).py === -M.CAM_PAN);
+  const c0 = M.camera({ a: 0, t: 50, z: 1500 }, H, 1.4, 1, 60), c1 = M.camera({ a: 0, t: 50, z: 1500, px: 200, py: -100 }, H, 1.4, 1, 60);
+  check("Kern Verschieben: der Blickpunkt wandert mit (px nach rechts, py nach hinten), ohne Verschiebung liegt er in der Mitte", c0.tg[0] === 0 && c0.tg[2] === 0 && c1.tg[0] === 200 && c1.tg[2] === -100, J([c0.tg, c1.tg]));
+  const far = M.camera({ a: 0, t: 50, z: 1500, px: 1000, py: 1000 }, H, 1.4, 1, 60);
+  check("Kern Verschieben: der Blickpunkt bleibt im Rahmen (das Modell lässt sich nie aus dem Bild schieben)", far.tg[0] === 500 && far.tg[2] === H / 2, J(far.tg));
+  const inBox = M.camera({ a: 0, t: 50, z: 1500, px: 1000, py: -1000 }, H, 1.4, 1, 60, [-400, -300, 0, 0]);
+  check("Kern Verschieben: mit Zuschnitt bleibt er im Zuschnitt", inBox.tg[0] === 0 && inBox.tg[2] === -300, J(inBox.tg));
+  check("Kern Verschieben: in der Draufsicht (2D) verschiebt nichts", M.camera({ a: 0, t: 50, z: 1500, px: 200, py: 100 }, H, 1.4, 0, 0).tg[0] === 0);
+  // Orbit: rechte Maustaste verschiebt, der Inhalt folgt dem Zeiger; Drehung und Neigung bleiben
+  const mk = (cam0, size = [1000, 700]) => {
+    const st = { cam: { ...cam0 }, sets: 0 };
+    return { st, o: new M.Orbit({ get: () => st.cam, set: (c) => { st.cam = c; st.sets += 1; }, size: () => size }) };
+  };
+  const mev = (x, y, t, type, button = 0) => ({ pointerId: 1, clientX: x, clientY: y, timeStamp: t, pointerType: "mouse", type, button });
+  let { o, st } = mk({ a: 0, t: 89, z: 1000 });
+  o.down(mev(500, 300, 0, "pointerdown", 2));
+  o.move(mev(600, 300, 16, "pointermove", 2));
+  await tick(40);
+  check("Kern Verschieben: die rechte Maustaste verschiebt (100 Pixel nach rechts = Blickpunkt 100 Einheiten nach links), dreht und kippt nie", Math.abs(st.cam.px + 100) < 1 && !st.cam.py && st.cam.a === 0 && st.cam.t === 89, J(st.cam));
+  o.move(mev(600, 400, 32, "pointermove", 2));
+  await tick(40);
+  check("Kern Verschieben: nach unten gezogen rückt der Blickpunkt nach hinten (der Inhalt folgt dem Zeiger)", st.cam.py < -90 && Math.abs(st.cam.px + 100) < 1, J(st.cam));
+  o.up(mev(600, 400, 48, "pointerup", 2));
+  await tick(60);
+  const after = J(st.cam);
+  await tick(120);
+  check("Kern Verschieben: nach dem Loslassen läuft nichts nach (kein Schwung beim Verschieben)", J(st.cam) === after);
+  // Gedreht um 90 Grad zeigt "rechts auf dem Bild" in eine andere Richtung am Boden
+  ({ o, st } = mk({ a: 90, t: 89, z: 1000 }));
+  o.down(mev(500, 300, 0, "pointerdown", 1));
+  o.move(mev(600, 300, 16, "pointermove", 1));
+  await tick(40);
+  check("Kern Verschieben: bei gedrehter Ansicht folgt der Inhalt weiter dem Zeiger (mittlere Taste, 90 Grad gedreht)", Math.abs(st.cam.py - 100) < 1 && Math.abs(st.cam.px || 0) < 1, J(st.cam));
+  o.up(mev(600, 300, 32, "pointerup", 1));
+  // Hineingezoomt bewegt dieselbe Geste den Blickpunkt weniger weit
+  ({ o, st } = mk({ a: 0, t: 89, z: 2000 }));
+  o.down(mev(500, 300, 0, "pointerdown", 2));
+  o.move(mev(600, 300, 16, "pointermove", 2));
+  await tick(40);
+  check("Kern Verschieben: hineingezoomt (200 %) verschiebt dieselbe Bewegung halb so weit", Math.abs(st.cam.px + 50) < 1, J(st.cam));
+  o.up(mev(600, 300, 32, "pointerup", 2));
+  // Linke Taste dreht weiter wie bisher
+  ({ o, st } = mk({ a: 0, t: 50, z: 1000, px: 40 }));
+  o.down(mev(500, 300, 0, "pointerdown", 0));
+  for (let i = 1; i <= 6; i++) o.move(mev(500 + 20 * i, 300, 16 * i, "pointermove", 0));
+  await tick(40);
+  check("Kern Verschieben: die linke Taste dreht wie bisher und behält die Verschiebung", st.cam.a < -10 && st.cam.px === 40, J(st.cam));
+  o.up(mev(620, 300, 400, "pointerup", 0));
+  // Zwei Finger: gemeinsam bewegt verschieben sie, Spreizen allein verschiebt nichts
+  const tev = (id, x, y, t, type) => ({ pointerId: id, clientX: x, clientY: y, timeStamp: t, pointerType: "touch", type });
+  ({ o, st } = mk({ a: 0, t: 89, z: 1000 }));
+  o.down(tev(1, 400, 300, 0, "pointerdown"));
+  o.down(tev(2, 600, 300, 0, "pointerdown"));
+  for (let i = 1; i <= 8; i++) { o.move(tev(1, 400 + 10 * i, 300, 16 * i, "pointermove")); o.move(tev(2, 600 + 10 * i, 300, 16 * i, "pointermove")); }
+  await tick(40);
+  check("Kern Verschieben: zwei Finger gemeinsam nach rechts verschieben (ohne zu zoomen oder zu drehen)", st.cam.px < -40 && Math.abs(st.cam.z - 1000) < 1 && st.cam.a === 0, J(st.cam));
+  o.up(tev(1, 480, 300, 200, "pointerup")); o.up(tev(2, 680, 300, 200, "pointerup"));
+  ({ o, st } = mk({ a: 0, t: 89, z: 1000 }));
+  o.down(tev(1, 400, 300, 0, "pointerdown"));
+  o.down(tev(2, 600, 300, 0, "pointerdown"));
+  for (let i = 1; i <= 8; i++) { o.move(tev(1, 400 - 10 * i, 300, 16 * i, "pointermove")); o.move(tev(2, 600 + 10 * i, 300, 16 * i, "pointermove")); }
+  await tick(40);
+  check("Kern Verschieben: Spreizen allein zoomt und verschiebt nichts", st.cam.z > 1500 && !st.cam.px && !st.cam.py, J(st.cam));
+  o.up(tev(1, 320, 300, 200, "pointerup")); o.up(tev(2, 680, 300, 200, "pointerup"));
+  // Blick auf einen Sensor: gleitet vom Blickwinkel zum Punkt und zoomt hinein; nie weiter hinaus als vorher
+  const base = { a: 20, t: 45, z: 1000 };
+  check("Kern Blick: am Anfang der gemerkte Blickwinkel, am Ende der Punkt mit Zoom, dazwischen dazwischen; Drehung und Neigung bleiben", J(M.focusCam(base, 200, -100, 0)) === J(base) && J(M.focusCam(base, 200, -100, 1)) === J({ a: 20, t: 45, z: M.FOCUS_ZOOM, px: 200, py: -100 }) && M.focusCam(base, 200, -100, 0.5).px === 100 && M.focusCam(base, 200, -100, 0.5).a === 20 && J(M.focusCam(base, 200, -100, 7)) === J(M.focusCam(base, 200, -100, 1)));
+  check("Kern Blick: wer schon weiter hineingezoomt hat, wird nicht hinausgezoomt", M.focusCam({ a: 0, t: 45, z: 2500 }, 10, 10, 1).z === 2500);
+}
+
 // ----- Teil 2 und 3: Ansicht und Editor im Nachbau -----
 const browser = await launch(["--enable-unsafe-swiftshader"]);
 for (const mobile of [false, true]) {
@@ -481,6 +558,30 @@ for (const mobile of [false, true]) {
   await s.page.waitForTimeout(400);
   const v2 = await s.ev("const p=r.host.plan; const f=p.current(); return { marks: r.querySelectorAll('.ag-pl-card [data-pl-3d] .ag-pl-3dmarks .ag-pl-mk').length, box: p._box3d(f) }");
   check(`${tag}: ohne Zuschnitt ist wieder alles da`, !v2.box && v2.marks === v0.marks, J([v0, v2]));
+
+  // ----- 2.10.0 (Auftrag des Nutzers 2026-12-12): Blick auf einen Sensor aus "Jetzt aktiv", Schatten im Boden -----
+  {
+    await s.ev("const p=r.host.plan; if (p.unlocked) r.querySelector('[data-pv=lock]').click(); return 1");
+    await s.page.waitForTimeout(300);
+    const rows = await s.ev("return [...r.querySelectorAll('.ag-pl-box [data-pv=focus]')].map((b)=>({ e:b.dataset.entity, w:b.getBoundingClientRect().width, label:b.getAttribute('aria-label') }))");
+    check(`${tag}: jede Zeile von "Jetzt aktiv" mit platziertem Sensor hat den Knopf "Auf dem Plan zeigen"`, rows.length >= 2 && rows.every((x) => x.w >= 24 && x.label), J(rows));
+    const before = await s.ev("const p=r.host.plan; return { cam:p.cam(p.current(), true), stored: localStorage.getItem('alarmageddon.planview') }");
+    await s.ev("r.querySelector('.ag-pl-box [data-pv=focus][data-entity=\"binary_sensor.bewegung_flur\"]').click(); return 1");
+    await s.waitFor("const p=r.host.plan; return !!p._focus && !p._focusBusy && p.tip==='binary_sensor.bewegung_flur'", 4000);
+    await s.page.waitForTimeout(900);
+    const fo = await s.ev("const p=r.host.plan; const f=p.current(); const fr=r.querySelector('.ag-pl-card [data-pl-3d]').getBoundingClientRect(); const mk=r.querySelector('.ag-pl-card [data-pl-3d] .ag-pl-mk[data-entity=\"binary_sensor.bewegung_flur\"]').getBoundingClientRect(); return { floor:f.id, cam:p.cam(f), raw:p.cam(f,true), stored: localStorage.getItem('alarmageddon.planview'), unl:p.unlocked, tip: !!r.querySelector('.ag-pl-tip'), dx: Math.abs((mk.left+mk.right)/2-(fr.left+fr.right)/2)/fr.width, dy: Math.abs((mk.top+mk.bottom)/2-(fr.top+fr.bottom)/2)/fr.height, vis: fr.top>=-1 && fr.bottom<=innerHeight+1 }");
+    check(`${tag}: der Knopf zeigt den Sensor: sein Mini-Fenster ist offen, die Kamera ist hineingezoomt und der Sensor steht nahe der Bildmitte, der Plan steht im Bild`, fo.tip && fo.cam.z >= 1690 && (fo.cam.px || fo.cam.py) && fo.dx < 0.25 && fo.dy < 0.3 && fo.vis, J(fo));
+    check(`${tag}: der Blick ist nur vorübergehend: der gemerkte Blickwinkel und der Speicher bleiben, das Schloss bleibt zu`, J(fo.raw) === J(before.cam) && fo.stored === before.stored && !fo.unl, J([fo.raw, before]));
+    await s.tap('[data-pv="tip-close"]');
+    await s.page.waitForTimeout(300);
+    check(`${tag}: Schliessen des Mini-Fensters nimmt den Blick weg (wieder der gemerkte Blickwinkel)`, await s.ev(`const p=r.host.plan; return !p._focus && JSON.stringify(p.cam(p.current())) === ${J(J(before.cam))}`));
+    // Schatten: der Boden ist neben einer Wand dunkler als mitten im Raum
+    const sh = await s.ev(`const p3=r.host.plan.p3; const mk=(shade)=>{ const c=p3.floorCanvas({ H:700, paper:'#ffffff', shade }); const g=c.getContext('2d'); const s=c.width/1000; const px=(x,y)=>g.getImageData(Math.round(x*s),Math.round(y*s),1,1).data[0]; return [px(500,112), px(500,400)]; };
+      return { with: mk([[100,100,900,108,0,120,'wall']]), without: mk([]), glass: mk([[100,100,900,108,40,90,'glass']]), lintel: mk([[100,100,900,108,80,120,'wall']]) }`);
+    check(`${tag}: weiche Schatten am Wandfuss sind in den Boden gemalt (neben der Wand dunkler, mitten im Raum unverändert), nie unter Glas oder einem Sturz`, sh.with[0] < sh.without[0] - 8 && sh.with[1] === sh.without[1] && sh.glass[0] === sh.without[0] && sh.lintel[0] === sh.without[0], J(sh));
+    await s.tap('[data-pv="lock"]');
+    await s.page.waitForTimeout(300);
+  }
 
   // ----- Editor: Kapitel "3D-Modell" (2.3.0: Schalter, Wandhöhe, Vorschau, Knopf zum Fenster) -----
   await s.tap('[data-pv="edit"]');

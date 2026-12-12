@@ -1738,7 +1738,7 @@
         if (!m || typeof m !== "object" || typeof m.on !== "boolean" || Object.keys(m).some((key) => !["on", "h", "std", "cam", "hide", "kinds", "heights", "walls", "links", "thin", "areas", "crop", "scale", "ops", "flips"].includes(key))) throw err("invalid_plan");
         if (m.h !== undefined && !(Number.isInteger(m.h) && m.h >= 200 && m.h <= 400)) throw err("invalid_plan");
         if (m.std !== undefined && !["2d", "3d"].includes(m.std)) throw err("invalid_plan");
-        if (m.cam !== undefined && (!m.cam || Object.keys(m.cam).length !== 3 || Object.keys(R).some((key) => !Number.isInteger(m.cam[key]) || m.cam[key] < R[key][0] || m.cam[key] > R[key][1]))) throw err("invalid_plan");
+        if (m.cam !== undefined && (!m.cam || Object.keys(m.cam).some((key) => !["a", "t", "z", "px", "py"].includes(key)) || ["px", "py"].some((key) => m.cam[key] !== undefined && !(Number.isInteger(m.cam[key]) && Math.abs(m.cam[key]) <= 1000)) || Object.keys(R).some((key) => !Number.isInteger(m.cam[key]) || m.cam[key] < R[key][0] || m.cam[key] > R[key][1]))) throw err("invalid_plan");
         // 2.3.0: Zug ausblenden [x, y, 1], Höhen [x, y, cm(, 1)], Wände [x0, y0, x1, y1, Dicke(, cm)], Verknüpfungen [e(, x, y)], "thin" nur true
         const xy = (x, y) => Number.isInteger(x) && Number.isInteger(y) && x >= 0 && x <= 1000 && y >= 0 && y <= h;
         const cm = (v) => Number.isInteger(v) && v >= 30 && v <= 400;
@@ -1792,7 +1792,8 @@
       if (!m) continue;
       if (m.h === 250) delete m.h;
       if (m.std === "3d") delete m.std;
-      if (m.cam && m.cam.a === -30 && m.cam.t === 50 && m.cam.z === 1000) delete m.cam;
+      if (m.cam) for (const key of ["px", "py"]) if (!m.cam[key]) delete m.cam[key];
+      if (m.cam && m.cam.a === -30 && m.cam.t === 50 && m.cam.z === 1000 && !m.cam.px && !m.cam.py) delete m.cam;
       for (const key of ["hide", "kinds", "heights", "walls", "links", "areas"]) if (Array.isArray(m[key]) && !m[key].length) delete m[key];
       if (m.thin === false) delete m.thin;
       if (m.on === false && Object.keys(m).length === 1) delete f.model;

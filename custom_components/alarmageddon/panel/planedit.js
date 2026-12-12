@@ -2618,7 +2618,8 @@ export class PlanEditUi {
       const { k } = p3.tfFwd(f.tf, f.h);
       this._m3top = hs.wall * k;
       this._m3box = p3.viewBox(f.tf, f.h, f.model.crop);
-      sc.setModel(p3.boxes(geo, wallCm), f.tf, f.h, JSON.stringify([f.image, f.h, f.tf || null, f.model]), this._m3box);
+      const m3boxes = p3.boxes(geo, wallCm);
+      sc.setModel(m3boxes, f.tf, f.h, JSON.stringify([f.image, f.h, f.tf || null, f.model]), this._m3box);
       const url = plan.img(f.image);
       let im = this._m3img;
       if (url && url !== "loading" && url !== "error" && im?.src !== url) {
@@ -2627,7 +2628,8 @@ export class PlanEditUi {
         im.decode().then(() => this._mount3d()).catch(() => {});
       }
       const ready = im && im.complete && im.naturalWidth ? im : null;
-      sc.setFloor(p3.floorCanvas({ img: ready, H: f.h, tf: f.tf, paper: "#fbfaf6" }), JSON.stringify([f.image, Boolean(ready), f.tf || null]));
+      const floorSig = JSON.stringify([f.image, Boolean(ready), f.tf || null, f.model]);
+      if (floorSig !== sc.texSig) sc.setFloor(p3.floorCanvas({ img: ready, H: f.h, tf: f.tf, paper: "#fbfaf6", shade: m3boxes }), floorSig);
       if (!this._m3cam) this._m3cam = p3.clampCam(f.model.cam || p3.CAM_DEFAULT);
       if (!prev.__agOrbit) {
         prev.__agOrbit = true;
@@ -2638,10 +2640,11 @@ export class PlanEditUi {
           size: () => { const r = prev.getBoundingClientRect(); return [r.width, r.height]; },
         });
         prev.addEventListener("pointerdown", (e) => {
-          if (e.pointerType === "mouse" && e.button !== 0) return;
+          if (e.pointerType === "mouse" && e.button > 2) return;
           orbit.down(e);
           try { prev.setPointerCapture(e.pointerId); } catch { /* ohne Festhalten geht es über das Fenster weiter */ }
         });
+        prev.addEventListener("contextmenu", (e) => e.preventDefault()); // die rechte Maustaste verschiebt (2.10.0)
         prev.addEventListener("pointermove", (e) => orbit.move(e));
         prev.addEventListener("pointerup", (e) => orbit.up(e));
         prev.addEventListener("pointercancel", (e) => orbit.up(e));
@@ -3391,9 +3394,10 @@ export class PlanEditUi {
       case "m3-cam": {
         if (!f?.model?.on || !this._m3cam) return true;
         const c = this._m3cam;
-        const cam = { a: Math.round(c.a), t: Math.round(c.t), z: Math.round(c.z) };
+        const px = Math.round(c.px || 0), py = Math.round(c.py || 0);
+        const cam = { a: Math.round(c.a), t: Math.round(c.t), z: Math.round(c.z), ...(px ? { px } : {}), ...(py ? { py } : {}) };
         const d = this.host.plan.p3.CAM_DEFAULT;
-        this._m3edit(f, (m) => { if (cam.a === d.a && cam.t === d.t && cam.z === d.z) delete m.cam; else m.cam = cam; delete m.std; });
+        this._m3edit(f, (m) => { if (cam.a === d.a && cam.t === d.t && cam.z === d.z && !px && !py) delete m.cam; else m.cam = cam; delete m.std; });
         this.render();
         this.host._toast(this._t("pl3dCamDone"));
         return true;

@@ -15,6 +15,7 @@ export const WALL_H_MAX = 400;
 export const WALL_H_DEFAULT = 250;
 export const CAM_RANGE = { a: [-180, 180], t: [15, 89], z: [500, 3000] };
 export const CAM_DEFAULT = { a: -30, t: 50, z: 1000 };
+export const CAM_PAN = 1000; // so weit darf der Blickpunkt höchstens neben der Mitte liegen (plans.MODEL_CAM_PAN); die Kamera hält ihn ausserdem im Modell
 export const PIECE_H = [30, 400]; // eigene Höhe eines Wandstücks, Zugs oder einer gezeichneten Wand in cm (2.3.0, Entscheid des Nutzers 2026-12-10)
 export const WALL_T = [2, 40]; // Dicke einer gezeichneten Wand in Planeinheiten
 
@@ -790,6 +791,9 @@ const clampCam = (c) => ({
   a: ((((Number.isFinite(c?.a) ? c.a : CAM_DEFAULT.a) + 180) % 360) + 360) % 360 - 180,
   t: Math.min(CAM_RANGE.t[1], Math.max(CAM_RANGE.t[0], Number.isFinite(c?.t) ? c.t : CAM_DEFAULT.t)),
   z: Math.min(CAM_RANGE.z[1], Math.max(CAM_RANGE.z[0], Number.isFinite(c?.z) ? c.z : CAM_DEFAULT.z)),
+  // Verschieben (2.10.0): der Blickpunkt liegt um px, py (Planeinheiten der Ansicht) neben der Mitte; 0 steht nie da (ältere Blickwinkel bleiben gleich)
+  ...(Number.isFinite(c?.px) && Math.abs(c.px) >= 0.5 ? { px: Math.min(CAM_PAN, Math.max(-CAM_PAN, c.px)) } : {}),
+  ...(Number.isFinite(c?.py) && Math.abs(c.py) >= 0.5 ? { py: Math.min(CAM_PAN, Math.max(-CAM_PAN, c.py)) } : {}),
 });
 export { clampCam };
 
@@ -867,7 +871,9 @@ export function camera(cam, H, aspect, grow = 1, top = 0, box = null) {
   const full = [-500, -H / 2, 500, H / 2];
   const bx = Array.isArray(box) && box.length === 4 ? box : full;
   const [x0, z0, x1, z1] = full.map((v, i) => v + (bx[i] - v) * e);
-  const tg = [(x0 + x1) / 2, 0, (z0 + z1) / 2];
+  // Verschieben (2.10.0): der Blickpunkt wandert mit px, py, bleibt aber immer im Ausschnitt (das Modell kann nie aus dem Bild geschoben werden)
+  const lim = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+  const tg = [lim((x0 + x1) / 2 + (c.px || 0) * e, x0, x1), 0, lim((z0 + z1) / 2 + (c.py || 0) * e, z0, z1)];
   const build = (dist) => {
     const eye = [tg[0] + dist * Math.cos(t * DEG) * Math.sin(a * DEG), dist * Math.sin(t * DEG), tg[2] + dist * Math.cos(t * DEG) * Math.cos(a * DEG)];
     return { vp: mul(perspective(FOV, aspect, Math.max(1, dist / 50), dist * 8), lookAt(eye, tg, [0, 1, 0])), eye, a, t, dist, tg };
@@ -893,6 +899,18 @@ export function camera(cam, H, aspect, grow = 1, top = 0, box = null) {
   return build(dist / (1 + ((c.z / 1000) - 1) * e));
 }
 
+// Kamera zu einem Punkt (2.10.0): vom Blickwinkel `base` gleitet der Blickpunkt zu (px, py) und der Zoom auf mindestens FOCUS_ZOOM; p = 0..1.
+// Nur für die Anzeige: der Aufrufer speichert das Ergebnis nie
+export const FOCUS_ZOOM = 1700;
+export const FOCUS_MS = 520;
+export function focusCam(base, px, py, p) {
+  const b = clampCam(base);
+  const k = Math.min(1, Math.max(0, p));
+  const e = k * k * (3 - 2 * k);
+  const mix = (a, c) => a + (c - a) * e;
+  return clampCam({ ...b, px: mix(b.px || 0, px), py: mix(b.py || 0, py), z: mix(b.z, Math.max(b.z, FOCUS_ZOOM)) });
+}
+
 // ----- Drehen mit Finger oder Maus (2.6.0, Wunsch des Nutzers 2026-12-11: "macht keinen grossen Spass"; Vorbilder: OrbitControls, Sketchfab, model-viewer) -----
 // Ein Finger dreht und kippt, wie eine Weltkugel; die Empfindlichkeit folgt der Grösse der Fläche (nie "300 Pixel für eine Umdrehung" auf einem grossen Bildschirm
 // und "50" auf dem Handy); nach dem Loslassen läuft die Drehung mit Schwung aus; eine fast waagrechte Bewegung kippt nicht und eine fast senkrechte dreht nicht;
@@ -904,6 +922,7 @@ export const ORBIT = {
   DEAD: 5, // Pixel, bevor aus einem Tippen ein Ziehen wird (Maus: 3)
   LOCK: 12, // Pixel Bewegung einer Achse, bevor sie zählt ...
   LOCK_RATIO: 0.45, // ... und mindestens so viel Anteil der anderen Achse
+  PAN_DEAD: 10, // Pixel, um die sich die Mitte zweier Finger bewegt, bevor sie verschieben (2.10.0)
   TWIST_DEAD: 7, // Grad Verdrehen mit zwei Fingern, bevor es dreht
   TAU: 360, // ms: Zeitkonstante des Auslaufens
   FLING_MIN: 0.03, // Grad je ms, ab der ein Schwung bleibt
@@ -938,6 +957,14 @@ export class Orbit {
       this.cam = { ...this.o.get() };
       this.moved = false;
       this.mode = "orbit";
+      // Rechte oder mittlere Maustaste (oder Umschalt): verschieben statt drehen
+      if (e.pointerType === "mouse" && (e.button === 1 || e.button === 2 || e.shiftKey)) {
+        this.mode = "pan";
+        this.moved = true;
+        this.g = null;
+        this.pn = { id: e.pointerId, x: e.clientX, y: e.clientY, cam: { ...this.cam } };
+        return;
+      }
       this.g = { id: e.pointerId, sx: e.clientX, sy: e.clientY, lx: e.clientX, ly: e.clientY, tx: 0, ty: 0, pa: 0, pt: 0, az: false, tilt: false, mouse: e.pointerType === "mouse", hist: [[this._now(e), this.cam.a, this.cam.t]] };
     } else if (this.ptr.size === 2) {
       const [a, b] = [...this.ptr.values()];
@@ -945,8 +972,21 @@ export class Orbit {
       this.mode = "pinch";
       this.moved = true;
       this.g = null;
-      this.pz = { d: Math.max(1, Math.hypot(b[0] - a[0], b[1] - a[1])), ang: Math.atan2(b[1] - a[1], b[0] - a[0]), cam: { ...this.cam }, twisting: false };
+      this.pz = { d: Math.max(1, Math.hypot(b[0] - a[0], b[1] - a[1])), ang: Math.atan2(b[1] - a[1], b[0] - a[0]), cam: { ...this.cam }, twisting: false, mx: (a[0] + b[0]) / 2, my: (a[1] + b[1]) / 2, panning: false };
     }
+  }
+
+  // Verschieben um dx, dy Pixel: der Inhalt folgt dem Finger. Rechts auf dem Bild ist (cos a, -sin a) am Boden, nach hinten (-sin a, -cos a);
+  // gekippt ist die Tiefe verkürzt, darum geteilt durch den Sinus der Neigung. Massstab: der Rahmen (1000 Einheiten) füllt die Breite der Fläche
+  _panBy(cam, dx, dy, zoom) {
+    const [w] = this.o.size();
+    const wpp = (this.o.wpp ? this.o.wpp() : 1000 / Math.max(1, w)) / (Math.max(CAM_RANGE.z[0], zoom) / 1000);
+    const a = cam.a * DEG, s = Math.max(0.35, Math.sin(Math.min(CAM_RANGE.t[1], Math.max(CAM_RANGE.t[0], cam.t)) * DEG));
+    const lim = (v) => Math.min(CAM_PAN, Math.max(-CAM_PAN, v));
+    return {
+      px: lim((cam.px || 0) - dx * wpp * Math.cos(a) - (dy * wpp / s) * Math.sin(a)),
+      py: lim((cam.py || 0) + dx * wpp * Math.sin(a) - (dy * wpp / s) * Math.cos(a)),
+    };
   }
 
   _now(e) {
@@ -968,7 +1008,17 @@ export class Orbit {
       if (Math.abs(da) > ORBIT.TWIST_DEAD) z.twisting = true;
       const twist = z.twisting ? da - Math.sign(da) * Math.min(Math.abs(da), ORBIT.TWIST_DEAD) : 0;
       // Im Uhrzeigersinn verdreht dreht auch das Modell im Uhrzeigersinn (von oben gesehen)
-      this.cam = { a: z.cam.a + twist, t: z.cam.t, z: z.cam.z * (d / z.d) };
+      // Zwei Finger gemeinsam verschieben (2.10.0): erst ab einer kleinen Schwelle, damit Spreizen allein nichts verschiebt
+      const mdx = (a[0] + b[0]) / 2 - z.mx, mdy = (a[1] + b[1]) / 2 - z.my;
+      if (!z.panning && Math.hypot(mdx, mdy) > ORBIT.PAN_DEAD) { z.panning = true; z.ox = mdx; z.oy = mdy; }
+      const zoom = z.cam.z * (d / z.d);
+      const moved = z.panning ? this._panBy(z.cam, mdx - z.ox, mdy - z.oy, zoom) : {};
+      this.cam = { ...z.cam, a: z.cam.a + twist, z: zoom, ...moved };
+      this._push();
+      return true;
+    }
+    if (this.mode === "pan" && this.pn?.id === e.pointerId) {
+      this.cam = { ...this.pn.cam, ...this._panBy(this.pn.cam, e.clientX - this.pn.x, e.clientY - this.pn.y, this.pn.cam.z) };
       this._push();
       return true;
     }
@@ -1009,6 +1059,11 @@ export class Orbit {
         this.mode = this.ptr.size ? "idle" : null;
         this.g = null;
       }
+      return;
+    }
+    if (this.mode === "pan") {
+      this.mode = null;
+      this.pn = null;
       return;
     }
     const g = this.g;
@@ -1328,6 +1383,7 @@ export class Scene3D {
 
 // Boden des Modells: Planbild in der Lage der Ansicht (tf) und darüber die Farben der Bereiche und Zonen wie in 2D (rooms: [{ pts, fill, stroke, width }],
 // Punkte auf dem Bild). Höchstens 2048 Bildpunkte breit und 4096 hoch (jede Grafikkarte nimmt das an)
+export const SHADE = { BLUR: 14, DX: 3, DY: 4 }; // weicher Schatten am Wandfuss in Planeinheiten (Unschärfe, Versatz)
 export function floorCanvas(o) {
   const H = o.H || 750;
   const s = Math.min(2.048, 4096 / H);
@@ -1361,6 +1417,23 @@ export function floorCanvas(o) {
     g.closePath();
     if (r.fill) { g.fillStyle = r.fill; g.fill(); }
     if (r.stroke) { g.strokeStyle = r.stroke; g.lineWidth = r.width || 2; g.stroke(); }
+  }
+  // Weiche Schatten am Fuss der Wände (2.10.0): in den Boden gemalt, ohne Schattenrechnung im Zeichner. Nur was am Boden steht (z0 = 0), kein Glas
+  if (o.shade?.length) {
+    g.shadowColor = o.dark ? "rgba(0, 0, 0, .6)" : "rgba(40, 46, 60, .5)";
+    g.shadowBlur = SHADE.BLUR * s;
+    g.shadowOffsetX = SHADE.DX * s;
+    g.shadowOffsetY = SHADE.DY * s;
+    g.fillStyle = o.dark ? "rgba(0, 0, 0, .4)" : "rgba(60, 66, 80, .22)";
+    for (const b of o.shade) {
+      if (b[4] !== 0 || b[6] === "glass") continue;
+      g.beginPath();
+      const cs = b[7] || [[b[0], b[1]], [b[2], b[1]], [b[2], b[3]], [b[0], b[3]]];
+      cs.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y)));
+      g.closePath();
+      g.fill();
+    }
+    g.shadowColor = "transparent";
   }
   g.restore();
   return c;

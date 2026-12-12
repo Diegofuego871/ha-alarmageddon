@@ -5,7 +5,7 @@ Einstieg für jede neue Claude-Code-Session. Zuerst diese Datei lesen, dann
 
 - **Offen, Auftrag des Nutzers 2026-12-12 ("alles direkt umsetzen, ausser Standardansicht per Knopf: beim Schloss bleiben"), 3D-Plan in Etappen, CI grün zwischen jeder:**
   1. **Erledigt in 2.9.0** (`scale`, `ops`, `flips`, Arten `slide`/`garage`; `plan3d.scaleOf/manualOps/flipped/minusRect/slideLeaf/garageLeaf`, Fenster `placing`, `_opRect`, `_placeEnd`, Wandende `g.wend`/`live`): Massstab einstellbar, Öffnungen von Hand setzen, Tür umdrehen/Art (Schiebetür, Garagentor), gezeichnete Wände nachträglich ändern.
-  2. Ansicht: Verschieben in 3D (Schloss stellt auch die Lage zurück), Kamera zu einem Sensor (nur vorübergehend), weiche Schatten im Boden (`floorCanvas`).
+  2. **Erledigt in 2.10.0** (`cam.px/py`, `MODEL_CAM_PAN`, `Orbit._panBy`, `plan.focusOn/_startFocus/_endFocus`, `cam(floor, raw)`, `plan3d.focusCam`, `floorCanvas({ shade })`; dazu Symbole `fileIn`/`fileOut` als Viereck mit Pfeil): Ansicht: Verschieben in 3D (Schloss stellt auch die Lage zurück), Kamera zu einem Sensor (nur vorübergehend), weiche Schatten im Boden (`floorCanvas`).
   3. Editor: Hinweis zur Qualität der Erkennung, Hinweis nie auf der Karte, 3D-Vorschau am Handy neben der Karte (derselbe `Scene3D`), Auswahl in der Vorschau zeigen.
   4. Erkennung im Web Worker (mit Rückfall im Hauptthread).
   5. Wiedergabe eines Alarms in 3D, Stockwerke übereinander (Karte fürs Dashboard bleibt 2D).

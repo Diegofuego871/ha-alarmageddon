@@ -183,7 +183,7 @@ export class PlanUi {
         if (!v || ![v.z, v.x, v.y].every(Number.isFinite)) continue;
         // 3D (2.2.0): Darstellung und Blickwinkel gehören zur gemerkten Ansicht
         const m = v.m === "2d" || v.m === "3d" ? { m: v.m } : {};
-        const c = v.c && [v.c.a, v.c.t, v.c.z].every(Number.isFinite) ? { c: { a: v.c.a, t: v.c.t, z: v.c.z } } : {};
+        const c = v.c && [v.c.a, v.c.t, v.c.z].every(Number.isFinite) ? { c: { a: v.c.a, t: v.c.t, z: v.c.z, ...(Number.isFinite(v.c.px) ? { px: v.c.px } : {}), ...(Number.isFinite(v.c.py) ? { py: v.c.py } : {}) } } : {};
         out[id] = { ...this._clampView(v, VIEW_SIDE_LOOSE), ...m, ...c, ...(typeof v.b === "string" && v.b ? { b: v.b } : {}) };
       }
       return out;
@@ -230,7 +230,7 @@ export class PlanUi {
     const own = v ? `${v.z},${v.x},${v.y}` : "";
     // Seit 2.2.0 zählt auch die Standardansicht des 3D-Modells (Darstellung und Blickwinkel): ein neuer Standard aus dem Editor gilt wieder
     const m = floor?.model;
-    const d3 = m?.on && (m.std || m.cam) ? `|${m.std || ""}|${m.cam ? `${m.cam.a},${m.cam.t},${m.cam.z}` : ""}` : "";
+    const d3 = m?.on && (m.std || m.cam) ? `|${m.std || ""}|${m.cam ? `${m.cam.a},${m.cam.t},${m.cam.z}${m.cam.px || m.cam.py ? `,${m.cam.px || 0},${m.cam.py || 0}` : ""}` : ""}` : "";
     return own + d3;
   }
 
@@ -294,7 +294,7 @@ export class PlanUi {
     if (!Number.isFinite(p) || p <= 0) return null;
     if (this.shown3d(floor)) {
       const want3 = Math.min(300, Math.max(50, Math.round(p)));
-      return want3 === Math.round(this.cam(floor).z / 10) ? null : want3;
+      return want3 === Math.round(this.cam(floor, true).z / 10) ? null : want3;
     }
     const want = Math.round(Math.min(VIEW_ZOOM_MAX, Math.max(VIEW_ZOOM_MIN, Math.round(p) / 100)) * 100);
     return want === Math.round(this.viewOf(floor).z * 100) ? null : want;
@@ -323,7 +323,7 @@ export class PlanUi {
     const floor = this.current();
     const p = Number(percent);
     if (floor && this.unlocked && Number.isFinite(p) && p > 0 && this.shown3d(floor)) {
-      this._setCam3(floor, { ...this.cam(floor), z: Math.round(p) * 10 });
+      this._setCam3(floor, { ...this.cam(floor, true), z: Math.round(p) * 10 });
       return;
     }
     if (floor && this.unlocked && Number.isFinite(p) && p > 0) {
@@ -387,15 +387,21 @@ export class PlanUi {
     }
     // 3D (2.2.0): gesperrt dreht nichts und es wird nicht gewischt (Stockwerke über die Leiste); offen dreht ein Finger, zwei zoomen
     if (this.shown3d(this.current())) {
-      if (!this.unlocked || ev.target.closest("[data-pv-zoom]") || (ev.pointerType === "mouse" && ev.button !== 0)) return;
+      // Die rechte oder mittlere Maustaste verschiebt (2.10.0), die linke dreht
+      if (!this.unlocked || ev.target.closest("[data-pv-zoom]") || (ev.pointerType === "mouse" && ev.button > 2)) return;
+      if (ev.pointerType === "mouse" && ev.button !== 0 && !frame.__agMenu) {
+        frame.__agMenu = true;
+        frame.addEventListener("contextmenu", (e) => { if (this.unlocked && this.shown3d(this.current())) e.preventDefault(); });
+      }
       // Drehen, Zoomen und Schwung gemeinsam in plan3d.Orbit (2.6.0)
       if (!this._orbit) {
         this._orbit = new this.p3.Orbit({
-          get: () => this.cam(this.current()),
+          get: () => this.cam(this.current(), true),
           set: (c) => { const f = this.current(); if (f) this._setCam3(f, c); },
           size: () => { const r = this._frame()?.getBoundingClientRect(); return [r?.width || 300, r?.height || 300]; },
         });
       }
+      this._endFocus(); // eine Geste nimmt den vorübergehenden Blick auf einen Sensor weg
       this._orbit.down(ev);
       this._capture(ev);
       if (this._orbit.ptr.size >= 2) {
@@ -888,6 +894,7 @@ export class PlanUi {
   }
 
   pickFloor(id) {
+    this._endFocus();
     this.floorId = id;
     this.roomId = null;
     this.host._savePref("planfloor", id);
@@ -1317,6 +1324,8 @@ export class PlanUi {
       ? ""
       : `<button class="ag-btn ag-toolbtn ag-pl-ctlbtn ag-pl-editbtn${penOnly ? " icon" : ""}" data-pv="edit"${penOnly ? "" : " data-fit"} title="${t("plEditTitle")}" aria-label="${t("plEditTitle")}">${ic("pencil", 18)}${penOnly ? "" : `<span>${t("plEditTitle")}</span>`}</button>`;
     if (this.tip && !floor.marks.some((mk) => mk.e === this.tip)) this.tip = null;
+    // Der vorübergehende Blick auf einen Sensor gilt nur, solange sein Mini-Fenster offen ist
+    if (this._focus && this.tip !== this._focus.e) this._endFocus();
     const view = this.viewOf(floor);
     // 3D (2.2.0): gezeigt, sobald das Modell aus dem Planbild gerechnet ist; bis dahin die 2D-Fläche mit dem Zeichen "lädt"
     const d3 = this.shown3d(floor) ? this.geo(floor) : null;
@@ -1371,6 +1380,7 @@ export class PlanUi {
     const icon = this.host.list._icon(r);
     return `<div class="ag-pl-row hit" data-act="more" data-entity="${esc(r.id)}"><span class="ag-av ${cls}">${ic(r.gone ? "offline" : icon, 18)}</span>
       <span class="tx"><b title="${esc(r.name)}">${esc(r.name)}</b><small>${esc([sub, label, since].filter(Boolean).join(" · "))}</small></span>
+      ${model.placed.get(r.id) ? `<button class="ag-iconbtn ag-pl-focus" data-pv="focus" data-entity="${esc(r.id)}" title="${esc(this._t("plFocus"))}" aria-label="${esc(this._t("plFocus"))}">${ic("crosshairs", 18)}</button>` : ""}
       <span class="ag-iconbtn" aria-hidden="true">${ic("chevRight", 18)}</span></div>`;
   }
 
@@ -1427,9 +1437,53 @@ export class PlanUi {
     return own?.m === "2d" || own?.m === "3d" ? own.m : this._std3d(floor);
   }
 
-  cam(floor) {
+  // raw: der gemerkte Blickwinkel; sonst mit dem vorübergehenden Blick auf einen Sensor (focus, 2.10.0), der nie gespeichert wird
+  cam(floor, raw = false) {
     const own = this._own(floor);
-    return own?.c && this.p3 ? this.p3.clampCam(own.c) : this._stdCam(floor);
+    const base = own?.c && this.p3 ? this.p3.clampCam(own.c) : this._stdCam(floor);
+    const fo = this._focus;
+    if (raw || !fo || !this.p3 || fo.id !== floor?.id) return base;
+    const p = (performance.now() - fo.t0) / this.p3.FOCUS_MS;
+    this._focusBusy = p < 1;
+    return this.p3.focusCam(base, fo.px, fo.py, p);
+  }
+
+  // Kamera zu einem Sensor (2.10.0): sein Stockwerk, sein Mini-Fenster, in 3D gleitet der Blick zu ihm. Nur Anzeige: jede Geste, das Schloss, ein anderes
+  // Stockwerk oder das Schliessen des Mini-Fensters nimmt ihn weg, gespeichert wird er nie
+  focusOn(entity) {
+    const floor = this.floors.find((f) => f.marks.some((mk) => mk.e === entity));
+    if (!floor) return false;
+    if (floor.id !== this.floorId) this.pickFloor(floor.id);
+    this.tip = entity;
+    this._focus = null;
+    this._focusWant = entity;
+    this.host._renderList();
+    // Steht der Plan nicht ganz im Bild (am Handy liegt "Jetzt aktiv" darunter), rollt er dorthin
+    const fr = this._frame();
+    const r = fr?.getBoundingClientRect();
+    if (r && (r.top < 0 || r.bottom > (globalThis.innerHeight || 0))) fr.scrollIntoView({ block: "center", behavior: "smooth" });
+    return true;
+  }
+
+  // Nach dem Zeichnen: die Lage des Sensors im Bild ist bekannt (this._d3.at), der Blick beginnt zu gleiten
+  _startFocus() {
+    const e = this._focusWant;
+    this._focusWant = null;
+    const d = this._d3;
+    const at = e && d?.at.get(e);
+    if (!at || !this.shown3d(d.floor)) return;
+    const box = this._box3d(d.floor) || [-500, -d.H / 2, 500, d.H / 2];
+    this._focus = { id: d.floor.id, e, px: at[0] - 500 - (box[0] + box[2]) / 2, py: at[1] - d.H / 2 - (box[1] + box[3]) / 2, t0: performance.now() };
+    this._focusBusy = true;
+    this._loop3d();
+  }
+
+  _endFocus() {
+    if (!this._focus && !this._focusWant) return false;
+    this._focus = null;
+    this._focusWant = null;
+    this._focusBusy = false;
+    return true;
   }
 
   // Eigene Ansicht ändern (Ausschnitt in 2D, Darstellung m, Blickwinkel c). Was dem Standard des Stockwerks gleicht, wird nicht gemerkt
@@ -1440,7 +1494,7 @@ export class PlanUi {
     if (next.m && (!this.p3 || next.m === this._std3d(floor))) delete next.m;
     if (next.c && this.p3) {
       const c = this.p3.clampCam(next.c), d = this._stdCam(floor);
-      if (Math.abs(c.a - d.a) < 0.5 && Math.abs(c.t - d.t) < 0.5 && Math.abs(c.z - d.z) < 0.5) delete next.c;
+      if (Math.abs(c.a - d.a) < 0.5 && Math.abs(c.t - d.t) < 0.5 && Math.abs(c.z - d.z) < 0.5 && Math.abs((c.px || 0) - (d.px || 0)) < 0.5 && Math.abs((c.py || 0) - (d.py || 0)) < 0.5) delete next.c;
       else next.c = c;
     }
     const plain = Math.abs(next.z - base.z) < 0.0005 && Math.abs(next.x - base.x) < 0.0005 && Math.abs(next.y - base.y) < 0.0005;
@@ -1634,6 +1688,7 @@ export class PlanUi {
       const box = root?.querySelector?.("[data-pl-3d]");
       if (!box || !this._d3 || !this.p3) {
         this._d3live = false;
+        this._focusWant = null;
         return;
       }
       if (!this.scene) this.scene = new this.p3.Scene3D();
@@ -1642,6 +1697,7 @@ export class PlanUi {
       this._d3live = true;
       this.scene.setModel(this._d3.boxes, this._d3.floor.tf, this._d3.H, this._d3.sig, this._box3d(this._d3.floor));
       this._paint3dFloor();
+      if (this._focusWant) this._startFocus();
       this._draw3d(true);
       if (this._growAnim || this._busy3d) this._loop3d();
     } catch {
@@ -1674,9 +1730,9 @@ export class PlanUi {
       if (r.kind === "gone") return { pts: r.pts, fill: mix(line, 0.18), stroke: mix(line, 0.5), width: 1.5 };
       return { pts: r.pts, fill: mix(line, 0.04), stroke: mix(line, 0.35), width: 1.5 };
     });
-    const sig = JSON.stringify([d.floor.image, Boolean(im), dark, d.floor.tf || null, rooms]);
+    const sig = JSON.stringify([d.floor.image, Boolean(im), dark, d.floor.tf || null, rooms, d.sig]);
     if (sig === this.scene.texSig) return;
-    this.scene.setFloor(this.p3.floorCanvas({ img: im, H: d.H, tf: d.floor.tf, dark, paper: dark ? "#1f2125" : "#fbfaf6", rooms }), sig);
+    this.scene.setFloor(this.p3.floorCanvas({ img: im, H: d.H, tf: d.floor.tf, dark, paper: dark ? "#1f2125" : "#fbfaf6", rooms, shade: d.boxes }), sig);
   }
 
   // Ein Bild zeichnen und die Sensoren an ihre Stelle rücken (ohne die Übersicht neu zu zeichnen)
@@ -1799,8 +1855,9 @@ export class PlanUi {
           a.done?.();
         }
       }
+      this._focusBusy = false;
       const busy = this._draw3d();
-      if (this._growAnim || busy) this._raf3d = requestAnimationFrame(step);
+      if (this._growAnim || busy || this._focusBusy) this._raf3d = requestAnimationFrame(step);
     };
     this._raf3d = requestAnimationFrame(step);
   }
@@ -1813,6 +1870,7 @@ export class PlanUi {
   }
 
   _setCam3(floor, c) {
+    this._endFocus();
     this._putOwn(floor, { m: "3d", c });
     const tip = this.host._root.querySelector(".ag-pl-card .ag-pl-tip");
     if (tip) {
@@ -1821,7 +1879,7 @@ export class PlanUi {
       this.host._root.querySelector(".ag-pl-card .ag-pl-stage3d")?.classList.remove("has-tip");
     }
     const label = this.host._root.querySelector(".ag-pl-card [data-pv-part=zoomlabel]");
-    if (label && !label.matches(":focus")) label.value = String(Math.round(this.cam(floor).z / 10));
+    if (label && !label.matches(":focus")) label.value = String(Math.round(this.cam(floor, true).z / 10));
     this._draw3d();
     this._paintKeep();
     this._loop3d();
@@ -1858,7 +1916,10 @@ export class PlanUi {
         return false;
       }
       return true;
+    } else if (act === "focus") {
+      this.focusOn(el.dataset.entity);
     } else if (act === "tip-close") {
+      this._endFocus();
       this.tip = null;
       this.host._renderList();
     } else if (act === "lock") {
@@ -1867,6 +1928,7 @@ export class PlanUi {
       // gemerkte Ansicht zurück; nur "Ansicht fixieren" speichert den Ausschnitt.
       this.unlocked = !this.unlocked;
       this._lockAt = performance.now();
+      this._endFocus();
       this.tip = null;
       this.views = this._loadViews();
       this.host._renderList();
@@ -1885,8 +1947,9 @@ export class PlanUi {
     } else if (act === "zoom-in" || act === "zoom-out" || act === "zoom-fit") {
       const floor = this.current();
       if (floor && this.unlocked && this.shown3d(floor)) {
-        const c = this.cam(floor);
-        this._setCam3(floor, { ...c, z: act === "zoom-fit" ? 1000 : c.z * (act === "zoom-in" ? 1.25 : 0.8) });
+        const c = this.cam(floor, true);
+        // "Einpassen" holt auch den verschobenen Blickpunkt zurück in die Mitte (2.10.0)
+        this._setCam3(floor, act === "zoom-fit" ? { a: c.a, t: c.t, z: 1000 } : { ...c, z: c.z * (act === "zoom-in" ? 1.25 : 0.8) });
       } else if (floor && this.unlocked) {
         if (act === "zoom-fit") this._setView(floor, { z: 1, x: 0, y: 0 });
         else this._zoomView(floor, act === "zoom-in" ? 1.25 : 0.8, 0.5, 0.5);
