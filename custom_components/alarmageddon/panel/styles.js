@@ -3096,6 +3096,7 @@ dialog.ag-dlg#ag-plmark { width: min(560px, calc(100vw - 24px)); }
 .ag-p3-title { justify-content: space-between; }
 .ag-p3-title b { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
 .ag-p3-pill { background: var(--ag-primary-soft); color: var(--ag-primary); border-radius: 999px; padding: 3px 10px; font-size: 12px; font-weight: 600; white-space: nowrap; }
+#ag-pl3d .ag-seg.ag-p3-kinds { display: grid; grid-auto-flow: row; grid-template-columns: repeat(3, minmax(0, 1fr)); } /* sechs Arten einer Öffnung in zwei Zeilen (2.9.0) */
 .ag-p3-btns { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; }
 .ag-p3-btns > .ag-btn { justify-content: center; border-radius: 12px; }
 .ag-p3-btns > .ag-btn.on { border-color: var(--ag-primary); color: var(--ag-primary); }

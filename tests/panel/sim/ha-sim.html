@@ -1734,8 +1734,8 @@
       if (f.model !== undefined) {
         const m = f.model;
         const R = { a: [-180, 180], t: [15, 89], z: [500, 3000] };
-        const pt = (q, kind) => Array.isArray(q) && q.length === (kind ? 3 : 2) && Number.isInteger(q[0]) && Number.isInteger(q[1]) && q[0] >= 0 && q[0] <= 1000 && q[1] >= 0 && q[1] <= h && (!kind || ["door", "window", "pass", "wall"].includes(q[2]));
-        if (!m || typeof m !== "object" || typeof m.on !== "boolean" || Object.keys(m).some((key) => !["on", "h", "std", "cam", "hide", "kinds", "heights", "walls", "links", "thin", "areas", "crop"].includes(key))) throw err("invalid_plan");
+        const pt = (q, kind) => Array.isArray(q) && q.length === (kind ? 3 : 2) && Number.isInteger(q[0]) && Number.isInteger(q[1]) && q[0] >= 0 && q[0] <= 1000 && q[1] >= 0 && q[1] <= h && (!kind || ["door", "window", "pass", "wall", "slide", "garage"].includes(q[2]));
+        if (!m || typeof m !== "object" || typeof m.on !== "boolean" || Object.keys(m).some((key) => !["on", "h", "std", "cam", "hide", "kinds", "heights", "walls", "links", "thin", "areas", "crop", "scale", "ops", "flips"].includes(key))) throw err("invalid_plan");
         if (m.h !== undefined && !(Number.isInteger(m.h) && m.h >= 200 && m.h <= 400)) throw err("invalid_plan");
         if (m.std !== undefined && !["2d", "3d"].includes(m.std)) throw err("invalid_plan");
         if (m.cam !== undefined && (!m.cam || Object.keys(m.cam).length !== 3 || Object.keys(R).some((key) => !Number.isInteger(m.cam[key]) || m.cam[key] < R[key][0] || m.cam[key] > R[key][1]))) throw err("invalid_plan");
@@ -1749,7 +1749,12 @@
           walls: (q) => Array.isArray(q) && (q.length === 5 || (q.length === 6 && cm(q[5]))) && xy(q[0], q[1]) && xy(q[2], q[3]) && !(q[0] === q[2] && q[1] === q[3]) && Number.isInteger(q[4]) && q[4] >= 2 && q[4] <= 40,
           links: (q) => Array.isArray(q) && (q.length === 1 || (q.length === 3 && xy(q[1], q[2]))) && /^(?:binary_sensor|sensor|lock)\.[a-z0-9_]+$/.test(q[0]),
           areas: (q) => Array.isArray(q) && (q.length === 4 || (q.length === 5 && cm(q[4]))) && xy(q[0], q[1]) && xy(q[2], q[3]) && q[0] < q[2] && q[1] < q[3],
+          // 2.9.0: von Hand gesetzte Öffnungen [x0, y0, x1, y1, Art], umgedreht [x, y, 1..3]
+          ops: (q) => Array.isArray(q) && q.length === 5 && xy(q[0], q[1]) && xy(q[2], q[3]) && q[2] - q[0] >= 6 && q[3] - q[1] >= 6 && ["door", "window", "pass", "slide", "garage"].includes(q[4]),
+          flips: (q) => Array.isArray(q) && q.length === 3 && xy(q[0], q[1]) && [1, 2, 3].includes(q[2]),
         };
+        // 2.9.0: Massstab [x0, y0, x1, y1, cm]
+        if (m.scale !== undefined && (!Array.isArray(m.scale) || m.scale.length !== 5 || !xy(m.scale[0], m.scale[1]) || !xy(m.scale[2], m.scale[3]) || (m.scale[2] - m.scale[0]) ** 2 + (m.scale[3] - m.scale[1]) ** 2 < 400 || !Number.isInteger(m.scale[4]) || m.scale[4] < 10 || m.scale[4] > 10000)) throw err("invalid_plan");
         for (const key of Object.keys(ok)) if (m[key] !== undefined && (!Array.isArray(m[key]) || m[key].length > 200 || m[key].some((q) => !ok[key](q)))) throw err("invalid_plan");
         if (m.links && new Set(m.links.map((q) => q[0])).size !== m.links.length) throw err("invalid_plan");
         // 2.6.0: Zuschnitt [x0, y0, x1, y1], mindestens 60 Einheiten je Seite

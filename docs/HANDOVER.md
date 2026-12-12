@@ -3,6 +3,12 @@
 Einstieg für jede neue Claude-Code-Session. Zuerst diese Datei lesen, dann
 `CLAUDE.md`, `docs/CONCEPT.md`, `docs/LEARNINGS.md`, `docs/DESIGN.md`.
 
+- **Offen, Auftrag des Nutzers 2026-12-12 ("alles direkt umsetzen, ausser Standardansicht per Knopf: beim Schloss bleiben"), 3D-Plan in Etappen, CI grün zwischen jeder:**
+  1. **Erledigt in 2.9.0** (`scale`, `ops`, `flips`, Arten `slide`/`garage`; `plan3d.scaleOf/manualOps/flipped/minusRect/slideLeaf/garageLeaf`, Fenster `placing`, `_opRect`, `_placeEnd`, Wandende `g.wend`/`live`): Massstab einstellbar, Öffnungen von Hand setzen, Tür umdrehen/Art (Schiebetür, Garagentor), gezeichnete Wände nachträglich ändern.
+  2. Ansicht: Verschieben in 3D (Schloss stellt auch die Lage zurück), Kamera zu einem Sensor (nur vorübergehend), weiche Schatten im Boden (`floorCanvas`).
+  3. Editor: Hinweis zur Qualität der Erkennung, Hinweis nie auf der Karte, 3D-Vorschau am Handy neben der Karte (derselbe `Scene3D`), Auswahl in der Vorschau zeigen.
+  4. Erkennung im Web Worker (mit Rückfall im Hauptthread).
+  5. Wiedergabe eines Alarms in 3D, Stockwerke übereinander (Karte fürs Dashboard bleibt 2D).
 - 2.8.0 (2026-12-11): **Regeln der Überwachung alphabetisch** (nur Anzeige in `monitor.js _rules`, Stellen `data-rule` bleiben; Suite `monitor-e2e.mjs` sucht Regeln nach Namen), Fenster "Ansicht": `_revealHome` prüft nach 350 ms noch einmal. 2.7.0 nicht veröffentlicht (CI rot wegen `away-e2e`), steckt in 2.8.0.
 - 2.7.0 (2026-12-11): **Erinnerung der Überwachung als Schalter mit Einheit** (`remind_min` in Minuten 1 bis 7 Tage, `monitor.remind_minutes` liest ältere `remind` in Stunden, `schemas._fold_remind` rechnet beim Speichern um; Panel `remindOf`, Formular `remindOn/remindN/remindUnit`), **Abstand unter Knöpfen am Handy** (`--ag-sbf` = max(`--ag-sb`, 18 px) in allen Fusszeilen), dazu **Zuschneiden sofort verständlich** (Meldung des Nutzers: am Handy liess sich nichts wählen): im Werkzeug zeigt die Karte den ganzen Plan (`_contentBox`, `_baseK` 0,84), Griffe 8/11 px, am Handy Hinweisfeld mit Zurücksetzen unter der Karte (`_cropCallout`, `_fitHeight` reserviert 215 px), am Computer Hinweis unten rechts. Suite `plan3d-e2e.mjs` prüft Griffe im Bild und sichtbare Anleitung.
 - 2.6.0 (2026-12-11): **Zuschneiden und Drehen** (Wünsche des Nutzers: statt eines zweiten Plans ein Zuschnitt; das Drehen soll Spass machen). Zuschnitt `floor.model.crop`

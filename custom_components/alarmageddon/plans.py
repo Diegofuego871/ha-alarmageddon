@@ -482,12 +482,16 @@ def _floor_view(raw: Any, path: str) -> dict[str, int] | None:
 # startet (`std` "2d", sonst 3D, und der Blickwinkel `cam`: Drehung `a` in Grad, Neigung `t` in Grad, Zoom `z` in Promille), und die Korrekturen als
 # Punkte auf dem Bild: ausgeblendete Wandstücke (`hide`) und Öffnungen mit anderer Art (`kinds`). Punkte statt Nummern, damit eine Korrektur eine neue
 # Erkennung übersteht. Nur ganze Zahlen in Grenzen und Arten aus der Liste, nie ein freier Wert; der Standard wird nie gespeichert.
-MODEL_KINDS = ("door", "window", "pass", "wall")
+MODEL_KINDS = ("door", "window", "pass", "wall", "slide", "garage")  # seit 2.9.0 Schiebetür und Garagentor
+MODEL_OP_KINDS = ("door", "window", "pass", "slide", "garage")  # von Hand gesetzte Öffnung (2.9.0): nie "wall"
+MODEL_OP_MIN = 6  # kleinste Seite einer von Hand gesetzten Öffnung (Planeinheiten)
+MODEL_SCALE_CM = (10, 10000)  # Länge der Massstab-Strecke in Wirklichkeit (cm)
+MODEL_SCALE_MIN = 20  # die Strecke ist auf dem Bild mindestens so lang (Planeinheiten)
 MODEL_WALL_H = (200, 400)
 MODEL_WALL_H_DEFAULT = 250
 MODEL_CAM_DEFAULT = {"a": -30, "t": 50, "z": 1000}
 MODEL_CAM_RANGES = {"a": (-180, 180), "t": (15, 89), "z": (500, 3000)}
-MODEL_KEYS = {"on", "h", "std", "cam", "hide", "kinds", "heights", "walls", "links", "thin", "areas", "crop"}
+MODEL_KEYS = {"on", "h", "std", "cam", "hide", "kinds", "heights", "walls", "links", "thin", "areas", "crop", "scale", "ops", "flips"}
 # 2.6.0 (Wunsch des Nutzers 2026-12-11): Zuschnitt des Modells, kleinste Seite in Planeinheiten (wie plan3d.js CROP_MIN)
 MODEL_CROP_MIN = 60
 # 2.3.0 (Entscheide des Nutzers 2026-12-10): eigene Höhe eines Wandstücks, Zugs oder einer gezeichneten Wand in cm, Dicke gezeichneter Wände in
@@ -573,6 +577,42 @@ def _model_crop(raw: Any, height: int, path: str) -> list[int] | None:
     return None if raw == [0, 0, PLAN_WIDTH, height] else list(raw)
 
 
+def _model_scale(seg: Any, height: int, path: str) -> list[int] | None:
+    """Massstab (2.9.0): [x0, y0, x1, y1, cm], eine Strecke auf dem Bild und ihre wirkliche Länge; nie eine zu kurze Strecke."""
+    if seg is None:
+        return None
+    if not isinstance(seg, list) or len(seg) != 5:
+        raise PlanError("invalid_plan", path)
+    for end in ((seg[0], seg[1]), (seg[2], seg[3])):
+        _model_xy(end[0], end[1], height, path)
+    if (seg[2] - seg[0]) ** 2 + (seg[3] - seg[1]) ** 2 < MODEL_SCALE_MIN**2:
+        raise PlanError("invalid_plan", path)
+    if not _int(seg[4]) or not MODEL_SCALE_CM[0] <= seg[4] <= MODEL_SCALE_CM[1]:
+        raise PlanError("invalid_plan", path)
+    return list(seg)
+
+
+def _model_op(item: Any, height: int, path: str) -> list[Any]:
+    """Von Hand gesetzte Öffnung (2.9.0): [x0, y0, x1, y1, Art], ein Rechteck in einer Wand; nie ohne Fläche, nie eine freie Art."""
+    if not isinstance(item, list) or len(item) != 5:
+        raise PlanError("invalid_plan", path)
+    _model_xy(item[0], item[1], height, path)
+    _model_xy(item[2], item[3], height, path)
+    if item[2] - item[0] < MODEL_OP_MIN or item[3] - item[1] < MODEL_OP_MIN:
+        raise PlanError("invalid_plan", path)
+    if not isinstance(item[4], str) or item[4] not in MODEL_OP_KINDS:
+        raise PlanError("invalid_plan", path)
+    return list(item)
+
+
+def _model_flip(item: Any, height: int, path: str) -> list[int]:
+    """Umgedrehte Öffnung (2.9.0): [x, y, n]; n = 1 Anschlag am anderen Ende, 2 öffnet zur anderen Seite, 3 beides."""
+    if not isinstance(item, list) or len(item) != 3 or not _int(item[2]) or item[2] not in (1, 2, 3):
+        raise PlanError("invalid_plan", path)
+    _model_xy(item[0], item[1], height, path)
+    return list(item)
+
+
 def _model_link(item: Any, height: int, path: str) -> list[Any]:
     """Verknüpfung von Hand: [Sensor, x, y] mit der Öffnung an diesem Punkt, [Sensor] mit keiner (2.3.0)."""
     if not isinstance(item, list) or len(item) not in (1, 3) or not isinstance(item[0], str) or not SENSOR.match(item[0]):
@@ -609,6 +649,8 @@ def _floor_model(raw: Any, height: int, path: str) -> dict[str, Any] | None:
         "walls": _model_wall,
         "links": _model_link,
         "areas": _model_area,
+        "ops": _model_op,
+        "flips": _model_flip,
     }
     for key, check in checks.items():
         items = raw.get(key, [])
@@ -621,6 +663,7 @@ def _floor_model(raw: Any, height: int, path: str) -> dict[str, Any] | None:
     if len({item[0] for item in fixes["links"]}) != len(fixes["links"]):
         raise PlanError("invalid_plan", f"{path}.links")
     crop = _model_crop(raw.get("crop"), height, f"{path}.crop")
+    scale = _model_scale(raw.get("scale"), height, f"{path}.scale")
     # "Auch dünne Linien" (2.3.0): nur True wird gespeichert, ohne Angabe gilt aus
     thin = raw.get("thin", False)
     if thin is not True and thin is not False:
@@ -639,6 +682,8 @@ def _floor_model(raw: Any, height: int, path: str) -> dict[str, Any] | None:
         model["thin"] = True
     if crop:
         model["crop"] = crop
+    if scale:
+        model["scale"] = scale
     return model if model != {"on": False} else None
 
 

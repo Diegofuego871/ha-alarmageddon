@@ -17,8 +17,10 @@ const HIT_PX = 10; // Toleranz beim Antippen (Bildschirmpunkte)
 const MARK_PX = 14;
 const ZOOM = [1, 10];
 const LIMIT = 200; // wie MAX_PLAN_MODEL_FIXES auf dem Server (je Liste)
-const KIND_ICON = { door: "door", window: "window", pass: "doorOpen", wall: "cube" };
-const MAP_COL = { door: "#2e9e4f", window: "#0097b2", pass: "#8a5cd6" };
+const KIND_ICON = { door: "door", window: "window", pass: "doorOpen", wall: "cube", slide: "flowSide", garage: "garage" };
+const MAP_COL = { door: "#2e9e4f", window: "#0097b2", pass: "#8a5cd6", slide: "#1b8a6b", garage: "#b26a00" };
+const FIX_KEYS = ["hide", "kinds", "heights", "walls", "links", "areas", "ops", "flips"]; // Listen der Korrekturen (leer fallen sie weg, wie auf dem Server)
+const OP_LEN_MIN = 12; // eine von Hand gesetzte Öffnung ist entlang der Wand mindestens so lang (Planeinheiten)
 
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 const json = (v) => JSON.stringify(v);
@@ -66,6 +68,10 @@ export class Plan3dEditUi {
     this.tool = "select";
     this.sel = null;
     this.linking = null;
+    this.placing = null; // "op" = Öffnung einsetzen, "scale" = Massstab messen (2.9.0)
+    this.scaleDraft = null;
+    this.placeLive = null;
+    this.live = null;
     this.drawing = null;
     this.box = null;
     this.pane = "map";
@@ -111,7 +117,8 @@ export class Plan3dEditUi {
 
   model() {
     const g = this.geo();
-    return g ? this.p3.applyFixes(g, this.draft) : null;
+    // Beim Ziehen eines Wandendes gilt der lebende Stand (this.live), der Entwurf ändert erst beim Loslassen
+    return g ? this.p3.applyFixes(g, this.live || this.draft) : null;
   }
 
   // Eine Änderung am Entwurf: ein Schritt für "Rückgängig"; leere Listen und "thin" aus fallen weg (wie der Server)
@@ -128,7 +135,7 @@ export class Plan3dEditUi {
 
   _tidy() {
     const m = this.draft;
-    for (const key of ["hide", "kinds", "heights", "walls", "links", "areas"]) if (Array.isArray(m[key]) && !m[key].length) delete m[key];
+    for (const key of FIX_KEYS) if (Array.isArray(m[key]) && !m[key].length) delete m[key];
     if (m.thin !== true) delete m.thin;
   }
 
@@ -172,7 +179,7 @@ export class Plan3dEditUi {
     const M = this.model();
     const state = this.geoState();
     const tools = [["select", "move", "p3ToolSelect"], ["draw", "wallDraw", "p3ToolDraw"], ["erase", "eraser", "p3ToolErase"], ["crop", "crop", "p3ToolCrop"]];
-    const hint = `<div class="ag-p3-hint${this.tool === "crop" && !this.linking ? " crop" : ""}" role="status">${t(this.linking ? "p3HintLink" : `p3Hint_${this.tool}`)}</div>`;
+    const hint = `<div class="ag-p3-hint${this.tool === "crop" && !this.linking ? " crop" : ""}" role="status">${t(this._hintKey())}</div>`;
     const spinner = state === "ready" ? "" : state === "error" ? `<div class="ag-pl-note warn">${ic("alert", 18)}<span>${t("pl3dFail")}</span></div>` : `<span class="ag-pl-load ag-p3-wait" aria-hidden="true">${ic("refresh", 22)}</span>`;
     const zoom = `<div class="ag-p3-zoom"><button class="ag-btn ag-iconbtn" data-p3="zoom" data-v="-1" title="${t("plZoomOut")}" aria-label="${t("plZoomOut")}">${ic("minus", 18)}</button>
       <b data-p3-part="zoom">${Math.round(this.view.z * 100)} %</b><button class="ag-btn ag-iconbtn" data-p3="zoom" data-v="1" title="${t("plZoomIn")}" aria-label="${t("plZoomIn")}">${ic("plus", 18)}</button>
@@ -181,7 +188,7 @@ export class Plan3dEditUi {
     // Am Handy folgt die Höhe der Karte der Form des Modells (_fitHeight); sie steht schon im HTML, sonst sprünge sie bei jedem Zeichnen
     const vpH = this.narrow && this._vpH ? `;height:${this._vpH}px;aspect-ratio:auto;max-height:none` : "";
     const mapBox = this.narrow
-      ? `<div class="ag-p3-vp" data-p3-vp style="--p3h:${f.h}${vpH}"><div data-p3-slot="map"></div>${spinner}</div><div class="ag-p3-underrow">${zoom}</div>${this.tool === "crop" && !this.linking ? this._cropCallout() : `<p class="ag-t2 ag-small ag-p3-under" role="status">${t(this.linking ? "p3HintLink" : `p3Hint_${this.tool}`)}</p>`}`
+      ? `<div class="ag-p3-vp" data-p3-vp style="--p3h:${f.h}${vpH}"><div data-p3-slot="map"></div>${spinner}</div><div class="ag-p3-underrow">${zoom}</div>${this.tool === "crop" && !this.linking ? this._cropCallout() : `<p class="ag-t2 ag-small ag-p3-under" role="status">${t(this._hintKey())}</p>`}`
       : `<div class="ag-p3-vp" data-p3-vp style="--p3h:${f.h}"><div data-p3-slot="map"></div>${spinner}${hint}${zoom}</div>`;
     const prevBox = `<div class="ag-p3-prev" data-p3-prev style="aspect-ratio: 1000 / ${f.h}"><div data-p3-slot="prev"></div><span class="ag-p3-tag">${t("p3PrevTag")}</span></div>`;
     const side = `${this._selHtml(M)}${this._detectHtml(M)}${this._legendHtml()}`;
@@ -211,6 +218,11 @@ export class Plan3dEditUi {
     const t = (k, v) => esc(this._t(k, v));
     return `<div class="ag-p3-callout" role="status" data-p3-part="crop-callout">${ic("crop", 22)}<span>${t("p3Hint_crop")}</span>
       <button class="ag-btn ag-iconbtn" data-p3="crop-reset" title="${t("p3CropReset")}" aria-label="${t("p3CropReset")}" ${this.draft.crop ? "" : "disabled"}>${ic("reset", 18)}</button></div>`;
+  }
+
+  // Welcher Hinweis gilt gerade? Verknüpfen, Öffnung einsetzen und Massstab messen gehen dem Werkzeug vor
+  _hintKey() {
+    return this.linking ? "p3HintLink" : this.placing === "op" ? "p3HintOp" : this.placing === "scale" ? "p3HintScale" : `p3Hint_${this.tool}`;
   }
 
   _footHtml() {
@@ -253,7 +265,18 @@ export class Plan3dEditUi {
       inner = `<div class="ag-p3-row ag-p3-title"><b>${ic("crop", 18)}${t("p3CropTitle")}</b>${size ? `<span class="ag-p3-pill">${size}</span>` : ""}</div>
         <p class="ag-t2 ag-small">${t(this.draft.crop ? "p3CropOn" : "p3CropOff")}</p>
         <div class="ag-p3-btns"><button class="ag-btn" data-p3="crop-reset" ${this.draft.crop ? "" : "disabled"}>${ic("reset", 18)}${t("p3CropReset")}</button></div>`;
-    } else if (!M || !s) inner = `<p class="ag-t2 ag-small ag-p3-none">${t(`p3None_${this.tool}`)}</p>`;
+    } else if (this.scaleDraft && M) {
+      // Massstab (2.9.0): die gemessene Strecke und ihre wirkliche Länge
+      const d = this.scaleDraft;
+      const guess = Math.hypot(d.p1[0] - d.p0[0], d.p1[1] - d.p0[1]) * M.mpu;
+      inner = `<div class="ag-p3-row ag-p3-title"><b>${ic("height", 18)}${t("p3ScaleTitle")}</b></div>
+        <p class="ag-t2 ag-small">${t("p3ScaleAsk")}</p>
+        <div class="ag-p3-row"><span class="ag-num"><input type="number" min="0.1" max="100" step="0.01" inputmode="decimal" data-p3="scale-m" value="${guess.toFixed(2)}" aria-label="${t("p3ScaleTitle")}"><span class="ag-t2">m</span></span></div>
+        <div class="ag-p3-btns"><button class="ag-btn" data-p3="scale-cancel">${t("cancel")}</button><button class="ag-btn primary" data-p3="scale-apply">${ic("check", 18)}${t("apply")}</button></div>`;
+    } else if (!M || !s) {
+      inner = `<p class="ag-t2 ag-small ag-p3-none">${t(`p3None_${this.tool}`)}</p>
+        ${M && this.tool === "select" ? `<div class="ag-p3-btns"><button class="ag-btn ${this.placing === "op" ? "on" : ""}" data-p3="op-add" aria-pressed="${this.placing === "op"}">${ic("door", 18)}${t("p3OpAdd")}</button></div>` : ""}`;
+    }
     else if (s.type === "piece" && M.pieces[s.i]) {
       const chain = this.p3.chainOf(M, s.i);
       const list = s.whole ? chain : [s.i];
@@ -292,15 +315,19 @@ export class Plan3dEditUi {
       inner = `<div class="ag-p3-row ag-p3-title"><b>${ic("wallDraw", 18)}${t("p3Drawn")}</b><span class="ag-p3-pill">${t("p3PieceInfo", { m: this._m(len) })}</span></div>
         <div class="ag-p3-row"><span class="ag-p3-lab">${t("p3Thick")}</span><div class="ag-seg small" role="tablist" data-seg="p3t">${["in", "out"].map((k) => `<button role="tab" data-p3="w-thick" data-v="${k}" class="${this._thickKind(w.t, M) === k ? "on" : ""}" aria-selected="${this._thickKind(w.t, M) === k}">${ic(k === "in" ? "wallDraw" : "cube", 18)}<span>${t(k === "in" ? "p3Inner" : "p3Outer")}</span></button>`).join("")}</div></div>
         ${this._heightHtml(w.hcm, wallCm)}
+        <p class="ag-t2 ag-small">${t("p3DrawnEnds")}</p>
         <div class="ag-p3-btns"><button class="ag-btn ag-p3-danger" data-p3="sel-del">${ic("trash", 18)}${t("p3Delete")}</button></div>`;
     } else if (s.type === "opening" && M.openings[s.i]) {
       const op = M.openings[s.i];
+      const manual = Number.isInteger(op.manual);
       const kindTab = (k) => `<button role="tab" data-p3="kind" data-v="${k}" class="${op.kind === k ? "on" : ""}" aria-selected="${op.kind === k}">${ic(KIND_ICON[k], 18)}<span>${t(`pl3dKind_${k}`)}</span></button>`;
       const links = this._links(M);
       const who = [...links.entries()].filter(([, i]) => i === s.i).map(([e]) => esc(this.host._name?.(e) || e));
       inner = `<div class="ag-p3-row ag-p3-title"><b>${ic(KIND_ICON[op.kind], 18)}${t("p3Opening")}</b><span class="ag-p3-pill">${t("p3PieceInfo", { m: this._m(op.len * M.mpu) })}</span></div>
-        <div class="ag-seg small ${this.narrow ? "ag-pl-stack" : ""}" role="tablist" data-seg="p3kind">${["door", "window", "pass", "wall"].map(kindTab).join("")}</div>
-        <p class="ag-t2 ag-small">${t("pl3dKindAuto", { kind: this._t(`pl3dKind_${op.auto}`) })}${who.length ? ` · ${t("p3LinkedWith", { names: who.join(", ") })}` : ""}</p>`;
+        <div class="ag-seg small ag-pl-stack ag-p3-kinds" role="tablist" data-seg="p3kind" data-seg-rows>${(manual ? this.p3.OP_KINDS : this.p3.KINDS).map(kindTab).join("")}</div>
+        <p class="ag-t2 ag-small">${manual ? t("p3OpManual") : t("pl3dKindAuto", { kind: this._t(`pl3dKind_${op.auto}`) })}${who.length ? ` · ${t("p3LinkedWith", { names: who.join(", ") })}` : ""}</p>
+        ${["door", "slide", "garage", "window"].includes(op.kind) ? `<div class="ag-p3-btns">${op.kind === "window" ? "" : `<button class="ag-btn" data-p3="flip" data-v="1">${ic("flowSide", 18)}${t("p3FlipHinge")}</button>`}<button class="ag-btn" data-p3="flip" data-v="2">${ic("repeat", 18)}${t("p3FlipSide")}</button></div>` : ""}
+        ${manual ? `<div class="ag-p3-btns"><button class="ag-btn ag-p3-danger" data-p3="sel-del">${ic("trash", 18)}${t("p3Delete")}</button></div>` : ""}`;
     } else if (s.type === "mark") {
       const links = this._links(M);
       const manual = (this.draft.links || []).find((l) => l[0] === s.e);
@@ -320,12 +347,15 @@ export class Plan3dEditUi {
     const t = (k, v) => esc(this._t(k, v));
     const thin = this.draft.thin === true;
     const st = M ? this.p3.stats(M) : null;
-    const fixes = ["hide", "kinds", "heights", "walls", "links", "areas"].reduce((n, k) => n + (this.draft[k]?.length || 0), 0);
+    const fixes = FIX_KEYS.reduce((n, k) => n + (this.draft[k]?.length || 0), 0);
     return chapter(this._t("p3Detect"), `<div class="ag-card ag-p3-card">
       <div class="ag-p3-row"><span class="ag-p3-lab">${t("p3Walls")}</span><div class="ag-seg small" role="tablist" data-seg="p3thin"><button role="tab" data-p3="thin" data-v="0" class="${thin ? "" : "on"}" aria-selected="${!thin}">${ic("cube", 18)}<span>${t("p3Thin0")}</span></button><button role="tab" data-p3="thin" data-v="1" class="${thin ? "on" : ""}" aria-selected="${thin}">${ic("poly", 18)}<span>${t("p3Thin1")}</span></button></div></div>
       <p class="ag-t2 ag-small">${t("p3ThinHint")}</p>
       ${st ? `<div class="ag-pl-m3stats" data-p3-part="stats">${t("pl3dStats", { walls: st.walls, doors: st.doors, windows: st.windows, passes: st.passes })} · ${t("pl3dHidden", { count: st.hidden })} · ${t("p3DrawnCount", { count: st.drawn })}</div>` : ""}
-      <div class="ag-p3-btns"><button class="ag-btn" data-p3="reset" ${fixes ? "" : "disabled"}>${ic("reset", 18)}${t("pl3dReset")}</button></div></div>`);
+      ${M ? `<div class="ag-p3-row"><span class="ag-p3-lab">${t("p3ScaleTitle")}</span></div>
+      <p class="ag-t2 ag-small" data-p3-part="scale">${t(M.scaled ? "p3ScaleManual" : M.doors ? "p3ScaleDoor" : "p3ScaleGuess", { m: this._m(1000 * M.mpu) })}</p>
+      <div class="ag-p3-btns"><button class="ag-btn ${this.placing === "scale" ? "on" : ""}" data-p3="scale-pick" aria-pressed="${this.placing === "scale"}">${ic("height", 18)}${t("p3ScalePick")}</button><button class="ag-btn" data-p3="scale-reset" ${this.draft.scale ? "" : "disabled"}>${ic("reset", 18)}${t("p3ScaleReset")}</button></div>` : ""}
+      <div class="ag-p3-btns"><button class="ag-btn" data-p3="reset" ${fixes || this.draft.scale ? "" : "disabled"}>${ic("reset", 18)}${t("pl3dReset")}</button></div></div>`);
   }
 
   _legendHtml() {
@@ -680,6 +710,7 @@ export class Plan3dEditUi {
         g.fillText(text, mx, my);
       }
     }
+    this._drawPlace(g, acc, px);
     this._drawCrop(g, acc, px);
     // Gedrückt gehalten: ein Ring zeigt, dass Ziehen jetzt markiert
     if (this._g?.hold && !this.box) {
@@ -731,6 +762,8 @@ export class Plan3dEditUi {
       this._pinch = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), z: this.view.z, mid: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], cx: this.view.cx, cy: this.view.cy };
       this._g = null;
       this.box = null;
+      this.placeLive = null;
+      this.live = null;
       if (this.cropLive) { this.cropLive = null; this._drawMap(); }
       if (this.drawing && !this.drawing.fixed) this.drawing = null;
       return;
@@ -745,6 +778,26 @@ export class Plan3dEditUi {
       this._g.crop = { h: this._cropHit(pt, e.pointerType === "mouse"), box0: [...this._cropBox()], pt0: pt };
       this._g.moved = true;
       return;
+    }
+    // Öffnung einsetzen oder Massstab messen (2.9.0): eine Strecke ziehen
+    if (this.placing) {
+      this._g.place = { type: this.placing, p0: pt };
+      this._g.moved = true;
+      this.placeLive = { type: this.placing, p0: pt, p1: pt };
+      return;
+    }
+    // Ende einer gewählten gezeichneten Wand ziehen (2.9.0)
+    if (this.tool === "select" && this.sel?.type === "drawn") {
+      const w = (this.draft.walls || [])[this.sel.i];
+      const tol = (e.pointerType === "mouse" ? CROP_HIT_PX * 0.6 : CROP_HIT_PX) / this._xf().s;
+      if (w) {
+        const d0 = Math.hypot(pt[0] - w[0], pt[1] - w[1]), d1 = Math.hypot(pt[0] - w[2], pt[1] - w[3]);
+        if (Math.min(d0, d1) <= tol) {
+          this._g.wend = { i: this.sel.i, end: d0 <= d1 ? 0 : 1 };
+          this._g.moved = true;
+          return;
+        }
+      }
     }
     // Gedrückt halten: danach markiert Ziehen einen Bereich, auch beim Zeichnen und Entfernen
     const g = this._g;
@@ -779,6 +832,24 @@ export class Plan3dEditUi {
     const pt = this._toPlan(e);
     if (g?.crop && g.id === e.pointerId) {
       this._cropDrag(g, pt);
+      return;
+    }
+    if (g?.place && g.id === e.pointerId) {
+      this.placeLive = { type: g.place.type, p0: g.place.p0, p1: pt };
+      this._drawMap();
+      return;
+    }
+    if (g?.wend && g.id === e.pointerId) {
+      const walls = this.draft.walls || [];
+      const w = walls[g.wend.i];
+      if (!w) return;
+      const other = g.wend.end ? [w[0], w[1]] : [w[2], w[3]];
+      const sn = this._snap(pt, other, e.shiftKey, g.wend.i);
+      if (sn.pt[0] === other[0] && sn.pt[1] === other[1]) return; // nie eine Wand ohne Länge
+      const nw = g.wend.end ? [w[0], w[1], ...sn.pt, ...w.slice(4)] : [...sn.pt, w[2], w[3], ...w.slice(4)];
+      this.live = { ...this.draft, walls: walls.map((q, i) => (i === g.wend.i ? nw : q)) };
+      this._drawMap();
+      this._drawPrev(true);
       return;
     }
     if (g && !g.moved && Math.hypot(e.clientX - g.x, e.clientY - g.y) > TAP_PX) clearTimeout(g.timer);
@@ -817,6 +888,13 @@ export class Plan3dEditUi {
     clearTimeout(g.timer);
     this._g = null;
     if (g.crop) return this._cropEnd(cancel);
+    if (g.place) return this._placeEnd(cancel);
+    if (g.wend) {
+      const live = this.live;
+      this.live = null;
+      if (cancel || !live) return this.render();
+      return this._edit((m) => { m.walls = live.walls; }) ?? this.render();
+    }
     if (cancel) {
       this.box = null;
       if (this.drawing && !this.drawing.p1) this.drawing = null;
@@ -861,6 +939,124 @@ export class Plan3dEditUi {
     else this.sel = { type: "multi", pieces: got.pieces, walls: got.walls, openings: got.openings, box: this.p3.areaBox(b, this.floor()?.h || 750) };
     this.linking = null;
     this.render();
+  }
+
+  // ----- Öffnung einsetzen und Massstab messen (2.9.0, Wunsch des Nutzers 2026-12-12) -----
+
+  // Rechteck einer Öffnung aus einer gezogenen Strecke: entlang der Wand so lang wie gezogen, quer so dick wie die Wand am Anfang der Strecke.
+  // null, wenn dort keine Wand liegt oder die Strecke zu kurz ist
+  _opRect(p0, p1) {
+    const M = this.model();
+    const f = this.floor();
+    if (!M || !f) return null;
+    const { s } = this._xf();
+    const hit = this.p3.pickAt({ ...M, openings: [] }, p0[0], p0[1], HIT_PX / s);
+    if (!hit) return null;
+    const horiz = Math.abs(p1[0] - p0[0]) >= Math.abs(p1[1] - p0[1]);
+    const th = Math.max(this.p3.OP_MIN, M.thick || 8);
+    let lo, hi;
+    if (hit.type === "piece") {
+      const P = M.pieces[hit.index];
+      const [a, b] = horiz ? [P.y0, P.y1] : [P.x0, P.x1];
+      [lo, hi] = b - a <= Math.max(3 * th, 30) ? [a, b] : [(horiz ? p0[1] : p0[0]) - th / 2, (horiz ? p0[1] : p0[0]) + th / 2];
+    } else {
+      const w = M.drawn[hit.index];
+      if (w.x0 !== w.x1 && w.y0 !== w.y1) return null; // schräge Wand: dort lässt sich keine Öffnung schneiden
+      const c = horiz ? w.y0 : w.x0;
+      [lo, hi] = [c - w.t / 2, c + w.t / 2];
+    }
+    if (hi - lo < this.p3.OP_MIN) { const m = (lo + hi) / 2; lo = m - this.p3.OP_MIN / 2; hi = m + this.p3.OP_MIN / 2; }
+    const [a0, a1] = horiz ? [Math.min(p0[0], p1[0]), Math.max(p0[0], p1[0])] : [Math.min(p0[1], p1[1]), Math.max(p0[1], p1[1])];
+    if (a1 - a0 < OP_LEN_MIN) return null;
+    const r = horiz ? [a0, lo, a1, hi] : [lo, a0, hi, a1];
+    const c = (v, max) => clamp(Math.round(v), 0, max);
+    return [c(r[0], 1000), c(r[1], f.h), c(r[2], 1000), c(r[3], f.h)];
+  }
+
+  _placeEnd(cancel) {
+    const live = this.placeLive;
+    this.placeLive = null;
+    if (cancel || !live) return this._drawMap();
+    if (live.type === "scale") {
+      const p0 = live.p0.map(Math.round), p1 = live.p1.map(Math.round);
+      const f = this.floor();
+      const inside = (q) => q[0] >= 0 && q[0] <= 1000 && q[1] >= 0 && q[1] <= (f?.h || 750);
+      if (Math.hypot(p1[0] - p0[0], p1[1] - p0[1]) < this.p3.SCALE_MIN || !inside(p0) || !inside(p1)) {
+        this.host._toast(this._t("p3ScaleShort"));
+        return this._drawMap();
+      }
+      this.placing = null;
+      this.sel = null;
+      this.scaleDraft = { p0, p1 };
+      return this.render();
+    }
+    const r = this._opRect(live.p0, live.p1);
+    if (!r || r[2] - r[0] < this.p3.OP_MIN || r[3] - r[1] < this.p3.OP_MIN) {
+      this.host._toast(this._t("p3OpNoWall"));
+      return this._drawMap();
+    }
+    if ((this.draft.ops || []).length >= LIMIT) {
+      this.host._toast(this._t("p3Limit", { n: LIMIT }));
+      return this._drawMap();
+    }
+    this.placing = null;
+    this._edit((m) => { m.ops = this.p3.addOp(m.ops, ...r, "door"); }, false);
+    const M = this.model();
+    const i = M ? M.openings.findIndex((op) => op.manual === (this.draft.ops || []).length - 1) : -1;
+    this.sel = i >= 0 ? { type: "opening", i } : null;
+    this.render();
+  }
+
+  // Massstab-Strecke und die Strecke, die gerade gezogen wird
+  _drawPlace(g, acc, px) {
+    const M = this.model();
+    const line = (p0, p1, label) => {
+      g.strokeStyle = "#e65100";
+      g.lineWidth = 2.5 * px;
+      g.setLineDash([]);
+      g.beginPath();
+      g.moveTo(...p0);
+      g.lineTo(...p1);
+      g.stroke();
+      for (const q of [p0, p1]) {
+        g.beginPath();
+        g.arc(q[0], q[1], 5 * px, 0, 2 * Math.PI);
+        g.fillStyle = "#fff";
+        g.fill();
+        g.stroke();
+      }
+      if (label) {
+        g.font = `${12 * px}px sans-serif`;
+        g.fillStyle = "#e65100";
+        g.textAlign = "center";
+        g.fillText(label, (p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2 - 8 * px);
+      }
+    };
+    const sc = this.scaleDraft ? null : this.draft.scale;
+    if (sc && (this.tool === "select" || this.placing === "scale")) line([sc[0], sc[1]], [sc[2], sc[3]], `${(sc[4] / 100).toFixed(2)} m`);
+    if (this.scaleDraft) line(this.scaleDraft.p0, this.scaleDraft.p1, "");
+    const live = this.placeLive;
+    if (!live) return;
+    if (live.type === "scale") line(live.p0, live.p1, M ? `${this._m(Math.hypot(live.p1[0] - live.p0[0], live.p1[1] - live.p0[1]) * M.mpu)} m` : "");
+    else {
+      const r = this._opRect(live.p0, live.p1);
+      if (r) {
+        g.fillStyle = MAP_COL.door;
+        g.globalAlpha = 0.85;
+        g.fillRect(r[0], r[1], r[2] - r[0], r[3] - r[1]);
+        g.globalAlpha = 1;
+      } else {
+        g.setLineDash([5 * px, 4 * px]);
+        g.strokeStyle = "#8a9099";
+        g.lineWidth = 2 * px;
+        g.beginPath();
+        g.moveTo(...live.p0);
+        g.lineTo(...live.p1);
+        g.stroke();
+        g.setLineDash([]);
+      }
+    }
+    void acc;
   }
 
   // ----- Zuschneiden (2.6.0, Wunsch des Nutzers 2026-12-11) -----
@@ -998,7 +1194,7 @@ export class Plan3dEditUi {
   }
 
   // Ende einer neuen Wand: rastet an Wänden und Ecken ein, fast gerade wird gerade (Umschalt: immer gerade)
-  _snap(pt, from = null, shift = false) {
+  _snap(pt, from = null, shift = false, skipWall = -1) {
     const M = this.model();
     const { s } = this._xf();
     const tol = SNAP_PX / s;
@@ -1016,7 +1212,7 @@ export class Plan3dEditUi {
         if (horiz) cand(clamp(pt[0], p.x0, p.x1), (p.y0 + p.y1) / 2);
         else cand((p.x0 + p.x1) / 2, clamp(pt[1], p.y0, p.y1));
       }
-      for (const w of M.drawn || []) { cand(w.x0, w.y0); cand(w.x1, w.y1); }
+      for (const w of M.drawn || []) if (w.i !== skipWall) { cand(w.x0, w.y0); cand(w.x1, w.y1); }
     }
     let out = best || [...pt];
     if (from && !best) {
@@ -1229,6 +1425,9 @@ export class Plan3dEditUi {
         this.drawing = null;
         this.box = null;
         this.linking = null;
+        this.placing = null;
+        this.scaleDraft = null;
+        this.placeLive = null;
         if (this.tool !== "select") this.sel = this.tool === "draw" && s?.type === "drawn" ? s : null;
         this.cropLive = null;
         this.render();
@@ -1302,8 +1501,64 @@ export class Plan3dEditUi {
         if (s?.type === "drawn") {
           this.sel = null;
           this._edit((m) => { m.walls = this.p3.removeWall(m.walls, s.i); });
+        } else if (s?.type === "opening" && Number.isInteger(M?.openings[s.i]?.manual)) {
+          // Eine von Hand gesetzte Öffnung: weg damit, samt ihrem Umdrehen
+          const op = M.openings[s.i];
+          this.sel = null;
+          this._edit((m) => { m.flips = this.p3.setFlip(m.flips, op, 0); m.ops = this.p3.removeOp(m.ops, op.manual); });
         }
         return true;
+      case "op-add":
+        this.placing = this.placing === "op" ? null : "op";
+        this.scaleDraft = null;
+        this.sel = null;
+        this.render();
+        return true;
+      case "scale-pick":
+        this.placing = this.placing === "scale" ? null : "scale";
+        this.scaleDraft = null;
+        this.sel = null;
+        if (this.tool !== "select") {
+          // Gemessen wird auf der Karte des Werkzeugs "Auswählen" (im Zuschneiden gehört jede Geste dem Rahmen)
+          if (this.tool === "crop") { this._fitted = false; this._vpH = 0; }
+          this.tool = "select";
+          this.drawing = null;
+        }
+        if (this.narrow && this.placing) this.dlg.querySelector(".ag-dlg-body")?.scrollTo({ top: 0, behavior: "smooth" });
+        this.render();
+        return true;
+      case "scale-cancel":
+        this.scaleDraft = null;
+        this.render();
+        return true;
+      case "scale-reset":
+        this.scaleDraft = null;
+        this._edit((m) => { delete m.scale; });
+        return true;
+      case "scale-apply": {
+        const d = this.scaleDraft;
+        const cm = Math.round(Number(String(this.dlg.querySelector("[data-p3=scale-m]")?.value || "").replace(",", ".")) * 100);
+        const [lo, hi] = this.p3.SCALE_CM;
+        if (!d || !Number.isFinite(cm) || cm < lo || cm > hi) {
+          this.host._toast(this._t("p3ScaleBad"));
+          return true;
+        }
+        this.scaleDraft = null;
+        this._edit((m) => { m.scale = [...d.p0, ...d.p1, cm]; });
+        this.render();
+        return true;
+      }
+      case "flip": {
+        const op = s?.type === "opening" ? M?.openings[s.i] : null;
+        if (!op) return true;
+        if ((this.draft.flips || []).length >= LIMIT && !op.flip) {
+          this.host._toast(this._t("p3Limit", { n: LIMIT }));
+          return true;
+        }
+        const n = (op.flip || 0) ^ Number(el.dataset.v);
+        this._edit((m) => { m.flips = this.p3.setFlip(m.flips, op, n); });
+        return true;
+      }
       case "h-mode": {
         const own = el.dataset.v === "own";
         const wallCm = this.draft.h || this.p3.WALL_H_DEFAULT;
@@ -1338,7 +1593,8 @@ export class Plan3dEditUi {
         }
         return true;
       case "kind":
-        if (s?.type === "opening" && M?.openings[s.i]) this._edit((m) => { m.kinds = this.p3.setKind(m.kinds, M.openings[s.i], el.dataset.v, M.openings); });
+        if (s?.type === "opening" && Number.isInteger(M?.openings[s.i]?.manual)) this._edit((m) => { m.ops = this.p3.setOpKind(m.ops, M.openings[s.i].manual, el.dataset.v); });
+        else if (s?.type === "opening" && M?.openings[s.i]) this._edit((m) => { m.kinds = this.p3.setKind(m.kinds, M.openings[s.i], el.dataset.v, M.openings.filter((o) => !Number.isInteger(o.manual))); });
         else if (s?.type === "multi" && M) {
           const os = (s.openings || []).filter((i) => M.openings[i]);
           let kinds = this.draft.kinds;
@@ -1386,7 +1642,7 @@ export class Plan3dEditUi {
         this.host._confirm(this._t("p3ResetTitle"), this._t("p3ResetText"), this._t("p3ResetOk"), true, "reset").then((ok) => {
           if (!ok) return;
           this.sel = null;
-          this._edit((m) => { for (const key of ["hide", "kinds", "heights", "walls", "links", "areas"]) delete m[key]; });
+          this._edit((m) => { for (const key of [...FIX_KEYS, "scale"]) delete m[key]; });
         });
         return true;
       default:
@@ -1448,8 +1704,11 @@ export class Plan3dEditUi {
 
   onKeyDown(ev) {
     if (!this.active || !ev.target?.closest?.("#ag-pl3d")) return false;
-    if (ev.key === "Escape" && (this.drawing || this.box || this.linking)) {
+    if (ev.key === "Escape" && (this.drawing || this.box || this.linking || this.placing || this.scaleDraft)) {
       ev.preventDefault();
+      this.placing = null;
+      this.scaleDraft = null;
+      this.placeLive = null;
       this.drawing = null;
       this.box = null;
       this.linking = null;
@@ -1458,7 +1717,7 @@ export class Plan3dEditUi {
     }
     if ((ev.key === "Delete" || ev.key === "Backspace") && !/input|textarea/i.test(ev.target.tagName)) {
       const s = this.sel;
-      if (s?.type === "drawn") return this._key("sel-del");
+      if (s?.type === "drawn" || (s?.type === "opening" && Number.isInteger(this.model()?.openings[s.i]?.manual))) return this._key("sel-del");
       if (s?.type === "piece" || s?.type === "multi") return this._key("sel-hide");
     }
     return false;

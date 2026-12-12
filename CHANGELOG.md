@@ -7,7 +7,19 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.9.0] - 2026-12-12
+
+### Added
+
+- **3D model: set the scale yourself.** So far the scale was only estimated (from the width of a detected door, otherwise the plan counted as 12 m wide), and wall height, lintels, sills and the automatic link between sensor and opening depended on it. In the window "Edit 3D model", chapter "Detection", "Measure" lets you drag a line along something whose length you know and enter it in metres; "Estimate again" removes it. Note: a different scale also changes which sensors are within 0.8 m of an opening, so an automatic link (and its animation) can appear or disappear.
+- **3D model: insert doors and windows by hand.** With "Insert door or window" (tool "Select", nothing chosen) you drag along a wall; the opening is cut into the wall, with lintel, sill and glass like a detected one, and a sensor nearby links to it. It can be changed to window, opening, sliding door or garage door and deleted again. Not possible in a slanted drawn wall.
+- **3D model: sliding door and garage door** as kinds of an opening (also for detected ones): a linked sensor lets the sliding door glide aside and the garage door move up.
+- **3D model: swap hinge and side.** A door, sliding door or garage door can get its hinge at the other end and open to the other side; a window can tilt to the other side.
+- **3D model: move the ends of a drawn wall.** With a drawn wall chosen, drag one of its ends on the map (it snaps like when drawing); one undo step per drag.
+
 ## [2.8.1] - 2026-12-11
+
+Not released; included in 2.9.0.
 
 ### Fixed
 
@@ -4142,7 +4154,7 @@ First pre-release: the alarm core with Apple HomeKit support. The graphical setu
 - **Restart:** state, delays and alarm continue after a restart or when the options change. An entry delay that ran out during the restart becomes an alarm. A sensor that comes back from "unavailable" as open does not trigger.
 - **Languages:** English and German.
 
-[2.8.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.8.1
+[2.9.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.9.0
 [2.8.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.8.0
 [2.6.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.6.0
 [2.5.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.5.1

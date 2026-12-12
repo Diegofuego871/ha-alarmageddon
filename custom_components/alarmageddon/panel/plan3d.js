@@ -5,7 +5,11 @@
 // nie hängt Alarm, Scharfschalten oder eine Meldung daran, ein Fehler darin lässt die 2D-Ansicht stehen.
 
 // Wie auf dem Server (plans.MODEL_*; tests/test_plans.py vergleicht beide Seiten)
-export const KINDS = ["door", "window", "pass", "wall"];
+export const KINDS = ["door", "window", "pass", "wall", "slide", "garage"]; // seit 2.9.0 Schiebetür und Garagentor
+export const OP_KINDS = ["door", "window", "pass", "slide", "garage"]; // von Hand gesetzte Öffnung: nie "wall"
+export const OP_MIN = 6; // kleinste Seite einer von Hand gesetzten Öffnung (plans.MODEL_OP_MIN)
+export const SCALE_CM = [10, 10000]; // wirkliche Länge der Massstab-Strecke in cm (plans.MODEL_SCALE_CM)
+export const SCALE_MIN = 20; // kürzeste Massstab-Strecke auf dem Bild (plans.MODEL_SCALE_MIN)
 export const WALL_H_MIN = 200;
 export const WALL_H_MAX = 400;
 export const WALL_H_DEFAULT = 250;
@@ -341,15 +345,98 @@ export function applyFixes(model, fix = {}) {
   const out = {
     ...model,
     pieces: P.map((p, i) => ({ ...p, hidden: hidden.has(i), ...(hcm.has(i) ? { hcm: hcm.get(i) } : {}) })),
-    openings: model.openings.map((op, i) => {
-      const k = list(fix.kinds).find(([x, y, kind]) => KINDS.includes(kind) && ownerOf(model.openings, x, y, 2) === i);
-      return { ...op, kind: k ? k[2] : op.auto, fixed: Boolean(k) };
-    }),
+    openings: [
+      ...model.openings.map((op, i) => {
+        const k = list(fix.kinds).find(([x, y, kind]) => KINDS.includes(kind) && ownerOf(model.openings, x, y, 2) === i);
+        return { ...op, kind: k ? k[2] : op.auto, fixed: Boolean(k) };
+      }),
+      // Von Hand gesetzte Öffnungen (2.9.0) stehen hinter den erkannten: die Nummern der erkannten und der Wandstücke bleiben, wie sie sind
+      ...manualOps(fix.ops),
+    ],
     drawn: list(fix.walls).filter((w) => Array.isArray(w) && w.length >= 5 && w.slice(0, 5).every(Number.isFinite)).map(([x0, y0, x1, y1, t, cm], i) => ({
       i, x0, y0, x1, y1, t, ...(Number.isFinite(cm) ? { hcm: cm } : {}), corners: wallCorners(x0, y0, x1, y1, t),
     })),
   };
+  // Umgedreht (2.9.0): [x, y, n]; 1 = Anschlag am anderen Ende, 2 = öffnet zur anderen Seite, 3 = beides. Gilt für erkannte und gesetzte Öffnungen
+  for (const q of list(fix.flips)) {
+    if (!Array.isArray(q) || ![1, 2, 3].includes(q[2])) continue;
+    const i = ownerOf(out.openings, q[0], q[1], 2);
+    if (i >= 0) out.openings[i] = flipped(out.openings[i], q[2]);
+  }
+  // Massstab von Hand (2.9.0): eine Strecke auf dem Bild und ihre wirkliche Länge schlagen die Schätzung aus der Türbreite
+  const sc = scaleOf(fix.scale);
+  if (sc) { out.mpu = sc; out.scaled = true; }
   if (model._chains) Object.defineProperty(out, "_chains", { value: model._chains, enumerable: false, configurable: true });
+  return out;
+}
+
+// Meter je Planeinheit aus der Massstab-Strecke [x0, y0, x1, y1, cm]; null, wenn sie fehlt oder nicht taugt
+export function scaleOf(sc) {
+  if (!Array.isArray(sc) || sc.length !== 5 || !sc.every(Number.isFinite)) return null;
+  const len = Math.hypot(sc[2] - sc[0], sc[3] - sc[1]);
+  if (len < SCALE_MIN || sc[4] < SCALE_CM[0] || sc[4] > SCALE_CM[1]) return null;
+  return sc[4] / 100 / len;
+}
+
+const validOp = (q) => Array.isArray(q) && q.length === 5 && q.slice(0, 4).every(Number.isFinite) && q[2] - q[0] >= OP_MIN && q[3] - q[1] >= OP_MIN && OP_KINDS.includes(q[4]);
+
+// Von Hand gesetzte Öffnungen als Öffnungen des Modells: Rechteck in der Wand, die lange Seite läuft mit der Wand; `manual` = Stelle in der Liste
+function manualOps(ops) {
+  const out = [];
+  arr(ops).forEach((q, k) => {
+    if (!validOp(q)) return;
+    const [x0, y0, x1, y1, kind] = q;
+    const horiz = x1 - x0 >= y1 - y0;
+    out.push({ x0, y0, x1, y1, horiz, inn: horiz ? [0, 1] : [1, 0], auto: kind, kind, fixed: false, manual: k, len: horiz ? x1 - x0 : y1 - y0 });
+  });
+  return out;
+}
+
+// Scharnier einer Öffnung: das erkannte, sonst am Anfang der Öffnung, der Flügel geht nach innen auf
+function hingeOf(op) {
+  const horiz = op.horiz;
+  const mid = horiz ? (op.y0 + op.y1) / 2 : (op.x0 + op.x1) / 2;
+  const len = horiz ? op.x1 - op.x0 : op.y1 - op.y0;
+  const hi = op.hinge;
+  if (hi) return { x: horiz ? Math.min(op.x1, Math.max(op.x0, hi.x)) : mid, y: horiz ? mid : Math.min(op.y1, Math.max(op.y0, hi.y)), ux: hi.ux, uy: hi.uy, nx: hi.nx, ny: hi.ny, r: len };
+  const [ux, uy] = horiz ? [1, 0] : [0, 1];
+  const [nx, ny] = op.inn || (horiz ? [0, 1] : [1, 0]);
+  return { x: horiz ? op.x0 : mid, y: horiz ? mid : op.y0, ux, uy, nx, ny, r: len };
+}
+
+// Öffnung umdrehen: Bit 1 setzt den Anschlag ans andere Ende, Bit 2 lässt sie zur anderen Seite aufgehen (auch die Kipprichtung eines Fensters)
+function flipped(op, n) {
+  let h = hingeOf(op);
+  let inn = op.inn || (op.horiz ? [0, 1] : [1, 0]);
+  if (n & 1) h = { ...h, x: h.x + h.ux * h.r, y: h.y + h.uy * h.r, ux: -h.ux, uy: -h.uy };
+  if (n & 2) { h = { ...h, nx: -h.nx, ny: -h.ny }; inn = [-inn[0] || 0, -inn[1] || 0]; }
+  return { ...op, hinge: h, inn, flip: n };
+}
+
+// Umdrehen ändern: n = 0 nimmt den Eintrag weg
+export function setFlip(flips, opening, n) {
+  const c = center(opening);
+  const keep = arr(flips).filter((q) => !(inBox(opening, q[0], q[1], 2)));
+  return n ? [...keep, [...c, n]] : keep;
+}
+
+// Öffnung von Hand setzen (ganze Zahlen im Bild), ihre Art ändern, sie entfernen
+export function addOp(ops, x0, y0, x1, y1, kind) {
+  return [...arr(ops), [Math.round(Math.min(x0, x1)), Math.round(Math.min(y0, y1)), Math.round(Math.max(x0, x1)), Math.round(Math.max(y0, y1)), OP_KINDS.includes(kind) ? kind : "door"]];
+}
+export const setOpKind = (ops, k, kind) => arr(ops).map((q, i) => (i === k && OP_KINDS.includes(kind) ? [...q.slice(0, 4), kind] : q));
+export const removeOp = (ops, k) => arr(ops).filter((_, i) => i !== k);
+
+// Rechteck a ohne Rechteck b: bis zu vier Rechtecke [x0, y0, x1, y1]
+function minusRect(a, b) {
+  const [ax0, ay0, ax1, ay1] = a, [bx0, by0, bx1, by1] = b;
+  if (bx0 >= ax1 || bx1 <= ax0 || by0 >= ay1 || by1 <= ay0) return [a];
+  const out = [];
+  if (by0 > ay0) out.push([ax0, ay0, ax1, by0]);
+  if (by1 < ay1) out.push([ax0, by1, ax1, ay1]);
+  const y0 = Math.max(ay0, by0), y1 = Math.min(ay1, by1);
+  if (bx0 > ax0) out.push([ax0, y0, bx0, y1]);
+  if (bx1 < ax1) out.push([bx1, y0, ax1, y1]);
   return out;
 }
 
@@ -517,7 +604,7 @@ export const removeWall = (walls, i) => arr(walls).filter((_, k) => k !== i);
 // ----- Verknüpfung Sensor ↔ Öffnung (2.3.0) -----
 // Tür-, Fenster- und Schloss-Sensoren gehören zur nächsten Öffnung passender Art bis LINK_M Meter weit (Schloss: Tür). Von Hand (links): [e, x, y] die
 // Öffnung an diesem Punkt, [e] keine. marks: [{ e, x, y, kind }] auf dem Bild. Ergebnis: Map Sensor -> Index der Öffnung (nur verknüpfte)
-const LINKABLE = { door: ["door", "pass"], lock: ["door", "pass"], window: ["window"] };
+const LINKABLE = { door: ["door", "pass", "slide", "garage"], lock: ["door", "pass", "slide"], window: ["window"] };
 export function linkMap(model, marks, links, o = M3) {
   const out = new Map();
   if (!model) return out;
@@ -573,7 +660,10 @@ export function boxes(model, wallCm = WALL_H_DEFAULT, o = M3, extra = {}) {
     if (y1 - y0 < h.minWall) { const m = (y0 + y1) / 2; y0 = m - h.minWall / 2; y1 = m + h.minWall / 2; }
     return [x0, y0, x1, y1];
   };
-  for (const p of model.pieces) if (!p.hidden) out.push([...fat(p), 0, ownH(p.hcm, h), "wall"]);
+  // Von Hand gesetzte Öffnungen (2.9.0) schneiden ihre Lücke in die Wandstücke und in gerade gezeichnete Wände
+  const cuts = model.openings.filter((op) => Number.isInteger(op.manual)).map((op) => fat(op));
+  const cut = (r) => cuts.reduce((list, c) => list.flatMap((q) => minusRect(q, c)), [r]);
+  for (const p of model.pieces) if (!p.hidden) for (const r of cut(fat(p))) out.push([...r, 0, ownH(p.hcm, h), "wall"]);
   model.openings.forEach((op, i) => {
     const r = fat(op);
     if (op.kind === "wall") out.push([...r, 0, h.wall, "wall"]);
@@ -583,11 +673,13 @@ export function boxes(model, wallCm = WALL_H_DEFAULT, o = M3, extra = {}) {
       const [x0, y0, x1, y1] = r;
       const g = 0.6;
       out.push(op.horiz ? [x0, (y0 + y1) / 2 - g, x1, (y0 + y1) / 2 + g, h.sill, h.lintel, "glass"] : [(x0 + x1) / 2 - g, y0, (x0 + x1) / 2 + g, y1, h.sill, h.lintel, "glass"]);
-    } else if (op.kind === "door" || op.len * model.mpu <= o.OPEN_LINTEL) out.push([...r, h.lintel, h.wall, "wall"]);
+    } else if (op.kind === "door" || op.kind === "slide" || op.kind === "garage" || op.len * model.mpu <= o.OPEN_LINTEL) out.push([...r, h.lintel, h.wall, "wall"]);
   });
   for (const w of model.drawn || []) {
     const xs = w.corners.map((c) => c[0]), ys = w.corners.map((c) => c[1]);
-    out.push([Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys), 0, ownH(w.hcm, h), "wall", w.corners]);
+    const box = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
+    if (cuts.length && (w.x0 === w.x1 || w.y0 === w.y1)) for (const r of cut(box)) out.push([...r, 0, ownH(w.hcm, h), "wall"]);
+    else out.push([...box, 0, ownH(w.hcm, h), "wall", w.corners]);
   }
   return out;
 }
@@ -596,7 +688,7 @@ export function boxes(model, wallCm = WALL_H_DEFAULT, o = M3, extra = {}) {
 export function stats(model) {
   const n = (k) => model.openings.filter((op) => op.kind === k).length;
   return {
-    walls: model.pieces.filter((p) => !p.hidden).length, hidden: model.pieces.filter((p) => p.hidden).length, doors: n("door"), windows: n("window"), passes: n("pass"),
+    walls: model.pieces.filter((p) => !p.hidden).length, hidden: model.pieces.filter((p) => p.hidden).length, doors: n("door") + n("slide") + n("garage"), windows: n("window"), passes: n("pass"),
     fixed: model.openings.filter((op) => op.fixed).length, drawn: (model.drawn || []).length, raised: model.pieces.filter((p) => Number.isFinite(p.hcm)).length,
   };
 }
@@ -618,27 +710,34 @@ export function prism(corners, z0, z1) {
 // Türflügel: dreht um das Scharnier um `deg` Grad (0 = zu, in der Lücke). Ohne erkanntes Scharnier liegt es am Anfang der Öffnung, der Flügel geht nach
 // innen auf
 export function doorLeaf(op, deg, hs) {
-  const horiz = op.horiz;
-  const mid = horiz ? (op.y0 + op.y1) / 2 : (op.x0 + op.x1) / 2;
-  const len = horiz ? op.x1 - op.x0 : op.y1 - op.y0;
-  const hi = op.hinge;
-  let hx, hy, ux, uy, nx, ny;
-  if (hi) {
-    ux = hi.ux; uy = hi.uy; nx = hi.nx; ny = hi.ny;
-    hx = horiz ? Math.min(op.x1, Math.max(op.x0, hi.x)) : mid;
-    hy = horiz ? mid : Math.min(op.y1, Math.max(op.y0, hi.y));
-  } else {
-    [ux, uy] = horiz ? [1, 0] : [0, 1];
-    [nx, ny] = op.inn || (horiz ? [0, 1] : [1, 0]);
-    hx = horiz ? op.x0 : mid;
-    hy = horiz ? mid : op.y0;
-  }
+  const { x: hx, y: hy, ux, uy, nx, ny, r: len } = hingeOf(op);
   const a = (deg * Math.PI) / 180;
   const dx = ux * Math.cos(a) + nx * Math.sin(a), dy = uy * Math.cos(a) + ny * Math.sin(a);
   const th = Math.max(1, 0.04 * hs.u) / 2;
   const ex = hx + dx * len, ey = hy + dy * len;
   const px = -dy * th, py = dx * th;
   return prism([[hx - px, hy - py], [ex - px, ey - py], [ex + px, ey + py], [hx + px, hy + py]], 0, hs.lintel);
+}
+
+// Schiebetür (2.9.0): der Flügel gleitet um `frac` (0 = zu, 1 = offen) seiner Breite am Anschlag vorbei in die Wand
+export function slideLeaf(op, frac, hs) {
+  const { x: hx, y: hy, ux, uy, nx, ny, r: len } = hingeOf(op);
+  const th = Math.max(1, 0.04 * hs.u) / 2;
+  const off = -frac * len * 0.92;
+  const sx = hx + ux * off + nx * 2 * th, sy = hy + uy * off + ny * 2 * th;
+  const ex = sx + ux * len, ey = sy + uy * len;
+  const px = nx * th, py = ny * th;
+  return prism([[sx - px, sy - py], [ex - px, ey - py], [ex + px, ey + py], [sx + px, sy + py]], 0, hs.lintel);
+}
+
+// Garagentor (2.9.0): das Tor fährt um `frac` (0 = zu, 1 = offen) nach oben, sichtbar bleibt der Teil unter dem Sturz
+export function garageLeaf(op, frac, hs) {
+  const { x: hx, y: hy, ux, uy, nx, ny, r: len } = hingeOf(op);
+  const th = Math.max(1, 0.05 * hs.u) / 2;
+  const ex = hx + ux * len, ey = hy + uy * len;
+  const px = nx * th, py = ny * th;
+  const z0 = Math.min(hs.lintel * 0.94, hs.lintel * frac);
+  return prism([[hx - px, hy - py], [ex - px, ey - py], [ex + px, ey + py], [hx + px, hy + py]], z0, hs.lintel);
 }
 
 // Fensterflügel: kippt nach innen um die untere Kante (0 = zu)

@@ -7,7 +7,19 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [2.9.0] - 2026-12-12
+
+### Hinzugefügt
+
+- **3D-Modell: Massstab selbst festlegen.** Bisher war der Massstab nur geschätzt (aus der Breite einer erkannten Tür, sonst galt der Plan als 12 m breit), und Wandhöhe, Sturz, Brüstung und die automatische Verknüpfung von Sensor und Öffnung hingen davon ab. Im Fenster "3D-Modell bearbeiten", Kapitel "Erkennung", zieht man mit "Messen" eine Linie an etwas entlang, dessen Länge man kennt, und gibt sie in Metern ein; "Wieder schätzen" nimmt ihn weg. Hinweis: mit einem anderen Massstab ändert sich auch, welche Sensoren innerhalb von 0,8 m einer Öffnung liegen; eine automatische Verknüpfung (und ihre Animation) kann dadurch entstehen oder wegfallen.
+- **3D-Modell: Türen und Fenster von Hand einsetzen.** Mit "Tür oder Fenster einsetzen" (Werkzeug "Auswählen", nichts gewählt) zieht man entlang einer Wand; die Öffnung wird in die Wand geschnitten, mit Sturz, Brüstung und Glas wie eine erkannte, und ein Sensor in der Nähe verknüpft sich mit ihr. Sie lässt sich zu Fenster, Durchgang, Schiebetür oder Garagentor ändern und wieder löschen. In einer schräg gezeichneten Wand geht es nicht.
+- **3D-Modell: Schiebetür und Garagentor** als Arten einer Öffnung (auch für erkannte): mit einem verknüpften Sensor gleitet die Schiebetür zur Seite und das Garagentor fährt nach oben.
+- **3D-Modell: Anschlag und Seite wechseln.** Eine Tür, Schiebetür oder ein Garagentor kann den Anschlag am anderen Ende haben und zur anderen Seite aufgehen; ein Fenster kann zur anderen Seite kippen.
+- **3D-Modell: Enden einer gezeichneten Wand verschieben.** Ist eine gezeichnete Wand gewählt, zieht man eines ihrer Enden auf der Karte (es rastet ein wie beim Zeichnen); ein Rückgängig-Schritt je Zug.
+
 ## [2.8.1] - 2026-12-11
+
+Nicht veröffentlicht; enthalten in 2.9.0.
 
 ### Behoben
 
@@ -4142,7 +4154,7 @@ Erste Vorabversion: der Kern der Alarmanlage mit Unterstützung für Apple HomeK
 - **Neustart:** Zustand, Verzögerungen und Alarm laufen nach einem Neustart oder beim Ändern der Optionen weiter. Eine Eingangsverzögerung, die während des Neustarts abgelaufen ist, wird zum Alarm. Ein Sensor, der aus "nicht verfügbar" als offen zurückkommt, löst nicht aus.
 - **Sprachen:** Englisch und Deutsch.
 
-[2.8.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.8.1
+[2.9.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.9.0
 [2.8.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.8.0
 [2.6.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.6.0
 [2.5.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.5.1

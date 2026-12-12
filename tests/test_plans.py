@@ -1339,6 +1339,53 @@ def test_the_crop_of_2_6_is_kept_in_its_stored_form() -> None:
     assert pl.validate_floors([floor(model={"on": True, "crop": None})], {})[0]["model"] == {"on": True}
 
 
+def test_scale_openings_and_flips_of_2_9_are_kept_in_their_stored_form() -> None:
+    """2.9.0: Massstab [x0, y0, x1, y1, cm], von Hand gesetzte Öffnungen [x0, y0, x1, y1, Art], umgedreht [x, y, 1..3], Arten Schiebetür und Garagentor."""
+    model = {"on": True, "kinds": [[10, 10, "slide"], [20, 20, "garage"]], "ops": [[100, 30, 190, 38, "door"], [300, 30, 420, 38, "garage"]],
+             "flips": [[145, 34, 1], [360, 34, 3]], "scale": [100, 100, 400, 100, 600]}
+    got = pl.validate_floors([floor(model=model)], {})
+    assert got[0]["model"] == model and pl.validate_floors(got, {}) == got
+    assert pl.validate_floors([floor(model={"on": True, "ops": [], "flips": [], "scale": None})], {})[0]["model"] == {"on": True}
+
+
+@pytest.mark.parametrize(
+    "model",
+    [
+        {"on": True, "scale": [0, 0, 10, 10, 500]}, {"on": True, "scale": [0, 0, 300, 0, 9]}, {"on": True, "scale": [0, 0, 300, 0, 10001]}, {"on": True, "scale": [0, 0, 300, 0]},
+        {"on": True, "scale": [0, 0, 1001, 0, 500]}, {"on": True, "scale": [0, 0, 300, 701, 500]}, {"on": True, "scale": [0, 0, 300, 0, 5.5]}, {"on": True, "scale": "1:100"},
+        {"on": True, "scale": [-1, 0, 300, 0, 500]}, {"on": True, "scale": [0, 0, 300, 0, "500"]},
+        {"on": True, "ops": [[100, 30, 104, 38, "door"]]}, {"on": True, "ops": [[100, 30, 190, 33, "door"]]}, {"on": True, "ops": [[190, 30, 100, 38, "door"]]},
+        {"on": True, "ops": [[100, 30, 190, 38, "wall"]]}, {"on": True, "ops": [[100, 30, 190, 38, "red"]]}, {"on": True, "ops": [[100, 30, 190, 38]]},
+        {"on": True, "ops": [[100, 30, 1001, 38, "door"]]}, {"on": True, "ops": [[100, 30, 190, 701, "door"]]}, {"on": True, "ops": [[100.5, 30, 190, 38, "door"]]}, {"on": True, "ops": "door"},
+        {"on": True, "flips": [[10, 10, 0]]}, {"on": True, "flips": [[10, 10, 4]]}, {"on": True, "flips": [[10, 10]]}, {"on": True, "flips": [[10, 701, 1]]},
+        {"on": True, "flips": [[10, 10, True]]}, {"on": True, "flips": [[10, 10, "1"]]}, {"on": True, "kinds": [[10, 10, "gate"]]},
+    ],
+    ids=str,
+)
+def test_an_invalid_scale_opening_or_flip_of_2_9_is_refused(model) -> None:
+    """Nur ganze Zahlen im Plan, Strecke und Öffnung nie zu klein, Länge in den Grenzen, Art nur aus der Liste (nie ein freier Wert)."""
+    with pytest.raises(pl.PlanError) as err:
+        pl.validate_floors([floor(model=model)], {})
+    assert err.value.code == "invalid_plan"
+
+
+@pytest.mark.parametrize("key, item", [("ops", [100, 30, 190, 38, "door"]), ("flips", [10, 10, 1])])
+def test_the_lists_of_2_9_are_limited(key, item) -> None:
+    items = [item] * (MAX_PLAN_MODEL_FIXES + 1)
+    with pytest.raises(pl.PlanError) as err:
+        pl.validate_floors([floor(model={"on": True, key: items})], {})
+    assert err.value.code == "limit_reached"
+
+
+def test_panel_and_server_agree_on_the_limits_of_2_9() -> None:
+    source = (Path(pl.__file__).parent / "panel" / "plan3d.js").read_text(encoding="utf-8")
+    listed = re.search(r"export const OP_KINDS = \[(.*?)\];", source).group(1)
+    assert tuple(re.findall(r'"([a-z]+)"', listed)) == pl.MODEL_OP_KINDS
+    assert int(re.search(r"export const OP_MIN = (\d+);", source).group(1)) == pl.MODEL_OP_MIN
+    assert int(re.search(r"export const SCALE_MIN = (\d+);", source).group(1)) == pl.MODEL_SCALE_MIN
+    assert tuple(int(v) for v in re.search(r"export const SCALE_CM = \[(\d+), (\d+)\];", source).groups()) == pl.MODEL_SCALE_CM
+
+
 @pytest.mark.parametrize(
     "model",
     [
@@ -1392,7 +1439,7 @@ def test_the_lists_of_2_3_are_limited(key, item) -> None:
         {"on": True, "cam": {"a": 0, "t": 50, "z": 1000, "x": 1}}, {"on": True, "cam": [0, 50, 1000]},
         {"on": True, "hide": [[1001, 5]]}, {"on": True, "hide": [[5, 701]]}, {"on": True, "hide": [[-1, 5]]}, {"on": True, "hide": [[5.5, 5]]}, {"on": True, "hide": [[5]]},
         {"on": True, "hide": [[5, 5, "door"]]}, {"on": True, "hide": "5,5"}, {"on": True, "hide": [{"x": 5, "y": 5}]},
-        {"on": True, "kinds": [[5, 5]]}, {"on": True, "kinds": [[5, 5, "garage"]]}, {"on": True, "kinds": [[5, 5, "Door"]]}, {"on": True, "kinds": [[5, 5, "<b>"]]},
+        {"on": True, "kinds": [[5, 5]]}, {"on": True, "kinds": [[5, 5, "gate"]]}, {"on": True, "kinds": [[5, 5, "Door"]]}, {"on": True, "kinds": [[5, 5, "<b>"]]},
         {"on": True, "kinds": [[5, 5, 1]]}, {"on": True, "kinds": [[5, 900, "door"]]},
     ],
     ids=str,

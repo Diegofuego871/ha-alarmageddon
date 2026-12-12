@@ -276,6 +276,57 @@ const kinds = (m) => m.openings.map((o) => o.kind).sort().join(",");
   o.up(ev(2, 300, 300, performance.now(), "pointerup"));
 }
 
+// ----- Teil 1e: Massstab, Öffnungen von Hand, Umdrehen, Schiebetür und Garagentor (2.9.0, Auftrag des Nutzers 2026-12-12) -----
+{
+  const base = {
+    pieces: [{ x0: 100, y0: 100, x1: 500, y1: 110 }, { x0: 100, y0: 110, x1: 110, y1: 400 }],
+    openings: [{ x0: 300, y0: 300, x1: 340, y1: 310, horiz: true, inn: [0, 1], auto: "door", kind: "door", len: 40, hinge: { x: 300, y: 305, ux: 1, uy: 0, nx: 0, ny: 1, r: 40 } }],
+    mpu: 0.02, doors: 1, thick: 10,
+  };
+  const near = (a, b, e = 1e-6) => Math.abs(a - b) < e;
+  // Massstab
+  check("Kern Massstab: 300 Einheiten = 6 m ergibt 0,02 m je Einheit", near(M.scaleOf([100, 100, 400, 100, 600]), 0.02) && near(M.scaleOf([0, 0, 300, 400, 1000]), 0.02));
+  check("Kern Massstab: zu kurze Strecke, Länge ausserhalb der Grenzen oder kein Feld gelten nicht", M.scaleOf([0, 0, 10, 0, 500]) === null && M.scaleOf([0, 0, 300, 0, 5]) === null && M.scaleOf([0, 0, 300, 0, 20000]) === null && M.scaleOf(null) === null && M.scaleOf([0, 0, 300, 0]) === null && M.scaleOf(["0", 0, 300, 0, 500]) === null);
+  const sc = M.applyFixes(base, { scale: [100, 100, 500, 100, 400] });
+  check("Kern Massstab: von Hand schlägt die Schätzung (und ist als solcher vermerkt), ohne ihn bleibt sie", near(sc.mpu, 0.01) && sc.scaled === true && near(M.applyFixes(base, {}).mpu, 0.02) && !M.applyFixes(base, {}).scaled && near(M.applyFixes(base, { scale: [0, 0, 5, 0, 400] }).mpu, 0.02));
+  check("Kern Massstab: die Höhen folgen ihm (halber Massstab = doppelt so viele Einheiten je Meter)", near(M.heights(sc, 250).wall, 2 * M.heights(base, 250).wall));
+  // Öffnungen von Hand
+  const fx = { ops: [[200, 100, 260, 110, "door"], [100, 200, 110, 260, "window"], [1, 1, 3, 3, "door"], [400, 100, 440, 110, "wall"]] };
+  const m = M.applyFixes(base, fx);
+  check("Kern Öffnung: gesetzte Öffnungen stehen hinter den erkannten, ungültige fallen weg, die Nummern der Wandstücke bleiben", m.openings.length === 3 && m.openings[0].auto === "door" && !Number.isInteger(m.openings[0].manual) && m.openings[1].manual === 0 && m.openings[2].manual === 1 && m.pieces.length === 2, J(m.openings.map((o) => [o.kind, o.manual])));
+  check("Kern Öffnung: die lange Seite läuft mit der Wand (waagrecht, senkrecht), die Länge stimmt", m.openings[1].horiz === true && m.openings[1].len === 60 && m.openings[2].horiz === false && m.openings[2].len === 60);
+  const bx = M.boxes(m, 250);
+  const full = bx.filter((b) => b[6] === "wall" && b[4] === 0);
+  const covers = (x, y) => full.some((b) => x > b[0] && x < b[2] && y > b[1] && y < b[3]);
+  check("Kern Öffnung: die Wand ist an der Tür aufgeschnitten (kein Stück vom Boden), links und rechts steht sie noch", !covers(230, 105) && covers(150, 105) && covers(300, 105), J(full.map((b) => b.slice(0, 4))));
+  check("Kern Öffnung: über der Tür liegt ein Sturz, das Fenster hat Brüstung, Sturz und Glas", bx.some((b) => b[0] === 200 && b[2] === 260 && b[4] > 0 && b[6] === "wall") && bx.filter((b) => b[1] === 200 && b[3] === 260 && b[6] === "wall").length === 2 && bx.some((b) => b[6] === "glass" && b[1] === 200));
+  check("Kern Öffnung: ohne gesetzte Öffnungen ist die Wand ganz", M.boxes(M.applyFixes(base, {}), 250).filter((b) => b[6] === "wall" && b[4] === 0 && b[0] === 100 && b[2] === 500).length === 1);
+  check("Kern Öffnung: setzen (ganze Zahlen, geordnet), Art ändern (nie Wand), entfernen", J(M.addOp(null, 260.4, 110, 200, 100, "slide")) === J([[200, 100, 260, 110, "slide"]]) && J(M.setOpKind(fx.ops, 0, "garage")[0]) === J([200, 100, 260, 110, "garage"]) && J(M.setOpKind(fx.ops, 0, "wall")[0]) === J(fx.ops[0]) && M.removeOp(fx.ops, 0).length === 3);
+  // Eine Korrektur am Wandstück gilt weiter, auch wenn eine Öffnung darin liegt
+  const hid = M.applyFixes(base, { ...fx, hide: [[300, 105]] });
+  check("Kern Öffnung: ein ausgeblendetes Stück bleibt ausgeblendet, auch mit einer gesetzten Öffnung darin", hid.pieces[0].hidden === true && hid.pieces[1].hidden === false);
+  // Umdrehen
+  const fl = (n) => M.applyFixes(base, { flips: [[320, 305, n]] }).openings[0];
+  check("Kern Umdrehen: 1 setzt den Anschlag ans andere Ende (Richtung kehrt)", fl(1).hinge.x === 340 && fl(1).hinge.ux === -1 && fl(1).hinge.ny === 1 && fl(1).flip === 1, J(fl(1).hinge));
+  check("Kern Umdrehen: 2 lässt zur anderen Seite aufgehen (auch die Kipprichtung), 3 beides, ohne Eintrag wie erkannt", fl(2).hinge.x === 300 && fl(2).hinge.ny === -1 && fl(2).inn[1] === -1 && fl(3).hinge.x === 340 && fl(3).hinge.ny === -1 && !M.applyFixes(base, {}).openings[0].flip);
+  check("Kern Umdrehen: ein ungültiger Wert oder ein Punkt neben jeder Öffnung ändert nichts", !M.applyFixes(base, { flips: [[320, 305, 7], [900, 600, 1], "x"] }).openings[0].flip);
+  check("Kern Umdrehen: setzen ersetzt den Eintrag der Öffnung, 0 nimmt ihn weg", J(M.setFlip([[320, 305, 1]], base.openings[0], 2)) === J([[320, 305, 2]]) && M.setFlip([[320, 305, 1]], base.openings[0], 0).length === 0);
+  const fm = M.applyFixes(base, { ops: [[200, 100, 260, 110, "door"]], flips: [[230, 105, 1]] }).openings[1];
+  check("Kern Umdrehen: gilt auch für eine gesetzte Öffnung", fm.manual === 0 && fm.hinge.x === 260 && fm.hinge.ux === -1, J(fm.hinge));
+  // Flügel: der Türflügel folgt dem Anschlag, Schiebetür und Garagentor gleiten
+  const hs = M.heights(base, 250);
+  const xs = (tris) => tris.filter((_, i) => i % 3 === 0), zs = (tris) => tris.filter((_, i) => i % 3 === 2);
+  const leaf0 = M.doorLeaf(base.openings[0], 90, hs), leaf1 = M.doorLeaf(fl(1), 90, hs);
+  check("Kern Flügel: offen steht der Türflügel am Anschlag (umgedreht am anderen Ende)", Math.max(...xs(leaf0)) < 305 && Math.min(...xs(leaf1)) > 335, J([Math.max(...xs(leaf0)), Math.min(...xs(leaf1))]));
+  const s0 = M.slideLeaf(base.openings[0], 0, hs), s1 = M.slideLeaf(base.openings[0], 1, hs);
+  check("Kern Flügel: die Schiebetür steht zu in der Lücke und gleitet offen fast ganz daneben", Math.min(...xs(s0)) >= 299 && Math.max(...xs(s0)) <= 341 && Math.max(...xs(s1)) < 310, J([Math.min(...xs(s0)), Math.max(...xs(s0)), Math.max(...xs(s1))]));
+  const g0 = M.garageLeaf(base.openings[0], 0, hs), g1 = M.garageLeaf(base.openings[0], 1, hs);
+  check("Kern Flügel: das Garagentor reicht zu bis zum Boden und fährt offen unter den Sturz", Math.min(...zs(g0)) === 0 && Math.min(...zs(g1)) > 0.9 * hs.lintel && Math.max(...zs(g1)) <= hs.lintel + 1e-9);
+  check("Kern Arten: Schiebetür und Garagentor haben einen Sturz wie eine Tür und zählen als Türen", M.boxes(M.applyFixes(base, { kinds: [[320, 305, "garage"]] }), 250).some((b) => b[0] === 300 && b[4] > 0) && M.stats(M.applyFixes(base, { kinds: [[320, 305, "slide"]] })).doors === 1);
+  const lk = M.linkMap(M.applyFixes(base, { kinds: [[320, 305, "garage"]] }), [{ e: "binary_sensor.tor", x: 320, y: 320, kind: "door" }], []);
+  check("Kern Arten: ein Türsensor verknüpft sich mit einem Garagentor in der Nähe", lk.get("binary_sensor.tor") === 0);
+}
+
 // ----- Teil 2 und 3: Ansicht und Editor im Nachbau -----
 const browser = await launch(["--enable-unsafe-swiftshader"]);
 for (const mobile of [false, true]) {
@@ -603,6 +654,65 @@ for (const mobile of [false, true]) {
   await s.tap('[data-p3="crop-reset"]');
   cr = await cropNow();
   check(`${tag}: Zuschneiden: "Zuschnitt zurücksetzen" nimmt ihn weg (ein Schritt)`, !cr.crop && cr.undo === 3 + 0 || (!cr.crop && cr.undo >= 3), J(cr));
+  // ----- 2.9.0 (Auftrag des Nutzers 2026-12-12): Öffnung von Hand, Arten, Umdrehen, Massstab, Wandende ziehen -----
+  await s.ev("const p=r.host.plan3dEdit; p.draft=JSON.parse(p.base); p.undo=[]; p.redo=[]; p.sel=null; p.tool='select'; p.render(); return 1");
+  await s.page.waitForTimeout(200);
+  const wallAt = await s.ev("const M=r.host.plan3dEdit.model(); const q=M.pieces.filter((x)=>x.x1-x.x0>200&&x.y1-x.y0<30)[0]; return [q.x0, q.y0, q.x1, q.y1]");
+  const wy = (wallAt[1] + wallAt[3]) / 2;
+  await s.tap('[data-p3="op-add"]');
+  check(`${tag}: "Tür oder Fenster einsetzen" schaltet den Modus ein, der Hinweis sagt, was zu tun ist`, await s.ev("const p=r.host.plan3dEdit; return p.placing==='op' && /Wand/.test((r.querySelector('#ag-pl3d .ag-p3-hint, #ag-pl3d .ag-p3-under')||{}).textContent||'')"));
+  await dragAt(wallAt[0] + 60, wy, wallAt[0] + 150, wy);
+  let o9 = await s.ev("const p=r.host.plan3dEdit; const M=p.model(); return { ops:p.draft.ops||[], sel:p.sel, undo:p.undo.length, placing:p.placing, kind: p.sel&&M.openings[p.sel.i]?.kind, manual: p.sel&&M.openings[p.sel.i]?.manual }");
+  check(`${tag}: Ziehen entlang der Wand setzt eine Tür quer über die Wand (mindestens 6 Einheiten dick, ganze Zahlen, ein Schritt), sie ist gewählt`, o9.ops.length === 1 && Math.abs(o9.ops[0][0] - (wallAt[0] + 60)) < 8 && Math.abs(o9.ops[0][2] - (wallAt[0] + 150)) < 8 && o9.ops[0][1] <= wallAt[1] && o9.ops[0][3] >= wallAt[3] && o9.ops[0][3] - o9.ops[0][1] >= 6 && o9.ops[0][3] - o9.ops[0][1] <= 30 && o9.ops[0][4] === "door" && o9.ops[0].slice(0, 4).every(Number.isInteger) && o9.undo === 1 && !o9.placing && o9.sel?.type === "opening" && o9.manual === 0, J([o9, wallAt]));
+  const kinds9 = await s.ev("const b=[...r.querySelectorAll('#ag-pl3d [data-seg=p3kind] [data-p3=kind]')]; const rows=new Set(b.map((x)=>Math.round(x.getBoundingClientRect().top))); const seg=r.querySelector('#ag-pl3d [data-seg=p3kind]').getBoundingClientRect(); return { v:b.map((x)=>x.dataset.v), rows:rows.size, fits:b.every((x)=>x.scrollWidth<=x.clientWidth+1 && x.getBoundingClientRect().right<=seg.right+1), del:!!r.querySelector('#ag-pl3d [data-p3=sel-del]'), flips:[...r.querySelectorAll('#ag-pl3d [data-p3=flip]')].map((x)=>x.dataset.v) }");
+  check(`${tag}: eine gesetzte Öffnung bietet Tür, Fenster, Durchgang, Schiebetür, Garagentor (nie "Wand"), in zwei Zeilen ohne abgeschnittenen Text, mit Umdrehen und Löschen`, J(kinds9.v) === J(["door", "window", "pass", "slide", "garage"]) && kinds9.rows === 2 && kinds9.fits && kinds9.del && J(kinds9.flips) === J(["1", "2"]), J(kinds9));
+  await s.tap('#ag-pl3d [data-p3="kind"][data-v="slide"]');
+  await s.tap('#ag-pl3d [data-p3="flip"][data-v="1"]');
+  await s.tap('#ag-pl3d [data-p3="flip"][data-v="2"]');
+  o9 = await s.ev("const p=r.host.plan3dEdit; const M=p.model(); return { ops:p.draft.ops, flips:p.draft.flips, flip:M.openings[p.sel.i].flip, undo:p.undo.length }");
+  check(`${tag}: Art und Umdrehen stehen im Entwurf (Schiebetür, Anschlag und Seite = 3), je ein Schritt`, o9.ops[0][4] === "slide" && o9.flips?.length === 1 && o9.flips[0][2] === 3 && o9.flip === 3 && o9.undo === 4, J(o9));
+  await s.tap('#ag-pl3d [data-p3="flip"][data-v="1"]');
+  await s.tap('#ag-pl3d [data-p3="flip"][data-v="2"]');
+  check(`${tag}: zweimal umdrehen nimmt den Eintrag wieder weg`, await s.ev("return !r.host.plan3dEdit.draft.flips"));
+  // Eine erkannte Öffnung bietet auch "Wand" (sechs Arten)
+  await s.ev("const p=r.host.plan3dEdit; p.sel={type:'opening', i:0}; p.render(); return 1");
+  check(`${tag}: eine erkannte Öffnung bietet alle sechs Arten`, (await s.ev("return [...r.querySelectorAll('#ag-pl3d [data-seg=p3kind] [data-p3=kind]')].map((x)=>x.dataset.v).join()")) === "door,window,pass,wall,slide,garage");
+  await s.tap('#ag-pl3d [data-p3="kind"][data-v="garage"]');
+  check(`${tag}: "Garagentor" an einer erkannten Öffnung steht als Korrektur ihrer Art im Entwurf`, await s.ev("const p=r.host.plan3dEdit; return (p.draft.kinds||[]).some((q)=>q[2]==='garage') && p.model().openings[0].kind==='garage'"));
+  // Löschen der gesetzten Öffnung
+  await s.ev("const p=r.host.plan3dEdit; p.sel={type:'opening', i:p.model().openings.findIndex((o)=>o.manual===0)}; p.render(); return 1");
+  await s.tap('#ag-pl3d [data-p3="sel-del"]');
+  check(`${tag}: "Löschen" nimmt die gesetzte Öffnung weg`, await s.ev("const p=r.host.plan3dEdit; return !p.draft.ops && !p.sel"));
+  // Neben einer Wand: nichts wird gesetzt, eine Meldung sagt warum
+  await s.tap('[data-p3="op-add"]');
+  await dragAt(wallAt[0] + 60, wy + 80, wallAt[0] + 150, wy + 80);
+  check(`${tag}: neben einer Wand wird nichts gesetzt (Meldung), der Modus bleibt`, await s.ev("const p=r.host.plan3dEdit; return !p.draft.ops && p.placing==='op' && !!r.querySelector('.ag-toast')"));
+  await s.tap('[data-p3="op-add"]');
+  // Massstab messen
+  await s.ev("r.querySelector('#ag-pl3d [data-p3=scale-pick]').scrollIntoView({block:'center'}); return 1");
+  const mpu0 = await s.ev("return r.host.plan3dEdit.model().mpu");
+  await s.tap('#ag-pl3d [data-p3="scale-pick"]');
+  await s.page.waitForTimeout(mobile ? 700 : 200);
+  check(`${tag}: "Messen" schaltet den Modus ein`, await s.ev("return r.host.plan3dEdit.placing==='scale'"));
+  await dragAt(wallAt[0] + 20, wy + 60, wallAt[0] + 320, wy + 60);
+  check(`${tag}: nach dem Ziehen fragt die Karte nach der wirklichen Länge (vorbelegt mit der Schätzung)`, await s.waitFor("const i=r.querySelector('#ag-pl3d [data-p3=scale-m]'); const p=r.host.plan3dEdit; return !!i && Number(i.value) > 0 && !!p.scaleDraft && !p.placing && !p.draft.scale"));
+  await s.ev("r.querySelector('#ag-pl3d [data-p3=scale-m]').value='99999'; return 1");
+  await s.tap('#ag-pl3d [data-p3="scale-apply"]');
+  check(`${tag}: eine unmögliche Länge wird nicht übernommen`, await s.ev("const p=r.host.plan3dEdit; return !p.draft.scale && !!p.scaleDraft"));
+  await s.ev("r.querySelector('#ag-pl3d [data-p3=scale-m]').value='6'; return 1");
+  await s.tap('#ag-pl3d [data-p3="scale-apply"]');
+  const sc9 = await s.ev("const p=r.host.plan3dEdit; const M=p.model(); return { scale:p.draft.scale, mpu:M.mpu, scaled:M.scaled, text:r.querySelector('#ag-pl3d [data-p3-part=scale]')?.textContent||'', reset:!r.querySelector('#ag-pl3d [data-p3=scale-reset]').disabled }");
+  check(`${tag}: 300 Einheiten = 6 m: der Massstab steht im Entwurf (cm, ganze Zahlen), das Modell rechnet damit, der Text nennt "von Hand"`, sc9.scale?.length === 5 && sc9.scale[4] === 600 && sc9.scale.every(Number.isInteger) && Math.abs(sc9.mpu - 6 / Math.hypot(sc9.scale[2] - sc9.scale[0], sc9.scale[3] - sc9.scale[1])) < 1e-9 && sc9.scaled && Math.abs(sc9.mpu - mpu0) > 1e-6 && /Hand/.test(sc9.text) && sc9.reset, J(sc9));
+  await s.tap('#ag-pl3d [data-p3="scale-reset"]');
+  check(`${tag}: "Wieder schätzen" nimmt den Massstab weg`, await s.ev(`const p=r.host.plan3dEdit; return !p.draft.scale && Math.abs(p.model().mpu - ${mpu0}) < 1e-9`));
+  // Ende einer gezeichneten Wand ziehen
+  await s.ev("const p=r.host.plan3dEdit; p.draft=JSON.parse(p.base); p.draft.walls=[[300,300,500,300,8]]; p.undo=[]; p.redo=[]; p.sel={type:'drawn', i:0}; p.tool='select'; p.render(); return 1");
+  await s.page.waitForTimeout(200);
+  await dragAt(500, 300, 560, 360);
+  const w9 = await s.ev("const p=r.host.plan3dEdit; return { w:p.draft.walls[0], undo:p.undo.length, live:p.live, sel:p.sel }");
+  check(`${tag}: das Ende einer gewählten gezeichneten Wand lässt sich ziehen (das andere bleibt, ein Schritt, die Wand bleibt gewählt)`, w9.w[0] === 300 && w9.w[1] === 300 && Math.abs(w9.w[2] - 560) < 10 && Math.abs(w9.w[3] - 360) < 10 && w9.w[4] === 8 && w9.undo === 1 && !w9.live && w9.sel?.type === "drawn", J(w9));
+  await s.tap('[data-p3="undo"]');
+  check(`${tag}: Rückgängig stellt das Wandende zurück`, J(await s.ev("return r.host.plan3dEdit.draft.walls[0]")) === J([300, 300, 500, 300, 8]));
   // Zurück auf den Stand beim Öffnen, die folgenden Prüfungen beginnen dort
   await s.ev("const p=r.host.plan3dEdit; p.draft=JSON.parse(p.base); p.undo=[]; p.redo=[]; p.sel=null; p.tool='select'; p.render(); return 1");
   await s.page.waitForTimeout(200);
