@@ -7,6 +7,12 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [2.13.1] - 2026-12-12
+
+### Behoben
+
+- **Wischen zwischen Stockwerken geht jetzt auch in 3D** (Meldung des Nutzers). Mit geschlossenem Schloss liess sich ein Stockwerk in 3D nur über die Leiste der Stockwerke wechseln, ein Wischen tat nichts. Jetzt wechselt ein Wischen mit dem Finger das Stockwerk wie in 2D: das Stockwerk in 3D gleitet als Standbild mit und das Nachbarstockwerk schiebt sich herein (ein noch nie in 3D gesehenes gleitet flach herein), danach steht das neue Stockwerk wieder in seiner eigenen Ansicht. Mit offenem Schloss dreht ein Finger weiter das Modell.
+
 ## [2.13.0] - 2026-12-12
 
 ### Hinzugefügt
@@ -15,6 +21,8 @@ die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 - **Plan-Editor: "2D | 3D" unter dem Plan** (Wunsch des Nutzers). Mit 3D-Modell lässt sich der Plan im Editor auf 3D stellen; drehen und zoomen, dann legt "Ansicht als Standard festlegen" darunter diesen Blickwinkel als Standard des Stockwerks fest, für jedes Gerät ohne eigene gemerkte Ansicht, an derselben Stelle wie die Ansicht in 2D. Das ersetzt den in 2.12.1 entfernten Knopf "Blickwinkel übernehmen" und hebt auch ein altes "startet in 2D" auf.
 
 ## [2.12.1] - 2026-12-12
+
+Nicht veröffentlicht; enthalten in 2.13.0.
 
 ### Geändert
 
@@ -4216,8 +4224,8 @@ Erste Vorabversion: der Kern der Alarmanlage mit Unterstützung für Apple HomeK
 - **Neustart:** Zustand, Verzögerungen und Alarm laufen nach einem Neustart oder beim Ändern der Optionen weiter. Eine Eingangsverzögerung, die während des Neustarts abgelaufen ist, wird zum Alarm. Ein Sensor, der aus "nicht verfügbar" als offen zurückkommt, löst nicht aus.
 - **Sprachen:** Englisch und Deutsch.
 
+[2.13.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.13.1
 [2.13.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.13.0
-[2.12.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.12.1
 [2.12.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.12.0
 [2.8.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.8.0
 [2.6.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.6.0

@@ -3035,6 +3035,9 @@ dialog.ag-dlg#ag-plmark { width: min(560px, calc(100vw - 24px)); }
 .ag-pl-stage3d { position: relative; width: 100%; height: 100%; border-radius: 14px; overflow: hidden; border: 1px solid var(--ag-divider); user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
   background: radial-gradient(120% 90% at 50% 30%, color-mix(in srgb, var(--ag-primary) 6%, var(--ag-card)), var(--ag-card)); }
 .ag-pl-3dcv { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+/* Wischen in 3D (2.13.1): das Standbild füllt die Fläche des Stockwerks wie die Zeichenfläche */
+.ag-pl-swfit > .ag-pl-stage3d.ag-pl-snap { position: absolute; inset: 0; }
+.ag-pl-snap > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center; display: block; pointer-events: none; }
 .ag-pl-3dmarks { position: absolute; inset: 0; pointer-events: none; }
 .ag-pl-3dmarks > .ag-pl-mk { pointer-events: auto; }
 .ag-pl-view.d3.free { cursor: grab; }

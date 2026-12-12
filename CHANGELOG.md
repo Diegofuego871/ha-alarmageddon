@@ -7,6 +7,12 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.13.1] - 2026-12-12
+
+### Fixed
+
+- **Swiping between floors now also works in 3D** (report of the user). With the lock closed, a floor shown in 3D could only be changed with the floor bar; a swipe did nothing. Now a finger swipe changes the floor as in 2D: the floor in 3D slides along as a still image and the neighbour comes in (a floor not yet seen in 3D slides in flat), then the new floor stands in its own view again. With the lock open, a finger still turns the model.
+
 ## [2.13.0] - 2026-12-12
 
 ### Added
@@ -15,6 +21,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - **Plan editor: "2D | 3D" under the plan** (wish of the user). With a 3D model, the plan in the editor can be switched to 3D; turn and zoom it, then "Set view as default" under it makes this angle the default of the floor for every device without its own saved view, in the same place as the 2D view. This replaces the button "Use this angle" removed in 2.12.1 and also clears an old "starts in 2D".
 
 ## [2.12.1] - 2026-12-12
+
+Not released; included in 2.13.0.
 
 ### Changed
 
@@ -4216,8 +4224,8 @@ First pre-release: the alarm core with Apple HomeKit support. The graphical setu
 - **Restart:** state, delays and alarm continue after a restart or when the options change. An entry delay that ran out during the restart becomes an alarm. A sensor that comes back from "unavailable" as open does not trigger.
 - **Languages:** English and German.
 
+[2.13.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.13.1
 [2.13.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.13.0
-[2.12.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.12.1
 [2.12.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.12.0
 [2.8.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.8.0
 [2.6.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.6.0

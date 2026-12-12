@@ -3,6 +3,7 @@
 Einstieg für jede neue Claude-Code-Session. Zuerst diese Datei lesen, dann
 `CLAUDE.md`, `docs/CONCEPT.md`, `docs/LEARNINGS.md`, `docs/DESIGN.md`.
 
+- 2.13.1 (2026-12-12, Tag `v2.13.0` gesetzt): Wischen zwischen Stockwerken auch in 3D bei geschlossenem Schloss (Meldung des Nutzers), Standbild der 3D-Ansicht gleitet mit (`plan._snap3d`); ein noch nie in 3D gesehenes Nachbarstockwerk gleitet flach herein (offen: vorab rendern). Suite `pl3dswipe-e2e.mjs`. 2.12.1 im CHANGELOG als nicht veröffentlicht vermerkt.
 - 2.13.0 (2026-12-12): **Planbild zuschneiden** (Wunsch des Nutzers, Entscheide "A", Sensoren ausserhalb bleiben gespeichert und werden genannt, der 2D-Zuschnitt ist führend
   für 3D). Siehe CLAUDE.md "Zuschnitt des Planbilds". Abweichung vom Angebot an den Nutzer: der Editor zeigt immer den ganzen Plan (ausserhalb abgedunkelt), die Wiedergabe
   eines Alarms ebenfalls. Dazu "2D | 3D" unter der Fläche des Editors: in 3D legt "Ansicht als Standard festlegen" den Blickwinkel fest (`model.cam`, löscht `std`), Wunsch

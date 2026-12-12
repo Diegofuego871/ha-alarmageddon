@@ -164,6 +164,7 @@ export class PlanUi {
     // 3D-Ansicht (2.2.0): Modell je Planbild, Bilder für den Boden, Übergang (0 = Draufsicht, 1 = 3D), Wandmodus je Gerät ("Vorne durchsichtig" Standard)
     this._geos = new Map();
     this._imgEls = new Map();
+    this._snaps = new Map(); // Stockwerk -> Standbild der 3D-Ansicht fürs Wischen (2.13.1): { url, h }
     this._grow = 1;
     const walls = host._loadPref?.("plwalls", "front");
     this.walls3d = ["front", "full", "low"].includes(walls) ? walls : "front";
@@ -388,10 +389,11 @@ export class PlanUi {
       frame.__agWheel = true;
       frame.addEventListener("wheel", (e) => this.onWheel(e), { passive: false });
     }
-    // 3D (2.2.0): gesperrt dreht nichts und es wird nicht gewischt (Stockwerke über die Leiste); offen dreht ein Finger, zwei zoomen
-    if (this.shown3d(this.current())) {
+    // 3D (2.2.0): offen dreht ein Finger, zwei zoomen; gesperrt dreht nichts, ein Finger wischt wie in 2D zum nächsten Stockwerk (seit 2.13.1, Meldung des
+    // Nutzers 2026-12-12: "bei geschlossenem Schloss und aktivem 3D-Plan nicht von Stockwerk zu Stockwerk wischen"; bis 2.13.0 nur über die Leiste)
+    if (this.shown3d(this.current()) && this.unlocked) {
       // Die rechte oder mittlere Maustaste verschiebt (2.10.0), die linke dreht
-      if (!this.unlocked || ev.target.closest("[data-pv-zoom]") || (ev.pointerType === "mouse" && ev.button > 2)) return;
+      if (ev.target.closest("[data-pv-zoom]") || (ev.pointerType === "mouse" && ev.button > 2)) return;
       if (ev.pointerType === "mouse" && ev.button !== 0 && !frame.__agMenu) {
         frame.__agMenu = true;
         frame.addEventListener("contextmenu", (e) => { if (this.unlocked && this.shown3d(this.current())) e.preventDefault(); });
@@ -486,6 +488,7 @@ export class PlanUi {
         sw.ok = false;
         this._flushRender();
       } else if (!sw.mode && Math.abs(dx) > 10) {
+        this._snap3d(); // das Stockwerk in 3D gleitet als Standbild mit (die Zeichenfläche gibt es nur einmal); vor dem Umschalten, danach gilt es nicht mehr als gezeigt
         sw.mode = "swipe";
         this._capture(ev); // ab jetzt ist es kein Tipp mehr: das Panel hält den Finger, auch wenn die Übersicht neu zeichnet
         this.tip = null;
@@ -623,8 +626,12 @@ export class PlanUi {
     return [-1, 0, 1].map((d) => {
       const f = d ? this._swNeighbor(d) : floor;
       if (!f) return "";
-      const fh = PlanUi.viewH(f);
-      const stage = this.stageHtml(f, { model, view: d ? this.viewOf(f) : view });
+      const fh = this._swH(f);
+      const snap = this._snapOf(f);
+      // Ein Stockwerk in 3D (2.13.1): sein Standbild, sonst (noch nie in 3D gesehen) der flache Plan
+      const stage = snap
+        ? `<div class="ag-pl-stage3d ag-pl-snap ${this.host.list.view.plan.dark ? "dk" : ""}"><img src="${esc(snap.url)}" alt="" draggable="false"></div>`
+        : this.stageHtml(f, { model, view: d ? this.viewOf(f) : view });
       return `<div class="ag-pl-swpane" data-swd="${d}" style="${this._swPaneStyle(d)}"><div class="ag-pl-swfit" data-swh="${fh}" style="${PlanUi.swFit(fh, H)}">${stage}</div></div>`;
     }).join("");
   }
@@ -637,14 +644,38 @@ export class PlanUi {
   // Höhe des Rahmens während der Bewegung (seit 1.188.1): sie gleitet mit der Lage vom gewählten Stockwerk zum Ziel, statt beim Umschalten zu springen
   // (bis 1.188.0 sprang bei unterschiedlich hohen Plänen alles unter dem Plan um einige Pixel). Nach dem Umschalten steht das alte Stockwerk eine
   // ganze Breite entfernt: die Höhe ist dann noch die alte und gleitet mit der Feder zur neuen.
+  // Standbild der 3D-Ansicht eines Stockwerks, wenn es in 3D gezeigt würde (null: der flache Plan)
+  _snapOf(f) {
+    const s = f && this._snaps.get(f.id);
+    return s && this.mode(f) === "3d" && this.can3d(f) ? s : null;
+  }
+
+  // Höhe eines Stockwerks beim Wischen: in 3D die seines Rahmens, sonst die des Plans
+  _swH(f) {
+    return this._snapOf(f)?.h || PlanUi.viewH(f);
+  }
+
+  // Standbild der 3D-Ansicht merken (2.13.1): gleich nach einem Bild gelesen, solange es noch im Puffer steht; ein Fehler lässt nur das Standbild weg
+  _snap3d() {
+    try {
+      const d = this._d3;
+      // Nur aus einer sichtbaren Zeichenfläche (beim Wischen ist sie schon aus dem Bild: dann bleibt das Standbild vom Beginn)
+      if (!d || !this._d3live || !this.scene?.ok || !this.shown3d(d.floor) || !this.scene.canvas.isConnected || this.scene.canvas.clientWidth < 20) return;
+      this._draw3d(true);
+      this._snaps.set(d.floor.id, { url: this.scene.canvas.toDataURL("image/png"), h: this._frame3d() });
+    } catch {
+      /* nur Zugabe: ohne Standbild gleitet der flache Plan mit */
+    }
+  }
+
   _swFrameH(floor = this.current()) {
-    const h = PlanUi.viewH(floor);
+    const h = this._swH(floor);
     if (!this._swOn()) return h;
     const pos = this._swPos || 0;
     const other = pos < 0 ? this._swNeighbor(1) : pos > 0 ? this._swNeighbor(-1) : null;
     if (!other) return h;
     const k = Math.min(1, Math.abs(pos) / (1 + SWIPE_GAP));
-    return h + (PlanUi.viewH(other) - h) * k;
+    return h + (this._swH(other) - h) * k;
   }
 
   _swPaneStyle(d) {
@@ -898,6 +929,7 @@ export class PlanUi {
   }
 
   pickFloor(id) {
+    if (id !== this.floorId) this._snap3d(); // das bisherige Stockwerk in 3D: Standbild fürs spätere Wischen (2.13.1)
     this._endFocus();
     this.floorId = id;
     this.roomId = null;
