@@ -1367,7 +1367,7 @@ def test_scale_openings_and_flips_of_2_9_are_kept_in_their_stored_form() -> None
 @pytest.mark.parametrize(
     "model",
     [
-        {"on": True, "scale": [0, 0, 10, 10, 500]}, {"on": True, "scale": [0, 0, 30, 0, 10000]}, {"on": True, "scale": [0, 0, 1000, 0, 100]}, {"on": True, "scale": [0, 0, 300, 0, 9]}, {"on": True, "scale": [0, 0, 300, 0, 10001]}, {"on": True, "scale": [0, 0, 300, 0]},
+        {"on": True, "scale": [0, 0, 10, 10, 500]}, {"on": True, "scale": [0, 0, 10, 0, 100]}, {"on": True, "scale": [0, 0, 1000, 0, 10001]}, {"on": True, "scale": [0, 0, 30, 0, 10000]}, {"on": True, "scale": [0, 0, 1000, 0, 100]}, {"on": True, "scale": [0, 0, 300, 0, 9]}, {"on": True, "scale": [0, 0, 300, 0, 10001]}, {"on": True, "scale": [0, 0, 300, 0]},
         {"on": True, "scale": [0, 0, 1001, 0, 500]}, {"on": True, "scale": [0, 0, 300, 701, 500]}, {"on": True, "scale": [0, 0, 300, 0, 5.5]}, {"on": True, "scale": "1:100"},
         {"on": True, "scale": [-1, 0, 300, 0, 500]}, {"on": True, "scale": [0, 0, 300, 0, "500"]},
         {"on": True, "ops": [[100, 30, 104, 38, "door"]]}, {"on": True, "ops": [[100, 30, 190, 33, "door"]]}, {"on": True, "ops": [[190, 30, 100, 38, "door"]]},
