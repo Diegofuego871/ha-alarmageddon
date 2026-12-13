@@ -43,7 +43,7 @@ from homeassistant.util import slugify
 
 from .const import DATA_DELIVERY, DATA_RECIPIENT_GROUPS, DELIVERY_STORE_KEY, ICON_URL_PATH
 from .delivery_log import DeliveryLog
-from .delivery_schedule import DELIVERY_MAX_LATE, due_slot, fail_after_seconds, next_run, repeat_count, retry_interval, slots, stage_waits, valid_delivery_config
+from .delivery_schedule import DELIVERY_MAX_LATE, due_slot, fail_after_seconds, next_run, repeat_count, retry_interval, slots, stage_one_again, stage_waits, valid_delivery_config
 from .recipient_groups import ha_groups, service_of
 
 _LOGGER = logging.getLogger(__name__)
@@ -481,8 +481,24 @@ class DeliveryCheck:
             if not entities:
                 return  # ohne Standort-Entität lässt sich die Antwort nicht erkennen: diese Stufe entfällt
             mark(1)
-            await self._notify(member, {"message": "request_location_update"}, sending(1))
-            await wait(waits[0])
+            # 2.14.0 (Wunsch des Nutzers 2026-12-13): eine stille Anfrage, die nicht ankommt, kommt auf iOS meist gar nicht mehr. Im Expertenmodus lässt sie sich während der
+            # Wartezeit in festem Abstand erneut senden; die k-te Anfrage geht k Abstände nach der ersten (nie nach dem Ende der vorigen), keine mehr ab dem Ende der Wartezeit.
+            again = stage_one_again(cfg)
+            begin = loop.time()
+            sends = 0
+            while True:
+                await self._notify(member, {"message": "request_location_update"}, sending(1))
+                if again is None:
+                    await wait(waits[0])
+                    return
+                sends += 1
+                end = begin + waits[0]
+                nxt = begin + again * sends
+                if nxt >= end:
+                    await wait(end - loop.time())
+                    return
+                if await wait(nxt - loop.time()) or left() <= 0:
+                    return
 
         async def stage_two() -> None:
             url = self._probe_url(token)

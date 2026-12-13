@@ -12,7 +12,16 @@ for (const lang of ["de", "en"]) {
   for (const mobile of [false, true]) {
     const tag = `${lang}/${mobile ? "Handy" : "Desktop"}`;
     const t = T[lang];
-    const s = await open(browser, { mobile, lang });
+    // 2.14.0 (Wunsch des Nutzers 2026-12-13): das Plus steht nur im Reiter "Konfig.", nie in Übersicht und Protokoll
+    const o = await open(browser, { mobile, lang });
+    await o.page.waitForTimeout(300);
+    check(`${tag}: Übersicht: kein Plus im Kopf`, await o.ev("return !!r.querySelector('.ag-headsys .ag-grow') && !r.querySelector('.ag-headsys [data-act=\"add\"]')"));
+    await o.tap('[data-tab="log"]');
+    check(`${tag}: Protokoll: kein Plus im Kopf`, await o.waitFor("return !!r.querySelector('.ag-headsys .ag-grow') && !r.querySelector('.ag-headsys [data-act=\"add\"]')"));
+    await o.tap('[data-tab="config"]');
+    check(`${tag}: Konfig.: das Plus ist da`, await o.waitFor("return !!r.querySelector('.ag-headsys [data-act=\"add\"]')"));
+    await o.ctx.close();
+    const s = await open(browser, { mobile, lang, tab: "config" });
     await s.page.waitForTimeout(300);
 
     // ----- Knopf in der Kopfzeile -----

@@ -7,6 +7,16 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [2.14.0] - 2026-12-13
+
+### Hinzugefügt
+
+- **Empfangsprüfung: bis zur nächsten Stufe still erneut fragen** (Wunsch des Nutzers). Auf manchen Handys (zum Beispiel iPhone) kommt eine stille Anfrage, die nicht sofort ankommt, meist gar nicht mehr an; bei einer langen Wartezeit nach Stufe 1 brachte eine einzige Anfrage darum wenig. Im Expertenmodus sendet der neue Schalter "Stufe 1 bis dahin wiederholen" unter "Keine Antwort? Nächste Stufe nach" die stille Anfrage in festem Abstand (1 Stunde bis 365 Tage) erneut, bis die nächste Stufe beginnt, zum Beispiel 14 Tage lang täglich und erst danach die Meldung mit Bild. Jede Anfrage geht eine feste Anzahl Abstände nach der ersten hinaus, eine Antwort beendet das Wiederholen sofort, und die Zeitleiste zeigt, wie oft erneut gefragt wird. Der Abstand muss kürzer sein als die Wartezeit nach Stufe 1, sonst erscheint eine rote Meldung und "Speichern" bleibt gesperrt. Standard aus; bestehende Einstellungen bleiben, wie sie sind.
+
+### Geändert
+
+- **Das Plus zum Hinzufügen einer Anlage erscheint nur noch unter Konfiguration** (Wunsch des Nutzers). In Übersicht und Protokoll nahm es im Kopf nur Platz.
+
 ## [2.13.3] - 2026-12-13
 
 ### Behoben
@@ -4236,6 +4246,7 @@ Erste Vorabversion: der Kern der Alarmanlage mit Unterstützung für Apple HomeK
 - **Neustart:** Zustand, Verzögerungen und Alarm laufen nach einem Neustart oder beim Ändern der Optionen weiter. Eine Eingangsverzögerung, die während des Neustarts abgelaufen ist, wird zum Alarm. Ein Sensor, der aus "nicht verfügbar" als offen zurückkommt, löst nicht aus.
 - **Sprachen:** Englisch und Deutsch.
 
+[2.14.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.14.0
 [2.13.3]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.13.3
 [2.13.2]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.13.2
 [2.13.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.13.1

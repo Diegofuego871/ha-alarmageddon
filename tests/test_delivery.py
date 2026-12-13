@@ -754,3 +754,81 @@ async def test_the_later_clearing_never_holds_the_check_and_stops_with_it(hass: 
     await asyncio.sleep(0)
     assert all(task.cancelled() or task.done() for task in pending)
     assert len(phone.messages("clear_notification")) == 2  # nur das sofortige Abräumen (Bild und Aktion), nichts nach dem Beenden
+
+
+# ----- Stufe 1 während ihrer Wartezeit erneut senden (2.14.0, Wunsch des Nutzers 2026-12-13) -----
+
+
+def _again(monkeypatch: pytest.MonkeyPatch, every: float | None) -> None:
+    monkeypatch.setattr(dv, "WAITS", (0.5, 0.05, 0.05))
+    monkeypatch.setattr(dv, "fail_after_seconds", lambda cfg: 1.0)
+    monkeypatch.setattr(dv, "stage_one_again", lambda cfg: every)
+
+
+async def test_stage_one_is_sent_again_at_fixed_distances_until_its_wait_ends_then_stage_two(hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Wartezeit 0,5 s, Abstand 0,12 s: Stufe 1 bei 0; 0,12; 0,24; 0,36; 0,48, erst danach Stufe 2, nie mehr Stufe 1 nach der Wartezeit."""
+    _again(monkeypatch, 0.12)
+    check, phone = await build(hass, stages=[1, 2], repeat={"enabled": False, "count": 3})
+    loop = asyncio.get_running_loop()
+    times: list[tuple[int, float]] = []
+    original = check._notify
+
+    async def spy(member: str, payload: dict[str, Any], *rest: Any) -> bool:
+        times.append((1 if payload.get("message") == "request_location_update" else 2, loop.time()))
+        return await original(member, payload, *rest)
+
+    monkeypatch.setattr(check, "_notify", spy)
+    check.async_run(GROUP)
+    await finish(hass, check)
+    ones = [at for n, at in times if n == 1]
+    assert [n for n, _ in times][:6] == [1, 1, 1, 1, 1, 2] and phone.stages().count(1) == 5, times  # danach nur noch Ersatz und Abräumen der Meldung
+    gaps = [b - a for a, b in zip(ones, ones[1:])]
+    assert all(0.08 < g < 0.2 for g in gaps), gaps  # fester Abstand ab der ersten Anfrage, nie verschoben
+    assert times[5][1] - ones[0] >= 0.48  # Stufe 2 erst nach der ganzen Wartezeit
+    assert state_of(check)["state"] == "failed"
+
+
+async def test_an_answer_ends_the_repeating_of_stage_one(hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch) -> None:
+    _again(monkeypatch, 0.12)
+    check, phone = await build(hass, stages=[1, 2], repeat={"enabled": False, "count": 3})
+    check.async_run(GROUP)
+    await asyncio.sleep(0.3)  # zwei oder drei Anfragen sind draussen, jetzt meldet sich das Handy
+    hass.states.async_set(TRACKER, "elsewhere")
+    await finish(hass, check)
+    sent = phone.stages().count(1)
+    assert 2 <= sent <= 3 and 2 not in phone.stages()
+    assert state_of(check)["state"] == "ok" and state_of(check)["stage"] == 1
+
+
+async def test_without_the_switch_stage_one_goes_out_once(hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch) -> None:
+    _again(monkeypatch, None)
+    check, phone = await build(hass, stages=[1, 2], repeat={"enabled": False, "count": 3})
+    check.async_run(GROUP)
+    await finish(hass, check)
+    assert phone.stages() == [1, 2]
+
+
+async def test_a_hanging_phone_never_lets_stage_one_pile_up_or_hold_the_check(hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Jede Anfrage wartet höchstens `SEND_TIMEOUT` (0,2 s); die Anfragen bleiben an ihren Zeiten, die Prüfung endet mit der Frist."""
+    _again(monkeypatch, 0.12)
+    check, phone = await build(hass, stages=[1, 2], repeat={"enabled": False, "count": 3})
+    phone.hang = True
+    loop = asyncio.get_running_loop()
+    began = loop.time()
+    check.async_run(GROUP)
+    await finish(hass, check)
+    assert loop.time() - began < 3
+    assert phone.stages().count(1) <= 5 and state_of(check)["state"] == "failed"
+
+
+async def test_the_real_setting_reaches_the_check(hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Ohne Ersatz von `stage_one_again`: die gespeicherte Einstellung wirkt (Expertenmodus, Stufe 1 und 2)."""
+    monkeypatch.setattr(dv, "WAITS", (0.5, 0.05, 0.05))
+    monkeypatch.setattr(dv, "fail_after_seconds", lambda cfg: 1.0)
+    seen: list[Any] = []
+    real = dv.stage_one_again
+    monkeypatch.setattr(dv, "stage_one_again", lambda cfg: seen.append(real(cfg)) or None)
+    check, phone = await build(hass, stages=[1, 2], expert=True, repeat={"enabled": False, "count": 3}, wait_after={"1": {"value": 2, "unit": "days"}}, again={"enabled": True, "every": {"value": 1, "unit": "days"}})
+    check.async_run(GROUP)
+    await finish(hass, check)
+    assert seen == [86400]

@@ -2,6 +2,7 @@
 
 Einstieg für jede neue Claude-Code-Session. Zuerst diese Datei lesen, dann
 `CLAUDE.md`, `docs/CONCEPT.md`, `docs/LEARNINGS.md`, `docs/DESIGN.md`.
+- 2.14.0 (2026-12-13, Tag `v2.13.3` gesetzt): Empfangsprüfung "Stufe 1 bis dahin wiederholen" im Expertenmodus (`again`, Anlass: Gruppe mit 14 Tagen Wartezeit nach Stufe 1, die stille Anfrage ging nur einmal hinaus); Plus "Anlage hinzufügen" nur noch im Reiter Konfiguration. Offen: am iPhone beobachten, ob tägliche stille Anfragen öfter ankommen.
 - 2.13.3 (2026-12-13, Tag `v2.13.2` gesetzt): Zahl und Einheit bleiben beim Umbruch zusammen, "·" nie am Zeilenanfang (Meldung des Nutzers): `common.js txt()` in allen `<small>`/`.ag-small` (234 Stellen), Spannen `.ag-nw`, Text unverändert. Suite `wrap-e2e.mjs`. Offen: Titel (`<b>`) und andere Textstellen nutzen weiter `esc()`.
 
 - 2.13.2 (2026-12-12, Tag `v2.13.1` gesetzt): Pfeil der Symbole `fileIn`/`fileOut` reicht tief ins Viereck (Wunsch des Nutzers: klein kaum erkennbar).

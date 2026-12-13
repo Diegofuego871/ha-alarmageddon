@@ -127,7 +127,7 @@ await s.ctx.close();
 // (Suite addsystem-e2e); "Integration in HA öffnen" gibt es seit 1.82.0 nicht mehr
 for (const mobile of [false, true]) {
   const m = await open(browser, { mobile });
-  check(`${mobile ? "Handy" : "Desktop"}: Knopf zum Hinzufügen in der Kopfzeile, kein Knopf "Integration in HA öffnen"`, await m.ev("return !!r.querySelector('.ag-head [data-act=\"add\"]') && !r.querySelector('[data-act=\"open-ha\"]')"));
+  check(`${mobile ? "Handy" : "Desktop"}: kein Plus zum Hinzufügen in der Übersicht (nur unter Konfig., 2.14.0), kein Knopf "Integration in HA öffnen"`, await m.ev("return !!r.querySelector('.ag-headsys .ag-grow') && !r.querySelector('.ag-head [data-act=\"add\"]') && !r.querySelector('[data-act=\"open-ha\"]')"));
   await m.ctx.close();
 }
 await browser.close();

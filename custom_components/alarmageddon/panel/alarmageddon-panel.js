@@ -1799,8 +1799,9 @@ class AlarmageddonPanel extends HTMLElement {
     const text = this.hasAttribute("narrow") ? "" : esc(add);
     // Den Bleistift zum Umbenennen gibt es seit 1.94.0 nicht mehr (Wunsch des Nutzers 2026-11-28: selten gebraucht, aber ein fester Platz in jeder Ansicht):
     // "Umbenennen" steht unter Konfiguration › Anlage › Allgemein
-    return `${title}${this._alarmBtn(cur)}${this._watchBtn(cur)}${this._wizardBtn(cur)}<span class="ag-grow"></span>
-      <button class="ag-btn ${text ? "" : "ag-btn-ic"}" data-act="add" aria-label="${esc(add)}" title="${esc(add)}">${ic("plus", 18)}${text}</button>`;
+    // Nur im Reiter "Konfig." (2.14.0, Wunsch des Nutzers 2026-12-13): eine Anlage anzulegen ist Einrichtung, in Übersicht und Protokoll nahm das Plus nur Platz
+    const addBtn = this._tab === "config" ? `<button class="ag-btn ${text ? "" : "ag-btn-ic"}" data-act="add" aria-label="${esc(add)}" title="${esc(add)}">${ic("plus", 18)}${text}</button>` : "";
+    return `${title}${this._alarmBtn(cur)}${this._watchBtn(cur)}${this._wizardBtn(cur)}<span class="ag-grow"></span>${addBtn}`;
   }
 
   // Easter Egg: das Logo zoomt aus seiner Lage in die Mitte; das Schild dreht sich, ein Lichtkegel kreist wie bei einer

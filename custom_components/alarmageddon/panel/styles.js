@@ -2642,7 +2642,10 @@ button.ag-wf-prob { cursor: pointer; } button.ag-wf-prob:hover { background: col
 .ag-dl-then.ex { height: auto; min-height: 44px; margin: 0; padding: 4px 0; pointer-events: auto; color: inherit; }
 .ag-dl-then.ex .ag-dl-thenln { align-self: stretch; height: auto; }
 .ag-dl-then.ex { min-width: 0; box-sizing: border-box; }
-.ag-dl-then.ex .ag-dl-frow { flex: 1 1 0; min-width: 0; max-width: calc(460px - var(--ag-tile, 40px) - 12px); } /* rechter Rand wie die Felder der übrigen Zeilen (der Pfeil rückt die Zeile ein) */
+.ag-dl-then.ex .ag-dl-frow { flex: 1 1 0; min-width: 0; max-width: calc(460px - var(--ag-tile, 40px) - 12px); }
+.ag-dl-thencol { flex: 1 1 0; min-width: 0; display: grid; gap: 4px; max-width: calc(460px - var(--ag-tile, 40px) - 12px); } /* 2.14.0: Wartezeit nach Stufe 1 und darunter "Stufe 1 bis dahin wiederholen" */
+.ag-dl-thencol .ag-dl-frow { max-width: none; }
+.ag-dl-thencol .ag-dl-again { padding: 6px 0 2px; } /* rechter Rand wie die Felder der übrigen Zeilen (der Pfeil rückt die Zeile ein) */
 .ag-dl-restart { display: flex; align-items: center; gap: 12px; margin-top: 2px; }
 .ag-dl-loop { flex: none; width: var(--ag-tile, 40px); display: grid; place-items: center; color: var(--ag-primary); }
 .ag-dl-restart { min-width: 0; }

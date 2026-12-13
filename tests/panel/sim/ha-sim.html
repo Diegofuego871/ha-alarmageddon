@@ -1047,6 +1047,7 @@
         if (sec(c.fail_after) < 60 || sec(c.fail_after) > 365 * 86400) throw err("invalid_delivery");
         if (!c.repeat || typeof c.repeat.enabled !== "boolean" || !Number.isInteger(c.repeat.count) || c.repeat.count < 1 || c.repeat.count > 500 || "retry" in c) throw err("invalid_delivery");
         if (c.every && (sec(c.every) < 60 || sec(c.every) > 365 * 86400)) throw err("invalid_delivery");
+        if (c.again && c.again.enabled && (sec(c.again.every) < 3600 || sec(c.again.every) > 365 * 86400)) throw err("invalid_delivery"); // 2.14.0 wie der Server
         window.__dl.cfg[msg.service] = JSON.parse(JSON.stringify(c));
         if (!c.enabled) delete window.__dl.running[msg.service];
         return { config: c, status: window.__dlStatus(msg.service) };

@@ -87,7 +87,7 @@ for (const lang of ["de", "en"]) {
     await s.ctx.close();
 
     // ----- Fenster "Anlage hinzufügen" -----
-    const a = await open(browser, { mobile, lang });
+    const a = await open(browser, { mobile, lang, tab: "config" });
     await a.page.waitForTimeout(300);
     await a.tap('.ag-headsys [data-act="add"]');
     await a.waitFor("return r.getElementById('ag-add').open");

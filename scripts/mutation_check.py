@@ -1590,6 +1590,17 @@ MUTATIONS = [
     ("Empfang: ein Fehler der ZHA-Schnittstelle bricht die Übersicht aller Sensoren ab", "reception.py",
      "    except Exception:  # noqa: BLE001 - interne Schnittstelle von ZHA\n        return None", "    except ZeroDivisionError:\n        return None",
      "tests/test_reception.py -k failing_zha"),
+    # Empfangsprüfung: Stufe 1 erneut senden (2.14.0)
+    ("Empfangsprüfung 2.14.0: Stufe 1 wiederholt sich auch ohne Expertenmodus", "delivery_schedule.py",
+     '    if not cfg.get("expert") or again.get("enabled") is not True', '    if again.get("enabled") is not True', "tests/test_delivery_schedule.py -k only_in_the_expert_mode"),
+    ("Empfangsprüfung 2.14.0: ein Abstand unter 1 Stunde wird beim Einlesen angenommen", "delivery_schedule.py",
+     "DELIVERY_AGAIN_MIN <= number * DELIVERY_FAIL_UNITS", "0 <= number * DELIVERY_FAIL_UNITS", "tests/test_delivery_schedule.py -k falls_back_to_the_default"),
+    ("Empfangsprüfung 2.14.0: ein Abstand so lang wie die Wartezeit gilt als passend", "delivery_schedule.py",
+     "    if again is not None and again >= wait_after_seconds(cfg, 1):", "    if False:", "tests/test_delivery_schedule.py -k shorter_than_its_wait"),
+    ("Empfangsprüfung 2.14.0: ein Abstand unter 1 Stunde wird beim Speichern angenommen", "websocket_api.py",
+     '    if again is not None and again["enabled"] and not DELIVERY_AGAIN_MIN', '    if False and again is not None and again["enabled"] and not DELIVERY_AGAIN_MIN', "tests/test_delivery_api.py -k wrong_numbers"),
+    ("Empfangsprüfung 2.14.0: Stufe 1 geht nach dem Ende ihrer Wartezeit weiter hinaus", "delivery.py",
+     "                if nxt >= end:\n                    await wait(end - loop.time())\n                    return", "                if False:\n                    pass", "tests/test_delivery.py -k fixed_distances_until"),
     # Empfangsprüfung: Expertenmodus (1.108.0)
     ("Empfangsprüfung Expertenmodus: die eigenen Wartezeiten gelten nicht", "delivery_schedule.py",
      '    entry = cfg.get("wait_after", {}).get(str(stage)) if cfg.get("expert") else None', "    entry = None", "tests/test_delivery_schedule.py -k expert_waits_replace"),

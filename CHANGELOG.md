@@ -7,6 +7,16 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.14.0] - 2026-12-13
+
+### Added
+
+- **Reception check: ask again in silence until the next stage** (wish of the user). On some phones (for example iPhone) a silent request that does not arrive at once usually never arrives, so with a long wait after stage 1 a single request achieved little. In the expert mode, below "No answer? Next stage after", the new switch "Repeat stage 1 until then" sends the silent request again at a fixed interval (1 hour to 365 days) until the next stage begins, for example every day for 14 days and only then the message with an image. Each request goes out a fixed number of intervals after the first one, an answer ends the repeating at once, and the timeline shows how often it is asked again. The interval must be shorter than the wait after stage 1, otherwise a red message appears and Save stays disabled. Off by default; existing settings stay as they are.
+
+### Changed
+
+- **The plus for adding an alarm system only appears under Configuration** (wish of the user). In Overview and Log it only took up space in the header.
+
 ## [2.13.3] - 2026-12-13
 
 ### Fixed
@@ -4236,6 +4246,7 @@ First pre-release: the alarm core with Apple HomeKit support. The graphical setu
 - **Restart:** state, delays and alarm continue after a restart or when the options change. An entry delay that ran out during the restart becomes an alarm. A sensor that comes back from "unavailable" as open does not trigger.
 - **Languages:** English and German.
 
+[2.14.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.14.0
 [2.13.3]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.13.3
 [2.13.2]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.13.2
 [2.13.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.13.1

@@ -17,7 +17,7 @@ const { DeliveryView } = await import(`./delivery.js${V}`);
 const TINT = "ag-tint ag-tint-groups on";
 const SERVER_ERRORS = ["name_taken", "name_required", "too_many", "invalid_member", "group_member", "unknown_member", "not_found"];
 // Empfangsprüfung (1.102.0): Standard wie der Server (const.py DELIVERY_DEFAULT); die Einheiten und Grenzen prüft der Server
-const DL_DEFAULT = { enabled: false, rhythm: "monthly", weekday: 6, time: "10:00", stages: [1, 2, 3], fail_after: { value: 3, unit: "hours" }, repeat: { enabled: true, count: 3 }, every: { value: 1, unit: "days" }, expert: false, wait_after: {} };
+const DL_DEFAULT = { enabled: false, rhythm: "monthly", weekday: 6, time: "10:00", stages: [1, 2, 3], fail_after: { value: 3, unit: "hours" }, repeat: { enabled: true, count: 3 }, every: { value: 1, unit: "days" }, expert: false, wait_after: {}, again: { enabled: false, every: { value: 1, unit: "days" } } };
 // Auswahl "Rhythmus" (Wunsch des Nutzers 2026-11-30): minütlich, stündlich und täglich sind Abstände (Server: Rhythmus "interval" mit Zahl und Einheit): "Alle 5 Minuten",
 // "Alle 10 Stunden", "Alle 3 Tage" (nur täglich mit Uhrzeit); wöchentlich, monatlich und alle 3 Monate haben Wochentag und Uhrzeit. "Alle 6 Monate", "jährlich" und
 // "Eigener Abstand" gibt es nicht mehr (die Zahl steckt in jedem Abstand)
@@ -27,7 +27,7 @@ const DL_KEY_OF = { minutes: "minutely", hours: "hourly", days: "daily" };
 const dlRhythmKey = (c) => (c.rhythm === "interval" ? DL_KEY_OF[c.every.unit] || "daily" : c.rhythm);
 const DL_UNITS = { minutes: 60, hours: 3600, days: 86400 };
 const DL_ERRORS = ["off", "running", "unknown_group", "unknown_member", "invalid_delivery"];
-const dlClone = (cfg) => ({ ...DL_DEFAULT, ...(cfg || {}), stages: [...(cfg?.stages || DL_DEFAULT.stages)], fail_after: { ...(cfg?.fail_after || DL_DEFAULT.fail_after) }, repeat: { ...DL_DEFAULT.repeat, ...(cfg?.repeat || {}) }, every: { ...(cfg?.every || DL_DEFAULT.every) }, expert: cfg?.expert === true, wait_after: Object.fromEntries(Object.entries(cfg?.wait_after || {}).map(([k, v]) => [k, { ...v }])) });
+const dlClone = (cfg) => ({ ...DL_DEFAULT, ...(cfg || {}), stages: [...(cfg?.stages || DL_DEFAULT.stages)], fail_after: { ...(cfg?.fail_after || DL_DEFAULT.fail_after) }, repeat: { ...DL_DEFAULT.repeat, ...(cfg?.repeat || {}) }, every: { ...(cfg?.every || DL_DEFAULT.every) }, expert: cfg?.expert === true, wait_after: Object.fromEntries(Object.entries(cfg?.wait_after || {}).map(([k, v]) => [k, { ...v }])), again: { enabled: cfg?.again?.enabled === true, every: { ...(cfg?.again?.every || DL_DEFAULT.again.every) } } });
 // Sekunden einer Angabe (Zahl und Einheit); NaN bei einer ungültigen Zahl
 const dlSeconds = (f) => (Number.isInteger(f?.value) && DL_UNITS[f.unit] ? f.value * DL_UNITS[f.unit] : NaN);
 // Grenzen wie der Server (DELIVERY_FAIL_MIN, DELIVERY_FAIL_MAX): Frist 1 Minute bis 365 Tage (bis 1.188.2: 14 Tage; Wunsch des Nutzers 2026-12-09)
@@ -42,6 +42,11 @@ const dlEveryOk = (f) => dlSeconds(f) >= 60 && dlSeconds(f) <= 365 * 86400;
 // Erneut versuchen (1.104.0): Schalter und Anzahl 1 bis 20 (der Abstand ist immer automatisch); bei ausgeschaltetem Schalter zählt die Anzahl nicht
 // Expertenmodus (1.108.0): eigene Wartezeit nach einer Stufe, 1 Minute bis 365 Tage wie die Frist (Server: DELIVERY_WAIT_MIN, DELIVERY_FAIL_MAX)
 const dlWaitOk = (f) => dlSeconds(f) >= 60 && dlSeconds(f) <= DL_FAIL_MAX;
+// Stufe 1 während ihrer Wartezeit erneut senden (2.14.0, Wunsch des Nutzers 2026-12-13): Abstand 1 Stunde bis 365 Tage wie der Server (DELIVERY_AGAIN_MIN); nur im Expertenmodus
+// und nur mit einer Stufe nach Stufe 1 (`stage_one_again`)
+const dlAgainOk = (f) => dlSeconds(f) >= 3600 && dlSeconds(f) <= DL_FAIL_MAX;
+const dlAgainShown = (c) => c.expert && c.stages.includes(1) && c.stages.length > 1;
+const dlAgainOn = (c) => dlAgainShown(c) && c.again.enabled;
 // Sekunden als Zahl und grösste Einheit, die genau aufgeht (Tage, Stunden, sonst auf ganze Minuten gerundet, mindestens 1)
 const dlSplit = (sec) => (sec >= 86400 && sec % 86400 === 0 ? { value: sec / 86400, unit: "days" } : sec >= 3600 && sec % 3600 === 0 ? { value: sec / 3600, unit: "hours" } : { value: Math.max(1, Math.round(sec / 60)), unit: "minutes" });
 // Die Anzahl der Wiederholungen gilt nur im Expertenmodus; sonst immer 20 (Wunsch des Nutzers 2026-11-30, Server: `repeat_count`)
@@ -314,6 +319,7 @@ export class GroupsUi {
     const st = [...c.stages].sort();
     if (!w || !this._waitKeys(c).every((n) => dlWaitOk(c.wait_after[n]))) return "";
     if (st.slice(0, -1).reduce((a, n) => a + w[n], 0) >= fail) return "dlExpertWaits";
+    if (dlAgainOn(c) && dlAgainOk(c.again.every) && dlSeconds(c.again.every) >= w[1]) return "dlExpertAgain";
     if (c.repeat.enabled && dlCountFine(c) && st.some((n) => n < 3) && this._count(c) * this._cycle(c) >= fail) return "dlExpertRepeats";
     return "";
   }
@@ -328,6 +334,7 @@ export class GroupsUi {
     const problem = this._expertProblem(c);
     const fail = dlSeconds(c.fail_after);
     if (!problem || !Number.isFinite(fail)) return null;
+    if (problem === "dlExpertAgain") return null; // den Abstand wählt der Nutzer, ein Vorschlag wäre geraten
     if (problem === "dlExpertRepeats") {
       const count = Math.ceil(fail / this._cycle(c)) - 1;
       return count >= 1 ? { kind: "count", count } : null;
@@ -354,7 +361,7 @@ export class GroupsUi {
   }
 
   _expertBlock(c) {
-    return c.expert && (!this._waitKeys(c).every((n) => dlWaitOk(c.wait_after[n])) || Boolean(this._expertProblem(c)));
+    return c.expert && (!this._waitKeys(c).every((n) => dlWaitOk(c.wait_after[n])) || (dlAgainOn(c) && !dlAgainOk(c.again.every)) || Boolean(this._expertProblem(c)));
   }
 
   // Länge eines Durchlaufs im Expertenmodus: alle Wartezeiten der gewählten Stufen zusammen (`retry_interval`)
@@ -408,7 +415,7 @@ export class GroupsUi {
     const wkeys = c.expert ? this._waitKeys(c) : [];
     const stSorted = [...c.stages].sort();
     const waitRow = (n, key) => this._frow(t(n === stSorted[stSorted.length - 1] ? "dlWaitRestart" : "dlWaitNext"), this._numUnit(`w${n}`, c.wait_after[n]?.value, c.wait_after[n]?.unit || "minutes", key), !dlWaitOk(c.wait_after[n]));
-    const then = (n) => c.expert && wkeys.includes(n) && n !== stSorted[stSorted.length - 1] ? `<div class="ag-dl-then ex"><span class="ag-dl-thenln"></span>${waitRow(n, "dlWaitNext")}</div>` : c.expert ? `<div class="ag-dl-then" aria-hidden="true"><span class="ag-dl-thenln"></span><small>${txt(t("dlThen"))}</small></div>` : `<div class="ag-dl-then" aria-hidden="true"><span class="ag-dl-thenln"></span><small>${txt(waits && c.stages.includes(n) ? t("dlThenIn", { time: this._dur(waits[n]) }) : t("dlThen"))}</small></div>`;
+    const then = (n) => c.expert && wkeys.includes(n) && n !== stSorted[stSorted.length - 1] ? `<div class="ag-dl-then ex"><span class="ag-dl-thenln"></span><div class="ag-dl-thencol">${waitRow(n, "dlWaitNext")}${n === 1 && dlAgainShown(c) ? this._againHtml(c) : ""}</div></div>` : c.expert ? `<div class="ag-dl-then" aria-hidden="true"><span class="ag-dl-thenln"></span><small>${txt(t("dlThen"))}</small></div>` : `<div class="ag-dl-then" aria-hidden="true"><span class="ag-dl-thenln"></span><small>${txt(waits && c.stages.includes(n) ? t("dlThenIn", { time: this._dur(waits[n]) }) : t("dlThen"))}</small></div>`;
     const failBad = !dlFailOk(c.fail_after);
     // Erneut versuchen (Wunsch des Nutzers 2026-11-29): Schalter links, Text rechts; die Anzahl steht allein in einer eigenen Zeile und nur bei eingeschaltetem Schalter
     const countBad = !dlCountFine(c);
@@ -441,6 +448,15 @@ export class GroupsUi {
     return `<div class="ag-card ag-setlist ag-dl-form ${c.enabled ? "" : "off"}">${on}${fields}${flow}</div>`;
   }
 
+  // Stufe 1 bis zur nächsten Stufe erneut senden (2.14.0): Schalter unter der Wartezeit nach Stufe 1, erst an erscheint der Abstand (Zahl und Einheit)
+  _againHtml(c) {
+    const t = (k, v) => this._t(k, v);
+    const on = c.again.enabled;
+    return `<div class="ag-dl-stage ag-dl-again">${rowIcon("history", on)}<button type="button" class="ag-toggle ${on ? "on" : ""}" data-grp="dl-again" role="switch" aria-checked="${on}" aria-label="${esc(t("dlAgain"))}"></button>
+      <div class="ag-dl-sttx"><b>${esc(t("dlAgain"))}</b><small>${txt(t("dlAgainTip"))}</small></div></div>
+      ${on ? this._frow(t("dlAgainEvery"), this._numUnit("again", c.again.every.value, c.again.every.unit, "dlAgainEvery"), !dlAgainOk(c.again.every)) : ""}`;
+  }
+
   // "So läuft es ab": eine Zeitleiste, die sich nach den Einstellungen richtet (gewählte Stufen, Frist, Wiederholung). Gerechnet wie der Server
   // (delivery.py `_check_member`): jede Stufe wartet einen Anteil einer Runde (25 %, 25 %, 50 %), höchstens bis zum Ende der Frist; danach werden die leisen
   // Stufen im Abstand der Wiederholung erneut gesendet, die Push-Aktion nie. Wer bis zum Ende der Frist nicht bestätigt, ist ausgefallen.
@@ -470,7 +486,11 @@ export class GroupsUi {
         continue;
       }
       rows.push({ at: elapsed, cls: `s${n}`, icon: icons[n], title: t(`dlFlowStep${n}`), note: t("dlFlowIfAnswered") });
-      elapsed += Math.min(waits[n], fail - elapsed);
+      const span = Math.min(waits[n], fail - elapsed);
+      // Stufe 1 erneut (2.14.0, wie der Server: die k-te Anfrage k Abstände nach der ersten, keine ab dem Ende der Wartezeit)
+      const every = n === 1 && dlAgainOn(c) && dlAgainOk(c.again.every) ? dlSeconds(c.again.every) : 0;
+      if (every && every < span) rows.push({ at: null, cls: "again1", icon: "history", title: t("dlFlowAgain1", { every: every % 86400 ? this._dur(every) : every === 86400 ? t("dlGapDay") : t("dlGapDays", { n: every / 86400 }), count: Math.ceil(span / every) - 1 }), note: "" });
+      elapsed += span;
     }
     const quiet = c.stages.filter((n) => n < 3);
     const retry = round;
@@ -698,7 +718,9 @@ export class GroupsUi {
   _dlPayload() {
     const c = this.edit.dl;
     const keys = c.expert ? this._waitKeys(c) : [];
-    return { ...c, wait_after: Object.fromEntries(keys.filter((n) => dlWaitOk(c.wait_after[n])).map((n) => [String(n), { value: c.wait_after[n].value, unit: c.wait_after[n].unit }])) };
+    // Stufe 1 erneut (2.14.0): ein ungültiger Abstand geht nie mit (bei eingeschaltetem Schalter sperrt er "Speichern"), dann der Standard
+    const again = { enabled: c.again.enabled, every: dlAgainOk(c.again.every) ? { value: c.again.every.value, unit: c.again.every.unit } : { ...DL_DEFAULT.again.every } };
+    return { ...c, again, wait_after: Object.fromEntries(keys.filter((n) => dlWaitOk(c.wait_after[n])).map((n) => [String(n), { value: c.wait_after[n].value, unit: c.wait_after[n].unit }])) };
   }
 
   async save() {
@@ -785,6 +807,9 @@ export class GroupsUi {
       this.edit.dl.repeat = { ...this.edit.dl.repeat, enabled: !this.edit.dl.repeat.enabled };
       if (this.edit.dl.expert) this._fillWaits();
       this._redrawDl();
+    } else if (act === "dl-again") {
+      this.edit.dl.again = { ...this.edit.dl.again, enabled: !this.edit.dl.again.enabled };
+      this._redrawDl();
     } else if (act === "dl-fix") {
       const fix = this._expertFix(this.edit.dl);
       if (fix?.kind === "count") this.edit.dl.repeat = { ...this.edit.dl.repeat, count: fix.count };
@@ -866,13 +891,14 @@ export class GroupsUi {
     const which = el.dataset.which;
     const raw = el.value.trim();
     const wait = /^w[123]$/.test(which) ? which.slice(1) : "";
-    const unit = wait ? e.dl.wait_after[wait]?.unit || "minutes" : which === "fail" ? e.dl.fail_after.unit : e.dl.every.unit;
+    const unit = wait ? e.dl.wait_after[wait]?.unit || "minutes" : which === "fail" ? e.dl.fail_after.unit : which === "again" ? e.dl.again.every.unit : e.dl.every.unit;
     const value = raw === "" ? null : /^\d+$/.test(raw) ? Number(raw) : NaN;
     const num = Number.isNaN(value) || value === null ? NaN : value;
     if (wait) e.dl.wait_after[wait] = { value: num, unit };
     else if (which === "fail") e.dl.fail_after = { value: num, unit };
+    else if (which === "again") e.dl.again = { ...e.dl.again, every: { value: num, unit } };
     else e.dl.every = { value: num, unit };
-    const okay = wait ? dlWaitOk(e.dl.wait_after[wait]) : which === "fail" ? dlFailOk(e.dl.fail_after) : dlEveryOk(e.dl.every);
+    const okay = wait ? dlWaitOk(e.dl.wait_after[wait]) : which === "fail" ? dlFailOk(e.dl.fail_after) : which === "again" ? dlAgainOk(e.dl.again.every) : dlEveryOk(e.dl.every);
     el.closest(".ag-dl-fc")?.classList.toggle("bad", !okay);
     const save = this._formDlg().querySelector('[data-grp="save"]');
     if (save) save.disabled = !this._canSave();
@@ -891,6 +917,7 @@ export class GroupsUi {
         } else e.dl.rhythm = el.value;
       } else if (el.dataset.grp === "dl-weekday") e.dl.weekday = Number(el.value);
       else if (/^w[123]$/.test(el.dataset.which || "")) e.dl.wait_after[el.dataset.which.slice(1)] = { ...e.dl.wait_after[el.dataset.which.slice(1)], unit: el.value };
+      else if (el.dataset.which === "again") e.dl.again = { ...e.dl.again, every: { ...e.dl.again.every, unit: el.value } };
       else e.dl.fail_after = { ...e.dl.fail_after, unit: el.value };
       this._redrawDl();
       return true;

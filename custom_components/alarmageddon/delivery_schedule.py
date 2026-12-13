@@ -13,6 +13,7 @@ from datetime import datetime, timedelta, tzinfo
 from typing import Any
 
 from .const import (
+    DELIVERY_AGAIN_MIN,
     DELIVERY_DEFAULT,
     DELIVERY_EVERY_MAX,
     DELIVERY_EVERY_MIN,
@@ -34,7 +35,7 @@ from .const import (
 
 def default_delivery_config() -> dict[str, Any]:
     """Eine frische Kopie des Standards (die Liste der Stufen und die Frist nie gemeinsam benutzen)."""
-    return {**DELIVERY_DEFAULT, "stages": list(DELIVERY_DEFAULT["stages"]), "fail_after": dict(DELIVERY_DEFAULT["fail_after"]), "repeat": dict(DELIVERY_DEFAULT["repeat"]), "every": dict(DELIVERY_DEFAULT["every"]), "wait_after": {}}
+    return {**DELIVERY_DEFAULT, "stages": list(DELIVERY_DEFAULT["stages"]), "fail_after": dict(DELIVERY_DEFAULT["fail_after"]), "repeat": dict(DELIVERY_DEFAULT["repeat"]), "every": dict(DELIVERY_DEFAULT["every"]), "wait_after": {}, "again": {"enabled": False, "every": dict(DELIVERY_DEFAULT["again"]["every"])}}
 
 
 def valid_delivery_config(value: Any) -> dict[str, Any]:
@@ -78,6 +79,16 @@ def valid_delivery_config(value: Any) -> dict[str, Any]:
                 number = entry.get("value")
                 if isinstance(number, int) and not isinstance(number, bool) and DELIVERY_WAIT_MIN <= number * DELIVERY_FAIL_UNITS[entry["unit"]] <= DELIVERY_FAIL_MAX:
                     cfg["wait_after"][key] = {"value": number, "unit": entry["unit"]}
+    again = value.get("again")
+    if isinstance(again, dict):
+        # Expertenmodus (2.14.0): Stufe 1 während ihrer Wartezeit in festem Abstand erneut senden; ein unbrauchbarer Abstand fällt auf den Standard (1 Tag), nie ein Fehler
+        if isinstance(again.get("enabled"), bool):
+            cfg["again"]["enabled"] = again["enabled"]
+        every = again.get("every")
+        if isinstance(every, dict) and every.get("unit") in DELIVERY_FAIL_UNITS:
+            number = every.get("value")
+            if isinstance(number, int) and not isinstance(number, bool) and DELIVERY_AGAIN_MIN <= number * DELIVERY_FAIL_UNITS[every["unit"]] <= DELIVERY_FAIL_MAX:
+                cfg["again"]["every"] = {"value": number, "unit": every["unit"]}
     repeat = value.get("repeat")
     if isinstance(repeat, dict):
         count = repeat.get("count")
@@ -204,6 +215,22 @@ def wait_after_seconds(cfg: dict[str, Any], stage: int) -> float:
     return _auto_round(cfg) * DELIVERY_STAGE_SHARE[stage - 1]
 
 
+def stage_one_again(cfg: dict[str, Any]) -> int | None:
+    """
+    Abstand in Sekunden, in dem Stufe 1 während ihrer Wartezeit erneut gesendet wird (2.14.0, Wunsch des Nutzers 2026-12-13: eine stille Anfrage, die nicht
+    ankommt, kommt auf iOS meist gar nicht mehr; bei langer Wartezeit täglich neu fragen); None = einmal wie bisher. Nur im Expertenmodus und nur, wenn nach Stufe 1
+    noch eine Stufe kommt (die Wartezeit endet dort); die Runden der Wiederholung bleiben davon unberührt.
+    """
+    again = cfg.get("again") or {}
+    stages = cfg.get("stages") or []
+    if not cfg.get("expert") or again.get("enabled") is not True or 1 not in stages or len(stages) < 2:
+        return None
+    every = again.get("every") or {}
+    if every.get("unit") not in DELIVERY_FAIL_UNITS or not isinstance(every.get("value"), int):
+        return None
+    return int(every["value"]) * DELIVERY_FAIL_UNITS[every["unit"]]
+
+
 def retry_interval(cfg: dict[str, Any]) -> int | None:
     """
     Abstand der Wiederholungen der leisen Stufen in Sekunden; None = keine Wiederholung (Schalter aus). Automatisch verteilen sich die Wiederholungen gleichmässig über die Frist (Frist geteilt
@@ -220,7 +247,7 @@ def retry_interval(cfg: dict[str, Any]) -> int | None:
 def expert_problem(cfg: dict[str, Any]) -> str | None:
     """
     Passen die eigenen Wartezeiten in die Frist? Nichts wird still gekürzt (Wunsch des Nutzers 2026-11-30: "Wir editieren nicht selbst"): `waits_exceed_limit`, wenn die letzte gewählte Stufe
-    erst nach dem Ende der Frist begänne, `repeats_exceed_limit`, wenn die letzte Wiederholung nach der Frist läge. Ausserhalb des Expertenmodus immer None (die Automatik passt immer).
+    erst nach dem Ende der Frist begänne, `again_exceeds_wait`, wenn Stufe 1 in ihrer Wartezeit nie ein zweites Mal käme (2.14.0), `repeats_exceed_limit`, wenn die letzte Wiederholung nach der Frist läge. Ausserhalb des Expertenmodus immer None (die Automatik passt immer).
     """
     if not cfg.get("expert"):
         return None
@@ -228,6 +255,9 @@ def expert_problem(cfg: dict[str, Any]) -> str | None:
     stages = sorted(cfg["stages"])
     if sum(wait_after_seconds(cfg, n) for n in stages[:-1]) >= fail:
         return "waits_exceed_limit"
+    again = stage_one_again(cfg)
+    if again is not None and again >= wait_after_seconds(cfg, 1):
+        return "again_exceeds_wait"  # der Abstand ist so lang wie die Wartezeit oder länger: Stufe 1 käme nie ein zweites Mal
     interval = retry_interval(cfg)
     if interval is not None and any(n < 3 for n in stages) and repeat_count(cfg) * interval >= fail:
         return "repeats_exceed_limit"

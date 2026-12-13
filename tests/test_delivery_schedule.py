@@ -23,7 +23,7 @@ def local(y, m, d, h=10, mi=0):
 
 
 def test_the_default_is_off_monthly_on_sunday_at_ten() -> None:
-    assert valid_delivery_config(None) == DELIVERY_DEFAULT == {"enabled": False, "rhythm": "monthly", "weekday": 6, "time": "10:00", "stages": [1, 2, 3], "fail_after": {"value": 3, "unit": "hours"}, "repeat": {"enabled": True, "count": 3}, "every": {"value": 1, "unit": "days"}, "expert": False, "wait_after": {}}
+    assert valid_delivery_config(None) == DELIVERY_DEFAULT == {"enabled": False, "rhythm": "monthly", "weekday": 6, "time": "10:00", "stages": [1, 2, 3], "fail_after": {"value": 3, "unit": "hours"}, "repeat": {"enabled": True, "count": 3}, "every": {"value": 1, "unit": "days"}, "expert": False, "wait_after": {}, "again": {"enabled": False, "every": {"value": 1, "unit": "days"}}}
     first, second = default_delivery_config(), default_delivery_config()
     first["stages"].append(9)
     first["fail_after"]["value"] = 99
@@ -46,7 +46,7 @@ def test_garbage_falls_back_to_the_default_and_never_raises(value) -> None:
 
 def test_a_valid_setting_is_kept() -> None:
     assert valid_delivery_config({"enabled": True, "rhythm": "weekly", "weekday": 2, "time": "07:45", "stages": [3, 2, 2], "fail_after": {"value": 90, "unit": "minutes"}, "extra": 1}) == {
-        "enabled": True, "rhythm": "weekly", "weekday": 2, "time": "07:45", "stages": [2, 3], "fail_after": {"value": 90, "unit": "minutes"}, "repeat": {"enabled": True, "count": 3}, "every": {"value": 1, "unit": "days"}, "expert": False, "wait_after": {}}
+        "enabled": True, "rhythm": "weekly", "weekday": 2, "time": "07:45", "stages": [2, 3], "fail_after": {"value": 90, "unit": "minutes"}, "repeat": {"enabled": True, "count": 3}, "every": {"value": 1, "unit": "days"}, "expert": False, "wait_after": {}, "again": {"enabled": False, "every": {"value": 1, "unit": "days"}}}
 
 
 def test_weekly_is_every_week_on_the_chosen_weekday() -> None:
@@ -299,3 +299,49 @@ def test_without_the_expert_mode_there_are_always_twenty_repeats_spread_over_the
     plain = valid_delivery_config({"fail_after": {"value": 3, "unit": "days"}, "repeat": {"enabled": True, "count": 3}})
     assert repeat_count(plain) == 20 and retry_interval(plain) == 12342  # 72 h / 21
     assert repeat_count({**plain, "expert": True}) == 3 and retry_interval({**plain, "expert": True}) == 64800  # 72 h / 4
+
+
+# ----- Stufe 1 während ihrer Wartezeit erneut senden (2.14.0, Wunsch des Nutzers 2026-12-13) -----
+
+SANDRA = {"expert": True, "rhythm": "interval", "every": {"value": 1, "unit": "days"}, "time": "07:00", "stages": [1, 2], "fail_after": {"value": 30, "unit": "days"},
+          "repeat": {"enabled": False, "count": 20}, "wait_after": {"1": {"value": 14, "unit": "days"}}}
+
+
+def test_stage_one_again_only_in_the_expert_mode_with_a_stage_after_it() -> None:
+    from custom_components.alarmageddon.delivery_schedule import stage_one_again
+
+    on = {"enabled": True, "every": {"value": 1, "unit": "days"}}
+    assert stage_one_again(cfg(**SANDRA, again=on)) == 86400
+    assert stage_one_again(cfg(**SANDRA)) is None  # Standard aus: einmal wie bisher
+    assert stage_one_again(cfg(**{**SANDRA, "expert": False}, again=on)) is None  # nur im Expertenmodus
+    assert stage_one_again(cfg(**{**SANDRA, "stages": [1]}, again=on)) is None  # keine Stufe danach: die Wartezeit endet nirgends
+    assert stage_one_again(cfg(**{**SANDRA, "stages": [2, 3]}, again=on)) is None  # ohne Stufe 1
+    assert stage_one_again(cfg(**{**SANDRA, "stages": [1, 3]}, again={"enabled": True, "every": {"value": 6, "unit": "hours"}})) == 6 * 3600
+
+
+@pytest.mark.parametrize("bad", [
+    {"enabled": "yes", "every": {"value": 1, "unit": "days"}},
+    {"enabled": True, "every": {"value": 59, "unit": "minutes"}},  # unter 1 Stunde
+    {"enabled": True, "every": {"value": 366, "unit": "days"}},
+    {"enabled": True, "every": {"value": True, "unit": "days"}},
+    {"enabled": True, "every": {"value": 2, "unit": "weeks"}},
+    {"enabled": True, "every": "daily"},
+    "on",
+])
+def test_stage_one_again_is_validated_and_falls_back_to_the_default(bad) -> None:
+    got = cfg(**SANDRA, again=bad)["again"]
+    assert got["every"] == {"value": 1, "unit": "days"}  # Standard, nie ein Fehler
+    assert got["enabled"] is (bad.get("enabled") is True if isinstance(bad, dict) else False)
+    assert cfg(**SANDRA, again={"enabled": True, "every": {"value": 60, "unit": "minutes"}})["again"]["every"] == {"value": 60, "unit": "minutes"}  # genau 1 Stunde geht
+
+
+def test_stage_one_again_must_be_shorter_than_its_wait() -> None:
+    from custom_components.alarmageddon.delivery_schedule import expert_problem
+
+    assert expert_problem(cfg(**SANDRA, again={"enabled": True, "every": {"value": 1, "unit": "days"}})) is None
+    assert expert_problem(cfg(**SANDRA, again={"enabled": True, "every": {"value": 14, "unit": "days"}})) == "again_exceeds_wait"  # käme nie ein zweites Mal
+    assert expert_problem(cfg(**SANDRA, again={"enabled": False, "every": {"value": 14, "unit": "days"}})) is None  # aus: kein Hindernis
+    # ohne eigene Wartezeit gilt die Automatik (ein Viertel der Frist: 7,5 Tage)
+    auto = {**SANDRA, "wait_after": {}}
+    assert expert_problem(cfg(**auto, again={"enabled": True, "every": {"value": 7, "unit": "days"}})) is None
+    assert expert_problem(cfg(**auto, again={"enabled": True, "every": {"value": 8, "unit": "days"}})) == "again_exceeds_wait"

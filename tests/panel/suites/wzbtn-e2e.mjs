@@ -74,7 +74,7 @@ for (const lang of ["de", "en"]) {
     await s.tap('[data-wz="later"]');
     await s.waitFor("return r.getElementById('ag-wzask').open");
     await s.tap('#ag-wzask [data-wz="ask-hide"]');
-    check(`${tag}: nach "Nicht mehr anzeigen" ist der Knopf im Kopf weg (Server: hidden)`, await s.waitFor(`return !r.querySelector('.ag-wz') && !!r.querySelector('[data-act="add"]') && !r.querySelector('${BTN}')`, 8000)
+    check(`${tag}: nach "Nicht mehr anzeigen" ist der Knopf im Kopf weg (Server: hidden)`, await s.waitFor(`return !r.querySelector('.ag-wz') && !!r.querySelector('.ag-headsys .ag-grow') && !r.querySelector('${BTN}')`, 8000)
       && (await s.sim("return window.__systems[0].wizard.state")) === "hidden");
     await s.tap('[data-tab="config"]');
     check(`${tag}: ausgeblendet: auch unter Konfiguration kein Knopf im Kopf`, await s.waitFor(`return !!r.querySelector('.ag-cfg, [data-sub]') && !r.querySelector('${BTN}')`));
@@ -92,7 +92,7 @@ for (const lang of ["de", "en"]) {
 
     // ----- Ausgeblendet (Nicht mehr anzeigen): schon beim Laden kein Knopf -----
     s = await open(browser, { mobile, lang, query: "&wizard=hidden&wzstep=notify" });
-    check(`${tag}: ausgeblendet: kein Knopf im Kopf`, await s.waitFor(`return !!r.querySelector('[data-act="add"]') && !r.querySelector('${BTN}')`));
+    check(`${tag}: ausgeblendet: kein Knopf im Kopf`, await s.waitFor(`return !!r.querySelector('.ag-headsys .ag-grow') && !r.querySelector('${BTN}')`));
     await s.ctx.close();
 
     // ----- Konfiguration › Anlage: "Fortsetzen" und "Nicht mehr anzeigen" tragen ein Symbol gleicher Grösse (Wunsch des Nutzers 2026-11-23, 2026-11-28; "Von vorn" entfällt) -----
@@ -107,7 +107,7 @@ for (const lang of ["de", "en"]) {
     await s.tap(BTN);
     check(`${tag}: Klick öffnet den Schritt "${t.done}"`, await s.waitFor("return r.querySelector('.ag-wz')?.dataset.step === 'done' && !r.querySelector('.ag-wz-next[disabled]')", 8000));
     await s.tap('[data-wz="next"]');
-    check(`${tag}: nach "Fertig" kein Knopf mehr (Server: done)`, await s.waitFor(`return !r.querySelector('.ag-wz') && !!r.querySelector('[data-act="add"]') && !r.querySelector('.ag-wzbtn')`, 8000)
+    check(`${tag}: nach "Fertig" kein Knopf mehr (Server: done)`, await s.waitFor(`return !r.querySelector('.ag-wz') && !!r.querySelector('.ag-headsys .ag-grow') && !r.querySelector('.ag-wzbtn')`, 8000)
       && (await s.sim("return window.__systems[0].wizard.state")) === "done");
     await s.tap('[data-tab="config"]');
     check(`${tag}: auch unter Konfiguration kein Knopf`, await s.waitFor(`return !!r.querySelector('.ag-cfg, [data-sub]') && !!r.querySelector('[data-act="add"]') && !r.querySelector('.ag-wzbtn')`));
@@ -117,7 +117,7 @@ for (const lang of ["de", "en"]) {
     // ----- Eingerichtete Anlage (Standard im Nachbau): nie ein Knopf, nichts geplant -----
     s = await open(browser, { mobile, lang });
     await s.page.waitForTimeout(400);
-    check(`${tag}: eingerichtete Anlage: kein Knopf, kein Schwung geplant`, await s.ev("return !!r.querySelector('[data-act=\"add\"]') && !r.querySelector('.ag-wzbtn') && !r.host._wzWaveTimer"));
+    check(`${tag}: eingerichtete Anlage: kein Knopf, kein Schwung geplant`, await s.ev("return !!r.querySelector('.ag-headsys .ag-grow') && !r.querySelector('.ag-wzbtn') && !r.host._wzWaveTimer"));
     await s.ctx.close();
 
     // ----- Noch nicht begonnen (verschoben beim Willkommen): "starten"; offene Änderungen fragen vorher -----

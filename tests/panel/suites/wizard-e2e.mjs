@@ -186,7 +186,7 @@ for (const lang of ["de", "en"]) {
     await s.ctx.close();
 
     // ----- Neue Anlage: von Anfang bis Ende -----
-    s = await open(browser, { mobile, lang });
+    s = await open(browser, { mobile, lang, tab: "config" });
     H = helpers(s);
     await s.tap('.ag-headsys [data-act="add"]');
     await (await s.el("#ag-add-input")).fill("Ferienhaus");
