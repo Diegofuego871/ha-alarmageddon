@@ -5,7 +5,7 @@
 // (monitor.check_monitors, schemas.MONITORS).
 
 const V = new URL(import.meta.url).search;
-const { ic, esc, fmtDur, MODE_KEY, MODE_ICON, chapter, iconTitle, errText, steadyText, onceBtn, paintOnce, runOnce, volumeSlider } = await import(`./common.js${V}`);
+const { ic, esc, txt, fmtDur, MODE_KEY, MODE_ICON, chapter, iconTitle, errText, steadyText, onceBtn, paintOnce, runOnce, volumeSlider } = await import(`./common.js${V}`);
 const { loaderHtml, loaderStart } = await import(`./loader.js${V}`);
 
 const ALL_MODES = ["home", "away", "night"];
@@ -302,7 +302,7 @@ export class MonitorUi {
     return `<section class="ag-mon-rule ${on ? "" : "dim"} ${folded ? "folded" : ""} ${m.color ? "coloured" : ""}" data-rule-id="${esc(m.id)}" ${m.color ? `style="--mc:${esc(m.color)}"` : ""}>
       <div class="ag-mon-head"><button class="ag-toggle ${on ? "on" : ""}" data-wf="mon-on" data-rule="${i}" role="switch" aria-checked="${on}" aria-label="${esc(`${m.name}: ${this._t("monActiveSwitch")}`)}"></button>
         <span class="ag-oav ${on ? "on" : ""}">${ic(this._ruleIcon(m), 20)}</span>
-        <div class="ag-settx"><h3 class="ag-chap-t">${esc(m.name)}</h3><small>${esc(this.ruleSub(m))}</small>${tag ? `<div class="ag-rttags">${tag}</div>` : ""}</div>
+        <div class="ag-settx"><h3 class="ag-chap-t">${esc(m.name)}</h3><small>${txt(this.ruleSub(m))}</small>${tag ? `<div class="ag-rttags">${tag}</div>` : ""}</div>
         <div class="ag-wf-btns"><button class="ag-iconbtn" data-wf="mon-edit" data-rule="${i}" aria-label="${esc(this._t("monEdit"))}" title="${esc(this._t("monEdit"))}">${ic("pencil", 18)}</button>
           <button class="ag-iconbtn" data-wf="mon-dup" data-rule="${i}" ${full ? "disabled" : ""} aria-label="${esc(this._t("monDuplicate"))}" title="${esc(this._t("monDuplicate"))}">${ic("copy", 18)}</button>
           <button class="ag-iconbtn" data-wf="mon-del" data-rule="${i}" aria-label="${esc(this._t("monDelete"))}" title="${esc(this._t("monDelete"))}">${ic("trash", 18)}</button></div><button class="ag-cbtn ag-mon-fold ${folded ? "" : "open"}" data-wf="mon-fold" data-rule="${i}" aria-expanded="${!folded}" aria-label="${esc(this._t(folded ? "monUnfold" : "monFold"))}" title="${esc(this._t(folded ? "monUnfold" : "monFold"))}">${ic("chevRight", 16)}</button></div>
@@ -360,7 +360,7 @@ export class MonitorUi {
     const title = this._t(STEP_KINDS.find((x) => x[0] === kind)[1]);
     const steps = this.draft.monitors[ruleIndex][`steps_${zone}`];
     return `<div class="ag-card ag-wf-step" data-index="${k}"><span class="ag-wf-icon k-${kind}">${ic(icon, 20)}</span>
-      <div class="ag-wf-text"><b>${esc(title)}</b><div class="ag-t2 ag-small">${esc(this.stepSummary(st))}</div><span class="ag-zone">${esc(this._t(zone === "out" ? "monOutTitle" : "monOkTitle"))}</span></div>
+      <div class="ag-wf-text"><b>${esc(title)}</b><div class="ag-t2 ag-small">${txt(this.stepSummary(st))}</div><span class="ag-zone">${esc(this._t(zone === "out" ? "monOutTitle" : "monOkTitle"))}</span></div>
       <div class="ag-wf-btns">${this._testBtn(kind, ruleIndex, zone, k)}<button class="ag-iconbtn" data-wf="mon-step-edit" data-rule="${ruleIndex}" data-zone="${zone}" data-index="${k}" aria-label="${esc(this._t("stepEdit"))}">${ic("pencil", 18)}</button>
         <button class="ag-iconbtn" data-wf="mon-step-dup" data-rule="${ruleIndex}" data-zone="${zone}" data-index="${k}" ${steps.length >= MAX_STEPS ? "disabled" : ""} aria-label="${esc(this._t("stepDuplicate"))}" title="${esc(this._t("stepDuplicate"))}">${ic("copy", 18)}</button>
         <button class="ag-iconbtn" data-wf="mon-step-del" data-rule="${ruleIndex}" data-zone="${zone}" data-index="${k}" aria-label="${esc(this._t("stepDelete"))}">${ic("trash", 18)}</button></div></div>`;
@@ -592,7 +592,7 @@ export class MonitorUi {
     if (leaf.kind === "armed") {
       return `<div class="ag-rtleaf"><span class="ag-rtdev static">${ic("shield", 18)}<b>${esc(this._t("monArmedLabel"))}</b></span>
         <span class="ag-chips">${ALL_MODES.map((m) => `<button class="ag-chip ${(leaf.modes || []).includes(m) ? "on" : ""}" data-wf="mon-armed-mode" data-path="${path}" data-mode="${m}" aria-pressed="${(leaf.modes || []).includes(m)}">${esc(this._t(MODE_KEY[m]))}</button>`).join("")}</span>${rm}
-        <small class="ag-t2 ag-rtnote">${esc(this._t("monArmedAny"))}</small></div>`;
+        <small class="ag-t2 ag-rtnote">${txt(this._t("monArmedAny"))}</small></div>`;
     }
     const missing = leaf.entity_id && this.ents && !this.ents.byId[leaf.entity_id];
     const gone = missing ? `<small class="ag-warntext ag-rtnote">${ic("alert", 14)} ${esc(this._t("monDeviceGone"))}</small>` : "";
@@ -628,7 +628,7 @@ export class MonitorUi {
       if (!item.items) return this._leafRow(item, String(i), bad);
       return `<div class="ag-rtgroup"><div class="ag-rtghead"><b>${esc(this._t("monGroup"))}</b>${this._opSeg(String(i), item.op)}
         <button class="ag-iconbtn" data-wf="mon-leaf-del" data-path="${i}" aria-label="${esc(this._t("monRemove"))}">${ic("trash", 18)}</button></div>
-        ${item.items.map((l, j) => this._leafRow(l, `${i}.${j}`, bad)).join("")}${item.items.length ? "" : `<small class="ag-err">${esc(this._t("monEmptyGroup"))}</small>`}${add(String(i))}</div>`;
+        ${item.items.map((l, j) => this._leafRow(l, `${i}.${j}`, bad)).join("")}${item.items.length ? "" : `<small class="ag-err">${txt(this._t("monEmptyGroup"))}</small>`}${add(String(i))}</div>`;
     }).join("");
     return `<div class="ag-card ag-rttree"><div class="ag-rtghead">${this._opSeg("", tree.op)}</div>${items || `<div class="ag-t2 ag-rtnone">${esc(this._t("monTreeEmpty"))}</div>`}${add("")}</div>`;
   }
@@ -683,7 +683,7 @@ export class MonitorUi {
       const live = Number.isFinite(cur) && this.host._hass?.states?.[l.entity_id]?.state !== "";
       const nowZone = live ? zones.find(([, , test]) => test(cur)) : null;
       const label = { ok: this._t("monMarginZoneOk"), keep: this._t("monMarginZoneKeep"), out: this._t("monMarginZoneOut") };
-      const bar = `<div class="ag-mz" role="img" aria-label="${esc(this._t("monMarginBar"))}">${zones.map(([kind, text, test]) => `<span class="${kind} ${nowZone && nowZone[2] === test ? "now" : ""}"><b>${esc(label[kind])}</b><small>${esc(text)}</small></span>`).join("")}</div>`;
+      const bar = `<div class="ag-mz" role="img" aria-label="${esc(this._t("monMarginBar"))}">${zones.map(([kind, text, test]) => `<span class="${kind} ${nowZone && nowZone[2] === test ? "now" : ""}"><b>${esc(label[kind])}</b><small>${txt(text)}</small></span>`).join("")}</div>`;
       const now = live ? `<p class="ag-mon-mrow ag-mon-mnow">${esc(this._t("monMarginNow", { value: n(cur), zone: nowZone ? label[nowZone[0]] : "–" }))}${nowZone && nowZone[0] === "keep" ? ` ${esc(this._t("monMarginKeepHint"))}` : ""}</p>` : "";
       return `<div class="ag-mon-mleaf">${title}<p class="ag-mon-mrow ag-mon-mkey"><b>${esc(this._t("monMarginOutLabel"))}</b> ${esc(outText)}</p><p class="ag-mon-mrow ag-mon-mkey"><b>${esc(this._t("monMarginOkLabel"))}</b> ${esc(okText)}${margin > 0 ? "" : ` <span class="ag-t2">${esc(this._t("monMarginZero"))}</span>`}</p>${bar}${now}</div>`;
     }).join("");
@@ -704,15 +704,15 @@ export class MonitorUi {
     const unitSel = `<select class="ag-input ag-unit" data-wf="mon-holdunit" aria-label="${esc(this._t("monHoldUnit"))}">${[["s", "monUnitSeconds"], ["m", "monUnitMinutes"], ["h", "monUnitHours"]].map(([k, l]) => `<option value="${k}" ${f.holdUnit === k ? "selected" : ""}>${esc(this._t(l))}</option>`).join("")}</select>`;
     const remindSel = `<select class="ag-input ag-unit" data-wf="mon-remindunit" aria-label="${esc(this._t("monRemindUnit"))}">${[["m", "monUnitMinutes"], ["h", "monUnitHours"], ["d", "monUnitDays"]].map(([k, l]) => `<option value="${k}" ${f.remindUnit === k ? "selected" : ""}>${esc(this._t(l))}</option>`).join("")}</select>`;
     const rows = `<div class="ag-card ag-setlist">
-      <div class="ag-setrow"><div class="ag-settx"><b>${esc(this._t("monHold"))}</b><small>${esc(this._t("monHoldHint"))}</small></div>
+      <div class="ag-setrow"><div class="ag-settx"><b>${esc(this._t("monHold"))}</b><small>${txt(this._t("monHoldHint"))}</small></div>
         <span class="ag-num ${bad.has("hold") ? "bad" : ""}"><input type="number" min="0" step="any" inputmode="decimal" data-wf="mon-field" data-field="holdN" value="${esc(f.holdN)}" aria-label="${esc(this._t("monHold"))}">${unitSel}</span></div>
-      ${this._hasValue() ? `<div class="ag-setrow"><div class="ag-settx"><b>${esc(this._t("monMargin"))}</b><small>${esc(this._t("monMarginHint"))}</small></div>${this._num("margin", f.margin, this._marginUnit(), bad.has("margin"))}</div>
+      ${this._hasValue() ? `<div class="ag-setrow"><div class="ag-settx"><b>${esc(this._t("monMargin"))}</b><small>${txt(this._t("monMarginHint"))}</small></div>${this._num("margin", f.margin, this._marginUnit(), bad.has("margin"))}</div>
       <div class="ag-setrow ag-mon-marginrow"><div class="ag-mon-margin">${this._marginHtml()}</div></div>` : ""}
-      <div class="ag-setrow ag-mon-remindrow"><div class="ag-settx"><b>${esc(this._t("monRemind"))}</b><small>${esc(this._t("monRemindHint"))}</small></div>
+      <div class="ag-setrow ag-mon-remindrow"><div class="ag-settx"><b>${esc(this._t("monRemind"))}</b><small>${txt(this._t("monRemindHint"))}</small></div>
         <button type="button" class="ag-toggle ${f.remindOn ? "on" : ""}" data-wf="mon-remind-on" role="switch" aria-checked="${!!f.remindOn}" aria-label="${esc(this._t("monRemind"))}"></button></div>
       ${f.remindOn ? `<div class="ag-setrow ag-mon-remindevery"><div class="ag-settx"><b>${esc(this._t("monRemindEvery"))}</b></div>
         <span class="ag-num ${bad.has("remind") ? "bad" : ""}"><input type="number" min="0" step="any" inputmode="decimal" data-wf="mon-field" data-field="remindN" value="${esc(f.remindN)}" aria-label="${esc(this._t("monRemindEvery"))}">${remindSel}</span></div>` : ""}
-      <div class="ag-setrow ag-mon-incrow"><div class="ag-settx"><b>${esc(this._t("monIncident"))}</b><small>${esc(this._t("monIncidentHint"))}</small></div>
+      <div class="ag-setrow ag-mon-incrow"><div class="ag-settx"><b>${esc(this._t("monIncident"))}</b><small>${txt(this._t("monIncidentHint"))}</small></div>
         <button type="button" class="ag-toggle ${f.incident === false ? "" : "on"}" data-wf="mon-incident" role="switch" aria-checked="${f.incident !== false}" aria-label="${esc(this._t("monIncident"))}"></button></div></div>`;
     return `<div class="ag-dlg-body ag-rt-ed">${iconTitle("eye", "ag-tint ag-tint-monitor on", this._t(this.index >= 0 ? "monEditTitle" : "monNewTitle"))}
       ${chapter(this._t("monName"), nameField)}
@@ -765,7 +765,7 @@ export class MonitorUi {
     return list.slice(0, 200).map((e) => {
       const now = e.kind === "value" ? `${["unavailable", "unknown"].includes(e.state) ? "–" : e.state}${e.unit ? ` ${e.unit}` : ""}` : this.stateText(e.entity_id, e.state);
       const body = `<span class="ag-oav">${ic(e.kind === "value" ? (e.device_class === "temperature" ? "thermo" : "gauge") : isLock(e) ? "lockShut" : "sensor", 20)}</span>
-        <span class="ag-grow"><b>${esc(e.name)}</b><small class="ag-t2">${esc([e.area, now].filter(Boolean).join(" · "))}</small></span>`;
+        <span class="ag-grow"><b>${esc(e.name)}</b><small class="ag-t2">${txt([e.area, now].filter(Boolean).join(" · "))}</small></span>`;
       if (!p.multi) return `<button class="ag-rtent" data-wf="mon-choose" data-id="${esc(e.entity_id)}">${body}</button>`;
       const on = p.sel.has(e.entity_id);
       return `<button type="button" class="ag-rtent ag-rtcheck ${on ? "on" : ""}" data-wf="mon-check" data-id="${esc(e.entity_id)}" role="checkbox" aria-checked="${on}" ${!on && full ? "disabled" : ""}>
@@ -912,9 +912,9 @@ export class MonitorUi {
         <div class="ag-ef"><label class="ag-ef-l">${esc(this._t("monMessageField"))}</label><textarea class="ag-input" data-wf="mon-sf" data-field="message" maxlength="300" rows="3" placeholder="${esc(this._t("monMessagePh"))}">${esc(form.message)}</textarea>
           ${this._phRow("message")}</div>
         ${this._previewHtml()}
-        <div class="ag-ef"><label class="ag-ef-l">${esc(this._t("monRecipients"))}</label><div class="ag-rpills">${pills || `<span class="ag-t2 ag-small">${esc(this._t("monDefaultTargets"))}</span>`}</div>${select}<span class="ag-ef-h">${esc(this._t("monRecipientsHint"))}</span></div>
+        <div class="ag-ef"><label class="ag-ef-l">${esc(this._t("monRecipients"))}</label><div class="ag-rpills">${pills || `<span class="ag-t2 ag-small">${txt(this._t("monDefaultTargets"))}</span>`}</div>${select}<span class="ag-ef-h">${esc(this._t("monRecipientsHint"))}</span></div>
         <div class="ag-ef-row"><button class="ag-toggle ${form.critical ? "on" : ""}" data-wf="mon-critical" role="switch" aria-checked="${form.critical}" aria-label="${esc(this._t("monCriticalLabel"))}"></button>
-          <div class="ag-settx"><b>${esc(this._t("monCriticalLabel"))}</b><small>${esc(this._t("monCriticalHint"))}</small></div></div>
+          <div class="ag-settx"><b>${esc(this._t("monCriticalLabel"))}</b><small>${txt(this._t("monCriticalHint"))}</small></div></div>
         ${form.critical ? volumeSlider(this._t("ntVolumeShort"), 'data-wf="mon-vol"', Number(form.volume ?? 1) * 100) : ""}`;
     } else if (form.type === "action") {
       const domain = form.entity.split(".")[0];
@@ -930,7 +930,7 @@ export class MonitorUi {
         <span class="ag-ef-h">${esc(this._t("monWaitHint"))}</span></div>`;
     }
     return `<div class="ag-dlg-body">${iconTitle(this.step.index >= 0 ? "pencil" : "plus", "ag-tint ag-tint-monitor on", this._t(this.step.index >= 0 ? "monStepEditTitle" : "monStepNewTitle"))}
-      <div class="ag-t2 ag-small">${esc(this._t(zone === "out" ? "monStepZoneOut" : "monStepZoneOk"))}</div>
+      <div class="ag-t2 ag-small">${txt(this._t(zone === "out" ? "monStepZoneOut" : "monStepZoneOk"))}</div>
       <div style="margin-top:12px">${kinds}</div>${body}
       <div class="ag-dlg-err ${problem ? "show" : ""}" aria-live="polite">${esc(problem)}</div>
       <div class="ag-dlg-btns"><button class="ag-btn" data-wf="mon-step-cancel">${esc(this._t("cancel"))}</button>

@@ -2,7 +2,7 @@
 // Sortierung; zeigt Zustand, Batterie, Empfang, Firmware und mehr. Ansicht pro Browser gemerkt (localStorage).
 
 const V = new URL(import.meta.url).search;
-const { ic, esc, DC, GONE, TYPES, chapter, iconTitle, PLAN_GLOWS, lockView, rowIcon } = await import(`./common.js${V}`);
+const { ic, esc, txt, DC, GONE, TYPES, chapter, iconTitle, PLAN_GLOWS, lockView, rowIcon } = await import(`./common.js${V}`);
 
 const COLUMNS = ["area", "systems", "state", "battery", "forecast", "signal", "firmware", "model", "integration", "changed"];
 // Ansicht je Gerätetyp (wie Device Panel): Desktop und Handy haben eigene Spalten (Liste), Angaben (Karten), Gruppierung und Sortierung.
@@ -379,7 +379,7 @@ export class ListUi {
       case "forecast": return this._forecastHtml(r) || `<span class="ag-t2">–</span>`;
       case "signal": return this._signalHtml(r);
       case "firmware": return esc(r.info.sw_version || "–");
-      case "model": return `${esc(r.info.manufacturer || "–")}<div class="ag-t2 ag-small">${esc(r.info.model || "")}</div>`;
+      case "model": return `${esc(r.info.manufacturer || "–")}<div class="ag-t2 ag-small">${txt(r.info.model || "")}</div>`;
       case "integration": return esc(r.info.integration || "–");
       case "changed": return r.changed ? `<span title="${esc(h._fmtTime(r.changed))}">${esc(h._fmtAgo(r.changed))}</span>` : "–";
     }
@@ -444,7 +444,7 @@ export class ListUi {
     const head = `<tr>${th("name", this._t("colName"))}${cols.map((c) => th(c, this._t(COL_LABEL[c]))).join("")}<th></th></tr>`;
     const body = groups.map(([g, rows]) => `${g !== null ? `<tr class="grp"><td colspan="${cols.length + 2}">${esc(g)} · ${rows.length}</td></tr>` : ""}${rows.map((r) => {
       const icon = this._icon(r);
-      return `<tr class="ag-lrow ${r.gone ? "bad" : ""} ${!r.gone && (r.open || r.occupied || r.alarm) ? "act" : ""}" data-act="more" data-entity="${esc(r.id)}"><td><div class="ag-nm"><span class="ag-av ${r.gone ? "missing" : r.open || r.occupied || r.alarm ? "open" : ""}">${ic(r.gone ? "offline" : icon, 18)}</span><div>${esc(r.name)}<small>${esc(this._typeLabel(r))}</small></div></div></td>
+      return `<tr class="ag-lrow ${r.gone ? "bad" : ""} ${!r.gone && (r.open || r.occupied || r.alarm) ? "act" : ""}" data-act="more" data-entity="${esc(r.id)}"><td><div class="ag-nm"><span class="ag-av ${r.gone ? "missing" : r.open || r.occupied || r.alarm ? "open" : ""}">${ic(r.gone ? "offline" : icon, 18)}</span><div>${esc(r.name)}<small>${txt(this._typeLabel(r))}</small></div></div></td>
         ${cols.map((c) => `<td>${this._cell(c, r)}</td>`).join("")}<td style="width:40px"><span class="ag-cbtn">${ic("chevRight", 16)}</span></td></tr>`;
     }).join("")}`).join("");
     return `<div class="ag-card ag-table-wrap ag-stickwrap"><table class="ag-table ag-ltable">${head}${body}</table></div>`;
@@ -466,7 +466,7 @@ export class ListUi {
         on("changed") ? [this._t("colChanged"), r.changed ? this.host._fmtAgo(r.changed) : ""] : null,
       ].filter(Boolean).map(([k, v]) => `<div><span class="ag-t2">${esc(k)}</span><b title="${esc(v || "")}">${esc(v || "–")}</b></div>`).join("");
       return `<div class="ag-card ag-mcard ag-lcard ${!r.gone && (r.open || r.occupied || r.alarm) ? "act" : ""}" data-act="more" data-entity="${esc(r.id)}"><div class="ag-mcard-top"><span class="ag-av ${r.gone ? "missing" : r.open || r.occupied || r.alarm ? "open" : ""}">${ic(r.gone ? "offline" : icon, 18)}</span>
-        <div style="flex:1;min-width:0"><div class="ag-lname" title="${esc(r.name)}">${esc(r.name)}</div><div class="ag-t2 ag-small ag-lsub">${esc(this._typeLabel(r))} · ${esc(r.area)}</div></div>${this._stateHtml(r)}</div>
+        <div style="flex:1;min-width:0"><div class="ag-lname" title="${esc(r.name)}">${esc(r.name)}</div><div class="ag-t2 ag-small ag-lsub">${txt(this._typeLabel(r))} · ${esc(r.area)}</div></div>${this._stateHtml(r)}</div>
         ${on("systems") ? `<div class="ag-lz">${this._cell("systems", r)}</div>` : ""}<div class="ag-lmeta ${metaCount > 2 ? "two" : ""}">${meta}</div>${facts ? `<div class="ag-lfacts">${facts}</div>` : ""}</div>`;
     }).join("")}`).join("")}</div>`;
   }
@@ -492,7 +492,7 @@ export class ListUi {
         <button type="button" class="ag-iconbtn ag-colgrip" data-list="grip" data-set="${set}" data-key="${k}" aria-label="${esc(this._t("colGrip", { name: this._t(COL_LABEL[k]) }))}" title="${esc(this._t("colGripTitle"))}">${ic("grip", 20)}</button>
         <button class="ag-toggle ${on ? "on" : ""}" data-list="col" data-set="${set}" data-key="${k}" role="switch" aria-checked="${on}" aria-label="${esc(this._t(COL_LABEL[k]))}"></button></div>`).join("");
     return `<div class="ag-dlg-body">${iconTitle("viewOptions", "on", this._t("viewTitle"))}
-      <div class="ag-t2 ag-small">${esc(this._t(this.kind === "mobile" ? "viewForMobile" : "viewForDesktop"))}</div>
+      <div class="ag-t2 ag-small">${txt(this._t(this.kind === "mobile" ? "viewForMobile" : "viewForDesktop"))}</div>
       ${chapter(this._t("viewLayout"), seg("layout", [["list", "layoutList", "groups"], ["cards", "layoutCards", "grid"], ["plan", "layoutPlan", "plan"]]))}
       ${this.view.layout === "plan" ? this._planHtml() : `${chapter(this._t("viewGroup"), seg("group", [["area", "groupArea", "area"], ["type", "groupType", "sensor"], ["system", "groupSystem", "shield"], ["none", "groupNone", "minus"]]))}
       ${chapter(this._t("viewSort"), `<select class="ag-input" data-list="vsort" aria-label="${esc(this._t("viewSort"))}">${["name", ...COLUMNS].map((k) => `<option value="${k}" ${this.view.sort === k ? "selected" : ""}>${esc(this._t(k === "name" ? "colName" : COL_LABEL[k]))}</option>`).join("")}</select>
@@ -508,7 +508,7 @@ export class ListUi {
   // Optionen der Ansicht "Plan" (1.112.0): gelten je Gerät wie der Rest der Ansicht; Gruppierung, Sortierung, Spalten und Angaben gehören nur zu Liste und Karten
   _planHtml() {
     const p = this.view.plan;
-    const row = (key, label, hint) => `<div class="ag-colrow ag-namesrow"><span class="ag-settx"><b>${esc(this._t(label))}</b><small>${esc(this._t(hint))}</small></span>
+    const row = (key, label, hint) => `<div class="ag-colrow ag-namesrow"><span class="ag-settx"><b>${esc(this._t(label))}</b><small>${txt(this._t(hint))}</small></span>
         <button class="ag-toggle ${p[key] ? "on" : ""}" data-list="vplan" data-key="${key}" role="switch" aria-checked="${p[key]}" aria-label="${esc(this._t(label))}"></button></div>`;
     const glow = `<div class="ag-seg small" data-seg="view-glow">${PLAN_GLOWS.map((v) => `<button data-list="vplan" data-key="glow" data-value="${v}" class="${p.glow === v ? "on" : ""}"><span>${esc(this._t(`plGlow_${v}`))}</span></button>`).join("")}</div>`;
     return `${chapter(this._t("viewPlan"), `<div class="ag-colist">${row("names", "plOptNames", "plOptNamesHint")}${row("rooms", "plOptRooms", "plOptRoomsHint")}${row("dark", "plOptDark", "plOptDarkHint")}</div>`)}
@@ -532,11 +532,11 @@ export class ListUi {
     const on = this._withDevice();
     const alias = this._useAlias();
     const busy = this.namesBusy ? "disabled" : "";
-    return chapter(this._t("viewNames"), `<div class="ag-colist"><div class="ag-colrow ag-namesrow">${rowIcon("label", alias)}<span class="ag-settx"><b>${esc(this._t("viewNamesAlias"))}</b><small>${esc(this._t(alias ? "viewNamesAliasOn" : "viewNamesAliasOff"))}</small></span>
+    return chapter(this._t("viewNames"), `<div class="ag-colist"><div class="ag-colrow ag-namesrow">${rowIcon("label", alias)}<span class="ag-settx"><b>${esc(this._t("viewNamesAlias"))}</b><small>${txt(this._t(alias ? "viewNamesAliasOn" : "viewNamesAliasOff"))}</small></span>
         <button class="ag-toggle ${alias ? "on" : ""}" data-list="alias" role="switch" aria-checked="${alias}" aria-label="${esc(this._t("viewNamesAlias"))}" ${busy}></button></div>
-      <div class="ag-colrow ag-namesrow">${rowIcon("chip", on)}<span class="ag-settx"><b>${esc(this._t("viewNamesDevice"))}</b><small>${esc(this._t(on ? "viewNamesOn" : "viewNamesOff"))}</small></span>
+      <div class="ag-colrow ag-namesrow">${rowIcon("chip", on)}<span class="ag-settx"><b>${esc(this._t("viewNamesDevice"))}</b><small>${txt(this._t(on ? "viewNamesOn" : "viewNamesOff"))}</small></span>
         <button class="ag-toggle ${on ? "on" : ""}" data-list="names" role="switch" aria-checked="${on}" aria-label="${esc(this._t("viewNamesDevice"))}" ${busy}></button></div></div>
-      <div class="ag-t2 ag-small ag-namesnote">${esc(this._t("viewNamesAll"))}</div>`);
+      <div class="ag-t2 ag-small ag-namesnote">${txt(this._t("viewNamesAll"))}</div>`);
   }
 
   // Kapitel "Standardansicht" (1.131.0): ganz unten im Fenster; die Erklärung steht hinter dem runden Info-Knopf, damit es wenig Text braucht

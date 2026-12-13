@@ -274,6 +274,15 @@ Mockups `docs/mockups/einrichtungsassistent-v1/`, Variante B "Seite mit Schrittl
   Nutzers 2026-11-20, 14:00): Routinen, Codes pro Person, Eigene Töne, HealthCheck (Reihenfolge der Kapitel), Dashboard-Karte; Symbole in der Farbe
   ihres Kapitels (`ag-tint-routines`, `-codes`, `-sounds`, `-health`; Karte `ag-tint-card`, hellblau).
 
+## Zeilenumbruch in Kurzfassungen (seit 2.13.3, Meldung des Nutzers 2026-12-13)
+
+- Jede Textzeile unter einem Titel (`<small>`, `.ag-small`: Kurzfassung einer Karte, Untertitel einer Zeile, Hinweis) wird mit `common.js txt()`
+  statt `esc()` geschrieben. Eine Zahl bleibt mit dem kurzen Wort danach zusammen ("4 s", "40 %", "3 Prüfungen"; Wörter bis `NW_MAX` Zeichen), der
+  Trennpunkt "·" bleibt mit dem Wort davor am Zeilenende, nie am Anfang.
+- Nur Spannen `.ag-nw` mit `white-space: nowrap`, nie geschützte Leerzeichen oder andere Zeichen: der Text bleibt derselbe (Kopieren, Suche, Tests).
+  Die Spanne des Trennpunkts beginnt nie mit dem Leerzeichen (Chrome bricht davor um), sie trägt das Wort davor.
+- Nie in Attributen (`title`, `value`) oder Eingabefeldern. Suite `wrap-e2e.mjs` (alle Breiten von 90 bis 360 px, Rundgang durch die Konfiguration).
+
 ## Knöpfe in einer Zeile (seit 1.95.0, Wunsch des Nutzers 2026-11-28)
 
 Zwei oder mehr Knöpfe in einer Zeile teilen sich auf dem Handy die Breite zu gleichen Teilen (`.ag-rtsum .ag-btnrow > .ag-btn { flex: 1 1 0 }`), überall gleich,

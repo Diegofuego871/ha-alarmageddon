@@ -5,7 +5,7 @@
 // die Adresse des Bildes verlangt einen Administrator, ein Grundriss ist vertraulich.
 
 const V = new URL(import.meta.url).search;
-const { ic, esc, DC, isLock, lockView, lockSvg, fmtStamp } = await import(`./common.js${V}`);
+const { ic, esc, txt, DC, isLock, lockView, lockSvg, fmtStamp } = await import(`./common.js${V}`);
 const { normMonitor } = await import(`./monitor.js${V}`);
 const WORKER_MS = 20000; // so lange darf die Erkennung im Hintergrund brauchen, dann rechnet der Hauptthread selbst (2.12.0)
 const TIP_RULES_MAX = 3; // so viele Regeln stehen im Mini-Fenster, der Rest über "+N weitere" in der Sensoransicht
@@ -1478,7 +1478,7 @@ export class PlanUi {
     const since = r.changed && !s.glow ? this._t("plSince", { time: this.host._fmtTime(r.changed) }) : "";
     const icon = this.host.list._icon(r);
     return `<div class="ag-pl-row hit" data-act="more" data-entity="${esc(r.id)}"><span class="ag-av ${cls}">${ic(r.gone ? "offline" : icon, 18)}</span>
-      <span class="tx"><b title="${esc(r.name)}">${esc(r.name)}</b><small>${esc([sub, label, since].filter(Boolean).join(" · "))}</small></span>
+      <span class="tx"><b title="${esc(r.name)}">${esc(r.name)}</b><small>${txt([sub, label, since].filter(Boolean).join(" · "))}</small></span>
       ${model.placed.get(r.id) ? `<button class="ag-iconbtn ag-pl-focus" data-pv="focus" data-entity="${esc(r.id)}" title="${esc(this._t("plFocus"))}" aria-label="${esc(this._t("plFocus"))}">${ic("crosshairs", 18)}</button>` : ""}
       <span class="ag-iconbtn" aria-hidden="true">${ic("chevRight", 18)}</span></div>`;
   }

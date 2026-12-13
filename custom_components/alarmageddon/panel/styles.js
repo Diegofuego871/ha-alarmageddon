@@ -713,6 +713,7 @@ dialog.ag-sheetdlg > .ag-side-body:focus, .ag-sheet > .ag-side-body:focus { outl
 .ag-wf-text { flex: 1; min-width: 0; }
 .ag-wf-text b { font-weight: 700; }
 .ag-wf-text .ag-small { overflow-wrap: anywhere; }
+.ag-nw { white-space: nowrap; } /* common.js txt: Zahl und Einheit, Trennpunkt am Zeilenende (2.13.3) */
 /* Knöpfe je Schritt (1.17.4): umrandet wie Knöpfe, mindestens 44 px, mit Abstand, damit sie sich auf dem Handy treffen lassen */
 .ag-wf-btns { display: flex; gap: 10px; flex: none; }
 .ag-wf-btns .ag-iconbtn { width: 44px; height: 44px; border: 1px solid color-mix(in srgb, var(--ag-text2) 40%, transparent); background: var(--ag-card); color: var(--ag-text); }

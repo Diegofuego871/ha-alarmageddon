@@ -7,7 +7,7 @@
 // Stufe 1 (grün), Stufe 2 (türkis), Stufe 3 (orange), nicht erreicht (rot), dazu "Test" (blau) und "keine Prüfung" (grau). Im Reiter "Gerät" stehen nur der Name
 // des Dienstes und seine Kennung zum Kopieren, nie die Adresse des Bildes oder ein Schlüssel (das Panel bekommt sie nie).
 const V = new URL(import.meta.url).search;
-const { copyBtn, errText, esc, ic, searchField } = await import(`./common.js${V}`);
+const { copyBtn, errText, esc, txt, ic, searchField } = await import(`./common.js${V}`);
 const { loaderStart } = await import(`./loader.js${V}`);
 const { SensorView } = await import(`./sensorview.js${V}`);
 
@@ -188,7 +188,7 @@ export class DeliveryView extends SensorView {
       device: this.member ? short(this.member) : t(members.length === 1 ? "dlDevicesOne" : "dlDevices", { n: members.length }),
     };
     const tiles = TABS.map((tab) => `<button type="button" class="ag-sv-tile ${tab === this.tab ? "on" : ""}" data-sv="tab" data-tab="${tab}" role="tab" aria-selected="${tab === this.tab}">
-        <span class="ag-sv-ti">${ic(TAB_ICON[tab], 22)}</span><span class="ag-sv-tx"><small>${esc(t(`dlTab_${tab}`))}</small><b>${esc(tileValue[tab])}</b></span></button>`).join("");
+        <span class="ag-sv-ti">${ic(TAB_ICON[tab], 22)}</span><span class="ag-sv-tx"><small>${txt(t(`dlTab_${tab}`))}</small><b>${esc(tileValue[tab])}</b></span></button>`).join("");
     const several = members.length > 1;
     const dot = (m) => {
       const st = g.delivery?.members?.[m]?.state;
@@ -197,7 +197,7 @@ export class DeliveryView extends SensorView {
     const menu = !several ? "" : [["", t("dlAllDevices"), ""], ...members.map((m) => [m, short(m), g.delivery?.members?.[m]?.state ? t(`dlState_${g.delivery.members[m].state}`) : t("dlState_none")])].map(([m, name, note]) => {
       const on = m === this.member;
       return `<button type="button" class="ag-hl-mi ${on ? "on" : ""}" role="option" aria-selected="${on}" data-sv="pick" data-member="${esc(m)}">${m ? dot(m) : `<span class="ag-sv-dot none"></span>`}
-        <span class="ag-hl-mt"><b>${esc(name)}</b>${note ? `<small>${esc(note)}</small>` : ""}</span>${on ? ic("check", 20) : ""}</button>`;
+        <span class="ag-hl-mt"><b>${esc(name)}</b>${note ? `<small>${txt(note)}</small>` : ""}</span>${on ? ic("check", 20) : ""}</button>`;
     }).join("");
     const title = this.member ? short(this.member) : g.name;
     const play = `<button type="button" class="ag-iconbtn ${running ? "ag-running" : ""}" data-sv="dl-test" data-service="${esc(g.service)}" data-member="${esc(this.member)}" ${cfg?.enabled ? "" : "disabled"}
@@ -207,7 +207,7 @@ export class DeliveryView extends SensorView {
     this.host._setHtml(dlg, `<div class="ag-sv ag-hl ag-dl" data-tab="${this.tab}" ${body.busy ? "data-busy" : ""}>
       <div class="ag-sv-fix">
         <div class="ag-sv-head"><span class="ag-oav ag-tint ag-tint-groups on">${ic("signal", 24)}</span>
-          <div class="ag-sv-ttl">${several ? `<button type="button" class="ag-hl-pick" data-sv="menu" aria-haspopup="listbox" aria-expanded="${this.menu}" title="${esc(t("dlSwitchDevice"))}"><b>${esc(title)}</b>${ic("arrowDown", 18)}</button>` : `<span class="ag-hl-pick one"><b>${esc(title)}</b></span>`}<small>${esc(this.member ? `${g.name} · ${short(g.service)}` : sub)}</small></div>
+          <div class="ag-sv-ttl">${several ? `<button type="button" class="ag-hl-pick" data-sv="menu" aria-haspopup="listbox" aria-expanded="${this.menu}" title="${esc(t("dlSwitchDevice"))}"><b>${esc(title)}</b>${ic("arrowDown", 18)}</button>` : `<span class="ag-hl-pick one"><b>${esc(title)}</b></span>`}<small>${txt(this.member ? `${g.name} · ${short(g.service)}` : sub)}</small></div>
           <span class="ag-dl-state"><span class="ag-sv-pill ${state.cls}">${esc(state.text)}</span>${this._nextHtml(g)}</span>
           <div class="ag-wf-btns ag-hcbtns ag-sv-ha ag-hl-acts">${play}${edit}</div>
           ${several ? `<div class="ag-hl-menu" role="listbox" aria-label="${esc(t("dlSwitchDevice"))}" ${this.menu ? "" : "hidden"}>${menu}</div>` : ""}</div>
@@ -229,7 +229,7 @@ export class DeliveryView extends SensorView {
     const midnight = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
     const days = Math.round((midnight(at) - midnight(new Date())) / 86400000);
     const day = days === 0 ? this._t("svToday") : days === 1 ? this._t("dlTomorrow") : at.toLocaleDateString(locale, { weekday: "short", day: "numeric", month: "short" });
-    return `<span class="ag-t2 ag-small ag-dl-nextrun">${esc(this._t("dlNextRun", { when: `${day}, ${time}` }))}</span>`;
+    return `<span class="ag-t2 ag-small ag-dl-nextrun">${txt(this._t("dlNextRun", { when: `${day}, ${time}` }))}</span>`;
   }
 
   _rangeSeg() {
@@ -395,7 +395,7 @@ export class DeliveryView extends SensorView {
         sort: { time: tt, device: dev, event: what, duration: e.d ?? Infinity },
         hay: [dev, what, dur, this._dayLabel(new Date(tt)), this._clock(tt), this._clockSec(tt)],
         wide: (when) => `<tr data-kind="${dotc}"><td>${esc(when)}</td><td>${esc(dev)}</td><td><span class="ag-sv-ev">${dot}${esc(what)}</span></td><td>${esc(dur)}</td></tr>`,
-        narrow: (when) => `<tr data-kind="${dotc}"><td>${esc(when)}</td><td><span class="ag-sv-ev">${dot}<span>${esc(what)}<small>${esc(e.d === undefined || e.d === null ? dev : `${dev} · ${dur}`)}</small></span></span></td></tr>`,
+        narrow: (when) => `<tr data-kind="${dotc}"><td>${esc(when)}</td><td><span class="ag-sv-ev">${dot}<span>${esc(what)}<small>${txt(e.d === undefined || e.d === null ? dev : `${dev} · ${dur}`)}</small></span></span></td></tr>`,
       };
     });
   }

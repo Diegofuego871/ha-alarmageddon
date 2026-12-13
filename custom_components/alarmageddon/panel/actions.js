@@ -4,7 +4,7 @@
 // (workflow.py); Entwurf mit "Speichern". Schritte lassen sich am Griff ziehen und einzeln testen.
 
 const V = new URL(import.meta.url).search;
-const { ic, esc, fmtDur, MODE_ICON, MODE_KEY, errText, steadyText, onceBtn, paintOnce, runOnce, copyBtn, copyValue, perModeIcon, iconTitle, volumeSlider } = await import(`./common.js${V}`);
+const { ic, esc, txt, fmtDur, MODE_ICON, MODE_KEY, errText, steadyText, onceBtn, paintOnce, runOnce, copyBtn, copyValue, perModeIcon, iconTitle, volumeSlider } = await import(`./common.js${V}`);
 const { MonitorUi } = await import(`./monitor.js${V}`);
 const { XferUi } = await import(`./xfer.js${V}`);
 const { suggest, applySuffix } = await import(`./healthcheck.js${V}`);
@@ -628,7 +628,7 @@ export class ActionsUi {
     // Schalter "Einstellungen pro Modus": in jedem Reiter derselbe, an derselben Stelle (seit 1.63.0 auch bei "Überwachung", Wunsch des Nutzers;
     // vorher stand dort ein unsichtbarer Platzhalter). So steht die Reiterzeile in allen Reitern auf derselben Höhe und springt nie.
     const sw = `<div class="ag-pmsw">${perModeIcon(d.perMode)}<button class="ag-toggle ${d.perMode ? "on" : ""}" data-wf="permode" role="switch" aria-checked="${d.perMode}" aria-label="${esc(this._t("wfPerMode"))}"></button>
-        <div class="ag-settx"><b>${esc(this._t("wfPerMode"))}</b><small>${esc(this._t(d.perMode ? "wfPerModeOn" : "wfPerModeHint"))}</small></div></div>`;
+        <div class="ag-settx"><b>${esc(this._t("wfPerMode"))}</b><small>${txt(this._t(d.perMode ? "wfPerModeOn" : "wfPerModeHint"))}</small></div></div>`;
     if (this.trigger === "monitor" && mon) {
       const monScope = `<div class="ag-pmscope" style="margin:0">${ic("eye", 18)}${esc(this._t("monScope"))}</div>`;
       h._setHtml(head, d.perMode
@@ -720,7 +720,7 @@ export class ActionsUi {
     return `<div class="ag-wf-end"><div class="ag-wf-start"><span class="ag-mini ok ag-end-ic">${ic("check", 20)}</span>${esc(this._fixedTitle("wfEnd"))}</div>
       <div class="ag-card ag-wf-endcard ag-wf-notice ${on ? "" : "off"}" data-end-notice>
         <button class="ag-toggle ${on ? "on" : ""}" data-wf="end-on" role="switch" aria-checked="${on}" aria-label="${esc(label)}"></button>
-        <span class="ag-wf-icon k-notify">${ic("bell", 20)}</span><div class="ag-wf-text"><b>${esc(label)}</b><small class="ag-t2 ag-small ${none ? "ag-warntext" : ""}">${esc(parts.join(" · "))}</small></div>
+        <span class="ag-wf-icon k-notify">${ic("bell", 20)}</span><div class="ag-wf-text"><b>${esc(label)}</b><small class="ag-t2 ag-small ${none ? "ag-warntext" : ""}">${txt(parts.join(" · "))}</small></div>
         <div class="ag-wf-btns">${this._onceCardBtn("end", 'data-wf="end-play"', on)}<button class="ag-iconbtn" data-wf="end-edit" aria-label="${esc(this._t("ntcEdit", { name: label }))}" title="${esc(this._t("wfEndEdit"))}">${ic("pencil", 18)}</button></div></div></div>`;
   }
 
@@ -747,7 +747,7 @@ export class ActionsUi {
     const label = this._t(`ntc_${kind}`);
     return `<div class="ag-card ag-wf-endcard ag-wf-notice ${n.enabled ? "" : "off"}" data-notice="${kind}">
       <button class="ag-toggle ${n.enabled ? "on" : ""}" data-wf="notice-on" data-kind="${kind}" role="switch" aria-checked="${n.enabled}" aria-label="${esc(label)}"></button>
-      <span class="ag-wf-icon k-notify">${ic("bell", 20)}</span><div class="ag-wf-text"><b>${esc(label)}</b><small class="ag-t2 ag-small ${n.enabled && !n.targets.length && !standard.length ? "ag-warntext" : ""}">${esc(parts.join(" · "))}</small></div>
+      <span class="ag-wf-icon k-notify">${ic("bell", 20)}</span><div class="ag-wf-text"><b>${esc(label)}</b><small class="ag-t2 ag-small ${n.enabled && !n.targets.length && !standard.length ? "ag-warntext" : ""}">${txt(parts.join(" · "))}</small></div>
       <div class="ag-wf-btns">${this._onceCardBtn(`notice:${kind}`, `data-wf="notice-play" data-kind="${kind}"`, n.enabled)}<button class="ag-iconbtn" data-wf="notice-edit" data-kind="${kind}" aria-label="${esc(this._t("ntcEdit", { name: label }))}" title="${esc(this._t("wfEndEdit"))}">${ic("pencil", 18)}</button></div></div>`;
   }
 
@@ -755,7 +755,7 @@ export class ActionsUi {
   // auch im Reiter "Immer aktiv" (ein immer aktiver Sensor auf "Stiller Alarm").
   _reportHtml(running) {
     const steps = this.steps("report");
-    const plus = (i) => `<div class="ag-wf-plus ${i === steps.length ? "last" : ""}"><span class="ag-wf-seg"></span><button class="ag-wf-add" data-wf="add" data-at="${i}" aria-label="${esc(this._t("wfReportAdd"))}" title="${esc(this._t("wfReportAdd"))}">${ic("plus", 18)}</button><span class="ag-wf-seg"></span>${i === steps.length ? `<small class="ag-wf-plushint ag-t2 ag-small">${esc(this._t(steps.length ? "wfReportMore" : "wfReportHint"))}</small>` : ""}</div>`;
+    const plus = (i) => `<div class="ag-wf-plus ${i === steps.length ? "last" : ""}"><span class="ag-wf-seg"></span><button class="ag-wf-add" data-wf="add" data-at="${i}" aria-label="${esc(this._t("wfReportAdd"))}" title="${esc(this._t("wfReportAdd"))}">${ic("plus", 18)}</button><span class="ag-wf-seg"></span>${i === steps.length ? `<small class="ag-wf-plushint ag-t2 ag-small">${txt(this._t(steps.length ? "wfReportMore" : "wfReportHint"))}</small>` : ""}</div>`;
     return `<div class="ag-wf-line ag-wf-report" data-zone="report"><div class="ag-wf-start"><span class="ag-mini quiet">${ic("bellOff", 20)}</span>${esc(this._fixedTitle("wfReport"))}</div>${this._noticeHtml("sensor_report")}${plus(0)}${steps.map((step, i) => this._card(step, i, running, "report") + plus(i + 1)).join("")}</div>`;
   }
 
@@ -783,14 +783,14 @@ export class ActionsUi {
     const steps = this.steps(zone);
     const part = zone === "arming" ? "Arming" : "Entry";
     const add = this._t(`wf${part}Add`);
-    const plus = (i) => `<div class="ag-wf-plus ${i === steps.length ? "last" : ""}"><span class="ag-wf-seg"></span><button class="ag-wf-add" data-wf="add" data-at="${i}" aria-label="${esc(add)}" title="${esc(add)}">${ic("plus", 18)}</button><span class="ag-wf-seg"></span>${i === steps.length ? `<small class="ag-wf-plushint ag-t2 ag-small">${esc(this._t(steps.length ? `wf${part}More` : `wf${part}Hint`))}</small>` : ""}</div>`;
-    const sub = `<small class="ag-t2 ag-wf-sub">${esc(this._t(`wf${part}Sub`, { n: fmtDur(seconds) }))}</small>`;
+    const plus = (i) => `<div class="ag-wf-plus ${i === steps.length ? "last" : ""}"><span class="ag-wf-seg"></span><button class="ag-wf-add" data-wf="add" data-at="${i}" aria-label="${esc(add)}" title="${esc(add)}">${ic("plus", 18)}</button><span class="ag-wf-seg"></span>${i === steps.length ? `<small class="ag-wf-plushint ag-t2 ag-small">${txt(this._t(steps.length ? `wf${part}More` : `wf${part}Hint`))}</small>` : ""}</div>`;
+    const sub = `<small class="ag-t2 ag-wf-sub">${txt(this._t(`wf${part}Sub`, { n: fmtDur(seconds) }))}</small>`;
     return `<div class="ag-wf-line ag-wf-${zone}" data-zone="${zone}"><div class="ag-wf-start"><span class="ag-mini warn">${ic("timer", 20)}</span><span>${esc(this._fixedTitle(`wf${part}`))}${sub}</span></div>${zone === "entry" ? this._noticeHtml("pending") : ""}${plus(0)}${steps.map((step, i) => this._card(step, i, running, zone) + plus(i + 1)).join("")}</div>`;
   }
 
   _armedPointHtml(running) {
     const steps = this.steps("armed");
-    const plus = (i) => `<div class="ag-wf-plus ${i === steps.length ? "last" : ""}"><span class="ag-wf-seg"></span><button class="ag-wf-add" data-wf="add" data-at="${i}" aria-label="${esc(this._t("wfArmedAdd"))}" title="${esc(this._t("wfArmedAdd"))}">${ic("plus", 18)}</button><span class="ag-wf-seg"></span>${i === steps.length ? `<small class="ag-wf-plushint ag-t2 ag-small">${esc(this._t(steps.length ? "wfArmedMore" : "wfArmedHint"))}</small>` : ""}</div>`;
+    const plus = (i) => `<div class="ag-wf-plus ${i === steps.length ? "last" : ""}"><span class="ag-wf-seg"></span><button class="ag-wf-add" data-wf="add" data-at="${i}" aria-label="${esc(this._t("wfArmedAdd"))}" title="${esc(this._t("wfArmedAdd"))}">${ic("plus", 18)}</button><span class="ag-wf-seg"></span>${i === steps.length ? `<small class="ag-wf-plushint ag-t2 ag-small">${txt(this._t(steps.length ? "wfArmedMore" : "wfArmedHint"))}</small>` : ""}</div>`;
     return `<div class="ag-wf-line ag-wf-armed" data-zone="armed"><div class="ag-wf-start"><span class="ag-mini arm">${ic("shield", 20)}</span>${esc(this._fixedTitle("wfArmed"))}</div>${this._noticeHtml("armed")}${plus(0)}${steps.map((step, i) => this._card(step, i, running, "armed") + plus(i + 1)).join("")}</div>`;
   }
 
@@ -799,7 +799,7 @@ export class ActionsUi {
   _disarmedHtml(running, chap) {
     if (this.trigger === "always") return "";
     const steps = this.steps("disarmed");
-    const plus = (i) => `<div class="ag-wf-plus ${i === steps.length ? "last" : ""}"><span class="ag-wf-seg"></span><button class="ag-wf-add" data-wf="add" data-at="${i}" aria-label="${esc(this._t("wfDisarmedAdd"))}" title="${esc(this._t("wfDisarmedAdd"))}">${ic("plus", 18)}</button><span class="ag-wf-seg"></span>${i === steps.length ? `<small class="ag-wf-plushint ag-t2 ag-small">${esc(this._t(steps.length ? "wfDisarmedMore" : "wfDisarmedHint"))}</small>` : ""}</div>`;
+    const plus = (i) => `<div class="ag-wf-plus ${i === steps.length ? "last" : ""}"><span class="ag-wf-seg"></span><button class="ag-wf-add" data-wf="add" data-at="${i}" aria-label="${esc(this._t("wfDisarmedAdd"))}" title="${esc(this._t("wfDisarmedAdd"))}">${ic("plus", 18)}</button><span class="ag-wf-seg"></span>${i === steps.length ? `<small class="ag-wf-plushint ag-t2 ag-small">${txt(this._t(steps.length ? "wfDisarmedMore" : "wfDisarmedHint"))}</small>` : ""}</div>`;
     return `${chap("wfChapDisarm", "wfChapDisarmHint", "disarmed")}<div class="ag-wf-line ag-wf-disarmed" data-zone="disarmed"><div class="ag-wf-start"><span class="ag-mini ok">${ic("shieldOff", 20)}</span>${esc(this._fixedTitle("wfDisarmed"))}</div>${this._noticeHtml("disarmed")}${plus(0)}${steps.map((step, i) => this._card(step, i, running, "disarmed") + plus(i + 1)).join("")}</div>`;
   }
 
@@ -807,7 +807,7 @@ export class ActionsUi {
   // Gerät, Ton (mit Dauer), Warten, Szene und eigene Aktion; "Rückgängig" gibt es hier nicht (danach folgt nichts mehr).
   _afterHtml(running) {
     const steps = this.steps("after");
-    const plus = (i) => `<div class="ag-wf-plus ${i === steps.length ? "last" : ""}"><span class="ag-wf-seg"></span><button class="ag-wf-add" data-wf="add" data-at="${i}" aria-label="${esc(this._t("wfAfterAdd"))}" title="${esc(this._t("wfAfterAdd"))}">${ic("plus", 18)}</button><span class="ag-wf-seg"></span>${i === steps.length ? `<small class="ag-wf-plushint ag-t2 ag-small">${esc(this._t(steps.length ? "wfAfterMore" : "wfAfterHint"))}</small>` : ""}</div>`;
+    const plus = (i) => `<div class="ag-wf-plus ${i === steps.length ? "last" : ""}"><span class="ag-wf-seg"></span><button class="ag-wf-add" data-wf="add" data-at="${i}" aria-label="${esc(this._t("wfAfterAdd"))}" title="${esc(this._t("wfAfterAdd"))}">${ic("plus", 18)}</button><span class="ag-wf-seg"></span>${i === steps.length ? `<small class="ag-wf-plushint ag-t2 ag-small">${txt(this._t(steps.length ? "wfAfterMore" : "wfAfterHint"))}</small>` : ""}</div>`;
     return `<div class="ag-wf-line ag-wf-after" data-zone="after">${plus(0)}${steps.map((step, i) => this._card(step, i, running, "after") + plus(i + 1)).join("")}</div>`;
   }
 
@@ -825,7 +825,7 @@ export class ActionsUi {
   // Fenster der Abschlussmeldung, aufgebaut wie das der anderen festen Meldungen (1.63.0): "Meldung senden" (ja/nein), dann die Felder;
   // leerer Titel oder Text gilt als Standardtext
   _endFields(f) {
-    const send = this._sec("ntcSend", `<div class="ag-ef-row"><div class="ag-settx"><b>${esc(this._t("ntcSend"))}</b><small>${esc(this._t("ntcHint_end"))}</small></div>${this._toggle('data-wf="end-notify"', f.endSend, "ntcSend")}</div>`);
+    const send = this._sec("ntcSend", `<div class="ag-ef-row"><div class="ag-settx"><b>${esc(this._t("ntcSend"))}</b><small>${txt(this._t("ntcHint_end"))}</small></div>${this._toggle('data-wf="end-notify"', f.endSend, "ntcSend")}</div>`);
     return send + (f.endSend ? `${this._notifyFields(f)}<div>${this._onceEditorBtn("end", 'data-wf="end-test"')}</div>` : "");
   }
 
@@ -907,7 +907,7 @@ export class ActionsUi {
   }
 
   _noticeFields(f) {
-    const send = this._sec("ntcSend", `<div class="ag-ef-row"><div class="ag-settx"><b>${esc(this._t("ntcSend"))}</b><small>${esc(this._t(`ntcHint_${f.nKind}`))}</small></div>${this._toggle('data-wf="notice-enabled"', f.nEnabled, "ntcSend")}</div>`);
+    const send = this._sec("ntcSend", `<div class="ag-ef-row"><div class="ag-settx"><b>${esc(this._t("ntcSend"))}</b><small>${txt(this._t(`ntcHint_${f.nKind}`))}</small></div>${this._toggle('data-wf="notice-enabled"', f.nEnabled, "ntcSend")}</div>`);
     return send + (f.nEnabled ? `${this._notifyFields(f)}<div>${this._onceEditorBtn(`notice:${f.nKind}`, `data-wf="notice-test" data-kind="${f.nKind}"`)}</div>` : "");
   }
 
@@ -984,7 +984,7 @@ export class ActionsUi {
     return `<div class="ag-card ag-wf-step ${marks.length ? `ag-bad ${marks.some((m) => m.tone === "err") ? "err" : "warn"}` : ""}" data-index="${i}">${this._markBadge(marks)}
       <button class="ag-handle" data-wf="grab" data-index="${i}" aria-label="${esc(this._t("stepGrab"))}" title="${esc(this._t("stepGrab"))}">${ic("grip", 20)}</button>
       <span class="ag-wf-icon k-${f.kind}">${ic(k.icon, 20)}</span>
-      <div class="ag-wf-text"><b>${esc(title)}</b> ${restore}<div class="ag-t2 ag-small">${esc(this._summary(f))}</div>${f.delay ? this._delayPill(zone) : this._waitPill(f)}${this._markLines(marks)}<span class="ag-zone">${esc(this._t(`zone_${baseZone(zone)}`))}</span></div>
+      <div class="ag-wf-text"><b>${esc(title)}</b> ${restore}<div class="ag-t2 ag-small">${txt(this._summary(f))}</div>${f.delay ? this._delayPill(zone) : this._waitPill(f)}${this._markLines(marks)}<span class="ag-zone">${esc(this._t(`zone_${baseZone(zone)}`))}</span></div>
       <div class="ag-wf-btns">${this._stepTestBtn(i, zone)}
         <button class="ag-iconbtn" data-wf="edit" data-index="${i}" aria-label="${esc(this._t("stepEdit"))}">${ic("pencil", 18)}</button>
         <button class="ag-iconbtn" data-wf="duplicate" data-index="${i}" ${this._full(zone) ? "disabled" : ""} aria-label="${esc(this._t("stepDuplicate"))}" title="${esc(this._t("stepDuplicate"))}">${ic("copy", 18)}</button>
@@ -1009,7 +1009,7 @@ export class ActionsUi {
     const steps = f.gSteps;
     const full = this._full(inner);
     const add = this._t("grpAdd");
-    const plus = (j) => `<div class="ag-wf-plus ${j === steps.length ? "last" : ""}"><span class="ag-wf-seg"></span><button class="ag-wf-add" data-wf="add" data-at="${j}" ${full ? "disabled" : ""} aria-label="${esc(add)}" title="${esc(add)}">${ic("plus", 18)}</button><span class="ag-wf-seg"></span>${j === steps.length ? `<small class="ag-wf-plushint ag-t2 ag-small">${esc(this._t(steps.length ? "grpMore" : "grpEmpty"))}</small>` : ""}</div>`;
+    const plus = (j) => `<div class="ag-wf-plus ${j === steps.length ? "last" : ""}"><span class="ag-wf-seg"></span><button class="ag-wf-add" data-wf="add" data-at="${j}" ${full ? "disabled" : ""} aria-label="${esc(add)}" title="${esc(add)}">${ic("plus", 18)}</button><span class="ag-wf-seg"></span>${j === steps.length ? `<small class="ag-wf-plushint ag-t2 ag-small">${txt(this._t(steps.length ? "grpMore" : "grpEmpty"))}</small>` : ""}</div>`;
     const name = String(f.gName || "").trim();
     // Befunde der Schritte in der Gruppe: das Ausrufezeichen an der Gruppe, die Karten darin tragen ihre eigenen
     const st = this.host.selftest;
@@ -1364,9 +1364,9 @@ export class ActionsUi {
   _comboItems(domains, f) {
     const list = this._entities(domains).filter((e) => !f.targets.includes(e.id));
     const shown = list.slice(0, 60);
-    if (!shown.length) return `<div class="ag-t2 ag-small ag-combo-more">${esc(this._t("fldNoMatch"))}</div>`;
-    return shown.map((e) => `<button type="button" class="ag-combo-item" role="option" data-wf="pick" data-ent="${esc(e.id)}"><span>${esc(e.name)}</span><small>${esc(e.id)}</small></button>`).join("")
-      + (list.length > shown.length ? `<div class="ag-t2 ag-small ag-combo-more">${esc(this._t("fldMore", { count: list.length - shown.length }))}</div>` : "");
+    if (!shown.length) return `<div class="ag-t2 ag-small ag-combo-more">${txt(this._t("fldNoMatch"))}</div>`;
+    return shown.map((e) => `<button type="button" class="ag-combo-item" role="option" data-wf="pick" data-ent="${esc(e.id)}"><span>${esc(e.name)}</span><small>${txt(e.id)}</small></button>`).join("")
+      + (list.length > shown.length ? `<div class="ag-t2 ag-small ag-combo-more">${txt(this._t("fldMore", { count: list.length - shown.length }))}</div>` : "");
   }
 
   _domainsOf(f) {
@@ -1401,8 +1401,8 @@ export class ActionsUi {
     const noHc = !this._hcItems().length;
     const dlg = this._dlg();
     this.host._setHtml(dlg, `<div class="ag-dlg-body">${iconTitle("plus", "on", this._t("stepPick"))}<div class="ag-kinds">${kinds.map((k) => (k.kind === "healthcheck" && noHc
-      ? `<button class="ag-kind ag-kind-off" data-kind="healthcheck" disabled aria-disabled="true"><span class="ag-wf-icon k-${k.kind}">${ic(k.icon, 22)}</span><b>${esc(this._t(k.label))}</b><small>${esc(this._t(k.hint))}</small><em class="ag-kind-note">${esc(this._t("stepHealthcheckOff"))}</em></button>`
-      : `<button class="ag-kind" data-wf="kind" data-kind="${k.kind}"><span class="ag-wf-icon k-${k.kind}">${ic(k.icon, 22)}</span><b>${esc(this._t(k.label))}</b><small>${esc(this._t(k.hint))}</small></button>`)).join("")}</div>
+      ? `<button class="ag-kind ag-kind-off" data-kind="healthcheck" disabled aria-disabled="true"><span class="ag-wf-icon k-${k.kind}">${ic(k.icon, 22)}</span><b>${esc(this._t(k.label))}</b><small>${txt(this._t(k.hint))}</small><em class="ag-kind-note">${esc(this._t("stepHealthcheckOff"))}</em></button>`
+      : `<button class="ag-kind" data-wf="kind" data-kind="${k.kind}"><span class="ag-wf-icon k-${k.kind}">${ic(k.icon, 22)}</span><b>${esc(this._t(k.label))}</b><small>${txt(this._t(k.hint))}</small></button>`)).join("")}</div>
       <div class="ag-dlg-btns"><button class="ag-btn" data-wf="close">${esc(this._t("cancel"))}</button></div></div>`);
     dlg.showModal();
   }
@@ -1458,9 +1458,9 @@ export class ActionsUi {
     // Töne ausserhalb des Alarmablaufs (Aktivierungston, Voralarm, Alarmton nach dem Quittieren oder beim Scharfschalten) stellen den
     // Lautsprecher nach dem Ton selbst zurück; Standard an, je Schritt abschaltbar (1.26.0)
     if (isShortTone(f.kind) || (f.kind === "sound" && zone !== "main")) {
-      return `<div class="ag-ef ag-ef-row"><div class="ag-settx"><b>${esc(this._t("fldRestoreTone"))}</b><small>${esc(this._t("fldRestoreToneHint"))}</small></div>${this._toggle('data-wf="restore"', f.restore, "fldRestoreTone")}</div>${this._waitRow(f)}`;
+      return `<div class="ag-ef ag-ef-row"><div class="ag-settx"><b>${esc(this._t("fldRestoreTone"))}</b><small>${txt(this._t("fldRestoreToneHint"))}</small></div>${this._toggle('data-wf="restore"', f.restore, "fldRestoreTone")}</div>${this._waitRow(f)}`;
     }
-    const row = zone !== "main" ? "" : `<div class="ag-ef ag-ef-row"><div class="ag-settx"><b>${esc(this._t("fldRestore"))}</b><small>${esc(this._t(f.kind === "sound" ? "fldRestoreSoundHint" : "fldRestoreHint"))}</small></div>${this._toggle('data-wf="restore"', f.restore, "fldRestore")}</div>`;
+    const row = zone !== "main" ? "" : `<div class="ag-ef ag-ef-row"><div class="ag-settx"><b>${esc(this._t("fldRestore"))}</b><small>${txt(this._t(f.kind === "sound" ? "fldRestoreSoundHint" : "fldRestoreHint"))}</small></div>${this._toggle('data-wf="restore"', f.restore, "fldRestore")}</div>`;
     // Rückgängig vor dem Warten (1.141.1): mit Rückgängig wird aus dem Schalter "Warten" die Wahl, worauf gewartet wird, direkt darunter
     return `${row}${this._undoRow(f)}${this._waitRow(f)}`;
   }
@@ -1526,7 +1526,7 @@ export class ActionsUi {
     const domains = [...new Set(f.targets.map((e) => e.split(".")[0]))];
     const back = UNDO_ACTION[f.action];
     const label = this._t(cap(domains.length === 1 ? domains[0] : "", back));
-    const head = `<div class="ag-ef ag-ef-row"><div class="ag-settx"><b>${esc(this._t("fldUndo"))}</b><small>${esc(this._t("fldUndoHint", { action: label }))}</small></div>${this._toggle('data-wf="undo"', f.undoOn, "fldUndo")}</div>`;
+    const head = `<div class="ag-ef ag-ef-row"><div class="ag-settx"><b>${esc(this._t("fldUndo"))}</b><small>${txt(this._t("fldUndoHint", { action: label }))}</small></div>${this._toggle('data-wf="undo"', f.undoOn, "fldUndo")}</div>`;
     // In einer Gruppe gilt je Gerät nur ein vorgemerktes Zurückschalten: jede Runde beginnt die Zeit neu (1.60.0)
     const group = inGroup(this.edit?.zone) ? `<div class="ag-ef-h ag-undo-group">${esc(this._t("fldUndoGroupHint"))}</div>` : "";
     if (!f.undoOn) return head;
@@ -1545,9 +1545,9 @@ export class ActionsUi {
     if (actions.length && !actions.includes(f.action)) f.action = actions[0];
     const picker = actions.length
       ? `<div class="ag-actions">${actions.map((a) => `<button class="ag-act ${f.action === a ? "on" : ""}" data-wf="action" data-value="${a}" aria-pressed="${f.action === a}">${ic(ACTION_ICON[a], 18)}${esc(this._t(cap(single || "", a)))}</button>`).join("")}</div>`
-      : `<div class="ag-t2 ag-small">${esc(this._t("fldChooseFirst"))}</div>`;
+      : `<div class="ag-t2 ag-small">${txt(this._t("fldChooseFirst"))}</div>`;
     let options = "";
-    if (f.action === "on" && domains.length > 1) options = `<div class="ag-t2 ag-small">${esc(this._t("optsMixed"))}</div>`;
+    if (f.action === "on" && domains.length > 1) options = `<div class="ag-t2 ag-small">${txt(this._t("optsMixed"))}</div>`;
     if (f.action === "on" && single) {
       options = deviceOptions(this.states, f.targets).map((sp) => {
         const on = !!f.optsOn[sp.key];
@@ -1558,7 +1558,7 @@ export class ActionsUi {
           if (sp.type === "choice") control = `<select class="ag-input" data-wf="opt" data-key="${sp.key}" aria-label="${esc(label)}">${sp.values.map((v) => `<option value="${esc(v)}" ${v === val ? "selected" : ""}>${esc(this._hvacLabel(v))}</option>`).join("")}</select>`;
           else control = this._rangeRow(`data-wf="opt" data-key="${sp.key}"`, label, val, sp.min, sp.max, sp.step || 1, this._optText(sp.key, val));
         }
-        return `<div class="ag-opt"><div class="ag-ef-row"><div class="ag-settx"><b>${esc(label)}</b>${on ? "" : `<small>${esc(this._t("optUnchanged"))}</small>`}</div>${this._toggle(`data-wf="opt-on" data-key="${sp.key}"`, on, sp.label)}</div>${control}</div>`;
+        return `<div class="ag-opt"><div class="ag-ef-row"><div class="ag-settx"><b>${esc(label)}</b>${on ? "" : `<small>${txt(this._t("optUnchanged"))}</small>`}</div>${this._toggle(`data-wf="opt-on" data-key="${sp.key}"`, on, sp.label)}</div>${control}</div>`;
       }).join("");
     }
     return this._field("fldDevices", this._combo(Object.keys(DEVICE), f, "fldSearchDevice"))
@@ -1591,9 +1591,9 @@ export class ActionsUi {
             ? `<button class="ag-iconbtn ag-running" data-wf="pv-stop" aria-label="${esc(this._t("pvStop"))}" title="${esc(this._t("pvStop"))}">${ic("stop", 18)}</button>`
             : `<button class="ag-iconbtn" data-wf="pv-play" data-url="${esc(current?.url || "")}" aria-label="${esc(this._t("pvPlay"))}" title="${esc(this._t("pvPlay"))}">${ic("play", 18)}</button>`}</div></div>
       <div class="ag-pv-note">${ic("info", 14)} ${esc(this._t("pvNote"))}</div>${this.edit?.uploaded && this.edit.uploaded === f.sound ? `<div class="ag-unsaved ag-unsaved-note">${esc(this._t("upStepUnsaved"))}</div>` : ""}${upload}`;
-    const volume = `<div class="ag-ef-row"><div class="ag-settx"><b>${esc(this._t("fldVolumeSet"))}</b>${f.setVolume ? "" : `<small>${esc(this._t("fldVolumeKeep"))}</small>`}</div>${this._toggle('data-wf="setvol"', f.setVolume, "fldVolumeSet")}</div>
+    const volume = `<div class="ag-ef-row"><div class="ag-settx"><b>${esc(this._t("fldVolumeSet"))}</b>${f.setVolume ? "" : `<small>${txt(this._t("fldVolumeKeep"))}</small>`}</div>${this._toggle('data-wf="setvol"', f.setVolume, "fldVolumeSet")}</div>
       ${f.setVolume && !(f.perVolume && f.targets.length > 1) ? volumeSlider(this._t("fldVolume"), 'data-wf="volume"', f.volume * 100) : ""}
-      ${f.setVolume && f.targets.length > 1 ? `<div class="ag-ef-row ag-pervol"><div class="ag-settx"><b>${esc(this._t("fldVolumePer"))}</b><small>${esc(this._t("fldVolumePerHint"))}</small></div>${this._toggle('data-wf="pervol"', f.perVolume, "fldVolumePer")}</div>` : ""}
+      ${f.setVolume && f.targets.length > 1 ? `<div class="ag-ef-row ag-pervol"><div class="ag-settx"><b>${esc(this._t("fldVolumePer"))}</b><small>${txt(this._t("fldVolumePerHint"))}</small></div>${this._toggle('data-wf="pervol"', f.perVolume, "fldVolumePer")}</div>` : ""}
       ${f.setVolume && f.perVolume && f.targets.length > 1 ? f.targets.map((id) => { const v = Math.round(Number(f.volumes?.[id] ?? f.volume) * 100); return volumeSlider(this.host._hass?.states?.[id]?.attributes?.friendly_name || id, `data-wf="pvol" data-ent="${esc(id)}"`, v); }).join("") : ""}`;
     return this._field("fldPlayers", this._combo(["media_player"], f, "fldSearchPlayer"))
       + this._field("fldTone", tone)
@@ -1608,7 +1608,7 @@ export class ActionsUi {
     if (DELAY_ZONES.includes(zone) && isShortTone(f.kind)) {
       // So lange wie die Verzögerung (1.19.0): ein Schalter; die feste Dauer gilt nur, wenn er aus ist
       const part = zone === "arming" ? "Arming" : "Entry";
-      const follow = `<div class="ag-ef-row ag-delayfollow"><div class="ag-settx"><b>${esc(this._t(`fldDelay${part}`))}</b><small>${esc(this._t(`fldDelay${part}Hint`, { n: fmtDur(this._delaySeconds(zone)) }))}</small></div>${this._toggle('data-wf="delay"', f.delay, `fldDelay${part}`)}</div>`;
+      const follow = `<div class="ag-ef-row ag-delayfollow"><div class="ag-settx"><b>${esc(this._t(`fldDelay${part}`))}</b><small>${txt(this._t(`fldDelay${part}Hint`, { n: fmtDur(this._delaySeconds(zone)) }))}</small></div>${this._toggle('data-wf="delay"', f.delay, `fldDelay${part}`)}</div>`;
       if (f.delay) return `${follow}<div class="ag-delayfixed"><span class="ag-num"><input type="number" disabled value="${esc(this._delaySeconds(zone))}" aria-label="${esc(this._t("fldPlayFor"))}"><span class="ag-t2">s</span></span></div><div class="ag-ef-h">${esc(this._t("fldDelayFixedHint"))}</div>`;
       return follow + this._playForFixed(f);
     }
@@ -1617,7 +1617,7 @@ export class ActionsUi {
 
   _playForFixed(f) {
     // Nach dem Quittieren gibt es "bis zum Deaktivieren" nicht: niemand deaktiviert danach, der Ton braucht eine Dauer
-    const until = baseZone(this.edit?.zone) !== "main" || isShortTone(f.kind) ? "" : `<div class="ag-ef-row"><div class="ag-settx"><b>${esc(this._t("fldPlayUntil"))}</b><small>${esc(this._t("fldPlayUntilHint"))}</small></div>${this._toggle('data-wf="until"', f.until, "fldPlayUntil")}</div>`;
+    const until = baseZone(this.edit?.zone) !== "main" || isShortTone(f.kind) ? "" : `<div class="ag-ef-row"><div class="ag-settx"><b>${esc(this._t("fldPlayUntil"))}</b><small>${txt(this._t("fldPlayUntilHint"))}</small></div>${this._toggle('data-wf="until"', f.until, "fldPlayUntil")}</div>`;
     if (f.until) return until;
     const quick = [10, 30, 60, 300].map((s) => `<button class="ag-chip ${Number(f.playSeconds) === s ? "on" : ""}" data-wf="playsecs" data-value="${s}">${esc(fmtDur(s))}</button>`).join("");
     return `<span class="ag-num"><input type="number" min="1" max="3600" data-wf="f" data-key="playSeconds" value="${esc(f.playSeconds)}" aria-label="${esc(this._t("fldPlayFor"))}"><span class="ag-t2">s</span></span>
@@ -1629,7 +1629,7 @@ export class ActionsUi {
     const [dt, dm] = this._ntDefaults(f);
     const notice = f.kind === "notice";
     const tokens = notice ? NOTICE_TOKENS[f.nKind] : NOTIFY_TOKENS;
-    const chips = tokens.map((tok) => `<button type="button" class="ag-chip" data-wf="ins" data-token="${esc(tok)}">${esc(tok)}<small>${esc(this._t(`ntTok_${tok.slice(1, -1)}`))}</small></button>`).join("");
+    const chips = tokens.map((tok) => `<button type="button" class="ag-chip" data-wf="ins" data-token="${esc(tok)}">${esc(tok)}<small>${txt(this._t(`ntTok_${tok.slice(1, -1)}`))}</small></button>`).join("");
     return `${notice || f.kind === "end" ? "" : `<div class="ag-t2">${esc(this._t("stepNotifyHint"))}</div>`}
       ${this._sec("chapNtContent", `${this._ef("fldNtTitle", `<input class="ag-input" data-wf="f" data-key="ntTitle" maxlength="100" value="${esc(f.ntTitle || dt)}" aria-label="${esc(this._t("fldNtTitle"))}">`, f.kind === "end" || notice ? "" : "fldNtTitleHint")}
       ${this._ef("fldNtMessage", `<textarea class="ag-input" rows="3" data-wf="f" data-key="ntMessage" maxlength="300" aria-label="${esc(this._t("fldNtMessage"))}">${esc(f.ntMessage || dm)}</textarea>`)}
@@ -1662,15 +1662,15 @@ export class ActionsUi {
     let body;
     if (!own) {
       body = globalTargets.length
-        ? `<small>${esc(this._t("fldNtTargetsDefault"))}</small><div class="ag-rpills">${globalTargets.map((x) => pill(x, false)).join("")}</div>`
+        ? `<small>${txt(this._t("fldNtTargetsDefault"))}</small><div class="ag-rpills">${globalTargets.map((x) => pill(x, false)).join("")}</div>`
         : `<small class="ag-warntext">${ic("alert", 14)} ${esc(this._t("ntNoneChosen"))}</small>`;
     } else {
       const free = services.filter((x) => !f.ntTargets.includes(x));
       body = `<div class="ag-rline"><select class="ag-input ag-rsel" data-wf="nt-tgt-add" aria-label="${esc(this._t("ntAdd"))}" ${free.length ? "" : "disabled"}>
           <option value="">${esc(this._t(free.length ? "ntAdd" : "ntAllChosen"))}</option>${free.map((x) => `<option value="${esc(x)}">${esc(short(x))}</option>`).join("")}</select></div>
-        ${f.ntTargets.length ? `<div class="ag-rpills">${f.ntTargets.map((x) => pill(x, true)).join("")}</div>` : `<small>${esc(this._t("fldNtTargetsEmpty"))}</small>`}`;
+        ${f.ntTargets.length ? `<div class="ag-rpills">${f.ntTargets.map((x) => pill(x, true)).join("")}</div>` : `<small>${txt(this._t("fldNtTargetsEmpty"))}</small>`}`;
     }
-    return this._sec("fldNtTargets", `<div class="ag-ef-row"><div class="ag-settx"><b>${esc(this._t("fldNtTargetsOwn"))}</b><small>${esc(this._t("fldNtTargetsOwnHint"))}</small></div>${this._toggle('data-wf="nt-tgt-own"', own, "fldNtTargetsOwn")}</div>${body}`);
+    return this._sec("fldNtTargets", `<div class="ag-ef-row"><div class="ag-settx"><b>${esc(this._t("fldNtTargetsOwn"))}</b><small>${txt(this._t("fldNtTargetsOwnHint"))}</small></div>${this._toggle('data-wf="nt-tgt-own"', own, "fldNtTargetsOwn")}</div>${body}`);
   }
 
   _ntDelivery(f) {
@@ -1684,9 +1684,9 @@ export class ActionsUi {
       return `<div class="ag-ef-row"><div class="ag-settx"><b>${esc(this._t(label))}</b><small class="${warn ? "ag-warntext" : ""}">${warn ? `${ic("alert", 14)} ` : ""}${esc(this._t(hint))}</small></div>${this._toggle(`data-wf="nt-btn" data-key="${key}"`, on, label)}</div>`;
     };
     return this._ntRecipients(f)
-      + this._sec("fldNtDelivery", `<div class="ag-ef-row"><div class="ag-settx"><b>${esc(this._t("ntCriticalShort"))}</b><small>${esc(this._t("fldNtCriticalHint"))}</small></div>${this._toggle('data-wf="nt-crit"', critical, "ntCriticalShort")}</div>
+      + this._sec("fldNtDelivery", `<div class="ag-ef-row"><div class="ag-settx"><b>${esc(this._t("ntCriticalShort"))}</b><small>${txt(this._t("fldNtCriticalHint"))}</small></div>${this._toggle('data-wf="nt-crit"', critical, "ntCriticalShort")}</div>
         ${critical ? volumeSlider(this._t("ntVolumeShort"), 'data-wf="nt-vol"', volume) : ""}
-        ${notice ? `<div class="ag-ef-row"><div class="ag-settx"><b>${esc(this._t("ntPersistent"))}</b><small>${esc(this._t("ntPersistentHint"))}</small></div>${this._toggle('data-wf="notice-persist"', f.ntPersistent, "ntPersistent")}</div>` : ""}`)
+        ${notice ? `<div class="ag-ef-row"><div class="ag-settx"><b>${esc(this._t("ntPersistent"))}</b><small>${txt(this._t("ntPersistentHint"))}</small></div>${this._toggle('data-wf="notice-persist"', f.ntPersistent, "ntPersistent")}</div>` : ""}`)
       + this._sec("fldNtClick", `<select class="ag-input" data-wf="nt-click" aria-label="${esc(this._t("fldNtClick"))}">${["log", "overview", "custom"].map((k) => `<option value="${k}" ${(f.ntClick || (notice ? "overview" : "log")) === k ? "selected" : ""}>${esc(this._t(`ntClick_${k}`))}</option>`).join("")}</select>
         ${f.ntClick === "custom" ? `<input class="ag-input ag-mono" data-wf="f" data-key="ntClickPath" value="${esc(f.ntClickPath || "")}" placeholder="/lovelace/alarm" aria-label="${esc(this._t("ntClick_custom"))}" autocapitalize="off" autocomplete="off" spellcheck="false">` : ""}`, "fldNtClickHint")
       + (end ? "" : this._sec("fldNtButtons", `${btn("open", "ntOpenAction", "ntOpenActionHint", false)}${btn("silence", "ntSilenceAction", "ntSilenceActionHint", true)}${btn("acknowledge", "ntAckAction", "ntAckActionHint", true)}${btn("disarm", "ntDisarmAction", "ntDisarmActionHint", true)}`));
@@ -1808,7 +1808,7 @@ export class ActionsUi {
     const gone = Boolean(f.hcId) && !this._hcItem(f.hcId);
     const options = `${gone ? `<option value="${esc(f.hcId)}" selected>${esc(this._t("fldHcGone"))}</option>` : ""}${items.map((i) => `<option value="${esc(i.id)}" ${i.id === f.hcId ? "selected" : ""}>${esc(i.name || i.url)}</option>`).join("")}`;
     const service = `<div class="ag-ef"><select class="ag-input" data-wf="hc-id" aria-label="${esc(this._t("fldHcService"))}">${options}</select></div>
-      ${gone ? `<div class="ag-ef"><small class="ag-err ag-block">${esc(this._t("fldHcGoneHint"))}</small></div>` : ""}
+      ${gone ? `<div class="ag-ef"><small class="ag-err ag-block">${txt(this._t("fldHcGoneHint"))}</small></div>` : ""}
       <div class="ag-ef"><button type="button" class="ag-link" data-wf="hc-open">${esc(this._t("fldHcOpen"))}</button></div>`;
     const suffix = `<div class="ag-ef"><input class="ag-input ag-mono" type="text" data-wf="hc-suffix" value="${esc(f.hcSuffix || "")}" placeholder="?state=fail&message=Alarm+triggered" maxlength="200" autocomplete="off" spellcheck="false" aria-label="${esc(this._t("fldHcSuffix"))}">
       <div class="ag-ef-h">${esc(this._t("fldHcSuffixHint"))}</div><div data-hcp="offer">${this._hcOfferHtml(f)}</div></div>`;
@@ -1818,7 +1818,7 @@ export class ActionsUi {
     // Nur im Ablauf des Alarms (1.80.0): Meldung wiederholen und die Lebenszeichen pausieren, beides bis der Alarm endet. Der Abstand der Wiederholung ist der des
     // Dienstes (nie einstellbar), damit beim Anbieter nichts angepasst werden muss.
     const every = fmtDur(this._hcItem(f.hcId)?.interval || 0);
-    const row = (key, attr, on) => `<div class="ag-ef-row"><div class="ag-settx"><b>${esc(this._t(key))}</b><small>${esc(this._t(`${key}Hint`, { every }))}</small></div>${this._toggle(attr, on, key)}</div>`;
+    const row = (key, attr, on) => `<div class="ag-ef-row"><div class="ag-settx"><b>${esc(this._t(key))}</b><small>${txt(this._t(`${key}Hint`, { every }))}</small></div>${this._toggle(attr, on, key)}</div>`;
     const hold = baseZone(this.edit?.zone) === "main"
       ? this._sec("fldHcWhile", `${row("fldHcRepeat", 'data-wf="hc-repeat"', f.hcRepeat)}${row("fldHcPause", 'data-wf="hc-pause"', f.hcPause)}`)
       : "";
@@ -1839,7 +1839,7 @@ export class ActionsUi {
       .map(([d, list]) => `<optgroup label="${esc(this._t(d === "scene" ? "grpScenes" : "grpScripts"))}">${list.map((e) => `<option value="${esc(e.id)}" ${f.targets[0] === e.id ? "selected" : ""}>${esc(e.name)}</option>`).join("")}</optgroup>`).join("");
     return this._field("fldSceneScript", options
       ? `<select class="ag-input" data-wf="scene" aria-label="${esc(this._t("fldSceneScript"))}"><option value="">${esc(this._t("fldChoose"))}</option>${options}</select>`
-      : `<div class="ag-t2 ag-small">${esc(this._t("fldNoEntities"))}</div>`);
+      : `<div class="ag-t2 ag-small">${txt(this._t("fldNoEntities"))}</div>`);
   }
 
   // Durchsuchbares Auswahlfeld (tippen filtert): Art und Aktion bei "Eigene Aktion"; die Listen sind lang
@@ -1851,9 +1851,9 @@ export class ActionsUi {
       : Object.keys(services[f.domain] || {}).map((s) => ({ value: s, label: this._serviceName(f.domain, s) }));
     items.sort((x, y) => x.label.localeCompare(y.label));
     const shown = items.filter((it) => !q || it.label.toLowerCase().includes(q) || it.value.toLowerCase().includes(q));
-    if (!shown.length) return `<div class="ag-t2 ag-small ag-combo-more">${esc(this._t("fldNoMatch"))}</div>`;
+    if (!shown.length) return `<div class="ag-t2 ag-small ag-combo-more">${txt(this._t("fldNoMatch"))}</div>`;
     const cur = key === "domain" ? f.domain : f.service;
-    return shown.map((it) => `<button type="button" class="ag-combo-item ${it.value === cur ? "cur" : ""}" role="option" data-wf="cb-pick" data-key="${key}" data-value="${esc(it.value)}"><span>${esc(it.label)}</span><small>${esc(key === "domain" ? it.value : `${f.domain}.${it.value}`)}</small></button>`).join("");
+    return shown.map((it) => `<button type="button" class="ag-combo-item ${it.value === cur ? "cur" : ""}" role="option" data-wf="cb-pick" data-key="${key}" data-value="${esc(it.value)}"><span>${esc(it.label)}</span><small>${txt(key === "domain" ? it.value : `${f.domain}.${it.value}`)}</small></button>`).join("");
   }
 
   _cbox(key, f, label) {

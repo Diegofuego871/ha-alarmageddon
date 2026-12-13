@@ -6,7 +6,7 @@
 // hervor, eine Meldung nennt das Ziel und bietet "Rückgängig" an (`ActionsUi._relocate`). Das Fenster rechnet nichts selbst: es fragt ActionsUi.
 
 const V = new URL(import.meta.url).search;
-const { ic, esc, iconTitle, MODE_ICON, MODE_KEY } = await import(`./common.js${V}`);
+const { ic, esc, txt, iconTitle, MODE_ICON, MODE_KEY } = await import(`./common.js${V}`);
 
 // Kapitel des Ablaufs und ihre Phasen (Schlüssel wie in ActionsUi.xfPhases)
 const CHAPTERS = [
@@ -95,7 +95,7 @@ export class XferUi {
         const inner = `${zone}:${i}`;
         // In die Gruppe nur, was dort erlaubt ist (nie eine Gruppe, nie "Quittieren")
         const body = a.zoneKinds(inner).includes(kind) ? this._list(inner, phase, kind) : "";
-        out.push(`<div class="ag-xf-grp"><div class="ag-xf-grp-h">${ic("repeat", 16)}<b>${esc(a.xfName(step))}</b><small>${esc(a.xfGroupSummary(step))}</small></div>${body}</div>`);
+        out.push(`<div class="ag-xf-grp"><div class="ag-xf-grp-h">${ic("repeat", 16)}<b>${esc(a.xfName(step))}</b><small>${txt(a.xfGroupSummary(step))}</small></div>${body}</div>`);
       } else {
         const self = this._isSelf(zone, i);
         out.push(`<div class="ag-xf-step ${self ? "self" : ""}">${esc(a.xfName(step))}${self ? `<span class="ag-xf-tag">${esc(this._t("xfSelf"))}</span>` : ""}</div>`);
@@ -116,7 +116,7 @@ export class XferUi {
       const n = this._count(a.steps(zone, mode));
       const here = from.trigger === mode && baseOf(from.zone) === zone;
       return `<div class="ag-xf-n"><span class="ag-xf-dot" style="--c:${PHASE_COLOR[k]}">${ic(PHASE_ICON[k], 16)}</span><div class="ag-xf-pw">
-        <button type="button" class="ag-xf-p ${on ? "on" : ""}" data-wf="xf-phase" data-phase="${k}" aria-expanded="${on}"><span class="ag-xf-p-t"><b>${esc(this._t(label))}</b><small>${esc(this._t(n === 1 ? "xfOne" : "xfMany", { n }))}${here ? ` · ${esc(this._t("xfHere"))}` : ""}</small></span>
+        <button type="button" class="ag-xf-p ${on ? "on" : ""}" data-wf="xf-phase" data-phase="${k}" aria-expanded="${on}"><span class="ag-xf-p-t"><b>${esc(this._t(label))}</b><small>${txt(this._t(n === 1 ? "xfOne" : "xfMany", { n }))}${here ? ` · ${esc(this._t("xfHere"))}` : ""}</small></span>
         <span class="ag-xf-chev ${on ? "open" : ""}">${ic("arrowDown", 18)}</span></button>${on ? this._list(zone, k, kind) : ""}</div></div>`;
     }).join("")}`).join("");
   }
@@ -153,14 +153,14 @@ export class XferUi {
     const nowPhase = a.xfPhases(this.s.from.trigger).find(([, zone]) => zone === baseOf(this.s.from.zone));
     const now = this._t("xfNow", { where: [this._modeLabel(this.s.from.trigger), nowPhase ? this._t(nowPhase[2]) : ""].filter(Boolean).join(" › ") });
     const target = this._target();
-    const note = !a.xfPhases(this.s.mode).some(([, zone]) => a.zoneKinds(zone).includes(f)) ? `<p class="ag-t2 ag-small">${esc(this._t("xfNone"))}</p>` : "";
+    const note = !a.xfPhases(this.s.mode).some(([, zone]) => a.zoneKinds(zone).includes(f)) ? `<p class="ag-t2 ag-small">${txt(this._t("xfNone"))}</p>` : "";
     const targetText = target
-      ? `${esc(this._t("xfTarget"))} <b>${esc(target.where)}</b> · ${esc(target.place)}${target.full ? `<small class="ag-xf-warn">${esc(this._t("xfFull"))}</small>` : ""}`
+      ? `${esc(this._t("xfTarget"))} <b>${esc(target.where)}</b> · ${esc(target.place)}${target.full ? `<small class="ag-xf-warn">${txt(this._t("xfFull"))}</small>` : ""}`
       : esc(this._t("xfPick"));
     this.host._setHtml(dlg, `<div class="ag-dlg-body ag-xf">${iconTitle("fileMove", "ag-tint ag-tint-xfer on", this._t("xfTitle"))}
-      <div class="ag-xf-what"><span class="ag-wf-icon k-${f}">${ic(a.xfIcon(step), 20)}</span><span><b>${esc(a.xfName(step))}</b><small>${esc(now)}</small></span></div>
+      <div class="ag-xf-what"><span class="ag-wf-icon k-${f}">${ic(a.xfIcon(step), 20)}</span><span><b>${esc(a.xfName(step))}</b><small>${txt(now)}</small></span></div>
       ${tabs}<div class="ag-xf-scroll"><div class="ag-xf-tree">${this._tree(f)}</div>${note}</div>
-      <div class="ag-xf-foot"><div class="ag-xf-target">${targetText}<small>${esc(this._t("xfEffect"))}</small></div>
+      <div class="ag-xf-foot"><div class="ag-xf-target">${targetText}<small>${txt(this._t("xfEffect"))}</small></div>
         <div class="ag-xf-btns"><button type="button" class="ag-btn" data-wf="xf-cancel">${esc(this._t("cancel"))}</button>
         <button type="button" class="ag-btn" data-wf="xf-copy" ${target?.copyOk ? "" : "disabled"}>${ic("copy", 18)}${esc(this._t("xfCopy"))}</button>
         <button type="button" class="ag-btn primary" data-wf="xf-move" ${target?.moveOk ? "" : "disabled"}>${ic("fileMove", 18)}${esc(this._t("xfMove"))}</button></div></div></div>`);

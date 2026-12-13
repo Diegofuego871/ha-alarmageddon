@@ -12,7 +12,7 @@
 // Die Daten kommen ausgewertet vom Server (healthcheck_log.py); hier wird nur gezeichnet. Die Ping-URL steht ganz in der Kachel "Dienst" (Ausnahme
 // vom Geheimnis-Grundsatz, Entscheid des Nutzers "Ganz zeigen"); das Protokoll selbst kennt sie nicht.
 const V = new URL(import.meta.url).search;
-const { copyBtn, errText, esc, fmtDur, ic, searchField } = await import(`./common.js${V}`);
+const { copyBtn, errText, esc, txt, fmtDur, ic, searchField } = await import(`./common.js${V}`);
 const { loaderStart } = await import(`./loader.js${V}`);
 const { SensorView } = await import(`./sensorview.js${V}`);
 const { applySuffix, suggest } = await import(`./healthcheck.js${V}`);
@@ -248,20 +248,20 @@ export class HealthLogView extends SensorView {
       service: known?.name || host,
     };
     const tiles = TABS.map((tab) => `<button type="button" class="ag-sv-tile ${tab === this.tab ? "on" : ""}" data-sv="tab" data-tab="${tab}" role="tab" aria-selected="${tab === this.tab}">
-        <span class="ag-sv-ti">${ic(TAB_ICON[tab], 22)}</span><span class="ag-sv-tx"><small>${esc(t(`hlTab_${tab}`))}</small><b>${esc(tileValue[tab])}</b></span></button>`).join("");
+        <span class="ag-sv-ti">${ic(TAB_ICON[tab], 22)}</span><span class="ag-sv-tx"><small>${txt(t(`hlTab_${tab}`))}</small><b>${esc(tileValue[tab])}</b></span></button>`).join("");
     // Bei nur einem Dienst gibt es nichts umzuschalten (Meldung des Nutzers 2026-11-22): Name ohne Pfeil, kein Menü
     const several = this.items.length > 1;
     const menu = !several ? "" : this.items.map((i) => {
       const s = this._state(i);
       const on = i.id === this.id;
       return `<button type="button" class="ag-hl-mi ${on ? "on" : ""}" role="option" aria-selected="${on}" data-sv="pick" data-id="${esc(i.id)}"><span class="ag-sv-dot ${s.state || "none"}"></span>
-        <span class="ag-hl-mt"><b>${esc(i.name || this._host(i))}</b><small>${esc([this._host(i), this._stateText(s)].filter(Boolean).join(" · "))}</small></span>${on ? ic("check", 20) : ""}</button>`;
+        <span class="ag-hl-mt"><b>${esc(i.name || this._host(i))}</b><small>${txt([this._host(i), this._stateText(s)].filter(Boolean).join(" · "))}</small></span>${on ? ic("check", 20) : ""}</button>`;
     }).join("");
     const body = this.tab === "service" ? this._serviceHtml(item, d, state) : this._chartHtml();
     this.host._setHtml(dlg, `<div class="ag-sv ag-hl" data-tab="${this.tab}" ${body.busy ? "data-busy" : ""}>
       <div class="ag-sv-fix">
         <div class="ag-sv-head"><span class="ag-oav ag-tint ag-tint-health on">${ic("heartPulse", 24)}</span>
-          <div class="ag-sv-ttl">${several ? `<button type="button" class="ag-hl-pick" data-sv="menu" aria-haspopup="listbox" aria-expanded="${this.menu}" title="${esc(t("hlSwitch"))}"><b>${esc(item.name || host)}</b>${ic("arrowDown", 18)}</button>` : `<span class="ag-hl-pick one"><b>${esc(item.name || host)}</b></span>`}<small>${esc(sub)}</small></div>
+          <div class="ag-sv-ttl">${several ? `<button type="button" class="ag-hl-pick" data-sv="menu" aria-haspopup="listbox" aria-expanded="${this.menu}" title="${esc(t("hlSwitch"))}"><b>${esc(item.name || host)}</b>${ic("arrowDown", 18)}</button>` : `<span class="ag-hl-pick one"><b>${esc(item.name || host)}</b></span>`}<small>${txt(sub)}</small></div>
           <span class="ag-sv-pill ${pill}">${esc(this._stateText({ state: state.state }))}</span>
           ${this._actsHtml(item)}
           ${several ? `<div class="ag-hl-menu" role="listbox" aria-label="${esc(t("hlSwitch"))}" ${this.menu ? "" : "hidden"}>${menu}</div>` : ""}</div>
@@ -691,7 +691,7 @@ export class HealthLogView extends SensorView {
         sort: { time: tt, event: what, result: res, ms: Number.isFinite(e.ms) ? e.ms : Infinity, by },
         hay: [what, res, time, by, this._dayLabel(new Date(tt)), this._clock(e.t), this._clockSec(e.t)],
         wide: (when) => `<tr data-kind="${e.kind}"><td>${esc(when)}</td><td><span class="ag-sv-ev">${dot}${esc(what)}</span></td><td>${esc(res)}</td><td>${esc(time)}</td><td>${tag}</td></tr>`,
-        narrow: (when) => `<tr data-kind="${e.kind}"><td>${esc(when)}</td><td><span class="ag-sv-ev">${dot}<span>${esc(what)}<small>${esc(e.ms === null || e.ms === undefined ? res : `${res} · ${time}`)}</small></span></span></td><td class="r">${tag}</td></tr>`,
+        narrow: (when) => `<tr data-kind="${e.kind}"><td>${esc(when)}</td><td><span class="ag-sv-ev">${dot}<span>${esc(what)}<small>${txt(e.ms === null || e.ms === undefined ? res : `${res} · ${time}`)}</small></span></span></td><td class="r">${tag}</td></tr>`,
       };
     });
   }

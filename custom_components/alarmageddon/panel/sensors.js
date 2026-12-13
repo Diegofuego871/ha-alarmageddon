@@ -3,7 +3,7 @@
 // Änderungen sind ein Entwurf mit "Abbrechen" und "Speichern" (Regel aus ha-device-panel).
 
 const V = new URL(import.meta.url).search;
-const { ic, esc, fmtDur, DC, MODE_KEY, MODE_ICON, OPTIONS, TYPES, DEFAULT_PRESETS, errText, sensorKind, sensorFilters, sensorArt, lockView, optionShown, perModeIcon, matchQuery, searchField, iconTitle, chapter } = await import(`./common.js${V}`);
+const { ic, esc, txt, fmtDur, DC, MODE_KEY, MODE_ICON, OPTIONS, TYPES, DEFAULT_PRESETS, errText, sensorKind, sensorFilters, sensorArt, lockView, optionShown, perModeIcon, matchQuery, searchField, iconTitle, chapter } = await import(`./common.js${V}`);
 const { loaderHtml, loaderStart } = await import(`./loader.js${V}`);
 
 const ALL_MODES = ["home", "away", "night"];
@@ -343,7 +343,7 @@ export class SensorsUi {
     // Reiter der Modi und "Immer aktiv" (Rauch, Wasser, Gas: gilt auch bei deaktivierter Anlage), jeder mit allen Einstellungen für sich
     const tabs = d.perMode ? h._segHtml("sen-mode", [...modes.map((m) => [`mt:${m}`, this._t(MODE_KEY[m]), MODE_ICON[m]]), ...(this.alwaysOn ? [["mt:always", this._t("wfAlways"), "flash"]] : [])], `mt:${this.mtab}`, "data-sen", "small ag-modeseg") : "";
     h._setHtml(bar, `<div class="ag-pmsw">${perModeIcon(d.perMode)}<button class="ag-toggle ${d.perMode ? "on" : ""}" data-sen="permode" role="switch" aria-checked="${d.perMode}" aria-label="${esc(this._t("senPerMode"))}"></button>
-      <div class="ag-settx"><b>${esc(this._t("senPerMode"))}</b><small>${esc(this._t(d.perMode ? "senPerModeOn" : "senPerModeHint"))}</small></div></div>${tabs}
+      <div class="ag-settx"><b>${esc(this._t("senPerMode"))}</b><small>${txt(this._t(d.perMode ? "senPerModeOn" : "senPerModeHint"))}</small></div></div>${tabs}
       ${d.perMode ? `<div class="ag-pmscope" style="flex-basis:100%;margin:0">${ic(this.mtab === "always" ? "flash" : MODE_ICON[this.mtab], 18)}${esc(this._t(this.mtab === "always" ? "pmScopeAlways" : "pmScope", { mode: this._t(MODE_KEY[this.mtab] || "wfAlways") }))}</div>` : ""}`);
     h._placePills();
   }
@@ -398,7 +398,7 @@ export class SensorsUi {
         body.push(`<tr class="grp"><td colspan="${modes.length + (nar ? 3 : 4) - (this.alwaysOn ? 0 : 1)}">${esc(area)} · ${rows.filter((x) => x.area === area).length}</td></tr>`);
       }
       const bits = this._bits(r);
-      body.push(`<tr class="ag-clickrow ${changed.has(r.id) ? "changed" : ""} ${this.detail === r.id ? "sel" : ""}" data-row="${esc(r.id)}"><td><div class="ag-nm">${nar ? "" : bits.av}<div>${esc(r.name)}${bits.ownDot}<small>${esc(bits.sub)}</small></div></div></td>
+      body.push(`<tr class="ag-clickrow ${changed.has(r.id) ? "changed" : ""} ${this.detail === r.id ? "sel" : ""}" data-row="${esc(r.id)}"><td><div class="ag-nm">${nar ? "" : bits.av}<div>${esc(r.name)}${bits.ownDot}<small>${txt(bits.sub)}</small></div></div></td>
         ${modes.map((m) => {
           if (this._passive(r.info)) return `<td class="z ${m === cur ? "cur" : ""}">${this._offBox(r.info)}</td>`;
           const on = d.zones[m].has(r.id);
@@ -471,7 +471,7 @@ export class SensorsUi {
       icon = inZone.length === 1 ? MODE_ICON[inZone[0]] : "shield";
       big = inZone.length ? this._t("scopeArmedIn", { modes: list(inZone) }) : this._t("scopeNever");
     }
-    return `<div class="ag-pmbanner">${ic(icon, 24)}<div><small>${esc(this._t("pmBannerAlways"))}</small><b>${esc(big)}</b>${notes.map((n) => `<span class="ag-pmnote">${esc(n)}</span>`).join("")}</div></div>`;
+    return `<div class="ag-pmbanner">${ic(icon, 24)}<div><small>${txt(this._t("pmBannerAlways"))}</small><b>${esc(big)}</b>${notes.map((n) => `<span class="ag-pmnote">${esc(n)}</span>`).join("")}</div></div>`;
   }
 
   // Reiter der Modi mit ungespeicherten Änderungen (für den Punkt am Reiter)
@@ -504,7 +504,7 @@ export class SensorsUi {
     const headTitle = useAlias ? alias : real;
     const headSecond = !alias ? "" : useAlias ? `<span class="ag-sv-real" data-real title="${esc(real)}">${esc(real)}</span>` : `<span class="ag-alias ag-sv-alias" data-alias>${esc(this._t("aliasQuoted", { name: alias }))}</span>`;
     const headChips = `<div class="ag-sv-meta">${[this._t(label), info.area, info.integration].filter(Boolean).map((p) => `<span class="ag-sv-mchip">${esc(p)}</span>`).join('<i aria-hidden="true"> · </i>')}</div>`;
-    const aliasRow = `<div class="ag-orow ag-aliasrow"><span class="ag-oav ${alias ? "on" : ""}">${ic("label", 20)}</span><span class="ag-tgap" aria-hidden="true"></span><div class="ag-otx"><b>${esc(this._t("aliasTitle"))}</b><small data-alias-value>${esc(alias ? this._t("aliasQuoted", { name: alias }) : this._t("aliasNone"))}</small></div>
+    const aliasRow = `<div class="ag-orow ag-aliasrow"><span class="ag-oav ${alias ? "on" : ""}">${ic("label", 20)}</span><span class="ag-tgap" aria-hidden="true"></span><div class="ag-otx"><b>${esc(this._t("aliasTitle"))}</b><small data-alias-value>${txt(alias ? this._t("aliasQuoted", { name: alias }) : this._t("aliasNone"))}</small></div>
       <button type="button" class="ag-iconbtn ag-pl-round ag-aliasbtn" data-sen="alias" data-ent="${esc(id)}" title="${esc(this._t("aliasEdit"))}" aria-label="${esc(this._t("aliasEdit"))}">${ic("pencil", 18)}</button></div>`;
     if (info.type === "lock") {
       // Schloss (1.149.0): nur Anzeigename, Zustand und der Hinweis "Nur Anzeige"; keine Optionen des Alarms
@@ -528,7 +528,7 @@ export class SensorsUi {
           <div class="ag-t2 ag-small" style="margin-top:8px">${esc(this._t("measureSheetHint"))}</div>
           <button class="ag-btn ag-senremove" data-sen="remove" data-ent="${esc(id)}" style="margin-top:16px">${ic("trash", 18)}${esc(this._t("removeSensor"))}</button></div>`;
     }
-    const entryRow = `<div class="ag-orow"><span class="ag-oav ${d.entrySensors.has(id) ? "on" : ""}">${ic("timer", 20)}</span><div class="ag-otx"><b>${esc(this._t("colEntry"))}</b><small>${esc(this._t("optEntryHint"))}</small></div>${this._entryToggle(r)}</div>`;
+    const entryRow = `<div class="ag-orow"><span class="ag-oav ${d.entrySensors.has(id) ? "on" : ""}">${ic("timer", 20)}</span><div class="ag-otx"><b>${esc(this._t("colEntry"))}</b><small>${txt(this._t("optEntryHint"))}</small></div>${this._entryToggle(r)}</div>`;
     const mode = this.sheetMode(id);
     const delayRow = d.entrySensors.has(id) && mode !== "always" ? this._delayRow(id, mode) : "";
     const modeName = mode === "always" ? this._t("wfAlways") : mode ? this._t(MODE_KEY[mode]) : "";
@@ -549,7 +549,7 @@ export class SensorsUi {
           ? `<button class="ag-origin own" data-sen="reset-opt" data-ent="${esc(id)}" data-key="${o.key}">${ic("undo", 14)} ${esc(this._t("originOwn"))} · ${esc(this._t("resetToPreset"))}</button>`
           : `<span class="ag-origin">${esc(o.key === "always_off" ? this._t("originDefaultOn") : this._t("originPreset", { type: typeLabel }))}</span>`);
       // Abhängiger Schalter (under, 1.89.0): eingerückt unter dem übergeordneten, erscheint nur, solange dieser an ist
-      return `<div class="ag-orow ${o.under ? "ag-osub" : ""}"><span class="ag-oav ${on ? "on" : ""}">${ic(o.icon, 20)}</span><div class="ag-otx"><b>${esc(title)}</b><small>${esc(o.text ?? this._t(o.hint))}</small>${origin}</div>
+      return `<div class="ag-orow ${o.under ? "ag-osub" : ""}"><span class="ag-oav ${on ? "on" : ""}">${ic(o.icon, 20)}</span><div class="ag-otx"><b>${esc(title)}</b><small>${txt(o.text ?? this._t(o.hint))}</small>${origin}</div>
         <button class="ag-toggle ${on ? "on" : ""}" data-sen="${mode ? "mopt" : "opt"}" ${mode ? `data-mode="${mode}"` : ""} data-ent="${esc(id)}" data-key="${o.key}" role="switch" aria-checked="${on}" aria-label="${esc(`${r.name}: ${title}`)}"></button></div>`;
     };
     // "Immer aktiv" ist eine Pille bei den Modi, darum keine eigene Zeile mehr in der Liste der Optionen
@@ -585,7 +585,7 @@ export class SensorsUi {
     else origin = `<span class="ag-origin">${esc(this._t("originSystem", { n: fmtDur(val) }))}</span>`;
     const own = ownMode || ownSensor;
     // Ohne Schalter: Leerraum an seiner Stelle, damit der Text in der Flucht der Zeilen mit Schalter steht (1.92.0, .ag-tgap)
-    return `<div class="ag-orow"><span class="ag-oav ${own ? "on" : ""}">${ic("timer", 20)}</span><span class="ag-tgap" aria-hidden="true"></span><div class="ag-otx"><b>${esc(this._t("senDelay"))}</b><small>${esc(this._t("senDelayHint"))}</small>${origin}</div>
+    return `<div class="ag-orow"><span class="ag-oav ${own ? "on" : ""}">${ic("timer", 20)}</span><span class="ag-tgap" aria-hidden="true"></span><div class="ag-otx"><b>${esc(this._t("senDelay"))}</b><small>${txt(this._t("senDelayHint"))}</small>${origin}</div>
       <span class="ag-num"><input type="number" min="0" max="3600" step="1" inputmode="numeric" data-sen="delay" ${mode ? `data-mode="${mode}"` : ""} data-ent="${esc(id)}" value="${esc(val)}" aria-label="${esc(`${this.host._name(id)}: ${this._t("senDelay")}`)}"><span class="ag-t2">${esc(this._t("seconds"))}</span></span></div>`;
   }
 
@@ -751,7 +751,7 @@ export class SensorsUi {
       const head = r.area !== area ? `<div class="ag-group-label" style="padding:8px 10px 2px">${esc((area = r.area))}</div>` : "";
       return `${head}<button class="ag-erow ${on ? "on" : ""}" data-sen="pick-toggle" data-ent="${esc(r.id)}" role="checkbox" aria-checked="${on}">
         <span class="ag-box ${on ? "on" : ""}">${on ? ic("check", 18) : ""}</span><span class="ag-av">${ic(icon, 18)}</span>
-        <span style="flex:1;min-width:0"><b style="font-weight:500">${esc(r.name)}</b><small class="ag-t2">${esc([this._t(label), r.info.integration].filter(Boolean).join(" · "))}</small></span></button>`;
+        <span style="flex:1;min-width:0"><b style="font-weight:500">${esc(r.name)}</b><small class="ag-t2">${txt([this._t(label), r.info.integration].filter(Boolean).join(" · "))}</small></span></button>`;
     }).join("");
   }
 
@@ -995,14 +995,14 @@ export class SensorsUi {
       const one = chosen.length === 1;
       const text = `${this._t(one ? "presetsApplyLoseOne" : "presetsApplyLose", { names: this._nameList(chosen) })}${rest.length ? ` ${this._t(rest.length === 1 ? "presetsApplyKeepOne" : "presetsApplyKeep", { names: this._nameList(rest) })}` : ""}`;
       return `<div class="ag-papplyrow chosen"><span class="ag-oav on">${ic("download", 20)}</span><div class="ag-settx"><b>${esc(this._t(one ? "presetsApplyChosenOne" : "presetsApplyChosen", { n: chosen.length, total: diffs.length }))}</b>
-        <small>${esc(text)}</small><small class="ag-unsaved">${esc(this._t("unsavedOne"))}</small></div>
+        <small>${txt(text)}</small><small class="ag-unsaved">${txt(this._t("unsavedOne"))}</small></div>
         <div class="ag-btnrow"><button class="ag-btn" data-sen="papply-discard">${ic("close", 18)}${esc(this._t("presetsApplyDiscard"))}</button><button class="ag-btn" data-sen="papply-open">${ic("pencil", 18)}${esc(this._t("presetsApplyChange"))}</button></div></div>`;
     }
     // Offene Änderungen der Seite Sensoren: erst speichern oder verwerfen (ihr Entwurf trägt die eigenen Werte und schriebe sie sonst zurück)
     const busy = this.dirtyCount() > 0;
     const hint = busy ? this._t("presetsApplyBusy") : !diffs.length ? this._t("presetsApplyNone")
       : this._t(diffs.length === 1 ? "presetsApplyHintOne" : "presetsApplyHint", { count: diffs.length });
-    return `<div class="ag-papplyrow ${diffs.length ? "" : "none"}"><span class="ag-oav">${ic("download", 20)}</span><div class="ag-settx"><b>${esc(this._t("presetsApplyTitle"))}</b><small class="${busy ? "ag-warntext" : ""}">${esc(hint)}</small></div>
+    return `<div class="ag-papplyrow ${diffs.length ? "" : "none"}"><span class="ag-oav">${ic("download", 20)}</span><div class="ag-settx"><b>${esc(this._t("presetsApplyTitle"))}</b><small class="${busy ? "ag-warntext" : ""}">${txt(hint)}</small></div>
       <div class="ag-btnrow"><button class="ag-btn" data-sen="papply-open" ${busy || !diffs.length ? "disabled" : ""}>${ic("download", 18)}${esc(this._t("presetsApplyBtn", { count: diffs.length }))}</button></div></div>`;
   }
 
@@ -1062,7 +1062,7 @@ export class SensorsUi {
           <span class="ag-papply-val"><span class="ag-papply-old">${esc(onOff(c.from))}</span>${ic("chevRight", 14)}<span class="ag-papply-new">${esc(onOff(c.to))}</span></span></div>`).join("")
           + r.keep.map((k) => `<div class="ag-papply-keep">${ic("check", 14)}${k.scope ? `<span class="ag-papply-mode">${esc(modeName(k.scope))}</span>` : ""}${esc(this._t("papplyKeepDelay", { seconds: k.seconds }))}</div>`).join("");
         html += `<div class="ag-papply-row ${on ? "" : "off"}" data-key="${esc(r.key)}"><button class="ag-papply-hit" data-sen="papply-toggle" data-key="${esc(r.key)}" role="checkbox" aria-checked="${on}" aria-label="${esc(`${r.name} (${r.system})`)}">${this._box(on ? "on" : "")}<span class="ag-av">${ic(dcIcon, 18)}</span>
-          <span class="ag-papply-name"><b>${esc(r.name)}</b><small>${esc(`${r.info.area || this._t("noArea")} · ${r.system}`)}</small></span></button><div class="ag-papply-chgs">${chg}</div></div>`;
+          <span class="ag-papply-name"><b>${esc(r.name)}</b><small>${txt(`${r.info.area || this._t("noArea")} · ${r.system}`)}</small></span></button><div class="ag-papply-chgs">${chg}</div></div>`;
       }
     }
     return html;

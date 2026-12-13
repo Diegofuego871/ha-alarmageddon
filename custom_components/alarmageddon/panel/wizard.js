@@ -6,7 +6,7 @@
 // "Weiter" speichert den Schritt; der Server merkt sich den Schritt, damit es nach "Später" genau dort weitergeht.
 
 const V = new URL(import.meta.url).search;
-const { ic, esc, onceBtn, DC, DEFAULT_PRESETS, OPENINGS, MOTION, AIR, measureKind, MODE_KEY, MODE_ICON, errText, matchQuery, searchField, rowIcon, iconTitle, askHtml } = await import(`./common.js${V}`);
+const { ic, esc, txt, onceBtn, DC, DEFAULT_PRESETS, OPENINGS, MOTION, AIR, measureKind, MODE_KEY, MODE_ICON, errText, matchQuery, searchField, rowIcon, iconTitle, askHtml } = await import(`./common.js${V}`);
 const { NOTIFY_ICON, NOTIFY_TONE } = await import(`./notify.js${V}`);
 const { celebrate, chipSvg } = await import(`./celebrate.js${V}`);
 
@@ -517,9 +517,9 @@ export class WizardUi {
       const dot = step === "welcome" ? ic(state === "done" ? "check" : "wand", 16) : step === "done" ? ic("check", 16) : state === "done" ? ic("check", 16) : String(this.number(step));
       const sub = state === "done" && step !== "welcome" ? this._summary(step) : step === "monitor" && state === "todo" ? this._t("wzOnlyFitting") : "";
       return `<li class="${state} ${step === "monitor" ? "opt" : ""}"><button type="button" data-wz="goto" data-step="${step}" ${i <= idx ? "" : "disabled"}><span class="ag-wz-dot">${dot}</span>
-        <span class="ag-wz-st"><b>${esc(this._t(`wzS_${step}`))}</b>${sub ? `<small>${esc(sub)}</small>` : ""}</span></button></li>`;
+        <span class="ag-wz-st"><b>${esc(this._t(`wzS_${step}`))}</b>${sub ? `<small>${txt(sub)}</small>` : ""}</span></button></li>`;
     };
-    return `<div class="ag-wz-brand"><img src="/alarmageddon_icon.png" alt="" width="40" height="40"><div><b>${esc(this._t("wzSetup"))}</b><small>${esc(this._t("wzSystem", { name: this.system?.title || "" }))}</small></div></div>
+    return `<div class="ag-wz-brand"><img src="/alarmageddon_icon.png" alt="" width="40" height="40"><div><b>${esc(this._t("wzSetup"))}</b><small>${txt(this._t("wzSystem", { name: this.system?.title || "" }))}</small></div></div>
       <ol class="ag-wz-steps">${list.map(item).join("")}</ol>
       <div class="ag-wz-sidefoot">${ic("check", 16)}<span>${esc(this._t("wzSavedHint"))}</span></div>`;
   }
@@ -598,7 +598,7 @@ export class WizardUi {
     slot.querySelector(".ag-wz-quick")?.remove();
     const head = slot.querySelector(".ag-wf-head");
     if (!head) return;
-    head.insertAdjacentHTML("afterend", `<div class="ag-wz-quick"><small>${esc(this._t("wzQuick"))}</small>
+    head.insertAdjacentHTML("afterend", `<div class="ag-wz-quick"><small>${txt(this._t("wzQuick"))}</small>
       <button class="ag-chip" data-wz="quick" data-q="siren">${ic("plus", 16)}${esc(this._t("wzQuickSiren"))}</button>
       <button class="ag-chip" data-wz="quick" data-q="sound">${ic("plus", 16)}${esc(this._t("wzQuickSound"))}</button></div>`);
   }
@@ -607,7 +607,7 @@ export class WizardUi {
     const narrow = this.host.hasAttribute("narrow");
     const steps = this._numbered();
     const tiles = WZ_STEPS.filter((x) => x !== "welcome" && x !== "done").map((x) => `<div class="ag-card ag-wz-tile ${steps.includes(x) ? "" : "dim"}"><span class="ag-oav">${ic({ modes: "shieldAway", sensors: "sensor", presets: "tune", zones: "door", code: "key", notify: "bell", actions: "power", monitor: "eye" }[x], 22)}</span>
-      <div><span class="ag-wz-num">${esc(this._t("wzStepNo", { n: this.number(x) }))}${x === "monitor" ? ` · ${esc(this._t("wzIfFitting"))}` : ""}</span><b>${esc(this._t(`wzS_${x}`))}</b><small>${esc(this._t(`wzW_${x}`))}</small></div></div>`).join("");
+      <div><span class="ag-wz-num">${esc(this._t("wzStepNo", { n: this.number(x) }))}${x === "monitor" ? ` · ${esc(this._t("wzIfFitting"))}` : ""}</span><b>${esc(this._t(`wzS_${x}`))}</b><small>${txt(this._t(`wzW_${x}`))}</small></div></div>`).join("");
     const facts = `<div class="ag-wz-facts"><span>${ic("clock", 16)}${esc(this._t("wzFactTime"))}</span><span>${ic("check", 16)}${esc(this._t("wzFactSaved"))}</span><span>${ic("undo", 16)}${esc(this._t("wzFactChange"))}</span></div>`;
     return `${narrow ? facts : `<div class="ag-wz-hero"><img src="/alarmageddon_icon.png" alt="" width="86" height="86">${facts}</div>`}
       <div class="ag-wz-grid">${tiles}</div>${this._info("info", this._t("wzLimits"))}`;
@@ -629,9 +629,9 @@ export class WizardUi {
     const h = this.host;
     const d = h.systemUi.ensureDraft();
     if (!d) return "";
-    const row = (attrs, on, icon, title, hint, tone = "") => `<div class="ag-orow ag-moderow"><span class="ag-oav ${tone ? `ag-tint ag-tint-${tone}` : ""} ${on ? "on" : ""}">${ic(icon, 20)}</span><div class="ag-otx"><b>${esc(title)}</b><small>${esc(hint)}</small></div>${this._toggle(on, attrs, title)}</div>`;
+    const row = (attrs, on, icon, title, hint, tone = "") => `<div class="ag-orow ag-moderow"><span class="ag-oav ${tone ? `ag-tint ag-tint-${tone}` : ""} ${on ? "on" : ""}">${ic(icon, 20)}</span><div class="ag-otx"><b>${esc(title)}</b><small>${txt(hint)}</small></div>${this._toggle(on, attrs, title)}</div>`;
     const modes = ALL_MODES.map((m) => row(`data-wz="mode" data-mode="${m}"`, d.modes[m], MODE_ICON[m], this._t(MODE_KEY[m]), this._t(`wzMode_${m}`), "alarm")).join("");
-    const none = !ALL_MODES.some((m) => d.modes[m]) ? `<small class="ag-err">${esc(this._t("sysModesNone"))}</small>` : "";
+    const none = !ALL_MODES.some((m) => d.modes[m]) ? `<small class="ag-err">${txt(this._t("sysModesNone"))}</small>` : "";
     // Messwerte überwachen (1.181.0): immer da, auch ohne passende Messwerte (dann mit Hinweis); nur eingeschaltet folgt der Schritt "Überwachung"
     const noMeasures = this.measures && !Object.keys(this.measures).length ? ` ${this._t("wzMonNoneFound")}` : "";
     const monitor = row('data-wz="monitor"', d.monitor, "eye", this._t("wzMonTitle"), `${this._t("wzMonHint")}${noMeasures}`, "monitor");
@@ -694,7 +694,7 @@ export class WizardUi {
           const head = r.area !== area ? `<div class="ag-group-label">${esc((area = r.area))}</div>` : "";
           return `${head}<button class="ag-erow ${on ? "on" : ""}" data-wz="pick" data-ent="${esc(r.id)}" role="checkbox" aria-checked="${on}">
             <span class="ag-box ${on ? "on" : ""}">${on ? ic("check", 18) : ""}</span><span class="ag-av">${ic(icon, 18)}</span>
-            <span style="flex:1;min-width:0"><b style="font-weight:500">${esc(r.name)}</b><small class="ag-t2">${esc(sub.filter(Boolean).join(" · "))}</small></span></button>`;
+            <span style="flex:1;min-width:0"><b style="font-weight:500">${esc(r.name)}</b><small class="ag-t2">${txt(sub.filter(Boolean).join(" · "))}</small></span></button>`;
         }).join("");
     return `<div class="ag-wz-tools"><label class="list-search">${ic("search", 18)}<input type="search" data-wz="q" placeholder="${esc(this._t("search"))}" value="${esc(this.q)}" aria-label="${esc(this._t("search"))}">
           <button type="button" class="ag-clear" data-wz="q-clear" aria-label="${esc(this._t("clearSearch"))}" ${this.q ? "" : "hidden"}>${ic("close", 16)}</button></label>
@@ -736,8 +736,8 @@ export class WizardUi {
     const first = modes.includes("away") ? "away" : modes[0] || "away";
     const entries = [...new Set(modes.map((m) => d.per[m].entry_delay))];
     // Symbole wie unter Konfiguration › Anlage › Zeiten (1.90.0)
-    const exitRow = modes.includes("away") ? `<div class="ag-setrow">${rowIcon("timer", true, "ag-tint ag-tint-exit")}<div class="ag-settx"><b>${esc(this._t("wzExit", { mode: this._t("modeAway") }))}</b><small>${esc(this._t("wzExitHint"))}</small></div>${num("exit", d.per.away.exit_delay, bad.has("away.exit_delay"))}</div>` : "";
-    const entryRow = `<div class="ag-setrow">${rowIcon("doorOpen", true, "ag-tint ag-tint-entry")}<div class="ag-settx"><b>${esc(this._t("wzEntry"))}</b><small>${esc(this._t("wzEntryHint"))}${entries.length > 1 ? ` ${esc(this._t("wzEntryMixed"))}` : ""}</small></div>${num("entry", d.per[first].entry_delay, modes.some((m) => bad.has(`${m}.entry_delay`)))}</div>`;
+    const exitRow = modes.includes("away") ? `<div class="ag-setrow">${rowIcon("timer", true, "ag-tint ag-tint-exit")}<div class="ag-settx"><b>${esc(this._t("wzExit", { mode: this._t("modeAway") }))}</b><small>${txt(this._t("wzExitHint"))}</small></div>${num("exit", d.per.away.exit_delay, bad.has("away.exit_delay"))}</div>` : "";
+    const entryRow = `<div class="ag-setrow">${rowIcon("doorOpen", true, "ag-tint ag-tint-entry")}<div class="ag-settx"><b>${esc(this._t("wzEntry"))}</b><small>${txt(this._t("wzEntryHint"))}${entries.length > 1 ? ` ${esc(this._t("wzEntryMixed"))}` : ""}</small></div>${num("entry", d.per[first].entry_delay, modes.some((m) => bad.has(`${m}.entry_delay`)))}</div>`;
     return `${this._entryHtml()}${this._info("doorOpen", this._t("wzEntryInfo"))}${this._chap(this._t("chapTimes"), `<div class="ag-card ag-setlist">${exitRow}${entryRow}</div>`)}`;
   }
 
@@ -758,7 +758,7 @@ export class WizardUi {
       const [icon, label] = DC[h._sensor(id).device_class] || ["sensor", "dcOther"];
       // Symbol der Sensorart zuerst (1.91.0, wie in der Sensortabelle), blau, wenn der Sensor der Eingang ist
       return `<div class="ag-setrow ag-wz-sw ag-wz-entry">${rowIcon(icon, on)}${this._toggle(on, `data-wz="entry-sensor" data-ent="${esc(id)}" ${ok || on ? "" : "disabled"}`, `${h._name(id)}: ${this._t("colEntry")}`)}
-        <div class="ag-settx"><b>${esc(h._name(id))}</b><small>${esc(ok ? this._t(label) : this._t("entryHint"))}</small></div></div>`;
+        <div class="ag-settx"><b>${esc(h._name(id))}</b><small>${txt(ok ? this._t(label) : this._t("entryHint"))}</small></div></div>`;
     }).join("");
     return this._chap(this._t("colEntry"), `<div class="ag-card ag-setlist">${rows}</div>`, this._t("wzEntryPick"));
   }
@@ -800,26 +800,26 @@ export class WizardUi {
       const free = services.filter((x) => !chosen.includes(x));
       const pills = chosen.map((x) => `<span class="ag-rpill ${services.includes(x) ? "" : "gone"}">${ic("bell", 14)}<span>${esc(short(x))}</span><button type="button" class="ag-rx" data-wz="target-del" data-key="${key}" data-target="${esc(x)}" aria-label="${esc(this._t("ntRemove", { name: short(x) }))}">${ic("close", 14)}</button></span>`).join("");
       const select = services.length ? `<select class="ag-input ag-rsel" data-wz="target-add" data-key="${key}" aria-label="${esc(this._t("ntAdd"))}" ${free.length ? "" : "disabled"}><option value="">${esc(this._t(free.length ? "ntAdd" : "ntAllChosen"))}</option>${free.map((x) => `<option value="${esc(x)}">${esc(short(x))}</option>`).join("")}</select>`
-        : `<div class="ag-t2 ag-small">${esc(this._t("ntNoServices"))}</div>`;
+        : `<div class="ag-t2 ag-small">${txt(this._t("ntNoServices"))}</div>`;
       const none = !chosen.length && services.length ? `<small class="ag-warntext">${ic("alert", 14)} ${esc(this._t("ntNoneChosen"))}</small>` : "";
       // Symbol oben links wie unter Konfiguration › Benachrichtigungen (1.91.0): Glocke für die Alarme, Zahnrad für die Wartung
-      return `<div class="ag-setrow ag-recip" data-group="${key}">${rowIcon(key === "alarm_targets" ? "bell" : "cog", true, `ag-ntone ${key === "alarm_targets" ? "fault" : "maint"}`)}<div class="ag-settx"><b>${esc(this._t(title))}</b><small>${esc(this._t(hint))}</small><div class="ag-rline">${select}</div>${pills ? `<div class="ag-rpills">${pills}</div>` : ""}${none}</div></div>`;
+      return `<div class="ag-setrow ag-recip" data-group="${key}">${rowIcon(key === "alarm_targets" ? "bell" : "cog", true, `ag-ntone ${key === "alarm_targets" ? "fault" : "maint"}`)}<div class="ag-settx"><b>${esc(this._t(title))}</b><small>${txt(this._t(hint))}</small><div class="ag-rline">${select}</div>${pills ? `<div class="ag-rpills">${pills}</div>` : ""}${none}</div></div>`;
     };
     // Seit 1.91.0 (Wunsch des Nutzers 2026-11-25: "zuerst das Icon, dann der Schalter, dann der Text", "mit den gleichen Icons wie in den
     // Einstellungen"): Zeilen wie überall, das Symbol in der Farbe der Gruppe (Störung rot, Wartung orange), grau, solange die Meldung aus ist
     const kind = (key) => {
       const on = d.types[key]?.enabled !== false;
       return `<div class="ag-setrow ag-wz-kind ${on ? "" : "off"}" data-kind="${key}">${rowIcon(NOTIFY_ICON[key], on, `ag-ntone ${NOTIFY_TONE[key]}`)}${this._toggle(on, `data-wz="kind" data-kind="${key}"`, this._t(`ntT_${key}`))}
-        <div class="ag-settx"><b>${esc(this._t(`ntT_${key}`))}</b><small>${esc(this._t(`ntH_${key}`))}</small></div></div>`;
+        <div class="ag-settx"><b>${esc(this._t(`ntT_${key}`))}</b><small>${txt(this._t(`ntH_${key}`))}</small></div></div>`;
     };
     // Die Alarmmeldung ist immer an: an der Stelle des Schalters ein Schloss
     const alarm = `<div class="ag-setrow ag-wz-kind" data-kind="triggered">${rowIcon("alert", true, "ag-ntone fault")}<span class="ag-wz-lock" title="${esc(this._t("wzKindAlarmHint"))}">${ic("lockClosed", 20)}</span>
-      <div class="ag-settx"><b>${esc(this._t("ntT_triggered"))}</b><small>${esc(this._t("wzKindAlarmHint"))}</small></div></div>`;
+      <div class="ag-settx"><b>${esc(this._t("ntT_triggered"))}</b><small>${txt(this._t("wzKindAlarmHint"))}</small></div></div>`;
     // Je eine Testmeldung an die Empfänger von Alarmen und von Wartungsmeldungen (Wunsch des Nutzers 2026-11-20, 11:40: sie können verschieden sein)
     const test = `<div class="ag-wz-testbtns">${this._groupTestBtn("alarm", "wzTestBtnAlarm", (d.alarm_targets || []).length)}${this._groupTestBtn("maintenance", "wzTestBtnMaint", (d.maintenance_targets || []).length)}</div>`;
     return `${h.groups.wizardRowHtml()}${this._chap(this._t("wzRecipients"), `<div class="ag-card ag-setlist">${group("alarm_targets", "ntAlarmTargets", "ntAlarmTargetsHint")}${group("maintenance_targets", "ntMaintTargets", "ntMaintTargetsHint")}</div>`, this._t("wzRecipientsHint"))}
       ${this._chap(this._t("wzKinds"), `<div class="ag-card ag-setlist ag-wz-kinds">${alarm}${KINDS.map(kind).join("")}</div><p class="ag-chap-h ag-wz-note">${esc(this._t("wzArmedNote"))}</p>`)}
-      ${this._chap(this._t("wzTestChap"), `<div class="ag-card ag-setlist"><div class="ag-setrow ag-wz-testrow">${rowIcon("cellphoneCheck")}<div class="ag-settx"><b>${esc(this._t("wzTestTitle"))}</b><small>${esc(this._t("wzTestHint"))}</small></div>${test}</div></div>`)}`;
+      ${this._chap(this._t("wzTestChap"), `<div class="ag-card ag-setlist"><div class="ag-setrow ag-wz-testrow">${rowIcon("cellphoneCheck")}<div class="ag-settx"><b>${esc(this._t("wzTestTitle"))}</b><small>${txt(this._t("wzTestHint"))}</small></div>${test}</div></div>`)}`;
   }
 
   // Messwerte der Überwachung, die gewählt sind (Entwurf der Sensoren, sonst gespeichert)
@@ -855,7 +855,7 @@ export class WizardUi {
     return rows.map((r) => {
       const [icon, label] = DC[r.info.device_class] || ["gauge", "dcOther"];
       const head = r.area !== area ? `<div class="ag-group-label">${esc((area = r.area))}</div>` : "";
-      const text = `<span class="ag-av">${ic(icon, 18)}</span><span class="ag-wz-mtx"><b>${esc(r.name)}</b><small class="ag-t2">${esc([this._t(label), r.info.integration].filter(Boolean).join(" · "))}</small></span><span class="ag-wz-mval">${esc(this._monValue(r.id))}</span>`;
+      const text = `<span class="ag-av">${ic(icon, 18)}</span><span class="ag-wz-mtx"><b>${esc(r.name)}</b><small class="ag-t2">${txt([this._t(label), r.info.integration].filter(Boolean).join(" · "))}</small></span><span class="ag-wz-mval">${esc(this._monValue(r.id))}</span>`;
       if (pick) {
         const on = this.pick.sel.has(r.id);
         return `${head}<button class="ag-erow ${on ? "on" : ""}" data-wz="mpick-toggle" data-ent="${esc(r.id)}" role="checkbox" aria-checked="${on}"><span class="ag-box ${on ? "on" : ""}">${on ? ic("check", 18) : ""}</span>${text}</button>`;
@@ -874,7 +874,7 @@ export class WizardUi {
 
   _monListHtml() {
     const ids = [...this._monChosen()];
-    return this._monRows(ids, this.mq, this.mf, false) || `<div class="ag-t2 ag-small ag-wz-mnone">${esc(this._t("pickNone"))}</div>`;
+    return this._monRows(ids, this.mq, this.mf, false) || `<div class="ag-t2 ag-small ag-wz-mnone">${txt(this._t("pickNone"))}</div>`;
   }
 
   _monitorHtml() {
@@ -885,10 +885,10 @@ export class WizardUi {
     if (!chosen.some((id) => this.mf === "all" || measureKind(this._monInfo(id).device_class) === this.mf)) this.mf = "all";
     const add = `<button class="ag-btn" data-wz="mpick-open" ${this.busy || !free ? "disabled" : ""}>${ic("plus", 18)}${esc(this._t("wzMonAdd"))}</button>`;
     // Symbol der Messwerte wie in der Sensortabelle (1.91.0); die leere Liste zeigt es nicht noch einmal
-    const head = `<div class="ag-wz-mtitle">${rowIcon("gauge", chosen.length > 0)}<div class="ag-settx"><b>${esc(this._t("wzMonSensors"))}</b><small>${esc(this._t("wzMonSensorsHint"))}</small></div></div>`;
+    const head = `<div class="ag-wz-mtitle">${rowIcon("gauge", chosen.length > 0)}<div class="ag-settx"><b>${esc(this._t("wzMonSensors"))}</b><small>${txt(this._t("wzMonSensorsHint"))}</small></div></div>`;
     // Leer: nur der Hinweis mit dem Knopf. Mit Messwerten: Knopf oben rechts, darunter Suche, Filter und die Liste fester Höhe
     const body = !chosen.length
-      ? `${head}<div class="ag-wz-mempty"><div><b>${esc(this._t("wzMonEmpty"))}</b><small>${esc(this._t("wzMonEmptyHint", { n: free }))}</small></div>${add}</div>`
+      ? `${head}<div class="ag-wz-mempty"><div><b>${esc(this._t("wzMonEmpty"))}</b><small>${txt(this._t("wzMonEmptyHint", { n: free }))}</small></div>${add}</div>`
       : `<div class="ag-wz-mhead">${head}${add}</div>
         <div class="ag-wz-tools ag-wz-mtools">${searchField("data-wz", "mon-q", this.mq, this._t("search"), this._t("clearSearch"))}<div class="ag-wz-chips">${this._monChips(chosen, this.mf, "mon-filter")}</div>
           <span class="ag-wz-count">${esc(this._t("wzMonCount", { n: chosen.length }))}</span></div>
@@ -1034,7 +1034,7 @@ export class WizardUi {
     const s = this.system;
     const icons = { modes: "shieldAway", zones: "sensor", presets: "tune", code: "key", notify: "bell", actions: "power", monitor: "eye" };
     const rows = ["modes", "zones", "presets", "code", "notify", "actions", ...(this.steps().includes("monitor") ? ["monitor"] : [])].map((step) => `<div class="ag-setrow"><span class="ag-oav on ${{ modes: "ag-tint ag-tint-alarm", code: "ag-tint ag-tint-codes", monitor: "ag-tint ag-tint-monitor" }[step] || ""}">${ic(icons[step], 20)}</span>
-      <div class="ag-settx"><b>${esc(this._t(`wzS_${step === "zones" ? "sensors" : step}`))}</b><small>${esc(this._summary(step))}</small></div><button class="ag-link" data-wz="goto" data-step="${step}">${esc(this._t("wzChange"))}</button></div>`).join("");
+      <div class="ag-settx"><b>${esc(this._t(`wzS_${step === "zones" ? "sensors" : step}`))}</b><small>${txt(this._summary(step))}</small></div><button class="ag-link" data-wz="goto" data-step="${step}">${esc(this._t("wzChange"))}</button></div>`).join("");
     const trig = h.actions.trigger;
     // Wie jeder Play-Knopf (Vorgabe des Nutzers 2026-11-17): rot mit Stopp, solange der Test läuft; ohne Aktionen gesperrt
     const running = Boolean(s.workflow_running && s.workflow_test);
@@ -1047,7 +1047,7 @@ export class WizardUi {
     const testHint = this._t(steps ? (per ? "wzTestActionsHint" : "wzTestActionsHintAll") : per ? "wzTestActionsNone" : "wzTestActionsNoneAll", mode);
     const msgRow = (group, title) => {
       const targets = (h._data?.notify?.[group === "alarm" ? "alarm_targets" : "maintenance_targets"] || []).map(short).join(", ");
-      return `<div class="ag-setrow">${rowIcon(group === "alarm" ? "bell" : "cog", true, `ag-ntone ${group === "alarm" ? "fault" : "maint"}`)}<div class="ag-settx"><b>${esc(this._t(title))}</b><small>${esc(targets ? this._t("wzTestMsgHint", { targets }) : this._t("wzSumNoTargets"))}</small></div>${this._groupTestBtn(group, "ntTestType", targets)}</div>`;
+      return `<div class="ag-setrow">${rowIcon(group === "alarm" ? "bell" : "cog", true, `ag-ntone ${group === "alarm" ? "fault" : "maint"}`)}<div class="ag-settx"><b>${esc(this._t(title))}</b><small>${txt(targets ? this._t("wzTestMsgHint", { targets }) : this._t("wzSumNoTargets"))}</small></div>${this._groupTestBtn(group, "ntTestType", targets)}</div>`;
     };
     const ready = (s.modes || []).map((m) => {
       const open = [...h._blocking(s, m), ...h._unreachable(s, m)]; // offen oder nicht erreichbar (1.87.0)
@@ -1055,15 +1055,15 @@ export class WizardUi {
     }).join("");
     // Nur zur Information, keine Kacheln (sie verleiteten zum Klicken): je Funktion, was sie tut und wo sie steht; unten ein Knopf, der den
     // Assistenten abschliesst und Konfiguration › Anlage öffnet
-    const more = MORE.map(([icon, tint, title, text, where, go]) => `<div class="ag-setrow ag-wz-morerow">${rowIcon(icon, true, `ag-tint ag-tint-${tint} ag-wz-moreic`)}<div class="ag-settx"><b>${esc(this._t(title))}</b><small>${esc(this._t(text))}</small>
+    const more = MORE.map(([icon, tint, title, text, where, go]) => `<div class="ag-setrow ag-wz-morerow">${rowIcon(icon, true, `ag-tint ag-tint-${tint} ag-wz-moreic`)}<div class="ag-settx"><b>${esc(this._t(title))}</b><small>${txt(this._t(text))}</small>
       <small class="ag-wz-where">${ic("info", 13)}${esc(this._t(where))}</small></div>${go ? `<div class="ag-wf-btns ag-wz-gowrap"><button class="ag-iconbtn ag-wz-go" data-wz="more-go" data-go="${go}" ${this.busy ? "disabled" : ""} aria-label="${esc(this._t("wzMoreGo", { name: this._t(title) }))}" title="${esc(this._t("wzMoreGo", { name: this._t(title) }))}">${ic("chevRight", 18)}</button></div>` : ""}</div>`).join("");
     return `<div class="ag-card ag-setlist ag-wz-sum">${rows}</div>
       ${this._chap(this._t("wzTry"), `<div class="ag-card ag-setlist">
-        <div class="ag-setrow">${rowIcon("power", true, "ag-ntone fault")}<div class="ag-settx"><b>${esc(this._t("wzTestActions"))}</b><small>${esc(testHint)}</small></div>${testBtn}</div>
+        <div class="ag-setrow">${rowIcon("power", true, "ag-ntone fault")}<div class="ag-settx"><b>${esc(this._t("wzTestActions"))}</b><small>${txt(testHint)}</small></div>${testBtn}</div>
         ${msgRow("alarm", "wzTestMsgAlarm")}${msgRow("maintenance", "wzTestMsgMaint")}
-        <div class="ag-setrow ag-wz-readyrow">${rowIcon("shieldCheck", true, "ag-ntone ok")}<div class="ag-settx"><b>${esc(this._t("wzReady"))}</b><small>${esc(this._t("wzReadyHint"))}</small></div><div class="ag-ready">${ready}</div></div></div>`)}
+        <div class="ag-setrow ag-wz-readyrow">${rowIcon("shieldCheck", true, "ag-ntone ok")}<div class="ag-settx"><b>${esc(this._t("wzReady"))}</b><small>${txt(this._t("wzReadyHint"))}</small></div><div class="ag-ready">${ready}</div></div></div>`)}
       ${this._chap(this._t("wzMore"), `<div class="ag-card ag-setlist ag-wz-more">${more}
-        <div class="ag-setrow ag-wz-moreopen">${rowIcon("cog")}<div class="ag-settx"><small>${esc(this._t("wzMoreOpenHint"))}</small></div><button class="ag-btn" data-wz="settings" ${this.busy ? "disabled" : ""}>${ic("cog", 18)}${esc(this._t("wzMoreOpen"))}</button></div></div>`, this._t("wzMoreHint"))}`;
+        <div class="ag-setrow ag-wz-moreopen">${rowIcon("cog")}<div class="ag-settx"><small>${txt(this._t("wzMoreOpenHint"))}</small></div><button class="ag-btn" data-wz="settings" ${this.busy ? "disabled" : ""}>${ic("cog", 18)}${esc(this._t("wzMoreOpen"))}</button></div></div>`, this._t("wzMoreHint"))}`;
   }
 
   // ----- Fenster "Später" und "Offene Änderungen" -----

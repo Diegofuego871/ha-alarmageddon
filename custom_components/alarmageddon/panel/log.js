@@ -4,7 +4,7 @@
 // darunter die Reihenfolge mit Uhrzeit und Abstand zum Anfang.
 
 const V = new URL(import.meta.url).search;
-const { ic, esc, fmtDur, DC, errText, isConnectionError } = await import(`./common.js${V}`);
+const { ic, esc, txt, fmtDur, DC, errText, isConnectionError } = await import(`./common.js${V}`);
 const { loaderHtml, loaderStart } = await import(`./loader.js${V}`);
 // Grafik eines Vorfalls der Überwachung (1.146.0, Wunsch und Entscheide des Nutzers 2026-12-05, Mockup vorfall-grafik-v1, Variante A): Zeiträume
 // "Vorfall" (die festgehaltenen Werte) und 1, 3, 24 Stunden, 7 Tage (Verlauf des Sensors bis zum Ende des Vorfalls, auf Abruf vom Server)
@@ -686,7 +686,7 @@ export class LogUi {
       <button class="ag-inc-head" data-log="wt-toggle" data-id="${esc(w.id)}" aria-expanded="${expanded}">
         <span class="ag-wf-icon ag-wt-icon">${ic("eye", 20)}</span>
         <span class="ag-inc-text"><b>${dot}${esc(w.rule || "?")} · ${esc(this._day(w.start))}</b>
-          <span class="ag-t2 ag-small">${esc(w.system)} · ${esc(this._watchSensor(w))} · ${esc(dur)}</span></span>
+          <span class="ag-t2 ag-small">${txt(w.system)} · ${esc(this._watchSensor(w))} · ${esc(dur)}</span></span>
         ${tag}<span class="ag-cbtn ag-inc-arrow">${ic("chevRight", 16)}</span></button>
       ${expanded ? `<div class="ag-inc-body"><div class="ag-wt-facts">${facts}</div>${this._watchChart(w)}${foot}</div>` : ""}</div>`;
   }
@@ -840,9 +840,9 @@ export class LogUi {
       return `<div class="ag-lg-row"><div class="ag-lg-name"><span class="ag-mini">${ic(this._icon(sensor), 14)}</span><span>${esc(this.host._name(sensor))}</span></div><div class="ag-lg-plot">${marks}${spans}</div></div>`;
     }).join("");
     const axis = [0, 50, 100].map((p) => `<span style="left:${p}%">${esc(this._clock(new Date(t0 + (span * p) / 100).toISOString()))}</span>`).join("");
-    return `<div class="ag-lg" role="img" aria-label="${esc(this._t("logChart"))}">${rows || `<div class="ag-t2 ag-small">${esc(this._t("logNoSensors"))}</div>`}
+    return `<div class="ag-lg" role="img" aria-label="${esc(this._t("logChart"))}">${rows || `<div class="ag-t2 ag-small">${txt(this._t("logNoSensors"))}</div>`}
       <div class="ag-lg-row ag-lg-axisrow"><div class="ag-lg-name"></div><div class="ag-lg-axis">${axis}</div></div>
-      <div class="ag-t2 ag-small ag-lg-legend">${esc(this._t("logLegend"))}</div></div>`;
+      <div class="ag-t2 ag-small ag-lg-legend">${txt(this._t("logLegend"))}</div></div>`;
   }
 
   _sequence(record) {
@@ -853,7 +853,7 @@ export class LogUi {
       return `<li class="ag-seq-item ${this._tone(e)}"><span class="ag-mini">${ic(icon, 16)}</span>
         <div class="ag-seq-text"><b>${esc(this._text(e, record))}</b></div>
         <time>${esc(this._clock(e.t))}<small>${off > 0 ? `+${esc(this._dur(off))}` : esc(this._t("logStart"))}</small></time></li>`;
-    }).join("")}</ol>${record.truncated ? `<div class="ag-t2 ag-small">${esc(this._t("logTruncated"))}</div>` : ""}`;
+    }).join("")}</ol>${record.truncated ? `<div class="ag-t2 ag-small">${txt(this._t("logTruncated"))}</div>` : ""}`;
   }
 
   // Was ohne Zutun aufgeklappt ist (1.17.9): beendete Alarme sind zu, auch der neueste (Vorgabe des Nutzers). Offen ist nur
@@ -876,7 +876,7 @@ export class LogUi {
       <button class="ag-inc-head" data-log="toggle" data-id="${esc(record.id)}" aria-expanded="${expanded}">
         <span class="ag-wf-icon k-notify">${ic("alert", 20)}</span>
         <span class="ag-inc-text"><b>${dot}${esc(record.system)} · ${esc(this._day(record.start))}</b>
-          <span class="ag-t2 ag-small">${esc(this._t("logFirst", { sensor: first }))} · ${esc(this._dur(end - new Date(record.start).getTime()))}</span></span>
+          <span class="ag-t2 ag-small">${txt(this._t("logFirst", { sensor: first }))} · ${esc(this._dur(end - new Date(record.start).getTime()))}</span></span>
         ${tag}<span class="ag-cbtn ag-inc-arrow">${ic("chevRight", 16)}</span></button>
       ${expanded ? `<div class="ag-inc-body">${this._replayBtn(record)}${this._chart(record)}${this._sequence(record)}<div class="ag-inc-foot">${this._seenBtn(record)}${open ? "" : `<button class="ag-btn ag-inc-del" data-log="delete" data-id="${esc(record.id)}" data-entry="${esc(record.entry_id || "")}">${ic("trash", 18)}${esc(this._t("logDelete"))}</button>`}</div></div>` : ""}</div>`;
   }
@@ -1029,8 +1029,8 @@ export class LogUi {
     const watchHtml = watched.length
       ? watched.slice(0, this.shownWatch).map((w) => this._watchCard(w, this.watchOpen.has(w.id))).join("") + more("watch", watched.length - this.shownWatch)
       : `<div class="ag-card ag-empty"><span class="ag-t2">${esc(this._t(this.range === "all" && this.system === "all" ? "wtNone" : "wtNoneRange"))}</span></div>`;
-    return `<div class="ag-log-pane" data-pane="alarms" role="tabpanel" ${on === "alarms" ? "" : "hidden"}><p class="ag-t2 ag-small ag-log-hint">${esc(this._t("logAlarmsHint"))}</p>${alarms}</div>
-      <div class="ag-log-pane" data-pane="watch" role="tabpanel" ${on === "watch" ? "" : "hidden"}><p class="ag-t2 ag-small ag-log-hint">${esc(this._t("wtHint"))}</p>${watchHtml}</div>
+    return `<div class="ag-log-pane" data-pane="alarms" role="tabpanel" ${on === "alarms" ? "" : "hidden"}><p class="ag-t2 ag-small ag-log-hint">${txt(this._t("logAlarmsHint"))}</p>${alarms}</div>
+      <div class="ag-log-pane" data-pane="watch" role="tabpanel" ${on === "watch" ? "" : "hidden"}><p class="ag-t2 ag-small ag-log-hint">${txt(this._t("wtHint"))}</p>${watchHtml}</div>
       <div class="ag-log-pane" data-pane="events" role="tabpanel" ${on === "events" ? "" : "hidden"}>${chips}<div class="ag-card ag-log"><div class="ag-rows" style="border-top:0">${rows}</div></div>${more("events", events.length - this.shownEvents)}</div>`;
   }
 

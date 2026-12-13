@@ -2,6 +2,7 @@
 
 Einstieg für jede neue Claude-Code-Session. Zuerst diese Datei lesen, dann
 `CLAUDE.md`, `docs/CONCEPT.md`, `docs/LEARNINGS.md`, `docs/DESIGN.md`.
+- 2.13.3 (2026-12-13, Tag `v2.13.2` gesetzt): Zahl und Einheit bleiben beim Umbruch zusammen, "·" nie am Zeilenanfang (Meldung des Nutzers): `common.js txt()` in allen `<small>`/`.ag-small` (234 Stellen), Spannen `.ag-nw`, Text unverändert. Suite `wrap-e2e.mjs`. Offen: Titel (`<b>`) und andere Textstellen nutzen weiter `esc()`.
 
 - 2.13.2 (2026-12-12, Tag `v2.13.1` gesetzt): Pfeil der Symbole `fileIn`/`fileOut` reicht tief ins Viereck (Wunsch des Nutzers: klein kaum erkennbar).
 - 2.13.1 (2026-12-12, Tag `v2.13.0` gesetzt): Wischen zwischen Stockwerken auch in 3D bei geschlossenem Schloss (Meldung des Nutzers), Standbild der 3D-Ansicht gleitet mit (`plan._snap3d`); ein noch nie in 3D gesehenes Nachbarstockwerk gleitet flach herein (offen: vorab rendern). Suite `pl3dswipe-e2e.mjs`. 2.12.1 im CHANGELOG als nicht veröffentlicht vermerkt.

@@ -5,7 +5,7 @@
 // Das Bild bereitet der Browser vor (Format, Grösse) und lädt es mit der Anmeldung von Home Assistant hoch; erst der gespeicherte Plan nennt es.
 
 const V = new URL(import.meta.url).search;
-const { ic, esc, fitCtl, DC, iconTitle, steadyText, chapter, matchQuery, searchField, sensorKind, sensorArt, SENSOR_FILTERS, rowIcon } = await import(`./common.js${V}`);
+const { ic, esc, txt, fitCtl, DC, iconTitle, steadyText, chapter, matchQuery, searchField, sensorKind, sensorArt, SENSOR_FILTERS, rowIcon } = await import(`./common.js${V}`);
 const { inPoly, labelSpot, FLOOR_ICONS, floorIcon } = await import(`./plan.js${V}`);
 
 const W = 1000; // Breite jedes Plans in Einheiten (wie auf dem Server)
@@ -1702,7 +1702,7 @@ export class PlanEditUi {
     const hint = `${this._t(fd.items.length === 1 ? "plFoundHint1" : "plFoundHint", { n: fd.items.length, name: fd.items[0].name })}${fd.skipped ? ` ${this._t("plFoundSkipped", { n: fd.skipped })}` : ""}`;
     const rows = fd.items.map((x, i) => `<button type="button" class="ag-pl-row ag-pl-frow ${x.on ? "" : "off"}" data-pe="found-toggle" data-i="${i}" role="checkbox" aria-checked="${x.on}">
       <span class="ag-box ${x.on ? "on" : ""}">${x.on ? ic("check", 16) : ""}</span><span class="ag-pl-fbadge ${x.on ? "" : "off"}">${x.num}</span>
-      <span class="tx"><b>${esc(x.name)}</b><small>${esc(`${this._t("plKindZone")} · ${this._nSensors(x.sensors)}`)}</small></span></button>`).join("");
+      <span class="tx"><b>${esc(x.name)}</b><small>${txt(`${this._t("plKindZone")} · ${this._nSensors(x.sensors)}`)}</small></span></button>`).join("");
     return `<section class="ag-chap ag-pl-chap"><h3 class="ag-chap-t">${t("plFound")}<span class="ag-t2" data-pe-part="roomscount">${t("plOf", { n: k, total: fd.items.length })}</span></h3><div class="ag-card ag-pl-box" data-pe-rooms data-pe-found-card>
       <div class="ag-pl-note">${ic("roomsFind", 18)}<span>${esc(hint)}</span></div><div class="ag-pl-frows">${rows}</div>${this.host.hasAttribute("narrow") ? "" : this._foundBtns(fd)}</div></section>`;
   }
@@ -1856,7 +1856,7 @@ export class PlanEditUi {
     return `<div class="ag-pl-outhead">${ic("eyeOff", 16)}<span>${t("plExcluded")}</span><span class="ag-pl-outn">${list.length}</span></div><div class="ag-pl-outrows">${list.map((e) => {
       const [icon] = sensorArt(this.host._sensor(e));
       const sub = [area(e), this._t("plRowInside")].filter(Boolean).join(" · ");
-      return `<div class="ag-pl-row" data-out="${esc(e)}"><span class="ag-av">${ic(icon, 18)}</span><span class="tx"><b title="${esc(this._name(e))}">${esc(this._name(e))}</b><small>${esc(sub)}</small></span>
+      return `<div class="ag-pl-row" data-out="${esc(e)}"><span class="ag-av">${ic(icon, 18)}</span><span class="tx"><b title="${esc(this._name(e))}">${esc(this._name(e))}</b><small>${txt(sub)}</small></span>
         <span class="ag-wf-btns"><button type="button" class="ag-iconbtn" data-pe="room-readd" data-id="${esc(room.id)}" data-e="${esc(e)}" title="${t("plReadd")}" aria-label="${esc(this._t("plReaddFor", { name: this._name(e) }))}">${ic("plus", 20)}</button></span></div>`;
     }).join("")}</div><p class="ag-pl-outnote">${t("plExcludedNote")}</p>`;
   }
@@ -2972,7 +2972,7 @@ export class PlanEditUi {
       const [icon] = sensorArt(info(r.id));
       const sel = this.pick === r.id || (this.sel?.kind === "mark" && this.sel.e === r.id);
       return `<div class="ag-pl-row hit ${sel ? "pick" : ""} ${here ? "done" : ""}" data-pe="tray" data-id="${esc(r.id)}" role="button" tabindex="0"><span class="ag-av">${ic(icon, 18)}</span>
-        <span class="tx"><b title="${esc(r.name)}">${esc(r.name)}</b><small>${esc(sub)}</small></span>${r.at ? `<span class="ag-pl-placed" style="color:var(--ag-success)" aria-hidden="true">${here ? ic("check", 20) : ""}</span><span class="ag-wf-btns"><button type="button" class="ag-iconbtn" data-pe="mark-edit" data-id="${esc(r.id)}" title="${t("plMarkEdit")}" aria-label="${t("plMarkEdit")}">${ic("pencil", 18)}</button></span>` : ""}</div>`;
+        <span class="tx"><b title="${esc(r.name)}">${esc(r.name)}</b><small>${txt(sub)}</small></span>${r.at ? `<span class="ag-pl-placed" style="color:var(--ag-success)" aria-hidden="true">${here ? ic("check", 20) : ""}</span><span class="ag-wf-btns"><button type="button" class="ag-iconbtn" data-pe="mark-edit" data-id="${esc(r.id)}" title="${t("plMarkEdit")}" aria-label="${t("plMarkEdit")}">${ic("pencil", 18)}</button></span>` : ""}</div>`;
     }).join("");
   }
 
@@ -3025,7 +3025,7 @@ export class PlanEditUi {
     const rows = f.rooms.filter((r) => matchQuery(this.rq, r.name, this._t(r.area ? "plKindArea" : "plKindZone"), r.area || ""));
     if (!rows.length) return `<div class="ag-pl-none ag-t2">${t("plRoomsNoMatch")}</div>`;
     return rows.map((r) => `<div class="ag-pl-row hit ${this.sel?.kind === "room" && this.sel.id === r.id ? "pick" : ""}" data-pe="room-pick" data-id="${esc(r.id)}" data-kind="${r.area ? "area" : "zone"}"><span class="ag-av">${ic(r.area ? "area" : "rect", 18)}</span>
-      <span class="tx"><b title="${esc(r.name)}">${esc(r.name)}</b><small>${esc(`${this._t(r.area ? "plKindArea" : "plKindZone")} · ${this._nSensors(r.sensors.length)}`)}</small></span>
+      <span class="tx"><b title="${esc(r.name)}">${esc(r.name)}</b><small>${txt(`${this._t(r.area ? "plKindArea" : "plKindZone")} · ${this._nSensors(r.sensors.length)}`)}</small></span>
       <span class="ag-wf-btns"><button class="ag-iconbtn" data-pe="room-edit" data-id="${esc(r.id)}" title="${t(r.area ? "plAreaEdit" : "plZoneEdit")}" aria-label="${t(r.area ? "plAreaEdit" : "plZoneEdit")}">${ic("pencil", 18)}</button>
       <button class="ag-iconbtn" data-pe="room-del" data-id="${esc(r.id)}" title="${t(r.area ? "plAreaDelete" : "plZoneDelete")}" aria-label="${t(r.area ? "plAreaDelete" : "plZoneDelete")}">${ic("trash", 18)}</button></span></div>`).join("");
   }
@@ -3058,7 +3058,7 @@ export class PlanEditUi {
       const info = f.image ? this.imgInfo(f.image) : null;
       const sub = [this._t("plFloorCounts", { sensors: this._nSensors(f.marks.length), rooms: this._nRooms(f.rooms) }), info ? this._t("plFloorImage", { size: size(info.size || 0) }) : this._t("plFloorNoImage")].join(" · ");
       return `<div class="ag-pl-floorrow" data-id="${esc(f.id)}">${this.host.hasAttribute("narrow") ? "" : `<button type="button" class="ag-iconbtn ag-pl-floorgrip" data-pe="floor-grip" data-id="${esc(f.id)}" aria-label="${esc(this._t("plFloorGrip", { name: f.name }))}" title="${esc(this._t("plFloorGripTitle"))}">${ic("grip", 20)}</button>`}<span class="ag-av">${ic("layers", 18)}</span>
-        <span class="tx"><b>${esc(f.name)} <span class="ag-t2" style="font-weight:400">· ${esc(f.short)}</span></b><small>${esc(sub)}</small></span>
+        <span class="tx"><b>${esc(f.name)} <span class="ag-t2" style="font-weight:400">· ${esc(f.short)}</span></b><small>${txt(sub)}</small></span>
         <span class="acts ag-wf-btns"><button class="ag-iconbtn" data-pe="floor-up" data-id="${esc(f.id)}" ${i === 0 ? "disabled" : ""} title="${esc(this._t("stepUp"))}" aria-label="${esc(this._t("stepUp"))}">${ic("arrowUp", 18)}</button>
         <button class="ag-iconbtn" data-pe="floor-down" data-id="${esc(f.id)}" ${i === list.length - 1 ? "disabled" : ""} title="${esc(this._t("stepDown"))}" aria-label="${esc(this._t("stepDown"))}">${ic("arrowDown", 18)}</button>
         <button class="ag-iconbtn" data-pe="floor-edit" data-id="${esc(f.id)}" title="${t("plFloorEdit")}" aria-label="${t("plFloorEdit")}">${ic("pencil", 18)}</button>
@@ -3139,7 +3139,7 @@ export class PlanEditUi {
     // Liegt er in der Form und ist nicht angekreuzt, ist er ausgeschlossen (1.174.0): die Marke sagt es, bevor man übernimmt
     const out = inside.has(id) && !on ? `<span class="ag-pl-outpill">${ic("eyeOff", 14)}${esc(this._t("plExcluded"))}</span>` : "";
     return `<div class="ag-pl-row" data-pe="rm-sensor" data-id="${esc(id)}" role="checkbox" aria-checked="${on}" tabindex="0"><span class="ag-box ${on ? "on" : ""}">${on ? ic("check", 16) : ""}</span>
-        <span class="ag-av">${ic(icon, 18)}</span><span class="tx"><b title="${esc(name)}">${esc(name)}</b><small>${esc(sub)}</small>${out}</span></div>`;
+        <span class="ag-av">${ic(icon, 18)}</span><span class="tx"><b title="${esc(name)}">${esc(name)}</b><small>${txt(sub)}</small>${out}</span></div>`;
   }
 
   // Filter des Raum-Fensters: Reiter "wo?" und Arten, je mit Zahlen (wie die Sensorliste)

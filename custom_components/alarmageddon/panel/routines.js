@@ -5,7 +5,7 @@
 // Dieselben Regeln wie routines.check_routines und schemas.py: der Server prüft alles noch einmal.
 
 const V = new URL(import.meta.url).search;
-const { ic, esc, fmtDur, MODE_KEY, MODE_ICON, chapter, iconTitle, matchQuery, searchField, stickHead } = await import(`./common.js${V}`);
+const { ic, esc, txt, fmtDur, MODE_KEY, MODE_ICON, chapter, iconTitle, matchQuery, searchField, stickHead } = await import(`./common.js${V}`);
 const { loaderHtml, loaderStart } = await import(`./loader.js${V}`);
 
 const ALL_MODES = ["home", "away", "night"];
@@ -177,7 +177,7 @@ export class RoutinesUi {
     // Routine direkt von der Seite anlegen (1.58.0, Wunsch des Nutzers): nicht blau, der blaue Knopf der Seite bleibt "Speichern". Eine Routine
     // gehört zum Entwurf der Seite: solange sie nicht gespeichert ist, steht ein dezenter orange Hinweis in der Zeile.
     const full = d.routines.length >= MAX_ROUTINES;
-    const pending = this.unsaved().any ? `<small class="ag-unsaved">${esc(this._t("unsavedChanges"))}</small>` : "";
+    const pending = this.unsaved().any ? `<small class="ag-unsaved">${txt(this._t("unsavedChanges"))}</small>` : "";
     return chapter(this._t("rtTitle"), `<div class="ag-card ag-setlist ag-codes ag-rt"><div class="ag-setrow ag-rtsum"><span class="ag-oav ag-tint ag-tint-routines on">${ic("flash", 20)}</span>
       <div class="ag-settx"><b>${esc(summary)}</b>${pending}</div><div class="ag-btnrow"><button class="ag-btn" data-sys="rt-add-page" ${full ? "disabled" : ""}>${ic("plus", 18)}${esc(this._t("rtAdd"))}</button>
         <button class="ag-btn" data-sys="rt-open">${ic("groups", 18)}${esc(this._t("rtShow"))}</button></div></div></div>`, this._t("rtHint"));
@@ -305,9 +305,9 @@ export class RoutinesUi {
     const scope = tags.filter(([cls]) => cls === "none").map((tag) => (tag[3] ? this._t("rtScopeLine", { states: tag[3] }) : tag[1])).join(", ");
     const when = this.whenText(r), then = this.thenText(r);
     return `<tr class="ag-rtrow ${on ? "" : "dim"}" data-index="${i}"><td class="ag-rt-on"><button class="ag-toggle ${on ? "on" : ""}" data-sys="rt-on" data-index="${i}" role="switch" aria-checked="${on}" aria-label="${esc(`${this._t("rtActive")}: ${r.name}`)}"></button></td>
-      <td class="ag-rt-name"><div class="ag-settx"><b>${esc(r.name)}</b><small class="ag-rt-m" title="${esc(when)}">${esc(when)}</small><small class="ag-rt-m">→ ${esc(then)}</small>
-        ${warn.length ? `<div class="ag-rttags">${warn.map(([cls, text]) => `<span class="ag-tag ${cls}">${ic("alert", 13)}${esc(text)}</span>`).join("")}</div>` : ""}${pending ? `<small class="ag-unsaved">${esc(this._t("unsavedOne"))}</small>` : ""}</div></td>
-      <td class="ag-rt-when"><span class="ag-rt-clamp" title="${esc(when)}">${esc(when)}</span></td><td class="ag-rt-then">${esc(then)}<small class="ag-rt-sub ag-t2">${esc(scope)}</small></td>
+      <td class="ag-rt-name"><div class="ag-settx"><b>${esc(r.name)}</b><small class="ag-rt-m" title="${esc(when)}">${txt(when)}</small><small class="ag-rt-m">→ ${esc(then)}</small>
+        ${warn.length ? `<div class="ag-rttags">${warn.map(([cls, text]) => `<span class="ag-tag ${cls}">${ic("alert", 13)}${esc(text)}</span>`).join("")}</div>` : ""}${pending ? `<small class="ag-unsaved">${txt(this._t("unsavedOne"))}</small>` : ""}</div></td>
+      <td class="ag-rt-when"><span class="ag-rt-clamp" title="${esc(when)}">${esc(when)}</span></td><td class="ag-rt-then">${esc(then)}<small class="ag-rt-sub ag-t2">${txt(scope)}</small></td>
       <td class="ag-acts"><div class="ag-wf-btns"><button class="ag-iconbtn" data-sys="rt-view" data-index="${i}" aria-label="${esc(this._t("rtView"))}" title="${esc(this._t("rtView"))}">${ic("eye", 18)}</button>
         <button class="ag-iconbtn" data-sys="rt-edit" data-index="${i}" aria-label="${esc(this._t("rtEdit"))}" title="${esc(this._t("rtEdit"))}">${ic("pencil", 18)}</button>
         <button class="ag-iconbtn" data-sys="rt-dup" data-index="${i}" aria-label="${esc(this._t("rtDuplicate"))}" title="${esc(this._t("rtDuplicate"))}" ${this.draft.routines.length >= MAX_ROUTINES ? "disabled" : ""}>${ic("copy", 18)}</button>
@@ -489,7 +489,7 @@ export class RoutinesUi {
         <span class="ag-t2">${esc(this._t("rtTo"))}</span><input type="time" class="ag-input ag-time ${off ? "bad" : ""}" data-sys="rt-to" data-path="${path}" value="${esc(leaf.to)}" aria-label="${esc(this._t("rtTo"))}">
         <button class="ag-iconbtn" data-sys="rt-del-leaf" data-path="${path}" aria-label="${esc(this._t("rtRemove"))}">${ic("trash", 18)}</button>
         <div class="ag-days ag-rtdays">${names.map((label, k) => `<button class="ag-day ${(leaf.days || []).includes(k) ? "on" : ""}" data-sys="rt-lday" data-path="${path}" data-day="${k}" aria-pressed="${(leaf.days || []).includes(k)}">${esc(label)}</button>`).join("")}</div>
-        <small class="ag-t2 ag-rtnote">${esc(this._t("rtDaysAll"))}</small></div>`;
+        <small class="ag-t2 ag-rtnote">${txt(this._t("rtDaysAll"))}</small></div>`;
     }
     const domain = (leaf.entity_id || "").split(".")[0];
     const isEvent = leaf.kind === "event";
@@ -516,14 +516,14 @@ export class RoutinesUi {
       return `<div class="ag-rtgroup"><div class="ag-rtghead"><b>${esc(this._t("rtGroup"))}</b>${this._opSeg(String(i), item.op)}
           <button class="ag-iconbtn" data-sys="rt-del-leaf" data-path="${i}" aria-label="${esc(this._t("rtRemove"))}">${ic("trash", 18)}</button></div>
         ${item.items.map((l, j) => this._leafRow(l, `${i}.${j}`, bad)).join("")}
-        ${item.items.length ? "" : `<small class="ag-err">${esc(this._t("rtEmptyGroup"))}</small>`}${addBtns(String(i))}</div>`;
+        ${item.items.length ? "" : `<small class="ag-err">${txt(this._t("rtEmptyGroup"))}</small>`}${addBtns(String(i))}</div>`;
     }).join("");
     const hold = this.form._device.hold;
     return `<div class="ag-card ag-rttree">
       <div class="ag-rtghead">${this._opSeg("", tree.op)}</div>
       ${items || `<div class="ag-t2 ag-rtnone">${esc(this._t("rtTreeEmpty"))}</div>`}${addBtns("")}
       ${this._hasEvent() ? `<p class="ag-chap-h ag-rtedge">${esc(this._t("rtHoldEvent"))}</p>` : ""}
-      <div class="ag-setrow ag-rthold" ${this._hasEvent() ? "hidden" : ""}><div class="ag-settx"><b>${esc(this._t("rtHold"))}</b><small>${esc(this._t("rtHoldHint"))}</small></div>
+      <div class="ag-setrow ag-rthold" ${this._hasEvent() ? "hidden" : ""}><div class="ag-settx"><b>${esc(this._t("rtHold"))}</b><small>${txt(this._t("rtHoldHint"))}</small></div>
         <span class="ag-num ${bad.has("hold") ? "bad" : ""}"><input type="number" min="0" max="${HOLD_MAX}" step="1" inputmode="numeric" data-sys="rt-hold" value="${esc(hold)}" aria-label="${esc(this._t("rtHold"))}"><span class="ag-t2">${esc(this._t("seconds"))}</span></span></div></div>
       <p class="ag-chap-h ag-rtedge">${esc(this._t("rtEdgeHint"))}</p>`;
   }
@@ -533,7 +533,7 @@ export class RoutinesUi {
     const rows = this.form._times.map((t, i) => `<div class="ag-schrow ag-rttimerow"><input type="time" class="ag-input ag-time ${bad.has("times") && !CLOCK_RE.test(t.time || "") ? "bad" : ""}" data-sys="rt-time" data-index="${i}" value="${esc(t.time)}" aria-label="${esc(this._t("schTime"))}">
         <div class="ag-days">${names.map((label, k) => `<button class="ag-day ${t.days.includes(k) ? "on" : ""}" data-sys="rt-day" data-index="${i}" data-day="${k}" aria-pressed="${t.days.includes(k)}">${esc(label)}</button>`).join("")}</div>
         ${this.form._times.length > 1 ? `<button class="ag-iconbtn" data-sys="rt-del-time" data-index="${i}" aria-label="${esc(this._t("schDelete"))}">${ic("trash", 18)}</button>` : ""}</div>`).join("");
-    return `<div class="ag-card ag-setlist ag-codes">${rows}<div class="ag-setrow"><div class="ag-settx"><small>${esc(this._t("rtScheduleHint"))}</small></div>
+    return `<div class="ag-card ag-setlist ag-codes">${rows}<div class="ag-setrow"><div class="ag-settx"><small>${txt(this._t("rtScheduleHint"))}</small></div>
       <button class="ag-btn" data-sys="rt-add-timerow" ${this.form._times.length >= MAX_TIMES ? "disabled" : ""}>${ic("plus", 18)}${esc(this._t("schAdd"))}</button></div></div>`;
   }
 
@@ -547,12 +547,12 @@ export class RoutinesUi {
       const gated = key !== "disarmed" && !f.unsafe && !on;
       const locked = never || gated;
       const row = `<div class="ag-setrow ${locked ? "dim" : ""}"><button class="ag-toggle ${on ? "on" : ""}" data-sys="rt-st" data-value="${key}" role="switch" aria-checked="${on}" aria-label="${esc(this._t(label))}" ${locked ? "disabled" : ""}></button>
-        <span class="ag-oav ${on ? "on" : ""}">${ic(icon, 20)}</span><div class="ag-settx"><b>${esc(this._t(label))}</b><small>${esc(never ? this._t("rtStNever") : gated ? this._t("rtStNeedsConfirm") : this._t(hint))}</small></div></div>`;
+        <span class="ag-oav ${on ? "on" : ""}">${ic(icon, 20)}</span><div class="ag-settx"><b>${esc(this._t(label))}</b><small>${txt(never ? this._t("rtStNever") : gated ? this._t("rtStNeedsConfirm") : this._t(hint))}</small></div></div>`;
       // "Anlage scharf": darunter ein Schalter je Modus der Anlage (in welchen Modi sie scharf sein muss)
       if (key !== "armed" || !on) return row;
       const picked = this._armedModes();
       return row + this._enabledModes().map((m) => `<div class="ag-setrow ag-rtsub"><button class="ag-toggle ${picked.includes(m) ? "on" : ""}" data-sys="rt-am" data-value="${m}" role="switch" aria-checked="${picked.includes(m)}" aria-label="${esc(this._t(MODE_KEY[m]))}"></button>
-        <span class="ag-oav ${picked.includes(m) ? "on" : ""}">${ic(MODE_ICON[m], 20)}</span><div class="ag-settx"><b>${esc(this._t(MODE_KEY[m]))}</b><small>${esc(this._t("rtArmedModeHint", { mode: this._t(MODE_KEY[m]) }))}</small></div></div>`).join("");
+        <span class="ag-oav ${picked.includes(m) ? "on" : ""}">${ic(MODE_ICON[m], 20)}</span><div class="ag-settx"><b>${esc(this._t(MODE_KEY[m]))}</b><small>${txt(this._t("rtArmedModeHint", { mode: this._t(MODE_KEY[m]) }))}</small></div></div>`).join("");
     }).join("");
     const warn = !arm && f.states.some((s) => ALARM_STATES.includes(s))
       ? `<p class="ag-chap-h ag-rtred">${ic("alert", 14)} ${esc(this._t("rtAlarmWarn"))}</p>` : "";
@@ -659,7 +659,7 @@ export class RoutinesUi {
       && (!q || `${e.name} ${e.area} ${e.entity_id}`.toLowerCase().includes(q)));
     if (!list.length) return `<div class="ag-t2 ag-rtnone">${esc(this._t(this.ents.failed ? "rtLoadFailed" : "rtNoDevices"))}</div>`;
     return list.slice(0, 200).map((e) => `<button class="ag-rtent" data-sys="rt-choose" data-id="${esc(e.entity_id)}"><span class="ag-oav">${ic(DEVICE_ICON[e.domain] || "sensor", 20)}</span>
-      <span class="ag-grow"><b>${esc(e.name)}</b><small class="ag-t2">${esc([e.area, this.stateText(e.entity_id, e.state)].filter(Boolean).join(" · "))}</small></span></button>`).join("")
+      <span class="ag-grow"><b>${esc(e.name)}</b><small class="ag-t2">${txt([e.area, this.stateText(e.entity_id, e.state)].filter(Boolean).join(" · "))}</small></span></button>`).join("")
       + (list.length > 200 ? `<div class="ag-t2 ag-rtnone">${esc(this._t("rtMore", { count: list.length - 200 }))}</div>` : "");
   }
 

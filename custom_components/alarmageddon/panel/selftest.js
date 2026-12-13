@@ -3,7 +3,7 @@
 // wie möglich), dazu "Öffnen" (springt an die Stelle) und bei Befunden der Laufzeit "Erledigt". "Jetzt prüfen" prüft sofort.
 // Die Befunde kommen vom Server (selftest.py) nur als Kennungen und Namen; die Texte stehen hier (strings.js), wie überall im Panel.
 const V = new URL(import.meta.url).search;
-const { ic, esc, errText, iconTitle, MODE_KEY, matchQuery, searchField } = await import(`./common.js${V}`);
+const { ic, esc, txt, errText, iconTitle, MODE_KEY, matchQuery, searchField } = await import(`./common.js${V}`);
 
 // Liste "Geprüft" (Wunsch des Nutzers 2026-11-19): Gruppen in dieser Reihenfolge; Entitäten nach ihrer Rolle, dazu Aktionen und Empfänger
 const CHECKED_GROUPS = [["entity", "sensor"], ["entity", "watch"], ["entity", "output"], ["entity", "player"], ["entity", "trigger"], ["service", ""], ["recipient", ""]];
@@ -60,7 +60,7 @@ export class SelfTestUi {
     const label = !d.last && !n ? this._t("stRowNone") : n === 0 ? this._t("stRowOk") : n === 1 ? this._t("stRowProblem1") : this._t("stRowProblems", { count: n });
     const ago = d.last ? this._t("stRowAgo", { ago: this.host._fmtAgo(d.last) }) : "";
     const tone = n ? (this.problems().some((p) => this._red(p)) ? "err" : "warn") : "ok";
-    return `<button class="ag-row ag-rowbtn ag-st-row" data-st="open"><span class="ag-mini ${tone}">${ic("stethoscope", 16)}</span><span class="ag-grow">${esc(label)}${ago ? `<small class="ag-t2 ag-block">${esc(ago)}</small>` : ""}</span><span class="ag-cbtn">${ic("chevRight", 16)}</span></button>`;
+    return `<button class="ag-row ag-rowbtn ag-st-row" data-st="open"><span class="ag-mini ${tone}">${ic("stethoscope", 16)}</span><span class="ag-grow">${esc(label)}${ago ? `<small class="ag-t2 ag-block">${txt(ago)}</small>` : ""}</span><span class="ag-cbtn">${ic("chevRight", 16)}</span></button>`;
   }
 
   // Hälfte der unteren Zeile der Statuskachel, wenn HealthCheck-Dienste eingerichtet sind (1.68.0, Wunsch des Nutzers 2026-11-19, 18:36): links der
@@ -74,7 +74,7 @@ export class SelfTestUi {
     const ago = d.last ? this._t("stRowAgo", { ago: this.host._fmtAgo(d.last) }) : "";
     const tone = n ? (this.problems().some((p) => this._red(p)) ? "err" : "warn") : d.last ? "ok" : "";
     return `<button class="ag-row ag-rowbtn ag-st-row ag-half" data-st="open" data-half="selftest" title="${esc([full, ago].filter(Boolean).join(" · "))}"><span class="ag-mini ${tone}">${ic("stethoscope", 16)}</span>
-      <span class="ag-grow"><span class="ag-half-t">${esc(this._t("stHalfTitle"))}</span><small class="ag-t2 ag-block">${esc(state)}</small></span><span class="ag-cbtn">${ic("chevRight", 16)}</span></button>`;
+      <span class="ag-grow"><span class="ag-half-t">${esc(this._t("stHalfTitle"))}</span><small class="ag-t2 ag-block">${txt(state)}</small></span><span class="ag-cbtn">${ic("chevRight", 16)}</span></button>`;
   }
 
   // ----- Marken an den Karten der Aktionen (1.86.0, Wunsch des Nutzers 2026-11-23) -----
@@ -182,13 +182,13 @@ export class SelfTestUi {
       : [this._t("stLast", { time: this._when(d.last) }), d.next ? this._t("stNext", { time: this._when(d.next) }) : "", `${this._every(d.minutes)}${d.armed ? ` (${this._t("stArmedNow")})` : ""}`].filter(Boolean).join(" · ");
     // Runder Pfeil zur Liste "Geprüft" (Wunsch des Nutzers 2026-11-19): ohne Befunde in der Karte "Keine Probleme", mit Befunden als eigene Karte
     const go = d?.last ? `<button type="button" class="ag-cbtn ag-st-checkedgo" data-st="checked-open" aria-label="${esc(this._t("stCheckedOpen"))}" title="${esc(this._t("stCheckedOpen"))}">${ic("chevRight", 16)}</button>` : "";
-    const okCard = `<div class="ag-card ag-st-ok ag-st-tap" data-st="checked-open" role="button" tabindex="0" aria-label="${esc(this._t("stCheckedOpen"))}"><span class="ag-mini ok">${ic("check", 18)}</span><div class="ag-grow"><b>${esc(this._t("stOkTitle"))}</b><small class="ag-t2 ag-block">${esc(this._t("stOkText"))}</small>${d?.checked ? `<small class="ag-t2 ag-block">${esc(this._t("stCheckedRow", { count: d.checked }))}</small>` : ""}</div>${go}</div>`;
-    const checkedCard = d?.last ? `<div class="ag-card ag-st-ok ag-st-checkedrow ag-st-tap" data-st="checked-open" role="button" tabindex="0" aria-label="${esc(this._t("stCheckedOpen"))}"><span class="ag-mini">${ic("check", 18)}</span><div class="ag-grow"><b>${esc(this._t("stCheckedRow", { count: d.checked || 0 }))}</b><small class="ag-t2 ag-block">${esc(this._t("stCheckedHint"))}</small></div>${go}</div>` : "";
+    const okCard = `<div class="ag-card ag-st-ok ag-st-tap" data-st="checked-open" role="button" tabindex="0" aria-label="${esc(this._t("stCheckedOpen"))}"><span class="ag-mini ok">${ic("check", 18)}</span><div class="ag-grow"><b>${esc(this._t("stOkTitle"))}</b><small class="ag-t2 ag-block">${txt(this._t("stOkText"))}</small>${d?.checked ? `<small class="ag-t2 ag-block">${txt(this._t("stCheckedRow", { count: d.checked }))}</small>` : ""}</div>${go}</div>`;
+    const checkedCard = d?.last ? `<div class="ag-card ag-st-ok ag-st-checkedrow ag-st-tap" data-st="checked-open" role="button" tabindex="0" aria-label="${esc(this._t("stCheckedOpen"))}"><span class="ag-mini">${ic("check", 18)}</span><div class="ag-grow"><b>${esc(this._t("stCheckedRow", { count: d.checked || 0 }))}</b><small class="ag-t2 ag-block">${txt(this._t("stCheckedHint"))}</small></div>${go}</div>` : "";
     const body = list.length ? `${this._groups(list)}${checkedCard}` : okCard;
     // "Was prüft der Selbsttest?" steht zuoberst, über dem Ergebnis (1.165.0, Wunsch des Nutzers 2026-12-06), die Kachel der Empfangsprüfung zuletzt
-    const about = `<details class="ag-st-about"><summary>${ic("info", 16)}<span>${esc(this._t("stAbout"))}</span></summary>${this._lines(this._t("stAboutText"))}<p class="ag-t2 ag-small">${esc(this._t("stWhen", { every: this._every(d?.minutes_disarmed || d?.minutes || 360), armed: this._every(d?.minutes_armed || 60) }))}</p></details>`;
+    const about = `<details class="ag-st-about"><summary>${ic("info", 16)}<span>${esc(this._t("stAbout"))}</span></summary>${this._lines(this._t("stAboutText"))}<p class="ag-t2 ag-small">${txt(this._t("stWhen", { every: this._every(d?.minutes_disarmed || d?.minutes || 360), armed: this._every(d?.minutes_armed || 60) }))}</p></details>`;
     const dlTile = this._deliveryTile();
-    this.host._setHtml(dlg, `<div class="ag-dlg-body ag-st-pop"><div class="ag-pop-head">${iconTitle("stethoscope", `ag-st-av ${this.tone()}`, this._t("stTitle"))}<div class="ag-t2 ag-small ag-st-meta">${esc(meta)}</div></div>
+    this.host._setHtml(dlg, `<div class="ag-dlg-body ag-st-pop"><div class="ag-pop-head">${iconTitle("stethoscope", `ag-st-av ${this.tone()}`, this._t("stTitle"))}<div class="ag-t2 ag-small ag-st-meta">${txt(meta)}</div></div>
       <div class="ag-st-list">${about}${body}${dlTile}</div>
       <div class="ag-dlg-btns"><button class="ag-btn" data-st="close">${esc(this._t("close"))}</button><button class="ag-btn primary" data-st="run" ${this.busy ? "disabled" : ""}>${ic("refresh", 18)}${esc(this._t("stRun"))}</button></div></div>`);
   }
@@ -216,7 +216,7 @@ export class SelfTestUi {
       else title = "stDlNoneTitle";
     }
     const label = this._t("stDlOpen");
-    const head = `<div class="ag-st-dlhead"><span class="ag-mini ${tone}">${ic(icon, 18)}</span><div class="ag-grow"><b>${esc(this._t(title))}</b><small class="ag-t2 ag-block">${esc(text)}</small></div><button type="button" class="ag-cbtn ag-st-checkedgo" data-st="dl-open" aria-label="${esc(label)}" title="${esc(label)}">${ic("chevRight", 16)}</button></div>`;
+    const head = `<div class="ag-st-dlhead"><span class="ag-mini ${tone}">${ic(icon, 18)}</span><div class="ag-grow"><b>${esc(this._t(title))}</b><small class="ag-t2 ag-block">${txt(text)}</small></div><button type="button" class="ag-cbtn ag-st-checkedgo" data-st="dl-open" aria-label="${esc(label)}" title="${esc(label)}">${ic("chevRight", 16)}</button></div>`;
     return `<div class="ag-card ag-st-ok ag-st-dl ag-st-tap" data-st="dl-open" role="button" tabindex="0" aria-label="${esc(label)}">${head}${this._deliveryRows(on)}</div>`;
   }
 
@@ -313,7 +313,7 @@ export class SelfTestUi {
     const tone = this._red(p) ? "err" : "warn";
     const icon = CODE_ICON[p.code] || "alert";
     const head = `<button type="button" class="ag-st-head" data-st="toggle" data-key="${esc(p.key)}" aria-expanded="${open}"><span class="ag-mini ${tone}">${ic(icon, 16)}</span>
-      <span class="ag-grow"><b>${esc(this._t(`stT_${code}`, vars))}</b><small class="ag-t2 ag-block">${esc(this._t(`stKind_${p.kind}`))}${p.kind === "runtime" ? ` · ${esc(this._t("stLastSeen", { time: this._when(p.last) }))}` : ""}</small></span>
+      <span class="ag-grow"><b>${esc(this._t(`stT_${code}`, vars))}</b><small class="ag-t2 ag-block">${txt(this._t(`stKind_${p.kind}`))}${p.kind === "runtime" ? ` · ${esc(this._t("stLastSeen", { time: this._when(p.last) }))}` : ""}</small></span>
       <span class="ag-st-chev ${open ? "open" : ""}">${ic("chevRight", 16)}</span></button>`;
     if (!open) return `<div class="ag-card ag-st-item ${tone}" data-st-key="${esc(p.key)}">${head}</div>`;
     let what = this._t(`stW_${code}`, vars);
@@ -333,8 +333,8 @@ export class SelfTestUi {
     const homeGo = !places && p.code === "system_not_loaded" ? `<button type="button" class="ag-link ag-st-go" data-st="go-integration">${esc(this._t("stGo"))}${ic("chevRight", 14)}</button>` : "";
     const sec = (title, html) => `<div class="ag-st-sec"><div class="ag-st-sect">${esc(title)}</div>${html}</div>`;
     const foot = p.kind === "runtime"
-      ? `<div class="ag-st-foot"><small class="ag-t2">${esc(this._t("stDismissHint"))}</small><button class="ag-btn" data-st="dismiss" data-key="${esc(p.key)}">${ic("check", 18)}${esc(this._t("stDismiss"))}</button></div>`
-      : `<div class="ag-st-foot"><small class="ag-t2">${esc(this._t("stConfigHint"))}</small></div>`;
+      ? `<div class="ag-st-foot"><small class="ag-t2">${txt(this._t("stDismissHint"))}</small><button class="ag-btn" data-st="dismiss" data-key="${esc(p.key)}">${ic("check", 18)}${esc(this._t("stDismiss"))}</button></div>`
+      : `<div class="ag-st-foot"><small class="ag-t2">${txt(this._t("stConfigHint"))}</small></div>`;
     return `<div class="ag-card ag-st-item ${tone} open" data-st-key="${esc(p.key)}">${head}<div class="ag-st-body">
       ${sec(this._t("stSecWhat"), `<p>${esc(what)}</p>`)}
       ${places || homeGo ? sec(this._t("stSecWhere"), places ? `<ul class="ag-st-places">${places}</ul>` : homeGo) : ""}
@@ -423,7 +423,7 @@ export class SelfTestUi {
         const sys = systems(i);
         const sub = [i.type === "entity" || i.name !== i.id ? i.id : "", sys].filter(Boolean).join(" · ");
         return `<div class="ag-st-chk ${i.ok ? "ok" : "bad"}" data-chk="${esc(`${i.type}|${i.id}`)}"><span class="ag-mini ${i.ok ? "ok" : "err"}" title="${esc(t(i.ok ? "stCheckedOk" : "stCheckedBad"))}" aria-label="${esc(t(i.ok ? "stCheckedOk" : "stCheckedBad"))}">${ic(i.ok ? "check" : "alert", 16)}</span>
-          <div class="ag-grow"><b>${esc(i.name)}</b>${sub ? `<small class="ag-t2 ag-block">${esc(sub)}</small>` : ""}</div></div>`;
+          <div class="ag-grow"><b>${esc(i.name)}</b>${sub ? `<small class="ag-t2 ag-block">${txt(sub)}</small>` : ""}</div></div>`;
       }).join("");
       const label = t(`stG_${type === "entity" ? role : type}`);
       return `<div class="ag-st-group">${esc(label)} <span class="ag-t2">${items.length}</span></div><div class="ag-card ag-st-chklist">${rows}</div>`;
@@ -441,9 +441,9 @@ export class SelfTestUi {
     const c = this.checked;
     const meta = c?.last ? this._t("stCheckedMeta", { time: this._when(c.last), count: c.items.length }) : "";
     const okCount = c?.items?.filter((i) => i.ok).length ?? 0;
-    const sum = c?.items?.length ? `<div class="ag-t2 ag-small">${esc(this._t("stCheckedSum", { ok: okCount, count: c.items.length }))}</div>` : "";
+    const sum = c?.items?.length ? `<div class="ag-t2 ag-small">${txt(this._t("stCheckedSum", { ok: okCount, count: c.items.length }))}</div>` : "";
     this.host._setHtml(dlg, `<div class="ag-dlg-body ag-st-chkpop"><div class="ag-pop-head">${iconTitle("stethoscope", `ag-st-av ${this.tone()}`, this._t("stCheckedTitle"))}
-      ${meta ? `<div class="ag-t2 ag-small">${esc(meta)}</div>` : ""}
+      ${meta ? `<div class="ag-t2 ag-small">${txt(meta)}</div>` : ""}
       <div class="ag-tools ag-pop-tools" ${c?.items?.length ? "" : "hidden"}>${searchField("data-st", "checked-search", this.checkedQ, this._t("stCheckedSearch"), this._t("clearSearch"))}</div></div>
       <div class="ag-st-chkbody">${sum}${this._checkedRows()}</div>
       <div class="ag-dlg-btns"><button class="ag-btn" data-st="checked-close">${esc(this._t("close"))}</button></div></div>`);
@@ -457,7 +457,7 @@ export class SelfTestUi {
     const body = this.checkedDlg?.querySelector(".ag-st-chkbody");
     if (body) {
       const okCount = this.checked?.items?.filter((i) => i.ok).length ?? 0;
-      const sum = this.checked?.items?.length ? `<div class="ag-t2 ag-small">${esc(this._t("stCheckedSum", { ok: okCount, count: this.checked.items.length }))}</div>` : "";
+      const sum = this.checked?.items?.length ? `<div class="ag-t2 ag-small">${txt(this._t("stCheckedSum", { ok: okCount, count: this.checked.items.length }))}</div>` : "";
       this.host._setHtml(body, `${sum}${this._checkedRows()}`);
     }
     return true;

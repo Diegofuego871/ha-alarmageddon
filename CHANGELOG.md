@@ -7,6 +7,12 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.13.3] - 2026-12-13
+
+### Fixed
+
+- **Numbers stay with their unit when a line wraps** (report of the user). In the short descriptions under a title (action cards, notification cards, lists in windows), a number could end a line and its unit start the next one ("4" and "s"). Now a number always stays together with the short word after it ("4 s", "40 %", "3 checks"), and the separator "·" stays at the end of a line together with the word before it, never at the start. The text itself is unchanged; very long words still wrap so nothing sticks out of a narrow column.
+
 ## [2.13.2] - 2026-12-12
 
 ### Changed
@@ -4230,6 +4236,7 @@ First pre-release: the alarm core with Apple HomeKit support. The graphical setu
 - **Restart:** state, delays and alarm continue after a restart or when the options change. An entry delay that ran out during the restart becomes an alarm. A sensor that comes back from "unavailable" as open does not trigger.
 - **Languages:** English and German.
 
+[2.13.3]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.13.3
 [2.13.2]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.13.2
 [2.13.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.13.1
 [2.13.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.13.0

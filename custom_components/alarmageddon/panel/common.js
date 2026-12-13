@@ -491,6 +491,31 @@ export function fitCtl(root) {
 
 export const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 
+// Lesbarer Umbruch (2.13.3, Meldung des Nutzers 2026-12-13: "4" am Zeilenende, "s" auf der nächsten): eine Zahl bleibt mit dem
+// kurzen Wort danach zusammen ("4 s", "40 %", "3 Minuten"), der Trennpunkt "·" endet eine Zeile und beginnt nie eine. Nur Spannen mit
+// white-space: nowrap (.ag-nw), nie andere Zeichen: der Text bleibt derselbe (Kopieren, Suche, Tests). Lange Wörter (über NW_MAX
+// Zeichen) bleiben frei, sonst ragten sie aus einer schmalen Spalte. Für jede Text-Zeile unter einem Titel (Untertitel, Kurzfassung).
+export const NW_MAX = 12;
+const NUM_WORD = new RegExp(`\\d(?:[\\d'’.,:]*\\d)?[ \\u00a0]\\S{1,${NW_MAX}}(?=\\s|$)`, "gu");
+const glue = (p) => {
+  let out = "", last = 0;
+  for (const m of p.matchAll(NUM_WORD)) {
+    out += `${esc(p.slice(last, m.index))}<span class="ag-nw">${esc(m[0])}</span>`;
+    last = m.index + m[0].length;
+  }
+  return out + esc(p.slice(last));
+};
+// Der Punkt kommt mit dem letzten Wort davor in eine Spanne: eine Spanne, die mit dem Leerzeichen beginnt, bricht Chrome trotzdem davor um
+const tail = (p) => {
+  const m = [...p.matchAll(NUM_WORD)].pop();
+  const at = m && m.index + m[0].length === p.length ? m.index : p.length - (p.match(/\S*$/)?.[0].length || 0);
+  return `${glue(p.slice(0, at))}<span class="ag-nw">${esc(p.slice(at))} ·</span>`;
+};
+export const txt = (s) => {
+  const parts = String(s ?? "").split(" · ");
+  return parts.map((p, i) => (i < parts.length - 1 ? tail(p) : glue(p))).join(" ");
+};
+
 export const MODE_ICON = { off: "shieldOff", home: "shieldHome", away: "shieldAway", night: "moon" };
 export const MODE_KEY = { off: "modeOff", home: "modeHome", away: "modeAway", night: "modeNight" };
 export const ARMED = { armed_home: "home", armed_away: "away", armed_night: "night" };

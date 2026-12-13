@@ -12,7 +12,7 @@
 // demselben Stockwerk in dieser Reihenfolge. Der Vorlauf trägt keine Zahlen.
 
 const V = new URL(import.meta.url).search;
-const { ic, esc, iconTitle, errText } = await import(`./common.js${V}`);
+const { ic, esc, txt, iconTitle, errText } = await import(`./common.js${V}`);
 const { polyArea, labelPoint, floorIcon } = await import(`./plan.js${V}`);
 
 const SPEEDS = [0.5, 1, 2, 4];
@@ -324,9 +324,9 @@ export class ReplayUi {
       const rel = x.t < s.trig ? `−${log._dur(s.trig - x.t)}` : x.t - s.trig < 500 ? this._t("rpAtTrigger") : `+${log._dur(x.t - s.trig)}`;
       const sub = x.pre ? this._t("rpLeadIn") : x.kind === "sensor" && x.sensor === s.record.sensor && n ? this._t("rpStateTrigger") : "";
       return `<li><button type="button" class="ag-rp-ev ${i === cur ? "cur" : i > cur ? "fut" : ""} ${x.pre ? "pre" : ""}" data-rp="jump" data-i="${i}" ${i === cur ? 'aria-current="true"' : ""}>
-        <span class="ag-mini ${log._tone(x.e)}">${ic(icon, 16)}</span><span class="ag-rp-evt"><b>${esc(text)}</b>${sub ? `<small>${esc(sub)}</small>` : ""}</span>${n}<time>${esc(rel)}</time></button></li>`;
+        <span class="ag-mini ${log._tone(x.e)}">${ic(icon, 16)}</span><span class="ag-rp-evt"><b>${esc(text)}</b>${sub ? `<small>${txt(sub)}</small>` : ""}</span>${n}<time>${esc(rel)}</time></button></li>`;
     }).join("");
-    return items || `<li class="ag-t2 ag-small">${esc(this._t("rpNoEvents"))}</li>`;
+    return items || `<li class="ag-t2 ag-small">${txt(this._t("rpNoEvents"))}</li>`;
   }
 
   _hintsHtml() {

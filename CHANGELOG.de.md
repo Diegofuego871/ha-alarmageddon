@@ -7,6 +7,12 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [2.13.3] - 2026-12-13
+
+### Behoben
+
+- **Zahlen bleiben beim Zeilenumbruch bei ihrer Einheit** (Meldung des Nutzers). In den Kurzfassungen unter einem Titel (Karten der Aktionen und Meldungen, Listen in Fenstern) konnte eine Zahl am Zeilenende stehen und ihre Einheit auf der nächsten Zeile ("4" und "s"). Jetzt bleibt eine Zahl immer mit dem kurzen Wort danach zusammen ("4 s", "40 %", "3 Prüfungen"), und der Trennpunkt "·" bleibt mit dem Wort davor am Zeilenende, nie am Anfang. Der Text selbst bleibt gleich; sehr lange Wörter brechen weiter um, damit nichts aus einer schmalen Spalte ragt.
+
 ## [2.13.2] - 2026-12-12
 
 ### Geändert
@@ -4230,6 +4236,7 @@ Erste Vorabversion: der Kern der Alarmanlage mit Unterstützung für Apple HomeK
 - **Neustart:** Zustand, Verzögerungen und Alarm laufen nach einem Neustart oder beim Ändern der Optionen weiter. Eine Eingangsverzögerung, die während des Neustarts abgelaufen ist, wird zum Alarm. Ein Sensor, der aus "nicht verfügbar" als offen zurückkommt, löst nicht aus.
 - **Sprachen:** Englisch und Deutsch.
 
+[2.13.3]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.13.3
 [2.13.2]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.13.2
 [2.13.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.13.1
 [2.13.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.13.0

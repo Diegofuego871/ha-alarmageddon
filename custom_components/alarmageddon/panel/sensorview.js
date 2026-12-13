@@ -6,7 +6,7 @@
 // Benennung wie überall im Panel "Regeln" (Entscheid des Nutzers, 2026-11-18, 19:47; eine erste Fassung hiess dort "Aktionen").
 // Die Daten kommen ausgewertet vom Server (sensor_history.py); hier wird nur gezeichnet.
 const V = new URL(import.meta.url).search;
-const { DC, MODE_ICON, MODE_KEY, TYPES, batteryIc, copyBtn, credibleBattery, copyValue, errText, esc, ic, lockView, matchQuery, searchField, signalBars, signalIc } = await import(`./common.js${V}`);
+const { DC, MODE_ICON, MODE_KEY, TYPES, batteryIc, copyBtn, credibleBattery, copyValue, errText, esc, txt, ic, lockView, matchQuery, searchField, signalBars, signalIc } = await import(`./common.js${V}`);
 const { loaderHtml, loaderStart } = await import(`./loader.js${V}`);
 // Worte des Verlaufs für ein Schloss (1.149.0): gleiche Ansicht wie Tür und Fenster, aber "entriegelt" statt "offen"
 const LOCK_KEYS = { svOpen: "lockUnlocked", svKOpened: "svKUnlocked", svKOpenTotal: "svKUnlockedTotal", svKLongest: "svKLongestUnlocked", svKLastOpened: "svKLastUnlocked", svEvOpened: "svEvUnlocked", svEvClosed: "svEvLocked", svDurOpen: "svDurUnlocked" };
@@ -303,7 +303,7 @@ export class SensorView {
       device: () => [info.manufacturer, info.model].filter(Boolean).join(" ") || this._t("svDeviceNone"),
     };
     const tiles = this.tabs().map((tab) => `<button type="button" class="ag-sv-tile ${tab === this.tab ? "on" : ""}" data-sv="tab" data-tab="${tab}" role="tab" aria-selected="${tab === this.tab}">
-        <span class="ag-sv-ti">${this._tileIcon(tab, info)}</span><span class="ag-sv-tx"><small>${esc(this._t(`svTab_${tab}`))}</small><b>${esc(tileValue[tab]())}</b></span></button>`).join("");
+        <span class="ag-sv-ti">${this._tileIcon(tab, info)}</span><span class="ag-sv-tx"><small>${txt(this._t(`svTab_${tab}`))}</small><b>${esc(tileValue[tab]())}</b></span></button>`).join("");
     const body = this.tab === "device" ? this._deviceHtml() : this._tabHtml();
     this.host._setHtml(dlg, `<div class="ag-sv" data-flavor="${this.flavor()}" ${body.busy ? "data-busy" : ""}>
       <div class="ag-sv-fix">
@@ -482,7 +482,7 @@ export class SensorView {
         sort: { time: t, event: label, duration: dur, system: tagText(e) },
         hay: [label, small, tagText(e), e.alarm ? this._t("svAlarm") : "", this._dayLabel(new Date(t)), this._clock(at)],
         wide: (time) => `<tr data-kind="${kind}"><td>${esc(time)}</td><td><span class="ag-sv-ev">${dot}${esc(label)}${alarm(e)}</span></td><td>${esc(small)}</td><td>${tag(e)}</td></tr>`,
-        narrow: (time) => `<tr data-kind="${kind}"><td>${esc(time)}</td><td><span class="ag-sv-ev">${dot}<span>${esc(label)}${alarm(e)}${small ? `<small>${esc(small)}</small>` : ""}</span></span></td><td class="r">${tag(e)}</td></tr>`,
+        narrow: (time) => `<tr data-kind="${kind}"><td>${esc(time)}</td><td><span class="ag-sv-ev">${dot}<span>${esc(label)}${alarm(e)}${small ? `<small>${txt(small)}</small>` : ""}</span></span></td><td class="r">${tag(e)}</td></tr>`,
       };
     });
     return {
@@ -534,7 +534,7 @@ export class SensorView {
     const multi = this.host._systems().length > 1;
     const label = { out: this._t("svRuleOut"), on: this._t("svRuleOn"), off: this._t("svRuleOff") };
     const rows = list.map((a) => {
-      const name = `<span class="ag-sv-rule"><b>${esc(a.m.name)}</b>${a.cond ? `<small>${esc(a.cond)}</small>` : ""}${multi && this.narrow ? `<small>${esc(a.system)}</small>` : ""}</span>`;
+      const name = `<span class="ag-sv-rule"><b>${esc(a.m.name)}</b>${a.cond ? `<small>${txt(a.cond)}</small>` : ""}${multi && this.narrow ? `<small>${txt(a.system)}</small>` : ""}</span>`;
       const st = `<span class="ag-sv-state ${a.state}">${a.state === "out" ? ic("alert", 12) : ""}${esc(label[a.state])}</span>`;
       const tip = this._t(a.reachable ? "svRuleOpen" : "svRuleMonOff");
       const go = `<button type="button" class="ag-cbtn" data-sv="rule" data-entry="${esc(a.entry)}" data-rule="${esc(a.m.id)}" ${a.reachable ? "" : "disabled"} aria-label="${esc(`${a.m.name}: ${tip}`)}" title="${esc(tip)}">${ic("chevRight", 16)}</button>`;
@@ -958,7 +958,7 @@ export class SensorView {
         sort: { time: t, event: what(e), value: isNum(e.value) ? Number(e.value) : -Infinity, rule: tagText(e) },
         hay: [what(e), val(e), tagText(e), this._dayLabel(new Date(t)), this._clock(e.t)],
         wide: (time) => `<tr data-kind="${e.kind}"><td>${esc(time)}</td><td><span class="ag-sv-ev">${dot}${esc(what(e))}</span></td><td>${esc(val(e))}</td><td>${tag(e)}</td></tr>`,
-        narrow: (time) => `<tr data-kind="${e.kind}"><td>${esc(time)}</td><td><span class="ag-sv-ev">${dot}<span>${esc(what(e))}<small>${esc(val(e))}</small></span></span></td><td class="r">${tag(e)}</td></tr>`,
+        narrow: (time) => `<tr data-kind="${e.kind}"><td>${esc(time)}</td><td><span class="ag-sv-ev">${dot}<span>${esc(what(e))}<small>${txt(val(e))}</small></span></span></td><td class="r">${tag(e)}</td></tr>`,
       };
     });
     const total = Number.isInteger(d.events_total) ? d.events_total : rows.length;

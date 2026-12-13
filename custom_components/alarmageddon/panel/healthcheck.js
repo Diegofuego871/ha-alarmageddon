@@ -9,7 +9,7 @@
 // eigenen Zeile unter dem Eintrag (Wunsch des Nutzers 2026-11-19). Seit 1.68.0 als erster Knopf "Protokoll" (healthlog.js, Wunsch des Nutzers: an der
 // eingekreisten Stelle links von "Fehler senden").
 const V = new URL(import.meta.url).search;
-const { chapter, ic, esc, errText, fmtDur, iconTitle, matchQuery, searchField } = await import(`./common.js${V}`);
+const { chapter, ic, esc, txt, errText, fmtDur, iconTitle, matchQuery, searchField } = await import(`./common.js${V}`);
 
 // Tönung der Zeile im Kapitel HealthCheck, auch im Titel der Fenster (1.66.2)
 const HC_TINT = "ag-tint ag-tint-health on";
@@ -155,7 +155,7 @@ export class HealthCheckUi {
       : this._t(items.length === 1 ? "hcHalfOk1" : "hcHalfOk");
     const title = `${this._t("hcListTitle")}: ${text}`;
     return `<button class="ag-row ag-rowbtn ag-half" data-hc="open" data-half="healthcheck" title="${esc(title)}"><span class="ag-mini ${tone}">${ic("heartPulse", 16)}</span>
-      <span class="ag-grow"><span class="ag-half-t">${esc(this._t("hcTitle"))}</span><small class="ag-t2 ag-block">${esc(text)}</small></span><span class="ag-cbtn">${ic("chevRight", 16)}</span></button>`;
+      <span class="ag-grow"><span class="ag-half-t">${esc(this._t("hcTitle"))}</span><small class="ag-t2 ag-block">${txt(text)}</small></span><span class="ag-cbtn">${ic("chevRight", 16)}</span></button>`;
   }
 
   // ----- Fenster mit der Liste -----
@@ -268,7 +268,7 @@ export class HealthCheckUi {
     };
     // Seit 1.160.0 (Wunsch des Nutzers 2026-12-06, Mockup `listen-tabelle-v1`) sortieren auch am Handy die Spaltenköpfe (Dienst und Status); bis 1.159.x stand
     // dort "Sortieren nach" mit Auswahl und Richtung
-    return `<div class="ag-hcrow"><span class="ag-t2 ag-small ag-hccount">${esc(t("hcCount", { count: items.length, max: this.max }))}</span></div>
+    return `<div class="ag-hcrow"><span class="ag-t2 ag-small ag-hccount">${txt(t("hcCount", { count: items.length, max: this.max }))}</span></div>
       <div class="ag-card ag-bkwrap"><table class="ag-table ag-hctable"><tr>${th("name", t("hcColName"), "ag-hcurl")}${th("last", t("hcColLast"), "ag-hclast")}${th("interval", t("hcColInterval"), "ag-hcint")}${th("status", t("hcColStatus"), "ag-hcst")}<th class="ag-hcacts"></th></tr>${rows}</table></div>`;
   }
 
@@ -312,7 +312,7 @@ export class HealthCheckUi {
     const bad = this._formProblems();
     const known = suggest(f.url);
     const preview = validUrl(f.url) && !bad.suffix ? applySuffix(f.url, f.suffix) : null;
-    const err = (key) => (bad[key] && (f.shown || String({ url: f.url, suffix: f.suffix, name: f.name, page: f.page }[key] ?? "x").trim()) ? `<small class="ag-err ag-block">${esc(bad[key])}</small>` : "");
+    const err = (key) => (bad[key] && (f.shown || String({ url: f.url, suffix: f.suffix, name: f.name, page: f.page }[key] ?? "x").trim()) ? `<small class="ag-err ag-block">${txt(bad[key])}</small>` : "");
     return {
       known: known ? `<span class="ag-tag none ag-hcknown">${esc(t("hcKnown", { name: known.name }))}</span>` : "",
       offer: known && known.suffix !== String(f.suffix || "").trim()
@@ -340,20 +340,20 @@ export class HealthCheckUi {
     // Kapitel mit Strich vor dem Titel, wie die Fenster der Routinen (Wunsch des Nutzers 2026-11-20): Dienst, Selbsttest-Fehler, Dashboard, Abstand
     const field = (key, body) => `<label class="ag-hcfield"><span class="ag-hclabel">${esc(t(key))}</span>${body}</label>`;
     this.host._setHtml(dlg, `<form class="ag-dlg-body ag-hcform" data-form="hc" novalidate>${iconTitle("heartPulse", HC_TINT, t(f.id ? "hcEditTitle" : "hcAddTitle"))}
-      <div class="ag-t2 ag-small">${esc(t("hcFormHint"))}</div>
+      <div class="ag-t2 ag-small">${txt(t("hcFormHint"))}</div>
       ${chapter(t("hcChapService"), `${field("hcName", `<input class="ag-input" type="text" data-hc="f-name" value="${esc(f.name)}" placeholder="${esc(t("hcNamePh"))}" autocomplete="off" maxlength="60" required>
         <span data-hcp="err-name">${p["err-name"]}</span>`)}
         ${field("hcUrl", `<input class="ag-input" type="url" inputmode="url" data-hc="f-url" value="${esc(f.url)}" placeholder="https://…" autocomplete="off" spellcheck="false" maxlength="500">
-        <small class="ag-t2 ag-block">${esc(t("hcUrlHint"))}</small><span data-hcp="known">${p.known}</span><span data-hcp="err-url">${p["err-url"]}</span>`)}`)}
+        <small class="ag-t2 ag-block">${txt(t("hcUrlHint"))}</small><span data-hcp="known">${p.known}</span><span data-hcp="err-url">${p["err-url"]}</span>`)}`)}
       ${chapter(t("hcChapFail"), field("hcSuffix", `<input class="ag-input" type="text" data-hc="f-suffix" value="${esc(f.suffix)}" placeholder="/fail" autocomplete="off" spellcheck="false" maxlength="200">
-        <small class="ag-t2 ag-block">${esc(t("hcSuffixHint"))}</small><div data-hcp="offer">${p.offer}</div>
+        <small class="ag-t2 ag-block">${txt(t("hcSuffixHint"))}</small><div data-hcp="offer">${p.offer}</div>
         <small class="ag-t2 ag-block ag-hcprev" data-hcp="prev">${p.prev}</small><span data-hcp="err-suffix">${p["err-suffix"]}</span>`))}
       ${chapter(t("hcChapPage"), field("hcPage", `<input class="ag-input" type="url" inputmode="url" data-hc="f-page" value="${esc(f.page || "")}" placeholder="https://…" autocomplete="off" spellcheck="false" maxlength="500">
-        <small class="ag-t2 ag-block">${esc(t("hcPageHint"))}</small><div data-hcp="offerPage">${p.offerPage}</div><span data-hcp="err-page">${p["err-page"]}</span>`))}
+        <small class="ag-t2 ag-block">${txt(t("hcPageHint"))}</small><div data-hcp="offerPage">${p.offerPage}</div><span data-hcp="err-page">${p["err-page"]}</span>`))}
       ${chapter(t("hcChapInterval"), `<div class="ag-hcfield"><div class="ag-hcint-row"><span class="ag-num ${bad.interval ? "bad" : ""}"><input type="number" min="1" max="${f.unit === "h" ? 24 : 1440}" step="1" inputmode="numeric" data-hc="f-value" value="${esc(f.value)}" aria-label="${esc(t("hcInterval"))}"></span>
           <select class="ag-input" data-hc="f-unit" aria-label="${esc(t("hcUnit"))}"><option value="min" ${f.unit === "min" ? "selected" : ""}>${esc(t("hcMinutes"))}</option><option value="h" ${f.unit === "h" ? "selected" : ""}>${esc(t("hcHours"))}</option></select></div>
         <div class="ag-zline ag-hcpresets" data-hcp="presets">${p.presets}</div>
-        <small class="ag-t2 ag-block">${esc(t("hcIntervalHint"))}</small><span data-hcp="err-interval">${p["err-interval"]}</span></div>`)}
+        <small class="ag-t2 ag-block">${txt(t("hcIntervalHint"))}</small><span data-hcp="err-interval">${p["err-interval"]}</span></div>`)}
       <div class="ag-dlg-err" aria-live="polite">${esc(f.error || "")}</div>
       <div class="ag-dlg-btns"><button type="button" class="ag-btn" data-hc="f-cancel">${esc(t("cancel"))}</button><button class="ag-btn primary" type="submit" ${f.saving ? "disabled" : ""}>${ic("floppy", 18)}${esc(t("save"))}</button></div></form>`);
   }

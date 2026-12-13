@@ -11,7 +11,7 @@
 // Mit dem Cache-Buster der Seite laden wie alle Module (LEARNINGS): ein gewöhnlicher `import ... from "./common.js"` holte eine zweite, unversionierte
 // Kopie, die die App bis zu 31 Tage zwischenspeichert; war sie älter, fehlten Symbole (leere Stelle statt Home-Assistant-Logo, Meldung des Nutzers 2026-11-29)
 const V = new URL(import.meta.url).search;
-const { bkAboutBody, chapter, dangerTitle, errText, esc, fmtDur, iconTitle, ic, matchQuery, rowIcon, searchField } = await import(`./common.js${V}`);
+const { bkAboutBody, chapter, dangerTitle, errText, esc, txt, fmtDur, iconTitle, ic, matchQuery, rowIcon, searchField } = await import(`./common.js${V}`);
 const { DeliveryView } = await import(`./delivery.js${V}`);
 
 const TINT = "ag-tint ag-tint-groups on";
@@ -103,7 +103,7 @@ export class GroupsUi {
     const { title, sub } = this._summary();
     const full = this.data.own.length >= this.data.max;
     return `<div class="ag-setrow ag-rtsum ${extraClass}"><span class="ag-oav ${TINT}" aria-hidden="true">${ic("peopleGroup", 20)}</span>
-      <div class="ag-settx"><b>${esc(title)}</b>${sub ? `<small>${esc(sub)}</small>` : ""}</div>
+      <div class="ag-settx"><b>${esc(title)}</b>${sub ? `<small>${txt(sub)}</small>` : ""}</div>
       <div class="ag-btnrow"><button class="ag-btn" data-grp="add" ${full ? "disabled" : ""}>${ic("plus", 18)}${esc(this._t("groupAdd"))}</button>
         <button class="ag-btn" data-grp="open">${ic("peopleGroup", 18)}${esc(this._t("groupsShow"))}</button></div></div>`;
   }
@@ -117,7 +117,7 @@ export class GroupsUi {
   wizardRowHtml() {
     const { title, sub } = this._summary();
     return `<div class="ag-card ag-setlist ag-wz-groups"><div class="ag-setrow ag-rtsum"><span class="ag-oav ${TINT}" aria-hidden="true">${ic("peopleGroup", 20)}</span>
-      <div class="ag-settx"><b>${esc(this._t("groupsTitle"))}</b><small>${esc([title, sub].filter(Boolean).join(" · "))}</small></div>
+      <div class="ag-settx"><b>${esc(this._t("groupsTitle"))}</b><small>${txt([title, sub].filter(Boolean).join(" · "))}</small></div>
       <div class="ag-btnrow"><button class="ag-btn" data-grp="open">${ic("peopleGroup", 18)}${esc(this._t("groupsManage"))}</button></div></div></div>`;
   }
 
@@ -127,7 +127,7 @@ export class GroupsUi {
     const services = new Set(this.host._data?.notify_services || []);
     return `<div class="ag-grp-mem">${members.length
       ? members.map((m) => `<span class="ag-rpill ${services.has(m) ? "" : "gone"}">${ic("bell", 14)}<span>${esc(short(m))}</span></span>`).join("")
-      : `<span class="ag-t2 ag-small">${esc(this._t("groupNoMembersShort"))}</span>`}</div>`;
+      : `<span class="ag-t2 ag-small">${txt(this._t("groupNoMembersShort"))}</span>`}</div>`;
   }
 
   _table() {
@@ -181,8 +181,8 @@ export class GroupsUi {
     if (!dl.config?.enabled) return `<div class="ag-dl-line off">${ic("signal", 14)}<span>${esc(t("dlOffLine"))}</span></div>`;
     const c = dl.counts || {};
     const parts = [["ok", c.ok], ["failed", c.failed], ["pending", c.pending], ["na", c.na]].filter(([, n]) => n > 0).map(([k, n]) => `<span class="ag-dl-pill ${k}" title="${esc(t(`dlCount_${k}`, { n }))}"><i></i>${esc(t(`dlCount_${k}`, { n }))}</span>`);
-    const next = dl.next_run ? `<span class="ag-t2 ag-small">${esc(t("dlNext", { when: new Date(dl.next_run).toLocaleString(this.host._lang || "en", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) }))}</span>` : "";
-    return `<div class="ag-dl-line">${parts.join("") || `<span class="ag-t2 ag-small">${esc(t("dlNoResult"))}</span>`}${next}</div>`;
+    const next = dl.next_run ? `<span class="ag-t2 ag-small">${txt(t("dlNext", { when: new Date(dl.next_run).toLocaleString(this.host._lang || "en", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) }))}</span>` : "";
+    return `<div class="ag-dl-line">${parts.join("") || `<span class="ag-t2 ag-small">${txt(t("dlNoResult"))}</span>`}${next}</div>`;
   }
 
   // Gruppen von Home Assistant, die nirgends Empfänger sind, sind ausgeblendet; das Kontrollkästchen zeigt sie (eigene Gruppen immer)
@@ -192,7 +192,7 @@ export class GroupsUi {
     // Ein Schalter links, Text rechts (Grundregel). Gibt es keine nicht verwendete Gruppe, ist er aus und gesperrt und sagt es: nie ein Schalter ohne Wirkung
     const none = hidden === 0;
     return `<div class="ag-dl-unused ${none ? "off" : ""}"><button type="button" class="ag-toggle ${this.showUnused && !none ? "on" : ""}" data-grp="unused" role="switch" aria-checked="${this.showUnused && !none}" aria-label="${esc(this._t("dlShowUnused"))}" ${none ? "disabled" : ""}></button>
-      <span>${esc(this._t("dlShowUnused"))} <b>(${hidden})</b>${none ? `<small>${esc(this._t("dlUnusedNone"))}</small>` : ""}</span></div>`;
+      <span>${esc(this._t("dlShowUnused"))} <b>(${hidden})</b>${none ? `<small>${txt(this._t("dlUnusedNone"))}</small>` : ""}</span></div>`;
   }
 
   // "Was ist die Empfangsprüfung?" zum Aufklappen, wie "Was ist im Backup?" (Wunsch des Nutzers 2026-11-29): was sie tut, die Stufen, der Ablauf und der
@@ -271,7 +271,7 @@ export class GroupsUi {
     const select = services.length
       ? `<select class="ag-input ag-rsel" data-grp="member-add" aria-label="${esc(this._t("groupAddMember"))}" ${free.length && e.members.length < this.data.max_members ? "" : "disabled"}>
           <option value="">${esc(this._t(free.length ? "groupAddMember" : "groupAllChosen"))}</option>${free.map((s) => `<option value="${esc(s)}">${esc(this._optionLabel(s))}</option>`).join("")}</select>`
-      : `<div class="ag-t2 ag-small">${esc(this._t("ntNoServices"))}</div>`;
+      : `<div class="ag-t2 ag-small">${txt(this._t("ntNoServices"))}</div>`;
     const none = !e.members.length && services.length ? `<small class="ag-warntext">${ic("alert", 14)} ${esc(this._t("groupNoMembers"))}</small>` : "";
     return `${select}${pills ? `<div class="ag-rpills">${pills}</div>` : ""}${none}${this._noteHtml()}`;
   }
@@ -400,7 +400,7 @@ export class GroupsUi {
     const rhythms = DL_RHYTHMS.map((r) => `<option value="${r}" ${rhythmKey === r ? "selected" : ""}>${esc(t(`dlRhythm_${r}`))}</option>`).join("");
     // Symbol immer vor dem Schalter, auf derselben Zeile (Grundregel [Symbol][Schalter][Text], Vorgabe des Nutzers; auch hier die Kachel `rowIcon`)
     const stage = (n, icon) => `<div class="ag-dl-stage">${rowIcon(icon, c.stages.includes(n))}<button type="button" class="ag-toggle ${c.stages.includes(n) ? "on" : ""}" data-grp="dl-stage" data-stage="${n}" role="switch" aria-checked="${c.stages.includes(n)}" aria-label="${esc(t(`dlStage${n}`))}"></button>
-      <div class="ag-dl-sttx"><b>${esc(t(`dlStage${n}`))}</b><small>${esc(t(`dlStage${n}Tip`))}</small></div></div>`;
+      <div class="ag-dl-sttx"><b>${esc(t(`dlStage${n}`))}</b><small>${txt(t(`dlStage${n}Tip`))}</small></div></div>`;
     // Pfeil zwischen den Stufen (Wunsch des Nutzers 2026-11-29): die Stufen laufen von oben nach unten, die nächste nur ohne Antwort. Linie mit Pfeilspitze unter der Kachel, nie ein runder Knopf
     // mit Winkel (er sah aus wie ein Aufklapp-Knopf, Meldung des Nutzers 2026-11-30; Mockup `empfangspruefung-stufen-v1`, Variante A)
     // Die Wartezeit steht dabei (Wunsch des Nutzers 2026-11-30): "Keine Antwort nach 7 min 30 s? Dann weiter mit:", gerechnet wie der Server (`_stageWaits`); ist die Stufe davor aus oder die Frist ungültig, steht der Text ohne Zeit
@@ -408,12 +408,12 @@ export class GroupsUi {
     const wkeys = c.expert ? this._waitKeys(c) : [];
     const stSorted = [...c.stages].sort();
     const waitRow = (n, key) => this._frow(t(n === stSorted[stSorted.length - 1] ? "dlWaitRestart" : "dlWaitNext"), this._numUnit(`w${n}`, c.wait_after[n]?.value, c.wait_after[n]?.unit || "minutes", key), !dlWaitOk(c.wait_after[n]));
-    const then = (n) => c.expert && wkeys.includes(n) && n !== stSorted[stSorted.length - 1] ? `<div class="ag-dl-then ex"><span class="ag-dl-thenln"></span>${waitRow(n, "dlWaitNext")}</div>` : c.expert ? `<div class="ag-dl-then" aria-hidden="true"><span class="ag-dl-thenln"></span><small>${esc(t("dlThen"))}</small></div>` : `<div class="ag-dl-then" aria-hidden="true"><span class="ag-dl-thenln"></span><small>${esc(waits && c.stages.includes(n) ? t("dlThenIn", { time: this._dur(waits[n]) }) : t("dlThen"))}</small></div>`;
+    const then = (n) => c.expert && wkeys.includes(n) && n !== stSorted[stSorted.length - 1] ? `<div class="ag-dl-then ex"><span class="ag-dl-thenln"></span>${waitRow(n, "dlWaitNext")}</div>` : c.expert ? `<div class="ag-dl-then" aria-hidden="true"><span class="ag-dl-thenln"></span><small>${txt(t("dlThen"))}</small></div>` : `<div class="ag-dl-then" aria-hidden="true"><span class="ag-dl-thenln"></span><small>${txt(waits && c.stages.includes(n) ? t("dlThenIn", { time: this._dur(waits[n]) }) : t("dlThen"))}</small></div>`;
     const failBad = !dlFailOk(c.fail_after);
     // Erneut versuchen (Wunsch des Nutzers 2026-11-29): Schalter links, Text rechts; die Anzahl steht allein in einer eigenen Zeile und nur bei eingeschaltetem Schalter
     const countBad = !dlCountFine(c);
     const repeat = `<div class="ag-dl-rep"><div class="ag-dl-stage">${rowIcon("history", c.repeat.enabled)}<button type="button" class="ag-toggle ${c.repeat.enabled ? "on" : ""}" data-grp="dl-repeat" role="switch" aria-checked="${c.repeat.enabled}" aria-label="${esc(t("dlRepeat"))}"></button>
-      <div class="ag-dl-sttx"><b>${esc(t("dlRepeat"))}</b><small>${esc(t("dlRepeatTip"))}</small></div></div>
+      <div class="ag-dl-sttx"><b>${esc(t("dlRepeat"))}</b><small>${txt(t("dlRepeatTip"))}</small></div></div>
       ${c.repeat.enabled && c.expert ? this._frow(t("dlRepeatMax"), `<input class="ag-input small" type="number" min="1" max="500" step="1" inputmode="numeric" data-grp="dl-count" value="${esc(Number.isNaN(c.repeat.count) ? "" : c.repeat.count)}" aria-label="${esc(t("dlRepeatCount"))}"><span class="ag-dl-unitw">${esc(t("dlRepeatTimes"))}</span>`, countBad) : ""}</div>`;
     // Zeilen je nach Rhythmus (Wunsch des Nutzers 2026-11-30): minütlich und stündlich: nur "Alle [Zahl] Minuten/Stunden", kein Wochentag, keine Uhrzeit; täglich: "Alle [Zahl] Tage" und die
     // Uhrzeit, kein Wochentag; wöchentlich, monatlich, alle 3 Monate: Wochentag und Uhrzeit
@@ -448,7 +448,7 @@ export class GroupsUi {
     const c = this.edit.dl;
     const t = (k, v) => this._t(k, v);
     const fail = dlSeconds(c.fail_after);
-    if (!Number.isFinite(fail) || fail < 60) return `<p class="ag-t2 ag-small">${esc(t("dlFlowInvalid"))}</p>`;
+    if (!Number.isFinite(fail) || fail < 60) return `<p class="ag-t2 ag-small">${txt(t("dlFlowInvalid"))}</p>`;
     // Wie der Server (retry_interval, stage_waits): die Wiederholungen verteilen sich gleichmässig über die Frist (Frist / (Anzahl + 1), nie unter 30 Sekunden);
     // die Stufen warten Anteile einer Runde (25 %, 25 %, 50 %), ohne Wiederholung ist die Runde die ganze Frist.
     const repeating = c.repeat.enabled && dlCountFine(c);
@@ -479,7 +479,7 @@ export class GroupsUi {
     } else if (c.stages.length) rows.push({ at: null, cls: "again", icon: "history", title: t("dlFlowNoAgain"), note: "" });
     rows.push({ at: fail, cls: "fail", icon: "alert", title: t("dlFlowEnd"), note: t("dlFlowEndNote") });
     const line = (r) => `<li class="ag-dl-fl ${r.cls}"><span class="ag-dl-flt">${r.at === null ? "" : r.at === 0 ? esc(t("dlFlowNow")) : esc(this._dur(r.at))}</span><span class="ag-dl-fld">${r.icon ? ic(r.icon, 14) : ""}</span>
-      <span class="ag-dl-flx"><b>${esc(r.title)}</b>${r.note ? `<small>${esc(r.note)}</small>` : ""}</span></li>`;
+      <span class="ag-dl-flx"><b>${esc(r.title)}</b>${r.note ? `<small>${txt(r.note)}</small>` : ""}</span></li>`;
     return `<ol class="ag-dl-fl-list">${rows.map(line).join("")}</ol>`;
   }
 
@@ -571,7 +571,7 @@ export class GroupsUi {
       const dlg = this._formDlg();
       dlg.classList.add("ag-wide"); // Formular so breit wie die Fenster dahinter (Liste, Verlauf), Wunsch des Nutzers 2026-11-30; die Rückfrage zum Entfernen bleibt schmal
       dlg.innerHTML = `<div class="ag-dlg-body ag-codeform">${iconTitle("peopleGroup", TINT, t("groupEdit"))}
-        <div class="ag-t2 ag-small">${esc(g.name)} · ${esc(t("groupHaTip"))}</div>
+        <div class="ag-t2 ag-small">${txt(g.name)} · ${esc(t("groupHaTip"))}</div>
         ${chapter(t("dlTitle"), dlChapter)}${this._aboutHtml()}
         <div class="ag-dlg-err" aria-live="polite"></div>
         <div class="ag-dlg-btns">${this._expertFoot()}<button type="button" class="ag-btn" data-grp="form-close">${esc(t("cancel"))}</button><button class="ag-btn primary" data-grp="save" ${this._canSave() ? "" : "disabled"}>${ic("floppy", 18)}${esc(t("save"))}</button></div></div>`;
@@ -579,7 +579,7 @@ export class GroupsUi {
       return;
     }
     const name = g
-      ? `<input class="ag-input" data-grp="name" data-key="name" value="${esc(g.name)}" disabled aria-label="${esc(t("groupName"))}"><small class="ag-chap-h ag-grp-lock">${esc(t("groupNameLocked", { service: g.service }))}</small>`
+      ? `<input class="ag-input" data-grp="name" data-key="name" value="${esc(g.name)}" disabled aria-label="${esc(t("groupName"))}"><small class="ag-chap-h ag-grp-lock">${txt(t("groupNameLocked", { service: g.service }))}</small>`
       : `<input class="ag-input" data-grp="name" data-key="name" maxlength="${this.data.name_max}" autocomplete="off" aria-label="${esc(t("groupName"))}"><div class="ag-grp-pre" aria-live="polite"></div>`;
     const dlg = this._formDlg();
     dlg.classList.add("ag-wide"); // Formular so breit wie die Fenster dahinter (Liste, Verlauf), Wunsch des Nutzers 2026-11-30; die Rückfrage zum Entfernen bleibt schmal

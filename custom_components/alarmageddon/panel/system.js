@@ -4,7 +4,7 @@
 // dem Optionsdialog auch hier. Einen Hauptcode gibt es seit 1.90.0 nicht mehr (Entscheid des Nutzers "Abschaffen"): nur noch Codes pro Person.
 
 const V = new URL(import.meta.url).search;
-const { ic, esc, MODE_KEY, MODE_ICON, errText, chapter, iconTitle, dangerTitle, bkAboutBody, matchQuery, searchField, accentGrid, accentColor, accentPreview, ACC_PV, rowIcon, perModeIcon, stickHead } = await import(`./common.js${V}`);
+const { ic, esc, txt, MODE_KEY, MODE_ICON, errText, chapter, iconTitle, dangerTitle, bkAboutBody, matchQuery, searchField, accentGrid, accentColor, accentPreview, ACC_PV, rowIcon, perModeIcon, stickHead } = await import(`./common.js${V}`);
 const { customList, uploadHtml, uploadError, uploadSound, usage, soundInfo, soundBadge, fmtSize, fmtSeconds } = await import(`./customsounds.js${V}`);
 const { RoutinesUi, normRoutines, canon } = await import(`./routines.js${V}`);
 
@@ -271,22 +271,22 @@ export class SystemUi {
     // Reiter der Modi nur mit eingeschaltetem Schalter
     const scopeSeg = d.perMode ? h._segHtml("sys-scope", modes.map((m) => [m, this._t(MODE_KEY[m]), MODE_ICON[m]]), scope, "data-scope", "small ag-modeseg") : "";
     const switchRow = `<div class="ag-pmbar"><div class="ag-pmsw">${perModeIcon(d.perMode)}<button class="ag-toggle ${d.perMode ? "on" : ""}" data-sys="permode" role="switch" aria-checked="${d.perMode}" aria-label="${esc(this._t("sysPerMode"))}"></button>
-      <div class="ag-settx"><b>${esc(this._t("sysPerMode"))}</b><small>${esc(this._t(d.perMode ? "sysPerModeOn" : "sysPerModeHint"))}</small></div></div>${scopeSeg}</div>`;
+      <div class="ag-settx"><b>${esc(this._t("sysPerMode"))}</b><small>${txt(this._t(d.perMode ? "sysPerModeOn" : "sysPerModeHint"))}</small></div></div>${scopeSeg}</div>`;
     const card = (rows) => `<div class="ag-card ag-setlist">${rows}</div>`;
     // Je Modus ein Schalter (1.17.12), dazu "Immer aktiv". Seit 1.90.0 steht das Symbol oben links vor dem Schalter (CSS `order` in styles.js), dann Titel
     // und Beschreibung
-    const modeRow = (attr, on, icon, title, hint, tone = "") => `<div class="ag-orow ag-moderow"><span class="ag-oav ${tone ? `ag-tint ag-tint-${tone}` : ""} ${on ? "on" : ""}">${ic(icon, 20)}</span><div class="ag-otx"><b>${esc(title)}</b><small>${esc(hint)}</small></div>
+    const modeRow = (attr, on, icon, title, hint, tone = "") => `<div class="ag-orow ag-moderow"><span class="ag-oav ${tone ? `ag-tint ag-tint-${tone}` : ""} ${on ? "on" : ""}">${ic(icon, 20)}</span><div class="ag-otx"><b>${esc(title)}</b><small>${txt(hint)}</small></div>
         <button class="ag-toggle ${on ? "on" : ""}" ${attr} role="switch" aria-checked="${on}" aria-label="${esc(title)}"></button></div>`;
     const modesRow = ALL_MODES.map((m) => modeRow(`data-sys="mode" data-mode="${m}"`, d.modes[m], MODE_ICON[m], this._t(MODE_KEY[m]), this._t(MODE_HINT[m]), "alarm")).join("")
       + modeRow('data-sys="always"', d.always, "flash", this._t("wfAlways"), this._t("sysModeAlwaysHint"), "alarm")
       + modeRow('data-sys="monitor"', d.monitor, "eye", this._t("wfMonitor"), this._t("sysModeMonitorHint"), "monitor")
       + (d.always && !bad.has("modes") ? "" : `<div class="ag-modenote">${d.always ? "" : `<small class="ag-warntext">${ic("alert", 14)} ${esc(this._t("sysAlwaysOff"))}</small>`}
-          ${bad.has("modes") ? `<small class="ag-err">${esc(this._t("sysModesNone"))}</small>` : ""}</div>`);
+          ${bad.has("modes") ? `<small class="ag-err">${txt(this._t("sysModesNone"))}</small>` : ""}</div>`);
     // Zeile mit Symbol oben links (1.90.0), Text, rechts das Feld
     // Unteroption einer Schalter-Zeile (1.90.0, Wunsch des Nutzers 2026-11-25 zu "Höchstens" beim Nachalarm: "Option ohne den Strich, es gehört zu
     // Nachalarm"): ohne eigenes Symbol, ohne Linie dazwischen, eingerückt bis zum Text der Zeile darüber
-    const sub = (title, hint, control) => `<div class="ag-setrow ag-rowsub"><div class="ag-settx"><b>${esc(this._t(title))}</b>${hint ? `<small>${esc(this._t(hint))}</small>` : ""}</div>${control}</div>`;
-    const row = (icon, title, hint, control, tint = "") => `<div class="ag-setrow">${rowIcon(icon, true, tint)}<div class="ag-settx"><b>${esc(this._t(title))}</b>${hint ? `<small>${esc(this._t(hint))}</small>` : ""}</div>${control}</div>`;
+    const sub = (title, hint, control) => `<div class="ag-setrow ag-rowsub"><div class="ag-settx"><b>${esc(this._t(title))}</b>${hint ? `<small>${txt(this._t(hint))}</small>` : ""}</div>${control}</div>`;
+    const row = (icon, title, hint, control, tint = "") => `<div class="ag-setrow">${rowIcon(icon, true, tint)}<div class="ag-settx"><b>${esc(this._t(title))}</b>${hint ? `<small>${txt(this._t(hint))}</small>` : ""}</div>${control}</div>`;
     // Seit 1.90.0 (Wunsch des Nutzers 2026-11-25): Kapitel "Zeiten", das Bestätigungsfenster in derselben Karte wie die Verzögerungen (bis 1.89.x
     // "Zeiten und Verhalten" mit zwei Karten und Untertiteln "Zeiten" und "Verhalten")
     // Jede Zeit hat ihre eigene Farbe (Wunsch des Nutzers 2026-11-28): Ausgangsverzögerung orange, Eingangsverzögerung blau, Bestätigungsfenster grün
@@ -306,7 +306,7 @@ export class SystemUi {
     const raBad = bad.has(d.raPer ? `realarm.${this.raScope}` : "realarm");
     const raSeg = d.raPer ? h._segHtml("sys-rascope", raScopes.map((k) => [`ra:${k}`, raLabel(k), raIcon(k)]), `ra:${this.raScope}`, "data-scope", "small ag-modeseg") : "";
     const raSwitch = `<div class="ag-pmbar"><div class="ag-pmsw">${perModeIcon(d.raPer)}<button class="ag-toggle ${d.raPer ? "on" : ""}" data-sys="ra-permode" role="switch" aria-checked="${d.raPer}" aria-label="${esc(this._t("sysPerMode"))}"></button>
-      <div class="ag-settx"><b>${esc(this._t("sysPerMode"))}</b><small>${esc(this._t(d.raPer ? "raPerModeOn" : "raPerModeHint"))}</small></div></div>${raSeg}</div>`;
+      <div class="ag-settx"><b>${esc(this._t("sysPerMode"))}</b><small>${txt(this._t(d.raPer ? "raPerModeOn" : "raPerModeHint"))}</small></div></div>${raSeg}</div>`;
     const raLine = d.raPer ? `<div class="ag-pmscope">${ic(raIcon(this.raScope), 18)}${esc(this.raScope === "always" ? this._t("raScopeAlways") : this._t("pmScope", { mode: raLabel(this.raScope) }))}</div>` : "";
     const realarmRows = modeRow('data-sys="realarm"', ra.on, "refresh", this._t("sysRealarm"), this._t(ra.on ? "sysRealarmOn" : "sysRealarmHint"), "realarm")
       + (ra.on ? sub("sysRealarmCount", "sysRealarmCountHint", `<span class="ag-num ${raBad ? "bad" : ""}"><input type="number" min="${REALARM[0]}" max="${REALARM[1]}" step="1" inputmode="numeric" data-sys="realarm-count" value="${esc(Number.isFinite(ra.count) ? ra.count : "")}" aria-label="${esc(this._t("sysRealarmCount"))}"><span class="ag-t2">${esc(this._t("sysRealarmTimes"))}</span></span>`) : "");
@@ -342,7 +342,7 @@ export class SystemUi {
     // Wie Routinen und eigene Töne (1.64.0, Wunsch des Nutzers): links "Code hinzufügen" (öffnet gleich das Formular), rechts "Codes anzeigen"
     // mit eigenem Symbol (Schlüssel)
     return chapter(t("sysCodes"), `<div class="ag-card ag-setlist ag-codes">
-      <div class="ag-setrow ag-rtsum ag-codesum"><span class="ag-oav ag-tint ag-tint-codes on">${ic("hand", 20)}</span><div class="ag-settx"><b>${esc(summary)}</b>${sub ? `<small>${esc(sub)}</small>` : ""}</div>
+      <div class="ag-setrow ag-rtsum ag-codesum"><span class="ag-oav ag-tint ag-tint-codes on">${ic("hand", 20)}</span><div class="ag-settx"><b>${esc(summary)}</b>${sub ? `<small>${txt(sub)}</small>` : ""}</div>
         <div class="ag-btnrow"><button class="ag-btn" data-sys="code-add-page" ${n >= MAX_CODES ? "disabled" : ""}>${ic("plus", 18)}${esc(t("codeAdd"))}</button>
           <button class="ag-btn" data-sys="code-open">${ic("key", 18)}${esc(t("codesShow"))}</button></div></div>
       ${has ? this.codeSwitchesHtml(d) : ""}</div>`, t("sysCodesHint"));
@@ -427,7 +427,7 @@ export class SystemUi {
 
   // Ein Schalter zum Code (nur mit einem Code auf der Seite): Symbol (seit 1.90.0), Schalter, Titel und Beschreibung wie die übrigen Einstellungen
   _codeSwitch(act, on, title, hint, icon) {
-    return `<div class="ag-setrow">${rowIcon(icon, on)}<div class="ag-settx"><b>${esc(this._t(title))}</b><small>${esc(this._t(hint))}</small></div>
+    return `<div class="ag-setrow">${rowIcon(icon, on)}<div class="ag-settx"><b>${esc(this._t(title))}</b><small>${txt(this._t(hint))}</small></div>
       <button class="ag-toggle ${on ? "on" : ""}" data-sys="${act}" role="switch" aria-checked="${on}" aria-label="${esc(this._t(title))}"></button></div>`;
   }
 
@@ -472,7 +472,7 @@ export class SystemUi {
     const title = !data?.last && !n ? t("stRowNone") : n === 0 ? t("stRowOk") : n === 1 ? t("stRowProblem1") : t("stRowProblems", { count: n });
     const sub = data?.last ? `${t("stRowAgo", { ago: this.host._fmtAgo(data.last) })}${data.next ? ` · ${t("stNext", { time: st._when(data.next) })}` : ""}` : t("hcStNever");
     const tone = n ? (st.problems().some((p) => st._red(p)) ? "err" : "warn") : data?.last ? "ok" : "";
-    const stRow = `<div class="ag-setrow ag-rtsum ag-stsum"><span class="ag-oav ag-st-av ${tone}">${ic("stethoscope", 20)}</span><div class="ag-settx"><b>${esc(title)}</b><small>${esc(sub)}</small></div>
+    const stRow = `<div class="ag-setrow ag-rtsum ag-stsum"><span class="ag-oav ag-st-av ${tone}">${ic("stethoscope", 20)}</span><div class="ag-settx"><b>${esc(title)}</b><small>${txt(sub)}</small></div>
       <div class="ag-btnrow"><button class="ag-btn" data-st="run" ${st.busy ? "disabled" : ""}>${ic("refresh", 18)}${esc(t("stRun"))}</button>
         <button class="ag-btn" data-st="open">${ic("stethoscope", 18)}${esc(t("stShow"))}</button></div></div>`;
     // Zwei Abstände: nicht scharf und scharf (jede Anlage, die nicht deaktiviert ist). Seit 1.67.0 (Wunsch des Nutzers 2026-11-19) auf Computer und
@@ -483,7 +483,7 @@ export class SystemUi {
       <span class="ag-num ${bad.has(key) ? "bad" : ""}"><input type="number" min="1" max="${f.unit === "h" ? 24 : 1440}" step="1" inputmode="numeric" data-sys="st-value" data-st-which="${which}" value="${esc(Number.isFinite(f.value) ? f.value : "")}" aria-label="${esc(`${t("stEveryLabel")}: ${label}`)}">
         <select class="ag-input ag-unit" data-sys="st-unit" data-st-which="${which}" aria-label="${esc(`${t("stEveryLabel")}: ${label}, ${t("hcUnit")}`)}"><option value="min" ${f.unit === "min" ? "selected" : ""}>${esc(t("hcMinutes"))}</option><option value="h" ${f.unit === "h" ? "selected" : ""}>${esc(t("hcHours"))}</option></select></span></div>`;
     };
-    const hoursRow = `<div class="ag-setrow ag-sthours">${rowIcon("clock", true)}<div class="ag-settx"><b>${esc(t("stEveryLabel"))}</b><small>${esc(t("stEveryHint"))}</small></div>
+    const hoursRow = `<div class="ag-setrow ag-sthours">${rowIcon("clock", true)}<div class="ag-settx"><b>${esc(t("stEveryLabel"))}</b><small>${txt(t("stEveryHint"))}</small></div>
       <div class="ag-sthfs">${stLine("st.off", "stOff", t("ivOff"), "shieldOff")}${stLine("st.on", "stOn", t("ivOn"), "shield")}</div></div>`;
     // Zwei Kapitel mit je eigener Kachel (seit 1.75.4, Wunsch des Nutzers 2026-11-22): Selbsttest und HealthCheck sind nicht dasselbe
     return chapter(t("stTitle"), `<div class="ag-card ag-setlist ag-codes ag-selftestcard">${stRow}${hoursRow}</div>`, t("stChapHint"))
@@ -534,12 +534,12 @@ export class SystemUi {
     const rows = items.map(({ s, used }) => {
       if (this.cs.rename === s.id) {
         return `<tr class="ag-csrow ag-csedit"><td colspan="5"><div class="ag-csedit-in"><div class="ag-settx"><input class="ag-input" type="text" maxlength="40" value="${esc(this.cs.text)}" data-sys="cs-name-edit" aria-label="${esc(t("upName"))}">
-          <small class="ag-dlg-err ag-up-err" aria-live="polite">${esc(this.cs.error)}</small></div>
+          <small class="ag-dlg-err ag-up-err" aria-live="polite">${txt(this.cs.error)}</small></div>
           <div class="ag-btnrow"><button class="ag-btn primary" data-sys="cs-rename-ok">${ic("floppy", 18)}${esc(t("save"))}</button><button class="ag-btn" data-sys="cs-rename-cancel">${esc(t("cancel"))}</button></div></div></td></tr>`;
       }
       const playing = this.cs.playing === s.url;
       const len = fmtSeconds(Number(s.seconds) || 0);
-      return `<tr class="ag-csrow" data-sound="${esc(s.id)}"><td class="ag-cs-name"><div class="ag-cs-ton">${soundBadge(s.id, playing)}<div class="ag-settx"><b>${esc(s.name)}</b><small class="ag-cs-m">${esc(`${len} · ${used}`)}</small></div></div></td>
+      return `<tr class="ag-csrow" data-sound="${esc(s.id)}"><td class="ag-cs-name"><div class="ag-cs-ton">${soundBadge(s.id, playing)}<div class="ag-settx"><b>${esc(s.name)}</b><small class="ag-cs-m">${txt(`${len} · ${used}`)}</small></div></div></td>
         <td class="ag-cs-len ag-t2">${esc(len)}</td><td class="ag-cs-size ag-t2">${esc(fmtSize(Number(s.size) || 0))}</td><td class="ag-cs-used ag-t2">${esc(used)}</td>
         <td class="ag-acts"><div class="ag-wf-btns ag-csbtns">${btn(playing ? "cs-stop" : "cs-play", "", playing ? "pvStop" : "pvPlay", s, playing ? "ag-running" : "")}${btn("cs-rename", "", "csRename", s)}${btn("cs-delete", "", "csDelete", s)}</div></td></tr>`;
     }).join("");
@@ -640,7 +640,7 @@ export class SystemUi {
     const keepOk = Number.isInteger(auto.keep) && auto.keep >= 1 && auto.keep <= 50;
     const every = ["daily", "weekly", "monthly"].map((k) => `<option value="${k}" ${auto.every === k ? "selected" : ""}>${esc(this._t(`bkEvery_${k}`))}</option>`).join("");
     const autoRow = `<div class="ag-setrow ag-bkauto"><button class="ag-toggle ${auto.enabled ? "on" : ""}" data-sys="ab-on" role="switch" aria-checked="${auto.enabled}" aria-label="${esc(this._t("bkAuto"))}"></button>
-      <span class="ag-oav ag-tint ag-tint-backup ${auto.enabled ? "on" : ""}">${ic("restore", 20)}</span><div class="ag-settx"><b>${esc(this._t("bkAuto"))}</b><small>${esc(this._t("bkAutoHint", { max: keepOk ? auto.keep : 5 }))}</small></div>
+      <span class="ag-oav ag-tint ag-tint-backup ${auto.enabled ? "on" : ""}">${ic("restore", 20)}</span><div class="ag-settx"><b>${esc(this._t("bkAuto"))}</b><small>${txt(this._t("bkAutoHint", { max: keepOk ? auto.keep : 5 }))}</small></div>
       <span class="ag-num ag-abkeep ${keepOk ? "" : "bad"}" title="${esc(this._t("bkAutoKeep"))}"><input type="number" min="1" max="50" step="1" inputmode="numeric" data-sys="ab-keep" value="${keepOk ? esc(auto.keep) : esc(Number.isFinite(auto.keep) ? auto.keep : "")}" aria-label="${esc(this._t("bkAutoKeep"))}"><span class="ag-t2">${esc(this._t("bkAutoKeepUnit"))}</span></span>
       <select class="ag-input" data-sys="ab-every" aria-label="${esc(this._t("bkAutoEvery"))}" ${auto.enabled ? "" : "disabled"}>${every}</select></div>`;
     // Wie Routinen, eigene Töne und Codes (1.64.0, Wunsch des Nutzers): oben die Zeile mit "Letztes Backup", links "Backup erstellen", rechts
@@ -666,7 +666,7 @@ export class SystemUi {
     const last = [...this.backups].sort((x, y) => (x.created < y.created ? 1 : -1))[0];
     const date = last.created ? new Date(last.created).toLocaleString(lang, { dateStyle: "medium", timeStyle: "short" }) : "–";
     const name = last.name ? ` · ${last.name}` : last.auto ? ` · ${this._t("bkAutoTag")}` : "";
-    return `<b>${esc(this._t("bkLast"))}</b> <small class="ag-bklast-v">${esc(date + name)}</small>`;
+    return `<b>${esc(this._t("bkLast"))}</b> <small class="ag-bklast-v">${txt(date + name)}</small>`;
   }
 
   _bkDlg() {
@@ -703,12 +703,12 @@ export class SystemUi {
     const sys = this.system;
     // Kapitel "Allgemein" (seit 1.94.0, Wunsch des Nutzers 2026-11-28): Name der Anlage (Umbenennen, früher der Bleistift im Kopf) und Akzentfarbe
     const nameRow = `<div class="ag-setrow ag-rtsum ag-namerow"><span class="ag-oav ag-tint ag-tint-name on">${ic("pencil", 20)}</span>
-      <div class="ag-settx"><b class="ag-sysname">${esc(sys?.title || "")}</b><small>${esc(t("genNameHint"))}</small></div><div class="ag-btnrow"><button class="ag-btn" data-sys="rename">${ic("pencil", 18)}${esc(t("renameTip"))}</button></div></div>`;
+      <div class="ag-settx"><b class="ag-sysname">${esc(sys?.title || "")}</b><small>${txt(t("genNameHint"))}</small></div><div class="ag-btnrow"><button class="ag-btn" data-sys="rename">${ic("pencil", 18)}${esc(t("renameTip"))}</button></div></div>`;
     // Freigabe des Plans für die Dashboard-Karte (1.152.0, Ort mit dem Nutzer abgesprochen 2026-12-05): wie jeder Schalter der Seite ein Entwurf
-    const planRow = `<div class="ag-setrow ag-plancardrow">${rowIcon("plan", d.planCard)}<div class="ag-settx"><b>${esc(t("genPlanCard"))}</b><small>${esc(t("genPlanCardHint"))}</small>${d.planCard !== this.base().planCard ? `<small class="ag-t2 ag-unsaved">${esc(t("unsavedOne"))}</small>` : ""}</div>
+    const planRow = `<div class="ag-setrow ag-plancardrow">${rowIcon("plan", d.planCard)}<div class="ag-settx"><b>${esc(t("genPlanCard"))}</b><small>${txt(t("genPlanCardHint"))}</small>${d.planCard !== this.base().planCard ? `<small class="ag-t2 ag-unsaved">${txt(t("unsavedOne"))}</small>` : ""}</div>
       <button class="ag-toggle ${d.planCard ? "on" : ""}" data-sys="plan-card" role="switch" aria-checked="${d.planCard}" aria-label="${esc(t("genPlanCard"))}"></button></div>`;
     return chapter(t("genTitle"), `<div class="ag-card ag-setlist ag-codes">${nameRow}<div class="ag-setrow ag-rtsum ag-accrow"><span class="ag-oav ag-tint ag-tint-neutral on">${ic("paletteDots", 20)}</span>
-      <div class="ag-settx"><b class="ag-accname"><span class="ag-accdot ag-accdot-s ag-accdot-ring" style="background:${hex || "var(--primary-color, #03a9f4)"}"></span>${esc(t(`acc_${d.accent}`))}</b>${d.accent !== this.base().accent ? `<small class="ag-t2 ag-unsaved">${esc(t("unsavedOne"))}</small>` : ""}</div><div class="ag-btnrow"><button class="ag-btn" data-sys="acc-open">${ic("palette", 18)}${esc(t("accChange"))}</button></div></div>${planRow}</div>`, t("genHint"));
+      <div class="ag-settx"><b class="ag-accname"><span class="ag-accdot ag-accdot-s ag-accdot-ring" style="background:${hex || "var(--primary-color, #03a9f4)"}"></span>${esc(t(`acc_${d.accent}`))}</b>${d.accent !== this.base().accent ? `<small class="ag-t2 ag-unsaved">${txt(t("unsavedOne"))}</small>` : ""}</div><div class="ag-btnrow"><button class="ag-btn" data-sys="acc-open">${ic("palette", 18)}${esc(t("accChange"))}</button></div></div>${planRow}</div>`, t("genHint"));
   }
 
   accentDlg() {
@@ -757,7 +757,7 @@ export class SystemUi {
       ? `<button class="ag-btn primary" data-wz="run" data-step="${esc(w.step)}">${ic("wand", 18)}${esc(this._t("wzResumeShort"))}</button>${hide}`
       : `<button class="ag-btn" data-wz="run" data-step="welcome">${ic("wand", 18)}${esc(this._t("wzRun"))}</button>${hide}`;
     return chapter(this._t("wzChapter"), `<div class="ag-card ag-setlist ag-codes"><div class="ag-setrow ag-rtsum ag-wzrow"><span class="ag-oav ag-tint ag-tint-wizard on">${ic("wand", 20)}</span>
-      <div class="ag-settx"><b>${esc(status)}</b><small>${esc(this._t("wzChapterText"))}</small></div><div class="ag-btnrow">${btns}</div></div></div>`, this._t("wzChapterHint"));
+      <div class="ag-settx"><b>${esc(status)}</b><small>${txt(this._t("wzChapterText"))}</small></div><div class="ag-btnrow">${btns}</div></div></div>`, this._t("wzChapterHint"));
   }
 
   // Danger Zone (seit 1.93.0, Wunsch des Nutzers 2026-11-26): "Zurücksetzen" und "Anlage löschen" in einem roten Rahmen. Der Titel heisst in jeder Sprache
@@ -767,7 +767,7 @@ export class SystemUi {
     if (!sys) return "";
     const disarmed = this.host._state(sys.entity_id)?.state === "disarmed";
     const note = (key) => (disarmed ? "" : `<small class="ag-delnote">${ic("alert", 14)} ${esc(this._t(key))}</small>`);
-    const row = (icon, title, hint, key, act, label) => `<div class="ag-setrow">${rowIcon(icon, false, "ag-oav-danger")}<div class="ag-settx"><b>${esc(title)}</b><small>${esc(hint)}</small>${note(key)}</div>
+    const row = (icon, title, hint, key, act, label) => `<div class="ag-setrow">${rowIcon(icon, false, "ag-oav-danger")}<div class="ag-settx"><b>${esc(title)}</b><small>${txt(hint)}</small>${note(key)}</div>
       <div class="ag-btnrow"><button class="ag-btn ag-btn-danger-text" data-sys="${act}" ${disarmed ? "" : "disabled"}>${ic(icon, 18)}${esc(label)}</button></div></div>`;
     return chapter(this._t("dzTitle"), `<div class="ag-card ag-setlist ag-codes ag-dangerzone">
       ${row("restore", this._t("rsTitle", { name: sys.title }), this._t("rsHint"), "rsNotDisarmed", "reset", this._t("rsButton"))}
@@ -790,7 +790,7 @@ export class SystemUi {
     // Suche: Name, "Automatisch", Datum (wie angezeigt) und die Anlagen; der Filter "Automatisch" zeigt nur die automatischen Sicherungen
     const shown = this.backups.filter((b) => (!this.bkAutoOnly || b.auto) && matchQuery(this.bkQ, b.name, b.auto ? this._t("bkAutoTag") : "", date(b.created), b.systems));
     const list = shown.sort((x, y) => (val(x) < val(y) ? -1 : val(x) > val(y) ? 1 : 0) * (sort.dir === "desc" ? -1 : 1) || (x.created < y.created ? 1 : -1));
-    const rows = list.map((b) => `<tr data-bk="${esc(b.id)}"><td>${b.name || !b.auto ? `<b class="ag-bkname">${esc(b.name || "–")}</b>` : ""}${b.auto ? `<span class="ag-tag none ag-bkauto-tag">${esc(this._t("bkAutoTag"))}</span>` : ""}<small class="ag-t2 ag-bksys-m">${esc((b.systems || []).join(", ") || "–")}</small></td><td class="ag-t2 ag-bkdate">${esc(date(b.created))}</td><td class="ag-t2 ag-bksizecol">${size(b)}</td><td class="ag-t2 ag-bksys">${esc((b.systems || []).join(", ") || "–")}</td>
+    const rows = list.map((b) => `<tr data-bk="${esc(b.id)}"><td>${b.name || !b.auto ? `<b class="ag-bkname">${esc(b.name || "–")}</b>` : ""}${b.auto ? `<span class="ag-tag none ag-bkauto-tag">${esc(this._t("bkAutoTag"))}</span>` : ""}<small class="ag-t2 ag-bksys-m">${txt((b.systems || []).join(", ") || "–")}</small></td><td class="ag-t2 ag-bkdate">${esc(date(b.created))}</td><td class="ag-t2 ag-bksizecol">${size(b)}</td><td class="ag-t2 ag-bksys">${esc((b.systems || []).join(", ") || "–")}</td>
         <td class="ag-acts"><div class="ag-wf-btns ag-bkbtns">${btn("bk-download", "fileOut", "bkDownload", b.id)}${btn("bk-restore", "restore", "bkRestoreOne", b.id)}${btn("bk-delete", "trash", "bkDelete", b.id)}</div></td></tr>`).join("");
     const th = (key, label) => {
       const on = sort.key === key;
@@ -977,12 +977,12 @@ export class SystemUi {
     dlg.innerHTML = `<div class="ag-dlg-body">${iconTitle("archive", TINT.backup, this._t("bkConfirmTitle"))}
       <div class="ag-t2">${esc(this._t("bkMapIntro"))}</div>
       <div class="ag-rmap">${this._restoreRows()}</div>
-      ${plan.settings ? `<label class="ag-orow ag-rename-ids"><div class="ag-otx"><b>${esc(this._t("bkSettingsSwitch"))}</b><small>${esc(this._t("bkSettingsHint"))}</small></div>
+      ${plan.settings ? `<label class="ag-orow ag-rename-ids"><div class="ag-otx"><b>${esc(this._t("bkSettingsSwitch"))}</b><small>${txt(this._t("bkSettingsHint"))}</small></div>
         <button type="button" class="ag-toggle on" data-sys="rs" role="switch" aria-checked="true" aria-label="${esc(this._t("bkSettingsSwitch"))}"></button></label>` : ""}
-      ${plan.log ? `<label class="ag-orow ag-rename-ids"><div class="ag-otx"><b>${esc(this._t("bkLogSwitch"))}</b><small>${esc(this._t("bkLogHint", plan.log))}</small></div>
+      ${plan.log ? `<label class="ag-orow ag-rename-ids"><div class="ag-otx"><b>${esc(this._t("bkLogSwitch"))}</b><small>${txt(this._t("bkLogHint", plan.log))}</small></div>
         <button type="button" class="ag-toggle on" data-sys="rl" role="switch" aria-checked="true" aria-label="${esc(this._t("bkLogSwitch"))}"></button></label>` : ""}
       ${plan.plans ? `<div class="ag-t2 ag-small ag-rs-plan">${ic("plan", 16)} ${esc(this._t("plRestoreLine", plan.plans))}</div>` : ""}
-      <div class="ag-t2 ag-small">${esc(this._t("bkCodesStay"))}</div>
+      <div class="ag-t2 ag-small">${txt(this._t("bkCodesStay"))}</div>
       <div class="ag-dlg-err" aria-live="polite"></div>
       <div class="ag-dlg-btns"><button class="ag-btn" data-sys="code-close">${esc(this._t("cancel"))}</button><button class="ag-btn primary" data-sys="import-go" disabled>${esc(this._t("bkRestore"))}</button></div></div>`;
     // Ein verworfener Upload (Abbrechen, X, Escape) wird auf dem Server gleich freigegeben; nach dem Wiederherstellen ist `_pendingBackup` leer
@@ -1111,7 +1111,7 @@ export class SystemUi {
     const userBody = `<select class="ag-input" data-sys="cf" data-key="user_id" data-init="${esc(own)}" aria-label="${esc(this._t("codeUser"))}">
         <option value="">${esc(this._t("codeUserNone"))}</option>${gone}${options}</select>`;
     const nameBody = `<input class="ag-input" data-sys="cf" data-key="name" maxlength="40" autocomplete="off" value="${esc(c?.name || mine?.name || "")}" data-init="${esc(c?.name || "")}" aria-label="${esc(this._t("codeName"))}">
-      <small class="ag-chap-h ag-codename-note" hidden>${esc(this._t("codeNameFollows"))}</small>`;
+      <small class="ag-chap-h ag-codename-note" hidden>${txt(this._t("codeNameFollows"))}</small>`;
     dlg.innerHTML = `<div class="ag-dlg-body ag-codeform">${iconTitle("hand", TINT.codes, this._t(c ? "codeEdit" : "codeAdd"))}
       ${chapter(this._t("codeUser"), userBody, this._t("codeUserHint"))}
       ${chapter(this._t("codeName"), nameBody)}

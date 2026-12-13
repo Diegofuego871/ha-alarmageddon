@@ -6,7 +6,7 @@
 const V = new URL(import.meta.url).search;
 const { pickLang, translate } = await import(`./strings.js${V}`);
 const { CSS } = await import(`./styles.js${V}`);
-const { ic, esc, MODE_ICON, MODE_KEY, ARMED, GONE } = await import(`./common.js${V}`);
+const { ic, esc, txt, MODE_ICON, MODE_KEY, ARMED, GONE } = await import(`./common.js${V}`);
 
 const FEATURE = { home: 1, away: 2, night: 4 }; // AlarmControlPanelEntityFeature
 const ARM_SERVICE = { home: "alarm_arm_home", away: "alarm_arm_away", night: "alarm_arm_night" };
@@ -425,14 +425,14 @@ class AlarmageddonStatusCard extends AlarmageddonCardBase {
     const names = (list) => list.map((x) => this._name(typeof x === "string" ? x : x.entity_id)).join(", ");
     const items = [
       ...(a.alarm ? [`<div class="ag-row"><span class="ag-mini err">${ic("alert", 16)}</span><span class="ag-grow">${esc(this._t("warnAlarm", { name: this._title(hass.states[id]) }))}</span></div>`] : []),
-      ...((a.offline || []).length ? [`<div class="ag-row"><span class="ag-mini err">${ic("offline", 16)}</span><span class="ag-grow">${esc(this._t("warnOffline", { count: a.offline.length }))}<small class="ag-t2" style="display:block">${esc(names(a.offline))}</small></span></div>`] : []),
-      ...((a.low_battery || []).length ? [`<div class="ag-row"><span class="ag-mini warn">${ic("battery", 16)}</span><span class="ag-grow">${esc(this._t("warnBattery", { count: a.low_battery.length }))}<small class="ag-t2" style="display:block">${esc(names(a.low_battery))}</small></span></div>`] : []),
+      ...((a.offline || []).length ? [`<div class="ag-row"><span class="ag-mini err">${ic("offline", 16)}</span><span class="ag-grow">${esc(this._t("warnOffline", { count: a.offline.length }))}<small class="ag-t2" style="display:block">${txt(names(a.offline))}</small></span></div>`] : []),
+      ...((a.low_battery || []).length ? [`<div class="ag-row"><span class="ag-mini warn">${ic("battery", 16)}</span><span class="ag-grow">${esc(this._t("warnBattery", { count: a.low_battery.length }))}<small class="ag-t2" style="display:block">${txt(names(a.low_battery))}</small></span></div>`] : []),
     ];
     // Selbsttest (1.65.0): Befunde zählen mit (Entscheid des Nutzers); die Zeile steht immer da, mit der Zeit der letzten Prüfung
     const n = Number(a.selftest) || 0;
     const when = a.selftest_last ? this._ago(a.selftest_last) : "";
     const label = !a.selftest_last && !n ? this._t("stRowNone") : n === 0 ? this._t("stRowOk") : n === 1 ? this._t("stRowProblem1") : this._t("stRowProblems", { count: n });
-    const single = `<div class="ag-row ag-st-row"><span class="ag-mini ${n ? "warn" : "ok"}">${ic("stethoscope", 16)}</span><span class="ag-grow">${esc(label)}${when ? `<small class="ag-t2" style="display:block">${esc(this._t("stRowAgo", { ago: when }))}</small>` : ""}</span></div>`;
+    const single = `<div class="ag-row ag-st-row"><span class="ag-mini ${n ? "warn" : "ok"}">${ic("stethoscope", 16)}</span><span class="ag-grow">${esc(label)}${when ? `<small class="ag-t2" style="display:block">${txt(this._t("stRowAgo", { ago: when }))}</small>` : ""}</span></div>`;
     const stRow = a.selftest === undefined ? "" : Number(a.healthcheck) > 0 ? this._splitRow(a, n, label, when) : single;
     if (n) items.push(stRow);
     if (!items.length) {
@@ -459,7 +459,7 @@ class AlarmageddonStatusCard extends AlarmageddonCardBase {
     const hcText = fail ? this._t(fail === 1 ? "hcHalfFail1" : "hcHalfFail", { count: fail }) : report ? this._t("hcHalfReport") : none ? this._t("hcHalfNone")
       : this._t(count === 1 ? "hcHalfOk1" : "hcHalfOk");
     const half = (cls, tone, icon, title, text, tip) => `<div class="ag-row ag-half ${cls}" title="${esc(tip)}"><span class="ag-mini ${tone}">${ic(icon, 16)}</span>
-      <span class="ag-grow"><span class="ag-half-t">${esc(title)}</span><small class="ag-t2 ag-block">${esc(text)}</small></span></div>`;
+      <span class="ag-grow"><span class="ag-half-t">${esc(title)}</span><small class="ag-t2 ag-block">${txt(text)}</small></span></div>`;
     return `<div class="ag-row ag-split">${half("ag-st-row", stTone, "stethoscope", this._t("stHalfTitle"), stState, stTip)}${half("ag-hc-half", hcTone, "heartPulse", this._t("hcTitle"), hcText, `${this._t("hcListTitle")}: ${hcText}`)}</div>`;
   }
 

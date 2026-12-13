@@ -9,7 +9,7 @@ const V = new URL(import.meta.url).search;
 // erschien erst nach einem Dutzend Anfragen hintereinander. panel.html meldet die Dateien zusätzlich vorab an (modulepreload).
 const [
   { pickLang, translate }, { CSS },
-  { ic, esc, fitCtl, keepAboveKeyboard, credibleBattery, MODE_ICON, MODE_KEY, ARMED, DC, GONE, POLL_MS, SOFT_MS, WS_TIMEOUT_MS, errText, isConnectionError, LOW_BATTERY, copyBtn, copyValue, chapter, iconTitle, dangerTitle, askHtml, bkAboutBody, accentColor, motionColor, MOTION_FALLBACK, accentGrid, volumeClamp, volumePaint },
+  { ic, esc, txt, fitCtl, keepAboveKeyboard, credibleBattery, MODE_ICON, MODE_KEY, ARMED, DC, GONE, POLL_MS, SOFT_MS, WS_TIMEOUT_MS, errText, isConnectionError, LOW_BATTERY, copyBtn, copyValue, chapter, iconTitle, dangerTitle, askHtml, bkAboutBody, accentColor, motionColor, MOTION_FALLBACK, accentGrid, volumeClamp, volumePaint },
   { ListUi }, { SensorsUi }, { SystemUi }, { ActionsUi }, { NotifyUi }, { LogUi }, { SensorView }, { loaderHtml, loaderStart }, { filePicked }, { SelfTestUi }, { HealthCheckUi }, { HealthLogView }, { WizardUi }, { GroupsUi }, { PlanUi }, { PlanEditUi }, { ReplayUi }, { installSeg }, { Plan3dEditUi },
 ] = await Promise.all(["strings", "styles", "common", "list", "sensors", "system", "actions", "notify", "log", "sensorview", "loader", "customsounds", "selftest", "healthcheck", "healthlog", "wizard", "groups", "plan", "planedit", "replay", "seg", "plan3dedit"].map((name) => import(`./${name}.js${V}`)));
 /** Nach so langer Abwesenheit startet das Panel wieder auf der Übersicht (Merkzettel für Reiter und Unterreiter) */
@@ -1866,7 +1866,7 @@ class AlarmageddonPanel extends HTMLElement {
     dlg.innerHTML = `<form class="ag-dlg-body" data-form="rename" data-entry="${esc(s.entry_id)}">
       ${iconTitle("pencil", "ag-tint ag-tint-name on", this._t("renameTitle"))}
       ${chapter(this._t("renameLabel"), `<input class="ag-input" id="ag-rename-input" type="text" maxlength="60" value="${esc(s.title)}" required style="width:100%;box-sizing:border-box" aria-label="${esc(this._t("renameLabel"))}">`)}
-      <label class="ag-orow ag-rename-ids"><div class="ag-otx"><b>${esc(this._t("renameIds"))}</b><small>${esc(this._t("renameIdsHint"))}</small></div>
+      <label class="ag-orow ag-rename-ids"><div class="ag-otx"><b>${esc(this._t("renameIds"))}</b><small>${txt(this._t("renameIdsHint"))}</small></div>
         <button type="button" class="ag-toggle" data-act="rename-ids" role="switch" aria-checked="false" aria-label="${esc(this._t("renameIds"))}"></button></label>
       <div class="ag-dlg-err" aria-live="polite"></div>
       <div class="ag-dlg-btns"><button type="button" class="ag-btn" data-act="close-rename">${esc(this._t("cancel"))}</button><button class="ag-btn primary" type="submit">${esc(this._t("renameSave"))}</button></div></form>`;
@@ -1910,8 +1910,8 @@ class AlarmageddonPanel extends HTMLElement {
       <div class="ag-delwarn">${esc(this._t("delIrreversible"))}</div>
       <div class="ag-delbox"><b>${esc(this._t("delGoes"))}</b><ul>${li("delGoes1")}${li("delGoes2")}${li("delGoes3")}${this._systems().length === 1 ? li("delGoes4") : ""}</ul>
         <b>${esc(this._t("delStays"))}</b><ul>${this._systems().length > 1 ? li("delStays1") : ""}${li("delStays2")}${li("delStays3")}${(Array.isArray(this._data?.healthchecks) ? this._data.healthchecks.length : 0) > 0 ? `<li>${esc(this._t("rsSChecks", { n: this._data.healthchecks.length }))}</li>` : ""}${(this._data?.recipient_groups?.own?.length || 0) > 0 ? `<li>${esc(this._t("rsSGroups", { n: this._data.recipient_groups.own.length }))}</li>` : ""}${(Array.isArray(this._data?.custom_sounds) ? this._data.custom_sounds.length : 0) > 0 ? `<li>${esc(this._t("rsSSounds", { n: this._data.custom_sounds.length }))}</li>` : ""}${li("delStays4")}</ul></div>
-      <div class="ag-t2 ag-small">${esc(this._t("delOutside", { entity: s.entity_id }))}</div>
-      <label class="ag-orow ag-rename-ids"><div class="ag-otx"><b>${esc(this._t("delBackup"))}</b><small>${esc(this._t("delBackupHint"))}</small></div>
+      <div class="ag-t2 ag-small">${txt(this._t("delOutside", { entity: s.entity_id }))}</div>
+      <label class="ag-orow ag-rename-ids"><div class="ag-otx"><b>${esc(this._t("delBackup"))}</b><small>${txt(this._t("delBackupHint"))}</small></div>
         <button type="button" class="ag-toggle on" data-act="delete-backup" role="switch" aria-checked="true" aria-label="${esc(this._t("delBackup"))}"></button></label>
       <section class="ag-chap"><h3 class="ag-chap-t">${esc(this._t("delConfirmTitle"))}</h3><p class="ag-chap-h">${esc(this._t("delConfirmLabel"))} <b class="ag-delname">${esc(s.title)}</b></p>
         <input class="ag-input" id="ag-del-input" type="text" maxlength="60" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="${esc(this._t("delConfirmPlaceholder"))}" style="width:100%;box-sizing:border-box" aria-label="${esc(this._t("delConfirmTitle"))}"></section>
@@ -1959,12 +1959,12 @@ class AlarmageddonPanel extends HTMLElement {
     dlg.innerHTML = `<form class="ag-dlg-body" data-form="reset" data-entry="${esc(s.entry_id)}" data-name="${esc(s.title)}">
       ${dangerTitle("restore", this._t("rsDialogTitle", { name: s.title }))}
       <div class="ag-resetplan"></div>
-      <label class="ag-orow ag-rename-ids"><div class="ag-otx"><b>${esc(this._t("rsBackup"))}</b><small>${esc(this._t("rsBackupHint"))}</small></div>
+      <label class="ag-orow ag-rename-ids"><div class="ag-otx"><b>${esc(this._t("rsBackup"))}</b><small>${txt(this._t("rsBackupHint"))}</small></div>
         <button type="button" class="ag-toggle on" data-act="reset-backup" role="switch" aria-checked="true" aria-label="${esc(this._t("rsBackup"))}"></button></label>
       ${this._bkAboutHtml()}
-      <label class="ag-orow ag-rename-ids"><div class="ag-otx"><b>${esc(this._t("rsClearLog"))}</b><small>${esc(this._t("rsClearLogHint"))}<strong class="ag-rsnote ag-rsnote-warn">${ic("alert", 16)}<span>${esc(this._t("rsClearLogNote"))}</span></strong></small></div>
+      <label class="ag-orow ag-rename-ids"><div class="ag-otx"><b>${esc(this._t("rsClearLog"))}</b><small>${txt(this._t("rsClearLogHint"))}<strong class="ag-rsnote ag-rsnote-warn">${ic("alert", 16)}<span>${esc(this._t("rsClearLogNote"))}</span></strong></small></div>
         <button type="button" class="ag-toggle" data-act="reset-log" role="switch" aria-checked="false" aria-label="${esc(this._t("rsClearLog"))}"></button></label>
-      <label class="ag-orow ag-rename-ids"><div class="ag-otx"><b>${esc(this._t("rsClearShared"))}</b><small>${esc(this._t("rsClearSharedHint"))}${this._systems().length === 1 ? "" : `<strong class="ag-rsnote ag-rsnote-no">${ic("close", 16)}<span>${esc(this._t("rsClearSharedOnlyLast"))}</span></strong>`}</small></div>
+      <label class="ag-orow ag-rename-ids"><div class="ag-otx"><b>${esc(this._t("rsClearShared"))}</b><small>${txt(this._t("rsClearSharedHint"))}${this._systems().length === 1 ? "" : `<strong class="ag-rsnote ag-rsnote-no">${ic("close", 16)}<span>${esc(this._t("rsClearSharedOnlyLast"))}</span></strong>`}</small></div>
         <button type="button" class="ag-toggle" data-act="reset-shared" role="switch" aria-checked="false" aria-label="${esc(this._t("rsClearShared"))}"${this._systems().length === 1 ? "" : " disabled"}></button></label>
       <section class="ag-chap"><h3 class="ag-chap-t">${esc(this._t("delConfirmTitle"))}</h3><p class="ag-chap-h">${esc(this._t("delConfirmLabel"))} <b class="ag-delname">${esc(s.title)}</b></p>
         <input class="ag-input" id="ag-reset-input" type="text" maxlength="60" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="${esc(this._t("delConfirmPlaceholder"))}" style="width:100%;box-sizing:border-box" aria-label="${esc(this._t("delConfirmTitle"))}"></section>
@@ -2100,7 +2100,7 @@ class AlarmageddonPanel extends HTMLElement {
       : `<b>${esc(value)}</b>`}</div>`;
     if (!res) return `<div class="ag-addhint ag-t2">${ic("shield", 16)}<span>${esc(this._t("addPreviewEmpty"))}</span></div>`;
     if (res.error) return `<div class="ag-addhint ag-warntext">${ic("alert", 16)}<span>${esc(this._t(res.error === "name_taken" ? "renameTaken" : "renameEmpty"))}</span></div>`;
-    return `${row(this._t("addPrevDevice"), res.name)}${row(this._t("addPrevEntity"), res.alarm_entity_id, true)}<div class="ag-t2 ag-small">${esc(this._t("addPrevMore"))}</div>`;
+    return `${row(this._t("addPrevDevice"), res.name)}${row(this._t("addPrevEntity"), res.alarm_entity_id, true)}<div class="ag-t2 ag-small">${txt(this._t("addPrevMore"))}</div>`;
   }
 
   // Überholte Antworten verwerfen (LEARNINGS): nur die letzte Eingabe zählt; kurz warten, damit nicht jede Taste den Server fragt

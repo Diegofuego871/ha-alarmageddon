@@ -6,7 +6,7 @@
 // Testmeldungen gehen mit dem gespeicherten Stand hinaus.
 
 const V = new URL(import.meta.url).search;
-const { ic, esc, errText, chapter, MODE_KEY, MODE_ICON, onceBtn, paintOnce, runOnce, rowIcon, perModeIcon, volumeSlider, DC, iconTitle, searchField, matchQuery, sensorFilters, sensorKind, sensorArt } = await import(`./common.js${V}`);
+const { ic, esc, txt, errText, chapter, MODE_KEY, MODE_ICON, onceBtn, paintOnce, runOnce, rowIcon, perModeIcon, volumeSlider, DC, iconTitle, searchField, matchQuery, sensorFilters, sensorKind, sensorArt } = await import(`./common.js${V}`);
 
 // Ausnahmen (1.146.0, Ansatz und Entscheide des Nutzers 2026-12-05, Mockup wartung-ausschluss-v1, Variante B): je Wartungsmeldung, die einzelne
 // Sensoren nennt, eine Liste von Sensoren, für die sie nicht hinausgeht. Wie der Server (const.NOTIFY_EXCLUDE_KINDS).
@@ -160,10 +160,10 @@ export class NotifyUi {
     const select = services.length
       ? `<select class="ag-input ag-rsel" data-nt="target-add" data-key="${key}" aria-label="${esc(this._t("ntAdd"))}" ${free.length ? "" : "disabled"}>
           <option value="">${esc(this._t(free.length ? "ntAdd" : "ntAllChosen"))}</option>${free.map((s) => `<option value="${esc(s)}">${esc(short(s))}</option>`).join("")}</select>`
-      : `<div class="ag-t2 ag-small">${esc(this._t("ntNoServices"))}</div>`;
+      : `<div class="ag-t2 ag-small">${txt(this._t("ntNoServices"))}</div>`;
     const none = !chosen.length && services.length ? `<small class="ag-warntext">${ic("alert", 14)} ${esc(this._t("ntNoneChosen"))}</small>` : "";
     // Symbol oben links (1.90.0): Glocke für die Alarme, Zahnrad für die Wartung
-    return `<div class="ag-setrow ag-recip">${rowIcon(group === "alarm" ? "bell" : "cog", true, `ag-ntone ${group === "alarm" ? "fault" : "maint"}`)}<div class="ag-settx"><b>${esc(this._t(group === "alarm" ? "ntAlarmTargets" : "ntMaintTargets"))}</b><small>${esc(this._t(group === "alarm" ? "ntAlarmTargetsHint" : "ntMaintTargetsHint"))}</small>
+    return `<div class="ag-setrow ag-recip">${rowIcon(group === "alarm" ? "bell" : "cog", true, `ag-ntone ${group === "alarm" ? "fault" : "maint"}`)}<div class="ag-settx"><b>${esc(this._t(group === "alarm" ? "ntAlarmTargets" : "ntMaintTargets"))}</b><small>${txt(this._t(group === "alarm" ? "ntAlarmTargetsHint" : "ntMaintTargetsHint"))}</small>
         <div class="ag-rline">${select}</div>${pills ? `<div class="ag-rpills">${pills}</div>` : ""}${none}</div></div>`;
   }
 
@@ -219,8 +219,8 @@ export class NotifyUi {
   _origin(kind, mode) {
     if (!mode) return "";
     return this.draft.modes?.[mode]?.[kind]
-      ? `<small class="ag-origin own">${esc(this._t("ntOwnValue"))} <button type="button" class="ag-link" data-nt="mode-reset" data-kind="${kind}" data-mode="${mode}">${esc(this._t("ntReset"))}</button></small>`
-      : `<small class="ag-origin">${esc(this._t("ntSameAsAll"))}</small>`;
+      ? `<small class="ag-origin own">${txt(this._t("ntOwnValue"))} <button type="button" class="ag-link" data-nt="mode-reset" data-kind="${kind}" data-mode="${mode}">${esc(this._t("ntReset"))}</button></small>`
+      : `<small class="ag-origin">${txt(this._t("ntSameAsAll"))}</small>`;
   }
 
   // ----- Karte einer Meldung (wie die festen Meldungen unter Aktionen) -----
@@ -266,7 +266,7 @@ export class NotifyUi {
     const exText = out < 0 ? "" : this._t(out === 0 ? "ntxCardNone" : out === 1 ? "ntxCardOne" : "ntxCard", { n: out });
     const ex = out < 0 ? "" : `<button type="button" class="ag-ntk-ex ${out ? "has" : ""}" data-nt="ex-card" data-kind="${kind}" title="${esc(this._t("ntxEdit"))}">${ic("bellOff", 16)}<span>${esc(exText)}</span></button>`;
     return `<div class="ag-card ag-ntk ${tone} ${s.enabled ? "" : "off"} ${out < 0 ? "" : "has-ex"}" data-ntk="${kind}"${md}>${this._toggle(`data-nt="enabled" data-kind="${kind}"${md}`, s.enabled, name)}
-      <span class="ag-ntk-icon">${ic(ICON_OF[kind], 20)}</span><div class="ag-wf-text"><b>${esc(name)}</b><small class="ag-t2 ag-small ${warn ? "ag-warntext" : ""}">${esc(summary)}</small>${this._origin(kind, mode)}${changed ? `<small class="ag-unsaved">${esc(this._t("unsavedOne"))}</small>` : ""}</div>
+      <span class="ag-ntk-icon">${ic(ICON_OF[kind], 20)}</span><div class="ag-wf-text"><b>${esc(name)}</b><small class="ag-t2 ag-small ${warn ? "ag-warntext" : ""}">${txt(summary)}</small>${this._origin(kind, mode)}${changed ? `<small class="ag-unsaved">${txt(this._t("unsavedOne"))}</small>` : ""}</div>
       <div class="ag-wf-btns">${ex}${play}<button class="ag-iconbtn" data-nt="edit" data-kind="${kind}"${md} aria-label="${esc(this._t("ntcEdit", { name }))}" title="${esc(this._t("wfEndEdit"))}">${ic("pencil", 18)}</button></div></div>`;
   }
 
@@ -283,7 +283,7 @@ export class NotifyUi {
     if (d.per_mode && !modes.includes(this.modeTab)) this.modeTab = modes[0] || "home";
     const tabs = d.per_mode ? h._segHtml("nt-mode", modes.map((m) => [`tab:${m}`, this._t(MODE_KEY[m]), MODE_ICON[m]]), `tab:${this.modeTab}`, "data-nt", "small ag-modeseg") : "";
     const sw = `<div class="ag-pmbar"><div class="ag-pmsw">${perModeIcon(d.per_mode)}${this._toggle('data-nt="permode"', d.per_mode, this._t("ntPerMode"))}
-      <div class="ag-settx"><b>${esc(this._t("ntPerMode"))}</b><small>${esc(this._t(d.per_mode ? "ntPerModeOn" : "ntPerModeHint"))}</small></div></div>${tabs}</div>`;
+      <div class="ag-settx"><b>${esc(this._t("ntPerMode"))}</b><small>${txt(this._t(d.per_mode ? "ntPerModeOn" : "ntPerModeHint"))}</small></div></div>${tabs}</div>`;
     // Arten, die nicht vom Modus abhängen (Scharfschalten nicht möglich): mit Schalter unter den Reitern, sonst im gemeinsamen Raster
     const modeKinds = new Set(MODE_KINDS.map(([k]) => k));
     const alarmBody = d.per_mode
@@ -383,12 +383,12 @@ export class NotifyUi {
     const bad = new Set(this.invalid());
     const rows = (NUMBERS[kind] || []).map(([key, label, unit, hint]) => `<div class="ag-ntk-num" data-num="${key}"><span class="ag-ntk-nl">${esc(this._t(label))}</span>
       <span class="ag-num ${bad.has(key) ? "bad" : ""}"><input type="number" min="${RANGES[key][0]}" max="${RANGES[key][1]}" step="1" inputmode="numeric" data-nt="num" data-key="${key}" value="${esc(Number.isFinite(d[key]) ? d[key] : "")}" aria-label="${esc(this._t(label))}"><span class="ag-t2 ag-ntk-unit">${esc(this._t(unit))}</span></span>
-      ${hint ? `<small class="ag-ntk-nh">${esc(this._t(hint))}</small>` : ""}</div>`).join("");
+      ${hint ? `<small class="ag-ntk-nh">${txt(this._t(hint))}</small>` : ""}</div>`).join("");
     return rows ? `<div class="ag-ntk-nums">${rows}</div>` : "";
   }
 
   _row(attr, on, label, hint) {
-    return `<div class="ag-ef-row"><div class="ag-settx"><b>${esc(label)}</b>${hint ? `<small>${esc(hint)}</small>` : ""}</div>${this._toggle(attr, on, label)}</div>`;
+    return `<div class="ag-ef-row"><div class="ag-settx"><b>${esc(label)}</b>${hint ? `<small>${txt(hint)}</small>` : ""}</div>${this._toggle(attr, on, label)}</div>`;
   }
 
   _sec(title, body, cls = "") {
@@ -414,12 +414,12 @@ export class NotifyUi {
       const free = services.filter((x) => !r.list.includes(x));
       const groupName = this._t(GROUP_OF[kind] === "alarm" ? "ntAlarmTargets" : "ntMaintTargets");
       const origin = r.own
-        ? `<small class="ag-origin own">${esc(this._t(mode && !r.ownHere ? "ntSameAsAll" : "ntOwnTargets"))} ${r.ownHere ? `<button type="button" class="ag-link" data-nt="kt-reset" data-kind="${kind}"${md}>${esc(this._t("ntTargetsReset"))}</button>` : ""}</small>`
-        : `<small class="ag-origin">${esc(this._t("ntTargetsDefault", { group: groupName }))}</small>`;
+        ? `<small class="ag-origin own">${txt(this._t(mode && !r.ownHere ? "ntSameAsAll" : "ntOwnTargets"))} ${r.ownHere ? `<button type="button" class="ag-link" data-nt="kt-reset" data-kind="${kind}"${md}>${esc(this._t("ntTargetsReset"))}</button>` : ""}</small>`
+        : `<small class="ag-origin">${txt(this._t("ntTargetsDefault", { group: groupName }))}</small>`;
       const pills = r.list.map((x) => `<span class="ag-rpill ${services.includes(x) ? "" : "gone"}">${ic("bell", 14)}<span>${esc(short(x))}</span><button type="button" class="ag-rx" data-nt="kt-del" data-kind="${kind}"${md} data-target="${esc(x)}" aria-label="${esc(this._t("ntRemove", { name: short(x) }))}">${ic("close", 14)}</button></span>`).join("");
       const select = services.length
         ? `<div class="ag-rline"><select class="ag-input ag-rsel" data-nt="kt-add" data-kind="${kind}"${md} aria-label="${esc(`${name}: ${this._t("ntAdd")}`)}" ${free.length ? "" : "disabled"}><option value="">${esc(this._t(free.length ? "ntAdd" : "ntAllChosen"))}</option>${free.map((x) => `<option value="${esc(x)}">${esc(short(x))}</option>`).join("")}</select></div>`
-        : `<div class="ag-t2 ag-small">${esc(this._t("ntNoServices"))}</div>`;
+        : `<div class="ag-t2 ag-small">${txt(this._t("ntNoServices"))}</div>`;
       body += this._sec(this._t("fldNtTargets"), `<div class="ag-ntk-recip">${origin}${select}${pills ? `<div class="ag-rpills ag-ntk-pills">${pills}</div>` : `<small class="ag-warntext">${ic("alert", 14)} ${esc(this._t(r.own ? "ntNoneOwn" : "ntkNoneGroup"))}</small>`}</div>`);
       // Zustellung: kritisch (mit Lautstärke), in Home Assistant stehen lassen
       const pct = Math.round(s.volume * 100);
@@ -435,7 +435,7 @@ export class NotifyUi {
       const key = `nt:${kind}:${mode || ""}`;
       const dirty = this.dirtyCount() > 0;
       body += `<div class="ag-ntk-test">${onceBtn(key, `data-nt="test" data-kind="${kind}"${md}`, { running: this.onceKey === key, label: this._t("ntTestType"), stopLabel: this._t("playStop"), text: this._t("ntTestType"), size: 16, cls: "ag-btn",
-        disabled: dirty, title: dirty ? this._t("wfSaveFirst") : this._t("ntTestType") })}<small class="ag-t2">${esc(this._t("ntTestHint"))}</small></div>`;
+        disabled: dirty, title: dirty ? this._t("wfSaveFirst") : this._t("ntTestType") })}<small class="ag-t2">${txt(this._t("ntTestHint"))}</small></div>`;
     }
     this.host._setHtml(dlg, `<div class="ag-dlg-body ag-step-ed ag-ntk-ed"><div class="ag-sys-top"><span class="ag-ntk-icon ${tone}">${ic(ICON_OF[kind], 22)}</span><h3>${esc(name)}</h3></div>${scope}
       ${body}<div class="ag-dlg-err" aria-live="polite">${esc(e.error || "")}</div>
@@ -455,7 +455,7 @@ export class NotifyUi {
     const names = list.slice(0, 4).map((id) => this.host._name(id)).join(", ") + (list.length > 4 ? ` ${this._t("ntxMore", { n: list.length - 4 })}` : "");
     const count = list.length ? `<span class="ag-ntx-count">${ic("bellOff", 14)}${esc(this._t("ntxCount", { n: list.length }))}</span>` : "";
     const text = list.length ? this._t("ntxRowSome", { name: this._t(`ntT_${kind}`), names }) : this._t("ntxRowNone", { name: this._t(`ntT_${kind}`) });
-    return `<div class="ag-ntx-row" data-ntx="${kind}"><div class="ag-settx"><b>${esc(this._t("ntxRowTitle"))} ${count}</b><small>${esc(text)}</small></div>
+    return `<div class="ag-ntx-row" data-ntx="${kind}"><div class="ag-settx"><b>${esc(this._t("ntxRowTitle"))} ${count}</b><small>${txt(text)}</small></div>
       <button type="button" class="ag-btn" data-nt="ex-open" data-kind="${kind}">${ic("pencil", 18)}${esc(this._t("ntxEdit"))}</button></div>`;
   }
 
@@ -527,7 +527,7 @@ export class NotifyUi {
   _exListHtml() {
     const e = this.exEdit;
     const rows = this._exShown();
-    if (!rows.length) return `<div class="ag-t2 ag-small ag-ntx-none">${esc(this._t(e.filter === "sel" && !e.q ? "ntxNoneSel" : "pickNone"))}</div>`;
+    if (!rows.length) return `<div class="ag-t2 ag-small ag-ntx-none">${txt(this._t(e.filter === "sel" && !e.q ? "ntxNoneSel" : "pickNone"))}</div>`;
     const row = (r) => {
       const on = e.sel.has(r.id);
       const [icon, label] = sensorArt(r.info);
@@ -537,7 +537,7 @@ export class NotifyUi {
       const sub = r.orphan ? this._t("ntxOrphan") : [r.area, this._t(label)].filter(Boolean).join(" · ");
       return `<button type="button" class="ag-erow ${on ? "on" : ""}" data-nt="ex-toggle" data-ent="${esc(r.id)}" role="checkbox" aria-checked="${on}">
         <span class="ag-box ${on ? "on" : ""}">${on ? ic("check", 18) : ""}</span><span class="ag-av">${ic(icon, 18)}</span>
-        <span class="ag-ntx-t"><b>${esc(r.name)}</b><small class="ag-t2">${esc(sub)}</small></span>${side}</button>`;
+        <span class="ag-ntx-t"><b>${esc(r.name)}</b><small class="ag-t2">${txt(sub)}</small></span>${side}</button>`;
     };
     const first = rows.filter((r) => e.first.has(r.id));
     const rest = rows.filter((r) => !e.first.has(r.id));
