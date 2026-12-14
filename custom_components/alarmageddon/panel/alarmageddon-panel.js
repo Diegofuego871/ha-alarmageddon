@@ -742,10 +742,6 @@ class AlarmageddonPanel extends HTMLElement {
     return [hard.join(","), soft.join(",")];
   }
 
-  _stateSig() {
-    return this._stateSigs()[0];
-  }
-
   // ----- Darstellung -----
 
   // Nur ersetzen, wenn sich der Text geändert hat; nie mit innerHTML vergleichen (LEARNINGS)
@@ -1003,7 +999,12 @@ class AlarmageddonPanel extends HTMLElement {
       ["log", this._t("tabLogShort"), "groups"],
       ["config", this._t("tabConfigShort"), "cog"],
     ], this._tab, "data-tab", "ag-tabmini");
-    if (slot.innerHTML !== html) slot.innerHTML = html;
+    // Mit dem zuletzt geschriebenen Text vergleichen, nie mit innerHTML (der Browser schreibt SVG anders zurück, der Vergleich griff nie); gemerkt
+    // am Element selbst, damit ein neu aufgebautes Gerüst immer gefüllt wird
+    if (slot._agHtml !== html) {
+      slot._agHtml = html;
+      slot.innerHTML = html;
+    }
     this._miniNat = null;
   }
 
@@ -2719,8 +2720,6 @@ class AlarmageddonPanel extends HTMLElement {
       this._openAlarm();
     } else if (act === "watch-open") {
       this._openWatch();
-    } else if (act === "rename") {
-      this._openRename();
     } else if (act === "rename-ids") {
       const on = !el.classList.contains("on");
       el.classList.toggle("on", on);

@@ -17,13 +17,6 @@ const CHECK = "M40 60l14 14 27-30";
 // Kleines Schild mit Haken für den Titel (gleiche viewBox wie das grosse, damit der Flug passgenau landet)
 export const chipSvg = (size = 36) => `<svg width="${size}" height="${size}" viewBox="0 0 120 120" aria-hidden="true" focusable="false"><defs><linearGradient id="agwz-gr2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" style="stop-color: color-mix(in srgb, var(--ag-success) 80%, #fff)"/><stop offset="1" style="stop-color: color-mix(in srgb, var(--ag-success) 72%, #000)"/></linearGradient></defs><path d="${SH}" fill="url(#agwz-gr2)" stroke="color-mix(in srgb, var(--ag-success) 55%, #fff)" stroke-width="3.5" stroke-linejoin="round"/><path d="${CHECK}" fill="none" stroke="#fff" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 
-export const reducedMotion = () => {
-  try {
-    return !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-  } catch (_e) {
-    return false;
-  }
-};
 
 // Startet die Animation in `root` (ShadowRoot). chip: Ziel vor dem Titel, bars: Rechtecke der sieben Striche, label: Text unter dem Schild,
 // onEnd: ruft der Aufrufer, wenn das Schild gelandet ist (der Titel zeigt es dann). Gibt eine Funktion zum sofortigen Beenden zurück.

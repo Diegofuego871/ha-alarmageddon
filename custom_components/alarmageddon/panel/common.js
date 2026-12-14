@@ -554,7 +554,6 @@ export const DC = {
   temperature: ["thermo", "dcTemperature"], humidity: ["humidity", "dcHumidity"], carbon_dioxide: ["gauge", "dcCo2"], pressure: ["gauge", "dcPressure"],
   illuminance: ["bulb", "dcIlluminance"], pm25: ["gauge", "dcPm"], pm10: ["gauge", "dcPm"], aqi: ["gauge", "dcAqi"], volatile_organic_compounds: ["gauge", "dcVoc"],
 };
-export const MEASURE_CLASSES = new Set(["temperature", "humidity", "carbon_dioxide", "pressure", "illuminance", "pm25", "pm10", "aqi", "volatile_organic_compounds"]);
 export const OPENINGS = new Set(["door", "window", "opening", "garage_door"]);
 export const MOTION = new Set(["motion", "occupancy", "presence"]);
 // Luftqualität unter den Messwerten (CO2, CO, Feinstaub, VOC, AQI, NO2, Ozon, SO2)
