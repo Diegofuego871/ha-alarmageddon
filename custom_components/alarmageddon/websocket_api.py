@@ -834,9 +834,6 @@ async def ws_reset_system(hass: HomeAssistant, connection, msg: dict[str, Any]) 
     Nur im deaktivierten Zustand (eine scharfe Anlage verliert nie still ihre Sensoren und Codes). Mit `backup_name` legt der Server
     vorher ein Backup an; es kommt nie ein Code hinein (Backups tragen keine Codes) und ist mit "Wiederherstellen" zurückzuholen.
     """
-    from . import async_erase_entry_log, async_erase_shared_history, _entry_sensors
-    from .config_flow import default_options
-
     if (entry := _entry(hass, connection, msg)) is None:
         return
     if entry.runtime_data.controller.state != AlarmControlPanelState.DISARMED:
@@ -852,9 +849,20 @@ async def ws_reset_system(hass: HomeAssistant, connection, msg: dict[str, Any]) 
             connection.send_error(msg["id"], "not_disarmed", "Disarm the alarm system first")
             return
     settings = await async_get_settings(hass)
-    # Zweite Prüfung ohne ein `await` bis zur ersten Änderung (Review 2026-12-14): eine Anlage, die während des Backups oder des Ladens der
-    # Einstellungen scharf wurde, verliert nie still Sensoren, Codes oder Modus. Bis dahin lagen Assistent und Plan (beide mit `await`)
-    # zwischen der letzten Prüfung und den Optionen
+    # Unter der Sperre der Codes (Review 2026-12-14): ein laufendes Bearbeiten eines Codes liest die Liste vor dem Hashen und schreibt sie
+    # danach; ohne Sperre brachte es nach dem Zurücksetzen die gelöschten Codes zurück
+    async with _codes_lock(hass, entry.entry_id):
+        await _reset_locked(hass, connection, msg, entry, settings)
+
+
+async def _reset_locked(hass: HomeAssistant, connection, msg: dict[str, Any], entry: ConfigEntry, settings: Any) -> None:
+    """Der Teil von reset_system unter der Sperre der Codes: zweite Prüfung, Werkseinstellungen, Assistent, Plan, Löschen."""
+    from . import async_erase_entry_log, async_erase_shared_history, _entry_sensors
+    from .config_flow import default_options
+
+    # Zweite Prüfung ohne ein `await` bis zur ersten Änderung (Review 2026-12-14): eine Anlage, die während des Backups, des Ladens der
+    # Einstellungen oder des Wartens auf die Sperre scharf wurde, verliert nie still Sensoren, Codes oder Modus. Bis dahin lagen Assistent und
+    # Plan (beide mit `await`) zwischen der letzten Prüfung und den Optionen
     if entry.runtime_data.controller.state != AlarmControlPanelState.DISARMED:
         connection.send_error(msg["id"], "not_disarmed", "Disarm the alarm system first")
         return
@@ -1840,14 +1848,7 @@ async def ws_update_code(hass: HomeAssistant, connection, msg: dict[str, Any]) -
                 connection.send_error(msg["id"], "code_taken", "Code already used")
                 return
             updated["hash"], updated["salt"] = await hass.async_add_executor_job(hash_code, code)
-        # Erst jetzt wieder lesen (Review 2026-12-14): während des Hashens kann ein Befehl ohne diese Sperre (Zurücksetzen, Wiederherstellen)
-        # die Liste ersetzt haben; die vor dem Hashen gelesene Liste brächte dann gelöschte Codes zurück
-        codes = list(entry.options.get(CONF_CODES) or [])
-        index = next((i for i, c in enumerate(codes) if isinstance(c, dict) and c.get("id") == msg["code_id"]), None)
-        if index is None:
-            connection.send_error(msg["id"], "not_found", "Unknown code")
-            return
-        codes[index] = {**codes[index], **{k: updated[k] for k in ("name", "user_id", "hash", "salt") if k in updated}}
+        codes[index] = updated
         changed = hass.config_entries.async_update_entry(entry, options={**entry.options, CONF_CODES: codes})
     # Wie beim Entfernen: "reload" sagt dem Panel, ob Home Assistant die Anlage neu lädt (unverändert: kein Neuladen)
     connection.send_result(msg["id"], {"ok": True, "reload": bool(changed)})

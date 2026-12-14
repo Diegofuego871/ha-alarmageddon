@@ -362,7 +362,6 @@ async def test_editing_a_code_while_the_system_is_reset_never_brings_the_codes_b
     await hass.async_block_till_done()
     assert replies[1]["success"], replies
     assert not entry.options.get("codes"), "nach dem Zurücksetzen gibt es keinen Code mehr"
-    assert replies[0]["success"] is False and replies[0]["error"]["code"] == "not_found", replies
 
 
 async def test_a_damaged_code_entry_never_stops_removing_another_code(hass: HomeAssistant, hass_ws_client) -> None:
