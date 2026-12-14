@@ -15,7 +15,7 @@ from .test_delivery import GROUP, PHONE, build, finish
 from .test_reset_system import _reset
 from .test_reset_system import _ws as ws
 
-CFG = {"enabled": True, "rhythm": "weekly", "weekday": 2, "time": "08:30", "stages": [1, 3], "fail_after": {"value": 2, "unit": "hours"}, "repeat": {"enabled": True, "count": 5}, "every": {"value": 1, "unit": "days"}, "expert": False, "wait_after": {}, "again": {"enabled": False, "every": {"value": 1, "unit": "days"}}}
+CFG = {"enabled": True, "rhythm": "weekly", "weekday": 2, "time": "08:30", "stages": [1, 3], "fail_after": {"value": 2, "unit": "hours"}, "repeat": {"enabled": True, "count": 5}, "every": {"value": 1, "unit": "days"}, "expert": False, "wait_after": {}, "again": {"enabled": False, "every": {"value": 1, "unit": "days"}}, "again2": {"enabled": False, "every": {"value": 1, "unit": "days"}}}
 
 
 async def test_save_test_stop_and_history_over_the_websocket(hass: HomeAssistant, hass_ws_client) -> None:
@@ -77,6 +77,8 @@ async def test_unknown_groups_and_wrong_numbers_are_refused(hass: HomeAssistant,
         {**CFG, "expert": True, "fail_after": {"value": 365, "unit": "days"}, "wait_after": {"1": {"value": 14, "unit": "days"}}, "again": {"enabled": True, "every": {"value": 366, "unit": "days"}}},
         {**CFG, "expert": True, "wait_after": {"1": {"value": 1, "unit": "hours"}}, "again": {"enabled": True, "every": {"value": 1, "unit": "hours"}}},
         {**CFG, "expert": True, "again": {"enabled": True, "every": {"value": 1, "unit": "hours"}, "count": 3}},
+        {**CFG, "stages": [1, 2], "expert": True, "again2": {"enabled": True, "every": {"value": 30, "unit": "minutes"}}},  # 2.15.0: Stufe 2 unter 1 Stunde
+        {**CFG, "stages": [1, 2], "expert": True, "fail_after": {"value": 2, "unit": "hours"}, "wait_after": {"1": {"value": 1, "unit": "hours"}}, "repeat": {"enabled": False, "count": 3}, "again2": {"enabled": True, "every": {"value": 1, "unit": "hours"}}},  # Fenster 1 h
     ):
         result = await ws(client, type=f"{DOMAIN}/save_delivery", service=GROUP, config=bad)
         assert result["success"] is False, bad

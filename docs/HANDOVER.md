@@ -2,6 +2,7 @@
 
 Einstieg für jede neue Claude-Code-Session. Zuerst diese Datei lesen, dann
 `CLAUDE.md`, `docs/CONCEPT.md`, `docs/LEARNINGS.md`, `docs/DESIGN.md`.
+- 2.15.0 (2026-12-14, Tag `v2.14.0` gesetzt; 2.14.1 nicht veröffentlicht): Stufe 2 wiederholen (`again2`), Fenster je Stufe (`again_window`), alle Meldungen und die Zeitleiste der Empfangsprüfung neu und klar formuliert, Bereichshinweis an roten Feldern. Offen: am iPhone beobachten, ob tägliche Wiederholungen öfter ankommen.
 - 2.14.1 (2026-12-14, Tag `v2.14.0` gesetzt): oranger Hinweis `dlFailGap` unter "Ausfall gilt nach" erklärt, was ohne Antwort geschieht, mit Stufe-1-Wiederholung `dlFailGapAgain`. Offen: Frage des Nutzers, ob auch Stufe 2 wiederholt werden soll (Vorschlag gemacht).
 - 2.14.0 (2026-12-13, Tag `v2.13.3` gesetzt): Empfangsprüfung "Stufe 1 bis dahin wiederholen" im Expertenmodus (`again`, Anlass: Gruppe mit 14 Tagen Wartezeit nach Stufe 1, die stille Anfrage ging nur einmal hinaus); Plus "Anlage hinzufügen" nur noch im Reiter Konfiguration. Offen: am iPhone beobachten, ob tägliche stille Anfragen öfter ankommen.
 - 2.13.3 (2026-12-13, Tag `v2.13.2` gesetzt): Zahl und Einheit bleiben beim Umbruch zusammen, "·" nie am Zeilenanfang (Meldung des Nutzers): `common.js txt()` in allen `<small>`/`.ag-small` (234 Stellen), Spannen `.ag-nw`, Text unverändert. Suite `wrap-e2e.mjs`. Offen: Titel (`<b>`) und andere Textstellen nutzen weiter `esc()`.

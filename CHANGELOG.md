@@ -7,7 +7,20 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.15.0] - 2026-12-14
+
+### Added
+
+- **Reception check: stage 2 can be repeated too** (wish of the user). In the expert mode the message with an image can now also be sent again at a fixed interval, like the silent command since 2.14.0. Each new one replaces the previous message, so only one ever stays in the notification center. A stage repeats until the next stage begins; the last stage until the new start (with "Try again if there is no answer") or otherwise until the phone counts as failed. Stage 1 can now also be repeated when it is the only stage. The push action with sound is never repeated.
+
+### Changed
+
+- **Reception check: clearer texts and timeline** (wish of the user). Every red message names the stage and the times concerned (for example "Stage 2 would only start once the check has run for 1 day, but the check ends with the limit (3 h)"). A field in red now says below it what is allowed. The orange note below "Counts as failed after" says in one sentence what a longer limit means and refers to the timeline. The timeline "How it works" says for every step what goes out and when (silent, visible, with sound), how often a stage is sent again and until when, from when nothing goes out any more, and what happens when the phone does not answer.
+- The switch "Repeat stage 1 until then" is now called "Repeat stage 1 until the next stage" (or "until the new start", "until it counts as failed").
+
 ## [2.14.1] - 2026-12-14
+
+Not released; included in 2.15.0.
 
 ### Changed
 
@@ -4252,7 +4265,7 @@ First pre-release: the alarm core with Apple HomeKit support. The graphical setu
 - **Restart:** state, delays and alarm continue after a restart or when the options change. An entry delay that ran out during the restart becomes an alarm. A sensor that comes back from "unavailable" as open does not trigger.
 - **Languages:** English and German.
 
-[2.14.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.14.1
+[2.15.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.15.0
 [2.14.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.14.0
 [2.13.3]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.13.3
 [2.13.2]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.13.2

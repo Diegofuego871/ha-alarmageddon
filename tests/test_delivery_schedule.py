@@ -23,7 +23,7 @@ def local(y, m, d, h=10, mi=0):
 
 
 def test_the_default_is_off_monthly_on_sunday_at_ten() -> None:
-    assert valid_delivery_config(None) == DELIVERY_DEFAULT == {"enabled": False, "rhythm": "monthly", "weekday": 6, "time": "10:00", "stages": [1, 2, 3], "fail_after": {"value": 3, "unit": "hours"}, "repeat": {"enabled": True, "count": 3}, "every": {"value": 1, "unit": "days"}, "expert": False, "wait_after": {}, "again": {"enabled": False, "every": {"value": 1, "unit": "days"}}}
+    assert valid_delivery_config(None) == DELIVERY_DEFAULT == {"enabled": False, "rhythm": "monthly", "weekday": 6, "time": "10:00", "stages": [1, 2, 3], "fail_after": {"value": 3, "unit": "hours"}, "repeat": {"enabled": True, "count": 3}, "every": {"value": 1, "unit": "days"}, "expert": False, "wait_after": {}, "again": {"enabled": False, "every": {"value": 1, "unit": "days"}}, "again2": {"enabled": False, "every": {"value": 1, "unit": "days"}}}
     first, second = default_delivery_config(), default_delivery_config()
     first["stages"].append(9)
     first["fail_after"]["value"] = 99
@@ -46,7 +46,7 @@ def test_garbage_falls_back_to_the_default_and_never_raises(value) -> None:
 
 def test_a_valid_setting_is_kept() -> None:
     assert valid_delivery_config({"enabled": True, "rhythm": "weekly", "weekday": 2, "time": "07:45", "stages": [3, 2, 2], "fail_after": {"value": 90, "unit": "minutes"}, "extra": 1}) == {
-        "enabled": True, "rhythm": "weekly", "weekday": 2, "time": "07:45", "stages": [2, 3], "fail_after": {"value": 90, "unit": "minutes"}, "repeat": {"enabled": True, "count": 3}, "every": {"value": 1, "unit": "days"}, "expert": False, "wait_after": {}, "again": {"enabled": False, "every": {"value": 1, "unit": "days"}}}
+        "enabled": True, "rhythm": "weekly", "weekday": 2, "time": "07:45", "stages": [2, 3], "fail_after": {"value": 90, "unit": "minutes"}, "repeat": {"enabled": True, "count": 3}, "every": {"value": 1, "unit": "days"}, "expert": False, "wait_after": {}, "again": {"enabled": False, "every": {"value": 1, "unit": "days"}}, "again2": {"enabled": False, "every": {"value": 1, "unit": "days"}}}
 
 
 def test_weekly_is_every_week_on_the_chosen_weekday() -> None:
@@ -307,16 +307,29 @@ SANDRA = {"expert": True, "rhythm": "interval", "every": {"value": 1, "unit": "d
           "repeat": {"enabled": False, "count": 20}, "wait_after": {"1": {"value": 14, "unit": "days"}}}
 
 
-def test_stage_one_again_only_in_the_expert_mode_with_a_stage_after_it() -> None:
-    from custom_components.alarmageddon.delivery_schedule import stage_one_again
+def test_stage_again_only_in_the_expert_mode_and_never_for_the_push_action() -> None:
+    from custom_components.alarmageddon.delivery_schedule import stage_again
 
     on = {"enabled": True, "every": {"value": 1, "unit": "days"}}
-    assert stage_one_again(cfg(**SANDRA, again=on)) == 86400
-    assert stage_one_again(cfg(**SANDRA)) is None  # Standard aus: einmal wie bisher
-    assert stage_one_again(cfg(**{**SANDRA, "expert": False}, again=on)) is None  # nur im Expertenmodus
-    assert stage_one_again(cfg(**{**SANDRA, "stages": [1]}, again=on)) is None  # keine Stufe danach: die Wartezeit endet nirgends
-    assert stage_one_again(cfg(**{**SANDRA, "stages": [2, 3]}, again=on)) is None  # ohne Stufe 1
-    assert stage_one_again(cfg(**{**SANDRA, "stages": [1, 3]}, again={"enabled": True, "every": {"value": 6, "unit": "hours"}})) == 6 * 3600
+    assert stage_again(cfg(**SANDRA, again=on), 1) == 86400
+    assert stage_again(cfg(**SANDRA, again2=on), 2) == 86400  # 2.15.0: auch Stufe 2
+    assert stage_again(cfg(**SANDRA), 1) is None and stage_again(cfg(**SANDRA), 2) is None  # Standard aus: einmal wie bisher
+    assert stage_again(cfg(**{**SANDRA, "expert": False}, again=on, again2=on), 1) is None  # nur im Expertenmodus
+    assert stage_again(cfg(**{**SANDRA, "stages": [2, 3]}, again=on), 1) is None  # ohne Stufe 1
+    assert stage_again(cfg(**{**SANDRA, "stages": [1, 3]}, again2=on), 2) is None  # ohne Stufe 2
+    assert stage_again(cfg(**{**SANDRA, "stages": [1, 2, 3]}, again=on, again2=on), 3) is None  # die Push-Aktion nie
+    assert stage_again(cfg(**{**SANDRA, "stages": [1]}, again=on), 1) == 86400  # 2.15.0: auch als einzige Stufe (bis zum Ausfall)
+
+
+def test_the_window_ends_with_the_next_stage_the_new_round_or_the_limit() -> None:
+    """2.15.0: bis zur nächsten Stufe; die letzte Stufe bis zum Neubeginn der Runde, ohne Neubeginn bis zum Ausfall."""
+    from custom_components.alarmageddon.delivery_schedule import again_window
+
+    assert again_window(cfg(**SANDRA), 1) == 14 * 86400  # bis Stufe 2
+    assert again_window(cfg(**SANDRA), 2) == 16 * 86400  # letzte Stufe ohne Neubeginn: 30 - 14 Tage
+    looped = cfg(**{**SANDRA, "repeat": {"enabled": True, "count": 1}, "fail_after": {"value": 60, "unit": "days"}, "wait_after": {"1": {"value": 14, "unit": "days"}, "2": {"value": 3, "unit": "days"}}})
+    assert again_window(looped, 2) == 3 * 86400  # mit Neubeginn: bis zum Neubeginn
+    assert again_window(cfg(**{**SANDRA, "stages": [1]}), 1) == 30 * 86400  # einzige Stufe: bis zum Ausfall
 
 
 @pytest.mark.parametrize("bad", [
@@ -329,10 +342,15 @@ def test_stage_one_again_only_in_the_expert_mode_with_a_stage_after_it() -> None
     "on",
 ])
 def test_stage_one_again_is_validated_and_falls_back_to_the_default(bad) -> None:
-    got = cfg(**SANDRA, again=bad)["again"]
+    for key in ("again", "again2"):
+        _check_again(key, bad)
+
+
+def _check_again(key, bad) -> None:
+    got = cfg(**SANDRA, **{key: bad})[key]
     assert got["every"] == {"value": 1, "unit": "days"}  # Standard, nie ein Fehler
     assert got["enabled"] is (bad.get("enabled") is True if isinstance(bad, dict) else False)
-    assert cfg(**SANDRA, again={"enabled": True, "every": {"value": 60, "unit": "minutes"}})["again"]["every"] == {"value": 60, "unit": "minutes"}  # genau 1 Stunde geht
+    assert cfg(**SANDRA, **{key: {"enabled": True, "every": {"value": 60, "unit": "minutes"}}})[key]["every"] == {"value": 60, "unit": "minutes"}  # genau 1 Stunde geht
 
 
 def test_stage_one_again_must_be_shorter_than_its_wait() -> None:
@@ -345,3 +363,11 @@ def test_stage_one_again_must_be_shorter_than_its_wait() -> None:
     auto = {**SANDRA, "wait_after": {}}
     assert expert_problem(cfg(**auto, again={"enabled": True, "every": {"value": 7, "unit": "days"}})) is None
     assert expert_problem(cfg(**auto, again={"enabled": True, "every": {"value": 8, "unit": "days"}})) == "again_exceeds_wait"
+
+
+def test_stage_two_again_must_be_shorter_than_its_window() -> None:
+    from custom_components.alarmageddon.delivery_schedule import expert_problem
+
+    assert expert_problem(cfg(**SANDRA, again2={"enabled": True, "every": {"value": 1, "unit": "days"}})) is None
+    assert expert_problem(cfg(**SANDRA, again2={"enabled": True, "every": {"value": 16, "unit": "days"}})) == "again_exceeds_wait"  # Fenster 16 Tage
+    assert expert_problem(cfg(**SANDRA, again2={"enabled": True, "every": {"value": 15, "unit": "days"}})) is None

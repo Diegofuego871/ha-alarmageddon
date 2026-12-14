@@ -762,7 +762,7 @@ async def test_the_later_clearing_never_holds_the_check_and_stops_with_it(hass: 
 def _again(monkeypatch: pytest.MonkeyPatch, every: float | None) -> None:
     monkeypatch.setattr(dv, "WAITS", (0.5, 0.05, 0.05))
     monkeypatch.setattr(dv, "fail_after_seconds", lambda cfg: 1.0)
-    monkeypatch.setattr(dv, "stage_one_again", lambda cfg: every)
+    monkeypatch.setattr(dv, "stage_again", lambda cfg, stage: every if stage == 1 else None)
 
 
 async def test_stage_one_is_sent_again_at_fixed_distances_until_its_wait_ends_then_stage_two(hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -822,13 +822,51 @@ async def test_a_hanging_phone_never_lets_stage_one_pile_up_or_hold_the_check(ha
 
 
 async def test_the_real_setting_reaches_the_check(hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch) -> None:
-    """Ohne Ersatz von `stage_one_again`: die gespeicherte Einstellung wirkt (Expertenmodus, Stufe 1 und 2)."""
+    """Ohne Ersatz von `stage_again`: die gespeicherte Einstellung wirkt (Expertenmodus, Stufe 1 und 2)."""
     monkeypatch.setattr(dv, "WAITS", (0.5, 0.05, 0.05))
     monkeypatch.setattr(dv, "fail_after_seconds", lambda cfg: 1.0)
     seen: list[Any] = []
-    real = dv.stage_one_again
-    monkeypatch.setattr(dv, "stage_one_again", lambda cfg: seen.append(real(cfg)) or None)
-    check, phone = await build(hass, stages=[1, 2], expert=True, repeat={"enabled": False, "count": 3}, wait_after={"1": {"value": 2, "unit": "days"}}, again={"enabled": True, "every": {"value": 1, "unit": "days"}})
+    real = dv.stage_again
+    monkeypatch.setattr(dv, "stage_again", lambda cfg, stage: seen.append((stage, real(cfg, stage))) or None)
+    check, phone = await build(hass, stages=[1, 2], expert=True, repeat={"enabled": False, "count": 3}, wait_after={"1": {"value": 2, "unit": "days"}}, again={"enabled": True, "every": {"value": 1, "unit": "days"}}, again2={"enabled": True, "every": {"value": 2, "unit": "hours"}})
     check.async_run(GROUP)
     await finish(hass, check)
-    assert seen == [86400]
+    assert seen == [(1, 86400), (2, 7200)]
+
+
+async def test_stage_two_is_sent_again_until_the_limit_when_it_is_the_last_stage(hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch) -> None:
+    """2.15.0: Stufe 2 als letzte Stufe ohne Neubeginn: erneut bis zum Ausfall (Frist 1 s, Stufe 1 wartet 0,3 s, Abstand 0,15 s: Stufe 2 bei 0,3; 0,45; 0,6; 0,75; 0,9)."""
+    monkeypatch.setattr(dv, "WAITS", (0.3, 0.05, 0.05))
+    monkeypatch.setattr(dv, "fail_after_seconds", lambda cfg: 1.0)
+    monkeypatch.setattr(dv, "stage_again", lambda cfg, stage: 0.15 if stage == 2 else None)
+    check, phone = await build(hass, stages=[1, 2], repeat={"enabled": False, "count": 3})
+    check.async_run(GROUP)
+    await finish(hass, check)
+    stages = [s for s in phone.stages()]
+    assert stages[0] == 1 and stages.count(1) == 1
+    assert 4 <= stages.count(2) <= 6, stages  # nicht nur einmal, und nie über die Frist hinaus
+    assert state_of(check)["state"] == "failed"
+
+
+async def test_stage_two_repeats_replace_each_other_on_the_phone(hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Jede erneute Meldung trägt denselben Tag: es bleibt immer nur eine im Mitteilungszentrum."""
+    monkeypatch.setattr(dv, "WAITS", (0.05, 0.4, 0.05))
+    monkeypatch.setattr(dv, "fail_after_seconds", lambda cfg: 1.0)
+    monkeypatch.setattr(dv, "stage_again", lambda cfg, stage: 0.12 if stage == 2 else None)
+    check, phone = await build(hass, stages=[1, 2, 3], repeat={"enabled": False, "count": 3})
+    check.async_run(GROUP)
+    await finish(hass, check)
+    images = [c for c in phone.calls if (c.get("data") or {}).get("image")]
+    assert len(images) >= 3 and len({c["data"]["tag"] for c in images}) == 1
+    assert phone.stages().count(3) == 1  # die Push-Aktion trotzdem nur einmal, nach dem Fenster von Stufe 2
+
+
+async def test_an_answer_to_stage_two_ends_its_repeating(hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(dv, "WAITS", (0.05, 0.6, 0.05))
+    monkeypatch.setattr(dv, "fail_after_seconds", lambda cfg: 1.2)
+    monkeypatch.setattr(dv, "stage_again", lambda cfg, stage: 0.12 if stage == 2 else None)
+    check, phone = await build(hass, stages=[1, 2], repeat={"enabled": False, "count": 3})
+    phone.answer["image"] = True
+    check.async_run(GROUP)
+    await finish(hass, check)
+    assert phone.stages().count(2) == 1 and state_of(check)["state"] == "ok" and state_of(check)["stage"] == 2

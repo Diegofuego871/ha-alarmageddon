@@ -7,7 +7,20 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [2.15.0] - 2026-12-14
+
+### Hinzugefügt
+
+- **Empfangsprüfung: auch Stufe 2 lässt sich wiederholen** (Wunsch des Nutzers). Im Expertenmodus lässt sich jetzt auch die Meldung mit Bild in festem Abstand erneut senden, wie seit 2.14.0 der stille Befehl. Jede neue ersetzt die vorige Meldung, im Mitteilungszentrum bleibt immer nur eine stehen. Eine Stufe wiederholt sich bis zum Beginn der nächsten; die letzte bis zum Neubeginn (mit "Bei fehlender Antwort erneut versuchen") oder sonst bis zum Ausfall. Stufe 1 lässt sich jetzt auch wiederholen, wenn sie die einzige Stufe ist. Die Push-Aktion mit Ton wird nie wiederholt.
+
+### Geändert
+
+- **Empfangsprüfung: klarere Texte und Zeitleiste** (Wunsch des Nutzers). Jede rote Meldung nennt die betroffene Stufe und die Zeiten (zum Beispiel "Stufe 2 würde erst beginnen, wenn die Prüfung schon 1 Tag läuft, die Prüfung endet aber mit der Frist (3 h)"). Unter einem roten Feld steht jetzt, was erlaubt ist. Der orange Hinweis unter "Ausfall gilt nach" sagt in einem Satz, was eine längere Frist bewirkt, und verweist auf die Zeitleiste. Die Zeitleiste "So läuft es ab" nennt bei jedem Schritt, was wann hinausgeht (unsichtbar, sichtbar, mit Ton), wie oft und bis wann eine Stufe erneut gesendet wird, ab wann nichts mehr hinausgeht und was ohne Antwort geschieht.
+- Der Schalter "Stufe 1 bis dahin wiederholen" heisst jetzt "Stufe 1 bis zur nächsten Stufe wiederholen" (oder "bis zum Neubeginn", "bis zum Ausfall").
+
 ## [2.14.1] - 2026-12-14
+
+Nicht veröffentlicht; enthalten in 2.15.0.
 
 ### Geändert
 
@@ -4252,7 +4265,7 @@ Erste Vorabversion: der Kern der Alarmanlage mit Unterstützung für Apple HomeK
 - **Neustart:** Zustand, Verzögerungen und Alarm laufen nach einem Neustart oder beim Ändern der Optionen weiter. Eine Eingangsverzögerung, die während des Neustarts abgelaufen ist, wird zum Alarm. Ein Sensor, der aus "nicht verfügbar" als offen zurückkommt, löst nicht aus.
 - **Sprachen:** Englisch und Deutsch.
 
-[2.14.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.14.1
+[2.15.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.15.0
 [2.14.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.14.0
 [2.13.3]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.13.3
 [2.13.2]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.13.2

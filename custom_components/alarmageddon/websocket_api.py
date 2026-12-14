@@ -2005,10 +2005,13 @@ DELIVERY_CONFIG = vol.Schema(
         vol.Optional("wait_after"): {
             vol.Optional(key): {vol.Required("value"): vol.All(int, vol.Range(min=1, max=525600)), vol.Required("unit"): vol.In(tuple(DELIVERY_FAIL_UNITS))} for key in ("1", "2", "3")
         },
-        # Expertenmodus (2.14.0): Stufe 1 während ihrer Wartezeit erneut senden, im Abstand von 1 Stunde bis 365 Tagen
-        vol.Optional("again"): {
-            vol.Required("enabled"): bool,
-            vol.Required("every"): {vol.Required("value"): vol.All(int, vol.Range(min=1, max=525600)), vol.Required("unit"): vol.In(tuple(DELIVERY_FAIL_UNITS))},
+        # Expertenmodus (2.14.0 Stufe 1, 2.15.0 Stufe 2): eine leise Stufe während ihrer Wartezeit erneut senden, im Abstand von 1 Stunde bis 365 Tagen
+        **{
+            vol.Optional(key): {
+                vol.Required("enabled"): bool,
+                vol.Required("every"): {vol.Required("value"): vol.All(int, vol.Range(min=1, max=525600)), vol.Required("unit"): vol.In(tuple(DELIVERY_FAIL_UNITS))},
+            }
+            for key in ("again", "again2")
         },
     },
     extra=vol.PREVENT_EXTRA,
@@ -2045,10 +2048,11 @@ async def ws_save_delivery(hass: HomeAssistant, connection, msg: dict[str, Any])
         if not DELIVERY_WAIT_MIN <= wait["value"] * DELIVERY_FAIL_UNITS[wait["unit"]] <= DELIVERY_FAIL_MAX:
             connection.send_error(msg["id"], "invalid_delivery", "A wait must be between 1 minute and 365 days")
             return
-    again = msg["config"].get("again")
-    if again is not None and again["enabled"] and not DELIVERY_AGAIN_MIN <= again["every"]["value"] * DELIVERY_FAIL_UNITS[again["every"]["unit"]] <= DELIVERY_FAIL_MAX:
-        connection.send_error(msg["id"], "invalid_delivery", "The repeat of stage 1 must be between 1 hour and 365 days")
-        return
+    for key in ("again", "again2"):
+        again = msg["config"].get(key)
+        if again is not None and again["enabled"] and not DELIVERY_AGAIN_MIN <= again["every"]["value"] * DELIVERY_FAIL_UNITS[again["every"]["unit"]] <= DELIVERY_FAIL_MAX:
+            connection.send_error(msg["id"], "invalid_delivery", "The repeat of a stage must be between 1 hour and 365 days")
+            return
     if (problem := expert_problem(valid_delivery_config(msg["config"]))) is not None:
         connection.send_error(msg["id"], "invalid_delivery", f"The waits do not fit the limit ({problem})")
         return

@@ -43,7 +43,7 @@ from homeassistant.util import slugify
 
 from .const import DATA_DELIVERY, DATA_RECIPIENT_GROUPS, DELIVERY_STORE_KEY, ICON_URL_PATH
 from .delivery_log import DeliveryLog
-from .delivery_schedule import DELIVERY_MAX_LATE, due_slot, fail_after_seconds, next_run, repeat_count, retry_interval, slots, stage_one_again, stage_waits, valid_delivery_config
+from .delivery_schedule import DELIVERY_MAX_LATE, due_slot, fail_after_seconds, next_run, repeat_count, retry_interval, slots, stage_again, stage_waits, valid_delivery_config
 from .recipient_groups import ha_groups, service_of
 
 _LOGGER = logging.getLogger(__name__)
@@ -477,28 +477,35 @@ class DeliveryCheck:
 
         waits = WAITS if WAITS is not None else stage_waits(cfg)
 
-        async def stage_one() -> None:
-            if not entities:
-                return  # ohne Standort-Entität lässt sich die Antwort nicht erkennen: diese Stufe entfällt
-            mark(1)
-            # 2.14.0 (Wunsch des Nutzers 2026-12-13): eine stille Anfrage, die nicht ankommt, kommt auf iOS meist gar nicht mehr. Im Expertenmodus lässt sie sich während der
-            # Wartezeit in festem Abstand erneut senden; die k-te Anfrage geht k Abstände nach der ersten (nie nach dem Ende der vorigen), keine mehr ab dem Ende der Wartezeit.
-            again = stage_one_again(cfg)
+        async def repeating(stage: int, payload: dict[str, Any]) -> None:
+            """
+            Eine leise Stufe senden und auf eine Antwort warten. Im Expertenmodus lässt sie sich während ihrer Wartezeit in festem Abstand erneut senden (2.14.0 Stufe 1,
+            2.15.0 Stufe 2, Wünsche des Nutzers 2026-12-13/14): die k-te Sendung geht k Abstände nach der ersten (nie verschoben), keine mehr ab dem Ende des Fensters.
+            Das Fenster endet mit der nächsten Stufe; ist die Stufe die letzte, mit dem Neubeginn der Runde oder ohne Neubeginn mit der Frist (`again_window`).
+            """
+            again = stage_again(cfg, stage)
             begin = loop.time()
+            last = stage == stages[-1] and retry_interval(cfg) is None
+            end = begin + (left() if last else waits[stage - 1])
             sends = 0
             while True:
-                await self._notify(member, {"message": "request_location_update"}, sending(1))
+                await self._notify(member, payload, sending(stage))
                 if again is None:
-                    await wait(waits[0])
+                    await wait(waits[stage - 1])
                     return
                 sends += 1
-                end = begin + waits[0]
                 nxt = begin + again * sends
                 if nxt >= end:
                     await wait(end - loop.time())
                     return
                 if await wait(nxt - loop.time()) or left() <= 0:
                     return
+
+        async def stage_one() -> None:
+            if not entities:
+                return  # ohne Standort-Entität lässt sich die Antwort nicht erkennen: diese Stufe entfällt
+            mark(1)
+            await repeating(1, {"message": "request_location_update"})
 
         async def stage_two() -> None:
             url = self._probe_url(token)
@@ -510,8 +517,8 @@ class DeliveryCheck:
                 "message": _text(self.hass, "delivery_probe_body"),
                 "data": {"image": url, "tag": tag + "-image", "subtitle": SUBTITLE, "icon_url": ICON_URL_PATH, "push": {"interruption-level": "passive"}},
             }
-            await self._notify(member, payload, sending(2))
-            await wait(waits[1])
+            # Erneut gesendet ersetzt die Meldung die vorige (derselbe Tag): es bleibt immer nur eine im Mitteilungszentrum
+            await repeating(2, payload)
 
         async def stage_three() -> None:
             mark(3)
