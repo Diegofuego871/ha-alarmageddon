@@ -1840,7 +1840,14 @@ async def ws_update_code(hass: HomeAssistant, connection, msg: dict[str, Any]) -
                 connection.send_error(msg["id"], "code_taken", "Code already used")
                 return
             updated["hash"], updated["salt"] = await hass.async_add_executor_job(hash_code, code)
-        codes[index] = updated
+        # Erst jetzt wieder lesen (Review 2026-12-14): während des Hashens kann ein Befehl ohne diese Sperre (Zurücksetzen, Wiederherstellen)
+        # die Liste ersetzt haben; die vor dem Hashen gelesene Liste brächte dann gelöschte Codes zurück
+        codes = list(entry.options.get(CONF_CODES) or [])
+        index = next((i for i, c in enumerate(codes) if isinstance(c, dict) and c.get("id") == msg["code_id"]), None)
+        if index is None:
+            connection.send_error(msg["id"], "not_found", "Unknown code")
+            return
+        codes[index] = {**codes[index], **{k: updated[k] for k in ("name", "user_id", "hash", "salt") if k in updated}}
         changed = hass.config_entries.async_update_entry(entry, options={**entry.options, CONF_CODES: codes})
     # Wie beim Entfernen: "reload" sagt dem Panel, ob Home Assistant die Anlage neu lädt (unverändert: kein Neuladen)
     connection.send_result(msg["id"], {"ok": True, "reload": bool(changed)})
@@ -2265,7 +2272,8 @@ async def ws_remove_code(hass: HomeAssistant, connection, msg: dict[str, Any]) -
     # Wartet auf ein laufendes Hinzufügen oder Bearbeiten (1.63.0): sonst schriebe dieses die Liste mit dem entfernten Code zurück
     async with _codes_lock(hass, entry.entry_id):
         codes = entry.options.get(CONF_CODES) or []
-        rest = [c for c in codes if c.get("id") != msg["code_id"]]
+        # Ein beschädigter Eintrag (kein Wörterbuch) bleibt, wie er ist (Review 2026-12-14: bis dahin brach das Entfernen mit einem Fehler ab)
+        rest = [c for c in codes if not (isinstance(c, dict) and c.get("id") == msg["code_id"])]
         if len(rest) == len(codes):
             connection.send_error(msg["id"], "not_found", "Unknown code")
             return

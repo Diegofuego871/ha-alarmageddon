@@ -350,3 +350,39 @@ async def test_update_code_with_user_takes_the_user_name(hass: HomeAssistant, ha
     # Der Benutzer wird in Home Assistant gelöscht: der zuletzt gespeicherte Name bleibt als Rückfall
     await hass.auth.async_remove_user(user)
     assert [c["name"] for c in await _codes_of(client, entry)] == [user.name]
+
+async def test_editing_a_code_while_the_system_is_reset_never_brings_the_codes_back(hass: HomeAssistant, hass_ws_client, hass_admin_user) -> None:
+    """Review 2026-12-14: Zurücksetzen nimmt die Sperre der Codes nicht; Bearbeiten schrieb danach die vor dem Hashen gelesene Liste zurück."""
+    entry, client, anna, _bert = await _two_codes(hass, hass_ws_client, hass_admin_user)
+    replies = await _both(
+        client,
+        {"type": "alarmageddon/update_code", "entry_id": entry.entry_id, "code_id": anna, "name": "Anna", "code": "13579", "user_id": hass_admin_user.id},
+        {"type": "alarmageddon/reset_system", "entry_id": entry.entry_id},
+    )
+    await hass.async_block_till_done()
+    assert replies[1]["success"], replies
+    assert not entry.options.get("codes"), "nach dem Zurücksetzen gibt es keinen Code mehr"
+    assert replies[0]["success"] is False and replies[0]["error"]["code"] == "not_found", replies
+
+
+async def test_a_damaged_code_entry_never_stops_removing_another_code(hass: HomeAssistant, hass_ws_client) -> None:
+    """Review 2026-12-14: ein Eintrag, der kein Wörterbuch ist, liess das Entfernen mit einem Fehler abbrechen."""
+    entry = await setup_alarm(hass, codes=["kaputt", {"id": "abc", "name": "Anna", "hash": "00", "salt": "00"}])
+    client = await hass_ws_client(hass)
+    result = await _ws(client, type="alarmageddon/remove_code", entry_id=entry.entry_id, code_id="abc")
+    assert result["success"], result
+    await hass.async_block_till_done()
+    assert all(not (isinstance(c, dict) and c.get("id") == "abc") for c in entry.options["codes"])
+
+
+async def test_two_edits_at_the_same_time_never_give_two_people_the_same_code(hass: HomeAssistant, hass_ws_client, hass_admin_user) -> None:
+    """Unter der Sperre der Anlage: zwei Bearbeitungen zugleich mit demselben neuen Code prüfen nie beide gegen die Liste ohne den anderen."""
+    entry, client, anna, bert = await _two_codes(hass, hass_ws_client, hass_admin_user)
+    replies = await _both(
+        client,
+        {"type": "alarmageddon/update_code", "entry_id": entry.entry_id, "code_id": anna, "name": "Anna", "code": "24680", "user_id": hass_admin_user.id},
+        {"type": "alarmageddon/update_code", "entry_id": entry.entry_id, "code_id": bert, "name": "Bert", "code": "24680"},
+    )
+    await hass.async_block_till_done()
+    assert sorted(r["success"] for r in replies.values()) == [False, True], replies
+    assert next(r for r in replies.values() if not r["success"])["error"]["code"] == "code_taken"
