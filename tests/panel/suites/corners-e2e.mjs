@@ -2,7 +2,7 @@
 // oder die Ränder sind quasi abgeschnitten"). Ursache: die klebende Kopfzeile hat eckige Ecken und deckt den runden Rand der Karte (18 px) zu. Geprüft wird
 // in jedem Fenster mit einer Tabelle (HealthCheck-Dienste, Backups, Codes, seit 1.160.0 auch Routinen und Töne), auf dem Handy und am Computer, in beiden Farbthemen:
 // jedes Element der Kopfzeile, das die obere linke oder rechte Ecke der Karte berührt und etwas malt (Hintergrund), trägt dort mindestens den inneren
-// Radius der Karte (17 px). Dazu ein Pixeltest am Handy: die Ecke der Karte ist rund (der Hintergrund des Fensters scheint in der Ecke durch).
+// Radius der Karte (17 px).
 import { check, done, launch, open } from "../lib.mjs";
 
 const WINDOWS = [

@@ -69,7 +69,7 @@ for (const lang of ["de", "en"]) {
     check(`${tag}: keine Messwerte als Zeilen (nur die zwei Ereignisse)`, (await dlg("return d.querySelectorAll('.ag-sv-table tbody tr:not(.day)').length")) === 2);
     // Zeitraum wechseln lädt neu, gleiche Art
     await s.tap('#ag-sensor [data-sv="range"][data-hours="168"]');
-    await s.waitFor(`return ${JSON.stringify(null)} === null && !r.getElementById('ag-sensor').querySelector('[data-busy]')`);
+    await s.waitFor("return !r.getElementById('ag-sensor').querySelector('[data-busy]')");
     check(`${tag}: 7 Tage: neue Anfrage, Art "value"`, JSON.stringify((await calls()).at(-1)) === JSON.stringify([TEMP, "value", 168]), JSON.stringify(await calls()));
     // Gerät: Überwachung als Ort
     await s.tap('#ag-sensor [data-sv="tab"][data-tab="device"]');

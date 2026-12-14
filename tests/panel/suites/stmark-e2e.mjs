@@ -50,11 +50,16 @@ for (const lang of ["de", "en"]) {
     check(`${tag}: während der Prüfung zeigt die Karte "Wird geprüft" (drehender Ring) und die Marke ist noch nicht weg`, await fix.waitFor("return !!r.querySelector('.ag-wf-main .ag-wf-badge.chk') && !!r.querySelector('.ag-wf-prob.chk')", 4000).catch(() => false) !== false);
     check(`${tag}: die Prüfung läuft sofort beim Speichern (ein Lauf), danach sind die Marken weg`, await fix.waitFor("return (window.parent.__selftestRuns ?? window.__selftestRuns ?? 0) >= 1 && !r.querySelector('.ag-bad, .ag-wf-badge, .ag-tabmark')", 9000).catch(() => false) !== false);
     check(`${tag}: keine Fehler in der Konsole (Speichern)`, fix.errors.length === 0, fix.errors.join(" | "));
-    // Findet die Prüfung den Befund weiterhin, bleibt die Marke nach dem Prüfen stehen (nie "verschwindet" ohne wirklich gut)
-    await fix.sim("window.__selftestAfterRun = null; window.__selftestRuns = 0; return 1");
+    // Findet die Prüfung den Befund weiterhin, bleibt die Marke nach dem Prüfen stehen (nie "verschwindet" ohne wirklich gut).
+    // Zuerst wieder ein Befund: der nicht erreichbare Lautsprecher, nach dem Entfernen von Schritt 4 selbst Schritt 4 (bis 2026-12-14 waren die Befunde
+    // hier schon leer, und die Prüfung bestand immer)
+    await fix.sim(`window.__selftest.problems = [{ key: 'e_haus|entity_unavailable|media_player.sonos_wohnzimmer', kind: 'config', code: 'entity_unavailable', entry_id: 'e_haus', subject: 'media_player.sonos_wohnzimmer', entity_id: 'media_player.sonos_wohnzimmer', role: 'player', since: new Date(Date.now() - 3 * 3600e3).toISOString(), places: [{ area: 'workflow', list: 'alarm', trigger: 'away', step: 4 }] }]; window.__selftestAfterRun = null; window.__selftestRuns = 0; return 1`);
+    await fix.ev("r.host._fetch(); return 1");
+    const speaker = "const c=r.querySelector('.ag-wf-main > .ag-wf-step[data-index=\"3\"]'); return !!c && c.classList.contains('ag-bad') && !!c.querySelector(':scope > .ag-wf-badge.err, :scope > .ag-wf-badge.warn') && [...c.querySelectorAll('.ag-wf-prob')].some((p) => p.textContent.includes('Sonos Wohnzimmer'))";
+    check(`${tag}: ein Befund am gespeicherten Schritt 4 (Lautsprecher) trägt seine Marke`, await fix.waitFor(speaker, 6000));
     await fix.ev("r.host.selftest.checkAfterSave(); return 1");
     await fix.waitFor("return !r.querySelector('.ag-wf-badge.chk') && (window.parent.__selftestRuns ?? window.__selftestRuns ?? 0) >= 1", 9000);
-    check(`${tag}: bleibt der Befund bestehen, steht die Marke nach der Prüfung weiter da`, await fix.ev("return r.host.selftest.problems().length === 0 || !!r.querySelector('.ag-wf-badge.err, .ag-wf-badge.warn, .ag-tabmark')"));
+    check(`${tag}: bleibt der Befund bestehen, steht die Marke nach der Prüfung weiter da`, (await fix.ev("return r.host.selftest.problems().length")) >= 1 && await fix.ev(speaker));
     await fix.ctx.close();
 
     // ----- Gruppen und orange Befunde (Nachbau: Befunde direkt setzen) -----

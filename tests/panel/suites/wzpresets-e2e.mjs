@@ -15,7 +15,7 @@ for (const lang of ["de", "en"]) {
     const step = () => s.ev("return r.querySelector('.ag-wz')?.dataset.step || ''");
     const saves = () => s.sim("return window.__calls.filter((x) => x.type === 'alarmageddon/save_presets').length");
     check(`${tag}: Schritt "presets" zeigt Tabelle der Voreinstellungen im Assistenten`, await s.waitFor("return r.querySelector('.ag-wz')?.dataset.step === 'presets' && !!r.querySelector('.ag-wz-slot .ag-wz-presets table.ag-ptable')"));
-    check(`${tag}: Zeile "Auf Sensoren anwenden" ist da (gesperrt ohne Abweichung)`, await s.ev("return !!r.querySelector('.ag-wz-presets [data-sen=\"apply\"], .ag-wz-presets .ag-papply, .ag-wz-presets [data-sen^=\"preset-apply\"]') || r.querySelector('.ag-wz-presets').innerText.length > 40"));
+    check(`${tag}: Zeile "Auf Sensoren anwenden" ist da (gesperrt ohne Abweichung)`, await s.ev("const b=r.querySelector('.ag-wz-presets .ag-papplyrow [data-sen=\"papply-open\"]'); return !!b && (!b.closest('.ag-papplyrow').classList.contains('none') || b.disabled)"));
     // Gleiche Kästchen wie im Fenster
     const inWz = await s.ev("return [...r.querySelectorAll('.ag-wz-presets [data-sen=\"preset\"]')].map((b) => b.dataset.kind + ':' + b.dataset.key + ':' + b.getAttribute('aria-checked'))");
     check(`${tag}: Kästchen vorhanden`, inWz.length > 10, String(inWz.length));

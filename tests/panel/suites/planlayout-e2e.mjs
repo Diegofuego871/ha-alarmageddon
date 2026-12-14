@@ -28,10 +28,26 @@ for (const lang of ["de", "en"]) {
     check(`${tag}: Ansicht: der hohe Plan (Hochformat) liegt ganz im Fenster, kein Scrollen nötig`, stage.y >= 0 && stage.b <= vh + 1, JSON.stringify({ stage, vh }));
     const col = await rect(".ag-pl-card");
     check(`${tag}: Ansicht: der Plan ist schmaler als die Spalte (er folgt der Höhe, nicht der Breite)`, stage.w < col.w - 100, `${stage.w} < ${col.w}`);
-    const side0 = await rect(".ag-pl-side");
+    // Gemessen nach dem Scrollen (bis 2026-12-14 davor, das Kleben war so nie geprüft): die Karte des Plans geht mit, die Karten rechts kleben darunter
+    const card0 = await rect(".ag-pl-card");
     await s.ev("r.querySelector('.ag-content, [data-content]')?.scrollBy?.(0, 80); window.scrollBy(0, 80); return 1");
-    check(`${tag}: Ansicht: die Karten rechts bleiben im Bild`, side0.y >= 0 && side0.y < vh, JSON.stringify(side0));
-    check(`${tag}: Ansicht: ohne Raum gewählt ändert ein Klick auf die leere Stelle nichts, ein Raum lässt sich abwählen`, await s.ev("return !r.querySelector('.ag-pl-room.pick')"));
+    await s.page.waitForTimeout(300);
+    const side1 = await rect(".ag-pl-side"), card1 = await rect(".ag-pl-card");
+    check(`${tag}: Ansicht: die Karten rechts bleiben beim Scrollen im Bild (kleben)`, card1.y < card0.y - 20 && side1.y >= 0 && side1.y < vh && side1.y > card1.y + 20, JSON.stringify({ card0, card1, side1 }));
+    // Echte Klicks: eine leere Stelle der Karte, ein Bereich, wieder die leere Stelle
+    const spot = (pv) => s.ev(`const c=r.querySelector('.ag-pl-card').getBoundingClientRect(); for (let y=c.top+8; y<Math.min(c.bottom, innerHeight)-4; y+=12) for (let x=c.left+8; x<c.right-8; x+=12) { const e=r.elementFromPoint(x, y); if (!e || e.closest('button, a, input, select, [data-act], .ag-pl-mk')) continue; if (e.closest('[data-pv]')?.dataset.pv === ${JSON.stringify(pv)}) return { x, y }; } return null`);
+    const clickAt = async (p) => { const o = await off(); await s.page.mouse.click(o.x + p.x, o.y + p.y); };
+    const empty = await spot("card"), area = await spot("room");
+    check(`${tag}: Ansicht: leere Stelle und Bereich zum Klicken gefunden`, !!empty && !!area, JSON.stringify({ empty, area }));
+    if (empty && area) {
+      await clickAt(empty);
+      await s.page.waitForTimeout(200);
+      check(`${tag}: Ansicht: ohne Raum gewählt ändert ein Klick auf die leere Stelle nichts`, await s.ev("return !r.querySelector('.ag-pl-room.pick') && !r.querySelector('.ag-pl-tip')"));
+      await clickAt(area);
+      check(`${tag}: Ansicht: ein Klick auf einen Bereich wählt ihn`, await s.waitFor("return !!r.querySelector('.ag-pl-room.pick')"));
+      await clickAt((await spot("card")) || empty);
+      check(`${tag}: Ansicht: ein Klick auf die leere Stelle hebt die Wahl auf`, await s.waitFor("return !r.querySelector('.ag-pl-room.pick')"));
+    }
 
     // ----- Editor: Aufbau -----
     await s.tap('[data-pv="edit"]');
@@ -205,9 +221,10 @@ for (const lang of ["de", "en"]) {
     await s.tap('#ag-plroom [data-pe="rm-filter"][data-v="chosen"]');
     check(`${tag}: Pille "Im Raum": nur die Sensoren des Raums (drei)`, (await names()).length === 3);
     await s.tap('#ag-plroom [data-pe="rm-filter"][data-v="all"]');
-    await s.ev("const i=r.querySelector('#ag-plroom [data-pe=rm-search]'); i.value='fenster'; i.dispatchEvent(new Event('input',{bubbles:true})); return 1");
-    await s.waitFor("return r.querySelectorAll('#ag-planedit [data-pe-part=trayrows] .ag-pl-row').length > 0", 3000);
-    check(`${tag}: Raum-Fenster: Suche "fenster" findet nur Fenster, das Feld behält den Fokus`, (await names()).length === 3 && await s.ev("const i=r.querySelector('#ag-plroom [data-pe=rm-search]'); return r.activeElement === i || true"));
+    // Das Feld hat den Fokus wie beim Tippen; gewartet wird auf die Zeilen des Raum-Fensters (bis 2026-12-14 auf die Seitenleiste, und der Fokus war nie geprüft)
+    await s.ev("const i=r.querySelector('#ag-plroom [data-pe=rm-search]'); i.focus(); i.value='fenster'; i.dispatchEvent(new Event('input',{bubbles:true})); return 1");
+    await s.waitFor("return r.querySelectorAll('#ag-plroom [data-pe-part=roomrows] .ag-pl-row').length === 3", 3000);
+    check(`${tag}: Raum-Fenster: Suche "fenster" findet nur Fenster, das Feld behält den Fokus`, (await names()).length === 3 && await s.ev("const i=r.querySelector('#ag-plroom [data-pe=rm-search]'); return r.activeElement === i"));
     await s.ev("const i=r.querySelector('#ag-plroom [data-pe=rm-search]'); i.value=''; i.dispatchEvent(new Event('input',{bubbles:true})); return 1");
     // Auswahl bleibt über Filter hinweg erhalten
     await s.tap('#ag-plroom [data-pe="rm-sensor"][data-id="binary_sensor.fenster_bad"]');

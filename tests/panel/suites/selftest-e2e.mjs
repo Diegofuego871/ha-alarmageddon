@@ -3,6 +3,7 @@
 // "Öffnen" springt an die Stelle, "Erledigt" nur bei Befunden der Laufzeit, "Jetzt prüfen". Benachrichtigungen: eigene Meldungsart. Seit der dritten
 // Fassung von 1.65.0 stehen Abstand und "Jetzt prüfen" im Kapitel HealthCheck (Konfiguration › Anlage), der Abstand als Entwurf der Seite.
 // Je Sprache, Desktop und Handy, echte Klicks/Taps.
+import { readFileSync } from "node:fs";
 import { check, done, launch, open } from "../lib.mjs";
 
 const T = {
@@ -30,13 +31,26 @@ const ALL = [
   // HealthCheck (1.65.0): Lebenszeichen gescheitert, je Grund; Teil "healthcheck" startete nicht
   ...["http", "timeout", "error"].map((reason) => ({ code: "ping_failed", kind: "runtime", reason, service: "hc-ping.com", name: "Haus", label: reason === "http" ? "404" : "", subject: `hc${reason}`, entry_id: null })),
   { code: "start_failed", kind: "runtime", part: "healthcheck", subject: "healthcheck" },
+  // Seit 2026-12-14 auch die Befunde, die bis dahin fehlten (gleiche Felder wie selftest.py): HealthCheck-Aktion, Empfängergruppen, Empfangsprüfung
+  ...["missing", "suffix"].map((reason) => ({ code: "healthcheck_missing", reason, subject: `a1b2c3d4e5f${reason === "missing" ? 6 : 7}` })),
+  { code: "group_member_missing", service: "notify.mobile_app_weg", role: "own", subject: "notify.mobile_app_weg", entry_id: null },
+  ...["no_members", "all_missing"].map((reason) => ({ code: "group_empty", name: "Familie", service: "notify.familie", role: "own", reason, subject: `grp_${reason}`, entry_id: null })),
+  ...["own", "ha"].map((role) => ({ code: "delivery_failed", name: "Familie", service: `notify.mobile_app_${role}`, since: new Date().toISOString(), role, subject: `notify.mobile_app_${role}`, entry_id: null })),
+  { code: "delivery_overdue", name: "Familie", role: "ha", subject: "notify.familie", entry_id: null },
 ].map((p, i) => ({ kind: "config", entry_id: "e_haus", first: new Date(Date.now() - 3600e3).toISOString(), last: new Date().toISOString(), count: 2, ...p, key: `k${i}`,
   places: [
     { area: "workflow", list: ["alarm", "after", "armed", "arming", "entry", "disarmed", "report"][i % 7], trigger: ["home", "away", "night", "always"][i % 4], step: 2, ...(i % 2 ? { sub: 1 } : {}) },
     { area: "end", trigger: "away" }, { area: "event", trigger: "home", kind: "armed" }, { area: "monitor", id: "m1", name: "Kühlschrank", flow: i % 2 ? "out" : "ok", step: 1, test: i % 3 === 0 },
     { area: "routine", id: "r1", name: "Abends" }, { area: "sensors", monitor: i % 2 === 0 }, { area: "notify", group: i % 2 ? "alarm" : "maintenance" }, { area: "notify", type: "battery_low", mode: "home" },
-    { area: "run", list: "alarm", trigger: "away", test: true }, { area: "healthcheck", id: "a1b2c3d4e5f6" },
+    { area: "run", list: "alarm", trigger: "away", test: true }, { area: "healthcheck", id: "a1b2c3d4e5f6" }, { area: "recipient_group", id: "g1", name: "Familie" },
   ] }));
+// Jeder Befund des Servers steht in ALL: die Liste ist von Hand gepflegt, ein neuer Code ohne Eintrag hiesse ungeprüfte Texte (CLAUDE.md: "prüft alle")
+{
+  const py = readFileSync(new URL("../../../custom_components/alarmageddon/selftest.py", import.meta.url), "utf8");
+  const codes = ["CONFIG_CODES", "RUNTIME_CODES"].flatMap((name) => [...(py.match(new RegExp(`^${name} = \\(([^)]*)\\)`, "m"))?.[1] || "").matchAll(/"([a-z_]+)"/g)].map((m) => m[1]));
+  const missing = codes.filter((c) => !ALL.some((p) => p.code === c));
+  check(`Liste ALL: jeder Befund aus CONFIG_CODES und RUNTIME_CODES (${codes.length}) ist dabei`, codes.length >= 20 && !missing.length, JSON.stringify({ count: codes.length, missing }));
+}
 
 const browser = await launch();
 for (const lang of ["de", "en"]) {

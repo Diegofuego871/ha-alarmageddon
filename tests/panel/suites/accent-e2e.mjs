@@ -105,11 +105,11 @@ for (const lang of ["de", "en"]) {
     // 1.99.1 (Meldung des Nutzers 2026-11-29): der Wechsel der Anlage im Auswahlfeld setzt die Farbe der gewählten Anlage sofort, ohne Neuladen
     if (await a.ev("return !!r.querySelector('[data-wz=\"later\"]')")) { await a.tap('[data-wz="later"]'); await a.tap('#ag-wzask [data-wz="ask-later"]'); await a.page.waitForTimeout(600); }
     const pick = async (id) => { await (await a.el('select[data-act="system"]')).selectOption(id); await a.page.waitForTimeout(300); return a.ev("return r.host.style.getPropertyValue('--ag-primary')"); };
-    const redId = await a.sim("return window.__systems.find((x) => x.title === 'Farbtest').entry_id");
+    const greenId = await a.sim("return window.__systems.find((x) => x.title === 'Farbtest').entry_id");
     const other = await pick("e_haus");
-    const back = await pick(redId);
+    const back = await pick(greenId);
     check(`${tag}: Wechsel der Anlage im Auswahlfeld: Haus ohne Farbe, zurück zu "Farbtest" wieder grün`, other === "" && back === "#4a8f5f", `${other} / ${back}`);
-    // Löschen der gewählten (roten) Anlage: die Anlage, auf die das Panel dann fällt, trägt sofort ihre eigene Farbe (Meldung des Nutzers 2026-11-29)
+    // Löschen der gewählten (grünen) Anlage: die Anlage, auf die das Panel dann fällt, trägt sofort ihre eigene Farbe (Meldung des Nutzers 2026-11-29)
     await a.tap('[data-sub="system"]');
     await a.waitFor("return !!r.querySelector('[data-sys=\"delete\"]')");
     await a.ev("r.querySelector('[data-sys=\"delete\"]').scrollIntoView({ block: 'center' })");
@@ -118,7 +118,7 @@ for (const lang of ["de", "en"]) {
     await a.tap('#ag-delete button[type="submit"]');
     await a.waitFor("return !r.getElementById('ag-delete').open", 8000);
     await a.page.waitForTimeout(600);
-    check(`${tag}: nach dem Löschen der roten Anlage trägt die andere sofort ihre Farbe (nicht mehr rot)`, await a.ev("return r.host.style.getPropertyValue('--ag-primary') === '' && !r.host.style.getPropertyValue('--ag-primary').includes('#d9453d')"));
+    check(`${tag}: nach dem Löschen der grünen Anlage trägt die andere sofort ihre Farbe (nicht mehr grün)`, await a.ev("return r.host.style.getPropertyValue('--ag-primary') === ''"));
     check(`${tag}: keine Fehler der Seite (Fenster)`, a.errors.length === 0, a.errors.join(" | "));
     await a.ctx.close();
   }

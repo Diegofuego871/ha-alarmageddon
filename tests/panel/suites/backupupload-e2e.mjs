@@ -28,7 +28,8 @@ for (const lang of ["de", "en"]) {
     const chunks = log.filter((x) => x.chunk !== undefined);
     check(`${tag}: in mehreren Teilen, jeder höchstens 400000 Zeichen`, chunks.length >= 8 && chunks.every((c) => c.chars <= 400000), JSON.stringify(chunks.length));
     check(`${tag}: Teile lückenlos nummeriert, danach "finish"`, chunks.every((c, i) => c.chunk === i) && log.some((x) => x.finish));
-    check(`${tag}: kein Teil überschreitet die Grenze einer Nachricht (der Nachbau lehnt sonst ab)`, !log.some((x) => x.error));
+    // Ein zu grosser Teil scheitert im Nachbau mit message_too_big wie in Home Assistant: dann bestünde schon die Prüfung oben nicht (die frühere Prüfung
+    // auf x.error war immer wahr, der Nachbau legt keinen solchen Eintrag ab)
     check(`${tag}: die Vorschau kommt über die Kennung des Uploads, nicht über den Inhalt`, await s.sim("const c=window.__calls.filter((x) => x.type === 'alarmageddon/restore_backup'); return c.length === 1 && c[0].dry_run === true && !!c[0].upload_id && c[0].data === undefined"));
 
     // Abbrechen gibt den Upload auf dem Server frei

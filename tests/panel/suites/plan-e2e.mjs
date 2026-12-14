@@ -358,7 +358,7 @@ for (const lang of ["de", "en"]) {
       await s.ev("r.host._fetch()");
       check(`${tag}: Konflikt: Hinweis in der Fusszeile, "Speichern" gesperrt`, await s.waitFor(`return r.querySelector('#ag-planedit .ag-pl-foot')?.textContent.includes(${JSON.stringify(t.conflict)})`) && (await s.saveBtn()) === true);
       await s.click('#ag-planedit [data-pe="reload"]');
-      check(`${tag}: "Neu laden" übernimmt den Stand des Servers und verwirft den Entwurf`, await s.waitFor("return r.host.planEdit.floors === undefined || true") && (await s.draft())[2].name === "Nebengebäude" && JSON.stringify((await s.draft())[1].rooms[1].pts) === JSON.stringify(room1.pts) && (await s.foot()).includes(lang === "de" ? "Keine Änderungen" : "No changes"));
+      check(`${tag}: "Neu laden" übernimmt den Stand des Servers und verwirft den Entwurf`, await s.waitFor("return r.host.planEdit.draft?.floors?.[2]?.name === 'Nebengebäude'") && (await s.draft())[2].name === "Nebengebäude" && JSON.stringify((await s.draft())[1].rooms[1].pts) === JSON.stringify(room1.pts) && (await s.foot()).includes(lang === "de" ? "Keine Änderungen" : "No changes"));
       // Ein unberührter Entwurf folgt dem Server ohne Meldung
       await s.sim(`window.__setPlans(${JSON.stringify(serverFloors)})`);
       await s.ev("r.host._fetch()");

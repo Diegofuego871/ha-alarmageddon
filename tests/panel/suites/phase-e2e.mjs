@@ -25,7 +25,7 @@ for (const lang of ["de", "en"]) {
       await s.ev(`const sel=r.querySelector('.ag-phasefilter'); sel.value=${JSON.stringify(key)}; sel.dispatchEvent(new Event('input',{bubbles:true})); sel.dispatchEvent(new Event('change',{bubbles:true})); return 1`);
       await s.page.waitForTimeout(150);
       i = await info();
-      const expect = key === "end" ? ["end"] : [key];
+      const expect = [key];
       // Ein Kapitel, das mehrere Phasen überspannt ("Beim Scharfschalten", "Bei einem Alarm"), bleibt als Titel stehen; Punkte und Listen sind nur die der Phase
       const rest = i.points.filter((p) => !expect.includes(p));
       check(`${tag}: Phase "${key}": nur ihr Punkt samt Liste ist zu sehen (die Kapiteltitel bleiben), der Entwurf bleibt unberührt`, i.points.includes(key) && rest.length === 0 && i.value === key && i.dirty === 0, JSON.stringify(i.shown));

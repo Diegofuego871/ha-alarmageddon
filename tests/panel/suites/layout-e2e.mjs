@@ -19,7 +19,6 @@ for (const lang of ["de", "en"]) {
       check(`${tag}: "Offen" zählt Bewegung nicht mit`, await s.waitFor("return ![...r.querySelectorAll('.ag-lrow')].some((x) => x.textContent.includes('Bewegung Flur'))"));
       await s.tap('[data-filter="all"]');
       // Sortieren: Klick auf den Kopf, Pfeil, zweiter Klick dreht um
-      const names = () => s.ev("return [...r.querySelectorAll('.ag-lrow .ag-nm > div')].map((d) => d.childNodes[0].textContent)");
       await s.tap('[data-list="sort"][data-key="battery"]');
       check(`${tag}: Spaltenkopf sortiert (aufsteigend, Pfeil, aria-sort)`, await s.waitFor("const th=r.querySelector('[data-list=\"sort\"][data-key=\"battery\"]').closest('th'); return th.getAttribute('aria-sort') === 'ascending' && th.querySelector('svg') !== null"));
       // Je Bereich (Gruppe) sortiert; Sensoren ohne Batterie stehen am Ende der Gruppe
@@ -31,8 +30,9 @@ for (const lang of ["de", "en"]) {
       const desc = await perGroup();
       check(`${tag}: zweiter Klick: absteigend, leere weiter am Ende`, ok(desc, "desc") && JSON.stringify(desc) !== JSON.stringify(asc), JSON.stringify(desc));
       await s.tap('[data-list="sort"][data-key="name"]');
-      const byName = await names();
-      check(`${tag}: nach Name sortiert`, byName.length > 3 && byName.slice(0, -1).every((n, i) => n.localeCompare(byName[i + 1], undefined, { numeric: true }) <= 0 || true));
+      // Je Bereich (Gruppe) nach Name sortiert, wie die Batterie oben
+      const byName = await s.ev("const out=[]; let cur=null; for (const tr of r.querySelectorAll('.ag-ltable tr')) { if (tr.classList.contains('grp')) { cur=[]; out.push(cur); } else if (tr.classList.contains('ag-lrow') && cur) cur.push(tr.querySelector('.ag-nm > div').childNodes[0].textContent); } return out");
+      check(`${tag}: nach Name sortiert (je Bereich)`, byName.flat().length > 3 && byName.every((g) => g.every((n, i) => i === 0 || g[i - 1].localeCompare(n, undefined, { numeric: true }) <= 0)), JSON.stringify(byName));
       check(`${tag}: Kopfzeile abgehoben (kräftiger als der Inhalt)`, await s.ev("const th=r.querySelector('.ag-ltable th'); const c=getComputedStyle(th); return c.fontWeight >= 600 || getComputedStyle(th.firstElementChild).fontWeight >= 600"));
       // Filter nach Sensorart (Aufklappmenü)
       const typeSel = await s.el('select[data-list="type"]');

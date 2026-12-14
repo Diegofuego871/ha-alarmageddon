@@ -50,7 +50,7 @@ for (const lang of ["de", "en"]) {
     check(`${tag}: keine Fehler im Browser`, s.errors.length === 0, s.errors.join(" | "));
     await s.ctx.close();
 
-    // Überwachung: "mindestens 30 min", Erinnerung "alle 2 h" einheitlich
+    // Überwachung: Dauer und Erinnerung in den Kurzfassungen der Regeln im selben Format (min, h)
     const m = await open(browser, { mobile, lang, tab: "config", query: "&monitor=1", prefs: { sub: "actions", trigger: "monitor" } });
     await m.page.waitForTimeout(500);
     const sub = await m.ev("return [...r.querySelectorAll('.ag-mon-rule .ag-settx small')].map((e) => e.textContent.replace(/\\s+/g, ' ').trim()).join(' | ')");

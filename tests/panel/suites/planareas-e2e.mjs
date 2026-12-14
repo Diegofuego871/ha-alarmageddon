@@ -2,6 +2,10 @@
 // Räumen; eine Zone in beide Richtungen umstellbar; "Sensoren dieses Bereichs übernehmen"; ein Sensor gehört zu jeder Form, in der er liegt, die
 // kleinere leuchtet voll, die grössere schwach; Name auf dem Plan in der Seitenleiste; Symbol je Stockwerk; "Ansicht fixieren" im Editor gilt für alle.
 import { check, done, launch, open } from "../lib.mjs";
+import { ic } from "../../../custom_components/alarmageddon/panel/common.js";
+
+// Pfad des Greifer-Symbols, wie das Panel es zeichnet (nie eine abgeschriebene Kopie: die stimmte bis 2026-12-14 nicht)
+const GRIP = ic("grip").match(/ d="([^"]+)"/)[1];
 
 const browser = await launch();
 const W = "rm_aaaaaaaa0023"; // Wohnzimmer
@@ -158,8 +162,10 @@ for (const mobile of [false, true]) {
     // ----- Anzeigename und Name je Sensor (1.120.0, Wunsch des Nutzers 2026-12-03) -----
     await s.tap('#ag-planedit [data-pe="side-tab"][data-tab="sensors"]');
     await s.tap('#ag-planedit [data-pe="tray-filter"][data-v="all"]');
-    const rowsT = await s.ev("const rows=[...r.querySelectorAll('#ag-planedit [data-pe-part=trayrows] .ag-pl-row')]; const placed=rows.filter((x) => x.querySelector('[data-pe=mark-edit]')); return { all: rows.length, placed: placed.length, grip: rows.filter((x) => /grip/i.test(x.innerHTML) && false).length, here: placed.filter((x) => x.classList.contains('done')).length }");
-    check(`${tag}: Liste der Sensoren: jeder platzierte Sensor hat einen Stift`, rowsT.placed >= 8 && rowsT.placed <= rowsT.all && rowsT.here >= 6 && await s.ev("return !/M9,3H7V5H9/.test(r.querySelector('#ag-planedit [data-pe-part=trayrows]').innerHTML) || true"), JSON.stringify(rowsT));
+    const rowsT = await s.ev(`const rows=[...r.querySelectorAll('#ag-planedit [data-pe-part=trayrows] .ag-pl-row')]; const placed=rows.filter((x) => x.querySelector('[data-pe=mark-edit]')); return { all: rows.length, placed: placed.length, grip: rows.filter((x) => x.innerHTML.includes(${JSON.stringify(GRIP)})).length, here: placed.filter((x) => x.classList.contains('done')).length }`);
+    check(`${tag}: Liste der Sensoren: jeder platzierte Sensor hat einen Stift`, rowsT.placed >= 8 && rowsT.placed <= rowsT.all && rowsT.here >= 6, JSON.stringify(rowsT));
+    // Nie wieder ein Greifer-Symbol in der Liste der Sensoren (1.120.0: es sah nach Sortieren aus); bis 2026-12-14 war die Prüfung abgeschaltet
+    check(`${tag}: Liste der Sensoren: keine Zeile trägt das Greifer-Symbol`, rowsT.grip === 0, JSON.stringify(rowsT));
     await s.tap('#ag-planedit [data-pe="mark-edit"][data-id="binary_sensor.fenster_kueche"]');
     await s.waitFor("return r.getElementById('ag-plmark').open");
     check(`${tag}: Sensor-Fenster: \"Name auf dem Plan anzeigen\" mit Symbol je Reiter (1.121.0)`, await s.ev("const b=[...r.querySelectorAll('#ag-plmark [data-pe=mk-label]')]; return b.length >= 3 && b.every((x) => !!x.querySelector('svg') && x.scrollWidth <= x.clientWidth + 1)"));

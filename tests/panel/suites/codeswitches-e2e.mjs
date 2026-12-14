@@ -1,6 +1,6 @@
 // Schalter zum Code im Kapitel "Codes pro Person" (Konfiguration › Anlage), seit 1.89.0 (Wunsch des Nutzers 2026-11-25: alles aus dem Optionsdialog
 // auch im Panel, ohne unnötigen Platz): "Scharfschalten", "Moduswechsel" und "Quittieren verlangt den Code" nur mit einem Code; "Moduswechsel" nur,
-// solange "Scharfschalten" aus ist (an verlangt auch der Wechsel des Modus den Code). Bis 1.89.x stand das in maincode-e2e.mjs zusammen mit dem
+// solange "Scharfschalten" aus ist (an verlangt auch der Wechsel des Modus den Code). Bis 1.89.x stand das in der Suite maincode-e2e.mjs (entfernt mit dem Hauptcode) zusammen mit dem
 // Hauptcode; seit 1.90.0 gibt es keinen Hauptcode mehr (Entscheid des Nutzers: abgeschafft), nur noch Codes pro Person, und auf der Seite keine
 // Zeile und keinen Knopf eines Hauptcodes. Ohne Code sagt die Zusammenfassung, dass die Anlage nie einen Code verlangt.
 // Je Sprache, Desktop und Handy.

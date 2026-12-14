@@ -294,7 +294,7 @@ for (const lang of ["de", "en"]) {
       const placed = await s.ev(`const f=r.host.planEdit.draft.floors.find((fl) => fl.marks.some((m) => m.e === '${CELLAR}')); const m=f?.marks.find((q) => q.e === '${CELLAR}'); return m ? { x: m.x, y: m.y } : null`);
       check(`${tag}: Editor: Tippen auf die Fläche platziert das Schloss wie jeden Sensor`, placed && Math.abs(placed.x - 300) <= 8 && Math.abs(placed.y - 520) <= 8, J(placed));
       await s.click('#ag-planedit [data-pe="save"]');
-      check(`${tag}: gespeichert: der Plan des Servers trägt das Schloss`, await s.waitFor("return true", 100) && await (async () => { for (let i = 0; i < 40; i++) { if (await s.sim(`return window.__planGet().floors.some((f) => f.marks.some((m) => m.e === '${CELLAR}'))`)) return true; await s.wait(150); } return false; })());
+      check(`${tag}: gespeichert: der Plan des Servers trägt das Schloss`, await (async () => { for (let i = 0; i < 40; i++) { if (await s.sim(`return window.__planGet().floors.some((f) => f.marks.some((m) => m.e === '${CELLAR}'))`)) return true; await s.wait(150); } return false; })());
       check(`${tag}: C: keine Fehler in der Konsole`, s.errors.length === 0, s.errors.join(" | "));
       await s.page.context().close();
     }

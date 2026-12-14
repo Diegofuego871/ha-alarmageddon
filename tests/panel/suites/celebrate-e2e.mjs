@@ -1,6 +1,6 @@
 // 1.95.0: Seite "Fertig" des Einrichtungsassistenten mit Animation (Wunsch des Nutzers 2026-11-28, Mockup einrichtung-fertig-v1, Variante F):
 // Schleier mit Schild über dem ganzen Fenster, fängt nie einen Klick ab, endet von selbst und lässt ein kleines Schild (kein Kreis) vor dem Titel;
-// läuft einmal je Aufruf der Seite (nicht bei jedem Neuzeichnen), fehlt bei "Bewegung reduzieren", endet sofort beim Verlassen der Seite.
+// läuft einmal je Aufruf der Seite (nicht bei jedem Neuzeichnen), läuft seit 1.106.0 auch bei "Bewegung reduzieren", endet sofort beim Verlassen der Seite.
 import { check, done, launch, open } from "../lib.mjs";
 
 const T = { de: { tag: "Die Anlage ist bereit", title: "ist bereit" }, en: { tag: "The alarm system is ready", title: "is ready" } };

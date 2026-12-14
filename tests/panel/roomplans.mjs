@@ -1,5 +1,5 @@
-// Nachgebaute Grundrisse für die Suite plrooms-e2e.mjs (Räume erkennen, 1.180.0): Bild mit Kantenglättung (4-fach überabgetastet), Formen in
-// Planeinheiten. Dieselben Pläne wie in der Machbarkeitsprüfung (docs/mockups/raeume-erkennen-v1/machbarkeit.png); `expect` ist die Zahl der Räume.
+// Nachgebaute Grundrisse für die Suiten plrooms-e2e.mjs (Räume erkennen, 1.180.0) und plan3d-e2e.mjs (3D-Modell, 2.2.0, unter anderem `garden`):
+// Bild mit Kantenglättung (4-fach überabgetastet), Formen in Planeinheiten. Dieselben Pläne wie in der Machbarkeitsprüfung (docs/mockups/raeume-erkennen-v1/machbarkeit.png); `expect` ist die Zahl der Räume.
 export function canvas(W, H, nat, bg) {
   const S = nat * 4, w = Math.round(W * S), h = Math.round(H * S);
   const hi = new Uint8Array(w * h).fill(bg);
@@ -106,7 +106,7 @@ export function smallScale(nat = 2) {
 // Wohnraum mit breiter Terrassentür (220) und offener Küche (Durchgang 150 ohne Tür)
 export function patio(nat = 2) {
   const W = 1000, H = 800, c = canvas(W, H, nat, 255);
-  const G = 120, T = 16;
+  const G = 120;
   c.rect(100, 100, 900, 700, 235);
   const R = (x0, y0, x1, y1) => c.rect(x0, y0, x1, y1, G);
   R(100, 100, 900, 116); R(100, 684, 900, 700); R(100, 100, 116, 700); R(884, 100, 900, 700);
@@ -152,7 +152,7 @@ export function userDoors(nat = 2) {
   R(100, 100, 900, 100 + T); R(100, 700 - T, 900, 700); R(100, 100, 100 + T, 700); R(900 - T, 100, 900, 700);
   R(100, 400, 900, 400 + T); R(500, 112, 500 + T, 400); R(500, 412, 500 + T, 688);
   // Flügel als schmales Rechteck (3 breit, hell gefüllt) an der Laibung `hinge`, Bogen zur anderen Laibung
-  const leafH = (x, face, w, s) => { c.rect(x - (s < 0 ? 0 : 0), Math.min(face, face + s * w), x + 3, Math.max(face, face + s * w), D); c.rect(x + 0.8, Math.min(face, face + s * w) + 1, x + 2.2, Math.max(face, face + s * w) - 1, 250); };
+  const leafH = (x, face, w, s) => { c.rect(x, Math.min(face, face + s * w), x + 3, Math.max(face, face + s * w), D); c.rect(x + 0.8, Math.min(face, face + s * w) + 1, x + 2.2, Math.max(face, face + s * w) - 1, 250); };
   const doorH = (y0, a, b, up) => {
     c.rect(a, y0, b, y0 + T, F);
     const w = b - a, face = up ? y0 : y0 + T, s = up ? -1 : 1;

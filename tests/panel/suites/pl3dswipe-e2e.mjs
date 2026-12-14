@@ -1,6 +1,6 @@
 // 2.13.1 (Meldung des Nutzers 2026-12-12): bei geschlossenem Schloss wechselt Wischen auch in 3D das Stockwerk. Das Stockwerk in 3D gleitet als
 // Standbild mit (die Zeichenfläche gibt es nur einmal); danach steht es wieder in 3D. Bei offenem Schloss dreht ein Finger, gewischt wird nie.
-import { check, done, launch, open, PORT } from "../lib.mjs";
+import { check, done, launch, open } from "../lib.mjs";
 
 const J = JSON.stringify;
 const browser = await launch();

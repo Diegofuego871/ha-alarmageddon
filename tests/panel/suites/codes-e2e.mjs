@@ -1,5 +1,5 @@
-// 1.63.0 (Wunsch des Nutzers, 2026-11-17): "Codes pro Person" im Fenster. Die Seite zeigt nur die Zusammenfassung mit "Codes anzeigen", den
-// Hauptcode und die Schalter zum Code (Hauptcode und Schalter prüft maincode-e2e). Im Fenster: klebender Kopf mit Suche, Tabelle Name, Benutzer, Bearbeiten, Entfernen (seit 1.66.1
+// 1.63.0 (Wunsch des Nutzers, 2026-11-17): "Codes pro Person" im Fenster. Die Seite zeigt nur die Zusammenfassung mit "Codes anzeigen" und
+// die Schalter zum Code (sie prüft codeswitches-e2e; einen Hauptcode gibt es seit 1.90.0 nicht mehr). Im Fenster: klebender Kopf mit Suche, Tabelle Name, Benutzer, Bearbeiten, Entfernen (seit 1.66.1
 // ohne Spalte "Code", die nur einen Platzhalter zeigte: gespeichert ist ein Hash; Knöpfe rund wie überall); sortierbar nach Name und Benutzer; "Code hinzufügen" in der Fusszeile. Bearbeiten
 // öffnet dasselbe Fenster wie Hinzufügen, Name und Benutzer stehen drin, die Codefelder sind leer (leer = bisheriger Code). Das Auge blendet nur
 // den getippten Code ein. Warnung bei einfachen Codes (rot, fett, Achtung-Zeichen), Speichern bleibt möglich. Je Sprache, Desktop und Handy,

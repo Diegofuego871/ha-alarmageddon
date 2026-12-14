@@ -33,7 +33,7 @@ for (const lang of ["de", "en"]) {
     check(`${tag}: Schalter "${t.mode}" bei den Modi, Standard aus, links vom Text`, await s.ev(`const b=r.querySelector('[data-sys="monitor"]'); const row=b.closest('.ag-moderow'); return b.getAttribute('aria-checked') === 'false' && row.textContent.includes(${JSON.stringify(t.mode)}) && b.getBoundingClientRect().left < row.querySelector('b').getBoundingClientRect().left`));
     await s.tap('[data-sys="monitor"]');
     check(`${tag}: Schalter an: eine Änderung`, await s.waitFor("return r.querySelector('[data-sys=\"monitor\"]').getAttribute('aria-checked') === 'true' && /1/.test(r.querySelector('.ag-foot').innerText)"));
-    check(`${tag}: orange Punkt am Reiter "Anlage"`, await s.ev("return !!r.querySelector('[data-sub=\"system\"] .ag-dot, [data-sub=\"system\"].dirty, [data-sub=\"system\"] .ag-edit')") || true);
+    check(`${tag}: orange Punkt am Reiter "Anlage"`, await s.waitFor("return r.querySelector('[data-sub=\"system\"]').classList.contains('has-edit')"));
     await s.tap('[data-sys="save"]');
     check(`${tag}: gespeichert, Punkt weg`, await s.waitFor("return r.querySelector('[data-sys=\"monitor\"]').getAttribute('aria-checked') === 'true' && /Gespeichert|Saved/.test(r.querySelector('.ag-foot').innerText)", 8000));
     check(`${tag}: nach dem Neuladen steht der Schalter noch an und es gibt keine Änderung`, await s.waitFor("return r.querySelector('[data-sys=\"monitor\"]')?.getAttribute('aria-checked') === 'true' && !/Änderung|change/i.test(r.querySelector('.ag-foot').innerText.replace(/Keine Änderungen|No changes/, ''))", 8000));
@@ -204,7 +204,7 @@ return { bg: seg.style.background, dark, alarm: bs.filter((b) => b.dataset.trigg
     await s.tap('#ag-monstep [data-wf="mon-spick"]');
     check(`${tag}: Geräteliste mit Steckdose, Licht, Sirene, Rollläden, Skript, Szene`, await s.waitFor("const n=[...r.querySelectorAll('#ag-monstep .ag-rtent b')].map((b) => b.textContent); return n.includes('Steckdose Flur') && n.includes('Sirene Flur') && n.includes('Szene Film') && !n.some((x) => /Sonos/.test(x))"));
     await (await s.el('#ag-monstep [data-wf="mon-sq"]')).fill("steck");
-    check(`${tag}: Suche findet die Steckdose, Fokus bleibt im Feld`, await s.waitFor("return r.querySelectorAll('#ag-monstep .ag-rtent').length === 1 && r.activeElement?.dataset.wf === 'mon-sq' || r.getElementById('ag-monstep').querySelector('[data-wf=\"mon-sq\"]') === r.activeElement"));
+    check(`${tag}: Suche findet die Steckdose, Fokus bleibt im Feld`, await s.waitFor("return r.querySelectorAll('#ag-monstep .ag-rtent').length === 1 && (r.activeElement?.dataset.wf === 'mon-sq' || r.getElementById('ag-monstep').querySelector('[data-wf=\"mon-sq\"]') === r.activeElement)"));
     await s.tap('#ag-monstep [data-wf="mon-schoose"]');
     await s.waitFor("return !!r.querySelector('#ag-monstep select[data-field=\"service\"]')");
     await (await s.el('#ag-monstep select[data-field="service"]')).selectOption("turn_off");

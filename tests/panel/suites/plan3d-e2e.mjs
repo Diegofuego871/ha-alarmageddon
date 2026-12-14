@@ -2,7 +2,7 @@
 // (plan3d.js, ohne Browser) an nachgebauten Plänen: Wände, Türen, Fenster, Durchgänge, Massstab, Korrekturen, Kamera. Teil 2 die Ansicht (2D | 3D bei
 // offenem Schloss, gemerkte Ansicht, Drehen, Zoom, Wandmodus) und Teil 3 das Kapitel "3D-Modell" im Editor (Schalter, Wandhöhe, Ausblenden, Art einer
 // Öffnung, Standardansicht), am Computer und am Handy mit echten Fingergesten.
-import { check, done, launch, open } from "../lib.mjs";
+import { check, done, launch, open, PORT } from "../lib.mjs";
 import { wallGrid, ROOMS } from "../../../custom_components/alarmageddon/panel/planrooms.js";
 import * as M from "../../../custom_components/alarmageddon/panel/plan3d.js";
 import * as P from "../roomplans.mjs";
@@ -244,36 +244,43 @@ const kinds = (m) => m.openings.map((o) => o.kind).sort().join(",");
   await tick(30);
   check("Kern Drehen: der zweite Finger bleibt liegen, ohne neu zu drehen", st.cam.t === 89, J(st.cam));
   o.up(ev(1, 120, 260, 60, "pointerup"));
-  // Schwung: ein schneller Wisch läuft aus und steht dann; ein ruhender Finger vor dem Loslassen gibt keinen Schwung; ein neuer Finger hält ihn an
-  ({ o, st } = mk());
-  o.down(ev(1, 100, 100, 0, "pointerdown"));
-  for (let i = 1; i <= 8; i++) o.move(ev(1, 100 + 12 * i, 100, i * 8));
-  o.up(ev(1, 196, 100, performance.now() - 0, "pointerup"));
+  // Schwung: ein schneller Wisch läuft aus und steht dann; ein ruhender Finger vor dem Loslassen gibt keinen Schwung; ein neuer Finger hält ihn an.
+  // Alle Zeitstempel fortlaufend und über 0 (_now ersetzt 0 durch performance.now()): sonst liegt das Loslassen Sekunden nach der letzten Bewegung,
+  // _fling bricht ab, und die Prüfungen bestünden auch ohne Schwung (bis 2026-12-14 so). Zuerst das Bild abwarten, das das Ziehen anwendet.
+  const swipe = () => {
+    const m = mk();
+    m.o.down(ev(1, 100, 100, 1000, "pointerdown"));
+    for (let i = 1; i <= 8; i++) m.o.move(ev(1, 100 + 12 * i, 100, 1000 + i * 8));
+    return m;
+  };
+  ({ o, st } = swipe());
+  await tick(40);
   const t0 = st.cam.a;
+  o.up(ev(1, 196, 100, 1070, "pointerup"));
+  check("Kern Drehen: ein schneller Wisch startet einen Schwung", !!o.vel, J(o.vel));
   await tick(300);
   const t1 = st.cam.a;
   await tick(2500);
   const t2 = st.cam.a;
   await tick(300);
-  check("Kern Drehen: ein schneller Wisch dreht nach dem Loslassen weiter, verlangsamt und steht dann still", Math.abs(t1 - t0) > 2 && Math.abs(st.cam.a - t2) < 0.001 && Math.abs(t2 - t1) < Math.abs(t1 - t0) * 3, J([t0, t1, t2]));
-  ({ o, st } = mk());
-  o.down(ev(1, 100, 100, 0, "pointerdown"));
-  for (let i = 1; i <= 8; i++) o.move(ev(1, 100 + 12 * i, 100, i * 8));
-  o.up(ev(1, 196, 100, 64 + 500, "pointerup"));
+  check("Kern Drehen: ein schneller Wisch dreht nach dem Loslassen weiter, verlangsamt und steht dann still", !o.vel && Math.abs(t1 - t0) > 2 && Math.abs(st.cam.a - t2) < 0.001 && Math.abs(t2 - t1) < Math.abs(t1 - t0) * 3, J([t0, t1, t2]));
+  ({ o, st } = swipe());
+  await tick(40);
+  o.up(ev(1, 196, 100, 1064 + 500, "pointerup"));
   await tick(60);
   const q0 = st.cam.a;
   await tick(300);
-  check("Kern Drehen: ruhte der Finger vor dem Loslassen, bleibt kein Schwung", Math.abs(st.cam.a - q0) < 0.001, J([q0, st.cam.a]));
-  ({ o, st } = mk());
-  o.down(ev(1, 100, 100, 0, "pointerdown"));
-  for (let i = 1; i <= 8; i++) o.move(ev(1, 100 + 12 * i, 100, i * 8));
-  o.up(ev(1, 196, 100, performance.now(), "pointerup"));
+  check("Kern Drehen: ruhte der Finger vor dem Loslassen, bleibt kein Schwung", !o.vel && Math.abs(st.cam.a - q0) < 0.001, J([o.vel, q0, st.cam.a]));
+  ({ o, st } = swipe());
+  await tick(40);
+  o.up(ev(1, 196, 100, 1070, "pointerup"));
   await tick(60);
-  o.down(ev(2, 300, 300, performance.now(), "pointerdown"));
+  const running = !!o.vel;
+  o.down(ev(2, 300, 300, 1200, "pointerdown"));
   const h0 = st.cam.a;
   await tick(200);
-  check("Kern Drehen: ein neuer Finger hält die auslaufende Drehung an", Math.abs(st.cam.a - h0) < 0.001, J([h0, st.cam.a]));
-  o.up(ev(2, 300, 300, performance.now(), "pointerup"));
+  check("Kern Drehen: ein neuer Finger hält die auslaufende Drehung an", running && !o.vel && Math.abs(st.cam.a - h0) < 0.001, J([running, h0, st.cam.a]));
+  o.up(ev(2, 300, 300, 1400, "pointerup"));
 }
 
 // ----- Teil 1e: Massstab, Öffnungen von Hand, Umdrehen, Schiebetür und Garagentor (2.9.0, Auftrag des Nutzers 2026-12-12) -----
@@ -1112,18 +1119,27 @@ for (const mobile of [false, true]) {
 }
 
 // ----- Karte fürs Dashboard: nie 3D (Entscheid des Nutzers 2026-12-10: vorerst nur im Panel) -----
+// Die Seite selbst öffnen wie plancard-e2e: im Dashboard ersetzt der Nachbau #panel-frame durch #dash, open() aus lib.mjs wartete vergeblich
+// (bis 2026-12-14 lief der Abschnitt darum nie: der Fehler wurde verschluckt). Kein catch: scheitert das Öffnen, scheitert die Suite.
 {
-  const s = await open(browser, { query: "&plan=sample&plan3d=1&plancard=1&dash=plancard", size: { width: 900, height: 900 } }).catch(() => null);
-  if (s) {
-    await s.page.waitForTimeout(1500);
-    const d3 = await s.page.evaluate(() => {
-      const card = document.querySelector("alarmageddon-plan-card");
-      const root = card?.shadowRoot;
-      return { card: Boolean(card), d3: Boolean(root?.querySelector("[data-pl-3d]")), seg: Boolean(root?.querySelector("[data-seg=pldim]")) };
-    });
-    check("Karte fürs Dashboard: auch ein Stockwerk mit Modell bleibt 2D, ohne Leiste 2D | 3D", d3.card && !d3.d3 && !d3.seg, J(d3));
-    await s.ctx.close();
-  }
+  const ctx = await browser.newContext({ viewport: { width: 900, height: 900 } });
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(String(e)));
+  await page.goto(`http://127.0.0.1:${PORT}/ha-sim.html?lang=de&plan=sample&plan3d=1&plancard=1&dash=plancard`);
+  await page.waitForFunction(() => window.__ready, null, { timeout: 10000 });
+  const shown = await page.waitForFunction(() => !!document.querySelector("alarmageddon-plan-card")?.shadowRoot?.querySelector(".ag-pl-stage"), null, { timeout: 10000 }).then(() => true, () => false);
+  check("Karte fürs Dashboard: der Plan steht da", shown);
+  // Das Modell entstünde erst nach dem Lesen des Planbilds: kurz warten, bevor "kein 3D" gilt
+  await page.waitForTimeout(1500);
+  const d3 = await page.evaluate(() => {
+    const card = document.querySelector("alarmageddon-plan-card");
+    const root = card?.shadowRoot;
+    return { card: Boolean(card), d3: Boolean(root?.querySelector("[data-pl-3d]")), seg: Boolean(root?.querySelector("[data-seg=pldim]")) };
+  });
+  check("Karte fürs Dashboard: auch ein Stockwerk mit Modell bleibt 2D, ohne Leiste 2D | 3D", d3.card && !d3.d3 && !d3.seg, J(d3));
+  check("Karte fürs Dashboard: keine Fehler der Seite", errors.length === 0, errors.join(" | "));
+  await ctx.close();
 }
 await browser.close();
 done();

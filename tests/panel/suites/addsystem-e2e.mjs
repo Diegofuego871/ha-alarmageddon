@@ -35,9 +35,14 @@ for (const lang of ["de", "en"]) {
     check(`${tag}: Knopf trägt eine Beschriftung für Screenreader und Tooltip`, await s.ev(`const a=r.querySelector('.ag-headsys [data-act="add"]'); return a.getAttribute('aria-label') === ${JSON.stringify(t.btn)} && a.title === ${JSON.stringify(t.btn)}`));
 
     // ----- Dialog -----
+    const where = () => s.sim("return location.pathname + location.search + location.hash");
+    const where0 = await where();
     await s.tap('.ag-headsys [data-act="add"]');
     check(`${tag}: Dialog "${t.title}" mit Erklärung, Namensfeld im Fokus, Hinzufügen gesperrt`, await s.waitFor(`const d=r.getElementById('ag-add'); const i=d.querySelector('#ag-add-input'); return d.open && d.innerText.includes(${JSON.stringify(t.title)}) && d.querySelectorAll('.ag-t2').length > 0 && r.activeElement === i && d.querySelector('button[type=submit]').disabled && d.innerText.includes(${JSON.stringify(t.hint)})`));
-    check(`${tag}: kein Wechsel zu Home Assistant (es bleibt im Panel)`, await s.sim("return !window.__navigated || window.__navigated.length === 0").catch(() => true));
+    // Das Panel wechselt über history.pushState im Fenster von Home Assistant (_navigate): die Adresse dort bleibt gleich (bis 2026-12-14 las die Prüfung
+    // window.__navigated, das niemand setzt, und bestand immer)
+    const where1 = await where();
+    check(`${tag}: kein Wechsel zu Home Assistant (es bleibt im Panel)`, where1 === where0, `${where0} -> ${where1}`);
     if (mobile) check(`${tag}: Handy: Dialog liegt ganz im Bild, Knöpfe sichtbar`, await s.ev("const d=r.getElementById('ag-add').getBoundingClientRect(); const b=[...r.getElementById('ag-add').querySelectorAll('.ag-dlg-btns button')].map((x) => x.getBoundingClientRect()); const w=r.host.getBoundingClientRect(); return d.left >= 0 && d.right <= w.width + 1 && d.bottom <= window.innerHeight + 1 && b.length === 2 && b.every((q) => q.height >= 38 && q.bottom <= window.innerHeight)"));
 
     // Vorschau: Umlaute, Entitäts-ID, Hinzufügen frei
