@@ -65,6 +65,10 @@ for (const mobile of [false, true]) {
     const stk = await s.ev(`const c=r.host._content; const px=parseFloat(getComputedStyle(c).paddingLeft); return { px, all: [...c.querySelectorAll('.ag-stk')].map((e) => { const cs=getComputedStyle(e);
       return { cls: e.className.split(' ')[0], ok: cs.boxShadow.includes(cs.backgroundColor + ' -' + px + 'px 0px 0px 0px') && cs.boxShadow.includes(cs.backgroundColor + ' ' + px + 'px 0px 0px 0px') }; }) }`);
     check(`${tag}, ${place.name}: jeder feste Teil deckt links und rechts den Rand in Seitenfarbe (${stk.px} px), kein Schatten schaut beim Scrollen hervor`, stk.all.length > 0 && stk.all.every((x) => x.ok), JSON.stringify(stk));
+    // Review 2026-12-14: im Ruhezustand misst das Panel die festen Teile nicht dauernd neu (bis dahin 60 Aufrufe je Sekunde: das neue Beobachten
+    // jedes Teils löste den ResizeObserver sofort wieder aus)
+    const idle = await s.ev("const h=r.host; let n=0; const o=h._stickySync; h._stickySync=function(...a){ n++; return o.apply(this,a); }; return new Promise((res)=>setTimeout(()=>{ h._stickySync=o; res(n); }, 2000))");
+    check(`${tag}, ${place.name}: im Ruhezustand höchstens zwei Messungen der festen Teile in 2 s (${idle})`, idle <= 2, String(idle));
     await s.ctx.close();
   }
 }

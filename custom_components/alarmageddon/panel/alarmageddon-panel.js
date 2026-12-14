@@ -1250,8 +1250,14 @@ class AlarmageddonPanel extends HTMLElement {
       // Ändert sich die Höhe eines festen Teils später (Logo, Schrift, Umbruch der Filter), neu messen: sonst schieben sich die Teile übereinander
       if (typeof ResizeObserver !== "undefined") {
         this._stickyRO ||= new ResizeObserver(() => this._stickySync());
-        this._stickyRO.disconnect();
-        items.forEach((el) => this._stickyRO.observe(el));
+        // Nur neu beobachten, wenn sich die Liste geändert hat (Review 2026-12-14): ein neu beobachtetes Element meldet sich sofort, das rief
+        // _stickySync erneut auf, und so lief im Ruhezustand eine Schleife mit jedem Bild (60 Aufrufe je Sekunde samt Messen der Leisten)
+        const prev = this._stickyObs || [];
+        if (prev.length !== items.length || prev.some((el, i) => el !== items[i])) {
+          this._stickyRO.disconnect();
+          items.forEach((el) => this._stickyRO.observe(el));
+          this._stickyObs = items;
+        }
       }
       // Mit Streifen darüber (keepGap) beginnt der feste Tabellenkopf 2 px unter dem Streifen statt bündig an seiner Kante: sonst blitzt beim
       // Scrollen zwischen beiden eine Pixelzeile der Tabellenzeilen auf (der Streifen liegt darüber und deckt die 2 px, der Abstand bleibt gleich)
