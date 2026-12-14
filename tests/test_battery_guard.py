@@ -198,3 +198,21 @@ async def test_the_history_and_forecast_skip_the_spike(hass: HomeAssistant) -> N
     hass.states.async_set(BAT_WINDOW, "3")
     out = await async_numeric_history(hass, BAT_WINDOW, "battery", 720, 20)
     assert out["summary"]["current"] == 80
+
+
+async def test_the_guard_is_written_even_while_reports_keep_coming(hass: HomeAssistant, hass_storage, freezer) -> None:
+    """Review 2026-12-14: neue Berichte alle 30 s (offenes Panel, Statusentität) schoben das Schreiben bis zum Beenden hinaus."""
+    from pytest_homeassistant_custom_component.common import async_fire_time_changed
+
+    guard = BatteryGuard(hass)
+    base = dt_util.utcnow()
+    written_at = None
+    for i in range(10):
+        now = base + timedelta(seconds=30 * i)
+        freezer.move_to(now)
+        async_fire_time_changed(hass, now)
+        await hass.async_block_till_done()
+        if written_at is None and BATTERY_GUARD_STORE_KEY in hass_storage:
+            written_at = i
+        guard.level("sensor.bat_a", SimpleNamespace(state="80", last_updated=base, last_reported=now), now.timestamp())
+    assert written_at is not None and written_at <= 3, written_at

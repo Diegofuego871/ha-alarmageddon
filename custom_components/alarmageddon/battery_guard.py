@@ -98,6 +98,7 @@ class BatteryGuard:
         self.hass = hass
         self._store: Store = Store(hass, 1, BATTERY_GUARD_STORE_KEY)
         self._entries: dict[str, _Entry] = {}
+        self._save_pending = False
 
     async def async_load(self) -> None:
         stored = await self._store.async_load()
@@ -176,7 +177,16 @@ class BatteryGuard:
         self._save()
 
     def _save(self) -> None:
-        self._store.async_delay_save(lambda: {"entries": {k: e.dump() for k, e in self._entries.items()}}, SAVE_DELAY)
+        # Ein offener Schreibauftrag genügt (Review 2026-12-14): async_delay_save verschiebt den Termin bei jedem Aufruf neu. Las das offene
+        # Panel oder die Statusentität alle 30 s einen neuen Bericht, wurde erst beim Beenden geschrieben, nach einem Absturz nie
+        if self._save_pending:
+            return
+        self._save_pending = True
+        self._store.async_delay_save(self._data_for_save, SAVE_DELAY)
+
+    def _data_for_save(self) -> dict[str, Any]:
+        self._save_pending = False
+        return {"entries": {k: e.dump() for k, e in self._entries.items()}}
 
 
 def _restore(entity_id: Any, item: Any) -> _Entry | None:

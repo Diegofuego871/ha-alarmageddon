@@ -1538,6 +1538,8 @@ MUTATIONS = [
      "tests/test_codes.py -k never_brings_the_codes_back"),
     ('Review 2026-12-14: Ton-Schleife ohne Anmeldung nimmt Ziffern wie "²" an (HTTP 500, Traceback im Log)', "sound_loop.py",
      "    if not (milliseconds.isascii() and milliseconds.isdigit()) or", "    if not milliseconds.isdigit() or", "tests/test_sound_loop.py"),
+    ("Review 2026-12-14: Batterie-Wächter verschiebt das Schreiben bei jeder Meldung (nach einem Absturz ist der Stand weg)", "battery_guard.py",
+     "        if self._save_pending:\n            return\n", "", "tests/test_battery_guard.py -k reports_keep_coming"),
     # ----- Voreinstellungen gezielt anwenden (1.91.0, Wunsch des Nutzers 2026-11-25): gewählte Sensoren je Anlage -----
     ("Voreinstellungen gezielt: eine unbekannte oder nicht geladene Anlage wird angenommen", "websocket_api.py",
      "    if any(entry_id not in loaded for entry_id in chosen):", "    if False:", "tests/test_presets_apply.py -k unloaded"),
