@@ -7,6 +7,12 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [2.17.1] - 2026-12-14
+
+### Geändert
+
+- **"3D-Modell bearbeiten" rechtsbündig** (Wunsch des Nutzers). Im Kapitel "3D-Modell" des Plan-Editors steht der Knopf jetzt rechts, weiterhin halb so breit.
+
 ## [2.17.0] - 2026-12-14
 
 ### Hinzugefügt
@@ -4304,6 +4310,7 @@ Erste Vorabversion: der Kern der Alarmanlage mit Unterstützung für Apple HomeK
 - **Neustart:** Zustand, Verzögerungen und Alarm laufen nach einem Neustart oder beim Ändern der Optionen weiter. Eine Eingangsverzögerung, die während des Neustarts abgelaufen ist, wird zum Alarm. Ein Sensor, der aus "nicht verfügbar" als offen zurückkommt, löst nicht aus.
 - **Sprachen:** Englisch und Deutsch.
 
+[2.17.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.17.1
 [2.17.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.17.0
 [2.16.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.16.0
 [2.15.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.15.0

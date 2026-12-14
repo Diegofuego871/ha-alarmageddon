@@ -649,8 +649,8 @@ for (const mobile of [false, true]) {
   await drag("[data-pe-m3prev]", 100, -30);
   const f3 = await s.ev("return r.host.planEdit.floor().model");
   check(`${tag}: Drehen der Vorschau ändert den Blickwinkel im Entwurf nicht`, !f3.cam, J(f3.cam));
-  const ob = await s.ev("const b=r.querySelector('[data-pe=m3-open]').getBoundingClientRect(), p=r.querySelector('.ag-p3-open').getBoundingClientRect(); return { l: b.left - p.left, w: b.width / p.width, fits: b.width >= r.querySelector('[data-pe=m3-open]').scrollWidth - 1 }");
-  check(`${tag}: "3D-Modell bearbeiten" linksbündig, halb so breit (oder so breit wie sein Text)`, Math.abs(ob.l) < 1 && ob.w > 0.45 && ob.w < (mobile ? 0.52 : 0.8) && ob.fits, J(ob));
+  const ob = await s.ev("const b=r.querySelector('[data-pe=m3-open]').getBoundingClientRect(), p=r.querySelector('.ag-p3-open').getBoundingClientRect(); return { r: p.right - b.right, w: b.width / p.width, fits: b.width >= r.querySelector('[data-pe=m3-open]').scrollWidth - 1 }");
+  check(`${tag}: "3D-Modell bearbeiten" rechtsbündig (2.17.1), halb so breit (oder so breit wie sein Text)`, Math.abs(ob.r) < 1 && ob.w > 0.45 && ob.w < (mobile ? 0.52 : 0.8) && ob.fits, J(ob));
   // 2.17.0 (Wunsch des Nutzers 2026-12-14): "3D-Modell bearbeiten" steht über der Vorschau, direkt unter den Angaben zum Massstab
   check(`${tag}: "3D-Modell bearbeiten" steht über der Vorschau`, await s.ev("const b=r.querySelector('[data-pe=m3-open]').getBoundingClientRect(), v=r.querySelector('[data-pe-m3prev]').getBoundingClientRect(), sc=r.querySelector('.ag-pl-m3scale').getBoundingClientRect(); return b.bottom <= v.top && b.top >= sc.bottom"));
   // 2.13.0 (Wunsch des Nutzers 2026-12-12): unter der Fläche "2D | 3D"; in 3D steht statt der Zoom-Leiste nur "Ansicht als Standard festlegen" und legt den Blickwinkel fest
