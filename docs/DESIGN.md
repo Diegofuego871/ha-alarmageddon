@@ -123,6 +123,11 @@ Vorschau und Formulare: Routinen, eigene Töne, Codes pro Person, HealthCheck-Di
 getönte Kachel wie ihre Zeile (`common.js iconTitle`, `.ag-ttl-av`), immer in Farbe, etwas grösser: Computer 42 px, Handy 38 px (Zeile 36 px). Der
 Selbsttest nimmt seine Farbe nach dem Ergebnis (`SelfTestUi.tone`). Rückfragen (Löschen?) bleiben ohne Symbol. Test: `sumrow-e2e.mjs`.
 
+Zweite Zeile im Fenstertitel (seit 2.17.1, Entscheid des Nutzers 2026-12-14): `iconTitle(symbol, Klasse, Text, sub)` setzt `sub` klein unter den
+Titel (`.ag-ttl-sub`, 14 px, Farbe des Nebentexts, geschrieben mit `txt()`). Am Handy trägt "3D-Modell bearbeiten" so das Stockwerk; ein Titel der
+Form "Titel · Name" bricht dort nie mit dem Punkt am Zeilenende um. Der Titel eines Fensters schrumpft nie unter seinen Text (`flex: none`): ein
+mehrzeiliger Titel schiebt den Inhalt nach unten, statt ihn zu überdecken. Test: `plan3d-e2e.mjs`.
+
 Breite der Fenster (seit 1.67.0, Wunsch des Nutzers 2026-11-19): Listen und Formulare haben am Computer die Standardbreite `dialog.ag-wide`
 (880 px), auch ein Formular über einer Liste (`#ag-hcform`, `#ag-codes` mit `SystemUi._codeDlg(true)`); Rückfragen bleiben schmal (420 px,
 `_codeDlg(false)`). Handy: immer ganzer Bildschirm. Noch schmal und nicht angeglichen: Anlage hinzufügen, Umbenennen, Ansicht. Tests:

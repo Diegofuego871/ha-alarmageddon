@@ -697,8 +697,8 @@ export const rowIcon = (name, on = false, cls = "") => `<span class="ag-oav ${on
 // "Einstellungen pro Modus" trägt überall dasselbe Symbol (Regler): Anlage, Benachrichtigungen, Sensoren, Aktionen
 export const perModeIcon = (on) => rowIcon("tune", on);
 
-// sub (2.17.1): zweite, kleinere Zeile unter dem Titel (am Handy das Stockwerk), nie ein Trennpunkt am Zeilenende
-export const iconTitle = (icon, cls, text, sub = "") => `<h3 class="ag-ttl"><span class="ag-oav ag-ttl-av ${cls}" aria-hidden="true">${ic(icon, 24)}</span><span>${esc(text)}${sub ? `<small class="ag-ttl-sub">${esc(sub)}</small>` : ""}</span></h3>`;
+// sub (2.17.1): zweite, kleinere Zeile unter dem Titel (am Handy das Stockwerk) statt eines Trennpunkts im Titel; wie jede Zeile unter einem Titel mit txt()
+export const iconTitle = (icon, cls, text, sub = "") => `<h3 class="ag-ttl"><span class="ag-oav ag-ttl-av ${cls}" aria-hidden="true">${ic(icon, 24)}</span><span>${esc(text)}${sub ? ` <small class="ag-ttl-sub">${txt(sub)}</small>` : ""}</span></h3>`;
 // "Was ist im Backup?": Zeilen mit "# " sind Zwischentitel, mit "- " eigene Punkte, alles andere ein Absatz (1.99.0, Wunsch des Nutzers: Punkte einzeln aufzählen)
 export const bkAboutBody = (text) => {
   let out = "";

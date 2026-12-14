@@ -190,7 +190,7 @@ export class Plan3dEditUi {
     const t = (k, v) => esc(this._t(k, v));
     const M = this.model();
     const state = this.geoState();
-    // "Tür einsetzen" (2.17.0, Meldung des Nutzers 2026-12-14: der Knopf stand nur in der leeren Karte "Auswahl" und wurde nicht gefunden) ist ein eigenes
+    // "Öffnung einsetzen" (2.17.0 als "Tür einsetzen", Meldung des Nutzers 2026-12-14: der Knopf stand nur in der leeren Karte "Auswahl" und wurde nicht gefunden) ist ein eigenes
     // Werkzeug: es setzt eine Öffnung wie bisher (placing "op") im Werkzeug "Auswählen"
     const tools = [["select", "move", "p3ToolSelect"], ["draw", "wallDraw", "p3ToolDraw"], ["op", "door", "p3ToolOp"], ["erase", "eraser", "p3ToolErase"], ["crop", "crop", "p3ToolCrop"]];
     const toolOn = (k) => (k === "op" ? this.placing === "op" : this.tool === k && this.placing !== "op");
@@ -293,7 +293,7 @@ export class Plan3dEditUi {
       // "Auch den Boden ausschneiden" (2.17.0, Entscheid des Nutzers 2026-12-14): nur im Werkzeug "Entfernen", gilt für das nächste Rechteck, Standard aus, nie gespeichert
       const floorRow = M && this.tool === "erase" ? `<div class="ag-setrow ag-p3-cutfloor">${rowIcon("stairs", this.cutFloor)}<button type="button" class="ag-toggle ${this.cutFloor ? "on" : ""}" data-p3="cut-floor" role="switch" aria-checked="${Boolean(this.cutFloor)}" aria-label="${t("p3CutFloor")}"></button>
         <div class="ag-settx"><b>${t("p3CutFloor")}</b><small>${txt(this._t("p3CutFloorTip"))}</small></div></div>` : "";
-      // "Tür oder Fenster einsetzen" steht seit 2.17.0 als Werkzeug in der Leiste, nicht mehr hier (er wurde nicht gefunden)
+      // Das Einsetzen einer Öffnung steht seit 2.17.0 als Werkzeug in der Leiste, nicht mehr hier (der Knopf wurde nicht gefunden)
       inner = `<p class="ag-t2 ag-small ag-p3-none">${t(`p3None_${this.tool}`)}</p>${floorRow}`;
     }
     else if (s.type === "piece" && M.pieces[s.i]) {
@@ -1755,12 +1755,6 @@ export class Plan3dEditUi {
         return true;
       case "cut-floor":
         this.cutFloor = !this.cutFloor;
-        this.render();
-        return true;
-      case "op-add":
-        this.placing = this.placing === "op" ? null : "op";
-        this.scaleDraft = null;
-        this.sel = null;
         this.render();
         return true;
       case "scale-pick":

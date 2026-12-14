@@ -14,6 +14,11 @@ die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 - **"3D-Modell bearbeiten" rechtsbündig** (Wunsch des Nutzers). Im Kapitel "3D-Modell" des Plan-Editors steht der Knopf jetzt rechts, weiterhin halb so breit.
 - **3D-Modell: das Werkzeug "Tür einsetzen" heisst jetzt "Öffnung einsetzen"** (am Handy "Öffnung"; Entscheid des Nutzers). Es setzt jede Art Öffnung ein: Tür, Fenster, Durchgang, Schiebetür oder Garagentor.
 - **Fenster "3D-Modell bearbeiten" am Handy: das Stockwerk steht unter dem Titel** (Entscheid des Nutzers). Bisher brach der Titel so um, dass sein Trennpunkt am Ende der ersten Zeile hing; am Computer bleibt er in einer Zeile.
+- **3D-Modell, Englisch: die Art "Opening" heisst jetzt "Passage"** (Code-Review). Auf Englisch hiess die Art einer Öffnung ohne Tür gleich wie das neue Werkzeug und wie jede Öffnung; der deutsche Text ("Durchgang") bleibt.
+
+### Behoben
+
+- **3D-Modell: der Hinweis "Keine Türen oder Fenster gefunden" nannte einen Knopf, den es nicht mehr gibt** (Code-Review). Er nennt jetzt das Werkzeug "Öffnung einsetzen"; der Hinweis des Werkzeugs selbst spricht von einer Öffnung (Tür, Fenster, Durchgang).
 
 ## [2.17.0] - 2026-12-14
 

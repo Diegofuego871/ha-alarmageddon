@@ -14,6 +14,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - **"Edit 3D model" is right-aligned** (wish of the user). In the chapter "3D model" of the plan editor the button now stands on the right, still half as wide.
 - **3D model: the tool "Insert door" is now "Insert opening"** (on the phone "Opening"; decision of the user). It inserts every kind of opening: door, window, passage, sliding door or garage door.
 - **Window "Edit 3D model" on the phone: the floor stands below the title** (decision of the user). Until now the title wrapped so that its separating dot hung at the end of the first line; on the computer it stays in one line.
+- **3D model, English: the kind "Opening" is now "Passage"** (code review). In English the kind of a doorless opening had the same name as the new tool and as every opening; the German text ("Durchgang") is unchanged.
+
+### Fixed
+
+- **3D model: the hint "No doors or windows were found" named a button that no longer exists** (code review). It now names the tool "Insert opening"; the hint of the tool itself speaks of an opening (door, window, passage).
 
 ## [2.17.0] - 2026-12-14
 
