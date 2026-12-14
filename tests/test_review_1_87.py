@@ -847,6 +847,20 @@ async def test_diagnostics_never_contain_secrets(hass: HomeAssistant, hass_ws_cl
     assert result["controller"]["state"] == "disarmed" and result["controller"]["personal_codes"] == 2
 
 
+async def test_diagnostics_never_contain_secrets_from_action_data(hass: HomeAssistant) -> None:
+    """Review 2026-12-14: Daten, die der Nutzer in Aktionen einträgt (Adresse, Passwort, Token, Klickziel), stehen nie in der Diagnose."""
+    import json
+
+    step = {"type": "action", "service": "rest_command.ping", "click_path": "/lovelace/0?key=GEHEIM5",
+            "data": {"url": "https://example.invalid/ping?token=GEHEIM1", "password": "GEHEIM2", "access_token": "GEHEIM3",
+                     "api_key": "GEHEIM4", "username": "GEHEIM6", "brightness": 80}}
+    entry = await setup_alarm(hass, workflows={"away": [step]})
+    text = json.dumps(await async_get_config_entry_diagnostics(hass, entry), default=str)
+    for secret in ("GEHEIM1", "GEHEIM2", "GEHEIM3", "GEHEIM4", "GEHEIM5", "GEHEIM6"):
+        assert secret not in text
+    assert '"brightness": 80' in text, "gewöhnliche Werte bleiben für die Fehlersuche lesbar"
+
+
 async def test_acknowledge_service_exists_without_a_loaded_system(hass: HomeAssistant) -> None:
     entry = await setup_alarm(hass)
     assert hass.services.has_service(DOMAIN, "acknowledge")

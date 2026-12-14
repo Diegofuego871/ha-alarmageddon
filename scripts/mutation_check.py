@@ -1521,6 +1521,9 @@ MUTATIONS = [
     ("Code-Review 1.87.0: die Diagnose enthält Code, Hash oder Salz", "diagnostics.py",
      'TO_REDACT = {CONF_CODE_HASH, CONF_CODE_SALT, CONF_CODES, "hash", "salt", "code"}\n', "TO_REDACT: set[str] = set()\n",
      "tests/test_review_1_87.py tests/test_security.py -k 'diagnostics_never or never_leave_the_server'"),
+    ("Review 2026-12-14: die Diagnose enthält Passwörter, Tokens und Adressen aus Aktionsdaten", "diagnostics.py",
+     'TO_REDACT |= {"password", "token", "access_token", "api_key", "apikey", "secret", "url", "username", "webhook_id", "click_path"}\n', "\n",
+     "tests/test_review_1_87.py -k from_action_data"),
     # ----- Voreinstellungen gezielt anwenden (1.91.0, Wunsch des Nutzers 2026-11-25): gewählte Sensoren je Anlage -----
     ("Voreinstellungen gezielt: eine unbekannte oder nicht geladene Anlage wird angenommen", "websocket_api.py",
      "    if any(entry_id not in loaded for entry_id in chosen):", "    if False:", "tests/test_presets_apply.py -k unloaded"),

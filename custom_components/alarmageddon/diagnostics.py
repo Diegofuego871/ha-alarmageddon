@@ -16,6 +16,9 @@ from .const import CONF_CODE_HASH, CONF_CODE_SALT, CONF_CODES, DATA_PLANS
 from .plans import counts as plan_counts
 
 TO_REDACT = {CONF_CODE_HASH, CONF_CODE_SALT, CONF_CODES, "hash", "salt", "code"}
+# Review 2026-12-14: Daten, die der Nutzer selbst in Aktionen einträgt (Dienstaufrufe mit Adressen, Passwörtern, Tokens; Klickziele
+# mit Abfrage), stehen in den Optionen; eine Diagnose landet oft öffentlich in einem Issue
+TO_REDACT |= {"password", "token", "access_token", "api_key", "apikey", "secret", "url", "username", "webhook_id", "click_path"}
 
 
 def _redact(value: Any) -> Any:
