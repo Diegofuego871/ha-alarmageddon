@@ -1560,7 +1560,7 @@ MUTATIONS = [
      '        # Was vor diesem Versuch ausfiel, hat die Prüfung oben gesehen (oder "Trotzdem scharf schalten" hat es übergangen)\n        self._arming_gone.clear()\n', "",
      "tests/test_exit_delay_offline.py -k forgets"),
     ("Ausgangsverzögerung: Neuladen darin vergisst den Ausfall", "controller.py",
-     '"arming_gone": sorted(self._arming_gone)}', '"arming_gone": []}', "tests/test_exit_delay_offline.py -k reload_during"),
+     '"arming_gone": sorted(self._arming_gone),', '"arming_gone": [],', "tests/test_exit_delay_offline.py -k reload_during"),
     # ----- Nachalarm pro Modus (1.89.0, Wunsch des Nutzers 2026-11-25) -----
     ("Nachalarm pro Modus: der eigene Wert des Modus wirkt nicht", "const.py",
      "    if hasattr(options, \"get\") and options.get(CONF_REALARM_PER_MODE) is True and trigger:\n", "    if False:\n",
