@@ -19,6 +19,7 @@ die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 ### Behoben
 
 - **3D-Modell: der Hinweis "Keine Türen oder Fenster gefunden" nannte einen Knopf, den es nicht mehr gibt** (Code-Review). Er nennt jetzt das Werkzeug "Öffnung einsetzen"; der Hinweis des Werkzeugs selbst spricht von einer Öffnung (Tür, Fenster, Durchgang).
+- **Fenster: ein mehrzeiliger Titel überdeckt den Inhalt nicht mehr** (Code-Review). Der Kopf eines Fensters war immer 42 px hoch; ein Titel, der umbrach (ein langer Name auf einem schmalen Handy), ragte über den Rand und den Inhalt darunter. Der Kopf ist jetzt so hoch wie sein Text.
 
 ## [2.17.0] - 2026-12-14
 

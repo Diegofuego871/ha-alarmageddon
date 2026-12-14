@@ -334,7 +334,9 @@ dialog.ag-dlg[open] > .ag-dlg-body { overflow: auto; min-height: 0; overscroll-b
 .ag-dlg-x { position: absolute; top: 14px; right: 14px; z-index: 5; display: grid; place-items: center; width: 42px; height: 42px; padding: 0; border: 1px solid var(--ag-divider); border-radius: 50%; background: var(--ag-card); color: var(--ag-text2); cursor: pointer; }
 .ag-dlg-x:hover { background: var(--ag-subtle); color: var(--ag-text); }
 .ag-dlg-x:focus-visible { outline: 2px solid var(--ag-primary); outline-offset: 2px; }
-.ag-dlg-body > h3, .ag-dlg-body > .ag-sys-top { padding-right: 54px; min-height: 42px; }
+/* flex: none (2.17.1, Code-Review): der Kopf schrumpft nie unter seinen Text; mit min-height allein fiel ein zweizeiliger Titel in einem Fenster mit Rollbereich
+   auf 42 px zusammen und ragte über Rand und Inhalt */
+.ag-dlg-body > h3, .ag-dlg-body > .ag-sys-top { padding-right: 54px; min-height: 42px; flex: none; }
 .ag-dlg-btns { position: sticky; bottom: -22px; z-index: 4; margin: 0 -22px -22px; padding: 14px 22px calc(14px + var(--ag-sb)); background: var(--ag-card); border-top: 1px solid var(--ag-divider); }
 .ag-step-ed { max-height: none; overflow: auto; }
 .ag-dlg-body { padding: 22px; display: flex; flex-direction: column; gap: 14px; }

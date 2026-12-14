@@ -19,6 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 ### Fixed
 
 - **3D model: the hint "No doors or windows were found" named a button that no longer exists** (code review). It now names the tool "Insert opening"; the hint of the tool itself speaks of an opening (door, window, passage).
+- **Windows: a title of several lines no longer overlaps the content** (code review). The head of a window was always 42 px high; a title that wrapped (a long name on a narrow phone) stuck out over the edge and the content below. The head is now as tall as its text.
 
 ## [2.17.0] - 2026-12-14
 
