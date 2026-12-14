@@ -14,6 +14,7 @@ Zusagen, die hier gesichert sind:
 from __future__ import annotations
 
 import asyncio
+import time
 from datetime import timedelta
 from typing import Any
 
@@ -418,12 +419,29 @@ async def test_many_speakers_fetching_the_same_tone_build_it_once(hass: HomeAssi
     calls: list[tuple[str, int]] = []
     original = sound_loop.render
 
+    class CountingLock(asyncio.Lock):
+        """Zählt, wie viele Anfragen an der Sperre angekommen sind."""
+
+        entered = 0
+
+        async def acquire(self) -> bool:
+            CountingLock.entered += 1
+            return await super().acquire()
+
+    hass.data[sound_loop.DATA_LOOP_LOCK] = CountingLock()
+
     def counting(name: str, milliseconds: int, custom=None) -> bytes:
+        # Der erste Bau wartet (im Executor), bis alle sechs Anfragen an der Sperre stehen. Ohne das kamen die Anfragen unter Last
+        # nacheinander an, fanden die Datei schon im Speicher und der Test bestand auch ohne Sperre (Mutationsprobe 2026-12-14).
+        deadline = time.monotonic() + 5
+        while CountingLock.entered < 6 and time.monotonic() < deadline:
+            time.sleep(0.01)
         calls.append((name, milliseconds))
         return original(name, milliseconds, custom)
 
     monkeypatch.setattr(sound_loop, "render", counting)
     answers = await asyncio.gather(*(client.get("/alarmageddon_loop/7000/siren.wav") for _ in range(6)))
+    assert CountingLock.entered == 6, "alle Anfragen müssen gleichzeitig an der Sperre ankommen, sonst prüft der Test nichts"
     assert all(a.status == 200 for a in answers)
     assert calls == [("siren", 7000)]
 
