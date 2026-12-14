@@ -7,6 +7,12 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [2.14.1] - 2026-12-14
+
+### Geändert
+
+- **Empfangsprüfung: der orange Hinweis unter "Ausfall gilt nach" erklärt jetzt, was geschieht** (Frage des Nutzers). Bisher sagte er nur, dass Prüfungen dazwischen ausfallen, solange eine Prüfung läuft. Jetzt sagt er: antwortet ein Handy nicht, läuft seine Prüfung bis zum Ausfall weiter, und bis dahin beginnt keine neue; antwortet es, beginnt die nächste Prüfung wie geplant. Mit "Stufe 1 bis dahin wiederholen" sagt er auch, dass Stufe 1 bis zur nächsten Stufe weiter fragt und erst danach keine neue Prüfung beginnt.
+
 ## [2.14.0] - 2026-12-13
 
 ### Hinzugefügt
@@ -4246,6 +4252,7 @@ Erste Vorabversion: der Kern der Alarmanlage mit Unterstützung für Apple HomeK
 - **Neustart:** Zustand, Verzögerungen und Alarm laufen nach einem Neustart oder beim Ändern der Optionen weiter. Eine Eingangsverzögerung, die während des Neustarts abgelaufen ist, wird zum Alarm. Ein Sensor, der aus "nicht verfügbar" als offen zurückkommt, löst nicht aus.
 - **Sprachen:** Englisch und Deutsch.
 
+[2.14.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.14.1
 [2.14.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.14.0
 [2.13.3]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.13.3
 [2.13.2]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.13.2

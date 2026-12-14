@@ -132,7 +132,7 @@ for (const lang of ["de", "en"]) {
     check(`${tag}: Frist 366 Tage: ungültig, rot der erlaubte Bereich, Speichern gesperrt`, /365/.test(n0.bad) && !n0.save, JSON.stringify(n0));
     await (await s.el('#ag-group input[data-which="fail"]')).fill("30");
     n0 = await note();
-    check(`${tag}: Frist 30 Tage bei "monatlich": gültig, Speichern frei, kein roter Text, aber der orange Hinweis nennt den Abstand (28 Tage)`, n0.save && !n0.bad && /28/.test(n0.gap), JSON.stringify(n0));
+    check(`${tag}: Frist 30 Tage bei "monatlich": gültig, Speichern frei, kein roter Text, aber der orange Hinweis nennt den Abstand (28 Tage) und die Frist (30 Tage) und sagt, was ohne Antwort geschieht (2.14.1)`, n0.save && !n0.bad && /28/.test(n0.gap) && /30/.test(n0.gap) && /(antwortet|answer)/i.test(n0.gap), JSON.stringify(n0));
     // Lange Fristen (1.189.0): die Zeiten der Zeitleiste stehen in höchstens zwei Einheiten ("1 T 10 h" statt "34 h 17 min 9 s") und ragen nie über ihre Spalte in die Symbole
     const flow = await s.ev("const els=[...r.querySelectorAll('#ag-group .ag-dl-flt')].filter((e) => e.innerText.trim()); return { texts: els.map((e) => e.innerText.trim()), fit: els.every((e) => e.scrollWidth <= e.clientWidth + 1) }");
     check(`${tag}: Frist 30 Tage: die Zeiten der Zeitleiste sind kurz (Tage und Stunden) und passen in ihre Spalte`, flow.fit && flow.texts.length >= 3 && flow.texts.every((x) => !/\bs$/.test(x) && x.split(" ").length <= 4) && flow.texts.some((x) => /\b(T|d)\b/.test(x)), JSON.stringify(flow));
@@ -206,6 +206,10 @@ for (const lang of ["de", "en"]) {
     await (await s.el('#ag-group input[data-which="again"]')).fill("30");
     check(`${tag}: 2.14.0: alle 30 Minuten (unter 1 Stunde): Feld rot, Speichern gesperrt`, await ex("return d.querySelector('input[data-which=again]').closest('.ag-dl-fc').classList.contains('bad') && d.querySelector('[data-grp=save]').disabled"));
     await (await s.el('#ag-group input[data-which="again"]')).fill("60");
+    // Täglich und Frist 2 Tage: die Frist ist länger als der Abstand, der orange Hinweis erscheint
+    await (await s.el('#ag-group select[data-grp="dl-rhythm"]')).selectOption("daily");
+    check(`${tag}: 2.14.1: mit "Stufe 1 bis dahin wiederholen" nennt der orange Hinweis das Fragen bis zur nächsten Stufe (nach 3 h, alle 60 min) und die Frist (2 Tage)`, await ex("const g=d.querySelector('.ag-dl-failgap'); return !!g && /3 h/.test(g.innerText) && /60 min|1 h/.test(g.innerText) && /2 (Tage|days)/.test(g.innerText)"));
+    await (await s.el('#ag-group select[data-grp="dl-rhythm"]')).selectOption("monthly");
     check(`${tag}: 2.14.0: alle 60 Minuten: gültig`, await ex("return !d.querySelector('input[data-which=again]').closest('.ag-dl-fc').classList.contains('bad') && !d.querySelector('[data-grp=save]').disabled"));
     await s.tap('#ag-group [data-grp="dl-stage"][data-stage="2"]');
     check(`${tag}: 2.14.0: nur Stufe 1 gewählt (keine Stufe danach): der Schalter ist weg und hält nichts auf`, await ex("return !d.querySelector('[data-grp=dl-again]') && !d.querySelector('.ag-dl-fl.again1') && !d.querySelector('[data-grp=save]').disabled"));

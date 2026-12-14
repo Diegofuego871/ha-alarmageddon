@@ -489,7 +489,7 @@ export class GroupsUi {
       const span = Math.min(waits[n], fail - elapsed);
       // Stufe 1 erneut (2.14.0, wie der Server: die k-te Anfrage k Abstände nach der ersten, keine ab dem Ende der Wartezeit)
       const every = n === 1 && dlAgainOn(c) && dlAgainOk(c.again.every) ? dlSeconds(c.again.every) : 0;
-      if (every && every < span) rows.push({ at: null, cls: "again1", icon: "history", title: t("dlFlowAgain1", { every: every % 86400 ? this._dur(every) : every === 86400 ? t("dlGapDay") : t("dlGapDays", { n: every / 86400 }), count: Math.ceil(span / every) - 1 }), note: "" });
+      if (every && every < span) rows.push({ at: null, cls: "again1", icon: "history", title: t("dlFlowAgain1", { every: this._days(every), count: Math.ceil(span / every) - 1 }), note: "" });
       elapsed += span;
     }
     const quiet = c.stages.filter((n) => n < 3);
@@ -518,6 +518,12 @@ export class GroupsUi {
     return this._t("dlDurDays", { d }) + (hours % 24 ? ` ${hours % 24} h` : "");
   }
 
+  // Ganze Tage in Tagen ("28 Tage", nicht "672 h"), sonst wie jede Dauer im Formular
+  _days(sec) {
+    const days = sec % 86400 === 0 ? sec / 86400 : 0;
+    return days === 1 ? this._t("dlGapDay") : days ? this._t("dlGapDays", { n: days }) : this._dur(sec);
+  }
+
   // Länge einer Runde wie der Server (`round_seconds`): Frist / (Anzahl + 1), nie unter 30 Sekunden; ohne Wiederholung die ganze Frist
   _round(c, fail) {
     if (c.expert && c.repeat.enabled && dlCountFine(c)) return this._cycle(c);
@@ -540,10 +546,13 @@ export class GroupsUi {
     if (!dlFailOk(c.fail_after)) return `<small class="ag-dl-failbad">${ic("alert", 14)}<span>${esc(this._t("dlFailRange"))}</span></small>`;
     const gap = dlGap(c);
     if (Number.isFinite(gap) && dlSeconds(c.fail_after) > gap) {
-      // ganze Tage in Tagen ("28 Tage", nicht "672 h"), sonst wie jede Dauer im Formular
-      const days = gap % 86400 === 0 ? gap / 86400 : 0;
-      const text = days === 1 ? this._t("dlGapDay") : days ? this._t("dlGapDays", { n: days }) : this._dur(gap);
-      return `<small class="ag-warntext ag-dl-failgap">${ic("alert", 14)}<span>${esc(this._t("dlFailGap", { gap: text }))}</span></small>`;
+      // 2.14.1 (Frage des Nutzers 2026-12-14: "verstehe sie nicht ganz"): sagt, was geschieht, wenn ein Handy nicht antwortet; mit "Stufe 1 bis dahin
+      // wiederholen" auch, dass bis zur nächsten Stufe trotzdem gefragt wird und die Lücke erst danach beginnt
+      const fail = this._days(dlSeconds(c.fail_after));
+      const w = this._stageWaits(c);
+      const again = dlAgainOn(c) && dlAgainOk(c.again.every) && w && dlSeconds(c.again.every) < w[1];
+      const text = again ? this._t("dlFailGapAgain", { gap: this._days(gap), fail, wait: this._days(w[1]), every: this._days(dlSeconds(c.again.every)) }) : this._t("dlFailGap", { gap: this._days(gap), fail });
+      return `<small class="ag-warntext ag-dl-failgap">${ic("alert", 14)}<span>${esc(text)}</span></small>`;
     }
     return "";
   }

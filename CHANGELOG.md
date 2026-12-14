@@ -7,6 +7,12 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.14.1] - 2026-12-14
+
+### Changed
+
+- **Reception check: the orange note below "Counts as failed after" now explains what happens** (question of the user). It used to say only that checks in between are skipped while a check is running. Now it says: if a phone does not answer, its check goes on until it counts as failed, and no new check starts until then; if it answers, the next check starts as planned. With "Repeat stage 1 until then" it also says that stage 1 keeps asking until the next stage and only after that no new check starts.
+
 ## [2.14.0] - 2026-12-13
 
 ### Added
@@ -4246,6 +4252,7 @@ First pre-release: the alarm core with Apple HomeKit support. The graphical setu
 - **Restart:** state, delays and alarm continue after a restart or when the options change. An entry delay that ran out during the restart becomes an alarm. A sensor that comes back from "unavailable" as open does not trigger.
 - **Languages:** English and German.
 
+[2.14.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.14.1
 [2.14.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.14.0
 [2.13.3]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.13.3
 [2.13.2]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.13.2
