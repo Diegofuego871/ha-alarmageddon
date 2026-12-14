@@ -17,6 +17,7 @@ die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 - **3D-Modell: Löcher im Boden** (Wunsch des Nutzers, etwa für eine Treppe). Der Schalter "Auch den Boden ausschneiden" im Werkzeug "Entfernen" (Standard aus) lässt beim nächsten Rechteck auch eine dunkle Öffnung im Boden, damit man sieht, dass es dort offen ist.
 - **3D-Modell: Werkzeug "Tür einsetzen"** (Meldung des Nutzers: der Knopf war kaum zu finden). Eine Tür oder ein Fenster von Hand einsetzen ist jetzt ein eigenes Werkzeug in der Leiste (am Handy unten, "Tür").
 - **Protokoll: Filterpille "Störungen"** (Meldung des Nutzers). Unter "Alle Ereignisse" zeigt eine Pille die Störungen bei scharfer Anlage: ein Sensor, der nicht erreichbar wird oder offen bleibt. Bisher standen sie nur unter "Alle".
+- **Protokoll: "Wieder erreichbar" mit der Dauer des Ausfalls** (Wunsch des Nutzers). Meldet sich ein Sensor wieder, dessen Ausfall bei scharfer Anlage gemeldet wurde, steht im Protokoll "Wieder erreichbar: <Sensor> (Ausfall 4 min 58 s)", auch wenn die Anlage inzwischen deaktiviert ist; die Pille "Störungen" zeigt es ebenfalls. Nur ein Eintrag im Protokoll: keine Meldung, kein Alarm. Ein Ausfall, der in der Ausgangsverzögerung begann, zählt ab seinem Beginn. Speichern im Panel vergisst den Ausfall nicht, ein Neustart von Home Assistant mitten im Ausfall schon (dann fehlt der Eintrag).
 
 ### Geändert
 

@@ -1610,6 +1610,15 @@ MUTATIONS = [
      'MODEL_OP_KINDS = ("door", "window", "pass", "slide", "garage")', 'MODEL_OP_KINDS = ("door", "window", "pass", "slide", "garage", "none")', "tests/test_plans.py -k never_placed_as_removed"),
     ("Plan 3D 2.17.0: ein ausgeschnittenes Rechteck nimmt an fünfter Stelle jeden Wert an (etwa eine Höhe)", "plans.py",
      " or (len(item) == 5 and (not _int(item[4]) or item[4] != 1)):", ":", "tests/test_plans.py -k cut_out_rectangle"),
+    # "Wieder erreichbar" im Protokoll (2.17.0, Wunsch des Nutzers 2026-12-14)
+    ("Wieder erreichbar 2.17.0: die Rückkehr nach einem gemeldeten Ausfall fehlt im Protokoll", "controller.py",
+     "        if old_state in GONE or old_state is None:\n            self._note_back(entity, new_state)\n", "", "tests/test_sensor_back.py -k with_its_duration"),
+    ("Wieder erreichbar 2.17.0: der Ausfall in der Ausgangsverzögerung zählt erst ab der Meldung", "controller.py",
+     "since = state.last_changed if state is not None and state.state in GONE else dt_util.utcnow()", "since = dt_util.utcnow()", "tests/test_sensor_back.py -k counts_from_its_start"),
+    ("Wieder erreichbar 2.17.0: ein Neuladen vergisst den Ausfall", "controller.py",
+     "                self._offline_since.setdefault(entity, at)\n", "                pass\n", "tests/test_sensor_back.py -k reload_keeps"),
+    ("Wieder erreichbar 2.17.0: ein Fehler beim Merken hält den Alarm auf", "controller.py",
+     "        except Exception:  # noqa: BLE001 - nur Anzeige\n            _LOGGER.exception(\"%s: remembering the outage of %s failed\", self.entry.title, entity)", "        except ZeroDivisionError:\n            pass", "tests/test_sensor_back.py -k never_stops_the_alarm"),
     # Eigene Töne nur mit Anmeldung (2.16.0, Prüfung der Einreichung bei HACS)
     ("Eigener Ton 2.16.0: das Vorhören liefert die Datei ohne Anmeldung", "custom_sounds.py",
      '    name = "api:alarmageddon:custom_sound"\n    requires_auth = True', '    name = "api:alarmageddon:custom_sound"\n    requires_auth = False', "tests/test_custom_sounds.py -k only_served_with_authentication"),

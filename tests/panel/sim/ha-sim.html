@@ -124,7 +124,11 @@
         { type: "action", action: "siren.turn_on", target: ["siren.flur"], data: {}, restore: true },
         { type: "sound", players: ["media_player.sonos_wohnzimmer"], sound: "siren", volume: 0.7, repeat: 5, restore: true },
       ] },
-      events: [ { t: iso(3 * 3600e3), state: "armed_away", mode: "away", by: "Leo" }, { t: iso(3.3 * 3600e3), state: "disarmed", mode: null, by: "Wandtablet" },
+      events: [ ...(params.get("outage") === "1" ? [
+                  // Ausfall im scharfen Zustand und Rückkehr (2.17.0, Wunsch des Nutzers 2026-12-14: "wieder erreichbar" mit der Dauer)
+                  { t: iso(2.8 * 3600e3), kind: "sensor_back", state: "armed_away", mode: "away", sensor: "binary_sensor.fenster_kueche", seconds: 298, to: "off" },
+                  { t: iso(2.9 * 3600e3), kind: "sensor_offline", state: "armed_away", mode: "away", sensor: "binary_sensor.fenster_kueche" }] : []),
+                { t: iso(3 * 3600e3), state: "armed_away", mode: "away", by: "Leo" }, { t: iso(3.3 * 3600e3), state: "disarmed", mode: null, by: "Wandtablet" },
                 { t: iso(5 * 86400e3), state: "armed_home", mode: "home", by: "Leo" }, { t: iso(40 * 86400e3), state: "disarmed", mode: null, by: "Leo" } ] },
     { entry_id: "e_garage", title: "Garage", entity_id: "alarm_control_panel.garage", modes: ["home", "away"],
       zones: { home: ["binary_sensor.garagentor"], away: ["binary_sensor.garagentor", "binary_sensor.bewegung_garage"] },

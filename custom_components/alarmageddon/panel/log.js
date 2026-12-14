@@ -1006,8 +1006,8 @@ export class LogUi {
       : `<div class="ag-card ag-empty"><span class="ag-t2">${esc(this._t(this.range === "all" && this.system === "all" ? "logNoAlarms" : "logNoAlarmsRange"))}</span></div>`;
     const all = this.events();
     // Störungen (2.17.0, Meldung des Nutzers 2026-12-14: "Sensor nicht erreichbar" bei scharfer Anlage stand nur unter "Alle"): ein Sensor fällt aus oder ist offen,
-    // während die Anlage scharf ist
-    const FAULTS = new Set(["sensor_offline", "sensor_open_armed"]);
+    // während die Anlage scharf ist, und das Ende eines gemeldeten Ausfalls ("wieder erreichbar")
+    const FAULTS = new Set(["sensor_offline", "sensor_open_armed", "sensor_back"]);
     const cat = (e) => (FAULTS.has(e.kind) ? "fault" : e.kind === "arm_failed" ? "failed" : e.state === "pending" || e.state === "triggered" ? "alarm" : e.state === "disarmed" ? "disarmed" : String(e.state || "").startsWith("armed") || e.state === "arming" ? "armed" : "other");
     // Routinen (1.52.0): Ereignisse, die eine Routine ausgelöst hat ("von: Routine: Name") oder übersprungen hat (Ereignis routine_skipped)
     const routineOf = (e) => (e.kind === "routine_skipped" ? e.routine || "" : (String(e.by || "").match(/^Routine: (.+)$/) || [])[1] || "");

@@ -227,6 +227,9 @@ class AlarmController:
         # Sensoren der Zone, die während der Ausgangsverzögerung ausfielen (1.89.0, Entscheid des Nutzers 2026-11-25): sie zählen, als wäre die
         # Anlage schon scharf gewesen, und werden gemeldet, sobald sie scharf ist (_offline_after_arming)
         self._arming_gone: set[str] = set()
+        # Sensoren, deren Ausfall im scharfen Zustand gemeldet wurde ("sensor_offline"), mit dem Beginn des Ausfalls (2.17.0, Wunsch des Nutzers
+        # 2026-12-14): kommt einer zurück, steht "wieder erreichbar" mit der Dauer im Protokoll (_note_back). Nur Anzeige, nie ein Alarm.
+        self._offline_since: dict[str, datetime] = {}
         # Der laufende Alarm begann in der Ausgangsverzögerung (1.141.0, Code-Review N2): endet er (Quittieren, Ende der Alarmzeit), wird die
         # Anlage zum ersten Mal scharf; was die Ausgangsverzögerung hinterliess (ausgefallen, offen), wird dann gemeldet wie am Ende der Verzögerung
         self._alarm_in_arming = False
@@ -621,7 +624,7 @@ class AlarmController:
             states = {e: s.state for e in self.all_sensors() if (s := self.hass.states.get(e)) is not None}
             self.hass.data.setdefault(DATA_SENSOR_HANDOVER, {})[self.entry.entry_id] = {
                 "at": time.monotonic(), "states": states, "last_valid": dict(self._last_valid), "gone": dict(self._gone),
-                "arming_gone": sorted(self._arming_gone)}
+                "arming_gone": sorted(self._arming_gone), "offline_since": {e: t.isoformat() for e, t in self._offline_since.items()}}
         except Exception:  # noqa: BLE001 - Zusatz: ohne Übergabe gilt das Verhalten bis 1.86.x
             _LOGGER.exception("%s: handing over the sensor states failed", self.entry.title)
 
@@ -779,6 +782,7 @@ class AlarmController:
         still = sorted(e for e in gone if e in zone and e not in self.bypassed and ((s := self.hass.states.get(e)) is None or s.state in GONE))
         alarm = None
         for entity in still:
+            self._note_offline(entity)
             self._emit("sensor_offline", sensor=entity)
             if alarm is None and self.option(entity, OPT_OFFLINE_ALARM, self.mode):
                 alarm = entity
@@ -884,6 +888,7 @@ class AlarmController:
             return
 
         if went_away:
+            self._note_offline(entity)
             self._emit("sensor_offline", sensor=entity)
             if self.option(entity, OPT_OFFLINE_ALARM, self.mode):
                 self.triggered_by = entity
@@ -965,6 +970,32 @@ class AlarmController:
         return None
 
     @callback
+    def _note_offline(self, entity: str) -> None:
+        """
+        Beginn eines gemeldeten Ausfalls merken (2.17.0): die Zeit, seit der Home Assistant den Sensor als nicht erreichbar führt (in der
+        Ausgangsverzögerung begann er vor der Meldung), sonst jetzt. Zusatz für das Protokoll: ein Fehler hält nie die Meldung oder den Alarm auf.
+        """
+        try:
+            state = self.hass.states.get(entity)
+            since = state.last_changed if state is not None and state.state in GONE else dt_util.utcnow()
+            self._offline_since.setdefault(entity, since)
+        except Exception:  # noqa: BLE001 - nur Anzeige
+            _LOGGER.exception("%s: remembering the outage of %s failed", self.entry.title, entity)
+
+    @callback
+    def _note_back(self, entity: str, new_state: str) -> None:
+        """
+        Ein Sensor, dessen Ausfall gemeldet wurde, ist wieder erreichbar (2.17.0, Wunsch des Nutzers 2026-12-14): Eintrag "sensor_back" mit der
+        Dauer des Ausfalls in Sekunden und dem Zustand bei der Rückkehr. Auch wenn die Anlage inzwischen deaktiviert ist (der Ausfall steht ja im
+        Protokoll). Nur Anzeige: keine Meldung, kein Alarm, keine Aufzeichnung.
+        """
+        since = self._offline_since.pop(entity, None)
+        if since is None:
+            return
+        seconds = max(0, round((dt_util.utcnow() - since).total_seconds()))
+        self._emit("sensor_back", sensor=entity, seconds=seconds, to=new_state)
+
+    @callback
     def _remember(self, entity: str, old_state: str | None, new_state: str | None, went_away: bool) -> None:
         if went_away:
             if old_state == STATE_OFF and (reason := self._watch_reason(entity) or self._arming_watch(entity)):
@@ -972,6 +1003,8 @@ class AlarmController:
             return
         if new_state not in (STATE_ON, STATE_OFF):
             return
+        if old_state in GONE or old_state is None:
+            self._note_back(entity, new_state)
         reason = self._gone.pop(entity, None) if old_state in GONE or old_state is None else None
         # Zurück während der Ausgangsverzögerung (1.89.0): offen ist dann gewöhnlich (wer geht, öffnet die Tür), kein Öffnen nach RETURN_CONFIRM
         if reason == "zone" and self._watch_reason(entity) != "zone":
@@ -1011,6 +1044,9 @@ class AlarmController:
             return
         watched = self.all_sensors()
         self._gone.update({e: r for e, r in (item.get("gone") or {}).items() if e in watched})
+        for entity, value in (item.get("offline_since") or {}).items():
+            if entity in watched and isinstance(value, str) and (at := dt_util.parse_datetime(value)) is not None:
+                self._offline_since.setdefault(entity, at)
         if self.state == AlarmControlPanelState.ARMING:
             self._arming_gone |= {e for e in item.get("arming_gone") or [] if e in watched}
         for entity, value in (item.get("last_valid") or {}).items():

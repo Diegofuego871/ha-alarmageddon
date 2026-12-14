@@ -701,6 +701,10 @@ Umsetzung:
 - Ausfall in der Ausgangsverzögerung (seit 1.89.0): ein Sensor der Zone, der in der Ausgangsverzögerung ausfällt und beim Scharfwerden nicht zurück
   ist, wird gemeldet wie ein Ausfall im scharfen Zustand (mit "Ausfall gilt als Alarm" der Alarm); zu → ausgefallen → offen nach dem Scharfwerden ist
   ein Öffnen. Nie still scharf werden. Tests `tests/test_exit_delay_offline.py`, Zeilen "Ausgangsverzögerung" in `scripts/mutation_check.py`.
+- "Wieder erreichbar" im Protokoll (seit 2.17.0, Wunsch des Nutzers 2026-12-14): kommt ein Sensor zurück, dessen Ausfall als `sensor_offline` gemeldet wurde, schreibt der Automat
+  `sensor_back` mit `seconds` (ab Beginn des Ausfalls, in der Ausgangsverzögerung ab `last_changed`) und `to` (`controller._note_offline`, `_note_back`, `_offline_since`, auch nach dem
+  Deaktivieren, über Neuladen in der Übergabe, nicht über einen Neustart). **Nur Anzeige:** nie eine Meldung, ein Alarm oder ein Eintrag in der Aufzeichnung; Merken im `try`.
+  Panel: Text `evBack`, Pille "Störungen" (`log.js FAULTS`). Tests `tests/test_sensor_back.py`, Zeilen "Wieder erreichbar 2.17.0" in `scripts/mutation_check.py`, Suite `log-e2e.mjs` (Nachbau `&outage=1`).
 - Einrichtungsassistent am Computer (seit 1.89.0, Wünsche des Nutzers 2026-11-25): ein Fenster über dem ganzen Panel (`_wizardPopup`, `.ag-wzpop`),
   deckend, **vom Panel ist dahinter nichts zu sehen**; Breite wie der Inhalt des Panels (höchstens 1680 px, mittig). Der Inhalt des Panels ist
   solange leer und `inert`. Alles, was über dem Panel erscheinen muss (Meldungen `.ag-toast`, Ladeanzeige `.ag-ld`), braucht einen z-index über 40;

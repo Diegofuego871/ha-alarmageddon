@@ -130,5 +130,21 @@ for (const lang of ["de", "en"]) {
     await r.ctx.close();
   }
 }
+// "Wieder erreichbar" (2.17.0, Wunsch des Nutzers 2026-12-14): das Ende eines gemeldeten Ausfalls steht mit seiner Dauer in der Liste und unter "Störungen"
+for (const lang of ["de", "en"]) {
+  for (const mobile of [false, true]) {
+    const tag = `${lang}/${mobile ? "Handy" : "Desktop"}`;
+    const o = await open(browser, { mobile, lang, query: "&view=log&outage=1" });
+    await o.waitFor("return !!r.querySelector('[data-log=\"pane\"][data-pane=\"events\"]')");
+    await o.tap('[data-log="pane"][data-pane="events"]');
+    await o.waitFor("return !r.querySelector('[data-pane=\"events\"].ag-log-pane').hidden");
+    await o.tap('[data-log="evfilter"][data-filter="fault"]');
+    const want = lang === "de" ? ["Wieder erreichbar: Fenster Küche (Ausfall 4 min 58 s)", "Sensor nicht erreichbar: Fenster Küche"] : ["Reachable again: Fenster Küche (outage 4 min 58 s)", "Sensor unreachable: Fenster Küche"];
+    const rows = await o.ev("return [...r.querySelectorAll('[data-pane=\"events\"] .ag-log .ag-row')].map((x) => x.textContent.replace(/\\s+/g, ' ').trim())");
+    const pill = await o.ev("return r.querySelector('[data-log=\"evfilter\"][data-filter=\"fault\"] .ag-t2')?.textContent");
+    check(`${tag}: "Störungen" zeigt Ausfall und Rückkehr, die Rückkehr mit der Dauer, neueste oben`, rows.length === 2 && rows[0].includes(want[0]) && rows[1].includes(want[1]) && pill === "2", JSON.stringify({ rows, pill }));
+    await o.ctx.close();
+  }
+}
 await browser.close();
 done();

@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - **3D model: holes in the floor** (wish of the user, for example for a staircase). The switch "Also cut out the floor" in the tool "Remove" (off by default) makes the next rectangle also leave a dark opening in the floor, so you can see that it is open there.
 - **3D model: tool "Insert door"** (report of the user: the button was hard to find). Inserting a door or window by hand is now a tool of its own in the tool bar (on the phone at the bottom, "Door").
 - **Log: filter pill "Faults"** (report of the user). Under "All events" a pill lists the faults while the system is armed: a sensor that becomes unavailable or stays open. Until now they appeared only under "All".
+- **Log: "Reachable again" with the duration of the outage** (wish of the user). When a sensor whose outage was reported while armed responds again, the log shows "Reachable again: <sensor> (outage 4 min 58 s)", also if the system has been disarmed in the meantime; the pill "Faults" lists it too. Only a log entry: no notification, no alarm. An outage that began in the exit delay counts from its start. Saving in the panel does not lose the outage; a restart of Home Assistant in the middle of it does (then there is no entry).
 
 ### Changed
 
