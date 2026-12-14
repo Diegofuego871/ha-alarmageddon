@@ -7,6 +7,10 @@
 // Wie auf dem Server (plans.MODEL_*; tests/test_plans.py vergleicht beide Seiten)
 export const KINDS = ["door", "window", "pass", "wall", "slide", "garage"]; // seit 2.9.0 Schiebetür und Garagentor
 export const OP_KINDS = ["door", "window", "pass", "slide", "garage"]; // von Hand gesetzte Öffnung: nie "wall"
+// Entfernte Öffnung (2.17.0, Entscheid des Nutzers 2026-12-14 "ganz leer"): an der Stelle steht nichts, weder Wand noch Sturz. Nie ein Reiter der Art,
+// nur über "Entfernen"; ein zweiter Tipp holt die erkannte Art zurück. Der Server kennt sie in MODEL_KINDS
+export const NONE = "none";
+const SET_KINDS = [...KINDS, NONE];
 export const OP_MIN = 6; // kleinste Seite einer von Hand gesetzten Öffnung (plans.MODEL_OP_MIN)
 export const SCALE_CM = [10, 10000]; // wirkliche Länge der Massstab-Strecke in cm (plans.MODEL_SCALE_CM)
 export const SCALE_PLAN_M = [2, 200]; // so breit darf der ganze Plan mit dem Massstab sein (Meter, plans.MODEL_SCALE_PLAN_M)
@@ -344,12 +348,23 @@ export function applyFixes(model, fix = {}) {
   for (const q of list(fix.heights)) if (q[3] === 1) for (const i of targets(q, true)) hcm.set(i, q[2]);
   for (const a of list(fix.areas)) if (validArea(a) && a.length === 5) P.forEach((p, i) => { if (inArea(a, p)) hcm.set(i, a[4]); });
   for (const q of list(fix.heights)) if (q[3] !== 1) for (const i of targets(q, false)) hcm.set(i, q[2]);
+  // Ausschneiden (2.17.0, Wunsch des Nutzers 2026-12-14): ein Rechteck nimmt genau das weg, was darin liegt; ein Stück, das nur hineinragt, wird zugeschnitten
+  // (parts: was übrig bleibt, leer = ganz weg), nie ganz entfernt
+  const cuts = list(fix.cuts).filter(validCut);
+  const partsOf = (p) => {
+    if (!cuts.some((c) => c[0] < p.x1 && c[2] > p.x0 && c[1] < p.y1 && c[3] > p.y0)) return null;
+    return cuts.reduce((acc, c) => acc.flatMap((q) => minusRect(q, c.slice(0, 4))), [[p.x0, p.y0, p.x1, p.y1]]).map(([x0, y0, x1, y1]) => ({ x0, y0, x1, y1 }));
+  };
   const out = {
     ...model,
-    pieces: P.map((p, i) => ({ ...p, hidden: hidden.has(i), ...(hcm.has(i) ? { hcm: hcm.get(i) } : {}) })),
+    cuts,
+    pieces: P.map((p, i) => {
+      const parts = partsOf(p);
+      return { ...p, hidden: hidden.has(i), ...(hcm.has(i) ? { hcm: hcm.get(i) } : {}), ...(parts ? { parts } : {}) };
+    }),
     openings: [
       ...model.openings.map((op, i) => {
-        const k = list(fix.kinds).find(([x, y, kind]) => KINDS.includes(kind) && ownerOf(model.openings, x, y, 2) === i);
+        const k = list(fix.kinds).find(([x, y, kind]) => SET_KINDS.includes(kind) && ownerOf(model.openings, x, y, 2) === i);
         return { ...op, kind: k ? k[2] : op.auto, fixed: Boolean(k) };
       }),
       // Von Hand gesetzte Öffnungen (2.9.0) stehen hinter den erkannten: die Nummern der erkannten und der Wandstücke bleiben, wie sie sind
@@ -431,6 +446,22 @@ export function addOp(ops, x0, y0, x1, y1, kind) {
 export const setOpKind = (ops, k, kind) => arr(ops).map((q, i) => (i === k && OP_KINDS.includes(kind) ? [...q.slice(0, 4), kind] : q));
 export const removeOp = (ops, k) => arr(ops).filter((_, i) => i !== k);
 
+// Ausgeschnittene Rechtecke (2.17.0): [x0, y0, x1, y1] mit Fläche; ein Tipp hinein nimmt das kleinste wieder weg
+// Mit 1 an fünfter Stelle schneidet es auch ein Loch in den Boden (2.17.0, Entscheid des Nutzers: Schalter "Auch den Boden ausschneiden", etwa für eine Treppe)
+const validCut = (c) => Array.isArray(c) && (c.length === 4 || (c.length === 5 && c[4] === 1)) && c.slice(0, 4).every(Number.isFinite) && c[0] < c[2] && c[1] < c[3];
+export function addCut(cuts, box, floor = false) {
+  return [...arr(cuts).filter((c) => c.slice(0, 4).join() !== box.join()), floor ? [...box, 1] : [...box]];
+}
+export function cutAt(cuts, x, y) {
+  let best = -1, area = Infinity;
+  arr(cuts).forEach((c, i) => {
+    const a = (c[2] - c[0]) * (c[3] - c[1]);
+    if (validCut(c) && x >= c[0] && x <= c[2] && y >= c[1] && y <= c[3] && a < area) { best = i; area = a; }
+  });
+  return best;
+}
+export const removeCut = (cuts, k) => arr(cuts).filter((_, i) => i !== k);
+
 // Rechteck a ohne Rechteck b: bis zu vier Rechtecke [x0, y0, x1, y1]
 function minusRect(a, b) {
   const [ax0, ay0, ax1, ay1] = a, [bx0, by0, bx1, by1] = b;
@@ -452,6 +483,7 @@ export function pickAt(model, x, y, tol = 6) {
     let hit = null;
     items.forEach((r, index) => {
       if (!inBox(r, x, y, tol)) return;
+      if (r.parts && !r.parts.some((q) => inBox(q, x, y, tol))) return; // ausgeschnitten (2.17.0)
       const area = (r.x1 - r.x0) * (r.y1 - r.y0);
       const d = Math.hypot(Math.max(r.x0 - x, 0, x - r.x1), Math.max(r.y0 - y, 0, y - r.y1));
       if (!hit || d < hit.d || (d === hit.d && area < hit.area)) hit = { type, index, d, area };
@@ -592,7 +624,7 @@ export function hideMany(hide, model, pieces, on) {
 export function setKind(kinds, opening, kind, openings = [opening]) {
   const i = openings.indexOf(opening);
   const list = arr(kinds).filter(([x, y]) => ownerOf(openings, x, y, 2) !== i);
-  return !KINDS.includes(kind) || kind === opening.auto ? list : [...list, [...center(opening), kind]];
+  return !SET_KINDS.includes(kind) || kind === opening.auto ? list : [...list, [...center(opening), kind]];
 }
 
 // Gezeichnete Wände: anfügen, Höhe ändern, löschen (Index in der Liste)
@@ -665,11 +697,13 @@ export function boxes(model, wallCm = WALL_H_DEFAULT, o = M3, extra = {}) {
     return [x0, y0, x1, y1];
   };
   // Von Hand gesetzte Öffnungen (2.9.0) schneiden ihre Lücke in die Wandstücke und in gerade gezeichnete Wände
-  const cuts = model.openings.filter((op) => Number.isInteger(op.manual)).map((op) => fat(op));
+  // Ausgeschnittene Rechtecke des Nutzers (2.17.0) wirken wie eine Öffnung ohne Sturz
+  const cuts = [...model.openings.filter((op) => Number.isInteger(op.manual)).map((op) => fat(op)), ...(model.cuts || []).map((c) => c.slice(0, 4))];
   const cut = (r) => cuts.reduce((list, c) => list.flatMap((q) => minusRect(q, c)), [r]);
   // Das neunte Feld nennt die Herkunft ({ p: Wandstück } oder { w: gezeichnete Wand }): ein aufgeschnittenes Stück ergibt mehrere Quader (2.11.0)
-  model.pieces.forEach((p, i) => { if (!p.hidden) for (const r of cut(fat(p))) out.push([...r, 0, ownH(p.hcm, h), "wall", undefined, { p: i }]); });
+  model.pieces.forEach((p, i) => { if (!p.hidden) for (const q of p.parts || [p]) for (const r of cut(fat(q))) out.push([...r, 0, ownH(p.hcm, h), "wall", undefined, { p: i }]); });
   model.openings.forEach((op, i) => {
+    if (op.kind === NONE) return; // entfernt: weder Wand noch Sturz
     const r = fat(op);
     if (op.kind === "wall") out.push([...r, 0, h.wall, "wall"]);
     else if (op.kind === "window") {
@@ -683,9 +717,13 @@ export function boxes(model, wallCm = WALL_H_DEFAULT, o = M3, extra = {}) {
   for (const w of model.drawn || []) {
     const xs = w.corners.map((c) => c[0]), ys = w.corners.map((c) => c[1]);
     const box = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
-    if (cuts.length && (w.x0 === w.x1 || w.y0 === w.y1)) for (const r of cut(box)) out.push([...r, 0, ownH(w.hcm, h), "wall", undefined, { w: w.i }]);
+    // Nur, wenn ein Schnitt die Wand berührt: sonst bleibt sie mit ihren Ecken (eine gerade gezeichnete Wand ohne Schnitt unverändert)
+    const hit = cuts.some((c) => c[0] < box[2] && c[2] > box[0] && c[1] < box[3] && c[3] > box[1]);
+    if (hit && (w.x0 === w.x1 || w.y0 === w.y1)) for (const r of cut(box)) out.push([...r, 0, ownH(w.hcm, h), "wall", undefined, { w: w.i }]);
     else out.push([...box, 0, ownH(w.hcm, h), "wall", w.corners, { w: w.i }]);
   }
+  // Löcher im Boden (2.17.0): Höhe 0, Art "hole"; immer am Ende, damit die Nummern der übrigen Quader bleiben
+  for (const c of model.cuts || []) if (c[4] === 1) out.push([c[0], c[1], c[2], c[3], 0, 0, "hole"]);
   return out;
 }
 
@@ -702,7 +740,7 @@ export function quality(model, o = QUALITY) {
     const small = P.filter((p) => Math.max(p.x1 - p.x0, p.y1 - p.y0) < o.SMALL).length;
     if (P.length > o.MANY || (P.length >= 40 && small / P.length > o.SMALL_SHARE)) out.push("noisy");
   }
-  if (!model.openings.some((op) => op.kind !== "wall") && !out.includes("nowalls")) out.push("noopenings");
+  if (!model.openings.some((op) => op.kind !== "wall" && op.kind !== NONE) && !out.includes("nowalls")) out.push("noopenings");
   return out;
 }
 
@@ -1256,7 +1294,7 @@ export class Scene3D {
     this._k = k;
     this._fwd = fwd;
     const v = [], e = [];
-    this.boxes = list.map(([x0, y0, x1, y1, z0, z1, kind, corners], i) => {
+    this.boxes = list.filter((b) => b[6] !== "hole").map(([x0, y0, x1, y1, z0, z1, kind, corners], i) => {
       // Gezeichnete Wände (2.3.0) tragen ihre Ecken, auch schräg; sonst das Rechteck
       const c = (corners || [[x0, y0], [x1, y0], [x1, y1], [x0, y1]]).map(([x, y]) => { const [vx, vy] = fwd(x, y); return [vx - 500, vy - H / 2]; });
       const lo = z0 * k, hi = z1 * k;
@@ -1463,13 +1501,24 @@ export function floorCanvas(o) {
     // Alle Grundrisse in einem Pfad, einmal gefüllt: ein einziger Weichzeichner statt einem je Wandstück (bei einigen hundert Stücken am Handy spürbar)
     g.beginPath();
     for (const b of o.shade) {
-      if (b[4] !== 0 || b[6] === "glass") continue;
+      if (b[4] !== 0 || b[6] === "glass" || b[6] === "hole") continue;
       const cs = b[7] || [[b[0], b[1]], [b[2], b[1]], [b[2], b[3]], [b[0], b[3]]];
       cs.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y)));
       g.closePath();
     }
     g.fill("nonzero");
     g.shadowColor = "transparent";
+  }
+  // Löcher im Boden (2.17.0): dunkel mit einem Schatten an den Rändern, damit man sieht, dass es dort offen ist (der Boden ist eine Textur)
+  for (const b of o.shade || []) {
+    if (b[6] !== "hole") continue;
+    const [x0, y0, x1, y1] = b;
+    g.fillStyle = o.dark ? "#050607" : "#2f343c";
+    g.fillRect(x0, y0, x1 - x0, y1 - y0);
+    const edge = Math.max(1, Math.min(6, (x1 - x0) / 6, (y1 - y0) / 6));
+    g.strokeStyle = o.dark ? "rgba(255, 255, 255, .12)" : "rgba(0, 0, 0, .45)";
+    g.lineWidth = edge;
+    g.strokeRect(x0 + edge / 2, y0 + edge / 2, x1 - x0 - edge, y1 - y0 - edge);
   }
   g.restore();
   return c;

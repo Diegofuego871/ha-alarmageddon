@@ -1005,7 +1005,10 @@ export class LogUi {
       ? shown.map((r) => this._card(r, expanded(r))).join("") + more("alarms", incidents.length - shown.length)
       : `<div class="ag-card ag-empty"><span class="ag-t2">${esc(this._t(this.range === "all" && this.system === "all" ? "logNoAlarms" : "logNoAlarmsRange"))}</span></div>`;
     const all = this.events();
-    const cat = (e) => (e.kind === "arm_failed" ? "failed" : e.state === "pending" || e.state === "triggered" ? "alarm" : e.state === "disarmed" ? "disarmed" : String(e.state || "").startsWith("armed") || e.state === "arming" ? "armed" : "other");
+    // Störungen (2.17.0, Meldung des Nutzers 2026-12-14: "Sensor nicht erreichbar" bei scharfer Anlage stand nur unter "Alle"): ein Sensor fällt aus oder ist offen,
+    // während die Anlage scharf ist
+    const FAULTS = new Set(["sensor_offline", "sensor_open_armed"]);
+    const cat = (e) => (FAULTS.has(e.kind) ? "fault" : e.kind === "arm_failed" ? "failed" : e.state === "pending" || e.state === "triggered" ? "alarm" : e.state === "disarmed" ? "disarmed" : String(e.state || "").startsWith("armed") || e.state === "arming" ? "armed" : "other");
     // Routinen (1.52.0): Ereignisse, die eine Routine ausgelöst hat ("von: Routine: Name") oder übersprungen hat (Ereignis routine_skipped)
     const routineOf = (e) => (e.kind === "routine_skipped" ? e.routine || "" : (String(e.by || "").match(/^Routine: (.+)$/) || [])[1] || "");
     const count = (k) => (k === "all" ? all.length : k === "routine" ? all.filter((e) => routineOf(e)).length : all.filter((e) => cat(e) === k).length);
@@ -1019,7 +1022,7 @@ export class LogUi {
     for (const e of all) if (routineOf(e)) names.set(routineOf(e), (names.get(routineOf(e)) || 0) + 1);
     const options = [...names.entries()].sort((a, b) => a[0].localeCompare(b[0]));
     const pick = `<select class="ag-input ag-evroutine" data-log="evroutine" style="width:100%;margin-bottom:10px" aria-label="${esc(this._t("evRoutinePick"))}"><option value="">${esc(this._t("evRoutineAll"))}</option>${options.map(([n, c]) => `<option value="${esc(n)}" ${named === n ? "selected" : ""}>${esc(n)} (${c})</option>`).join("")}</select>`;
-    const chips = `<div class="ag-tools ag-evchips" style="margin-bottom:10px">${[["all", "evFilterAll"], ["alarm", "evFilterAlarm"], ["armed", "evFilterArmed"], ["disarmed", "evFilterDisarmed"], ["failed", "evFilterFailed"], ["routine", "evFilterRoutine"]]
+    const chips = `<div class="ag-tools ag-evchips" style="margin-bottom:10px">${[["all", "evFilterAll"], ["alarm", "evFilterAlarm"], ["armed", "evFilterArmed"], ["disarmed", "evFilterDisarmed"], ["failed", "evFilterFailed"], ["fault", "evFilterFault"], ["routine", "evFilterRoutine"]]
       .map(([k, label]) => `<button class="ag-chip ${filter === k ? "on" : ""} ${count(k) || k === "all" ? "" : "zero"}" data-log="evfilter" data-filter="${k}">${esc(this._t(label))} <span class="ag-t2">${count(k)}</span></button>`).join("")}</div>${pick}`;
     const rows = events.length
       ? events.slice(0, this.shownEvents).map((e) => `<div class="ag-row"><time>${esc(this.host._fmtTime(e.t))}</time><span class="ag-grow"><b style="font-weight:500">${esc(e.system)}</b> · ${esc(this.host._eventText(e))}</span></div>`).join("")

@@ -4,11 +4,12 @@
 // Wiederholen darin); "Übernehmen" legt ihn als einen Schritt in den Entwurf des Plan-Editors, gespeichert wird wie bisher mit dem Plan. Gerechnet wird
 // im Browser (plan3d.js), der Server prüft nur, was gespeichert wird (plans._floor_model). Das Modell zeigt nur an: nie hängt der Alarm daran.
 const V = new URL(import.meta.url).search;
-const { ic, esc, iconTitle, steadyText, chapter } = await import(`./common.js${V}`);
+const { ic, esc, txt, rowIcon, iconTitle, steadyText, chapter } = await import(`./common.js${V}`);
 
 const UNDO_MAX = 100;
 const TAP_PX = 6; // ab dieser Bewegung (Bildschirmpunkte) ist ein Tippen ein Ziehen
 const CROP_MIN = 60; // kleinste Seite des Zuschnitts in Planeinheiten (wie plans.MODEL_CROP_MIN)
+const GRIP_OFF_PX = 9; // Abstand des Griffs für die Dicke von der Seite der Wand (Bildschirmpunkte, 2.17.0)
 const CROP_HIT_PX = 22; // Trefferfläche eines Griffs am Finger (Bildschirmpunkte, bei jedem Zoom gleich)
 const HOLD_MS = 450; // so lange gedrückt halten, dann markiert Ziehen in jedem Werkzeug einen Bereich (2.4.0)
 const SNAP_PX = 12; // Enden einer neuen Wand rasten so nah an Wänden ein (Bildschirmpunkte, bei jedem Zoom gleich)
@@ -17,11 +18,14 @@ const HIT_PX = 10; // Toleranz beim Antippen (Bildschirmpunkte)
 const MARK_PX = 14;
 const ZOOM = [1, 10];
 const LIMIT = 200; // wie MAX_PLAN_MODEL_FIXES auf dem Server (je Liste)
-const KIND_ICON = { door: "door", window: "window", pass: "doorOpen", wall: "cube", slide: "flowSide", garage: "garage" };
+const KIND_ICON = { door: "door", window: "window", pass: "doorOpen", wall: "cube", slide: "flowSide", garage: "garage", none: "eyeOff" };
 // Farben der Öffnungen auf der Karte. Türen braun wie Holz (seit 2.16.0, Wunsch des Nutzers 2026-12-14: das frühere Grün war bei der Akzentfarbe
 // Grün nicht von den Wänden zu unterscheiden, die in der Akzentfarbe stehen); Braun kommt in keiner Akzentfarbe vor (common.js ACCENTS)
 export const MAP_COL = { door: "#9a5b2c", window: "#0097b2", pass: "#8a5cd6", slide: "#a1887f", garage: "#b26a00" };
-const FIX_KEYS = ["hide", "kinds", "heights", "walls", "links", "areas", "ops", "flips"]; // Listen der Korrekturen (leer fallen sie weg, wie auf dem Server)
+// Farbiger Punkt oben rechts im Reiter einer Art (2.17.0, Vorschlag des Nutzers 2026-12-14): dieselbe Farbe wie auf der Karte, "Wand" in der Akzentfarbe.
+// Nur Werte aus MAP_COL, nie ein Text von aussen
+const kindDot = (k) => `<i class="ag-p3-kdot" aria-hidden="true" style="background:${MAP_COL[k] || "var(--ag-primary)"}"></i>`;
+const FIX_KEYS = ["hide", "kinds", "heights", "walls", "links", "areas", "ops", "flips", "cuts"]; // Listen der Korrekturen (leer fallen sie weg, wie auf dem Server)
 const OP_LEN_MIN = 12; // eine von Hand gesetzte Öffnung ist entlang der Wand mindestens so lang (Planeinheiten)
 
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
@@ -186,7 +190,10 @@ export class Plan3dEditUi {
     const t = (k, v) => esc(this._t(k, v));
     const M = this.model();
     const state = this.geoState();
-    const tools = [["select", "move", "p3ToolSelect"], ["draw", "wallDraw", "p3ToolDraw"], ["erase", "eraser", "p3ToolErase"], ["crop", "crop", "p3ToolCrop"]];
+    // "Tür einsetzen" (2.17.0, Meldung des Nutzers 2026-12-14: der Knopf stand nur in der leeren Karte "Auswahl" und wurde nicht gefunden) ist ein eigenes
+    // Werkzeug: es setzt eine Öffnung wie bisher (placing "op") im Werkzeug "Auswählen"
+    const tools = [["select", "move", "p3ToolSelect"], ["draw", "wallDraw", "p3ToolDraw"], ["op", "door", "p3ToolOp"], ["erase", "eraser", "p3ToolErase"], ["crop", "crop", "p3ToolCrop"]];
+    const toolOn = (k) => (k === "op" ? this.placing === "op" : this.tool === k && this.placing !== "op");
     const hint = `<div class="ag-p3-hint${this.tool === "crop" && !this.linking ? " crop" : ""}" role="status">${t(this._hintKey())}</div>`;
     const spinner = state === "ready" ? "" : state === "error" ? `<div class="ag-pl-note warn">${ic("alert", 18)}<span>${t("pl3dFail")}</span></div>` : `<span class="ag-pl-load ag-p3-wait" aria-hidden="true">${ic("refresh", 22)}</span>`;
     const zoom = `<div class="ag-p3-zoom"><button class="ag-btn ag-iconbtn" data-p3="zoom" data-v="-1" title="${t("plZoomOut")}" aria-label="${t("plZoomOut")}">${ic("minus", 18)}</button>
@@ -203,13 +210,13 @@ export class Plan3dEditUi {
     const head = `${iconTitle("cube", "on", this._t("p3Title", { floor: f.name }))}`;
     let body;
     if (!this.narrow) {
-      const rail = `<div class="ag-pl-rail ag-p3-rail" role="toolbar">${tools.map(([k, icon, label]) => `<button class="ag-iconbtn ${this.tool === k ? "on" : ""}" data-p3="tool" data-v="${k}" aria-pressed="${this.tool === k}" title="${t(label)}" aria-label="${t(label)}">${ic(icon, 22)}<span>${t(label)}</span></button>`).join("")}</div>`;
+      const rail = `<div class="ag-pl-rail ag-p3-rail" role="toolbar">${tools.map(([k, icon, label]) => `<button class="ag-iconbtn ${toolOn(k) ? "on" : ""}" data-p3="tool" data-v="${k}" aria-pressed="${toolOn(k)}" title="${t(label)}" aria-label="${t(label)}">${ic(icon, 22)}<span>${t(label)}</span></button>`).join("")}</div>`;
       body = `<div class="ag-p3-work">${rail}${mapBox}<div class="ag-p3-side" data-p3-part="side">${chapter(this._t("p3Preview"), prevBox)}${side}</div></div>`;
     } else {
       const seg = `<div class="ag-seg small ag-p3-pane" role="tablist" data-seg="p3pane"><button role="tab" data-p3="pane" data-v="map" class="${this.pane === "map" ? "on" : ""}" aria-selected="${this.pane === "map"}">${ic("map2d", 18)}<span>${t("p3Map")}</span></button><button role="tab" data-p3="pane" data-v="3d" class="${this.pane === "3d" ? "on" : ""}" aria-selected="${this.pane === "3d"}">${ic("cube", 18)}<span>${t("p3View3d")}</span></button></div>`;
       body = `${seg}${this.pane === "map" ? mapBox : prevBox}<div class="ag-p3-side" data-p3-part="side">${side}</div>`;
     }
-    const tbar = this.narrow ? `<div class="ag-p3-tbar" role="toolbar">${tools.map(([k, icon, label]) => `<button class="${this.tool === k ? "on" : ""}" data-p3="tool" data-v="${k}" aria-pressed="${this.tool === k}">${ic(icon, 22)}<span>${t(label === "p3ToolDraw" ? "p3ToolDrawShort" : label)}</span></button>`).join("")}</div>` : "";
+    const tbar = this.narrow ? `<div class="ag-p3-tbar" role="toolbar">${tools.map(([k, icon, label]) => `<button class="${toolOn(k) ? "on" : ""}" data-p3="tool" data-v="${k}" aria-pressed="${toolOn(k)}">${ic(icon, 22)}<span>${t(label === "p3ToolDraw" ? "p3ToolDrawShort" : label === "p3ToolOp" ? "p3ToolOpShort" : label)}</span></button>`).join("")}</div>` : "";
     const sideEl = dlg.querySelector("[data-p3-part=side]");
     const sideTop = sideEl?.scrollTop || 0, bodyTop = dlg.querySelector(".ag-dlg-body")?.scrollTop || 0;
     this.host._setHtml(dlg, `<div class="ag-dlg-body ag-p3">${head}${this.narrow ? "" : `<div class="ag-pl-sub">${t("p3Sub")}</div>`}${body}</div>${tbar}<div class="ag-pl-foot ag-p3-foot" data-p3-part="foot">${this._footHtml()}</div>`);
@@ -282,7 +289,10 @@ export class Plan3dEditUi {
         <div class="ag-p3-row"><span class="ag-num"><input type="number" min="0.1" max="100" step="0.01" inputmode="decimal" data-p3="scale-m" value="${guess.toFixed(2)}" aria-label="${t("p3ScaleTitle")}"><span class="ag-t2">m</span></span></div>
         <div class="ag-p3-btns"><button class="ag-btn" data-p3="scale-cancel">${t("cancel")}</button><button class="ag-btn primary" data-p3="scale-apply">${ic("check", 18)}${t("apply")}</button></div>`;
     } else if (!M || !s) {
-      inner = `<p class="ag-t2 ag-small ag-p3-none">${t(`p3None_${this.tool}`)}</p>
+      // "Auch den Boden ausschneiden" (2.17.0, Entscheid des Nutzers 2026-12-14): nur im Werkzeug "Entfernen", gilt für das nächste Rechteck, Standard aus, nie gespeichert
+      const floorRow = M && this.tool === "erase" ? `<div class="ag-setrow ag-p3-cutfloor">${rowIcon("stairs", this.cutFloor)}<button type="button" class="ag-toggle ${this.cutFloor ? "on" : ""}" data-p3="cut-floor" role="switch" aria-checked="${Boolean(this.cutFloor)}" aria-label="${t("p3CutFloor")}"></button>
+        <div class="ag-settx"><b>${t("p3CutFloor")}</b><small>${txt(this._t("p3CutFloorTip"))}</small></div></div>` : "";
+      inner = `<p class="ag-t2 ag-small ag-p3-none">${t(`p3None_${this.tool}`)}</p>${floorRow}
         ${M && this.tool === "select" ? `<div class="ag-p3-btns"><button class="ag-btn ${this.placing === "op" ? "on" : ""}" data-p3="op-add" aria-pressed="${this.placing === "op"}">${ic("door", 18)}${t("p3OpAdd")}</button></div>` : ""}`;
     }
     else if (s.type === "piece" && M.pieces[s.i]) {
@@ -307,7 +317,7 @@ export class Plan3dEditUi {
       // Art der Öffnungen: der Reiter ist gewählt, wenn alle dieselbe haben
       const kinds = new Set(os.map((i) => M.openings[i].kind));
       const one = kinds.size === 1 ? [...kinds][0] : null;
-      const kindBar = os.length ? `<div class="ag-p3-row"><span class="ag-p3-lab">${t("p3Openings")}</span></div><div class="ag-seg small ${this.narrow ? "ag-pl-stack" : ""}" role="tablist" data-seg="p3kindm">${["door", "window", "pass", "wall"].map((k) => `<button role="tab" data-p3="kind" data-v="${k}" class="${one === k ? "on" : ""}" aria-selected="${one === k}">${ic(KIND_ICON[k], 18)}<span>${t(`pl3dKind_${k}`)}</span></button>`).join("")}</div>
+      const kindBar = os.length ? `<div class="ag-p3-row"><span class="ag-p3-lab">${t("p3Openings")}</span></div><div class="ag-seg small ${this.narrow ? "ag-pl-stack" : ""}" role="tablist" data-seg="p3kindm">${["door", "window", "pass", "wall"].map((k) => `<button role="tab" data-p3="kind" data-v="${k}" class="${one === k ? "on" : ""}" aria-selected="${one === k}">${kindDot(k)}${ic(KIND_ICON[k], 18)}<span>${t(`pl3dKind_${k}`)}</span></button>`).join("")}</div>
         <div class="ag-p3-btns"><button class="ag-btn" data-p3="kind-auto" ${os.some((i) => M.openings[i].fixed) ? "" : "disabled"}>${ic("refresh", 18)}${t("p3KindAuto")}</button></div>` : "";
       const tk = new Set(ws.map((i) => this._thickKind(M.drawn[i].t, M)));
       const thickBar = ws.length ? `<div class="ag-p3-row"><span class="ag-p3-lab">${t("p3Thick")}</span><div class="ag-seg small" role="tablist" data-seg="p3tm">${["in", "out"].map((k) => `<button role="tab" data-p3="w-thick" data-v="${k}" class="${tk.size === 1 && tk.has(k) ? "on" : ""}" aria-selected="${tk.size === 1 && tk.has(k)}">${ic(k === "in" ? "wallDraw" : "cube", 18)}<span>${t(k === "in" ? "p3Inner" : "p3Outer")}</span></button>`).join("")}</div></div>` : "";
@@ -321,19 +331,20 @@ export class Plan3dEditUi {
       const w = M.drawn[s.i];
       const len = Math.hypot(w.x1 - w.x0, w.y1 - w.y0) * M.mpu;
       inner = `<div class="ag-p3-row ag-p3-title"><b>${ic("wallDraw", 18)}${t("p3Drawn")}</b><span class="ag-p3-pill">${t("p3PieceInfo", { m: this._m(len) })}</span></div>
-        <div class="ag-p3-row"><span class="ag-p3-lab">${t("p3Thick")}</span><div class="ag-seg small" role="tablist" data-seg="p3t">${["in", "out"].map((k) => `<button role="tab" data-p3="w-thick" data-v="${k}" class="${this._thickKind(w.t, M) === k ? "on" : ""}" aria-selected="${this._thickKind(w.t, M) === k}">${ic(k === "in" ? "wallDraw" : "cube", 18)}<span>${t(k === "in" ? "p3Inner" : "p3Outer")}</span></button>`).join("")}</div></div>
+        <div class="ag-p3-row"><span class="ag-p3-lab">${t("p3Thick")}<small class="ag-p3-tval" data-p3-part="tval">${t("p3PieceInfo", { m: this._m(w.t * M.mpu) })}</small></span><div class="ag-seg small" role="tablist" data-seg="p3t">${["in", "out"].map((k) => `<button role="tab" data-p3="w-thick" data-v="${k}" class="${this._thickKind(w.t, M) === k ? "on" : ""}" aria-selected="${this._thickKind(w.t, M) === k}">${ic(k === "in" ? "wallDraw" : "cube", 18)}<span>${t(k === "in" ? "p3Inner" : "p3Outer")}</span></button>`).join("")}</div></div>
         ${this._heightHtml(w.hcm, wallCm)}
         <p class="ag-t2 ag-small">${t("p3DrawnEnds")}</p>
         <div class="ag-p3-btns"><button class="ag-btn ag-p3-danger" data-p3="sel-del">${ic("trash", 18)}${t("p3Delete")}</button></div>`;
     } else if (s.type === "opening" && M.openings[s.i]) {
       const op = M.openings[s.i];
       const manual = Number.isInteger(op.manual);
-      const kindTab = (k) => `<button role="tab" data-p3="kind" data-v="${k}" class="${op.kind === k ? "on" : ""}" aria-selected="${op.kind === k}">${ic(KIND_ICON[k], 18)}<span>${t(`pl3dKind_${k}`)}</span></button>`;
+      const kindTab = (k) => `<button role="tab" data-p3="kind" data-v="${k}" class="${op.kind === k ? "on" : ""}" aria-selected="${op.kind === k}">${kindDot(k)}${ic(KIND_ICON[k], 18)}<span>${t(`pl3dKind_${k}`)}</span></button>`;
       const links = this._links(M);
       const who = [...links.entries()].filter(([, i]) => i === s.i).map(([e]) => esc(this.host._name?.(e) || e));
       inner = `<div class="ag-p3-row ag-p3-title"><b>${ic(KIND_ICON[op.kind], 18)}${t("p3Opening")}</b><span class="ag-p3-pill">${t("p3PieceInfo", { m: this._m(op.len * M.mpu) })}</span></div>
         <div class="ag-seg small ag-pl-stack ag-p3-kinds" role="tablist" data-seg="p3kind" data-seg-rows>${(manual ? this.p3.OP_KINDS : this.p3.KINDS).map(kindTab).join("")}</div>
         <p class="ag-t2 ag-small">${manual ? t("p3OpManual") : t("pl3dKindAuto", { kind: this._t(`pl3dKind_${op.auto}`) })}${who.length ? ` · ${t("p3LinkedWith", { names: who.join(", ") })}` : ""}</p>
+        ${op.kind === this.p3.NONE ? `<p class="ag-t2 ag-small ag-p3-removed">${t("p3OpRemoved")}</p>` : ""}
         ${["door", "slide", "garage", "window"].includes(op.kind) ? `<div class="ag-p3-btns">${op.kind === "window" ? "" : `<button class="ag-btn" data-p3="flip" data-v="1">${ic("flowSide", 18)}${t("p3FlipHinge")}</button>`}<button class="ag-btn" data-p3="flip" data-v="2">${ic("repeat", 18)}${t("p3FlipSide")}</button></div>` : ""}
         ${manual ? `<div class="ag-p3-btns"><button class="ag-btn ag-p3-danger" data-p3="sel-del">${ic("trash", 18)}${t("p3Delete")}</button></div>` : ""}`;
     } else if (s.type === "mark") {
@@ -370,6 +381,35 @@ export class Plan3dEditUi {
   _legendHtml() {
     const t = (k) => esc(this._t(k));
     return `<div class="ag-pl-m3legend"><span><i class="w"></i>${t("pl3dKind_wall")}</span><span><i class="o"></i>${t("p3OwnHeight")}</span><span><i class="g"></i>${t("p3DrawnLegend")}</span><span><i class="d"></i>${t("pl3dKind_door")}</span><span><i class="f"></i>${t("pl3dKind_window")}</span><span><i class="p"></i>${t("pl3dKind_pass")}</span><span><i class="h"></i>${t("pl3dHiddenLegend")}</span></div>`;
+  }
+
+  // Griffe für die Dicke einer gezeichneten Wand [x0, y0, x1, y1, Dicke(, cm)]: die Mitte jeder Längsseite, mit der Richtung nach aussen (`n`, `side`)
+  // `off`: der Griff steht so weit ausserhalb der Seite (Planeinheiten); ohne Angabe der Abstand für die Anzeige (GRIP_OFF_PX, bei jedem Zoom gleich)
+  _sideGrips(w, off = this._gripOff()) {
+    const vx = w[2] - w[0], vy = w[3] - w[1], l = Math.hypot(vx, vy);
+    if (!(l > 0)) return [];
+    const nx = -vy / l, ny = vx / l, mx = (w[0] + w[2]) / 2, my = (w[1] + w[3]) / 2, half = w[4] / 2;
+    return [1, -1].map((side) => ({ side, nx: nx * side, ny: ny * side, x: mx + nx * side * (half + off), y: my + ny * side * (half + off) }));
+  }
+
+  // Der Griff steht knapp ausserhalb der Wand: ein Finger auf der Wand selbst verschiebt sie (2.17.0; am Handy fing ein Griff auf der Kante sonst jedes
+  // Ziehen einer schmalen Wand ab)
+  _gripOff() {
+    return GRIP_OFF_PX / (this._xf()?.s || 1);
+  }
+
+  // Dicke ziehen: die gegriffene Seite wandert um die Bewegung des Zeigers seit dem Greifen (pt0; nie ein Sprung beim Greifen), die andere bleibt stehen;
+  // die Dicke bleibt in WALL_T, die Wand im Plan. Null: kein neuer Stand
+  _thickWall(w, side, pt, pt0) {
+    const h = this._sideGrips(w, 0).find((q) => q.side === side);
+    if (!h) return null;
+    const [lo, hi] = this.p3.WALL_T;
+    const tt = clamp(Math.round(w[4] + (pt[0] - pt0[0]) * h.nx + (pt[1] - pt0[1]) * h.ny), lo, hi);
+    const dx = Math.round(h.nx * (tt - w[4]) / 2), dy = Math.round(h.ny * (tt - w[4]) / 2);
+    const nw = [w[0] + dx, w[1] + dy, w[2] + dx, w[3] + dy, tt, ...w.slice(5)];
+    const H = this.floor()?.h || 750;
+    if ([nw[0], nw[2]].some((x) => x < 0 || x > 1000) || [nw[1], nw[3]].some((y) => y < 0 || y > H)) return null;
+    return nw;
   }
 
   // Dicke einer neuen Wand: Innenwand 12 cm, Aussenwand wie die erkannten dicken Wände (mindestens 25 cm), in Planeinheiten des Bildes
@@ -594,7 +634,9 @@ export class Plan3dEditUi {
       return g.createPattern(c, "repeat");
     })();
     for (const [i, p] of M.pieces.entries()) {
-      const r = [p.x0, p.y0, Math.max(px, p.x1 - p.x0), Math.max(px, p.y1 - p.y0)];
+      // Ausgeschnitten (2.17.0): nur die Teile, die übrig bleiben
+      for (const q of p.parts || [p]) {
+      const r = [q.x0, q.y0, Math.max(px, q.x1 - q.x0), Math.max(px, q.y1 - q.y0)];
       if (p.hidden) {
         g.fillStyle = "rgba(140, 146, 156, .3)";
         g.fillRect(...r);
@@ -619,10 +661,23 @@ export class Plan3dEditUi {
         g.lineWidth = 2 * px;
         g.strokeRect(r[0] - px, r[1] - px, r[2] + 2 * px, r[3] + 2 * px);
       }
+      }
     }
     M.openings.forEach((op, i) => {
-      g.fillStyle = op.kind === "wall" ? acc : MAP_COL[op.kind] || acc;
-      g.fillRect(op.x0, op.y0, Math.max(2 * px, op.x1 - op.x0), Math.max(2 * px, op.y1 - op.y0));
+      const r = [op.x0, op.y0, Math.max(2 * px, op.x1 - op.x0), Math.max(2 * px, op.y1 - op.y0)];
+      if (op.kind === this.p3.NONE) {
+        // Entfernt (2.17.0): wie ein ausgeblendetes Stück, ein zweiter Tipp mit "Entfernen" holt die Öffnung zurück
+        g.fillStyle = "rgba(140, 146, 156, .3)";
+        g.fillRect(...r);
+        g.setLineDash([3 * px, 2 * px]);
+        g.strokeStyle = "#8a9099";
+        g.lineWidth = px;
+        g.strokeRect(...r);
+        g.setLineDash([]);
+      } else {
+        g.fillStyle = op.kind === "wall" ? acc : MAP_COL[op.kind] || acc;
+        g.fillRect(...r);
+      }
       if (selOps.has(i) || (this.linking && op.kind !== "wall")) {
         g.strokeStyle = selOps.has(i) ? "#111" : acc;
         g.setLineDash(this.linking ? [4 * px, 3 * px] : []);
@@ -644,6 +699,18 @@ export class Plan3dEditUi {
     for (const [i, wl] of (M.drawn || []).entries()) {
       const on = selWalls.has(i);
       poly(wl.corners, Number.isFinite(wl.hcm) ? hatch : acc, on ? dark : "#01579b");
+      // Dicke ziehen (2.17.0, Wunsch des Nutzers 2026-12-14): an der gewählten Wand je Längsseite ein eckiger Griff in der Mitte
+      const dw = (this.live || this.draft).walls?.[i];
+      if (dw && this.tool === "select" && this.sel?.type === "drawn" && this.sel.i === i) {
+        for (const h of this._sideGrips(dw)) {
+          const r = 6 * px;
+          g.fillStyle = "#fff";
+          g.fillRect(h.x - r, h.y - r, 2 * r, 2 * r);
+          g.strokeStyle = "#01579b";
+          g.lineWidth = 2 * px;
+          g.strokeRect(h.x - r, h.y - r, 2 * r, 2 * r);
+        }
+      }
       for (const [x, y] of [[wl.x0, wl.y0], [wl.x1, wl.y1]]) {
         g.beginPath();
         // Im Werkzeug "Auswählen" sind die Enden Griffe: grösser, damit man sieht, wo man zieht
@@ -654,6 +721,19 @@ export class Plan3dEditUi {
         g.lineWidth = 2 * px;
         g.stroke();
       }
+    }
+    // Ausgeschnittene Rechtecke (2.17.0): gestrichelt rot, ein Tipp mit "Entfernen" hinein holt sie zurück
+    for (const c of (this.live || this.draft).cuts || []) {
+      if (c[4] === 1) {
+        // Loch im Boden: dunkel wie in 3D
+        g.fillStyle = "rgba(47, 52, 60, .55)";
+        g.fillRect(c[0], c[1], c[2] - c[0], c[3] - c[1]);
+      }
+      g.setLineDash([6 * px, 4 * px]);
+      g.strokeStyle = "#e5484d";
+      g.lineWidth = 1.5 * px;
+      g.strokeRect(c[0], c[1], c[2] - c[0], c[3] - c[1]);
+      g.setLineDash([]);
     }
     // Bereiche (2.5.0): gestrichelter Rahmen, grau zum Ausblenden, in der Akzentfarbe mit Höhe
     for (const ar of this.draft.areas || []) {
@@ -820,6 +900,19 @@ export class Plan3dEditUi {
     if (this.tool === "select" && !this.linking) {
       const walls = this.draft.walls || [];
       const tol = (e.pointerType === "mouse" ? CROP_HIT_PX * 0.6 : CROP_HIT_PX) / this._xf().s;
+      // Seitengriff der gewählten Wand (2.17.0): vor den Enden, er steht nur an der gewählten Wand
+      const sw = this.sel?.type === "drawn" ? walls[this.sel.i] : null;
+      if (sw) {
+        // Nur ausserhalb der Wand: wer auf der Wand selbst ansetzt, verschiebt sie
+        const mx = (sw[0] + sw[2]) / 2, my = (sw[1] + sw[3]) / 2;
+        const grip = this._sideGrips(sw).map((h) => ({ ...h, d: Math.hypot(pt[0] - h.x, pt[1] - h.y), out: (pt[0] - mx) * h.nx + (pt[1] - my) * h.ny - sw[4] / 2 }))
+          .filter((h) => h.d <= tol && h.out >= 0).sort((a, b) => a.d - b.d)[0];
+        if (grip) {
+          this._g.wthick = { i: this.sel.i, side: grip.side, w0: [...sw], pt0: pt };
+          this._g.moved = true;
+          return;
+        }
+      }
       let best = null;
       walls.forEach((w, i) => {
         for (const end of [0, 1]) {
@@ -900,6 +993,18 @@ export class Plan3dEditUi {
       this._drawPrev(true);
       return;
     }
+    if (g?.wthick && g.id === e.pointerId) {
+      const nw = this._thickWall(g.wthick.w0, g.wthick.side, pt, g.wthick.pt0);
+      if (!nw) return;
+      this.live = { ...this.draft, walls: (this.draft.walls || []).map((q, i) => (i === g.wthick.i ? nw : q)) };
+      this._drawMap();
+      this._drawPrev(true);
+      // Die Dicke in der Karte der Wand läuft mit (sonst erst nach dem Loslassen)
+      const tv = this.dlg?.querySelector('[data-p3-part="tval"]');
+      const M = this.model();
+      if (tv && M?.mpu) tv.textContent = this._t("p3PieceInfo", { m: this._m(nw[4] * M.mpu) });
+      return;
+    }
     if (g?.wend && g.id === e.pointerId) {
       const walls = this.draft.walls || [];
       const w = walls[g.wend.i];
@@ -951,7 +1056,7 @@ export class Plan3dEditUi {
     if (g.crop) return this._cropEnd(cancel);
     if (g.place) return this._placeEnd(cancel);
     if (g.wmove && !g.moved && !cancel) return this._tap(this._toPlan(e));
-    if (g.wend || g.wmove) {
+    if (g.wend || g.wmove || g.wthick) {
       const live = this.live;
       this.live = null;
       if (cancel || !live) return this.render();
@@ -1396,8 +1501,22 @@ export class Plan3dEditUi {
     if (!M) return;
     const { s } = this._xf();
     const hit = this.p3.pickAt(M, pt[0], pt[1], HIT_PX / s);
-    if (hit?.type === "drawn") {
+    const ck = this.p3.cutAt(this.draft.cuts, pt[0], pt[1]);
+    if (ck >= 0) {
+      // In einen ausgeschnittenen Bereich getippt (2.17.0): er kommt zurück, mit den Öffnungen, die das Rechteck geleert hatte; geht allem anderen vor
+      const c = this.draft.cuts[ck];
+      const back = M.openings.map((op, i) => (op.kind === this.p3.NONE && !Number.isInteger(op.manual) && (op.x0 + op.x1) / 2 >= c[0] && (op.x0 + op.x1) / 2 <= c[2] && (op.y0 + op.y1) / 2 >= c[1] && (op.y0 + op.y1) / 2 <= c[3] ? i : -1)).filter((i) => i >= 0);
+      const opFix = back.length ? this._openingFix(M, back) : () => {};
+      if (!opFix) return;
+      this._edit((m) => { m.cuts = this.p3.removeCut(m.cuts, ck); opFix(m); }, false);
+      this.sel = null;
+      this.host._toast(this._t("p3CutBack"));
+    } else if (hit?.type === "drawn") {
       this._edit((m) => { m.walls = this.p3.removeWall(m.walls, hit.index); }, false);
+      this.sel = null;
+    } else if (hit?.type === "opening") {
+      // Öffnung entfernen (2.17.0, Meldung und Entscheid des Nutzers 2026-12-14 "ganz leer"): bis dahin tat ein Tipp auf eine Öffnung nichts
+      if (!this._eraseOpenings(M, [hit.index])) return;
       this.sel = null;
     } else if (hit?.type === "piece") {
       const whole = this.p3.chainOf(M, hit.index).length > 1;
@@ -1414,6 +1533,36 @@ export class Plan3dEditUi {
     this.render();
   }
 
+  // Öffnungen entfernen oder zurückholen: eine von Hand gesetzte fällt ganz weg, eine erkannte wird leer ("none", weder Wand noch Sturz), eine leere
+  // bekommt ihre erkannte Art zurück. False: Grenze der Korrekturen erreicht, nichts geändert
+  _eraseOpenings(M, list) {
+    const fix = this._openingFix(M, list);
+    if (!fix) return false;
+    this._edit((m) => fix(m), false);
+    return true;
+  }
+
+  // Die Änderung an den Korrekturen für diese Öffnungen als Funktion auf den Entwurf (für einen Rückgängig-Schritt zusammen mit Wänden); null bei der Grenze
+  _openingFix(M, list) {
+    const found = M.openings.filter((o) => !Number.isInteger(o.manual));
+    let kinds = this.draft.kinds;
+    const manual = [];
+    for (const i of list) {
+      const op = M.openings[i];
+      if (!op) continue;
+      if (Number.isInteger(op.manual)) manual.push(op.manual);
+      else kinds = this.p3.setKind(kinds, op, op.kind === this.p3.NONE ? op.auto : this.p3.NONE, found);
+    }
+    if ((kinds || []).length > LIMIT) {
+      this.host._toast(this._t("p3Limit", { n: LIMIT }));
+      return null;
+    }
+    return (m) => {
+      m.kinds = kinds;
+      for (const k of manual.sort((a, b) => b - a)) m.ops = this.p3.removeOp(m.ops, k);
+    };
+  }
+
   // Wieder zeigen: Punkte, die die Stücke treffen, und Bereiche, die sie enthalten, fallen weg (whole: der ganze Zug des ersten Stücks)
   _show(m, pieces, whole = false) {
     const G = this.geo();
@@ -1427,49 +1576,37 @@ export class Plan3dEditUi {
     return this.p3.groupsOf(M, pieces).length > 1;
   }
 
-  // Entfernen per Rechteck: alles, dessen Mitte darin liegt; mehrere Stücke als ein Bereich (2.5.0), ein einzelnes Stück oder ein Zug als Punkt
+  // Entfernen per Rechteck (2.17.0, Wunsch des Nutzers 2026-12-14: "alles ausschneiden in der Markierung, nicht andere Objekte komplett, welche nur gestreift
+  // werden"): das Rechteck wird ausgeschnitten (`cuts`): Wandstücke, die hineinragen, werden zugeschnitten; gezeichnete Wände ganz darin fallen weg; Öffnungen
+  // mit der Mitte darin werden leer. Ein Rückgängig-Schritt. Bis 2.16.0 verschwanden Stücke mit der Mitte darin ganz, die übrigen blieben ganz
   _eraseBox(b) {
     const M = this.model();
     if (!M) return this._drawMap();
-    const [x0, x1] = [Math.min(b[0], b[2]), Math.max(b[0], b[2])], [y0, y1] = [Math.min(b[1], b[3]), Math.max(b[1], b[3])];
-    const inside = (x, y) => x >= x0 && x <= x1 && y >= y0 && y <= y1;
-    const picked = new Set(M.pieces.map((p, i) => (!p.hidden && inside((p.x0 + p.x1) / 2, (p.y0 + p.y1) / 2) ? i : -1)).filter((i) => i >= 0));
-    const walls = (M.drawn || []).filter((w) => inside(w.x0, w.y0) && inside(w.x1, w.y1)).map((w) => w.i);
-    if (!picked.size && !walls.length) return this._drawMap();
-    const G = this.geo();
-    let count = 0;
-    let over = false;
     const box = this.p3.areaBox(b, this.floor()?.h || 750);
-    if (box && this._asArea(M, [...picked])) {
-      if ((this.draft.areas || []).length >= LIMIT) {
-        this.host._toast(this._t("p3Limit", { n: LIMIT }));
-        return this._drawMap();
-      }
-      this._edit((m) => {
-        m.areas = this.p3.addHideArea(m.areas, box);
-        for (const i of [...walls].sort((a, c) => c - a)) m.walls = this.p3.removeWall(m.walls, i);
-      }, false);
-      this.sel = null;
-      this.render();
-      this.host._toast(this._t("p3Erased", { count: picked.size + walls.length }));
-      return;
+    if (!box) return this._drawMap();
+    const [x0, y0, x1, y1] = box;
+    const inside = (x, y) => x >= x0 && x <= x1 && y >= y0 && y <= y1;
+    const touches = (r) => r.x0 < x1 && r.x1 > x0 && r.y0 < y1 && r.y1 > y0;
+    const pieces = M.pieces.filter((p) => !p.hidden && (p.parts || [p]).some(touches)).length;
+    const walls = (M.drawn || []).filter((w) => inside(w.x0, w.y0) && inside(w.x1, w.y1)).map((w) => w.i);
+    const straight = (M.drawn || []).filter((w) => !walls.includes(w.i) && (w.x0 === w.x1 || w.y0 === w.y1) && w.corners.some(([x, y]) => inside(x, y))).length;
+    const opsIn = M.openings.map((op, i) => (op.kind !== this.p3.NONE && inside((op.x0 + op.x1) / 2, (op.y0 + op.y1) / 2) ? i : -1)).filter((i) => i >= 0);
+    const floor = Boolean(this.cutFloor);
+    if (!floor && !pieces && !walls.length && !straight && !opsIn.length) return this._drawMap();
+    if ((this.draft.cuts || []).length >= LIMIT) {
+      this.host._toast(this._t("p3Limit", { n: LIMIT }));
+      return this._drawMap();
     }
+    const opFix = opsIn.length ? this._openingFix(M, opsIn) : () => {};
+    if (!opFix) return this._drawMap();
     this._edit((m) => {
-      const done = new Set();
-      for (const i of picked) {
-        if (done.has(i)) continue;
-        const chain = this.p3.chainOf(G, i);
-        const whole = chain.length > 1 && chain.every((j) => picked.has(j));
-        if ((m.hide || []).length >= LIMIT) { over = true; break; }
-        m.hide = this.p3.toggleHide(m.hide, G, i, whole);
-        for (const j of whole ? chain : [i]) done.add(j);
-        count += whole ? chain.length : 1;
-      }
+      if (floor || pieces || straight) m.cuts = this.p3.addCut(m.cuts, box, floor);
       for (const i of [...walls].sort((a, c) => c - a)) m.walls = this.p3.removeWall(m.walls, i);
+      opFix(m);
     }, false);
     this.sel = null;
     this.render();
-    this.host._toast(over ? this._t("p3Limit", { n: LIMIT }) : this._t("p3Erased", { count: count + walls.length }));
+    this.host._toast(this._t(floor ? "p3CutFloorDone" : "p3CutDone"));
   }
 
   // ----- Vorschau in 3D -----
@@ -1520,7 +1657,8 @@ export class Plan3dEditUi {
     switch (act) {
       case "tool": {
         const was = this.tool;
-        this.tool = el.dataset.v;
+        const op = el.dataset.v === "op";
+        this.tool = op ? "select" : el.dataset.v;
         if ((was === "crop") !== (this.tool === "crop")) {
           // Beim Wechsel zum oder vom Zuschneiden passt sich der Ausschnitt neu an (ganzer Plan bzw. Modell)
           this._fitted = false;
@@ -1530,9 +1668,10 @@ export class Plan3dEditUi {
         this.drawing = null;
         this.box = null;
         this.linking = null;
-        this.placing = null;
+        this.placing = op ? "op" : null;
         this.scaleDraft = null;
         this.placeLive = null;
+        if (op) this.sel = null;
         if (this.tool !== "select") this.sel = this.tool === "draw" && s?.type === "drawn" ? s : null;
         this.cropLive = null;
         this.render();
@@ -1612,6 +1751,10 @@ export class Plan3dEditUi {
           this.sel = null;
           this._edit((m) => { m.flips = this.p3.setFlip(m.flips, op, 0); m.ops = this.p3.removeOp(m.ops, op.manual); });
         }
+        return true;
+      case "cut-floor":
+        this.cutFloor = !this.cutFloor;
+        this.render();
         return true;
       case "op-add":
         this.placing = this.placing === "op" ? null : "op";

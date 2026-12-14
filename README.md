@@ -4,11 +4,21 @@
 
 <p align="center">Tired of gluing an alarm system together from twenty automations, five helpers and a quiet prayer that nothing restarts at the wrong moment? <b>Alarmageddon is the whole thing in one integration</b>, set up in minutes with an assistant and built to alarm when in doubt.</p>
 
+<p align="center"><a href="https://my.home-assistant.io/redirect/hacs_repository/?owner=Diegofuego871&repository=ha-alarmageddon&category=integration"><img src="https://my.home-assistant.io/badges/hacs_repository.svg" alt="Open your Home Assistant instance and open a repository inside the Marketplace."></a></p>
+
+<p align="center"><a href="https://github.com/Diegofuego871/ha-alarmageddon/blob/main/docs/MANUAL.md"><img src="https://img.shields.io/badge/%F0%9F%93%96%20Manual-2E8B57?style=for-the-badge" alt="Manual" height="36"></a></p>
+
 <p align="center">
-<a href="https://github.com/Diegofuego871/ha-alarmageddon/releases/latest"><img src="https://img.shields.io/github/v/release/Diegofuego871/ha-alarmageddon?style=flat-square&label=version" alt="Version"></a>
-<a href="https://analytics.home-assistant.io/"><img src="https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2FDiegofuego871%2Fha-alarmageddon%2Fmain%2Fbadges%2Finstalls.json&style=flat-square" alt="Active installs"></a>
-<a href="https://github.com/Diegofuego871/ha-alarmageddon/actions/workflows/validate.yml"><img src="https://img.shields.io/github/actions/workflow/status/Diegofuego871/ha-alarmageddon/validate.yml?branch=main&style=flat-square&label=HACS%20%2B%20hassfest" alt="HACS and hassfest"></a>
+<a href="https://hacs.xyz/"><img src="https://img.shields.io/badge/Marketplace-Default-41BDF5.svg" alt="Marketplace Default"></a>
+<a href="https://github.com/Diegofuego871/ha-alarmageddon/releases"><img src="https://img.shields.io/github/v/release/Diegofuego871/ha-alarmageddon?label=release" alt="Latest release"></a>
+<img src="https://img.shields.io/badge/Home%20Assistant-2024.12%2B-41BDF5.svg" alt="Home Assistant 2024.12+">
+<a href="https://analytics.home-assistant.io/custom_integrations.json"><img src="https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2FDiegofuego871%2Fha-alarmageddon%2Fmain%2Fbadges%2Finstalls.json" alt="Active installs (Home Assistant analytics)"></a>
+<a href="https://github.com/Diegofuego871/ha-alarmageddon/blob/main/LICENSE"><img src="https://img.shields.io/github/license/Diegofuego871/ha-alarmageddon?label=licence" alt="Licence: MIT"></a>
+<a href="https://github.com/Diegofuego871/ha-alarmageddon/actions/workflows/tests.yml"><img src="https://img.shields.io/github/actions/workflow/status/Diegofuego871/ha-alarmageddon/tests.yml?branch=main&label=tests" alt="Tests"></a>
+<a href="https://github.com/Diegofuego871/ha-alarmageddon/actions/workflows/validate.yml"><img src="https://img.shields.io/github/actions/workflow/status/Diegofuego871/ha-alarmageddon/validate.yml?branch=main&label=Marketplace%20%2F%20hassfest" alt="Marketplace / hassfest"></a>
 </p>
+
+<p align="center"><a href="https://www.buymeacoffee.com/Diego871" target="_blank"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Buy Me a Coffee" width="217" height="60"></a></p>
 
 <p align="center"><b>English</b> · <a href="https://github.com/Diegofuego871/ha-alarmageddon/blob/main/README.de.md">Deutsch</a></p>
 
@@ -31,7 +41,7 @@
 
 ## Up and running in three steps
 
-1. **Install with HACS.** Open the repository in HACS with the button below, download it and restart Home Assistant. Without the button: HACS → three dots → "Custom repositories" → `https://github.com/Diegofuego871/ha-alarmageddon`, type "Integration".
+1. **Install from the Marketplace.** Alarmageddon is in the default Marketplace (HACS): search for "Alarmageddon" or use the button below, download it and restart Home Assistant. Fallback, if the search does not find it (for example with an old version): HACS → three dots → "Custom repositories" → `https://github.com/Diegofuego871/ha-alarmageddon`, type "Integration".
 2. **Add an alarm system** with the second button, or under Settings → Devices & services → "Add integration" → "Alarmageddon".
 3. **Follow the assistant.** Open "Alarmageddon" in the sidebar; the setup assistant starts by itself and walks you through modes, sensors, code, notifications and alarm actions.
 
@@ -139,6 +149,3 @@ Alarmageddon is not a certified alarm system:
 - **Issues and ideas:** [GitHub Issues](https://github.com/Diegofuego871/ha-alarmageddon/issues).
 - **Deutsch:** [README auf Deutsch](https://github.com/Diegofuego871/ha-alarmageddon/blob/main/README.de.md).
 - **License:** see [LICENSE](https://github.com/Diegofuego871/ha-alarmageddon/blob/main/LICENSE).
-
-<p align="center">Alarmageddon is free. If it keeps your home safe and you would like to say thanks:</p>
-<p align="center"><a href="https://www.buymeacoffee.com/Diego871"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Buy Me a Coffee" width="217" height="60" loading="lazy"></a></p>

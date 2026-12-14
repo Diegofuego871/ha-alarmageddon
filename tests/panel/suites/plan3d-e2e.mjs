@@ -648,6 +648,8 @@ for (const mobile of [false, true]) {
   check(`${tag}: Drehen der Vorschau ändert den Blickwinkel im Entwurf nicht`, !f3.cam, J(f3.cam));
   const ob = await s.ev("const b=r.querySelector('[data-pe=m3-open]').getBoundingClientRect(), p=r.querySelector('.ag-p3-open').getBoundingClientRect(); return { l: b.left - p.left, w: b.width / p.width, fits: b.width >= r.querySelector('[data-pe=m3-open]').scrollWidth - 1 }");
   check(`${tag}: "3D-Modell bearbeiten" linksbündig, halb so breit (oder so breit wie sein Text)`, Math.abs(ob.l) < 1 && ob.w > 0.45 && ob.w < (mobile ? 0.52 : 0.8) && ob.fits, J(ob));
+  // 2.17.0 (Wunsch des Nutzers 2026-12-14): "3D-Modell bearbeiten" steht über der Vorschau, direkt unter den Angaben zum Massstab
+  check(`${tag}: "3D-Modell bearbeiten" steht über der Vorschau`, await s.ev("const b=r.querySelector('[data-pe=m3-open]').getBoundingClientRect(), v=r.querySelector('[data-pe-m3prev]').getBoundingClientRect(), sc=r.querySelector('.ag-pl-m3scale').getBoundingClientRect(); return b.bottom <= v.top && b.top >= sc.bottom"));
   // 2.13.0 (Wunsch des Nutzers 2026-12-12): unter der Fläche "2D | 3D"; in 3D steht statt der Zoom-Leiste nur "Ansicht als Standard festlegen" und legt den Blickwinkel fest
   check(`${tag}: Editor: unter der Fläche die Reiterleiste "2D | 3D"`, await s.ev("return !!r.querySelector('#ag-planedit [data-seg=pedim]') && r.querySelector('#ag-planedit [data-pe=dim].on').dataset.v === '2d'"));
   await s.tap('#ag-planedit [data-pe="dim"][data-v="3d"]');
@@ -780,11 +782,13 @@ for (const mobile of [false, true]) {
   await s.ev("const p=r.host.plan3dEdit; p.draft=JSON.parse(p.base); p.undo=[]; p.redo=[]; p.sel=null; p.render(); return 1");
   await pickTool("erase");
   await holdDrag(bx0, by0, bx1, by1, false);
-  mk = await s.ev("const p=r.host.plan3dEdit; const M=p.model(); return { areas: (p.draft.areas||[]).length, hide: (p.draft.hide||[]).length, hidden: M.pieces.filter((q)=>q.hidden).length, all: M.pieces.length }");
-  check(`${tag}: Fenster: ein Rechteck über viele Stücke in "Entfernen" ist ein Bereich`, mk.areas === 1 && mk.hide === 0 && mk.hidden === mk.all, J(mk));
+  // 2.17.0 (Wunsch des Nutzers 2026-12-14): das Rechteck schneidet genau aus, was darin liegt; was hineinragt, wird zugeschnitten, nie ganz entfernt
+  mk = await s.ev(`const p=r.host.plan3dEdit; const M=p.model(); const c=(p.draft.cuts||[])[0]; const inC=(x,y) => c && x > c[0] + 0.5 && x < c[2] - 0.5 && y > c[1] + 0.5 && y < c[3] - 0.5;
+    const left=M.pieces.flatMap((q) => q.parts || [q]); return { cuts: (p.draft.cuts||[]).length, areas: (p.draft.areas||[]).length, hide: (p.draft.hide||[]).length, inside: left.filter((q) => inC((q.x0+q.x1)/2, (q.y0+q.y1)/2)).length, trimmed: M.pieces.filter((q) => q.parts).length, undo: p.undo.length }`);
+  check(`${tag}: Fenster: ein Rechteck in "Entfernen" schneidet aus (ein Eintrag, nichts bleibt darin, Stücke werden zugeschnitten statt ausgeblendet, ein Schritt)`, mk.cuts === 1 && mk.areas === 0 && mk.hide === 0 && mk.inside === 0 && mk.trimmed > 0 && mk.undo === 1, J(mk));
   await tapAt(500, 729);
-  mk = await s.ev("const p=r.host.plan3dEdit; const M=p.model(); return { areas: (p.draft.areas||[]).length, hidden: M.pieces.filter((q)=>q.hidden).length }");
-  check(`${tag}: Fenster: ein Tipp auf ein Stück im Bereich holt den Bereich zurück`, mk.areas === 0 && mk.hidden === 0, J(mk));
+  mk = await s.ev("const p=r.host.plan3dEdit; const M=p.model(); return { cuts: (p.draft.cuts||[]).length, trimmed: M.pieces.filter((q)=>q.parts).length }");
+  check(`${tag}: Fenster: ein Tipp in den ausgeschnittenen Bereich holt ihn zurück`, mk.cuts === 0 && mk.trimmed === 0, J(mk));
   // Zuschneiden im Fenster (2.6.0): am Griff ziehen, im Rahmen verschieben, ausserhalb neu aufziehen, zurücksetzen; ein Schritt je Geste
   await s.ev("const p=r.host.plan3dEdit; p.draft=JSON.parse(p.base); p.undo=[]; p.redo=[]; p.sel=null; p.tool='select'; p.render(); return 1");
   await pickTool("crop");
@@ -900,10 +904,54 @@ for (const mobile of [false, true]) {
     const corner=px(700-0.4, 500-th*0.8), bg=px(700+th*2+6, 500-th*0.8); p.drawing=null; p._drawMap(); return { corner, bg, th }`);
   check(`${tag}: die Wand ist beim Zeichnen eckig (auch in der Ecke am Ende der Strecke gefüllt, nie ein runder Strich)`, J(sq.corner) !== J(sq.bg), J(sq));
   await pickTool("select");
-  await s.ev("const p=r.host.plan3dEdit; p.sel={type:'drawn', i:0}; p.render(); return 1");
+  // Eigener Ausgangszustand: die Rückgängig-Schritte davor lassen die Wand je nach Gerät an einer anderen Stelle
+  await s.ev("const p=r.host.plan3dEdit; p.draft.walls=[[300,300,500,300,8]]; p.undo=[]; p.redo=[]; p.sel={type:'drawn', i:0}; p.render(); return 1");
+  await s.page.waitForTimeout(200);
   await dragAt(500, 300, 560, 360);
   await s.tap('[data-p3="undo"]');
-  check(`${tag}: Rückgängig stellt das Wandende zurück`, J(await s.ev("return r.host.plan3dEdit.draft.walls[0]")) === J([300, 300, 500, 300, 8]));
+  const wback = await s.ev("const p=r.host.plan3dEdit; return { w: p.draft.walls[0], undo: p.undo.length, redo: p.redo.length, tool: p.tool, sel: p.sel }");
+  check(`${tag}: Rückgängig stellt das Wandende zurück`, J(wback.w) === J([300, 300, 500, 300, 8]), J(wback));
+  // 2.17.0 (Wunsch des Nutzers 2026-12-14): an der gewählten Wand je Längsseite ein eckiger Griff knapp ausserhalb; Ziehen ändert die Dicke, die andere Seite bleibt
+  await s.ev("const p=r.host.plan3dEdit; p.draft.walls=[[300,300,500,300,8]]; p.undo=[]; p.redo=[]; p.sel={type:'drawn', i:0}; p.tool='select'; p.render(); return 1");
+  await s.page.waitForTimeout(200);
+  const grip = (side) => s.ev(`const p=r.host.plan3dEdit; const h=p._sideGrips(p.draft.walls[0]).find((q) => q.side === ${side}); return [h.x, h.y]`);
+  const grips = await s.ev("const p=r.host.plan3dEdit; const off=p._gripOff(); return { at: p._sideGrips(p.draft.walls[0], 0).map((h) => [h.x, h.y]), out: p._sideGrips(p.draft.walls[0]).map((h) => Math.abs(h.y - 300) - 4), off }");
+  check(`${tag}: Dicke: die gewählte Wand hat zwei Griffe, je in der Mitte einer Längsseite, knapp ausserhalb der Wand`, grips.at.length === 2 && grips.at.every(([x]) => x === 400) && grips.at.map(([, y]) => y).sort().join() === "296,304" && grips.out.every((d) => Math.abs(d - grips.off) < 0.01 && d > 0), J(grips));
+  const u0 = await s.ev("return r.host.plan3dEdit.undo.length");
+  let gp = await grip(1);
+  await dragAt(gp[0], gp[1], gp[0], gp[1] + 16);
+  const wt = await s.ev("const p=r.host.plan3dEdit; return { w:p.draft.walls[0], undo:p.undo.length, live:p.live, sel:p.sel, tv:r.querySelector('#ag-pl3d [data-p3-part=\\'tval\\']')?.textContent || '' }");
+  check(`${tag}: Dicke: am unteren Griff 16 nach unten gezogen wird die Wand dicker (8 → 24), die obere Seite (y 296) bleibt, ein Schritt, die Zahl in der Karte folgt`, Math.abs(wt.w[4] - 24) <= 1 && Math.abs(wt.w[1] - wt.w[4] / 2 - 296) <= 1 && wt.w[1] === wt.w[3] && wt.undo === u0 + 1 && !wt.live && wt.sel?.type === "drawn" && /\d/.test(wt.tv), J(wt));
+  gp = await grip(-1);
+  await dragAt(gp[0], gp[1], gp[0], gp[1] - 150);
+  const wmax = await s.ev("return r.host.plan3dEdit.draft.walls[0]");
+  const bottom = wt.w[1] + wt.w[4] / 2;
+  check(`${tag}: Dicke: nie über die grösste Dicke (40), die untere Seite bleibt`, wmax[4] === 40 && Math.abs(wmax[1] + wmax[4] / 2 - bottom) <= 1, J([wt.w, wmax]));
+  gp = await grip(-1);
+  await dragAt(gp[0], gp[1], gp[0], gp[1] + 150);
+  const wmin = await s.ev("return r.host.plan3dEdit.draft.walls[0]");
+  check(`${tag}: Dicke: über die andere Seite hinaus gezogen bleibt die kleinste Dicke (2), nie umgeklappt; die untere Seite bleibt`, wmin[4] === 2 && Math.abs(wmin[1] + 1 - bottom) <= 1, J(wmin));
+  // Auf der Wand selbst angesetzt verschiebt der Finger sie weiter, auch wenn sie gewählt und schmal ist (am Handy fing der Griff das zuerst ab)
+  await dragAt((wmin[0] + wmin[2]) / 2, wmin[1], (wmin[0] + wmin[2]) / 2 + 40, wmin[1]);
+  const wmv = await s.ev("return r.host.plan3dEdit.draft.walls[0]");
+  check(`${tag}: Dicke: eine gewählte schmale Wand lässt sich in der Mitte weiter verschieben (Dicke bleibt)`, Math.abs(wmv[0] - wmin[0] - 40) < 10 && wmv[4] === 2 && wmv[1] === wmin[1], J([wmin, wmv]));
+  await s.ev("const p=r.host.plan3dEdit; while (p.undo.length) p.draft=JSON.parse(p.undo.pop()); p.render(); return 1");
+  check(`${tag}: Dicke: Rückgängig stellt die Wand zurück`, J(await s.ev("return r.host.plan3dEdit.draft.walls[0]")) === J([300, 300, 500, 300, 8]));
+  // 2.17.0 (Meldung und Entscheid des Nutzers 2026-12-14, "ganz leer"): "Entfernen" an einer erkannten Öffnung lässt die Stelle leer, ein zweiter Tipp holt sie zurück
+  await s.ev("const p=r.host.plan3dEdit; p.draft=JSON.parse(p.base); p.undo=[]; p.redo=[]; p.sel=null; p.tool='erase'; p.render(); return 1");
+  await s.page.waitForTimeout(200);
+  const opn = await s.ev("const p=r.host.plan3dEdit; const M=p.model(); const i=M.openings.findIndex((o) => !Number.isInteger(o.manual) && o.kind !== 'wall' && (o.x1 - o.x0) * (o.y1 - o.y0) > 20); const o=M.openings[i]; return { i, kind: o.kind, auto: o.auto, c: [(o.x0 + o.x1) / 2, (o.y0 + o.y1) / 2] }");
+  await tapAt(opn.c[0], opn.c[1]);
+  const gone = await s.ev(`const p=r.host.plan3dEdit; const M=p.model(); const o=M.openings[${opn.i}]; const b=p.p3.boxes(M); const hit=b.filter((q) => !q[8] && q[0] <= ${opn.c[0]} && q[2] >= ${opn.c[0]} && q[1] <= ${opn.c[1]} && q[3] >= ${opn.c[1]}); return { kind: o.kind, kinds: p.draft.kinds, undo: p.undo.length, boxes: hit.length }`);
+  check(`${tag}: Öffnung entfernen: ein Tipp mit "Entfernen" macht die Öffnung leer (kein Quader an der Stelle, ein Schritt)`, gone.kind === "none" && (gone.kinds || []).some((k) => k[2] === "none") && gone.undo === 1 && gone.boxes === 0, J([opn, gone]));
+  await tapAt(opn.c[0], opn.c[1]);
+  const back = await s.ev(`const p=r.host.plan3dEdit; const o=p.model().openings[${opn.i}]; return { kind: o.kind, kinds: p.draft.kinds || [], undo: p.undo.length }`);
+  check(`${tag}: Öffnung entfernen: ein zweiter Tipp holt die erkannte Art zurück (kein Eintrag mehr)`, back.kind === opn.auto && !back.kinds.some((k) => k[2] === "none") && back.undo === 2, J(back));
+  // Farbiger Punkt je Art im Reiter (Vorschlag des Nutzers): dieselbe Farbe wie auf der Karte, "Wand" in der Akzentfarbe
+  await s.ev(`const p=r.host.plan3dEdit; p.tool='select'; p.sel={type:'opening', i:${opn.i}}; p.render(); return 1`);
+  await s.page.waitForTimeout(200);
+  const dots = await s.ev("const d=r.getElementById('ag-pl3d'); const tabs=[...d.querySelectorAll('.ag-p3-kinds [data-p3=kind]')]; const prim=getComputedStyle(d.querySelector('.ag-p3')).getPropertyValue('--ag-primary'); return tabs.map((b) => { const i=b.querySelector('.ag-p3-kdot'); const bb=b.getBoundingClientRect(), ib=i?.getBoundingClientRect(); return { k: b.dataset.v, c: i ? getComputedStyle(i).backgroundColor : '', topRight: !!ib && ib.right <= bb.right && ib.right > bb.right - 20 && ib.top >= bb.top && ib.top < bb.top + 14 }; })");
+  check(`${tag}: jeder Reiter der Art trägt oben rechts einen Punkt; Tür braun, Fenster türkis, Durchgang violett, wie auf der Karte`, dots.length >= 4 && dots.every((x) => x.c && x.topRight) && dots.find((x) => x.k === "door").c === "rgb(154, 91, 44)" && dots.find((x) => x.k === "window").c === "rgb(0, 151, 178)" && dots.find((x) => x.k === "pass").c === "rgb(138, 92, 214)", J(dots));
   // ----- 2.11.0: Hinweis nie auf den Wänden, kleine 3D-Vorschau am Handy, Drehung zur Auswahl, Hinweise zur Erkennung -----
   await s.ev("const p=r.host.plan3dEdit; p.draft=JSON.parse(p.base); p.undo=[]; p.redo=[]; p.sel=null; p.tool='select'; p.pane='map'; p.render(); return 1");
   await s.page.waitForTimeout(300);
@@ -965,7 +1013,26 @@ for (const mobile of [false, true]) {
   await pickTool("erase");
   await dragAt(540, 505, 880, 540);
   e = await ed();
-  check(`${tag}: Fenster: ein Rechteck blendet die Brüstung aus (ein Punkt oder ein Bereich)`, (e.draft.hide || []).length + (e.draft.areas || []).length >= 1 && (await s.ev("const p=r.host.plan3dEdit; const M=p.model(); return M.pieces.some((q)=>q.hidden && q.y0>495 && q.y1<550 && q.x0>530)")), J([e.draft.hide, e.draft.areas]));
+  check(`${tag}: Fenster: ein Rechteck schneidet die Brüstung aus (2.17.0: zugeschnitten statt ausgeblendet)`, (e.draft.cuts || []).length === 1 && (await s.ev("const p=r.host.plan3dEdit; const M=p.model(); return M.pieces.some((q)=>q.parts && q.y0>495 && q.y1<550 && q.x0>530)")), J([e.draft.cuts]));
+  // Ein Stück, das nur zum Teil im Rechteck liegt, bleibt ausserhalb stehen (nie ganz entfernt), in 3D wie auf der Karte (am Kern geprüft: ein Schnitt über die linke Hälfte)
+  const part = await s.ev(`const p=r.host.plan3dEdit; const G=p.geo(); const q=G.pieces.find((x) => x.x1 - x.x0 > 30); if (!q) return null; const i=G.pieces.indexOf(q);
+    const c=[Math.round(q.x0 - 5), Math.round(q.y0 - 5), Math.round((q.x0 + q.x1) / 2), Math.round(q.y1 + 5)]; const M=p.p3.applyFixes(G, { cuts: [c] }); const pc=M.pieces[i];
+    const b=p.p3.boxes(M).filter((x) => x[8] && x[8].p === i); return { parts: pc.parts, boxes: b.length, out: b.every((x) => x[0] >= c[2] - 0.5), keeps: b.some((x) => x[2] >= q.x1 - 0.5) }`);
+  check(`${tag}: Fenster: ein angeschnittenes Stück behält seinen Teil ausserhalb, in 3D liegt nichts davon im Rechteck`, part && part.parts?.length === 1 && part.boxes >= 1 && part.out && part.keeps, J(part));
+  // Loch im Boden (2.17.0, Entscheid des Nutzers: Schalter "Auch den Boden ausschneiden" im Werkzeug "Entfernen", Standard aus)
+  await s.ev("const p=r.host.plan3dEdit; p.sel=null; p.render(); return 1");
+  const fsw = await s.ev("const b=r.querySelector('#ag-pl3d [data-p3=cut-floor]'); return b ? b.getAttribute('aria-checked') : null");
+  check(`${tag}: Loch im Boden: im Werkzeug "Entfernen" steht der Schalter "Auch den Boden ausschneiden", aus`, fsw === "false", J(fsw));
+  await s.tap('#ag-pl3d [data-p3="cut-floor"]');
+  await dragAt(560, 600, 640, 660);
+  const hole = await s.ev("const p=r.host.plan3dEdit; const M=p.model(); const c=(p.draft.cuts||[]).at(-1); const b=p.p3.boxes(M); return { c, holes: b.filter((x) => x[6] === 'hole').length, scene: (p.scene?.boxes || []).some((x) => x.kind === 'hole') }");
+  check(`${tag}: Loch im Boden: das Rechteck trägt die 1 (Boden), boxes() liefert ein Loch, der Zeichner baut es nie als Quader`, hole.c?.length === 5 && hole.c[4] === 1 && hole.holes === 1 && !hole.scene, J(hole));
+  await s.tap('#ag-pl3d [data-p3="cut-floor"]');
+  // "Tür einsetzen" ist ein eigenes Werkzeug der Leiste (Meldung des Nutzers 2026-12-14: der Knopf wurde nicht gefunden)
+  await s.tap('#ag-pl3d [data-p3="tool"][data-v="op"]');
+  const opt = await s.ev("const p=r.host.plan3dEdit; const b=r.querySelector('#ag-pl3d [data-p3=tool][data-v=op]'); return { placing: p.placing, tool: p.tool, on: b.getAttribute('aria-pressed'), sel: r.querySelector('#ag-pl3d [data-p3=tool][data-v=select]').getAttribute('aria-pressed') }");
+  check(`${tag}: "Tür einsetzen" in der Werkzeugleiste schaltet auf das Setzen einer Öffnung (gedrückt, "Auswählen" nicht)`, opt.placing === "op" && opt.tool === "select" && opt.on === "true" && opt.sel === "false", J(opt));
+  await pickTool("select");
   await pickTool("select");
   await tapAt(430, 40);
   e = await ed();
@@ -1011,7 +1078,7 @@ for (const mobile of [false, true]) {
   const off = await s.sim("return window.__planGet().floors[1].model");
   await s.page.waitForTimeout(300);
   a = await st();
-  check(`${tag}: Modell aus: das Stockwerk zeigt 2D, die Korrekturen bleiben gespeichert`, off.on === false && off.walls?.length === 1 && off.hide?.length >= 1 && a.mode === "2d" && !a.canvas, J([off, a]));
+  check(`${tag}: Modell aus: das Stockwerk zeigt 2D, die Korrekturen bleiben gespeichert`, off.on === false && off.walls?.length === 1 && (off.hide?.length >= 1 || off.cuts?.length >= 1) && a.mode === "2d" && !a.canvas, J([off, a]));
   // Am Handy ist der Rahmen in 3D nur so hoch wie das Modell (2.3.0, Bildschirmfoto des Nutzers): ein Plan im Hochformat
   await s.sim(`const f = window.__planGet().floors; f[1].model = { on: true }; f[1].h = 1450; window.__setPlans(f); return 1`);
   await s.ev("return r.host._fetch().then(() => 1)");

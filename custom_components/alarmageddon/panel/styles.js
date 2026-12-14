@@ -3073,6 +3073,9 @@ dialog.ag-dlg#ag-plmark { width: min(560px, calc(100vw - 24px)); }
 .ag-pl-m3legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; }
 .ag-pl-m3legend i.w { background: var(--ag-primary); }
 .ag-pl-m3legend i.d { background: #9a5b2c; }
+/* Farbiger Punkt der Art im Reiter (2.17.0): oben rechts, dieselbe Farbe wie auf der Karte */
+.ag-p3 [data-p3="kind"] { position: relative; }
+.ag-p3-kdot { position: absolute; top: 6px; right: 8px; width: 8px; height: 8px; border-radius: 50%; box-shadow: 0 0 0 1.5px var(--ag-card, #fff); pointer-events: none; }
 .ag-pl-m3legend i.f { background: #0097b2; }
 .ag-pl-m3legend i.p { background: #8a5cd6; }
 .ag-pl-m3legend i.h { background: rgba(140, 146, 156, .35); border: 1px dashed #8a9099; box-sizing: border-box; }
@@ -3114,6 +3117,8 @@ dialog.ag-dlg#ag-plmark { width: min(560px, calc(100vw - 24px)); }
 .ag-p3-card { display: grid; gap: 8px; padding: 12px 14px; }
 .ag-p3-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .ag-p3-lab { width: 84px; flex: none; color: var(--ag-text2); font-size: 13px; }
+.ag-p3-cutfloor { margin-top: 8px; padding: 0; border-top: 0; }
+.ag-p3-tval { display: block; font-size: 12px; font-variant-numeric: tabular-nums; } /* 2.17.0: Dicke der gewählten Wand als Zahl, läuft beim Ziehen mit */
 .ag-p3-title { justify-content: space-between; }
 .ag-p3-title b { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
 .ag-p3-pill { background: var(--ag-primary-soft); color: var(--ag-primary); border-radius: 999px; padding: 3px 10px; font-size: 12px; font-weight: 600; white-space: nowrap; }
@@ -3124,7 +3129,7 @@ dialog.ag-dlg#ag-plmark { width: min(560px, calc(100vw - 24px)); }
 .ag-p3-danger { color: var(--ag-error); }
 .ag-p3-none { margin: 0; }
 .ag-p3-pane { display: grid; grid-template-columns: 1fr 1fr; margin-top: 10px; }
-.ag-p3-tbar { flex: none; display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; padding: 6px 10px; border-top: 1px solid var(--ag-divider); background: var(--ag-card); }
+.ag-p3-tbar { flex: none; display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; padding: 6px 10px; border-top: 1px solid var(--ag-divider); background: var(--ag-card); }
 .ag-p3-tbar > button { border: 0; background: transparent; color: var(--ag-text2); display: grid; justify-items: center; gap: 2px; padding: 6px 0; border-radius: 12px; font: inherit; font-size: 11.5px; font-weight: 600; min-height: 48px; }
 .ag-p3-tbar > button.on { color: var(--ag-primary); background: var(--ag-primary-soft); }
 .ag-pl-m3kind { display: grid; gap: 6px; margin-top: 10px; }

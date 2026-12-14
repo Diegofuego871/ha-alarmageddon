@@ -1606,6 +1606,10 @@ MUTATIONS = [
      '    key = AGAIN_KEYS.get(stage)\n', '    key = AGAIN_KEYS.get(stage, "again")\n', "tests/test_delivery_schedule.py -k never_for_the_push_action"),
     ("Empfangsprüfung 2.15.0: die letzte Stufe wiederholt sich ohne Neubeginn nur bis zu ihrer Wartezeit statt bis zum Ausfall", "delivery.py",
      "            end = begin + (left() if last else waits[stage - 1])", "            end = begin + waits[stage - 1]", "tests/test_delivery.py -k until_the_limit_when_it_is_the_last"),
+    ("Plan 3D 2.17.0: eine von Hand gesetzte Öffnung nimmt die Art \"entfernt\" an", "plans.py",
+     'MODEL_OP_KINDS = ("door", "window", "pass", "slide", "garage")', 'MODEL_OP_KINDS = ("door", "window", "pass", "slide", "garage", "none")', "tests/test_plans.py -k never_placed_as_removed"),
+    ("Plan 3D 2.17.0: ein ausgeschnittenes Rechteck nimmt an fünfter Stelle jeden Wert an (etwa eine Höhe)", "plans.py",
+     " or (len(item) == 5 and (not _int(item[4]) or item[4] != 1)):", ":", "tests/test_plans.py -k cut_out_rectangle"),
     # Eigene Töne nur mit Anmeldung (2.16.0, Prüfung der Einreichung bei HACS)
     ("Eigener Ton 2.16.0: das Vorhören liefert die Datei ohne Anmeldung", "custom_sounds.py",
      '    name = "api:alarmageddon:custom_sound"\n    requires_auth = True', '    name = "api:alarmageddon:custom_sound"\n    requires_auth = False', "tests/test_custom_sounds.py -k only_served_with_authentication"),

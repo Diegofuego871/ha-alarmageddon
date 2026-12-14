@@ -2782,8 +2782,8 @@ export class PlanEditUi {
             <span class="ag-pl-imgnum"><input type="number" inputmode="decimal" data-pe="m3-h" min="${p3.WALL_H_MIN / 100}" max="${p3.WALL_H_MAX / 100}" step="0.05" value="${wallM}" aria-label="${t("pl3dWallH")}"><small aria-hidden="true">m</small></span></div>
           <div class="ag-pl-m3stats" data-pe-part="m3stats">${t("pl3dStats", { walls: st.walls, doors: st.doors, windows: st.windows, passes: st.passes })} · ${t("pl3dHidden", { count: st.hidden })} · ${t("p3DrawnCount", { count: st.drawn })}</div>
           <p class="ag-t2 ag-small ag-pl-m3scale">${t(geo.scaled ? "pl3dScaleManual" : geo.doors ? "pl3dScale" : "pl3dScaleNone", { m: (1000 * geo.mpu).toFixed(1).replace(".", this.host._lang === "de" ? "," : ".") })}</p>
-          ${this.d3 ? "" : chapter(this._t("pl3dPreview"), `<div class="ag-pl-m3prev" data-pe-m3prev></div>`, this._t("pl3dStdHint"))}
-          <div class="ag-p3-open"><button class="ag-btn primary ag-p3-openbtn" data-pe="m3-open" title="${t("p3Open")}" aria-label="${t("p3Open")}">${ic("pencil", 18)}${t(this.host.hasAttribute("narrow") ? "p3OpenShort" : "p3Open")}</button><p class="ag-t2 ag-small">${t("p3OpenHint")}</p></div>`;
+          <div class="ag-p3-open"><button class="ag-btn primary ag-p3-openbtn" data-pe="m3-open" title="${t("p3Open")}" aria-label="${t("p3Open")}">${ic("pencil", 18)}${t(this.host.hasAttribute("narrow") ? "p3OpenShort" : "p3Open")}</button><p class="ag-t2 ag-small">${t("p3OpenHint")}</p></div>
+          ${/* "3D-Modell bearbeiten" steht über der Vorschau (2.17.0, Wunsch des Nutzers 2026-12-14: unter der Vorschau ging er unter) */ ""}${this.d3 ? "" : chapter(this._t("pl3dPreview"), `<div class="ag-pl-m3prev" data-pe-m3prev></div>`, this._t("pl3dStdHint"))}`;
       }
     }
     return `<section class="ag-chap ag-pl-chap" data-pe-part="model3d"><h3 class="ag-chap-t">${t("pl3dTitle")}</h3><p class="ag-chap-h">${t("pl3dHint")}</p>

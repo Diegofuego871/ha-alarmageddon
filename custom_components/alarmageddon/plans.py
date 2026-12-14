@@ -482,7 +482,7 @@ def _floor_view(raw: Any, path: str) -> dict[str, int] | None:
 # startet (`std` "2d", sonst 3D, und der Blickwinkel `cam`: Drehung `a` in Grad, Neigung `t` in Grad, Zoom `z` in Promille), und die Korrekturen als
 # Punkte auf dem Bild: ausgeblendete Wandstücke (`hide`) und Öffnungen mit anderer Art (`kinds`). Punkte statt Nummern, damit eine Korrektur eine neue
 # Erkennung übersteht. Nur ganze Zahlen in Grenzen und Arten aus der Liste, nie ein freier Wert; der Standard wird nie gespeichert.
-MODEL_KINDS = ("door", "window", "pass", "wall", "slide", "garage")  # seit 2.9.0 Schiebetür und Garagentor
+MODEL_KINDS = ("door", "window", "pass", "wall", "slide", "garage", "none")  # seit 2.9.0 Schiebetür und Garagentor, seit 2.17.0 "none" (entfernte Öffnung)
 MODEL_OP_KINDS = ("door", "window", "pass", "slide", "garage")  # von Hand gesetzte Öffnung (2.9.0): nie "wall"
 MODEL_OP_MIN = 6  # kleinste Seite einer von Hand gesetzten Öffnung (Planeinheiten)
 MODEL_SCALE_CM = (10, 10000)  # Länge der Massstab-Strecke in Wirklichkeit (cm)
@@ -493,7 +493,7 @@ MODEL_WALL_H_DEFAULT = 250
 MODEL_CAM_DEFAULT = {"a": -30, "t": 50, "z": 1000}
 MODEL_CAM_RANGES = {"a": (-180, 180), "t": (15, 89), "z": (500, 3000)}
 MODEL_CAM_PAN = 1000  # Blickpunkt höchstens so weit neben der Mitte (Planeinheiten, seit 2.10.0)
-MODEL_KEYS = {"on", "h", "std", "cam", "hide", "kinds", "heights", "walls", "links", "thin", "areas", "crop", "scale", "ops", "flips"}
+MODEL_KEYS = {"on", "h", "std", "cam", "hide", "kinds", "heights", "walls", "links", "thin", "areas", "crop", "scale", "ops", "flips", "cuts"}
 # 2.6.0 (Wunsch des Nutzers 2026-12-11): Zuschnitt des Modells, kleinste Seite in Planeinheiten (wie plan3d.js CROP_MIN)
 MODEL_CROP_MIN = 60
 # 2.3.0 (Entscheide des Nutzers 2026-12-10): eigene Höhe eines Wandstücks, Zugs oder einer gezeichneten Wand in cm, Dicke gezeichneter Wände in
@@ -563,6 +563,17 @@ def _model_area(item: Any, height: int, path: str) -> list[int]:
         raise PlanError("invalid_plan", path)
     if len(item) == 5 and (not _int(item[4]) or not MODEL_PIECE_H[0] <= item[4] <= MODEL_PIECE_H[1]):
         raise PlanError("invalid_plan", path)
+    return list(item)
+
+
+def _model_cut(item: Any, height: int, path: str) -> list[int]:
+    """
+    Ausgeschnittenes Rechteck (2.17.0): [x0, y0, x1, y1] auf dem Bild, nimmt im Modell genau das weg, was darin liegt; nie ohne Fläche.
+    [x0, y0, x1, y1, 1] schneidet auch ein Loch in den Boden (Schalter "Auch den Boden ausschneiden"); nie ein anderer Wert an fünfter Stelle.
+    """
+    if not isinstance(item, list) or len(item) not in (4, 5) or (len(item) == 5 and (not _int(item[4]) or item[4] != 1)):
+        raise PlanError("invalid_plan", path)
+    _model_area(item[:4], height, path)
     return list(item)
 
 
@@ -685,6 +696,7 @@ def _floor_model(raw: Any, height: int, path: str) -> dict[str, Any] | None:
         "areas": _model_area,
         "ops": _model_op,
         "flips": _model_flip,
+        "cuts": _model_cut,
     }
     for key, check in checks.items():
         items = raw.get(key, [])

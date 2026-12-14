@@ -7,6 +7,25 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [2.17.0] - 2026-12-14
+
+### Hinzugefügt
+
+- **3D-Modell: gezeichnete Wand dicker oder dünner ziehen** (Wunsch des Nutzers). Im Fenster "3D-Modell bearbeiten", Werkzeug "Auswählen", trägt die gewählte gezeichnete Wand in der Mitte jeder Längsseite einen eckigen Griff. Ziehen daran ändert die Dicke; die gegenüberliegende Seite bleibt stehen. Die Dicke bleibt zwischen dem kleinsten und dem grössten erlaubten Wert und klappt nie um. Die Karte der Wand zeigt die Dicke als Zahl, auch während des Ziehens. Ein Rückgängig-Schritt je Ziehen.
+- **3D-Modell: jede Art hat einen farbigen Punkt** (Vorschlag des Nutzers). Die Reiter der Art einer Öffnung (Tür, Fenster, Durchgang, Wand, Schiebetür, Garagentor) tragen oben rechts einen Punkt in der Farbe, die die Art auf der Karte hat; "Wand" nimmt die Akzentfarbe. Die Legende unter der Karte bleibt: sie erklärt die Karte, bevor etwas gewählt ist, und nennt auch eigene Höhe, gezeichnete Wände und Ausgeblendetes.
+- **3D-Modell: genau ausschneiden, was in einem Rechteck liegt** (Wunsch des Nutzers). Mit "Entfernen" schneidet ein Rechteck jetzt genau die markierte Fläche aus: Wände, die nur hineinragen, werden zugeschnitten und behalten ihren Teil ausserhalb, nichts ausserhalb des Rechtecks verschwindet. Bisher verschwand jedes Wandstück, dessen Mitte darin lag, ganz, und die übrigen blieben ganz. Der ausgeschnittene Bereich trägt auf der Karte einen rot gestrichelten Rahmen; ein Tipp mit "Entfernen" hinein holt ihn zurück.
+- **3D-Modell: Löcher im Boden** (Wunsch des Nutzers, etwa für eine Treppe). Der Schalter "Auch den Boden ausschneiden" im Werkzeug "Entfernen" (Standard aus) lässt beim nächsten Rechteck auch eine dunkle Öffnung im Boden, damit man sieht, dass es dort offen ist.
+- **3D-Modell: Werkzeug "Tür einsetzen"** (Meldung des Nutzers: der Knopf war kaum zu finden). Eine Tür oder ein Fenster von Hand einsetzen ist jetzt ein eigenes Werkzeug in der Leiste (am Handy unten, "Tür").
+- **Protokoll: Filterpille "Störungen"** (Meldung des Nutzers). Unter "Alle Ereignisse" zeigt eine Pille die Störungen bei scharfer Anlage: ein Sensor, der nicht erreichbar wird oder offen bleibt. Bisher standen sie nur unter "Alle".
+
+### Geändert
+
+- **"3D-Modell bearbeiten" steht über der Vorschau** (Wunsch des Nutzers). Im Kapitel "3D-Modell" des Editors folgt der Knopf jetzt direkt auf den Massstab, über der Vorschau.
+
+### Behoben
+
+- **3D-Modell: eine Öffnung lässt sich entfernen** (Meldung des Nutzers). Im Fenster "3D-Modell bearbeiten" tat das Werkzeug "Entfernen" an einer Öffnung (zum Beispiel einem fälschlich erkannten Durchgang) nichts. Jetzt entfernt ein Tipp sie ganz: an der Stelle steht weder Wand noch Sturz, die Karte zeigt sie grau gestrichelt, ein zweiter Tipp holt die erkannte Art zurück. Ein Rechteck entfernt auch die Öffnungen darin. Eine von Hand gesetzte Öffnung wird gelöscht. Zur Wand schliessen geht wie bisher mit "Auswählen" und der Art "Wand".
+
 ## [2.16.0] - 2026-12-14
 
 ### Sicherheit
@@ -4280,6 +4299,7 @@ Erste Vorabversion: der Kern der Alarmanlage mit Unterstützung für Apple HomeK
 - **Neustart:** Zustand, Verzögerungen und Alarm laufen nach einem Neustart oder beim Ändern der Optionen weiter. Eine Eingangsverzögerung, die während des Neustarts abgelaufen ist, wird zum Alarm. Ein Sensor, der aus "nicht verfügbar" als offen zurückkommt, löst nicht aus.
 - **Sprachen:** Englisch und Deutsch.
 
+[2.17.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.17.0
 [2.16.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.16.0
 [2.15.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.15.0
 [2.14.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.14.0

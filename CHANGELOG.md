@@ -7,6 +7,25 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.17.0] - 2026-12-14
+
+### Added
+
+- **3D model: drag a drawn wall thicker or thinner** (wish of the user). In the window "Edit 3D model", tool "Select", the chosen drawn wall has a square handle in the middle of each long side. Dragging it changes the thickness; the opposite side stays where it is. The thickness stays between the smallest and largest allowed value and never flips over. The card of the wall shows the thickness as a number, also while dragging. One undo step per drag.
+- **3D model: each kind has a coloured dot** (suggestion of the user). The tabs of the kind of an opening (door, window, passage, wall, sliding door, garage door) carry a dot at the top right in the colour the kind has on the map; "Wall" uses the accent colour. The legend below the map stays: it explains the map before anything is chosen and also names own height, drawn walls and hidden parts.
+- **3D model: cut out exactly what lies in a rectangle** (wish of the user). With "Remove", a rectangle now cuts out precisely the area you mark: walls that only reach into it are trimmed and keep their part outside, nothing outside the rectangle disappears. Until now every wall piece whose middle lay inside vanished completely and the others stayed whole. The cut-out area has a red dashed frame on the map; a tap into it with "Remove" brings it back.
+- **3D model: holes in the floor** (wish of the user, for example for a staircase). The switch "Also cut out the floor" in the tool "Remove" (off by default) makes the next rectangle also leave a dark opening in the floor, so you can see that it is open there.
+- **3D model: tool "Insert door"** (report of the user: the button was hard to find). Inserting a door or window by hand is now a tool of its own in the tool bar (on the phone at the bottom, "Door").
+- **Log: filter pill "Faults"** (report of the user). Under "All events" a pill lists the faults while the system is armed: a sensor that becomes unavailable or stays open. Until now they appeared only under "All".
+
+### Changed
+
+- **"Edit 3D model" stands above the preview** (wish of the user). In the chapter "3D model" of the editor the button now follows the scale directly, above the preview.
+
+### Fixed
+
+- **3D model: an opening can be removed** (report of the user). In the window "Edit 3D model" the tool "Remove" did nothing on an opening (for example a passage detected by mistake). Now a tap removes it completely: neither wall nor lintel stands there, the map shows it grey and dashed, and a second tap brings back the detected kind. A rectangle removes the openings inside it too. An opening you placed by hand is deleted. To close an opening into a wall, choose the kind "Wall" with "Select" as before.
+
 ## [2.16.0] - 2026-12-14
 
 ### Security
@@ -4280,6 +4299,7 @@ First pre-release: the alarm core with Apple HomeKit support. The graphical setu
 - **Restart:** state, delays and alarm continue after a restart or when the options change. An entry delay that ran out during the restart becomes an alarm. A sensor that comes back from "unavailable" as open does not trigger.
 - **Languages:** English and German.
 
+[2.17.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.17.0
 [2.16.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.16.0
 [2.15.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.15.0
 [2.14.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.14.0

@@ -1480,7 +1480,8 @@ def test_the_corrections_of_a_3d_model_are_limited() -> None:
 def test_the_kinds_of_openings_are_the_same_in_the_panel_and_on_the_server() -> None:
     source = (Path(pl.__file__).parent / "panel" / "plan3d.js").read_text(encoding="utf-8")
     listed = re.search(r"export const KINDS = \[(.*?)\];", source).group(1)
-    assert tuple(re.findall(r'"([a-z]+)"', listed)) == pl.MODEL_KINDS
+    none = re.search(r'export const NONE = "([a-z]+)";', source).group(1)
+    assert (*re.findall(r'"([a-z]+)"', listed), none) == pl.MODEL_KINDS
     for name, value in (("WALL_H_MIN", pl.MODEL_WALL_H[0]), ("WALL_H_MAX", pl.MODEL_WALL_H[1]), ("WALL_H_DEFAULT", pl.MODEL_WALL_H_DEFAULT)):
         assert re.search(rf"export const {name} = {value};", source), name
     for key, (low, high) in pl.MODEL_CAM_RANGES.items():
@@ -1488,6 +1489,31 @@ def test_the_kinds_of_openings_are_the_same_in_the_panel_and_on_the_server() -> 
     assert all(f"{key}: {value}" in source for key, value in pl.MODEL_CAM_DEFAULT.items())
     assert f"export const PIECE_H = [{pl.MODEL_PIECE_H[0]}, {pl.MODEL_PIECE_H[1]}];" in source
     assert f"export const WALL_T = [{pl.MODEL_WALL_T[0]}, {pl.MODEL_WALL_T[1]}];" in source
+
+
+def test_an_opening_can_be_removed_from_the_3d_model_but_never_placed_as_removed() -> None:
+    """2.17.0 (Entscheid des Nutzers 2026-12-14, "ganz leer"): eine erkannte Öffnung darf "none" tragen, eine von Hand gesetzte nie."""
+    saved = pl.validate_floors([floor(model={"on": True, "kinds": [[200, 300, "none"]]})], {})[0]["model"]
+    assert saved["kinds"] == [[200, 300, "none"]]
+    with pytest.raises(pl.PlanError):
+        pl.validate_floors([floor(model={"on": True, "ops": [[100, 100, 140, 110, "none"]]})], {})
+    with pytest.raises(pl.PlanError):
+        pl.validate_floors([floor(model={"on": True, "kinds": [[200, 300, "gone"]]})], {})
+
+
+def test_a_cut_out_rectangle_is_saved_and_checked() -> None:
+    """2.17.0 (Wunsch des Nutzers 2026-12-14): "Entfernen" mit Rechteck schneidet aus; gespeichert wird nur ein Rechteck mit Fläche im Bild, höchstens MAX_PLAN_MODEL_FIXES."""
+    saved = pl.validate_floors([floor(model={"on": True, "cuts": [[100, 100, 200, 150]]})], {})[0]["model"]
+    assert saved["cuts"] == [[100, 100, 200, 150]]
+    # Mit 1 an fünfter Stelle auch ein Loch im Boden (Schalter "Auch den Boden ausschneiden"); nie ein anderer Wert
+    assert pl.validate_floors([floor(model={"on": True, "cuts": [[100, 100, 200, 150, 1]]})], {})[0]["model"]["cuts"] == [[100, 100, 200, 150, 1]]
+    for bad in ([100, 100, 100, 150], [100, 100, 200], [100, 100, 200, 150, 90], [100, 100, 200, 150, 0], [100, 100, 200, 150, True], [100, 100, 2000, 150], ["a", 1, 2, 3]):
+        with pytest.raises(pl.PlanError):
+            pl.validate_floors([floor(model={"on": True, "cuts": [bad]})], {})
+    with pytest.raises(pl.PlanError) as err:
+        pl.validate_floors([floor(model={"on": True, "cuts": [[1, 1, 5, 5]] * (MAX_PLAN_MODEL_FIXES + 1)})], {})
+    assert err.value.code == "limit_reached"
+    assert "cuts" not in pl.validate_floors([floor(model={"on": True, "cuts": []})], {})[0]["model"]
 
 
 async def test_the_3d_model_is_saved_with_the_plan_and_is_part_of_the_backup(hass: HomeAssistant, hass_ws_client) -> None:

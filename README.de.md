@@ -4,11 +4,21 @@
 
 <p align="center">Genug davon, eine Alarmanlage aus zwanzig Automationen, fünf Helfern und einem leisen Gebet zusammenzukleben, dass nichts im falschen Moment neu startet? <b>Alarmageddon ist das Ganze in einer Integration</b>, in wenigen Minuten mit einem Assistenten eingerichtet und gebaut, um im Zweifel zu alarmieren.</p>
 
+<p align="center"><a href="https://my.home-assistant.io/redirect/hacs_repository/?owner=Diegofuego871&repository=ha-alarmageddon&category=integration"><img src="https://my.home-assistant.io/badges/hacs_repository.svg" alt="Home Assistant öffnen und das Repository im Marketplace zeigen"></a></p>
+
+<p align="center"><a href="https://github.com/Diegofuego871/ha-alarmageddon/blob/main/docs/MANUAL.de.md"><img src="https://img.shields.io/badge/%F0%9F%93%96%20Handbuch-2E8B57?style=for-the-badge" alt="Handbuch" height="36"></a></p>
+
 <p align="center">
-<a href="https://github.com/Diegofuego871/ha-alarmageddon/releases/latest"><img src="https://img.shields.io/github/v/release/Diegofuego871/ha-alarmageddon?style=flat-square&label=Version" alt="Version"></a>
-<a href="https://analytics.home-assistant.io/"><img src="https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2FDiegofuego871%2Fha-alarmageddon%2Fmain%2Fbadges%2Finstalls.json&style=flat-square&label=aktive%20Installationen" alt="Aktive Installationen"></a>
-<a href="https://github.com/Diegofuego871/ha-alarmageddon/actions/workflows/validate.yml"><img src="https://img.shields.io/github/actions/workflow/status/Diegofuego871/ha-alarmageddon/validate.yml?branch=main&style=flat-square&label=HACS%20%2B%20hassfest" alt="HACS und hassfest"></a>
+<a href="https://hacs.xyz/"><img src="https://img.shields.io/badge/Marketplace-Default-41BDF5.svg" alt="Marketplace Default"></a>
+<a href="https://github.com/Diegofuego871/ha-alarmageddon/releases"><img src="https://img.shields.io/github/v/release/Diegofuego871/ha-alarmageddon?label=Release" alt="Neuste Version"></a>
+<img src="https://img.shields.io/badge/Home%20Assistant-2024.12%2B-41BDF5.svg" alt="Home Assistant 2024.12+">
+<a href="https://analytics.home-assistant.io/custom_integrations.json"><img src="https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2FDiegofuego871%2Fha-alarmageddon%2Fmain%2Fbadges%2Finstalls.json&amp;label=aktive%20Installationen" alt="Aktive Installationen (Home-Assistant-Statistik)"></a>
+<a href="https://github.com/Diegofuego871/ha-alarmageddon/blob/main/LICENSE"><img src="https://img.shields.io/github/license/Diegofuego871/ha-alarmageddon?label=Lizenz" alt="Lizenz: MIT"></a>
+<a href="https://github.com/Diegofuego871/ha-alarmageddon/actions/workflows/tests.yml"><img src="https://img.shields.io/github/actions/workflow/status/Diegofuego871/ha-alarmageddon/tests.yml?branch=main&label=Tests" alt="Tests"></a>
+<a href="https://github.com/Diegofuego871/ha-alarmageddon/actions/workflows/validate.yml"><img src="https://img.shields.io/github/actions/workflow/status/Diegofuego871/ha-alarmageddon/validate.yml?branch=main&label=Marketplace%20%2F%20hassfest" alt="Marketplace / hassfest"></a>
 </p>
+
+<p align="center"><a href="https://www.buymeacoffee.com/Diego871" target="_blank"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Buy Me a Coffee" width="217" height="60"></a></p>
 
 <p align="center"><a href="https://github.com/Diegofuego871/ha-alarmageddon/blob/main/README.md">English</a> · <b>Deutsch</b></p>
 
@@ -31,7 +41,7 @@
 
 ## In drei Schritten startklar
 
-1. **Mit HACS installieren.** Das Repository mit dem Knopf unten in HACS öffnen, herunterladen und Home Assistant neu starten. Ohne Knopf: HACS → drei Punkte → "Benutzerdefinierte Repositories" → `https://github.com/Diegofuego871/ha-alarmageddon`, Typ "Integration".
+1. **Aus dem Marketplace installieren.** Alarmageddon steht im Standard-Marketplace (HACS): nach "Alarmageddon" suchen oder den Knopf unten nutzen, herunterladen und Home Assistant neu starten. Rückfall, wenn die Suche es nicht findet (etwa mit einer alten Version): HACS → drei Punkte → "Benutzerdefinierte Repositories" → `https://github.com/Diegofuego871/ha-alarmageddon`, Typ "Integration".
 2. **Alarmanlage hinzufügen** mit dem zweiten Knopf, oder unter Einstellungen → Geräte & Dienste → "Integration hinzufügen" → "Alarmageddon".
 3. **Dem Assistenten folgen.** "Alarmageddon" in der Seitenleiste öffnen; der Einrichtungsassistent startet von selbst und führt durch Modi, Sensoren, Code, Meldungen und Alarmaktionen.
 
@@ -139,6 +149,3 @@ Alarmageddon ist keine zertifizierte Alarmanlage:
 - **Fehler und Ideen:** [GitHub Issues](https://github.com/Diegofuego871/ha-alarmageddon/issues).
 - **English:** [README in English](https://github.com/Diegofuego871/ha-alarmageddon/blob/main/README.md).
 - **Lizenz:** siehe [LICENSE](https://github.com/Diegofuego871/ha-alarmageddon/blob/main/LICENSE).
-
-<p align="center">Alarmageddon ist kostenlos. Wenn es dein Zuhause schützt und du Danke sagen möchtest:</p>
-<p align="center"><a href="https://www.buymeacoffee.com/Diego871"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Buy Me a Coffee" width="217" height="60" loading="lazy"></a></p>
