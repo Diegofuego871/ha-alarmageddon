@@ -207,7 +207,8 @@ export class Plan3dEditUi {
       : `<div class="ag-p3-vp" data-p3-vp style="--p3h:${f.h}"><div data-p3-slot="map"></div>${spinner}${hint}${zoom}</div>`;
     const prevBox = `<div class="ag-p3-prev" data-p3-prev style="aspect-ratio: 1000 / ${f.h}"><div data-p3-slot="prev"></div><span class="ag-p3-tag">${t("p3PrevTag")}</span></div>`;
     const side = `${this._selHtml(M)}${this._detectHtml(M)}${this._legendHtml()}`;
-    const head = `${iconTitle("cube", "on", this._t("p3Title", { floor: f.name }))}`;
+    // Am Handy das Stockwerk in einer eigenen Zeile (2.17.1, Wunsch des Nutzers 2026-12-14: sonst hing der Punkt am Zeilenende)
+    const head = this.narrow ? iconTitle("cube", "on", this._t("p3Open"), f.name) : iconTitle("cube", "on", this._t("p3Title", { floor: f.name }));
     let body;
     if (!this.narrow) {
       const rail = `<div class="ag-pl-rail ag-p3-rail" role="toolbar">${tools.map(([k, icon, label]) => `<button class="ag-iconbtn ${toolOn(k) ? "on" : ""}" data-p3="tool" data-v="${k}" aria-pressed="${toolOn(k)}" title="${t(label)}" aria-label="${t(label)}">${ic(icon, 22)}<span>${t(label)}</span></button>`).join("")}</div>`;

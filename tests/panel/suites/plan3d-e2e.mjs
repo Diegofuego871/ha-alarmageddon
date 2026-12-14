@@ -834,7 +834,7 @@ for (const mobile of [false, true]) {
   const wallAt = await s.ev("const M=r.host.plan3dEdit.model(); const q=M.pieces.filter((x)=>x.x1-x.x0>200&&x.y1-x.y0<30)[0]; return [q.x0, q.y0, q.x1, q.y1]");
   const wy = (wallAt[1] + wallAt[3]) / 2;
   await s.tap('#ag-pl3d [data-p3="tool"][data-v="op"]');
-  check(`${tag}: das Werkzeug "Tür einsetzen" (2.17.0, vorher Knopf in der Karte "Auswahl") schaltet den Modus ein, der Hinweis sagt, was zu tun ist`, await s.ev("const p=r.host.plan3dEdit; return p.placing==='op' && /Wand/.test((r.querySelector('#ag-pl3d .ag-p3-hint, #ag-pl3d .ag-p3-under')||{}).textContent||'')"));
+  check(`${tag}: das Werkzeug "Öffnung einsetzen" (2.17.0, vorher Knopf in der Karte "Auswahl") schaltet den Modus ein, der Hinweis sagt, was zu tun ist`, await s.ev("const p=r.host.plan3dEdit; return p.placing==='op' && /Wand/.test((r.querySelector('#ag-pl3d .ag-p3-hint, #ag-pl3d .ag-p3-under')||{}).textContent||'')"));
   await dragAt(wallAt[0] + 60, wy, wallAt[0] + 150, wy);
   let o9 = await s.ev("const p=r.host.plan3dEdit; const M=p.model(); return { ops:p.draft.ops||[], sel:p.sel, undo:p.undo.length, placing:p.placing, kind: p.sel&&M.openings[p.sel.i]?.kind, manual: p.sel&&M.openings[p.sel.i]?.manual }");
   check(`${tag}: Ziehen entlang der Wand setzt eine Tür quer über die Wand (mindestens 6 Einheiten dick, ganze Zahlen, ein Schritt), sie ist gewählt`, o9.ops.length === 1 && Math.abs(o9.ops[0][0] - (wallAt[0] + 60)) < 8 && Math.abs(o9.ops[0][2] - (wallAt[0] + 150)) < 8 && o9.ops[0][1] <= wallAt[1] && o9.ops[0][3] >= wallAt[3] && o9.ops[0][3] - o9.ops[0][1] >= 6 && o9.ops[0][3] - o9.ops[0][1] <= 30 && o9.ops[0][4] === "door" && o9.ops[0].slice(0, 4).every(Number.isInteger) && o9.undo === 1 && !o9.placing && o9.sel?.type === "opening" && o9.manual === 0, J([o9, wallAt]));
@@ -1038,7 +1038,11 @@ for (const mobile of [false, true]) {
   // "Tür einsetzen" ist ein eigenes Werkzeug der Leiste (Meldung des Nutzers 2026-12-14: der Knopf wurde nicht gefunden)
   await s.tap('#ag-pl3d [data-p3="tool"][data-v="op"]');
   const opt = await s.ev("const p=r.host.plan3dEdit; const b=r.querySelector('#ag-pl3d [data-p3=tool][data-v=op]'); return { placing: p.placing, tool: p.tool, on: b.getAttribute('aria-pressed'), sel: r.querySelector('#ag-pl3d [data-p3=tool][data-v=select]').getAttribute('aria-pressed') }");
-  check(`${tag}: "Tür einsetzen" in der Werkzeugleiste schaltet auf das Setzen einer Öffnung (gedrückt, "Auswählen" nicht)`, opt.placing === "op" && opt.tool === "select" && opt.on === "true" && opt.sel === "false", J(opt));
+  // 2.17.1 (Entscheid des Nutzers 2026-12-14): das Werkzeug heisst "Öffnung" (es setzt jede Art ein), am Handy steht das Stockwerk unter dem Titel, ohne Trennpunkt
+  const nm = await s.ev("const b=r.querySelector('#ag-pl3d [data-p3=tool][data-v=op]'); const h=r.querySelector('#ag-pl3d h3.ag-ttl'); const sub=h.querySelector('.ag-ttl-sub'); const f=r.host.planEdit.floor().name; return { tool: b.textContent.trim(), sub: sub ? sub.textContent : null, text: h.textContent, f, subTop: sub ? sub.getBoundingClientRect().top : 0, mainTop: h.querySelector('span:last-child').getBoundingClientRect().top }");
+  check(`${tag}: das Werkzeug heisst "${mobile ? "Öffnung" : "Öffnung einsetzen"}"`, nm.tool === (mobile ? "Öffnung" : "Öffnung einsetzen"), J(nm.tool));
+  check(`${tag}: Titel des Fensters ${mobile ? "mit dem Stockwerk in einer eigenen Zeile, ohne Punkt" : "in einer Zeile mit Punkt"}`, mobile ? nm.sub === nm.f && !nm.text.includes("·") && nm.subTop > nm.mainTop + 10 : nm.sub === null && nm.text.includes(`· ${nm.f}`), J(nm));
+  check(`${tag}: "Öffnung einsetzen" in der Werkzeugleiste schaltet auf das Setzen einer Öffnung (gedrückt, "Auswählen" nicht)`, opt.placing === "op" && opt.tool === "select" && opt.on === "true" && opt.sel === "false", J(opt));
   await pickTool("select");
   await pickTool("select");
   await tapAt(430, 40);

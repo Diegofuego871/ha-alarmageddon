@@ -12,6 +12,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 ### Changed
 
 - **"Edit 3D model" is right-aligned** (wish of the user). In the chapter "3D model" of the plan editor the button now stands on the right, still half as wide.
+- **3D model: the tool "Insert door" is now "Insert opening"** (on the phone "Opening"; decision of the user). It inserts every kind of opening: door, window, passage, sliding door or garage door.
+- **Window "Edit 3D model" on the phone: the floor stands below the title** (decision of the user). Until now the title wrapped so that its separating dot hung at the end of the first line; on the computer it stays in one line.
 
 ## [2.17.0] - 2026-12-14
 

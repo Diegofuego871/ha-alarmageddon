@@ -1916,6 +1916,7 @@ button.ag-sv-tag.alarm { background: var(--ag-error-soft); color: var(--ag-error
 /* Titel mit dem Symbol des Kapitels (1.66.2, Wunsch des Nutzers 2026-11-19): getönte Kachel wie in der Zeile, etwas grösser */
 h3.ag-ttl { display: flex; align-items: center; gap: 12px; }
 h3.ag-ttl > span:last-child { min-width: 0; overflow-wrap: anywhere; }
+h3.ag-ttl .ag-ttl-sub { display: block; margin-top: 2px; font-size: 14px; font-weight: 400; color: var(--ag-text2); }
 .ag-ttl-av { --ag-tile: 42px; border-radius: 12px; }
 :host([narrow]) .ag-ttl-av { --ag-tile: 38px; }
 .ag-rtrows > .ag-codes, .ag-pop-tools + .ag-codes { margin-top: 0; }
