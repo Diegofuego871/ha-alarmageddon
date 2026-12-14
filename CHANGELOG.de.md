@@ -7,6 +7,28 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [2.17.3] - 2026-12-14
+
+Code-Review der ganzen Integration (Bericht `docs/REVIEW-2026-12-14.md`). Diese Version enthält nur Korrekturen, die kein Verhalten ändern, auf das du dich verlässt, und Sicherheitskorrekturen; offene Punkte, die einen Entscheid brauchen, stehen im Bericht.
+
+### Sicherheit
+
+- **Die Diagnose enthält keine Zugangsdaten aus Aktionen mehr.** Adressen, Passwörter, Tokens, API-Schlüssel und Klickziele, die du in Dienstaufrufen deiner Aktionen eingetragen hast, standen im Klartext im Download der Diagnose (geschwärzt waren nur Code, Hash und Salz).
+- **Zurücksetzen einer Anlage prüft direkt vor der Änderung noch einmal.** Eine Anlage, die während des Wartens (Backup, Einstellungen) scharf wurde, verlor ohne Meldung Sensoren, Codes und Modus. Das Zurücksetzen wartet jetzt auch auf ein laufendes Bearbeiten eines Codes, das sonst gelöschte Codes zurückbrachte.
+- **Ein Backup mit übergrossem Planabbild hält Home Assistant nicht mehr an.** Das Prüfen eines solchen (manipulierten) Abbilds blockierte Home Assistant Sekunden bis Minuten; Abbilder, die grösser sind als jede Aufzeichnung, fallen ungeprüft weg, der Alarm bleibt. Echte Backups sind nie betroffen.
+- **Die Ton-Schleife ohne Anmeldung antwortet bei ungültigen Längen** wie "²" mit "nicht gefunden" statt mit einem Fehler samt Traceback im Log.
+
+### Behoben
+
+- **Der Batterie-Wächter wird auch bei laufenden Meldungen gespeichert.** Bei offenem Panel verschob jede neue Meldung das Schreiben, nach einem Absturz fehlten die glaubwürdigen Batteriestände.
+- **Entfernen eines Codes scheitert nicht mehr**, wenn die gespeicherte Liste einen beschädigten Eintrag enthält.
+- **Panel: keine Dauerschleife mehr im Ruhezustand.** Das Panel mass seine festen Leisten mit jedem Bild (60-mal je Sekunde); die 3D-Ansicht zeichnete bei einem Rauchalarm nach einem Wechsel des Reiters in eine verborgene Fläche weiter; die Plan-Karte fürs Dashboard fragte nach dem Entfernen weiter beim Server nach.
+
+### Geändert
+
+- Tests: mehrere Prüfungen, die nie scheitern konnten, prüfen jetzt wirklich (darunter die Regel "eine Scharfschalt-Routine gilt nie in Eingangsverzögerung oder Alarm" beim Speichern), ein zeitabhängiger Test, den die Mutationsprobe übersah, ist stabil, neue Zeilen in der Mutationsprobe.
+- Toter Code, 24 ungenutzte Panel-Texte je Sprache und ungenutzte Stilregeln entfernt. Beschreibung der Prüfungen nachgeführt.
+
 ## [2.17.2] - 2026-12-14
 
 ### Behoben
@@ -4324,6 +4346,7 @@ Erste Vorabversion: der Kern der Alarmanlage mit Unterstützung für Apple HomeK
 - **Neustart:** Zustand, Verzögerungen und Alarm laufen nach einem Neustart oder beim Ändern der Optionen weiter. Eine Eingangsverzögerung, die während des Neustarts abgelaufen ist, wird zum Alarm. Ein Sensor, der aus "nicht verfügbar" als offen zurückkommt, löst nicht aus.
 - **Sprachen:** Englisch und Deutsch.
 
+[2.17.3]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.17.3
 [2.17.2]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.17.2
 [2.17.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.17.1
 [2.17.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.17.0

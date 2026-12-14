@@ -7,6 +7,28 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.17.3] - 2026-12-14
+
+Code review of the whole integration (report `docs/REVIEW-2026-12-14.md`). This release contains only fixes that change no behaviour you rely on, plus security fixes; open points that need a decision are listed in the report.
+
+### Security
+
+- **Diagnostics no longer contain credentials from actions.** Addresses, passwords, tokens, API keys and click targets that you entered in service calls of your actions appeared in plain text in the diagnostics download (only code, hash and salt were redacted).
+- **Resetting an alarm system checks again right before it changes anything.** An alarm system armed while the reset waited (backup, settings) lost its sensors, codes and mode without a message. The reset now also waits for a code being edited, which could otherwise bring deleted codes back.
+- **A backup with an oversized floor-plan snapshot no longer stalls Home Assistant.** Checking such a (manipulated) snapshot blocked Home Assistant for seconds to minutes; snapshots larger than any recording ever stores are dropped unchecked, the alarm stays. Real backups are never affected.
+- **The sound loop without login answers "not found" for invalid lengths** such as "²" instead of an error with a traceback in the log.
+
+### Fixed
+
+- **Battery guard is saved while reports keep coming.** With the panel open, every new report postponed saving, so after a crash the credible battery levels were lost.
+- **Removing a code no longer fails** when the stored list contains a damaged entry.
+- **Panel: no more busy loop while idle.** The panel measured its sticky bars on every frame (60 times per second); the 3D view kept drawing into a hidden canvas during a smoke alarm after switching tabs; the dashboard plan card kept asking the server after it was removed.
+
+### Changed
+
+- Tests: several checks that could never fail now really check (among them the rule "an arming routine never applies during an entry delay or an alarm" when saving), a time-dependent test the mutation probe missed is stable, new rows in the mutation probe.
+- Removed dead code, 24 unused panel texts per language and unused style rules. Documentation of the checks updated.
+
 ## [2.17.2] - 2026-12-14
 
 ### Fixed
@@ -4324,6 +4346,7 @@ First pre-release: the alarm core with Apple HomeKit support. The graphical setu
 - **Restart:** state, delays and alarm continue after a restart or when the options change. An entry delay that ran out during the restart becomes an alarm. A sensor that comes back from "unavailable" as open does not trigger.
 - **Languages:** English and German.
 
+[2.17.3]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.17.3
 [2.17.2]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.17.2
 [2.17.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.17.1
 [2.17.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.17.0
