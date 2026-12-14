@@ -322,6 +322,8 @@ export class LogUi {
 
   stop() {
     clearTimeout(this._timer);
+    // Der Beobachter der Grafiken hält sonst Flächen fest, die beim Wechsel des Reiters aus dem Dokument fallen (der nächste render meldet neu an)
+    this._wtRo?.disconnect();
     this.seq += 1;
   }
 

@@ -5,7 +5,7 @@
 // (monitor.check_monitors, schemas.MONITORS).
 
 const V = new URL(import.meta.url).search;
-const { ic, esc, txt, fmtDur, MODE_KEY, MODE_ICON, chapter, iconTitle, errText, steadyText, onceBtn, paintOnce, runOnce, volumeSlider } = await import(`./common.js${V}`);
+const { ic, esc, txt, fmtDur, MODE_KEY, chapter, iconTitle, errText, steadyText, onceBtn, paintOnce, runOnce, volumeSlider } = await import(`./common.js${V}`);
 const { loaderHtml, loaderStart } = await import(`./loader.js${V}`);
 
 const ALL_MODES = ["home", "away", "night"];

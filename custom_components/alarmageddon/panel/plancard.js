@@ -291,7 +291,8 @@ class AlarmageddonPlanCard extends HTMLElement {
   async _load() {
     const hass = this._hass;
     const entity = this._config?.entity;
-    if (!hass?.callWS || !entity || this._loading) return;
+    // Eine entfernte Karte fragt nie weiter nach (Review 2026-12-14): der Fehlerzweig einer laufenden Anfrage setzte sonst einen neuen Zeitgeber
+    if (!hass?.callWS || !entity || this._loading || !this.isConnected) return;
     this._loading = true;
     clearTimeout(this._retry);
     try {

@@ -6,7 +6,7 @@
 // Testmeldungen gehen mit dem gespeicherten Stand hinaus.
 
 const V = new URL(import.meta.url).search;
-const { ic, esc, txt, errText, chapter, MODE_KEY, MODE_ICON, onceBtn, paintOnce, runOnce, rowIcon, perModeIcon, volumeSlider, DC, iconTitle, searchField, matchQuery, sensorFilters, sensorKind, sensorArt } = await import(`./common.js${V}`);
+const { ic, esc, txt, errText, chapter, MODE_KEY, MODE_ICON, onceBtn, paintOnce, runOnce, rowIcon, perModeIcon, volumeSlider, iconTitle, searchField, matchQuery, sensorFilters, sensorKind, sensorArt } = await import(`./common.js${V}`);
 
 // Ausnahmen (1.146.0, Ansatz und Entscheide des Nutzers 2026-12-05, Mockup wartung-ausschluss-v1, Variante B): je Wartungsmeldung, die einzelne
 // Sensoren nennt, eine Liste von Sensoren, für die sie nicht hinausgeht. Wie der Server (const.NOTIFY_EXCLUDE_KINDS).

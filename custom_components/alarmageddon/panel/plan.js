@@ -1885,7 +1885,9 @@ export class PlanUi {
   // Ein Bild zeichnen und die Sensoren an ihre Stelle rücken (ohne die Übersicht neu zu zeichnen)
   _draw3d(instant = false) {
     const d = this._d3;
-    if (!this.scene?.ok || !d || !this._d3live) return false;
+    // Nie in eine abgehängte Zeichenfläche zeichnen (Review 2026-12-14): nach einem Wechsel des Reiters lief die Bildfolge bei einem Rauchalarm
+    // mit jedem Bild weiter; mount3d startet sie beim Wiederanhängen selbst
+    if (!this.scene?.ok || !d || !this._d3live || !this.scene.canvas.isConnected) return false;
     const floor = d.floor;
     const dark = this.host.hasAttribute?.("dark");
     const colors = {
