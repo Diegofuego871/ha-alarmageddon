@@ -3617,6 +3617,8 @@ export class PlanEditUi {
         // Zuschneiden (2.13.0): solange das Werkzeug offen ist, zieht jede Geste auf dem Plan den Rahmen; nichts ist gewählt, nichts wird gezeichnet
         this.cropping = !this.cropping;
         if (this.cropping) {
+          // Der Rahmen liegt auf dem flachen Plan (2.17.2, Meldung des Nutzers 2026-12-14: in 3D tat der Knopf nichts Sichtbares)
+          this.d3 = false;
           this.sel = null;
           this.drawing = null;
           this.redraw = null;

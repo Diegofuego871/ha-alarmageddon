@@ -667,6 +667,12 @@ for (const mobile of [false, true]) {
   await s.tap('#ag-planedit [data-pe="dim"][data-v="2d"]');
   check(`${tag}: zurück auf 2D: der flache Plan mit Zoom-Leiste und die Vorschau im Kapitel`, await s.waitFor("return !!r.querySelector('#ag-planedit [data-pe-stage]') && !!r.querySelector('#ag-planedit [data-pe-zoom]') && !!r.querySelector('#ag-planedit [data-pe-m3prev] canvas')", 8000));
 
+  // "Zuschneiden" in 3D (2.17.2, Meldung des Nutzers 2026-12-14: der Knopf tat in 3D nichts Sichtbares): er schaltet auf 2D, der Rahmen erscheint auf dem flachen Plan
+  await s.tap('#ag-planedit [data-pe="dim"][data-v="3d"]');
+  await s.waitFor("return !!r.querySelector('#ag-planedit .ag-pl-m3main canvas')", 8000);
+  await s.tap('#ag-planedit [data-pe="crop-tool"]');
+  check(`${tag}: "Zuschneiden" in 3D schaltet auf den flachen Plan und zeigt den Rahmen`, await s.waitFor("const p=r.host.planEdit; return p.cropping && !p.d3 && !!r.querySelector('#ag-planedit [data-pe-stage]') && !r.querySelector('#ag-planedit .ag-pl-m3main') && r.querySelector('#ag-planedit [data-pe=dim].on')?.dataset.v === '2d'", 4000));
+  await s.tap('#ag-planedit [data-pe="crop-tool"]');
   // ----- Fenster "3D-Modell bearbeiten" (2.3.0, Mockup plan-3d-v2, Variante A) -----
   await s.tap('[data-pe="m3-open"]');
   check(`${tag}: das Fenster öffnet über dem Plan-Editor, die Karte ist bereit`, await s.waitFor("return !!r.querySelector('#ag-pl3d[open] canvas.ag-p3-map') && r.host.plan3dEdit.geoState()==='ready'", 8000));

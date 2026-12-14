@@ -7,6 +7,12 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.17.2] - 2026-12-14
+
+### Fixed
+
+- **Plan editor: "Crop" did nothing visible in 3D** (report of the user). With the plan switched to "3D" under the surface, the button "Crop" in the chapter "Plan image" turned the tool on, but the frame lies on the flat plan and stayed hidden. The button now switches to 2D and shows the frame, like the other tools.
+
 ## [2.17.1] - 2026-12-14
 
 ### Changed
@@ -4318,6 +4324,7 @@ First pre-release: the alarm core with Apple HomeKit support. The graphical setu
 - **Restart:** state, delays and alarm continue after a restart or when the options change. An entry delay that ran out during the restart becomes an alarm. A sensor that comes back from "unavailable" as open does not trigger.
 - **Languages:** English and German.
 
+[2.17.2]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.17.2
 [2.17.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.17.1
 [2.17.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.17.0
 [2.16.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.16.0
