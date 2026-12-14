@@ -1528,6 +1528,10 @@ MUTATIONS = [
      "    # Einstellungen scharf wurde, verliert nie still Sensoren, Codes oder Modus. Bis dahin lagen Assistent und Plan (beide mit `await`)\n    # zwischen der letzten Prüfung und den Optionen\n    if entry.runtime_data.controller.state != AlarmControlPanelState.DISARMED:",
      "    # Einstellungen scharf wurde, verliert nie still Sensoren, Codes oder Modus. Bis dahin lagen Assistent und Plan (beide mit `await`)\n    # zwischen der letzten Prüfung und den Optionen\n    if False:",
      "tests/test_reset_system.py -k armed_while"),
+    ("Routine: Scharfschalten in Eingangsverzögerung oder Alarm wird beim Speichern angenommen (Review 2026-12-14)", "routines.py",
+     '        if action != "off" and states & {"pending", "triggered"}:\n            raise vol.Invalid("arming never applies during an entry delay or an alarm")',
+     '        if False:\n            raise vol.Invalid("arming never applies during an entry delay or an alarm")',
+     "tests/test_routines.py -k never_saved_for_an_entry_delay"),
     # ----- Voreinstellungen gezielt anwenden (1.91.0, Wunsch des Nutzers 2026-11-25): gewählte Sensoren je Anlage -----
     ("Voreinstellungen gezielt: eine unbekannte oder nicht geladene Anlage wird angenommen", "websocket_api.py",
      "    if any(entry_id not in loaded for entry_id in chosen):", "    if False:", "tests/test_presets_apply.py -k unloaded"),

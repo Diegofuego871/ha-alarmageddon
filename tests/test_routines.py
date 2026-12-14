@@ -349,8 +349,8 @@ async def test_routine_never_triggers_another_via_own_entities(hass: HomeAssista
         _rule("away", _times("25:00")),
         _rule("away", {"type": "schedule", "times": [{"time": "08:00", "days": []}]}),
         _rule("away", _times("08:00"), states=()),
-        _rule("away", _times("08:00"), states=("armed", "pending")),  # Scharfschalten nie in der Eingangsverzögerung
-        _rule("away", _times("08:00"), states=("triggered",)),
+        _rule("away", _times("08:00"), states=("armed", "pending"), unsafe=True),  # Scharfschalten nie in der Eingangsverzögerung, auch mit Bestätigung
+        _rule("away", _times("08:00"), states=("triggered",), unsafe=True),
         _rule("off", _times("08:00"), states=("armed",), unsafe=False),  # Deaktivieren in einem laufenden Zustand ohne Bestätigung
         _rule("away", _times("08:00"), states=("disarmed", "armed"), unsafe=False),  # jeder Zustand ausser "deaktiviert" braucht die Bestätigung, auch beim Scharfschalten
         _rule("away", _times("08:00"), states=("arming",), unsafe=False),
@@ -367,6 +367,17 @@ async def test_save_routines_rejects_invalid(hass: HomeAssistant, hass_ws_client
     client = await hass_ws_client(hass)
     result = await _ws(client, type="alarmageddon/save_system", entry_id=entry.entry_id, routines=[rule])
     assert result["success"] is False, rule
+    assert not entry.options.get("routines")
+
+
+@pytest.mark.parametrize("action", ["away", "home", "night"])
+@pytest.mark.parametrize("states", [("pending",), ("triggered",), ("armed", "pending")])
+async def test_arming_routines_are_never_saved_for_an_entry_delay_or_an_alarm(hass: HomeAssistant, hass_ws_client, action: str, states: tuple) -> None:
+    """Review 2026-12-14: die Prüfung beim Speichern greift auch mit Bestätigung (bis dahin lehnte die fehlende Bestätigung zuerst ab)."""
+    entry = await setup_alarm(hass)
+    client = await hass_ws_client(hass)
+    result = await _ws(client, type="alarmageddon/save_system", entry_id=entry.entry_id, routines=[_rule(action, _times("08:00"), states=states, unsafe=True)])
+    assert result["success"] is False and result["error"]["code"] == "invalid_routines", result
     assert not entry.options.get("routines")
 
 
