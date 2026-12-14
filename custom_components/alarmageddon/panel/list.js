@@ -485,7 +485,6 @@ export class ListUi {
 
   viewDialogHtml() {
     const seg = (key, items) => `<div class="ag-seg small" data-seg="view-${key}">${items.map(([v, label, icon]) => `<button data-list="vset" data-key="${key}" data-value="${v}" class="${this.view[key] === v ? "on" : ""}">${icon ? ic(icon, 20) : ""}<span>${esc(this._t(label))}</span></button>`).join("")}</div>`;
-    // Spalten und Angaben: Schalter und Pfeile zum Umordnen, je Gerät (Handy, Desktop) eigene Einstellung
     // Spalten und Angaben: Schalter links, rechts der Greifer zum Umordnen (1.132.0, Wunsch des Nutzers 2026-12-03: ziehen statt Pfeile; mit der
     // Tastatur die Pfeiltasten am Greifer). Je Gerät (Handy, Desktop) eigene Einstellung
     const rows = (set) => this.view[set].map(([k, on]) => `<div class="ag-colrow" data-col-row data-set="${set}" data-key="${k}"><span>${esc(this._t(COL_LABEL[k]))}</span>
@@ -539,7 +538,7 @@ export class ListUi {
       <div class="ag-t2 ag-small ag-namesnote">${txt(this._t("viewNamesAll"))}</div>`);
   }
 
-  // Kapitel "Standardansicht" (1.131.0): ganz unten im Fenster; die Erklärung steht hinter dem runden Info-Knopf, damit es wenig Text braucht
+  // Kapitel "Standardansicht" (1.131.0): ganz unten im Fenster; die Erklärung steht in der aufklappbaren Zeile unter dem Titel (seit 1.132.1)
   _homeHtml() {
     const home = this.view.home;
     const t = (k) => esc(this._t(k));

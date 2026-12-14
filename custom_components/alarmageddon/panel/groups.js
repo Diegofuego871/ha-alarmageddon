@@ -54,7 +54,7 @@ const dlSplit = (sec) => (sec >= 86400 && sec % 86400 === 0 ? { value: sec / 864
 const DL_AUTO_COUNT = 20;
 const dlCountFine = (c) => !c.repeat.enabled || !c.expert || dlCountOk(c.repeat);
 const dlCountOk = (r) => !r.enabled || (Number.isInteger(r.count) && r.count >= 1 && r.count <= 500);
-export const short = (service) => String(service || "").replace(/^notify\./, "");
+const short = (service) => String(service || "").replace(/^notify\./, "");
 
 export class GroupsUi {
   constructor(host) {

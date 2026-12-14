@@ -1009,10 +1009,9 @@ export class SensorsUi {
   _refreshApplyRow() {
     const box = this._inWizard() ? this.host._content?.querySelector(".ag-wz-presets") : this.host._root.getElementById("ag-presets");
     const row = box?.querySelector(".ag-papplyrow");
+    // Die Zeile steht immer da (seit 1.91.1, _applyRowHtml liefert immer HTML). Gerechnet wird auch ohne Zeile: _applyChosen räumt dabei die Wahl auf
     const html = this._applyRowHtml();
-    if (row && html) row.outerHTML = html;
-    else if (row) row.remove();
-    else if (html) box?.querySelector(".ag-dlg-err")?.insertAdjacentHTML("beforebegin", html);
+    if (row) row.outerHTML = html;
   }
 
   // Fenster öffnen: alle vorgewählt, ausser es gibt schon eine Wahl ("Auswahl ändern")

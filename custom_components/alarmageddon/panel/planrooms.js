@@ -29,16 +29,16 @@ export const ROOMS = {
   EDGE_MIN: 24, // eine gerade Kante des Raums ab dieser Länge (Planeinheiten) wird eine Kante der Form
   POCKET: 0.08, // ein kleiner Raum (unter diesem Anteil des grössten), der sein Rechteck schlecht füllt, ist eine Türtasche
   POCKET_FILL: 0.72,
-  PEAK_SHARE: 0.35,
+  PEAK_SHARE: 0.35, // ein Raum, dessen grösster Kreis kleiner ist als dieser Anteil des mittleren Raums, ist eine Türtasche oder ein Rest unter einer Treppe
   OPEN: 3, // jeder Raum wird mit diesem Halbmesser (Zellen) geöffnet: schmale Zipfel durch nicht geschlossene Lücken fallen weg
   LONG: 80, // ... ausser langen geraden Linien (Planeinheiten): dünne Innenwände neben dicken Aussenwänden bleiben Wände, Türflügel (kürzer) nicht
   THICK: 3, // sind die Wände mindestens so dick (Zellen), fallen dünne Striche weg: Türbögen, Türflügel, Schraffuren, Möbel, Schrift
   GAP: 250, // Lücken in einer geraden Wand bis zu dieser Breite (Planeinheiten) werden geschlossen: Türen und Fenster
-  RUN_THIN: 10,
+  RUN_THIN: 10, // ... wenn die Wand auf beiden Seiten der Lücke mindestens so lang ist (Zellen; bei dicken Wänden das Doppelte der Wanddicke)
   DOOR_HITS: 0.85, // Tür: so viele Punkte des Viertelkreises (15 bis 75 Grad) müssen auf einem Strich liegen
-  DOOR_EMPTY: 0.3,
-  DOOR_MIN: 20, // kleinere Bögen (Halbmesser in Planeinheiten) sind keine Tür: Möbel, Schrift, Zeichen // ... und höchstens so viele Punkte auf dem inneren Kreis (0,6 Halbmesser): eine Schraffur oder ein dunkler Fleck ist keine Tür
-  SMALL: 80, // freistehende Striche, die in keine Richtung länger sind (Planeinheiten), fallen weg: Schrift, Zahlen, kleine Zeichen // ... wenn die Wand auf beiden Seiten der Lücke mindestens so lang ist (Zellen; bei dicken Wänden das Doppelte der Wanddicke) // ein Raum, dessen grösster Kreis kleiner ist als dieser Anteil des mittleren Raums, ist eine Türtasche oder ein Rest unter einer Treppe
+  DOOR_EMPTY: 0.3, // ... und höchstens so viele Punkte auf dem inneren Kreis (0,6 Halbmesser): eine Schraffur oder ein dunkler Fleck ist keine Tür
+  DOOR_MIN: 20, // kleinere Bögen (Halbmesser in Planeinheiten) sind keine Tür: Möbel, Schrift, Zeichen
+  SMALL: 80, // freistehende Striche, die in keine Richtung länger sind (Planeinheiten), fallen weg: Schrift, Zahlen, kleine Zeichen
   GROW: 40, // jede gerade Kante wächst bis zur Wand, höchstens so weit (Planeinheiten): was ein Fenster oder eine Tür an Fläche abgeschnitten hat, kommt zurück
   GROW_BLOCK: 0.1, // eine Kante wächst nicht weiter, sobald mehr als dieser Anteil ihrer Länge auf Wand oder einen anderen Raum trifft
   SIMPLIFY: 3, // Toleranz der Vereinfachung eines Umrisses (Planeinheiten)

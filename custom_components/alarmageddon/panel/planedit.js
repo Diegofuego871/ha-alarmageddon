@@ -1,4 +1,4 @@
-// Plan bearbeiten (1.112.0): Stockwerke anlegen und ordnen, ein Planbild hochladen, Sensoren setzen, Räume als Rechteck oder Vieleck zeichnen.
+// Plan bearbeiten (1.112.0): Stockwerke anlegen und ordnen, ein Planbild hochladen, Sensoren setzen, Bereiche und Zonen als Rechteck oder freie Form zeichnen.
 // Das Fenster (#ag-planedit) arbeitet an einem Entwurf: erst "Speichern" schickt den ganzen Plan an den Server (alarmageddon/save_plans), der ihn
 // vollständig prüft. Abbrechen und Escape fragen bei offenen Änderungen. Neben dem Zeigen und Ziehen gibt es das Steuerkreuz: Pfeile, die den
 // gewählten Sensor, die gewählte Ecke oder das Fadenkreuz in kleinen Schritten bewegen (Handy: Finger verdecken die Stelle, die man trifft).
@@ -95,7 +95,7 @@ const framePoints = ({ x0, y0, x1, y1 }) => {
 const CROP_MIN = 60; // Zuschnitt des Planbilds (2.13.0): kleinste Seite, wie MODEL_CROP_MIN im Server
 const CROP_HANDLES = ["nw", "n", "ne", "e", "se", "s", "sw", "w"]; // in der Reihenfolge von framePoints
 const FRAME_MIN = 10; // ein Rahmen wird nie schmaler oder niedriger (Planeinheiten) und klappt nie um
-const PLACEABLE = /^(?:binary_sensor|sensor|lock)\./; // lock seit 1.149.0 (Schlösser als reine Anzeige); // seit 1.128.0 auch Messwerte der Anlagen (Wunsch des Nutzers 2026-12-03)
+const PLACEABLE = /^(?:binary_sensor|sensor|lock)\./; // seit 1.128.0 auch Messwerte der Anlagen (Wunsch des Nutzers 2026-12-03), seit 1.149.0 Schlösser (reine Anzeige)
 
 // ----- Bild vorbereiten (im Browser) -----
 
@@ -747,9 +747,6 @@ export class PlanEditUi {
     this._applyView();
   }
 
-  // "Ansicht fixieren" im Editor: der Ausschnitt, den man hier mit Zoom und Verschieben eingestellt hat, wird zur Ansicht dieses Stockwerks.
-  // Seit 1.119.0 (Wunsch des Nutzers 2026-12-03) für alle Geräte und Nutzer: er steht im Plan (`view`, Promille), ist ein Schritt des Entwurfs
-  // (Rückgängig, zählt als Änderung) und gilt nach "Speichern". Was dieses Gerät mit dem Schloss selbst gemerkt hatte, fällt weg.
   // Der Ausschnitt der Fläche als Ansicht des Stockwerks (in Tausendsteln, wie gespeichert); null = der ganze Plan
   _keepTarget(f) {
     const fit = this._fit;
@@ -781,6 +778,9 @@ export class PlanEditUi {
     if (btn.disabled !== off) btn.disabled = off;
   }
 
+  // "Ansicht fixieren" im Editor: der Ausschnitt, den man hier mit Zoom und Verschieben eingestellt hat, wird zur Ansicht dieses Stockwerks.
+  // Seit 1.119.0 (Wunsch des Nutzers 2026-12-03) für alle Geräte und Nutzer: er steht im Plan (`view`, Promille), ist ein Schritt des Entwurfs
+  // (Rückgängig, zählt als Änderung) und gilt nach "Speichern". Was dieses Gerät mit dem Schloss selbst gemerkt hatte, fällt weg.
   keepView() {
     const f = this.floor();
     const target = this._keepTarget(f);
@@ -1287,15 +1287,11 @@ export class PlanEditUi {
     if (g.kind === "empty" && !g.moved && this.tool === "select") {
       this.sel = null;
     }
-    if (g.kind === "corner" && f) this._normalise(f);
     if (g.kind === "mark" && f && this.sel?.kind === "mark") this._adopt(f, this.sel.e);
     if ((g.kind === "corner" || g.kind === "room" || g.kind === "frame") && g.moved && f) this._adoptInto(f, this._selRoom());
     this._pushUndo(g.before);
     this.render();
   }
-
-  // Doppelte Punkte hintereinander gibt es nicht (der Server fasst sie zusammen); hier wird nichts verworfen, die Ecke bleibt, wo sie ist
-  _normalise() {}
 
   _soon() {
     if (this._raf) return;
@@ -2623,7 +2619,7 @@ export class PlanEditUi {
         title="${esc(x.name)}" aria-label="${esc(x.name)}">${x.num}</button>`).join("");
     }
     // Beim Neuzeichnen ist die alte Form schon weg (seit 1.118.0, Wunsch des Nutzers 2026-12-02): nur in der Anzeige, der Entwurf
-    // behält den Raum bis "Fertig"; "Abbrechen" zeigt ihn wieder
+    // behält den Raum bis "Übernehmen" (bis 1.168.0 "Fertig"); "Abbrechen" zeigt ihn wieder
     const shown = this.redraw ? { ...f, rooms: f.rooms.filter((r) => r.id !== this.redraw) } : f;
     // Ausgeschlossene Sensoren der gewählten Form tragen einen gestrichelten Ring (1.174.0)
     const selOut = new Set(this.sel?.kind === "room" ? outOf(f.rooms.find((r) => r.id === this.sel.id)) : []);
@@ -2863,20 +2859,6 @@ export class PlanEditUi {
     const busy = sc.draw({ cam: this._m3cam, grow: 1, walls: "front", cap: 0, top: this._m3top || 0, box: this._m3box, colors: { side: "rgb(238, 241, 245)", top: "rgb(74, 80, 89)", edge: "rgb(143, 152, 164)", glass: "rgb(30, 136, 229)", stem: "rgb(120, 120, 120)" }, stems: [] });
     if (busy && !this._m3raf) this._m3raf = requestAnimationFrame(() => { this._m3raf = 0; this._m3draw(); });
     this._paintKeep3d();
-  }
-
-  _css(name, fallback) {
-    try {
-      const probe = document.createElement("span");
-      probe.style.display = "none";
-      probe.style.color = `var(${name}, ${fallback})`;
-      this.dlg.appendChild(probe);
-      const c = getComputedStyle(probe).color;
-      probe.remove();
-      return c || fallback;
-    } catch {
-      return fallback;
-    }
   }
 
   // Das Modell ist fertig gerechnet (plan.geo): neu zeichnen, wenn das Fenster offen ist
@@ -3159,7 +3141,7 @@ export class PlanEditUi {
       <div class="ag-pl-shown ag-t2"><span>${esc(this._t("plShownOf", { n: shown, total: items.length }))}</span>${r.kind !== "all" ? `<button type="button" class="ag-link" data-pe="rm-kind" data-v="all">${esc(this._t("plKindReset"))}</button>` : ""}</div>${info}`;
   }
 
-  // Beschriftung des Raums auf dem Plan: Schalter und Lage (Mitte, oben, unten, links, rechts)
+  // Beschriftung des Raums auf dem Plan: Schalter und Lage (oben, Mitte, unten, frei gesetzt; links und rechts gibt es seit 1.141.0 nicht mehr)
   _roomLabelHtml(room) {
     const t = (k) => esc(this._t(k));
     const r = { label: room.label || "center", size: LABEL_SIZES.includes(room.size) ? room.size : "" };
@@ -3330,14 +3312,12 @@ export class PlanEditUi {
         this.renderForm();
         return true;
       case "fl-sug": {
-        const dlg = this.host._root.getElementById("ag-plfloor");
         const name = this._suggest()[Number(el.dataset.i)];
         this.form.name = name;
         this.form.problem = "";
         if (!this.form.shortTouched) this.form.short = this._shorts()[Number(el.dataset.i)] || "";
         this.renderForm();
         this._focus("#ag-plfloor [data-pe=fl-name]");
-        void dlg;
         return true;
       }
       case "step":

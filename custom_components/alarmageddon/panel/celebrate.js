@@ -2,7 +2,7 @@
 // Mockup docs/mockups/einrichtung-fertig-v1/ Variante F). Die sieben Striche des Fortschritts lösen sich, wirbeln zur Mitte und werden zum
 // Schild, der Haken zeichnet sich, eine Welle in Schildform dehnt sich einmal aus, das Schild fliegt klein vor den Titel und bleibt dort stehen.
 // Nur CSS-Animationen (@keyframes), keine Web-Animations-API: sie läuft auch in Umgebungen, die nur CSS abspielen. Läuft einmal je Aufruf der Seite,
-// hält nie etwas auf (pointer-events: none, endet von selbst nach TOTAL_MS) und fehlt bei "Bewegung reduzieren" ganz (das Schild steht sofort da).
+// hält nie etwas auf (pointer-events: none, endet von selbst nach TOTAL_MS) und läuft seit 1.106.0 auch bei "Bewegung reduzieren" (Wunsch des Nutzers).
 
 // Pause nach dem Haken, bevor die Welle beginnt (Wunsch des Nutzers 2026-11-28): der Text "Die Anlage ist bereit" steht so lange lesbar da
 const HOLD = 700;

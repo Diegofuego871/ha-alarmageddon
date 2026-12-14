@@ -633,7 +633,6 @@ export class MonitorUi {
     return `<div class="ag-card ag-rttree"><div class="ag-rtghead">${this._opSeg("", tree.op)}</div>${items || `<div class="ag-t2 ag-rtnone">${esc(this._t("monTreeEmpty"))}</div>`}${add("")}</div>`;
   }
 
-  // Einheit der Rückkehr-Spanne: die des ersten Messwerts der Regel
   // Darstellung: eine von zehn Farben oder keine (Standard); die Karte der Regel färbt sich damit per Verlauf ein
   _colorsHtml() {
     const cur = this.form.color || "";
@@ -641,6 +640,7 @@ export class MonitorUi {
     return `<div class="ag-swatches" role="radiogroup" aria-label="${esc(this._t("monAppearance"))}">${sw("", this._t("monColorNone"), "")}${COLORS.map(([hex, key]) => sw(hex, this._t(`monColor_${key}`), `style="--sw:${hex}"`)).join("")}</div>`;
   }
 
+  // Einheit der Rückkehr-Spanne: die des ersten Messwerts der Regel
   _marginUnit() {
     const leaf = this._leaves().find((l) => l.kind === "value" && l.entity_id);
     return leaf ? this.unitOf(leaf.entity_id) : "";

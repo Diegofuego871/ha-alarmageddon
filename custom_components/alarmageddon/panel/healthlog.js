@@ -409,21 +409,6 @@ export class HealthLogView extends SensorView {
     return this._svg(W, H, s, this._t("hlChartBeat"));
   }
 
-  // Grüne Strecken eines Abschnitts: vom Beginn des Protokolls bis jetzt, ohne die Lücken
-  _okSpans(d, a, b) {
-    const from = Math.max(a, ms(d.since));
-    const to = Math.min(b, ms(d.now));
-    if (to <= from) return [];
-    const out = [];
-    let cur = from;
-    for (const [ga, gb] of this._gaps(d).filter(([ga, gb]) => gb > from && ga < to).sort((p, q) => p[0] - q[0])) {
-      if (ga > cur) out.push([cur, ga]);
-      cur = Math.max(cur, gb);
-    }
-    if (to > cur) out.push([cur, to]);
-    return out;
-  }
-
   // Der Tag eines Zeitpunkts als Zeile (Tage über den Kalender, nicht über 24 Stunden: ein Tag der Zeitumstellung hat 23 oder 25)
   _dayIndex(days) {
     const index = new Map(days.map((day, i) => [day.toDateString(), i]));

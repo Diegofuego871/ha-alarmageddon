@@ -12,7 +12,7 @@ const [
   { ic, esc, txt, fmtDur, fitCtl, keepAboveKeyboard, credibleBattery, MODE_ICON, MODE_KEY, ARMED, DC, GONE, POLL_MS, SOFT_MS, WS_TIMEOUT_MS, errText, isConnectionError, LOW_BATTERY, copyBtn, copyValue, chapter, iconTitle, dangerTitle, askHtml, bkAboutBody, accentColor, motionColor, MOTION_FALLBACK, accentGrid, volumeClamp, volumePaint },
   { ListUi }, { SensorsUi }, { SystemUi }, { ActionsUi }, { NotifyUi }, { LogUi }, { SensorView }, { loaderHtml, loaderStart }, { filePicked }, { SelfTestUi }, { HealthCheckUi }, { HealthLogView }, { WizardUi }, { GroupsUi }, { PlanUi }, { PlanEditUi }, { ReplayUi }, { installSeg }, { Plan3dEditUi },
 ] = await Promise.all(["strings", "styles", "common", "list", "sensors", "system", "actions", "notify", "log", "sensorview", "loader", "customsounds", "selftest", "healthcheck", "healthlog", "wizard", "groups", "plan", "planedit", "replay", "seg", "plan3dedit"].map((name) => import(`./${name}.js${V}`)));
-/** Nach so langer Abwesenheit startet das Panel wieder auf der Übersicht (Merkzettel für Reiter und Unterreiter) */
+/** Nach so langer Abwesenheit kehrt das Panel zur Standardansicht zurück, ausser sie ist "Letzte Seite merken" (Merkzettel für Reiter und Unterreiter) */
 const AWAY_MS = 10 * 60 * 1000; // nach so langer Abwesenheit gilt die Standardansicht (1.131.0; bis 1.130.0 eine halbe Stunde, immer zur Übersicht)
 // Knopf des Einrichtungsassistenten im Kopf (1.71.0): der Zauberstab schwingt einmal, so lange nach dem Erscheinen (Wunsch des Nutzers: "nach 5 Sekunden")
 // Hauptreiter in der Kopfleiste (2.1.0, Wunsch des Nutzers 2026-12-09, Mockup kopf-reiter-v1, Variante A "Einsaugen"): sobald die Reiter beim Scrollen
@@ -396,8 +396,8 @@ class AlarmageddonPanel extends HTMLElement {
     }
   }
 
-  // Wo der Benutzer zuletzt war (Reiter, Unterreiter, Auslöser der Aktionen) gilt nur eine halbe Stunde: wer danach zurückkommt, sieht die
-  // Übersicht. Gemerkt wird die Zeit, zu der das Panel zuletzt sichtbar war (Eigenschaft des Browsers, nicht des Servers).
+  // Wo der Benutzer zuletzt war (Reiter, Unterreiter, Auslöser der Aktionen) gilt nur AWAY_MS lang: wer danach zurückkommt, sieht die
+  // Standardansicht (1.131.0). Gemerkt wird die Zeit, zu der das Panel zuletzt sichtbar war (Eigenschaft des Browsers, nicht des Servers).
   _awayLong() {
     const seen = Number(this._loadPref("seen", 0));
     return seen > 0 && Date.now() - seen > AWAY_MS;
@@ -1950,7 +1950,8 @@ class AlarmageddonPanel extends HTMLElement {
   }
 
   // Zurücksetzen auf Werkseinstellungen (1.93.0, Wunsch des Nutzers 2026-11-26): Warnung, auf Wunsch vorher ein Backup ("Vor Reset · Zeit"), dann der Server.
-  // Kein Namenseintippen wie beim Löschen: die Anlage selbst bleibt, nur ihre Einstellungen gehen, und ein Backup holt sie zurück.
+  // Wie beim Löschen muss man den Namen der Anlage eintippen, danach fragt _confirm noch einmal (1.98.0); die Anlage selbst bleibt, nur ihre
+  // Einstellungen gehen, und ein Backup holt sie zurück.
   // "Was ist im Backup?" zum Aufklappen, im Fenster zum Zurücksetzen unter dem Schalter "Vorher ein Backup erstellen" (Wunsch des Nutzers 2026-11-28):
   // derselbe Text und dasselbe Element wie im Fenster "Backups anzeigen" (`systemUi._bkAbout`), hier ohne gemerkten Zustand (immer zu beim Öffnen)
   _bkAboutHtml() {

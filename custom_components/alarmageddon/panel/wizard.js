@@ -1,6 +1,6 @@
 // Einrichtungsassistent (1.69.0, Wunsch und Entscheide des Nutzers 2026-11-19, 20:43 und 21:05; Mockups docs/mockups/einrichtungsassistent-v1/).
 // Erscheint einmal je Anlage (Zustand im Server, settings.wizard_payload), führt durch Modi, Sensoren, Zuordnung und Eingang, Code (freiwillig),
-// Meldungen, Alarmaktionen und, wenn passende Sensoren da sind, die Überwachung. Kein eigener Editor: die Schritte nutzen die Entwürfe und das
+// Meldungen, Alarmaktionen und, wenn sie im Schritt "Modi" eingeschaltet ist, die Überwachung (seit 1.181.0). Kein eigener Editor: die Schritte nutzen die Entwürfe und das
 // Speichern der Reiter (SystemUi, SensorsUi, NotifyUi, ActionsUi), "Zuordnung", "Alarmaktionen" und "Überwachung" zeigen die echten Ansichten
 // der Reiter, eingebettet (das Panel zeichnet sie in this.host._view, hier der Platz .ag-wz-slot). Eine Änderung am Editor gilt so auch hier.
 // "Weiter" speichert den Schritt; der Server merkt sich den Schritt, damit es nach "Später" genau dort weitergeht.

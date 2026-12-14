@@ -8,10 +8,10 @@ const { ic, esc, txt, errText, iconTitle, MODE_KEY, matchQuery, searchField } = 
 // Liste "Geprüft" (Wunsch des Nutzers 2026-11-19): Gruppen in dieser Reihenfolge; Entitäten nach ihrer Rolle, dazu Aktionen und Empfänger
 const CHECKED_GROUPS = [["entity", "sensor"], ["entity", "watch"], ["entity", "output"], ["entity", "player"], ["entity", "trigger"], ["service", ""], ["recipient", ""]];
 
-// Befunde, die einen Alarm verhindern oder stumm machen können: rot statt gelb
 // Symbol je Art des Befunds (Liste im Fenster und Marken an den Karten der Aktionen)
 const CODE_ICON = { entity_missing: "close", entity_unavailable: "offline", service_missing: "script", recipient_missing: "bell", no_recipients: "bellOff", sound_missing: "tone",
       no_url: "speaker", rule_damaged: "alert", system_not_loaded: "shieldOff", step_failed: "alert", healthcheck_missing: "heartPulse", step_hung: "timer", notify_failed: "bellOff", start_failed: "powerOff", backup_failed: "archive", ping_failed: "heartPulse", group_member_missing: "peopleGroup", group_empty: "peopleGroup", delivery_failed: "signal", delivery_overdue: "timer" };
+// Befunde, die einen Alarm verhindern oder stumm machen können: rot statt gelb
 const RED_CODES = new Set(["system_not_loaded", "start_failed", "no_recipients", "no_url", "group_empty"]);
 
 export class SelfTestUi {
@@ -282,7 +282,6 @@ export class SelfTestUi {
   _red(p) {
     if (RED_CODES.has(p.code)) return true;
     if (p.code === "entity_missing" && p.role === "sensor") return true;
-    if (p.code === "start_failed") return true;
     // Was den Alarm selbst betrifft (nicht im Test)
     return ["entity_missing", "entity_unavailable", "step_failed", "healthcheck_missing"].includes(p.code) && (p.places || []).some((x) => x.list === "alarm" && !x.test);
   }

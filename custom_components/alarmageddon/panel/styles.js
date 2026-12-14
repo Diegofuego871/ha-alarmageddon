@@ -2203,7 +2203,7 @@ h3.ag-ttl .ag-ttl-sub { display: block; margin-top: 2px; font-size: 14px; font-w
 :host([narrow]) .ag-hctable td.ag-acts { flex: 1 1 100%; width: auto; padding: 0 12px 12px; }
 :host([narrow]) .ag-hctable tr:last-child td.ag-acts { border-bottom: 0; }
 :host([narrow]) .ag-hcbtns { gap: 14px; margin-top: 0; }
-/* Sechs Knöpfe (mit "Alarm senden") passen mit dem kleineren Abstand noch in die Zeile; sonst bricht sie um, nie über den Rand (1.73.0) */
+/* Ab sechs Knöpfen gilt der kleinere Abstand, damit sie noch in die Zeile passen; sonst bricht sie um, nie über den Rand (1.73.0; "Alarm senden" gibt es seit 1.77.0 nicht mehr) */
 :host([narrow]) .ag-hcbtns { flex-wrap: wrap; }
 :host([narrow]) .ag-hcbtns:has(> :nth-child(6)) { gap: 6px; }
 /* Formular eines Dienstes */

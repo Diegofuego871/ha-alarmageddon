@@ -1,10 +1,10 @@
 // HealthCheck (1.65.0, Wunsch und Entscheide des Nutzers 2026-11-18): Lebenszeichen an externe Dienste (bis zu 5, für alle Anlagen), verwaltet in
 // einem Fenster wie Töne, Routinen und Codes. Generisch (Entscheid des Nutzers 21:54): je Eintrag URL, Fehler-Zusatz und Abstand, keine Auswahl
 // des Anbieters. Für bekannte Dienste schlägt das Panel den Zusatz vor (`suggest`); der Nutzer hat immer das letzte Wort: ein Vorschlag füllt das
-// Feld nur, solange es niemand berührt hat, sonst steht er als "Übernehmen" daneben. Die URL steht ganz in der Tabelle (Entscheid des Nutzers).
+// Feld nur, solange es niemand berührt hat, sonst steht er als "Übernehmen" daneben. Die URL steht ganz im Formular (Entscheid des Nutzers).
 // Sofort gespeichert (WebSocket healthcheck_save/_delete), nicht Teil des Entwurfs der Seite. Testknöpfe je Zeile: "Fehler senden", "OK senden".
-// Seit 1.66.0 hat jeder Eintrag einen Namen (Pflichtfeld, Wunsch des Nutzers 2026-11-19); in der Liste steht der Name, die URL darunter gekürzt
-// (ganz im Tooltip und im Formular). Ein Intervall je Eintrag, kein eigenes bei scharfer Anlage (Entscheid des Nutzers 2026-11-19: der Selbsttest
+// Seit 1.66.0 hat jeder Eintrag einen Namen (Pflichtfeld, Wunsch des Nutzers 2026-11-19); in der Liste steht der Name, darunter seit 1.160.0
+// der letzte erfolgreiche Aufruf statt der URL (die Suche findet die URL weiter). Ein Intervall je Eintrag, kein eigenes bei scharfer Anlage (Entscheid des Nutzers 2026-11-19: der Selbsttest
 // prüft dann öfter, und findet er etwas, geht der Fehler sofort hinaus). Knöpfe der Zeile in Kreisen wie bei Routinen und Tönen (`.ag-wf-btns`), auf dem Handy in einer
 // eigenen Zeile unter dem Eintrag (Wunsch des Nutzers 2026-11-19). Seit 1.68.0 als erster Knopf "Protokoll" (healthlog.js, Wunsch des Nutzers: an der
 // eingekreisten Stelle links von "Fehler senden").

@@ -21,7 +21,7 @@ const RANK = { na: 0, s1: 2, s2: 3, s3: 4, fail: 5 };
 const CACHE_MS = 30000;
 const HOUR = 3600000;
 const DAY = 24 * HOUR;
-export const short = (service) => String(service || "").replace(/^notify\./, "");
+const short = (service) => String(service || "").replace(/^notify\./, "");
 // Art eines Ausgangs: nicht erreicht, nicht prüfbar, sonst die Stufe, mit der es geklappt hat. Ein Test sieht aus wie jede Prüfung (Wunsch des Nutzers 2026-11-29: man will in der Grafik sehen, welche Stufe getestet wurde)
 const kindOf = (result, stage) => (result === "failed" ? "fail" : result === "na" ? "na" : `s${Math.min(3, Math.max(1, stage || 1))}`);
 // Auffällig: nicht erreicht oder erst mit einer späteren Stufe (2 oder 3) bestätigt

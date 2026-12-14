@@ -1,5 +1,5 @@
-// Plan der Übersicht (1.112.0): dritte Ansicht neben Liste und Karten. Stockwerke mit Planbild, Sensoren an ihrem Platz, Räume als Flächen, die bei
-// offenem Fenster, offener Tür oder Bewegung orange werden und bei Alarm und Gefahrmeldern rot. Der Plan ist nur Anzeige: er löst nie etwas aus.
+// Plan der Übersicht (1.112.0): dritte Ansicht neben Liste und Karten. Stockwerke mit Planbild, Sensoren an ihrem Platz, Bereiche und Zonen als
+// Flächen, die bei offenem Fenster, offener Tür oder Bewegung in der Akzentfarbe leuchten und bei Alarm und Gefahrmeldern rot. Der Plan ist nur Anzeige: er löst nie etwas aus.
 // Dieses Modul zeichnet die Ansicht und die Bausteine der Fläche (stageHtml), die das Bearbeiten (planedit.js) mitnutzt; die Daten kommen vom Server
 // (alarmageddon/data, "plans"), das Bild lädt das Panel mit der Anmeldung von Home Assistant (hass.fetchWithAuth) und zeigt es als blob-Adresse:
 // die Adresse des Bildes verlangt einen Administrator, ein Grundriss ist vertraulich.
@@ -641,9 +641,6 @@ export class PlanUi {
     return fh <= H ? `left:0;top:0;width:100%;height:${((fh / H) * 100).toFixed(3)}%` : `left:${((100 - (H / fh) * 100) / 2).toFixed(3)}%;top:0;width:${((H / fh) * 100).toFixed(3)}%;height:100%`;
   }
 
-  // Höhe des Rahmens während der Bewegung (seit 1.188.1): sie gleitet mit der Lage vom gewählten Stockwerk zum Ziel, statt beim Umschalten zu springen
-  // (bis 1.188.0 sprang bei unterschiedlich hohen Plänen alles unter dem Plan um einige Pixel). Nach dem Umschalten steht das alte Stockwerk eine
-  // ganze Breite entfernt: die Höhe ist dann noch die alte und gleitet mit der Feder zur neuen.
   // Standbild der 3D-Ansicht eines Stockwerks, wenn es in 3D gezeigt würde (null: der flache Plan)
   _snapOf(f) {
     const s = f && this._snaps.get(f.id);
@@ -668,6 +665,9 @@ export class PlanUi {
     }
   }
 
+  // Höhe des Rahmens während der Bewegung (seit 1.188.1): sie gleitet mit der Lage vom gewählten Stockwerk zum Ziel, statt beim Umschalten zu springen
+  // (bis 1.188.0 sprang bei unterschiedlich hohen Plänen alles unter dem Plan um einige Pixel). Nach dem Umschalten steht das alte Stockwerk eine
+  // ganze Breite entfernt: die Höhe ist dann noch die alte und gleitet mit der Feder zur neuen.
   _swFrameH(floor = this.current()) {
     const h = this._swH(floor);
     if (!this._swOn()) return h;
@@ -846,9 +846,8 @@ export class PlanUi {
     // Nur der Anzeigename (1.136.0, Wunsch des Nutzers 2026-12-04; bis 1.135.x stand der Name des Sensors klein darunter): wer den Namen von Home
     // Assistant sucht, findet ihn mit "Öffnen" im Kopf der Sensoransicht
     const shown = mk.name || r.name;
-    const real = "";
     return `<div class="ag-pl-tip ${flip}" data-pv="tip" role="dialog" aria-label="${esc(shown)}" style="left:${(fx * 100).toFixed(2)}%;top:${(fy * 100).toFixed(2)}%">
-      <div class="ag-pl-tiphead"><span class="ag-av ${cls}">${ic(r.gone ? "offline" : icon, 18)}</span><span class="ag-pl-tipname"><b>${esc(shown)}</b>${real}</span>
+      <div class="ag-pl-tiphead"><span class="ag-av ${cls}">${ic(r.gone ? "offline" : icon, 18)}</span><span class="ag-pl-tipname"><b>${esc(shown)}</b></span>
       <button class="ag-iconbtn" data-pv="tip-close" title="${t("close")}" aria-label="${t("close")}">${ic("close", 18)}</button></div>
       ${rows.join("")}${viewer ? "" : `${this._tipRulesHtml(r.id)}<button class="ag-btn primary" data-act="more" data-entity="${esc(r.id)}" data-pv-tipopen>${t("plTipOpen")}</button>`}</div>`;
   }

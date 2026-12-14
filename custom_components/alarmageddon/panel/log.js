@@ -498,7 +498,7 @@ export class LogUi {
   }
 
   // Grafik des Vorfalls (seit 1.146.0): Zeitachse an runden Zeiten, Werteachse links, die Grenze rot gestrichelt mit Schild, die Linie orange,
-  // solange der Wert ausserhalb liegt, der Vorfall (und frühere im Zeitraum) als Band; darüber die Wahl des Zeitraums. Nur bei Messwerten.
+  // solange der Vorfall läuft (seit 1.148.0), der Vorfall (und frühere im Zeitraum) als Band; darüber die Wahl des Zeitraums. Nur bei Messwerten.
   // Beschriftungen stehen als HTML über der Grafik (die Grafik selbst wird in die Breite gezogen, Text darin würde verzerrt).
   _watchChart(w) {
     if (w.kind !== "value") return "";
@@ -533,7 +533,7 @@ export class LogUi {
   }
 
   // Seite der Grenze, auf der der Wert "ausserhalb" ist: zwei Grenzen = ausserhalb des Bereichs; eine = über oder unter ihr, je nach dem Wert
-  // beim Auslösen (der Vorfall kennt die Art der Regel nicht)
+  // beim Auslösen. Nur noch Rückfall: seit 1.148.0 kennt der Vorfall die Art der Grenze (`op`), ältere Vorfälle nicht
   _watchSide(w, limits) {
     if (limits.length >= 2) return "outside";
     const first = Number((w.samples || [])[0]?.[1]);

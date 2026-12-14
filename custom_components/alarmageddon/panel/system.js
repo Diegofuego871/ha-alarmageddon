@@ -1,5 +1,5 @@
-// Konfiguration › Anlage: Modi, Verzögerungen, Verhalten bei offenen Sensoren, Zeitplan (Entwurf mit "Speichern");
-// dazu Codes pro Person und Sicherung (sofort).
+// Konfiguration › Anlage: Modi, Nachalarm, Zeiten, Routinen, Selbsttest-Abstand, automatisches Backup, Akzentfarbe (Entwurf mit "Speichern");
+// dazu Codes pro Person, eigene Töne und Backups (sofort).
 // Dieselben Schlüssel wie der Optionsdialog von HA (WebSocket alarmageddon/save_system). Seit 1.89.0 (Wunsch des Nutzers 2026-11-25) steht alles aus
 // dem Optionsdialog auch hier. Einen Hauptcode gibt es seit 1.90.0 nicht mehr (Entscheid des Nutzers "Abschaffen"): nur noch Codes pro Person.
 
@@ -691,9 +691,6 @@ export class SystemUi {
     if (!dlg.open) dlg.showModal();
   }
 
-  // Anlage löschen (1.32.0): ganz unten, roter Textknopf; die Warnung kommt im Dialog. Nur bei deaktivierter Anlage (der Server prüft es auch).
-  // Einrichtungsassistent (1.69.0, Wunsch des Nutzers 2026-11-19): kleines Kapitel vor "Anlage löschen". Zustand und Knopf zum Starten; ist er
-  // nicht fertig, geht es mit "Fortsetzen" beim gemerkten Schritt weiter, "Von vorn" beginnt beim Willkommen (alles wie konfiguriert vorgewählt)
   // Akzentfarbe der Anlage (1.75.0; seit 1.76.0 wie Töne, Codes und Backups: eine Zeile mit Symbol und Knopf, die Auswahl im eigenen Fenster, Wunsch des
   // Nutzers 2026-11-22). Das Fenster ändert nur den Entwurf der Seite ("Übernehmen"), gespeichert wird mit "Speichern" der Seite; die Farbe zeigt sich
   // schon im Fenster als Vorschau
@@ -740,6 +737,8 @@ export class SystemUi {
       <div class="ag-dlg-btns"><button type="button" class="ag-btn" data-sys="acc-cancel">${esc(t("cancel"))}</button><button type="button" class="ag-btn primary" data-sys="acc-apply">${ic("check", 18)}${esc(t("accApply"))}</button></div></div>`);
   }
 
+  // Einrichtungsassistent (1.69.0, Wunsch des Nutzers 2026-11-19): kleines Kapitel vor "Anlage löschen". Zustand und Knopf zum Starten; ist er
+  // nicht fertig, geht es mit "Fortsetzen" beim gemerkten Schritt weiter, "Von vorn" beginnt beim Willkommen (alles wie konfiguriert vorgewählt)
   _wizardHtml() {
     const s = this.system;
     const w = s.wizard || { state: "done", step: "welcome" };
@@ -760,6 +759,7 @@ export class SystemUi {
       <div class="ag-settx"><b>${esc(status)}</b><small>${txt(this._t("wzChapterText"))}</small></div><div class="ag-btnrow">${btns}</div></div></div>`, this._t("wzChapterHint"));
   }
 
+  // Anlage löschen (1.32.0): die Warnung kommt im Dialog. Nur bei deaktivierter Anlage (der Server prüft es auch).
   // Danger Zone (seit 1.93.0, Wunsch des Nutzers 2026-11-26): "Zurücksetzen" und "Anlage löschen" in einem roten Rahmen. Der Titel heisst in jeder Sprache
   // "Danger Zone" (dzTitle, nicht übersetzt). Beides nur bei deaktivierter Anlage, das prüft der Server ebenso.
   _deleteHtml() {
@@ -1369,7 +1369,6 @@ export class SystemUi {
       this.bkAboutOpen = !el.closest("details")?.open;
       return true;
     }
-    // Automatische Sicherung: Schalter und Abstand gelten sofort (wie die Sicherung selbst), nicht als Entwurf der Seite
     if (act === "bk-sort") {
       const cur = this.bkSort || { key: "date", dir: "desc" };
       this.bkSort = { key: el.dataset.key, dir: cur.key === el.dataset.key ? (cur.dir === "asc" ? "desc" : "asc") : ["date", "size"].includes(el.dataset.key) ? "desc" : "asc" };

@@ -138,11 +138,13 @@ export class Plan3dEditUi {
     const before = json(this.draft);
     fn(this.draft);
     this._tidy();
-    if (json(this.draft) === before) return;
+    if (json(this.draft) === before) return false;
     this.undo.push(before);
     if (this.undo.length > UNDO_MAX) this.undo.shift();
     this.redo = [];
     if (render) this.render();
+    // Rückgabe: hat sich der Entwurf geändert? Wer nur bei unverändertem Entwurf selbst zeichnen muss, zeichnet so nie doppelt
+    return true;
   }
 
   _tidy() {
@@ -271,7 +273,6 @@ export class Plan3dEditUi {
   _selHtml(M) {
     const t = (k, v) => esc(this._t(k, v));
     const s = this.sel;
-    const f = this.floor();
     const wallCm = this.draft.h || this.p3.WALL_H_DEFAULT;
     let inner = "";
     if (this.tool === "crop") {
@@ -359,7 +360,6 @@ export class Plan3dEditUi {
         <div class="ag-p3-btns"><button class="ag-btn ${this.linking ? "on" : ""}" data-p3="link-pick">${ic("crosshairs", 18)}${t("p3LinkPick")}</button><button class="ag-btn" data-p3="link-none" ${manual && manual.length === 1 ? "disabled" : ""}>${ic("close", 18)}${t("p3LinkClear")}</button>
         <button class="ag-btn" data-p3="link-auto" ${manual ? "" : "disabled"}>${ic("refresh", 18)}${t("p3LinkReset")}</button></div>`;
     }
-    void f;
     return chapter(this._t("p3Sel"), `<div class="ag-card ag-p3-card" data-p3-part="sel">${inner}</div>`);
   }
 
@@ -819,7 +819,7 @@ export class Plan3dEditUi {
         g.fillText(text, mx, my);
       }
     }
-    this._drawPlace(g, acc, px);
+    this._drawPlace(g, px);
     this._drawCrop(g, acc, px);
     // Gedrückt gehalten: ein Ring zeigt, dass Ziehen jetzt markiert
     if (this._g?.hold && !this.box) {
@@ -1061,7 +1061,8 @@ export class Plan3dEditUi {
       const live = this.live;
       this.live = null;
       if (cancel || !live) return this.render();
-      return this._edit((m) => { m.walls = live.walls; }) ?? this.render();
+      if (!this._edit((m) => { m.walls = live.walls; })) this.render();
+      return;
     }
     if (cancel) {
       this.box = null;
@@ -1176,7 +1177,7 @@ export class Plan3dEditUi {
   }
 
   // Massstab-Strecke und die Strecke, die gerade gezogen wird
-  _drawPlace(g, acc, px) {
+  _drawPlace(g, px) {
     const M = this.model();
     const line = (p0, p1, label) => {
       g.strokeStyle = "#e65100";
@@ -1224,7 +1225,6 @@ export class Plan3dEditUi {
         g.setLineDash([]);
       }
     }
-    void acc;
   }
 
   // ----- Zuschneiden (2.6.0, Wunsch des Nutzers 2026-12-11) -----

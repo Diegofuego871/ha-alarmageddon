@@ -588,8 +588,9 @@ export class NotifyUi {
     this.saving = true;
     this.renderFoot();
     try {
-      // "healthcheck": die Form aus 1.68.0 (zwei feste Meldungen); seit 1.69.0 nie mehr gesendet (der Server nimmt sie nicht mehr an)
-      const { selftest_minutes: _off, selftest_minutes_armed: _on, selftest_hours: _hours, selftest_hours_armed: _armed, healthcheck: _old, ...notify } = this.draft;
+      // Die Abstände des Selbsttests gehören dem Kapitel HealthCheck (siehe oben). Ältere Schlüssel (selftest_hours*, "healthcheck" aus 1.68.0) liefert
+      // der Server nie mehr (settings.valid_notify), der Entwurf entsteht nur aus seinen Daten
+      const { selftest_minutes: _off, selftest_minutes_armed: _on, ...notify } = this.draft;
       const result = await h._hass.callWS({ type: "alarmageddon/save_notify", notify });
       if (h._data) h._data.notify = result?.notify || JSON.parse(JSON.stringify(this.draft));
       this._empty().clear();

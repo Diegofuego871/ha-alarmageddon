@@ -197,10 +197,6 @@ const RAW = {
     <g mask="url(#ag-vs)"><path fill="currentColor" transform="translate(0 -1.2) scale(.92)" d="M12,9A3,3 0 0,0 9,12A3,3 0 0,0 12,15A3,3 0 0,0 15,12A3,3 0 0,0 12,9M12,17A5,5 0 0,1 7,12A5,5 0 0,1 12,7A5,5 0 0,1 17,12A5,5 0 0,1 12,17M12,4.5C7,4.5 2.73,7.61 1,12C2.73,16.39 7,19.5 12,19.5C17,19.5 21.27,16.39 23,12C21.27,7.61 17,4.5 12,4.5Z"/></g>
     <g transform="translate(17.6 17.6) scale(.56) translate(-12 -12)"><path fill="currentColor" d="M15,9H5V5H15M12,19A3,3 0 0,1 9,16A3,3 0 0,1 12,13A3,3 0 0,1 15,16A3,3 0 0,1 12,19M17,3H5C3.89,3 3,3.9 3,5V19A2,2 0 0,0 5,21H19A2,2 0 0,0 21,19V7L17,3Z"/></g>`,
 };
-// Eine eingestellte Zeit (Sekunden) einheitlich anzeigen: unter 60 s in Sekunden, ab 60 s in Minuten und Sekunden, ab 1 h mit Stunden;
-// Teile, die null sind, entfallen ("2 min", "1 min 30 s", "1 h 5 min"). Die Kürzel sind in Deutsch und Englisch gleich.
-// Akzentfarbe je Anlage (1.75.0, Wunsch des Nutzers 2026-11-21, Auswahl wie im Device Panel). "ha" folgt der Farbe des Home-Assistant-Themes (kein Wert);
-// dieselben Schlüssel wie der Server (const.ACCENTS). Die Farbe gilt überall dort, wo das Panel sein Blau (--ag-primary) nutzt.
 // Eigene Töne nur mit Anmeldung (2.16.0, Prüfung der Einreichung bei HACS): das Panel holt die Datei mit seiner Anmeldung und spielt sie als
 // blob-Adresse (wie die Planbilder), mitgelieferte Töne direkt. Der Aufrufer gibt die blob-Adresse mit dropSoundSrc wieder frei.
 export const CUSTOM_SOUND_PATH = "/alarmageddon_custom/";
@@ -225,6 +221,8 @@ export const stopSound = (audio) => {
   }
   dropSoundSrc(src);
 };
+// Akzentfarbe je Anlage (1.75.0, Wunsch des Nutzers 2026-11-21, Auswahl wie im Device Panel). "ha" folgt der Farbe des Home-Assistant-Themes (kein Wert);
+// dieselben Schlüssel wie der Server (const.ACCENTS). Die Farbe gilt überall dort, wo das Panel sein Blau (--ag-primary) nutzt.
 export const ACCENTS = [["ha", null], ["sky", "#4aa8f2"], ["ocean", "#3b82e0"], ["teal", "#3fb0c4"], ["indigo", "#7a82dc"], ["pink", "#c45ec8"], ["green", "#4a8f5f"]];
 // Seit 1.136.0 (Entscheid des Nutzers 2026-12-04) ohne Orange, Rot und Graphit, "pink" weiter weg vom Rot des Alarms: die Bewegung auf dem Plan nimmt die
 // Akzentfarbe, Orange und Rot gehören allein Wartung, Störung und Alarm (dieselbe Liste wie const.ACCENTS)
@@ -265,8 +263,9 @@ export const accentPreview = (key, t, pv = ACC_PV()) => {
         ${b("accpv-chk", t("accPvChk"), pv.chk ? ic("check", 14) : "", `ag-accprev-chk ${pv.chk ? "on" : ""}`)}</div>
       <div class="ag-accprev-row">${b("accpv-tag", t("accPvTag"), esc(t("accPvTag")), `ag-accprev-tag ${pv.tag ? "on" : ""}`)}<span class="ag-accprev-link">${esc(t("accPvLink"))}</span><input type="range" class="ag-accprev-range" data-sys="accpv-val" min="0" max="100" value="${pv.val}" style="--v:${pv.val}%" aria-label="${esc(t("accPvSlider"))}"></div></div></div>`;
 };
-// Kleine Vorschau in der Zeile der Seite: Punkt wie am Logo (mit Ring und Schimmer), Schalter, Pille und Balken in der Farbe
 
+// Eine eingestellte Zeit (Sekunden) einheitlich anzeigen: unter 60 s in Sekunden, ab 60 s in Minuten und Sekunden, ab 1 h mit Stunden;
+// Teile, die null sind, entfallen ("2 min", "1 min 30 s", "1 h 5 min"). Die Kürzel sind in Deutsch und Englisch gleich.
 export const fmtDur = (seconds) => {
   const n = Math.max(0, Math.round(Number(seconds) || 0));
   if (n < 60) return `${n} s`;
@@ -498,7 +497,6 @@ export function keepAboveKeyboard(input, row) {
   }
 }
 
-// Maskieren auch von Anführungszeichen: Namen landen in Attributen (LEARNINGS)
 // Zeile unter dem Plan (1.185.0, Mockup plan-steuerung-v1, Entscheid des Nutzers 2026-12-08): passt ein Text der Knöpfe ([data-fit]) nicht neben die Zoom-Leiste,
 // stehen nur die Symbole da, und die Knöpfe teilen sich den Platz zu gleichen Teilen (Klasse tight). Der Text hat Vorrang: zuerst wird ohne tight gemessen.
 export function fitCtl(root) {
@@ -513,6 +511,7 @@ export function fitCtl(root) {
   }
 }
 
+// Maskieren auch von Anführungszeichen: Namen landen in Attributen (LEARNINGS)
 export const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 
 // Lesbarer Umbruch (2.13.3, Meldung des Nutzers 2026-12-13: "4" am Zeilenende, "s" auf der nächsten): eine Zahl bleibt mit dem
@@ -670,8 +669,6 @@ export const matchQuery = (q, ...parts) => {
   const hay = parts.flat().filter(Boolean).join(" ").toLowerCase();
   return String(q || "").toLowerCase().split(/\s+/).filter(Boolean).every((word) => hay.includes(word));
 };
-// Das Suchfeld dazu, im Design der übrigen Listen: `attr` ist das Ereignis-Attribut des Moduls (data-sys ...), `name` der Wert darin;
-// der Knopf zum Leeren heisst `<name>-clear`
 // Der Tabellenkopf eines Fensters mit Liste klebt unter dessen klebendem Kopf (Titel und Suche), nicht dahinter (Vorgabe: der Tabellenkopf scrollt nie weg).
 // Die Höhe des Kopfs kennt erst der Browser, darum nach dem Zeichnen und im nächsten Bild (nach showModal) gemessen (seit 1.160.0 für alle Fenster mit Listen)
 export function stickHead(dlg) {
@@ -683,6 +680,8 @@ export function stickHead(dlg) {
   window.requestAnimationFrame(run);
 }
 
+// Das Suchfeld zu matchQuery, im Design der übrigen Listen: `attr` ist das Ereignis-Attribut des Moduls (data-sys ...), `name` der Wert darin;
+// der Knopf zum Leeren heisst `<name>-clear`
 export const searchField = (attr, name, value, label, clearLabel) => `<label class="list-search">${ic("search", 18)}<input type="search" ${attr}="${name}" placeholder="${esc(label)}" value="${esc(value)}" aria-label="${esc(label)}" autocomplete="off">
   <button type="button" class="ag-clear" ${attr}="${name}-clear" aria-label="${esc(clearLabel)}" ${value ? "" : "hidden"}>${ic("close", 16)}</button></label>`;
 

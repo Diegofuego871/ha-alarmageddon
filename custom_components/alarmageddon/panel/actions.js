@@ -64,7 +64,6 @@ const ARMED_KINDS = ["chime", "device", "healthcheck", "wait", "scene", "custom"
 const DISARMED_KINDS = ["dechime", "device", "healthcheck", "wait", "scene", "custom"];
 // Aktionen bei einem stillen Alarm (1.62.0): dieselben wie beim Scharfschalten (nie eine Sirene); je Auslöser, auch "Immer aktiv"
 const REPORT_KINDS = ["chime", "device", "healthcheck", "wait", "scene", "custom"];
-// Alarmton und Aktivierungston teilen sich die Felder (Lautsprecher, Ton, Lautstärke, Dauer)
 // So viele Schritte hat eine Liste höchstens (wie der Server: MAX_STEPS)
 const MAX_STEPS = 40;
 // Aktions-Gruppe (1.59.0): Grenzen wie der Server (GROUP_MAX_STEPS, GROUP_MAX_ROUNDS) und was es in einer Gruppe nie gibt (GROUP_EXCLUDED)
@@ -93,9 +92,9 @@ function waitVariant(f) {
   if (single === "lock") return f.action === "off" ? "unlock" : "lock";
   return f.action === "off" ? "off" : "on";
 }
-// Symbole der beiden Enden in der Wahl des Ablaufs: das des gewählten Knopfs unter "Aktion" und das seines Gegenteils
 // Schritte, die einen Ton spielen: der Ablauf kann auf das Ende des Tons warten
 const TONE_KINDS = ["sound", "chime", "dechime", "prealarm"];
+// Symbole der beiden Enden in der Wahl des Ablaufs: das des gewählten Knopfs unter "Aktion" und das seines Gegenteils
 const waitIcons = (f) => (f.action === "toggle" ? [ACTION_ICON.toggle, "undo"] : f.action === "off" ? [ACTION_ICON.off, ACTION_ICON.on] : [ACTION_ICON.on, ACTION_ICON.off]);
 // Sekunden bis zum Gegenteil eines Schritts "Gerät schalten", 0 ohne Rückgängig. Genau, was gespeichert würde (nur mit Gegendienst)
 const undoAfter = (f) => (f?.kind === "device" ? toStepBase(f).undo_after || 0 : 0);
@@ -212,7 +211,7 @@ const canonNotices = (map, trigger) => JSON.stringify(stable(normNotices(map, tr
 
 // ----- Schritt des Servers <-> Formular -----
 
-const blank = () => ({ delay: false, kind: "custom", hcId: "", hcSuffix: "", hcTouched: false, hcRepeat: false, hcPause: false, targets: [], ntTargets: null, restore: false, seconds: 30, wait: false, waitUndo: false, ntTitle: "", ntMessage: "", ntCritical: null, ntVolume: null, ntButtons: {}, ntClick: null, ntClickPath: "", until: false, playSeconds: 30, sound: "siren", setVolume: true, volume: 0.7, repeat: 3, action: "on", opts: {}, optsOn: {}, domain: "", service: "", data: {}, extra: {}, gName: "", gMode: "count", gCount: 3, gSeconds: 60, gSteps: [] });
+const blank = () => ({ delay: false, kind: "custom", hcId: "", hcSuffix: "", hcTouched: false, hcRepeat: false, hcPause: false, targets: [], ntTargets: null, restore: false, seconds: 30, wait: false, waitUndo: false, ntTitle: "", ntMessage: "", ntCritical: null, ntVolume: null, ntButtons: {}, ntClick: null, ntClickPath: "", until: false, playSeconds: 30, sound: "siren", setVolume: true, volume: 0.7, action: "on", opts: {}, optsOn: {}, domain: "", service: "", data: {}, gName: "", gMode: "count", gCount: 3, gSeconds: 60, gSteps: [] });
 
 export function fromStep(step) {
   return { ...fromStepBase(step), wait: waits(step) };
@@ -236,7 +235,7 @@ function fromStepBase(step) {
     return { ...f, delay: !!step.delay, kind: "prealarm", targets: [...(step.players || [])], sound: step.sound || "pre_beep", setVolume: step.volume != null, volume: step.volume ?? 0.3, until: false, playSeconds: step.duration || 20, restore: step.restore !== false };
   }
   if (step.type === "sound") {
-    return { ...f, kind: "sound", targets: [...step.players], sound: step.sound, setVolume: step.volume != null, volume: step.volume ?? 0.7, repeat: step.repeat || 1, until: step.duration === 0, playSeconds: step.duration ? step.duration : Math.max(5, (step.repeat || 1) * (SOUND_LEN[step.sound] || 4)), restore: step.restore !== false };
+    return { ...f, kind: "sound", targets: [...step.players], sound: step.sound, setVolume: step.volume != null, volume: step.volume ?? 0.7, until: step.duration === 0, playSeconds: step.duration ? step.duration : Math.max(5, (step.repeat || 1) * (SOUND_LEN[step.sound] || 4)), restore: step.restore !== false };
   }
   const action = String(step.action || "");
   const [domain, service] = action.split(".");
@@ -363,9 +362,9 @@ function toStepBase(f) {
     if (f.undoOn && UNDO_SERVICES[action.split(".")[1]]) out.undo_after = Math.min(3600, Math.max(1, Math.round(Number(f.undoSeconds) || 60)));
     return out;
   }
-  // Weitere Aktion: nur Werte der Felder, die ausgefüllt sind; unbekannte Werte aus einem früheren Schritt bleiben erhalten
+  // Weitere Aktion: nur Werte der Felder, die ausgefüllt sind; unbekannte Werte aus einem früheren Schritt bleiben erhalten (sie stehen in f.data)
   const data = {};
-  for (const [k, v] of Object.entries({ ...f.extra, ...f.data })) if (v !== "" && v != null && !(typeof v === "number" && Number.isNaN(v))) data[k] = v;
+  for (const [k, v] of Object.entries(f.data)) if (v !== "" && v != null && !(typeof v === "number" && Number.isNaN(v))) data[k] = v;
   return { type: "action", action: `${f.domain}.${f.service}`, target: f.targets, data, restore: !!f.restore };
 }
 
@@ -804,7 +803,7 @@ export class ActionsUi {
   }
 
   // Aktionen nach dem Quittieren: eigene Liste hinter "Alarm endet", mit denselben Karten und demselben Plus wie oben. Möglich sind
-  // Gerät, Ton (mit Dauer), Warten, Szene und eigene Aktion; "Rückgängig" gibt es hier nicht (danach folgt nichts mehr).
+  // Gerät, Ton (mit Dauer), Aktivierungston, HealthCheck melden, Warten, Szene und eigene Aktion (AFTER_KINDS); "Rückgängig" gibt es hier nicht (danach folgt nichts mehr).
   _afterHtml(running) {
     const steps = this.steps("after");
     const plus = (i) => `<div class="ag-wf-plus ${i === steps.length ? "last" : ""}"><span class="ag-wf-seg"></span><button class="ag-wf-add" data-wf="add" data-at="${i}" aria-label="${esc(this._t("wfAfterAdd"))}" title="${esc(this._t("wfAfterAdd"))}">${ic("plus", 18)}</button><span class="ag-wf-seg"></span>${i === steps.length ? `<small class="ag-wf-plushint ag-t2 ag-small">${txt(this._t(steps.length ? "wfAfterMore" : "wfAfterHint"))}</small>` : ""}</div>`;
@@ -1444,7 +1443,6 @@ export class ActionsUi {
     return `<button class="ag-toggle ${on ? "on" : ""}" ${attr} role="switch" aria-checked="${on}" aria-label="${esc(this._t(label))}"></button>`;
   }
 
-  // Nicht abwarten: der nächste Schritt startet sofort; sinnvoll für lange Töne und träge Geräte
   // Worauf der Ablauf wartet (seit 1.143.0 bei jedem Schritt eine Reiterleiste statt des Schalters "Warten, bis die Aktion beendet ist", Wunsch des
   // Nutzers 2026-12-05): "Gleichzeitig" ist der Standard (der nächste Schritt startet sofort). `plain`: ohne eigene Beschriftung (das Kapitel heisst schon so)
   _waitRow(f, plain = false) {
@@ -1585,7 +1583,7 @@ export class ActionsUi {
     const missing = isCustom(f.sound) && !custom.some((s) => s.id === f.sound) ? `<option value="${esc(f.sound)}" selected>${esc(this._t("customMissing"))}</option>` : "";
     const customGroup = `<optgroup label="${esc(this._t("customTones"))}">${custom.map((s) => `<option value="${esc(s.id)}" ${s.id === f.sound ? "selected" : ""}>${esc(s.name)}</option>`).join("")}${missing}<option value="__upload">${esc(this._t("uploadOption"))}</option></optgroup>`;
     const upload = this.edit?.upload ? `<div class="ag-up-box">${uploadHtml((k, v) => this._t(k, v), this.host, this.edit.upload, (name) => `data-wf="${name}"`)}</div>` : "";
-    const tone = `<div class="ag-tone"><select class="ag-input" data-wf="f" data-key="sound" aria-label="${esc(this._t("fldTone"))}">${sounds.map((s) => `<option value="${s.id}" ${s.id === f.sound ? "selected" : ""}>${esc(this._t(SOUND_KEY[s.id] || s.id))}</option>`).join("")}${customGroup}</select>
+    const tone = `<div class="ag-tone"><select class="ag-input" data-wf="f" data-key="sound" aria-label="${esc(this._t("fldTone"))}">${sounds.map((s) => `<option value="${esc(s.id)}" ${s.id === f.sound ? "selected" : ""}>${esc(this._t(SOUND_KEY[s.id] || s.id))}</option>`).join("")}${customGroup}</select>
         <div class="ag-pv" role="group" aria-label="${esc(this._t("pvNote"))}">
           ${play
             ? `<button class="ag-iconbtn ag-running" data-wf="pv-stop" aria-label="${esc(this._t("pvStop"))}" title="${esc(this._t("pvStop"))}">${ic("stop", 18)}</button>`
@@ -1879,10 +1877,6 @@ export class ActionsUi {
     const opt = fields.filter(([, fd]) => !fd.required);
     html += req.map(([k, fd]) => this._dataField(k, fd, f)).join("");
     if (opt.length) html += `<details class="ag-more" ${opt.some(([k]) => f.data[k] != null && f.data[k] !== "") ? "open" : ""}><summary>${esc(this._t("fldMoreSettings"))}</summary>${opt.map(([k, fd]) => this._dataField(k, fd, f)).join("")}</details>`;
-    // Werte aus einem früheren Schritt, die zu keinem Feld passen, bleiben erhalten und werden nur genannt
-    const known = new Set(fields.map(([k]) => k));
-    const extra = Object.entries(f.extra).filter(([k]) => !known.has(k));
-    if (extra.length) html += `<div class="ag-ef-h">${esc(this._t("fldExtra"))}: ${esc(extra.map(([k, v]) => `${k}: ${typeof v === "object" ? "…" : v}`).join(", "))}</div>`;
     return html + this._restoreRow(f);
   }
 
@@ -1956,7 +1950,7 @@ export class ActionsUi {
       const meta = this._services()[f.domain]?.[f.service];
       const fields = flatFields(meta?.fields);
       const empty = (k) => f.data[k] === undefined || f.data[k] === "" || Number.isNaN(f.data[k]);
-      const missing = Object.entries(fields).find(([k, fd]) => fd.required && selectorType(fd) !== "boolean" && SIMPLE_SELECTORS.includes(selectorType(fd)) && empty(k) && !f.extra[k]);
+      const missing = Object.entries(fields).find(([k, fd]) => fd.required && selectorType(fd) !== "boolean" && SIMPLE_SELECTORS.includes(selectorType(fd)) && empty(k));
       if (missing) return this._editError(null, this._t("fldMissing", { name: this._fieldName(f, missing[0], missing[1]) }));
       if (meta?.target && !f.targets.length && !("entity_id" in fields)) return this._editError("stepNoTargets");
     }
@@ -2279,9 +2273,6 @@ export class ActionsUi {
     else if (d.moved && d.to !== d.from) this._move(d.from, d.to, d.zone);
   }
 
-  // Schritt in eine andere Liste legen (1.22.0), auch in eine Gruppe hinein oder aus ihr heraus (1.59.0). Er wird dabei für die neue
-  // Liste umgerechnet: nach dem Quittieren kehrt nichts zurück, ein Ton in den Listen der Verzögerungen folgt standardmässig der
-  // Verzögerung (wie ein neuer Schritt dort). Gibt zurück, wo der Schritt jetzt liegt ({ zone, index }), oder null.
   // Rückfrage, wenn eine Gruppe in einen anderen Bereich wandert und dort nicht alles gilt (aus _moveAcross herausgelöst; gilt auch für "Verschieben oder
   // kopieren", 1.85.0). `unchanged` prüft nach der Antwort, ob sich die Liste inzwischen geändert hat. false = abgebrochen.
   async _confirmGroupMove(f, srcBase, dstBase, unchanged) {
@@ -2302,6 +2293,9 @@ export class ActionsUi {
     return true;
   }
 
+  // Schritt in eine andere Liste legen (1.22.0), auch in eine Gruppe hinein oder aus ihr heraus (1.59.0). Er wird dabei für die neue
+  // Liste umgerechnet: nach dem Quittieren kehrt nichts zurück, ein Ton in den Listen der Verzögerungen folgt standardmässig der
+  // Verzögerung (wie ein neuer Schritt dort). Gibt zurück, wo der Schritt jetzt liegt ({ zone, index }), oder null.
   async _moveAcross(from, src, dst, at) {
     const step = this.steps(src)[from];
     if (!step) return null;
@@ -2697,7 +2691,6 @@ export class ActionsUi {
         form[key] = el.dataset.value;
         if (key === "domain") form.service = "";
         form.data = {};
-        form.extra = {};
       }
       this.edit.cb = null;
       this.renderEditor();
@@ -2945,13 +2938,7 @@ export class ActionsUi {
     }
     if (act === "f") {
       const key = el.dataset.key;
-      if (key === "domain" || key === "service") {
-        f[key] = el.value;
-        if (key === "domain") f.service = "";
-        f.data = {};
-        f.extra = {};
-        this.renderEditor();
-      } else if (key === "sound") {
+      if (key === "sound") {
         this._stopPreview();
         if (el.value === "__upload") {
           // "Eigenen Ton hochladen": das Formular erscheint unter dem Feld, der Ton bleibt, wie er war, bis der neue da ist

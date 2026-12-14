@@ -554,9 +554,6 @@ export function toggleHide(hide, model, i, whole = false) {
   return [...list, whole ? [...center(p), 1] : center(p)];
 }
 
-// Ist das Stück ausgeblendet (selbst oder über seinen Zug)?
-export const isHidden = (hide, model, i) => arr(hide).some((q) => hitsPiece(model, q, i, 2));
-
 // Eigene Höhe in cm (null: wieder Raumhöhe) für das Stück oder seinen Zug; bei einem Zug fallen auch die Höhen seiner einzelnen Stücke weg
 export function setHeight(heights, model, i, whole, cm) {
   const group = whole ? chainOf(model, i) : [i];
@@ -760,7 +757,7 @@ export function stats(model) {
   const n = (k) => model.openings.filter((op) => op.kind === k).length;
   return {
     walls: model.pieces.filter((p) => !p.hidden).length, hidden: model.pieces.filter((p) => p.hidden).length, doors: n("door") + n("slide") + n("garage"), windows: n("window"), passes: n("pass"),
-    fixed: model.openings.filter((op) => op.fixed).length, drawn: (model.drawn || []).length, raised: model.pieces.filter((p) => Number.isFinite(p.hcm)).length,
+    drawn: (model.drawn || []).length,
   };
 }
 
