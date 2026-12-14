@@ -852,17 +852,28 @@ async def ws_reset_system(hass: HomeAssistant, connection, msg: dict[str, Any]) 
             connection.send_error(msg["id"], "not_disarmed", "Disarm the alarm system first")
             return
     settings = await async_get_settings(hass)
-    # Zuerst der Assistent, dann die Optionen: die Optionen laden die Anlage neu, und das Panel liest danach beides
-    await settings.async_set_wizard(entry.entry_id, "start")
-    # Der Plan der Anlage (seit 1.137.0 je Anlage) gehört zu ihren Einstellungen und geht mit, Bilder, die kein anderer Plan nennt, ebenso. Zusatz:
-    # ein Fehler darin hält das Zurücksetzen nie auf
-    if (floor_plans := hass.data.get(DATA_PLANS)) is not None:
-        try:
-            await floor_plans.async_reset(entry.entry_id)
-        except Exception:  # noqa: BLE001
-            _LOGGER.exception("The floor plan of the alarm system could not be reset")
+    # Zweite Prüfung ohne ein `await` bis zur ersten Änderung (Review 2026-12-14): eine Anlage, die während des Backups oder des Ladens der
+    # Einstellungen scharf wurde, verliert nie still Sensoren, Codes oder Modus. Bis dahin lagen Assistent und Plan (beide mit `await`)
+    # zwischen der letzten Prüfung und den Optionen
+    if entry.runtime_data.controller.state != AlarmControlPanelState.DISARMED:
+        connection.send_error(msg["id"], "not_disarmed", "Disarm the alarm system first")
+        return
+
+    async def reset_wizard_and_plan() -> None:
+        # Der Assistent ändert den Speicher vor dem Schreiben: die neu ladende Anlage und das Panel sehen ihn schon, auch wenn die Optionen
+        # zuerst gesetzt werden
+        await settings.async_set_wizard(entry.entry_id, "start")
+        # Der Plan der Anlage (seit 1.137.0 je Anlage) gehört zu ihren Einstellungen und geht mit, Bilder, die kein anderer Plan nennt, ebenso.
+        # Zusatz: ein Fehler darin hält das Zurücksetzen nie auf
+        if (floor_plans := hass.data.get(DATA_PLANS)) is not None:
+            try:
+                await floor_plans.async_reset(entry.entry_id)
+            except Exception:  # noqa: BLE001
+                _LOGGER.exception("The floor plan of the alarm system could not be reset")
+
     if not (msg["clear_log"] or msg["clear_shared"]):
         hass.config_entries.async_update_entry(entry, options=default_options())
+        await reset_wizard_and_plan()
         connection.send_result(msg["id"], {"ok": True})
         return
     # Mit Löschen von Daten: die Anlage zuerst entladen (sie schreibt beim Beenden ihren Stand), dann löschen, dann mit den Werkseinstellungen neu laden
@@ -871,6 +882,7 @@ async def ws_reset_system(hass: HomeAssistant, connection, msg: dict[str, Any]) 
         connection.send_error(msg["id"], "unload_failed", "The alarm system could not be stopped")
         return
     try:
+        await reset_wizard_and_plan()
         if msg["clear_log"]:
             await async_erase_entry_log(hass, entry)
             settings.forget_changes(sensors)

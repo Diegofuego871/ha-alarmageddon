@@ -1524,6 +1524,10 @@ MUTATIONS = [
     ("Review 2026-12-14: die Diagnose enthält Passwörter, Tokens und Adressen aus Aktionsdaten", "diagnostics.py",
      'TO_REDACT |= {"password", "token", "access_token", "api_key", "apikey", "secret", "url", "username", "webhook_id", "click_path"}\n', "\n",
      "tests/test_review_1_87.py -k from_action_data"),
+    ("Review 2026-12-14: Zurücksetzen prüft den Zustand nicht noch einmal nach dem Warten (scharfe Anlage verliert Sensoren und Codes)", "websocket_api.py",
+     "    # Einstellungen scharf wurde, verliert nie still Sensoren, Codes oder Modus. Bis dahin lagen Assistent und Plan (beide mit `await`)\n    # zwischen der letzten Prüfung und den Optionen\n    if entry.runtime_data.controller.state != AlarmControlPanelState.DISARMED:",
+     "    # Einstellungen scharf wurde, verliert nie still Sensoren, Codes oder Modus. Bis dahin lagen Assistent und Plan (beide mit `await`)\n    # zwischen der letzten Prüfung und den Optionen\n    if False:",
+     "tests/test_reset_system.py -k armed_while"),
     # ----- Voreinstellungen gezielt anwenden (1.91.0, Wunsch des Nutzers 2026-11-25): gewählte Sensoren je Anlage -----
     ("Voreinstellungen gezielt: eine unbekannte oder nicht geladene Anlage wird angenommen", "websocket_api.py",
      "    if any(entry_id not in loaded for entry_id in chosen):", "    if False:", "tests/test_presets_apply.py -k unloaded"),

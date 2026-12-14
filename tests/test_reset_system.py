@@ -181,3 +181,51 @@ async def test_reset_shared_is_refused_with_several_systems(hass: HomeAssistant,
     assert (await _ws(client, type=f"{DOMAIN}/backups"))["result"]["backups"] == []
     # Das Protokoll dieser Anlage allein darf auch bei mehreren Anlagen gelöscht werden
     assert (await _reset(client, entry, clear_log=True))["success"]
+
+
+async def test_a_system_armed_while_the_reset_waits_keeps_its_settings(hass: HomeAssistant, hass_ws_client, freezer, monkeypatch) -> None:
+    """Review 2026-12-14: wird die Anlage scharf, während das Zurücksetzen auf die Einstellungen wartet, bleibt sie, wie sie ist."""
+    from custom_components.alarmageddon import websocket_api
+    from .test_delete_system import _make
+
+    entry = await setup_alarm(hass)
+    before = dict(entry.options)
+    original = websocket_api.async_get_settings
+
+    async def arming_meanwhile(hass_: HomeAssistant):
+        await _make(hass, freezer, "armed_home")
+        return await original(hass_)
+
+    monkeypatch.setattr(websocket_api, "async_get_settings", arming_meanwhile)
+    client = await hass_ws_client(hass)
+    result = await _reset(client, entry)
+    assert result["success"] is False and result["error"]["code"] == "not_disarmed", result
+    assert dict(entry.options) == before and state(hass) == "armed_home"
+
+
+async def test_the_options_are_reset_while_the_system_is_still_disarmed(hass: HomeAssistant, hass_ws_client, freezer, monkeypatch) -> None:
+    """Review 2026-12-14: zwischen der letzten Prüfung und den Werkseinstellungen liegt kein Warten (Assistent und Plan kommen danach)."""
+    from .test_delete_system import _make
+
+    entry = await setup_alarm(hass)
+    seen: list[str] = []
+    update = hass.config_entries.async_update_entry
+
+    def watching(entry_, **kwargs: Any):
+        if kwargs.get("options") == default_options():
+            seen.append(str(entry_.runtime_data.controller.state))
+        return update(entry_, **kwargs)
+
+    settings = await async_get_settings(hass)
+    set_wizard = settings.async_set_wizard
+
+    async def arming_meanwhile(*args: Any, **kwargs: Any):
+        if state(hass) == "disarmed":
+            await _make(hass, freezer, "armed_home")
+        return await set_wizard(*args, **kwargs)
+
+    monkeypatch.setattr(hass.config_entries, "async_update_entry", watching)
+    monkeypatch.setattr(settings, "async_set_wizard", arming_meanwhile)
+    client = await hass_ws_client(hass)
+    await _reset(client, entry)
+    assert seen and all(s == "disarmed" for s in seen), seen
