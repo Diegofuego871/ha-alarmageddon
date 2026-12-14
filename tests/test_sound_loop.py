@@ -85,7 +85,7 @@ async def test_speakers_fetch_the_file_without_login(hass: HomeAssistant, hass_c
     rate, values = _samples(data)
     assert rate == RATE and len(values) == RATE * 2500 // 1000
     assert (await (await client.get(f"{sound_loop.LOOP_URL_PATH}/2500/tone_rise.wav")).read()) == data  # zweiter Lautsprecher: dieselbe Datei
-    for path in ("/1000/gibt_es_nicht.wav", "/0/siren.wav", f"/{sound_loop.LOOP_MAX_SECONDS * 1000 + 1}/siren.wav", "/abc/siren.wav", "/-5/siren.wav"):
+    for path in ("/1000/gibt_es_nicht.wav", "/0/siren.wav", f"/{sound_loop.LOOP_MAX_SECONDS * 1000 + 1}/siren.wav", "/abc/siren.wav", "/-5/siren.wav", "/%C2%B2/siren.wav", "/1%C2%B2/siren.wav"):
         assert (await client.get(f"{sound_loop.LOOP_URL_PATH}{path}")).status == 404, path
     for _ in range(sound_loop.CACHE_ENTRIES + 3):  # der Zwischenspeicher bleibt klein
         await client.get(f"{sound_loop.LOOP_URL_PATH}/{1000 + _}/siren.wav")

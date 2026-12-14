@@ -109,7 +109,8 @@ def loop_url(hass: HomeAssistant, base: str, name: str, seconds: float) -> str:
 
 async def _serve(hass: HomeAssistant, name: str, milliseconds: str, custom: Path | None) -> web.Response:
     """Die Datei bauen oder aus dem Speicher nehmen. Mehrere Lautsprecher holen dieselbe Datei: die letzten bleiben kurz im Speicher."""
-    if not milliseconds.isdigit() or not 0 < int(milliseconds) <= LOOP_MAX_SECONDS * 1000:
+    # Nur ASCII-Ziffern (Review 2026-12-14): isdigit() lässt auch "²" durch, int() wirft dann, die Adresse ohne Anmeldung antwortete mit 500
+    if not (milliseconds.isascii() and milliseconds.isdigit()) or not 0 < int(milliseconds) <= LOOP_MAX_SECONDS * 1000:
         return web.Response(status=404)
     key = (name, int(milliseconds))
     cache: dict[tuple[str, int], bytes] = hass.data.setdefault(DATA_LOOP_CACHE, {})

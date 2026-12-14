@@ -1536,6 +1536,8 @@ MUTATIONS = [
      "    async with _codes_lock(hass, entry.entry_id):\n        await _reset_locked(hass, connection, msg, entry, settings)",
      "    if True:\n        await _reset_locked(hass, connection, msg, entry, settings)",
      "tests/test_codes.py -k never_brings_the_codes_back"),
+    ('Review 2026-12-14: Ton-Schleife ohne Anmeldung nimmt Ziffern wie "²" an (HTTP 500, Traceback im Log)', "sound_loop.py",
+     "    if not (milliseconds.isascii() and milliseconds.isdigit()) or", "    if not milliseconds.isdigit() or", "tests/test_sound_loop.py"),
     # ----- Voreinstellungen gezielt anwenden (1.91.0, Wunsch des Nutzers 2026-11-25): gewählte Sensoren je Anlage -----
     ("Voreinstellungen gezielt: eine unbekannte oder nicht geladene Anlage wird angenommen", "websocket_api.py",
      "    if any(entry_id not in loaded for entry_id in chosen):", "    if False:", "tests/test_presets_apply.py -k unloaded"),
