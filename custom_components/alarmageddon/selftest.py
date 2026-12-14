@@ -103,8 +103,6 @@ LISTS = (
     ("entry", CONF_WORKFLOWS_ENTRY), ("disarmed", CONF_WORKFLOWS_DISARMED), ("report", CONF_WORKFLOWS_REPORT),
 )
 SOUND_STEPS = ("sound", "chime", "dechime", "prealarm")
-# Teile, deren Start scheitern kann, ohne dass die Anlage ausfällt (__init__._isolated)
-PARTS = ("stats", "reception", "events", "recordings", "workflow", "monitor", "maintenance", "auto_backup", "healthcheck")
 ENTITY_ID = re.compile(r"^[a-z0-9_]+\.[a-z0-9_]+$")
 NOT_LOADED = (ConfigEntryState.SETUP_ERROR, ConfigEntryState.SETUP_RETRY, ConfigEntryState.MIGRATION_ERROR, ConfigEntryState.FAILED_UNLOAD)
 # Felder, die ein Befund tragen darf (alles andere fällt beim Lesen der Ablage weg); nur Kennungen, Namen und Zeiten

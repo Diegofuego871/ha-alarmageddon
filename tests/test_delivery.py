@@ -381,10 +381,10 @@ async def test_a_crash_inside_one_device_check_is_contained(hass: HomeAssistant,
     Phone(hass, "bert")
     original = check._check_member
 
-    async def broken(service: str, name: str, member: str, cfg: dict[str, Any], by: str) -> None:
+    async def broken(service: str, member: str, cfg: dict[str, Any], by: str) -> None:
         if member == "notify.mobile_app_bert":
             raise ValueError("boom-secret")
-        await original(service, name, member, cfg, by)
+        await original(service, member, cfg, by)
 
     monkeypatch.setattr(check, "_check_member", broken)
     phone.answer["location"] = True

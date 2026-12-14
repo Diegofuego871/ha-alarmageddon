@@ -31,7 +31,7 @@ from datetime import timedelta
 from typing import Any
 
 from aiohttp import web
-from homeassistant import const as ha_const
+from homeassistant.const import EVENT_STATE_REPORTED
 from homeassistant.components.http import HomeAssistantView
 from homeassistant.core import Event, HomeAssistant, callback
 from homeassistant.helpers import entity_registry as er
@@ -317,7 +317,7 @@ class DeliveryCheck:
         async def one(member: str) -> None:
             # Alle Geräte zugleich: die Frist gilt für jedes ab demselben Beginn; begrenzt ist nur das Senden (`_notify`)
             try:
-                await self._check_member(service, known["name"], member, cfg, by)
+                await self._check_member(service, member, cfg, by)
             except asyncio.CancelledError:
                 raise
             except Exception as err:  # noqa: BLE001 - ein Gerät hält nie die übrigen auf
@@ -393,7 +393,7 @@ class DeliveryCheck:
             _LOGGER.warning("Delivery check: a notification failed (%s)", type(err).__name__)
             return False
 
-    async def _check_member(self, service: str, group_name: str, member: str, cfg: dict[str, Any], by: str) -> None:
+    async def _check_member(self, service: str, member: str, cfg: dict[str, Any], by: str) -> None:
         group = self.groups.setdefault(service, _empty_group())
         loop = asyncio.get_running_loop()
         started = loop.time()
@@ -438,9 +438,9 @@ class DeliveryCheck:
         if entities:
             # Nur die Entitäten dieses Geräts, nie jede Änderung im Haus während der ganzen Frist; ohne Entität gibt es Stufe 1 nicht und keinen Zuhörer
             unsubs.append(async_track_state_change_event(self.hass, sorted(entities), on_state))
-        if entities and (reported := getattr(ha_const, "EVENT_STATE_REPORTED", None)) is not None:
+        if entities:
             # "state_reported" verlangt in Home Assistant einen Filter (sonst ein Fehler): nur die Entitäten dieses Geräts
-            unsubs.append(self.hass.bus.async_listen(reported, on_state, event_filter=callback(lambda data: data.get("entity_id") in entities)))
+            unsubs.append(self.hass.bus.async_listen(EVENT_STATE_REPORTED, on_state, event_filter=callback(lambda data: data.get("entity_id") in entities)))
         unsubs.extend(self.hass.bus.async_listen(name, on_action) for name in ACTION_EVENTS)
 
         def mark(stage: int) -> None:

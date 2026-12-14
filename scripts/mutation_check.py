@@ -226,7 +226,7 @@ MUTATIONS = [
     ("Ton am Stück ohne Ausblenden am Ende", "sound_loop.py",
      "        samples[-1 - i] = samples[-1 - i] * i // fade_out\n", "        pass\n", "tests/test_sound_loop.py -k starts_and_ends_in_silence"),
     ("Adresse der Töne nimmt beliebige Längen an", "sound_loop.py",
-     "    if not milliseconds.isdigit() or not 0 < int(milliseconds) <= LOOP_MAX_SECONDS * 1000:\n        return web.Response(status=404)\n", "", "tests/test_sound_loop.py -k without_login"),
+     "    if not (milliseconds.isascii() and milliseconds.isdigit()) or not 0 < int(milliseconds) <= LOOP_MAX_SECONDS * 1000:\n        return web.Response(status=404)\n", "", "tests/test_sound_loop.py -k without_login"),
     ("Knopf der Push-Meldung heisst wieder \"Sirene stumm\"", "notify.py", '"action_silence": "Alarmton stumm",', '"action_silence": "Sirene stumm",', "tests/test_tones.py -k push_button"),
     ("Lautstärke je Medienplayer wird übergangen", "workflow.py", '            level = own.get(player, step.get("volume"))\n', '            level = step.get("volume")\n', "tests/test_save_reload.py -k volume"),
     ("Zeiten abgeschalteter Modi fehlen in den Daten (Panel zeigt dauerhaft \"1 Änderung\")", "websocket_api.py",

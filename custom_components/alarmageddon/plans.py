@@ -207,10 +207,6 @@ def sniff_image(raw: bytes) -> tuple[str, int, int]:
     return kind, width, height
 
 
-def mime_of(ext: str) -> str:
-    return EXTENSIONS[ext]
-
-
 # ----- Plan prüfen (streng: alles Unbekannte oder Ungültige lehnt ab) -----
 
 
