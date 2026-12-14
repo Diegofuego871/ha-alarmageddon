@@ -536,6 +536,10 @@ hat dort einen echten Fehler oder Umweg gekostet.
   `callWS` simuliert; Playwright-Suiten pro Thema, Desktop und Handy,
   echte Klicks/Taps statt `element.click()` wo es um Gesten geht.
   `run.mjs` startet Server und alle Suiten, CI führt sie bei jedem Push aus.
+- **Teile der CI nach Dauer, nicht nach Namen (2.17.1):** reihum nach dem Namen verteilt dauerten die sechs Panel-Teile
+  7½ bis 13½ Minuten (lange Suiten wie `monitor`, `plan3d`, `plan` fielen zufällig zusammen); nach gemessener Dauer
+  (`durations.json`, längste zuerst in den Teil mit der kleinsten Summe) sind alle Teile gleich lang. Die längste einzelne
+  Suite (`monitor-e2e`, rund 3 Minuten) ist die Untergrenze eines Teils.
 - Screenshots der Suiten nach `tests/panel/output/` (nicht im Repo).
 - **Eingabe in Zahlenfelder:** `ElementHandle` kennt in der verwendeten
   Version von `playwright-core` kein `pressSequentially` (nur `Locator`);
