@@ -176,19 +176,14 @@ def test_the_repeat_interval_is_always_automatic_and_the_switch_turns_it_off() -
 
 
 @pytest.mark.parametrize("count", [1, 3, 20, 500])
-def test_the_number_of_repeats_is_one_to_twenty(count) -> None:
+def test_the_number_of_repeats_is_one_to_five_hundred(count) -> None:
     assert valid_delivery_config({"repeat": {"enabled": True, "count": count}})["repeat"]["count"] == count
 
 
 @pytest.mark.parametrize("repeat", [{"enabled": True, "count": 0}, {"enabled": True, "count": 501}, {"enabled": True, "count": -1}, {"enabled": True, "count": 1.5}, {"enabled": True, "count": True}, {"enabled": True, "count": "3"}, {"enabled": "yes", "count": 3}, {"enabled": 1}, "x", 5, []])
 def test_a_wrong_repeat_setting_falls_back_to_the_default_and_never_raises(repeat) -> None:
-    cfg = valid_delivery_config({"repeat": repeat})
-    assert cfg["repeat"]["count"] in (3,) or isinstance(repeat, dict)
-    assert isinstance(cfg["repeat"]["enabled"], bool) and 1 <= cfg["repeat"]["count"] <= 500
-    if not isinstance(repeat, dict):
-        assert cfg["repeat"] == {"enabled": True, "count": 3}
-    if isinstance(repeat, dict) and repeat.get("enabled") == "yes":
-        assert cfg["repeat"]["enabled"] is True  # nie ein Text als Schalter
+    # Jeder ungültige Teil fällt für sich auf den Standard zurück (an, 3 Mal), nie auf eine gekürzte Zahl und nie ein Text als Schalter
+    assert valid_delivery_config({"repeat": repeat})["repeat"] == {"enabled": True, "count": 3}
 
 
 def test_the_older_form_with_a_free_interval_is_taken_over_without_a_change_of_behaviour() -> None:

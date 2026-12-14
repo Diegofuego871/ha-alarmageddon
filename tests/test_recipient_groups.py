@@ -13,6 +13,7 @@ from typing import Any
 from unittest.mock import patch
 
 import pytest
+import voluptuous as vol
 from homeassistant.core import HomeAssistant, ServiceCall
 
 from custom_components.alarmageddon import recipient_groups as rg
@@ -249,7 +250,7 @@ async def test_reset_of_shared_data_removes_the_groups(hass: HomeAssistant, hass
 async def test_the_group_service_needs_a_message(hass: HomeAssistant, hass_ws_client) -> None:
     entry, client, calls = await _setup(hass, hass_ws_client, "mobile_app_anna")
     assert (await _add(client, "Familie", ["notify.mobile_app_anna"]))["success"]
-    with pytest.raises(Exception):
+    with pytest.raises(vol.Invalid):
         await hass.services.async_call("notify", "familie", {"title": "ohne Nachricht"}, blocking=True)
     assert calls["mobile_app_anna"] == []
 

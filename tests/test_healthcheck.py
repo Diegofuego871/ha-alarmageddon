@@ -14,6 +14,7 @@ import time
 from typing import Any
 
 import pytest
+import voluptuous as vol
 from homeassistant.core import HomeAssistant
 from pytest_homeassistant_custom_component.common import async_fire_time_changed, async_mock_service
 from pytest_homeassistant_custom_component.test_util.aiohttp import AiohttpClientMocker, AiohttpClientMockResponse
@@ -562,7 +563,7 @@ def test_the_step_is_possible_in_every_list_of_the_actions_and_in_groups(name: s
     assert check(STEP) == STEP
     group = check({"type": "group", "mode": "count", "count": 2, "steps": [STEP]})
     assert group["steps"] == [STEP]
-    with pytest.raises(Exception):
+    with pytest.raises(vol.Invalid):
         schemas.MONITOR_STEP(STEP)
 
 
@@ -570,7 +571,7 @@ def test_the_step_is_possible_in_every_list_of_the_actions_and_in_groups(name: s
 def test_the_step_checks_its_values(bad: dict[str, Any]) -> None:
     from custom_components.alarmageddon.schemas import valid_step
 
-    with pytest.raises(Exception):
+    with pytest.raises(vol.Invalid):
         valid_step({**STEP, **bad})
     assert valid_step({**STEP, "suffix": "?state=fail&message=Alarm+triggered"})["suffix"] == "?state=fail&message=Alarm+triggered"
 
@@ -585,7 +586,7 @@ async def test_the_step_is_part_of_the_backup_and_comes_back(hass: HomeAssistant
     restored = backup.validate(exported, hass)
     assert restored["systems"][0]["options"]["workflows"]["home"] == [STEP]
     broken = {**exported, "systems": [{**exported["systems"][0], "options": {**system, "workflows": {"home": [{**STEP, "suffix": "ohne-anfang"}]}}}]}
-    with pytest.raises(Exception):
+    with pytest.raises(vol.Invalid):
         backup.validate(broken, hass)
     assert entry.options["workflows"]["home"] == [STEP]
 

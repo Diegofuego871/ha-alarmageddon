@@ -52,12 +52,6 @@ def make_wav(seconds: float = 1.0, rate: int = 22050, channels: int = 1, width: 
     return out.getvalue()
 
 
-@pytest.fixture(autouse=True)
-def _config_dir(hass: HomeAssistant, tmp_path: Path) -> None:
-    """Die Dateien liegen in einer eigenen Ablage dieses Tests, nie im Verzeichnis der Testkonfiguration."""
-    hass.config.config_dir = str(tmp_path)
-
-
 async def upload(client, name: str, data: bytes, filename: str = "ton.wav"):
     form = aiohttp.FormData()
     form.add_field("name", name)

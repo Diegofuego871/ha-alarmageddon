@@ -387,8 +387,22 @@ async def test_the_mark_survives_a_restart_in_the_alarm(hass: HomeAssistant) -> 
     ctl = entry.runtime_data.controller
     data = ctl.restore_data()
     assert data["alarm_in_arming"] is True
+    # Wie nach einem Neustart: die neue Instanz kennt die Marke nur aus der Ablage (sonst bestünde der Test auch ohne das Einlesen)
+    ctl._alarm_in_arming = False
     ctl.async_restore("triggered", data)
     ctl.async_finish_restore()
     assert ctl.acknowledge("Test") is True
     await settle(hass)
     assert [e["sensor"] for e in _events(entry, "sensor_open_armed")] == [FRONT_DOOR]
+
+
+@pytest.mark.parametrize("last", ["pending", "arming"])
+async def test_the_mark_comes_back_only_with_the_alarm(hass: HomeAssistant, last: str) -> None:
+    """
+    Die Marke gilt nur für einen Alarm: ein anderer gespeicherter Zustand mit Marke (beschädigt oder alt) setzt sie nie. Sonst meldete ein
+    späterer Alarm aus der Eingangsverzögerung beim Quittieren die Sensoren, als hätte er in der Ausgangsverzögerung begonnen.
+    """
+    entry = await setup_alarm(hass)
+    ctl = entry.runtime_data.controller
+    ctl.async_restore(last, {**ctl.restore_data(), "mode": "away", "alarm_in_arming": True})
+    assert ctl._alarm_in_arming is False

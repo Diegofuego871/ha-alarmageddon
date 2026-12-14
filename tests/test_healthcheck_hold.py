@@ -182,7 +182,7 @@ def test_the_schema_takes_only_booleans_for_the_switches() -> None:
             STEP_SCHEMAS["healthcheck"](step(pause=bad))
 
 
-async def test_a_failing_hold_never_stops_the_step_or_the_alarm(hass: HomeAssistant, freezer, hass_storage, aioclient_mock: AiohttpClientMocker) -> None:
+async def test_a_failing_hold_never_stops_the_step_or_the_alarm(hass: HomeAssistant, freezer, hass_storage, aioclient_mock: AiohttpClientMocker, caplog) -> None:
     """Sicherheitsregel: nichts hier hält Schritte oder den Alarm auf; die nächsten Schritte laufen, die Meldung ging schon hinaus."""
     entry = await alarm(hass, freezer, hass_storage, aioclient_mock, [step(repeat=True, pause=True), {"type": "action", "action": "switch.turn_on", "target": ["switch.sirene"]}])
     calls_made = []
@@ -203,6 +203,8 @@ async def test_a_failing_hold_never_stops_the_step_or_the_alarm(hass: HomeAssist
     assert calls(aioclient_mock)[0] == REPORT
     assert len(calls_made) == 1, "der Schritt danach lief"
     assert entry.runtime_data.workflow is not None
+    # Der Schritt läuft nebenher: ohne das eigene try finge auch der Lauf daneben den Fehler. Nur der eigene Logeintrag zeigt die innere Schicht.
+    assert "a health check step of the alarm actions failed" in caplog.text
 
 
 async def test_every_regular_life_sign_is_held_back_while_paused(hass: HomeAssistant, freezer, hass_storage, aioclient_mock: AiohttpClientMocker) -> None:

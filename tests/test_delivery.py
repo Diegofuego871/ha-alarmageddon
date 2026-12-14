@@ -17,7 +17,6 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.alarmageddon import delivery as dv
 from custom_components.alarmageddon.const import DATA_DELIVERY, DATA_HEALTHCHECK, ICON_URL_PATH
-from custom_components.alarmageddon.delivery import DeliveryProbeView
 
 from .conftest import setup_alarm
 from .test_selftest_groups import _group
@@ -498,22 +497,19 @@ async def test_overdue_is_reported_only_for_a_slot_that_was_never_handled(hass: 
     assert check.overdue() == []
 
 
-async def test_the_view_only_confirms_through_the_instance_in_hass_data(hass: HomeAssistant) -> None:
-    assert isinstance(DeliveryProbeView(b"x"), DeliveryProbeView)
-
-
 async def test_the_image_does_not_confirm_before_stage_two_was_sent(hass: HomeAssistant) -> None:
     check, phone = await build(hass, stages=[3])
-    seen: list[str] = []
+    hits: list[bool] = []
 
     async def handler(call: ServiceCall) -> None:
         phone.calls.append(dict(call.data))
-        seen.append(next(iter(check._tokens)))
-        assert check.hit(seen[0]) is False  # Stufe 2 wurde nie gesendet: ein Code allein bestätigt nichts
+        # Ergebnis nur merken: ein `assert` hier finge die Empfangsprüfung ab (jeder Fehler eines Geräts bleibt bei ihm)
+        hits.append(check.hit(next(iter(check._tokens))))
 
     hass.services.async_register("notify", "mobile_app_anna", handler)
     check.async_run(GROUP)
     await finish(hass, check)
+    assert hits and not any(hits), hits  # Stufe 2 wurde nie gesendet: ein Code allein bestätigt nichts
     assert state_of(check)["state"] == "failed"
 
 

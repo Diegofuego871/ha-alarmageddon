@@ -144,8 +144,6 @@ async def test_disarming_works_with_a_damaged_main_code_and_a_personal_code(hass
 async def test_delete_is_refused_when_the_system_was_armed_while_the_backup_was_written(hass: HomeAssistant, hass_ws_client) -> None:
     entry = await setup_alarm(hass, exit_delay_away=0)
     client = await hass_ws_client(hass)
-    real = sensor_history  # nur damit der Import benutzt wird (Modul der Statistik)
-    assert real is sensor_history
 
     from custom_components.alarmageddon import backup
 
@@ -220,7 +218,6 @@ async def test_a_failed_statistics_load_leaves_nothing_half_built(hass: HomeAssi
     assert hass.data.get(sensor_history.DATA_STATS) is None
     # Der nächste Versuch lädt neu
     assert isinstance(await sensor_history.async_get_stats(hass), sensor_history.SensorStats)
-    assert DOMAIN
 
 
 def test_group_recipient_lists_only_keep_valid_notify_names() -> None:

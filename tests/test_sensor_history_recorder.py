@@ -8,7 +8,6 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr, entity_registry as er
 from homeassistant.util import dt as dt_util
 import pytest
-from pytest_homeassistant_custom_component.common import MockConfigEntry
 from pytest_homeassistant_custom_component.components.recorder.common import async_wait_recording_done
 
 from custom_components.alarmageddon import sensor_history
@@ -185,8 +184,6 @@ async def test_battery_and_signal_history(recorder_mock, hass: HomeAssistant, ha
 
 async def test_statistics_are_preferred_and_thinned_out(recorder_mock, hass: HomeAssistant, hass_ws_client, monkeypatch) -> None:
     """Gibt es eine Langzeitstatistik, kommt die Linie von dort; lange Reihen werden auf eine feste Zahl Punkte gemittelt."""
-    from custom_components.alarmageddon import sensor_history
-
     _device(hass, WINDOW, BAT_WINDOW)
     hass.states.async_set(BAT_WINDOW, "64", {"unit_of_measurement": "%"})
     now = dt_util.utcnow()
@@ -203,7 +200,6 @@ async def test_statistics_are_preferred_and_thinned_out(recorder_mock, hass: Hom
     assert asked == ["day"] and len(year["points"]) <= sensor_history.POINTS_MAX
     assert year["points"][0][1] > year["points"][-1][1] and year["summary"]["current"] == 64
     assert dt_util.parse_datetime(year["start"]) <= now - timedelta(days=364)
-    MockConfigEntry  # noqa: B018 - Import wird von den Hilfen oben gebraucht
 
 
 async def test_signal_line_runs_to_now_with_the_current_value(recorder_mock, hass: HomeAssistant, hass_ws_client, freezer) -> None:
@@ -229,8 +225,6 @@ async def test_signal_line_runs_to_now_with_the_current_value(recorder_mock, has
 async def test_signal_line_uses_the_live_value_when_the_history_lags(recorder_mock, hass: HomeAssistant, hass_ws_client, monkeypatch) -> None:
     """Kennt der Verlauf nur den Stand am Anfang, der Sensor zeigt aber schon einen anderen Wert: die Linie endet beim aktuellen Wert.
     Liefert die Statistik weniger als zwei Punkte, wird zusätzlich der Verlauf gefragt und die längere Reihe genommen."""
-    from custom_components.alarmageddon import sensor_history
-
     _device(hass, WINDOW, BAT_WINDOW)
     device_id = er.async_get(hass).async_get(WINDOW).device_id
     er.async_get(hass).async_get_or_create("sensor", "test", "fenster_rssi", device_id=device_id, original_device_class="signal_strength", suggested_object_id="fenster_kueche_rssi")

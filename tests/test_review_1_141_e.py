@@ -11,9 +11,7 @@ Code-Review 1.141.0, Teil E: WebSocket und Panel schneller, ohne dass sich für 
 from __future__ import annotations
 
 import json
-from pathlib import Path
 
-import pytest
 from homeassistant.components.recorder.db_schema import StateAttributes
 from homeassistant.core import Event, HomeAssistant
 from homeassistant.helpers import device_registry as dr
@@ -28,12 +26,6 @@ from .conftest import FRONT_DOOR, MOTION, WINDOW, setup_alarm
 from .test_alarm import call, open_sensor
 
 PARTS = ("events", "recordings", "incidents")
-
-
-@pytest.fixture(autouse=True)
-def _config_dir(hass: HomeAssistant, tmp_path: Path) -> None:
-    """Bilder des Plans liegen in einer eigenen Ablage dieses Tests."""
-    hass.config.config_dir = str(tmp_path)
 
 
 async def _send(client, **msg):

@@ -61,17 +61,15 @@ async def test_the_counter_service_runs_after_exactly_the_set_time(hass: HomeAss
 async def test_every_service_has_its_counter_service(hass: HomeAssistant, freezer, pair: tuple[str, str]) -> None:
     service, inverse = pair
     domain = {"open_cover": "cover", "close_cover": "cover", "open_valve": "valve", "close_valve": "valve", "lock": "lock", "unlock": "lock"}.get(service, "switch")
-    inverse_domain = domain
-    s = mock(hass, f"{domain}.{service}", f"{inverse_domain}.{inverse}")
+    s = mock(hass, f"{domain}.{service}", f"{domain}.{inverse}")
     entity = f"{domain}.gerät"
     await setup_alarm(hass, workflows={"home": [step(20, f"{domain}.{service}", entity)]})
     await call(hass, "alarm_arm_home")
     await open_sensor(hass, WINDOW)
     assert len(s[f"{domain}.{service}"]) >= 1
-    calls_before = len(s[f"{inverse_domain}.{inverse}"]) if inverse != service else 0
     await advance(hass, freezer, 21)
-    got = s[f"{inverse_domain}.{inverse}"]
-    assert len(got) == (1 if inverse != service else 2) and got[-1].data["entity_id"] == [entity], (calls_before, len(got))
+    got = s[f"{domain}.{inverse}"]
+    assert len(got) == (1 if inverse != service else 2) and got[-1].data["entity_id"] == [entity], len(got)
 
 
 @pytest.mark.parametrize("how", ["deactivate", "acknowledge"])

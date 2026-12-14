@@ -6,15 +6,16 @@ import asyncio
 from datetime import timedelta
 
 import pytest
+import voluptuous as vol
 from homeassistant.components.alarm_control_panel import AlarmControlPanelState
 from homeassistant.core import HomeAssistant, ServiceCall
-from pytest_homeassistant_custom_component.common import async_fire_time_changed, async_mock_service
+from pytest_homeassistant_custom_component.common import MockConfigEntry, async_fire_time_changed, async_mock_service
 
 from custom_components.alarmageddon import monitor as monitor_module
-from custom_components.alarmageddon.const import DATA_MONITOR, DATA_SETTINGS, MONITOR_STORE_KEY
+from custom_components.alarmageddon.const import DATA_MONITOR, DATA_SETTINGS, DOMAIN, MONITOR_STORE_KEY
 from custom_components.alarmageddon.monitor import value_met
 
-from .conftest import setup_alarm
+from .conftest import FRONT_DOOR, MOTION, WINDOW, options, setup_alarm
 from .test_alarm import call, state
 
 TEMP = "sensor.kuehlschrank_temperatur"
@@ -259,6 +260,38 @@ async def test_and_rule_still_waits_for_an_unreachable_sensor(hass: HomeAssistan
     assert len(pushes) == 1
     await _hum(hass, "unavailable")
     assert len(pushes) == 1
+
+
+async def test_or_rule_never_lenient_inside_a_group(hass: HomeAssistant) -> None:
+    """Die Nachsicht gilt nur für Sensoren der obersten Ebene: ein ausgefallener Sensor in einer Gruppe hält das Ende weiter auf."""
+    hass.states.async_set(HUM, "unavailable")
+    _entry, pushes = await _setup(hass, [_rule(_value(), {"op": "or", "items": [_value(HUM, limit=70)]}, op="or", hold=0)])
+    await set_temp(hass, "9")
+    assert len(pushes) == 1
+    await set_temp(hass, "5")
+    assert len(pushes) == 1
+
+
+async def test_or_rule_without_a_known_trigger_never_ends_on_an_outage(hass: HomeAssistant, hass_storage) -> None:
+    """
+    Ein Lauf aus einer älteren Ablage kennt den auslösenden Sensor nicht: dann gibt es keine Nachsicht, auch nicht für den Sensor, der wirklich
+    ausgelöst hat. Sonst meldete ein Funkabriss "wieder in Ordnung".
+    """
+    pushes = async_mock_service(hass, "notify", "tablet")
+    hass.states.async_set(HUM, "unavailable")
+    await set_temp(hass, "9")
+    key = f"{MONITOR_STORE_KEY}.mon"  # Lauf einer älteren Version: ohne "entity"
+    hass_storage[key] = {"version": 1, "minor_version": 1, "key": key,
+                         "data": {"m1": {"since": "2026-12-01T10:00:00+00:00", "last": "2026-12-01T10:00:00+00:00"}}}
+    for sensor in (FRONT_DOOR, WINDOW, MOTION):
+        hass.states.async_set(sensor, "off")
+    rule = _rule(_value(), _value(HUM, limit=70), op="or", hold=0, out=[], ok=[{"type": "notify", "targets": ["notify.tablet"]}])
+    entry = MockConfigEntry(domain=DOMAIN, entry_id="mon", title="Haus", data={"name": "Haus"}, options=options(monitors=[rule], monitor_enabled=True))
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await settle(hass)
+    await set_temp(hass, "unavailable")
+    assert pushes == []
 
 
 # ----- Anlage, Modus, Bedingungen -----
@@ -651,14 +684,14 @@ async def test_backup_carries_monitors_and_validates_them(hass: HomeAssistant, h
     assert options["monitors"][0]["remind"] == 3 and options["monitor_enabled"] is True and options["monitor_sensors"] == [TEMP]
     assert backup.validate(data, hass)["systems"][0]["options"]["monitors"][0]["name"] == "Kühlschrank"
     broken = {**data, "systems": [{"title": "Haus", "options": {**options, "monitors": [BAD_RULES["siren step is not allowed"]]}}]}
-    with pytest.raises(Exception):  # noqa: B017 - vol.Invalid
+    with pytest.raises(vol.Invalid):
         backup.validate(broken, hass)
     # Der Aufbau stimmt, nur Home Assistant kann sagen, dass ein Ja/Nein-Sensor kein Messwert ist: auch das prüft die Sicherung
     broken = {**data, "systems": [{"title": "Haus", "options": {**options, "monitors": [BAD_RULES["binary sensor as measured value"]]}}]}
-    with pytest.raises(Exception):  # noqa: B017
+    with pytest.raises(vol.Invalid):
         backup.validate(broken, hass)
     broken = {**data, "systems": [{"title": "Haus", "options": {**options, "monitor_sensors": [DOOR]}}]}
-    with pytest.raises(Exception):  # noqa: B017
+    with pytest.raises(vol.Invalid):
         backup.validate(broken, hass)
 
 

@@ -212,7 +212,9 @@ async def test_alarm_end_custom_push(hass: HomeAssistant, hass_ws_client) -> Non
     await hass.async_block_till_done()
     assert len(pushes) == 2
     end = pushes[1].data
-    assert end["title"] == "Ruhe in Haus" and end["message"].startswith("Fenster") and ", Anwesend," in end["message"] or ", Home," in end["message"]
+    # Eigener Titel und eigener Text mit Platzhaltern (Testsprache Englisch: der Modus heisst "Home")
+    assert end["title"] == "Ruhe in Haus", end["title"]
+    assert end["message"].startswith(f"{hass.states.get(WINDOW).name}, Home, aufgehoben um "), end["message"]
     assert end["data"]["tag"] == tag
     assert end["data"]["push"]["sound"]["critical"] == 1 and end["data"]["push"]["sound"]["volume"] == 0.4
     assert end["data"]["url"] == "/lovelace/alarm"

@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import asyncio
 from datetime import timedelta
+import inspect
 import json
 from typing import Any
 
@@ -333,7 +334,6 @@ async def test_a_notification_that_fails_is_recorded_and_clears(hass: HomeAssist
     hass.services.async_register("notify", "handy", handy)
     await setup_alarm(hass)
     await notify_settings(hass, alarm_targets=["notify.handy"])
-    hass.data[DATA_SETTINGS]  # Einstellungen stehen
     from custom_components.alarmageddon.notify import async_send
 
     async_send(hass, ["notify.handy"], {"title": "t", "message": "m"})
@@ -690,7 +690,7 @@ async def test_note_and_resolve_never_raise(hass: HomeAssistant, monkeypatch) ->
 def test_the_entry_points_are_synchronous() -> None:
     """Nichts zum Abwarten: der Selbsttest kann einen Schritt des Alarms nie aufhalten (kein await im Ablauf)."""
     for function in (st.async_note, st.async_resolve, st.SelfTest.note, st.SelfTest.resolve, st.SelfTest.async_run):
-        assert not asyncio.iscoroutinefunction(function), function
+        assert not inspect.iscoroutinefunction(function), function
 
 
 async def test_the_selftest_reads_only(hass: HomeAssistant) -> None:

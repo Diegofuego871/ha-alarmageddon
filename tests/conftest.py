@@ -61,8 +61,14 @@ def battery_guard_only_where_tested(request, monkeypatch):
 
 
 @pytest.fixture(autouse=True)
-def skip_frontend(hass):
-    """Das Testpaket bringt das HA-Frontend nicht mit: als geladen markieren (LEARNINGS)."""
+def skip_frontend(hass, tmp_path):
+    """
+    Das Testpaket bringt das HA-Frontend nicht mit: als geladen markieren (LEARNINGS). Dazu ein eigenes Konfigurationsverzeichnis je Test:
+    eigene Töne, Planbilder und andere Dateien landen sonst im gemeinsamen Verzeichnis der Testkonfiguration im Testpaket, wachsen bei jedem
+    Lauf und werden mit `-n auto` von mehreren Tests zugleich benutzt. Hier und nicht in einer eigenen Fixture: die Tests mit Recorder
+    überschreiben `skip_frontend`, weil dort die Datenbank vor `hass` stehen muss.
+    """
+    hass.config.config_dir = str(tmp_path)
     hass.config.components.add("frontend")
     yield
 

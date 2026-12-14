@@ -102,13 +102,10 @@ async def test_create_system_answers_only_when_the_system_is_listed(hass: HomeAs
     import custom_components.alarmageddon as integration
 
     real = integration.async_setup_entry
-    calls = 0
 
     async def slow_setup(hass_, entry):
-        # Nur das Neuladen nach dem Setzen der Farbe ist langsam (die erste Einrichtung beim Anlegen läuft normal)
-        nonlocal calls
-        calls += 1
-        if calls % 2 == 0:
+        # Nur das Neuladen nach dem Setzen der Farbe ist langsam: das wartet `create_system` nicht von selbst ab (die erste Einrichtung schon)
+        if entry.options.get("accent"):
             await asyncio.sleep(0.4)
         return await real(hass_, entry)
 

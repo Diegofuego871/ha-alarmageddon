@@ -348,14 +348,15 @@ async def test_a_backup_with_a_broken_log_is_still_a_valid_backup(hass: HomeAssi
 async def test_the_log_in_a_backup_never_carries_a_code(hass: HomeAssistant, hass_ws_client) -> None:
     from custom_components.alarmageddon.code import hash_code
 
-    code_hash, salt = hash_code("4711")
+    # Acht Ziffern: vier kämen im Export zufällig vor (Zeitstempel mit Mikrosekunden), der Test schlüge dann ohne Leck an
+    code_hash, salt = hash_code("47115823")
     await setup_alarm(hass, codes=[{"id": "a", "name": "Anna", "user_id": None, "hash": code_hash, "salt": salt}])
     await _alarm(hass)
-    await call(hass, "alarm_disarm", code="4711")
+    await call(hass, "alarm_disarm", code="47115823")
     await hass.async_block_till_done()
     client = await hass_ws_client(hass)
     text = json.dumps((await _ws(client, type=f"{DOMAIN}/export"))["result"])
-    assert code_hash not in text and salt not in text and "4711" not in text
+    assert code_hash not in text and salt not in text and "47115823" not in text
 
 
 def test_a_plan_snapshot_bigger_than_any_recording_is_never_checked(monkeypatch) -> None:

@@ -14,6 +14,7 @@ from __future__ import annotations
 import json
 from typing import Any
 
+from homeassistant.components import persistent_notification
 from homeassistant.core import HomeAssistant
 from pytest_homeassistant_custom_component.common import async_mock_service
 from pytest_homeassistant_custom_component.test_util.aiohttp import AiohttpClientMocker
@@ -144,8 +145,9 @@ async def test_critical_recipients_and_persistent(hass: HomeAssistant, freezer, 
     data = other[0].data
     assert data["title"] == "⚠️ Health check \"Haus\" is not answering"
     assert data["data"]["push"]["sound"]["volume"] == 0.4 and data["data"]["push"]["interruption-level"] == "critical"
-    bell = hass.states.get(f"persistent_notification.alarmageddon_hc_{hid}")
-    assert bell is None or "00000000" not in str(bell.attributes)
+    # Benachrichtigungen von Home Assistant sind keine Zustände mehr: direkt lesen ("stehen lassen" wirkt, die URL steht nie darin)
+    notes = persistent_notification._async_get_or_create_notifications(hass)
+    assert f"alarmageddon_hc_{hid}" in notes and "00000000" not in str(notes), notes
     await recover(hass, freezer, aioclient_mock)
     assert len(other) == 2 and "push" not in other[1].data["data"] and "answers again" in other[1].data["title"]
 

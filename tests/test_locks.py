@@ -180,7 +180,7 @@ async def test_a_lock_never_triggers_never_blocks_arming_and_no_lock_service_is_
     assert entry.runtime_data.controller.locks() == {LOCK}
 
 
-async def test_recording_a_lock_change_never_raises(hass: HomeAssistant, monkeypatch) -> None:
+async def test_recording_a_lock_change_never_raises(hass: HomeAssistant, monkeypatch, caplog) -> None:
     """Das Mitschreiben für die Anzeige steht im try: ein Fehler darin berührt die Anlage nie."""
     _lock(hass)
     entry = await setup_alarm(hass, locks=[LOCK])
@@ -193,6 +193,8 @@ async def test_recording_a_lock_change_never_raises(hass: HomeAssistant, monkeyp
     _lock(hass, value="unlocked")
     await hass.async_block_till_done()
     assert state(hass) == AlarmControlPanelState.DISARMED
+    # Der Zustand allein beweist nichts: ohne das eigene try finge Home Assistant den Fehler im Zuhörer ab, die Anlage bliebe ebenso deaktiviert
+    assert "recording the change of lock" in caplog.text
 
 
 # ----- Zustand wie ein Ja/Nein-Sensor: Verlauf und "seit" -----

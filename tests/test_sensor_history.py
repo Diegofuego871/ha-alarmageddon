@@ -100,7 +100,7 @@ async def test_one_statistics_object_for_all_systems_and_fed_by_the_controller(h
     assert haus.runtime_data.controller.stats is stats and garage.runtime_data.controller.stats is stats
     await open_sensor(hass, WINDOW)
     await advance(hass, freezer, 90)
-    await open_sensor(hass, WINDOW, "off") if False else hass.states.async_set(WINDOW, "off")
+    hass.states.async_set(WINDOW, "off")
     await settle(hass)
     rows = stats.buckets(WINDOW, dt_util.utcnow() - timedelta(hours=1), dt_util.utcnow())
     assert sum(r[1] for r in rows) == 1 and sum(r[2] for r in rows) == 90

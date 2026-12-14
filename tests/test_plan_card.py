@@ -11,7 +11,6 @@ from __future__ import annotations
 
 import itertools
 import json
-from pathlib import Path
 from typing import Any
 
 import pytest
@@ -37,12 +36,6 @@ STRANGER = "binary_sensor.fremder_sensor"
 ANSWER_KEYS = {"name", "accent", "shared", "tag", "rev", "floors", "images", "sensors", "battery_threshold", "battery_levels"}
 SENSOR_KEYS = {"name", "device_class", "unit", "battery"}
 _ids = itertools.count(1)
-
-
-@pytest.fixture(autouse=True)
-def _config_dir(hass: HomeAssistant, tmp_path: Path) -> None:
-    """Die Bilder liegen in einer eigenen Ablage dieses Tests, nie im Verzeichnis der Testkonfiguration."""
-    hass.config.config_dir = str(tmp_path)
 
 
 async def _ws(client, **msg: Any) -> dict[str, Any]:

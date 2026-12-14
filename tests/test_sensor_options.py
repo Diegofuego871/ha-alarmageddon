@@ -73,9 +73,6 @@ async def test_own_value_overrides_preset(hass: HomeAssistant) -> None:
     _classes(hass)
     await setup_alarm(hass, exit_delay_away=0, sensor_options={MOTION: {"open_ok": False}})
     await open_sensor(hass, MOTION, "on")
-    from homeassistant.exceptions import ServiceValidationError
-    import pytest
-
     with pytest.raises(ServiceValidationError):
         await call(hass, "alarm_arm_away")
 

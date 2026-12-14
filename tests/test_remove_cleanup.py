@@ -11,11 +11,15 @@ from custom_components.alarmageddon.const import (
     BACKUPS_STORE_KEY,
     CUSTOM_SOUNDS_STORE_KEY,
     DATA_RECEPTION,
+    DELIVERY_LOG_STORE_KEY,
+    DELIVERY_STORE_KEY,
     DOMAIN,
     EVENTS_STORE_KEY,
+    HEALTHCHECK_STORE_KEY,
     HEALTHLOG_STORE_KEY,
     MAINTENANCE_STORE_KEY,
     RECORDINGS_STORE_KEY,
+    SELFTEST_STORE_KEY,
     SETTINGS_STORE_KEY,
 )
 from custom_components.alarmageddon.reception import STORE_KEY as RECEPTION_STORE_KEY
@@ -51,7 +55,8 @@ async def test_removing_the_last_system_drops_the_shared_histories_but_keeps_bac
     settings = await async_get_settings(hass)
     settings.note_change(WINDOW, "2026-01-01T00:00:00+00:00")
     keep = {BACKUPS_STORE_KEY: {"backups": []}, CUSTOM_SOUNDS_STORE_KEY: {"sounds": []}, SETTINGS_STORE_KEY: {"presets": {}}}
-    gone = {HEALTHLOG_STORE_KEY: {"calls": {}}, MAINTENANCE_STORE_KEY: {"battery": {}}, STATS_STORE_KEY: {"x": {}}, RECEPTION_STORE_KEY: {"y": {}}, BATTERY_GUARD_STORE_KEY: {"entries": {}}}
+    gone = {HEALTHLOG_STORE_KEY: {"calls": {}}, MAINTENANCE_STORE_KEY: {"battery": {}}, STATS_STORE_KEY: {"x": {}}, RECEPTION_STORE_KEY: {"y": {}}, BATTERY_GUARD_STORE_KEY: {"entries": {}},
+            DELIVERY_STORE_KEY: {}, DELIVERY_LOG_STORE_KEY: {}, SELFTEST_STORE_KEY: {}, HEALTHCHECK_STORE_KEY: {}, f"{RECORDINGS_STORE_KEY}.{entry.entry_id}": []}
     for key, data in {**keep, **gone}.items():
         _store(hass_storage, key, data)
     assert DATA_RECEPTION in hass.data
@@ -60,8 +65,7 @@ async def test_removing_the_last_system_drops_the_shared_histories_but_keeps_bac
     for key in gone:
         assert key not in hass_storage, key
     assert BACKUPS_STORE_KEY in hass_storage and CUSTOM_SOUNDS_STORE_KEY in hass_storage
-    assert SETTINGS_STORE_KEY in hass_storage or settings.presets is not None
+    assert SETTINGS_STORE_KEY in hass_storage
     assert settings.last_changes == {}
     assert DATA_RECEPTION not in hass.data, "nichts im Speicher schreibt die Verläufe wieder"
     assert DATA_BATTERY_GUARD not in hass.data, "der Batterie-Wächter schreibt seine Ablage nicht wieder"
-    assert f"{RECORDINGS_STORE_KEY}.{entry.entry_id}" not in hass_storage

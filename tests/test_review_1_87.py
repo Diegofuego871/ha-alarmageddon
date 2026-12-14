@@ -494,7 +494,7 @@ async def test_another_sensor_is_reported_once_per_throttle(hass: HomeAssistant,
 
 
 async def test_sensor_outside_the_zone_or_bypassed_is_no_further_alarm(hass: HomeAssistant, hass_ws_client) -> None:
-    entry, pushes, _ = await _alarm_done(hass, hass_ws_client)
+    entry, _, _ = await _alarm_done(hass, hass_ws_client)
     await _set(hass, MOTION, "on")  # nur in der Zone "Abwesend"
     assert not _events(entry, "sensor_again")
 

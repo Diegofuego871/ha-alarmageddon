@@ -116,8 +116,9 @@ async def test_end_message_says_acknowledged_and_replaces_the_alarm(hass: HomeAs
 
 async def test_push_button_acknowledge_follows_settings_and_sender(hass: HomeAssistant, hass_ws_client) -> None:
     """Knopf "Quittieren" (standardmässig an, abschaltbar): nur für Empfänger des Alarms, nur während des Alarms."""
-    pushes = async_mock_service(hass, "notify", "handy")
+    async_mock_service(hass, "notify", "handy")
     ctx = await _phone(hass)
+    phone = async_mock_service(hass, "notify", "mobile_app_handy")  # die Meldungen an das Handy des Empfängers mitlesen
     stranger = await _phone(hass, device="Fremd", user="Fremder")
     entry, _ = await _setup_workflow(hass, [])
     await _notify_settings(hass, hass_ws_client, alarm_targets=[PHONE], acknowledge_action=False)
@@ -126,7 +127,8 @@ async def test_push_button_acknowledge_follows_settings_and_sender(hass: HomeAss
     # Aus: kein Knopf, ein alter Knopf wirkt nicht
     await open_sensor(hass, WINDOW)
     await hass.async_block_till_done()
-    assert action not in [a["action"] for a in pushes[-1].data["data"]["actions"]] if pushes else True
+    assert phone, "die Alarmmeldung geht an das Handy"
+    assert action not in [a["action"] for a in phone[-1].data["data"].get("actions", [])]
     hass.bus.async_fire("mobile_app_notification_action", {"action": action}, context=ctx)
     await hass.async_block_till_done()
     assert state(hass) == AlarmControlPanelState.TRIGGERED
@@ -138,7 +140,7 @@ async def test_push_button_acknowledge_follows_settings_and_sender(hass: HomeAss
     await open_sensor(hass, WINDOW, "off")
     await open_sensor(hass, WINDOW)
     await hass.async_block_till_done()
-    phone_push = async_mock_service(hass, "notify", "mobile_app_handy")
+    assert action in [a["action"] for a in phone[-1].data["data"]["actions"]]
     assert state(hass) == AlarmControlPanelState.TRIGGERED
     # Fremder Absender: nichts
     hass.bus.async_fire("mobile_app_notification_action", {"action": action}, context=stranger)
@@ -147,7 +149,6 @@ async def test_push_button_acknowledge_follows_settings_and_sender(hass: HomeAss
     hass.bus.async_fire("mobile_app_notification_action", {"action": action}, context=ctx)
     await hass.async_block_till_done()
     assert state(hass) == AlarmControlPanelState.ARMED_HOME
-    del phone_push
     # Alter Knopf bei scharfer Anlage: nichts
     hass.bus.async_fire("mobile_app_notification_action", {"action": action}, context=ctx)
     await hass.async_block_till_done()

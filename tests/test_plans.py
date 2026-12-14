@@ -105,12 +105,6 @@ def webp_lossy(width: int = 1000, height: int = 700) -> bytes:
     return b"RIFF" + struct.pack("<I", len(body)) + body
 
 
-@pytest.fixture(autouse=True)
-def _config_dir(hass: HomeAssistant, tmp_path: Path) -> None:
-    """Die Dateien liegen in einer eigenen Ablage dieses Tests, nie im Verzeichnis der Testkonfiguration."""
-    hass.config.config_dir = str(tmp_path)
-
-
 async def upload(client, data: bytes, filename: str = "plan.png", **extra):
     form = aiohttp.FormData()
     form.add_field("file", data, filename=filename, content_type="application/octet-stream")
