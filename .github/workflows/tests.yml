@@ -54,7 +54,12 @@ jobs:
       - name: Tests
         # Auf alle Kerne des Runners verteilt (pytest-xdist kommt mit pytest-homeassistant-custom-component; seit 2026-12-03); lokal genügt `python -m pytest`.
         # Seit 1.183.1 mit Messung der Testabdeckung (pytest-cov kommt ebenfalls mit; Quality Scale "test-coverage", Entscheid des Nutzers 2026-12-08)
-        # --durations (2.17.1): der Job mit 2026.2 brauchte in der CI 7 bis 17 Minuten, lokal und mit 2026.10 rund 3; die Liste zeigt, woran es liegt
+        # --durations (2.17.1): der Job mit 2026.2 brauchte in der CI 7 bis 17 Minuten, mit 2026.10 rund 4. Ursache (gemessen 2026-12-14): die Messung der
+        # Testabdeckung verfolgt unter Python 3.13 jede Zeile mit dem alten Verfahren (CTracer), unter 3.14 mit sys.monitoring; die Tests mit der
+        # Aufzeichnung (Recorder, eigener Thread, SQLAlchemy) brauchten so 30 bis 67 statt 2 bis 5 Sekunden. COVERAGE_CORE=sysmon nimmt auch unter 3.13
+        # sys.monitoring (nur Zeilen, wie bisher gemessen; unter 3.14 ohnehin der Standard).
+        env:
+          COVERAGE_CORE: sysmon
         run: |
           echo "Kerne: $(nproc)"
           python -m pytest -q -n auto --durations=25 --cov=custom_components/alarmageddon --cov-report=json:coverage.json

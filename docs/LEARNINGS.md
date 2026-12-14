@@ -536,6 +536,10 @@ hat dort einen echten Fehler oder Umweg gekostet.
   `callWS` simuliert; Playwright-Suiten pro Thema, Desktop und Handy,
   echte Klicks/Taps statt `element.click()` wo es um Gesten geht.
   `run.mjs` startet Server und alle Suiten, CI führt sie bei jedem Push aus.
+- **Testabdeckung unter Python 3.13 (2026-12-14):** `pytest --cov` verfolgt dort jede Zeile mit dem CTracer; Tests mit der Aufzeichnung von
+  Home Assistant (eigener Thread, SQLAlchemy) brauchten in der CI so 30 bis 67 statt 2 bis 5 Sekunden, der ganze Job 7 bis 17 statt rund 4
+  Minuten (wie unter 3.14, das `sys.monitoring` nimmt). `COVERAGE_CORE=sysmon` schaltet 3.13 auf dasselbe Verfahren (nur Zeilen; Zweige würde es
+  dort nicht messen). Lokal: ohne Messung 29 s, CTracer 62 s, sysmon 28 s für dieselben Tests.
 - **Teile der CI nach Dauer, nicht nach Namen (2.17.1):** reihum nach dem Namen verteilt dauerten die sechs Panel-Teile
   7½ bis 13½ Minuten (lange Suiten wie `monitor`, `plan3d`, `plan` fielen zufällig zusammen); nach gemessener Dauer
   (`durations.json`, längste zuerst in den Teil mit der kleinsten Summe) sind alle Teile gleich lang. Die längste einzelne
