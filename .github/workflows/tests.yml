@@ -13,7 +13,7 @@ jobs:
   python:
     name: Python (Home Assistant ${{ matrix.homeassistant }})
     runs-on: ubuntu-latest
-    # Die Tests dauern etwa 5 Minuten; hängt ein Lauf, soll er nicht 6 Stunden Laufzeit verbrauchen
+    # Die Tests dauern etwa 4 Minuten; hängt ein Lauf, soll er nicht 6 Stunden Laufzeit verbrauchen
     timeout-minutes: 20
     strategy:
       fail-fast: false
@@ -45,7 +45,7 @@ jobs:
         # Die Kamera-Komponente (Abhängigkeit der HomeKit-Bridge) meldet ohne libturbojpeg nur eine Warnung; nicht nötig.
         # uv statt pip (2026-12-14): pip brauchte je Job 45 bis 95 s, auch mit Cache; uv löst dieselben Pins auf und installiert in rund 20 s
         run: |
-          python -m pip install uv
+          python -m pip install uv==0.13.15
           uv pip install --system -r ${{ matrix.requirements }}
 
       - name: Pyflakes
@@ -98,7 +98,7 @@ jobs:
 
       - name: Abhängigkeiten
         run: |
-          python -m pip install uv
+          python -m pip install uv==0.13.15
           uv pip install --system -r requirements_test.txt
 
       - name: Mutationsprobe der Sicherheitstests
@@ -114,7 +114,8 @@ jobs:
     # Die 110 Suiten brauchten in einem Job rund 45 Minuten (die Grenzen von 20 und von 45 Minuten brachen den Lauf ab, zuletzt bei
     # 1.118.0). Seit 2026-12-03 (Wunsch des Nutzers) laufen sie in parallelen Teilen (PANEL_SHARD in run.mjs); seit 2.17.1 in acht Teilen,
     # verteilt nach der gemessenen Dauer je Suite (tests/panel/durations.json; reihum nach dem Namen dauerten die sechs Teile 7½ bis 13½
-    # Minuten, nach Dauer je rund 8). Wer die Zahl der Teile ändert, ändert sie hier dreimal: Name, Matrix, PANEL_SHARD
+    # Minuten, nach Dauer je rund 8; seit 2026-12-14 mit zwei Suiten zugleich je rund 4½). Wer die Zahl der Teile ändert, ändert sie hier dreimal:
+    # Name, Matrix, PANEL_SHARD
     timeout-minutes: 30
     strategy:
       fail-fast: false

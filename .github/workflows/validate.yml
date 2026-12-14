@@ -14,6 +14,8 @@ jobs:
   hacs:
     name: HACS
     runs-on: ubuntu-latest
+    # Ein hängender Lauf soll nicht 6 Stunden verbrauchen (Review 2026-12-14); üblich sind unter 1 Minute
+    timeout-minutes: 10
     steps:
       - name: Checkout
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
@@ -26,6 +28,7 @@ jobs:
   hassfest:
     name: Hassfest
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - name: Checkout
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
