@@ -618,7 +618,6 @@ h3.ag-ttl.ag-cf-t { display: block; margin: 12px 0 0; font-size: 18px; font-weig
 .ag-pmbanner b { display: block; font-size: 18px; font-weight: 600; line-height: 1.25; }
 .ag-pmnote { display: block; margin-top: 4px; font-size: 13px; line-height: 1.4; color: var(--ag-text); opacity: .9; }
 .ag-pmscope { display: flex; align-items: center; gap: 8px; margin: 0 0 14px; color: var(--ag-primary); font-weight: 500; font-size: 13.5px; }
-.ag-pmgroup .ag-subh:first-of-type { margin-top: 4px; }
 .ag-box.own { position: relative; }
 /* Eigener Wert (weicht von der Voreinstellung ab): blau wie der Punkt am Sensornamen. Orange steht nur für Ungespeichertes (Punkt an den Reitern) */
 .ag-box.own::after { content: ""; position: absolute; top: -3px; right: -3px; width: 9px; height: 9px; border-radius: 50%; background: var(--ag-primary); border: 2px solid var(--ag-card); }
@@ -730,9 +729,6 @@ dialog.ag-sheetdlg > .ag-side-body:focus, .ag-sheet > .ag-side-body:focus { outl
 .ag-wf-btns .ag-iconbtn[data-hc="test-fail"]:not(.ag-running), .ag-wf-btns .ag-iconbtn[data-sv="test-fail"]:not(.ag-running) { color: var(--ag-warning-text); background: var(--ag-warning-soft); border-color: color-mix(in srgb, var(--ag-warning) 50%, transparent); }
 .ag-wf-btns .ag-iconbtn[data-hc="test-ok"]:not(.ag-running):hover, .ag-wf-btns .ag-iconbtn[data-sv="test-ok"]:not(.ag-running):hover, .ag-wf-btns .ag-iconbtn[data-grp="dl-test"]:not(.ag-running):not(:disabled):hover, .ag-wf-btns .ag-iconbtn[data-sv="dl-test"]:not(.ag-running):not(:disabled):hover { background: color-mix(in srgb, var(--ag-success) 24%, transparent); }
 .ag-wf-btns .ag-iconbtn[data-hc="test-fail"]:not(.ag-running):hover, .ag-wf-btns .ag-iconbtn[data-sv="test-fail"]:not(.ag-running):hover { background: color-mix(in srgb, var(--ag-warning) 28%, transparent); }
-/* "Alarm senden" leicht rötlich (Wunsch des Nutzers 2026-11-21): ein Alarm ist ernster als ein Fehler des Selbsttests */
-.ag-wf-btns .ag-iconbtn[data-hc="test-alarm"]:not(.ag-running), .ag-wf-btns .ag-iconbtn[data-sv="test-alarm"]:not(.ag-running) { color: var(--ag-error); background: var(--ag-error-soft); border-color: color-mix(in srgb, var(--ag-error) 50%, transparent); }
-.ag-wf-btns .ag-iconbtn[data-hc="test-alarm"]:not(.ag-running):hover, .ag-wf-btns .ag-iconbtn[data-sv="test-alarm"]:not(.ag-running):hover { background: color-mix(in srgb, var(--ag-error) 26%, transparent); }
 /* Läuft ein Test, ist der Stopp-Knopf rot und pulsiert: auf einen Blick zu sehen, wo man es wieder anhält */
 /* Laufender Play-Knopf, überall gleich (Vorgabe des Nutzers, 2026-11-17): rot, weisses Stopp-Symbol, pulsiert (common.js onceBtn, paintOnce) */
 .ag-iconbtn.ag-running, .ag-btn.ag-running { background: var(--ag-error); border-color: var(--ag-error); color: #fff; animation: ag-running 1.4s ease-out infinite; }
@@ -1284,9 +1280,6 @@ select.ag-select[data-act="system"] { height: 52px; padding-left: 22px; font-siz
 :host([narrow]) .ag-ltable td, :host([narrow]) .ag-ltable th { padding-left: 4px; padding-right: 4px; font-size: 12.5px; }
 :host([narrow]) .ag-ltable tr.grp td { display: table-cell; }
 .ag-table td.ag-acts { width: 1%; white-space: nowrap; padding-right: 16px; }
-/* Papierkorb und Pfeil nebeneinander auf einer Höhe, der Pfeil ganz rechts */
-.ag-actrow { display: flex; align-items: center; justify-content: flex-end; gap: 10px; }
-.ag-actrow > * { flex: none; margin: 0; }
 .ag-clickrow { cursor: pointer; }
 .ag-table tr.ag-clickrow:hover td { background: color-mix(in srgb, var(--ag-text) 4%, transparent); }
 /* Easter Egg (1.20.0): Dreifachklick aufs Logo. Bewegung reduzieren gilt hier bewusst nicht (Vorgabe des Nutzers). */
@@ -1349,7 +1342,6 @@ dialog.ag-sheetdlg > .ag-dlg-btns { margin: 0; bottom: 0; }
 /* Auswahlfelder in einer Karte des Fensters (Klickziel einer Meldung): nie breiter als die Karte. Ein select ist sonst so breit wie sein
    längster Eintrag und ragte auf dem Handy über den Rand (bis 1.61.0 im Fenster der Abschlussmeldung, auf Deutsch). */
 .ag-efcard > select.ag-input { max-width: 100%; }
-.ag-subh { margin: 14px 4px 8px; color: var(--ag-text2); font-size: 12px; font-weight: 500; letter-spacing: .05em; text-transform: uppercase; }
 /* Handy: Tippfläche mindestens 44 px; die Leisten füllen die Breite; ab fünf Reitern vier Spalten in Zeilen (schmale Handys drei); Reiter mit Symbol: Symbol über dem Text */
 :host([narrow]) .ag-seg { display: grid; width: 100%; box-sizing: border-box; }
 :host([narrow]) .ag-seg > button { min-height: 44px; padding: 0 4px; }
@@ -1747,8 +1739,8 @@ button.ag-sv-tag.alarm { background: var(--ag-error-soft); color: var(--ag-error
 .ag-hl-mi > svg { flex: none; color: var(--ag-primary); }
 :host([narrow]) .ag-hl-menu { left: 0; width: 100%; top: 50px; }
 .ag-sv-pill.err { background: var(--ag-error-soft); color: var(--ag-error); }
-.hl-b.ok, .hl-band.ok { fill: var(--ag-success); } .hl-b.fail { fill: var(--ag-error); } .hl-b.report { fill: var(--ag-warning); } .hl-b.test { fill: var(--ag-primary); }
-.hl-gap { fill: var(--ag-text3); opacity: .28; } .hl-band.gap { fill: var(--ag-text3); opacity: .35; }
+.hl-b.ok { fill: var(--ag-success); } .hl-b.fail { fill: var(--ag-error); } .hl-b.report { fill: var(--ag-warning); } .hl-b.test { fill: var(--ag-primary); }
+.hl-gap { fill: var(--ag-text3); opacity: .28; }
 .hl-cell.ok { fill: var(--ag-success); opacity: .5; } .hl-cell.ok.big { opacity: .8; } .hl-cell.gap { fill: var(--ag-text3); opacity: .35; }
 .hl-lane.ok { fill: var(--ag-success); opacity: .45; } .hl-lane.fail { fill: var(--ag-error); } .hl-lane.report { fill: var(--ag-warning); } .hl-lane.test { fill: var(--ag-primary); }
 .hl-lane.gap { fill: var(--ag-text3); opacity: .35; }
@@ -1878,7 +1870,7 @@ button.ag-sv-tag.alarm { background: var(--ag-error-soft); color: var(--ag-error
 .ag-mon-rule .ag-wf-line + .ag-wf-line { margin-top: 14px; }
 .ag-valnum { width: 96px; min-width: 0; flex: 0 0 auto; }
 .ag-num .ag-unit { min-width: 0; width: auto; margin-left: 6px; }
-.ag-mon-timesel .ag-num .ag-unit, #ag-mon .ag-num select.ag-unit { width: 9.5em; flex: none; } /* Einheit der Dauer und der Wiederholung gleich gross (2.8.1) */
+#ag-mon .ag-num select.ag-unit { width: 9.5em; flex: none; } /* Einheit der Dauer und der Wiederholung gleich gross (2.8.1) */
 .ag-rpills { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
 :host([narrow]) .ag-mon-intro { flex-direction: column; align-items: stretch; }
 :host([narrow]) .ag-mon-intro .ag-btn { align-self: flex-start; }
@@ -2673,7 +2665,6 @@ button.ag-wf-prob { cursor: pointer; } button.ag-wf-prob:hover { background: col
 .ag-dl-expfoot .ag-toggle { flex: none; margin: 0; }
 .ag-dl-stage .ag-toggle { flex: none; order: 0; margin: 0; position: relative; }
 .ag-dl-stage > * { margin: 0; }
-.ag-dl-stic { flex: none; display: inline-flex; opacity: .75; }
 .ag-dl-sttx { display: grid; min-width: 0; }
 .ag-dl-sttx small { opacity: .7; }
 /* Verlauf der Empfangsprüfung: Farben der Grafik (Stufe 1 grün, Stufe 2 blau, Stufe 3 orange, nicht erreicht rot, nicht prüfbar und keine Prüfung grau; ein Test hat nie eine eigene Farbe) */
@@ -2948,7 +2939,6 @@ svg .ag-dl-i { background: none; }
 .ag-pl-alignsum .ag-ic { flex: none; color: var(--ag-primary); }
 .ag-pl-alignbar .ag-btn:not(.primary) { background: var(--ag-card); }
 .ag-pl-draw { fill: color-mix(in srgb, var(--ag-primary) 12%, transparent); stroke: var(--ag-primary); stroke-width: 2.5; stroke-dasharray: 8 5; vector-effect: non-scaling-stroke; }
-.ag-pl-gridline { stroke: color-mix(in srgb, var(--ag-text2) 22%, transparent); stroke-width: 1; vector-effect: non-scaling-stroke; }
 .ag-pl-rlab { position: absolute; transform: translate(-50%, -50%); font-size: 12px; font-weight: 500; color: color-mix(in srgb, var(--ag-text) 75%, transparent); text-shadow: 0 0 4px var(--ag-pl-paper), 0 0 4px var(--ag-pl-paper); pointer-events: none; white-space: nowrap; max-width: 30%; overflow: hidden; text-overflow: ellipsis; }
 :host([narrow]) .ag-pl-rlab { font-size: 10px; }
 /* Schriftgrösse des Raumnamens je Raum (1.116.0): klein, normal, gross, sehr gross */
@@ -3078,8 +3068,6 @@ dialog.ag-dlg#ag-plmark { width: min(560px, calc(100vw - 24px)); }
 .ag-pl-m3main:active { cursor: grabbing; }
 .ag-pl-m3main > canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .ag-pl-ed .ag-pl-ctl3d { margin-bottom: 8px; }
-.ag-pl-m3map { position: relative; width: 100%; border-radius: 12px; overflow: hidden; border: 1px solid var(--ag-divider); background: #fff; }
-.ag-pl-m3map > canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: pointer; }
 .ag-pl-m3legend { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 8px; font-size: 12px; color: var(--ag-text2); }
 .ag-pl-m3legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; }
 .ag-pl-m3legend i.w { background: var(--ag-primary); }
@@ -3143,9 +3131,6 @@ dialog.ag-dlg#ag-plmark { width: min(560px, calc(100vw - 24px)); }
 .ag-p3-tbar { flex: none; display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; padding: 6px 10px; border-top: 1px solid var(--ag-divider); background: var(--ag-card); }
 .ag-p3-tbar > button { border: 0; background: transparent; color: var(--ag-text2); display: grid; justify-items: center; gap: 2px; padding: 6px 0; border-radius: 12px; font: inherit; font-size: 11.5px; font-weight: 600; min-height: 48px; }
 .ag-p3-tbar > button.on { color: var(--ag-primary); background: var(--ag-primary-soft); }
-.ag-pl-m3kind { display: grid; gap: 6px; margin-top: 10px; }
-.ag-pl-m3kind > .ag-seg { max-width: 100%; }
-.ag-pl-m3kind.off > .ag-seg { opacity: .55; }
 .ag-pl-ctl > .ag-pl-zoom { position: static; box-shadow: none; flex: none; padding: 4px; }
 .ag-pl-ctlbtns { display: flex; align-items: center; gap: 10px; margin-left: auto; min-width: 0; justify-content: flex-end; }
 .ag-btn.ag-pl-ctlbtn { height: 44px; min-height: 44px; min-width: 0; flex: 0 1 auto; white-space: nowrap; overflow: hidden; }
@@ -3209,14 +3194,6 @@ dialog.ag-dlg#ag-plmark { width: min(560px, calc(100vw - 24px)); }
 :host([narrow]) .ag-pl-head.unl > .ag-pl-headbtns { margin-left: auto; gap: 14px; }
 /* Schloss und Stift am Handy mit 12 px Abstand (Wunsch des Nutzers 2026-12-04; vorher 6 px entsperrt, 8 px gesperrt: die Knöpfe waren zu nah, man traf leicht den falschen) */
 :host([narrow]) .ag-pl-head:not(.unl) .ag-pl-headbtns { gap: 14px; }
-.ag-pl-keeprow { display: flex; align-items: center; gap: 10px; margin: 0 0 10px; }
-.ag-pl-keeprow > .ag-btn { flex: 1 1 auto; justify-content: center; }
-:host(:not([narrow])) .ag-pl-keeprow > .ag-btn { flex: 0 0 auto; }
-.ag-pl-keeprow > .ag-wf-btns { width: auto; flex: none; margin-left: auto; }
-/* Am Computer steht der Info-Knopf direkt neben "Ansicht fixieren", in der Akzentfarbe (Wunsch des Nutzers 2026-12-03) */
-:host(:not([narrow])) .ag-pl-keeprow > .ag-wf-btns { margin-left: 0; }
-.ag-pl-keeprow .ag-iconbtn.ag-pl-round { color: var(--ag-primary); border-color: color-mix(in srgb, var(--ag-primary) 55%, transparent); background: var(--ag-primary-soft); }
-.ag-pl-keeprow + .ag-pl-note { margin-bottom: 10px; }
 .ag-pl-round.on { color: var(--ag-primary); border-color: var(--ag-primary); }
 .ag-pl-sizeall { margin-top: 10px; }
 .ag-pl-icons { display: flex; flex-wrap: wrap; gap: 8px; }
