@@ -830,8 +830,8 @@ for (const mobile of [false, true]) {
   await s.page.waitForTimeout(200);
   const wallAt = await s.ev("const M=r.host.plan3dEdit.model(); const q=M.pieces.filter((x)=>x.x1-x.x0>200&&x.y1-x.y0<30)[0]; return [q.x0, q.y0, q.x1, q.y1]");
   const wy = (wallAt[1] + wallAt[3]) / 2;
-  await s.tap('[data-p3="op-add"]');
-  check(`${tag}: "Tür oder Fenster einsetzen" schaltet den Modus ein, der Hinweis sagt, was zu tun ist`, await s.ev("const p=r.host.plan3dEdit; return p.placing==='op' && /Wand/.test((r.querySelector('#ag-pl3d .ag-p3-hint, #ag-pl3d .ag-p3-under')||{}).textContent||'')"));
+  await s.tap('#ag-pl3d [data-p3="tool"][data-v="op"]');
+  check(`${tag}: das Werkzeug "Tür einsetzen" (2.17.0, vorher Knopf in der Karte "Auswahl") schaltet den Modus ein, der Hinweis sagt, was zu tun ist`, await s.ev("const p=r.host.plan3dEdit; return p.placing==='op' && /Wand/.test((r.querySelector('#ag-pl3d .ag-p3-hint, #ag-pl3d .ag-p3-under')||{}).textContent||'')"));
   await dragAt(wallAt[0] + 60, wy, wallAt[0] + 150, wy);
   let o9 = await s.ev("const p=r.host.plan3dEdit; const M=p.model(); return { ops:p.draft.ops||[], sel:p.sel, undo:p.undo.length, placing:p.placing, kind: p.sel&&M.openings[p.sel.i]?.kind, manual: p.sel&&M.openings[p.sel.i]?.manual }");
   check(`${tag}: Ziehen entlang der Wand setzt eine Tür quer über die Wand (mindestens 6 Einheiten dick, ganze Zahlen, ein Schritt), sie ist gewählt`, o9.ops.length === 1 && Math.abs(o9.ops[0][0] - (wallAt[0] + 60)) < 8 && Math.abs(o9.ops[0][2] - (wallAt[0] + 150)) < 8 && o9.ops[0][1] <= wallAt[1] && o9.ops[0][3] >= wallAt[3] && o9.ops[0][3] - o9.ops[0][1] >= 6 && o9.ops[0][3] - o9.ops[0][1] <= 30 && o9.ops[0][4] === "door" && o9.ops[0].slice(0, 4).every(Number.isInteger) && o9.undo === 1 && !o9.placing && o9.sel?.type === "opening" && o9.manual === 0, J([o9, wallAt]));
@@ -855,10 +855,10 @@ for (const mobile of [false, true]) {
   await s.tap('#ag-pl3d [data-p3="sel-del"]');
   check(`${tag}: "Löschen" nimmt die gesetzte Öffnung weg`, await s.ev("const p=r.host.plan3dEdit; return !p.draft.ops && !p.sel"));
   // Neben einer Wand: nichts wird gesetzt, eine Meldung sagt warum
-  await s.tap('[data-p3="op-add"]');
+  await s.tap('#ag-pl3d [data-p3="tool"][data-v="op"]');
   await dragAt(wallAt[0] + 60, wy + 80, wallAt[0] + 150, wy + 80);
   check(`${tag}: neben einer Wand wird nichts gesetzt (Meldung), der Modus bleibt`, await s.ev("const p=r.host.plan3dEdit; return !p.draft.ops && p.placing==='op' && !!r.querySelector('.ag-toast')"));
-  await s.tap('[data-p3="op-add"]');
+  await s.tap('#ag-pl3d [data-p3="tool"][data-v="select"]');
   // Massstab messen
   await s.ev("r.querySelector('#ag-pl3d [data-p3=scale-pick]').scrollIntoView({block:'center'}); return 1");
   const mpu0 = await s.ev("return r.host.plan3dEdit.model().mpu");
@@ -1023,7 +1023,11 @@ for (const mobile of [false, true]) {
   await s.ev("const p=r.host.plan3dEdit; p.sel=null; p.render(); return 1");
   const fsw = await s.ev("const b=r.querySelector('#ag-pl3d [data-p3=cut-floor]'); return b ? b.getAttribute('aria-checked') : null");
   check(`${tag}: Loch im Boden: im Werkzeug "Entfernen" steht der Schalter "Auch den Boden ausschneiden", aus`, fsw === "false", J(fsw));
-  await s.tap('#ag-pl3d [data-p3="cut-floor"]');
+  // Der Schalter muss stehen, bevor gezogen wird (CI am Handy: das Ziehen kam einmal vor dem neuen Stand)
+  for (let i = 0; i < 3; i++) {
+    await s.tap('#ag-pl3d [data-p3="cut-floor"]');
+    if (await s.ev("return new Promise((ok) => { let n = 0; const t = () => { const p=r.host.plan3dEdit; if (p.cutFloor) return ok(true); if (++n > 20) return ok(false); setTimeout(t, 50); }; t(); })")) break;
+  }
   await dragAt(560, 600, 640, 660);
   const hole = await s.ev("const p=r.host.plan3dEdit; const M=p.model(); const c=(p.draft.cuts||[]).at(-1); const b=p.p3.boxes(M); return { c, holes: b.filter((x) => x[6] === 'hole').length, scene: (p.scene?.boxes || []).some((x) => x.kind === 'hole') }");
   check(`${tag}: Loch im Boden: das Rechteck trägt die 1 (Boden), boxes() liefert ein Loch, der Zeichner baut es nie als Quader`, hole.c?.length === 5 && hole.c[4] === 1 && hole.holes === 1 && !hole.scene, J(hole));

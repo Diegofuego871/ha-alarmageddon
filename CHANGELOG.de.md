@@ -21,10 +21,13 @@ die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 ### Geändert
 
 - **"3D-Modell bearbeiten" steht über der Vorschau** (Wunsch des Nutzers). Im Kapitel "3D-Modell" des Editors folgt der Knopf jetzt direkt auf den Massstab, über der Vorschau.
+- **Handbuch: neuer Kopf und alle Bilder neu** (Wunsch des Nutzers). Das Handbuch beginnt wie die README mit dem Logo, dem Knopf "Im Marketplace öffnen" und einem Knopf zurück zur Übersicht. Alle Bilder sind neu, zwei zeigen das 3D-Modell (Ansicht und Fenster "3D-Modell bearbeiten").
+- **3D-Modell: "Tür einsetzen" nur noch in der Werkzeugleiste.** Der zweite Knopf mit demselben Zweck in der leeren Karte "Auswahl" ist weg.
 
 ### Behoben
 
 - **3D-Modell: eine Öffnung lässt sich entfernen** (Meldung des Nutzers). Im Fenster "3D-Modell bearbeiten" tat das Werkzeug "Entfernen" an einer Öffnung (zum Beispiel einem fälschlich erkannten Durchgang) nichts. Jetzt entfernt ein Tipp sie ganz: an der Stelle steht weder Wand noch Sturz, die Karte zeigt sie grau gestrichelt, ein zweiter Tipp holt die erkannte Art zurück. Ein Rechteck entfernt auch die Öffnungen darin. Eine von Hand gesetzte Öffnung wird gelöscht. Zur Wand schliessen geht wie bisher mit "Auswählen" und der Art "Wand".
+- **Meldungen: Text der Karte zerdrückt** (beim Erneuern der Bilder gefunden). Bei rund 1180 px Breite wurde die Kurzfassung der Karten "Batterie schwach" und "Sensor nicht erreichbar" neben der Pille der Ausnahmen auf einen Buchstaben je Zeile zerdrückt. Die Pille rückt jetzt unter den Text, wenn der Platz fehlt.
 
 ## [2.16.0] - 2026-12-14
 

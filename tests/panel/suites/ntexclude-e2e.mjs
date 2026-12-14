@@ -160,5 +160,15 @@ for (const lang of ["de", "en"]) {
     await s.page.close();
   }
 }
+// 2.17.0 (beim Überarbeiten der Bilder gefunden): bei 1180 px Breite wurde die Kurzfassung der Karten mit der Pille der Ausnahmen auf einen Buchstaben je Zeile zerdrückt
+for (const lang of ["de", "en"]) {
+  const s = await open(browser, { lang, size: { width: 1180, height: 900 } });
+  await s.tap('[data-tab="config"]');
+  await s.tap('[data-sub="notify"]');
+  await s.waitFor("return !!r.querySelector('.ag-ntk.has-ex')");
+  const w = await s.ev("return [...r.querySelectorAll('.ag-ntk.has-ex')].map((c) => { const t=c.querySelector('.ag-wf-text'); const b=c.querySelector('.ag-wf-text b'); return { text: Math.round(t.getBoundingClientRect().width), line: b.getClientRects().length, out: c.querySelector('.ag-wf-btns').getBoundingClientRect().right <= c.getBoundingClientRect().right + 1 }; })");
+  check(`${lang}/1180 px: Karten mit Ausnahmen behalten ihren Text breit (mindestens 150 px, Titel nicht zerdrückt), Knöpfe in der Karte`, w.length >= 2 && w.every((x) => x.text >= 150 && x.out), JSON.stringify(w));
+  await s.page.close();
+}
 await browser.close();
 done();

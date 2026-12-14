@@ -292,8 +292,8 @@ export class Plan3dEditUi {
       // "Auch den Boden ausschneiden" (2.17.0, Entscheid des Nutzers 2026-12-14): nur im Werkzeug "Entfernen", gilt für das nächste Rechteck, Standard aus, nie gespeichert
       const floorRow = M && this.tool === "erase" ? `<div class="ag-setrow ag-p3-cutfloor">${rowIcon("stairs", this.cutFloor)}<button type="button" class="ag-toggle ${this.cutFloor ? "on" : ""}" data-p3="cut-floor" role="switch" aria-checked="${Boolean(this.cutFloor)}" aria-label="${t("p3CutFloor")}"></button>
         <div class="ag-settx"><b>${t("p3CutFloor")}</b><small>${txt(this._t("p3CutFloorTip"))}</small></div></div>` : "";
-      inner = `<p class="ag-t2 ag-small ag-p3-none">${t(`p3None_${this.tool}`)}</p>${floorRow}
-        ${M && this.tool === "select" ? `<div class="ag-p3-btns"><button class="ag-btn ${this.placing === "op" ? "on" : ""}" data-p3="op-add" aria-pressed="${this.placing === "op"}">${ic("door", 18)}${t("p3OpAdd")}</button></div>` : ""}`;
+      // "Tür oder Fenster einsetzen" steht seit 2.17.0 als Werkzeug in der Leiste, nicht mehr hier (er wurde nicht gefunden)
+      inner = `<p class="ag-t2 ag-small ag-p3-none">${t(`p3None_${this.tool}`)}</p>${floorRow}`;
     }
     else if (s.type === "piece" && M.pieces[s.i]) {
       const chain = this.p3.chainOf(M, s.i);

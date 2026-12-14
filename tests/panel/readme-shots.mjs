@@ -121,6 +121,15 @@ for (const lang of ["en", "de"]) {
   await shot(lang, "plan", { height: 900, query: "&plan=sample", prepare: async (ctx) => { await planOpen(lang, false)(ctx); await toTools(ctx.frame); } });
   await shot(lang, "plan-edit", { height: 1000, query: "&plan=sample", prepare: planOpen(lang, true) });
   await shot(lang, "plan-mobile", { mobile: true, query: "&plan=sample", prepare: async (ctx) => { await planOpen(lang, false)(ctx); await toTools(ctx.frame); } });
+  // 2.17.0 (Wunsch des Nutzers 2026-12-14: das Handbuch mit allen Bildern überarbeiten): das 3D-Modell in der Übersicht und das Fenster "3D-Modell bearbeiten"
+  await shot(lang, "plan-3d", { height: 900, query: "&plan=sample&plan3d=1", prepare: async (ctx) => { await planOpen(lang, false)(ctx); await toTools(ctx.frame); await ctx.page.waitForTimeout(2500); } });
+  await shot(lang, "plan-3d-edit", { height: 1000, query: "&plan=sample&plan3d=1", prepare: async (ctx) => {
+    await planOpen(lang, true)(ctx);
+    await ctx.frame.evaluate(() => { const p = document.querySelector("alarmageddon-panel"); const f = p.planEdit.draft.floors.find((x) => x.model?.on) || p.planEdit.floor(); p.planEdit.sel = null; p.plan3dEdit.open(f.id); });
+    await ctx.page.waitForTimeout(2500);
+    // Kein Fokusrahmen im Bild (das Fenster setzt den Fokus beim Öffnen auf das erste Werkzeug)
+    await ctx.frame.evaluate(() => document.querySelector("alarmageddon-panel").shadowRoot.activeElement?.blur());
+  } });
   await shot(lang, "sensors", { tab: "config" });
   // Der Ablauf des Alarms (seit 1.58.0 nur das Kapitel "Bei einem Alarm": die README ist kurz, das Bild auch)
   await shot(lang, "actions", { tab: "config", height: 1280, prepare: async ({ page, frame }) => {

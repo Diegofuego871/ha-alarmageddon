@@ -21,10 +21,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 ### Changed
 
 - **"Edit 3D model" stands above the preview** (wish of the user). In the chapter "3D model" of the editor the button now follows the scale directly, above the preview.
+- **Manual: new head and all screenshots** (wish of the user). The manual starts like the README with the logo, the button "Open in the Marketplace" and a button back to the overview. All pictures are new, two show the 3D model (view and window "Edit 3D model").
+- **3D model: "Insert door" only in the tool bar.** The second button of the same name in the empty card "Selection" is gone.
 
 ### Fixed
 
 - **3D model: an opening can be removed** (report of the user). In the window "Edit 3D model" the tool "Remove" did nothing on an opening (for example a passage detected by mistake). Now a tap removes it completely: neither wall nor lintel stands there, the map shows it grey and dashed, and a second tap brings back the detected kind. A rectangle removes the openings inside it too. An opening you placed by hand is deleted. To close an opening into a wall, choose the kind "Wall" with "Select" as before.
+- **Notifications: card text squeezed** (found while renewing the screenshots). At about 1180 px width the summary of the cards "Low battery" and "Sensor unavailable" next to the pill of the exceptions was squeezed to one letter per line. The pill now moves below the text when there is no room.
 
 ## [2.16.0] - 2026-12-14
 
