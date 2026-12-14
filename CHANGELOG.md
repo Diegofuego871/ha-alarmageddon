@@ -7,6 +7,21 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.16.0] - 2026-12-14
+
+### Security
+
+- **Your own sounds are only served with authentication** (review of the submission to the HACS default repository). Until now the files of uploaded sounds could be downloaded by anyone who could reach Home Assistant and knew the address. The preview in the panel now loads them with the login of Home Assistant, and a speaker gets a signed address that expires a few minutes after the piece ends (5 minutes plus its length), signed for the content user of Home Assistant, the same way Home Assistant hands out its own media. The sounds that come with Alarmageddon stay as they are. If the address of your own sound cannot be signed, the default sound of the step plays: an alarm never stays silent.
+
+### Fixed
+
+- **No file system lookups in the event loop** (review of the submission to the HACS default repository). Whether PyAV is installed and where the program ffmpeg is, Alarmageddon now looks up once at start in the background; the overview (every 30 seconds) and an upload only read the stored result.
+
+### Changed
+
+- **Reception check: the form has three sections** (wish of the user). "Schedule", "Stages" and "Failure", each with a title. "Counts as failed after" used to stand indented below the repeat of a stage, as if it belonged to it; it now has its own section with the orange note. "Try again if there is no answer" belongs to the stages. The repeat of the last quiet stage (without a new start) stands directly below that stage instead of below the switched-off push action.
+- **3D model: doors are brown** (wish of the user). On the map of the window "Edit 3D model" doors were green and could not be told apart from the walls with the accent colour green; they are now brown like wood, sliding doors light brown. Brown is in no accent colour.
+
 ## [2.15.0] - 2026-12-14
 
 ### Added
@@ -4265,6 +4280,7 @@ First pre-release: the alarm core with Apple HomeKit support. The graphical setu
 - **Restart:** state, delays and alarm continue after a restart or when the options change. An entry delay that ran out during the restart becomes an alarm. A sensor that comes back from "unavailable" as open does not trigger.
 - **Languages:** English and German.
 
+[2.16.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.16.0
 [2.15.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.15.0
 [2.14.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.14.0
 [2.13.3]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.13.3

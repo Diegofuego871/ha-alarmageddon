@@ -465,7 +465,12 @@ export class GroupsUi {
     const stSorted = [...c.stages].sort();
     const waitRow = (n, key) => this._frow(t(n === stSorted[stSorted.length - 1] ? "dlWaitRestart" : "dlWaitNext"), this._numUnit(`w${n}`, c.wait_after[n]?.value, c.wait_after[n]?.unit || "minutes", key), !dlWaitOk(c.wait_after[n]), t("dlRangeWait"));
     const againOf = (n) => (dlAgainShown(c, n) ? this._againHtml(c, n) : "");
-    const then = (n) => c.expert && wkeys.includes(n) && n !== stSorted[stSorted.length - 1] ? `<div class="ag-dl-then ex"><span class="ag-dl-thenln"></span><div class="ag-dl-thencol">${waitRow(n, "dlWaitNext")}${againOf(n)}</div></div>` : c.expert ? `<div class="ag-dl-then" aria-hidden="true"><span class="ag-dl-thenln"></span><small>${txt(t("dlThen"))}</small></div>` : `<div class="ag-dl-then" aria-hidden="true"><span class="ag-dl-thenln"></span><small>${txt(waits && c.stages.includes(n) ? t("dlThenIn", { time: this._dur(waits[n]) }) : t("dlThen"))}</small></div>`;
+    const lastStage = stSorted[stSorted.length - 1];
+    // Die Wiederholung der letzten leisen Stufe ohne Neubeginn steht direkt unter ihr (2.16.0, Wunsch des Nutzers 2026-12-14: unter der ausgeschalteten Push-Aktion sah sie aus,
+    // als gehöre sie dazu); die Linie endet ohne Pfeilspitze, danach kommt nichts mehr
+    const tail = (n) => n === lastStage && c.expert && !wkeys.includes(n) && dlAgainShown(c, n);
+    const then = (n) => tail(n) ? `<div class="ag-dl-then ex ag-dl-tail"><span class="ag-dl-thenln"></span><div class="ag-dl-thencol">${againOf(n)}</div></div>`
+      : c.expert && wkeys.includes(n) && n !== lastStage ? `<div class="ag-dl-then ex"><span class="ag-dl-thenln"></span><div class="ag-dl-thencol">${waitRow(n, "dlWaitNext")}${againOf(n)}</div></div>` : c.expert ? `<div class="ag-dl-then" aria-hidden="true"><span class="ag-dl-thenln"></span><small>${txt(t("dlThen"))}</small></div>` : `<div class="ag-dl-then" aria-hidden="true"><span class="ag-dl-thenln"></span><small>${txt(waits && c.stages.includes(n) ? t("dlThenIn", { time: this._dur(waits[n]) }) : t("dlThen"))}</small></div>`;
     const failBad = !dlFailOk(c.fail_after);
     // Erneut versuchen (Wunsch des Nutzers 2026-11-29): Schalter links, Text rechts; die Anzahl steht allein in einer eigenen Zeile und nur bei eingeschaltetem Schalter
     const countBad = !dlCountFine(c);
@@ -480,19 +485,23 @@ export class GroupsUi {
     if (isInterval) rows.push(this._frow(t("dlEvery"), `<input class="ag-input small" type="number" min="1" step="1" inputmode="numeric" data-grp="dl-num" data-which="every" value="${esc(Number.isNaN(c.every.value) ? "" : c.every.value)}" aria-label="${esc(t("dlEvery"))}"><span class="ag-dl-unitw">${esc(t(`dlUnit_${c.every.unit}`))}</span>`, everyBad, t("dlRangeWait")));
     else rows.push(this._frow(t("dlWeekday"), `<select class="ag-input" data-grp="dl-weekday">${days}</select>`));
     if (!isInterval || c.every.unit === "days") rows.push(this._frow(t("dlTime"), `<span class="ag-dl-time"><span class="ag-input ag-dl-timev" aria-hidden="true">${esc(c.time)}</span><input class="ag-input" type="time" data-grp="dl-time" value="${esc(c.time)}"></span>`));
-    const lastStage = [...c.stages].sort().slice(-1)[0];
-    // Nach der letzten Stufe: mit Neubeginn die Zeit bis dahin und darunter ihre Wiederholung; ohne Neubeginn nur die Wiederholung (bis zum Ausfall)
-    const restart = c.expert && wkeys.includes(lastStage) ? `<div class="ag-dl-restart"><span class="ag-dl-loop" aria-hidden="true">${ic("arrowUp", 18)}</span><div class="ag-dl-thencol">${waitRow(lastStage, "dlWaitRestart")}${againOf(lastStage)}</div></div>`
-      : c.expert && dlAgainShown(c, lastStage) ? `<div class="ag-dl-restart ag-dl-tail"><span class="ag-dl-loop" aria-hidden="true"></span><div class="ag-dl-thencol">${againOf(lastStage)}</div></div>` : "";
+    // Nach der letzten Stufe mit Neubeginn: die Zeit bis dahin und darunter ihre Wiederholung (ohne Neubeginn steht die Wiederholung unter der Stufe, `tail`)
+    const restart = c.expert && wkeys.includes(lastStage) ? `<div class="ag-dl-restart"><span class="ag-dl-loop" aria-hidden="true">${ic("arrowUp", 18)}</span><div class="ag-dl-thencol">${waitRow(lastStage, "dlWaitRestart")}${againOf(lastStage)}</div></div>` : "";
     const problem = this._expertProblem(c);
     const expert = `<div class="ag-dl-rep"><small class="ag-warntext ag-dl-problem" ${problem ? "" : "hidden"}>${this._problemInner(c)}</small></div>`;
+    // Drei Abschnitte mit Titel (2.16.0, Wunsch des Nutzers 2026-12-14: "Ausfall gilt nach" stand eingerückt unter der Wiederholung einer Stufe, als gehöre es dazu):
+    // wann geprüft wird, die Stufen samt Neubeginn, und die Frist für die ganze Prüfung
+    const sect = (key) => `<div class="ag-dl-sect" role="heading" aria-level="4">${esc(t(key))}</div>`;
     const fields = `<div class="ag-dl-fields" ${c.enabled ? "" : "hidden"}>
+      ${sect("dlSecWhen")}
       ${rows.join("")}
+      ${sect("dlSecStages")}
       <div class="ag-dl-stages">${stage(1, "eyeOff")}${then(1)}${stage(2, "eye")}${then(2)}${stage(3, "bell")}</div>
       ${restart}
+      ${repeat}
+      ${sect("dlSecFail")}
       ${this._frow(t("dlFailAfter"), this._numUnit("fail", c.fail_after.value, c.fail_after.unit, "dlFailAfter"), failBad)}
       <div class="ag-dl-failnote">${this._failNote(c)}</div>
-      ${repeat}
       ${expert}</div>`;
     const flow = `<div class="ag-dl-flowwrap" ${c.enabled ? "" : "hidden"}><div class="ag-dl-flowt">${esc(t("dlFlow"))}</div><div class="ag-dl-flow-box">${this._flowHtml()}</div></div>`;
     const on = `<div class="ag-setrow">${rowIcon("cellphoneCheck", c.enabled)}<button type="button" class="ag-toggle ${c.enabled ? "on" : ""}" data-grp="dl-enabled" role="switch" aria-checked="${c.enabled}" aria-label="${esc(t("dlSwitch"))}"></button>

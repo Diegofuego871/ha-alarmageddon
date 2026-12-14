@@ -2685,6 +2685,12 @@ button.ag-wf-prob { cursor: pointer; } button.ag-wf-prob:hover { background: col
 .ag-dl-flowwrap { padding: 4px 14px 16px; }
 .ag-dl-flowwrap[hidden] { display: none; }
 .ag-dl-flowt { font-weight: 600; margin: 4px 0 10px; }
+/* Abschnitte des Formulars (2.16.0): Titel mit Trennlinie darüber, ausser beim ersten; die Felder darunter gehören sichtbar dazu */
+.ag-dl-sect { font-weight: 600; font-size: 14px; padding-top: 14px; margin-bottom: -4px; border-top: 1px solid var(--ag-border, color-mix(in srgb, var(--ag-text) 14%, transparent)); }
+.ag-dl-fields > .ag-dl-sect:first-child { border-top: 0; padding-top: 6px; }
+/* Wiederholung der letzten Stufe (2.16.0): die Linie unter der Stufe endet ohne Pfeilspitze, es folgt keine weitere Stufe */
+.ag-dl-tail .ag-dl-thenln::after { display: none; }
+.ag-dl-tail .ag-dl-thenln::before { bottom: 50%; }
 .ag-dl-fl-list { list-style: none; margin: 0; padding: 0; display: grid; }
 .ag-dl-fl { display: grid; grid-template-columns: 76px 26px minmax(0, 1fr); align-items: start; position: relative; padding-bottom: 12px; }
 .ag-dl-fl::before { content: ""; position: absolute; left: 88px; top: 24px; bottom: 0; width: 2px; background: color-mix(in srgb, var(--ag-text) 18%, transparent); }
@@ -3066,7 +3072,7 @@ dialog.ag-dlg#ag-plmark { width: min(560px, calc(100vw - 24px)); }
 .ag-pl-m3legend { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 8px; font-size: 12px; color: var(--ag-text2); }
 .ag-pl-m3legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; }
 .ag-pl-m3legend i.w { background: var(--ag-primary); }
-.ag-pl-m3legend i.d { background: #2e9e4f; }
+.ag-pl-m3legend i.d { background: #9a5b2c; }
 .ag-pl-m3legend i.f { background: #0097b2; }
 .ag-pl-m3legend i.p { background: #8a5cd6; }
 .ag-pl-m3legend i.h { background: rgba(140, 146, 156, .35); border: 1px dashed #8a9099; box-sizing: border-box; }

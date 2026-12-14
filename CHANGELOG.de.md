@@ -7,6 +7,21 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [2.16.0] - 2026-12-14
+
+### Sicherheit
+
+- **Eigene Töne nur noch mit Anmeldung** (Prüfung der Einreichung bei HACS). Bisher konnte die Dateien hochgeladener Töne jeder herunterladen, der Home Assistant erreicht und die Adresse kennt. Das Vorhören im Panel holt sie jetzt mit der Anmeldung von Home Assistant, ein Lautsprecher bekommt eine signierte Adresse, die wenige Minuten nach dem Ende des Stücks abläuft (5 Minuten plus seine Länge), signiert für den Inhaltsbenutzer von Home Assistant, so wie Home Assistant seine eigenen Medien weitergibt. Die mitgelieferten Töne bleiben, wie sie sind. Lässt sich die Adresse eines eigenen Tons nicht signieren, spielt der Standardton des Schritts: ein Alarm bleibt nie stumm.
+
+### Behoben
+
+- **Keine Zugriffe auf das Dateisystem im Event-Loop** (Prüfung der Einreichung bei HACS). Ob PyAV installiert ist und wo das Programm ffmpeg liegt, ermittelt Alarmageddon jetzt einmal beim Start im Hintergrund; die Übersicht (alle 30 Sekunden) und das Hochladen lesen nur das gemerkte Ergebnis.
+
+### Geändert
+
+- **Empfangsprüfung: das Formular hat drei Abschnitte** (Wunsch des Nutzers). "Zeitplan", "Stufen" und "Ausfall", je mit Titel. "Ausfall gilt nach" stand eingerückt unter der Wiederholung einer Stufe, als gehöre es dazu; es hat jetzt einen eigenen Abschnitt mit dem orangen Hinweis. "Bei fehlender Antwort erneut versuchen" gehört zu den Stufen. Die Wiederholung der letzten leisen Stufe (ohne Neubeginn) steht direkt unter dieser Stufe statt unter der ausgeschalteten Push-Aktion.
+- **3D-Modell: Türen sind braun** (Wunsch des Nutzers). Auf der Karte des Fensters "3D-Modell bearbeiten" waren Türen grün und bei der Akzentfarbe Grün nicht von den Wänden zu unterscheiden; jetzt sind sie braun wie Holz, Schiebetüren hellbraun. Braun kommt in keiner Akzentfarbe vor.
+
 ## [2.15.0] - 2026-12-14
 
 ### Hinzugefügt
@@ -4265,6 +4280,7 @@ Erste Vorabversion: der Kern der Alarmanlage mit Unterstützung für Apple HomeK
 - **Neustart:** Zustand, Verzögerungen und Alarm laufen nach einem Neustart oder beim Ändern der Optionen weiter. Eine Eingangsverzögerung, die während des Neustarts abgelaufen ist, wird zum Alarm. Ein Sensor, der aus "nicht verfügbar" als offen zurückkommt, löst nicht aus.
 - **Sprachen:** Englisch und Deutsch.
 
+[2.16.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.16.0
 [2.15.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.15.0
 [2.14.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.14.0
 [2.13.3]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.13.3

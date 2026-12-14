@@ -7,14 +7,17 @@ braucht auf einem Medienplayer einen Moment und schneidet den laufenden Ton ab: 
 nahtlos aneinandergereiht, am Anfang kurz ein- und am Ende ausgeblendet. Er wird nur einmal gestartet.
 
 Die Datei entsteht bei der Abfrage aus der mitgelieferten Wiederholung (Bytes vervielfachen, kein Rechnen von Klang) und kommt
-über eine eigene Adresse, ohne Anmeldung wie die Tondateien selbst und wie die Sprachausgabe von Home Assistant: Lautsprecher
-melden sich nicht an. Angenommen werden nur bekannte Töne und eine begrenzte Länge.
+über eine eigene Adresse. Mitgelieferte Töne ohne Anmeldung wie die Tondateien selbst: Lautsprecher melden sich nicht an.
+Eigene Töne (seit 2.16.0, Prüfung der Einreichung bei HACS) nur mit Anmeldung: der Lautsprecher bekommt eine signierte Adresse
+(`async_sign_path` mit dem Inhaltsbenutzer von Home Assistant), die kurz nach dem Ende des Stücks abläuft, wie Home Assistant
+es für Medien selbst macht. Angenommen werden nur bekannte Töne und eine begrenzte Länge.
 """
 
 from __future__ import annotations
 
 import asyncio
 from array import array
+from datetime import timedelta
 from functools import lru_cache
 import io
 from pathlib import Path
@@ -23,11 +26,17 @@ import wave
 
 from aiohttp import web
 from homeassistant.components.http import HomeAssistantView
+from homeassistant.components.http.auth import async_sign_path
 from homeassistant.core import HomeAssistant
 
 from .const import ALL_SOUNDS, DATA_CUSTOM_SOUNDS, DOMAIN
 
 LOOP_URL_PATH = "/alarmageddon_loop"
+# Eigene Töne (2.16.0): nur mit Anmeldung, der Lautsprecher bekommt eine signierte Adresse
+CUSTOM_LOOP_URL_PATH = "/api/alarmageddon/sound_loop"
+# Gültigkeit der signierten Adresse über das Stück hinaus: ein Lautsprecher holt die Datei oft erst einen Moment nach dem Aufruf und lädt
+# während der Wiedergabe in Teilen nach (Range). Nach dem Stück (höchstens LOOP_MAX_SECONDS) und dieser Zeit ist die Adresse wertlos.
+SIGNED_MARGIN_SECONDS = 300
 # Längste Datei am Stück: 3 Minuten sind rund 8 MB. Längere Töne setzt der Ablauf aus solchen Stücken zusammen (jedes endet
 # ausgeblendet, der Neustart fällt in die Stille).
 LOOP_MAX_SECONDS = 180
@@ -85,39 +94,67 @@ def render(name: str, milliseconds: int, custom: Path | None = None) -> bytes:
     return out.getvalue()
 
 
-def loop_url(base: str, name: str, seconds: float) -> str:
-    return f"{base}{LOOP_URL_PATH}/{max(1, round(seconds * 1000))}/{name}.wav"
+def loop_url(hass: HomeAssistant, base: str, name: str, seconds: float) -> str:
+    """
+    Adresse des Tons in dieser Länge für einen Lautsprecher. Mitgelieferte Töne ohne Anmeldung; ein eigener Ton signiert und kurzlebig
+    (Stück plus SIGNED_MARGIN_SECONDS), mit dem Inhaltsbenutzer von Home Assistant, nie mit dem Zugang der Person, die gerade testet.
+    Wirft, wenn das Signieren scheitert: der Ablauf spielt dann den Standardton (workflow._loop), nie Stille.
+    """
+    milliseconds = max(1, round(seconds * 1000))
+    if name in ALL_SOUNDS:
+        return f"{base}{LOOP_URL_PATH}/{milliseconds}/{name}.wav"
+    valid = timedelta(seconds=int(-(-milliseconds // 1000)) + SIGNED_MARGIN_SECONDS)
+    return base + async_sign_path(hass, f"{CUSTOM_LOOP_URL_PATH}/{milliseconds}/{name}.wav", valid, use_content_user=True)
+
+
+async def _serve(hass: HomeAssistant, name: str, milliseconds: str, custom: Path | None) -> web.Response:
+    """Die Datei bauen oder aus dem Speicher nehmen. Mehrere Lautsprecher holen dieselbe Datei: die letzten bleiben kurz im Speicher."""
+    if not milliseconds.isdigit() or not 0 < int(milliseconds) <= LOOP_MAX_SECONDS * 1000:
+        return web.Response(status=404)
+    key = (name, int(milliseconds))
+    cache: dict[tuple[str, int], bytes] = hass.data.setdefault(DATA_LOOP_CACHE, {})
+    data = cache.get(key)
+    if data is None:
+        # Immer nur eine Datei zugleich bauen (1.58.0): mehrere Lautsprecher holen dieselbe Datei im selben Augenblick, sie entstand
+        # dann je Lautsprecher neu. Und die Adresse der mitgelieferten Töne braucht keine Anmeldung: viele gleichzeitige Abfragen
+        # verschiedener Längen (je bis 8 MB) dürfen den Arbeitsspeicher von Home Assistant nicht füllen.
+        lock: asyncio.Lock = hass.data.setdefault(DATA_LOOP_LOCK, asyncio.Lock())
+        async with lock:
+            data = cache.get(key)
+            if data is None:
+                data = await hass.async_add_executor_job(render, name, int(milliseconds), custom)
+                cache[key] = data
+                while len(cache) > CACHE_ENTRIES:
+                    cache.pop(next(iter(cache)))
+    return web.Response(body=data, content_type="audio/wav", headers={"Cache-Control": "no-store"})
 
 
 class SoundLoopView(HomeAssistantView):
-    """Liefert einen Ton in der verlangten Länge. Mehrere Lautsprecher holen dieselbe Datei: die letzten bleiben kurz im Speicher."""
+    """Ein mitgelieferter Ton in der verlangten Länge, ohne Anmeldung (Lautsprecher melden sich nicht an). Eigene Töne nie hier (2.16.0)."""
 
     url = LOOP_URL_PATH + "/{milliseconds}/{name}.wav"
     name = "alarmageddon:sound_loop"
     requires_auth = False
 
     async def get(self, request: web.Request, milliseconds: str, name: str) -> web.Response:
+        if name not in ALL_SOUNDS:
+            return web.Response(status=404)
+        return await _serve(request.app["hass"], name, milliseconds, None)
+
+
+class CustomSoundLoopView(HomeAssistantView):
+    """Ein eigener Ton in der verlangten Länge, nur mit Anmeldung (2.16.0): Lautsprecher bekommen eine signierte Adresse (loop_url)."""
+
+    url = CUSTOM_LOOP_URL_PATH + "/{milliseconds}/{name}.wav"
+    name = "api:alarmageddon:custom_sound_loop"
+    requires_auth = True
+
+    async def get(self, request: web.Request, milliseconds: str, name: str) -> web.Response:
         hass: HomeAssistant = request.app["hass"]
         registry = hass.data.get(DATA_CUSTOM_SOUNDS)
-        custom = registry.path(name) if registry is not None and registry.has(name) else None
-        if (name not in ALL_SOUNDS and custom is None) or not milliseconds.isdigit() or not 0 < int(milliseconds) <= LOOP_MAX_SECONDS * 1000:
+        if registry is None or not registry.has(name):
             return web.Response(status=404)
-        key = (name, int(milliseconds))
-        cache: dict[tuple[str, int], bytes] = hass.data.setdefault(DATA_LOOP_CACHE, {})
-        data = cache.get(key)
-        if data is None:
-            # Immer nur eine Datei zugleich bauen (1.58.0): mehrere Lautsprecher holen dieselbe Datei im selben Augenblick, sie entstand
-            # dann je Lautsprecher neu. Und die Adresse braucht keine Anmeldung: viele gleichzeitige Abfragen verschiedener Längen
-            # (je bis 8 MB) dürfen den Arbeitsspeicher von Home Assistant nicht füllen.
-            lock: asyncio.Lock = hass.data.setdefault(DATA_LOOP_LOCK, asyncio.Lock())
-            async with lock:
-                data = cache.get(key)
-                if data is None:
-                    data = await hass.async_add_executor_job(render, name, int(milliseconds), custom)
-                    cache[key] = data
-                    while len(cache) > CACHE_ENTRIES:
-                        cache.pop(next(iter(cache)))
-        return web.Response(body=data, content_type="audio/wav", headers={"Cache-Control": "no-store"})
+        return await _serve(hass, name, milliseconds, registry.path(name))
 
 
 def forget(hass: HomeAssistant, name: str) -> None:
@@ -131,4 +168,5 @@ def forget(hass: HomeAssistant, name: str) -> None:
 def async_register(hass: HomeAssistant) -> None:
     if not hass.data.get(DATA_LOOP_VIEW):
         hass.http.register_view(SoundLoopView())
+        hass.http.register_view(CustomSoundLoopView())
         hass.data[DATA_LOOP_VIEW] = True

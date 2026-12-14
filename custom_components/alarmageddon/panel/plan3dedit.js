@@ -18,7 +18,9 @@ const MARK_PX = 14;
 const ZOOM = [1, 10];
 const LIMIT = 200; // wie MAX_PLAN_MODEL_FIXES auf dem Server (je Liste)
 const KIND_ICON = { door: "door", window: "window", pass: "doorOpen", wall: "cube", slide: "flowSide", garage: "garage" };
-const MAP_COL = { door: "#2e9e4f", window: "#0097b2", pass: "#8a5cd6", slide: "#1b8a6b", garage: "#b26a00" };
+// Farben der Öffnungen auf der Karte. Türen braun wie Holz (seit 2.16.0, Wunsch des Nutzers 2026-12-14: das frühere Grün war bei der Akzentfarbe
+// Grün nicht von den Wänden zu unterscheiden, die in der Akzentfarbe stehen); Braun kommt in keiner Akzentfarbe vor (common.js ACCENTS)
+export const MAP_COL = { door: "#9a5b2c", window: "#0097b2", pass: "#8a5cd6", slide: "#a1887f", garage: "#b26a00" };
 const FIX_KEYS = ["hide", "kinds", "heights", "walls", "links", "areas", "ops", "flips"]; // Listen der Korrekturen (leer fallen sie weg, wie auf dem Server)
 const OP_LEN_MIN = 12; // eine von Hand gesetzte Öffnung ist entlang der Wand mindestens so lang (Planeinheiten)
 

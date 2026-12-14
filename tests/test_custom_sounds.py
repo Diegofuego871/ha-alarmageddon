@@ -345,14 +345,47 @@ def test_an_unusable_pyav_falls_back_to_the_ffmpeg_program(monkeypatch: pytest.M
     assert err.value.code == "ffmpeg_missing"
 
 
-def test_a_converter_is_available_with_pyav_or_with_the_ffmpeg_program(hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(cs, "ffmpeg_binary", lambda _hass=None: None)
-    assert not cs.converter_available(hass)
+async def test_a_converter_is_available_with_pyav_or_with_the_ffmpeg_program(hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(cs.shutil, "which", lambda _name: None)
+    reg = cs.CustomSounds(hass)
+    hass.data[DATA_CUSTOM_SOUNDS] = reg
+    await reg.async_probe()
+    assert not cs.converter_available(hass) and cs.ffmpeg_binary(hass) is None
     _with_pyav(monkeypatch)
+    await reg.async_probe()
     assert cs.converter_available(hass)
     monkeypatch.setattr(cs, "av_available", lambda: False)
-    monkeypatch.setattr(cs, "ffmpeg_binary", lambda _hass=None: "/usr/bin/ffmpeg")
-    assert cs.converter_available(hass)
+    monkeypatch.setattr(cs.shutil, "which", lambda _name: "/usr/bin/ffmpeg")
+    await reg.async_probe()
+    assert cs.converter_available(hass) and cs.ffmpeg_binary(hass) == "/usr/bin/ffmpeg"
+
+
+async def test_the_converter_is_looked_up_once_at_setup_and_never_in_the_event_loop(hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch) -> None:
+    """
+    2.16.0 (Prüfung der Einreichung bei HACS): find_spec("av") und which("ffmpeg") lesen das Dateisystem. Sie laufen einmal beim Start im
+    Executor; die Übersicht (alle 30 Sekunden) und das Hochladen lesen nur den gemerkten Stand.
+    """
+    calls: list[str] = []
+    monkeypatch.setattr(cs.shutil, "which", lambda name: calls.append(name) or "/usr/bin/ffmpeg")
+    await setup_alarm(hass)
+    assert calls == ["ffmpeg"] and hass.data[DATA_CUSTOM_SOUNDS].found_ffmpeg == "/usr/bin/ffmpeg"
+
+    def forbidden(*_args, **_kwargs):
+        raise AssertionError("file system lookup in the event loop")
+
+    monkeypatch.setattr(cs.shutil, "which", forbidden)
+    monkeypatch.setattr(cs, "av_available", forbidden)
+    assert cs.converter_available(hass) and cs.ffmpeg_binary(hass) == "/usr/bin/ffmpeg"
+
+
+async def test_a_failing_lookup_of_the_converter_never_stops_the_setup(hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch, caplog) -> None:
+    def broken() -> tuple[bool, str | None]:
+        raise OSError("kaputt")
+
+    monkeypatch.setattr(cs, "_probe", broken)
+    entry = await setup_alarm(hass)
+    assert entry.state.value == "loaded" and not cs.converter_available(hass)
+    assert "Looking for a converter for custom sounds failed" in caplog.text
 
 
 # ----- Hochladen (HTTP) -----
@@ -459,8 +492,10 @@ async def test_a_custom_sound_plays_in_every_kind_of_step_and_falls_back_when_it
     runner = entry.runtime_data.workflow
     assert await runner.async_run("home", test=True)
     await settle(hass)
-    assert played and "/alarmageddon_loop/5000/custom_aaaaaaaaaaaa.wav" in played[-1].data["media_content_id"]
-    reply = await client.get("/alarmageddon_loop/5000/custom_aaaaaaaaaaaa.wav")
+    # 2.16.0: ein eigener Ton nur über die Adresse mit Anmeldung, der Lautsprecher bekommt sie signiert
+    url = played[-1].data["media_content_id"]
+    assert url.startswith("http://192.168.1.2:8123/api/alarmageddon/sound_loop/5000/custom_aaaaaaaaaaaa.wav?authSig=")
+    reply = await client.get(url.removeprefix("http://192.168.1.2:8123"))
     assert reply.status == 200
     with wave.open(io.BytesIO(await reply.read())) as result:
         assert abs(result.getnframes() / result.getframerate() - 5.0) < 0.05
@@ -470,8 +505,75 @@ async def test_a_custom_sound_plays_in_every_kind_of_step_and_falls_back_when_it
     played.clear()
     assert await runner.async_run("home", test=True)
     await settle(hass)
-    assert played and "/alarmageddon_loop/5000/siren.wav" in played[-1].data["media_content_id"]
-    assert (await client.get("/alarmageddon_loop/5000/custom_aaaaaaaaaaaa.wav")).status == 404
+    assert played and played[-1].data["media_content_id"] == "http://192.168.1.2:8123/alarmageddon_loop/5000/siren.wav"
+    assert (await client.get("/api/alarmageddon/sound_loop/5000/custom_aaaaaaaaaaaa.wav")).status == 404
+    await runner.async_stop()
+
+
+async def test_custom_sounds_are_only_served_with_authentication(hass: HomeAssistant, hass_client, hass_client_no_auth) -> None:
+    """
+    2.16.0 (Prüfung der Einreichung bei HACS): eigene Töne sind Dateien des Nutzers. Vorhören und Schleife nur mit Anmeldung (Kopf oder
+    signierte Adresse); die mitgelieferten Töne bleiben ohne Anmeldung, und ein eigener Ton kommt nie über deren Adresse.
+    """
+    await setup_alarm(hass)
+    sound = (await (await upload(await hass_client(), "Mein Ton", make_wav(1.0))).json())["sound"]
+    anonymous = await hass_client_no_auth()
+    assert (await anonymous.get(sound["url"])).status == 401
+    assert (await anonymous.get(f"/api/alarmageddon/sound_loop/5000/{sound['id']}.wav")).status == 401
+    assert (await anonymous.get(f"/alarmageddon_loop/5000/{sound['id']}.wav")).status == 404
+    assert (await anonymous.get("/alarmageddon_loop/5000/siren.wav")).status == 200
+    signed = sound_loop.loop_url(hass, "", sound["id"], 5)
+    assert (await anonymous.get(signed)).status == 200
+    other = signed.replace("/5000/", "/6000/")
+    assert (await anonymous.get(other)).status == 401  # die Signatur gilt nur für genau diese Adresse
+    assert sound_loop.loop_url(hass, "", "siren", 5) == "/alarmageddon_loop/5000/siren.wav"
+
+
+async def test_the_signed_address_is_short_lived_and_signed_for_the_content_user(hass: HomeAssistant) -> None:
+    """Gültig für das Stück und SIGNED_MARGIN_SECONDS, nie länger; signiert mit dem Inhaltsbenutzer von Home Assistant, nie mit dem Zugang einer Person."""
+    import jwt  # noqa: PLC0415
+    from homeassistant.components.http.auth import STORAGE_KEY  # noqa: PLC0415
+
+    await setup_alarm(hass)
+    url = sound_loop.loop_url(hass, "http://ha:8123", "custom_aaaaaaaaaaaa", 180)
+    token = url.split("authSig=")[1]
+    claims = jwt.decode(token, options={"verify_signature": False})
+    assert claims["exp"] - claims["iat"] == 180 + sound_loop.SIGNED_MARGIN_SECONDS
+    assert claims["iss"] == hass.data[STORAGE_KEY] and claims["path"] == "/api/alarmageddon/sound_loop/180000/custom_aaaaaaaaaaaa.wav"
+    # Auch während einer WebSocket-Verbindung (Testlauf aus dem Panel): nie der Zugang des Administrators, immer der Inhaltsbenutzer
+    from types import SimpleNamespace  # noqa: PLC0415
+
+    from homeassistant.components.websocket_api import current_connection  # noqa: PLC0415
+
+    token = current_connection.set(SimpleNamespace(refresh_token_id="token_of_a_person"))
+    try:
+        url = sound_loop.loop_url(hass, "", "custom_aaaaaaaaaaaa", 5)
+    finally:
+        current_connection.reset(token)
+    assert jwt.decode(url.split("authSig=")[1], options={"verify_signature": False})["iss"] == hass.data[STORAGE_KEY]
+
+
+async def test_a_custom_sound_whose_address_cannot_be_signed_plays_the_default_sound(hass: HomeAssistant, hass_client, monkeypatch: pytest.MonkeyPatch, caplog) -> None:
+    """Scheitert das Signieren, klingt der Standardton der Schrittart: ein Alarm bleibt nie stumm."""
+    await hass.config.async_update(internal_url="http://192.168.1.2:8123")
+    hass.states.async_set(PLAYER, "idle")
+    played = async_mock_service(hass, "media_player", "play_media")
+    async_mock_service(hass, "media_player", "media_stop")
+    entry = await setup_alarm(hass, workflows={"home": [{"type": "sound", "players": [PLAYER], "sound": "custom_aaaaaaaaaaaa", "duration": 5}]})
+    sound = (await (await upload(await hass_client(), "Mein Ton", make_wav(1.0))).json())["sound"]
+    reg = hass.data[DATA_CUSTOM_SOUNDS]
+    reg.items["custom_aaaaaaaaaaaa"] = reg.items.pop(sound["id"])
+    (reg.dir / f"{sound['id']}.wav").rename(reg.dir / "custom_aaaaaaaaaaaa.wav")
+
+    def broken(*_args, **_kwargs):
+        raise KeyError("no content user")
+
+    monkeypatch.setattr(sound_loop, "async_sign_path", broken)
+    runner = entry.runtime_data.workflow
+    assert await runner.async_run("home", test=True)
+    await settle(hass)
+    assert played and played[-1].data["media_content_id"] == "http://192.168.1.2:8123/alarmageddon_loop/5000/siren.wav"
+    assert "could not be signed; the default sound siren plays instead" in caplog.text
     await runner.async_stop()
 
 

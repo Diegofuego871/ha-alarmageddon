@@ -4,7 +4,7 @@
 // (workflow.py); Entwurf mit "Speichern". Schritte lassen sich am Griff ziehen und einzeln testen.
 
 const V = new URL(import.meta.url).search;
-const { ic, esc, txt, fmtDur, MODE_ICON, MODE_KEY, errText, steadyText, onceBtn, paintOnce, runOnce, copyBtn, copyValue, perModeIcon, iconTitle, volumeSlider } = await import(`./common.js${V}`);
+const { ic, esc, txt, fmtDur, soundSrc, dropSoundSrc, stopSound, MODE_ICON, MODE_KEY, errText, steadyText, onceBtn, paintOnce, runOnce, copyBtn, copyValue, perModeIcon, iconTitle, volumeSlider } = await import(`./common.js${V}`);
 const { MonitorUi } = await import(`./monitor.js${V}`);
 const { XferUi } = await import(`./xfer.js${V}`);
 const { suggest, applySuffix } = await import(`./healthcheck.js${V}`);
@@ -1988,23 +1988,22 @@ export class ActionsUi {
 
   _play(url) {
     this._stopPreview();
-    const audio = new Audio(url);
-    audio.addEventListener("ended", () => {
+    const audio = new Audio();
+    const done = () => {
       if (this._preview === audio) {
-        this._preview = null;
-        this.previewing = null;
+        this._stopPreview();
         if (isTone(this.edit?.form?.kind)) this.renderEditor();
       }
-    });
+    };
+    audio.addEventListener("ended", done);
     this._preview = audio;
     this.previewing = url;
-    audio.play().catch(() => {
-      if (this._preview === audio) {
-        this._preview = null;
-        this.previewing = null;
-        if (isTone(this.edit?.form?.kind)) this.renderEditor();
-      }
-    });
+    // Eigene Töne nur mit Anmeldung (2.16.0): erst holen, dann spielen; wurde inzwischen gestoppt, die Datei gleich wieder freigeben
+    soundSrc(this.host._hass, url).then((src) => {
+      if (this._preview !== audio) return dropSoundSrc(src);
+      audio.src = src;
+      return audio.play();
+    }).catch(done);
   }
 
   // Eigenen Ton hochladen, direkt aus dem Editor des Schritts; danach ist er für alle Schritte aller Anlagen wählbar
@@ -2032,7 +2031,7 @@ export class ActionsUi {
 
   _stopPreview() {
     if (this._preview) {
-      this._preview.pause();
+      stopSound(this._preview);
       this._preview = null;
     }
     this.previewing = null;

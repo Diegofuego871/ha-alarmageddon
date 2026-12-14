@@ -147,15 +147,25 @@ def normalize_wav(raw: bytes) -> tuple[bytes, float]:
 
 
 def ffmpeg_binary(hass: HomeAssistant | None = None) -> str | None:
-    """Das Programm ffmpeg: das von Home Assistant (Integration ffmpeg), sonst eines im Suchpfad. None, wenn keines da ist."""
+    """
+    Das Programm ffmpeg: das von Home Assistant (Integration ffmpeg, nur ein Wert der Einstellung), sonst das beim Start im Suchpfad gefundene
+    (`CustomSounds.async_probe`). None, wenn keines da ist. Sucht nie selbst im Dateisystem: das läuft im Event-Loop (2.16.0, Prüfung bei HACS).
+    """
+    reg: CustomSounds | None = hass.data.get(DATA_CUSTOM_SOUNDS) if hass is not None else None
+    found = reg.found_ffmpeg if reg is not None else None
     if hass is not None:
         try:
             from homeassistant.components.ffmpeg import get_ffmpeg_manager
 
-            return get_ffmpeg_manager(hass).binary or shutil.which("ffmpeg")
-        except Exception:  # noqa: BLE001 - die Integration ist nicht geladen: Suchpfad
+            return get_ffmpeg_manager(hass).binary or found
+        except Exception:  # noqa: BLE001 - die Integration ist nicht geladen: das beim Start gefundene Programm
             pass
-    return shutil.which("ffmpeg")
+    return found
+
+
+def _probe() -> tuple[bool, str | None]:
+    """Blockierend (im Executor): ist PyAV installiert, und wo liegt das Programm ffmpeg im Suchpfad?"""
+    return av_available(), shutil.which("ffmpeg")
 
 
 # Das Skript, das PyAV im eigenen Prozess ausführt (Argumente: Eingabe, Ausgabe, Format, Höchstlänge in Sekunden). Fester Text, nie aus der Datei
@@ -205,8 +215,9 @@ def av_available() -> bool:
 
 
 def converter_available(hass: HomeAssistant | None = None) -> bool:
-    """Gibt es einen Wandler für MP3, OGG, FLAC und M4A: PyAV oder das Programm ffmpeg?"""
-    return av_available() or ffmpeg_binary(hass) is not None
+    """Gibt es einen Wandler für MP3, OGG, FLAC und M4A: PyAV oder das Programm ffmpeg? Nur der beim Start ermittelte Stand, nie ein Dateizugriff."""
+    reg: CustomSounds | None = hass.data.get(DATA_CUSTOM_SOUNDS) if hass is not None else None
+    return bool(reg is not None and reg.has_av) or ffmpeg_binary(hass) is not None
 
 
 def _convert_with_av(raw: bytes, kind: str) -> bytes | None:
@@ -281,6 +292,16 @@ class CustomSounds:
         # Ein Hochladen nach dem anderen (1.63.0): die Prüfungen (Anzahl, Name, Platz) stehen vor dem Umwandeln, das dauern kann. Zwei
         # gleichzeitige Uploads hätten sonst beide dieselbe Lage gesehen (doppelter Name, eine Grenze überschritten)
         self._add_lock = asyncio.Lock()
+        # Wandler (2.16.0): einmal beim Start im Executor ermittelt, die Übersicht fragt alle 30 Sekunden danach
+        self.has_av = False
+        self.found_ffmpeg: str | None = None
+
+    async def async_probe(self) -> None:
+        """PyAV und das Programm ffmpeg einmal im Executor suchen (find_spec und which lesen das Dateisystem, nie im Event-Loop)."""
+        try:
+            self.has_av, self.found_ffmpeg = await self.hass.async_add_executor_job(_probe)
+        except Exception:  # noqa: BLE001 - ohne Wandler bleibt WAV; der Start der Integration geht weiter
+            _LOGGER.exception("Looking for a converter for custom sounds failed")
 
     async def async_load(self) -> None:
         data = await self._store.async_load()
@@ -417,11 +438,15 @@ def valid_backup_sounds(items: Any) -> list[dict[str, Any]]:
 
 
 class CustomSoundView(HomeAssistantView):
-    """Ein eigener Ton, wie er abgelegt ist (Vorschau im Panel, ohne Anmeldung wie die mitgelieferten Töne)."""
+    """
+    Ein eigener Ton, wie er abgelegt ist (Vorhören im Panel). Nur mit Anmeldung (seit 2.16.0, Prüfung der Einreichung bei HACS: es sind die
+    Dateien des Nutzers); das Panel holt ihn mit seiner Anmeldung (hass.fetchWithAuth). Lautsprecher spielen eigene Töne über
+    sound_loop.CustomSoundLoopView mit signierter Adresse.
+    """
 
     url = CUSTOM_URL_PATH + "/{name}.wav"
-    name = "alarmageddon:custom_sound"
-    requires_auth = False
+    name = "api:alarmageddon:custom_sound"
+    requires_auth = True
 
     async def get(self, request: web.Request, name: str) -> web.Response:
         hass: HomeAssistant = request.app["hass"]
@@ -482,6 +507,7 @@ async def async_setup(hass: HomeAssistant) -> CustomSounds:
     if reg is None:
         reg = CustomSounds(hass)
         await reg.async_load()
+        await reg.async_probe()
         hass.data[DATA_CUSTOM_SOUNDS] = reg
         hass.http.register_view(CustomSoundView())
         hass.http.register_view(SoundUploadView())

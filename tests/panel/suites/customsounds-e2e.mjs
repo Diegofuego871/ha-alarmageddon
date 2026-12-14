@@ -30,6 +30,17 @@ for (const lang of ["de", "en"]) {
     await editStep(1);
     check(`${tag}: Alarmton: der eigene Ton ist gewählt, die Gruppe "${t.group}" enthält ihn und "${t.up}"`, await dlg(`const sel=d.querySelector('[data-key="sound"]'); const g=sel.querySelector('optgroup'); return sel.value === 'custom_0123456789ab' && g.label === ${JSON.stringify(t.group)} && [...g.querySelectorAll('option')].map((o) => o.textContent).join('|') === ${JSON.stringify(`Haustür-Sirene|${t.up}`)}`));
     check(`${tag}: Vorschau des eigenen Tons spielt seine Datei`, await dlg("return d.querySelector('[data-wf=\"pv-play\"]').dataset.url === '/alarmageddon_custom/custom_0123456789ab.wav'"));
+    // 2.16.0 (Prüfung der Einreichung bei HACS): eigene Töne nur mit Anmeldung, das Vorhören holt die Datei mit fetchWithAuth und spielt sie als blob
+    await s.sim("window.__soundFetches.length = 0; return 1");
+    await s.tap('#ag-step [data-wf="pv-play"]');
+    let fetched = false;
+    for (let i = 0; i < 40 && !fetched; i += 1) {
+      fetched = await s.sim("return window.__soundFetches.length >= 1");
+      if (!fetched) await s.page.waitForTimeout(50);
+    }
+    check(`${tag}: Vorhören des eigenen Tons holt die Datei mit der Anmeldung (fetchWithAuth), nie direkt`, fetched && await s.sim("return window.__soundFetches[0] === '/alarmageddon_custom/custom_0123456789ab.wav'"));
+    check(`${tag}: Vorhören spielt eine blob-Adresse (oder ist schon beendet)`, await s.ev("const a=r.host.actions; return !a._preview || a._preview.src.startsWith('blob:') || a._preview.src === ''"));
+    await s.ev("r.host.actions._stopPreview(); r.host.actions.renderEditor(); return 1");
     check(`${tag}: ohne Auswahl von "hochladen" kein Formular`, await dlg("return !d.querySelector('[data-cs=upload]')"));
 
     // ----- Hochladen im Editor -----

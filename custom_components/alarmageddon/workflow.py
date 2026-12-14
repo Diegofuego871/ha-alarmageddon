@@ -2024,12 +2024,24 @@ class WorkflowRunner:
                 _LOGGER.error("%s: no Home Assistant URL for the %s; set it under Settings › System › Network", self.entry.title, what)
                 return None
 
+    def _loop(self, base: str, sound: str, seconds: float, default: str) -> str:
+        """
+        Adresse des Tons für die Lautsprecher (sound_loop.loop_url). Ein eigener Ton bekommt eine signierte Adresse (2.16.0); scheitert das
+        Signieren, spielt der Standardton der Schrittart: ein Alarm bleibt nie stumm.
+        """
+        try:
+            return loop_url(self.hass, base, sound, seconds)
+        except Exception:  # noqa: BLE001 - Signieren gescheitert: der Standardton klingt statt Stille
+            _LOGGER.exception("%s: the address of the custom sound could not be signed; the default sound %s plays instead", self.entry.title, default)
+            return loop_url(self.hass, base, default, seconds)
+
     async def _play(self, step: dict[str, Any], resumable: bool = False) -> None:
         owner = self._run  # der Lauf dieses Tons: löst ihn ein neuer Alarm ab, übernimmt der den Lautsprecher (siehe _owned_by_alarm)
         players = list(step.get("players", []))
         if owner is not None and not owner.get("test"):
             await self._await_free(players)
-        found = self._sound(step.get("sound", "siren"), {"prealarm": "pre_beep", "chime": "tone_pip", "dechime": "off_fall"}.get(str(step.get("type")), "siren"))
+        default = {"prealarm": "pre_beep", "chime": "tone_pip", "dechime": "off_fall"}.get(str(step.get("type")), "siren")
+        found = self._sound(step.get("sound", "siren"), default)
         if not players or found is None:
             return
         sound, length = found
@@ -2053,7 +2065,7 @@ class WorkflowRunner:
                 if rest <= 0:
                     break  # Zeit schon um (Wiederanlauf nach dem Ende): nichts mehr spielen, nur stoppen
                 piece = min(LOOP_MAX_SECONDS, rest)
-                await self._call("media_player", "play_media", {"entity_id": players, "media_content_id": loop_url(base, sound, piece), "media_content_type": "music"})
+                await self._call("media_player", "play_media", {"entity_id": players, "media_content_id": self._loop(base, sound, piece, default), "media_content_type": "music"})
                 await self._sleep(piece)
                 if duration and dt_util.utcnow() >= end:
                     break
@@ -2132,7 +2144,8 @@ class WorkflowRunner:
         players = list(step.get("players", []))
         if owner is not None and not owner.get("test"):
             await self._await_free(players)
-        found = self._sound(step.get("sound", "off_fall" if step.get("type") == "dechime" else "tone_pip"), "off_fall" if step.get("type") == "dechime" else "tone_pip")
+        default = "off_fall" if step.get("type") == "dechime" else "tone_pip"
+        found = self._sound(step.get("sound", default), default)
         if not players or found is None:
             return
         sound, length = found
@@ -2143,7 +2156,7 @@ class WorkflowRunner:
         # Ganze Wiederholungen in einer einzigen Datei (1.17.0): der Lautsprecher wird einmal gestartet
         total = max(1, int(int(step.get("duration") or 3) // length)) * length
         try:
-            await self._call("media_player", "play_media", {"entity_id": players, "media_content_id": loop_url(base, sound, total), "media_content_type": "music"})
+            await self._call("media_player", "play_media", {"entity_id": players, "media_content_id": self._loop(base, sound, total, default), "media_content_type": "music"})
             await self._sleep(total)
         finally:
             await self._stop_players(players, owner)

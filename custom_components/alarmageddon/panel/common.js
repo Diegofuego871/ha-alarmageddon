@@ -201,6 +201,30 @@ const RAW = {
 // Teile, die null sind, entfallen ("2 min", "1 min 30 s", "1 h 5 min"). Die Kürzel sind in Deutsch und Englisch gleich.
 // Akzentfarbe je Anlage (1.75.0, Wunsch des Nutzers 2026-11-21, Auswahl wie im Device Panel). "ha" folgt der Farbe des Home-Assistant-Themes (kein Wert);
 // dieselben Schlüssel wie der Server (const.ACCENTS). Die Farbe gilt überall dort, wo das Panel sein Blau (--ag-primary) nutzt.
+// Eigene Töne nur mit Anmeldung (2.16.0, Prüfung der Einreichung bei HACS): das Panel holt die Datei mit seiner Anmeldung und spielt sie als
+// blob-Adresse (wie die Planbilder), mitgelieferte Töne direkt. Der Aufrufer gibt die blob-Adresse mit dropSoundSrc wieder frei.
+export const CUSTOM_SOUND_PATH = "/alarmageddon_custom/";
+export const soundSrc = async (hass, url) => {
+  if (!String(url || "").startsWith(CUSTOM_SOUND_PATH)) return url;
+  const res = await hass.fetchWithAuth(url);
+  if (!res.ok) throw new Error(`sound ${res.status}`);
+  return URL.createObjectURL(await res.blob());
+};
+export const dropSoundSrc = (src) => {
+  if (String(src || "").startsWith("blob:")) URL.revokeObjectURL(src);
+};
+// Vorhören beenden: erst die Quelle vom Element lösen (bricht das Laden ab), dann die blob-Adresse freigeben; sonst lädt das Element eine schon
+// freigegebene Adresse und der Browser meldet einen Fehler
+export const stopSound = (audio) => {
+  if (!audio) return;
+  const src = audio.src;
+  audio.pause?.();
+  if (src && typeof audio.removeAttribute === "function") {
+    audio.removeAttribute("src");
+    audio.load();
+  }
+  dropSoundSrc(src);
+};
 export const ACCENTS = [["ha", null], ["sky", "#4aa8f2"], ["ocean", "#3b82e0"], ["teal", "#3fb0c4"], ["indigo", "#7a82dc"], ["pink", "#c45ec8"], ["green", "#4a8f5f"]];
 // Seit 1.136.0 (Entscheid des Nutzers 2026-12-04) ohne Orange, Rot und Graphit, "pink" weiter weg vom Rot des Alarms: die Bewegung auf dem Plan nimmt die
 // Akzentfarbe, Orange und Rot gehören allein Wartung, Störung und Alarm (dieselbe Liste wie const.ACCENTS)

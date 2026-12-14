@@ -1548,9 +1548,25 @@
   // Eigene Töne (1.39.0): die Liste des Servers und das Hochladen per HTTP (hass.fetchWithAuth); Regeln wie auf dem Server in klein
   window.__customSounds = params.get("sounds") === "1" ? [{ id: "custom_0123456789ab", name: "Haustür-Sirene", seconds: 4.2, size: 370000, url: "/alarmageddon_custom/custom_0123456789ab.wav" }] : [];
   window.__uploads = [];
+  window.__soundFetches = [];
   const reply = (status, body) => ({ ok: status < 400, status, json: async () => body });
   window.hass_fetchWithAuth = async (path, init) => {
     if (path.startsWith("/api/alarmageddon/plan_images")) return window.__planFetch(path, init);
+    // Eigene Töne nur mit Anmeldung (2.16.0): das Panel holt sie mit fetchWithAuth; Tests lesen window.__soundFetches
+    if (path.startsWith("/alarmageddon_custom/") && !init?.method) {
+      window.__soundFetches.push(path);
+      if (!window.__customSounds.some((x) => x.url === path)) return reply(404, {});
+      const wav = new Uint8Array(44 + 48000); // 3 s Stille: das Vorhören läuft lange genug, um den Stopp-Knopf zu prüfen
+      const dv = new DataView(wav.buffer);
+      [..."RIFF"].forEach((c, i) => (wav[i] = c.charCodeAt(0)));
+      dv.setUint32(4, 36 + 48000, true);
+      [..."WAVEfmt "].forEach((c, i) => (wav[8 + i] = c.charCodeAt(0)));
+      dv.setUint32(16, 16, true); dv.setUint16(20, 1, true); dv.setUint16(22, 1, true); dv.setUint32(24, 8000, true); dv.setUint32(28, 16000, true);
+      dv.setUint16(32, 2, true); dv.setUint16(34, 16, true);
+      [..."data"].forEach((c, i) => (wav[36 + i] = c.charCodeAt(0)));
+      dv.setUint32(40, 48000, true);
+      return { ok: true, status: 200, blob: async () => new Blob([wav], { type: "audio/wav" }) };
+    }
     if (path !== "/api/alarmageddon/sounds" || init?.method !== "POST") return reply(404, {});
     const name = String(init.body.get("name") || "").trim().replace(/\s+/g, " ");
     const file = init.body.get("file");

@@ -4,7 +4,7 @@
 // dem Optionsdialog auch hier. Einen Hauptcode gibt es seit 1.90.0 nicht mehr (Entscheid des Nutzers "Abschaffen"): nur noch Codes pro Person.
 
 const V = new URL(import.meta.url).search;
-const { ic, esc, txt, MODE_KEY, MODE_ICON, errText, chapter, iconTitle, dangerTitle, bkAboutBody, matchQuery, searchField, accentGrid, accentColor, accentPreview, ACC_PV, rowIcon, perModeIcon, stickHead } = await import(`./common.js${V}`);
+const { soundSrc, dropSoundSrc, stopSound, ic, esc, txt, MODE_KEY, MODE_ICON, errText, chapter, iconTitle, dangerTitle, bkAboutBody, matchQuery, searchField, accentGrid, accentColor, accentPreview, ACC_PV, rowIcon, perModeIcon, stickHead } = await import(`./common.js${V}`);
 const { customList, uploadHtml, uploadError, uploadSound, usage, soundInfo, soundBadge, fmtSize, fmtSeconds } = await import(`./customsounds.js${V}`);
 const { RoutinesUi, normRoutines, canon } = await import(`./routines.js${V}`);
 
@@ -577,7 +577,7 @@ export class SystemUi {
   }
 
   _csStopAudio() {
-    this._csAudio?.pause();
+    stopSound(this._csAudio);
     this._csAudio = null;
     this.cs.playing = null;
   }
@@ -1452,14 +1452,21 @@ export class SystemUi {
     if (act.startsWith("cs-")) {
       if (act === "cs-play") {
         this._csStopAudio();
-        const audio = new Audio(el.dataset.url);
-        audio.addEventListener("ended", () => {
-          if (this._csAudio === audio) this._csStopAudio();
+        const audio = new Audio();
+        const done = () => {
+          if (this._csAudio !== audio) return;
+          this._csStopAudio();
           this.render();
-        });
+        };
+        audio.addEventListener("ended", done);
         this._csAudio = audio;
         this.cs.playing = el.dataset.url;
-        audio.play().catch(() => this._csStopAudio());
+        // Eigene Töne nur mit Anmeldung (2.16.0): mit der Anmeldung des Panels holen, dann spielen
+        soundSrc(this.host._hass, el.dataset.url).then((src) => {
+          if (this._csAudio !== audio) return dropSoundSrc(src);
+          audio.src = src;
+          return audio.play();
+        }).catch(done);
         this.render();
       } else if (act === "cs-stop") {
         this._csStopAudio();
