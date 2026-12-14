@@ -3,9 +3,11 @@
 // PANEL_SHARD="2/6" (CI, parallele Jobs): nur der zweite von sechs Teilen. Seit 2.17.1 nach gemessener Dauer verteilt (durations.json,
 // Sekunden je Suite aus der CI; die längste Suite zuerst in den Teil mit der kleinsten Summe), bis dahin reihum nach dem Namen: die Teile
 // dauerten zwischen 7½ und 13½ Minuten. Eine Suite ohne Messwert zählt mit dem Mittel. Jede Suite steht in genau einem Teil (geprüft).
-// PANEL_JOBS=3 (nur lokal, Standard 1): so viele Suiten gleichzeitig, gegen denselben Nachbau. Schneller auf einem Rechner mit mehreren
-// Kernen, aber Suiten mit Gesten und Animationen hängen an Zeiten; ein Fehler wird darum einmal allein wiederholt, bevor er zählt.
-// PANEL_DURATIONS=datei.json schreibt die gemessenen Sekunden je Suite (zum Nachführen von durations.json).
+// PANEL_JOBS=2 (Standard 1; die CI nimmt 2 seit 2026-12-14): so viele Suiten gleichzeitig, gegen denselben Nachbau. Schneller auf einem
+// Rechner mit mehreren Kernen, aber Suiten mit Gesten und Animationen hängen an Zeiten; ein Fehler wird darum einmal allein wiederholt,
+// bevor er zählt ("allein wiederholt" in der Ausgabe: tritt das öfter auf, PANEL_JOBS in der CI wieder auf 1).
+// PANEL_DURATIONS=datei.json schreibt die gemessenen Sekunden je Suite (zum Nachführen von durations.json; nur aus einem Lauf mit
+// PANEL_JOBS=1, gleichzeitige Suiten verfälschen die Zeiten).
 import { spawn } from "node:child_process";
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";

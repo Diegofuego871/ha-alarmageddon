@@ -723,7 +723,10 @@ Alarmageddon ist ein Sicherheitsprodukt: Tests sichern Zusagen, nicht Zeilen. Ve
   "nur Administratoren" und "fremde oder nicht geladene Anlage abgelehnt".
 - Jede neue Schutzmassnahme (Prüfung einer Berechtigung, eines Zustands, einer Eingabe, eines Absenders) bekommt einen
   Test **und** eine Zeile in `scripts/mutation_check.py`. Die Mutationsprobe baut die Massnahme aus und verlangt, dass
-  ein Test scheitert; "ÜBERSEHEN" oder "FEHLT" ist ein Fehler, auch in der CI.
+  ein Test scheitert; "ÜBERSEHEN", "FEHLT", "MEHRDEUTIG", "KEIN TEST" (pytest endet mit 4 oder 5: `-k` wählt nichts mehr) und "UNGÜLTIG"
+  (der Ersatz ist kein gültiger Python-Code, etwa ein leerer Block: dann scheitert jeder Test ohne Bezug zur Massnahme) sind Fehler, auch in
+  der CI. Seit 2026-12-14 zählt nur ein scheiternder Test (1) oder ein Abbruch (2) als erkannt; bis dahin galt jeder Fehler von pytest als
+  erkannt, und fünf Zeilen prüften so nichts. Ein Ersatz, der einen Block leert, schreibt `pass`.
 - Neue Zustände, Modi oder Empfängertypen ergänzen die parametrisierten Tests (Zustandsmatrix, Wiederherstellung,
   `recipient_users`), nicht nur einen Einzelfall.
 - Geheimnisse (Code, Hash, Salz) dürfen in keiner Antwort, Ablage oder Logzeile der Integration stehen:
@@ -1029,9 +1032,10 @@ Klassen und Präfix (`--ag-`) für Alarmageddon neu. Details in
 schnellen Prüfungen (Pyflakes, Syntax der Panel-Dateien, JSON und Übersetzungen, kein "ß") und **gezielt** die Tests, Panel-Suiten und Zeilen der
 Mutationsprobe, die zur Änderung gehören (dazu die Suiten, die dieselben Dateien berühren). Die volle Kette (beide Python-Umgebungen, alle
 Panel-Suiten, ganze Mutationsprobe) läuft danach auf GitHub in parallelen Jobs (rund 10 bis 15 Minuten) und ist die verbindliche Prüfung: **ein Tag
-wird erst nach grüner CI gesetzt**, Claude meldet das Ergebnis und bessert einen roten Lauf sofort nach. Die Mutationsprobe lokal nie abbrechen
-(sie baut Schutzmassnahmen aus und wieder ein; im Hintergrund gestartet ignoriert sie Strg+C) und während sie läuft nichts committen. Die volle
-Kette lokal nur noch, wenn der Nutzer es verlangt oder GitHub nicht erreichbar ist.
+wird erst nach grüner CI gesetzt**, Claude meldet das Ergebnis und bessert einen roten Lauf sofort nach. Die Mutationsprobe arbeitet seit
+2026-12-14 nur in Wegwerfkopien unter einem temporären Ordner und ändert das Arbeitsverzeichnis nie (Abbrechen und Committen während des Laufs
+schaden nicht mehr); ganz läuft sie lokal in rund 3 Minuten. Die volle Kette lokal nur noch, wenn der Nutzer es verlangt oder GitHub nicht
+erreichbar ist.
 
 Die Prüfungen im Einzelnen (lokal gezielt, in der CI vollständig), sobald der jeweilige Teil existiert:
 
@@ -1044,7 +1048,7 @@ Die Prüfungen im Einzelnen (lokal gezielt, in der CI vollständig), sobald der 
 - README und CHANGELOG EN/DE gleich aufgebaut (Test)
 - `python -m pytest` in beiden Testumgebungen: Python 3.13 mit `pip install -r requirements_test.txt` (Home Assistant 2026.2.3) und Python 3.14 mit
   `pip install -r requirements_test_current.txt` (Home Assistant 2026.10.4)
-- `python scripts/mutation_check.py` (Mutationsprobe der Sicherheitstests, siehe "Sicherheitstests"); keine Argumente, jeder Aufruf startet die Probe. In der CI laufen seit 2026-12-03 die Mutationsprobe in vier und die Panel-Suiten in sechs parallelen Teilen, die Python-Tests mit `-n auto` (`MUTATION_SHARD`, `PANEL_SHARD`, `.github/workflows/tests.yml`) **Seit 2.17.1 (Wunsch des Nutzers 2026-12-14, schnellere Prüfungen):** die Panel-Suiten laufen in acht Teilen, verteilt nach der gemessenen Dauer je Suite (`tests/panel/durations.json`, aus der CI; `run.mjs` prüft, dass jede Suite in genau einem Teil steht; nachführen mit `PANEL_DURATIONS=datei.json node run.mjs`, eine neue Suite ohne Messwert zählt mit dem Mittel); die Python-Jobs und die Mutationsprobe behalten heruntergeladene Pakete (`cache: pip`). Lokal laufen Suiten mit `PANEL_JOBS=3 node run.mjs …` gleichzeitig (Standard 1; ein Fehler wird einmal allein wiederholt, bevor er zählt); die Mutationsprobe nie parallel in einem Arbeitsverzeichnis (sie ändert den Quelltext). Der Python-Job misst die Testabdeckung mit `COVERAGE_CORE=sysmon` (unter Python 3.13 machte der CTracer die Tests mit der Aufzeichnung 10- bis 15-mal langsamer, LEARNINGS); nie wieder entfernen, ohne die Dauer zu vergleichen.
+- `python scripts/mutation_check.py` (Mutationsprobe der Sicherheitstests, siehe "Sicherheitstests"); keine Argumente, jeder Aufruf startet die Probe. In der CI laufen seit 2026-12-03 die Mutationsprobe in vier und die Panel-Suiten in sechs parallelen Teilen, die Python-Tests mit `-n auto` (`MUTATION_SHARD`, `PANEL_SHARD`, `.github/workflows/tests.yml`) **Seit 2.17.1 (Wunsch des Nutzers 2026-12-14, schnellere Prüfungen):** die Panel-Suiten laufen in acht Teilen, verteilt nach der gemessenen Dauer je Suite (`tests/panel/durations.json`, aus der CI; `run.mjs` prüft, dass jede Suite in genau einem Teil steht; nachführen mit `PANEL_DURATIONS=datei.json node run.mjs`, eine neue Suite ohne Messwert zählt mit dem Mittel); die Python-Jobs und die Mutationsprobe behalten heruntergeladene Pakete (`cache: pip`). Mit `PANEL_JOBS=2 node run.mjs …` laufen Suiten gleichzeitig (Standard 1, die CI nimmt seit 2026-12-14 zwei: ein Teil rund 4 statt 8 Minuten; ein Fehler wird einmal allein wiederholt, bevor er zählt; `durations.json` nur aus einem Lauf mit einer Suite zugleich nachführen). **Mutationsprobe seit 2026-12-14 (Wunsch des Nutzers):** sie lädt pytest und Home Assistant einmal und spaltet je Zeile nur einen Prozess ab (fork; die Integration kommt nie vorgeladen, jede Zeile liest sie frisch aus ihrer Kopie), prüft so viele Zeilen gleichzeitig wie Kerne (`MUTATION_JOBS`, höchstens 4), jede in einer eigenen Kopie des Repos, und prüft vorher die Muster aller Zeilen und ob die Tests ohne Mutation bestehen ("Gegenprobe"); 1022 Zeilen lokal in rund 3 statt 25 Minuten, in der CI zwei Teile nach gemessener Dauer (`scripts/mutation_durations.json`, nachführen mit `MUTATION_DURATIONS=datei.json`). Ein eigenes Hilfsskript, das die Datei mit `importlib` lädt, trägt das Modul in `sys.modules` ein (die Prozesse der Kopien brauchen es). Abhängigkeiten installiert die CI mit uv (rund 20 statt 45 bis 95 s; `cache: pip` gibt es darum nicht mehr). Der Python-Job misst die Testabdeckung mit `COVERAGE_CORE=sysmon` (unter Python 3.13 machte der CTracer die Tests mit der Aufzeichnung 10- bis 15-mal langsamer, LEARNINGS); nie wieder entfernen, ohne die Dauer zu vergleichen.
 - Panel-Tests mit HA-Nachbau und Playwright, je Sprache, Desktop und Handy
   (390 × 844), echte Klicks/Taps.
 

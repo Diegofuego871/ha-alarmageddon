@@ -5,10 +5,13 @@ Wozu: Ein Test, der auch ohne die Schutzmassnahme besteht, schützt nichts. Abde
 läuft, aber niemand prüft ihre Wirkung). Jede Zeile der Liste unten steht für eine Zusage der Alarmanlage; "ÜBERSEHEN"
 heisst: diese Zusage ist nicht mehr durch einen Test gesichert.
 
-Aufruf im Wurzelverzeichnis: `python scripts/mutation_check.py` (lokal rund 25 Minuten; es gibt keine Argumente, jeder Aufruf
-startet die Probe). In der CI läuft sie in parallelen Teilen (`MUTATION_SHARD="2/4"`). Endet mit Fehler, wenn eine
-Mutation übersehen wird oder ihr Muster im Code nicht mehr oder mehrfach vorkommt (dann wurde die Stelle umgebaut: Muster
-nachführen, nicht löschen). Die Dateien werden nach jeder Probe zurückgesetzt, auch bei einem Abbruch.
+Aufruf im Wurzelverzeichnis: `python scripts/mutation_check.py` (es gibt keine Argumente, jeder Aufruf startet die Probe).
+Die Probe ändert nie das Arbeitsverzeichnis: sie arbeitet in Wegwerfkopien unter einem temporären Ordner, mehrere Zeilen
+gleichzeitig (`MUTATION_JOBS`, Standard: Kerne, höchstens 4), und lädt pytest und Home Assistant nur einmal (fork, Linux).
+In der CI läuft sie zusätzlich in parallelen Teilen (`MUTATION_SHARD="2/4"`), verteilt nach der gemessenen Dauer je Zeile
+(`scripts/mutation_durations.json`; nachführen mit `MUTATION_DURATIONS=datei.json`). Endet mit Fehler, wenn eine Mutation
+übersehen wird, ihre Tests nichts mehr prüfen (kein Test gewählt) oder ihr Muster im Code nicht mehr oder mehrfach vorkommt
+(dann wurde die Stelle umgebaut: Muster nachführen, nicht löschen); die Muster aller Zeilen werden zuerst geprüft.
 
 Pflege: Neue Schutzmassnahme (Prüfung einer Berechtigung, eines Zustands, einer Eingabe) -> neue Zeile mit dem Test, der
 sie sichert. Regel aus CLAUDE.md, Abschnitt "Sicherheitstests".
@@ -16,10 +19,18 @@ sie sichert. Regel aus CLAUDE.md, Abschnitt "Sicherheitstests".
 
 from __future__ import annotations
 
+import importlib
+import json
+import multiprocessing
 import os
 import pathlib
+import shlex
+import shutil
+import statistics
 import subprocess
 import sys
+import tempfile
+import time
 
 BASE = pathlib.Path(__file__).resolve().parents[1] / "custom_components" / "alarmageddon"
 ROOT = BASE.parents[1]
@@ -759,7 +770,7 @@ MUTATIONS = [
      'tests/test_group.py -k never_starts_a_running_group_twice'),
     ('Aktions-Gruppe: nach einem Neustart beginnt auch eine Gruppe mit Anzahl oder Dauer wieder', 'workflow.py',
      '            if step.get("type") != "group" or step.get("mode") != "until_disarmed":\n                continue',
-     '            if False:\n                continue', 'tests/test_group.py -k not_endless_does_not_start_again'),
+     '            if False:\n                continue', 'tests/test_group.py -k without_a_note_does_not_start_again'),
     ('Aktions-Gruppe: Geräte der Gruppe mit "Rückgängig" kehren beim Deaktivieren nicht zurück', 'workflow.py',
      '        return sorted({entity for item in group_steps(step) for entity in step_entities(item)})',
      '        return []', 'tests/test_group.py -k devices_of_a_group_return'),
@@ -1875,7 +1886,7 @@ MUTATIONS = [
      '        spot = _legacy_label(points, label, name, size if size in ROOM_SIZES else "m", width)\n        label = "manual"\n', "",
      "tests/test_plans.py -k manual_label_old_left_and_right"),
     ("Plan: Manueller Name 1.141.0: eine umgerechnete Ablage wird nicht geschrieben und die Revision zählt nicht weiter", "plans.py",
-     "                    rev += 1\n                    dirty = True\n", "",
+     "                    rev += 1\n                    dirty = True\n", "                    pass\n",
      "tests/test_plans.py -k manual_label_loading_an_old_store"),
     ("Plan: Manueller Name 1.141.0: der Punkt des Namens geht beim Umrechnen eines Plans bis 1.117.0 nicht mit aufs Bild", "plans.py",
      '                    **(dict(zip(("lx", "ly"), _to_image(tf, height, room["lx"], room["ly"]))) if "lx" in room else {}),\n', "",
@@ -1944,7 +1955,7 @@ MUTATIONS = [
      '    if not _int(wall_h) or not MODEL_WALL_H[0] <= wall_h <= MODEL_WALL_H[1]:\n        raise PlanError("invalid_plan", f"{path}.h")\n', "",
      "tests/test_plans.py -k invalid_3d_model"),
     ("Plan 3D 2.2.0: ein Blickwinkel ausserhalb der Grenzen wird angenommen", "plans.py",
-     '        if not _int(cam_raw[key]) or not low <= cam_raw[key] <= high:\n            raise PlanError("invalid_plan", f"{path}.cam.{key}")\n', "",
+     '        if not _int(cam_raw[key]) or not low <= cam_raw[key] <= high:\n            raise PlanError("invalid_plan", f"{path}.cam.{key}")\n', "        pass\n",
      "tests/test_plans.py -k invalid_3d_model"),
     ("Plan 3D 2.2.0: unbekannte Felder im Modell werden angenommen", "plans.py",
      'if not isinstance(raw, dict) or set(raw) - MODEL_KEYS or not isinstance(raw.get("on"), bool):', 'if not isinstance(raw, dict) or not isinstance(raw.get("on"), bool):',
@@ -2039,7 +2050,7 @@ MUTATIONS = [
      "        floors = sync_areas(floors, self.area_names())\n        async with self._lock:", "        async with self._lock:",
      "tests/test_plans.py -k another_home_assistant"),
     ("Plan: eine Ansicht ausserhalb der Grenzen wird angenommen (freier Wert als Stil im Panel jedes Geräts)", "plans.py",
-     "        if not _int(raw[key]) or not low <= raw[key] <= high:\n            raise PlanError(\"invalid_plan\", f\"{path}.{key}\")\n", "",
+     "        if not _int(raw[key]) or not low <= raw[key] <= high:\n            raise PlanError(\"invalid_plan\", f\"{path}.{key}\")\n", "        pass\n",
      "tests/test_plans.py -k view_outside_the_limits"),
     ("Plan: eine Ansicht mit fremden Feldern wird angenommen", "plans.py",
      "    if not isinstance(raw, dict) or set(raw) != set(FLOOR_VIEW_RANGES):\n        raise PlanError(\"invalid_plan\", path)\n", "    if not isinstance(raw, dict):\n        raise PlanError(\"invalid_plan\", path)\n",
@@ -2386,7 +2397,10 @@ MUTATIONS = [
      "                                again.add(position)  # startet direkt nach dem Ende der laufenden Kopie (_repeat), nie daneben\n", "",
      "tests/test_duration.py -k 'without_a_gap or repeats_right_after'"),
     ("Aktions-Gruppe 1.145.0: ein Schritt nebenher startet neben seiner laufenden Kopie (zwei Töne zugleich)", "workflow.py",
-     "                                again.add(position)  # startet direkt nach dem Ende der laufenden Kopie (_repeat), nie daneben\n                                continue\n", "",
+     "                                again.add(position)  # startet direkt nach dem Ende der laufenden Kopie (_repeat), nie daneben\n                                continue\n"
+     "                            await self._watched(asyncio.wait({previous}), step_budget(item), self._label(item))\n",
+     "                                pass\n                            else:\n"
+     "                                await self._watched(asyncio.wait({previous}), step_budget(item), self._label(item))\n",
      "tests/test_duration.py -k 'without_a_gap or only_one_repetition'"),
     ("Aktions-Gruppe 1.145.0: ein vorgemerkter Schritt startet noch nach dem Ende der Gruppe (länger als eingestellt)", "workflow.py",
      "            if not alive():\n                return\n", "",
@@ -2721,10 +2735,32 @@ MUTATIONS = [
 ALL_PLACES = {"Speichern meldet immer ein Neuladen (Panel wartet 25 Sekunden vergeblich)"}
 
 
-def chosen() -> list[tuple[str, str, str, str, str]]:
-    """Teil eines Laufs (CI, parallele Jobs): MUTATION_SHARD="2/4" nimmt jede vierte Zeile ab der zweiten, reihum verteilt.
+DURATIONS = pathlib.Path(__file__).with_name("mutation_durations.json")
+# Was nie in eine Kopie muss: Versionsverwaltung, Pakete des Panels, Bilder der Mockups (über 140 MB), alte Übersetzungen von Python
+SKIP_COPY = shutil.ignore_patterns(".git", "node_modules", "__pycache__", ".pytest_cache", "mockups", "*.pyc")
+# Rückgabewerte von pytest: 1 = ein Test scheitert, 2 = Abbruch (etwa ein Importfehler, den die Mutation selbst auslöst). Alles
+# andere (4 Aufruf falsch, 5 kein Test mehr gewählt, 3 interner Fehler, Absturz) heisst, die Zeile prüft nichts mehr.
+DETECTED = {1, 2}
+SYNTAX = -1000  # eigener Wert: die Mutation selbst ist kein gültiger Python-Code
 
-    Ohne die Angabe alle Zeilen (lokal). Ein ungültiger Wert bricht ab, statt still nichts oder alles zu prüfen.
+
+def weights() -> dict[str, float]:
+    """Gemessene Sekunden je Zeile (aus der CI, `MUTATION_DURATIONS=datei.json`); fehlt eine Zeile, zählt sie mit dem Median."""
+    try:
+        data = json.loads(DURATIONS.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        data = {}
+    known = {str(key): float(value) for key, value in data.items() if isinstance(value, (int, float)) and value >= 0}
+    middle = statistics.median(known.values()) if known else 1.0
+    return {row[0]: known.get(row[0], middle) for row in MUTATIONS}
+
+
+def chosen() -> list[tuple[str, str, str, str, str]]:
+    """Teil eines Laufs (CI, parallele Jobs): MUTATION_SHARD="2/4" nimmt den zweiten von vier Teilen.
+
+    Die Zeilen werden nach gemessener Dauer verteilt (die längste zuerst an den Teil mit der kleinsten Summe), damit alle Teile
+    etwa gleich lange laufen. Jede Zeile steht in genau einem Teil (geprüft). Ohne die Angabe alle Zeilen (lokal). Ein ungültiger
+    Wert bricht ab, statt still nichts oder alles zu prüfen.
     """
     shard = os.environ.get("MUTATION_SHARD", "")
     if not shard:
@@ -2735,36 +2771,195 @@ def chosen() -> list[tuple[str, str, str, str, str]]:
         part, parts = 0, 0
     if not 1 <= part <= parts:
         raise SystemExit(f"MUTATION_SHARD ungültig: {shard}")
-    print(f"Teil {part} von {parts}")
-    return [row for index, row in enumerate(MUTATIONS) if index % parts == part - 1]
+    cost = weights()
+    plan: list[list[int]] = [[] for _ in range(parts)]
+    sums = [0.0] * parts
+    for index in sorted(range(len(MUTATIONS)), key=lambda i: (-cost[MUTATIONS[i][0]], i)):
+        target = min(range(parts), key=lambda k: (sums[k], k))
+        plan[target].append(index)
+        sums[target] += cost[MUTATIONS[index][0]]
+    if sorted(i for group in plan for i in group) != list(range(len(MUTATIONS))):
+        raise SystemExit("Verteilung der Zeilen fehlerhaft: jede Zeile muss in genau einem Teil stehen")
+    print(f"Teil {part} von {parts}: {len(plan[part - 1])} Zeilen, geschätzt {sums[part - 1]:.0f} s")
+    return [MUTATIONS[i] for i in sorted(plan[part - 1])]
+
+
+def check_patterns(rows) -> list[tuple[str, str]]:
+    """Jedes Muster muss genau einmal im Code stehen; geprüft für alle Zeilen in jedem Teil, bevor eine Probe läuft (Sekunden)."""
+    found = []
+    for name, file, old, _new, _tests in rows:
+        count = (BASE / file).read_text(encoding="utf-8").count(old)
+        if count == 0:
+            found.append((name, f"FEHLT     {name}: Muster nicht mehr in {file}"))
+        elif count > 1 and name not in ALL_PLACES:
+            found.append((name, f"MEHRDEUTIG {name}: Muster steht {count}-mal in {file}, es muss eindeutig sein"))
+    return found
+
+
+def run_tests(root: pathlib.Path, tests: str, log: pathlib.Path) -> int:
+    """Führt die Tests einer Zeile in der Kopie `root` aus und gibt den Rückgabewert von pytest zurück.
+
+    Mit fork (Linux) läuft pytest in einem abgespaltenen Prozess des vorgeladenen Interpreters: pytest und Home Assistant sind
+    schon geladen, die Integration nie (sie kommt bei jeder Zeile frisch aus der Kopie). Das spart rund zwei Sekunden je Zeile.
+    """
+    args = ["-q", "--no-header", "-p", "no:cacheprovider", "-x", *shlex.split(tests)]
+    if not hasattr(os, "fork"):
+        with log.open("w", encoding="utf-8") as out:
+            return subprocess.run([sys.executable, "-m", "pytest", *args], cwd=root, stdout=out, stderr=subprocess.STDOUT).returncode
+    pid = os.fork()
+    if pid == 0:  # pragma: no cover - läuft im abgespaltenen Prozess
+        code = 3
+        try:
+            os.chdir(root)
+            sys.path[:] = [str(root)] + [p for p in sys.path if p and pathlib.Path(p).resolve() != ROOT]
+            target = os.open(log, os.O_WRONLY | os.O_CREAT | os.O_TRUNC)
+            os.dup2(target, 1)
+            os.dup2(target, 2)
+            import pytest  # noqa: PLC0415 - schon geladen
+
+            code = int(pytest.main(args))
+        finally:
+            os._exit(code)
+    _pid, status = os.waitpid(pid, 0)
+    return os.waitstatus_to_exitcode(status)
+
+
+class Copy:
+    """Eine Wegwerfkopie des Repos: die Probe ändert nie das Arbeitsverzeichnis, mehrere Kopien laufen gleichzeitig."""
+
+    def __init__(self, base: pathlib.Path, number: int) -> None:
+        self.root = base / f"copy{number}"
+        shutil.copytree(ROOT, self.root, ignore=SKIP_COPY, symlinks=False)
+        self.log = base / f"copy{number}.log"
+        # Jede geänderte Datei bekommt eine eigene, nie wiederholte Zeit. Python erkennt eine veraltete .pyc nur an Zeit (in
+        # Sekunden) und Grösse: zwei gleich lange Mutationen in derselben Sekunde liefen sonst mit dem Bytecode der ersten.
+        self.stamp = 1_500_000_000 + number * 10_000_000
+
+    def probe(self, row) -> tuple[int, float, str]:
+        name, file, old, new, tests = row
+        path = self.root / "custom_components" / "alarmageddon" / file
+        original = path.read_text(encoding="utf-8")
+        times = path.stat()
+        start = time.monotonic()
+        changed = original.replace(old, new)
+        if path.suffix == ".py":
+            try:
+                compile(changed, str(path), "exec")
+            except SyntaxError as err:
+                # Eine Mutation, die den Code unlesbar macht, lässt jeden Test scheitern, auch ohne Bezug zur Massnahme
+                return SYNTAX, 0.0, f"{type(err).__name__}: {err}"
+        try:
+            path.write_text(changed, encoding="utf-8")
+            self.stamp += 1
+            os.utime(path, (self.stamp, self.stamp))
+            code = run_tests(self.root, tests, self.log)
+        finally:
+            path.write_text(original, encoding="utf-8")
+            os.utime(path, ns=(times.st_atime_ns, times.st_mtime_ns))  # die .pyc des Originals bleibt gültig
+        seconds = time.monotonic() - start
+        tail = ""
+        if code not in DETECTED:
+            tail = "\n".join(self.log.read_text(encoding="utf-8", errors="replace").splitlines()[-15:])
+        return code, seconds, tail
+
+
+_COPIES: list[Copy] = []
+_MINE: list[Copy] = []
+
+
+def _take(slots) -> None:
+    _MINE.append(_COPIES[slots.get()])
+
+
+def _probe(item):
+    index, row = item
+    return (index, *_MINE[0].probe(row))
+
+
+def jobs() -> int:
+    """Gleichzeitige Proben (`MUTATION_JOBS`, Standard: Zahl der Kerne, höchstens 4); jede in einer eigenen Kopie."""
+    try:
+        wanted = int(os.environ.get("MUTATION_JOBS", "0"))
+    except ValueError:
+        raise SystemExit(f"MUTATION_JOBS ungültig: {os.environ.get('MUTATION_JOBS')}") from None
+    if wanted < 0:
+        raise SystemExit(f"MUTATION_JOBS ungültig: {wanted}")
+    return wanted or min(4, os.cpu_count() or 1)
+
+
+def preload() -> None:
+    """Lädt pytest und Home Assistant einmal vor; die Integration selbst nie (sie muss je Zeile frisch aus der Kopie kommen)."""
+    if not hasattr(os, "fork"):
+        return
+    for module in ("pytest", "pytest_homeassistant_custom_component.plugins"):
+        try:
+            importlib.import_module(module)
+        except ImportError:
+            pass
+    if any(name.startswith("custom_components") for name in sys.modules):
+        raise SystemExit("Die Integration wurde vorgeladen: die Proben liefen sonst mit dem unveränderten Code")
 
 
 def main() -> int:
-    killed, problems = 0, 0
-    rows = chosen()
-    for name, file, old, new, tests in rows:
-        path = BASE / file
-        original = path.read_text(encoding="utf-8")
-        count = original.count(old)
-        if count == 0:
-            problems += 1
-            print(f"FEHLT     {name}: Muster nicht mehr in {file}")
-            continue
-        if count > 1 and name not in ALL_PLACES:
-            problems += 1
-            print(f"MEHRDEUTIG {name}: Muster steht {count}-mal in {file}, es muss eindeutig sein")
-            continue
-        path.write_text(original.replace(old, new), encoding="utf-8")
-        try:
-            run = subprocess.run(f"{sys.executable} -m pytest -q --no-header -p no:cacheprovider -x {tests}", shell=True, capture_output=True, text=True, cwd=ROOT)
-        finally:
-            path.write_text(original, encoding="utf-8")
-        detected = run.returncode != 0
+    started = time.monotonic()
+    pattern_problems = check_patterns(MUTATIONS)
+    for _name, line in pattern_problems:
+        print(line, flush=True)
+    bad = {name for name, _line in pattern_problems}
+    rows = [row for row in chosen() if row[0] not in bad]
+    count = max(1, min(jobs(), len(rows)))
+    preload()
+    killed, problems, measured = 0, len(pattern_problems), {}
+    with tempfile.TemporaryDirectory(prefix="mutation-") as base:
+        _COPIES[:] = [Copy(pathlib.Path(base), number) for number in range(count)]
+        # Gegenprobe: ohne Mutation müssen die Tests in der Kopie bestehen, sonst gälte jede Zeile als erkannt
+        if rows:
+            code = run_tests(_COPIES[0].root, rows[0][4], _COPIES[0].log)
+            if code != 0:
+                print(_COPIES[0].log.read_text(encoding="utf-8", errors="replace")[-3000:])
+                print(f"GEGENPROBE gescheitert (pytest {code}): die Tests bestehen in der Kopie schon ohne Mutation nicht")
+                return 1
+        print(f"{len(rows)} Zeilen, {count} gleichzeitig", flush=True)
+        cost = weights()
+        order = sorted(enumerate(rows), key=lambda item: -cost[item[1][0]])  # die längsten zuerst: am Ende wartet niemand
+        if count > 1 and hasattr(os, "fork"):
+            context = multiprocessing.get_context("fork")
+            slots = context.Queue()
+            for number in range(count):
+                slots.put(number)
+            with context.Pool(count, initializer=_take, initargs=(slots,)) as pool:
+                results = pool.imap_unordered(_probe, order, chunksize=1)
+                outcome = list(_report(results, rows, measured))
+        else:
+            _MINE[:] = [_COPIES[0]]
+            outcome = list(_report(map(_probe, order), rows, measured))
+    for detected in outcome:
         killed += detected
         problems += not detected
-        print(f"{'ERKANNT  ' if detected else 'ÜBERSEHEN'} {name}")
-    print(f"{killed} von {len(rows)} erkannt")
+    print(f"{killed} von {len(rows)} erkannt ({time.monotonic() - started:.0f} s)")
+    out = os.environ.get("MUTATION_DURATIONS")
+    if out:
+        pathlib.Path(out).write_text(json.dumps({k: round(v, 2) for k, v in sorted(measured.items())}, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     return 1 if problems else 0
+
+
+def _report(results, rows, measured):
+    for index, code, seconds, tail in results:
+        name = rows[index][0]
+        measured[name] = seconds
+        if code in DETECTED:
+            # "Abbruch": pytest endet mit 2 (etwa ein Fehler beim Import, den die Mutation auslöst); zum Nachsehen, ob die Zeile trifft
+            print(f"ERKANNT   {name} ({seconds:.1f} s{', Abbruch' if code == 2 else ''})", flush=True)
+            yield True
+        elif code == 0:
+            print(f"ÜBERSEHEN {name}", flush=True)
+            yield False
+        elif code == SYNTAX:
+            print(f"UNGÜLTIG  {name}: die Mutation ergibt keinen gültigen Code ({tail}); Ersatz nachführen", flush=True)
+            yield False
+        else:
+            print(f"KEIN TEST {name}: pytest endet mit {code}, die Zeile prüft nichts\n{tail}", flush=True)
+            yield False
 
 
 if __name__ == "__main__":

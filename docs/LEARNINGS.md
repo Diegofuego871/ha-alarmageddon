@@ -540,6 +540,15 @@ hat dort einen echten Fehler oder Umweg gekostet.
   Home Assistant (eigener Thread, SQLAlchemy) brauchten in der CI so 30 bis 67 statt 2 bis 5 Sekunden, der ganze Job 7 bis 17 statt rund 4
   Minuten (wie unter 3.14, das `sys.monitoring` nimmt). `COVERAGE_CORE=sysmon` schaltet 3.13 auf dasselbe Verfahren (nur Zeilen; Zweige würde es
   dort nicht messen). Lokal: ohne Messung 29 s, CTracer 62 s, sysmon 28 s für dieselben Tests.
+- **Mutationsprobe: Startzeit statt Tests (2026-12-14):** eine Zeile kostete rund 2,75 s, davon 2,3 s Start von pytest und Home Assistant.
+  Vorladen und je Zeile nur `os.fork()` mit `pytest.main` im Kind kostet 0,3 bis 1 s; die Integration darf dabei nie vorgeladen sein (sonst
+  prüfte jede Zeile den unveränderten Code: `preload` bricht ab). Mehrere Zeilen gleichzeitig nur in getrennten Kopien des Repos (die Probe
+  schreibt den Quelltext um). Python erkennt eine veraltete `.pyc` nur an Zeit in Sekunden und Grösse: jede Mutation bekommt eine eigene,
+  nie wiederholte Zeit, das Original beim Zurückschreiben wieder seine (dessen `.pyc` bleibt gültig). Zusammen 1022 Zeilen in 166 statt rund
+  1500 s. **Rückgabewert genau lesen:** die alte Probe zählte jeden Fehler von pytest als "erkannt"; fünf Zeilen prüften so nichts (vier
+  Ersatztexte leerten einen Block, ein Syntaxfehler liess jeden Test scheitern; eine wählte mit `-k` einen Test, den es nie gab: Rückgabe 5).
+- **uv statt pip in der CI (2026-12-14):** dieselben Pins in rund 20 s statt 45 bis 95 s (auch mit `cache: pip`); `uv pip install --system`
+  nimmt das Python von `setup-python`.
 - **Teile der CI nach Dauer, nicht nach Namen (2.17.1):** reihum nach dem Namen verteilt dauerten die sechs Panel-Teile
   7½ bis 13½ Minuten (lange Suiten wie `monitor`, `plan3d`, `plan` fielen zufällig zusammen); nach gemessener Dauer
   (`durations.json`, längste zuerst in den Teil mit der kleinsten Summe) sind alle Teile gleich lang. Die längste einzelne
