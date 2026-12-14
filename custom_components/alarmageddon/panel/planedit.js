@@ -2765,7 +2765,8 @@ export class PlanEditUi {
     const plan = this.host.plan;
     const p3 = plan.p3;
     const m = f.model || { on: false };
-    const head = `<label class="ag-orow ag-pl-m3on">${rowIcon("cube", m.on)}<div class="ag-otx"><b>${t("pl3dOn")}</b><small>${t("pl3dOnHint")}</small></div>
+    // Pille "Beta" (2.17.0, Wunsch des Nutzers 2026-12-14): die Funktion ist noch in Entwicklung; sichtbar, wo man sie bewusst einschaltet
+    const head = `<label class="ag-orow ag-pl-m3on">${rowIcon("cube", m.on)}<div class="ag-otx"><b>${t("pl3dOn")}<span class="ag-beta" title="${t("pl3dBetaHint")}">${t("pl3dBeta")}</span></b><small>${t("pl3dOnHint")}</small></div>
       <button type="button" class="ag-toggle ${m.on ? "on" : ""}" data-pe="m3-on" role="switch" aria-checked="${Boolean(m.on)}" aria-label="${t("pl3dOn")}"></button></label>`;
     let body = "";
     if (m.on && p3) {

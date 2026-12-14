@@ -677,6 +677,8 @@ dialog.ag-sheetdlg > .ag-side-body:focus, .ag-sheet > .ag-side-body:focus { outl
 .ag-wf-chap:first-child { margin-top: 4px; }
 .ag-wf-chap .ag-chap-h { margin-bottom: 0; }
 .ag-delaypill { background: var(--ag-primary-soft); color: var(--ag-primary); }
+/* Pille "Beta" (2.17.0): klein, neben dem Titel, in der Akzentfarbe (eine Markierung, kein ungespeicherter Stand: nie orange) */
+.ag-beta { display: inline-flex; align-items: center; vertical-align: 2px; margin-left: 8px; height: 20px; padding: 0 8px; border-radius: 999px; background: var(--ag-primary-soft); color: var(--ag-primary); font-size: 11.5px; font-weight: 600; letter-spacing: .02em; white-space: nowrap; }
 .ag-delayfixed { opacity: .5; margin-top: 12px; }
 .ag-wf-start { display: flex; align-items: center; gap: 10px; padding: 6px 20px 0 calc(var(--wf-x) - 14px); font-weight: 500; }
 .ag-wf-plus { display: flex; flex-direction: column; align-items: center; width: 28px; margin-left: calc(var(--wf-x) - 14px); }
