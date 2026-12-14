@@ -1540,6 +1540,10 @@ MUTATIONS = [
      "    if not (milliseconds.isascii() and milliseconds.isdigit()) or", "    if not milliseconds.isdigit() or", "tests/test_sound_loop.py"),
     ("Review 2026-12-14: Batterie-Wächter verschiebt das Schreiben bei jeder Meldung (nach einem Absturz ist der Stand weg)", "battery_guard.py",
      "        if self._save_pending:\n            return\n", "", "tests/test_battery_guard.py -k reports_keep_coming"),
+    ("Review 2026-12-14: Backup: ein übergrosses Abbild des Plans wird trotzdem geprüft (Stillstand des Event-Loops)", "recording.py",
+     '        if isinstance(raw_plan, dict) and _within_snapshot_limit(raw_plan.get("floors")) and (snapshot := valid_snapshot(raw_plan)) is not None:',
+     '        if isinstance(raw_plan, dict) and (snapshot := valid_snapshot(raw_plan)) is not None:',
+     "tests/test_replay.py -k bigger_than"),
     # ----- Voreinstellungen gezielt anwenden (1.91.0, Wunsch des Nutzers 2026-11-25): gewählte Sensoren je Anlage -----
     ("Voreinstellungen gezielt: eine unbekannte oder nicht geladene Anlage wird angenommen", "websocket_api.py",
      "    if any(entry_id not in loaded for entry_id in chosen):", "    if False:", "tests/test_presets_apply.py -k unloaded"),

@@ -12,6 +12,7 @@ Texte: das Panel formuliert sie in der Sprache von HA.
 from __future__ import annotations
 
 import asyncio
+import json
 import logging
 from datetime import datetime, timedelta
 from functools import partial
@@ -586,13 +587,24 @@ def valid_backup_recordings(raw: Any) -> list[dict[str, Any]]:
             continue
         if item.get("truncated") is True:
             record["truncated"] = True
-        if (snapshot := valid_snapshot(item.get("plan"))) is not None:
+        # Ein Abbild über der Grenze der Aufzeichnung gibt es in keinem echten Backup (grössere Pläne werden nie abgelegt); es wird gar nicht erst
+        # geprüft (Review 2026-12-14: ein manipuliertes Abbild mit alten Raumlagen hielt den Event-Loop beim Prüfen Sekunden bis Minuten an)
+        raw_plan = item.get("plan")
+        if isinstance(raw_plan, dict) and _within_snapshot_limit(raw_plan.get("floors")) and (snapshot := valid_snapshot(raw_plan)) is not None:
             record["plan"] = snapshot
         if (pre := _valid_pre(item.get("pre"))) is not None:
             record["pre"] = pre
         seen.add(item["id"])
         out.append(record)
     return out
+
+
+def _within_snapshot_limit(floors: Any) -> bool:
+    """So gross darf das Abbild eines Plans sein, wie die Aufzeichnung es selbst höchstens ablegt (RECORDING_PLAN_MAX, Länge als JSON)."""
+    try:
+        return len(json.dumps(floors)) <= RECORDING_PLAN_MAX
+    except (TypeError, ValueError):
+        return False
 
 
 async def async_remove_recordings(hass: HomeAssistant, entry_id: str) -> None:

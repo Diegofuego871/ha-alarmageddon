@@ -356,3 +356,21 @@ async def test_the_log_in_a_backup_never_carries_a_code(hass: HomeAssistant, has
     client = await hass_ws_client(hass)
     text = json.dumps((await _ws(client, type=f"{DOMAIN}/export"))["result"])
     assert code_hash not in text and salt not in text and "4711" not in text
+
+
+def test_a_plan_snapshot_bigger_than_any_recording_is_never_checked(monkeypatch) -> None:
+    """Review 2026-12-14: ein Abbild über RECORDING_PLAN_MAX gibt es in keinem echten Backup; es wird verworfen, ohne es zu prüfen (Stillstand)."""
+    from custom_components.alarmageddon import recording
+    from custom_components.alarmageddon.const import RECORDING_PLAN_MAX
+
+    calls: list[Any] = []
+    real = recording.valid_snapshot
+    monkeypatch.setattr(recording, "valid_snapshot", lambda raw: calls.append(raw) or real(raw))
+    big = copy.deepcopy(FLOORS)
+    big[0]["name"] = big[0].get("name", "")  # gültig, nur zu gross
+    big.extend([copy.deepcopy(FLOORS[0]) for _ in range(RECORDING_PLAN_MAX // max(1, len(str(FLOORS[0]))) + 2)])
+    out = recording.valid_backup_recordings([_record(plan={"floors": big})])
+    assert len(out) == 1 and "plan" not in out[0], "der Alarm bleibt, nur ohne Abbild"
+    assert calls == [], "das zu grosse Abbild wird nie geprüft"
+    out = recording.valid_backup_recordings([_record(plan={"floors": FLOORS})])
+    assert out[0]["plan"] == {"floors": FLOORS} and len(calls) == 1
