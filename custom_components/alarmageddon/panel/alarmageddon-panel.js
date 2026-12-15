@@ -223,7 +223,7 @@ class AlarmageddonPanel extends HTMLElement {
     this._root.getElementById("ag-code").addEventListener("close", () => this._renderTop(true));
     // Blatt von unten mit Escape oder Hintergrund geschlossen: Seitenblatt ebenfalls zu
     this._root.getElementById("ag-sheet").addEventListener("close", () => {
-      if (this.sensors.detail && this.hasAttribute("narrow")) {
+      if (this.sensors.detail && this.sensors.sheetAsDialog()) {
         this.sensors.detail = null;
         this.sensors.render();
       }
@@ -2650,7 +2650,7 @@ class AlarmageddonPanel extends HTMLElement {
       const row = ev.target.closest("[data-row]");
       if (row && !ev.target.closest("button, input, a, label, select, [data-box], .ag-toggle")) {
         const id = row.dataset.row;
-        this.sensors.detail = this.sensors.detail === id && !this.hasAttribute("narrow") ? null : id;
+        this.sensors.detail = this.sensors.detail === id && !this.sensors.sheetAsDialog() ? null : id;
         this.sensors.render();
         return;
       }

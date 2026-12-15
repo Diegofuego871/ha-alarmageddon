@@ -186,5 +186,22 @@ for (const lang of ["de", "en"]) {
     await s.ctx.close();
   }
 }
+
+// Review 2026-12-14 (PVIEW-1): Blatt "Sensor" unter Konfiguration › Sensoren bei mittlerer Breite (1100 px, Laptop mit Seitenleiste) und am Handy:
+// mit Escape geschlossen, springt es bei einem Zustandswechsel eines Sensors nicht wieder auf (bis 2.17.4 bei mittlerer Breite schon)
+for (const [label, size] of [["mittel 1100 px", { width: 1100, height: 900 }], ["Handy", null]]) {
+  const s = await open(browser, { tab: "config", prefs: { sub: "sensors" }, size, mobile: !size });
+  await s.waitFor("return !!r.querySelector('[data-sen=\"detail\"]')");
+  const id = await s.ev("const b=r.querySelector('[data-sen=\"detail\"]'); b.click(); return b.dataset.ent || b.closest('[data-ent]')?.dataset.ent");
+  check(`Blatt ${label}: öffnet als Fenster`, await s.waitFor("return r.getElementById('ag-sheet').open"));
+  await s.page.keyboard.press("Escape");
+  check(`Blatt ${label}: Escape schliesst es`, await s.waitFor("return !r.getElementById('ag-sheet').open"));
+  await s.sim(`window.__setState(${JSON.stringify(id)}, "on"); return 1`);
+  await s.page.waitForTimeout(1200);
+  await s.sim(`window.__setState(${JSON.stringify(id)}, "off"); return 1`);
+  await s.page.waitForTimeout(1200);
+  check(`Blatt ${label}: bleibt nach einem Zustandswechsel zu`, await s.ev("return !r.getElementById('ag-sheet').open && !r.host.sensors.detail"), id);
+  await s.ctx.close();
+}
 await browser.close();
 done();

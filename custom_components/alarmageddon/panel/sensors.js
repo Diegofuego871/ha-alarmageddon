@@ -589,11 +589,17 @@ export class SensorsUi {
       <span class="ag-num"><input type="number" min="0" max="3600" step="1" inputmode="numeric" data-sen="delay" ${mode ? `data-mode="${mode}"` : ""} data-ent="${esc(id)}" value="${esc(val)}" aria-label="${esc(`${this.host._name(id)}: ${this._t("senDelay")}`)}"><span class="ag-t2">${esc(this._t("seconds"))}</span></span></div>`;
   }
 
+  // Handy und Tablet (schmaler als 1300 px): das Blatt ist ein Fenster; breit: Blatt neben der Tabelle. Eine Stelle für alle, die es wissen müssen
+  // (Review 2026-12-14, PVIEW-1: der Zuhörer "close" fragte nur "narrow", nach Escape bei mittlerer Breite sprang das Fenster wieder auf)
+  sheetAsDialog() {
+    return this.host.hasAttribute("narrow") || this.host.hasAttribute("medium");
+  }
+
   renderSide() {
     const h = this.host;
     const side = h._view?.querySelector(".ag-side");
     const layout = h._view?.querySelector(".ag-sen-layout");
-    const narrow = h.hasAttribute("narrow") || h.hasAttribute("medium"); // Handy und Tablet: Fenster; breit: Blatt neben der Tabelle
+    const narrow = this.sheetAsDialog();
     const dlg = h._root.getElementById("ag-sheet");
     if (!side) return;
     if (!this.detail) {
