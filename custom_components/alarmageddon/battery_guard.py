@@ -123,7 +123,7 @@ class BatteryGuard:
             return value
 
     def known(self, entity_id: str) -> float | None:
-        """Der zuletzt glaubwürdige Stand, ohne einen Zustand zu lesen (für das Panel)."""
+        """Der zuletzt glaubwürdige Stand, ohne einen Zustand zu lesen (nur Tests; das Panel bekommt `battery_levels` über `credible`)."""
         entry = self._entries.get(entity_id)
         return entry.level if entry else None
 

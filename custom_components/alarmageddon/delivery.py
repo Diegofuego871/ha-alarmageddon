@@ -208,14 +208,6 @@ class DeliveryCheck:
             await self.settings.async_set_delivery({k: v for k, v in self.settings.delivery.items() if k != service})
         self._save()
 
-    async def async_clear(self) -> None:
-        """Alles löschen (Gemeinsame Daten zurücksetzen)."""
-        for service in list(self._runs):
-            self.async_stop_run(service)
-        self.groups.clear()
-        await self.log.async_clear()
-        await self._store.async_remove()
-
     # ----- Anzeige -----
 
     def status(self, service: str) -> dict[str, Any]:

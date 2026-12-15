@@ -17,6 +17,7 @@ import asyncio
 import logging
 import re
 import secrets
+import time
 from typing import Any
 
 import voluptuous as vol
@@ -62,7 +63,7 @@ from .const import (
     CONF_CODE_ARM_REQUIRED,
     CONF_CODES,
     DATA_RECIPIENT_GROUPS,
-    GROUP_NAME_MAX,
+    RECIPIENT_GROUP_NAME_MAX,
     MAX_GROUP_MEMBERS,
     MAX_RECIPIENT_GROUPS,
     MAX_CODES,
@@ -259,10 +260,19 @@ def _entry(hass: HomeAssistant, connection, msg: dict[str, Any]) -> ConfigEntry 
     return entry
 
 
+DATA_CODES_LOCKS = f"{DOMAIN}_code_locks"
+
+
 def _codes_lock(hass: HomeAssistant, entry_id: str) -> asyncio.Lock:
     """Sperre je Anlage für Hinzufügen, Bearbeiten und Entfernen persönlicher Codes (1.63.0, Code-Review)."""
-    locks: dict[str, asyncio.Lock] = hass.data.setdefault(f"{DOMAIN}_code_locks", {})
+    locks: dict[str, asyncio.Lock] = hass.data.setdefault(DATA_CODES_LOCKS, {})
     return locks.setdefault(entry_id, asyncio.Lock())
+
+
+@callback
+def forget_codes_lock(hass: HomeAssistant, entry_id: str) -> None:
+    """Die Sperre einer entfernten Anlage geht mit ihr (Review 2026-12-14, WS-10): sonst blieb je je angelegter Anlage eine liegen."""
+    hass.data.get(DATA_CODES_LOCKS, {}).pop(entry_id, None)
 
 
 def _stored_codes(entry: ConfigEntry) -> list[dict[str, Any]]:
@@ -457,7 +467,8 @@ async def ws_data(hass: HomeAssistant, connection, msg: dict[str, Any]) -> None:
     systems = []
     chosen: set[str] = set()
     # Namen der Benutzer von Home Assistant: ein mit einem Benutzer verknüpfter Code trägt dessen aktuellen Namen (1.100.0, Wunsch des Nutzers)
-    user_names = {u.id: u.name for u in await hass.auth.async_get_users() if u.name}
+    users = await hass.auth.async_get_users()  # einmal je Abruf (Review 2026-12-14, WS-10): für die Codes und die Liste der Benutzer
+    user_names = {u.id: u.name for u in users if u.name}
     for entry in hass.config_entries.async_entries(DOMAIN):
         if entry.state is not ConfigEntryState.LOADED:
             continue
@@ -569,7 +580,7 @@ async def ws_data(hass: HomeAssistant, connection, msg: dict[str, Any]) -> None:
         # Empfängergruppen (1.100.0): die eigenen (mit Dienst und ob er angemeldet ist) und die, die Home Assistant mitbringt (nur zum Anzeigen)
         "recipient_groups": _recipient_groups_payload(hass, settings),
         "users": sorted(
-            ({"id": u.id, "name": u.name} for u in await hass.auth.async_get_users() if not u.system_generated and u.is_active and u.name),
+            ({"id": u.id, "name": u.name} for u in users if not u.system_generated and u.is_active and u.name),
             key=lambda u: u["name"].lower(),
         ),
         "sounds": [{"id": key, "seconds": seconds, "url": f"{SOUNDS_URL_PATH}/{key}.wav"} for key, seconds in SOUNDS.items()],
@@ -1896,13 +1907,13 @@ def _group_members(msg: dict[str, Any]) -> list[str]:
     return seen
 
 
-@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/preview_group", vol.Required("name"): vol.All(str, vol.Length(max=GROUP_NAME_MAX * 3))})
+@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/preview_group", vol.Required("name"): vol.All(str, vol.Length(max=RECIPIENT_GROUP_NAME_MAX * 3))})
 @websocket_api.require_admin
 @websocket_api.async_response
 async def ws_preview_group(hass: HomeAssistant, connection, msg: dict[str, Any]) -> None:
     """Vorschau beim Eintippen des Namens (wie preview_system): der Dienst, der daraus würde, oder warum es nicht geht. Ändert nichts."""
     groups = hass.data.get(DATA_RECIPIENT_GROUPS)
-    name = " ".join(msg["name"].split())[:GROUP_NAME_MAX].strip()
+    name = " ".join(msg["name"].split())[:RECIPIENT_GROUP_NAME_MAX].strip()
     service = recipient_service(name)
     if groups is None or not name or not service:
         connection.send_result(msg["id"], {"error": "name_required"})
@@ -1915,7 +1926,7 @@ async def ws_preview_group(hass: HomeAssistant, connection, msg: dict[str, Any])
 @websocket_api.websocket_command(
     {
         vol.Required("type"): f"{DOMAIN}/add_group",
-        vol.Required("name"): vol.All(str, vol.Length(max=GROUP_NAME_MAX * 3)),
+        vol.Required("name"): vol.All(str, vol.Length(max=RECIPIENT_GROUP_NAME_MAX * 3)),
         vol.Required("members"): vol.All([vol.All(str, vol.Length(max=120))], vol.Length(max=MAX_GROUP_MEMBERS)),
     }
 )
@@ -1930,7 +1941,7 @@ async def ws_add_group(hass: HomeAssistant, connection, msg: dict[str, Any]) -> 
     if (groups := hass.data.get(DATA_RECIPIENT_GROUPS)) is None:
         connection.send_error(msg["id"], "not_found", "No alarm system")
         return
-    name = " ".join(msg["name"].split())[:GROUP_NAME_MAX].strip()
+    name = " ".join(msg["name"].split())[:RECIPIENT_GROUP_NAME_MAX].strip()
     service = recipient_service(name)
     if not name or not service:
         connection.send_error(msg["id"], "name_required", "A name is required")
@@ -2020,10 +2031,10 @@ def _recipient_groups_payload(hass: HomeAssistant, settings: Any) -> dict[str, A
     if groups is not None:
         for g in groups.groups:
             service = f"notify.{recipient_service(g['name'])}"
-            own.append({"id": g["id"], "name": g["name"], "service": service, "members": g["members"], "registered": g["id"] in groups._registered, "used": service in used,
+            own.append({"id": g["id"], "name": g["name"], "service": service, "members": g["members"], "registered": groups.is_registered(g["id"]), "used": service in used,
                         "delivery": delivery.status(service) if delivery is not None else None})
     ha = [{**g, "used": g["service"] in used, "delivery": delivery.status(g["service"]) if delivery is not None else None} for g in ha_groups(hass)]
-    return {"own": own, "ha": ha, "max": MAX_RECIPIENT_GROUPS, "max_members": MAX_GROUP_MEMBERS, "name_max": GROUP_NAME_MAX}
+    return {"own": own, "ha": ha, "max": MAX_RECIPIENT_GROUPS, "max_members": MAX_GROUP_MEMBERS, "name_max": RECIPIENT_GROUP_NAME_MAX}
 
 
 # Empfangsprüfung (1.102.0): Einstellungen je Gruppe speichern, eine Prüfung jetzt starten oder abbrechen, das Protokoll abrufen. Nur Administratoren.
@@ -2139,9 +2150,7 @@ async def ws_delivery_history(hass: HomeAssistant, connection, msg: dict[str, An
     """Das Protokoll der Prüfungen einer Gruppe oder eines Geräts im Zeitraum (nur auf Anfrage, nie in `data`)."""
     if (check := _delivery(hass, connection, msg)) is None:
         return
-    import time as _time  # noqa: PLC0415
-
-    connection.send_result(msg["id"], {**check.log.history(msg["service"], msg.get("member"), msg["hours"], _time.time()), "status": check.status(msg["service"]), "hours": msg["hours"]})
+    connection.send_result(msg["id"], {**check.log.history(msg["service"], msg.get("member"), msg["hours"], time.time()), "status": check.status(msg["service"]), "hours": msg["hours"]})
 
 
 def _custom_listing(hass: HomeAssistant) -> list[dict[str, Any]]:

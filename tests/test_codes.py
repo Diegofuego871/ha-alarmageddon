@@ -385,3 +385,18 @@ async def test_two_edits_at_the_same_time_never_give_two_people_the_same_code(ha
     await hass.async_block_till_done()
     assert sorted(r["success"] for r in replies.values()) == [False, True], replies
     assert next(r for r in replies.values() if not r["success"])["error"]["code"] == "code_taken"
+
+
+async def test_the_lock_of_a_removed_system_goes_with_it(hass: HomeAssistant, hass_ws_client) -> None:
+    """Die Sperre der Codes einer Anlage bleibt nach ihrem Entfernen nicht liegen (Review 2026-12-14, WS-10)."""
+    from custom_components.alarmageddon.websocket_api import DATA_CODES_LOCKS
+
+    entry = await setup_alarm(hass)
+    other = await setup_alarm(hass, title="Garage")
+    client = await hass_ws_client(hass)
+    for item in (entry, other):
+        assert (await _ws(client, type="alarmageddon/add_code", entry_id=item.entry_id, name="Anna", code="5678"))["success"]
+    assert set(hass.data[DATA_CODES_LOCKS]) == {entry.entry_id, other.entry_id}
+    assert await hass.config_entries.async_remove(entry.entry_id)
+    await hass.async_block_till_done()
+    assert set(hass.data[DATA_CODES_LOCKS]) == {other.entry_id}

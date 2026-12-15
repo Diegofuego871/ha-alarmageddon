@@ -1,8 +1,8 @@
 """
 Zustandsautomat einer Alarmanlage.
 
-Getrennt von der Entität, damit Panel (Phase 2) und Szenario-Engine
-(Phase 3) später denselben Zustand lesen und steuern. Die Entität zeigt
+Getrennt von der Entität, damit Panel, Aktionen (workflow.py), Überwachung,
+Routinen und Meldungen denselben Zustand lesen und steuern. Die Entität zeigt
 nur an, was der Automat sagt.
 
 Grundsatz: Eine Alarmanlage muss im Zweifel alarmieren, nicht schweigen.
@@ -538,8 +538,8 @@ class AlarmController:
         """
         Nicht erreichbare Sensoren, die das Scharfschalten verhindern (1.87.0, Entscheid des Nutzers, Code-Review M4): "Muss beim Scharfschalten
         erreichbar sein". Das allein entscheidet (seit 1.89.0, Entscheid des Nutzers 2026-11-25): bis 1.88.0 liess auch "Umgehen" einen nicht
-        erreichbaren Sensor durch, dasselbe wie "Muss erreichbar sein" aus, also doppelt und verwirrend. "Umgehen" gilt nur für offene Sensoren
-        (blocking_sensors). Wer nicht erreichbar scharf geschaltet wurde, wird überwacht, sobald er sich meldet.
+        erreichbaren Sensor durch, dasselbe wie "Muss erreichbar sein" aus, also doppelt und verwirrend; seit 1.92.0 gibt es "Umgehen" nicht mehr.
+        Wer nicht erreichbar scharf geschaltet wurde, wird überwacht, sobald er sich meldet.
         """
         return [e for e in self.unreachable_sensors(mode) if self.option(e, OPT_REACHABLE, mode)]
 
@@ -667,9 +667,6 @@ class AlarmController:
         if not isinstance(stored, dict) or not isinstance(stored.get("state"), str) or not isinstance(stored.get("data"), dict):
             return None
         return stored["state"], stored["data"]
-
-    async def async_remove_state(self) -> None:
-        await self._state_store.async_remove()
 
     @staticmethod
     def newer_state(own: tuple[str, dict[str, Any]] | None, last_state: str | None, data: dict[str, Any] | None) -> tuple[str | None, dict[str, Any] | None]:

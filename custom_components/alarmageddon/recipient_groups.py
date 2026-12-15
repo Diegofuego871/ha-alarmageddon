@@ -27,7 +27,7 @@ from homeassistant.core import HomeAssistant, ServiceCall, callback
 from homeassistant.helpers import config_validation as cv
 from homeassistant.util import slugify
 
-from .const import DATA_RECIPIENT_GROUPS, GROUP_NAME_MAX, GROUP_SEND_TIMEOUT, MAX_GROUP_MEMBERS, MAX_RECIPIENT_GROUPS
+from .const import DATA_RECIPIENT_GROUPS, RECIPIENT_GROUP_NAME_MAX, GROUP_SEND_TIMEOUT, MAX_GROUP_MEMBERS, MAX_RECIPIENT_GROUPS
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -60,7 +60,7 @@ def _member(value: Any) -> str | None:
 def valid_recipient_groups(value: Any) -> list[dict[str, Any]]:
     """
     Gespeicherte Gruppen prüfen (Laden, Backup, Zurückholen): beschädigte Einträge fallen weg, nie ein Fehler. Kennung und Name sind Text, der Name
-    höchstens `GROUP_NAME_MAX` lang und als Dienstname eindeutig, Mitglieder sind "notify.<dienst>" ohne Doppelte, nicht die Gruppe selbst.
+    höchstens `RECIPIENT_GROUP_NAME_MAX` lang und als Dienstname eindeutig, Mitglieder sind "notify.<dienst>" ohne Doppelte, nicht die Gruppe selbst.
     """
     if not isinstance(value, list):
         return []
@@ -73,7 +73,7 @@ def valid_recipient_groups(value: Any) -> list[dict[str, Any]]:
         gid, name = item.get("id"), item.get("name")
         if not isinstance(gid, str) or not gid or gid in ids or not isinstance(name, str):
             continue
-        name = " ".join(name.split())[:GROUP_NAME_MAX].strip()
+        name = " ".join(name.split())[:RECIPIENT_GROUP_NAME_MAX].strip()
         service = service_of(name)
         if not name or not service or service in RESERVED or service in services:
             continue
@@ -128,6 +128,10 @@ class RecipientGroups:
     def own_services(self) -> set[str]:
         """Dienste, die Gruppen von Alarmageddon sind (angemeldet oder gespeichert)."""
         return {service_of(g["name"]) for g in self.groups}
+
+    def is_registered(self, group_id: str) -> bool:
+        """Ist der Dienst dieser Gruppe angemeldet? (Für die Liste im Panel; Review 2026-12-14, WS-10: dort las man bis 2.17.2 `_registered`.)"""
+        return group_id in self._registered
 
     @property
     def registered_members(self) -> dict[str, list[str]]:

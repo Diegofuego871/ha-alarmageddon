@@ -78,7 +78,7 @@ async def test_a_group_nobody_uses_is_not_checked(hass: HomeAssistant) -> None:
 
 async def test_the_use_is_found_in_every_place_a_recipient_can_stand(hass: HomeAssistant) -> None:
     """Standard-Empfänger, Empfänger einer Meldungsart, ein Schritt der Aktionen, die Meldung "Alarm endet", eine feste Meldung, eine Regel der Überwachung."""
-    from custom_components.alarmageddon.selftest import _used_recipients
+    from custom_components.alarmageddon.selftest import used_recipients
 
     await setup_alarm(
         hass,
@@ -88,7 +88,7 @@ async def test_the_use_is_found_in_every_place_a_recipient_can_stand(hass: HomeA
         monitors=[{"id": "r1", "name": "R", "enabled": True, "steps_out": [{"type": "notify", "targets": ["notify.d"]}], "steps_ok": []}],
     )
     await notify_settings(hass, alarm_targets=["notify.e"], maintenance_targets=["notify.f"], types={"battery_low": {"targets": ["notify.g"]}})
-    assert {"notify.a", "notify.b", "notify.c", "notify.d", "notify.e", "notify.f", "notify.g"} <= _used_recipients(hass, hass.data[DATA_SETTINGS].notify)
+    assert {"notify.a", "notify.b", "notify.c", "notify.d", "notify.e", "notify.f", "notify.g"} <= used_recipients(hass, hass.data[DATA_SETTINGS].notify)
 
 
 async def test_groups_of_home_assistant_are_checked_too_when_used(hass: HomeAssistant) -> None:

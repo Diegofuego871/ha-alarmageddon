@@ -480,6 +480,7 @@ async def async_erase_shared_history(hass: HomeAssistant) -> None:
 
 async def async_remove_entry(hass: HomeAssistant, entry: AlarmageddonConfigEntry) -> None:
     await async_erase_entry_log(hass, entry)
+    websocket_api.forget_codes_lock(hass, entry.entry_id)
     # Einrichtungsassistent (1.69.0): der Zustand der Anlage verschwindet mit ihr
     (await async_get_settings(hass)).forget_wizard(entry.entry_id)
     # Plan der Anlage (1.137.0): er geht mit ihr, Bilder, die kein anderer Plan nennt, ebenso. Zusatz: ein Fehler hält das Entfernen nie auf

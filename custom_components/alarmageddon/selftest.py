@@ -386,7 +386,6 @@ def used_recipients(hass: HomeAssistant, cfg: dict[str, Any]) -> set[str]:
     return used
 
 
-_used_recipients = used_recipients  # frühere Schreibweise (Tests)
 
 
 def check_groups(hass: HomeAssistant, cfg: dict[str, Any], now: datetime, checked: dict[str, dict[str, Any]] | None = None) -> list[dict[str, Any]]:

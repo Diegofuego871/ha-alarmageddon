@@ -80,11 +80,6 @@ class DeliveryLog:
         self.entries = [e for e in self.entries if not ((group is None or e["g"] == group) and (member is None or e["m"] == member))]
         self._store.async_delay_save(self._data, 5)
 
-    async def async_clear(self) -> None:
-        """Alles löschen (Gemeinsame Daten zurücksetzen)."""
-        self.entries = []
-        await self._store.async_remove()
-
     def history(self, group: str, member: str | None, hours: int, now: float) -> dict[str, Any]:
         """
         Prüfungen einer Gruppe (oder eines Geräts) im Zeitraum, neueste zuerst. Die Zahlen folgen genau dem Zeitraum, die Listen höchstens `EVENTS_MAX` Zeilen.

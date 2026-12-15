@@ -79,13 +79,3 @@ async def test_a_failing_store_never_stops_the_check(hass: HomeAssistant, caplog
         log.record("family", "notify.mobile_app_a", "failed", 3, "test", NOW)
     assert "could not write its log" in caplog.text
     assert [e["r"] for e in log.entries] == ["failed"]
-
-
-async def test_clear_removes_everything(hass: HomeAssistant) -> None:
-    """"Gemeinsame Daten zurücksetzen" leert das Protokoll und löscht die Ablage."""
-    log = DeliveryLog(hass)
-    log.record("family", "notify.mobile_app_a", "ok", 1, "cycle", NOW)
-    with patch.object(log._store, "async_remove") as remove:
-        await log.async_clear()
-    assert log.entries == []
-    remove.assert_awaited_once()

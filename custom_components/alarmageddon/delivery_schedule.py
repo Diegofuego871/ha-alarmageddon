@@ -283,7 +283,10 @@ def expert_problem(cfg: dict[str, Any]) -> str | None:
 
 
 def round_seconds(cfg: dict[str, Any]) -> float:
-    """Länge einer automatischen Runde (Abstand der Wiederholungen, ohne Wiederholung die ganze Frist); die automatischen Wartezeiten der Stufen sind Anteile davon."""
+    """
+    Länge einer automatischen Runde (Abstand der Wiederholungen, ohne Wiederholung die ganze Frist); die automatischen Wartezeiten der Stufen sind
+    Anteile davon. Nur Tests rufen sie auf (gleiche Rechnung wie `groups.js`); der Ablauf nutzt `_auto_round` direkt.
+    """
     return _auto_round(cfg)
 
 

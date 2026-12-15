@@ -30,6 +30,7 @@ from .const import (
     EVENT_NOTIFY_KINDS,
     MODES,
     ICON_URL_PATH,
+    NOTIFY_CALL_TIMEOUT,
     NOTIFY_MODE_KINDS,
     NOTIFY_TYPES,
     OFFLINE_NOTIFY_GAP,
@@ -128,7 +129,6 @@ TEXTS: dict[str, dict[str, str]] = {
         "type_alarm_again": "Another sensor during an alarm", "type_code_locked": "Codes locked after wrong entries",
         "type_sensor_report": "Silent alarm", "type_battery_low": "Low battery",
         "type_sensor_unavailable": "Sensor unreachable",
-        "by_schedule": "Schedule",
         "by_routine": "Routine",
         "maint_title_one": "⚠️ Maintenance: {name}",
         "maint_title": "⚠️ Maintenance: {count} sensors",
@@ -268,7 +268,6 @@ TEXTS: dict[str, dict[str, str]] = {
         "type_alarm_again": "Weiterer Sensor während eines Alarms", "type_code_locked": "Codes nach Fehleingaben gesperrt",
         "type_sensor_report": "Stiller Alarm", "type_battery_low": "Batterie schwach",
         "type_sensor_unavailable": "Sensor nicht erreichbar",
-        "by_schedule": "Zeitplan",
         "by_routine": "Routine",
         "maint_title_one": "⚠️ Wartung: {name}",
         "maint_title": "⚠️ Wartung: {count} Sensoren",
@@ -546,7 +545,7 @@ async def _async_call(hass: HomeAssistant, domain: str, service: str, payload: d
     from .selftest import async_note, async_resolve  # noqa: PLC0415
 
     try:
-        await asyncio.wait_for(hass.services.async_call(domain, service, payload, blocking=True), 15)
+        await asyncio.wait_for(hass.services.async_call(domain, service, payload, blocking=True), NOTIFY_CALL_TIMEOUT)
     except Exception as err:  # noqa: BLE001 - jede Meldung einzeln, ein Fehler stoppt die anderen nicht
         _LOGGER.exception("Notification via %s.%s failed", domain, service)
         async_note(hass, None, "notify_failed", f"{domain}.{service}", service=f"{domain}.{service}", reason="timeout" if isinstance(err, TimeoutError) else "error")

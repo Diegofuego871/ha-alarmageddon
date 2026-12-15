@@ -193,7 +193,7 @@ CONF_SENSOR_MODES: Final = "sensor_modes"
 OPT_ARM_ON_CLOSE: Final = "arm_on_close"  # Schliessen während der Ausgangsverzögerung schaltet sofort scharf
 OPT_OFFLINE_ALARM: Final = "offline_alarm"  # nicht erreichbar im scharfen Zustand löst aus
 # Muss beim Scharfschalten erreichbar sein (1.87.0, Entscheid des Nutzers 2026-11-24, Code-Review M4): ein nicht erreichbarer Sensor verhindert dann
-# das Scharfschalten wie ein offener (mit "Umgehen" nicht: er wird überwacht, sobald er sich meldet). Voreingestellt für Tür, Fenster, Bewegung.
+# das Scharfschalten wie ein offener (ohne die Option nicht: er wird überwacht, sobald er sich meldet). Voreingestellt für Tür, Fenster, Bewegung.
 OPT_REACHABLE: Final = "reachable"
 # Löst im scharfen Zustand erst aus, wenn ein zweiter Sensor innerhalb des Zeitfensters anspricht (gegen Fehlalarm
 # durch Haustiere, Sonnenlicht). Nie voreingestellt: im Zweifel alarmieren (0.5.0)
@@ -418,8 +418,10 @@ DATA_HEALTHCHECK: Final = f"{DOMAIN}_healthcheck"
 DATA_RECIPIENT_GROUPS: Final = f"{DOMAIN}_recipient_groups"
 MAX_RECIPIENT_GROUPS: Final = 20
 MAX_GROUP_MEMBERS: Final = 20
-GROUP_NAME_MAX: Final = 40
+# Eigener Name (Review 2026-12-14, CORE-6): bis 2.17.2 hiess auch die Grenze der Aktions-Gruppe so, die zweite Zuweisung überschrieb die erste
+RECIPIENT_GROUP_NAME_MAX: Final = 40
 GROUP_SEND_TIMEOUT: Final = 10  # Sekunden je Mitglied: ein hängender Dienst hält die übrigen nie auf
+NOTIFY_CALL_TIMEOUT: Final = 15  # Sekunden je Aufruf eines Benachrichtigungsdienstes (notify._async_call)
 PUSH_ACTION_DISARM: Final = "ALARMAGEDDON_DISARM_"  # + entry_id
 PUSH_ACTION_OPEN: Final = "ALARMAGEDDON_OPEN"
 PUSH_ACTION_SILENCE: Final = "ALARMAGEDDON_SILENCE_"  # + entry_id
@@ -475,7 +477,7 @@ GROUP_MODES: Final = ("count", "duration", "until_disarmed")
 GROUP_MAX_ROUNDS: Final = 100
 GROUP_MAX_STEPS: Final = 10
 GROUP_MIN_ROUND: Final = 1
-GROUP_NAME_MAX: Final = 40
+GROUP_NAME_MAX: Final = 40  # Name einer Aktions-Gruppe (die Empfängergruppen haben RECIPIENT_GROUP_NAME_MAX)
 GROUP_EXCLUDED: Final = ("group", "acknowledge")  # Schritte, die es in einer Gruppe nie gibt
 WORKFLOW_ALWAYS: Final = "always"  # Alarm durch einen "immer aktiven" Sensor bei deaktivierter Anlage
 WORKFLOW_TRIGGERS: Final = ("home", "away", "night", WORKFLOW_ALWAYS)
@@ -548,7 +550,7 @@ MAX_CUSTOM_SECONDS: Final = 30  # Länge eines eigenen Tons; er wird für die ge
 MAX_CUSTOM_RATE: Final = 48000
 MAX_CUSTOM_TOTAL_BYTES: Final = 12 * 1024 * 1024  # alle eigenen Töne zusammen
 MAX_CUSTOM_NAME: Final = 40
-# Plan der Übersicht (1.112.0): Stockwerke mit Bild, Sensoren und Räumen, ein gemeinsamer Plan für alle Anlagen. Bilder liegen im Verzeichnis
+# Plan der Übersicht (1.112.0): Stockwerke mit Bild, Sensoren und Räumen, seit 1.137.0 ein Plan je Anlage. Bilder liegen im Verzeichnis
 # `alarmageddon_plans` der Konfiguration und sind nur mit Anmeldung und als Administrator abrufbar (ein Grundriss verrät, wo Sensoren fehlen).
 PLANS_STORE_KEY: Final = f"{DOMAIN}.plans"
 DATA_PLANS: Final = f"{DOMAIN}_plans"
