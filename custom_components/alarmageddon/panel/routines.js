@@ -871,6 +871,7 @@ export class RoutinesUi {
     } else if (act === "rt-state") {
       const node = this._node(el.dataset.path);
       node[node.kind === "event" ? "event_type" : "state"] = el.value;
+      this._refresh(); // die Vorschau des Ablaufs folgt der Wahl wie bei jedem anderen Feld (Review 2026-12-14, PCONF-7)
     } else if (act === "rt-hold") {
       f._device.hold = el.value === "" ? NaN : Number(el.value);
       this._refresh();

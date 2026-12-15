@@ -289,5 +289,18 @@ for (const lang of ["de", "en"]) {
     await s.ctx.close();
   }
 }
+// Review 2026-12-14 (PCONF-7): die Vorschau des Ablaufs folgt einer geänderten Zustandswahl einer Bedingung
+{
+  const s = await open(browser, { lang: "de", tab: "config", prefs: { sub: "system" } });
+  await s.waitFor("return !!r.querySelector('.ag-sys-form')");
+  const i = await s.ev("return r.host.systemUi.rt.draft.routines.findIndex((x) => x.trigger.type === 'device')");
+  await s.ev(`r.host.systemUi.rt.open(${i}); return 1`);
+  await s.waitFor("return !!r.querySelector('#ag-step [data-sys=\"rt-state\"] option:nth-child(2)')", 8000);
+  const out = await s.ev(`const sel=r.querySelector('#ag-step [data-sys="rt-state"]'); const flow0=r.querySelector('#ag-step .ag-fl').innerText;
+    const other=[...sel.options].find((o) => !o.selected); sel.value=other.value; sel.dispatchEvent(new Event("input", { bubbles: true })); sel.dispatchEvent(new Event("change", { bubbles: true }));
+    const flow1=r.querySelector('#ag-step .ag-fl').innerText; return { same: flow0 === flow1, picked: other.textContent, inFlow: flow1.includes(other.textContent) }`);
+  check("Routine: die Vorschau zeigt den neu gewählten Zustand", !out.same && out.inFlow, JSON.stringify(out));
+  await s.ctx.close();
+}
 await browser.close();
 done();
