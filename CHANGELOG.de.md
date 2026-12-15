@@ -12,6 +12,7 @@ die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 ### Geändert
 
 - **Der Test eines einzelnen Handys lässt die geplante Prüfung seiner Empfängergruppe nicht mehr ausfallen.** Lief der Test eines Handys noch zu einer geplanten Prüfzeit, startete die Prüfung der ganzen Gruppe nicht und galt als erledigt; die übrigen Handys blieben einen ganzen Rhythmus ungeprüft (bei monatlicher Prüfung einen Monat). Jetzt läuft die geplante Prüfung der ganzen Gruppe direkt nach dem Test.
+- **3D-Modell: ein Teil eines Blocks zurück zur Wand behält den Rest.** "Wand" an einem Stück (oder einem markierten Teil) eines Bereichs, der auf einmal zum Block wurde, machte den ganzen Bereich wieder zu Wänden; jetzt werden nur diese Stücke Wand, die übrigen bleiben Block.
 - **Der Selbsttest meldet einen Schritt der Überwachung, der eine Sirene schaltet.** Ein solcher Schritt, gespeichert vor 2.18.0, wird übersprungen (die Überwachung löst nie einen Alarm aus); der Selbsttest nennt jetzt Regel und Schritt, mit dem, was zu tun ist, statt ihn still zu überspringen.
 
 ## [2.18.0] - 2026-12-15

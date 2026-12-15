@@ -664,10 +664,32 @@ export function setWallKind(walls, i, kind) {
 export function setBlocks(blocks, model, pieces, on, box = null) {
   const hits = (q) => (Array.isArray(q) && q.length === 4 ? pieces.some((i) => inArea(q, model.pieces[i])) : pieces.some((i) => hitsPiece(model, q, i, 2)));
   const list = arr(blocks).filter((q) => !hits(q));
+  // Was ein getroffener Eintrag sonst noch abdeckte, bleibt Block (2.18.1, Entscheid des Nutzers 2026-12-15): bis dahin nahm "Wand" an einem Stück das ganze
+  // Rechteck einer Markierung oder den ganzen Zug zurück. Die übrigen Stücke kommen als ein Rechteck zurück, wenn es keines der genannten Stücke enthält,
+  // sonst je Stück ein Punkt
+  const named = new Set(pieces);
+  const rest = new Set();
+  for (const q of arr(blocks)) {
+    if (!hits(q)) continue;
+    const covered = q.length === 4 ? model.pieces.map((p, i) => (validArea(q) && inArea(q, p) ? i : -1)).filter((i) => i >= 0)
+      : q[2] === 1 ? (() => { const o = ownerOf(model.pieces, q[0], q[1], 1); return o < 0 ? [] : chainOf(model, o); })() : [];
+    for (const i of covered) if (!named.has(i)) rest.add(i);
+  }
+  if (rest.size) list.push(...restBlocks(model, [...rest], named));
   if (!on || !pieces.length) return list;
   const groups = groupsOf(model, pieces);
   if (box && groups.length > 1) return [...list, [...box]];
   return [...list, ...groups.map(([i, whole]) => (whole ? [...center(model.pieces[i]), 1] : center(model.pieces[i])))];
+}
+// Übrige Stücke eines Block-Eintrags: ein Rechteck um ihre Mitten, wenn keines der zurückgenommenen Stücke darin liegt, sonst je Stück ein Punkt
+function restBlocks(model, rest, named) {
+  if (rest.length > 1) {
+    const cs = rest.map((i) => center(model.pieces[i]));
+    const box = [Math.min(...cs.map((c) => c[0])) - 1, Math.min(...cs.map((c) => c[1])) - 1, Math.max(...cs.map((c) => c[0])) + 1, Math.max(...cs.map((c) => c[1])) + 1];
+    const inside = model.pieces.map((p, i) => (inArea(box, p) ? i : -1)).filter((i) => i >= 0);
+    if (inside.every((i) => !named.has(i)) && inside.every((i) => rest.includes(i))) return [box];
+  }
+  return rest.map((i) => center(model.pieces[i]));
 }
 export const removeWall = (walls, i) => arr(walls).filter((_, k) => k !== i);
 

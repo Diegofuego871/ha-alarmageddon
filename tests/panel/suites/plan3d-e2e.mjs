@@ -315,6 +315,20 @@ const kinds = (m) => m.openings.map((o) => o.kind).sort().join(",");
   blocks = M.setBlocks([], m, inBox, true, box);
   f = M.applyFixes(m, { blocks });
   check("Kern Block: eine Markierung wird ein Rechteck, jedes Stück darin ist Block, keins daneben", blocks.length === 1 && blocks[0].length === 4 && inBox.length > 1 && f.pieces.every((q, i) => Boolean(q.block) === inBox.includes(i)), J([blocks, inBox.length]));
+  // 2.18.1 (Entscheid des Nutzers 2026-12-15): "Wand" an einem Stück eines markierten Rechtecks nimmt nur dieses Stück zurück, die übrigen bleiben Block
+  {
+    const one = inBox[0];
+    const back = M.setBlocks(blocks, m, [one], false);
+    const g = M.applyFixes(m, { blocks: back });
+    check("Kern Block: \"Wand\" an einem Stück eines Rechtecks: nur dieses wird Wand, die übrigen bleiben Block",
+      !g.pieces[one].block && inBox.filter((i) => i !== one).every((i) => g.pieces[i].block) && g.pieces.every((q, i) => !q.block || inBox.includes(i)), J([back, inBox.length]));
+    const two = inBox.slice(0, 2);
+    const back2 = M.setBlocks(blocks, m, two, false);
+    const g2 = M.applyFixes(m, { blocks: back2 });
+    check("Kern Block: \"Wand\" an einer Markierung in einem Rechteck: nur die markierten Stücke werden Wand",
+      two.every((i) => !g2.pieces[i].block) && inBox.filter((i) => !two.includes(i)).every((i) => g2.pieces[i].block), J(back2));
+    check("Kern Block: das ganze Rechteck zurück: kein Block bleibt", M.setBlocks(blocks, m, inBox, false).length === 0);
+  }
   check("Kern Block: eine eigene Höhe gilt auch für einen Block", M.boxes(M.applyFixes(m, { blocks: [M.setBlocks([], m, [big], true)[0]], heights: [[...M.setHeight([], m, big, false, 140)[0]]] }), 250).filter((b) => b[8]?.p === big).every((b) => Math.abs(b[5] - 1.4 * hs.u) < 1e-6));
 }
 
