@@ -2613,8 +2613,8 @@ MUTATIONS = [
      "if not isinstance(item, list) or len(item) != 4 or not _iso(item[0]) or not isinstance(item[1], str) or len(item[1]) > 64:",
      "if not isinstance(item, list) or len(item) != 4:", "tests/test_monitor_incidents.py -k limit_history_from_a_file"),
     ("Vorfall 1.156.1: eine Grenze, die den Vorfall beendet, fehlt im Verlauf", "monitor.py",
-     '        self._update_incidents(rules)\n        for rule in rules:\n            if rule["id"] in self._active:\n                self._schedule_reminder(rule)\n            self._evaluate(rule)\n',
-     '        for rule in rules:\n            if rule["id"] in self._active:\n                self._schedule_reminder(rule)\n            self._evaluate(rule)\n        self._update_incidents(rules)\n',
+     '        self._update_incidents(rules)\n        for rule in rules:\n            self._evaluate_guarded(rule)\n',
+     '        for rule in rules:\n            self._evaluate_guarded(rule)\n        self._update_incidents(rules)\n',
      "tests/test_monitor_incidents.py -k no_longer_met_ends"),
     # Ende einer "oder"-Regel mit nicht erreichbarem Sensor (1.159.0, Entscheid des Nutzers 2026-12-06, "A")
     ("Überwachung 1.159.0: ein ausgefallener Sensor, der nie ausgelöst hat, hält die oder-Regel weiter offen", "monitor.py",
@@ -2857,6 +2857,14 @@ MUTATIONS = [
     ("SIDE-1 2.17.4: der Knopf Quittieren fragt am gesperrten iPhone nicht, obwohl Quittieren den Code verlangt", "notify.py",
      "            if self._ack_needs_unlock():\n", "            if False:\n",
      "tests/test_actions.py -k asks_to_unlock"),
+    # ----- Review 2026-12-14, Server: Robustheit und Aufräumen (nur Fehlerfälle, Normalbetrieb unverändert) -----
+    ("Review 2026-12-14: Überwachung: eine beschädigte Regel bricht das Bewerten der übrigen ab", "monitor.py",
+     "        except (KeyError, ValueError, TypeError):\n            _LOGGER.warning(\"%s: monitoring rule '%s' is damaged and does not run\", self.entry.title, rule.get(\"name\"))\n            self.damaged.append(rid)",
+     "        except ZeroDivisionError:\n            _LOGGER.warning(\"%s: monitoring rule '%s' is damaged and does not run\", self.entry.title, rule.get(\"name\"))\n            self.damaged.append(rid)",
+     "tests/test_monitor.py -k \"damaged_rule_never_stops or fails_when_evaluated\""),
+    ("Review 2026-12-14: Überwachung: der Wechsel der Anlage bewertet ungeschützt", "monitor.py",
+     "                self._evaluate_guarded(rule, remind=False)", "                self._evaluate(rule)",
+     "tests/test_monitor.py -k fails_when_evaluated"),
 ]
 
 

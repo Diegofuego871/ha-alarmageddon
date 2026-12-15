@@ -759,3 +759,30 @@ async def test_step_test_of_a_hanging_device_answers_after_the_timeout(hass: Hom
     entry, _pushes = await _setup(hass, [])
     reply = await asyncio.wait_for(_test_step(hass, hass_ws_client, entry, {"type": "action", "action": "hang.now", "target": ["switch.haengt"]}), 5)
     assert reply["success"] is False and reply["error"]["code"] == "failed"
+
+
+# ----- Beschädigte Regeln (Review 2026-12-14, SIDE-2) -----
+
+
+async def test_a_damaged_rule_never_stops_the_other_rules_from_starting(hass: HomeAssistant) -> None:
+    """
+    Eine beschädigte Regel (Optionen am Schema vorbei: Sensor fehlt) läuft nicht und steht im Selbsttest; die übrigen Regeln laufen beim Start an.
+    Bis 2.17.2 brach ihr Fehler beim ersten Bewerten den ganzen Start ab: eine Regel, deren Bedingung schon galt, löste erst beim nächsten Wechsel aus.
+    """
+    damaged = _rule({"kind": "value", "op": "above", "limit": 1}, rid="m0", name="Kaputt", hold=0)
+    entry, _pushes = await _setup(hass, [damaged, _rule(_value(), hold=0)], start="9")
+    engine = entry.runtime_data.monitor
+    assert engine.damaged == ["m0"]
+    assert "m1" in engine._active  # die Bedingung galt schon beim Start: ausgelöst ohne neuen Wechsel
+
+
+async def test_a_rule_that_fails_when_evaluated_never_stops_the_others(hass: HomeAssistant) -> None:
+    """Eine Regel, die erst beim Bewerten scheitert (Grenze fehlt), gilt als beschädigt; der Wechsel der Anlage bewertet die übrigen weiter."""
+    damaged = _rule({"kind": "armed", "modes": ["away"]}, {"kind": "value", "entity_id": TEMP, "op": "above"}, rid="m0", name="Kaputt", hold=0)
+    entry, pushes = await _setup(hass, [damaged, _rule(_value(), {"kind": "armed", "modes": ["away"]}, hold=0)], exit_delay_away=0, start="12")
+    engine = entry.runtime_data.monitor
+    assert engine.damaged == ["m0"] and pushes == []
+    await call(hass, "alarm_arm_away")
+    await settle(hass)
+    assert state(hass) == AlarmControlPanelState.ARMED_AWAY
+    assert "m1" in engine._active and len(pushes) == 1

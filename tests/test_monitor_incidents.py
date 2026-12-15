@@ -315,7 +315,7 @@ async def test_updating_the_limit_that_fails_never_stops_the_rule(hass: HomeAssi
     monkeypatch.setattr(MonitorIncidents, "update", boom)
     await _change_rule(hass, entry, _rule(_value(limit=10), hold=0))
     monitor = entry.runtime_data.monitor
-    assert "m1" in monitor._active and monitor._started
+    assert "m1" in monitor._active
     # Der Fehler bleibt beim Vorfall: der Start der Überwachung gilt nie als gescheitert
     assert "updating the limit of a monitoring incident failed" in caplog.text and "starting the monitoring" not in caplog.text
     await set_temp(hass, "6")

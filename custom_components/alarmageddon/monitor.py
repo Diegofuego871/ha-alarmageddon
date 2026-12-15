@@ -216,7 +216,6 @@ class MonitorEngine:
         self._holds: dict[str, CALLBACK_TYPE] = {}
         self._reminders: dict[str, CALLBACK_TYPE] = {}
         self._flows: dict[str, asyncio.Task] = {}
-        self._started = False
         self.damaged: list[str] = []  # Kennungen beschädigter Regeln, die nicht laufen (für den Selbsttest, 1.65.0)
 
     @property
@@ -252,15 +251,28 @@ class MonitorEngine:
             except (KeyError, ValueError, TypeError):
                 _LOGGER.warning("%s: monitoring rule '%s' is damaged and does not run", self.entry.title, rule.get("name"))
                 self.damaged.append(str(rule.get("id", "")))
-        if any(x["kind"] == "armed" for rule in rules for x in self._leaves(rule)):
+        if any(x.get("kind") == "armed" for rule in rules for x in self._leaves(rule)):
             self._unsubs.append(self._ctl.add_listener(self._on_alarm_change))
-        self._started = True
         # Vor dem Neubewerten: beendet die neue Grenze den Vorfall, steht der Wechsel trotzdem im Verlauf (1.156.1)
         self._update_incidents(rules)
         for rule in rules:
-            if rule["id"] in self._active:
+            self._evaluate_guarded(rule)
+
+    def _evaluate_guarded(self, rule: dict[str, Any], remind: bool = True) -> None:
+        """
+        Bewerten einer Regel beim Start und beim Wechsel der Anlage (Review 2026-12-14, SIDE-2): eine beschädigte Regel (Optionen am Schema vorbei)
+        läuft nicht und steht im Selbsttest, die übrigen laufen weiter. Bis 2.17.2 brach ihr Fehler den Start aller späteren Regeln ab.
+        """
+        rid = str(rule.get("id", ""))
+        if rid in self.damaged:
+            return
+        try:
+            if remind and rule["id"] in self._active:
                 self._schedule_reminder(rule)
             self._evaluate(rule)
+        except (KeyError, ValueError, TypeError):
+            _LOGGER.warning("%s: monitoring rule '%s' is damaged and does not run", self.entry.title, rule.get("name"))
+            self.damaged.append(rid)
 
     def _update_incidents(self, rules: list[dict[str, Any]]) -> None:
         """
@@ -304,7 +316,6 @@ class MonitorEngine:
         self._holds.clear()
         self._reminders.clear()
         self._flows.clear()
-        self._started = False
 
     def _save(self) -> None:
         self._store.async_delay_save(lambda: {rid: dict(item) for rid, item in self._active.items()}, 1)
@@ -337,8 +348,8 @@ class MonitorEngine:
     @callback
     def _on_alarm_change(self) -> None:
         for rule in self.rules:
-            if any(x["kind"] == "armed" for x in self._leaves(rule)):
-                self._evaluate(rule)
+            if any(x.get("kind") == "armed" for x in self._leaves(rule)):
+                self._evaluate_guarded(rule, remind=False)
 
     def _result(self, rule: dict[str, Any]) -> bool | None:
         active = self._active.get(rule["id"])
