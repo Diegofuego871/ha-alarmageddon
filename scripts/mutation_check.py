@@ -2898,6 +2898,9 @@ MUTATIONS = [
     ("Review 2026-12-14: Backup: Vorfälle ohne Grenze angesehen", "monitor_incidents.py",
      "    for item in raw[: 2 * INCIDENTS_KEEP] if isinstance(raw, list) else []:", "    for item in raw if isinstance(raw, list) else []:",
      "tests/test_monitor_incidents.py -k twice_what_a_backup_carries"),
+    ("Review 2026-12-14: Aufräumen: ein geplantes Schreiben legt Sensorstatistik und Batterie-Wächter wieder an", "__init__.py",
+     "        if live is not None:\n            await live._store.async_remove()", "        if live is not None:\n            pass",
+     "tests/test_remove_cleanup.py -k pending_write"),
 ]
 
 

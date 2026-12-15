@@ -469,8 +469,11 @@ async def async_erase_shared_history(hass: HomeAssistant) -> None:
         await Store(hass, 1, key).async_remove()
     if (log := hass.data.pop(DATA_RECEPTION, None)) is not None:
         log.async_discard()
-    hass.data.pop(DATA_STATS, None)
-    hass.data.pop(battery_guard.DATA_BATTERY_GUARD, None)  # Batterie-Wächter (1.188.0): Instanz zuerst weg, dann seine Ablage
+    # Sensorstatistik und Batterie-Wächter (1.188.0) schreiben verzögert: über die Ablage der lebenden Instanz löschen, das bricht ihren
+    # geplanten Termin ab; eine neue Instanz legte die Datei sonst bis 60 s später wieder an (Review 2026-12-14, SVC-2)
+    for live in (hass.data.pop(DATA_STATS, None), hass.data.pop(battery_guard.DATA_BATTERY_GUARD, None)):
+        if live is not None:
+            await live._store.async_remove()
     for key in (HEALTHLOG_STORE_KEY, MAINTENANCE_STORE_KEY, STATS_STORE_KEY, RECEPTION_STORE_KEY, battery_guard.BATTERY_GUARD_STORE_KEY):
         await Store(hass, 1, key).async_remove()
 
