@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [2.18.1] - 2026-12-15
 
+Includes the changes from 2.17.4 and 2.18.0.
+
 ### Changed
 
 - **Testing one phone no longer skips the scheduled check of its recipient group.** If the test of a single phone was still running at a scheduled check time, the check of the whole group did not start and counted as done, so the other phones stayed unchecked for a whole cycle (for a monthly check, a month). Now the scheduled check of the whole group runs right after the test.
@@ -16,6 +18,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - **The self-test reports a monitoring step that switches a siren.** Such a step, saved before 2.18.0, is skipped (monitoring never sounds an alarm); the self-test now names the rule and the step, with what to do, instead of skipping it silently.
 
 ## [2.18.0] - 2026-12-15
+
+Not released; included in 2.18.1.
 
 Open points of the code review of 2026-12-14 (report `docs/REVIEW-2026-12-14.md`), as decided, and two wishes for the 3D model. Includes the changes from 2.17.4.
 
@@ -54,7 +58,7 @@ Open points of the code review of 2026-12-14 (report `docs/REVIEW-2026-12-14.md`
 
 ## [2.17.4] - 2026-12-15
 
-Not released; included in 2.18.0.
+Not released; included in 2.18.1.
 
 Open points of the code review of 2026-12-14 (report `docs/REVIEW-2026-12-14.md`), as decided.
 
@@ -4419,7 +4423,6 @@ First pre-release: the alarm core with Apple HomeKit support. The graphical setu
 - **Languages:** English and German.
 
 [2.18.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.18.1
-[2.18.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.18.0
 [2.17.3]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.17.3
 [2.17.2]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.17.2
 [2.17.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.17.1

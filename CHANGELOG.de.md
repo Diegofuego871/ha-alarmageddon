@@ -9,6 +9,8 @@ die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
 ## [2.18.1] - 2026-12-15
 
+Enthält die Änderungen aus 2.17.4 und 2.18.0.
+
 ### Geändert
 
 - **Der Test eines einzelnen Handys lässt die geplante Prüfung seiner Empfängergruppe nicht mehr ausfallen.** Lief der Test eines Handys noch zu einer geplanten Prüfzeit, startete die Prüfung der ganzen Gruppe nicht und galt als erledigt; die übrigen Handys blieben einen ganzen Rhythmus ungeprüft (bei monatlicher Prüfung einen Monat). Jetzt läuft die geplante Prüfung der ganzen Gruppe direkt nach dem Test.
@@ -16,6 +18,8 @@ die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 - **Der Selbsttest meldet einen Schritt der Überwachung, der eine Sirene schaltet.** Ein solcher Schritt, gespeichert vor 2.18.0, wird übersprungen (die Überwachung löst nie einen Alarm aus); der Selbsttest nennt jetzt Regel und Schritt, mit dem, was zu tun ist, statt ihn still zu überspringen.
 
 ## [2.18.0] - 2026-12-15
+
+Nicht veröffentlicht; enthalten in 2.18.1.
 
 Offene Punkte des Code-Reviews vom 2026-12-14 (Bericht `docs/REVIEW-2026-12-14.md`), wie entschieden, und zwei Wünsche zum 3D-Modell. Enthält die Änderungen aus 2.17.4.
 
@@ -54,7 +58,7 @@ Offene Punkte des Code-Reviews vom 2026-12-14 (Bericht `docs/REVIEW-2026-12-14.m
 
 ## [2.17.4] - 2026-12-15
 
-Nicht veröffentlicht; enthalten in 2.18.0.
+Nicht veröffentlicht; enthalten in 2.18.1.
 
 Offene Punkte des Code-Reviews vom 2026-12-14 (Bericht `docs/REVIEW-2026-12-14.md`), wie entschieden.
 
@@ -4419,7 +4423,6 @@ Erste Vorabversion: der Kern der Alarmanlage mit Unterstützung für Apple HomeK
 - **Sprachen:** Englisch und Deutsch.
 
 [2.18.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.18.1
-[2.18.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.18.0
 [2.17.3]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.17.3
 [2.17.2]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.17.2
 [2.17.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.17.1
