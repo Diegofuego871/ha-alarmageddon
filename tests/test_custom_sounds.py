@@ -488,7 +488,7 @@ async def test_a_custom_sound_plays_in_every_kind_of_step_and_falls_back_when_it
     await settle(hass)
     # 2.16.0: ein eigener Ton nur über die Adresse mit Anmeldung, der Lautsprecher bekommt sie signiert
     url = played[-1].data["media_content_id"]
-    assert url.startswith("http://192.168.1.2:8123/api/alarmageddon/sound_loop/5000/custom_aaaaaaaaaaaa.wav?authSig=")
+    assert url.startswith("http://192.168.1.2:8123/api/alarmageddon/sound_loop/5000/custom_aaaaaaaaaaaa.wav?fallback=siren&authSig=")
     reply = await client.get(url.removeprefix("http://192.168.1.2:8123"))
     assert reply.status == 200
     with wave.open(io.BytesIO(await reply.read())) as result:
@@ -685,3 +685,94 @@ async def test_two_uploads_at_the_same_time_never_share_a_name_or_exceed_the_lim
     results = await asyncio.gather(reg.async_add("Gong", make_wav(), None), reg.async_add("Glocke", make_wav(), None), return_exceptions=True)
     assert len(reg.items) == 2
     assert [r.code for r in results if isinstance(r, cs.SoundError)] == ["too_many"]
+
+
+# ----- Datei fehlt zur Laufzeit (2.17.4, Review 2026-12-14, FILES-2) -----
+
+
+async def _sound_with_lost_file(hass: HomeAssistant, hass_client) -> tuple[str, object]:
+    """Ein eigener Ton, dessen Eintrag bleibt, dessen Datei aber bei laufendem Home Assistant verschwindet."""
+    await setup_alarm(hass)
+    client = await hass_client()
+    sound = (await (await upload(client, "Mein Ton", make_wav(1.0))).json())["sound"]
+    reg = hass.data[DATA_CUSTOM_SOUNDS]
+    (reg.dir / f"{sound['id']}.wav").unlink()
+    return sound["id"], client
+
+
+async def test_a_lost_file_plays_the_default_sound_of_the_step(hass: HomeAssistant, hass_client_no_auth, hass_client) -> None:
+    """Bis 2.17.3 bekam der Lautsprecher einen Fehler (HTTP 500) und blieb still; jetzt spielt der Standardton der Schrittart in der Länge."""
+    sound_id, _client = await _sound_with_lost_file(hass, hass_client)
+    anonymous = await hass_client_no_auth()
+    signed = sound_loop.loop_url(hass, "", sound_id, 5, "pre_beep")
+    reply = await anonymous.get(signed)
+    assert reply.status == 200
+    with wave.open(io.BytesIO(await reply.read())) as result:
+        assert abs(result.getnframes() / result.getframerate() - 5.0) < 0.05
+    # Ohne Rückfall in der Adresse: "nicht gefunden", nie ein Serverfehler
+    assert (await anonymous.get(sound_loop.loop_url(hass, "", sound_id, 5))).status == 404
+
+
+async def test_the_fallback_is_signed_and_only_a_built_in_sound(hass: HomeAssistant, hass_client_no_auth, hass_client) -> None:
+    sound_id, _client = await _sound_with_lost_file(hass, hass_client)
+    anonymous = await hass_client_no_auth()
+    signed = sound_loop.loop_url(hass, "", sound_id, 5, "siren")
+    # Der Rückfall gehört zur Signatur: geändert gilt die Adresse nicht mehr
+    assert (await anonymous.get(signed.replace("fallback=siren", "fallback=pre_beep"))).status == 401
+    # Nur ein mitgelieferter Ton, nie ein freier Wert
+    assert "fallback" not in sound_loop.loop_url(hass, "", sound_id, 5, "../../etc/passwd")
+    client = await hass_client()
+    assert (await client.get(f"/api/alarmageddon/sound_loop/5000/{sound_id}.wav?fallback=gibt_es_nicht")).status == 404
+
+
+async def test_the_self_test_finds_a_lost_file(hass: HomeAssistant, hass_client) -> None:
+    """Bis 2.17.3 blieb der Selbsttest grün, weil er nur den Eintrag sah."""
+    from custom_components.alarmageddon.const import DATA_SELFTEST
+
+    await setup_alarm(hass)
+    client = await hass_client()
+    sound = (await (await upload(client, "Mein Ton", make_wav(1.0))).json())["sound"]
+    hass.states.async_set(PLAYER, "idle")
+    await hass.config.async_update(internal_url="http://192.168.1.2:8123")
+    entry = hass.config_entries.async_entries("alarmageddon")[0]
+    hass.config_entries.async_update_entry(entry, options={**entry.options, "workflows": {"home": [{"type": "sound", "players": [PLAYER], "sound": sound["id"], "duration": 5}]}})
+    await hass.async_block_till_done()
+    selftest = hass.data[DATA_SELFTEST]
+    reg = hass.data[DATA_CUSTOM_SOUNDS]
+
+    def missing() -> bool:
+        selftest.async_run()
+        return any(item.get("code") == "sound_missing" for item in selftest.config.values())
+
+    assert not missing()
+    (reg.dir / f"{sound['id']}.wav").unlink()
+    assert await reg.async_check_files() is True
+    assert missing()
+    assert await reg.async_check_files() is False
+
+
+async def test_the_self_test_looks_at_the_files_on_its_own(hass: HomeAssistant, hass_client) -> None:
+    """Der Takt des Selbsttests sieht im Executor nach; findet er eine fehlende Datei, prüft er gleich neu (ohne auf den Abstand zu warten)."""
+    from datetime import timedelta
+
+    from homeassistant.util import dt as dt_util
+    from pytest_homeassistant_custom_component.common import async_fire_time_changed
+
+    from custom_components.alarmageddon.const import DATA_SELFTEST, SELFTEST_TICK
+
+    await setup_alarm(hass)
+    client = await hass_client()
+    sound = (await (await upload(client, "Mein Ton", make_wav(1.0))).json())["sound"]
+    hass.states.async_set(PLAYER, "idle")
+    await hass.config.async_update(internal_url="http://192.168.1.2:8123")
+    entry = hass.config_entries.async_entries("alarmageddon")[0]
+    hass.config_entries.async_update_entry(entry, options={**entry.options, "workflows": {"home": [{"type": "sound", "players": [PLAYER], "sound": sound["id"], "duration": 5}]}})
+    await hass.async_block_till_done()
+    selftest = hass.data[DATA_SELFTEST]
+    selftest.async_run()
+    assert not any(item.get("code") == "sound_missing" for item in selftest.config.values())
+    (hass.data[DATA_CUSTOM_SOUNDS].dir / f"{sound['id']}.wav").unlink()
+    assert selftest.started
+    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=SELFTEST_TICK + 1))
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert any(item.get("code") == "sound_missing" for item in selftest.config.values())

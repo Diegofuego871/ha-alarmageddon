@@ -14,6 +14,13 @@ Offene Punkte des Code-Reviews vom 2026-12-14 (Bericht `docs/REVIEW-2026-12-14.m
 ### Behoben
 
 - **Deaktivieren oder Quittieren im ersten Moment eines Alarms stoppt seine Aktionen.** Lief beim Auslösen noch etwas (Voralarm der Eingangsverzögerung, ein Test), warteten die Alarmaktionen bis zu 3 Sekunden, bis es aufhörte. Ein Deaktivieren oder Quittieren in diesem Moment fand nichts zum Stoppen, und die Alarmaktionen starteten trotzdem: Sirene und Alarmton bei deaktivierter Anlage, ein Ton "bis zum Deaktivieren" ohne Ende, und der liegengebliebene Lauf hielt die Aktionen des nächsten echten Alarms auf. Jetzt starten die Aktionen nicht mehr, wenn der Alarm schon zu Ende ist, der abgelöste Lauf wird wie jeder andere zurückgestellt, und ein liegengebliebener Lauf eines früheren Alarms hält einen neuen Alarm nie auf.
+- **Eine Anlage, die während des Wiederherstellens eines Backups scharf wird, behält ihren Modus.** Die Prüfung, dass ein Backup nie den Modus abschaltet, in dem eine Anlage scharf ist, lief nur am Anfang; wurde die Anlage während des Wiederherstellens (Töne, Einstellungen, Verlauf) scharf, war sie danach ohne Meldung deaktiviert und der Modus aus. Jetzt prüft es unmittelbar vor dem Schreiben der Einstellungen; der Modus bleibt an.
+- **Ein beschädigtes Backup leert keine Empfänger, Gruppen oder HealthCheck-Dienste mehr.** Beschädigte gemeinsame Einstellungen (Meldungen, Voreinstellungen, HealthCheck-Dienste, Empfängergruppen, Empfangsprüfung) fielen auf die Grundeinstellung zurück und ersetzten deine, etwa die Empfänger der Alarmmeldung, ohne Fehler, auch in der Vorschau. Ein solches Backup wird jetzt als ungültig abgelehnt; ältere Formen von Backups kommen weiter zurück.
+- **Ein eigener Ton, dessen Datei fehlt, spielt den Standardton des Schritts.** Verschwand die Datei bei laufendem Home Assistant, bekam der Lautsprecher einen Fehler und blieb still, und der Selbsttest blieb grün. Jetzt spielt der Standardton des Schritts, und der Selbsttest meldet den fehlenden Ton.
+
+### Geändert
+
+- **Mindestversion von Home Assistant ist jetzt 2026.2.0** (bisher 2024.12.0). Alarmageddon brauchte schon mindestens 2025.10 und startete auf älteren Versionen nicht; 2026.2 ist die älteste Version, gegen die die Tests laufen.
 
 ## [2.17.3] - 2026-12-14
 

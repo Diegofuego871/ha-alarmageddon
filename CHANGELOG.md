@@ -14,6 +14,13 @@ Open points of the code review of 2026-12-14 (report `docs/REVIEW-2026-12-14.md`
 ### Fixed
 
 - **Disarming or acknowledging in the first moment of an alarm stops its actions.** If something was still running when the alarm went off (pre-alarm tone of the entry delay, a test), the alarm actions waited up to 3 seconds for it to stop. Disarming or acknowledging in this moment found nothing to stop, and the alarm actions started anyway: siren and alarm tone with the alarm system disarmed, a tone "until disarmed" without end, and the leftover run kept the actions of the next real alarm from starting. Now the actions do not start once the alarm has ended, the replaced run is put back like any other, and a leftover run of an earlier alarm never holds up a new alarm.
+- **A system armed while a backup is restored keeps its mode.** The check that a backup never turns off the mode an alarm system is armed in ran only at the start; an alarm system armed during the restore (sounds, settings, history) was disarmed afterwards without a message and the mode was off. The check now runs right before the settings are written; the mode stays on.
+- **A damaged backup no longer empties recipients, groups or health check services.** Damaged shared settings (notifications, presets, health check services, recipient groups, delivery check) fell back to the defaults and replaced yours, for example the recipients of the alarm notification, without an error, even in the preview. Such a backup is now rejected as invalid; older backup formats still come back.
+- **A custom sound whose file went missing plays the default sound of the step.** If the file disappeared while Home Assistant was running, the speaker got an error and stayed silent, and the self-test stayed green. Now the default sound of the step plays, and the self-test reports the missing sound.
+
+### Changed
+
+- **Minimum Home Assistant version is now 2026.2.0** (was 2024.12.0). Alarmageddon already needed at least 2025.10 and did not start on older versions; 2026.2 is the oldest version the tests run against.
 
 ## [2.17.3] - 2026-12-14
 

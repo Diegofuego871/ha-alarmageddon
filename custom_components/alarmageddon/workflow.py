@@ -2061,7 +2061,7 @@ class WorkflowRunner:
         Signieren, spielt der Standardton der Schrittart: ein Alarm bleibt nie stumm.
         """
         try:
-            return loop_url(self.hass, base, sound, seconds)
+            return loop_url(self.hass, base, sound, seconds, default)
         except Exception:  # noqa: BLE001 - Signieren gescheitert: der Standardton klingt statt Stille
             _LOGGER.exception("%s: the address of the custom sound could not be signed; the default sound %s plays instead", self.entry.title, default)
             return loop_url(self.hass, base, default, seconds)

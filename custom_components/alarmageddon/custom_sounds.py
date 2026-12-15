@@ -289,6 +289,8 @@ class CustomSounds:
         self._store = Store(hass, 1, CUSTOM_SOUNDS_STORE_KEY)
         self.dir = Path(hass.config.path("alarmageddon_sounds"))
         self.items: dict[str, dict[str, Any]] = {}
+        # Töne, deren Datei seit dem Start fehlt (2.17.4, Review FILES-2): nur der Selbsttest liest es (file_ok), geprüft im Executor
+        self._gone: set[str] = set()
         # Ein Hochladen nach dem anderen (1.63.0): die Prüfungen (Anzahl, Name, Platz) stehen vor dem Umwandeln, das dauern kann. Zwei
         # gleichzeitige Uploads hätten sonst beide dieselbe Lage gesehen (doppelter Name, eine Grenze überschritten)
         self._add_lock = asyncio.Lock()
@@ -323,6 +325,22 @@ class CustomSounds:
 
     def has(self, sound_id: Any) -> bool:
         return isinstance(sound_id, str) and sound_id in self.items
+
+    def file_ok(self, sound_id: Any) -> bool:
+        """Ist der Ton bekannt und seine Datei bei der letzten Prüfung (async_check_files) da gewesen? Liest nie das Dateisystem."""
+        return self.has(sound_id) and sound_id not in self._gone
+
+    async def async_check_files(self) -> bool:
+        """
+        Fehlt die Datei eines bekannten Tons (2.17.4, Review FILES-2)? Beim Start prüft async_load es; danach kann sie verschwinden (Eingriff ins
+        Verzeichnis bei laufendem Home Assistant), und der Selbsttest blieb grün, während der Lautsprecher nichts bekam. Im Executor; True, wenn
+        sich das Ergebnis geändert hat.
+        """
+        ids = list(self.items)
+        gone = await self.hass.async_add_executor_job(lambda: {key for key in ids if not (self.dir / f"{key}.wav").exists()})
+        changed = gone != self._gone
+        self._gone = gone
+        return changed
 
     def length(self, sound_id: Any) -> float | None:
         return float(self.items[sound_id]["seconds"]) if self.has(sound_id) else None

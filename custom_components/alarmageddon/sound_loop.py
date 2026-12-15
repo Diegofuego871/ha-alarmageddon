@@ -20,6 +20,7 @@ from array import array
 from datetime import timedelta
 from functools import lru_cache
 import io
+import logging
 from pathlib import Path
 import sys
 import wave
@@ -30,6 +31,8 @@ from homeassistant.components.http.auth import async_sign_path
 from homeassistant.core import HomeAssistant
 
 from .const import ALL_SOUNDS, DATA_CUSTOM_SOUNDS, DOMAIN
+
+_LOGGER = logging.getLogger(__name__)
 
 LOOP_URL_PATH = "/alarmageddon_loop"
 # Eigene Töne (2.16.0): nur mit Anmeldung, der Lautsprecher bekommt eine signierte Adresse
@@ -94,17 +97,20 @@ def render(name: str, milliseconds: int, custom: Path | None = None) -> bytes:
     return out.getvalue()
 
 
-def loop_url(hass: HomeAssistant, base: str, name: str, seconds: float) -> str:
+def loop_url(hass: HomeAssistant, base: str, name: str, seconds: float, fallback: str | None = None) -> str:
     """
     Adresse des Tons in dieser Länge für einen Lautsprecher. Mitgelieferte Töne ohne Anmeldung; ein eigener Ton signiert und kurzlebig
     (Stück plus SIGNED_MARGIN_SECONDS), mit dem Inhaltsbenutzer von Home Assistant, nie mit dem Zugang der Person, die gerade testet.
-    Wirft, wenn das Signieren scheitert: der Ablauf spielt dann den Standardton (workflow._loop), nie Stille.
+    Wirft, wenn das Signieren scheitert: der Ablauf spielt dann den Standardton (workflow._loop), nie Stille. `fallback` (ein mitgelieferter
+    Ton, der Standardton der Schrittart) spielt, wenn die Datei des eigenen Tons fehlt oder sich nicht lesen lässt (2.17.4, Review FILES-2);
+    er gehört zur signierten Adresse und lässt sich nicht ändern.
     """
     milliseconds = max(1, round(seconds * 1000))
     if name in ALL_SOUNDS:
         return f"{base}{LOOP_URL_PATH}/{milliseconds}/{name}.wav"
     valid = timedelta(seconds=int(-(-milliseconds // 1000)) + SIGNED_MARGIN_SECONDS)
-    return base + async_sign_path(hass, f"{CUSTOM_LOOP_URL_PATH}/{milliseconds}/{name}.wav", valid, use_content_user=True)
+    query = f"?fallback={fallback}" if fallback in ALL_SOUNDS else ""
+    return base + async_sign_path(hass, f"{CUSTOM_LOOP_URL_PATH}/{milliseconds}/{name}.wav{query}", valid, use_content_user=True)
 
 
 async def _serve(hass: HomeAssistant, name: str, milliseconds: str, custom: Path | None) -> web.Response:
@@ -153,9 +159,19 @@ class CustomSoundLoopView(HomeAssistantView):
     async def get(self, request: web.Request, milliseconds: str, name: str) -> web.Response:
         hass: HomeAssistant = request.app["hass"]
         registry = hass.data.get(DATA_CUSTOM_SOUNDS)
+        # Rückfall nur auf einen mitgelieferten Ton (feste Liste, nie ein freier Wert); er steht in der signierten Adresse
+        fallback = request.query.get("fallback")
+        fallback = fallback if fallback in ALL_SOUNDS else None
         if registry is None or not registry.has(name):
-            return web.Response(status=404)
-        return await _serve(hass, name, milliseconds, registry.path(name))
+            return await _serve(hass, fallback, milliseconds, None) if fallback else web.Response(status=404)
+        try:
+            return await _serve(hass, name, milliseconds, registry.path(name))
+        except (OSError, ValueError, EOFError, wave.Error):
+            # Datei fehlt oder ist beschädigt (2.17.4, Review FILES-2): bis 2.17.3 bekam der Lautsprecher einen Fehler und blieb still
+            if fallback is None:
+                return web.Response(status=404)
+            _LOGGER.warning("The file of the custom sound %s cannot be read; the default sound %s plays instead", name, fallback)
+            return await _serve(hass, fallback, milliseconds, None)
 
 
 def forget(hass: HomeAssistant, name: str) -> None:

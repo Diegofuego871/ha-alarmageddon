@@ -210,7 +210,8 @@ def _sound_ok(hass: HomeAssistant, sound: Any) -> bool:
         return True
     if isinstance(sound, str) and re.match(CUSTOM_SOUND_ID_RE, sound):
         registry = hass.data.get(DATA_CUSTOM_SOUNDS)
-        return bool(registry is not None and registry.length(sound))
+        # Auch die Datei (2.17.4, Review FILES-2): fehlt sie, spielt der Standardton der Schrittart statt des eigenen Tons
+        return bool(registry is not None and registry.length(sound) and registry.file_ok(sound))
     return False
 
 
@@ -640,6 +641,17 @@ class SelfTest:
     def _tick(self, now: Any = None) -> None:
         if self.due():
             self.async_run()
+        # Dateien der eigenen Töne im Executor nachsehen (2.17.4, Review FILES-2); hat sich etwas geändert, gleich neu prüfen
+        self.hass.async_create_background_task(self._check_sound_files(), "alarmageddon self-test sound files")
+
+    async def _check_sound_files(self) -> None:
+        """Nur lesen, fängt alles ab: der Selbsttest hält nie etwas auf."""
+        try:
+            registry = self.hass.data.get(DATA_CUSTOM_SOUNDS)
+            if registry is not None and await registry.async_check_files():
+                self.async_run()
+        except Exception:  # noqa: BLE001 - Zusatz
+            _LOGGER.exception("The self-test could not check the files of the custom sounds")
 
     @callback
     def _run_later(self, _now: Any = None) -> None:

@@ -2838,6 +2838,22 @@ MUTATIONS = [
      "            if not isinstance(item, dict) or (\"targets\" in item and not isinstance(item[\"targets\"], list)):\n                raise bad()",
      "            if False:\n                raise bad()",
      "tests/test_backup_restore_guards.py -k damaged_shared"),
+    ("FILES-2 2.17.4: fehlt die Datei eines eigenen Tons, bleibt der Lautsprecher still (kein Rückfall)", "sound_loop.py",
+     "            _LOGGER.warning(\"The file of the custom sound %s cannot be read; the default sound %s plays instead\", name, fallback)\n            return await _serve(hass, fallback, milliseconds, None)",
+     "            return web.Response(status=500)",
+     "tests/test_custom_sounds.py -k lost_file_plays"),
+    ("FILES-2 2.17.4: der Rückfall nimmt einen freien Wert aus der Adresse", "sound_loop.py",
+     "        fallback = fallback if fallback in ALL_SOUNDS else None\n", "",
+     "tests/test_custom_sounds.py -k fallback_is_signed"),
+    ("FILES-2 2.17.4: der Ablauf gibt dem eigenen Ton keinen Rückfall mit", "workflow.py",
+     "            return loop_url(self.hass, base, sound, seconds, default)\n", "            return loop_url(self.hass, base, sound, seconds)\n",
+     "tests/test_custom_sounds.py -k falls_back_when_its_file"),
+    ("FILES-2 2.17.4: der Selbsttest sieht eine fehlende Datei eines eigenen Tons nicht", "selftest.py",
+     " and registry.file_ok(sound))", ")",
+     "tests/test_custom_sounds.py -k self_test_finds"),
+    ("FILES-2 2.17.4: der Takt des Selbsttests sieht nie nach den Dateien der eigenen Töne", "selftest.py",
+     "        self.hass.async_create_background_task(self._check_sound_files(), \"alarmageddon self-test sound files\")\n", "",
+     "tests/test_custom_sounds.py -k on_its_own"),
 ]
 
 
