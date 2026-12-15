@@ -50,6 +50,12 @@ for (const lang of ["de", "en"]) {
       check(`${tag}: ohne Empfänger ist es eine offene Änderung (Speichern möglich, kein Fehler unten)`, await s.ev("return !r.querySelector('.ag-foot [data-nt=save]').disabled && !r.querySelector('.ag-foot .ag-err') && r.host.notify.dirtyCount() >= 1"));
       await applyKind();
       check(`${tag}: die Karte warnt "kein Empfänger"`, await s.ev(`return !!r.querySelector('${card} .ag-wf-text small.ag-warntext')`));
+      // Review 2026-12-14 (PVIEW-14): scheitert das Speichern, bleibt der Entwurf, wie der Nutzer ihn hatte (bis 2.17.4 stand die Meldung danach auf "aus")
+      const enabledBefore = await s.ev(`return r.host.notify.draft.types.${kind}.enabled`);
+      await s.sim("window.__failNotify = 1; return 1");
+      await s.tap('.ag-foot [data-nt="save"]');
+      await s.waitFor("return /kaputt/.test(r.querySelector('.ag-foot').innerText)");
+      check(`${tag}: Speichern gescheitert: der Entwurf bleibt unverändert (Meldung nicht ausgeschaltet)`, await s.ev(`const t=r.host.notify.draft?.types.${kind}; return !!t && t.enabled === ${JSON.stringify(enabledBefore)} && r.host.notify._empty().size >= 1`), JSON.stringify(enabledBefore));
       await s.tap('.ag-foot [data-nt="save"]');
       await s.waitFor("return r.querySelector('.ag-foot').innerText.match(/Gespeichert|Saved/) !== null");
       const off = await s.sim("return window.__calls.filter((c) => c.type === 'alarmageddon/save_notify').at(-1)");

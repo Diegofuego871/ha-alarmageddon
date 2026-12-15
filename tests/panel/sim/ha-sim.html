@@ -1184,6 +1184,8 @@
       return { forecast: { "sensor.haustuer_batterie": 410, "sensor.bewegung_flur_batterie": 95, "sensor.fenster_bad_batterie": 0, "sensor.fenster_kueche_batterie": 21, "sensor.terrassentuer_batterie": null } };
     }
     if (msg.type === "alarmageddon/save_notify") {
+      // Tests: window.__failNotify = n lässt die nächsten n Speicherungen scheitern (Review 2026-12-14, PVIEW-14)
+      if (window.__failNotify > 0) { window.__failNotify -= 1; throw { code: "unknown_error", message: "kaputt" }; }
       const incoming = JSON.parse(JSON.stringify(msg.notify));
       // Abstände des Selbsttests wie der Server: Minuten, 5 bis 1440 (seit 1.67.0)
       for (const key of ["selftest_minutes", "selftest_minutes_armed"]) {

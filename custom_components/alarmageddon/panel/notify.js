@@ -573,6 +573,9 @@ export class NotifyUi {
   async save() {
     const h = this.host;
     if (!this.draft || this.saving || this.invalid().length) return;
+    // Stand vor dem Ausschalten: scheitert das Speichern, gilt wieder der Entwurf des Nutzers (Review 2026-12-14, PVIEW-14: bis 2.17.4 stand die
+    // Meldung danach auf "aus", ohne dass der Nutzer es getan hatte)
+    const before = JSON.parse(JSON.stringify(this.draft));
     // Eine Meldung ohne Empfänger wird beim Speichern ausgeschaltet (Schalter aus, eigene Liste zurück auf den Standard): so ist
     // nichts vorgetäuscht, denn eine leere Liste hiesse beim Server "es gilt die Gruppe oben"
     for (const key of this._empty()) {
@@ -598,6 +601,7 @@ export class NotifyUi {
       this.saveState = "saved";
       this.host._markSaved(this); // Punkte "ungespeichert" verschwinden sofort
     } catch (err) {
+      this.draft = before;
       this.saveState = this._t("saveFailed", { message: errText(err) });
     } finally {
       this.saving = false;
