@@ -17,6 +17,9 @@ Offene Punkte des Code-Reviews vom 2026-12-14 (Bericht `docs/REVIEW-2026-12-14.m
 - **Eine Anlage, die während des Wiederherstellens eines Backups scharf wird, behält ihren Modus.** Die Prüfung, dass ein Backup nie den Modus abschaltet, in dem eine Anlage scharf ist, lief nur am Anfang; wurde die Anlage während des Wiederherstellens (Töne, Einstellungen, Verlauf) scharf, war sie danach ohne Meldung deaktiviert und der Modus aus. Jetzt prüft es unmittelbar vor dem Schreiben der Einstellungen; der Modus bleibt an.
 - **Ein beschädigtes Backup leert keine Empfänger, Gruppen oder HealthCheck-Dienste mehr.** Beschädigte gemeinsame Einstellungen (Meldungen, Voreinstellungen, HealthCheck-Dienste, Empfängergruppen, Empfangsprüfung) fielen auf die Grundeinstellung zurück und ersetzten deine, etwa die Empfänger der Alarmmeldung, ohne Fehler, auch in der Vorschau. Ein solches Backup wird jetzt als ungültig abgelehnt; ältere Formen von Backups kommen weiter zurück.
 - **Ein eigener Ton, dessen Datei fehlt, spielt den Standardton des Schritts.** Verschwand die Datei bei laufendem Home Assistant, bekam der Lautsprecher einen Fehler und blieb still, und der Selbsttest blieb grün. Jetzt spielt der Standardton des Schritts, und der Selbsttest meldet den fehlenden Ton.
+- **Eine beschädigte Regel der Überwachung hält die übrigen beim Start nicht mehr auf.**
+- **Ein Backup entsteht auch, wenn die Datei eines eigenen Tons oder Planbilds fehlt** (ohne diese Datei, mit Warnung im Log); bisher scheiterte jedes Backup bis zum nächsten Neustart.
+- **Beschädigte Uploads werden abgelehnt statt mit einem Serverfehler beantwortet** (NaN oder Infinity in einer Backup-Datei, eine Schrittart als Liste).
 
 ### Sicherheit
 
@@ -24,6 +27,8 @@ Offene Punkte des Code-Reviews vom 2026-12-14 (Bericht `docs/REVIEW-2026-12-14.m
 
 ### Geändert
 
+- Die Panel-Dateien gehen gepackt hinaus (gzip), wenn der Browser es annimmt, rund 780 KB statt 2,75 MB.
+- Härtungen auf dem Server ohne sichtbare Änderung: Speichern der Zonen prüft Kennungen wie das Backup, der Name eines hochgeladenen Tons wird nur bis 4 KB gelesen, die Prüfung des Protokolls eines Backups sieht eine begrenzte Zahl Einträge an, Sensorstatistik und Batterie-Wächter kommen nach dem Entfernen der letzten Anlage nicht wieder. Tests: mehr Zusagen geprüft, Tests ohne Home Assistant starten keines mehr, neue Zeilen der Mutationsprobe.
 - Panel: Zuhörer, Beobachter und Zwischenspeicher werden freigegeben, wenn das Panel oder eine Ansicht verschwindet; kleine Härtungen ohne sichtbare Änderung; die Panel-Suiten prüfen strenger.
 - **Mindestversion von Home Assistant ist jetzt 2026.2.0** (bisher 2024.12.0). Alarmageddon brauchte schon mindestens 2025.10 und startete auf älteren Versionen nicht; 2026.2 ist die älteste Version, gegen die die Tests laufen.
 

@@ -17,6 +17,9 @@ Open points of the code review of 2026-12-14 (report `docs/REVIEW-2026-12-14.md`
 - **A system armed while a backup is restored keeps its mode.** The check that a backup never turns off the mode an alarm system is armed in ran only at the start; an alarm system armed during the restore (sounds, settings, history) was disarmed afterwards without a message and the mode was off. The check now runs right before the settings are written; the mode stays on.
 - **A damaged backup no longer empties recipients, groups or health check services.** Damaged shared settings (notifications, presets, health check services, recipient groups, delivery check) fell back to the defaults and replaced yours, for example the recipients of the alarm notification, without an error, even in the preview. Such a backup is now rejected as invalid; older backup formats still come back.
 - **A custom sound whose file went missing plays the default sound of the step.** If the file disappeared while Home Assistant was running, the speaker got an error and stayed silent, and the self-test stayed green. Now the default sound of the step plays, and the self-test reports the missing sound.
+- **A damaged monitoring rule no longer keeps the other rules from starting.**
+- **A backup is created even if the file of a custom sound or floor-plan image is missing** (without that file, with a warning in the log); before, every backup failed until a restart.
+- **Damaged uploads are rejected instead of answered with a server error** (NaN or Infinity in a backup file, a step type given as a list).
 
 ### Security
 
@@ -24,6 +27,8 @@ Open points of the code review of 2026-12-14 (report `docs/REVIEW-2026-12-14.md`
 
 ### Changed
 
+- Panel files are sent compressed (gzip) when the browser accepts it, about 780 KB instead of 2.75 MB.
+- Server hardening without visible change: saving zones checks entity IDs like the backup does, the name of an uploaded sound is read only up to 4 KB, checking the log of a backup looks at a bounded number of entries, sensor statistics and battery guard no longer come back after removing the last alarm system. Tests: more promises checked, tests without Home Assistant no longer start one, new rows in the mutation probe.
 - Panel: listeners, observers and caches are released when the panel or a view goes away; small hardening without visible change; panel test suites check more strictly.
 - **Minimum Home Assistant version is now 2026.2.0** (was 2024.12.0). Alarmageddon already needed at least 2025.10 and did not start on older versions; 2026.2 is the oldest version the tests run against.
 
