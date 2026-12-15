@@ -254,9 +254,12 @@ class HealthCheck:
         now = dt_util.utcnow().timestamp()
         if not self.started or now < self._hold_until:
             return
+        failing = self.failing()
         for item in self.items():
-            if item["id"] in self._paused:
-                continue  # ein Alarm hält dieses Lebenszeichen an (1.80.0)
+            if item["id"] in self._paused and not failing:
+                # Ein Alarm hält dieses Lebenszeichen an (1.80.0); ein Fehler des Selbsttests geht im Abstand weiter hinaus wie in async_ping
+                # (Review 2026-12-14, SVC-4: bis 2.17.x nur beim Wechsel, ein Problem von vor dem Alarm kam während des Alarms nie hinaus)
+                continue
             if now - self._last_auto.get(item["id"], 0.0) >= int(item["interval"]):
                 self.async_ping(item["id"], by="start" if item["id"] in self._fresh else "tick")
 
@@ -401,6 +404,10 @@ class HealthCheck:
             raise
         except Exception:  # noqa: BLE001 - jeder Fehler der Verbindung; die Meldung des Fehlers enthielte oft die URL (Geheimnis), darum nicht ins Log
             result = "error"
+        if not self.started:
+            # Inzwischen gestoppt (letzte Anlage entladen oder neu geladen, Review 2026-12-14, SVC-3): die alte Instanz schreibt nichts mehr. Bis
+            # 2.17.x legte sie Stand und Protokoll nach dem Entfernen wieder an oder überschrieb die neue Instanz mit einem alten Stand
+            return {"at": dt_util.utcnow().isoformat(), "sent": sent, "result": result, "code": code, "test": bool(test)}
         now = dt_util.utcnow()
         status = {"at": now.isoformat(), "sent": sent, "result": result, "code": code, "test": bool(test)}
         if self.item(hid) is not None:  # inzwischen gelöscht: nichts mehr festhalten

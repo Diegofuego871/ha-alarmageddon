@@ -677,3 +677,31 @@ async def test_the_last_successful_call_survives_a_restart_and_goes_with_the_ser
     assert "abc" not in healthcheck.last_ok
     await healthcheck.async_stop()
     assert hass_storage[HEALTHCHECK_STORE_KEY]["data"]["last_ok"] == {"def": "2026-11-18T09:00:00+00:00"}
+
+
+async def test_a_call_running_while_the_last_system_is_removed_writes_nothing_afterwards(hass: HomeAssistant, freezer, hass_storage, aioclient_mock: AiohttpClientMocker) -> None:
+    """
+    Review 2026-12-14, SVC-3: ein Lebenszeichen, dessen Antwort erst nach dem Entfernen der letzten Anlage kommt, schreibt mit der gestoppten
+    Instanz nichts mehr; bis 2.17.x legte es Stand und Protokoll der HealthCheck-Dienste wieder an.
+    """
+    release = asyncio.Event()
+
+    async def slow(*_args) -> AiohttpClientMockResponse:
+        await release.wait()
+        return AiohttpClientMockResponse("GET", HC, status=200)
+
+    aioclient_mock.get(HC, side_effect=slow)
+    hass_storage["alarmageddon.settings"] = {"version": 1, "key": "alarmageddon.settings", "data": {"healthchecks": [
+        {"id": "abc", "name": "Haus", "url": HC, "fail_suffix": "/fail", "interval": 300}]}}
+    entry = await setup_alarm(hass)
+    freezer.tick(timedelta(seconds=HEALTHCHECK_START_DELAY + 2))
+    async_fire_time_changed(hass)
+    await settle(hass)
+    assert calls(aioclient_mock) == [HC]  # läuft und wartet auf die Antwort
+    await hass.config_entries.async_remove(entry.entry_id)
+    await hass.async_block_till_done()
+    assert f"{DOMAIN}.healthcheck" not in hass_storage and f"{DOMAIN}.healthcheck_log" not in hass_storage
+    release.set()
+    await advance(hass, freezer, 10)  # Stand: Store.async_delay_save(…, 5)
+    await advance(hass, freezer, 700)  # Protokoll: HEALTHLOG_SAVE_DELAY
+    assert f"{DOMAIN}.healthcheck" not in hass_storage and f"{DOMAIN}.healthcheck_log" not in hass_storage

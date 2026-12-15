@@ -169,6 +169,23 @@ async def test_the_failure_of_the_selftest_still_goes_out_while_paused(hass: Hom
     assert calls(aioclient_mock) == [f"{HC}/fail"]
 
 
+async def test_the_failure_of_the_selftest_goes_out_in_the_interval_while_paused(hass: HomeAssistant, freezer, hass_storage, aioclient_mock: AiohttpClientMocker) -> None:
+    """
+    Review 2026-12-14, SVC-4: hatte der Selbsttest schon vor dem Alarm Probleme, gibt es keinen Wechsel, der meldet. Der Takt sendet den Fehler
+    weiter im Abstand des Dienstes; bis 2.17.x übersprang er pausierte Dienste immer, während des ganzen Alarms ging kein Fehler hinaus.
+    """
+    await alarm(hass, freezer, hass_storage, aioclient_mock, [step(repeat=False, pause=True)])
+    healthcheck = hass.data[DATA_HEALTHCHECK]
+    aioclient_mock.get(f"{HC}/fail", status=200)
+    await trigger(hass)
+    healthcheck.failing = lambda: True  # type: ignore[method-assign]
+    healthcheck._failing = True  # schon vor dem Alarm: kein Wechsel
+    aioclient_mock.mock_calls.clear()
+    for _ in range(2):
+        await advance(hass, freezer, INTERVAL + 1)
+    assert calls(aioclient_mock) == [f"{HC}/fail"] * 2
+
+
 def test_the_schema_takes_only_booleans_for_the_switches() -> None:
     import voluptuous as vol
 

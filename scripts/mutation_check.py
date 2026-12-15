@@ -2950,6 +2950,12 @@ MUTATIONS = [
      "tests/test_delivery.py -k \"changed_schedule or earlier_time\""),
     ("Review 2026-12-14 R2: Empfangsprüfung: \"nächste Prüfung\" in der doppelten Herbststunde in der Vergangenheit", "delivery_schedule.py",
      "    now = now.astimezone(timezone.utc)\n", "", "tests/test_delivery_schedule.py -k autumn_hour"),
+    ("Review 2026-12-14 R2: HealthCheck: ein Aufruf beim Entladen schreibt mit der gestoppten Instanz weiter", "healthcheck.py",
+     "        if not self.started:\n            # Inzwischen gestoppt", "        if False:\n            # Inzwischen gestoppt",
+     "tests/test_healthcheck.py -k removed_writes_nothing"),
+    ("Review 2026-12-14 R2: HealthCheck: der Takt hält bei pausierten Diensten auch den Fehler des Selbsttests zurück", "healthcheck.py",
+     '            if item["id"] in self._paused and not failing:\n', '            if item["id"] in self._paused:\n',
+     "tests/test_healthcheck_hold.py -k in_the_interval_while_paused"),
 ]
 
 
