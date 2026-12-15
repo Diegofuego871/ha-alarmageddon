@@ -384,7 +384,15 @@ export class LogUi {
     if (!want || !this.systems) return;
     this.reveal = null;
     const all = this._sys().flatMap((s) => s.recordings || []).sort((a, b) => String(b.start).localeCompare(String(a.start)));
-    const target = want === "newest" ? all[0] : all.find((r) => String(r.id) === String(want));
+    let target = want === "newest" ? all[0] : all.find((r) => String(r.id) === String(want));
+    // Ein bestimmter Alarm einer anderen Anlage als der gewählten (Sprung aus der Sensoransicht, Review 2026-12-14, PVIEW-7): diesmal alle Anlagen
+    if (!target && want !== "newest" && this.system !== "all") {
+      target = this.systems.flatMap((s) => s.recordings || []).find((r) => String(r.id) === String(want));
+      if (target) {
+        this.system = "all";
+        this._toolsSig = null; // die Auswahl der Anlage zeigt, was gilt
+      }
+    }
     if (!target) return;
     const [lo, hi] = this.window();
     const inside = (hi === null || new Date(target.start).getTime() < hi) && (lo === null || new Date(target.end || Date.now()).getTime() >= lo);

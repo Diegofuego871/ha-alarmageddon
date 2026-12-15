@@ -212,6 +212,9 @@ export class SensorView {
       this.close();
       this.host.log.touched = true;
       this.host.log.open = new Set([id]);
+      // Zu sehen, auch wenn er vor dem gewählten Zeitraum oder in einer anderen Anlage liegt (Review 2026-12-14, PVIEW-7: die Sensoransicht zeigt
+      // Alarme bis 30 Tage, das Protokoll startet mit 7 Tagen; der Sprung ging ins Leere)
+      this.host.log.reveal = String(id);
       this.host.log.pane = "alarms";
       this.host._root.querySelector('[data-tab="log"]')?.click();
     } else if (act === "config") {

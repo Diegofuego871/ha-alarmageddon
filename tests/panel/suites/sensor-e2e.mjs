@@ -187,6 +187,27 @@ for (const lang of ["de", "en"]) {
   }
 }
 
+// Review 2026-12-14 (PVIEW-7): "Zum Alarm" zeigt auch einen Alarm vor dem gewählten Zeitraum des Protokolls (7 Tage) und in einer anderen Anlage als der
+// gewählten: diesmal "Alle" (bis 2.17.4 ging der Sprung ins Leere)
+{
+  const s = await open(browser, { prefs: { logRange: "7d" } });
+  await s.sim(`const t = new Date(Date.now() - 10 * 864e5).toISOString(); const e = new Date(Date.now() - 10 * 864e5 + 120e3).toISOString();
+    window.__moreRecordings = [{ id: 'rec-alt', start: t, end: e, ended_by: 'Leo', mode: 'away', sensor: ${JSON.stringify(DOOR)}, entries: [{ t, kind: 'state', state: 'triggered', sensor: ${JSON.stringify(DOOR)} }] }]; return 1`);
+  await s.tap('[data-tab="log"]');
+  await s.waitFor("return !!r.host.log.systems", 5000);
+  await s.ev("r.host.log.range = '7d'; r.host.log.system = 'e_garage'; return 1");
+  await s.tap('[data-tab="overview"]');
+  await s.tap(`[data-act="more"][data-entity="${DOOR}"]`);
+  await s.waitFor(`const d=r.getElementById("ag-sensor"); return d.open && !!d.querySelector('.ag-sv-chart svg')`);
+  await s.ev(`const d=r.getElementById("ag-sensor"); d.querySelector('.ag-sv-range [data-hours="24"]').click(); return 1`);
+  await s.waitFor(`return !!r.getElementById("ag-sensor").querySelector('[data-sv="alarm"]')`);
+  await s.ev(`const b=r.getElementById("ag-sensor").querySelector('[data-sv="alarm"]'); b.dataset.id = 'rec-alt'; b.click(); return 1`);
+  check("Zum Alarm vor 10 Tagen, andere Anlage gewählt: das Protokoll zeigt ihn aufgeklappt (Zeitraum und Anlage diesmal Alle)",
+    await s.waitFor("const l=r.host.log; return r.host._tab === 'log' && l.range === 'all' && l.system === 'all' && l.open.has('rec-alt') && !!r.querySelector('.ag-log [data-rec=\"rec-alt\"], .ag-log [data-id=\"rec-alt\"], .ag-inc')", 5000),
+    await s.ev("const l=r.host.log; return JSON.stringify({ range: l.range, system: l.system, tab: r.host._tab })"));
+  await s.ctx.close();
+}
+
 // Review 2026-12-14 (PVIEW-1): Blatt "Sensor" unter Konfiguration › Sensoren bei mittlerer Breite (1100 px, Laptop mit Seitenleiste) und am Handy:
 // mit Escape geschlossen, springt es bei einem Zustandswechsel eines Sensors nicht wieder auf (bis 2.17.4 bei mittlerer Breite schon)
 for (const [label, size] of [["mittel 1100 px", { width: 1100, height: 900 }], ["Handy", null]]) {
