@@ -2925,6 +2925,12 @@ MUTATIONS = [
      "            self.deadline = None\n            self._set(AlarmControlPanelState.TRIGGERED)\n",
      "            if deadline is not None:\n                self._schedule(deadline, self._go_armed)\n            self._set(AlarmControlPanelState.TRIGGERED)\n",
      "tests/test_review_1_58.py -k never_ends_by_a_deadline"),
+    ("Review 2026-12-14 R2: Knöpfe der eigenen Empfänger der Art Alarm wirken nie", "notify.py",
+     '        out = [*self.cfg["alarm_targets"], *self._targets("triggered")]\n', '        out = list(self.cfg["alarm_targets"])\n',
+     "tests/test_push_targets.py -k own_recipients_of_the_alarm"),
+    ("Review 2026-12-14 R2: eigene Empfänger der Art Alarm ersetzen die Alarm-Empfänger bei den Knöpfen", "notify.py",
+     '        out = [*self.cfg["alarm_targets"], *self._targets("triggered")]\n', '        out = list(self._targets("triggered"))\n',
+     "tests/test_push_targets.py -k own_recipients_of_the_alarm"),
 ]
 
 

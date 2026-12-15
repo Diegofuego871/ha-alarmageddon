@@ -92,3 +92,25 @@ async def test_buttons_work_from_the_own_recipients_of_a_step(hass: HomeAssistan
     hass.bus.async_fire("mobile_app_notification_action", {"action": action}, context=own)
     await hass.async_block_till_done()
     assert hass.states.get(ALARM).state == AlarmControlPanelState.DISARMED
+
+
+
+@pytest.mark.parametrize(("sender", "works"), [("own", True), ("alarm", True), ("maintenance", False)])
+async def test_buttons_work_from_the_own_recipients_of_the_alarm_message(hass: HomeAssistant, hass_ws_client, sender: str, works: bool) -> None:
+    """
+    Eigene Empfänger der Art "Alarm" (`types.triggered.targets`, nur über WebSocket oder Backup): die Alarmmeldung geht an sie, also wirken auch
+    ihre Knöpfe (Review 2026-12-14, SIDE-4; bis 2.17.x lehnte die Absenderprüfung sie ab). Die Alarm-Empfänger behalten ihre Knöpfe, ein Empfänger
+    nur der Wartung bleibt abgelehnt.
+    """
+    phones = {"own": await _phone(hass), "alarm": await _phone(hass, device="Uhr", user="Bert"),
+              "maintenance": await _phone(hass, device="Tablet", user="Gast")}
+    entry = await setup_alarm(hass)
+    await _notify_settings(hass, hass_ws_client, alarm_targets=["notify.mobile_app_uhr"], maintenance_targets=["notify.mobile_app_tablet"],
+                           types={"triggered": {"targets": [PHONE]}})
+    await call(hass, "alarm_arm_home")
+    await open_sensor(hass, WINDOW)
+    await hass.async_block_till_done()
+    assert state(hass) == AlarmControlPanelState.TRIGGERED
+    hass.bus.async_fire("mobile_app_notification_action", {"action": f"ALARMAGEDDON_ACK_{entry.entry_id}"}, context=phones[sender])
+    await hass.async_block_till_done()
+    assert state(hass) == (AlarmControlPanelState.ARMED_HOME if works else AlarmControlPanelState.TRIGGERED)

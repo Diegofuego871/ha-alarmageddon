@@ -753,7 +753,9 @@ class Notifier:
 
     def _alarm_recipients(self) -> list[str]:
         """Alarm-Empfänger der Konfiguration und die eigenen Empfänger der Meldungen dieser Anlage (Schritt "Push-Meldung", "Alarm endet")."""
-        out = list(self.cfg["alarm_targets"])
+        # Dazu die eigenen Empfänger der Art "Alarm" (`types.triggered.targets`, nur über WebSocket oder Backup): die Alarmmeldung geht an sie,
+        # bis 2.17.x wirkten ihre Knöpfe trotzdem nie (Review 2026-12-14, SIDE-4). Vereinigung, nie Ersatz: die Alarm-Empfänger behalten ihre Knöpfe
+        out = [*self.cfg["alarm_targets"], *self._targets("triggered")]
         options = self.entry.options
         flows = (options.get("workflows") or {}).values()
         ends = (options.get("workflow_end") or {}).values()
