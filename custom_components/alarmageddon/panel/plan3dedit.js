@@ -342,7 +342,7 @@ export class Plan3dEditUi {
       const manual = Number.isInteger(op.manual);
       const kindTab = (k) => `<button role="tab" data-p3="kind" data-v="${k}" class="${op.kind === k ? "on" : ""}" aria-selected="${op.kind === k}">${kindDot(k)}${ic(KIND_ICON[k], 18)}<span>${t(`pl3dKind_${k}`)}</span></button>`;
       const links = this._links(M);
-      const who = [...links.entries()].filter(([, i]) => i === s.i).map(([e]) => esc(this.host._name?.(e) || e));
+      const who = [...links.entries()].filter(([, i]) => i === s.i).map(([e]) => this.host._name?.(e) || e); // maskiert wird einmal, im Text (t); Review 2026-12-14, P3D-9
       inner = `<div class="ag-p3-row ag-p3-title"><b>${ic(KIND_ICON[op.kind], 18)}${t("p3Opening")}</b><span class="ag-p3-pill">${t("p3PieceInfo", { m: this._m(op.len * M.mpu) })}</span></div>
         <div class="ag-seg small ag-pl-stack ag-p3-kinds" role="tablist" data-seg="p3kind" data-seg-rows>${(manual ? this.p3.OP_KINDS : this.p3.KINDS).map(kindTab).join("")}</div>
         <p class="ag-t2 ag-small">${manual ? t("p3OpManual") : t("pl3dKindAuto", { kind: this._t(`pl3dKind_${op.auto}`) })}${who.length ? ` · ${t("p3LinkedWith", { names: who.join(", ") })}` : ""}</p>
@@ -463,6 +463,8 @@ export class Plan3dEditUi {
     if (pslot && this.p3.webglOk()) {
       if (!this.scene) {
         this.scene = new this.p3.Scene3D();
+        // Kontext wieder da (Review 2026-12-14, P3D-1): Modell und Boden neu (der Zeichner hat seine Signaturen geleert); verloren bleibt die Vorschau leer
+        this.scene.onChange = () => { if (this.active && this.dlg?.open) this._drawPrev(true); };
         const c = this.scene.canvas;
         // Drehen wie in der Übersicht (plan3d.Orbit, 2.6.0)
         this._orbit = new this.p3.Orbit({
@@ -1447,7 +1449,9 @@ export class Plan3dEditUi {
       const hit = this.p3.pickAt(M, pt[0], pt[1], HIT_PX / s);
       if (hit?.type === "opening" && M.openings[hit.index].kind !== "wall") {
         const e = this.linking;
-        this._edit((m) => { m.links = this.p3.setLink(m.links, e, M.openings[hit.index]); }, false);
+        const links = this.p3.setLink(this.draft.links, e, M.openings[hit.index]);
+        if (links.length > LIMIT) this.host._toast(this._t("p3Limit", { n: LIMIT })); // P3D-5
+        else this._edit((m) => { m.links = links; }, false);
       }
       this.linking = null;
       return this.render();
@@ -1631,7 +1635,8 @@ export class Plan3dEditUi {
     const hs = p3.heights(M, wallCm);
     const { k } = p3.tfFwd(f.tf, f.h);
     const box = p3.viewBox(f.tf, f.h, this._crop());
-    sc.setModel(list, f.tf, f.h, json([f.image, f.h, f.tf || null, this.draft, sel]), box);
+    // Die Signatur folgt dem Stand, aus dem die Quader stammen (Review 2026-12-14, P3D-2): beim Ziehen einer Wand (this.live) lief die Vorschau sonst nicht mit
+    sc.setModel(list, f.tf, f.h, json([f.image, f.h, f.tf || null, this.live || this.draft, sel]), box);
     const url = this.host.plan.img(f.image);
     const im = this._img && this._img.src === url && this._img.complete && this._img.naturalWidth ? this._img : null;
     // Der Schatten im Boden hängt nur am Grundriss: Höhen, Arten und Verknüpfungen malen ihn nicht neu (der Regler der Höhe bleibt flüssig)
@@ -1839,7 +1844,15 @@ export class Plan3dEditUi {
         return true;
       case "kind":
         if (s?.type === "opening" && Number.isInteger(M?.openings[s.i]?.manual)) this._edit((m) => { m.ops = this.p3.setOpKind(m.ops, M.openings[s.i].manual, el.dataset.v); });
-        else if (s?.type === "opening" && M?.openings[s.i]) this._edit((m) => { m.kinds = this.p3.setKind(m.kinds, M.openings[s.i], el.dataset.v, M.openings.filter((o) => !Number.isInteger(o.manual))); });
+        else if (s?.type === "opening" && M?.openings[s.i]) {
+          // Grenze je Liste wie überall im Fenster (Review 2026-12-14, P3D-5): sonst lehnte der Server später das Speichern des ganzen Plans ab
+          const kinds = this.p3.setKind(this.draft.kinds, M.openings[s.i], el.dataset.v, M.openings.filter((o) => !Number.isInteger(o.manual)));
+          if ((kinds || []).length > LIMIT) {
+            this.host._toast(this._t("p3Limit", { n: LIMIT }));
+            return true;
+          }
+          this._edit((m) => { m.kinds = kinds; });
+        }
         else if (s?.type === "multi" && M) {
           const os = (s.openings || []).filter((i) => M.openings[i]);
           let kinds = this.draft.kinds;
@@ -1867,7 +1880,10 @@ export class Plan3dEditUi {
       case "kind-auto":
         if (s?.type === "multi" && M) {
           let kinds = this.draft.kinds;
-          for (const i of (s.openings || []).filter((j) => M.openings[j])) kinds = this.p3.setKind(kinds, M.openings[i], M.openings[i].auto, M.openings);
+          // Nur erkannte Öffnungen, gerechnet gegen die erkannten (wie applyFixes; Review 2026-12-14, P3D-4): eine von Hand gesetzte Öffnung über dem
+          // Punkt liess ihn sonst stehen, die erkannte behielt die geänderte Art
+          const found = M.openings.filter((o) => !Number.isInteger(o.manual));
+          for (const i of (s.openings || []).filter((j) => M.openings[j] && !Number.isInteger(M.openings[j].manual))) kinds = this.p3.setKind(kinds, M.openings[i], M.openings[i].auto, found);
           this._edit((m) => { m.kinds = kinds; });
         }
         return true;
@@ -1878,7 +1894,11 @@ export class Plan3dEditUi {
         }
         return true;
       case "link-none":
-        if (s?.type === "mark") this._edit((m) => { m.links = this.p3.setLink(m.links, s.e, null); });
+        if (s?.type === "mark") {
+          const links = this.p3.setLink(this.draft.links, s.e, null);
+          if (links.length > LIMIT) this.host._toast(this._t("p3Limit", { n: LIMIT })); // P3D-5
+          else this._edit((m) => { m.links = links; });
+        }
         return true;
       case "link-auto":
         if (s?.type === "mark") this._edit((m) => { m.links = this.p3.setLink(m.links, s.e, undefined); });

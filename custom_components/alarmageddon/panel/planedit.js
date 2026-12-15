@@ -2575,7 +2575,8 @@ export class PlanEditUi {
   // Kann das Stockwerk im Editor in 3D gezeigt werden? (Modell an, WebGL)
   _can3d(f) {
     const p3 = this.host.plan.p3;
-    return Boolean(f?.image && f.model?.on && p3?.webglOk?.());
+    // Auch nicht, solange der Kontext der Vorschau verloren ist oder ihre Programme nicht laufen (Review 2026-12-14, P3D-1, P3D-11)
+    return Boolean(f?.image && f.model?.on && p3?.webglOk?.() && this._m3scene?.ok !== false);
   }
 
   // Hauptfläche: der flache Plan oder, in 3D (2.13.0), dieselbe Zeichenfläche wie die Vorschau des Kapitels, gross
@@ -2817,7 +2818,7 @@ export class PlanEditUi {
     let body = "";
     if (m.on && p3) {
       const state = plan.geoState(f);
-      if (!p3.webglOk()) body = `<div class="ag-pl-note warn">${ic("alert", 18)}<span>${t("pl3dNoGl")}</span></div>`;
+      if (!p3.webglOk() || this._m3scene?.ok === false) body = `<div class="ag-pl-note warn">${ic("alert", 18)}<span>${t("pl3dNoGl")}</span></div>`;
       else if (state === "error") body = `<div class="ag-pl-note warn">${ic("alert", 18)}<span>${t("pl3dFail")}</span></div>`;
       else if (state !== "ready") body = `<div class="ag-pl-m3wait" aria-hidden="true">${ic("refresh", 22)}</div>`;
       else {
@@ -2852,7 +2853,15 @@ export class PlanEditUi {
       if (!prev || !f?.model?.on || !p3 || plan.geoState(f) !== "ready") return;
       const geo = p3.applyFixes(plan.geo(f), f.model);
       const wallCm = f.model.h || p3.WALL_H_DEFAULT;
-      if (!this._m3scene) this._m3scene = new p3.Scene3D();
+      if (!this._m3scene) {
+        this._m3scene = new p3.Scene3D();
+        // Verlust und Wiederherstellung des Kontexts: neu zeichnen (2D oder wieder 3D); läuft der Zeichner gar nicht, gleich einmal
+        this._m3scene.onChange = () => { if (this.active) this.render(); };
+        if (!this._m3scene.ok) {
+          this.render();
+          return;
+        }
+      }
       const sc = this._m3scene;
       if (!sc.ok) return;
       if (sc.canvas.parentNode !== prev) prev.prepend(sc.canvas);

@@ -283,6 +283,19 @@ const kinds = (m) => m.openings.map((o) => o.kind).sort().join(",");
   o.up(ev(2, 300, 300, 1400, "pointerup"));
 }
 
+// ----- Review 2026-12-14, P3D-12: ein erster Finger beginnt immer neu (ein verlorenes Loslassen macht ihn nie zum zweiten) -----
+{
+  const st = { cam: { a: 0, t: 50, z: 1000 } };
+  const o = new M.Orbit({ get: () => st.cam, set: (c) => { st.cam = c; }, size: () => [400, 400] });
+  const pe = (id, x, y, t, type, isPrimary) => ({ pointerId: id, clientX: x, clientY: y, timeStamp: t, pointerType: "touch", type, isPrimary });
+  o.down(pe(1, 100, 100, 0, "pointerdown", true)); // das Loslassen kommt nie an
+  o.down(pe(2, 200, 200, 500, "pointerdown", true));
+  check("Kern Drehen: nach einem verlorenen Loslassen ist der nächste erste Finger kein zweiter (dreht, zoomt nicht)", o.mode === "orbit" && o.ptr.size === 1, JSON.stringify([o.mode, o.ptr.size]));
+  o.down(pe(3, 300, 200, 520, "pointerdown", false));
+  check("Kern Drehen: ein echter zweiter Finger zoomt weiter", o.mode === "pinch" && o.ptr.size === 2, JSON.stringify([o.mode, o.ptr.size]));
+  o.stop?.();
+}
+
 // ----- Teil 1e: Massstab, Öffnungen von Hand, Umdrehen, Schiebetür und Garagentor (2.9.0, Auftrag des Nutzers 2026-12-12) -----
 {
   const base = {
@@ -492,6 +505,22 @@ for (const mobile of [false, true]) {
   const main = await s.ev("const p=r.host.plan; const g=p.geo(p.current()); return { via:p._geoVia, n:g?.pieces.length, o:g?.openings.length, mpu:g?.mpu }");
   check(`${tag}: ohne Worker rechnet der Hauptthread selbst und kommt auf dasselbe Modell (Rückfall)`, main.via === "main" && main.n === via.n && main.o === via.o && main.mpu === via.mpu, J([via, main]));
   await s.ev("const p=r.host.plan; p._noWorker=false; return 1");
+  // Review 2026-12-14, P3D-1: verliert WebGL den Kontext, zeichnet das Stockwerk 2D (nie ein leerer Rahmen); kommt er zurück, wieder 3D mit Modell und Boden.
+  // Die eigene Ansicht merkt dabei nie den Rückfall
+  const lost = await s.ev("const p=r.host.plan; const x=p.scene.gl.getExtension('WEBGL_lose_context'); if(!x) return null; window.__agLose=x; x.loseContext(); return 1");
+  if (lost) {
+    const in2d = await s.waitFor("const p=r.host.plan; return p.scene.ok===false && p.mode(p.current())==='2d' && !r.querySelector('.ag-pl-card [data-pl-3d]') && !!r.querySelector('.ag-pl-card .ag-pl-img')", 5000);
+    const own = await stored();
+    check(`${tag}: WebGL-Kontext verloren: das Stockwerk zeigt 2D mit Planbild, die gemerkte Ansicht bleibt (P3D-1)`, in2d && (own === null || own?.m !== "2d"), J({ st: await st(), own }));
+    await s.ev("window.__agLose.restoreContext(); return 1");
+    const back = await s.waitFor("const p=r.host.plan; return p.scene.ok===true && p.mode(p.current())==='3d' && !!r.querySelector('.ag-pl-card [data-pl-3d] canvas') && p.scene.sig!=='' && p.scene.texSig!=='' && p.scene.boxes.length>0", 8000);
+    check(`${tag}: WebGL-Kontext wieder da: 3D mit Modell und Boden, ohne die Seite neu zu laden (P3D-1)`, back, J(await s.ev("const p=r.host.plan; return { ok: p.scene.ok, sig: p.scene.sig.length, tex: p.scene.texSig.length, boxes: p.scene.boxes.length, canvas: !!r.querySelector('.ag-pl-card [data-pl-3d] canvas') }")));
+  } else check(`${tag}: WEBGL_lose_context fehlt im Testbrowser`, false);
+  // P3D-13: eine Farbe des Themes in oklch() oder color(srgb …) wird richtig gelesen (nie fast Schwarz)
+  const col = await s.ev("const p3=r.host.plan.p3; const host=r.host; const keep=host.style.getPropertyValue('--ag-primary'); host.style.setProperty('--ag-primary','oklch(0.6 0.15 250)'); const a=r.host.plan._css('--ag-primary','rgb(1, 2, 3)'); host.style.setProperty('--ag-primary','color-mix(in srgb, red 50%, blue)'); const b=r.host.plan._css('--ag-primary','rgb(1, 2, 3)'); if(keep) host.style.setProperty('--ag-primary',keep); else host.style.removeProperty('--ag-primary'); return { a, b, c: p3.cssRgb('rgb(30, 136, 229)') }");
+  const nums = (x) => (String(x).match(/^rgb\((\d+), (\d+), (\d+)\)$/) || []).slice(1).map(Number);
+  const [ar, ag, ab] = nums(col.a), [br, bg, bb] = nums(col.b);
+  check(`${tag}: Farben des Themes in oklch() und color(srgb …) als rgb() gelesen (P3D-13)`, ab > 150 && ag > 80 && ar < 120 && Math.abs(br - 128) < 3 && bg < 3 && Math.abs(bb - 128) < 3 && col.c === "rgb(30, 136, 229)", J(col));
   // 2.4.0 (Bildschirmfoto des Nutzers 2026-12-10: am Computer nutzte das Modell nur den Rahmen in der Form des Plans): die Fläche reicht bis an den Rand der Karte
   const wide = await s.ev("const v=r.querySelector('.ag-pl-card [data-pv-view]').getBoundingClientRect(), st=r.querySelector('.ag-pl-card [data-pl-3d]').getBoundingClientRect(), c=r.querySelector('.ag-pl-card'); const cs=getComputedStyle(c); const inner=c.clientWidth-parseFloat(cs.paddingLeft)-parseFloat(cs.paddingRight); return { st: st.width, view: v.width, inner, h: Math.abs(st.height - v.height), aspect: r.host.plan._aspect3d(r.host.plan._frame3d()), ratio: st.width / st.height }");
   if (mobile) check(`${tag}: 3D: die Fläche ist so breit wie der Rahmen`, Math.abs(wide.st - wide.view) < 2, J(wide));
@@ -782,6 +811,29 @@ for (const mobile of [false, true]) {
   await tapIn('[data-p3="kind-auto"]');
   hm = await s.ev("const p=r.host.plan3dEdit; return (p.draft.kinds||[]).length");
   check(`${tag}: Fenster: "Wie erkannt" nimmt die Art aller markierten Öffnungen zurück`, hm === 0, J(hm));
+  // Review 2026-12-14, P3D-4: liegt eine von Hand gesetzte Öffnung über einer erkannten mit geänderter Art, nimmt "Wie erkannt" die Art trotzdem zurück
+  hm = await s.ev(`const p=r.host.plan3dEdit; const M=p.model(); const i=p.sel.openings.find((j)=>!Number.isInteger(M.openings[j].manual)); const o=M.openings[i];
+    const found=M.openings.filter((q)=>!Number.isInteger(q.manual));
+    p.draft.kinds=p.p3.setKind(p.draft.kinds, o, o.auto==='window'?'door':'window', found); /* kleiner als die erkannte Öffnung: ownerOf über alle Öffnungen nähme sie */ const cx=Math.round((o.x0+o.x1)/2), cy=Math.round((o.y0+o.y1)/2); p.draft.ops=[...(p.draft.ops||[]), [cx-3, cy-3, cx+4, cy+4, 'pass']]; p.render(); return (p.draft.kinds||[]).length`);
+  await tapIn('[data-p3="kind-auto"]');
+  const ka = await s.ev("const p=r.host.plan3dEdit; return { kinds: (p.draft.kinds||[]).length }");
+  check(`${tag}: Fenster: "Wie erkannt" wirkt auch unter einer von Hand gesetzten Öffnung (P3D-4)`, hm === 1 && ka.kinds === 0, J([hm, ka]));
+  await s.ev("const p=r.host.plan3dEdit; p.draft.ops=(p.draft.ops||[]).slice(0,-1); if(!p.draft.ops.length) delete p.draft.ops; p.render(); return 1");
+  // P3D-2: beim Ziehen einer Wand (this.live) folgt die Vorschau dem gezogenen Stand, nicht dem Entwurf
+  const live = await s.ev(`const p=r.host.plan3dEdit; if(!p.scene?.ok) return 'ohne WebGL'; p.live={...p.draft, walls:[[100,100,400,333,8]]}; p._drawPrev(true); const a=p.scene.sig; p.live=null; p._drawPrev(true); const b=p.scene.sig; return { live: a.includes('[100,100,400,333,8]'), back: !b.includes('[100,100,400,333,8]') }`);
+  check(`${tag}: Fenster: die 3D-Vorschau folgt einer gezogenen Wand, danach wieder dem Entwurf (P3D-2)`, live === "ohne WebGL" || (live.live && live.back), J(live));
+  // P3D-5: die Grenze je Liste gilt auch für die Art einer einzelnen Öffnung (Meldung statt späterer Ablehnung beim Speichern)
+  const lim0 = await s.ev(`const p=r.host.plan3dEdit; const M=p.model(); const i=M.openings.findIndex((o)=>!Number.isInteger(o.manual)); const o=M.openings[i];
+    window.__agKeep=p.draft.kinds; p.draft.kinds=Array.from({length:200},(_,k)=>[2+(k%100)*3, 1+Math.floor(k/100), 'wall']); p.sel={type:'opening', i}; p.render(); return { want: o.kind==='window'?'pass':'window' }`);
+  await s.ev(`r.querySelector('#ag-pl3d [data-p3="kind"][data-v="${lim0.want}"]').scrollIntoView({block:'center'}); return 1`);
+  await s.page.waitForTimeout(250);
+  await s.tap(`#ag-pl3d [data-p3="kind"][data-v="${lim0.want}"]`);
+  await s.page.waitForTimeout(300);
+  const lim = await s.ev("const p=r.host.plan3dEdit; const after=(p.draft.kinds||[]).length; const toast=[...r.querySelectorAll('.ag-toast')].map((x)=>x.textContent).join(' | '); p.draft.kinds=window.__agKeep; p.sel=null; p.render(); return { after, toast }");
+  check(`${tag}: Fenster: Art einer Öffnung über der Grenze von 200: Meldung, nichts dazu (P3D-5)`, lim.after <= 200 && /200/.test(lim.toast), J(lim));
+  // P3D-9: Namen in "Verknüpft mit" nur einmal maskiert ("&" bleibt "&")
+  const amp = await s.ev(`const p=r.host.plan3dEdit; const M=p.model(); const first=[...p._links(M).entries()][0]; if(!first) return 'keine Verknüpfung'; const keep=r.host._name; r.host._name=()=> 'A & B'; p.sel={type:'opening', i:first[1]}; p.render(); const txt=r.querySelector('[data-p3-part=sel]').textContent; r.host._name=keep; p.sel=null; p.render(); return txt`);
+  check(`${tag}: Fenster: "Verknüpft mit" zeigt Namen ohne doppelte Maskierung (P3D-9)`, amp.includes("A & B") && !amp.includes("&amp;"), amp);
   await pickTool("draw");
   await holdDrag(bx0, by0, bx1, by1, true);
   mk = await s.ev("const p=r.host.plan3dEdit; return { sel: p.sel?.type, walls: (p.draft.walls||[]).length, drawing: !!p.drawing }");

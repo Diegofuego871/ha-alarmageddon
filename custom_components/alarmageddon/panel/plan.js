@@ -1531,7 +1531,9 @@ export class PlanUi {
   // die gemerkte Ansicht wieder her. Nur im Panel, nie in der Karte fürs Dashboard. Das Modell zeigt nur an.
 
   can3d(floor) {
-    return Boolean(this.host.viewer !== true && this.p3 && floor?.image && floor.model?.on && this.p3.webglOk());
+    // Ohne WebGL 2D, auch solange der Kontext verloren ist oder die Programme auf diesem Gerät nicht laufen (Review 2026-12-14, P3D-1, P3D-11); die
+    // eigene Ansicht (m) bleibt dabei unverändert, gespeichert wird nie der Rückfall
+    return Boolean(this.host.viewer !== true && this.p3 && floor?.image && floor.model?.on && this.p3.webglOk() && (!this.scene || this.scene.ok));
   }
 
   _std3d(floor) {
@@ -1734,7 +1736,9 @@ export class PlanUi {
         this.host._root.appendChild(probe);
       }
       probe.style.color = `var(${name}, ${fallback})`;
-      return getComputedStyle(probe).color || fallback;
+      const c = getComputedStyle(probe).color || fallback;
+      // oklch() oder color(srgb …) eines Themes als rgb(): der Boden in 3D rechnet mit dem Text (Review 2026-12-14, P3D-13)
+      return this.p3?.cssRgb ? this.p3.cssRgb(c) : c;
     } catch {
       return fallback;
     }
@@ -1856,7 +1860,19 @@ export class PlanUi {
         this._focusWant = null;
         return;
       }
-      if (!this.scene) this.scene = new this.p3.Scene3D();
+      if (!this.scene) {
+        this.scene = new this.p3.Scene3D();
+        // Kontext verloren oder wieder da: die Übersicht neu zeichnen (can3d entscheidet zwischen 2D und 3D)
+        this.scene.onChange = () => {
+          this._d3live = false;
+          this.host._renderList?.();
+        };
+        // Läuft der Zeichner auf diesem Gerät gar nicht, gleich in 2D (einmal: danach gibt es keine 3D-Fläche mehr, die hierher führt)
+        if (!this.scene.ok) {
+          this.host._renderList?.();
+          return;
+        }
+      }
       if (!this.scene.ok) return;
       if (this.scene.canvas.parentNode !== box) box.prepend(this.scene.canvas);
       this._d3live = true;

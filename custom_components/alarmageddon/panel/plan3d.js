@@ -1019,6 +1019,9 @@ export class Orbit {
 
   down(e) {
     this.stop();
+    // Ein erster Finger beginnt immer neu (Review 2026-12-14, P3D-12): kam das Loslassen eines früheren nie an (Fläche während der Geste aus dem
+    // Dokument genommen), galt der nächste Finger sonst als zweiter, und ein Finger zoomte
+    if (e.isPrimary) this.ptr.clear();
     this.ptr.set(e.pointerId, [e.clientX, e.clientY]);
     if (this.ptr.size === 1) {
       this.cam = { ...this.o.get() };
@@ -1244,10 +1247,39 @@ export function webglOk() {
   return supported;
 }
 
+// Farbe als [r, g, b] von 0 bis 1. Der Browser liefert eine berechnete Farbe nicht immer als rgb(): ein Theme mit oklch() bleibt oklch(), color-mix()
+// wird color(srgb 0..1). Die Zahlen daraus als 0..255 zu lesen ergab fast Schwarz (Review 2026-12-14, P3D-13): solche Farben malt eine Zeichenfläche
+// von 1 × 1 Punkt und liest sie zurück (je Farbe einmal)
+const RGB_SEEN = new Map();
+let rgbCtx = null;
 const rgb = (css) => {
-  const m = String(css || "").match(/[\d.]+/g);
-  return m && m.length >= 3 ? [m[0] / 255, m[1] / 255, m[2] / 255] : [0.5, 0.5, 0.5];
+  const key = String(css || "");
+  const m = key.match(/^rgba?\(\s*([\d.]+)[\s,]+([\d.]+)[\s,]+([\d.]+)/i);
+  if (m) return [m[1] / 255, m[2] / 255, m[3] / 255];
+  if (RGB_SEEN.has(key)) return RGB_SEEN.get(key);
+  let out = [0.5, 0.5, 0.5];
+  try {
+    if (!rgbCtx) {
+      const c = document.createElement("canvas");
+      c.width = c.height = 1;
+      rgbCtx = c.getContext("2d", { willReadFrequently: true });
+    }
+    rgbCtx.clearRect(0, 0, 1, 1);
+    rgbCtx.fillStyle = "#808080";
+    rgbCtx.fillStyle = key; // eine ungültige Angabe lässt das Grau stehen
+    rgbCtx.fillRect(0, 0, 1, 1);
+    const d = rgbCtx.getImageData(0, 0, 1, 1).data;
+    out = [d[0] / 255, d[1] / 255, d[2] / 255];
+  } catch {
+    /* ohne Zeichenfläche das Grau */
+  }
+  if (RGB_SEEN.size > 64) RGB_SEEN.clear();
+  RGB_SEEN.set(key, out);
+  return out;
 };
+
+// Eine Farbe als "rgb(r, g, b)" für Stellen, die mit dem Text weiterrechnen (Transparenz im Boden): gleich wie rgb()
+export const cssRgb = (css) => (/^rgba?\(/i.test(String(css || "")) ? String(css) : `rgb(${rgb(css).map((v) => Math.round(v * 255)).join(", ")})`);
 
 // Zeichner: eine Zeichenfläche, die bleibt (die Übersicht ersetzt ihr HTML laufend; die Fläche wird nur an die neue Stelle gehängt)
 export class Scene3D {
@@ -1257,11 +1289,45 @@ export class Scene3D {
     this.canvas.setAttribute("aria-hidden", "true");
     const gl = this.canvas.getContext("webgl", { antialias: true, alpha: true, premultipliedAlpha: true }) || this.canvas.getContext("experimental-webgl");
     this.gl = gl;
-    this.ok = Boolean(gl);
+    this.ok = false;
+    this.lost = false;
+    this.broken = false;
     this.boxes = [];
     this.sig = "";
     this.texSig = "";
+    // Wer zeichnet, erfährt Verlust und Wiederherstellung (zeichnet dann 2D oder wieder 3D)
+    this.onChange = null;
     if (!gl) return;
+    this._init();
+    // Kontext verloren (Grafiktreiber, Handy im Hintergrund oder unter Speicherdruck; Review 2026-12-14, P3D-1): bis zur Wiederherstellung zeichnet die
+    // Ansicht 2D (ok = false, can3d fragt es). Programme, Puffer und Textur gehören zum alten Kontext: nach der Wiederherstellung alles neu, auch
+    // Modell und Boden (sig, texSig leer). Bis 2.17.x blieb der Rahmen leer bis zum Neuladen der Seite
+    this.canvas.addEventListener("webglcontextlost", (e) => {
+      e.preventDefault();
+      this.ok = false;
+      this.lost = true;
+      this._changed();
+    });
+    this.canvas.addEventListener("webglcontextrestored", () => {
+      this.lost = false;
+      this._init();
+      this._changed();
+    });
+  }
+
+  _changed() {
+    try {
+      this.onChange?.();
+    } catch {
+      /* nur Anzeige */
+    }
+  }
+
+  _init() {
+    const gl = this.gl;
+    this.sig = "";
+    this.texSig = "";
+    let linked = true;
     const prog = (vs, fs) => {
       const p = gl.createProgram();
       for (const [type, src] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) {
@@ -1271,6 +1337,9 @@ export class Scene3D {
         gl.attachShader(p, s);
       }
       gl.linkProgram(p);
+      // Ein Programm, das auf diesem Gerät nicht übersetzt oder verknüpft (P3D-11), zeichnete nichts: dann bleibt die Ansicht in 2D. Ein verlorener
+      // Kontext meldet ebenfalls "nicht verknüpft"; das ist kein kaputter Shader, die Wiederherstellung versucht es neu
+      if (!gl.getProgramParameter(p, gl.LINK_STATUS) && !gl.isContextLost()) linked = false;
       return p;
     };
     this.pBox = prog(VS_BOX, FS_BOX);
@@ -1281,7 +1350,8 @@ export class Scene3D {
     this.vFloor = gl.createBuffer();
     this.vStem = gl.createBuffer();
     this.tex = gl.createTexture();
-    this.canvas.addEventListener("webglcontextlost", (e) => { e.preventDefault(); this.ok = false; });
+    this.broken = !linked;
+    this.ok = linked && !gl.isContextLost();
   }
 
   // Szene: Quader (boxes() in Planeinheiten des Bildes), Lage des Bildes (tf), Höhe des Plans, Farben; die Geometrie wird nur bei einer Änderung neu gebaut
