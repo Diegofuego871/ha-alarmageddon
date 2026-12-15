@@ -211,6 +211,13 @@ const canonNotices = (map, trigger) => JSON.stringify(stable(normNotices(map, tr
 
 // ----- Schritt des Servers <-> Formular -----
 
+// Eigenes Klickziel einer Meldung: beginnt mit "/", ohne Leerzeichen, höchstens 200 Zeichen wie der Server (Review 2026-12-14, PCONF-2: bis 2.17.4
+// scheiterte ein längerer Pfad erst beim Speichern mit einer Meldung des Schemas)
+const CLICK_PATH_MAX = 200;
+export const badClickPath = (p) => {
+  const v = String(p || "").trim();
+  return !/^\/[^\s]*$/.test(v) || v.length > CLICK_PATH_MAX;
+};
 const blank = () => ({ delay: false, kind: "custom", hcId: "", hcSuffix: "", hcTouched: false, hcRepeat: false, hcPause: false, targets: [], ntTargets: null, restore: false, seconds: 30, wait: false, waitUndo: false, ntTitle: "", ntMessage: "", ntCritical: null, ntVolume: null, ntButtons: {}, ntClick: null, ntClickPath: "", until: false, playSeconds: 30, sound: "siren", setVolume: true, volume: 0.7, action: "on", opts: {}, optsOn: {}, domain: "", service: "", data: {}, gName: "", gMode: "count", gCount: 3, gSeconds: 60, gSteps: [] });
 
 export function fromStep(step) {
@@ -332,7 +339,7 @@ function toStepBase(f) {
     const name = String(f.gName || "").trim().slice(0, 40);
     return { type: "group", ...(name ? { name } : {}), mode: f.gMode, count: Math.min(GROUP_MAX_ROUNDS, Math.max(1, Math.round(Number(f.gCount) || 1))), seconds: Math.min(3600, Math.max(1, Math.round(Number(f.gSeconds) || 1))) };
   }
-  if (f.kind === "wait") return { type: "wait", seconds: Math.max(0, Math.round(Number(f.seconds) || 0)) };
+  if (f.kind === "wait") return { type: "wait", seconds: Math.min(3600, Math.max(0, Math.round(Number(f.seconds) || 0))) }; // höchstens eine Stunde wie der Server (PCONF-2)
   if (f.kind === "prealarm") {
     return { type: "prealarm", players: f.targets, sound: f.sound, volume: f.setVolume ? effectiveVolume(f) : null, duration: Math.min(600, Math.max(1, Math.round(Number(f.playSeconds) || 20))), restore: f.restore !== false };
   }
@@ -835,7 +842,7 @@ export class ActionsUi {
 
   _endApply() {
     const f = this.edit.form;
-    if (f.endSend && f.ntClick === "custom" && !/^\/[^\s]*$/.test(String(f.ntClickPath || "").trim())) return this._editError("fldNtPathBad");
+    if (f.endSend && f.ntClick === "custom" && badClickPath(f.ntClickPath)) return this._editError("fldNtPathBad");
     const d = this.ensureDraft();
     // Eigene Werte nur, wenn etwas vom Standard abweicht; ausgeschaltet bleiben sie stehen (wer wieder einschaltet, findet seinen Text)
     const own = this._endOf(f);
@@ -861,7 +868,7 @@ export class ActionsUi {
     if (fromCard || !f) {
       n = { ...(normEnd(this.draft?.end?.[this.trigger]).notify || {}), enabled: true };
     } else {
-      if (f.ntClick === "custom" && !/^\/[^\s]*$/.test(String(f.ntClickPath || "").trim())) return this._editError("fldNtPathBad");
+      if (f.ntClick === "custom" && badClickPath(f.ntClickPath)) return this._editError("fldNtPathBad");
       n = this._endOf(f);
     }
     const out = { enabled: true, title: n.title || "", message: n.message || "", click: n.click || "log" };
@@ -918,7 +925,7 @@ export class ActionsUi {
 
   _noticeApply() {
     const f = this.edit.form;
-    if (f.nEnabled && f.ntClick === "custom" && !/^\/[^\s]*$/.test(String(f.ntClickPath || "").trim())) return this._editError("fldNtPathBad");
+    if (f.nEnabled && f.ntClick === "custom" && badClickPath(f.ntClickPath)) return this._editError("fldNtPathBad");
     const d = this.ensureDraft();
     d.notices = { ...(d.notices || {}), [this.trigger]: { ...(d.notices?.[this.trigger] || {}), [f.nKind]: this._noticeOf(f) } };
     this.saveState = null;
@@ -935,7 +942,7 @@ export class ActionsUi {
     if (kind) {
       notice = normNotice(kind, this.draft?.notices?.[this.trigger]?.[kind]);
     } else {
-      if (f.ntClick === "custom" && !/^\/[^\s]*$/.test(String(f.ntClickPath || "").trim())) return this._editError("fldNtPathBad");
+      if (f.ntClick === "custom" && badClickPath(f.ntClickPath)) return this._editError("fldNtPathBad");
       kind = f.nKind;
       notice = this._noticeOf(f);
     }
@@ -1686,7 +1693,7 @@ export class ActionsUi {
         ${critical ? volumeSlider(this._t("ntVolumeShort"), 'data-wf="nt-vol"', volume) : ""}
         ${notice ? `<div class="ag-ef-row"><div class="ag-settx"><b>${esc(this._t("ntPersistent"))}</b><small>${txt(this._t("ntPersistentHint"))}</small></div>${this._toggle('data-wf="notice-persist"', f.ntPersistent, "ntPersistent")}</div>` : ""}`)
       + this._sec("fldNtClick", `<select class="ag-input" data-wf="nt-click" aria-label="${esc(this._t("fldNtClick"))}">${["log", "overview", "custom"].map((k) => `<option value="${k}" ${(f.ntClick || (notice ? "overview" : "log")) === k ? "selected" : ""}>${esc(this._t(`ntClick_${k}`))}</option>`).join("")}</select>
-        ${f.ntClick === "custom" ? `<input class="ag-input ag-mono" data-wf="f" data-key="ntClickPath" value="${esc(f.ntClickPath || "")}" placeholder="/lovelace/alarm" aria-label="${esc(this._t("ntClick_custom"))}" autocapitalize="off" autocomplete="off" spellcheck="false">` : ""}`, "fldNtClickHint")
+        ${f.ntClick === "custom" ? `<input class="ag-input ag-mono" data-wf="f" data-key="ntClickPath" maxlength="${CLICK_PATH_MAX}" value="${esc(f.ntClickPath || "")}" placeholder="/lovelace/alarm" aria-label="${esc(this._t("ntClick_custom"))}" autocapitalize="off" autocomplete="off" spellcheck="false">` : ""}`, "fldNtClickHint")
       + (end ? "" : this._sec("fldNtButtons", `${btn("open", "ntOpenAction", "ntOpenActionHint", false)}${btn("silence", "ntSilenceAction", "ntSilenceActionHint", true)}${btn("acknowledge", "ntAckAction", "ntAckActionHint", true)}${btn("disarm", "ntDisarmAction", "ntDisarmActionHint", true)}`));
   }
 
@@ -1944,7 +1951,7 @@ export class ActionsUi {
       const bad = this._hcProblem(f);
       if (bad) return this._editError(bad);
     }
-    if (f.kind === "notify" && f.ntClick === "custom" && !/^\/[^\s]*$/.test(String(f.ntClickPath || "").trim())) return this._editError("fldNtPathBad");
+    if (f.kind === "notify" && f.ntClick === "custom" && badClickPath(f.ntClickPath)) return this._editError("fldNtPathBad");
     if (f.kind === "custom") {
       if (!f.domain || !f.service) return this._editError("stepNoService");
       const meta = this._services()[f.domain]?.[f.service];

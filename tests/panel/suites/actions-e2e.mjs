@@ -467,6 +467,11 @@ for (const lang of ["de", "en"]) {
   await s.page.waitForTimeout(400);
   const totals = await s.ev(`const a=r.host.actions; return Object.fromEntries(["arming", "armed", "report", "entry", "main", "after", "disarmed"].map((z) => [z, a._total(z)]))`);
   check("Pfeiltaste: keine Liste über 40 Schritte, die vollen Listen bleiben bei 40", totals.entry === 40 && totals.main === 40 && Object.values(totals).every((n) => n <= 40), JSON.stringify(totals));
+  // Review 2026-12-14 (PCONF-2): das Panel prüft wie der Server: "Warten" höchstens 3600 s, eigenes Klickziel höchstens 200 Zeichen
+  const lim = await s.ev(`const u=[...document.querySelectorAll('link[rel=modulepreload]')].map((e) => e.href).find((n) => n.includes('/actions.js')); return import(u).then((m) => {
+    const f = m.fromStep({ type: "wait", seconds: 5 }); f.seconds = 99999;
+    return { wait: m.toStep(f, "main").seconds, ok: m.badClickPath("/" + "a".repeat(199)), long: m.badClickPath("/" + "a".repeat(200)), space: m.badClickPath("/a b"), slash: m.badClickPath("a") }; })`);
+  check("Warten höchstens 3600 s, Klickziel höchstens 200 Zeichen", lim.wait === 3600 && lim.ok === false && lim.long === true && lim.space === true && lim.slash === true, JSON.stringify(lim));
   check("Pfeiltaste: keine Fehler", s.errors.length === 0, s.errors.join(" | "));
   await s.ctx.close();
 }
