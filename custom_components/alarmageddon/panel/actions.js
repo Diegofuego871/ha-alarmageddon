@@ -1391,6 +1391,7 @@ export class ActionsUi {
     if (dlg && !dlg._agStepClose) {
       dlg._agStepClose = true;
       dlg.addEventListener("close", () => {
+        if (dlg.open) return; // gleich wieder geöffnet (neuer Editor): ein spätes Ereignis leert ihn nicht
         this._stopPreview();
         this.edit = null;
       });

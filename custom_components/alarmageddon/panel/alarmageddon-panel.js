@@ -547,7 +547,9 @@ class AlarmageddonPanel extends HTMLElement {
       // Stand der gewählten Anlage vor und nach dem Abruf: hat ihn der Server geändert (anderes Gerät, Zurücksetzen), gelten gemerkte Stände von
       // Rückgängig und Wiederholen ohne offenen Entwurf nicht mehr; "Wiederholen" holte sonst einen Entwurf vor der fremden Änderung zurück und
       // schriebe ihn beim Speichern darüber (Review 2026-12-14, PCONF-13)
-      const sysSig = (d) => JSON.stringify((d?.systems || []).find((x) => x.entry_id === this._sel) || null);
+      // Nur die gespeicherten Listen, aus denen die Entwürfe entstehen (Laufzeitfelder wie ein laufender Ablauf ändern sich bei fast jedem Abruf)
+      const DRAFT_KEYS = ["workflows", "workflows_after", "workflows_armed", "workflows_arming", "workflows_disarmed", "workflows_entry", "workflows_report", "workflow_end", "event_notify", "monitors"];
+      const sysSig = (d) => { const x = (d?.systems || []).find((y) => y.entry_id === this._sel); return JSON.stringify(x ? DRAFT_KEYS.map((k) => x[k] ?? null) : null); };
       const sysChanged = this._data && sysSig(this._data) !== sysSig(data);
       this._data = data;
       // "Ohne offenen Entwurf" heisst ohne Änderung: der Entwurf kann dem gespeicherten Stand gleichen (Rückgängig bis zum Anfang)

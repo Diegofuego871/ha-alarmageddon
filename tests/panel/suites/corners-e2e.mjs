@@ -12,6 +12,8 @@ const WINDOWS = [
   // 1.160.0: Routinen und Töne sind Tabellen (Wunsch des Nutzers 2026-12-06)
   { name: "Routinen", open: '[data-sys="rt-open"]', id: "ag-rtlist", ready: "r.querySelectorAll('#ag-rtlist tr.ag-rtrow').length >= 2", query: "" },
   { name: "Eigene Töne", open: '[data-sys="cs-open"]', id: "ag-cslist", ready: "r.querySelectorAll('#ag-cslist tr.ag-csrow').length >= 1", query: "&sounds=1" },
+  // Review 2026-12-14 (S2-6): der Kopf der Empfängergruppen klebt jetzt (am Handy die ganze erste Zeile) und folgt ebenso den Ecken
+  { name: "Empfängergruppen", open: '[data-grp="open"]', id: "ag-grouplist", ready: "r.querySelectorAll('#ag-grouplist tr[data-group]').length >= 2", query: "&groups=sample", sub: "notify" },
 ];
 
 const browser = await launch();
@@ -19,7 +21,7 @@ for (const theme of ["light", "dark"]) {
   for (const mobile of [false, true]) {
     for (const w of WINDOWS) {
       const tag = `${theme}/${mobile ? "Handy" : "Desktop"}: ${w.name}`;
-      const s = await open(browser, { mobile, lang: "de", theme, tab: "config", prefs: { sub: "system" }, query: w.query });
+      const s = await open(browser, { mobile, lang: "de", theme, tab: "config", prefs: { sub: w.sub || "system" }, query: w.query });
       await s.waitFor(`return !!r.querySelector('${w.open}')`);
       await s.tap(w.open);
       if (w.before) {

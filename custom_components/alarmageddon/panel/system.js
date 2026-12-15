@@ -835,7 +835,7 @@ export class SystemUi {
       // Neuladen "Noch kein Backup". Ein geladener Stand bleibt; ohne ihn bleibt die Liste offen und wird bald wieder geholt.
       this._bkFailedAt = Date.now();
       clearTimeout(this._bkRetry);
-      if (this.backups === null) this._bkRetry = setTimeout(() => this._bkWant() && this.loadBackups(), BK_RETRY_MS);
+      if (this.backups === null) this._bkRetry = setTimeout(() => this.backups === null && !this._bkLoading && this.loadBackups(), BK_RETRY_MS);
     } finally {
       this._bkLoading = false;
     }
