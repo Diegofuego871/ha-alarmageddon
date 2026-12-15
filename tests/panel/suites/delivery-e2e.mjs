@@ -292,5 +292,17 @@ for (const lang of ["de", "en"]) {
     await s.ctx.close();
   }
 }
+// Review 2026-12-14 (PMISC-3): die Zeitleiste rechnet die Wartezeit der letzten Stufe wie der Server (delivery_schedule.wait_after_seconds): eine eigene
+// Wartezeit gilt nur, wo ihr Feld zu sehen ist; sonst der automatische Anteil (Stufen 1 und 3, Frist 38 Tage, ohne Wiederholung: Stufe 3 wartet 19 Tage)
+{
+  const s = await open(browser, { lang: "de" });
+  const w = await s.ev(`const g=r.host.groups; const day=86400;
+    const c={ enabled: true, rhythm: "monthly", weekday: 6, time: "10:00", stages: [1, 3], fail_after: { value: 38, unit: "days" }, repeat: { enabled: false, count: 3 }, every: { value: 1, unit: "days" }, expert: true,
+      wait_after: { 1: { value: 2, unit: "days" }, 3: { value: 33, unit: "days" } }, again: { enabled: false, every: { value: 1, unit: "days" } }, again2: { enabled: false, every: { value: 1, unit: "days" } } };
+    const a=g._stageWaits(c); const rep=g._stageWaits({ ...c, repeat: { enabled: true, count: 3 } });
+    return { s1: a[1] / day, s3: a[3] / day, r1: rep[1] / day, r3: rep[3] / day }`);
+  check("Zeitleiste wie der Server: eigene Wartezeit nur für Stufen mit sichtbarem Feld, sonst der automatische Anteil", w.s1 === 2 && w.s3 === 19 && w.r1 === 2 && w.r3 === 33, JSON.stringify(w));
+  await s.ctx.close();
+}
 await browser.close();
 done();

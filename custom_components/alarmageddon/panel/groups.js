@@ -610,8 +610,12 @@ export class GroupsUi {
   _stageWaits(c) {
     const fail = dlSeconds(c.fail_after);
     if (!Number.isFinite(fail) || fail < 60) return null;
-    const round = this._round({ ...c, expert: false }, fail);
-    const own = (n) => (c.expert && dlWaitOk(c.wait_after[n]) ? dlSeconds(c.wait_after[n]) : null);
+    // Wie der Server (delivery_schedule.wait_after_seconds, _auto_round): eine eigene Wartezeit gilt nur für eine Stufe, deren Feld zu sehen ist und
+    // gesendet wird (_waitKeys); sonst der automatische Anteil einer Runde mit der Anzahl der Wiederholungen, die gilt (im Expertenmodus die eigene).
+    // Bis 2.17.4 nahm die Zeitleiste auch die unsichtbare Wartezeit der letzten Stufe (Review 2026-12-14, PMISC-3).
+    const round = c.repeat.enabled && dlCountFine(c) ? Math.max(30, fail / (this._count(c) + 1)) : fail;
+    const keys = c.expert ? this._waitKeys(c) : [];
+    const own = (n) => (keys.includes(n) && dlWaitOk(c.wait_after[n]) ? dlSeconds(c.wait_after[n]) : null);
     return { 1: own(1) ?? round * 0.25, 2: own(2) ?? round * 0.25, 3: own(3) ?? round * 0.5 };
   }
 
