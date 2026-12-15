@@ -342,7 +342,7 @@ Viele Alarmanlagen in Home Assistant bestehen aus der Integration "Manual Alarm 
 1. Die Alarm-Entität in die HomeKit Bridge von Home Assistant aufnehmen (Domäne `alarm_control_panel` oder die Entität einschliessen).
 2. Apple Home zeigt "Aus" und die eingeschalteten Modi.
 3. Mit Code: HomeKit fragt nicht danach. Trage ihn in der Konfiguration der HomeKit Bridge ein (`entity_config` → `code`) oder als Standardcode in den Einstellungen der Entität. Seit 1.87.0 verlangt auch der Wechsel zwischen Modi im scharfen Zustand den Code; ist er dort eingetragen, wechselt Apple Home wie bisher. Seit 1.88.0 lässt sich das je Anlage abschalten (Konfiguration › Anlage › "Moduswechsel verlangt den Code"). `entity_config` gehört zur YAML-Konfiguration der HomeKit Bridge; ein Standardcode gilt für jeden Aufruf ohne Code, auch fürs Deaktivieren.
-4. Ist dort kein Code eingetragen, gilt "Moduswechsel verlangt den Code" auch für Apple Home: der Wechsel von "Zuhause" zu "Abwesend" im scharfen Zustand wird abgelehnt, die Anlage bleibt in ihrem Modus, und Apple Home zeigt weiter das neue Ziel (die Kachel bleibt bei "Wird aktiviert …"), bis sich der Zustand ändert. Trage den Code in der HomeKit Bridge oder als Standardcode ein oder schalte die Option ab.
+4. Ist dort kein Code eingetragen, gilt "Moduswechsel verlangt den Code" auch für Apple Home: der Wechsel von "Zuhause" zu "Abwesend" im scharfen Zustand wird abgelehnt, die Anlage bleibt in ihrem Modus, und Apple Home zeigt weiter das neue Ziel, bis sich der Zustand ändert. Trage den Code in der HomeKit Bridge oder als Standardcode ein oder schalte die Option ab.
 
 ## Entitäten
 

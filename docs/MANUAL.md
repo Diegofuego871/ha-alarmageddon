@@ -342,7 +342,7 @@ Many alarm systems in Home Assistant are built from the integration "Manual Alar
 1. Add the alarm entity to the HomeKit Bridge of Home Assistant (include the domain `alarm_control_panel` or the entity).
 2. Apple Home shows "Off" and the modes that are switched on.
 3. With a code: HomeKit does not ask for it. Set it in the HomeKit Bridge configuration (`entity_config` → `code`) or as default code in the entity settings. Since 1.87.0 switching between modes while armed needs the code as well; with the code set there, Apple Home switches as before. Since 1.88.0 this can be switched off per alarm system (Configuration › Alarm system › "Switching modes asks for the code"). `entity_config` is part of the YAML configuration of the HomeKit Bridge; a default code applies to every call without a code, disarming included.
-4. Without a code there, "Switching modes asks for the code" applies to Apple Home as well: switching from "Home" to "Away" while armed is refused, the alarm system stays in its mode, and Apple Home keeps showing the new target (the tile stays at "Arming …") until the state changes. Set the code in the HomeKit Bridge or as default code, or switch the option off.
+4. Without a code there, "Switching modes asks for the code" applies to Apple Home as well: switching from "Home" to "Away" while armed is refused, the alarm system stays in its mode, and Apple Home keeps showing the new target until the state changes. Set the code in the HomeKit Bridge or as default code, or switch the option off.
 
 ## Entities
 

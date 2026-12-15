@@ -12,7 +12,7 @@ Sicherheitsregeln (Alarmageddon ist ein Sicherheitsprodukt):
   Nach einem Neustart wird nichts nachgeholt.
 - Gilt der Zustand der Anlage beim Auslösen nicht für die Routine, wird sie übersprungen und das steht im Protokoll.
 - **Jeder Zustand ausser "Anlage deaktiviert"** braucht die Bestätigung in der Routine ("unsafe", Entscheid des Nutzers, 2026-11-16, für alle Routinen):
-  Wer eine Routine in "Schärfe läuft", "Anlage scharf", Eingangsverzögerung oder Alarm laufen lässt, umgeht einen Code (Wechsel von Anwesend auf Abwesend,
+  Wer eine Routine in Ausgangsverzögerung, "Anlage scharf", Eingangsverzögerung oder Alarm laufen lässt, umgeht einen Code (Wechsel von Anwesend auf Abwesend,
   Unterbrechen der Eingangsverzögerung). Neue und geänderte Routinen prüft der Server streng; unveränderte ältere Routinen und Sicherungen gelten
   weiter (sie liefen vorher, nichts wird abgeschaltet) und tragen im Panel den Vermerk "Bestätigung fehlt" bis zum nächsten Speichern.
   Scharfschalten gilt nie im Alarm oder in der Eingangsverzögerung.

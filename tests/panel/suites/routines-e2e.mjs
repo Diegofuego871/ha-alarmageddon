@@ -6,7 +6,7 @@ import { check, done, launch, open, outDir } from "../lib.mjs";
 const T = {
   de: {
     delTitle: "Routine löschen?", delOk: "Löschen",
-    unlocked: "aufgeschlossen", bypass: "Umgeht den Code", disarmOff: "Deaktivieren per Routine ist aus", taken: "diesen Namen schon", noDevice: "mindestens ein Gerät",
+    unlocked: "entriegelt", bypass: "Umgeht den Code", disarmOff: "Deaktivieren per Routine ist aus", taken: "diesen Namen schon", noDevice: "mindestens ein Gerät",
     emptyGroup: "mindestens eine Bedingung", unsafe: "den Code umgeht", confirmFirst: "Zuerst unter", copy: "Kopie", short: "Kurzes Drücken", noDay: "mindestens einen Tag", saved: "Gespeichert", skipped: "Routine \"Heimkommen\" übersprungen: gilt nicht im Zustand: Beim Alarm",
   },
   en: {
@@ -108,7 +108,7 @@ for (const lang of ["de", "en"]) {
     await (await s.el('[data-sys="rt-q"]')).fill("haustür"); // das Fenster wurde neu gezeichnet: neues Feld
     await s.waitFor("return r.querySelectorAll('.ag-rtent').length === 1");
     await s.tap('[data-sys="rt-choose"]');
-    check(`${tag}: Gerät gewählt, zurück im Editor, Zustand "abgeschlossen" vorgewählt`, await s.waitFor("return !!r.querySelector('.ag-rt-ed') && r.querySelector('.ag-rtleaf .ag-rtdev b')?.textContent === 'Haustür-Schloss' && r.querySelector('[data-sys=\"rt-state\"]').value === 'locked'"));
+    check(`${tag}: Gerät gewählt, zurück im Editor, Zustand "verriegelt" vorgewählt`, await s.waitFor("return !!r.querySelector('.ag-rt-ed') && r.querySelector('.ag-rtleaf .ag-rtdev b')?.textContent === 'Haustür-Schloss' && r.querySelector('[data-sys=\"rt-state\"]').value === 'locked'"));
     check(`${tag}: jetzt speicherbar`, await s.ev("return !r.querySelector('[data-sys=\"rt-save\"]').disabled"));
     // Gruppe: leer gesperrt, mit Person gültig
     await s.tap('[data-sys="rt-add-group"]');
