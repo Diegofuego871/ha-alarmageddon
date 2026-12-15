@@ -124,6 +124,20 @@ async def test_upload_rejects_wrong_order_missing_parts_and_bad_json(hass: HomeA
     assert not refused["success"] and refused["error"]["code"] == "invalid"
 
 
+@pytest.mark.parametrize("constant", ["NaN", "Infinity", "-Infinity"])
+async def test_upload_rejects_numbers_json_does_not_know(hass: HomeAssistant, hass_ws_client, constant: str) -> None:
+    """
+    NaN und Infinity kennt JSON nicht; die Bibliothek von Python nahm sie an, die Prüfung des Backups warf danach einen Serverfehler statt
+    "ungültig" (Review 2026-12-14, FILES-4). Exporte von Home Assistant und vom Panel enthalten sie nie.
+    """
+    await setup_alarm(hass)
+    client = await hass_ws_client(hass)
+    text = '{"format": "alarmageddon", "version": 1, "settings": {"notify": {"battery_threshold": %s}}}' % constant
+    refused = await _ws(client, type="alarmageddon/backup_upload_finish", upload_id=await _upload(client, text))
+    assert not refused["success"] and refused["error"]["code"] == "invalid"
+    assert hass.data[DATA_BACKUP_UPLOADS] == {}
+
+
 async def test_upload_size_limits(hass: HomeAssistant, hass_ws_client) -> None:
     await setup_alarm(hass)
     client = await hass_ws_client(hass)
@@ -203,4 +217,4 @@ async def test_finish_does_not_block_event_loop(hass: HomeAssistant) -> None:
     import inspect
 
     source = inspect.getsource(backup_upload.async_finish)
-    assert "async_add_executor_job(json.loads" in source
+    assert "async_add_executor_job(functools.partial(json.loads" in source

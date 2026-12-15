@@ -331,7 +331,8 @@ def valid_event_notify(value: Any) -> dict[str, dict[str, Any]]:
 
 def valid_step(value: Any, delay: bool = False) -> dict[str, Any]:
     """Ein Schritt. `delay`: Liste einer Verzögerung; nur dort bleibt die Angabe "so lange wie die Verzögerung" erhalten."""
-    if not isinstance(value, dict) or value.get("type") not in STEP_SCHEMAS:
+    # Erst die Art als Text: eine Liste als Art warf beim Nachschlagen einen Serverfehler statt der Ablehnung (Review 2026-12-14, FILES-5)
+    if not isinstance(value, dict) or not isinstance(value.get("type"), str) or value["type"] not in STEP_SCHEMAS:
         raise vol.Invalid("unknown step type")
     if value["type"] == "group":
         return _valid_group(value, valid_step, until=True)

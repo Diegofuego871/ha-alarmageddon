@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
+import pytest
 from homeassistant.components.alarm_control_panel import AlarmControlPanelState
 from homeassistant.core import Context, HomeAssistant, State
 from pytest_homeassistant_custom_component.common import MockConfigEntry, async_mock_service, mock_restore_cache_with_extra_data
@@ -251,6 +252,16 @@ async def test_alarm_end_notify_validation_and_test(hass: HomeAssistant, hass_ws
     assert (await client.receive_json())["success"]
     await hass.async_block_till_done()
     assert pushes and pushes[-1].data["title"].startswith("🧪 Test:") and "Ruhe in Haus" in pushes[-1].data["title"]
+
+
+@pytest.mark.parametrize("kind", [[], {}, ["sound"]])
+async def test_a_step_type_that_is_no_text_is_refused(hass: HomeAssistant, hass_ws_client, kind) -> None:
+    """Eine Schrittart als Liste oder Objekt wird abgelehnt wie jede unbekannte (Review 2026-12-14, FILES-5; bis 2.17.2 ein Serverfehler)."""
+    entry = await setup_alarm(hass)
+    client = await hass_ws_client(hass)
+    await client.send_json({"id": 1, "type": "alarmageddon/save_workflows", "entry_id": entry.entry_id, "workflows": {"home": [{"type": kind}]}})
+    reply = await client.receive_json()
+    assert not reply["success"] and reply["error"]["code"] == "invalid_format"
 
 
 async def test_alarm_end_via_websocket_and_backup(hass: HomeAssistant, hass_ws_client) -> None:

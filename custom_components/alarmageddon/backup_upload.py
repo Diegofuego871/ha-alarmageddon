@@ -13,6 +13,7 @@ keine Grösse eines Teils), keine Fehlermeldung mit Inhalt der Datei.
 
 from __future__ import annotations
 
+import functools
 import json
 import secrets
 from typing import Any
@@ -116,6 +117,14 @@ def add_chunk(hass: HomeAssistant, user: str | None, upload_id: str, index: int,
     return item.bytes
 
 
+def _no_constant(_name: str) -> Any:
+    """
+    NaN und Infinity kennt JSON nicht (Review 2026-12-14, FILES-4): die Bibliothek von Python nimmt sie an, die Prüfung des Backups warf danach
+    einen Serverfehler statt "ungültig". Exporte von Home Assistant und vom Panel enthalten sie nie.
+    """
+    raise ValueError("not JSON")
+
+
 async def async_finish(hass: HomeAssistant, user: str | None, upload_id: str) -> None:
     """Setzt die Teile zusammen und liest die Datei einmal (im Executor: bis 64 MiB dürfen den Event-Loop nicht anhalten)."""
     item = _get(hass, upload_id, user)
@@ -126,7 +135,7 @@ async def async_finish(hass: HomeAssistant, user: str | None, upload_id: str) ->
     text = "".join(item.parts)
     item.parts = []
     try:
-        data = await hass.async_add_executor_job(json.loads, text)
+        data = await hass.async_add_executor_job(functools.partial(json.loads, text, parse_constant=_no_constant))
     except (ValueError, RecursionError):
         _drop(hass, upload_id)
         raise UploadError("invalid") from None

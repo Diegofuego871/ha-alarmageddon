@@ -1932,7 +1932,7 @@ MUTATIONS = [
      "    if item.bytes != item.size:", "    if False:",
      "tests/test_backup_upload.py -k missing_parts"),
     ("Backup-Upload: Datei wird im Event-Loop gelesen", "backup_upload.py",
-     "await hass.async_add_executor_job(json.loads, text)", "json.loads(text)",
+     "await hass.async_add_executor_job(functools.partial(json.loads, text, parse_constant=_no_constant))", "json.loads(text, parse_constant=_no_constant)",
      "tests/test_backup_upload.py -k event_loop"),
     ("Backup-Upload: ein Upload verfällt nie", "backup_upload.py",
      "    item.cancel = async_call_later(hass, BACKUP_UPLOAD_TTL, _expire)", "    item.cancel = None",
@@ -2880,6 +2880,12 @@ MUTATIONS = [
      "        except Exception:  # noqa: BLE001 - nur Anzeige\n            _LOGGER.exception(\"%s: noting the return of %s failed\"",
      "        except ZeroDivisionError:\n            _LOGGER.exception(\"%s: noting the return of %s failed\"",
      "tests/test_sensor_back.py -k noting_the_return"),
+    ("Review 2026-12-14: Backup-Upload: NaN und Infinity werden angenommen", "backup_upload.py",
+     "functools.partial(json.loads, text, parse_constant=_no_constant)", "functools.partial(json.loads, text)",
+     "tests/test_backup_upload.py -k json_does_not_know"),
+    ("Review 2026-12-14: Schritt: eine Art, die kein Text ist, endet als Serverfehler", "schemas.py",
+     'or not isinstance(value.get("type"), str) or value["type"] not in STEP_SCHEMAS:', 'or value["type"] not in STEP_SCHEMAS:',
+     "tests/test_actions.py -k no_text"),
 ]
 
 
