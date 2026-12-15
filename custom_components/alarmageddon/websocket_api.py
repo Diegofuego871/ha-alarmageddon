@@ -28,6 +28,7 @@ from homeassistant.const import CONF_NAME
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import area_registry as ar
+from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.loader import async_get_integrations
@@ -584,6 +585,16 @@ async def ws_data(hass: HomeAssistant, connection, msg: dict[str, Any]) -> None:
     })
 
 
+def _entity_ids_ok(ids: set[str]) -> bool:
+    """Jede Kennung besteht die Prüfung, die das Backup anwendet (cv.entity_id)."""
+    try:
+        for entity_id in ids:
+            cv.entity_id(entity_id)
+    except vol.Invalid:
+        return False
+    return True
+
+
 @websocket_api.websocket_command(
     {
         vol.Required("type"): f"{DOMAIN}/save_zones",
@@ -614,6 +625,13 @@ async def ws_save_zones(hass: HomeAssistant, connection, msg: dict[str, Any]) ->
     every = {e for members in zones.values() for e in members} | set(msg["entry_sensors"])
     if any(not e.startswith("binary_sensor.") for e in every):
         connection.send_error(msg["id"], "invalid_entity", "Only binary sensors can be in a zone")
+        return
+    # Dieselbe Prüfung der Kennungen wie im Backup (Review 2026-12-14, WS-6): eine Kennung, die keine Entität sein kann, liess sonst jedes
+    # Backup scheitern (invalid_backup) und den Optionsdialog werfen. Das Panel sendet nur Kennungen aus Home Assistant.
+    named = every | set(msg.get("sensors") or []) | set(msg.get("monitor_sensors") or []) | set(msg.get("sensor_options") or {})
+    named |= {e for per in (msg.get("sensor_modes") or {}).values() for e in per}
+    if not _entity_ids_ok(named):
+        connection.send_error(msg["id"], "invalid_entity", "Not an entity ID")
         return
     active = {e for mode in ctl.modes for e in zones[mode]}
     if set(msg["entry_sensors"]) - active:

@@ -2901,6 +2901,8 @@ MUTATIONS = [
     ("Review 2026-12-14: Aufräumen: ein geplantes Schreiben legt Sensorstatistik und Batterie-Wächter wieder an", "__init__.py",
      "        if live is not None:\n            await live._store.async_remove()", "        if live is not None:\n            pass",
      "tests/test_remove_cleanup.py -k pending_write"),
+    ("Review 2026-12-14: save_zones nimmt Kennungen an, die das Backup ablehnt", "websocket_api.py",
+     "    if not _entity_ids_ok(named):", "    if False:", "tests/test_websocket.py -k refuses_ids"),
 ]
 
 

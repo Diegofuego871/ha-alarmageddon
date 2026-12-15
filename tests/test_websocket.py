@@ -140,6 +140,28 @@ async def test_save_zones_validation(hass: HomeAssistant, hass_ws_client) -> Non
     assert result["error"]["code"] == "not_found"
 
 
+async def test_save_zones_refuses_ids_a_backup_would_refuse(hass: HomeAssistant, hass_ws_client) -> None:
+    """
+    Eine Kennung, die keine Entität sein kann (Leerzeichen), lehnt save_zones ab wie das Backup (Review 2026-12-14, WS-6): bis 2.17.2 nahm es
+    sie an, danach scheiterte jedes Backup mit invalid_backup und der Optionsdialog warf. Das Panel sendet nur Kennungen aus Home Assistant.
+    """
+    entry = await setup_alarm(hass)
+    before = dict(entry.options)
+    odd = "binary_sensor.Fenster Bad"
+    for extra in (
+        {"zones": {"home": [odd], "away": [], "night": []}},
+        {"sensors": [WINDOW, odd]},
+        {"monitor_sensors": ["sensor.temp eratur"]},
+        {"sensor_options": {odd: {"always": True}}},
+        {"sensor_modes": {"home": {odd: {"always": True}}}},
+    ):
+        msg = {"zones": {"home": [WINDOW], "away": [], "night": []}, "entry_sensors": [], **extra}
+        result = await _ws(hass, hass_ws_client, type="alarmageddon/save_zones", entry_id=entry.entry_id, **msg)
+        assert not result["success"] and result["error"]["code"] == "invalid_entity", extra
+    await hass.async_block_till_done()
+    assert dict(entry.options) == before
+
+
 async def test_arm_and_disarm(hass: HomeAssistant, hass_ws_client, hass_admin_user) -> None:
     code_hash, salt = hash_code("1234")
     entry = await setup_alarm(hass, code_hash=code_hash, code_salt=salt)
