@@ -4,7 +4,7 @@ Stand: 2026-12-01, geprüft gegen `main` (Version 1.111.0, Commit `423a427`). Ke
 und die Mockups `docs/mockups/grundriss-v1/` sind die Grundlage für deine Entscheide.
 
 > **Stand: umgesetzt in 1.112.0 (2026-12-01).** Die Empfehlungen der Entscheide 1 bis 7 und 9 gelten so, wie sie hier stehen (Annahmen der
-> Prüfstelle; der Nutzer hat sie nicht einzeln bestätigt, siehe `docs/UEBERGABE-1.112.0.md`). Entscheide 8 und 10 (Anzeige für Nicht-Administratoren,
+> Prüfstelle; der Nutzer hat sie nicht einzeln bestätigt, siehe `docs/archive/UEBERGABE-1.112.0.md`). Entscheide 8 und 10 (Anzeige für Nicht-Administratoren,
 > Messwert-Sensoren) und Zoom und Lupe (4.6) sind **nicht** gebaut. Die drei Lieferungen aus Abschnitt 9 kamen in einer Version. **Abweichungen:** der
 > Bearbeitungsmodus ist ein grosses Fenster `#ag-planedit` auch am Computer (nicht die Liste, die sich an Ort und Stelle ersetzt); die Fusszeile
 > zählt die Änderungen, statt einen orangen Punkt zu zeigen; das Steuerkreuz kennt die Schritte 1, 5 und 20 und einen Schalter "Raster"; die Auswahl
