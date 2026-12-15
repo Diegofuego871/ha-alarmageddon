@@ -3050,6 +3050,36 @@ _COPIES: list[Copy] = []
 _MINE: list[Copy] = []
 
 
+def counter_checks(rows) -> list[str]:
+    """Testauswahlen der Gegenprobe: je Gruppe von Testdateien einmal die Vereinigung aller `-k` der Zeilen (Review 2026-12-14, DOCS-12).
+
+    Bis dahin lief nur die Auswahl der ersten Zeile ohne Mutation; scheiterte die Auswahl einer anderen Zeile schon so (wackelnder Test,
+    Test, der in der Kopie etwas Fehlendes braucht), galt sie als "erkannt", ohne etwas zu prüfen. Eine Zeile ohne `-k` nimmt die ganzen
+    Dateien. Mehr Tests als nötig zu wählen schadet nicht: ohne Mutation muss jeder bestehen.
+    """
+    groups: dict[tuple[str, ...], list[str] | None] = {}
+    for row in rows:
+        args = shlex.split(row[4])
+        expr = args[args.index("-k") + 1] if "-k" in args else None
+        files = tuple(sorted(arg for i, arg in enumerate(args) if not arg.startswith("-") and (i == 0 or args[i - 1] != "-k")))
+        if expr is None:
+            groups[files] = None
+        elif groups.get(files, []) is not None:
+            groups.setdefault(files, []).append(expr)
+    out = []
+    for files, exprs in groups.items():
+        selection = " ".join(shlex.quote(f) for f in files)
+        if exprs:
+            selection += " -k " + shlex.quote(" or ".join(f"({e})" for e in dict.fromkeys(exprs)))
+        out.append(selection)
+    return out
+
+
+def _plain(selection: str) -> tuple[str, int]:
+    """Eine Auswahl der Gegenprobe in der eigenen Kopie, ohne Mutation."""
+    return selection, run_tests(_MINE[0].root, selection, _MINE[0].log)
+
+
 def _take(slots) -> None:
     _MINE.append(_COPIES[slots.get()])
 
@@ -3095,26 +3125,26 @@ def main() -> int:
     killed, problems, measured = 0, len(pattern_problems), {}
     with tempfile.TemporaryDirectory(prefix="mutation-") as base:
         _COPIES[:] = [Copy(pathlib.Path(base), number) for number in range(count)]
-        # Gegenprobe: ohne Mutation müssen die Tests in der Kopie bestehen, sonst gälte jede Zeile als erkannt
-        if rows:
-            code = run_tests(_COPIES[0].root, rows[0][4], _COPIES[0].log)
-            if code != 0:
-                print(_COPIES[0].log.read_text(encoding="utf-8", errors="replace")[-3000:])
-                print(f"GEGENPROBE gescheitert (pytest {code}): die Tests bestehen in der Kopie schon ohne Mutation nicht")
-                return 1
         print(f"{len(rows)} Zeilen, {count} gleichzeitig", flush=True)
         cost = weights()
         order = sorted(enumerate(rows), key=lambda item: -cost[item[1][0]])  # die längsten zuerst: am Ende wartet niemand
+        checks = counter_checks(rows)
         if count > 1 and hasattr(os, "fork"):
             context = multiprocessing.get_context("fork")
             slots = context.Queue()
             for number in range(count):
                 slots.put(number)
             with context.Pool(count, initializer=_take, initargs=(slots,)) as pool:
+                # Gegenprobe: ohne Mutation müssen die Tests jeder Zeile in der Kopie bestehen, sonst gälte die Zeile als erkannt
+                failed = _counter_failed(pool.imap_unordered(_plain, checks, chunksize=1), checks, started)
+                if failed:
+                    return 1
                 results = pool.imap_unordered(_probe, order, chunksize=1)
                 outcome = list(_report(results, rows, measured))
         else:
             _MINE[:] = [_COPIES[0]]
+            if _counter_failed(map(_plain, checks), checks, started):
+                return 1
             outcome = list(_report(map(_probe, order), rows, measured))
     for detected in outcome:
         killed += detected
@@ -3124,6 +3154,18 @@ def main() -> int:
     if out:
         pathlib.Path(out).write_text(json.dumps({k: round(v, 2) for k, v in sorted(measured.items())}, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     return 1 if problems else 0
+
+
+def _counter_failed(results, checks, started) -> bool:
+    """Wertet die Gegenprobe aus; jede gescheiterte Auswahl steht mit dem Rückgabewert von pytest im Bericht."""
+    failed = [(selection, code) for selection, code in results if code != 0]
+    for selection, code in failed:
+        print(f"GEGENPROBE gescheitert (pytest {code}): {selection}")
+    if failed:
+        print("Die Tests bestehen in der Kopie schon ohne Mutation nicht; die Zeilen dazu würden ohne Prüfung als erkannt gelten.")
+    else:
+        print(f"Gegenprobe: {len(checks)} Testauswahlen bestehen ohne Mutation ({time.monotonic() - started:.0f} s)", flush=True)
+    return bool(failed)
 
 
 def _report(results, rows, measured):
