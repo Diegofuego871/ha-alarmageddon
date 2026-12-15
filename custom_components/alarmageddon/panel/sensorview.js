@@ -23,6 +23,8 @@ const SORT_DEFAULT = { events: { key: "time", dir: "desc" }, rules: { key: "name
 const STATE_ORDER = { out: 0, on: 1, off: 2 };
 const cmp = (a, b) => (typeof a === "number" && typeof b === "number" ? a - b : String(a ?? "").localeCompare(String(b ?? ""), undefined, { numeric: true, sensitivity: "base" }));
 
+const SV_KEEP = 60000; // geholte Zeiträume der Sensoransicht so lange gemerkt (wie WT_KEEP_RUNNING der Vorfall-Grafik)
+
 export class SensorView {
   constructor(host) {
     this.host = host;
@@ -34,6 +36,7 @@ export class SensorView {
     this.loading = false;
     this.error = null;
     this.seq = 0;
+    this.cache = new Map(); // geholte Zeiträume je Sensor, Reiter und Stunden: { at, res }
     this.resetList();
   }
 
@@ -109,6 +112,7 @@ export class SensorView {
     this.tab = this.measure ? "value" : "state";
     this.data = null;
     this.error = null;
+    this.cache.clear(); // jedes Öffnen zeigt den Stand von jetzt; gemerkt wird nur, solange das Fenster offen ist
     this.render();
     if (!this._bound) {
       // Schliessen (X, Esc): späte Antworten gehören nicht mehr zu einer offenen Ansicht
@@ -128,15 +132,28 @@ export class SensorView {
     this.id = null;
   }
 
-  async load() {
+  // Geholte Zeiträume bleiben SV_KEEP lang gemerkt (Review 2026-12-14, PVIEW-11, Regel "Ladeanzeige bei Grafiken"): der Wechsel des Zeitraums oder
+  // des Reiters und zurück fragt den Recorder nicht jedes Mal neu (30 Tage und 1 Jahr sind teure Abfragen). "Erneut versuchen" fragt immer.
+  async load(force = false) {
     if (!this.id || this.tab === "device") return;
     const seq = ++this.seq;
+    const key = `${this.id}|${this.tab}|${this.hours[this.tab]}`;
+    const kept = this.cache.get(key);
+    if (!force && kept && Date.now() - kept.at < SV_KEEP) {
+      this.data = kept.res;
+      if (kept.res?.since) this.since = { id: this.id, ...kept.res.since };
+      this.loading = false;
+      this.error = null;
+      this.render();
+      return;
+    }
     this.loading = true;
     this.error = null;
     this.render();
     try {
       const res = await this.host._hass.callWS({ type: "alarmageddon/sensor_history", entity_id: this.id, kind: this.tab, hours: this.hours[this.tab] });
       if (seq !== this.seq) return;
+      this.cache.set(key, { at: Date.now(), res });
       this.data = res;
       // Bleibt beim Wechsel auf Batterie oder Empfang erhalten: die Kachel "Verlauf" steht über allen Reitern
       if (res?.since) this.since = { id: this.id, ...res.since };
@@ -205,7 +222,7 @@ export class SensorView {
     } else if (act === "ha") {
       this.host._moreInfo(this.id);
     } else if (act === "retry") {
-      this.load();
+      this.load(true);
     } else if (act === "alarm") {
       // Zum Alarm im Protokoll: Fenster zu, Reiter "Protokoll", diesen Alarm aufgeklappt
       const id = el.dataset.id;

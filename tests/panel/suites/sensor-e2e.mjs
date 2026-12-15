@@ -96,6 +96,13 @@ for (const lang of ["de", "en"]) {
     await dlg("d.querySelector('.ag-sv-range [data-hours=\"168\"]').click(); return 1");
     await s.waitFor("const d=r.getElementById('ag-sensor'); return d.querySelector('.ag-sv-range .on')?.dataset.hours === '168' && d.querySelectorAll('.ag-sv-chart .sv-track').length === 7");
     check(`${tag}: Wechsel auf 7 Tage fragt den Server neu (168 Stunden) und zeigt eine Zeile je Tag`, JSON.stringify((await calls()).at(-1)) === JSON.stringify([DOOR, "state", 168]) && (await dlg("return d.querySelectorAll('.ag-sv-chart .sv-track').length")) === 7);
+    // Review 2026-12-14 (PVIEW-11): ein geholter Zeitraum ist kurz gemerkt: zurück auf 1 Tag und wieder auf 7 Tage fragt den Server nicht neu
+    const n7 = (await calls()).length;
+    await dlg("d.querySelector('.ag-sv-range [data-hours=\"24\"]').click(); return 1");
+    await s.waitFor("const d=r.getElementById('ag-sensor'); return d.querySelector('.ag-sv-range .on')?.dataset.hours === '24' && !!d.querySelector('.ag-sv-chart svg .sv-tick')");
+    await dlg("d.querySelector('.ag-sv-range [data-hours=\"168\"]').click(); return 1");
+    await s.waitFor("const d=r.getElementById('ag-sensor'); return d.querySelector('.ag-sv-range .on')?.dataset.hours === '168' && d.querySelectorAll('.ag-sv-chart .sv-track').length === 7");
+    check(`${tag}: zurück und wieder auf 7 Tage: kein neuer Abruf, die Grafik steht sofort da`, (await calls()).length === n7, JSON.stringify((await calls()).slice(n7)));
 
     // ----- Fest und scrollend -----
     const scroll = await dlg("const l=d.querySelector('.ag-sv-list'), f=d.querySelector('.ag-sv-fix'), th=d.querySelector('.ag-sv-table th'); const f0=f.getBoundingClientRect().top; const can=l.scrollHeight > l.clientHeight + 50; l.scrollTop=220; const lt=l.getBoundingClientRect().top; return { can, moved: l.scrollTop, fix: Math.abs(f.getBoundingClientRect().top - f0), th: Math.abs(th.getBoundingClientRect().top - lt), dlgScroll: d.scrollTop }");
