@@ -653,6 +653,12 @@ def test_a_backup_entry_that_is_too_big_is_dropped(monkeypatch: pytest.MonkeyPat
     assert [i["id"] for i in cs.valid_backup_sounds([big, small])] == ["custom_444444444444"]
 
 
+def test_a_backup_entry_without_a_name_gets_a_neutral_one() -> None:
+    """Review 2026-12-14 FILES-15: kein deutsches Wort fest im Code; Englisch ist die Grundsprache."""
+    item = {"id": "custom_555555555555", "name": "   ", "wav": "A" * 40}
+    assert cs.valid_backup_sounds([item])[0]["name"] == "Sound"
+
+
 async def test_the_backups_in_the_integration_keep_each_sound_once(hass: HomeAssistant, hass_client, hass_storage) -> None:
     await setup_alarm(hass)
     sound = (await (await upload(await hass_client(), "Haus", make_wav(1.0))).json())["sound"]

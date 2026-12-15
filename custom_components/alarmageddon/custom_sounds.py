@@ -462,7 +462,8 @@ def valid_backup_sounds(items: Any) -> list[dict[str, Any]]:
             continue
         if len(item["wav"]) > MAX_UPLOAD_BYTES * 4 // 3 + 16:
             continue
-        out.append({"id": item["id"], "name": " ".join(item["name"].split())[:MAX_CUSTOM_NAME] or "Ton", "wav": item["wav"]})
+        # Ein leerer Name wird zu "Sound": hier gibt es keine Sprache von Home Assistant, Englisch ist die Grundsprache (Review 2026-12-14, FILES-15)
+        out.append({"id": item["id"], "name": " ".join(item["name"].split())[:MAX_CUSTOM_NAME] or "Sound", "wav": item["wav"]})
     return out[:MAX_CUSTOM_SOUNDS]
 
 
