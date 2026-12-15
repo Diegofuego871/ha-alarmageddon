@@ -1252,6 +1252,7 @@
       return { presets: window.__presets, reset };
     }
     // 1.31.0: Anlage hinzufügen (Vorschau rechnet wie der Server: Umlaute vereinfacht, belegte IDs bekommen "_2")
+    const SIM_ACCENTS = ["ha", "sky", "ocean", "teal", "indigo", "pink", "green"]; // const.ACCENTS
     const newName = (raw) => {
       const name = String(raw || "").split(/\s+/).filter(Boolean).join(" ");
       if (!name) return [name, "name_required"];
@@ -1267,6 +1268,9 @@
       return { name, error, alarm_entity_id: error ? null : id };
     }
     if (msg.type === "alarmageddon/create_system") {
+      // Wie das Schema des Servers (Review 2026-12-14, S1-7): Name höchstens 60 Zeichen, nur bekannte Akzentfarben (nie eine ausgemusterte)
+      if (typeof msg.name !== "string" || msg.name.length > 60) throw err("invalid_format", "length of value must be at most 60");
+      if (msg.accent !== undefined && !SIM_ACCENTS.includes(msg.accent)) throw err("invalid_format", "value must be one of the accents");
       const [name, error] = newName(msg.name);
       if (error) throw err(error, error);
       if (window.__createFail) throw err("create_failed", "The alarm system could not be created");
@@ -1445,6 +1449,7 @@
       if (typeof msg.per_mode_settings === "boolean") sys.per_mode_settings = msg.per_mode_settings;
       if (typeof msg.always_enabled === "boolean") sys.always_enabled = msg.always_enabled;
       if (typeof msg.monitor_enabled === "boolean") sys.monitor_enabled = msg.monitor_enabled;
+      if (msg.accent !== undefined && !SIM_ACCENTS.includes(msg.accent)) throw err("invalid_format", "value must be one of the accents"); // wie vol.In(ACCENTS)
       if (msg.accent) sys.accent = msg.accent;
       if (typeof msg.plan_card === "boolean") sys.plan_card = msg.plan_card; // Freigabe des Plans (1.152.0)
       // Nachalarm (1.87.0) wie der Server: Schalter und Anzahl 1 bis 10
@@ -1518,7 +1523,8 @@
       return { ok: true };
     }
     if (msg.type === "alarmageddon/rename") {
-      const name = String(msg.name || "").trim();
+      if (typeof msg.name !== "string" || msg.name.length > 60) throw err("invalid_format", "length of value must be at most 60");
+      const name = String(msg.name || "").split(/\s+/).filter(Boolean).join(" "); // wie der Server: auch innere Leerzeichen zusammengefasst
       if (!name) throw err("name_required", "empty");
       if (window.__systems.some((x) => x.entry_id !== sys.entry_id && x.title.toLowerCase() === name.toLowerCase())) throw err("name_taken", "taken");
       window.__renames = (window.__renames || []).concat([{ entry_id: sys.entry_id, name, regenerate_ids: !!msg.regenerate_ids }]);
