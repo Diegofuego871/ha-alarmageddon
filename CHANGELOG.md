@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- **Testing one phone no longer skips the scheduled check of its recipient group.** If the test of a single phone was still running at a scheduled check time, the check of the whole group did not start and counted as done, so the other phones stayed unchecked for a whole cycle (for a monthly check, a month). Now the scheduled check of the whole group runs right after the test.
 - **The self-test reports a monitoring step that switches a siren.** Such a step, saved before 2.18.0, is skipped (monitoring never sounds an alarm); the self-test now names the rule and the step, with what to do, instead of skipping it silently.
 
 ## [2.18.0] - 2026-12-15

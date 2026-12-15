@@ -8,11 +8,13 @@ from __future__ import annotations
 
 import asyncio
 import logging
+from datetime import timedelta
 from typing import Any
 
 import pytest
 from homeassistant.core import HomeAssistant, ServiceCall
 from homeassistant.helpers import entity_registry as er
+from homeassistant.util import dt as dt_util
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.alarmageddon import delivery as dv
@@ -910,3 +912,39 @@ async def test_changing_only_the_stages_or_the_deadline_keeps_the_schedule(hass:
     check.groups[GROUP]["armed_from"] = "2026-11-01T00:00:00+00:00"
     await check.async_set_config(GROUP, {**MONTHLY, "stages": [1, 3], "fail_after": {"value": 5, "unit": "hours"}, "repeat": {"enabled": False, "count": 3}})
     assert check.groups[GROUP]["armed_from"] == "2026-11-01T00:00:00+00:00"
+
+
+async def test_testing_one_phone_never_counts_as_the_scheduled_check_of_the_group(hass: HomeAssistant) -> None:
+    """
+    2.18.2 (Entscheid des Nutzers 2026-12-15, Review SVC-6): läuft der Test nur eines Handys über eine Prüfzeit, startete die Prüfung der Gruppe nicht
+    (es lief schon etwas), und das Ende des Tests galt als bearbeitete Prüfzeit: die übrigen Handys blieben einen ganzen Rhythmus ungeprüft. Jetzt holt der
+    Zeitplan die Prüfung der ganzen Gruppe nach dem Test nach.
+    """
+    other = "notify.mobile_app_bert"
+    check, phone = await build(hass, members=[PHONE, other], rhythm="interval", every={"value": 1, "unit": "minutes"})
+    bert = Phone(hass, "bert")
+    group = check.groups[GROUP]
+    past = (dt_util.utcnow() - timedelta(minutes=3)).isoformat()
+    group["armed_from"] = group["done_slot"] = past  # eine Prüfzeit ist fällig
+    assert check.async_run(GROUP, PHONE) is None  # Test nur für Anna
+    check._tick()  # während des Tests: keine zweite Prüfung derselben Gruppe
+    assert bert.calls == []
+    await finish(hass, check)
+    check._tick()  # danach: die Prüfung der ganzen Gruppe läuft
+    assert GROUP in check._runs
+    await finish(hass, check)
+    assert bert.calls, "Bert wurde nie geprüft"
+
+
+async def test_a_test_of_the_whole_group_still_counts_as_its_check(hass: HomeAssistant) -> None:
+    """Gegenprobe: ein Test der ganzen Gruppe prüft alle Handys; danach folgt nicht gleich noch eine Prüfung."""
+    other = "notify.mobile_app_bert"
+    check, _phone = await build(hass, members=[PHONE, other], rhythm="interval", every={"value": 1, "unit": "minutes"})
+    Phone(hass, "bert")
+    group = check.groups[GROUP]
+    past = (dt_util.utcnow() - timedelta(minutes=3)).isoformat()
+    group["armed_from"] = group["done_slot"] = past
+    assert check.async_run(GROUP) is None
+    await finish(hass, check)
+    check._tick()
+    assert GROUP not in check._runs

@@ -332,7 +332,10 @@ class DeliveryCheck:
             group["last_run"] = dt_util.utcnow().isoformat()
             # Die Zeiten, die während der Prüfung verstrichen, gelten als bearbeitet: nie eine Prüfung gleich hinter der anderen. Seit 1.189.0 bei jedem Rhythmus (vorher nur beim
             # eigenen Abstand): mit einer Frist länger als der Abstand (bis 365 Tage) meldete der Selbsttest nach einer langen Prüfung sonst die übersprungenen Zeiten als überfällig
-            group["done_slot"] = group["last_run"]
+            # Der Test nur eines Geräts prüft die übrigen nicht: er bearbeitet nie eine Prüfzeit der Gruppe (2.18.2, Entscheid des Nutzers 2026-12-15, Review
+            # SVC-6). Lief er über eine Prüfzeit, holt der Zeitplan die Prüfung der ganzen Gruppe danach nach (höchstens DELIVERY_MAX_LATE später)
+            if only is None:
+                group["done_slot"] = group["last_run"]
             self._save()
             self._changed()
 

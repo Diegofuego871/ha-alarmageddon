@@ -3027,6 +3027,9 @@ MUTATIONS = [
     ("2.18.0: ein älterer Schritt der Überwachung mit Sirene wird still übersprungen (kein Befund im Selbsttest)", "selftest.py",
      "                        if _touches_siren(step):\n", "                        if False:\n",
      "tests/test_selftest.py -k older_monitoring_step_with_a_siren"),
+    ("SVC-6: der Test nur eines Handys gilt als bearbeitete Prüfzeit der Gruppe (die übrigen Handys bleiben ungeprüft)", "delivery.py",
+     "            if only is None:\n                group[\"done_slot\"] = group[\"last_run\"]", "            if True:\n                group[\"done_slot\"] = group[\"last_run\"]",
+     "tests/test_delivery.py -k never_counts_as_the_scheduled"),
 ]
 
 
