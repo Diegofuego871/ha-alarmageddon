@@ -1,0 +1,103 @@
+"""
+Regeln vollständig (Review 2026-12-14, DOCS-1): `CLAUDE.md` ist seit der Aufteilung ein Kern, die Regeln je Thema stehen wörtlich in
+`docs/rules/*.md`. Beim Umordnen darf keine Regel verloren gehen oder sich still ändern: jeder Satz der früheren `CLAUDE.md`
+(`docs/archive/CLAUDE-2026-12-14.md`, im Repository, weil die CI nur flach auscheckt und die Mutationsprobe ohne `.git` arbeitet) steht
+wörtlich in `CLAUDE.md` oder in einer Datei unter `docs/rules/`. Wo eine Regel bewusst berichtigt wurde, steht der alte Satz mit Kennung und
+Grund in `CHANGED`; ein Eintrag dort muss genau einen alten Satz treffen, der tatsächlich fehlt (sonst ist er veraltet).
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+import re
+
+ROOT = Path(__file__).resolve().parents[1]
+BASELINE = ROOT / "docs" / "archive" / "CLAUDE-2026-12-14.md"
+RULES = ROOT / "docs" / "rules"
+CORE_MAX_LINES = 300
+CORE_MAX_BYTES = 40_000
+MIN_FRAGMENT = 40  # kürzere Stücke ("Tests in `x`.") träfen fast überall, sie hängen am Satz davor
+
+# Bewusst geänderte Sätze: Anfang des alten Satzes (nach dem Normalisieren) -> Kennung und Grund
+CHANGED: dict[str, str] = {}
+
+
+def _units(text: str) -> list[str]:
+    """Absätze, Überschriften und Listenpunkte (mit Folgezeilen) als je eine Zeile, Leerraum zusammengefasst, ohne Markdown-Zeichen am Anfang."""
+    units: list[str] = []
+    current: list[str] = []
+    for line in text.split("\n"):
+        starts = re.match(r"^(#+ |- |> |\d+\. )", line) is not None
+        if not line.strip() or starts:
+            if current:
+                units.append(" ".join(current))
+            current = []
+        if line.strip():
+            current.append(re.sub(r"^(#+ |- |> |\d+\. )", "", line).strip())
+    if current:
+        units.append(" ".join(current))
+    return [re.sub(r"\s+", " ", u).strip() for u in units if u.strip()]
+
+
+def _sentences(unit: str) -> list[str]:
+    """Sätze eines Absatzes; zu kurze Stücke hängen am Satz davor (sonst träfen sie zufällig, etwa nach "z. B." oder "Std.")."""
+    parts = re.split(r"(?<=[.!?])\s+(?=[A-ZÄÖÜ\"*(`])", unit)
+    out: list[str] = []
+    for part in parts:
+        if out and len(part) < MIN_FRAGMENT:
+            out[-1] = f"{out[-1]} {part}"
+        else:
+            out.append(part)
+    if len(out) > 1 and len(out[0]) < MIN_FRAGMENT:
+        out[1] = f"{out[0]} {out[1]}"
+        out.pop(0)
+    return out
+
+
+def _baseline() -> str:
+    text = BASELINE.read_text(encoding="utf-8")
+    return text.split("Ende des Vermerks -->\n", 1)[1]
+
+
+def _now() -> str:
+    files = [ROOT / "CLAUDE.md", *sorted(RULES.glob("*.md"))]
+    return "\n".join(u for f in files for u in _units(f.read_text(encoding="utf-8")))
+
+
+def missing_sentences(baseline: str, now: str) -> list[str]:
+    return [s for unit in _units(baseline) for s in _sentences(unit) if s not in now]
+
+
+def test_no_rule_of_the_former_claude_md_is_lost() -> None:
+    missing = missing_sentences(_baseline(), _now())
+    unexplained = [s for s in missing if not any(s.startswith(key) for key in CHANGED)]
+    assert unexplained == [], "Sätze ohne Platz in CLAUDE.md oder docs/rules/*.md:\n" + "\n\n".join(unexplained[:10])
+
+
+def test_every_listed_change_names_exactly_one_missing_sentence() -> None:
+    old = [s for unit in _units(_baseline()) for s in _sentences(unit)]
+    missing = set(missing_sentences(_baseline(), _now()))
+    for key, why in CHANGED.items():
+        hits = [s for s in old if s.startswith(key)]
+        assert len(hits) == 1, (key, why, len(hits))
+        assert hits[0] in missing, f"steht unverändert da, Eintrag entfernen: {key}"
+
+
+def test_the_check_notices_a_lost_sentence() -> None:
+    """Gegenprobe: fehlt ein Satz in den Regeln, meldet die Prüfung ihn."""
+    now = _now()
+    sentence = "Deaktivieren per Push-Aktion ist standardmässig aus."
+    assert sentence in now
+    assert missing_sentences(f"- {sentence}\n", now.replace(sentence, "")) == [sentence]
+
+
+def test_the_core_stays_small_and_lists_every_rules_file() -> None:
+    core = (ROOT / "CLAUDE.md").read_text(encoding="utf-8")
+    assert len(core.splitlines()) < CORE_MAX_LINES
+    assert len(core.encode("utf-8")) < CORE_MAX_BYTES
+    files = sorted(p.name for p in RULES.glob("*.md"))
+    assert files, "docs/rules/ fehlt"
+    for name in files:
+        assert f"`docs/rules/{name}`" in core, f"{name} fehlt in der Liste im Kern"
+    for name in re.findall(r"`docs/rules/([\w-]+\.md)`", core):
+        assert name in files, f"Kern nennt {name}, die Datei fehlt"
