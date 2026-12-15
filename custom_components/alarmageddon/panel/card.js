@@ -334,6 +334,9 @@ class AlarmageddonCard extends AlarmageddonCardBase {
     }
     if (act !== "mode") return;
     const mode = el.dataset.mode;
+    // Wie im Panel (Review 2026-12-14, PSHELL-2): der Modus, in dem die Anlage schon ruht, ist kein Befehl (kein Code-Fenster für "Aus" bei
+    // deaktivierter Anlage); Deaktivieren in Verzögerung oder Alarm geht immer hinaus
+    if ((st.state === "disarmed" && mode === "off") || st.state === `armed_${mode}`) return;
     const service = mode === "off" ? "alarm_disarm" : ARM_SERVICE[mode];
     const call = (code) => hass.callService("alarm_control_panel", service, { entity_id: id, ...(code ? { code } : {}) });
     // Wechsel des Modus einer scharfen (oder scharf werdenden) Anlage verlangt den Code (1.87.0, wie controller.async_arm), abschaltbar seit

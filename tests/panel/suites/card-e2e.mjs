@@ -108,6 +108,11 @@ for (const lang of ["de", "en"]) {
       await s.page.keyboard.type("1234");
       await s.page.keyboard.press("Enter");
       check(`${tag}: richtiger Code: alarm_disarm mit Code, Fenster zu, deaktiviert`, await s.waitFor(`const r=root(0); return !r.querySelector('dialog.ag-dlg')?.open && r.querySelector('.ag-sys-state').textContent === '${t.disarmed}'`) && await s.ev("const c=window.__calls.at(-1); return c.service === 'alarm_disarm' && c.data.code === '1234'"));
+      // Review 2026-12-14 (PSHELL-2): "Aus" bei deaktivierter Anlage ist kein Befehl: kein Code-Fenster, kein Aufruf
+      const nOff = await s.ev("return window.__calls.length");
+      await s.tap('.ag-seg [data-mode="off"]');
+      await s.page.waitForTimeout(300);
+      check(`${tag}: "Aus" bei deaktivierter Anlage: kein Code-Fenster, kein Aufruf`, await s.ev(`return !root(0).querySelector('dialog.ag-dlg')?.open && window.__calls.length === ${nOff}`));
       check(`${tag}: der Code bleibt nach dem Schliessen nirgends stehen`, await s.ev("const d=root(0).querySelector('dialog.ag-dlg'); return !d || [...d.querySelectorAll('input')].every((i) => i.value === '')"));
       // Quittieren verlangt den Code (Einstellung der Anlage)
       await s.page.evaluate(() => window.__setState("alarm_control_panel.wohnung", "triggered", { arm_mode: "away", triggered_by: "binary_sensor.haustuer" }));

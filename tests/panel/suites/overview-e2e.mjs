@@ -130,5 +130,24 @@ for (const mobile of [false, true]) {
   check(`${mobile ? "Handy" : "Desktop"}: kein Plus zum Hinzufügen in der Übersicht (nur unter Konfig., 2.14.0), kein Knopf "Integration in HA öffnen"`, await m.ev("return !!r.querySelector('.ag-headsys .ag-grow') && !r.querySelector('.ag-head [data-act=\"add\"]') && !r.querySelector('[data-act=\"open-ha\"]')"));
   await m.ctx.close();
 }
+// Review 2026-12-14 (PSHELL-2): ein Tipp auf den Modus, in dem die Anlage schon ruht, ist kein Befehl (bei "Aus" kein Code-Fenster, nichts zählt zur
+// Sperre); Deaktivieren während der Eingangsverzögerung geht immer hinaus
+for (const mobile of [false, true]) {
+  const tag = `Modus antippen/${mobile ? "Handy" : "Computer"}`;
+  const s = await open(browser, { mobile, lang: "de" });
+  const arms = () => s.sim("return window.__calls.filter((c) => c.type === 'alarmageddon/arm').length");
+  await s.waitFor("return !!r.querySelector('[data-act=\"mode\"][data-entry=\"e_haus\"][data-mode=\"away\"].on')");
+  const n0 = await arms();
+  await s.ev("r.querySelector('[data-act=\"mode\"][data-entry=\"e_haus\"][data-mode=\"away\"]').click(); return 1");
+  await s.ev("r.querySelector('[data-act=\"mode\"][data-entry=\"e_garage\"][data-mode=\"off\"]').click(); return 1");
+  await s.page.waitForTimeout(400);
+  check(`${tag}: scharf "Abwesend" und deaktiviert "Aus" angetippt: kein Aufruf, kein Code-Fenster`, (await arms()) === n0 && await s.ev("return !r.getElementById('ag-code').open"), String(await arms()));
+  await s.sim("window.__setState('alarm_control_panel.haus', 'pending', { arm_mode: 'away', deadline: new Date(Date.now() + 30000).toISOString() }); return 1");
+  await s.waitFor("return !!r.querySelector('[data-act=\"mode\"][data-entry=\"e_haus\"][data-mode=\"off\"]')");
+  await s.page.waitForTimeout(300);
+  await s.ev("r.querySelector('[data-act=\"mode\"][data-entry=\"e_haus\"][data-mode=\"off\"]').click(); return 1");
+  check(`${tag}: Deaktivieren in der Eingangsverzögerung geht hinaus (Aufruf oder Code-Fenster)`, await s.waitFor(`return r.getElementById('ag-code').open || window.parent.__calls.filter((c) => c.type === 'alarmageddon/arm').length > ${n0}`, 4000));
+  await s.ctx.close();
+}
 await browser.close();
 done();

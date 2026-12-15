@@ -2706,6 +2706,11 @@ class AlarmageddonPanel extends HTMLElement {
     if (act === "ack") {
       this._ack(el.dataset.entry);
     } else if (act === "mode") {
+      // Der Modus, in dem die Anlage schon ruht (deaktiviert, scharf), ist kein Befehl (Review 2026-12-14, PSHELL-2: ein Tipp auf das gewählte "Aus"
+      // fragte nach dem Code, ein falscher zählte zur Sperre). Gemessen am echten Zustand, nie an der Kapsel: Deaktivieren in Verzögerung oder Alarm
+      // geht immer hinaus
+      const live = this._state(this._system(el.dataset.entry)?.entity_id)?.state;
+      if ((live === "disarmed" && el.dataset.mode === "off") || (ARMED[live] && ARMED[live] === el.dataset.mode)) return true;
       const seg = el.closest(".ag-seg");
       if (seg && !el.classList.contains("on")) {
         // Kapsel sofort zum gewählten Knopf: Rückmeldung ohne auf HA zu warten
