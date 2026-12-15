@@ -178,5 +178,21 @@ for (const mobile of [false, true]) {
   check("keine Fehler im Browser", s.errors.length === 0, s.errors.join(" | "));
   await s.ctx.close();
 }
+// Review 2026-12-14 (PSHELL-3): die gemerkte Ansicht dieses Geräts trägt ihren Zeitstempel; eine ältere Ansicht von Home Assistant überschreibt eine
+// neuere lokale nie, die neuere geht an Home Assistant
+{
+  const s0 = await open(browser, { lang: "de" });
+  const local = await s0.ev("const d=r.host.list._data(); d.updated = Date.now() - 60000; d.desktop = { ...d.desktop, layout: 'cards' }; return d");
+  await s0.ctx.close();
+  const s = await open(browser, { lang: "de", prefs: { "@alarmageddon_view": JSON.stringify(local) } });
+  await s.waitFor("return r.host.list.remoteLoaded === true", 5000);
+  check("lokale Ansicht: ihr Zeitstempel gilt (nicht 0) und geht an Home Assistant", await s.waitFor(`return r.host.list.viewUpdated === ${local.updated} && window.parent.__userData?.alarmageddon_view?.updated === ${local.updated}`, 5000), await s.ev("return r.host.list.viewUpdated"));
+  const older = { ...local, updated: local.updated - 30000, desktop: { ...local.desktop, layout: "list" } };
+  await s.sim(`window.__userData = { alarmageddon_view: ${JSON.stringify(older)} }; return 1`);
+  await s.ev("r.host.list.remoteLoaded = false; return r.host.list.loadRemote().then(() => 1)");
+  check("ältere Ansicht von Home Assistant überschreibt die neuere lokale nicht; die lokale geht hinüber", await s.waitFor(`return r.host.list.views.desktop.layout === 'cards' && window.parent.__userData.alarmageddon_view.updated === ${local.updated}`, 5000),
+    await s.ev("return JSON.stringify({ l: r.host.list.views.desktop.layout, u: r.host.list.viewUpdated })"));
+  await s.ctx.close();
+}
 await browser.close();
 done();

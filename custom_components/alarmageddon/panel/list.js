@@ -2,7 +2,7 @@
 // Sortierung; zeigt Zustand, Batterie, Empfang, Firmware und mehr. Ansicht pro Browser gemerkt (localStorage).
 
 const V = new URL(import.meta.url).search;
-const { ic, esc, txt, DC, GONE, TYPES, chapter, iconTitle, PLAN_GLOWS, lockView, rowIcon } = await import(`./common.js${V}`);
+const { ic, esc, txt, DC, GONE, TYPES, chapter, iconTitle, PLAN_GLOWS, lockView, rowIcon, errText } = await import(`./common.js${V}`);
 
 const COLUMNS = ["area", "systems", "state", "battery", "forecast", "signal", "firmware", "model", "integration", "changed"];
 // Ansicht je Gerätetyp (wie Device Panel): Desktop und Handy haben eigene Spalten (Liste), Angaben (Karten), Gruppierung und Sortierung.
@@ -78,8 +78,10 @@ export class ListUi {
     this.sys = "";
     this.area = "";
     this.type = ""; // Filter nach Sensorart (Tür, Fenster, Bewegung …)
-    this.views = this._loadViews();
+    // Erst auf 0, dann laden: _loadViews setzt den Zeitstempel der lokalen Kopie (Review 2026-12-14, PSHELL-3: in umgekehrter Reihenfolge war er immer 0,
+    // und eine ältere Ansicht von Home Assistant überschrieb eine neuere lokale)
     this.viewUpdated = 0;
+    this.views = this._loadViews();
   }
 
   _t(key, vars) {
@@ -175,7 +177,8 @@ export class ListUi {
         /* siehe _saveView */
       }
       this.host._renderList?.();
-    } else if (!value || this.viewDirty) {
+    } else {
+      // Nichts bei Home Assistant, ungespeichert oder die lokale Kopie ist neuer: sie geht an Home Assistant (wie oben beschrieben)
       this._saveRemote();
     }
   }
@@ -583,7 +586,7 @@ export class ListUi {
       await h._fetch(); // die Namen kommen vom Server: Liste, Karten und Kacheln zeichnen danach neu
     } catch (err) {
       if (h._data) h._data.display = before;
-      h._toast(h._t("saveFailed", { message: String(err?.message || err?.code || err) }));
+      h._toast(h._t("saveFailed", { message: errText(err) })); // wie überall (PSHELL-14: ein Objekt ohne message zeigte "[object Object]")
     } finally {
       this.namesBusy = false;
       this._redrawView();
