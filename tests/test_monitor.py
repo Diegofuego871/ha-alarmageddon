@@ -9,6 +9,7 @@ import pytest
 import voluptuous as vol
 from homeassistant.components.alarm_control_panel import AlarmControlPanelState
 from homeassistant.core import HomeAssistant, ServiceCall
+from homeassistant.util import dt as dt_util
 from pytest_homeassistant_custom_component.common import MockConfigEntry, async_fire_time_changed, async_mock_service
 
 from custom_components.alarmageddon import monitor as monitor_module
@@ -516,6 +517,46 @@ async def test_restart_keeps_state_in_the_store(hass: HomeAssistant, hass_storag
     assert await hass.config_entries.async_setup(entry.entry_id)
     await settle(hass)
     assert len(pushes) == 2 and pushes[1].data["title"].startswith("✅")
+
+
+async def test_reload_right_after_the_recovery_reports_it_once(hass: HomeAssistant, freezer) -> None:
+    """
+    Neuladen innert einer Sekunde nach "wieder in Ordnung" (jedes Speichern im Panel): die Ablage nennt die Regel noch als laufend, gelesen wird
+    sie aber nur nach einem Neustart (Review 2026-12-14, SIDE-3; bis 2.17.x kam die Rückkehr ein zweites Mal).
+    """
+    entry, pushes = await _setup(hass, [_rule(_value(), hold=0)])
+    await set_temp(hass, "12")
+    await tick(hass, freezer, 5)  # laufend, Ablage geschrieben
+    await set_temp(hass, "5")
+    assert len(pushes) == 2
+    await hass.config_entries.async_reload(entry.entry_id)
+    await settle(hass)
+    assert len(pushes) == 2
+
+
+async def test_a_failed_first_start_still_reads_the_store_later(hass: HomeAssistant, hass_storage, monkeypatch) -> None:
+    """Scheitert das Lesen der Ablage, liest ein späteres Neuladen sie noch: der Vermerk "gelesen" steht erst nach gelungenem Lesen."""
+    entry, pushes = await _setup(hass, [_rule(_value(), hold=0)])
+    key = f"{MONITOR_STORE_KEY}.{entry.entry_id}"
+    since = dt_util.utcnow().isoformat()
+    assert await hass.config_entries.async_unload(entry.entry_id)
+    hass.data[DATA_MONITOR].pop(entry.entry_id, None)  # wie ein Neustart
+    hass_storage[key] = {"version": 1, "key": key, "data": {"m1": {"since": since, "last": since, "entity": TEMP}}}
+    real = monitor_module._store
+
+    class Broken:
+        async def async_load(self) -> None:
+            raise OSError("kaputt")
+
+    monkeypatch.setattr(monitor_module, "_store", lambda *_a: Broken())
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await settle(hass)
+    assert entry.entry_id not in hass.data[DATA_MONITOR]
+    monkeypatch.setattr(monitor_module, "_store", real)
+    await hass.config_entries.async_reload(entry.entry_id)
+    await settle(hass)
+    # Die Ablage ist gelesen: die Regel lief vor dem Neustart, der Wert ist wieder in Ordnung
+    assert len(pushes) == 1 and pushes[0].data["title"].startswith("✅")
 
 
 async def test_deleted_rule_is_forgotten(hass: HomeAssistant) -> None:

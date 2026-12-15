@@ -210,8 +210,9 @@ class MonitorEngine:
         self._notifier = notifier
         self._store = _store(hass, entry.entry_id)
         # Laufende Regeln: id -> {"since": ISO-Zeit, "last": ISO-Zeit der letzten Meldung, "entity": Sensor, der sie ausgelöst hat}. Der Speicher im
-        # Arbeitsspeicher übersteht das Neuladen der Anlage (jede gespeicherte Änderung lädt sie neu), die Ablage den Neustart.
-        self._active: dict[str, dict[str, Any]] = hass.data.setdefault(DATA_MONITOR, {}).setdefault(entry.entry_id, {})
+        # Arbeitsspeicher übersteht das Neuladen der Anlage (jede gespeicherte Änderung lädt sie neu), die Ablage den Neustart. Eingetragen wird
+        # er erst, wenn die Ablage gelesen ist (async_start): der Eintrag ist der Vermerk "nach dem Start gelesen" (Review 2026-12-14, SIDE-3)
+        self._active: dict[str, dict[str, Any]] = hass.data.setdefault(DATA_MONITOR, {}).get(entry.entry_id, {})
         self._unsubs: list[CALLBACK_TYPE] = []
         self._holds: dict[str, CALLBACK_TYPE] = {}
         self._reminders: dict[str, CALLBACK_TYPE] = {}
@@ -230,11 +231,17 @@ class MonitorEngine:
     # -- Lebenszyklus --
 
     async def async_start(self) -> None:
-        saved = await self._store.async_load()
-        if isinstance(saved, dict) and not self._active:
-            for rid, item in saved.items():
-                if isinstance(item, dict) and isinstance(item.get("since"), str):
-                    self._active[rid] = {"since": item["since"], "last": item.get("last") or item["since"], "entity": item.get("entity", "")}
+        known = self.hass.data.setdefault(DATA_MONITOR, {})
+        if self.entry.entry_id not in known:
+            # Nur nach einem Neustart (oder wenn das Lesen beim ersten Start scheiterte). Beim Neuladen gilt der Arbeitsspeicher, auch wenn er leer
+            # ist: die Ablage schreibt verzögert und nannte kurz nach "wieder in Ordnung" die Regel noch als laufend, die Rückkehr kam bis 2.17.x
+            # ein zweites Mal
+            saved = await self._store.async_load()
+            if isinstance(saved, dict):
+                for rid, item in saved.items():
+                    if isinstance(item, dict) and isinstance(item.get("since"), str):
+                        self._active[rid] = {"since": item["since"], "last": item.get("last") or item["since"], "entity": item.get("entity", "")}
+            known[self.entry.entry_id] = self._active
         rules = self.rules
         ids = {r.get("id") for r in rules}
         if any(rid not in ids for rid in self._active):

@@ -2931,6 +2931,11 @@ MUTATIONS = [
     ("Review 2026-12-14 R2: eigene Empfänger der Art Alarm ersetzen die Alarm-Empfänger bei den Knöpfen", "notify.py",
      '        out = [*self.cfg["alarm_targets"], *self._targets("triggered")]\n', '        out = list(self._targets("triggered"))\n',
      "tests/test_push_targets.py -k own_recipients_of_the_alarm"),
+    ("Review 2026-12-14 R2: Neuladen kurz nach \"wieder in Ordnung\" liest die alte Ablage und meldet die Rückkehr doppelt", "monitor.py",
+     "        if self.entry.entry_id not in known:\n", "        if True:\n", "tests/test_monitor.py -k right_after_the_recovery"),
+    ("Review 2026-12-14 R2: Überwachung: der Vermerk \"Ablage gelesen\" steht schon vor dem Lesen", "monitor.py",
+     "hass.data.setdefault(DATA_MONITOR, {}).get(entry.entry_id, {})", "hass.data.setdefault(DATA_MONITOR, {}).setdefault(entry.entry_id, {})",
+     "tests/test_monitor.py -k failed_first_start"),
 ]
 
 
