@@ -51,8 +51,6 @@ for (const lang of ["de", "en"]) {
 }
 // "Bewegung reduzieren": keine Animation, die Kapsel steht sofort am Ziel
 {
-  const ctx = await browser.newContext({ viewport: { width: 1400, height: 950 }, reducedMotion: "reduce" });
-  await ctx.close();
   const s = await open(browser, { mobile: false, lang: "de", tab: "config" });
   await s.page.emulateMedia({ reducedMotion: "reduce" });
   await s.page.waitForTimeout(300);
