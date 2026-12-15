@@ -7,7 +7,17 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.20.0] - 2026-12-15
+
+Includes the changes from 2.19.1.
+
+### Added
+
+- **"Save" in "Edit 3D model"** (wish of the user): saves the plan with the changes made in the window right away, without closing it, so you can save in between and carry on. "Apply" and "Cancel" stay as they are. On the phone the button shows only the floppy disk.
+
 ## [2.19.1] - 2026-12-15
+
+Not released; included in 2.20.0.
 
 ### Fixed
 
@@ -4435,7 +4445,7 @@ First pre-release: the alarm core with Apple HomeKit support. The graphical setu
 - **Restart:** state, delays and alarm continue after a restart or when the options change. An entry delay that ran out during the restart becomes an alarm. A sensor that comes back from "unavailable" as open does not trigger.
 - **Languages:** English and German.
 
-[2.19.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.19.1
+[2.20.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.20.0
 [2.19.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.19.0
 [2.18.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.18.1
 [2.17.3]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.17.3

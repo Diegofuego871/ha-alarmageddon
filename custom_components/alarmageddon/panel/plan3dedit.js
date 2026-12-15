@@ -163,18 +163,48 @@ export class Plan3dEditUi {
     this.render();
   }
 
-  apply() {
+  // Den Entwurf dieses Fensters als einen Schritt in den Plan-Editor legen (nichts gespeichert)
+  _handOver() {
     const f = this.floor();
-    if (!f) return this.close();
-    if (this.dirty()) {
-      const next = JSON.parse(json(this.draft));
-      this.host.planEdit._m3edit(f, (m) => {
-        for (const key of Object.keys(m)) delete m[key];
-        Object.assign(m, next);
-      });
-      this.host.planEdit.render();
-    }
+    if (!f || !this.dirty()) return;
+    const next = JSON.parse(json(this.draft));
+    this.host.planEdit._m3edit(f, (m) => {
+      for (const key of Object.keys(m)) delete m[key];
+      Object.assign(m, next);
+    });
+    this.host.planEdit.render();
+  }
+
+  apply() {
+    if (!this.floor()) return this.close();
+    this._handOver();
     this.close();
+  }
+
+  // Zwischenspeichern (2.20.0, Wunsch des Nutzers 2026-12-15): wie "Übernehmen" und dann "Speichern" des Plan-Editors, aber das Fenster bleibt offen
+  // und arbeitet auf dem gespeicherten Stand weiter. Scheitert das Speichern, bleibt alles, wie es war; den Grund nennt der Plan-Editor
+  async save() {
+    const pe = this.host.planEdit;
+    if (this.saving || !this.floor()) return;
+    this.saving = true;
+    this._paintFoot();
+    try {
+      this._handOver();
+      const ok = await pe.save({ stay: true });
+      if (ok) {
+        this.base = json(this.draft);
+        this.undo = [];
+        this.redo = [];
+      } else if (pe.error || pe.conflict) this.host._toast(pe.conflict ? this._t("plConflictTitle") : pe.error);
+    } finally {
+      this.saving = false;
+      this.render();
+    }
+  }
+
+  _paintFoot() {
+    const foot = this.dlg?.querySelector('[data-p3-part="foot"]');
+    if (foot) foot.innerHTML = this._footHtml();
   }
 
   async cancel() {
@@ -250,7 +280,10 @@ export class Plan3dEditUi {
       [["ag-pl-cnt ag-t2", this._t("plNoChanges")], ["ag-pl-cnt dirty", this._t("plChanges1")], ["ag-pl-cnt dirty", this._t("plChangesN", { count: 88 })]]);
     const undo = `<button class="ag-btn ag-undobtn" data-p3="undo" title="${t("plUndo")}" aria-label="${t("plUndo")}" ${this.undo.length ? "" : "disabled"}>${ic("undo", 18)}${this.narrow ? "" : t("plUndo")}</button>
       <button class="ag-btn ag-undobtn" data-p3="redo" title="${t("plRedo")}" aria-label="${t("plRedo")}" ${this.redo.length ? "" : "disabled"}><span style="display:grid;transform:scaleX(-1)">${ic("undo", 18)}</span>${this.narrow ? "" : t("plRedo")}</button>`;
-    return `${left}${undo}<span class="ag-grow"></span><span class="ag-pl-fbtns"><button class="ag-btn" data-p3="cancel">${t(this.dirty() ? "cancel" : "close")}</button>
+    // "Speichern" (2.20.0): speichert den Plan mit den Änderungen hier, das Fenster bleibt offen; frei, sobald hier oder im Plan-Editor etwas offen ist
+    const pending = this.dirty() || this.host.planEdit.dirty();
+    return `${left}${undo}<span class="ag-grow"></span><span class="ag-pl-fbtns"><button class="ag-btn" data-p3="save" title="${t("save")}" aria-label="${t("save")}" ${pending && !this.saving && !this.host.planEdit.conflict ? "" : "disabled"}>${ic("floppy", 18)}${this.narrow ? "" : t("save")}</button>
+      <button class="ag-btn" data-p3="cancel">${t(this.dirty() ? "cancel" : "close")}</button>
       <button class="ag-btn primary" data-p3="apply" ${this.dirty() ? "" : "disabled"}>${ic("check", 18)}${t("p3Apply")}</button></span>`;
   }
 
@@ -1735,6 +1768,9 @@ export class Plan3dEditUi {
         return true;
       case "apply":
         this.apply();
+        return true;
+      case "save":
+        this.save();
         return true;
       case "sel-scope":
         if (s?.type === "piece") this.sel = { ...s, whole: !s.whole };

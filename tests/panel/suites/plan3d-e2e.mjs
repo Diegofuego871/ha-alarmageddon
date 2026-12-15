@@ -1237,6 +1237,26 @@ for (const mobile of [false, true]) {
   check(`${tag}: Fenster: die Karte bleibt bei jedem Tipp an ihrer Stelle`, jumps.length >= 7 && jumps.every((d) => Math.abs(d) <= 2), J(jumps));
   await s.tap('[data-p3="thin"][data-v="1"]');
   check(`${tag}: Fenster: "Auch dünne Linien" rechnet ein eigenes Modell`, (await ed()).draft.thin === true && (await s.waitFor("return r.host.plan3dEdit.geoState()==='ready'", 8000)));
+  // "Speichern" im Fenster (2.20.0, Wunsch des Nutzers 2026-12-15): speichert den Plan mit den Änderungen hier, das Fenster bleibt offen, danach
+  // "Keine Änderungen" hier und im Plan-Editor; die drei Knöpfe der Fusszeile passen nebeneinander (auch am Handy)
+  {
+    const foot = await s.ev("const b = [...r.querySelectorAll('#ag-pl3d .ag-pl-fbtns .ag-btn')]; const d = r.getElementById('ag-pl3d').getBoundingClientRect(); return { n: b.length, keys: b.map((x) => x.dataset.p3), fit: b.every((x) => { const q = x.getBoundingClientRect(); return q.left >= d.left && q.right <= d.right + 1 && x.scrollWidth <= x.clientWidth + 1; }), saveOn: !r.querySelector('#ag-pl3d [data-p3=\"save\"]').disabled }");
+    check(`${tag}: Fenster: Fusszeile mit "Speichern", "Abbrechen", "Übernehmen", alle passen, "Speichern" frei bei Änderungen`, foot.n === 3 && J(foot.keys) === J(["save", "cancel", "apply"]) && foot.fit && foot.saveOn, J(foot));
+    await s.sim("window.__planSaved = null; return 1");
+    await s.tap('[data-p3="save"]');
+    const savedHere = await s.waitFor("return r.host.plan3dEdit.active && !r.host.plan3dEdit.saving && !r.host.plan3dEdit.dirty() && !r.host.planEdit.dirty()", 8000);
+    const who = await s.sim("return window.__planSaved");
+    const pm0 = await s.ev("return { m: r.host.planEdit.floor().model, open: !!r.querySelector('#ag-pl3d[open]'), txt: r.querySelector('#ag-pl3d [data-p3-part=foot] .ag-pl-cnt')?.textContent.trim(), saveOff: r.querySelector('#ag-pl3d [data-p3=\"save\"]').disabled, peOff: r.querySelector('#ag-planedit [data-pe=\"save\"]')?.disabled }");
+    check(`${tag}: Fenster: "Speichern" speichert den Plan auf dem Server und lässt das Fenster offen; hier und im Plan-Editor "Keine Änderungen"`, savedHere && who === "e_haus" && pm0.open && pm0.m.thin && pm0.m.walls?.length === 1 && pm0.saveOff && pm0.peOff !== false, J([who, pm0]));
+    // Weiterarbeiten nach dem Speichern: eine Änderung macht "Speichern" wieder frei, "Übernehmen" legt nur sie in den Entwurf
+    await s.tap('[data-p3="thin"][data-v="0"]');
+    await s.waitFor("return r.host.plan3dEdit.geoState()==='ready'", 8000);
+    check(`${tag}: Fenster: nach dem Speichern geht es weiter, "Speichern" ist wieder frei`, await s.ev("return r.host.plan3dEdit.dirty() && !r.querySelector('#ag-pl3d [data-p3=\"save\"]').disabled"));
+    await s.tap('[data-p3="thin"][data-v="1"]');
+    await s.waitFor("return r.host.plan3dEdit.geoState()==='ready'", 8000);
+    // Für "Übernehmen" unten braucht es eine offene Änderung: die eigene Höhe des einen Stücks anders (bleibt ein Eintrag)
+    await s.ev("const e = r.host.plan3dEdit; e._edit((m) => { m.heights[0][2] = 150; }); return 1");
+  }
   await s.tap('[data-p3="apply"]');
   await s.waitFor("return !r.querySelector('#ag-pl3d[open]')", 3000);
   const pm = await s.ev("return r.host.planEdit.floor().model");

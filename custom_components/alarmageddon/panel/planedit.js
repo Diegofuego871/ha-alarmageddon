@@ -2279,8 +2279,8 @@ export class PlanEditUi {
 
   // ----- Speichern -----
 
-  async save() {
-    if (this.busy || !this.dirty()) return;
+  async save({ stay = false } = {}) {
+    if (this.busy || !this.dirty()) return false;
     const h = this.host;
     this.busy = true;
     this.error = "";
@@ -2290,8 +2290,15 @@ export class PlanEditUi {
       h._data.plans = res.plans;
       this.busy = false;
       this.base = snapOf(this.draft.floors);
-      this.close();
+      // Zwischenspeichern aus dem 3D-Fenster (2.20.0, Wunsch des Nutzers 2026-12-15): der Editor bleibt offen, der gespeicherte Stand ist die neue Grundlage
+      if (stay) {
+        this.baseRev = res.plans?.systems?.[this.entry]?.rev ?? this.baseRev;
+        this.undoStack = [];
+        this.redoStack = [];
+        this.render();
+      } else this.close();
       h._toast(this._t("plSaved"));
+      return true;
     } catch (err) {
       this.busy = false;
       if (err?.code === "rev_conflict") this.conflict = true;
@@ -2301,6 +2308,7 @@ export class PlanEditUi {
         this.error = text !== key ? text : this._t("plSaveFailed", { message: String(err?.message || err?.code || err) });
       }
       this.renderFoot();
+      return false;
     }
   }
 
