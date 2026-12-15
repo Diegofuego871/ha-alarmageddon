@@ -1001,6 +1001,22 @@ async def test_a_failing_selftest_never_stops_the_alarm_actions(hass: HomeAssist
     assert entry.runtime_data.workflow.running is None
 
 
+@pytest.mark.parametrize(("part", "ok"), [("async_note", False), ("async_resolve", True)])
+async def test_a_failing_selftest_is_caught_where_the_result_is_recorded(hass: HomeAssistant, monkeypatch, caplog, part: str, ok: bool) -> None:
+    """
+    Das `try` in `workflow._selftest` selbst (Review 2026-12-14, T1-6): die Tests oben sehen nur, dass die Schritte weiterlaufen, das täten sie
+    auch ohne es (jeder Schritt fängt seine Fehler). Hier gilt: der Fehler bleibt im Selbsttest, er erreicht den Aufrufer nie.
+    """
+
+    def broken(*_args, **_kwargs) -> None:
+        raise RuntimeError("Selbsttest kaputt")
+
+    entry = await _alarm(hass, [])
+    monkeypatch.setattr(f"custom_components.alarmageddon.selftest.{part}", broken)
+    entry.runtime_data.workflow._selftest(ok, "switch.turn_on", ["switch.sirene"])  # wirft nicht
+    assert "the self-test could not record the result of switch.turn_on" in caplog.text
+
+
 async def test_a_hanging_selftest_notification_never_delays_the_alarm(hass: HomeAssistant, monkeypatch) -> None:
     """Die Meldung des Selbsttests geht ohne Abwarten hinaus: hängt ihr Empfänger, schaltet die Sirene trotzdem sofort."""
     from custom_components.alarmageddon.const import DATA_SELFTEST, DATA_SETTINGS

@@ -488,8 +488,9 @@ async def test_a_wrong_code_never_changes_the_state(hass: HomeAssistant, start: 
     await _into(hass, start)
     ctl = entry.runtime_data.controller
     before = (ctl.state, ctl.mode, ctl.triggered_by, ctl.deadline)
-    with pytest.raises((ServiceValidationError, HomeAssistantError)):
+    with pytest.raises(ServiceValidationError) as err:
         await call(hass, "alarm_disarm", **({} if code is None else {"code": code}))
+    assert err.value.translation_key == "invalid_code"  # die Ablehnung des Codes, kein anderer Fehler (Review 2026-12-14, T3-8)
     assert (ctl.state, ctl.mode, ctl.triggered_by, ctl.deadline) == before
     assert state(hass) == EXPECTED[start]
 
