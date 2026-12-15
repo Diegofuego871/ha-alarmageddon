@@ -413,7 +413,14 @@ export class DeliveryView extends SensorView {
     const notes = [];
     if (all.length < total) notes.push(this._t("svListTruncated", { shown: all.length, total }));
     const shown = this.onlyNotable ? all.filter(notable) : all;
-    return { rows: this._rows(shown), total: this.onlyNotable ? shown.length : total, notes, seconds: true, ...this._cols(), empty: `<div class="ag-sv-msg ag-t2">${esc(this._t("dlNone"))}</div>` };
+    // "Nur Auffälliges" zählt alle auffälligen Prüfungen im Zeitraum, nicht nur die unter den neuesten (Review 2026-12-14, PMISC-2: der Server
+    // schickt notable_total, das Panel las es nie); fehlen ältere in der Liste, sagt es der Hinweis
+    if (this.onlyNotable) {
+      const notableTotal = Number.isInteger(d.notable_total) ? Math.max(d.notable_total, shown.length) : shown.length;
+      const notableNotes = shown.length < notableTotal ? [this._t("dlNotableTruncated", { shown: shown.length, total: notableTotal })] : [];
+      return { rows: this._rows(shown), total: notableTotal, notes: notableNotes, seconds: true, ...this._cols(), empty: `<div class="ag-sv-msg ag-t2">${esc(this._t("dlNone"))}</div>` };
+    }
+    return { rows: this._rows(shown), total, notes, seconds: true, ...this._cols(), empty: `<div class="ag-sv-msg ag-t2">${esc(this._t("dlNone"))}</div>` };
   }
 
   // Eine Liste aller Prüfungen (Wunsch des Nutzers 2026-11-29, ersetzt die Reiter "Ereignisse" und "Alle Prüfungen", die fast immer dasselbe zeigten);

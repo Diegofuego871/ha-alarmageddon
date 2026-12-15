@@ -263,6 +263,14 @@ for (const lang of ["de", "en"]) {
     check(`${tag}: keine Reiter "Ereignisse"/"Alle Prüfungen" mehr, dafür die Pille "${t.notable}" (aus) und keine Spalte "Auslöser" und nie ein Wort "Test" in der Liste`, await s.ev("const d=r.getElementById('ag-dlview'); const pill=d.querySelector('[data-sv=\"notable\"]'); return !d.querySelector('[data-sv=\"pane\"]') && pill && !pill.classList.contains('on') && !/Auslöser|Trigger/.test(d.querySelector('.ag-sv-table thead').innerText) && !/\\bTest\\b/.test(d.querySelector('.ag-sv-table').innerText)"));
     await s.tap('#ag-dlview [data-sv=\"notable\"]');
     check(`${tag}: "${t.notable}": nur ausgefallene und mit Stufe 2 oder 3 bestätigte Prüfungen (7), die Zahl folgt; nochmal tippen zeigt wieder alle 26`, await s.waitFor("const d=r.getElementById('ag-dlview'); const rows=[...d.querySelectorAll('.ag-sv-table tbody tr:not(.day)')]; return rows.length === 7 && d.querySelector('.ag-sv-chips .ag-sv-n').innerText.trim() === '7' && d.querySelector('[data-sv=\"notable\"]').classList.contains('on') && rows.every((x) => /fail|s2|s3/.test(x.dataset.kind))"));
+    // Review 2026-12-14 (PMISC-2): ist die Liste gekürzt (der Server schickt höchstens 300 neueste), zählt "Nur Auffälliges" trotzdem alle auffälligen
+    // im Zeitraum (notable_total) und sagt, dass ältere fehlen
+    await s.sim("window.__dlCallsMax = 6; return 1");
+    await s.ev("return r.host.groups.view.load().then(() => 1)");
+    const cut = await s.ev("const d=r.getElementById('ag-dlview'); return { n: d.querySelector('.ag-sv-chips .ag-sv-n').innerText.trim(), rows: d.querySelectorAll('.ag-sv-table tbody tr:not(.day)').length, note: [...d.querySelectorAll('.ag-sv-note')].map((x) => x.innerText).join('|') }");
+    check(`${tag}: "${t.notable}" bei gekürzter Liste: die Zahl nennt alle 7 auffälligen, der Hinweis sagt, wie viele gezeigt sind`, cut.n === "7" && cut.rows < 7 && /7/.test(cut.note), JSON.stringify(cut));
+    await s.sim("window.__dlCallsMax = 0; return 1");
+    await s.ev("return r.host.groups.view.load().then(() => 1)");
     await s.tap('#ag-dlview [data-sv=\"notable\"]');
     check(`${tag}: Pille wieder aus: alle 26 Prüfungen`, await s.waitFor("const d=r.getElementById('ag-dlview'); return d.querySelectorAll('.ag-sv-table tbody tr:not(.day)').length === 26 && !d.querySelector('[data-sv=\"notable\"]').classList.contains('on')"));
     check(`${tag}: die Liste scrollt, der Kopf mit Reitern und Zeitraum bleibt stehen`, await s.waitFor("const d=r.getElementById('ag-dlview'); const list=d.querySelector('.ag-sv-list'); const fix=d.querySelector('.ag-sv-fix'); if (!list || list.scrollHeight <= list.clientHeight + 4) return false; const top=fix.getBoundingClientRect().top; list.scrollTop = 400; return Math.abs(fix.getBoundingClientRect().top - top) < 1 && list.scrollTop > 0"));

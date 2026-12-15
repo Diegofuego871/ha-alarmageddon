@@ -323,7 +323,7 @@
       const known = rows.filter((e) => e.r !== "na");
       const ok = known.filter((e) => e.r === "ok");
       const dur = ok.filter((e) => e.s === 1 && e.d !== undefined).map((e) => e.d);
-      return { points: [...rows].reverse().map((e) => [e.t, e.m, e.r, e.s, e.b]), notable_total: notable.length, calls: rows.slice(0, 300), calls_total: rows.length,
+      return { points: [...rows].reverse().map((e) => [e.t, e.m, e.r, e.s, e.b]), notable_total: notable.length, calls: rows.slice(0, window.__dlCallsMax || 300), calls_total: rows.length, // __dlCallsMax: Tests mit gekürzter Liste
         summary: { total: known.length, ok: ok.length, failed: known.filter((e) => e.r === "failed").length, later: ok.filter((e) => e.s >= 2).length, stage1_mean: dur.length ? Math.round(dur.reduce((a, b) => a + b, 0) / dur.length) : null }, status: window.__dlStatus(service), hours };
     };
     window.__healthchecks = params.get("hc") === "sample" ? sample : params.get("hc") === "one" ? [sample[0]] : params.get("hc") === "full" ? [...sample, ...extra] : [];
