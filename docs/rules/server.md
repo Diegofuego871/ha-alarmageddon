@@ -23,7 +23,7 @@ Ausgelagert aus `CLAUDE.md` (Review 2026-12-14, DOCS-1), Wortlaut unverändert. 
 - Geschwindigkeit der Übersicht (seit 1.60.0, Meldung des Nutzers): `alarmageddon/data` nennt nur die Sensoren der Anlagen (`_sensor_info(..., candidates=False)`); die
   Kandidaten des ganzen Hauses kommen nur auf Abruf (`alarmageddon/sensor_candidates`, Panel `_loadCandidates`, Fenster "Sensoren hinzufügen"). Nie wieder alles,
   was das Haus hat, in eine Antwort legen, die bei jedem Öffnen und alle 30 Sekunden läuft; `ws_data` läuft ohne Unterbrechung im Event-Loop, jede Millisekunde
-  darin hält ganz Home Assistant an. Das Panel bekommt `hass` viermal je Sekunde (`panel.html`): in `set hass` nur billige Arbeit, und neu gezeichnet wird nur
+  darin hält ganz Home Assistant an. Das Panel bekommt `hass` viermal je Sekunde (`panel.html`, iframe-Panel; im eigenen Panel seit 2.0.0 setzt Home Assistant `hass` bei jeder Änderung): in `set hass` nur billige Arbeit, und neu gezeichnet wird nur
   für Sensoren, die zu sehen sind (`_shownSensors`), Zustände sofort, Messwerte, Batterie und Empfang gesammelt höchstens alle `SOFT_MS` (`_stateSigs`: zwei
   Signaturen). Wer eine Ansicht um laufend wechselnde Werte erweitert, legt sie in die zweite Signatur. Suite `perf-e2e.mjs` (grosses Haus im Nachbau:
   `?house=`, `?housechosen=`, `?churn=`), Tests `test_websocket.py::test_data`, `test_review_1_58.py -k data_lists`, `test_ha_compat.py -k once_per_device`.

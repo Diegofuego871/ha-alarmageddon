@@ -46,7 +46,7 @@ Ausgelagert aus `CLAUDE.md` (Review 2026-12-14, DOCS-1), Wortlaut unverändert. 
   sondern gibt ihren Zustand von vorher weiter (`workflow._owned_by_alarm`, `_hand_over`, `_taken_over`); ein Schritt des Alarms wartet höchstens
   `HANDOVER_TIMEOUT`, bis der alte Lauf ein Gerät freigibt (`_await_free`, in `step_budget` eingerechnet). Jeder neue Schritt, der Geräte schaltet, ruft
   `_await_free` und stellt über `_restore(run, owner)` zurück. **Sensorgedächtnis (H1, M1):** zu → ausgefallen (während überwacht) → offen zählt nach
-  `RETURN_CONFIRM` als Öffnen; Wechsel während des Neuladens reicht `_apply_handover` nach; nie ein Alarm aus "nicht verfügbar → offen" ohne vorheriges
+  `RETURN_CONFIRM` als Öffnen; Wechsel während des Neuladens reicht `_replay_handover` nach (gemerkt in `_take_handover`); nie ein Alarm aus "nicht verfügbar → offen" ohne vorheriges
   "zu" unter Überwachung. **"Muss beim Scharfschalten erreichbar sein" (M4):** Option `reachable` (Voreinstellung Tür, Fenster, Bewegung; einmalige
   Migration über `presets_reachable` in Einstellungen und Backups, danach entscheidet der Nutzer); `open_ok` wird im Panel umgekehrt als "Muss
   geschlossen sein" gezeigt (`invert`), bei Bewegung nicht (`notFor`). Panel (`_unreachable`), Karte (`unreachable_sensors`) und Server

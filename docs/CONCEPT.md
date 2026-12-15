@@ -69,7 +69,7 @@ beliebigen Aktionen, Testknopf, Wartung und Protokoll.
   Zustände und Funktionen die Bridge abbildet (Anwesend, Abwesend, Nacht,
   Aus, ausgelöst), wie sie mit Verzögerungen (`arming`, `pending`) umgeht und
   wie ein Alarmcode in HomeKit hinterlegt wird.
-- Veröffentlichung über HACS, mit allen Regeln (siehe CLAUDE.md, "HACS").
+- Veröffentlichung über HACS, mit allen Regeln (siehe `docs/rules/hacs.md`).
 - Jede Funktechnik: nur über HA-Entitäten, technikunabhängig. Der Nutzer
   nutzt WLAN und Thread (Matter); Zigbee, Z-Wave, Bluetooth usw. müssen
   ebenso gehen. Technikspezifische Angaben nur als Zusatz.

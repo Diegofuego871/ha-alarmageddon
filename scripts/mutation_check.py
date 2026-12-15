@@ -14,7 +14,7 @@ In der CI läuft sie zusätzlich in parallelen Teilen (`MUTATION_SHARD="2/4"`), 
 (dann wurde die Stelle umgebaut: Muster nachführen, nicht löschen); die Muster aller Zeilen werden zuerst geprüft.
 
 Pflege: Neue Schutzmassnahme (Prüfung einer Berechtigung, eines Zustands, einer Eingabe) -> neue Zeile mit dem Test, der
-sie sichert. Regel aus CLAUDE.md, Abschnitt "Sicherheitstests".
+sie sichert. Regel aus docs/rules/sicherheit.md, Abschnitt "Sicherheitstests".
 """
 
 from __future__ import annotations

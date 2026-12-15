@@ -9,7 +9,7 @@ und die Mockups `docs/mockups/grundriss-v1/` sind die Grundlage für deine Entsc
 > Bearbeitungsmodus ist ein grosses Fenster `#ag-planedit` auch am Computer (nicht die Liste, die sich an Ort und Stelle ersetzt); die Fusszeile
 > zählt die Änderungen, statt einen orangen Punkt zu zeigen; das Steuerkreuz kennt die Schritte 1, 5 und 20 und einen Schalter "Raster"; die Auswahl
 > "Überwachung des Modus zeigen" aus dem Fenster "Ansicht" entfällt. Das Dokument bleibt als Begründung stehen; massgeblich für den Code sind
-> `CLAUDE.md` (Regel "Plan der Übersicht"), `docs/MANUAL.md` (Kapitel "Floor plan") und der Quelltext.
+> `docs/rules/plan.md` (Regel "Plan der Übersicht"), `docs/MANUAL.md` (Kapitel "Floor plan") und der Quelltext.
 
 ## Auftrag (wörtlich, diktiert am 2026-12-01)
 

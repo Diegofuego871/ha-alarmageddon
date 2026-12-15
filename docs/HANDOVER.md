@@ -1032,7 +1032,7 @@ Grundsprache und Rückfall. Kein Text ist fest im Code.
 | Serverseitige Texte (Push, Reparaturen mit Platzhaltern) | Python | `hass.config.language`, `de`/`de-*` → Deutsch, sonst Englisch |
 | README | `README.md` (EN), `README.de.md` (DE) | gleicher Aufbau, gegenseitig verlinkt, immer beide im selben Commit |
 | CHANGELOG | `CHANGELOG.md` (EN), `CHANGELOG.de.md` (DE) | gleicher Aufbau (Keep a Changelog), gegenseitig verlinkt, immer beide im selben Commit |
-| Release Notes | Text für den Nutzer | Englisch und Deutsch, aus beiden CHANGELOG-Dateien |
+| Release Notes | Text für den Nutzer | im Chat nur Englisch (Entscheid des Nutzers 2026-11-08), aus beiden CHANGELOG-Dateien |
 | Mockups | `docs/mockups/` | Deutsch |
 
 Tests (ab Phase 1, wie in ha-device-panel): gleiche Schlüssel in allen

@@ -3,7 +3,7 @@ Aktionen als Ablauf: pro Anlage und Auslöser (Alarm im Modus Anwesend,
 Abwesend, Nacht oder durch einen "immer aktiven" Sensor) eine Liste von
 Schritten: Push-Meldung, beliebige HA-Aktion, Warten, Alarmton auf Medienplayern.
 
-Sicherheitsregeln (CLAUDE.md):
+Sicherheitsregeln (docs/rules/sicherheit.md und docs/rules/aktionen.md):
 - Ein Fehler in einem Schritt bricht die übrigen nicht ab.
 - Deaktivieren stoppt alle laufenden Schritte und stellt den Zustand vor dem
   Alarm wieder her (Lautstärke, Wiedergabe, Schalter), auch nach einem Neustart.

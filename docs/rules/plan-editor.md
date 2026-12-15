@@ -13,9 +13,9 @@ Ausgelagert aus `CLAUDE.md` (Review 2026-12-14, DOCS-1), Wortlaut unverändert. 
   `stockwerke-knopf-v1`, Variante B, Entscheid des Nutzers 2026-12-07) ist ein eckiger Knopf `.ag-toolbtn.ag-pl-floorsbtn` mit dem Symbol `layers` (wie der Titel seines Fensters)
   und Text (am Handy `plFloorsTitle`), nie wieder ein zweiter Stift im Editor (mit dem Stift kommt man hinein); die Ebenen-Kachel vor der Leiste gibt es im Editor nicht mehr;
   passt er am Handy nicht neben die Leiste, steht er in einer eigenen Zeile, der Text wird nie gekürzt. Suite `toolbtn-e2e.mjs`. **"Plan bearbeiten"** (seit 1.168.0, Mockup
-  `plan-bearbeiten-knopf-v1`, Entscheid des Nutzers 2026-12-07: A am Computer, B am Handy) steht unten rechts in der Karte des Plans (`plan.js _footHtml`, `.ag-pl-cardfoot`,
-  `.ag-pl-editrow`, `.ag-pl-editbtn`; nie `.ag-pl-foot`, das ist die Fusszeile des Editors), eckig mit Text: am Computer rechts neben der Legende, am Handy in einer eigenen Zeile
-  mit Trennlinie (seit 1.183.0 halb so breit und rechtsbündig, Wunsch des Nutzers 2026-12-08: "den Button nur bis zur Mitte, rechtsbündig"; bis 1.182.x über die ganze Breite). **Oben rechts in der Karte steht nur das Schloss**, links neben den Stockwerken nur die Diskette; dort nie wieder ein weiterer Knopf. Suite
+  `plan-bearbeiten-knopf-v1`, Entscheid des Nutzers 2026-12-07: A am Computer, B am Handy) steht unten rechts in der Karte des Plans (seit 1.185.0 in der Zeile `.ag-pl-ctl` unter dem Plan, `plan.js`, `.ag-pl-editbtn`, siehe "Steuerung unter dem Plan" in `docs/rules/design.md`; bis 1.184.x
+  `.ag-pl-cardfoot`, `.ag-pl-editrow`; nie `.ag-pl-foot`, das ist die Fusszeile des Editors), eckig mit Text: am Computer rechts neben der Legende, am Handy in einer eigenen Zeile
+  mit Trennlinie (seit 1.183.0 halb so breit und rechtsbündig, Wunsch des Nutzers 2026-12-08: "den Button nur bis zur Mitte, rechtsbündig"; bis 1.182.x über die ganze Breite). **Oben rechts in der Karte steht nur das Schloss**; neben den Stockwerken steht seit 1.185.0 kein Knopf mehr (die Diskette steht unter dem Plan); dort nie wieder ein weiterer Knopf. Suite
   `planview-e2e.mjs`.
 - Werkzeuge und Formen im Plan-Editor (seit 1.166.0, Wünsche und Entscheide des Nutzers 2026-12-06, Mockups `werkzeuge-plan-v1` bis `-v4`, Variante B mit M2): **drei
   Werkzeuge** "Verschieben", "Platzieren", "Zeichnen" (`data-tool` `select`, `sensor`, `draw`; intern zeichnet `this.tool` weiter mit `rect` oder `poly`, `drawShape` merkt die

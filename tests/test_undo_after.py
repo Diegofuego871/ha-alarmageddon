@@ -1,7 +1,7 @@
 """
 Rückgängig nach einer Zeit (1.37.0): "Gerät schalten" ruft nach N Sekunden den Gegendienst auf (Steckdose mit Sirene: ein, nach 120 s aus).
 
-Die Zeit bestimmt allein der Nutzer (CLAUDE.md, Sicherheitsregeln): sie gilt genau, zählt ab dem Aufruf, auch über Neuladen und Neustart, und
+Die Zeit bestimmt allein der Nutzer (docs/rules/aktionen.md, "Rückgängig nach einer Zeit"): sie gilt genau, zählt ab dem Aufruf, auch über Neuladen und Neustart, und
 Deaktivieren, Quittieren und das Ende eines Tests schalten sofort zurück. Der Gegendienst ist Zusatz: er hängt nie etwas auf.
 """
 

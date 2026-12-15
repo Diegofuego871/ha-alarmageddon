@@ -42,7 +42,7 @@ Klassen und Präfix (`--ag-`) für Alarmageddon neu. Details in
   Keine Leiste braucht eigenen Code; ein Knopf in einer Leiste, der kein Reiter ist (eine Aktion), trägt `data-seg-skip`. Suiten `segdrag-e2e.mjs`, `planswipe-e2e.mjs` (Karte).
 - **Auch der Zeitraum ist eine Reiterleiste mit Kapsel (seit 1.73.0, Wunsch des Nutzers 2026-11-21):** die Leiste 3 Std. bis 1 Jahr in der Sensoransicht und im
   Protokoll der HealthCheck-Dienste ist `.ag-seg.ag-sv-range` mit `data-seg` (in der Sensoransicht je Reiter einer), die Kapsel fährt auch, wenn das Fenster beim Laden
-  neu zeichnet (`_segSync` merkt die Lage je Leiste). Nie wieder eine eigene Leiste ohne Kapsel (`.ag-sv-seg` gibt es nur noch als Stil für andere Stellen). Suite
+  neu zeichnet (`_segSync` merkt die Lage je Leiste). Nie wieder eine eigene Leiste ohne Kapsel (`.ag-sv-seg` gibt es nicht mehr). Suite
   `rangeslide-e2e.mjs` misst die Zwischenstände der Kapsel.
 - **Reiter der Modi:** Jede Leiste, die zwischen den Modi wechselt
   (Sensoren, Aktionen, Benachrichtigungen, Anlage), trägt `ag-modeseg`:

@@ -40,7 +40,7 @@ Feste Vorgaben des Nutzers (2026-11-08):
   Anlage, mindestens einer. Standard: Anwesend und Abwesend an, Nacht aus.
   Den Modus, in dem die Anlage gerade scharf ist, kann man nicht abschalten.
 - **Veröffentlichung über HACS:** alle Regeln von HACS und hassfest
-  einhalten (siehe "HACS").
+  einhalten (siehe `docs/rules/hacs.md`).
 - **Jede Funktechnik:** Alarmageddon arbeitet nur mit HA-Entitäten
   (`binary_sensor`, `sensor` für Batterie, `siren`, `cover` …) und ist damit
   unabhängig von der Technik. Der Nutzer selbst nutzt WLAN und Thread
@@ -84,8 +84,8 @@ Umsetzung:
   gleicher Aufbau nach Keep a Changelog (Added/Hinzugefügt, Changed/Geändert,
   Deprecated/Veraltet, Removed/Entfernt, Fixed/Behoben, Security/Sicherheit),
   immer beide im selben Commit.
-- Release Notes: Englisch **und** Deutsch (abweichend von ha-device-panel,
-  wo sie nur Englisch sind). Grundlage sind die Abschnitte aus beiden
+- Release Notes: im Chat nur Englisch (Entscheid des Nutzers 2026-11-08, siehe "Git und Releases"; das Zitat oben nennt den ersten Wunsch,
+  Englisch und Deutsch); CHANGELOG und README bleiben zweisprachig. Grundlage sind die Abschnitte aus beiden
   CHANGELOG-Dateien.
 - Mockups: Deutsch, mit erfundenen Daten.
 - Panel-Texte in `panel/strings.js`, Englisch und Deutsch mit denselben
@@ -130,7 +130,8 @@ Umsetzung:
 Die Regeln zu einzelnen Themen stehen wörtlich in eigenen Dateien (ausgelagert 2026-12-14, Review DOCS-1). **Vor Arbeit an einem Thema die
 zugehörige Datei ganz lesen**; berührt eine Änderung mehrere Themen, alle zugehörigen. Eine neue Regel kommt in die Datei ihres Themas (nie
 nur in den Kern); ein neues Thema bekommt eine eigene Datei und eine Zeile hier. `tests/test_rules_complete.py` prüft, dass kein Satz der
-früheren `CLAUDE.md` (`docs/archive/CLAUDE-2026-12-14.md`) verloren geht und dass der Kern klein bleibt.
+früheren `CLAUDE.md` (`docs/archive/CLAUDE-2026-12-14.md`) verloren geht und dass der Kern klein bleibt. Eine Regel nennt eine andere
+bei ihrem Titel (etwa "Ladeanzeige bei Grafiken"); `grep -rn "Titel" CLAUDE.md docs/rules` findet sie.
 
 - `docs/rules/sicherheit.md` (Sicherheit): immer bei Arbeit am Automaten (`controller.py`), am Ablauf (`workflow.py`), an Codes, an Tests der Sicherheit oder an der Mutationsprobe.
 - `docs/rules/aktionen.md` (Aktionen und Ablauf): bei Arbeit an Schritten und Listen der Aktionen (`workflow.py`, `schemas.py`, `panel/actions.js`, `panel/xfer.js`).
@@ -182,15 +183,15 @@ früheren `CLAUDE.md` (`docs/archive/CLAUDE-2026-12-14.md`) verloren geht und da
   - Version (wie in `manifest.json`), Tag und Titel `vX.Y.Z`
   - Ziel: `main` mit Commit-Hash
   - Vorabversion: **nein, jedes Release ist offiziell (Vorgabe des Nutzers, 2026-11-22, gilt bis auf Widerruf)**: kein
-    "Pre-release"-Haken, nicht mehr nachfragen. Grund: Alarmageddon ist noch nicht im HACS-Marketplace und der Nutzer vermutlich der einzige
-    Anwender. Früher galt "Vorabversion: ja" (Version 1.0.0 war die erste offizielle, Entscheid des Nutzers, 2026-11-10). Versionsnummern ohne
+    "Pre-release"-Haken, nicht mehr nachfragen. Grund damals: Alarmageddon war noch nicht im HACS-Marketplace und der Nutzer vermutlich der einzige
+    Anwender; seit 2.17.0 ist Alarmageddon im Standard-Marketplace, jedes Release geht an alle Nutzer, die Vorgabe gilt weiter. Früher galt "Vorabversion: ja" (Version 1.0.0 war die erste offizielle, Entscheid des Nutzers, 2026-11-10). Versionsnummern ohne
     a/b/rc-Suffix. Widerruft der Nutzer, gilt wieder: vor dem Release nachfragen, standardmässig ja.
   - Release Notes im Chat **nur auf Englisch** (Entscheid des Nutzers,
     2026-11-08; CHANGELOG und README bleiben zweisprachig), als
     Markdown-Codeblock, beginnend mit `## X.Y.Z (JJJJ-MM-TT)`. Grundlage:
     `python3 .github/scripts/changelog_section.py X.Y.Z` (Englisch) und
     `python3 .github/scripts/changelog_section.py X.Y.Z de` (Deutsch).
-  - **Offizielles Release nach Vorabversionen:** Die Notes fassen alles seit
+  - **Offizielles Release nach Vorabversionen** (nur, wenn der Nutzer die Vorgabe "Vorabversion: nein" widerrufen hat): Die Notes fassen alles seit
     dem letzten *offiziellen* Release zusammen, mit dem Satz "Includes the
     changes from X and Y" / "Enthält die Änderungen aus X und Y".
   - **Übersprungene Versionen:** Die Notes fassen alles seit dem letzten
@@ -226,7 +227,7 @@ früheren `CLAUDE.md` (`docs/archive/CLAUDE-2026-12-14.md`) verloren geht und da
 7. `.pyc`/`__pycache__` nie committen.
 8. Nach dem Push die Release-Angaben ausgeben (siehe "Git und Releases").
 9. `docs/HANDOVER.md` nachführen (Stand, offene Punkte).
-10. Quality Scale prüfen (siehe "Quality Scale"): betroffene Regeln eingehalten, `quality_scale.yaml` nachgeführt, Warnungen der Testabdeckung behoben;
+10. Quality Scale prüfen (siehe `docs/rules/hacs.md`, "Quality Scale"): betroffene Regeln eingehalten, `quality_scale.yaml` nachgeführt, Warnungen der Testabdeckung behoben;
     eine unvermeidbare Abweichung vorher mit dem Nutzer absprechen.
 
 ## Prüfungen vor jedem Commit
@@ -251,7 +252,7 @@ Die Prüfungen im Einzelnen (lokal gezielt, in der CI vollständig), sobald der 
 - README und CHANGELOG EN/DE gleich aufgebaut (Test)
 - `python -m pytest` in beiden Testumgebungen: Python 3.13 mit `pip install -r requirements_test.txt` (Home Assistant 2026.2.3) und Python 3.14 mit
   `pip install -r requirements_test_current.txt` (Home Assistant 2026.10.4)
-- `python scripts/mutation_check.py` (Mutationsprobe der Sicherheitstests, siehe "Sicherheitstests"); keine Argumente, jeder Aufruf startet die Probe. In der CI laufen die Mutationsprobe in zwei und die Panel-Suiten in acht parallelen Teilen (seit 2026-12-14; 2026-12-03 bis 2.17.0 vier und sechs), die Python-Tests mit `-n auto` (`MUTATION_SHARD`, `PANEL_SHARD`, `.github/workflows/tests.yml`). **Seit 2.17.1 (Wunsch des Nutzers 2026-12-14, schnellere Prüfungen):** die Panel-Suiten laufen in acht Teilen, verteilt nach der gemessenen Dauer je Suite (`tests/panel/durations.json`, aus der CI; `run.mjs` prüft, dass jede Suite in genau einem Teil steht; nachführen mit `PANEL_DURATIONS=datei.json node run.mjs`, eine neue Suite ohne Messwert zählt mit dem Mittel). Mit `PANEL_JOBS=2 node run.mjs …` laufen Suiten gleichzeitig (Standard 1, die CI nimmt seit 2026-12-14 zwei: ein Teil rund 4 statt 8 Minuten; ein Fehler wird einmal allein wiederholt, bevor er zählt; `durations.json` nur aus einem Lauf mit einer Suite zugleich nachführen). **Mutationsprobe seit 2026-12-14 (Wunsch des Nutzers):** sie lädt pytest und Home Assistant einmal und spaltet je Zeile nur einen Prozess ab (fork; die Integration kommt nie vorgeladen, jede Zeile liest sie frisch aus ihrer Kopie), prüft so viele Zeilen gleichzeitig wie Kerne (`MUTATION_JOBS`, höchstens 4), jede in einer eigenen Kopie des Repos, und prüft vorher die Muster aller Zeilen und ob die Tests ohne Mutation bestehen ("Gegenprobe"); 1022 Zeilen lokal in rund 3 statt 25 Minuten, in der CI zwei Teile nach gemessener Dauer (`scripts/mutation_durations.json`, nachführen mit `MUTATION_DURATIONS=datei.json`). Ein eigenes Hilfsskript, das die Datei mit `importlib` lädt, trägt das Modul in `sys.modules` ein (die Prozesse der Kopien brauchen es). Abhängigkeiten installiert die CI mit uv (rund 20 statt 45 bis 95 s; `cache: pip` gibt es darum nicht mehr). Der Python-Job misst die Testabdeckung mit `COVERAGE_CORE=sysmon` (unter Python 3.13 machte der CTracer die Tests mit der Aufzeichnung 10- bis 15-mal langsamer, LEARNINGS); nie wieder entfernen, ohne die Dauer zu vergleichen.
+- `python scripts/mutation_check.py` (Mutationsprobe der Sicherheitstests, siehe `docs/rules/sicherheit.md`, "Sicherheitstests"); keine Argumente, jeder Aufruf startet die Probe. In der CI laufen die Mutationsprobe in zwei und die Panel-Suiten in acht parallelen Teilen (seit 2026-12-14; 2026-12-03 bis 2.17.0 vier und sechs), die Python-Tests mit `-n auto` (`MUTATION_SHARD`, `PANEL_SHARD`, `.github/workflows/tests.yml`). **Seit 2.17.1 (Wunsch des Nutzers 2026-12-14, schnellere Prüfungen):** die Panel-Suiten laufen in acht Teilen, verteilt nach der gemessenen Dauer je Suite (`tests/panel/durations.json`, aus der CI; `run.mjs` prüft, dass jede Suite in genau einem Teil steht; nachführen mit `PANEL_DURATIONS=datei.json node run.mjs`, eine neue Suite ohne Messwert zählt mit dem Mittel). Mit `PANEL_JOBS=2 node run.mjs …` laufen Suiten gleichzeitig (Standard 1, die CI nimmt seit 2026-12-14 zwei: ein Teil rund 4 statt 8 Minuten; ein Fehler wird einmal allein wiederholt, bevor er zählt; `durations.json` nur aus einem Lauf mit einer Suite zugleich nachführen). **Mutationsprobe seit 2026-12-14 (Wunsch des Nutzers):** sie lädt pytest und Home Assistant einmal und spaltet je Zeile nur einen Prozess ab (fork; die Integration kommt nie vorgeladen, jede Zeile liest sie frisch aus ihrer Kopie), prüft so viele Zeilen gleichzeitig wie Kerne (`MUTATION_JOBS`, höchstens 4), jede in einer eigenen Kopie des Repos, und prüft vorher die Muster aller Zeilen und ob die Tests ohne Mutation bestehen ("Gegenprobe"); 1022 Zeilen lokal in rund 3 statt 25 Minuten, in der CI zwei Teile nach gemessener Dauer (`scripts/mutation_durations.json`, nachführen mit `MUTATION_DURATIONS=datei.json`). Ein eigenes Hilfsskript, das die Datei mit `importlib` lädt, trägt das Modul in `sys.modules` ein (die Prozesse der Kopien brauchen es). Abhängigkeiten installiert die CI mit uv (rund 20 statt 45 bis 95 s; `cache: pip` gibt es darum nicht mehr). Der Python-Job misst die Testabdeckung mit `COVERAGE_CORE=sysmon` (unter Python 3.13 machte der CTracer die Tests mit der Aufzeichnung 10- bis 15-mal langsamer, LEARNINGS); nie wieder entfernen, ohne die Dauer zu vergleichen.
 - Panel-Tests mit HA-Nachbau und Playwright, je Sprache, Desktop und Handy
   (390 × 844), echte Klicks/Taps.
 

@@ -1030,7 +1030,7 @@ export class PlanUi {
   // ----- Zustände -----
 
   // Zeitpunkt, an dem eine ruhige Bewegung zuletzt aufhörte (für das Nachleuchten): das Panel sah "an -> aus", oder Server und Home Assistant nennen
-  // dieselbe echte Änderung. Nie allein `last_changed`: es springt bei jedem Neustart von Home Assistant (CLAUDE.md, "Seit" der Kachel "Verlauf").
+  // dieselbe echte Änderung. Nie allein `last_changed`: es springt bei jedem Neustart von Home Assistant (docs/rules/sensoren.md, "Seit" der Kachel "Verlauf").
   _offAt(r, st) {
     if (!st || st.state !== "off" || !MOTION.has(r.info.device_class)) return 0;
     const live = Date.parse(st.last_changed);

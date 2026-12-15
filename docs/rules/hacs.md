@@ -21,7 +21,7 @@ Ausgelagert aus `CLAUDE.md` (Review 2026-12-14, DOCS-1), Wortlaut unverändert. 
   `integration`, `marketplace`; Lizenz MIT). Die HACS-Action prüft das mit.
 - Actions `validate.yml` (HACS-Action und hassfest) und `tests.yml` müssen
   grün sein; Actions mit fester Commit-Version.
-- Releases als GitHub-Release mit Tag (siehe "Git und Releases").
+- Releases als GitHub-Release mit Tag (siehe "Git und Releases" in `CLAUDE.md`).
 
 ## Quality Scale (seit 1.183.1, Wunsch des Nutzers 2026-12-08)
 

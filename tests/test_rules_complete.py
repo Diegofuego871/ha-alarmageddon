@@ -19,7 +19,31 @@ CORE_MAX_BYTES = 40_000
 MIN_FRAGMENT = 40  # kürzere Stücke ("Tests in `x`.") träfen fast überall, sie hängen am Satz davor
 
 # Bewusst geänderte Sätze: Anfang des alten Satzes (nach dem Normalisieren) -> Kennung und Grund
-CHANGED: dict[str, str] = {}
+CHANGED: dict[str, str] = {
+    # DOCS-1: Verweise auf Abschnitte, die jetzt in docs/rules/ stehen
+    '**Veröffentlichung über HACS:** alle Regeln von HACS und hassfest einh': "DOCS-1: Verweis auf docs/rules/hacs.md",
+    'Releases als GitHub-Release mit Tag (siehe "Git und Releases").': "DOCS-1: Verweis auf CLAUDE.md",
+    'Quality Scale prüfen (siehe "Quality Scale"): betroffene Regeln eingeh': "DOCS-1: Verweis auf docs/rules/hacs.md",
+    '`python scripts/mutation_check.py` (Mutationsprobe der Sicherheitstest': "DOCS-1: Verweis auf docs/rules/sicherheit.md",
+    # DOCS-3: Grund der Vorgabe "Vorabversion: nein" überholt (seit 2.17.0 im Standard-Marketplace), Sonderfall nur nach Widerruf
+    'Grund: Alarmageddon ist noch nicht im HACS-Marketplace und der Nutzer ': "DOCS-3: Grund nachgeführt",
+    'Grundlage: `python3 .github/scripts/changelog_section.py X.Y.Z` (Engli': "DOCS-3: Sonderfall nur nach Widerruf",
+    # DOCS-5: zerrissener Punkt "Aufräumen beim Löschen einer Anlage" in zwei Punkte geteilt
+    'Aufräumen beim Löschen einer Anlage (seit 1.82.0, Wunsch des Nutzers):': "DOCS-5: in zwei Punkte geteilt",
+    # DOCS-6: ersetzte Regeln und Bezeichner, die es nicht mehr gibt
+    '**Frist "Ausfall gilt nach"** (1 Minute bis 365 Tage seit 1.189.0, Wun': "DOCS-6: DELIVERY_STAGE_WAIT heisst DELIVERY_STAGE_SHARE",
+    'Das Panel bekommt `hass` viermal je Sekunde (`panel.html`): in `set ha': "DOCS-6: gilt nur im iframe-Panel",
+    '**Schloss** (seit 1.135.0, Variante A des Mockups `schloss-animation-v': "DOCS-6: Knopf neben den Stockwerken ersetzt (1.185.0), nur binary_sensor ersetzt (1.128.0)",
+    'Nicht gebaut (Entscheid des Nutzers): Anzeige für Nicht-Administratore': "DOCS-6: gebaut in 1.151.0 und 1.128.0",
+    'Zoom und Verschieben gibt es nur im Editor und sie werden nie gespeich': "DOCS-6: ersetzt in 1.116.0/1.117.0",
+    '**Seit 1.118.0 (Wünsche des Nutzers 2026-12-02):** ein Sensor, der im ': "DOCS-6: Info-Knopf seit 1.139.0 entfernt",
+    '**"Plan bearbeiten"** (seit 1.168.0, Mockup `plan-bearbeiten-knopf-v1`': "DOCS-6: Zeile .ag-pl-ctl seit 1.185.0",
+    '**Oben rechts in der Karte steht nur das Schloss**, links neben den St': "DOCS-6: Diskette seit 1.185.0 unter dem Plan",
+    '**Sensorgedächtnis (H1, M1):** zu → ausgefallen (während überwacht) → ': "DOCS-6: _apply_handover heisst _replay_handover",
+    'Nie wieder eine eigene Leiste ohne Kapsel (`.ag-sv-seg` gibt es nur no': "DOCS-6: .ag-sv-seg gibt es nicht mehr",
+    # DOCS-17: Sprache der Release Notes (im Chat nur Englisch)
+    'Release Notes: Englisch **und** Deutsch (abweichend von ha-device-pane': "DOCS-17: an den späteren Entscheid angeglichen",
+}
 
 
 def _units(text: str) -> list[str]:
