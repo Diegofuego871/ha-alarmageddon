@@ -472,6 +472,9 @@ for (const lang of ["de", "en"]) {
     const f = m.fromStep({ type: "wait", seconds: 5 }); f.seconds = 99999;
     return { wait: m.toStep(f, "main").seconds, ok: m.badClickPath("/" + "a".repeat(199)), long: m.badClickPath("/" + "a".repeat(200)), space: m.badClickPath("/a b"), slash: m.badClickPath("a") }; })`);
   check("Warten höchstens 3600 s, Klickziel höchstens 200 Zeichen", lim.wait === 3600 && lim.ok === false && lim.long === true && lim.space === true && lim.slash === true, JSON.stringify(lim));
+  // Review 2026-12-14 (PCONF-4, PVIEW-13): Namen von Routinen und Regeln werden wie im Server verglichen (strip, casefold: scharfes S gleich "ss")
+  const nk = await s.ev(`const u=[...document.querySelectorAll('link[rel=modulepreload]')].map((e) => e.href).find((n) => n.includes('/common.js')); return import(u).then((m) => [m.nameKey(" Stra\\u00dfe "), m.nameKey("STRASSE"), m.nameKey("Strase")])`);
+  check("Namen wie im Server verglichen: scharfes S gleich ss, Gross und Klein, Leerzeichen am Rand", nk[0] === nk[1] && nk[0] !== nk[2], JSON.stringify(nk));
   check("Pfeiltaste: keine Fehler", s.errors.length === 0, s.errors.join(" | "));
   await s.ctx.close();
 }

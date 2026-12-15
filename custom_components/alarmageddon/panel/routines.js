@@ -5,7 +5,7 @@
 // Dieselben Regeln wie routines.check_routines und schemas.py: der Server prüft alles noch einmal.
 
 const V = new URL(import.meta.url).search;
-const { ic, esc, txt, fmtDur, MODE_KEY, MODE_ICON, chapter, iconTitle, matchQuery, searchField, stickHead } = await import(`./common.js${V}`);
+const { ic, esc, txt, fmtDur, MODE_KEY, MODE_ICON, chapter, iconTitle, matchQuery, searchField, stickHead, nameKey } = await import(`./common.js${V}`);
 const { loaderHtml, loaderStart } = await import(`./loader.js${V}`);
 
 const ALL_MODES = ["home", "away", "night"];
@@ -421,7 +421,8 @@ export class RoutinesUi {
     const bad = [];
     const name = f.name.trim();
     if (!name || name.length > NAME_MAX) bad.push("name");
-    else if (this.draft.routines.some((r, i) => i !== this.index && r.name.trim().toLowerCase() === name.toLowerCase())) bad.push("nameTaken");
+    // Wie der Server (check_routines: strip, casefold), auch scharfes S und "ss" sind derselbe Name (PCONF-4)
+    else if (this.draft.routines.some((r, i) => i !== this.index && nameKey(r.name) === nameKey(name))) bad.push("nameTaken");
     if (f.trigger.type === "schedule") {
       if (!f._times.length || f._times.some((t) => !CLOCK_RE.test(t.time || "") || !t.days.length)) bad.push("times");
     } else {
@@ -711,11 +712,11 @@ export class RoutinesUi {
     else if (act === "rt-dup") {
       // Kopie gleich hinter dem Original, ausgeschaltet (sie soll nicht doppelt schalten, bis sie angepasst ist); sie gilt erst nach dem Speichern der Seite
       const copy = clone(d.routines[i]);
-      const taken = new Set(d.routines.map((r) => r.name.trim().toLowerCase()));
+      const taken = new Set(d.routines.map((r) => nameKey(r.name)));
       const suffix = ` (${this._t("rtCopySuffix")})`;
       const base = `${copy.name.slice(0, NAME_MAX - suffix.length - 4)}`;
       let name = `${base}${suffix}`;
-      for (let n = 2; taken.has(name.toLowerCase()); n += 1) name = `${base} (${this._t("rtCopySuffix")} ${n})`;
+      for (let n = 2; taken.has(nameKey(name)); n += 1) name = `${base} (${this._t("rtCopySuffix")} ${n})`;
       Object.assign(copy, { id: newId(), name, enabled: false });
       d.routines.splice(i + 1, 0, copy);
       this.ui.saveState = null;

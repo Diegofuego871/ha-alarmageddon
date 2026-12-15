@@ -650,6 +650,10 @@ export function localTicks(t0, t1, stepMs) {
   return out.sort((a, b) => a - b).filter((v, i, a) => i === 0 || v !== a[i - 1]);
 }
 
+// Vergleich von Namen wie der Server (strip().casefold()): in JavaScript gibt es kein genaues casefold, das scharfe S ist der Fall, der zählt
+// (ein Name mit scharfem S und derselbe mit "ss" sind für den Server gleich; Review 2026-12-14, PCONF-4, PVIEW-13)
+export const nameKey = (x) => String(x || "").trim().toLowerCase().replace(/\u00df/g, "ss");
+
 // "Gestern" über den Kalender (ein Tag der Zeitumstellung hat 23 oder 25 Stunden): Beginn von gestern und heute als Millisekunden
 export function yesterdayRange(now = new Date()) {
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();

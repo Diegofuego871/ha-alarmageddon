@@ -5,7 +5,7 @@
 // (monitor.check_monitors, schemas.MONITORS).
 
 const V = new URL(import.meta.url).search;
-const { ic, esc, txt, fmtDur, MODE_KEY, chapter, iconTitle, errText, steadyText, onceBtn, paintOnce, runOnce, volumeSlider } = await import(`./common.js${V}`);
+const { ic, esc, txt, fmtDur, MODE_KEY, nameKey, chapter, iconTitle, errText, steadyText, onceBtn, paintOnce, runOnce, volumeSlider } = await import(`./common.js${V}`);
 const { loaderHtml, loaderStart } = await import(`./loader.js${V}`);
 
 const ALL_MODES = ["home", "away", "night"];
@@ -18,8 +18,6 @@ const MAX_GROUPS = 3;
 const HOLD_MAX = 7 * 24 * 3600;
 const REMIND_MAX_MIN = 7 * 24 * 60; // Erinnerung: 1 Minute bis 7 Tage (2.7.0)
 const WAIT_MAX = 3600;
-// Vergleich von Namen wie der Server (strip().casefold()); ein genaues casefold gibt es in JavaScript nicht, das scharfe S ist der Fall, der zählt
-const nameKey = (x) => String(x || "").trim().toLowerCase().replace(/\u00df/g, "ss");
 const ENTS_MAX_AGE = 5 * 60000; // Geräteliste beim Öffnen des Editors neu holen, wenn älter (neue Geräte in Home Assistant)
 const UNITS = { s: 1, m: 60, h: 3600 };
 const REMIND_UNITS = { m: 1, h: 60, d: 1440 }; // Faktor auf Minuten
