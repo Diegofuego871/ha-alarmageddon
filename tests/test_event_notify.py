@@ -180,29 +180,25 @@ async def test_a_text_of_only_placeholders_that_are_empty_falls_back_to_the_stan
     assert pushes[0].data["title"] == "🔒 Haus: Home armed" and pushes[0].data["message"] == "The alarm system is armed."
 
 
-async def test_recipients_persistent_and_click_target(hass: HomeAssistant) -> None:
+async def test_recipients_persistent_and_click_target(hass: HomeAssistant, monkeypatch) -> None:
     """Eigene Empfänger ersetzen die Standard-Empfänger; "in Home Assistant stehen lassen" legt die Benachrichtigung an; Klickziel."""
     tablet = async_mock_service(hass, "notify", "tablet")
     created: list[dict[str, Any]] = []
-    hass.bus.async_listen("persistent_notifications_updated", lambda _event: None)
     _entry, pushes = await _setup(hass, event_notify={"home": {
         "armed": notice(True, targets=["notify.tablet"], persistent=True, click="custom", click_path="/lovelace/alarm"),
         "disarmed": notice(True, click="log"),
     }})
     from homeassistant.components import persistent_notification
 
-    real = persistent_notification.async_create
-    try:
-        persistent_notification.async_create = lambda _hass, message, title=None, notification_id=None: created.append({"message": message, "title": title, "id": notification_id})
-        await call(hass, "alarm_arm_home")
-        await settle(hass)
-        assert not pushes and len(tablet) == 1 and tablet[0].data["data"]["url"] == "/lovelace/alarm"
-        assert len(created) == 1 and created[0]["title"] == "🔒 Haus: Home armed" and created[0]["id"].endswith("_armed")
-        await call(hass, "alarm_disarm")
-        await settle(hass)
-        assert len(pushes) == 1 and pushes[0].data["data"]["url"] == "/alarmageddon?view=log" and len(created) == 1
-    finally:
-        persistent_notification.async_create = real
+    monkeypatch.setattr(persistent_notification, "async_create",
+                        lambda _hass, message, title=None, notification_id=None: created.append({"message": message, "title": title, "id": notification_id}))
+    await call(hass, "alarm_arm_home")
+    await settle(hass)
+    assert not pushes and len(tablet) == 1 and tablet[0].data["data"]["url"] == "/lovelace/alarm"
+    assert len(created) == 1 and created[0]["title"] == "🔒 Haus: Home armed" and created[0]["id"].endswith("_armed")
+    await call(hass, "alarm_disarm")
+    await settle(hass)
+    assert len(pushes) == 1 and pushes[0].data["data"]["url"] == "/alarmageddon?view=log" and len(created) == 1
 
 
 async def test_after_an_alarm_only_the_closing_message_goes_out(hass: HomeAssistant) -> None:

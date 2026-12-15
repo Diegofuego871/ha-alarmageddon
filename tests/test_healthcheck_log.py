@@ -1,6 +1,6 @@
 """
 Protokoll der HealthCheck-Dienste (1.68.0, Wunsch und Entscheide des Nutzers 2026-11-19): jeder Aufruf mit Art, Ergebnis, Antwortzeit und Auslöser;
-einzelne Aufrufe 24 Stunden, Stundenwerte 30 Tage, Ereignisse 90 Tage (höchstens 500). Zahl und Liste gelten immer für den gewählten Zeitraum.
+einzelne Aufrufe 24 Stunden, Stundenwerte 30 Tage, Tageswerte und Ereignisse 1 Jahr (höchstens 1000 Ereignisse je Dienst). Zahl und Liste gelten immer für den gewählten Zeitraum.
 Nie die URL im Protokoll. Ein entfernter Dienst nimmt sein Protokoll mit; seit dem Verlauf im Backup (2026-12-05) gehört das Protokoll ins Backup.
 """
 

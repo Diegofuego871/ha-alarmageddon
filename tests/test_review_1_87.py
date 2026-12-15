@@ -1,6 +1,6 @@
 """
 Code-Review 2026-11-24 (1.87.0): die Befunde dieses Reviews, jeder zuerst gegen den alten Stand (1.86.2) rot gesehen
-(Nachbau in tests/test_review_1_87.py, die Fälle R1 bis R10 der Prüfung).
+(die Fälle R1 bis R10 der Prüfung).
 
 Zusagen, die hier gesichert sind:
 - K1: Quittieren und sofort ein neuer Alarm: das Aufräumen des alten Laufs schaltet die Sirene des neuen nie ab, das Deaktivieren danach

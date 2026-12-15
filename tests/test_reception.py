@@ -240,7 +240,7 @@ async def test_sampling_records_only_devices_that_are_alive(hass: HomeAssistant,
     assert [v for _t, v in log.points(device.id, 3, now + 61)] == [-64.0], "der Wert des ausgefallenen Geräts zählt nicht (im Block stünde sonst der Median beider)"
 
 
-def test_the_remembered_receiver_is_forgotten_per_address(hass: HomeAssistant, ble) -> None:
+def test_the_best_receiver_is_remembered_per_address(hass: HomeAssistant, ble) -> None:
     ble.heard = [("a", -60)]
     reception.ble_rssi(hass, ADDRESS)
     assert hass.data[DATA_BLE_BEST][ADDRESS] == "a"

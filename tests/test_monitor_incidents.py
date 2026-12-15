@@ -58,15 +58,14 @@ async def test_a_yes_no_rule_becomes_an_incident_without_numbers(hass: HomeAssis
     assert incident["kind"] == "state" and incident["samples"] == [] and incident["high"] is None and incident["value"] == "on"
 
 
-async def test_recording_an_incident_that_fails_never_stops_the_rule(hass: HomeAssistant, monkeypatch) -> None:
+async def test_recording_an_incident_that_fails_never_stops_the_rule(hass: HomeAssistant, monkeypatch, caplog) -> None:
     """Zusatz: scheitert das Festhalten, laufen Schritte, Ereignis und Rückkehr der Regel wie immer."""
     entry, pushes = await _setup(hass, [_rule(_value(), hold=0)])
 
     def boom(*_args, **_kw):
         raise RuntimeError("kaputt")
 
-    for name in ("insert",):
-        monkeypatch.setattr(_incidents(entry), "incidents", _Boom())
+    monkeypatch.setattr(_incidents(entry), "incidents", _Boom())
     await set_temp(hass, "9.5")
     await set_temp(hass, "11")
     await set_temp(hass, "6")
@@ -333,6 +332,7 @@ async def test_updating_the_limit_that_fails_never_stops_the_rule(hass: HomeAssi
     incidents.begin({"id": "m1", "name": "R"}, {"kind": "value", "number": 9.0, "entity": TEMP, "limit": "8"}, "2026-12-05T08:00:00+00:00")
     monkeypatch.setattr(incidents, "_changed", boom)
     incidents.update("m1", {"kind": "value", "entity": TEMP, "limit": "10", "op": "above"}, "2026-12-05T09:00:00+00:00")
+    assert "Updating the limit of a monitoring incident failed" in caplog.text  # gefangen und im Log, nie nach aussen
 
 
 def test_update_ignores_another_sensor_and_closed_incidents(hass: HomeAssistant) -> None:

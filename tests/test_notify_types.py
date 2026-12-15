@@ -60,7 +60,7 @@ async def test_each_type_has_own_critical_and_volume(hass: HomeAssistant, hass_w
     await call(hass, "alarm_arm_away")
     await hass.async_block_till_done()
     armed = pushes[0].data
-    assert armed["title"].endswith("armed") or "armed" in armed["title"]
+    assert armed["title"].endswith("armed"), armed["title"]
     assert armed["data"]["push"]["sound"]["volume"] == 0.2 and armed["data"]["push"]["interruption-level"] == "critical"
     await open_sensor(hass, WINDOW)
     await hass.async_block_till_done()
@@ -135,7 +135,7 @@ async def test_report_only_does_not_trigger_but_reports_critical(hass: HomeAssis
     await hass.async_block_till_done()
     assert state(hass) == AlarmControlPanelState.ARMED_AWAY
     assert len(pushes) == 1 and pushes[0].data["data"]["push"]["interruption-level"] == "critical"
-    assert "Bewegung" in pushes[0].data["title"] or "binary_sensor" in pushes[0].data["title"] or "bewegung" in pushes[0].data["title"].lower()
+    assert pushes[0].data["title"].endswith(": bewegung flur"), pushes[0].data["title"]  # der Sensor steht im Titel
     assert entry.runtime_data.events.events[0]["kind"] == "sensor_report"
     assert entry.runtime_data.events.events[0]["sensor"] == MOTION
 

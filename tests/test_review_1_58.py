@@ -309,7 +309,7 @@ async def test_restoring_a_backup_never_switches_off_the_armed_mode(hass: HomeAs
     assert not answer["success"] and answer["error"]["code"] == "mode_active"
     assert state(hass) == expected
     assert entry.options["night_enabled"] is True and entry.options["entry_delay"] != 99
-    # Die Vorschau (dry_run) ändert nichts und bleibt möglich; deaktiviert lässt sich die Sicherung einspielen
+    # Deaktiviert lässt sich das Backup einspielen
     await call(hass, "alarm_disarm")
     await client.send_json({"id": 3, "type": "alarmageddon/import", "data": backup})
     assert (await client.receive_json())["success"]

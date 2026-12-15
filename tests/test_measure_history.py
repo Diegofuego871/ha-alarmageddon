@@ -45,7 +45,7 @@ async def test_measure_history_has_points_summary_unit_and_limits(hass: HomeAssi
     client = await hass_ws_client(hass)
     result = (await _ask(client, 1, entity_id=TEMP, kind="value", hours=24))["result"]
     assert result["kind"] == "value" and result["unit"] == "°C" and result["entity_id"] == TEMP
-    assert [v for _t, v in result["points"]][:4] == [4.0, 5.5, 7.0, 8.5] or len(result["points"]) >= 4
+    assert [v for _t, v in result["points"]][:4] == [4.0, 5.5, 7.0, 8.5], result["points"]
     assert result["summary"]["current"] == 6.5 and result["summary"]["min"] <= result["summary"]["max"]
     assert result["limits"] == [{"rule": "Kühlschrank", "op": "above", "limits": [8.0]}]
     assert result["events"] == []

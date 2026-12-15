@@ -167,7 +167,7 @@ async def test_reset_can_reset_shared_settings_for_the_only_system(hass: HomeAss
 
 
 async def test_reset_shared_is_refused_with_several_systems(hass: HomeAssistant, hass_ws_client) -> None:
-    """Mit mehreren Anlagen träfe es die anderen mit: der Server lehnt ab (das Panel zeigt den Schalter dann gar nicht), nichts ändert sich, kein Backup."""
+    """Mit mehreren Anlagen träfe es die anderen mit: der Server lehnt ab (das Panel zeigt den Schalter dann ausgegraut, seit 1.97.0), nichts ändert sich, kein Backup."""
     entry = await setup_alarm(hass)
     client = await hass_ws_client(hass)
     created = await _ws(client, type=f"{DOMAIN}/create_system", name="Garage")

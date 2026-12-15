@@ -121,7 +121,7 @@ async def test_options_dialog_has_it(hass: HomeAssistant) -> None:
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert entry.options["code_mode_required"] is False
     await settle(hass)
-    # Ohne Angabe (älteres Formular) bleibt der Standard an
+    # Das Formular bietet den Schalter weiter an (der Standard ohne gespeicherten Wert: test_default_is_on_without_a_stored_value)
     result = await hass.config_entries.options.async_init(entry.entry_id)
     schema = result["data_schema"].schema
     behaviour = next(v for k, v in schema.items() if str(k) == "behaviour").schema.schema

@@ -307,8 +307,8 @@ def test_only_sensors_also_drops_foreign_excluded_sensors() -> None:
     assert shared[0]["rooms"][0]["out"] == [INSIDE], "das Original bleibt unberührt"
 
 
-def test_an_excluded_sensor_survives_a_backup_and_a_recorded_plan() -> None:
-    """Teil des Plans: im Backup und im Abbild einer Alarm-Aufzeichnung bleibt die Liste stehen (die Wiedergabe braucht sie nicht, stört aber nicht)."""
+def test_an_excluded_sensor_stays_in_the_snapshot_of_a_recorded_plan() -> None:
+    """Teil des Plans: im Abbild einer Alarm-Aufzeichnung (geprüft wie im Backup) bleibt die Liste stehen (die Wiedergabe braucht sie nicht, stört aber nicht)."""
     floors = pl.validate_floors([_out_floor([INSIDE])], {})
     assert pl.valid_snapshot({"floors": floors})["floors"][0]["rooms"][0]["out"] == [INSIDE]
 
@@ -1231,7 +1231,7 @@ async def test_the_sensors_of_the_data_name_the_identifier_of_their_area(hass: H
     """Für "Sensoren dieses Bereichs übernehmen": die Kennung des Bereichs je Sensor, nicht nur sein Name."""
     from homeassistant.helpers import area_registry as ar, entity_registry as er
 
-    entry = await setup_alarm(hass)
+    await setup_alarm(hass)
     ws = await hass_ws_client(hass)
     await ws.send_json_auto_id({"type": f"{DOMAIN}/data"})
     sensors = (await ws.receive_json())["result"]["sensors"]
@@ -1249,7 +1249,6 @@ async def test_the_sensors_of_the_data_name_the_identifier_of_their_area(hass: H
     await hass.async_block_till_done()
     await ws.send_json_auto_id({"type": f"{DOMAIN}/data"})
     assert (await ws.receive_json())["result"]["sensors"][entity_id]["area_id"] == area.id
-    assert entry is not None
 
 
 # ----- Ansicht eines Stockwerks für alle Geräte (1.119.0, Wunsch des Nutzers 2026-12-03) -----
@@ -1572,8 +1571,6 @@ def test_an_unknown_floor_icon_is_refused(icon) -> None:
 
 
 def test_the_floor_icons_are_the_same_in_the_panel_and_on_the_server() -> None:
-    import re
-
     source = (Path(pl.__file__).parent / "panel" / "plan.js").read_text(encoding="utf-8")
     listed = re.search(r"export const FLOOR_ICONS = \[(.*?)\];", source).group(1)
     assert tuple(re.findall(r'"([A-Za-z]+)"', listed)) == pl.FLOOR_ICONS
@@ -1975,6 +1972,6 @@ def test_the_crop_of_the_plan_image_leads_the_3d_model(model_crop, expected) -> 
 
 
 def test_the_crop_of_the_plan_image_is_in_the_snapshot_of_an_alarm() -> None:
-    """Die Wiedergabe zeigt den Plan von damals mit seinem Zuschnitt (Abbild aus einem Backup)."""
+    """Das Abbild eines Alarms (auch aus einem Backup) behält den Zuschnitt des Planbilds; die Wiedergabe selbst schneidet nie zu."""
     floors = pl.validate_floors([floor(image="plan_000000000001", crop=[100, 50, 900, 650])], IMG_CROP)
     assert pl.valid_snapshot({"floors": floors})["floors"][0]["crop"] == [100, 50, 900, 650]
