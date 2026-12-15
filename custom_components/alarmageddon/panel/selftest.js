@@ -59,7 +59,7 @@ export class SelfTestUi {
     const n = this.problems().length;
     const label = !d.last && !n ? this._t("stRowNone") : n === 0 ? this._t("stRowOk") : n === 1 ? this._t("stRowProblem1") : this._t("stRowProblems", { count: n });
     const ago = d.last ? this._t("stRowAgo", { ago: this.host._fmtAgo(d.last) }) : "";
-    const tone = n ? (this.problems().some((p) => this._red(p)) ? "err" : "warn") : "ok";
+    const tone = this.tone(); // grau vor der ersten Prüfung wie tone() und tileHalf (Review 2026-12-14, PMISC-10: bis 2.17.4 grün)
     return `<button class="ag-row ag-rowbtn ag-st-row" data-st="open"><span class="ag-mini ${tone}">${ic("stethoscope", 16)}</span><span class="ag-grow">${esc(label)}${ago ? `<small class="ag-t2 ag-block">${txt(ago)}</small>` : ""}</span><span class="ag-cbtn">${ic("chevRight", 16)}</span></button>`;
   }
 
@@ -72,7 +72,7 @@ export class SelfTestUi {
     const state = !d.last && !n ? this._t("stHalfNone") : n === 0 ? this._t("stHalfOk") : n === 1 ? this._t("stHalfProblem1") : this._t("stHalfProblems", { count: n });
     const full = !d.last && !n ? this._t("stRowNone") : n === 0 ? this._t("stRowOk") : n === 1 ? this._t("stRowProblem1") : this._t("stRowProblems", { count: n });
     const ago = d.last ? this._t("stRowAgo", { ago: this.host._fmtAgo(d.last) }) : "";
-    const tone = n ? (this.problems().some((p) => this._red(p)) ? "err" : "warn") : d.last ? "ok" : "";
+    const tone = this.tone();
     return `<button class="ag-row ag-rowbtn ag-st-row ag-half" data-st="open" data-half="selftest" title="${esc([full, ago].filter(Boolean).join(" · "))}"><span class="ag-mini ${tone}">${ic("stethoscope", 16)}</span>
       <span class="ag-grow"><span class="ag-half-t">${esc(this._t("stHalfTitle"))}</span><small class="ag-t2 ag-block">${txt(state)}</small></span><span class="ag-cbtn">${ic("chevRight", 16)}</span></button>`;
   }

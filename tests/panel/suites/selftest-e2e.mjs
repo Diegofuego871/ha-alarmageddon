@@ -240,5 +240,13 @@ for (const lang of ["de", "en"]) {
     await s.ctx.close();
   }
 }
+// Review 2026-12-14 (PMISC-10): vor der ersten Prüfung ist das Symbol der Zeile grau, nie grün ("noch nicht geprüft" ist kein "in Ordnung")
+for (const mobile of [false, true]) {
+  const s = await open(browser, { mobile, lang: "de", query: "&selftest=none" });
+  await s.waitFor("return !!r.querySelector('.ag-status .ag-st-row .ag-mini')", 8000);
+  const cls = await s.ev("return [...r.querySelectorAll('.ag-status .ag-st-row .ag-mini')].map((x) => x.className)");
+  check(`vor der ersten Prüfung/${mobile ? "Handy" : "Computer"}: Symbol grau, nicht grün`, cls.length > 0 && cls.every((c) => !/\b(ok|warn|err)\b/.test(c)), JSON.stringify(cls));
+  await s.ctx.close();
+}
 await browser.close();
 done();
