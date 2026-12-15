@@ -26,8 +26,13 @@ MOTION = "binary_sensor.bewegung_flur"
 
 
 @pytest.fixture(autouse=True)
-def auto_enable_custom_integrations(enable_custom_integrations):
-    """Lädt custom_components/alarmageddon in jedem Test."""
+def auto_enable_custom_integrations(request):
+    """
+    Lädt custom_components/alarmageddon in jedem Test mit Home Assistant. Nur dort (Review 2026-12-14, T1-8): rund 650 Tests ohne `hass`
+    (Schemas, Zeitplan, Grenzen) bauten sonst je eine ganze Instanz auf und wieder ab.
+    """
+    if "hass" in request.fixturenames:
+        request.getfixturevalue("enable_custom_integrations")
     yield
 
 
@@ -61,15 +66,17 @@ def battery_guard_only_where_tested(request, monkeypatch):
 
 
 @pytest.fixture(autouse=True)
-def skip_frontend(hass, tmp_path):
+def skip_frontend(request, tmp_path):
     """
     Das Testpaket bringt das HA-Frontend nicht mit: als geladen markieren (LEARNINGS). Dazu ein eigenes Konfigurationsverzeichnis je Test:
     eigene Töne, Planbilder und andere Dateien landen sonst im gemeinsamen Verzeichnis der Testkonfiguration im Testpaket, wachsen bei jedem
     Lauf und werden mit `-n auto` von mehreren Tests zugleich benutzt. Hier und nicht in einer eigenen Fixture: die Tests mit Recorder
-    überschreiben `skip_frontend`, weil dort die Datenbank vor `hass` stehen muss.
+    überschreiben `skip_frontend`, weil dort die Datenbank vor `hass` stehen muss. Nur in Tests mit Home Assistant (siehe oben).
     """
-    hass.config.config_dir = str(tmp_path)
-    hass.config.components.add("frontend")
+    if "hass" in request.fixturenames:
+        hass: HomeAssistant = request.getfixturevalue("hass")
+        hass.config.config_dir = str(tmp_path)
+        hass.config.components.add("frontend")
     yield
 
 
