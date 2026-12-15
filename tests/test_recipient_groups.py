@@ -191,9 +191,13 @@ async def test_groups_are_in_the_backup_and_come_back(hass: HomeAssistant, hass_
     await hass.async_block_till_done()
     assert hass.services.has_service("notify", "familie")
     assert [g["name"] for g in hass.data[DATA_RECIPIENT_GROUPS].groups] == ["Familie"]
-    # Beschädigte Einträge im Backup fallen weg, nie ein Fehler; ältere Backups ohne Gruppen lassen die vorhandenen stehen
+    # Ein beschädigter Eintrag lehnt das Backup ab (seit 2.17.4, Review WS-2: bis 2.17.3 fiel er still weg, und die vorhandenen Gruppen wurden
+    # durch den Rest ersetzt); ungültige Mitglieder einer gültigen Gruppe fallen weiter weg. Ältere Backups ohne Gruppen lassen die vorhandenen stehen
     bad = {**exported, "settings": {**exported["settings"], "recipient_groups": [{"id": 5}, "x", {"id": "a", "name": "", "members": []}, {"id": "b", "name": "Gut", "members": ["notify.mobile_app_anna", "kaputt", 7]}]}}
-    assert validate(bad, hass)["recipient_groups"] == [{"id": "b", "name": "Gut", "members": ["notify.mobile_app_anna"]}]
+    with pytest.raises(vol.Invalid, match="invalid_backup"):
+        validate(bad, hass)
+    good = {**exported, "settings": {**exported["settings"], "recipient_groups": [{"id": "b", "name": "Gut", "members": ["notify.mobile_app_anna", "kaputt", 7]}]}}
+    assert validate(good, hass)["recipient_groups"] == [{"id": "b", "name": "Gut", "members": ["notify.mobile_app_anna"]}]
     old = {**exported, "settings": {k: v for k, v in exported["settings"].items() if k != "recipient_groups"}}
     assert validate(old, hass)["recipient_groups"] is None
     assert (await ws(client, type=f"{DOMAIN}/import", data=old))["success"]

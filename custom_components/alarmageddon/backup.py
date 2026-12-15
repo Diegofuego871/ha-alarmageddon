@@ -39,7 +39,7 @@ from homeassistant.helpers.event import async_call_later, async_track_time_chang
 from homeassistant.helpers.storage import STORAGE_DIR, Store
 from homeassistant.util import dt as dt_util
 
-from .const import AUTO_BACKUP_DAYS, AUTO_BACKUP_START_DELAY, BACKUPS_STORE_KEY, DATA_AUTO_BACKUP, DATA_HEALTHCHECK, DATA_SETTINGS, DEFAULT_PRESETS, CONF_CODE_ACK_REQUIRED, CONF_CODES, CONF_MONITORS, CONF_ROUTINES, CONF_CODE_ARM_REQUIRED, DATA_CUSTOM_SOUNDS, DATA_PLANS, DATA_RECIPIENT_GROUPS, DOMAIN, MAX_BACKUPS, MODE_ENABLED_DEFAULT, MODE_ENABLED_KEY
+from .const import AUTO_BACKUP_DAYS, AUTO_BACKUP_START_DELAY, BACKUPS_STORE_KEY, DATA_AUTO_BACKUP, DATA_HEALTHCHECK, DATA_SETTINGS, DEFAULT_PRESETS, DELIVERY_MAX_GROUPS, MAX_HEALTHCHECKS, MAX_RECIPIENT_GROUPS, CONF_CODE_ACK_REQUIRED, CONF_CODES, CONF_MONITORS, CONF_ROUTINES, CONF_CODE_ARM_REQUIRED, DATA_CUSTOM_SOUNDS, DATA_PLANS, DATA_RECIPIENT_GROUPS, DOMAIN, MAX_BACKUPS, MODE_ENABLED_DEFAULT, MODE_ENABLED_KEY
 from .custom_sounds import valid_backup_sounds
 from .events import valid_backup_events
 from .recording import valid_backup_recordings
@@ -128,6 +128,7 @@ def validate(data: Any, hass: HomeAssistant) -> dict[str, Any]:
         raise vol.Invalid("newer_version")
     systems = []
     settings = data.get("settings") if isinstance(data.get("settings"), dict) else {}
+    _check_shared(settings)
     # Backups bis 1.91.x kennen "Umgehen": die Werte der Anlagen werden wie beim Update umgestellt (settings.fold_bypass), mit den Voreinstellungen
     # des Backups (ohne sie mit den heutigen, die "Umgehen" nicht mehr kennen)
     current = hass.data.get(DATA_SETTINGS)
@@ -182,6 +183,48 @@ def validate(data: Any, hass: HomeAssistant) -> dict[str, Any]:
         # Executor (backup_history.async_restore). Niemand sonst darf diesen Schlüssel lesen
         "history_unchecked": data["history"] if isinstance(data.get("history"), dict) else None,
     }
+
+
+def _check_shared(settings: dict[str, Any]) -> None:
+    """
+    Gemeinsame Einstellungen, die ein Backup trägt, aber beschädigt (2.17.4, Review 2026-12-14, WS-2): das ganze Backup wird abgelehnt
+    ("invalid_backup"), wie bei beschädigten Optionen einer Anlage. Bis 2.17.3 fielen sie still auf die Grundeinstellung zurück und ersetzten die
+    vorhandenen: ein beschädigtes Backup leerte etwa die Empfänger der Alarmmeldung, auch in der Vorschau ohne Warnung. Geprüft wird nur, was
+    ein Backup von Alarmageddon nie anders schreibt (Art der Werte, Einträge, die beim Prüfen wegfallen); ältere Formen (Meldungen bis 0.8.0,
+    Abstände in Stunden, HealthCheck aus 1.65.0 und 1.68.0, Alarm-Zusatz) lesen die Prüfungen weiter wie bisher.
+    """
+    def bad() -> vol.Invalid:
+        return vol.Invalid("invalid_backup")
+
+    if "notify" in settings:
+        notify = settings["notify"]
+        if not isinstance(notify, dict):
+            raise bad()
+        for key in ("alarm_targets", "maintenance_targets"):
+            if key in notify and not isinstance(notify[key], list):
+                raise bad()
+        types = notify.get("types")
+        if "types" in notify and not isinstance(types, dict):
+            raise bad()
+        for item in (types or {}).values():
+            if not isinstance(item, dict) or ("targets" in item and not isinstance(item["targets"], list)):
+                raise bad()
+    if "presets" in settings:
+        presets = settings["presets"]
+        if not isinstance(presets, dict) or any(not isinstance(value, list) for value in presets.values()):
+            raise bad()
+    if "healthchecks" in settings:
+        raw = settings["healthchecks"]
+        if not isinstance(raw, list) or len(valid_healthchecks(raw)) < min(len(raw), MAX_HEALTHCHECKS):
+            raise bad()
+    if "recipient_groups" in settings:
+        raw = settings["recipient_groups"]
+        if not isinstance(raw, list) or len(valid_recipient_groups(raw)) < min(len(raw), MAX_RECIPIENT_GROUPS):
+            raise bad()
+    if "delivery" in settings:
+        raw = settings["delivery"]
+        if not isinstance(raw, dict) or len(valid_delivery_map(raw)) < min(len(raw), DELIVERY_MAX_GROUPS):
+            raise bad()
 
 
 def _valid_plans(raw: Any) -> dict[str, Any] | None:
@@ -281,6 +324,28 @@ def _check_active_modes(targets: list[tuple[dict[str, Any], ConfigEntry | str]])
             raise RestoreError("mode_active")
 
 
+def _keep_active_mode(entry: ConfigEntry, options: dict[str, Any]) -> bool:
+    """
+    Unmittelbar vor dem Schreiben der Optionen (2.17.4, Review 2026-12-14, WS-1): ist die Anlage inzwischen in einem Modus scharf (oder in seiner
+    Verzögerung, im Alarm), den das Backup abschaltet, bleibt dieser Modus eingeschaltet. _check_active_modes prüft nur am Anfang; danach liegen
+    viele `await` (Töne, Einstellungen, Verlauf, neue Anlagen, Pläne). Bis 2.17.3 war eine Anlage, die in dieser Zeit scharf wurde, danach still
+    deaktiviert und der Modus aus. True, wenn ein Modus eingeschaltet blieb. Nie ein Fehler: ohne lesbaren Automaten gilt das Backup.
+    """
+    try:
+        ctl = entry.runtime_data.controller
+        mode = ctl.mode
+        if not mode or ctl.state == AlarmControlPanelState.DISARMED or mode not in MODE_ENABLED_KEY:
+            return False
+        key = MODE_ENABLED_KEY[mode]
+        if options.get(key, MODE_ENABLED_DEFAULT[mode]):
+            return False
+        options[key] = True
+        _LOGGER.warning("%s: the backup turns off the mode the alarm system is armed in; this mode stays on", entry.title)
+        return True
+    except Exception:  # noqa: BLE001 - neue oder nicht geladene Anlage: kein Automat, das Backup gilt
+        return False
+
+
 async def async_restore(hass: HomeAssistant, backup: dict[str, Any], mapping: list[dict[str, Any]] | None = None, restore_settings: bool = True, restore_log: bool = True) -> dict[str, Any]:
     result = plan(hass, backup)
     targets = _resolve(hass, backup, mapping)
@@ -322,6 +387,7 @@ async def async_restore(hass: HomeAssistant, backup: dict[str, Any], mapping: li
     presets_changed = restore_settings and backup["presets"] is not None and await settings.async_store_presets(backup["presets"])
     reloading: set[str] = set()
     created: list[str] = []
+    kept: list[str] = []
     for item, target in targets:
         if isinstance(target, str):
             # Neue Anlage: über die Einrichtung von Home Assistant, dann gelten die gesicherten Einstellungen wie bei jeder anderen
@@ -344,6 +410,9 @@ async def async_restore(hass: HomeAssistant, backup: dict[str, Any], mapping: li
             options[CONF_CODE_ARM_REQUIRED] = False
         if options.get(CONF_CODE_ACK_REQUIRED) and not _has_code(entry):
             options[CONF_CODE_ACK_REQUIRED] = False
+        # Ohne `await` bis zum Schreiben: was hier gilt, gilt auch beim Schreiben
+        if _keep_active_mode(entry, options):
+            kept.append(entry.title)
         if hass.config_entries.async_update_entry(entry, options=options):
             reloading.add(entry.entry_id)
     if presets_changed:
@@ -353,7 +422,7 @@ async def async_restore(hass: HomeAssistant, backup: dict[str, Any], mapping: li
         await display_names.async_reconcile(hass)
     except Exception:  # noqa: BLE001
         _LOGGER.exception("Restoring the display names failed")
-    return {**result, "created": created}
+    return {**result, "created": created, "kept_modes": kept}
 
 
 async def _restore_plan(hass: HomeAssistant, entry: ConfigEntry, item: dict[str, Any], shared: dict[str, Any] | None) -> None:
