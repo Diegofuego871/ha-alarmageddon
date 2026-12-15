@@ -559,8 +559,9 @@ for (const mobile of [false, true]) {
   // P3D-11: verknüpft ein Programm auf dem Gerät nicht, gilt der Zeichner als nicht bereit, und das Stockwerk zeigt 2D (nie ein leerer Rahmen)
   const brokenGl = await s.ev(`const pl=r.host.plan; const P=WebGLRenderingContext.prototype; const keep=P.getProgramParameter;
     P.getProgramParameter=function(p, n){ return n===this.LINK_STATUS ? false : keep.call(this, p, n); };
-    let sc; try { sc=new pl.p3.Scene3D(); } finally { P.getProgramParameter=keep; }
-    const old=pl.scene; pl.scene=sc; r.host._renderList(); const f=pl.current(); const out={ ok: sc.ok, broken: sc.broken, mode: pl.mode(f), stage3d: !!r.querySelector('.ag-pl-card [data-pl-3d]'), img: !!r.querySelector('.ag-pl-card .ag-pl-img') };
+    const old=pl.scene; pl.scene=null; let out;
+    try { r.host._renderList(); const f=pl.current(); out={ ok: pl.scene?.ok, broken: pl.scene?.broken, mode: pl.mode(f), stage3d: !!r.querySelector('.ag-pl-card [data-pl-3d]'), img: !!r.querySelector('.ag-pl-card .ag-pl-img') }; }
+    finally { P.getProgramParameter=keep; }
     pl.scene=old; r.host._renderList(); return out`);
   await s.waitFor("return !!r.querySelector('.ag-pl-card [data-pl-3d] canvas')", 5000);
   check(`${tag}: Programme verknüpfen nicht: Zeichner nicht bereit, das Stockwerk zeigt 2D mit Planbild (P3D-11)`, brokenGl.ok === false && brokenGl.broken === true && brokenGl.mode === "2d" && !brokenGl.stage3d && brokenGl.img, J(brokenGl));
@@ -715,6 +716,14 @@ for (const mobile of [false, true]) {
   await s.tap('[data-pe="side-tab"][data-tab="image"]');
   const prev = await s.waitFor("return !!r.querySelector('[data-pe-m3prev] canvas')", 8000);
   check(`${tag}: Editor › Planbild: Kapitel "3D-Modell" mit Schalter, Wandhöhe, Vorschau und "3D-Modell bearbeiten"`, prev && (await s.ev("return !!r.querySelector('[data-pe=m3-on].on') && !!r.querySelector('input[type=range][data-pe=m3-h]') && !!r.querySelector('[data-pe=m3-open]') && !r.querySelector('canvas[data-pe=m3-map]')")));
+  // P3D-11 im Editor: verknüpfen die Programme der Vorschau nicht, zeigt das Kapitel den Hinweis statt einer leeren Fläche, 3D ist nicht wählbar
+  const edBroken = await s.ev(`const pe=r.host.planEdit; const P=WebGLRenderingContext.prototype; const keep=P.getProgramParameter;
+    P.getProgramParameter=function(p, n){ return n===this.LINK_STATUS ? false : keep.call(this, p, n); };
+    const old=pe._m3scene; pe._m3scene=null; let out;
+    try { pe.render(); out={ ok: pe._m3scene?.ok, can: pe._can3d(pe.floor()), note: !!r.querySelector('#ag-planedit [data-pe-part=model3d] .ag-pl-note.warn'), canvas: !!r.querySelector('#ag-planedit [data-pe-m3prev] canvas') }; }
+    finally { P.getProgramParameter=keep; }
+    pe._m3scene=old; pe.render(); return out`);
+  check(`${tag}: Editor: Programme der Vorschau verknüpfen nicht: Hinweis statt leerer Fläche, kein 3D (P3D-11)`, edBroken.ok === false && edBroken.can === false && edBroken.note && !edBroken.canvas, J(edBroken));
   // Pille "Beta" (2.17.0, Wunsch des Nutzers 2026-12-14): direkt hinter "3D-Modell erstellen", in einer Zeile, nichts ragt aus der Karte
   const beta = await s.ev("const b=r.querySelector('.ag-pl-m3on .ag-otx b .ag-beta'); if (!b) return null; const t=b.parentElement.getBoundingClientRect(), x=b.getBoundingClientRect(), c=b.closest('.ag-orow').getBoundingClientRect(); return { text: b.textContent, title: !!b.title, color: getComputedStyle(b).color, line: b.getClientRects().length, right: x.right <= c.right + 1, h: Math.round(x.height), mid: Math.abs((x.top + x.bottom) / 2 - (t.top + t.bottom) / 2) < 8 }");
   check(`${tag}: Editor › Planbild: "3D-Modell erstellen" trägt die violette Pille "Beta" mit Erklärung, einzeilig, in der Karte`, beta && beta.text === "Beta" && beta.title && /^rgb\(\s*(142, 36, 170|206, 147, 216)\)/.test(beta.color) && beta.line === 1 && beta.right && beta.mid, JSON.stringify(beta));
@@ -892,6 +901,22 @@ for (const mobile of [false, true]) {
   // Dicke ziehen bis 200 (bis dahin 40)
   const thick = await s.ev("const p=r.host.plan3dEdit; const w=p.draft.walls[0]; const g=p._sideGrips(w, 0)[0]; const nw=p._thickWall(w, g.side, [g.x + g.nx * 400, g.y + g.ny * 400], [g.x, g.y]); return nw && nw[4]");
   check(`${tag}: Fenster: eine gezeichnete Wand lässt sich bis 200 dick ziehen`, thick === 200, J(thick));
+  // Erkannte Stücke als Block: ein Stück (ein Punkt), ein ganzer Zug (ein Punkt mit 1), eine Markierung über mehrere Gruppen (genau ein Rechteck)
+  const pk = async (setup) => {
+    await s.ev(`const p=r.host.plan3dEdit; p.draft.blocks=undefined; delete p.draft.blocks; ${setup}; p.render(); return 1`);
+    await s.ev(`r.querySelector('#ag-pl3d [data-p3="pkind"][data-v="block"]').scrollIntoView({block:'center'}); return 1`);
+    await s.page.waitForTimeout(150);
+    await s.tap('#ag-pl3d [data-p3="pkind"][data-v="block"]');
+    await s.page.waitForTimeout(250);
+    return s.ev("const p=r.host.plan3dEdit; const M=p.model(); const s=p.sel; const ps=s.type==='multi' ? s.pieces.filter((i)=>!M.pieces[i].hidden) : s.whole ? p.p3.chainOf(M, s.i) : [s.i]; return { blocks: p.draft.blocks || [], all: ps.every((i)=>M.pieces[i].block), n: ps.length, others: M.pieces.filter((q, i)=>q.block && !q.hidden && !ps.includes(i)).length }");
+  };
+  const one = await pk("const M=p.model(); const i=M.pieces.findIndex((q, k)=>!q.hidden && p.p3.chainOf(M, k).length > 1); p.sel={type:'piece', i, whole:false}");
+  check(`${tag}: Fenster: ein Stück als Block: ein Punkt, nur dieses Stück`, one.blocks.length === 1 && one.blocks[0].length === 2 && one.all && one.n === 1 && one.others === 0, J(one));
+  const chainB = await pk("const M=p.model(); const i=M.pieces.findIndex((q, k)=>!q.hidden && p.p3.chainOf(M, k).length > 1); p.sel={type:'piece', i, whole:true}");
+  check(`${tag}: Fenster: ein Zug als Block: ein Punkt mit Zug, jedes Stück des Zugs`, chainB.blocks.length === 1 && chainB.blocks[0].length === 3 && chainB.blocks[0][2] === 1 && chainB.all && chainB.n > 1 && chainB.others === 0, J(chainB));
+  const multiB = await pk("const M=p.model(); const H=p.floor().h; const box=[0, 0, 1000, Math.round(H / 2)]; const got=p.p3.pickBox(M, ...box); p.sel={type:'multi', pieces: got.pieces, walls: [], openings: [], box}");
+  check(`${tag}: Fenster: eine Markierung als Block: genau ein Rechteck, alles darin Block, nichts daneben`, multiB.blocks.length === 1 && multiB.blocks[0].length === 4 && multiB.all && multiB.n > 1 && multiB.others === 0, J(multiB));
+  await s.ev("const p=r.host.plan3dEdit; delete p.draft.blocks; p.sel=null; p.render(); return 1");
   await s.ev("const p=r.host.plan3dEdit; p.draft.walls=window.__agWalls; if(!p.draft.walls) delete p.draft.walls; p.sel=null; p.render(); return 1");
   await pickTool("draw");
   await holdDrag(bx0, by0, bx1, by1, true);
@@ -1064,6 +1089,15 @@ for (const mobile of [false, true]) {
   check(`${tag}: Dicke: eine gewählte schmale Wand lässt sich in der Mitte weiter verschieben (Dicke bleibt)`, Math.abs(wmv[0] - wmin[0] - 40) < 10 && wmv[4] === 2 && wmv[1] === wmin[1], J([wmin, wmv]));
   await s.ev("const p=r.host.plan3dEdit; while (p.undo.length) p.draft=JSON.parse(p.undo.pop()); p.render(); return 1");
   check(`${tag}: Dicke: Rückgängig stellt die Wand zurück`, J(await s.ev("return r.host.plan3dEdit.draft.walls[0]")) === J([300, 300, 500, 300, 8]));
+  // Block (2026-12-15): Verschieben und ein Ende ziehen behalten Höhe und Art
+  await s.ev("const p=r.host.plan3dEdit; p.draft.walls=[[300, 300, 500, 300, 8, 90, 'block']]; p.sel={type:'drawn', i:0}; p.render(); return 1");
+  await s.page.waitForTimeout(200);
+  await dragAt(400, 300, 440, 300);
+  const bmv = await s.ev("return r.host.plan3dEdit.draft.walls[0]");
+  await dragAt(bmv[2], bmv[3], bmv[2] + 30, bmv[3] + 60);
+  const bend = await s.ev("return r.host.plan3dEdit.draft.walls[0]");
+  check(`${tag}: Block: Verschieben und Ende ziehen behalten Höhe und Art`, bmv[0] !== 300 && bmv[5] === 90 && bmv[6] === "block" && (bend[2] !== bmv[2] || bend[3] !== bmv[3]) && bend[5] === 90 && bend[6] === "block", J([bmv, bend]));
+  await s.ev("const p=r.host.plan3dEdit; while (p.undo.length) p.draft=JSON.parse(p.undo.pop()); p.sel=null; p.render(); return 1");
   // 2.17.0 (Meldung und Entscheid des Nutzers 2026-12-14, "ganz leer"): "Entfernen" an einer erkannten Öffnung lässt die Stelle leer, ein zweiter Tipp holt sie zurück
   await s.ev("const p=r.host.plan3dEdit; p.draft=JSON.parse(p.base); p.undo=[]; p.redo=[]; p.sel=null; p.tool='erase'; p.render(); return 1");
   await s.page.waitForTimeout(200);

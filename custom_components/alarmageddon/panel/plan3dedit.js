@@ -1860,14 +1860,12 @@ export class Plan3dEditUi {
         const on = el.dataset.v === "block";
         if (el.dataset.v !== "block" && el.dataset.v !== "wall") return true;
         let blocks = this.draft.blocks, walls = this.draft.walls;
-        if (s?.type === "piece" && M) {
-          const list = s.whole ? this.p3.chainOf(M, s.i) : [s.i];
-          blocks = this.p3.setBlocks(blocks, M, list, on, null, Boolean(s.whole && list.length > 1));
-        } else if (s?.type === "drawn") walls = this.p3.setWallKind(walls, s.i, el.dataset.v);
+        if (s?.type === "piece" && M) blocks = this.p3.setBlocks(blocks, M, s.whole ? this.p3.chainOf(M, s.i) : [s.i], on);
+        else if (s?.type === "drawn") walls = this.p3.setWallKind(walls, s.i, el.dataset.v);
         else if (s?.type === "multi" && M) {
+          // Mehrere Gruppen werden wie Höhe und Ausblenden ein Rechteck (setBlocks, _asArea), nie ein Punkt je Stück
           const ps = s.pieces.filter((i) => M.pieces[i] && !M.pieces[i].hidden);
-          const groups = this.p3.groupsOf(M, ps);
-          blocks = groups.length > 1 ? this.p3.setBlocks(blocks, M, ps, on, s.box) : groups.length ? this.p3.setBlocks(blocks, M, groups[0][1] ? this.p3.chainOf(M, groups[0][0]) : [groups[0][0]], on, null, groups[0][1]) : blocks;
+          blocks = this.p3.setBlocks(blocks, M, ps, on, s.box);
           for (const i of s.walls) walls = this.p3.setWallKind(walls, i, el.dataset.v);
         } else return true;
         if ((blocks || []).length > LIMIT) {

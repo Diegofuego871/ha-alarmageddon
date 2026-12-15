@@ -659,15 +659,15 @@ export function setWallKind(walls, i, kind) {
     return kind === BLOCK ? [...w.slice(0, 5), BLOCK_CM, BLOCK] : w.slice(0, 5);
   });
 }
-// Erkannte Stücke als Block (on) oder wieder als Wand: jeder Punkt oder Bereich, der eines davon trifft, fällt weg; neu ein Rechteck (box, die
-// Markierung: nie ein Punkt je Stück), sonst ein Punkt für das Stück oder seinen Zug (whole)
-export function setBlocks(blocks, model, pieces, on, box = null, whole = false) {
+// Erkannte Stücke als Block (on) oder wieder als Wand: jeder Punkt oder Bereich, der eines davon trifft, fällt weg. Neu: mehrere Gruppen mit einer
+// Markierung (box) als ein Rechteck (nie ein Punkt je Stück, wie Höhe und Ausblenden: _asArea), sonst je Gruppe ein Punkt (ein ganzer Zug mit 1)
+export function setBlocks(blocks, model, pieces, on, box = null) {
   const hits = (q) => (Array.isArray(q) && q.length === 4 ? pieces.some((i) => inArea(q, model.pieces[i])) : pieces.some((i) => hitsPiece(model, q, i, 2)));
   const list = arr(blocks).filter((q) => !hits(q));
   if (!on || !pieces.length) return list;
-  if (box && pieces.length > 1) return [...list, [...box]];
-  const p = model.pieces[pieces[0]];
-  return [...list, whole ? [...center(p), 1] : center(p)];
+  const groups = groupsOf(model, pieces);
+  if (box && groups.length > 1) return [...list, [...box]];
+  return [...list, ...groups.map(([i, whole]) => (whole ? [...center(model.pieces[i]), 1] : center(model.pieces[i])))];
 }
 export const removeWall = (walls, i) => arr(walls).filter((_, k) => k !== i);
 
