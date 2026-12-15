@@ -435,6 +435,21 @@ class CustomSounds:
 
         return await self.hass.async_add_executor_job(read)
 
+    def _free_name(self, name: str, key: str) -> str:
+        """
+        Ein freier Name für einen zurückgeholten Ton: ist der Name vergeben, mit dem Ende der Kennung in Klammern, der Name davor gekürzt. Bis 2.17.x
+        wurde ein Name mit 40 Zeichen hinten abgeschnitten und war wieder derselbe: der Ton fehlte still (Review 2026-12-14, FILES-10).
+        """
+        taken = {other["name"].casefold() for other in self.items.values()}
+        if name.casefold() not in taken:
+            return name
+        for n in range(1, 100):
+            mark = f" ({key[-4:]})" if n == 1 else f" ({key[-4:]}-{n})"
+            candidate = " ".join(f"{name[: MAX_CUSTOM_NAME - len(mark)].rstrip()}{mark}".split())
+            if candidate.casefold() not in taken:
+                return candidate
+        return name  # nach 99 Versuchen: das Hinzufügen lehnt ab, steht im Log
+
     async def async_import(self, sounds: list[dict[str, Any]]) -> list[str]:
         """Töne aus einer Sicherung zurückholen: nur, was es noch nicht gibt (gleiche Kennung bleibt unverändert). Gibt die neuen Kennungen zurück."""
         added: list[str] = []
@@ -444,10 +459,7 @@ class CustomSounds:
                 continue
             try:
                 raw = base64.b64decode(item["wav"], validate=True)
-                name = item["name"]
-                if any(other["name"].casefold() == name.casefold() for other in self.items.values()):
-                    name = f"{name} ({key[-4:]})"[:MAX_CUSTOM_NAME]
-                await self.async_add(name, raw, None, sound_id=key)
+                await self.async_add(self._free_name(item["name"], key), raw, None, sound_id=key)
                 added.append(key)
             except (SoundError, ValueError):
                 _LOGGER.warning("a custom sound of the backup could not be restored")

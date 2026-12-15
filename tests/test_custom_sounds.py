@@ -646,6 +646,26 @@ async def test_a_restore_ignores_files_that_are_not_sounds(hass: HomeAssistant) 
     assert await reg.async_import(checked) == [] and reg.items == {}
 
 
+async def test_a_restored_sound_with_a_long_name_that_is_taken_comes_back_under_a_free_name(hass: HomeAssistant, hass_client) -> None:
+    """
+    Review 2026-12-14, FILES-10: ein Ton mit 40 Zeichen langem Namen, den es schon gibt (andere Kennung). Bis 2.17.x schnitt das Anhängen der
+    Kennung den Namen wieder auf denselben zurück, der Ton fehlte still. Auch der Name mit Kennung kann vergeben sein.
+    """
+    await setup_alarm(hass)
+    client = await hass_client()
+    long = "Sirene im Erdgeschoss, Flur und Treppen!"
+    assert len(long) == 40
+    await upload(client, long, make_wav(0.5))
+    await upload(client, f"{long[:33].rstrip()} (aaaa)", make_wav(0.5))
+    reg = hass.data[DATA_CUSTOM_SOUNDS]
+    wav = base64.b64encode(make_wav(0.5)).decode()
+    items = cs.valid_backup_sounds([{"id": "custom_00000000aaaa", "name": long, "wav": wav}, {"id": "custom_00000000bbbb", "name": "kurz", "wav": wav}])
+    assert await reg.async_import(items) == ["custom_00000000aaaa", "custom_00000000bbbb"]
+    name = reg.items["custom_00000000aaaa"]["name"]
+    assert len(name) <= 40 and name.endswith("(aaaa-2)") and name.startswith("Sirene im Erdgeschoss")
+    assert reg.items["custom_00000000bbbb"]["name"] == "kurz"
+
+
 def test_a_backup_entry_that_is_too_big_is_dropped(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(cs, "MAX_UPLOAD_BYTES", 90)
     big = {"id": "custom_333333333333", "name": "Gross", "wav": "A" * 400}

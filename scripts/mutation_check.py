@@ -2956,6 +2956,12 @@ MUTATIONS = [
     ("Review 2026-12-14 R2: HealthCheck: der Takt hält bei pausierten Diensten auch den Fehler des Selbsttests zurück", "healthcheck.py",
      '            if item["id"] in self._paused and not failing:\n', '            if item["id"] in self._paused:\n',
      "tests/test_healthcheck_hold.py -k in_the_interval_while_paused"),
+    ("Review 2026-12-14 R2: Eigener Ton: zurückgeholt unter einem schon vergebenen Namen fehlt still", "custom_sounds.py",
+     "            if candidate.casefold() not in taken:\n                return candidate\n", "            return candidate\n",
+     "tests/test_custom_sounds.py -k long_name_that_is_taken"),
+    ("Review 2026-12-14 R2: Eigener Ton: langer Name wird beim Anhängen der Kennung wieder derselbe", "custom_sounds.py",
+     'candidate = " ".join(f"{name[: MAX_CUSTOM_NAME - len(mark)].rstrip()}{mark}".split())',
+     'candidate = " ".join(f"{name}{mark}"[:MAX_CUSTOM_NAME].split())', "tests/test_custom_sounds.py -k long_name_that_is_taken"),
 ]
 
 
