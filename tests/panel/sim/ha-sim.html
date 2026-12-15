@@ -1224,14 +1224,17 @@
       if (msg.reset_entities) {
         if (Object.keys(msg.reset_entities).some((id) => !window.__systems.some((x) => x.entry_id === id))) throw { code: "not_found", message: "Unknown alarm system" };
         (window.__resetCalls ||= []).push(JSON.parse(JSON.stringify(msg.reset_entities)));
-        const keep = (o) => Object.fromEntries(Object.entries(o || {}).filter(([k]) => k === "entry_delay" || k === "always_off"));
+        const keep = (o) => Object.fromEntries(Object.entries(o || {}).filter(([k]) => k === "entry_delay" || k === "always_off" || k === "always")); // wie der Server: auch ein eigenes "Immer aktiv" bleibt (PVIEW-12)
         for (const [entryId, ids] of Object.entries(msg.reset_entities)) {
           const sys = window.__systems.find((x) => x.entry_id === entryId);
           for (const id of ids) {
             let hit = false;
             const tidy = (map) => { if (!map?.[id]) return; hit = true; const rest = keep(map[id]); if (Object.keys(rest).length) map[id] = rest; else delete map[id]; };
             tidy(sys.sensor_options);
-            for (const m of Object.keys(sys.sensor_modes || {})) tidy(sys.sensor_modes[m]);
+            for (const m of Object.keys(sys.sensor_modes || {})) {
+              tidy(sys.sensor_modes[m]);
+              if (!Object.keys(sys.sensor_modes[m]).length) delete sys.sensor_modes[m]; // wie der Server: ein leerer Modus fällt weg
+            }
             reset += hit ? 1 : 0;
           }
         }
@@ -1322,6 +1325,10 @@
       const norm = JSON.parse(JSON.stringify(msg.monitors)).map(fold).map((m) => ({ ...m, enabled: m.enabled ?? true, tree: { op: m.tree.op, items: m.tree.items.map((i) => (i.items ? { ...i, items: i.items.map(leaf) } : leaf(i))) }, steps_out: (m.steps_out || []).map(step), steps_ok: (m.steps_ok || []).map(step) }));
       if (new Set(norm.map((m) => m.name.trim().toLowerCase())).size !== norm.length) throw err("invalid_monitors", "id and name of a rule must be unique");
       if (norm.some((m) => !Number.isInteger(m.remind_min) || m.remind_min < 0 || m.remind_min > 7 * 24 * 60)) throw err("invalid_monitors", "invalid reminder interval");
+      // Wie der Server (monitor.check_no_siren): ein neuer oder geänderter Schritt schaltet nie eine Sirene, ein unveränderter gespeicherter bleibt
+      const siren = (st) => st.type === "action" && (String(st.action || "").split(".")[0] === "siren" || [].concat(st.target || [], st.data?.entity_id || []).some((i) => String(i).trim().startsWith("siren.")));
+      const savedSteps = (m, k) => ((sys.monitors || []).find((x) => x.id === m.id)?.[k] || []).map((x) => JSON.stringify(step(x)));
+      if (norm.some((m) => ["steps_out", "steps_ok"].some((k) => m[k].some((st) => siren(st) && !savedSteps(m, k).includes(JSON.stringify(st)))))) throw err("invalid_monitors", "a rule of the monitoring never switches a siren");
       const before = JSON.stringify(sys.monitors || []);
       sys.monitors = norm;
       window.__monitorSaves = (window.__monitorSaves || 0) + 1;
@@ -1364,6 +1371,9 @@
     }
     if (msg.type === "alarmageddon/test_monitor_step") {
       if (msg.step.type === "wait") throw err("nothing_to_test");
+      // Wie der Server (monitor.no_siren_step): auch ein Test schaltet nie eine Sirene
+      const st = msg.step;
+      if (st.type === "action" && (String(st.action || "").split(".")[0] === "siren" || [].concat(st.target || [], st.data?.entity_id || []).some((i) => String(i).trim().startsWith("siren.")))) throw err("invalid_format", "a rule of the monitoring never switches a siren");
       return { ok: true };
     }
     if (msg.type === "alarmageddon/test_workflow") {

@@ -52,6 +52,25 @@ async def test_only_the_chosen_sensors_take_the_presets(hass: HomeAssistant, has
     assert ctl.option(WINDOW, "open_ok") is False and ctl.option(FRONT_DOOR, "arm_on_close") is True and ctl.option(SMOKE, "report_only") is True
 
 
+async def test_an_own_always_active_stays(hass: HomeAssistant, hass_ws_client) -> None:
+    """
+    Review 2026-12-14 (PVIEW-12): "Immer aktiv" ist seit 1.93.0 ein Modus, gewählt beim Sensor, keine Voreinstellung der Art. "Anwenden" lässt ein
+    eigenes "Immer aktiv" darum stehen wie die eigene Eingangsverzögerung, gemeinsam und im Bereich "always"; die übrigen eigenen Werte fallen weg.
+    """
+    _classes(hass)
+    haus = await setup_alarm(
+        hass, "Haus", exit_delay_away=0,
+        sensor_options={FRONT_DOOR: {"always": True, "open_ok": True}},
+        sensor_modes={"always": {WINDOW: {"always": True, "confirm": True}}},
+    )
+    client = await hass_ws_client(hass)
+    result = await _ws(client, type=f"{DOMAIN}/save_presets", presets={}, reset_entities={haus.entry_id: [FRONT_DOOR, WINDOW]})
+    assert result["success"] and result["result"]["reset"] == 2
+    await hass.async_block_till_done()
+    assert haus.options["sensor_options"] == {FRONT_DOOR: {"always": True}}
+    assert haus.options["sensor_modes"] == {"always": {WINDOW: {"always": True}}}
+
+
 async def test_an_unknown_or_unloaded_system_changes_nothing(hass: HomeAssistant, hass_ws_client) -> None:
     _classes(hass)
     haus = await setup_alarm(hass, "Haus", sensor_options={WINDOW: {"open_ok": True}})

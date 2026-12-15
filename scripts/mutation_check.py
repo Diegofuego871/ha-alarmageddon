@@ -3005,6 +3005,25 @@ MUTATIONS = [
      "        return list(item)\n    return _model_hide(", 'tests/test_plans.py -k "invalid_block_point"'),
     ("3D-Modell 2026-12-15: Blöcke ohne Grenze und Prüfung", "plans.py",
      "        \"blocks\": _model_block,\n", "", 'tests/test_plans.py -k "blocks_on_detected or blocks_are_limited"'),
+    # Review 2026-12-14, Runde 2 (Panel: Übersicht, Protokoll, Sensoransicht, Konfiguration)
+    ("Review 2026-12-14 R2: Überwachung: save_monitors nimmt einen Schritt an, der eine Sirene schaltet", "websocket_api.py",
+     'monitors = check_no_siren(check_monitors(hass, msg["monitors"]), entry.options.get(CONF_MONITORS))', 'monitors = check_monitors(hass, msg["monitors"])',
+     "tests/test_monitor.py -k siren"),
+    ("Review 2026-12-14 R2: Überwachung: ein geänderter Schritt mit Sirene gilt als unverändert", "monitor.py",
+     "                if touches_siren(step) and step not in (before.get(key) or []):", "                if touches_siren(step) and before:",
+     "tests/test_monitor.py -k saved_rule_with_a_siren"),
+    ("Review 2026-12-14 R2: Überwachung: der Test-Knopf schaltet eine Sirene", "websocket_api.py",
+     'vol.Required("step"): vol.All(MONITOR_STEP, no_siren_step),', 'vol.Required("step"): MONITOR_STEP,',
+     "tests/test_monitor.py -k never_switches_a_siren"),
+    ("Review 2026-12-14 R2: Überwachung: eine ältere Regel schaltet die Sirene", "monitor.py",
+     "            if touches_siren(step):\n                # Ältere Regeln", "            if False:\n                # Ältere Regeln",
+     "tests/test_monitor.py -k older_rule_with_a_siren"),
+    ("Review 2026-12-14 R2: Überwachung: Sirene als Ziel eines anderen Dienstes übersehen", "monitor.py",
+     '    return any(i.strip().startswith("siren.") for i in ids)', "    return False",
+     "tests/test_monitor.py -k siren"),
+    ("Review 2026-12-14 R2: Voreinstellungen anwenden schaltet ein eigenes Immer aktiv ab", "websocket_api.py",
+     "if k in (OPT_ENTRY_DELAY, OPT_ALWAYS_OFF, OPT_ALWAYS)} if isinstance(o, dict) else {}", "if k in (OPT_ENTRY_DELAY, OPT_ALWAYS_OFF)} if isinstance(o, dict) else {}",
+     "tests/test_presets_apply.py -k own_always_active"),
 ]
 
 

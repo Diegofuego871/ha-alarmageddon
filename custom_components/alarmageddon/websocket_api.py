@@ -147,6 +147,7 @@ from .const import (
     MODES,
     OPEN_SENSOR_MODES,
     SENSOR_CLASSES,
+    OPT_ALWAYS,
     OPT_ALWAYS_OFF,
     OPT_ENTRY_DELAY,
     SENSOR_OPTIONS,
@@ -156,7 +157,7 @@ from .const import (
 )
 from . import battery_guard
 from .devices import battery_of, device_field, device_sensors, display_name, free_entity_id, main_device, system_device
-from .monitor import check_monitors, number
+from .monitor import check_monitors, check_no_siren, no_siren_step, number
 from .routines import LEAF_STATES, check_routines
 from .delivery_schedule import expert_problem, valid_delivery_config
 from .schemas import step_list, REALARM_SCOPES, END_NOTIFY_SCHEMA, EVENT_NOTICE_SCHEMA, valid_event_notify, valid_report_step, NOTIFY_TARGETS, MONITOR_STEP, MONITORS, ROUTINES, SENSOR_VALUES, SECONDS as _SECONDS, valid_after_step, valid_armed_step, valid_arming_step, valid_disarmed_step, valid_end, valid_entry_step, valid_step
@@ -1041,9 +1042,10 @@ async def ws_save_presets(hass: HomeAssistant, connection, msg: dict[str, Any]) 
             if drop:
                 reset += len(drop)
                 # Auch die eigenen Werte je Modus fallen weg: der Sensor folgt danach wieder der Voreinstellung
-                # Eigene Eingangsverzögerung und "Immer aktiv ignorieren" gehören nicht zu den Voreinstellungen und bleiben stehen
+                # Eigene Eingangsverzögerung, "Immer aktiv ignorieren" und ein eigenes "Immer aktiv" gehören nicht zu den Voreinstellungen und bleiben
+                # stehen ("Immer aktiv" ist seit 1.93.0 ein Modus, gewählt beim Sensor; Review 2026-12-14, PVIEW-12: "Anwenden" schaltete ihn sonst ab)
                 def keep(o: dict[str, Any]) -> dict[str, Any]:
-                    return {k: v for k, v in o.items() if k in (OPT_ENTRY_DELAY, OPT_ALWAYS_OFF)} if isinstance(o, dict) else {}
+                    return {k: v for k, v in o.items() if k in (OPT_ENTRY_DELAY, OPT_ALWAYS_OFF, OPT_ALWAYS)} if isinstance(o, dict) else {}
 
                 new_modes = {m: {e: (keep(o) if e in drop else o) for e, o in v.items() if e not in drop or keep(o)} for m, v in per_mode.items()}
                 kept_own = {e: (keep(o) if e in drop else o) for e, o in own.items() if e not in drop or keep(o)}
@@ -2337,7 +2339,7 @@ async def ws_save_monitors(hass: HomeAssistant, connection, msg: dict[str, Any])
     if (entry := _entry(hass, connection, msg)) is None:
         return
     try:
-        monitors = check_monitors(hass, msg["monitors"])
+        monitors = check_no_siren(check_monitors(hass, msg["monitors"]), entry.options.get(CONF_MONITORS))
     except vol.Invalid as err:
         connection.send_error(msg["id"], "invalid_monitors", str(err))
         return
@@ -2351,7 +2353,7 @@ async def ws_save_monitors(hass: HomeAssistant, connection, msg: dict[str, Any])
         vol.Required("entry_id"): str,
         # "out": Regel ausgelöst, "ok": wieder in Ordnung (bestimmt den Standardtext der Meldung)
         vol.Required("kind"): vol.In(("out", "ok")),
-        vol.Required("step"): MONITOR_STEP,
+        vol.Required("step"): vol.All(MONITOR_STEP, no_siren_step),
         vol.Optional("rule_id"): vol.All(str, vol.Length(max=64)),
         vol.Optional("rule_name"): vol.All(str, vol.Length(max=100)),
     }

@@ -24,14 +24,26 @@ const REMIND_UNITS = { m: 1, h: 60, d: 1440 }; // Faktor auf Minuten
 const remindOf = (m) => Number(m.remind_min) > 0 ? Number(m.remind_min) : (Number(m.remind) || 0) * 60;
 const OPENING = ["door", "window", "opening", "garage_door"];
 const MOTION = ["motion", "occupancy", "presence"];
-// Geräte, die ein Schritt "Gerät schalten" bedienen kann, und was er mit ihnen tut
+// Geräte, die ein Schritt "Gerät schalten" bedienen kann, und was er mit ihnen tut. Nie eine Sirene (Review 2026-12-14, PVIEW-8): die Überwachung
+// löst nie eine Sirene aus, eine Sirene schalten nur die Alarmaktionen mit der Dauer, die der Nutzer dort gewählt hat; der Server lehnt es ebenso ab
 const SWITCH_ACTIONS = [["turn_on", "monOn"], ["turn_off", "monOff"]];
 const ACTIONS = {
-  switch: SWITCH_ACTIONS, light: SWITCH_ACTIONS, input_boolean: SWITCH_ACTIONS, fan: SWITCH_ACTIONS, siren: SWITCH_ACTIONS,
+  switch: SWITCH_ACTIONS, light: SWITCH_ACTIONS, input_boolean: SWITCH_ACTIONS, fan: SWITCH_ACTIONS,
   cover: [["open_cover", "monOpen"], ["close_cover", "monClose"]], lock: [["lock", "monLock"], ["unlock", "monUnlock"]],
   script: [["turn_on", "monRun"]], scene: [["turn_on", "monRun"]],
 };
-const DOMAIN_ICON = { switch: "toggle", light: "bulb", input_boolean: "toggle", fan: "power", siren: "bell", cover: "blinds", lock: "lockClosed", script: "script", scene: "script" };
+const DOMAIN_ICON = { switch: "toggle", light: "bulb", input_boolean: "toggle", fan: "power", cover: "blinds", lock: "lockClosed", script: "script", scene: "script" };
+// Schaltet ein Schritt eine Sirene (Dienst siren.* oder ein Ziel siren.*)? Wie monitor.touches_siren im Server: eine ältere Regel kann ihn noch tragen
+export const touchesSiren = (st) => {
+  if (!st || st.type !== "action") return false;
+  if (String(st.action || "").split(".")[0] === "siren") return true;
+  const ids = [];
+  for (const v of [st.target, st.data?.entity_id]) {
+    if (typeof v === "string") ids.push(...v.split(","));
+    else if (Array.isArray(v)) ids.push(...v.filter((x) => typeof x === "string"));
+  }
+  return ids.some((i) => i.trim().startsWith("siren."));
+};
 const VALUE_FILTERS = [["all", "monFilterAll", null], ["temperature", "dcTemperature", ["temperature"]], ["humidity", "dcHumidity", ["humidity"]], ["co2", "dcCo2", ["carbon_dioxide"]]];
 const PLACEHOLDERS = ["rule", "sensor", "value", "unit", "limit", "since", "name"];
 const STEP_KINDS = [["notify", "monStepNotify", "bell"], ["action", "monStepAction", "power"], ["wait", "monStepWait", "timer"]];
@@ -548,6 +560,7 @@ export class MonitorUi {
       const rm = this.remindMinutes();
       if (!Number.isInteger(rm) || rm < 1 || rm > REMIND_MAX_MIN) bad.push("remind");
     }
+    if ([...f.steps_out, ...f.steps_ok].some(touchesSiren)) bad.push("siren");
     return bad;
   }
 
@@ -701,7 +714,7 @@ export class MonitorUi {
     const bad = new Set(this.problems());
     const message = bad.has("name") ? this._t("monErrName") : bad.has("nameTaken") ? this._t("monErrNameTaken") : bad.has("noDevice") ? this._t("monErrNoDevice") : bad.has("emptyGroup") ? this._t("monEmptyGroup")
       : bad.has("window") ? this._t("monErrWindow") : bad.has("tooMany") ? this._t("monErrTooMany") : bad.has("hold") ? this._t("monErrHold") : bad.has("margin") ? this._t("monErrMargin")
-      : bad.has("remind") ? this._t("monErrRemind") : "";
+      : bad.has("remind") ? this._t("monErrRemind") : bad.has("siren") ? this._t("monErrSiren") : "";
     const nameField = `<input class="ag-input ag-rtname ${bad.has("name") || bad.has("nameTaken") ? "bad" : ""}" data-wf="mon-name" maxlength="${NAME_MAX}" value="${esc(f.name)}" placeholder="${esc(this._t("monNamePh"))}" aria-label="${esc(this._t("monName"))}">`;
     const unitSel = `<select class="ag-input ag-unit" data-wf="mon-holdunit" aria-label="${esc(this._t("monHoldUnit"))}">${[["s", "monUnitSeconds"], ["m", "monUnitMinutes"], ["h", "monUnitHours"]].map(([k, l]) => `<option value="${k}" ${f.holdUnit === k ? "selected" : ""}>${esc(this._t(l))}</option>`).join("")}</select>`;
     const remindSel = `<select class="ag-input ag-unit" data-wf="mon-remindunit" aria-label="${esc(this._t("monRemindUnit"))}">${[["m", "monUnitMinutes"], ["h", "monUnitHours"], ["d", "monUnitDays"]].map(([k, l]) => `<option value="${k}" ${f.remindUnit === k ? "selected" : ""}>${esc(this._t(l))}</option>`).join("")}</select>`;
@@ -832,7 +845,10 @@ export class MonitorUi {
       if (s >= 0 && s <= WAIT_MAX) return "";
       return form.unit === "m" ? this._t("invalidMinutes", { min: 0, max: WAIT_MAX / 60 }) : this._t("invalidNumber", { min: 0, max: WAIT_MAX });
     }
-    if (form.type === "action") return form.raw || (form.entity && form.service) ? "" : this._t("monErrAction");
+    if (form.type === "action") {
+      if (form.raw && touchesSiren(form.raw)) return this._t("monErrSiren");
+      return form.raw || (form.entity && form.service) ? "" : this._t("monErrAction");
+    }
     return "";
   }
 

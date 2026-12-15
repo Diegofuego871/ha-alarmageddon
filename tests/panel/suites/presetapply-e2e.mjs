@@ -8,20 +8,21 @@ import { check, done, launch, open } from "../lib.mjs";
 const J = JSON.stringify;
 const T = {
   de: { title: "Auf Sensoren anwenden", follow: "Alle Sensoren folgen diesen Voreinstellungen", btn0: "Sensoren wählen (0)", btn1: "Sensoren wählen (1)", btn: "Sensoren wählen (7)", hint: "7 Sensoren haben eigene Werte", all: "Alle 7 Sensoren", filtered: "4 von 7 Sensoren (Filter)", chosen6: "6 von 7 gewählt", ok6: "Übernehmen (6)",
-    rowChosen: "Beim Speichern übernehmen 5 von 7 Sensoren", rowChosen6: "5 von 6 Sensoren", unsaved: "Noch nicht gespeichert", keep: "Eigene Eingangsverzögerung 45 s bleibt",
+    rowChosen: "Beim Speichern übernehmen 5 von 7 Sensoren", rowChosen6: "5 von 6 Sensoren", unsaved: "Noch nicht gespeichert", keep: "Eigene Eingangsverzögerung 45 s bleibt", keepAlways: "Eigenes \"Immer aktiv\" bleibt",
     arm: "Scharf, sobald geschlossen", close: "Muss beim Scharfschalten geschlossen sein", away: "Abwesend", on: "an", off: "aus", busy: "Zuerst die Änderungen unter Sensoren",
     saved: "5 Sensoren folgen ihnen wieder", noChanges: "Keine Änderungen", none: "Kein Sensor passt zur Suche" },
   en: { title: "Apply to sensors", follow: "All sensors follow these defaults", btn0: "Choose sensors (0)", btn1: "Choose sensors (1)", btn: "Choose sensors (7)", hint: "7 sensors have own values", all: "All 7 sensors", filtered: "4 of 7 sensors (filter)", chosen6: "6 of 7 chosen", ok6: "Apply (6)",
-    rowChosen: "When saving, 5 of 7 sensors take the defaults", rowChosen6: "5 of 6 sensors", unsaved: "Not saved yet", keep: "Own entry delay 45 s stays",
+    rowChosen: "When saving, 5 of 7 sensors take the defaults", rowChosen6: "5 of 6 sensors", unsaved: "Not saved yet", keep: "Own entry delay 45 s stays", keepAlways: "Own \"Always active\" stays",
     arm: "Arm as soon as closed", close: "Must be closed when arming", away: "Away", on: "on", off: "off", busy: "First save or cancel the changes under Sensors",
     saved: "5 sensors follow them again", noChanges: "No changes", none: "No sensor matches the search" },
 };
-// Eigene Werte (erfundene Daten wie im Mockup): sieben weichen ab, der Rauchmelder gleicht der Voreinstellung ("Immer aktiv" an)
+// Eigene Werte (erfundene Daten wie im Mockup): sieben weichen ab, der Rauchmelder gleicht der Voreinstellung ("Immer aktiv" an). Die Haustür trägt ein
+// eigenes "Immer aktiv": das ist keine Abweichung und bleibt (Review 2026-12-14, PVIEW-12), das Wohnzimmerfenster hat nur das und erscheint nie
 const SETUP = `const H = window.__systems[0], G = window.__systems[1];
-  H.sensor_options = { "binary_sensor.haustuer": { arm_on_close: false, entry_delay: 45 }, "binary_sensor.terrassentuer": { offline_alarm: true },
+  H.sensor_options = { "binary_sensor.haustuer": { arm_on_close: false, entry_delay: 45, always: true }, "binary_sensor.terrassentuer": { offline_alarm: true },
     "binary_sensor.fenster_kueche": { open_ok: true }, "binary_sensor.fenster_bad": { confirm: true }, "binary_sensor.bewegung_flur": { confirm: true },
     "binary_sensor.rauchmelder_flur": { always: true }, "binary_sensor.wasser_keller": { report_only: true } };
-  H.sensor_modes = { away: { "binary_sensor.fenster_kueche": { reachable: false } } };
+  H.sensor_modes = { away: { "binary_sensor.fenster_kueche": { reachable: false } }, always: { "binary_sensor.fenster_wohnzimmer": { always: true } } };
   G.sensor_options = { "binary_sensor.bewegung_garage": { reachable: false } };
   return 1;`;
 const ROWS = "return [...r.querySelectorAll('#ag-papply .ag-papply-row')].map((x) => ({ key: x.dataset.key, on: x.querySelector('[data-sen=\"papply-toggle\"]').getAttribute('aria-checked') === 'true', text: x.innerText }))";
@@ -57,7 +58,8 @@ for (const lang of ["de", "en"]) {
     const groups = await s.ev("return [...r.querySelectorAll('#ag-papply .ag-papply-grp [data-sen=\"papply-group\"]')].map((g) => g.dataset.kind).join()");
     check(`${tag}: Gruppen je Sensorart in der Reihenfolge der Voreinstellungen`, groups === "door,window,motion,environment", groups);
     const door = rows.find((x) => x.key.endsWith("haustuer"))?.text || "";
-    check(`${tag}: Haustür: "${t.arm}" ${t.off} → ${t.on}, die eigene Eingangsverzögerung bleibt`, door.includes(t.arm) && door.includes(t.keep), door);
+    check(`${tag}: Haustür: "${t.arm}" ${t.off} → ${t.on}, die eigene Eingangsverzögerung und das eigene "Immer aktiv" bleiben`, door.includes(t.arm) && door.includes(t.keep) && door.includes(t.keepAlways), door);
+    check(`${tag}: ein Sensor, der nur ein eigenes "Immer aktiv" trägt, ist keine Abweichung`, !rows.some((x) => x.key.endsWith("fenster_wohnzimmer")), J(rows.map((x) => x.key)));
     const kitchen = await s.ev("const x=[...r.querySelectorAll('#ag-papply .ag-papply-row')].find((y) => y.dataset.key.endsWith('fenster_kueche')); return [...x.querySelectorAll('.ag-papply-chg')].map((c) => ({ text: c.querySelector('.ag-papply-opt').innerText, mode: c.querySelector('.ag-papply-mode')?.innerText || '', from: c.querySelector('.ag-papply-old').innerText, to: c.querySelector('.ag-papply-new').innerText }))");
     check(`${tag}: Fenster Küche: "${t.close}" ${t.off} → ${t.on} (umgekehrt wie gespeichert) und ein Wert nur für "${t.away}"`, kitchen.length === 2 && kitchen[0].text === t.close && kitchen[0].from === t.off && kitchen[0].to === t.on && !kitchen[0].mode && kitchen[1].mode === t.away, J(kitchen));
     const pills = await s.ev("return [...r.querySelectorAll('#ag-papply [data-sen=\"papply-filter\"]')].map((b) => b.dataset.filter).join()");
@@ -127,7 +129,8 @@ for (const lang of ["de", "en"]) {
     const sent = await s.sim("const c=window.__calls.filter((x) => x.type === 'alarmageddon/save_presets').at(-1); return { reset: Object.fromEntries(Object.entries(c.reset_entities || {}).map(([k, v]) => [k, [...v].sort()])), kinds: c.reset_sensors || null }");
     check(`${tag}: gesendet: Haus (Haustür, Terrassentür, Fenster Küche, Bewegung Flur) und Garage (Bewegung Garage), keine Sensorarten`, J(sent.reset) === J({ e_haus: ["binary_sensor.bewegung_flur", "binary_sensor.fenster_kueche", "binary_sensor.haustuer", "binary_sensor.terrassentuer"], e_garage: ["binary_sensor.bewegung_garage"] }) && sent.kinds === null, J(sent));
     const after = await s.sim("const H=window.__systems[0]; return { own: H.sensor_options, modes: H.sensor_modes }");
-    check(`${tag}: Haustür behält nur die Eingangsverzögerung, Fenster Bad, Wassermelder und Rauchmelder ihre Werte`, J(after.own) === J({ "binary_sensor.haustuer": { entry_delay: 45 }, "binary_sensor.fenster_bad": { confirm: true }, "binary_sensor.rauchmelder_flur": { always: true }, "binary_sensor.wasser_keller": { report_only: true } }), J(after));
+    check(`${tag}: Haustür behält nur die Eingangsverzögerung, Fenster Bad, Wassermelder und Rauchmelder ihre Werte`, J(after.own) === J({ "binary_sensor.haustuer": { entry_delay: 45, always: true }, "binary_sensor.fenster_bad": { confirm: true }, "binary_sensor.rauchmelder_flur": { always: true }, "binary_sensor.wasser_keller": { report_only: true } }), J(after));
+    check(`${tag}: je Modus fällt der Wert des Küchenfensters weg, das eigene "Immer aktiv" des Wohnzimmerfensters bleibt`, J(after.modes) === J({ always: { "binary_sensor.fenster_wohnzimmer": { always: true } } }), J(after.modes));
     check(`${tag}: Meldung "${t.saved}"`, await s.waitFor(`return (r.querySelector('.ag-toast')?.innerText || '').includes(${J(t.saved)})`, 5000));
     await s.page.waitForTimeout(1200);
     check(`${tag}: die Seite Sensoren hat danach keine ungespeicherte Änderung (bis 1.90.0 standen die alten Werte als Änderung da)`, await s.waitFor(`return r.host.sensors.dirtyCount() === 0 && !r.querySelector('[data-sub="sensors"]').classList.contains('has-edit') && r.querySelector('.ag-foot')?.innerText.includes(${J(t.noChanges)})`, 5000));

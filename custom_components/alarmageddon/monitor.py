@@ -112,6 +112,49 @@ def check_monitors(hass: HomeAssistant, monitors: list[dict[str, Any]]) -> list[
     return monitors
 
 
+def touches_siren(step: Any) -> bool:
+    """
+    Schaltet ein Schritt "Gerät schalten" eine Sirene (Dienst der Domäne siren oder ein Ziel siren.*)? Die Überwachung löst nie eine Sirene aus
+    (Zusage seit 1.48.0): eine Sirene darf nur die Alarmaktionen schalten, mit der Dauer, die der Nutzer dort gewählt hat. Auch
+    "homeassistant.turn_on" mit einer Sirene als Ziel zählt.
+    """
+    if not isinstance(step, dict) or step.get("type") != "action":
+        return False
+    if str(step.get("action", "")).partition(".")[0] == "siren":
+        return True
+    data = step.get("data") if isinstance(step.get("data"), dict) else {}
+    ids: list[str] = []
+    for value in (step.get("target"), data.get("entity_id")):
+        if isinstance(value, str):
+            ids.extend(value.split(","))
+        elif isinstance(value, list):
+            ids.extend(v for v in value if isinstance(v, str))
+    return any(i.strip().startswith("siren.") for i in ids)
+
+
+def check_no_siren(monitors: list[dict[str, Any]], known: Any = None) -> list[dict[str, Any]]:
+    """
+    Neue und geänderte Schritte (save_monitors) schalten nie eine Sirene; wirft vol.Invalid. Ein unveränderter Schritt einer gespeicherten Regel
+    (known: die Regeln vor dem Speichern) bleibt, wie bei den Routinen: sonst liesse sich die Seite mit einer älteren Regel nicht mehr speichern.
+    Er läuft trotzdem nie (MonitorEngine._step).
+    """
+    saved = {r.get("id"): r for r in known or [] if isinstance(r, dict)}
+    for monitor in monitors:
+        before = saved.get(monitor["id"]) or {}
+        for key in ("steps_out", "steps_ok"):
+            for step in monitor.get(key) or []:
+                if touches_siren(step) and step not in (before.get(key) or []):
+                    raise vol.Invalid("a rule of the monitoring never switches a siren")
+    return monitors
+
+
+def no_siren_step(step: dict[str, Any]) -> dict[str, Any]:
+    """Prüfung des Test-Knopfs (test_monitor_step): auch ein Test schaltet nie eine Sirene."""
+    if touches_siren(step):
+        raise vol.Invalid("a rule of the monitoring never switches a siren")
+    return step
+
+
 # ----- Auswertung -----
 
 
@@ -556,6 +599,10 @@ class MonitorEngine:
             payload = build_payload(cfg, "monitor", title, message, tag=f"alarmageddon_{self.entry.entry_id}_monitor_{rule['id']}")
             async_send(self.hass, targets, payload)
         elif stype == "action":
+            if touches_siren(step):
+                # Ältere Regeln (bis 2.17.x) und Backups dürfen einen solchen Schritt noch tragen: er läuft nie, die übrigen Schritte laufen weiter
+                _LOGGER.warning("%s: rule %s: a step that switches a siren is skipped (the monitoring never switches a siren)", self.entry.title, rule.get("id"))
+                return
             domain, _, service = str(step.get("action", "")).partition(".")
             data = dict(step.get("data") or {})
             if step.get("target"):

@@ -630,6 +630,10 @@ BAD_RULES = {
     "reminder minutes too long": {**_rule(_value()), "remind_min": 7 * 24 * 60 + 1},
     "reminder minutes negative": {**_rule(_value()), "remind_min": -1},
     "notify target not a service": _rule(_value(), out=[{"type": "notify", "targets": ["light.lampe"]}]),
+    # Review 2026-12-14 (PVIEW-8): eine Regel schaltet nie eine Sirene, auch nicht als Gerät und nicht über homeassistant.turn_on
+    "siren device step": _rule(_value(), out=[{"type": "action", "action": "siren.turn_on", "target": ["siren.flur"]}]),
+    "siren as target of a generic service": _rule(_value(), ok=[{"type": "action", "action": "homeassistant.turn_on", "target": ["siren.flur"]}]),
+    "siren in the data of a step": _rule(_value(), out=[{"type": "action", "action": "homeassistant.turn_on", "data": {"entity_id": "siren.flur"}}]),
 }
 
 
@@ -747,6 +751,38 @@ async def test_backup_carries_monitors_and_validates_them(hass: HomeAssistant, h
         backup.validate(broken, hass)
 
 
+async def test_older_rule_with_a_siren_step_never_switches_the_siren(hass: HomeAssistant, freezer) -> None:
+    """
+    PVIEW-8: eine Regel aus der Zeit vor der Sperre (oder aus einem Backup) mit einem Schritt, der eine Sirene schaltet: der Schritt läuft nie,
+    die übrigen Schritte laufen weiter. Das Backup bleibt gültig.
+    """
+    from custom_components.alarmageddon import backup
+
+    sirens = async_mock_service(hass, "siren", "turn_on")
+    generic = async_mock_service(hass, "homeassistant", "turn_on")
+    steps = [{"type": "action", "action": "siren.turn_on", "target": ["siren.flur"]},
+             {"type": "action", "action": "homeassistant.turn_on", "target": ["siren.flur"]}, PUSH]
+    entry, pushes = await _setup(hass, [_rule(_value(), hold=0, out=steps)])
+    await set_temp(hass, "12")
+    await settle(hass)
+    assert sirens == [] and generic == [] and len(pushes) == 1
+    data = await backup.async_export(hass, "2.17.4")
+    assert backup.validate(data, hass)["systems"][0]["options"]["monitors"][0]["steps_out"][0]["action"] == "siren.turn_on"
+
+
+async def test_saved_rule_with_a_siren_step_can_be_saved_again_but_no_new_siren_step(hass: HomeAssistant, hass_ws_client) -> None:
+    """PVIEW-8: eine gespeicherte Regel mit Sirene lässt sich unverändert wieder speichern; ein neuer oder geänderter Schritt mit Sirene nicht."""
+    siren = {"type": "action", "action": "siren.turn_on", "target": ["siren.flur"], "data": {}}
+    entry, _pushes = await _setup(hass, [_rule(_value(), out=[siren, PUSH])])
+    client = await hass_ws_client(hass)
+    assert (await _ws(client, **_save(entry, [_rule(_value(), out=[siren, PUSH])])))["success"] is True
+    changed = {**siren, "target": ["siren.keller"]}
+    assert (await _ws(client, **_save(entry, [_rule(_value(), out=[changed, PUSH])])))["success"] is False
+    other = _rule(_value(), rid="m2", name="Keller", out=[siren])
+    assert (await _ws(client, **_save(entry, [_rule(_value(), out=[siren, PUSH]), other])))["success"] is False
+    assert (await _ws(client, **_save(entry, [_rule(_value(), out=[siren, PUSH], ok=[siren])])))["success"] is False
+
+
 # ----- Test eines Schritts (1.57.0: Knopf "Test" an jedem Schritt einer Regel) -----
 
 
@@ -776,6 +812,19 @@ async def test_step_test_switches_the_device(hass: HomeAssistant, hass_ws_client
     entry, _pushes = await _setup(hass, [])
     reply = await _test_step(hass, hass_ws_client, entry, {"type": "action", "action": "switch.turn_on", "target": [SWITCH]})
     assert reply["success"] is True and len(switch) == 1 and switch[0].data["entity_id"] == [SWITCH]
+
+
+@pytest.mark.parametrize("step", [
+    {"type": "action", "action": "siren.turn_on", "target": ["siren.flur"]},
+    {"type": "action", "action": "homeassistant.turn_on", "target": ["siren.flur"]},
+])
+async def test_step_test_never_switches_a_siren(hass: HomeAssistant, hass_ws_client, step: dict) -> None:
+    """PVIEW-8: auch der Test-Knopf eines Schritts schaltet nie eine Sirene."""
+    sirens = async_mock_service(hass, "siren", "turn_on")
+    generic = async_mock_service(hass, "homeassistant", "turn_on")
+    entry, _pushes = await _setup(hass, [])
+    reply = await _test_step(hass, hass_ws_client, entry, step)
+    assert reply["success"] is False and sirens == [] and generic == []
 
 
 async def test_step_test_never_triggers_the_alarm(hass: HomeAssistant, hass_ws_client) -> None:

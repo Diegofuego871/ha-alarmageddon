@@ -936,11 +936,13 @@ export class SensorsUi {
           const values = scope ? modes[scope]?.[id] : own[id];
           if (!values || typeof values !== "object") continue;
           for (const o of OPTIONS) {
-            if (o.notFor?.includes(kind) || values[o.key] === undefined || values[o.key] === preset.includes(o.key)) continue;
+            // Ein eigenes "Immer aktiv" bleibt (Review 2026-12-14, PVIEW-12): es ist seit 1.93.0 ein Modus, gewählt beim Sensor, keine Voreinstellung
+            if (o.key === "always" || o.notFor?.includes(kind) || values[o.key] === undefined || values[o.key] === preset.includes(o.key)) continue;
             const shown = (v) => (o.invert ? !v : Boolean(v));
             changes.push({ scope, key: o.key, icon: o.icon, name: o.name, from: shown(values[o.key]), to: shown(preset.includes(o.key)) });
           }
           if (Number.isInteger(values.entry_delay)) keep.push({ scope, seconds: values.entry_delay });
+          if (values.always === true) keep.push({ scope, always: true });
         }
         if (!changes.length) continue;
         out.push({ key: `${s.entry_id}|${id}`, entry: s.entry_id, id, kind, info, system: s.title, name: h._name(id), changes, keep });
@@ -950,10 +952,11 @@ export class SensorsUi {
     return out.sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind) || a.name.localeCompare(b.name) || a.system.localeCompare(b.system));
   }
 
-  // Wie der Server (websocket_api.ws_save_presets): die eigenen Werte fallen weg, eigene Eingangsverzögerung und "Immer aktiv ignorieren" bleiben
+  // Wie der Server (websocket_api.ws_save_presets): die eigenen Werte fallen weg, eigene Eingangsverzögerung, "Immer aktiv ignorieren" und ein eigenes
+  // "Immer aktiv" bleiben
   _dropOwn(s, id) {
     if (!s) return;
-    const keep = (o) => Object.fromEntries(Object.entries(o || {}).filter(([k]) => k === "entry_delay" || k === "always_off"));
+    const keep = (o) => Object.fromEntries(Object.entries(o || {}).filter(([k]) => k === "entry_delay" || k === "always_off" || k === "always"));
     const tidy = (map) => {
       if (!map?.[id]) return;
       const rest = keep(map[id]);
@@ -1059,7 +1062,7 @@ export class SensorsUi {
         const [dcIcon] = DC[r.info.device_class] || [icon];
         const chg = r.changes.map((c) => `<div class="ag-papply-chg">${ic(c.icon, 16)}${c.scope ? `<span class="ag-papply-mode">${esc(modeName(c.scope))}</span>` : ""}<span class="ag-papply-opt">${esc(this._t(c.name))}</span>
           <span class="ag-papply-val"><span class="ag-papply-old">${esc(onOff(c.from))}</span>${ic("chevRight", 14)}<span class="ag-papply-new">${esc(onOff(c.to))}</span></span></div>`).join("")
-          + r.keep.map((k) => `<div class="ag-papply-keep">${ic("check", 14)}${k.scope ? `<span class="ag-papply-mode">${esc(modeName(k.scope))}</span>` : ""}${esc(this._t("papplyKeepDelay", { seconds: k.seconds }))}</div>`).join("");
+          + r.keep.map((k) => `<div class="ag-papply-keep">${ic("check", 14)}${k.scope ? `<span class="ag-papply-mode">${esc(modeName(k.scope))}</span>` : ""}${esc(k.always ? this._t("papplyKeepAlways") : this._t("papplyKeepDelay", { seconds: k.seconds }))}</div>`).join("");
         html += `<div class="ag-papply-row ${on ? "" : "off"}" data-key="${esc(r.key)}"><button class="ag-papply-hit" data-sen="papply-toggle" data-key="${esc(r.key)}" role="checkbox" aria-checked="${on}" aria-label="${esc(`${r.name} (${r.system})`)}">${this._box(on ? "on" : "")}<span class="ag-av">${ic(dcIcon, 18)}</span>
           <span class="ag-papply-name"><b>${esc(r.name)}</b><small>${txt(`${r.info.area || this._t("noArea")} · ${r.system}`)}</small></span></button><div class="ag-papply-chgs">${chg}</div></div>`;
       }

@@ -202,7 +202,9 @@ return { bg: seg.style.background, dark, alarm: bs.filter((b) => b.dataset.trigg
     await s.tap('[data-wf="mon-skind"][data-value="action"]');
     check(`${tag}: Gerät schalten ohne Gerät: Übernehmen gesperrt`, await s.waitFor("return r.querySelector('#ag-monstep [data-wf=\"mon-step-apply\"]').disabled"));
     await s.tap('#ag-monstep [data-wf="mon-spick"]');
-    check(`${tag}: Geräteliste mit Steckdose, Licht, Sirene, Rollläden, Skript, Szene`, await s.waitFor("const n=[...r.querySelectorAll('#ag-monstep .ag-rtent b')].map((b) => b.textContent); return n.includes('Steckdose Flur') && n.includes('Sirene Flur') && n.includes('Szene Film') && !n.some((x) => /Sonos/.test(x))"));
+    // Review 2026-12-14 (PVIEW-8): nie eine Sirene, die Überwachung löst nie eine Sirene aus
+    check(`${tag}: Geräteliste mit Steckdose, Licht, Rollläden, Skript, Szene, ohne Sirene`, await s.waitFor("const n=[...r.querySelectorAll('#ag-monstep .ag-rtent b')].map((b) => b.textContent); return n.includes('Steckdose Flur') && n.includes('Szene Film') && !n.includes('Sirene Flur') && !n.some((x) => /Sonos/.test(x))"));
+    check(`${tag}: ein älterer Schritt mit Sirene (auch über homeassistant.turn_on) sperrt Übernehmen mit Hinweis`, await s.ev("const m=r.host.actions.mon; const p=m._stepProblem({ type: 'action', raw: { type: 'action', action: 'homeassistant.turn_on', target: ['siren.flur'], data: {} } }); return p === m._t('monErrSiren') && !m._stepProblem({ type: 'action', raw: { type: 'action', action: 'switch.turn_on', target: ['switch.x'], data: {} } })"));
     await (await s.el('#ag-monstep [data-wf="mon-sq"]')).fill("steck");
     check(`${tag}: Suche findet die Steckdose, Fokus bleibt im Feld`, await s.waitFor("return r.querySelectorAll('#ag-monstep .ag-rtent').length === 1 && (r.activeElement?.dataset.wf === 'mon-sq' || r.getElementById('ag-monstep').querySelector('[data-wf=\"mon-sq\"]') === r.activeElement)"));
     await s.tap('#ag-monstep [data-wf="mon-schoose"]');
