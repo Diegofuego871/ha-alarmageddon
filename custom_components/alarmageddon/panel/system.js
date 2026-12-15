@@ -1307,6 +1307,9 @@ export class SystemUi {
     if (!s || !d || this.saving || this.invalid().length) return;
     this.saving = true;
     this.renderFoot();
+    // Stand beim Senden: was der Nutzer während des Speicherns ändert, bleibt als Entwurf (Review 2026-12-14, PCONF-14)
+    const sent = JSON.stringify(d);
+    let saved = null;
     try {
       const autoChanged = JSON.stringify(d.auto) !== JSON.stringify(this.autoOf(h._data?.auto_backup));
       const modes = ALL_MODES.filter((m) => d.modes[m]);
@@ -1319,7 +1322,7 @@ export class SystemUi {
       // Nachalarm pro Modus (1.89.0): alle Auslöser; eine ungültige Höchstzahl eines ausgeschalteten bleibt beim gespeicherten Wert (sie gilt ja nicht)
       const raBase = this.base(s).ra;
       const realarm_scopes = Object.fromEntries(RA_SCOPES.map((k) => [k, { enabled: d.ra[k].on, count: raOk(d.ra[k].count) ? d.ra[k].count : raBase[k].count }]));
-      const saved = await h._hass.callWS({ type: "alarmageddon/save_system", entry_id: s.entry_id, mode_settings, per_mode_settings: d.perMode,
+      saved = await h._hass.callWS({ type: "alarmageddon/save_system", entry_id: s.entry_id, mode_settings, per_mode_settings: d.perMode,
         home_enabled: d.modes.home, away_enabled: d.modes.away, night_enabled: d.modes.night, always_enabled: d.always, monitor_enabled: d.monitor, accent: d.accent, plan_card: d.planCard, routines: d.routines,
         realarm_enabled: d.realarm, ...(d.realarm ? { realarm_count: d.realarmCount } : {}), realarm_per_mode: d.raPer, ...(d.raPer ? { realarm_scopes } : {}),
         // Die Schalter zum Code nur mit einem Code: ohne Code lehnt der Server "an" ab, und "Moduswechsel" behält seinen gespeicherten Wert
@@ -1344,7 +1347,7 @@ export class SystemUi {
         if (h._data) h._data.auto_backup = res.auto_backup;
         this.bkMaxAuto = res.auto_backup.keep;
       }
-      this.draft = null;
+      if (JSON.stringify(this.draft) === sent) this.draft = null;
       this.saveState = "saved";
       this.host._markSaved(this); // Punkte "ungespeichert" verschwinden sofort
       // Nur warten, wenn die Anlage wirklich neu lädt (sonst drehte die Ladeanzeige 25 Sekunden)
@@ -1353,6 +1356,12 @@ export class SystemUi {
     } catch (err) {
       const known = { no_mode: "errNoMode", mode_active: "errModeActive", invalid_routines: "rtSaveInvalid", code_missing: "errCodeMissing" }[err?.code];
       this.saveState = known ? this._t(known) : this._t("saveFailed", { message: errText(err) });
+      // Die Anlage selbst ist schon gespeichert (Selbsttest oder automatisches Backup scheiterten danach): ihr Neuladen abwarten wie sonst, damit
+      // die Seite den gespeicherten Stand zeigt (bis 2.17.4 wartete nichts darauf)
+      if (saved) {
+        if (saved.reload !== false) h._reloadWait();
+        else h._fetch();
+      }
     } finally {
       this.saving = false;
       this.render();

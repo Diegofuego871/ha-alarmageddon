@@ -993,6 +993,8 @@
         summary: { current: values[n], mean: -66, min: Math.min(...values), max: Math.max(...values), ...(battery ? { per_day: -0.36, days_left: 140, last_change: points[8][0] } : {}) } };
     }
     if (msg.type === "alarmageddon/save_auto_backup") {
+      // Tests: window.__failAutoBackup lässt die nächste Speicherung scheitern (Review 2026-12-14, PCONF-14)
+      if (window.__failAutoBackup) { window.__failAutoBackup = false; throw { code: "unknown_error", message: "kaputt" }; }
       window.__autoBackup = { enabled: msg.enabled, every: msg.every, keep: msg.keep ?? window.__autoBackup?.keep ?? 5 };
       return { auto_backup: window.__autoBackup };
     }

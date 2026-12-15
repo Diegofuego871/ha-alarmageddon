@@ -119,5 +119,19 @@ for (const lang of ["de", "en"]) {
     await s.ctx.close();
   }
 }
+// Review 2026-12-14 (PCONF-14): scheitert nach dem Speichern der Anlage das automatische Backup, steht die Meldung da und die Seite holt den
+// gespeicherten Stand der Anlage trotzdem (Neuladen abwarten oder neu abrufen)
+{
+  const s = await open(browser, { lang: "de", tab: "config", prefs: { sub: "system" } });
+  await s.waitFor("return !!r.querySelector('[data-sys=\"ab-every\"]')");
+  await (await s.el('[data-sys="ab-every"]')).selectOption("monthly");
+  await s.ev("const d=r.host.systemUi.ensureDraft(); d.planCard = !d.planCard; r.host.systemUi.render(); return 1");
+  const n0 = await s.sim("window.__failAutoBackup = true; return window.__calls.filter((c) => c.type === 'alarmageddon/data').length");
+  await s.ev("return r.host.systemUi.save().then(() => 1)");
+  check("Teilfehler: die Meldung nennt den Fehler", await s.waitFor("return /kaputt/.test(r.host.systemUi.saveState || '')"));
+  const saved = await s.sim("return window.__calls.some((c) => c.type === 'alarmageddon/save_system')");
+  check("Teilfehler: die Anlage ist gespeichert, die Seite holt ihren Stand", saved && await s.waitFor(`return window.parent.__calls.filter((c) => c.type === 'alarmageddon/data').length > ${n0} || !!r.host._wait`, 8000));
+  await s.ctx.close();
+}
 await browser.close();
 done();
