@@ -3117,6 +3117,9 @@ dialog.ag-dlg#ag-plmark { width: min(560px, calc(100vw - 24px)); }
 .ag-p3-card { display: grid; gap: 8px; padding: 12px 14px; }
 .ag-p3-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .ag-p3-lab { width: 84px; flex: none; color: var(--ag-text2); font-size: 13px; }
+/* Eine Reiterleiste in einer Zeile mit Beschriftung schrumpft nie unter ihre Texte: passt sie nicht daneben, steht sie in der nächsten Zeile (2.18.0; in der CI
+   schnitt eine breitere Schrift "Auch dünne Linien" am Handy ab) */
+.ag-p3-row > .ag-seg { min-width: max-content; }
 .ag-p3-cutfloor { margin-top: 8px; padding: 0; border-top: 0; }
 .ag-p3-tval { display: block; font-size: 12px; font-variant-numeric: tabular-nums; } /* 2.17.0: Dicke der gewählten Wand als Zahl, läuft beim Ziehen mit */
 .ag-p3-title { justify-content: space-between; }
