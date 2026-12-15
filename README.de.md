@@ -58,7 +58,7 @@ Eine Alarmanlage hat eine Aufgabe: zu alarmieren, wenn es darauf ankommt, auch w
 - **Funkabrisse täuschen sie nicht.** Eine geschlossene Tür, die aus dem Funk fällt und offen zurückkommt, gilt als geöffnet. Türen, Fenster und Bewegungsmelder, die nicht antworten, verhindern das Scharfschalten.
 - **Codes bleiben geheim.** Nur ein gesalzener Hash, nie angezeigt, nie im Backup oder im Log. Falsche Codes sperren jedes Mal länger, auch über einen Neustart.
 - **Nur wer darf.** Nur Administratoren erreichen das Panel. Knöpfe in Meldungen wirken nur vom Handy eines Empfängers.
-- **Getestet wie ein Produkt.** Rund 3'000 automatische Tests gegen zwei Versionen von Home Assistant, 140 Testsuiten der Oberfläche auf Computer und Handy, und eine Mutationsprobe, die jede von über 900 Schutzmassnahmen ausbaut und verlangt, dass ein Test scheitert.
+- **Getestet wie ein Produkt.** Über 3'000 automatische Tests gegen zwei Versionen von Home Assistant, über 150 Testsuiten der Oberfläche auf Computer und Handy, und eine Mutationsprobe, die jede von über 1'000 Schutzmassnahmen ausbaut und verlangt, dass ein Test scheitert.
 
 ## Warum nicht einfach Automationen?
 

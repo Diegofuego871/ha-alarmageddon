@@ -306,7 +306,7 @@ Eine Alarmanlage muss funktionieren, wenn etwas anderes es nicht tut. Diese Mech
 | Verzögerungen nach einem Neustart | Eine verbleibende Eingangs- oder Ausgangsverzögerung ist nie länger als eingestellt, auch wenn die Uhr beim Start falsch ging (Rechner ohne Echtzeituhr nach einem Stromausfall) |
 | Plan | Zeigt nur an: er löst nie etwas aus, quittiert nicht, schaltet nicht scharf und nicht aus, und ein Fehler darin berührt die Alarmanlage nie. Die Bilder sind nur für angemeldete Administratoren, werden an ihren ersten Bytes erkannt und vom Server nie dekodiert; SVG und PDF werden abgelehnt, und die Grenzen für Grösse, Anzahl und Pixel gelten |
 | Diagnose | Der Download der Diagnose unter Einstellungen › Geräte & Dienste enthält Einstellungen und Zustand der Anlage, nie Code, Hash oder Salz |
-| Getestet | Über 2100 automatische Tests gegen ein echtes Home Assistant (in zwei Versionen, eine ältere und eine aktuelle), rund 11 500 Prüfungen der Oberfläche auf Computer und Handy und eine Mutationsprobe, die jede von 626 Schutzmassnahmen ausbaut und verlangt, dass ein Test scheitert |
+| Getestet | Über 3000 automatische Tests gegen ein echtes Home Assistant (in zwei Versionen, eine ältere und eine aktuelle), über 150 Testsuiten der Oberfläche auf Computer und Handy und eine Mutationsprobe, die jede von über 1000 Schutzmassnahmen ausbaut und verlangt, dass ein Test scheitert |
 
 ### Grenzen
 
@@ -331,7 +331,7 @@ Viele Alarmanlagen in Home Assistant bestehen aus der Integration "Manual Alarm 
 | Knöpfe in der Push-Meldung | Jeder Knopf braucht eine Automation, die prüft, wer gedrückt hat und ob der Alarm noch läuft | Eingebaut: Die Knöpfe wirken nur vom Handy eines Empfängers und nur, solange sie Sinn ergeben ("Deaktivieren" nur während des Alarms und standardmässig aus) |
 | Etwas wird umbenannt oder gelöscht | Die Automation scheitert erst, wenn sie läuft, oft im Alarm; man erfährt es aus ihrer Ablaufverfolgung | Der Selbsttest prüft Geräte, Lautsprecher, Aktionen und Empfänger regelmässig und nach jedem Speichern und markiert jedes Problem an der Aktion, die es betrifft |
 | Die Konfiguration ändern | Eine geänderte Automation gilt sofort, auch halb fertige Änderungen | Änderungen sind ein Entwurf, den die Integration vor dem Speichern prüft; den Modus, in dem die Anlage scharf ist, kann man nicht abschalten |
-| Nachweis, dass es funktioniert | Meist einmal von Hand ausprobiert | Über 2100 automatische Tests gegen ein echtes Home Assistant in zwei Versionen, Tests der Oberfläche auf Computer und Handy und eine Mutationsprobe, die jede von 626 Schutzmassnahmen ausbaut und verlangt, dass ein Test scheitert |
+| Nachweis, dass es funktioniert | Meist einmal von Hand ausprobiert | Über 3000 automatische Tests gegen ein echtes Home Assistant in zwei Versionen, Tests der Oberfläche auf Computer und Handy und eine Mutationsprobe, die jede von über 1000 Schutzmassnahmen ausbaut und verlangt, dass ein Test scheitert |
 
 **Was Automationen weiterhin besser können.** Sie können alles, was Home Assistant kann, mit Vorlagen und Bedingungen beliebiger Tiefe, und du behältst sie in deinem eigenen YAML. Darauf musst du nicht verzichten: Jede Anlage ist eine gewöhnliche `alarm_control_panel`-Entität mit Entitäten "Bereit zum Scharfschalten" und Zonen, Automationen können auf ihren Zustand reagieren, und der Schritt "Eigene Aktion" im Ablauf ruft jeden Dienst und jedes Skript auf. Alarmageddon übernimmt nur, was eine Alarmanlage nicht falsch machen darf.
 
@@ -342,6 +342,7 @@ Viele Alarmanlagen in Home Assistant bestehen aus der Integration "Manual Alarm 
 1. Die Alarm-Entität in die HomeKit Bridge von Home Assistant aufnehmen (Domäne `alarm_control_panel` oder die Entität einschliessen).
 2. Apple Home zeigt "Aus" und die eingeschalteten Modi.
 3. Mit Code: HomeKit fragt nicht danach. Trage ihn in der Konfiguration der HomeKit Bridge ein (`entity_config` → `code`) oder als Standardcode in den Einstellungen der Entität. Seit 1.87.0 verlangt auch der Wechsel zwischen Modi im scharfen Zustand den Code; ist er dort eingetragen, wechselt Apple Home wie bisher. Seit 1.88.0 lässt sich das je Anlage abschalten (Konfiguration › Anlage › "Moduswechsel verlangt den Code"). `entity_config` gehört zur YAML-Konfiguration der HomeKit Bridge; ein Standardcode gilt für jeden Aufruf ohne Code, auch fürs Deaktivieren.
+4. Ist dort kein Code eingetragen, gilt "Moduswechsel verlangt den Code" auch für Apple Home: der Wechsel von "Zuhause" zu "Abwesend" im scharfen Zustand wird abgelehnt, die Anlage bleibt in ihrem Modus, und Apple Home zeigt weiter das neue Ziel (die Kachel bleibt bei "Wird aktiviert …"), bis sich der Zustand ändert. Trage den Code in der HomeKit Bridge oder als Standardcode ein oder schalte die Option ab.
 
 ## Entitäten
 
@@ -501,7 +502,7 @@ Details für alle, die es genau wissen wollen.
 | Test der Alarmaktionen | Endet spätestens nach 60 s |
 | Batterie schwach, Sensor nicht erreichbar | Unter 20 % bei 3 Prüfungen in Folge (alle 15 Minuten), nach 60 Minuten (alles einstellbar) |
 | HealthCheck | Bis zu 5 Dienste, Intervall 1 Minute bis 24 Stunden, höchstens 10 s je Aufruf, bei einem Wechsel des Selbsttests höchstens einmal je Minute und Dienst; Protokoll: einzelne Aufrufe 24 Stunden, Stundenwerte 30 Tage, Tageswerte und Ereignisse ein Jahr (höchstens 1000 Ereignisse je Dienst) |
-| Aufbewahrt je Anlage | Ereignisse und Alarme ein Jahr (höchstens 5000 Ereignisse und 200 Alarme mit je 300 Einträgen, mit Aktionen und Meldungen höchstens 600); insgesamt 10 Backups |
+| Aufbewahrt je Anlage | Ereignisse und Alarme ein Jahr (höchstens 5000 Ereignisse und 200 Alarme mit je 300 Einträgen, mit Aktionen und Meldungen höchstens 600); Backups gelten für alle Anlagen: 10 eigene und dazu die automatischen (Standard 5) |
 
 ### Optionen pro Sensor
 

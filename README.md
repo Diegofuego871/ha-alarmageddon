@@ -58,7 +58,7 @@ An alarm system has one job: to alarm when it matters, even when something else 
 - **Radio dropouts never fool it.** A closed door that drops off and comes back open counts as opened. Doors, windows and motion sensors that do not answer prevent arming.
 - **Codes stay secret.** Only a salted hash, never shown, never in a backup or the log. Wrong codes lock for longer each time, also across restarts.
 - **Only those who should.** Only administrators reach the panel. Buttons in notifications only work from the phone of a recipient.
-- **Tested like a product.** About 3,000 automated tests against two versions of Home Assistant, 140 interface test suites on computer and phone, and a mutation check that removes each of more than 900 safeguards and requires a test to fail.
+- **Tested like a product.** More than 3,000 automated tests against two versions of Home Assistant, more than 150 interface test suites on computer and phone, and a mutation check that removes each of more than 1,000 safeguards and requires a test to fail.
 
 ## Why not just automations?
 

@@ -306,7 +306,7 @@ An alarm system has to work when something else does not. These mechanisms are b
 | Delays after a restart | A remaining entry or exit delay is never longer than set, even if the clock was wrong at the start (a computer without a real-time clock after a power loss) |
 | Floor plan | Display only: it never triggers, acknowledges, arms or disarms, and an error in it never touches the alarm system. The images are for signed-in administrators only, are recognised from their first bytes and never decoded by the server; SVG and PDF are refused, and the limits for size, number and pixels apply |
 | Diagnostics | The diagnostics download under Settings › Devices & services contains the settings and the state of the alarm system, never a code, hash or salt |
-| Tested | More than 2,100 automated tests against a real Home Assistant (in two versions, an older and a current one), about 11,500 checks of the interface on computer and phone, and a mutation check that removes each of 626 safeguards and requires a test to fail |
+| Tested | More than 3,000 automated tests against a real Home Assistant (in two versions, an older and a current one), more than 150 test suites of the interface on computer and phone, and a mutation check that removes each of more than 1,000 safeguards and requires a test to fail |
 
 ### Limits
 
@@ -331,7 +331,7 @@ Many alarm systems in Home Assistant are built from the integration "Manual Alar
 | Buttons in the push notification | Each button needs an automation that checks who pressed it and whether the alarm is still running | Built in: the buttons only work from the phone of a recipient and only while they make sense ("Disarm" only during the alarm and off by default) |
 | Something is renamed or deleted | The automation fails only when it runs, often during the alarm; you find out from its trace | The self-test checks devices, speakers, actions and recipients regularly and after every save, and marks each problem on the action it affects |
 | Changing the configuration | An edited automation applies at once, half-finished changes included | Changes are a draft that the integration checks before saving; the mode the alarm system is armed in cannot be switched off |
-| Proof that it works | Usually tried out by hand, once | More than 2,100 automated tests against a real Home Assistant in two versions, interface tests on computer and phone, and a mutation check that removes each of 626 safeguards and requires a test to fail |
+| Proof that it works | Usually tried out by hand, once | More than 3,000 automated tests against a real Home Assistant in two versions, interface tests on computer and phone, and a mutation check that removes each of more than 1,000 safeguards and requires a test to fail |
 
 **What automations still do better.** They can do anything Home Assistant can do, with templates and conditions of any depth, and you keep them in your own YAML. You do not have to give that up: every alarm system is an ordinary `alarm_control_panel` entity with "Ready to arm" and zone entities, automations can react to its state, and the step "Own action" in the flow calls any service or script. Alarmageddon only takes over what an alarm system must not get wrong.
 
@@ -342,6 +342,7 @@ Many alarm systems in Home Assistant are built from the integration "Manual Alar
 1. Add the alarm entity to the HomeKit Bridge of Home Assistant (include the domain `alarm_control_panel` or the entity).
 2. Apple Home shows "Off" and the modes that are switched on.
 3. With a code: HomeKit does not ask for it. Set it in the HomeKit Bridge configuration (`entity_config` → `code`) or as default code in the entity settings. Since 1.87.0 switching between modes while armed needs the code as well; with the code set there, Apple Home switches as before. Since 1.88.0 this can be switched off per alarm system (Configuration › Alarm system › "Switching modes asks for the code"). `entity_config` is part of the YAML configuration of the HomeKit Bridge; a default code applies to every call without a code, disarming included.
+4. Without a code there, "Switching modes asks for the code" applies to Apple Home as well: switching from "Home" to "Away" while armed is refused, the alarm system stays in its mode, and Apple Home keeps showing the new target (the tile stays at "Arming …") until the state changes. Set the code in the HomeKit Bridge or as default code, or switch the option off.
 
 ## Entities
 
@@ -501,7 +502,7 @@ Details for those who want to know exactly.
 | Test of the alarm actions | Ends after 60 s at the latest |
 | Low battery, sensor unreachable | Below 20 % at 3 checks in a row (every 15 minutes), after 60 minutes (all adjustable) |
 | HealthCheck | Up to 5 services, interval 1 minute to 24 hours, at most 10 s per call, on a change of the self-test at most once a minute per service; log: single calls 24 hours, hourly values 30 days, daily values and events one year (at most 1000 events per service) |
-| Kept per alarm system | Events and alarms for one year (at most 5000 events and 200 alarms with 300 entries each, with actions and notifications at most 600); 10 backups in total |
+| Kept per alarm system | Events and alarms for one year (at most 5000 events and 200 alarms with 300 entries each, with actions and notifications at most 600); backups are shared by all alarm systems: 10 of your own plus the automatic ones (5 by default) |
 
 ### Options per sensor
 
