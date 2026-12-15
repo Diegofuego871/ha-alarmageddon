@@ -14,6 +14,8 @@ const [
 ] = await Promise.all(["strings", "styles", "common", "list", "sensors", "system", "actions", "notify", "log", "sensorview", "loader", "customsounds", "selftest", "healthcheck", "healthlog", "wizard", "groups", "plan", "planedit", "replay", "seg", "plan3dedit"].map((name) => import(`./${name}.js${V}`)));
 /** Nach so langer Abwesenheit kehrt das Panel zur Standardansicht zurück, ausser sie ist "Letzte Seite merken" (Merkzettel für Reiter und Unterreiter) */
 const AWAY_MS = 10 * 60 * 1000; // nach so langer Abwesenheit gilt die Standardansicht (1.131.0; bis 1.130.0 eine halbe Stunde, immer zur Übersicht)
+const REKEEP_TRIES = 20; // so viele Abrufe bleibt eine Anlage, die kurz fehlt (Neuladen nach dem Speichern), gewählt (2.18.0)
+const REKEEP_MS = 500; // Abstand dieser Abrufe: zusammen rund 10 s
 // Knopf des Einrichtungsassistenten im Kopf (1.71.0): der Zauberstab schwingt einmal, so lange nach dem Erscheinen (Wunsch des Nutzers: "nach 5 Sekunden")
 // Hauptreiter in der Kopfleiste (2.1.0, Wunsch des Nutzers 2026-12-09, Mockup kopf-reiter-v1, Variante A "Einsaugen"): sobald die Reiter beim Scrollen
 // die Leiste mit dem Menüknopf erreichen, werden sie Pixel für Pixel verkleinert hineingezogen. MINI_LEAD: so viele Pixel vor der Leiste beginnt es,
@@ -515,7 +517,15 @@ class AlarmageddonPanel extends HTMLElement {
       // Während HA eine Anlage neu lädt (nach dem Speichern), fehlt sie kurz in der Antwort: die letzten Daten behalten, Ladeanzeige,
       // nicht "Noch keine Alarmanlage" zeigen
       const old = this._data?.systems || [];
-      const missing = this._wait ? old.filter((o) => o.entry_id === this._wait.entryId && !data.systems.some((s) => s.entry_id === o.entry_id)) : [];
+      // Ebenso die gewählte Anlage und die des Einrichtungsassistenten, auch ohne Warten auf das Neuladen (2.18.0, Meldung des Nutzers 2026-12-15):
+      // nach "Code hinzufügen" lädt der Server die Anlage neu; bis dahin wählte das Panel die erste andere Anlage und der Assistent schloss sich.
+      // Kurz (REKEEP_TRIES Abrufe), danach gilt sie als entfernt; nie nach "Anlage löschen" (_deleted)
+      const keep = new Set([this._wait?.entryId, this._sel, this.wizard?.active ? this.wizard.entry : null].filter(Boolean));
+      let missing = old.filter((o) => keep.has(o.entry_id) && !data.systems.some((s) => s.entry_id === o.entry_id));
+      if (missing.length && !this._wait) {
+        if (this._deleted || (this._keepTries = (this._keepTries || 0) + 1) > REKEEP_TRIES) missing = [];
+        else setTimeout(() => this._fetch(), REKEEP_MS);
+      } else if (!missing.length) this._keepTries = 0;
       if (missing.length) data.systems = [...data.systems, ...missing].sort((a, b) => a.title.toLowerCase().localeCompare(b.title.toLowerCase()));
       if (!data.systems.length && old.length && !this._deleted && (this._emptyTries = (this._emptyTries || 0) + 1) <= 30) {
         this._busy(true);

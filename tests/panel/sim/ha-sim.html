@@ -1387,6 +1387,8 @@
       sys.codes.push({ id, name: msg.name, user_id: msg.user_id || null });
       sys.pcodes[id] = msg.code;
       sys.has_code = true;
+      // Wie der Server: die neuen Optionen laden die Anlage neu, für einen Augenblick fehlt sie in "data" (Meldung des Nutzers 2026-12-15)
+      if (params.get("codereload")) window.__reload = { id: sys.entry_id, until: Date.now() + Number(params.get("codereload")) };
       return { id };
     }
     if (msg.type === "alarmageddon/update_code") {
