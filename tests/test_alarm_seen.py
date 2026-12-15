@@ -122,3 +122,13 @@ async def test_marking_an_alarm_unread_brings_the_circle_back_for_that_alarm_onl
     assert (await _ws(client, type=f"{DOMAIN}/alarm_seen", entry_id=entry.entry_id, recording=ids[0]))["success"]
     assert await _unseen(client) is None
     assert (await _ws(client, type=f"{DOMAIN}/alarm_seen", entry_id=entry.entry_id, recording="gibt-es-nicht", seen=False))["success"] is False
+
+
+async def test_a_test_run_of_the_actions_never_brings_the_circle(hass: HomeAssistant, hass_ws_client) -> None:
+    """Nur echte Alarme: ein Testlauf der Aktionen ("Testen") zeichnet nichts auf und bringt keinen Kreis (Review 2026-12-14, T1-13)."""
+    entry = await setup_alarm(hass, workflows={"home": [{"type": "wait", "seconds": 1}]})
+    client = await hass_ws_client(hass)
+    assert (await _ws(client, type=f"{DOMAIN}/test_workflow", entry_id=entry.entry_id, trigger="home"))["success"]
+    await hass.async_block_till_done()
+    assert entry.runtime_data.workflow.running is not None and entry.runtime_data.workflow.running.get("test")
+    assert entry.runtime_data.recorder.recordings == [] and await _unseen(client) is None

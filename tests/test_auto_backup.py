@@ -144,11 +144,13 @@ def test_stored_keep_count_outside_one_to_fifty_falls_back_to_the_default(bad) -
     assert valid_auto_backup({"keep": 50})["keep"] == 50 and valid_auto_backup({"keep": 1})["keep"] == 1
 
 
-async def test_automatic_backup_never_raises(hass: HomeAssistant) -> None:
+async def test_automatic_backup_never_raises(hass: HomeAssistant, caplog) -> None:
+    """Ein Fehler steht im Log (der Befund des Selbsttests: test_selftest.py -k failing_automatic_backup), nie nach aussen."""
     await setup_alarm(hass)
     with patch("custom_components.alarmageddon.backup.async_export", side_effect=RuntimeError("kaputt")):
         await backup.async_run_auto_backup(hass)  # kein Fehler nach aussen
     assert await _list(hass) == []
+    assert "The automatic backup failed" in caplog.text
 
 
 async def test_save_auto_backup_command(hass: HomeAssistant, hass_ws_client) -> None:

@@ -18,7 +18,7 @@ from pytest_homeassistant_custom_component.common import async_mock_service
 
 from custom_components.alarmageddon import workflow as wf
 
-from .conftest import ALARM, MOTION, WINDOW, setup_alarm
+from .conftest import ALARM, FRONT_DOOR, MOTION, WINDOW, setup_alarm
 from .test_alarm import call
 
 SIREN = "switch.sirene"
@@ -673,7 +673,6 @@ async def test_a_slow_stop_never_touches_the_next_alarm(hass: HomeAssistant) -> 
 
 # ----- Aktionen während der Verzögerungen (1.18.0): der Alarm wartet nie auf sie -----
 
-FRONT_DOOR = "binary_sensor.haustuer"
 PLAYER = "media_player.flur"
 DELAY_TONE = {"type": "prealarm", "players": [PLAYER], "sound": "pre_beep", "duration": 5, "delay": True}
 

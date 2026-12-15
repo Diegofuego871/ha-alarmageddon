@@ -270,3 +270,13 @@ async def test_a_button_never_changes_the_mode_of_a_system_that_is_not_disarmed(
     await _press(hass, entry, "FORCE", phone)
     await _press(hass, entry, "RETRY", phone)
     assert state(hass) == AlarmControlPanelState.ARMED_HOME
+
+
+async def test_the_mode_never_comes_from_the_event_of_the_phone(hass: HomeAssistant, hass_ws_client) -> None:
+    """Der Modus ist der des gescheiterten Versuchs, nie eine Angabe im Ereignis des Handys (Review 2026-12-14, T1-13)."""
+    entry, phone = await _blocked(hass, hass_ws_client)
+    hass.bus.async_fire("mobile_app_notification_action", {"action": f"ALARMAGEDDON_FORCE_{entry.entry_id}", "mode": "away",
+                                                           "action_data": {"mode": "away"}, "reply_text": "away"}, context=phone)
+    await hass.async_block_till_done()
+    await hass.async_block_till_done()
+    assert state(hass) == AlarmControlPanelState.ARMED_HOME

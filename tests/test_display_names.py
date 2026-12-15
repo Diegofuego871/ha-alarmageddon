@@ -2,7 +2,7 @@
 Anzeigenamen der Sensoren (1.126.0, Wunsch und Entscheide des Nutzers vom 2026-12-03).
 
 Ein Sensor hat höchstens einen Anzeigenamen, für das ganze Panel und den Plan; Sensor-Einstellungen und Plan-Editor schreiben denselben. Er ist nur
-Anzeige: Meldungen nennen weiter den Namen des Sensors. Der Schalter der Ansicht gilt für das Panel, der Plan zeigt den Anzeigenamen immer.
+Anzeige; Meldungen nennen ihn seit 1.138.0 (mit "Anzeigenamen verwenden"), Fehlertexte und Entitäten weiter den Namen des Sensors. Der Schalter der Ansicht gilt für das Panel, der Plan zeigt den Anzeigenamen immer.
 """
 
 from __future__ import annotations
@@ -52,7 +52,7 @@ async def test_a_display_name_replaces_the_name_in_the_panel_and_the_switch_turn
     reply = await _set(ws, SENSOR, "  Küche   links ")
     assert reply["success"] and reply["result"]["name"] == "Küche links"
     data = await _data(ws)
-    assert data["sensors"][SENSOR] | {} and data["sensors"][SENSOR]["name"] == "Küche links"
+    assert data["sensors"][SENSOR]["name"] == "Küche links"
     assert data["sensors"][SENSOR]["sensor_name"] == "Fenster Küche" and data["sensors"][SENSOR]["alias"] == "Küche links"
     assert hass_storage["alarmageddon.settings"]["data"]["display_names"] == {SENSOR: "Küche links"}
     # Schalter der Ansicht aus: das Panel nennt wieder den Sensor, der Anzeigename bleibt gespeichert (der Plan zeigt ihn weiter)
