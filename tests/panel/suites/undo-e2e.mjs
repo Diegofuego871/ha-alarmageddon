@@ -39,10 +39,10 @@ for (const lang of ["de", "en"]) {
     // Review 2026-12-14 (PCONF-13): ändert der Server die Anlage, während kein Entwurf offen ist, gilt "Wiederholen" nicht mehr (es holte einen
     // Entwurf vor der fremden Änderung zurück)
     check(`${tag}: ohne Entwurf ist Wiederholen noch möglich`, await s.ev("return !r.querySelector('.ag-foot [data-wf=\"draft-redo\"]').disabled"));
-    await s.sim("const x=window.__systems[0]; x.plan_card = !x.plan_card; return 1");
+    await s.sim("const x=window.__systems[0]; window.__evBefore = JSON.stringify(x.workflows_disarmed ?? null); x.workflows_disarmed = { ...(x.workflows_disarmed || {}), zz: [] }; return 1");
     await s.ev("return r.host._fetch().then(() => 1)");
     check(`${tag}: nach einer Änderung auf dem Server ist Wiederholen gesperrt`, await s.waitFor("return r.querySelector('.ag-foot [data-wf=\"draft-redo\"]').disabled && !r.host.actions.redoStack.length"));
-    await s.sim("const x=window.__systems[0]; x.plan_card = !x.plan_card; return 1");
+    await s.sim("const x=window.__systems[0]; const b=JSON.parse(window.__evBefore); if (b === null) delete x.workflows_disarmed; else x.workflows_disarmed = b; return 1");
     await s.ev("return r.host._fetch().then(() => 1)");
     // Nach "Abbrechen" und nach "Speichern" nichts mehr zurückzunehmen
     await s.tap('.ag-wf-step[data-index="0"] [data-wf="duplicate"]');
