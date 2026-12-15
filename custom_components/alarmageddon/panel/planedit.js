@@ -46,6 +46,27 @@ const SVG_SIDES = [4096, 3200, 2400];
 const MAX_PIXELS = 12_000_000; // wie MAX_PLAN_PIXELS des Servers
 const MAX_BYTES = 3 * 1024 * 1024;
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+// Namen vergleichen wie der Server (casefold; Review 2026-12-14, PPLAN-12): gross und wieder klein schreibt das scharfe S als "ss", sonst galt
+// ein Name im Fenster als frei, den der Server beim Speichern als vergeben ablehnte
+const fold = (s) => String(s).toUpperCase().toLowerCase();
+// Korrekturen des 3D-Modells: Punkte und Strecken auf dem Bild (Review 2026-12-14, PPLAN-6). Mit einem anderen Planbild passen sie nicht mehr (und
+// lagen bei einem flacheren Bild ausserhalb, der Server lehnte das Speichern ab); Schalter, Wandhöhe, Standard, Blickwinkel und "dünne Linien" bleiben.
+// Eine Verknüpfung ohne Punkt ("keine Öffnung") hängt nicht am Bild und bleibt
+const MODEL_FIXES = ["hide", "kinds", "heights", "walls", "areas", "ops", "flips", "cuts", "scale"];
+export const hasModelFixes = (model) => Boolean(model && (MODEL_FIXES.some((k) => model[k]) || (model.links || []).some((l) => l.length >= 3)));
+export const dropModelFixes = (model) => {
+  for (const k of MODEL_FIXES) delete model[k];
+  const links = (model.links || []).filter((l) => l.length < 3);
+  if (links.length) model.links = links;
+  else delete model.links;
+};
+// Höhe eines Stockwerks aus den Massen des Bildes, genau wie der Server (Python round: halbe Werte zur geraden Zahl, ohne Klemmen; Review 2026-12-14,
+// PPLAN-7: Math.round gab bei 2400 × 1806 eine Einheit mehr, ein Sensor auf der untersten Zeile liess das Speichern scheitern)
+export const heightOf = (w, h) => {
+  const x = (W * h) / w;
+  const r = Math.round(x);
+  return r - x === 0.5 && r % 2 ? r - 1 : r;
+};
 // Reiter "wo?" der Sensorliste (1.173.0): Schlüssel, Symbol, Text
 const TRAY_PLACES = [["open", "crosshairs", "plNotPlaced"], ["placed", "check", "plPlacedTab"], ["all", "groups", "plAll"]];
 const inPlace = (at, place) => place === "all" || (place === "open" ? !at : Boolean(at));
@@ -324,6 +345,10 @@ export class PlanEditUi {
     this.sel = null;
     this.pick = null;
     this.drawing = null;
+    // "Neu zeichnen" und die Art des Bearbeitens gehören zum vorigen Öffnen (Review 2026-12-14, PPLAN-3): sonst fehlte die Form nach dem Wiederöffnen,
+    // und ein neues Zeichnen ersetzte sie
+    this.redraw = null;
+    this.modeFor = null;
     this.cropping = false;
     this.d3 = false;
     this.undoStack = [];
@@ -1450,7 +1475,8 @@ export class PlanEditUi {
     if (arrows[k] && (this.drawing || this.sel)) {
       ev.preventDefault();
       this._nudge(...arrows[k]);
-      if (!ev.repeat) this.renderSoon?.();
+      // Zähler, Rückgängig und Speichern folgen dem Entwurf (die Fläche zeichnet _nudge); Review 2026-12-14, PPLAN-2: bis dahin blieben sie stehen
+      this.renderFoot();
       return true;
     }
     if (k === "Enter" && this.drawing && !target.closest("button")) {
@@ -1548,9 +1574,9 @@ export class PlanEditUi {
       return;
     }
     const pts = this._drawPoints().map(([x, y]) => [x, y]);
-    const names = new Set(f.rooms.filter((r) => !r.area).map((r) => r.name.toLowerCase()));
+    const names = new Set(f.rooms.filter((r) => !r.area).map((r) => fold(r.name)));
     let n = f.rooms.filter((r) => !r.area).length + 1;
-    while (names.has(this._t("plRoomNameDefault", { n }).toLowerCase())) n++;
+    while (names.has(fold(this._t("plRoomNameDefault", { n })))) n++;
     const inside = new Set(f.marks.filter((m) => inPoly([m.x, m.y], pts)).map((m) => m.e));
     this.roomForm = { id: null, mode: "zone", area: "", name: this._t("plRoomNameDefault", { n }), sensors: inside, pts, shape: this.drawing?.rect ? "rect" : "free", snap: "", error: "", q: "", filter: "all", kind: "all" };
     this.roomForm.snap = this._roomSnap();
@@ -1592,7 +1618,7 @@ export class PlanEditUi {
     const name = area ? this._areaName(r.area).slice(0, this.limits.name || 40).trim() : r.name.replace(/\s+/g, " ").trim();
     const problem = area
       ? (name ? "" : "plAreaMissing")
-      : !name || name.length > (this.limits.name || 40) ? "plNameEmpty" : f.rooms.some((x) => x.id !== r.id && !x.area && x.name.toLowerCase() === name.toLowerCase()) ? "plNameTaken" : "";
+      : !name || name.length > (this.limits.name || 40) ? "plNameEmpty" : f.rooms.some((x) => x.id !== r.id && !x.area && fold(x.name) === fold(name)) ? "plNameTaken" : "";
     if (problem) {
       r.error = problem;
       this.renderRoom();
@@ -1602,6 +1628,17 @@ export class PlanEditUi {
     const sensors = [...r.sensors];
     // Was in der Form liegt und hier nicht angekreuzt ist, ist ausgeschlossen (1.174.0): Verschieben und Vergrössern nehmen es nicht wieder auf
     const out = [...insideOf(f, this._formPts())].filter((e) => !r.sensors.has(e));
+    // Grenze des Servers je Form (MAX_PLAN_ROOM_SENSORS), für Sensoren und Ausgeschlossene: hier mit Meldung, sonst lehnte der Server später den ganzen
+    // Plan ab, ohne zu sagen warum (Review 2026-12-14, PPLAN-11)
+    const most = this.limits.room_sensors || 100;
+    const over = sensors.length > most ? "plRoomTooMany" : out.length > most ? "plRoomTooManyOut" : "";
+    if (over) {
+      r.error = over;
+      r.errorArgs = { n: most };
+      this.renderRoom();
+      return;
+    }
+    r.errorArgs = null;
     if (r.id) {
       this._edit(() => {
         const room = f.rooms.find((x) => x.id === r.id);
@@ -1726,10 +1763,10 @@ export class PlanEditUi {
         return;
       }
       // Jeder Vorschlag bekommt seine Nummer gleich: "Raum 3" auf dem Plan wird als "Raum 3" angelegt (Nummern, die eine Zone schon trägt, fallen aus)
-      const names = new Set(now.rooms.filter((r) => !r.area).map((r) => r.name.toLowerCase()));
+      const names = new Set(now.rooms.filter((r) => !r.area).map((r) => fold(r.name)));
       let n = 1;
       const items = res.rooms.map((r) => {
-        while (names.has(this._t("plRoomN", { n }).toLowerCase())) n += 1;
+        while (names.has(fold(this._t("plRoomN", { n })))) n += 1;
         const num = n;
         n += 1;
         return { pts: r.pts, at: labelPoint(r.pts), on: true, num, name: this._t("plRoomN", { n: num }), sensors: now.marks.filter((m) => inPoly([m.x, m.y], r.pts)).length };
@@ -1770,15 +1807,15 @@ export class PlanEditUi {
     if (use.length) {
       this._edit(() => {
         // Zonen brauchen auf dem Stockwerk verschiedene Namen: ist eine Nummer inzwischen vergeben (umbenannt), nimmt der Raum die nächste freie
-        const names = new Set(f.rooms.filter((r) => !r.area).map((r) => r.name.toLowerCase()));
+        const names = new Set(f.rooms.filter((r) => !r.area).map((r) => fold(r.name)));
         let n = 1;
         for (const x of use) {
           let name = x.name;
-          if (names.has(name.toLowerCase())) {
-            while (names.has(this._t("plRoomN", { n }).toLowerCase())) n += 1;
+          if (names.has(fold(name))) {
+            while (names.has(fold(this._t("plRoomN", { n })))) n += 1;
             name = this._t("plRoomN", { n });
           }
-          names.add(name.toLowerCase());
+          names.add(fold(name));
           const room = { id: newId("rm"), name, pts: x.pts.map((p) => [p[0], p[1]]), sensors: [], shape: axisRect(x.pts) ? "rect" : "free" };
           f.rooms.push(room);
           // Wie beim Zeichnen: die neue Zone nimmt die Sensoren auf, die in ihr liegen
@@ -2033,7 +2070,7 @@ export class PlanEditUi {
     form.name = dlg.querySelector("[data-pe=fl-name]")?.value ?? form.name;
     form.short = dlg.querySelector("[data-pe=fl-short]")?.value ?? form.short;
     const name = form.name.replace(/\s+/g, " ").trim();
-    const taken = this.draft.floors.some((x) => x.id !== form.id && x.name.toLowerCase() === name.toLowerCase());
+    const taken = this.draft.floors.some((x) => x.id !== form.id && fold(x.name) === fold(name));
     form.problem = !name || name.length > (this.limits.name || 40) ? "plNameEmpty" : taken ? "plNameTaken" : "";
     if (form.problem) {
       this.renderForm();
@@ -2069,9 +2106,10 @@ export class PlanEditUi {
         if (fl.crop) delete fl.view;
         delete fl.crop;
         if (fl.model?.crop) delete fl.model.crop;
+        if (fl.model) dropModelFixes(fl.model);
       }
       fl.image = form.image;
-      if (info) fl.h = clamp(Math.round((W * info.h) / info.w), 100, 4000);
+      if (info) fl.h = heightOf(info.w, info.h);
       // Anderes Seitenverhältnis: Sensoren und Räume bleiben im Verhältnis zum Bild an ihrem Platz
       if (fl.h !== oldH && oldH > 0) {
         const k = fl.h / oldH;
@@ -2319,7 +2357,8 @@ export class PlanEditUi {
     const f = this.floor();
     if (!part || !f) return;
     this.host._lastHtml.delete(this.dlg);
-    part.innerHTML = this._mainHtml(f);
+    // Das Planbild bleibt dasselbe Element (Review 2026-12-14, PPLAN-10): ein neues <img> dekodiert neu und ist am iPhone kurz leer, bei jedem Bild einer Geste
+    this.plan.keepImages(part, () => { part.innerHTML = this._mainHtml(f); });
     if (this.d3) this._mount3d();
     const bar = this.dlg.querySelector("[data-pe-part=alignbar]");
     if (bar) bar.innerHTML = this._alignBarHtml(f);
@@ -2330,7 +2369,14 @@ export class PlanEditUi {
     const foot = this.dlg?.querySelector("[data-pe-part=foot]");
     if (!foot) return;
     this.host._lastHtml.delete(this.dlg);
-    foot.innerHTML = this._footHtml();
+    const html = this._footHtml();
+    if (foot._agHtml === html) return;
+    // Ein Knopf der Fusszeile mit dem Fokus behält ihn (Pfeiltasten nach "Rückgängig" zeichnen sie neu; ohne Fokus im Fenster wirkten sie nicht mehr)
+    const had = this.host._root.activeElement;
+    const key = had && foot.contains(had) ? had.dataset?.pe : null;
+    foot.innerHTML = html;
+    foot._agHtml = html;
+    if (key) foot.querySelector(`[data-pe="${CSS.escape(key)}"]`)?.focus({ preventScroll: true });
   }
 
   // Nur Filter und Zeilen (beim Tippen in der Suche): das Suchfeld behält den Fokus; die Zahlen folgen der Suche
@@ -3056,6 +3102,13 @@ export class PlanEditUi {
       <div class="ag-dlg-btns"><button class="ag-btn primary" data-pe="floors-close">${t("done")}</button></div></div>`;
   }
 
+  // Hinweis im Fenster des Stockwerks: ein anderes Planbild nimmt die Korrekturen des 3D-Modells weg (PPLAN-6)
+  _fixesGoneHtml(form) {
+    const fl = form.id ? this.draft?.floors.find((x) => x.id === form.id) : null;
+    if (!fl || fl.image === form.image || !hasModelFixes(fl.model)) return "";
+    return `<div class="ag-pl-note warn" data-pe-part="fixesgone" style="margin-top:8px">${ic("alert", 18)}<span>${esc(this._t("plImage3dFixesGone"))}</span></div>`;
+  }
+
   _formHtml() {
     const t = (k, v) => esc(this._t(k, v));
     const f = this.form;
@@ -3069,7 +3122,7 @@ export class PlanEditUi {
     const drop = `<div class="ag-pl-drop" data-pe="fl-zone" title="${t("plPickImage")}"><div class="thumb">${thumb}</div><div class="tx">${f.busy ? `<b>${t("plUploading")}</b>` : info ? `<b>${esc(f.fileName || this._t("plImage"))}</b><small>${t("plImageInfo", { w: info.w, h: info.h, size })}</small>` : `<b>${t("plNoImage")}</b>`}
       ${this.host.hasAttribute("narrow") ? "" : `<small class="ag-pl-drophint">${t("plDropHint")}</small>`}<small>${t("plImageShrunk")}</small>${info && !adding ? `<small>${t("plImageKeep")}</small>` : ""}</div></div>
       <div class="ag-pl-btns" style="margin-top:8px"><button class="ag-btn" data-pe="fl-pick" ${f.busy ? "disabled" : ""}>${ic("fileIn", 18)}${t(info ? "plChangeImage" : "plPickImage")}</button>${info ? `<button class="ag-btn" data-pe="fl-noimg" ${f.busy ? "disabled" : ""}>${t("plRemoveImage")}</button>` : ""}</div>
-      <input type="file" hidden data-pe="fl-file" accept="image/png,image/jpeg,image/webp,image/svg+xml,image/gif,image/*">${imgError}`;
+      <input type="file" hidden data-pe="fl-file" accept="image/png,image/jpeg,image/webp,image/svg+xml,image/gif,image/*">${imgError}${this._fixesGoneHtml(f)}`;
     const sug = adding ? `<div class="ag-pl-sug">${this._suggest().map((s, i) => `<button class="ag-chip" data-pe="fl-sug" data-i="${i}">${esc(s)}</button>`).join("")}</div>` : "";
     return `<div class="ag-dlg-body">${iconTitle(adding ? "plus" : "pencil", "on", this._t(adding ? "plFloorAddTitle" : "plFloorEditTitle"))}
       ${chapter(this._t("plName"), `<label class="ag-pl-field"><input class="ag-input" data-pe="fl-name" maxlength="${this.limits.name || 40}" value="${esc(f.name)}" autocomplete="off" aria-label="${t("plName")}"><button type="button" class="ag-clear" data-pe="field-clear" data-for="fl-name" aria-label="${t("plClearField")}" title="${t("plClearField")}" ${f.name ? "" : "hidden"}>${ic("close", 16)}</button></label>${sug}${problem}`)}
@@ -3172,7 +3225,7 @@ export class PlanEditUi {
     const t = (k, v) => esc(this._t(k, v));
     const r = this.roomForm;
     const adding = !r.id;
-    const problem = r.error ? `<div class="ag-err ag-small" role="alert">${t(r.error)}</div>` : "";
+    const problem = r.error ? `<div class="ag-err ag-small" role="alert">${t(r.error, r.errorArgs)}</div>` : "";
     const area = r.mode === "area";
     // Zone oder Bereich (seit 1.119.0, Wunsch des Nutzers 2026-12-03): jederzeit in beide Richtungen umstellbar. Bereich: mit einem Bereich
     // von Home Assistant verknüpft, der Name kommt von dort; Zone: eigener Name
@@ -3653,6 +3706,18 @@ export class PlanEditUi {
         }
         el.hidden = true;
         this.renderTray();
+        return true;
+      }
+      case "rm-search-clear": {
+        // Das X im Suchfeld des Fensters einer Form (Review 2026-12-14, PPLAN-1): ohne diesen Fall tat es nichts
+        const input = this.host._root.querySelector("#ag-plroom [data-pe=rm-search]");
+        if (this.roomForm) this.roomForm.q = "";
+        if (input) {
+          input.value = "";
+          input.focus();
+        }
+        el.hidden = true;
+        this._renderRoomList();
         return true;
       }
       case "room-search-clear": {

@@ -1003,6 +1003,10 @@ export class PlanUi {
   gc() {
     const used = new Set(this.floors.map((f) => f.image).filter(Boolean));
     for (const f of this.host.planEdit?.draft?.floors || []) if (f.image) used.add(f.image);
+    // Ein eben hochgeladenes Bild steht erst nach "Übernehmen" im Entwurf: bis dahin hält es das offene Fenster des Stockwerks (Review 2026-12-14,
+    // PPLAN-5; sonst verschwand die Vorschau bei der nächsten Änderung im Haus, und das Bild wurde ein zweites Mal geholt)
+    const pe = this.host.planEdit;
+    if (pe?.active) for (const id of [pe.form?.image, ...Object.keys(pe.imgs || {})]) if (id) used.add(id);
     for (const f of this.host.replay?.s?.floors || []) if (f.image) used.add(f.image);
     for (const [id, value] of this.blobs) {
       if (used.has(id)) continue;
