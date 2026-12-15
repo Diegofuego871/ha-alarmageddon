@@ -31,7 +31,7 @@ for (const mobile of [true, false]) {
     check(`${tag}: Schloss zu mit gezoomter gemerkter Ansicht: die Seite ist nicht breiter als ihre Fläche (bis 1.185.3: Handy 610 statt 390 px)`, zoomed && fits(shut), JSON.stringify({ zoomed, ...shut }));
     if (!mobile) {
       // Die breite Fläche am Computer (1.182.0) bleibt: der gezoomte Plan steht weiter über den Rahmen hinaus bis an den Rand der Karte
-      const wide = await s.ev("const f=r.querySelector('.ag-pl-card [data-pv-view]').getBoundingClientRect(); const st=r.querySelector('.ag-pl-card [data-pv-view] > .ag-pl-stage').getBoundingClientRect(); const c=r.querySelector('.ag-pl-card').getBoundingClientRect(); return {beyond: st.right > f.right + 20 || st.left < f.left - 20, inside: st.left >= c.left - 1 || true}");
+      const wide = await s.ev("const f=r.querySelector('.ag-pl-card [data-pv-view]').getBoundingClientRect(); const st=r.querySelector('.ag-pl-card [data-pv-view] > .ag-pl-stage').getBoundingClientRect(); return {beyond: st.right > f.right + 20 || st.left < f.left - 20}");
       check(`${tag}: Computer: der gezoomte Plan reicht weiter über den Rahmen hinaus (breite Fläche bleibt)`, wide.beyond, JSON.stringify(wide));
     }
     check(`${tag}: keine Fehler in der Konsole`, !s.errors.length, s.errors.join(" | "));

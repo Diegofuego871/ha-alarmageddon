@@ -129,7 +129,7 @@ for (const mobile of [false, true]) {
     await s.tap("#ag-replay [data-dlg-x]");
     check(`${tag}: das X schliesst`, await s.waitFor("return !r.getElementById('ag-replay').open"));
     check(`${tag}: keine Fehler im Browser`, errors.length === 0, errors.join(" | "));
-    await s.page.close();
+    await s.ctx.close();
   }
 }
 
@@ -145,13 +145,13 @@ for (const lang of ["de", "en"]) {
   await s.tap('#ag-replay [data-rp="notes"]');
   const text = await s.ev("return r.getElementById('ag-replay').innerText");
   check(`${lang}: der Abruf scheitert: Hinweis, der heutige Plan trägt die Wiedergabe trotzdem`, text.includes(t.err) && text.includes(t.today) && await s.ev("return !!r.querySelector('#ag-replay [data-rp-mark=\"binary_sensor.terrassentuer\"].alarm')"), text.slice(0, 200));
-  await s.page.close();
+  await s.ctx.close();
   const n = await open(browser, { lang, query: "&replay=sample&view=log", size: { width: 1400, height: 950 } });
   await n.waitFor("return r.querySelectorAll('[data-log=toggle]').length === 2");
   await n.ev("r.querySelectorAll('[data-log=toggle]').forEach((b) => b.getAttribute('aria-expanded') === 'false' && b.click()); return 1");
   await n.page.waitForTimeout(200);
   check(`${lang}: ohne Plan: nur der Alarm mit eigenem Abbild trägt den Knopf`, await n.ev("const b=[...r.querySelectorAll('[data-log=replay]')]; return b.length === 1"));
-  await n.page.close();
+  await n.ctx.close();
 }
 
 // Backup mit Protokoll und Alarmen: das Wiederherstellen fragt mit einem Schalter (Standard an) und nennt die Zahlen
@@ -168,7 +168,7 @@ for (const [lang, word] of [["de", "Protokoll, Alarme und Verlauf"], ["en", "the
   await s.tap('#ag-codes [data-sys="rl"]');
   await s.tap('#ag-codes [data-sys="import-go"]');
   check(`${lang}: ausgeschaltet geht "ohne Protokoll" an den Server`, await s.waitFor("return !r.getElementById('ag-codes').open") && await s.sim("return (window.__importCalls || []).length === 1 && window.__importCalls[0].restore_log === false"));
-  await s.page.close();
+  await s.ctx.close();
 }
 
 await browser.close();

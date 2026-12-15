@@ -104,6 +104,7 @@ for (const mobile of [false, true]) {
     await s.tap('#ag-planedit [data-pe="side-tab"][data-tab="image"]');
     await s.tap('#ag-planedit [data-pe=tf-reset]');
     check(`${tag}: Zurücksetzen stellt das Bild auf den Standard (keine Lage mehr)`, await s.ev("return !r.querySelector('#ag-planedit [data-pl-layer]').style.transform && r.querySelector('#ag-planedit [data-pe=tf-reset]').disabled"));
+    check(`${tag}: keine Fehler im Browser`, s.errors.length === 0, s.errors.join(" | "));
     await s.page.context().close();
   }
 }

@@ -237,7 +237,7 @@ for (const lang of ["de", "en"]) {
     await (await s.el('[data-wz="q"]')).fill(""); // nach dem Wählen neu gezeichnet: das Feld neu holen
     await s.waitFor("return r.querySelectorAll('.ag-wz-list [data-wz=\"pick\"]').length === 13");
     await s.tap('[data-wz="next"]');
-    check(`${tag}: Voreinstellungen: gleiche Tabelle wie im Fenster, Schritt "presets" vom Server gemerkt`, await H.waitStep("presets") && (await s.waitFor("return !!r.querySelector('.ag-wz-slot .ag-wz-presets') && !!r.querySelector('.ag-wz-slot [data-sen]') || !!r.querySelector('.ag-wz-slot table')")));
+    check(`${tag}: Voreinstellungen: gleiche Tabelle wie im Fenster, Schritt "presets" vom Server gemerkt`, await H.waitStep("presets") && (await s.waitFor("return !!r.querySelector('.ag-wz-slot .ag-wz-presets') && (!!r.querySelector('.ag-wz-slot [data-sen]') || !!r.querySelector('.ag-wz-slot table'))")));
     await s.tap('[data-wz="next"]');
     let sys = (await H.waitStep("zones")) && (await H.sys("e_ferienhaus"));
     check(`${tag}: gespeichert: die drei Sensoren, Vorschlag nach Art (Tür in jedem Modus, Bewegung bei Abwesend, Rauch in keiner Zone), das Schloss nur bei den Schlössern`, !!sys && J([...sys.sensors].sort()) === J([MOTION, DOOR, SMOKE].sort()) && J(sys.locks) === J(["lock.haustuer"])

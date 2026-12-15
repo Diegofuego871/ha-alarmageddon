@@ -82,6 +82,7 @@ for (const lang of ["de", "en"]) {
 
     // Übersicht: Sensoren, die nur "Immer aktiv" sind, stehen nicht in der Liste
     await s.tap('[data-tab="overview"], .ag-tabs [data-tab="overview"]').catch(() => {});
+    check(`${tag}: keine Fehler im Browser`, s.errors.length === 0, s.errors.join(" | "));
     await s.ctx.close();
 
     // Wieder an: Reiter und Spalte sind zurück
@@ -89,6 +90,7 @@ for (const lang of ["de", "en"]) {
     await t.tap('[data-sub="system"]');
     await t.waitFor(`return !!r.querySelector('${pill}')`);
     check(`${tag}: im Neustart des Nachbaus ist sie wieder an`, await t.ev(`return r.querySelector('${pill}').getAttribute('aria-checked') === 'true'`));
+    check(`${tag}: keine Fehler im Browser`, t.errors.length === 0, t.errors.join(" | "));
     await t.ctx.close();
   }
 }

@@ -109,6 +109,7 @@ for (const [lang, mobile, width] of cases) {
   // Die Knöpfe wirken weiter: "Routinen anzeigen" öffnet das Fenster
   await s.tap('[data-sys="rt-open"]');
   check(`${tag}: "Routinen anzeigen" öffnet das Fenster`, await s.waitFor("return r.getElementById('ag-rtlist').open"));
+  check(`${tag}: keine Fehler im Browser`, s.errors.length === 0, s.errors.join(" | "));
   await s.ctx.close();
 }
 await browser.close();

@@ -25,6 +25,7 @@ for (const lang of ["de", "en"]) {
     check(`${tag}: mit der Maus über der Karte wird sie grau, genau wie die Zeile eines Befunds (Farbe "--ag-hover")`, await s.ev("const d=r.getElementById('ag-selftest'); const c=d.querySelector('.ag-st-ok:not(.ag-st-dl)'); const probe=document.createElement('div'); probe.style.background='var(--ag-hover)'; d.appendChild(probe); const want=getComputedStyle(probe).backgroundColor; probe.remove(); return getComputedStyle(c).backgroundColor === want && want !== 'rgba(0, 0, 0, 0)'"));
     await s.tap('#ag-selftest .ag-st-ok:not(.ag-st-dl) b');
     check(`${tag}: ein Tipp auf den Text der Karte "Keine Probleme" öffnet die Liste des Geprüften`, await s.waitFor("return r.getElementById('ag-stchecked').open"));
+    check(`${tag}: keine Fehler im Browser`, s.errors.length === 0, s.errors.join(" | "));
     await s.ctx.close();
 
     // Mit Ergebnis (1 erreicht, 1 ausgefallen): rot, mit den Zahlen; der Pfeil öffnet die Übersicht der Gruppen und schliesst den Selbsttest
@@ -55,6 +56,7 @@ for (const lang of ["de", "en"]) {
       /\bok\b/.test(by.Gruen?.dot) && by.Gruen.n === "2/2" && /^\d/.test(by.Gruen.time) && /\brun\b/.test(by.Orange?.dot) && by.Orange.time === t.running && /\boff\b/.test(by.Grau?.dot) && by.Grau.n === "–" && by.Grau.time === t.na && !by.Aus, JSON.stringify(rw));
     await s.tap('#ag-selftest .ag-st-dl b');
     check(`${tag}: ein Tipp auf den Text der Kachel (nicht nur auf den Pfeil) öffnet "${t.groups}" und schliesst den Selbsttest`, await s.waitFor("return r.getElementById('ag-grouplist').open && !r.getElementById('ag-selftest').open"));
+    check(`${tag}: keine Fehler im Browser`, s.errors.length === 0, s.errors.join(" | "));
     await s.ctx.close();
   }
 }

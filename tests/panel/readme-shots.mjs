@@ -11,7 +11,8 @@ const PORT = 8961;
 const out = fileURLToPath(new URL("../../docs/img/", import.meta.url));
 mkdirSync(out, { recursive: true });
 const server = await startServer(PORT);
-const browser = await launch();
+// Ohne GPU hat Chromium WebGL nur mit SwiftShader (lib.mjs); sonst entstünden die Bilder plan-3d* still in 2D (Review 2026-12-14, S2-15)
+const browser = await launch(["--enable-unsafe-swiftshader"]);
 
 // Ein Ablauf, wie ihn die README beschreibt: Meldung, Sirene ein, drei Minuten warten, Sirene aus
 // (Schritte laufen seit 1.10.0 standardmässig weiter: "wait": false; ohne die Angabe zeigte die Karte die Pille "Wartet …")
@@ -122,7 +123,12 @@ for (const lang of ["en", "de"]) {
   await shot(lang, "plan-edit", { height: 1000, query: "&plan=sample", prepare: planOpen(lang, true) });
   await shot(lang, "plan-mobile", { mobile: true, query: "&plan=sample", prepare: async (ctx) => { await planOpen(lang, false)(ctx); await toTools(ctx.frame); } });
   // 2.17.0 (Wunsch des Nutzers 2026-12-14: das Handbuch mit allen Bildern überarbeiten): das 3D-Modell in der Übersicht und das Fenster "3D-Modell bearbeiten"
-  await shot(lang, "plan-3d", { height: 900, query: "&plan=sample&plan3d=1", prepare: async (ctx) => { await planOpen(lang, false)(ctx); await toTools(ctx.frame); await ctx.page.waitForTimeout(2500); } });
+  await shot(lang, "plan-3d", { height: 900, query: "&plan=sample&plan3d=1", prepare: async (ctx) => {
+    await planOpen(lang, false)(ctx);
+    await toTools(ctx.frame);
+    await ctx.page.waitForTimeout(2500);
+    if (!(await ctx.frame.evaluate(() => document.querySelector("alarmageddon-panel").plan.scene?.ok === true))) throw new Error("plan-3d: kein WebGL, das Bild wäre 2D");
+  } });
   await shot(lang, "plan-3d-edit", { height: 1000, query: "&plan=sample&plan3d=1", prepare: async (ctx) => {
     await planOpen(lang, true)(ctx);
     await ctx.frame.evaluate(() => { const p = document.querySelector("alarmageddon-panel"); const f = p.planEdit.draft.floors.find((x) => x.model?.on) || p.planEdit.floor(); p.planEdit.sel = null; p.plan3dEdit.open(f.id); });

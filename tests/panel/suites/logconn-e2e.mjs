@@ -67,7 +67,7 @@ for (const lang of ["de", "en"]) {
     q = await look();
     check(`${tag}: die geladenen Einträge bleiben trotzdem stehen`, q.cards === 2 && !q.error, J(q));
     check(`${tag}: keine Fehler in der Konsole`, s.errors.length === 0, s.errors.join(" | "));
-    await s.page.close();
+    await s.ctx.close();
 
     // Ein echter Fehler ohne geladenes Protokoll: beim ersten Mal still wiederholt, beim zweiten steht die Fehlermeldung da; danach lädt es wieder
     const f = await open(browser, { mobile, lang, query: "&watch=sample&monitor=1" });
@@ -78,7 +78,7 @@ for (const lang of ["de", "en"]) {
     check(`${tag}: erster Fehler des Servers beim ersten Laden: noch keine Fehlermeldung`, await f.ev("return !(r.host._view?.innerText || '').includes('kaputt')"));
     check(`${tag}: zweiter Fehler hintereinander: die Fehlermeldung steht da`, await f.waitFor("return (r.host._view?.innerText || '').includes('kaputt')", 3000));
     check(`${tag}: und sie verschwindet, sobald der Abruf wieder klappt`, await f.waitFor("return !(r.host._view?.innerText || '').includes('kaputt') && !!r.querySelector('.ag-log-pane')", 8000));
-    await f.page.close();
+    await f.ctx.close();
   }
 }
 await browser.close();

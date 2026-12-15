@@ -54,7 +54,7 @@ for (const lang of ["de", "en"]) {
       const r2 = await s.ev(`${SCAN} let count = 0; for (const el of r.querySelectorAll('small, .ag-small')) { if (!el.offsetParent) continue; count++; scan(el); } return { bad: [...new Set(bad)], count };`);
       check(`${tag}: Konfiguration › ${sub}: ${r2.count} Untertitel ohne getrennte Zahl und Einheit`, r2.count > 0 && r2.bad.length === 0, JSON.stringify(r2.bad.slice(0, 6)));
     }
-    await s.page.close();
+    await s.ctx.close();
   }
 }
 await browser.close();

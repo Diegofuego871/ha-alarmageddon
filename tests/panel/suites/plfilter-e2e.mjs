@@ -110,7 +110,7 @@ for (const lang of ["de", "en"]) {
     check(`${tag}: als Bereich heisst der erste Reiter "${t.inArea}"`, tb[0].tx === t.inArea, JSON.stringify(tb));
     await s.ev(`r.querySelector('${R} [data-pe=room-cancel]').click(); return 1`);
     check(`${tag}: keine Fehler in der Konsole`, !s.errors.length, s.errors.join(" | "));
-    await s.page.close();
+    await s.ctx.close();
   }
 }
 await browser.close();

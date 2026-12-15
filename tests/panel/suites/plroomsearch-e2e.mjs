@@ -62,7 +62,7 @@ for (const lang of ["de", "en"]) {
     // Die Seite ragt nicht seitlich hinaus
     check(`${tag}: nichts ragt seitlich hinaus`, await s.ev(`const d=r.querySelector('${D}'); const b=d.querySelector('[data-pe-rooms]').getBoundingClientRect(); const i=d.querySelector('[data-pe=room-search]').getBoundingClientRect(); return i.right <= b.right + 0.5 && i.left >= b.left - 0.5`));
     check(`${tag}: keine Fehler in der Konsole`, !s.errors.length, s.errors.join(" | "));
-    await s.page.close();
+    await s.ctx.close();
   }
 }
 await browser.close();

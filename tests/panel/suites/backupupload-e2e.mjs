@@ -75,6 +75,8 @@ for (const lang of ["de", "en"]) {
     await (await s.el('[data-sys="import-file"]')).setInputFiles(bad);
     check(`${tag}: Datei ohne JSON: Meldung "keine Backup-Datei", kein Upload bleibt liegen`, await s.waitFor("const t=r.querySelector('.ag-toast'); return !!t && t.innerText.length > 5 && Object.keys(window.parent.__uploads || {}).length === 0"));
     check(`${tag}: kein Fenster geöffnet`, await s.ev("return !r.getElementById('ag-codes').open"));
+    check(`${tag}: keine Fehler im Browser`, s.errors.length === 0, s.errors.join(" | "));
+    await s.ctx.close();
   }
 }
 await browser.close();

@@ -27,6 +27,7 @@ for (const lang of ["de", "en"]) {
     await s.tap('#ag-step [data-wf="nt-btn"][data-key="acknowledge"]');
     await s.tap('#ag-step [data-wf="apply"]');
     check(`${tag}: Knopf im Schritt gespeichert`, await s.waitFor("const st=r.host.actions.draft.wf.away[0]; return !r.getElementById('ag-step').open && st.buttons?.acknowledge === false"));
+    check(`${tag}: keine Fehler im Browser`, s.errors.length === 0, s.errors.join(" | "));
     await s.ctx.close();
   }
 }

@@ -26,6 +26,7 @@ for (const lang of ["de", "en"]) {
     await s.waitFor("return !!r.getElementById('ag-sensor').querySelector('.ag-sv-chart svg')");
     check(`${tag}: Verlauf des Empfangs wird gefragt`, await s.sim(`return window.__calls.some((c) => c.type === "alarmageddon/sensor_history" && c.entity_id === ${JSON.stringify(WINDOW)} && c.kind === "signal")`));
     await s.tap('#ag-sensor [data-act="close"], #ag-sensor .ag-dlg-x');
+    check(`${tag}: keine Fehler im Browser`, s.errors.length === 0, s.errors.join(" | "));
     await s.ctx.close();
   }
 }

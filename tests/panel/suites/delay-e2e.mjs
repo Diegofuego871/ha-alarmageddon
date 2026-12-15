@@ -60,6 +60,7 @@ for (const lang of ["de", "en"]) {
     const pm = await s.sim("return window.__calls.filter((c) => c.type === 'alarmageddon/save_zones').at(-1)");
     const modes = Object.keys(pm?.sensor_modes || {});
     check(`${tag}: Wert steht nur im Modus-Bereich`, modes.length === 1 && pm.sensor_modes[modes[0]][DOOR]?.entry_delay === 12 && pm.sensor_options?.[DOOR]?.entry_delay === undefined, JSON.stringify(pm));
+    check(`${tag}: keine Fehler im Browser`, s.errors.length === 0, s.errors.join(" | "));
     await s.ctx.close();
   }
 }

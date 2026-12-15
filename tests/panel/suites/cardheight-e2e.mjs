@@ -33,6 +33,7 @@ for (const lang of ["de", "en"]) {
       h = await heights();
       check(`${tag}: mit allen Angaben weiterhin alle gleich hoch`, new Set(h).size === 1, JSON.stringify(h));
       check(`${tag}: fehlende Angaben stehen als "–" da (keine leere Zeile)`, await s.ev("const f=[...r.querySelectorAll('.ag-lcard .ag-lfacts b')]; return f.length > 0 && f.every((b) => b.textContent.trim() !== '')"));
+      check(`${tag}: keine Fehler im Browser`, s.errors.length === 0, s.errors.join(" | "));
       await s.ctx.close();
     }
   }

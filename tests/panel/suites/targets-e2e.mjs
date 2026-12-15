@@ -99,6 +99,7 @@ for (const lang of ["de", "en"]) {
     check(`${tag}: im Reiter eines Modus: eigener Wert nur für diesen Modus`, await s.waitFor(`const d=r.host.notify.draft; const m=Object.keys(d.modes); return m.length === 1 && d.modes[m[0]].${kind}.targets.includes('notify.mobile_app_tablet') && !(d.types.${kind}.targets || []).includes('notify.mobile_app_tablet')`));
     await s.tap(`${box} [data-nt="kt-reset"]`);
     check(`${tag}: Zurücksetzen entfernt den Wert des Modus`, await s.waitFor("return Object.keys(r.host.notify.draft.modes).length === 0"));
+    check(`${tag}: keine Fehler im Browser`, s.errors.length === 0, s.errors.join(" | "));
     await s.ctx.close();
   }
 }

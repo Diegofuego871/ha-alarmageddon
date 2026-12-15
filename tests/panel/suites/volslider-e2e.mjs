@@ -80,7 +80,7 @@ for (const lang of ["de", "en"]) {
     const saved = await s.ev("return r.host.actions.steps('main')[0].volume");
     check(`${tag}: übernommen wird 0.41`, Math.abs(saved - 0.41) < 1e-9, J(saved));
     check(`${tag}: keine Fehler in der Konsole`, s.errors.length === 0, s.errors.join(" | "));
-    await s.page.close();
+    await s.ctx.close();
   }
 }
 await browser.close();

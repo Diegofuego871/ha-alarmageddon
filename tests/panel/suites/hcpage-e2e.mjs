@@ -70,6 +70,7 @@ for (const lang of ["de", "en"]) {
     await s.waitFor("return !!r.getElementById('ag-hclog').querySelector('.ag-sv-device')", 8000);
     r1 = await row();
     check(`${tag}: Dienst ohne Link: keine Zeile "${t.row}"`, !r1.found && !r1.first.includes(t.row), JSON.stringify(r1));
+    check(`${tag}: keine Fehler im Browser`, s.errors.length === 0, s.errors.join(" | "));
     await s.ctx.close();
 
     // ----- Nur ein Dienst: im Kopf der Angaben kein Auswahlmenü (nichts umzuschalten), kein Pfeil; mit mehreren wie bisher -----
@@ -90,6 +91,7 @@ for (const lang of ["de", "en"]) {
     // Meldung des Nutzers 2026-11-28: vor dem grünen Punkt stand ein grauer (die Klasse "ag-hcstate" des Fensters der Dienste zeichnet selbst einen)
     check(`${tag}: Kachel: genau ein Punkt vor dem Zustand (kein zusätzlicher grauer Punkt)`, await one.ev("const t=r.querySelector('.ag-hcsum .ag-hcnow'); return t.querySelectorAll('.ag-sv-dot').length === 1 && getComputedStyle(t, '::before').content === 'none'"));
     check(`${tag}: Ampel grün: grüner Punkt vorn und schlichter Text "${t.allOk}"`, lampOk.dot?.includes("ok") && lampOk.text === t.allOk && lampOk.color === lampOk.plain, JSON.stringify(lampOk));
+    check(`${tag}: keine Fehler im Browser`, one.errors.length === 0, one.errors.join(" | "));
     await one.ctx.close();
     const many = await open(browser, { mobile, lang, tab: "config", prefs: { sub: "system" }, query: "&hc=sample" });
     await many.waitFor("return !!r.querySelector('.ag-hcsum [data-hc=\"open\"]')");
@@ -98,6 +100,7 @@ for (const lang of ["de", "en"]) {
     await many.tap(`#ag-hclist [data-hc-row="${HC}"] [data-hc="log"]`);
     await many.waitFor("return r.getElementById('ag-hclog').open && !r.getElementById('ag-hclog').querySelector('.ag-sv[data-busy]')", 8000);
     check(`${tag}: mehrere Dienste: Name mit Pfeil und Auswahlmenü wie bisher`, await many.ev("const d=r.getElementById('ag-hclog'); return !!d.querySelector('button.ag-hl-pick svg') && !!d.querySelector('.ag-hl-menu')"));
+    check(`${tag}: keine Fehler im Browser`, many.errors.length === 0, many.errors.join(" | "));
     await many.ctx.close();
   }
 }

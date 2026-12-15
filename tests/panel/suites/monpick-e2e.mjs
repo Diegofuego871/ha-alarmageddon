@@ -123,7 +123,7 @@ for (const lang of ["de", "en"]) {
     await s.waitFor("return !r.host.actions.mon.pick");
     check(`${tag}: danach hat die Regel genau 10 Bedingungen, die Knöpfe zum Hinzufügen sind gesperrt, "Übernehmen" ist möglich`, await s.ev("const d=r.getElementById('ag-mon'); return r.host.actions.mon.form.tree.items.length === 10 && [...d.querySelectorAll('[data-wf=\"mon-add-leaf\"]')].every((b) => b.disabled) && !d.querySelector('[data-wf=\"mon-save-form\"]').disabled"));
     check(`${tag}: ohne Fehler im Browser`, s.errors.length === 0, s.errors.join(" | "));
-    await s.page.close();
+    await s.ctx.close();
   }
 }
 await browser.close();

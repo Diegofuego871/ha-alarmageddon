@@ -9,7 +9,7 @@ for (const lang of ["de", "en"]) {
     const s = await open(browser, { mobile, lang, tab: "config" });
     await s.tap('[data-sub="actions"]');
     await s.waitFor("return !!r.querySelector('.ag-wf-step') && !!r.querySelector('.ag-foot [data-wf=\"draft-undo\"]')");
-    const steps = () => s.ev("return JSON.stringify(r.host.actions.draft ? r.host.actions.steps() : r.host.actions.steps())");
+    const steps = () => s.ev("return JSON.stringify(r.host.actions.steps())");
     const btn = () => s.ev("const b=r.querySelector('.ag-foot [data-wf=\"draft-undo\"]'); const f=r.querySelector('.ag-foot').getBoundingClientRect(), x=b.getBoundingClientRect(); return { off: b.disabled, label: b.getAttribute('aria-label'), inside: x.left >= f.left - 1 && x.right <= f.right + 1, text: b.textContent.trim(), x: Math.round(x.left - f.left) + ',' + Math.round(r.querySelector('.ag-foot [data-wf=\"draft-redo\"]').getBoundingClientRect().left - f.left) }");
     const start = await steps();
     const b0 = await btn();
@@ -45,6 +45,7 @@ for (const lang of ["de", "en"]) {
     await s.waitFor("return !r.querySelector('.ag-foot [data-wf=\"draft-undo\"]').disabled");
     await s.tap('.ag-foot [data-wf="save"]');
     check(`${tag}: nach "Speichern" ist Rückgängig gesperrt`, await s.waitFor("return r.querySelector('.ag-foot [data-wf=\"draft-undo\"]')?.disabled === true && r.querySelector('.ag-foot [data-wf=\"save\"]').disabled", 8000));
+    check(`${tag}: keine Fehler im Browser`, s.errors.length === 0, s.errors.join(" | "));
     await s.ctx.close();
   }
 }
@@ -84,7 +85,9 @@ for (const lang of ["de", "en"]) {
     await s.waitFor("return !r.querySelector('.ag-foot [data-wf=\"mon-draft-undo\"]').disabled");
     await s.tap('.ag-foot [data-wf="mon-cancel"]');
     check(`${tag}: nach "Abbrechen" ist Rückgängig gesperrt`, await s.waitFor("return r.querySelector('.ag-foot [data-wf=\"mon-draft-undo\"]').disabled"));
+    check(`${tag}: keine Fehler im Browser`, s.errors.length === 0, s.errors.join(" | "));
     await s.ctx.close();
   }
 }
+await browser.close();
 done();

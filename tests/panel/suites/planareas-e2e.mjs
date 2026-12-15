@@ -273,6 +273,7 @@ for (const mobile of [false, true]) {
     await s.sim("window.__setArea('wohnzimmer', null); return 1");
     await s.ev("r.host._fetch(); return 1");
     check(`${tag}: Bereich in Home Assistant gelöscht: die Form ist eine Zone mit dem letzten Namen, Form und Sensoren bleiben`, await s.waitFor(`const x=r.host.plan.floors[1].rooms.find((y) => y.id === ${JSON.stringify(W)}); return x.name === 'Stube' && !('area' in x) && x.pts.length === 6 && x.sensors.length >= 3`));
+    check(`${tag}: keine Fehler im Browser`, s.errors.length === 0, s.errors.join(" | "));
     await s.page.context().close();
   }
 }

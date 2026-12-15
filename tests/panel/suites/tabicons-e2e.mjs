@@ -96,6 +96,7 @@ for (const lang of ["de", "en"]) {
       await s.ev(`const d=[...r.querySelectorAll('dialog[open]')].filter((x) => x.id !== 'ag-planedit'); d.forEach((x) => x.close()); return 1`);
       await s.page.waitForTimeout(150);
     }
+    check(`${tag}: keine Fehler im Browser`, s.errors.length === 0, s.errors.join(" | "));
     await s.ctx.close();
 
     // ----- Protokoll und Wiedergabe -----
@@ -109,6 +110,7 @@ for (const lang of ["de", "en"]) {
     // Die Leiste der Stockwerke zeigt in der Wiedergabe das gewählte Symbol des Stockwerks (wie in der Ansicht des Plans)
     const rp = await s.ev("const u=r.host.replay; const f=u.s.floors[0]; const before=u._floorsHtml().includes('<svg'); f.icon='home'; const h=u._floorsHtml(); delete f.icon; return { before, withIcon: /data-id=\"[^\"]*\"[^>]*><svg/.test(h) }");
     check(`${tag}: Wiedergabe: ein Stockwerk mit gewähltem Symbol zeigt es in der Leiste, ohne Wahl keines`, rp.withIcon && !rp.before, J(rp));
+    check(`${tag}: keine Fehler im Browser`, s.errors.length === 0, s.errors.join(" | "));
     await s.ctx.close();
 
     // ----- Konfiguration: Sensoren, Aktionen (mit Überwachung), Meldungen, Anlage -----
@@ -161,6 +163,7 @@ for (const lang of ["de", "en"]) {
       await closeAll(s);
       await s.ev("r.querySelector('#ag-confirm [data-c=yes]')?.click(); return 1");
     }
+    check(`${tag}: keine Fehler im Browser`, s.errors.length === 0, s.errors.join(" | "));
     await s.ctx.close();
 
     s = await open(browser, { mobile, lang, tab: "config", prefs: { sub: "notify" } });
@@ -181,6 +184,7 @@ for (const lang of ["de", "en"]) {
     await s.ev("r.querySelector('#ag-step [data-sys=\"rt-seg\"][data-key=\"trigger\"][data-value=\"device\"]').click(); return 1");
     await s.waitFor("return !!r.querySelector('#ag-step [data-seg=\"op-root\"]')");
     await scan(s, "Routine, nach Gerät");
+    check(`${tag}: keine Fehler im Browser`, s.errors.length === 0, s.errors.join(" | "));
     await s.ctx.close();
 
     // Die Werkzeuge des Plan-Editors sind nur auf dem Handy eine Reiterleiste (am Computer eine Schiene mit runden Knöpfen)

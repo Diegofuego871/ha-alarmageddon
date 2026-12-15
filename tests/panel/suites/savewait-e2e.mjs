@@ -34,13 +34,13 @@ for (const lang of ["de", "en"]) {
     await s.frame.evaluate(() => document.querySelector("alarmageddon-panel")._fetch());
     await s.page.waitForTimeout(500);
     const after = await dirty();
-    check(`${tag}: nach dem Speichern und erneuten Laden: keine Scheinänderungen, "Speichern" bleibt aus`, after.n === 0 && after.tabs === 0 && !after.save && after.foot.includes(t.none) || (after.n === 0 && !after.save), JSON.stringify(after));
+    check(`${tag}: nach dem Speichern und erneuten Laden: keine Scheinänderungen, "Speichern" bleibt aus`, after.n === 0 && after.tabs === 0 && !after.save, JSON.stringify(after));
 
     // ----- Testen eines Schritts und späteres Laden ändern daran nichts -----
     await s.ev(`r.querySelector('.ag-wf-main .ag-wf-step[data-index="${sound}"] [data-wf="test-step"]').click(); return 1`);
     await s.waitFor("return r.getElementById('ag-confirm').open");
     await s.ev("r.querySelector('#ag-confirm [data-c=\"yes\"]').click(); return 1");
-    await s.waitFor("return window.parent.__calls?.length || true");
+    await s.waitFor("return !!window.parent.__calls?.some((c) => c.type === 'alarmageddon/test_workflow')");
     await s.page.waitForTimeout(400);
     await s.sim("const sys=window.__systems[0]; sys.workflow_running = null; sys.workflow_test = false");
     await s.frame.evaluate(() => document.querySelector("alarmageddon-panel")._fetch());

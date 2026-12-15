@@ -48,9 +48,10 @@ for (const lang of ["de", "en"]) {
         const hi = Math.max(lum(mix), lum(rgb(i.pillColor))); const lo = Math.min(lum(mix), lum(rgb(i.pillColor))); return (hi + 0.05) / (lo + 0.05);
       }));
       check(`${tag}: Schrift der Zonen-Pille lesbar (Kontrast mindestens 3:1)`, worst >= 3, worst.toFixed(2));
-      check(`${tag}: kein seitlicher Überlauf`, await s.ev("return r.host.scrollWidth <= r.host.clientWidth + 1 || document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1"));
+      check(`${tag}: kein seitlicher Überlauf`, await s.ev("return r.host.scrollWidth <= r.host.clientWidth + 1 && document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1"));
       await s.page.screenshot({ path: `${outDir}zones-${lang}-${mobile ? "mobile" : "desktop"}-${theme}.png`, fullPage: false });
-      await s.page.close?.();
+      check(`${tag}: keine Fehler im Browser`, s.errors.length === 0, s.errors.join(" | "));
+      await s.ctx.close();
     }
   }
 }

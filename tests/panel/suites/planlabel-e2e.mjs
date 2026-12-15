@@ -241,4 +241,5 @@ for (const mobile of [false, true]) {
     await s.ctx.close();
   }
 }
+await browser.close();
 done();

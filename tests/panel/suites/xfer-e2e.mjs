@@ -130,7 +130,7 @@ for (const lang of ["de", "en"]) {
     await s.waitFor("return !r.getElementById('ag-xfer').open");
     check(`${tag}: Kopieren in einen anderen Modus: die Seite wechselt zum Reiter "Immer aktiv", die Aktion steht dort am Ende und im Abwesend-Ablauf bleibt sie`, await s.waitFor(`const a=r.host.actions; return a.trigger === 'always' && a.steps('main', 'always').at(-1)?.type === 'action' && a.steps('main', 'away').length === 5 && !!r.querySelector('.ag-wf-main > .ag-wf-step.ag-flash')`, 3000));
     await s.tap(".ag-toast-act");
-    check(`${tag}: "${t.undo}" bringt auch den Reiter zurück`, await s.ev("const a=r.host.actions; return a.trigger === 'away' && a.steps('main', 'always').length === 0 || a.trigger === 'away'"));
+    check(`${tag}: "${t.undo}" bringt auch den Reiter zurück`, await s.ev("const a=r.host.actions; return a.trigger === 'away' && a.steps('main', 'always').length === 0"));
 
     // ----- Volle Liste: weder Kopieren noch Verschieben dorthin -----
     await s.ev("r.host.actions.reset(); r.host.actions.render(); return 1");

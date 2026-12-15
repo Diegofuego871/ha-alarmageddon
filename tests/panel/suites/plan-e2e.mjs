@@ -162,7 +162,7 @@ for (const lang of ["de", "en"]) {
         await s.page.keyboard.press("ArrowRight");
         await s.wait(80);
       }
-      check(`${tag}: mehrere Schritte hintereinander sind ein Schritt für "Rückgängig"`, (await s.foot()).includes(`3 ${t.changes}`) || (await s.foot()).includes(`2 ${t.changes}`), await s.foot());
+      check(`${tag}: mehrere Schritte hintereinander sind ein Schritt für "Rückgängig"`, /(^|\D)[23] /.test((await s.foot()).split(t.changes)[0] + " ") && (await s.foot()).includes(t.changes), await s.foot());
       const before = JSON.stringify((await s.draft())[0].marks[0]);
       await s.click('#ag-planedit [data-pe="undo"]');
       check(`${tag}: Rückgängig stellt den Sensor zurück`, JSON.stringify((await s.draft())[0].marks[0]) !== before);

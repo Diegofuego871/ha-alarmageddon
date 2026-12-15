@@ -62,6 +62,7 @@ for (const lang of ["de", "en"]) {
     // Ohne "Einstellungen pro Modus" gibt es die Auswahl nicht
     await s.tap('[data-wf="permode"]');
     check(`${tag}: Schalter aus: keine Auswahl`, await s.waitFor(`return !r.querySelector('${sel}')`));
+    check(`${tag}: keine Fehler im Browser`, s.errors.length === 0, s.errors.join(" | "));
     await s.ctx.close();
   }
 }

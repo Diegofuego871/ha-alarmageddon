@@ -45,7 +45,7 @@ for (const lang of ["de", "en"]) {
       check(`${tag}: ein Klick auf die Fläche öffnet die Dateiwahl`, await chooser);
     }
     check(`${tag}: keine Fehler in der Konsole`, !s.errors.length, s.errors.join(" | "));
-    await s.page.close();
+    await s.ctx.close();
   }
 }
 await browser.close();

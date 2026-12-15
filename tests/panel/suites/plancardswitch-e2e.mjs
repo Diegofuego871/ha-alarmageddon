@@ -19,7 +19,9 @@ for (const lang of ["de", "en"]) {
     await s.tap('[data-sys="plan-card"]');
     await s.tap('[data-sys="save"]');
     check(`${tag}: wieder aus und gespeichert: der Plan ist nicht mehr freigegeben`, await s.waitFor("return !r.querySelector('.ag-plancardrow .ag-unsaved') && r.querySelector('[data-sys=\"plan-card\"]').getAttribute('aria-checked') === 'false'") && await s.sim("return window.__systems[0].plan_card === false"));
+    check(`${tag}: keine Fehler im Browser`, s.errors.length === 0, s.errors.join(" | "));
     await s.ctx.close();
   }
 }
-await done(browser);
+await browser.close();
+done();
