@@ -3,6 +3,9 @@
 Entwurf v0.1 (2026-11-08). Bedienbare Mockups:
 `docs/mockups/konzept-v1/konzept.html`, Bilder im selben Ordner.
 
+> **Stand 2026-11-08, historisch; massgeblich sind `CLAUDE.md` und `docs/rules/`** (Review 2026-12-14, DOCS-8). Überholte Entscheide sind
+> unten als ersetzt markiert.
+
 ## Ziel
 
 Eine Alarmanlage als `alarm_control_panel`-Entität, vollständig grafisch
@@ -11,7 +14,7 @@ eingerichtet in einem automatisch angelegten Seitenpanel.
 ## Bausteine
 
 1. **Sensorgruppen:** zwei feste Zonen "Anwesend" (`armed_home`) und
-   "Abwesend" (`armed_away`), optional "Nacht" (`armed_night`). Sensoren per Drag and Drop oder Antippen; ein
+   "Abwesend" (`armed_away`), optional "Nacht" (`armed_night`) (ersetzt am 2026-11-08: alle drei Modi einzeln schaltbar, mindestens einer). Sensoren per Drag and Drop oder Antippen; ein
    Sensor darf in beiden Zonen liegen. Schnellwahl "alle Fenster" usw.
 2. **Wartung:** Kacheln nach Bereich mit Batterie, Verlauf, Prognose der
    Restlaufzeit, letzter Aktivität, "zuletzt gesehen". Geräte mit Hinweis
@@ -34,7 +37,7 @@ eingerichtet in einem automatisch angelegten Seitenpanel.
 - Config Flow legt nur die Anlage an; alles Grafische läuft im Panel über
   WebSocket-Befehle.
 - Szenarien liegen in der Integration, nicht als HA-Automationen.
-- Panel als eingebautes iframe-Panel, Vanilla Web Component ohne Build (wie
+- Panel als eingebautes iframe-Panel (ersetzt seit 2.0.0: eigenes Panel mit `panel_custom`, `docs/rules/panel.md`), Vanilla Web Component ohne Build (wie
   ha-device-panel, siehe LEARNINGS).
 - Batterie-Prognose erst ab rund 14 Tagen Verlauf, als Schätzung
   gekennzeichnet.
@@ -73,7 +76,7 @@ beliebigen Aktionen, Testknopf, Wartung und Protokoll.
 - Jede Funktechnik: nur über HA-Entitäten, technikunabhängig. Der Nutzer
   nutzt WLAN und Thread (Matter); Zigbee, Z-Wave, Bluetooth usw. müssen
   ebenso gehen. Technikspezifische Angaben nur als Zusatz.
-- Ebenen der Einstellungen: global › Alarmanlage › Bereich › Gerät.
+- Ebenen der Einstellungen: global › Alarmanlage › Bereich › Gerät (ersetzt am 2026-11-08: zwei Ebenen, Voreinstellung je Sensorart › eigener Wert pro Sensor, `CLAUDE.md` "Regel: Ebenen einer Einstellung").
 - Responsives Design: Desktop-Monitor in der Breite gut nutzen, auf dem
   Handy (Companion App) ebenso gut bedienbar.
 - Sprache: Integration Englisch, Deutsch wenn HA auf Deutsch läuft. README

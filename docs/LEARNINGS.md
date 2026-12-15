@@ -55,9 +55,9 @@ zuoberst.
   über das Ereignis `input`; danach `value = ""`, damit dieselbe Datei noch einmal gewählt werden kann.
 - **Eingefrorene Uhr und Zeitgeber der Anlage:** Wird die Anlage vor der Fixture `freezer` aufgebaut, haben ihre Zeitgeber
   die echte Monotonic-Uhr; friert `freezer` die Zeit danach auf die Wanduhr ein (viel grösser), gelten sie als fällig und
-  feuern sofort. Tests mit `freezer` fordern ihn deshalb vor `entry` an (`test_update_check.py`). Folge im Test: eine
+  feuern sofort. Tests mit `freezer` fordern ihn deshalb vor `entry` an (damals `test_update_check.py`; die Update-Funktion ist seit 0.28.0 entfernt, das Prinzip gilt). Folge im Test: eine
   Prüfung lief schon und der Zwischenspeicher blockierte die nächste.
-- **Zwischenspeicher im Test:** Ein Aufruf, der Einstellungen setzt (`set_update`), prüft sofort und füllt den
+- **Zwischenspeicher im Test:** Ein Aufruf, der Einstellungen setzt (damals `set_update`, seit 0.28.0 entfernt), prüft sofort und füllt den
   Zwischenspeicher; die Antwort der "GitHub"-Attrappe muss vorher stehen.
 - **Kein Fehlalarm nach Neustart:** Sensoren kommen beim Start als "nicht verfügbar" und dann mit ihrem Zustand.
   Nur `off` → `on` zählt als Auslösung (`controller._on_sensor`), Tests in `test_alarm.py` und `test_restore.py`.
@@ -67,8 +67,9 @@ zuoberst.
   Anlage, ein laufender Alarm wird still "scharf"). `controller._timer_spent(now)`: ohne Zeit (direkter Aufruf) abbrechen,
   mit Zeit (der Zeitgeber selbst) nur den Verweis löschen. Wer einen neuen Weg in einen Zustand baut, fragt: welcher Zeitgeber
   läuft noch, und wer bricht ihn ab? Tests in `tests/test_stale_timers.py`.
-- **Mutationsprobe: ein Muster, eine Stelle:** `replace(old, new, 1)` trifft bei mehreren Treffern die erste, nicht
-  unbedingt die gemeinte. Die Probe meldet jetzt "MEHRDEUTIG", wenn ein Muster mehrfach vorkommt (ausser die Zeile steht in
+- **Mutationsprobe: ein Muster, eine Stelle:** `replace(old, new, 1)` traf bei mehreren Treffern die erste, nicht
+  unbedingt die gemeinte (heute ersetzt die Probe mit `replace(old, new)` alle Treffer; das gilt nur für Zeilen in `ALL_PLACES`, sonst muss
+  das Muster eindeutig sein). Die Probe meldet jetzt "MEHRDEUTIG", wenn ein Muster mehrfach vorkommt (ausser die Zeile steht in
   `ALL_PLACES`); ein Zeilenanfang (`"\n    if ..."`) macht ein Muster oft eindeutig. Nach einem Umbau meldet "FEHLT", dass das
   Muster nachzuführen ist; nie die Zeile löschen.
 - **Tote Stellen findet man mit Werkzeugen, nicht beim Lesen:** ESLint mit `no-unused-vars` (`eslint -c <Konfiguration ausserhalb
@@ -148,7 +149,8 @@ hat dort einen echten Fehler oder Umweg gekostet.
 - **Speichern:** `Store.async_delay_save` entprellt und verschiebt bei jedem
   Aufruf. Bei häufigen Änderungen wird im Betrieb nie geschrieben, nur beim
   Beenden. Immer `storage_util.PeriodicSaver` verwenden (schreibt spätestens
-  nach `delay`).
+  nach `delay`). In Alarmageddon gibt es keinen `PeriodicSaver`: wo häufig gespeichert wird, gilt das Prinzip mit einem eigenen Zeitgeber
+  (`healthcheck_log.py`, `recording.py`); jede neue Stelle mit `async_delay_save` und häufigen Änderungen prüfen (Review 2026-12-14, DOCS-9).
 - **Recorder-Last:** Jede Zustands- oder Attributänderung ist eine Zeile in
   der Datenbank. Werte, die sich bei jedem Poll ändern (Zeitstempel, RSSI),
   stufen (z. B. 5 Minuten) oder als `_unrecorded_attributes` markieren.
@@ -189,9 +191,9 @@ hat dort einen echten Fehler oder Umweg gekostet.
   einschalten).
 - **GitHub `releases/latest`** antwortet mit 404, solange es nur
   Vorabversionen gibt. Das ist kein Fehler: dann gibt es eben keine stabile
-  Version (`update_check.async_latest_release`).
+  Version (`update_check.async_latest_release`; nur ha-device-panel, in Alarmageddon seit 0.28.0 entfernt).
 - **Tests ohne Netz:** Die tägliche Versionsprüfung läuft auch beim
-  Aufräumen von `hass` noch an. Der Patch auf `update_check._async_get_json`
+  Aufräumen von `hass` noch an (nur ha-device-panel; in Alarmageddon seit 0.28.0 entfernt). Der Patch auf `update_check._async_get_json`
   steht deshalb als erste autouse-Fixture in `tests/conftest.py` (vor allem,
   was `hass` startet), sonst ist er beim Aufräumen schon weg. Das Modul dort
   beim Sammeln importieren: später zeigt `custom_components` je nach
@@ -707,6 +709,10 @@ Nachtrag (1.185.3): Mit 1.185.2 (Panel-Code gleich wie 1.184.0) blieb das Wische
 aufhält, solange ein Eingabefeld den Fokus hat. Auf dem iPhone behält ein Feld den Fokus oft auch nach einem Tipp anderswo; ein solcher Schutz kann das
 Neuzeichnen für immer aufhalten. **Nie das Neuzeichnen einer ganzen Ansicht vom Fokus eines Feldes abhängig machen**; stattdessen nur das Feld schonen (Wert
 und Fokus nach dem Zeichnen wiederherstellen) oder den Fokus beim Tipp anderswo selbst lösen.
+
+Stand 1.186.0 (Review 2026-12-14, DOCS-9): bewusst wieder eingeführt, aber nur für das Zoom-Feld bei offenem Schloss (`plan.typingZoom`,
+`alarmageddon-panel.js`, `plancard.js`); `_releaseZoom` löst den Fokus beim Tipp anderswo, sodass das Neuzeichnen nie dauerhaft hängt. Jede weitere
+Ausnahme dieser Art braucht denselben Weg, den Fokus selbst zu lösen.
 
 Ursache gefunden (1.185.4): nicht `touch-action` und nicht das Zoom-Feld, sondern Überlauf seit 1.182.0. **`clip-path` schneidet nur, was man sieht, nie die
 Rollfläche:** ein Element, das mit `overflow: visible` über seinen Rahmen hinausragt, macht die Seite breiter, auch wenn es unsichtbar abgeschnitten ist;
