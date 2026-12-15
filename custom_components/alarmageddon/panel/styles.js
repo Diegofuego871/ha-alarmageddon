@@ -3074,6 +3074,7 @@ dialog.ag-dlg#ag-plmark { width: min(560px, calc(100vw - 24px)); }
 .ag-p3-kdot { position: absolute; top: 6px; right: 8px; width: 8px; height: 8px; border-radius: 50%; box-shadow: 0 0 0 1.5px var(--ag-card, #fff); pointer-events: none; }
 .ag-pl-m3legend i.f { background: #0097b2; }
 .ag-pl-m3legend i.p { background: #8a5cd6; }
+.ag-pl-m3legend i.b { background: #e8c98f; outline: 1.5px solid #9a5b2c; outline-offset: -1.5px; }
 .ag-pl-m3legend i.h { background: rgba(140, 146, 156, .35); border: 1px dashed #8a9099; box-sizing: border-box; }
 .ag-pl-m3legend i.o { background: repeating-linear-gradient(45deg, var(--ag-primary) 0 3px, color-mix(in srgb, var(--ag-primary) 25%, transparent) 3px 6px); }
 .ag-pl-m3legend i.g { background: var(--ag-primary); outline: 1.5px solid #01579b; outline-offset: -1.5px; }

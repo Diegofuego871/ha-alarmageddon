@@ -18,14 +18,14 @@ const HIT_PX = 10; // Toleranz beim Antippen (Bildschirmpunkte)
 const MARK_PX = 14;
 const ZOOM = [1, 10];
 const LIMIT = 200; // wie MAX_PLAN_MODEL_FIXES auf dem Server (je Liste)
-const KIND_ICON = { door: "door", window: "window", pass: "doorOpen", wall: "cube", slide: "flowSide", garage: "garage", none: "eyeOff" };
+const KIND_ICON = { door: "door", window: "window", pass: "doorOpen", wall: "cube", slide: "flowSide", garage: "garage", none: "eyeOff", block: "block" };
 // Farben der Öffnungen auf der Karte. Türen braun wie Holz (seit 2.16.0, Wunsch des Nutzers 2026-12-14: das frühere Grün war bei der Akzentfarbe
 // Grün nicht von den Wänden zu unterscheiden, die in der Akzentfarbe stehen); Braun kommt in keiner Akzentfarbe vor (common.js ACCENTS)
-export const MAP_COL = { door: "#9a5b2c", window: "#0097b2", pass: "#8a5cd6", slide: "#a1887f", garage: "#b26a00" };
+export const MAP_COL = { door: "#9a5b2c", window: "#0097b2", pass: "#8a5cd6", slide: "#a1887f", garage: "#b26a00", block: "#e8c98f" }; // Block: heller Holzton (2026-12-15)
 // Farbiger Punkt oben rechts im Reiter einer Art (2.17.0, Vorschlag des Nutzers 2026-12-14): dieselbe Farbe wie auf der Karte, "Wand" in der Akzentfarbe.
 // Nur Werte aus MAP_COL, nie ein Text von aussen
 const kindDot = (k) => `<i class="ag-p3-kdot" aria-hidden="true" style="background:${MAP_COL[k] || "var(--ag-primary)"}"></i>`;
-const FIX_KEYS = ["hide", "kinds", "heights", "walls", "links", "areas", "ops", "flips", "cuts"]; // Listen der Korrekturen (leer fallen sie weg, wie auf dem Server)
+const FIX_KEYS = ["hide", "kinds", "heights", "walls", "links", "areas", "ops", "flips", "cuts", "blocks"]; // Listen der Korrekturen (leer fallen sie weg, wie auf dem Server)
 const OP_LEN_MIN = 12; // eine von Hand gesetzte Öffnung ist entlang der Wand mindestens so lang (Planeinheiten)
 
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
@@ -270,6 +270,23 @@ export class Plan3dEditUi {
     return `<div class="ag-p3-row"><span class="ag-p3-lab">${t("p3Height")}</span>${seg}</div>${slider}`;
   }
 
+  // Art eines Stücks oder einer gezeichneten Wand (2026-12-15): Wand oder Block; on = "wall", "block" oder null (gemischt: kein Reiter gewählt)
+  _pieceKindHtml(on) {
+    const t = (k, v) => esc(this._t(k, v));
+    const tab = (k) => `<button role="tab" data-p3="pkind" data-v="${k}" class="${on === k ? "on" : ""}" aria-selected="${on === k}">${kindDot(k)}${ic(KIND_ICON[k], 18)}<span>${t(`pl3dKind_${k}`)}</span></button>`;
+    return `<div class="ag-p3-row"><span class="ag-p3-lab">${t("p3PieceKind")}</span><div class="ag-seg small" role="tablist" data-seg="p3pk">${["wall", "block"].map(tab).join("")}</div></div>`;
+  }
+
+  // Höhe eines Blocks: immer ein eigener Wert (ohne Angabe BLOCK_CM), darum nur Regler und Zahl, keine Wahl "Raumhöhe"
+  _blockHeightHtml(cm) {
+    const t = (k, v) => esc(this._t(k, v));
+    const [lo, hi] = this.p3.PIECE_H;
+    const val = ((Number.isFinite(cm) ? cm : this.p3.BLOCK_CM) / 100).toFixed(2);
+    return `<div class="ag-p3-row"><span class="ag-p3-lab">${t("p3Height")}</span></div><div class="ag-pl-m3row"><input type="range" class="ag-pl-imgrange" data-p3="h-val" min="${lo / 100}" max="${hi / 100}" step="0.05" value="${val}" aria-label="${t("p3Height")}">
+      <span class="ag-pl-imgnum"><input type="number" inputmode="decimal" data-p3="h-val" min="${lo / 100}" max="${hi / 100}" step="0.05" value="${val}" aria-label="${t("p3Height")}"><small aria-hidden="true">m</small></span></div>
+      <p class="ag-t2 ag-small">${t("p3BlockHint")}</p>`;
+  }
+
   _selHtml(M) {
     const t = (k, v) => esc(this._t(k, v));
     const s = this.sel;
@@ -305,8 +322,10 @@ export class Plan3dEditUi {
       const title = s.whole && chain.length > 1 ? t("p3Chain") : t("p3Piece");
       const info = s.whole && chain.length > 1 ? t("p3ChainInfo", { n: chain.length, m: this._m(this.p3.chainLength(M, chain)) }) : t("p3PieceInfo", { m: this._m(Math.max(p.x1 - p.x0, p.y1 - p.y0) * M.mpu) });
       const scope = chain.length > 1 ? `<button class="ag-btn" data-p3="sel-scope">${ic(s.whole ? "rect" : "link", 18)}${t(s.whole ? "p3OnlyPiece" : "p3WholeChain")}</button>` : "";
+      const blocks = list.filter((i) => M.pieces[i].block).length;
+      const kindOn = blocks === list.length ? "block" : blocks ? null : "wall";
       inner = `<div class="ag-p3-row ag-p3-title"><b>${ic(s.whole && chain.length > 1 ? "link" : "rect", 18)}${title}</b><span class="ag-p3-pill">${info}</span></div>
-        ${hidden ? `<p class="ag-t2 ag-small">${t("p3IsHidden")}</p>` : this._heightHtml(p.hcm, wallCm)}
+        ${hidden ? `<p class="ag-t2 ag-small">${t("p3IsHidden")}</p>` : `${this._pieceKindHtml(kindOn)}${p.block ? this._blockHeightHtml(p.hcm) : this._heightHtml(p.hcm, wallCm)}`}
         <div class="ag-p3-btns">${scope}<button class="ag-btn ${hidden ? "" : "ag-p3-danger"}" data-p3="sel-hide">${ic(hidden ? "eye" : "eyeOff", 18)}${t(hidden ? "p3Show" : "p3Remove")}</button></div>`;
     } else if (s.type === "multi") {
       const ps = s.pieces.filter((i) => M.pieces[i]), ws = s.walls.filter((i) => M.drawn?.[i]), os = (s.openings || []).filter((i) => M.openings[i]);
@@ -324,9 +343,14 @@ export class Plan3dEditUi {
       const tk = new Set(ws.map((i) => this._thickKind(M.drawn[i].t, M)));
       const thickBar = ws.length ? `<div class="ag-p3-row"><span class="ag-p3-lab">${t("p3Thick")}</span><div class="ag-seg small" role="tablist" data-seg="p3tm">${["in", "out"].map((k) => `<button role="tab" data-p3="w-thick" data-v="${k}" class="${tk.size === 1 && tk.has(k) ? "on" : ""}" aria-selected="${tk.size === 1 && tk.has(k)}">${ic(k === "in" ? "wallDraw" : "cube", 18)}<span>${t(k === "in" ? "p3Inner" : "p3Outer")}</span></button>`).join("")}</div></div>` : "";
       const walls = ps.length || ws.length;
+      // Art (Wand oder Block) aller markierten Stücke und gezeichneten Wände; ein Reiter ist gewählt, wenn alle dieselbe haben
+      const items = [...ps.filter((i) => !M.pieces[i].hidden).map((i) => M.pieces[i]), ...ws.map((i) => M.drawn[i])];
+      const nBlock = items.filter((x) => x.block).length;
+      const allBlock = items.length > 0 && nBlock === items.length;
+      const kindOn = allBlock ? "block" : nBlock ? null : "wall";
       inner = `<div class="ag-p3-row ag-p3-title"><b>${ic("selectArea", 18)}${t("p3Marked")}</b><span class="ag-p3-pill">${t(n === 1 ? "p3MarkedN1" : "p3MarkedN", { count: n })}</span></div>
         <p class="ag-t2 ag-small" data-p3-part="parts">${parts.join(" · ")}${hidden && !allHidden ? ` · ${t("p3MarkedHidden", { count: hidden })}` : ""}</p>
-        ${!walls ? "" : allHidden ? `<p class="ag-t2 ag-small">${t("p3IsHidden")}</p>` : this._heightHtml(own ? shown[0] : NaN, wallCm)}
+        ${!walls ? "" : allHidden ? `<p class="ag-t2 ag-small">${t("p3IsHidden")}</p>` : `${this._pieceKindHtml(kindOn)}${allBlock ? this._blockHeightHtml(own ? shown[0] : NaN) : this._heightHtml(own ? shown[0] : NaN, wallCm)}`}
         ${thickBar}${kindBar}
         ${walls ? `<div class="ag-p3-btns"><button class="ag-btn ${allHidden ? "" : "ag-p3-danger"}" data-p3="sel-hide">${ic(allHidden ? "eye" : "eyeOff", 18)}${t(allHidden ? "p3Show" : "p3Remove")}</button></div>` : ""}`;
     } else if (s.type === "drawn" && M.drawn?.[s.i]) {
@@ -334,7 +358,7 @@ export class Plan3dEditUi {
       const len = Math.hypot(w.x1 - w.x0, w.y1 - w.y0) * M.mpu;
       inner = `<div class="ag-p3-row ag-p3-title"><b>${ic("wallDraw", 18)}${t("p3Drawn")}</b><span class="ag-p3-pill">${t("p3PieceInfo", { m: this._m(len) })}</span></div>
         <div class="ag-p3-row"><span class="ag-p3-lab">${t("p3Thick")}<small class="ag-p3-tval" data-p3-part="tval">${t("p3PieceInfo", { m: this._m(w.t * M.mpu) })}</small></span><div class="ag-seg small" role="tablist" data-seg="p3t">${["in", "out"].map((k) => `<button role="tab" data-p3="w-thick" data-v="${k}" class="${this._thickKind(w.t, M) === k ? "on" : ""}" aria-selected="${this._thickKind(w.t, M) === k}">${ic(k === "in" ? "wallDraw" : "cube", 18)}<span>${t(k === "in" ? "p3Inner" : "p3Outer")}</span></button>`).join("")}</div></div>
-        ${this._heightHtml(w.hcm, wallCm)}
+        ${this._pieceKindHtml(w.block ? "block" : "wall")}${w.block ? this._blockHeightHtml(w.hcm) : this._heightHtml(w.hcm, wallCm)}
         <p class="ag-t2 ag-small">${t("p3DrawnEnds")}</p>
         <div class="ag-p3-btns"><button class="ag-btn ag-p3-danger" data-p3="sel-del">${ic("trash", 18)}${t("p3Delete")}</button></div>`;
     } else if (s.type === "opening" && M.openings[s.i]) {
@@ -381,7 +405,7 @@ export class Plan3dEditUi {
 
   _legendHtml() {
     const t = (k) => esc(this._t(k));
-    return `<div class="ag-pl-m3legend"><span><i class="w"></i>${t("pl3dKind_wall")}</span><span><i class="o"></i>${t("p3OwnHeight")}</span><span><i class="g"></i>${t("p3DrawnLegend")}</span><span><i class="d"></i>${t("pl3dKind_door")}</span><span><i class="f"></i>${t("pl3dKind_window")}</span><span><i class="p"></i>${t("pl3dKind_pass")}</span><span><i class="h"></i>${t("pl3dHiddenLegend")}</span></div>`;
+    return `<div class="ag-pl-m3legend"><span><i class="w"></i>${t("pl3dKind_wall")}</span><span><i class="o"></i>${t("p3OwnHeight")}</span><span><i class="g"></i>${t("p3DrawnLegend")}</span><span><i class="d"></i>${t("pl3dKind_door")}</span><span><i class="f"></i>${t("pl3dKind_window")}</span><span><i class="p"></i>${t("pl3dKind_pass")}</span><span><i class="b"></i>${t("pl3dKind_block")}</span><span><i class="h"></i>${t("pl3dHiddenLegend")}</span></div>`;
   }
 
   // Griffe für die Dicke einer gezeichneten Wand [x0, y0, x1, y1, Dicke(, cm)]: die Mitte jeder Längsseite, mit der Richtung nach aussen (`n`, `side`)
@@ -651,12 +675,13 @@ export class Plan3dEditUi {
         g.strokeRect(...r);
         g.setLineDash([]);
       } else {
-        g.fillStyle = Number.isFinite(p.hcm) ? hatch : acc;
+        // Ein Block (2026-12-15) steht im Holzton, nie in der Farbe der Wände
+        g.fillStyle = p.block ? MAP_COL.block : Number.isFinite(p.hcm) ? hatch : acc;
         g.globalAlpha = selPieces.has(i) ? 1 : 0.82;
         g.fillRect(...r);
         g.globalAlpha = 1;
-        if (Number.isFinite(p.hcm)) {
-          g.strokeStyle = acc;
+        if (Number.isFinite(p.hcm) || p.block) {
+          g.strokeStyle = p.block ? MAP_COL.door : acc;
           g.lineWidth = px;
           g.strokeRect(...r);
         }
@@ -703,7 +728,7 @@ export class Plan3dEditUi {
     };
     for (const [i, wl] of (M.drawn || []).entries()) {
       const on = selWalls.has(i);
-      poly(wl.corners, Number.isFinite(wl.hcm) ? hatch : acc, on ? dark : "#01579b");
+      poly(wl.corners, wl.block ? MAP_COL.block : Number.isFinite(wl.hcm) ? hatch : acc, on ? dark : wl.block ? MAP_COL.door : "#01579b");
       // Dicke ziehen (2.17.0, Wunsch des Nutzers 2026-12-14): an der gewählten Wand je Längsseite ein eckiger Griff in der Mitte
       const dw = (this.live || this.draft).walls?.[i];
       if (dw && this.tool === "select" && this.sel?.type === "drawn" && this.sel.i === i) {
@@ -1828,6 +1853,28 @@ export class Plan3dEditUi {
           }
           this._edit((m) => { m.heights = this.p3.setHeight(m.heights, G, s.i, s.whole, own ? Math.min(wallCm, 100) : null); });
         } else if (s?.type === "drawn") this._edit((m) => { m.walls = this.p3.setWallHeight(m.walls, s.i, own ? Math.min(wallCm, 100) : null); });
+        return true;
+      }
+      case "pkind": {
+        // Wand oder Block (2026-12-15): erkannte Stücke über die Liste blocks (eine Markierung als ein Rechteck), gezeichnete Wände über ihre Art
+        const on = el.dataset.v === "block";
+        if (el.dataset.v !== "block" && el.dataset.v !== "wall") return true;
+        let blocks = this.draft.blocks, walls = this.draft.walls;
+        if (s?.type === "piece" && M) {
+          const list = s.whole ? this.p3.chainOf(M, s.i) : [s.i];
+          blocks = this.p3.setBlocks(blocks, M, list, on, null, Boolean(s.whole && list.length > 1));
+        } else if (s?.type === "drawn") walls = this.p3.setWallKind(walls, s.i, el.dataset.v);
+        else if (s?.type === "multi" && M) {
+          const ps = s.pieces.filter((i) => M.pieces[i] && !M.pieces[i].hidden);
+          const groups = this.p3.groupsOf(M, ps);
+          blocks = groups.length > 1 ? this.p3.setBlocks(blocks, M, ps, on, s.box) : groups.length ? this.p3.setBlocks(blocks, M, groups[0][1] ? this.p3.chainOf(M, groups[0][0]) : [groups[0][0]], on, null, groups[0][1]) : blocks;
+          for (const i of s.walls) walls = this.p3.setWallKind(walls, i, el.dataset.v);
+        } else return true;
+        if ((blocks || []).length > LIMIT) {
+          this.host._toast(this._t("p3Limit", { n: LIMIT }));
+          return true;
+        }
+        this._edit((m) => { m.blocks = blocks; if (walls) m.walls = walls; });
         return true;
       }
       case "w-thick":

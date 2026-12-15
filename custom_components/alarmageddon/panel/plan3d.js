@@ -22,7 +22,14 @@ export const CAM_RANGE = { a: [-180, 180], t: [15, 89], z: [500, 3000] };
 export const CAM_DEFAULT = { a: -30, t: 50, z: 1000 };
 export const CAM_PAN = 1000; // so weit darf der Blickpunkt höchstens neben der Mitte liegen (plans.MODEL_CAM_PAN); die Kamera hält ihn ausserdem im Modell
 export const PIECE_H = [30, 400]; // eigene Höhe eines Wandstücks, Zugs oder einer gezeichneten Wand in cm (2.3.0, Entscheid des Nutzers 2026-12-10)
-export const WALL_T = [2, 40]; // Dicke einer gezeichneten Wand in Planeinheiten
+export const WALL_T = [2, 200]; // Dicke einer gezeichneten Wand in Planeinheiten (bis 200 seit 2026-12-15, Wunsch des Nutzers: Schränke abdecken; bis dahin 40)
+// Block (Entscheid des Nutzers 2026-12-15, "Eigene Höhe, Holzton"): Möbel, Schränke, Holz. Keine Wand: steht mit eigener Höhe (ohne Angabe BLOCK_CM) im
+// Raum, keine von Hand gesetzte Öffnung schneidet ihn, er zählt nicht als Wand (Kennzahlen, Hinweise). Gezeichnete Wand: [..., Dicke, cm, "block"];
+// erkannte Stücke: Liste blocks wie hide ([x, y], [x, y, 1] = Zug) oder ein Rechteck [x0, y0, x1, y1] (plans.MODEL_BLOCK, MODEL_BLOCK_CM)
+export const BLOCK = "block";
+export const BLOCK_CM = 90;
+const BLOCK_SIDE = "rgb(232, 201, 143)"; // #e8c98f
+const BLOCK_TOP = "rgb(201, 164, 106)";
 
 export const M3 = {
   CELL: 2, // Zelle des Rasters in Planeinheiten (planrooms ROOMS.CELL)
@@ -336,6 +343,14 @@ export function applyFixes(model, fix = {}) {
   };
   const hidden = new Set(), hcm = new Map();
   for (const q of list(fix.hide)) for (const i of targets(q, q[2] === 1)) hidden.add(i);
+  // Blöcke (2026-12-15): Punkte wie hide oder ein Rechteck (jedes Stück mit der Mitte darin)
+  const blocks = new Set();
+  for (const q of list(fix.blocks)) {
+    if (!Array.isArray(q)) continue;
+    if (q.length === 4) {
+      if (validArea(q)) P.forEach((p, i) => { if (inArea(q, p)) blocks.add(i); });
+    } else for (const i of targets(q, q[2] === 1)) blocks.add(i);
+  }
   // Bereiche (2.5.0): ein Rechteck blendet alle Stücke mit der Mitte darin aus oder gibt ihnen eine Höhe (ein Eintrag statt eines Punkts je Stück)
   for (const a of list(fix.areas)) {
     if (!validArea(a)) continue;
@@ -360,7 +375,7 @@ export function applyFixes(model, fix = {}) {
     cuts,
     pieces: P.map((p, i) => {
       const parts = partsOf(p);
-      return { ...p, hidden: hidden.has(i), ...(hcm.has(i) ? { hcm: hcm.get(i) } : {}), ...(parts ? { parts } : {}) };
+      return { ...p, hidden: hidden.has(i), ...(hcm.has(i) ? { hcm: hcm.get(i) } : {}), ...(parts ? { parts } : {}), ...(blocks.has(i) ? { block: true } : {}) };
     }),
     openings: [
       ...model.openings.map((op, i) => {
@@ -370,8 +385,8 @@ export function applyFixes(model, fix = {}) {
       // Von Hand gesetzte Öffnungen (2.9.0) stehen hinter den erkannten: die Nummern der erkannten und der Wandstücke bleiben, wie sie sind
       ...manualOps(fix.ops),
     ],
-    drawn: list(fix.walls).filter((w) => Array.isArray(w) && w.length >= 5 && w.slice(0, 5).every(Number.isFinite)).map(([x0, y0, x1, y1, t, cm], i) => ({
-      i, x0, y0, x1, y1, t, ...(Number.isFinite(cm) ? { hcm: cm } : {}), corners: wallCorners(x0, y0, x1, y1, t),
+    drawn: list(fix.walls).filter((w) => Array.isArray(w) && w.length >= 5 && w.slice(0, 5).every(Number.isFinite)).map(([x0, y0, x1, y1, t, cm, kind], i) => ({
+      i, x0, y0, x1, y1, t, ...(Number.isFinite(cm) ? { hcm: cm } : {}), ...(kind === BLOCK ? { block: true } : {}), corners: wallCorners(x0, y0, x1, y1, t),
     })),
   };
   // Umgedreht (2.9.0): [x, y, n]; 1 = Anschlag am anderen Ende, 2 = öffnet zur anderen Seite, 3 = beides. Gilt für erkannte und gesetzte Öffnungen
@@ -630,7 +645,29 @@ export function addWall(walls, x0, y0, x1, y1, t, cm) {
   return [...arr(walls), cm == null ? w : [...w, Math.round(cm)]];
 }
 export function setWallHeight(walls, i, cm) {
-  return arr(walls).map((w, k) => (k === i ? (cm == null ? w.slice(0, 5) : [...w.slice(0, 5), Math.round(cm)]) : w));
+  // Ein Block behält seine Art; ohne eigene Höhe steht er BLOCK_CM hoch (die Höhe ist dann im Eintrag, die Art braucht sie)
+  return arr(walls).map((w, k) => {
+    if (k !== i) return w;
+    if (w[6] === BLOCK) return [...w.slice(0, 5), Math.round(cm ?? BLOCK_CM), BLOCK];
+    return cm == null ? w.slice(0, 5) : [...w.slice(0, 5), Math.round(cm)];
+  });
+}
+// Art einer gezeichneten Wand (2026-12-15): "block" oder "wall"; ein Block beginnt mit BLOCK_CM, eine Wand mit der Raumhöhe
+export function setWallKind(walls, i, kind) {
+  return arr(walls).map((w, k) => {
+    if (k !== i || (kind === BLOCK) === (w[6] === BLOCK)) return w;
+    return kind === BLOCK ? [...w.slice(0, 5), BLOCK_CM, BLOCK] : w.slice(0, 5);
+  });
+}
+// Erkannte Stücke als Block (on) oder wieder als Wand: jeder Punkt oder Bereich, der eines davon trifft, fällt weg; neu ein Rechteck (box, die
+// Markierung: nie ein Punkt je Stück), sonst ein Punkt für das Stück oder seinen Zug (whole)
+export function setBlocks(blocks, model, pieces, on, box = null, whole = false) {
+  const hits = (q) => (Array.isArray(q) && q.length === 4 ? pieces.some((i) => inArea(q, model.pieces[i])) : pieces.some((i) => hitsPiece(model, q, i, 2)));
+  const list = arr(blocks).filter((q) => !hits(q));
+  if (!on || !pieces.length) return list;
+  if (box && pieces.length > 1) return [...list, [...box]];
+  const p = model.pieces[pieces[0]];
+  return [...list, whole ? [...center(p), 1] : center(p)];
 }
 export const removeWall = (walls, i) => arr(walls).filter((_, k) => k !== i);
 
@@ -695,10 +732,16 @@ export function boxes(model, wallCm = WALL_H_DEFAULT, o = M3, extra = {}) {
   };
   // Von Hand gesetzte Öffnungen (2.9.0) schneiden ihre Lücke in die Wandstücke und in gerade gezeichnete Wände
   // Ausgeschnittene Rechtecke des Nutzers (2.17.0) wirken wie eine Öffnung ohne Sturz
-  const cuts = [...model.openings.filter((op) => Number.isInteger(op.manual)).map((op) => fat(op)), ...(model.cuts || []).map((c) => c.slice(0, 4))];
-  const cut = (r) => cuts.reduce((list, c) => list.flatMap((q) => minusRect(q, c)), [r]);
+  const userCuts = (model.cuts || []).map((c) => c.slice(0, 4));
+  const cuts = [...model.openings.filter((op) => Number.isInteger(op.manual)).map((op) => fat(op)), ...userCuts];
+  // Ein Block (2026-12-15) ist keine Wand: nur Ausschneiden wirkt auf ihn, nie eine von Hand gesetzte Öffnung
+  const cutsOf = (block) => (block ? userCuts : cuts);
+  const cut = (r, block = false) => cutsOf(block).reduce((list, c) => list.flatMap((q) => minusRect(q, c)), [r]);
+  // Höhe und Art: ein Block ohne eigene Höhe steht BLOCK_CM hoch
+  const pieceH = (x) => (x.block ? ownH(Number.isFinite(x.hcm) ? x.hcm : BLOCK_CM, h) : ownH(x.hcm, h));
+  const pieceKind = (x) => (x.block ? BLOCK : "wall");
   // Das neunte Feld nennt die Herkunft ({ p: Wandstück } oder { w: gezeichnete Wand }): ein aufgeschnittenes Stück ergibt mehrere Quader (2.11.0)
-  model.pieces.forEach((p, i) => { if (!p.hidden) for (const q of p.parts || [p]) for (const r of cut(fat(q))) out.push([...r, 0, ownH(p.hcm, h), "wall", undefined, { p: i }]); });
+  model.pieces.forEach((p, i) => { if (!p.hidden) for (const q of p.parts || [p]) for (const r of cut(fat(q), p.block)) out.push([...r, 0, pieceH(p), pieceKind(p), undefined, { p: i }]); });
   model.openings.forEach((op, i) => {
     if (op.kind === NONE) return; // entfernt: weder Wand noch Sturz
     const r = fat(op);
@@ -715,9 +758,9 @@ export function boxes(model, wallCm = WALL_H_DEFAULT, o = M3, extra = {}) {
     const xs = w.corners.map((c) => c[0]), ys = w.corners.map((c) => c[1]);
     const box = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
     // Nur, wenn ein Schnitt die Wand berührt: sonst bleibt sie mit ihren Ecken (eine gerade gezeichnete Wand ohne Schnitt unverändert)
-    const hit = cuts.some((c) => c[0] < box[2] && c[2] > box[0] && c[1] < box[3] && c[3] > box[1]);
-    if (hit && (w.x0 === w.x1 || w.y0 === w.y1)) for (const r of cut(box)) out.push([...r, 0, ownH(w.hcm, h), "wall", undefined, { w: w.i }]);
-    else out.push([...box, 0, ownH(w.hcm, h), "wall", w.corners, { w: w.i }]);
+    const hit = cutsOf(w.block).some((c) => c[0] < box[2] && c[2] > box[0] && c[1] < box[3] && c[3] > box[1]);
+    if (hit && (w.x0 === w.x1 || w.y0 === w.y1)) for (const r of cut(box, w.block)) out.push([...r, 0, pieceH(w), pieceKind(w), undefined, { w: w.i }]);
+    else out.push([...box, 0, pieceH(w), pieceKind(w), w.corners, { w: w.i }]);
   }
   // Löcher im Boden (2.17.0): Höhe 0, Art "hole"; immer am Ende, damit die Nummern der übrigen Quader bleiben
   for (const c of model.cuts || []) if (c[4] === 1) out.push([c[0], c[1], c[2], c[3], 0, 0, "hole"]);
@@ -730,7 +773,7 @@ export const QUALITY = { FEW: 4, MANY: 350, SMALL: 14, SMALL_SHARE: 0.6 };
 export function quality(model, o = QUALITY) {
   if (!model) return [];
   const out = [];
-  const P = model.pieces.filter((p) => !p.hidden);
+  const P = model.pieces.filter((p) => !p.hidden && !p.block); // ein Block ist keine Wand
   if (!model.doors && !model.scaled) out.push("noscale");
   if (P.length + (model.drawn || []).length < o.FEW) out.push("nowalls");
   else {
@@ -756,8 +799,9 @@ export const turnTo = (from, to) => ((((to - from) % 360) + 540) % 360) - 180;
 export function stats(model) {
   const n = (k) => model.openings.filter((op) => op.kind === k).length;
   return {
-    walls: model.pieces.filter((p) => !p.hidden).length, hidden: model.pieces.filter((p) => p.hidden).length, doors: n("door") + n("slide") + n("garage"), windows: n("window"), passes: n("pass"),
-    drawn: (model.drawn || []).length,
+    walls: model.pieces.filter((p) => !p.hidden && !p.block).length, hidden: model.pieces.filter((p) => p.hidden).length,
+    blocks: model.pieces.filter((p) => !p.hidden && p.block).length + (model.drawn || []).filter((w) => w.block).length, doors: n("door") + n("slide") + n("garage"), windows: n("window"), passes: n("pass"),
+    drawn: (model.drawn || []).filter((w) => !w.block).length,
   };
 }
 
@@ -1461,10 +1505,12 @@ export class Scene3D {
     const thin = this.boxes.filter((b) => b.kind === "glass" || b.op < 0.999).sort((a, b) => far(a) - far(b));
     // Gewählte Wände (Vorschau im Fenster "3D-Modell bearbeiten", 2.3.0) in der Akzentfarbe
     const sel = o.colors.sel ? rgb(o.colors.sel) : glass, selTop = o.colors.selTop ? rgb(o.colors.selTop) : sel;
+    // Block (2026-12-15): heller Holzton, oben etwas dunkler; dieselbe Farbe wie auf der Karte des Fensters (plan3dedit MAP_COL.block)
+    const wood = rgb(o.colors.block || BLOCK_SIDE), woodTop = rgb(o.colors.blockTop || BLOCK_TOP);
     const one = (b) => {
-      const isGlass = b.kind === "glass", isSel = b.kind === "sel";
-      gl.uniform3fv(U("uSide"), isGlass ? glass : isSel ? sel : side);
-      gl.uniform3fv(U("uTopC"), isGlass ? glass : isSel ? selTop : topc);
+      const isGlass = b.kind === "glass", isSel = b.kind === "sel", isBlock = b.kind === BLOCK;
+      gl.uniform3fv(U("uSide"), isGlass ? glass : isSel ? sel : isBlock ? wood : side);
+      gl.uniform3fv(U("uTopC"), isGlass ? glass : isSel ? selTop : isBlock ? woodTop : topc);
       gl.uniform1f(U("uAlpha"), isGlass ? 0.38 * b.op : b.op);
       gl.drawArrays(gl.TRIANGLES, b.start, b.count);
     };

@@ -489,13 +489,19 @@ MODEL_WALL_H_DEFAULT = 250
 MODEL_CAM_DEFAULT = {"a": -30, "t": 50, "z": 1000}
 MODEL_CAM_RANGES = {"a": (-180, 180), "t": (15, 89), "z": (500, 3000)}
 MODEL_CAM_PAN = 1000  # Blickpunkt höchstens so weit neben der Mitte (Planeinheiten, seit 2.10.0)
-MODEL_KEYS = {"on", "h", "std", "cam", "hide", "kinds", "heights", "walls", "links", "thin", "areas", "crop", "scale", "ops", "flips", "cuts"}
+MODEL_KEYS = {"on", "h", "std", "cam", "hide", "kinds", "heights", "walls", "links", "thin", "areas", "crop", "scale", "ops", "flips", "cuts", "blocks"}
 # 2.6.0 (Wunsch des Nutzers 2026-12-11): Zuschnitt des Modells, kleinste Seite in Planeinheiten (wie plan3d.js CROP_MIN)
 MODEL_CROP_MIN = 60
 # 2.3.0 (Entscheide des Nutzers 2026-12-10): eigene Höhe eines Wandstücks, Zugs oder einer gezeichneten Wand in cm, Dicke gezeichneter Wände in
 # Planeinheiten (wie plan3d.js PIECE_H, WALL_T; Test vergleicht beide Seiten)
 MODEL_PIECE_H = (30, 400)
-MODEL_WALL_T = (2, 40)
+# Dicke bis 200 (Wunsch des Nutzers 2026-12-15: Schränke mit einer gezeichneten Wand abdecken; bis dahin 40)
+MODEL_WALL_T = (2, 200)
+# Block (Entscheid des Nutzers 2026-12-15, "Eigene Höhe, Holzton"): Möbel, Schränke, Holz. Keine Wand: eigene Höhe (ohne Angabe MODEL_BLOCK_CM),
+# keine von Hand gesetzte Öffnung schneidet ihn. Gezeichnete Wand: [x0, y0, x1, y1, Dicke, cm, "block"]; erkannte Stücke: Liste `blocks` wie `hide`
+# ([x, y] ein Stück, [x, y, 1] sein Zug) oder ein Rechteck [x0, y0, x1, y1] (jedes Stück mit der Mitte darin; eine Markierung ist nie ein Punkt je Stück)
+MODEL_BLOCK = "block"
+MODEL_BLOCK_CM = 90
 
 
 def _model_point(item: Any, height: int, path: str, with_kind: bool) -> list[Any]:
@@ -534,9 +540,9 @@ def _model_height(item: Any, height: int, path: str) -> list[int]:
     return list(item)
 
 
-def _model_wall(item: Any, height: int, path: str) -> list[int]:
-    """Gezeichnete Wand [x0, y0, x1, y1, Dicke] oder mit eigener Höhe [..., cm] (2.3.0); nie ohne Länge."""
-    if not isinstance(item, list) or len(item) not in (5, 6):
+def _model_wall(item: Any, height: int, path: str) -> list[Any]:
+    """Gezeichnete Wand [x0, y0, x1, y1, Dicke] oder mit eigener Höhe [..., cm] (2.3.0), als Block [..., cm, "block"] (2026-12-15); nie ohne Länge."""
+    if not isinstance(item, list) or len(item) not in (5, 6, 7) or (len(item) == 7 and item[6] != MODEL_BLOCK):
         raise PlanError("invalid_plan", path)
     _model_xy(item[0], item[1], height, path)
     _model_xy(item[2], item[3], height, path)
@@ -544,9 +550,20 @@ def _model_wall(item: Any, height: int, path: str) -> list[int]:
         raise PlanError("invalid_plan", path)
     if not _int(item[4]) or not MODEL_WALL_T[0] <= item[4] <= MODEL_WALL_T[1]:
         raise PlanError("invalid_plan", path)
-    if len(item) == 6 and (not _int(item[5]) or not MODEL_PIECE_H[0] <= item[5] <= MODEL_PIECE_H[1]):
+    if len(item) >= 6 and (not _int(item[5]) or not MODEL_PIECE_H[0] <= item[5] <= MODEL_PIECE_H[1]):
         raise PlanError("invalid_plan", path)
     return list(item)
+
+
+def _model_block(item: Any, height: int, path: str) -> list[int]:
+    """Block auf erkannten Stücken (2026-12-15): [x, y] ein Stück, [x, y, 1] sein Zug, [x0, y0, x1, y1] jedes Stück mit der Mitte im Rechteck."""
+    if isinstance(item, list) and len(item) == 4:
+        for x, y in (item[:2], item[2:4]):
+            _model_xy(x, y, height, path)
+        if not (item[0] < item[2] and item[1] < item[3]):
+            raise PlanError("invalid_plan", path)
+        return list(item)
+    return _model_hide(item, height, path)
 
 
 def _model_area(item: Any, height: int, path: str) -> list[int]:
@@ -693,6 +710,7 @@ def _floor_model(raw: Any, height: int, path: str) -> dict[str, Any] | None:
         "ops": _model_op,
         "flips": _model_flip,
         "cuts": _model_cut,
+        "blocks": _model_block,
     }
     for key, check in checks.items():
         items = raw.get(key, [])

@@ -63,7 +63,7 @@ for (const lang of ["de", "en"]) {
     check(`${tag}: PPLAN-11: zu viele Sensoren: Meldung im Fenster mit der Grenze, das Fenster bleibt offen`, limit.open && limit.err.includes(t.most), JSON.stringify(limit));
     await s.ev("delete r.host.planEdit.limits; return 1");
 
-    // ----- PPLAN-12: Namen wie der Server (casefold): "Straße" und "STRASSE" sind gleich -----
+    // ----- PPLAN-12: Namen wie der Server (casefold): ein Name mit scharfem S (\u00df) und derselbe in Grossbuchstaben sind gleich -----
     await s.ev(`const e=r.host.planEdit; e.floor().rooms.find((x)=>x.id==='${ROOM}').name='STRASSE'; e.openRoomForm('rm_aaaaaaaa0021'); return 1`);
     await s.waitFor("return r.host.planEdit.roomForm?.id === 'rm_aaaaaaaa0021'");
     await s.ev("const e=r.host.planEdit; e.roomForm.mode='zone'; e.renderRoom(); const i=r.querySelector('#ag-plroom [data-pe=rm-name]'); i.value='Stra\\u00dfe'; i.dispatchEvent(new Event('input',{bubbles:true})); return 1");

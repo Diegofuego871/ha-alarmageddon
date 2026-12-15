@@ -1323,7 +1323,7 @@ def test_the_corrections_of_2_3_are_kept_in_their_stored_form() -> None:
         {"on": True, "hide": [[5, 5, 2]]}, {"on": True, "hide": [[5, 5, True]]}, {"on": True, "hide": [[5, 5, 1, 1]]},
         {"on": True, "heights": [[5, 5]]}, {"on": True, "heights": [[5, 5, 29]]}, {"on": True, "heights": [[5, 5, 401]]}, {"on": True, "heights": [[5, 5, 1.5]]},
         {"on": True, "heights": [[5, 5, 100, 2]]}, {"on": True, "heights": [[5, 900, 100]]}, {"on": True, "heights": [[5, 5, "100"]]},
-        {"on": True, "walls": [[1, 1, 1, 1, 8]]}, {"on": True, "walls": [[1, 1, 9, 9, 1]]}, {"on": True, "walls": [[1, 1, 9, 9, 41]]}, {"on": True, "walls": [[1, 1, 9, 9]]},
+        {"on": True, "walls": [[1, 1, 1, 1, 8]]}, {"on": True, "walls": [[1, 1, 9, 9, 1]]}, {"on": True, "walls": [[1, 1, 9, 9, 201]]}, {"on": True, "walls": [[1, 1, 9, 9]]},
         {"on": True, "walls": [[1, 1, 1001, 9, 8]]}, {"on": True, "walls": [[1, 1, 9, 901, 8]]}, {"on": True, "walls": [[1, 1, 9, 9, 8, 20]]}, {"on": True, "walls": [[1, 1, 9, 9, 8, 100, 1]]},
         {"on": True, "walls": [[1.5, 1, 9, 9, 8]]}, {"on": True, "walls": "1,1,9,9,8"},
         {"on": True, "links": [["switch.licht"]]}, {"on": True, "links": [["binary_sensor.<b>"]]}, {"on": True, "links": [[SENSOR, 5]]}, {"on": True, "links": [[SENSOR, 5, 901]]},
@@ -2045,3 +2045,55 @@ async def test_restoring_a_plan_does_not_count_the_images_only_the_replaced_plan
     monkeypatch.setattr(pl, "MAX_PLAN_TOTAL_BYTES", len(png(2000, 1000, pad=50)))
     await registry.async_import(_eid(), exported)
     assert [f["name"] for f in _floors(registry)] == ["Erdgeschoss", "Obergeschoss"] and other["id"] not in registry.images
+
+
+# ----- Dicke Wände und Blöcke im 3D-Modell (Wunsch und Entscheid des Nutzers 2026-12-15, "Eigene Höhe, Holzton") -----
+
+
+def test_a_drawn_wall_may_be_up_to_200_thick_and_a_block_review_2026_12_14() -> None:
+    """Eine gezeichnete Wand darf bis 200 Planeinheiten dick sein (bis dahin 40); als Block trägt sie Höhe und Art, ältere Wände bleiben gültig."""
+    model = {"on": True, "walls": [[100, 100, 400, 100, 120], [100, 200, 400, 200, 60, 90, "block"], [100, 300, 400, 300, 8], [100, 400, 400, 400, 8, 150]]}
+    saved = pl.validate_floors([floor(model=model)], {})[0]["model"]
+    assert saved == model and pl.validate_floors([floor(model=saved)], {})[0]["model"] == model
+
+
+@pytest.mark.parametrize(
+    "wall",
+    [[1, 1, 9, 9, 8, 90, "wall"], [1, 1, 9, 9, 8, 90, "Block"], [1, 1, 9, 9, 8, 29, "block"], [1, 1, 9, 9, 8, 401, "block"], [1, 1, 9, 9, 8, "90", "block"], [1, 1, 9, 9, 8, 90, "block", 1], [1, 1, 9, 9, 201]],
+    ids=str,
+)
+def test_an_invalid_block_wall_is_refused_review_2026_12_14(wall) -> None:
+    """Nur die Art "block" mit einer Höhe in MODEL_PIECE_H, nie ein freier Wert; nie dicker als 200."""
+    with pytest.raises(pl.PlanError):
+        pl.validate_floors([floor(model={"on": True, "walls": [wall]})], {})
+
+
+def test_blocks_on_detected_pieces_are_points_or_one_rectangle_review_2026_12_14() -> None:
+    """Erkannte Stücke als Block: Punkt, Punkt mit Zug oder ein Rechteck (eine Markierung ist nie ein Punkt je Stück)."""
+    model = {"on": True, "blocks": [[200, 300], [210, 320, 1], [100, 100, 300, 250]]}
+    assert pl.validate_floors([floor(model=model)], {})[0]["model"] == model
+
+
+@pytest.mark.parametrize(
+    "block",
+    [[5, 5, 2], [5, 5, "1"], [5, 900], [300, 100, 100, 250], [100, 100, 100, 250], [100, 100, 300, 901], [1.5, 5], "5,5", [5, 5, 1, 1, 1]],
+    ids=str,
+)
+def test_an_invalid_block_point_is_refused_review_2026_12_14(block) -> None:
+    with pytest.raises(pl.PlanError):
+        pl.validate_floors([floor(model={"on": True, "blocks": [block]})], {})
+
+
+def test_blocks_are_limited_and_go_with_a_backup_review_2026_12_14() -> None:
+    """Wie jede Liste der Korrekturen: höchstens MAX_PLAN_MODEL_FIXES; im Abbild eines Alarms (wie ein Plan) erhalten."""
+    with pytest.raises(pl.PlanError) as err:
+        pl.validate_floors([floor(model={"on": True, "blocks": [[5, 5]] * (MAX_PLAN_MODEL_FIXES + 1)})], {})
+    assert err.value.code == "limit_reached"
+    floors = pl.validate_floors([floor(image="plan_000000000001", model={"on": True, "blocks": [[200, 300]], "walls": [[1, 1, 9, 9, 150, 90, "block"]]})], IMG_CROP)
+    assert pl.valid_snapshot({"floors": floors})["floors"][0]["model"] == floors[0]["model"]
+
+
+def test_the_block_is_the_same_in_the_panel_and_on_the_server_review_2026_12_14() -> None:
+    source = (Path(pl.__file__).parent / "panel" / "plan3d.js").read_text(encoding="utf-8")
+    assert f'export const BLOCK = "{pl.MODEL_BLOCK}";' in source and f"export const BLOCK_CM = {pl.MODEL_BLOCK_CM};" in source
+    assert pl.MODEL_PIECE_H[0] <= pl.MODEL_BLOCK_CM <= pl.MODEL_PIECE_H[1]

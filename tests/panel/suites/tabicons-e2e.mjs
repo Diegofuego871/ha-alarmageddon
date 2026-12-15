@@ -12,7 +12,7 @@ const EXEMPT = [
 ];
 // Leisten, die diese Suite mindestens gesehen haben muss (sonst prüft sie zu wenig)
 const MUST = ["tabs", "mode-", "layout", "view-layout", "view-group", "view-dir", "view-home", "log-pane", "sub", "wf-trigger", "sys-scope", "accprev", "trigger", "action", "op-root",
-  "mon-op-root", "mon-opx", "mon-kind", "pltool", "plside", "plmode", "sv-panes", "waitmode", "gmode", "pltray", "plroomf"];
+  "mon-op-root", "mon-opx", "mon-kind", "pltool", "plside", "plmode", "sv-panes", "waitmode", "gmode", "pltray", "plroomf", "p3pk"];
 
 const SCAN = `const EXEMPT=${J(EXEMPT.map(([k]) => k))}; const out=[];
   for (const bar of r.querySelectorAll('.ag-seg')) {
@@ -97,6 +97,22 @@ for (const lang of ["de", "en"]) {
       await s.page.waitForTimeout(150);
     }
     check(`${tag}: keine Fehler im Browser`, s.errors.length === 0, s.errors.join(" | "));
+    await s.ctx.close();
+
+    // ----- Fenster "3D-Modell bearbeiten": Art eines Stücks oder einer gezeichneten Wand (Wand | Block, 2026-12-15) -----
+    s = await open(browser, { mobile, lang, query: "&plan=sample&plan3d=1" });
+    await s.ev("r.querySelector('[data-list-layout=\"plan\"]').click(); return 1");
+    await s.waitFor("return !!r.querySelector('.ag-pl-stage, [data-pl-3d]')");
+    await s.ev("r.querySelector('[data-pv=\"edit\"]').click(); return 1");
+    await s.waitFor("return r.getElementById('ag-planedit')?.open");
+    await s.ev("r.host.plan3dEdit.open('fl_aaaaaaaa0002'); return 1");
+    if (await s.waitFor("return !!r.querySelector('#ag-pl3d[open]') && r.host.plan3dEdit.geoState()==='ready'", 10000)) {
+      await s.ev("const p=r.host.plan3dEdit; p.draft.walls=[[100, 100, 400, 100, 150, 90, 'block']]; p.sel={type:'drawn', i:0}; p.render(); return 1");
+      await scan(s, "3D-Modell, gezeichneter Block");
+      await s.ev("const p=r.host.plan3dEdit; const M=p.model(); p.sel={type:'piece', i:M.pieces.findIndex((q)=>!q.hidden), whole:false}; p.render(); return 1");
+      await scan(s, "3D-Modell, Wandstück");
+    } else check(`${tag}: Fenster "3D-Modell bearbeiten" offen`, false);
+    check(`${tag}: keine Fehler im Browser (3D-Modell)`, s.errors.length === 0, s.errors.join(" | "));
     await s.ctx.close();
 
     // ----- Protokoll und Wiedergabe -----

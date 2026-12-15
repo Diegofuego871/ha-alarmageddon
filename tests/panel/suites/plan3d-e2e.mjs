@@ -283,6 +283,41 @@ const kinds = (m) => m.openings.map((o) => o.kind).sort().join(",");
   o.up(ev(2, 300, 300, 1400, "pointerup"));
 }
 
+// ----- Block und dicke Wände (Wunsch und Entscheid des Nutzers 2026-12-15, "Eigene Höhe, Holzton"; ohne Browser) -----
+{
+  const p = P.userLike(2);
+  const m = M.detectModel(wallGrid(p.img, p.W, p.H));
+  const hs = M.heights(m, 250);
+  // Gezeichnete Wand 150 dick (bis dahin höchstens 40) als Block: eigene Art, Höhe 90 cm, keine von Hand gesetzte Öffnung schneidet ihn
+  const walls = [[100, 100, 400, 100, 150], [100, 600, 400, 600, 8]];
+  let fix = { walls: M.setWallKind(walls, 0, "block"), ops: [[200, 95, 260, 105, "door"], [200, 595, 260, 605, "door"]] };
+  check("Kern Block: eine gezeichnete Wand wird Block mit 90 cm, die andere bleibt", J(fix.walls) === J([[100, 100, 400, 100, 150, 90, "block"], [100, 600, 400, 600, 8]]), J(fix.walls));
+  let f = M.applyFixes(m, fix);
+  let bx = M.boxes(f, 250);
+  const ofWall = (i) => bx.filter((b) => b[8]?.w === i);
+  check("Kern Block: in 3D Art \"block\", 90 cm hoch, ganz (keine Öffnung schneidet ihn); die Wand daneben wird aufgeschnitten",
+    ofWall(0).length === 1 && ofWall(0)[0][6] === "block" && Math.abs(ofWall(0)[0][5] - 0.9 * hs.u) < 1e-6 && ofWall(1).length === 2 && ofWall(1).every((b) => b[6] === "wall"), J([ofWall(0), ofWall(1).length]));
+  check("Kern Block: die Dicke 150 bleibt (Ecken 150 auseinander)", Math.abs(f.drawn[0].corners[0][1] - f.drawn[0].corners[3][1]) === 150, J(f.drawn[0].corners));
+  // Ausschneiden wirkt auf einen Block wie auf alles
+  f = M.applyFixes(m, { ...fix, cuts: [[180, 0, 240, 200]] });
+  check("Kern Block: Ausschneiden schneidet auch einen Block", M.boxes(f, 250).filter((b) => b[8]?.w === 0).length === 2);
+  // Höhe ändern behält die Art, "Raumhöhe" (null) heisst beim Block 90 cm, zurück zur Wand fällt beides weg
+  check("Kern Block: Höhe behält die Art", J(M.setWallHeight(fix.walls, 0, 120)[0]) === J([100, 100, 400, 100, 150, 120, "block"]) && J(M.setWallHeight(fix.walls, 0, null)[0]) === J([100, 100, 400, 100, 150, 90, "block"]) && J(M.setWallKind(fix.walls, 0, "wall")[0]) === J([100, 100, 400, 100, 150]));
+  // Erkannte Stücke: Punkt (ein Stück), Rechteck (Markierung, nie ein Punkt je Stück), zurück zur Wand
+  const big = m.pieces.map((q, i) => [i, Math.max(q.x1 - q.x0, q.y1 - q.y0)]).sort((a, b) => b[1] - a[1])[0][0];
+  let blocks = M.setBlocks([], m, [big], true);
+  f = M.applyFixes(m, { blocks });
+  bx = M.boxes(f, 250);
+  check("Kern Block: ein erkanntes Stück als Block: ein Punkt, Art \"block\", 90 cm, zählt nicht als Wand", blocks.length === 1 && blocks[0].length === 2 && bx.filter((b) => b[8]?.p === big).every((b) => b[6] === "block" && Math.abs(b[5] - 0.9 * hs.u) < 1e-6) && M.stats(f).walls === M.stats(M.applyFixes(m, {})).walls - 1 && M.stats(f).blocks === 1, J(blocks));
+  check("Kern Block: wieder Wand nimmt den Punkt weg", M.setBlocks(blocks, m, [big], false).length === 0);
+  const box = [0, 0, 1000, Math.round(p.H / 2)];
+  const inBox = M.pickBox(m, ...box).pieces;
+  blocks = M.setBlocks([], m, inBox, true, box);
+  f = M.applyFixes(m, { blocks });
+  check("Kern Block: eine Markierung wird ein Rechteck, jedes Stück darin ist Block, keins daneben", blocks.length === 1 && blocks[0].length === 4 && inBox.length > 1 && f.pieces.every((q, i) => Boolean(q.block) === inBox.includes(i)), J([blocks, inBox.length]));
+  check("Kern Block: eine eigene Höhe gilt auch für einen Block", M.boxes(M.applyFixes(m, { blocks: [M.setBlocks([], m, [big], true)[0]], heights: [[...M.setHeight([], m, big, false, 140)[0]]] }), 250).filter((b) => b[8]?.p === big).every((b) => Math.abs(b[5] - 1.4 * hs.u) < 1e-6));
+}
+
 // ----- Review 2026-12-14, P3D-12: ein erster Finger beginnt immer neu (ein verlorenes Loslassen macht ihn nie zum zweiten) -----
 {
   const st = { cam: { a: 0, t: 50, z: 1000 } };
@@ -521,6 +556,14 @@ for (const mobile of [false, true]) {
   const nums = (x) => (String(x).match(/^rgb\((\d+), (\d+), (\d+)\)$/) || []).slice(1).map(Number);
   const [ar, ag, ab] = nums(col.a), [br, bg, bb] = nums(col.b);
   check(`${tag}: Farben des Themes in oklch() und color(srgb …) als rgb() gelesen (P3D-13)`, ab > 150 && ag > 80 && ar < 120 && Math.abs(br - 128) < 3 && bg < 3 && Math.abs(bb - 128) < 3 && col.c === "rgb(30, 136, 229)", J(col));
+  // P3D-11: verknüpft ein Programm auf dem Gerät nicht, gilt der Zeichner als nicht bereit, und das Stockwerk zeigt 2D (nie ein leerer Rahmen)
+  const brokenGl = await s.ev(`const pl=r.host.plan; const P=WebGLRenderingContext.prototype; const keep=P.getProgramParameter;
+    P.getProgramParameter=function(p, n){ return n===this.LINK_STATUS ? false : keep.call(this, p, n); };
+    let sc; try { sc=new pl.p3.Scene3D(); } finally { P.getProgramParameter=keep; }
+    const old=pl.scene; pl.scene=sc; r.host._renderList(); const f=pl.current(); const out={ ok: sc.ok, broken: sc.broken, mode: pl.mode(f), stage3d: !!r.querySelector('.ag-pl-card [data-pl-3d]'), img: !!r.querySelector('.ag-pl-card .ag-pl-img') };
+    pl.scene=old; r.host._renderList(); return out`);
+  await s.waitFor("return !!r.querySelector('.ag-pl-card [data-pl-3d] canvas')", 5000);
+  check(`${tag}: Programme verknüpfen nicht: Zeichner nicht bereit, das Stockwerk zeigt 2D mit Planbild (P3D-11)`, brokenGl.ok === false && brokenGl.broken === true && brokenGl.mode === "2d" && !brokenGl.stage3d && brokenGl.img, J(brokenGl));
   // 2.4.0 (Bildschirmfoto des Nutzers 2026-12-10: am Computer nutzte das Modell nur den Rahmen in der Form des Plans): die Fläche reicht bis an den Rand der Karte
   const wide = await s.ev("const v=r.querySelector('.ag-pl-card [data-pv-view]').getBoundingClientRect(), st=r.querySelector('.ag-pl-card [data-pl-3d]').getBoundingClientRect(), c=r.querySelector('.ag-pl-card'); const cs=getComputedStyle(c); const inner=c.clientWidth-parseFloat(cs.paddingLeft)-parseFloat(cs.paddingRight); return { st: st.width, view: v.width, inner, h: Math.abs(st.height - v.height), aspect: r.host.plan._aspect3d(r.host.plan._frame3d()), ratio: st.width / st.height }");
   if (mobile) check(`${tag}: 3D: die Fläche ist so breit wie der Rahmen`, Math.abs(wide.st - wide.view) < 2, J(wide));
@@ -834,6 +877,22 @@ for (const mobile of [false, true]) {
   // P3D-9: Namen in "Verknüpft mit" nur einmal maskiert ("&" bleibt "&")
   const amp = await s.ev(`const p=r.host.plan3dEdit; const M=p.model(); const first=[...p._links(M).entries()][0]; if(!first) return 'keine Verknüpfung'; const keep=r.host._name; r.host._name=()=> 'A & B'; p.sel={type:'opening', i:first[1]}; p.render(); const txt=r.querySelector('[data-p3-part=sel]').textContent; r.host._name=keep; p.sel=null; p.render(); return txt`);
   check(`${tag}: Fenster: "Verknüpft mit" zeigt Namen ohne doppelte Maskierung (P3D-9)`, amp.includes("A & B") && !amp.includes("&amp;"), amp);
+  // Block und dicke Wände (Wunsch und Entscheid des Nutzers 2026-12-15): eine gezeichnete Wand über 40 dick wird mit der Reiterleiste "Art" zum Block
+  await s.ev("const p=r.host.plan3dEdit; window.__agWalls=p.draft.walls; p.draft.walls=[[100, 100, 400, 100, 150]]; p.sel={type:'drawn', i:0}; p.render(); return 1");
+  const bar = await s.ev("const tabs=[...r.querySelectorAll('#ag-pl3d [data-p3=pkind]')]; return tabs.map((x)=>({ v: x.dataset.v, on: x.classList.contains('on'), icon: !!x.querySelector('svg'), dot: !!x.querySelector('.ag-p3-kdot'), text: x.textContent.trim() }))");
+  check(`${tag}: Fenster: gezeichnete Wand: Reiterleiste "Art" mit Wand und Block, je Symbol und Punkt, Wand gewählt`, bar.length === 2 && bar[0].v === "wall" && bar[0].on && bar[1].v === "block" && !bar[1].on && bar.every((x) => x.icon && x.dot && x.text), J(bar));
+  await s.ev(`r.querySelector('#ag-pl3d [data-p3="pkind"][data-v="block"]').scrollIntoView({block:'center'}); return 1`);
+  await s.page.waitForTimeout(200);
+  await s.tap('#ag-pl3d [data-p3="pkind"][data-v="block"]');
+  await s.page.waitForTimeout(300);
+  const blk = await s.ev(`const p=r.host.plan3dEdit; const sc=p.scene; return { wall: p.draft.walls?.[0], undo: p.undo.length, h: r.querySelector('#ag-pl3d input[type=number][data-p3=h-val]')?.value, mode: !!r.querySelector('#ag-pl3d [data-p3=h-mode]'),
+    on: r.querySelector('#ag-pl3d [data-p3="pkind"][data-v="block"]')?.classList.contains('on'), kinds: sc?.ok ? (p.sel=null, p._drawPrev(true), [...new Set(sc.boxes.map((b)=>b.kind))]) : 'ohne WebGL', legend: !!r.querySelector('#ag-pl3d .ag-pl-m3legend i.b') }`);
+  check(`${tag}: Fenster: "Block" macht die Wand zum Block (90 cm, Dicke 150 bleibt), Höhe als Regler ohne "Raumhöhe", in 3D als Block, Legende`,
+    J(blk.wall) === J([100, 100, 400, 100, 150, 90, "block"]) && blk.h === "0.90" && !blk.mode && blk.on && (blk.kinds === "ohne WebGL" || blk.kinds.includes("block")) && blk.legend, J(blk));
+  // Dicke ziehen bis 200 (bis dahin 40)
+  const thick = await s.ev("const p=r.host.plan3dEdit; const w=p.draft.walls[0]; const g=p._sideGrips(w, 0)[0]; const nw=p._thickWall(w, g.side, [g.x + g.nx * 400, g.y + g.ny * 400], [g.x, g.y]); return nw && nw[4]");
+  check(`${tag}: Fenster: eine gezeichnete Wand lässt sich bis 200 dick ziehen`, thick === 200, J(thick));
+  await s.ev("const p=r.host.plan3dEdit; p.draft.walls=window.__agWalls; if(!p.draft.walls) delete p.draft.walls; p.sel=null; p.render(); return 1");
   await pickTool("draw");
   await holdDrag(bx0, by0, bx1, by1, true);
   mk = await s.ev("const p=r.host.plan3dEdit; return { sel: p.sel?.type, walls: (p.draft.walls||[]).length, drawing: !!p.drawing }");
@@ -991,12 +1050,12 @@ for (const mobile of [false, true]) {
   const wt = await s.ev("const p=r.host.plan3dEdit; return { w:p.draft.walls[0], undo:p.undo.length, live:p.live, sel:p.sel, tv:r.querySelector('#ag-pl3d [data-p3-part=\\'tval\\']')?.textContent || '' }");
   check(`${tag}: Dicke: am unteren Griff 16 nach unten gezogen wird die Wand dicker (8 → 24), die obere Seite (y 296) bleibt, ein Schritt, die Zahl in der Karte folgt`, Math.abs(wt.w[4] - 24) <= 1 && Math.abs(wt.w[1] - wt.w[4] / 2 - 296) <= 1 && wt.w[1] === wt.w[3] && wt.undo === u0 + 1 && !wt.live && wt.sel?.type === "drawn" && /\d/.test(wt.tv), J(wt));
   gp = await grip(-1);
-  await dragAt(gp[0], gp[1], gp[0], gp[1] - 150);
+  await dragAt(gp[0], gp[1], gp[0], gp[1] - 260);
   const wmax = await s.ev("return r.host.plan3dEdit.draft.walls[0]");
   const bottom = wt.w[1] + wt.w[4] / 2;
-  check(`${tag}: Dicke: nie über die grösste Dicke (40), die untere Seite bleibt`, wmax[4] === 40 && Math.abs(wmax[1] + wmax[4] / 2 - bottom) <= 1, J([wt.w, wmax]));
+  check(`${tag}: Dicke: nie über die grösste Dicke (200, bis 2026-12-15 40), die untere Seite bleibt`, wmax[4] === 200 && Math.abs(wmax[1] + wmax[4] / 2 - bottom) <= 1, J([wt.w, wmax]));
   gp = await grip(-1);
-  await dragAt(gp[0], gp[1], gp[0], gp[1] + 150);
+  await dragAt(gp[0], gp[1], gp[0], gp[1] + 260);
   const wmin = await s.ev("return r.host.plan3dEdit.draft.walls[0]");
   check(`${tag}: Dicke: über die andere Seite hinaus gezogen bleibt die kleinste Dicke (2), nie umgeklappt; die untere Seite bleibt`, wmin[4] === 2 && Math.abs(wmin[1] + 1 - bottom) <= 1, J(wmin));
   // Auf der Wand selbst angesetzt verschiebt der Finger sie weiter, auch wenn sie gewählt und schmal ist (am Handy fing der Griff das zuerst ab)

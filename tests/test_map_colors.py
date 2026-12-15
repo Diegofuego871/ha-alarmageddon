@@ -38,3 +38,17 @@ def test_doors_stand_out_from_the_walls_in_every_accent_colour() -> None:
 def test_the_legend_shows_the_colour_of_the_doors_on_the_map() -> None:
     css = (PANEL / "styles.js").read_text(encoding="utf-8")
     assert f".ag-pl-m3legend i.d {{ background: {_map_colors()['door']}; }}" in css
+
+
+def test_a_block_stands_out_in_a_light_wood_tone_review_2026_12_14() -> None:
+    """Block (Entscheid des Nutzers 2026-12-15, "Eigene Höhe, Holzton"): hebt sich von Türen, allen Öffnungen, jeder Akzentfarbe, Orange (Wartung)
+    und Rot (Alarm) deutlich ab; dieselbe Farbe in Legende und 3D."""
+    accents = re.findall(r'\["\w+", "(#[0-9a-f]{6})"\]', (PANEL / "common.js").read_text(encoding="utf-8").split("export const ACCENTS = ")[1].split("\n")[0])
+    colours = _map_colors()
+    block = colours["block"]
+    for other in [*accents, "#1e88e5", "#f59e0b", "#db4437", *(v for k, v in colours.items() if k != "block")]:
+        assert _far(block, other) > 90, other
+    css = (PANEL / "styles.js").read_text(encoding="utf-8")
+    assert f".ag-pl-m3legend i.b {{ background: {block};" in css
+    r, g, b = _rgb(block)
+    assert f'const BLOCK_SIDE = "rgb({r}, {g}, {b})";' in (PANEL / "plan3d.js").read_text(encoding="utf-8")

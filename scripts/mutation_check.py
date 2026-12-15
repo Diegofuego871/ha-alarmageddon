@@ -2995,6 +2995,16 @@ MUTATIONS = [
      'tests/test_plans.py -k "switched_off_model_without_corrections"'),
     ("Review 2026-12-14: Plan: das Panel kennt die Grenze der Sensoren je Form nicht", "plans.py",
      " \"room_sensors\": MAX_PLAN_ROOM_SENSORS,", "", 'tests/test_plans.py -k "3d_model"'),
+    # ----- 3D-Modell: Block und dicke Wände (Wunsch und Entscheid des Nutzers 2026-12-15) -----
+    ("3D-Modell 2026-12-15: eine gezeichnete Wand nimmt jede Art an", "plans.py",
+     " or (len(item) == 7 and item[6] != MODEL_BLOCK):", ":", 'tests/test_plans.py -k "invalid_block_wall"'),
+    ("3D-Modell 2026-12-15: die Höhe eines Blocks wird nicht geprüft", "plans.py",
+     "    if len(item) >= 6 and (not _int(item[5])", "    if len(item) == 6 and (not _int(item[5])", 'tests/test_plans.py -k "invalid_block_wall"'),
+    ("3D-Modell 2026-12-15: ein Block-Rechteck ohne Fläche wird angenommen", "plans.py",
+     "        if not (item[0] < item[2] and item[1] < item[3]):\n            raise PlanError(\"invalid_plan\", path)\n        return list(item)\n    return _model_hide(",
+     "        return list(item)\n    return _model_hide(", 'tests/test_plans.py -k "invalid_block_point"'),
+    ("3D-Modell 2026-12-15: Blöcke ohne Grenze und Prüfung", "plans.py",
+     "        \"blocks\": _model_block,\n", "", 'tests/test_plans.py -k "blocks_on_detected or blocks_are_limited"'),
 ]
 
 

@@ -52,7 +52,7 @@ const fold = (s) => String(s).toUpperCase().toLowerCase();
 // Korrekturen des 3D-Modells: Punkte und Strecken auf dem Bild (Review 2026-12-14, PPLAN-6). Mit einem anderen Planbild passen sie nicht mehr (und
 // lagen bei einem flacheren Bild ausserhalb, der Server lehnte das Speichern ab); Schalter, Wandhöhe, Standard, Blickwinkel und "dünne Linien" bleiben.
 // Eine Verknüpfung ohne Punkt ("keine Öffnung") hängt nicht am Bild und bleibt
-const MODEL_FIXES = ["hide", "kinds", "heights", "walls", "areas", "ops", "flips", "cuts", "scale"];
+const MODEL_FIXES = ["hide", "kinds", "heights", "walls", "areas", "ops", "flips", "cuts", "scale", "blocks"];
 export const hasModelFixes = (model) => Boolean(model && (MODEL_FIXES.some((k) => model[k]) || (model.links || []).some((l) => l.length >= 3)));
 export const dropModelFixes = (model) => {
   for (const k of MODEL_FIXES) delete model[k];
