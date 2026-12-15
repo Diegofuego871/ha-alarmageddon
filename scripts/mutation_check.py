@@ -2876,6 +2876,10 @@ MUTATIONS = [
     ("Review 2026-12-14: Backup: ein Stockwerk nennt ein Bild, das fehlt (Wiederherstellen lehnt ab)", "plans.py",
      "        if missing:\n            _LOGGER.warning(\"The file of floor plan image", "        if False:\n            _LOGGER.warning(\"The file of floor plan image",
      "tests/test_plans.py -k missing_image_file"),
+    ("Review 2026-12-14: Wieder erreichbar: ein Fehler im Eintrag überspringt die Rückkehrprüfung (H1)", "controller.py",
+     "        except Exception:  # noqa: BLE001 - nur Anzeige\n            _LOGGER.exception(\"%s: noting the return of %s failed\"",
+     "        except ZeroDivisionError:\n            _LOGGER.exception(\"%s: noting the return of %s failed\"",
+     "tests/test_sensor_back.py -k noting_the_return"),
 ]
 
 

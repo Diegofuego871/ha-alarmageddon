@@ -117,6 +117,21 @@ async def test_a_failure_while_remembering_never_stops_the_alarm(hass: HomeAssis
     assert _events(entry, "sensor_offline")
 
 
+async def test_a_failure_while_noting_the_return_never_stops_the_alarm(hass: HomeAssistant, freezer) -> None:
+    """
+    Zu, ausgefallen, offen zurück zählt nach RETURN_CONFIRM als Öffnen (H1). Ein Fehler im Eintrag "Wieder erreichbar" (nur Anzeige) hält das nie
+    auf (Review 2026-12-14, T3-3): bis 2.17.2 brach er das Merken vor der Bestätigung ab, die Anlage blieb scharf.
+    """
+    entry = await setup_alarm(hass)
+    ctl = entry.runtime_data.controller
+    await call(hass, "alarm_arm_home")
+    await _set(hass, WINDOW, "unavailable")
+    ctl._offline_since[WINDOW] = "kaputt"  # beschädigter Wert: die Rechnung der Dauer wirft
+    await _set(hass, WINDOW, "on")
+    await advance(hass, freezer, 3)
+    assert state(hass) == AlarmControlPanelState.TRIGGERED
+
+
 async def test_a_reload_keeps_the_outage(hass: HomeAssistant, freezer) -> None:
     entry = await setup_alarm(hass)
     await call(hass, "alarm_arm_home")

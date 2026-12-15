@@ -989,11 +989,15 @@ class AlarmController:
         Dauer des Ausfalls in Sekunden und dem Zustand bei der Rückkehr. Auch wenn die Anlage inzwischen deaktiviert ist (der Ausfall steht ja im
         Protokoll). Nur Anzeige: keine Meldung, kein Alarm, keine Aufzeichnung.
         """
-        since = self._offline_since.pop(entity, None)
-        if since is None:
-            return
-        seconds = max(0, round((dt_util.utcnow() - since).total_seconds()))
-        self._emit("sensor_back", sensor=entity, seconds=seconds, to=new_state)
+        # Eigenes try (Review 2026-12-14, T3-3): `_remember` ruft das vor der Rückkehrprüfung (H1) auf; ein Fehler hier darf sie nie überspringen
+        try:
+            since = self._offline_since.pop(entity, None)
+            if since is None:
+                return
+            seconds = max(0, round((dt_util.utcnow() - since).total_seconds()))
+            self._emit("sensor_back", sensor=entity, seconds=seconds, to=new_state)
+        except Exception:  # noqa: BLE001 - nur Anzeige
+            _LOGGER.exception("%s: noting the return of %s failed", self.entry.title, entity)
 
     @callback
     def _remember(self, entity: str, old_state: str | None, new_state: str | None, went_away: bool) -> None:
