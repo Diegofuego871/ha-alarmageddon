@@ -512,9 +512,12 @@ def _restore(hass: HomeAssistant, last: str, **extra: Any) -> None:
         ("triggered", {"mode": None, "triggered_by": WINDOW}, AlarmControlPanelState.TRIGGERED),
         # Scharf mit einem Modus, den es nicht gibt: der Modus aus dem Zustand gilt
         ("armed_home", {"mode": "gibt_es_nicht"}, AlarmControlPanelState.ARMED_HOME),
-        # Alte Alarmdauer (bis 0.24.0), während des Neustarts abgelaufen: zurück in den Modus bzw. deaktiviert (Alarm ohne Modus)
-        ("triggered", {"mode": "home", "deadline": "2020-01-01T00:00:00+00:00", "triggered_by": WINDOW}, AlarmControlPanelState.ARMED_HOME),
-        ("triggered", {"mode": None, "deadline": "2020-01-01T00:00:00+00:00", "triggered_by": WINDOW}, AlarmControlPanelState.DISARMED),
+        # Alte Alarmdauer (bis 0.24.0), während des Neustarts abgelaufen: der Alarm dauert bis zum Deaktivieren (Review 2026-12-14, CORE-4)
+        ("triggered", {"mode": "home", "deadline": "2020-01-01T00:00:00+00:00", "triggered_by": WINDOW}, AlarmControlPanelState.TRIGGERED),
+        ("triggered", {"mode": None, "deadline": "2020-01-01T00:00:00+00:00", "triggered_by": WINDOW}, AlarmControlPanelState.TRIGGERED),
+        # Verzögerung ohne lesbaren Modus (CORE-2): Eingangsverzögerung im Zweifel Alarm, Ausgangsverzögerung bei zwei Modi deaktiviert
+        ("pending", {"mode": None, "triggered_by": FRONT_DOOR}, AlarmControlPanelState.TRIGGERED),
+        ("arming", {"mode": "gibt_es_nicht"}, AlarmControlPanelState.DISARMED),
         # Unbekannter Zustand und Zustand "nicht verfügbar": deaktiviert, ohne Reste
         ("irgendwas", {}, AlarmControlPanelState.DISARMED),
         ("unavailable", {}, AlarmControlPanelState.DISARMED),
