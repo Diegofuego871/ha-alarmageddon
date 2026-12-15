@@ -125,7 +125,17 @@ for (const lang of ["de", "en"]) {
   const asked = (code) => g.frame.evaluate(new Function(`${code}; return new Promise((ok) => setTimeout(() => ok(parent.__calls.filter((c) => c.type === "alarmageddon/data").length), 600))`));
   const before = await asked("parent.__calls.length = 0; document.dispatchEvent(new Event('visibilitychange'))");
   check(`${lang}: Gegenprobe: eingehängt fragt das Panel beim Sichtbarwerden den Server ab`, before >= 1, String(before));
-  const after = await asked("const p = document.querySelector('alarmageddon-panel'); p.remove(); parent.__calls.length = 0; document.dispatchEvent(new Event('visibilitychange')); window.dispatchEvent(new Event('resize'))");
+  // Wie Home Assistant: dessen Zuhörer an pagehide (vor dem des Panels angemeldet) entfernt das Element zuerst; das Panel merkt trotzdem, wann es
+  // zuletzt zu sehen war (bis 2.17.3 tat das sein eigener Zuhörer an pagehide)
+  const seen = await g.frame.evaluate(() => {
+    localStorage.setItem("alarmageddon.seen", "1");
+    const p = document.querySelector("alarmageddon-panel");
+    p.remove();
+    window.dispatchEvent(new Event("pagehide"));
+    return { gone: !p.isConnected, fresh: Number(localStorage.getItem("alarmageddon.seen")) > Date.now() - 5000 };
+  });
+  check(`${lang}: beim Verlassen entfernt: der Zeitpunkt "zuletzt gesehen" ist gemerkt`, seen.gone && seen.fresh, JSON.stringify(seen));
+  const after = await asked("parent.__calls.length = 0; document.dispatchEvent(new Event('visibilitychange')); window.dispatchEvent(new Event('resize'))");
   check(`${lang}: entfernt: kein Abruf mehr beim Sichtbarwerden`, after === 0, String(after));
   check(`${lang}: entfernt: keine Fehler der Seite`, g.errors.length === 0, g.errors.join(" | "));
   await g.ctx.close();

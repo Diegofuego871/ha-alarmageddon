@@ -347,6 +347,9 @@ class AlarmageddonPanel extends HTMLElement {
     clearTimeout(this._retryTimer);
     clearTimeout(this._softTimer);
     this._softTimer = 0;
+    // Home Assistant entfernt das Element in seinem Zuhörer an pagehide, bevor der des Panels läuft: "zuletzt gesehen" darum hier, bevor die
+    // Zuhörer enden (Standardansicht nach AWAY_MS)
+    this._markSeen();
     this._life?.abort();
     clearTimeout(this._wzWaveTimer);
     this._wzWaveTimer = null;
