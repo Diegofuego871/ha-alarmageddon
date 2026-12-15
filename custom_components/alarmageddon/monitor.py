@@ -255,7 +255,7 @@ class MonitorEngine:
         for rule in rules:
             try:
                 self._start_rule(rule)
-            except (KeyError, ValueError, TypeError):
+            except Exception:  # noqa: BLE001 - wie bei den Routinen (1.63.0): jeder Fehler einer beschädigten Regel hält nur sie an, nie die übrigen
                 _LOGGER.warning("%s: monitoring rule '%s' is damaged and does not run", self.entry.title, rule.get("name"))
                 self.damaged.append(str(rule.get("id", "")))
         if any(x.get("kind") == "armed" for rule in rules for x in self._leaves(rule)):
@@ -305,13 +305,22 @@ class MonitorEngine:
             return []
 
     def _start_rule(self, rule: dict[str, Any]) -> None:
-        leaves = self._leaves(rule)
-        entities = sorted({x["entity_id"] for x in leaves if x["kind"] in DEVICE_KINDS})
-        if entities:
-            self._unsubs.append(async_track_state_change_event(self.hass, entities, partial(self._on_state, rule["id"])))
-        for edge in {t for x in leaves if x["kind"] == "time" for t in (x["from"], x["to"])}:
-            hour, minute = (int(x) for x in edge.split(":"))
-            self._unsubs.append(async_track_time_change(self.hass, partial(self._on_edge, rule["id"]), hour=hour, minute=minute, second=0))
+        # Zuhörer erst übernehmen, wenn alle angemeldet sind (Review 2026-12-14, SIDE-5): bis 2.17.x lief eine beschädigte Regel über den schon
+        # angemeldeten Zuhörer der Sensoren weiter, obwohl sie im Selbsttest als "läuft nicht" stand
+        unsubs: list[CALLBACK_TYPE] = []
+        try:
+            leaves = self._leaves(rule)
+            entities = sorted({x["entity_id"] for x in leaves if x["kind"] in DEVICE_KINDS})
+            if entities:
+                unsubs.append(async_track_state_change_event(self.hass, entities, partial(self._on_state, rule["id"])))
+            for edge in {t for x in leaves if x["kind"] == "time" for t in (x["from"], x["to"])}:
+                hour, minute = (int(x) for x in edge.split(":"))
+                unsubs.append(async_track_time_change(self.hass, partial(self._on_edge, rule["id"]), hour=hour, minute=minute, second=0))
+        except BaseException:
+            for unsub in unsubs:
+                unsub()
+            raise
+        self._unsubs.extend(unsubs)
 
     @callback
     def async_stop(self) -> None:

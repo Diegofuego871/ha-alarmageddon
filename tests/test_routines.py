@@ -714,3 +714,27 @@ async def test_a_damaged_routine_never_stops_the_alarm_system_from_loading(hass:
     await hass.async_block_till_done()
     assert state(hass) in (AlarmControlPanelState.ARMING, AlarmControlPanelState.ARMED_AWAY), state(hass)
     assert entry.runtime_data.controller.mode == "away"
+
+
+async def test_a_damaged_device_routine_never_runs_on_its_other_conditions(hass: HomeAssistant) -> None:
+    """
+    Review 2026-12-14, SIDE-5: ein ungültiges Zeitfenster (am Schema vorbei) macht die Routine "beschädigt, läuft nicht" (Selbsttest). Bis 2.17.x
+    war der Zuhörer des Schlosses davor schon angemeldet und schaltete die Anlage trotzdem.
+    """
+    hass.states.async_set(LOCK, "unlocked")
+    rule = _rule("away", _device(_is(LOCK, "locked"), _window("25:00", "26:00"), op="or"), unsafe=False)
+    entry = await setup_alarm(hass, exit_delay_away=0, routines=[rule])
+    assert entry.runtime_data.routines.damaged == ["r1"]
+    hass.states.async_set(LOCK, "locked")
+    await hass.async_block_till_done()
+    assert state(hass) == AlarmControlPanelState.DISARMED
+
+
+async def test_a_damaged_schedule_routine_never_runs_at_its_valid_time(hass: HomeAssistant, freezer) -> None:
+    """Ebenso im Zeitplan: die erste Uhrzeit war angemeldet, bevor die zweite (ungültig) warf."""
+    await _at(hass, freezer, MONDAY, 6, 0)
+    trigger = {"type": "schedule", "times": [{"time": "07:00", "days": [0]}, {"time": "25:00", "days": [0]}]}
+    entry = await setup_alarm(hass, exit_delay_away=0, routines=[_rule("away", trigger)])
+    assert entry.runtime_data.routines.damaged == ["r1"]
+    await _at(hass, freezer, MONDAY, 7, 0)
+    assert state(hass) == AlarmControlPanelState.DISARMED

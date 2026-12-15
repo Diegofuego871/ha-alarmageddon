@@ -282,33 +282,48 @@ class RoutineEngine:
             if not rule.get("enabled", True):
                 continue
             trigger = rule.get("trigger") or {}
+            # Zuhörer einer Routine erst übernehmen, wenn alle angemeldet sind (Review 2026-12-14, SIDE-5): bis 2.17.x schaltete eine beschädigte
+            # Routine über die schon angemeldeten weiter (Gerät vor einem ungültigen Zeitfenster, erste vor einer ungültigen Uhrzeit), obwohl
+            # sie im Selbsttest als "läuft nicht" stand
+            unsubs: list[CALLBACK_TYPE] = []
             try:
                 if trigger.get("type") == "schedule":
                     for item in trigger["times"]:
                         hour, minute = (int(x) for x in str(item["time"]).split(":"))
-                        self._unsubs.append(async_track_time_change(self.hass, partial(self._on_time, rule, item), hour=hour, minute=minute, second=0))
-                        self._tick_needed = True
+                        unsubs.append(async_track_time_change(self.hass, partial(self._on_time, rule, item), hour=hour, minute=minute, second=0))
+                    tick = bool(trigger["times"])
                 elif trigger.get("type") == "device":
-                    self._start_device(rule, trigger)
+                    tick = self._start_device(rule, trigger, unsubs)
+                else:
+                    tick = False
             except Exception:  # noqa: BLE001 - eine beschädigte Routine (1.63.0: jeder Fehler, nicht nur KeyError) hält die Anlage nie vom Laden ab
+                for unsub in unsubs:
+                    unsub()
+                self._last.pop(rule.get("id"), None)
                 _LOGGER.warning("%s: routine '%s' is damaged and does not run", self.entry.title, rule.get("name"))
                 self.damaged.append(str(rule.get("id", "")))
+                continue
+            self._unsubs.extend(unsubs)
+            self._tick_needed = self._tick_needed or tick
         if self._tick_needed:
             self._tick_prev = dt_util.as_local(dt_util.utcnow()).replace(second=0, microsecond=0)  # beim Start wird nichts nachgeholt
             self._unsubs.append(async_track_time_change(self.hass, self._on_tick, second=0))
 
-    def _start_device(self, rule: dict[str, Any], trigger: dict[str, Any]) -> None:
+    def _start_device(self, rule: dict[str, Any], trigger: dict[str, Any], unsubs: list[CALLBACK_TYPE]) -> bool:
+        """Meldet die Zuhörer in `unsubs` an (async_start übernimmt sie erst, wenn alle stehen); True, wenn die Minutenuhr gebraucht wird."""
         tree = trigger["tree"]
         leaves = tree_leaves(tree)
-        self._last[rule["id"]] = eval_tree(self.hass, tree, dt_util.utcnow()) is True  # beim Start gilt nichts als neu
+        start = eval_tree(self.hass, tree, dt_util.utcnow()) is True  # beim Start gilt nichts als neu
         entities = sorted({x["entity_id"] for x in leaves if x["kind"] in ("state", "event")})
         if entities:
-            self._unsubs.append(async_track_state_change_event(self.hass, entities, partial(self._on_state, rule)))
+            unsubs.append(async_track_state_change_event(self.hass, entities, partial(self._on_state, rule)))
         # Ein Zeitfenster ändert sich zu seinen Rändern: dort neu auswerten
-        for edge in {t for x in leaves if x["kind"] == "time" for t in (x["from"], x["to"])}:
+        edges = {t for x in leaves if x["kind"] == "time" for t in (x["from"], x["to"])}
+        for edge in edges:
             hour, minute = (int(x) for x in edge.split(":"))
-            self._unsubs.append(async_track_time_change(self.hass, partial(self._on_edge, rule), hour=hour, minute=minute, second=0))
-            self._tick_needed = True
+            unsubs.append(async_track_time_change(self.hass, partial(self._on_edge, rule), hour=hour, minute=minute, second=0))
+        self._last[rule["id"]] = start
+        return bool(edges)
 
     @callback
     def async_stop(self) -> None:

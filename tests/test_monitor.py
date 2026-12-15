@@ -559,6 +559,17 @@ async def test_a_failed_first_start_still_reads_the_store_later(hass: HomeAssist
     assert len(pushes) == 1 and pushes[0].data["title"].startswith("✅")
 
 
+async def test_a_damaged_rule_never_runs_on_its_other_conditions(hass: HomeAssistant) -> None:
+    """
+    Review 2026-12-14, SIDE-5: ein ungültiges Zeitfenster (am Schema vorbei) macht die Regel "beschädigt, läuft nicht" (Selbsttest). Bis 2.17.x war
+    der Zuhörer des Sensors davor schon angemeldet und meldete trotzdem.
+    """
+    entry, pushes = await _setup(hass, [_rule(_value(), {"kind": "time", "from": "25:00", "to": "26:00", "days": []}, op="or", hold=0)])
+    assert entry.runtime_data.monitor.damaged == ["m1"]
+    await set_temp(hass, "12")
+    assert not pushes
+
+
 async def test_deleted_rule_is_forgotten(hass: HomeAssistant) -> None:
     entry, pushes = await _setup(hass, [_rule(_value(), hold=0)])
     await set_temp(hass, "12")

@@ -2936,6 +2936,15 @@ MUTATIONS = [
     ("Review 2026-12-14 R2: Überwachung: der Vermerk \"Ablage gelesen\" steht schon vor dem Lesen", "monitor.py",
      "hass.data.setdefault(DATA_MONITOR, {}).get(entry.entry_id, {})", "hass.data.setdefault(DATA_MONITOR, {}).setdefault(entry.entry_id, {})",
      "tests/test_monitor.py -k failed_first_start"),
+    ("Review 2026-12-14 R2: beschädigte Routine schaltet über einen schon angemeldeten Zuhörer weiter", "routines.py",
+     '                for unsub in unsubs:\n                    unsub()\n                self._last.pop(rule.get("id"), None)\n',
+     "                self._unsubs.extend(unsubs)\n", "tests/test_routines.py -k damaged_device_routine_never_runs"),
+    ("Review 2026-12-14 R2: beschädigte Routine im Zeitplan läuft zur gültigen Uhrzeit", "routines.py",
+     '                for unsub in unsubs:\n                    unsub()\n                self._last.pop(rule.get("id"), None)\n',
+     "                self._unsubs.extend(unsubs)\n", "tests/test_routines.py -k damaged_schedule_routine_never_runs"),
+    ("Review 2026-12-14 R2: beschädigte Regel der Überwachung meldet über einen schon angemeldeten Zuhörer", "monitor.py",
+     "        except BaseException:\n            for unsub in unsubs:\n                unsub()\n            raise\n",
+     "        except BaseException:\n            self._unsubs.extend(unsubs)\n            raise\n", "tests/test_monitor.py -k damaged_rule_never_runs"),
 ]
 
 
