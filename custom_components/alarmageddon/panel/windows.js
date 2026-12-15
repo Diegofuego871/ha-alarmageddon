@@ -8,7 +8,9 @@ export const EDGE = 7; // Griffzone an Rand und Ecke in Pixeln
 export const MIN = { w: 320, h: 240 }; // kleiner wird kein Fenster
 export const MARGIN = 8; // Abstand zum Bildschirmrand
 
-const GRAB = "h3.ag-ttl, .ag-pop-head, .ag-side-head, .ag-rp-head"; // was sich als Titel greifen lässt
+// Was sich als Titel greifen lässt: der Titel mit Kachel (iconTitle), die Kopfzeile der Schritt-Editoren (.ag-sys-top), des Sensor-Blatts, der Listen
+// mit Suche, der Sensoransicht und der Protokolle (.ag-sv-head), der Wiedergabe und von "Voreinstellungen anwenden"
+const GRAB = "h3.ag-ttl, .ag-dlg-body > h3, .ag-dlg-body > .ag-sys-top, .ag-papply-head, .ag-pop-head, .ag-side-head, .ag-sv-head, .ag-rp-head";
 const NOT_GRAB = "button, a, input, select, textarea, label, .ag-seg, [contenteditable]";
 
 // Rand oder Ecke unter dem Zeiger, sonst "" (n, s, e, w, ne, nw, se, sw)

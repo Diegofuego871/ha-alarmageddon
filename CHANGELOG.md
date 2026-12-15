@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- **Every window can be moved by its title** (report of the user): the step editors of the actions and of the notifications, the sensor view, the logs of the HealthCheck services and the reception check and "Apply defaults" did not take the grip at their title; now they do, and dragging never selects the title text. Buttons and fields in the title stay buttons and fields.
 - **Resizing a window with the mouse no longer leaves a distorted map or chart** (report of the user): the map in "Edit 3D model" and other content that draws to its size now redraws right away while the edge is dragged, not only after scrolling or zooming.
 
 ## [2.19.0] - 2026-12-15

@@ -11,6 +11,7 @@ die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
 ### Behoben
 
+- **Jedes Fenster lässt sich am Titel verschieben** (Meldung des Nutzers): die Schritt-Editoren der Aktionen und der Meldungen, die Sensoransicht, die Protokolle der HealthCheck-Dienste und der Empfangsprüfung und "Voreinstellungen anwenden" nahmen den Griff am Titel nicht an; jetzt tun sie es, und beim Ziehen wird nie der Text des Titels markiert. Knöpfe und Felder im Titel bleiben Knöpfe und Felder.
 - **Ein mit der Maus in der Grösse geändertes Fenster lässt keine verzerrte Karte oder Grafik mehr stehen** (Meldung des Nutzers): die Karte in "3D-Modell bearbeiten" und anderer Inhalt, der nach seiner Grösse zeichnet, zeichnet schon beim Ziehen des Randes neu, nicht erst nach Scrollen oder Zoomen.
 
 ## [2.19.0] - 2026-12-15

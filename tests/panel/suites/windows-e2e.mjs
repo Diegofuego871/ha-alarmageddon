@@ -118,6 +118,56 @@ for (const lang of ["de", "en"]) {
   check(`${lang}: keine Fehler der Seite`, s.errors.length === 0, s.errors.join(" | "));
   await s.ctx.close();
 
+  // Fenster, deren Titel keine Symbolkachel von iconTitle ist (Meldung des Nutzers 2026-12-15: Schritt-Editor der Aktionen, Fenster einer Meldung): auch
+  // dort greift der Titel
+  const s4 = await open(browser, { lang, tab: "config", size: { width: 1400, height: 900 } });
+  await s4.waitFor("return !!r.host._system()", 15000);
+  await s4.tap('[data-sub="actions"]');
+  await s4.waitFor("return r.querySelectorAll('.ag-wf-step').length === 5", 8000);
+  await s4.tap('.ag-wf-step[data-index="2"] [data-wf="edit"]');
+  await s4.waitFor("return r.getElementById('ag-step').open && !!r.querySelector('#ag-step .ag-sys-top h3')", 8000);
+  const e0 = await rect(s4, "ag-step");
+  const et = await s4.ev("const q = r.querySelector('#ag-step .ag-sys-top h3').getBoundingClientRect(); return [q.left + q.width / 2, q.top + q.height / 2]");
+  await drag(s4, et, [et[0] + 90, et[1] + 70]);
+  const e1 = await rect(s4, "ag-step");
+  const ex = moved(e0, 90, 70, 1400, 900);
+  check(`${lang}: der Schritt-Editor der Aktionen lässt sich am Titel verschieben`, Math.abs(e1.left - ex.left) <= 2 && Math.abs(e1.top - ex.top) <= 2, J([e0, e1, ex]));
+  check(`${lang}: dabei wird kein Text des Titels markiert`, await s4.ev("return String(r.getSelection ? r.getSelection() : document.getSelection()).trim() === ''"));
+  await s4.ev("r.getElementById('ag-step').close(); return 1");
+  await s4.tap('[data-sub="notify"]');
+  await s4.waitFor("return !!r.querySelector('.ag-ntk[data-ntk=\"battery_low\"]:not([data-mode]) [data-nt=\"edit\"]')", 8000);
+  await s4.tap('.ag-ntk[data-ntk="battery_low"]:not([data-mode]) [data-nt="edit"]');
+  await s4.waitFor("return r.getElementById('ag-ntkind').open && !!r.querySelector('#ag-ntkind .ag-sys-top h3')", 8000);
+  const n0 = await rect(s4, "ag-ntkind");
+  const nt = await s4.ev("const q = r.querySelector('#ag-ntkind .ag-sys-top h3').getBoundingClientRect(); return [q.left + q.width / 2, q.top + q.height / 2]");
+  await drag(s4, nt, [nt[0] - 70, nt[1] + 50]);
+  const n1 = await rect(s4, "ag-ntkind");
+  const nx = moved(n0, -70, 50, 1400, 900);
+  check(`${lang}: das Fenster einer Meldung lässt sich am Titel verschieben`, Math.abs(n1.left - nx.left) <= 2 && Math.abs(n1.top - nx.top) <= 2, J([n0, n1, nx]));
+  await drag(s4, [n1.left + 2, n1.top + n1.height / 2], [n1.left - 120, n1.top + n1.height / 2]);
+  const n2 = await rect(s4, "ag-ntkind");
+  check(`${lang}: und am linken Rand breiter ziehen`, n2.width > n1.width + 100 && Math.abs(n2.left + n2.width - (n1.left + n1.width)) <= 2, J([n1, n2]));
+  check(`${lang}: keine Fehler der Seite (Editoren)`, s4.errors.length === 0, s4.errors.join(" | "));
+  await s4.ctx.close();
+  // Protokoll eines HealthCheck-Dienstes (Meldung des Nutzers 2026-12-15): Kopf .ag-sv-head greift, die Knöpfe darin bleiben Knöpfe
+  const s5 = await open(browser, { lang, tab: "config", prefs: { sub: "system" }, query: "&hc=sample", size: { width: 1400, height: 900 } });
+  await s5.waitFor("return !!r.querySelector('.ag-hcsum [data-hc=\"open\"]')", 15000);
+  await s5.tap('.ag-hcsum [data-hc="open"]');
+  await s5.waitFor("return r.getElementById('ag-hclist').open && !!r.querySelector('#ag-hclist [data-hc=\"log\"]')", 8000);
+  await s5.tap('#ag-hclist [data-hc="log"]');
+  await s5.waitFor("return r.getElementById('ag-hclog').open && !!r.querySelector('#ag-hclog .ag-sv-head')", 8000);
+  const h0 = await rect(s5, "ag-hclog");
+  const ht = await s5.ev("const q = r.querySelector('#ag-hclog .ag-sv-head .ag-sv-ttl').getBoundingClientRect(); return [q.left + 10, q.bottom - 4]");
+  await drag(s5, ht, [ht[0] + 60, ht[1] + 40]);
+  const h1 = await rect(s5, "ag-hclog");
+  const hx = moved(h0, 60, 40, 1400, 900);
+  check(`${lang}: das Protokoll eines HealthCheck-Dienstes lässt sich am Kopf verschieben`, Math.abs(h1.left - hx.left) <= 2 && Math.abs(h1.top - hx.top) <= 2, J([h0, h1, hx]));
+  const pen = await s5.ev("const b = r.querySelector('#ag-hclog .ag-hl-acts [data-sv=\"edit\"]'); const q = b.getBoundingClientRect(); return [q.left + q.width / 2, q.top + q.height / 2]");
+  await s5.page.mouse.click(pen[0], pen[1]);
+  check(`${lang}: ein Knopf im Kopf bleibt ein Knopf (der Stift öffnet das Formular)`, await s5.waitFor("return r.getElementById('ag-hcform').open", 5000));
+  check(`${lang}: keine Fehler der Seite (Protokoll)`, s5.errors.length === 0, s5.errors.join(" | "));
+  await s5.ctx.close();
+
   // Handy: nichts davon, auch nicht mit der Maus
   const m = await open(browser, { mobile: true, lang });
   await m.waitFor("return !!r.host._system()", 15000);
