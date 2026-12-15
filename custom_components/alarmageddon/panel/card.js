@@ -7,6 +7,7 @@ const V = new URL(import.meta.url).search;
 const { pickLang, translate } = await import(`./strings.js${V}`);
 const { CSS } = await import(`./styles.js${V}`);
 const { ic, esc, txt, MODE_ICON, MODE_KEY, ARMED, GONE } = await import(`./common.js${V}`);
+const { installSeg } = await import(`./seg.js${V}`);
 
 const FEATURE = { home: 1, away: 2, night: 4 }; // AlarmControlPanelEntityFeature
 const ARM_SERVICE = { home: "alarm_arm_home", away: "alarm_arm_away", night: "alarm_arm_night" };
@@ -48,7 +49,7 @@ class AlarmageddonCardBase extends HTMLElement {
     this._config = null;
     this._hass = null;
     this._sig = "";
-    this._seg = null;
+    this._segCtl = null;
     this._root.innerHTML = `<style>${CSS}${CARD_CSS}</style><div class="ag-card-wrap"></div>`;
     this._wrap = this._root.querySelector(".ag-card-wrap");
     this._root.addEventListener("click", (ev) => this._onClick(ev));
@@ -81,21 +82,20 @@ class AlarmageddonCardBase extends HTMLElement {
 
   connectedCallback() {
     this._tick = setInterval(() => this._countdowns(), 1000);
-    // Erst jetzt hat die Karte eine Grösse: neu zeichnen (die Kapsel braucht die Breite der Knöpfe) und bei jeder Änderung der Breite nachführen
+    // Kapsel der Modusleiste wie im Panel und in der Plan-Karte (seg.js, 2.18.0, Entscheid des Nutzers 2026-12-15, Review PSHELL-12): sie gleitet,
+    // lässt sich mit dem Finger greifen und federt nach; nie eine zweite Fassung. Der Baustein folgt jeder Grössenänderung selbst
+    this._segCtl?.stop();
+    this._segCtl = installSeg(this, this._root);
+    // Erst jetzt hat die Karte eine Grösse: neu zeichnen (die Kapsel braucht die Breite der Knöpfe)
     this._last = "";
     if (this._hass) this._render();
-    this._ro = new ResizeObserver(() => {
-      if (this._root.querySelector(".ag-seg")?.offsetWidth) {
-        this._seg = null;
-        this._placePill();
-      }
-    });
-    this._ro.observe(this._wrap);
+    this._segSync(true);
   }
 
   disconnectedCallback() {
     clearInterval(this._tick);
-    this._ro?.disconnect();
+    this._segCtl?.stop();
+    this._segCtl = null;
   }
 
   getCardSize() {
@@ -151,37 +151,7 @@ class AlarmageddonCardBase extends HTMLElement {
     if (this._last === html) return;
     this._last = html;
     this._wrap.innerHTML = html;
-    this._placePill();
-  }
-
-  // Die gewählte Fläche der Modusleiste gleitet zum neuen Knopf (wie im Panel); beim ersten Zeichnen steht sie sofort richtig
-  _placePill() {
-    const bar = this._root.querySelector(".ag-seg");
-    const on = bar?.querySelector(":scope > button.on");
-    if (!bar || !on || !bar.offsetWidth) {
-      this._seg = null;
-      return;
-    }
-    const rect = { x: on.offsetLeft, y: on.offsetTop, w: on.offsetWidth, h: on.offsetHeight };
-    bar.querySelector(":scope > .ag-pill")?.remove();
-    const pill = this.ownerDocument.createElement("i");
-    pill.className = "ag-pill";
-    pill.setAttribute("aria-hidden", "true");
-    bar.appendChild(pill);
-    const apply = (r) => {
-      pill.style.width = `${r.w}px`;
-      pill.style.height = `${r.h}px`;
-      pill.style.transform = `translate(${r.x}px, ${r.y}px)`;
-    };
-    const from = this._seg;
-    const still = !from || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-    pill.style.transition = "none";
-    apply(from || rect);
-    void pill.offsetWidth;
-    pill.style.transition = "";
-    if (!still) pill.classList.add("go");
-    apply(rect);
-    this._seg = rect;
+    this._segSync?.();
   }
 
   // ----- Code abfragen (wie im Panel: ein Fenster, die Prüfung macht Home Assistant) -----
@@ -376,7 +346,7 @@ class AlarmageddonCard extends AlarmageddonCardBase {
     }
     // Die Kapsel wechselt sofort; scheitert der Aufruf, steht sie danach wieder nach dem echten Zustand
     for (const b of this._root.querySelectorAll(".ag-seg > button")) b.classList.toggle("on", b === el);
-    this._placePill();
+    this._segSync?.();
     try {
       await call();
     } catch (err) {

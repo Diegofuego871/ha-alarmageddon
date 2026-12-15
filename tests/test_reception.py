@@ -118,7 +118,10 @@ def test_zha_comes_directly_from_the_device_and_bluetooth_wins_over_it_only_when
     zha.async_get_zha_device_proxy = lambda _hass, _id: SimpleNamespace(device=SimpleNamespace(lqi=None, rssi=-70))
     assert reception.live_signal(hass, device) == {"kind": "dbm", "value": -70}
     zha.async_get_zha_device_proxy = lambda _hass, _id: SimpleNamespace(device=SimpleNamespace(lqi=0, rssi=0))  # kein Messwert
-    assert reception.live_signal(hass, device) is None or reception.live_signal(hass, device)["value"] is not None
+    assert reception.live_signal(hass, device) is None
+    # LQI 0 ist kein Messwert (2.18.0, Entscheid des Nutzers): gilt der RSSI, wenn es einen gibt
+    zha.async_get_zha_device_proxy = lambda _hass, _id: SimpleNamespace(device=SimpleNamespace(lqi=0, rssi=-70))
+    assert reception.live_signal(hass, device) == {"kind": "dbm", "value": -70}
 
 
 def test_a_failing_zha_interface_leaves_the_value_empty_and_never_raises(hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch) -> None:

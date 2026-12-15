@@ -52,7 +52,8 @@ BLE_MIN = -127  # "kein Wert" in Home Assistant
 BLE_STAMPS_TTL_S = 5.0
 # Plausible Werte; alles andere ist ein Messfehler (zum Beispiel 0 dBm oder 127 dBm)
 DBM_RANGE = (-130.0, -1.0)
-LQI_RANGE = (0.0, 255.0)
+# LQI 0 meldet ZHA, wenn es keinen Wert hat: kein Messwert wie 0 dBm (2.18.0, Entscheid des Nutzers 2026-12-15, Review T2-8d)
+LQI_RANGE = (1.0, 255.0)
 
 SAMPLE_INTERVAL = timedelta(seconds=60)
 BLOCK_SECONDS = 300

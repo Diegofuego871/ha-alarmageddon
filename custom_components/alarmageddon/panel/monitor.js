@@ -349,7 +349,9 @@ export class MonitorUi {
         await h._hass.callWS({ type: "alarmageddon/test_monitor_step", entry_id: s.entry_id, kind: zone, step: clone(step), rule_id: rule.id, rule_name: rule.name });
         h._toast(this._t("monStepTested"));
       } catch (err) {
-        h._toast(this._t("monStepTestFail", { message: errText(err) }));
+        // Der Server nennt bei einem Gerät nur eine Kennung ("timeout", Übersetzungsschlüssel, Art), nie seinen Text (2.18.0, Review WS-10)
+        const key = err?.code === "failed" ? (errText(err) === "timeout" ? "monStepTestTimeout" : "monStepTestDevice") : "monStepTestFail";
+        h._toast(this._t(key, { message: errText(err) }));
       }
     }, paint);
   }

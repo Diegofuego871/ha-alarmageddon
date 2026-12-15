@@ -2580,6 +2580,8 @@ class AlarmageddonPanel extends HTMLElement {
         const open = this._blocking(s, mode).map((id) => this._name(id));
         return this._t(open.length ? "errNotReadyOpen" : "errNotReady", { sensors: gone.join(", ") || "?", open: open.join(", ") });
       }
+      // Ein Gerät oder Dienst hat beim Schalten versagt: der Server nennt nur eine Kennung, nie den Text des Geräts (2.18.0, Review WS-10)
+      case "failed": return errText(err) === "timeout" ? this._t("errDeviceTimeout") : this._t("errDeviceFailed", { message: errText(err) });
       default: return this._t("errGeneric", { message: errText(err) });
     }
   }
