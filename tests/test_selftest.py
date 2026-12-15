@@ -362,6 +362,41 @@ async def test_a_part_that_does_not_start_is_recorded_and_clears_on_the_next_sta
     assert [p for p in selftest(hass).problems() if p["code"] == "start_failed"] == []
 
 
+def _start_parts() -> list[str]:
+    """Jeder Teil, den __init__.py beim Start an _isolated übergibt (fünftes Argument nach dem Text)."""
+    import re
+    from pathlib import Path
+
+    source = (Path(st.__file__).parent / "__init__.py").read_text(encoding="utf-8")
+    return sorted(set(re.findall(r'_isolated\(entry, [^\n]*?, "[^"]*", "([a-z_]+)", hass\)', source)))
+
+
+def test_every_start_part_has_a_name_in_panel_push_and_repairs() -> None:
+    """Review 2026-12-14 STATIC-3: Empfängergruppen und Empfangsprüfung hatten keinen Namen; Push und Reparaturen zeigten die Kennung."""
+    from pathlib import Path
+
+    from custom_components.alarmageddon.notify import TEXTS
+
+    parts = _start_parts()
+    assert {"monitor", "recipient_groups", "delivery"} <= set(parts)
+    strings = (Path(st.__file__).parent / "panel" / "strings.js").read_text(encoding="utf-8")
+    for part in parts:
+        assert strings.count(f"    stPart_{part}: ") == 2, part  # Englisch und Deutsch
+        for lang in ("en", "de"):
+            assert f"st_part_{part}" in TEXTS[lang], (lang, part)
+
+
+async def test_a_part_that_did_not_start_is_named_in_push_and_repairs(hass: HomeAssistant) -> None:
+    await setup_alarm(hass)
+    line = selftest(hass).line({"code": "start_failed", "part": "delivery", "entry_id": None})
+    assert "delivery" not in line and "reception check" in line
+    hass.config.language = "de"
+    line = selftest(hass).line({"code": "start_failed", "part": "recipient_groups", "entry_id": None})
+    assert "recipient_groups" not in line and "Empfängergruppen" in line
+    # Ein unbekannter Teil behält seine Kennung, nie eine leere Klammer
+    assert "(neu_teil)" in selftest(hass).line({"code": "start_failed", "part": "neu_teil", "entry_id": None})
+
+
 async def test_a_failing_automatic_backup_is_recorded(hass: HomeAssistant, monkeypatch) -> None:
     from custom_components.alarmageddon import backup
 

@@ -430,6 +430,15 @@ def check_groups(hass: HomeAssistant, cfg: dict[str, Any], now: datetime, checke
     return list(c.items.values())
 
 
+def _part_name(hass: HomeAssistant, part: Any) -> str:
+    """Name eines Teils beim Start in der Sprache von Home Assistant; ein unbekannter Teil behält seine Kennung (lieber unschön als leer)."""
+    from .notify import TEXTS, language  # noqa: PLC0415 - notify meldet sich selbst beim Selbsttest (Kreis vermeiden)
+
+    if not part:
+        return ""
+    return TEXTS[language(hass)].get(f"st_part_{part}", str(part))
+
+
 def _short_time(hass: HomeAssistant, value: Any) -> str:
     """Eine ISO-Zeit kurz in Ortszeit ("1. Nov., 10:00") für die Zeile eines Befunds; Unbrauchbares bleibt leer."""
     stamp = dt_util.parse_datetime(value) if isinstance(value, str) else None
@@ -821,7 +830,7 @@ class SelfTest:
         entity = problem.get("entity_id")
         name = notify_name(self.hass, entity) if entity else str(problem.get("name") or problem.get("subject") or "")
         return text(self.hass, f"st_{key}", system=self._system(problem.get("entry_id")), name=name, service=problem.get("service") or "",
-                    label=problem.get("label") or "", part=problem.get("part") or "", device=str(problem.get("service") or "").removeprefix("notify.mobile_app_"),
+                    label=problem.get("label") or "", part=_part_name(self.hass, problem.get("part")), device=str(problem.get("service") or "").removeprefix("notify.mobile_app_"),
                     since=_short_time(self.hass, problem.get("since")))
 
     def _lines(self, problems: list[dict[str, Any]]) -> str:
