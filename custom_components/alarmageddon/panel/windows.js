@@ -64,10 +64,18 @@ export function installWindows(host, root) {
     }
     return false;
   };
-  const apply = (dlg, box) => {
+  // Was im Fenster nach seiner Grösse zeichnet (Karte des 3D-Fensters, Grafiken), hört auf "resize" des Fensters: nach jeder Änderung der Grösse
+  // einmal je Bild auslösen (Meldung des Nutzers 2026-12-15: die Karte blieb verzerrt, bis man scrollte oder zoomte)
+  let sizeRaf = 0;
+  const announce = () => {
+    if (sizeRaf) return;
+    sizeRaf = win.requestAnimationFrame(() => { sizeRaf = 0; win.dispatchEvent(new win.Event("resize")); });
+  };
+  const apply = (dlg, box, sized) => {
     Object.assign(dlg.style, { margin: "0", left: `${box.left}px`, top: `${box.top}px`, width: `${box.width}px`, maxWidth: `${box.width}px`,
       height: `${box.height}px`, maxHeight: `${box.height}px` });
     dlg._agWin = true;
+    if (sized) announce();
   };
   const onDown = (ev) => {
     if (ev.pointerType !== "mouse" || ev.button !== 0 || !active()) return;
@@ -98,7 +106,7 @@ export function installWindows(host, root) {
         host.ownerDocument.body.style.userSelect = "none";
       }
       const box = drag.mode === "move" ? moved(drag.start, dx, dy, win.innerWidth, win.innerHeight) : resized(drag.start, drag.mode, dx, dy, win.innerWidth, win.innerHeight);
-      apply(drag.dlg, box);
+      apply(drag.dlg, box, drag.mode !== "move");
       return;
     }
     if (ev.pointerType !== "mouse" || !active()) return;
@@ -113,6 +121,7 @@ export function installWindows(host, root) {
     if (!drag || ev.pointerId !== drag.id) return;
     drag.dlg.classList.remove("ag-winmoving");
     host.ownerDocument.body.style.userSelect = "";
+    if (drag.began && drag.mode !== "move") announce();
     drag = null;
   };
   // Nach dem Schliessen gilt wieder die Standardgrösse (nichts wird gemerkt)
@@ -134,6 +143,7 @@ export function installWindows(host, root) {
       win.removeEventListener("pointerup", onUp);
       win.removeEventListener("pointercancel", onUp);
       root.removeEventListener("close", onClose, true);
+      win.cancelAnimationFrame(sizeRaf);
       drag = null;
     },
   };

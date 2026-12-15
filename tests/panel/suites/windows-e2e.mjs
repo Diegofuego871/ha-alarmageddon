@@ -93,6 +93,28 @@ for (const lang of ["de", "en"]) {
   const p3 = await rect(s, "ag-planedit");
   const inner = await s.ev("const c = r.host._content.getBoundingClientRect(); const cs = getComputedStyle(r.host._content); return Math.round(c.width - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight))");
   check(`${lang}: wieder geöffnet ist "Plan bearbeiten" wieder so breit wie der Inhalt`, Math.abs(p3.width - Math.min(inner, 1300 - 32)) <= 2, J([p3, inner]));
+  // "3D-Modell bearbeiten": die Karte zeichnet nach ihrer Grösse; nach dem Ziehen eines Randes stimmt sie sofort (Meldung des Nutzers 2026-12-15: verzerrt,
+  // bis man scrollte oder zoomte). Pixelgrösse der Zeichenfläche = angezeigte Grösse × devicePixelRatio
+  await s.ev("r.getElementById('ag-planedit').close(); return 1");
+  await s.waitFor("return !r.getElementById('ag-planedit').open");
+  const s3 = await open(browser, { lang, query: "&plan=sample&plan3d=1", size: { width: 1400, height: 950 } });
+  await s3.waitFor("return !!r.querySelector('[data-list-layout=\"plan\"]')", 15000);
+  await s3.tap('[data-list-layout="plan"]');
+  await s3.waitFor("return !!r.querySelector('[data-pv=\"edit\"]')", 8000);
+  await s3.tap('[data-pv="edit"]');
+  await s3.waitFor("return r.getElementById('ag-planedit').open && !!r.querySelector('[data-pe=\"side-tab\"][data-tab=\"image\"]')", 8000);
+  await s3.tap('[data-pe="side-tab"][data-tab="image"]');
+  await s3.waitFor("return !!r.querySelector('[data-pe=\"m3-open\"]')", 8000);
+  await s3.tap('[data-pe="m3-open"]');
+  await s3.waitFor("return !!r.querySelector('#ag-pl3d[open] canvas.ag-p3-map') && r.host.plan3dEdit.geoState()==='ready'", 20000);
+  const q0 = await rect(s3, "ag-pl3d");
+  await drag(s3, [q0.left + q0.width - 2, q0.top + q0.height - 2], [q0.left + q0.width - 260, q0.top + q0.height - 160]);
+  await s3.page.waitForTimeout(250);
+  const q1 = await rect(s3, "ag-pl3d");
+  const cv = await s3.ev("const c = r.querySelector('#ag-pl3d canvas.ag-p3-map'); const b = c.getBoundingClientRect(); const d = Math.min(2, devicePixelRatio || 1); return { w: c.width, h: c.height, cw: Math.round(b.width * d), ch: Math.round(b.height * d) }");
+  check(`${lang}: "3D-Modell bearbeiten" kleiner gezogen: die Karte zeichnet sofort in ihrer neuen Grösse (nicht verzerrt)`, q1.width < q0.width - 200 && Math.abs(cv.w - cv.cw) <= 2 && Math.abs(cv.h - cv.ch) <= 2, J([q0, q1, cv]));
+  check(`${lang}: keine Fehler der Seite (3D)`, s3.errors.length === 0, s3.errors.join(" | "));
+  await s3.ctx.close();
   check(`${lang}: keine Fehler der Seite`, s.errors.length === 0, s.errors.join(" | "));
   await s.ctx.close();
 

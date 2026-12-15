@@ -7,6 +7,12 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [2.19.1] - 2026-12-15
+
+### Behoben
+
+- **Ein mit der Maus in der Grösse geändertes Fenster lässt keine verzerrte Karte oder Grafik mehr stehen** (Meldung des Nutzers): die Karte in "3D-Modell bearbeiten" und anderer Inhalt, der nach seiner Grösse zeichnet, zeichnet schon beim Ziehen des Randes neu, nicht erst nach Scrollen oder Zoomen.
+
 ## [2.19.0] - 2026-12-15
 
 ### Hinzugefügt
@@ -4428,6 +4434,7 @@ Erste Vorabversion: der Kern der Alarmanlage mit Unterstützung für Apple HomeK
 - **Neustart:** Zustand, Verzögerungen und Alarm laufen nach einem Neustart oder beim Ändern der Optionen weiter. Eine Eingangsverzögerung, die während des Neustarts abgelaufen ist, wird zum Alarm. Ein Sensor, der aus "nicht verfügbar" als offen zurückkommt, löst nicht aus.
 - **Sprachen:** Englisch und Deutsch.
 
+[2.19.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.19.1
 [2.19.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.19.0
 [2.18.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.18.1
 [2.17.3]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.17.3
