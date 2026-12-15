@@ -74,7 +74,8 @@ class PanelFilesView(HomeAssistantView):
         if not await hass.async_add_executor_job(path.is_file):
             raise web.HTTPNotFound
         headers = {"Cache-Control": "no-cache", "Vary": "Accept-Encoding"}
-        if not _accepts_gzip(request.headers.get(hdrs.ACCEPT_ENCODING, "")):
+        # Teilanfragen (Range) bedient web.FileResponse wie bisher: gepackt gäbe es nur die ganze Datei
+        if hdrs.RANGE in request.headers or not _accepts_gzip(request.headers.get(hdrs.ACCEPT_ENCODING, "")):
             return web.FileResponse(path, headers=headers)
         # Komprimiert (Review 2026-12-14, PSHELL-4): die Dateien sind zusammen rund 2,75 MB, gepackt etwa 780 KB. Gepackt und gelesen wird im Executor.
         packed = await hass.async_add_executor_job(self._pack, name, path)

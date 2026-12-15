@@ -2908,6 +2908,8 @@ MUTATIONS = [
      "tests/test_panel_preload.py -k packed_again"),
     ("Review 2026-12-14: Panel-Dateien: gzip auch, wenn der Browser es mit q=0 ablehnt", "panel.py",
      "            return quality[token] > 0", "            return True", "tests/test_panel_preload.py -k accepts_gzip_gets_it"),
+    ("Review 2026-12-14: Panel-Dateien: eine Teilanfrage (Range) bekommt die ganze gepackte Datei", "panel.py",
+     "        if hdrs.RANGE in request.headers or not _accepts_gzip(", "        if not _accepts_gzip(", "tests/test_panel_preload.py -k compressed"),
 ]
 
 

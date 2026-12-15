@@ -120,6 +120,8 @@ async def test_panel_files_go_out_compressed_when_the_browser_accepts_it(hass, h
         assert plain.status == 200 and "Content-Encoding" not in plain.headers and await plain.read() == raw, name
         refused = await client.get(f"/alarmageddon_panel/{name}?v=1", headers={"Accept-Encoding": "gzip;q=0"})
         assert "Content-Encoding" not in refused.headers, name
+        part = await client.get(f"/alarmageddon_panel/{name}?v=1", headers={"Accept-Encoding": "gzip", "Range": "bytes=0-9"})
+        assert part.status == 206 and await part.read() == raw[:10], name  # Teilanfragen wie bisher
 
 
 @pytest.mark.parametrize(("header", "expected"), [
