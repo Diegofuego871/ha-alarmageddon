@@ -21,6 +21,8 @@ Ausgelagert aus `CLAUDE.md` (Review 2026-12-14, DOCS-1), Wortlaut unverändert. 
   `integration`, `marketplace`; Lizenz MIT). Die HACS-Action prüft das mit.
 - Actions `validate.yml` (HACS-Action und hassfest) und `tests.yml` müssen
   grün sein; Actions mit fester Commit-Version.
+- Docker-Images der Prüfungen (HACS-Action, hassfest) laufen mit festem Digest direkt in `validate.yml` (Review 2026-12-14, DOCS-14), nie
+  über ein Tag wie `main` oder `latest`; nachführen mit dem Digest aus der Registry, danach die CI ansehen (`tests/test_workflows.py`).
 - Releases als GitHub-Release mit Tag (siehe "Git und Releases" in `CLAUDE.md`).
 
 ## Quality Scale (seit 1.183.1, Wunsch des Nutzers 2026-12-08)

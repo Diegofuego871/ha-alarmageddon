@@ -170,6 +170,9 @@ bei ihrem Titel (etwa "Ladeanzeige bei Grafiken"); `grep -rn "Titel" CLAUDE.md d
   Branch, nach `main` bringen und den Branch löschen. Lehnt GitHub den Push
   auf `main` ab, über einen PR mergen und den Branch danach löschen. Remote-
   Branches löschen kann die Session nicht (403): dann den Nutzer bitten.
+- `main` bekommt täglich einen Commit des Workflows `badge-installs.yml` (`badges/installs.json`, "Badge: active installs"; Review 2026-12-14,
+  DOCS-13): vor einem Push darum `git pull --rebase`; lehnt GitHub den Push nur deswegen ab, genügt das, ein PR ist dafür nicht nötig. Der
+  Workflow startet nach seinem Push Tests und Prüfungen selbst, auch dieser Commit hat also eine CI; Ziel eines Release ist ein Commit mit grüner CI.
 - Tags und Releases legt der Nutzer selbst an, immer mit Ziel `main`
   (Sessions können keine Tags pushen). Ob ein Tag existiert, prüft Claude auf
   GitHub unmittelbar vor jedem Push: Tags und Releases, mit und ohne
