@@ -7,7 +7,46 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [2.18.0] - 2026-12-15
+
+Offene Punkte des Code-Reviews vom 2026-12-14 (Bericht `docs/REVIEW-2026-12-14.md`), wie entschieden, und zwei Wünsche zum 3D-Modell. Enthält die Änderungen aus 2.17.4.
+
+### Hinzugefügt
+
+- **Neue Art "Block" im 3D-Modell** für Möbel und Schränke: heller Holzton mit eigener Höhe (ohne Angabe 90 cm). Unter "Art" für eine gezeichnete Wand, ein erkanntes Stück oder einen markierten Bereich "Block" wählen; keine Öffnung, die du einsetzt, schneidet ihn.
+- **Die Leiste der Modi der Bedienteil-Karte** im Dashboard verhält sich wie im Panel: die Kapsel gleitet, lässt sich mit dem Finger greifen und zu einem anderen Modus ziehen.
+
+### Geändert
+
+- **Gezeichnete Wände im 3D-Modell dürfen bis 200 Einheiten dick sein** (bisher 40), um einen Schrank oder Block mit einer Wand abzudecken.
+- **Die Überwachung schaltet nie eine Sirene:** die Geräteliste von "Gerät schalten" bietet keine an, ein neuer oder geänderter Schritt damit wird abgelehnt, ein älterer Schritt mit Sirene wird übersprungen.
+- **Ein Neustart in der Eingangsverzögerung mit beschädigtem gespeichertem Modus endet im Alarm** statt still deaktiviert; die Ausgangsverzögerung läuft weiter, wenn nur ein Modus eingeschaltet ist. Ein nach dem Neustart wiederhergestellter Alarm dauert immer bis zum Deaktivieren oder Quittieren.
+- **Beschädigte Routinen und Regeln der Überwachung laufen nicht mehr teilweise;** sie bleiben aus und stehen im Selbsttest.
+- **"Voreinstellungen auf Sensoren anwenden" behält ein eigenes "Immer aktiv" eines Sensors.**
+- **Eine Funkqualität (LQI) von 0 gilt als "kein Messwert"**, wie 0 dBm; gibt es eine Signalstärke (RSSI), steht diese da.
+- **Fehlertexte von Geräten gehen nicht mehr ans Panel;** es sagt stattdessen "Ein Gerät hat nicht rechtzeitig geantwortet" oder "Ein Gerät hat einen Fehler gemeldet (Art)".
+- **Prüfungen von Eingaben nehmen keinen abschliessenden Zeilenumbruch mehr an.**
+- Texte: die Fenster "Zurücksetzen" und "Löschen", das Protokoll der HealthCheck-Dienste und die Hinweise zum Anzeigenamen sagen jetzt richtig, was im Backup ist und wo der Anzeigename gilt; die Optionen der Ansicht des Plans nennen die Akzentfarbe statt Orange; der Selbsttest nennt Empfängergruppen und Empfangsprüfung mit Namen statt interner Kennungen; kleinere Korrekturen.
+- Handbuch: der Moduswechsel aus Apple Home braucht den in der HomeKit Bridge eingetragenen Code (oder die Option abschalten); Block und Wanddicke; Zahlen nachgeführt.
+- Entwicklung: Regeln aufgeteilt in `CLAUDE.md` und `docs/rules/` mit Test auf Vollständigkeit; die Gegenprobe der Mutationsprobe prüft jede Testauswahl; der Workflow des Abzeichens startet die Prüfungen für seinen Commit; die Images der Prüfungen haben einen festen Digest.
+
+### Behoben
+
+- **Einrichtungsassistent: "Code hinzufügen" wirft dich nicht mehr aus dem Assistenten** und auf eine andere Anlage (die Anlage lädt nach dem Speichern des Codes kurz neu).
+- **Plan-Editor:** das X im Suchfeld des Fensters eines Bereichs oder einer Zone wirkt; nach den Pfeiltasten sind "Speichern" und "Rückgängig" sofort frei; nach "Neu zeichnen", Schliessen und Öffnen ist jede Form sichtbar; die Vorschau eines neuen Planbilds bleibt; ein neues Planbild mit 3D-Korrekturen verhindert das Speichern nicht mehr (die Korrekturen fallen weg, das Fenster sagt es); manche Bildgrössen lassen einen Sensor auf der untersten Zeile nicht mehr am Speichern scheitern; das Planbild flackert beim Ziehen nicht mehr; zu viele Sensoren in einer Form und vergebene Namen meldet das Fenster.
+- **3D-Modell:** geht der Grafikkontext verloren (etwa in der App nach der Rückkehr aus dem Hintergrund), zeigt das Stockwerk 2D und kehrt von selbst zu 3D zurück; Geräte, die es nicht zeichnen können, zeigen 2D statt eines leeren Rahmens; Farben stimmen mit Themes, die oklch() oder color-mix() nutzen; in "3D-Modell bearbeiten" folgt die Vorschau einer gezogenen Wand, "Wie erkannt" wirkt unter einer eingesetzten Öffnung, die Grenze von 200 Korrekturen wird sofort gemeldet, Namen in "Verknüpft mit" stehen richtig; ein verlorener Fingerkontakt lässt den nächsten Finger nicht mehr zoomen.
+- **Übersicht, Protokoll und Sensoransicht:** das Sensor-Blatt bleibt nach Escape auch auf mittelbreiten Bildschirmen zu; das Protokoll kommt auch bei vielen Änderungen nach; "Gestern", Beschriftungen der Grafiken und Tageszeilen stimmen nach der Zeitumstellung; "Zum Alarm" zeigt auch ältere Alarme und Alarme einer anderen Anlage; die Grafik eines laufenden Vorfalls lädt nach; geholte Zeiträume bleiben eine Minute gemerkt; "Sensoren hinzufügen" behält den Fokus im Suchfeld.
+- **Konfiguration:** die Meldung "Gespeichert" liegt nicht mehr auf den Knöpfen unten in einem Fenster (am schmalen Handy blockierte sie "Code hinzufügen"); der Tabellenkopf bleibt in den Fenstern Codes, Empfängergruppen und Backups stehen; Aktionen prüfen "Warten" und das Klickziel wie der Server; die Pfeiltaste schiebt nie in eine volle Liste; Escape im Schritt-Editor hält einen Vorhör-Ton an; Namen von Routinen und Regeln werden wie im Server verglichen; Codes lassen sich für Benutzer mit langem Namen anlegen; Speichern einer Anlage scheitert nicht mehr an einem Wert eines abgeschalteten Modus; "Wiederholen" holt nach einer Änderung auf dem Server keinen alten Entwurf zurück; nach einem Ladefehler laden die Backups neu; ein gescheitertes Speichern der Meldungen schaltet nichts aus; Duplizieren einer Regel erzeugt nie einen zu langen Namen; nach einem Verbindungsfehler zeigt der Editor der Überwachung Sensoren nicht mehr als verschwunden.
+- **Push-Knöpfe wirken auch bei Handys, die als eigene Empfänger der Alarmmeldung eingetragen sind.**
+- **Die Überwachung meldet "wieder in Ordnung" nicht mehr doppelt,** wenn die Anlage kurz danach neu lädt.
+- **Empfangsprüfung:** eine Änderung des Zeitplans meldet nicht mehr sofort "überfällig"; "Nächste Prüfung" zeigt in der doppelten Herbststunde keine vergangene Zeit; "Nur Auffälliges" zählt alle auffälligen Prüfungen; die Zeitleiste rechnet wie der Server.
+- **HealthCheck:** ein Aufruf, der beim Entfernen der letzten Anlage läuft, legt keine Dateien an; Fehler des Selbsttests gehen auch während eines Alarms mit pausierten Lebenszeichen hinaus.
+- **Backups:** beim Wiederherstellen gilt die Gesamtgrenze der Planbilder; Alarme mit sehr schmalem oder breitem Planbild behalten ihr Abbild des Plans; ein zurückgeholter eigener Ton mit langem, schon vergebenem Namen kommt unter einem freien Namen zurück.
+- Ein Tipp auf den Modus, in dem die Anlage schon ist, tut nichts; die Zeile des Selbsttests ist vor der ersten Prüfung grau; eine neuere Ansicht auf diesem Gerät wird nicht von einer älteren überschrieben.
+
 ## [2.17.4] - 2026-12-15
+
+Nicht veröffentlicht; enthalten in 2.18.0.
 
 Offene Punkte des Code-Reviews vom 2026-12-14 (Bericht `docs/REVIEW-2026-12-14.md`), wie entschieden.
 
@@ -4371,7 +4410,7 @@ Erste Vorabversion: der Kern der Alarmanlage mit Unterstützung für Apple HomeK
 - **Neustart:** Zustand, Verzögerungen und Alarm laufen nach einem Neustart oder beim Ändern der Optionen weiter. Eine Eingangsverzögerung, die während des Neustarts abgelaufen ist, wird zum Alarm. Ein Sensor, der aus "nicht verfügbar" als offen zurückkommt, löst nicht aus.
 - **Sprachen:** Englisch und Deutsch.
 
-[2.17.4]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.17.4
+[2.18.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.18.0
 [2.17.3]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.17.3
 [2.17.2]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.17.2
 [2.17.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.17.1

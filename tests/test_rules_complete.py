@@ -20,6 +20,10 @@ MIN_FRAGMENT = 40  # kürzere Stücke ("Tests in `x`.") träfen fast überall, s
 
 # Bewusst geänderte Sätze: Anfang des alten Satzes (nach dem Normalisieren) -> Kennung und Grund
 CHANGED: dict[str, str] = {
+    # 2.18.0: Regeln nachgeführt (Review 2026-12-14, Runde 2, und Entscheide des Nutzers 2026-12-15)
+    '**Nur nach Zeitplan** (nie beim Scharfschalten, Standard aus; Rhythmu': "2.18.0 SVC-5: jede Änderung des Zeitplans beginnt ihn jetzt",
+    'Schritte nur Push, Gerät schalten, Warten; jeder Aufruf höchstens `SE': "2.18.0 PVIEW-8: Gerät schalten nie mit einer Sirene",
+    '**Gerechnet und gezeichnet wird nur im Browser** (`planalign.grayOf`,': "2.18.0: Block und Wanddicke 200",
     # DOCS-1: Verweise auf Abschnitte, die jetzt in docs/rules/ stehen
     '**Veröffentlichung über HACS:** alle Regeln von HACS und hassfest einh': "DOCS-1: Verweis auf docs/rules/hacs.md",
     'Releases als GitHub-Release mit Tag (siehe "Git und Releases").': "DOCS-1: Verweis auf CLAUDE.md",

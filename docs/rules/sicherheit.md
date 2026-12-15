@@ -32,6 +32,8 @@ Ausgelagert aus `CLAUDE.md` (Review 2026-12-14, DOCS-1), Wortlaut unverändert. 
   Stunde lang (`ARM_BUTTONS_VALID`), nur vom Handy eines Empfängers dieser Meldung, für den Modus des gescheiterten Versuchs
   (nie aus dem Ereignis des Handys) und ohne Code. Jede dieser Bedingungen hat einen Test in `tests/test_arm_buttons.py`
   und eine Zeile in `scripts/mutation_check.py`.
+- Neustart in einer Verzögerung mit unlesbarem Modus (seit 2.18.0, Review CORE-2, CORE-4): eine Eingangsverzögerung endet im Alarm (Modus aus den Abläufen des Alarms, sonst aus der einzigen Zone mit dem auslösenden Sensor, sonst der erste eingeschaltete), eine Ausgangsverzögerung läuft nur mit genau einem eingeschalteten Modus weiter, sonst deaktiviert; ein wiederhergestellter Alarm dauert immer bis zum Deaktivieren oder Quittieren (keine Frist). Tests `tests/test_review_1_58.py`.
+- Anlage beim Neuladen (seit 2.18.0, Meldung des Nutzers 2026-12-15): fehlt die gewählte Anlage oder die des Einrichtungsassistenten kurz in `data` (Neuladen nach dem Speichern), bleibt sie bis `REKEEP_TRIES` Abrufe gewählt (`alarmageddon-panel.js _fetch`), nie nach "Anlage löschen". Suite `wzcode-e2e.mjs`.
 - Neustart und Absturz (seit 1.58.0, Code-Review): Der Zustand steht in einer eigenen Ablage (`controller._save_state`, `STATE_STORE_KEY`), sofort bei jedem
   Wechsel geschrieben; beim Start gilt der neuere von eigener Ablage und Restore-Stand von HA (`controller.newer_state`). Was beim Wiederherstellen
   auslösen muss (abgelaufene Eingangsverzögerung), löst erst in `controller.async_finish_restore()` aus, wenn alle Zuhörer angemeldet sind

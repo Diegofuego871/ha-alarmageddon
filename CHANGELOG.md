@@ -7,7 +7,46 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.18.0] - 2026-12-15
+
+Open points of the code review of 2026-12-14 (report `docs/REVIEW-2026-12-14.md`), as decided, and two wishes for the 3D model. Includes the changes from 2.17.4.
+
+### Added
+
+- **New type "Block" in the 3D model** for furniture and cupboards: a light wood tone with its own height (90 cm unless set). Choose "Block" under "Type" for a drawn wall, a detected piece or a marked area; no opening you insert cuts it.
+- **The mode bar of the dashboard control card** works like the one in the panel: the highlight slides, can be grabbed with a finger and dragged to another mode.
+
+### Changed
+
+- **Drawn walls in the 3D model can be up to 200 units thick** (previously 40), to cover a cupboard or a block with one wall.
+- **Monitoring never switches a siren:** the device list of "Switch device" offers no sirens, saving a new or changed step with one is refused, and an older step with a siren is skipped.
+- **A restart during the entry delay with a damaged saved mode ends in an alarm** instead of silently disarming; the exit delay continues if only one mode is enabled. An alarm restored after a restart always lasts until it is disarmed or acknowledged.
+- **Damaged routines and monitoring rules no longer run partly;** they stay off and are listed in the self-test.
+- **"Apply defaults to sensors" keeps a sensor's own "Always active".**
+- **A radio quality (LQI) of 0 counts as "no value"**, like 0 dBm; the signal strength (RSSI) is shown instead if there is one.
+- **Error texts of devices no longer reach the panel;** it says "A device did not answer in time" or "A device reported an error (type)" instead.
+- **Input checks no longer accept a trailing line break.**
+- Texts: reset and delete dialogs, the health check log and the display-name hints now say correctly what is in a backup and where the display name is used; the floor plan options name the accent colour instead of orange; the self-test names recipient groups and the reception check instead of internal keys; smaller corrections.
+- Manual: switching modes from Apple Home needs the code set in the HomeKit Bridge (or the option turned off); Block and wall thickness; updated numbers.
+- Development: rules split into `CLAUDE.md` and `docs/rules/` with a completeness test; the mutation probe's counter-check covers every test selection; the badge workflow runs the checks for its own commit; validation images pinned by digest.
+
+### Fixed
+
+- **Setup wizard: adding a code no longer throws you out of the wizard** and onto another alarm system (the system briefly reloads after the code is saved).
+- **Floor plan editor:** the clear button in the search field of an area or zone window works; after the arrow keys, Save and Undo are available right away; after "Redraw", closing and reopening, every shape is visible; the preview of a new plan image stays; a new plan image with 3D corrections no longer blocks saving (the corrections are removed, the window says so); some image sizes no longer make a sensor on the bottom line fail to save; the plan image no longer flickers while dragging; too many sensors in a shape and names in use are reported in the window.
+- **3D model:** if the graphics context is lost (for example in the app after returning from the background), the floor shows 2D and switches back to 3D by itself; devices that cannot draw it show 2D instead of an empty frame; colours are correct with themes using oklch() or color-mix(); in "Edit 3D model" the preview follows a dragged wall, "As detected" works under an inserted opening, the limit of 200 corrections is reported at once, names in "Linked with" show correctly; a lost touch no longer makes the next finger zoom.
+- **Overview, log and sensor view:** the sensor sheet stays closed after Escape on medium-width screens; the log keeps up during many changes; "Yesterday", chart labels and day rows are correct after a clock change; "Go to alarm" also shows older alarms and alarms of another system; the chart of a running incident keeps updating; loaded periods are remembered for a minute; "Add sensors" keeps the focus in the search field.
+- **Configuration:** the "Saved" message no longer covers the buttons at the bottom of a window (on narrow phones it blocked "Add code"); the table header stays visible in the Codes, Recipient groups and Backups windows; actions check "Wait" and the click target like the server; the arrow key never moves a step into a full list; Escape in the step editor stops a preview sound; names of routines and rules are compared like the server; codes can be added for users with long names; saving an alarm system no longer fails on a value of a switched-off mode; Redo no longer brings back an old draft after a change on the server; after a loading error the backups reload; a failed save of the notifications switches nothing off; duplicating a rule never creates a name that is too long; after a connection error the monitoring editor no longer shows sensors as gone.
+- **Push buttons also work for phones set as own recipients of the alarm notification.**
+- **Monitoring no longer reports "back to normal" twice** when the system reloads right after a rule recovered.
+- **Reception check:** changing the schedule no longer reports "overdue" at once; "Next check" shows no past time in the repeated autumn hour; "Only notable" counts all notable checks; the timeline matches the server.
+- **Health check:** a call running while the last alarm system is removed creates no files; self-test failures are sent while life signs are paused during an alarm.
+- **Backups:** the total size limit of plan images applies when restoring; alarms with a very narrow or wide plan image keep their plan view; a restored custom sound with a long name that is already used comes back under a free name.
+- Tapping the mode the alarm system is already in does nothing; the self-test row is grey before the first check; a newer view layout on this device is not overwritten by an older one.
+
 ## [2.17.4] - 2026-12-15
+
+Not released; included in 2.18.0.
 
 Open points of the code review of 2026-12-14 (report `docs/REVIEW-2026-12-14.md`), as decided.
 
@@ -4371,7 +4410,7 @@ First pre-release: the alarm core with Apple HomeKit support. The graphical setu
 - **Restart:** state, delays and alarm continue after a restart or when the options change. An entry delay that ran out during the restart becomes an alarm. A sensor that comes back from "unavailable" as open does not trigger.
 - **Languages:** English and German.
 
-[2.17.4]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.17.4
+[2.18.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.18.0
 [2.17.3]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.17.3
 [2.17.2]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.17.2
 [2.17.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.17.1
