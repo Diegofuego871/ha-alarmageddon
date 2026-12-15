@@ -2135,7 +2135,7 @@ MUTATIONS = [
      '                placed["name"] = clean_name(mark["name"], f"{mpath}.name", MAX_DISPLAY_NAME)', '                placed["name"] = mark["name"]',
      "tests/test_plans.py -k unknown_label_or_an_unusable"),
     ("Panel-Dateien: wieder ohne \"no-cache\" (nach einem Update mischten sich alte und neue Dateien)", "panel.py",
-     'return web.FileResponse(path, headers={"Cache-Control": "no-cache"})', 'return web.FileResponse(path)',
+     'headers = {"Cache-Control": "no-cache", "Vary": "Accept-Encoding"}', 'headers = {"Vary": "Accept-Encoding"}',
      "tests/test_panel_preload.py -k never_cached"),
     ("Panel-Dateien: jede Datei des Ordners geht hinaus, nicht nur .js und .html", "panel.py",
      '        if not _PANEL_FILE.match(name):\n            raise web.HTTPNotFound\n', "",
@@ -2903,6 +2903,11 @@ MUTATIONS = [
      "tests/test_remove_cleanup.py -k pending_write"),
     ("Review 2026-12-14: save_zones nimmt Kennungen an, die das Backup ablehnt", "websocket_api.py",
      "    if not _entity_ids_ok(named):", "    if False:", "tests/test_websocket.py -k refuses_ids"),
+    ("Review 2026-12-14: Panel-Dateien: die gepackte Datei wird nach einer Änderung nicht neu gepackt", "panel.py",
+     "            if cached is not None and cached[:2] == (stat.st_mtime_ns, stat.st_size):", "            if cached is not None:",
+     "tests/test_panel_preload.py -k packed_again"),
+    ("Review 2026-12-14: Panel-Dateien: gzip auch, wenn der Browser es mit q=0 ablehnt", "panel.py",
+     "            return quality[token] > 0", "            return True", "tests/test_panel_preload.py -k accepts_gzip_gets_it"),
 ]
 
 

@@ -98,6 +98,58 @@ async def test_panel_files_are_never_cached_for_long(hass, hass_client) -> None:
         assert again.status == 304, f"{name}: unverändert kommt nur die kurze Antwort"
 
 
+async def test_panel_files_go_out_compressed_when_the_browser_accepts_it(hass, hass_client) -> None:
+    """
+    Die Dateien des Panels gehen komprimiert hinaus, wenn der Browser gzip annimmt (Review 2026-12-14, PSHELL-4: rund 2,75 MB, gzip etwa
+    780 KB); Inhalt, "no-cache" und die kurze Antwort "nicht geändert" bleiben. Ohne gzip wie bisher.
+    """
+    from .conftest import setup_alarm
+
+    await setup_alarm(hass)
+    client = await hass_client()
+    for name in ("panel.html", "styles.js", "strings.js", "entry.js"):
+        raw = (PANEL / name).read_bytes()
+        packed = await client.get(f"/alarmageddon_panel/{name}?v=1", headers={"Accept-Encoding": "gzip, deflate, br"})
+        assert packed.status == 200 and packed.headers.get("Content-Encoding") == "gzip", name
+        assert int(packed.headers["Content-Length"]) < len(raw) and await packed.read() == raw, name  # der Client entpackt selbst
+        assert packed.headers.get("Cache-Control") == "no-cache" and "Accept-Encoding" in packed.headers.get("Vary", ""), name
+        assert packed.headers.get("Content-Type", "").split(";")[0] in ("text/html", "text/javascript"), name
+        again = await client.get(f"/alarmageddon_panel/{name}?v=1", headers={"Accept-Encoding": "gzip", "If-None-Match": packed.headers["Etag"]})
+        assert again.status == 304 and again.headers.get("Cache-Control") == "no-cache", name
+        plain = await client.get(f"/alarmageddon_panel/{name}?v=1", headers={"Accept-Encoding": "identity"})
+        assert plain.status == 200 and "Content-Encoding" not in plain.headers and await plain.read() == raw, name
+        refused = await client.get(f"/alarmageddon_panel/{name}?v=1", headers={"Accept-Encoding": "gzip;q=0"})
+        assert "Content-Encoding" not in refused.headers, name
+
+
+@pytest.mark.parametrize(("header", "expected"), [
+    ("gzip, deflate, br", True), ("br;q=1.0, gzip;q=0.8", True), ("*", True), ("", False), ("identity", False), ("gzip;q=0", False),
+    ("gzip;q=0, *", False), ("*;q=0", False), ("deflate, br", False), ("GZIP", True), ("gzip;q=kaputt", False),
+])
+def test_only_a_browser_that_accepts_gzip_gets_it(header: str, expected: bool) -> None:
+    from custom_components.alarmageddon.panel import _accepts_gzip
+
+    assert _accepts_gzip(header) is expected
+
+
+def test_a_changed_file_is_packed_again(tmp_path) -> None:
+    """Nach einem Update ohne Neustart geht die neue Datei hinaus, nie die gepackte alte aus dem Speicher."""
+    import gzip
+    import os
+
+    from custom_components.alarmageddon.panel import PanelFilesView
+
+    view = PanelFilesView(tmp_path)
+    path = tmp_path / "a.js"
+    path.write_text("alt", encoding="utf-8")
+    assert gzip.decompress(view._pack("a.js", path)[2]) == b"alt"
+    path.write_text("neu!", encoding="utf-8")
+    os.utime(path, ns=(path.stat().st_atime_ns, path.stat().st_mtime_ns + 1_000_000_000))
+    assert gzip.decompress(view._pack("a.js", path)[2]) == b"neu!"
+    path.unlink()
+    assert view._pack("a.js", path) is None
+
+
 @pytest.mark.parametrize("name", ["..%2Fconst.py", "%2e%2e%2fmanifest.json", "nix.js", "panel.html.bak", "strings.json", ".js", "a/b.js"])
 async def test_the_panel_view_serves_only_its_own_files(hass, hass_client, name) -> None:
     """Nur einfache Namen mit .js oder .html aus dem Ordner des Panels: nie ein Pfad, nie eine andere Datei der Integration."""

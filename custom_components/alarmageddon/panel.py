@@ -3,12 +3,16 @@
 from __future__ import annotations
 
 import asyncio
+from datetime import UTC, datetime
+import gzip
 import inspect
 import logging
+import mimetypes
 import re
 from pathlib import Path
 
-from aiohttp import web
+from aiohttp import hdrs, web
+from aiohttp.helpers import ETAG_ANY
 
 from homeassistant.components import frontend, panel_custom
 from homeassistant.components.http import KEY_HASS, HomeAssistantView, StaticPathConfig
@@ -59,14 +63,72 @@ class PanelFilesView(HomeAssistantView):
 
     def __init__(self, directory: Path) -> None:
         self._dir = directory
+        # Gepackte Dateien im Speicher je Name: (mtime_ns, Grösse, gzip). Nie eine .gz-Datei im Ordner der Integration (ein Update ersetzt ihn)
+        self._packed: dict[str, tuple[int, int, bytes]] = {}
 
     async def get(self, request: web.Request, name: str) -> web.StreamResponse:
         if not _PANEL_FILE.match(name):
             raise web.HTTPNotFound
         path = self._dir / name
-        if not await request.app[KEY_HASS].async_add_executor_job(path.is_file):
+        hass = request.app[KEY_HASS]
+        if not await hass.async_add_executor_job(path.is_file):
             raise web.HTTPNotFound
-        return web.FileResponse(path, headers={"Cache-Control": "no-cache"})
+        headers = {"Cache-Control": "no-cache", "Vary": "Accept-Encoding"}
+        if not _accepts_gzip(request.headers.get(hdrs.ACCEPT_ENCODING, "")):
+            return web.FileResponse(path, headers=headers)
+        # Komprimiert (Review 2026-12-14, PSHELL-4): die Dateien sind zusammen rund 2,75 MB, gepackt etwa 780 KB. Gepackt und gelesen wird im Executor.
+        packed = await hass.async_add_executor_job(self._pack, name, path)
+        if packed is None:
+            raise web.HTTPNotFound
+        mtime_ns, size, body = packed
+        etag = f"{mtime_ns:x}-{size:x}-gz"  # eigene Kennung je Form: gepackt ist eine andere Darstellung als ungepackt
+        modified = datetime.fromtimestamp(mtime_ns // 1_000_000_000, UTC)
+        # Wie web.FileResponse: zuerst die Kennung, ohne sie das Datum
+        if (wanted := request.if_none_match) is not None:
+            unchanged = wanted == ETAG_ANY or any(tag.value == etag for tag in wanted)
+        else:
+            unchanged = (since := request.if_modified_since) is not None and modified <= since
+        if unchanged:
+            response = web.Response(status=304, headers=headers)
+        else:
+            response = web.Response(body=body, headers=headers, content_type=mimetypes.guess_type(name)[0] or "application/octet-stream")
+            response.headers[hdrs.CONTENT_ENCODING] = "gzip"
+        response.etag = etag
+        response.last_modified = modified
+        return response
+
+    def _pack(self, name: str, path: Path) -> tuple[int, int, bytes] | None:
+        """Im Executor: die Datei gepackt, neu gepackt nur, wenn sie sich geändert hat (Update ohne Neustart)."""
+        try:
+            stat = path.stat()
+            cached = self._packed.get(name)
+            if cached is not None and cached[:2] == (stat.st_mtime_ns, stat.st_size):
+                return cached
+            packed = (stat.st_mtime_ns, stat.st_size, gzip.compress(path.read_bytes(), compresslevel=6, mtime=0))
+        except OSError:
+            return None
+        self._packed[name] = packed
+        return packed
+
+
+def _accepts_gzip(header: str) -> bool:
+    """Nimmt der Browser gzip an? Die eigene Angabe zu gzip gilt vor "*", "q=0" heisst nein (RFC 9110)."""
+    quality: dict[str, float] = {}
+    for part in header.split(","):
+        token, *params = (x.strip() for x in part.split(";"))
+        value = 1.0
+        for param in params:
+            key, _, number = param.partition("=")
+            if key.strip().lower() == "q":
+                try:
+                    value = float(number)
+                except ValueError:
+                    value = 0.0
+        quality[token.lower()] = value
+    for token in ("gzip", "x-gzip", "*"):
+        if token in quality:
+            return quality[token] > 0
+    return False
 
 
 async def async_register_panel(hass: HomeAssistant) -> None:
