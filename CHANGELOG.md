@@ -24,6 +24,7 @@ Open points of the code review of 2026-12-14 (report `docs/REVIEW-2026-12-14.md`
 
 ### Changed
 
+- Panel: listeners, observers and caches are released when the panel or a view goes away; small hardening without visible change; panel test suites check more strictly.
 - **Minimum Home Assistant version is now 2026.2.0** (was 2024.12.0). Alarmageddon already needed at least 2025.10 and did not start on older versions; 2026.2 is the oldest version the tests run against.
 
 ## [2.17.3] - 2026-12-14

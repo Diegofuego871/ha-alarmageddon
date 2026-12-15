@@ -24,6 +24,7 @@ Offene Punkte des Code-Reviews vom 2026-12-14 (Bericht `docs/REVIEW-2026-12-14.m
 
 ### Geändert
 
+- Panel: Zuhörer, Beobachter und Zwischenspeicher werden freigegeben, wenn das Panel oder eine Ansicht verschwindet; kleine Härtungen ohne sichtbare Änderung; die Panel-Suiten prüfen strenger.
 - **Mindestversion von Home Assistant ist jetzt 2026.2.0** (bisher 2024.12.0). Alarmageddon brauchte schon mindestens 2025.10 und startete auf älteren Versionen nicht; 2026.2 ist die älteste Version, gegen die die Tests laufen.
 
 ## [2.17.3] - 2026-12-14
