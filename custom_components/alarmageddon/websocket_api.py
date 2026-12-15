@@ -252,6 +252,17 @@ def async_register(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_delivery_history)
 
 
+def error_key(err: BaseException) -> str:
+    """
+    Was das Panel von einer Ausnahme eines Geräts oder Dienstes erfährt (Review 2026-12-14, WS-10): "timeout", der Übersetzungsschlüssel von Home
+    Assistant oder der Name der Art, nie der Text (er kann eine URL, einen Token oder Daten des Geräts enthalten).
+    """
+    if isinstance(err, TimeoutError):
+        return "timeout"
+    key = getattr(err, "translation_key", None)
+    return key if isinstance(key, str) and key else type(err).__name__
+
+
 def _entry(hass: HomeAssistant, connection, msg: dict[str, Any]) -> ConfigEntry | None:
     entry = hass.config_entries.async_get_entry(msg["entry_id"])
     if entry is None or entry.domain != DOMAIN or entry.state is not ConfigEntryState.LOADED:
@@ -720,7 +731,8 @@ async def ws_arm(hass: HomeAssistant, connection, msg: dict[str, Any]) -> None:
         connection.send_error(msg["id"], err.translation_key or "invalid", str(err))
         return
     except HomeAssistantError as err:
-        connection.send_error(msg["id"], "failed", str(err))
+        # Nie der Text der Ausnahme (Review 2026-12-14, WS-10): er kann Adressen oder Daten eines Geräts enthalten; das Panel zeigt den Schlüssel
+        connection.send_error(msg["id"], "failed", error_key(err))
         return
     connection.send_result(msg["id"], {"ok": True})
 
@@ -999,7 +1011,7 @@ async def ws_rename(hass: HomeAssistant, connection, msg: dict[str, Any]) -> Non
         vol.Optional("reset_sensors"): [vol.In(SENSOR_TYPES)],
         # Seit 1.91.0 (Wunsch des Nutzers 2026-11-25, Mockup voreinstellungen-anwenden-v1): gezielt gewählte Sensoren je Anlage
         vol.Optional("reset_entities"): vol.All(
-            {str: vol.All([vol.All(str, vol.Match(r"^binary_sensor\.[a-z0-9_]+$"))], vol.Length(max=1000))}, vol.Length(max=50)
+            {str: vol.All([vol.All(str, vol.Match(r"^binary_sensor\.[a-z0-9_]+\Z"))], vol.Length(max=1000))}, vol.Length(max=50)
         ),
     }
 )
@@ -1713,7 +1725,7 @@ async def ws_incident_seen(hass: HomeAssistant, connection, msg: dict[str, Any])
 
 
 # Sensor eines Vorfalls mit Werten: nur ein Messwert in fester Form
-INCIDENT_ENTITY_RE = re.compile(r"^sensor\.[a-z0-9_]{1,200}$")
+INCIDENT_ENTITY_RE = re.compile(r"^sensor\.[a-z0-9_]{1,200}\Z")
 
 
 @websocket_api.websocket_command(
@@ -2043,7 +2055,7 @@ DELIVERY_CONFIG = vol.Schema(
         vol.Required("enabled"): bool,
         vol.Required("rhythm"): vol.In(DELIVERY_RHYTHMS),
         vol.Required("weekday"): vol.All(int, vol.Range(min=0, max=6)),
-        vol.Required("time"): vol.All(str, vol.Match(r"^([01]\d|2[0-3]):[0-5]\d$")),
+        vol.Required("time"): vol.All(str, vol.Match(r"^([01]\d|2[0-3]):[0-5]\d\Z")),
         vol.Required("stages"): vol.All([vol.In((1, 2, 3))], vol.Length(min=1, max=3)),
         vol.Required("fail_after"): {vol.Required("value"): vol.All(int, vol.Range(min=1, max=525600)), vol.Required("unit"): vol.In(tuple(DELIVERY_FAIL_UNITS))},
         vol.Optional("every"): {vol.Required("value"): vol.All(int, vol.Range(min=1, max=525600)), vol.Required("unit"): vol.In(tuple(DELIVERY_FAIL_UNITS))},
@@ -2357,7 +2369,8 @@ async def ws_test_monitor_step(hass: HomeAssistant, connection, msg: dict[str, A
     try:
         done = await engine.async_test_step(msg["step"], msg["kind"], msg.get("rule_id", ""), msg.get("rule_name", ""))
     except Exception as err:  # noqa: BLE001 - ein Fehler des Geräts ist die Antwort des Tests, kein Fehler der Integration
-        connection.send_error(msg["id"], "failed", str(err) or type(err).__name__)
+        # Nur ein Schlüssel, nie der Text der Ausnahme (WS-10): eine Meldung eines Dienstes kann eine URL des Nutzers enthalten
+        connection.send_error(msg["id"], "failed", error_key(err))
         return
     if not done:
         connection.send_error(msg["id"], "nothing_to_test", "This step has nothing to test")
@@ -2648,7 +2661,7 @@ async def ws_backup_delete(hass: HomeAssistant, connection, msg: dict[str, Any])
 @websocket_api.websocket_command(
     {
         vol.Required("type"): f"{DOMAIN}/sensor_history",
-        vol.Required("entity_id"): vol.All(str, vol.Match(r"^(?:(?:binary_)?sensor|lock)\.[a-z0-9_]+$")),
+        vol.Required("entity_id"): vol.All(str, vol.Match(r"^(?:(?:binary_)?sensor|lock)\.[a-z0-9_]+\Z")),
         vol.Optional("kind", default="state"): vol.In(("state", "battery", "signal", "value")),
         vol.Optional("hours", default=24): vol.In((*STATE_HOURS, *BATTERY_HOURS)),
         vol.Optional("entry_id"): str,

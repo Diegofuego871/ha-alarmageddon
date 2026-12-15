@@ -797,7 +797,8 @@ async def test_step_test_reports_a_failing_device(hass: HomeAssistant, hass_ws_c
     hass.services.async_register("broken", "now", broken)
     entry, _pushes = await _setup(hass, [])
     reply = await _test_step(hass, hass_ws_client, entry, {"type": "action", "action": "broken.now", "target": []})
-    assert reply["success"] is False and reply["error"]["code"] == "failed" and "kaputt" in reply["error"]["message"]
+    # Nie der Text der Ausnahme (Review 2026-12-14, WS-10): er kann eine URL des Nutzers enthalten; nur die Art
+    assert reply["success"] is False and reply["error"]["code"] == "failed" and reply["error"]["message"] == "RuntimeError"
 
 
 async def test_step_test_of_a_hanging_device_answers_after_the_timeout(hass: HomeAssistant, hass_ws_client, monkeypatch) -> None:

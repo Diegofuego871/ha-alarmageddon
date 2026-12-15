@@ -276,7 +276,7 @@ def _hour(blocks: list[list[float]], start: float) -> list[float]:
 
 
 # Verlauf im Backup: Kennung eines Geräts von Home Assistant (Buchstaben und Ziffern), nie ein freier Text
-BACKUP_DEVICE = re.compile(r"^[0-9A-Za-z_-]{1,64}$")
+BACKUP_DEVICE = re.compile(r"^[0-9A-Za-z_-]{1,64}\Z")
 BACKUP_BLOCKS_MAX = KEEP_BLOCKS // BLOCK_SECONDS + 12
 BACKUP_HOURS_MAX = KEEP_HOURS // HOUR_SECONDS + 48
 

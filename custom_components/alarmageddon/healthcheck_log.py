@@ -172,7 +172,7 @@ def _parse_event(value: Any) -> dict[str, Any] | None:
 
 
 # Verlauf im Backup: Kennung eines Dienstes wie in den Einstellungen (settings.HEALTHCHECK_ID), nie ein freier Text
-BACKUP_SERVICE = re.compile(r"^[a-z0-9]{1,16}$")
+BACKUP_SERVICE = re.compile(r"^[a-z0-9]{1,16}\Z")
 BACKUP_SERVICES_MAX = 4 * MAX_HEALTHCHECKS
 BACKUP_HOURS_MAX = HEALTHLOG_HOUR_DAYS * 24 + 48
 BACKUP_DAYS_MAX = HEALTHLOG_DAY_DAYS + 2

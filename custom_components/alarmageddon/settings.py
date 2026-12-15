@@ -278,7 +278,7 @@ def valid_notify(value: Any) -> dict[str, Any]:
 
 
 # Sensoren der Ausnahmen: nur Kennungen von Ja/Nein-Sensoren und Messwerten (dieselbe Form wie bei den Anzeigenamen), nie ein freier Text
-EXCLUDE_ENTITY_RE = re.compile(r"^(?:binary_sensor|sensor|lock)\.[a-z0-9_]{1,200}$")  # lock seit 1.149.0 (Schlösser als Anzeige)
+EXCLUDE_ENTITY_RE = re.compile(r"^(?:binary_sensor|sensor|lock)\.[a-z0-9_]{1,200}\Z")  # lock seit 1.149.0 (Schlösser als Anzeige)
 
 
 def valid_exclude(value: Any) -> list[str]:
@@ -321,7 +321,7 @@ def _healthcheck_1_68(value: dict[str, Any]) -> None:
         value["healthcheck_up"] = up["enabled"]
 
 
-HEALTHCHECK_ID = re.compile(r"^[a-z0-9]{1,16}$")
+HEALTHCHECK_ID = re.compile(r"^[a-z0-9]{1,16}\Z")
 
 
 def valid_healthcheck_url(value: Any) -> str | None:
@@ -742,7 +742,7 @@ class Settings:
         return lambda: self._listeners.remove(item)
 
 
-DISPLAY_ENTITY_RE = re.compile(r"^(?:binary_sensor|sensor|lock)\.[a-z0-9_]{1,200}$")  # lock seit 1.149.0 (Schlösser als Anzeige)
+DISPLAY_ENTITY_RE = re.compile(r"^(?:binary_sensor|sensor|lock)\.[a-z0-9_]{1,200}\Z")  # lock seit 1.149.0 (Schlösser als Anzeige)
 
 
 def clean_display_name(value: Any) -> str | None:

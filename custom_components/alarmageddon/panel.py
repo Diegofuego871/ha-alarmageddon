@@ -46,7 +46,7 @@ CARD_URL = f"{PANEL_STATIC_URL_PATH}/card.js?v={PANEL_VERSION}"
 
 
 # Dateien des Panels: nur einfache Namen mit diesen Endungen (nie ein Pfad)
-_PANEL_FILE = re.compile(r"^[A-Za-z0-9_-]+\.(?:js|html)$")
+_PANEL_FILE = re.compile(r"^[A-Za-z0-9_-]+\.(?:js|html)\Z")
 
 
 class PanelFilesView(HomeAssistantView):

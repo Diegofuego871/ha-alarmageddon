@@ -112,9 +112,9 @@ SENSOR_VALUES = vol.Schema({vol.Optional(vol.In(SENSOR_OPTIONS)): bool, vol.Opti
 SENSOR_VALUES_BACKUP = vol.Schema({vol.Optional(vol.In((*SENSOR_OPTIONS, OPT_BYPASS))): bool, vol.Optional(OPT_ALWAYS_OFF): bool,
                                    vol.Optional(OPT_ENTRY_DELAY): vol.All(vol.Coerce(int), vol.Range(min=0, max=MAX_DELAY))})
 # Eigene Empfänger einer Meldung (statt der Alarm-Empfänger aus der Konfiguration): nur notify-Dienste, höchstens 20
-NOTIFY_TARGETS = vol.All([vol.All(str, vol.Match(r"^notify\.[a-z0-9_]+$"))], vol.Length(max=20))
+NOTIFY_TARGETS = vol.All([vol.All(str, vol.Match(r"^notify\.[a-z0-9_]+\Z"))], vol.Length(max=20))
 # Lautstärke je Medienplayer (1.16.0): eigene Werte für einzelne Lautsprecher; wer hier fehlt, bekommt "volume" des Schritts
-PLAYER_VOLUMES = {vol.All(str, vol.Match(r"^media_player\.[a-z0-9_]+$")): vol.All(vol.Coerce(float), vol.Range(min=0, max=1))}
+PLAYER_VOLUMES = {vol.All(str, vol.Match(r"^media_player\.[a-z0-9_]+\Z")): vol.All(vol.Coerce(float), vol.Range(min=0, max=1))}
 
 STEP_SCHEMAS = {
     # Eigener Titel und Text der Alarmmeldung (0.19.0); fehlt eine Angabe, gilt der Standardtext. Platzhalter: {name} {sensor} {type} {area} {time} {mode} {alarm}
@@ -128,7 +128,7 @@ STEP_SCHEMAS = {
         vol.Optional("buttons"): {vol.Optional(vol.In(("open", "silence", "acknowledge", "disarm"))): bool},
         # Klickziel der Meldung (0.23.0): "log" (Standard, Protokoll mit dem laufenden Alarm), "overview" oder "custom" mit eigenem Pfad
         vol.Optional("click"): vol.In(("log", "overview", "custom")),
-        vol.Optional("click_path"): vol.All(str, vol.Length(max=200), vol.Match(r"^/[^\s]*$")),
+        vol.Optional("click_path"): vol.All(str, vol.Length(max=200), vol.Match(r"^/[^\s]*\Z")),
         # Eigene Empfänger nur für diesen Schritt (1.1.0); fehlt die Angabe oder ist sie leer, gelten die Alarm-Empfänger der Konfiguration
         vol.Optional("targets"): NOTIFY_TARGETS,
     }),
@@ -136,8 +136,8 @@ STEP_SCHEMAS = {
     # sich erst beim Ausführen (der Selbsttest findet einen fehlenden); die URL selbst steht nie im Schritt, nur die Kennung des Dienstes
     "healthcheck": vol.Schema({
         vol.Required("type"): "healthcheck",
-        vol.Required("check_id"): vol.All(str, vol.Match(r"^[a-z0-9]{1,16}$")),
-        vol.Required("suffix"): vol.All(str, vol.Length(min=1, max=HEALTHCHECK_SUFFIX_MAX), vol.Match(r"^[/?&]\S*$")),
+        vol.Required("check_id"): vol.All(str, vol.Match(r"^[a-z0-9]{1,16}\Z")),
+        vol.Required("suffix"): vol.All(str, vol.Length(min=1, max=HEALTHCHECK_SUFFIX_MAX), vol.Match(r"^[/?&]\S*\Z")),
         # Nur im Ablauf des Alarms (1.80.0, Wunsch des Nutzers 2026-11-22): die Meldung bis zum Ende des Alarms im Abstand des Dienstes wiederholen und
         # dessen normale Lebenszeichen so lange pausieren. Ohne Angabe (ältere Schritte) wie bisher: nichts davon.
         vol.Optional("repeat"): bool,
@@ -278,7 +278,7 @@ END_NOTIFY_SCHEMA = vol.Schema({
     vol.Optional("critical"): vol.Any(None, bool),
     vol.Optional("volume"): vol.Any(None, vol.All(vol.Coerce(float), vol.Range(min=0, max=1))),
     vol.Optional("click"): vol.In(("log", "overview", "custom")),
-    vol.Optional("click_path"): vol.Any("", vol.All(str, vol.Length(max=200), vol.Match(r"^/[^\s]*$"))),
+    vol.Optional("click_path"): vol.Any("", vol.All(str, vol.Length(max=200), vol.Match(r"^/[^\s]*\Z"))),
     vol.Optional("targets"): NOTIFY_TARGETS,
 })
 END_SCHEMA = vol.Schema({vol.Optional("notify"): END_NOTIFY_SCHEMA, vol.Optional("send"): bool}, extra=vol.REMOVE_EXTRA)
@@ -302,7 +302,7 @@ EVENT_NOTICE_SCHEMA = vol.Schema({
     vol.Optional("volume", default=0.8): vol.All(vol.Coerce(float), vol.Range(min=0, max=1)),
     vol.Optional("persistent", default=False): bool,
     vol.Optional("click", default="overview"): vol.In(("log", "overview", "custom")),
-    vol.Optional("click_path", default=""): vol.Any("", vol.All(str, vol.Length(max=200), vol.Match(r"^/[^\s]*$"))),
+    vol.Optional("click_path", default=""): vol.Any("", vol.All(str, vol.Length(max=200), vol.Match(r"^/[^\s]*\Z"))),
     vol.Optional("targets", default=list): NOTIFY_TARGETS,
 })
 
@@ -436,14 +436,14 @@ SCHEDULE_SCHEMA = vol.Schema(
         vol.Required("id"): vol.All(str, vol.Length(min=1, max=32)),
         vol.Optional("enabled", default=True): bool,
         vol.Required("action"): vol.In(SCHEDULE_ACTIONS),
-        vol.Required("time"): vol.All(str, vol.Match(r"^([01]\d|2[0-3]):[0-5]\d$")),
+        vol.Required("time"): vol.All(str, vol.Match(r"^([01]\d|2[0-3]):[0-5]\d\Z")),
         vol.Required("days"): _days,
     }
 )
 SCHEDULES = vol.All([SCHEDULE_SCHEMA], vol.Length(max=MAX_SCHEDULES))
 
 # ----- Routinen (1.44.0): Aufbau; was sich nur mit Home Assistant prüfen lässt (Entitäten, Werte je Art), prüft routines.check_routines -----
-CLOCK = vol.All(str, vol.Match(r"^([01]\d|2[0-3]):[0-5]\d$"))
+CLOCK = vol.All(str, vol.Match(r"^([01]\d|2[0-3]):[0-5]\d\Z"))
 _STATE_LEAF = vol.Schema({vol.Required("kind"): "state", vol.Required("entity_id"): cv.entity_id, vol.Required("state"): vol.All(str, vol.Length(min=1, max=20))})
 _TIME_LEAF = vol.Schema({vol.Required("kind"): "time", vol.Required("from"): CLOCK, vol.Required("to"): CLOCK, vol.Optional("days", default=list): vol.All([vol.In(range(7))], vol.Length(max=7))})
 # Taste oder anderes Ereignis (Entität "event", zum Beispiel ein Hue-Taster): gilt nur im Augenblick des Ereignisses

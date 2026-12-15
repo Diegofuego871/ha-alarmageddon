@@ -83,7 +83,7 @@ def _row(value: Any) -> list[int] | None:
 
 
 # Verlauf im Backup: nur Kennungen in dieser Form (dieselben Arten wie die Sensoransicht), nie ein freier Text
-STATS_ENTITY = re.compile(r"^(?:binary_sensor|sensor|lock)\.[a-z0-9_]+$")
+STATS_ENTITY = re.compile(r"^(?:binary_sensor|sensor|lock)\.[a-z0-9_]+\Z")
 STATS_COUNT_MAX = 100_000  # Auslösungen je Stunde
 STATS_SECONDS_MAX = 3600 + 60  # Sekunden offen je Stunde (mit etwas Spiel für das Runden)
 STATS_BACKUP_HOURS = STATS_KEEP_HOURS + 48

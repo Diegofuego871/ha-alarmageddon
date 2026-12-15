@@ -74,7 +74,7 @@ CONF_LOCKS: Final = "locks"
 # Dashboard-Karte "Plan" (1.151.0, Wunsch und Entscheid des Nutzers 2026-12-05): zeigt den Plan dieser Anlage auf dem Dashboard auch Benutzern ohne
 # Administratorrechte (Wand-Tablet). Standard aus; nur `True` schaltet ein. Ohne den Schalter sehen den Plan und seine Bilder nur Administratoren.
 CONF_PLAN_CARD: Final = "plan_card"
-LOCK_RE: Final = r"^lock\.[a-z0-9_]{1,200}$"
+LOCK_RE: Final = r"^lock\.[a-z0-9_]{1,200}\Z"
 MAX_LOCKS: Final = 50
 # Zustände eines Schlosses, die als "nicht verriegelt" gelten (für Verlauf und "seit" wie ein offener Sensor); "locked" ist der ruhige Zustand
 LOCK_OPEN_STATES: Final = ("unlocked", "open", "opening", "unlocking", "locking", "jammed")
@@ -537,7 +537,7 @@ CHIMES: Final = {"tone_pip": 1.0, "tone_double": 1.0, "tone_soft": 1.5, "tone_be
 DECHIMES: Final = {"off_fall": 2.0, "off_confirm": 1.5, "off_bell": 2.0, "off_soft": 1.5, "off_double": 1.0}
 ALL_SOUNDS: Final = {**SOUNDS, **PREALARMS, **CHIMES, **DECHIMES}
 # Eigene Töne (1.39.0): vom Nutzer hochgeladen, überall dort wählbar, wo es einen Ton gibt. Eine Kennung "custom_" und 12 Hexzeichen.
-CUSTOM_SOUND_ID_RE: Final = r"^custom_[0-9a-f]{12}$"
+CUSTOM_SOUND_ID_RE: Final = r"^custom_[0-9a-f]{12}\Z"
 CUSTOM_URL_PATH: Final = "/alarmageddon_custom"
 CUSTOM_SOUNDS_STORE_KEY: Final = f"{DOMAIN}.custom_sounds"
 DATA_CUSTOM_SOUNDS: Final = f"{DOMAIN}_custom_sounds"
