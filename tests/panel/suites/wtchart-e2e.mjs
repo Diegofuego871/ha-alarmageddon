@@ -122,8 +122,11 @@ for (const lang of ["de", "en"]) {
     await s.page.waitForTimeout(200);
     c = await chart(1);
     check(`${tag}: noch einmal angetippt: jetzt lädt der Verlauf`, c.svg && c.pts > 100, J([c.svg, c.pts]));
+    // Review 2026-12-14 (PVIEW-9): zeichnet das Protokoll unverändert neu (bei laufendem Alarm jede Sekunde), werden die Grafiken nicht neu vermessen
+    const lay = await s.ev("const l=r.host.log; l.render(); const o=l._wtLayout; let n=0; l._wtLayout=function (v) { n += 1; return o.call(this, v); }; l.render(); const same=n; r.host._lastHtml.delete(r.host._view.querySelector('.ag-log-body')); l.render(); l._wtLayout=o; return { same, fresh: n - same, plots: r.querySelectorAll('.ag-wt-plot').length }");
+    check(`${tag}: unverändertes Protokoll: die Grafiken werden nicht neu vermessen, neu geschrieben schon`, lay.same === 0 && lay.fresh === 1 && lay.plots > 0, J(lay));
     check(`${tag}: keine Fehler in der Konsole`, s.errors.length === 0, s.errors.join(" | "));
-    await s.page.close();
+    await s.ctx.close();
 
     // Home Assistant hat keinen Verlauf mehr (alter Vorfall): der Hinweis nennt es, "Vorfall" zeigt weiter die festgehaltenen Werte
     const e = await open(browser, { mobile, lang, query: "&watch=sample&monitor=1&wthist=empty" });
@@ -138,7 +141,7 @@ for (const lang of ["de", "en"]) {
     check(`${tag}: ohne Verlauf in Home Assistant: ein Hinweis, keine leere Grafik`, await e.waitFor(`const c=r.querySelector('.ag-wt.open [data-wt-chart]'); return !c.classList.contains('busy') && !c.querySelector('svg') && c.querySelector('.ag-wt-plot').textContent.includes(${J(t.none)})`, 5000));
     await e.ev("r.querySelector('.ag-wt.open [data-log=\"wt-range\"][data-range=\"inc\"]').click(); return 1");
     check(`${tag}: "${t.tabs[0]}" zeigt weiter die Werte des Vorfalls`, await e.waitFor("return Number(r.querySelector('.ag-wt.open .ag-wt-plot')?.dataset.pts) === 6", 3000));
-    await e.page.close();
+    await e.ctx.close();
 
     // 1.156.0 (Entscheid des Nutzers 2026-12-05, Variante B "mit Verlauf"): die Grenze wurde während des Vorfalls von 8 auf 10 °C geändert. Die
     // Grafik zeichnet sie abschnittsweise, der Wechsel steht mit seiner Uhrzeit auf der Zeitachse, die Schilder nennen die geltende Grenze.
@@ -172,7 +175,7 @@ for (const lang of ["de", "en"]) {
     check(`${tag}: Legende nennt "${t.chg} …", die Angaben die geltende Grenze mit "${t.chgAt}…)"`, lim.legend.includes(t.chg) && /10 °C/.test(lim.fact) && lim.fact.includes(t.chgAt), J([lim.legend, lim.fact]));
     check(`${tag}: mit Wechsel der Grenze liegt keine Beschriftung ausserhalb der Grafik`, lim.outside.length === 0, J(lim.outside));
     check(`${tag}: keine Fehler in der Konsole (Grenze geändert)`, g.errors.length === 0, g.errors.join(" | "));
-    await g.page.close();
+    await g.ctx.close();
 
     // 1.159.1 (Meldung des Nutzers 2026-12-06, &watchtight=1): Grenze zwei Minuten nach dem Beginn von 500 auf 2000 ppm gestellt, "In Ordnung"
     // 1800 ppm dicht darunter, das Ende ganz rechts. Keine Beschriftung überdeckt eine andere, keine ragt aus der Grafik, jede Uhrzeit steht an
@@ -219,7 +222,7 @@ for (const lang of ["de", "en"]) {
       check(`${tag}: dichte Grenzen bei ${size.width} px Breite: weiter ohne Überdecken und an den Linien`, z.hits.length === 0 && z.out.length === 0 && z.far.length === 0 && (z.sides || size.width < 360), J(z));
     }
     check(`${tag}: keine Fehler in der Konsole (dichte Grenzen)`, k.errors.length === 0, k.errors.join(" | "));
-    await k.page.close();
+    await k.ctx.close();
   }
 }
 await browser.close();

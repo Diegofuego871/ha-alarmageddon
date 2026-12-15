@@ -324,6 +324,7 @@ export class LogUi {
     clearTimeout(this._timer);
     // Der Beobachter der Grafiken hält sonst Flächen fest, die beim Wechsel des Reiters aus dem Dokument fallen (der nächste render meldet neu an)
     this._wtRo?.disconnect();
+    this._wtLive = false;
     this.seq += 1;
   }
 
@@ -529,7 +530,7 @@ export class LogUi {
     const changes = limitHist.slice(1).map((e) => `<span class="ag-wt-lchg"><i class="chg"></i>${t("wtLimitChanged", { time: new Date(e.at).toLocaleTimeString(lang, { hour: "2-digit", minute: "2-digit" }) })}</span>`).join("");
     const withMargin = [w.margin, ...limitHist.map((e) => e.margin)].some((m) => Number(m) > 0);
     const legend = `<div class="ag-wt-legend"><span><i></i>${esc(w.unit ? this._t("wtLegendValue", { unit: w.unit }) : this._t("wtLegendValuePlain"))}</span><span><i class="out"></i>${t("wtLegendOut")}</span><span><i class="limit"></i>${t("wtLegendLimit")}</span>${withMargin ? `<span><i class="okl"></i>${t("wtLegendOk")}</span><span><i class="buf"></i>${t("wtLegendBuf")}</span>` : `<span><i class="band"></i>${t("wtLegendBand")}</span>`}${changes}</div>`;
-    return `<div class="ag-wt-chart ${busy ? "busy" : ""}" data-wt-chart data-range="${range}">${head}<div class="ag-wt-wrap">${body}${busy ? loaderHtml(t("loading")) : ""}</div>${legend}</div>`;
+    return `<div class="ag-wt-chart ${busy ? "busy" : ""}" data-wt-chart data-range="${range}">${head}<div class="ag-wt-wrap">${body}${busy ? loaderHtml(this._t("loading")) : ""}</div>${legend}</div>`;
   }
 
   // Seite der Grenze, auf der der Wert "ausserhalb" ist: zwei Grenzen = ausserhalb des Bereichs; eine = über oder unter ihr, je nach dem Wert
@@ -991,7 +992,7 @@ export class LogUi {
 
   _body() {
     // Erstes Laden: dieselbe Ladeanzeige wie im ganzen Panel in einer leeren Fläche (vorher blieb der Reiter kurz leer)
-    if (!this.systems && !this.error) return `<div class="ag-log-wait">${loaderHtml(esc(this._t("loading")))}</div>`;
+    if (!this.systems && !this.error) return `<div class="ag-log-wait">${loaderHtml(this._t("loading"))}</div>`;
     // Die Fehlermeldung nur, solange es nichts zu zeigen gibt: ein gescheitertes Nachladen ersetzt nie das geladene Protokoll (1.145.0)
     if (this.error && !this.systems) return `<div class="ag-card ag-empty"><span class="ag-t2">${esc(this._t("errGeneric", { message: this.error }))}</span></div>`;
     // Zwei Reiter (1.13.0): "Alarme" und "Alle Ereignisse". Zu sehen ist nur der gewählte: mit einem Jahr Aufbewahrung wären beide
@@ -1055,14 +1056,18 @@ export class LogUi {
       const fields = this.host._view?.querySelector(".ag-log-fields");
       if (fields) this.host._setHtml(fields, this._toolsHtml());
     }
-    this.host._setHtml(view, this._body());
+    const html = this._body();
+    const wrote = this.host._lastHtml.get(view) !== html;
+    this.host._setHtml(view, html);
     const panes = this.host._view?.querySelector(".ag-log-panes");
     if (panes) {
       this.host._setHtml(panes, this._panesHtml());
       this.host._placePills();
     }
     this._count();
-    this._wtLayout(view);
+    // Neu legen nur, wenn die Grafiken neu geschrieben wurden (sonst stehen ihre Beschriftungen schon richtig, und eine Grössenänderung meldet der
+    // Beobachter): bei laufendem Alarm zeichnet das Protokoll jede Sekunde, das Messen erzwang jedes Mal ein Layout (Review 2026-12-14, PVIEW-9)
+    if (wrote || !this._wtLive) this._wtLayout(view);
   }
 
   // Beschriftungen der Vorfall-Grafiken legen (1.159.1): nach jedem Zeichnen und wenn sich die Breite ändert (Drehen, Fenstergrösse)
@@ -1074,6 +1079,7 @@ export class LogUi {
       });
     }
     this._wtRo?.disconnect();
+    this._wtLive = true;
     for (const p of plots) {
       wtLayoutSafe(p);
       const area = p.querySelector(":scope > .ag-wt-area");
