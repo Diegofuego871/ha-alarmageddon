@@ -544,7 +544,14 @@ class AlarmageddonPanel extends HTMLElement {
       const drafts = [this.sensors, this.systemUi, this.actions, this.notify];
       const oldPlans = this._data?.plans;
       const untouched = new Set(drafts.filter((ui) => !ui.pinned?.() && !ui.dirtyCount()));
+      // Stand der gewählten Anlage vor und nach dem Abruf: hat ihn der Server geändert (anderes Gerät, Zurücksetzen), gelten gemerkte Stände von
+      // Rückgängig und Wiederholen ohne offenen Entwurf nicht mehr; "Wiederholen" holte sonst einen Entwurf vor der fremden Änderung zurück und
+      // schriebe ihn beim Speichern darüber (Review 2026-12-14, PCONF-13)
+      const sysSig = (d) => JSON.stringify((d?.systems || []).find((x) => x.entry_id === this._sel) || null);
+      const sysChanged = this._data && sysSig(this._data) !== sysSig(data);
       this._data = data;
+      // "Ohne offenen Entwurf" heisst ohne Änderung: der Entwurf kann dem gespeicherten Stand gleichen (Rückgängig bis zum Anfang)
+      if (sysChanged) for (const ui of [this.actions, this.actions?.mon]) if (ui && !(ui.dirtyCount ? ui.dirtyCount() : ui.draft)) ui._clearUndo?.();
       this.planEdit.onData(oldPlans); // ein offener Entwurf des Plans: unberührt folgt er dem Server, sonst meldet er den Konflikt (1.91.0)
       this._connError = false;
       this._fetchFails = 0;
