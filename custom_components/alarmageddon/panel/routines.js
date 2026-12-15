@@ -100,7 +100,8 @@ export class RoutinesUi {
       const list = res?.entities || [];
       this.ents = { list, byId: Object.fromEntries(list.map((e) => [e.entity_id, e])) };
     } catch {
-      this.ents = this.ents || { list: [], byId: {}, failed: true };
+      // Ein früherer guter Stand bleibt; ohne ihn gilt die Liste als gescheitert (jedes Öffnen fragt wieder)
+      this.ents = this.ents && !this.ents.failed ? this.ents : { list: [], byId: {}, failed: true };
     } finally {
       this.loading = false;
     }
@@ -495,7 +496,8 @@ export class RoutinesUi {
     const isEvent = leaf.kind === "event";
     const value = isEvent ? leaf.event_type : leaf.state;
     const options = this.ents?.byId[leaf.entity_id]?.states || (leaf.entity_id ? [value] : []);
-    const missing = leaf.entity_id && this.ents && !this.ents.byId[leaf.entity_id];
+    // Nur mit einer geladenen Liste: scheiterte der Abruf, ist kein Gerät "verschwunden" (Review 2026-12-14, PVIEW-2)
+    const missing = leaf.entity_id && this.ents && !this.ents.failed && !this.ents.byId[leaf.entity_id];
     return `<div class="ag-rtleaf">
       <button class="ag-rtdev" data-sys="rt-pick" data-path="${path}" aria-label="${esc(this._t("rtChooseDevice"))}">${ic(DEVICE_ICON[domain] || "sensor", 18)}<b>${esc(leaf.entity_id ? this.deviceName(leaf.entity_id) : this._t("rtChooseDevice"))}</b></button>
       <span class="ag-t2">${esc(this._t(isEvent ? "rtOnButton" : "rtIs"))}</span>

@@ -126,5 +126,30 @@ for (const lang of ["de", "en"]) {
     await s.ctx.close();
   }
 }
+
+// Review 2026-12-14 (PVIEW-2): scheitert der erste Abruf der Geräte, trägt keine Bedingung "Gerät nicht mehr vorhanden", und das nächste Öffnen
+// des Editors fragt wieder (bis 2.17.4 nie mehr bis zum Neuladen der Seite)
+for (const mobile of [false, true]) {
+  const tag = `Abruf gescheitert/${mobile ? "Handy" : "Computer"}`;
+  const s = await open(browser, { mobile, lang: "de", tab: "config", query: "&monitor=1" });
+  await s.sim("window.__failMonEnts = 5; return 1");
+  await s.tap('[data-sub="actions"]');
+  await s.waitFor("return !!r.querySelector('[data-trigger=\"monitor\"]')");
+  await s.tap('[data-trigger="monitor"]');
+  await s.waitFor("return !!r.querySelector('[data-wf=\"mon-edit\"][data-rule=\"0\"]') && !r.host._wait && !r.querySelector('.ag-ldwrap')", 10000);
+  await s.page.waitForTimeout(500);
+  await s.tap('[data-wf="mon-edit"][data-rule="0"]');
+  await s.waitFor("return r.getElementById('ag-mon').open");
+  await s.page.waitForTimeout(500);
+  check(`${tag}: nach dem gescheiterten Abruf trägt keine Bedingung "Gerät nicht mehr vorhanden"`, await s.ev("return !!r.host.actions.mon.ents?.failed && r.getElementById('ag-mon').querySelectorAll('.ag-rtleaf').length > 0 && !r.getElementById('ag-mon').innerText.includes('Dieses Gerät gibt es in Home Assistant nicht mehr')"));
+  const before = await s.sim("window.__failMonEnts = 0; return window.__calls.filter((c) => c.type === 'alarmageddon/monitor_entities').length");
+  await s.ev("r.getElementById('ag-mon').close(); return 1");
+  await s.page.waitForTimeout(200);
+  await s.tap('[data-wf="mon-edit"][data-rule="0"]');
+  check(`${tag}: das nächste Öffnen holt die Geräte wieder`, await s.waitFor("const e=r.host.actions.mon.ents; return !!e && !e.failed && e.list.length > 0", 5000));
+  const calls = await s.sim("return window.__calls.filter((c) => c.type === 'alarmageddon/monitor_entities').length");
+  check(`${tag}: genau ein neuer Abruf`, calls === before + 1, `${before} → ${calls}`);
+  await s.ctx.close();
+}
 await browser.close();
 done();

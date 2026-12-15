@@ -18,6 +18,7 @@ const MAX_GROUPS = 3;
 const HOLD_MAX = 7 * 24 * 3600;
 const REMIND_MAX_MIN = 7 * 24 * 60; // Erinnerung: 1 Minute bis 7 Tage (2.7.0)
 const WAIT_MAX = 3600;
+const ENTS_MAX_AGE = 5 * 60000; // Geräteliste beim Öffnen des Editors neu holen, wenn älter (neue Geräte in Home Assistant)
 const UNITS = { s: 1, m: 60, h: 3600 };
 const REMIND_UNITS = { m: 1, h: 60, d: 1440 }; // Faktor auf Minuten
 // Abstand der Erinnerung in Minuten; Regeln bis 2.6 tragen "remind" in Stunden
@@ -163,15 +164,22 @@ export class MonitorUi {
 
   // ----- Geräte vom Server -----
 
+  // Neu holen, wenn nichts da ist, der letzte Abruf scheiterte oder der Stand älter ist als ENTS_MAX_AGE (Review 2026-12-14, PVIEW-2: nach einem
+  // Fehler beim ersten Abruf wurde nie wieder gefragt, und jede Bedingung trug "Gerät nicht mehr vorhanden"; neue Geräte fehlten bis zum Neuladen)
+  _entsStale() {
+    return !this.ents || this.ents.failed || Date.now() - (this.ents.at || 0) > ENTS_MAX_AGE;
+  }
+
   async load() {
     if (this.loading) return;
     this.loading = true;
     try {
       const res = await this.host._hass.callWS({ type: "alarmageddon/monitor_entities" });
       const list = res?.entities || [];
-      this.ents = { list, byId: Object.fromEntries(list.map((e) => [e.entity_id, e])) };
+      this.ents = { list, byId: Object.fromEntries(list.map((e) => [e.entity_id, e])), at: Date.now() };
     } catch {
-      this.ents = this.ents || { list: [], byId: {}, failed: true };
+      // Ein früherer guter Stand bleibt (nichts Falsches anzeigen); ohne ihn gilt die Liste als gescheitert und wird beim nächsten Öffnen neu geholt
+      this.ents = this.ents && !this.ents.failed ? this.ents : { list: [], byId: {}, failed: true };
     } finally {
       this.loading = false;
     }
@@ -501,7 +509,7 @@ export class MonitorUi {
       this._bound = true;
     }
     if (!this.dlg.open) this.dlg.showModal();
-    if (!this.ents) this.load();
+    if (this._entsStale()) this.load();
   }
 
   formDirty() {
@@ -609,7 +617,8 @@ export class MonitorUi {
         <span class="ag-chips">${ALL_MODES.map((m) => `<button class="ag-chip ${(leaf.modes || []).includes(m) ? "on" : ""}" data-wf="mon-armed-mode" data-path="${path}" data-mode="${m}" aria-pressed="${(leaf.modes || []).includes(m)}">${esc(this._t(MODE_KEY[m]))}</button>`).join("")}</span>${rm}
         <small class="ag-t2 ag-rtnote">${txt(this._t("monArmedAny"))}</small></div>`;
     }
-    const missing = leaf.entity_id && this.ents && !this.ents.byId[leaf.entity_id];
+    // Nur mit einer geladenen Liste: scheiterte der Abruf, ist kein Gerät "verschwunden"
+    const missing = leaf.entity_id && this.ents && !this.ents.failed && !this.ents.byId[leaf.entity_id];
     const gone = missing ? `<small class="ag-warntext ag-rtnote">${ic("alert", 14)} ${esc(this._t("monDeviceGone"))}</small>` : "";
     if (leaf.kind === "value") {
       const u = this.unitOf(leaf.entity_id);
@@ -1075,7 +1084,7 @@ export class MonitorUi {
       if (lock) this._lockLeaves.add(leaf);
       if (kind === "value" || kind === "state" || lock) this.pick = { path, kind: lock ? "state" : kind, lock, q: "", filter: "all", multi: true, sel: new Set() };
       this.renderDlg();
-      if (lock && !this.ents) this.load();
+      if (lock && this._entsStale()) this.load();
     } else if (act === "mon-remind-on") {
       this.form.remindOn = !this.form.remindOn;
       this.renderDlg();
@@ -1109,7 +1118,7 @@ export class MonitorUi {
       // Eine Bedingung ohne Gerät (neu, oder die Auswahl wurde mit "Zurück" verlassen): mehrere ankreuzen. Mit Gerät: nur dieses ersetzen.
       this.pick = { path: el.dataset.path, kind: el.dataset.kind, lock: this._isLockLeaf(this._node(el.dataset.path)), q: "", filter: "all", multi: !this._node(el.dataset.path)?.entity_id, sel: new Set() };
       this.renderDlg();
-      if (!this.ents) this.load();
+      if (this._entsStale()) this.load();
     } else if (act === "mon-pick-back") {
       this.pick = null;
       this.renderDlg();

@@ -995,6 +995,8 @@
       return { auto_backup: window.__autoBackup };
     }
     if (msg.type === "alarmageddon/monitor_entities") {
+      // Tests: window.__failMonEnts = n lässt die nächsten n Abrufe scheitern (Review 2026-12-14, PVIEW-2)
+      if (window.__failMonEnts > 0) { window.__failMonEnts -= 1; throw { code: 3, message: "Connection lost" }; }
       const values = Object.entries(SENSORS).filter(([, i]) => i.kind === "value").map(([id, i]) => ({ entity_id: id, name: i.name, kind: "value", area: i.area || "", device_class: i.device_class, unit: i.unit, states: [], state: states[id].state }));
       const devices = [["binary_sensor.garagentor", "Garagentor", "Garage", "garage_door"], ["binary_sensor.haustuer", "Haustür", "Flur", "door"], ["binary_sensor.wasser_keller", "Wassermelder Keller", "", "moisture"]]
         .map(([id, name, area, dc]) => ({ entity_id: id, name, kind: "state", area, device_class: dc, unit: "", states: ["on", "off"], state: states[id].state }));
