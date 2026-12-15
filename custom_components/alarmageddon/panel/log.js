@@ -4,7 +4,7 @@
 // darunter die Reihenfolge mit Uhrzeit und Abstand zum Anfang.
 
 const V = new URL(import.meta.url).search;
-const { ic, esc, txt, fmtDur, DC, errText, isConnectionError } = await import(`./common.js${V}`);
+const { ic, esc, txt, fmtDur, DC, errText, isConnectionError, localTicks, yesterdayRange } = await import(`./common.js${V}`);
 const { loaderHtml, loaderStart } = await import(`./loader.js${V}`);
 // Grafik eines Vorfalls der Überwachung (1.146.0, Wunsch und Entscheide des Nutzers 2026-12-05, Mockup vorfall-grafik-v1, Variante A): Zeiträume
 // "Vorfall" (die festgehaltenen Werte) und 1, 3, 24 Stunden, 7 Tage (Verlauf des Sensors bis zum Ende des Vorfalls, auf Abruf vom Server)
@@ -355,7 +355,7 @@ export class LogUi {
     if (HOURS[this.range]) return [now - HOURS[this.range] * 3600e3, null];
     const today = midnight(new Date()).getTime();
     if (this.range === "today") return [today, null];
-    if (this.range === "yesterday") return [today - 86400e3, today];
+    if (this.range === "yesterday") return yesterdayRange(); // über den Kalender: der Tag der Zeitumstellung hat 23 oder 25 Stunden (PVIEW-4)
     const a = parseDay(this.from);
     const b = parseDay(this.to);
     if (this.range === "day" && a) return [a.getTime(), new Date(a.getFullYear(), a.getMonth(), a.getDate() + 1).getTime()];
@@ -605,9 +605,8 @@ export class LogUi {
     for (let v = lo; v <= hi + 1e-9; v += stepY) if (![...allLimits, ...allOks].some((l) => Math.abs(l - v) < stepY * 0.35)) ticksY.push(Math.round(v * 100) / 100);
     // Zeitachse: Marken an runden Zeiten (Ortszeit), auf dem Handy weniger
     const stepX = (WT_STEPS.find((m) => (t1 - t0) / (m * 60000) <= (narrow ? 4 : 7)) || WT_STEPS[WT_STEPS.length - 1]) * 60000;
-    const off = new Date(t0).getTimezoneOffset() * 60000;
-    const ticksX = [];
-    for (let at = Math.ceil((t0 - off) / stepX) * stepX + off; at <= t1; at += stepX) if (Number(px(at)) > (L / W) * 100 + 5 && Number(px(at)) < (narrow ? 88 : 95)) ticksX.push(at); // am Handy ragte "09:10 PM" sonst rechts hinaus
+    // Über den Kalender gezählt (PVIEW-5): mit der Verschiebung von t0 lagen die Marken nach der Zeitumstellung eine Stunde daneben
+    const ticksX = localTicks(t0, t1, stepX).filter((at) => Number(px(at)) > (L / W) * 100 + 5 && Number(px(at)) < (narrow ? 88 : 95)); // am Handy ragte "09:10 PM" sonst rechts hinaus
     const days = stepX >= 86400000;
     const tick = (at) => {
       const dt = new Date(at);

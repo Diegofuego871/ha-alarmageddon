@@ -6,7 +6,7 @@
 // Benennung wie überall im Panel "Regeln" (Entscheid des Nutzers, 2026-11-18, 19:47; eine erste Fassung hiess dort "Aktionen").
 // Die Daten kommen ausgewertet vom Server (sensor_history.py); hier wird nur gezeichnet.
 const V = new URL(import.meta.url).search;
-const { DC, MODE_ICON, MODE_KEY, TYPES, batteryIc, copyBtn, credibleBattery, copyValue, errText, esc, txt, ic, lockView, matchQuery, searchField, signalBars, signalIc } = await import(`./common.js${V}`);
+const { DC, MODE_ICON, MODE_KEY, TYPES, batteryIc, copyBtn, credibleBattery, copyValue, errText, esc, txt, ic, lockView, matchQuery, searchField, signalBars, signalIc, localTicks } = await import(`./common.js${V}`);
 const { loaderHtml, loaderStart } = await import(`./loader.js${V}`);
 // Worte des Verlaufs für ein Schloss (1.149.0): gleiche Ansicht wie Tür und Fenster, aber "entriegelt" statt "offen"
 const LOCK_KEYS = { svOpen: "lockUnlocked", svKOpened: "svKUnlocked", svKOpenTotal: "svKUnlockedTotal", svKLongest: "svKLongestUnlocked", svKLastOpened: "svKLastUnlocked", svEvOpened: "svEvUnlocked", svEvClosed: "svEvLocked", svDurOpen: "svDurUnlocked" };
@@ -254,7 +254,8 @@ export class SensorView {
   _dayLabel(date) {
     const now = new Date();
     if (date.toDateString() === now.toDateString()) return this._t("svToday");
-    if (date.toDateString() === new Date(now.getTime() - 86400000).toDateString()) return this._t("yesterday");
+    // Gestern über den Kalender (PVIEW-6): 24 Stunden zurück traf am Tag nach der Zeitumstellung im Frühling in der ersten Stunde den falschen Tag
+    if (date.toDateString() === new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1).toDateString()) return this._t("yesterday");
     return date.toLocaleDateString(this._locale(), { weekday: "long", day: "numeric", month: "long" });
   }
 
@@ -659,7 +660,8 @@ export class SensorView {
       s += `<rect class="${e.kind === "gone" ? "sv-gone" : e.alarm ? "sv-alarm" : "sv-on"}" x="${from.toFixed(1)}" y="24" width="${width.toFixed(1)}" height="40" rx="${Math.min(3, width / 2).toFixed(1)}"/>`;
     }
     const step = (W < 500 ? (d.hours <= 3 ? 1 : d.hours <= 12 ? 3 : 6) : d.hours <= 3 ? 0.5 : d.hours <= 12 ? 2 : 3) * HOUR;
-    for (let t = Math.ceil(start / step) * step; t <= now; t += step) {
+    // An runden Ortszeiten (PVIEW-6): Vielfache des Schritts in UTC lagen in Zürich auf 16:00, 19:00, 22:00, in Indien auf 20:30
+    for (const t of localTicks(start, now, step)) {
       const xx = x(t);
       s += `<line class="sv-tick" x1="${xx.toFixed(1)}" y1="66" x2="${xx.toFixed(1)}" y2="71"/>${this._txt(xx, 84, this._clock(t), xx < 24 ? "start" : xx > W - 24 ? "end" : "middle")}`;
     }
@@ -697,7 +699,6 @@ export class SensorView {
       for (let t = from; t < to;) {
         const day = new Date(t);
         const i = index.get(day.toDateString());
-        const dayStart = new Date(day.getFullYear(), day.getMonth(), day.getDate()).getTime();
         // Der nächste Tag beginnt nach dem Kalender, nicht nach 24 Stunden (1.58.0): am Tag der Zeitumstellung im Herbst hat der Tag
         // 25 Stunden. Mit "Beginn + 24 h" blieb die Schleife um 23 Uhr desselben Tages stehen und lief endlos, bis der Browser mit
         // "Invalid string length" abbrach: die Ansichten über 7 und 30 Tage waren wochenlang nicht benutzbar.
@@ -705,9 +706,13 @@ export class SensorView {
         const end = Math.min(to, nextDay);
         if (end <= t) break; // nie ohne Fortschritt weiter (Sicherung gegen jede Endlosschleife)
         if (i !== undefined) {
-          // Die Zeile zeigt 0 bis 24 Uhr: an einem Tag mit 25 Stunden endet der Balken am rechten Rand
-          const x0 = Math.min(R, L + ((t - dayStart) / HOUR) * hourW);
-          const width = Math.min(R - x0, Math.max(minW, ((end - t) / HOUR) * hourW));
+          // Die Zeile zeigt 0 bis 24 Uhr nach der Uhr (PVIEW-6): am Tag der Zeitumstellung im Frühling stand ein Balken nach 03:00 sonst eine Stunde
+          // neben der Uhrzeit der Achse. Im Herbst zeigen beide Stunden 02:00 bis 03:00 auf dieselbe Stelle; endet ein Balken dort "vor" seinem
+          // Beginn, gilt seine Dauer. Ein Balken bis Mitternacht endet am rechten Rand.
+          const wall = (ms) => { const w = new Date(ms); return w.getHours() + w.getMinutes() / 60 + w.getSeconds() / 3600; };
+          const x0 = Math.min(R, L + wall(t) * hourW);
+          const x1 = end >= nextDay ? R : L + wall(end) * hourW;
+          const width = Math.min(R - x0, Math.max(minW, x1 > x0 ? x1 - x0 : ((end - t) / HOUR) * hourW));
           if (width > 0) s += `<rect class="${cls}" x="${x0.toFixed(1)}" y="${top + i * (rowH + gap)}" width="${width.toFixed(1)}" height="${rowH}"/>`;
         }
         t = end;
@@ -774,6 +779,7 @@ export class SensorView {
     const gap = few ? 3 : 1.2;
     const index = new Map(days.map((day, i) => [day.toDateString(), i]));
     const grid = days.map(() => new Array(24).fill(0));
+    // Nach der Uhr: im Herbst fallen beide Stunden 02:00 bis 03:00 in dasselbe Feld (gewollt, die Zeile hat 24 Felder)
     for (const [hour, count] of d.buckets) {
       const date = new Date(hour);
       const i = index.get(date.toDateString());

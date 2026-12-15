@@ -618,6 +618,44 @@ export const errText = (err) => {
   }
   return err.type ? String(err.type) : "unknown";
 };
+// Marken einer Zeitachse an runden Ortszeiten von t0 bis t1 (Millisekunden), Schritt stepMs. Gezählt wird über den Kalender (Tage mit setDate,
+// Stunden ab Mitternacht jedes Tages), nie mit festem Schritt ab einer UTC-Verschiebung: nach einer Zeitumstellung lagen die Marken sonst eine Stunde
+// neben der runden Zeit und trugen das Datum des Vortags; in Zeitzonen mit halben Stunden nie auf runden Ortszeiten (Review 2026-12-14, PVIEW-5/-6).
+// Eine Marke in der ausgelassenen Stunde im Frühling fällt weg, die doppelte Stunde im Herbst trägt eine Marke.
+export function localTicks(t0, t1, stepMs) {
+  const out = [];
+  if (!(t1 >= t0) || !(stepMs > 0)) return out;
+  const min = Math.max(1, Math.round(stepMs / 60000));
+  const day = new Date(t0);
+  day.setHours(0, 0, 0, 0);
+  if (min >= 1440) {
+    const days = Math.max(1, Math.round(min / 1440));
+    for (let at = day.getTime(); at <= t1; at = new Date(day.getFullYear(), day.getMonth(), day.getDate() + days).getTime()) {
+      if (at >= t0) out.push(at);
+      day.setTime(at);
+    }
+    return out;
+  }
+  for (let d = day.getTime(); d <= t1; ) {
+    const base = new Date(d);
+    for (let m = 0; m < 1440; m += min) {
+      const wall = new Date(base.getFullYear(), base.getMonth(), base.getDate(), 0, m);
+      // Eine Uhrzeit in der ausgelassenen Stunde im Frühling gibt es nicht (der Browser macht 03:00 daraus): keine Marke
+      if (wall.getHours() * 60 + wall.getMinutes() !== m) continue;
+      const at = wall.getTime();
+      if (at >= t0 && at <= t1 && out[out.length - 1] !== at) out.push(at);
+    }
+    d = new Date(base.getFullYear(), base.getMonth(), base.getDate() + 1).getTime();
+  }
+  return out.sort((a, b) => a - b).filter((v, i, a) => i === 0 || v !== a[i - 1]);
+}
+
+// "Gestern" über den Kalender (ein Tag der Zeitumstellung hat 23 oder 25 Stunden): Beginn von gestern und heute als Millisekunden
+export function yesterdayRange(now = new Date()) {
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  return [new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1).getTime(), today];
+}
+
 export const isConnectionError = (err) => err === 1 || err === 3 || err?.code === 3 || /connection.?lost|socket/i.test(String(err?.message || err));
 
 
