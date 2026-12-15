@@ -1308,8 +1308,11 @@ export class SystemUi {
     try {
       const autoChanged = JSON.stringify(d.auto) !== JSON.stringify(this.autoOf(h._data?.auto_backup));
       const modes = ALL_MODES.filter((m) => d.modes[m]);
-      // Alle Modi (auch abgeschaltete behalten ihre Werte)
-      const mode_settings = Object.fromEntries(ALL_MODES.map((m) => [m, { ...d.per[m] }]));
+      // Alle Modi (auch abgeschaltete behalten ihre Werte). Ein ungültiger Wert eines abgeschalteten Modus (geprüft wird nur, was gilt) bleibt beim
+      // gespeicherten Wert, wie beim Nachalarm (Review 2026-12-14, PCONF-3: bis 2.17.4 ging ein leeres Feld als null hinaus, der Server lehnte ab)
+      const perBase = this.base(s).per;
+      const valid = (key, v) => { const [lo, hi] = key === "confirm_window" ? WINDOW : [0, MAX]; return Number.isInteger(v) && v >= lo && v <= hi; };
+      const mode_settings = Object.fromEntries(ALL_MODES.map((m) => [m, Object.fromEntries(Object.entries(d.per[m]).map(([k, v]) => [k, d.modes[m] || valid(k, v) || !(k in perBase[m]) ? v : perBase[m][k]]))]));
       const codes = { code_arm_required: d.armCode, code_ack_required: d.ackCode, code_mode_required: d.modeCode };
       // Nachalarm pro Modus (1.89.0): alle Auslöser; eine ungültige Höchstzahl eines ausgeschalteten bleibt beim gespeicherten Wert (sie gilt ja nicht)
       const raBase = this.base(s).ra;

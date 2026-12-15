@@ -109,5 +109,20 @@ for (const lang of ["de", "en"]) {
     await s.ctx.close();
   }
 }
+// Review 2026-12-14 (PCONF-3): ein ungültiger Wert in einem danach abgeschalteten Modus geht nie als null hinaus, sondern als gespeicherter Wert
+{
+  const s = await open(browser, { lang: "de", tab: "config", prefs: { sub: "system" } });
+  await s.waitFor("return !!r.querySelector('.ag-sys-form')");
+  const before = await s.ev("return r.host.systemUi.base().per.night.exit_delay");
+  await s.ev(`const u=r.host.systemUi; const d=u.ensureDraft(); d.perMode=true; d.modes.night=true; u.scope="night"; u.render();
+    const inp=r.querySelector('[data-sys="num"][data-field="exit_delay"]'); inp.value=""; inp.dispatchEvent(new Event("input",{bubbles:true})); return 1`);
+  check("ungültiger Wert im Modus Nacht: Speichern gesperrt", await s.ev("return r.host.systemUi.invalid().includes('night.exit_delay')"));
+  await s.ev("r.querySelector('[data-sys=\"mode\"][data-mode=\"night\"]').click(); return 1");
+  check("Nacht abgeschaltet: der Wert gilt nicht, Speichern frei", await s.ev("return r.host.systemUi.invalid().length === 0"));
+  await s.ev("return r.host.systemUi.save().then(() => 1)");
+  const sent = await s.sim("return window.__calls.filter((c) => c.type === 'alarmageddon/save_system').at(-1)?.mode_settings?.night");
+  check("gesendet wird der gespeicherte Wert, nie null", sent && sent.exit_delay === before && Number.isInteger(sent.entry_delay), JSON.stringify({ sent, before }));
+  await s.ctx.close();
+}
 await browser.close();
 done();
