@@ -421,6 +421,8 @@ export class SystemUi {
     }
     const top = dlg.querySelector(".ag-dlg-body")?.scrollTop || 0;
     dlg.innerHTML = this.codeListHtml();
+    // Der Tabellenkopf klebt unter Titel und Suche (Regel "Tabellenkopf klebt immer", Review 2026-12-14, S2-6)
+    stickHead(dlg);
     const again = dlg.querySelector(".ag-dlg-body");
     if (again && top) again.scrollTop = top;
   }
@@ -689,6 +691,8 @@ export class SystemUi {
         <button class="ag-btn" data-sys="import">${ic("fileIn", 18)}${esc(this._t("bkImport"))}</button><input type="file" accept="application/json,.json" data-sys="import-file" hidden>
         <span class="ag-grow"></span><button class="ag-btn" data-sys="bk-close">${esc(this._t("close"))}</button></div></div>`;
     if (!dlg.open) dlg.showModal();
+    // Der Tabellenkopf klebt unter Titel und Suche, nicht dahinter (Regel "Tabellenkopf klebt immer", Review 2026-12-14, S2-6)
+    stickHead(dlg);
   }
 
   // Akzentfarbe der Anlage (1.75.0; seit 1.76.0 wie Töne, Codes und Backups: eine Zeile mit Symbol und Knopf, die Auswahl im eigenen Fenster, Wunsch des
@@ -806,6 +810,7 @@ export class SystemUi {
     if (el) this.host._setHtml(el, this._bkBody());
     const tools = this._bkDlg()?.querySelector(".ag-bktools");
     if (tools) tools.hidden = !this.backups?.length;
+    if (this._bkDlg()?.open) stickHead(this._bkDlg()); // Suche und Filter ändern die Höhe des Kopfs, unter dem der Tabellenkopf klebt (S2-6)
     const last = this.host._view?.querySelector(".ag-bklast-tx");
     if (last) last.innerHTML = this._bkLastHtml();
     this.host._stickySync?.();

@@ -1359,8 +1359,11 @@ class AlarmageddonPanel extends HTMLElement {
     const top = [...this._root.querySelectorAll("dialog[open]")].filter((d) => d.matches(":modal")).pop();
     if (top) {
       el.classList.add("ag-toast-top");
-      const dfoot = [...top.querySelectorAll(":scope > .ag-pl-foot, :scope > .ag-foot, :scope > .ag-dlg-foot")].find((x) => x.getBoundingClientRect().height > 0);
-      el.style.bottom = `${dfoot ? Math.ceil(innerHeight - dfoot.getBoundingClientRect().top) + 12 : 24}px`;
+      // Auch die klebende Knopfleiste im Körper des Fensters (.ag-dlg-btns, etwa Codes, Töne, Routinen): bis 2.17.4 stand die Meldung darauf und
+      // fing am Handy (320 px) den Tipp auf "Code hinzufügen" ab (Review 2026-12-14, S1-1). Nur eine Leiste, die im Bild steht, zählt.
+      const dfoot = [...top.querySelectorAll(":scope > .ag-pl-foot, :scope > .ag-foot, :scope > .ag-dlg-foot, :scope > .ag-dlg-btns, :scope > .ag-dlg-body > .ag-dlg-btns")]
+        .find((x) => { const q = x.getBoundingClientRect(); return q.height > 0 && q.top < innerHeight && q.bottom > 0; });
+      el.style.bottom = `${dfoot ? Math.max(24, Math.ceil(innerHeight - dfoot.getBoundingClientRect().top) + 12) : 24}px`;
       top.appendChild(el);
       // Viele Fenster zeichnen ihren Inhalt neu (innerHTML) und nähmen die Meldung dabei mit: sie kommt dann wieder ins Fenster
       const keep = new MutationObserver(() => {

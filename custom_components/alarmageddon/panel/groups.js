@@ -11,7 +11,7 @@
 // Mit dem Cache-Buster der Seite laden wie alle Module (LEARNINGS): ein gewöhnlicher `import ... from "./common.js"` holte eine zweite, unversionierte
 // Kopie, die die App bis zu 31 Tage zwischenspeichert; war sie älter, fehlten Symbole (leere Stelle statt Home-Assistant-Logo, Meldung des Nutzers 2026-11-29)
 const V = new URL(import.meta.url).search;
-const { bkAboutBody, chapter, dangerTitle, errText, esc, txt, fmtDur, iconTitle, ic, matchQuery, rowIcon, searchField } = await import(`./common.js${V}`);
+const { bkAboutBody, chapter, dangerTitle, errText, esc, txt, fmtDur, iconTitle, ic, matchQuery, rowIcon, searchField, stickHead } = await import(`./common.js${V}`);
 const { DeliveryView } = await import(`./delivery.js${V}`);
 
 const TINT = "ag-tint ag-tint-groups on";
@@ -240,10 +240,13 @@ export class GroupsUi {
       }
       const add = dlg.querySelector('[data-grp="add"]');
       if (add) add.disabled = this.data.own.length >= this.data.max;
+      stickHead(dlg); // die Pillen können umbrechen: der Kopf der Tabelle klebt unter der neuen Höhe
       return;
     }
     const top = dlg.querySelector(".ag-dlg-body")?.scrollTop || 0;
     dlg.innerHTML = this.listHtml();
+    // Der Tabellenkopf klebt unter Titel und Suche (Regel "Tabellenkopf klebt immer", Review 2026-12-14, S2-6)
+    stickHead(dlg);
     const again = dlg.querySelector(".ag-dlg-body");
     if (again && top) again.scrollTop = top;
   }

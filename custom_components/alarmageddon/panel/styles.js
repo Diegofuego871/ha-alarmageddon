@@ -1889,7 +1889,7 @@ button.ag-sv-tag.alarm { background: var(--ag-error-soft); color: var(--ag-error
 /* Liste der Sicherungen: rollt für sich ab zehn Zeilen (Zeile 52 px, Kopf 46 px), der Kopf bleibt stehen */
 /* Liste der Sicherungen im Popup: das Popup scrollt, der Tabellenkopf bleibt oben stehen */
 .ag-bkwrap { overflow: visible; }
-.ag-bkwrap .ag-table th { position: sticky; top: -22px; z-index: 2; background: var(--ag-card); height: 46px; box-shadow: 0 1px 0 var(--ag-divider); }
+.ag-bkwrap .ag-table th { position: sticky; top: calc(var(--ag-pophead, 22px) - 22px); z-index: 2; background: var(--ag-card); height: 46px; box-shadow: 0 1px 0 var(--ag-divider); }
 /* Ecken der Tabellen in Fenstern (1.73.0, Wunsch des Nutzers 2026-11-20): die klebende Kopfzeile deckte mit ihren eckigen Ecken den runden Rand der Karte
    (18 px, innen 17 px) zu; sie bekommt dieselben runden Ecken wie die Karte */
 .ag-bkwrap .ag-table tr:first-child th:first-child { border-top-left-radius: 17px; }
@@ -1975,7 +1975,7 @@ h3.ag-ttl .ag-ttl-sub { display: block; margin-top: 2px; font-size: 14px; font-w
 :host([narrow]) .ag-bktable td, :host([narrow]) .ag-bktable th { padding-left: 6px; padding-right: 6px; }
 :host([narrow]) .ag-bktable td.ag-bkdate { white-space: normal; font-size: 12px; min-width: 0; }
 :host([narrow]) .ag-bkwrap .ag-sortbtn { padding: 14px 6px; font-size: 10.5px; letter-spacing: 0; }
-:host([narrow]) .ag-bkwrap .ag-table th { top: -16px; }
+:host([narrow]) .ag-bkwrap .ag-table th { top: calc(var(--ag-pophead, 22px) - 22px); }
 /* Knöpfe der Backups in Kreisen wie überall (seit 1.66.1, Wunsch des Nutzers 2026-11-19). Handy wie die Liste der HealthCheck-Dienste: je
    Backup Name (mit den Anlagen) und Datum oben, die Knöpfe in einer eigenen Zeile darunter; die Zeilen werden Flex-Zeilen, der Kopf klebt
    als ganze erste Zeile (eine Zelle einer Flex-Zeile kann nicht kleben) */
@@ -1983,7 +1983,7 @@ h3.ag-ttl .ag-ttl-sub { display: block; margin-top: 2px; font-size: 14px; font-w
 .ag-bktable td.ag-acts { padding-right: 12px; }
 :host([narrow]) .ag-bktable, :host([narrow]) .ag-bktable tbody { display: block; width: 100%; }
 :host([narrow]) .ag-bktable tr { display: flex; flex-wrap: wrap; align-items: center; }
-:host([narrow]) .ag-bkwrap .ag-bktable tr:first-child { position: sticky; top: -16px; z-index: 2; background: var(--ag-card); box-shadow: 0 1px 0 var(--ag-divider); }
+:host([narrow]) .ag-bkwrap .ag-bktable tr:first-child { position: sticky; top: calc(var(--ag-pophead, 22px) - 22px); z-index: 2; background: var(--ag-card); box-shadow: 0 1px 0 var(--ag-divider); }
 :host([narrow]) .ag-bkwrap .ag-bktable tr:first-child, :host([narrow]) .ag-hc-pop .ag-hctable tr:first-child { border-radius: 17px 17px 0 0; }
 :host([narrow]) .ag-bkwrap .ag-bktable tr:first-child th, :host([narrow]) .ag-hc-pop .ag-hctable tr:first-child th { background: transparent; border-radius: inherit; }
 :host([narrow]) .ag-bkwrap .ag-bktable tr:first-child th { position: static; box-shadow: none; }
@@ -2003,8 +2003,8 @@ h3.ag-ttl .ag-ttl-sub { display: block; margin-top: 2px; font-size: 14px; font-w
 :host([narrow]) .ag-bktable .ag-bksys { display: none; }
 :host([narrow]) .ag-bktable .ag-bksys-m { display: block; font-size: 12px; margin-top: 2px; overflow-wrap: anywhere; }
 /* Fenster "Codes pro Person" (1.63.0): Tabelle wie die Sicherungen; seit 1.66.1 ohne Spalte "Code" (gespeichert ist nur ein Hash), Knöpfe rund */
-.ag-codewrap { overflow: hidden; } /* der Tabellenkopf folgt den runden Ecken der Karte */
-.ag-codetable th { padding: 0; height: 46px; background: var(--ag-card); box-shadow: 0 1px 0 var(--ag-divider); }
+.ag-codewrap { overflow: clip; } /* der Tabellenkopf folgt den runden Ecken der Karte; clip statt hidden: hidden machte die Karte zum Rollbereich, der Kopf klebte nie (S2-6) */
+.ag-codetable th { padding: 0; height: 46px; position: sticky; top: calc(var(--ag-pophead, 22px) - 22px); z-index: 2; background: var(--ag-card); box-shadow: 0 1px 0 var(--ag-divider); }
 .ag-codetable td { height: 52px; }
 .ag-codetable .ag-sortbtn { padding: 14px; }
 .ag-codetable .ag-codename b { font-weight: 500; overflow-wrap: anywhere; }
@@ -2715,6 +2715,9 @@ svg .ag-dl-i { background: none; }
    (der Eintrag wächst nach unten). Dafür sind die Zeilen Flex-Zeilen mit Umbruch statt Tabellenzeilen. */
 :host([narrow]) .ag-grptable, :host([narrow]) .ag-grptable tbody { display: block; }
 :host([narrow]) .ag-grptable tr { display: flex; flex-wrap: wrap; align-items: flex-start; }
+/* Der Kopf klebt am Handy als ganze erste Zeile (eine Zelle einer Flex-Zeile kann nicht kleben), unter Titel und Suche (S2-6) */
+:host([narrow]) .ag-grptable tr:first-child { position: sticky; top: calc(var(--ag-pophead, 22px) - 22px); z-index: 2; background: var(--ag-card); box-shadow: 0 1px 0 var(--ag-divider); border-radius: 17px 17px 0 0; }
+:host([narrow]) .ag-grptable tr:first-child th { position: static; box-shadow: none; background: transparent; border-radius: inherit; }
 :host([narrow]) .ag-grptable tr[data-group] { border-bottom: 1px solid var(--ag-divider); }
 :host([narrow]) .ag-grptable tr[data-group]:last-child { border-bottom: 0; }
 :host([narrow]) .ag-grptable th, :host([narrow]) .ag-grptable td { display: block; }

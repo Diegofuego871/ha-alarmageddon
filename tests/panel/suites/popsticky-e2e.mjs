@@ -54,6 +54,38 @@ for (const [lang, mobile] of [["de", true], ["de", false], ["en", true]]) {
   }
   check(`${tag}: keine Fehler in der Konsole`, s.errors.length === 0, s.errors.join(" | "));
   await s.ctx.close();
+
+  // Review 2026-12-14 (S2-6): der Tabellenkopf klebt beim Rollen direkt unter Titel und Suche, in jedem Fenster mit einer Tabelle (Regel "Tabellenkopf
+  // klebt immer"). Die Zeilen werden dafür nur in der Anzeige höher gemacht, damit die Tabelle länger ist als das Fenster.
+  const t = await open(browser, { mobile, lang, tab: "config", theme: "dark", query: "&sounds=1&groups=sample&hc=sample" });
+  await t.page.setViewportSize(mobile ? { width: 390, height: 560 } : { width: 1400, height: 760 });
+  await t.sim(`window.__backups = Array.from({ length: 8 }, (_, i) => ({ id: 'b' + i, name: 'Backup ' + i, auto: false, data: { created: new Date(Date.UTC(2026, 10, 2 + i, 9, 30)).toISOString(), systems: [{ title: 'Haus' }] } })); return 1`);
+  await t.tap('[data-sub="system"]');
+  await t.ev("return r.host.systemUi.loadBackups()");
+  await t.sim(`const sys = window.__systems[0]; sys.codes.push(...['Bert', 'Chiara', 'David', 'Emil'].map((name, i) => ({ id: 'c_x' + i, name, user_id: null }))); return 1`);
+  await t.ev("return r.host._fetch().then(() => 1)");
+  await t.ev("const st=document.createElement('style'); st.textContent='dialog table tr:not(:first-child) { height: 600px !important; }'; r.appendChild(st); return 1");
+  const TABLES = [
+    ["Codes", "ag-codelist", "r.host.systemUi.openCodeList()"],
+    ["Backups", "ag-bklist", "r.querySelector('[data-sys=\"bk-open\"]').click()"],
+    ["Empfängergruppen", "ag-grouplist", "r.host.groups.open()"],
+    ["HealthCheck-Dienste", "ag-hclist", "r.host.healthcheck.openList()"],
+    ["Routinen", "ag-rtlist", "r.querySelector('[data-sys=\"rt-open\"]').click()"],
+    ["Eigene Töne", "ag-cslist", "r.querySelector('[data-sys=\"cs-open\"]').click()"],
+  ];
+  for (const [name, id, opener] of TABLES) {
+    await t.ev(`${opener}; return 1`);
+    await t.waitFor(`const d=r.getElementById(${JSON.stringify(id)}); return d.open && !!d.querySelector('table th')`, 5000);
+    await t.page.waitForTimeout(400);
+    const m = await t.ev(`const d=r.getElementById(${JSON.stringify(id)}); const body=d.querySelector('.ag-dlg-body'); body.scrollTop = 0; body.scrollTop = 600;
+      return new Promise((res) => requestAnimationFrame(() => requestAnimationFrame(() => { const head=d.querySelector('.ag-pop-head').getBoundingClientRect(); const th=d.querySelector('table th').getBoundingClientRect();
+        res({ scrolled: body.scrollTop > 120, gap: Math.round(th.top - head.bottom) }); })))`);
+    check(`${tag}: ${name}: der Tabellenkopf klebt gescrollt direkt unter Titel und Suche`, m.scrolled && Math.abs(m.gap) <= 2, JSON.stringify(m));
+    await t.ev(`r.getElementById(${JSON.stringify(id)}).close(); return 1`);
+    await t.page.waitForTimeout(150);
+  }
+  check(`${tag}: Tabellenköpfe: keine Fehler in der Konsole`, t.errors.length === 0, t.errors.join(" | "));
+  await t.ctx.close();
 }
 await browser.close();
 done();

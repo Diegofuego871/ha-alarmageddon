@@ -158,6 +158,9 @@ for (const [lang, mobile, width] of [["de", false, null], ["de", true, null], ["
   await s.waitFor("return !r.getElementById('ag-codes').open");
 
   // ----- Hinzufügen: Auge und Warnung -----
+  // Review 2026-12-14 (S1-1): die Meldung "Gespeichert" steht über der Knopfleiste des Fensters, nie darauf (bei 320 px fing sie den Tipp ab)
+  const toast = await s.ev(`const t=[...r.querySelectorAll('#ag-codelist .ag-toast')].pop(); const f=r.querySelector('#ag-codelist .ag-dlg-btns'); if (!t) return { none: true }; return { t: t.getBoundingClientRect().bottom, f: f.getBoundingClientRect().top }`);
+  check(`${tag}: Meldung nach dem Speichern über der Knopfleiste des Fensters`, toast.none || toast.t <= toast.f, JSON.stringify(toast));
   await s.tap('#ag-codelist [data-sys="code-add"]');
   check(`${tag}: "${t.add}" öffnet das leere Fenster über der Liste`, await s.waitFor(`const d=r.getElementById('ag-codes'); return d.open && d.querySelector('h3').innerText.trim() === ${JSON.stringify(t.add)} && d.querySelector('[data-key="name"]').value === '' && !d.innerText.includes(${JSON.stringify(t.keep)})`));
   // 1.73.0: der Fokus liegt gleich im Feld Name, das Fenster steht dabei oben (kein Runterscrollen, der Titel bleibt sichtbar)
