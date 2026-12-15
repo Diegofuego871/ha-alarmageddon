@@ -454,5 +454,21 @@ for (const lang of ["de", "en"]) {
     await s.ctx.close();
   }
 }
+// Review 2026-12-14 (PCONF-1): die Pfeiltaste am Griff schiebt eine Aktion nie in eine volle Liste (40 Schritte); sie geht in die nächste Liste mit Platz
+{
+  const s = await open(browser, { lang: "de", tab: "config", prefs: { sub: "actions" } });
+  await s.waitFor("return !!r.querySelector('.ag-wf-main > .ag-wf-step')");
+  await s.ev(`const a=r.host.actions; a.ensureDraft();
+    a._setSteps(Array.from({ length: 40 }, () => ({ type: "wait", seconds: 1 })), "main"); a._setSteps(Array.from({ length: 40 }, () => ({ type: "wait", seconds: 1 })), "entry");
+    a._setSteps([{ type: "wait", seconds: 2 }], "report"); a.render(); return 1`);
+  await s.waitFor("return !!r.querySelector('.ag-wf-report > .ag-wf-step[data-index=\"0\"] [data-wf=\"grab\"]')");
+  await s.ev("r.querySelector('.ag-wf-report > .ag-wf-step[data-index=\"0\"] [data-wf=\"grab\"]').focus(); return 1");
+  await s.page.keyboard.press("ArrowDown");
+  await s.page.waitForTimeout(400);
+  const totals = await s.ev(`const a=r.host.actions; return Object.fromEntries(["arming", "armed", "report", "entry", "main", "after", "disarmed"].map((z) => [z, a._total(z)]))`);
+  check("Pfeiltaste: keine Liste über 40 Schritte, die vollen Listen bleiben bei 40", totals.entry === 40 && totals.main === 40 && Object.values(totals).every((n) => n <= 40), JSON.stringify(totals));
+  check("Pfeiltaste: keine Fehler", s.errors.length === 0, s.errors.join(" | "));
+  await s.ctx.close();
+}
 await browser.close();
 done();

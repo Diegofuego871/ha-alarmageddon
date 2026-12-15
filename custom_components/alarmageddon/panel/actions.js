@@ -2302,6 +2302,10 @@ export class ActionsUi {
     const f = fromStep(step);
     if (!this._zoneKinds(dst).includes(f.kind)) return null;
     const dstBase = baseZone(dst);
+    // Platz im Ziel wie beim Ziehen und bei "Verschieben oder kopieren" (Review 2026-12-14, PCONF-1: die Pfeiltaste schob eine Aktion in eine volle
+    // Liste, 41 von 40 Schritten, und das Speichern scheiterte); innerhalb derselben Liste zählt nur die Grenze einer Gruppe
+    const size = 1 + (step.type === "group" ? (step.steps || []).length : 0);
+    if (baseZone(src) !== dstBase ? this._full(dst, size) : inGroup(dst) && src !== dst && this.steps(dst).length + 1 > GROUP_MAX_STEPS) return null;
     if (!(await this._confirmGroupMove(f, baseZone(src), dstBase, () => this.steps(src)[from] === step))) return null;
     if (DELAY_ZONES.includes(dst) && isShortTone(f.kind)) Object.assign(f, { delay: true, wait: false });
     // Zielgruppe vor dem Entfernen merken: liegt der Schritt in derselben Liste davor, rückt die Gruppe um eine Stelle nach vorn
@@ -2548,7 +2552,9 @@ export class ActionsUi {
       // Über den Rand hinaus: in die nächste Liste, die den Schritt aufnimmt (der Tastatur-Ersatz fürs Ziehen dorthin)
       const zones = [...this.host._view.querySelectorAll(".ag-wf-line:not(.ag-wf-glist)")].map((el) => el.dataset?.zone || "main");
       const at = zones.indexOf(zone);
-      const next = (j < 0 ? zones.slice(0, at).reverse() : zones.slice(at + 1)).find((z) => this._zoneKinds(z).includes(kind));
+      const size = 1 + (list[i]?.type === "group" ? (list[i].steps || []).length : 0);
+      // Eine volle Liste wird übersprungen (PCONF-1)
+      const next = (j < 0 ? zones.slice(0, at).reverse() : zones.slice(at + 1)).find((z) => this._zoneKinds(z).includes(kind) && !this._full(z, size));
       if (next) this._moveAcross(i, zone, next, j < 0 ? this.steps(next).length : 0).then(focus);
       return true;
     }
