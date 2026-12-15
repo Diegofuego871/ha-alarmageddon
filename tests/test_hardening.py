@@ -33,7 +33,7 @@ async def test_sensor_during_code_check_keeps_the_entry_delay(hass: HomeAssistan
     einen anderen Modus die Verzögerung nicht still beenden: es wird abgelehnt, die Verzögerung läuft weiter zum Alarm.
     """
     code_hash, salt = hash_code("1234")
-    await setup_alarm(hass, code_hash=code_hash, code_salt=salt, code_arm_required=True, exit_delay_away=0)
+    await setup_alarm(hass, codes=[{"id": "c1", "name": "Anna", "user_id": None, "hash": code_hash, "salt": salt}], code_arm_required=True, exit_delay_away=0)
     await call(hass, "alarm_arm_home", code="1234")
     assert state(hass) == AlarmControlPanelState.ARMED_HOME
 

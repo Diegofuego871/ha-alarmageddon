@@ -32,13 +32,13 @@ from .test_config_flow import _sections
 
 async def _with_code(hass: HomeAssistant, **overrides: Any) -> MockConfigEntry:
     code_hash, salt = hash_code("1234")
-    return await setup_alarm(hass, code_hash=code_hash, code_salt=salt, exit_delay_away=0, exit_delay_home=0, **overrides)
+    return await setup_alarm(hass, codes=[{"id": "c1", "name": "Anna", "user_id": None, "hash": code_hash, "salt": salt}], exit_delay_away=0, exit_delay_home=0, **overrides)
 
 
 async def test_default_is_on_without_a_stored_value(hass: HomeAssistant) -> None:
     """Eine Anlage aus 1.87.0 (oder älter) hat den Wert nicht gespeichert: der Schutz bleibt an."""
     code_hash, salt = hash_code("1234")
-    stored = options(code_hash=code_hash, code_salt=salt, exit_delay_away=0, exit_delay_home=0)
+    stored = options(codes=[{"id": "c1", "name": "Anna", "user_id": None, "hash": code_hash, "salt": salt}], exit_delay_away=0, exit_delay_home=0)
     stored.pop("code_mode_required", None)
     for entity in (FRONT_DOOR, WINDOW, MOTION):
         hass.states.async_set(entity, "off")

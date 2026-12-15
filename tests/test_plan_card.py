@@ -123,7 +123,7 @@ async def test_an_administrator_always_gets_the_plan_and_only_what_the_card_draw
     hass.states.async_set(BAT_WINDOW, "80")
     hass.states.async_set(WINDOW, "off", {"device_class": "window", "friendly_name": "Fenster Küche"})
     code_hash, salt = hash_code("1234")
-    entry = await setup_alarm(hass, code_hash=code_hash, code_salt=salt, accent="teal")
+    entry = await setup_alarm(hass, codes=[{"id": "c1", "name": "Anna", "user_id": None, "hash": code_hash, "salt": salt}], accent="teal")
     image = await _plan(hass, entry, image=True)
     registry = hass.data[DATA_PLANS]
     reply = await _view(await hass_ws_client(hass))

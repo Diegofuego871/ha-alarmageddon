@@ -150,7 +150,7 @@ async def test_exit_delay_shown_as_away_target(hass: HomeAssistant, hk_driver) -
 async def test_code_from_homekit_config(hass: HomeAssistant, hk_driver) -> None:
     """Mit Code: HomeKit schickt den Code aus seiner Konfiguration (entity_config → code)."""
     code_hash, salt = hash_code("1234")
-    await setup_alarm(hass, code_hash=code_hash, code_salt=salt)
+    await setup_alarm(hass, codes=[{"id": "c1", "name": "Anna", "user_id": None, "hash": code_hash, "salt": salt}])
     acc = await _accessory(hass, hk_driver, {"code": "1234"})
     await _set_from_homekit(hass, acc, HK_STAY)
     await _set_from_homekit(hass, acc, HK_DISARMED)
@@ -160,9 +160,29 @@ async def test_code_from_homekit_config(hass: HomeAssistant, hk_driver) -> None:
 async def test_code_without_homekit_config_refuses_disarm(hass: HomeAssistant, hk_driver) -> None:
     """Ohne Code in HomeKit und ohne Standardcode lässt sich die Anlage aus Apple Home nicht deaktivieren."""
     code_hash, salt = hash_code("1234")
-    await setup_alarm(hass, code_hash=code_hash, code_salt=salt)
+    await setup_alarm(hass, codes=[{"id": "c1", "name": "Anna", "user_id": None, "hash": code_hash, "salt": salt}])
     acc = await _accessory(hass, hk_driver)
     await _set_from_homekit(hass, acc, HK_STAY)
     assert state(hass) == AlarmControlPanelState.ARMED_HOME
     await _set_from_homekit(hass, acc, HK_DISARMED)
     assert state(hass) == AlarmControlPanelState.ARMED_HOME
+
+
+async def test_mode_change_from_homekit_needs_the_code_in_its_config(hass: HomeAssistant, hk_driver) -> None:
+    """
+    "Moduswechsel verlangt den Code" (Standard an, 1.87.0/1.88.0) gilt auch für Apple Home (Review 2026-12-14, CORE-3): mit dem Code in der
+    HomeKit-Konfiguration wechselt die Anlage von Zuhause nach Abwesend; ohne ihn lehnt sie ab und bleibt Zuhause. Das Ziel in Apple Home hängt
+    von der Bridge ab: 2026.2.3 lässt es auf "Abwesend" stehen, 2026.10.4 setzt es zurück; geprüft wird darum nur der aktuelle Zustand.
+    """
+    code_hash, salt = hash_code("1234")
+    await setup_alarm(hass, codes=[{"id": "c1", "name": "Anna", "user_id": None, "hash": code_hash, "salt": salt}], exit_delay_away=0, exit_delay_home=0)
+    without = await _accessory(hass, hk_driver)
+    await _set_from_homekit(hass, without, HK_STAY)
+    assert state(hass) == AlarmControlPanelState.ARMED_HOME
+    await _set_from_homekit(hass, without, HK_AWAY)
+    assert state(hass) == AlarmControlPanelState.ARMED_HOME
+    assert without.char_current_state.value == HK_STAY
+    with_code = await _accessory(hass, hk_driver, {"code": "1234"})
+    await _set_from_homekit(hass, with_code, HK_AWAY)
+    assert state(hass) == AlarmControlPanelState.ARMED_AWAY
+    assert with_code.char_current_state.value == HK_AWAY
