@@ -1395,6 +1395,7 @@
       return { ok: true };
     }
     if (msg.type === "alarmageddon/add_code") {
+      if (typeof msg.name !== "string" || !msg.name.length || msg.name.length > 40) throw err("invalid_format", "length of value must be at most 40"); // wie das Schema des Servers
       if (!/^\d{4,8}$/.test(msg.code)) throw err("invalid_code_format");
       if (sys.codes.some((c) => c.name.toLowerCase() === msg.name.toLowerCase())) throw err("name_taken");
       if (Object.values(sys.pcodes).includes(msg.code)) throw err("code_taken");
@@ -1408,6 +1409,7 @@
       return { id };
     }
     if (msg.type === "alarmageddon/update_code") {
+      if (typeof msg.name !== "string" || !msg.name.length || msg.name.length > 40) throw err("invalid_format", "length of value must be at most 40"); // wie das Schema des Servers
       // Wie der Server (1.63.0): ohne Code bleibt der bisherige; Name, Benutzer und Code dürfen keiner anderen Person gehören
       const mine = sys.codes.find((c) => c.id === msg.code_id);
       if (!mine) throw err("not_found");

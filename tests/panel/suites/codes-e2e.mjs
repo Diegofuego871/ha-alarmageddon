@@ -238,5 +238,21 @@ for (const [lang, mobile, width] of [["de", false, null], ["de", true, null], ["
   check(`${tag}: keine Fehler in der Konsole`, s.errors.length === 0, s.errors.join(" | "));
   await s.ctx.close();
 }
+// Review 2026-12-14 (PCONF-5): ein verknüpfter Benutzer mit einem Namen über 40 Zeichen bekommt trotzdem einen Code (gesendet werden höchstens 40)
+{
+  const s = await open(browser, { lang: "de", tab: "config", prefs: { sub: "system" } });
+  await s.waitFor("return !!r.querySelector('[data-sys=\"code-add-page\"]')");
+  await s.ev("r.host._data.users.push({ id: 'u_lang', name: 'Maximiliane Alexandra von Hohenberg-Lichtenstein' }); return 1");
+  await s.tap('[data-sys="code-add-page"]');
+  await s.waitFor("return r.getElementById('ag-codes').open");
+  await (await s.el('#ag-codes [data-key="user_id"]')).selectOption("u_lang");
+  await (await s.el('#ag-codes [data-key="code"]')).fill("8472");
+  await (await s.el('#ag-codes [data-key="code2"]')).fill("8472");
+  await s.tap('#ag-codes [data-sys="code-save"]');
+  check("langer Name des Benutzers: der Code ist gespeichert", await s.waitFor("return !r.getElementById('ag-codes').open", 5000));
+  const sent = await s.sim("return window.__calls.filter((c) => c.type === 'alarmageddon/add_code').at(-1)");
+  check("gesendet: höchstens 40 Zeichen, der Anfang des Namens", sent && sent.name.length <= 40 && sent.name.startsWith("Maximiliane") && sent.user_id === "u_lang", JSON.stringify(sent));
+  await s.ctx.close();
+}
 await browser.close();
 done();

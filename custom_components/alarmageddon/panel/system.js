@@ -1224,7 +1224,9 @@ export class SystemUi {
     const dlg = this._codeDlg();
     const id = dlg.querySelector('[data-sys="code-save"]')?.dataset.id || "";
     const val = (k) => dlg.querySelector(`[data-key="${k}"]`).value;
-    const name = val("name").trim();
+    // Höchstens 40 Zeichen wie der Server: mit einem verknüpften Benutzer steht dessen Name im Feld (am maxlength vorbei), der Server zeigt ohnehin
+    // den aktuellen Namen des Benutzers (Review 2026-12-14, PCONF-5: ein längerer Name liess den Code nicht speichern)
+    const name = val("name").trim().slice(0, 40).trim();
     if (!name) return this._codeError(this._t("codeNameMissing"));
     const code = val("code");
     // Beim Bearbeiten heisst ein leeres Codefeld "bisherigen Code behalten"; sonst gelten dieselben Prüfungen wie beim Hinzufügen
