@@ -79,6 +79,23 @@ for (const lang of ["de", "en"]) {
     check(`${tag}: zweiter Fehler hintereinander: die Fehlermeldung steht da`, await f.waitFor("return (r.host._view?.innerText || '').includes('kaputt')", 3000));
     check(`${tag}: und sie verschwindet, sobald der Abruf wieder klappt`, await f.waitFor("return !(r.host._view?.innerText || '').includes('kaputt') && !!r.querySelector('.ag-log-pane')", 8000));
     await f.ctx.close();
+
+    // Review 2026-12-14 (PVIEW-3): kommen Aufrufe (Zustandswechsel) schneller als die Antwort, geht keine zweite Abfrage hinaus, solange eine läuft,
+    // und eine Antwort wird übernommen (bis 2.17.4 verwarf jeder Aufruf die laufende Antwort: nie eine übernommen, jede Abfrage an den Server)
+    const g = await open(browser, { mobile, lang });
+    await g.tap('[data-tab="log"]');
+    await g.waitFor("return !!r.host.log.systems", 5000);
+    const n0 = await g.sim("window.__logDelay = 1500; window.__systems[0].events.push({ t: new Date().toISOString(), state: 'armed_away', mode: 'away', by: 'Langsam' }); return window.__calls.filter((c) => c.type === 'alarmageddon/log').length");
+    for (let i = 0; i < 8; i += 1) {
+      await g.ev("r.host.log.load(); return 1");
+      await g.page.waitForTimeout(500);
+    }
+    await g.page.waitForTimeout(1700);
+    const res = await g.ev("const s=r.host.log.systems?.[0]; return { got: (s?.events || []).some((e) => e.by === 'Langsam') }");
+    const n1 = await g.sim("window.__logDelay = 0; return window.__calls.filter((c) => c.type === 'alarmageddon/log').length");
+    check(`${tag}: langsame Antworten: der neue Eintrag ist da`, res.got, J(res));
+    check(`${tag}: langsame Antworten: höchstens eine Abfrage zugleich (8 Aufrufe in 4 s, Antwort nach 1,5 s)`, n1 - n0 <= 5, `${n0} → ${n1}`);
+    await g.ctx.close();
   }
 }
 await browser.close();

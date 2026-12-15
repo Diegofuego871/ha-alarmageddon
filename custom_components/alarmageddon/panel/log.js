@@ -251,8 +251,29 @@ export class LogUi {
     return this.host._t(key, vars);
   }
 
-  // Aufgerufen beim Öffnen des Reiters und bei Zustandsänderungen; Antworten, die überholt wurden, verwirft sie (LEARNINGS)
+  // Aufgerufen beim Öffnen des Reiters und bei Zustandsänderungen. Läuft schon eine Abfrage, geht keine zweite hinaus: eine einzige Folgeabfrage
+  // wird vorgemerkt und startet nach der Antwort (Review 2026-12-14, PVIEW-3: bis 2.17.4 verwarf jeder Aufruf die laufende Antwort; kamen
+  // Zustandswechsel schneller als die Antwort, wurde nie eine übernommen und jede Abfrage ging trotzdem an den Server). Der Server kennt weder
+  // Filter noch Anlage der Ansicht, darum gibt es nichts, was eine laufende Antwort überholt; nur stop() verwirft sie (seq).
   async load() {
+    if (this._inflight) {
+      this._again = true;
+      return;
+    }
+    this._inflight = true;
+    this._again = false;
+    try {
+      await this._load();
+    } finally {
+      this._inflight = false;
+      if (this._again) {
+        this._again = false;
+        if (this.host._tab === "log") this.load();
+      }
+    }
+  }
+
+  async _load() {
     const seq = ++this.seq;
     let soon = 0; // nach einem Verbindungsfehler: bald wieder fragen statt im gewohnten Takt
     let flash = null; // Vorfall, zu dem nach dem Zeichnen gerollt wird (Sprung aus dem Mini-Fenster des Plans)
