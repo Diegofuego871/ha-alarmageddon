@@ -225,5 +225,28 @@ for (const lang of ["de", "en"]) {
     await k.ctx.close();
   }
 }
+// Review 2026-12-14 (PVIEW-10): die Grafik eines laufenden Vorfalls mit gewähltem Zeitraum lädt nach, sobald ihr Stand älter ist als eine Minute
+// (bis 2.17.4 blieb die Kurve beim ersten Abruf stehen); ein beendeter Vorfall fragt nicht neu
+{
+  const s = await open(browser, { lang: "de", query: "&watch=sample&monitor=1" });
+  await s.tap('[data-tab="log"]');
+  await s.page.waitForTimeout(300);
+  await s.tap('[data-log="pane"][data-pane="watch"]');
+  await s.waitFor("return r.querySelectorAll('.ag-log-pane[data-pane=\"watch\"] .ag-wt').length === 2");
+  const running = await s.ev("return r.host.log.watch().findIndex((w) => !w.end)");
+  const calls = () => s.sim("return window.__calls.filter((c) => c.type === 'alarmageddon/incident_history').length");
+  await s.ev(`const c=r.querySelectorAll('.ag-log-pane[data-pane="watch"] .ag-wt')[${running}]; if (!c.classList.contains('open')) c.querySelector('[data-log="wt-toggle"]').click(); return 1`);
+  await s.waitFor("return !!r.querySelector('.ag-wt.open [data-wt-chart]')");
+  await s.ev(`r.querySelectorAll('.ag-log-pane[data-pane="watch"] .ag-wt')[${running}].querySelector('[data-log="wt-range"][data-range="24"]').click(); return 1`);
+  await s.waitFor("return r.host.log.wtHist.size > 0 && !r.host.log.wtBusy.size", 5000);
+  const n0 = await calls();
+  await s.ev("r.host.log.render(); return 1");
+  await s.page.waitForTimeout(300);
+  check("laufender Vorfall: frischer Stand, kein neuer Abruf beim Neuzeichnen", (await calls()) === n0, `${n0}`);
+  await s.ev("for (const v of r.host.log.wtHist.values()) v.at -= 61000; r.host.log.render(); return 1");
+  check("laufender Vorfall: nach einer Minute lädt die Grafik von selbst nach", await s.waitFor(`return window.parent.__calls.filter((c) => c.type === 'alarmageddon/incident_history').length === ${n0 + 1}`, 5000), `${n0} → ${await calls()}`);
+  check("keine Fehler (Nachladen)", s.errors.length === 0, s.errors.join(" | "));
+  await s.ctx.close();
+}
 await browser.close();
 done();

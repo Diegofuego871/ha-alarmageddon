@@ -537,6 +537,10 @@ export class LogUi {
     const key = `${w.entry_id}|${w.id}|${range}`;
     const hist = range === "inc" ? null : this.wtHist.get(key);
     const busy = range !== "inc" && this.wtBusy.has(key);
+    // Ein laufender Vorfall mit gewähltem Zeitraum lädt nach, sobald sein Stand älter ist als WT_KEEP_RUNNING oder fehlt (Review 2026-12-14,
+    // PVIEW-10: bis 2.17.4 blieb die Kurve beim Stand des ersten Abrufs stehen). Nach dem Zeichnen, nie darin (_watchHist zeichnet selbst);
+    // ein gescheiterter Abruf wartet auf den nächsten Tipp auf den Reiter
+    if (range !== "inc" && !w.end && !busy && !hist?.failed && (!hist || Date.now() - hist.at >= WT_KEEP_RUNNING)) setTimeout(() => this._watchHist(w, range), 0);
     let view = null;
     if (range === "inc") {
       const pts = (w.samples || []).map(([at, v]) => [new Date(at).getTime(), Number(v)]).filter(([at, v]) => Number.isFinite(at) && Number.isFinite(v));
