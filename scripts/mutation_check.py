@@ -3024,6 +3024,9 @@ MUTATIONS = [
     ("Review 2026-12-14 R2: Voreinstellungen anwenden schaltet ein eigenes Immer aktiv ab", "websocket_api.py",
      "if k in (OPT_ENTRY_DELAY, OPT_ALWAYS_OFF, OPT_ALWAYS)} if isinstance(o, dict) else {}", "if k in (OPT_ENTRY_DELAY, OPT_ALWAYS_OFF)} if isinstance(o, dict) else {}",
      "tests/test_presets_apply.py -k own_always_active"),
+    ("2.18.0: ein älterer Schritt der Überwachung mit Sirene wird still übersprungen (kein Befund im Selbsttest)", "selftest.py",
+     "                        if _touches_siren(step):\n", "                        if False:\n",
+     "tests/test_selftest.py -k older_monitoring_step_with_a_siren"),
 ]
 
 

@@ -7,6 +7,12 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.18.1] - 2026-12-15
+
+### Changed
+
+- **The self-test reports a monitoring step that switches a siren.** Such a step, saved before 2.18.0, is skipped (monitoring never sounds an alarm); the self-test now names the rule and the step, with what to do, instead of skipping it silently.
+
 ## [2.18.0] - 2026-12-15
 
 Open points of the code review of 2026-12-14 (report `docs/REVIEW-2026-12-14.md`), as decided, and two wishes for the 3D model. Includes the changes from 2.17.4.
@@ -4410,6 +4416,7 @@ First pre-release: the alarm core with Apple HomeKit support. The graphical setu
 - **Restart:** state, delays and alarm continue after a restart or when the options change. An entry delay that ran out during the restart becomes an alarm. A sensor that comes back from "unavailable" as open does not trigger.
 - **Languages:** English and German.
 
+[2.18.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.18.1
 [2.18.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.18.0
 [2.17.3]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.17.3
 [2.17.2]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.17.2

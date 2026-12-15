@@ -93,7 +93,7 @@ _LOGGER = logging.getLogger(__name__)
 # Befunde der Konfiguration (bei jeder Prüfung neu) und der Laufzeit (festgehalten, bis behoben oder erledigt)
 CONFIG_CODES = (
     "entity_missing", "entity_unavailable", "service_missing", "recipient_missing", "no_recipients", "sound_missing", "no_url",
-    "rule_damaged", "system_not_loaded", "healthcheck_missing", "group_member_missing", "group_empty", "delivery_failed", "delivery_overdue",
+    "rule_damaged", "monitor_siren", "system_not_loaded", "healthcheck_missing", "group_member_missing", "group_empty", "delivery_failed", "delivery_overdue",
 )
 DELIVERY_CODES = ("delivery_failed", "delivery_overdue")  # eigene Meldungsart "delivery" (Empfangsprüfung)
 RUNTIME_CODES = ("step_failed", "step_hung", "notify_failed", "start_failed", "backup_failed", "ping_failed")
@@ -213,6 +213,16 @@ def _sound_ok(hass: HomeAssistant, sound: Any) -> bool:
         # Auch die Datei (2.17.4, Review FILES-2): fehlt sie, spielt der Standardton der Schrittart statt des eigenen Tons
         return bool(registry is not None and registry.length(sound) and registry.file_ok(sound))
     return False
+
+
+def _touches_siren(step: dict[str, Any]) -> bool:
+    """Wie monitor.touches_siren (dort importiert, weil monitor.py selftest importiert). Nie ein Fehler."""
+    try:
+        from .monitor import touches_siren  # noqa: PLC0415
+
+        return touches_siren(step)
+    except Exception:  # noqa: BLE001 - Zusatz
+        return False
 
 
 def _has_url(hass: HomeAssistant) -> bool:
@@ -341,6 +351,10 @@ def check_entry(hass: HomeAssistant, entry: ConfigEntry, cfg: dict[str, Any], no
                 for index, step in enumerate(rule.get(f"steps_{flow}") or [], 1):
                     if isinstance(step, dict):
                         _check_step(c, step, {**base, "flow": flow, "step": index}, maintenance_targets)
+                        # Ein älterer Schritt, der eine Sirene schaltet, läuft seit 2.18.0 nie (die Überwachung alarmiert nie): sagen statt still
+                        # überspringen (Entscheid des Nutzers 2026-12-15)
+                        if _touches_siren(step):
+                            c.add("monitor_siren", f"monitor:{rule.get('id')}:{flow}:{index}", {**base, "flow": flow, "step": index}, name=base["name"])
 
     damaged_routines = set(getattr(getattr(runtime, "routines", None), "damaged", ()) or ())
     for routine in options.get(CONF_ROUTINES) or []:

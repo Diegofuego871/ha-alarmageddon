@@ -22,7 +22,7 @@ const ALL = [
   ...["sensor", "output", "player", "trigger", "watch"].flatMap((role) => ["deleted", "disabled", "no_state"].map((reason) => ({ code: "entity_missing", role, reason, entity_id: "switch.x", subject: `switch.${role}${reason}` }))),
   ...["sensor", "output", "player", "trigger", "watch"].map((role) => ({ code: "entity_unavailable", role, entity_id: "switch.y", since: new Date().toISOString(), subject: `y${role}` })),
   { code: "service_missing", service: "script.weg", subject: "script.weg" }, { code: "recipient_missing", service: "notify.weg", subject: "notify.weg" }, { code: "no_recipients", subject: "" },
-  { code: "sound_missing", sound: "custom_0123456789ab", subject: "custom_0123456789ab" }, { code: "no_url", subject: "" }, { code: "rule_damaged", name: "Kaputt", subject: "routine:r1" },
+  { code: "sound_missing", sound: "custom_0123456789ab", subject: "custom_0123456789ab" }, { code: "no_url", subject: "" }, { code: "rule_damaged", name: "Kaputt", subject: "routine:r1" }, { code: "monitor_siren", name: "Kühlschrank", subject: "monitor:m1:out:1" },
   { code: "system_not_loaded", name: "Garage", subject: "e_x", entry_id: null },
   ...["error", "timeout"].map((reason) => ({ code: "step_failed", kind: "runtime", reason, service: "switch.turn_on", targets: ["switch.a"], subject: `s|${reason}` })),
   { code: "step_hung", kind: "runtime", label: "prepare", subject: "prepare" }, { code: "notify_failed", kind: "runtime", service: "notify.x", reason: "error", subject: "notify.x", entry_id: null },

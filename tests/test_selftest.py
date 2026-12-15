@@ -239,6 +239,27 @@ async def test_monitoring_rules_and_routines_are_checked(hass: HomeAssistant, fr
     assert find(hass, "entity_unavailable", "lock.haustuer")["role"] == "trigger"
 
 
+async def test_an_older_monitoring_step_with_a_siren_is_a_finding(hass: HomeAssistant) -> None:
+    """
+    2.18.0 (Entscheid des Nutzers 2026-12-15): ein vor 2.18.0 gespeicherter Schritt der Überwachung, der eine Sirene schaltet, läuft nie; der
+    Selbsttest sagt es (Regel und Stelle), statt ihn still zu überspringen. Ein gewöhnlicher Schalter ist kein Befund.
+    """
+    hass.states.async_set("sensor.kuehlschrank", "5", {"unit_of_measurement": "°C"})
+    hass.states.async_set("siren.flur", "off")
+    hass.states.async_set("switch.lampe", "off")
+    rule = {"id": "m1", "name": "Kühlschrank", "enabled": True, "tree": {"op": "and", "items": [{"kind": "value", "entity_id": "sensor.kuehlschrank", "op": "above", "limit": 8}]},
+            "hold": 0, "margin": 0, "remind": 0, "steps_out": [{"type": "action", "action": "switch.turn_on", "target": ["switch.lampe"]},
+                                                               {"type": "action", "action": "siren.turn_on", "target": ["siren.flur"]}], "steps_ok": []}
+    async_mock_service(hass, "switch", "turn_on")
+    async_mock_service(hass, "siren", "turn_on")
+    await setup_alarm(hass, monitor_enabled=True, monitors=[rule])
+    selftest(hass).async_run()
+    problem = find(hass, "monitor_siren")
+    assert problem["name"] == "Kühlschrank"
+    assert problem["places"] == [{"area": "monitor", "id": "m1", "name": "Kühlschrank", "flow": "out", "step": 2}]
+    assert [c for c, _s in codes(hass)].count("monitor_siren") == 1
+
+
 async def test_a_damaged_routine_is_found(hass: HomeAssistant) -> None:
     routine = {"id": "r_kaputt", "name": "Kaputt", "enabled": True, "action": "off", "states": ["disarmed"], "trigger": {"type": "schedule", "times": [{"time": "25:99"}]}}
     await setup_alarm(hass, routines=[routine])
