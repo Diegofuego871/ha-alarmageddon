@@ -2945,6 +2945,11 @@ MUTATIONS = [
     ("Review 2026-12-14 R2: beschädigte Regel der Überwachung meldet über einen schon angemeldeten Zuhörer", "monitor.py",
      "        except BaseException:\n            for unsub in unsubs:\n                unsub()\n            raise\n",
      "        except BaseException:\n            self._unsubs.extend(unsubs)\n            raise\n", "tests/test_monitor.py -k damaged_rule_never_runs"),
+    ("Review 2026-12-14 R2: Empfangsprüfung: ein geänderter Zeitplan meldet sofort \"überfällig\"", "delivery.py",
+     "        moved = any(cfg[key] != was[key] for key in SCHEDULE_KEYS)\n", "        moved = False\n",
+     "tests/test_delivery.py -k \"changed_schedule or earlier_time\""),
+    ("Review 2026-12-14 R2: Empfangsprüfung: \"nächste Prüfung\" in der doppelten Herbststunde in der Vergangenheit", "delivery_schedule.py",
+     "    now = now.astimezone(timezone.utc)\n", "", "tests/test_delivery_schedule.py -k autumn_hour"),
 ]
 
 

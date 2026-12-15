@@ -48,6 +48,9 @@ from .recipient_groups import ha_groups, service_of
 
 _LOGGER = logging.getLogger(__name__)
 
+# Was den Zeitplan bestimmt: ändert sich davon etwas, beginnt er jetzt (SVC-5)
+SCHEDULE_KEYS = ("rhythm", "weekday", "time", "every")
+
 TICK = 30  # Sekunden zwischen zwei Blicken auf den Zeitplan
 SEND_TIMEOUT = 10  # ein hängender Dienst hält die Prüfung nie länger auf
 # Aufrufe der Benachrichtigungsdienste, die zugleich laufen (über alle Prüfungen). Seit 1.141.0 begrenzt das nur das Senden: alle Handys einer Gruppe werden zugleich
@@ -187,12 +190,17 @@ class DeliveryCheck:
         return valid_delivery_config(self.settings.delivery.get(service))
 
     async def async_set_config(self, service: str, value: Any) -> dict[str, Any]:
-        """Einstellungen einer Gruppe speichern. Beim Einschalten beginnt der Zeitplan jetzt: nie eine Prüfung für eine Zeit davor."""
+        """
+        Einstellungen einer Gruppe speichern. Beim Einschalten und bei jeder Änderung des Zeitplans beginnt er jetzt: nie eine Prüfung für eine
+        Zeit davor. Bis 2.17.x galt das nur beim Einschalten: eine neue Prüfzeit vor dem letzten Lauf machte die Gruppe sofort "überfällig" oder
+        startete eine Prüfung (Review 2026-12-14, SVC-5). Stufen, Frist und Wiederholung lassen den Zeitplan, wie er ist.
+        """
         cfg = valid_delivery_config(value)
         was = self.config(service)
         await self.settings.async_set_delivery({**self.settings.delivery, service: cfg})
         group = self.groups.setdefault(service, _empty_group())
-        if cfg["enabled"] and not was["enabled"]:
+        moved = any(cfg[key] != was[key] for key in SCHEDULE_KEYS)
+        if cfg["enabled"] and (not was["enabled"] or moved):
             group["armed_from"] = dt_util.utcnow().isoformat()
         if not cfg["enabled"]:
             self.async_stop_run(service)

@@ -9,7 +9,7 @@ Wiederholt wird nicht nach Zeitplan, sondern innerhalb der Frist ("Ausfall gilt 
 
 from __future__ import annotations
 
-from datetime import datetime, timedelta, tzinfo
+from datetime import datetime, timedelta, timezone, tzinfo
 from typing import Any
 
 from .const import (
@@ -309,6 +309,9 @@ def next_run(cfg: dict[str, Any], now: datetime, tz: tzinfo) -> datetime | None:
     """Wann die nächste Prüfung stattfindet (Anzeige im Panel), None bei ausgeschalteter Prüfung."""
     if not cfg.get("enabled"):
         return None
+    # In UTC vergleichen (Review 2026-12-14, SVC-8): Python vergleicht Zeitpunkte mit demselben Zeitzonen-Objekt ohne Verschiebung; in der
+    # doppelten Herbststunde galt 02:30 Sommerzeit (schon vorbei) sonst als "später" als 02:20 Winterzeit
+    now = now.astimezone(timezone.utc)
     found = slots(cfg, now, now + timedelta(days=400), tz, limit=1)
     return found[0] if found else None
 

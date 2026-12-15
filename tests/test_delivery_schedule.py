@@ -217,6 +217,18 @@ def test_an_interval_in_days_runs_at_the_chosen_time_on_every_nth_day() -> None:
     assert [(b.date() - a.date()).days for a, b in zip(found, found[1:])] == [3] * (len(found) - 1) and len(found) >= 9
 
 
+def test_next_run_in_the_repeated_autumn_hour_is_never_in_the_past() -> None:
+    """
+    Review 2026-12-14, SVC-8: am 25.10.2026 kommt die Stunde 02:00 bis 03:00 zweimal. Im zweiten Durchgang (02:20 MEZ) ist 02:30 MESZ schon vorbei;
+    bis 2.17.x verglich next_run mit derselben Zeitzone ohne Verschiebung und zeigte diese Zeit als "nächste Prüfung".
+    """
+    now = datetime(2026, 10, 25, 1, 20, tzinfo=UTC).astimezone(TZ)  # 02:20 MEZ, zweiter Durchgang
+    assert now.fold == 1
+    upcoming = next_run(cfg(rhythm="weekly", weekday=6, time="02:30"), now, TZ)
+    assert upcoming is not None and upcoming > now
+    assert upcoming.astimezone(UTC) == datetime(2026, 11, 1, 1, 30, tzinfo=UTC)
+
+
 def test_next_run_of_an_interval_is_the_next_multiple() -> None:
     assert next_run(cfg(rhythm="interval", every={"value": 10, "unit": "minutes"}), local(2026, 11, 29, 10, 3), TZ) == local(2026, 11, 29, 10, 10)
 

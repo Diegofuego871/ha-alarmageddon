@@ -866,3 +866,47 @@ async def test_an_answer_to_stage_two_ends_its_repeating(hass: HomeAssistant, mo
     check.async_run(GROUP)
     await finish(hass, check)
     assert phone.stages().count(2) == 1 and state_of(check)["state"] == "ok" and state_of(check)["stage"] == 2
+
+
+MONTHLY = {"enabled": True, "rhythm": "monthly", "weekday": 6, "time": "10:00", "stages": [1, 2, 3], "fail_after": {"value": 3, "unit": "hours"},
+           "repeat": {"enabled": True, "count": 3}}
+
+
+async def _zurich(hass: HomeAssistant, freezer, when: str) -> None:
+    await hass.config.async_set_time_zone("Europe/Zurich")
+    from homeassistant.util import dt as dt_util
+
+    freezer.move_to(dt_util.as_utc(dt_util.parse_datetime(when)))
+
+
+async def test_a_changed_schedule_starts_now_and_is_never_overdue_at_once(hass: HomeAssistant, freezer) -> None:
+    """
+    Review 2026-12-14, SVC-5: monatlich, zuletzt gelaufen am So 6.12., am Mo 14.12. auf wöchentlich umgestellt. Bis 2.17.x rechnete die Prüfung die
+    neuen Zeiten ab dem letzten Lauf: So 13.12. galt sofort als überfällig (Befund, Wartungsmeldung, Fehler an die HealthCheck-Dienste).
+    """
+    await _zurich(hass, freezer, "2026-12-14T12:00:00+01:00")
+    check, _phone = await build(hass)
+    check.groups[GROUP]["armed_from"] = "2026-11-01T00:00:00+00:00"
+    check.groups[GROUP]["done_slot"] = "2026-12-06T09:00:00+00:00"
+    assert check.overdue() == []
+    await check.async_set_config(GROUP, {**MONTHLY, "rhythm": "weekly"})
+    assert check.overdue() == []
+
+
+async def test_an_earlier_time_on_the_same_day_starts_no_check_at_once(hass: HomeAssistant, freezer) -> None:
+    """Verwandt (SVC-5): um 09:30 die Uhrzeit von 10:00 auf 09:00 vorverlegt; bis 2.17.x begann innert 30 Sekunden eine Prüfung."""
+    from homeassistant.util import dt as dt_util
+
+    await _zurich(hass, freezer, "2026-12-13T09:30:00+01:00")
+    check, _phone = await build(hass, rhythm="weekly")
+    check.groups[GROUP]["armed_from"] = "2026-11-01T00:00:00+00:00"
+    check.groups[GROUP]["done_slot"] = "2026-12-06T09:00:00+00:00"
+    await check.async_set_config(GROUP, {**MONTHLY, "rhythm": "weekly", "time": "09:00"})
+    assert dv.due_slot(check.config(GROUP), check.groups[GROUP], dt_util.utcnow(), dt_util.get_default_time_zone()) is None
+
+
+async def test_changing_only_the_stages_or_the_deadline_keeps_the_schedule(hass: HomeAssistant) -> None:
+    check, _phone = await build(hass)
+    check.groups[GROUP]["armed_from"] = "2026-11-01T00:00:00+00:00"
+    await check.async_set_config(GROUP, {**MONTHLY, "stages": [1, 3], "fail_after": {"value": 5, "unit": "hours"}, "repeat": {"enabled": False, "count": 3}})
+    assert check.groups[GROUP]["armed_from"] == "2026-11-01T00:00:00+00:00"
