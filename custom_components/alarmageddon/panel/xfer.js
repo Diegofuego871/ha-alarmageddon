@@ -199,6 +199,7 @@ export class XferUi {
   }
 }
 
+// Gleich wie actions.js baseZone: ein Import wäre im Kreis (actions.js lädt dieses Modul mit await auf oberster Ebene), darum die Kopie
 function baseOf(zone) {
   return String(zone || "main").split(":")[0];
 }

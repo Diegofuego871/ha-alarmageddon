@@ -102,6 +102,7 @@ export class HealthCheckUi {
     this.sort = { key: "name", dir: "asc" };
     this.form = null; // offenes Formular: { id, url, suffix, touched, value, unit, error, saving }
     this.busy = new Set(); // laufende Tests "id|ok" oder "id|fail"
+    this._partHtml = new WeakMap(); // zuletzt geschriebenes HTML je Teil des Formulars (_refreshFormParts)
   }
 
   _t(key, vars) {
@@ -367,7 +368,11 @@ export class HealthCheckUi {
     const p = this._parts();
     for (const [key, html] of Object.entries(p)) {
       const el = dlg.querySelector(`[data-hcp="${key}"]`);
-      if (el && el.innerHTML !== html) el.innerHTML = html;
+      // Mit dem zuletzt geschriebenen Text vergleichen, nie mit innerHTML (der Browser schreibt SVG und &#39; anders zurück)
+      if (el && this._partHtml.get(el) !== html) {
+        this._partHtml.set(el, html);
+        el.innerHTML = html;
+      }
     }
     const suffix = dlg.querySelector('[data-hc="f-suffix"]');
     if (suffix && suffix !== this.host._root.activeElement && suffix.value !== f.suffix) suffix.value = f.suffix;

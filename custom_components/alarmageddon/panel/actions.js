@@ -1796,7 +1796,7 @@ export class ActionsUi {
     }
     const copy = dlg.querySelector('[data-hcp="copy"]');
     if (copy) {
-      copy.dataset.value = address;
+      copy.dataset.value = address || ""; // ohne Adresse ist der Knopf verborgen; nie der Text "null" im Attribut
       copy.hidden = !address;
     }
   }

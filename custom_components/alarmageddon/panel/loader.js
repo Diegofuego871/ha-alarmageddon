@@ -1,9 +1,12 @@
 // Ladeanzeige, 1:1 wie in Device Panel (docs/mockups/loader-v1, A): Der Inhalt bleibt gedimmt stehen, drei Punkte in der Farbe des Panels
 // drehen sich frei um alle Achsen darüber. Der Zeitgeber endet, sobald keine Ladeanzeige mehr im Dokument steht.
 // Regel: Reiter oder Filter wechseln sofort, danach lädt es; nie ein Text "Lädt …" oder ein Balken.
+const V = new URL(import.meta.url).search;
+const { esc } = await import(`./common.js${V}`);
 
+// Die Beschriftung maskiert die Ladeanzeige selbst (Review 2026-12-14): Aufrufer geben den Text unmaskiert
 export function loaderHtml(label, color = "var(--ag-primary)", top = false) {
-  return `<span class="ag-ld${top ? " top" : ""}" role="status" aria-label="${label}" style="--ld:${color}"><s></s><s></s><s></s></span>`;
+  return `<span class="ag-ld${top ? " top" : ""}" role="status" aria-label="${esc(label)}" style="--ld:${color}"><s></s><s></s><s></s></span>`;
 }
 
 // root: Shadow-Root des Panels; state: Objekt des Panels für Zeitgeber (_ldRaf, _ldIdle)

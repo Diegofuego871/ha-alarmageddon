@@ -404,7 +404,7 @@ export class SensorView {
   // ----- Verlauf -----
 
   _loader() {
-    return loaderHtml(esc(this._t("svLoading")));
+    return loaderHtml(this._t("svLoading"));
   }
 
   _stateHtml(d, seg, busy = false) {
@@ -453,7 +453,7 @@ export class SensorView {
     // als eigene Zeile da). Der Server zählt gleich (`rows_total`, sensor_history.change_rows). Andere Sensoren bleiben bei einer Zeile je Abschnitt.
     const items = [];
     if (flavor === "open") {
-      const from = new Date(d.start).getTime();
+      const rangeStart = new Date(d.start).getTime();
       const goneAt = new Set(d.events.filter((e) => e.kind === "gone").map((e) => new Date(e.start).getTime()));
       const modeAt = (ms) => (d.armed || []).find((a) => new Date(a.from).getTime() <= ms && (a.to === null || ms < new Date(a.to).getTime()))?.mode || null;
       for (const e of d.events) {
@@ -464,7 +464,7 @@ export class SensorView {
         }
         const end = e.end === null ? null : new Date(e.end).getTime();
         if (end !== null && !goneAt.has(end)) items.push({ e: { ...e, mode: modeAt(end), alarm: null }, at: e.end, kind: "off", label: this._t(this._k("svEvClosed")), small: len(e), dur });
-        if (new Date(e.start).getTime() > from || end === null) items.push({ e, at: e.start, kind: "on", label: what(e), small: end === null ? len(e) : "", dur });
+        if (new Date(e.start).getTime() > rangeStart || end === null) items.push({ e, at: e.start, kind: "on", label: what(e), small: end === null ? len(e) : "", dur });
       }
     } else {
       for (const e of d.events) items.push({ e, at: e.start, kind: e.kind, label: what(e), small: len(e), dur: e.end === null ? Infinity : Number(e.seconds) || 0 });

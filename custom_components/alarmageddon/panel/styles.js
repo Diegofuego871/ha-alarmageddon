@@ -626,8 +626,9 @@ th.cur { box-shadow: inset 0 3px 0 var(--ag-primary); }
 /* Die Spalte des gewählten Modus: Titel zusätzlich fett */
 .ag-table th.cur { font-weight: 700; color: var(--ag-text); }
 .ag-block { display: block; margin-top: 2px; font-size: 12px; }
-.ag-origin { display: inline-flex; gap: 4px; align-items: center; margin-top: 4px; font-size: 11.5px; color: var(--ag-text2); border: 0; background: transparent; padding: 0; font-family: inherit; }
-.ag-origin.own { color: var(--ag-primary); font-weight: 500; cursor: pointer; }
+/* Anzeige, Grösse, Abstand und Farbe von .ag-origin stehen weiter unten (eine Regel, Review 2026-12-14); hier nur die Grundwerte des Knopfs */
+.ag-origin { gap: 4px; align-items: center; border: 0; background: transparent; padding: 0; font-family: inherit; }
+.ag-origin.own { font-weight: 500; cursor: pointer; }
 .ag-owndot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--ag-primary); margin-left: 6px; vertical-align: middle; }
 .ag-iconbtn { border: 0; background: transparent; color: var(--ag-text2); width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; cursor: pointer; }
 .ag-iconbtn:hover { background: var(--ag-hover); }
@@ -1807,9 +1808,7 @@ button.ag-sv-tag.alarm { background: var(--ag-error-soft); color: var(--ag-error
 .ag-inc-foot { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--ag-divider); }
 .ag-inc-del { color: var(--ag-error); border-color: color-mix(in srgb, var(--ag-error) 45%, var(--ag-divider)); }
 .ag-inc-del:hover { background: var(--ag-error-soft); }
-/* Hauptreiter am Computer: das Symbol links vom Text, etwas kleiner als auf dem Handy (dort steht es über dem Text) */
-:host(:not([narrow])) .ag-tabs > button > svg { width: 18px; height: 18px; flex: none; }
-:host(:not([narrow])) .ag-tabs > button { gap: 7px; }
+:host(:not([narrow])) .ag-tabs > button > svg { flex: none; }
 /* Hauptnavigation (1.122.0, Wunsch des Nutzers 2026-12-03): höher als jede andere Reiterleiste, das Symbol über dem Text, damit sie sich als
    Hauptschalter von den Leisten darunter abhebt. Am Handy stand das Symbol schon oben; dort ist sie nur höher, mit grösserem Symbol. */
 :host(:not([narrow])) .ag-tabs > button { flex-direction: column; gap: 4px; min-height: 62px; padding: 6px 26px; font-size: 14px; }

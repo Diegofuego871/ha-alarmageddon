@@ -6,7 +6,7 @@
 // "Weiter" speichert den Schritt; der Server merkt sich den Schritt, damit es nach "Später" genau dort weitergeht.
 
 const V = new URL(import.meta.url).search;
-const { ic, esc, txt, onceBtn, DC, DEFAULT_PRESETS, OPENINGS, MOTION, AIR, measureKind, MODE_KEY, MODE_ICON, errText, matchQuery, searchField, rowIcon, iconTitle, askHtml } = await import(`./common.js${V}`);
+const { ic, esc, txt, onceBtn, DC, DEFAULT_PRESETS, OPENINGS, MOTION, AIR, measureKind, MODE_KEY, MODE_ICON, errText, matchQuery, searchField, rowIcon, iconTitle, askHtml, chapter } = await import(`./common.js${V}`);
 const { NOTIFY_ICON, NOTIFY_TONE } = await import(`./notify.js${V}`);
 const { celebrate, chipSvg } = await import(`./celebrate.js${V}`);
 
@@ -566,10 +566,6 @@ export class WizardUi {
     return `<button class="ag-toggle ${on ? "on" : ""}" ${attrs} role="switch" aria-checked="${on}" aria-label="${esc(label)}"></button>`;
   }
 
-  _chap(title, body, hint = "") {
-    return `<section class="ag-chap"><h3 class="ag-chap-t">${esc(title)}</h3>${hint ? `<p class="ag-chap-h">${esc(hint)}</p>` : ""}${body}</section>`;
-  }
-
   _ownHtml() {
     if (this.step === "welcome") return this._welcomeHtml();
     if (this.step === "modes") return this._modesHtml();
@@ -636,8 +632,8 @@ export class WizardUi {
     const noMeasures = this.measures && !Object.keys(this.measures).length ? ` ${this._t("wzMonNoneFound")}` : "";
     const monitor = row('data-wz="monitor"', d.monitor, "eye", this._t("wzMonTitle"), `${this._t("wzMonHint")}${noMeasures}`, "monitor");
     return `<div class="ag-card ag-setlist">${modes}</div>${none}
-      ${this._chap(this._t("wfAlways"), `<div class="ag-card ag-setlist">${row('data-wz="always"', d.always, "flash", this._t("wzAlwaysTitle"), this._t("wzAlwaysHint"), "alarm")}</div>`)}
-      ${this._chap(this._t("wzMonChap"), `<div class="ag-card ag-setlist ag-wz-monrow">${monitor}</div>`)}
+      ${chapter(this._t("wfAlways"), `<div class="ag-card ag-setlist">${row('data-wz="always"', d.always, "flash", this._t("wzAlwaysTitle"), this._t("wzAlwaysHint"), "alarm")}</div>`)}
+      ${chapter(this._t("wzMonChap"), `<div class="ag-card ag-setlist ag-wz-monrow">${monitor}</div>`)}
       ${this._info("info", esc(this._t("wzModesInfo")))}`;
   }
 
@@ -738,7 +734,7 @@ export class WizardUi {
     // Symbole wie unter Konfiguration › Anlage › Zeiten (1.90.0)
     const exitRow = modes.includes("away") ? `<div class="ag-setrow">${rowIcon("timer", true, "ag-tint ag-tint-exit")}<div class="ag-settx"><b>${esc(this._t("wzExit", { mode: this._t("modeAway") }))}</b><small>${txt(this._t("wzExitHint"))}</small></div>${num("exit", d.per.away.exit_delay, bad.has("away.exit_delay"))}</div>` : "";
     const entryRow = `<div class="ag-setrow">${rowIcon("doorOpen", true, "ag-tint ag-tint-entry")}<div class="ag-settx"><b>${esc(this._t("wzEntry"))}</b><small>${txt(this._t("wzEntryHint"))}${entries.length > 1 ? ` ${esc(this._t("wzEntryMixed"))}` : ""}</small></div>${num("entry", d.per[first].entry_delay, modes.some((m) => bad.has(`${m}.entry_delay`)))}</div>`;
-    return `${this._entryHtml()}${this._info("doorOpen", this._t("wzEntryInfo"))}${this._chap(this._t("chapTimes"), `<div class="ag-card ag-setlist">${exitRow}${entryRow}</div>`)}`;
+    return `${this._entryHtml()}${this._info("doorOpen", this._t("wzEntryInfo"))}${chapter(this._t("chapTimes"), `<div class="ag-card ag-setlist">${exitRow}${entryRow}</div>`)}`;
   }
 
   // Eingang auf dem Handy: die Tabelle hat dort keine Spalte "Eingangsverzögerung" (sie steht im Blatt des Sensors, das im Assistenten nicht
@@ -760,7 +756,7 @@ export class WizardUi {
       return `<div class="ag-setrow ag-wz-sw ag-wz-entry">${rowIcon(icon, on)}${this._toggle(on, `data-wz="entry-sensor" data-ent="${esc(id)}" ${ok || on ? "" : "disabled"}`, `${h._name(id)}: ${this._t("colEntry")}`)}
         <div class="ag-settx"><b>${esc(h._name(id))}</b><small>${txt(ok ? this._t(label) : this._t("entryHint"))}</small></div></div>`;
     }).join("");
-    return this._chap(this._t("colEntry"), `<div class="ag-card ag-setlist">${rows}</div>`, this._t("wzEntryPick"));
+    return chapter(this._t("colEntry"), `<div class="ag-card ag-setlist">${rows}</div>`, this._t("wzEntryPick"));
   }
 
   // Nach einer Änderung in der eingebetteten Zuordnung (Kästchen): die Schalter des Eingangs folgen
@@ -787,7 +783,7 @@ export class WizardUi {
     const card = `<div class="ag-card ag-setlist ag-codes"><div class="ag-setrow ag-rtsum ag-codesum"><span class="ag-oav ag-tint ag-tint-codes on">${ic("hand", 20)}</span>
         <div class="ag-settx"><b>${esc(title)}</b></div>
         <div class="ag-btnrow"><button class="ag-btn ${this._hasCode(s) ? "" : "primary"}" data-wz="code-add">${ic("plus", 18)}${esc(this._t("codeAdd"))}</button></div></div></div>`;
-    const switches = s?.has_code ? this._chap(this._t("wzCodeWhen"), `<div class="ag-card ag-setlist ag-codes">${h.systemUi.codeSwitchesHtml(h.systemUi.ensureDraft())}</div>`) : "";
+    const switches = s?.has_code ? chapter(this._t("wzCodeWhen"), `<div class="ag-card ag-setlist ag-codes">${h.systemUi.codeSwitchesHtml(h.systemUi.ensureDraft())}</div>`) : "";
     return `${card}${switches}${this._infos([["check", esc(this._t("wzCodeSafe")), "ok"], ["hand", this._t("wzCodeMore")]])}`;
   }
 
@@ -817,9 +813,9 @@ export class WizardUi {
       <div class="ag-settx"><b>${esc(this._t("ntT_triggered"))}</b><small>${txt(this._t("wzKindAlarmHint"))}</small></div></div>`;
     // Je eine Testmeldung an die Empfänger von Alarmen und von Wartungsmeldungen (Wunsch des Nutzers 2026-11-20, 11:40: sie können verschieden sein)
     const test = `<div class="ag-wz-testbtns">${this._groupTestBtn("alarm", "wzTestBtnAlarm", (d.alarm_targets || []).length)}${this._groupTestBtn("maintenance", "wzTestBtnMaint", (d.maintenance_targets || []).length)}</div>`;
-    return `${h.groups.wizardRowHtml()}${this._chap(this._t("wzRecipients"), `<div class="ag-card ag-setlist">${group("alarm_targets", "ntAlarmTargets", "ntAlarmTargetsHint")}${group("maintenance_targets", "ntMaintTargets", "ntMaintTargetsHint")}</div>`, this._t("wzRecipientsHint"))}
-      ${this._chap(this._t("wzKinds"), `<div class="ag-card ag-setlist ag-wz-kinds">${alarm}${KINDS.map(kind).join("")}</div><p class="ag-chap-h ag-wz-note">${esc(this._t("wzArmedNote"))}</p>`)}
-      ${this._chap(this._t("wzTestChap"), `<div class="ag-card ag-setlist"><div class="ag-setrow ag-wz-testrow">${rowIcon("cellphoneCheck")}<div class="ag-settx"><b>${esc(this._t("wzTestTitle"))}</b><small>${txt(this._t("wzTestHint"))}</small></div>${test}</div></div>`)}`;
+    return `${h.groups.wizardRowHtml()}${chapter(this._t("wzRecipients"), `<div class="ag-card ag-setlist">${group("alarm_targets", "ntAlarmTargets", "ntAlarmTargetsHint")}${group("maintenance_targets", "ntMaintTargets", "ntMaintTargetsHint")}</div>`, this._t("wzRecipientsHint"))}
+      ${chapter(this._t("wzKinds"), `<div class="ag-card ag-setlist ag-wz-kinds">${alarm}${KINDS.map(kind).join("")}</div><p class="ag-chap-h ag-wz-note">${esc(this._t("wzArmedNote"))}</p>`)}
+      ${chapter(this._t("wzTestChap"), `<div class="ag-card ag-setlist"><div class="ag-setrow ag-wz-testrow">${rowIcon("cellphoneCheck")}<div class="ag-settx"><b>${esc(this._t("wzTestTitle"))}</b><small>${txt(this._t("wzTestHint"))}</small></div>${test}</div></div>`)}`;
   }
 
   // Messwerte der Überwachung, die gewählt sind (Entwurf der Sensoren, sonst gespeichert)
@@ -1058,11 +1054,11 @@ export class WizardUi {
     const more = MORE.map(([icon, tint, title, text, where, go]) => `<div class="ag-setrow ag-wz-morerow">${rowIcon(icon, true, `ag-tint ag-tint-${tint} ag-wz-moreic`)}<div class="ag-settx"><b>${esc(this._t(title))}</b><small>${txt(this._t(text))}</small>
       <small class="ag-wz-where">${ic("info", 13)}${esc(this._t(where))}</small></div>${go ? `<div class="ag-wf-btns ag-wz-gowrap"><button class="ag-iconbtn ag-wz-go" data-wz="more-go" data-go="${go}" ${this.busy ? "disabled" : ""} aria-label="${esc(this._t("wzMoreGo", { name: this._t(title) }))}" title="${esc(this._t("wzMoreGo", { name: this._t(title) }))}">${ic("chevRight", 18)}</button></div>` : ""}</div>`).join("");
     return `<div class="ag-card ag-setlist ag-wz-sum">${rows}</div>
-      ${this._chap(this._t("wzTry"), `<div class="ag-card ag-setlist">
+      ${chapter(this._t("wzTry"), `<div class="ag-card ag-setlist">
         <div class="ag-setrow">${rowIcon("power", true, "ag-ntone fault")}<div class="ag-settx"><b>${esc(this._t("wzTestActions"))}</b><small>${txt(testHint)}</small></div>${testBtn}</div>
         ${msgRow("alarm", "wzTestMsgAlarm")}${msgRow("maintenance", "wzTestMsgMaint")}
         <div class="ag-setrow ag-wz-readyrow">${rowIcon("shieldCheck", true, "ag-ntone ok")}<div class="ag-settx"><b>${esc(this._t("wzReady"))}</b><small>${txt(this._t("wzReadyHint"))}</small></div><div class="ag-ready">${ready}</div></div></div>`)}
-      ${this._chap(this._t("wzMore"), `<div class="ag-card ag-setlist ag-wz-more">${more}
+      ${chapter(this._t("wzMore"), `<div class="ag-card ag-setlist ag-wz-more">${more}
         <div class="ag-setrow ag-wz-moreopen">${rowIcon("cog")}<div class="ag-settx"><small>${txt(this._t("wzMoreOpenHint"))}</small></div><button class="ag-btn" data-wz="settings" ${this.busy ? "disabled" : ""}>${ic("cog", 18)}${esc(this._t("wzMoreOpen"))}</button></div></div>`, this._t("wzMoreHint"))}`;
   }
 

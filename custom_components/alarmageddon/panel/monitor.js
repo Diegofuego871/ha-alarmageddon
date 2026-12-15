@@ -745,7 +745,7 @@ export class MonitorUi {
     // Die Geräte sind unterwegs: dieselbe Ladeanzeige wie überall (drei Punkte, kein Text; 1.63.0, Code-Review, vorher "Geräte werden geladen ...")
     if (!this.ents) {
       loaderStart(this.host._root, this.host);
-      return `<div class="ag-pick-wait" style="position:relative;min-height:120px">${loaderHtml(esc(this._t("loading")))}</div>`;
+      return `<div class="ag-pick-wait" style="position:relative;min-height:120px">${loaderHtml(this._t("loading"))}</div>`;
     }
     const p = this.pick;
     const group = VALUE_FILTERS.find((x) => x[0] === p.filter)?.[2];
