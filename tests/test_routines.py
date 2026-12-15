@@ -738,3 +738,14 @@ async def test_a_damaged_schedule_routine_never_runs_at_its_valid_time(hass: Hom
     assert entry.runtime_data.routines.damaged == ["r1"]
     await _at(hass, freezer, MONDAY, 7, 0)
     assert state(hass) == AlarmControlPanelState.DISARMED
+
+
+async def test_a_damaged_routine_with_an_odd_id_stops_no_other_routine(hass: HomeAssistant) -> None:
+    """Eine beschädigte Routine mit einer Kennung, die kein Text ist: der Start der übrigen Routinen bricht nie ab (SIDE-5)."""
+    hass.states.async_set(LOCK, "unlocked")
+    good = _rule("away", _device(_is(LOCK, "locked")), unsafe=False, rid="r_gut")
+    odd = {"id": ["x"], "name": "Seltsam", "enabled": True, "action": "off", "states": ["disarmed"], "trigger": {"type": "device", "tree": ["x"]}}
+    await setup_alarm(hass, exit_delay_away=0, routines=[good, odd, {**good, "id": "r_zwei", "name": "Zwei"}])
+    hass.states.async_set(LOCK, "locked")
+    await hass.async_block_till_done()
+    assert state(hass) == AlarmControlPanelState.ARMED_AWAY

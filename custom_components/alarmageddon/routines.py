@@ -299,7 +299,6 @@ class RoutineEngine:
             except Exception:  # noqa: BLE001 - eine beschädigte Routine (1.63.0: jeder Fehler, nicht nur KeyError) hält die Anlage nie vom Laden ab
                 for unsub in unsubs:
                     unsub()
-                self._last.pop(rule.get("id"), None)
                 _LOGGER.warning("%s: routine '%s' is damaged and does not run", self.entry.title, rule.get("name"))
                 self.damaged.append(str(rule.get("id", "")))
                 continue

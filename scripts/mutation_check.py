@@ -2937,11 +2937,11 @@ MUTATIONS = [
      "hass.data.setdefault(DATA_MONITOR, {}).get(entry.entry_id, {})", "hass.data.setdefault(DATA_MONITOR, {}).setdefault(entry.entry_id, {})",
      "tests/test_monitor.py -k failed_first_start"),
     ("Review 2026-12-14 R2: beschädigte Routine schaltet über einen schon angemeldeten Zuhörer weiter", "routines.py",
-     '                for unsub in unsubs:\n                    unsub()\n                self._last.pop(rule.get("id"), None)\n',
-     "                self._unsubs.extend(unsubs)\n", "tests/test_routines.py -k damaged_device_routine_never_runs"),
+     '                for unsub in unsubs:\n                    unsub()\n                _LOGGER.warning("%s: routine',
+     '                self._unsubs.extend(unsubs)\n                _LOGGER.warning("%s: routine', "tests/test_routines.py -k damaged_device_routine_never_runs"),
     ("Review 2026-12-14 R2: beschädigte Routine im Zeitplan läuft zur gültigen Uhrzeit", "routines.py",
-     '                for unsub in unsubs:\n                    unsub()\n                self._last.pop(rule.get("id"), None)\n',
-     "                self._unsubs.extend(unsubs)\n", "tests/test_routines.py -k damaged_schedule_routine_never_runs"),
+     '                for unsub in unsubs:\n                    unsub()\n                _LOGGER.warning("%s: routine',
+     '                self._unsubs.extend(unsubs)\n                _LOGGER.warning("%s: routine', "tests/test_routines.py -k damaged_schedule_routine_never_runs"),
     ("Review 2026-12-14 R2: beschädigte Regel der Überwachung meldet über einen schon angemeldeten Zuhörer", "monitor.py",
      "        except BaseException:\n            for unsub in unsubs:\n                unsub()\n            raise\n",
      "        except BaseException:\n            self._unsubs.extend(unsubs)\n            raise\n", "tests/test_monitor.py -k damaged_rule_never_runs"),
@@ -2974,6 +2974,9 @@ MUTATIONS = [
     ("Review 2026-12-14 R2: Test eines Schritts der Überwachung gibt den Text einer Ausnahme weiter", "websocket_api.py",
      "    return key if isinstance(key, str) and key else type(err).__name__\n", "    return str(err)\n",
      "tests/test_monitor.py -k failing_device"),
+    ("Review 2026-12-14 R2: Ausgangsverzögerung ohne Modus bei zwei Modi wird in einem nicht gewählten Modus scharf", "controller.py",
+     "and last_state == AlarmControlPanelState.ARMING and len(self.modes) == 1:", "and last_state == AlarmControlPanelState.ARMING:",
+     "tests/test_review_1_58.py -k damaged_mode_in_a_delay"),
 ]
 
 
