@@ -418,6 +418,31 @@ async def test_bad_uploads_are_refused_with_a_key(hass: HomeAssistant, hass_clie
     assert hass.data[DATA_CUSTOM_SOUNDS].items == {}
 
 
+async def test_a_huge_name_is_never_read_whole(hass: HomeAssistant, hass_client, monkeypatch) -> None:
+    """
+    Der Teil "name" wird nur bis zu einer kleinen Grenze gelesen (Review 2026-12-14, FILES-7): ohne Content-Length (chunked) las der Server ihn
+    ganz in den Speicher und kürzte erst danach. Ein echter Name ist höchstens 40 Zeichen lang; die Antwort bleibt "name_invalid".
+    """
+    await setup_alarm(hass)
+    read = {"name": 0}
+    original = aiohttp.BodyPartReader.read_chunk
+
+    async def counting(self, size=aiohttp.BodyPartReader.chunk_size):
+        chunk = await original(self, size)
+        if self.name == "name":
+            read["name"] += len(chunk)
+        return chunk
+
+    monkeypatch.setattr(aiohttp.BodyPartReader, "read_chunk", counting)
+    reply = await upload(await hass_client(), "x" * 1_000_000, make_wav())
+    assert reply.status == 400 and (await reply.json())["error"] == "name_invalid"
+    assert read["name"] < 64 * 1024
+    assert hass.data[DATA_CUSTOM_SOUNDS].items == {}
+    # Ein gewöhnlicher Name geht wie bisher durch
+    good = await upload(await hass_client(), "Türglocke ä", make_wav())
+    assert good.status == 200 and (await good.json())["sound"]["name"] == "Türglocke ä"
+
+
 async def test_only_administrators_may_upload(hass: HomeAssistant, hass_client_no_auth, hass_read_only_access_token) -> None:
     await setup_alarm(hass)
     anonymous = await hass_client_no_auth()

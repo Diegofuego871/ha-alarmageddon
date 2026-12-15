@@ -2886,6 +2886,9 @@ MUTATIONS = [
     ("Review 2026-12-14: Schritt: eine Art, die kein Text ist, endet als Serverfehler", "schemas.py",
      'or not isinstance(value.get("type"), str) or value["type"] not in STEP_SCHEMAS:', 'or value["type"] not in STEP_SCHEMAS:',
      "tests/test_actions.py -k no_text"),
+    ("Review 2026-12-14: Eigener Ton: der Teil name wird ohne Grenze gelesen", "custom_sounds.py",
+     "                        if len(data) > NAME_BYTES_MAX:", "                        if False:",
+     "tests/test_custom_sounds.py -k huge_name"),
 ]
 
 

@@ -15,6 +15,7 @@ from __future__ import annotations
 import asyncio
 import base64
 import importlib.util
+import inspect
 import io
 import logging
 from pathlib import Path
@@ -50,6 +51,8 @@ from .const import (
 _LOGGER = logging.getLogger(__name__)
 ID_RE = re.compile(CUSTOM_SOUND_ID_RE)
 FFMPEG_TIMEOUT = 30
+# Höchstens so viele Bytes liest das Hochladen vom Teil "name" (Review 2026-12-14, FILES-7): reicht für 200 Zeichen in jeder Schrift
+NAME_BYTES_MAX = 4096
 MIN_SECONDS = 0.05
 MIN_RATE = 8000
 
@@ -508,7 +511,17 @@ class SoundUploadView(HomeAssistantView):
             reader = await request.multipart()
             while (part := await reader.next()) is not None:
                 if part.name == "name":
-                    name = (await part.text())[:200]
+                    # Nur bis zu einer kleinen Grenze lesen (Review 2026-12-14, FILES-7): ohne Content-Length las `part.text()` den ganzen Teil
+                    # in den Speicher. Ein echter Name hat höchstens MAX_CUSTOM_NAME Zeichen; darüber ist er ohnehin ungültig.
+                    data = bytearray()
+                    while chunk := await part.read_chunk(1024):
+                        data += chunk
+                        if len(data) > NAME_BYTES_MAX:
+                            return web.json_response({"error": "name_invalid"}, status=400)
+                    decoded = part.decode(bytes(data))  # wie part.text(): Übertragungskodierung (je nach aiohttp eine Koroutine)
+                    if inspect.isawaitable(decoded):
+                        decoded = await decoded
+                    name = bytes(decoded).decode(part.get_charset(default="utf-8"))[:200]
                 elif part.name == "file":
                     chunks: list[bytes] = []
                     size = 0
