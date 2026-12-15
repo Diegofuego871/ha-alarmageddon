@@ -1014,11 +1014,28 @@ Ausführlich: `docs/archive/UEBERGABE-1.7.0.md` (Entscheide des Nutzers, Regeln,
 
 ## Nächste Schritte
 
-Backlog leer (Stand 0.6.0). Offen:
+Stand 2026-12-15 (Review 2026-12-14, zweite Runde; ersetzt den Stand 0.6.0 "Backlog leer"). Die Einträge oben sind das Versionsprotokoll;
+hier steht nur, was offen ist.
 
-1. Prüfung im echten HA und mit echten Geräten (Sonos, iPhone, Android,
-   HomeKit), siehe "Nicht im echten HA geprüft" in den Abschnitten oben.
-2. Optional: PR an home-assistant/brands, Logo (Entscheid: vorerst so).
+1. **Review 2026-12-14:** was noch auf einen Entscheid des Nutzers wartet, steht in `docs/REVIEW-2026-12-14.md`, Abschnitt 7 (Stand nach der
+   zweiten Runde dort nachführen). Klärungen offen: PMISC-6 (zählt die Kachel "Dienst" im Protokoll der HealthCheck-Dienste zu "die Ping-URL
+   steht im Panel"?), PSHELL-12 (gilt "eine Kapsel, nie eine zweite Fassung" auch für die Bedienteil-Karte `card.js`?), T2-8d (ist LQI 0 von
+   ZHA ein Messwert?), S1-8, S1-13.
+2. **Backlog, nur auf neuen Entscheid des Nutzers:** SIDE-7; REVIEW-2026-11-17 Nr. 2 (Quittieren im Panel ohne Code), Nr. 3 (`ws_log` schickt
+   die ganze Liste), Nr. 6 (Überwachung "Warten" beim Neuladen); WS-9 (Befehl `import`); T1-9, T1-10, T3-5 (Tests ohne Wanduhr); CORE-7; PPLAN-8.
+   Übrige Punkte aus `docs/REVIEW-2026-11-17.md` Abschnitt 4 (geprüft im Review 2026-12-14, DOCS-10): 4.1 erledigt (1.87.0/1.88.0),
+   4.4 erledigt (eigene Töne nur mit Anmeldung seit 2.16.0, mitgelieferte bewusst ohne), 4.5 erledigt (`_resume_endless`), 4.7 erledigt
+   (1.87.0), 4.8 erledigt (1.94.0); 4.3 teilweise (`rev`, `unchanged`, `parts`); 4.9 nicht geprüft.
+3. **Am Gerät prüfen** (geht nicht im Nachbau): Empfangsprüfung Stufe 3, leise Form von Stufe 2 und `clear_notification` am iPhone, alles am
+   Android; Moduswechsel aus Apple Home ohne HomeKit-Code (CORE-3: abgelehnt, die Kachel bleibt beim Ziel; ob sich das beheben lässt, ist
+   offen); jede Änderung an Gesten des Plans am iPhone; tägliche Wiederholung der Stufen 1 und 2 der Empfangsprüfung beobachten.
+4. **3D-Modell (Beta):** Wiedergabe eines Alarms in 3D, Stockwerke übereinander, Karte fürs Dashboard, Garagentor, Vibration; Nachbarstockwerk
+   beim Wischen vorab rendern.
+5. **Doku und Regeln:** `CLAUDE.md` ist seit dem Review ein Kern mit `docs/rules/` (DOCS-1); offen nach Entscheid des Nutzers: das
+   Versionsprotokoll oben nach `docs/archive/` und diese Datei kürzen, `docs/CONCEPT.md` aus der Pflichtlektüre nehmen (historisch, DOCS-8),
+   neue Lehren in `docs/LEARNINGS.md` in den Abschnitt "Alarmageddon" ordnen (DOCS-9), die Abschnitte "Nicht geprüft" der Übergaben in
+   `docs/archive/` mit dieser Datei abgleichen (DOCS-16).
+6. **Optional:** PR an home-assistant/brands, Logo (Entscheid: vorerst so).
 
 ## Zweisprachigkeit EN/DE (verbindlich)
 
