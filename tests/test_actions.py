@@ -458,6 +458,35 @@ async def test_alarm_buttons_follow_settings(hass: HomeAssistant, hass_ws_client
     assert await actions() == [f"ALARMAGEDDON_DISARM_{entry.entry_id}", f"ALARMAGEDDON_ACK_{entry.entry_id}", f"ALARMAGEDDON_SILENCE_{entry.entry_id}", "ALARMAGEDDON_OPEN"]
 
 
+async def test_acknowledge_button_asks_to_unlock_when_acknowledging_needs_the_code(hass: HomeAssistant, hass_ws_client) -> None:
+    """
+    2.17.4 (Review SIDE-1): verlangt das Quittieren den Code, trägt der Knopf "Quittieren" authenticationRequired wie "Deaktivieren" (iOS fragt am
+    gesperrten Handy nach Face ID oder dem Gerätecode). Ohne diese Einstellung ändert sich nichts.
+    """
+    pushes = async_mock_service(hass, "notify", "handy")
+
+    async def ack_button() -> dict[str, Any]:
+        await call(hass, "alarm_trigger")
+        await hass.async_block_till_done()
+        found = [a for a in pushes[-1].data["data"].get("actions", []) if a["action"].startswith("ALARMAGEDDON_ACK_")]
+        return found[0]
+
+    code_hash, salt = hash_code("1234")
+    await setup_alarm(hass, code_hash=code_hash, code_salt=salt, code_ack_required=True)
+    await _notify_settings(hass, hass_ws_client)
+    assert (await ack_button()).get("authenticationRequired") is True
+
+
+async def test_acknowledge_button_stays_as_it_was_without_the_code(hass: HomeAssistant, hass_ws_client) -> None:
+    pushes = async_mock_service(hass, "notify", "handy")
+    await setup_alarm(hass)
+    await _notify_settings(hass, hass_ws_client)
+    await call(hass, "alarm_trigger")
+    await hass.async_block_till_done()
+    ack = [a for a in pushes[-1].data["data"].get("actions", []) if a["action"].startswith("ALARMAGEDDON_ACK_")][0]
+    assert "authenticationRequired" not in ack
+
+
 async def test_silence_from_push_stops_steps_keeps_alarm(hass: HomeAssistant, hass_ws_client, freezer) -> None:
     """Alarmton stumm: nur wenn eingeschaltet; stoppt die Schritte und stellt Geräte zurück, die Anlage bleibt im Alarm."""
     async_mock_service(hass, "notify", "handy")

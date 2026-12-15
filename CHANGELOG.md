@@ -18,6 +18,10 @@ Open points of the code review of 2026-12-14 (report `docs/REVIEW-2026-12-14.md`
 - **A damaged backup no longer empties recipients, groups or health check services.** Damaged shared settings (notifications, presets, health check services, recipient groups, delivery check) fell back to the defaults and replaced yours, for example the recipients of the alarm notification, without an error, even in the preview. Such a backup is now rejected as invalid; older backup formats still come back.
 - **A custom sound whose file went missing plays the default sound of the step.** If the file disappeared while Home Assistant was running, the speaker got an error and stayed silent, and the self-test stayed green. Now the default sound of the step plays, and the self-test reports the missing sound.
 
+### Security
+
+- **The "Acknowledge" button of the alarm notification asks to unlock the phone when acknowledging needs the code.** Like "Disarm", iOS now asks for Face ID or the passcode on a locked phone before the alarm is acknowledged; before, the button acknowledged without any check even with "Acknowledging asks for the code" on. Android shows no prompt (the Companion app does not support it), as for "Disarm". Not checked on a device.
+
 ### Changed
 
 - **Minimum Home Assistant version is now 2026.2.0** (was 2024.12.0). Alarmageddon already needed at least 2025.10 and did not start on older versions; 2026.2 is the oldest version the tests run against.

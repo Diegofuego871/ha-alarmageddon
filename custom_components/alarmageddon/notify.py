@@ -912,12 +912,24 @@ class Notifier:
         if buttons["silence"]:
             actions.insert(0, {"action": f"{PUSH_ACTION_SILENCE}{self.entry.entry_id}", "title": self._t("action_silence")})
         if buttons["acknowledge"]:
-            actions.insert(0, {"action": f"{PUSH_ACTION_ACK}{self.entry.entry_id}", "title": self._t("action_ack")})
+            ack: dict[str, Any] = {"action": f"{PUSH_ACTION_ACK}{self.entry.entry_id}", "title": self._t("action_ack")}
+            if self._ack_needs_unlock():
+                # "Quittieren verlangt den Code" (2.17.4, Review SIDE-1): wie "Deaktivieren" verlangt iOS dann Face ID oder den Gerätecode
+                # (gesperrtes Handy); Android kennt das nicht. Bis 2.17.3 quittierte der Knopf auch am gesperrten iPhone ohne Abfrage
+                ack["authenticationRequired"] = True
+            actions.insert(0, ack)
         if buttons["disarm"]:
             # iOS verlangt dafür Face ID/Code (authenticationRequired); Android kennt das nicht
             actions.insert(0, {"action": f"{PUSH_ACTION_DISARM}{self.entry.entry_id}", "title": self._t("action_disarm"),
                                "authenticationRequired": True, "destructive": True})
         self._send("triggered", title, message, tag=self._tag(), actions=actions, critical=step.get("critical"), volume=step.get("volume"), url=target, targets=step.get("targets"))
+
+    def _ack_needs_unlock(self) -> bool:
+        """Verlangt das Quittieren den Code? Nie ein Fehler: im Zweifel mit Abfrage am Handy."""
+        try:
+            return bool(self._ctl.code_ack_required)
+        except Exception:  # noqa: BLE001
+            return True
 
     def _end_value(self) -> dict[str, Any]:
         """Element "Alarm endet" des Auslösers, der den Alarm ausgelöst hat (Konfiguration › Aktionen)."""

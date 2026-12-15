@@ -2854,6 +2854,9 @@ MUTATIONS = [
     ("FILES-2 2.17.4: der Takt des Selbsttests sieht nie nach den Dateien der eigenen Töne", "selftest.py",
      "        self.hass.async_create_background_task(self._check_sound_files(), \"alarmageddon self-test sound files\")\n", "",
      "tests/test_custom_sounds.py -k on_its_own"),
+    ("SIDE-1 2.17.4: der Knopf Quittieren fragt am gesperrten iPhone nicht, obwohl Quittieren den Code verlangt", "notify.py",
+     "            if self._ack_needs_unlock():\n", "            if False:\n",
+     "tests/test_actions.py -k asks_to_unlock"),
 ]
 
 

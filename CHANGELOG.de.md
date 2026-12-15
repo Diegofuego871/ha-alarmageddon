@@ -18,6 +18,10 @@ Offene Punkte des Code-Reviews vom 2026-12-14 (Bericht `docs/REVIEW-2026-12-14.m
 - **Ein beschädigtes Backup leert keine Empfänger, Gruppen oder HealthCheck-Dienste mehr.** Beschädigte gemeinsame Einstellungen (Meldungen, Voreinstellungen, HealthCheck-Dienste, Empfängergruppen, Empfangsprüfung) fielen auf die Grundeinstellung zurück und ersetzten deine, etwa die Empfänger der Alarmmeldung, ohne Fehler, auch in der Vorschau. Ein solches Backup wird jetzt als ungültig abgelehnt; ältere Formen von Backups kommen weiter zurück.
 - **Ein eigener Ton, dessen Datei fehlt, spielt den Standardton des Schritts.** Verschwand die Datei bei laufendem Home Assistant, bekam der Lautsprecher einen Fehler und blieb still, und der Selbsttest blieb grün. Jetzt spielt der Standardton des Schritts, und der Selbsttest meldet den fehlenden Ton.
 
+### Sicherheit
+
+- **Der Knopf "Quittieren" der Alarmmeldung verlangt das Entsperren des Handys, wenn Quittieren den Code verlangt.** Wie bei "Deaktivieren" fragt iOS am gesperrten Handy jetzt nach Face ID oder dem Gerätecode, bevor quittiert wird; bisher quittierte der Knopf auch mit "Quittieren verlangt den Code" ohne jede Abfrage. Android fragt nicht (die Companion App kennt es nicht), wie bei "Deaktivieren". Nicht am Gerät geprüft.
+
 ### Geändert
 
 - **Mindestversion von Home Assistant ist jetzt 2026.2.0** (bisher 2024.12.0). Alarmageddon brauchte schon mindestens 2025.10 und startete auf älteren Versionen nicht; 2026.2 ist die älteste Version, gegen die die Tests laufen.
