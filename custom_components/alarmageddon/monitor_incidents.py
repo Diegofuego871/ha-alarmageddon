@@ -117,7 +117,8 @@ def valid_incident(raw: Any) -> dict[str, Any] | None:
 def valid_backup_incidents(raw: Any) -> list[dict[str, Any]]:
     """Vorfälle aus einem Backup: nur beendete, ungültige fallen weg (das Backup bleibt gültig), höchstens INCIDENTS_KEEP."""
     out: list[dict[str, Any]] = []
-    for item in raw if isinstance(raw, list) else []:
+    # Höchstens doppelt so viele ansehen, wie ein Backup trägt (Review 2026-12-14, WS-8, wie die Ereignisse)
+    for item in raw[: 2 * INCIDENTS_KEEP] if isinstance(raw, list) else []:
         if len(out) >= INCIDENTS_KEEP:
             break
         incident = valid_incident(item)

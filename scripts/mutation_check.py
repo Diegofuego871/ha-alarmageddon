@@ -2889,6 +2889,15 @@ MUTATIONS = [
     ("Review 2026-12-14: Eigener Ton: der Teil name wird ohne Grenze gelesen", "custom_sounds.py",
      "                        if len(data) > NAME_BYTES_MAX:", "                        if False:",
      "tests/test_custom_sounds.py -k huge_name"),
+    ("Review 2026-12-14: Backup: Ereignisse ohne Grenze angesehen", "events.py",
+     "    for item in raw[: 2 * EVENTS_KEEP] if isinstance(raw, list) else []:", "    for item in raw if isinstance(raw, list) else []:",
+     "tests/test_replay.py -k twice_what_a_backup_carries"),
+    ("Review 2026-12-14: Backup: Alarme ohne Grenze angesehen", "recording.py",
+     "    for item in raw[: 2 * RECORDINGS_KEEP] if isinstance(raw, list) else []:", "    for item in raw if isinstance(raw, list) else []:",
+     "tests/test_replay.py -k twice_what_a_backup_carries"),
+    ("Review 2026-12-14: Backup: Vorfälle ohne Grenze angesehen", "monitor_incidents.py",
+     "    for item in raw[: 2 * INCIDENTS_KEEP] if isinstance(raw, list) else []:", "    for item in raw if isinstance(raw, list) else []:",
+     "tests/test_monitor_incidents.py -k twice_what_a_backup_carries"),
 ]
 
 

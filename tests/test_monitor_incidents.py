@@ -141,6 +141,13 @@ def test_a_damaged_incident_is_dropped(raw) -> None:
     assert valid_incident(raw) is None
 
 
+def test_incidents_of_a_backup_are_read_only_up_to_twice_what_a_backup_carries() -> None:
+    """Höchstens das Doppelte dessen, was ein Backup trägt, wird angesehen (Review 2026-12-14, WS-8, wie die Ereignisse)."""
+    raw = {"id": "a", "start": "2026-12-03T10:00:00+00:00", "end": "2026-12-03T11:00:00+00:00"}
+    assert len(valid_backup_incidents(["x"] * (2 * INCIDENTS_KEEP - 1) + [raw])) == 1
+    assert valid_backup_incidents(["x"] * (2 * INCIDENTS_KEEP) + [raw]) == []
+
+
 def test_an_incident_from_a_file_keeps_only_checked_values() -> None:
     raw = {"id": "a", "start": "2026-12-03T10:00:00+00:00", "end": "2026-12-03T11:00:00+00:00", "rule": "R" * 5000, "kind": "<b>", "unit": 5, "high": "9", "low": float("inf"),
            "samples": [["2026-12-03T10:00:00+00:00", 1], ["nie", 2], ["2026-12-03T10:01:00+00:00", "3"], "x", ["2026-12-03T10:02:00+00:00", True]], "seen": "nein", "reason": "<script>", "style": "color:red"}

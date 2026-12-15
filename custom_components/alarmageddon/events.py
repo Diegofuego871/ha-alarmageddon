@@ -59,7 +59,9 @@ def iso_time(value: Any) -> bool:
 def valid_backup_events(raw: Any) -> list[dict[str, Any]]:
     """Ereignisse aus einem Backup (1.121.0): ungültige Einträge fallen weg (das Protokoll ist Zusatz, ein Backup scheitert nie daran), höchstens EVENTS_KEEP."""
     out: list[dict[str, Any]] = []
-    for item in raw if isinstance(raw, list) else []:
+    # Höchstens doppelt so viele Einträge ansehen, wie ein Backup trägt (Review 2026-12-14, WS-8): die Prüfung läuft im Event-Loop, Millionen
+    # leerer Einträge hielten Home Assistant Sekunden an; ein echtes Backup hat nie mehr als EVENTS_KEEP
+    for item in raw[: 2 * EVENTS_KEEP] if isinstance(raw, list) else []:
         if len(out) >= EVENTS_KEEP:
             break
         if not isinstance(item, dict) or not iso_time(item.get("t")):

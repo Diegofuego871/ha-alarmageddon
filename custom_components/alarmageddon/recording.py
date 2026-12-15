@@ -558,7 +558,8 @@ def valid_backup_recordings(raw: Any) -> list[dict[str, Any]]:
     """
     out: list[dict[str, Any]] = []
     seen: set[str] = set()
-    for item in raw if isinstance(raw, list) else []:
+    # Höchstens doppelt so viele ansehen, wie ein Backup trägt (Review 2026-12-14, WS-8, wie die Ereignisse)
+    for item in raw[: 2 * RECORDINGS_KEEP] if isinstance(raw, list) else []:
         if len(out) >= RECORDINGS_KEEP:
             break
         if not isinstance(item, dict) or not iso_time(item.get("id")) or item["id"] in seen or not iso_time(item.get("start")) or not iso_time(item.get("end")):

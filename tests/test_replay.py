@@ -326,6 +326,18 @@ def test_alarms_from_a_backup_are_checked_value_by_value() -> None:
     assert valid_backup_recordings(None) == [] and valid_backup_recordings({"a": 1}) == []
 
 
+def test_a_backup_log_is_read_only_up_to_twice_what_a_backup_carries() -> None:
+    """
+    Die Prüfung läuft im Event-Loop (Review 2026-12-14, WS-8): Millionen ungültiger Einträge hielten Home Assistant Sekunden an. Angesehen wird
+    höchstens das Doppelte dessen, was ein Backup trägt; ein echtes Backup hat nie mehr als die Grenze, für es ändert sich nichts.
+    """
+    good = {"t": "2026-11-30T12:22:20+00:00", "state": "triggered"}
+    assert valid_backup_events([{}] * (2 * EVENTS_KEEP - 1) + [good]) == [good]
+    assert valid_backup_events([{}] * (2 * EVENTS_KEEP) + [good]) == []
+    assert len(valid_backup_recordings(["x"] * (2 * RECORDINGS_KEEP - 1) + [_record()])) == 1
+    assert valid_backup_recordings(["x"] * (2 * RECORDINGS_KEEP) + [_record()]) == []
+
+
 def test_events_from_a_backup_are_checked_value_by_value() -> None:
     good = {"t": "2026-11-30T12:22:20+00:00", "state": "triggered", "mode": "home", "by": None, "sensor": WINDOW}
     assert valid_backup_events([good, {"state": "x"}, {"t": "nie"}, "x", {"t": good["t"], "by": "a" * 1000}, {"t": good["t"], "x": object()}]) == [good]
