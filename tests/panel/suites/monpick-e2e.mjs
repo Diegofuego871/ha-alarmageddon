@@ -151,5 +151,22 @@ for (const mobile of [false, true]) {
   check(`${tag}: genau ein neuer Abruf`, calls === before + 1, `${before} → ${calls}`);
   await s.ctx.close();
 }
+// Review 2026-12-14 (PVIEW-13): "Duplizieren" einer Regel mit langem Namen erzeugt nie einen zu langen Namen, auch ab der zehnten Kopie
+{
+  const s = await open(browser, { lang: "de", tab: "config", query: "&monitor=1" });
+  await s.tap('[data-sub="actions"]');
+  await s.waitFor("return !!r.querySelector('[data-trigger=\"monitor\"]')");
+  await s.tap('[data-trigger="monitor"]');
+  await s.waitFor("return !!r.querySelector('[data-wf=\"mon-dup\"][data-rule=\"0\"]') && !r.host._wait && !r.querySelector('.ag-ldwrap')", 10000);
+  await s.ev("const d=r.host.actions.mon.draft; d.monitors.splice(1); d.monitors[0].name = 'Temperatur im Weinkeller unter dem Haus Ost'.padEnd(45, 'x'); r.host.actions.render(); return 1");
+  for (let i = 0; i < 12; i += 1) {
+    await s.waitFor("return !!r.querySelector('[data-wf=\"mon-dup\"][data-rule=\"0\"]')");
+    await s.ev("r.querySelector('[data-wf=\"mon-dup\"][data-rule=\"0\"]').click(); return 1");
+  }
+  const names = await s.ev("return r.host.actions.mon.draft.monitors.map((m) => m.name)");
+  const keys = new Set(names.map((n) => n.trim().toLowerCase()));
+  check("Duplizieren: 13 Regeln, jeder Name höchstens 45 Zeichen und verschieden", names.length === 13 && names.every((n) => n.length <= 45) && keys.size === 13, JSON.stringify(names.map((n) => [n.length, n.slice(-6)])));
+  await s.ctx.close();
+}
 await browser.close();
 done();

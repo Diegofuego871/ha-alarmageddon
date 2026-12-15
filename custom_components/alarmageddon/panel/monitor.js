@@ -18,6 +18,8 @@ const MAX_GROUPS = 3;
 const HOLD_MAX = 7 * 24 * 3600;
 const REMIND_MAX_MIN = 7 * 24 * 60; // Erinnerung: 1 Minute bis 7 Tage (2.7.0)
 const WAIT_MAX = 3600;
+// Vergleich von Namen wie der Server (strip().casefold()); ein genaues casefold gibt es in JavaScript nicht, das scharfe S ist der Fall, der zählt
+const nameKey = (x) => String(x || "").trim().toLowerCase().replace(/\u00df/g, "ss");
 const ENTS_MAX_AGE = 5 * 60000; // Geräteliste beim Öffnen des Editors neu holen, wenn älter (neue Geräte in Home Assistant)
 const UNITS = { s: 1, m: 60, h: 3600 };
 const REMIND_UNITS = { m: 1, h: 60, d: 1440 }; // Faktor auf Minuten
@@ -551,7 +553,7 @@ export class MonitorUi {
     const bad = [];
     const name = f.name.trim();
     if (!name || name.length > NAME_MAX) bad.push("name");
-    else if (this.draft.monitors.some((m, i) => i !== this.index && m.name.trim().toLowerCase() === name.toLowerCase())) bad.push("nameTaken");
+    else if (this.draft.monitors.some((m, i) => i !== this.index && nameKey(m.name) === nameKey(name))) bad.push("nameTaken");
     const leaves = this._leaves();
     const groups = f.tree.items.filter((i) => i.items);
     const dev = leaves.filter((l) => l.kind === "value" || l.kind === "state");
@@ -1034,8 +1036,13 @@ export class MonitorUi {
     } else if (act === "mon-dup") {
       const copy = clone(d.monitors[i]);
       copy.id = newId();
-      let name = `${copy.name} ${this._t("monCopy")}`.slice(0, NAME_MAX);
-      for (let n = 2; d.monitors.some((m) => m.name.toLowerCase() === name.toLowerCase()); n += 1) name = `${copy.name.slice(0, NAME_MAX - 4)} (${n})`;
+      // Der Platz für die Nummer folgt aus ihrer Länge (Review 2026-12-14, PVIEW-13: ab der zehnten Kopie waren es 46 Zeichen, das Speichern
+      // scheiterte); verglichen wird wie im Server (strip, casefold)
+      let name = `${copy.name} ${this._t("monCopy")}`.slice(0, NAME_MAX).trim();
+      for (let n = 2; d.monitors.some((m) => nameKey(m.name) === nameKey(name)); n += 1) {
+        const suffix = ` (${n})`;
+        name = `${copy.name.slice(0, NAME_MAX - suffix.length).trimEnd()}${suffix}`;
+      }
       copy.name = name;
       d.monitors.splice(i + 1, 0, copy);
       done();
