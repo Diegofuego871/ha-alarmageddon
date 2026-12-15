@@ -7,6 +7,14 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [2.17.4] - 2026-12-15
+
+Offene Punkte des Code-Reviews vom 2026-12-14 (Bericht `docs/REVIEW-2026-12-14.md`), wie entschieden.
+
+### Behoben
+
+- **Deaktivieren oder Quittieren im ersten Moment eines Alarms stoppt seine Aktionen.** Lief beim Auslösen noch etwas (Voralarm der Eingangsverzögerung, ein Test), warteten die Alarmaktionen bis zu 3 Sekunden, bis es aufhörte. Ein Deaktivieren oder Quittieren in diesem Moment fand nichts zum Stoppen, und die Alarmaktionen starteten trotzdem: Sirene und Alarmton bei deaktivierter Anlage, ein Ton "bis zum Deaktivieren" ohne Ende, und der liegengebliebene Lauf hielt die Aktionen des nächsten echten Alarms auf. Jetzt starten die Aktionen nicht mehr, wenn der Alarm schon zu Ende ist, der abgelöste Lauf wird wie jeder andere zurückgestellt, und ein liegengebliebener Lauf eines früheren Alarms hält einen neuen Alarm nie auf.
+
 ## [2.17.3] - 2026-12-14
 
 Code-Review der ganzen Integration (Bericht `docs/REVIEW-2026-12-14.md`). Diese Version enthält nur Korrekturen, die kein Verhalten ändern, auf das du dich verlässt, und Sicherheitskorrekturen; offene Punkte, die einen Entscheid brauchen, stehen im Bericht.
@@ -4346,6 +4354,7 @@ Erste Vorabversion: der Kern der Alarmanlage mit Unterstützung für Apple HomeK
 - **Neustart:** Zustand, Verzögerungen und Alarm laufen nach einem Neustart oder beim Ändern der Optionen weiter. Eine Eingangsverzögerung, die während des Neustarts abgelaufen ist, wird zum Alarm. Ein Sensor, der aus "nicht verfügbar" als offen zurückkommt, löst nicht aus.
 - **Sprachen:** Englisch und Deutsch.
 
+[2.17.4]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.17.4
 [2.17.3]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.17.3
 [2.17.2]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.17.2
 [2.17.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.17.1

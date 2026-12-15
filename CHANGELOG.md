@@ -7,6 +7,14 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.17.4] - 2026-12-15
+
+Open points of the code review of 2026-12-14 (report `docs/REVIEW-2026-12-14.md`), as decided.
+
+### Fixed
+
+- **Disarming or acknowledging in the first moment of an alarm stops its actions.** If something was still running when the alarm went off (pre-alarm tone of the entry delay, a test), the alarm actions waited up to 3 seconds for it to stop. Disarming or acknowledging in this moment found nothing to stop, and the alarm actions started anyway: siren and alarm tone with the alarm system disarmed, a tone "until disarmed" without end, and the leftover run kept the actions of the next real alarm from starting. Now the actions do not start once the alarm has ended, the replaced run is put back like any other, and a leftover run of an earlier alarm never holds up a new alarm.
+
 ## [2.17.3] - 2026-12-14
 
 Code review of the whole integration (report `docs/REVIEW-2026-12-14.md`). This release contains only fixes that change no behaviour you rely on, plus security fixes; open points that need a decision are listed in the report.
@@ -4346,6 +4354,7 @@ First pre-release: the alarm core with Apple HomeKit support. The graphical setu
 - **Restart:** state, delays and alarm continue after a restart or when the options change. An entry delay that ran out during the restart becomes an alarm. A sensor that comes back from "unavailable" as open does not trigger.
 - **Languages:** English and German.
 
+[2.17.4]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.17.4
 [2.17.3]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.17.3
 [2.17.2]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.17.2
 [2.17.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.17.1

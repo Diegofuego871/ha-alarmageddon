@@ -387,6 +387,25 @@ class WorkflowRunner:
             return True
         return _as_time(mine) == since
 
+    def _foreign(self, run: dict[str, Any]) -> bool:
+        """
+        Ist ein Alarmlauf liegen geblieben, der nicht zum Alarm gehört, der jetzt läuft (2.17.4, Review 2026-12-14, CORE-1, zweite Sicherung)? Er
+        nennt den Beginn eines anderen Alarms (`alarm_since`). Er hält dann den neuen Alarm nie auf: async_run und der Wächter lösen ihn ab wie einen
+        Lauf neben dem Alarm, der neue Lauf übernimmt seinen Stand von vorher. Ohne Angabe (ältere Ablage, Automat ohne Zeit) gilt er wie bisher als
+        der laufende. Nie ein Fehler: im Zweifel bleibt es beim bisherigen Verhalten.
+        """
+        try:
+            if run.get("test") or run.get("after") or self._ctl.state != AlarmControlPanelState.TRIGGERED:
+                return False
+            mine = run.get("alarm_since")
+            since = self._ctl.state_since
+            if mine is None or since is None:
+                return False
+            return _as_time(mine) != since
+        except Exception:  # noqa: BLE001 - die Prüfung ist Zusatz
+            _LOGGER.exception("%s: checking whether the running alarm actions belong to this alarm failed", self.entry.title)
+            return False
+
     @callback
     def _mark_alarm(self, run: dict[str, Any]) -> None:
         """Einen Alarmlauf mit dem Beginn seines Alarms versehen: nach einem Neustart geht nur der Lauf des laufenden Alarms weiter (_same_alarm)."""
@@ -935,7 +954,7 @@ class WorkflowRunner:
         # Nachalarm: der durchgelaufene Lauf desselben Alarms gibt seinen Stand von vorher weiter (Deaktivieren stellt auf den Stand vor dem ersten
         # Alarm zurück); seine Aufgaben sind schon zu Ende
         inherited: dict[str, Any] | None = previous if not test else None
-        if self._run is not None and not test and (self._run.get("test") or self._run.get("after")):
+        if self._run is not None and not test and (self._run.get("test") or self._run.get("after") or self._foreign(self._run)):
             # Echter Alarm während eines Tests: der Test endet sofort, der echte Ablauf startet. Sonst liefe im Testfenster
             # weder der Ablauf noch die Alarmmeldung (Sicherheitsregel: im Zweifel alarmieren)
             inherited = self._run
@@ -948,7 +967,17 @@ class WorkflowRunner:
                 raise
             except Exception:  # noqa: BLE001 - das Ende des Tests darf den echten Alarm nie verhindern
                 _LOGGER.exception("%s: ending the test of the alarm actions failed; the real alarm goes on", self.entry.title)
-            self._run = None  # auch wenn das Ende des Tests hängt: ab hier zählt nur der echte Alarm
+            if self._run is inherited:
+                self._run = None  # auch wenn das Ende des Tests hängt: ab hier zählt nur der echte Alarm
+            # Was währenddessen begann (das Deaktivieren startet seine eigenen Aktionen), bleibt der laufende Lauf (2.17.4, Review CORE-1)
+        if not test and self._ctl.state != AlarmControlPanelState.TRIGGERED:
+            # Während des Wartens deaktiviert oder quittiert (2.17.4, Review 2026-12-14, CORE-1): dann fand das Ende des Alarms noch keinen Lauf zum
+            # Stoppen. Bis 2.17.3 starteten die Alarmaktionen danach trotzdem (Sirene bei deaktivierter Anlage, ein Ton "bis zum Deaktivieren" ohne
+            # Ende), und der verwaiste Lauf hielt die Aktionen des nächsten Alarms auf. Der abgelöste Lauf endet wie jedes Ende eines Laufs
+            # (Gegendienste, Zurückstellen), im Hintergrund: hier wartet nichts mehr.
+            if inherited is not None:
+                self.hass.async_create_task(self._retire(inherited))
+            return False
         if self._run is not None:
             return False  # läuft schon (kein doppelter Ablauf bei mehreren Auslösungen)
         override = steps if test and steps else None
@@ -1199,7 +1228,8 @@ class WorkflowRunner:
         if self._ctl.state != AlarmControlPanelState.TRIGGERED:
             return
         run = self._run
-        if run is not None and not run.get("test") and not run.get("after") and self._begun is run:
+        foreign = run is not None and self._foreign(run)
+        if run is not None and not run.get("test") and not run.get("after") and self._begun is run and not foreign:
             return  # die Schritte laufen oder sind durchgelaufen
         try:
             steps = self.steps(trigger)
@@ -1210,8 +1240,9 @@ class WorkflowRunner:
             return
         _LOGGER.error("%s: watchdog: the alarm actions did not start within %.1f s; starting them now without preparation",
                       self.entry.title, start_budget())
-        if run is None or run.get("test") or run.get("after"):
-            # Kein Lauf (der Start ist gescheitert) oder noch der Test (sein Ende hängt): ein neuer Lauf, die Aufgaben des alten enden
+        if run is None or run.get("test") or run.get("after") or foreign:
+            # Kein Lauf (der Start ist gescheitert), noch der Test (sein Ende hängt) oder ein liegengebliebener Lauf eines früheren Alarms (CORE-1):
+            # ein neuer Lauf, die Aufgaben des alten enden
             if run is not None:
                 run["yield"] = True  # seine Töne geben die Lautsprecher an den Alarm ab (1.87.0)
             for task in self._take_tasks():
