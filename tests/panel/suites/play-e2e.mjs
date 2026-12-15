@@ -77,8 +77,11 @@ for (const lang of ["de", "en"]) {
       await s.ev("r.querySelector('#ag-step [data-wf=\"kind\"][data-kind=\"sound\"]').click(); return 1");
       await s.waitFor("return !!r.querySelector('#ag-step [data-wf=\"pv-play\"]')");
       await cycle(s, "Probehören im Fenster eines Tons", '#ag-step [data-wf="pv-play"]', '#ag-step [data-wf="pv-stop"]');
-      await s.ev("r.querySelector('#ag-step [data-wf=\"close\"]').click(); return 1");
-      if (await s.waitFor("return r.getElementById('ag-confirm').open", 600)) await s.ev("r.querySelector('#ag-confirm [data-c=\"yes\"]').click(); return 1");
+      // Review 2026-12-14 (PCONF-6): Escape schliesst das Fenster und hält den Ton an; sein spätes Ende zeichnet nichts mehr ins Fenster
+      await s.tap('#ag-step [data-wf="pv-play"]');
+      await s.waitFor("return !!r.host.actions.previewing");
+      await s.ev("r.getElementById('ag-step').close(); return 1");
+      check(`${tag}: Fenster des Tons auf anderem Weg geschlossen (Escape): Ton aus, Editor zu`, await s.waitFor("return !r.getElementById('ag-step').open && !r.host.actions.previewing && !r.host.actions.edit"));
       // Überwachung: Schritt testen
       await s.tap('.ag-foot [data-wf="cancel"]');
       await s.tap('[data-trigger="monitor"]');

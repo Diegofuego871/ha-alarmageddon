@@ -1385,7 +1385,17 @@ export class ActionsUi {
   }
 
   _dlg() {
-    return this.host._root.getElementById("ag-step");
+    const dlg = this.host._root.getElementById("ag-step");
+    // Schliesst das Fenster auf anderem Weg (Escape, X), ist der Editor zu und ein Vorhör-Ton aus (Review 2026-12-14, PCONF-6: der Ton lief weiter
+    // und zeichnete an seinem Ende den Schritt-Editor in das Fenster, das sich die Routinen teilen). Einmal je Fenster angemeldet.
+    if (dlg && !dlg._agStepClose) {
+      dlg._agStepClose = true;
+      dlg.addEventListener("close", () => {
+        this._stopPreview();
+        this.edit = null;
+      });
+    }
+    return dlg;
   }
 
   // Schrittarten, die in einer Liste Sinn haben (beim Alarm alle ausser dem Aktivierungston)
@@ -1993,7 +2003,7 @@ export class ActionsUi {
     const done = () => {
       if (this._preview === audio) {
         this._stopPreview();
-        if (isTone(this.edit?.form?.kind)) this.renderEditor();
+        if (this._dlg().open && isTone(this.edit?.form?.kind)) this.renderEditor();
       }
     };
     audio.addEventListener("ended", done);
