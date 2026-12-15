@@ -1439,17 +1439,35 @@ class Plans:
         floors = self.floors_of(entry_id)
         if not floors:
             return None
-        names = sorted({f["image"] for f in floors if f["image"]})
+        # Kennung und Endung im Event-Loop festhalten: der Executor liest nie das lebende Verzeichnis der Bilder (Review 2026-12-14, FILES-9)
+        wanted = [(key, self.images[key]["ext"]) for key in sorted({f["image"] for f in floors if f["image"]}) if key in self.images]
+        missing: set[str] = set()
 
         def read() -> list[dict[str, str]]:
             out = []
-            for key in names:
-                item = self.images.get(key)
-                if item is not None:
-                    out.append({"id": key, "mime": EXTENSIONS[item["ext"]], "data": base64.b64encode(self._file(key, item["ext"]).read_bytes()).decode()})
+            for key, ext in wanted:
+                try:
+                    data = self._file(key, ext).read_bytes()
+                except OSError:
+                    # Datei fehlt (von Hand gelöscht): das Backup entsteht trotzdem, nur ohne dieses Bild (Review 2026-12-14, FILES-3)
+                    missing.add(key)
+                    continue
+                out.append({"id": key, "mime": EXTENSIONS[ext], "data": base64.b64encode(data).decode()})
             return out
 
-        return {"layout": PLAN_LAYOUT, "floors": copy.deepcopy(floors), "images": await self.hass.async_add_executor_job(read)}
+        images = await self.hass.async_add_executor_job(read)
+        floors = copy.deepcopy(floors)
+        if missing:
+            _LOGGER.warning("The file of floor plan image %s is missing; the backup has the floor without it", ", ".join(sorted(missing)))
+            # Wie beim Laden einer Ablage ohne Bilddatei: das Stockwerk ohne Bild, Lage und Zuschnitt gehören zum Bild. Sonst lehnte das
+            # Wiederherstellen das ganze Backup ab (image_missing).
+            floors = [{k: v for k, v in f.items() if k not in ("tf", "crop")} | {"image": None} if f["image"] in missing else f for f in floors]
+            try:
+                floors = validate_floors(floors, self.images, legacy=True)
+            except PlanError as err:
+                _LOGGER.warning("The floor plan without the missing image is invalid (%s at %s); the backup has no floor plan", err.code, err.path or "-")
+                return None
+        return {"layout": PLAN_LAYOUT, "floors": floors, "images": images}
 
     async def async_import(self, entry_id: str, plan: dict[str, Any], keep: set[str] | None = None) -> None:
         """

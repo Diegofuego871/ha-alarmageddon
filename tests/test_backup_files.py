@@ -18,7 +18,7 @@ import pytest
 
 from custom_components import alarmageddon as integration
 from custom_components.alarmageddon import backup
-from custom_components.alarmageddon.const import BACKUPS_STORE_KEY, DOMAIN
+from custom_components.alarmageddon.const import BACKUPS_STORE_KEY, DATA_CUSTOM_SOUNDS, DOMAIN
 
 from .conftest import REAL_BACKUP_NAMES, REAL_BACKUP_STAT, setup_alarm
 from .test_custom_sounds import make_wav, upload
@@ -127,6 +127,23 @@ async def test_a_shared_file_is_written_once_and_goes_with_its_last_backup(hass:
     assert _blobs(hass_storage) == [digest]
     await backup.async_delete_backup(hass, two["id"])
     assert _blobs(hass_storage) == []
+
+
+async def test_a_missing_sound_file_never_stops_a_backup(hass: HomeAssistant, hass_client, caplog) -> None:
+    """Fehlt die Datei eines eigenen Tons (von Hand gelöscht, Review 2026-12-14, FILES-3), entsteht das Backup ohne ihn; die übrigen sind dabei."""
+    await setup_alarm(hass)
+    client = await hass_client()
+    await upload(client, "Weg", make_wav(1.0))
+    await upload(client, "Da", make_wav(0.5))
+    registry = hass.data[DATA_CUSTOM_SOUNDS]
+    gone = next(key for key, item in registry.items.items() if item["name"] == "Weg")
+    registry.path(gone).unlink()
+    created = await backup.async_create_backup(hass, "1", "ohne Ton")
+    assert created is not None
+    sounds = (await backup.async_get_backup(hass, created["id"]))["settings"]["custom_sounds"]
+    assert [s["name"] for s in sounds] == ["Da"]
+    assert gone in caplog.text and "missing" in caplog.text
+    assert [s["name"] for s in (await backup.async_export(hass, "1"))["settings"]["custom_sounds"]] == ["Da"]
 
 
 # ----- Das Verzeichnis -----

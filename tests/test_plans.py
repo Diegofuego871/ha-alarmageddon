@@ -764,6 +764,30 @@ async def test_a_backup_carries_the_plan_with_its_images_and_restores_it(hass: H
     assert (await client.get(image["url"])).status == 200 and entry.title == "Haus"
 
 
+async def test_a_missing_image_file_never_stops_a_backup(hass: HomeAssistant, hass_client, hass_ws_client, caplog) -> None:
+    """
+    Fehlt die Datei eines Planbilds (von Hand gelöscht, Review 2026-12-14, FILES-3), entsteht das Backup trotzdem: das Stockwerk ohne Bild, ohne
+    Lage und Zuschnitt des Bildes, wie beim Laden einer Ablage ohne Bilddatei. Das Backup bleibt gültig und lässt sich zurückholen.
+    """
+    await setup_alarm(hass)
+    _client, ws, image = await _with_plan(hass, hass_client, hass_ws_client)
+    registry = hass.data[DATA_PLANS]
+    floors = [dict(f) for f in _floors(registry)]
+    floors[0] = {**floors[0], "tf": {"x": 40, "y": -10, "s": 1100, "r": 25}, "crop": [100, 100, 900, 400]}
+    assert (await _save(ws, floors, _rev(registry)))["success"]
+    (registry.dir / f"{image['id']}.png").unlink()
+    created = await backup.async_create_backup(hass, "1", "ohne Bild")
+    assert created is not None
+    data = json.loads(json.dumps(await backup.async_export(hass, "1")))
+    exported = data["systems"][0]["plan"]
+    assert exported["images"] == []
+    first = exported["floors"][0]
+    assert first["image"] is None and "tf" not in first and "crop" not in first
+    assert first["marks"] == floors[0]["marks"] and [r["name"] for r in first["rooms"]] == ["Wohnzimmer"]
+    assert image["id"] in caplog.text and "missing" in caplog.text
+    backup.validate(data, hass)  # wirft nicht: das Backup lässt sich zurückholen
+
+
 async def test_a_backup_carries_the_position_of_the_room_name(hass: HomeAssistant, hass_client, hass_ws_client) -> None:
     """Lage des Raumnamens (1.114.0): gehört zum Plan, also ins Backup und von dort zurück."""
     await setup_alarm(hass)

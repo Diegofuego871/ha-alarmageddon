@@ -413,10 +413,21 @@ class CustomSounds:
 
     async def async_export(self) -> list[dict[str, Any]]:
         """Alle eigenen Töne mit ihren Daten (Base64) für die Sicherung."""
+        # Eine Kopie im Event-Loop: der Executor liest nie das lebende Wörterbuch, das Hochladen oder Löschen gleichzeitig ändern kann
+        # (Review 2026-12-14, FILES-9)
+        items = [(key, dict(item)) for key, item in self.items.items()]
+
         def read() -> list[dict[str, Any]]:
             out = []
-            for key, item in self.items.items():
-                out.append({"id": key, "name": item["name"], "seconds": round(float(item["seconds"]), 3), "wav": base64.b64encode(self.path(key).read_bytes()).decode()})
+            for key, item in items:
+                try:
+                    data = self.path(key).read_bytes()
+                except OSError:
+                    # Datei fehlt (von Hand gelöscht): das Backup entsteht trotzdem, nur ohne diesen Ton; ein Schritt mit ihm spielt nach dem
+                    # Zurückholen den Standardton (Review 2026-12-14, FILES-3)
+                    _LOGGER.warning("The file of custom sound %s is missing; the backup has no copy of it", key)
+                    continue
+                out.append({"id": key, "name": item["name"], "seconds": round(float(item["seconds"]), 3), "wav": base64.b64encode(data).decode()})
             return out
 
         return await self.hass.async_add_executor_job(read)
