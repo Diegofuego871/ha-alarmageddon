@@ -740,7 +740,7 @@ export class SensorsUi {
     // Erstes Öffnen: die Kandidaten sind unterwegs (Ladeanzeige nach der Regel: drei Punkte, kein Text)
     if (this.pick.loading && !this.host._candidates) {
       loaderStart(this.host._root, this.host);
-      return `<div class="ag-pick-wait" style="position:relative;min-height:120px">${loaderHtml(esc(this._t("loading")))}</div>`;
+      return `<div class="ag-pick-wait" style="position:relative;min-height:120px">${loaderHtml(this._t("loading"))}</div>`;
     }
     if (!rows.length) return `<div class="ag-t2 ag-small" style="padding:14px">${esc(this._t("pickNone"))}</div>`;
     let area = null;
@@ -858,7 +858,7 @@ export class SensorsUi {
     this._fitPresets(dlg);
     if (!this._fitBound) {
       this._fitBound = true;
-      window.addEventListener("resize", () => { if (dlg.open) this._fitPresets(dlg); });
+      window.addEventListener("resize", () => { if (dlg.open) this._fitPresets(dlg); }, { signal: this.host._life?.signal });
     }
   }
 

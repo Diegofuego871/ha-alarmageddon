@@ -58,6 +58,11 @@ for (const mobile of [true, false]) {
   await gesture(s, { dx: dir * 0.45 });
   await s.page.waitForTimeout(400);
   check(`${tag}: mit offenem Schloss dreht der Finger, das Stockwerk bleibt`, (await cur()) === start && !(await s.ev("return r.host.plan._swOn()")) && (await s.ev("return JSON.stringify(r.host.plan.cam(r.host.plan.current(), true))")) !== cam0);
+  // Review 2026-12-14 (PPLAN-9): gc gibt mit einer Bild-Adresse auch ihr dekodiertes Bild frei und vergisst Standbilder entfernter Stockwerke
+  const gc = await s.ev(`const p=r.host.plan; const kept=[...p._imgEls.keys()]; const snaps=p._snaps.size;
+    p.blobs.set('img_weg', 'blob:http://127.0.0.1/weg'); p._imgEls.set('blob:http://127.0.0.1/weg', new Image()); p._snaps.set('fl_weg', { url: '', h: 1 });
+    p.gc(); return { kept: kept.length > 0 && kept.every((u) => p._imgEls.has(u)), gone: !p._imgEls.has('blob:http://127.0.0.1/weg') && !p.blobs.has('img_weg'), snap: !p._snaps.has('fl_weg') && p._snaps.size === snaps }`);
+  check(`${tag}: gc: Bild und Standbild nicht mehr gebrauchter Adressen und Stockwerke fallen weg, gebrauchte bleiben`, gc.kept && gc.gone && gc.snap, JSON.stringify(gc));
   check(`${tag}: keine Fehler im Browser`, s.errors.length === 0, s.errors.join(" | "));
   await s.ctx.close();
 }

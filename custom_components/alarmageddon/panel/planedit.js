@@ -152,42 +152,46 @@ export async function prepareImage(file) {
   } catch {
     throw { code: "unreadable" };
   }
-  const w = bmp.width || bmp.naturalWidth;
-  const h = bmp.height || bmp.naturalHeight;
-  const svg = file.type === "image/svg+xml" || /\.svg$/i.test(file.name || "");
-  if (svg) return await svgImage(bmp, w, h);
-  if (Math.min(w, h) < 64) throw { code: "too_small" };
-  const scale = Math.min(1, MAX_SIDE / Math.max(w, h));
-  // PNG und WebP in Ordnung bleiben unverändert; JPEG immer neu (die Drehung aus den Angaben der Kamera wird so eingerechnet: der Server liest die Masse
-  // des Rohbildes, der Browser zeigt es gedreht), alles andere (SVG, GIF, BMP) wird PNG
-  if ((file.type === "image/png" || file.type === "image/webp") && scale === 1 && file.size <= MAX_BYTES) return { blob: file, w, h };
-  let tw = Math.round(w * scale);
-  let th = Math.round(h * scale);
-  const canvas = document.createElement("canvas");
-  const draw = () => {
-    canvas.width = tw;
-    canvas.height = th;
-    const ctx = canvas.getContext("2d");
-    ctx.fillStyle = "#fff"; // transparente Stellen werden weiss (ein Plan ist Papier)
-    ctx.fillRect(0, 0, tw, th);
-    ctx.drawImage(bmp, 0, 0, tw, th);
-  };
-  draw();
-  const png = file.type !== "image/jpeg" && file.type !== "image/webp";
-  let blob = await toBlob(canvas, png ? "image/png" : "image/jpeg", 0.9);
-  for (const q of [0.85, 0.75, 0.65]) {
-    if (blob && blob.size <= MAX_BYTES) break;
-    blob = await toBlob(canvas, "image/jpeg", q);
-  }
-  while (blob && blob.size > MAX_BYTES && Math.max(tw, th) > 1000) {
-    tw = Math.round(tw * 0.8);
-    th = Math.round(th * 0.8);
+  try {
+    const w = bmp.width || bmp.naturalWidth;
+    const h = bmp.height || bmp.naturalHeight;
+    const svg = file.type === "image/svg+xml" || /\.svg$/i.test(file.name || "");
+    if (svg) return await svgImage(bmp, w, h);
+    if (Math.min(w, h) < 64) throw { code: "too_small" };
+    const scale = Math.min(1, MAX_SIDE / Math.max(w, h));
+    // PNG und WebP in Ordnung bleiben unverändert; JPEG immer neu (die Drehung aus den Angaben der Kamera wird so eingerechnet: der Server liest die Masse
+    // des Rohbildes, der Browser zeigt es gedreht), alles andere (SVG, GIF, BMP) wird PNG
+    if ((file.type === "image/png" || file.type === "image/webp") && scale === 1 && file.size <= MAX_BYTES) return { blob: file, w, h };
+    let tw = Math.round(w * scale);
+    let th = Math.round(h * scale);
+    const canvas = document.createElement("canvas");
+    const draw = () => {
+      canvas.width = tw;
+      canvas.height = th;
+      const ctx = canvas.getContext("2d");
+      ctx.fillStyle = "#fff"; // transparente Stellen werden weiss (ein Plan ist Papier)
+      ctx.fillRect(0, 0, tw, th);
+      ctx.drawImage(bmp, 0, 0, tw, th);
+    };
     draw();
-    blob = await toBlob(canvas, "image/jpeg", 0.75);
+    const png = file.type !== "image/jpeg" && file.type !== "image/webp";
+    let blob = await toBlob(canvas, png ? "image/png" : "image/jpeg", 0.9);
+    for (const q of [0.85, 0.75, 0.65]) {
+      if (blob && blob.size <= MAX_BYTES) break;
+      blob = await toBlob(canvas, "image/jpeg", q);
+    }
+    while (blob && blob.size > MAX_BYTES && Math.max(tw, th) > 1000) {
+      tw = Math.round(tw * 0.8);
+      th = Math.round(th * 0.8);
+      draw();
+      blob = await toBlob(canvas, "image/jpeg", 0.75);
+    }
+    if (!blob) throw { code: "unreadable" };
+    if (blob.size > MAX_BYTES) throw { code: "too_big" };
+    return { blob, w: tw, h: th };
+  } finally {
+    bmp.close?.(); // ImageBitmap sofort freigeben, nicht erst bei der Speicherbereinigung (ein Bild-Element hat kein close)
   }
-  if (!blob) throw { code: "unreadable" };
-  if (blob.size > MAX_BYTES) throw { code: "too_big" };
-  return { blob, w: tw, h: th };
 }
 
 export class PlanEditUi {
@@ -351,7 +355,7 @@ export class PlanEditUi {
     this.host._fitToContent(dlg);
     if (!dlg._plFit) {
       dlg._plFit = true;
-      window.addEventListener("resize", () => { if (dlg.open) this.host._fitToContent(dlg); });
+      window.addEventListener("resize", () => { if (dlg.open) this.host._fitToContent(dlg); }, { signal: this.host._life?.signal });
     }
     if (!this.draft.floors.length) this.openFloorForm(null);
   }

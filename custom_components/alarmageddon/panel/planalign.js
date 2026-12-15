@@ -426,6 +426,7 @@ export async function grayOf(url, W, H, o = ALIGN) {
   ctx.imageSmoothingQuality = "high";
   ctx.drawImage(image, 0, 0, w, h);
   const rgba = ctx.getImageData(0, 0, w, h).data;
+  canvas.width = 0; // Zeichenfläche gleich freigeben (iOS begrenzt den Speicher aller Zeichenflächen), die Bildpunkte liegen schon in rgba
   const data = new Uint8Array(w * h);
   for (let i = 0, j = 0; i < data.length; i += 1, j += 4) data[i] = (rgba[j] * 77 + rgba[j + 1] * 150 + rgba[j + 2] * 29) >> 8;
   return { data, w, h, s };

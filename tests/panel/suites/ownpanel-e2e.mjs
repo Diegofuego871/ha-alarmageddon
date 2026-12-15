@@ -118,6 +118,17 @@ for (const lang of ["de", "en"]) {
   check(`${lang}: Element vor dem Modul angelegt: das Panel zeichnet trotzdem, mit eigenem Kopf und Menüknopf`, await e.ev("return r.host.hasAttribute('own-head') && r.host.hasAttribute('menu') && !!r.querySelector('.ag-sys') && !Object.prototype.hasOwnProperty.call(r.host, 'hass')"));
   check(`${lang}: früh angelegt: keine Fehler der Seite`, e.errors.length === 0, e.errors.join(" | "));
   await e.ctx.close();
+
+  // ----- Entferntes Element (Review 2026-12-14, PSHELL-5): Zuhörer an Fenster und Dokument enden mit ihm -----
+  // Home Assistant entfernt das Element beim Verlassen des iframes und legt bei der Rückkehr ein neues an; das alte fragte beim Sichtbarwerden weiter ab
+  const g = await open(browser, { lang });
+  const asked = (code) => g.frame.evaluate(new Function(`${code}; return new Promise((ok) => setTimeout(() => ok(parent.__calls.filter((c) => c.type === "alarmageddon/data").length), 600))`));
+  const before = await asked("parent.__calls.length = 0; document.dispatchEvent(new Event('visibilitychange'))");
+  check(`${lang}: Gegenprobe: eingehängt fragt das Panel beim Sichtbarwerden den Server ab`, before >= 1, String(before));
+  const after = await asked("const p = document.querySelector('alarmageddon-panel'); p.remove(); parent.__calls.length = 0; document.dispatchEvent(new Event('visibilitychange')); window.dispatchEvent(new Event('resize'))");
+  check(`${lang}: entfernt: kein Abruf mehr beim Sichtbarwerden`, after === 0, String(after));
+  check(`${lang}: entfernt: keine Fehler der Seite`, g.errors.length === 0, g.errors.join(" | "));
+  await g.ctx.close();
 }
 await browser.close();
 done();

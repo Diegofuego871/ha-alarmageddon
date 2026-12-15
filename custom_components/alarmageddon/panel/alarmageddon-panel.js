@@ -226,13 +226,17 @@ class AlarmageddonPanel extends HTMLElement {
         this.sensors.render();
       }
     });
+    // Zuhörer an Fenster und Dokument enden mit dem Element (disconnectedCallback): sonst hielten sie ein entferntes Panel fest, und es fragte beim
+    // Sichtbarwerden weiter den Server ab (Review 2026-12-14, PSHELL-5)
+    this._life = new AbortController();
+    const life = { signal: this._life.signal };
     // Beim Neuladen oder Schliessen der Seite mit offenen Änderungen warnt der Browser
     this.ownerDocument.defaultView.addEventListener("beforeunload", (ev) => {
       if ([this.sensors, this.systemUi, this.actions, this.notify].some((ui) => ui.dirtyCount() > 0) || this.planEdit.dirty()) {
         ev.preventDefault();
         ev.returnValue = "";
       }
-    });
+    }, life);
     this._initDialogs();
     // Capture: Abbrechen und X fragen vor dem Verwerfen, bevor irgendein anderer Handler den Dialog schliesst
     this._root.addEventListener("click", (ev) => this._onDlgClick(ev), true);
@@ -290,7 +294,7 @@ class AlarmageddonPanel extends HTMLElement {
       this.plan.onPointerMove(ev);
       this.sensors.onPointerMove(ev);
       this.actions.onPointerMove(ev);
-    });
+    }, life);
     const end = (ev) => {
       this.list.onPointerEnd(ev);
       this.planEdit.onPointerEnd(ev);
@@ -298,8 +302,8 @@ class AlarmageddonPanel extends HTMLElement {
       this.sensors.endPaint();
       this.actions.onPointerEnd();
     };
-    win.addEventListener("pointerup", end);
-    win.addEventListener("pointercancel", end);
+    win.addEventListener("pointerup", end, life);
+    win.addEventListener("pointercancel", end, life);
     this.ownerDocument.addEventListener("visibilitychange", () => {
       if (this.ownerDocument.visibilityState === "visible") {
         this._backToOverviewIfAway();
@@ -310,9 +314,9 @@ class AlarmageddonPanel extends HTMLElement {
       } else {
         this._markSeen();
       }
-    });
+    }, life);
     // Das iframe wird beim Verlassen des Panels entfernt: dann gilt der letzte Zeitpunkt, an dem es sichtbar war
-    win.addEventListener("pagehide", () => this._markSeen());
+    win.addEventListener("pagehide", () => this._markSeen(), life);
     new ResizeObserver(() => {
       this._checkNarrow();
       this._checkSafeBottom();
@@ -341,6 +345,9 @@ class AlarmageddonPanel extends HTMLElement {
     clearInterval(this._tick);
     clearTimeout(this._toastTimer);
     clearTimeout(this._retryTimer);
+    clearTimeout(this._softTimer);
+    this._softTimer = 0;
+    this._life?.abort();
     clearTimeout(this._wzWaveTimer);
     this._wzWaveTimer = null;
     window.cancelAnimationFrame(this._stickyRaf);
@@ -607,7 +614,7 @@ class AlarmageddonPanel extends HTMLElement {
     root.classList.toggle("ag-ldblur", on && blur);
     root.querySelector(":scope > .ag-ld")?.remove();
     if (on) {
-      root.insertAdjacentHTML("beforeend", loaderHtml(esc(this._t("loading"))));
+      root.insertAdjacentHTML("beforeend", loaderHtml(this._t("loading")));
       loaderStart(this._root, this);
     }
   }
@@ -805,8 +812,13 @@ class AlarmageddonPanel extends HTMLElement {
       this._mainContent.inert = true;
       this._content = root.querySelector(":scope > .ag-wzpop > .ag-content");
       this._scrollKey = null;
-      if (typeof ResizeObserver !== "undefined") new ResizeObserver(() => this._stickySync()).observe(this._content);
+      if (typeof ResizeObserver !== "undefined") {
+        this._wzRO = new ResizeObserver(() => this._stickySync());
+        this._wzRO.observe(this._content);
+      }
     } else if (!on && pop) {
+      this._wzRO?.disconnect(); // je Öffnen ein Beobachter: der alte endet mit dem Fenster
+      this._wzRO = null;
       pop.remove();
       this._content = this._mainContent || root.querySelector(":scope > .ag-content");
       this._content.inert = false;

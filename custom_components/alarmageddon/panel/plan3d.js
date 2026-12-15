@@ -1234,7 +1234,10 @@ export function webglOk() {
   if (supported !== null) return supported;
   try {
     const c = document.createElement("canvas");
-    supported = Boolean(c.getContext("webgl") || c.getContext("experimental-webgl"));
+    const gl = c.getContext("webgl") || c.getContext("experimental-webgl");
+    supported = Boolean(gl);
+    // Den Kontext der Probe gleich freigeben: er zählte sonst bis zur Speicherbereinigung zu den wenigen Kontexten, die der Browser erlaubt
+    gl?.getExtension?.("WEBGL_lose_context")?.loseContext();
   } catch {
     supported = false;
   }

@@ -101,7 +101,7 @@ export class Plan3dEditUi {
     this.host._fitToContent(dlg);
     if (!dlg._p3Fit) {
       dlg._p3Fit = true;
-      window.addEventListener("resize", () => { if (dlg.open) { this.host._fitToContent(dlg); this._fitted = false; this._drawMap(); } });
+      window.addEventListener("resize", () => { if (dlg.open) { this.host._fitToContent(dlg); this._fitted = false; this._drawMap(); } }, { signal: this.host._life?.signal });
     }
     return true;
   }
@@ -621,7 +621,8 @@ export class Plan3dEditUi {
     const dark = "#0d47a1";
     const sel = this.sel;
     const { pieces: selPieces, walls: selWalls, openings: selOps } = this._selSets(M);
-    const hatch = (() => {
+    // Schraffur je Akzentfarbe einmal gezeichnet (nicht bei jedem Bild einer Geste)
+    if (this._hatch?.acc !== acc) {
       const c = document.createElement("canvas");
       c.width = c.height = 8;
       const x = c.getContext("2d");
@@ -632,8 +633,9 @@ export class Plan3dEditUi {
       x.beginPath();
       x.moveTo(-2, 10); x.lineTo(10, -2);
       x.stroke();
-      return g.createPattern(c, "repeat");
-    })();
+      this._hatch = { acc, c };
+    }
+    const hatch = g.createPattern(this._hatch.c, "repeat");
     for (const [i, p] of M.pieces.entries()) {
       // Ausgeschnitten (2.17.0): nur die Teile, die übrig bleiben
       for (const q of p.parts || [p]) {

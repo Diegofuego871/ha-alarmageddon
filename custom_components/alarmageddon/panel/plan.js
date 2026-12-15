@@ -252,7 +252,13 @@ export class PlanUi {
     // Wie die Ansicht des Plans: nichts Eigenes merken (Darstellung und Blickwinkel des 3D-Modells bleiben, 2.2.0)
     this._putOwn(floor, c);
     const el = this.host._root.querySelector(".ag-pl-card [data-pv-view] > .ag-pl-stage");
-    if (el) el.style.cssText = `${el.style.cssText.split("/*v*/")[0]}/*v*/${PlanUi.viewStyle(c)}`;
+    // Die Angaben der Ansicht einzeln setzen (viewStyle nennt immer dieselben fünf); die übrigen Angaben der Fläche bleiben
+    if (el) {
+      for (const part of PlanUi.viewStyle(c).split(";")) {
+        const i = part.indexOf(":");
+        if (i > 0) el.style.setProperty(part.slice(0, i), part.slice(i + 1));
+      }
+    }
     this._frame()?.classList.toggle("zoomed", !PlanUi.viewIsDefault(c));
     const label = this.host._root.querySelector(".ag-pl-card [data-pv-part=zoomlabel]");
     // Solange jemand im Feld tippt, bleibt stehen, was er tippt
@@ -1000,15 +1006,24 @@ export class PlanUi {
     for (const f of this.host.replay?.s?.floors || []) if (f.image) used.add(f.image);
     for (const [id, value] of this.blobs) {
       if (used.has(id)) continue;
-      if (typeof value === "string" && value !== "loading") URL.revokeObjectURL(value);
+      if (typeof value === "string" && value !== "loading") {
+        URL.revokeObjectURL(value);
+        this._imgEls.delete(value); // das dekodierte Bild einer freigegebenen Adresse braucht niemand mehr
+      }
       this.blobs.delete(id);
     }
+    // Standbilder fürs Wischen nur für Stockwerke, die es noch gibt
+    const floors = new Set([...this.floors, ...(this.host.planEdit?.draft?.floors || [])].map((f) => f.id));
+    for (const id of this._snaps.keys()) if (!floors.has(id)) this._snaps.delete(id);
   }
 
   // Das Bild kommt direkt aus der Datei, die hochgeladen wurde (kein zweiter Abruf)
   setBlob(id, blob) {
     const old = this.blobs.get(id);
-    if (typeof old === "string" && old !== "loading") URL.revokeObjectURL(old);
+    if (typeof old === "string" && old !== "loading") {
+      URL.revokeObjectURL(old);
+      this._imgEls.delete(old);
+    }
     this.blobs.set(id, URL.createObjectURL(blob));
   }
 
