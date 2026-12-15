@@ -108,7 +108,10 @@ async def test_alarm_end_message_after_restart_uses_the_mode(hass: HomeAssistant
 
 
 async def test_recording_closes_when_the_alarm_ends_without_disarm(hass: HomeAssistant, hass_storage, freezer) -> None:
-    """Endet ein Alarm ohne Deaktivieren (alte Alarmdauer aus der Wiederherstellung), wird die Aufzeichnung abgeschlossen."""
+    """
+    Endet ein Alarm ohne Deaktivieren (Quittieren), wird die Aufzeichnung abgeschlossen. Eine alte Alarmdauer aus der Wiederherstellung beendet
+    den Alarm seit Review 2026-12-14 (CORE-4) nicht mehr: die Aufzeichnung bleibt bis dahin offen.
+    """
     now = dt_util.utcnow()
     key = f"{RECORDINGS_STORE_KEY}.rec_end"
     record = {"id": now.isoformat(), "start": now.isoformat(), "end": None, "ended_by": None, "mode": "home", "sensor": WINDOW,
@@ -127,9 +130,12 @@ async def test_recording_closes_when_the_alarm_ends_without_disarm(hass: HomeAss
     recorder = entry.runtime_data.recorder
     assert recorder.current is not None
     await advance(hass, freezer, 6)
+    assert state(hass) == AlarmControlPanelState.TRIGGERED and recorder.current is not None
+    assert entry.runtime_data.controller.acknowledge("Anna") is True
+    await hass.async_block_till_done()
     assert state(hass) == AlarmControlPanelState.ARMED_HOME
     assert recorder.current is None
-    assert recorder.recordings[0]["end"] and recorder.recordings[0]["reason"] == "ended"
+    assert recorder.recordings[0]["end"] and recorder.recordings[0]["reason"] == "acknowledged"
 
 
 async def test_flapping_offline_entries_are_limited(hass: HomeAssistant, freezer, monkeypatch) -> None:
