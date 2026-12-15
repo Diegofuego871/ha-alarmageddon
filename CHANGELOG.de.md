@@ -7,6 +7,12 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [2.19.0] - 2026-12-15
+
+### Hinzugefügt
+
+- **Fenster am Computer lassen sich mit der Maus verschieben und in der Grösse ändern** (Wunsch des Nutzers): ein Fenster am Titel greifen und ziehen, oder an seinen Rändern und Ecken grösser oder kleiner ziehen, wie ein Fenster am Computer; der Zeiger zeigt es an. Jedes Fenster öffnet in seiner Standardgrösse, nach dem Schliessen gilt sie wieder, nichts wird gemerkt. Nie über den Bildschirmrand hinaus, nie kleiner als 320 × 240. Am Handy und Tablet bleiben die Fenster Vollbild.
+
 ## [2.18.1] - 2026-12-15
 
 Enthält die Änderungen aus 2.17.4 und 2.18.0.
@@ -4422,6 +4428,7 @@ Erste Vorabversion: der Kern der Alarmanlage mit Unterstützung für Apple HomeK
 - **Neustart:** Zustand, Verzögerungen und Alarm laufen nach einem Neustart oder beim Ändern der Optionen weiter. Eine Eingangsverzögerung, die während des Neustarts abgelaufen ist, wird zum Alarm. Ein Sensor, der aus "nicht verfügbar" als offen zurückkommt, löst nicht aus.
 - **Sprachen:** Englisch und Deutsch.
 
+[2.19.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.19.0
 [2.18.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.18.1
 [2.17.3]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.17.3
 [2.17.2]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.17.2

@@ -1,0 +1,114 @@
+// 2.19.0 (Wunsch des Nutzers 2026-12-15, "wie man es von Windows kennt"): Fenster am Computer mit der Maus am Titel verschieben und an Rändern und
+// Ecken in der Grösse ändern (windows.js). Standardgrösse beim Öffnen, nach dem Schliessen wieder Standard, nichts gemerkt; nie am Handy, nie mit
+// dem Finger; nie über den Bildschirmrand, nie kleiner als MIN. Teil 1 prüft die Geometrie ohne Browser, Teil 2 echte Mausgesten im Nachbau.
+import { check, done, launch, open } from "../lib.mjs";
+import { edgeAt, moved, resized, MIN, MARGIN, EDGE } from "../../../custom_components/alarmageddon/panel/windows.js";
+
+const J = JSON.stringify;
+
+// ----- Teil 1: Geometrie -----
+{
+  const r = { left: 100, top: 100, right: 500, bottom: 400, width: 400, height: 300 };
+  check("Kern: Rand und Ecke unter dem Zeiger", edgeAt(r, 300, 101) === "n" && edgeAt(r, 499, 250) === "e" && edgeAt(r, 102, 398) === "sw" && edgeAt(r, 498, 102) === "ne" && edgeAt(r, 300, 250) === "" && edgeAt(r, 300, 100 - EDGE - 1) === "");
+  const s = { left: 100, top: 100, width: 400, height: 300 };
+  check("Kern: Verschieben folgt dem Zeiger", J(moved(s, 50, -20, 1200, 800)) === J({ left: 150, top: 80, width: 400, height: 300 }));
+  check("Kern: Verschieben nie über den Bildschirmrand", J(moved(s, -500, 900, 1200, 800)) === J({ left: MARGIN, top: 800 - MARGIN - 300, width: 400, height: 300 }));
+  check("Kern: Ecke unten rechts ziehen vergrössert", J(resized(s, "se", 100, 50, 1200, 800)) === J({ left: 100, top: 100, width: 500, height: 350 }));
+  check("Kern: Ecke oben links ziehen verschiebt die Kante, die gegenüber bleibt", J(resized(s, "nw", -40, -30, 1200, 800)) === J({ left: 60, top: 70, width: 440, height: 330 }));
+  check("Kern: nie kleiner als MIN", J(resized(s, "se", -900, -900, 1200, 800)) === J({ left: 100, top: 100, width: MIN.w, height: MIN.h }) && resized(s, "nw", 900, 900, 1200, 800).width === MIN.w);
+  check("Kern: nie über den rechten und unteren Rand", resized(s, "se", 5000, 5000, 1200, 800).width === 1200 - MARGIN - 100 && resized(s, "se", 5000, 5000, 1200, 800).height === 800 - MARGIN - 100);
+  check("Kern: nie über den linken und oberen Rand", resized(s, "nw", -5000, -5000, 1200, 800).left === MARGIN && resized(s, "nw", -5000, -5000, 1200, 800).top === MARGIN);
+}
+
+// ----- Teil 2: im Nachbau -----
+const browser = await launch();
+const rect = (s, id) => s.ev(`const q = r.getElementById('${id}').getBoundingClientRect(); return { left: Math.round(q.left), top: Math.round(q.top), width: Math.round(q.width), height: Math.round(q.height) }`);
+const drag = async (s, from, to) => {
+  await s.page.mouse.move(from[0], from[1]);
+  await s.page.mouse.down();
+  await s.page.mouse.move(from[0] + (to[0] - from[0]) / 2, from[1] + (to[1] - from[1]) / 2, { steps: 4 });
+  await s.page.mouse.move(to[0], to[1], { steps: 4 });
+  await s.page.mouse.up();
+};
+
+for (const lang of ["de", "en"]) {
+  // Computer: Fenster "Ansicht" (klein) und "Plan bearbeiten" (so breit wie der Inhalt)
+  const s = await open(browser, { lang, query: "&plan=sample", size: { width: 1400, height: 900 } });
+  await s.waitFor("return !!r.host._system()", 15000);
+  await s.tap('[data-list="view"]');
+  await s.waitFor("return r.getElementById('ag-view').open");
+  const a = await rect(s, "ag-view");
+  const title = await s.ev("const q = r.querySelector('#ag-view h3.ag-ttl').getBoundingClientRect(); return [q.left + q.width / 2, q.top + q.height / 2]");
+  await drag(s, title, [title[0] - 120, title[1] - 60]);
+  const b = await rect(s, "ag-view");
+  const bx = moved(a, -120, -60, 1400, 900); // das Fenster kann schon am oberen Rand liegen: dann hält MARGIN es
+  check(`${lang}: am Titel ziehen verschiebt das Fenster um die Strecke der Maus (begrenzt vom Rand)`, Math.abs(b.left - bx.left) <= 2 && Math.abs(b.top - bx.top) <= 2 && b.width === a.width && b.height === a.height, J([a, b, bx]));
+  check(`${lang}: über dem Titel zeigt der Zeiger "Verschieben"`, await s.ev("return r.getElementById('ag-view').style.cursor") === "move");
+  // Ecke unten rechts: grösser
+  await drag(s, [b.left + b.width - 2, b.top + b.height - 2], [b.left + b.width + 150, b.top + b.height + 100]);
+  const c = await rect(s, "ag-view");
+  const cx = resized(b, "se", 152, 102, 1400, 900);
+  check(`${lang}: an der Ecke unten rechts ziehen vergrössert (begrenzt vom Rand)`, Math.abs(c.width - cx.width) <= 3 && Math.abs(c.height - cx.height) <= 3 && c.left === b.left && c.top === b.top, J([b, c, cx]));
+  // Linker Rand nach innen: schmaler, rechte Kante bleibt
+  await drag(s, [c.left + 2, c.top + c.height / 2], [c.left + 60, c.top + c.height / 2]);
+  const d = await rect(s, "ag-view");
+  check(`${lang}: am linken Rand ziehen macht schmaler, die rechte Kante bleibt`, Math.abs(d.left - (c.left + 58)) <= 3 && Math.abs(d.left + d.width - (c.left + c.width)) <= 2, J([c, d]));
+  // Kleiner als MIN geht nicht
+  await drag(s, [d.left + d.width - 2, d.top + d.height - 2], [d.left + 10, d.top + 10]);
+  const e = await rect(s, "ag-view");
+  check(`${lang}: nie kleiner als ${MIN.w} × ${MIN.h}`, e.width >= MIN.w - 1 && e.height >= MIN.h - 1, J(e));
+  // Über den Rand hinaus geht nicht
+  const t2 = await s.ev("const q = r.querySelector('#ag-view h3.ag-ttl').getBoundingClientRect(); return [q.left + q.width / 2, q.top + q.height / 2]");
+  await drag(s, t2, [t2[0] + 3000, t2[1] + 3000]);
+  const f = await rect(s, "ag-view");
+  check(`${lang}: nie über den Bildschirmrand`, f.left + f.width <= 1400 - MARGIN + 1 && f.top + f.height <= 900 - MARGIN + 1, J(f));
+  // Ein Klick auf einen Knopf im Titelbereich bleibt ein Klick (kein Ziehen): der X-Knopf schliesst
+  await s.ev("r.getElementById('ag-view').close(); return 1");
+  await s.waitFor("return !r.getElementById('ag-view').open");
+  await s.tap('[data-list="view"]');
+  await s.waitFor("return r.getElementById('ag-view').open");
+  const g = await rect(s, "ag-view");
+  check(`${lang}: nach dem Schliessen öffnet das Fenster wieder in der Standardgrösse und -lage`, Math.abs(g.left - a.left) <= 2 && Math.abs(g.top - a.top) <= 2 && Math.abs(g.width - a.width) <= 2 && Math.abs(g.height - a.height) <= 2, J([a, g]));
+  check(`${lang}: nichts gemerkt`, await s.ev("return Object.keys(localStorage).filter((k) => /win|dialog|fenster/i.test(k)).length") === 0);
+  // Grosses Fenster: "Plan bearbeiten" folgt dem Inhalt; nach dem Verschieben hält die Automatik still, nach dem Schliessen gilt sie wieder
+  await s.ev("r.getElementById('ag-view').close(); return 1");
+  await s.tap('[data-list-layout="plan"]');
+  await s.waitFor("return !!r.querySelector('[data-pv=\"edit\"]')", 8000);
+  await s.tap('[data-pv="edit"]');
+  await s.waitFor("return r.getElementById('ag-planedit').open && !!r.querySelector('#ag-planedit .ag-pl-stage')", 8000);
+  const p0 = await rect(s, "ag-planedit");
+  const pt = await s.ev("const q = r.querySelector('#ag-planedit h3.ag-ttl').getBoundingClientRect(); return [q.left + q.width / 2, q.top + q.height / 2]");
+  await drag(s, pt, [pt[0] + 40, pt[1] + 30]);
+  const p1 = await rect(s, "ag-planedit");
+  const px = moved(p0, 40, 30, 1400, 900); // es füllt fast den Bildschirm: der Rand begrenzt
+  check(`${lang}: "Plan bearbeiten" lässt sich verschieben (begrenzt vom Rand)`, Math.abs(p1.left - px.left) <= 2 && Math.abs(p1.top - px.top) <= 2 && (p1.left !== p0.left || p1.top !== p0.top), J([p0, p1, px]));
+  await s.page.setViewportSize({ width: 1300, height: 900 });
+  await s.page.waitForTimeout(300);
+  const p2 = await rect(s, "ag-planedit");
+  check(`${lang}: nach einer Grössenänderung des Fensters bleibt das verschobene Fenster, wo es war (die Automatik lässt es)`, Math.abs(p2.left - p1.left) <= 2 && Math.abs(p2.width - p1.width) <= 2, J([p1, p2]));
+  await s.ev("r.getElementById('ag-planedit').close(); return 1");
+  await s.waitFor("return !r.getElementById('ag-planedit').open");
+  await s.tap('[data-pv="edit"]');
+  await s.waitFor("return r.getElementById('ag-planedit').open && !!r.querySelector('#ag-planedit .ag-pl-stage')", 8000);
+  const p3 = await rect(s, "ag-planedit");
+  const inner = await s.ev("const c = r.host._content.getBoundingClientRect(); const cs = getComputedStyle(r.host._content); return Math.round(c.width - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight))");
+  check(`${lang}: wieder geöffnet ist "Plan bearbeiten" wieder so breit wie der Inhalt`, Math.abs(p3.width - Math.min(inner, 1300 - 32)) <= 2, J([p3, inner]));
+  check(`${lang}: keine Fehler der Seite`, s.errors.length === 0, s.errors.join(" | "));
+  await s.ctx.close();
+
+  // Handy: nichts davon, auch nicht mit der Maus
+  const m = await open(browser, { mobile: true, lang });
+  await m.waitFor("return !!r.host._system()", 15000);
+  await m.tap('[data-list="view"]');
+  await m.waitFor("return r.getElementById('ag-view').open");
+  const m0 = await rect(m, "ag-view");
+  const mt = await m.ev("const q = r.querySelector('#ag-view h3.ag-ttl').getBoundingClientRect(); return [q.left + q.width / 2, q.top + q.height / 2]");
+  await m.ev(`const d = r.getElementById('ag-view'); const h = r.querySelector('#ag-view h3.ag-ttl'); const o = (x, y, t) => ({ bubbles: true, composed: true, pointerId: 7, pointerType: t, isPrimary: true, button: 0, clientX: x, clientY: y });
+    for (const t of ['touch', 'mouse']) { h.dispatchEvent(new PointerEvent('pointerdown', o(${mt[0]}, ${mt[1]}, t))); window.dispatchEvent(new PointerEvent('pointermove', o(${mt[0]} + 80, ${mt[1]} + 80, t))); window.dispatchEvent(new PointerEvent('pointerup', o(${mt[0]} + 80, ${mt[1]} + 80, t))); } return 1`);
+  const m1 = await rect(m, "ag-view");
+  check(`${lang}/Handy: das Fenster bleibt Vollbild, weder Finger noch Maus verschieben es`, J(m0) === J(m1) && m1.width >= 389, J([m0, m1]));
+  check(`${lang}/Handy: keine Fehler der Seite`, m.errors.length === 0, m.errors.join(" | "));
+  await m.ctx.close();
+}
+await browser.close();
+done();

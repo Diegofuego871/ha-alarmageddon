@@ -10,8 +10,8 @@ const V = new URL(import.meta.url).search;
 const [
   { pickLang, translate }, { CSS },
   { ic, esc, txt, fmtDur, fitCtl, keepAboveKeyboard, credibleBattery, MODE_ICON, MODE_KEY, ARMED, DC, GONE, POLL_MS, SOFT_MS, WS_TIMEOUT_MS, errText, isConnectionError, LOW_BATTERY, copyBtn, copyValue, chapter, iconTitle, dangerTitle, askHtml, bkAboutBody, accentColor, motionColor, MOTION_FALLBACK, accentGrid, volumeClamp, volumePaint },
-  { ListUi }, { SensorsUi }, { SystemUi }, { ActionsUi }, { NotifyUi }, { LogUi }, { SensorView }, { loaderHtml, loaderStart }, { filePicked }, { SelfTestUi }, { HealthCheckUi }, { HealthLogView }, { WizardUi }, { GroupsUi }, { PlanUi }, { PlanEditUi }, { ReplayUi }, { installSeg }, { Plan3dEditUi },
-] = await Promise.all(["strings", "styles", "common", "list", "sensors", "system", "actions", "notify", "log", "sensorview", "loader", "customsounds", "selftest", "healthcheck", "healthlog", "wizard", "groups", "plan", "planedit", "replay", "seg", "plan3dedit"].map((name) => import(`./${name}.js${V}`)));
+  { ListUi }, { SensorsUi }, { SystemUi }, { ActionsUi }, { NotifyUi }, { LogUi }, { SensorView }, { loaderHtml, loaderStart }, { filePicked }, { SelfTestUi }, { HealthCheckUi }, { HealthLogView }, { WizardUi }, { GroupsUi }, { PlanUi }, { PlanEditUi }, { ReplayUi }, { installSeg }, { Plan3dEditUi }, { installWindows },
+] = await Promise.all(["strings", "styles", "common", "list", "sensors", "system", "actions", "notify", "log", "sensorview", "loader", "customsounds", "selftest", "healthcheck", "healthlog", "wizard", "groups", "plan", "planedit", "replay", "seg", "plan3dedit", "windows"].map((name) => import(`./${name}.js${V}`)));
 /** Nach so langer Abwesenheit kehrt das Panel zur Standardansicht zurück, ausser sie ist "Letzte Seite merken" (Merkzettel für Reiter und Unterreiter) */
 const AWAY_MS = 10 * 60 * 1000; // nach so langer Abwesenheit gilt die Standardansicht (1.131.0; bis 1.130.0 eine halbe Stunde, immer zur Übersicht)
 const REKEEP_TRIES = 20; // so viele Abrufe bleibt eine Anlage, die kurz fehlt (Neuladen nach dem Speichern), gewählt (2.18.0)
@@ -219,6 +219,8 @@ class AlarmageddonPanel extends HTMLElement {
     if (typeof MutationObserver !== "undefined") new MutationObserver(() => this._holdDock()).observe(this._content, { childList: true, subtree: true, attributes: true, attributeFilter: ["hidden", "class"] });
     // Gleitende Kapsel der Reiterleisten (seg.js, seit 1.171.0 gemeinsam mit der Karte fürs Dashboard)
     this._segHandle = installSeg(this, this._root);
+    // Fenster am Computer verschieben und in der Grösse ändern (windows.js, 2.19.0, Wunsch des Nutzers 2026-12-15)
+    this._winHandle = installWindows(this, this._root);
     // Wie auch immer der Code-Dialog schliesst (Abbrechen, Escape, Erfolg): Auswahl wieder nach dem echten Zustand
     this._root.getElementById("ag-code").addEventListener("close", () => this._renderTop(true));
     // Blatt von unten mit Escape oder Hintergrund geschlossen: Seitenblatt ebenfalls zu
@@ -358,6 +360,7 @@ class AlarmageddonPanel extends HTMLElement {
     window.cancelAnimationFrame(this._stickyRaf);
     this._stickyRO?.disconnect();
     this._segHandle?.stop();
+    this._winHandle?.stop();
     this.log.stop();
   }
 
@@ -1324,6 +1327,7 @@ class AlarmageddonPanel extends HTMLElement {
   // Fenster am Computer so breit wie der Inhalt des Panels dahinter und darüber ausgerichtet; auf dem Handy bleibt es, wie der Stil es setzt (nichts
   // gesetzt). Für "Voreinstellungen je Sensorart" (1.90.0) und "Plan bearbeiten" (1.181.0, Wunsch des Nutzers 2026-12-08: "gleich breit wie die Anlage dahinter")
   _fitToContent(dlg) {
+    if (dlg._agWin) return; // die Person hat das Fenster verschoben oder vergrössert: die Automatik lässt es (windows.js)
     const reset = () => Object.assign(dlg.style, { width: "", maxWidth: "", marginLeft: "", marginRight: "" });
     const content = this.hasAttribute("narrow") ? null : this._content;
     const rect = content?.getBoundingClientRect();

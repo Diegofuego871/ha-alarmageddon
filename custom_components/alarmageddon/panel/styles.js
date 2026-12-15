@@ -328,6 +328,9 @@ dialog.ag-dlg { border: 0; padding: 0; border-radius: 22px; background: var(--ag
 /* Fenster "Ansicht" am Computer breiter: Auswahlleisten stehen in einer Zeile, die Spalten haben Platz */
 :host(:not([narrow])) dialog.ag-dlg#ag-view { width: min(680px, calc(100vw - 48px)); }
 dialog.ag-dlg::backdrop { background: rgba(0,0,0,.45); }
+/* Fenster am Computer verschieben und in der Grösse ändern (windows.js): ohne Übergang, sonst hinkt es dem Zeiger nach */
+dialog.ag-dlg.ag-winmoving { transition: none !important; }
+dialog.ag-dlg.ag-winmoving * { pointer-events: none; user-select: none; }
 /* Dialog: Kopf mit rundem X oben rechts (wie Device Panel), Inhalt scrollt, Knöpfe unten bleiben stehen */
 dialog.ag-dlg[open] { display: flex; flex-direction: column; max-height: min(92vh, 900px); overflow: hidden; }
 dialog.ag-dlg[open] > .ag-dlg-body { overflow: auto; min-height: 0; overscroll-behavior: contain; }

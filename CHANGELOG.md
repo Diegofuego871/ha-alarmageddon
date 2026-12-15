@@ -7,6 +7,12 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.19.0] - 2026-12-15
+
+### Added
+
+- **Windows on the computer can be moved and resized with the mouse** (wish of the user): grab a window by its title and drag it, or drag its edges and corners to change its size, like a window on the computer; the pointer shows it. Every window opens at its default size, which applies again after closing; nothing is remembered. Never beyond the edge of the screen, never smaller than 320 × 240. On the phone and tablet the windows stay full screen.
+
 ## [2.18.1] - 2026-12-15
 
 Includes the changes from 2.17.4 and 2.18.0.
@@ -4422,6 +4428,7 @@ First pre-release: the alarm core with Apple HomeKit support. The graphical setu
 - **Restart:** state, delays and alarm continue after a restart or when the options change. An entry delay that ran out during the restart becomes an alarm. A sensor that comes back from "unavailable" as open does not trigger.
 - **Languages:** English and German.
 
+[2.19.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.19.0
 [2.18.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.18.1
 [2.17.3]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.17.3
 [2.17.2]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.17.2
