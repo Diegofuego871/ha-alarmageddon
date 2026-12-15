@@ -49,3 +49,27 @@ def test_hacs_and_manifest() -> None:
     assert "single_config_entry" not in manifest  # mehrere Anlagen pro HA
     hacs = json.loads((ROOT / "hacs.json").read_text(encoding="utf-8"))
     assert hacs["name"] == "Alarmageddon" and hacs["homeassistant"]
+
+
+# Tiefste getestete Version (requirements_test.txt, Home Assistant 2026.2.3). Beim Anheben dieser Umgebung mit hacs.json und den Abzeichen nachführen.
+OLDEST_TESTED = "2026.2"
+
+
+def test_minimum_version_is_honest() -> None:
+    """
+    Die Mindestversion in hacs.json ist die tiefste getestete (2.17.4, Review 2026-12-14, STATIC-1): bis 2.17.3 stand dort 2024.12.0, aber
+    async_setup nutzt service.async_register_platform_entity_service, das es erst ab 2025.10.0 gibt; HACS bot die Installation an, dann startete
+    keine Anlage. Beide README nennen dieselbe Version im Abzeichen, und keine Testumgebung liegt darunter.
+    """
+    from awesomeversion import AwesomeVersion
+    from homeassistant.const import __version__ as running
+    from homeassistant.helpers import service
+
+    minimum = json.loads((ROOT / "hacs.json").read_text(encoding="utf-8"))["homeassistant"]
+    major_minor = ".".join(minimum.split(".")[:2])
+    assert major_minor == OLDEST_TESTED
+    assert AwesomeVersion(minimum) <= AwesomeVersion(running)
+    assert hasattr(service, "async_register_platform_entity_service")
+    for readme in ("README.md", "README.de.md"):
+        text = (ROOT / readme).read_text(encoding="utf-8")
+        assert f"Home%20Assistant-{major_minor}%2B" in text and f'alt="Home Assistant {major_minor}+"' in text, readme
