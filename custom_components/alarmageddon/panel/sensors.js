@@ -738,7 +738,15 @@ export class SensorsUi {
     }
     if (this.pick !== pick) return; // inzwischen geschlossen
     pick.loading = false;
-    this.renderPick();
+    // Nur Pillen, Liste und Fusszeile neu (Review 2026-12-14, PVIEW-16): wer schon tippt, behält Fokus und Schreibmarke im Suchfeld (ein neues
+    // Fenster-HTML ersetzte das Feld). Das gemerkte HTML des Fensters gilt danach nicht mehr.
+    const dlg2 = this.host._root.getElementById("ag-pick");
+    const chips = dlg2?.querySelector(".ag-pick-chips");
+    if (chips && dlg2.querySelector(".ag-pick-list")) {
+      chips.innerHTML = this._pickChips();
+      this.renderPickList();
+      this.host._lastHtml.delete(dlg2);
+    } else this.renderPick();
   }
 
   _pickListHtml() {

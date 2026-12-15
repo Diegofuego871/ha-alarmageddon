@@ -92,5 +92,26 @@ for (const lang of ["de", "en"]) {
     await s.ctx.close();
   }
 }
+// Review 2026-12-14 (PVIEW-16): tippt man schon, während die Kandidaten noch unterwegs sind, behält das Suchfeld beim Eintreffen Fokus, Text und
+// Schreibmarke (bis 2.17.4 ersetzte das neue Fenster-HTML das Feld)
+for (const mobile of [false, true]) {
+  const s = await open(browser, { mobile, lang: "de", tab: "config", query: "&sensors=few" });
+  await s.tap('[data-sub="sensors"]');
+  await s.waitFor("return !!r.querySelector('.ag-tools [data-sen=\"add\"]')");
+  await s.sim("window.__delay = { 'alarmageddon/sensor_candidates': 1200 }; return 1");
+  await s.tap('.ag-tools [data-sen="add"]');
+  await s.waitFor("return r.getElementById('ag-pick').open");
+  await s.ev("r.querySelector('#ag-pick [data-sen=\"pick-q\"]').focus(); return 1");
+  await s.page.keyboard.type("fen");
+  check(`Suche beim Laden/${mobile ? "Handy" : "Computer"}: die Kandidaten sind noch unterwegs`, await s.ev("return !r.host._candidates || r.host.sensors.pick?.loading === true"));
+  await s.waitFor("return r.host.sensors.pick && r.host.sensors.pick.loading === false", 5000);
+  await s.page.waitForTimeout(200);
+  const f = await s.ev("const i=r.querySelector('#ag-pick [data-sen=\"pick-q\"]'); return { focus: r.activeElement === i, value: i.value, caret: i.selectionStart, rows: r.querySelectorAll('#ag-pick [data-sen=\"pick-toggle\"]').length, all: [...r.querySelectorAll('#ag-pick [data-sen=\"pick-toggle\"]')].every((b) => /fen/i.test(b.innerText)) }");
+  check(`Suche beim Laden/${mobile ? "Handy" : "Computer"}: Fokus, Text und Schreibmarke bleiben, die Liste ist gefiltert`, f.focus && f.value === "fen" && f.caret === 3 && f.rows > 0 && f.all, JSON.stringify(f));
+  await s.page.keyboard.type("ster");
+  check(`Suche beim Laden/${mobile ? "Handy" : "Computer"}: weiter tippen geht ins selbe Feld`, await s.ev("return r.querySelector('#ag-pick [data-sen=\"pick-q\"]').value === 'fenster'"));
+  check(`Suche beim Laden/${mobile ? "Handy" : "Computer"}: keine Fehler`, s.errors.length === 0, s.errors.join(" | "));
+  await s.ctx.close();
+}
 await browser.close();
 done();
