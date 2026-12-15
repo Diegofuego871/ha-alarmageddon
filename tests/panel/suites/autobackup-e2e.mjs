@@ -133,5 +133,15 @@ for (const lang of ["de", "en"]) {
   check("Teilfehler: die Anlage ist gespeichert, die Seite holt ihren Stand", saved && await s.waitFor(`return window.parent.__calls.filter((c) => c.type === 'alarmageddon/data').length > ${n0} || !!r.host._wait`, 8000));
   await s.ctx.close();
 }
+// Review 2026-12-14 (PCONF-15): scheitert der erste Abruf der Backups, steht nie "Noch kein Backup" da, und die Liste kommt bald von selbst
+{
+  const s = await open(browser, { lang: "de", tab: "config", prefs: { sub: "system" } });
+  await s.sim("window.__failBackups = 1; window.__backups = [{ id: 'b1', name: 'Vor dem Umbau', data: { created: new Date().toISOString(), systems: [{ title: 'Haus' }] } }]; return 1");
+  await s.ev("r.host.systemUi.backups = null; r.host.systemUi._bkFailedAt = 0; r.host.systemUi.render(); return 1");
+  await s.waitFor("return r.host.systemUi._bkFailedAt > 0", 5000);
+  check("erster Abruf gescheitert: nicht \"Noch kein Backup\"", await s.ev("return r.host.systemUi.backups === null && !/Noch kein Backup/.test(r.querySelector('.ag-bklast-tx')?.innerText || '')"), await s.ev("return r.querySelector('.ag-bklast-tx')?.innerText"));
+  check("die Liste kommt bald von selbst", await s.waitFor("return (r.host.systemUi.backups || []).length === 1 && /Vor dem Umbau/.test(r.querySelector('.ag-bklast-tx')?.innerText || '')", 9000));
+  await s.ctx.close();
+}
 await browser.close();
 done();

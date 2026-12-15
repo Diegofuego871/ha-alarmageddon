@@ -808,6 +808,8 @@
         systems: window.__systems.map((s) => ({ title: s.title, options: { workflows: s.workflows, sensor_options: s.sensor_options }, ...(params.get("backuplog") ? { log: { events: s.events, recordings: [{ id: "x" }] } } : {}) })) };
     }
     if (msg.type === "alarmageddon/backups" || msg.type === "alarmageddon/backup_create" || msg.type === "alarmageddon/backup_get" || msg.type === "alarmageddon/backup_delete") {
+      // Tests: window.__failBackups = n lässt die nächsten n Abrufe der Liste scheitern (Review 2026-12-14, PCONF-15)
+      if (msg.type === "alarmageddon/backups" && window.__failBackups > 0) { window.__failBackups -= 1; throw { code: 3, message: "Connection lost" }; }
       window.__backups = window.__backups || [];
       const list = () => ({ backups: window.__backups.map((b) => ({ id: b.id, name: b.name || "", created: b.data.created, auto: Boolean(b.auto), systems: b.data.systems.map((x) => x.title), size: b.size ?? JSON.stringify(b.data).length })), max: 10, max_auto: 5 });
       if (msg.type === "alarmageddon/backup_create") {

@@ -19,6 +19,7 @@ const stOk = (f) => Number.isInteger(stMinutes(f)) && stMinutes(f) >= ST_MIN[0] 
 const TINT = { codes: "ag-tint ag-tint-codes on", sounds: "ag-tint ag-tint-sounds on", backup: "ag-tint ag-tint-backup on" };
 const DEFAULTS = { exit_delay: 0, entry_delay: 30, confirm_window: 60 };
 const WINDOW = [5, 600];
+const BK_RETRY_MS = 5000; // Liste der Backups nach einem Fehler beim Laden so bald wieder holen
 // Nachalarm (1.87.0): Höchstzahl je Alarm, wie const.REALARM_COUNT_RANGE
 const REALARM = [1, 10];
 // Nachalarm pro Modus (1.89.0): je Auslöser des Alarms, wie const.WORKFLOW_TRIGGERS ("Immer aktiv" mit eigenem Reiter, Entscheid des Nutzers)
@@ -636,7 +637,7 @@ export class SystemUi {
   }
 
   _backupHtml() {
-    if (this.backups === null && !this._bkLoading) this.loadBackups();
+    if (this._bkWant()) this.loadBackups();
     const d = this.ensureDraft();
     const auto = d.auto;
     const keepOk = Number.isInteger(auto.keep) && auto.keep >= 1 && auto.keep <= 50;
@@ -678,7 +679,7 @@ export class SystemUi {
   // Popup mit der Liste der Sicherungen (Handy: ganzer Bildschirm); Export und Import stehen in der Fusszeile, die Einstellungen und "Backup erstellen" bleiben auf der Seite
   openBackupList() {
     const dlg = this._bkDlg();
-    if (this.backups === null && !this._bkLoading) this.loadBackups();
+    if (this._bkWant()) this.loadBackups();
     // Suchfeld und Filter "Automatisch" (1.60.0, Wunsch des Nutzers) stehen über der Liste und ausserhalb davon: die Liste wird beim Tippen
     // und beim Laden für sich neu gezeichnet. Ohne Sicherungen bleiben sie verborgen.
     if (!dlg.open) Object.assign(this, { bkQ: "", bkAutoOnly: false });
@@ -816,6 +817,11 @@ export class SystemUi {
     this.host._stickySync?.();
   }
 
+  // Liste noch nicht geladen und kein Abruf unterwegs; nach einem Fehler frühestens BK_RETRY_MS später wieder (jedes Zeichnen fragt sonst sofort)
+  _bkWant() {
+    return this.backups === null && !this._bkLoading && Date.now() - (this._bkFailedAt || 0) >= BK_RETRY_MS;
+  }
+
   async loadBackups() {
     this._bkLoading = true;
     try {
@@ -823,8 +829,13 @@ export class SystemUi {
       this.backups = res.backups || [];
       this.bkMax = res.max || 10;
       this.bkMaxAuto = res.max_auto || 5;
+      this._bkFailedAt = 0;
     } catch {
-      this.backups = [];
+      // Nichts Falsches zeigen (Regel "Nachladen und Verbindung", Review 2026-12-14, PCONF-15): bis 2.17.4 stand nach einem Verbindungsfehler bis zum
+      // Neuladen "Noch kein Backup". Ein geladener Stand bleibt; ohne ihn bleibt die Liste offen und wird bald wieder geholt.
+      this._bkFailedAt = Date.now();
+      clearTimeout(this._bkRetry);
+      if (this.backups === null) this._bkRetry = setTimeout(() => this._bkWant() && this.loadBackups(), BK_RETRY_MS);
     } finally {
       this._bkLoading = false;
     }
