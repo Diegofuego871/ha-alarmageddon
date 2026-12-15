@@ -22,6 +22,7 @@ MIN_FRAGMENT = 40  # kürzere Stücke ("Tests in `x`.") träfen fast überall, s
 CHANGED: dict[str, str] = {
     # 2.18.0: Regeln nachgeführt (Review 2026-12-14, Runde 2, und Entscheide des Nutzers 2026-12-15)
     '**Fenster "3D-Modell bearbeiten" (seit 2.3.0, `panel/plan3dedit.js`, Dia': "2.20.0: Speichern im 3D-Fenster",
+    '**Seit 1.176.0 (Entscheid des Nutzers 2026-12-08: "übersichtlich und einladend", viele lesen sie in HACS': "2026-12-15: Abzeichen alle sechs Stunden",
     '**Nur nach Zeitplan** (nie beim Scharfschalten, Standard aus; Rhythmu': "2.18.0 SVC-5: jede Änderung des Zeitplans beginnt ihn jetzt",
     'Schritte nur Push, Gerät schalten, Warten; jeder Aufruf höchstens `SE': "2.18.0 PVIEW-8: Gerät schalten nie mit einer Sirene",
     '**Gerechnet und gezeichnet wird nur im Browser** (`planalign.grayOf`,': "2.18.0: Block und Wanddicke 200",

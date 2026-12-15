@@ -1,11 +1,12 @@
 name: Badge active installs
 
 # Das Abzeichen "active installs" im README lädt die Statistik von Home Assistant (über 700 KB) nicht selbst:
-# shields.io bricht diese Abfrage mit einem Timeout ab (HTTP 408). Stattdessen holt dieser Lauf die Zahl einmal täglich
-# und legt sie in eine winzige Datei, die shields.io als Endpoint liest (Vorbild: ha-device-panel).
+# shields.io bricht diese Abfrage mit einem Timeout ab (HTTP 408). Stattdessen holt dieser Lauf die Zahl alle sechs Stunden
+# (bis 2026-12-15 einmal täglich; Wunsch des Nutzers) und legt sie in eine winzige Datei, die shields.io als Endpoint liest
+# (Vorbild: ha-device-panel). Ändert sich die Zahl nicht, gibt es keinen Commit und keine Prüfungen.
 on:
   schedule:
-    - cron: "41 4 * * *"
+    - cron: "41 4,10,16,22 * * *"
   workflow_dispatch:
 
 # Schreibrecht nur für diesen Lauf, damit er die Datei auf main ablegen kann. Ein Push mit dem Standard-Token
