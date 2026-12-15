@@ -2977,6 +2977,24 @@ MUTATIONS = [
     ("Review 2026-12-14 R2: Ausgangsverzögerung ohne Modus bei zwei Modi wird in einem nicht gewählten Modus scharf", "controller.py",
      "and last_state == AlarmControlPanelState.ARMING and len(self.modes) == 1:", "and last_state == AlarmControlPanelState.ARMING:",
      "tests/test_review_1_58.py -k damaged_mode_in_a_delay"),
+    # ----- Review 2026-12-14, Runde 2: Plan (FILES-11, FILES-12, FILES-16, PPLAN-11) -----
+    ("Review 2026-12-14: Plan: ein zurückgeholter Plan hebt die Bilder über die Gesamtgrenze", "plans.py",
+     "            if kept + sum(len(raw) for raw, *_ in decoded.values()) > MAX_PLAN_TOTAL_BYTES:\n                raise PlanError(\"no_space\", \"plans.images\")\n", "",
+     'tests/test_plans.py -k "keeps_the_total_limit"'),
+    ("Review 2026-12-14: Plan: beim Zurückholen zählen die Bilder des ersetzten Plans zur Grenze", "plans.py",
+     "if key != entry_id for f in item[\"floors\"] if f[\"image\"]}", "for f in item[\"floors\"] if f[\"image\"]}",
+     'tests/test_plans.py -k "only_the_replaced_plan_names"'),
+    ("Review 2026-12-14: Plan: das Abbild eines Alarms mit schmalem Planbild fällt weg", "plans.py",
+     "SNAPSHOT_IMAGE_HEIGHT[0] <= f[\"h\"] <= SNAPSHOT_IMAGE_HEIGHT[1]", "PLAN_MIN_HEIGHT <= f[\"h\"] <= PLAN_MAX_HEIGHT",
+     'tests/test_plans.py -k "any_allowed_shape"'),
+    ("Review 2026-12-14: Plan: das Abbild eines Alarms nimmt jede Höhe eines Stockwerks mit Bild an", "plans.py",
+     "SNAPSHOT_IMAGE_HEIGHT[0] <= f[\"h\"] <= SNAPSHOT_IMAGE_HEIGHT[1]", "f[\"h\"] > 0",
+     'tests/test_plans.py -k "no_plan_image_can_have"'),
+    ("Review 2026-12-14: Plan: ein ausgeschaltetes Modell ohne Korrekturen bleibt nach dem Zuschnitt stehen", "plans.py",
+     "                if model == {\"on\": False}:\n                    model = None\n", "",
+     'tests/test_plans.py -k "switched_off_model_without_corrections"'),
+    ("Review 2026-12-14: Plan: das Panel kennt die Grenze der Sensoren je Form nicht", "plans.py",
+     " \"room_sensors\": MAX_PLAN_ROOM_SENSORS,", "", 'tests/test_plans.py -k "3d_model"'),
 ]
 
 

@@ -1544,6 +1544,8 @@ async def test_the_3d_model_is_saved_with_the_plan_and_is_part_of_the_backup(has
     result = await _save(ws, [floor(model=model)], _rev(registry))
     assert result["success"] and _mine(result["result"]["plans"])["floors"][0]["model"] == model
     assert result["result"]["plans"]["limits"]["fixes"] == MAX_PLAN_MODEL_FIXES
+    # Review 2026-12-14 (PPLAN-11): das Panel kennt die Grenze der Sensoren je Form vom Server, nie eine eigene Zahl
+    assert result["result"]["plans"]["limits"]["room_sensors"] == MAX_PLAN_ROOM_SENSORS
     data = json.loads(json.dumps(await backup.async_export(hass, "2.2.0")))
     assert data["systems"][0]["plan"]["floors"][0]["model"] == model
     assert (await _save(ws, [floor()], _rev(registry)))["success"] and "model" not in _floors(registry)[0]
@@ -1975,3 +1977,71 @@ def test_the_crop_of_the_plan_image_is_in_the_snapshot_of_an_alarm() -> None:
     """Das Abbild eines Alarms (auch aus einem Backup) behält den Zuschnitt des Planbilds; die Wiedergabe selbst schneidet nie zu."""
     floors = pl.validate_floors([floor(image="plan_000000000001", crop=[100, 50, 900, 650])], IMG_CROP)
     assert pl.valid_snapshot({"floors": floors})["floors"][0]["crop"] == [100, 50, 900, 650]
+
+
+# ----- Review 2026-12-14 (FILES-12, FILES-16) -----
+
+
+def test_a_switched_off_model_without_corrections_is_never_stored_review_2026_12_14() -> None:
+    """FILES-16: fällt der Zuschnitt eines ausgeschalteten Modells weg, bleibt nie `{"on": False}` stehen (sonst ein Revisionssprung beim nächsten Prüfen)."""
+    got = pl.validate_floors([floor(image="plan_000000000001", crop=[100, 50, 900, 650], model={"on": False, "crop": [100, 50, 900, 650]})], IMG_CROP)[0]
+    assert "model" not in got and pl.validate_floors([got], IMG_CROP)[0] == got
+    # Ein ausgeschaltetes Modell mit Korrekturen bleibt (Ein- und Ausschalten verliert nichts)
+    kept = pl.validate_floors([floor(image="plan_000000000001", crop=[100, 50, 900, 650], model={"on": False, "crop": [100, 50, 900, 650], "hide": [[200, 200]]})], IMG_CROP)[0]
+    assert kept["model"] == {"on": False, "hide": [[200, 200]]}
+
+
+@pytest.mark.parametrize(("width", "height"), [(64, 4096), (4096, 64), (2400, 1806)], ids=str)
+def test_the_snapshot_of_an_alarm_keeps_a_plan_image_of_any_allowed_shape_review_2026_12_14(width, height) -> None:
+    """FILES-12: ein Planbild mit extremem Seitenverhältnis ergibt eine Höhe ausserhalb 100..4000; das Abbild eines Alarms bleibt trotzdem gültig."""
+    images = {"plan_000000000001": {"w": width, "h": height}}
+    floors = pl.validate_floors([floor(image="plan_000000000001")], images)
+    snap = pl.valid_snapshot({"floors": floors})
+    assert snap is not None and snap["floors"][0]["h"] == floors[0]["h"]
+
+
+@pytest.mark.parametrize("h", [0, -5, 15, 64001, 1.5, "750"], ids=str)
+def test_the_snapshot_refuses_a_height_no_plan_image_can_have_review_2026_12_14(h) -> None:
+    """FILES-12: nur Höhen, die ein erlaubtes Planbild ergeben kann (aus MIN_PLAN_SIDE und MAX_PLAN_SIDE), nie ein freier Wert."""
+    assert pl.valid_snapshot({"floors": [floor(image="plan_000000000001", h=h)]}) is None
+
+
+def _other_plan(registry, size: int) -> None:
+    """Der Plan einer zweiten Anlage mit einem Bild der Grösse `size` (nur in der Ablage, die Datei braucht es dafür nicht)."""
+    registry.images["plan_0000000000aa"] = {"ext": "png", "w": 2000, "h": 1000, "size": size, "created": time.time()}
+    registry.systems["other_entry"] = {"rev": 1, "floors": pl.validate_floors([floor(image="plan_0000000000aa")], registry.images)}
+
+
+async def test_restoring_a_plan_keeps_the_total_limit_of_the_plan_images_review_2026_12_14(hass: HomeAssistant, hass_client, hass_ws_client, monkeypatch) -> None:
+    """FILES-11: ein zurückgeholter Plan darf den Bestand nicht über MAX_PLAN_TOTAL_BYTES heben; geprüft vor dem Schreiben, nichts ändert sich."""
+    await setup_alarm(hass)
+    await _with_plan(hass, hass_client, hass_ws_client)
+    registry = hass.data[DATA_PLANS]
+    exported = (await backup.async_export(hass, "1.112.0"))["systems"][0]["plan"]
+    size = len(png(2000, 1000, pad=50))
+    _other_plan(registry, 1000)
+    before, rev = copy.deepcopy(_floors(registry)), _rev(registry)
+    # Das eigene Bild wird ersetzt und zählt darum nicht doppelt: genau an der Grenze geht es
+    monkeypatch.setattr(pl, "MAX_PLAN_TOTAL_BYTES", size + 1000)
+    await registry.async_import(_eid(), exported)
+    assert _rev(registry) == rev + 1
+    # Ein Byte weniger: abgelehnt, bevor etwas geschrieben wird
+    monkeypatch.setattr(pl, "MAX_PLAN_TOTAL_BYTES", size + 999)
+    rev = _rev(registry)
+    with pytest.raises(pl.PlanError) as err:
+        await registry.async_import(_eid(), exported)
+    assert err.value.code == "no_space" and _rev(registry) == rev and _floors(registry) == before
+
+
+async def test_restoring_a_plan_does_not_count_the_images_only_the_replaced_plan_names_review_2026_12_14(hass: HomeAssistant, hass_client, hass_ws_client, monkeypatch) -> None:
+    """FILES-11: Bilder, die nur der ersetzte Plan nennt, gehen beim Zurückholen weg und zählen nicht zur Grenze."""
+    await setup_alarm(hass)
+    client, ws, _image = await _with_plan(hass, hass_client, hass_ws_client)
+    registry = hass.data[DATA_PLANS]
+    exported = (await backup.async_export(hass, "1.112.0"))["systems"][0]["plan"]
+    # Anderes Bild im eigenen Plan: das Bild des Backups kommt dazu, das jetzige fällt weg
+    other = (await (await upload(client, png(1000, 700, pad=400))).json())["image"]
+    assert (await _save(ws, [floor(image=other["id"])], _rev(registry)))["success"]
+    monkeypatch.setattr(pl, "MAX_PLAN_TOTAL_BYTES", len(png(2000, 1000, pad=50)))
+    await registry.async_import(_eid(), exported)
+    assert [f["name"] for f in _floors(registry)] == ["Erdgeschoss", "Obergeschoss"] and other["id"] not in registry.images

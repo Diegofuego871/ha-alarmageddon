@@ -780,6 +780,9 @@ def validate_floors(raw: Any, images: dict[str, dict[str, Any]], legacy: bool = 
                 model["crop"] = fitted
             else:
                 model.pop("crop", None)
+                # Ein ausgeschaltetes Modell ohne Korrekturen wird nie gespeichert (wie in _floor_model; Review 2026-12-14, FILES-16)
+                if model == {"on": False}:
+                    model = None
         icon = item.get("icon")
         if icon is not None and (not isinstance(icon, str) or icon not in FLOOR_ICONS):
             raise PlanError("invalid_plan", f"{path}.icon")
@@ -934,6 +937,10 @@ def sync_areas(floors: list[dict[str, Any]], areas: dict[str, str]) -> list[dict
     return out if changed else floors
 
 
+# Höhen, die ein erlaubtes Planbild ergeben kann (Breite immer PLAN_WIDTH): vom schmalsten bis zum flachsten Bild
+SNAPSHOT_IMAGE_HEIGHT: tuple[int, int] = (round(PLAN_WIDTH * MIN_PLAN_SIDE / MAX_PLAN_SIDE), round(PLAN_WIDTH * MAX_PLAN_SIDE / MIN_PLAN_SIDE))
+
+
 def valid_snapshot(raw: Any) -> dict[str, Any] | None:
     """
     Abbild des Plans in einer Alarm-Aufzeichnung aus einem Backup (1.121.0): geprüft wie ein Plan (nie ein freier Wert, der als CSS ins Panel käme).
@@ -943,10 +950,12 @@ def valid_snapshot(raw: Any) -> dict[str, Any] | None:
     floors = raw.get("floors") if isinstance(raw, dict) else None
     if not isinstance(floors, list):
         return None
+    # Die Höhe eines Stockwerks mit Bild folgt dem Bild und ist nicht auf PLAN_MIN_HEIGHT..PLAN_MAX_HEIGHT begrenzt (validate_floors): erlaubt ist,
+    # was ein erlaubtes Bild ergeben kann (Review 2026-12-14, FILES-12; sonst verlor ein Alarm mit einem schmalen Planbild beim Zurückholen sein Abbild)
     images = {
         f["image"]: {"w": PLAN_WIDTH, "h": f["h"]}
         for f in floors
-        if isinstance(f, dict) and isinstance(f.get("image"), str) and _int(f.get("h")) and PLAN_MIN_HEIGHT <= f["h"] <= PLAN_MAX_HEIGHT
+        if isinstance(f, dict) and isinstance(f.get("image"), str) and _int(f.get("h")) and SNAPSHOT_IMAGE_HEIGHT[0] <= f["h"] <= SNAPSHOT_IMAGE_HEIGHT[1]
     }
     try:
         return {"floors": validate_floors(floors, images, legacy=True)}
@@ -1264,7 +1273,7 @@ class Plans:
             "areas": sorted(({"id": key, "name": name} for key, name in self._areas_safe().items()), key=lambda item: (item["name"].casefold(), item["id"])),
             "images": {key: {"w": item["w"], "h": item["h"], "size": item["size"], "url": f"{PLAN_IMAGES_URL}/{key}"} for key, item in self.images.items() if key in used},
             "limits": {
-                "floors": MAX_PLAN_FLOORS, "rooms": MAX_PLAN_ROOMS, "points": MAX_PLAN_POINTS, "marks": MAX_PLAN_MARKS, "name": MAX_PLAN_NAME, "alias": MAX_DISPLAY_NAME, "short": MAX_PLAN_SHORT, "fixes": MAX_PLAN_MODEL_FIXES,
+                "floors": MAX_PLAN_FLOORS, "rooms": MAX_PLAN_ROOMS, "points": MAX_PLAN_POINTS, "marks": MAX_PLAN_MARKS, "name": MAX_PLAN_NAME, "alias": MAX_DISPLAY_NAME, "short": MAX_PLAN_SHORT, "fixes": MAX_PLAN_MODEL_FIXES, "room_sensors": MAX_PLAN_ROOM_SENSORS,
                 "image_bytes": MAX_PLAN_IMAGE_BYTES, "total_bytes": MAX_PLAN_TOTAL_BYTES, "side": MAX_PLAN_SIDE, "width": PLAN_WIDTH,
                 "height": PLAN_DEFAULT_HEIGHT, "used_bytes": sum(item["size"] for key, item in self.images.items() if key in used),
             },
@@ -1485,6 +1494,13 @@ class Plans:
         # Ein Backup von einem anderen Home Assistant nennt Bereiche, die es hier nicht gibt: sie werden Zonen mit ihrem gespeicherten Namen
         floors = sync_areas(floors, self.area_names())
         async with self._lock:
+            # Gesamtgrenze der Bilder (Review 2026-12-14, FILES-11), geprüft vor dem Schreiben: was die Pläne der anderen Anlagen nennen, plus die Bilder
+            # des Backups. Bilder, die nur der ersetzte Plan nannte, gehen danach weg; gleiche Kennungen zählen einmal (sie werden ersetzt). Sonst wuchs
+            # der Bestand mit mehreren Anlagen über die Grenze, und danach lehnte das Hochladen jedes neue Bild ab
+            others = {f["image"] for key, item in self.systems.items() if key != entry_id for f in item["floors"] if f["image"]}
+            kept = sum(int(self.images[key].get("size") or 0) for key in others - set(decoded) if key in self.images)
+            if kept + sum(len(raw) for raw, *_ in decoded.values()) > MAX_PLAN_TOTAL_BYTES:
+                raise PlanError("no_space", "plans.images")
             await self.hass.async_add_executor_job(lambda: [self._write(key, ext, raw) for key, (raw, ext, _w, _h) in decoded.items()])
             for key, (raw, ext, width, height) in decoded.items():
                 self.images[key] = {"ext": ext, "w": width, "h": height, "size": len(raw), "created": time.time()}
