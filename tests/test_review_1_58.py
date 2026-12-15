@@ -265,9 +265,97 @@ async def test_damaged_state_never_stops_the_system_or_disarms_it(hass: HomeAssi
     """Jeder Wert des gespeicherten Stands kann beschädigt sein: die Entität lädt, und die Anlage bleibt scharf bzw. alarmiert."""
     _restore_cache(hass, last, **{"mode": "home", **extra})
     await _boot(hass)
-    if last == "triggered" and extra.get("deadline") == "2020-01-01T10:00:00":
-        expected = "armed_home"  # lesbare, abgelaufene Alarmdauer aus alten Ständen (bis 0.24.0): zurück in den Modus, nie deaktiviert
+    # Auch eine lesbare, abgelaufene Alarmdauer aus alten Ständen (bis 0.24.0) beendet den Alarm nie (Review 2026-12-14, CORE-4)
     assert state(hass) == expected
+
+
+@pytest.mark.parametrize("mode", [None, 5, "gibt_es_nicht"])
+@pytest.mark.parametrize(("last", "overrides", "expected"), [
+    ("pending", {}, "triggered"),  # zwei Modi: im Zweifel alarmieren (Review 2026-12-14, CORE-2; bis 2.17.x deaktiviert)
+    ("pending", {"home_enabled": False}, "triggered"),
+    ("arming", {}, "disarmed"),  # zwei Modi: was scharf werden sollte, ist unbekannt
+    ("arming", {"home_enabled": False}, "armed_away"),  # nur ein Modus: dieser
+    ("triggered", {}, "triggered"),
+    ("armed_home", {}, "armed_home"),
+])
+async def test_a_damaged_mode_in_a_delay_never_disarms_silently(hass: HomeAssistant, mode: Any, last: str, overrides: dict, expected: str) -> None:
+    """Der Modus des gespeicherten Stands kann fehlen oder unlesbar sein (CORE-2): die Eingangsverzögerung endet im Alarm, nie still deaktiviert."""
+    _restore_cache(hass, last, mode=mode, triggered_by=FRONT_DOOR)
+    await _boot(hass, **overrides)
+    assert state(hass) == expected
+
+
+@pytest.mark.parametrize("mode", [None, "gibt_es_nicht"])
+async def test_entry_delay_without_a_mode_runs_the_alarm_actions_and_the_message(hass: HomeAssistant, hass_storage, mode: Any) -> None:
+    """Ein Alarm ohne Modus liefe ohne die Aktionen eines Modus (alarm_plan): der Modus kommt aus der Zone des auslösenden Sensors."""
+    siren = async_mock_service(hass, "switch", "turn_on")
+    pushes = async_mock_service(hass, "notify", "handy")
+    _alarm_recipient(hass_storage)
+    # Die Bewegung steht nur in der Zone "Abwesend": dessen Ablauf läuft, nicht der des ersten Modus
+    _restore_cache(hass, "pending", mode=mode, triggered_by=MOTION, deadline=(dt_util.utcnow() - timedelta(seconds=5)).isoformat())
+    entry = await _boot(hass, workflows={"away": SIREN_ON})
+    assert state(hass) == AlarmControlPanelState.TRIGGERED
+    assert entry.runtime_data.controller.mode == "away"
+    assert len(siren) == 1 and siren[0].data["entity_id"] == [SIREN]
+    assert len(pushes) == 1 and "Alarm" in pushes[0].data["title"]
+
+
+async def test_entry_delay_without_a_mode_takes_the_mode_of_its_alarm_flows(hass: HomeAssistant) -> None:
+    _restore_cache(hass, "pending", mode=None, triggered_by=FRONT_DOOR, alarm_flows=["away"])
+    entry = await _boot(hass)
+    assert state(hass) == AlarmControlPanelState.TRIGGERED and entry.runtime_data.controller.mode == "away"
+
+
+async def test_entry_delay_without_a_mode_after_a_damaged_state_still_alarms(hass: HomeAssistant, monkeypatch) -> None:
+    """Rückfall nach einer Ausnahme (_restore mit leerem Stand): auch dann Alarm."""
+    from custom_components.alarmageddon import controller as ctl_module
+
+    real, calls = ctl_module._as_time, []
+
+    def broken(value: Any) -> Any:
+        calls.append(value)
+        if len(calls) == 1:
+            raise RuntimeError("kaputt")
+        return real(value)
+
+    monkeypatch.setattr(ctl_module, "_as_time", broken)
+    _restore_cache(hass, "pending", mode="home", triggered_by=FRONT_DOOR)
+    await _boot(hass)
+    assert state(hass) == AlarmControlPanelState.TRIGGERED
+
+
+async def test_disarming_a_restored_entry_delay_without_a_mode_ends_it(hass: HomeAssistant, freezer) -> None:
+    """Deaktivieren während der wiederhergestellten Verzögerung: kein Alarm, auch nicht nach ihrer Frist."""
+    _restore_cache(hass, "pending", mode=None, triggered_by=FRONT_DOOR, deadline=(dt_util.utcnow() + timedelta(seconds=8)).isoformat())
+    await _boot(hass)
+    assert state(hass) == AlarmControlPanelState.PENDING
+    await call(hass, "alarm_disarm")
+    await advance(hass, freezer, 20)
+    assert state(hass) == AlarmControlPanelState.DISARMED
+
+
+async def test_restored_exit_delay_without_a_mode_arms_and_a_failing_sensor_is_an_alarm(hass: HomeAssistant, freezer) -> None:
+    """Nur ein Modus: die Ausgangsverzögerung läuft zu Ende, danach löst ein ausfallender Sensor mit "Ausfall gilt als Alarm" aus."""
+    _restore_cache(hass, "arming", mode=None, deadline=(dt_util.utcnow() + timedelta(seconds=5)).isoformat())
+    await _boot(hass, home_enabled=False, sensor_options={WINDOW: {"offline_alarm": True}})
+    assert state(hass) == AlarmControlPanelState.ARMING
+    await advance(hass, freezer, 6)
+    assert state(hass) == AlarmControlPanelState.ARMED_AWAY
+    hass.states.async_set(WINDOW, "unavailable")
+    await settle(hass)
+    assert state(hass) == AlarmControlPanelState.TRIGGERED
+
+
+@pytest.mark.parametrize("deadline", [-60, 60])
+async def test_a_restored_alarm_never_ends_by_a_deadline_in_the_state(hass: HomeAssistant, freezer, deadline: int) -> None:
+    """Die Alarmdauer gibt es seit 0.25.0 nicht mehr (CORE-4): eine Frist im Stand beendet den Alarm nie, er dauert bis zum Deaktivieren."""
+    _restore_cache(hass, "triggered", mode="home", triggered_by=WINDOW, deadline=(dt_util.utcnow() + timedelta(seconds=deadline)).isoformat())
+    entry = await _boot(hass)
+    await advance(hass, freezer, 120)
+    assert state(hass) == AlarmControlPanelState.TRIGGERED
+    assert entry.runtime_data.controller.restore_data()["deadline"] is None
+    await call(hass, "alarm_disarm")
+    assert state(hass) == AlarmControlPanelState.DISARMED
 
 
 # ----- Aktiver Modus wird nie abgeschaltet -----

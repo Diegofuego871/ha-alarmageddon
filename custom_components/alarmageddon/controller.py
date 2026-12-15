@@ -1385,6 +1385,21 @@ class AlarmController:
         except Exception:  # noqa: BLE001 - Zusatz: die Anlage läuft in jedem Fall
             _LOGGER.exception("%s: applying the sensor changes during the reload failed", self.entry.title)
 
+    def _guess_mode(self, data: dict[str, Any]) -> str:
+        """
+        Modus einer Eingangsverzögerung, deren gespeicherter Modus fehlt oder unlesbar ist (CORE-2): ein Modus aus den Abläufen des Alarms, sonst
+        der einzige Modus, in dessen Zone der auslösende Sensor steht, sonst der erste eingeschaltete. Es gibt immer einen (self.modes ist nie leer).
+        """
+        flows = data.get("alarm_flows")
+        for flow in flows if isinstance(flows, list) else []:
+            if isinstance(flow, str) and flow in self.modes:
+                return flow
+        sensor = _as_text(data.get("triggered_by"))
+        holding = [m for m in self.modes if sensor and sensor in self.zone(m)]
+        if len(holding) == 1:
+            return holding[0]
+        return self.modes[0]
+
     def _restore(self, last_state: str | None, data: dict[str, Any] | None) -> None:
         data = data or {}
         now = dt_util.utcnow()
@@ -1392,6 +1407,13 @@ class AlarmController:
         if mode not in self.modes:
             mode = STATE_MODE.get(last_state) if last_state in STATE_MODE else None
             mode = mode if mode in self.modes else None
+        if mode is None and last_state == AlarmControlPanelState.PENDING:
+            # Eingangsverzögerung mit unlesbarem oder fehlendem Modus (Review 2026-12-14, CORE-2): im Zweifel alarmieren. Bis 2.17.x kam die
+            # Anlage still deaktiviert zurück. Ein Modus wird gebraucht, sonst liefe der Alarm ohne die Aktionen eines Modus (alarm_plan)
+            mode = self._guess_mode(data)
+        elif mode is None and last_state == AlarmControlPanelState.ARMING and len(self.modes) == 1:
+            # Ausgangsverzögerung: nur, wenn eindeutig ist, was scharf werden sollte; sonst deaktiviert (nie in einen nicht gewählten Modus)
+            mode = self.modes[0]
         deadline = _as_time(data.get("deadline"))
         remaining = (deadline - now).total_seconds() if deadline else None
         raw_bypassed = data.get("bypassed")
@@ -1437,13 +1459,10 @@ class AlarmController:
             self.deadline = when
             self._resume_timer = (when, self._go_armed if arming else self._go_triggered)
         elif last_state == AlarmControlPanelState.TRIGGERED:
-            if deadline is None:
-                self._set(AlarmControlPanelState.TRIGGERED)  # Alarm bis zum Deaktivieren
-            elif remaining > 0:
-                self._schedule(deadline, self._go_armed)
-                self._set(AlarmControlPanelState.TRIGGERED)
-            else:
-                self._go_armed()
+            # Alarm bis zum Deaktivieren, auch mit einer Frist im Stand (Review 2026-12-14, CORE-4): die Alarmdauer gibt es seit 0.25.0 nicht
+            # mehr, eine Frist kommt nur aus sehr alten oder beschädigten Ständen. Bis 2.17.x beendete sie den Alarm nach dem Neustart still.
+            self.deadline = None
+            self._set(AlarmControlPanelState.TRIGGERED)
         else:
             self.mode = None
             self.bypassed = set()

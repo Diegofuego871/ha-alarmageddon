@@ -70,11 +70,12 @@ async def test_entry_delay_continues(hass: HomeAssistant, freezer) -> None:
 
 
 async def test_alarm_continues_after_restart(hass: HomeAssistant, freezer) -> None:
+    """Eine Frist im Stand (Alarmdauer bis 0.24.0) beendet den Alarm nie (Review 2026-12-14, CORE-4): er dauert bis zum Deaktivieren."""
     _restore(hass, "triggered", mode="home", deadline=(dt_util.utcnow() + timedelta(seconds=30)).isoformat())
     await _start(hass)
     assert state(hass) == AlarmControlPanelState.TRIGGERED
     await advance(hass, freezer, 31)
-    assert state(hass) == AlarmControlPanelState.ARMED_HOME
+    assert state(hass) == AlarmControlPanelState.TRIGGERED
 
 
 async def test_alarm_until_disarmed_after_restart(hass: HomeAssistant, freezer) -> None:

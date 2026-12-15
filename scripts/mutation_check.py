@@ -2910,6 +2910,21 @@ MUTATIONS = [
      "            return quality[token] > 0", "            return True", "tests/test_panel_preload.py -k accepts_gzip_gets_it"),
     ("Review 2026-12-14: Panel-Dateien: eine Teilanfrage (Range) bekommt die ganze gepackte Datei", "panel.py",
      "        if hdrs.RANGE in request.headers or not _accepts_gzip(", "        if not _accepts_gzip(", "tests/test_panel_preload.py -k compressed"),
+    # ----- Review 2026-12-14, Runde 2 (Server: Neustart, Nebenläufe, Dienste, Dateien, WebSocket) -----
+    ("Review 2026-12-14 R2: Neustart in der Eingangsverzögerung ohne lesbaren Modus endet still deaktiviert", "controller.py",
+     "            mode = self._guess_mode(data)\n", "            pass\n", "tests/test_review_1_58.py -k damaged_mode_in_a_delay"),
+    ("Review 2026-12-14 R2: Eingangsverzögerung ohne Modus: der Ablauf der Zone des Sensors läuft nicht", "controller.py",
+     "        if len(holding) == 1:\n            return holding[0]\n", "", "tests/test_review_1_58.py -k without_a_mode_runs_the_alarm_actions"),
+    ("Review 2026-12-14 R2: Eingangsverzögerung ohne Modus: der Modus der Abläufe des Alarms zählt nicht", "controller.py",
+     "            if isinstance(flow, str) and flow in self.modes:\n                return flow\n", "            pass\n",
+     "tests/test_review_1_58.py -k takes_the_mode_of_its_alarm_flows"),
+    ("Review 2026-12-14 R2: Ausgangsverzögerung ohne Modus mit nur einem Modus endet deaktiviert", "controller.py",
+     "and last_state == AlarmControlPanelState.ARMING and len(self.modes) == 1:", "and last_state == AlarmControlPanelState.ARMING and False:",
+     "tests/test_review_1_58.py -k damaged_mode_in_a_delay"),
+    ("Review 2026-12-14 R2: eine Frist im Stand beendet einen wiederhergestellten Alarm", "controller.py",
+     "            self.deadline = None\n            self._set(AlarmControlPanelState.TRIGGERED)\n",
+     "            if deadline is not None:\n                self._schedule(deadline, self._go_armed)\n            self._set(AlarmControlPanelState.TRIGGERED)\n",
+     "tests/test_review_1_58.py -k never_ends_by_a_deadline"),
 ]
 
 
