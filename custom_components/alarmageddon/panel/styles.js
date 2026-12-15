@@ -2566,11 +2566,11 @@ button.ag-wf-prob { cursor: pointer; } button.ag-wf-prob:hover { background: col
 .ag-hcsum .ag-hcnow .ag-sv-dot { width: 12px; height: 12px; flex: none; }
 
 /* Empfängergruppen (1.100.0): Liste wie die der Codes; Mitglieder als Pillen, Gruppen von Home Assistant mit Marke und ohne Knöpfe */
-.ag-grp-badge { display: inline-flex; align-items: center; gap: 4px; margin-left: 8px; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; vertical-align: middle; background: color-mix(in srgb, var(--ag-text) 8%, transparent); color: var(--ag-text-2, var(--ag-text)); white-space: nowrap; }
+.ag-grp-badge { display: inline-flex; align-items: center; gap: 4px; margin-left: 8px; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; vertical-align: middle; background: color-mix(in srgb, var(--ag-text) 8%, transparent); color: var(--ag-text); white-space: nowrap; }
 .ag-grp-badge svg { width: 13px; height: 13px; }
 .ag-grp-lock-ic { display: inline-flex; vertical-align: middle; margin-left: 6px; opacity: .6; }
 .ag-grp-lock-ic svg { width: 13px; height: 13px; }
-.ag-grp-badge.warn { background: color-mix(in srgb, var(--ag-warn, #e69500) 18%, transparent); color: var(--ag-warn, #b26a00); }
+.ag-grp-badge.warn { background: color-mix(in srgb, var(--ag-warning) 18%, transparent); color: var(--ag-warning-text); }
 .ag-grp-mem { display: flex; flex-wrap: wrap; gap: 6px; }
 .ag-grp-count { display: none; }
 .ag-grp-title { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
@@ -2594,8 +2594,6 @@ button.ag-wf-prob { cursor: pointer; } button.ag-wf-prob:hover { background: col
 .ag-dl-pill i { width: 8px; height: 8px; border-radius: 50%; background: #9e9e9e; }
 .ag-dl-pill.ok i { background: #43a047; } .ag-dl-pill.failed i { background: #e53935; } .ag-dl-pill.pending i { background: #1e88e5; }
 .ag-pop-tools .ag-dl-unused { flex: 1 0 100%; order: 5; }
-.ag-running { background: var(--ag-danger, #e53935); color: #fff; border-color: transparent; animation: ag-dl-pulse 1.4s ease-in-out infinite; }
-@keyframes ag-dl-pulse { 50% { opacity: .75; } }
 .ag-dl-form { margin: 0; }
 /* Ausgeschaltet: nur die Umrandung, kein Trennstrich unter dem Schalter (die verborgenen Felder machen ihn sonst zum "nicht letzten" Eintrag) */
 .ag-dl-form.off > .ag-setrow { border-bottom: 0; }
@@ -2619,13 +2617,13 @@ button.ag-wf-prob { cursor: pointer; } button.ag-wf-prob:hover { background: col
   .ag-dl-timev { display: flex; align-items: center; justify-content: flex-start; width: 100%; box-sizing: border-box; margin: 0; pointer-events: none; }
   .ag-dl-time > input[type="time"] { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; }
 }
-.ag-dl-fc.bad > input { border-color: var(--ag-danger, #e53935); }
+.ag-dl-fc.bad > input { border-color: var(--ag-error); }
 /* Gleich breite Hälften (Wunsch des Nutzers 2026-11-29): Eingabe links, Auswahl rechts, genau mittig; Rhythmus steht allein in der ersten Zeile */
 /* iOS (WKWebView) zeichnet ein Zeitfeld mit eigener Breite und lässt es über den Rand ragen (Bildschirmfoto des Nutzers 2026-11-30): ohne eigenes Aussehen des Systems, mit fester Breite der Spalte */
 /* Jede Spalte genau so breit wie ihre Hälfte, nie nach dem Inhalt des Feldes (die Breite eines Zeitfelds hängt vom Browser ab: in der CI war sie breiter) */
 /* ausgegraut: Wochentag und Uhrzeit, wenn der Rhythmus sie nicht braucht */
 .ag-dl-stages { display: grid; }
-.ag-dl-stage { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--ag-border, color-mix(in srgb, var(--ag-text) 14%, transparent)); }
+.ag-dl-stage { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid color-mix(in srgb, var(--ag-text) 14%, transparent); }
 .ag-dl-stage:first-child { border-top: 0; }
 .ag-dl-stages .ag-dl-stage, .ag-dl-rep .ag-dl-stage { border-top: 0; }
 .ag-dl-rep { display: grid; gap: 14px; }
@@ -2653,7 +2651,7 @@ button.ag-wf-prob { cursor: pointer; } button.ag-wf-prob:hover { background: col
 .ag-dl-restart { min-width: 0; }
 .ag-dl-restart .ag-dl-frow { flex: 1 1 0; min-width: 0; max-width: calc(460px - var(--ag-tile, 40px) - 12px); }
 .ag-dl-problem .ag-dl-fix { margin-left: 20px; cursor: pointer; }
-.ag-dl-problem { flex-wrap: wrap; display: flex; align-items: flex-start; gap: 6px; margin-top: 6px; color: var(--ag-danger, #e53935); }
+.ag-dl-problem { flex-wrap: wrap; display: flex; align-items: flex-start; gap: 6px; margin-top: 6px; color: var(--ag-error); }
 .ag-dl-problem[hidden] { display: none !important; } /* .ag-warntext erzwingt display: flex und liess das Warnsymbol ohne Text stehen */
 .ag-dl-expfoot { margin-right: auto; display: flex; align-items: center; gap: 10px; font-size: 14px; cursor: pointer; min-width: 0; }
 .ag-dl-expfoot[hidden] { display: none; }
@@ -2673,7 +2671,7 @@ button.ag-wf-prob { cursor: pointer; } button.ag-wf-prob:hover { background: col
 .ag-dl-c.fail, .ag-dl-pt.fail, .ag-dl-i.fail, .ag-dl-dot.fail { fill: var(--ag-error); background: var(--ag-error); }
 .ag-dl-c.na, .ag-dl-pt.na, .ag-dl-i.na, .ag-dl-dot.na { fill: var(--ag-text3); background: var(--ag-text3); }
 .ag-dl-c.none, .ag-dl-i.none { fill: var(--ag-text3); background: var(--ag-text3); opacity: .22; }
-.ag-dl-pt { stroke: var(--ag-surface, #fff); stroke-width: 1.5; }
+.ag-dl-pt { stroke: var(--ag-card); stroke-width: 1.5; }
 .ag-dl-i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; }
 /* Empfangsprüfung: Schalter "Nicht verwendete Gruppen anzeigen" (gross, links) und die Zeitleiste "So läuft es ab" im Formular */
 .ag-dl-unused { display: flex; align-items: center; gap: 12px; padding: 6px 2px; }
@@ -2687,7 +2685,7 @@ button.ag-wf-prob { cursor: pointer; } button.ag-wf-prob:hover { background: col
 .ag-dl-flowwrap[hidden] { display: none; }
 .ag-dl-flowt { font-weight: 600; margin: 4px 0 10px; }
 /* Abschnitte des Formulars (2.16.0): Titel mit Trennlinie darüber, ausser beim ersten; die Felder darunter gehören sichtbar dazu */
-.ag-dl-sect { font-weight: 600; font-size: 14px; padding-top: 14px; margin-bottom: -4px; border-top: 1px solid var(--ag-border, color-mix(in srgb, var(--ag-text) 14%, transparent)); }
+.ag-dl-sect { font-weight: 600; font-size: 14px; padding-top: 14px; margin-bottom: -4px; border-top: 1px solid color-mix(in srgb, var(--ag-text) 14%, transparent); }
 .ag-dl-fields > .ag-dl-sect:first-child { border-top: 0; padding-top: 6px; }
 /* Wiederholung der letzten Stufe (2.16.0): die Linie unter der Stufe endet ohne Pfeilspitze, es folgt keine weitere Stufe */
 .ag-dl-tail .ag-dl-thenln::after { display: none; }
