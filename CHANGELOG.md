@@ -7,6 +7,17 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.21.0] - 2026-12-16
+
+### Added
+
+- **"Detect again" for the 3D model** (wish of the user): in the plan editor, tab "Plan image", chapter "3D model", left of "Edit 3D model". After a confirmation that names exactly what goes, it drops all corrections of the floor (hidden and drawn walls, heights, blocks, kinds and openings set by hand, cut-outs, links to sensors, the scale set by hand and "Thin lines too") and the model is detected anew; wall height, crop and viewing angle stay. One step for "Undo", saved only with "Save". Locked while there is nothing to reset.
+
+### Changed
+
+- **3D model: small pieces along walls merge** (wish of the user). Detection now fills notches and narrow gaps in a wall, turns a wall drawn as two parallel lines (CAD plan) into one block instead of two paper-thin walls, and merges steps and strips along a slightly tilted or anti-aliased wall into larger pieces; single-cell nubs next to a door or window fall away. A stair drawn as evenly spaced lines and a curved hedge keep their shape; doors, windows, passages and the scale stay exactly as before. On test plans a tilted plan now has about 60 % fewer pieces, a CAD plan about 70 % fewer.
+- **Corrections saved on a former splinter now apply to the whole piece it merged into.** Corrections are points on the plan image; a point that hid or raised a small splinter now hides or raises the wall the splinter became part of. If a wall is missing after the update, show it again in "Edit 3D model" or use "Detect again".
+
 ## [2.20.0] - 2026-12-15
 
 Includes the changes from 2.19.1.
@@ -4445,6 +4456,7 @@ First pre-release: the alarm core with Apple HomeKit support. The graphical setu
 - **Restart:** state, delays and alarm continue after a restart or when the options change. An entry delay that ran out during the restart becomes an alarm. A sensor that comes back from "unavailable" as open does not trigger.
 - **Languages:** English and German.
 
+[2.21.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.21.0
 [2.20.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.20.0
 [2.19.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.19.0
 [2.18.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.18.1

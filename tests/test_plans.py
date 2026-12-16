@@ -2097,3 +2097,19 @@ def test_the_block_is_the_same_in_the_panel_and_on_the_server_review_2026_12_14(
     source = (Path(pl.__file__).parent / "panel" / "plan3d.js").read_text(encoding="utf-8")
     assert f'export const BLOCK = "{pl.MODEL_BLOCK}";' in source and f"export const BLOCK_CM = {pl.MODEL_BLOCK_CM};" in source
     assert pl.MODEL_PIECE_H[0] <= pl.MODEL_BLOCK_CM <= pl.MODEL_PIECE_H[1]
+
+
+def test_redetect_drops_exactly_the_corrections_and_keeps_the_settings() -> None:
+    """2.21.0 (Wunsch des Nutzers 2026-12-16): "Neu erkennen" löscht die Korrekturen (`FIX_KEYS`) und lässt die Einstellungen (`KEEP_KEYS`).
+    Zusammen sind es genau die Felder des Servers: ein neues Feld muss sich für eine der beiden Listen entscheiden."""
+    src = (Path(__file__).parent.parent / "custom_components/alarmageddon/panel/plan3d.js").read_text(encoding="utf-8")
+
+    def keys(name: str) -> list[str]:
+        m = re.search(rf"export const {name} = \[([^\]]*)\]", src)
+        assert m, name
+        return re.findall(r'"([a-z0-9]+)"', m.group(1))
+
+    fix, keep = keys("FIX_KEYS"), keys("KEEP_KEYS")
+    assert not set(fix) & set(keep)
+    assert set(fix) | set(keep) == pl.MODEL_KEYS
+    assert {"on", "h", "crop", "cam", "std"} == set(keep)

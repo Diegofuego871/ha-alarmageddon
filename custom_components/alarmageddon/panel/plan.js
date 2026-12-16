@@ -1702,6 +1702,13 @@ export class PlanUi {
     return null;
   }
 
+  // "Neu erkennen" (2.21.0): das gerechnete Modell dieses Bildes vergessen, die Erkennung läuft beim nächsten Zeichnen neu
+  forgetGeo(floor) {
+    if (!floor?.image) return;
+    const head = `${floor.image}|${floor.h}|`;
+    for (const key of [...this._geos.keys()]) if (key.startsWith(head)) this._geos.delete(key);
+  }
+
   geoState(floor) {
     if (!this.p3 || !floor?.image) return "none";
     this.geo(floor);

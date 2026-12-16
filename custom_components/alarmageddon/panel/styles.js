@@ -3089,6 +3089,10 @@ dialog.ag-dlg#ag-plmark { width: min(560px, calc(100vw - 24px)); }
 .ag-p3-open .ag-btn { justify-content: center; border-radius: 12px; }
 /* "3D-Modell bearbeiten" (2.12.1, Wunsch des Nutzers 2026-12-12): halb so breit, nie schmaler als sein Text; seit 2.17.1 rechtsbündig (Wunsch des Nutzers 2026-12-14) */
 .ag-p3-open .ag-p3-openbtn { justify-self: end; width: 50%; min-width: max-content; } /* am Handy mit kurzem Text, damit er in die Hälfte passt */
+/* "Neu erkennen" (2.21.0, Wunsch des Nutzers 2026-12-16) links neben "Bearbeiten": zwei gleich breite Hälften, "Bearbeiten" bleibt rechts */
+.ag-p3-openrow { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
+.ag-p3-openrow > .ag-btn { width: 100%; min-width: 0; justify-self: stretch; }
+.ag-p3-openrow > .ag-btn > span, .ag-p3-openrow > .ag-btn { white-space: nowrap; }
 :host(:not([narrow])) dialog#ag-pl3d[open] > .ag-dlg-body.ag-p3 { display: flex; flex-direction: column; flex: 1 1 auto; overflow: hidden; padding-bottom: 14px; }
 .ag-p3-work { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(320px, 400px); gap: 14px; margin-top: 12px; }
 .ag-p3-rail { align-self: start; }

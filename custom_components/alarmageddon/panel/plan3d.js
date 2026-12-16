@@ -10,6 +10,10 @@ export const OP_KINDS = ["door", "window", "pass", "slide", "garage"]; // von Ha
 // Entfernte Öffnung (2.17.0, Entscheid des Nutzers 2026-12-14 "ganz leer"): an der Stelle steht nichts, weder Wand noch Sturz. Nie ein Reiter der Art,
 // nur über "Entfernen"; ein zweiter Tipp holt die erkannte Art zurück. Der Server kennt sie in MODEL_KINDS
 export const NONE = "none";
+// "Neu erkennen" (2.21.0): diese Felder sind Korrekturen und fallen weg; die übrigen (KEEP_KEYS) sind Einstellungen und bleiben. Zusammen genau
+// die Felder, die der Server kennt (plans.MODEL_KEYS, tests/test_plans.py prüft es)
+export const FIX_KEYS = ["hide", "kinds", "heights", "walls", "blocks", "links", "thin", "areas", "scale", "ops", "flips", "cuts"];
+export const KEEP_KEYS = ["on", "h", "std", "cam", "crop"];
 const SET_KINDS = [...KINDS, NONE];
 export const OP_MIN = 6; // kleinste Seite einer von Hand gesetzten Öffnung (plans.MODEL_OP_MIN)
 export const SCALE_CM = [10, 10000]; // wirkliche Länge der Massstab-Strecke in cm (plans.MODEL_SCALE_CM)
@@ -46,6 +50,15 @@ export const M3 = {
   OPEN_LINTEL: 1.4, // ein Durchgang bis zu dieser Breite (Meter) hat einen Sturz, ein breiterer reicht bis an die Decke
   LINK_M: 0.8, // Sensor und Öffnung gehören bis zu diesem Abstand (Meter) automatisch zusammen (Mockup plan-3d-v1)
   THIN_LONG: 24, // "Auch dünne Linien" (2.3.0): gerade Striche ab dieser Länge (Planeinheiten) bleiben Wände, statt planrooms ROOMS.LONG
+  // Zusammenschmelzen (2.21.0, Wunsch des Nutzers 2026-12-16: kleine Teile an Mauern verschmelzen, "Schlucht" = Wand)
+  NOTCH: 2, // freie Kerben bis zu so vielen Zellen zwischen zwei Wandzellen werden Wand (Kantenrauschen, Lücken an Ecken)
+  CANYON_M: 0.3, // zwei gerade parallele Striche bis zu diesem Abstand (Meter) sind die beiden Seiten einer Wand: dazwischen wird Wand
+  CANYON_MAX: 16, // ... nie mehr als so viele Zellen (falscher Massstab ohne Tür)
+  CANYON_LINE: 3, // ... nur dünne Striche (Zellen); eine dicke Wand hat keine Schlucht
+  CANYON_LEN: 12, // ... beide Striche laufen mindestens so viele Zellen gerade (und mindestens doppelt so weit, wie die Schlucht breit ist)
+  MERGE_FILL: 0.85, // zwei Stücke, die sich berühren, werden eines, wenn ihr gemeinsames Rechteck mindestens so voll Wand ist ...
+  MERGE_JOG: 2, // ... höchstens so viele Zellen dicker wird als das dickere der beiden ...
+  MERGE_PASSES: 6, // ... und keine Öffnung schneidet; so viele Durchgänge höchstens
 };
 
 const median = (list) => {
@@ -169,6 +182,153 @@ function outside(wall, gw, gh) {
   return out;
 }
 
+// Summen über Rechtecke (Summentabelle einer Maske): Zahl der gesetzten Zellen in [x0, x1) × [y0, y1)
+function sums(m, gw, gh) {
+  const W = gw + 1, s = new Int32Array(W * (gh + 1));
+  for (let y = 0; y < gh; y += 1) {
+    let row = 0;
+    for (let x = 0; x < gw; x += 1) {
+      row += m[y * gw + x] ? 1 : 0;
+      s[(y + 1) * W + x + 1] = s[y * W + x + 1] + row;
+    }
+  }
+  return (x0, y0, x1, y1) => s[y1 * W + x1] - s[y0 * W + x1] - s[y1 * W + x0] + s[y0 * W + x0];
+}
+
+// Länge des geraden Laufs durch jede Wandzelle, waagrecht (h) und senkrecht (v)
+function runsOf(m, gw, gh) {
+  const h = new Uint16Array(gw * gh), v = new Uint16Array(gw * gh);
+  const scan = (len, at, put) => {
+    let run = 0;
+    for (let k = 0; k <= len; k += 1) {
+      if (k < len && at(k)) { run += 1; continue; }
+      for (let j = k - run; j < k; j += 1) put(j, Math.min(run, 65535));
+      run = 0;
+    }
+  };
+  for (let y = 0; y < gh; y += 1) scan(gw, (x) => m[y * gw + x], (x, r) => { h[y * gw + x] = r; });
+  for (let x = 0; x < gw; x += 1) scan(gh, (y) => m[y * gw + x], (y, r) => { v[y * gw + x] = r; });
+  return { h, v };
+}
+
+// Kerben und Schluchten füllen (2.21.0, Wunsch des Nutzers 2026-12-16: "wenn sich ein Raum in einer Schlucht befindet, ist die Chance gross, dass
+// das eine Mauer ist"). Ein freier Lauf in einer Zeile oder Spalte zwischen zwei Wandzellen wird Wand, wenn er höchstens NOTCH Zellen lang ist
+// (Rauschen an der Kante, Lücke an einer Ecke) oder wenn er zwischen zwei dünnen, geraden, parallelen Strichen liegt, die mindestens CANYON_LEN
+// Zellen weit laufen (eine Wand als Doppellinie im CAD-Plan: bisher zwei hauchdünne Wände). Nie eine Zelle einer Öffnung (`hole`); eine Treppe
+// (dritter Strich im gleichen Abstand daneben) ist keine Schlucht. Ergebnis: das Raster, aus dem die Quader werden; die Öffnungen bleiben, wie sie sind
+function solidify(open, hole, gw, gh, canyon, o) {
+  const out = open.slice();
+  const { h, v } = runsOf(open, gw, gh);
+  // Lauf in einer Zeile (dx = 1) oder Spalte: `along` ist der Lauf quer dazu (der Strich), `thick` seine Dicke in Richtung des Laufs
+  const scan = (len, idx, along, thick) => {
+    const lineAt = (k, need) => k >= 0 && k < len && open[idx(k)] && thick[idx(k)] <= o.CANYON_LINE && along[idx(k)] >= need;
+    // Der nächste freie Lauf hinter einem Strich und der Strich danach: gleich weit weg = Treppe oder Schraffur
+    const periodic = (k, dir, gap, need) => {
+      let j = k;
+      while (j >= 0 && j < len && open[idx(j)]) j += dir;
+      let n = 0;
+      while (j >= 0 && j < len && !open[idx(j)] && n <= gap + 2) { j += dir; n += 1; }
+      return Math.abs(n - gap) <= 2 && lineAt(j, need);
+    };
+    let k = 0;
+    while (k < len) {
+      if (open[idx(k)]) { k += 1; continue; }
+      const a = k;
+      while (k < len && !open[idx(k)]) k += 1;
+      const b = k - 1, gap = b - a + 1;
+      if (a === 0 || k >= len || gap > Math.max(o.NOTCH, canyon)) continue;
+      let fill = gap <= o.NOTCH;
+      if (!fill) {
+        const need = Math.max(o.CANYON_LEN, 2 * gap);
+        fill = lineAt(a - 1, need) && lineAt(k, need) && !periodic(a - 1, -1, gap, need) && !periodic(k, 1, gap, need);
+      }
+      if (!fill) continue;
+      let clear = true;
+      for (let j = a; j <= b && clear; j += 1) if (hole[idx(j)]) clear = false;
+      if (clear) for (let j = a; j <= b; j += 1) out[idx(j)] = 1;
+    }
+  };
+  for (let y = 0; y < gh; y += 1) scan(gw, (x) => y * gw + x, v, h);
+  for (let x = 0; x < gw; x += 1) scan(gh, (y) => y * gw + x, h, v);
+  return out;
+}
+
+// Stücke verschmelzen (2.21.0, Wunsch des Nutzers 2026-12-16: "kleine Elemente bei Mauern werden oft als einzelne Elemente erkannt"): ein leicht
+// schräger oder kantengeglätteter Plan zerfällt in Stufen und dünne Streifen entlang der Wand. Zwei Stücke, die sich berühren, werden eines, wenn ihr
+// gemeinsames Rechteck mindestens MERGE_FILL voll Wand ist, höchstens MERGE_JOG dicker als das dickere und keine Zelle einer Öffnung enthält. Ein
+// drittes Stück im Rechteck geht mit, wenn es ganz darin liegt, sonst bleibt alles. Ein gebogener Zug (Gebüsch, schräge Wand) bleibt in Stufen: dort
+// ist das gemeinsame Rechteck halb leer. Rechtecke in Zellen { x, y, w, h }
+function fuse(rects, solid, hole, gw, gh, o) {
+  const fillOf = sums(solid, gw, gh), holeOf = sums(hole, gw, gh);
+  const list = rects.map((r) => ({ ...r }));
+  const alive = list.map(() => true);
+  const owner = new Int32Array(gw * gh).fill(-1);
+  const own = (r, i) => { for (let y = r.y; y < r.y + r.h; y += 1) for (let x = r.x; x < r.x + r.w; x += 1) owner[y * gw + x] = i; };
+  list.forEach((r, i) => own(r, i));
+  const thin = (r) => Math.min(r.w, r.h);
+  const tryMerge = (i, j) => {
+    const a = list[i], b = list[j];
+    const x0 = Math.min(a.x, b.x), y0 = Math.min(a.y, b.y), x1 = Math.max(a.x + a.w, b.x + b.w), y1 = Math.max(a.y + a.h, b.y + b.h);
+    const u = { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+    if (thin(u) > Math.max(thin(a), thin(b)) + o.MERGE_JOG) return false;
+    if (fillOf(x0, y0, x1, y1) < o.MERGE_FILL * u.w * u.h || holeOf(x0, y0, x1, y1) > 0) return false;
+    // Andere Stücke im gemeinsamen Rechteck: nur ganz darin liegende gehen mit
+    const inner = new Set();
+    for (let y = y0; y < y1; y += 1) {
+      for (let x = x0; x < x1; x += 1) {
+        const k = owner[y * gw + x];
+        if (k < 0 || k === i || k === j || inner.has(k)) continue;
+        const c = list[k];
+        if (c.x < x0 || c.y < y0 || c.x + c.w > x1 || c.y + c.h > y1) return false;
+        inner.add(k);
+      }
+    }
+    list[i] = u;
+    for (const k of [j, ...inner]) alive[k] = false;
+    own(u, i);
+    return true;
+  };
+  for (let pass = 0; pass < o.MERGE_PASSES; pass += 1) {
+    let changed = false;
+    const order = list.map((r, i) => i).filter((i) => alive[i]).sort((p, q) => list[q].w * list[q].h - list[p].w * list[p].h);
+    for (const i of order) {
+      if (!alive[i]) continue;
+      // Nachbarn: Stücke direkt an den vier Seiten
+      let again = true;
+      while (again) {
+        again = false;
+        const r = list[i];
+        const near = new Set();
+        const look = (x, y) => {
+          if (x < 0 || y < 0 || x >= gw || y >= gh) return;
+          const k = owner[y * gw + x];
+          if (k >= 0 && k !== i && alive[k]) near.add(k);
+        };
+        for (let x = r.x; x < r.x + r.w; x += 1) { look(x, r.y - 1); look(x, r.y + r.h); }
+        for (let y = r.y; y < r.y + r.h; y += 1) { look(r.x - 1, y); look(r.x + r.w, y); }
+        for (const k of near) {
+          if (alive[k] && tryMerge(i, k)) { changed = true; again = true; break; }
+        }
+      }
+    }
+    if (!changed) break;
+  }
+  // Nasen: ein Stück, das in keiner Richtung länger ist als NOTCH und nur an einem einzigen anderen hängt (meist eine Zelle an der Laibung neben
+  // einer Öffnung, die nicht verschmelzen darf), fällt weg. Ein Stück, das zwei andere verbindet, bleibt (sonst klaffte die Ecke)
+  const rest = list.filter((r, i) => alive[i]);
+  const touch = (a, b) => a.x <= b.x + b.w && b.x <= a.x + a.w && a.y <= b.y + b.h && b.y <= a.y + a.h;
+  // `n`: so viele Zellen des Rechtecks sind wirklich Wand (ein verschmolzenes Stück schliesst ein paar leere ein; chainLength rechnet damit)
+  return rest.filter((r) => Math.max(r.w, r.h) > o.NOTCH || rest.filter((q) => q !== r && touch(r, q)).length !== 1)
+    .map((r) => ({ ...r, n: fillOf(r.x, r.y, r.x + r.w, r.y + r.h) }));
+}
+
+// Massstab: eine Tür ist im Mittel 0,9 m breit; ohne Tür ist der Plan PLAN_M breit. Nie ein Plan unter MIN_M oder über MAX_M
+function scaleFrom(doors, o) {
+  const widths = doors.map((d) => d.r).filter((r) => r > 0);
+  const mpu = widths.length ? o.DOOR / median(widths) : o.PLAN_M / 1000;
+  return { mpu: Math.min(o.MAX_M / 1000, Math.max(o.MIN_M / 1000, mpu)), n: widths.length };
+}
+
 // Modell aus dem Wandraster (planrooms.wallGrid): Wandstücke und Öffnungen in Planeinheiten, Massstab in Metern je Planeinheit.
 // Öffnung = geschlossen, aber nicht Wand. Ihre Art: eine erkannte Tür, deren Lücke dort liegt; sonst Glaslinien darin oder eine Lücke in der
 // Aussenwand (Fenster); sonst Durchgang. Was falsch erkannt ist, korrigiert der Nutzer im Editor (applyFixes).
@@ -240,12 +400,13 @@ export function detectModel(grid, o = M3) {
     const inn = horiz ? [0, inSign] : [inSign, 0];
     openings.push({ ...box, horiz, inn, auto: kind, kind, len: L * C, ...(door ? { hinge: { x: door.x, y: door.y, ux: door.ux, uy: door.uy, nx: door.nx, ny: door.ny, r: door.r } } : {}) });
   }
-  const pieces = mesh(open, gw, gh, 2 * t).map((r) => ({ x0: r.x * C, y0: r.y * C, x1: (r.x + r.w) * C, y1: (r.y + r.h) * C }));
-  // Massstab: eine Tür ist im Mittel 0,9 m breit; ohne Tür ist der Plan PLAN_M breit. Nie ein Plan unter MIN_M oder über MAX_M
-  const widths = doors.map((d) => d.r).filter((r) => r > 0);
-  let mpu = widths.length ? o.DOOR / median(widths) : o.PLAN_M / 1000;
-  mpu = Math.min(o.MAX_M / 1000, Math.max(o.MIN_M / 1000, mpu));
-  return { pieces, openings, mpu, doors: widths.length, thick: t * C };
+  const { mpu, n: doorCount } = scaleFrom(doors, o);
+  // Wände zusammenschmelzen (2.21.0): Kerben und Schluchten füllen, dann Stufen und Streifen verschmelzen; Öffnungen (`mask`) bleiben frei
+  const canyon = Math.min(o.CANYON_MAX, Math.floor(o.CANYON_M / (mpu * C)));
+  const solid = solidify(open, mask, gw, gh, canyon, o);
+  // `a`: Wandfläche des Stücks in Planeinheiten im Quadrat (höchstens die Fläche des Rechtecks)
+  const pieces = fuse(mesh(solid, gw, gh, 2 * t), solid, mask, gw, gh, o).map((r) => ({ x0: r.x * C, y0: r.y * C, x1: (r.x + r.w) * C, y1: (r.y + r.h) * C, a: r.n * C * C }));
+  return { pieces, openings, mpu, doors: doorCount, thick: t * C };
 }
 
 const inBox = (r, x, y, pad) => x >= r.x0 - pad && x <= r.x1 + pad && y >= r.y0 - pad && y <= r.y1 + pad;
@@ -309,7 +470,8 @@ export const chainOf = (model, i) => {
 // Länge eines Zugs in Metern: Fläche durch Dicke (die Stücke einer dicken Kurve liegen quer übereinander, die Summe ihrer Längen wäre viel zu gross)
 export function chainLength(model, list) {
   const P = list.map((i) => model.pieces[i]);
-  const area = P.reduce((s, p) => s + (p.x1 - p.x0) * (p.y1 - p.y0), 0);
+  // Gezählt wird die Wand, nicht das Rechteck (2.21.0: ein verschmolzenes Stück schliesst ein paar leere Zellen ein), die Dicke aus der Erkennung
+  const area = P.reduce((s, p) => s + (p.a ?? (p.x1 - p.x0) * (p.y1 - p.y0)), 0);
   const thick = Math.max(1, median(P.map((p) => Math.min(p.x1 - p.x0, p.y1 - p.y0))), model.thick || 1);
   return (area / thick) * model.mpu;
 }

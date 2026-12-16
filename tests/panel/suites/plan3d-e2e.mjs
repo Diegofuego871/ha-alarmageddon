@@ -156,6 +156,51 @@ const kinds = (m) => m.openings.map((o) => o.kind).sort().join(",");
   check("Kern 2.3 Kegel und Lache: Dreiecke (je drei Ecken mit Höhe)", M.cone(10, 10, 100, 50).length % 9 === 0 && M.disc(10, 10, 1, 20).length % 9 === 0 && M.disc(10, 10, 1, 20, 10).length % 9 === 0);
 }
 
+// ----- Teil 1h: Zusammenschmelzen (2.21.0, Wunsch des Nutzers 2026-12-16: kleine Teile an Mauern verschmelzen, "Schlucht" = Wand) -----
+{
+  const off = { ...M.M3, NOTCH: 0, CANYON_M: 0, MERGE_FILL: 2 }; // so rechnete die Erkennung bis 2.20.0
+  const small = (m) => m.pieces.filter((q) => Math.max(q.x1 - q.x0, q.y1 - q.y0) < 14).length;
+  for (const name of ["userLike", "cadDouble", "userDoors", "lineArcs", "garden", "scanned"]) {
+    const p = P[name](2);
+    for (const thin of [false, true]) {
+      const g = wallGrid(p.img, p.W, p.H, thin ? { ...ROOMS, LONG: M.M3.THIN_LONG } : ROOMS);
+      const a = M.detectModel(g, off), b = M.detectModel(g);
+      check(`Kern 2.21 ${name}${thin ? " (dünne Linien)" : ""}: Öffnungen und Massstab bleiben genau gleich, nie mehr Stücke`, J(a.openings) === J(b.openings) && a.mpu === b.mpu && a.doors === b.doors && b.pieces.length <= a.pieces.length, `${a.pieces.length} → ${b.pieces.length}`);
+      check(`Kern 2.21 ${name}${thin ? " (dünne Linien)" : ""}: jedes Stück kennt seine Wandfläche (höchstens das Rechteck, mindestens 85 %)`, b.pieces.every((q) => q.a <= (q.x1 - q.x0) * (q.y1 - q.y0) && q.a >= 0.85 * (q.x1 - q.x0) * (q.y1 - q.y0) - 1e-9));
+    }
+  }
+  // Ein leicht schräger, verrauschter Plan (wie ein exportiertes Bild): bisher zerfiel er in Stufen und Streifen entlang der Wände
+  const sc = P.scanned(2), gs = wallGrid(sc.img, sc.W, sc.H);
+  const s0 = M.detectModel(gs, off), s1 = M.detectModel(gs);
+  check("Kern 2.21 schräger Plan: höchstens halb so viele Stücke, kaum noch Splitter", s1.pieces.length * 2 <= s0.pieces.length && small(s1) * 2 <= small(s0) && small(s1) <= 25, `${s0.pieces.length}/${small(s0)} → ${s1.pieces.length}/${small(s1)}`);
+  // CAD-Plan mit Doppellinien: die Schlucht zwischen den beiden Linien ist Wand, keine zwei hauchdünnen Wände mehr
+  const cd = P.cadDouble(2), c1 = M.detectModel(wallGrid(cd.img, cd.W, cd.H));
+  // Zwei dünne parallele Stücke höchstens 20 Einheiten auseinander, die sich auf 100 Einheiten überdecken, wären eine Wand aus zwei Linien
+  const pairs = (m) => {
+    const T = m.pieces.filter((q) => Math.min(q.x1 - q.x0, q.y1 - q.y0) <= 4);
+    let n = 0;
+    for (const a of T) for (const b of T) {
+      if (a === b) continue;
+      const h = a.x1 - a.x0 > a.y1 - a.y0;
+      if (h !== b.x1 - b.x0 > b.y1 - b.y0) continue;
+      const over = h ? Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0) : Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0);
+      const gap = h ? b.y0 - a.y1 : b.x0 - a.x1;
+      if (over >= 100 && gap > 0 && gap <= 20) n += 1;
+    }
+    return n;
+  };
+  const c0 = M.detectModel(wallGrid(cd.img, cd.W, cd.H), off);
+  check("Kern 2.21 Doppellinien: keine Wand mehr aus zwei hauchdünnen Linien, die Aussenwand oben ist ein Quader über beide Linien", pairs(c0) >= 8 && pairs(c1) === 0 && c1.pieces.some((q) => q.x1 - q.x0 > 400 && q.y1 - q.y0 >= 14), `${pairs(c0)} → ${pairs(c1)} Paare, ${c0.pieces.length} → ${c1.pieces.length} Stücke`);
+  check("Kern 2.21 sauberer Plan: keine Nase an einer Laibung mehr (Stück von höchstens 4 Einheiten)", ["userLike", "userDoors", "lineArcs"].every((n) => { const p = P[n](2); return M.detectModel(wallGrid(p.img, p.W, p.H)).pieces.every((q) => Math.max(q.x1 - q.x0, q.y1 - q.y0) > 4); }));
+  // Treppe aus parallelen Strichen im gleichen Abstand ist keine Schlucht: jede Stufe bleibt ein eigener Strich
+  const st = P.stairLines(2), m1 = M.detectModel(wallGrid(st.img, st.W, st.H));
+  const inStair = m1.pieces.filter((q) => q.x0 >= 395 && q.x1 <= 605 && q.y0 >= 295 && q.y1 <= 505);
+  const treads = inStair.filter((q) => q.x1 - q.x0 > 100);
+  check("Kern 2.21 Treppe: die Stufen werden nie zu einem Block", treads.length >= 8 && treads.every((q) => q.y1 - q.y0 <= 6) && inStair.every((q) => q.x1 - q.x0 <= 6 || q.y1 - q.y0 <= 6), J(inStair.map((q) => [q.x0, q.y0, q.x1, q.y1])));
+  // Die Doppellinien-Wand daneben wird trotzdem eine Wand
+  check("Kern 2.21 Treppe: die Wand aus zwei Linien daneben wird ein Quader", m1.pieces.some((q) => q.x0 <= 102 && q.x1 >= 118 && q.y1 - q.y0 > 300), J(m1.pieces.filter((q) => q.x0 < 130)));
+}
+
 // ----- Teil 1d: Zuschneiden (2.6.0, Wunsch des Nutzers 2026-12-11) -----
 {
   const H = 700;
@@ -755,6 +800,36 @@ for (const mobile of [false, true]) {
   check(`${tag}: "3D-Modell bearbeiten" rechtsbündig (2.17.1), halb so breit (oder so breit wie sein Text)`, Math.abs(ob.r) < 1 && ob.w > 0.45 && ob.w < (mobile ? 0.52 : 0.8) && ob.fits, J(ob));
   // 2.17.0 (Wunsch des Nutzers 2026-12-14): "3D-Modell bearbeiten" steht über der Vorschau, direkt unter den Angaben zum Massstab
   check(`${tag}: "3D-Modell bearbeiten" steht über der Vorschau`, await s.ev("const b=r.querySelector('[data-pe=m3-open]').getBoundingClientRect(), v=r.querySelector('[data-pe-m3prev]').getBoundingClientRect(), sc=r.querySelector('.ag-pl-m3scale').getBoundingClientRect(); return b.bottom <= v.top && b.top >= sc.bottom"));
+  // ----- "Neu erkennen" (2.21.0, Wunsch des Nutzers 2026-12-16): links neben "Bearbeiten", Rückfrage, alle Korrekturen weg, Einstellungen bleiben -----
+  const rb = await s.ev(`const b=r.querySelector('[data-pe=m3-redetect]'), o=r.querySelector('[data-pe=m3-open]'), c=r.querySelector('#ag-planedit [data-pe-part=model3d] .ag-card'); if (!b) return null;
+    const x=b.getBoundingClientRect(), y=o.getBoundingClientRect(), k=c.getBoundingClientRect();
+    return { off: b.disabled, title: b.title, label: b.getAttribute('aria-label'), text: b.textContent.trim(), same: Math.abs(x.width - y.width) < 1.5, row: Math.abs(x.top - y.top) < 1, left: x.right <= y.left, inside: x.left >= k.left && y.right <= k.right, fits: b.scrollWidth <= Math.ceil(x.width) + 1 && o.scrollWidth <= Math.ceil(y.width) + 1 }`);
+  check(`${tag}: "Neu erkennen" steht links neben "Bearbeiten", gleich breit, in einer Zeile, ganz lesbar`, rb && rb.text === "Neu erkennen" && rb.label === "3D-Modell neu erkennen" && rb.same && rb.row && rb.left && rb.inside && rb.fits, J(rb));
+  check(`${tag}: ohne Korrektur ist "Neu erkennen" gesperrt und nennt den Grund`, rb && rb.off && /keine Korrekturen/.test(rb.title), J(rb));
+  // Korrekturen und Einstellungen in den Entwurf, dann neu erkennen
+  const fixes = { hide: [[200, 200]], kinds: [[300, 300, "window"]], heights: [[250, 250, 120]], walls: [[100, 100, 200, 100, 8]], blocks: [[120, 120]], links: [["binary_sensor.haustuer", 310, 232]], thin: true, areas: [[10, 10, 50, 50]], scale: [0, 0, 100, 0, 300], ops: [[400, 400, 450, 410, "door"]], flips: [[300, 300, 1]], cuts: [[600, 600, 650, 650]] };
+  await s.ev(`const p=r.host.planEdit; p._m3edit(p.floor(), (m) => Object.assign(m, ${J(fixes)}, { crop: [0, 0, 1000, 700] })); p.render(); return 1`);
+  const rdBefore = await s.ev("return JSON.stringify(r.host.planEdit.floor().model)");
+  check(`${tag}: mit Korrekturen ist "Neu erkennen" frei`, await s.waitFor("return r.querySelector('[data-pe=m3-redetect]')?.disabled === false", 4000));
+  await s.tap('[data-pe="m3-redetect"]');
+  const ask = await s.waitFor("const d=r.querySelector('#ag-confirm[open]'); return d && /3D-Modell neu erkennen\\?/.test(d.textContent) && /Korrekturen dieses Stockwerks gehen verloren/.test(d.textContent) && /Wandhöhe, Zuschnitt und Blickwinkel bleiben/.test(d.textContent)", 4000);
+  check(`${tag}: "Neu erkennen" fragt zuerst und sagt, was verloren geht und was bleibt`, ask);
+  await s.tap('#ag-confirm [data-c="no"]');
+  await s.waitFor("return !r.querySelector('#ag-confirm[open]')", 4000);
+  check(`${tag}: "Abbrechen" ändert nichts`, (await s.ev("return JSON.stringify(r.host.planEdit.floor().model)")) === rdBefore);
+  await s.tap('[data-pe="m3-redetect"]');
+  await s.waitFor("return !!r.querySelector('#ag-confirm[open]')", 4000);
+  await s.tap('#ag-confirm [data-c="yes"]');
+  await s.waitFor("const m=r.host.planEdit.floor().model; return !r.querySelector('#ag-confirm[open]') && !('hide' in m)", 4000);
+  const rdAfter = await s.ev("return r.host.planEdit.floor().model");
+  const fixKeys = Object.keys(fixes);
+  check(`${tag}: "Neu erkennen" nimmt alle Korrekturen weg; Schalter, Wandhöhe, Zuschnitt und Blickwinkel bleiben`, rdAfter && fixKeys.every((k) => !(k in rdAfter)) && rdAfter.on === true && rdAfter.h === 280 && J(rdAfter.crop) === J([0, 0, 1000, 700]) && J(rdAfter.cam) === J(JSON.parse(rdBefore).cam), J(rdAfter));
+  check(`${tag}: danach ist der Knopf wieder gesperrt, das Modell wird neu gerechnet`, await s.waitFor("return r.querySelector('[data-pe=m3-redetect]')?.disabled === true && !!r.querySelector('[data-pe-m3prev] canvas')", 8000));
+  await s.tap('#ag-planedit [data-pe="undo"]');
+  check(`${tag}: "Rückgängig" holt die Korrekturen zurück (gespeichert wird erst mit "Speichern")`, (await s.ev("return JSON.stringify(r.host.planEdit.floor().model)")) === rdBefore);
+  // Wieder wie vorher: ohne Korrekturen und Zuschnitt
+  await s.ev(`const p=r.host.planEdit; p._m3edit(p.floor(), (m) => { for (const k of ${J(fixKeys)}) delete m[k]; delete m.crop; }); p.render(); return 1`);
+  await s.waitFor("return !!r.querySelector('[data-pe-m3prev] canvas')", 8000);
   // 2.13.0 (Wunsch des Nutzers 2026-12-12): unter der Fläche "2D | 3D"; in 3D steht statt der Zoom-Leiste nur "Ansicht als Standard festlegen" und legt den Blickwinkel fest
   check(`${tag}: Editor: unter der Fläche die Reiterleiste "2D | 3D"`, await s.ev("return !!r.querySelector('#ag-planedit [data-seg=pedim]') && r.querySelector('#ag-planedit [data-pe=dim].on').dataset.v === '2d'"));
   await s.tap('#ag-planedit [data-pe="dim"][data-v="3d"]');

@@ -2838,12 +2838,34 @@ export class PlanEditUi {
             <span class="ag-pl-imgnum"><input type="number" inputmode="decimal" data-pe="m3-h" min="${p3.WALL_H_MIN / 100}" max="${p3.WALL_H_MAX / 100}" step="0.05" value="${wallM}" aria-label="${t("pl3dWallH")}"><small aria-hidden="true">m</small></span></div>
           <div class="ag-pl-m3stats" data-pe-part="m3stats">${t("pl3dStats", { walls: st.walls, doors: st.doors, windows: st.windows, passes: st.passes })} · ${t("pl3dHidden", { count: st.hidden })} · ${t("p3DrawnCount", { count: st.drawn })}</div>
           <p class="ag-t2 ag-small ag-pl-m3scale">${t(geo.scaled ? "pl3dScaleManual" : geo.doors ? "pl3dScale" : "pl3dScaleNone", { m: (1000 * geo.mpu).toFixed(1).replace(".", this.host._lang === "de" ? "," : ".") })}</p>
-          <div class="ag-p3-open"><button class="ag-btn primary ag-p3-openbtn" data-pe="m3-open" title="${t("p3Open")}" aria-label="${t("p3Open")}">${ic("pencil", 18)}${t(this.host.hasAttribute("narrow") ? "p3OpenShort" : "p3Open")}</button><p class="ag-t2 ag-small">${t("p3OpenHint")}</p></div>
+          <div class="ag-p3-open"><div class="ag-p3-openrow">${this._redetectBtn(m)}<button class="ag-btn primary ag-p3-openbtn" data-pe="m3-open" title="${t("p3Open")}" aria-label="${t("p3Open")}">${ic("pencil", 18)}${t(this.host.hasAttribute("narrow") ? "p3OpenShort" : "p3Open")}</button></div><p class="ag-t2 ag-small">${t("p3OpenHint")}</p></div>
           ${/* "3D-Modell bearbeiten" steht über der Vorschau (2.17.0, Wunsch des Nutzers 2026-12-14: unter der Vorschau ging er unter) */ ""}${this.d3 ? "" : chapter(this._t("pl3dPreview"), `<div class="ag-pl-m3prev" data-pe-m3prev></div>`, this._t("pl3dStdHint"))}`;
       }
     }
     return `<section class="ag-chap ag-pl-chap" data-pe-part="model3d"><h3 class="ag-chap-t">${t("pl3dTitle")}</h3><p class="ag-chap-h">${t("pl3dHint")}</p>
       <div class="ag-card ag-pl-box">${head}${body}</div></section>`;
+  }
+
+  // "Neu erkennen" (2.21.0, Wunsch des Nutzers 2026-12-16): links neben "Bearbeiten", gleich breit; ohne Korrektur gesperrt mit Grund
+  _redetectBtn(m) {
+    const t = (k) => esc(this._t(k));
+    const any = (this.host.plan.p3?.FIX_KEYS || []).some((k) => k in m);
+    const tip = any ? t("p3Redetect") : t("p3RedetectNone");
+    return `<button class="ag-btn ag-p3-redetect" data-pe="m3-redetect" title="${tip}" aria-label="${t("p3Redetect")}"${any ? "" : " disabled"}>${ic("refresh", 18)}${t("p3RedetectShort")}</button>`;
+  }
+
+  // Das Modell wieder ganz automatisch: alle Korrekturen weg (ein Schritt für "Rückgängig", gespeichert erst mit "Speichern"); Schalter,
+  // Wandhöhe, Zuschnitt und Blickwinkel bleiben. Vorher eine Rückfrage, die genau sagt, was verloren geht
+  async _redetect(f) {
+    const fixes = this.host.plan.p3?.FIX_KEYS || [];
+    if (!f?.model?.on || !fixes.some((k) => k in f.model)) return;
+    const ok = await this.host._confirm(this._t("p3RedetectTitle"), this._t("p3RedetectText"), this._t("p3RedetectOk"), true, "refresh");
+    if (!ok || !this.active) return;
+    const g = this.floor();
+    if (!g || g.id !== f.id) return;
+    this._m3edit(g, (m) => { for (const k of fixes) delete m[k]; });
+    this.host.plan.forgetGeo?.(g);
+    this.render();
   }
 
   // Nach dem Zeichnen: Vorschau (bleibende Zeichenfläche) und flache Karte
@@ -3663,6 +3685,9 @@ export class PlanEditUi {
         return true;
       case "m3-open":
         if (f?.model?.on) this.host.plan3dEdit.open(f.id);
+        return true;
+      case "m3-redetect":
+        this._redetect(f);
         return true;
       // "Blickwinkel übernehmen" gibt es seit 2.12.1 nicht mehr (Wunsch des Nutzers 2026-12-12: "brauche ich nicht"); ein gespeicherter
       // Blickwinkel des Stockwerks (model.cam) gilt weiter, gemerkt wird mit dem Schloss der Ansicht je Gerät

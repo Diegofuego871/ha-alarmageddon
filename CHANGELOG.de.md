@@ -7,6 +7,17 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [2.21.0] - 2026-12-16
+
+### Hinzugefügt
+
+- **"Neu erkennen" für das 3D-Modell** (Wunsch des Nutzers): im Plan-Editor, Reiter "Planbild", Kapitel "3D-Modell", links neben "3D-Modell bearbeiten". Nach einer Rückfrage, die genau nennt, was wegfällt, nimmt er alle Korrekturen des Stockwerks weg (ausgeblendete und gezeichnete Wände, Höhen, Blöcke, Arten und von Hand gesetzte Öffnungen, Ausschnitte, Verknüpfungen mit Sensoren, Massstab von Hand und "Auch dünne Linien"), und das Modell wird neu erkannt; Wandhöhe, Zuschnitt und Blickwinkel bleiben. Ein Schritt für "Rückgängig", gespeichert erst mit "Speichern". Gesperrt, solange es nichts zurückzusetzen gibt.
+
+### Geändert
+
+- **3D-Modell: kleine Teile an Wänden verschmelzen** (Wunsch des Nutzers). Die Erkennung füllt Kerben und schmale Spalten in einer Wand, macht aus einer Wand aus zwei parallelen Linien (CAD-Plan) einen Quader statt zweier hauchdünner Wände und verschmilzt Stufen und Streifen entlang einer leicht schrägen oder kantengeglätteten Wand zu grösseren Stücken; einzelne Nasen neben einer Tür oder einem Fenster fallen weg. Eine Treppe aus Strichen im gleichen Abstand und ein gebogenes Gebüsch behalten ihre Form; Türen, Fenster, Durchgänge und der Massstab bleiben genau wie bisher. Auf den Testplänen hat ein schräger Plan rund 60 % weniger Stücke, ein CAD-Plan rund 70 % weniger.
+- **Eine Korrektur auf einem früheren Splitter gilt jetzt für das ganze Stück, in dem er aufgegangen ist.** Korrekturen sind Punkte auf dem Planbild; ein Punkt, der einen kleinen Splitter ausblendete oder erhöhte, blendet jetzt die Wand aus, zu der der Splitter gehört, oder erhöht sie. Fehlt nach dem Update eine Wand, blende sie in "3D-Modell bearbeiten" wieder ein oder nimm "Neu erkennen".
+
 ## [2.20.0] - 2026-12-15
 
 Enthält die Änderungen aus 2.19.1.
@@ -4445,6 +4456,7 @@ Erste Vorabversion: der Kern der Alarmanlage mit Unterstützung für Apple HomeK
 - **Neustart:** Zustand, Verzögerungen und Alarm laufen nach einem Neustart oder beim Ändern der Optionen weiter. Eine Eingangsverzögerung, die während des Neustarts abgelaufen ist, wird zum Alarm. Ein Sensor, der aus "nicht verfügbar" als offen zurückkommt, löst nicht aus.
 - **Sprachen:** Englisch und Deutsch.
 
+[2.21.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.21.0
 [2.20.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.20.0
 [2.19.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.19.0
 [2.18.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.18.1

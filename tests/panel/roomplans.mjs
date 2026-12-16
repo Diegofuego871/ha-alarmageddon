@@ -191,3 +191,29 @@ export function garden(nat = 2) {
   c.arc(520, 1800, 1200, -Math.PI / 2 - 0.42, -Math.PI / 2 + 0.36, 9, 70); // Gebüsch
   return { img: c.img(), W, H };
 }
+// Leicht schräg und verrauscht (2.21.0, Wunsch des Nutzers 2026-12-16: kleine Teile an Mauern verschmolzen nicht): der Plan wie `userLike`, um 0,7 Grad
+// gedreht, mit Rauschen (fester Startwert); so sieht ein exportiertes oder gescanntes Bild aus
+export function scanned(nat = 2) {
+  const p = userLike(nat), { img } = p, out = new Uint8Array(img.data.length);
+  const a = (0.7 * Math.PI) / 180, ca = Math.cos(a), sa = Math.sin(a), cx = img.w / 2, cy = img.h / 2;
+  let seed = 7;
+  const rnd = () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
+  const at = (x, y) => (x < 0 || y < 0 || x >= img.w || y >= img.h ? 255 : img.data[y * img.w + x]);
+  for (let y = 0; y < img.h; y += 1) for (let x = 0; x < img.w; x += 1) {
+    const sx = ca * (x - cx) + sa * (y - cy) + cx, sy = -sa * (x - cx) + ca * (y - cy) + cy;
+    const x0 = Math.floor(sx), y0 = Math.floor(sy), fx = sx - x0, fy = sy - y0;
+    const v = at(x0, y0) * (1 - fx) * (1 - fy) + at(x0 + 1, y0) * fx * (1 - fy) + at(x0, y0 + 1) * (1 - fx) * fy + at(x0 + 1, y0 + 1) * fx * fy + (rnd() - 0.5) * 36;
+    out[y * img.w + x] = Math.max(0, Math.min(255, Math.round(v)));
+  }
+  return { ...p, img: { ...img, data: out } };
+}
+// Treppe aus waagrechten Strichen im Abstand von 20 Einheiten neben einer Wand aus zwei Linien (2.21.0): die Stufen sind keine Schlucht, die Wand schon
+export function stairLines(nat = 2) {
+  const W = 1000, H = 800, c = canvas(W, H, nat, 255);
+  const L = (x0, y0, x1, y1) => c.line(x0, y0, x1, y1, 1.5, 20);
+  L(100, 100, 900, 100); L(100, 700, 900, 700); L(900, 100, 900, 700);
+  L(100, 100, 100, 700); L(116, 116, 116, 684); L(100, 116, 900, 116); L(116, 684, 900, 684); L(884, 116, 884, 684); // Doppellinien
+  for (let y = 300; y <= 500; y += 20) L(400, y, 600, y); // Stufen
+  L(400, 300, 400, 500); L(600, 300, 600, 500); // Wangen
+  return { img: c.img(), W, H, expect: 1 };
+}
