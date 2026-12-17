@@ -7,6 +7,12 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [2.25.0] - 2026-12-17
+
+### Hinzugefügt
+
+- **Esstisch mit sechs Stühlen** (Wunsch des Nutzers): ein neues Möbel unter "Einsetzen" › "Möbel". Ein Tipp stellt ihn mit 1,8 × 1,8 m hin: der Tisch in der Mitte, je drei Stühle mit Lehne an den Längsseiten. Verschieben, beliebig gross ziehen, drehen oder in ein anderes Möbel ändern wie bei den übrigen Möbeln; die Stühle passen sich der Grösse an. In 3D steht der Tisch auf vier Beinen, die Stühle haben Sitze aus Stoff und Lehnen aus Holz.
+
 ## [2.24.0] - 2026-12-17
 
 ### Hinzugefügt
@@ -4490,6 +4496,7 @@ Erste Vorabversion: der Kern der Alarmanlage mit Unterstützung für Apple HomeK
 - **Neustart:** Zustand, Verzögerungen und Alarm laufen nach einem Neustart oder beim Ändern der Optionen weiter. Eine Eingangsverzögerung, die während des Neustarts abgelaufen ist, wird zum Alarm. Ein Sensor, der aus "nicht verfügbar" als offen zurückkommt, löst nicht aus.
 - **Sprachen:** Englisch und Deutsch.
 
+[2.25.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.25.0
 [2.24.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.24.0
 [2.23.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.23.0
 [2.22.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.22.0

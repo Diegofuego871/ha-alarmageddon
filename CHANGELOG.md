@@ -7,6 +7,12 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.25.0] - 2026-12-17
+
+### Added
+
+- **Dining table with six chairs** (wish of the user): a new piece of furniture under "Insert" › "Furniture". A tap places it at 1.8 × 1.8 m: the table in the middle, three chairs with backrests on each long side. Move it, drag it to any size, turn it or change it into another piece like the other furniture; the chairs follow the size. In 3D the table stands on four legs, the chairs have fabric seats and wooden backrests.
+
 ## [2.24.0] - 2026-12-17
 
 ### Added
@@ -4490,6 +4496,7 @@ First pre-release: the alarm core with Apple HomeKit support. The graphical setu
 - **Restart:** state, delays and alarm continue after a restart or when the options change. An entry delay that ran out during the restart becomes an alarm. A sensor that comes back from "unavailable" as open does not trigger.
 - **Languages:** English and German.
 
+[2.25.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.25.0
 [2.24.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.24.0
 [2.23.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.23.0
 [2.22.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.22.0

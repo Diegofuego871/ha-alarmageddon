@@ -6,7 +6,7 @@
 
 // Wie auf dem Server (plans.MODEL_*; tests/test_plans.py vergleicht beide Seiten)
 export const KINDS = ["door", "window", "pass", "wall", "slide", "garage", "balcony", "windowfull"]; // seit 2.9.0 Schiebetür und Garagentor, seit 2.24.0 Balkontür und Fenster bodentief
-export const OP_KINDS = ["door", "window", "pass", "slide", "garage", "balcony", "windowfull", "stairup", "stairdown", "sofa", "table", "bed", "dresser", "wardrobe", "sideboard", "desk", "kitchen", "toilet", "basin"]; // von Hand gesetzte Öffnung: nie "wall"; Treppen seit 2.22.0, Möbel seit 2.23.0
+export const OP_KINDS = ["door", "window", "pass", "slide", "garage", "balcony", "windowfull", "stairup", "stairdown", "sofa", "table", "bed", "dresser", "wardrobe", "sideboard", "desk", "kitchen", "toilet", "basin", "dining"]; // von Hand gesetzte Öffnung: nie "wall"; Treppen seit 2.22.0, Möbel seit 2.23.0
 // Treppe (2.22.0, Wunsch des Nutzers 2026-12-17): gerade, nach oben oder nach unten; wird mit "Öffnung einsetzen" gesetzt, schneidet aber nie eine Wand
 export const STAIRS = ["stairup", "stairdown"];
 export const isStair = (k) => STAIRS.includes(k);
@@ -14,9 +14,9 @@ export const isStair = (k) => STAIRS.includes(k);
 export const isWindow = (k) => k === "window" || k === "windowfull";
 // Möbel (2.23.0, Wunsch des Nutzers 2026-12-17): mit "Einsetzen" gesetzt wie eine Öffnung, aber frei im Raum; Grösse und Lage beliebig, nie ein Schnitt
 // in eine Wand. Standardgrösse in Metern [entlang x, entlang y] beim Antippen
-export const FURNITURE = ["sofa", "table", "bed", "dresser", "wardrobe", "sideboard", "desk", "kitchen", "toilet", "basin"]; // seit 2.24.0 auch Sideboard, Pult, Küchenzeile, WC, Lavabo
+export const FURNITURE = ["sofa", "table", "bed", "dresser", "wardrobe", "sideboard", "desk", "kitchen", "toilet", "basin", "dining"]; // seit 2.24.0 auch Sideboard, Pult, Küchenzeile, WC, Lavabo, seit 2.25.0 Esstisch mit sechs Stühlen
 export const isFurniture = (k) => FURNITURE.includes(k);
-export const FURN_SIZE = { sofa: [2.0, 0.9], table: [1.6, 0.9], bed: [1.6, 2.0], dresser: [1.2, 0.5], wardrobe: [2.0, 0.6], sideboard: [1.8, 0.45], desk: [1.4, 0.7], kitchen: [2.4, 0.6], toilet: [0.4, 0.65], basin: [0.6, 0.45] };
+export const FURN_SIZE = { sofa: [2.0, 0.9], table: [1.6, 0.9], bed: [1.6, 2.0], dresser: [1.2, 0.5], wardrobe: [2.0, 0.6], sideboard: [1.8, 0.45], desk: [1.4, 0.7], kitchen: [2.4, 0.6], toilet: [0.4, 0.65], basin: [0.6, 0.45], dining: [1.8, 1.8] };
 // Frei im Raum: schneidet keine Wand, verschiebt sich in beide Richtungen
 export const isFree = (k) => isStair(k) || isFurniture(k);
 export const STAIR = { RISE_M: 0.18, MIN_STEPS: 3, MAX_STEPS: 24, WIDTH_M: 1.0 }; // Stufenhöhe, so viele Stufen höchstens, Breite einer neuen Treppe
@@ -1001,6 +1001,20 @@ function stairBoxes(op, h) {
   return out;
 }
 
+// Esstisch (2.25.0): Tisch in der Mitte der Tiefe, je drei Stühle an den Längsseiten. Stühle als [p0, p1, q0, q1, aussen (-1 an c0, 1 an c1)]
+// in Lauf (p) und Tiefe (q); dieselbe Teilung für Karte und 3D
+export function diningParts(a0, a1, c0, c1, m) {
+  const L = a1 - a0, D = c1 - c0;
+  const cd = Math.min(D * 0.26, m(0.5));
+  const w = Math.min(m(0.45), (L / 3) * 0.78);
+  const chairs = [];
+  for (let k = 0; k < 3; k += 1) {
+    const mid = a0 + ((k + 0.5) * L) / 3;
+    chairs.push([mid - w / 2, mid + w / 2, c0, c0 + cd * 0.9, -1], [mid - w / 2, mid + w / 2, c1 - cd * 0.9, c1, 1]);
+  }
+  return { cd, table: [c0 + cd, c1 - cd], chairs };
+}
+
 // Möbel (2.23.0) als Quader: Holz (Art BLOCK) oder Stoff (Art "fabric"), Höhen in Metern über h.u. Rücken eines Sofas und Front einer Kommode oder eines
 // Schranks liegen wie der Flügel einer Tür (hingeOf: `n` zeigt nach vorn), das Kopfende eines Betts am Anfang (`u`)
 function furnitureBoxes(op, h) {
@@ -1035,6 +1049,19 @@ function furnitureBoxes(op, h) {
       return [R(a0, a1, c0, c1, 0, Math.min(top, m(0.85)), BLOCK)];
     case "sideboard":
       return [R(a0, a1, c0, c1, 0, Math.min(top, m(0.75)), BLOCK)];
+    case "dining": {
+      // Esstisch mit sechs Stühlen (2.25.0, Wunsch des Nutzers 2026-12-17): Tisch in der Mitte, je drei Stühle an den Längsseiten, Lehne aussen
+      const { cd, table, chairs } = diningParts(a0, a1, c0, c1, m);
+      const [t0, t1] = table;
+      const lg = Math.min(m(0.06), L / 8, (t1 - t0) / 6);
+      const out = [R(a0, a1, t0, t1, m(0.71), m(0.75), BLOCK), ...[[a0, t0], [a1 - lg, t0], [a0, t1 - lg], [a1 - lg, t1 - lg]].map(([p, q]) => R(p, p + lg, q, q + lg, 0, m(0.71), BLOCK))];
+      const bk = Math.min(cd * 0.2, m(0.06));
+      for (const [p0, p1, q0, q1, outer] of chairs) {
+        out.push(R(p0, p1, q0, q1, 0, m(0.45), "fabric"));
+        out.push(outer < 0 ? R(p0, p1, q0, q0 + bk, m(0.45), m(0.9), BLOCK) : R(p0, p1, q1 - bk, q1, m(0.45), m(0.9), BLOCK));
+      }
+      return out;
+    }
     case "desk": {
       // Platte und zwei Wangen an den Enden
       const sp = Math.min(m(0.03), L / 8);

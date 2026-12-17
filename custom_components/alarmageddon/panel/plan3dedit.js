@@ -18,12 +18,12 @@ const HIT_PX = 10; // Toleranz beim Antippen (Bildschirmpunkte)
 const MARK_PX = 14;
 const ZOOM = [1, 10];
 const LIMIT = 200; // wie MAX_PLAN_MODEL_FIXES auf dem Server (je Liste)
-const KIND_ICON = { door: "door", window: "window", pass: "doorOpen", wall: "cube", slide: "flowSide", garage: "garage", none: "eyeOff", block: "block", stair: "stairs", stairup: "stairs", stairdown: "stairs", balcony: "doorGlass", windowfull: "windowFull", sofa: "sofa", table: "table", bed: "bed", dresser: "dresser", wardrobe: "wardrobe", sideboard: "sideboard", desk: "desk", kitchen: "kitchen", toilet: "toilet", basin: "basin" };
+const KIND_ICON = { door: "door", window: "window", pass: "doorOpen", wall: "cube", slide: "flowSide", garage: "garage", none: "eyeOff", block: "block", stair: "stairs", stairup: "stairs", stairdown: "stairs", balcony: "doorGlass", windowfull: "windowFull", sofa: "sofa", table: "table", bed: "bed", dresser: "dresser", wardrobe: "wardrobe", sideboard: "sideboard", desk: "desk", kitchen: "kitchen", toilet: "toilet", basin: "basin", dining: "dining" };
 // Farben der Öffnungen auf der Karte. Türen braun wie Holz (seit 2.16.0, Wunsch des Nutzers 2026-12-14: das frühere Grün war bei der Akzentfarbe
 // Grün nicht von den Wänden zu unterscheiden, die in der Akzentfarbe stehen); Braun kommt in keiner Akzentfarbe vor (common.js ACCENTS)
 export const MAP_COL = { door: "#9a5b2c", window: "#0097b2", pass: "#8a5cd6", slide: "#a1887f", garage: "#b26a00", block: "#e8c98f", stair: "#546e7a", fabric: "#8e9ab0", ceramic: "#f4f6f8", balcony: "#00796b", windowfull: "#0097b2" }; // Block: heller Holzton (2026-12-15); Treppe Schiefergrau (2.22.0); Stoff von Sofa und Bett (2.23.0)
 // Möbel auf der Karte (2.23.0): Holz oder Stoff, mit dunklerem Rand
-const FURN_FILL = { sofa: "fabric", bed: "fabric", table: "block", dresser: "block", wardrobe: "block", sideboard: "block", desk: "block", kitchen: "block", toilet: "ceramic", basin: "ceramic" };
+const FURN_FILL = { sofa: "fabric", bed: "fabric", table: "block", dresser: "block", wardrobe: "block", sideboard: "block", desk: "block", kitchen: "block", toilet: "ceramic", basin: "ceramic", dining: "block" };
 const FURN_EDGE = { fabric: "#56627a", block: "#7a5a36", ceramic: "#7d8899" };
 // Symbole der Sensoren auf der Karte (2.22.0, Mockup karte-oeffnungen-v1, Variante B): Pfade im Raster 24 × 24, nur feste Werte
 const MARK_GLYPH = { door: "M7 3h10v18H7z M14 12h.5", window: "M5 4h14v16H5z M12 4v16 M5 12h14", lock: "M7 11h10v9H7z M9 11V8a3 3 0 0 1 6 0v3" };
@@ -1169,7 +1169,12 @@ export class Plan3dEditUi {
     };
     g.strokeStyle = edge;
     g.setLineDash([]);
-    box(a0, a1, c0, c1, `${fill}8c`, 1.6 * px);
+    // Der Esstisch belegt nur einen Teil seines Platzes: dort nur ein feiner gestrichelter Umriss
+    if (op.kind === "dining") {
+      g.setLineDash([4 * px, 3 * px]);
+      box(a0, a1, c0, c1, null, 1 * px);
+      g.setLineDash([]);
+    } else box(a0, a1, c0, c1, `${fill}8c`, 1.6 * px);
     const u = 1 / (this.model()?.mpu || 0.015); // Planeinheiten je Meter
     if (op.kind === "sofa") {
       // Rücken hinten, Armlehnen an den Enden, Polster dazwischen
@@ -1200,6 +1205,15 @@ export class Plan3dEditUi {
       for (let k = 0; k < (two ? 2 : 1); k += 1) box(pa[0], pa[1], c0 + gap + k * (w + gap), c0 + gap + k * (w + gap) + w, "#ffffffcc", 1 * px);
       const fold = headStart ? a0 + L * 0.36 : a1 - L * 0.36;
       line(fold, c0, fold, c1, 1.2 * px);
+    } else if (op.kind === "dining") {
+      // Esstisch mit sechs Stühlen (2.25.0): der Umriss ist der ganze Platz; Tisch in der Mitte, Stühle mit Lehne aussen
+      const { table, chairs } = this.p3.diningParts(a0, a1, c0, c1, (v) => v * u);
+      for (const [p0, p1, q0, q1, outer] of chairs) {
+        box(p0, p1, q0, q1, `${MAP_COL.fabric}aa`, 1 * px);
+        const bk = Math.min((q1 - q0) * 0.25, 0.06 * u);
+        box(p0, p1, outer < 0 ? q0 : q1 - bk, outer < 0 ? q0 + bk : q1, edge, 1 * px);
+      }
+      box(a0, a1, table[0], table[1], MAP_COL.block, 1.4 * px);
     } else if (op.kind === "sideboard") {
       // Front mit Türen, Griffe in der Mitte jeder Tür
       const fq = front ? c1 - D * 0.12 : c0 + D * 0.12;

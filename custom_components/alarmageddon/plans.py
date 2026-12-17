@@ -479,7 +479,7 @@ def _floor_view(raw: Any, path: str) -> dict[str, int] | None:
 # Punkte auf dem Bild: ausgeblendete Wandstücke (`hide`) und Öffnungen mit anderer Art (`kinds`). Punkte statt Nummern, damit eine Korrektur eine neue
 # Erkennung übersteht. Nur ganze Zahlen in Grenzen und Arten aus der Liste, nie ein freier Wert; der Standard wird nie gespeichert.
 MODEL_KINDS = ("door", "window", "pass", "wall", "slide", "garage", "balcony", "windowfull", "none")  # seit 2.9.0 Schiebetür und Garagentor, seit 2.17.0 "none" (entfernte Öffnung)
-MODEL_OP_KINDS = ("door", "window", "pass", "slide", "garage", "balcony", "windowfull", "stairup", "stairdown", "sofa", "table", "bed", "dresser", "wardrobe", "sideboard", "desk", "kitchen", "toilet", "basin")  # von Hand gesetzte Öffnung (2.9.0): nie "wall"; Treppen seit 2.22.0, Möbel seit 2.23.0
+MODEL_OP_KINDS = ("door", "window", "pass", "slide", "garage", "balcony", "windowfull", "stairup", "stairdown", "sofa", "table", "bed", "dresser", "wardrobe", "sideboard", "desk", "kitchen", "toilet", "basin", "dining")  # von Hand gesetzte Öffnung (2.9.0): nie "wall"; Treppen seit 2.22.0, Möbel seit 2.23.0
 MODEL_OP_MIN = 6  # kleinste Seite einer von Hand gesetzten Öffnung (Planeinheiten)
 MODEL_SCALE_CM = (10, 10000)  # Länge der Massstab-Strecke in Wirklichkeit (cm)
 MODEL_SCALE_PLAN_M = (2, 200)  # so breit darf der ganze Plan mit dem Massstab sein (Meter)
