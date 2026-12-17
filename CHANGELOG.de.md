@@ -7,7 +7,23 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [2.30.0] - 2026-12-17
+
+Enthält die Änderungen aus 2.29.1.
+
+### Hinzugefügt
+
+- **Kategorien der Möbel** (Entscheid des Nutzers: "dann haben wir etwas Ordnung"): unter "Einsetzen" › "Möbel" zeigt eine Reiterleiste "Wohnen" (Sofa, Tisch, Esstisch, Stuhl, Sideboard, Pult), "Schlafen" (Bett, Kommode, Schrank), "Küche" (Küchenzeile, Kühlschrank) und "Bad" (WC, Lavabo, Dusche, Badewanne) nur die Möbel einer Kategorie; ebenso am gewählten Möbel, um seine Art zu wechseln.
+
+### Geändert
+
+- **"Durchsichtig" und die Wände sind zwei Einstellungen** (Wunsch des Nutzers): unter der 3D-Ansicht wählt "Wände" jetzt "Hoch" oder "Niedrig", daneben macht der Schalter "Durchsichtig" vorne durchsichtig, bei hohen wie bei niedrigen Wänden. Die bisherige Wahl wird übernommen ("Vorne durchsichtig" wird hoch und durchsichtig, "Ganz" hoch, "Niedrig" niedrig).
+- **Möbel werden durchsichtig, wo sie im Weg stehen** (Wunsch des Nutzers): mit "Durchsichtig" wird ein Möbel vorne als Ganzes durchsichtig, wenn es beim aktuellen Winkel den Blick verdeckt. Steil von oben nur hohe (Schrank, Küche mit Oberschränken, Dusche), flach auch niedrigere; niedrige wie Stühle bleiben beim üblichen Winkel ganz.
+- **Esstisch:** die sechs Stühle stehen immer an den langen Kanten, auch wenn der Esstisch tiefer als breit gezogen wird.
+
 ## [2.29.1] - 2026-12-17
+
+Nicht veröffentlicht; enthalten in 2.30.0.
 
 ### Behoben
 
@@ -4552,7 +4568,7 @@ Erste Vorabversion: der Kern der Alarmanlage mit Unterstützung für Apple HomeK
 - **Neustart:** Zustand, Verzögerungen und Alarm laufen nach einem Neustart oder beim Ändern der Optionen weiter. Eine Eingangsverzögerung, die während des Neustarts abgelaufen ist, wird zum Alarm. Ein Sensor, der aus "nicht verfügbar" als offen zurückkommt, löst nicht aus.
 - **Sprachen:** Englisch und Deutsch.
 
-[2.29.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.29.1
+[2.30.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.30.0
 [2.29.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.29.0
 [2.27.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.27.0
 [2.25.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.25.0

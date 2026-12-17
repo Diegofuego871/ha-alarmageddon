@@ -166,8 +166,10 @@ export class PlanUi {
     this._imgEls = new Map();
     this._snaps = new Map(); // Stockwerk -> Standbild der 3D-Ansicht fürs Wischen (2.13.1): { url, h }
     this._grow = 1;
-    const walls = host._loadPref?.("plwalls", "front");
-    this.walls3d = ["front", "full", "low"].includes(walls) ? walls : "front";
+    // Wände und Durchsicht getrennt (seit 2.30.0, Wunsch des Nutzers 2026-12-17: "durchsichtig von den hohen Wänden trennen"): Wände "full" (Hoch) oder
+    // "low" (Niedrig), dazu der Schalter "Durchsichtig" (Wände und hohe Möbel vorne). Bis 2.29.x ein Wert: "front" = hoch und durchsichtig, "full" = hoch,
+    // "low" = niedrig, beide nicht durchsichtig; so übernommen, solange "plsee" fehlt
+    Object.assign(this, PlanUi.wallPrefs(host._loadPref?.("plwalls", "front"), host._loadPref?.("plsee", null)));
     this.p3 = null;
     if (host.viewer !== true) {
       import(`./plan3d.js${V}`).then((mod) => {
@@ -1248,6 +1250,11 @@ export class PlanUi {
   }
 
   // Höhe des Rahmens der Ansicht (Breite 1000): mit Zuschnitt die des Ausschnitts
+  // Gemerkte Wände und Durchsicht (2.30.0) aus "plwalls" und "plsee"; ohne "plsee" gilt der alte Wandmodus (bis 2.29.x): "front" hoch und durchsichtig
+  static wallPrefs(walls, see) {
+    return { walls3d: walls === "low" ? "low" : "full", see3d: see === "1" ? true : see === "0" ? false : walls !== "full" && walls !== "low" };
+  }
+
   static viewH(floor) {
     const b = PlanUi.cropBox(floor);
     return b ? (1000 * (b[3] - b[1])) / (b[2] - b[0]) : floor?.h || 750;
@@ -1471,8 +1478,9 @@ export class PlanUi {
       const is3d = this.mode(floor) === "3d";
       const tab = (pv, v, on, icon, label) => `<button role="tab" data-pv="${pv}" data-v="${v}" class="${on ? "on" : ""}" aria-selected="${on}">${ic(icon, 18)}<span>${t(label)}</span></button>`;
       const dim = `<div class="ag-seg small ag-pl-dim" role="tablist" data-seg="pldim" aria-label="${t("pl3dMode")}">${tab("dim", "2d", !is3d, "map2d", "pl2d")}${tab("dim", "3d", is3d, "cube", "pl3d")}</div>`;
+      // Wände "Hoch | Niedrig" und daneben der Schalter "Durchsichtig" (2.30.0; eckiger Steuerknopf mit aria-pressed wie "Raster")
       const walls = is3d
-        ? `<div class="ag-seg small ag-pl-walls ${narrow ? "ag-pl-stack" : ""}" role="tablist" data-seg="plwalls" aria-label="${t("plWalls")}">${tab("walls", "front", this.walls3d === "front", "cubeScan", narrow ? "plWallsFrontShort" : "plWallsFront")}${tab("walls", "full", this.walls3d === "full", "cube", "plWallsFull")}${tab("walls", "low", this.walls3d === "low", "wallLow", "plWallsLow")}</div>`
+        ? `<div class="ag-pl-wallsrow"><div class="ag-seg small ag-pl-walls" role="tablist" data-seg="plwalls" aria-label="${t("plWalls")}">${tab("walls", "full", this.walls3d === "full", "cube", "plWallsFull")}${tab("walls", "low", this.walls3d === "low", "wallLow", "plWallsLow")}</div><button class="ag-btn ag-toolbtn ag-pl-seebtn" data-pv="see" aria-pressed="${this.see3d}" title="${t("plSeeTip")}">${ic("cubeScan", 18)}<span>${t("plSee")}</span></button></div>`
         : "";
       ctl3d = `<div class="ag-pl-ctl3d">${dim}${walls}</div>`;
     }
@@ -1926,7 +1934,7 @@ export class PlanUi {
     };
     const stems = [...d.at.values()].filter((a) => a[2] > 1);
     const dyn = this._dyn3d(instant);
-    this._busy3d = this.scene.draw({ cam: this.cam(floor), grow: this._grow, walls: this.walls3d, cap: d.cap, top: this._top3d(), box: this._box3d(floor), colors, stems, instant, dyn: dyn.list }) || dyn.busy;
+    this._busy3d = this.scene.draw({ cam: this.cam(floor), grow: this._grow, walls: this.walls3d, see: this.see3d, cap: d.cap, top: this._top3d(), box: this._box3d(floor), colors, stems, instant, dyn: dyn.list }) || dyn.busy;
     const fh = this._frame3d();
     const camv = this.p3.camera(this.cam(floor), d.H, this._aspect3d(fh), this._grow, this._top3d(), this._box3d(floor));
     for (const el of this.host._root.querySelectorAll(".ag-pl-card [data-pl-3d] .ag-pl-3dmarks > [data-entity], .ag-pl-card [data-pl-3d] .ag-pl-3dmarks > [data-pl-for]")) {
@@ -2149,9 +2157,16 @@ export class PlanUi {
       this._paintKeep();
     } else if (act === "walls") {
       const v = el.dataset.v;
-      if (!["front", "full", "low"].includes(v)) return true;
+      if (!["full", "low"].includes(v)) return true;
       this.walls3d = v;
       this.host._savePref("plwalls", v);
+      // Ab jetzt gilt der eigene Schalter: der alte Wert "front" bestimmt die Durchsicht nicht mehr
+      this.host._savePref("plsee", this.see3d ? "1" : "0");
+      this.host._renderList();
+    } else if (act === "see") {
+      this.see3d = !this.see3d;
+      this.host._savePref("plsee", this.see3d ? "1" : "0");
+      if (this.host._loadPref?.("plwalls", "front") === "front") this.host._savePref("plwalls", this.walls3d);
       this.host._renderList();
     } else if (act === "edit") {
       this.host.planEdit?.open();

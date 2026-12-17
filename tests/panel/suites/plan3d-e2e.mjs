@@ -320,6 +320,19 @@ const kinds = (m) => m.openings.map((o) => o.kind).sort().join(",");
     }
     check("Kern 2.29 Möbel: \"Umdrehen\" spiegelt in 3D wie auf der Karte (Tiefe immer, Länge ausser Küche und Esstisch)", mir.length === 0, J(mir));
   }
+  // Kategorien (2.30.0, Entscheid des Nutzers 2026-12-17): jedes Möbel in genau einer, in der Reihenfolge Wohnen, Schlafen, Küche, Bad
+  {
+    const all = Object.values(M.FURN_CATS).flat();
+    check("Kern 2.30 Kategorien: Wohnen, Schlafen, Küche, Bad; jedes Möbel in genau einer", J(Object.keys(M.FURN_CATS)) === J(["living", "sleeping", "kitchen", "bath"]) && all.length === M.FURNITURE.length && M.FURNITURE.every((k) => all.includes(k)) && M.furnCat("bathtub") === "bath" && M.furnCat("dining") === "living" && M.furnCat("fridge") === "kitchen", J(M.FURN_CATS));
+  }
+  // Esstisch (2.30.0, Entscheid des Nutzers 2026-12-17: "6 Stühle, nur an den langen Kanten"): auch tiefer als breit stehen die Stühle an den langen Kanten
+  {
+    const r = [b[0], b[1], b[0] + 120, b[1] + 220];
+    const md = M.applyFixes(g, { ops: [[...r, "dining"]] }), u = M.heights(md).u;
+    const posts = own(M.boxes(md)).filter((x) => x[6] === "oak" && Math.abs(x[5] - 0.88 * u) < 1e-6);
+    const top = own(M.boxes(md)).find((x) => x[6] === "oak" && Math.abs(x[4] - 0.72 * u) < 1e-6);
+    check("Kern 2.30 Esstisch: tiefer als breit stehen die sechs Stühle an den langen Kanten (links und rechts), der Tisch ist länger als breit", posts.length === 12 && posts.filter((x) => Math.abs(x[0] - r[0]) < 1e-6).length === 6 && posts.filter((x) => Math.abs(x[2] - r[2]) < 1e-6).length === 6 && top && top[3] - top[1] > top[2] - top[0], J([posts.length, top]));
+  }
   // Esstisch (2.25.0, Wunsch des Nutzers 2026-12-17): Tisch in der Mitte, sechs Stühle (Sitz aus Stoff, Lehne aussen), alles im Platz des Möbels
   {
     const md = M.applyFixes(g, { ops: [[b[0], b[1], b[0] + 120, b[1] + 120, "dining"]] });
@@ -884,9 +897,18 @@ for (const mobile of [false, true]) {
   await s.tap('[data-pv="zoom-in"]');
   a = await st();
   check(`${tag}: "+" zoomt das Modell (Zahl im Feld folgt)`, Math.round(a.cam.z) === 1250 && (await s.ev("return r.querySelector('[data-pv=zoom-value]').value")) === "125", J(a.cam));
+  // Wände und Durchsicht getrennt (seit 2.30.0, Wunsch des Nutzers 2026-12-17): "Hoch | Niedrig" und daneben der Schalter "Durchsichtig" (Standard an)
+  const wr = await s.ev("const tabs=[...r.querySelectorAll('[data-seg=plwalls] [data-pv=walls]')].map((b)=>b.dataset.v), see=r.querySelector('[data-pv=see]'); return { tabs, see: see?.getAttribute('aria-pressed'), icon: !!see?.querySelector('svg'), text: see?.textContent.trim(), on: r.querySelector('[data-seg=plwalls] .on')?.dataset.v }");
+  check(`${tag}: Wände "Hoch | Niedrig" (Hoch gewählt) und daneben "Durchsichtig" (an, mit Symbol)`, J(wr.tabs) === J(["full", "low"]) && wr.on === "full" && wr.see === "true" && wr.icon && !!wr.text, J(wr));
   await s.tap('[data-pv="walls"][data-v="low"]');
-  check(`${tag}: Wandmodus "Niedrig" ist gewählt und je Gerät gemerkt`, (await s.ev("return r.host.plan.walls3d")) === "low" && (await s.ev("return localStorage.getItem('alarmageddon.plwalls')")) === "low");
-  await s.tap('[data-pv="walls"][data-v="front"]');
+  check(`${tag}: Wandmodus "Niedrig" ist gewählt und je Gerät gemerkt, die Durchsicht bleibt an`, (await s.ev("return r.host.plan.walls3d")) === "low" && (await s.ev("return localStorage.getItem('alarmageddon.plwalls')")) === "low" && (await s.ev("return r.host.plan.see3d && r.querySelector('[data-pv=see]').getAttribute('aria-pressed')")) === "true");
+  await s.tap('[data-pv="see"]');
+  check(`${tag}: "Durchsichtig" aus: getrennt von den Wänden ("Niedrig" bleibt), je Gerät gemerkt`, (await s.ev("return [r.host.plan.see3d, r.host.plan.walls3d, localStorage.getItem('alarmageddon.plsee'), r.querySelector('[data-pv=see]').getAttribute('aria-pressed')].join()")) === "false,low,0,false");
+  await s.tap('[data-pv="see"]');
+  await s.tap('[data-pv="walls"][data-v="full"]');
+  // Gemerkte Werte bis 2.29.x ("plwalls" allein): "front" = hoch und durchsichtig, "full" = hoch, "low" = niedrig, ohne Durchsicht; "plsee" gilt vor
+  const mig = await s.ev("const P=r.host.plan.constructor; return [P.wallPrefs('front', null), P.wallPrefs('full', null), P.wallPrefs('low', null), P.wallPrefs(null, null), P.wallPrefs('low', '1'), P.wallPrefs('front', '0')].map((x)=>x.walls3d + '/' + x.see3d).join()");
+  check(`${tag}: frühere Wandmodi werden übernommen`, mig === "full/true,full/false,low/false,full/true,low/true,full/false", mig);
 
   // Schloss zu ohne Speichern: zurück zur gemerkten Ansicht (Standard)
   await s.tap('[data-pv="lock"]');
@@ -1580,13 +1602,20 @@ for (const mobile of [false, true]) {
     // ----- Möbel (2.23.0, Wunsch des Nutzers 2026-12-17): "Einsetzen" › "Möbel" über "Öffnungen"; ein Tipp stellt es in Standardgrösse hin -----
     await pickTool("op");
     const pc = await s.ev("return { furn:[...r.querySelectorAll('#ag-pl3d [data-seg=p3furn] [data-p3=place-kind]')].map((b)=>b.textContent.trim()), open:[...r.querySelectorAll('#ag-pl3d [data-seg=p3place] [data-p3=place-kind]')].map((b)=>b.dataset.v), first: (() => { const a=r.querySelector('#ag-pl3d [data-seg=p3furn]'), b=r.querySelector('#ag-pl3d [data-seg=p3place]'); return a && b && a.getBoundingClientRect().top < b.getBoundingClientRect().top; })() }");
-    check(`${tag}: Fenster: "Einsetzen" bietet oben die Möbel (seit 2.24.0 auch Sideboard, Pult, Küchenzeile, WC, Lavabo), darunter die Öffnungen "In der Wand" und "Treppe"`, J(pc.furn) === J(["Sofa", "Tisch", "Bett", "Kommode", "Schrank", "Sideboard", "Pult", "Küchenzeile", "WC", "Lavabo", "Esstisch", "Dusche", "Badewanne", "Kühlschrank", "Stuhl"]) && J(pc.open) === J(["wall", "stair"]) && pc.first, J(pc));
+    // Seit 2.30.0 (Entscheid des Nutzers 2026-12-17) in Kategorien: eine Reiterleiste darüber, Wohnen zuerst
+    check(`${tag}: Fenster: "Einsetzen" bietet oben die Möbel der Kategorie "Wohnen", darunter die Öffnungen "In der Wand" und "Treppe"`, J(pc.furn) === J(["Sofa", "Tisch", "Esstisch", "Stuhl", "Sideboard", "Pult"]) && J(pc.open) === J(["wall", "stair"]) && pc.first, J(pc));
+    const cats = await s.ev("return { cats:[...r.querySelectorAll('#ag-pl3d [data-seg=p3fcat] [data-p3=fcat]')].map((b)=>[b.dataset.v, b.textContent.trim(), !!b.querySelector('svg')]), on: r.querySelector('#ag-pl3d [data-seg=p3fcat] .on')?.dataset.v, above: r.querySelector('#ag-pl3d [data-seg=p3fcat]').getBoundingClientRect().bottom <= r.querySelector('#ag-pl3d [data-seg=p3furn]').getBoundingClientRect().top + 1 }");
+    check(`${tag}: Fenster: Kategorien Wohnen, Schlafen, Küche, Bad mit Symbol über den Möbeln, "Wohnen" gewählt`, J(cats.cats.map((c) => c[1])) === J(["Wohnen", "Schlafen", "Küche", "Bad"]) && cats.cats.every((c) => c[2]) && cats.on === "living" && cats.above, J(cats));
+    const inCat = async (c) => { await s.tap(`#ag-pl3d [data-p3="fcat"][data-v="${c}"]`); return s.ev("return [...r.querySelectorAll('#ag-pl3d [data-seg=p3furn] [data-p3=place-kind]')].map((b)=>b.dataset.v)"); };
+    const byCat = { sleeping: await inCat("sleeping"), kitchen: await inCat("kitchen"), bath: await inCat("bath") };
+    check(`${tag}: Fenster: jede Kategorie zeigt ihre Möbel (Schlafen: Bett, Kommode, Schrank; Küche: Küchenzeile, Kühlschrank; Bad: WC, Lavabo, Dusche, Badewanne)`, J(byCat) === J({ sleeping: ["bed", "dresser", "wardrobe"], kitchen: ["kitchen", "fridge"], bath: ["toilet", "basin", "shower", "bathtub"] }), J(byCat));
+    await inCat("living");
     await s.tap('[data-p3="place-kind"][data-v="sofa"]');
     const onTabs = await s.ev("return [...r.querySelectorAll('#ag-pl3d [data-p3=place-kind].on')].map((b)=>b.dataset.v)");
     check(`${tag}: Fenster: nur das gewählte Möbel ist markiert (die Leiste der Öffnungen zeigt keine Kapsel)`, J(onTabs) === J(["sofa"]), J(onTabs));
     await tapAt(640, 300);
     const so = await s.ev("const p=r.host.plan3dEdit; const M=p.model(); const o=p.sel?.type==='opening' ? M.openings[p.sel.i] : null; return o ? { kind:o.kind, b:[o.x0,o.y0,o.x1,o.y1], w:Math.round(2.0/M.mpu), d:Math.round(0.9/M.mpu), title:r.querySelector('#ag-pl3d [data-p3-part=sel] .ag-p3-title b')?.textContent.trim(), tabs:[...r.querySelectorAll('#ag-pl3d [data-seg=p3kind] [data-p3=kind]')].map((b)=>b.dataset.v) } : null");
-    check(`${tag}: Fenster: ein Tipp stellt ein Sofa in Standardgrösse (2,0 × 0,9 m) um den Punkt, die Auswahl nennt es und bietet die Möbel`, so && so.kind === "sofa" && Math.abs(so.b[2] - so.b[0] - so.w) <= 1 && Math.abs(so.b[3] - so.b[1] - so.d) <= 1 && Math.abs((so.b[0] + so.b[2]) / 2 - 640) <= 1 && so.title === "Sofa" && J(so.tabs) === J(["sofa", "table", "bed", "dresser", "wardrobe", "sideboard", "desk", "kitchen", "toilet", "basin", "dining", "shower", "bathtub", "fridge", "chair"]), J(so));
+    check(`${tag}: Fenster: ein Tipp stellt ein Sofa in Standardgrösse (2,0 × 0,9 m) um den Punkt, die Auswahl nennt es und bietet die Möbel`, so && so.kind === "sofa" && Math.abs(so.b[2] - so.b[0] - so.w) <= 1 && Math.abs(so.b[3] - so.b[1] - so.d) <= 1 && Math.abs((so.b[0] + so.b[2]) / 2 - 640) <= 1 && so.title === "Sofa" && J(so.tabs) === J(["sofa", "table", "dining", "chair", "sideboard", "desk"]), J(so));
     const fb = await s.ev("const p=r.host.plan3dEdit; const M=p.model(); const b=p.p3.boxes(M, p.draft.h||p.p3.WALL_H_DEFAULT); const n=(k)=>b.filter((x)=>x[6]===k).length; return { fabric:n('fabric'), cushion:n('cushion'), legs:n('walnut'), shadow:n('shadow') }");
     check(`${tag}: Fenster: in 3D steht das Sofa aus Unterbau, Rücken und zwei Armlehnen, mit Kissen, Füssen und Schatten (seit 2.29.0)`, fb.fabric === 4 && fb.cushion >= 2 && fb.legs === 4 && fb.shadow === 1, J(fb));
     await pickTool("select");
@@ -1605,6 +1634,10 @@ for (const mobile of [false, true]) {
     await s.tap('[data-p3="turn"]');
     const f3 = await s.ev("const p=r.host.plan3dEdit; const o=p.model().openings[p.sel.i]; return { b:[o.x0,o.y0,o.x1,o.y1], kind:o.kind }");
     check(`${tag}: Fenster: "90° drehen" tauscht Länge und Tiefe um die Mitte`, f3.kind === "sofa" && f3.b[2] - f3.b[0] === f2.b[3] - f2.b[1] && f3.b[3] - f3.b[1] === f2.b[2] - f2.b[0], J([f2, f3]));
+    // Art wechseln über die Kategorie (2.30.0): "Schlafen" zeigt Bett, Kommode, Schrank; das Sofa bleibt, bis eine Art gewählt ist
+    await s.tap('#ag-pl3d [data-p3="fcat"][data-v="sleeping"]');
+    const sc = await s.ev("const p=r.host.plan3dEdit; return { kind: p.model().openings[p.sel.i].kind, tabs:[...r.querySelectorAll('#ag-pl3d [data-seg=p3kind] [data-p3=kind]')].map((b)=>b.dataset.v), on: r.querySelector('#ag-pl3d [data-seg=p3kind] .on')?.dataset.v || null }");
+    check(`${tag}: Fenster: am gewählten Möbel wechselt "Schlafen" nur die Liste, das Sofa bleibt (keine Kapsel)`, sc.kind === "sofa" && J(sc.tabs) === J(["bed", "dresser", "wardrobe"]) && sc.on === null, J(sc));
     await s.tap('[data-p3="kind"][data-v="wardrobe"]');
     const f4 = await s.ev("const p=r.host.plan3dEdit; const M=p.model(); const o=M.openings[p.sel.i]; const b=p.p3.boxes(M, p.draft.h||p.p3.WALL_H_DEFAULT); const w=Math.max(...b.filter((x)=>!x[8] && p.p3.isDecor(x[6]) && x[6]!=='frame').map((x)=>x[5])); return { kind:o.kind, b:[o.x0,o.y0,o.x1,o.y1], top:w, wall:p.p3.heights(M, p.draft.h||p.p3.WALL_H_DEFAULT).wall }");
     check(`${tag}: Fenster: aus dem Sofa wird ein Schrank in derselben Grösse, in 3D unter der Decke`, f4.kind === "wardrobe" && J(f4.b) === J(f3.b) && f4.top < f4.wall && f4.top > f4.wall * 0.7, J(f4));
@@ -1705,6 +1738,21 @@ for (const mobile of [false, true]) {
   }
   check(`${tag}: der Rahmen in 3D ist so hoch wie der Plan und bleibt bei jedem Blickwinkel und Zoom gleich (seit 2.29.1, auch am Handy)`,
     frames.every((f) => Math.abs(f.ratio - f.H / 1000) < 0.03 && f.h === frames[0].h), J(frames));
+  // Möbel durchsichtig (2.30.0, Wunsch des Nutzers 2026-12-17: "wo es Sinn macht, wenn sie im Weg stehen, je nach Winkel"): zwei Schränke in
+  // gegenüberliegenden Ecken und ein Stuhl. Bei 50° wird genau der Schrank vorne durchsichtig, nie der niedrige Stuhl; ohne "Durchsichtig" und steil
+  // von oben keiner
+  if (await s.ev("return !!r.host.plan.scene?.ok")) {
+    const ops = [[60, 60, 180, 130, "wardrobe"], [820, 1320, 940, 1390, "wardrobe"], [480, 700, 520, 745, "chair"]];
+    const ghost = async (cam, see) => {
+      await s.sim(`const f = window.__planGet().floors; f[1].model = { on: true, ops: ${J(ops)}, cam: ${J(cam)} }; window.__setPlans(f); return 1`);
+      await s.ev("return r.host._fetch().then(() => 1)");
+      await s.page.waitForTimeout(300);
+      return s.ev(`const p=r.host.plan; p.see3d=${see}; p._draw3d(true); return (p.scene.pieces||[]).map((q)=>+q.op.toFixed(2))`);
+    };
+    const g50 = await ghost({ a: -30, t: 50, z: 1000 }, true), off = await ghost({ a: -30, t: 50, z: 1000 }, false), top = await ghost({ a: -30, t: 85, z: 1000 }, true);
+    check(`${tag}: Möbel: bei 50° wird nur der Schrank vorne durchsichtig, ohne "Durchsichtig" und steil von oben keines`, g50.length === 3 && g50.filter((v) => v < 0.5).length === 1 && g50[2] === 1 && off.every((v) => v === 1) && top.every((v) => v === 1), J({ g50, off, top }));
+    await s.ev("r.host.plan.see3d=true; return 1");
+  }
   check(`${tag}: keine Fehler der Seite`, s.errors.length === 0, s.errors.join(" | "));
   await s.ctx.close();
 }

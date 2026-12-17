@@ -16,6 +16,10 @@ export const isWindow = (k) => k === "window" || k === "windowfull";
 // in eine Wand. Standardgrösse in Metern [entlang x, entlang y] beim Antippen
 export const FURNITURE = ["sofa", "table", "bed", "dresser", "wardrobe", "sideboard", "desk", "kitchen", "toilet", "basin", "dining", "shower", "bathtub", "fridge", "chair"]; // seit 2.24.0 auch Sideboard, Pult, Küchenzeile, WC, Lavabo, seit 2.25.0 Esstisch mit sechs Stühlen, seit 2.26.0 Dusche und Badewanne, seit 2.27.0 Kühlschrank, seit 2.28.0 Stuhl
 export const isFurniture = (k) => FURNITURE.includes(k);
+// Kategorien der Möbel (seit 2.30.0, Entscheid des Nutzers 2026-12-17: "dann haben wir etwas Ordnung"): im Fenster eine Reiterleiste über den Möbeln.
+// Jedes Möbel steht in genau einer Kategorie (Test Teil 1j)
+export const FURN_CATS = { living: ["sofa", "table", "dining", "chair", "sideboard", "desk"], sleeping: ["bed", "dresser", "wardrobe"], kitchen: ["kitchen", "fridge"], bath: ["toilet", "basin", "shower", "bathtub"] };
+export const furnCat = (kind) => Object.keys(FURN_CATS).find((c) => FURN_CATS[c].includes(kind)) || "living";
 export const FURN_SIZE = { sofa: [2.0, 0.9], table: [1.6, 0.9], bed: [1.6, 2.0], dresser: [1.2, 0.5], wardrobe: [2.0, 0.6], sideboard: [1.8, 0.45], desk: [1.4, 0.7], kitchen: [2.4, 0.6], toilet: [0.4, 0.65], basin: [0.6, 0.45], dining: [1.8, 1.8], shower: [0.9, 0.9], bathtub: [1.7, 0.75], fridge: [0.6, 0.65], chair: [0.45, 0.5] };
 // Frei im Raum: schneidet keine Wand, verschiebt sich in beide Richtungen
 export const isFree = (k) => isStair(k) || isFurniture(k);
@@ -84,6 +88,9 @@ export const MATS = {
   pane: ["rgb(208, 228, 238)", "rgb(208, 228, 238)"], // Glas der Dusche (durchsichtig, wie Fensterglas mit seiner Wand gezeichnet)
 };
 export const isDecor = (kind) => Object.hasOwn(MATS, kind);
+// Möbel durchsichtig (2.30.0): ab so viel verdecktem Boden hinter einem Stück (Anteil der Wandhöhe, rund 0,9 m bei 2,5 m) und so stark
+export const PIECE_HIDE = 0.36;
+export const PIECE_GHOST = 0.22;
 
 export const M3 = {
   CELL: 2, // Zelle des Rasters in Planeinheiten (planrooms ROOMS.CELL)
@@ -1049,6 +1056,9 @@ function stairBoxes(op, h) {
   return out;
 }
 
+// Richtung des Esstischs (2.30.0): entlang der längeren Seite seines Platzes, bei Gleichstand waagrecht; Karte und 3D gleich
+export const diningHoriz = (op) => op.x1 - op.x0 >= op.y1 - op.y0;
+
 // Esstisch (2.25.0): Tisch in der Mitte der Tiefe, je drei Stühle an den Längsseiten. Stühle als [p0, p1, q0, q1, aussen (-1 an c0, 1 an c1)]
 // in Lauf (p) und Tiefe (q); dieselbe Teilung für Karte und 3D
 export function diningParts(a0, a1, c0, c1, m) {
@@ -1071,7 +1081,8 @@ export function diningParts(a0, a1, c0, c1, m) {
 function furnitureBoxes(op, h) {
   const m = (v) => v * h.u;
   const H = hingeOf(op);
-  const horiz = op.horiz;
+  // Der Esstisch hat seine Stühle immer an den langen Kanten (seit 2.30.0, Entscheid des Nutzers 2026-12-17), unabhängig von der gespeicherten Richtung
+  const horiz = op.kind === "dining" ? diningHoriz(op) : op.horiz;
   const [a0, a1] = horiz ? [op.x0, op.x1] : [op.y0, op.y1], [c0, c1] = horiz ? [op.y0, op.y1] : [op.x0, op.x1];
   const L = a1 - a0, D = c1 - c0;
   // Küche und Esstisch rechnen in der Länge wie ihre Karte vom Anfang des Rechtecks (Spüle, Kochfeld, Stühle); die Front der Küche folgt "Umdrehen"
@@ -2078,7 +2089,19 @@ export class Scene3D {
     // Je Ecke: Lage, Normale, oben (0/1), Farbe (nur Möbel), Unterkante des Quaders (für "Niedrig")
     const N = 11;
     const cols = new Map(Object.entries(MATS).map(([kd, [sd, tp]]) => [kd, [rgb(sd), rgb(tp)]]));
-    const all = list.filter((b) => b[6] !== "hole" && b[6] !== "shadow").map(([x0, y0, x1, y1, z0, z1, kind, corners], i) => {
+    // Stücke (2.30.0): die Teile eines Möbels stehen in boxes() hintereinander, angeführt von seinem Schatten; ein Geländer folgt seiner Treppe. Ein
+    // Stück wird als Ganzes durchsichtig (draw), das Glas der Dusche mit ihm
+    const pieceOf = new Map();
+    let pc = -1, run = false;
+    list.forEach((b, j) => {
+      if (b[6] === "shadow") { pc += 1; run = true; return; }
+      if (b[6] === "pane") { if (pc >= 0) pieceOf.set(j, pc); return; }
+      const dec = cols.has(b[6]) && b[6] !== "frame";
+      if (dec && !run) pc += 1;
+      if (dec) pieceOf.set(j, pc);
+      run = dec;
+    });
+    const all = list.map((b, j) => [b, j]).filter(([b]) => b[6] !== "hole" && b[6] !== "shadow").map(([[x0, y0, x1, y1, z0, z1, kind, corners], j], i) => {
       // Gezeichnete Wände (2.3.0) tragen ihre Ecken, auch schräg; sonst das Rechteck
       const c = (corners || [[x0, y0], [x1, y0], [x1, y1], [x0, y1]]).map(([x, y]) => { const [vx, vy] = fwd(x, y); return [vx - 500, vy - H / 2]; });
       const lo = z0 * k, hi = z1 * k;
@@ -2094,8 +2117,8 @@ export class Scene3D {
       for (let j = 0; j < 4; j += 1) quad(P(j, lo), P((j + 1) % 4, lo), P((j + 1) % 4, hi), P(j, hi), nrm(j), 0);
       quad(P(0, hi), P(1, hi), P(2, hi), P(3, hi), [0, 1, 0], 1);
       const cx = (c[0][0] + c[2][0]) / 2, cz = (c[0][1] + c[2][1]) / 2;
-      if (decor) return { i, kind, decor: true, start, count: 30, cx, cz, top: hi, op: 1, below: false, deep: 0 };
-      if (mat) return { i, kind, mat, start, count: 30, cx, cz, top: hi, op: 1, below: false, deep: 0 };
+      if (decor) return { i, kind, decor: true, piece: pieceOf.get(j), start, count: 30, cx, cz, top: hi, op: 1, below: false, deep: 0 };
+      if (mat) return { i, kind, mat, piece: pieceOf.get(j), start, count: 30, cx, cz, top: hi, op: 1, below: false, deep: 0 };
       const eStart = e.length / 7;
       for (let j = 0; j < 4; j += 1) {
         for (const p of [P(j, lo), P(j, hi), P(j, hi), P((j + 1) % 4, hi)]) e.push(...p, 0, 1, 0, 0);
@@ -2108,6 +2131,20 @@ export class Scene3D {
     this.decorStart = base;
     this.decorN = d.length / N;
     this.boxes = all;
+    // Stücke mit ihrem Bereich im Puffer (hintereinander), Mitte, Höhe; die Wandhöhe als Massstab für "verdeckt etwas" (draw)
+    const pieces = [];
+    for (const b of all) {
+      if (!b.decor || b.piece === undefined) continue;
+      const q = pieces[b.piece] || (pieces[b.piece] = { start: b.start, end: b.start, xs: [], zs: [], top: 0, op: 1 });
+      q.start = Math.min(q.start, b.start);
+      q.end = Math.max(q.end, b.start + b.count);
+      q.xs.push(b.cx);
+      q.zs.push(b.cz);
+      q.top = Math.max(q.top, b.top);
+    }
+    this.pieces = pieces.filter(Boolean).map((q) => ({ id: pieces.indexOf(q), start: q.start, count: q.end - q.start, cx: (Math.min(...q.xs) + Math.max(...q.xs)) / 2, cz: (Math.min(...q.zs) + Math.max(...q.zs)) / 2, top: q.top, op: 1 }));
+    this.pieceById = new Map(this.pieces.map((q) => [q.id, q]));
+    this.wallH = Math.max(1e-6, ...all.filter((b) => b.kind === "wall").map((b) => b.top), 0);
     for (const x of d) v.push(x);
     // Löcher einer Treppe nach unten (2.24.0): Vierecke im Boden für die Schablone, in der Lage der Ansicht (auch gedreht)
     const holes = [];
@@ -2193,10 +2230,23 @@ export class Scene3D {
     gl.depthMask(true);
     // Wände: Durchsicht vorne (was zwischen Kamera und Mitte liegt), weich nachgeführt
     const yr = camv.a * DEG, dx = Math.sin(yr), dz = Math.cos(yr), R = Math.max(500, H / 2);
-    const front = o.walls === "front" && camv.t < 80;
+    // Durchsicht (seit 2.30.0 ein eigener Schalter o.see, unabhängig von den Wänden "full" | "low"; ältere Aufrufer geben walls "front")
+    const front = (o.see ?? o.walls === "front") && camv.t < 80;
     let busy = false;
+    // Möbel (2.30.0, Wunsch des Nutzers 2026-12-17: "durchsichtig, wo es Sinn macht, wenn sie im Weg stehen, je nach Winkel"): ein Stück vorne wird
+    // durchsichtig, wenn es beim aktuellen Kippwinkel mehr als PIECE_HIDE der Wandhöhe Boden dahinter verdeckt (Höhe / tan(Kippwinkel)). Steil von oben
+    // nur hohe Möbel (Schrank, Küche mit Oberschränken), flach auch niedrige; mit "Niedrig" zählt die gekappte Höhe
+    const tanT = Math.tan(Math.max(5, camv.t) * DEG);
+    for (const q of this.pieces || []) {
+      const h = o.walls === "low" ? Math.min(q.top, o.cap ?? q.top) : q.top;
+      const ahead = (((q.cx - camv.tg[0]) * dx + (q.cz - camv.tg[2]) * dz) / R) > 0.06;
+      const want = front && ahead && h / tanT > PIECE_HIDE * (this.wallH || 1) ? PIECE_GHOST : 1;
+      q.op += (want - q.op) * (o.instant ? 1 : 0.22);
+      if (Math.abs(want - q.op) < 0.01) q.op = want; else busy = true;
+    }
     for (const b of this.boxes) {
-      if (b.decor) continue; // Möbel bleiben immer ganz (2.29.0)
+      if (b.decor) continue; // Möbel als Stück (oben)
+      if (b.kind === "pane" && b.piece !== undefined) { b.op = this.pieceById?.get(b.piece)?.op ?? 1; continue; } // Glas der Dusche mit ihr
       const want = front && !b.below && b.kind !== "glass" && b.kind !== "pane" && (((b.cx - camv.tg[0]) * dx + (b.cz - camv.tg[2]) * dz) / R) > 0.06 ? 0.16 : 1;
       b.op += (want - b.op) * (o.instant ? 1 : 0.22);
       if (Math.abs(want - b.op) < 0.01) b.op = want; else busy = true;
@@ -2245,11 +2295,34 @@ export class Scene3D {
       gl.disable(gl.STENCIL_TEST);
     }
     for (const b of solid) one(b);
-    // Alle Möbel in einem Aufruf, mit ihrer Farbe je Ecke
+    // Möbel mit ihrer Farbe je Ecke: ganze Stücke in möglichst wenigen Aufrufen (aufeinanderfolgende in einem), durchsichtige danach von hinten nach
+    // vorn, je zuerst nur in die Tiefe und dann mit LEQUAL: so zeigt ein durchsichtiges Stück nur seine vordersten Flächen, nie seine Teile innen
     if (this.decorN) {
       gl.uniform1f(U("uVC"), 1);
       gl.uniform1f(U("uAlpha"), 1);
-      gl.drawArrays(gl.TRIANGLES, this.decorStart, this.decorN);
+      const ghosts = [];
+      let r0 = -1, r1 = -1;
+      const flush = () => { if (r1 > r0) gl.drawArrays(gl.TRIANGLES, r0, r1 - r0); r0 = r1 = -1; };
+      for (const q of this.pieces || []) {
+        if (q.op < 0.999) { flush(); ghosts.push(q); continue; }
+        if (r1 === q.start) r1 = q.start + q.count;
+        else { flush(); r0 = q.start; r1 = q.start + q.count; }
+      }
+      flush();
+      if (!this.pieces?.length) gl.drawArrays(gl.TRIANGLES, this.decorStart, this.decorN);
+      ghosts.sort((a, b) => far(a) - far(b));
+      for (const q of ghosts) {
+        gl.colorMask(false, false, false, false);
+        gl.drawArrays(gl.TRIANGLES, q.start, q.count);
+        gl.colorMask(true, true, true, true);
+        gl.depthFunc(gl.LEQUAL);
+        gl.depthMask(false);
+        gl.uniform1f(U("uAlpha"), q.op);
+        gl.drawArrays(gl.TRIANGLES, q.start, q.count);
+        gl.depthMask(true);
+        gl.depthFunc(gl.LESS);
+      }
+      gl.uniform1f(U("uAlpha"), 1);
       gl.uniform1f(U("uVC"), 0);
     }
     gl.depthMask(false);

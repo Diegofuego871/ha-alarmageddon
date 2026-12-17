@@ -7,7 +7,23 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.30.0] - 2026-12-17
+
+Includes the changes from 2.29.1.
+
+### Added
+
+- **Furniture categories** (decision of the user: "then we have some order"): under "Insert" › "Furniture" a tab bar "Living" (sofa, table, dining table, chair, sideboard, desk), "Bedroom" (bed, chest of drawers, wardrobe), "Kitchen" (kitchen unit, fridge) and "Bathroom" (toilet, washbasin, shower, bathtub) shows only the furniture of one category; the same on a selected piece to change its kind.
+
+### Changed
+
+- **"See-through" and walls are two settings** (wish of the user): below the 3D view "Walls" now chooses "High" or "Low", and next to it the switch "See-through" makes things in front of the view see-through, with high or low walls alike. Your previous choice is taken over ("See-through front" becomes high and see-through, "Full" high, "Low" low).
+- **Furniture becomes see-through where it is in the way** (wish of the user): with "See-through" a piece of furniture in front becomes see-through as a whole when it hides the view at the current angle. From steeply above only tall pieces (wardrobe, kitchen with wall cabinets, shower), from a flat angle also lower ones; low pieces like chairs stay solid at the usual angle.
+- **Dining table:** the six chairs always stand on the long edges, also when the dining table is dragged deeper than wide.
+
 ## [2.29.1] - 2026-12-17
+
+Not released; included in 2.30.0.
 
 ### Fixed
 
@@ -4552,7 +4568,7 @@ First pre-release: the alarm core with Apple HomeKit support. The graphical setu
 - **Restart:** state, delays and alarm continue after a restart or when the options change. An entry delay that ran out during the restart becomes an alarm. A sensor that comes back from "unavailable" as open does not trigger.
 - **Languages:** English and German.
 
-[2.29.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.29.1
+[2.30.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.30.0
 [2.29.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.29.0
 [2.27.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.27.0
 [2.25.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.25.0

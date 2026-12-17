@@ -3046,6 +3046,12 @@ dialog.ag-dlg#ag-plmark { width: min(560px, calc(100vw - 24px)); }
 /* 3D-Ansicht des Plans (2.2.0): zweite Zeile bei offenem Schloss (2D | 3D, Wandmodus), Fläche mit der bleibenden Zeichenfläche und den Sensoren darüber */
 .ag-pl-ctl3d { display: flex; align-items: center; gap: 8px 10px; flex-wrap: wrap; min-width: 0; }
 .ag-pl-ctl3d > .ag-seg { flex: none; max-width: 100%; }
+/* Wände "Hoch | Niedrig" und der Schalter "Durchsichtig" in einer Gruppe (2.30.0); am Handy über die ganze Breite, die Leiste nimmt den Rest neben dem Knopf */
+.ag-pl-wallsrow { display: flex; align-items: center; gap: 10px; min-width: 0; max-width: 100%; }
+.ag-pl-wallsrow > .ag-seg { flex: none; }
+.ag-pl-seebtn { flex: none; }
+:host([narrow]) .ag-pl-wallsrow { width: 100%; }
+:host([narrow]) .ag-pl-wallsrow > .ag-seg { flex: 1 1 auto; width: auto; min-width: 0; }
 .ag-pl-stage3d { position: relative; width: 100%; height: 100%; border-radius: 14px; overflow: hidden; border: 1px solid var(--ag-divider); user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
   background: radial-gradient(120% 90% at 50% 30%, color-mix(in srgb, var(--ag-primary) 6%, var(--ag-card)), var(--ag-card)); }
 .ag-pl-3dcv { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }

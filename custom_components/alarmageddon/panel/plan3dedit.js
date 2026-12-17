@@ -21,6 +21,8 @@ const LIMIT = 200; // wie MAX_PLAN_MODEL_FIXES auf dem Server (je Liste)
 const KIND_ICON = { door: "door", window: "window", pass: "doorOpen", wall: "cube", slide: "flowSide", garage: "garage", none: "eyeOff", block: "block", stair: "stairs", stairup: "stairs", stairdown: "stairs", balcony: "doorGlass", windowfull: "windowFull", sofa: "sofa", table: "table", bed: "bed", dresser: "dresser", wardrobe: "wardrobe", sideboard: "sideboard", desk: "desk", kitchen: "kitchen", toilet: "toilet", basin: "basin", dining: "dining", shower: "shower", bathtub: "bathtub", fridge: "fridge", chair: "chair" };
 // Farben der Öffnungen auf der Karte. Türen braun wie Holz (seit 2.16.0, Wunsch des Nutzers 2026-12-14: das frühere Grün war bei der Akzentfarbe
 // Grün nicht von den Wänden zu unterscheiden, die in der Akzentfarbe stehen); Braun kommt in keiner Akzentfarbe vor (common.js ACCENTS)
+// Symbole der Kategorien der Möbel (2.30.0)
+const CAT_ICON = { living: "sofa", sleeping: "bed", kitchen: "kitchen", bath: "bathtub" };
 export const MAP_COL = { door: "#9a5b2c", window: "#0097b2", pass: "#8a5cd6", slide: "#a1887f", garage: "#b26a00", block: "#e8c98f", stair: "#546e7a", fabric: "#8e9ab0", ceramic: "#f4f6f8", balcony: "#00796b", windowfull: "#0097b2" }; // Block: heller Holzton (2026-12-15); Treppe Schiefergrau (2.22.0); Stoff von Sofa und Bett (2.23.0)
 // Möbel auf der Karte (2.23.0): Holz oder Stoff, mit dunklerem Rand
 const FURN_FILL = { sofa: "fabric", bed: "fabric", table: "block", dresser: "block", wardrobe: "block", sideboard: "block", desk: "block", kitchen: "block", toilet: "ceramic", basin: "ceramic", dining: "block", shower: "ceramic", bathtub: "ceramic", fridge: "ceramic", chair: "fabric" };
@@ -371,8 +373,11 @@ export class Plan3dEditUi {
       const pk = this._placeKind();
       const tab = (k, icon, label) => `<button role="tab" data-p3="place-kind" data-v="${k}" class="${pk === k ? "on" : ""}" aria-selected="${pk === k}">${ic(icon, 18)}<span>${t(label)}</span></button>`;
       const hint = this.p3.isFurniture(pk) ? "p3HintFurn" : pk === "stair" ? "p3HintStair" : "p3HintOp";
+      // Kategorien (2.30.0): eine Reiterleiste darüber, darunter nur die Möbel der gewählten Kategorie
+      const cat = this._furnCat("place", pk);
       inner = `<div class="ag-p3-row"><span class="ag-p3-lab">${t("p3Furniture")}</span></div>
-        <div class="ag-seg small ag-pl-stack ag-p3-kinds" role="tablist" data-seg="p3furn" data-seg-rows>${this.p3.FURNITURE.map((k) => tab(k, KIND_ICON[k], `pl3dKind_${k}`)).join("")}</div>
+        ${this._catBar(cat)}
+        <div class="ag-seg small ag-pl-stack ag-p3-kinds" role="tablist" data-seg="p3furn" data-seg-rows>${this.p3.FURN_CATS[cat].map((k) => tab(k, KIND_ICON[k], `pl3dKind_${k}`)).join("")}</div>
         <div class="ag-p3-row"><span class="ag-p3-lab">${t("p3Openings")}</span></div>
         <div class="ag-seg small" role="tablist" data-seg="p3place">${tab("wall", "door", "p3PlaceWall")}${tab("stair", "stairs", "p3PlaceStair")}</div>
         <p class="ag-t2 ag-small">${t(hint)}</p>`;
@@ -446,7 +451,8 @@ export class Plan3dEditUi {
       const full = this.p3.isWindow(op.kind) ? `<div class="ag-setrow ag-p3-floorlen">${rowIcon("windowFull", op.kind === "windowfull")}<button type="button" class="ag-toggle ${op.kind === "windowfull" ? "on" : ""}" data-p3="floorlen" role="switch" aria-checked="${op.kind === "windowfull"}" aria-label="${t("p3FloorLen")}"></button>
         <div class="ag-settx"><b>${t("p3FloorLen")}</b><small>${txt(this._t("p3FloorLenHint"))}</small></div></div>` : "";
       // Möbel (2.23.0): Art unter den Möbeln, drehen um 90° oder 180°, löschen
-      const furnTabs = `<div class="ag-seg small ag-pl-stack ag-p3-kinds" role="tablist" data-seg="p3kind" data-seg-rows>${this.p3.FURNITURE.map((k) => `<button role="tab" data-p3="kind" data-v="${k}" class="${op.kind === k ? "on" : ""}" aria-selected="${op.kind === k}">${ic(KIND_ICON[k], 18)}<span>${t(`pl3dKind_${k}`)}</span></button>`).join("")}</div>
+      const fcat = furn ? this._furnCat(`sel:${s.i}`, op.kind) : "living";
+      const furnTabs = `${this._catBar(fcat)}<div class="ag-seg small ag-pl-stack ag-p3-kinds" role="tablist" data-seg="p3kind" data-seg-rows>${this.p3.FURN_CATS[fcat].map((k) => `<button role="tab" data-p3="kind" data-v="${k}" class="${op.kind === k ? "on" : ""}" aria-selected="${op.kind === k}">${ic(KIND_ICON[k], 18)}<span>${t(`pl3dKind_${k}`)}</span></button>`).join("")}</div>
         <div class="ag-p3-btns"><button class="ag-btn" data-p3="turn" data-v="90">${ic("rotateRight", 18)}${t("p3Turn90")}</button><button class="ag-btn" data-p3="flip" data-v="3">${ic("repeat", 18)}${t("p3Turn180")}</button></div>`;
       inner = `<div class="ag-p3-row ag-p3-title"><b>${ic(KIND_ICON[op.kind], 18)}${t(furn ? `pl3dKind_${op.kind}` : stair ? "pl3dKind_stair" : "p3Opening")}</b><span class="ag-p3-pill" data-p3-part="opsize">${t("p3OpSize", { w: this._m(wl), d: this._m(dp) })}</span></div>
         ${furn ? furnTabs : `<div class="ag-seg small ag-pl-stack ag-p3-kinds" role="tablist" data-seg="p3kind" data-seg-rows>${(manual ? OP_TABS : FOUND_TABS).map(kindTab).join("")}</div>${dir}${full}`}
@@ -1149,7 +1155,9 @@ export class Plan3dEditUi {
   // einer Tür (hingeOf `n`), das Kopfende eines Betts liegt am Anfang (`u`); dieselbe Lage wie in 3D (plan3d.furnitureBoxes)
   _furniture(g, op, px) {
     const fill = MAP_COL[FURN_FILL[op.kind]], edge = FURN_EDGE[FURN_FILL[op.kind]];
-    const { x0, y0, x1, y1, horiz } = op;
+    const { x0, y0, x1, y1 } = op;
+    // Esstisch (2.30.0): Stühle immer an den langen Kanten, wie in 3D (plan3d.diningHoriz)
+    const horiz = op.kind === "dining" ? this.p3.diningHoriz(op) : op.horiz;
     const [a0, a1] = horiz ? [x0, x1] : [y0, y1], [c0, c1] = horiz ? [y0, y1] : [x0, x1];
     const L = a1 - a0, D = c1 - c0;
     const h = this.p3.hingeOf(op);
@@ -1859,6 +1867,17 @@ export class Plan3dEditUi {
   }
 
   // Was "Einsetzen" setzt: "wall" (Öffnung in der Wand), "stair" oder ein Möbel
+  // Kategorie der Möbel (2.30.0): die gewählte gilt für das Einsetzen ("place") oder das gewählte Möbel ("sel:i"); sonst die Kategorie der Art
+  _furnCat(ctx, kind) {
+    if (this.fcat?.ctx === ctx && this.p3.FURN_CATS[this.fcat.v]) return this.fcat.v;
+    return this.p3.isFurniture(kind) ? this.p3.furnCat(kind) : "living";
+  }
+
+  _catBar(cat) {
+    const t = (k) => this._t(k);
+    return `<div class="ag-seg small ${this.narrow ? "ag-pl-stack" : ""} ag-p3-cats" role="tablist" data-seg="p3fcat">${Object.keys(this.p3.FURN_CATS).map((c) => `<button role="tab" data-p3="fcat" data-v="${c}" class="${cat === c ? "on" : ""}" aria-selected="${cat === c}">${ic(CAT_ICON[c], 18)}<span>${t(`p3Cat_${c}`)}</span></button>`).join("")}</div>`;
+  }
+
   _placeKind() {
     return this.placeKind === "stair" || this.p3.isFurniture(this.placeKind) ? this.placeKind : "wall";
   }
@@ -2424,6 +2443,11 @@ export class Plan3dEditUi {
     const G = this.geo();
     const s = this.sel;
     switch (act) {
+      case "fcat":
+        if (!this.p3.FURN_CATS[el.dataset.v]) return true;
+        this.fcat = { ctx: this.placing === "op" ? "place" : `sel:${this.sel?.i}`, v: el.dataset.v };
+        this.render();
+        return true;
       case "place-kind":
         this.placeKind = el.dataset.v === "stair" || this.p3.isFurniture(el.dataset.v) ? el.dataset.v : null;
         this.render();

@@ -111,6 +111,11 @@ for (const lang of ["de", "en"]) {
       await scan(s, "3D-Modell, gezeichneter Block");
       await s.ev("const p=r.host.plan3dEdit; const M=p.model(); p.sel={type:'piece', i:M.pieces.findIndex((q)=>!q.hidden), whole:false}; p.render(); return 1");
       await scan(s, "3D-Modell, Wandstück");
+      // Kategorien der Möbel (2.30.0): beim Einsetzen und am gewählten Möbel
+      await s.ev("const p=r.host.plan3dEdit; p.sel=null; p.tool='select'; p.placing='op'; p.placeKind='sofa'; p.render(); return 1");
+      await scan(s, "3D-Modell, Einsetzen mit Kategorien");
+      await s.ev("const p=r.host.plan3dEdit; p.placing=null; p.placeKind=null; p.draft.ops=[[300, 300, 400, 350, 'sofa']]; const M=p.model(); p.sel={type:'opening', i:M.openings.findIndex((o)=>o.kind==='sofa')}; p.render(); return 1");
+      await scan(s, "3D-Modell, gewähltes Möbel");
     } else check(`${tag}: Fenster "3D-Modell bearbeiten" offen`, false);
     check(`${tag}: keine Fehler im Browser (3D-Modell)`, s.errors.length === 0, s.errors.join(" | "));
     await s.ctx.close();
