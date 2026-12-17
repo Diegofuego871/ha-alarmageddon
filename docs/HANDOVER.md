@@ -2,6 +2,7 @@
 
 Einstieg für jede neue Claude-Code-Session. Zuerst diese Datei lesen, dann
 `CLAUDE.md`, `docs/CONCEPT.md`, `docs/LEARNINGS.md`, `docs/DESIGN.md`.
+- 2.28.0 (2026-12-17, Tag `v2.27.0` gesetzt): Richtung einer gesetzten Öffnung oder eines Möbels als Bit 4 in `flips` (1 bis 7, `plans._model_flip`, `plan3d.flipped`, `reshapeOp`: Richtung bleibt, `opts.turn` dreht); Möbel wieder frei ziehbar; Stuhl (`chair`). Offen: Kategorien der Möbel (Vorschlag an den Nutzer), Nachricht "Kreieren und löschen …" (Satzanfang fehlt).
 - 2.27.0 (2026-12-17, 2.26.0 nicht veröffentlicht, enthalten): Kühlschrank (`fridge`), Öffnungen frei verschieben mit Einrasten (`_snapIntoWall`, `OP_SNAP_PX`), "90° drehen" für Öffnungen und Treppen (`reshapeOp` mit `{ turn: true }`), Möbel drehen beim Ziehen nicht mehr (`_opBox`: Tiefe höchstens Länge). Offen: Nachricht des Nutzers zu "Kreieren und löschen … beim Überzeichnen nicht erkannt" (Satzanfang fehlt, nachgefragt).
 - 2.26.0 (2026-12-17, Tag `v2.25.0` gesetzt): Dusche (`shower`: Keramik-Wanne, zwei Glaswände "glass" bis 2 m) und Badewanne (`bathtub`, Keramik 55 cm), Server und Nachbau.
 - 2.25.0 (2026-12-17, Tag `v2.24.0` gesetzt): Esstisch mit sechs Stühlen (`dining`, `plan3d.diningParts` für Karte und 3D, `FURN_SIZE` 1,8 × 1,8 m), Server und Nachbau.

@@ -6,7 +6,7 @@
 
 // Wie auf dem Server (plans.MODEL_*; tests/test_plans.py vergleicht beide Seiten)
 export const KINDS = ["door", "window", "pass", "wall", "slide", "garage", "balcony", "windowfull"]; // seit 2.9.0 Schiebetür und Garagentor, seit 2.24.0 Balkontür und Fenster bodentief
-export const OP_KINDS = ["door", "window", "pass", "slide", "garage", "balcony", "windowfull", "stairup", "stairdown", "sofa", "table", "bed", "dresser", "wardrobe", "sideboard", "desk", "kitchen", "toilet", "basin", "dining", "shower", "bathtub", "fridge"]; // von Hand gesetzte Öffnung: nie "wall"; Treppen seit 2.22.0, Möbel seit 2.23.0
+export const OP_KINDS = ["door", "window", "pass", "slide", "garage", "balcony", "windowfull", "stairup", "stairdown", "sofa", "table", "bed", "dresser", "wardrobe", "sideboard", "desk", "kitchen", "toilet", "basin", "dining", "shower", "bathtub", "fridge", "chair"]; // von Hand gesetzte Öffnung: nie "wall"; Treppen seit 2.22.0, Möbel seit 2.23.0
 // Treppe (2.22.0, Wunsch des Nutzers 2026-12-17): gerade, nach oben oder nach unten; wird mit "Öffnung einsetzen" gesetzt, schneidet aber nie eine Wand
 export const STAIRS = ["stairup", "stairdown"];
 export const isStair = (k) => STAIRS.includes(k);
@@ -14,9 +14,9 @@ export const isStair = (k) => STAIRS.includes(k);
 export const isWindow = (k) => k === "window" || k === "windowfull";
 // Möbel (2.23.0, Wunsch des Nutzers 2026-12-17): mit "Einsetzen" gesetzt wie eine Öffnung, aber frei im Raum; Grösse und Lage beliebig, nie ein Schnitt
 // in eine Wand. Standardgrösse in Metern [entlang x, entlang y] beim Antippen
-export const FURNITURE = ["sofa", "table", "bed", "dresser", "wardrobe", "sideboard", "desk", "kitchen", "toilet", "basin", "dining", "shower", "bathtub", "fridge"]; // seit 2.24.0 auch Sideboard, Pult, Küchenzeile, WC, Lavabo, seit 2.25.0 Esstisch mit sechs Stühlen, seit 2.26.0 Dusche und Badewanne, seit 2.27.0 Kühlschrank
+export const FURNITURE = ["sofa", "table", "bed", "dresser", "wardrobe", "sideboard", "desk", "kitchen", "toilet", "basin", "dining", "shower", "bathtub", "fridge", "chair"]; // seit 2.24.0 auch Sideboard, Pult, Küchenzeile, WC, Lavabo, seit 2.25.0 Esstisch mit sechs Stühlen, seit 2.26.0 Dusche und Badewanne, seit 2.27.0 Kühlschrank, seit 2.28.0 Stuhl
 export const isFurniture = (k) => FURNITURE.includes(k);
-export const FURN_SIZE = { sofa: [2.0, 0.9], table: [1.6, 0.9], bed: [1.6, 2.0], dresser: [1.2, 0.5], wardrobe: [2.0, 0.6], sideboard: [1.8, 0.45], desk: [1.4, 0.7], kitchen: [2.4, 0.6], toilet: [0.4, 0.65], basin: [0.6, 0.45], dining: [1.8, 1.8], shower: [0.9, 0.9], bathtub: [1.7, 0.75], fridge: [0.6, 0.65] };
+export const FURN_SIZE = { sofa: [2.0, 0.9], table: [1.6, 0.9], bed: [1.6, 2.0], dresser: [1.2, 0.5], wardrobe: [2.0, 0.6], sideboard: [1.8, 0.45], desk: [1.4, 0.7], kitchen: [2.4, 0.6], toilet: [0.4, 0.65], basin: [0.6, 0.45], dining: [1.8, 1.8], shower: [0.9, 0.9], bathtub: [1.7, 0.75], fridge: [0.6, 0.65], chair: [0.45, 0.5] };
 // Frei im Raum: schneidet keine Wand, verschiebt sich in beide Richtungen
 export const isFree = (k) => isStair(k) || isFurniture(k);
 export const STAIR = { RISE_M: 0.18, MIN_STEPS: 3, MAX_STEPS: 24, WIDTH_M: 1.0 }; // Stufenhöhe, so viele Stufen höchstens, Breite einer neuen Treppe
@@ -576,7 +576,7 @@ export function applyFixes(model, fix = {}) {
   };
   // Umgedreht (2.9.0): [x, y, n]; 1 = Anschlag am anderen Ende, 2 = öffnet zur anderen Seite, 3 = beides. Gilt für erkannte und gesetzte Öffnungen
   for (const q of list(fix.flips)) {
-    if (!Array.isArray(q) || ![1, 2, 3].includes(q[2])) continue;
+    if (!Array.isArray(q) || !Number.isInteger(q[2]) || q[2] < 1 || q[2] > 7) continue;
     const i = ownerOf(out.openings, q[0], q[1], 2);
     if (i >= 0) out.openings[i] = flipped(out.openings[i], q[2]);
   }
@@ -625,6 +625,11 @@ export function hingeOf(op) {
 
 // Öffnung umdrehen: Bit 1 setzt den Anschlag ans andere Ende, Bit 2 lässt sie zur anderen Seite aufgehen (auch die Kipprichtung eines Fensters)
 function flipped(op, n) {
+  // Bit 4 (2.28.0): eine gesetzte Öffnung steht quer zu ihrer längeren Seite; so bleibt die Richtung, wenn man sie grösser oder kleiner zieht
+  if (n & 4 && Number.isInteger(op.manual)) {
+    const horiz = !op.horiz;
+    op = { ...op, horiz, inn: horiz ? [0, 1] : [1, 0], len: horiz ? op.x1 - op.x0 : op.y1 - op.y0, hinge: undefined };
+  }
   let h = hingeOf(op);
   let inn = op.inn || (op.horiz ? [0, 1] : [1, 0]);
   if (n & 1) h = { ...h, x: h.x + h.ux * h.r, y: h.y + h.uy * h.r, ux: -h.ux, uy: -h.uy };
@@ -648,12 +653,11 @@ export function reshapeOp(fix, model, i, box, H = Infinity, opts = {}) {
   const op = model?.openings?.[i];
   if (!op || !OP_KINDS.includes(op.kind)) return null;
   const [x0, y0, x1, y1] = box.map(Math.round);
-  const horiz = x1 - x0 >= y1 - y0;
   if (x1 - x0 < OP_MIN || y1 - y0 < OP_MIN || x0 < 0 || y0 < 0 || x1 > 1000 || y1 > H) return null;
-  // Die Richtung bleibt: eine Öffnung in einer waagrechten Wand bleibt waagrecht, eine Treppe läuft weiter in ihrer Richtung
-  // Möbel und Treppen dürfen die Richtung wechseln (Treppe seit 2.27.0: "90° drehen", Meldung des Nutzers 2026-12-17); jede Öffnung nur ausdrücklich
-  // gedreht (`opts.turn`, seit 2.27.0: eine Tür auf eine Wand der anderen Richtung)
-  if (horiz !== Boolean(op.horiz) && !isFree(op.kind) && !opts.turn) return null;
+  // Die Richtung hängt nie an der Form (2.28.0, Meldung des Nutzers 2026-12-17: "Objekte drehen sich beim Grösserziehen"): sie bleibt, ausser beim
+  // ausdrücklichen Drehen (`opts.turn`, seit 2.27.0); weicht sie von der längeren Seite ab, trägt das Umdrehen Bit 4
+  const horiz = opts.turn ? !op.horiz : Boolean(op.horiz);
+  const quer = (x1 - x0 >= y1 - y0) !== horiz ? 4 : 0;
   const nb = { x0, y0, x1, y1 };
   const pt = pointIn(nb, op);
   const mine = (x, y) => ownerOf(model.openings, x, y, 2) === i;
@@ -661,7 +665,7 @@ export function reshapeOp(fix, model, i, box, H = Infinity, opts = {}) {
   if (Number.isInteger(op.manual)) {
     k = op.manual;
     ops[k] = [x0, y0, x1, y1, op.kind];
-    n = op.flip || 0;
+    n = ((op.flip || 0) & 3) | quer;
   } else {
     kinds = setKind(kinds, op, "wall", model.openings.filter((o) => !Number.isInteger(o.manual)));
     k = ops.length;
@@ -669,7 +673,7 @@ export function reshapeOp(fix, model, i, box, H = Infinity, opts = {}) {
     // Die neue Öffnung beginnt mit dem Anschlag am Anfang und geht zur Seite +y (+x) auf; umgedreht wird, was die erkannte anders hatte
     const h = hingeOf(op);
     const [ux, uy] = horiz ? [1, 0] : [0, 1], [nx, ny] = horiz ? [0, 1] : [1, 0];
-    n = (h.ux * ux + h.uy * uy < 0 ? 1 : 0) | (h.nx * nx + h.ny * ny < 0 ? 2 : 0);
+    n = (h.ux * ux + h.uy * uy < 0 ? 1 : 0) | (h.nx * nx + h.ny * ny < 0 ? 2 : 0) | quer;
   }
   const flips = [...arr(fix.flips).filter((q) => !(Array.isArray(q) && mine(q[0], q[1]))), ...(n ? [[...pt, n]] : [])];
   const links = arr(fix.links).map((l) => (Array.isArray(l) && l.length >= 3 && mine(l[1], l[2]) ? [l[0], ...pt] : l));
@@ -1057,6 +1061,11 @@ function furnitureBoxes(op, h) {
       const [f0, f1] = front ? [c1 - g, c1] : [c0, c0 + g];
       const [h0, h1] = head(g);
       return [R(a0, a1, c0, c1, 0, m(0.06), "ceramic"), R(a0, a1, f0, f1, m(0.06), gt, "glass"), R(h0, h1, c0, c1, m(0.06), gt, "glass")];
+    }
+    case "chair": {
+      // Stuhl (2.28.0, Wunsch des Nutzers 2026-12-17): Sitz aus Stoff, Lehne aus Holz hinten
+      const bk = Math.min(D * 0.2, m(0.06));
+      return [R(a0, a1, c0, c1, 0, m(0.45), "fabric"), R(a0, a1, ...back(bk), m(0.45), m(0.9), BLOCK)];
     }
     case "fridge":
       // Kühlschrank (2.27.0, Wunsch des Nutzers 2026-12-17): weiss, 1,85 m hoch (nie über die Decke)

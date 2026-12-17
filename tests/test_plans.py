@@ -1390,7 +1390,7 @@ def test_scale_openings_and_flips_of_2_9_are_kept_in_their_stored_form() -> None
         {"on": True, "ops": [[100, 30, 104, 38, "door"]]}, {"on": True, "ops": [[100, 30, 190, 33, "door"]]}, {"on": True, "ops": [[190, 30, 100, 38, "door"]]},
         {"on": True, "ops": [[100, 30, 190, 38, "wall"]]}, {"on": True, "ops": [[100, 30, 190, 38, "red"]]}, {"on": True, "ops": [[100, 30, 190, 38]]},
         {"on": True, "ops": [[100, 30, 1001, 38, "door"]]}, {"on": True, "ops": [[100, 30, 190, 701, "door"]]}, {"on": True, "ops": [[100.5, 30, 190, 38, "door"]]}, {"on": True, "ops": "door"},
-        {"on": True, "flips": [[10, 10, 0]]}, {"on": True, "flips": [[10, 10, 4]]}, {"on": True, "flips": [[10, 10]]}, {"on": True, "flips": [[10, 701, 1]]},
+        {"on": True, "flips": [[10, 10, 0]]}, {"on": True, "flips": [[10, 10, 8]]}, {"on": True, "flips": [[10, 10]]}, {"on": True, "flips": [[10, 701, 1]]},
         {"on": True, "flips": [[10, 10, True]]}, {"on": True, "flips": [[10, 10, "1"]]}, {"on": True, "kinds": [[10, 10, "gate"]]},
     ],
     ids=str,
@@ -2143,7 +2143,7 @@ def test_floor_length_windows_balcony_doors_and_more_furniture_of_2_24_are_kept(
     Öffnung; Sideboard, Pult, Küchenzeile, WC und Lavabo als Möbel in `ops`."""
     model = {"on": True, "kinds": [[10, 10, "windowfull"], [20, 20, "balcony"]],
              "ops": [[100, 30, 190, 38, "balcony"], [300, 30, 420, 38, "windowfull"], [100, 100, 280, 145, "sideboard"], [300, 100, 440, 170, "desk"],
-                     [100, 300, 340, 360, "kitchen"], [500, 300, 540, 365, "toilet"], [600, 300, 660, 345, "basin"], [100, 500, 280, 680, "dining"], [400, 500, 460, 560, "shower"], [500, 500, 670, 575, "bathtub"], [700, 500, 740, 544, "fridge"]]}
+                     [100, 300, 340, 360, "kitchen"], [500, 300, 540, 365, "toilet"], [600, 300, 660, 345, "basin"], [100, 500, 280, 680, "dining"], [400, 500, 460, 560, "shower"], [500, 500, 670, 575, "bathtub"], [700, 500, 740, 544, "fridge"], [760, 500, 790, 533, "chair"]]}
     got = pl.validate_floors([floor(model=model)], {})
     assert got[0]["model"] == model and pl.validate_floors(got, {}) == got
     for bad in ({"on": True, "kinds": [[10, 10, "sideboard"]]}, {"on": True, "kinds": [[10, 10, "french"]]}, {"on": True, "ops": [[100, 30, 190, 38, "wc"]]}):

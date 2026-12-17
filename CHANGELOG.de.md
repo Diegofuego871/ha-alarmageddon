@@ -7,6 +7,16 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [2.28.0] - 2026-12-17
+
+### Hinzugefügt
+
+- **Stuhl** (Wunsch des Nutzers): ein einzelner Stuhl als neues Möbel (0,45 × 0,5 m), mit Sitz aus Stoff und Lehne aus Holz.
+
+### Behoben
+
+- **Möbel und Öffnungen drehen sich beim Grösser- oder Kleinerziehen nie mehr** (Meldung des Nutzers: "gewisse Objekte drehen sich noch immer"): bisher folgte die Richtung der längeren Seite, ein senkrecht stehendes Möbel drehte sich, sobald es quadratisch wurde. Die Richtung wird jetzt mit dem Möbel gespeichert; Möbel lassen sich wieder beliebig lang und tief ziehen, ohne sich zu drehen, und "90° drehen" dreht auch quadratische.
+
 ## [2.27.0] - 2026-12-17
 
 Enthält die Änderungen aus 2.26.0.
@@ -4518,6 +4528,7 @@ Erste Vorabversion: der Kern der Alarmanlage mit Unterstützung für Apple HomeK
 - **Neustart:** Zustand, Verzögerungen und Alarm laufen nach einem Neustart oder beim Ändern der Optionen weiter. Eine Eingangsverzögerung, die während des Neustarts abgelaufen ist, wird zum Alarm. Ein Sensor, der aus "nicht verfügbar" als offen zurückkommt, löst nicht aus.
 - **Sprachen:** Englisch und Deutsch.
 
+[2.28.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.28.0
 [2.27.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.27.0
 [2.25.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.25.0
 [2.24.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.24.0

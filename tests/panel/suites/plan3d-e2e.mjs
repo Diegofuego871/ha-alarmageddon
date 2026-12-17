@@ -224,9 +224,12 @@ const kinds = (m) => m.openings.map((o) => o.kind).sort().join(",");
   check("Kern 2.22 Öffnung verschieben: eine Verknüpfung von Hand und ein Umdrehen gehen mit", M.linkMap(mf2, [{ e: "binary_sensor.t", x: 0, y: 0, kind: "door" }], r2.links).get("binary_sensor.t") === j && J([M.hingeOf(mf2.openings[j]).nx, M.hingeOf(mf2.openings[j]).ny]) === J([M.hingeOf(mf.openings[di]).nx, M.hingeOf(mf.openings[di]).ny]), J(r2));
   const r3 = M.reshapeOp(r2, mf2, j, shift([mf2.openings[j].x0, mf2.openings[j].y0, mf2.openings[j].x1, mf2.openings[j].y1], -10), p.H);
   check("Kern 2.22 eine gesetzte Öffnung ändert nur ihr Rechteck (kein zweiter Eintrag)", r3.ops.length === r2.ops.length && r3.k === r2.k && (r3.kinds || []).length === (r2.kinds || []).length, J(r3));
-  check("Kern 2.22 ungültig: zu klein, aus dem Plan, quer länger als lang (andere Richtung): nichts", M.reshapeOp({}, m, di, [d.x0, d.y0, d.x0 + 3, d.y0 + 3], p.H) === null
-    && M.reshapeOp({}, m, di, shift(b0, -5000), p.H) === null && M.reshapeOp({}, m, di, d.horiz ? [d.x0, d.y0, d.x0 + 20, d.y0 + len] : [d.x0, d.y0, d.x0 + len, d.y0 + 20], p.H) === null
-    && M.reshapeOp({}, m, m.openings.findIndex((o) => o.kind === "window"), [0, 0, 1, 1], p.H) === null);
+  check("Kern 2.22 ungültig: zu klein, aus dem Plan: nichts", M.reshapeOp({}, m, di, [d.x0, d.y0, d.x0 + 3, d.y0 + 3], p.H) === null
+    && M.reshapeOp({}, m, di, shift(b0, -5000), p.H) === null && M.reshapeOp({}, m, m.openings.findIndex((o) => o.kind === "window"), [0, 0, 1, 1], p.H) === null);
+  // Seit 2.28.0 hängt die Richtung nie an der Form: quer länger als lang bleibt die Tür in ihrer Richtung (Bit 4 beim Umdrehen)
+  const rq = M.reshapeOp({}, m, di, d.horiz ? [d.x0, d.y0, d.x0 + 20, d.y0 + len] : [d.x0, d.y0, d.x0 + len, d.y0 + 20], p.H);
+  const mq = rq && M.applyFixes(g, rq).openings.find((o) => o.manual === rq.k);
+  check("Kern 2.28 quer länger als lang: die Öffnung behält ihre Richtung (Bit 4)", mq && mq.horiz === d.horiz && rq.flips.some((f) => f[2] & 4), J(rq));
   // Treppe: schneidet keine Wand, nach oben Stufen bis zur Decke, nach unten ein Loch mit Stufen
   const wall = M.boxes(m).filter((x) => x[6] === "wall").length;
   const P0 = m.pieces[0], sb = [P0.x0, P0.y0 - 30, P0.x0 + 120, P0.y0 + 30];
@@ -276,6 +279,19 @@ const kinds = (m) => m.openings.map((o) => o.kind).sort().join(",");
     check("Kern 2.26 Dusche: Wanne aus Keramik und zwei Glaswände bis 2 m; Badewanne: eine Wanne aus Keramik, 55 cm", sh.filter((x) => x[6] === "ceramic").length === 1 && sh.filter((x) => x[6] === "glass" && Math.abs(x[5] * ms.mpu - 2.0) < 1e-6).length === 2
       && bt.length === 1 && bt[0][6] === "ceramic" && Math.abs(bt[0][5] * ms.mpu - 0.55) < 1e-6, J(own));
   }
+  // Richtung bleibt (2.28.0, Meldung des Nutzers 2026-12-17): ein senkrecht stehendes WC, das quadratisch oder breiter als tief gezogen wird, dreht nie
+  {
+    const ob = [b[0], b[1], b[0] + 30, b[1] + 50];
+    const mw = M.applyFixes(g, { ops: [[...ob, "toilet"]] });
+    const wi = mw.openings.findIndex((o) => o.kind === "toilet");
+    const sq = M.reshapeOp({ ops: [[...ob, "toilet"]] }, mw, wi, [ob[0], ob[1], ob[0] + 50, ob[1] + 50], p.H);
+    const wide = sq && M.reshapeOp(sq, M.applyFixes(g, sq), wi, [ob[0], ob[1], ob[0] + 80, ob[1] + 50], p.H);
+    const after = (r) => M.applyFixes(g, r).openings.find((o) => o.manual === r.k);
+    check("Kern 2.28 Möbel: senkrecht, dann quadratisch, dann breiter als tief gezogen: es bleibt senkrecht", !mw.openings[wi].horiz && sq && !after(sq).horiz && wide && !after(wide).horiz, J([sq, wide]));
+    // Und "90° drehen" dreht auch ein quadratisches Möbel
+    const tq = M.reshapeOp(sq, M.applyFixes(g, sq), wi, [ob[0], ob[1], ob[0] + 50, ob[1] + 50], p.H, { turn: true });
+    check("Kern 2.28 Möbel: 90° drehen dreht auch ein quadratisches", tq && after(tq).horiz === true, J(tq));
+  }
   // Kühlschrank (2.27.0): ein weisser Quader, 1,85 m hoch
   {
     const mf = M.applyFixes(g, { ops: [[b[0], b[1], b[0] + 40, b[1] + 44, "fridge"]] });
@@ -288,7 +304,7 @@ const kinds = (m) => m.openings.map((o) => o.kind).sort().join(",");
     const ms = M.applyFixes(g, { ops: [[...sb, "stairup"]] });
     const si = ms.openings.findIndex((o) => o.kind === "stairup");
     const cx = (sb[0] + sb[2]) / 2, cy = (sb[1] + sb[3]) / 2;
-    const rs = M.reshapeOp({ ops: [[...sb, "stairup"]] }, ms, si, [cx - 30, cy - 70, cx + 30, cy + 70], p.H);
+    const rs = M.reshapeOp({ ops: [[...sb, "stairup"]] }, ms, si, [cx - 30, cy - 70, cx + 30, cy + 70], p.H, { turn: true });
     const turned = rs && M.applyFixes(g, rs).openings.find((o) => o.manual === rs.k);
     check("Kern 2.27 Treppe: 90° drehen wechselt die Laufrichtung (senkrecht statt waagrecht)", turned && turned.kind === "stairup" && !turned.horiz && turned.y1 - turned.y0 === 140, J(rs));
   }
@@ -544,7 +560,8 @@ const kinds = (m) => m.openings.map((o) => o.kind).sort().join(",");
   const fl = (n) => M.applyFixes(base, { flips: [[320, 305, n]] }).openings[0];
   check("Kern Umdrehen: 1 setzt den Anschlag ans andere Ende (Richtung kehrt)", fl(1).hinge.x === 340 && fl(1).hinge.ux === -1 && fl(1).hinge.ny === 1 && fl(1).flip === 1, J(fl(1).hinge));
   check("Kern Umdrehen: 2 lässt zur anderen Seite aufgehen (auch die Kipprichtung), 3 beides, ohne Eintrag wie erkannt", fl(2).hinge.x === 300 && fl(2).hinge.ny === -1 && fl(2).inn[1] === -1 && fl(3).hinge.x === 340 && fl(3).hinge.ny === -1 && !M.applyFixes(base, {}).openings[0].flip);
-  check("Kern Umdrehen: ein ungültiger Wert oder ein Punkt neben jeder Öffnung ändert nichts", !M.applyFixes(base, { flips: [[320, 305, 7], [900, 600, 1], "x"] }).openings[0].flip);
+  // Seit 2.28.0 sind 1 bis 7 gültig (Bit 4: quer zur längeren Seite); 8 ist ungültig
+  check("Kern Umdrehen: ein ungültiger Wert oder ein Punkt neben jeder Öffnung ändert nichts", !M.applyFixes(base, { flips: [[320, 305, 8], [900, 600, 1], "x"] }).openings[0].flip);
   check("Kern Umdrehen: setzen ersetzt den Eintrag der Öffnung, 0 nimmt ihn weg", J(M.setFlip([[320, 305, 1]], base.openings[0], 2)) === J([[320, 305, 2]]) && M.setFlip([[320, 305, 1]], base.openings[0], 0).length === 0);
   const fm = M.applyFixes(base, { ops: [[200, 100, 260, 110, "door"]], flips: [[230, 105, 1]] }).openings[1];
   check("Kern Umdrehen: gilt auch für eine gesetzte Öffnung", fm.manual === 0 && fm.hinge.x === 260 && fm.hinge.ux === -1, J(fm.hinge));
@@ -1488,13 +1505,13 @@ for (const mobile of [false, true]) {
     // ----- Möbel (2.23.0, Wunsch des Nutzers 2026-12-17): "Einsetzen" › "Möbel" über "Öffnungen"; ein Tipp stellt es in Standardgrösse hin -----
     await pickTool("op");
     const pc = await s.ev("return { furn:[...r.querySelectorAll('#ag-pl3d [data-seg=p3furn] [data-p3=place-kind]')].map((b)=>b.textContent.trim()), open:[...r.querySelectorAll('#ag-pl3d [data-seg=p3place] [data-p3=place-kind]')].map((b)=>b.dataset.v), first: (() => { const a=r.querySelector('#ag-pl3d [data-seg=p3furn]'), b=r.querySelector('#ag-pl3d [data-seg=p3place]'); return a && b && a.getBoundingClientRect().top < b.getBoundingClientRect().top; })() }");
-    check(`${tag}: Fenster: "Einsetzen" bietet oben die Möbel (seit 2.24.0 auch Sideboard, Pult, Küchenzeile, WC, Lavabo), darunter die Öffnungen "In der Wand" und "Treppe"`, J(pc.furn) === J(["Sofa", "Tisch", "Bett", "Kommode", "Schrank", "Sideboard", "Pult", "Küchenzeile", "WC", "Lavabo", "Esstisch", "Dusche", "Badewanne", "Kühlschrank"]) && J(pc.open) === J(["wall", "stair"]) && pc.first, J(pc));
+    check(`${tag}: Fenster: "Einsetzen" bietet oben die Möbel (seit 2.24.0 auch Sideboard, Pult, Küchenzeile, WC, Lavabo), darunter die Öffnungen "In der Wand" und "Treppe"`, J(pc.furn) === J(["Sofa", "Tisch", "Bett", "Kommode", "Schrank", "Sideboard", "Pult", "Küchenzeile", "WC", "Lavabo", "Esstisch", "Dusche", "Badewanne", "Kühlschrank", "Stuhl"]) && J(pc.open) === J(["wall", "stair"]) && pc.first, J(pc));
     await s.tap('[data-p3="place-kind"][data-v="sofa"]');
     const onTabs = await s.ev("return [...r.querySelectorAll('#ag-pl3d [data-p3=place-kind].on')].map((b)=>b.dataset.v)");
     check(`${tag}: Fenster: nur das gewählte Möbel ist markiert (die Leiste der Öffnungen zeigt keine Kapsel)`, J(onTabs) === J(["sofa"]), J(onTabs));
     await tapAt(640, 300);
     const so = await s.ev("const p=r.host.plan3dEdit; const M=p.model(); const o=p.sel?.type==='opening' ? M.openings[p.sel.i] : null; return o ? { kind:o.kind, b:[o.x0,o.y0,o.x1,o.y1], w:Math.round(2.0/M.mpu), d:Math.round(0.9/M.mpu), title:r.querySelector('#ag-pl3d [data-p3-part=sel] .ag-p3-title b')?.textContent.trim(), tabs:[...r.querySelectorAll('#ag-pl3d [data-seg=p3kind] [data-p3=kind]')].map((b)=>b.dataset.v) } : null");
-    check(`${tag}: Fenster: ein Tipp stellt ein Sofa in Standardgrösse (2,0 × 0,9 m) um den Punkt, die Auswahl nennt es und bietet die Möbel`, so && so.kind === "sofa" && Math.abs(so.b[2] - so.b[0] - so.w) <= 1 && Math.abs(so.b[3] - so.b[1] - so.d) <= 1 && Math.abs((so.b[0] + so.b[2]) / 2 - 640) <= 1 && so.title === "Sofa" && J(so.tabs) === J(["sofa", "table", "bed", "dresser", "wardrobe", "sideboard", "desk", "kitchen", "toilet", "basin", "dining", "shower", "bathtub", "fridge"]), J(so));
+    check(`${tag}: Fenster: ein Tipp stellt ein Sofa in Standardgrösse (2,0 × 0,9 m) um den Punkt, die Auswahl nennt es und bietet die Möbel`, so && so.kind === "sofa" && Math.abs(so.b[2] - so.b[0] - so.w) <= 1 && Math.abs(so.b[3] - so.b[1] - so.d) <= 1 && Math.abs((so.b[0] + so.b[2]) / 2 - 640) <= 1 && so.title === "Sofa" && J(so.tabs) === J(["sofa", "table", "bed", "dresser", "wardrobe", "sideboard", "desk", "kitchen", "toilet", "basin", "dining", "shower", "bathtub", "fridge", "chair"]), J(so));
     const fb = await s.ev("const p=r.host.plan3dEdit; const M=p.model(); const b=p.p3.boxes(M, p.draft.h||p.p3.WALL_H_DEFAULT); return b.filter((x)=>x[6]==='fabric').length");
     check(`${tag}: Fenster: in 3D steht das Sofa aus Sitz, Rücken und zwei Armlehnen`, fb === 4, String(fb));
     await pickTool("select");
@@ -1506,9 +1523,10 @@ for (const mobile of [false, true]) {
     const [fx, fy] = await grip("side", 1);
     const len0 = f1[2] - f1[0];
     await dragAt(fx, fy, fx, fy + len0);
-    const f2 = await s.ev("const p=r.host.plan3dEdit; const o=p.model().openings[p.sel.i]; return { b:[o.x0,o.y0,o.x1,o.y1], kind:o.kind }");
+    const f2 = await s.ev("const p=r.host.plan3dEdit; const o=p.model().openings[p.sel.i]; return { b:[o.x0,o.y0,o.x1,o.y1], kind:o.kind, h:o.horiz }");
     // Seit 2.27.0 (Meldung des Nutzers 2026-12-17: das Lavabo drehte sich beim Vergrössern) wird es höchstens so tief wie lang, die Richtung bleibt
-    check(`${tag}: Fenster: ein Möbel wird am eckigen Griff tiefer, höchstens so tief wie lang, und dreht sich dabei nie`, f2.kind === "sofa" && f2.b[3] - f2.b[1] === len0 && f2.b[2] - f2.b[0] === len0, J([f1, f2]));
+    // 2.27.0 höchstens so tief wie lang; seit 2.28.0 (Meldung des Nutzers 2026-12-17: es drehte sich trotzdem) wieder beliebig tief, die Richtung bleibt
+    check(`${tag}: Fenster: ein Möbel wird am eckigen Griff beliebig tief, auch tiefer als lang, und dreht sich dabei nie`, f2.kind === "sofa" && f2.b[3] - f2.b[1] > len0 && f2.h === true, J([f1, f2]));
     await s.tap('[data-p3="turn"]');
     const f3 = await s.ev("const p=r.host.plan3dEdit; const o=p.model().openings[p.sel.i]; return { b:[o.x0,o.y0,o.x1,o.y1], kind:o.kind }");
     check(`${tag}: Fenster: "90° drehen" tauscht Länge und Tiefe um die Mitte`, f3.kind === "sofa" && f3.b[2] - f3.b[0] === f2.b[3] - f2.b[1] && f3.b[3] - f3.b[1] === f2.b[2] - f2.b[0], J([f2, f3]));

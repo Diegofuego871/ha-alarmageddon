@@ -7,6 +7,16 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.28.0] - 2026-12-17
+
+### Added
+
+- **Chair** (wish of the user): a single chair as a new piece of furniture (0.45 × 0.5 m), with a fabric seat and a wooden backrest.
+
+### Fixed
+
+- **Furniture and openings never turn while you resize them** (report of the user: "certain objects still turn"): until now the direction followed the longer side, so a piece standing upright turned as soon as it became square. The direction is now stored with the piece; furniture can again be dragged to any length and depth without turning, and "Turn 90°" also turns square pieces.
+
 ## [2.27.0] - 2026-12-17
 
 Includes the changes from 2.26.0.
@@ -4518,6 +4528,7 @@ First pre-release: the alarm core with Apple HomeKit support. The graphical setu
 - **Restart:** state, delays and alarm continue after a restart or when the options change. An entry delay that ran out during the restart becomes an alarm. A sensor that comes back from "unavailable" as open does not trigger.
 - **Languages:** English and German.
 
+[2.28.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.28.0
 [2.27.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.27.0
 [2.25.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.25.0
 [2.24.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.24.0

@@ -18,12 +18,12 @@ const HIT_PX = 10; // Toleranz beim Antippen (Bildschirmpunkte)
 const MARK_PX = 14;
 const ZOOM = [1, 10];
 const LIMIT = 200; // wie MAX_PLAN_MODEL_FIXES auf dem Server (je Liste)
-const KIND_ICON = { door: "door", window: "window", pass: "doorOpen", wall: "cube", slide: "flowSide", garage: "garage", none: "eyeOff", block: "block", stair: "stairs", stairup: "stairs", stairdown: "stairs", balcony: "doorGlass", windowfull: "windowFull", sofa: "sofa", table: "table", bed: "bed", dresser: "dresser", wardrobe: "wardrobe", sideboard: "sideboard", desk: "desk", kitchen: "kitchen", toilet: "toilet", basin: "basin", dining: "dining", shower: "shower", bathtub: "bathtub", fridge: "fridge" };
+const KIND_ICON = { door: "door", window: "window", pass: "doorOpen", wall: "cube", slide: "flowSide", garage: "garage", none: "eyeOff", block: "block", stair: "stairs", stairup: "stairs", stairdown: "stairs", balcony: "doorGlass", windowfull: "windowFull", sofa: "sofa", table: "table", bed: "bed", dresser: "dresser", wardrobe: "wardrobe", sideboard: "sideboard", desk: "desk", kitchen: "kitchen", toilet: "toilet", basin: "basin", dining: "dining", shower: "shower", bathtub: "bathtub", fridge: "fridge", chair: "chair" };
 // Farben der Öffnungen auf der Karte. Türen braun wie Holz (seit 2.16.0, Wunsch des Nutzers 2026-12-14: das frühere Grün war bei der Akzentfarbe
 // Grün nicht von den Wänden zu unterscheiden, die in der Akzentfarbe stehen); Braun kommt in keiner Akzentfarbe vor (common.js ACCENTS)
 export const MAP_COL = { door: "#9a5b2c", window: "#0097b2", pass: "#8a5cd6", slide: "#a1887f", garage: "#b26a00", block: "#e8c98f", stair: "#546e7a", fabric: "#8e9ab0", ceramic: "#f4f6f8", balcony: "#00796b", windowfull: "#0097b2" }; // Block: heller Holzton (2026-12-15); Treppe Schiefergrau (2.22.0); Stoff von Sofa und Bett (2.23.0)
 // Möbel auf der Karte (2.23.0): Holz oder Stoff, mit dunklerem Rand
-const FURN_FILL = { sofa: "fabric", bed: "fabric", table: "block", dresser: "block", wardrobe: "block", sideboard: "block", desk: "block", kitchen: "block", toilet: "ceramic", basin: "ceramic", dining: "block", shower: "ceramic", bathtub: "ceramic", fridge: "ceramic" };
+const FURN_FILL = { sofa: "fabric", bed: "fabric", table: "block", dresser: "block", wardrobe: "block", sideboard: "block", desk: "block", kitchen: "block", toilet: "ceramic", basin: "ceramic", dining: "block", shower: "ceramic", bathtub: "ceramic", fridge: "ceramic", chair: "fabric" };
 const FURN_EDGE = { fabric: "#56627a", block: "#7a5a36", ceramic: "#7d8899" };
 // Symbole der Sensoren auf der Karte (2.22.0, Mockup karte-oeffnungen-v1, Variante B): Pfade im Raster 24 × 24, nur feste Werte
 const MARK_GLYPH = { door: "M7 3h10v18H7z M14 12h.5", window: "M5 4h14v16H5z M12 4v16 M5 12h14", lock: "M7 11h10v9H7z M9 11V8a3 3 0 0 1 6 0v3" };
@@ -1223,6 +1223,10 @@ export class Plan3dEditUi {
       line(a0, fq, a1, fq, 2.2 * px);
       line(ha, c0, ha, c1, 2.2 * px);
       g.strokeStyle = edge;
+    } else if (op.kind === "chair") {
+      // Stuhl (2.28.0): Sitz, hinten die Lehne
+      const bk = Math.min(D * 0.2, 0.06 * u);
+      box(a0, a1, ...(front ? [c0, c0 + bk] : [c1 - bk, c1]), MAP_COL.block, 1 * px);
     } else if (op.kind === "fridge") {
       // Kühlschrank (2.27.0): Front mit Tür, oben das Gefrierfach, Griff
       const fq = front ? c1 - D * 0.1 : c0 + D * 0.1;
@@ -1492,15 +1496,17 @@ export class Plan3dEditUi {
     let [a0, a1] = horiz ? [x0, x1] : [y0, y1];
     let [c0, c1] = horiz ? [y0, y1] : [x0, x1];
     const limit = horiz ? 1000 : H;
-    // Länge bleibt immer mindestens so gross wie die Tiefe: sonst kippte die Richtung beim Ziehen um 90° (2.27.0, Meldung des Nutzers 2026-12-17: "das
-    // Lavabo dreht sich beim Vergrössern ständig"; 2.23.0 bis 2.26.0 waren Möbel ganz frei). Gedreht wird nur mit "90° drehen"
+    // Seit 2.28.0 hängt die Richtung nie an der Form (Bit 4 beim Umdrehen, plan3d.reshapeOp): ein Möbel lässt sich wieder ganz frei ziehen, ohne sich zu
+    // drehen (2.27.0 war es höchstens so tief wie lang, ein senkrecht stehendes kippte trotzdem, sobald es quadratisch wurde). Eine Öffnung in der Wand
+    // und eine Treppe bleiben länger als tief
+    const furn = this.p3.isFurniture(op.kind);
     if (o.grip.type === "end") {
-      if (o.grip.end === 0) a0 = clamp(a0 + da, 0, a1 - Math.max(MIN, c1 - c0));
-      else a1 = clamp(a1 + da, a0 + Math.max(MIN, c1 - c0), limit);
+      if (o.grip.end === 0) a0 = clamp(a0 + da, 0, a1 - (furn ? MIN : Math.max(MIN, c1 - c0)));
+      else a1 = clamp(a1 + da, a0 + (furn ? MIN : Math.max(MIN, c1 - c0)), limit);
     } else {
       const [lo, hi] = o.range;
-      if (o.grip.side === 0) c0 = clamp(c0 + dc, Math.max(lo, c1 - (a1 - a0)), c1 - MIN);
-      else c1 = clamp(c1 + dc, c0 + MIN, Math.min(hi, c0 + (a1 - a0)));
+      if (o.grip.side === 0) c0 = clamp(c0 + dc, furn ? lo : Math.max(lo, c1 - (a1 - a0)), c1 - MIN);
+      else c1 = clamp(c1 + dc, c0 + MIN, furn ? hi : Math.min(hi, c0 + (a1 - a0)));
     }
     return (horiz ? [a0, c0, a1, c1] : [c0, a0, c1, a1]).map(Math.round);
   }

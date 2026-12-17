@@ -1688,10 +1688,10 @@ MUTATIONS = [
     ("Empfangsprüfung 2.15.0: die letzte Stufe wiederholt sich ohne Neubeginn nur bis zu ihrer Wartezeit statt bis zum Ausfall", "delivery.py",
      "            end = begin + (left() if last else waits[stage - 1])", "            end = begin + waits[stage - 1]", "tests/test_delivery.py -k until_the_limit_when_it_is_the_last"),
     ("Plan 3D 2.17.0: eine von Hand gesetzte Öffnung nimmt die Art \"entfernt\" an", "plans.py",
-     'MODEL_OP_KINDS = ("door", "window", "pass", "slide", "garage", "balcony", "windowfull", "stairup", "stairdown", "sofa", "table", "bed", "dresser", "wardrobe", "sideboard", "desk", "kitchen", "toilet", "basin", "dining", "shower", "bathtub", "fridge")', 'MODEL_OP_KINDS = ("door", "window", "pass", "slide", "garage", "balcony", "windowfull", "stairup", "stairdown", "sofa", "table", "bed", "dresser", "wardrobe", "sideboard", "desk", "kitchen", "toilet", "basin", "dining", "shower", "bathtub", "fridge", "none")', "tests/test_plans.py -k never_placed_as_removed"),
+     'MODEL_OP_KINDS = ("door", "window", "pass", "slide", "garage", "balcony", "windowfull", "stairup", "stairdown", "sofa", "table", "bed", "dresser", "wardrobe", "sideboard", "desk", "kitchen", "toilet", "basin", "dining", "shower", "bathtub", "fridge", "chair")', 'MODEL_OP_KINDS = ("door", "window", "pass", "slide", "garage", "balcony", "windowfull", "stairup", "stairdown", "sofa", "table", "bed", "dresser", "wardrobe", "sideboard", "desk", "kitchen", "toilet", "basin", "dining", "shower", "bathtub", "fridge", "chair", "none")', "tests/test_plans.py -k never_placed_as_removed"),
     # Treppen (2.22.0): nur unter ihren beiden Namen, nie als Art einer erkannten Öffnung
     ("Plan 3D 2.22.0: eine Treppe nimmt auch einen freien Namen an", "plans.py",
-     'MODEL_OP_KINDS = ("door", "window", "pass", "slide", "garage", "balcony", "windowfull", "stairup", "stairdown", "sofa", "table", "bed", "dresser", "wardrobe", "sideboard", "desk", "kitchen", "toilet", "basin", "dining", "shower", "bathtub", "fridge")', 'MODEL_OP_KINDS = ("door", "window", "pass", "slide", "garage", "balcony", "windowfull", "stairup", "stairdown", "sofa", "table", "bed", "dresser", "wardrobe", "sideboard", "desk", "kitchen", "toilet", "basin", "dining", "shower", "bathtub", "fridge", "stair")', "tests/test_plans.py -k stairs_of_2_22"),
+     'MODEL_OP_KINDS = ("door", "window", "pass", "slide", "garage", "balcony", "windowfull", "stairup", "stairdown", "sofa", "table", "bed", "dresser", "wardrobe", "sideboard", "desk", "kitchen", "toilet", "basin", "dining", "shower", "bathtub", "fridge", "chair")', 'MODEL_OP_KINDS = ("door", "window", "pass", "slide", "garage", "balcony", "windowfull", "stairup", "stairdown", "sofa", "table", "bed", "dresser", "wardrobe", "sideboard", "desk", "kitchen", "toilet", "basin", "dining", "shower", "bathtub", "fridge", "chair", "stair")', "tests/test_plans.py -k stairs_of_2_22"),
     ("Plan 3D 2.17.0: ein ausgeschnittenes Rechteck nimmt an fünfter Stelle jeden Wert an (etwa eine Höhe)", "plans.py",
      " or (len(item) == 5 and (not _int(item[4]) or item[4] != 1)):", ":", "tests/test_plans.py -k cut_out_rectangle"),
     # "Wieder erreichbar" im Protokoll (2.17.0, Wunsch des Nutzers 2026-12-14)
@@ -2070,7 +2070,7 @@ MUTATIONS = [
     ("Plan 3D 2.9.0: eine gesetzte Öffnung darf ohne Fläche sein", "plans.py",
      "    if item[2] - item[0] < MODEL_OP_MIN or item[3] - item[1] < MODEL_OP_MIN:", "    if False:", 'tests/test_plans.py -k "2_9"'),
     ("Plan 3D 2.9.0: Umdrehen nimmt jede Zahl an", "plans.py",
-     "    if not isinstance(item, list) or len(item) != 3 or not _int(item[2]) or item[2] not in (1, 2, 3):", "    if not isinstance(item, list) or len(item) != 3 or not _int(item[2]):", 'tests/test_plans.py -k "2_9"'),
+     "    if not isinstance(item, list) or len(item) != 3 or not _int(item[2]) or not 1 <= item[2] <= 7:", "    if not isinstance(item, list) or len(item) != 3 or not _int(item[2]):", 'tests/test_plans.py -k "2_9"'),
     ("Plan 2.13.0: ein Zuschnitt ohne Planbild wird angenommen", "plans.py",
      "    if raw is not None and not has_image:\n        raise PlanError(\"invalid_plan\", path)\n", "", 'tests/test_plans.py -k "crop_needs_a_plan_image"'),
     ("Plan 2.13.0: der Zuschnitt des Planbilds wird nicht gespeichert", "plans.py",

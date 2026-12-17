@@ -479,7 +479,7 @@ def _floor_view(raw: Any, path: str) -> dict[str, int] | None:
 # Punkte auf dem Bild: ausgeblendete Wandstücke (`hide`) und Öffnungen mit anderer Art (`kinds`). Punkte statt Nummern, damit eine Korrektur eine neue
 # Erkennung übersteht. Nur ganze Zahlen in Grenzen und Arten aus der Liste, nie ein freier Wert; der Standard wird nie gespeichert.
 MODEL_KINDS = ("door", "window", "pass", "wall", "slide", "garage", "balcony", "windowfull", "none")  # seit 2.9.0 Schiebetür und Garagentor, seit 2.17.0 "none" (entfernte Öffnung)
-MODEL_OP_KINDS = ("door", "window", "pass", "slide", "garage", "balcony", "windowfull", "stairup", "stairdown", "sofa", "table", "bed", "dresser", "wardrobe", "sideboard", "desk", "kitchen", "toilet", "basin", "dining", "shower", "bathtub", "fridge")  # von Hand gesetzte Öffnung (2.9.0): nie "wall"; Treppen seit 2.22.0, Möbel seit 2.23.0
+MODEL_OP_KINDS = ("door", "window", "pass", "slide", "garage", "balcony", "windowfull", "stairup", "stairdown", "sofa", "table", "bed", "dresser", "wardrobe", "sideboard", "desk", "kitchen", "toilet", "basin", "dining", "shower", "bathtub", "fridge", "chair")  # von Hand gesetzte Öffnung (2.9.0): nie "wall"; Treppen seit 2.22.0, Möbel seit 2.23.0
 MODEL_OP_MIN = 6  # kleinste Seite einer von Hand gesetzten Öffnung (Planeinheiten)
 MODEL_SCALE_CM = (10, 10000)  # Länge der Massstab-Strecke in Wirklichkeit (cm)
 MODEL_SCALE_PLAN_M = (2, 200)  # so breit darf der ganze Plan mit dem Massstab sein (Meter)
@@ -657,8 +657,9 @@ def _model_op(item: Any, height: int, path: str) -> list[Any]:
 
 
 def _model_flip(item: Any, height: int, path: str) -> list[int]:
-    """Umgedrehte Öffnung (2.9.0): [x, y, n]; n = 1 Anschlag am anderen Ende, 2 öffnet zur anderen Seite, 3 beides."""
-    if not isinstance(item, list) or len(item) != 3 or not _int(item[2]) or item[2] not in (1, 2, 3):
+    """Umgedrehte Öffnung (2.9.0): [x, y, n]; n = 1 Anschlag am anderen Ende, 2 öffnet zur anderen Seite, 3 beides; seit 2.28.0 Bit 4: die Richtung
+    steht quer zur längeren Seite (ein Möbel dreht sich beim Grösserziehen nicht mehr), also 1 bis 7."""
+    if not isinstance(item, list) or len(item) != 3 or not _int(item[2]) or not 1 <= item[2] <= 7:
         raise PlanError("invalid_plan", path)
     _model_xy(item[0], item[1], height, path)
     return list(item)
