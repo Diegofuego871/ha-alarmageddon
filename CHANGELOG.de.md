@@ -15,6 +15,7 @@ die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
 ### Geändert
 
+- **Keine Kennzahlen unter "Wandhöhe"** (Wunsch des Nutzers: "Diese Angaben braucht es nicht"): das Kapitel "3D-Modell" im Plan-Editor nennt keine Wandstücke, Türen, Fenster, Durchgänge, ausgeblendeten und gezeichneten Wände mehr.
 - **"Entfernen" mit einem Tipp entfernt nur das Wandstück** (Meldung des Nutzers: "es wird oft immer noch zu viel gelöscht"): ein Tipp mit "Entfernen" blendet jetzt nur das angetippte Stück aus, so wie "Auswählen" es wählt; nochmals tippen holt es zurück. Ein als Ganzes ausgeblendeter Zug (auch aus früheren Versionen) kommt mit einem Tipp als Ganzes zurück. Um nur einen Teil eines langen Stücks zu entfernen, ein Rechteck darüber ziehen.
 
 ## [2.30.0] - 2026-12-17

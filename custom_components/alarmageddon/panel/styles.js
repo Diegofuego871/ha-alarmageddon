@@ -3067,7 +3067,6 @@ dialog.ag-dlg#ag-plmark { width: min(560px, calc(100vw - 24px)); }
 .ag-pl-m3wait { display: grid; place-items: center; padding: 24px; color: var(--ag-text3); }
 .ag-pl-m3row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px; margin-top: 12px; }
 .ag-pl-m3lab { font-weight: 500; }
-.ag-pl-m3stats { margin-top: 10px; font-size: 13px; color: var(--ag-text); font-variant-numeric: tabular-nums; }
 .ag-pl-m3scale { margin: 4px 0 0; }
 .ag-pl-m3prev { position: relative; width: 100%; height: min(240px, 34vh); border-radius: 12px; overflow: hidden; border: 1px solid var(--ag-divider); touch-action: none; cursor: grab;
   background: radial-gradient(120% 90% at 50% 30%, color-mix(in srgb, var(--ag-primary) 6%, var(--ag-card)), var(--ag-card)); }

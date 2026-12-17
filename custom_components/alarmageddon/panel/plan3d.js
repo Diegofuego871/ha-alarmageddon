@@ -1481,7 +1481,7 @@ export function faceAngle(cx, cy, sx, sy) {
 // Kürzester Weg von einer Drehung zur anderen (Grad, -180..180)
 export const turnTo = (from, to) => ((((to - from) % 360) + 540) % 360) - 180;
 
-// Grösse eines Modells für die Kennzahlen im Editor
+// Grösse eines Modells (Zahl der Wandstücke, Türen, Fenster); bis 2.30.x als Kennzahlen im Editor gezeigt, seit 2.31.0 nur noch für die Prüfungen
 export function stats(model) {
   const n = (k) => model.openings.filter((op) => op.kind === k).length;
   return {

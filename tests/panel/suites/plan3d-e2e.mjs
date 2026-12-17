@@ -1038,7 +1038,8 @@ for (const mobile of [false, true]) {
   // Pille "Beta" (2.17.0, Wunsch des Nutzers 2026-12-14): direkt hinter "3D-Modell erstellen", in einer Zeile, nichts ragt aus der Karte
   const beta = await s.ev("const b=r.querySelector('.ag-pl-m3on .ag-otx b .ag-beta'); if (!b) return null; const t=b.parentElement.getBoundingClientRect(), x=b.getBoundingClientRect(), c=b.closest('.ag-orow').getBoundingClientRect(); return { text: b.textContent, title: !!b.title, color: getComputedStyle(b).color, line: b.getClientRects().length, right: x.right <= c.right + 1, h: Math.round(x.height), mid: Math.abs((x.top + x.bottom) / 2 - (t.top + t.bottom) / 2) < 8 }");
   check(`${tag}: Editor › Planbild: "3D-Modell erstellen" trägt die violette Pille "Beta" mit Erklärung, einzeilig, in der Karte`, beta && beta.text === "Beta" && beta.title && /^rgb\(\s*(142, 36, 170|206, 147, 216)\)/.test(beta.color) && beta.line === 1 && beta.right && beta.mid, JSON.stringify(beta));
-  check(`${tag}: die Kennzahlen nennen die erkannte Tür, das Fenster und die Durchgänge`, /Türen 1 · Fenster 1/.test(await s.ev("return r.querySelector('[data-pe-part=m3stats]').textContent")), await s.ev("return r.querySelector('[data-pe-part=m3stats]').textContent"));
+  // Seit 2.31.0 (Wunsch des Nutzers 2026-12-17: "Diese Angaben braucht es nicht") keine Kennzahlen mehr unter der Wandhöhe
+  check(`${tag}: keine Kennzahlen (Wandstücke, Türen, Fenster) im Kapitel "3D-Modell"`, await s.ev("return !r.querySelector('[data-pe-part=m3stats], .ag-pl-m3stats')"));
   await s.ev("const i=r.querySelector('input[type=number][data-pe=m3-h]'); i.value='2.8'; i.dispatchEvent(new Event('input',{bubbles:true})); i.dispatchEvent(new Event('change',{bubbles:true})); return 1");
   check(`${tag}: Wandhöhe 2,80 m im Entwurf (Zentimeter)`, (await s.ev("return r.host.planEdit.floor().model.h")) === 280);
   // 2.5.1 (Meldung des Nutzers 2026-12-10): die Vorschau ist klein, der Schalter "Startet in" ist weg

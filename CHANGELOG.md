@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- **No counts under "Wall height"** (wish of the user: "these figures are not needed"): the chapter "3D model" in the plan editor no longer lists wall pieces, doors, windows, passages, hidden and drawn walls.
 - **"Remove" with a tap removes only the wall piece** (report of the user: "too much is still deleted"): a tap with "Remove" now hides only the tapped piece, like "Select" selects it; tap again to bring it back. A run hidden as a whole (also from earlier versions) comes back as a whole with a tap. To remove only part of a long piece, drag a rectangle over it.
 
 ## [2.30.0] - 2026-12-17
