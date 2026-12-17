@@ -1798,8 +1798,8 @@ export class PlanUi {
       floor, H, at, rooms, boxes: p.boxes(fixed, wallCm, p.M3, { paneless }), cap: hs.low * k, top: hs.wall * k, hs, mpu: fixed.mpu, anim,
       sig: JSON.stringify([floor.image, H, floor.tf || null, wallCm, floor.model.hide || [], floor.model.kinds || [], floor.model.heights || [], floor.model.walls || [], floor.model.areas || [], PlanUi.crop3d(floor), floor.model.ops || [], floor.model.flips || [], floor.model.scale || null, [...paneless], Boolean(floor.model.thin), floor.model.cuts || []]),
     };
-    // Rahmen in 3D so hoch wie der Plan, auch am Handy (seit 2.29.0, Meldung des Nutzers 2026-12-17: "sehr irritierend, wenn es immer grösser und kleiner
-    // wird"; _frame3d). 2.3.0 bis 2.28.0 folgte die Höhe am Handy dem Modell im Bild beim aktuellen Blickwinkel (560 bis zur Höhe des Plans) und sprang mit
+    // Rahmen in 3D so hoch wie der Plan, auch am Handy (seit 2.29.1, Meldung des Nutzers 2026-12-17: "sehr irritierend, wenn es immer grösser und kleiner
+    // wird"; _frame3d). 2.3.0 bis 2.29.0 folgte die Höhe am Handy dem Modell im Bild beim aktuellen Blickwinkel (560 bis zur Höhe des Plans) und sprang mit
     // jedem Drehen, Kippen und Zoomen. Nie wieder eine Höhe, die vom Blickwinkel abhängt
     const fh = this._frame3d();
     const camv = p.camera(this.cam(floor), H, this._aspect3d(fh), this._grow, this._top3d(), this._box3d(floor));
@@ -1832,7 +1832,7 @@ export class PlanUi {
     return d ? (this.walls3d === "low" ? Math.min(d.top, d.cap) : d.top) : 0;
   }
 
-  // Höhe des Rahmens in 3D (Planeinheiten): seit 2.29.0 immer die Höhe des Plans, auf jedem Gerät und bei jedem Blickwinkel (2.3.0 bis 2.28.0 glitt sie am
+  // Höhe des Rahmens in 3D (Planeinheiten): seit 2.29.1 immer die Höhe des Plans, auf jedem Gerät und bei jedem Blickwinkel (2.3.0 bis 2.29.0 glitt sie am
   // Handy mit dem Übergang zur Höhe des Modells im Bild)
   _frame3d() {
     return this._d3 ? this._d3.H : 750;

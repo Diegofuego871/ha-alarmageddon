@@ -7,6 +7,12 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [2.29.1] - 2026-12-17
+
+### Behoben
+
+- **Der Rahmen in 3D behält am Handy seine Grösse** (Meldung des Nutzers: "sehr irritierend, wenn es immer grösser und kleiner wird"): bisher folgte seine Höhe dem Modell im Bild beim aktuellen Blickwinkel und änderte sich mit jedem Drehen, Kippen und Zoomen. Jetzt ist er immer so hoch wie der Plan, wie am Computer.
+
 ## [2.29.0] - 2026-12-17
 
 Enthält die Änderungen aus 2.28.0.
@@ -22,10 +28,6 @@ Enthält die Änderungen aus 2.28.0.
 - **Fenster, Türen und Treppen in 3D:** Fenster haben einen Rahmen (breite mit Pfosten) und innen und aussen eine Fensterbank, Türen, Schiebetüren und Garagentore eine Zarge. Treppen haben Tritte aus Holz und helle Setzstufen; eine Treppe nach unten hat ein Geländer an beiden Seiten und am Ende, am Einstieg offen.
 - **Licht und Schatten:** ein weiches zweites Licht, Wände und Möbel am Boden etwas dunkler und unter jedem Möbel ein weicher Schatten. Möbel bleiben ganz sichtbar, wenn die Wände vorne durchsichtig werden, und werden in einem Durchgang gezeichnet, damit auch viele Möbel flüssig bleiben.
 - **Wände "Niedrig":** Teile, die erst über dem Schnitt beginnen (Sturz über einer Tür, Oberschränke), fallen weg, statt als flache Platte auf der Höhe des Schnitts zu liegen.
-
-### Behoben
-
-- **Der Rahmen in 3D behält am Handy seine Grösse** (Meldung des Nutzers: "sehr irritierend, wenn es immer grösser und kleiner wird"): bisher folgte seine Höhe dem Modell im Bild beim aktuellen Blickwinkel und änderte sich mit jedem Drehen, Kippen und Zoomen. Jetzt ist er immer so hoch wie der Plan, wie am Computer.
 
 ## [2.28.0] - 2026-12-17
 
@@ -4550,6 +4552,7 @@ Erste Vorabversion: der Kern der Alarmanlage mit Unterstützung für Apple HomeK
 - **Neustart:** Zustand, Verzögerungen und Alarm laufen nach einem Neustart oder beim Ändern der Optionen weiter. Eine Eingangsverzögerung, die während des Neustarts abgelaufen ist, wird zum Alarm. Ein Sensor, der aus "nicht verfügbar" als offen zurückkommt, löst nicht aus.
 - **Sprachen:** Englisch und Deutsch.
 
+[2.29.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.29.1
 [2.29.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.29.0
 [2.27.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.27.0
 [2.25.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.25.0

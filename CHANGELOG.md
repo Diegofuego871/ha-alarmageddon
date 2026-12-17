@@ -7,6 +7,12 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.29.1] - 2026-12-17
+
+### Fixed
+
+- **The 3D frame on the phone keeps its size** (report of the user: "very irritating when it keeps getting bigger and smaller"): until now its height followed the model in the picture at the current angle and changed with every turn, tilt and zoom. It is now always as tall as the plan, as on the computer.
+
 ## [2.29.0] - 2026-12-17
 
 Includes the changes from 2.28.0.
@@ -22,10 +28,6 @@ Includes the changes from 2.28.0.
 - **Windows, doors and stairs in 3D:** windows have a frame (wide ones with a mullion) and a sill inside and outside, doors, sliding and garage doors a frame. Stairs have wooden treads and light risers; stairs going down have a railing on both sides and at the end, open at the entry.
 - **Light and shadow:** a soft second light, walls and furniture slightly darker near the floor, and a soft shadow under every piece of furniture. Furniture stays fully visible when the walls in front turn transparent and is drawn in a single pass, so many pieces stay smooth.
 - **"Low" walls:** parts that start above the cut (lintels over doors, wall cabinets) are left out instead of lying as flat plates at the cut height.
-
-### Fixed
-
-- **The 3D frame on the phone keeps its size** (report of the user: "very irritating when it keeps getting bigger and smaller"): until now its height followed the model in the picture at the current angle and changed with every turn, tilt and zoom. It is now always as tall as the plan, as on the computer.
 
 ## [2.28.0] - 2026-12-17
 
@@ -4550,6 +4552,7 @@ First pre-release: the alarm core with Apple HomeKit support. The graphical setu
 - **Restart:** state, delays and alarm continue after a restart or when the options change. An entry delay that ran out during the restart becomes an alarm. A sensor that comes back from "unavailable" as open does not trigger.
 - **Languages:** English and German.
 
+[2.29.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.29.1
 [2.29.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.29.0
 [2.27.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.27.0
 [2.25.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.25.0
