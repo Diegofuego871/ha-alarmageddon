@@ -7,6 +7,18 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.22.0] - 2026-12-17
+
+### Added
+
+- **Stairs in "Edit 3D model"** (wish of the user): "Insert opening" now offers "In a wall" or "Stairs". Drag the stairs from where they start to where they end (1 m wide), choose "Up" or "Down", start them at the other end, move them anywhere and drag them longer or as wide as you like. Up: steps rise in 3D up to the ceiling. Down: an opening in the floor with the steps getting darker towards the bottom. Stairs never cut a wall. Straight stairs only for now. A placed opening can also be turned into stairs with the new kind "Stairs".
+- **Move openings and change their size** (wish of the user): with "Select", drag an opening by its middle to move it along its wall; the round handles at its ends make it wider or narrower, the square handles on its sides deeper (at most as thick as the wall next to it). While dragging, the size is shown in metres; the selection card names width and depth. A detected opening that you drag closes to wall at its old place and becomes a placed opening of the same kind, hinge, side and a hand-made sensor link go with it. One step for "Undo".
+- **"Tools" above the tool bar** of "Edit 3D model" on the computer (wish of the user).
+
+### Changed
+
+- **Clear symbols for openings on the map of "Edit 3D model"** (report of the user: "you cannot see which way the door opens"; mockup karte-oeffnungen-v1, variant B): like a building plan, in the colour of the kind. A door shows its leaf at the hinge and a dashed arc where it swings, the same as in 3D; a window two glass lines; a sliding door two offset leaves with a double arrow; a passage dashed lines; a garage door a bar with the dashed path under the ceiling. Sensors are round buttons with the symbol of their kind instead of an empty dot; the line to their opening is in the colour of the opening. The legend shows these symbols, including sliding door, garage door, stairs and sensor.
+
 ## [2.21.0] - 2026-12-16
 
 ### Added
@@ -4456,6 +4468,7 @@ First pre-release: the alarm core with Apple HomeKit support. The graphical setu
 - **Restart:** state, delays and alarm continue after a restart or when the options change. An entry delay that ran out during the restart becomes an alarm. A sensor that comes back from "unavailable" as open does not trigger.
 - **Languages:** English and German.
 
+[2.22.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.22.0
 [2.21.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.21.0
 [2.20.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.20.0
 [2.19.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.19.0

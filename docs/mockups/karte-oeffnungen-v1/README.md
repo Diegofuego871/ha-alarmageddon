@@ -50,3 +50,7 @@ B empfehle ich, weil die Farben dieselben bleiben wie in der Legende und an den 
 2. Soll die Tiefe einer erkannten Öffnung zusätzlich von selbst so dick werden wie die Wand daneben (dann wäre dein Fenster ohne Ziehen richtig), oder nur von Hand?
 
 Quelle: `src/mockup.html` (`?v=a|b|c`, `&phone=1`, `&sel=1`), Bilder mit `node src/shot.mjs`.
+
+## Entscheid
+
+2026-12-17: Variante B umgesetzt in 2.22.0. Dazu kamen am selben Tag Treppen (nach oben oder unten, bei "Öffnung einsetzen"). Frage 2 (Tiefe von selbst wie die Wand) ist noch offen: umgesetzt ist nur das Ziehen von Hand.

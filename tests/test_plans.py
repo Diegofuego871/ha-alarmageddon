@@ -2113,3 +2113,14 @@ def test_redetect_drops_exactly_the_corrections_and_keeps_the_settings() -> None
     assert not set(fix) & set(keep)
     assert set(fix) | set(keep) == pl.MODEL_KEYS
     assert {"on", "h", "crop", "cam", "std"} == set(keep)
+
+
+def test_stairs_of_2_22_are_kept_but_only_as_manual_openings() -> None:
+    """2.22.0 (Wunsch des Nutzers 2026-12-17): eine Treppe nach oben oder unten ist eine von Hand gesetzte Öffnung; nie als Art einer erkannten
+    Öffnung (`kinds`) und nie unter einem anderen Namen."""
+    model = {"on": True, "ops": [[100, 300, 300, 360, "stairup"], [500, 300, 700, 360, "stairdown"]], "flips": [[200, 330, 1]]}
+    got = pl.validate_floors([floor(model=model)], {})
+    assert got[0]["model"] == model and pl.validate_floors(got, {}) == got
+    for bad in ({"on": True, "ops": [[100, 300, 300, 360, "stair"]]}, {"on": True, "ops": [[100, 300, 300, 360, "stairs"]]}, {"on": True, "kinds": [[10, 10, "stairup"]]}):
+        with pytest.raises(pl.PlanError):
+            pl.validate_floors([floor(model=bad)], {})

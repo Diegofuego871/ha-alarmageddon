@@ -3074,6 +3074,11 @@ dialog.ag-dlg#ag-plmark { width: min(560px, calc(100vw - 24px)); }
 .ag-pl-m3legend { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 8px; font-size: 12px; color: var(--ag-text2); }
 .ag-pl-m3legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; }
 .ag-pl-m3legend i.w { background: var(--ag-primary); }
+/* Symbole der Legende im Fenster "3D-Modell bearbeiten" (2.22.0, Mockup karte-oeffnungen-v1, Variante B) */
+.ag-pl-m3legend .ag-p3-lgs { width: 26px; height: 16px; margin-right: 5px; vertical-align: -4px; flex: none; }
+/* "Werkzeuge" über der Leiste (2.22.0, Wunsch des Nutzers 2026-12-17) */
+.ag-p3-railbox { align-self: start; display: grid; gap: 6px; }
+.ag-p3-raillab { margin: 0 0 0 4px; font-size: 13px; font-weight: 600; color: var(--ag-text2); }
 .ag-pl-m3legend i.d { background: #9a5b2c; }
 /* Farbiger Punkt der Art im Reiter (2.17.0): oben rechts, dieselbe Farbe wie auf der Karte */
 .ag-p3 [data-p3="kind"] { position: relative; }

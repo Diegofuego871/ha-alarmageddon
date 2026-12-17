@@ -7,6 +7,18 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [2.22.0] - 2026-12-17
+
+### Hinzugefügt
+
+- **Treppen in "3D-Modell bearbeiten"** (Wunsch des Nutzers): "Öffnung einsetzen" bietet jetzt "In der Wand" oder "Treppe". Die Treppe von ihrem Anfang bis zu ihrem Ende ziehen (1 m breit), "Nach oben" oder "Nach unten" wählen, den Anfang ans andere Ende legen, sie frei verschieben und länger oder beliebig breit ziehen. Nach oben: in 3D steigen die Stufen bis an die Decke. Nach unten: eine Öffnung im Boden, die Stufen werden nach unten dunkler. Eine Treppe schneidet nie eine Wand auf. Vorerst nur gerade Treppen. Eine gesetzte Öffnung lässt sich mit der neuen Art "Treppe" auch zur Treppe machen.
+- **Öffnungen verschieben und in der Grösse ändern** (Wunsch des Nutzers): mit "Auswählen" eine Öffnung in der Mitte greifen und entlang ihrer Wand verschieben; die runden Griffe an den Enden machen sie breiter oder schmaler, die eckigen an den Seiten tiefer (höchstens so dick wie die Wand daneben). Beim Ziehen steht die Grösse in Metern da, die Karte "Auswahl" nennt Breite und Tiefe. Eine erkannte Öffnung, die man zieht, wird an ihrer alten Stelle zur Wand und eine gesetzte Öffnung derselben Art; Anschlag, Seite und eine Verknüpfung von Hand gehen mit. Ein Schritt für "Rückgängig".
+- **"Werkzeuge" über der Werkzeugleiste** von "3D-Modell bearbeiten" am Computer (Wunsch des Nutzers).
+
+### Geändert
+
+- **Klare Symbole für Öffnungen auf der Karte von "3D-Modell bearbeiten"** (Meldung des Nutzers: "man erkennt nicht, in welche Richtung die Türe öffnet"; Mockup karte-oeffnungen-v1, Variante B): wie im Bauplan, in der Farbe der Art. Eine Tür zeigt ihren Flügel am Anschlag und einen gestrichelten Bogen, wohin sie aufgeht, gleich wie in 3D; ein Fenster zwei Glaslinien; eine Schiebetür zwei versetzte Flügel mit Doppelpfeil; ein Durchgang gestrichelte Linien; ein Garagentor einen Balken mit dem gestrichelten Weg unter die Decke. Sensoren sind runde Knöpfe mit dem Symbol ihrer Art statt eines leeren Punkts; die Linie zu ihrer Öffnung trägt deren Farbe. Die Legende zeigt diese Symbole, auch Schiebetür, Garagentor, Treppe und Sensor.
+
 ## [2.21.0] - 2026-12-16
 
 ### Hinzugefügt
@@ -4456,6 +4468,7 @@ Erste Vorabversion: der Kern der Alarmanlage mit Unterstützung für Apple HomeK
 - **Neustart:** Zustand, Verzögerungen und Alarm laufen nach einem Neustart oder beim Ändern der Optionen weiter. Eine Eingangsverzögerung, die während des Neustarts abgelaufen ist, wird zum Alarm. Ein Sensor, der aus "nicht verfügbar" als offen zurückkommt, löst nicht aus.
 - **Sprachen:** Englisch und Deutsch.
 
+[2.22.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.22.0
 [2.21.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.21.0
 [2.20.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.20.0
 [2.19.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.19.0

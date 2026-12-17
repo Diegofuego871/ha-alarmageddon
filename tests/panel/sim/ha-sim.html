@@ -1814,7 +1814,7 @@
           links: (q) => Array.isArray(q) && (q.length === 1 || (q.length === 3 && xy(q[1], q[2]))) && /^(?:binary_sensor|sensor|lock)\.[a-z0-9_]+$/.test(q[0]),
           areas: (q) => Array.isArray(q) && (q.length === 4 || (q.length === 5 && cm(q[4]))) && xy(q[0], q[1]) && xy(q[2], q[3]) && q[0] < q[2] && q[1] < q[3],
           // 2.9.0: von Hand gesetzte Öffnungen [x0, y0, x1, y1, Art], umgedreht [x, y, 1..3]
-          ops: (q) => Array.isArray(q) && q.length === 5 && xy(q[0], q[1]) && xy(q[2], q[3]) && q[2] - q[0] >= 6 && q[3] - q[1] >= 6 && ["door", "window", "pass", "slide", "garage"].includes(q[4]),
+          ops: (q) => Array.isArray(q) && q.length === 5 && xy(q[0], q[1]) && xy(q[2], q[3]) && q[2] - q[0] >= 6 && q[3] - q[1] >= 6 && ["door", "window", "pass", "slide", "garage", "stairup", "stairdown"].includes(q[4]),
           flips: (q) => Array.isArray(q) && q.length === 3 && xy(q[0], q[1]) && [1, 2, 3].includes(q[2]),
           // 2.17.0: ausgeschnittene Rechtecke [x0, y0, x1, y1]
           cuts: (q) => Array.isArray(q) && (q.length === 4 || (q.length === 5 && q[4] === 1)) && xy(q[0], q[1]) && xy(q[2], q[3]) && q[0] < q[2] && q[1] < q[3],

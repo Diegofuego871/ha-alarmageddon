@@ -6,7 +6,12 @@
 
 // Wie auf dem Server (plans.MODEL_*; tests/test_plans.py vergleicht beide Seiten)
 export const KINDS = ["door", "window", "pass", "wall", "slide", "garage"]; // seit 2.9.0 Schiebetür und Garagentor
-export const OP_KINDS = ["door", "window", "pass", "slide", "garage"]; // von Hand gesetzte Öffnung: nie "wall"
+export const OP_KINDS = ["door", "window", "pass", "slide", "garage", "stairup", "stairdown"]; // von Hand gesetzte Öffnung: nie "wall"; Treppen seit 2.22.0
+// Treppe (2.22.0, Wunsch des Nutzers 2026-12-17): gerade, nach oben oder nach unten; wird mit "Öffnung einsetzen" gesetzt, schneidet aber nie eine Wand
+export const STAIRS = ["stairup", "stairdown"];
+export const isStair = (k) => STAIRS.includes(k);
+export const STAIR = { RISE_M: 0.18, MIN_STEPS: 3, MAX_STEPS: 24, WIDTH_M: 1.0 }; // Stufenhöhe, so viele Stufen höchstens, Breite einer neuen Treppe
+export const stairSteps = (wallCm) => Math.max(STAIR.MIN_STEPS, Math.min(STAIR.MAX_STEPS, Math.round(wallCm / 100 / STAIR.RISE_M) || STAIR.MIN_STEPS));
 // Entfernte Öffnung (2.17.0, Entscheid des Nutzers 2026-12-14 "ganz leer"): an der Stelle steht nichts, weder Wand noch Sturz. Nie ein Reiter der Art,
 // nur über "Entfernen"; ein zweiter Tipp holt die erkannte Art zurück. Der Server kennt sie in MODEL_KINDS
 export const NONE = "none";
@@ -34,6 +39,9 @@ export const BLOCK = "block";
 export const BLOCK_CM = 90;
 const BLOCK_SIDE = "rgb(232, 201, 143)"; // #e8c98f
 const BLOCK_TOP = "rgb(201, 164, 106)";
+// Treppe nach oben (2.22.0): heller Stein, oben heller; Stufen müssen sich von Wänden und Blöcken unterscheiden
+const STAIR_SIDE = "rgb(176, 184, 194)";
+const STAIR_TOP = "rgb(226, 230, 236)";
 
 export const M3 = {
   CELL: 2, // Zelle des Rasters in Planeinheiten (planrooms ROOMS.CELL)
@@ -588,8 +596,8 @@ function manualOps(ops) {
   return out;
 }
 
-// Scharnier einer Öffnung: das erkannte, sonst am Anfang der Öffnung, der Flügel geht nach innen auf
-function hingeOf(op) {
+// Scharnier einer Öffnung: das erkannte, sonst am Anfang der Öffnung, der Flügel geht nach innen auf (seit 2.22.0 auch für die Symbole der Karte)
+export function hingeOf(op) {
   const horiz = op.horiz;
   const mid = horiz ? (op.y0 + op.y1) / 2 : (op.x0 + op.x1) / 2;
   const len = horiz ? op.x1 - op.x0 : op.y1 - op.y0;
@@ -614,6 +622,53 @@ export function setFlip(flips, opening, n) {
   const c = center(opening);
   const keep = arr(flips).filter((q) => !(inBox(opening, q[0], q[1], 2)));
   return n ? [...keep, [...c, n]] : keep;
+}
+
+// Öffnung verschieben oder in der Grösse ändern (2.22.0, Wunsch des Nutzers 2026-12-17: "Durchgänge kann ich nicht verschieben", "die Breite selbst
+// bestimmen"). `i` ist die Stelle in model.openings (mit allen Korrekturen), `box` das neue Rechteck. Kein neues Feld: eine von Hand gesetzte Öffnung
+// ändert ihr Rechteck in `ops`; eine erkannte wird an ihrer Stelle zur Wand (`kinds` "wall") und steht als von Hand gesetzte Öffnung derselben Art am
+// neuen Ort (sie schneidet die Wand selbst auf). Anschlag und Seite (`flips`) und eine Verknüpfung von Hand (`links`) gehen mit. Ergebnis: die neuen
+// Listen { kinds, ops, flips, links } und `k`, die Stelle in `ops`; null, wenn das Rechteck nicht taugt (zu klein, ausserhalb, quer länger als lang)
+export function reshapeOp(fix, model, i, box, H = Infinity) {
+  const op = model?.openings?.[i];
+  if (!op || !OP_KINDS.includes(op.kind)) return null;
+  const [x0, y0, x1, y1] = box.map(Math.round);
+  const horiz = x1 - x0 >= y1 - y0;
+  if (x1 - x0 < OP_MIN || y1 - y0 < OP_MIN || x0 < 0 || y0 < 0 || x1 > 1000 || y1 > H) return null;
+  // Die Richtung bleibt: eine Öffnung in einer waagrechten Wand bleibt waagrecht, eine Treppe läuft weiter in ihrer Richtung
+  if (horiz !== Boolean(op.horiz)) return null;
+  const nb = { x0, y0, x1, y1 };
+  const pt = pointIn(nb, op);
+  const mine = (x, y) => ownerOf(model.openings, x, y, 2) === i;
+  let kinds = arr(fix.kinds), ops = arr(fix.ops).slice(), k, n;
+  if (Number.isInteger(op.manual)) {
+    k = op.manual;
+    ops[k] = [x0, y0, x1, y1, op.kind];
+    n = op.flip || 0;
+  } else {
+    kinds = setKind(kinds, op, "wall", model.openings.filter((o) => !Number.isInteger(o.manual)));
+    k = ops.length;
+    ops.push([x0, y0, x1, y1, op.kind]);
+    // Die neue Öffnung beginnt mit dem Anschlag am Anfang und geht zur Seite +y (+x) auf; umgedreht wird, was die erkannte anders hatte
+    const h = hingeOf(op);
+    const [ux, uy] = horiz ? [1, 0] : [0, 1], [nx, ny] = horiz ? [0, 1] : [1, 0];
+    n = (h.ux * ux + h.uy * uy < 0 ? 1 : 0) | (h.nx * nx + h.ny * ny < 0 ? 2 : 0);
+  }
+  const flips = [...arr(fix.flips).filter((q) => !(Array.isArray(q) && mine(q[0], q[1]))), ...(n ? [[...pt, n]] : [])];
+  const links = arr(fix.links).map((l) => (Array.isArray(l) && l.length >= 3 && mine(l[1], l[2]) ? [l[0], ...pt] : l));
+  return { kinds, ops, flips, links, k };
+}
+
+// Ein Punkt in der neuen Öffnung, der nicht in der alten liegt (sonst gehörte ein Umdrehen oder eine Verknüpfung dort der alten, jetzt zur Wand
+// geschlossenen); liegt die neue ganz in der alten, die Mitte (die kleinere gewinnt)
+function pointIn(nb, old) {
+  const cands = [[(nb.x0 + nb.x1) / 2, (nb.y0 + nb.y1) / 2]];
+  if (old.x0 > nb.x0) cands.push([(nb.x0 + Math.min(old.x0, nb.x1)) / 2, (nb.y0 + nb.y1) / 2]);
+  if (old.x1 < nb.x1) cands.push([(Math.max(old.x1, nb.x0) + nb.x1) / 2, (nb.y0 + nb.y1) / 2]);
+  if (old.y0 > nb.y0) cands.push([(nb.x0 + nb.x1) / 2, (nb.y0 + Math.min(old.y0, nb.y1)) / 2]);
+  if (old.y1 < nb.y1) cands.push([(nb.x0 + nb.x1) / 2, (Math.max(old.y1, nb.y0) + nb.y1) / 2]);
+  const p = cands.find(([x, y]) => !inBox(old, x, y, 2.5)) || cands[0];
+  return [Math.round(p[0]), Math.round(p[1])];
 }
 
 // Öffnung von Hand setzen (ganze Zahlen im Bild), ihre Art ändern, sie entfernen
@@ -905,6 +960,24 @@ const ownH = (cm, h) => (Number.isFinite(cm) ? (Math.min(PIECE_H[1], Math.max(PI
 // Alle Quader des Modells: [x0, y0, x1, y1, z0, z1, art, ecken?]. Ausgeblendete Wandstücke fehlen; eine Öffnung mit Art "wall" ist eine ganze Wand; über Türen
 // und schmalen Durchgängen ein Sturz, unter und über Fenstern Brüstung und Sturz, dazwischen Glas (ausser in `o.paneless`: dort zeichnet die Ansicht den
 // Flügel selbst, weil er kippt). Zu dünne Wände werden auf MIN_WALL verbreitert. Gezeichnete Wände tragen ihre Ecken (auch schräg)
+// Treppe (2.22.0): Stufen vom Anfang (Anschlag, `hingeOf`) zum Ende. Nach oben: Quader der Art "stair", jede Stufe höher, die letzte an der Decke.
+// Nach unten: ein Loch im Boden (Art "hole") mit den Stufen im neunten Feld; der Boden malt sie, nach hinten dunkler (floorCanvas)
+function stairBoxes(op, h) {
+  const H = hingeOf(op);
+  const n = stairSteps((h.wall / h.u) * 100);
+  if (op.kind === "stairdown") return [[op.x0, op.y0, op.x1, op.y1, 0, 0, "hole", undefined, { stair: { x: H.x, y: H.y, ux: H.ux, uy: H.uy, len: H.r, n } }]];
+  const out = [];
+  const along = op.horiz ? [op.x0, op.x1] : [op.y0, op.y1];
+  for (let k = 0; k < n; k += 1) {
+    // Stufe k liegt von k/n bis (k+1)/n der Länge, vom Anfang aus gezählt
+    const a = H.ux + H.uy > 0 ? along[0] + (k * H.r) / n : along[1] - ((k + 1) * H.r) / n;
+    const b = a + H.r / n;
+    const z1 = (h.wall * (k + 1)) / n;
+    out.push(op.horiz ? [a, op.y0, b, op.y1, 0, z1, "stair"] : [op.x0, a, op.x1, b, 0, z1, "stair"]);
+  }
+  return out;
+}
+
 export function boxes(model, wallCm = WALL_H_DEFAULT, o = M3, extra = {}) {
   const h = heights(model, wallCm, o);
   const out = [];
@@ -917,7 +990,7 @@ export function boxes(model, wallCm = WALL_H_DEFAULT, o = M3, extra = {}) {
   // Von Hand gesetzte Öffnungen (2.9.0) schneiden ihre Lücke in die Wandstücke und in gerade gezeichnete Wände
   // Ausgeschnittene Rechtecke des Nutzers (2.17.0) wirken wie eine Öffnung ohne Sturz
   const userCuts = (model.cuts || []).map((c) => c.slice(0, 4));
-  const cuts = [...model.openings.filter((op) => Number.isInteger(op.manual)).map((op) => fat(op)), ...userCuts];
+  const cuts = [...model.openings.filter((op) => Number.isInteger(op.manual) && !isStair(op.kind)).map((op) => fat(op)), ...userCuts];
   // Ein Block (2026-12-15) ist keine Wand: nur Ausschneiden wirkt auf ihn, nie eine von Hand gesetzte Öffnung
   const cutsOf = (block) => (block ? userCuts : cuts);
   const cut = (r, block = false) => cutsOf(block).reduce((list, c) => list.flatMap((q) => minusRect(q, c)), [r]);
@@ -928,6 +1001,7 @@ export function boxes(model, wallCm = WALL_H_DEFAULT, o = M3, extra = {}) {
   model.pieces.forEach((p, i) => { if (!p.hidden) for (const q of p.parts || [p]) for (const r of cut(fat(q), p.block)) out.push([...r, 0, pieceH(p), pieceKind(p), undefined, { p: i }]); });
   model.openings.forEach((op, i) => {
     if (op.kind === NONE) return; // entfernt: weder Wand noch Sturz
+    if (isStair(op.kind)) { out.push(...stairBoxes(op, h)); return; }
     const r = fat(op);
     if (op.kind === "wall") out.push([...r, 0, h.wall, "wall"]);
     else if (op.kind === "window") {
@@ -1691,10 +1765,11 @@ export class Scene3D {
     const sel = o.colors.sel ? rgb(o.colors.sel) : glass, selTop = o.colors.selTop ? rgb(o.colors.selTop) : sel;
     // Block (2026-12-15): heller Holzton, oben etwas dunkler; dieselbe Farbe wie auf der Karte des Fensters (plan3dedit MAP_COL.block)
     const wood = rgb(o.colors.block || BLOCK_SIDE), woodTop = rgb(o.colors.blockTop || BLOCK_TOP);
+    const stone = rgb(STAIR_SIDE), stoneTop = rgb(STAIR_TOP);
     const one = (b) => {
-      const isGlass = b.kind === "glass", isSel = b.kind === "sel", isBlock = b.kind === BLOCK;
-      gl.uniform3fv(U("uSide"), isGlass ? glass : isSel ? sel : isBlock ? wood : side);
-      gl.uniform3fv(U("uTopC"), isGlass ? glass : isSel ? selTop : isBlock ? woodTop : topc);
+      const isGlass = b.kind === "glass", isSel = b.kind === "sel", isBlock = b.kind === BLOCK, isStairB = b.kind === "stair";
+      gl.uniform3fv(U("uSide"), isGlass ? glass : isSel ? sel : isBlock ? wood : isStairB ? stone : side);
+      gl.uniform3fv(U("uTopC"), isGlass ? glass : isSel ? selTop : isBlock ? woodTop : isStairB ? stoneTop : topc);
       gl.uniform1f(U("uAlpha"), isGlass ? 0.38 * b.op : b.op);
       gl.drawArrays(gl.TRIANGLES, b.start, b.count);
     };
@@ -1815,6 +1890,19 @@ export function floorCanvas(o) {
     const [x0, y0, x1, y1] = b;
     g.fillStyle = o.dark ? "#050607" : "#2f343c";
     g.fillRect(x0, y0, x1 - x0, y1 - y0);
+    // Treppe nach unten (2.22.0): die Stufen werden vom Anfang zum Ende dunkler, man sieht, wohin es hinuntergeht
+    const st = b[8]?.stair;
+    if (st) {
+      const horiz = st.ux !== 0;
+      for (let k = 0; k < st.n; k += 1) {
+        const f = 1 - k / st.n;
+        g.fillStyle = o.dark ? `rgba(160, 166, 176, ${0.05 + 0.3 * f})` : `rgba(235, 230, 220, ${0.12 + 0.75 * f})`;
+        const a = (st.ux + st.uy > 0 ? (horiz ? x0 : y0) + (k * st.len) / st.n : (horiz ? x1 : y1) - ((k + 1) * st.len) / st.n);
+        const w = st.len / st.n;
+        if (horiz) g.fillRect(a + 0.6, y0 + 0.6, w - 1.2, y1 - y0 - 1.2);
+        else g.fillRect(x0 + 0.6, a + 0.6, x1 - x0 - 1.2, w - 1.2);
+      }
+    }
     const edge = Math.max(1, Math.min(6, (x1 - x0) / 6, (y1 - y0) / 6));
     g.strokeStyle = o.dark ? "rgba(255, 255, 255, .12)" : "rgba(0, 0, 0, .45)";
     g.lineWidth = edge;
