@@ -6,7 +6,7 @@
 
 // Wie auf dem Server (plans.MODEL_*; tests/test_plans.py vergleicht beide Seiten)
 export const KINDS = ["door", "window", "pass", "wall", "slide", "garage", "balcony", "windowfull"]; // seit 2.9.0 Schiebetür und Garagentor, seit 2.24.0 Balkontür und Fenster bodentief
-export const OP_KINDS = ["door", "window", "pass", "slide", "garage", "balcony", "windowfull", "stairup", "stairdown", "sofa", "table", "bed", "dresser", "wardrobe", "sideboard", "desk", "kitchen", "toilet", "basin", "dining", "shower", "bathtub"]; // von Hand gesetzte Öffnung: nie "wall"; Treppen seit 2.22.0, Möbel seit 2.23.0
+export const OP_KINDS = ["door", "window", "pass", "slide", "garage", "balcony", "windowfull", "stairup", "stairdown", "sofa", "table", "bed", "dresser", "wardrobe", "sideboard", "desk", "kitchen", "toilet", "basin", "dining", "shower", "bathtub", "fridge"]; // von Hand gesetzte Öffnung: nie "wall"; Treppen seit 2.22.0, Möbel seit 2.23.0
 // Treppe (2.22.0, Wunsch des Nutzers 2026-12-17): gerade, nach oben oder nach unten; wird mit "Öffnung einsetzen" gesetzt, schneidet aber nie eine Wand
 export const STAIRS = ["stairup", "stairdown"];
 export const isStair = (k) => STAIRS.includes(k);
@@ -14,9 +14,9 @@ export const isStair = (k) => STAIRS.includes(k);
 export const isWindow = (k) => k === "window" || k === "windowfull";
 // Möbel (2.23.0, Wunsch des Nutzers 2026-12-17): mit "Einsetzen" gesetzt wie eine Öffnung, aber frei im Raum; Grösse und Lage beliebig, nie ein Schnitt
 // in eine Wand. Standardgrösse in Metern [entlang x, entlang y] beim Antippen
-export const FURNITURE = ["sofa", "table", "bed", "dresser", "wardrobe", "sideboard", "desk", "kitchen", "toilet", "basin", "dining", "shower", "bathtub"]; // seit 2.24.0 auch Sideboard, Pult, Küchenzeile, WC, Lavabo, seit 2.25.0 Esstisch mit sechs Stühlen, seit 2.26.0 Dusche und Badewanne
+export const FURNITURE = ["sofa", "table", "bed", "dresser", "wardrobe", "sideboard", "desk", "kitchen", "toilet", "basin", "dining", "shower", "bathtub", "fridge"]; // seit 2.24.0 auch Sideboard, Pult, Küchenzeile, WC, Lavabo, seit 2.25.0 Esstisch mit sechs Stühlen, seit 2.26.0 Dusche und Badewanne, seit 2.27.0 Kühlschrank
 export const isFurniture = (k) => FURNITURE.includes(k);
-export const FURN_SIZE = { sofa: [2.0, 0.9], table: [1.6, 0.9], bed: [1.6, 2.0], dresser: [1.2, 0.5], wardrobe: [2.0, 0.6], sideboard: [1.8, 0.45], desk: [1.4, 0.7], kitchen: [2.4, 0.6], toilet: [0.4, 0.65], basin: [0.6, 0.45], dining: [1.8, 1.8], shower: [0.9, 0.9], bathtub: [1.7, 0.75] };
+export const FURN_SIZE = { sofa: [2.0, 0.9], table: [1.6, 0.9], bed: [1.6, 2.0], dresser: [1.2, 0.5], wardrobe: [2.0, 0.6], sideboard: [1.8, 0.45], desk: [1.4, 0.7], kitchen: [2.4, 0.6], toilet: [0.4, 0.65], basin: [0.6, 0.45], dining: [1.8, 1.8], shower: [0.9, 0.9], bathtub: [1.7, 0.75], fridge: [0.6, 0.65] };
 // Frei im Raum: schneidet keine Wand, verschiebt sich in beide Richtungen
 export const isFree = (k) => isStair(k) || isFurniture(k);
 export const STAIR = { RISE_M: 0.18, MIN_STEPS: 3, MAX_STEPS: 24, WIDTH_M: 1.0 }; // Stufenhöhe, so viele Stufen höchstens, Breite einer neuen Treppe
@@ -644,14 +644,16 @@ export function setFlip(flips, opening, n) {
 // ändert ihr Rechteck in `ops`; eine erkannte wird an ihrer Stelle zur Wand (`kinds` "wall") und steht als von Hand gesetzte Öffnung derselben Art am
 // neuen Ort (sie schneidet die Wand selbst auf). Anschlag und Seite (`flips`) und eine Verknüpfung von Hand (`links`) gehen mit. Ergebnis: die neuen
 // Listen { kinds, ops, flips, links } und `k`, die Stelle in `ops`; null, wenn das Rechteck nicht taugt (zu klein, ausserhalb, quer länger als lang)
-export function reshapeOp(fix, model, i, box, H = Infinity) {
+export function reshapeOp(fix, model, i, box, H = Infinity, opts = {}) {
   const op = model?.openings?.[i];
   if (!op || !OP_KINDS.includes(op.kind)) return null;
   const [x0, y0, x1, y1] = box.map(Math.round);
   const horiz = x1 - x0 >= y1 - y0;
   if (x1 - x0 < OP_MIN || y1 - y0 < OP_MIN || x0 < 0 || y0 < 0 || x1 > 1000 || y1 > H) return null;
   // Die Richtung bleibt: eine Öffnung in einer waagrechten Wand bleibt waagrecht, eine Treppe läuft weiter in ihrer Richtung
-  if (horiz !== Boolean(op.horiz) && !isFurniture(op.kind)) return null;
+  // Möbel und Treppen dürfen die Richtung wechseln (Treppe seit 2.27.0: "90° drehen", Meldung des Nutzers 2026-12-17); jede Öffnung nur ausdrücklich
+  // gedreht (`opts.turn`, seit 2.27.0: eine Tür auf eine Wand der anderen Richtung)
+  if (horiz !== Boolean(op.horiz) && !isFree(op.kind) && !opts.turn) return null;
   const nb = { x0, y0, x1, y1 };
   const pt = pointIn(nb, op);
   const mine = (x, y) => ownerOf(model.openings, x, y, 2) === i;
@@ -1056,6 +1058,9 @@ function furnitureBoxes(op, h) {
       const [h0, h1] = head(g);
       return [R(a0, a1, c0, c1, 0, m(0.06), "ceramic"), R(a0, a1, f0, f1, m(0.06), gt, "glass"), R(h0, h1, c0, c1, m(0.06), gt, "glass")];
     }
+    case "fridge":
+      // Kühlschrank (2.27.0, Wunsch des Nutzers 2026-12-17): weiss, 1,85 m hoch (nie über die Decke)
+      return [R(a0, a1, c0, c1, 0, Math.min(top, m(1.85)), "ceramic")];
     case "bathtub":
       // Badewanne (2.26.0): Wanne aus Keramik, 55 cm hoch
       return [R(a0, a1, c0, c1, 0, m(0.55), "ceramic")];

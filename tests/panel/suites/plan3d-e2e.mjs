@@ -276,6 +276,22 @@ const kinds = (m) => m.openings.map((o) => o.kind).sort().join(",");
     check("Kern 2.26 Dusche: Wanne aus Keramik und zwei Glaswände bis 2 m; Badewanne: eine Wanne aus Keramik, 55 cm", sh.filter((x) => x[6] === "ceramic").length === 1 && sh.filter((x) => x[6] === "glass" && Math.abs(x[5] * ms.mpu - 2.0) < 1e-6).length === 2
       && bt.length === 1 && bt[0][6] === "ceramic" && Math.abs(bt[0][5] * ms.mpu - 0.55) < 1e-6, J(own));
   }
+  // Kühlschrank (2.27.0): ein weisser Quader, 1,85 m hoch
+  {
+    const mf = M.applyFixes(g, { ops: [[b[0], b[1], b[0] + 40, b[1] + 44, "fridge"]] });
+    const own = M.boxes(mf).filter((x) => !x[8] && x[6] === "ceramic");
+    check("Kern 2.27 Kühlschrank: ein weisser Quader, 1,85 m hoch", own.length === 1 && Math.abs(own[0][5] * mf.mpu - 1.85) < 1e-6, J(own));
+  }
+  // Treppe um 90° drehen (2.27.0, Meldung des Nutzers 2026-12-17): die Laufrichtung darf wechseln, eine Tür nicht
+  {
+    const sb = [b[0], b[1], b[0] + 140, b[1] + 60];
+    const ms = M.applyFixes(g, { ops: [[...sb, "stairup"]] });
+    const si = ms.openings.findIndex((o) => o.kind === "stairup");
+    const cx = (sb[0] + sb[2]) / 2, cy = (sb[1] + sb[3]) / 2;
+    const rs = M.reshapeOp({ ops: [[...sb, "stairup"]] }, ms, si, [cx - 30, cy - 70, cx + 30, cy + 70], p.H);
+    const turned = rs && M.applyFixes(g, rs).openings.find((o) => o.manual === rs.k);
+    check("Kern 2.27 Treppe: 90° drehen wechselt die Laufrichtung (senkrecht statt waagrecht)", turned && turned.kind === "stairup" && !turned.horiz && turned.y1 - turned.y0 === 140, J(rs));
+  }
   // Grösse frei: ein Möbel darf tiefer als lang werden, eine Tür nicht
   const m = M.applyFixes(g, { ops: [[...b, "sofa"]] });
   const i = m.openings.findIndex((o) => o.kind === "sofa");
@@ -1452,6 +1468,12 @@ for (const mobile of [false, true]) {
     await s.tap('[data-p3="stair-dir"][data-v="stairdown"]');
     const dn = await s.ev("const p=r.host.plan3dEdit; const M=p.model(); const o=M.openings[p.sel.i]; const b=p.p3.boxes(M, p.draft.h||p.p3.WALL_H_DEFAULT); return { kind:o.kind, up:b.filter((x)=>x[6]==='stair' && x[5]>0).length, under:b.filter((x)=>x[6]==='stair' && x[5]<=0).length, hole:b.some((x)=>x[6]==='hole' && x[8]?.stair) }");
     check(`${tag}: Fenster: "Nach unten" macht ein Loch im Boden mit Stufen darunter, keine Stufen nach oben`, dn.kind === "stairdown" && dn.up === 0 && dn.under > 2 && dn.hole, J(dn));
+    // "90° drehen" auch bei der Treppe (2.27.0, Meldung des Nutzers 2026-12-17)
+    const tb = await s.ev("const p=r.host.plan3dEdit; const o=p.model().openings[p.sel.i]; return { turn: !!r.querySelector('#ag-pl3d [data-p3=turn]'), b:[o.x0,o.y0,o.x1,o.y1], h:o.horiz }");
+    await s.tap('[data-p3="turn"]');
+    const ta = await s.ev("const p=r.host.plan3dEdit; const o=p.model().openings[p.sel.i]; return { kind:o.kind, b:[o.x0,o.y0,o.x1,o.y1], h:o.horiz }");
+    check(`${tag}: Fenster: eine Treppe lässt sich um 90° drehen (Länge und Tiefe tauschen, die Laufrichtung wechselt)`, tb.turn && ta.kind === "stairdown" && ta.h !== tb.h && ta.b[2] - ta.b[0] === tb.b[3] - tb.b[1] && ta.b[3] - ta.b[1] === tb.b[2] - tb.b[0], J([tb, ta]));
+    await s.tap('[data-p3="turn"]');
     // Die Treppe frei verschieben und länger ziehen
     await pickTool("select");
     await s.ev("const p=r.host.plan3dEdit; const M=p.model(); p.sel={ type:'opening', i:M.openings.findIndex((o)=>o.kind==='stairdown') }; p.render(); return 1");
@@ -1466,13 +1488,13 @@ for (const mobile of [false, true]) {
     // ----- Möbel (2.23.0, Wunsch des Nutzers 2026-12-17): "Einsetzen" › "Möbel" über "Öffnungen"; ein Tipp stellt es in Standardgrösse hin -----
     await pickTool("op");
     const pc = await s.ev("return { furn:[...r.querySelectorAll('#ag-pl3d [data-seg=p3furn] [data-p3=place-kind]')].map((b)=>b.textContent.trim()), open:[...r.querySelectorAll('#ag-pl3d [data-seg=p3place] [data-p3=place-kind]')].map((b)=>b.dataset.v), first: (() => { const a=r.querySelector('#ag-pl3d [data-seg=p3furn]'), b=r.querySelector('#ag-pl3d [data-seg=p3place]'); return a && b && a.getBoundingClientRect().top < b.getBoundingClientRect().top; })() }");
-    check(`${tag}: Fenster: "Einsetzen" bietet oben die Möbel (seit 2.24.0 auch Sideboard, Pult, Küchenzeile, WC, Lavabo), darunter die Öffnungen "In der Wand" und "Treppe"`, J(pc.furn) === J(["Sofa", "Tisch", "Bett", "Kommode", "Schrank", "Sideboard", "Pult", "Küchenzeile", "WC", "Lavabo", "Esstisch", "Dusche", "Badewanne"]) && J(pc.open) === J(["wall", "stair"]) && pc.first, J(pc));
+    check(`${tag}: Fenster: "Einsetzen" bietet oben die Möbel (seit 2.24.0 auch Sideboard, Pult, Küchenzeile, WC, Lavabo), darunter die Öffnungen "In der Wand" und "Treppe"`, J(pc.furn) === J(["Sofa", "Tisch", "Bett", "Kommode", "Schrank", "Sideboard", "Pult", "Küchenzeile", "WC", "Lavabo", "Esstisch", "Dusche", "Badewanne", "Kühlschrank"]) && J(pc.open) === J(["wall", "stair"]) && pc.first, J(pc));
     await s.tap('[data-p3="place-kind"][data-v="sofa"]');
     const onTabs = await s.ev("return [...r.querySelectorAll('#ag-pl3d [data-p3=place-kind].on')].map((b)=>b.dataset.v)");
     check(`${tag}: Fenster: nur das gewählte Möbel ist markiert (die Leiste der Öffnungen zeigt keine Kapsel)`, J(onTabs) === J(["sofa"]), J(onTabs));
     await tapAt(640, 300);
     const so = await s.ev("const p=r.host.plan3dEdit; const M=p.model(); const o=p.sel?.type==='opening' ? M.openings[p.sel.i] : null; return o ? { kind:o.kind, b:[o.x0,o.y0,o.x1,o.y1], w:Math.round(2.0/M.mpu), d:Math.round(0.9/M.mpu), title:r.querySelector('#ag-pl3d [data-p3-part=sel] .ag-p3-title b')?.textContent.trim(), tabs:[...r.querySelectorAll('#ag-pl3d [data-seg=p3kind] [data-p3=kind]')].map((b)=>b.dataset.v) } : null");
-    check(`${tag}: Fenster: ein Tipp stellt ein Sofa in Standardgrösse (2,0 × 0,9 m) um den Punkt, die Auswahl nennt es und bietet die Möbel`, so && so.kind === "sofa" && Math.abs(so.b[2] - so.b[0] - so.w) <= 1 && Math.abs(so.b[3] - so.b[1] - so.d) <= 1 && Math.abs((so.b[0] + so.b[2]) / 2 - 640) <= 1 && so.title === "Sofa" && J(so.tabs) === J(["sofa", "table", "bed", "dresser", "wardrobe", "sideboard", "desk", "kitchen", "toilet", "basin", "dining", "shower", "bathtub"]), J(so));
+    check(`${tag}: Fenster: ein Tipp stellt ein Sofa in Standardgrösse (2,0 × 0,9 m) um den Punkt, die Auswahl nennt es und bietet die Möbel`, so && so.kind === "sofa" && Math.abs(so.b[2] - so.b[0] - so.w) <= 1 && Math.abs(so.b[3] - so.b[1] - so.d) <= 1 && Math.abs((so.b[0] + so.b[2]) / 2 - 640) <= 1 && so.title === "Sofa" && J(so.tabs) === J(["sofa", "table", "bed", "dresser", "wardrobe", "sideboard", "desk", "kitchen", "toilet", "basin", "dining", "shower", "bathtub", "fridge"]), J(so));
     const fb = await s.ev("const p=r.host.plan3dEdit; const M=p.model(); const b=p.p3.boxes(M, p.draft.h||p.p3.WALL_H_DEFAULT); return b.filter((x)=>x[6]==='fabric').length");
     check(`${tag}: Fenster: in 3D steht das Sofa aus Sitz, Rücken und zwei Armlehnen`, fb === 4, String(fb));
     await pickTool("select");
@@ -1485,7 +1507,8 @@ for (const mobile of [false, true]) {
     const len0 = f1[2] - f1[0];
     await dragAt(fx, fy, fx, fy + len0);
     const f2 = await s.ev("const p=r.host.plan3dEdit; const o=p.model().openings[p.sel.i]; return { b:[o.x0,o.y0,o.x1,o.y1], kind:o.kind }");
-    check(`${tag}: Fenster: ein Möbel lässt sich beliebig tief ziehen, auch tiefer als lang`, f2.kind === "sofa" && f2.b[3] - f2.b[1] > len0, J([f1, f2]));
+    // Seit 2.27.0 (Meldung des Nutzers 2026-12-17: das Lavabo drehte sich beim Vergrössern) wird es höchstens so tief wie lang, die Richtung bleibt
+    check(`${tag}: Fenster: ein Möbel wird am eckigen Griff tiefer, höchstens so tief wie lang, und dreht sich dabei nie`, f2.kind === "sofa" && f2.b[3] - f2.b[1] === len0 && f2.b[2] - f2.b[0] === len0, J([f1, f2]));
     await s.tap('[data-p3="turn"]');
     const f3 = await s.ev("const p=r.host.plan3dEdit; const o=p.model().openings[p.sel.i]; return { b:[o.x0,o.y0,o.x1,o.y1], kind:o.kind }");
     check(`${tag}: Fenster: "90° drehen" tauscht Länge und Tiefe um die Mitte`, f3.kind === "sofa" && f3.b[2] - f3.b[0] === f2.b[3] - f2.b[1] && f3.b[3] - f3.b[1] === f2.b[2] - f2.b[0], J([f2, f3]));
@@ -1505,6 +1528,21 @@ for (const mobile of [false, true]) {
     await s.tap('[data-p3="kind"][data-v="balcony"]');
     const bd = await s.ev("const p=r.host.plan3dEdit; const M=p.model(); const o=M.openings[p.sel.i]; return { kind:o.kind, flip: !!r.querySelector('#ag-pl3d [data-p3=flip][data-v=\"1\"]'), link: [...p.p3.linkMap(M, p._marks(), p.draft.links).entries()].filter(([,i])=>i===p.sel.i).map(([e])=>e) }");
     check(`${tag}: Fenster: eine Tür wird zur Balkontür, behält Anschlag und Seite und ihren Türkontakt`, bd.kind === "balcony" && bd.flip && bd.link.includes("binary_sensor.haustuer"), J(bd));
+    // ----- Türen frei platzieren (2.27.0, Wunsch des Nutzers 2026-12-17): auf eine andere Wand ziehen, sie rastet in deren Mitte ein; 90° drehen -----
+    await s.ev(`const p=r.host.plan3dEdit; p.draft=JSON.parse(${J(keep)}); const M=p.model(); p.sel={ type:'opening', i:M.openings.findIndex((o)=>o.kind==='door') }; p.render(); return 1`);
+    const mv = await s.ev("const p=r.host.plan3dEdit; const M=p.model(); const o=M.openings[p.sel.i]; const v=M.pieces.filter((q)=>!q.hidden && q.y1-q.y0 > 3*(q.x1-q.x0) && q.y1-q.y0 > 120).sort((a,b)=>b.x0-a.x0)[0]; return { c:[(o.x0+o.x1)/2,(o.y0+o.y1)/2], w:[(v.x0+v.x1)/2,(v.y0+v.y1)/2] }");
+    await dragAt(mv.c[0], mv.c[1], mv.w[0] + 3, mv.w[1]);
+    const mv2 = await s.ev("const p=r.host.plan3dEdit; const o=p.sel?.type==='opening' ? p.model().openings[p.sel.i] : null; return o ? { kind:o.kind, cx:(o.x0+o.x1)/2, cy:(o.y0+o.y1)/2, manual:o.manual } : null");
+    check(`${tag}: Fenster: eine Tür lässt sich frei auf eine andere Wand ziehen und rastet quer in deren Mitte ein`, mv2 && mv2.kind === "door" && Number.isInteger(mv2.manual) && Math.abs(mv2.cx - mv.w[0]) <= 1 && Math.abs(mv2.cy - mv.w[1]) <= 2, J([mv, mv2]));
+    const t0 = await s.ev("const p=r.host.plan3dEdit; return p.model().openings[p.sel.i].horiz");
+    // Nach einem Ziehen mit dem Finger verliert der erste Tipp im Testbrowser seinen Klick (wie bei pickTool): einmal nachtippen
+    for (let n = 0; n < 2; n++) {
+      await s.ev("r.querySelector('#ag-pl3d [data-p3=turn]').scrollIntoView({block:'center'}); return 1");
+      await s.tap('[data-p3="turn"]');
+      if (await s.waitFor(`const p=r.host.plan3dEdit; return p.model().openings[p.sel.i]?.horiz !== ${J(t0)}`, 1500)) break;
+    }
+    const t1 = await s.ev("const p=r.host.plan3dEdit; const o=p.model().openings[p.sel.i]; return { h:o.horiz, kind:o.kind }");
+    check(`${tag}: Fenster: "90° drehen" dreht auch eine Tür (andere Richtung der Wand)`, t1.kind === "door" && t1.h !== t0, J([t0, t1]));
     // Wieder wie vorher (die folgenden Prüfungen bauen auf dem Entwurf davor auf)
     await s.ev(`const p=r.host.plan3dEdit; p.draft=JSON.parse(${J(keep)}); p.sel=null; p.placeKind=null; p.render(); return 1`);
   }

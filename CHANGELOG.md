@@ -7,7 +7,23 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.27.0] - 2026-12-17
+
+Includes the changes from 2.26.0.
+
+### Added
+
+- **Fridge** (wish of the user): a new piece of furniture (0.6 × 0.65 m): on the map with door, freezer compartment and handle, in 3D white and 1.85 m high.
+- **Place doors and other openings freely** (wish of the user): an opening dragged by its middle now moves in every direction; near a wall it snaps into the middle of that wall. "Turn 90°" now also turns doors, windows, passages, sliding and garage doors, so they fit a wall running the other way.
+- **Turn stairs by 90°** (report of the user): stairs now have "Turn 90°" as well; their direction of travel changes with it.
+
+### Changed
+
+- **Furniture no longer turns while you resize it** (report of the user: "the washbasin keeps turning"): dragging a handle keeps its direction; it becomes at most as deep as it is long. To turn it, use "Turn 90°".
+
 ## [2.26.0] - 2026-12-17
+
+Not released; included in 2.27.0.
 
 ### Added
 
@@ -4502,7 +4518,7 @@ First pre-release: the alarm core with Apple HomeKit support. The graphical setu
 - **Restart:** state, delays and alarm continue after a restart or when the options change. An entry delay that ran out during the restart becomes an alarm. A sensor that comes back from "unavailable" as open does not trigger.
 - **Languages:** English and German.
 
-[2.26.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.26.0
+[2.27.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.27.0
 [2.25.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.25.0
 [2.24.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.24.0
 [2.23.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.23.0

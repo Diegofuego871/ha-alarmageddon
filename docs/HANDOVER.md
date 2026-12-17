@@ -2,6 +2,7 @@
 
 Einstieg für jede neue Claude-Code-Session. Zuerst diese Datei lesen, dann
 `CLAUDE.md`, `docs/CONCEPT.md`, `docs/LEARNINGS.md`, `docs/DESIGN.md`.
+- 2.27.0 (2026-12-17, 2.26.0 nicht veröffentlicht, enthalten): Kühlschrank (`fridge`), Öffnungen frei verschieben mit Einrasten (`_snapIntoWall`, `OP_SNAP_PX`), "90° drehen" für Öffnungen und Treppen (`reshapeOp` mit `{ turn: true }`), Möbel drehen beim Ziehen nicht mehr (`_opBox`: Tiefe höchstens Länge). Offen: Nachricht des Nutzers zu "Kreieren und löschen … beim Überzeichnen nicht erkannt" (Satzanfang fehlt, nachgefragt).
 - 2.26.0 (2026-12-17, Tag `v2.25.0` gesetzt): Dusche (`shower`: Keramik-Wanne, zwei Glaswände "glass" bis 2 m) und Badewanne (`bathtub`, Keramik 55 cm), Server und Nachbau.
 - 2.25.0 (2026-12-17, Tag `v2.24.0` gesetzt): Esstisch mit sechs Stühlen (`dining`, `plan3d.diningParts` für Karte und 3D, `FURN_SIZE` 1,8 × 1,8 m), Server und Nachbau.
 - 2.24.0 (2026-12-17, Tag `v2.23.0` gesetzt): Treppe nach unten in 3D (`stairBoxes`: Stufen und Schacht "shaft" unter dem Boden, `Scene3D` mit Schablone: Löcher `holeN`, Quader `below` nur durch das Loch, nach unten dunkler `deep`); Möbel sideboard, desk, kitchen, toilet, basin (Keramik "ceramic"); Arten `windowfull` (Schalter "Bodentief", `floorlen`) und `balcony` (Reiter, Glas, `plan._dyn3d` Typ "balcony" Glasflügel) in `KINDS`, `OP_KINDS`, `plans.MODEL_KINDS`/`MODEL_OP_KINDS`, `LINKABLE`.

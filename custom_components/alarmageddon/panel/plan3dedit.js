@@ -18,12 +18,12 @@ const HIT_PX = 10; // Toleranz beim Antippen (Bildschirmpunkte)
 const MARK_PX = 14;
 const ZOOM = [1, 10];
 const LIMIT = 200; // wie MAX_PLAN_MODEL_FIXES auf dem Server (je Liste)
-const KIND_ICON = { door: "door", window: "window", pass: "doorOpen", wall: "cube", slide: "flowSide", garage: "garage", none: "eyeOff", block: "block", stair: "stairs", stairup: "stairs", stairdown: "stairs", balcony: "doorGlass", windowfull: "windowFull", sofa: "sofa", table: "table", bed: "bed", dresser: "dresser", wardrobe: "wardrobe", sideboard: "sideboard", desk: "desk", kitchen: "kitchen", toilet: "toilet", basin: "basin", dining: "dining", shower: "shower", bathtub: "bathtub" };
+const KIND_ICON = { door: "door", window: "window", pass: "doorOpen", wall: "cube", slide: "flowSide", garage: "garage", none: "eyeOff", block: "block", stair: "stairs", stairup: "stairs", stairdown: "stairs", balcony: "doorGlass", windowfull: "windowFull", sofa: "sofa", table: "table", bed: "bed", dresser: "dresser", wardrobe: "wardrobe", sideboard: "sideboard", desk: "desk", kitchen: "kitchen", toilet: "toilet", basin: "basin", dining: "dining", shower: "shower", bathtub: "bathtub", fridge: "fridge" };
 // Farben der Öffnungen auf der Karte. Türen braun wie Holz (seit 2.16.0, Wunsch des Nutzers 2026-12-14: das frühere Grün war bei der Akzentfarbe
 // Grün nicht von den Wänden zu unterscheiden, die in der Akzentfarbe stehen); Braun kommt in keiner Akzentfarbe vor (common.js ACCENTS)
 export const MAP_COL = { door: "#9a5b2c", window: "#0097b2", pass: "#8a5cd6", slide: "#a1887f", garage: "#b26a00", block: "#e8c98f", stair: "#546e7a", fabric: "#8e9ab0", ceramic: "#f4f6f8", balcony: "#00796b", windowfull: "#0097b2" }; // Block: heller Holzton (2026-12-15); Treppe Schiefergrau (2.22.0); Stoff von Sofa und Bett (2.23.0)
 // Möbel auf der Karte (2.23.0): Holz oder Stoff, mit dunklerem Rand
-const FURN_FILL = { sofa: "fabric", bed: "fabric", table: "block", dresser: "block", wardrobe: "block", sideboard: "block", desk: "block", kitchen: "block", toilet: "ceramic", basin: "ceramic", dining: "block", shower: "ceramic", bathtub: "ceramic" };
+const FURN_FILL = { sofa: "fabric", bed: "fabric", table: "block", dresser: "block", wardrobe: "block", sideboard: "block", desk: "block", kitchen: "block", toilet: "ceramic", basin: "ceramic", dining: "block", shower: "ceramic", bathtub: "ceramic", fridge: "ceramic" };
 const FURN_EDGE = { fabric: "#56627a", block: "#7a5a36", ceramic: "#7d8899" };
 // Symbole der Sensoren auf der Karte (2.22.0, Mockup karte-oeffnungen-v1, Variante B): Pfade im Raster 24 × 24, nur feste Werte
 const MARK_GLYPH = { door: "M7 3h10v18H7z M14 12h.5", window: "M5 4h14v16H5z M12 4v16 M5 12h14", lock: "M7 11h10v9H7z M9 11V8a3 3 0 0 1 6 0v3" };
@@ -49,6 +49,7 @@ const FOUND_TABS = ["door", "balcony", "window", "pass", "wall", "slide", "garag
 // Nur Werte aus MAP_COL, nie ein Text von aussen
 const kindDot = (k) => `<i class="ag-p3-kdot" aria-hidden="true" style="background:${MAP_COL[k] || "var(--ag-primary)"}"></i>`;
 const FIX_KEYS = ["hide", "kinds", "heights", "walls", "links", "areas", "ops", "flips", "cuts", "blocks"]; // Listen der Korrekturen (leer fallen sie weg, wie auf dem Server)
+const OP_SNAP_PX = 18; // eine verschobene Öffnung rastet so nah (Bildschirmpunkte) in die Mitte einer Wand ein (2.27.0)
 const OP_LEN_MIN = 12; // eine von Hand gesetzte Öffnung ist entlang der Wand mindestens so lang (Planeinheiten)
 
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
@@ -452,7 +453,8 @@ export class Plan3dEditUi {
         <p class="ag-t2 ag-small">${manual ? t("p3OpManual") : t("pl3dKindAuto", { kind: this._t(`pl3dKind_${op.auto}`) })}${who.length ? ` · ${t("p3LinkedWith", { names: who.join(", ") })}` : ""}</p>
         ${op.kind === this.p3.NONE ? `<p class="ag-t2 ag-small ag-p3-removed">${t("p3OpRemoved")}</p>` : ""}
         ${["door", "slide", "garage", "window", "windowfull", "balcony"].includes(op.kind) ? `<div class="ag-p3-btns">${this.p3.isWindow(op.kind) ? "" : `<button class="ag-btn" data-p3="flip" data-v="1">${ic("flowSide", 18)}${t("p3FlipHinge")}</button>`}<button class="ag-btn" data-p3="flip" data-v="2">${ic("repeat", 18)}${t("p3FlipSide")}</button></div>` : ""}
-        ${stair ? `<div class="ag-p3-btns"><button class="ag-btn" data-p3="flip" data-v="1">${ic("flowSide", 18)}${t("p3StairFlip")}</button></div>` : ""}${drag}
+        ${["door", "slide", "garage", "window", "windowfull", "balcony", "pass"].includes(op.kind) ? `<div class="ag-p3-btns"><button class="ag-btn" data-p3="turn" data-v="90">${ic("rotateRight", 18)}${t("p3Turn90")}</button></div>` : ""}
+        ${stair ? `<div class="ag-p3-btns"><button class="ag-btn" data-p3="turn" data-v="90">${ic("rotateRight", 18)}${t("p3Turn90")}</button><button class="ag-btn" data-p3="flip" data-v="1">${ic("flowSide", 18)}${t("p3StairFlip")}</button></div>` : ""}${drag}
         ${manual ? `<div class="ag-p3-btns"><button class="ag-btn ag-p3-danger" data-p3="sel-del">${ic("trash", 18)}${t("p3Delete")}</button></div>` : ""}`;
     } else if (s.type === "mark") {
       const links = this._links(M);
@@ -1221,6 +1223,15 @@ export class Plan3dEditUi {
       line(a0, fq, a1, fq, 2.2 * px);
       line(ha, c0, ha, c1, 2.2 * px);
       g.strokeStyle = edge;
+    } else if (op.kind === "fridge") {
+      // Kühlschrank (2.27.0): Front mit Tür, oben das Gefrierfach, Griff
+      const fq = front ? c1 - D * 0.1 : c0 + D * 0.1;
+      line(a0, fq, a1, fq, 1.4 * px);
+      const sp = headStart ? a0 + L * 0.3 : a1 - L * 0.3;
+      line(sp, c0, sp, fq, 1 * px);
+      g.fillStyle = edge;
+      const hq = front ? fq + D * 0.04 : fq - D * 0.04;
+      g.fillRect(...rect(a0 + L * 0.4, a0 + L * 0.85, hq - 1.2 * px, hq + 1.2 * px));
     } else if (op.kind === "bathtub") {
       // Badewanne (2.26.0): Rand, darin die gerundete Wanne, Abfluss am Fussende
       const ins = Math.min(L, D) * 0.12;
@@ -1387,6 +1398,25 @@ export class Plan3dEditUi {
     return ops.map((r, i) => (i === k ? [x0, y0, x1, y1, kind] : r));
   }
 
+  // Öffnung quer in die Mitte einer nahen Wand gleicher Richtung legen (2.27.0); ohne Wand in der Nähe bleibt sie, wo sie ist
+  _snapIntoWall(M, b, horiz) {
+    const H = this.floor()?.h || 750;
+    const tol = OP_SNAP_PX / (this._xf()?.s || 1);
+    const ca = horiz ? (b[0] + b[2]) / 2 : (b[1] + b[3]) / 2, cc = horiz ? (b[1] + b[3]) / 2 : (b[0] + b[2]) / 2;
+    let best = null;
+    for (const p of M.pieces) {
+      if (p.hidden || p.block || (p.x1 - p.x0 >= p.y1 - p.y0) !== horiz) continue;
+      const [p0, p1] = horiz ? [p.x0, p.x1] : [p.y0, p.y1], [q0, q1] = horiz ? [p.y0, p.y1] : [p.x0, p.x1];
+      if (ca < p0 - tol || ca > p1 + tol) continue;
+      const d = Math.abs((q0 + q1) / 2 - cc);
+      if (d <= tol + (q1 - q0) / 2 && (!best || d < best.d)) best = { d, mid: (q0 + q1) / 2 };
+    }
+    if (!best) return b;
+    const shift = best.mid - cc;
+    const nb = horiz ? [b[0], b[1] + shift, b[2], b[3] + shift] : [b[0] + shift, b[1], b[2] + shift, b[3]];
+    return nb[0] < 0 || nb[1] < 0 || nb[2] > 1000 || nb[3] > H ? b : nb;
+  }
+
   // Lässt sich die Öffnung ziehen, ohne eine Liste über die Grenze des Servers zu bringen? Eine erkannte braucht je einen Eintrag in `ops` und `kinds`
   _opFits(op) {
     const n = (k) => (this.draft[k] || []).length;
@@ -1451,23 +1481,26 @@ export class Plan3dEditUi {
     const da = horiz ? dx : dy, dc = horiz ? dy : dx;
     const MIN = this.p3.OP_MIN;
     if (o.grip.type === "move") {
-      const free = this.p3.isFree(op.kind);
-      const mx = clamp(free || horiz ? dx : 0, -x0, 1000 - x1);
-      const my = clamp(free || !horiz ? dy : 0, -y0, H - y1);
-      return [x0 + mx, y0 + my, x1 + mx, y1 + my].map(Math.round);
+      // Seit 2.27.0 (Wunsch des Nutzers 2026-12-17: "Türen frei platzieren") verschiebt sich jede Öffnung in beide Richtungen; nahe einer Wand gleicher
+      // Richtung rastet sie quer in deren Mitte ein (`OP_SNAP_PX`), so kommt eine Tür sauber auf eine andere Wand
+      const mx = clamp(dx, -x0, 1000 - x1);
+      const my = clamp(dy, -y0, H - y1);
+      let b = [x0 + mx, y0 + my, x1 + mx, y1 + my];
+      if (!this.p3.isFree(op.kind)) b = this._snapIntoWall(o.M0, b, horiz);
+      return b.map(Math.round);
     }
     let [a0, a1] = horiz ? [x0, x1] : [y0, y1];
     let [c0, c1] = horiz ? [y0, y1] : [x0, x1];
     const limit = horiz ? 1000 : H;
-    // Möbel (2.23.0): Länge und Tiefe ganz frei; eine Öffnung oder Treppe bleibt länger als tief
-    const furn = this.p3.isFurniture(op.kind);
+    // Länge bleibt immer mindestens so gross wie die Tiefe: sonst kippte die Richtung beim Ziehen um 90° (2.27.0, Meldung des Nutzers 2026-12-17: "das
+    // Lavabo dreht sich beim Vergrössern ständig"; 2.23.0 bis 2.26.0 waren Möbel ganz frei). Gedreht wird nur mit "90° drehen"
     if (o.grip.type === "end") {
-      if (o.grip.end === 0) a0 = clamp(a0 + da, 0, a1 - (furn ? MIN : Math.max(MIN, c1 - c0)));
-      else a1 = clamp(a1 + da, a0 + (furn ? MIN : Math.max(MIN, c1 - c0)), limit);
+      if (o.grip.end === 0) a0 = clamp(a0 + da, 0, a1 - Math.max(MIN, c1 - c0));
+      else a1 = clamp(a1 + da, a0 + Math.max(MIN, c1 - c0), limit);
     } else {
       const [lo, hi] = o.range;
-      if (o.grip.side === 0) c0 = clamp(c0 + dc, furn ? lo : Math.max(lo, c1 - (a1 - a0)), c1 - MIN);
-      else c1 = clamp(c1 + dc, c0 + MIN, furn ? hi : Math.min(hi, c0 + (a1 - a0)));
+      if (o.grip.side === 0) c0 = clamp(c0 + dc, Math.max(lo, c1 - (a1 - a0)), c1 - MIN);
+      else c1 = clamp(c1 + dc, c0 + MIN, Math.min(hi, c0 + (a1 - a0)));
     }
     return (horiz ? [a0, c0, a1, c1] : [c0, a0, c1, a1]).map(Math.round);
   }
@@ -2592,15 +2625,18 @@ export class Plan3dEditUi {
         }
         return true;
       case "turn": {
-        // Möbel um 90° drehen (2.23.0): Länge und Tiefe tauschen um die Mitte, im Plan gehalten
+        // Möbel um 90° drehen (2.23.0), seit 2.27.0 auch Treppen (Meldung des Nutzers 2026-12-17): Länge und Tiefe tauschen um die Mitte, im Plan gehalten
         const op = s?.type === "opening" ? M?.openings[s.i] : null;
-        if (!op || !this.p3.isFurniture(op.kind)) return true;
+        if (!op || !this.p3.OP_KINDS.includes(op.kind) || !this._opFits(op)) return true;
         const H = this.floor()?.h || 750;
         const w = op.y1 - op.y0, d = op.x1 - op.x0, cx = (op.x0 + op.x1) / 2, cy = (op.y0 + op.y1) / 2;
         const x0 = clamp(cx - w / 2, 0, 1000 - w), y0 = clamp(cy - d / 2, 0, H - d);
-        const res = this.p3.reshapeOp(this.draft, M, s.i, [x0, y0, x0 + w, y0 + d], H);
+        // Eine Öffnung in der Wand rastet nach dem Drehen in eine Wand der neuen Richtung ein, wenn eine da ist
+        let nb = [x0, y0, x0 + w, y0 + d];
+        if (!this.p3.isFree(op.kind)) nb = this._snapIntoWall(M, nb, w >= d);
+        const res = this.p3.reshapeOp(this.draft, M, s.i, nb.map(Math.round), H, { turn: true });
         if (!res) return true;
-        this._edit((m) => { m.ops = res.ops; m.flips = res.flips; m.links = res.links; }, false);
+        this._edit((m) => { m.kinds = res.kinds; m.ops = res.ops; m.flips = res.flips; m.links = res.links; }, false);
         const i = this.model()?.openings.findIndex((o) => o.manual === res.k) ?? -1;
         this.sel = i >= 0 ? { type: "opening", i } : null;
         this.render();

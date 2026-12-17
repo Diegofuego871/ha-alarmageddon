@@ -7,7 +7,23 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [2.27.0] - 2026-12-17
+
+Enthält die Änderungen aus 2.26.0.
+
+### Hinzugefügt
+
+- **Kühlschrank** (Wunsch des Nutzers): ein neues Möbel (0,6 × 0,65 m): auf der Karte mit Tür, Gefrierfach und Griff, in 3D weiss und 1,85 m hoch.
+- **Türen und andere Öffnungen frei platzieren** (Wunsch des Nutzers): eine Öffnung, die man in der Mitte zieht, verschiebt sich jetzt in alle Richtungen; nahe einer Wand rastet sie in deren Mitte ein. "90° drehen" dreht jetzt auch Türen, Fenster, Durchgänge, Schiebe- und Garagentore, damit sie auf eine Wand der anderen Richtung passen.
+- **Treppen um 90° drehen** (Meldung des Nutzers): auch Treppen haben jetzt "90° drehen"; ihre Laufrichtung dreht mit.
+
+### Geändert
+
+- **Möbel drehen sich beim Grösserziehen nicht mehr** (Meldung des Nutzers: "das Lavabo dreht sich ständig"): an einem Griff ziehen behält die Richtung; es wird höchstens so tief wie lang. Gedreht wird mit "90° drehen".
+
 ## [2.26.0] - 2026-12-17
+
+Nicht veröffentlicht; enthalten in 2.27.0.
 
 ### Hinzugefügt
 
@@ -4502,7 +4518,7 @@ Erste Vorabversion: der Kern der Alarmanlage mit Unterstützung für Apple HomeK
 - **Neustart:** Zustand, Verzögerungen und Alarm laufen nach einem Neustart oder beim Ändern der Optionen weiter. Eine Eingangsverzögerung, die während des Neustarts abgelaufen ist, wird zum Alarm. Ein Sensor, der aus "nicht verfügbar" als offen zurückkommt, löst nicht aus.
 - **Sprachen:** Englisch und Deutsch.
 
-[2.26.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.26.0
+[2.27.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.27.0
 [2.25.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.25.0
 [2.24.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.24.0
 [2.23.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.23.0
