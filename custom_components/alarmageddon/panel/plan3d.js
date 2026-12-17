@@ -48,15 +48,42 @@ export const BLOCK = "block";
 export const BLOCK_CM = 90;
 const BLOCK_SIDE = "rgb(232, 201, 143)"; // #e8c98f
 const BLOCK_TOP = "rgb(201, 164, 106)";
-// Treppe nach oben (2.22.0): heller Stein, oben heller; Stufen müssen sich von Wänden und Blöcken unterscheiden
-const STAIR_SIDE = "rgb(176, 184, 194)";
-const STAIR_TOP = "rgb(226, 230, 236)";
+// Treppe (2.22.0): seit 2.29.0 Holztritte (oben) mit hellen Setzstufen (Seiten); Stufen müssen sich von Wänden und Blöcken unterscheiden
+const STAIR_SIDE = "rgb(236, 232, 224)";
+const STAIR_TOP = "rgb(196, 152, 98)";
 // Stoff von Sofa und Bett (2.23.0): kühles Grau, wie auf der Karte (plan3dedit MAP_COL.fabric)
 const FABRIC_SIDE = "rgb(142, 154, 176)";
 const FABRIC_TOP = "rgb(176, 186, 204)";
 // Keramik von WC und Lavabo (2.24.0): fast weiss
 const CERAMIC_SIDE = "rgb(232, 236, 241)";
 const CERAMIC_TOP = "rgb(250, 251, 252)";
+// Materialien der Möbel, Rahmen und Geländer (seit 2.29.0, Wunsch des Nutzers 2026-12-17: "viel schöner", "mit mehr Liebe"): [Seiten, oben]. Teile aus
+// diesen Arten zeichnet Scene3D mit der Farbe je Ecke in einem einzigen Aufruf, ohne Kanten und ohne Durchsicht (sie sind niedrig und klein); im Boden
+// werfen sie keinen eigenen Schatten, dafür liefert jedes Möbel einen weichen Schatten (Art "shadow")
+export const MATS = {
+  oak: ["rgb(208, 168, 116)", "rgb(224, 190, 140)"], // Eiche
+  walnut: ["rgb(112, 80, 56)", "rgb(132, 96, 68)"], // Nussbaum (Füsse, Beine)
+  white: ["rgb(234, 234, 230)", "rgb(246, 246, 243)"], // Korpus in weissem Lack
+  front: ["rgb(246, 245, 241)", "rgb(252, 251, 248)"], // Fronten, heller als der Korpus
+  fabric: ["rgb(116, 130, 156)", "rgb(140, 155, 180)"], // Polster (Rahmen von Sofa, Kopfteil)
+  cushion: ["rgb(134, 149, 174)", "rgb(166, 180, 203)"], // Kissen
+  accent: ["rgb(206, 128, 86)", "rgb(226, 152, 110)"], // Zierkissen
+  linen: ["rgb(232, 232, 228)", "rgb(250, 250, 248)"], // Bettwäsche, Matratze
+  duvet: ["rgb(150, 172, 200)", "rgb(182, 202, 226)"], // Bettdecke
+  ceramic: [CERAMIC_SIDE, CERAMIC_TOP],
+  ceramicIn: ["rgb(206, 214, 224)", "rgb(214, 224, 234)"], // Inneres von Becken und Wanne (im Schatten)
+  water: ["rgb(150, 196, 222)", "rgb(170, 210, 232)"],
+  steel: ["rgb(160, 166, 175)", "rgb(206, 211, 217)"], // Chrom, Griffe, Armaturen
+  steeldark: ["rgb(88, 94, 102)", "rgb(112, 118, 126)"], // Becken einer Spüle, Kochzonen
+  inox: ["rgb(190, 195, 201)", "rgb(212, 216, 221)"], // Edelstahl (Kühlschrank)
+  inoxfront: ["rgb(202, 206, 212)", "rgb(222, 226, 230)"],
+  black: ["rgb(48, 51, 57)", "rgb(30, 32, 36)"], // Sockel, Kochfeld, Bildschirm
+  stone: ["rgb(108, 112, 118)", "rgb(138, 142, 148)"], // Arbeitsplatte
+  frame: ["rgb(244, 245, 246)", "rgb(252, 252, 252)"], // Rahmen von Fenstern und Türen, Fensterbank
+  rail: ["rgb(70, 74, 82)", "rgb(96, 100, 108)"], // Geländer
+  pane: ["rgb(208, 228, 238)", "rgb(208, 228, 238)"], // Glas der Dusche (durchsichtig, wie Fensterglas mit seiner Wand gezeichnet)
+};
+export const isDecor = (kind) => Object.hasOwn(MATS, kind);
 
 export const M3 = {
   CELL: 2, // Zelle des Rasters in Planeinheiten (planrooms ROOMS.CELL)
@@ -1003,6 +1030,21 @@ function stairBoxes(op, h) {
     // Wände des Schachts rund um das Loch: man sieht sie schräg durch das Loch
     const t = Math.max(1, 0.1 * h.u);
     for (const r of [[op.x0 - t, op.y0 - t, op.x1 + t, op.y0], [op.x0 - t, op.y1, op.x1 + t, op.y1 + t], [op.x0 - t, op.y0, op.x0, op.y1], [op.x1, op.y0, op.x1 + t, op.y1]]) out.push([...r, bottom, 0, "shaft"]);
+    // Geländer (2.29.0) auf der Mitte der Schachtwände, an beiden Längsseiten und am Ende; am Anfang (Einstieg) offen. Stäbe "rail", Handlauf aus Eiche
+    const [a0, a1] = along, [c0, c1] = op.horiz ? [op.y0, op.y1] : [op.x0, op.x1];
+    const R = (p0, p1, q0, q1, z0, z1, kind) => out.push(op.horiz ? [p0, q0, p1, q1, z0, z1, kind] : [q0, p0, q1, p1, z0, z1, kind]);
+    const startLo = H.ux + H.uy > 0;
+    const [r0, r1] = startLo ? [a0, a1 + t] : [a0 - t, a1]; // Lauf der Längsseiten bis über das Ende
+    const endA = startLo ? a1 + t / 2 : a0 - t / 2;
+    const ps = Math.max(0.6, 0.025 * h.u), gap = 0.12 * h.u, top = 0.95 * h.u, hr = Math.max(1, 0.05 * h.u);
+    for (const q of [c0 - t / 2, c1 + t / 2]) {
+      const n = Math.max(2, Math.round((r1 - r0) / gap));
+      for (let k = 0; k <= n; k += 1) { const a = r0 + ((r1 - r0 - ps) * k) / n; R(a, a + ps, q - ps / 2, q + ps / 2, 0, top - hr / 2, "rail"); }
+      R(r0, r1, q - hr / 2, q + hr / 2, top - hr / 2, top, "oak");
+    }
+    const n = Math.max(2, Math.round((c1 - c0) / gap));
+    for (let k = 1; k < n; k += 1) { const q = c0 + ((c1 - c0) * k) / n; R(endA - ps / 2, endA + ps / 2, q - ps / 2, q + ps / 2, 0, top - hr / 2, "rail"); }
+    R(endA - hr / 2, endA + hr / 2, c0 - t / 2 + hr / 2, c1 + t / 2 - hr / 2, top - hr / 2, top, "oak");
   }
   return out;
 }
@@ -1021,91 +1063,311 @@ export function diningParts(a0, a1, c0, c1, m) {
   return { cd, table: [c0 + cd, c1 - cd], chairs };
 }
 
-// Möbel (2.23.0) als Quader: Holz (Art BLOCK) oder Stoff (Art "fabric"), Höhen in Metern über h.u. Rücken eines Sofas und Front einer Kommode oder eines
-// Schranks liegen wie der Flügel einer Tür (hingeOf: `n` zeigt nach vorn), das Kopfende eines Betts am Anfang (`u`)
+// Möbel (2.23.0) als Quader; seit 2.29.0 (Wunsch des Nutzers 2026-12-17: "mit viel mehr Liebe", "es ist alles nur angedeutet") aus vielen Teilen in
+// eigenen Materialien (MATS: Eiche, Nussbaum, Lack, Polster, Bettwäsche, Stein, Chrom, Keramik). Jedes Möbel wird in eigenen Koordinaten gebaut: p vom
+// Kopfende (Anfang `u` aus hingeOf) entlang der Länge, q von hinten (Rücken, Wand) nach vorn (`n`), Höhen in Metern über m(). Küche und Esstisch rechnen
+// wie ihre Karte vom Anfang des Rechtecks (diningParts). Jedes Teil bleibt im Rechteck des Möbels und unter der Decke; zuerst kommt ein weicher Schatten
+// (Art "shadow", nur im Boden gemalt, nie ein Quader)
 function furnitureBoxes(op, h) {
   const m = (v) => v * h.u;
   const H = hingeOf(op);
   const horiz = op.horiz;
   const [a0, a1] = horiz ? [op.x0, op.x1] : [op.y0, op.y1], [c0, c1] = horiz ? [op.y0, op.y1] : [op.x0, op.x1];
   const L = a1 - a0, D = c1 - c0;
-  // Rechteck aus Lauf (a) und Tiefe (c) in Bildkoordinaten
-  const R = (p0, p1, q0, q1, z0, z1, kind) => (horiz ? [p0, q0, p1, q1, z0, z1, kind] : [q0, p0, q1, p1, z0, z1, kind]);
-  const front = (horiz ? H.ny : H.nx) >= 0; // vorn = grössere c-Werte
-  const back = (t) => (front ? [c0, c0 + t] : [c1 - t, c1]);
-  const head = (t) => (H.ux + H.uy > 0 ? [a0, a0 + t] : [a1 - t, a1]);
+  const raw = op.kind === "kitchen" || op.kind === "dining";
+  const front = raw || (horiz ? H.ny : H.nx) >= 0; // vorn = grössere c-Werte
+  const fwd = raw || H.ux + H.uy > 0; // Kopfende bei a0
+  const ceil = h.wall - m(0.02);
   const top = Math.min(h.wall - m(0.05), m(2.1));
+  const out = [];
+  // Ein Teil: p0..p1 vom Kopfende, q0..q1 von hinten, z0..z1 in Planeinheiten; was über das Rechteck oder die Decke hinausragte, wird abgeschnitten
+  const add = (p0, p1, q0, q1, z0, z1, kind) => {
+    [p0, p1, q0, q1] = [Math.max(0, p0), Math.min(L, p1), Math.max(0, q0), Math.min(D, q1)];
+    [z0, z1] = [Math.max(0, z0), Math.min(ceil, z1)];
+    if (!(p1 - p0 > 1e-6 && q1 - q0 > 1e-6 && z1 - z0 > 1e-6)) return;
+    const [x0, x1] = fwd ? [a0 + p0, a0 + p1] : [a1 - p1, a1 - p0];
+    const [y0, y1] = front ? [c0 + q0, c0 + q1] : [c1 - q1, c1 - q0];
+    out.push(horiz ? [x0, y0, x1, y1, z0, z1, kind] : [y0, x0, y1, x1, z0, z1, kind]);
+  };
+  // Vier Beine der Kante s in den Ecken des Rechtecks p0..p1 × q0..q1
+  const legs = (p0, p1, q0, q1, s, z1, kind, z0 = 0) => {
+    for (const p of [p0, p1 - s]) for (const q of [q0, q1 - s]) add(p, p + s, q, q + s, z0, z1, kind);
+  };
+  // Becken (Wanne, Lavabo, WC, Dusche): vier Ränder zwischen aussen o und innen i ([p0, p1, q0, q1]); der Boden darunter reicht bis in die Mitte der
+  // Ränder, damit seine Seiten nie in derselben Fläche wie die Ränder liegen
+  const ring = (o, i, z0, z1, kind) => {
+    add(o[0], o[1], o[2], i[2], z0, z1, kind);
+    add(o[0], o[1], i[3], o[3], z0, z1, kind);
+    add(o[0], i[0], i[2], i[3], z0, z1, kind);
+    add(i[1], o[1], i[2], i[3], z0, z1, kind);
+  };
+  const floorIn = (o, i, z0, z1, kind) => add((o[0] + i[0]) / 2, (o[1] + i[1]) / 2, (o[2] + i[2]) / 2, (o[3] + i[3]) / 2, z0, z1, kind);
+  // Stuhl: Beine aus Nussbaum, Sitz aus Eiche mit Polster, Lehne hinten (q0) oder vorn (q1)
+  const chair = (p0, p1, q0, q1, backAtQ0) => {
+    const s = Math.min(m(0.035), (p1 - p0) / 8, (q1 - q0) / 8), bt = Math.min(m(0.03), (q1 - q0) * 0.12);
+    legs(p0 + s * 0.5, p1 - s * 0.5, q0 + s * 0.5, q1 - s * 0.5, s, m(0.43), "walnut");
+    add(p0, p1, q0, q1, m(0.43), m(0.46), "oak");
+    add(p0 + s, p1 - s, backAtQ0 ? q0 + bt : q0 + s, backAtQ0 ? q1 - s : q1 - bt, m(0.46), m(0.5), "cushion");
+    // Lehne: zwei Pfosten bis oben, dazwischen das Brett
+    const [b0, b1] = backAtQ0 ? [q0, q0 + bt] : [q1 - bt, q1];
+    add(p0, p0 + s, b0, b1, m(0.46), m(0.88), "oak");
+    add(p1 - s, p1, b0, b1, m(0.46), m(0.88), "oak");
+    add(p0 + s, p1 - s, b0, b1, m(0.62), m(0.86), "oak");
+  };
+  // Fronten mit Fugen und Griffen: n Felder von p0 bis p1 in der Höhe z0..z1, vor dem Korpus (der bis D - 2 cm reicht)
+  const fd = Math.min(m(0.018), D * 0.05);
+  const fronts = (p0, p1, n, z0, z1, handle = "bar") => {
+    const g = Math.min(m(0.004), (p1 - p0) / 60), w = (p1 - p0) / n;
+    for (let k = 0; k < n; k += 1) {
+      const f0 = p0 + k * w + g, f1 = p0 + (k + 1) * w - g;
+      add(f0, f1, D - fd, D - fd * 0.3, z0 + g, z1 - g, "front");
+      if (handle === "bar") {
+        const hw = Math.min(m(0.07), w * 0.25), mid = (f0 + f1) / 2;
+        add(mid - hw, mid + hw, D - fd * 0.3, D, z1 - g - m(0.045), z1 - g - m(0.03), "steel");
+      } else {
+        const hp = k % 2 ? f0 + m(0.035) : f1 - m(0.05);
+        add(hp, hp + m(0.015), D - fd * 0.3, D, (z0 + z1) / 2 - m(0.2), (z0 + z1) / 2 + m(0.2), "steel");
+      }
+    }
+  };
+  out.push(horiz ? [op.x0 + L * 0.02, op.y0 + D * 0.02, op.x1 - L * 0.02, op.y1 - D * 0.02, 0, 0, "shadow"] : [op.x0 + D * 0.02, op.y0 + L * 0.02, op.x1 - D * 0.02, op.y1 - L * 0.02, 0, 0, "shadow"]);
   switch (op.kind) {
     case "sofa": {
-      const bt = Math.min(D * 0.35, m(0.22)), arm = Math.min(L * 0.2, m(0.2));
-      return [R(a0, a1, c0, c1, 0, m(0.42), "fabric"), R(a0, a1, ...back(bt), 0, m(0.85), "fabric"), R(a0, a0 + arm, c0, c1, 0, m(0.62), "fabric"), R(a1 - arm, a1, c0, c1, 0, m(0.62), "fabric")];
+      // Füsse, Unterbau, Armlehnen, Rücken, Sitz- und Rückenkissen, zwei Zierkissen
+      const s = Math.min(m(0.05), L / 10, D / 8), arm = Math.min(m(0.17), L * 0.15), bt = Math.min(m(0.16), D * 0.2), g = m(0.012);
+      legs(s, L - s, s, D - s, s, m(0.1), "walnut");
+      add(0, L, 0, D, m(0.1), m(0.3), "fabric");
+      add(0, arm, 0, D, m(0.1), m(0.6), "fabric");
+      add(L - arm, L, 0, D, m(0.1), m(0.6), "fabric");
+      add(arm, L - arm, 0, bt, m(0.3), m(0.8), "fabric");
+      const n = Math.max(1, Math.min(4, Math.round((L - 2 * arm) / m(0.65)))), w = (L - 2 * arm) / n, bc = Math.min(m(0.16), D * 0.2);
+      for (let k = 0; k < n; k += 1) {
+        const p0 = arm + k * w;
+        add(p0 + g, p0 + w - g, bt + bc, D - g, m(0.3), m(0.45), "cushion");
+        add(p0 + g, p0 + w - g, bt, bt + bc, m(0.3), m(0.76), "cushion");
+      }
+      if (L - 2 * arm > m(1.1) && D > m(0.6)) {
+        const pw = Math.min(m(0.4), (L - 2 * arm) / 4);
+        add(arm + 2 * g, arm + pw, bt + bc, bt + bc + m(0.12), m(0.45), m(0.68), "accent");
+        add(L - arm - pw, L - arm - 2 * g, bt + bc, bt + bc + m(0.12), m(0.45), m(0.68), "accent");
+      }
+      break;
     }
     case "table": {
-      const lg = Math.min(m(0.06), L / 6, D / 6);
-      const legs = [[a0, c0], [a1 - lg, c0], [a0, c1 - lg], [a1 - lg, c1 - lg]].map(([p, q]) => R(p, p + lg, q, q + lg, 0, m(0.71), BLOCK));
-      return [R(a0, a1, c0, c1, m(0.71), m(0.75), BLOCK), ...legs];
+      // Platte, Zargen zwischen den Beinen, vier Beine
+      const s = Math.min(m(0.06), L / 8, D / 8), i = Math.min(m(0.05), L / 10, D / 10), z = m(0.72), t = Math.min(m(0.022), s * 0.4);
+      add(0, L, 0, D, z, m(0.76), "oak");
+      legs(i, L - i, i, D - i, s, z, "walnut");
+      const q = i + (s - t) / 2;
+      add(i + s, L - i - s, q, q + t, m(0.64), z, "oak");
+      add(i + s, L - i - s, D - q - t, D - q, m(0.64), z, "oak");
+      add(q, q + t, i + s, D - i - s, m(0.64), z, "oak");
+      add(L - q - t, L - q, i + s, D - i - s, m(0.64), z, "oak");
+      break;
     }
-    case "bed": {
-      const hb = Math.min(L * 0.1, m(0.08));
-      const [h0, h1] = head(hb);
-      const rest = h0 === a0 ? [h1, a1] : [a0, h0];
-      return [R(...rest, c0, c1, 0, m(0.5), "fabric"), R(h0, h1, c0, c1, 0, m(0.95), BLOCK)];
-    }
-    case "dresser":
-      return [R(a0, a1, c0, c1, 0, Math.min(top, m(0.85)), BLOCK)];
-    case "sideboard":
-      return [R(a0, a1, c0, c1, 0, Math.min(top, m(0.75)), BLOCK)];
-    case "shower": {
-      // Dusche (2.26.0, Wunsch des Nutzers 2026-12-17): flache Wanne aus Keramik, Glaswand vorn und am Anfang bis 2 m
-      const g = Math.min(m(0.02), D / 10, L / 10), gt = Math.min(top, m(2.0));
-      const [f0, f1] = front ? [c1 - g, c1] : [c0, c0 + g];
-      const [h0, h1] = head(g);
-      return [R(a0, a1, c0, c1, 0, m(0.06), "ceramic"), R(a0, a1, f0, f1, m(0.06), gt, "glass"), R(h0, h1, c0, c1, m(0.06), gt, "glass")];
-    }
-    case "chair": {
-      // Stuhl (2.28.0, Wunsch des Nutzers 2026-12-17): Sitz aus Stoff, Lehne aus Holz hinten
-      const bk = Math.min(D * 0.2, m(0.06));
-      return [R(a0, a1, c0, c1, 0, m(0.45), "fabric"), R(a0, a1, ...back(bk), m(0.45), m(0.9), BLOCK)];
-    }
-    case "fridge":
-      // Kühlschrank (2.27.0, Wunsch des Nutzers 2026-12-17): weiss, 1,85 m hoch (nie über die Decke)
-      return [R(a0, a1, c0, c1, 0, Math.min(top, m(1.85)), "ceramic")];
-    case "bathtub":
-      // Badewanne (2.26.0): Wanne aus Keramik, 55 cm hoch
-      return [R(a0, a1, c0, c1, 0, m(0.55), "ceramic")];
     case "dining": {
-      // Esstisch mit sechs Stühlen (2.25.0, Wunsch des Nutzers 2026-12-17): Tisch in der Mitte, je drei Stühle an den Längsseiten, Lehne aussen
-      const { cd, table, chairs } = diningParts(a0, a1, c0, c1, m);
+      // Esstisch (2.25.0) mit sechs Stühlen nach diningParts (wie die Karte), Lehne aussen
+      const { table, chairs } = diningParts(0, L, 0, D, m);
       const [t0, t1] = table;
-      const lg = Math.min(m(0.06), L / 8, (t1 - t0) / 6);
-      const out = [R(a0, a1, t0, t1, m(0.71), m(0.75), BLOCK), ...[[a0, t0], [a1 - lg, t0], [a0, t1 - lg], [a1 - lg, t1 - lg]].map(([p, q]) => R(p, p + lg, q, q + lg, 0, m(0.71), BLOCK))];
-      const bk = Math.min(cd * 0.2, m(0.06));
-      for (const [p0, p1, q0, q1, outer] of chairs) {
-        out.push(R(p0, p1, q0, q1, 0, m(0.45), "fabric"));
-        out.push(outer < 0 ? R(p0, p1, q0, q0 + bk, m(0.45), m(0.9), BLOCK) : R(p0, p1, q1 - bk, q1, m(0.45), m(0.9), BLOCK));
-      }
-      return out;
+      const s = Math.min(m(0.07), L / 8, (t1 - t0) / 6), i = Math.min(m(0.06), L / 10);
+      add(0, L, t0, t1, m(0.72), m(0.76), "oak");
+      legs(i, L - i, t0 + i, t1 - i, s, m(0.72), "walnut");
+      for (const [p0, p1, q0, q1, outer] of chairs) chair(p0, p1, q0, q1, outer < 0);
+      break;
+    }
+    case "chair":
+      chair(0, L, 0, D, true);
+      break;
+    case "bed": {
+      // Füsse, Rahmen, Kopfteil mit Polster, Matratze, Decke mit umgeschlagenem Laken, Kissen
+      const s = Math.min(m(0.06), L / 12, D / 10), hb = Math.min(m(0.07), L * 0.06), up = Math.min(m(0.05), L * 0.04), i = Math.min(m(0.03), D / 20);
+      legs(hb + s, L - s, s, D - s, s, m(0.1), "walnut");
+      add(hb, L, 0, D, m(0.1), m(0.3), "oak");
+      add(0, hb, 0, D, 0, m(1.0), "oak");
+      add(hb, hb + up, m(0.06), D - m(0.06), m(0.42), m(0.9), "fabric");
+      add(hb + up, L - i, i, D - i, m(0.3), m(0.52), "linen");
+      const d0 = hb + (L - hb) * 0.34;
+      add(d0, L - i * 0.5, i * 0.5, D - i * 0.5, m(0.5), m(0.57), "duvet");
+      add(d0, d0 + Math.min(m(0.22), L * 0.1), i * 0.5, D - i * 0.5, m(0.57), m(0.59), "linen");
+      const n = D > m(1.2) ? 2 : 1, g = m(0.07), pw = (D - (n + 1) * g) / n, pl = Math.min(m(0.4), L * 0.2);
+      for (let k = 0; k < n; k += 1) add(hb + up + m(0.06), hb + up + m(0.06) + pl, g + k * (pw + g), g + k * (pw + g) + pw, m(0.52), m(0.64), "linen");
+      break;
+    }
+    case "dresser": {
+      // Sockel, Korpus in Lack, Deckplatte aus Eiche, drei Reihen Schubladen mit Griffen
+      const z1 = Math.min(top, m(0.84)), b = m(0.08);
+      add(m(0.03), L - m(0.03), m(0.02), D - m(0.06), 0, b, "walnut");
+      add(0, L, 0, D - m(0.02), b, z1, "white");
+      add(0, L, 0, D, z1, z1 + m(0.03), "oak");
+      const n = Math.max(1, Math.min(4, Math.round(L / m(0.6)))), rows = 3, rh = (z1 - b) / rows;
+      for (let r = 0; r < rows; r += 1) fronts(0, L, n, b + r * rh, b + (r + 1) * rh);
+      break;
+    }
+    case "wardrobe": {
+      // Sockel, Korpus, Türen mit Fugen und Stangengriffen, Kranz aus Eiche
+      const b = m(0.08);
+      add(m(0.03), L - m(0.03), m(0.02), D - m(0.06), 0, b, "walnut");
+      add(0, L, 0, D - m(0.02), b, top - m(0.03), "white");
+      add(0, L, 0, D, top - m(0.03), top, "oak");
+      fronts(0, L, Math.max(1, Math.min(6, Math.round(L / m(0.5)))), b, top - m(0.03), "post");
+      break;
+    }
+    case "sideboard": {
+      // Metallfüsse, Korpus aus Eiche, helle Fronten mit Griffen
+      const s = Math.min(m(0.03), L / 12, D / 8), z1 = Math.min(top, m(0.74)), b = m(0.16);
+      legs(m(0.04), L - m(0.04), m(0.04), D - m(0.06), s, b, "steel");
+      add(0, L, 0, D - m(0.02), b, z1, "oak");
+      add(0, L, 0, D, z1, z1 + m(0.025), "oak");
+      fronts(0, L, Math.max(2, Math.min(5, Math.round(L / m(0.55)))), b + m(0.02), z1 - m(0.02));
+      break;
     }
     case "desk": {
-      // Platte und zwei Wangen an den Enden
-      const sp = Math.min(m(0.03), L / 8);
-      return [R(a0, a1, c0, c1, m(0.72), m(0.75), BLOCK), R(a0, a0 + sp, c0, c1, 0, m(0.72), BLOCK), R(a1 - sp, a1, c0, c1, 0, m(0.72), BLOCK)];
+      // Platte, Metallwange, Schubladenkorpus am Kopfende, Bildschirm hinten
+      const z = m(0.72), sw = Math.min(m(0.04), L / 20), cw = Math.min(m(0.42), L * 0.32);
+      add(0, L, 0, D, z, m(0.75), "oak");
+      add(L - sw - m(0.03), L - m(0.03), m(0.04), D - m(0.04), 0, z, "steel");
+      if (cw > m(0.2)) {
+        add(m(0.03), m(0.03) + cw, m(0.05), D - m(0.06), 0, m(0.68), "white");
+        const rh = m(0.62) / 3;
+        for (let r = 0; r < 3; r += 1) {
+          const z0 = m(0.04) + r * rh, z1 = m(0.04) + (r + 1) * rh - m(0.006);
+          add(m(0.035), m(0.025) + cw, D - m(0.06), D - m(0.045), z0, z1, "front");
+          add(m(0.03) + cw / 2 - m(0.05), m(0.03) + cw / 2 + m(0.05), D - m(0.045), D - m(0.03), z1 - m(0.045), z1 - m(0.03), "steel");
+        }
+      } else add(m(0.03), m(0.03) + sw, m(0.04), D - m(0.04), 0, z, "steel");
+      if (L > m(0.9) && D > m(0.5)) {
+        const mc = L / 2, mw = Math.min(m(0.3), L * 0.25);
+        add(mc - m(0.1), mc + m(0.1), m(0.08), m(0.22), m(0.75), m(0.765), "steel");
+        add(mc - m(0.02), mc + m(0.02), m(0.12), m(0.15), m(0.765), m(1.0), "steel");
+        add(mc - mw, mc + mw, m(0.09), m(0.115), m(0.96), m(1.3), "black");
+      }
+      break;
     }
-    case "kitchen":
-      // Unterschränke aus Holz, Arbeitsplatte aus Stein
-      return [R(a0, a1, c0, c1, 0, m(0.86), BLOCK), R(a0, a1, c0, c1, m(0.86), m(0.9), "stair")];
+    case "kitchen": {
+      // Sockel, Unterschränke mit Fronten, Arbeitsplatte aus Stein, Spüle mit Armatur und Kochfeld an der Stelle der Karte, Oberschränke
+      add(0, L, m(0.02), D - m(0.06), 0, m(0.1), "black");
+      add(0, L, 0, D - m(0.02), m(0.1), m(0.86), "white");
+      fronts(0, L, Math.max(1, Math.round(L / m(0.6))), m(0.1), m(0.86));
+      add(0, L, 0, D, m(0.86), m(0.9), "stone");
+      const cq = D / 2, r0 = Math.min(D * 0.3, L * 0.1);
+      const s0 = L * 0.18, s1 = s0 + 2.2 * r0;
+      add(s0, s1, cq - r0, cq + r0, m(0.9), m(0.904), "steel");
+      add(s0 + r0 * 0.15, s1 - r0 * 0.15, cq - r0 * 0.85, cq + r0 * 0.85, m(0.904), m(0.906), "steeldark");
+      const sc = (s0 + s1) / 2, tq = Math.max(m(0.02), cq - r0 - m(0.06));
+      add(sc - m(0.018), sc + m(0.018), tq - m(0.018), tq + m(0.018), m(0.9), m(1.18), "steel");
+      add(sc - m(0.015), sc + m(0.015), tq - m(0.015), Math.min(cq, tq + m(0.22)), m(1.15), m(1.18), "steel");
+      const hob = L * 0.72, rr = Math.min(D * 0.12, L * 0.04);
+      add(hob - 2.6 * rr, hob + 2.6 * rr, cq - 2.6 * rr, cq + 2.6 * rr, m(0.9), m(0.905), "black");
+      for (const [dp, dq] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+        const cp = hob + dp * rr * 1.3, cc = cq + dq * rr * 1.3, r = rr * 0.8;
+        add(cp - r, cp + r, cc - r, cc + r, m(0.905), m(0.907), "steeldark");
+      }
+      if (top > m(2.0)) {
+        const ud = Math.min(m(0.35), D * 0.6), uz0 = m(1.45), uz1 = Math.min(top - m(0.02), m(2.15)), n = Math.max(1, Math.round(L / m(0.6))), w = L / n, g = m(0.004);
+        add(0, L, 0, ud - m(0.02), uz0, uz1, "white");
+        for (let k = 0; k < n; k += 1) {
+          add(k * w + g, (k + 1) * w - g, ud - m(0.02), ud - m(0.004), uz0 + g, uz1 - g, "front");
+          add(k * w + w / 2 - m(0.07), k * w + w / 2 + m(0.07), ud - m(0.004), ud + m(0.012), uz0 + m(0.03), uz0 + m(0.045), "steel");
+        }
+      }
+      break;
+    }
+    case "fridge": {
+      // Edelstahl, zwei Türen mit Fuge, Stangengriffe
+      const z1 = Math.min(top, m(1.85)), split = z1 * 0.62, d = Math.min(m(0.03), D * 0.06), g = m(0.006);
+      add(0, L, 0, D - d, 0, z1, "inox");
+      add(g, L - g, D - d, D - d * 0.3, m(0.03), split - g, "inoxfront");
+      add(g, L - g, D - d, D - d * 0.3, split + g, z1 - g, "inoxfront");
+      const hp = L - Math.min(m(0.07), L * 0.15);
+      add(hp, hp + m(0.02), D - d * 0.3, D, split - m(0.45), split - m(0.08), "steel");
+      add(hp, hp + m(0.02), D - d * 0.3, D, split + m(0.08), split + m(0.4), "steel");
+      break;
+    }
     case "toilet": {
-      // Spülkasten hinten, Schüssel davor (schmaler)
-      const tk = Math.min(D * 0.3, m(0.18)), ins = L * 0.12;
-      const [t0, t1] = back(tk), bowl = front ? [t1, c1] : [c0, t0];
-      return [R(a0, a1, t0, t1, 0, m(0.8), "ceramic"), R(a0 + ins, a1 - ins, ...bowl, 0, m(0.42), "ceramic")];
+      // Spülkasten mit Drücker hinten, Sockel, Schüssel mit Rand und Wasser
+      const tk = Math.min(m(0.17), D * 0.3);
+      add(L * 0.08, L * 0.92, 0, tk, m(0.3), m(0.8), "ceramic");
+      add(L * 0.38, L * 0.62, tk * 0.3, tk * 0.65, m(0.8), m(0.81), "steel");
+      add(L * 0.28, L * 0.72, tk * 0.4, D * 0.8, 0, m(0.32), "ceramic");
+      const o = [L * 0.1, L * 0.9, tk, D], i = [L * 0.24, L * 0.76, tk + (D - tk) * 0.15, D - (D - tk) * 0.14];
+      add(o[0], o[1], o[2], o[3], m(0.3), m(0.36), "ceramic");
+      ring(o, i, m(0.36), m(0.42), "ceramic");
+      floorIn(o, i, m(0.36), m(0.375), "water");
+      break;
     }
-    case "basin":
-      // Unterschrank aus Holz, Becken aus Keramik obenauf
-      return [R(a0, a1, c0, c1, 0, m(0.8), BLOCK), R(a0, a1, c0, c1, m(0.8), m(0.88), "ceramic")];
+    case "basin": {
+      // Unterschrank aus Eiche mit Fronten, Waschtisch aus Keramik mit vertieftem Becken, Armatur hinten
+      add(m(0.02), L - m(0.02), 0, D - m(0.02), m(0.42), m(0.8), "oak");
+      fronts(m(0.02), L - m(0.02), L > m(0.8) ? 2 : 1, m(0.43), m(0.79));
+      const o = [0, L, 0, D], i = [L * 0.16, L * 0.84, D * 0.3, D * 0.86];
+      ring(o, i, m(0.8), m(0.86), "ceramic");
+      floorIn(o, i, m(0.8), m(0.815), "ceramicIn");
+      const tq = D * 0.14;
+      add(L / 2 - m(0.018), L / 2 + m(0.018), tq - m(0.018), tq + m(0.018), m(0.86), m(1.0), "steel");
+      add(L / 2 - m(0.015), L / 2 + m(0.015), tq - m(0.015), Math.min(D * 0.45, tq + m(0.16)), m(0.97), m(1.0), "steel");
+      break;
+    }
+    case "shower": {
+      // Flache Wanne mit Rand und Ablauf, Glaswände vorn und am Kopfende zwischen Profilen aus Chrom, Brausestange mit Kopf und Griff
+      const gt = Math.min(top, m(2.0)), gw = Math.min(m(0.01), D / 30, L / 30), pr = m(0.025), r = Math.min(m(0.04), L / 10, D / 10);
+      const o = [0, L, 0, D], i = [r, L - r, r, D - r];
+      ring(o, i, 0, m(0.06), "ceramic");
+      floorIn(o, i, 0, m(0.035), "ceramicIn");
+      add(L / 2 - m(0.04), L / 2 + m(0.04), D / 2 - m(0.04), D / 2 + m(0.04), m(0.035), m(0.038), "steel");
+      // Glas zwischen den Profilen (oben, in der Ecke), nie in derselben Fläche wie sie
+      add(pr, L, D - pr / 2 - gw / 2, D - pr / 2 + gw / 2, m(0.06), gt - pr, "pane");
+      add(pr / 2 - gw / 2, pr / 2 + gw / 2, 0, D - pr, m(0.06), gt - pr, "pane");
+      add(0, pr, D - pr, D, m(0.06), gt, "steel");
+      add(pr, L, D - pr, D, gt - pr, gt, "steel");
+      add(0, pr, 0, D - pr, gt - pr, gt, "steel");
+      const sp = L - Math.min(m(0.12), L * 0.2);
+      add(sp, sp + m(0.025), m(0.015), m(0.04), m(0.9), gt - m(0.06), "steel");
+      add(sp - m(0.09), Math.min(sp + m(0.115), L - m(0.01)), m(0.04), m(0.24), gt - m(0.1), gt - m(0.08), "steel");
+      add(sp - m(0.04), Math.min(sp + m(0.065), L - m(0.01)), m(0.01), m(0.06), m(1.0), m(1.07), "steel");
+      break;
+    }
+    case "bathtub": {
+      // Wanne mit Wänden und Rand, vertieftem Boden, Ablauf und Armatur am Fussende (wie der Abfluss auf der Karte)
+      const t = Math.min(m(0.07), D * 0.12, L * 0.06);
+      const o = [0, L, 0, D], i = [t, L - t, t, D - t];
+      ring(o, i, 0, m(0.55), "ceramic");
+      floorIn(o, i, 0, m(0.14), "ceramicIn");
+      add(L - t - m(0.14), L - t - m(0.06), D / 2 - m(0.035), D / 2 + m(0.035), m(0.14), m(0.143), "steel");
+      add(L - t * 0.7, L - t * 0.2, D / 2 - m(0.02), D / 2 + m(0.02), m(0.55), m(0.67), "steel");
+      add(L - m(0.17), L - t * 0.2, D / 2 - m(0.018), D / 2 + m(0.018), m(0.64), m(0.67), "steel");
+      break;
+    }
     default:
-      return [R(a0, a1, c0, c1, 0, top, BLOCK)];
+      add(0, L, 0, D, 0, top, BLOCK);
   }
+  return out;
+}
+
+// Rahmen einer Öffnung (2.29.0) in der Art "frame": Fenster und Balkontür mit Blendrahmen in der Ebene des Glases (Seiten, oben, unten), ein breites Fenster
+// mit Pfosten (nicht, wenn der Flügel sich bewegt), innen und aussen eine Fensterbank; Tür, Schiebetür und Garagentor mit einer Zarge, die ein wenig vor
+// die Wand steht. r ist das Rechteck der Öffnung (fat), sill die Brüstung. Kein Flügel: der zeigt nur an verknüpften Öffnungen ihren Zustand (plan._dyn3d)
+function frameBoxes(op, r, h, sill, moving) {
+  const out = [];
+  const [x0, y0, x1, y1] = r;
+  const [a0, a1] = op.horiz ? [x0, x1] : [y0, y1], [c0, c1] = op.horiz ? [y0, y1] : [x0, x1];
+  const len = a1 - a0, mid = (c0 + c1) / 2, dep = c1 - c0;
+  const R = (p0, p1, q0, q1, z0, z1) => { if (p1 - p0 > 1e-6 && q1 - q0 > 1e-6 && z1 - z0 > 1e-6) out.push(op.horiz ? [p0, q0, p1, q1, z0, z1, "frame"] : [q0, p0, q1, p1, z0, z1, "frame"]); };
+  if (op.kind === "door" || op.kind === "slide" || op.kind === "garage") {
+    const zw = Math.min(0.04 * h.u, len / 8), over = 0.012 * h.u;
+    R(a0, a0 + zw, c0 - over, c1 + over, 0, h.lintel);
+    R(a1 - zw, a1, c0 - over, c1 + over, 0, h.lintel);
+    R(a0 + zw, a1 - zw, c0 - over, c1 + over, h.lintel - zw, h.lintel);
+    return out;
+  }
+  const fw = Math.min(0.06 * h.u, len / 6), fd = Math.min(0.08 * h.u, dep * 0.9);
+  const [q0, q1] = [mid - fd / 2, mid + fd / 2];
+  R(a0, a0 + fw, q0, q1, sill, h.lintel);
+  R(a1 - fw, a1, q0, q1, sill, h.lintel);
+  R(a0 + fw, a1 - fw, q0, q1, h.lintel - fw, h.lintel);
+  R(a0 + fw, a1 - fw, q0, q1, sill, sill + (sill > 0 ? fw : Math.min(fw, 0.03 * h.u)));
+  if (!moving && op.kind !== "balcony" && len > 1.3 * h.u) R((a0 + a1) / 2 - fw * 0.4, (a0 + a1) / 2 + fw * 0.4, q0, q1, sill, h.lintel);
+  if (sill > 0) { const over = 0.04 * h.u; R(a0, a1, c0 - over, c1 + over, sill, sill + 0.025 * h.u); }
+  return out;
 }
 
 export function boxes(model, wallCm = WALL_H_DEFAULT, o = M3, extra = {}) {
@@ -1140,11 +1402,15 @@ export function boxes(model, wallCm = WALL_H_DEFAULT, o = M3, extra = {}) {
       const sill = op.kind === "window" ? h.sill : 0;
       if (sill > 0) out.push([...r, 0, sill, "wall"]);
       out.push([...r, h.lintel, h.wall, "wall"]);
+      out.push(...frameBoxes(op, r, h, sill, extra.paneless?.has(i)));
       if (extra.paneless?.has(i)) return;
       const [x0, y0, x1, y1] = r;
       const g = 0.6;
       out.push(op.horiz ? [x0, (y0 + y1) / 2 - g, x1, (y0 + y1) / 2 + g, sill, h.lintel, "glass"] : [(x0 + x1) / 2 - g, y0, (x0 + x1) / 2 + g, y1, sill, h.lintel, "glass"]);
-    } else if (op.kind === "door" || op.kind === "slide" || op.kind === "garage" || op.len * model.mpu <= o.OPEN_LINTEL) out.push([...r, h.lintel, h.wall, "wall"]);
+    } else if (op.kind === "door" || op.kind === "slide" || op.kind === "garage") {
+      out.push([...r, h.lintel, h.wall, "wall"]);
+      out.push(...frameBoxes(op, r, h, 0, true));
+    } else if (op.len * model.mpu <= o.OPEN_LINTEL) out.push([...r, h.lintel, h.wall, "wall"]);
   });
   for (const w of model.drawn || []) {
     const xs = w.corners.map((c) => c[0]), ys = w.corners.map((c) => c[1]);
@@ -1661,10 +1927,16 @@ export function sensorHeight(kind, wallM) {
   return { door: Math.min(2.0, wallM - 0.2), window: Math.min(2.0, wallM - 0.2), motion: top, smoke: wallM - 0.02, water: 0.05, lock: 1.05, measure: 1.5 }[kind] ?? 1.2;
 }
 
-const VS_BOX = `attribute vec3 aPos;attribute vec3 aNor;attribute float aTop;uniform mat4 uVP;uniform float uGrow;uniform float uCap;varying vec3 vN;varying float vTop;
-void main(){vec3 p=aPos;p.y=min(p.y,uCap)*uGrow;gl_Position=uVP*vec4(p,1.0);vN=aNor;vTop=aTop;}`;
-const FS_BOX = `precision mediump float;uniform vec3 uSide;uniform vec3 uTopC;uniform float uAlpha;varying vec3 vN;varying float vTop;
-void main(){vec3 L=normalize(vec3(-0.45,0.8,0.35));float d=max(dot(normalize(vN),L),0.0);vec3 c=mix(uSide*(0.66+0.34*d),uTopC,vTop);gl_FragColor=vec4(c*uAlpha,uAlpha);}`;
+// Quader (seit 2.29.0): Farbe je Ecke (aCol, Möbel in einem Aufruf, uVC = 1) oder aus den Uniforms; Licht von oben links und ein schwaches Gegenlicht,
+// Seiten nahe am Boden dunkler (uAO: Höhe der Abdunklung). Mit "Niedrig" (uCap) fällt ein Quader, der erst über der Kappe beginnt (aLo), ganz weg: er
+// läge sonst als flache Platte auf der Höhe der Kappe (Sturz über einer Tür, Oberschränke)
+const VS_BOX = `attribute vec3 aPos;attribute vec3 aNor;attribute float aTop;attribute vec3 aCol;attribute float aLo;uniform mat4 uVP;uniform float uGrow;uniform float uCap;
+varying vec3 vN;varying float vTop;varying vec3 vCol;varying float vY;
+void main(){vec3 p=aPos;p.y=min(p.y,uCap);vY=p.y;p.y*=uGrow;gl_Position=aLo>=uCap-0.001?vec4(2.0,2.0,2.0,1.0):uVP*vec4(p,1.0);vN=aNor;vTop=aTop;vCol=aCol;}`;
+const FS_BOX = `precision mediump float;uniform vec3 uSide;uniform vec3 uTopC;uniform float uAlpha;uniform float uVC;uniform float uAO;varying vec3 vN;varying float vTop;varying vec3 vCol;varying float vY;
+void main(){vec3 n=normalize(vN);float d=max(dot(n,normalize(vec3(-0.45,0.8,0.35))),0.0);float f=max(dot(n,normalize(vec3(0.55,0.3,-0.6))),0.0);
+float ao=mix(0.8,1.0,smoothstep(0.0,uAO,vY));vec3 s=mix(uSide,vCol,uVC)*(0.6+0.32*d+0.1*f)*ao;vec3 t=mix(uTopC,vCol,uVC);
+vec3 c=mix(s,t,vTop);gl_FragColor=vec4(c*uAlpha,uAlpha);}`;
 const VS_FLAT = `attribute vec3 aPos;attribute vec2 aUV;uniform mat4 uVP;uniform float uGrow;varying vec2 vUV;void main(){vec3 p=aPos;p.y*=uGrow;gl_Position=uVP*vec4(p,1.0);vUV=aUV;}`;
 const FS_TEX = `precision mediump float;uniform sampler2D uTex;varying vec2 vUV;void main(){gl_FragColor=texture2D(uTex,vUV);}`;
 const FS_COL = `precision mediump float;uniform vec4 uCol;varying vec2 vUV;void main(){gl_FragColor=vec4(uCol.rgb*uCol.a,uCol.a);}`;
@@ -1801,24 +2073,41 @@ export class Scene3D {
     const { k, fwd } = tfFwd(tf, H);
     this._k = k;
     this._fwd = fwd;
-    const v = [], e = [];
-    this.boxes = list.filter((b) => b[6] !== "hole").map(([x0, y0, x1, y1, z0, z1, kind, corners], i) => {
+    const v = [], d = [], e = [];
+    // Je Ecke: Lage, Normale, oben (0/1), Farbe (nur Möbel), Unterkante des Quaders (für "Niedrig")
+    const N = 11;
+    const cols = new Map(Object.entries(MATS).map(([kd, [sd, tp]]) => [kd, [rgb(sd), rgb(tp)]]));
+    const all = list.filter((b) => b[6] !== "hole" && b[6] !== "shadow").map(([x0, y0, x1, y1, z0, z1, kind, corners], i) => {
       // Gezeichnete Wände (2.3.0) tragen ihre Ecken, auch schräg; sonst das Rechteck
       const c = (corners || [[x0, y0], [x1, y0], [x1, y1], [x0, y1]]).map(([x, y]) => { const [vx, vy] = fwd(x, y); return [vx - 500, vy - H / 2]; });
       const lo = z0 * k, hi = z1 * k;
+      // Möbel (2.29.0) kommen in einen eigenen Teil des Puffers: ein Aufruf zeichnet sie alle. Rahmen von Fenstern und Türen werden mit ihrer Wand
+      // durchsichtig (vorne) und darum einzeln gezeichnet, mit ihrer Farbe, ohne Kanten
+      const mat = cols.get(kind);
+      const decor = kind === "frame" || kind === "pane" ? null : mat;
+      const out = decor ? d : v;
       const P = (j, y) => [c[j][0], y, c[j][1]];
-      const quad = (a, b, cc, d, n, top) => { for (const p of [a, b, cc, a, cc, d]) v.push(...p, ...n, top); };
+      const quad = (a, b, cc, dd, n, top) => { const col = decor ? decor[top] : [0, 0, 0]; for (const p of [a, b, cc, a, cc, dd]) out.push(...p, ...n, top, ...col, lo); };
       const nrm = (j) => { const [ax, az] = c[j], [bx, bz] = c[(j + 1) % 4]; const nx = bz - az, nz = -(bx - ax); const l = Math.hypot(nx, nz) || 1; return [nx / l, 0, nz / l]; };
-      const start = v.length / 7;
+      const start = out.length / N;
       for (let j = 0; j < 4; j += 1) quad(P(j, lo), P((j + 1) % 4, lo), P((j + 1) % 4, hi), P(j, hi), nrm(j), 0);
       quad(P(0, hi), P(1, hi), P(2, hi), P(3, hi), [0, 1, 0], 1);
+      const cx = (c[0][0] + c[2][0]) / 2, cz = (c[0][1] + c[2][1]) / 2;
+      if (decor) return { i, kind, decor: true, start, count: 30, cx, cz, top: hi, op: 1, below: false, deep: 0 };
+      if (mat) return { i, kind, mat, start, count: 30, cx, cz, top: hi, op: 1, below: false, deep: 0 };
       const eStart = e.length / 7;
       for (let j = 0; j < 4; j += 1) {
         for (const p of [P(j, lo), P(j, hi), P(j, hi), P((j + 1) % 4, hi)]) e.push(...p, 0, 1, 0, 0);
       }
-      const cx = (c[0][0] + c[2][0]) / 2, cz = (c[0][1] + c[2][1]) / 2;
       return { i, kind, start, count: 30, eStart, eCount: 16, cx, cz, top: hi, op: 1, below: z1 <= 0 && z0 < 0, deep: z1 < 0 ? Math.min(1, -z1 / Math.max(1e-6, -z0)) : 0 };
     });
+    // Möbel hinter den übrigen Quadern im Puffer: ihr Anfang verschiebt sich um deren Zahl
+    const base = v.length / N;
+    for (const b of all) if (b.decor) b.start += base;
+    this.decorStart = base;
+    this.decorN = d.length / N;
+    this.boxes = all;
+    for (const x of d) v.push(x);
     // Löcher einer Treppe nach unten (2.24.0): Vierecke im Boden für die Schablone, in der Lage der Ansicht (auch gedreht)
     const holes = [];
     for (const b of list) {
@@ -1906,24 +2195,31 @@ export class Scene3D {
     const front = o.walls === "front" && camv.t < 80;
     let busy = false;
     for (const b of this.boxes) {
-      const want = front && !b.below && b.kind !== "glass" && (((b.cx - camv.tg[0]) * dx + (b.cz - camv.tg[2]) * dz) / R) > 0.06 ? 0.16 : 1;
+      if (b.decor) continue; // Möbel bleiben immer ganz (2.29.0)
+      const want = front && !b.below && b.kind !== "glass" && b.kind !== "pane" && (((b.cx - camv.tg[0]) * dx + (b.cz - camv.tg[2]) * dz) / R) > 0.06 ? 0.16 : 1;
       b.op += (want - b.op) * (o.instant ? 1 : 0.22);
       if (Math.abs(want - b.op) < 0.01) b.op = want; else busy = true;
     }
     const side = rgb(o.colors.side), topc = rgb(o.colors.top), glass = rgb(o.colors.glass), edge = rgb(o.colors.edge);
     gl.useProgram(this.pBox);
     gl.bindBuffer(gl.ARRAY_BUFFER, this.vBox);
-    attr(this.pBox, "aPos", 3, 7, 0);
-    attr(this.pBox, "aNor", 3, 7, 3);
-    attr(this.pBox, "aTop", 1, 7, 6);
+    attr(this.pBox, "aPos", 3, 11, 0);
+    attr(this.pBox, "aNor", 3, 11, 3);
+    attr(this.pBox, "aTop", 1, 11, 6);
+    attr(this.pBox, "aCol", 3, 11, 7);
+    attr(this.pBox, "aLo", 1, 11, 10);
     const U = (n) => gl.getUniformLocation(this.pBox, n);
     gl.uniformMatrix4fv(U("uVP"), false, camv.vp);
     gl.uniform1f(U("uGrow"), Math.max(0.0001, o.grow));
     gl.uniform1f(U("uCap"), o.walls === "low" ? o.cap : 1e6);
+    gl.uniform1f(U("uVC"), 0);
+    // Abdunklung am Boden bis 14 % der Wandhöhe (rund 35 cm)
+    gl.uniform1f(U("uAO"), Math.max(0.001, (o.top || 0) * 0.14));
     const ex = camv.eye;
     const far = (b) => -((b.cx - ex[0]) ** 2 + (b.cz - ex[2]) ** 2);
-    const solid = this.boxes.filter((b) => !b.below && b.kind !== "glass" && b.op >= 0.999);
-    const thin = this.boxes.filter((b) => !b.below && (b.kind === "glass" || b.op < 0.999)).sort((a, b) => far(a) - far(b));
+    const clear = (b) => b.kind === "glass" || b.kind === "pane";
+    const solid = this.boxes.filter((b) => !b.decor && !b.below && !clear(b) && b.op >= 0.999);
+    const thin = this.boxes.filter((b) => !b.below && (clear(b) || b.op < 0.999)).sort((a, b) => far(a) - far(b));
     // Gewählte Wände (Vorschau im Fenster "3D-Modell bearbeiten", 2.3.0) in der Akzentfarbe
     const sel = o.colors.sel ? rgb(o.colors.sel) : glass, selTop = o.colors.selTop ? rgb(o.colors.selTop) : sel;
     // Block (2026-12-15): heller Holzton, oben etwas dunkler; dieselbe Farbe wie auf der Karte des Fensters (plan3dedit MAP_COL.block)
@@ -1933,9 +2229,9 @@ export class Scene3D {
     const dim = (c, b) => (b.below ? c.map((v) => v * (1 - 0.6 * (b.kind === "shaft" ? 0.8 : b.deep))) : c);
     const one = (b) => {
       const isGlass = b.kind === "glass", isSel = b.kind === "sel", isBlock = b.kind === BLOCK, isStairB = b.kind === "stair", isCloth = b.kind === "fabric", isClay = b.kind === "ceramic";
-      gl.uniform3fv(U("uSide"), dim(isGlass ? glass : isSel ? sel : isBlock ? wood : isStairB ? stone : isCloth ? cloth : isClay ? clay : side, b));
-      gl.uniform3fv(U("uTopC"), dim(isGlass ? glass : isSel ? selTop : isBlock ? woodTop : isStairB ? stoneTop : isCloth ? clothTop : isClay ? clayTop : topc, b));
-      gl.uniform1f(U("uAlpha"), isGlass ? 0.38 * b.op : b.op);
+      gl.uniform3fv(U("uSide"), dim(b.mat ? b.mat[0] : isGlass ? glass : isSel ? sel : isBlock ? wood : isStairB ? stone : isCloth ? cloth : isClay ? clay : side, b));
+      gl.uniform3fv(U("uTopC"), dim(b.mat ? b.mat[1] : isGlass ? glass : isSel ? selTop : isBlock ? woodTop : isStairB ? stoneTop : isCloth ? clothTop : isClay ? clayTop : topc, b));
+      gl.uniform1f(U("uAlpha"), isGlass ? 0.38 * b.op : b.kind === "pane" ? 0.3 * b.op : b.op);
       gl.drawArrays(gl.TRIANGLES, b.start, b.count);
     };
     // Unter dem Boden (Treppe nach unten) nur durch das Loch; ohne Schablone gar nicht (sonst schiene es durch den ganzen Boden)
@@ -1948,6 +2244,13 @@ export class Scene3D {
       gl.disable(gl.STENCIL_TEST);
     }
     for (const b of solid) one(b);
+    // Alle Möbel in einem Aufruf, mit ihrer Farbe je Ecke
+    if (this.decorN) {
+      gl.uniform1f(U("uVC"), 1);
+      gl.uniform1f(U("uAlpha"), 1);
+      gl.drawArrays(gl.TRIANGLES, this.decorStart, this.decorN);
+      gl.uniform1f(U("uVC"), 0);
+    }
     gl.depthMask(false);
     for (const b of thin) one(b);
     gl.depthMask(true);
@@ -1962,7 +2265,7 @@ export class Scene3D {
     if (uv >= 0) gl.disableVertexAttribArray(uv);
     if (o.walls !== "low") {
       for (const b of this.boxes) {
-        if (b.kind === "glass" || (b.below && !holes)) continue;
+        if (b.mat || b.kind === "glass" || (b.below && !holes)) continue;
         if (b.below) {
           gl.enable(gl.STENCIL_TEST);
           gl.stencilFunc(gl.EQUAL, 1, 0xff);
@@ -2055,13 +2358,36 @@ export function floorCanvas(o) {
     // Alle Grundrisse in einem Pfad, einmal gefüllt: ein einziger Weichzeichner statt einem je Wandstück (bei einigen hundert Stücken am Handy spürbar)
     g.beginPath();
     for (const b of o.shade) {
-      if (b[4] !== 0 || b[6] === "glass" || b[6] === "hole") continue;
+      // Teile von Möbeln (2.29.0) werfen hier keinen Schatten: jedes Möbel hat einen eigenen, weicheren (unten)
+      if (b[4] !== 0 || b[6] === "glass" || b[6] === "hole" || b[6] === "shadow" || isDecor(b[6])) continue;
       const cs = b[7] || [[b[0], b[1]], [b[2], b[1]], [b[2], b[3]], [b[0], b[3]]];
       cs.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y)));
       g.closePath();
     }
     g.fill("nonzero");
     g.shadowColor = "transparent";
+    // Möbel (2.29.0): nur ein weicher Schatten unter dem Möbel, ohne harten Rand. Die Grundrisse auf einer eigenen Fläche, deren Schatten an die
+    // richtige Stelle fällt, während die Fläche selbst daneben liegt (ohne Drehung der Lage gerechnet: Versatz in Bildpunkten der Zeichenfläche)
+    const feet = o.shade.filter((b) => b[6] === "shadow");
+    if (feet.length) {
+      const f = document.createElement("canvas");
+      f.width = c.width;
+      f.height = c.height;
+      const fg = f.getContext("2d");
+      fg.setTransform(g.getTransform());
+      fg.fillStyle = "#000";
+      fg.beginPath();
+      for (const b of feet) fg.rect(b[0], b[1], b[2] - b[0], b[3] - b[1]);
+      fg.fill();
+      g.save();
+      g.setTransform(1, 0, 0, 1, 0, 0);
+      g.shadowColor = o.dark ? "rgba(0, 0, 0, .55)" : "rgba(40, 46, 60, .3)";
+      g.shadowBlur = SHADE.BLUR * 0.6 * s;
+      g.shadowOffsetX = c.width + SHADE.DX * 0.5 * s;
+      g.shadowOffsetY = SHADE.DY * 0.5 * s;
+      g.drawImage(f, -c.width, 0);
+      g.restore();
+    }
   }
   // Löcher im Boden (2.17.0): dunkel mit einem Schatten an den Rändern, damit man sieht, dass es dort offen ist (der Boden ist eine Textur)
   for (const b of o.shade || []) {

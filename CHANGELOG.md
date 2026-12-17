@@ -7,7 +7,25 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.29.0] - 2026-12-17
+
+Includes the changes from 2.28.0.
+
+### Changed
+
+- **A much nicer 3D model** (wish of the user: "put much more love into it", "everything is only hinted at"): every piece of furniture is now built from many parts in its own materials (oak, walnut, white lacquer, upholstery, bed linen, stone, chrome, ceramic):
+  - Sofa with legs, seat and back cushions and two throw pillows; bed with an upholstered headboard, mattress, duvet and pillows.
+  - Table and dining table with legs and apron; every chair with legs, a cushion and a backrest of two posts and a board.
+  - Chest of drawers, wardrobe and sideboard with plinth or legs and fronts with joints and handles; desk with a drawer unit and a monitor.
+  - Kitchen unit with plinth, fronts, a stone worktop with sink, tap and hob, and wall cabinets; fridge in stainless steel with two doors.
+  - Toilet with cistern, flush button and bowl; washbasin with a recessed basin and tap on a vanity; shower with tray, drain, glass between chrome profiles and shower head; bathtub with walls, recessed bottom, drain and tap.
+- **Windows, doors and stairs in 3D:** windows have a frame (wide ones with a mullion) and a sill inside and outside, doors, sliding and garage doors a frame. Stairs have wooden treads and light risers; stairs going down have a railing on both sides and at the end, open at the entry.
+- **Light and shadow:** a soft second light, walls and furniture slightly darker near the floor, and a soft shadow under every piece of furniture. Furniture stays fully visible when the walls in front turn transparent and is drawn in a single pass, so many pieces stay smooth.
+- **"Low" walls:** parts that start above the cut (lintels over doors, wall cabinets) are left out instead of lying as flat plates at the cut height.
+
 ## [2.28.0] - 2026-12-17
+
+Not released; included in 2.29.0.
 
 ### Added
 
@@ -4528,7 +4546,7 @@ First pre-release: the alarm core with Apple HomeKit support. The graphical setu
 - **Restart:** state, delays and alarm continue after a restart or when the options change. An entry delay that ran out during the restart becomes an alarm. A sensor that comes back from "unavailable" as open does not trigger.
 - **Languages:** English and German.
 
-[2.28.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.28.0
+[2.29.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.29.0
 [2.27.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.27.0
 [2.25.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.25.0
 [2.24.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.24.0

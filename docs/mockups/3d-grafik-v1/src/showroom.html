@@ -1,0 +1,40 @@
+<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;background:#fff}canvas.ag-pl-3dcv{width:1400px;height:900px;display:block}</style></head><body>
+<script type="module">
+const Q = new URLSearchParams(location.search);
+document.head.insertAdjacentHTML("beforeend", `<style>canvas.ag-pl-3dcv{width:${Q.get("w") || 1400}px;height:${Q.get("h") || 900}px}</style>`);
+const V = new URLSearchParams(location.search).get("v") || "0";
+const SRC = new URLSearchParams(location.search).get("src");
+const P3 = await import(SRC === "old" ? `/old_plan3d.js?v=${V}` : `/custom_components/alarmageddon/panel/plan3d.js?v=${V}`);
+const { wallGrid } = await import("/custom_components/alarmageddon/panel/planrooms.js");
+const RP = await import("/tests/panel/roomplans.mjs");
+const p = RP.userDoors(2);
+const g = P3.detectModel(wallGrid(p.img, p.W, p.H));
+const ops = [
+  [130, 320, 340, 392, "sofa"], [200, 230, 290, 290, "table"], [130, 116, 300, 160, "sideboard"], [400, 200, 445, 250, "chair"], [380, 116, 490, 175, "desk"],
+  [520, 116, 790, 175, "kitchen"], [820, 116, 885, 185, "fridge"], [600, 220, 780, 385, "dining"],
+  [130, 416, 295, 600, "bed"], [350, 630, 480, 686, "dresser"], [400, 416, 490, 470, "wardrobe"],
+  [520, 615, 675, 686, "bathtub"], [805, 600, 886, 686, "shower"], [700, 418, 745, 470, "toilet"], [770, 416, 850, 462, "basin"],
+  [560, 470, 600, 590, "stairup"], [620, 470, 680, 590, "stairdown"],
+];
+const flips = [[230, 360, 2]]; // Sofa schaut nach oben
+const fix = { ops, flips, hide: [[240, 106], [240, 111], [690, 106], [690, 111], [889, 260], [895, 260], [899, 260]] };
+const m = P3.applyFixes(g, fix);
+window.__m = m;
+const wallCm = 250;
+const list = P3.boxes(m, wallCm, P3.M3, {});
+window.__list = list;
+const sc = new P3.Scene3D();
+document.body.appendChild(sc.canvas);
+const H = p.H, tf = null;
+sc.setModel(list, tf, H, "s1", null);
+sc.setFloor(P3.floorCanvas({ H, tf, paper: "#fbfaf6", shade: list }), "f1");
+const hs = P3.heights(m, wallCm);
+const { k } = P3.tfFwd(tf, H);
+window.__draw = (cam, walls = "front") => {
+  for (const b of sc.boxes) b.op = 1;
+  sc.draw({ cam, grow: 1, walls, cap: hs.low * k, top: hs.wall * k, box: null, instant: true, stems: [],
+    colors: { side: "rgb(238, 241, 245)", top: "rgb(74, 80, 89)", edge: "rgb(143, 152, 164)", glass: "rgb(30, 136, 229)", stem: "rgb(120, 120, 120)" } });
+  return sc.boxes.length;
+};
+window.__ready = true;
+</script></body></html>

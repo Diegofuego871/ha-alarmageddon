@@ -42,7 +42,9 @@ const kinds = (m) => m.openings.map((o) => o.kind).sort().join(",");
   check("Kern Korrektur: noch einmal antippen blendet wieder ein, die erkannte Art nimmt die Korrektur weg", M.toggleHide(fix.hide, m, 0).length === 0 && M.setKind(fix.kinds, win, "window", m.openings).length === 0);
   check("Kern Korrektur: Punkte auf dem Bild (ganze Zahlen im Plan), nie Nummern", [...fix.hide, ...fix.kinds].every((q) => Number.isInteger(q[0]) && Number.isInteger(q[1])));
   const plain = M.boxes(m), fixed = M.boxes(f);
-  check("Kern Quader: das ausgeblendete Stück fehlt, das Fenster wird eine ganze Wand (Brüstung, Sturz und Glas fallen weg)", fixed.length === plain.length - 1 - 2 && fixed.filter((b) => b[6] === "glass").length === plain.filter((b) => b[6] === "glass").length - 1, `${plain.length} ${fixed.length}`);
+  // Seit 2.29.0 trägt ein Fenster einen Rahmen und eine Fensterbank (Art "frame"): sie fallen mit ihm weg
+  const nf = (l) => l.filter((b) => b[6] !== "frame"), fr = (l) => l.filter((b) => b[6] === "frame").length;
+  check("Kern Quader: das ausgeblendete Stück fehlt, das Fenster wird eine ganze Wand (Brüstung, Sturz, Glas und Rahmen fallen weg)", nf(fixed).length === nf(plain).length - 1 - 2 && fixed.filter((b) => b[6] === "glass").length === plain.filter((b) => b[6] === "glass").length - 1 && fr(fixed) <= fr(plain) - 5, `${plain.length} ${fixed.length}`);
   const h = M.heights(m, 220);
   check("Kern Höhen: der Sturz liegt nie über der Wand, die Brüstung unter dem Sturz", h.lintel < h.wall && h.sill < h.lintel && Math.abs(h.wall * m.mpu - 2.2) < 1e-6, J(h));
   const at = M.pickAt(m, (win.x0 + win.x1) / 2, (win.y0 + win.y1) / 2);
@@ -242,6 +244,14 @@ const kinds = (m) => m.openings.map((o) => o.kind).sort().join(",");
   // Seit 2.24.0 (Meldung des Nutzers 2026-12-17: "zu flach") echte Stufen unter dem Boden, jede tiefer, dazu vier Wände des Schachts; nichts ragt über den Boden
   const dsteps = bd.filter((x) => x[6] === "stair"), shaft = bd.filter((x) => x[6] === "shaft");
   check("Kern 2.24.0 Treppe nach unten: ein Loch im Boden und darunter Stufen, jede tiefer, mit Schacht; nichts über dem Boden", hole && hole[8]?.stair?.n === M.stairSteps(M.WALL_H_DEFAULT) && dsteps.length === hole[8].stair.n && dsteps.every((x, k) => x[5] <= 0 && (!k || x[5] < dsteps[k - 1][5])) && Math.abs(dsteps[0][0] - sb[0]) < 1e-6 && shaft.length === 4 && shaft.every((x) => x[5] === 0), J([hole, dsteps.map((x) => x[5])]));
+  // Geländer (2.29.0, Wunsch des Nutzers 2026-12-17: "viel schöner"): Stäbe und Handlauf an beiden Längsseiten und am Ende, am Anfang (Einstieg) offen,
+  // alles auf dem Boden und unter einem Meter
+  {
+    const rails = bd.filter((x) => x[6] === "rail"), hand = bd.filter((x) => x[6] === "oak"), hs = M.heights(dn);
+    const ok = rails.length >= 10 && hand.length === 3 && [...rails, ...hand].every((x) => x[4] >= 0 && x[5] <= hs.u * 0.96);
+    const atStart = rails.filter((x) => x[2] <= sb[0] && x[1] > sb[1] && x[3] < sb[3]), atEnd = rails.filter((x) => x[0] >= sb[2] && x[1] > sb[1] && x[3] < sb[3]);
+    check("Kern 2.29 Treppe nach unten: Geländer an beiden Seiten und am Ende, der Einstieg bleibt offen", ok && atStart.length === 0 && atEnd.length >= 2 && rails.some((x) => x[3] <= sb[1]) && rails.some((x) => x[1] >= sb[3]), J([rails.length, hand.length, atStart.length, atEnd.length]));
+  }
   // Umgedreht beginnt sie am anderen Ende: die unterste Stufe liegt dort
   const fl = M.applyFixes(g, { ops: [[...sb, "stairup"]], flips: [[(sb[0] + sb[2]) / 2, (sb[1] + sb[3]) / 2, 1]] });
   const sf = M.boxes(fl).filter((x) => x[6] === "stair");
@@ -253,31 +263,67 @@ const kinds = (m) => m.openings.map((o) => o.kind).sort().join(",");
   const p = P.userDoors(2), g = M.detectModel(wallGrid(p.img, p.W, p.H));
   const wall = M.boxes(M.applyFixes(g, {})).filter((x) => x[6] === "wall").length;
   const P0 = g.pieces[0], b = [P0.x0, P0.y0 - 30, P0.x0 + 140, P0.y0 + 30];
+  // Teile eines Möbels: ohne Herkunft im neunten Feld, in einem Material der Möbel (seit 2.29.0; Rahmen und Glas der Fenster gehören nicht dazu)
+  const own = (bx) => bx.filter((x) => !x[8] && M.isDecor(x[6]) && x[6] !== "frame");
   const kinds = {};
   for (const k of M.FURNITURE) {
     const m = M.applyFixes(g, { ops: [[...b, k]] });
-    const bx = M.boxes(m);
-    kinds[k] = { walls: bx.filter((x) => x[6] === "wall").length, fabric: bx.filter((x) => x[6] === "fabric").length, wood: bx.filter((x) => x[6] === "block").length, top: Math.max(...bx.filter((x) => x[6] === "fabric" || x[6] === "block").map((x) => x[5])), wallH: M.heights(m).wall };
+    const bx = M.boxes(m), parts = own(bx);
+    const n = (kd) => parts.filter((x) => x[6] === kd).length;
+    kinds[k] = { walls: bx.filter((x) => x[6] === "wall").length, parts: parts.length, shadow: bx.filter((x) => x[6] === "shadow").length, n, top: Math.max(...parts.map((x) => x[5])), wallH: M.heights(m).wall, u: M.heights(m).u };
   }
   check("Kern 2.23 Möbel: keines schneidet eine Wand auf", Object.values(kinds).every((v) => v.walls === wall), J(kinds));
-  check("Kern 2.23 Möbel: Sofa aus Stoff (Sitz, Rücken, zwei Armlehnen), Bett Stoff mit Kopfteil aus Holz, Tisch Platte und vier Beine, Kommode und Schrank Holz", kinds.sofa.fabric === 4 && kinds.bed.fabric === 1 && kinds.bed.wood === 1 && kinds.table.wood === 5 && kinds.dresser.wood === 1 && kinds.wardrobe.wood === 1, J(kinds));
-  check("Kern 2.23 Möbel: jedes bleibt unter der Decke, der Schrank ist das höchste", Object.values(kinds).every((v) => v.top < v.wallH) && M.FURNITURE.every((k) => kinds.wardrobe.top >= kinds[k].top), J(kinds));
+  // Seit 2.29.0 (Wunsch des Nutzers 2026-12-17: "mit viel mehr Liebe", "es ist alles nur angedeutet") aus vielen Teilen in eigenen Materialien
+  const K = kinds;
+  check("Kern 2.29 Möbel: Sofa mit Füssen, Polster (Unterbau, Rücken, zwei Armlehnen) und Kissen; Bett mit Kopfteil aus Eiche, Matratze, Decke und Kissen; Tisch mit Platte, vier Beinen und Zargen",
+    K.sofa.n("walnut") === 4 && K.sofa.n("fabric") === 4 && K.sofa.n("cushion") >= 4 && K.bed.n("oak") === 2 && K.bed.n("duvet") === 1 && K.bed.n("linen") >= 3 && K.table.n("oak") === 5 && K.table.n("walnut") === 4, J(Object.fromEntries(Object.entries(K).map(([k, v]) => [k, v.parts]))));
+  check("Kern 2.29 Möbel: Kommode und Schrank mit Korpus, Fronten und Griffen; Küche mit Arbeitsplatte aus Stein, Spüle, Kochfeld und Fronten; Kühlschrank aus Edelstahl mit zwei Türen",
+    ["dresser", "wardrobe", "kitchen"].every((k) => K[k].n("white") >= 1 && K[k].n("front") >= 2 && K[k].n("steel") >= 2) && K.kitchen.n("stone") === 1 && K.kitchen.n("black") >= 2 && K.kitchen.n("steeldark") >= 5 && K.fridge.n("inox") === 1 && K.fridge.n("inoxfront") === 2);
+  check("Kern 2.29 Möbel: jedes hat mindestens fünf Teile und genau einen weichen Schatten im Boden", Object.values(K).every((v) => v.parts >= 5 && v.shadow === 1), J(Object.fromEntries(Object.entries(K).map(([k, v]) => [k, [v.parts, v.shadow]]))));
+  check("Kern 2.23 Möbel: jedes bleibt unter der Decke, der Schrank ist das höchste", Object.values(kinds).every((v) => v.top < v.wallH) && M.FURNITURE.every((k) => kinds.wardrobe.top >= kinds[k].top), J(Object.fromEntries(Object.entries(K).map(([k, v]) => [k, v.top]))));
+  // Jedes Teil bleibt im Rechteck des Möbels und zwischen Boden und Decke, in jeder Grösse, Richtung und Drehung; nie zwei Teile verschiedener Art in
+  // derselben Fläche mit derselben Richtung (das Bild flimmerte dort)
+  {
+    const mpu = M.applyFixes(g, {}).mpu;
+    const faces = (x) => [["x", x[0], -1, [x[1], x[3], x[4], x[5]]], ["x", x[2], 1, [x[1], x[3], x[4], x[5]]], ["y", x[1], -1, [x[0], x[2], x[4], x[5]]], ["y", x[3], 1, [x[0], x[2], x[4], x[5]]], ["z", x[5], 1, [x[0], x[2], x[1], x[3]]]];
+    const over = (a, c) => Math.min(a[1], c[1]) - Math.max(a[0], c[0]) > 1e-4 && Math.min(a[3], c[3]) - Math.max(a[2], c[2]) > 1e-4;
+    const bad = [];
+    for (const k of M.FURNITURE) for (const sc of [0.25, 1, 1.6]) for (const turn of [false, true]) for (const f of [0, 1, 2, 3]) {
+      let [w, d] = M.FURN_SIZE[k].map((v) => (v * sc) / mpu);
+      if (turn) [w, d] = [d, w];
+      const r = [300 - w / 2, 250 - d / 2, 300 + w / 2, 250 + d / 2];
+      const m = M.applyFixes(g, { ops: [[...r, k]], ...(f ? { flips: [[300, 250, f]] } : {}) });
+      const o = m.openings.find((x) => x.kind === k), hs = M.heights(m);
+      const parts = M.boxes(m).filter((x) => !x[8] && M.isDecor(x[6]) && x[6] !== "frame");
+      for (const x of parts) if (x[0] < o.x0 - 1e-6 || x[2] > o.x1 + 1e-6 || x[1] < o.y0 - 1e-6 || x[3] > o.y1 + 1e-6 || x[4] < 0 || x[5] > hs.wall || !(x[2] > x[0] && x[3] > x[1] && x[5] > x[4])) bad.push([k, sc, turn, f, "aussen", x[6]]);
+      for (let i = 0; i < parts.length; i += 1) for (let j = i + 1; j < parts.length; j += 1) {
+        if (parts[i][6] === parts[j][6]) continue;
+        for (const fa of faces(parts[i])) for (const fb of faces(parts[j])) if (fa[0] === fb[0] && fa[2] === fb[2] && Math.abs(fa[1] - fb[1]) < 1e-4 && over(fa[3], fb[3])) bad.push([k, sc, turn, f, parts[i][6], parts[j][6]]);
+      }
+    }
+    check("Kern 2.29 Möbel: jedes Teil bleibt im Rechteck und unter der Decke, keine zwei Materialien in derselben Fläche (in jeder Grösse und Richtung)", bad.length === 0, J(bad.slice(0, 6)));
+  }
   // Esstisch (2.25.0, Wunsch des Nutzers 2026-12-17): Tisch in der Mitte, sechs Stühle (Sitz aus Stoff, Lehne aussen), alles im Platz des Möbels
   {
     const md = M.applyFixes(g, { ops: [[b[0], b[1], b[0] + 120, b[1] + 120, "dining"]] });
-    const bx = M.boxes(md).filter((x) => x[6] === "fabric" || (x[6] === "block" && x[0] >= b[0] - 1e-6 && x[2] <= b[0] + 120 + 1e-6 && x[1] >= b[1] - 1e-6 && x[3] <= b[1] + 120 + 1e-6));
-    const seats = bx.filter((x) => x[6] === "fabric");
-    const top = bx.filter((x) => x[6] === "block" && x[4] > 0 && x[5] - x[4] < 0.1 / md.mpu);
-    check("Kern 2.25 Esstisch: eine Tischplatte, sechs Stühle mit Lehne, drei je Längsseite, alles im Platz des Möbels", seats.length === 6 && top.length === 1
-      && seats.filter((x) => x[1] === b[1]).length === 3 && seats.filter((x) => Math.abs(x[3] - (b[1] + 120)) < 1e-6).length === 3 && bx.length === 1 + 4 + 12, J(bx.length));
+    const bx = own(M.boxes(md)), u = M.heights(md).u, mid = b[1] + 60;
+    // Seit 2.29.0 Stühle aus Beinen, Sitz mit Polster und einer Lehne aus zwei Pfosten und einem Brett; die Lehne steht aussen
+    const seats = bx.filter((x) => x[6] === "cushion");
+    const top = bx.filter((x) => x[6] === "oak" && Math.abs(x[4] - 0.72 * u) < 1e-6);
+    const posts = bx.filter((x) => x[6] === "oak" && Math.abs(x[5] - 0.88 * u) < 1e-6);
+    check("Kern 2.25 Esstisch: eine Tischplatte, sechs Stühle mit Lehne, drei je Längsseite, die Lehne aussen, alles im Platz des Möbels", seats.length === 6 && top.length === 1
+      && seats.filter((x) => x[3] < mid).length === 3 && seats.filter((x) => x[1] > mid).length === 3 && posts.length === 12 && posts.filter((x) => Math.abs(x[1] - b[1]) < 1e-6).length === 6
+      && posts.filter((x) => Math.abs(x[3] - (b[1] + 120)) < 1e-6).length === 6 && bx.every((x) => x[0] >= b[0] - 1e-6 && x[2] <= b[0] + 120 + 1e-6 && x[1] >= b[1] - 1e-6 && x[3] <= b[1] + 120 + 1e-6), J([seats.length, top.length, posts.length, bx.length]));
   }
   // Dusche und Badewanne (2.26.0): Keramik; die Dusche hat zwei Glaswände bis 2 m, die Badewanne steht 55 cm hoch
   {
     const ms = M.applyFixes(g, { ops: [[b[0], b[1], b[0] + 60, b[1] + 60, "shower"], [b[0] + 200, b[1], b[0] + 310, b[1] + 50, "bathtub"]] });
-    const own = M.boxes(ms).filter((x) => !x[8] && ["ceramic", "glass"].includes(x[6]) && x[0] >= b[0] - 1e-6 && x[2] <= b[0] + 310 + 1e-6 && x[1] >= b[1] - 1e-6 && x[3] <= b[1] + 60 + 1e-6);
-    const sh = own.filter((x) => x[0] < b[0] + 100), bt = own.filter((x) => x[0] >= b[0] + 100);
-    check("Kern 2.26 Dusche: Wanne aus Keramik und zwei Glaswände bis 2 m; Badewanne: eine Wanne aus Keramik, 55 cm", sh.filter((x) => x[6] === "ceramic").length === 1 && sh.filter((x) => x[6] === "glass" && Math.abs(x[5] * ms.mpu - 2.0) < 1e-6).length === 2
-      && bt.length === 1 && bt[0][6] === "ceramic" && Math.abs(bt[0][5] * ms.mpu - 0.55) < 1e-6, J(own));
+    const all = own(M.boxes(ms)).filter((x) => x[0] >= b[0] - 1e-6 && x[2] <= b[0] + 310 + 1e-6 && x[1] >= b[1] - 1e-6 && x[3] <= b[1] + 60 + 1e-6);
+    const sh = all.filter((x) => x[0] < b[0] + 100), bt = all.filter((x) => x[0] >= b[0] + 100);
+    const tall = (x, mm) => Math.abs(x[5] * ms.mpu - mm) < 1e-6;
+    // Seit 2.29.0: die Dusche mit Rand, vertiefter Wanne, Ablauf, Glas zwischen Profilen aus Chrom bis 2 m, Brausestange; die Badewanne mit Wänden und vertieftem Boden
+    check("Kern 2.26 Dusche: Wanne aus Keramik (Rand und Boden) und zwei Glaswände, oben Profile bis 2 m; Badewanne: Wanne aus Keramik, 55 cm, mit vertieftem Boden", sh.filter((x) => x[6] === "ceramic").length === 4 && sh.filter((x) => x[6] === "ceramicIn").length === 1 && sh.filter((x) => x[6] === "pane").length === 2 && sh.some((x) => x[6] === "steel" && tall(x, 2.0)) && sh.every((x) => x[5] * ms.mpu <= 2.0 + 1e-6)
+      && bt.filter((x) => x[6] === "ceramic").length === 4 && bt.filter((x) => x[6] === "ceramic").every((x) => tall(x, 0.55)) && bt.filter((x) => x[6] === "ceramicIn").every((x) => x[5] * ms.mpu < 0.2), J(all.map((x) => x[6])));
   }
   // Richtung bleibt (2.28.0, Meldung des Nutzers 2026-12-17): ein senkrecht stehendes WC, das quadratisch oder breiter als tief gezogen wird, dreht nie
   {
@@ -295,8 +341,8 @@ const kinds = (m) => m.openings.map((o) => o.kind).sort().join(",");
   // Kühlschrank (2.27.0): ein weisser Quader, 1,85 m hoch
   {
     const mf = M.applyFixes(g, { ops: [[b[0], b[1], b[0] + 40, b[1] + 44, "fridge"]] });
-    const own = M.boxes(mf).filter((x) => !x[8] && x[6] === "ceramic");
-    check("Kern 2.27 Kühlschrank: ein weisser Quader, 1,85 m hoch", own.length === 1 && Math.abs(own[0][5] * mf.mpu - 1.85) < 1e-6, J(own));
+    const body = own(M.boxes(mf)).filter((x) => x[6] === "inox");
+    check("Kern 2.27 Kühlschrank: ein Korpus, 1,85 m hoch (seit 2.29.0 aus Edelstahl mit zwei Türen und Griffen)", body.length === 1 && Math.abs(body[0][5] * mf.mpu - 1.85) < 1e-6, J(body));
   }
   // Treppe um 90° drehen (2.27.0, Meldung des Nutzers 2026-12-17): die Laufrichtung darf wechseln, eine Tür nicht
   {
@@ -328,6 +374,18 @@ const kinds = (m) => m.openings.map((o) => o.kind).sort().join(",");
   const at = (o, kind) => M.boxes(m).filter((x) => !x[8] && x[6] === kind && x[0] < o.x1 && x[2] > o.x0 && x[1] < o.y1 && x[3] > o.y0);
   check("Kern 2.24 Fenster bodentief: keine Brüstung, Glas vom Boden bis zum Sturz", m.openings[wi].kind === "windowfull" && !at(w, "wall").some((x) => x[4] === 0) && at(w, "glass").some((x) => x[4] === 0 && Math.abs(x[5] - h.lintel) < 1e-6), J(at(w, "glass")));
   check("Kern 2.24 Balkontür: Glas vom Boden bis zum Sturz, darüber der Sturz", m.openings[di].kind === "balcony" && at(d, "glass").some((x) => x[4] === 0) && at(d, "wall").some((x) => Math.abs(x[4] - h.lintel) < 1e-6));
+  // Rahmen (2.29.0): ein Fenster mit Rahmen (zwei Seiten, oben, unten) und Fensterbank innen und aussen, eine Tür mit Zarge (zwei Seiten und oben),
+  // die ein wenig vor die Wand steht; ein Durchgang ohne Rahmen. Alles bis zum Sturz
+  {
+    const m1 = M.applyFixes(g, {}), w1 = m1.openings[wi], d1 = m1.openings[di];
+    const at1 = (o, kind) => M.boxes(m1).filter((x) => !x[8] && x[6] === kind && x[0] < o.x1 && x[2] > o.x0 && x[1] < o.y1 && x[3] > o.y0);
+    const wf = at1(w1, "frame"), df = at1(d1, "frame");
+    const sill = wf.filter((x) => (w1.horiz ? x[1] < w1.y0 && x[3] > w1.y1 : x[0] < w1.x0 && x[2] > w1.x1));
+    const zarge = df.every((x) => (d1.horiz ? x[1] < d1.y0 && x[3] > d1.y1 : x[0] < d1.x0 && x[2] > d1.x1));
+    const mp = M.applyFixes(g, { kinds: [[Math.round((d1.x0 + d1.x1) / 2), Math.round((d1.y0 + d1.y1) / 2), "pass"]] });
+    check("Kern 2.29 Rahmen: Fenster mit Rahmen und Fensterbank, Tür mit Zarge vor der Wand, Durchgang ohne Rahmen", wf.length >= 5 && sill.length === 1 && df.length === 3 && zarge && wf.concat(df).every((x) => x[5] <= h.lintel + 1e-6)
+      && M.boxes(mp).filter((x) => x[6] === "frame" && x[0] < d1.x1 && x[2] > d1.x0 && x[1] < d1.y1 && x[3] > d1.y0).length === 0, J([wf.length, sill.length, df.length, zarge]));
+  }
   const pane = M.windowPane(m.openings[wi], 0, h);
   check("Kern 2.24 Fenster bodentief: der Flügel kippt ab dem Boden", pane[2] === 0 && pane[5] === 0, J(pane.slice(0, 9)));
   const mk = (kind, op) => ({ e: `binary_sensor.${kind}`, x: (op.x0 + op.x1) / 2, y: (op.y0 + op.y1) / 2, kind });
@@ -1512,8 +1570,8 @@ for (const mobile of [false, true]) {
     await tapAt(640, 300);
     const so = await s.ev("const p=r.host.plan3dEdit; const M=p.model(); const o=p.sel?.type==='opening' ? M.openings[p.sel.i] : null; return o ? { kind:o.kind, b:[o.x0,o.y0,o.x1,o.y1], w:Math.round(2.0/M.mpu), d:Math.round(0.9/M.mpu), title:r.querySelector('#ag-pl3d [data-p3-part=sel] .ag-p3-title b')?.textContent.trim(), tabs:[...r.querySelectorAll('#ag-pl3d [data-seg=p3kind] [data-p3=kind]')].map((b)=>b.dataset.v) } : null");
     check(`${tag}: Fenster: ein Tipp stellt ein Sofa in Standardgrösse (2,0 × 0,9 m) um den Punkt, die Auswahl nennt es und bietet die Möbel`, so && so.kind === "sofa" && Math.abs(so.b[2] - so.b[0] - so.w) <= 1 && Math.abs(so.b[3] - so.b[1] - so.d) <= 1 && Math.abs((so.b[0] + so.b[2]) / 2 - 640) <= 1 && so.title === "Sofa" && J(so.tabs) === J(["sofa", "table", "bed", "dresser", "wardrobe", "sideboard", "desk", "kitchen", "toilet", "basin", "dining", "shower", "bathtub", "fridge", "chair"]), J(so));
-    const fb = await s.ev("const p=r.host.plan3dEdit; const M=p.model(); const b=p.p3.boxes(M, p.draft.h||p.p3.WALL_H_DEFAULT); return b.filter((x)=>x[6]==='fabric').length");
-    check(`${tag}: Fenster: in 3D steht das Sofa aus Sitz, Rücken und zwei Armlehnen`, fb === 4, String(fb));
+    const fb = await s.ev("const p=r.host.plan3dEdit; const M=p.model(); const b=p.p3.boxes(M, p.draft.h||p.p3.WALL_H_DEFAULT); const n=(k)=>b.filter((x)=>x[6]===k).length; return { fabric:n('fabric'), cushion:n('cushion'), legs:n('walnut'), shadow:n('shadow') }");
+    check(`${tag}: Fenster: in 3D steht das Sofa aus Unterbau, Rücken und zwei Armlehnen, mit Kissen, Füssen und Schatten (seit 2.29.0)`, fb.fabric === 4 && fb.cushion >= 2 && fb.legs === 4 && fb.shadow === 1, J(fb));
     await pickTool("select");
     await s.ev("const p=r.host.plan3dEdit; const M=p.model(); p.sel={ type:'opening', i:M.openings.findIndex((o)=>o.kind==='sofa') }; p.render(); return 1");
     const f0 = await s.ev("const p=r.host.plan3dEdit; const o=p.model().openings[p.sel.i]; return [o.x0,o.y0,o.x1,o.y1]");
@@ -1531,8 +1589,8 @@ for (const mobile of [false, true]) {
     const f3 = await s.ev("const p=r.host.plan3dEdit; const o=p.model().openings[p.sel.i]; return { b:[o.x0,o.y0,o.x1,o.y1], kind:o.kind }");
     check(`${tag}: Fenster: "90° drehen" tauscht Länge und Tiefe um die Mitte`, f3.kind === "sofa" && f3.b[2] - f3.b[0] === f2.b[3] - f2.b[1] && f3.b[3] - f3.b[1] === f2.b[2] - f2.b[0], J([f2, f3]));
     await s.tap('[data-p3="kind"][data-v="wardrobe"]');
-    const f4 = await s.ev("const p=r.host.plan3dEdit; const M=p.model(); const o=M.openings[p.sel.i]; const b=p.p3.boxes(M, p.draft.h||p.p3.WALL_H_DEFAULT); const w=Math.max(...b.filter((x)=>x[6]==='block').map((x)=>x[5])); return { kind:o.kind, b:[o.x0,o.y0,o.x1,o.y1], top:w, wall:p.p3.heights(M, p.draft.h||p.p3.WALL_H_DEFAULT).wall }");
-    check(`${tag}: Fenster: aus dem Sofa wird ein Schrank in derselben Grösse, in 3D unter der Decke`, f4.kind === "wardrobe" && J(f4.b) === J(f3.b) && f4.top < f4.wall, J(f4));
+    const f4 = await s.ev("const p=r.host.plan3dEdit; const M=p.model(); const o=M.openings[p.sel.i]; const b=p.p3.boxes(M, p.draft.h||p.p3.WALL_H_DEFAULT); const w=Math.max(...b.filter((x)=>!x[8] && p.p3.isDecor(x[6]) && x[6]!=='frame').map((x)=>x[5])); return { kind:o.kind, b:[o.x0,o.y0,o.x1,o.y1], top:w, wall:p.p3.heights(M, p.draft.h||p.p3.WALL_H_DEFAULT).wall }");
+    check(`${tag}: Fenster: aus dem Sofa wird ein Schrank in derselben Grösse, in 3D unter der Decke`, f4.kind === "wardrobe" && J(f4.b) === J(f3.b) && f4.top < f4.wall && f4.top > f4.wall * 0.7, J(f4));
     // ----- Fenster bodentief und Balkontür (2.24.0, Wünsche des Nutzers 2026-12-17) -----
     await s.ev(`const p=r.host.plan3dEdit; p.draft=JSON.parse(${J(keep)}); const M=p.model(); p.sel={ type:'opening', i:M.openings.findIndex((o)=>o.kind==='window') }; p.placeKind=null; p.placing=null; p.render(); return 1`);
     const w0 = await s.ev("const p=r.host.plan3dEdit; return { row: !!r.querySelector('#ag-pl3d [data-p3=floorlen]'), on: r.querySelector('#ag-pl3d [data-p3=floorlen]')?.getAttribute('aria-checked'), tab: r.querySelector('#ag-pl3d [data-seg=p3kind] .on')?.dataset.v }");

@@ -7,7 +7,25 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [2.29.0] - 2026-12-17
+
+Enthält die Änderungen aus 2.28.0.
+
+### Geändert
+
+- **Ein viel schöneres 3D-Modell** (Wunsch des Nutzers: "viel mehr Liebe", "es ist alles nur angedeutet"): jedes Möbel besteht jetzt aus vielen Teilen in eigenen Materialien (Eiche, Nussbaum, weisser Lack, Polster, Bettwäsche, Stein, Chrom, Keramik):
+  - Sofa mit Füssen, Sitz- und Rückenkissen und zwei Zierkissen; Bett mit gepolstertem Kopfteil, Matratze, Decke und Kissen.
+  - Tisch und Esstisch mit Beinen und Zargen; jeder Stuhl mit Beinen, Polster und einer Lehne aus zwei Pfosten und einem Brett.
+  - Kommode, Schrank und Sideboard mit Sockel oder Füssen und Fronten mit Fugen und Griffen; Pult mit Schubladenkorpus und Bildschirm.
+  - Küchenzeile mit Sockel, Fronten, Arbeitsplatte aus Stein mit Spüle, Armatur und Kochfeld und Oberschränken; Kühlschrank aus Edelstahl mit zwei Türen.
+  - WC mit Spülkasten, Drücker und Schüssel; Lavabo mit vertieftem Becken und Armatur auf einem Unterschrank; Dusche mit Wanne, Ablauf, Glas zwischen Profilen aus Chrom und Brause; Badewanne mit Wänden, vertieftem Boden, Ablauf und Armatur.
+- **Fenster, Türen und Treppen in 3D:** Fenster haben einen Rahmen (breite mit Pfosten) und innen und aussen eine Fensterbank, Türen, Schiebetüren und Garagentore eine Zarge. Treppen haben Tritte aus Holz und helle Setzstufen; eine Treppe nach unten hat ein Geländer an beiden Seiten und am Ende, am Einstieg offen.
+- **Licht und Schatten:** ein weiches zweites Licht, Wände und Möbel am Boden etwas dunkler und unter jedem Möbel ein weicher Schatten. Möbel bleiben ganz sichtbar, wenn die Wände vorne durchsichtig werden, und werden in einem Durchgang gezeichnet, damit auch viele Möbel flüssig bleiben.
+- **Wände "Niedrig":** Teile, die erst über dem Schnitt beginnen (Sturz über einer Tür, Oberschränke), fallen weg, statt als flache Platte auf der Höhe des Schnitts zu liegen.
+
 ## [2.28.0] - 2026-12-17
+
+Nicht veröffentlicht; enthalten in 2.29.0.
 
 ### Hinzugefügt
 
@@ -4528,7 +4546,7 @@ Erste Vorabversion: der Kern der Alarmanlage mit Unterstützung für Apple HomeK
 - **Neustart:** Zustand, Verzögerungen und Alarm laufen nach einem Neustart oder beim Ändern der Optionen weiter. Eine Eingangsverzögerung, die während des Neustarts abgelaufen ist, wird zum Alarm. Ein Sensor, der aus "nicht verfügbar" als offen zurückkommt, löst nicht aus.
 - **Sprachen:** Englisch und Deutsch.
 
-[2.28.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.28.0
+[2.29.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.29.0
 [2.27.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.27.0
 [2.25.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.25.0
 [2.24.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.24.0
