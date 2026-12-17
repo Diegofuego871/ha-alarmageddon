@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 - **No counts under "Wall height"** (wish of the user: "these figures are not needed"): the chapter "3D model" in the plan editor no longer lists wall pieces, doors, windows, passages, hidden and drawn walls.
 - **"Remove" with a tap removes only the wall piece** (report of the user: "too much is still deleted"): a tap with "Remove" now hides only the tapped piece, like "Select" selects it; tap again to bring it back. A run hidden as a whole (also from earlier versions) comes back as a whole with a tap. To remove only part of a long piece, drag a rectangle over it.
+- **Main tabs in the top bar keep their font size** (reported by the user: the text became slightly smaller with this effect): when "Overview", "Log" and "Configuration" slide into the bar next to the menu button while scrolling, the text stays as large as in the large tabs below (13 px on the phone, 14 px on the computer; 12.5 px so far). Only the icon gets smaller, the text is no longer scaled on the way.
 
 ## [2.30.0] - 2026-12-17
 

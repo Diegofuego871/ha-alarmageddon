@@ -17,6 +17,7 @@ die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
 - **Keine Kennzahlen unter "Wandhöhe"** (Wunsch des Nutzers: "Diese Angaben braucht es nicht"): das Kapitel "3D-Modell" im Plan-Editor nennt keine Wandstücke, Türen, Fenster, Durchgänge, ausgeblendeten und gezeichneten Wände mehr.
 - **"Entfernen" mit einem Tipp entfernt nur das Wandstück** (Meldung des Nutzers: "es wird oft immer noch zu viel gelöscht"): ein Tipp mit "Entfernen" blendet jetzt nur das angetippte Stück aus, so wie "Auswählen" es wählt; nochmals tippen holt es zurück. Ein als Ganzes ausgeblendeter Zug (auch aus früheren Versionen) kommt mit einem Tipp als Ganzes zurück. Um nur einen Teil eines langen Stücks zu entfernen, ein Rechteck darüber ziehen.
+- **Hauptreiter in der Leiste oben mit gleich grosser Schrift** (Meldung des Nutzers: "Heute wird bei diesem Effekt die Schriftgrösse minim kleiner"): wandern "Übersicht", "Protokoll" und "Konfiguration" beim Scrollen in die Leiste neben dem Menüknopf, bleibt die Schrift so gross wie in den grossen Reitern darunter (am Handy 13 px, am Computer 14 px; bisher 12,5 px). Nur das Symbol wird kleiner, der Text wird unterwegs nicht mehr verkleinert.
 
 ## [2.30.0] - 2026-12-17
 

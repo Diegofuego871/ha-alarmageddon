@@ -24,6 +24,10 @@ Ausgelagert aus `CLAUDE.md` (Review 2026-12-14, DOCS-1), Wortlaut unverändert. 
   klebt `.ag-head` nie (`_stickySync`). Ein Wechsel **über die Leiste** springt an die Andockstelle (`_dockTo`, `_dockTop`; Platz unten über `.ag-dockspace`,
   `_fitDockSpace`; setzt sie noch `_dockUntil` lang, aber nie mehr, sobald die Person selbst scrollt), über die grossen Reiter wie bisher nach oben. Suite
   `headtabs-e2e.mjs` (echte Fingergesten).
+- **Hauptreiter: gleiche Schrift gross und angedockt (seit 2.31.0, Meldung des Nutzers 2026-12-17: "Sie soll oben gleich gross sein wie unten"):** die grossen Reiter und die
+  angedockten in der Leiste nehmen dieselbe Schriftgrösse `--ag-tabfs` (am Handy 13 px, sonst 14 px; bis 2.30.0 angedockt 12,5 px), nie wieder zwei getrennte Werte. Beim
+  Einsaugen schrumpft nur das Symbol, der Text wird nie skaliert (`_morphMini` rechnet den Faktor aus den Höhen der Texte: gleiche Schrift ergibt 1). Die Suite
+  `headtabs-e2e.mjs` prüft beide Grössen, den Faktor unterwegs und dass jeder Reiter seinen Text fasst (390 px, 360 px, Computer mit verborgener Seitenleiste).
 
 ## Aus "Sicherheitsregeln (Alarmageddon)"
 

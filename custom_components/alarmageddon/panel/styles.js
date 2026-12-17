@@ -394,7 +394,9 @@ dialog.ag-dlg[open] > .ag-dlg-body { overflow: auto; min-height: 0; overscroll-b
 .ag-tabmini-slot { position: relative; z-index: 1; flex: 1; min-width: 0; display: flex; }
 .ag-seg.ag-tabmini { width: min(100%, 460px); height: 38px; padding: 3px; border-radius: 12px; background: transparent; }
 .ag-tabmini-wrap.on .ag-seg.ag-tabmini { pointer-events: auto; }
-.ag-seg.ag-tabmini > button, :host([narrow]) .ag-seg.ag-tabmini > button { min-height: 0; height: 32px; padding: 0 6px; gap: 5px; font-size: 12.5px; }
+/* Schrift so gross wie in den grossen Reitern (2.31.0, Meldung des Nutzers 2026-12-17: beim Einsaugen wurde sie kleiner): dieselbe Grösse --ag-tabfs,
+   nur das Symbol schrumpft */
+.ag-seg.ag-tabmini > button, :host([narrow]) .ag-seg.ag-tabmini > button { min-height: 0; height: 32px; padding: 0 6px; gap: 5px; font-size: var(--ag-tabfs); }
 /* Klebt der Kopf wegen der Leiste nicht (2.1.0), hält der erste feste Teil oben denselben Abstand wie unten (Innenabstand in Seitenfarbe, ohne die Lage
    in Ruhe zu ändern) */
 .ag-content .ag-stk.ag-stk-first { margin-top: calc(-1 * var(--ag-gap)); padding-top: var(--ag-gap); }
@@ -1814,9 +1816,12 @@ button.ag-sv-tag.alarm { background: var(--ag-error-soft); color: var(--ag-error
 :host(:not([narrow])) .ag-tabs > button > svg { flex: none; }
 /* Hauptnavigation (1.122.0, Wunsch des Nutzers 2026-12-03): höher als jede andere Reiterleiste, das Symbol über dem Text, damit sie sich als
    Hauptschalter von den Leisten darunter abhebt. Am Handy stand das Symbol schon oben; dort ist sie nur höher, mit grösserem Symbol. */
-:host(:not([narrow])) .ag-tabs > button { flex-direction: column; gap: 4px; min-height: 62px; padding: 6px 26px; font-size: 14px; }
+/* Schriftgrösse der Hauptreiter, gross im Inhalt und angedockt in der Leiste dieselbe (2.31.0) */
+:host { --ag-tabfs: 14px; }
+:host([narrow]) { --ag-tabfs: 13px; }
+:host(:not([narrow])) .ag-tabs > button { flex-direction: column; gap: 4px; min-height: 62px; padding: 6px 26px; font-size: var(--ag-tabfs); }
 :host(:not([narrow])) .ag-tabs > button > svg { width: 24px; height: 24px; }
-:host([narrow]) .ag-tabs > button { min-height: 66px; gap: 4px; font-size: 13px; }
+:host([narrow]) .ag-tabs > button { min-height: 66px; gap: 4px; font-size: var(--ag-tabfs); }
 :host([narrow]) .ag-tabs > button > svg { width: 26px; height: 26px; }
 /* Ladeanzeige in Sensoransicht und Protokoll (1.13.2): dieselbe wie im ganzen Panel (.ag-ld), mitten in der Grafik und etwas kleiner.
    Mit alten Daten bleiben Kennzahlen, Grafik und Liste gedimmt stehen; beim ersten Laden steht sie in einer leeren Fläche. */

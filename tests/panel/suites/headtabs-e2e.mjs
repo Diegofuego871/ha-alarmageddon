@@ -7,6 +7,12 @@ import { launch, open, check, done } from "../lib.mjs";
 const J = JSON.stringify;
 const browser = await launch();
 const ST = 47;
+// Schriftgrösse der grossen und der angedockten Reiter und ob jeder angedockte Reiter seinen Inhalt fasst (0 = passt, sonst die fehlenden Pixel)
+const FONTS = `const big=[...r.querySelectorAll('.ag-content > .ag-head > .ag-tabs > button')], mini=[...r.querySelectorAll('.ag-tabmini > button')];
+  const px=(e) => parseFloat(getComputedStyle(e).fontSize);
+  return { big: big.map(px), mini: mini.map(px), right: Math.round(r.querySelector('.ag-tabmini').getBoundingClientRect().right),
+    fit: mini.map((b) => { const br=b.getBoundingClientRect(), i=b.querySelector('svg').getBoundingClientRect(), sp=b.querySelector('span'), t=sp.getBoundingClientRect();
+      return Math.max(0, Math.ceil(br.left - i.left), Math.ceil(t.right - br.right), b.scrollWidth - b.clientWidth, sp.scrollWidth - Math.ceil(t.width)); }) }`;
 
 for (const lang of ["de", "en"]) {
   const s = await open(browser, { mobile: true, lang, theme: "dark", query: `&inset=${ST},34` });
@@ -46,13 +52,16 @@ for (const lang of ["de", "en"]) {
   check(`${lang}: halb gescrollt: die Reiter stecken halb in der Leiste, die grossen sind verborgen, die Kapsel führt das Panel`, a.on && a.bigVis === "hidden" && a.p > 0.2 && a.p < 0.8 && a.hold && a.transforms > 0, J(a));
 
   // Unterwegs liegt kein Symbol über seinem Text (2.1.1, Bildschirmaufnahme des Nutzers: das Symbol lag kurz über dem "Ü")
-  const overlaps = [];
+  const overlaps = [], scales = [];
   for (const k of [0.15, 0.3, 0.45, 0.6, 0.75, 0.9]) {
     await scrollTo(off + Math.round(h * k));
     overlaps.push(await s.ev(`return [...r.querySelectorAll('.ag-tabmini > button')].map((b) => { const i=b.querySelector('svg').getBoundingClientRect(), t=b.querySelector('span').getBoundingClientRect();
       const ox=Math.min(i.right, t.right) - Math.max(i.left, t.left), oy=Math.min(i.bottom, t.bottom) - Math.max(i.top, t.top); return ox > 3 && oy > 3 ? Math.round(ox) + 'x' + Math.round(oy) : 0; })`));
+    scales.push(await s.ev(`return [...r.querySelectorAll('.ag-tabmini > button > span')].map((t) => Math.round(new DOMMatrix(getComputedStyle(t).transform).a * 1000) / 1000)`));
   }
   check(`${lang}: beim Einsaugen liegt nie ein Symbol über seinem Text`, overlaps.flat().every((v) => v === 0), J(overlaps));
+  // 2.31.0 (Meldung des Nutzers 2026-12-17: beim Einsaugen wurde die Schrift minim kleiner): der Text behält unterwegs seine Grösse, nur das Symbol schrumpft
+  check(`${lang}: beim Einsaugen wird der Text nie kleiner oder grösser`, scales.flat().length === 18 && scales.flat().every((v) => Math.abs(v - 1) < 0.005), J(scales));
 
   // ----- Ganz eingesogen: klein in der Leiste, angedockt -----
   await s.ev(`const c=r.querySelector('.ag-content'); c.dispatchEvent(new Event('touchstart')); c.scrollTop = ${off + h + 200}; return 1`);
@@ -62,6 +71,9 @@ for (const lang of ["de", "en"]) {
   a = await state();
   check(`${lang}: weit unten: die Reiter stehen klein in der Leiste (rechts vom Menüknopf, auf der Höhe des Knopfs), darunter bleibt Luft bis zum Inhalt (2.1.1)`, a.on && a.p === 1 && a.miniTop >= ST - 1 && a.miniBottom <= ST + 44 + 1 && a.contentTop - a.miniBottom >= 8 && a.miniLeft >= a.menuRight, J(a));
   check(`${lang}: angedockt: keine Verschiebung mehr, die Kapsel sitzt am gewählten Reiter und gehört wieder seg.js`, !a.hold && a.transforms === 0 && a.pillOk, J(a));
+  let f = await s.ev(FONTS);
+  check(`${lang}: angedockt ist die Schrift so gross wie in den grossen Reitern (2.31.0)`, f.big.length === 3 && f.mini.length === 3 && f.big.every((v) => v === f.big[0] && v >= 13) && f.mini.every((v) => v === f.big[0]), J(f));
+  check(`${lang}: angedockt hat jeder Reiter Platz: kein Text abgeschnitten, Symbol und Text innerhalb des Reiters, die Leiste innerhalb des Bildschirms`, f.fit.every((v) => v === 0) && f.right <= 390, J(f));
 
   // ----- Wechsel über die Leiste: neue Seite oben, gerade so weit gescrollt, dass die Reiter in der Leiste bleiben -----
   await s.tap('.ag-tabmini [data-tab="log"]');
@@ -161,6 +173,18 @@ for (const lang of ["de", "en"]) {
   check(`${lang}: Wechsel über die grossen Reiter: die Seite beginnt ganz oben wie bisher`, a.tab === "overview" && a.st === 0 && !a.on && !a.dock, J(a));
   check(`${lang}: Handy: keine Fehler der Seite`, s.errors.length === 0, s.errors.join(" | "));
   await s.ctx.close();
+
+  // ----- Gleiche Schrift auch am Computer mit verborgener Seitenleiste und am schmalen Handy (2.31.0) -----
+  for (const [name, opts, max] of [["Computer mit verborgener Seitenleiste", { lang, size: { width: 1440, height: 900 }, query: "&sidebar=always_hidden" }, 1440], ["schmales Handy (360 px)", { mobile: true, lang, size: { width: 360, height: 740 } }, 360]]) {
+    const d = await open(browser, opts);
+    await d.ev("const c=r.querySelector('.ag-content'); c.dispatchEvent(new Event('touchstart')); c.scrollTop = 900; return 1");
+    await d.page.waitForTimeout(500);
+    const g = await d.ev(FONTS);
+    const docked = await d.ev("return r.querySelector('.ag-tabmini-wrap').classList.contains('on')");
+    check(`${lang}: ${name}: angedockt ist die Schrift so gross wie in den grossen Reitern und hat Platz`, docked && g.mini.length === 3 && g.mini.every((v) => v === g.big[0]) && g.fit.every((v) => v === 0) && g.right <= max, J({ docked, g }));
+    check(`${lang}: ${name}: keine Fehler der Seite`, d.errors.length === 0, d.errors.join(" | "));
+    await d.ctx.close();
+  }
 
   // ----- Ohne Leiste: Computer mit sichtbarer Seitenleiste, Kioskmodus, altes iframe-Panel -----
   for (const [name, opts] of [["Computer mit Seitenleiste", { lang, size: { width: 1440, height: 900 } }], ["Kioskmodus", { mobile: true, lang, query: "&kiosk=1" }], ["iframe-Panel", { mobile: true, lang, query: "&iframe=1" }]]) {
