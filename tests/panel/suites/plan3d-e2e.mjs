@@ -1472,15 +1472,19 @@ for (const mobile of [false, true]) {
   // Zurück auf den Stand beim Öffnen, die folgenden Prüfungen beginnen dort
   await s.ev("const p=r.host.plan3dEdit; p.draft=JSON.parse(p.base); p.undo=[]; p.redo=[]; p.sel=null; p.tool='select'; p.render(); return 1");
   await s.page.waitForTimeout(200);
-  // Das Gebüsch vor dem Haus (gebogen, im Modell viele kleine Quader): ein Tipp wählt den ganzen Zug
+  // Das Gebüsch vor dem Haus (gebogen, im Modell viele kleine Quader). Seit 2.30.0 (Wunsch des Nutzers 2026-12-17: "Markiere default immer nur dieses
+  // Stück, genau umgekehrt als heute") wählt ein Tipp nur das Stück, ein zweiter Tipp den ganzen Zug, "Ganzer Zug" ebenso
   await tapAt(500, 729);
   let e = await ed();
   const chainN = await s.ev("const p=r.host.plan3dEdit; return p.sel ? p.p3.chainOf(p.model(), p.sel.i).length : 0");
-  check(`${tag}: Fenster: ein Tipp aufs gebogene Gebüsch wählt den ganzen Wandzug`, e.sel?.type === "piece" && e.sel.whole && chainN > 10, J([e.sel, chainN]));
-  check(`${tag}: Fenster: die Auswahl nennt "Wandzug" mit Zahl der Stücke und Länge`, /Wandzug/.test(await s.ev("return r.querySelector('[data-p3-part=sel]').textContent")) && /\d+ Stücke · [\d,]+ m/.test(await s.ev("return r.querySelector('[data-p3-part=sel]').textContent")));
+  const pc1 = await s.ev("return { txt: r.querySelector('[data-p3-part=sel]').textContent, scope: r.querySelector('[data-p3=sel-scope]')?.textContent.trim() }");
+  check(`${tag}: Fenster: ein Tipp aufs gebogene Gebüsch wählt nur das Stück, "Ganzer Zug" steht bereit`, e.sel?.type === "piece" && !e.sel.whole && chainN > 10 && /Wandstück/.test(pc1.txt) && pc1.scope === "Ganzer Zug", J([e.sel, chainN, pc1]));
   await tapAt(500, 729);
   e = await ed();
-  check(`${tag}: Fenster: ein zweiter Tipp wählt nur das Stück`, e.sel?.type === "piece" && !e.sel.whole, J(e.sel));
+  check(`${tag}: Fenster: ein zweiter Tipp wählt den ganzen Wandzug`, e.sel?.type === "piece" && e.sel.whole, J(e.sel));
+  check(`${tag}: Fenster: die Auswahl nennt "Wandzug" mit Zahl der Stücke und Länge`, /Wandzug/.test(await s.ev("return r.querySelector('[data-p3-part=sel]').textContent")) && /\d+ Stücke · [\d,]+ m/.test(await s.ev("return r.querySelector('[data-p3-part=sel]').textContent")));
+  await s.tap('[data-p3="sel-scope"]');
+  check(`${tag}: Fenster: "Nur dieses Stück" wählt wieder nur das Stück`, (await ed()).sel?.whole === false);
   await s.tap('[data-p3="sel-scope"]');
   await s.tap('[data-p3="h-mode"][data-v="own"]');
   await s.ev("const i=r.querySelector('input[type=number][data-p3=h-val]'); i.value='1.20'; i.dispatchEvent(new Event('input',{bubbles:true})); i.dispatchEvent(new Event('change',{bubbles:true})); return 1");

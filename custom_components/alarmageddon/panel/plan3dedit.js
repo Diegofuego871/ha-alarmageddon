@@ -2268,10 +2268,12 @@ export class Plan3dEditUi {
     const hit = this.p3.pickAt(M, pt[0], pt[1], HIT_PX / s);
     if (!hit) this.sel = null;
     else if (hit.type === "piece") {
+      // Seit 2.30.0 (Wunsch des Nutzers 2026-12-17: "Markiere default immer nur dieses Stück, genau umgekehrt als heute") wählt ein Tipp das Stück, ein
+      // zweiter Tipp auf dasselbe Stück den ganzen Wandzug (ebenso "Ganzer Zug" in der Auswahl); bis 2.29.x zuerst den Zug, dann das Stück
       const chain = this.p3.chainOf(M, hit.index);
       const prev = this.sel;
-      if (prev?.type === "piece" && prev.whole && chain.includes(prev.i) && chain.length > 1) this.sel = { type: "piece", i: hit.index, whole: false };
-      else this.sel = { type: "piece", i: hit.index, whole: chain.length > 1 };
+      const again = prev?.type === "piece" && prev.i === hit.index && chain.length > 1;
+      this.sel = { type: "piece", i: hit.index, whole: again ? !prev.whole : false };
     } else this.sel = { type: hit.type, i: hit.index };
     this.render();
     this._lookAtSel();

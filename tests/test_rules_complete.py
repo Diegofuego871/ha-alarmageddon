@@ -47,6 +47,8 @@ CHANGED: dict[str, str] = {
     '**Oben rechts in der Karte steht nur das Schloss**, links neben den St': "DOCS-6: Diskette seit 1.185.0 unter dem Plan",
     '**Sensorgedächtnis (H1, M1):** zu → ausgefallen (während überwacht) → ': "DOCS-6: _apply_handover heisst _replay_handover",
     'Nie wieder eine eigene Leiste ohne Kapsel (`.ag-sv-seg` gibt es nur no': "DOCS-6: .ag-sv-seg gibt es nicht mehr",
+    # 2.30.0: ein Tipp wählt das Stück, ein zweiter den Zug (Wunsch des Nutzers 2026-12-17)
+    '**Wandzug** (`chains`, `chainOf`): Stücke, die sich berühren, bis zu e': "2.30.0: Stück zuerst",
     # 2.30.0: Hinweis des Werkzeugs im Fenster hinter "i" (Wunsch des Nutzers 2026-12-17)
     '**Fenster seit 2.11.0:** Hinweise zur Erkennung im Kapitel "Erkennung"': "2.30.0: Hinweise und Legende hinter i",
     # 2.29.1: Rahmen in 3D am Handy immer so hoch wie der Plan (Meldung des Nutzers 2026-12-17)
