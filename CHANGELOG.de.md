@@ -7,6 +7,16 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [2.31.0] - 2026-12-17
+
+### Hinzugefügt
+
+- **Eigene Höhe für Schrank, Kommode, Sideboard und Kühlschrank** (Wunsch des Nutzers): ein gewähltes Möbel dieser Arten zeigt "Höhe" mit "Standard" (Schrank 2,10 m, Kommode 0,87 m, Sideboard 0,77 m, Kühlschrank 1,85 m) oder "Eigene" mit Regler und Zahl von 0,30 m bis zur Wandhöhe. In 3D entsteht das Möbel in dieser Höhe: eine höhere Kommode bekommt mehr Schubladen, ein Kühlschrank unter 1,2 m eine Tür. Die Höhe bleibt beim Verschieben, Ziehen und Drehen; ein Wechsel der Art beginnt wieder bei "Standard".
+
+### Geändert
+
+- **"Entfernen" mit einem Tipp entfernt nur das Wandstück** (Meldung des Nutzers: "es wird oft immer noch zu viel gelöscht"): ein Tipp mit "Entfernen" blendet jetzt nur das angetippte Stück aus, so wie "Auswählen" es wählt; nochmals tippen holt es zurück. Ein als Ganzes ausgeblendeter Zug (auch aus früheren Versionen) kommt mit einem Tipp als Ganzes zurück. Um nur einen Teil eines langen Stücks zu entfernen, ein Rechteck darüber ziehen.
+
 ## [2.30.0] - 2026-12-17
 
 Enthält die Änderungen aus 2.29.1.
@@ -4572,6 +4582,7 @@ Erste Vorabversion: der Kern der Alarmanlage mit Unterstützung für Apple HomeK
 - **Neustart:** Zustand, Verzögerungen und Alarm laufen nach einem Neustart oder beim Ändern der Optionen weiter. Eine Eingangsverzögerung, die während des Neustarts abgelaufen ist, wird zum Alarm. Ein Sensor, der aus "nicht verfügbar" als offen zurückkommt, löst nicht aus.
 - **Sprachen:** Englisch und Deutsch.
 
+[2.31.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.31.0
 [2.30.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.30.0
 [2.29.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.29.0
 [2.27.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.27.0

@@ -495,6 +495,8 @@ MODEL_CROP_MIN = 60
 # 2.3.0 (Entscheide des Nutzers 2026-12-10): eigene Höhe eines Wandstücks, Zugs oder einer gezeichneten Wand in cm, Dicke gezeichneter Wände in
 # Planeinheiten (wie plan3d.js PIECE_H, WALL_T; Test vergleicht beide Seiten)
 MODEL_PIECE_H = (30, 400)
+# Möbel mit eigener Höhe (2.31.0, Wunsch des Nutzers 2026-12-17): ein sechster Wert in `ops`, Zentimeter in MODEL_PIECE_H; nur diese Arten
+MODEL_FURN_H_KINDS = ("wardrobe", "dresser", "sideboard", "fridge")
 # Dicke bis 200 (Wunsch des Nutzers 2026-12-15: Schränke mit einer gezeichneten Wand abdecken; bis dahin 40)
 MODEL_WALL_T = (2, 200)
 # Block (Entscheid des Nutzers 2026-12-15, "Eigene Höhe, Holzton"): Möbel, Schränke, Holz. Keine Wand: eigene Höhe (ohne Angabe MODEL_BLOCK_CM),
@@ -644,14 +646,17 @@ def _model_scale(seg: Any, height: int, path: str) -> list[int] | None:
 
 
 def _model_op(item: Any, height: int, path: str) -> list[Any]:
-    """Von Hand gesetzte Öffnung (2.9.0): [x0, y0, x1, y1, Art], ein Rechteck in einer Wand; nie ohne Fläche, nie eine freie Art."""
-    if not isinstance(item, list) or len(item) != 5:
+    """Von Hand gesetzte Öffnung (2.9.0): [x0, y0, x1, y1, Art], ein Rechteck in einer Wand; nie ohne Fläche, nie eine freie Art. Seit 2.31.0 bei
+    Schrank, Kommode, Sideboard und Kühlschrank optional die eigene Höhe in cm an sechster Stelle (MODEL_FURN_H_KINDS, MODEL_PIECE_H)."""
+    if not isinstance(item, list) or len(item) not in (5, 6):
         raise PlanError("invalid_plan", path)
     for corner in ((item[0], item[1]), (item[2], item[3])):
         _model_xy(corner[0], corner[1], height, path)
     if item[2] - item[0] < MODEL_OP_MIN or item[3] - item[1] < MODEL_OP_MIN:
         raise PlanError("invalid_plan", path)
     if not isinstance(item[4], str) or item[4] not in MODEL_OP_KINDS:
+        raise PlanError("invalid_plan", path)
+    if len(item) == 6 and (item[4] not in MODEL_FURN_H_KINDS or not _int(item[5]) or not MODEL_PIECE_H[0] <= item[5] <= MODEL_PIECE_H[1]):
         raise PlanError("invalid_plan", path)
     return list(item)
 

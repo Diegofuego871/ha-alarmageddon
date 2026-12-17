@@ -18,6 +18,10 @@ export const FURNITURE = ["sofa", "table", "bed", "dresser", "wardrobe", "sidebo
 export const isFurniture = (k) => FURNITURE.includes(k);
 // Kategorien der Möbel (seit 2.30.0, Entscheid des Nutzers 2026-12-17: "dann haben wir etwas Ordnung"): im Fenster eine Reiterleiste über den Möbeln.
 // Jedes Möbel steht in genau einer Kategorie (Test Teil 1j)
+// Eigene Höhe (2.31.0, Wunsch des Nutzers 2026-12-17: "Bei Schrank, Kommode, Sideboard, Kühlschrank möchte ich die Höhe definieren können"): ein sechster
+// Wert in `ops`, cm in PIECE_H (plans.MODEL_FURN_H_KINDS, Nachbau gleich). Ohne ihn die Standardhöhe FURN_H_DEF; nie über die Decke
+export const FURN_H = ["wardrobe", "dresser", "sideboard", "fridge"];
+export const FURN_H_DEF = { wardrobe: 210, dresser: 87, sideboard: 77, fridge: 185 };
 export const FURN_CATS = { living: ["sofa", "table", "dining", "chair", "sideboard", "desk"], sleeping: ["bed", "dresser", "wardrobe"], kitchen: ["kitchen", "fridge"], bath: ["toilet", "basin", "shower", "bathtub"] };
 export const furnCat = (kind) => Object.keys(FURN_CATS).find((c) => FURN_CATS[c].includes(kind)) || "living";
 export const FURN_SIZE = { sofa: [2.0, 0.9], table: [1.6, 0.9], bed: [1.6, 2.0], dresser: [1.2, 0.5], wardrobe: [2.0, 0.6], sideboard: [1.8, 0.45], desk: [1.4, 0.7], kitchen: [2.4, 0.6], toilet: [0.4, 0.65], basin: [0.6, 0.45], dining: [1.8, 1.8], shower: [0.9, 0.9], bathtub: [1.7, 0.75], fridge: [0.6, 0.65], chair: [0.45, 0.5] };
@@ -631,16 +635,16 @@ export function scaleOf(sc) {
   return 1000 * mpu < SCALE_PLAN_M[0] || 1000 * mpu > SCALE_PLAN_M[1] ? null : mpu;
 }
 
-const validOp = (q) => Array.isArray(q) && q.length === 5 && q.slice(0, 4).every(Number.isFinite) && q[2] - q[0] >= OP_MIN && q[3] - q[1] >= OP_MIN && OP_KINDS.includes(q[4]);
+const validOp = (q) => Array.isArray(q) && (q.length === 5 || (q.length === 6 && FURN_H.includes(q[4]) && Number.isInteger(q[5]) && q[5] >= PIECE_H[0] && q[5] <= PIECE_H[1])) && q.slice(0, 4).every(Number.isFinite) && q[2] - q[0] >= OP_MIN && q[3] - q[1] >= OP_MIN && OP_KINDS.includes(q[4]);
 
 // Von Hand gesetzte Öffnungen als Öffnungen des Modells: Rechteck in der Wand, die lange Seite läuft mit der Wand; `manual` = Stelle in der Liste
 function manualOps(ops) {
   const out = [];
   arr(ops).forEach((q, k) => {
     if (!validOp(q)) return;
-    const [x0, y0, x1, y1, kind] = q;
+    const [x0, y0, x1, y1, kind, cm] = q;
     const horiz = x1 - x0 >= y1 - y0;
-    out.push({ x0, y0, x1, y1, horiz, inn: horiz ? [0, 1] : [1, 0], auto: kind, kind, fixed: false, manual: k, len: horiz ? x1 - x0 : y1 - y0 });
+    out.push({ x0, y0, x1, y1, horiz, inn: horiz ? [0, 1] : [1, 0], auto: kind, kind, fixed: false, manual: k, len: horiz ? x1 - x0 : y1 - y0, ...(Number.isInteger(cm) ? { hcm: cm } : {}) });
   });
   return out;
 }
@@ -698,7 +702,8 @@ export function reshapeOp(fix, model, i, box, H = Infinity, opts = {}) {
   let kinds = arr(fix.kinds), ops = arr(fix.ops).slice(), k, n;
   if (Number.isInteger(op.manual)) {
     k = op.manual;
-    ops[k] = [x0, y0, x1, y1, op.kind];
+    // Die eigene Höhe eines Möbels (2.31.0) bleibt beim Verschieben, Ziehen und Drehen
+    ops[k] = [x0, y0, x1, y1, op.kind, ...(Number.isInteger(op.hcm) ? [op.hcm] : [])];
     n = ((op.flip || 0) & 3) | quer;
   } else {
     kinds = setKind(kinds, op, "wall", model.openings.filter((o) => !Number.isInteger(o.manual)));
@@ -732,6 +737,8 @@ export function addOp(ops, x0, y0, x1, y1, kind) {
 }
 export const setOpKind = (ops, k, kind) => arr(ops).map((q, i) => (i === k && OP_KINDS.includes(kind) ? [...q.slice(0, 4), kind] : q));
 export const removeOp = (ops, k) => arr(ops).filter((_, i) => i !== k);
+// Eigene Höhe eines Möbels (2.31.0): cm setzen oder mit null die Standardhöhe; nur bei FURN_H, sonst unverändert
+export const setOpHeight = (ops, k, cm) => arr(ops).map((q, i) => (i !== k || !FURN_H.includes(q[4]) ? q : Number.isInteger(cm) ? [...q.slice(0, 5), Math.min(PIECE_H[1], Math.max(PIECE_H[0], cm))] : q.slice(0, 5)));
 
 // Ausgeschnittene Rechtecke (2.17.0): [x0, y0, x1, y1] mit Fläche; ein Tipp hinein nimmt das kleinste wieder weg
 // Mit 1 an fünfter Stelle schneidet es auch ein Loch in den Boden (2.17.0, Entscheid des Nutzers: Schalter "Auch den Boden ausschneiden", etwa für eine Treppe)
@@ -1090,7 +1097,9 @@ function furnitureBoxes(op, h) {
   const front = op.kind === "dining" || (horiz ? H.ny : H.nx) >= 0; // vorn = grössere c-Werte
   const fwd = op.kind === "kitchen" || op.kind === "dining" || H.ux + H.uy > 0; // Kopfende bei a0
   const ceil = h.wall - m(0.02);
-  const top = Math.min(h.wall - m(0.05), m(2.1));
+  // Eigene Höhe (2.31.0) bei Schrank, Kommode, Sideboard und Kühlschrank: die ganze Höhe des Möbels, nie über die Decke
+  const own = FURN_H.includes(op.kind) && Number.isInteger(op.hcm) ? Math.min(ceil, m(op.hcm / 100)) : null;
+  const top = own ?? Math.min(h.wall - m(0.05), m(2.1));
   const out = [];
   // Ein Teil: p0..p1 vom Kopfende, q0..q1 von hinten, z0..z1 in Planeinheiten; was über das Rechteck oder die Decke hinausragte, wird abgeschnitten
   const add = (p0, p1, q0, q1, z0, z1, kind) => {
@@ -1207,11 +1216,12 @@ function furnitureBoxes(op, h) {
     }
     case "dresser": {
       // Sockel, Korpus in Lack, Deckplatte aus Eiche, drei Reihen Schubladen mit Griffen
-      const z1 = Math.min(top, m(0.84)), b = m(0.08);
+      const hh = own ?? Math.min(top, m(0.87)), b = Math.min(m(0.08), hh * 0.12), z1 = hh - Math.min(m(0.03), hh * 0.05);
       add(m(0.03), L - m(0.03), m(0.02), D - m(0.06), 0, b, "walnut");
       add(0, L, 0, D - m(0.02), b, z1, "white");
-      add(0, L, 0, D, z1, z1 + m(0.03), "oak");
-      const n = Math.max(1, Math.min(4, Math.round(L / m(0.6)))), rows = 3, rh = (z1 - b) / rows;
+      add(0, L, 0, D, z1, hh, "oak");
+      // Schubladen etwa 25 cm hoch, eine bis sechs Reihen
+      const n = Math.max(1, Math.min(4, Math.round(L / m(0.6)))), rows = Math.max(1, Math.min(6, Math.round((z1 - b) / m(0.25)))), rh = (z1 - b) / rows;
       for (let r = 0; r < rows; r += 1) fronts(0, L, n, b + r * rh, b + (r + 1) * rh);
       break;
     }
@@ -1226,10 +1236,10 @@ function furnitureBoxes(op, h) {
     }
     case "sideboard": {
       // Metallfüsse, Korpus aus Eiche, helle Fronten mit Griffen
-      const s = Math.min(m(0.03), L / 12, D / 8), z1 = Math.min(top, m(0.74)), b = m(0.16);
+      const hh = own ?? Math.min(top, m(0.765)), s = Math.min(m(0.03), L / 12, D / 8), b = Math.min(m(0.16), hh * 0.21), z1 = hh - Math.min(m(0.025), hh * 0.04);
       legs(m(0.04), L - m(0.04), m(0.04), D - m(0.06), s, b, "steel");
       add(0, L, 0, D - m(0.02), b, z1, "oak");
-      add(0, L, 0, D, z1, z1 + m(0.025), "oak");
+      add(0, L, 0, D, z1, hh, "oak");
       fronts(0, L, Math.max(2, Math.min(5, Math.round(L / m(0.55)))), b + m(0.02), z1 - m(0.02));
       break;
     }
@@ -1286,13 +1296,19 @@ function furnitureBoxes(op, h) {
     }
     case "fridge": {
       // Edelstahl, zwei Türen mit Fuge, Stangengriffe
-      const z1 = Math.min(top, m(1.85)), split = z1 * 0.62, d = Math.min(m(0.03), D * 0.06), g = m(0.006);
+      // Ab 1,2 m zwei Türen (Kühl- und Gefrierteil), darunter eine (Kühlschrank unter der Arbeitsplatte)
+      const z1 = own ?? Math.min(top, m(1.85)), d = Math.min(m(0.03), D * 0.06), g = m(0.006), hp = L - Math.min(m(0.07), L * 0.15);
       add(0, L, 0, D - d, 0, z1, "inox");
-      add(g, L - g, D - d, D - d * 0.3, m(0.03), split - g, "inoxfront");
-      add(g, L - g, D - d, D - d * 0.3, split + g, z1 - g, "inoxfront");
-      const hp = L - Math.min(m(0.07), L * 0.15);
-      add(hp, hp + m(0.02), D - d * 0.3, D, split - m(0.45), split - m(0.08), "steel");
-      add(hp, hp + m(0.02), D - d * 0.3, D, split + m(0.08), split + m(0.4), "steel");
+      if (z1 >= m(1.2)) {
+        const split = z1 * 0.62;
+        add(g, L - g, D - d, D - d * 0.3, m(0.03), split - g, "inoxfront");
+        add(g, L - g, D - d, D - d * 0.3, split + g, z1 - g, "inoxfront");
+        add(hp, hp + m(0.02), D - d * 0.3, D, split - m(0.45), split - m(0.08), "steel");
+        add(hp, hp + m(0.02), D - d * 0.3, D, split + m(0.08), Math.min(z1 - m(0.06), split + m(0.4)), "steel");
+      } else {
+        add(g, L - g, D - d, D - d * 0.3, Math.min(m(0.03), z1 * 0.05), z1 - g, "inoxfront");
+        add(hp, hp + m(0.02), D - d * 0.3, D, z1 * 0.45, z1 - Math.min(m(0.08), z1 * 0.15), "steel");
+      }
       break;
     }
     case "toilet": {

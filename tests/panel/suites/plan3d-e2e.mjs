@@ -320,6 +320,24 @@ const kinds = (m) => m.openings.map((o) => o.kind).sort().join(",");
     }
     check("Kern 2.29 Möbel: \"Umdrehen\" spiegelt in 3D wie auf der Karte (Tiefe immer, Länge ausser Küche und Esstisch)", mir.length === 0, J(mir));
   }
+  // Eigene Höhe (2.31.0, Wunsch des Nutzers 2026-12-17): Schrank, Kommode, Sideboard und Kühlschrank so hoch wie eingestellt, nie über die Decke; die
+  // Höhe bleibt beim Verschieben; andere Möbel kennen sie nicht; "Standard" (ohne Wert) ergibt dieselben Teile wie bis 2.30.x
+  {
+    const mpu = M.applyFixes(g, {}).mpu;
+    const tall = (k, cm) => { const r = [300, 250, 300 + Math.round(1.2 / mpu), 250 + Math.round(0.6 / mpu)]; const m = M.applyFixes(g, { ops: [[...r, k, ...(cm ? [cm] : [])]] }); const parts = M.boxes(m).filter((x) => !x[8] && M.isDecor(x[6]) && x[6] !== "frame"); return { top: +(Math.max(...parts.map((x) => x[5])) * m.mpu).toFixed(3), parts, m, wall: M.heights(m).wall * m.mpu }; };
+    const got = ["wardrobe", "dresser", "sideboard", "fridge"].map((k) => [k, tall(k, 120).top]);
+    const low = tall("fridge", 85), high = tall("wardrobe", 400), dr = tall("dresser", 150);
+    check("Kern 2.31 Möbel: Schrank, Kommode, Sideboard und Kühlschrank so hoch wie eingestellt (1,20 m)", got.every(([, t]) => Math.abs(t - 1.2) < 0.002), J(got));
+    check("Kern 2.31 Möbel: ein Kühlschrank unter 1,2 m hat eine Tür, ein Schrank über der Decke endet darunter, eine hohe Kommode hat mehr Schubladen",
+      low.parts.filter((x) => x[6] === "inoxfront").length === 1 && high.top < high.wall && dr.parts.filter((x) => x[6] === "front").length > tall("dresser").parts.filter((x) => x[6] === "front").length, J([low.top, high.top, high.wall]));
+    const same = ["wardrobe", "dresser", "sideboard", "fridge"].every((k) => { const a = tall(k).top; return a > 0.5; });
+    check("Kern 2.31 Möbel: ohne eigenen Wert die Standardhöhe (Schrank 2,10 m, Kommode 0,87 m, Sideboard 0,77 m, Kühlschrank 1,85 m)", same && Math.abs(tall("wardrobe").top - 2.1) < 0.002 && Math.abs(tall("dresser").top - 0.87) < 0.002 && Math.abs(tall("sideboard").top - 0.765) < 0.002 && Math.abs(tall("fridge").top - 1.85) < 0.002);
+    const ops = [[300, 250, 400, 300, "wardrobe", 150], [500, 250, 600, 300, "sofa"]];
+    const ok = J(M.setOpHeight(ops, 0, null)[0]) === J([300, 250, 400, 300, "wardrobe"]) && J(M.setOpHeight(ops, 1, 120)[1]) === J(ops[1]) && J(M.setOpHeight(ops, 0, 5000)[0]) === J([300, 250, 400, 300, "wardrobe", 400]);
+    const mw = M.applyFixes(g, { ops: [ops[0]] }), wi = mw.openings.findIndex((o) => o.kind === "wardrobe");
+    const moved = M.reshapeOp({ ops: [ops[0]] }, mw, wi, [320, 260, 420, 310], p.H);
+    check("Kern 2.31 Möbel: die Höhe setzt nur bei den vier Arten, \"Standard\" nimmt sie weg, beim Verschieben bleibt sie; ein Sofa mit Höhe gilt nicht", ok && moved && J(moved.ops[0]) === J([320, 260, 420, 310, "wardrobe", 150]) && M.applyFixes(g, { ops: [[300, 250, 400, 300, "sofa", 120]] }).openings.every((o) => o.kind !== "sofa"), J(moved));
+  }
   // Kategorien (2.30.0, Entscheid des Nutzers 2026-12-17): jedes Möbel in genau einer, in der Reihenfolge Wohnen, Schlafen, Küche, Bad
   {
     const all = Object.values(M.FURN_CATS).flat();
@@ -1496,6 +1514,21 @@ for (const mobile of [false, true]) {
   await s.tap('[data-p3="undo"]');
   e = await ed();
   check(`${tag}: Fenster: Rückgängig holt ihn zurück, die Höhe bleibt`, !e.draft.hide && e.draft.heights?.length === 1, J(e.draft));
+  // Entfernen mit einem Tipp (seit 2.31.0, Meldung des Nutzers 2026-12-17: "es wird oft immer noch zu viel gelöscht"): nur das Stück, nochmals tippen
+  // holt es zurück; ein mit dem ganzen Zug ausgeblendetes Stück (ein Punkt mit Zug, wie bis 2.30.x) holt mit einem Tipp den ganzen Zug zurück
+  await pickTool("erase");
+  const erased = () => s.ev("const p=r.host.plan3dEdit; return { hide: p.draft.hide || [], hidden: p.model().pieces.filter((q)=>q.hidden).length }");
+  await tapAt(500, 729);
+  let er = await erased();
+  check(`${tag}: Fenster: ein Tipp mit "Entfernen" blendet nur das Stück aus, nie den ganzen Zug`, er.hide.length === 1 && er.hide[0].length === 2 && er.hidden === 1, J(er));
+  await tapAt(500, 729);
+  er = await erased();
+  check(`${tag}: Fenster: ein zweiter Tipp holt das Stück zurück`, er.hide.length === 0 && er.hidden === 0, J(er));
+  await s.ev("const p=r.host.plan3dEdit; const h=p.p3.pickAt(p.model(), 500, 729, 6); p._edit((m) => { m.hide = p.p3.toggleHide(m.hide, p.geo(), h.index, true); }); return 1");
+  const was = await erased();
+  await tapAt(500, 729);
+  er = await erased();
+  check(`${tag}: Fenster: ein Tipp auf einen ganz ausgeblendeten Zug holt den ganzen Zug zurück`, was.hidden > 10 && er.hide.length === 0 && er.hidden === 0, J([was, er]));
   await pickTool("draw");
   await tapAt(740, 304);
   await tapAt(742, 458);
@@ -1658,6 +1691,20 @@ for (const mobile of [false, true]) {
     await s.tap('[data-p3="kind"][data-v="wardrobe"]');
     const f4 = await s.ev("const p=r.host.plan3dEdit; const M=p.model(); const o=M.openings[p.sel.i]; const b=p.p3.boxes(M, p.draft.h||p.p3.WALL_H_DEFAULT); const w=Math.max(...b.filter((x)=>!x[8] && p.p3.isDecor(x[6]) && x[6]!=='frame').map((x)=>x[5])); return { kind:o.kind, b:[o.x0,o.y0,o.x1,o.y1], top:w, wall:p.p3.heights(M, p.draft.h||p.p3.WALL_H_DEFAULT).wall }");
     check(`${tag}: Fenster: aus dem Sofa wird ein Schrank in derselben Grösse, in 3D unter der Decke`, f4.kind === "wardrobe" && J(f4.b) === J(f3.b) && f4.top < f4.wall && f4.top > f4.wall * 0.7, J(f4));
+    // Eigene Höhe (2.31.0, Wunsch des Nutzers 2026-12-17): beim Schrank "Höhe" mit "Standard | Eigene"; "Eigene" setzt die Standardhöhe als eigenen Wert,
+    // die Zahl ändert ihn, "Standard" nimmt ihn weg; in 3D so hoch, wie eingestellt
+    const fh = () => s.ev("const p=r.host.plan3dEdit; const M=p.model(); const o=M.openings[p.sel.i]; const b=p.p3.boxes(M, p.draft.h||p.p3.WALL_H_DEFAULT); const top=Math.max(...b.filter((x)=>!x[8] && p.p3.isDecor(x[6]) && x[6]!=='frame').map((x)=>x[5])); return { row: !!r.querySelector('#ag-pl3d [data-seg=p3fh]'), on: r.querySelector('#ag-pl3d [data-seg=p3fh] .on')?.dataset.v, entry: p.draft.ops[o.manual], m: +(top * M.mpu).toFixed(2) }");
+    let h0 = await fh();
+    check(`${tag}: Fenster: der Schrank bietet "Höhe" mit "Standard" (gewählt) und "Eigene"`, h0.row && h0.on === "std" && h0.entry.length === 5, J(h0));
+    await s.tap('#ag-pl3d [data-p3="fh-mode"][data-v="own"]');
+    h0 = await fh();
+    check(`${tag}: Fenster: "Eigene" setzt die Standardhöhe 2,10 m als eigenen Wert`, h0.on === "own" && h0.entry[5] === 210 && Math.abs(h0.m - 2.1) < 0.011, J(h0));
+    await s.ev("const i=r.querySelector('#ag-pl3d input[type=number][data-p3=fh-val]'); i.value='1.50'; i.dispatchEvent(new Event('input',{bubbles:true})); i.dispatchEvent(new Event('change',{bubbles:true})); return 1");
+    h0 = await fh();
+    check(`${tag}: Fenster: 1,50 m im Zahlfeld macht den Schrank in 3D 1,50 m hoch (ein Schritt für Rückgängig)`, h0.entry[5] === 150 && Math.abs(h0.m - 1.5) < 0.011, J(h0));
+    await s.tap('#ag-pl3d [data-p3="fh-mode"][data-v="std"]');
+    h0 = await fh();
+    check(`${tag}: Fenster: "Standard" nimmt die eigene Höhe wieder weg`, h0.on === "std" && h0.entry.length === 5, J(h0));
     // ----- Fenster bodentief und Balkontür (2.24.0, Wünsche des Nutzers 2026-12-17) -----
     await s.ev(`const p=r.host.plan3dEdit; p.draft=JSON.parse(${J(keep)}); const M=p.model(); p.sel={ type:'opening', i:M.openings.findIndex((o)=>o.kind==='window') }; p.placeKind=null; p.placing=null; p.render(); return 1`);
     const w0 = await s.ev("const p=r.host.plan3dEdit; return { row: !!r.querySelector('#ag-pl3d [data-p3=floorlen]'), on: r.querySelector('#ag-pl3d [data-p3=floorlen]')?.getAttribute('aria-checked'), tab: r.querySelector('#ag-pl3d [data-seg=p3kind] .on')?.dataset.v }");

@@ -7,6 +7,16 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.31.0] - 2026-12-17
+
+### Added
+
+- **Own height for wardrobe, chest of drawers, sideboard and fridge** (wish of the user): a selected piece of these kinds shows "Height" with "Standard" (wardrobe 2.10 m, chest of drawers 0.87 m, sideboard 0.77 m, fridge 1.85 m) or "Own" with a slider and a number from 0.30 m up to the wall height. In 3D the piece is built to that height: a taller chest of drawers gets more drawers, a fridge under 1.2 m one door. The height stays when you move, resize or turn the piece; changing the kind starts again at "Standard".
+
+### Changed
+
+- **"Remove" with a tap removes only the wall piece** (report of the user: "too much is still deleted"): a tap with "Remove" now hides only the tapped piece, like "Select" selects it; tap again to bring it back. A run hidden as a whole (also from earlier versions) comes back as a whole with a tap. To remove only part of a long piece, drag a rectangle over it.
+
 ## [2.30.0] - 2026-12-17
 
 Includes the changes from 2.29.1.
@@ -4572,6 +4582,7 @@ First pre-release: the alarm core with Apple HomeKit support. The graphical setu
 - **Restart:** state, delays and alarm continue after a restart or when the options change. An entry delay that ran out during the restart becomes an alarm. A sensor that comes back from "unavailable" as open does not trigger.
 - **Languages:** English and German.
 
+[2.31.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.31.0
 [2.30.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.30.0
 [2.29.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.29.0
 [2.27.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.27.0

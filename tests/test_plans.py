@@ -2149,3 +2149,23 @@ def test_floor_length_windows_balcony_doors_and_more_furniture_of_2_24_are_kept(
     for bad in ({"on": True, "kinds": [[10, 10, "sideboard"]]}, {"on": True, "kinds": [[10, 10, "french"]]}, {"on": True, "ops": [[100, 30, 190, 38, "wc"]]}):
         with pytest.raises(pl.PlanError):
             pl.validate_floors([floor(model=bad)], {})
+
+
+def test_furniture_height_of_2_31_is_kept_only_for_the_tall_kinds() -> None:
+    """2.31.0 (Wunsch des Nutzers 2026-12-17: "Bei Schrank, Kommode, Sideboard, Kühlschrank möchte ich die Höhe definieren können"): ein sechster Wert
+    in `ops` ist die Höhe in cm (30 bis 400), nur bei diesen vier Arten, nur ganze Zahlen."""
+    ops = [[100, 100, 300, 160, "wardrobe", 240], [400, 100, 500, 140, "dresser", 120], [100, 300, 280, 345, "sideboard", 30], [600, 100, 660, 165, "fridge", 400], [700, 100, 760, 165, "fridge"]]
+    model = {"on": True, "ops": ops}
+    got = pl.validate_floors([floor(model=model)], {})
+    assert got[0]["model"] == model and pl.validate_floors(got, {}) == got
+    for bad in ([100, 100, 300, 160, "sofa", 120], [100, 100, 300, 160, "wardrobe", 29], [100, 100, 300, 160, "wardrobe", 401], [100, 100, 300, 160, "wardrobe", 120.5],
+                [100, 100, 300, 160, "wardrobe", "120"], [100, 100, 300, 160, "wardrobe", True], [100, 30, 190, 38, "door", 200], [100, 100, 300, 160, "wardrobe", 120, 1]):
+        with pytest.raises(pl.PlanError):
+            pl.validate_floors([floor(model={"on": True, "ops": [bad]})], {})
+
+
+def test_panel_and_server_agree_on_the_furniture_heights_of_2_31() -> None:
+    source = (Path(pl.__file__).parent / "panel" / "plan3d.js").read_text(encoding="utf-8")
+    listed = re.search(r"export const FURN_H = \[(.*?)\];", source).group(1)
+    assert tuple(re.findall(r'"([a-z]+)"', listed)) == pl.MODEL_FURN_H_KINDS
+    assert tuple(int(v) for v in re.search(r"export const PIECE_H = \[(\d+), (\d+)\];", source).groups()) == pl.MODEL_PIECE_H

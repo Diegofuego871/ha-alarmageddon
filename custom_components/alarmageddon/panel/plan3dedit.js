@@ -338,6 +338,25 @@ export class Plan3dEditUi {
     return `<div class="ag-p3-row"><span class="ag-p3-lab">${t("p3Height")}</span>${seg}</div>${slider}`;
   }
 
+  // Eigene Höhe eines Möbels (2.31.0, Wunsch des Nutzers 2026-12-17): "Standard" (FURN_H_DEF, nie über die Decke) oder "Eigene" mit Regler und Zahl,
+  // von 30 cm bis zur Wandhöhe; gespeichert als sechster Wert des Eintrags in `ops`
+  _furnHeightHtml(op) {
+    const t = (k, v) => esc(this._t(k, v));
+    const own = Number.isInteger(op.hcm);
+    const hi = this._furnHMax();
+    const std = Math.min(this.p3.FURN_H_DEF[op.kind], hi);
+    const val = ((own ? Math.min(op.hcm, hi) : std) / 100).toFixed(2);
+    const seg = `<div class="ag-seg small" role="tablist" data-seg="p3fh"><button role="tab" data-p3="fh-mode" data-v="std" class="${own ? "" : "on"}" aria-selected="${!own}">${ic(KIND_ICON[op.kind], 18)}<span>${t("p3FurnHStd", { h: this._m(std / 100) })}</span></button><button role="tab" data-p3="fh-mode" data-v="own" class="${own ? "on" : ""}" aria-selected="${own}">${ic("height", 18)}<span>${t("p3HOwn")}</span></button></div>`;
+    const slider = own ? `<div class="ag-pl-m3row"><input type="range" class="ag-pl-imgrange" data-p3="fh-val" min="${this.p3.PIECE_H[0] / 100}" max="${hi / 100}" step="0.01" value="${val}" aria-label="${t("p3Height")}">
+      <span class="ag-pl-imgnum"><input type="number" inputmode="decimal" data-p3="fh-val" min="${this.p3.PIECE_H[0] / 100}" max="${hi / 100}" step="0.01" value="${val}" aria-label="${t("p3Height")}"><small aria-hidden="true">m</small></span></div>` : "";
+    return `<div class="ag-p3-row"><span class="ag-p3-lab">${t("p3Height")}</span>${seg}</div>${slider}`;
+  }
+
+  // Höchste eigene Höhe eines Möbels: die Wandhöhe (cm), nie über PIECE_H
+  _furnHMax() {
+    return Math.min(this.p3.PIECE_H[1], this.draft.h || this.p3.WALL_H_DEFAULT);
+  }
+
   // Art eines Stücks oder einer gezeichneten Wand (2026-12-15): Wand oder Block; on = "wall", "block" oder null (gemischt: kein Reiter gewählt)
   _pieceKindHtml(on) {
     const t = (k, v) => esc(this._t(k, v));
@@ -460,7 +479,7 @@ export class Plan3dEditUi {
         <div class="ag-settx"><b>${t("p3FloorLen")}</b><small>${txt(this._t("p3FloorLenHint"))}</small></div></div>` : "";
       // Möbel (2.23.0): Art unter den Möbeln, drehen um 90° oder 180°, löschen
       const fcat = furn ? this._furnCat(`sel:${s.i}`, op.kind) : "living";
-      const furnTabs = `${this._catBar(fcat)}<div class="ag-seg small ag-pl-stack ag-p3-kinds" role="tablist" data-seg="p3kind" data-seg-rows>${this.p3.FURN_CATS[fcat].map((k) => `<button role="tab" data-p3="kind" data-v="${k}" class="${op.kind === k ? "on" : ""}" aria-selected="${op.kind === k}">${ic(KIND_ICON[k], 18)}<span>${t(`pl3dKind_${k}`)}</span></button>`).join("")}</div>
+      const furnTabs = `${this._catBar(fcat)}<div class="ag-seg small ag-pl-stack ag-p3-kinds" role="tablist" data-seg="p3kind" data-seg-rows>${this.p3.FURN_CATS[fcat].map((k) => `<button role="tab" data-p3="kind" data-v="${k}" class="${op.kind === k ? "on" : ""}" aria-selected="${op.kind === k}">${ic(KIND_ICON[k], 18)}<span>${t(`pl3dKind_${k}`)}</span></button>`).join("")}</div>${this.p3.FURN_H.includes(op.kind) ? this._furnHeightHtml(op) : ""}
         <div class="ag-p3-btns"><button class="ag-btn" data-p3="turn" data-v="90">${ic("rotateRight", 18)}${t("p3Turn90")}</button><button class="ag-btn" data-p3="flip" data-v="3">${ic("repeat", 18)}${t("p3Turn180")}</button></div>`;
       inner = `<div class="ag-p3-row ag-p3-title"><b>${ic(KIND_ICON[op.kind], 18)}${t(furn ? `pl3dKind_${op.kind}` : stair ? "pl3dKind_stair" : "p3Opening")}</b><span class="ag-p3-pill" data-p3-part="opsize">${t("p3OpSize", { w: this._m(wl), d: this._m(dp) })}</span></div>
         ${furn ? furnTabs : `<div class="ag-seg small ag-pl-stack ag-p3-kinds" role="tablist" data-seg="p3kind" data-seg-rows>${(manual ? OP_TABS : FOUND_TABS).map(kindTab).join("")}</div>${dir}${full}`}
@@ -2332,14 +2351,21 @@ export class Plan3dEditUi {
       if (!this._eraseOpenings(M, [hit.index])) return;
       this.sel = null;
     } else if (hit?.type === "piece") {
-      const whole = this.p3.chainOf(M, hit.index).length > 1;
-      if (M.pieces[hit.index].hidden) this._edit((m) => this._show(m, [hit.index], whole), false);
-      else {
+      // Seit 2.31.0 (Meldung des Nutzers 2026-12-17: "beim Entfernen von Wandabschnitten wird oft immer noch zu viel gelöscht") blendet ein Tipp nur das
+      // Stück aus, wie "Auswählen" es wählt (2.30.0); bis 2.30.x den ganzen Wandzug. Ein Tipp auf ein ausgeblendetes Stück holt es zurück; war es mit
+      // seinem ganzen Zug ausgeblendet (ein Punkt mit Zug, auch aus früheren Versionen), kommt der Zug zurück
+      const G = this.geo();
+      if (M.pieces[hit.index].hidden) {
+        this._edit((m) => {
+          this._show(m, [hit.index], false);
+          if (this.p3.applyFixes(G, m).pieces[hit.index]?.hidden) this._show(m, [hit.index], true);
+        }, false);
+      } else {
         if ((this.draft.hide || []).length >= LIMIT) {
           this.host._toast(this._t("p3Limit", { n: LIMIT }));
           return;
         }
-        this._edit((m) => { m.hide = this.p3.toggleHide(m.hide, this.geo(), hit.index, whole); }, false);
+        this._edit((m) => { m.hide = this.p3.toggleHide(m.hide, G, hit.index, false); }, false);
       }
       this.sel = null;
     }
@@ -2630,6 +2656,13 @@ export class Plan3dEditUi {
         this._edit((m) => { m.flips = this.p3.setFlip(m.flips, op, n); });
         return true;
       }
+      case "fh-mode": {
+        const op = s?.type === "opening" ? M?.openings[s.i] : null;
+        if (!op || !Number.isInteger(op.manual) || !this.p3.FURN_H.includes(op.kind)) return true;
+        const cm = el.dataset.v === "own" ? Math.min(this.p3.FURN_H_DEF[op.kind], this._furnHMax()) : null;
+        this._edit((m) => { m.ops = this.p3.setOpHeight(m.ops, op.manual, cm); });
+        return true;
+      }
       case "h-mode": {
         const own = el.dataset.v === "own";
         const wallCm = this.draft.h || this.p3.WALL_H_DEFAULT;
@@ -2792,6 +2825,7 @@ export class Plan3dEditUi {
 
   // Höhe mit Regler oder Zahl: sofort sichtbar, ein Schritt für "Rückgängig" erst beim Loslassen (onChange)
   onInput(el) {
+    if (this.active && el.dataset.p3 === "fh-val") return this._furnHeightInput(el);
     if (!this.active || el.dataset.p3 !== "h-val") return false;
     const cm = Math.round(Number(String(el.value).replace(",", ".")) * 100);
     const [lo, hi] = this.p3.PIECE_H;
@@ -2804,8 +2838,22 @@ export class Plan3dEditUi {
     return true;
   }
 
+  // Höhe eines Möbels mit Regler oder Zahl (2.31.0): sofort sichtbar, ein Schritt für "Rückgängig" erst beim Loslassen (onChange)
+  _furnHeightInput(el) {
+    const M = this.model();
+    const op = this.sel?.type === "opening" ? M?.openings[this.sel.i] : null;
+    const cm = Math.round(Number(String(el.value).replace(",", ".")) * 100);
+    if (!op || !Number.isInteger(op.manual) || !Number.isFinite(cm) || cm < this.p3.PIECE_H[0] || cm > this._furnHMax()) return true;
+    if (this._hBefore == null) this._hBefore = json(this.draft);
+    this.draft.ops = this.p3.setOpHeight(this.draft.ops, op.manual, cm);
+    for (const other of this.dlg.querySelectorAll("[data-p3=fh-val]")) if (other !== el) other.value = (cm / 100).toFixed(2);
+    this._drawMap();
+    this._drawPrev(true);
+    return true;
+  }
+
   onChange(el) {
-    if (!this.active || el.dataset.p3 !== "h-val") return false;
+    if (!this.active || (el.dataset.p3 !== "h-val" && el.dataset.p3 !== "fh-val")) return false;
     const before = this._hBefore;
     this._hBefore = null;
     if (before && before !== json(this.draft)) {
