@@ -3077,11 +3077,18 @@ dialog.ag-dlg#ag-plmark { width: min(560px, calc(100vw - 24px)); }
 .ag-pl-m3main:active { cursor: grabbing; }
 .ag-pl-m3main > canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .ag-pl-ed .ag-pl-ctl3d { margin-bottom: 8px; }
-.ag-pl-m3legend { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 8px; font-size: 12px; color: var(--ag-text2); }
-.ag-pl-m3legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; }
+.ag-pl-m3legend { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr)); gap: 10px 18px; padding: 14px 16px; font-size: 14px; color: var(--ag-text); }
+/* Legende im eigenen Fenster (2.30.0): je Zeile ein Symbol in fester Breite, daneben der Text */
+.ag-p3-legrow { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.ag-p3-legrow > span:last-child { min-width: 0; }
+.ag-p3-lgsw { width: 32px; display: inline-flex; justify-content: center; flex: none; }
+.ag-p3-legdlg .ag-chap { margin-top: 14px; }
+.ag-p3-infocard { padding: 14px 16px; }
+.ag-p3-infocard > p { margin: 0; line-height: 1.5; }
+.ag-pl-m3legend i { display: inline-block; width: 14px; height: 14px; border-radius: 3px; vertical-align: -2px; }
 .ag-pl-m3legend i.w { background: var(--ag-primary); }
 /* Symbole der Legende im Fenster "3D-Modell bearbeiten" (2.22.0, Mockup karte-oeffnungen-v1, Variante B) */
-.ag-pl-m3legend .ag-p3-lgs { width: 26px; height: 16px; margin-right: 5px; vertical-align: -4px; flex: none; }
+.ag-pl-m3legend .ag-p3-lgs { width: 32px; height: 20px; vertical-align: -4px; flex: none; }
 /* "Werkzeuge" über der Leiste (2.22.0, Wunsch des Nutzers 2026-12-17) */
 .ag-p3-railbox { align-self: start; display: grid; gap: 6px; }
 .ag-p3-raillab { margin: 0 0 0 4px; font-size: 13px; font-weight: 600; color: var(--ag-text2); }

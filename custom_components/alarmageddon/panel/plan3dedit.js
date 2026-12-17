@@ -252,19 +252,27 @@ export class Plan3dEditUi {
     // Werkzeug: es setzt eine Öffnung wie bisher (placing "op") im Werkzeug "Auswählen"
     const tools = [["select", "move", "p3ToolSelect"], ["draw", "wallDraw", "p3ToolDraw"], ["op", "door", "p3ToolOp"], ["erase", "eraser", "p3ToolErase"], ["crop", "crop", "p3ToolCrop"]];
     const toolOn = (k) => (k === "op" ? this.placing === "op" : this.tool === k && this.placing !== "op");
-    const hint = `<div class="ag-p3-hint${this.tool === "crop" && !this.linking ? " crop" : ""}" role="status">${t(this._hintKey())}</div>`;
+    // Hinweise (seit 2.30.0, Wunsch des Nutzers 2026-12-17: "Text minimieren, in ein Info i verpacken, auch Desktop"): die Anleitung des Werkzeugs steht im
+    // Fenster hinter "i" (_openInfo). Sichtbar bleibt nur, was gerade eine Handlung verlangt (Verknüpfen, Massstab messen), und die Anleitung beim
+    // Zuschneiden (2.6.1: sofort zu sehen, am Handy mit "Zurücksetzen")
+    const prompt = Boolean(this.linking) || this.placing === "scale";
+    const crop = this.tool === "crop" && !this.linking;
+    const hint = prompt || crop ? `<div class="ag-p3-hint${crop ? " crop" : ""}" role="status">${t(this._hintKey())}</div>` : "";
     const spinner = state === "ready" ? "" : state === "error" ? `<div class="ag-pl-note warn">${ic("alert", 18)}<span>${t("pl3dFail")}</span></div>` : `<span class="ag-pl-load ag-p3-wait" aria-hidden="true">${ic("refresh", 22)}</span>`;
     const zoom = `<div class="ag-p3-zoom"><button class="ag-btn ag-iconbtn" data-p3="zoom" data-v="-1" title="${t("plZoomOut")}" aria-label="${t("plZoomOut")}">${ic("minus", 18)}</button>
       <b data-p3-part="zoom">${Math.round(this.view.z * 100)} %</b><button class="ag-btn ag-iconbtn" data-p3="zoom" data-v="1" title="${t("plZoomIn")}" aria-label="${t("plZoomIn")}">${ic("plus", 18)}</button>
-      <button class="ag-btn ag-iconbtn" data-p3="fit" title="${t("p3Fit")}" aria-label="${t("p3Fit")}">${ic("fit", 18)}</button></div>`;
+      <button class="ag-btn ag-iconbtn" data-p3="fit" title="${t("p3Fit")}" aria-label="${t("p3Fit")}">${ic("fit", 18)}</button>
+      <button class="ag-btn ag-iconbtn" data-p3="info" title="${t("p3Info")}" aria-label="${t("p3Info")}">${ic("info", 18)}</button></div>`;
     // Am Handy steht der Hinweis unter der Karte (er deckte sonst ein Drittel davon ab)
     // Am Handy folgt die Höhe der Karte der Form des Modells (_fitHeight); sie steht schon im HTML, sonst sprünge sie bei jedem Zeichnen
     const vpH = this.narrow && this._vpH ? `;height:${this._vpH}px;aspect-ratio:auto;max-height:none` : "";
     const mapBox = this.narrow
-      ? `<div class="ag-p3-vp" data-p3-vp style="--p3h:${f.h}${vpH}"><div data-p3-slot="map"></div>${spinner}</div><div class="ag-p3-underrow">${zoom}</div>${this.tool === "crop" && !this.linking ? this._cropCallout() : `<p class="ag-t2 ag-small ag-p3-under" role="status">${t(this._hintKey())}</p>`}`
+      ? `<div class="ag-p3-vp" data-p3-vp style="--p3h:${f.h}${vpH}"><div data-p3-slot="map"></div>${spinner}</div><div class="ag-p3-underrow">${zoom}</div>${crop ? this._cropCallout() : prompt ? `<p class="ag-t2 ag-small ag-p3-under" role="status">${t(this._hintKey())}</p>` : ""}`
       : `<div class="ag-p3-vp" data-p3-vp style="--p3h:${f.h}"><div data-p3-slot="map"></div>${spinner}${hint}${zoom}</div>`;
     const prevBox = `<div class="ag-p3-prev" data-p3-prev style="aspect-ratio: 1000 / ${f.h}"><div data-p3-slot="prev"></div><span class="ag-p3-tag">${t("p3PrevTag")}</span></div>`;
-    const side = `${this._selHtml(M)}${this._detectHtml(M)}${this._legendHtml()}`;
+    // Die Legende steht seit 2.30.0 (Wunsch des Nutzers 2026-12-17: "Lass die Legende ganz weg oder auch Info i, aber dafür mit mehr Struktur") nicht
+    // mehr unter den Kapiteln, sondern mit dem Hinweis des Werkzeugs in einem eigenen Fenster hinter dem Knopf "i" neben dem Zoom (_openInfo)
+    const side = `${this._selHtml(M)}${this._detectHtml(M)}`;
     // Am Handy das Stockwerk in einer eigenen Zeile (2.17.1, Wunsch des Nutzers 2026-12-14: sonst hing der Punkt am Zeilenende)
     const head = this.narrow ? iconTitle("cube", "on", this._t("p3Open"), f.name) : iconTitle("cube", "on", this._t("p3Title", { floor: f.name }));
     let body;
@@ -492,11 +500,30 @@ export class Plan3dEditUi {
       <div class="ag-p3-btns"><button class="ag-btn" data-p3="reset" ${fixes || this.draft.scale ? "" : "disabled"}>${ic("reset", 18)}${t("pl3dReset")}</button></div></div>`);
   }
 
+  // Legende (seit 2.30.0 ein Fenster mit Kapiteln: Wände, Öffnungen, Treppe und Möbel, Sensoren; je Zeile Symbol und Text). Seit 2.22.0 (Mockup
+  // karte-oeffnungen-v1, Variante B) dieselben Symbole wie auf der Karte; nur feste Werte (LEGEND_SVG, Klassen der Farbfelder)
   _legendHtml() {
     const t = (k) => esc(this._t(k));
-    // Seit 2.22.0 (Mockup karte-oeffnungen-v1, Variante B) dieselben Symbole wie auf der Karte, auch Schiebetür, Garagentor, Treppe und Sensor
     const sym = (k) => `<svg class="ag-p3-lgs" viewBox="0 0 32 20" aria-hidden="true">${LEGEND_SVG[k]}</svg>`;
-    return `<div class="ag-pl-m3legend"><span><i class="w"></i>${t("pl3dKind_wall")}</span><span><i class="o"></i>${t("p3OwnHeight")}</span><span><i class="g"></i>${t("p3DrawnLegend")}</span>${["door", "balcony", "window", "slide", "pass", "garage", "stair", "furn"].map((k) => `<span>${sym(k)}${t(k === "door" ? "p3LegendDoor" : k === "furn" ? "p3LegendFurn" : `pl3dKind_${k}`)}</span>`).join("")}<span>${sym("sensor")}${t("p3LegendSensor")}</span><span><i class="b"></i>${t("pl3dKind_block")}</span><span><i class="h"></i>${t("pl3dHiddenLegend")}</span></div>`;
+    const sw = (c) => `<span class="ag-p3-lgsw" aria-hidden="true"><i class="${c}"></i></span>`;
+    const row = (s, label) => `<div class="ag-p3-legrow">${s}<span>${label}</span></div>`;
+    const card = (rows) => `<div class="ag-card ag-pl-m3legend">${rows.join("")}</div>`;
+    return `${chapter(this._t("p3LegWalls"), card([row(sw("w"), t("pl3dKind_wall")), row(sw("o"), t("p3OwnHeight")), row(sw("g"), t("p3DrawnLegend")), row(sw("b"), t("pl3dKind_block")), row(sw("h"), t("pl3dHiddenLegend"))]))}
+      ${chapter(this._t("p3Openings"), card(["door", "balcony", "window", "slide", "pass", "garage"].map((k) => row(sym(k), t(k === "door" ? "p3LegendDoor" : `pl3dKind_${k}`)))))}
+      ${chapter(this._t("p3LegPlaced"), card([row(sym("stair"), t("pl3dKind_stair")), row(sym("furn"), t("p3LegendFurn"))]))}
+      ${chapter(this._t("p3LegSensors"), card([row(sym("sensor"), t("p3LegendSensor"))]))}`;
+  }
+
+  // Fenster "Hinweise und Legende" (2.30.0): oben die Anleitung des gewählten Werkzeugs (oder des laufenden Schritts), darunter die Legende
+  _openInfo() {
+    const dlg = this.host._root.getElementById("ag-p3legend");
+    if (!dlg) return;
+    const label = { select: "p3ToolSelect", draw: "p3ToolDraw", erase: "p3ToolErase", crop: "p3ToolCrop" };
+    const now = this.linking ? "p3InfoLink" : this.placing === "op" ? "p3ToolOp" : this.placing === "scale" ? "p3ScalePick" : label[this.tool] || "p3ToolSelect";
+    const how = chapter(this._t(now), `<div class="ag-card ag-p3-infocard"><p>${txt(this._t(this._hintKey()))}</p></div>`);
+    this.host._setHtml(dlg, `<div class="ag-dlg-body ag-p3-legdlg">${iconTitle("info", "on", this._t("p3Info"))}${how}${this._legendHtml()}
+      <div class="ag-dlg-btns"><button class="ag-btn primary" data-dlg-x>${ic("check", 18)}${esc(this._t("close"))}</button></div></div>`);
+    if (!dlg.open) dlg.showModal();
   }
 
   // Griffe für die Dicke einer gezeichneten Wand [x0, y0, x1, y1, Dicke(, cm)]: die Mitte jeder Längsseite, mit der Richtung nach aussen (`n`, `side`)
@@ -2482,6 +2509,9 @@ export class Plan3dEditUi {
         this.view.z = clamp(this.view.z * (Number(el.dataset.v) > 0 ? 1.25 : 0.8), ZOOM[0], ZOOM[1]);
         this._paintZoom();
         this._drawMap();
+        return true;
+      case "info":
+        this._openInfo();
         return true;
       case "fit":
         if (!this._fitView(this.model())) this.view = { z: 1, cx: 500, cy: (this.floor()?.h || 750) / 2 };

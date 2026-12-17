@@ -20,6 +20,7 @@ Enthält die Änderungen aus 2.29.1.
 - **"Durchsichtig" und die Wände sind zwei Einstellungen** (Wunsch des Nutzers): unter der 3D-Ansicht wählt "Wände" jetzt "Hoch" oder "Niedrig", daneben macht der Schalter "Durchsichtig" vorne durchsichtig, bei hohen wie bei niedrigen Wänden. Die bisherige Wahl wird übernommen ("Vorne durchsichtig" wird hoch und durchsichtig, "Ganz" hoch, "Niedrig" niedrig).
 - **Möbel werden durchsichtig, wo sie im Weg stehen** (Wunsch des Nutzers): mit "Durchsichtig" wird ein Möbel vorne als Ganzes durchsichtig, wenn es beim aktuellen Winkel den Blick verdeckt. Steil von oben nur hohe (Schrank, Küche mit Oberschränken, Dusche), flach auch niedrigere; niedrige wie Stühle bleiben beim üblichen Winkel ganz.
 - **Esstisch:** die sechs Stühle stehen immer an den langen Kanten, auch wenn der Esstisch tiefer als breit gezogen wird.
+- **Weniger Text in "3D-Modell bearbeiten"** (Wunsch des Nutzers: "Text minimieren, in ein Info i verpacken, auch Desktop"): die Anleitung des Werkzeugs und die Legende stehen nicht mehr auf und unter der Karte; der Knopf "i" in der Zoomleiste öffnet das Fenster "Hinweise und Legende" mit der Anleitung des gewählten Werkzeugs und der Legende in Kapiteln (Wände, Öffnungen, Treppe und Möbel, Sensoren). Nur Verknüpfen, Messen und Zuschneiden zeigen ihre Anleitung weiter sofort.
 
 ## [2.29.1] - 2026-12-17
 

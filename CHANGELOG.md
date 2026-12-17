@@ -20,6 +20,7 @@ Includes the changes from 2.29.1.
 - **"See-through" and walls are two settings** (wish of the user): below the 3D view "Walls" now chooses "High" or "Low", and next to it the switch "See-through" makes things in front of the view see-through, with high or low walls alike. Your previous choice is taken over ("See-through front" becomes high and see-through, "Full" high, "Low" low).
 - **Furniture becomes see-through where it is in the way** (wish of the user): with "See-through" a piece of furniture in front becomes see-through as a whole when it hides the view at the current angle. From steeply above only tall pieces (wardrobe, kitchen with wall cabinets, shower), from a flat angle also lower ones; low pieces like chairs stay solid at the usual angle.
 - **Dining table:** the six chairs always stand on the long edges, also when the dining table is dragged deeper than wide.
+- **Less text in "Edit 3D model"** (wish of the user: "minimise the text, put it behind an info i, also on the computer"): the instructions of the tool and the legend no longer stand on and below the map; the button "i" in the zoom bar opens the window "Tips and legend" with the instructions of the chosen tool and the legend in chapters (walls, openings, stairs and furniture, sensors). Only linking, measuring and cropping still show their instructions right away.
 
 ## [2.29.1] - 2026-12-17
 

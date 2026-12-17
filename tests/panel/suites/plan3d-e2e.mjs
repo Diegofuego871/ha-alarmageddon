@@ -1218,7 +1218,7 @@ for (const mobile of [false, true]) {
   await s.tap('#ag-pl3d [data-p3="pkind"][data-v="block"]');
   await s.page.waitForTimeout(300);
   const blk = await s.ev(`const p=r.host.plan3dEdit; const sc=p.scene; return { wall: p.draft.walls?.[0], undo: p.undo.length, h: r.querySelector('#ag-pl3d input[type=number][data-p3=h-val]')?.value, mode: !!r.querySelector('#ag-pl3d [data-p3=h-mode]'),
-    on: r.querySelector('#ag-pl3d [data-p3="pkind"][data-v="block"]')?.classList.contains('on'), kinds: sc?.ok ? (p.sel=null, p._drawPrev(true), [...new Set(sc.boxes.map((b)=>b.kind))]) : 'ohne WebGL', legend: !!r.querySelector('#ag-pl3d .ag-pl-m3legend i.b') }`);
+    on: r.querySelector('#ag-pl3d [data-p3="pkind"][data-v="block"]')?.classList.contains('on'), kinds: sc?.ok ? (p.sel=null, p._drawPrev(true), [...new Set(sc.boxes.map((b)=>b.kind))]) : 'ohne WebGL', legend: (p._openInfo(), !!r.querySelector('#ag-p3legend[open] .ag-pl-m3legend i.b') && (r.getElementById('ag-p3legend').close(), true)) }`);
   check(`${tag}: Fenster: "Block" macht die Wand zum Block (90 cm, Dicke 150 bleibt), Höhe als Regler ohne "Raumhöhe", in 3D als Block, Legende`,
     J(blk.wall) === J([100, 100, 400, 100, 150, 90, "block"]) && blk.h === "0.90" && !blk.mode && blk.on && (blk.kinds === "ohne WebGL" || blk.kinds.includes("block")) && blk.legend, J(blk));
   // Dicke ziehen bis 200 (bis dahin 40)
@@ -1306,7 +1306,7 @@ for (const mobile of [false, true]) {
   const wallAt = await s.ev("const M=r.host.plan3dEdit.model(); const q=M.pieces.filter((x)=>x.x1-x.x0>200&&x.y1-x.y0<30)[0]; return [q.x0, q.y0, q.x1, q.y1]");
   const wy = (wallAt[1] + wallAt[3]) / 2;
   await s.tap('#ag-pl3d [data-p3="tool"][data-v="op"]');
-  check(`${tag}: das Werkzeug "Öffnung einsetzen" (seit 2.17.0 in der Leiste, vorher Knopf in der Karte "Auswahl") schaltet den Modus ein, der Hinweis sagt, was zu tun ist`, await s.ev("const p=r.host.plan3dEdit; return p.placing==='op' && /Wand/.test((r.querySelector('#ag-pl3d .ag-p3-hint, #ag-pl3d .ag-p3-under')||{}).textContent||'')"));
+  check(`${tag}: das Werkzeug "Öffnung einsetzen" (seit 2.17.0 in der Leiste, vorher Knopf in der Karte "Auswahl") schaltet den Modus ein, der Hinweis sagt, was zu tun ist`, await s.ev("const p=r.host.plan3dEdit; return p.placing==='op' && /Wand/.test((r.querySelector('#ag-pl3d [data-p3-part=sel]')||{}).textContent||'')"));
   await dragAt(wallAt[0] + 60, wy, wallAt[0] + 150, wy);
   let o9 = await s.ev("const p=r.host.plan3dEdit; const M=p.model(); return { ops:p.draft.ops||[], sel:p.sel, undo:p.undo.length, placing:p.placing, kind: p.sel&&M.openings[p.sel.i]?.kind, manual: p.sel&&M.openings[p.sel.i]?.manual }");
   check(`${tag}: Ziehen entlang der Wand setzt eine Tür quer über die Wand (mindestens 6 Einheiten dick, ganze Zahlen, ein Schritt), sie ist gewählt`, o9.ops.length === 1 && Math.abs(o9.ops[0][0] - (wallAt[0] + 60)) < 8 && Math.abs(o9.ops[0][2] - (wallAt[0] + 150)) < 8 && o9.ops[0][1] <= wallAt[1] && o9.ops[0][3] >= wallAt[3] && o9.ops[0][3] - o9.ops[0][1] >= 6 && o9.ops[0][3] - o9.ops[0][1] <= 30 && o9.ops[0][4] === "door" && o9.ops[0].slice(0, 4).every(Number.isInteger) && o9.undo === 1 && !o9.placing && o9.sel?.type === "opening" && o9.manual === 0, J([o9, wallAt]));
@@ -1439,9 +1439,12 @@ for (const mobile of [false, true]) {
   // ----- 2.11.0: Hinweis nie auf den Wänden, kleine 3D-Vorschau am Handy, Drehung zur Auswahl, Hinweise zur Erkennung -----
   await s.ev("const p=r.host.plan3dEdit; p.draft=JSON.parse(p.base); p.undo=[]; p.redo=[]; p.sel=null; p.tool='select'; p.pane='map'; p.render(); return 1");
   await s.page.waitForTimeout(300);
+  // Seit 2.30.0 (Wunsch des Nutzers 2026-12-17: "Text minimieren, in ein Info i verpacken, auch Desktop") steht die Anleitung der Werkzeuge nicht mehr
+  // auf oder unter der Karte, sondern im Fenster hinter "i" in der Zoomleiste
+  const hd = await s.ev("const out={}; const p=r.host.plan3dEdit; for (const k of ['select','draw','erase']) { p.tool=k; p.render(); out[k]=!!r.querySelector('#ag-pl3d .ag-p3-hint, #ag-pl3d .ag-p3-under'); } p.tool='select'; p.render(); return { out, info: !!r.querySelector('#ag-pl3d .ag-p3-zoom [data-p3=info]') }");
+  check(`${tag}: keine Anleitung auf oder unter der Karte (Auswählen, Zeichnen, Entfernen), dafür "i" in der Zoomleiste`, !Object.values(hd.out).some(Boolean) && hd.info, J(hd));
   if (!mobile) {
-    const hp = await s.ev("const h=r.querySelector('#ag-pl3d .ag-p3-hint').getBoundingClientRect(), v=r.querySelector('#ag-pl3d [data-p3-vp]').getBoundingClientRect(), z=r.querySelector('#ag-pl3d .ag-p3-zoom').getBoundingClientRect(); return { low: h.top > v.top + v.height * 0.6, in: h.right <= v.right && h.bottom <= v.bottom, free: h.left >= z.right - 1 }");
-    check(`${tag}: der Hinweis steht bei jedem Werkzeug unten rechts auf der Karte (nie oben auf den Wänden), neben der Zoomleiste`, hp.low && hp.in && hp.free, J(hp));
+    // (bis 2.29.x stand der Hinweis unten rechts auf der Karte)
   } else {
     // 2.12.1 (Wunsch des Nutzers 2026-12-12): keine kleine 3D-Vorschau mehr neben der Zoomleiste, der Reiter "3D" oben genügt
     const mini = await s.ev("const z=r.querySelector('#ag-pl3d .ag-p3-underrow .ag-p3-zoom'); const tb=r.querySelector('#ag-pl3d .ag-p3-tbar').getBoundingClientRect(); const b=z&&z.getBoundingClientRect(); return { mini: !!r.querySelector('#ag-pl3d .ag-p3-mini'), zoom: !!z, visible: !!b && b.bottom <= tb.top + 1 }");
@@ -1551,8 +1554,18 @@ for (const mobile of [false, true]) {
     await pickTool("select");
     const lab = await s.ev("const l=r.querySelector('#ag-pl3d .ag-p3-raillab'); return l ? l.textContent.trim() : null");
     check(`${tag}: Fenster: über der Werkzeugleiste steht "Werkzeuge" (am Handy stehen die Werkzeuge unten mit Namen)`, mobile ? lab === null : lab === "Werkzeuge", J(lab));
-    const lg = await s.ev("return [...r.querySelectorAll('#ag-pl3d .ag-pl-m3legend span')].filter((x)=>x.querySelector('svg.ag-p3-lgs')).map((x)=>x.textContent.trim())");
-    check(`${tag}: Fenster: die Legende zeigt die Symbole der Karte, auch Schiebetür, Garagentor, Treppe und Sensor`, lg.length === 9 && lg.includes("Balkontür") && lg.includes("Möbel") && lg.includes("Treppe") && lg.includes("Schiebetür") && lg.includes("Garagentor") && lg.includes("Sensor, gehört zur Öffnung") && lg.some((x) => /^Tür \(Bogen/.test(x)), J(lg));
+    // Legende (seit 2.30.0, Wunsch des Nutzers 2026-12-17: "Lass die Legende ganz weg oder auch Info i, aber dafür mit mehr Struktur"): nicht mehr unter
+    // den Kapiteln, sondern hinter dem Knopf "i" neben dem Zoom, in einem Fenster mit Kapiteln
+    const inSide = await s.ev("return !!r.querySelector('#ag-pl3d .ag-pl-m3legend')");
+    await s.ev("r.querySelector('#ag-pl3d [data-p3=info]').scrollIntoView({block:'center'}); return 1");
+    await s.tap('#ag-pl3d [data-p3="info"]');
+    await s.waitFor("return !!r.querySelector('#ag-p3legend[open]')", 3000);
+    const lg = await s.ev("const d=r.getElementById('ag-p3legend'); return { title: d.querySelector('h3.ag-ttl')?.textContent.trim(), chaps: [...d.querySelectorAll('.ag-chap-t')].map((x)=>x.textContent.trim()), how: d.querySelector('.ag-p3-infocard')?.textContent.trim() || '', rows: [...d.querySelectorAll('.ag-p3-legrow')].map((x)=>[x.textContent.trim(), !!x.querySelector('svg.ag-p3-lgs, .ag-p3-lgsw i')]), inside: (() => { const b=d.getBoundingClientRect(); return [...d.querySelectorAll('.ag-p3-legrow')].every((x)=>{ const q=x.getBoundingClientRect(); return q.left >= b.left - 1 && q.right <= b.right + 1; }); })() }");
+    const names = lg.rows.map((x) => x[0]);
+    check(`${tag}: Fenster: keine Legende mehr unter den Kapiteln; "i" neben dem Zoom öffnet "Hinweise und Legende": die Anleitung des Werkzeugs, dann Wände, Öffnungen, Treppe und Möbel, Sensoren, je Zeile mit Symbol`, !inSide && lg.title === "Hinweise und Legende" && J(lg.chaps) === J(["Auswählen", "Wände", "Öffnungen", "Treppe und Möbel", "Sensoren"]) && /antippen/.test(lg.how) && lg.rows.length === 14 && lg.rows.every((x) => x[1]) && lg.inside
+      && ["Balkontür", "Möbel", "Treppe", "Schiebetür", "Garagentor", "Sensor, gehört zur Öffnung", "Block", "Ausgeblendet"].every((x) => names.includes(x)) && names.some((x) => /^Tür \(Bogen/.test(x)), J(lg));
+    await s.tap('#ag-p3legend .ag-dlg-btns [data-dlg-x]');
+    check(`${tag}: Fenster: "Schliessen" schliesst die Legende, das Fenster "3D-Modell bearbeiten" bleibt offen`, await s.waitFor("return !r.querySelector('#ag-p3legend[open]') && !!r.querySelector('#ag-pl3d[open]')", 3000));
     // Erkannte Tür verschieben: in der Mitte ansetzen und entlang der Wand ziehen
     const d0 = await s.ev("const p=r.host.plan3dEdit; const M=p.model(); const i=M.openings.findIndex((o)=>o.kind==='door' && !Number.isInteger(o.manual)); const o=M.openings[i]; const h=p.p3.hingeOf(o); return { i, b:[o.x0,o.y0,o.x1,o.y1], horiz:o.horiz, h:[h.ux,h.uy,h.nx,h.ny] }");
     const cx = (d0.b[0] + d0.b[2]) / 2, cy = (d0.b[1] + d0.b[3]) / 2;
