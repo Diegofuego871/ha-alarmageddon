@@ -318,7 +318,7 @@ export class Plan3dEditUi {
     // "Speichern" (2.20.0): speichert den Plan mit den Änderungen hier, das Fenster bleibt offen; frei, sobald hier oder im Plan-Editor etwas offen ist
     const pending = this.dirty() || this.host.planEdit.dirty();
     return `${left}${undo}<span class="ag-grow"></span><span class="ag-pl-fbtns"><button class="ag-btn" data-p3="save" title="${t("save")}" aria-label="${t("save")}" ${pending && !this.saving && !this.host.planEdit.conflict ? "" : "disabled"}>${ic("floppy", 18)}${this.narrow ? "" : t("save")}</button>
-      <button class="ag-btn" data-p3="cancel">${t(this.dirty() ? "cancel" : "close")}</button>
+      <button class="ag-btn" data-p3="cancel">${ic("close", 18)}${t(this.dirty() ? "cancel" : "close")}</button>
       <button class="ag-btn primary" data-p3="apply" ${this.dirty() ? "" : "disabled"}>${ic("check", 18)}${t("p3Apply")}</button></span>`;
   }
 
@@ -374,7 +374,7 @@ export class Plan3dEditUi {
       inner = `<div class="ag-p3-row ag-p3-title"><b>${ic("height", 18)}${t("p3ScaleTitle")}</b></div>
         <p class="ag-t2 ag-small">${t("p3ScaleAsk")}</p>
         <div class="ag-p3-row"><span class="ag-num"><input type="number" min="0.1" max="100" step="0.01" inputmode="decimal" data-p3="scale-m" value="${guess.toFixed(2)}" aria-label="${t("p3ScaleTitle")}"><span class="ag-t2">m</span></span></div>
-        <div class="ag-p3-btns"><button class="ag-btn" data-p3="scale-cancel">${t("cancel")}</button><button class="ag-btn primary" data-p3="scale-apply">${ic("check", 18)}${t("apply")}</button></div>`;
+        <div class="ag-p3-btns"><button class="ag-btn" data-p3="scale-cancel">${ic("close", 18)}${t("cancel")}</button><button class="ag-btn primary" data-p3="scale-apply">${ic("check", 18)}${t("apply")}</button></div>`;
     } else if (M && this.placing === "op") {
       // Was einsetzen (2.22.0: Öffnung in der Wand oder Treppe; seit 2.23.0, Wunsch des Nutzers 2026-12-17, darüber die Möbel). Zwei Leisten, ein
       // gewählter Reiter in einer von beiden; die andere zeigt keine Kapsel
@@ -519,7 +519,7 @@ export class Plan3dEditUi {
     const now = this.linking ? "p3InfoLink" : this.placing === "op" ? "p3ToolOp" : this.placing === "scale" ? "p3ScalePick" : label[this.tool] || "p3ToolSelect";
     const how = chapter(this._t(now), `<div class="ag-card ag-p3-infocard"><p>${txt(this._t(this._hintKey()))}</p></div>`);
     this.host._setHtml(dlg, `<div class="ag-dlg-body ag-p3-legdlg">${iconTitle("info", "on", this._t("p3Info"))}${how}${this._legendHtml()}
-      <div class="ag-dlg-btns"><button class="ag-btn primary" data-dlg-x>${ic("check", 18)}${esc(this._t("close"))}</button></div></div>`);
+      <div class="ag-dlg-btns"><button class="ag-btn primary" data-dlg-x>${ic("close", 18)}${esc(this._t("close"))}</button></div></div>`);
     if (!dlg.open) dlg.showModal();
   }
 

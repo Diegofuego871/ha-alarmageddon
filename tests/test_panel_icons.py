@@ -81,3 +81,22 @@ def test_every_save_button_shows_the_floppy() -> None:
     # Alle Stellen von heute (Aktionen, Überwachung, Sensoren, Voreinstellungen, Anzeigename, Meldungen, Anlage, Codes, Umbenennen eines Tons,
     # Ton hochladen, Routinen, HealthCheck, Empfängergruppen zweimal, Plan-Editor): fehlt eine, hat sich der Aufbau geändert
     assert len(found) >= 15, found
+
+
+def test_every_cancel_and_close_button_shows_the_x() -> None:
+    """Jeder Knopf "Abbrechen" oder "Schliessen" trägt das X (seit 2.30.0, Wunsch und Entscheid des Nutzers 2026-12-17, Mockup `knopf-abbrechen-v1`,
+    Variante A: "x für beide"), dasselbe Zeichen wie das runde X oben rechts in jedem Fenster. Ausgenommen sind die Rückfragen (dort trägt der zweite
+    Knopf meist auch kein Symbol): `data-c="no"` und `data-wz="ask-close"`."""
+    button = re.compile(r"<button\b(?:(?!</button>).)*?</button>", re.S)
+    found = []
+    for path in sorted(PANEL.glob("*.js")):
+        if path.name == "strings.js":
+            continue
+        for match in button.finditer(path.read_text(encoding="utf-8")):
+            html = match.group(0)
+            if not re.search(r'_?t\((?:[^)]*\? )?"(cancel|close)"', html) or 'data-c="no"' in html or 'data-wz="ask-close"' in html:
+                continue
+            found.append((path.name, html[:80]))
+            assert "close" in _icons(html), (path.name, html[:200])
+    # Alle Stellen von heute (Konfiguration, Fenster der Listen, Formulare, Plan-Editor, 3D-Fenster, Wiedergabe): fehlt eine, hat sich der Aufbau geändert
+    assert len(found) >= 50, len(found)

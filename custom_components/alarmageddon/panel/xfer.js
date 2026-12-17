@@ -161,7 +161,7 @@ export class XferUi {
       <div class="ag-xf-what"><span class="ag-wf-icon k-${f}">${ic(a.xfIcon(step), 20)}</span><span><b>${esc(a.xfName(step))}</b><small>${txt(now)}</small></span></div>
       ${tabs}<div class="ag-xf-scroll"><div class="ag-xf-tree">${this._tree(f)}</div>${note}</div>
       <div class="ag-xf-foot"><div class="ag-xf-target">${targetText}<small>${txt(this._t("xfEffect"))}</small></div>
-        <div class="ag-xf-btns"><button type="button" class="ag-btn" data-wf="xf-cancel">${esc(this._t("cancel"))}</button>
+        <div class="ag-xf-btns"><button type="button" class="ag-btn" data-wf="xf-cancel">${ic("close", 18)}${esc(this._t("cancel"))}</button>
         <button type="button" class="ag-btn" data-wf="xf-copy" ${target?.copyOk ? "" : "disabled"}>${ic("copy", 18)}${esc(this._t("xfCopy"))}</button>
         <button type="button" class="ag-btn primary" data-wf="xf-move" ${target?.moveOk ? "" : "disabled"}>${ic("fileMove", 18)}${esc(this._t("xfMove"))}</button></div></div></div>`);
     const sc = dlg.querySelector(".ag-xf-scroll");

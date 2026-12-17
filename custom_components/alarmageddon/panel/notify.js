@@ -312,7 +312,7 @@ export class NotifyUi {
     else if (this.saveState === "saved" && !n) status = `<span class="ag-saved">${ic("check", 16)} ${esc(this._t("saved"))}</span>`;
     else if (this.saveState && this.saveState !== "saved") status = `<span class="ag-err">${esc(this.saveState)}</span>`;
     else status = `<span class="ag-t2">${esc(n === 0 ? this._t("noChanges") : n === 1 ? this._t("change") : this._t("changes", { count: n }))}</span>`;
-    h._setHtml(foot, `${status}<span class="ag-grow"></span><button class="ag-btn" data-nt="cancel" ${n ? "" : "disabled"}>${esc(this._t("cancel"))}</button>
+    h._setHtml(foot, `${status}<span class="ag-grow"></span><button class="ag-btn" data-nt="cancel" ${n ? "" : "disabled"}>${ic("close", 18)}${esc(this._t("cancel"))}</button>
       <button class="ag-btn primary" data-nt="save" ${n && !bad && !this.saving ? "" : "disabled"}>${ic("floppy", 18)}${esc(this._t("save"))}</button>`);
     // Testmeldungen gehen mit dem gespeicherten Stand hinaus: mit offenen Änderungen gesperrt (auch im Fenster), ausgeschaltete Meldungen immer
     for (const b of [h._view, this._dlg()].flatMap((root) => [...(root?.querySelectorAll('[data-nt="test"]') || [])])) {
@@ -439,7 +439,7 @@ export class NotifyUi {
     }
     this.host._setHtml(dlg, `<div class="ag-dlg-body ag-step-ed ag-ntk-ed"><div class="ag-sys-top"><span class="ag-ntk-icon ${tone}">${ic(ICON_OF[kind], 22)}</span><h3>${esc(name)}</h3></div>${scope}
       ${body}<div class="ag-dlg-err" aria-live="polite">${esc(e.error || "")}</div>
-      <div class="ag-dlg-btns"><button class="ag-btn" data-nt="kind-cancel">${esc(this._t("cancel"))}</button><button class="ag-btn primary" data-nt="kind-apply">${esc(this._t("apply"))}</button></div></div>`);
+      <div class="ag-dlg-btns"><button class="ag-btn" data-nt="kind-cancel">${ic("close", 18)}${esc(this._t("cancel"))}</button><button class="ag-btn primary" data-nt="kind-apply">${esc(this._t("apply"))}</button></div></div>`);
   }
 
   // ----- Ausnahmen einer Wartungsmeldung (1.146.0): Zeile im Fenster der Meldung und das Fenster #ag-ntex mit einer Liste zum Ankreuzen -----
@@ -554,7 +554,7 @@ export class NotifyUi {
       <div class="ag-ntx-search">${searchField("data-nt", "ex-q", e.q, this._t("search"), this._t("clearSearch"))}</div>
       <div class="ag-tools ag-pick-chips ag-ntx-chips">${this._exChips()}</div>
       <div class="ag-elist ag-pick-list ag-ntx-list">${this._exListHtml()}</div>
-      <div class="ag-dlg-btns"><button class="ag-btn" data-nt="ex-cancel">${esc(this._t("cancel"))}</button><button class="ag-btn primary" data-nt="ex-apply">${esc(this._t("apply"))}</button></div></div>`);
+      <div class="ag-dlg-btns"><button class="ag-btn" data-nt="ex-cancel">${ic("close", 18)}${esc(this._t("cancel"))}</button><button class="ag-btn primary" data-nt="ex-apply">${esc(this._t("apply"))}</button></div></div>`);
   }
 
   // Nach Tippen, Filtern oder Ankreuzen nur Pillen und Liste neu: das Suchfeld behält den Fokus, die Liste ihre Stelle

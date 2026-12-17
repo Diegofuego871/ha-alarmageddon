@@ -169,7 +169,7 @@ class AlarmageddonCardBase extends HTMLElement {
     dlg.innerHTML = `<form class="ag-dlg-body" data-form="code"><h3>${esc(this._t("codeTitle"))}</h3><div class="ag-t2">${esc(title)}</div>
       <input class="ag-code" type="password" inputmode="numeric" autocomplete="one-time-code" aria-label="${esc(this._t("codeLabel"))}" required>
       <div class="ag-dlg-err" aria-live="polite"></div>
-      <div class="ag-dlg-btns"><button type="button" class="ag-btn" data-act="close-code">${esc(this._t("cancel"))}</button><button class="ag-btn primary" type="submit">${esc(this._t("ok"))}</button></div></form>`;
+      <div class="ag-dlg-btns"><button type="button" class="ag-btn" data-act="close-code">${ic("close", 18)}${esc(this._t("cancel"))}</button><button class="ag-btn primary" type="submit">${esc(this._t("ok"))}</button></div></form>`;
     dlg.showModal();
     dlg.querySelector("input").focus();
   }

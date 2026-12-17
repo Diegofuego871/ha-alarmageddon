@@ -1274,7 +1274,7 @@ export class ActionsUi {
     const phase = `<select class="ag-input ag-phasefilter" data-wf="phase" aria-label="${esc(this._t("wfPhaseLabel"))}"><option value="">${esc(this._t("wfPhaseAll"))}</option>${this._phases().map(([key, label]) => `<option value="${key}" ${key === now ? "selected" : ""}>${esc(this._t(label))}</option>`).join("")}</select>`;
     const undo = `<button class="ag-btn ag-undobtn" data-wf="draft-undo" ${this.undoStack.length ? "" : "disabled"} aria-label="${esc(this._t("wfUndo"))}" title="${esc(this._t("wfUndo"))}">${ic("undo", 18)}${this.host.hasAttribute("narrow") ? "" : esc(this._t("wfUndo"))}</button>
       <button class="ag-btn ag-undobtn" data-wf="draft-redo" ${this.redoStack.length ? "" : "disabled"} aria-label="${esc(this._t("wfRedo"))}" title="${esc(this._t("wfRedo"))}"><span style="display:grid;transform:scaleX(-1)">${ic("undo", 18)}</span>${this.host.hasAttribute("narrow") ? "" : esc(this._t("wfRedo"))}</button>`;
-    h._setHtml(foot, `${status}${undo}<span class="ag-grow"></span><span class="ag-footsels">${copy}${phase}</span>${this._testBtnHtml(n > 0)}<span class="ag-footact"><button class="ag-btn" data-wf="cancel" ${n ? "" : "disabled"}>${esc(this._t("cancel"))}</button>
+    h._setHtml(foot, `${status}${undo}<span class="ag-grow"></span><span class="ag-footsels">${copy}${phase}</span>${this._testBtnHtml(n > 0)}<span class="ag-footact"><button class="ag-btn" data-wf="cancel" ${n ? "" : "disabled"}>${ic("close", 18)}${esc(this._t("cancel"))}</button>
       <button class="ag-btn primary" data-wf="save" ${n && !this.saving ? "" : "disabled"}>${ic("floppy", 18)}${esc(this._t("save"))}</button></span>`);
   }
 
@@ -1420,7 +1420,7 @@ export class ActionsUi {
     this.host._setHtml(dlg, `<div class="ag-dlg-body">${iconTitle("plus", "on", this._t("stepPick"))}<div class="ag-kinds">${kinds.map((k) => (k.kind === "healthcheck" && noHc
       ? `<button class="ag-kind ag-kind-off" data-kind="healthcheck" disabled aria-disabled="true"><span class="ag-wf-icon k-${k.kind}">${ic(k.icon, 22)}</span><b>${esc(this._t(k.label))}</b><small>${txt(this._t(k.hint))}</small><em class="ag-kind-note">${esc(this._t("stepHealthcheckOff"))}</em></button>`
       : `<button class="ag-kind" data-wf="kind" data-kind="${k.kind}"><span class="ag-wf-icon k-${k.kind}">${ic(k.icon, 22)}</span><b>${esc(this._t(k.label))}</b><small>${txt(this._t(k.hint))}</small></button>`)).join("")}</div>
-      <div class="ag-dlg-btns"><button class="ag-btn" data-wf="close">${esc(this._t("cancel"))}</button></div></div>`);
+      <div class="ag-dlg-btns"><button class="ag-btn" data-wf="close">${ic("close", 18)}${esc(this._t("cancel"))}</button></div></div>`);
     dlg.showModal();
   }
 
@@ -1949,7 +1949,7 @@ export class ActionsUi {
     else fields = this._customFields(f);
     this.host._setHtml(this._dlg(), `<div class="ag-dlg-body ag-step-ed"><div class="ag-sys-top"><span class="ag-wf-icon k-${k.kind}">${ic(k.icon, 22)}</span><h3>${esc(this._t(k.label))}</h3></div>
       ${fields}<div class="ag-dlg-err" aria-live="polite">${esc(this.edit.error || "")}</div>
-      <div class="ag-dlg-btns"><button class="ag-btn" data-wf="close">${esc(this._t("cancel"))}</button><button class="ag-btn primary" data-wf="apply">${esc(this._t("apply"))}</button></div></div>`);
+      <div class="ag-dlg-btns"><button class="ag-btn" data-wf="close">${ic("close", 18)}${esc(this._t("cancel"))}</button><button class="ag-btn primary" data-wf="apply">${esc(this._t("apply"))}</button></div></div>`);
     if (f.kind === "group" || undoAfter(f)) this.host._placePills?.(); // Kapsel der Reiterleisten "Wie lange wiederholen?" und "Ablauf"
   }
 

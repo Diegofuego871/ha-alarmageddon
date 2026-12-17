@@ -216,7 +216,7 @@ export class GroupsUi {
     // Hinweis (1.101.0, Wunsch des Nutzers 2026-11-29): nur wenn es Gruppen von Home Assistant gibt, unter der Liste
     const tip = this.data.ha.length ? `<p class="ag-t2 ag-small ag-grp-tip">${ic("info", 14)} <span>${esc(t("groupsTip"))}</span></p>` : "";
     return `<div class="ag-dlg-body ag-code-pop"><div class="ag-pop-head">${iconTitle("peopleGroup", TINT, t("groupsTitle"))}${tools}</div>${body}${rows.length ? tip : ""}${this._aboutHtml()}
-      <div class="ag-dlg-btns"><button class="ag-btn" data-grp="list-close">${esc(t("close"))}</button>${rows.length ? add("primary") : ""}</div></div>`;
+      <div class="ag-dlg-btns"><button class="ag-btn" data-grp="list-close">${ic("close", 18)}${esc(t("close"))}</button>${rows.length ? add("primary") : ""}</div></div>`;
   }
 
   open() {
@@ -685,7 +685,7 @@ export class GroupsUi {
         <div class="ag-t2 ag-small">${txt(g.name)} · ${esc(t("groupHaTip"))}</div>
         ${chapter(t("dlTitle"), dlChapter)}${this._aboutHtml()}
         <div class="ag-dlg-err" aria-live="polite"></div>
-        <div class="ag-dlg-btns">${this._expertFoot()}<button type="button" class="ag-btn" data-grp="form-close">${esc(t("cancel"))}</button><button class="ag-btn primary" data-grp="save" ${this._canSave() ? "" : "disabled"}>${ic("floppy", 18)}${esc(t("save"))}</button></div></div>`;
+        <div class="ag-dlg-btns">${this._expertFoot()}<button type="button" class="ag-btn" data-grp="form-close">${ic("close", 18)}${esc(t("cancel"))}</button><button class="ag-btn primary" data-grp="save" ${this._canSave() ? "" : "disabled"}>${ic("floppy", 18)}${esc(t("save"))}</button></div></div>`;
       dlg.showModal();
       return;
     }
@@ -699,7 +699,7 @@ export class GroupsUi {
       ${chapter(t("groupMembers"), `<div class="ag-grp-members">${this._membersHtml()}</div>`, t("groupMembersHint"))}
       ${chapter(t("dlTitle"), dlChapter)}${this._aboutHtml()}
       <div class="ag-dlg-err" aria-live="polite"></div>
-      <div class="ag-dlg-btns">${this._expertFoot()}<button type="button" class="ag-btn" data-grp="form-close">${esc(t("cancel"))}</button><button class="ag-btn primary" data-grp="save" ${this._canSave() ? "" : "disabled"}>${ic("floppy", 18)}${esc(t("save"))}</button></div></div>`;
+      <div class="ag-dlg-btns">${this._expertFoot()}<button type="button" class="ag-btn" data-grp="form-close">${ic("close", 18)}${esc(t("cancel"))}</button><button class="ag-btn primary" data-grp="save" ${this._canSave() ? "" : "disabled"}>${ic("floppy", 18)}${esc(t("save"))}</button></div></div>`;
     dlg.showModal();
     this.host.systemUi._focusName(dlg, "name");
   }

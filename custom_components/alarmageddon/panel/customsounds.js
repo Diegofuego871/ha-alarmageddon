@@ -47,7 +47,7 @@ export function uploadHtml(t, host, ui, attr) {
     <div class="ag-pv-note">${ic("info", 14)} ${esc(t("upHint", { formats, seconds: lim.seconds, mb: Math.round(lim.bytes / 1048576) }))}${lim.ffmpeg ? "" : ` ${esc(t("upNoFfmpeg"))}`}</div>
     <div class="ag-dlg-err ag-up-err" aria-live="polite">${esc(ui.error || "")}</div>
     <div class="ag-btnrow"><button type="button" class="ag-btn primary" ${attr("cs-go")} ${ui.busy ? "disabled" : ""}>${ic("floppy", 18)}${esc(t(ui.busy ? "upBusy" : "upGo"))}</button>
-      <button type="button" class="ag-btn" ${attr("cs-cancel")} ${ui.busy ? "disabled" : ""}>${esc(t("cancel"))}</button></div></div>`;
+      <button type="button" class="ag-btn" ${attr("cs-cancel")} ${ui.busy ? "disabled" : ""}>${ic("close", 18)}${esc(t("cancel"))}</button></div></div>`;
 }
 
 // Dateiwahl (1.63.0, Wunsch des Nutzers): ein Knopf im Stil des Panels mit dem Datei-Pfeil (fileIn) statt des Felds des Browsers. Dieses zeigte auf

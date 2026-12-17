@@ -2030,7 +2030,7 @@ export class PlanEditUi {
     return `<div class="ag-dlg-body">${iconTitle("pencil", "on", `${this._t("plMarkTitle")}: ${real}`)}
       ${chapter(this._t("plMarkAlias"), `<label class="ag-pl-field"><input class="ag-input" data-pe="mk-name" maxlength="${this.limits.alias || 80}" value="${esc(f.name)}" placeholder="${esc(real)}" autocomplete="off" aria-label="${t("plMarkAlias")}"><button type="button" class="ag-clear" data-pe="field-clear" data-for="mk-name" aria-label="${t("plClearField")}" title="${t("plClearField")}" ${f.name ? "" : "hidden"}>${ic("close", 16)}</button></label>${problem}`, this._t("plMarkAliasHint"))}
       ${chapter(this._t("plMarkLabel"), `<div class="ag-seg small ag-pl-marklabel ag-pl-stack" role="tablist" data-seg="plmarklabel" aria-label="${t("plMarkLabel")}">${opts.map(([k, label, icon]) => `<button type="button" role="tab" data-pe="mk-label" data-v="${k}" class="${f.label === k ? "on" : ""}" aria-selected="${f.label === k}">${ic(icon, 20)}<span>${t(label)}</span></button>`).join("")}</div>`, this._t("plMarkLabelHint"))}
-      <div class="ag-dlg-btns"><button class="ag-btn" data-pe="mark-cancel">${t("cancel")}</button><button class="ag-btn primary" data-pe="mark-ok">${ic("check", 18)}${t("apply")}</button></div></div>`;
+      <div class="ag-dlg-btns"><button class="ag-btn" data-pe="mark-cancel">${ic("close", 18)}${t("cancel")}</button><button class="ag-btn primary" data-pe="mark-ok">${ic("check", 18)}${t("apply")}</button></div></div>`;
   }
 
   markOk() {
@@ -2576,7 +2576,7 @@ export class PlanEditUi {
     const narrow = this.host.hasAttribute("narrow");
     const undo = `<button class="ag-btn ag-undobtn" data-pe="undo" title="${t("plUndo")}" aria-label="${t("plUndo")}" ${this.undoStack.length ? "" : "disabled"}>${ic("undo", 18)}${narrow ? "" : t("plUndo")}</button>
       <button class="ag-btn ag-undobtn" data-pe="redo" title="${t("plRedo")}" aria-label="${t("plRedo")}" ${this.redoStack.length ? "" : "disabled"}><span style="display:grid;transform:scaleX(-1)">${ic("undo", 18)}</span>${narrow ? "" : t("plRedo")}</button>`;
-    return `${note}${left}${undo}<span class="ag-grow"></span><span class="ag-pl-fbtns"><button class="ag-btn" data-pe="cancel">${t(n ? "cancel" : "close")}</button>
+    return `${note}${left}${undo}<span class="ag-grow"></span><span class="ag-pl-fbtns"><button class="ag-btn" data-pe="cancel">${ic("close", 18)}${t(n ? "cancel" : "close")}</button>
       <button class="ag-btn primary" data-pe="save" ${n && !this.busy && !this.conflict ? "" : "disabled"}>${ic("floppy", 18)}${t("save")}</button></span>`;
   }
 
@@ -2716,14 +2716,14 @@ export class PlanEditUi {
       const done = this._redrawName() ? "apply" : "plCreate";
       parts.push(`<div class="ag-card ag-pl-box"><div class="ag-pl-boxhead"><span class="ag-oav on" aria-hidden="true">${ic(d.rect ? "rect" : "poly", 20)}</span><b>${this._redrawName() ? t("plRedrawTitle", { name: this._redrawName() }) : t("plNewShape")}</b></div>
         <div class="ag-pl-note">${ic("crosshairs", 18)}<span>${t(d.rect ? "plRectHint" : "plDrawHint", { done: this._t(done) })}</span></div>
-        <div class="ag-pl-btns"><button class="ag-btn" data-pe="draw-back" ${n ? "" : "disabled"}>${ic("undo", 18)}${t("plPointBack")}</button><button class="ag-btn" data-pe="draw-cancel">${t(this._redrawName() ? "cancel" : "plCancelDraw")}</button>
+        <div class="ag-pl-btns"><button class="ag-btn" data-pe="draw-back" ${n ? "" : "disabled"}>${ic("undo", 18)}${t("plPointBack")}</button><button class="ag-btn" data-pe="draw-cancel">${ic("close", 18)}${t(this._redrawName() ? "cancel" : "plCancelDraw")}</button>
         <button class="ag-btn primary" data-pe="draw-done" ${this._canFinish() ? "" : "disabled"}>${ic("floppy", 18)}${t(done)}</button></div></div>`);
       parts.push(this._padCard(true));
       return parts.join("");
     }
     if (this._redrawName()) {
       parts.push(`<div class="ag-card ag-pl-box" data-pe-part="redraw"><div class="ag-pl-boxhead"><span class="ag-oav on" aria-hidden="true">${ic("poly", 20)}</span><b>${t("plRedrawTitle", { name: this._redrawName() })}</b></div>
-        <div class="ag-pl-note">${ic("crosshairs", 18)}<span>${t("plRedrawHint")}</span></div><div class="ag-pl-btns"><button class="ag-btn" data-pe="draw-cancel">${t("cancel")}</button></div></div>`);
+        <div class="ag-pl-note">${ic("crosshairs", 18)}<span>${t("plRedrawHint")}</span></div><div class="ag-pl-btns"><button class="ag-btn" data-pe="draw-cancel">${ic("close", 18)}${t("cancel")}</button></div></div>`);
     }
     if (this.pick) parts.push(`<div class="ag-pl-note">${ic("info", 18)}<span>${t("plPickHint", { name: this._name(this.pick) })}</span></div>`);
     if (this.sel?.kind === "mark") {
@@ -3169,7 +3169,7 @@ export class PlanEditUi {
       ${chapter(this._t("plFloorIcon"), `<div class="ag-pl-icons" role="radiogroup" aria-label="${t("plFloorIcon")}">${["", ...FLOOR_ICONS].map((k) => `<button type="button" class="ag-iconbtn ag-pl-round ${f.icon === k ? "on" : ""}" role="radio" aria-checked="${f.icon === k}" data-pe="fl-icon" data-v="${k}" title="${k ? "" : t("plFloorIconNone")}" aria-label="${k ? esc(k) : t("plFloorIconNone")}">${ic(k || "close", 20)}</button>`).join("")}</div>`, this._t("plFloorIconHint"))}
       ${chapter(this._t("plImage"), drop, this._t("plImageHint"))}
       ${chapter(this._t("plFloorSize"), `<div class="ag-seg small ag-pl-flsize ag-pl-stack" role="tablist" data-seg="plfloorsize" aria-label="${t("plFloorSize")}">${LABEL_SIZES.map((k) => `<button type="button" role="tab" data-pe="fl-size" data-v="${k}" class="${f.size === k ? "on" : ""}" aria-selected="${f.size === k}">${ic(SIZE_ICON[k], 20)}<span>${t(`plLabelSize_${k}`)}</span></button>`).join("")}</div>${this._sizeAllHtml(f)}`, this._t("plFloorSizeHint"))}
-      <div class="ag-dlg-btns"><button class="ag-btn" data-pe="floor-cancel">${t("cancel")}</button><button class="ag-btn primary" data-pe="floor-ok" ${f.busy ? "disabled" : ""}>${ic(adding ? "plus" : "check", 18)}${t(adding ? "plAddBtn" : "apply")}</button></div></div>`;
+      <div class="ag-dlg-btns"><button class="ag-btn" data-pe="floor-cancel">${ic("close", 18)}${t("cancel")}</button><button class="ag-btn primary" data-pe="floor-ok" ${f.busy ? "disabled" : ""}>${ic(adding ? "plus" : "check", 18)}${t(adding ? "plAddBtn" : "apply")}</button></div></div>`;
   }
 
   // Sensoren, die in einem Raum zur Wahl stehen (1.114.0, Entscheid des Nutzers 2026-12-01): die auf diesem Stockwerk gesetzten, alle noch nicht
@@ -3282,7 +3282,7 @@ export class PlanEditUi {
       <div class="ag-pl-roomtop">${mode}${ident}</div>
       ${chapter(this._t(area ? "plAreaSensorsTitle" : "plZoneSensorsTitle"), `${searchField("data-pe", "rm-search", r.q, this._t("plSearch"), this._t("clearSearch"))}<div class="ag-pl-filters ag-pl-roomchips" data-pe-part="roomchips">${this._roomChips()}</div>
         <div class="ag-pl-sensorpick" data-pe-part="roomrows">${this._roomRows()}</div>`, adding ? this._t("plSuggestSensors") : "")}
-      <div class="ag-dlg-btns ag-pl-roombtns">${adding ? "" : `<button class="ag-btn" data-pe="room-redraw" data-id="${esc(this.roomForm.id)}">${ic("poly", 18)}${t("plRedraw")}</button><button class="ag-btn" data-pe="room-del-form">${ic("trash", 18)}${t(area ? "plAreaDelete" : "plZoneDelete")}</button><span class="ag-grow"></span>`}<button class="ag-btn" data-pe="room-cancel">${t("cancel")}</button><button class="ag-btn primary" data-pe="room-ok">${ic(adding ? "plus" : "check", 18)}${t(adding ? "plAddBtn" : "apply")}</button></div></div>`;
+      <div class="ag-dlg-btns ag-pl-roombtns">${adding ? "" : `<button class="ag-btn" data-pe="room-redraw" data-id="${esc(this.roomForm.id)}">${ic("poly", 18)}${t("plRedraw")}</button><button class="ag-btn" data-pe="room-del-form">${ic("trash", 18)}${t(area ? "plAreaDelete" : "plZoneDelete")}</button><span class="ag-grow"></span>`}<button class="ag-btn" data-pe="room-cancel">${ic("close", 18)}${t("cancel")}</button><button class="ag-btn primary" data-pe="room-ok">${ic(adding ? "plus" : "check", 18)}${t(adding ? "plAddBtn" : "apply")}</button></div></div>`;
   }
 
   // ----- Ereignisse; true = erledigt -----

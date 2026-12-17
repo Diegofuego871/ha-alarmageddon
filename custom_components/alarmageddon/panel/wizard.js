@@ -933,7 +933,7 @@ export class WizardUi {
     this.host._setHtml(dlg, `<div class="ag-dlg-body ag-wz-pick">${iconTitle("plus", "ag-tint ag-tint-monitor on", this._t("wzMonPickTitle"))}<div class="ag-t2">${esc(this._t("wzMonPickHint"))}</div>
       <div class="ag-wz-tools">${searchField("data-wz", "mpick-q", p.q, this._t("search"), this._t("clearSearch"))}<div class="ag-wz-chips">${this._monChips(ids, p.f, "mpick-filter")}</div></div>
       <div class="ag-elist ag-wz-plist">${this._pickListHtml()}</div><div class="ag-dlg-err" aria-live="polite">${esc(p.error)}</div>
-      <div class="ag-dlg-btns"><button class="ag-btn" data-wz="mpick-close">${esc(this._t("cancel"))}</button>
+      <div class="ag-dlg-btns"><button class="ag-btn" data-wz="mpick-close">${ic("close", 18)}${esc(this._t("cancel"))}</button>
         <button class="ag-btn primary" data-wz="mpick-add" ${p.sel.size && !this.busy ? "" : "disabled"}>${ic("plus", 18)}<span>${esc(this._t("pickAdd", { count: p.sel.size }))}</span></button></div></div>`);
   }
 

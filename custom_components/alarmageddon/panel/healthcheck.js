@@ -205,7 +205,7 @@ export class HealthCheckUi {
   _foot() {
     const n = this.items.length;
     const add = n ? `<button class="ag-btn primary" data-hc="add" ${n >= this.max ? "disabled" : ""}>${ic("plus", 18)}${esc(this._t("hcAdd"))}</button>` : "";
-    return `<button class="ag-btn" data-hc="close">${esc(this._t("close"))}</button>${add}`;
+    return `<button class="ag-btn" data-hc="close">${ic("close", 18)}${esc(this._t("close"))}</button>${add}`;
   }
 
   // Der Tabellenkopf klebt unter dem klebenden Kopf des Fensters (Titel und Suche), nicht dahinter (Vorgabe: der Tabellenkopf scrollt nie weg)
@@ -356,7 +356,7 @@ export class HealthCheckUi {
         <div class="ag-zline ag-hcpresets" data-hcp="presets">${p.presets}</div>
         <small class="ag-t2 ag-block">${txt(t("hcIntervalHint"))}</small><span data-hcp="err-interval">${p["err-interval"]}</span></div>`)}
       <div class="ag-dlg-err" aria-live="polite">${esc(f.error || "")}</div>
-      <div class="ag-dlg-btns"><button type="button" class="ag-btn" data-hc="f-cancel">${esc(t("cancel"))}</button><button class="ag-btn primary" type="submit" ${f.saving ? "disabled" : ""}>${ic("floppy", 18)}${esc(t("save"))}</button></div></form>`);
+      <div class="ag-dlg-btns"><button type="button" class="ag-btn" data-hc="f-cancel">${ic("close", 18)}${esc(t("cancel"))}</button><button class="ag-btn primary" type="submit" ${f.saving ? "disabled" : ""}>${ic("floppy", 18)}${esc(t("save"))}</button></div></form>`);
   }
 
   // Nur Hinweise, Vorschau und Fehler neu zeichnen, nie das Feld, in dem getippt wird (Cursor und Fokus bleiben). Ein Vorschlag füllt den Zusatz

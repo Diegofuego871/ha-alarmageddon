@@ -1920,7 +1920,7 @@ class AlarmageddonPanel extends HTMLElement {
       <label class="ag-orow ag-rename-ids"><div class="ag-otx"><b>${esc(this._t("renameIds"))}</b><small>${txt(this._t("renameIdsHint"))}</small></div>
         <button type="button" class="ag-toggle" data-act="rename-ids" role="switch" aria-checked="false" aria-label="${esc(this._t("renameIds"))}"></button></label>
       <div class="ag-dlg-err" aria-live="polite"></div>
-      <div class="ag-dlg-btns"><button type="button" class="ag-btn" data-act="close-rename">${esc(this._t("cancel"))}</button><button class="ag-btn primary" type="submit">${esc(this._t("renameSave"))}</button></div></form>`;
+      <div class="ag-dlg-btns"><button type="button" class="ag-btn" data-act="close-rename">${ic("close", 18)}${esc(this._t("cancel"))}</button><button class="ag-btn primary" type="submit">${esc(this._t("renameSave"))}</button></div></form>`;
     dlg.showModal();
     const input = dlg.querySelector("input");
     input.focus();
@@ -1967,7 +1967,7 @@ class AlarmageddonPanel extends HTMLElement {
       <section class="ag-chap"><h3 class="ag-chap-t">${esc(this._t("delConfirmTitle"))}</h3><p class="ag-chap-h">${esc(this._t("delConfirmLabel"))} <b class="ag-delname">${esc(s.title)}</b></p>
         <input class="ag-input" id="ag-del-input" type="text" maxlength="60" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="${esc(this._t("delConfirmPlaceholder"))}" style="width:100%;box-sizing:border-box" aria-label="${esc(this._t("delConfirmTitle"))}"></section>
       <div class="ag-dlg-err" aria-live="polite"></div>
-      <div class="ag-dlg-btns"><button type="button" class="ag-btn" data-act="close-delete">${esc(this._t("cancel"))}</button><button class="ag-btn danger" type="submit" disabled>${ic("trash", 18)}${esc(this._t("delConfirm"))}</button></div></form>`;
+      <div class="ag-dlg-btns"><button type="button" class="ag-btn" data-act="close-delete">${ic("close", 18)}${esc(this._t("cancel"))}</button><button class="ag-btn danger" type="submit" disabled>${ic("trash", 18)}${esc(this._t("delConfirm"))}</button></div></form>`;
     dlg.showModal();
     this._focusEnd(dlg, dlg.querySelector("input"));
   }
@@ -2021,7 +2021,7 @@ class AlarmageddonPanel extends HTMLElement {
       <section class="ag-chap"><h3 class="ag-chap-t">${esc(this._t("delConfirmTitle"))}</h3><p class="ag-chap-h">${esc(this._t("delConfirmLabel"))} <b class="ag-delname">${esc(s.title)}</b></p>
         <input class="ag-input" id="ag-reset-input" type="text" maxlength="60" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="${esc(this._t("delConfirmPlaceholder"))}" style="width:100%;box-sizing:border-box" aria-label="${esc(this._t("delConfirmTitle"))}"></section>
       <div class="ag-dlg-err" aria-live="polite"></div>
-      <div class="ag-dlg-btns"><button type="button" class="ag-btn" data-act="close-reset">${esc(this._t("cancel"))}</button><button class="ag-btn danger" type="submit" disabled>${ic("restore", 18)}${esc(this._t("rsConfirm"))}</button></div></form>`;
+      <div class="ag-dlg-btns"><button type="button" class="ag-btn" data-act="close-reset">${ic("close", 18)}${esc(this._t("cancel"))}</button><button class="ag-btn danger" type="submit" disabled>${ic("restore", 18)}${esc(this._t("rsConfirm"))}</button></div></form>`;
     this._resetPlan(dlg.querySelector("form"));
     dlg.showModal();
     // Wie beim Löschen: erst der Name der Anlage, dann ist der Knopf frei (Wunsch des Nutzers 2026-11-28)
@@ -2138,7 +2138,7 @@ class AlarmageddonPanel extends HTMLElement {
       <div class="ag-addprev" id="ag-addprev" aria-live="polite">${this._addPreviewHtml(null)}</div>
       ${chapter(this._t("accTitle"), accentGrid(this._addAccent = "ha", 'data-act="add-accent"', (k) => this._t(k)))}
       <div class="ag-dlg-err" aria-live="polite"></div>
-      <div class="ag-dlg-btns"><button type="button" class="ag-btn" data-act="close-add">${esc(this._t("cancel"))}</button><button class="ag-btn primary" type="submit" disabled>${ic("plus", 18)}${esc(this._t("addCreate"))}</button></div></form>`;
+      <div class="ag-dlg-btns"><button type="button" class="ag-btn" data-act="close-add">${ic("close", 18)}${esc(this._t("cancel"))}</button><button class="ag-btn primary" type="submit" disabled>${ic("plus", 18)}${esc(this._t("addCreate"))}</button></div></form>`;
     this._addSeq = (this._addSeq || 0) + 1;
     dlg.showModal();
     dlg.querySelector("input").focus({ preventScroll: true }); // kein Runterscrollen beim Fokus (1.73.0)
@@ -2609,7 +2609,7 @@ class AlarmageddonPanel extends HTMLElement {
       ${iconTitle("hand", "ag-tint ag-tint-codes on", this._t("codeTitle"))}<div class="ag-t2">${esc(title)}</div>
       <input class="ag-code" id="ag-code-input" type="password" inputmode="numeric" autocomplete="one-time-code" aria-label="${esc(this._t("codeLabel"))}" required>
       <div class="ag-dlg-err" aria-live="polite"></div>
-      <div class="ag-dlg-btns"><button type="button" class="ag-btn" data-act="close-code">${esc(this._t("cancel"))}</button><button class="ag-btn primary" type="submit">${esc(this._t("ok"))}</button></div></form>`;
+      <div class="ag-dlg-btns"><button type="button" class="ag-btn" data-act="close-code">${ic("close", 18)}${esc(this._t("cancel"))}</button><button class="ag-btn primary" type="submit">${esc(this._t("ok"))}</button></div></form>`;
     dlg.showModal();
     dlg.querySelector("input").focus({ preventScroll: true }); // kein Runterscrollen beim Fokus (1.73.0)
   }

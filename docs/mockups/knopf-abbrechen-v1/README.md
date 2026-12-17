@@ -19,7 +19,7 @@ Varianten:
 - **C: Pfeil zurück für beide.** Liest sich als "zurück, ohne etwas zu tun"; der Pfeil nach links steht im Panel aber auch für Navigation (Sensoransicht,
   Assistent) und wäre dann doppelt belegt.
 
-Umsetzung nach dem Entscheid: an jeder Stelle mit dem Text `t("cancel")` oder `t("close")` als Knopf der Fusszeile, eine Regel wie bei "Speichern trägt
+**Entscheid des Nutzers (2026-12-17): Variante A ("x für beide"), umgesetzt in 2.30.0.** Umsetzung: an jeder Stelle mit dem Text `t("cancel")` oder `t("close")` als Knopf der Fusszeile, eine Regel wie bei "Speichern trägt
 immer die Diskette" und ein Test am Quelltext (`tests/test_panel_icons.py`).
 
 Quelle unter `src/`: `shots.mjs` (aus der Wurzel des Repos `node docs/mockups/knopf-abbrechen-v1/src/shots.mjs`).

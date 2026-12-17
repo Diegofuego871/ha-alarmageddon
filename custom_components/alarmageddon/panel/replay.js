@@ -375,7 +375,7 @@ export class ReplayUi {
         : `<div class="ag-rp-empty"><span class="ag-oav on" aria-hidden="true">${ic("plan", 28)}</span><p>${t("rpNoPlan")}</p>${s.error ? `<p class="ag-rp-hint warn">${ic("info", 16)}<span>${t("rpLoadError", { message: s.error })}</span></p>` : ""}</div>`;
     h._setHtml(dlg, `<div class="ag-rp"><div class="ag-rp-head">${iconTitle("plan", "on", title)}<p class="ag-t2 ag-rp-sub">${esc(sub)}</p></div>
       <div class="ag-rp-body ag-dlg-body">${body}</div>
-      <div class="ag-rp-foot"><span class="ag-grow"></span><button type="button" class="ag-btn" data-rp="close">${t("close")}</button></div></div>`);
+      <div class="ag-rp-foot"><span class="ag-grow"></span><button type="button" class="ag-btn" data-rp="close">${ic("close", 18)}${t("close")}</button></div></div>`);
     h._segSync?.(true);
   }
 

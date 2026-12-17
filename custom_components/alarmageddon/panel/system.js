@@ -373,7 +373,7 @@ export class SystemUi {
     const tools = codes.length ? `<div class="ag-tools ag-pop-tools">${searchField("data-sys", "code-search", this.codeQ || "", t("codeFilter"), t("clearSearch"))}</div>` : "";
     const body = codes.length ? `<div class="ag-codebody">${this._codeTable()}</div>` : `<div class="ag-card ag-rtempty"><span class="ag-t2">${esc(t("codesEmpty"))}</span>${add("primary")}</div>`;
     return `<div class="ag-dlg-body ag-code-pop"><div class="ag-pop-head">${iconTitle("hand", TINT.codes, t("sysCodes"))}${tools}</div>${body}
-      <div class="ag-dlg-btns"><button class="ag-btn" data-sys="code-list-close">${esc(t("close"))}</button>${codes.length ? add("primary") : ""}</div></div>`;
+      <div class="ag-dlg-btns"><button class="ag-btn" data-sys="code-list-close">${ic("close", 18)}${esc(t("close"))}</button>${codes.length ? add("primary") : ""}</div></div>`;
   }
 
   // Tabelle der Codes: Name, Benutzer, Bearbeiten, Entfernen. Keine Spalte "Code" (seit 1.66.1, Wunsch des Nutzers 2026-11-19): gespeichert ist
@@ -513,7 +513,7 @@ export class SystemUi {
       : `<div class="ag-card ag-rtempty" data-cs="manage"><span class="ag-t2">${esc(t("csEmpty"))}</span>${add("primary")}</div>`;
     // Titel und Suchfeld im klebenden Kopf (1.63.0, wie bei den Routinen)
     return `<div class="ag-dlg-body ag-cs-pop"><div class="ag-pop-head">${iconTitle("speaker", TINT.sounds, t("csTitle"))}${tools}</div>${body}
-      <div class="ag-dlg-btns"><button class="ag-btn" data-sys="cs-close">${esc(t("close"))}</button>${list.length && !up ? add("primary") : ""}</div></div>`;
+      <div class="ag-dlg-btns"><button class="ag-btn" data-sys="cs-close">${ic("close", 18)}${esc(t("close"))}</button>${list.length && !up ? add("primary") : ""}</div></div>`;
   }
 
   // Die Töne, die zur Suche passen, als sortierbare Tabelle (seit 1.160.0, Wunsch des Nutzers 2026-12-06, Mockup `listen-tabelle-v1`): Ton, Länge,
@@ -538,7 +538,7 @@ export class SystemUi {
       if (this.cs.rename === s.id) {
         return `<tr class="ag-csrow ag-csedit"><td colspan="5"><div class="ag-csedit-in"><div class="ag-settx"><input class="ag-input" type="text" maxlength="40" value="${esc(this.cs.text)}" data-sys="cs-name-edit" aria-label="${esc(t("upName"))}">
           <small class="ag-dlg-err ag-up-err" aria-live="polite">${txt(this.cs.error)}</small></div>
-          <div class="ag-btnrow"><button class="ag-btn primary" data-sys="cs-rename-ok">${ic("floppy", 18)}${esc(t("save"))}</button><button class="ag-btn" data-sys="cs-rename-cancel">${esc(t("cancel"))}</button></div></div></td></tr>`;
+          <div class="ag-btnrow"><button class="ag-btn primary" data-sys="cs-rename-ok">${ic("floppy", 18)}${esc(t("save"))}</button><button class="ag-btn" data-sys="cs-rename-cancel">${ic("close", 18)}${esc(t("cancel"))}</button></div></div></td></tr>`;
       }
       const playing = this.cs.playing === s.url;
       const len = fmtSeconds(Number(s.seconds) || 0);
@@ -690,7 +690,7 @@ export class SystemUi {
       <div class="ag-bkbody">${this._bkBody()}</div>${this._bkAbout()}
       <div class="ag-dlg-btns ag-bkfoot"><button class="ag-btn" data-sys="export">${ic("fileOut", 18)}${esc(this._t("bkExport"))}</button>
         <button class="ag-btn" data-sys="import">${ic("fileIn", 18)}${esc(this._t("bkImport"))}</button><input type="file" accept="application/json,.json" data-sys="import-file" hidden>
-        <span class="ag-grow"></span><button class="ag-btn" data-sys="bk-close">${esc(this._t("close"))}</button></div></div>`;
+        <span class="ag-grow"></span><button class="ag-btn" data-sys="bk-close">${ic("close", 18)}${esc(this._t("close"))}</button></div></div>`;
     if (!dlg.open) dlg.showModal();
     // Der Tabellenkopf klebt unter Titel und Suche, nicht dahinter (Regel "Tabellenkopf klebt immer", Review 2026-12-14, S2-6)
     stickHead(dlg);
@@ -739,7 +739,7 @@ export class SystemUi {
       <p class="ag-t2">${esc(t("accHint"))}</p>
       ${accentGrid(this.accPick, 'data-sys="acc-pick"', t)}
       ${accentPreview(this.accPick, t, this.accPv)}
-      <div class="ag-dlg-btns"><button type="button" class="ag-btn" data-sys="acc-cancel">${esc(t("cancel"))}</button><button type="button" class="ag-btn primary" data-sys="acc-apply">${ic("check", 18)}${esc(t("accApply"))}</button></div></div>`);
+      <div class="ag-dlg-btns"><button type="button" class="ag-btn" data-sys="acc-cancel">${ic("close", 18)}${esc(t("cancel"))}</button><button type="button" class="ag-btn primary" data-sys="acc-apply">${ic("check", 18)}${esc(t("accApply"))}</button></div></div>`);
   }
 
   // Einrichtungsassistent (1.69.0, Wunsch des Nutzers 2026-11-19): kleines Kapitel vor "Anlage löschen". Zustand und Knopf zum Starten; ist er
@@ -848,7 +848,7 @@ export class SystemUi {
     dlg.innerHTML = `<form class="ag-dlg-body" data-form="backup">${iconTitle("archive", TINT.backup, this._t("bkNameTitle"))}
       ${chapter(this._t("bkNameLabel"), `<input class="ag-input" id="ag-bk-name" type="text" maxlength="60" placeholder="${esc(this._t("bkNamePlaceholder"))}" style="width:100%;box-sizing:border-box" autocomplete="off" aria-label="${esc(this._t("bkNameLabel"))}">`)}
       <div class="ag-dlg-err" aria-live="polite"></div>
-      <div class="ag-dlg-btns"><button type="button" class="ag-btn" data-sys="code-close">${esc(this._t("cancel"))}</button><button class="ag-btn primary" type="submit">${esc(this._t("bkSave"))}</button></div></form>`;
+      <div class="ag-dlg-btns"><button type="button" class="ag-btn" data-sys="code-close">${ic("close", 18)}${esc(this._t("cancel"))}</button><button class="ag-btn primary" type="submit">${esc(this._t("bkSave"))}</button></div></form>`;
     dlg.showModal();
     dlg.querySelector("input").focus({ preventScroll: true }); // kein Runterscrollen beim Fokus (1.73.0, wie im Fenster "Code hinzufügen")
   }
@@ -1000,7 +1000,7 @@ export class SystemUi {
       ${plan.plans ? `<div class="ag-t2 ag-small ag-rs-plan">${ic("plan", 16)} ${esc(this._t("plRestoreLine", plan.plans))}</div>` : ""}
       <div class="ag-t2 ag-small">${txt(this._t("bkCodesStay"))}</div>
       <div class="ag-dlg-err" aria-live="polite"></div>
-      <div class="ag-dlg-btns"><button class="ag-btn" data-sys="code-close">${esc(this._t("cancel"))}</button><button class="ag-btn primary" data-sys="import-go" disabled>${esc(this._t("bkRestore"))}</button></div></div>`;
+      <div class="ag-dlg-btns"><button class="ag-btn" data-sys="code-close">${ic("close", 18)}${esc(this._t("cancel"))}</button><button class="ag-btn primary" data-sys="import-go" disabled>${esc(this._t("bkRestore"))}</button></div></div>`;
     // Ein verworfener Upload (Abbrechen, X, Escape) wird auf dem Server gleich freigegeben; nach dem Wiederherstellen ist `_pendingBackup` leer
     dlg.addEventListener("close", () => {
       const left = this._pendingBackup;
@@ -1163,7 +1163,7 @@ export class SystemUi {
   _codeFormEnd(attrs) {
     return `<div class="ag-codewarn" hidden aria-live="polite">${ic("alert", 18)}<span></span></div>
       <div class="ag-dlg-err" aria-live="polite"></div>
-      <div class="ag-dlg-btns"><button class="ag-btn" data-sys="code-close">${esc(this._t("cancel"))}</button><button class="ag-btn primary" data-sys="code-save" ${attrs}>${ic("floppy", 18)}${esc(this._t("save"))}</button></div></div>`;
+      <div class="ag-dlg-btns"><button class="ag-btn" data-sys="code-close">${ic("close", 18)}${esc(this._t("cancel"))}</button><button class="ag-btn primary" data-sys="code-save" ${attrs}>${ic("floppy", 18)}${esc(this._t("save"))}</button></div></div>`;
   }
 
   // Der Fokus geht gleich ins erste Feld ("Name"), damit man lostippen kann, aber das Fenster scrollt dabei nicht (Wunsch des
@@ -1307,7 +1307,7 @@ export class SystemUi {
       status = `<span class="ag-err">${esc(text)}</span>`;
     }
     else status = `<span class="ag-t2">${esc(n === 0 ? this._t("noChanges") : n === 1 ? this._t("change") : this._t("changes", { count: n }))}</span>`;
-    h._setHtml(foot, `${status}<span class="ag-grow"></span><button class="ag-btn" data-sys="cancel" ${n ? "" : "disabled"}>${esc(this._t("cancel"))}</button>
+    h._setHtml(foot, `${status}<span class="ag-grow"></span><button class="ag-btn" data-sys="cancel" ${n ? "" : "disabled"}>${ic("close", 18)}${esc(this._t("cancel"))}</button>
       <button class="ag-btn primary" data-sys="save" ${n && !bad && !this.saving ? "" : "disabled"}>${ic("floppy", 18)}${esc(this._t("save"))}</button>`);
   }
 

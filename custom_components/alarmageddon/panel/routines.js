@@ -212,7 +212,7 @@ export class RoutinesUi {
       ? `<div class="ag-rtrows">${this._rowsHtml()}</div><p class="ag-chap-h ag-rtfoot">${esc(this._t("rtFootHint"))}</p>`
       : `<div class="ag-card ag-rtempty"><span class="ag-t2">${esc(this._t("rtEmpty"))}</span>${add("primary")}</div>`;
     return `<div class="ag-dlg-body ag-rt-pop"><div class="ag-pop-head">${iconTitle("flash", RT_TINT, this._t("rtTitle"))}${tools}</div>${body}
-      <div class="ag-dlg-btns"><button class="ag-btn" data-sys="rt-close">${esc(this._t("close"))}</button>${rows ? add("primary") : ""}</div></div>`;
+      <div class="ag-dlg-btns"><button class="ag-btn" data-sys="rt-close">${ic("close", 18)}${esc(this._t("close"))}</button>${rows ? add("primary") : ""}</div></div>`;
   }
 
   // Vorschau einer Routine (1.62.0, Wunsch des Nutzers): dieselbe Grafik wie am Ende des Editors, nur zum Lesen, im selben Fenster anstelle
@@ -224,7 +224,7 @@ export class RoutinesUi {
     return `<div class="ag-dlg-body ag-rt-pop ag-rt-view" data-view="${index}">${iconTitle("flash", RT_TINT, r.name)}
       <div class="ag-rttags">${tags.map(([cls, text, warn]) => `<span class="ag-tag ${cls}">${warn ? ic("alert", 13) : ""}${esc(text)}</span>`).join("")}</div>
       ${chapter(this._t("rtFlowTitle"), this.flowHtml(this._formOf(index)))}
-      <div class="ag-dlg-btns"><button class="ag-btn" data-sys="rt-view-close">${esc(this._t("close"))}</button>
+      <div class="ag-dlg-btns"><button class="ag-btn" data-sys="rt-view-close">${ic("close", 18)}${esc(this._t("close"))}</button>
         <button class="ag-btn primary" data-sys="rt-view-edit" data-index="${index}">${ic("pencil", 18)}${esc(this._t("rtViewEdit"))}</button></div></div>`;
   }
 
@@ -628,7 +628,7 @@ export class RoutinesUi {
       ${this._statesHtml()}
       ${chapter(this._t("rtFlowTitle"), this.flowHtml())}
       <div class="ag-dlg-err ${message ? "show" : ""}" aria-live="polite">${esc(message)}</div>
-      <div class="ag-dlg-btns"><button class="ag-btn" data-sys="rt-cancel">${esc(this._t("cancel"))}</button>
+      <div class="ag-dlg-btns"><button class="ag-btn" data-sys="rt-cancel">${ic("close", 18)}${esc(this._t("cancel"))}</button>
         <button class="ag-btn primary" data-sys="rt-save" ${this.problems().length ? "disabled" : ""}>${ic("floppy", 18)}${esc(this._t("save"))}</button></div></div>`;
   }
 

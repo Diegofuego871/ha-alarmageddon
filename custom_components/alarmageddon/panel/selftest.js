@@ -190,7 +190,7 @@ export class SelfTestUi {
     const dlTile = this._deliveryTile();
     this.host._setHtml(dlg, `<div class="ag-dlg-body ag-st-pop"><div class="ag-pop-head">${iconTitle("stethoscope", `ag-st-av ${this.tone()}`, this._t("stTitle"))}<div class="ag-t2 ag-small ag-st-meta">${txt(meta)}</div></div>
       <div class="ag-st-list">${about}${body}${dlTile}</div>
-      <div class="ag-dlg-btns"><button class="ag-btn" data-st="close">${esc(this._t("close"))}</button><button class="ag-btn primary" data-st="run" ${this.busy ? "disabled" : ""}>${ic("refresh", 18)}${esc(this._t("stRun"))}</button></div></div>`);
+      <div class="ag-dlg-btns"><button class="ag-btn" data-st="close">${ic("close", 18)}${esc(this._t("close"))}</button><button class="ag-btn primary" data-st="run" ${this.busy ? "disabled" : ""}>${ic("refresh", 18)}${esc(this._t("stRun"))}</button></div></div>`);
   }
 
   // Kachel "Empfangsprüfung" unter dem Ergebnis (Wunsch des Nutzers 2026-11-30; bis 1.164.1 unter "Was prüft der Selbsttest?"): zeigt auf einen Blick, ob bei allen Handys alles ankommt, und führt über den runden Pfeil
@@ -445,7 +445,7 @@ export class SelfTestUi {
       ${meta ? `<div class="ag-t2 ag-small">${txt(meta)}</div>` : ""}
       <div class="ag-tools ag-pop-tools" ${c?.items?.length ? "" : "hidden"}>${searchField("data-st", "checked-search", this.checkedQ, this._t("stCheckedSearch"), this._t("clearSearch"))}</div></div>
       <div class="ag-st-chkbody">${sum}${this._checkedRows()}</div>
-      <div class="ag-dlg-btns"><button class="ag-btn" data-st="checked-close">${esc(this._t("close"))}</button></div></div>`);
+      <div class="ag-dlg-btns"><button class="ag-btn" data-st="checked-close">${ic("close", 18)}${esc(this._t("close"))}</button></div></div>`);
   }
 
   onInput(el) {

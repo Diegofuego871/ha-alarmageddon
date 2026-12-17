@@ -446,7 +446,7 @@ export class MonitorUi {
     if (!this.saveState || this.saveState === "saved") status = steadyText(status, [...forms, ["ag-saved", ` ${this._t("saved")}`, ic("check", 16)]]);
     const undo = `<button class="ag-btn ag-undobtn" data-wf="mon-draft-undo" ${this.undoStack.length ? "" : "disabled"} aria-label="${esc(this._t("wfUndo"))}" title="${esc(this._t("wfUndo"))}">${ic("undo", 18)}${this.host.hasAttribute("narrow") ? "" : esc(this._t("wfUndo"))}</button>
       <button class="ag-btn ag-undobtn" data-wf="mon-draft-redo" ${this.redoStack.length ? "" : "disabled"} aria-label="${esc(this._t("wfRedo"))}" title="${esc(this._t("wfRedo"))}"><span style="display:grid;transform:scaleX(-1)">${ic("undo", 18)}</span>${this.host.hasAttribute("narrow") ? "" : esc(this._t("wfRedo"))}</button>`;
-    h._setHtml(foot, `${status}${undo}<span class="ag-grow"></span><span class="ag-footact"><button class="ag-btn" data-wf="mon-cancel" ${n ? "" : "disabled"}>${esc(this._t("cancel"))}</button>
+    h._setHtml(foot, `${status}${undo}<span class="ag-grow"></span><span class="ag-footact"><button class="ag-btn" data-wf="mon-cancel" ${n ? "" : "disabled"}>${ic("close", 18)}${esc(this._t("cancel"))}</button>
       <button class="ag-btn primary" data-wf="mon-save" ${n && !this.saving ? "" : "disabled"}>${ic("floppy", 18)}${esc(this._t("save"))}</button></span>`);
   }
 
@@ -744,7 +744,7 @@ export class MonitorUi {
       ${chapter(this._t("monTimingTitle"), rows)}
       ${chapter(this._t("monAppearance"), this._colorsHtml(), this._t("monAppearanceHint"))}
       <div class="ag-dlg-err ${message ? "show" : ""}" aria-live="polite">${esc(message)}</div>
-      <div class="ag-dlg-btns"><button class="ag-btn" data-wf="mon-cancel-form">${esc(this._t("cancel"))}</button>
+      <div class="ag-dlg-btns"><button class="ag-btn" data-wf="mon-cancel-form">${ic("close", 18)}${esc(this._t("cancel"))}</button>
         <button class="ag-btn primary" data-wf="mon-save-form" ${message ? "disabled" : ""}>${ic("check", 18)}${esc(this._t("apply"))}</button></div></div>`;
   }
 
@@ -960,7 +960,7 @@ export class MonitorUi {
       <div class="ag-t2 ag-small">${txt(this._t(zone === "out" ? "monStepZoneOut" : "monStepZoneOk"))}</div>
       <div style="margin-top:12px">${kinds}</div>${body}
       <div class="ag-dlg-err ${problem ? "show" : ""}" aria-live="polite">${esc(problem)}</div>
-      <div class="ag-dlg-btns"><button class="ag-btn" data-wf="mon-step-cancel">${esc(this._t("cancel"))}</button>
+      <div class="ag-dlg-btns"><button class="ag-btn" data-wf="mon-step-cancel">${ic("close", 18)}${esc(this._t("cancel"))}</button>
         <button class="ag-btn primary" data-wf="mon-step-apply" ${problem ? "disabled" : ""}>${ic("check", 18)}${esc(this._t("apply"))}</button></div></div>`;
   }
 
