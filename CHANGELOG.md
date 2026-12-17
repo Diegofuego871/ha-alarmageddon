@@ -21,6 +21,7 @@ Includes the changes from 2.29.1.
 - **Furniture becomes see-through where it is in the way** (wish of the user): with "See-through" a piece of furniture in front becomes see-through as a whole when it hides the view at the current angle. From steeply above only tall pieces (wardrobe, kitchen with wall cabinets, shower), from a flat angle also lower ones; low pieces like chairs stay solid at the usual angle.
 - **Dining table:** the six chairs always stand on the long edges, also when the dining table is dragged deeper than wide.
 - **Less text in "Edit 3D model"** (wish of the user: "minimise the text, put it behind an info i, also on the computer"): the instructions of the tool and the legend no longer stand on and below the map; the button "i" in the zoom bar opens the window "Tips and legend" with the instructions of the chosen tool and the legend in chapters (walls, openings, stairs and furniture, sensors). Only linking, measuring and cropping still show their instructions right away.
+- **No choice "Thick only | Thin lines too" any more** (wish of the user: "this has to work automatically, remove it"): under "Detection" the choice and the counts of wall pieces, doors and windows are gone; detection works as with "Thick only" (long thin lines at a wall are walls already). A floor saved with "Thin lines too" keeps its model until "Detect again".
 
 ## [2.29.1] - 2026-12-17
 

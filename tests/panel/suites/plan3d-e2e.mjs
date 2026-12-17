@@ -1685,8 +1685,12 @@ for (const mobile of [false, true]) {
     // Wieder wie vorher (die folgenden Prüfungen bauen auf dem Entwurf davor auf)
     await s.ev(`const p=r.host.plan3dEdit; p.draft=JSON.parse(${J(keep)}); p.sel=null; p.placeKind=null; p.render(); return 1`);
   }
-  await s.tap('[data-p3="thin"][data-v="1"]');
-  check(`${tag}: Fenster: "Auch dünne Linien" rechnet ein eigenes Modell`, (await ed()).draft.thin === true && (await s.waitFor("return r.host.plan3dEdit.geoState()==='ready'", 8000)));
+  // Seit 2.30.0 (Wunsch des Nutzers 2026-12-17: "Das muss automatisch funktionieren, streich es raus") keine Wahl "Nur dicke | Auch dünne Linien" und
+  // keine Kennzahlen mehr im Kapitel "Erkennung"; ein früher gespeichertes `thin` rechnet weiter ein eigenes Modell
+  const setThin = (on) => s.ev(`const e=r.host.plan3dEdit; e.sel=null; e._edit((m) => { if (${on}) m.thin = true; else delete m.thin; }); return 1`);
+  check(`${tag}: Fenster: im Kapitel "Erkennung" weder die Wahl der dünnen Linien noch die Kennzahlen`, await s.ev("return !r.querySelector('#ag-pl3d [data-seg=p3thin], #ag-pl3d [data-p3=thin], #ag-pl3d [data-p3-part=stats]')"));
+  await setThin(true);
+  check(`${tag}: Fenster: ein gespeichertes "thin" rechnet weiter ein eigenes Modell`, (await ed()).draft.thin === true && (await s.waitFor("return r.host.plan3dEdit.geoState()==='ready'", 8000)));
   // "Speichern" im Fenster (2.20.0, Wunsch des Nutzers 2026-12-15): speichert den Plan mit den Änderungen hier, das Fenster bleibt offen, danach
   // "Keine Änderungen" hier und im Plan-Editor; die drei Knöpfe der Fusszeile passen nebeneinander (auch am Handy)
   {
@@ -1699,10 +1703,10 @@ for (const mobile of [false, true]) {
     const pm0 = await s.ev("return { m: r.host.planEdit.floor().model, open: !!r.querySelector('#ag-pl3d[open]'), txt: r.querySelector('#ag-pl3d [data-p3-part=foot] .ag-pl-cnt')?.textContent.trim(), saveOff: r.querySelector('#ag-pl3d [data-p3=\"save\"]').disabled, peOff: r.querySelector('#ag-planedit [data-pe=\"save\"]')?.disabled }");
     check(`${tag}: Fenster: "Speichern" speichert den Plan auf dem Server und lässt das Fenster offen; hier und im Plan-Editor "Keine Änderungen"`, savedHere && who === "e_haus" && pm0.open && pm0.m.thin && pm0.m.walls?.length === 1 && pm0.saveOff && pm0.peOff !== false, J([who, pm0]));
     // Weiterarbeiten nach dem Speichern: eine Änderung macht "Speichern" wieder frei, "Übernehmen" legt nur sie in den Entwurf
-    await s.tap('[data-p3="thin"][data-v="0"]');
+    await setThin(false);
     await s.waitFor("return r.host.plan3dEdit.geoState()==='ready'", 8000);
     check(`${tag}: Fenster: nach dem Speichern geht es weiter, "Speichern" ist wieder frei`, await s.ev("return r.host.plan3dEdit.dirty() && !r.querySelector('#ag-pl3d [data-p3=\"save\"]').disabled"));
-    await s.tap('[data-p3="thin"][data-v="1"]');
+    await setThin(true);
     await s.waitFor("return r.host.plan3dEdit.geoState()==='ready'", 8000);
     // Für "Übernehmen" unten braucht es eine offene Änderung: die eigene Höhe des einen Stücks anders (bleibt ein Eintrag)
     await s.ev("const e = r.host.plan3dEdit; e._edit((m) => { m.heights[0][2] = 150; }); return 1");

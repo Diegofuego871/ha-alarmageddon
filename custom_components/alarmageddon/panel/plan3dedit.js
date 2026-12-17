@@ -486,13 +486,10 @@ export class Plan3dEditUi {
 
   _detectHtml(M) {
     const t = (k, v) => esc(this._t(k, v));
-    const thin = this.draft.thin === true;
-    const st = M ? this.p3.stats(M) : null;
+    // Ohne Wahl "Nur dicke | Auch dünne Linien" und ohne Kennzahlen (seit 2.30.0, Wunsch des Nutzers 2026-12-17: "Das muss automatisch funktionieren,
+    // streich es raus"): die Erkennung nimmt den Standard; ein früher gespeichertes `thin` gilt weiter, bis "Neu erkennen" es löscht
     const fixes = FIX_KEYS.reduce((n, k) => n + (this.draft[k]?.length || 0), 0);
     return chapter(this._t("p3Detect"), `<div class="ag-card ag-p3-card">
-      <div class="ag-p3-row"><span class="ag-p3-lab">${t("p3Walls")}</span><div class="ag-seg small" role="tablist" data-seg="p3thin"><button role="tab" data-p3="thin" data-v="0" class="${thin ? "" : "on"}" aria-selected="${!thin}">${ic("cube", 18)}<span>${t("p3Thin0")}</span></button><button role="tab" data-p3="thin" data-v="1" class="${thin ? "on" : ""}" aria-selected="${thin}">${ic("poly", 18)}<span>${t("p3Thin1")}</span></button></div></div>
-      <p class="ag-t2 ag-small">${t("p3ThinHint")}</p>
-      ${st ? `<div class="ag-pl-m3stats" data-p3-part="stats">${t("pl3dStats", { walls: st.walls, doors: st.doors, windows: st.windows, passes: st.passes })} · ${t("pl3dHidden", { count: st.hidden })} · ${t("p3DrawnCount", { count: st.drawn })}</div>` : ""}
       ${M ? this.p3.quality(M).map((code) => `<div class="ag-pl-note warn ag-p3-q" data-q="${code}">${ic("alert", 18)}<span>${t(`p3Q_${code}`)}</span></div>`).join("") : ""}
       ${M ? `<div class="ag-p3-row"><span class="ag-p3-lab">${t("p3ScaleTitle")}</span></div>
       <p class="ag-t2 ag-small" data-p3-part="scale">${t(M.scaled ? "p3ScaleManual" : M.doors ? "p3ScaleDoor" : "p3ScaleGuess", { m: this._m(1000 * M.mpu) })}</p>
@@ -2779,13 +2776,6 @@ export class Plan3dEditUi {
       case "link-auto":
         if (s?.type === "mark") this._edit((m) => { m.links = this.p3.setLink(m.links, s.e, undefined); });
         return true;
-      case "thin": {
-        const on = el.dataset.v === "1";
-        this.sel = null;
-        // Die Korrekturen sind Punkte auf dem Bild: sie gelten weiter, auch wenn die Erkennung andere Stücke liefert
-        this._edit((m) => { if (on) m.thin = true; else delete m.thin; });
-        return true;
-      }
       case "reset":
         this.host._confirm(this._t("p3ResetTitle"), this._t("p3ResetText"), this._t("p3ResetOk"), true, "reset").then((ok) => {
           if (!ok) return;
