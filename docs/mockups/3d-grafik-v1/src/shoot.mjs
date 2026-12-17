@@ -2,7 +2,7 @@ import http from "node:http";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-// Aufruf aus der Wurzel des Repos: node docs/mockups/3d-grafik-v1/src/shoot.mjs nachher (SRC=old: alter Stand aus old_plan3d.js daneben)
+// Aufruf aus der Wurzel des Repos: node docs/mockups/3d-grafik-v1/src/shoot.mjs nachher (SRC=old: alter Stand aus old_plan3d.js daneben; DARK=1 dunkles Design; W, H, DPR Grösse)
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "../../../..");
 const { launch } = await import(path.join(ROOT, "tests/panel/lib.mjs"));
@@ -20,7 +20,7 @@ const VW = Number(process.env.W || 1400), VH = Number(process.env.H || 900);
 const page = await browser.newPage({ viewport: { width: VW, height: VH }, deviceScaleFactor: Number(process.env.DPR || 1) });
 page.on("console", (m) => console.log("console:", m.text()));
 page.on("pageerror", (e) => console.log("pageerror:", e.message));
-await page.goto(`http://127.0.0.1:${port}/showroom.html?v=${Date.now()}${process.env.SRC ? "&src=" + process.env.SRC : ""}&w=${VW}&h=${VH}`);
+await page.goto(`http://127.0.0.1:${port}/showroom.html?v=${Date.now()}${process.env.SRC ? "&src=" + process.env.SRC : ""}&w=${VW}&h=${VH}${process.env.DARK ? "&dark=1" : ""}`);
 await page.waitForFunction(() => window.__ready, null, { timeout: 20000 });
 const views = (process.env.VIEWS || "all").split(",");
 const cams = {

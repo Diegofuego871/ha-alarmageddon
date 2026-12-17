@@ -27,13 +27,15 @@ const sc = new P3.Scene3D();
 document.body.appendChild(sc.canvas);
 const H = p.H, tf = null;
 sc.setModel(list, tf, H, "s1", null);
-sc.setFloor(P3.floorCanvas({ H, tf, paper: "#fbfaf6", shade: list }), "f1");
+const DARK = new URLSearchParams(location.search).get("dark") === "1";
+sc.setFloor(P3.floorCanvas({ H, tf, dark: DARK, paper: DARK ? "#1f2125" : "#fbfaf6", shade: list }), "f1");
+if (DARK) document.body.style.background = "#111318";
 const hs = P3.heights(m, wallCm);
 const { k } = P3.tfFwd(tf, H);
 window.__draw = (cam, walls = "front") => {
   for (const b of sc.boxes) b.op = 1;
   sc.draw({ cam, grow: 1, walls, cap: hs.low * k, top: hs.wall * k, box: null, instant: true, stems: [],
-    colors: { side: "rgb(238, 241, 245)", top: "rgb(74, 80, 89)", edge: "rgb(143, 152, 164)", glass: "rgb(30, 136, 229)", stem: "rgb(120, 120, 120)" } });
+    colors: { side: DARK ? "rgb(196, 201, 210)" : "rgb(238, 241, 245)", top: DARK ? "rgb(46, 50, 58)" : "rgb(74, 80, 89)", edge: DARK ? "rgb(96, 104, 116)" : "rgb(143, 152, 164)", glass: "rgb(30, 136, 229)", stem: "rgb(120, 120, 120)" } });
   return sc.boxes.length;
 };
 window.__ready = true;

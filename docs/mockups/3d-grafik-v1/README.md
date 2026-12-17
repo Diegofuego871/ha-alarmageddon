@@ -9,6 +9,7 @@ mit erfundenem Grundriss (`tests/panel/roomplans.mjs`, `userDoors`) und allen M�
 - `vorher-uebersicht.png`, `nachher-uebersicht.png`: Standardblick, Wände "Vorne durchsichtig".
 - `vorher-raeume.png`, `nachher-raeume.png`: vier Räume näher, Wände "Niedrig".
 - `handy-390.png`: dieselben Blicke am Handy (390 Punkte breit), Vorher und Nachher nebeneinander.
+- `nachher-dunkel.png`: Nachher im dunklen Design (Farben der Wände und des Bodens wie `plan.js`; die Möbel behalten ihre Materialien).
 
 Was sich ändert (Einzelheiten im CHANGELOG 2.29.0):
 
@@ -18,6 +19,6 @@ Was sich ändert (Einzelheiten im CHANGELOG 2.29.0):
 - Licht mit Fülllicht und Abdunklung am Boden; "Niedrig" lässt Teile über dem Schnitt weg.
 
 Quelle unter `src/`: `showroom.html` (Grundriss, Möbel, Zeichner), `shoot.mjs` (Bilder; aus der Wurzel des Repos `node
-docs/mockups/3d-grafik-v1/src/shoot.mjs nachher`; für Vorher zuerst `git show v2.27.0:custom_components/alarmageddon/panel/plan3d.js >
+docs/mockups/3d-grafik-v1/src/shoot.mjs nachher`; für Vorher (Stand 2.28.0, Commit `0c17960`) zuerst `git show 0c17960:custom_components/alarmageddon/panel/plan3d.js >
 docs/mockups/3d-grafik-v1/src/old_plan3d.js` und `SRC=old`), `inv.mjs` (prüft jedes Möbel: Teile im Rechteck, keine zwei Materialien in derselben
 Fläche).

@@ -1066,7 +1066,7 @@ export function diningParts(a0, a1, c0, c1, m) {
 // Möbel (2.23.0) als Quader; seit 2.29.0 (Wunsch des Nutzers 2026-12-17: "mit viel mehr Liebe", "es ist alles nur angedeutet") aus vielen Teilen in
 // eigenen Materialien (MATS: Eiche, Nussbaum, Lack, Polster, Bettwäsche, Stein, Chrom, Keramik). Jedes Möbel wird in eigenen Koordinaten gebaut: p vom
 // Kopfende (Anfang `u` aus hingeOf) entlang der Länge, q von hinten (Rücken, Wand) nach vorn (`n`), Höhen in Metern über m(). Küche und Esstisch rechnen
-// wie ihre Karte vom Anfang des Rechtecks (diningParts). Jedes Teil bleibt im Rechteck des Möbels und unter der Decke; zuerst kommt ein weicher Schatten
+// in der Länge wie ihre Karte vom Anfang des Rechtecks (diningParts). Jedes Teil bleibt im Rechteck des Möbels und unter der Decke; zuerst kommt ein weicher Schatten
 // (Art "shadow", nur im Boden gemalt, nie ein Quader)
 function furnitureBoxes(op, h) {
   const m = (v) => v * h.u;
@@ -1074,9 +1074,10 @@ function furnitureBoxes(op, h) {
   const horiz = op.horiz;
   const [a0, a1] = horiz ? [op.x0, op.x1] : [op.y0, op.y1], [c0, c1] = horiz ? [op.y0, op.y1] : [op.x0, op.x1];
   const L = a1 - a0, D = c1 - c0;
-  const raw = op.kind === "kitchen" || op.kind === "dining";
-  const front = raw || (horiz ? H.ny : H.nx) >= 0; // vorn = grössere c-Werte
-  const fwd = raw || H.ux + H.uy > 0; // Kopfende bei a0
+  // Küche und Esstisch rechnen in der Länge wie ihre Karte vom Anfang des Rechtecks (Spüle, Kochfeld, Stühle); die Front der Küche folgt "Umdrehen"
+  // wie auf der Karte, der Esstisch ist in der Tiefe gleich
+  const front = op.kind === "dining" || (horiz ? H.ny : H.nx) >= 0; // vorn = grössere c-Werte
+  const fwd = op.kind === "kitchen" || op.kind === "dining" || H.ux + H.uy > 0; // Kopfende bei a0
   const ceil = h.wall - m(0.02);
   const top = Math.min(h.wall - m(0.05), m(2.1));
   const out = [];

@@ -302,6 +302,23 @@ const kinds = (m) => m.openings.map((o) => o.kind).sort().join(",");
       }
     }
     check("Kern 2.29 Möbel: jedes Teil bleibt im Rechteck und unter der Decke, keine zwei Materialien in derselben Fläche (in jeder Grösse und Richtung)", bad.length === 0, J(bad.slice(0, 6)));
+    // "Umdrehen" wirkt in 3D wie auf der Karte: Bit 2 spiegelt jedes Möbel in der Tiefe (auch die Küche: Fronten, Armatur, Oberschränke), Bit 1 in der
+    // Länge, ausser Küche und Esstisch (sie rechnen wie ihre Karte vom Anfang des Rechtecks)
+    const shape = (k, f) => {
+      const r = [300 - 60, 250 - 30, 300 + 60, 250 + 30];
+      const m = M.applyFixes(g, { ops: [[...r, k]], ...(f ? { flips: [[300, 250, f]] } : {}) });
+      return { m, list: M.boxes(m).filter((x) => !x[8] && M.isDecor(x[6]) && x[6] !== "frame") };
+    };
+    const key = (x, mx, my) => { const [x0, x1] = mx ? [600 - x[2], 600 - x[0]] : [x[0], x[2]], [y0, y1] = my ? [500 - x[3], 500 - x[1]] : [x[1], x[3]]; return [x0, y0, x1, y1, x[4], x[5]].map((v) => v.toFixed(2)).join(",") + x[6]; };
+    const same = (a, b, mx, my) => J(a.map((x) => key(x, mx, my)).sort()) === J(b.map((x) => key(x, false, false)).sort());
+    const mir = [];
+    for (const k of M.FURNITURE) {
+      const s0 = shape(k, 0), s2 = shape(k, 2), s1 = shape(k, 1);
+      if (!same(s0.list, s2.list, false, true)) mir.push([k, 2]);
+      const len = !["kitchen", "dining"].includes(k);
+      if (len ? !same(s0.list, s1.list, true, false) : !same(s0.list, s1.list, false, false)) mir.push([k, 1]);
+    }
+    check("Kern 2.29 Möbel: \"Umdrehen\" spiegelt in 3D wie auf der Karte (Tiefe immer, Länge ausser Küche und Esstisch)", mir.length === 0, J(mir));
   }
   // Esstisch (2.25.0, Wunsch des Nutzers 2026-12-17): Tisch in der Mitte, sechs Stühle (Sitz aus Stoff, Lehne aussen), alles im Platz des Möbels
   {
