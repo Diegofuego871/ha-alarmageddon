@@ -174,14 +174,24 @@ for (const lang of ["de", "en"]) {
   check(`${lang}: Handy: keine Fehler der Seite`, s.errors.length === 0, s.errors.join(" | "));
   await s.ctx.close();
 
-  // ----- Gleiche Schrift auch am Computer mit verborgener Seitenleiste und am schmalen Handy (2.31.0) -----
-  for (const [name, opts, max] of [["Computer mit verborgener Seitenleiste", { lang, size: { width: 1440, height: 900 }, query: "&sidebar=always_hidden" }, 1440], ["schmales Handy (360 px)", { mobile: true, lang, size: { width: 360, height: 740 } }, 360]]) {
+  // ----- Gleiche Schrift auch am Computer mit verborgener Seitenleiste und am schmalen Handy, mit jedem der drei Reiter gewählt (der gewählte ist
+  // fetter und damit breiter; 2.31.0) -----
+  for (const [name, opts, max] of [["Handy (390 px)", { mobile: true, lang, query: `&inset=${ST},34` }, 390], ["schmales Handy (360 px)", { mobile: true, lang, size: { width: 360, height: 740 } }, 360],
+    ["Computer mit verborgener Seitenleiste", { lang, size: { width: 1440, height: 900 }, query: "&sidebar=always_hidden" }, 1440]]) {
     const d = await open(browser, opts);
     await d.ev("const c=r.querySelector('.ag-content'); c.dispatchEvent(new Event('touchstart')); c.scrollTop = 900; return 1");
     await d.page.waitForTimeout(500);
-    const g = await d.ev(FONTS);
-    const docked = await d.ev("return r.querySelector('.ag-tabmini-wrap').classList.contains('on')");
-    check(`${lang}: ${name}: angedockt ist die Schrift so gross wie in den grossen Reitern und hat Platz`, docked && g.mini.length === 3 && g.mini.every((v) => v === g.big[0]) && g.fit.every((v) => v === 0) && g.right <= max, J({ docked, g }));
+    const got = [];
+    for (const key of ["overview", "log", "config"]) {
+      if (key !== "overview") {
+        await d.tap(`.ag-tabmini [data-tab="${key}"]`);
+        await d.page.waitForTimeout(900);
+      }
+      const g = await d.ev(FONTS);
+      got.push({ key, tab: await d.ev("return r.host._tab"), docked: await d.ev("return r.querySelector('.ag-tabmini-wrap').classList.contains('on') && r.querySelector('.ag-tabmini > button.on')?.dataset.tab"), ...g });
+    }
+    check(`${lang}: ${name}: angedockt ist die Schrift so gross wie in den grossen Reitern und hat Platz, mit jedem Reiter gewählt`,
+      got.length === 3 && got.every((g) => g.tab === g.key && g.docked === g.key && g.mini.length === 3 && g.mini.every((v) => v === g.big[0]) && g.fit.every((v) => v === 0) && g.right <= max), J(got));
     check(`${lang}: ${name}: keine Fehler der Seite`, d.errors.length === 0, d.errors.join(" | "));
     await d.ctx.close();
   }
