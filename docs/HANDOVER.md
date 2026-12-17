@@ -2,6 +2,7 @@
 
 Einstieg für jede neue Claude-Code-Session. Zuerst diese Datei lesen, dann
 `CLAUDE.md`, `docs/CONCEPT.md`, `docs/LEARNINGS.md`, `docs/DESIGN.md`.
+- 2.26.0 (2026-12-17, Tag `v2.25.0` gesetzt): Dusche (`shower`: Keramik-Wanne, zwei Glaswände "glass" bis 2 m) und Badewanne (`bathtub`, Keramik 55 cm), Server und Nachbau.
 - 2.25.0 (2026-12-17, Tag `v2.24.0` gesetzt): Esstisch mit sechs Stühlen (`dining`, `plan3d.diningParts` für Karte und 3D, `FURN_SIZE` 1,8 × 1,8 m), Server und Nachbau.
 - 2.24.0 (2026-12-17, Tag `v2.23.0` gesetzt): Treppe nach unten in 3D (`stairBoxes`: Stufen und Schacht "shaft" unter dem Boden, `Scene3D` mit Schablone: Löcher `holeN`, Quader `below` nur durch das Loch, nach unten dunkler `deep`); Möbel sideboard, desk, kitchen, toilet, basin (Keramik "ceramic"); Arten `windowfull` (Schalter "Bodentief", `floorlen`) und `balcony` (Reiter, Glas, `plan._dyn3d` Typ "balcony" Glasflügel) in `KINDS`, `OP_KINDS`, `plans.MODEL_KINDS`/`MODEL_OP_KINDS`, `LINKABLE`.
 - 2.23.0 (2026-12-17, Tag `v2.22.0` gesetzt): Möbel (Wunsch des Nutzers): `plan3d.FURNITURE` (sofa, table, bed, dresser, wardrobe) in `OP_KINDS` und `plans.MODEL_OP_KINDS`, `isFree` (kein Schnitt, frei verschieben), `furnitureBoxes` (Holz `BLOCK`, Stoff "fabric"), `FURN_SIZE`; Fenster: Werkzeug "Einsetzen", Karte mit "Möbel" über "Öffnungen" (`_placeKind`, `_furnRect`), Symbole `_furniture`, "90° drehen" (`turn`), Umdrehen = `flips` 3; Grösse frei (`_opBox`). Ohne Mockup (genaue Vorgabe des Nutzers).

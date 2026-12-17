@@ -7,6 +7,12 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [2.26.0] - 2026-12-17
+
+### Hinzugefügt
+
+- **Dusche und Badewanne** (Wunsch des Nutzers): zwei neue Möbel unter "Einsetzen" › "Möbel". Die Dusche (0,9 × 0,9 m) zeigt ihre Wanne mit dem Abfluss und die Glaswände vorn und am Anfang; in 3D eine flache Wanne aus Keramik mit zwei Glaswänden bis 2 m. Die Badewanne (1,7 × 0,75 m) zeigt die gerundete Wanne mit dem Abfluss; in 3D weisse Keramik, 55 cm hoch. Beide lassen sich verschieben, in der Grösse ändern und drehen wie die übrigen Möbel.
+
 ## [2.25.0] - 2026-12-17
 
 ### Hinzugefügt
@@ -4496,6 +4502,7 @@ Erste Vorabversion: der Kern der Alarmanlage mit Unterstützung für Apple HomeK
 - **Neustart:** Zustand, Verzögerungen und Alarm laufen nach einem Neustart oder beim Ändern der Optionen weiter. Eine Eingangsverzögerung, die während des Neustarts abgelaufen ist, wird zum Alarm. Ein Sensor, der aus "nicht verfügbar" als offen zurückkommt, löst nicht aus.
 - **Sprachen:** Englisch und Deutsch.
 
+[2.26.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.26.0
 [2.25.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.25.0
 [2.24.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.24.0
 [2.23.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.23.0

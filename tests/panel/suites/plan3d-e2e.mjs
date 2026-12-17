@@ -268,6 +268,14 @@ const kinds = (m) => m.openings.map((o) => o.kind).sort().join(",");
     check("Kern 2.25 Esstisch: eine Tischplatte, sechs Stühle mit Lehne, drei je Längsseite, alles im Platz des Möbels", seats.length === 6 && top.length === 1
       && seats.filter((x) => x[1] === b[1]).length === 3 && seats.filter((x) => Math.abs(x[3] - (b[1] + 120)) < 1e-6).length === 3 && bx.length === 1 + 4 + 12, J(bx.length));
   }
+  // Dusche und Badewanne (2.26.0): Keramik; die Dusche hat zwei Glaswände bis 2 m, die Badewanne steht 55 cm hoch
+  {
+    const ms = M.applyFixes(g, { ops: [[b[0], b[1], b[0] + 60, b[1] + 60, "shower"], [b[0] + 200, b[1], b[0] + 310, b[1] + 50, "bathtub"]] });
+    const own = M.boxes(ms).filter((x) => !x[8] && ["ceramic", "glass"].includes(x[6]) && x[0] >= b[0] - 1e-6 && x[2] <= b[0] + 310 + 1e-6 && x[1] >= b[1] - 1e-6 && x[3] <= b[1] + 60 + 1e-6);
+    const sh = own.filter((x) => x[0] < b[0] + 100), bt = own.filter((x) => x[0] >= b[0] + 100);
+    check("Kern 2.26 Dusche: Wanne aus Keramik und zwei Glaswände bis 2 m; Badewanne: eine Wanne aus Keramik, 55 cm", sh.filter((x) => x[6] === "ceramic").length === 1 && sh.filter((x) => x[6] === "glass" && Math.abs(x[5] * ms.mpu - 2.0) < 1e-6).length === 2
+      && bt.length === 1 && bt[0][6] === "ceramic" && Math.abs(bt[0][5] * ms.mpu - 0.55) < 1e-6, J(own));
+  }
   // Grösse frei: ein Möbel darf tiefer als lang werden, eine Tür nicht
   const m = M.applyFixes(g, { ops: [[...b, "sofa"]] });
   const i = m.openings.findIndex((o) => o.kind === "sofa");
@@ -1458,13 +1466,13 @@ for (const mobile of [false, true]) {
     // ----- Möbel (2.23.0, Wunsch des Nutzers 2026-12-17): "Einsetzen" › "Möbel" über "Öffnungen"; ein Tipp stellt es in Standardgrösse hin -----
     await pickTool("op");
     const pc = await s.ev("return { furn:[...r.querySelectorAll('#ag-pl3d [data-seg=p3furn] [data-p3=place-kind]')].map((b)=>b.textContent.trim()), open:[...r.querySelectorAll('#ag-pl3d [data-seg=p3place] [data-p3=place-kind]')].map((b)=>b.dataset.v), first: (() => { const a=r.querySelector('#ag-pl3d [data-seg=p3furn]'), b=r.querySelector('#ag-pl3d [data-seg=p3place]'); return a && b && a.getBoundingClientRect().top < b.getBoundingClientRect().top; })() }");
-    check(`${tag}: Fenster: "Einsetzen" bietet oben die Möbel (seit 2.24.0 auch Sideboard, Pult, Küchenzeile, WC, Lavabo), darunter die Öffnungen "In der Wand" und "Treppe"`, J(pc.furn) === J(["Sofa", "Tisch", "Bett", "Kommode", "Schrank", "Sideboard", "Pult", "Küchenzeile", "WC", "Lavabo", "Esstisch"]) && J(pc.open) === J(["wall", "stair"]) && pc.first, J(pc));
+    check(`${tag}: Fenster: "Einsetzen" bietet oben die Möbel (seit 2.24.0 auch Sideboard, Pult, Küchenzeile, WC, Lavabo), darunter die Öffnungen "In der Wand" und "Treppe"`, J(pc.furn) === J(["Sofa", "Tisch", "Bett", "Kommode", "Schrank", "Sideboard", "Pult", "Küchenzeile", "WC", "Lavabo", "Esstisch", "Dusche", "Badewanne"]) && J(pc.open) === J(["wall", "stair"]) && pc.first, J(pc));
     await s.tap('[data-p3="place-kind"][data-v="sofa"]');
     const onTabs = await s.ev("return [...r.querySelectorAll('#ag-pl3d [data-p3=place-kind].on')].map((b)=>b.dataset.v)");
     check(`${tag}: Fenster: nur das gewählte Möbel ist markiert (die Leiste der Öffnungen zeigt keine Kapsel)`, J(onTabs) === J(["sofa"]), J(onTabs));
     await tapAt(640, 300);
     const so = await s.ev("const p=r.host.plan3dEdit; const M=p.model(); const o=p.sel?.type==='opening' ? M.openings[p.sel.i] : null; return o ? { kind:o.kind, b:[o.x0,o.y0,o.x1,o.y1], w:Math.round(2.0/M.mpu), d:Math.round(0.9/M.mpu), title:r.querySelector('#ag-pl3d [data-p3-part=sel] .ag-p3-title b')?.textContent.trim(), tabs:[...r.querySelectorAll('#ag-pl3d [data-seg=p3kind] [data-p3=kind]')].map((b)=>b.dataset.v) } : null");
-    check(`${tag}: Fenster: ein Tipp stellt ein Sofa in Standardgrösse (2,0 × 0,9 m) um den Punkt, die Auswahl nennt es und bietet die Möbel`, so && so.kind === "sofa" && Math.abs(so.b[2] - so.b[0] - so.w) <= 1 && Math.abs(so.b[3] - so.b[1] - so.d) <= 1 && Math.abs((so.b[0] + so.b[2]) / 2 - 640) <= 1 && so.title === "Sofa" && J(so.tabs) === J(["sofa", "table", "bed", "dresser", "wardrobe", "sideboard", "desk", "kitchen", "toilet", "basin", "dining"]), J(so));
+    check(`${tag}: Fenster: ein Tipp stellt ein Sofa in Standardgrösse (2,0 × 0,9 m) um den Punkt, die Auswahl nennt es und bietet die Möbel`, so && so.kind === "sofa" && Math.abs(so.b[2] - so.b[0] - so.w) <= 1 && Math.abs(so.b[3] - so.b[1] - so.d) <= 1 && Math.abs((so.b[0] + so.b[2]) / 2 - 640) <= 1 && so.title === "Sofa" && J(so.tabs) === J(["sofa", "table", "bed", "dresser", "wardrobe", "sideboard", "desk", "kitchen", "toilet", "basin", "dining", "shower", "bathtub"]), J(so));
     const fb = await s.ev("const p=r.host.plan3dEdit; const M=p.model(); const b=p.p3.boxes(M, p.draft.h||p.p3.WALL_H_DEFAULT); return b.filter((x)=>x[6]==='fabric').length");
     check(`${tag}: Fenster: in 3D steht das Sofa aus Sitz, Rücken und zwei Armlehnen`, fb === 4, String(fb));
     await pickTool("select");

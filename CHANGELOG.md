@@ -7,6 +7,12 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.26.0] - 2026-12-17
+
+### Added
+
+- **Shower and bathtub** (wish of the user): two new pieces of furniture under "Insert" › "Furniture". The shower (0.9 × 0.9 m) shows its tray with the drain and the glass walls at the front and at its start; in 3D a flat ceramic tray with two glass walls up to 2 m. The bathtub (1.7 × 0.75 m) shows the rounded tub with the drain; in 3D white ceramic, 55 cm high. Both can be moved, resized and turned like the other furniture.
+
 ## [2.25.0] - 2026-12-17
 
 ### Added
@@ -4496,6 +4502,7 @@ First pre-release: the alarm core with Apple HomeKit support. The graphical setu
 - **Restart:** state, delays and alarm continue after a restart or when the options change. An entry delay that ran out during the restart becomes an alarm. A sensor that comes back from "unavailable" as open does not trigger.
 - **Languages:** English and German.
 
+[2.26.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.26.0
 [2.25.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.25.0
 [2.24.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.24.0
 [2.23.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.23.0

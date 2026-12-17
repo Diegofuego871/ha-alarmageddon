@@ -18,12 +18,12 @@ const HIT_PX = 10; // Toleranz beim Antippen (Bildschirmpunkte)
 const MARK_PX = 14;
 const ZOOM = [1, 10];
 const LIMIT = 200; // wie MAX_PLAN_MODEL_FIXES auf dem Server (je Liste)
-const KIND_ICON = { door: "door", window: "window", pass: "doorOpen", wall: "cube", slide: "flowSide", garage: "garage", none: "eyeOff", block: "block", stair: "stairs", stairup: "stairs", stairdown: "stairs", balcony: "doorGlass", windowfull: "windowFull", sofa: "sofa", table: "table", bed: "bed", dresser: "dresser", wardrobe: "wardrobe", sideboard: "sideboard", desk: "desk", kitchen: "kitchen", toilet: "toilet", basin: "basin", dining: "dining" };
+const KIND_ICON = { door: "door", window: "window", pass: "doorOpen", wall: "cube", slide: "flowSide", garage: "garage", none: "eyeOff", block: "block", stair: "stairs", stairup: "stairs", stairdown: "stairs", balcony: "doorGlass", windowfull: "windowFull", sofa: "sofa", table: "table", bed: "bed", dresser: "dresser", wardrobe: "wardrobe", sideboard: "sideboard", desk: "desk", kitchen: "kitchen", toilet: "toilet", basin: "basin", dining: "dining", shower: "shower", bathtub: "bathtub" };
 // Farben der Öffnungen auf der Karte. Türen braun wie Holz (seit 2.16.0, Wunsch des Nutzers 2026-12-14: das frühere Grün war bei der Akzentfarbe
 // Grün nicht von den Wänden zu unterscheiden, die in der Akzentfarbe stehen); Braun kommt in keiner Akzentfarbe vor (common.js ACCENTS)
 export const MAP_COL = { door: "#9a5b2c", window: "#0097b2", pass: "#8a5cd6", slide: "#a1887f", garage: "#b26a00", block: "#e8c98f", stair: "#546e7a", fabric: "#8e9ab0", ceramic: "#f4f6f8", balcony: "#00796b", windowfull: "#0097b2" }; // Block: heller Holzton (2026-12-15); Treppe Schiefergrau (2.22.0); Stoff von Sofa und Bett (2.23.0)
 // Möbel auf der Karte (2.23.0): Holz oder Stoff, mit dunklerem Rand
-const FURN_FILL = { sofa: "fabric", bed: "fabric", table: "block", dresser: "block", wardrobe: "block", sideboard: "block", desk: "block", kitchen: "block", toilet: "ceramic", basin: "ceramic", dining: "block" };
+const FURN_FILL = { sofa: "fabric", bed: "fabric", table: "block", dresser: "block", wardrobe: "block", sideboard: "block", desk: "block", kitchen: "block", toilet: "ceramic", basin: "ceramic", dining: "block", shower: "ceramic", bathtub: "ceramic" };
 const FURN_EDGE = { fabric: "#56627a", block: "#7a5a36", ceramic: "#7d8899" };
 // Symbole der Sensoren auf der Karte (2.22.0, Mockup karte-oeffnungen-v1, Variante B): Pfade im Raster 24 × 24, nur feste Werte
 const MARK_GLYPH = { door: "M7 3h10v18H7z M14 12h.5", window: "M5 4h14v16H5z M12 4v16 M5 12h14", lock: "M7 11h10v9H7z M9 11V8a3 3 0 0 1 6 0v3" };
@@ -1205,6 +1205,37 @@ export class Plan3dEditUi {
       for (let k = 0; k < (two ? 2 : 1); k += 1) box(pa[0], pa[1], c0 + gap + k * (w + gap), c0 + gap + k * (w + gap) + w, "#ffffffcc", 1 * px);
       const fold = headStart ? a0 + L * 0.36 : a1 - L * 0.36;
       line(fold, c0, fold, c1, 1.2 * px);
+    } else if (op.kind === "shower") {
+      // Dusche (2.26.0): Wanne mit Kreuz zum Abfluss in der Mitte, Glaswand vorn und am Anfang
+      const ca = (a0 + a1) / 2, cc = (c0 + c1) / 2;
+      line(a0, c0, a1, c1, 0.9 * px);
+      line(a0, c1, a1, c0, 0.9 * px);
+      g.fillStyle = "#ffffff";
+      g.beginPath();
+      g.arc(...(horiz ? [ca, cc] : [cc, ca]), Math.min(L, D) * 0.08, 0, 2 * Math.PI);
+      g.fill();
+      g.lineWidth = 1 * px;
+      g.stroke();
+      g.strokeStyle = MAP_COL.window;
+      const fq = front ? c1 : c0, ha = headStart ? a0 : a1;
+      line(a0, fq, a1, fq, 2.2 * px);
+      line(ha, c0, ha, c1, 2.2 * px);
+      g.strokeStyle = edge;
+    } else if (op.kind === "bathtub") {
+      // Badewanne (2.26.0): Rand, darin die gerundete Wanne, Abfluss am Fussende
+      const ins = Math.min(L, D) * 0.12;
+      const r = rect(a0 + ins, a1 - ins, c0 + ins, c1 - ins);
+      g.fillStyle = "#ffffff";
+      g.beginPath();
+      if (g.roundRect) g.roundRect(...r, Math.min(r[2], r[3]) * 0.35);
+      else g.rect(...r);
+      g.fill();
+      g.lineWidth = 1.2 * px;
+      g.stroke();
+      const da = headStart ? a1 - ins * 2.2 : a0 + ins * 2.2, dc = (c0 + c1) / 2;
+      g.beginPath();
+      g.arc(...(horiz ? [da, dc] : [dc, da]), Math.min(L, D) * 0.05, 0, 2 * Math.PI);
+      g.stroke();
     } else if (op.kind === "dining") {
       // Esstisch mit sechs Stühlen (2.25.0): der Umriss ist der ganze Platz; Tisch in der Mitte, Stühle mit Lehne aussen
       const { table, chairs } = this.p3.diningParts(a0, a1, c0, c1, (v) => v * u);
