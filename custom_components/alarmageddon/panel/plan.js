@@ -1798,22 +1798,9 @@ export class PlanUi {
       floor, H, at, rooms, boxes: p.boxes(fixed, wallCm, p.M3, { paneless }), cap: hs.low * k, top: hs.wall * k, hs, mpu: fixed.mpu, anim,
       sig: JSON.stringify([floor.image, H, floor.tf || null, wallCm, floor.model.hide || [], floor.model.kinds || [], floor.model.heights || [], floor.model.walls || [], floor.model.areas || [], PlanUi.crop3d(floor), floor.model.ops || [], floor.model.flips || [], floor.model.scale || null, [...paneless], Boolean(floor.model.thin), floor.model.cuts || []]),
     };
-    // Am Handy (2.3.0, Bildschirmfoto des Nutzers 2026-12-10: unter dem gekippten Modell blieb ein grosser leerer Streifen): der Rahmen ist in 3D nur so
-    // hoch, wie das Modell es braucht. Gekippt begrenzt die Breite, also folgt die Höhe dem Seitenverhältnis des Modells im Bild; in der Draufsicht (2D)
-    // ist es wieder die Höhe des Plans, dazwischen gleitet der Rahmen mit dem Übergang (_frame3d)
-    this._d3.H3 = H;
-    if (this.host.hasAttribute?.("narrow")) {
-      const box = this._box3d(floor);
-      const full = p.camera(this.cam(floor), H, 1000 / H, 1, hs.wall * k, box).vp;
-      const xs = [], ys = [];
-      const rect = box ? [[box[0] + 500, box[1] + H / 2], [box[2] + 500, box[1] + H / 2], [box[2] + 500, box[3] + H / 2], [box[0] + 500, box[3] + H / 2]] : [[0, 0], [1000, 0], [1000, H], [0, H]];
-      for (const [x, y] of rect) for (const z of [0, hs.wall * k]) {
-        const pr = p.project(full, H, x, y, z);
-        if (pr) { xs.push(pr[0]); ys.push(pr[1]); }
-      }
-      const bw = Math.max(...xs) - Math.min(...xs), bh = Math.max(...ys) - Math.min(...ys);
-      if (bw > 0.05 && bh > 0.05) this._d3.H3 = Math.max(Math.min(H, 560), Math.min(H, (H * bh * 1.12) / bw));
-    }
+    // Rahmen in 3D so hoch wie der Plan, auch am Handy (seit 2.29.0, Meldung des Nutzers 2026-12-17: "sehr irritierend, wenn es immer grösser und kleiner
+    // wird"; _frame3d). 2.3.0 bis 2.28.0 folgte die Höhe am Handy dem Modell im Bild beim aktuellen Blickwinkel (560 bis zur Höhe des Plans) und sprang mit
+    // jedem Drehen, Kippen und Zoomen. Nie wieder eine Höhe, die vom Blickwinkel abhängt
     const fh = this._frame3d();
     const camv = p.camera(this.cam(floor), H, this._aspect3d(fh), this._grow, this._top3d(), this._box3d(floor));
     const pos = (mk) => this._at3d(camv, H, at.get(mk.e));
@@ -1845,13 +1832,10 @@ export class PlanUi {
     return d ? (this.walls3d === "low" ? Math.min(d.top, d.cap) : d.top) : 0;
   }
 
-  // Höhe des Rahmens in 3D (Planeinheiten): am Handy gleitet sie mit dem Übergang von der Höhe des Plans zur Höhe des Modells
+  // Höhe des Rahmens in 3D (Planeinheiten): seit 2.29.0 immer die Höhe des Plans, auf jedem Gerät und bei jedem Blickwinkel (2.3.0 bis 2.28.0 glitt sie am
+  // Handy mit dem Übergang zur Höhe des Modells im Bild)
   _frame3d() {
-    const d = this._d3;
-    if (!d) return 750;
-    const g = Math.max(0, Math.min(1, this._grow));
-    const e = g * g * (3 - 2 * g);
-    return d.H + ((d.H3 || d.H) - d.H) * e;
+    return this._d3 ? this._d3.H : 750;
   }
 
   _at3d(camv, H, a) {
@@ -1944,16 +1928,6 @@ export class PlanUi {
     const dyn = this._dyn3d(instant);
     this._busy3d = this.scene.draw({ cam: this.cam(floor), grow: this._grow, walls: this.walls3d, cap: d.cap, top: this._top3d(), box: this._box3d(floor), colors, stems, instant, dyn: dyn.list }) || dyn.busy;
     const fh = this._frame3d();
-    if (d.H3 && d.H3 !== d.H) {
-      // Rahmen der Karte mitführen (nur am Handy verschieden): Höhe von Rahmen, Ansicht und Fläche
-      const ratio = `1000 / ${fh.toFixed(2)}`;
-      const box = this.host._root.querySelector(".ag-pl-card .ag-pl-viewbox");
-      box?.style.setProperty("--plh", fh.toFixed(2));
-      const view = box?.querySelector("[data-pv-view]");
-      if (view) view.style.aspectRatio = ratio;
-      const st = view?.querySelector("[data-pl-3d]");
-      if (st) st.style.aspectRatio = ratio;
-    }
     const camv = this.p3.camera(this.cam(floor), d.H, this._aspect3d(fh), this._grow, this._top3d(), this._box3d(floor));
     for (const el of this.host._root.querySelectorAll(".ag-pl-card [data-pl-3d] .ag-pl-3dmarks > [data-entity], .ag-pl-card [data-pl-3d] .ag-pl-3dmarks > [data-pl-for]")) {
       const style = this._at3d(camv, d.H, d.at.get(el.dataset.entity || el.dataset.plFor));

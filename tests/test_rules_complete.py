@@ -47,6 +47,8 @@ CHANGED: dict[str, str] = {
     '**Oben rechts in der Karte steht nur das Schloss**, links neben den St': "DOCS-6: Diskette seit 1.185.0 unter dem Plan",
     '**Sensorgedächtnis (H1, M1):** zu → ausgefallen (während überwacht) → ': "DOCS-6: _apply_handover heisst _replay_handover",
     'Nie wieder eine eigene Leiste ohne Kapsel (`.ag-sv-seg` gibt es nur no': "DOCS-6: .ag-sv-seg gibt es nicht mehr",
+    # 2.29.0: Rahmen in 3D am Handy immer so hoch wie der Plan (Meldung des Nutzers 2026-12-17)
+    '**Ansicht:** ein Stockwerk mit Modell startet in 3D (`std`); bei gesch': "2.29.0: Rahmen in 3D fest",
     # DOCS-17: Sprache der Release Notes (im Chat nur Englisch)
     'Release Notes: Englisch **und** Deutsch (abweichend von ha-device-pane': "DOCS-17: an den späteren Entscheid angeglichen",
 }

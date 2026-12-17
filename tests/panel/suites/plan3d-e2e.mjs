@@ -1688,15 +1688,23 @@ for (const mobile of [false, true]) {
   await s.page.waitForTimeout(300);
   a = await st();
   check(`${tag}: Modell aus: das Stockwerk zeigt 2D, die Korrekturen bleiben gespeichert`, off.on === false && off.walls?.length === 1 && (off.hide?.length >= 1 || off.cuts?.length >= 1) && a.mode === "2d" && !a.canvas, J([off, a]));
-  // Am Handy ist der Rahmen in 3D nur so hoch wie das Modell (2.3.0, Bildschirmfoto des Nutzers): ein Plan im Hochformat
+  // Rahmen in 3D so hoch wie der Plan, auf jedem Gerät und bei jedem Blickwinkel (seit 2.29.0, Meldung des Nutzers 2026-12-17: "sehr irritierend, wenn es
+  // immer grösser und kleiner wird"; 2.3.0 bis 2.28.0 folgte er am Handy dem Modell im Bild). Ein Plan im Hochformat, steil, flach, gedreht und gezoomt
   await s.sim(`const f = window.__planGet().floors; f[1].model = { on: true }; f[1].h = 1450; window.__setPlans(f); return 1`);
   await s.ev("return r.host._fetch().then(() => 1)");
   const okFr = await s.waitFor("return !!r.querySelector('.ag-pl-card [data-pl-3d] canvas') && !!r.host.plan._d3", 8000);
   check(`${tag}: Plan im Hochformat: 3D ist bereit`, okFr);
-  await s.page.waitForTimeout(500);
-  const fr = await s.ev("const d=r.host.plan._d3; const v=r.querySelector('.ag-pl-card [data-pv-view]').getBoundingClientRect(); return { H: d.H, H3: d.H3, ratio: v.height / v.width }");
-  check(mobile ? "Handy: Plan im Hochformat: der Rahmen in 3D ist niedriger als der Plan (kein leerer Streifen unter dem Modell)" : "Computer: der Rahmen in 3D bleibt so hoch wie der Plan",
-    mobile ? fr.H3 < fr.H * 0.85 && Math.abs(fr.ratio - fr.H3 / 1000) < 0.03 : fr.H3 === fr.H && Math.abs(fr.ratio - fr.H / 1000) < 0.03, J(fr));
+  const frames = [];
+  for (const cam of [null, { a: -30, t: 18, z: 1000 }, { a: 75, t: 85, z: 1000 }, { a: 160, t: 35, z: 2600 }]) {
+    if (cam) {
+      await s.sim(`const f = window.__planGet().floors; f[1].model = { on: true, cam: ${J(cam)} }; window.__setPlans(f); return 1`);
+      await s.ev("return r.host._fetch().then(() => 1)");
+    }
+    await s.page.waitForTimeout(500);
+    frames.push(await s.ev("const d=r.host.plan._d3; const v=r.querySelector('.ag-pl-card [data-pv-view]').getBoundingClientRect(); return { H: d.H, ratio: +(v.height / v.width).toFixed(3), h: Math.round(v.height) }"));
+  }
+  check(`${tag}: der Rahmen in 3D ist so hoch wie der Plan und bleibt bei jedem Blickwinkel und Zoom gleich (seit 2.29.0, auch am Handy)`,
+    frames.every((f) => Math.abs(f.ratio - f.H / 1000) < 0.03 && f.h === frames[0].h), J(frames));
   check(`${tag}: keine Fehler der Seite`, s.errors.length === 0, s.errors.join(" | "));
   await s.ctx.close();
 }

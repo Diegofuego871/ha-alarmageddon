@@ -23,6 +23,10 @@ Includes the changes from 2.28.0.
 - **Light and shadow:** a soft second light, walls and furniture slightly darker near the floor, and a soft shadow under every piece of furniture. Furniture stays fully visible when the walls in front turn transparent and is drawn in a single pass, so many pieces stay smooth.
 - **"Low" walls:** parts that start above the cut (lintels over doors, wall cabinets) are left out instead of lying as flat plates at the cut height.
 
+### Fixed
+
+- **The 3D frame on the phone keeps its size** (report of the user: "very irritating when it keeps getting bigger and smaller"): until now its height followed the model in the picture at the current angle and changed with every turn, tilt and zoom. It is now always as tall as the plan, as on the computer.
+
 ## [2.28.0] - 2026-12-17
 
 Not released; included in 2.29.0.

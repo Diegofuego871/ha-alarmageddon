@@ -23,6 +23,10 @@ Enthält die Änderungen aus 2.28.0.
 - **Licht und Schatten:** ein weiches zweites Licht, Wände und Möbel am Boden etwas dunkler und unter jedem Möbel ein weicher Schatten. Möbel bleiben ganz sichtbar, wenn die Wände vorne durchsichtig werden, und werden in einem Durchgang gezeichnet, damit auch viele Möbel flüssig bleiben.
 - **Wände "Niedrig":** Teile, die erst über dem Schnitt beginnen (Sturz über einer Tür, Oberschränke), fallen weg, statt als flache Platte auf der Höhe des Schnitts zu liegen.
 
+### Behoben
+
+- **Der Rahmen in 3D behält am Handy seine Grösse** (Meldung des Nutzers: "sehr irritierend, wenn es immer grösser und kleiner wird"): bisher folgte seine Höhe dem Modell im Bild beim aktuellen Blickwinkel und änderte sich mit jedem Drehen, Kippen und Zoomen. Jetzt ist er immer so hoch wie der Plan, wie am Computer.
+
 ## [2.28.0] - 2026-12-17
 
 Nicht veröffentlicht; enthalten in 2.29.0.
