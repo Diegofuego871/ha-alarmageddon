@@ -236,7 +236,9 @@ const kinds = (m) => m.openings.map((o) => o.kind).sort().join(",");
   const steps = bu.filter((x) => x[6] === "stair"), h = M.heights(up);
   check("Kern 2.22 Treppe nach oben: so viele Stufen wie Raumhöhe / 18 cm, jede höher, die letzte an der Decke", steps.length === M.stairSteps(M.WALL_H_DEFAULT) && steps.every((x, k) => !k || x[5] > steps[k - 1][5]) && Math.abs(steps[steps.length - 1][5] - h.wall) < 1e-6, J(steps.map((x) => x[5])));
   const hole = bd.find((x) => x[6] === "hole");
-  check("Kern 2.22 Treppe nach unten: ein Loch im Boden mit den Stufen, keine Stufen nach oben", hole && hole[8]?.stair?.n === M.stairSteps(M.WALL_H_DEFAULT) && !bd.some((x) => x[6] === "stair"), J(hole));
+  // Seit 2.24.0 (Meldung des Nutzers 2026-12-17: "zu flach") echte Stufen unter dem Boden, jede tiefer, dazu vier Wände des Schachts; nichts ragt über den Boden
+  const dsteps = bd.filter((x) => x[6] === "stair"), shaft = bd.filter((x) => x[6] === "shaft");
+  check("Kern 2.24.0 Treppe nach unten: ein Loch im Boden und darunter Stufen, jede tiefer, mit Schacht; nichts über dem Boden", hole && hole[8]?.stair?.n === M.stairSteps(M.WALL_H_DEFAULT) && dsteps.length === hole[8].stair.n && dsteps.every((x, k) => x[5] <= 0 && (!k || x[5] < dsteps[k - 1][5])) && Math.abs(dsteps[0][0] - sb[0]) < 1e-6 && shaft.length === 4 && shaft.every((x) => x[5] === 0), J([hole, dsteps.map((x) => x[5])]));
   // Umgedreht beginnt sie am anderen Ende: die unterste Stufe liegt dort
   const fl = M.applyFixes(g, { ops: [[...sb, "stairup"]], flips: [[(sb[0] + sb[2]) / 2, (sb[1] + sb[3]) / 2, 1]] });
   const sf = M.boxes(fl).filter((x) => x[6] === "stair");
@@ -262,6 +264,28 @@ const kinds = (m) => m.openings.map((o) => o.kind).sort().join(",");
   const i = m.openings.findIndex((o) => o.kind === "sofa");
   const r = M.reshapeOp({ ops: [[...b, "sofa"]] }, m, i, [b[0], b[1], b[0] + 40, b[1] + 160], p.H);
   check("Kern 2.23 Möbel: Länge und Tiefe ganz frei (es darf tiefer als lang werden)", r && J(r.ops[0]) === J([b[0], b[1], b[0] + 40, b[1] + 160, "sofa"]), J(r));
+}
+
+// ----- Teil 1k: Fenster bodentief und Balkontür (2.24.0; ohne Browser) -----
+{
+  const p = P.userDoors(2), g = M.detectModel(wallGrid(p.img, p.W, p.H));
+  const m0 = M.applyFixes(g, {});
+  const wi = m0.openings.findIndex((o) => o.kind === "window"), di = m0.openings.findIndex((o) => o.kind === "door");
+  const w = m0.openings[wi], d = m0.openings[di];
+  const fx = { kinds: [[Math.round((w.x0 + w.x1) / 2), Math.round((w.y0 + w.y1) / 2), "windowfull"], [Math.round((d.x0 + d.x1) / 2), Math.round((d.y0 + d.y1) / 2), "balcony"]] };
+  const m = M.applyFixes(g, fx);
+  const h = M.heights(m);
+  // Nur Quader der Öffnung selbst (ohne Herkunft im neunten Feld; Wandstücke daneben tragen { p })
+  const at = (o, kind) => M.boxes(m).filter((x) => !x[8] && x[6] === kind && x[0] < o.x1 && x[2] > o.x0 && x[1] < o.y1 && x[3] > o.y0);
+  check("Kern 2.24 Fenster bodentief: keine Brüstung, Glas vom Boden bis zum Sturz", m.openings[wi].kind === "windowfull" && !at(w, "wall").some((x) => x[4] === 0) && at(w, "glass").some((x) => x[4] === 0 && Math.abs(x[5] - h.lintel) < 1e-6), J(at(w, "glass")));
+  check("Kern 2.24 Balkontür: Glas vom Boden bis zum Sturz, darüber der Sturz", m.openings[di].kind === "balcony" && at(d, "glass").some((x) => x[4] === 0) && at(d, "wall").some((x) => Math.abs(x[4] - h.lintel) < 1e-6));
+  const pane = M.windowPane(m.openings[wi], 0, h);
+  check("Kern 2.24 Fenster bodentief: der Flügel kippt ab dem Boden", pane[2] === 0 && pane[5] === 0, J(pane.slice(0, 9)));
+  const mk = (kind, op) => ({ e: `binary_sensor.${kind}`, x: (op.x0 + op.x1) / 2, y: (op.y0 + op.y1) / 2, kind });
+  const lm = M.linkMap(m, [mk("window", w), mk("door", d)], []);
+  check("Kern 2.24 Fensterkontakt gehört zum bodentiefen Fenster, Türkontakt zur Balkontür", lm.get("binary_sensor.window") === wi && lm.get("binary_sensor.door") === di, J([...lm.entries()]));
+  const st = M.stats(m);
+  check("Kern 2.24 Kennzahlen: Balkontür zählt bei den Türen, bodentiefes Fenster bei den Fenstern", st.doors === M.stats(m0).doors && st.windows === M.stats(m0).windows, J([st, M.stats(m0)]));
 }
 
 // ----- Teil 1d: Zuschneiden (2.6.0, Wunsch des Nutzers 2026-12-11) -----
@@ -1140,7 +1164,7 @@ for (const mobile of [false, true]) {
   let o9 = await s.ev("const p=r.host.plan3dEdit; const M=p.model(); return { ops:p.draft.ops||[], sel:p.sel, undo:p.undo.length, placing:p.placing, kind: p.sel&&M.openings[p.sel.i]?.kind, manual: p.sel&&M.openings[p.sel.i]?.manual }");
   check(`${tag}: Ziehen entlang der Wand setzt eine Tür quer über die Wand (mindestens 6 Einheiten dick, ganze Zahlen, ein Schritt), sie ist gewählt`, o9.ops.length === 1 && Math.abs(o9.ops[0][0] - (wallAt[0] + 60)) < 8 && Math.abs(o9.ops[0][2] - (wallAt[0] + 150)) < 8 && o9.ops[0][1] <= wallAt[1] && o9.ops[0][3] >= wallAt[3] && o9.ops[0][3] - o9.ops[0][1] >= 6 && o9.ops[0][3] - o9.ops[0][1] <= 30 && o9.ops[0][4] === "door" && o9.ops[0].slice(0, 4).every(Number.isInteger) && o9.undo === 1 && !o9.placing && o9.sel?.type === "opening" && o9.manual === 0, J([o9, wallAt]));
   const kinds9 = await s.ev("const b=[...r.querySelectorAll('#ag-pl3d [data-seg=p3kind] [data-p3=kind]')]; const rows=new Set(b.map((x)=>Math.round(x.getBoundingClientRect().top))); const seg=r.querySelector('#ag-pl3d [data-seg=p3kind]').getBoundingClientRect(); return { v:b.map((x)=>x.dataset.v), rows:rows.size, fits:b.every((x)=>x.scrollWidth<=x.clientWidth+1 && x.getBoundingClientRect().right<=seg.right+1), del:!!r.querySelector('#ag-pl3d [data-p3=sel-del]'), flips:[...r.querySelectorAll('#ag-pl3d [data-p3=flip]')].map((x)=>x.dataset.v) }");
-  check(`${tag}: eine gesetzte Öffnung bietet Tür, Fenster, Durchgang, Schiebetür, Garagentor und seit 2.22.0 Treppe (nie "Wand"), in zwei Zeilen ohne abgeschnittenen Text, mit Umdrehen und Löschen`, J(kinds9.v) === J(["door", "window", "pass", "slide", "garage", "stair"]) && kinds9.rows === 2 && kinds9.fits && kinds9.del && J(kinds9.flips) === J(["1", "2"]), J(kinds9));
+  check(`${tag}: eine gesetzte Öffnung bietet Tür, Fenster, Durchgang, Schiebetür, Garagentor seit 2.22.0 Treppe, seit 2.24.0 Balkontür (nie "Wand"), in Zeilen ohne abgeschnittenen Text, mit Umdrehen und Löschen`, J(kinds9.v) === J(["door", "balcony", "window", "pass", "slide", "garage", "stair"]) && kinds9.rows <= 3 && kinds9.fits && kinds9.del && J(kinds9.flips) === J(["1", "2"]), J(kinds9));
   await s.tap('#ag-pl3d [data-p3="kind"][data-v="slide"]');
   await s.tap('#ag-pl3d [data-p3="flip"][data-v="1"]');
   await s.tap('#ag-pl3d [data-p3="flip"][data-v="2"]');
@@ -1149,9 +1173,9 @@ for (const mobile of [false, true]) {
   await s.tap('#ag-pl3d [data-p3="flip"][data-v="1"]');
   await s.tap('#ag-pl3d [data-p3="flip"][data-v="2"]');
   check(`${tag}: zweimal umdrehen nimmt den Eintrag wieder weg`, await s.ev("return !r.host.plan3dEdit.draft.flips"));
-  // Eine erkannte Öffnung bietet auch "Wand" (sechs Arten)
+  // Eine erkannte Öffnung bietet auch "Wand" (sechs Arten, seit 2.24.0 sieben mit der Balkontür; "Bodentief" ist ein Schalter beim Fenster)
   await s.ev("const p=r.host.plan3dEdit; p.sel={type:'opening', i:0}; p.render(); return 1");
-  check(`${tag}: eine erkannte Öffnung bietet alle sechs Arten`, (await s.ev("return [...r.querySelectorAll('#ag-pl3d [data-seg=p3kind] [data-p3=kind]')].map((x)=>x.dataset.v).join()")) === "door,window,pass,wall,slide,garage");
+  check(`${tag}: eine erkannte Öffnung bietet alle sieben Arten`, (await s.ev("return [...r.querySelectorAll('#ag-pl3d [data-seg=p3kind] [data-p3=kind]')].map((x)=>x.dataset.v).join()")) === "door,balcony,window,pass,wall,slide,garage");
   await s.tap('#ag-pl3d [data-p3="kind"][data-v="garage"]');
   check(`${tag}: "Garagentor" an einer erkannten Öffnung steht als Korrektur ihrer Art im Entwurf`, await s.ev("const p=r.host.plan3dEdit; return (p.draft.kinds||[]).some((q)=>q[2]==='garage') && p.model().openings[0].kind==='garage'"));
   // Löschen der gesetzten Öffnung
@@ -1381,7 +1405,7 @@ for (const mobile of [false, true]) {
     const lab = await s.ev("const l=r.querySelector('#ag-pl3d .ag-p3-raillab'); return l ? l.textContent.trim() : null");
     check(`${tag}: Fenster: über der Werkzeugleiste steht "Werkzeuge" (am Handy stehen die Werkzeuge unten mit Namen)`, mobile ? lab === null : lab === "Werkzeuge", J(lab));
     const lg = await s.ev("return [...r.querySelectorAll('#ag-pl3d .ag-pl-m3legend span')].filter((x)=>x.querySelector('svg.ag-p3-lgs')).map((x)=>x.textContent.trim())");
-    check(`${tag}: Fenster: die Legende zeigt die Symbole der Karte, auch Schiebetür, Garagentor, Treppe und Sensor`, lg.length === 8 && lg.includes("Möbel") && lg.includes("Treppe") && lg.includes("Schiebetür") && lg.includes("Garagentor") && lg.includes("Sensor, gehört zur Öffnung") && lg.some((x) => /^Tür \(Bogen/.test(x)), J(lg));
+    check(`${tag}: Fenster: die Legende zeigt die Symbole der Karte, auch Schiebetür, Garagentor, Treppe und Sensor`, lg.length === 9 && lg.includes("Balkontür") && lg.includes("Möbel") && lg.includes("Treppe") && lg.includes("Schiebetür") && lg.includes("Garagentor") && lg.includes("Sensor, gehört zur Öffnung") && lg.some((x) => /^Tür \(Bogen/.test(x)), J(lg));
     // Erkannte Tür verschieben: in der Mitte ansetzen und entlang der Wand ziehen
     const d0 = await s.ev("const p=r.host.plan3dEdit; const M=p.model(); const i=M.openings.findIndex((o)=>o.kind==='door' && !Number.isInteger(o.manual)); const o=M.openings[i]; const h=p.p3.hingeOf(o); return { i, b:[o.x0,o.y0,o.x1,o.y1], horiz:o.horiz, h:[h.ux,h.uy,h.nx,h.ny] }");
     const cx = (d0.b[0] + d0.b[2]) / 2, cy = (d0.b[1] + d0.b[3]) / 2;
@@ -1409,8 +1433,8 @@ for (const mobile of [false, true]) {
     const ups = await s.ev("const p=r.host.plan3dEdit; const M=p.model(); const wall=p.draft.h||p.p3.WALL_H_DEFAULT; const b=p.p3.boxes(M, wall).filter((x)=>x[6]==='stair'); return { n:b.length, want:p.p3.stairSteps(wall), rising:b.every((x,k)=>k===0||x[5]>b[k-1][5]), top:Math.round(b[b.length-1]?.[5]), wall:Math.round(p.p3.heights(M, wall).wall) }");
     check(`${tag}: Fenster: nach oben steigen die Stufen in 3D bis an die Decke`, ups.n === ups.want && ups.rising && ups.top === ups.wall, J(ups));
     await s.tap('[data-p3="stair-dir"][data-v="stairdown"]');
-    const dn = await s.ev("const p=r.host.plan3dEdit; const M=p.model(); const o=M.openings[p.sel.i]; const b=p.p3.boxes(M, p.draft.h||p.p3.WALL_H_DEFAULT); return { kind:o.kind, stairs:b.filter((x)=>x[6]==='stair').length, hole:b.some((x)=>x[6]==='hole' && x[8]?.stair) }");
-    check(`${tag}: Fenster: "Nach unten" macht ein Loch im Boden mit Stufen, keine Stufen nach oben`, dn.kind === "stairdown" && dn.stairs === 0 && dn.hole, J(dn));
+    const dn = await s.ev("const p=r.host.plan3dEdit; const M=p.model(); const o=M.openings[p.sel.i]; const b=p.p3.boxes(M, p.draft.h||p.p3.WALL_H_DEFAULT); return { kind:o.kind, up:b.filter((x)=>x[6]==='stair' && x[5]>0).length, under:b.filter((x)=>x[6]==='stair' && x[5]<=0).length, hole:b.some((x)=>x[6]==='hole' && x[8]?.stair) }");
+    check(`${tag}: Fenster: "Nach unten" macht ein Loch im Boden mit Stufen darunter, keine Stufen nach oben`, dn.kind === "stairdown" && dn.up === 0 && dn.under > 2 && dn.hole, J(dn));
     // Die Treppe frei verschieben und länger ziehen
     await pickTool("select");
     await s.ev("const p=r.host.plan3dEdit; const M=p.model(); p.sel={ type:'opening', i:M.openings.findIndex((o)=>o.kind==='stairdown') }; p.render(); return 1");
@@ -1425,13 +1449,13 @@ for (const mobile of [false, true]) {
     // ----- Möbel (2.23.0, Wunsch des Nutzers 2026-12-17): "Einsetzen" › "Möbel" über "Öffnungen"; ein Tipp stellt es in Standardgrösse hin -----
     await pickTool("op");
     const pc = await s.ev("return { furn:[...r.querySelectorAll('#ag-pl3d [data-seg=p3furn] [data-p3=place-kind]')].map((b)=>b.textContent.trim()), open:[...r.querySelectorAll('#ag-pl3d [data-seg=p3place] [data-p3=place-kind]')].map((b)=>b.dataset.v), first: (() => { const a=r.querySelector('#ag-pl3d [data-seg=p3furn]'), b=r.querySelector('#ag-pl3d [data-seg=p3place]'); return a && b && a.getBoundingClientRect().top < b.getBoundingClientRect().top; })() }");
-    check(`${tag}: Fenster: "Einsetzen" bietet oben Sofa, Tisch, Bett, Kommode, Schrank, darunter die Öffnungen "In der Wand" und "Treppe"`, J(pc.furn) === J(["Sofa", "Tisch", "Bett", "Kommode", "Schrank"]) && J(pc.open) === J(["wall", "stair"]) && pc.first, J(pc));
+    check(`${tag}: Fenster: "Einsetzen" bietet oben die Möbel (seit 2.24.0 auch Sideboard, Pult, Küchenzeile, WC, Lavabo), darunter die Öffnungen "In der Wand" und "Treppe"`, J(pc.furn) === J(["Sofa", "Tisch", "Bett", "Kommode", "Schrank", "Sideboard", "Pult", "Küchenzeile", "WC", "Lavabo"]) && J(pc.open) === J(["wall", "stair"]) && pc.first, J(pc));
     await s.tap('[data-p3="place-kind"][data-v="sofa"]');
     const onTabs = await s.ev("return [...r.querySelectorAll('#ag-pl3d [data-p3=place-kind].on')].map((b)=>b.dataset.v)");
     check(`${tag}: Fenster: nur das gewählte Möbel ist markiert (die Leiste der Öffnungen zeigt keine Kapsel)`, J(onTabs) === J(["sofa"]), J(onTabs));
     await tapAt(640, 300);
     const so = await s.ev("const p=r.host.plan3dEdit; const M=p.model(); const o=p.sel?.type==='opening' ? M.openings[p.sel.i] : null; return o ? { kind:o.kind, b:[o.x0,o.y0,o.x1,o.y1], w:Math.round(2.0/M.mpu), d:Math.round(0.9/M.mpu), title:r.querySelector('#ag-pl3d [data-p3-part=sel] .ag-p3-title b')?.textContent.trim(), tabs:[...r.querySelectorAll('#ag-pl3d [data-seg=p3kind] [data-p3=kind]')].map((b)=>b.dataset.v) } : null");
-    check(`${tag}: Fenster: ein Tipp stellt ein Sofa in Standardgrösse (2,0 × 0,9 m) um den Punkt, die Auswahl nennt es und bietet die Möbel`, so && so.kind === "sofa" && Math.abs(so.b[2] - so.b[0] - so.w) <= 1 && Math.abs(so.b[3] - so.b[1] - so.d) <= 1 && Math.abs((so.b[0] + so.b[2]) / 2 - 640) <= 1 && so.title === "Sofa" && J(so.tabs) === J(["sofa", "table", "bed", "dresser", "wardrobe"]), J(so));
+    check(`${tag}: Fenster: ein Tipp stellt ein Sofa in Standardgrösse (2,0 × 0,9 m) um den Punkt, die Auswahl nennt es und bietet die Möbel`, so && so.kind === "sofa" && Math.abs(so.b[2] - so.b[0] - so.w) <= 1 && Math.abs(so.b[3] - so.b[1] - so.d) <= 1 && Math.abs((so.b[0] + so.b[2]) / 2 - 640) <= 1 && so.title === "Sofa" && J(so.tabs) === J(["sofa", "table", "bed", "dresser", "wardrobe", "sideboard", "desk", "kitchen", "toilet", "basin"]), J(so));
     const fb = await s.ev("const p=r.host.plan3dEdit; const M=p.model(); const b=p.p3.boxes(M, p.draft.h||p.p3.WALL_H_DEFAULT); return b.filter((x)=>x[6]==='fabric').length");
     check(`${tag}: Fenster: in 3D steht das Sofa aus Sitz, Rücken und zwei Armlehnen`, fb === 4, String(fb));
     await pickTool("select");
@@ -1451,6 +1475,19 @@ for (const mobile of [false, true]) {
     await s.tap('[data-p3="kind"][data-v="wardrobe"]');
     const f4 = await s.ev("const p=r.host.plan3dEdit; const M=p.model(); const o=M.openings[p.sel.i]; const b=p.p3.boxes(M, p.draft.h||p.p3.WALL_H_DEFAULT); const w=Math.max(...b.filter((x)=>x[6]==='block').map((x)=>x[5])); return { kind:o.kind, b:[o.x0,o.y0,o.x1,o.y1], top:w, wall:p.p3.heights(M, p.draft.h||p.p3.WALL_H_DEFAULT).wall }");
     check(`${tag}: Fenster: aus dem Sofa wird ein Schrank in derselben Grösse, in 3D unter der Decke`, f4.kind === "wardrobe" && J(f4.b) === J(f3.b) && f4.top < f4.wall, J(f4));
+    // ----- Fenster bodentief und Balkontür (2.24.0, Wünsche des Nutzers 2026-12-17) -----
+    await s.ev(`const p=r.host.plan3dEdit; p.draft=JSON.parse(${J(keep)}); const M=p.model(); p.sel={ type:'opening', i:M.openings.findIndex((o)=>o.kind==='window') }; p.placeKind=null; p.placing=null; p.render(); return 1`);
+    const w0 = await s.ev("const p=r.host.plan3dEdit; return { row: !!r.querySelector('#ag-pl3d [data-p3=floorlen]'), on: r.querySelector('#ag-pl3d [data-p3=floorlen]')?.getAttribute('aria-checked'), tab: r.querySelector('#ag-pl3d [data-seg=p3kind] .on')?.dataset.v }");
+    check(`${tag}: Fenster: ein Fenster bietet den Schalter "Bodentief" (aus), der Reiter "Fenster" ist gewählt`, w0.row && w0.on === "false" && w0.tab === "window", J(w0));
+    await s.tap('[data-p3="floorlen"]');
+    const w1 = await s.ev("const p=r.host.plan3dEdit; const M=p.model(); const o=M.openings[p.sel.i]; const b=p.p3.boxes(M, p.draft.h||p.p3.WALL_H_DEFAULT); const r0=[o.x0,o.y0,o.x1,o.y1]; const at=b.filter((x)=>x[0]<=r0[2] && x[2]>=r0[0] && x[1]<=r0[3] && x[3]>=r0[1] && (x[6]==='glass')); return { kind:o.kind, kinds:p.draft.kinds, on: r.querySelector('#ag-pl3d [data-p3=floorlen]')?.getAttribute('aria-checked'), tab: r.querySelector('#ag-pl3d [data-seg=p3kind] .on')?.dataset.v, glass0: at.length ? Math.min(...at.map((x)=>x[4])) : null }");
+    check(`${tag}: Fenster: "Bodentief" macht das Fenster bodentief (Glas ab dem Boden), der Reiter bleibt "Fenster"`, w1.kind === "windowfull" && w1.on === "true" && w1.tab === "window" && w1.glass0 === 0 && w1.kinds?.some((k) => k[2] === "windowfull"), J(w1));
+    await s.tap('[data-p3="floorlen"]');
+    check(`${tag}: Fenster: noch einmal "Bodentief" gibt die Brüstung zurück (keine Korrektur mehr)`, (await s.ev("const p=r.host.plan3dEdit; return p.model().openings[p.sel.i].kind + '|' + JSON.stringify(p.draft.kinds||[])")) === "window|[]");
+    await s.ev("const p=r.host.plan3dEdit; const M=p.model(); p.sel={ type:'opening', i:M.openings.findIndex((o)=>o.kind==='door') }; p.render(); return 1");
+    await s.tap('[data-p3="kind"][data-v="balcony"]');
+    const bd = await s.ev("const p=r.host.plan3dEdit; const M=p.model(); const o=M.openings[p.sel.i]; return { kind:o.kind, flip: !!r.querySelector('#ag-pl3d [data-p3=flip][data-v=\"1\"]'), link: [...p.p3.linkMap(M, p._marks(), p.draft.links).entries()].filter(([,i])=>i===p.sel.i).map(([e])=>e) }");
+    check(`${tag}: Fenster: eine Tür wird zur Balkontür, behält Anschlag und Seite und ihren Türkontakt`, bd.kind === "balcony" && bd.flip && bd.link.includes("binary_sensor.haustuer"), J(bd));
     // Wieder wie vorher (die folgenden Prüfungen bauen auf dem Entwurf davor auf)
     await s.ev(`const p=r.host.plan3dEdit; p.draft=JSON.parse(${J(keep)}); p.sel=null; p.placeKind=null; p.render(); return 1`);
   }

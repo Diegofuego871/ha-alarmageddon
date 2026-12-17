@@ -7,6 +7,18 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [2.24.0] - 2026-12-17
+
+### Hinzugefügt
+
+- **Weitere Möbel** (Wunsch des Nutzers): Sideboard, Pult, Küchenzeile, WC und Lavabo, gesetzt und bearbeitet wie die übrigen Möbel. Die Küchenzeile zeigt auf der Karte Spüle und Kochfeld und hat in 3D eine Arbeitsplatte aus Stein; WC und Lavabo sind aus weisser Keramik.
+- **Bodentiefe Fenster** (Wunsch des Nutzers): ein Fenster hat unter seinen Arten den Schalter "Bodentief"; das Glas reicht dann ohne Brüstung bis zum Boden, ein verknüpftes Fenster kippt ab dem Boden.
+- **Balkontüren** (Wunsch des Nutzers): neue Art "Balkontür" für erkannte und gesetzte Öffnungen: Glas vom Boden bis zum Sturz; mit einem Türkontakt schwingt der Glasflügel in 3D auf wie eine Tür. Tür- und Fensterkontakte gehören von selbst dazu.
+
+### Behoben
+
+- **Treppen nach unten sehen in 3D wie Treppen aus** (Meldung des Nutzers: "zu flach"): statt Streifen auf dem Boden hat der Boden jetzt eine echte Öffnung, darunter führen die Stufen einzeln hinab, nach unten dunkler, mit den Wänden des Treppenschachts. Sie erscheinen nur durch die Öffnung, nie durch den Boden.
+
 ## [2.23.0] - 2026-12-17
 
 ### Hinzugefügt
@@ -4478,6 +4490,7 @@ Erste Vorabversion: der Kern der Alarmanlage mit Unterstützung für Apple HomeK
 - **Neustart:** Zustand, Verzögerungen und Alarm laufen nach einem Neustart oder beim Ändern der Optionen weiter. Eine Eingangsverzögerung, die während des Neustarts abgelaufen ist, wird zum Alarm. Ein Sensor, der aus "nicht verfügbar" als offen zurückkommt, löst nicht aus.
 - **Sprachen:** Englisch und Deutsch.
 
+[2.24.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.24.0
 [2.23.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.23.0
 [2.22.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.22.0
 [2.21.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.21.0

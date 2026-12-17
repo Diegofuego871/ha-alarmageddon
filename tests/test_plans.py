@@ -2136,3 +2136,16 @@ def test_furniture_of_2_23_is_kept_as_a_manual_opening_of_any_shape() -> None:
     for bad in ({"on": True, "ops": [[100, 100, 300, 160, "couch"]]}, {"on": True, "kinds": [[10, 10, "sofa"]]}):
         with pytest.raises(pl.PlanError):
             pl.validate_floors([floor(model=bad)], {})
+
+
+def test_floor_length_windows_balcony_doors_and_more_furniture_of_2_24_are_kept() -> None:
+    """2.24.0 (Wünsche des Nutzers 2026-12-17): Fenster bodentief und Balkontür als Art einer erkannten Öffnung (`kinds`) und als von Hand gesetzte
+    Öffnung; Sideboard, Pult, Küchenzeile, WC und Lavabo als Möbel in `ops`."""
+    model = {"on": True, "kinds": [[10, 10, "windowfull"], [20, 20, "balcony"]],
+             "ops": [[100, 30, 190, 38, "balcony"], [300, 30, 420, 38, "windowfull"], [100, 100, 280, 145, "sideboard"], [300, 100, 440, 170, "desk"],
+                     [100, 300, 340, 360, "kitchen"], [500, 300, 540, 365, "toilet"], [600, 300, 660, 345, "basin"]]}
+    got = pl.validate_floors([floor(model=model)], {})
+    assert got[0]["model"] == model and pl.validate_floors(got, {}) == got
+    for bad in ({"on": True, "kinds": [[10, 10, "sideboard"]]}, {"on": True, "kinds": [[10, 10, "french"]]}, {"on": True, "ops": [[100, 30, 190, 38, "wc"]]}):
+        with pytest.raises(pl.PlanError):
+            pl.validate_floors([floor(model=bad)], {})

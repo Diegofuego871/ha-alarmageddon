@@ -5,16 +5,18 @@
 // nie hängt Alarm, Scharfschalten oder eine Meldung daran, ein Fehler darin lässt die 2D-Ansicht stehen.
 
 // Wie auf dem Server (plans.MODEL_*; tests/test_plans.py vergleicht beide Seiten)
-export const KINDS = ["door", "window", "pass", "wall", "slide", "garage"]; // seit 2.9.0 Schiebetür und Garagentor
-export const OP_KINDS = ["door", "window", "pass", "slide", "garage", "stairup", "stairdown", "sofa", "table", "bed", "dresser", "wardrobe"]; // von Hand gesetzte Öffnung: nie "wall"; Treppen seit 2.22.0, Möbel seit 2.23.0
+export const KINDS = ["door", "window", "pass", "wall", "slide", "garage", "balcony", "windowfull"]; // seit 2.9.0 Schiebetür und Garagentor, seit 2.24.0 Balkontür und Fenster bodentief
+export const OP_KINDS = ["door", "window", "pass", "slide", "garage", "balcony", "windowfull", "stairup", "stairdown", "sofa", "table", "bed", "dresser", "wardrobe", "sideboard", "desk", "kitchen", "toilet", "basin"]; // von Hand gesetzte Öffnung: nie "wall"; Treppen seit 2.22.0, Möbel seit 2.23.0
 // Treppe (2.22.0, Wunsch des Nutzers 2026-12-17): gerade, nach oben oder nach unten; wird mit "Öffnung einsetzen" gesetzt, schneidet aber nie eine Wand
 export const STAIRS = ["stairup", "stairdown"];
 export const isStair = (k) => STAIRS.includes(k);
+// Fenster (2.24.0, Wunsch des Nutzers 2026-12-17: "bodentief oder nicht"): "windowfull" ohne Brüstung; Balkontür "balcony": Glastür, dreht auf wie eine Tür
+export const isWindow = (k) => k === "window" || k === "windowfull";
 // Möbel (2.23.0, Wunsch des Nutzers 2026-12-17): mit "Einsetzen" gesetzt wie eine Öffnung, aber frei im Raum; Grösse und Lage beliebig, nie ein Schnitt
 // in eine Wand. Standardgrösse in Metern [entlang x, entlang y] beim Antippen
-export const FURNITURE = ["sofa", "table", "bed", "dresser", "wardrobe"];
+export const FURNITURE = ["sofa", "table", "bed", "dresser", "wardrobe", "sideboard", "desk", "kitchen", "toilet", "basin"]; // seit 2.24.0 auch Sideboard, Pult, Küchenzeile, WC, Lavabo
 export const isFurniture = (k) => FURNITURE.includes(k);
-export const FURN_SIZE = { sofa: [2.0, 0.9], table: [1.6, 0.9], bed: [1.6, 2.0], dresser: [1.2, 0.5], wardrobe: [2.0, 0.6] };
+export const FURN_SIZE = { sofa: [2.0, 0.9], table: [1.6, 0.9], bed: [1.6, 2.0], dresser: [1.2, 0.5], wardrobe: [2.0, 0.6], sideboard: [1.8, 0.45], desk: [1.4, 0.7], kitchen: [2.4, 0.6], toilet: [0.4, 0.65], basin: [0.6, 0.45] };
 // Frei im Raum: schneidet keine Wand, verschiebt sich in beide Richtungen
 export const isFree = (k) => isStair(k) || isFurniture(k);
 export const STAIR = { RISE_M: 0.18, MIN_STEPS: 3, MAX_STEPS: 24, WIDTH_M: 1.0 }; // Stufenhöhe, so viele Stufen höchstens, Breite einer neuen Treppe
@@ -52,6 +54,9 @@ const STAIR_TOP = "rgb(226, 230, 236)";
 // Stoff von Sofa und Bett (2.23.0): kühles Grau, wie auf der Karte (plan3dedit MAP_COL.fabric)
 const FABRIC_SIDE = "rgb(142, 154, 176)";
 const FABRIC_TOP = "rgb(176, 186, 204)";
+// Keramik von WC und Lavabo (2.24.0): fast weiss
+const CERAMIC_SIDE = "rgb(232, 236, 241)";
+const CERAMIC_TOP = "rgb(250, 251, 252)";
 
 export const M3 = {
   CELL: 2, // Zelle des Rasters in Planeinheiten (planrooms ROOMS.CELL)
@@ -923,7 +928,7 @@ export const removeWall = (walls, i) => arr(walls).filter((_, k) => k !== i);
 // ----- Verknüpfung Sensor ↔ Öffnung (2.3.0) -----
 // Tür-, Fenster- und Schloss-Sensoren gehören zur nächsten Öffnung passender Art bis LINK_M Meter weit (Schloss: Tür). Von Hand (links): [e, x, y] die
 // Öffnung an diesem Punkt, [e] keine. marks: [{ e, x, y, kind }] auf dem Bild. Ergebnis: Map Sensor -> Index der Öffnung (nur verknüpfte)
-const LINKABLE = { door: ["door", "pass", "slide", "garage"], lock: ["door", "pass", "slide"], window: ["window"] };
+const LINKABLE = { door: ["door", "pass", "slide", "garage", "balcony"], lock: ["door", "pass", "slide", "balcony"], window: ["window", "windowfull", "balcony"] };
 export function linkMap(model, marks, links, o = M3) {
   const out = new Map();
   if (!model) return out;
@@ -971,19 +976,27 @@ const ownH = (cm, h) => (Number.isFinite(cm) ? (Math.min(PIECE_H[1], Math.max(PI
 // und schmalen Durchgängen ein Sturz, unter und über Fenstern Brüstung und Sturz, dazwischen Glas (ausser in `o.paneless`: dort zeichnet die Ansicht den
 // Flügel selbst, weil er kippt). Zu dünne Wände werden auf MIN_WALL verbreitert. Gezeichnete Wände tragen ihre Ecken (auch schräg)
 // Treppe (2.22.0): Stufen vom Anfang (Anschlag, `hingeOf`) zum Ende. Nach oben: Quader der Art "stair", jede Stufe höher, die letzte an der Decke.
-// Nach unten: ein Loch im Boden (Art "hole") mit den Stufen im neunten Feld; der Boden malt sie, nach hinten dunkler (floorCanvas)
+// Nach unten (seit 2.24.0 in 3D, Meldung des Nutzers 2026-12-17: "sieht so flach aus"): ein Loch im Boden (Art "hole", die Stufen im neunten Feld) und
+// darunter echte Stufen, jede eine Stufenhöhe tiefer, dazu die Wände des Schachts. Alles unter dem Boden (z1 <= 0) zeichnet Scene3D nur durch das Loch
 function stairBoxes(op, h) {
   const H = hingeOf(op);
   const n = stairSteps((h.wall / h.u) * 100);
-  if (op.kind === "stairdown") return [[op.x0, op.y0, op.x1, op.y1, 0, 0, "hole", undefined, { stair: { x: H.x, y: H.y, ux: H.ux, uy: H.uy, len: H.r, n } }]];
-  const out = [];
+  const rise = h.wall / n;
   const along = op.horiz ? [op.x0, op.x1] : [op.y0, op.y1];
+  const down = op.kind === "stairdown";
+  const bottom = -(n + 1) * rise;
+  const out = down ? [[op.x0, op.y0, op.x1, op.y1, 0, 0, "hole", undefined, { stair: { x: H.x, y: H.y, ux: H.ux, uy: H.uy, len: H.r, n } }]] : [];
   for (let k = 0; k < n; k += 1) {
     // Stufe k liegt von k/n bis (k+1)/n der Länge, vom Anfang aus gezählt
     const a = H.ux + H.uy > 0 ? along[0] + (k * H.r) / n : along[1] - ((k + 1) * H.r) / n;
     const b = a + H.r / n;
-    const z1 = (h.wall * (k + 1)) / n;
-    out.push(op.horiz ? [a, op.y0, b, op.y1, 0, z1, "stair"] : [op.x0, a, op.x1, b, 0, z1, "stair"]);
+    const [z0, z1] = down ? [bottom, -(k + 1) * rise] : [0, (h.wall * (k + 1)) / n];
+    out.push(op.horiz ? [a, op.y0, b, op.y1, z0, z1, "stair"] : [op.x0, a, op.x1, b, z0, z1, "stair"]);
+  }
+  if (down) {
+    // Wände des Schachts rund um das Loch: man sieht sie schräg durch das Loch
+    const t = Math.max(1, 0.1 * h.u);
+    for (const r of [[op.x0 - t, op.y0 - t, op.x1 + t, op.y0], [op.x0 - t, op.y1, op.x1 + t, op.y1 + t], [op.x0 - t, op.y0, op.x0, op.y1], [op.x1, op.y0, op.x1 + t, op.y1]]) out.push([...r, bottom, 0, "shaft"]);
   }
   return out;
 }
@@ -1020,6 +1033,25 @@ function furnitureBoxes(op, h) {
     }
     case "dresser":
       return [R(a0, a1, c0, c1, 0, Math.min(top, m(0.85)), BLOCK)];
+    case "sideboard":
+      return [R(a0, a1, c0, c1, 0, Math.min(top, m(0.75)), BLOCK)];
+    case "desk": {
+      // Platte und zwei Wangen an den Enden
+      const sp = Math.min(m(0.03), L / 8);
+      return [R(a0, a1, c0, c1, m(0.72), m(0.75), BLOCK), R(a0, a0 + sp, c0, c1, 0, m(0.72), BLOCK), R(a1 - sp, a1, c0, c1, 0, m(0.72), BLOCK)];
+    }
+    case "kitchen":
+      // Unterschränke aus Holz, Arbeitsplatte aus Stein
+      return [R(a0, a1, c0, c1, 0, m(0.86), BLOCK), R(a0, a1, c0, c1, m(0.86), m(0.9), "stair")];
+    case "toilet": {
+      // Spülkasten hinten, Schüssel davor (schmaler)
+      const tk = Math.min(D * 0.3, m(0.18)), ins = L * 0.12;
+      const [t0, t1] = back(tk), bowl = front ? [t1, c1] : [c0, t0];
+      return [R(a0, a1, t0, t1, 0, m(0.8), "ceramic"), R(a0 + ins, a1 - ins, ...bowl, 0, m(0.42), "ceramic")];
+    }
+    case "basin":
+      // Unterschrank aus Holz, Becken aus Keramik obenauf
+      return [R(a0, a1, c0, c1, 0, m(0.8), BLOCK), R(a0, a1, c0, c1, m(0.8), m(0.88), "ceramic")];
     default:
       return [R(a0, a1, c0, c1, 0, top, BLOCK)];
   }
@@ -1052,12 +1084,15 @@ export function boxes(model, wallCm = WALL_H_DEFAULT, o = M3, extra = {}) {
     if (isFurniture(op.kind)) { out.push(...furnitureBoxes(op, h)); return; }
     const r = fat(op);
     if (op.kind === "wall") out.push([...r, 0, h.wall, "wall"]);
-    else if (op.kind === "window") {
-      out.push([...r, 0, h.sill, "wall"], [...r, h.lintel, h.wall, "wall"]);
+    else if (isWindow(op.kind) || op.kind === "balcony") {
+      // Bodentiefes Fenster und Balkontür (2.24.0): Glas vom Boden bis zum Sturz, keine Brüstung
+      const sill = op.kind === "window" ? h.sill : 0;
+      if (sill > 0) out.push([...r, 0, sill, "wall"]);
+      out.push([...r, h.lintel, h.wall, "wall"]);
       if (extra.paneless?.has(i)) return;
       const [x0, y0, x1, y1] = r;
       const g = 0.6;
-      out.push(op.horiz ? [x0, (y0 + y1) / 2 - g, x1, (y0 + y1) / 2 + g, h.sill, h.lintel, "glass"] : [(x0 + x1) / 2 - g, y0, (x0 + x1) / 2 + g, y1, h.sill, h.lintel, "glass"]);
+      out.push(op.horiz ? [x0, (y0 + y1) / 2 - g, x1, (y0 + y1) / 2 + g, sill, h.lintel, "glass"] : [(x0 + x1) / 2 - g, y0, (x0 + x1) / 2 + g, y1, sill, h.lintel, "glass"]);
     } else if (op.kind === "door" || op.kind === "slide" || op.kind === "garage" || op.len * model.mpu <= o.OPEN_LINTEL) out.push([...r, h.lintel, h.wall, "wall"]);
   });
   for (const w of model.drawn || []) {
@@ -1106,7 +1141,7 @@ export function stats(model) {
   const n = (k) => model.openings.filter((op) => op.kind === k).length;
   return {
     walls: model.pieces.filter((p) => !p.hidden && !p.block).length, hidden: model.pieces.filter((p) => p.hidden).length,
-    blocks: model.pieces.filter((p) => !p.hidden && p.block).length + (model.drawn || []).filter((w) => w.block).length, doors: n("door") + n("slide") + n("garage"), windows: n("window"), passes: n("pass"),
+    blocks: model.pieces.filter((p) => !p.hidden && p.block).length + (model.drawn || []).filter((w) => w.block).length, doors: n("door") + n("slide") + n("garage") + n("balcony"), windows: n("window") + n("windowfull"), passes: n("pass"),
     drawn: (model.drawn || []).filter((w) => !w.block).length,
   };
 }
@@ -1162,11 +1197,12 @@ export function garageLeaf(op, frac, hs) {
 export function windowPane(op, deg, hs) {
   const [ix, iy] = op.inn || (op.horiz ? [0, 1] : [1, 0]);
   const a = (deg * Math.PI) / 180;
-  const H = hs.lintel - hs.sill;
-  const off = H * Math.sin(a), top = hs.sill + H * Math.cos(a);
+  const sill = op.kind === "windowfull" ? 0 : hs.sill; // bodentief (2.24.0): ab dem Boden
+  const H = hs.lintel - sill;
+  const off = H * Math.sin(a), top = sill + H * Math.cos(a);
   const mx = (op.x0 + op.x1) / 2, my = (op.y0 + op.y1) / 2;
   const [p0, p1] = op.horiz ? [[op.x0, my], [op.x1, my]] : [[mx, op.y0], [mx, op.y1]];
-  const b0 = [...p0, hs.sill], b1 = [...p1, hs.sill];
+  const b0 = [...p0, sill], b1 = [...p1, sill];
   const t0 = [p0[0] + ix * off, p0[1] + iy * off, top], t1 = [p1[0] + ix * off, p1[1] + iy * off, top];
   return quad(b0, b1, t1, t0);
 }
@@ -1637,7 +1673,8 @@ export class Scene3D {
     this.canvas = document.createElement("canvas");
     this.canvas.className = "ag-pl-3dcv";
     this.canvas.setAttribute("aria-hidden", "true");
-    const gl = this.canvas.getContext("webgl", { antialias: true, alpha: true, premultipliedAlpha: true }) || this.canvas.getContext("experimental-webgl");
+    // Schablone (stencil, 2.24.0): was unter dem Boden liegt (Treppe nach unten), erscheint nur durch sein Loch
+    const gl = this.canvas.getContext("webgl", { antialias: true, alpha: true, premultipliedAlpha: true, stencil: true }) || this.canvas.getContext("experimental-webgl", { stencil: true });
     this.gl = gl;
     this.ok = false;
     this.lost = false;
@@ -1729,8 +1766,21 @@ export class Scene3D {
         for (const p of [P(j, lo), P(j, hi), P(j, hi), P((j + 1) % 4, hi)]) e.push(...p, 0, 1, 0, 0);
       }
       const cx = (c[0][0] + c[2][0]) / 2, cz = (c[0][1] + c[2][1]) / 2;
-      return { i, kind, start, count: 30, eStart, eCount: 16, cx, cz, top: hi, op: 1 };
+      return { i, kind, start, count: 30, eStart, eCount: 16, cx, cz, top: hi, op: 1, below: z1 <= 0 && z0 < 0, deep: z1 < 0 ? Math.min(1, -z1 / Math.max(1e-6, -z0)) : 0 };
     });
+    // Löcher einer Treppe nach unten (2.24.0): Vierecke im Boden für die Schablone, in der Lage der Ansicht (auch gedreht)
+    const holes = [];
+    for (const b of list) {
+      if (b[6] !== "hole" || !b[8]?.stair) continue;
+      const c = [[b[0], b[1]], [b[2], b[1]], [b[2], b[3]], [b[0], b[3]]].map(([x, y]) => { const [vx, vy] = fwd(x, y); return [vx - 500, vy - H / 2]; });
+      for (const j of [0, 1, 2, 0, 2, 3]) holes.push(c[j][0], 0, c[j][1], 0, 0);
+    }
+    this.holeN = holes.length / 5;
+    if (this.holeN) {
+      this.vHole = this.vHole || gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.vHole);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(holes), gl.STATIC_DRAW);
+    }
     gl.bindBuffer(gl.ARRAY_BUFFER, this.vBox);
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(v), gl.STATIC_DRAW);
     gl.bindBuffer(gl.ARRAY_BUFFER, this.vEdge);
@@ -1767,7 +1817,7 @@ export class Scene3D {
     if (this.canvas.width !== w || this.canvas.height !== h) { this.canvas.width = w; this.canvas.height = h; }
     gl.viewport(0, 0, w, h);
     gl.clearColor(0, 0, 0, 0);
-    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT | gl.STENCIL_BUFFER_BIT);
     const H = this.H || 750;
     const camv = camera(o.cam, H, w / h, o.grow, o.top || 0, o.box);
     this.vp = camv.vp;
@@ -1785,13 +1835,27 @@ export class Scene3D {
     gl.bindTexture(gl.TEXTURE_2D, this.tex);
     gl.depthMask(false);
     gl.drawArrays(gl.TRIANGLES, 0, 6);
+    // Löcher in die Schablone schreiben (2.24.0): nur Schablone, keine Farbe, keine Tiefe
+    const holes = this.holeN > 0 && this.gl.getContextAttributes?.()?.stencil;
+    if (holes) {
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.vHole);
+      attr(this.pTex, "aPos", 3, 5, 0);
+      attr(this.pTex, "aUV", 2, 5, 3);
+      gl.enable(gl.STENCIL_TEST);
+      gl.stencilFunc(gl.ALWAYS, 1, 0xff);
+      gl.stencilOp(gl.KEEP, gl.KEEP, gl.REPLACE);
+      gl.colorMask(false, false, false, false);
+      gl.drawArrays(gl.TRIANGLES, 0, this.holeN);
+      gl.colorMask(true, true, true, true);
+      gl.disable(gl.STENCIL_TEST);
+    }
     gl.depthMask(true);
     // Wände: Durchsicht vorne (was zwischen Kamera und Mitte liegt), weich nachgeführt
     const yr = camv.a * DEG, dx = Math.sin(yr), dz = Math.cos(yr), R = Math.max(500, H / 2);
     const front = o.walls === "front" && camv.t < 80;
     let busy = false;
     for (const b of this.boxes) {
-      const want = front && b.kind !== "glass" && (((b.cx - camv.tg[0]) * dx + (b.cz - camv.tg[2]) * dz) / R) > 0.06 ? 0.16 : 1;
+      const want = front && !b.below && b.kind !== "glass" && (((b.cx - camv.tg[0]) * dx + (b.cz - camv.tg[2]) * dz) / R) > 0.06 ? 0.16 : 1;
       b.op += (want - b.op) * (o.instant ? 1 : 0.22);
       if (Math.abs(want - b.op) < 0.01) b.op = want; else busy = true;
     }
@@ -1807,20 +1871,31 @@ export class Scene3D {
     gl.uniform1f(U("uCap"), o.walls === "low" ? o.cap : 1e6);
     const ex = camv.eye;
     const far = (b) => -((b.cx - ex[0]) ** 2 + (b.cz - ex[2]) ** 2);
-    const solid = this.boxes.filter((b) => b.kind !== "glass" && b.op >= 0.999);
-    const thin = this.boxes.filter((b) => b.kind === "glass" || b.op < 0.999).sort((a, b) => far(a) - far(b));
+    const solid = this.boxes.filter((b) => !b.below && b.kind !== "glass" && b.op >= 0.999);
+    const thin = this.boxes.filter((b) => !b.below && (b.kind === "glass" || b.op < 0.999)).sort((a, b) => far(a) - far(b));
     // Gewählte Wände (Vorschau im Fenster "3D-Modell bearbeiten", 2.3.0) in der Akzentfarbe
     const sel = o.colors.sel ? rgb(o.colors.sel) : glass, selTop = o.colors.selTop ? rgb(o.colors.selTop) : sel;
     // Block (2026-12-15): heller Holzton, oben etwas dunkler; dieselbe Farbe wie auf der Karte des Fensters (plan3dedit MAP_COL.block)
     const wood = rgb(o.colors.block || BLOCK_SIDE), woodTop = rgb(o.colors.blockTop || BLOCK_TOP);
-    const stone = rgb(STAIR_SIDE), stoneTop = rgb(STAIR_TOP), cloth = rgb(FABRIC_SIDE), clothTop = rgb(FABRIC_TOP);
+    const stone = rgb(STAIR_SIDE), stoneTop = rgb(STAIR_TOP), cloth = rgb(FABRIC_SIDE), clothTop = rgb(FABRIC_TOP), clay = rgb(CERAMIC_SIDE), clayTop = rgb(CERAMIC_TOP);
+    // Unter dem Boden wird es nach unten dunkler (2.24.0): man sieht, dass die Treppe hinabführt
+    const dim = (c, b) => (b.below ? c.map((v) => v * (1 - 0.6 * (b.kind === "shaft" ? 0.8 : b.deep))) : c);
     const one = (b) => {
-      const isGlass = b.kind === "glass", isSel = b.kind === "sel", isBlock = b.kind === BLOCK, isStairB = b.kind === "stair", isCloth = b.kind === "fabric";
-      gl.uniform3fv(U("uSide"), isGlass ? glass : isSel ? sel : isBlock ? wood : isStairB ? stone : isCloth ? cloth : side);
-      gl.uniform3fv(U("uTopC"), isGlass ? glass : isSel ? selTop : isBlock ? woodTop : isStairB ? stoneTop : isCloth ? clothTop : topc);
+      const isGlass = b.kind === "glass", isSel = b.kind === "sel", isBlock = b.kind === BLOCK, isStairB = b.kind === "stair", isCloth = b.kind === "fabric", isClay = b.kind === "ceramic";
+      gl.uniform3fv(U("uSide"), dim(isGlass ? glass : isSel ? sel : isBlock ? wood : isStairB ? stone : isCloth ? cloth : isClay ? clay : side, b));
+      gl.uniform3fv(U("uTopC"), dim(isGlass ? glass : isSel ? selTop : isBlock ? woodTop : isStairB ? stoneTop : isCloth ? clothTop : isClay ? clayTop : topc, b));
       gl.uniform1f(U("uAlpha"), isGlass ? 0.38 * b.op : b.op);
       gl.drawArrays(gl.TRIANGLES, b.start, b.count);
     };
+    // Unter dem Boden (Treppe nach unten) nur durch das Loch; ohne Schablone gar nicht (sonst schiene es durch den ganzen Boden)
+    const under = this.boxes.filter((b) => b.below);
+    if (under.length && holes) {
+      gl.enable(gl.STENCIL_TEST);
+      gl.stencilFunc(gl.EQUAL, 1, 0xff);
+      gl.stencilOp(gl.KEEP, gl.KEEP, gl.KEEP);
+      for (const b of under) one(b);
+      gl.disable(gl.STENCIL_TEST);
+    }
     for (const b of solid) one(b);
     gl.depthMask(false);
     for (const b of thin) one(b);
@@ -1836,9 +1911,14 @@ export class Scene3D {
     if (uv >= 0) gl.disableVertexAttribArray(uv);
     if (o.walls !== "low") {
       for (const b of this.boxes) {
-        if (b.kind === "glass") continue;
+        if (b.kind === "glass" || (b.below && !holes)) continue;
+        if (b.below) {
+          gl.enable(gl.STENCIL_TEST);
+          gl.stencilFunc(gl.EQUAL, 1, 0xff);
+        }
         gl.uniform4f(C("uCol"), edge[0], edge[1], edge[2], 0.55 * b.op);
         gl.drawArrays(gl.LINES, b.eStart, b.eCount);
+        if (b.below) gl.disable(gl.STENCIL_TEST);
       }
     }
     // Bewegte Teile (2.3.0): Dreiecke in Planeinheiten des Bildes [x, y, Höhe], je Gruppe eine Farbe; durchsichtige ohne Tiefe schreiben

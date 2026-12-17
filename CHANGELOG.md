@@ -7,6 +7,18 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.24.0] - 2026-12-17
+
+### Added
+
+- **More furniture** (wish of the user): sideboard, desk, kitchen unit, toilet and washbasin, placed and edited like the other furniture. The kitchen unit shows sink and hob on the map and has a stone worktop in 3D; toilet and washbasin are white ceramic.
+- **Floor-length windows** (wish of the user): a window has the switch "Floor-length" below its kinds; glass then reaches down to the floor without a sill, and a linked window tilts from the floor.
+- **Balcony doors** (wish of the user): new kind "Balcony door" for detected and placed openings: glass from the floor to the lintel; with a door contact the glass leaf swings open in 3D like a door. Door and window contacts both belong to it automatically.
+
+### Fixed
+
+- **Stairs down look like stairs in 3D** (report of the user: "too flat"): instead of stripes painted on the floor, the floor now has a real opening, and below it the steps go down one by one, getting darker towards the bottom, with the walls of the stairwell. They show only through the opening, never through the floor.
+
 ## [2.23.0] - 2026-12-17
 
 ### Added
@@ -4478,6 +4490,7 @@ First pre-release: the alarm core with Apple HomeKit support. The graphical setu
 - **Restart:** state, delays and alarm continue after a restart or when the options change. An entry delay that ran out during the restart becomes an alarm. A sensor that comes back from "unavailable" as open does not trigger.
 - **Languages:** English and German.
 
+[2.24.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.24.0
 [2.23.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.23.0
 [2.22.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.22.0
 [2.21.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.21.0

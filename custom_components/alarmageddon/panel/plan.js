@@ -1782,8 +1782,10 @@ export class PlanUi {
       const i = links.get(mk.e);
       if (i !== undefined && ["door", "window", "lock"].includes(mk.kind)) {
         const op = fixed.openings[i];
-        if (!["door", "window", "pass", "slide", "garage"].includes(op.kind)) continue;
-        const cur = ops.get(i) || { type: ["window", "slide", "garage"].includes(op.kind) ? op.kind : "door", op, i, on: false, gone: false };
+        if (!["door", "window", "pass", "slide", "garage", "balcony", "windowfull"].includes(op.kind)) continue;
+        // Bodentiefes Fenster kippt wie ein Fenster, die Balkontür dreht auf wie eine Tür, aus Glas (2.24.0)
+        const type = op.kind === "windowfull" ? "window" : ["window", "slide", "garage", "balcony"].includes(op.kind) ? op.kind : "door";
+        const cur = ops.get(i) || { type, op, i, on: false, gone: false };
         if (mk.kind !== "lock") { cur.on = cur.on || (!gone && st?.state === "on"); cur.gone = cur.gone || gone; }
         ops.set(i, cur);
       } else if (mk.kind === "motion") anim.push({ type: "motion", e: mk.e, x: mk.x, y: mk.y, z: at.get(mk.e)[2] / k, on: kind === "warn", glow: model.state.get(mk.e)?.glow });
@@ -1791,7 +1793,7 @@ export class PlanUi {
       else if (mk.kind === "water") anim.push({ type: "water", e: mk.e, x: mk.x, y: mk.y, on: kind === "alarm" });
     }
     for (const v of ops.values()) anim.push({ ...v, e: `op${v.i}` });
-    const paneless = new Set([...ops.values()].filter((v) => v.type === "window").map((v) => v.i));
+    const paneless = new Set([...ops.values()].filter((v) => v.type === "window" || v.type === "balcony").map((v) => v.i));
     this._d3 = {
       floor, H, at, rooms, boxes: p.boxes(fixed, wallCm, p.M3, { paneless }), cap: hs.low * k, top: hs.wall * k, hs, mpu: fixed.mpu, anim,
       sig: JSON.stringify([floor.image, H, floor.tf || null, wallCm, floor.model.hide || [], floor.model.kinds || [], floor.model.heights || [], floor.model.walls || [], floor.model.areas || [], PlanUi.crop3d(floor), floor.model.ops || [], floor.model.flips || [], floor.model.scale || null, [...paneless], Boolean(floor.model.thin), floor.model.cuts || []]),
@@ -2004,6 +2006,10 @@ export class PlanUi {
       if (a.type === "door") {
         const deg = slide(key, a.on ? 75 : 0, 125);
         list.push({ tris: p.doorLeaf(a.op, deg, d.hs), color: a.gone ? "rgb(150, 156, 166)" : dark ? "rgb(150, 156, 166)" : "rgb(222, 226, 232)", alpha: 1 });
+      } else if (a.type === "balcony") {
+        // Balkontür (2.24.0): ein Flügel aus Glas, dreht auf wie eine Tür
+        const deg = slide(key, a.on ? 75 : 0, 125);
+        list.push({ tris: p.doorLeaf(a.op, deg, d.hs), color: a.gone ? "rgb(150, 156, 166)" : accent, alpha: 0.38 });
       } else if (a.type === "slide" || a.type === "garage") {
         // Schiebetür und Garagentor (2.9.0): gleiten auf, statt zu drehen
         const frac = slide(key, a.on ? 1 : 0, a.type === "garage" ? 0.5 : 1.4);

@@ -18,13 +18,13 @@ const HIT_PX = 10; // Toleranz beim Antippen (Bildschirmpunkte)
 const MARK_PX = 14;
 const ZOOM = [1, 10];
 const LIMIT = 200; // wie MAX_PLAN_MODEL_FIXES auf dem Server (je Liste)
-const KIND_ICON = { door: "door", window: "window", pass: "doorOpen", wall: "cube", slide: "flowSide", garage: "garage", none: "eyeOff", block: "block", stair: "stairs", stairup: "stairs", stairdown: "stairs", sofa: "sofa", table: "table", bed: "bed", dresser: "dresser", wardrobe: "wardrobe" };
+const KIND_ICON = { door: "door", window: "window", pass: "doorOpen", wall: "cube", slide: "flowSide", garage: "garage", none: "eyeOff", block: "block", stair: "stairs", stairup: "stairs", stairdown: "stairs", balcony: "doorGlass", windowfull: "windowFull", sofa: "sofa", table: "table", bed: "bed", dresser: "dresser", wardrobe: "wardrobe", sideboard: "sideboard", desk: "desk", kitchen: "kitchen", toilet: "toilet", basin: "basin" };
 // Farben der Öffnungen auf der Karte. Türen braun wie Holz (seit 2.16.0, Wunsch des Nutzers 2026-12-14: das frühere Grün war bei der Akzentfarbe
 // Grün nicht von den Wänden zu unterscheiden, die in der Akzentfarbe stehen); Braun kommt in keiner Akzentfarbe vor (common.js ACCENTS)
-export const MAP_COL = { door: "#9a5b2c", window: "#0097b2", pass: "#8a5cd6", slide: "#a1887f", garage: "#b26a00", block: "#e8c98f", stair: "#546e7a", fabric: "#8e9ab0" }; // Block: heller Holzton (2026-12-15); Treppe Schiefergrau (2.22.0); Stoff von Sofa und Bett (2.23.0)
+export const MAP_COL = { door: "#9a5b2c", window: "#0097b2", pass: "#8a5cd6", slide: "#a1887f", garage: "#b26a00", block: "#e8c98f", stair: "#546e7a", fabric: "#8e9ab0", ceramic: "#f4f6f8", balcony: "#00796b", windowfull: "#0097b2" }; // Block: heller Holzton (2026-12-15); Treppe Schiefergrau (2.22.0); Stoff von Sofa und Bett (2.23.0)
 // Möbel auf der Karte (2.23.0): Holz oder Stoff, mit dunklerem Rand
-const FURN_FILL = { sofa: "fabric", bed: "fabric", table: "block", dresser: "block", wardrobe: "block" };
-const FURN_EDGE = { fabric: "#56627a", block: "#7a5a36" };
+const FURN_FILL = { sofa: "fabric", bed: "fabric", table: "block", dresser: "block", wardrobe: "block", sideboard: "block", desk: "block", kitchen: "block", toilet: "ceramic", basin: "ceramic" };
+const FURN_EDGE = { fabric: "#56627a", block: "#7a5a36", ceramic: "#7d8899" };
 // Symbole der Sensoren auf der Karte (2.22.0, Mockup karte-oeffnungen-v1, Variante B): Pfade im Raster 24 × 24, nur feste Werte
 const MARK_GLYPH = { door: "M7 3h10v18H7z M14 12h.5", window: "M5 4h14v16H5z M12 4v16 M5 12h14", lock: "M7 11h10v9H7z M9 11V8a3 3 0 0 1 6 0v3" };
 const MARK_COL = { door: "#9a5b2c", window: "#0097b2", lock: "#7c4dff" };
@@ -36,12 +36,15 @@ const LEGEND_SVG = {
   slide: `${W_SVG}<rect x="5" y="8.6" width="13" height="2" fill="${MAP_COL.slide}"/><rect x="14" y="11.4" width="13" height="2" fill="${MAP_COL.slide}"/><path d="M10 4h12M10 4l2-1.6M10 4l2 1.6M22 4l-2-1.6M22 4l-2 1.6" stroke="${MAP_COL.slide}" stroke-width="1" fill="none"/>`,
   pass: `${W_SVG}<line x1="5" y1="8" x2="27" y2="8" stroke="${MAP_COL.pass}" stroke-width="1.2" stroke-dasharray="3 2"/><line x1="5" y1="14" x2="27" y2="14" stroke="${MAP_COL.pass}" stroke-width="1.2" stroke-dasharray="3 2"/>`,
   garage: `${W_SVG}<rect x="5" y="9.5" width="22" height="3" fill="${MAP_COL.garage}"/><rect x="6.5" y="14" width="19" height="5" fill="none" stroke="${MAP_COL.garage}" stroke-width=".9" stroke-dasharray="2 1.5"/>`,
+  balcony: `<rect x="0" y="9" width="5" height="6" fill="var(--ag-primary)"/><rect x="17" y="9" width="15" height="6" fill="var(--ag-primary)"/><line x1="5" y1="11" x2="17" y2="11" stroke="${MAP_COL.balcony}" stroke-width=".8"/><line x1="5" y1="13" x2="17" y2="13" stroke="${MAP_COL.balcony}" stroke-width=".8"/><path d="M17 12A12 12 0 0 0 5 0" fill="none" stroke="${MAP_COL.balcony}" stroke-width="1" stroke-dasharray="2 1.5"/><rect x="3.8" y="0.5" width="2.4" height="11.5" fill="${MAP_COL.window}55" stroke="${MAP_COL.balcony}" stroke-width=".9"/>`,
   furn: `<rect x="3" y="4" width="26" height="12" rx="2" fill="${MAP_COL.fabric}8c" stroke="#56627a" stroke-width="1.2"/><rect x="3" y="4" width="26" height="3.5" fill="${MAP_COL.fabric}cc" stroke="#56627a" stroke-width=".8"/><rect x="3" y="4" width="4" height="12" fill="${MAP_COL.fabric}cc" stroke="#56627a" stroke-width=".8"/><rect x="25" y="4" width="4" height="12" fill="${MAP_COL.fabric}cc" stroke="#56627a" stroke-width=".8"/>`,
   stair: `<rect x="2" y="3" width="28" height="14" fill="${MAP_COL.stair}26" stroke="${MAP_COL.stair}" stroke-width="1.2"/><path d="M8 3v14M13 3v14M18 3v14M23 3v14" stroke="${MAP_COL.stair}" stroke-width=".7"/><path d="M5 10h20l-3-2.5M25 10l-3 2.5" stroke="${MAP_COL.stair}" stroke-width="1.2" fill="none"/>`,
   sensor: `<line x1="18" y1="10" x2="31" y2="10" stroke="${MAP_COL.door}" stroke-width="1.2" stroke-dasharray="1.5 1.8"/><circle cx="10" cy="10" r="8" fill="#fff" stroke="${MAP_COL.door}" stroke-width="1.8"/><path d="M7.2 5.5h5.6v9H7.2z" fill="none" stroke="${MAP_COL.door}" stroke-width="1.3"/>`,
 };
 // Reiter der Art einer von Hand gesetzten Öffnung: beide Treppen stehen unter einem Reiter "Treppe", die Richtung wählt man darunter
-const OP_TABS = ["door", "window", "pass", "slide", "garage", "stair"];
+const OP_TABS = ["door", "balcony", "window", "pass", "slide", "garage", "stair"];
+// Reiter der Art einer erkannten Öffnung (2.24.0 mit Balkontür; "Fenster" steht für beide Fenster, bodentief ist ein Schalter darunter)
+const FOUND_TABS = ["door", "balcony", "window", "pass", "wall", "slide", "garage"];
 // Farbiger Punkt oben rechts im Reiter einer Art (2.17.0, Vorschlag des Nutzers 2026-12-14): dieselbe Farbe wie auf der Karte, "Wand" in der Akzentfarbe.
 // Nur Werte aus MAP_COL, nie ein Text von aussen
 const kindDot = (k) => `<i class="ag-p3-kdot" aria-hidden="true" style="background:${MAP_COL[k] || "var(--ag-primary)"}"></i>`;
@@ -430,7 +433,7 @@ export class Plan3dEditUi {
       const op = M.openings[s.i];
       const manual = Number.isInteger(op.manual);
       const stair = this.p3.isStair(op.kind), furn = this.p3.isFurniture(op.kind);
-      const isOn = (k) => (k === "stair" ? stair : op.kind === k);
+      const isOn = (k) => (k === "stair" ? stair : k === "window" ? this.p3.isWindow(op.kind) : op.kind === k);
       const kindTab = (k) => `<button role="tab" data-p3="kind" data-v="${k}" class="${isOn(k) ? "on" : ""}" aria-selected="${isOn(k)}">${kindDot(k)}${ic(KIND_ICON[k], 18)}<span>${t(`pl3dKind_${k}`)}</span></button>`;
       // Grösse und Ziehen (2.22.0): Breite entlang der Wand (bei einer Treppe die Länge), Tiefe quer dazu
       const wl = (op.horiz ? op.x1 - op.x0 : op.y1 - op.y0) * M.mpu, dp = (op.horiz ? op.y1 - op.y0 : op.x1 - op.x0) * M.mpu;
@@ -438,14 +441,17 @@ export class Plan3dEditUi {
       const dir = stair ? `<div class="ag-p3-row"><span class="ag-p3-lab">${t("p3StairDir")}</span><div class="ag-seg small" role="tablist" data-seg="p3stair">${["stairup", "stairdown"].map((k) => `<button role="tab" data-p3="stair-dir" data-v="${k}" class="${op.kind === k ? "on" : ""}" aria-selected="${op.kind === k}">${ic(k === "stairup" ? "arrowUp" : "arrowDown", 18)}<span>${t(k === "stairup" ? "p3StairUp" : "p3StairDown")}</span></button>`).join("")}</div></div>` : "";
       const links = this._links(M);
       const who = [...links.entries()].filter(([, i]) => i === s.i).map(([e]) => this.host._name?.(e) || e); // maskiert wird einmal, im Text (t); Review 2026-12-14, P3D-9
+      // Fenster bodentief (2.24.0): ein Schalter unter den Reitern, nur bei einem Fenster
+      const full = this.p3.isWindow(op.kind) ? `<div class="ag-setrow ag-p3-floorlen">${rowIcon("windowFull", op.kind === "windowfull")}<button type="button" class="ag-toggle ${op.kind === "windowfull" ? "on" : ""}" data-p3="floorlen" role="switch" aria-checked="${op.kind === "windowfull"}" aria-label="${t("p3FloorLen")}"></button>
+        <div class="ag-settx"><b>${t("p3FloorLen")}</b><small>${txt(this._t("p3FloorLenHint"))}</small></div></div>` : "";
       // Möbel (2.23.0): Art unter den Möbeln, drehen um 90° oder 180°, löschen
       const furnTabs = `<div class="ag-seg small ag-pl-stack ag-p3-kinds" role="tablist" data-seg="p3kind" data-seg-rows>${this.p3.FURNITURE.map((k) => `<button role="tab" data-p3="kind" data-v="${k}" class="${op.kind === k ? "on" : ""}" aria-selected="${op.kind === k}">${ic(KIND_ICON[k], 18)}<span>${t(`pl3dKind_${k}`)}</span></button>`).join("")}</div>
         <div class="ag-p3-btns"><button class="ag-btn" data-p3="turn" data-v="90">${ic("rotateRight", 18)}${t("p3Turn90")}</button><button class="ag-btn" data-p3="flip" data-v="3">${ic("repeat", 18)}${t("p3Turn180")}</button></div>`;
       inner = `<div class="ag-p3-row ag-p3-title"><b>${ic(KIND_ICON[op.kind], 18)}${t(furn ? `pl3dKind_${op.kind}` : stair ? "pl3dKind_stair" : "p3Opening")}</b><span class="ag-p3-pill" data-p3-part="opsize">${t("p3OpSize", { w: this._m(wl), d: this._m(dp) })}</span></div>
-        ${furn ? furnTabs : `<div class="ag-seg small ag-pl-stack ag-p3-kinds" role="tablist" data-seg="p3kind" data-seg-rows>${(manual ? OP_TABS : this.p3.KINDS).map(kindTab).join("")}</div>${dir}`}
+        ${furn ? furnTabs : `<div class="ag-seg small ag-pl-stack ag-p3-kinds" role="tablist" data-seg="p3kind" data-seg-rows>${(manual ? OP_TABS : FOUND_TABS).map(kindTab).join("")}</div>${dir}${full}`}
         <p class="ag-t2 ag-small">${manual ? t("p3OpManual") : t("pl3dKindAuto", { kind: this._t(`pl3dKind_${op.auto}`) })}${who.length ? ` · ${t("p3LinkedWith", { names: who.join(", ") })}` : ""}</p>
         ${op.kind === this.p3.NONE ? `<p class="ag-t2 ag-small ag-p3-removed">${t("p3OpRemoved")}</p>` : ""}
-        ${["door", "slide", "garage", "window"].includes(op.kind) ? `<div class="ag-p3-btns">${op.kind === "window" ? "" : `<button class="ag-btn" data-p3="flip" data-v="1">${ic("flowSide", 18)}${t("p3FlipHinge")}</button>`}<button class="ag-btn" data-p3="flip" data-v="2">${ic("repeat", 18)}${t("p3FlipSide")}</button></div>` : ""}
+        ${["door", "slide", "garage", "window", "windowfull", "balcony"].includes(op.kind) ? `<div class="ag-p3-btns">${this.p3.isWindow(op.kind) ? "" : `<button class="ag-btn" data-p3="flip" data-v="1">${ic("flowSide", 18)}${t("p3FlipHinge")}</button>`}<button class="ag-btn" data-p3="flip" data-v="2">${ic("repeat", 18)}${t("p3FlipSide")}</button></div>` : ""}
         ${stair ? `<div class="ag-p3-btns"><button class="ag-btn" data-p3="flip" data-v="1">${ic("flowSide", 18)}${t("p3StairFlip")}</button></div>` : ""}${drag}
         ${manual ? `<div class="ag-p3-btns"><button class="ag-btn ag-p3-danger" data-p3="sel-del">${ic("trash", 18)}${t("p3Delete")}</button></div>` : ""}`;
     } else if (s.type === "mark") {
@@ -482,7 +488,7 @@ export class Plan3dEditUi {
     const t = (k) => esc(this._t(k));
     // Seit 2.22.0 (Mockup karte-oeffnungen-v1, Variante B) dieselben Symbole wie auf der Karte, auch Schiebetür, Garagentor, Treppe und Sensor
     const sym = (k) => `<svg class="ag-p3-lgs" viewBox="0 0 32 20" aria-hidden="true">${LEGEND_SVG[k]}</svg>`;
-    return `<div class="ag-pl-m3legend"><span><i class="w"></i>${t("pl3dKind_wall")}</span><span><i class="o"></i>${t("p3OwnHeight")}</span><span><i class="g"></i>${t("p3DrawnLegend")}</span>${["door", "window", "slide", "pass", "garage", "stair", "furn"].map((k) => `<span>${sym(k)}${t(k === "door" ? "p3LegendDoor" : k === "furn" ? "p3LegendFurn" : `pl3dKind_${k}`)}</span>`).join("")}<span>${sym("sensor")}${t("p3LegendSensor")}</span><span><i class="b"></i>${t("pl3dKind_block")}</span><span><i class="h"></i>${t("pl3dHiddenLegend")}</span></div>`;
+    return `<div class="ag-pl-m3legend"><span><i class="w"></i>${t("pl3dKind_wall")}</span><span><i class="o"></i>${t("p3OwnHeight")}</span><span><i class="g"></i>${t("p3DrawnLegend")}</span>${["door", "balcony", "window", "slide", "pass", "garage", "stair", "furn"].map((k) => `<span>${sym(k)}${t(k === "door" ? "p3LegendDoor" : k === "furn" ? "p3LegendFurn" : `pl3dKind_${k}`)}</span>`).join("")}<span>${sym("sensor")}${t("p3LegendSensor")}</span><span><i class="b"></i>${t("pl3dKind_block")}</span><span><i class="h"></i>${t("pl3dHiddenLegend")}</span></div>`;
   }
 
   // Griffe für die Dicke einer gezeichneten Wand [x0, y0, x1, y1, Dicke(, cm)]: die Mitte jeder Längsseite, mit der Richtung nach aussen (`n`, `side`)
@@ -981,6 +987,7 @@ export class Plan3dEditUi {
     if (this.p3.isFurniture(op.kind)) return this._furniture(g, op, px);
     const stair = this.p3.isStair(op.kind);
     const c = MAP_COL[stair ? "stair" : op.kind];
+    // (Fenster bodentief nimmt die Farbe des Fensters: MAP_COL.windowfull)
     const { x0, y0, x1, y1, horiz } = op;
     const L = horiz ? x1 - x0 : y1 - y0, D = horiz ? y1 - y0 : x1 - x0;
     const [a0, a1] = horiz ? [x0, x1] : [y0, y1];
@@ -1052,7 +1059,34 @@ export class Plan3dEditUi {
     // Laibungen an beiden Enden
     line(P(a0, -D / 2), P(a0, D / 2), 2 * px);
     line(P(a1, -D / 2), P(a1, D / 2), 2 * px);
-    if (op.kind === "door") {
+    if (op.kind === "balcony") {
+      // Balkontür (2.24.0): Glas in der Lücke und ein Flügel aus Glas (hohl), gestrichelter Bogen wie bei der Tür
+      const off = Math.max(1.5 * px, D * 0.16);
+      line(P(a0, -off), P(a1, -off), 1.2 * px);
+      line(P(a0, off), P(a1, off), 1.2 * px);
+      const ex = h.x + h.nx * h.r, ey = h.y + h.ny * h.r;
+      g.setLineDash([5 * px, 4 * px]);
+      g.lineWidth = 1.4 * px;
+      g.beginPath();
+      g.arc(h.x, h.y, h.r, Math.atan2(h.uy, h.ux), Math.atan2(h.ny, h.nx), h.ux * h.ny - h.uy * h.nx < 0);
+      g.stroke();
+      g.setLineDash([]);
+      const q = 2.2 * px, ux = h.ny, uy = -h.nx; // quer zum Flügel
+      g.beginPath();
+      g.moveTo(h.x + ux * q, h.y + uy * q);
+      g.lineTo(ex + ux * q, ey + uy * q);
+      g.lineTo(ex - ux * q, ey - uy * q);
+      g.lineTo(h.x - ux * q, h.y - uy * q);
+      g.closePath();
+      g.fillStyle = `${MAP_COL.window}55`;
+      g.fill();
+      g.lineWidth = 1.4 * px;
+      g.stroke();
+      g.fillStyle = c;
+      g.beginPath();
+      g.arc(h.x, h.y, 3 * px, 0, 2 * Math.PI);
+      g.fill();
+    } else if (op.kind === "door") {
       // Flügel am Anschlag, gestrichelter Viertelkreis bis zur geschlossenen Lage: so geht sie auf
       const ex = h.x + h.nx * h.r, ey = h.y + h.ny * h.r;
       g.setLineDash([5 * px, 4 * px]);
@@ -1067,11 +1101,15 @@ export class Plan3dEditUi {
       g.beginPath();
       g.arc(h.x, h.y, 3 * px, 0, 2 * Math.PI);
       g.fill();
-    } else if (op.kind === "window") {
-      // Glas: zwei feine Linien in der Mitte der Wand, dazu die Kanten der Wand
+    } else if (this.p3.isWindow(op.kind)) {
+      // Glas: zwei feine Linien in der Mitte der Wand, dazu die Kanten der Wand; bodentief (2.24.0) eine dritte Linie und kurze Striche bis zum Boden
       const off = Math.max(1.5 * px, D * 0.16);
       line(P(a0, -off), P(a1, -off), 1.5 * px);
       line(P(a0, off), P(a1, off), 1.5 * px);
+      if (op.kind === "windowfull") {
+        line(P(a0, 0), P(a1, 0), 1.5 * px);
+        for (const a of [a0 + L * 0.25, a0 + L * 0.5, a0 + L * 0.75]) line(P(a, -D / 2), P(a, D / 2), 1 * px);
+      }
       line(P(a0, -D / 2), P(a1, -D / 2), 1 * px);
       line(P(a0, D / 2), P(a1, D / 2), 1 * px);
     } else if (op.kind === "slide") {
@@ -1162,6 +1200,69 @@ export class Plan3dEditUi {
       for (let k = 0; k < (two ? 2 : 1); k += 1) box(pa[0], pa[1], c0 + gap + k * (w + gap), c0 + gap + k * (w + gap) + w, "#ffffffcc", 1 * px);
       const fold = headStart ? a0 + L * 0.36 : a1 - L * 0.36;
       line(fold, c0, fold, c1, 1.2 * px);
+    } else if (op.kind === "sideboard") {
+      // Front mit Türen, Griffe in der Mitte jeder Tür
+      const fq = front ? c1 - D * 0.12 : c0 + D * 0.12;
+      line(a0, fq, a1, fq);
+      const n = Math.max(2, Math.min(5, Math.round(L / (0.6 * u))));
+      for (let k = 1; k < n; k += 1) line(a0 + (k * L) / n, c0, a0 + (k * L) / n, c1);
+      g.fillStyle = edge;
+      for (let k = 0; k < n; k += 1) {
+        const a = a0 + ((k + 0.5) * L) / n;
+        g.fillRect(...rect(a - 1.2 * px, a + 1.2 * px, (c0 + c1) / 2 - 3 * px, (c0 + c1) / 2 + 3 * px));
+      }
+    } else if (op.kind === "desk") {
+      // Platte, vorn gestrichelt der Platz für die Beine
+      const fq = front ? c1 - D * 0.15 : c0 + D * 0.15;
+      g.setLineDash([4 * px, 3 * px]);
+      line(a0 + L * 0.06, fq, a1 - L * 0.06, fq);
+      g.setLineDash([]);
+    } else if (op.kind === "kitchen") {
+      // Arbeitsplatte mit Spüle und vier Kochstellen
+      const fq = front ? c1 - D * 0.08 : c0 + D * 0.08;
+      line(a0, fq, a1, fq);
+      const cy = (c0 + c1) / 2, r0 = Math.min(D * 0.3, L * 0.1);
+      const sink = rect(a0 + L * 0.18, a0 + L * 0.18 + 2.2 * r0, cy - r0, cy + r0);
+      g.fillStyle = "#ffffffcc";
+      g.beginPath();
+      if (g.roundRect) g.roundRect(...sink, 3 * px);
+      else g.rect(...sink);
+      g.fill();
+      g.lineWidth = 1 * px;
+      g.stroke();
+      const hob = a0 + L * 0.72, rr = Math.min(D * 0.12, L * 0.04);
+      for (const [da, dc] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+        const [x, y] = horiz ? [hob + da * rr * 1.3, cy + dc * rr * 1.3] : [cy + dc * rr * 1.3, hob + da * rr * 1.3];
+        g.beginPath();
+        g.arc(x, y, rr, 0, 2 * Math.PI);
+        g.stroke();
+      }
+    } else if (op.kind === "toilet") {
+      // Spülkasten hinten, ovale Schüssel davor
+      const tk = Math.min(D * 0.3, 0.18 * u);
+      const [t0, t1] = front ? [c0, c0 + tk] : [c1 - tk, c1];
+      box(a0, a1, t0, t1, "#ffffff", 1.2 * px);
+      const ba = (a0 + a1) / 2, bc = front ? (t1 + c1) / 2 : (c0 + t0) / 2, ra = L * 0.38, rc = (D - tk) * 0.46;
+      g.beginPath();
+      g.ellipse(...(horiz ? [ba, bc, ra, rc] : [bc, ba, rc, ra]), 0, 0, 2 * Math.PI);
+      g.fillStyle = "#ffffff";
+      g.fill();
+      g.lineWidth = 1.2 * px;
+      g.stroke();
+    } else if (op.kind === "basin") {
+      // Becken als Oval, hinten der Hahn
+      const ba = (a0 + a1) / 2, bc = (c0 + c1) / 2 + (front ? D * 0.06 : -D * 0.06);
+      g.beginPath();
+      g.ellipse(...(horiz ? [ba, bc, L * 0.34, D * 0.3] : [bc, ba, D * 0.3, L * 0.34]), 0, 0, 2 * Math.PI);
+      g.fillStyle = "#ffffff";
+      g.fill();
+      g.lineWidth = 1.2 * px;
+      g.stroke();
+      const tc = front ? c0 + D * 0.12 : c1 - D * 0.12;
+      g.fillStyle = edge;
+      g.beginPath();
+      g.arc(...(horiz ? [ba, tc] : [tc, ba]), 2.2 * px, 0, 2 * Math.PI);
+      g.fill();
     } else if (op.kind === "dresser") {
       // Front mit Schubladen und Griffen
       const fq = front ? c1 - D * 0.12 : c0 + D * 0.12;
@@ -2463,15 +2564,24 @@ export class Plan3dEditUi {
       case "stair-dir":
         if (s?.type === "opening" && this.p3.isStair(M?.openings[s.i]?.kind)) this._edit((m) => { m.ops = this.p3.setOpKind(m.ops, M.openings[s.i].manual, el.dataset.v); });
         return true;
+      case "floorlen": {
+        // Fenster bodentief oder mit Brüstung (2.24.0, Wunsch des Nutzers 2026-12-17)
+        const op = s?.type === "opening" ? M?.openings[s.i] : null;
+        if (!op || !this.p3.isWindow(op.kind)) return true;
+        return this.onClick({ dataset: { p3: "kind", v: op.kind === "windowfull" ? "window" : "windowfull", raw: "1" }, closest: () => true });
+      }
       case "kind":
         if (s?.type === "opening" && Number.isInteger(M?.openings[s.i]?.manual)) {
           const op = M.openings[s.i];
-          const want = el.dataset.v === "stair" ? (this.p3.isStair(op.kind) ? op.kind : "stairup") : el.dataset.v;
+          // "Fenster" behält bodentief, "Treppe" ihre Richtung
+          const want = el.dataset.v === "stair" ? (this.p3.isStair(op.kind) ? op.kind : "stairup") : el.dataset.v === "window" && !el.dataset.raw && this.p3.isWindow(op.kind) ? op.kind : el.dataset.v;
           this._edit((m) => { m.ops = this._opKind(m.ops, op, want, M); });
         }
         else if (s?.type === "opening" && M?.openings[s.i]) {
+          const op0 = M.openings[s.i];
+          const want = el.dataset.v === "window" && !el.dataset.raw && this.p3.isWindow(op0.kind) ? op0.kind : el.dataset.v;
           // Grenze je Liste wie überall im Fenster (Review 2026-12-14, P3D-5): sonst lehnte der Server später das Speichern des ganzen Plans ab
-          const kinds = this.p3.setKind(this.draft.kinds, M.openings[s.i], el.dataset.v, M.openings.filter((o) => !Number.isInteger(o.manual)));
+          const kinds = this.p3.setKind(this.draft.kinds, op0, want, M.openings.filter((o) => !Number.isInteger(o.manual)));
           if ((kinds || []).length > LIMIT) {
             this.host._toast(this._t("p3Limit", { n: LIMIT }));
             return true;
