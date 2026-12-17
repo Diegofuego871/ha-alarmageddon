@@ -7,6 +7,16 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.23.0] - 2026-12-17
+
+### Added
+
+- **Furniture in "Edit 3D model"** (wish of the user): the tool "Insert" now offers "Furniture" above "Openings": sofa, table, bed, chest of drawers and wardrobe. Tap where the piece should stand (it appears in a common size, for example a sofa 2.0 × 0.9 m) or drag a rectangle of its size. With "Select", move it anywhere, drag its length and depth freely at the handles, "Turn 90°" or "Turn around", or change it into another piece. On the map they are drawn like a furnishing plan (sofa with backrest and armrests, bed with headboard and pillows, chest with drawers, wardrobe with doors), in 3D in wood or fabric and never higher than the room. Furniture never cuts a wall.
+
+### Changed
+
+- **"Insert opening" is now called "Insert"** (wish of the user): it places furniture, openings in a wall and stairs. Below "Furniture" the choice "Openings" offers "In a wall" and "Stairs" as before.
+
 ## [2.22.0] - 2026-12-17
 
 ### Added
@@ -4468,6 +4478,7 @@ First pre-release: the alarm core with Apple HomeKit support. The graphical setu
 - **Restart:** state, delays and alarm continue after a restart or when the options change. An entry delay that ran out during the restart becomes an alarm. A sensor that comes back from "unavailable" as open does not trigger.
 - **Languages:** English and German.
 
+[2.23.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.23.0
 [2.22.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.22.0
 [2.21.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.21.0
 [2.20.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.20.0

@@ -243,6 +243,27 @@ const kinds = (m) => m.openings.map((o) => o.kind).sort().join(",");
   check("Kern 2.22 Treppe umgedreht: die erste Stufe liegt am anderen Ende", Math.abs(sf[0][2] - sb[2]) < 1e-6 && Math.abs(steps[0][0] - sb[0]) < 1e-6, J([steps[0], sf[0]]));
 }
 
+// ----- Teil 1j: Möbel (2.23.0, Wunsch des Nutzers 2026-12-17; ohne Browser) -----
+{
+  const p = P.userDoors(2), g = M.detectModel(wallGrid(p.img, p.W, p.H));
+  const wall = M.boxes(M.applyFixes(g, {})).filter((x) => x[6] === "wall").length;
+  const P0 = g.pieces[0], b = [P0.x0, P0.y0 - 30, P0.x0 + 140, P0.y0 + 30];
+  const kinds = {};
+  for (const k of M.FURNITURE) {
+    const m = M.applyFixes(g, { ops: [[...b, k]] });
+    const bx = M.boxes(m);
+    kinds[k] = { walls: bx.filter((x) => x[6] === "wall").length, fabric: bx.filter((x) => x[6] === "fabric").length, wood: bx.filter((x) => x[6] === "block").length, top: Math.max(...bx.filter((x) => x[6] === "fabric" || x[6] === "block").map((x) => x[5])), wallH: M.heights(m).wall };
+  }
+  check("Kern 2.23 Möbel: keines schneidet eine Wand auf", Object.values(kinds).every((v) => v.walls === wall), J(kinds));
+  check("Kern 2.23 Möbel: Sofa aus Stoff (Sitz, Rücken, zwei Armlehnen), Bett Stoff mit Kopfteil aus Holz, Tisch Platte und vier Beine, Kommode und Schrank Holz", kinds.sofa.fabric === 4 && kinds.bed.fabric === 1 && kinds.bed.wood === 1 && kinds.table.wood === 5 && kinds.dresser.wood === 1 && kinds.wardrobe.wood === 1, J(kinds));
+  check("Kern 2.23 Möbel: jedes bleibt unter der Decke, der Schrank ist das höchste", Object.values(kinds).every((v) => v.top < v.wallH) && M.FURNITURE.every((k) => kinds.wardrobe.top >= kinds[k].top), J(kinds));
+  // Grösse frei: ein Möbel darf tiefer als lang werden, eine Tür nicht
+  const m = M.applyFixes(g, { ops: [[...b, "sofa"]] });
+  const i = m.openings.findIndex((o) => o.kind === "sofa");
+  const r = M.reshapeOp({ ops: [[...b, "sofa"]] }, m, i, [b[0], b[1], b[0] + 40, b[1] + 160], p.H);
+  check("Kern 2.23 Möbel: Länge und Tiefe ganz frei (es darf tiefer als lang werden)", r && J(r.ops[0]) === J([b[0], b[1], b[0] + 40, b[1] + 160, "sofa"]), J(r));
+}
+
 // ----- Teil 1d: Zuschneiden (2.6.0, Wunsch des Nutzers 2026-12-11) -----
 {
   const H = 700;
@@ -1273,7 +1294,7 @@ for (const mobile of [false, true]) {
   // Hinweise zur Erkennung: mit einem winzigen Zuschnitt ohne Wände steht der passende Hinweis im Kapitel "Erkennung"
   check(`${tag}: das Beispiel braucht keinen Hinweis zur Erkennung`, await s.ev("return r.querySelectorAll('#ag-pl3d .ag-p3-q').length === 0"));
   await s.ev("const p=r.host.plan3dEdit; const M=p.model(); p.sel=null; p._edit((m)=>{ m.kinds=M.openings.map((o)=>[Math.round((o.x0+o.x1)/2), Math.round((o.y0+o.y1)/2), 'wall']); }); return 1");
-  check(`${tag}: bleibt keine Öffnung übrig, sagt das Kapitel "Erkennung", was zu tun ist (es nennt das Werkzeug "Öffnung einsetzen", wie es am Computer heisst)`, await s.waitFor("const q=[...r.querySelectorAll('#ag-pl3d .ag-p3-q')]; return q.length === 1 && q[0].dataset.q==='noopenings' && q[0].textContent.includes('\"Öffnung einsetzen\"')", 4000), await s.ev("return [...r.querySelectorAll('#ag-pl3d .ag-p3-q')].map((x)=>x.dataset.q).join()"));
+  check(`${tag}: bleibt keine Öffnung übrig, sagt das Kapitel "Erkennung", was zu tun ist (es nennt das Werkzeug "Einsetzen", seit 2.23.0)`, await s.waitFor("const q=[...r.querySelectorAll('#ag-pl3d .ag-p3-q')]; return q.length === 1 && q[0].dataset.q==='noopenings' && q[0].textContent.includes('\"Einsetzen\"')", 4000), await s.ev("return [...r.querySelectorAll('#ag-pl3d .ag-p3-q')].map((x)=>x.dataset.q).join()"));
   // Zurück auf den Stand beim Öffnen, die folgenden Prüfungen beginnen dort
   await s.ev("const p=r.host.plan3dEdit; p.draft=JSON.parse(p.base); p.undo=[]; p.redo=[]; p.sel=null; p.tool='select'; p.render(); return 1");
   await s.page.waitForTimeout(200);
@@ -1329,7 +1350,8 @@ for (const mobile of [false, true]) {
   const opt = await s.ev("const p=r.host.plan3dEdit; const b=r.querySelector('#ag-pl3d [data-p3=tool][data-v=op]'); return { placing: p.placing, tool: p.tool, on: b.getAttribute('aria-pressed'), sel: r.querySelector('#ag-pl3d [data-p3=tool][data-v=select]').getAttribute('aria-pressed') }");
   // 2.17.1 (Entscheid des Nutzers 2026-12-14): das Werkzeug heisst "Öffnung" (es setzt jede Art ein), am Handy steht das Stockwerk unter dem Titel, ohne Trennpunkt
   const nm = await s.ev("const b=r.querySelector('#ag-pl3d [data-p3=tool][data-v=op]'); const h=r.querySelector('#ag-pl3d h3.ag-ttl'); const sub=h.querySelector('.ag-ttl-sub'); const f=r.host.plan3dEdit.floor().name; const main=h.querySelector('span:last-child'); const rg=document.createRange(); rg.selectNodeContents(main.firstChild); return { tool: b.textContent.trim(), sub: sub ? sub.textContent : null, text: h.textContent, f, subTop: sub ? sub.getBoundingClientRect().top : 0, mainTop: main.getBoundingClientRect().top, lines: new Set([...rg.getClientRects()].map((x) => Math.round(x.top))).size, subSize: sub ? parseFloat(getComputedStyle(sub).fontSize) : 0, hSize: parseFloat(getComputedStyle(h).fontSize), subBlock: sub ? getComputedStyle(sub).display : '', hBox: h.getBoundingClientRect().height, textBox: main.getBoundingClientRect().height, nextTop: h.nextElementSibling ? h.nextElementSibling.getBoundingClientRect().top : 1e9, textBottom: main.getBoundingClientRect().bottom, textTop: main.getBoundingClientRect().top, dlgTop: r.querySelector('#ag-pl3d').getBoundingClientRect().top }");
-  check(`${tag}: das Werkzeug heisst "${mobile ? "Öffnung" : "Öffnung einsetzen"}"`, nm.tool === (mobile ? "Öffnung" : "Öffnung einsetzen"), J(nm.tool));
+  // Seit 2.23.0 (Wunsch des Nutzers 2026-12-17) heisst das Werkzeug "Einsetzen": es setzt Möbel, Öffnungen und Treppen
+  check(`${tag}: das Werkzeug heisst "Einsetzen"`, nm.tool === "Einsetzen", J(nm.tool));
   check(`${tag}: Titel des Fensters ${mobile ? "mit dem Stockwerk in einer eigenen Zeile, ohne Punkt" : "in einer Zeile mit Punkt"}`, (mobile || nm.lines === 1) && (mobile ? nm.sub === nm.f && !nm.text.includes("·") && nm.subTop > nm.mainTop + 10 && nm.subBlock === "block" && nm.subSize < nm.hSize && /\s/.test(nm.text.replace(nm.f, "").slice(-1)) : nm.sub === null && nm.text.includes(`· ${nm.f}`)), J(nm));
   // Der Titel ist so hoch wie sein Text (2.17.1, Code-Review: bis dahin schrumpfte er auf 42 px, ein zweizeiliger Titel ragte über Rand und Inhalt)
   check(`${tag}: der Titel des Fensters ist so hoch wie sein Text und überdeckt den Inhalt darunter nicht`, nm.hBox >= nm.textBox - 0.5 && nm.textBottom <= nm.nextTop + 0.5, J(nm));
@@ -1359,7 +1381,7 @@ for (const mobile of [false, true]) {
     const lab = await s.ev("const l=r.querySelector('#ag-pl3d .ag-p3-raillab'); return l ? l.textContent.trim() : null");
     check(`${tag}: Fenster: über der Werkzeugleiste steht "Werkzeuge" (am Handy stehen die Werkzeuge unten mit Namen)`, mobile ? lab === null : lab === "Werkzeuge", J(lab));
     const lg = await s.ev("return [...r.querySelectorAll('#ag-pl3d .ag-pl-m3legend span')].filter((x)=>x.querySelector('svg.ag-p3-lgs')).map((x)=>x.textContent.trim())");
-    check(`${tag}: Fenster: die Legende zeigt die Symbole der Karte, auch Schiebetür, Garagentor, Treppe und Sensor`, lg.length === 7 && lg.includes("Treppe") && lg.includes("Schiebetür") && lg.includes("Garagentor") && lg.includes("Sensor, gehört zur Öffnung") && lg.some((x) => /^Tür \(Bogen/.test(x)), J(lg));
+    check(`${tag}: Fenster: die Legende zeigt die Symbole der Karte, auch Schiebetür, Garagentor, Treppe und Sensor`, lg.length === 8 && lg.includes("Möbel") && lg.includes("Treppe") && lg.includes("Schiebetür") && lg.includes("Garagentor") && lg.includes("Sensor, gehört zur Öffnung") && lg.some((x) => /^Tür \(Bogen/.test(x)), J(lg));
     // Erkannte Tür verschieben: in der Mitte ansetzen und entlang der Wand ziehen
     const d0 = await s.ev("const p=r.host.plan3dEdit; const M=p.model(); const i=M.openings.findIndex((o)=>o.kind==='door' && !Number.isInteger(o.manual)); const o=M.openings[i]; const h=p.p3.hingeOf(o); return { i, b:[o.x0,o.y0,o.x1,o.y1], horiz:o.horiz, h:[h.ux,h.uy,h.nx,h.ny] }");
     const cx = (d0.b[0] + d0.b[2]) / 2, cy = (d0.b[1] + d0.b[3]) / 2;
@@ -1400,8 +1422,37 @@ for (const mobile of [false, true]) {
     await dragAt(tx, ty, tx, ty + 30);
     const m2 = await s.ev("const p=r.host.plan3dEdit; const o=p.model().openings[p.sel.i]; return [o.x0,o.y0,o.x1,o.y1]");
     check(`${tag}: Fenster: am eckigen Griff wird die Treppe breiter, so breit man will`, m2[3] - m2[1] === m1.b[3] - m1.b[1] + 30, J([m1.b, m2]));
+    // ----- Möbel (2.23.0, Wunsch des Nutzers 2026-12-17): "Einsetzen" › "Möbel" über "Öffnungen"; ein Tipp stellt es in Standardgrösse hin -----
+    await pickTool("op");
+    const pc = await s.ev("return { furn:[...r.querySelectorAll('#ag-pl3d [data-seg=p3furn] [data-p3=place-kind]')].map((b)=>b.textContent.trim()), open:[...r.querySelectorAll('#ag-pl3d [data-seg=p3place] [data-p3=place-kind]')].map((b)=>b.dataset.v), first: (() => { const a=r.querySelector('#ag-pl3d [data-seg=p3furn]'), b=r.querySelector('#ag-pl3d [data-seg=p3place]'); return a && b && a.getBoundingClientRect().top < b.getBoundingClientRect().top; })() }");
+    check(`${tag}: Fenster: "Einsetzen" bietet oben Sofa, Tisch, Bett, Kommode, Schrank, darunter die Öffnungen "In der Wand" und "Treppe"`, J(pc.furn) === J(["Sofa", "Tisch", "Bett", "Kommode", "Schrank"]) && J(pc.open) === J(["wall", "stair"]) && pc.first, J(pc));
+    await s.tap('[data-p3="place-kind"][data-v="sofa"]');
+    const onTabs = await s.ev("return [...r.querySelectorAll('#ag-pl3d [data-p3=place-kind].on')].map((b)=>b.dataset.v)");
+    check(`${tag}: Fenster: nur das gewählte Möbel ist markiert (die Leiste der Öffnungen zeigt keine Kapsel)`, J(onTabs) === J(["sofa"]), J(onTabs));
+    await tapAt(640, 300);
+    const so = await s.ev("const p=r.host.plan3dEdit; const M=p.model(); const o=p.sel?.type==='opening' ? M.openings[p.sel.i] : null; return o ? { kind:o.kind, b:[o.x0,o.y0,o.x1,o.y1], w:Math.round(2.0/M.mpu), d:Math.round(0.9/M.mpu), title:r.querySelector('#ag-pl3d [data-p3-part=sel] .ag-p3-title b')?.textContent.trim(), tabs:[...r.querySelectorAll('#ag-pl3d [data-seg=p3kind] [data-p3=kind]')].map((b)=>b.dataset.v) } : null");
+    check(`${tag}: Fenster: ein Tipp stellt ein Sofa in Standardgrösse (2,0 × 0,9 m) um den Punkt, die Auswahl nennt es und bietet die Möbel`, so && so.kind === "sofa" && Math.abs(so.b[2] - so.b[0] - so.w) <= 1 && Math.abs(so.b[3] - so.b[1] - so.d) <= 1 && Math.abs((so.b[0] + so.b[2]) / 2 - 640) <= 1 && so.title === "Sofa" && J(so.tabs) === J(["sofa", "table", "bed", "dresser", "wardrobe"]), J(so));
+    const fb = await s.ev("const p=r.host.plan3dEdit; const M=p.model(); const b=p.p3.boxes(M, p.draft.h||p.p3.WALL_H_DEFAULT); return b.filter((x)=>x[6]==='fabric').length");
+    check(`${tag}: Fenster: in 3D steht das Sofa aus Sitz, Rücken und zwei Armlehnen`, fb === 4, String(fb));
+    await pickTool("select");
+    await s.ev("const p=r.host.plan3dEdit; const M=p.model(); p.sel={ type:'opening', i:M.openings.findIndex((o)=>o.kind==='sofa') }; p.render(); return 1");
+    const f0 = await s.ev("const p=r.host.plan3dEdit; const o=p.model().openings[p.sel.i]; return [o.x0,o.y0,o.x1,o.y1]");
+    await dragAt((f0[0] + f0[2]) / 2, (f0[1] + f0[3]) / 2, (f0[0] + f0[2]) / 2 - 30, (f0[1] + f0[3]) / 2 + 25);
+    const f1 = await s.ev("const p=r.host.plan3dEdit; const o=p.model().openings[p.sel.i]; return [o.x0,o.y0,o.x1,o.y1]");
+    check(`${tag}: Fenster: ein Möbel lässt sich frei verschieben`, J(f1) === J([f0[0] - 30, f0[1] + 25, f0[2] - 30, f0[3] + 25]), J([f0, f1]));
+    const [fx, fy] = await grip("side", 1);
+    const len0 = f1[2] - f1[0];
+    await dragAt(fx, fy, fx, fy + len0);
+    const f2 = await s.ev("const p=r.host.plan3dEdit; const o=p.model().openings[p.sel.i]; return { b:[o.x0,o.y0,o.x1,o.y1], kind:o.kind }");
+    check(`${tag}: Fenster: ein Möbel lässt sich beliebig tief ziehen, auch tiefer als lang`, f2.kind === "sofa" && f2.b[3] - f2.b[1] > len0, J([f1, f2]));
+    await s.tap('[data-p3="turn"]');
+    const f3 = await s.ev("const p=r.host.plan3dEdit; const o=p.model().openings[p.sel.i]; return { b:[o.x0,o.y0,o.x1,o.y1], kind:o.kind }");
+    check(`${tag}: Fenster: "90° drehen" tauscht Länge und Tiefe um die Mitte`, f3.kind === "sofa" && f3.b[2] - f3.b[0] === f2.b[3] - f2.b[1] && f3.b[3] - f3.b[1] === f2.b[2] - f2.b[0], J([f2, f3]));
+    await s.tap('[data-p3="kind"][data-v="wardrobe"]');
+    const f4 = await s.ev("const p=r.host.plan3dEdit; const M=p.model(); const o=M.openings[p.sel.i]; const b=p.p3.boxes(M, p.draft.h||p.p3.WALL_H_DEFAULT); const w=Math.max(...b.filter((x)=>x[6]==='block').map((x)=>x[5])); return { kind:o.kind, b:[o.x0,o.y0,o.x1,o.y1], top:w, wall:p.p3.heights(M, p.draft.h||p.p3.WALL_H_DEFAULT).wall }");
+    check(`${tag}: Fenster: aus dem Sofa wird ein Schrank in derselben Grösse, in 3D unter der Decke`, f4.kind === "wardrobe" && J(f4.b) === J(f3.b) && f4.top < f4.wall, J(f4));
     // Wieder wie vorher (die folgenden Prüfungen bauen auf dem Entwurf davor auf)
-    await s.ev(`const p=r.host.plan3dEdit; p.draft=JSON.parse(${J(keep)}); p.sel=null; p.render(); return 1`);
+    await s.ev(`const p=r.host.plan3dEdit; p.draft=JSON.parse(${J(keep)}); p.sel=null; p.placeKind=null; p.render(); return 1`);
   }
   await s.tap('[data-p3="thin"][data-v="1"]');
   check(`${tag}: Fenster: "Auch dünne Linien" rechnet ein eigenes Modell`, (await ed()).draft.thin === true && (await s.waitFor("return r.host.plan3dEdit.geoState()==='ready'", 8000)));

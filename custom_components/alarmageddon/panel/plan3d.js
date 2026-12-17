@@ -6,10 +6,17 @@
 
 // Wie auf dem Server (plans.MODEL_*; tests/test_plans.py vergleicht beide Seiten)
 export const KINDS = ["door", "window", "pass", "wall", "slide", "garage"]; // seit 2.9.0 Schiebetür und Garagentor
-export const OP_KINDS = ["door", "window", "pass", "slide", "garage", "stairup", "stairdown"]; // von Hand gesetzte Öffnung: nie "wall"; Treppen seit 2.22.0
+export const OP_KINDS = ["door", "window", "pass", "slide", "garage", "stairup", "stairdown", "sofa", "table", "bed", "dresser", "wardrobe"]; // von Hand gesetzte Öffnung: nie "wall"; Treppen seit 2.22.0, Möbel seit 2.23.0
 // Treppe (2.22.0, Wunsch des Nutzers 2026-12-17): gerade, nach oben oder nach unten; wird mit "Öffnung einsetzen" gesetzt, schneidet aber nie eine Wand
 export const STAIRS = ["stairup", "stairdown"];
 export const isStair = (k) => STAIRS.includes(k);
+// Möbel (2.23.0, Wunsch des Nutzers 2026-12-17): mit "Einsetzen" gesetzt wie eine Öffnung, aber frei im Raum; Grösse und Lage beliebig, nie ein Schnitt
+// in eine Wand. Standardgrösse in Metern [entlang x, entlang y] beim Antippen
+export const FURNITURE = ["sofa", "table", "bed", "dresser", "wardrobe"];
+export const isFurniture = (k) => FURNITURE.includes(k);
+export const FURN_SIZE = { sofa: [2.0, 0.9], table: [1.6, 0.9], bed: [1.6, 2.0], dresser: [1.2, 0.5], wardrobe: [2.0, 0.6] };
+// Frei im Raum: schneidet keine Wand, verschiebt sich in beide Richtungen
+export const isFree = (k) => isStair(k) || isFurniture(k);
 export const STAIR = { RISE_M: 0.18, MIN_STEPS: 3, MAX_STEPS: 24, WIDTH_M: 1.0 }; // Stufenhöhe, so viele Stufen höchstens, Breite einer neuen Treppe
 export const stairSteps = (wallCm) => Math.max(STAIR.MIN_STEPS, Math.min(STAIR.MAX_STEPS, Math.round(wallCm / 100 / STAIR.RISE_M) || STAIR.MIN_STEPS));
 // Entfernte Öffnung (2.17.0, Entscheid des Nutzers 2026-12-14 "ganz leer"): an der Stelle steht nichts, weder Wand noch Sturz. Nie ein Reiter der Art,
@@ -42,6 +49,9 @@ const BLOCK_TOP = "rgb(201, 164, 106)";
 // Treppe nach oben (2.22.0): heller Stein, oben heller; Stufen müssen sich von Wänden und Blöcken unterscheiden
 const STAIR_SIDE = "rgb(176, 184, 194)";
 const STAIR_TOP = "rgb(226, 230, 236)";
+// Stoff von Sofa und Bett (2.23.0): kühles Grau, wie auf der Karte (plan3dedit MAP_COL.fabric)
+const FABRIC_SIDE = "rgb(142, 154, 176)";
+const FABRIC_TOP = "rgb(176, 186, 204)";
 
 export const M3 = {
   CELL: 2, // Zelle des Rasters in Planeinheiten (planrooms ROOMS.CELL)
@@ -636,7 +646,7 @@ export function reshapeOp(fix, model, i, box, H = Infinity) {
   const horiz = x1 - x0 >= y1 - y0;
   if (x1 - x0 < OP_MIN || y1 - y0 < OP_MIN || x0 < 0 || y0 < 0 || x1 > 1000 || y1 > H) return null;
   // Die Richtung bleibt: eine Öffnung in einer waagrechten Wand bleibt waagrecht, eine Treppe läuft weiter in ihrer Richtung
-  if (horiz !== Boolean(op.horiz)) return null;
+  if (horiz !== Boolean(op.horiz) && !isFurniture(op.kind)) return null;
   const nb = { x0, y0, x1, y1 };
   const pt = pointIn(nb, op);
   const mine = (x, y) => ownerOf(model.openings, x, y, 2) === i;
@@ -978,6 +988,43 @@ function stairBoxes(op, h) {
   return out;
 }
 
+// Möbel (2.23.0) als Quader: Holz (Art BLOCK) oder Stoff (Art "fabric"), Höhen in Metern über h.u. Rücken eines Sofas und Front einer Kommode oder eines
+// Schranks liegen wie der Flügel einer Tür (hingeOf: `n` zeigt nach vorn), das Kopfende eines Betts am Anfang (`u`)
+function furnitureBoxes(op, h) {
+  const m = (v) => v * h.u;
+  const H = hingeOf(op);
+  const horiz = op.horiz;
+  const [a0, a1] = horiz ? [op.x0, op.x1] : [op.y0, op.y1], [c0, c1] = horiz ? [op.y0, op.y1] : [op.x0, op.x1];
+  const L = a1 - a0, D = c1 - c0;
+  // Rechteck aus Lauf (a) und Tiefe (c) in Bildkoordinaten
+  const R = (p0, p1, q0, q1, z0, z1, kind) => (horiz ? [p0, q0, p1, q1, z0, z1, kind] : [q0, p0, q1, p1, z0, z1, kind]);
+  const front = (horiz ? H.ny : H.nx) >= 0; // vorn = grössere c-Werte
+  const back = (t) => (front ? [c0, c0 + t] : [c1 - t, c1]);
+  const head = (t) => (H.ux + H.uy > 0 ? [a0, a0 + t] : [a1 - t, a1]);
+  const top = Math.min(h.wall - m(0.05), m(2.1));
+  switch (op.kind) {
+    case "sofa": {
+      const bt = Math.min(D * 0.35, m(0.22)), arm = Math.min(L * 0.2, m(0.2));
+      return [R(a0, a1, c0, c1, 0, m(0.42), "fabric"), R(a0, a1, ...back(bt), 0, m(0.85), "fabric"), R(a0, a0 + arm, c0, c1, 0, m(0.62), "fabric"), R(a1 - arm, a1, c0, c1, 0, m(0.62), "fabric")];
+    }
+    case "table": {
+      const lg = Math.min(m(0.06), L / 6, D / 6);
+      const legs = [[a0, c0], [a1 - lg, c0], [a0, c1 - lg], [a1 - lg, c1 - lg]].map(([p, q]) => R(p, p + lg, q, q + lg, 0, m(0.71), BLOCK));
+      return [R(a0, a1, c0, c1, m(0.71), m(0.75), BLOCK), ...legs];
+    }
+    case "bed": {
+      const hb = Math.min(L * 0.1, m(0.08));
+      const [h0, h1] = head(hb);
+      const rest = h0 === a0 ? [h1, a1] : [a0, h0];
+      return [R(...rest, c0, c1, 0, m(0.5), "fabric"), R(h0, h1, c0, c1, 0, m(0.95), BLOCK)];
+    }
+    case "dresser":
+      return [R(a0, a1, c0, c1, 0, Math.min(top, m(0.85)), BLOCK)];
+    default:
+      return [R(a0, a1, c0, c1, 0, top, BLOCK)];
+  }
+}
+
 export function boxes(model, wallCm = WALL_H_DEFAULT, o = M3, extra = {}) {
   const h = heights(model, wallCm, o);
   const out = [];
@@ -990,7 +1037,7 @@ export function boxes(model, wallCm = WALL_H_DEFAULT, o = M3, extra = {}) {
   // Von Hand gesetzte Öffnungen (2.9.0) schneiden ihre Lücke in die Wandstücke und in gerade gezeichnete Wände
   // Ausgeschnittene Rechtecke des Nutzers (2.17.0) wirken wie eine Öffnung ohne Sturz
   const userCuts = (model.cuts || []).map((c) => c.slice(0, 4));
-  const cuts = [...model.openings.filter((op) => Number.isInteger(op.manual) && !isStair(op.kind)).map((op) => fat(op)), ...userCuts];
+  const cuts = [...model.openings.filter((op) => Number.isInteger(op.manual) && !isFree(op.kind)).map((op) => fat(op)), ...userCuts];
   // Ein Block (2026-12-15) ist keine Wand: nur Ausschneiden wirkt auf ihn, nie eine von Hand gesetzte Öffnung
   const cutsOf = (block) => (block ? userCuts : cuts);
   const cut = (r, block = false) => cutsOf(block).reduce((list, c) => list.flatMap((q) => minusRect(q, c)), [r]);
@@ -1002,6 +1049,7 @@ export function boxes(model, wallCm = WALL_H_DEFAULT, o = M3, extra = {}) {
   model.openings.forEach((op, i) => {
     if (op.kind === NONE) return; // entfernt: weder Wand noch Sturz
     if (isStair(op.kind)) { out.push(...stairBoxes(op, h)); return; }
+    if (isFurniture(op.kind)) { out.push(...furnitureBoxes(op, h)); return; }
     const r = fat(op);
     if (op.kind === "wall") out.push([...r, 0, h.wall, "wall"]);
     else if (op.kind === "window") {
@@ -1038,7 +1086,7 @@ export function quality(model, o = QUALITY) {
     const small = P.filter((p) => Math.max(p.x1 - p.x0, p.y1 - p.y0) < o.SMALL).length;
     if (P.length > o.MANY || (P.length >= 40 && small / P.length > o.SMALL_SHARE)) out.push("noisy");
   }
-  if (!model.openings.some((op) => op.kind !== "wall" && op.kind !== NONE) && !out.includes("nowalls")) out.push("noopenings");
+  if (!model.openings.some((op) => op.kind !== "wall" && op.kind !== NONE && !isFree(op.kind)) && !out.includes("nowalls")) out.push("noopenings");
   return out;
 }
 
@@ -1765,11 +1813,11 @@ export class Scene3D {
     const sel = o.colors.sel ? rgb(o.colors.sel) : glass, selTop = o.colors.selTop ? rgb(o.colors.selTop) : sel;
     // Block (2026-12-15): heller Holzton, oben etwas dunkler; dieselbe Farbe wie auf der Karte des Fensters (plan3dedit MAP_COL.block)
     const wood = rgb(o.colors.block || BLOCK_SIDE), woodTop = rgb(o.colors.blockTop || BLOCK_TOP);
-    const stone = rgb(STAIR_SIDE), stoneTop = rgb(STAIR_TOP);
+    const stone = rgb(STAIR_SIDE), stoneTop = rgb(STAIR_TOP), cloth = rgb(FABRIC_SIDE), clothTop = rgb(FABRIC_TOP);
     const one = (b) => {
-      const isGlass = b.kind === "glass", isSel = b.kind === "sel", isBlock = b.kind === BLOCK, isStairB = b.kind === "stair";
-      gl.uniform3fv(U("uSide"), isGlass ? glass : isSel ? sel : isBlock ? wood : isStairB ? stone : side);
-      gl.uniform3fv(U("uTopC"), isGlass ? glass : isSel ? selTop : isBlock ? woodTop : isStairB ? stoneTop : topc);
+      const isGlass = b.kind === "glass", isSel = b.kind === "sel", isBlock = b.kind === BLOCK, isStairB = b.kind === "stair", isCloth = b.kind === "fabric";
+      gl.uniform3fv(U("uSide"), isGlass ? glass : isSel ? sel : isBlock ? wood : isStairB ? stone : isCloth ? cloth : side);
+      gl.uniform3fv(U("uTopC"), isGlass ? glass : isSel ? selTop : isBlock ? woodTop : isStairB ? stoneTop : isCloth ? clothTop : topc);
       gl.uniform1f(U("uAlpha"), isGlass ? 0.38 * b.op : b.op);
       gl.drawArrays(gl.TRIANGLES, b.start, b.count);
     };

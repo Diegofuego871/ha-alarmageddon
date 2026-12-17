@@ -7,6 +7,16 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [2.23.0] - 2026-12-17
+
+### Hinzugefügt
+
+- **Möbel in "3D-Modell bearbeiten"** (Wunsch des Nutzers): das Werkzeug "Einsetzen" bietet über "Öffnungen" jetzt "Möbel": Sofa, Tisch, Bett, Kommode und Schrank. Antippen, wo das Möbel stehen soll (es erscheint in einer üblichen Grösse, zum Beispiel ein Sofa 2,0 × 0,9 m), oder ein Rechteck in seiner Grösse ziehen. Mit "Auswählen" frei verschieben, an den Griffen Länge und Tiefe beliebig ziehen, "90° drehen" oder "Umdrehen", oder in ein anderes Möbel ändern. Auf der Karte stehen sie wie in einem Einrichtungsplan (Sofa mit Rücken und Armlehnen, Bett mit Kopfteil und Kissen, Kommode mit Schubladen, Schrank mit Türen), in 3D aus Holz oder Stoff und nie höher als der Raum. Ein Möbel schneidet nie eine Wand auf.
+
+### Geändert
+
+- **"Öffnung einsetzen" heisst jetzt "Einsetzen"** (Wunsch des Nutzers): es setzt Möbel, Öffnungen in der Wand und Treppen. Unter "Möbel" bietet "Öffnungen" wie bisher "In der Wand" und "Treppe".
+
 ## [2.22.0] - 2026-12-17
 
 ### Hinzugefügt
@@ -4468,6 +4478,7 @@ Erste Vorabversion: der Kern der Alarmanlage mit Unterstützung für Apple HomeK
 - **Neustart:** Zustand, Verzögerungen und Alarm laufen nach einem Neustart oder beim Ändern der Optionen weiter. Eine Eingangsverzögerung, die während des Neustarts abgelaufen ist, wird zum Alarm. Ein Sensor, der aus "nicht verfügbar" als offen zurückkommt, löst nicht aus.
 - **Sprachen:** Englisch und Deutsch.
 
+[2.23.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.23.0
 [2.22.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.22.0
 [2.21.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.21.0
 [2.20.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.20.0

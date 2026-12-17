@@ -2124,3 +2124,15 @@ def test_stairs_of_2_22_are_kept_but_only_as_manual_openings() -> None:
     for bad in ({"on": True, "ops": [[100, 300, 300, 360, "stair"]]}, {"on": True, "ops": [[100, 300, 300, 360, "stairs"]]}, {"on": True, "kinds": [[10, 10, "stairup"]]}):
         with pytest.raises(pl.PlanError):
             pl.validate_floors([floor(model=bad)], {})
+
+
+def test_furniture_of_2_23_is_kept_as_a_manual_opening_of_any_shape() -> None:
+    """2.23.0 (Wunsch des Nutzers 2026-12-17): Sofa, Tisch, Bett, Kommode und Schrank sind von Hand gesetzte Einträge in `ops`, auch tiefer als lang;
+    nie als Art einer erkannten Öffnung und nie unter einem anderen Namen."""
+    ops = [[100, 100, 300, 160, "sofa"], [400, 100, 500, 400, "bed"], [100, 300, 200, 360, "table"], [600, 100, 700, 140, "dresser"], [600, 300, 640, 500, "wardrobe"]]
+    model = {"on": True, "ops": ops}
+    got = pl.validate_floors([floor(model=model)], {})
+    assert got[0]["model"] == model and pl.validate_floors(got, {}) == got
+    for bad in ({"on": True, "ops": [[100, 100, 300, 160, "couch"]]}, {"on": True, "kinds": [[10, 10, "sofa"]]}):
+        with pytest.raises(pl.PlanError):
+            pl.validate_floors([floor(model=bad)], {})
