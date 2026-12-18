@@ -89,9 +89,10 @@ for (const lang of ["de", "en"]) {
       await s.waitFor("const d=r.getElementById('ag-sensor'); return d.open && !!d.querySelector('.ag-sv-chart svg')", 8000);
       await s.tap('#ag-sensor [data-sv="tab"][data-tab="device"]');
       await s.waitFor("return !!r.querySelector('#ag-sensor [data-sv=\"config\"]')", 8000);
-      const m = await s.ev(MEASURE('#ag-sensor [data-sv="config"]'));
-      check(`${tag}: "In der Konfiguration zeigen" eckig (12 px) mit Symbolkachel, nicht rund`,
-        m && m.cls && m.radius === 12 && m.tile[1] === 28 && !transparent(m.tileBg) && m.tileRadius === 8 && m.size[1] === 38, J(m));
+      // Seit 2.33.0 (Wunsch des Nutzers 2026-12-18: "ein schönerer Button") im Kapitel "Sensor-Konfiguration" ein breiter Knopf (16 px) mit Symbolkachel, Text und Pfeil
+      const m = await s.ev("const b=document.querySelector('x'); const c=r.querySelector('#ag-sensor [data-sv=\"config\"]'); const t=c.querySelector('.ag-oav'); const cs=getComputedStyle(c); return { radius: parseFloat(cs.borderTopLeftRadius), tile: !!t && t.getBoundingClientRect().width, tileBg: getComputedStyle(t).backgroundColor, cls: c.className, chev: !!c.querySelector(':scope > svg'), h: c.getBoundingClientRect().height }");
+      check(`${tag}: "In der Konfiguration zeigen" als breiter Knopf (16 px) mit Symbolkachel und Pfeil, nicht rund`,
+        m && m.radius === 16 && m.tile >= 28 && !transparent(m.tileBg) && m.chev && m.h >= 52 && m.cls.includes("ag-sv-cfgbtn"), J(m));
       check(`${tag}: Sensoransicht: keine Fehler der Seite`, s.errors.length === 0, s.errors.join(" | "));
       await s.ctx.close();
     }

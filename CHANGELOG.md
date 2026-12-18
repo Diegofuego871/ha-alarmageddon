@@ -7,6 +7,16 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.33.0] - 2026-12-18
+
+### Added
+
+- **Maintenance notices as switches on the sensor** (wish of the user): the sensor view, tab "Device", now has a chapter "Maintenance notices" with two switches, "Low battery" and "Sensor unreachable", on by default. Switching one off puts the sensor on the exceptions of that notice right away (saved, only that list; it is the same list as under Configuration › Notices, where it can also be edited), switching it on takes it off again. For a sensor without a battery the switch "Low battery" is locked with a note.
+
+### Changed
+
+- **Chapter "Sensor configuration" with a nicer button** (wish of the user): the button "Show in the configuration" moved into its own chapter; it is now a wide button with icon tile, a line of text and an arrow. Function as before.
+
 ## [2.32.0] - 2026-12-18
 
 ### Added
@@ -4604,6 +4614,7 @@ First pre-release: the alarm core with Apple HomeKit support. The graphical setu
 - **Restart:** state, delays and alarm continue after a restart or when the options change. An entry delay that ran out during the restart becomes an alarm. A sensor that comes back from "unavailable" as open does not trigger.
 - **Languages:** English and German.
 
+[2.33.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.33.0
 [2.32.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.32.0
 [2.31.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.31.0
 [2.30.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.30.0

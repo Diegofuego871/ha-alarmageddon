@@ -463,6 +463,24 @@ export class NotifyUi {
     return this.host._root?.getElementById("ag-ntex");
   }
 
+  // Einen Sensor von einer Wartungsmeldung ausnehmen oder wieder aufnehmen, gleich gespeichert (2.33.0, Wunsch des Nutzers 2026-12-18: Schalter in der
+  // Sensoransicht, Reiter "Gerät"). Gesendet wird nur diese Liste (der Server lässt die andere und alle übrigen Werte); ein offener Entwurf der Seite
+  // bekommt dieselbe Änderung, damit er weder veraltet noch eine Änderung zeigt, die keine ist. Fehler gehen an den Aufrufer.
+  async setSensorExcluded(kind, id, excluded) {
+    if (!EXCLUDE_KINDS.includes(kind) || typeof id !== "string") return;
+    const h = this.host;
+    const saved = [...(h._data?.notify?.exclude?.[kind] || [])];
+    const next = excluded ? [...new Set([...saved, id])] : saved.filter((x) => x !== id);
+    const result = await h._hass.callWS({ type: "alarmageddon/save_notify", notify: { exclude: { [kind]: next } } });
+    if (h._data) h._data.notify = result?.notify || { ...(h._data.notify || {}), exclude: { ...(h._data.notify?.exclude || {}), [kind]: next } };
+    if (this.draft) {
+      const d = this.ensureDraft();
+      d.exclude[kind] = excluded ? [...new Set([...d.exclude[kind], id])] : d.exclude[kind].filter((x) => x !== id);
+    }
+    h._renderDots?.();
+    this.render?.();
+  }
+
   // Das Fenster ändert nur den Entwurf der Seite ("Übernehmen"), wie das Fenster der Meldung; gespeichert wird auf der Seite
   openExclude(kind) {
     if (!EXCLUDE_KINDS.includes(kind)) return;

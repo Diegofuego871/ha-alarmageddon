@@ -20,6 +20,8 @@ MIN_FRAGMENT = 40  # kürzere Stücke ("Tests in `x`.") träfen fast überall, s
 
 # Bewusst geänderte Sätze: Anfang des alten Satzes (nach dem Normalisieren) -> Kennung und Grund
 CHANGED: dict[str, str] = {
+    # 2.33.0: Ausnahmen der Wartungsmeldungen auch als Schalter am Sensor (Wunsch des Nutzers 2026-12-18)
+    "Ausnahmen der Wartungsmeldungen (seit 1.146.0, Wunsch und Entscheide des Nutzers vom 2026-12-05, Mockup `wartung-ausschluss-v1`, Variante B)": "2.33.0: Schalter am Sensor",
     # 2.18.0: Regeln nachgeführt (Review 2026-12-14, Runde 2, und Entscheide des Nutzers 2026-12-15)
     '**Fenster "3D-Modell bearbeiten" (seit 2.3.0, `panel/plan3dedit.js`, Dia': "2.20.0: Speichern im 3D-Fenster",
     '**Seit 1.176.0 (Entscheid des Nutzers 2026-12-08: "übersichtlich und einladend", viele lesen sie in HACS': "2026-12-15: Abzeichen alle sechs Stunden",

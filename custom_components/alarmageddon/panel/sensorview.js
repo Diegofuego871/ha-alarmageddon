@@ -6,7 +6,7 @@
 // Benennung wie überall im Panel "Regeln" (Entscheid des Nutzers, 2026-11-18, 19:47; eine erste Fassung hiess dort "Aktionen").
 // Die Daten kommen ausgewertet vom Server (sensor_history.py); hier wird nur gezeichnet.
 const V = new URL(import.meta.url).search;
-const { DC, MODE_ICON, MODE_KEY, TYPES, batteryIc, copyBtn, credibleBattery, copyValue, errText, esc, txt, ic, lockView, matchQuery, searchField, signalBars, signalIc, localTicks } = await import(`./common.js${V}`);
+const { DC, MODE_ICON, MODE_KEY, TYPES, rowIcon, batteryIc, copyBtn, credibleBattery, copyValue, errText, esc, txt, ic, lockView, matchQuery, searchField, signalBars, signalIc, localTicks } = await import(`./common.js${V}`);
 const { loaderHtml, loaderStart } = await import(`./loader.js${V}`);
 // Worte des Verlaufs für ein Schloss (1.149.0): gleiche Ansicht wie Tür und Fenster, aber "entriegelt" statt "offen"
 const LOCK_KEYS = { svOpen: "lockUnlocked", svKOpened: "svKUnlocked", svKOpenTotal: "svKUnlockedTotal", svKLongest: "svKLongestUnlocked", svKLastOpened: "svKLastUnlocked", svEvOpened: "svEvUnlocked", svEvClosed: "svEvLocked", svDurOpen: "svDurUnlocked" };
@@ -178,6 +178,10 @@ export class SensorView {
 
   onClick(el) {
     const act = el.dataset.sv;
+    if (act === "mnt") {
+      this._setMaintenance(el.dataset.kind);
+      return true;
+    }
     if (act === "exclude") {
       this.close();
       this.host.openExclude(el.dataset.kind);
@@ -1000,6 +1004,36 @@ export class SensorView {
 
   // ----- Gerät: nur zur Ansicht -----
 
+  // Wartungsmeldungen dieses Sensors (2.33.0, Wunsch des Nutzers 2026-12-18): zwei Schalter, standardmässig an. Ausschalten trägt den Sensor in die Ausnahmen
+  // der Meldung ein (gespeichert wird gleich, nur diese Liste), Einschalten nimmt ihn heraus; dieselbe Liste wie unter Konfiguration › Meldungen
+  _maintenanceHtml() {
+    const ex = this.host._data?.notify?.exclude || {};
+    const row = this.host.list?.rows?.().find((r) => r.id === this.id);
+    const hasBattery = Boolean(row) && row.battery !== null && row.battery !== undefined;
+    return [["battery_low", "battery"], ["sensor_unavailable", "offline"]].map(([kind, icon]) => {
+      const on = !(Array.isArray(ex[kind]) && ex[kind].includes(this.id));
+      const noBat = kind === "battery_low" && !hasBattery;
+      const title = this._t(`ntT_${kind}`);
+      return `<div class="ag-setrow ag-sv-mrow" data-kind="${kind}">${rowIcon(icon, on, "ag-ntone maint")}<button type="button" class="ag-toggle ${on ? "on" : ""}" data-sv="mnt" data-kind="${kind}" role="switch" aria-checked="${on}" aria-label="${esc(title)}" ${this.mntBusy || (noBat && on) ? "disabled" : ""}></button>
+        <div class="ag-settx"><b>${esc(title)}</b><small class="ag-t2">${esc(this._t(noBat && on ? "svMntNoBattery" : on ? "svMntOn" : "svMntOff"))}</small></div></div>`;
+    }).join("");
+  }
+
+  async _setMaintenance(kind) {
+    if (this.mntBusy) return;
+    const off = (this.host._data?.notify?.exclude?.[kind] || []).includes(this.id);
+    this.mntBusy = true;
+    this.render();
+    try {
+      await this.host.notify.setSensorExcluded(kind, this.id, !off);
+    } catch (err) {
+      this.host._toast(this._t("errGeneric", { message: errText(err) }));
+    } finally {
+      this.mntBusy = false;
+      this.render();
+    }
+  }
+
   _deviceHtml() {
     const info = this.info();
     // Hinter jeder Angabe ein Knopf, der den ganzen Wert kopiert (auch wenn die Zeile ihn abschneidet oder umbricht)
@@ -1022,6 +1056,8 @@ export class SensorView {
     }).join("");
     return { fix: "", list: `<div class="ag-sv-device"><div class="ag-label">${esc(this._t("svDevDevice"))}</div><div class="ag-card ag-sv-dcard">${facts || `<div class="ag-sv-msg ag-t2">${esc(this._t("svDeviceNone"))}</div>`}</div>
       <div class="ag-label">${esc(this._t("svDevWatched"))}</div><div class="ag-card ag-sv-dcard">${systems || `<div class="ag-sv-msg ag-t2">${esc(this._t("svDevNowhere"))}</div>`}</div>
-      <button type="button" class="ag-btn ag-toolbtn ag-sv-config" data-sv="config">${ic("tune", 20)}${esc(this._t("svDevConfig"))}</button></div>` };
+      <div class="ag-label">${esc(this._t("svChapConfig"))}</div>
+      <button type="button" class="ag-sv-cfgbtn" data-sv="config"><span class="ag-oav on" aria-hidden="true">${ic("tune", 20)}</span><span class="ag-sv-cfgtx"><b>${esc(this._t("svDevConfig"))}</b><small class="ag-t2">${esc(this._t("svConfigHint"))}</small></span>${ic("chevRight", 20)}</button>
+      <div class="ag-label">${esc(this._t("svChapMaint"))}</div><div class="ag-card ag-sv-dcard ag-sv-mnt">${this._maintenanceHtml()}</div></div>` };
   }
 }

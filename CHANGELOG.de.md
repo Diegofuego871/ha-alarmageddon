@@ -7,6 +7,16 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [2.33.0] - 2026-12-18
+
+### Hinzugefügt
+
+- **Wartungsmeldungen als Schalter am Sensor** (Wunsch des Nutzers): die Sensoransicht, Reiter "Gerät", hat jetzt ein Kapitel "Wartungsmeldungen" mit zwei Schaltern, "Batterie schwach" und "Sensor nicht erreichbar", standardmässig an. Ausschalten trägt den Sensor gleich in die Ausnahmen der Meldung ein (gespeichert, nur diese Liste; es ist dieselbe Liste wie unter Konfiguration › Meldungen, wo sie sich auch bearbeiten lässt), Einschalten nimmt ihn heraus. Bei einem Sensor ohne Batterie ist der Schalter "Batterie schwach" mit einem Hinweis gesperrt.
+
+### Geändert
+
+- **Kapitel "Sensor-Konfiguration" mit schönerem Knopf** (Wunsch des Nutzers): der Knopf "In der Konfiguration zeigen" steht in einem eigenen Kapitel; er ist jetzt ein breiter Knopf mit Symbolkachel, einer Zeile Text und einem Pfeil. Funktion wie bisher.
+
 ## [2.32.0] - 2026-12-18
 
 ### Hinzugefügt
@@ -4604,6 +4614,7 @@ Erste Vorabversion: der Kern der Alarmanlage mit Unterstützung für Apple HomeK
 - **Neustart:** Zustand, Verzögerungen und Alarm laufen nach einem Neustart oder beim Ändern der Optionen weiter. Eine Eingangsverzögerung, die während des Neustarts abgelaufen ist, wird zum Alarm. Ein Sensor, der aus "nicht verfügbar" als offen zurückkommt, löst nicht aus.
 - **Sprachen:** Englisch und Deutsch.
 
+[2.33.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.33.0
 [2.32.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.32.0
 [2.31.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.31.0
 [2.30.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.30.0

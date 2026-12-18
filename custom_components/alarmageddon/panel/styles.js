@@ -1700,6 +1700,18 @@ button.ag-sv-tag.alarm { background: var(--ag-error-soft); color: var(--ag-error
 .ag-sv-copy { margin: -4px -6px -4px -6px; }
 .ag-sv-chips { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
 .ag-sv-config { align-self: flex-start; margin-top: 8px; }
+/* Kapitel "Sensor-Konfiguration" und "Wartungsmeldungen" in der Sensoransicht (2.33.0): ein breiter Knopf mit Symbol, Text und Pfeil, darunter eine Karte mit zwei Schaltern */
+.ag-sv-device .ag-label { margin-top: 10px; }
+.ag-sv-cfgbtn { display: flex; align-items: center; gap: 14px; width: 100%; padding: 12px 16px 12px 12px; border-radius: 16px; border: 1px solid var(--ag-divider); background: var(--ag-card); color: var(--ag-text); font: inherit; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.ag-sv-cfgbtn:focus-visible { outline: 2px solid var(--ag-primary); outline-offset: 2px; }
+@media (hover: hover) and (pointer: fine) { .ag-sv-cfgbtn:hover { border-color: var(--ag-primary); } }
+.ag-sv-cfgbtn:active { transform: scale(0.99); }
+.ag-sv-cfgtx { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.ag-sv-cfgtx b { font-weight: 500; }
+.ag-sv-cfgbtn > svg:last-child { flex: none; color: var(--ag-text2); }
+.ag-sv-mnt { padding: 0 16px; }
+.ag-sv-mrow { padding: 12px 0; }
+.ag-sv-mrow .ag-settx { min-width: 0; }
 /* Handy: ganzer Bildschirm, X oben rechts; Zustand und "In HA öffnen" in einer zweiten Zeile des Kopfs */
 :host([narrow]) dialog.ag-dlg.ag-svdlg { padding-bottom: var(--ag-sb); }
 :host([narrow]) dialog.ag-dlg.ag-svdlg > .ag-dlg-btns { padding-bottom: calc(12px + var(--ag-sbf)) !important; }
