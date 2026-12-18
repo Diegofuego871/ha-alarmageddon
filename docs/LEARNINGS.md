@@ -720,3 +720,11 @@ auf dem iPhone schluckt dann das Scrollen der Seite jede seitliche Geste. Wer et
 `overflow: clip` (schafft keine Rollfläche) und prüft `scrollWidth` der Rollfläche im gezoomten und verschobenen Zustand. Eingrenzen mit dem Nutzer über
 ältere Versionen (Bisektion) war der schnellste Weg; Tests in Chromium hatten den Fall (gezoomte gemerkte Ansicht) nicht abgedeckt.
 
+
+## Prüfungen, die von der Uhrzeit des Laufs abhängen (2.31.0)
+
+`wtchart-e2e.mjs` fiel jede Nacht von etwa 00:02 bis 01:23 UTC durch (bemerkt 2026-12-18, als die CI um 01:00 UTC lief): der Vorfall des Nachbaus
+beginnt "vor 83 Minuten" und endet "vor 2 Minuten"; liegt Mitternacht dazwischen, tragen Beginn und Ende im Zeitraum "7 Tage" zwei verschiedene Tage
+und stehen nebeneinander (gewollt, `log.js wtTicks`), die Prüfung verlangte aber jede Marke an ihrer Linie. Daten, die sich aus "jetzt" rechnen, mit
+`fixedTime` an den Grenzen prüfen (kurz nach Mitternacht, mitten am Tag), nie nur zur zufälligen Uhrzeit des Laufs. Fällt eine Suite durch, die die
+Änderung nicht berührt: zuerst im Stand davor laufen lassen (`git archive` in einen Ordner), dann die Uhrzeit ansehen.

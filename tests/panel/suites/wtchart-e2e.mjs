@@ -181,6 +181,26 @@ for (const lang of ["de", "en"]) {
     // 1800 ppm dicht darunter, das Ende ganz rechts. Keine Beschriftung überdeckt eine andere, keine ragt aus der Grafik, jede Uhrzeit steht an
     // ihrer Linie (die Linie liegt in der Pille oder höchstens 2 px daneben), die Schilder weichen nach oben und unten aus, kein Wert ragt in die Grafik
     const k = await open(browser, { mobile, lang, query: "&watch=sample&monitor=1&watchtight=1" });
+    // Dazu fest kurz nach Mitternacht (Beginn gestern, Ende heute) und mitten am Tag (beide am selben Tag), unabhängig von der Uhrzeit des Laufs
+    for (const [name, time, two] of [["kurz nach Mitternacht", "2026-12-06T00:40:00", true], ["mitten am Tag", "2026-12-06T14:40:00", false]]) {
+      const n = await open(browser, { mobile, lang, query: "&watch=sample&monitor=1&watchtight=1", fixedTime: new Date(time) });
+      await n.page.waitForTimeout(400);
+      await n.tap('[data-tab="log"]');
+      await n.page.waitForTimeout(300);
+      await n.tap('[data-log="pane"][data-pane="watch"]');
+      await n.waitFor("return r.querySelectorAll('.ag-log-pane[data-pane=\"watch\"] .ag-wt').length === 2");
+      await n.ev("const c=r.querySelectorAll('.ag-log-pane[data-pane=\"watch\"] .ag-wt')[0]; if (!c.classList.contains('open')) c.querySelector('[data-log=\"wt-toggle\"]').click(); return 1");
+      await n.waitFor("return !!r.querySelector('.ag-wt.open [data-wt-chart] svg')");
+      await n.ev(`r.querySelector('.ag-wt.open [data-log="wt-range"][data-range="168"]').click(); return 1`);
+      await n.waitFor(`const c=r.querySelector('.ag-wt.open [data-wt-chart]'); return c && c.dataset.range === '168' && !c.classList.contains('busy')`, 6000);
+      await n.page.waitForTimeout(200);
+      const q = await n.ev(`const p=r.querySelector('.ag-wt.open .ag-wt-plot'); const pb=p.getBoundingClientRect(); const t=[...p.querySelectorAll('.ag-wt-tick')].filter((e) => !e.hidden);
+        const b=t.map((e) => e.getBoundingClientRect()); return { texts: t.map((e) => e.textContent), kinds: t.map((e) => [...e.classList].find((c) => c !== 'ag-wt-tick')),
+          cut: b.some((a, i) => b.some((o, j) => j > i && a.left < o.right && a.right > o.left)), out: b.some((a) => a.left < pb.left - 0.5 || a.right > pb.right + 0.5) }`);
+      check(`${tag}: 7 Tage, ${name}: ${two ? "Beginn und Ende tragen zwei Tage und stehen nebeneinander" : "ein Tag, nur das Ende steht da"}, nichts überdeckt sich oder ragt hinaus`,
+        !q.cut && !q.out && q.kinds.includes("end") && (two ? new Set(q.texts).size === 2 && q.kinds.includes("start") : q.texts.length === 1), J(q));
+      await n.ctx.close();
+    }
     await k.page.waitForTimeout(400);
     await k.tap('[data-tab="log"]');
     await k.page.waitForTimeout(300);
@@ -198,7 +218,12 @@ for (const lang of ["de", "en"]) {
       const yIn=[...p.querySelectorAll(':scope > .ag-wt-lab.y')].filter((e) => !e.hidden).every((e) => e.getBoundingClientRect().right <= ab.left + 0.5);
       const lim=p.querySelector('.ag-wt-pill:not(.okl)').getBoundingClientRect(), ok=p.querySelector('.ag-wt-pill.okl').getBoundingClientRect();
       const ly=[...p.querySelectorAll('.ag-wt-limit[data-seg="1"]')].map((l) => l.getBoundingClientRect().top)[0], oy=[...p.querySelectorAll('.ag-wt-ok[data-seg="1"]')].map((l) => l.getBoundingClientRect().top)[0];
-      return { hits, out, far, ticks, yIn, sides: lim.bottom <= ly + 1 && ok.top >= oy - 1 }`);
+      const texts=[...p.querySelectorAll('.ag-wt-tick')].filter((t) => !t.hidden).map((t) => t.textContent);
+      return { hits, out, far, ticks, texts, yIn, sides: lim.bottom <= ly + 1 && ok.top >= oy - 1 }`);
+    // Im Zeitraum "7 Tage" tragen Beginn und Ende den Tag statt der Uhrzeit. Liegt Mitternacht dazwischen (der Vorfall begann vor 83 Minuten: in der
+    // CI kurz nach 00:00 UTC), sind es zwei verschiedene Tage an fast derselben Stelle: dann stehen beide ohne Überlappen nebeneinander (log.js
+    // wtTicks, letzter Ausweg), eine davon nicht an ihrer Linie. Bis 2.31.0 fiel die Prüfung darum jede Nacht eine gute Stunde lang durch.
+    const atLines = (q, days) => q.far.length === 0 || (days && new Set(q.texts).size > 1 && q.far.length < q.texts.length);
     for (const range of ["inc", 3, 168]) {
       if (range !== "inc") {
         await k.ev(`r.querySelector('.ag-wt.open [data-log="wt-range"][data-range="${range}"]').click(); return 1`);
@@ -207,7 +232,7 @@ for (const lang of ["de", "en"]) {
       }
       const x = await tight();
       check(`${tag}: dichte Grenzen (${range}): keine Beschriftung überdeckt eine andere oder ragt hinaus, jeder Wert der Achse steht im Rand`, x.hits.length === 0 && x.out.length === 0 && x.yIn, J(x));
-      check(`${tag}: dichte Grenzen (${range}): jede Uhrzeit an ihrer Linie, Beginn und Ende immer da`, x.far.length === 0 && x.ticks.includes("end") && (x.ticks.includes("start") || range === 168), J(x));
+      check(`${tag}: dichte Grenzen (${range}): jede Uhrzeit an ihrer Linie, Beginn und Ende immer da`, atLines(x, range === 168) && x.ticks.includes("end") && (x.ticks.includes("start") || range === 168), J(x));
       check(`${tag}: dichte Grenzen (${range}): Schild "Grenze" über, "In Ordnung" unter seiner Linie`, x.sides, J(x));
       // Am Handy im Zeitraum "3 Std." haben drei Uhrzeiten ("11:37 AM") neben dem Ende keinen Platz: dann fällt der Wechsel weg (die Legende nennt ihn)
       if (range === "inc" || (range === 3 && !mobile)) check(`${tag}: dichte Grenzen (${range}): Beginn und Wechsel zwei Minuten auseinander stehen beide da`, x.ticks.includes("start") && x.ticks.includes("chg"), J(x));
@@ -219,7 +244,7 @@ for (const lang of ["de", "en"]) {
       await k.page.waitForTimeout(500);
       const z = await tight();
       // Ohne Überdecken geht vor "über und unter der Linie": bei 320 px brechen die Schilder um, über der Linie bleibt unter der Marke des Vorfalls kein Platz
-      check(`${tag}: dichte Grenzen bei ${size.width} px Breite: weiter ohne Überdecken und an den Linien`, z.hits.length === 0 && z.out.length === 0 && z.far.length === 0 && (z.sides || size.width < 360), J(z));
+      check(`${tag}: dichte Grenzen bei ${size.width} px Breite: weiter ohne Überdecken und an den Linien`, z.hits.length === 0 && z.out.length === 0 && atLines(z, true) && (z.sides || size.width < 360), J(z));
     }
     check(`${tag}: keine Fehler in der Konsole (dichte Grenzen)`, k.errors.length === 0, k.errors.join(" | "));
     await k.ctx.close();
