@@ -25,6 +25,7 @@ die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 - **Punkt "ungespeichert" in der Leiste**: der Punkt an "Konfiguration" fehlte, sobald die Reiter in der Leiste steckten; er wandert jetzt mit hinein.
 - **Text der Reiter am Computer**: beim Einsaugen wechselte der Text von "Konfiguration" auf "Konfig."; er bleibt jetzt gleich.
 - **Gerät gedreht, während die Reiter halb in der Leiste stecken**: die Kapsel des gewählten Reiters blieb neben ihrem Reiter stehen, bis man scrollte; sie fährt jetzt von selbst an ihren Platz.
+- **Reiter "Protokoll" in der Leiste, Handy gedreht** (Wunsch des Nutzers): steckten die Reiter im Protokoll in der Leiste und drehte man das Handy von quer auf hoch, fielen sie heraus und die Seite sprang nach oben. Ist eine Seite kürzer als der Bildschirm, wurde der Platz unten zu knapp berechnet; er reicht jetzt immer bis zur Stelle, an der die Reiter in der Leiste stecken.
 
 ## [2.30.0] - 2026-12-17
 

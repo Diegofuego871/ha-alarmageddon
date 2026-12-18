@@ -347,6 +347,29 @@ for (const lang of ["de", "en"]) {
     await d.ctx.close();
   }
 
+  // ----- Angedockt auf einer kurzen Seite ("Protokoll", 2.31.0): Handy von quer auf hoch gedreht, die Seite ist dann kürzer als das Fenster. Der Platz
+  // unten muss trotzdem bis zur Andockstelle reichen (der Browser meldet als Höhe dann nur die Fensterhöhe); bis 2.31.0 fielen die Reiter heraus -----
+  for (const [name, a, b, inset] of [["844 × 390 nach 390 × 844", { width: 844, height: 390 }, { width: 390, height: 844 }, "&inset=47,34"], ["852 × 393 nach 393 × 852", { width: 852, height: 393 }, { width: 393, height: 852 }, "&inset=59,34"], ["ohne Abstand oben", { width: 844, height: 390 }, { width: 390, height: 844 }, ""]]) {
+    const d = await open(browser, { mobile: true, lang, size: a, query: inset });
+    await d.page.waitForTimeout(500);
+    await d.ev(MOVE + "return 1", 900);
+    await d.page.waitForTimeout(300);
+    await d.tap('.ag-tabmini [data-tab="log"]');
+    await d.page.waitForTimeout(1100);
+    const st = () => d.ev("const b=r.querySelector('.ag-content > .ag-head > .ag-tabs'); return { tab: r.host._tab, p: b ? r.host._miniProgress(b) : -1, on: r.querySelector('.ag-tabmini-wrap').classList.contains('on'), hold: !!r.host._dockHold, top: r.querySelector('.ag-content').scrollTop }");
+    const before = await st();
+    await d.page.setViewportSize(b);
+    await d.page.waitForTimeout(1500);
+    const after = await st();
+    await d.page.setViewportSize(a);
+    await d.page.waitForTimeout(1500);
+    const back = await st();
+    check(`${lang}: "Protokoll" angedockt, ${name} und zurück gedreht: die Reiter bleiben in der Leiste, die Seite springt nicht nach oben`,
+      [before, after, back].every((q) => q.tab === "log" && q.p === 1 && q.on && q.hold && q.top > 0), J({ before, after, back }));
+    check(`${lang}: "Protokoll" gedreht, ${name}: keine Fehler der Seite`, d.errors.length === 0, d.errors.join(" | "));
+    await d.ctx.close();
+  }
+
   // ----- Ohne Leiste: Computer mit sichtbarer Seitenleiste, Kioskmodus, altes iframe-Panel -----
   for (const [name, opts] of [["Computer mit Seitenleiste", { lang, size: { width: 1440, height: 900 } }], ["Kioskmodus", { mobile: true, lang, query: "&kiosk=1" }], ["iframe-Panel", { mobile: true, lang, query: "&iframe=1" }]]) {
     const d = await open(browser, opts);

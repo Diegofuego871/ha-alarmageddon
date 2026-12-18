@@ -1306,9 +1306,14 @@ class AlarmageddonPanel extends HTMLElement {
       sp.setAttribute("aria-hidden", "true");
       c.appendChild(sp);
     }
-    const need = this._dockTop + c.clientHeight - (c.scrollHeight - sp.offsetHeight);
-    const h = `${Math.max(0, Math.ceil(need))}px`;
-    if (sp.style.height !== h) sp.style.height = h;
+    // Ist der Inhalt kürzer als das Fenster, meldet der Browser als scrollHeight nur die Fensterhöhe: der Platz käme zu knapp heraus, die Andockstelle
+    // wäre nicht erreichbar und die Reiter lösten sich (2.31.0: Handy von quer auf hoch gedreht, Reiter "Protokoll"). Darum nachmessen, bis er stimmt.
+    for (let i = 0; i < 3; i++) {
+      const need = this._dockTop + c.clientHeight - (c.scrollHeight - sp.offsetHeight);
+      const h = `${Math.max(0, Math.ceil(need))}px`;
+      if (sp.style.height === h) break;
+      sp.style.height = h;
+    }
     // Kurz nach einem Wechsel über die Leiste und solange die Reiter angedockt sind (2.1.3): ein Neuzeichnen leert den Inhalt kurz und nimmt den Platz
     // unten mit, der Browser kürzt dabei die Scrollstelle; mit dem Platz kommt sie zurück
     if ((this._dockHold || Date.now() < (this._dockUntil || 0)) && c.scrollTop < this._dockTop) c.scrollTop = this._dockTop;

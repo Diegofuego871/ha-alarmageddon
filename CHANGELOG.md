@@ -25,6 +25,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - **"Unsaved" dot in the bar**: the dot at "Configuration" was missing as soon as the tabs sat in the bar; it now travels along.
 - **Tab text on the computer**: while sliding in, the text switched from "Configuration" to "Config"; it now stays the same.
 - **Device rotated while the tabs are halfway in the bar**: the capsule of the selected tab stayed next to its tab until you scrolled; it now moves to its place by itself.
+- **"Log" tab in the bar, phone rotated** (wish of the user): with the tabs in the bar on the log page, rotating the phone from landscape to portrait dropped them out and jumped the page to the top. When a page is shorter than the screen, the room at the bottom was calculated too short; it now always reaches the point where the tabs sit in the bar.
 
 ## [2.30.0] - 2026-12-17
 

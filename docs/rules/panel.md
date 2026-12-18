@@ -24,6 +24,9 @@ Ausgelagert aus `CLAUDE.md` (Review 2026-12-14, DOCS-1), Wortlaut unverändert. 
   klebt `.ag-head` nie (`_stickySync`). Ein Wechsel **über die Leiste** springt an die Andockstelle (`_dockTo`, `_dockTop`; Platz unten über `.ag-dockspace`,
   `_fitDockSpace`; setzt sie noch `_dockUntil` lang, aber nie mehr, sobald die Person selbst scrollt), über die grossen Reiter wie bisher nach oben. Suite
   `headtabs-e2e.mjs` (echte Fingergesten).
+- **Platz unten auf kurzen Seiten (seit 2.31.0, Fund der Prüfung 2026-12-18, Wunsch des Nutzers "Drehfall beheben"):** ist der Inhalt kürzer als das Fenster, meldet
+  der Browser als `scrollHeight` nur die Fensterhöhe; `_fitDockSpace` misst darum nach, bis der Platz stimmt (höchstens dreimal). Sonst war die Andockstelle nach dem
+  Drehen von quer auf hoch nicht erreichbar, `_morphMini` löste die Reiter und die Seite sprang nach oben (Reiter "Protokoll"). Suite `headtabs-e2e.mjs`.
 - **Hauptreiter: gleiche Schrift gross und angedockt (seit 2.31.0, Meldung des Nutzers 2026-12-17: "Sie soll oben gleich gross sein wie unten"):** die grossen Reiter und die
   angedockten in der Leiste nehmen dieselbe Schriftgrösse `--ag-tabfs` (am Handy 13 px, sonst 14 px; bis 2.30.0 angedockt 12,5 px), nie wieder zwei getrennte Werte, und
   dieselben Namen (am Computer die langen: `_renderMini`). Beim Einsaugen schrumpft nur das Symbol, der Text wird nie skaliert und wechselt nie.
