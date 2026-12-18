@@ -87,6 +87,10 @@ Every alarm system has its own plan with as many floors as you like. Measurement
 <p align="center"><img src="https://raw.githubusercontent.com/Diegofuego871/ha-alarmageddon/main/docs/img/plan-en.png" alt="The overview as a floor plan with lit areas, the floor strip and the card Active now" width="100%" loading="lazy"></p>
 <p align="center"><img src="https://raw.githubusercontent.com/Diegofuego871/ha-alarmageddon/main/docs/img/plan-mobile-en.png" alt="The floor plan on the phone with the legend and the button to edit the plan" width="300" loading="lazy"></p>
 
+**The plan as a 3D model (beta).** The 3D model is built **automatically from your 2D plan**: the walls are raised, doors and windows become openings, and your sensors stay where you placed them. Afterwards you can adjust it: change wall heights, add or remove walls, set doors, windows, stairs and furniture, and crop it to the part you want. To switch it on, open the plan editor, tab "Plan image", chapter "3D model" and choose **"Create 3D model"**; then "Edit 3D model" opens the window for the adjustments, and with the lock open the overview switches between **2D | 3D**. The function is still in development: the model and its tools may still change.
+
+<p align="center"><img src="https://raw.githubusercontent.com/Diegofuego871/ha-alarmageddon/main/docs/img/plan-3d-model.png" alt="The floor plan as a 3D model: walls, openings, furniture and the sensors with their values on their places" width="100%" loading="lazy"></p>
+
 The replay uses the plan as it was on the day of the alarm, with numbers for the order and the minutes before the trigger:
 
 <p align="center"><img src="https://raw.githubusercontent.com/Diegofuego871/ha-alarmageddon/main/docs/img/replay-en.png" alt="Replay of an alarm on the plan: numbered sensors, dotted path, timeline and the list of events" width="100%" loading="lazy"></p>

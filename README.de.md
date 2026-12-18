@@ -87,6 +87,10 @@ Jede Alarmanlage hat ihren eigenen Plan mit beliebig vielen Stockwerken. Messwer
 <p align="center"><img src="https://raw.githubusercontent.com/Diegofuego871/ha-alarmageddon/main/docs/img/plan-de.png" alt="Die Übersicht als Plan mit leuchtenden Bereichen, der Leiste der Stockwerke und der Karte Jetzt aktiv" width="100%" loading="lazy"></p>
 <p align="center"><img src="https://raw.githubusercontent.com/Diegofuego871/ha-alarmageddon/main/docs/img/plan-mobile-de.png" alt="Der Plan auf dem Handy mit der Legende und dem Knopf zum Bearbeiten des Plans" width="300" loading="lazy"></p>
 
+**Der Plan als 3D-Modell (Beta).** Das 3D-Modell entsteht **automatisch aus deinem 2D-Plan**: die Wände werden hochgezogen, Türen und Fenster werden Öffnungen, und deine Sensoren bleiben, wo du sie gesetzt hast. Danach lässt es sich anpassen: Wandhöhen ändern, Wände hinzufügen oder entfernen, Türen, Fenster, Treppen und Möbel setzen und auf den gewünschten Teil zuschneiden. Eingeschaltet wird es im Plan-Editor, Reiter "Planbild", Kapitel "3D-Modell" mit **"3D-Modell erstellen"**; danach öffnet "3D-Modell bearbeiten" das Fenster für die Anpassungen, und bei offenem Schloss wechselt die Übersicht zwischen **2D | 3D**. Die Funktion ist noch in Entwicklung: das Modell und seine Werkzeuge können sich noch ändern.
+
+<p align="center"><img src="https://raw.githubusercontent.com/Diegofuego871/ha-alarmageddon/main/docs/img/plan-3d-model.png" alt="Der Plan als 3D-Modell: Wände, Öffnungen, Möbel und die Sensoren mit ihren Werten an ihren Plätzen" width="100%" loading="lazy"></p>
+
 Die Wiedergabe nimmt den Plan so, wie er am Tag des Alarms war, mit Zahlen für die Reihenfolge und den Minuten vor dem Auslöser:
 
 <p align="center"><img src="https://raw.githubusercontent.com/Diegofuego871/ha-alarmageddon/main/docs/img/replay-de.png" alt="Wiedergabe eines Alarms auf dem Plan: nummerierte Sensoren, gepunktete Linie, Zeitleiste und die Liste der Ereignisse" width="100%" loading="lazy"></p>
