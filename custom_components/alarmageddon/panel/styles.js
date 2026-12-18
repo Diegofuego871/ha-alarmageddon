@@ -403,6 +403,17 @@ dialog.ag-dlg[open] > .ag-dlg-body { overflow: auto; min-height: 0; overscroll-b
 .ag-seg.ag-tabmini > button > svg { width: 17px; height: 17px; flex: none; }
 .ag-seg.ag-tabmini > button > svg, .ag-seg.ag-tabmini > button > span { transform-origin: 0 0; }
 .ag-seg.ag-tabmini > .ag-pill { border-radius: 9px; }
+/* Punkt "ungespeichert" am kleinen Reiter (2.31.0): unterwegs versetzt ihn _morphMini mit der Ecke seines Reiterfelds */
+.ag-seg.ag-tabmini > button.has-dot::after, .ag-seg.ag-tabmini > button.has-edit::after { translate: var(--ag-dotx, 0px) var(--ag-doty, 0px); scale: var(--ag-dots, 1); }
+/* Sehr schmale Handys (320 px, etwa mit vergrösserter Anzeige; 2.31.0): Leiste etwas breiter, Symbol und Abstand etwas kleiner, damit die gleich grosse
+   Schrift auch im gewählten (fetteren) Reiter Luft hat */
+@media (max-width: 340px) {
+  .ag-tabmini-wrap { left: calc(var(--ag-px) + 36px); right: 8px; }
+  .ag-seg.ag-tabmini > button, :host([narrow]) .ag-seg.ag-tabmini > button { padding: 0 2px; gap: 4px; }
+  .ag-seg.ag-tabmini > button > svg { width: 15px; height: 15px; }
+  /* Punkt kleiner und im Bogen der Ecke: sein Ring (in der Farbe der Leiste) schneidet die runde Ecke der Kapsel sonst an */
+  .ag-seg.ag-tabmini > button.has-dot::after, .ag-seg.ag-tabmini > button.has-edit::after { top: 3.5px; right: 3.5px; width: 6px; height: 6px; box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--ag-text) 7%, var(--ag-card)); }
+}
 .ag-dockspace { flex: none; pointer-events: none; }
 .ag-menudot { display: none; position: absolute; top: 7px; right: 7px; width: 12px; height: 12px; border-radius: 50%; box-sizing: border-box;
   background: var(--accent-color, #ff9800); border: 2px solid var(--ag-bg); pointer-events: none; }

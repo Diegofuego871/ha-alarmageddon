@@ -22,6 +22,10 @@ const REKEEP_MS = 500; // Abstand dieser Abrufe: zusammen rund 10 s
 // MINI_SPAN: über diesen Anteil ihrer Höhe läuft es.
 const MINI_LEAD = 6;
 const MINI_SPAN = 0.95;
+// Einsaugen (2.31.0): bis zu diesem Anteil des Wegs ist alles Waagrechte fertig (Leiste schmal, Symbol links neben dem Text). Erst danach kommen Symbol
+// und Text auf gleiche Höhe (Verlauf v in _morphMini): die Teile berühren sich nie (Suite headtabs-e2e.mjs, jeder Scrollpixel).
+const MINI_SIDE = 0.42;
+const MINI_CHASE = 180; // so viele Bilder am Stück führt das Einsaugen einer noch gleitenden Kapsel der grossen Reiter höchstens nach (rund 3 s)
 const WAVE_MS = 5000; // erste Welle: so lange nach dem Erscheinen des Knopfes
 const AL_WAVE_MS = 400; // erste Welle, wenn der rote Kreis nach einem Alarm erscheint (nicht erst nach 5 s)
 const WAVE_PAUSE_MS = 30000; // Pause zwischen den Wellen (Wunsch des Nutzers 2026-11-20)
@@ -960,9 +964,22 @@ class AlarmageddonPanel extends HTMLElement {
       if (edit && el) el.title = this._t("unsavedTab");
       else el?.removeAttribute("title");
     }
-    const cfg = this._root.querySelector('[data-tab="config"]');
-    cfg?.classList.toggle("has-dot", anyEdit);
-    cfg?.classList.toggle("has-edit", anyEdit);
+    // Am grossen Reiter und an dem in der Kopfleiste (2.31.0: angedockt fehlte der Punkt, die grossen Reiter sind dann verborgen)
+    let moved = false;
+    for (const cfg of this._root.querySelectorAll('[data-tab="config"]')) {
+      moved ||= cfg.classList.contains("has-dot") !== anyEdit;
+      cfg.classList.toggle("has-dot", anyEdit);
+      cfg.classList.toggle("has-edit", anyEdit);
+    }
+    // Erscheint der Punkt, während die Reiter halb in der Leiste stecken, setzt ihn erst das Einsaugen an die Ecke seines Felds (ohne Scrollen
+    // stünde er sonst an seinem Platz in der Leiste, über den noch grossen Reitern). Nie angedockt (dort sitzt er schon richtig) und nie sofort:
+    // _renderDots läuft mitten im Neuzeichnen, der Inhalt ist dann kurz leer und die Scrollstelle 0; das Einsaugen löste die angedockten Reiter
+    if (moved && !this._dockHold && !this._dotSync && this._root.querySelector(".ag-tabmini-wrap.on")) {
+      this._dotSync = requestAnimationFrame(() => {
+        this._dotSync = 0;
+        if (!this._dockHold) this._syncMini();
+      });
+    }
     // Reiter der Modi auf der offenen Seite: Punkt genau dort, wo etwas ungespeichert ist
     // Nur die Reiterleisten der Modi (die Unterreiter sind oben schon gesetzt und dürfen hier nicht wieder gelöscht werden)
     const modeTabs = '[data-seg="sen-mode"] > button, [data-seg="wf-trigger"] > button, [data-seg="nt-mode"] > button, [data-seg="sys-scope"] > button, [data-seg="sys-rascope"] > button';
@@ -1031,10 +1048,12 @@ class AlarmageddonPanel extends HTMLElement {
   _renderMini() {
     const slot = this._root?.querySelector(".ag-tabmini-slot");
     if (!slot) return;
+    // Dieselben Namen wie die grossen Reiter (2.31.0): am Computer die langen, sonst wechselte der Text beim Einsaugen
+    const narrow = this.hasAttribute("narrow");
     const html = this.wizard?.active ? "" : this._segHtml("tabsmini", [
-      ["overview", this._t("tabOverviewShort"), "shieldHome"],
-      ["log", this._t("tabLogShort"), "groups"],
-      ["config", this._t("tabConfigShort"), "cog"],
+      ["overview", this._t(narrow ? "tabOverviewShort" : "tabOverview"), "shieldHome"],
+      ["log", this._t(narrow ? "tabLogShort" : "tabLog"), "groups"],
+      ["config", this._t(narrow ? "tabConfigShort" : "tabConfig"), "cog"],
     ], this._tab, "data-tab", "ag-tabmini");
     // Mit dem zuletzt geschriebenen Text vergleichen, nie mit innerHTML (der Browser schreibt SVG anders zurück, der Vergleich griff nie); gemerkt
     // am Element selbst, damit ein neu aufgebautes Gerüst immer gefüllt wird
@@ -1082,13 +1101,31 @@ class AlarmageddonPanel extends HTMLElement {
       if (p < 1) this._dockHold = false;
     }
     const parts = (seg) => [...seg.querySelectorAll(":scope > button")].map((b) => [b.querySelector("svg"), b.querySelector("span")]);
+    // Punkt "ungespeichert" eines kleinen Reiters (::after): er sitzt oben rechts im Reiterfeld und wandert unterwegs mit dessen Ecke (styles.js)
+    const dotAt = (b, at) => {
+      for (const [k, name, unit] of [[0, "--ag-dotx", "px"], [1, "--ag-doty", "px"], [2, "--ag-dots", ""]]) {
+        if (at) b.style.setProperty(name, `${at[k]}${unit}`);
+        else b.style.removeProperty(name);
+      }
+    };
+    // Mitte des Punkts ab der Ecke seines Reiters (nach links, nach unten) und sein Durchmesser, null ohne Punkt
+    const dotOff = (b) => {
+      const cs = b.classList.contains("has-dot") || b.classList.contains("has-edit") ? getComputedStyle(b, "::after") : null;
+      if (!cs || cs.content === "none") return null;
+      const w = parseFloat(cs.width) || 8;
+      return [(parseFloat(cs.right) || 0) + w / 2, (parseFloat(cs.top) || 0) + w / 2, w];
+    };
     if (!(p > 0)) {
       if (big) big.style.visibility = "";
       if (wrap.classList.contains("on")) {
         wrap.classList.remove("on");
         for (const el of mini ? parts(mini).flat() : []) if (el) el.style.transform = "";
+        for (const b of mini?.querySelectorAll(":scope > button") || []) dotAt(b, null);
+        const small = mini?.querySelector(":scope > .ag-pill");
+        if (small) small.style.borderRadius = "";
       }
       this._miniDocked = false;
+      this._miniChaseN = 0;
       return;
     }
     big.style.visibility = "hidden";
@@ -1101,33 +1138,61 @@ class AlarmageddonPanel extends HTMLElement {
     // Lage der kleinen Reiter ohne Verschiebung (einmal je Zeichnen oder Grössenänderung gemessen)
     if (!this._miniNat) {
       for (const el of parts(mini).flat()) if (el) el.style.transform = "";
-      this._miniNat = { box: rel(mini), parts: parts(mini).map((pair) => pair.map((el) => (el ? rel(el) : null))), radius: parseFloat(getComputedStyle(mini).borderTopLeftRadius) || 14 };
+      const smallPill = mini.querySelector(":scope > .ag-pill");
+      if (smallPill) smallPill.style.borderRadius = "";
+      this._miniNat = { box: rel(mini), pillRadius: (smallPill && parseFloat(getComputedStyle(smallPill).borderTopLeftRadius)) || 9, cells: [...mini.querySelectorAll(":scope > button")].map((b) => rel(b)), parts: parts(mini).map((pair) => pair.map((el) => (el ? rel(el) : null))), radius: parseFloat(getComputedStyle(mini).borderTopLeftRadius) || 14 };
     }
     const nat = this._miniNat;
     const e = p < 0.5 ? 4 * p * p * p : 1 - (-2 * p + 2) ** 3 / 2;
-    const lerp = (a, b) => a + (b - a) * e;
+    // Verläufe aus demselben Fortschritt p (2.31.0, Wunsch des Nutzers 2026-12-17: "Mach den Effekt perfekt"), alle ohne Knick:
+    // e  senkrecht: Lage und Höhe von Hintergrund, Reiterfeldern und Kapsel
+    // h  waagrecht, eilt voraus (fertig bei MINI_SIDE): Lage und Breite derselben und das Umordnen im Reiterfeld (das Symbol rückt nach links, der
+    //    Text nach rechts). Alles Waagrechte hängt an diesem einen Verlauf: jedes Teil wandert waagrecht in einer Richtung, nichts pendelt. Die
+    //    Leiste ist so schon schmal, wenn sie auf die Höhe des Menüknopfs steigt, und fährt nie unter ihm durch
+    // v  im Reiterfeld senkrecht: Symbol und Text schliessen auf eine Zeile, im Gleichschritt mit der Höhe der Leiste (aus e, anfangs verzögert):
+    //    sie kommen auf gleiche Höhe, erst wenn sie nebeneinander stehen (das Symbol liegt nie auf seinem Text), und sind fertig, wenn die Leiste
+    //    es ist (nie hängt ein Symbol noch über seinem Text, während die Leiste schon steht)
+    // ks Grösse der Symbole: zwischen h und e, damit sie nicht schon klein sind, solange die Reiter noch hoch sind
+    const smooth = (t) => { const c = Math.max(0, Math.min(1, t)); return c * c * (3 - 2 * c); };
+    const h = p >= 1 ? 1 : smooth(p / MINI_SIDE), v = e ** 1.5, ks = (h + e) / 2;
+    const lerp = (a, b, t = e) => a + (b - a) * t;
     const from = rel(big);
     const bigRadius = parseFloat(getComputedStyle(big).borderTopLeftRadius) || nat.radius;
     Object.assign(bg.style, {
-      transform: `translate(${lerp(from.x, nat.box.x)}px, ${lerp(from.y, nat.box.y)}px)`,
-      width: `${lerp(from.w, nat.box.w)}px`,
+      transform: `translate(${lerp(from.x, nat.box.x, h)}px, ${lerp(from.y, nat.box.y)}px)`,
+      width: `${lerp(from.w, nat.box.w, h)}px`,
       height: `${lerp(from.h, nat.box.h)}px`,
       borderRadius: `${lerp(bigRadius, nat.radius)}px`,
     });
-    // Symbol und Text jedes Reiters wandern von ihrer Lage in den grossen Reitern an ihre Lage in der Leiste (das Symbol vom Platz über dem Text
-    // an den Platz daneben) und schrumpfen dabei
-    // Waagrecht läuft es doppelt so schnell wie senkrecht (2.1.1): das Symbol steht schon links neben dem Text, bevor es auf seine Höhe sinkt,
-    // und liegt unterwegs nie über dem ersten Buchstaben
-    const ex = Math.min(1, e * 2);
-    const lerpX = (a, b) => a + (b - a) * ex;
+    // Symbol und Text wandern mit dem Feld ihres eigenen Reiters (es gleitet vom grossen Reiter zum kleinen) und ordnen sich darin um: vom Platz
+    // übereinander an den Platz nebeneinander. Gerechnet wird mit den Mitten, gemessen an beiden Enden: am Anfang liegt jedes Teil genau auf dem grossen
+    // Reiter, am Ende genau an seinem Platz in der Leiste. Der Text behält seine Grösse (gleiche Schrift, --ag-tabfs), nur das Symbol schrumpft.
+    const bigBtns = [...big.querySelectorAll(":scope > button")], miniBtns = [...mini.querySelectorAll(":scope > button")];
     const bigParts = parts(big);
-    parts(mini).forEach((pair, i) => pair.forEach((el, j) => {
-      const n = nat.parts[i]?.[j], b = bigParts[i]?.[j];
-      if (!el || !n || !b || !n.h) return;
-      const br = rel(b);
-      const k = e >= 1 ? 1 : lerp(br.h / n.h, 1);
-      el.style.transform = e >= 1 ? "" : `translate(${lerpX(br.x, n.x) - n.x}px, ${lerp(br.y, n.y) - n.y}px) scale(${k})`;
-    }));
+    const mid = (r) => [r.x + r.w / 2, r.y + r.h / 2];
+    parts(mini).forEach((pair, i) => {
+      const nc = nat.cells[i];
+      if (!nc || !bigBtns[i]) return;
+      const bc = rel(bigBtns[i]);
+      const [bcx, bcy] = mid(bc), [ncx, ncy] = mid(nc);
+      const cx = lerp(bcx, ncx, h), cy = lerp(bcy, ncy);
+      // Der Punkt ist im kleinen Reiter allenfalls kleiner und sitzt anders zur Ecke als im grossen (sehr schmale Handys): Mitte und Grösse gleiten
+      const md = e >= 1 ? null : dotOff(miniBtns[i]), bd = (md && dotOff(bigBtns[i])) || md;
+      dotAt(miniBtns[i], md ? [lerp(bc.x + bc.w, nc.x + nc.w, h) - (nc.x + nc.w) + (md[0] - bd[0]) * (1 - h), lerp(bc.y, nc.y) - nc.y + (bd[1] - md[1]) * (1 - h), lerp(bd[2] / md[2], 1, h)] : null);
+      pair.forEach((el, j) => {
+        const n = nat.parts[i]?.[j], b = bigParts[i]?.[j];
+        if (!el || !n || !b || !n.h) return;
+        if (e >= 1) {
+          el.style.transform = "";
+          return;
+        }
+        const br = rel(b);
+        const k = lerp(br.h / n.h, 1, j ? h : ks);
+        const [bx, by] = mid(br), [nx, ny] = mid(n);
+        const x = cx + lerp(bx - bcx, nx - ncx, h) - (n.w * k) / 2, y = cy + lerp(by - bcy, ny - ncy, v) - (n.h * k) / 2;
+        el.style.transform = `translate(${x - n.x}px, ${y - n.y}px) scale(${k})`;
+      });
+    });
     // Kapsel: unterwegs führt sie diese Funktion (data-seg-hold hält seg.js fern), angedockt wieder seg.js (Greifen und Ziehen)
     const pill = mini.querySelector(":scope > .ag-pill");
     const on = mini.querySelector(":scope > button.on");
@@ -1138,9 +1203,25 @@ class AlarmageddonPanel extends HTMLElement {
         const a = rel(bp);
         const x0 = a.x - nat.box.x, y0 = a.y - nat.box.y;
         pill.style.transition = "none";
-        pill.style.width = `${lerp(a.w, on.offsetWidth)}px`;
+        pill.style.width = `${lerp(a.w, on.offsetWidth, h)}px`;
         pill.style.height = `${lerp(a.h, on.offsetHeight)}px`;
-        pill.style.transform = `translate(${lerp(x0, on.offsetLeft)}px, ${lerp(y0, on.offsetTop)}px)`;
+        pill.style.transform = `translate(${lerp(x0, on.offsetLeft, h)}px, ${lerp(y0, on.offsetTop)}px)`;
+        // Auch die Rundung gleitet (gross 11 px, klein 9 px), sonst wechselt sie mit dem ersten Bild
+        pill.style.borderRadius = `${lerp(parseFloat(getComputedStyle(bp).borderTopLeftRadius) || nat.pillRadius, nat.pillRadius)}px`;
+        // Gleitet die Kapsel der grossen Reiter noch (nach dem Drehen des Geräts oder einem Wechsel), wird nachgeführt, bis sie steht: ohne Scrollen
+        // bliebe die kleine sonst an einer Stelle unterwegs stehen
+        // Erkannt an der laufenden Bewegung selbst (CSS-Übergang der Kapsel), nie an ihrer Lage: seg.js setzt sie auf ganze Pixel, der Reiter liegt
+        // auf Bruchteilen, ein Vergleich der Lagen gälte beim zweiten und dritten Reiter immer als "gleitet". Gezählt werden nur die eigenen Bilder
+        // einer Fahrt (höchstens MINI_CHASE), Scrollen zählt nicht mit.
+        const gliding = typeof bp.getAnimations === "function" && bp.getAnimations().some((x) => x.playState === "running");
+        if (!gliding) this._miniChaseN = 0;
+        else if (!this._miniChase && (this._miniChaseN || 0) < MINI_CHASE) {
+          this._miniChase = requestAnimationFrame(() => {
+            this._miniChase = 0;
+            this._miniChaseN = (this._miniChaseN || 0) + 1;
+            this._syncMini();
+          });
+        }
       }
       this._miniDocked = false;
       return;
@@ -1149,6 +1230,7 @@ class AlarmageddonPanel extends HTMLElement {
       mini.removeAttribute("data-seg-hold");
       // Angedockt: die Kapsel steht sofort am gewählten Reiter (2.1.2, Bildschirmfotos des Nutzers). seg.js allein liesse sie stehen, wenn ihre Fahrt nach
       // einem Wechsel noch als laufend gilt: dann bliebe die Lage aus dem Einsaugen (ein dunkles Viereck unter der Leiste). Darum hier setzen und merken.
+      if (pill) pill.style.borderRadius = "";
       if (pill && on) {
         const rect = { x: on.offsetLeft, y: on.offsetTop, w: on.offsetWidth, h: on.offsetHeight };
         pill.style.transition = "none";
@@ -1161,6 +1243,7 @@ class AlarmageddonPanel extends HTMLElement {
       } else if (pill) pill.style.transition = "";
       this._segSync?.(true);
     }
+    this._miniChaseN = 0;
     // Kein Nachfedern beim Andocken (2.1.1, Bildschirmaufnahme des Nutzers 2026-12-10: Hintergrund und Reiter federten um verschiedene Punkte und
     // verschoben sich kurz gegeneinander): angedockt steht alles still
     this._miniDocked = true;

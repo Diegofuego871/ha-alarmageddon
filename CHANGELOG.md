@@ -7,7 +7,7 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
-## [2.31.0] - 2026-12-17
+## [2.31.0] - 2026-12-18
 
 ### Added
 
@@ -17,7 +17,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 - **No counts under "Wall height"** (wish of the user: "these figures are not needed"): the chapter "3D model" in the plan editor no longer lists wall pieces, doors, windows, passages, hidden and drawn walls.
 - **"Remove" with a tap removes only the wall piece** (report of the user: "too much is still deleted"): a tap with "Remove" now hides only the tapped piece, like "Select" selects it; tap again to bring it back. A run hidden as a whole (also from earlier versions) comes back as a whole with a tap. To remove only part of a long piece, drag a rectangle over it.
-- **Main tabs in the top bar keep their font size** (reported by the user: the text became slightly smaller with this effect): when "Overview", "Log" and "Configuration" slide into the bar next to the menu button while scrolling, the text stays as large as in the large tabs below (13 px on the phone, 14 px on the computer; 12.5 px so far). Only the icon gets smaller, the text is no longer scaled on the way.
+- **Main tabs in the top bar: same font size, clean motion** (report and wish of the user: the text became slightly smaller with this effect; "make the effect perfect"): when "Overview", "Log" and "Configuration" slide into the bar next to the menu button while scrolling, the text stays as large as in the large tabs below (13 px on the phone, 14 px on the computer; 12.5 px so far) and is no longer scaled on the way; only the icon and the bar get smaller. Icon and text now travel inside the field of their own tab: first the icon moves to the left of the text, then both come to one line, in step with the bar. The bar gets narrow first and then rises next to the menu button. On the computer the tabs in the bar carry the same long names as the large ones. Very narrow phones (320 px) get a little more room in the bar.
+
+### Fixed
+
+- **Main tabs sliding into the bar**: on the way the icon briefly lay on its text, the text briefly stuck out of the capsule of the selected tab, and the corner of the bar passed under the strokes of the menu button. Every single scroll pixel is checked now.
+- **"Unsaved" dot in the bar**: the dot at "Configuration" was missing as soon as the tabs sat in the bar; it now travels along.
+- **Tab text on the computer**: while sliding in, the text switched from "Configuration" to "Config"; it now stays the same.
+- **Device rotated while the tabs are halfway in the bar**: the capsule of the selected tab stayed next to its tab until you scrolled; it now moves to its place by itself.
 
 ## [2.30.0] - 2026-12-17
 

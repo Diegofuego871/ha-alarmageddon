@@ -7,7 +7,7 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
-## [2.31.0] - 2026-12-17
+## [2.31.0] - 2026-12-18
 
 ### Hinzugefügt
 
@@ -17,7 +17,14 @@ die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
 - **Keine Kennzahlen unter "Wandhöhe"** (Wunsch des Nutzers: "Diese Angaben braucht es nicht"): das Kapitel "3D-Modell" im Plan-Editor nennt keine Wandstücke, Türen, Fenster, Durchgänge, ausgeblendeten und gezeichneten Wände mehr.
 - **"Entfernen" mit einem Tipp entfernt nur das Wandstück** (Meldung des Nutzers: "es wird oft immer noch zu viel gelöscht"): ein Tipp mit "Entfernen" blendet jetzt nur das angetippte Stück aus, so wie "Auswählen" es wählt; nochmals tippen holt es zurück. Ein als Ganzes ausgeblendeter Zug (auch aus früheren Versionen) kommt mit einem Tipp als Ganzes zurück. Um nur einen Teil eines langen Stücks zu entfernen, ein Rechteck darüber ziehen.
-- **Hauptreiter in der Leiste oben mit gleich grosser Schrift** (Meldung des Nutzers: "Heute wird bei diesem Effekt die Schriftgrösse minim kleiner"): wandern "Übersicht", "Protokoll" und "Konfiguration" beim Scrollen in die Leiste neben dem Menüknopf, bleibt die Schrift so gross wie in den grossen Reitern darunter (am Handy 13 px, am Computer 14 px; bisher 12,5 px). Nur das Symbol wird kleiner, der Text wird unterwegs nicht mehr verkleinert.
+- **Hauptreiter in der Leiste oben: gleich grosse Schrift, saubere Bewegung** (Meldung und Wunsch des Nutzers: "Heute wird bei diesem Effekt die Schriftgrösse minim kleiner", "Mach den Effekt perfekt"): wandern "Übersicht", "Protokoll" und "Konfiguration" beim Scrollen in die Leiste neben dem Menüknopf, bleibt die Schrift so gross wie in den grossen Reitern darunter (am Handy 13 px, am Computer 14 px; bisher 12,5 px) und wird unterwegs nicht mehr verkleinert; nur das Symbol und die Leiste werden kleiner. Symbol und Text wandern jetzt im Feld ihres eigenen Reiters: zuerst rückt das Symbol links neben den Text, dann kommen beide auf eine Zeile, im Gleichschritt mit der Leiste. Die Leiste wird zuerst schmal und steigt dann neben den Menüknopf. Am Computer tragen die Reiter in der Leiste dieselben langen Namen wie die grossen. Auf sehr schmalen Handys (320 px) hat die Leiste etwas mehr Platz.
+
+### Behoben
+
+- **Einsaugen der Hauptreiter**: unterwegs lag das Symbol kurz auf seinem Text, der Text ragte kurz aus der Kapsel des gewählten Reiters, und die Ecke der Leiste fuhr unter den Strichen des Menüknopfs durch. Geprüft wird jetzt jeder einzelne Scrollpixel.
+- **Punkt "ungespeichert" in der Leiste**: der Punkt an "Konfiguration" fehlte, sobald die Reiter in der Leiste steckten; er wandert jetzt mit hinein.
+- **Text der Reiter am Computer**: beim Einsaugen wechselte der Text von "Konfiguration" auf "Konfig."; er bleibt jetzt gleich.
+- **Gerät gedreht, während die Reiter halb in der Leiste stecken**: die Kapsel des gewählten Reiters blieb neben ihrem Reiter stehen, bis man scrollte; sie fährt jetzt von selbst an ihren Platz.
 
 ## [2.30.0] - 2026-12-17
 

@@ -14,6 +14,87 @@ const FONTS = `const big=[...r.querySelectorAll('.ag-content > .ag-head > .ag-ta
     fit: mini.map((b) => { const br=b.getBoundingClientRect(), i=b.querySelector('svg').getBoundingClientRect(), sp=b.querySelector('span'), t=sp.getBoundingClientRect();
       return Math.max(0, Math.ceil(br.left - i.left), Math.ceil(t.right - br.right), b.scrollWidth - b.clientWidth, sp.scrollWidth - Math.ceil(t.width)); }) }`;
 
+// ----- Einsaugen an jedem Scrollpixel (2.31.0, Wunsch des Nutzers 2026-12-17: "Mach den Effekt perfekt") -----
+// Ein Schritt: wie ein Finger an diese Stelle scrollen und die Lage aller Teile messen (Symbol und Text je Reiter, Hintergrund, Kapsel, Punkt
+// "ungespeichert", Menüknopf). Solange die grossen Reiter stehen, gelten ihre Teile.
+const MOVE = `const c0=r.querySelector('.ag-content'); c0.dispatchEvent(new Event('touchstart')); c0.scrollTop = arg; r.host._syncMini();`;
+// Nur messen, ohne zu scrollen und ohne das Einsaugen anzustossen (was steht, wenn niemand scrollt)
+const LOOK = `const c=r.querySelector('.ag-content');
+  const big=c.querySelector(':scope > .ag-head > .ag-tabs'); const w=r.querySelector('.ag-tabmini-wrap'); const on=w.classList.contains('on');
+  const q=(v) => Math.round(v * 100) / 100; const box=(e) => { const b=e.getBoundingClientRect(); return [q(b.left), q(b.top), q(b.right), q(b.bottom)]; };
+  const seg=on ? w.querySelector('.ag-tabmini') : big; const btns=[...seg.querySelectorAll(':scope > button')];
+  const dots=btns.map((b) => { const cs=getComputedStyle(b, '::after'); if (!cs.content || cs.content === 'none') return null;
+    const t=(cs.translate && cs.translate !== 'none' ? cs.translate : '0px 0px').split(' ').map(parseFloat); const br=b.getBoundingClientRect();
+    const R=parseFloat(cs.right), T=parseFloat(cs.top), W=parseFloat(cs.width), k=cs.scale && cs.scale !== 'none' ? parseFloat(cs.scale) : 1;
+    const mx=br.right - R - W / 2 + t[0], my=br.top + T + W / 2 + (t[1] || 0), half=W * k / 2; return [q(mx - half), q(my - half), q(mx + half), q(my + half), q(half + parseFloat(cs.boxShadow.split('px').at(-2)) * k || half)]; });
+  return { y: c.scrollTop, p: r.host._miniProgress(big), on, sel: btns.findIndex((b) => b.classList.contains('on')), parts: btns.map((b) => [box(b.querySelector('svg')), box(b.querySelector('span'))]),
+    text: btns.map((b) => b.querySelector('span').textContent), scale: btns.map((b) => q(new DOMMatrix(getComputedStyle(b.querySelector('span')).transform).a * 10) / 10), dots,
+    bg: box(on ? w.querySelector('.ag-tabmini-bg') : big), pill: box(seg.querySelector(':scope > .ag-pill')), menu: box(r.querySelector('.ag-menubtn svg')),
+    radius: parseFloat(getComputedStyle(seg.querySelector(':scope > .ag-pill')).borderTopRightRadius) || 0 }`;
+const STEP = MOVE + LOOK;
+const scan = async (s, from, to) => {
+  const rows = [];
+  for (let y = from; y !== to + Math.sign(to - from); y += Math.sign(to - from)) rows.push(await s.ev(STEP, y));
+  return rows;
+};
+// Was an keinem Scrollpixel sein darf. Zurück kommt je Regel die Liste der Verstösse (leer = gut) und der kleinste Abstand des Inhalts zum Rand seines Felds.
+const judge = (rows) => {
+  const cut = (a, b) => Math.min(a[2], b[2]) - Math.max(a[0], b[0]) > 0.05 && Math.min(a[3], b[3]) - Math.max(a[1], b[1]) > 0.05;
+  const r1 = (v) => Math.round(v * 10) / 10;
+  const bad = { overlap: [], outside: [], pill: [], menu: [], scale: [], jump: [], swing: [], text: [], dot: [], late: [] };
+  const docked = rows.find((q) => q.on && q.p >= 1);
+  const lift = (q, i) => (q.parts[i][1][1] + q.parts[i][1][3]) / 2 - (q.parts[i][0][1] + q.parts[i][0][3]) / 2; // so weit steht die Mitte des Symbols über der des Texts
+  let slack = 99, moving = 0;
+  const names = rows[0].text.join("|");
+  rows.forEach((q, n) => {
+    if (q.text.join("|") !== names) bad.text.push([q.y, q.text.join("|")]);
+    if (q.scale.some((v) => Math.abs(v - 1) > 0.005)) bad.scale.push([q.y, q.scale]);
+    if (q.on && q.p > 0 && q.p < 1) {
+      moving++;
+      const third = (q.bg[2] - q.bg[0]) / 3;
+      q.parts.forEach(([ic, tx], i) => {
+        if (cut(ic, tx)) bad.overlap.push([q.y, i]);
+        const all = [Math.min(ic[0], tx[0]), Math.min(ic[1], tx[1]), Math.max(ic[2], tx[2]), Math.max(ic[3], tx[3])];
+        const m = Math.min(all[0] - (q.bg[0] + i * third), q.bg[0] + (i + 1) * third - all[2], all[1] - q.bg[1], q.bg[3] - all[3]);
+        slack = Math.min(slack, m);
+        if (m < -0.3) bad.outside.push([q.y, i, r1(m)]);
+        if (i === q.sel && Math.min(all[0] - q.pill[0], q.pill[2] - all[2], all[1] - q.pill[1], q.pill[3] - all[3]) < -0.3) bad.pill.push([q.y, i]);
+        // Gleichschritt: steht die Leiste (höchstens 1 px von ihrem Platz), stehen auch Symbol und Text auf einer Zeile (höchstens 2 px versetzt)
+        if (docked && q.bg.every((b, k) => Math.abs(b - docked.bg[k]) <= 1) && Math.abs(lift(q, i) - lift(docked, i)) > 2) bad.late.push([q.y, i, r1(lift(q, i))]);
+      });
+      // Striche des Menüknopfs: das Symbol misst 24 px, gezeichnet ist es von 3 bis 21 waagrecht und von 6 bis 18 senkrecht
+      if (cut(q.bg, [q.menu[0] + 3, q.menu[1] + 6, q.menu[2] - 3, q.menu[3] - 6])) bad.menu.push([q.y, q.bg]);
+    }
+    if (q.on && q.p > 0) q.parts.forEach(([ic, tx], i) => {
+      const dot = q.dots[i];
+      if (!dot) return;
+      // der Punkt bleibt im Hintergrund und liegt nie auf Symbol oder Text seines Reiters, unterwegs und angedockt
+      if (dot[0] < q.bg[0] || dot[2] > q.bg[2] + 0.3 || dot[1] < q.bg[1] - 0.3 || dot[3] > q.bg[3] || cut(dot, ic) || cut(dot, tx)) bad.dot.push([q.y, i, dot]);
+      // im gewählten Reiter ragt er nicht über die runde Ecke der Kapsel hinaus (der Kreis des Punkts liegt im Eckbogen)
+      const mx = (dot[0] + dot[2]) / 2, my = (dot[1] + dot[3]) / 2, ax = q.pill[2] - q.radius, ay = q.pill[1] + q.radius;
+      if (i === q.sel && mx > ax && my < ay && Math.hypot(mx - ax, my - ay) + dot[4] > q.radius + 0.3) bad.dot.push([q.y, i, "Ecke", r1(Math.hypot(mx - ax, my - ay) + dot[4])]);
+    });
+    const prev = rows[n - 1];
+    if (prev) {
+      // kein Sprung von einem Scrollpixel zum nächsten, auch nicht beim Übergang zwischen grossen und kleinen Reitern
+      const d = (a, b) => (a && b ? Math.max(...a.map((v, k) => Math.abs(v - b[k]))) : a || b ? 99 : 0);
+      const worst = Math.max(d(q.bg, prev.bg), d(q.pill, prev.pill), ...q.parts.flatMap((pair, i) => pair.map((b, j) => d(b, prev.parts[i][j]))), ...q.dots.map((b, i) => d(b && b.slice(0, 4), prev.dots[i] && prev.dots[i].slice(0, 4))));
+      // die Rundung der Kapsel gleitet (gross 11 px, klein 9 px), kein Wechsel von einem Bild zum nächsten
+      if (Math.abs(q.radius - prev.radius) > 0.5) bad.jump.push([q.y, "Rundung", q.radius, prev.radius]);
+      if (worst > 5) bad.jump.push([q.y, r1(worst)]);
+    }
+  });
+  // waagrecht wandert jedes Teil in einer Richtung, nichts pendelt
+  for (let i = 0; i < 3; i++) for (let j = 0; j < 2; j++) {
+    const xs = rows.map((q) => (q.parts[i][j][0] + q.parts[i][j][2]) / 2);
+    const dir = Math.sign(xs.at(-1) - xs[0]) || 1;
+    const back = Math.max(0, ...xs.slice(1).map((x, k) => (xs[k] - x) * dir));
+    if (back > 0.3) bad.swing.push([i, j, r1(back)]);
+  }
+  return { bad, slack: r1(slack), moving, clean: Object.values(bad).every((list) => list.length === 0) };
+};
+const short = (res) => J({ moving: res.moving, slack: res.slack, ...Object.fromEntries(Object.entries(res.bad).filter(([, list]) => list.length).map(([k, list]) => [k, [list.length, ...list.slice(0, 3)]])) });
+
 for (const lang of ["de", "en"]) {
   const s = await open(browser, { mobile: true, lang, theme: "dark", query: `&inset=${ST},34` });
   const state = () => s.ev(`const c=r.querySelector('.ag-content'); const big=c.querySelector(':scope > .ag-head > .ag-tabs'); const w=r.querySelector('.ag-tabmini-wrap');
@@ -51,17 +132,16 @@ for (const lang of ["de", "en"]) {
   a = await state();
   check(`${lang}: halb gescrollt: die Reiter stecken halb in der Leiste, die grossen sind verborgen, die Kapsel führt das Panel`, a.on && a.bigVis === "hidden" && a.p > 0.2 && a.p < 0.8 && a.hold && a.transforms > 0, J(a));
 
-  // Unterwegs liegt kein Symbol über seinem Text (2.1.1, Bildschirmaufnahme des Nutzers: das Symbol lag kurz über dem "Ü")
-  const overlaps = [], scales = [];
-  for (const k of [0.15, 0.3, 0.45, 0.6, 0.75, 0.9]) {
-    await scrollTo(off + Math.round(h * k));
-    overlaps.push(await s.ev(`return [...r.querySelectorAll('.ag-tabmini > button')].map((b) => { const i=b.querySelector('svg').getBoundingClientRect(), t=b.querySelector('span').getBoundingClientRect();
-      const ox=Math.min(i.right, t.right) - Math.max(i.left, t.left), oy=Math.min(i.bottom, t.bottom) - Math.max(i.top, t.top); return ox > 3 && oy > 3 ? Math.round(ox) + 'x' + Math.round(oy) : 0; })`));
-    scales.push(await s.ev(`return [...r.querySelectorAll('.ag-tabmini > button > span')].map((t) => Math.round(new DOMMatrix(getComputedStyle(t).transform).a * 1000) / 1000)`));
-  }
-  check(`${lang}: beim Einsaugen liegt nie ein Symbol über seinem Text`, overlaps.flat().every((v) => v === 0), J(overlaps));
-  // 2.31.0 (Meldung des Nutzers 2026-12-17: beim Einsaugen wurde die Schrift minim kleiner): der Text behält unterwegs seine Grösse, nur das Symbol schrumpft
-  check(`${lang}: beim Einsaugen wird der Text nie kleiner oder grösser`, scales.flat().length === 18 && scales.flat().every((v) => Math.abs(v - 1) < 0.005), J(scales));
+  // Unterwegs liegt kein Symbol über seinem Text (2.1.1, Bildschirmaufnahme des Nutzers: das Symbol lag kurz über dem "Ü"). Seit 2.31.0 an jedem
+  // Scrollpixel geprüft statt an sechs Stellen (dazwischen lag es wieder darauf), samt allem, was "perfekt" heisst
+  const way = judge(await scan(s, Math.max(0, off - 12), off + h + 12));
+  check(`${lang}: Einsaugen, jeder Scrollpixel: nie liegt ein Symbol auf seinem Text`, way.moving > 40 && way.bad.overlap.length === 0, short(way));
+  check(`${lang}: Einsaugen, jeder Scrollpixel: der Text wird nie kleiner oder grösser und wechselt nie (2.31.0)`, way.bad.scale.length === 0 && way.bad.text.length === 0, short(way));
+  check(`${lang}: Einsaugen, jeder Scrollpixel: Symbol und Text bleiben im Feld ihres Reiters, der gewählte in seiner Kapsel, mit Luft zum Rand`, way.bad.outside.length === 0 && way.bad.pill.length === 0 && way.slack >= 3, short(way));
+  check(`${lang}: Einsaugen, jeder Scrollpixel: die Leiste fährt nie unter den Strichen des Menüknopfs durch`, way.bad.menu.length === 0, short(way));
+  check(`${lang}: Einsaugen, jeder Scrollpixel: kein Sprung (auch nicht beim Übergang gross/klein), waagrecht pendelt nichts`, way.bad.jump.length === 0 && way.bad.swing.length === 0, short(way));
+  check(`${lang}: Einsaugen, jeder Scrollpixel: steht die Leiste an ihrem Platz, stehen auch Symbol und Text auf einer Zeile (Gleichschritt)`, way.bad.late.length === 0, short(way));
+  await scrollTo(off + Math.round(h * 0.4));
 
   // ----- Ganz eingesogen: klein in der Leiste, angedockt -----
   await s.ev(`const c=r.querySelector('.ag-content'); c.dispatchEvent(new Event('touchstart')); c.scrollTop = ${off + h + 200}; return 1`);
@@ -176,12 +256,13 @@ for (const lang of ["de", "en"]) {
 
   // ----- Gleiche Schrift auch am Computer mit verborgener Seitenleiste und am schmalen Handy, mit jedem der drei Reiter gewählt (der gewählte ist
   // fetter und damit breiter; 2.31.0) -----
-  for (const [name, opts, max] of [["Handy (390 px)", { mobile: true, lang, query: `&inset=${ST},34` }, 390], ["schmales Handy (360 px)", { mobile: true, lang, size: { width: 360, height: 740 } }, 360],
-    ["Computer mit verborgener Seitenleiste", { lang, size: { width: 1440, height: 900 }, query: "&sidebar=always_hidden" }, 1440]]) {
+  for (const [name, opts, max, minSlack] of [["Handy (390 px)", { mobile: true, lang, query: `&inset=${ST},34` }, 390, 3], ["schmales Handy (360 px)", { mobile: true, lang, size: { width: 360, height: 740 } }, 360, 3],
+    ["sehr schmales Handy (320 px)", { mobile: true, lang, size: { width: 320, height: 640 } }, 320, 1],
+    ["Computer mit verborgener Seitenleiste", { lang, size: { width: 1440, height: 900 }, query: "&sidebar=always_hidden" }, 1440, 3]]) {
     const d = await open(browser, opts);
     await d.ev("const c=r.querySelector('.ag-content'); c.dispatchEvent(new Event('touchstart')); c.scrollTop = 900; return 1");
     await d.page.waitForTimeout(500);
-    const got = [];
+    const got = [], ways = [];
     for (const key of ["overview", "log", "config"]) {
       if (key !== "overview") {
         await d.tap(`.ag-tabmini [data-tab="${key}"]`);
@@ -189,10 +270,80 @@ for (const lang of ["de", "en"]) {
       }
       const g = await d.ev(FONTS);
       got.push({ key, tab: await d.ev("return r.host._tab"), docked: await d.ev("return r.querySelector('.ag-tabmini-wrap').classList.contains('on') && r.querySelector('.ag-tabmini > button.on')?.dataset.tab"), ...g });
+      // Mit diesem Reiter gewählt von der Andockstelle zurück durch das ganze Einsaugen, mit dem Punkt "ungespeichert" an "Konfiguration"
+      await d.ev("const h=r.host; h.systemUi.dirtyCount = () => 1; h._isSaved = () => false; h._renderDots(); return 1");
+      const dots = await d.ev("return [...r.querySelectorAll('[data-tab=\"config\"]')].map((b) => b.classList.contains('has-dot') && getComputedStyle(b, '::after').content !== 'none')");
+      const top = await d.ev("return r.host._dockTop || r.host._dockPoint()");
+      const bigH = await d.ev("return r.querySelector('.ag-content > .ag-head > .ag-tabs').offsetHeight");
+      const res = judge(await scan(d, top + 6, Math.max(0, top - bigH - 14)));
+      // Der Punkt erscheint, während die Reiter halb in der Leiste stecken, und niemand scrollt: er steht sofort im Hintergrund seines Reiters
+      await d.ev("const h=r.host; delete h.systemUi.dirtyCount; delete h._isSaved; h._renderDots(); return 1");
+      await d.ev(MOVE + "return 1", top - Math.round(bigH * 0.55));
+      await d.ev("const h=r.host; h.systemUi.dirtyCount = () => 1; h._isSaved = () => false; h._renderDots(); return 1");
+      await d.page.waitForTimeout(120); // er wird im nächsten Bild gesetzt, nie mitten im Neuzeichnen
+      const mid = await d.ev(LOOK);
+      const midDot = mid.dots[2];
+      const midOk = mid.on && mid.p > 0.2 && mid.p < 0.8 && !!midDot && midDot[0] >= mid.bg[0] && midDot[2] <= mid.bg[2] + 0.3 && midDot[1] >= mid.bg[1] - 0.3 && midDot[3] <= mid.bg[3];
+      ways.push({ key, dots, clean: res.clean && res.moving > 40 && dots.length === 2 && dots.every(Boolean) && midOk, slack: res.slack, res: short(res), mid: midOk ? 1 : { p: mid.p, dot: midDot, bg: mid.bg } });
+      await d.ev(`const h=r.host; delete h.systemUi.dirtyCount; delete h._isSaved; h._renderDots(); const c=r.querySelector('.ag-content'); c.dispatchEvent(new Event('touchstart')); c.scrollTop = arg; h._syncMini(); return 1`, top + 6);
+      await d.page.waitForTimeout(300);
     }
     check(`${lang}: ${name}: angedockt ist die Schrift so gross wie in den grossen Reitern und hat Platz, mit jedem Reiter gewählt`,
       got.length === 3 && got.every((g) => g.tab === g.key && g.docked === g.key && g.mini.length === 3 && g.mini.every((v) => v === g.big[0]) && g.fit.every((v) => v === 0) && g.right <= max), J(got));
+    check(`${lang}: ${name}: Einsaugen an jedem Scrollpixel mit jedem Reiter gewählt und dem Punkt "ungespeichert": nichts überlappt, ragt hinaus, springt oder pendelt`,
+      ways.length === 3 && ways.every((w) => w.clean && w.slack >= minSlack), J(ways));
     check(`${lang}: ${name}: keine Fehler der Seite`, d.errors.length === 0, d.errors.join(" | "));
+    await d.ctx.close();
+  }
+
+  // ----- Gerät gedreht, während die Reiter halb in der Leiste stecken (2.31.0): die Kapsel steht danach ohne Scrollen am gewählten Reiter (vorher
+  // blieb sie an einer Stelle unterwegs stehen, weil die Kapsel der grossen Reiter nach dem Neuzeichnen noch glitt) -----
+  {
+    const d = await open(browser, { mobile: true, lang, tab: "config", query: `&inset=${ST},34` });
+    const top = await d.ev("return r.host._dockPoint()");
+    const bigH = await d.ev("return r.querySelector('.ag-content > .ag-head > .ag-tabs').offsetHeight");
+    for (let n = 0; n < 2; n++) {
+      await scan(d, top + 6, Math.max(0, top - bigH - 14));
+      await scan(d, Math.max(0, top - bigH - 14), top + 6);
+    }
+    await d.ev(MOVE + "return 1", top - Math.round(bigH * 0.6));
+    // In Ruhe läuft nichts nach: das Einsaugen wird ohne Scrollen nicht Bild für Bild neu gerechnet
+    await d.ev("const h=r.host; h._agCalls = 0; const f=h._morphMini.bind(h); h._morphMini = (...a) => { h._agCalls++; return f(...a); }; return 1");
+    await d.page.waitForTimeout(800);
+    const idle = await d.ev("return r.host._agCalls");
+    await d.page.setViewportSize({ width: 844, height: 390 });
+    await d.page.waitForTimeout(1500);
+    const busy = await d.ev("const n=r.host._agCalls; r.host._agCalls = 0; return n");
+    await d.page.waitForTimeout(800);
+    const after = await d.ev("return r.host._agCalls");
+    check(`${lang}: Nachführen der Kapsel: in Ruhe rechnet das Einsaugen nicht weiter, nach dem Drehen nur, bis die Kapsel steht`, idle <= 2 && busy > 2 && busy < 200 && after <= 2, J({ idle, busy, after }));
+    const q = await d.ev(LOOK);
+    const [ic, tx] = q.parts[q.sel] || [[0, 0, 0, 0], [0, 0, 0, 0]];
+    const inside = Math.min(Math.min(ic[0], tx[0]) - q.pill[0], q.pill[2] - Math.max(ic[2], tx[2]), Math.min(ic[1], tx[1]) - q.pill[1], q.pill[3] - Math.max(ic[3], tx[3]));
+    check(`${lang}: Handy halb eingesogen quer gedreht: ohne Scrollen sitzt die Kapsel am gewählten Reiter und in der Leiste`,
+      q.sel === 2 && (!q.on || (inside >= -0.3 && q.pill[0] >= q.bg[0] - 0.3 && q.pill[2] <= q.bg[2] + 0.3)), J({ on: q.on, p: q.p, pill: q.pill, bg: q.bg, inside }));
+    check(`${lang}: gedreht: keine Fehler der Seite`, d.errors.length === 0, d.errors.join(" | "));
+    await d.ctx.close();
+  }
+
+  // ----- Angedockt bleibt angedockt, auch mit dem Punkt "ungespeichert" (2.31.0): Neuzeichnen und Drehen in beide Richtungen ziehen die Reiter nie
+  // heraus (der Punkt stösst das Einsaugen nie mitten im Neuzeichnen an: der Inhalt ist dann kurz leer, die Scrollstelle 0) -----
+  for (const [name, a, b] of [["hoch nach quer", { width: 390, height: 844 }, { width: 844, height: 390 }], ["quer nach hoch", { width: 844, height: 390 }, { width: 390, height: 844 }]]) {
+    const d = await open(browser, { mobile: true, lang, tab: "config", size: a });
+    await d.ev("const h=r.host; h.systemUi.dirtyCount = () => 1; h._isSaved = () => false; h._renderDots(); return 1");
+    await d.ev(MOVE + "return 1", 900);
+    await d.page.waitForTimeout(400);
+    const st = () => d.ev("const b=r.querySelector('.ag-content > .ag-head > .ag-tabs'); return { p: b ? r.host._miniProgress(b) : -1, on: r.querySelector('.ag-tabmini-wrap').classList.contains('on'), hold: !!r.host._dockHold, dot: !!r.querySelector('.ag-tabmini [data-tab=\"config\"]')?.classList.contains('has-dot') }");
+    const before = await st();
+    await d.ev("r.host._render(); return 1");
+    await d.page.waitForTimeout(600);
+    const drawn = await st();
+    await d.page.setViewportSize(b);
+    await d.page.waitForTimeout(1200);
+    const turned = await st();
+    check(`${lang}: angedockt mit dem Punkt "ungespeichert", ${name}: nach Neuzeichnen und nach dem Drehen stecken die Reiter weiter in der Leiste`,
+      [before, drawn, turned].every((q) => q.p === 1 && q.on && q.hold && q.dot), J({ before, drawn, turned }));
+    check(`${lang}: angedockt mit Punkt, ${name}: keine Fehler der Seite`, d.errors.length === 0, d.errors.join(" | "));
     await d.ctx.close();
   }
 

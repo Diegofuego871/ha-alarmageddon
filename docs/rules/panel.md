@@ -25,9 +25,26 @@ Ausgelagert aus `CLAUDE.md` (Review 2026-12-14, DOCS-1), Wortlaut unverändert. 
   `_fitDockSpace`; setzt sie noch `_dockUntil` lang, aber nie mehr, sobald die Person selbst scrollt), über die grossen Reiter wie bisher nach oben. Suite
   `headtabs-e2e.mjs` (echte Fingergesten).
 - **Hauptreiter: gleiche Schrift gross und angedockt (seit 2.31.0, Meldung des Nutzers 2026-12-17: "Sie soll oben gleich gross sein wie unten"):** die grossen Reiter und die
-  angedockten in der Leiste nehmen dieselbe Schriftgrösse `--ag-tabfs` (am Handy 13 px, sonst 14 px; bis 2.30.0 angedockt 12,5 px), nie wieder zwei getrennte Werte. Beim
-  Einsaugen schrumpft nur das Symbol, der Text wird nie skaliert (`_morphMini` rechnet den Faktor aus den Höhen der Texte: gleiche Schrift ergibt 1). Die Suite
-  `headtabs-e2e.mjs` prüft beide Grössen, den Faktor unterwegs und dass jeder Reiter seinen Text fasst (390 px, 360 px, Computer mit verborgener Seitenleiste).
+  angedockten in der Leiste nehmen dieselbe Schriftgrösse `--ag-tabfs` (am Handy 13 px, sonst 14 px; bis 2.30.0 angedockt 12,5 px), nie wieder zwei getrennte Werte, und
+  dieselben Namen (am Computer die langen: `_renderMini`). Beim Einsaugen schrumpft nur das Symbol, der Text wird nie skaliert und wechselt nie.
+- **Einsaugen, Ablauf (seit 2.31.0, Wunsch des Nutzers 2026-12-17: "Mach den Effekt perfekt"; ersetzt "waagrecht läuft der FLIP doppelt so schnell wie senkrecht"):**
+  Symbol und Text wandern mit dem **Feld ihres eigenen Reiters** (es gleitet vom grossen Reiter zum kleinen) und ordnen sich darin um, gerechnet aus den Mitten, gemessen
+  an beiden Enden. Verläufe aus demselben Fortschritt, alle ohne Knick (`_morphMini`): `e` senkrecht (Lage und Höhe von Hintergrund, Feldern, Kapsel); `h` waagrecht,
+  eilt voraus und ist bei `MINI_SIDE` fertig (Lage und Breite derselben, Symbol links neben den Text: **alles Waagrechte an einem Verlauf, nichts pendelt**); `v` aus `e`
+  (Symbol und Text kommen auf eine Zeile, **im Gleichschritt mit der Höhe der Leiste**: erst, wenn sie nebeneinander stehen, und fertig, wenn die Leiste es ist); `ks`
+  zwischen `h` und `e` (Grösse der Symbole). So gilt an **jedem Scrollpixel**: nie liegt ein Symbol auf seinem Text, der Inhalt bleibt im Feld seines Reiters und der
+  gewählte in seiner Kapsel, die Leiste fährt nie unter den Strichen des Menüknopfs durch, nichts springt, und steht die Leiste, hängt kein Symbol mehr über seinem
+  Text. Der Punkt "ungespeichert" sitzt auch am kleinen Reiter (`_renderDots` setzt ihn an beiden) und wandert mit der Ecke seines Felds, Mitte und Grösse gleiten
+  (`--ag-dotx`, `--ag-doty`, `--ag-dots`). Erscheint er unterwegs, stösst `_renderDots` das Einsaugen an, **aber erst im nächsten Bild und nie angedockt**:
+  `_renderDots` läuft mitten im Neuzeichnen (Inhalt kurz leer, Scrollstelle 0), sofort gerechnet löste es die angedockten Reiter aus der Leiste. Gleitet die Kapsel
+  der grossen Reiter noch (nach dem Drehen des Geräts oder einem Wechsel), führt `_morphMini` die kleine Bild für Bild nach, bis sie steht (`MINI_CHASE`, höchstens
+  so viele Bilder einer Fahrt); **erkannt am laufenden Übergang der Kapsel (`getAnimations`), nie an ihrer Lage** (seg.js setzt sie auf ganze Pixel, der Reiter liegt
+  auf Bruchteilen: der Vergleich galt beim zweiten und dritten Reiter immer als "gleitet", das Einsaugen lief in Ruhe weiter und der Zähler brauchte sich auf). Auch
+  die Rundung der Kapsel gleitet (gross 11 px, klein 9 px). Unter 340 px Breite hat die Leiste etwas mehr Platz (Symbol 15 px, kleinere Abstände, Punkt 6 px im
+  Eckbogen der Kapsel). Die Suite
+  `headtabs-e2e.mjs` prüft das an jedem Scrollpixel (`MOVE`, `LOOK`, `scan`, `judge`), mit jedem Reiter gewählt, bei 390, 360 und 320 px und am Computer mit verborgener
+  Seitenleiste; wer `MINI_SIDE` oder einen Verlauf ändert, lässt sie laufen und sieht sich einen Filmstreifen an (Vorher/Nachher-Bild vor dem Umbau: der Mittelteil
+  entscheidet, nicht die Enden).
 
 ## Aus "Sicherheitsregeln (Alarmageddon)"
 
