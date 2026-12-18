@@ -6,7 +6,7 @@
 
 // Wie auf dem Server (plans.MODEL_*; tests/test_plans.py vergleicht beide Seiten)
 export const KINDS = ["door", "window", "pass", "wall", "slide", "garage", "balcony", "windowfull"]; // seit 2.9.0 Schiebetür und Garagentor, seit 2.24.0 Balkontür und Fenster bodentief
-export const OP_KINDS = ["door", "window", "pass", "slide", "garage", "balcony", "windowfull", "stairup", "stairdown", "sofa", "table", "bed", "dresser", "wardrobe", "sideboard", "desk", "kitchen", "toilet", "basin", "dining", "shower", "bathtub", "fridge", "chair"]; // von Hand gesetzte Öffnung: nie "wall"; Treppen seit 2.22.0, Möbel seit 2.23.0
+export const OP_KINDS = ["door", "window", "pass", "slide", "garage", "balcony", "windowfull", "stairup", "stairdown", "sofa", "sofal", "table", "bed", "dresser", "wardrobe", "sideboard", "desk", "kitchen", "toilet", "basin", "dining", "shower", "bathtub", "fridge", "chair"]; // von Hand gesetzte Öffnung: nie "wall"; Treppen seit 2.22.0, Möbel seit 2.23.0
 // Treppe (2.22.0, Wunsch des Nutzers 2026-12-17): gerade, nach oben oder nach unten; wird mit "Öffnung einsetzen" gesetzt, schneidet aber nie eine Wand
 export const STAIRS = ["stairup", "stairdown"];
 export const isStair = (k) => STAIRS.includes(k);
@@ -14,7 +14,7 @@ export const isStair = (k) => STAIRS.includes(k);
 export const isWindow = (k) => k === "window" || k === "windowfull";
 // Möbel (2.23.0, Wunsch des Nutzers 2026-12-17): mit "Einsetzen" gesetzt wie eine Öffnung, aber frei im Raum; Grösse und Lage beliebig, nie ein Schnitt
 // in eine Wand. Standardgrösse in Metern [entlang x, entlang y] beim Antippen
-export const FURNITURE = ["sofa", "table", "bed", "dresser", "wardrobe", "sideboard", "desk", "kitchen", "toilet", "basin", "dining", "shower", "bathtub", "fridge", "chair"]; // seit 2.24.0 auch Sideboard, Pult, Küchenzeile, WC, Lavabo, seit 2.25.0 Esstisch mit sechs Stühlen, seit 2.26.0 Dusche und Badewanne, seit 2.27.0 Kühlschrank, seit 2.28.0 Stuhl
+export const FURNITURE = ["sofa", "sofal", "table", "bed", "dresser", "wardrobe", "sideboard", "desk", "kitchen", "toilet", "basin", "dining", "shower", "bathtub", "fridge", "chair"]; // seit 2.24.0 auch Sideboard, Pult, Küchenzeile, WC, Lavabo, seit 2.25.0 Esstisch mit sechs Stühlen, seit 2.26.0 Dusche und Badewanne, seit 2.27.0 Kühlschrank, seit 2.28.0 Stuhl
 export const isFurniture = (k) => FURNITURE.includes(k);
 // Kategorien der Möbel (seit 2.30.0, Entscheid des Nutzers 2026-12-17: "dann haben wir etwas Ordnung"): im Fenster eine Reiterleiste über den Möbeln.
 // Jedes Möbel steht in genau einer Kategorie (Test Teil 1j)
@@ -22,11 +22,25 @@ export const isFurniture = (k) => FURNITURE.includes(k);
 // Wert in `ops`, cm in PIECE_H (plans.MODEL_FURN_H_KINDS, Nachbau gleich). Ohne ihn die Standardhöhe FURN_H_DEF; nie über die Decke
 export const FURN_H = ["wardrobe", "dresser", "sideboard", "fridge"];
 export const FURN_H_DEF = { wardrobe: 210, dresser: 87, sideboard: 77, fridge: 185 };
-export const FURN_CATS = { living: ["sofa", "table", "dining", "chair", "sideboard", "desk"], sleeping: ["bed", "dresser", "wardrobe"], kitchen: ["kitchen", "fridge"], bath: ["toilet", "basin", "shower", "bathtub"] };
+export const FURN_CATS = { living: ["sofa", "sofal", "table", "dining", "chair", "sideboard", "desk"], sleeping: ["bed", "dresser", "wardrobe"], kitchen: ["kitchen", "fridge"], bath: ["toilet", "basin", "shower", "bathtub"] };
 export const furnCat = (kind) => Object.keys(FURN_CATS).find((c) => FURN_CATS[c].includes(kind)) || "living";
-export const FURN_SIZE = { sofa: [2.0, 0.9], table: [1.6, 0.9], bed: [1.6, 2.0], dresser: [1.2, 0.5], wardrobe: [2.0, 0.6], sideboard: [1.8, 0.45], desk: [1.4, 0.7], kitchen: [2.4, 0.6], toilet: [0.4, 0.65], basin: [0.6, 0.45], dining: [1.8, 1.8], shower: [0.9, 0.9], bathtub: [1.7, 0.75], fridge: [0.6, 0.65], chair: [0.45, 0.5] };
+export const FURN_SIZE = { sofa: [2.0, 0.9], sofal: [2.6, 1.6], table: [1.6, 0.9], bed: [1.6, 2.0], dresser: [1.2, 0.5], wardrobe: [2.0, 0.6], sideboard: [1.8, 0.45], desk: [1.4, 0.7], kitchen: [2.4, 0.6], toilet: [0.4, 0.65], basin: [0.6, 0.45], dining: [1.8, 1.8], shower: [0.9, 0.9], bathtub: [1.7, 0.75], fridge: [0.6, 0.65], chair: [0.45, 0.5] };
 // Frei im Raum: schneidet keine Wand, verschiebt sich in beide Richtungen
 export const isFree = (k) => isStair(k) || isFurniture(k);
+// Geländer der Treppe (2.32.0, Wunsch des Nutzers 2026-12-18: "kein Geländer, Glas, ein normales und Mauer", "auf welchen Seiten"): ein ganzer Wert an
+// sechster Stelle der Treppe in `ops` (plans.MODEL_RAIL_MAX, Nachbau gleich): Art in den Bits 0 und 1 (RAIL_TYPES: 0 keins, 1 Stäbe, 2 Glas, 3 Mauer),
+// darüber die Seiten als Bits (RAIL_SIDES: links, rechts, Ende, Anfang, gesehen in Gehrichtung vom Anfang zum Ende). Ohne den Wert gilt RAIL_DEFAULT
+// (nach unten Stäbe links, rechts und am Ende, wie bis 2.31.x; nach oben keins)
+export const RAIL_TYPES = ["none", "bars", "glass", "wall"];
+export const RAIL_SIDES = ["left", "right", "end", "start"];
+export const RAIL_MAX = 63;
+export const RAIL_DEFAULT = { stairdown: 1 + 4 * 7, stairup: 0 };
+export const RAIL_SIDES_OF = { stairdown: ["left", "right", "end", "start"], stairup: ["left", "right"] }; // wo ein Geländer sinnvoll ist (oben endet die Treppe auf dem nächsten Stockwerk)
+export const railCode = (type, sides) => type + 4 * RAIL_SIDES.reduce((m, s, i) => m + (sides.includes(s) ? 1 << i : 0), 0);
+export const railOf = (op) => {
+  const code = Number.isInteger(op?.rail) && op.rail >= 0 && op.rail <= RAIL_MAX ? op.rail : RAIL_DEFAULT[op?.kind] ?? 0;
+  return { code, type: code & 3, sides: RAIL_SIDES.filter((_, i) => (code >> 2) & (1 << i)) };
+};
 export const STAIR = { RISE_M: 0.18, MIN_STEPS: 3, MAX_STEPS: 24, WIDTH_M: 1.0 }; // Stufenhöhe, so viele Stufen höchstens, Breite einer neuen Treppe
 export const stairSteps = (wallCm) => Math.max(STAIR.MIN_STEPS, Math.min(STAIR.MAX_STEPS, Math.round(wallCm / 100 / STAIR.RISE_M) || STAIR.MIN_STEPS));
 // Entfernte Öffnung (2.17.0, Entscheid des Nutzers 2026-12-14 "ganz leer"): an der Stelle steht nichts, weder Wand noch Sturz. Nie ein Reiter der Art,
@@ -635,7 +649,7 @@ export function scaleOf(sc) {
   return 1000 * mpu < SCALE_PLAN_M[0] || 1000 * mpu > SCALE_PLAN_M[1] ? null : mpu;
 }
 
-const validOp = (q) => Array.isArray(q) && (q.length === 5 || (q.length === 6 && FURN_H.includes(q[4]) && Number.isInteger(q[5]) && q[5] >= PIECE_H[0] && q[5] <= PIECE_H[1])) && q.slice(0, 4).every(Number.isFinite) && q[2] - q[0] >= OP_MIN && q[3] - q[1] >= OP_MIN && OP_KINDS.includes(q[4]);
+const validOp = (q) => Array.isArray(q) && (q.length === 5 || (q.length === 6 && ((FURN_H.includes(q[4]) && Number.isInteger(q[5]) && q[5] >= PIECE_H[0] && q[5] <= PIECE_H[1]) || (isStair(q[4]) && Number.isInteger(q[5]) && q[5] >= 0 && q[5] <= RAIL_MAX)))) && q.slice(0, 4).every(Number.isFinite) && q[2] - q[0] >= OP_MIN && q[3] - q[1] >= OP_MIN && OP_KINDS.includes(q[4]);
 
 // Von Hand gesetzte Öffnungen als Öffnungen des Modells: Rechteck in der Wand, die lange Seite läuft mit der Wand; `manual` = Stelle in der Liste
 function manualOps(ops) {
@@ -644,7 +658,7 @@ function manualOps(ops) {
     if (!validOp(q)) return;
     const [x0, y0, x1, y1, kind, cm] = q;
     const horiz = x1 - x0 >= y1 - y0;
-    out.push({ x0, y0, x1, y1, horiz, inn: horiz ? [0, 1] : [1, 0], auto: kind, kind, fixed: false, manual: k, len: horiz ? x1 - x0 : y1 - y0, ...(Number.isInteger(cm) ? { hcm: cm } : {}) });
+    out.push({ x0, y0, x1, y1, horiz, inn: horiz ? [0, 1] : [1, 0], auto: kind, kind, fixed: false, manual: k, len: horiz ? x1 - x0 : y1 - y0, ...(Number.isInteger(cm) ? (isStair(kind) ? { rail: cm } : { hcm: cm }) : {}) });
   });
   return out;
 }
@@ -703,7 +717,8 @@ export function reshapeOp(fix, model, i, box, H = Infinity, opts = {}) {
   if (Number.isInteger(op.manual)) {
     k = op.manual;
     // Die eigene Höhe eines Möbels (2.31.0) bleibt beim Verschieben, Ziehen und Drehen
-    ops[k] = [x0, y0, x1, y1, op.kind, ...(Number.isInteger(op.hcm) ? [op.hcm] : [])];
+    // (seit 2.32.0 auch das Geländer einer Treppe)
+    ops[k] = [x0, y0, x1, y1, op.kind, ...(Number.isInteger(op.hcm) ? [op.hcm] : Number.isInteger(op.rail) ? [op.rail] : [])];
     n = ((op.flip || 0) & 3) | quer;
   } else {
     kinds = setKind(kinds, op, "wall", model.openings.filter((o) => !Number.isInteger(o.manual)));
@@ -738,6 +753,8 @@ export function addOp(ops, x0, y0, x1, y1, kind) {
 export const setOpKind = (ops, k, kind) => arr(ops).map((q, i) => (i === k && OP_KINDS.includes(kind) ? [...q.slice(0, 4), kind] : q));
 export const removeOp = (ops, k) => arr(ops).filter((_, i) => i !== k);
 // Eigene Höhe eines Möbels (2.31.0): cm setzen oder mit null die Standardhöhe; nur bei FURN_H, sonst unverändert
+// Geländer einer Treppe (2.32.0): Code setzen (railCode); der Standard der Art wird nie gespeichert; nur bei Treppen, sonst unverändert
+export const setOpRail = (ops, k, code) => arr(ops).map((q, i) => (i !== k || !isStair(q[4]) ? q : Number.isInteger(code) && code >= 0 && code <= RAIL_MAX && code !== RAIL_DEFAULT[q[4]] ? [...q.slice(0, 5), code] : q.slice(0, 5)));
 export const setOpHeight = (ops, k, cm) => arr(ops).map((q, i) => (i !== k || !FURN_H.includes(q[4]) ? q : Number.isInteger(cm) ? [...q.slice(0, 5), Math.min(PIECE_H[1], Math.max(PIECE_H[0], cm))] : q.slice(0, 5)));
 
 // Ausgeschnittene Rechtecke (2.17.0): [x0, y0, x1, y1] mit Fläche; ein Tipp hinein nimmt das kleinste wieder weg
@@ -1044,21 +1061,56 @@ function stairBoxes(op, h) {
     // Wände des Schachts rund um das Loch: man sieht sie schräg durch das Loch
     const t = Math.max(1, 0.1 * h.u);
     for (const r of [[op.x0 - t, op.y0 - t, op.x1 + t, op.y0], [op.x0 - t, op.y1, op.x1 + t, op.y1 + t], [op.x0 - t, op.y0, op.x0, op.y1], [op.x1, op.y0, op.x1 + t, op.y1]]) out.push([...r, bottom, 0, "shaft"]);
-    // Geländer (2.29.0) auf der Mitte der Schachtwände, an beiden Längsseiten und am Ende; am Anfang (Einstieg) offen. Stäbe "rail", Handlauf aus Eiche
+  }
+  // Geländer (seit 2.29.0 nach unten, seit 2.32.0 wählbar: Art und Seiten, nach oben und unten, `railOf`). Nach unten auf der Mitte der Schachtwände, nach
+  // oben innen am Rand der Stufen, jede Stufe ein Stück in ihrer Höhe. Stäbe mit Eichenhandlauf, Glas mit Handlauf aus Stahl, Mauer in Weiss mit Abdeckung.
+  // Nach oben nie über die Decke (die Treppe endet auf dem nächsten Stockwerk)
+  const rail = railOf(op);
+  if (rail.type) {
     const [a0, a1] = along, [c0, c1] = op.horiz ? [op.y0, op.y1] : [op.x0, op.x1];
     const R = (p0, p1, q0, q1, z0, z1, kind) => out.push(op.horiz ? [p0, q0, p1, q1, z0, z1, kind] : [q0, p0, q1, p1, z0, z1, kind]);
     const startLo = H.ux + H.uy > 0;
-    const [r0, r1] = startLo ? [a0, a1 + t] : [a0 - t, a1]; // Lauf der Längsseiten bis über das Ende
-    const endA = startLo ? a1 + t / 2 : a0 - t / 2;
-    const ps = Math.max(0.6, 0.025 * h.u), gap = 0.12 * h.u, top = 0.95 * h.u, hr = Math.max(1, 0.05 * h.u);
-    for (const q of [c0 - t / 2, c1 + t / 2]) {
-      const n = Math.max(2, Math.round((r1 - r0) / gap));
-      for (let k = 0; k <= n; k += 1) { const a = r0 + ((r1 - r0 - ps) * k) / n; R(a, a + ps, q - ps / 2, q + ps / 2, 0, top - hr / 2, "rail"); }
-      R(r0, r1, q - hr / 2, q + hr / 2, top - hr / 2, top, "oak");
+    const leftC0 = op.horiz ? H.ux > 0 : H.uy < 0; // links gesehen in Gehrichtung: die kleinere Querseite?
+    const t = down ? Math.max(1, 0.1 * h.u) : 0;
+    const ps = Math.max(0.6, 0.025 * h.u), gap = 0.12 * h.u, rh = 0.95 * h.u, hr = Math.max(1, 0.05 * h.u), gt = Math.max(0.5, 0.012 * h.u), tw = Math.max(1.2, 0.08 * h.u), cp = Math.max(0.8, 0.03 * h.u);
+    const thick = rail.type === 3 ? tw : rail.type === 2 ? gt : ps;
+    // Ein Stück Geländer: Lauf von lo bis hi (axis "p": entlang der Treppe bei Quermitte c, "q": quer bei Längsmitte c), unten bei zb, oben bei zb + höhe
+    const piece = (axis, lo, hi, c, zb, height) => {
+      const z1 = Math.min(zb + height, h.wall - 0.01 * h.u);
+      if (z1 - zb < 0.3 * height || hi - lo < 1e-6) return;
+      const rect = (l0, l1, w0, w1, za, zz, kind) => (axis === "p" ? R(l0, l1, w0, w1, za, zz, kind) : R(w0, w1, l0, l1, za, zz, kind));
+      if (rail.type === 1) {
+        const n = Math.max(1, Math.round((hi - lo) / gap));
+        for (let k = 0; k <= n; k += 1) { const a = lo + ((hi - lo - ps) * k) / n; rect(a, a + ps, c - ps / 2, c + ps / 2, zb, z1 - hr / 2, "rail"); }
+        rect(lo, hi, c - hr / 2, c + hr / 2, z1 - hr / 2, z1, "oak");
+      } else if (rail.type === 2) {
+        rect(lo, hi, c - gt / 2, c + gt / 2, zb, z1 - hr * 0.6, "glass");
+        rect(lo, hi, c - hr * 0.35, c + hr * 0.35, z1 - hr * 0.6, z1, "steel");
+      } else {
+        rect(lo, hi, c - tw / 2, c + tw / 2, zb, z1 - cp, "white");
+        rect(lo, hi, c - tw / 2 - cp * 0.3, c + tw / 2 + cp * 0.3, z1 - cp, z1, "stone");
+      }
+    };
+    // Mitte der Längsseiten (quer) und der Enden (längs)
+    const qc = (side) => ((side === "left") === leftC0 ? (down ? c0 - t / 2 : c0 + thick / 2) : down ? c1 + t / 2 : c1 - thick / 2);
+    const [r0, r1] = down ? (startLo ? [a0, a1 + t] : [a0 - t, a1]) : [a0, a1];
+    for (const side of ["left", "right"]) {
+      if (!rail.sides.includes(side)) continue;
+      if (down) piece("p", r0, r1, qc(side), 0, rh);
+      else {
+        // Stufe für Stufe: das Stück steht auf der Stufe und steigt mit ihr
+        const n = stairSteps((h.wall / h.u) * 100);
+        for (let k = 0; k < n; k += 1) {
+          const lo = startLo ? a0 + (k * H.r) / n : a1 - ((k + 1) * H.r) / n;
+          piece("p", lo, lo + H.r / n, qc(side), (h.wall * (k + 1)) / n, rh);
+        }
+      }
     }
-    const n = Math.max(2, Math.round((c1 - c0) / gap));
-    for (let k = 1; k < n; k += 1) { const q = c0 + ((c1 - c0) * k) / n; R(endA - ps / 2, endA + ps / 2, q - ps / 2, q + ps / 2, 0, top - hr / 2, "rail"); }
-    R(endA - hr / 2, endA + hr / 2, c0 - t / 2 + hr / 2, c1 + t / 2 - hr / 2, top - hr / 2, top, "oak");
+    if (down) {
+      const endA = startLo ? a1 + t / 2 : a0 - t / 2, startA = startLo ? a0 - t / 2 : a1 + t / 2;
+      if (rail.sides.includes("end")) piece("q", c0 - t / 2, c1 + t / 2, endA, 0, rh);
+      if (rail.sides.includes("start")) piece("q", c0 - t / 2, c1 + t / 2, startA, 0, rh);
+    }
   }
   return out;
 }
@@ -1172,6 +1224,29 @@ function furnitureBoxes(op, h) {
         add(arm + 2 * g, arm + pw, bt + bc, bt + bc + m(0.12), m(0.45), m(0.68), "accent");
         add(L - arm - pw, L - arm - 2 * g, bt + bc, bt + bc + m(0.12), m(0.45), m(0.68), "accent");
       }
+      break;
+    }
+    case "sofal": {
+      // L-Sofa (2.32.0, Wunsch des Nutzers 2026-12-18): Rücken über die ganze Länge, Armlehne am Kopfende, am anderen Ende die Liege bis nach vorn
+      const s = Math.min(m(0.05), L / 12, D / 10), arm = Math.min(m(0.17), L * 0.1), bt = Math.min(m(0.16), D * 0.14), g = m(0.012);
+      const ds = Math.min(m(0.95), D * 0.6), cw = Math.min(m(0.95), L * 0.38), bc = Math.min(m(0.16), ds * 0.2);
+      legs(s, L - s, s, ds - s, s, m(0.1), "walnut");
+      legs(L - cw + s, L - s, ds, D - s, s, m(0.1), "walnut");
+      add(0, L, 0, ds, m(0.1), m(0.3), "fabric");
+      add(L - cw, L, ds, D, m(0.1), m(0.3), "fabric");
+      add(0, arm, 0, ds, m(0.1), m(0.6), "fabric");
+      add(L - arm, L, 0, D, m(0.1), m(0.6), "fabric");
+      add(arm, L - arm, 0, bt, m(0.3), m(0.8), "fabric");
+      const n = Math.max(1, Math.min(4, Math.round((L - cw - arm) / m(0.65)))), w = (L - cw - arm) / n;
+      for (let k = 0; k < n; k += 1) {
+        const p0 = arm + k * w;
+        add(p0 + g, p0 + w - g, bt + bc, ds - g, m(0.3), m(0.45), "cushion");
+        add(p0 + g, p0 + w - g, bt, bt + bc, m(0.3), m(0.76), "cushion");
+      }
+      // Die Liege: ein langes Sitzkissen bis nach vorn, dahinter das Rückenkissen
+      add(L - cw + g, L - arm - g, bt + bc, D - g, m(0.3), m(0.45), "cushion");
+      add(L - cw + g, L - arm - g, bt, bt + bc, m(0.3), m(0.76), "cushion");
+      if (L - cw - arm > m(1.0) && ds > m(0.6)) add(arm + 2 * g, arm + Math.min(m(0.4), (L - cw - arm) / 4), bt + bc, bt + bc + m(0.12), m(0.45), m(0.68), "accent");
       break;
     }
     case "table": {

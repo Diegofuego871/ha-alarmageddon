@@ -7,6 +7,18 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [2.32.0] - 2026-12-18
+
+### Hinzugefügt
+
+- **Treppengeländer wählbar** (Wunsch des Nutzers: "kein Geländer, Glas, ein normales und Mauer", "auf welchen Seiten"): eine gewählte Treppe zeigt jetzt "Geländer" mit "Keines", "Glas", "Normal" und "Mauer" und darunter die Seiten rund um ein kleines Bild der Treppe, gesehen beim Gehen vom Anfang (unten) zum Ende (oben): Links, Rechts, Ende und Anfang. Eine Seite antippen schaltet ihr Geländer ein oder aus; bei "Keines" sind die Seiten gesperrt, von "Keines" aus kommen die üblichen Seiten zurück. Normal ist ein Geländer mit Eichenhandlauf, Glas hat einen Handlauf aus Stahl, die Mauer ist weiss mit Abdeckung aus Stein. Eine Treppe nach unten bietet alle vier Seiten (wie bisher Normal links, rechts und am Ende), eine Treppe nach oben Links und Rechts (wie bisher ohne Geländer); dort steigt das Geländer mit den Stufen und bleibt unter der Decke.
+- **Sofa in L-Form** (Wunsch des Nutzers): unter "Wohnen" gibt es neben "Sofa" das "Sofa L-Form": Rücken über die ganze Länge, eine Armlehne am Kopfende und am anderen Ende die Liege bis nach vorn, mit Sitz-, Rücken- und Liegekissen. "Liege auf der anderen Seite" spiegelt es, "Umdrehen" dreht es ganz; Karte und 3D sind gleich.
+- **Raumhöhe wird angezeigt** (Wunsch des Nutzers: "dass man weiss, was das gerade ist an dieser Stelle"): der Reiter "Raumhöhe" eines Wandstücks nennt den Wert, zum Beispiel "Raumhöhe 2,50 m".
+
+### Behoben
+
+- **Text der Knöpfe in der Auswahl**: "Anfang am anderen Ende" lief in einer schmalen Seitenleiste über den Rand des Knopfs; lange Texte in den Knöpfen der Auswahl brechen jetzt um.
+
 ## [2.31.0] - 2026-12-18
 
 ### Hinzugefügt
@@ -4592,6 +4604,7 @@ Erste Vorabversion: der Kern der Alarmanlage mit Unterstützung für Apple HomeK
 - **Neustart:** Zustand, Verzögerungen und Alarm laufen nach einem Neustart oder beim Ändern der Optionen weiter. Eine Eingangsverzögerung, die während des Neustarts abgelaufen ist, wird zum Alarm. Ein Sensor, der aus "nicht verfügbar" als offen zurückkommt, löst nicht aus.
 - **Sprachen:** Englisch und Deutsch.
 
+[2.32.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.32.0
 [2.31.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.31.0
 [2.30.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.30.0
 [2.29.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.29.0

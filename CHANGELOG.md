@@ -7,6 +7,18 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.32.0] - 2026-12-18
+
+### Added
+
+- **Stair railing you can choose** (wish of the user: "none, glass, a normal one and a wall", "on which sides"): selecting a staircase now shows "Railing" with the choices "None", "Glass", "Standard" and "Wall", and below it the sides around a small picture of the stairs, seen walking from the start (bottom) to the end (top): left, right, end and start. Tap a side to switch its railing on or off; with "None" the sides are locked, from "None" the usual sides come back. Standard is a railing with oak handrail, glass has a steel handrail, a wall is white with a stone cap. Stairs going down offer all four sides (as before: standard on left, right and end), stairs going up left and right (no railing as before), where the railing climbs with the steps and stays below the ceiling.
+- **L-shaped sofa** (wish of the user): "Living" offers "L-shaped sofa" next to "Sofa": back along the whole length, an arm at the head end and the lounger at the other end reaching to the front, with seat, back and lounger cushions. "Lounger on the other side" mirrors it, "Turn around" turns it completely; map and 3D are the same.
+- **Room height is shown** (wish of the user: "so you know what it is at this spot"): the tab "Room height" of a wall piece names the value, for example "Room height 2.50 m".
+
+### Fixed
+
+- **Button text of the selection**: "Start at the other end" ran out of its button on a narrow side bar; long texts in the buttons of the selection now wrap.
+
 ## [2.31.0] - 2026-12-18
 
 ### Added
@@ -4592,6 +4604,7 @@ First pre-release: the alarm core with Apple HomeKit support. The graphical setu
 - **Restart:** state, delays and alarm continue after a restart or when the options change. An entry delay that ran out during the restart becomes an alarm. A sensor that comes back from "unavailable" as open does not trigger.
 - **Languages:** English and German.
 
+[2.32.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.32.0
 [2.31.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.31.0
 [2.30.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.30.0
 [2.29.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.29.0

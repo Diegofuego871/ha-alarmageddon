@@ -18,14 +18,14 @@ const HIT_PX = 10; // Toleranz beim Antippen (Bildschirmpunkte)
 const MARK_PX = 14;
 const ZOOM = [1, 10];
 const LIMIT = 200; // wie MAX_PLAN_MODEL_FIXES auf dem Server (je Liste)
-const KIND_ICON = { door: "door", window: "window", pass: "doorOpen", wall: "cube", slide: "flowSide", garage: "garage", none: "eyeOff", block: "block", stair: "stairs", stairup: "stairs", stairdown: "stairs", balcony: "doorGlass", windowfull: "windowFull", sofa: "sofa", table: "table", bed: "bed", dresser: "dresser", wardrobe: "wardrobe", sideboard: "sideboard", desk: "desk", kitchen: "kitchen", toilet: "toilet", basin: "basin", dining: "dining", shower: "shower", bathtub: "bathtub", fridge: "fridge", chair: "chair" };
+const KIND_ICON = { door: "door", window: "window", pass: "doorOpen", wall: "cube", slide: "flowSide", garage: "garage", none: "eyeOff", block: "block", stair: "stairs", stairup: "stairs", stairdown: "stairs", balcony: "doorGlass", windowfull: "windowFull", sofa: "sofa", sofal: "sofal", table: "table", bed: "bed", dresser: "dresser", wardrobe: "wardrobe", sideboard: "sideboard", desk: "desk", kitchen: "kitchen", toilet: "toilet", basin: "basin", dining: "dining", shower: "shower", bathtub: "bathtub", fridge: "fridge", chair: "chair" };
 // Farben der Öffnungen auf der Karte. Türen braun wie Holz (seit 2.16.0, Wunsch des Nutzers 2026-12-14: das frühere Grün war bei der Akzentfarbe
 // Grün nicht von den Wänden zu unterscheiden, die in der Akzentfarbe stehen); Braun kommt in keiner Akzentfarbe vor (common.js ACCENTS)
 // Symbole der Kategorien der Möbel (2.30.0)
 const CAT_ICON = { living: "sofa", sleeping: "bed", kitchen: "kitchen", bath: "bathtub" };
 export const MAP_COL = { door: "#9a5b2c", window: "#0097b2", pass: "#8a5cd6", slide: "#a1887f", garage: "#b26a00", block: "#e8c98f", stair: "#546e7a", fabric: "#8e9ab0", ceramic: "#f4f6f8", balcony: "#00796b", windowfull: "#0097b2" }; // Block: heller Holzton (2026-12-15); Treppe Schiefergrau (2.22.0); Stoff von Sofa und Bett (2.23.0)
 // Möbel auf der Karte (2.23.0): Holz oder Stoff, mit dunklerem Rand
-const FURN_FILL = { sofa: "fabric", bed: "fabric", table: "block", dresser: "block", wardrobe: "block", sideboard: "block", desk: "block", kitchen: "block", toilet: "ceramic", basin: "ceramic", dining: "block", shower: "ceramic", bathtub: "ceramic", fridge: "ceramic", chair: "fabric" };
+const FURN_FILL = { sofa: "fabric", sofal: "fabric", bed: "fabric", table: "block", dresser: "block", wardrobe: "block", sideboard: "block", desk: "block", kitchen: "block", toilet: "ceramic", basin: "ceramic", dining: "block", shower: "ceramic", bathtub: "ceramic", fridge: "ceramic", chair: "fabric" };
 const FURN_EDGE = { fabric: "#56627a", block: "#7a5a36", ceramic: "#7d8899" };
 // Symbole der Sensoren auf der Karte (2.22.0, Mockup karte-oeffnungen-v1, Variante B): Pfade im Raster 24 × 24, nur feste Werte
 const MARK_GLYPH = { door: "M7 3h10v18H7z M14 12h.5", window: "M5 4h14v16H5z M12 4v16 M5 12h14", lock: "M7 11h10v9H7z M9 11V8a3 3 0 0 1 6 0v3" };
@@ -332,7 +332,7 @@ export class Plan3dEditUi {
     const own = Number.isFinite(cm);
     const [lo, hi] = this.p3.PIECE_H;
     const val = ((own ? cm : wallCm) / 100).toFixed(2);
-    const seg = `<div class="ag-seg small" role="tablist" data-seg="p3h"><button role="tab" data-p3="h-mode" data-v="room" class="${own ? "" : "on"}" aria-selected="${!own}">${ic("home", 18)}<span>${t("p3HRoom")}</span></button><button role="tab" data-p3="h-mode" data-v="own" class="${own ? "on" : ""}" aria-selected="${own}">${ic("height", 18)}<span>${t("p3HOwn")}</span></button></div>`;
+    const seg = `<div class="ag-seg small" role="tablist" data-seg="p3h"><button role="tab" data-p3="h-mode" data-v="room" class="${own ? "" : "on"}" aria-selected="${!own}">${ic("home", 18)}<span>${t("p3HRoom")}<small class="ag-p3-hval"> ${this._m(wallCm / 100)} m</small></span></button><button role="tab" data-p3="h-mode" data-v="own" class="${own ? "on" : ""}" aria-selected="${own}">${ic("height", 18)}<span>${t("p3HOwn")}</span></button></div>`;
     const slider = own ? `<div class="ag-pl-m3row"><input type="range" class="ag-pl-imgrange" data-p3="h-val" min="${lo / 100}" max="${hi / 100}" step="0.05" value="${val}" aria-label="${t("p3Height")}">
       <span class="ag-pl-imgnum"><input type="number" inputmode="decimal" data-p3="h-val" min="${lo / 100}" max="${hi / 100}" step="0.05" value="${val}" aria-label="${t("p3Height")}"><small aria-hidden="true">m</small></span></div>` : "";
     return `<div class="ag-p3-row"><span class="ag-p3-lab">${t("p3Height")}</span>${seg}</div>${slider}`;
@@ -350,6 +350,26 @@ export class Plan3dEditUi {
     const slider = own ? `<div class="ag-pl-m3row"><input type="range" class="ag-pl-imgrange" data-p3="fh-val" min="${this.p3.PIECE_H[0] / 100}" max="${hi / 100}" step="0.01" value="${val}" aria-label="${t("p3Height")}">
       <span class="ag-pl-imgnum"><input type="number" inputmode="decimal" data-p3="fh-val" min="${this.p3.PIECE_H[0] / 100}" max="${hi / 100}" step="0.01" value="${val}" aria-label="${t("p3Height")}"><small aria-hidden="true">m</small></span></div>` : "";
     return `<div class="ag-p3-row"><span class="ag-p3-lab">${t("p3Height")}</span>${seg}</div>${slider}`;
+  }
+
+  // Geländer einer Treppe (2.32.0, Wunsch des Nutzers 2026-12-18): Art als Reiterleiste (keines, Glas, normal, Mauer) und darunter die Seiten rund um ein
+  // kleines Bild der Treppe, gesehen in Gehrichtung vom Anfang (unten) zum Ende (oben); jede Seite lässt sich an- und abwählen. Nach oben nur links und
+  // rechts (oben endet die Treppe auf dem nächsten Stockwerk)
+  _railHtml(op) {
+    const t = (k, v) => esc(this._t(k, v));
+    const { type, sides } = this.p3.railOf(op);
+    const avail = this.p3.RAIL_SIDES_OF[op.kind] || [];
+    const types = ["none", "glass", "bars", "wall"].map((k) => {
+      const v = this.p3.RAIL_TYPES.indexOf(k);
+      return `<button role="tab" data-p3="rail-type" data-v="${v}" class="${type === v ? "on" : ""}" aria-selected="${type === v}">${ic(`rail${k[0].toUpperCase()}${k.slice(1)}`, 18)}<span>${t(`p3RailType_${k}`)}</span></button>`;
+    }).join("");
+    const side = (s) => (avail.includes(s) ? `<button type="button" class="ag-p3-rside ag-rs-${s} ${sides.includes(s) && type ? "on" : ""}" data-p3="rail-side" data-v="${s}" aria-pressed="${sides.includes(s) && type > 0}" ${type ? "" : "disabled"}>${t(`p3RailSide_${s}`)}</button>` : "");
+    const svg = `<svg class="ag-p3-rsvg" viewBox="0 0 64 76" aria-hidden="true"><rect x="8" y="4" width="48" height="68" rx="3" fill="none" stroke="currentColor" stroke-width="2"/>${[16, 28, 40, 52].map((y) => `<line x1="8" x2="56" y1="${y}" y2="${y}" stroke="currentColor" stroke-width="1.4" opacity=".5"/>`).join("")}<path d="M32,62V16M25,24L32,15L39,24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+    return `<div class="ag-p3-row"><span class="ag-p3-lab">${t("p3Rail")}</span></div>
+      <div class="ag-seg small ag-pl-stack ag-p3-railtypes" role="tablist" data-seg="p3rail">${types}</div>
+      <div class="ag-p3-row"><span class="ag-p3-lab">${t("p3RailSides")}</span></div>
+      <div class="ag-p3-rail">${side("end")}${side("left")}${svg}${side("right")}${side("start")}</div>
+      <p class="ag-t2 ag-small">${t("p3RailHint")}</p>`;
   }
 
   // Höchste eigene Höhe eines Möbels: die Wandhöhe (cm), nie über PIECE_H
@@ -480,14 +500,14 @@ export class Plan3dEditUi {
       // Möbel (2.23.0): Art unter den Möbeln, drehen um 90° oder 180°, löschen
       const fcat = furn ? this._furnCat(`sel:${s.i}`, op.kind) : "living";
       const furnTabs = `${this._catBar(fcat)}<div class="ag-seg small ag-pl-stack ag-p3-kinds" role="tablist" data-seg="p3kind" data-seg-rows>${this.p3.FURN_CATS[fcat].map((k) => `<button role="tab" data-p3="kind" data-v="${k}" class="${op.kind === k ? "on" : ""}" aria-selected="${op.kind === k}">${ic(KIND_ICON[k], 18)}<span>${t(`pl3dKind_${k}`)}</span></button>`).join("")}</div>${this.p3.FURN_H.includes(op.kind) ? this._furnHeightHtml(op) : ""}
-        <div class="ag-p3-btns"><button class="ag-btn" data-p3="turn" data-v="90">${ic("rotateRight", 18)}${t("p3Turn90")}</button><button class="ag-btn" data-p3="flip" data-v="3">${ic("repeat", 18)}${t("p3Turn180")}</button></div>`;
+        <div class="ag-p3-btns"><button class="ag-btn" data-p3="turn" data-v="90">${ic("rotateRight", 18)}${t("p3Turn90")}</button><button class="ag-btn" data-p3="flip" data-v="3">${ic("repeat", 18)}${t("p3Turn180")}</button>${op.kind === "sofal" ? `<button class="ag-btn" data-p3="flip" data-v="1">${ic("flowSide", 18)}${t("p3SofaSide")}</button>` : ""}</div>`;
       inner = `<div class="ag-p3-row ag-p3-title"><b>${ic(KIND_ICON[op.kind], 18)}${t(furn ? `pl3dKind_${op.kind}` : stair ? "pl3dKind_stair" : "p3Opening")}</b><span class="ag-p3-pill" data-p3-part="opsize">${t("p3OpSize", { w: this._m(wl), d: this._m(dp) })}</span></div>
         ${furn ? furnTabs : `<div class="ag-seg small ag-pl-stack ag-p3-kinds" role="tablist" data-seg="p3kind" data-seg-rows>${(manual ? OP_TABS : FOUND_TABS).map(kindTab).join("")}</div>${dir}${full}`}
         <p class="ag-t2 ag-small">${manual ? t("p3OpManual") : t("pl3dKindAuto", { kind: this._t(`pl3dKind_${op.auto}`) })}${who.length ? ` · ${t("p3LinkedWith", { names: who.join(", ") })}` : ""}</p>
         ${op.kind === this.p3.NONE ? `<p class="ag-t2 ag-small ag-p3-removed">${t("p3OpRemoved")}</p>` : ""}
         ${["door", "slide", "garage", "window", "windowfull", "balcony"].includes(op.kind) ? `<div class="ag-p3-btns">${this.p3.isWindow(op.kind) ? "" : `<button class="ag-btn" data-p3="flip" data-v="1">${ic("flowSide", 18)}${t("p3FlipHinge")}</button>`}<button class="ag-btn" data-p3="flip" data-v="2">${ic("repeat", 18)}${t("p3FlipSide")}</button></div>` : ""}
         ${["door", "slide", "garage", "window", "windowfull", "balcony", "pass"].includes(op.kind) ? `<div class="ag-p3-btns"><button class="ag-btn" data-p3="turn" data-v="90">${ic("rotateRight", 18)}${t("p3Turn90")}</button></div>` : ""}
-        ${stair ? `<div class="ag-p3-btns"><button class="ag-btn" data-p3="turn" data-v="90">${ic("rotateRight", 18)}${t("p3Turn90")}</button><button class="ag-btn" data-p3="flip" data-v="1">${ic("flowSide", 18)}${t("p3StairFlip")}</button></div>` : ""}${drag}
+        ${stair ? `<div class="ag-p3-btns"><button class="ag-btn" data-p3="turn" data-v="90">${ic("rotateRight", 18)}${t("p3Turn90")}</button><button class="ag-btn" data-p3="flip" data-v="1">${ic("flowSide", 18)}${t("p3StairFlip")}</button></div>${this._railHtml(op)}` : ""}${drag}
         ${manual ? `<div class="ag-p3-btns"><button class="ag-btn ag-p3-danger" data-p3="sel-del">${ic("trash", 18)}${t("p3Delete")}</button></div>` : ""}`;
     } else if (s.type === "mark") {
       const links = this._links(M);
@@ -1223,7 +1243,7 @@ export class Plan3dEditUi {
     g.strokeStyle = edge;
     g.setLineDash([]);
     // Der Esstisch belegt nur einen Teil seines Platzes: dort nur ein feiner gestrichelter Umriss
-    if (op.kind === "dining") {
+    if (op.kind === "dining" || op.kind === "sofal") {
       g.setLineDash([4 * px, 3 * px]);
       box(a0, a1, c0, c1, null, 1 * px);
       g.setLineDash([]);
@@ -1241,6 +1261,21 @@ export class Plan3dEditUi {
         const a = a0 + arm + (k * (L - 2 * arm)) / n;
         line(a, front ? b1 : c0, a, front ? c1 : b0);
       }
+    } else if (op.kind === "sofal") {
+      // L-Sofa: Sitz und Rücken über die ganze Länge, die Liege am anderen Ende bis nach vorn (wie 3D, plan3d.furnitureBoxes); p vom Kopfende, q von hinten
+      const bt = Math.min(D * 0.2, 0.2 * u), arm = Math.min(L * 0.1, 0.2 * u), ds = Math.min(0.95 * u, D * 0.6), cw = Math.min(0.95 * u, L * 0.38);
+      const P = (p0, p1) => (headStart ? [a0 + p0, a0 + p1] : [a1 - p1, a1 - p0]), Q = (q0, q1) => (front ? [c0 + q0, c0 + q1] : [c1 - q1, c1 - q0]);
+      box(...P(0, L), ...Q(0, ds), `${fill}8c`, 1.6 * px);
+      box(...P(L - cw, L), ...Q(ds, D), `${fill}8c`, 1.6 * px);
+      box(...P(arm, L - arm), ...Q(0, bt), `${fill}cc`);
+      box(...P(0, arm), ...Q(0, ds), `${fill}cc`);
+      box(...P(L - arm, L), ...Q(0, D), `${fill}cc`);
+      const n = Math.max(1, Math.min(4, Math.round((L - cw - arm) / (0.65 * u))));
+      for (let k = 1; k < n; k += 1) {
+        const p = arm + (k * (L - cw - arm)) / n, [l0, l1] = P(p, p), [m0, m1] = Q(bt, ds);
+        line(l0, m0, l1, m1);
+      }
+      { const [l0, l1] = P(L - cw, L - cw), [m0, m1] = Q(bt, ds); line(l0, m0, l1, m1); }
     } else if (op.kind === "table") {
       const ins = Math.min(L, D) * 0.12;
       box(a0 + ins, a1 - ins, c0 + ins, c1 - ins, null, 1 * px);
@@ -2732,6 +2767,22 @@ export class Plan3dEditUi {
         const i = this.model()?.openings.findIndex((o) => o.manual === res.k) ?? -1;
         this.sel = i >= 0 ? { type: "opening", i } : null;
         this.render();
+        return true;
+      }
+      case "rail-type":
+      case "rail-side": {
+        // Geländer einer Treppe (2.32.0): Art wählen oder eine Seite an- und abwählen; ohne Seite gilt "keines", von "keines" aus die üblichen Seiten
+        const op = s?.type === "opening" ? M?.openings[s.i] : null;
+        if (!op || !Number.isInteger(op.manual) || !this.p3.isStair(op.kind)) return true;
+        const avail = this.p3.RAIL_SIDES_OF[op.kind];
+        const cur = this.p3.railOf(op);
+        let type = cur.type, sides = cur.sides.filter((x) => avail.includes(x));
+        if (el.dataset.p3 === "rail-type") {
+          type = Number(el.dataset.v);
+          if (type && !sides.length) sides = avail.filter((x) => x === "left" || x === "right" || (x === "end" && op.kind === "stairdown"));
+        } else sides = avail.filter((x) => (x === el.dataset.v ? !sides.includes(x) : sides.includes(x)));
+        const code = type && sides.length ? this.p3.railCode(type, sides) : 0;
+        this._edit((m) => { m.ops = this.p3.setOpRail(m.ops, op.manual, code); });
         return true;
       }
       case "stair-dir":

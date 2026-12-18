@@ -479,7 +479,7 @@ def _floor_view(raw: Any, path: str) -> dict[str, int] | None:
 # Punkte auf dem Bild: ausgeblendete Wandstücke (`hide`) und Öffnungen mit anderer Art (`kinds`). Punkte statt Nummern, damit eine Korrektur eine neue
 # Erkennung übersteht. Nur ganze Zahlen in Grenzen und Arten aus der Liste, nie ein freier Wert; der Standard wird nie gespeichert.
 MODEL_KINDS = ("door", "window", "pass", "wall", "slide", "garage", "balcony", "windowfull", "none")  # seit 2.9.0 Schiebetür und Garagentor, seit 2.17.0 "none" (entfernte Öffnung)
-MODEL_OP_KINDS = ("door", "window", "pass", "slide", "garage", "balcony", "windowfull", "stairup", "stairdown", "sofa", "table", "bed", "dresser", "wardrobe", "sideboard", "desk", "kitchen", "toilet", "basin", "dining", "shower", "bathtub", "fridge", "chair")  # von Hand gesetzte Öffnung (2.9.0): nie "wall"; Treppen seit 2.22.0, Möbel seit 2.23.0
+MODEL_OP_KINDS = ("door", "window", "pass", "slide", "garage", "balcony", "windowfull", "stairup", "stairdown", "sofa", "sofal", "table", "bed", "dresser", "wardrobe", "sideboard", "desk", "kitchen", "toilet", "basin", "dining", "shower", "bathtub", "fridge", "chair")  # von Hand gesetzte Öffnung (2.9.0): nie "wall"; Treppen seit 2.22.0, Möbel seit 2.23.0
 MODEL_OP_MIN = 6  # kleinste Seite einer von Hand gesetzten Öffnung (Planeinheiten)
 MODEL_SCALE_CM = (10, 10000)  # Länge der Massstab-Strecke in Wirklichkeit (cm)
 MODEL_SCALE_PLAN_M = (2, 200)  # so breit darf der ganze Plan mit dem Massstab sein (Meter)
@@ -497,6 +497,8 @@ MODEL_CROP_MIN = 60
 MODEL_PIECE_H = (30, 400)
 # Möbel mit eigener Höhe (2.31.0, Wunsch des Nutzers 2026-12-17): ein sechster Wert in `ops`, Zentimeter in MODEL_PIECE_H; nur diese Arten
 MODEL_FURN_H_KINDS = ("wardrobe", "dresser", "sideboard", "fridge")
+MODEL_STAIR_KINDS = ("stairup", "stairdown")
+MODEL_RAIL_MAX = 63  # Geländer einer Treppe (2.32.0): Art in Bit 0 und 1 (0 keins, 1 Stäbe, 2 Glas, 3 Mauer), darüber vier Bits für die Seiten (links, rechts, Ende, Anfang)
 # Dicke bis 200 (Wunsch des Nutzers 2026-12-15: Schränke mit einer gezeichneten Wand abdecken; bis dahin 40)
 MODEL_WALL_T = (2, 200)
 # Block (Entscheid des Nutzers 2026-12-15, "Eigene Höhe, Holzton"): Möbel, Schränke, Holz. Keine Wand: eigene Höhe (ohne Angabe MODEL_BLOCK_CM),
@@ -656,8 +658,12 @@ def _model_op(item: Any, height: int, path: str) -> list[Any]:
         raise PlanError("invalid_plan", path)
     if not isinstance(item[4], str) or item[4] not in MODEL_OP_KINDS:
         raise PlanError("invalid_plan", path)
-    if len(item) == 6 and (item[4] not in MODEL_FURN_H_KINDS or not _int(item[5]) or not MODEL_PIECE_H[0] <= item[5] <= MODEL_PIECE_H[1]):
-        raise PlanError("invalid_plan", path)
+    if len(item) == 6:
+        if item[4] in MODEL_STAIR_KINDS:
+            if not _int(item[5]) or not 0 <= item[5] <= MODEL_RAIL_MAX:
+                raise PlanError("invalid_plan", path)
+        elif item[4] not in MODEL_FURN_H_KINDS or not _int(item[5]) or not MODEL_PIECE_H[0] <= item[5] <= MODEL_PIECE_H[1]:
+            raise PlanError("invalid_plan", path)
     return list(item)
 
 

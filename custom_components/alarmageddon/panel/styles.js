@@ -3156,6 +3156,18 @@ dialog.ag-dlg#ag-plmark { width: min(560px, calc(100vw - 24px)); }
 .ag-p3-tag { position: absolute; right: 8px; top: 8px; background: var(--ag-card); border: 1px solid var(--ag-divider); border-radius: 999px; padding: 3px 10px; font-size: 12px; color: var(--ag-text2); pointer-events: none; }
 .ag-p3-card { display: grid; gap: 8px; padding: 12px 14px; }
 .ag-p3-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+/* Wert der Raumhöhe im Reiter (2.32.0, Wunsch des Nutzers 2026-12-18: "dass man weiss, was das gerade ist") */
+.ag-p3-hval { font-size: inherit; color: var(--ag-text2); font-weight: 400; white-space: nowrap; }
+/* Geländer der Treppe (2.32.0): die vier Arten in einer Zeile mit Symbol über dem Text, darunter die Seiten rund um ein kleines Bild der Treppe, jede an- und abwählbar */
+.ag-seg.ag-p3-railtypes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); width: 100%; }
+.ag-p3-rail { display: grid; grid-template-columns: 1fr 64px 1fr; grid-template-rows: auto auto auto; gap: 6px 8px; align-items: center; justify-items: center; width: 100%; min-width: 0; }
+.ag-p3-rsvg { grid-column: 2; grid-row: 2; width: 64px; height: 76px; color: var(--ag-text2); }
+.ag-p3-rside { min-height: 36px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--ag-divider); background: var(--ag-card); color: var(--ag-text2); font: inherit; font-size: 13px; cursor: pointer; white-space: nowrap; }
+.ag-p3-rside.on { border-color: var(--ag-primary); color: var(--ag-primary); background: color-mix(in srgb, var(--ag-primary) 14%, var(--ag-card)); font-weight: 500; }
+.ag-p3-rside:disabled { opacity: .45; cursor: default; }
+.ag-p3-rside:focus-visible { outline: 2px solid var(--ag-primary); outline-offset: 1px; }
+.ag-rs-end { grid-column: 2; grid-row: 1; } .ag-rs-start { grid-column: 2; grid-row: 3; }
+.ag-rs-left { grid-column: 1; grid-row: 2; justify-self: end; } .ag-rs-right { grid-column: 3; grid-row: 2; justify-self: start; }
 .ag-p3-lab { width: 84px; flex: none; color: var(--ag-text2); font-size: 13px; }
 /* Eine Reiterleiste in einer Zeile mit Beschriftung schrumpft nie unter ihre Texte: passt sie nicht daneben, steht sie in der nächsten Zeile (2.18.0; in der CI
    schnitt eine breitere Schrift "Auch dünne Linien" am Handy ab) */
@@ -3167,7 +3179,9 @@ dialog.ag-dlg#ag-plmark { width: min(560px, calc(100vw - 24px)); }
 .ag-p3-pill { background: var(--ag-primary-soft); color: var(--ag-primary); border-radius: 999px; padding: 3px 10px; font-size: 12px; font-weight: 600; white-space: nowrap; }
 #ag-pl3d .ag-seg.ag-p3-kinds { display: grid; grid-auto-flow: row; grid-template-columns: repeat(3, minmax(0, 1fr)); } /* sechs Arten einer Öffnung in zwei Zeilen (2.9.0) */
 .ag-p3-btns { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; }
-.ag-p3-btns > .ag-btn { justify-content: center; border-radius: 12px; }
+/* Ein langer Text ("Anfang am anderen Ende") bricht im Knopf um, nie über seinen Rand hinaus (2.31.0, Bildschirmfoto des Nutzers 2026-12-18) */
+.ag-p3-btns > .ag-btn { justify-content: center; border-radius: 12px; min-width: 0; padding-block: 0; padding-inline: 12px; white-space: normal; text-align: center; }
+.ag-p3-btns > .ag-btn > svg { flex: none; }
 .ag-p3-btns > .ag-btn.on { border-color: var(--ag-primary); color: var(--ag-primary); }
 .ag-p3-danger { color: var(--ag-error); }
 .ag-p3-none { margin: 0; }

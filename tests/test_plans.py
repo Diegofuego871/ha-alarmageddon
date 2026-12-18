@@ -2169,3 +2169,33 @@ def test_panel_and_server_agree_on_the_furniture_heights_of_2_31() -> None:
     listed = re.search(r"export const FURN_H = \[(.*?)\];", source).group(1)
     assert tuple(re.findall(r'"([a-z]+)"', listed)) == pl.MODEL_FURN_H_KINDS
     assert tuple(int(v) for v in re.search(r"export const PIECE_H = \[(\d+), (\d+)\];", source).groups()) == pl.MODEL_PIECE_H
+
+
+def test_stair_railing_of_2_32_is_a_code_from_0_to_63_only_on_stairs() -> None:
+    """2.32.0 (Wunsch des Nutzers 2026-12-18: "kein Geländer, Glas, ein normales und Mauer", "auf welchen Seiten"): ein sechster Wert in `ops` ist bei
+    einer Treppe das Geländer, Art in Bit 0 und 1, die Seiten darüber; nur ganze Zahlen von 0 bis 63, bei keiner anderen Art ausser den vier mit Höhe."""
+    ops = [[100, 100, 160, 260, "stairdown", 0], [200, 100, 260, 260, "stairup", 63], [300, 100, 360, 260, "stairup", 1 + 4 * 3], [400, 100, 460, 260, "stairdown"]]
+    model = {"on": True, "ops": ops}
+    got = pl.validate_floors([floor(model=model)], {})
+    assert got[0]["model"] == model and pl.validate_floors(got, {}) == got
+    for bad in ([100, 100, 160, 260, "stairdown", -1], [100, 100, 160, 260, "stairdown", 64], [100, 100, 160, 260, "stairup", 1.5], [100, 100, 160, 260, "stairup", "3"],
+                [100, 100, 160, 260, "stairup", True], [100, 100, 300, 160, "sofal", 3], [100, 100, 300, 160, "dining", 3], [100, 100, 160, 260, "stairup", 3, 1]):
+        with pytest.raises(pl.PlanError):
+            pl.validate_floors([floor(model={"on": True, "ops": [bad]})], {})
+
+
+def test_the_l_shaped_sofa_of_2_32_is_a_free_piece_of_furniture() -> None:
+    """2.32.0 (Wunsch des Nutzers 2026-12-18: "Sofa auch in L-Form anbieten"): `sofal` ist eine von Hand gesetzte Möbelart wie `sofa`, ohne eigene Höhe."""
+    assert "sofal" in pl.MODEL_OP_KINDS and "sofa" in pl.MODEL_OP_KINDS
+    model = {"on": True, "ops": [[100, 100, 360, 260, "sofal"]], "flips": [[230, 180, 1]]}
+    assert pl.validate_floors([floor(model=model)], {})[0]["model"] == model
+    with pytest.raises(pl.PlanError):
+        pl.validate_floors([floor(model={"on": True, "ops": [[100, 100, 360, 260, "sofal", 90]]})], {})
+
+
+def test_panel_and_server_agree_on_the_stair_railing_of_2_32() -> None:
+    source = (Path(pl.__file__).parent / "panel" / "plan3d.js").read_text(encoding="utf-8")
+    assert int(re.search(r"export const RAIL_MAX = (\d+);", source).group(1)) == pl.MODEL_RAIL_MAX
+    assert re.search(r'export const STAIRS = \["stairup", "stairdown"\];', source) and pl.MODEL_STAIR_KINDS == ("stairup", "stairdown")
+    kinds = re.search(r"export const OP_KINDS = \[(.*?)\];", source).group(1)
+    assert tuple(re.findall(r'"([a-z]+)"', kinds)) == pl.MODEL_OP_KINDS

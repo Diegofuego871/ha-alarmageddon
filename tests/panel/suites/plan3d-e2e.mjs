@@ -338,6 +338,74 @@ const kinds = (m) => m.openings.map((o) => o.kind).sort().join(",");
     const moved = M.reshapeOp({ ops: [ops[0]] }, mw, wi, [320, 260, 420, 310], p.H);
     check("Kern 2.31 Möbel: die Höhe setzt nur bei den vier Arten, \"Standard\" nimmt sie weg, beim Verschieben bleibt sie; ein Sofa mit Höhe gilt nicht", ok && moved && J(moved.ops[0]) === J([320, 260, 420, 310, "wardrobe", 150]) && M.applyFixes(g, { ops: [[300, 250, 400, 300, "sofa", 120]] }).openings.every((o) => o.kind !== "sofa"), J(moved));
   }
+  // L-Sofa (2.32.0, Wunsch des Nutzers 2026-12-18): Rücken über die ganze Länge, Liege am anderen Ende bis nach vorn; "Liege auf der anderen Seite" (Bit 1)
+  // spiegelt die Länge, "Umdrehen" (Bit 3) dreht ganz; alle Teile bleiben im Rechteck und unter der Decke
+  {
+    const mpu = M.applyFixes(g, {}).mpu;
+    const r = [300, 250, 300 + Math.round(2.6 / mpu), 250 + Math.round(1.6 / mpu)], c = [(r[0] + r[2]) / 2, (r[1] + r[3]) / 2];
+    const look = (fl) => {
+      const m = M.applyFixes(g, { ops: [[...r, "sofal"]], ...(fl ? { flips: [[c[0], c[1], fl]] } : {}) });
+      const parts = M.boxes(m).filter((x) => !x[8] && M.isDecor(x[6]) && x[6] !== "frame" && x[6] !== "shadow");
+      const base = parts.filter((x) => x[6] === "fabric" && Math.abs(x[4] * m.mpu - 0.1) < 0.002 && Math.abs(x[5] * m.mpu - 0.3) < 0.002);
+      let A = 0, X = 0, Y = 0;
+      for (const x of base) { const a = (x[2] - x[0]) * (x[3] - x[1]); A += a; X += a * ((x[0] + x[2]) / 2 - c[0]); Y += a * ((x[1] + x[3]) / 2 - c[1]); }
+      const inside = parts.every((x) => x[0] >= r[0] - 0.01 && x[2] <= r[2] + 0.01 && x[1] >= r[1] - 0.01 && x[3] <= r[3] + 0.01 && x[5] <= (m.wallH ?? 1e9) + 1e-6);
+      return { area: A / ((r[2] - r[0]) * (r[3] - r[1])), cx: X / A, cy: Y / A, n: parts.length, inside, cushions: parts.filter((x) => x[6] === "cushion").length };
+    };
+    const a0 = look(0), a1 = look(1), a2 = look(2), a3 = look(3);
+    check("Kern 2.32 L-Sofa: ein L, nicht das ganze Rechteck (Sitz und Liege rund 2/3 der Fläche), mit Kissen, alle Teile im Rechteck", a0.area > 0.55 && a0.area < 0.85 && a0.n > 12 && a0.cushions >= 5 && a0.inside, J(a0));
+    const sg = (v) => Math.sign(Math.round(v * 100) / 100);
+    check("Kern 2.32 L-Sofa: \"Liege auf der anderen Seite\" spiegelt die Länge, die Tiefe bleibt; \"Umdrehen\" dreht beides; die Fläche bleibt gleich",
+      a0.cx !== 0 && sg(a1.cx) === -sg(a0.cx) && sg(a1.cy) === sg(a0.cy) && sg(a2.cx) === sg(a0.cx) && sg(a2.cy) === -sg(a0.cy) && sg(a3.cx) === -sg(a0.cx) && sg(a3.cy) === -sg(a0.cy) && [a1, a2, a3].every((a) => Math.abs(a.area - a0.area) < 0.001 && a.inside), J([a0, a1, a2, a3]));
+  }
+  // Geländer der Treppe (2.32.0, Wunsch des Nutzers 2026-12-18): Art (keines, Glas, Stäbe, Mauer) und Seiten (links, rechts, Ende, Anfang), nach oben und unten
+  {
+    const mpu = M.applyFixes(g, {}).mpu;
+    const rect = (kind) => [300, 250, 300 + Math.round(1.0 / mpu), 250 + Math.round(2.6 / mpu)]; // Lauf entlang y
+    const RK = { bars: ["rail", "oak"], glass: ["glass", "steel"], wall: ["white", "stone"] };
+    // Nur die Quader des Geländers: alles, was die Treppe mit Wert 0 (keines) nicht auch hat (der Plan hat Wände, Rahmen und Glas von Fenstern)
+    const kd = (x) => J(x.slice(0, 7));
+    const base = {};
+    for (const kind of ["stairup", "stairdown"]) base[kind] = new Set(M.boxes(M.applyFixes(g, { ops: [[...rect(kind), kind, 0]] })).map(kd));
+    const all = (kind, code) => { const op = [...rect(kind), kind, ...(code === undefined ? [] : [code])]; const m = M.applyFixes(g, { ops: [op] }); return { m, b: M.boxes(m).filter((x) => !base[kind].has(kd(x))) }; };
+    const kindsOf = (bx) => [...new Set(bx.map((x) => x[6]))].sort();
+    // Standard wie bis 2.31.x: nach unten Stäbe links, rechts und am Ende, nach oben keins
+    const rd = M.railOf({ kind: "stairdown" }), ru = M.railOf({ kind: "stairup" });
+    check("Kern 2.32 Geländer: Standard nach unten Stäbe links, rechts und am Ende, nach oben keins; Code aus Art und Seiten", rd.type === 1 && J(rd.sides) === J(["left", "right", "end"]) && ru.type === 0 && ru.sides.length === 0 && M.railCode(2, ["left", "start"]) === 2 + 4 * (1 + 8)
+      && J(M.railOf({ kind: "stairup", rail: 38 })) === J({ code: 38, type: 2, sides: ["left", "start"] }) && M.railOf({ kind: "stairup", rail: 99 }).code === 0, J([rd, ru]));
+    const dn = (code) => all("stairdown", code), up = (code) => all("stairup", code);
+    const standard = dn().b, none = dn(0).b;
+    check("Kern 2.32 Geländer: ohne Wert wie bisher (Stäbe und Eichenhandlauf), mit Wert 0 keines", J(kindsOf(standard)) === J(["oak", "rail"]) && none.length === 0 && up().b.length === 0 && up(0).b.length === 0 && standard.length > 20, J([kindsOf(standard), none.length, standard.length]));
+    const kinds = {};
+    for (const [name, t] of [["bars", 1], ["glass", 2], ["wall", 3]]) { kinds[name] = [kindsOf(dn(t + 4 * 15).b), kindsOf(up(t + 4 * 3).b)]; }
+    check("Kern 2.32 Geländer: Stäbe (Stäbe und Eiche), Glas (Glas und Stahl), Mauer (Weiss und Stein), nach unten wie nach oben", ["bars", "glass", "wall"].every((k) => kinds[k].every((got) => J(got) === J([...RK[k]].sort()))), J(kinds));
+    // Seiten: links und rechts liegen auf den beiden Längsseiten, zusammen wie beide; Ende und Anfang quer an den Enden, jede Seite einzeln wählbar
+    const key = (b) => J(b.map((x) => x.slice(0, 7)).sort());
+    const ctr = (op) => [(op[0] + op[2]) / 2, (op[1] + op[3]) / 2];
+    const sideBoxes = (kind, t, sides) => dn === null ? [] : all(kind, M.railCode(t, sides)).b;
+    const L = sideBoxes("stairdown", 2, ["left"]), Rr = sideBoxes("stairdown", 2, ["right"]), both = sideBoxes("stairdown", 2, ["left", "right"]), E = sideBoxes("stairdown", 2, ["end"]), S0 = sideBoxes("stairdown", 2, ["start"]);
+    const cxm = (bx) => bx.reduce((a, x) => a + (x[0] + x[2]) / 2, 0) / bx.length, cym = (bx) => bx.reduce((a, x) => a + (x[1] + x[3]) / 2, 0) / bx.length;
+    const mid = ctr(rect("stairdown"));
+    // "Links" ist links in Gehrichtung vom Anfang zum Ende (die Linksnormale zu (ux, uy) ist (uy, -ux) bei nach unten wachsendem y), nie nach der Karte
+    const stH = M.hingeOf(all("stairdown", 0).m.openings.find((o) => o.kind === "stairdown")), ln = [stH.uy, -stH.ux];
+    const side = (bx) => (cxm(bx) - mid[0]) * ln[0] + (cym(bx) - mid[1]) * ln[1];
+    check("Kern 2.32 Geländer: \"links\" und \"rechts\" sind die beiden Längsseiten (gegenüber, zusammen wie beide), \"Ende\" und \"Anfang\" quer an den beiden Enden",
+      L.length > 0 && Rr.length > 0 && side(L) > 10 && side(Rr) < -10 && Math.sign(cxm(L) - mid[0]) === -Math.sign(cxm(Rr) - mid[0]) && Math.abs(cym(L) - mid[1]) < 8 && key([...L, ...Rr]) === key(both) && E.length > 0 && S0.length > 0
+      && Math.sign(cym(E) - mid[1]) === -Math.sign(cym(S0) - mid[1]) && Math.abs(cxm(E) - mid[0]) < 8 && !L.some((x) => E.some((y) => key([x]) === key([y]))), J([cxm(L) - mid[0], cxm(Rr) - mid[0], cym(E) - mid[1], cym(S0) - mid[1]]));
+    // Nach oben: das Geländer steigt mit den Stufen und bleibt unter der Decke
+    const u = up(1 + 4 * 3), wallZ = u.m.wallH ?? Math.max(...M.boxes(u.m).filter((x) => x[6] === "stair").map((x) => x[5]));
+    const tops = u.b.filter((x) => x[6] === "oak").map((x) => x[5]).sort((a, b) => a - b);
+    check("Kern 2.32 Geländer: nach oben steigt das Geländer mit den Stufen und bleibt unter der Decke", tops.length > 6 && tops[0] < tops.at(-1) && new Set(tops.map((v) => Math.round(v * 1000))).size > 4 && tops.at(-1) < wallZ, J([tops.length, tops[0], tops.at(-1), wallZ]));
+    // Speichern: der Standard wird nie gespeichert, nur Treppen, ein Verschieben behält es
+    const ops = [[300, 250, 360, 400, "stairdown"], [400, 250, 460, 400, "sofa"]];
+    const set = (k, c) => M.setOpRail(ops, k, c);
+    const ms = M.applyFixes(g, { ops: [[300, 250, 360, 400, "stairup", 14]] }), si = ms.openings.findIndex((o) => o.kind === "stairup");
+    const moved = M.reshapeOp({ ops: [[300, 250, 360, 400, "stairup", 14]] }, ms, si, [320, 260, 380, 410], p.H);
+    check("Kern 2.32 Geländer: der Standard wird nicht gespeichert, nur Treppen tragen es, beim Verschieben bleibt es, ein ungültiger Wert gilt nicht",
+      J(set(0, 62)[0]) === J([300, 250, 360, 400, "stairdown", 62]) && J(set(0, 29)[0]) === J(ops[0]) && J(set(0, null)[0]) === J(ops[0]) && J(set(1, 14)[1]) === J(ops[1]) && J(set(0, 64)[0]) === J(ops[0])
+      && moved && J(moved.ops[0]) === J([320, 260, 380, 410, "stairup", 14]) && M.applyFixes(g, { ops: [[300, 250, 360, 400, "stairup", 64]] }).openings.every((o) => o.kind !== "stairup")
+      && M.applyFixes(g, { ops: [[300, 250, 360, 400, "stairup", 14]] }).openings.find((o) => o.kind === "stairup")?.rail === 14, J([set(0, 62)[0], moved?.ops?.[0]]));
+  }
   // Kategorien (2.30.0, Entscheid des Nutzers 2026-12-17): jedes Möbel in genau einer, in der Reihenfolge Wohnen, Schlafen, Küche, Bad
   {
     const all = Object.values(M.FURN_CATS).flat();
@@ -1193,6 +1261,9 @@ for (const mobile of [false, true]) {
   await holdDrag(bx0, by0, bx1, by1, false);
   let mk = await s.ev("const p=r.host.plan3dEdit; const s=p.sel; return s ? { type: s.type, pieces: s.pieces?.length, openings: s.openings?.length, title: r.querySelector('[data-p3-part=sel]').textContent } : null");
   check(`${tag}: Fenster: Ziehen in "Auswählen" markiert den Bereich (Wandstücke und Öffnungen, "Markierter Bereich")`, mk?.type === "multi" && mk.pieces > 10 && mk.openings >= 2 && /Markierter Bereich/.test(mk.title), J(mk));
+  // Die eingestellte Raumhöhe steht im Reiter "Raumhöhe" (2.32.0, Wunsch des Nutzers 2026-12-18: "dass man weiss, was das gerade ist")
+  const rh = await s.ev("const p=r.host.plan3dEdit; return { shown: [...r.querySelectorAll('#ag-pl3d [data-p3=h-mode][data-v=room] .ag-p3-hval')].map((x) => x.textContent.trim()), want: p._m((p.draft.h || p.p3.WALL_H_DEFAULT) / 100) + ' m' }");
+  check(`${tag}: Fenster: der Reiter "Raumhöhe" nennt die eingestellte Höhe in Metern`, rh.shown.length === 1 && rh.shown[0] === rh.want && /^\d[.,]\d\d m$/.test(rh.want), J(rh));
   await tapIn('[data-p3="h-mode"][data-v="own"]');
   let hm = await s.ev("const p=r.host.plan3dEdit; const M=p.model(); return { undo: p.undo.length, n: (p.draft.areas||[]).filter((a)=>a.length===5).length, all: p.sel.pieces.filter((i)=>!M.pieces[i].hidden).every((i)=>M.pieces[i].hcm===100) }");
   check(`${tag}: Fenster: "Eigene" Höhe gilt für alles Markierte (1,00 m), ein Schritt, gespeichert als ein Bereich mit Höhe`, hm.undo === 1 && hm.n === 1 && hm.all, J(hm));
@@ -1633,6 +1704,41 @@ for (const mobile of [false, true]) {
     await s.tap('[data-p3="stair-dir"][data-v="stairdown"]');
     const dn = await s.ev("const p=r.host.plan3dEdit; const M=p.model(); const o=M.openings[p.sel.i]; const b=p.p3.boxes(M, p.draft.h||p.p3.WALL_H_DEFAULT); return { kind:o.kind, up:b.filter((x)=>x[6]==='stair' && x[5]>0).length, under:b.filter((x)=>x[6]==='stair' && x[5]<=0).length, hole:b.some((x)=>x[6]==='hole' && x[8]?.stair) }");
     check(`${tag}: Fenster: "Nach unten" macht ein Loch im Boden mit Stufen darunter, keine Stufen nach oben`, dn.kind === "stairdown" && dn.up === 0 && dn.under > 2 && dn.hole, J(dn));
+    // Geländer (2.32.0, Wunsch des Nutzers 2026-12-18): Art als Reiterleiste (keines, Glas, normal, Mauer), die Seiten rund um ein Bild der Treppe
+    const railState = () => s.ev(`const p=r.host.plan3dEdit; const M=p.model(); const o=M.openings[p.sel.i]; const q=p.draft.ops[o.manual];
+      return { kind: o.kind, op: q.length === 6 ? q[5] : null, types: [...r.querySelectorAll('#ag-pl3d [data-seg=p3rail] [data-p3=rail-type]')].map((b) => [b.dataset.v, b.textContent.trim(), b.classList.contains('on')]),
+        sides: [...r.querySelectorAll('#ag-pl3d [data-p3=rail-side]')].map((b) => [b.dataset.v, b.classList.contains('on'), b.disabled]), boxes: [...new Set(p.p3.boxes(M, p.draft.h || p.p3.WALL_H_DEFAULT).filter((x) => ['rail', 'glass', 'white'].includes(x[6]) && x[0] >= o.x0 - 15 && x[2] <= o.x1 + 15 && x[1] >= o.y0 - 15 && x[3] <= o.y1 + 15).map((x) => x[6]))].sort(),
+        fit: [...r.querySelectorAll('#ag-pl3d .ag-p3-rail button')].every((b) => b.scrollWidth <= b.clientWidth + 1) }`);
+    let rl = await railState();
+    check(`${tag}: Fenster: eine Treppe nach unten zeigt "Geländer" mit Keines, Glas, Normal, Mauer (Normal gewählt) und die Seiten Ende, Links, Rechts, Anfang (links, rechts, Ende an)`,
+      rl.kind === "stairdown" && J(rl.types) === J([["0", "Keines", false], ["2", "Glas", false], ["1", "Normal", true], ["3", "Mauer", false]]) && J(rl.sides.map((x) => x[0])) === J(["end", "left", "right", "start"])
+      && J(rl.sides.map((x) => x[1])) === J([true, true, true, false]) && rl.op === null && rl.fit, J(rl));
+    await s.tap('#ag-pl3d [data-p3="rail-type"][data-v="2"]');
+    rl = await railState();
+    check(`${tag}: Fenster: "Glas" setzt die Art (Wert 2 + Seiten), die Treppe in 3D bekommt Glas statt Stäbe`, rl.op === 2 + 4 * 7 && rl.types.find((x) => x[2])?.[1] === "Glas" && J(rl.boxes) === J(["glass"]), J(rl));
+    await s.tap('#ag-pl3d [data-p3="rail-side"][data-v="start"]');
+    rl = await railState();
+    check(`${tag}: Fenster: eine Seite antippen schaltet sie ein (Anfang), nochmals aus`, rl.op === 2 + 4 * 15 && rl.sides.find((x) => x[0] === "start")[1] === true, J(rl));
+    await s.tap('#ag-pl3d [data-p3="rail-side"][data-v="start"]');
+    await s.tap('#ag-pl3d [data-p3="rail-side"][data-v="left"]');
+    rl = await railState();
+    check(`${tag}: Fenster: die Seite "Links" ausgeschaltet: nur noch rechts und am Ende`, rl.op === 2 + 4 * (2 + 4) && J(rl.sides.map((x) => x[1])) === J([true, false, true, false]), J(rl));
+    await s.tap('#ag-pl3d [data-p3="rail-type"][data-v="0"]');
+    rl = await railState();
+    check(`${tag}: Fenster: "Keines" nimmt jedes Geländer weg (Wert 0), die Seiten sind dann gesperrt`, rl.op === 0 && rl.boxes.length === 0 && rl.sides.every((x) => x[2] === true && x[1] === false), J(rl));
+    await s.tap('#ag-pl3d [data-p3="rail-type"][data-v="3"]');
+    rl = await railState();
+    check(`${tag}: Fenster: von "Keines" auf "Mauer": die üblichen Seiten (links, rechts, Ende) stehen wieder da`, rl.op === 3 + 4 * 7 && J(rl.boxes) === J(["white"]), J(rl));
+    await s.tap('#ag-pl3d [data-p3="rail-type"][data-v="1"]');
+    rl = await railState();
+    check(`${tag}: Fenster: wieder "Normal" mit den Standardseiten: der Wert fällt weg (Standard wird nie gespeichert)`, rl.op === null && J(rl.boxes) === J(["rail"]), J(rl));
+    await s.tap('[data-p3="stair-dir"][data-v="stairup"]');
+    rl = await railState();
+    check(`${tag}: Fenster: eine Treppe nach oben bietet nur Links und Rechts, ohne Geländer; "Glas" setzt beide Seiten`, rl.kind === "stairup" && J(rl.sides.map((x) => x[0])) === J(["left", "right"]) && rl.types.find((x) => x[2])?.[1] === "Keines" && rl.sides.every((x) => x[2]), J(rl));
+    await s.tap('#ag-pl3d [data-p3="rail-type"][data-v="2"]');
+    rl = await railState();
+    check(`${tag}: Fenster: Treppe nach oben mit Glas: Wert 2 + links und rechts, Glas in 3D`, rl.op === 2 + 4 * 3 && J(rl.boxes) === J(["glass"]), J(rl));
+    await s.tap('[data-p3="stair-dir"][data-v="stairdown"]');
     // "90° drehen" auch bei der Treppe (2.27.0, Meldung des Nutzers 2026-12-17)
     const tb = await s.ev("const p=r.host.plan3dEdit; const o=p.model().openings[p.sel.i]; return { turn: !!r.querySelector('#ag-pl3d [data-p3=turn]'), b:[o.x0,o.y0,o.x1,o.y1], h:o.horiz }");
     await s.tap('[data-p3="turn"]');
@@ -1645,6 +1751,11 @@ for (const mobile of [false, true]) {
     const m0 = await s.ev("const p=r.host.plan3dEdit; const o=p.model().openings[p.sel.i]; return [o.x0,o.y0,o.x1,o.y1]");
     await dragAt((m0[0] + m0[2]) / 2, (m0[1] + m0[3]) / 2, (m0[0] + m0[2]) / 2 - 40, (m0[1] + m0[3]) / 2 + 30);
     const m1 = await s.ev("const p=r.host.plan3dEdit; const o=p.model().openings[p.sel.i]; return { kind:o.kind, b:[o.x0,o.y0,o.x1,o.y1] }");
+    // Jeder Knopf der Auswahl fasst seinen Text (2.31.0, Bildschirmfoto des Nutzers 2026-12-18: "Anfang am anderen Ende" lief über den Rand)
+    const fit = await s.ev(`return [...r.querySelectorAll('#ag-pl3d .ag-p3-btns > .ag-btn')].filter((b) => b.offsetWidth).map((b) => { const br=b.getBoundingClientRect();
+      const ink=[...b.childNodes].map((n) => { const g=document.createRange(); g.selectNodeContents(n); return g.getBoundingClientRect(); }).filter((x) => x.width);
+      return { t: b.textContent.trim(), over: Math.max(0, b.scrollWidth - b.clientWidth, ...ink.map((x) => Math.ceil(x.right - br.right + 1)), ...ink.map((x) => Math.ceil(br.left + 1 - x.left))) }; })`);
+    check(`${tag}: Fenster: Treppe gewählt, jeder Knopf der Auswahl fasst seinen Text (nichts läuft über den Rand)`, fit.length >= 3 && fit.some((b) => /Anfang|other end/.test(b.t)) && fit.every((b) => b.over === 0), J(fit));
     check(`${tag}: Fenster: eine Treppe lässt sich frei verschieben (in beide Richtungen)`, m1.kind === "stairdown" && J(m1.b) === J([m0[0] - 40, m0[1] + 30, m0[2] - 40, m0[3] + 30]), J([m0, m1]));
     const [tx, ty] = await grip("side", 1);
     await dragAt(tx, ty, tx, ty + 30);
@@ -1654,7 +1765,7 @@ for (const mobile of [false, true]) {
     await pickTool("op");
     const pc = await s.ev("return { furn:[...r.querySelectorAll('#ag-pl3d [data-seg=p3furn] [data-p3=place-kind]')].map((b)=>b.textContent.trim()), open:[...r.querySelectorAll('#ag-pl3d [data-seg=p3place] [data-p3=place-kind]')].map((b)=>b.dataset.v), first: (() => { const a=r.querySelector('#ag-pl3d [data-seg=p3furn]'), b=r.querySelector('#ag-pl3d [data-seg=p3place]'); return a && b && a.getBoundingClientRect().top < b.getBoundingClientRect().top; })() }");
     // Seit 2.30.0 (Entscheid des Nutzers 2026-12-17) in Kategorien: eine Reiterleiste darüber, Wohnen zuerst
-    check(`${tag}: Fenster: "Einsetzen" bietet oben die Möbel der Kategorie "Wohnen", darunter die Öffnungen "In der Wand" und "Treppe"`, J(pc.furn) === J(["Sofa", "Tisch", "Esstisch", "Stuhl", "Sideboard", "Pult"]) && J(pc.open) === J(["wall", "stair"]) && pc.first, J(pc));
+    check(`${tag}: Fenster: "Einsetzen" bietet oben die Möbel der Kategorie "Wohnen", darunter die Öffnungen "In der Wand" und "Treppe"`, J(pc.furn) === J(["Sofa", "Sofa L-Form", "Tisch", "Esstisch", "Stuhl", "Sideboard", "Pult"]) && J(pc.open) === J(["wall", "stair"]) && pc.first, J(pc));
     const cats = await s.ev("return { cats:[...r.querySelectorAll('#ag-pl3d [data-seg=p3fcat] [data-p3=fcat]')].map((b)=>[b.dataset.v, b.textContent.trim(), !!b.querySelector('svg')]), on: r.querySelector('#ag-pl3d [data-seg=p3fcat] .on')?.dataset.v, above: r.querySelector('#ag-pl3d [data-seg=p3fcat]').getBoundingClientRect().bottom <= r.querySelector('#ag-pl3d [data-seg=p3furn]').getBoundingClientRect().top + 1 }");
     check(`${tag}: Fenster: Kategorien Wohnen, Schlafen, Küche, Bad mit Symbol über den Möbeln, "Wohnen" gewählt`, J(cats.cats.map((c) => c[1])) === J(["Wohnen", "Schlafen", "Küche", "Bad"]) && cats.cats.every((c) => c[2]) && cats.on === "living" && cats.above, J(cats));
     const inCat = async (c) => { await s.tap(`#ag-pl3d [data-p3="fcat"][data-v="${c}"]`); return s.ev("return [...r.querySelectorAll('#ag-pl3d [data-seg=p3furn] [data-p3=place-kind]')].map((b)=>b.dataset.v)"); };
@@ -1666,7 +1777,16 @@ for (const mobile of [false, true]) {
     check(`${tag}: Fenster: nur das gewählte Möbel ist markiert (die Leiste der Öffnungen zeigt keine Kapsel)`, J(onTabs) === J(["sofa"]), J(onTabs));
     await tapAt(640, 300);
     const so = await s.ev("const p=r.host.plan3dEdit; const M=p.model(); const o=p.sel?.type==='opening' ? M.openings[p.sel.i] : null; return o ? { kind:o.kind, b:[o.x0,o.y0,o.x1,o.y1], w:Math.round(2.0/M.mpu), d:Math.round(0.9/M.mpu), title:r.querySelector('#ag-pl3d [data-p3-part=sel] .ag-p3-title b')?.textContent.trim(), tabs:[...r.querySelectorAll('#ag-pl3d [data-seg=p3kind] [data-p3=kind]')].map((b)=>b.dataset.v) } : null");
-    check(`${tag}: Fenster: ein Tipp stellt ein Sofa in Standardgrösse (2,0 × 0,9 m) um den Punkt, die Auswahl nennt es und bietet die Möbel`, so && so.kind === "sofa" && Math.abs(so.b[2] - so.b[0] - so.w) <= 1 && Math.abs(so.b[3] - so.b[1] - so.d) <= 1 && Math.abs((so.b[0] + so.b[2]) / 2 - 640) <= 1 && so.title === "Sofa" && J(so.tabs) === J(["sofa", "table", "dining", "chair", "sideboard", "desk"]), J(so));
+    check(`${tag}: Fenster: ein Tipp stellt ein Sofa in Standardgrösse (2,0 × 0,9 m) um den Punkt, die Auswahl nennt es und bietet die Möbel`, so && so.kind === "sofa" && Math.abs(so.b[2] - so.b[0] - so.w) <= 1 && Math.abs(so.b[3] - so.b[1] - so.d) <= 1 && Math.abs((so.b[0] + so.b[2]) / 2 - 640) <= 1 && so.title === "Sofa" && J(so.tabs) === J(["sofa", "sofal", "table", "dining", "chair", "sideboard", "desk"]), J(so));
+    // L-Sofa (2.32.0): im Möbel-Reiter "Sofa L-Form", dazu "Liege auf der anderen Seite"; die Karte zeichnet das L, 3D baut es
+    await s.tap('#ag-pl3d [data-seg=p3kind] [data-p3="kind"][data-v="sofal"]');
+    const sl = await s.ev("const p=r.host.plan3dEdit; const M=p.model(); const o=M.openings[p.sel.i]; const b=p.p3.boxes(M, p.draft.h||p.p3.WALL_H_DEFAULT); return { kind:o.kind, title:r.querySelector('#ag-pl3d [data-p3-part=sel] .ag-p3-title b')?.textContent.trim(), side:[...r.querySelectorAll('#ag-pl3d [data-p3=flip][data-v=\"1\"]')].map((x)=>x.textContent.trim()), turn: !!r.querySelector('#ag-pl3d [data-p3=flip][data-v=\"3\"]'), cushions: b.filter((x)=>x[6]==='cushion').length, icon: !!r.querySelector('#ag-pl3d [data-seg=p3kind] [data-v=sofal] svg') }");
+    check(`${tag}: Fenster: "Sofa L-Form" im Möbel-Reiter: die Auswahl nennt es, bietet "Liege auf der anderen Seite" und "Umdrehen", in 3D stehen Kissen`, sl.kind === "sofal" && sl.title === "Sofa L-Form" && J(sl.side) === J(["Liege auf der anderen Seite"]) && sl.turn && sl.cushions >= 4 && sl.icon, J(sl));
+    await s.tap('#ag-pl3d [data-p3="flip"][data-v="1"]');
+    const sf = await s.ev("const p=r.host.plan3dEdit; const M=p.model(); const o=M.openings[p.sel.i]; return { flip: (p.draft.flips||[]).length, op: o.flip }");
+    check(`${tag}: Fenster: "Liege auf der anderen Seite" merkt die Spiegelung (ein Eintrag in flips)`, sf.flip >= 1, J(sf));
+    await s.tap('#ag-pl3d [data-p3="flip"][data-v="1"]');
+    await s.tap('#ag-pl3d [data-seg=p3kind] [data-p3="kind"][data-v="sofa"]');
     const fb = await s.ev("const p=r.host.plan3dEdit; const M=p.model(); const b=p.p3.boxes(M, p.draft.h||p.p3.WALL_H_DEFAULT); const n=(k)=>b.filter((x)=>x[6]===k).length; return { fabric:n('fabric'), cushion:n('cushion'), legs:n('walnut'), shadow:n('shadow') }");
     check(`${tag}: Fenster: in 3D steht das Sofa aus Unterbau, Rücken und zwei Armlehnen, mit Kissen, Füssen und Schatten (seit 2.29.0)`, fb.fabric === 4 && fb.cushion >= 2 && fb.legs === 4 && fb.shadow === 1, J(fb));
     await pickTool("select");
