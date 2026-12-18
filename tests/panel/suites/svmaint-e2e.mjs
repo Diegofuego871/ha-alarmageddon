@@ -72,6 +72,7 @@ for (const lang of ["de", "en"]) {
     const where = await s.ev("return { tab: r.host._tab, sub: r.host._sub }");
     check(`${tag}: der Knopf "${t.btn}" führt nach Konfiguration › Sensoren und schliesst die Sensoransicht`, where.tab === "config" && where.sub === "sensors", J(where));
     // Das Blatt des Sensors in der Konfiguration schliesst, dann zurück zur Übersicht
+    await s.waitFor("return !!r.getElementById('ag-sheet')?.open", 6000);
     await s.ev("const d=r.getElementById('ag-sheet'); if (d?.open) d.close(); return 1");
     await s.tap('[data-tab="overview"]');
 

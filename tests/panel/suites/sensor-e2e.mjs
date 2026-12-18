@@ -160,7 +160,7 @@ for (const lang of ["de", "en"]) {
 
     // ----- Gerät -----
     await dlg("d.querySelector('[data-sv=\"tab\"][data-tab=\"device\"]').click(); return 1");
-    check(`${tag}: Kachel Gerät: Angaben zum Gerät und wo es überwacht wird, ohne Schalter oder Eingaben`, await s.waitFor(`const d=r.getElementById('ag-sensor'); const v=d.querySelector('.ag-sv-device'); return !!v && v.innerText.includes(${JSON.stringify(t.maker)}) && v.innerText.includes('Haus') && !d.querySelector('.ag-toggle, input, select')`));
+    check(`${tag}: Kachel Gerät: Angaben zum Gerät und wo es überwacht wird, ohne Eingaben (seit 2.33.0 nur die zwei Schalter der Wartungsmeldungen)`, await s.waitFor(`const d=r.getElementById('ag-sensor'); const v=d.querySelector('.ag-sv-device'); return !!v && v.innerText.includes(${JSON.stringify(t.maker)}) && v.innerText.includes('Haus') && !d.querySelector('input, select') && [...d.querySelectorAll('.ag-toggle')].every((b) => b.dataset.sv === 'mnt')`));
     // Copy-to-Clipboard hinter jeder Angabe; kopiert wird der ganze Wert
     await dlg("window.__copied = []; const w = d.ownerDocument.defaultView; Object.defineProperty(w.navigator, 'clipboard', { configurable: true, value: { writeText: (v) => { window.__copied.push(v); return Promise.resolve(); } } }); return 1");
     check(`${tag}: Gerät: hinter jeder Angabe ein Kopieren-Knopf (Hersteller, Modell, Firmware, Integration, Bereich, Entität)`, await dlg("const rows=[...d.querySelector('.ag-sv-device .ag-sv-dcard').querySelectorAll('.ag-sv-drow')]; return rows.length >= 4 && rows.every((x) => !!x.querySelector('[data-sv=copy]'))"));

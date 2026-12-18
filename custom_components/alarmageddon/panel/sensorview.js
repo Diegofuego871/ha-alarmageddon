@@ -1,4 +1,5 @@
-// Sensoransicht (1.9.0): öffnet sich beim Klick auf einen Sensor der Übersicht. Reine Übersicht, keine Einstellungen.
+// Sensoransicht (1.9.0): öffnet sich beim Klick auf einen Sensor der Übersicht. Reine Übersicht; einzige Ausnahme (seit 2.33.0): im Reiter "Gerät" die zwei
+// Schalter der Wartungsmeldungen, die den Sensor gleich in die Ausnahmen der Meldung eintragen.
 // Oben fest: Kopf (mit "In HA öffnen"), Kacheln als Reiter (Verlauf, Batterie, Empfang, Gerät), Zeitraum, Kennzahlen, Grafik.
 // Darunter scrollt nur die Liste. Desktop: Fenster in der Breite der Voreinstellungen; Handy: ganzer Bildschirm.
 // Sensoren der Überwachung (1.65.0, Wunsch des Nutzers): über der Liste die Reiter "Ereignisse" und "Regeln" (die Regeln der Überwachung, in denen
