@@ -45,11 +45,13 @@ kreuzen (dort steht zu Recht etwas).
 
 ## Zonenerkennung im 2D-Plan (2.36.1)
 
-`zonen-vorher-nachher.png`: vier Fälle, in denen "Räume erkennen" danebenlag, vorher und nachher. An 22 Testplänen stimmte die Zahl der Räume vorher an
-20, nachher an allen (dazu die zwei neuen Pläne `framed` und `islands`); an den geraden, sauberen Plänen ändert sich keine Form.
+`zonen-vorher-nachher.png`: vier Fälle, in denen "Räume erkennen" danebenlag, vorher und nachher. An den geraden, sauberen Plänen, an Plänen mit
+gerasterten oder schraffierten Wänden und an Trennwänden mit Durchgängen ändert sich keine Form (alt gegen neu geprobt, Fingerabdrücke in der Suite).
 
 - Eine frei stehende Treppe aus Strichen teilte ihren Raum in zwei: kleine Wandstücke, die nirgends an den Aussenraum grenzen, zählen nicht mehr.
-- In leicht gedrehten oder gescannten Bildern galt ein dünner Strich als dicke Wand: dick heisst jetzt auch dunkel gefüllt.
+- In leicht gedrehten oder gescannten Bildern galt ein dünner Strich als dicke Wand: die Länge eines Strichs zählt jetzt ohne die Wand, an der er hängt,
+  und ein einzelner Fleck, wo zwei Striche sich treffen, ist keine dicke Wand. Am verrauschten Scan teilt das Möbelstück den Wohnraum nicht mehr (fünf
+  statt sechs Räume); die Schraffur der Treppe verengt den Flur weiter (gerade wären es vier).
 - Ein Plan in einem Blattrahmen ergab einen einzigen Raum (das ganze Blatt).
 
 ## Quelle

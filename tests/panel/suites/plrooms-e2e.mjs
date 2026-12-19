@@ -3,7 +3,7 @@
 // über einen Plan mit gezeichneten Formen; was schon gezeichnet ist, bleibt und wird nie noch einmal vorgeschlagen.
 // Teil 1 prüft den Rechenkern (planrooms.js, ohne Browser) an nachgebauten Plänen, Teil 2 den Ablauf im Editor am Beispielplan des Nachbaus.
 import { check, done, launch, open } from "../lib.mjs";
-import { detectRooms, labelPoint, roomGrid, wallGrid } from "../../../custom_components/alarmageddon/panel/planrooms.js";
+import { detectRooms, labelPoint, roomGrid, ROOMS, wallGrid } from "../../../custom_components/alarmageddon/panel/planrooms.js";
 import * as P from "../roomplans.mjs";
 
 const J = JSON.stringify;
@@ -19,10 +19,9 @@ const box = (pts) => [Math.min(...pts.map((p) => p[0])), Math.min(...pts.map((p)
 const near = (a, b, tol) => a.length === b.length && a.every((v, i) => Math.abs(v - b[i]) <= tol);
 
 // ----- Teil 1: Rechenkern -----
-// Seit 2.36.1 dazu: `stairLines` (eine frei stehende Treppe aus Strichen teilte den Raum in zwei), `scanned` (leicht gedreht und verrauscht: die
-// Schraffur der Treppe wurde ein Block, ein Möbelstück eine Wand; sechs statt vier Räume), `architect`, `framed` (ein Blattrahmen: bisher war das ganze
-// Blatt der einzige "Raum"), `islands` (Treppe und Tisch frei im Raum, daneben ein schmales Zimmer)
-for (const name of ["userLike", "lineDrawing", "cadDouble", "smallScale", "patio", "corridor", "lineArcs", "userDoors", "stairLines", "scanned", "architect", "framed", "islands"]) {
+// Seit 2.36.1 dazu: `stairLines` (eine frei stehende Treppe aus Strichen teilte den Raum in zwei), `architect`, `framed` (ein Blattrahmen: bisher war
+// das ganze Blatt der einzige "Raum"), `islands` (Treppe und Tisch frei im Raum, daneben ein schmales Zimmer)
+for (const name of ["userLike", "lineDrawing", "cadDouble", "smallScale", "patio", "corridor", "lineArcs", "userDoors", "stairLines", "architect", "framed", "islands"]) {
   const p = P[name](2);
   const t0 = performance.now();
   const res = detectRooms(p.img, p.W, p.H);
@@ -50,11 +49,30 @@ for (const name of ["userLike", "lineDrawing", "cadDouble", "smallScale", "patio
   check("Kern Inseln: der grosse Raum ist ein Rechteck mit Treppe und Tisch darin, das schmale Zimmer daneben bleibt ein eigener Raum (es fiel sonst als Türtasche weg, sobald der grosse Raum ganz war)",
     isl.length === 2 && isl[0].pts.length === 4 && near(box(isl[0].pts), [60, 100, 780, 700], 6) && near(box(isl[1].pts), [780, 100, 940, 700], 6), J(isl.map((r) => r.pts)));
   check("Kern Blattrahmen: dieselben fünf Räume, Form für Form, wie ohne Rahmen (bisher ein einziger Raum: das ganze Blatt)", J(rooms(P.framed(2)).map((r) => r.pts)) === J(rooms(P.lineDrawing(2)).map((r) => r.pts)) && rooms(P.framed(1)).length === 5);
+  // Das Haus im Rahmen steht nahe am Rahmen (wie eine Trennwand); auch ohne diese Nähe ist es keine Insel: es ist zu gross (ISLAND)
+  const fr = P.framed(2);
+  check("Kern Blattrahmen: das Haus ist zu gross für eine Insel, auch wenn es weit vom Rahmen stünde (mit DIVIDE 10 gerechnet): fünf Räume", detectRooms(fr.img, fr.W, fr.H, [], { ...ROOMS, DIVIDE: 10, GAP: 10 }).rooms.length >= 4 && detectRooms(fr.img, fr.W, fr.H, [], { ...ROOMS, DIVIDE: 10 }).rooms.length === 5,
+    J([detectRooms(fr.img, fr.W, fr.H, [], { ...ROOMS, DIVIDE: 10 }).rooms.length]));
   const sc = rooms(P.scanned(2)), ul = rooms(P.userLike(2));
-  check("Kern gescannter Plan (0,7° gedreht, verrauscht): vier Räume wie im geraden Plan, Flur und Wohnraum sind ein Raum (die Schraffur der Treppe und das Möbelstück teilen ihn nicht), Fläche auf 5 % wie gerade",
-    sc.length === 4 && Math.abs(area(sc) - area(ul)) <= 0.05 * area(ul) && sc[3].pts.length === 6, J([sc.map((r) => [r.pts.length, Math.round(r.area)]), Math.round(area(ul))]));
-  // Gerade, saubere Pläne: nichts ändert sich. Fingerabdruck (FNV-1a) der Formen in Auflösung 2 und 1, gerechnet mit dem Stand vor 2.36.1
+  // Der gescannte Plan bleibt eine Grenze (Regeln: "Nicht geprüft: Fotos, Scans"): das Möbelstück teilt den Wohnraum nicht mehr, die Schraffur der Treppe
+  // verengt den Flur aber weiter (fünf statt sechs Räume, gerade wären es vier)
+  check("Kern gescannter Plan (0,7° gedreht, verrauscht): das Möbelstück aus dünnen Strichen teilt den Wohnraum nicht mehr (fünf Räume statt sechs; die Schraffur der Treppe verengt den Flur weiter), die Fläche ist auf 5 % die des geraden Plans",
+    sc.length === 5 && Math.abs(area(sc) - area(ul)) <= 0.05 * area(ul) && !sc.some((r) => { const b = box(r.pts); return b[1] > 600 && b[3] - b[1] < 160; }), J([sc.map((r) => [r.pts.length, Math.round(r.area), box(r.pts)]), Math.round(area(ul))]));
+  // Wo die neuen Regeln still bleiben müssen (alt gegen neu geprobt 2026-12-19): blasse Wände und Trennwände. Fingerabdruck der Formen von vor 2.36.1
   const fnv = (t) => { let h = 0x811c9dc5; for (let i = 0; i < t.length; i += 1) { h ^= t.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; } return h.toString(16).padStart(8, "0"); };
+  const PALE = { userDoors: ["c15df8ed", "3e8ca941"], architect: ["1967774b", "1967774b"], corridor: ["79657ef3", "79657ef3"] };
+  for (const [name, base] of [["userDoors", P.userDoors], ["architect", P.architect], ["corridor", P.corridor]]) {
+    const want = rooms(base(2));
+    for (const step of [2, 3]) {
+      const got = rooms(P.paleWalls(base, 2, step));
+      check(`Kern ${name} mit ${step === 2 ? "gerasterten" : "schraffierten"} Wänden (jeder ${step}. Bildpunkt dunkel): dieselben ${want.length} Räume, Form für Form wie vor 2.36.1 (blass sind hier die Wände selbst; mit einer festen Schwelle der Tinte fand die Erkennung keinen Raum)`,
+        got.length === want.length && fnv(J(got.map((r) => r.pts))) === PALE[name][step - 2], J([got.length, fnv(J(got.map((r) => r.pts)))]));
+    }
+  }
+  const div = [false, true].flatMap((thick) => [70, 100, 150, 220].map((gap) => rooms(P.divider(thick, gap)).map((r) => r.pts)));
+  check("Kern Trennwand mitten im Raum (Strich und dick) mit Durchgängen von 70 bis 220 an beiden Enden: je zwei Räume, Form für Form wie vor 2.36.1; sie hängt an keiner Wand, ist aber keine Insel",
+    div.every((list) => list.length === 2) && fnv(J(div)) === "f8226a5d", J([div.map((list) => list.length), fnv(J(div))]));
+  // Gerade, saubere Pläne: nichts ändert sich. Fingerabdruck (FNV-1a) der Formen in Auflösung 2 und 1, gerechnet mit dem Stand vor 2.36.1
   const OLD = { userLike: "ca4b0abd", lineDrawing: "34e54a19", cadDouble: "1e6a75e5", smallScale: "0a7d4ca5", patio: "f554608d", corridor: "7b090a15", lineArcs: "34e54a19", userDoors: "e9c8fabd", garden: "933793bd", architect: "aab38c95" };
   const changed = Object.keys(OLD).filter((name) => fnv(J([1, 2].map((nat) => rooms(P[name](nat)).map((r) => r.pts)))) !== OLD[name]);
   check("Kern: an den zehn geraden, sauberen Plänen findet die Erkennung Form für Form dieselben Räume wie vor 2.36.1 (Fingerabdruck)", changed.length === 0, J(changed));

@@ -292,3 +292,20 @@ export function islands(nat = 2) {
   L(600, 160, 700, 160); L(600, 220, 700, 220); L(600, 160, 600, 220); L(700, 160, 700, 220); // Tisch
   return { img: c.img(), W, H, expect: 2 };
 }
+// 2.36.1: ein Plan mit gerasterten (jeder zweite Bildpunkt) oder schraffierten (jeder dritte) statt satt gefüllten Wänden. Die Wände sind dann blass,
+// aber es sind die Wände dieses Plans: die Räume müssen dieselben bleiben (eine erste Fassung mit fester Schwelle der Tinte fand keinen einzigen)
+export function paleWalls(base, nat = 2, step = 2) {
+  const p = base(nat), d = new Uint8Array(p.img.data);
+  for (let y = 0; y < p.img.h; y += 1) for (let x = 0; x < p.img.w; x += 1) { const i = y * p.img.w + x; if (d[i] < 170 && (x + y) % step !== 0) d[i] = 250; }
+  return { ...p, img: { ...p.img, data: d } };
+}
+// 2.36.1: eine Trennwand mitten im Raum mit einem Durchgang der Breite `gap` an beiden Enden (als Strich oder dick). Sie grenzt nirgends an den
+// Aussenraum und hängt an keiner Wand, teilt den Raum aber in zwei: keine Insel
+export function divider(thick, gap, nat = 2) {
+  const W = 1000, H = 800, c = canvas(W, H, nat, 255);
+  const t = thick ? 12 : 0;
+  const wall = (x0, y0, x1, y1) => (thick ? c.rect(Math.min(x0, x1) - (x0 === x1 ? 6 : 0), Math.min(y0, y1) - (y0 === y1 ? 6 : 0), Math.max(x0, x1) + (x0 === x1 ? 6 : 0), Math.max(y0, y1) + (y0 === y1 ? 6 : 0), 120) : c.line(x0, y0, x1, y1, 1.5, 20));
+  wall(100, 100, 900, 100); wall(100, 700, 900, 700); wall(100, 100, 100, 700); wall(900, 100, 900, 700);
+  wall(100 + t / 2 + gap, 400, 900 - t / 2 - gap, 400);
+  return { img: c.img(), W, H, expect: 2 };
+}
