@@ -2840,7 +2840,7 @@ export class PlanEditUi {
             <input type="range" class="ag-pl-imgrange" data-pe="m3-h" min="${p3.WALL_H_MIN / 100}" max="${p3.WALL_H_MAX / 100}" step="0.05" value="${wallM}" aria-label="${t("pl3dWallH")}">
             <span class="ag-pl-imgnum"><input type="number" inputmode="decimal" data-pe="m3-h" min="${p3.WALL_H_MIN / 100}" max="${p3.WALL_H_MAX / 100}" step="0.05" value="${wallM}" aria-label="${t("pl3dWallH")}"><small aria-hidden="true">m</small></span></div>
           <p class="ag-t2 ag-small ag-pl-m3scale">${t(geo.scaled ? "pl3dScaleManual" : geo.doors ? "pl3dScale" : "pl3dScaleNone", { m: (1000 * geo.mpu).toFixed(1).replace(".", this.host._lang === "de" ? "," : ".") })}</p>
-          <div class="ag-p3-open"><div class="ag-p3-openrow">${this._redetectBtn(m)}<button class="ag-btn primary ag-p3-openbtn" data-pe="m3-open" title="${t("p3Open")}" aria-label="${t("p3Open")}">${ic("pencil", 18)}${t(this.host.hasAttribute("narrow") ? "p3OpenShort" : "p3Open")}</button></div><p class="ag-t2 ag-small">${t("p3OpenHint")}</p></div>
+          ${this._upgradeHtml(f)}<div class="ag-p3-open"><div class="ag-p3-openrow">${this._redetectBtn(m)}<button class="ag-btn primary ag-p3-openbtn" data-pe="m3-open" title="${t("p3Open")}" aria-label="${t("p3Open")}">${ic("pencil", 18)}${t(this.host.hasAttribute("narrow") ? "p3OpenShort" : "p3Open")}</button></div><p class="ag-t2 ag-small">${t("p3OpenHint")}</p></div>
           ${/* "3D-Modell bearbeiten" steht über der Vorschau (2.17.0, Wunsch des Nutzers 2026-12-14: unter der Vorschau ging er unter) */ ""}${this.d3 ? "" : chapter(this._t("pl3dPreview"), `<div class="ag-pl-m3prev" data-pe-m3prev></div>`, this._t("pl3dStdHint"))}`;
       }
     }
@@ -2856,6 +2856,39 @@ export class PlanEditUi {
     return `<button class="ag-btn ag-p3-redetect" data-pe="m3-redetect" title="${tip}" aria-label="${t("p3Redetect")}"${any ? "" : " disabled"}>${ic("refresh", 18)}${t("p3RedetectShort")}</button>`;
   }
 
+  // Neue Erkennung (2.36.0, Wunsch des Nutzers 2026-12-19: Wände als durchgehende Züge): ein Modell aus einer früheren Version rechnet weiter mit der
+  // alten Zerlegung, bis der Nutzer hier umstellt (seine Korrekturen sind Punkte auf den alten Stücken, plan3d.upgradeFix rechnet sie um). Der Hinweis
+  // steht nur an solchen Modellen; der Knopf geht, sobald auch das neue Modell gerechnet ist
+  _upgFloor(f) {
+    return { ...f, model: { ...(f.model || {}), det: 2 } };
+  }
+
+  _upgradeHtml(f) {
+    const plan = this.host.plan;
+    if (!f?.model?.on || f.model.det === 2 || !plan.p3?.upgradeFix) return "";
+    const t = (k) => esc(this._t(k));
+    const state = plan.geoState(this._upgFloor(f));
+    if (state === "error") return "";
+    return `<div class="ag-pl-note ag-p3-upg" data-pe-part="m3-upg">${ic("cubeScan", 18)}<span><b>${t("p3UpgTitle")}</b> ${t("p3UpgText")}</span>
+      <button class="ag-btn" data-pe="m3-upgrade"${state === "ready" ? "" : " disabled"}>${t("p3UpgBtn")}</button></div>`;
+  }
+
+  // Umstellen: ein Schritt für "Rückgängig", gespeichert erst mit "Speichern". Die Meldung nennt, was nicht mehr passte
+  _upgrade(f) {
+    const plan = this.host.plan, p3 = plan.p3;
+    if (!f?.model?.on || f.model.det === 2 || !p3?.upgradeFix) return;
+    const oldModel = plan.geo(f), newModel = plan.geo(this._upgFloor(f));
+    if (!oldModel || !newModel) return;
+    const res = p3.upgradeFix(oldModel, newModel, f.model, this.limits.fixes || 200);
+    this._m3edit(f, (m) => {
+      for (const k of Object.keys(m)) delete m[k];
+      Object.assign(m, res.model);
+    });
+    this._m3cam = null;
+    this.render();
+    this.host._toast(res.lost ? this._t("p3UpgLost", { n: res.lost }) : this._t("p3UpgDone"));
+  }
+
   // Das Modell wieder ganz automatisch: alle Korrekturen weg (ein Schritt für "Rückgängig", gespeichert erst mit "Speichern"); Schalter,
   // Wandhöhe, Zuschnitt und Blickwinkel bleiben. Vorher eine Rückfrage, die genau sagt, was verloren geht
   async _redetect(f) {
@@ -2865,7 +2898,8 @@ export class PlanEditUi {
     if (!ok || !this.active) return;
     const g = this.floor();
     if (!g || g.id !== f.id) return;
-    this._m3edit(g, (m) => { for (const k of fixes) delete m[k]; });
+    // Ohne Korrekturen gibt es nichts umzurechnen: das Modell rechnet ab jetzt mit der neuen Erkennung (2.36.0)
+    this._m3edit(g, (m) => { for (const k of fixes) delete m[k]; m.det = 2; });
     this.host.plan.forgetGeo?.(g);
     this.render();
   }
@@ -3681,7 +3715,14 @@ export class PlanEditUi {
       case "m3-on":
         if (!f?.image) return true;
         // Wer ein Modell erstellt, dessen Stockwerk startet danach in 3D (Standard ohne Angabe); die Korrekturen bleiben beim Ausschalten
-        this._m3edit(f, (m) => { m.on = !m.on; });
+        // Ein Modell ohne Korrekturen (neu erstellt) rechnet mit der neuen Erkennung (2.36.0); beim Ausschalten fällt die Angabe wieder weg, damit ein
+        // unberührtes Modell wie bisher ganz verschwindet
+        this._m3edit(f, (m) => {
+          m.on = !m.on;
+          const any = (this.host.plan.p3?.FIX_KEYS || []).some((k) => k in m);
+          if (m.on && !any) m.det = 2;
+          else if (!m.on && !any && Object.keys(m).every((k) => k === "on" || k === "det")) delete m.det;
+        });
         this._m3cam = null;
         this.render();
         return true;
@@ -3690,6 +3731,9 @@ export class PlanEditUi {
         return true;
       case "m3-redetect":
         this._redetect(f);
+        return true;
+      case "m3-upgrade":
+        this._upgrade(f);
         return true;
       // "Blickwinkel übernehmen" gibt es seit 2.12.1 nicht mehr (Wunsch des Nutzers 2026-12-12: "brauche ich nicht"); ein gespeicherter
       // Blickwinkel des Stockwerks (model.cam) gilt weiter, gemerkt wird mit dem Schloss der Ansicht je Gerät

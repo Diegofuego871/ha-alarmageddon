@@ -217,3 +217,53 @@ export function stairLines(nat = 2) {
   L(400, 300, 400, 500); L(600, 300, 600, 500); // Wangen
   return { img: c.img(), W, H, expect: 1 };
 }
+// 2.36.0 (Wunsch des Nutzers 2026-12-19: "kleine Teile innerhalb von einem Wandzug als Einzelteile"): Architektenplan mit allem, was die alte Zerlegung
+// in Stücke schlug: Aussenwand 16 und Innenwände 8, Fenster mit Glaslinien an beiden Wandflächen und einer Fensterbank aussen, T-Stösse mitten in einer
+// durchgehenden Wand, ein Wechsel der Dicke entlang einer Linie, ein Pfeiler, ein Kaminblock an der Wand, Küchenzeile, Beschriftung und Masslinie.
+// `shift` verschiebt alles um einen Bruchteil einer Zelle (Wandkanten mitten in den Zellen)
+export function architect(nat = 2, shift = 0) {
+  const W = 1000, H = 800, c = canvas(W, H, nat, 255);
+  const G = 110, F = 236, T = 16, t = 8, D = 50, s = shift;
+  c.rect(100 + s, 100 + s, 900 + s, 700 + s, F);
+  const R = (x0, y0, x1, y1, v = G) => c.rect(x0 + s, y0 + s, x1 + s, y1 + s, v);
+  const L = (x0, y0, x1, y1, w = 1, v = 70) => c.line(x0 + s, y0 + s, x1 + s, y1 + s, w, v);
+  // Aussenwände
+  R(100, 100, 900, 100 + T); R(100, 700 - T, 900, 700); R(100, 100, 100 + T, 700); R(900 - T, 100, 900, 700);
+  // Innenwände: waagrecht durchgehend, senkrechte stossen an (T-Stösse mitten in der Wand)
+  R(116, 400, 884, 400 + t);
+  R(500, 116, 500 + t, 400);
+  R(350, 408, 350 + t, 684);
+  R(680, 408, 680 + t, 550); R(677, 550, 677 + 14, 684); // Dickenwechsel entlang einer Linie
+  // Pfeiler innen an der unteren Aussenwand, Kaminblock in der Ecke
+  R(440, 664, 470, 684); R(508, 360, 548, 400);
+  // Fenster: weisse Lücke, Glaslinien an beiden Wandflächen und in der Mitte, Fensterbank aussen
+  const winH = (a, b, y0, out) => { R(a, y0, b, y0 + T, 255); for (const y of [y0 + 0.5, y0 + T / 2, y0 + T - 0.5]) L(a, y, b, y, 1, 60); L(a - 5, y0 + (out < 0 ? -3 : T + 3), b + 5, y0 + (out < 0 ? -3 : T + 3), 1, 60); };
+  const winV = (a, b, x0, out) => { R(x0, a, x0 + T, b, 255); for (const x of [x0 + 0.5, x0 + T / 2, x0 + T - 0.5]) L(x, a, x, b, 1, 60); L(x0 + (out < 0 ? -3 : T + 3), a - 5, x0 + (out < 0 ? -3 : T + 3), b + 5, 1, 60); };
+  winH(180, 300, 100, -1); winH(620, 760, 100, -1); winH(530, 650, 684, 1); winV(200, 320, 884, 1);
+  // Türen mit Flügel und Bogen
+  const doorH = (y0, th, a, b, up) => { R(a, y0, b, y0 + th, F); const w = b - a, face = up ? y0 : y0 + th, sg = up ? -1 : 1; R(a, Math.min(face, face + sg * w), a + 3, Math.max(face, face + sg * w), D); c.arc(a + s, face + s, w, up ? -Math.PI / 2 : 0, up ? 0 : Math.PI / 2, 1, D); };
+  const doorV = (x0, th, a, b, right) => { R(x0, a, x0 + th, b, F); const w = b - a, face = right ? x0 + th : x0, sg = right ? 1 : -1; R(Math.min(face, face + sg * w), a, Math.max(face, face + sg * w), a + 3, D); c.arc(face + s, a + s, w, right ? 0 : Math.PI / 2, right ? Math.PI / 2 : Math.PI, 1, D); };
+  doorH(400, t, 180, 250, true); doorH(400, t, 560, 630, false); doorV(500, t, 220, 290, true); doorV(350, t, 520, 590, true); doorV(680, t, 450, 520, true);
+  doorV(100, T, 240, 320, true); // Haustür
+  // Küchenzeile an der Wand, Möbel, Beschriftung, Masslinie
+  L(520, 176, 760, 176); L(520, 116, 520, 176); L(760, 116, 760, 176);
+  for (const [x0, y0, x1, y1] of [[150, 470, 260, 640], [730, 470, 860, 560]]) { L(x0, y0, x1, y0); L(x0, y1, x1, y1); L(x0, y0, x0, y1); L(x1, y0, x1, y1); }
+  for (const [x, y] of [[230, 250], [650, 260], [180, 560], [470, 560], [760, 620]]) for (let k = 0; k < 6; k += 1) { L(x + k * 9, y, x + k * 9 + 6, y); L(x + k * 9, y, x + k * 9, y + 12); }
+  L(100, 60, 900, 60); for (const x of [100, 300, 500, 900]) L(x, 54, x, 66);
+  return { img: c.img(), W, H };
+}
+// Ein Plan leicht gedreht und verrauscht (wie `scanned`, mit freiem Winkel): so sieht ein exportiertes oder gescanntes Bild aus
+export function turned(p, deg, noise = 0, seed = 7) {
+  const { img } = p, out = new Uint8Array(img.data.length);
+  const a = (deg * Math.PI) / 180, ca = Math.cos(a), sa = Math.sin(a), cx = img.w / 2, cy = img.h / 2;
+  const rnd = () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
+  const at = (x, y) => (x < 0 || y < 0 || x >= img.w || y >= img.h ? 255 : img.data[y * img.w + x]);
+  for (let y = 0; y < img.h; y += 1) for (let x = 0; x < img.w; x += 1) {
+    const sx = ca * (x - cx) + sa * (y - cy) + cx, sy = -sa * (x - cx) + ca * (y - cy) + cy;
+    const x0 = Math.floor(sx), y0 = Math.floor(sy), fx = sx - x0, fy = sy - y0;
+    const v = at(x0, y0) * (1 - fx) * (1 - fy) + at(x0 + 1, y0) * fx * (1 - fy) + at(x0, y0 + 1) * (1 - fx) * fy + at(x0 + 1, y0 + 1) * fx * fy + (rnd() - 0.5) * noise;
+    out[y * img.w + x] = Math.max(0, Math.min(255, Math.round(v)));
+  }
+  return { ...p, img: { ...img, data: out } };
+}
+

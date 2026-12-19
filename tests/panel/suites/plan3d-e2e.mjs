@@ -907,6 +907,95 @@ const kinds = (m) => m.openings.map((o) => o.kind).sort().join(",");
   check("Kern Herkunft: jeder Wandquader nennt sein Wandstück oder seine gezeichnete Wand, auch nach dem Aufschneiden", bx.filter((b) => b[8]?.p === 0).length === 2 && bx.filter((b) => b[8]?.p === 1).length === 1 && bx.filter((b) => b[8]?.w === 0).length === 1 && bx.filter((b) => b[6] === "wall" && b[4] === 0).every((b) => b[8]), J(bx.map((b) => b[8] || null)));
 }
 
+// ----- Kern 2.36 (Wunsch des Nutzers 2026-12-19: "immer wieder kleine Teile innerhalb von einem Wandzug als Einzelteile", "höher als andere", "Problem
+// beim Einsetzen von Fenstern"): Erkennung 2 findet gerade Wandzüge; Öffnungen sind Abschnitte ihres Zugs; die alte Erkennung bleibt Bit für Bit -----
+{
+  const gridOf = (p) => wallGrid(p.img, p.W, p.H);
+  const two = (p) => M.detectModel(gridOf(p), M.M3, 2);
+  const arch = P.architect(2), A1 = M.detectModel(gridOf(arch)), A = two(arch);
+  const rect = (q) => [q.x0, q.y0, q.x1, q.y1].join();
+  const at = (m, x, y) => m.pieces.findIndex((q) => x >= q.x0 && x <= q.x1 && y >= q.y0 && y <= q.y1);
+  const inBox = (q, b) => Math.max(0, Math.min(q.x1, b[2]) - Math.max(q.x0, b[0])) * Math.max(0, Math.min(q.y1, b[3]) - Math.max(q.y0, b[1]));
+  const count = (m, b) => m.pieces.filter((q) => inBox(q, b) > 0).length;
+  const slivers = (m) => m.pieces.filter((q) => Math.min(q.x1 - q.x0, q.y1 - q.y0) <= 2 && Math.max(q.x1 - q.x0, q.y1 - q.y0) > 50).length;
+  const overlap = (m) => m.openings.reduce((s, o) => s + m.pieces.reduce((t, q) => t + inBox(q, [o.x0, o.y0, o.x1, o.y1]), 0), 0);
+  check("Kern 2.36: ohne Angabe rechnet detectModel wie bisher (kein `det`, keine Züge an den Stücken), mit 2 die neue Erkennung", A1.det === undefined && A1.pieces.every((q) => !("run" in q)) && J(A1) === J(M.detectModel(gridOf(arch), M.M3, 1)) && A.det === 2);
+  check("Kern 2.36 Architektenplan: die Aussenwand oben ist zwischen ihren Fenstern je ein Stück in voller Dicke (alt: Streifen und Stücke übereinander)",
+    rect(A.pieces[at(A, 140, 108)]) === "100,100,180,116" && rect(A.pieces[at(A, 460, 108)]) === "300,100,620,116" && rect(A.pieces[at(A, 830, 108)]) === "760,100,900,116" && count(A, [300, 100, 620, 116]) === 1 && count(A1, [300, 100, 620, 116]) > 1, J([count(A, [300, 100, 620, 116]), count(A1, [300, 100, 620, 116])]));
+  check("Kern 2.36: kein hauchdünner Streifen der Wand entlang und kein Stück in einer Öffnung (alt: beides, Glaslinien standen als Wand im Fenster)", slivers(A) === 0 && overlap(A) === 0 && slivers(A1) >= 3 && overlap(A1) > 0, J([slivers(A), overlap(A), slivers(A1), overlap(A1)]));
+  check("Kern 2.36 T-Stoss: die durchgehende Wand bleibt ein Stück (Innenwand mit anstossender Wand und Kaminblock; Aussenwand links, an die die Innenwand stösst), die anstossende beginnt an ihrer Seite",
+    rect(A.pieces[at(A, 400, 404)]) === "250,400,560,408" && rect(A.pieces[at(A, 108, 500)]) === "100,320,116,684" && rect(A.pieces[at(A, 354, 450)]) === "350,408,358,520" && count(A1, [100, 320, 116, 684]) >= 2, J(A.pieces.map(rect)));
+  check("Kern 2.36: ein Pfeiler und ein Kaminblock an der Wand sind eigene Stücke, die Wand läuft darunter durch", rect(A.pieces[at(A, 455, 670)]) === "440,664,470,684" && rect(A.pieces[at(A, 528, 380)]) === "508,360,548,400");
+  check("Kern 2.36: ein bleibender Wechsel der Dicke entlang einer Linie bricht den Zug (zwei Stücke, je eigene Dicke)", rect(A.pieces[at(A, 684, 535)]) === "680,520,688,550" && rect(A.pieces[at(A, 684, 600)]) === "676,550,692,684");
+  const ks = (m) => m.openings.map((o) => o.kind).sort().join();
+  check("Kern 2.36: dieselben Öffnungen wie die alte Erkennung (Zahl, Art, Massstab), jede enthält die Mitte der alten", A.openings.length === 10 && ks(A) === ks(A1) && A.mpu === A1.mpu
+    && A1.openings.every((o) => A.openings.some((q) => q.kind === o.kind && (o.x0 + o.x1) / 2 >= q.x0 && (o.x0 + o.x1) / 2 <= q.x1 && (o.y0 + o.y1) / 2 >= q.y0 && (o.y0 + o.y1) / 2 <= q.y1)), ks(A));
+  const cross = (q, h) => (h ? [q.y0, q.y1] : [q.x0, q.x1]).join();
+  check("Kern 2.36: jede Öffnung ist so tief wie ihre Wand und nennt die Stücke an ihren Enden (derselbe Zug, derselbe Querschnitt)", A.openings.every((o) => o.run >= 0 && o.sides.every((i) => i >= 0 && A.pieces[i].run === o.run && cross(A.pieces[i], o.horiz) === cross(o, o.horiz)))
+    && rect(A.openings.find((o) => o.x0 === 180 && o.horiz)) === "180,100,300,116" && rect(A1.openings.find((o) => o.x0 === 180 && o.horiz)) === "180,102,300,114", J(A.openings.map((o) => [rect(o), o.run, o.sides])));
+  // "Höher als andere": die Aussenwand oben mit ihrem ganzen Zug auf 1 m
+  const top = at(A, 460, 108), u = 1 / A.mpu;
+  const low = M.applyFixes(A, { heights: M.setHeight([], A, top, true, 100) });
+  const foot = (bx, b) => bx.filter((x) => ["wall", "glass", "frame"].includes(x[6]) && inBox({ x0: x[0], y0: x[1], x1: x[2], y1: x[3] }, b) > 0);
+  const tops = (bx, b) => Math.max(0, ...foot(bx, b).map((x) => x[5]));
+  const top1 = at(A1, 460, 108), low1 = M.applyFixes(A1, { heights: M.setHeight([], A1, top1, true, 100) });
+  check("Kern 2.36 Zug: \"Ganzer Zug\" meint die ganze gerade Wand, auch links und rechts ihrer Fenster", J(M.chainOf(A, top).slice().sort((a, b) => a - b)) === J([at(A, 140, 108), top, at(A, 830, 108)].sort((a, b) => a - b)));
+  check("Kern 2.36 Höhe: eine niedrige Wand ist über ihre ganze Länge niedrig, auch Brüstung, Glas und Rahmen ihrer Fenster; kein Sturz steht mehr bis zur Decke (alt: ja)",
+    Math.abs(tops(M.boxes(low, 250), [100, 100, 900, 116]) - u) < 1e-6 && tops(M.boxes(low1, 250), [100, 100, 900, 116]) > 2 * u, J([tops(M.boxes(low, 250), [100, 100, 900, 116]) / u, tops(M.boxes(low1, 250), [100, 100, 900, 116]) / u]));
+  const tall = M.boxes(M.applyFixes(A, {}), 250);
+  check("Kern 2.36 Höhe: ohne eigene Höhe steht alles wie bisher (Sturz bis zur Decke, Brüstung 0,9 m, Glas bis zum Sturz)", Math.abs(tops(tall, [180, 100, 300, 116]) - 2.5 * u) < 1e-6 && tall.some((x) => x[6] === "glass" && x[0] === 180 && Math.abs(x[4] - 0.9 * u) < 1e-6 && Math.abs(x[5] - 2.05 * u) < 1e-6));
+  const gone = M.applyFixes(A, { hide: M.chainOf(A, top).reduce((h, i) => M.toggleHide(h, A, i), []) });
+  check("Kern 2.36: ist die Wand ausgeblendet, zeichnet auch ihr Fenster nichts (kein Glas, kein Rahmen, kein Sturz in der Luft)", foot(M.boxes(gone, 250), [100, 100, 900, 116]).length === 0 && foot(M.boxes(gone, 250), [100, 320, 116, 684]).length > 0);
+  const hand = M.applyFixes(A, { heights: M.setHeight([], A, top, false, 100), ops: [[400, 100, 460, 116, "window"]] });
+  check("Kern 2.36: auch ein von Hand eingesetztes Fenster folgt der Höhe seiner Wand", Math.abs(tops(M.boxes(hand, 250), [400, 100, 460, 116]) - u) < 1e-6 && tops(M.boxes(M.applyFixes(A, { ops: [[400, 100, 460, 116, "window"]] }), 250), [400, 100, 460, 116]) > 2 * u);
+  // Andere Pläne
+  const U = two(P.userDoors(2)), U1 = model("userDoors");
+  check("Kern 2.36 Plan wie beim Nutzer: jede Wand ein Stück (13 statt 24), Fenster so tief wie die Wand (12), keine Streifen, dieselben Öffnungen", U.pieces.length === 13 && U1.pieces.length === 24 && slivers(U) === 0 && overlap(U) === 0 && ks(U) === ks(U1)
+    && U.openings.filter((o) => o.kind === "window").every((o) => Math.min(o.x1 - o.x0, o.y1 - o.y0) === 12), J([U.pieces.length, U1.pieces.length, slivers(U), ks(U)]));
+  const D = two(P.cadDouble(2));
+  check("Kern 2.36 Doppellinien: Wände in voller Dicke, jedes Fenster so tief wie die Wand, keine Streifen", D.pieces.length <= 20 && slivers(D.pieces.length ? { pieces: D.pieces.filter((q) => q.run >= 0) } : D) === 0 && D.openings.filter((o) => o.kind === "window").length === 5 && D.openings.filter((o) => o.kind === "window").every((o) => Math.min(o.x1 - o.x0, o.y1 - o.y0) >= 14), J(D.openings.map(rect)));
+  const G = two(P.garden(2)), G1 = model("garden");
+  check("Kern 2.36 Gebüsch: eine gebogene Linie bleibt in Stufen, aber in weniger Stücken; der Streifen unter dem Bogen ist keine Öffnung mehr", G.openings.length === 0 && G1.openings.length === 1 && G.pieces.length < 0.6 * G1.pieces.length && G.pieces.length > 10, J([G.pieces.length, G1.pieces.length]));
+  // Leicht gedreht und verrauscht: dieselben Öffnungen, wenige Stücke
+  for (const deg of [0.3, -0.3]) {
+    const T = two(P.turned(arch, deg, 20, 7)), T1 = M.detectModel(gridOf(P.turned(arch, deg, 20, 7)));
+    check(`Kern 2.36 um ${deg}° gedreht und verrauscht: dieselben zehn Öffnungen (alt: Streifen als "Fenster" dazu), kein Stück in einer Öffnung, viel weniger Stücke`, ks(T) === ks(A) && overlap(T) === 0 && T1.openings.length > 10 && T.pieces.length <= 0.5 * T1.pieces.length, J([ks(T), T.pieces.length, T1.pieces.length, T1.openings.length]));
+  }
+  for (const nat of [1, 3]) {
+    const N = two(P.architect(nat, nat === 3 ? 0.4 : 0));
+    check(`Kern 2.36 Bild in Auflösung ${nat}: dieselben Stücke und Öffnungen`, N.pieces.length === A.pieces.length && ks(N) === ks(A) && slivers(N) === 0 && overlap(N) === 0, J([N.pieces.length, ks(N)]));
+  }
+  // Umstellen (upgradeFix): Korrekturen wie ein Nutzer auf der alten Erkennung
+  const i0 = A1.pieces.findIndex((q) => rect(q) === "100,100,900,102"), i22 = at(A1, 354, 640), i14 = at(A1, 300, 694), i26 = A1.pieces.findIndex((q) => rect(q) === "548,400,560,408"), i19 = at(A1, 108, 360);
+  const w0 = A1.openings.find((o) => o.x0 === 180 && o.horiz), d3 = A1.openings.find((o) => o.kind === "door" && o.x0 === 500), w9 = A1.openings.find((o) => o.x0 === 530 && o.y0 > 600);
+  let fix = { on: true, h: 260, cam: { az: 30, tilt: 50, zoom: 100 }, ops: [[300, 300, 360, 340, "sofa"]], walls: [[200, 600, 300, 600, 8, 120]], scale: [100, 50, 900, 50, 960], areas: [[700, 440, 880, 580]] };
+  fix.hide = [i0, i22, i26].reduce((h, i) => M.toggleHide(h, A1, i), []);
+  fix.heights = M.setHeight(M.setHeight([], A1, i14, false, 100), A1, i19, false, 150);
+  fix.kinds = M.setKind([], w0, "wall", A1.openings);
+  // Umdrehen und Verknüpfung stehen an einem Punkt neben der Mitte der alten Öffnung: sie müssen an die Mitte der neuen gehen
+  fix.flips = [[d3.x0 + 2, d3.y0 + 6, 3]];
+  fix.links = [["binary_sensor.kueche_fenster", w9.x0 + 6, w9.y0 + 2]];
+  const up = M.upgradeFix(A1, A, fix);
+  const n = up.model;
+  check("Kern 2.36 Umstellen: Einstellungen, Möbel, gezeichnete Wände, Massstab und Bereiche bleiben, wie sie sind; das Modell trägt det 2", n.det === 2 && n.on === true && n.h === 260 && J(n.cam) === J(fix.cam) && J(n.ops) === J(fix.ops) && J(n.walls) === J(fix.walls) && J(n.scale) === J(fix.scale) && J(n.areas) === J(fix.areas) && !("det" in fix), J(n));
+  check("Kern 2.36 Umstellen: ein ganz ausgeblendetes Wandstück bleibt ausgeblendet, ein ausgeblendeter Teil einer jetzt längeren Wand wird genau dort ausgeschnitten, ein Streifen fällt weg",
+    J(n.hide) === J([[354, 637]]) && J(n.cuts) === J([[548, 400, 560, 408]]), J([n.hide, n.cuts]));
+  check("Kern 2.36 Umstellen: die Höhe geht an die Wand, deren Mehrheit sie hatte; eine Minderheit fällt weg und wird gezählt", J(n.heights) === J([[315, 692, 100]]) && up.lost === 1, J([n.heights, up.lost]));
+  check("Kern 2.36 Umstellen: Art, Umdrehen und Verknüpfung gehen an die neue Öffnung", J(n.kinds) === J([[240, 108, "wall"]]) && J(n.flips) === J([[504, 255, 3]]) && J(n.links) === J([["binary_sensor.kueche_fenster", 590, 692]]), J([n.kinds, n.flips, n.links]));
+  const F2 = M.applyFixes(A, n), naive = M.applyFixes(A, { ...fix, det: 2 });
+  const b2 = M.boxes(F2, 260), u2 = 1 / F2.mpu;
+  check("Kern 2.36 Umstellen: von oben gesehen wie vorher: die ausgeblendete Wand fehlt, der ausgeschnittene Teil fehlt und daneben steht die Wand, die Aussenwand oben steht (ohne Umrechnen wäre sie mit ihrem Streifen ausgeblendet)",
+    foot(b2, [351, 592, 357, 682]).length === 0 && foot(b2, [550, 401, 558, 407]).length === 0 && tops(b2, [520, 401, 540, 407]) > 2 * u2 && tops(b2, [310, 101, 610, 115]) > 2 * u2
+    && F2.pieces[at(A, 460, 108)].hidden === false && naive.pieces[at(A, 460, 108)].hidden === true, J([F2.pieces[at(A, 460, 108)].hidden, naive.pieces[at(A, 460, 108)].hidden]));
+  const b1 = M.boxes(M.applyFixes(A1, fix), 260);
+  check("Kern 2.36 Umstellen: die niedrige Aussenwand unten ist über ihre ganze Tiefe 1 m (alt blieb ihr Streifen an der Wandfläche in voller Höhe stehen)", Math.abs(tops(b2, [110, 685, 520, 699]) - u2) < 1e-6 && tops(b1, [110, 685, 520, 699]) > 2 * u2);
+  check("Kern 2.36 Umstellen: das zur Wand gemachte Fenster ist Wand in voller Tiefe, die Tür ist umgedreht, der Sensor hängt am Fenster unten", F2.openings.find((o) => o.x0 === 180 && o.horiz).kind === "wall" && F2.openings.find((o) => o.kind === "door" && o.x0 === 500).flip === 3
+    && M.linkMap(F2, [{ e: "binary_sensor.kueche_fenster", x: 100, y: 100 }], n.links).get("binary_sensor.kueche_fenster") === F2.openings.findIndex((o) => o.x0 === 530 && o.y0 > 600), J(F2.openings.map((o) => [o.kind, o.flip])));
+  const none = M.upgradeFix(A1, A, { on: true });
+  check("Kern 2.36 Umstellen: ein Modell ohne Korrekturen bekommt nur det 2, nichts fällt weg; die Grenze je Liste gilt", J(none.model) === J({ on: true, det: 2 }) && none.lost === 0 && M.upgradeFix(A1, A, { on: true, cuts: Array.from({ length: 6 }, (_, k) => [k, 0, k + 1, 1]) }, 4).model.cuts.length === 4);
+  check("Kern 2.36: FIX_KEYS und KEEP_KEYS: `det` ist eine Einstellung (\"Neu erkennen\" löscht sie nicht)", M.KEEP_KEYS.includes("det") && !M.FIX_KEYS.includes("det"));
+}
+
 // ----- Teil 2 und 3: Ansicht und Editor im Nachbau -----
 const browser = await launch(["--enable-unsafe-swiftshader"]);
 for (const mobile of [false, true]) {
@@ -1154,6 +1243,33 @@ for (const mobile of [false, true]) {
   await s.waitFor("return !!r.querySelector('[data-pe=m3-on].on')", 4000);
   const b2 = await bdg();
   check(`${tag}: Editor: ohne 3D-Modell trägt der Reiter kein Abzeichen, mit Modell wieder`, (b0.content === "none" || b0.content === "normal") && b2.content === '"3D"' && (await s.ev("return r.host.planEdit.undoStack.length")) === stack0, J([b0.content, b2.content]));
+  // 2.36.0 (Wunsch des Nutzers 2026-12-19): ein Modell aus einer früheren Version rechnet mit der alten Erkennung; das Kapitel bietet "Umstellen" an.
+  // Der Knopf geht, sobald auch das neue Modell gerechnet ist; er rechnet die Korrekturen um (ein Schritt für "Rückgängig"), gespeichert wird nichts
+  const upgReady = await s.waitFor("return r.querySelector('#ag-planedit [data-pe=m3-upgrade]')?.disabled === false", 12000);
+  const upg0 = await s.ev(`const pe=r.host.planEdit, p=r.host.plan, f=pe.floor(); const n=r.querySelector('#ag-planedit [data-pe-part=m3-upg]'), b=r.querySelector('#ag-planedit [data-pe=m3-upgrade]'), c=r.querySelector('#ag-planedit [data-pe-part=model3d] .ag-card');
+    const R=(e)=>e.getBoundingClientRect(); return { det: f.model.det ?? null, n: p.geo(f).pieces.length, det0: p.geo(f).det ?? null, undo: pe.undoStack.length, text: n?.textContent.trim().slice(0, 28), fits: !!n && R(n).left >= R(c).left - 1 && R(n).right <= R(c).right + 1 && R(b).right <= R(n).right + 1 && R(b).left >= R(n).left - 1 && R(b).height >= 36,
+      above: !!n && R(n).bottom <= R(r.querySelector('#ag-planedit [data-pe=m3-open]')).top + 1, wide: R(b).width, noteW: R(n).width }`);
+  check(`${tag}: Editor: ein Modell aus einer früheren Version zeigt "Bessere Erkennung verfügbar" mit dem Knopf "Umstellen" über "Neu erkennen" und "Bearbeiten", in der Karte${mobile ? ", am Handy der Knopf unter dem Text über die ganze Breite" : ""}`,
+    upgReady && upg0.det === null && upg0.det0 === null && upg0.text.startsWith("Bessere Erkennung verfügbar") && upg0.fits && upg0.above && (!mobile || upg0.wide >= upg0.noteW - 30), J(upg0));
+  await s.tap('[data-pe="m3-upgrade"]');
+  await s.waitFor("const pe=r.host.planEdit, f=pe.floor(); return f.model?.det === 2 && r.host.plan.geoState(f) === 'ready' && !r.querySelector('#ag-planedit [data-pe-part=m3-upg]')", 8000);
+  const upg1 = await s.ev(`const pe=r.host.planEdit, p=r.host.plan, f=pe.floor(), g=p.geo(f); return { det: f.model.det, model: f.model, n: g?.pieces.length, det2: g?.det, runs: g?.pieces.filter((q) => q.run >= 0).length, undo: pe.undoStack.length, note: !!r.querySelector('#ag-planedit [data-pe-part=m3-upg]'),
+    toast: r.querySelector('.ag-toast')?.textContent || '', canvas: !!r.querySelector('#ag-planedit [data-pe-m3prev] canvas'), dirty: pe.dirty?.() ?? null }`);
+  check(`${tag}: "Umstellen": das Modell trägt det 2 und rechnet mit der neuen Erkennung (weniger Stücke, gerade Züge), ein Schritt für "Rückgängig", der Hinweis ist weg, eine Meldung sagt es`,
+    upg1.det === 2 && upg1.det2 === 2 && upg1.n < upg0.n && upg1.runs >= 4 && upg1.undo === upg0.undo + 1 && !upg1.note && /neue Erkennung umgestellt/.test(upg1.toast) && upg1.canvas && J(upg1.model) === J({ on: true, det: 2 }), J([upg0.n, upg1]));
+  await s.ev("const pe=r.host.planEdit; pe.undo(); pe.redoStack.length = 0; return 1");
+  check(`${tag}: "Rückgängig" führt zurück zur alten Erkennung, der Hinweis steht wieder da`, await s.waitFor("const pe=r.host.planEdit, f=pe.floor(); return f.model.det === undefined && !!r.querySelector('#ag-planedit [data-pe-part=m3-upg]') && r.host.plan.geo(f)?.det === undefined", 6000)
+    && (await s.ev("return r.host.planEdit.undoStack.length")) === upg0.undo);
+  // Ein neu erstelltes Modell (Schalter aus und wieder an, ohne Korrekturen) rechnet gleich mit der neuen Erkennung; aus nimmt die Angabe wieder weg
+  await s.tap('[data-pe="m3-on"]');
+  await s.waitFor("return !r.querySelector('[data-pe=m3-on].on')", 4000);
+  const offModel = await s.ev("return r.host.planEdit.floor().model ?? null");
+  await s.tap('[data-pe="m3-on"]');
+  await s.waitFor("return !!r.querySelector('[data-pe=m3-on].on')", 4000);
+  const onModel = await s.ev("return r.host.planEdit.floor().model ?? null");
+  check(`${tag}: ein neu erstelltes Modell rechnet mit der neuen Erkennung (det 2), kein Hinweis; ausgeschaltet bleibt nichts zurück`, offModel === null && J(onModel) === J({ on: true, det: 2 }) && !(await s.ev("return !!r.querySelector('#ag-planedit [data-pe-part=m3-upg]')")), J([offModel, onModel]));
+  await s.ev("const pe=r.host.planEdit; pe.undo(); pe.undo(); pe.redoStack.length = 0; return 1");
+  await s.waitFor("const f=r.host.planEdit.floor(); return f.model?.on === true && f.model.det === undefined && r.host.plan.geoState(f) === 'ready'", 6000);
   // P3D-11 im Editor: verknüpfen die Programme der Vorschau nicht, zeigt das Kapitel den Hinweis statt einer leeren Fläche, 3D ist nicht wählbar
   const edBroken = await s.ev(`const pe=r.host.planEdit; const P=WebGLRenderingContext.prototype; const keep=P.getProgramParameter;
     P.getProgramParameter=function(p, n){ return n===this.LINK_STATUS ? false : keep.call(this, p, n); };

@@ -2099,6 +2099,26 @@ def test_the_block_is_the_same_in_the_panel_and_on_the_server_review_2026_12_14(
     assert pl.MODEL_PIECE_H[0] <= pl.MODEL_BLOCK_CM <= pl.MODEL_PIECE_H[1]
 
 
+def test_2_36_the_detection_version_is_stored_only_as_2() -> None:
+    """2.36.0 (Wunsch des Nutzers 2026-12-19: Wände als durchgehende Züge): `det` 2 heisst, das Panel rechnet mit der neuen Zerlegung. Ohne Angabe gilt
+    die alte (die Korrekturen eines gespeicherten Modells sind Punkte auf ihren Stücken); nur 2 wird gespeichert."""
+    model = {"on": True, "det": 2, "hide": [[620, 220]], "heights": [[690, 400, 100]]}
+    got = pl.validate_floors([floor(model=model)], {})
+    assert got[0]["model"] == model and pl.validate_floors(got, {}) == got, "die gespeicherte Form ist stabil"
+    assert pl.validate_floors([floor(model={"on": True, "det": 2})], {})[0]["model"] == {"on": True, "det": 2}
+    assert pl.validate_floors([floor(model={"on": False, "det": 2})], {})[0]["model"] == {"on": False, "det": 2}
+    assert "det" not in pl.validate_floors([floor(model={"on": True, "hide": [[620, 220]]})], {})[0]["model"], "ohne Angabe bleibt es die alte Erkennung"
+    assert pl.MODEL_DET == 2 and "det" in pl.MODEL_KEYS
+
+
+@pytest.mark.parametrize("det", [1, 0, 3, -2, True, False, "2", 2.0, None, [2], {"v": 2}], ids=str)
+def test_2_36_any_other_detection_version_is_refused(det) -> None:
+    """Nur die ganze Zahl 2: kein Wahrheitswert, kein Text, keine Kommazahl, keine alte oder künftige Nummer."""
+    with pytest.raises(pl.PlanError) as err:
+        pl.validate_floors([floor(model={"on": True, "det": det})], {})
+    assert err.value.code == "invalid_plan"
+
+
 def test_redetect_drops_exactly_the_corrections_and_keeps_the_settings() -> None:
     """2.21.0 (Wunsch des Nutzers 2026-12-16): "Neu erkennen" löscht die Korrekturen (`FIX_KEYS`) und lässt die Einstellungen (`KEEP_KEYS`).
     Zusammen sind es genau die Felder des Servers: ein neues Feld muss sich für eine der beiden Listen entscheiden."""
@@ -2112,7 +2132,8 @@ def test_redetect_drops_exactly_the_corrections_and_keeps_the_settings() -> None
     fix, keep = keys("FIX_KEYS"), keys("KEEP_KEYS")
     assert not set(fix) & set(keep)
     assert set(fix) | set(keep) == pl.MODEL_KEYS
-    assert {"on", "h", "crop", "cam", "std"} == set(keep)
+    # "det" (2.36.0) ist eine Einstellung: "Neu erkennen" setzt sie im Editor ausdrücklich auf 2
+    assert {"on", "h", "crop", "cam", "std", "det"} == set(keep)
 
 
 def test_stairs_of_2_22_are_kept_but_only_as_manual_openings() -> None:

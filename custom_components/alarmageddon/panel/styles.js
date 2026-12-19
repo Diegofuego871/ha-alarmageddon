@@ -3131,6 +3131,12 @@ dialog.ag-dlg#ag-plmark { width: min(560px, calc(100vw - 24px)); }
 .ag-pl-m3legend i.g { background: var(--ag-primary); outline: 1.5px solid #01579b; outline-offset: -1.5px; }
 /* Fenster "3D-Modell bearbeiten" (2.3.0, Mockup plan-3d-v2, Variante A): am Computer Werkzeuge, Karte, Seitenleiste; am Handy Vollbild, Werkzeuge unten */
 .ag-p3-open { display: grid; gap: 6px; margin-top: 12px; }
+/* Hinweis "Bessere Erkennung verfügbar" (2.36.0): Text und Knopf "Umstellen"; am Handy steht der Knopf unter dem Text über die ganze Breite */
+.ag-pl-note.ag-p3-upg { margin-top: 12px; align-items: center; }
+.ag-pl-note.ag-p3-upg > .ag-btn { border-radius: 12px; }
+:host([narrow]) .ag-pl-note.ag-p3-upg { flex-wrap: wrap; }
+:host([narrow]) .ag-pl-note.ag-p3-upg > span { flex: 1 1 0; min-width: 0; }
+:host([narrow]) .ag-pl-note.ag-p3-upg > .ag-btn { flex: 1 1 100%; margin-left: 0; justify-content: center; min-height: 44px; }
 .ag-p3-open .ag-btn { justify-content: center; border-radius: 12px; }
 /* "3D-Modell bearbeiten" (2.12.1, Wunsch des Nutzers 2026-12-12): halb so breit, nie schmaler als sein Text; seit 2.17.1 rechtsbündig (Wunsch des Nutzers 2026-12-14) */
 .ag-p3-open .ag-p3-openbtn { justify-self: end; width: 50%; min-width: max-content; } /* am Handy mit kurzem Text, damit er in die Hälfte passt */

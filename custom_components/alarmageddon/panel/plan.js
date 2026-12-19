@@ -1633,12 +1633,13 @@ export class PlanUi {
   // Modell aus dem Planbild (im Browser gerechnet, je Bild und Höhe einmal); null, solange es lädt oder wenn es nicht geht
   // Je Bild, Höhe und "Auch dünne Linien" (2.3.0) ein eigenes Modell
   _geoKey(floor) {
-    return `${floor.image}|${floor.h}|${floor.model?.thin ? 1 : 0}|${(PlanUi.crop3d(floor) || []).join(",")}`;
+    // ... und je Erkennung (2.36.0: `det` 2 sind die geraden Wandzüge, ohne Angabe die alte Zerlegung, bis der Nutzer umstellt)
+    return `${floor.image}|${floor.h}|${floor.model?.thin ? 1 : 0}|${(PlanUi.crop3d(floor) || []).join(",")}|${floor.model?.det === 2 ? 2 : 1}`;
   }
 
   // Erkennung im Hintergrund (2.12.0): das Modell, null (nichts erkannt) oder undefined (kein Worker, Fehler oder keine Antwort in WORKER_MS:
   // der Aufrufer rechnet dann selbst). Ein Worker für alle Stockwerke; nach einem Ausfall wird er nicht mehr versucht
-  _detectInWorker(gray, H, thin, crop) {
+  _detectInWorker(gray, H, thin, crop, det) {
     if (this._noWorker || typeof Worker !== "function") return Promise.resolve(undefined);
     return new Promise((done) => {
       let w = this._worker;
@@ -1669,7 +1670,7 @@ export class PlanUi {
         this._workerJobs.set(id, (model) => { clearTimeout(timer); done(model); });
         // Eine Kopie der Zahlen geht hinüber: das Graubild bleibt hier für den Rückfall ganz
         const data = new Uint8Array(gray.data);
-        w.postMessage({ id, gray: { ...gray, data }, W: 1000, H, thin, crop }, [data.buffer]);
+        w.postMessage({ id, gray: { ...gray, data }, W: 1000, H, thin, crop, det }, [data.buffer]);
       } catch {
         fail();
         done(undefined);
@@ -1682,6 +1683,7 @@ export class PlanUi {
     const key = this._geoKey(floor);
     const thin = Boolean(floor.model?.thin);
     const crop = PlanUi.crop3d(floor);
+    const det = floor.model?.det === 2 ? 2 : 1;
     const g = this._geos.get(key);
     if (g) return g.state === "ready" ? g.model : null;
     const url = this.img(floor.image);
@@ -1692,11 +1694,11 @@ export class PlanUi {
         const { grayOf } = await import(`./planalign.js${V}`);
         // Das Graubild liest der Hauptthread (nur er hat das Planbild), gerechnet wird im Hintergrund (2.12.0); fällt der Worker aus, hier
         const gray = await grayOf(url, 1000, floor.h);
-        let model = await this._detectInWorker(gray, floor.h, thin, crop);
+        let model = await this._detectInWorker(gray, floor.h, thin, crop, det);
         if (model === undefined) {
           const { wallGrid, ROOMS } = await import(`./planrooms.js${V}`);
           const img = this.p3.cropGray(gray, crop); // Zuschnitt (2.6.0): ausserhalb wird nichts erkannt
-          model = this.p3.detectModel(wallGrid(img, 1000, floor.h, thin ? { ...ROOMS, LONG: this.p3.M3.THIN_LONG } : ROOMS));
+          model = this.p3.detectModel(wallGrid(img, 1000, floor.h, thin ? { ...ROOMS, LONG: this.p3.M3.THIN_LONG } : ROOMS), this.p3.M3, det);
           this._geoVia = "main";
         } else this._geoVia = "worker";
         this._geos.set(key, model && model.pieces.length ? { state: "ready", model } : { state: "error" });

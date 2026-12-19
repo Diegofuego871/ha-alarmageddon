@@ -7,7 +7,22 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.36.0] - 2026-12-19
+
+### Added
+
+- **3D model: new detection with continuous walls** (wish of the user: "small parts inside a wall run are suddenly detected as single parts, are higher than others, or cause trouble when inserting windows"): the detection of the 3D model was rebuilt. It first looks for straight wall runs, through their doors and windows, and gives every run one cross-section. A wall is now one piece between its openings; breaks remain only at corners, where a wall ends at another one, and where the thickness really changes. A wall that another wall meets in a T stays one piece. Pillars and a chimney block on a wall are pieces of their own, the wall runs on below them.
+- **Windows as deep as their wall** (wish of the user): an opening is a section of its wall run and exactly as deep as the wall. Glass lines and the line of a window sill no longer stand in the window as paper-thin walls of full height, so a window in 3D is a window and no longer walled up.
+- **Lintel, parapet, glass and frame follow the height of their wall** (report of the user: "higher than others"): in a wall with its own height nothing stands up to the ceiling any more above a door or window; an opening turned into a wall is as high as its wall, and so is a window set by hand. If the wall is hidden, its window draws nothing either. "Whole run" now means the whole straight wall, also to the left and right of its doors and windows.
+- **"Switch" for existing models**: a model from an earlier version keeps the old detection, because its corrections are points on the old pieces. The chapter "3D model" in the plan editor shows "Better detection available" with the button "Switch": it converts the corrections (one step for "Undo", saved only with "Save"). Furniture, openings and walls set by hand, cut-outs, scale, areas and settings stay; kind, flip and link of an opening move to the new opening; a fully hidden piece stays hidden, a hidden part of a now longer wall is cut out exactly there; a height goes to the wall whose larger part had it. A message says how many corrections no longer fitted. A new model and "Detect again" use the new detection right away.
+
+### Changed
+
+- **Slightly rotated or scanned plan images**: the old detection took paper-thin strips along a wall for windows or passages and split walls into many steps; the new one keeps the real openings (a strip without a real gap through the wall is wall) and needs far fewer pieces. A curved line (a hedge) still consists of steps, in about half as many pieces.
+
 ## [2.35.0] - 2026-12-19
+
+Not released; included in 2.36.0.
 
 ### Added
 
@@ -4627,7 +4642,7 @@ First pre-release: the alarm core with Apple HomeKit support. The graphical setu
 - **Restart:** state, delays and alarm continue after a restart or when the options change. An entry delay that ran out during the restart becomes an alarm. A sensor that comes back from "unavailable" as open does not trigger.
 - **Languages:** English and German.
 
-[2.35.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.35.0
+[2.36.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.36.0
 [2.34.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.34.0
 [2.33.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.33.0
 [2.32.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.32.0

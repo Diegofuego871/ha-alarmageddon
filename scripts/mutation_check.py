@@ -2094,6 +2094,13 @@ MUTATIONS = [
      "MODEL_FLIP_MAX = 23 ", "MODEL_FLIP_MAX = 31 ", 'tests/test_plans.py -k "2_34"'),
     ("Plan 3D 2.34.0: umgedreht erlaubt nur noch die Bits 1 bis 7 (ein Türblatt lässt sich nicht speichern)", "plans.py",
      "MODEL_FLIP_MAX = 23 ", "MODEL_FLIP_MAX = 7 ", 'tests/test_plans.py -k "2_34"'),
+    # Erkennung 2 (2.36.0)
+    ("Plan 3D 2.36.0: die Erkennung nimmt jede ganze Zahl an", "plans.py",
+     '    if has_det and (not _int(raw["det"]) or raw["det"] != MODEL_DET):', '    if has_det and not _int(raw["det"]):', 'tests/test_plans.py -k "2_36"'),
+    ("Plan 3D 2.36.0: die Erkennung nimmt auch Wahrheitswerte, Text und Kommazahlen an", "plans.py",
+     '    if has_det and (not _int(raw["det"]) or raw["det"] != MODEL_DET):', '    if has_det and raw["det"] != MODEL_DET:', 'tests/test_plans.py -k "2_36"'),
+    ("Plan 3D 2.36.0: die Erkennung wird nicht gespeichert", "plans.py",
+     '    if has_det:\n        model["det"] = MODEL_DET', '    if False:\n        model["det"] = MODEL_DET', 'tests/test_plans.py -k "2_36"'),
     ("Plan 3D 2.9.0: eine gesetzte Öffnung darf ohne Fläche sein", "plans.py",
      "    if item[2] - item[0] < MODEL_OP_MIN or item[3] - item[1] < MODEL_OP_MIN:", "    if False:", 'tests/test_plans.py -k "2_9"'),
     ("Plan 3D 2.9.0: Umdrehen nimmt jede Zahl an", "plans.py",

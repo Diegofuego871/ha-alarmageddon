@@ -7,7 +7,22 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [2.36.0] - 2026-12-19
+
+### Hinzugefügt
+
+- **3D-Modell: neue Erkennung mit durchgehenden Wänden** (Wunsch des Nutzers: "kleine Teile innerhalb von einem Wandzug werden plötzlich als Einzelteile erkannt, sind höher als andere oder machen Probleme beim Einsetzen von Fenstern"): die Erkennung des 3D-Modells ist neu gebaut. Sie sucht zuerst gerade Wandzüge, durch ihre Türen und Fenster hindurch, und gibt jedem Zug einen Querschnitt. Eine Wand ist jetzt zwischen ihren Öffnungen ein Stück; Unterbrüche gibt es nur noch an Ecken, wo eine Wand an einer anderen endet, und wo die Dicke wirklich wechselt. Eine Wand, an die eine andere im T stösst, bleibt ein Stück. Pfeiler und ein Kaminblock an der Wand sind eigene Stücke, die Wand läuft darunter durch.
+- **Fenster so tief wie ihre Wand** (Wunsch des Nutzers): eine Öffnung ist ein Abschnitt ihres Wandzugs und genau so tief wie die Wand. Glaslinien und die Linie einer Fensterbank stehen nicht mehr als hauchdünne Wände in voller Höhe im Fenster: ein Fenster ist in 3D ein Fenster und nicht mehr zugemauert.
+- **Sturz, Brüstung, Glas und Rahmen folgen der Höhe ihrer Wand** (Meldung des Nutzers: "höher als andere"): in einer Wand mit eigener Höhe steht über einer Tür oder einem Fenster nichts mehr bis zur Decke; eine zur Wand gemachte Öffnung ist so hoch wie ihre Wand, ein von Hand eingesetztes Fenster ebenso. Ist die Wand ausgeblendet, zeichnet auch ihr Fenster nichts. "Ganzer Zug" meint jetzt die ganze gerade Wand, auch links und rechts ihrer Türen und Fenster.
+- **"Umstellen" für bestehende Modelle**: ein Modell aus einer früheren Version rechnet weiter mit der alten Erkennung, weil seine Korrekturen Punkte auf den alten Stücken sind. Das Kapitel "3D-Modell" im Plan-Editor zeigt "Bessere Erkennung verfügbar" mit dem Knopf "Umstellen": er rechnet die Korrekturen um (ein Schritt für "Rückgängig", gespeichert erst mit "Speichern"). Möbel, von Hand gesetzte Öffnungen und Wände, Ausschnitte, Massstab, Bereiche und Einstellungen bleiben; Art, Umdrehen und Verknüpfung einer Öffnung gehen an die neue Öffnung; ein ganz ausgeblendetes Stück bleibt ausgeblendet, ein ausgeblendeter Teil einer jetzt längeren Wand wird genau dort ausgeschnitten; eine Höhe geht an die Wand, deren grösserer Teil sie hatte. Eine Meldung nennt, wie viele Korrekturen nicht mehr passten. Ein neues Modell und "Neu erkennen" rechnen gleich mit der neuen Erkennung.
+
+### Geändert
+
+- **Leicht gedrehte oder gescannte Planbilder**: die alte Erkennung hielt hauchdünne Streifen der Wand entlang für Fenster oder Durchgänge und zerlegte Wände in viele Stufen; die neue behält die echten Öffnungen (ein Streifen ohne echte Lücke quer durch die Wand ist Wand) und braucht viel weniger Stücke. Eine gebogene Linie (ein Gebüsch) besteht weiter aus Stufen, in etwa halb so vielen Stücken.
+
 ## [2.35.0] - 2026-12-19
+
+Nicht veröffentlicht; enthalten in 2.36.0.
 
 ### Hinzugefügt
 
@@ -4627,7 +4642,7 @@ Erste Vorabversion: der Kern der Alarmanlage mit Unterstützung für Apple HomeK
 - **Neustart:** Zustand, Verzögerungen und Alarm laufen nach einem Neustart oder beim Ändern der Optionen weiter. Eine Eingangsverzögerung, die während des Neustarts abgelaufen ist, wird zum Alarm. Ein Sensor, der aus "nicht verfügbar" als offen zurückkommt, löst nicht aus.
 - **Sprachen:** Englisch und Deutsch.
 
-[2.35.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.35.0
+[2.36.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.36.0
 [2.34.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.34.0
 [2.33.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.33.0
 [2.32.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.32.0

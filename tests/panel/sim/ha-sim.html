@@ -1797,7 +1797,7 @@
         const m = f.model;
         const R = { a: [-180, 180], t: [15, 89], z: [500, 3000] };
         const pt = (q, kind) => Array.isArray(q) && q.length === (kind ? 3 : 2) && Number.isInteger(q[0]) && Number.isInteger(q[1]) && q[0] >= 0 && q[0] <= 1000 && q[1] >= 0 && q[1] <= h && (!kind || ["door", "window", "pass", "wall", "slide", "garage", "balcony", "windowfull", "none"].includes(q[2]));
-        if (!m || typeof m !== "object" || typeof m.on !== "boolean" || Object.keys(m).some((key) => !["on", "h", "std", "cam", "hide", "kinds", "heights", "walls", "links", "thin", "areas", "crop", "scale", "ops", "flips", "cuts", "blocks"].includes(key))) throw err("invalid_plan");
+        if (!m || typeof m !== "object" || typeof m.on !== "boolean" || Object.keys(m).some((key) => !["on", "h", "std", "cam", "hide", "kinds", "heights", "walls", "links", "thin", "areas", "crop", "scale", "ops", "flips", "cuts", "blocks", "det"].includes(key))) throw err("invalid_plan");
         if (m.h !== undefined && !(Number.isInteger(m.h) && m.h >= 200 && m.h <= 400)) throw err("invalid_plan");
         if (m.std !== undefined && !["2d", "3d"].includes(m.std)) throw err("invalid_plan");
         if (m.cam !== undefined && (!m.cam || Object.keys(m.cam).some((key) => !["a", "t", "z", "px", "py"].includes(key)) || ["px", "py"].some((key) => m.cam[key] !== undefined && !(Number.isInteger(m.cam[key]) && Math.abs(m.cam[key]) <= 1000)) || Object.keys(R).some((key) => !Number.isInteger(m.cam[key]) || m.cam[key] < R[key][0] || m.cam[key] > R[key][1]))) throw err("invalid_plan");
@@ -1834,6 +1834,8 @@
           else m.crop = b;
         }
         if (m.thin !== undefined && typeof m.thin !== "boolean") throw err("invalid_plan");
+        // 2.36.0: Erkennung, nur 2 (plans.MODEL_DET)
+        if (m.det !== undefined && m.det !== 2) throw err("invalid_plan");
       }
       const rn = new Set();
       for (const r of f.rooms) {

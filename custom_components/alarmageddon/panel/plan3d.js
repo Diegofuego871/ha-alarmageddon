@@ -49,7 +49,7 @@ export const NONE = "none";
 // "Neu erkennen" (2.21.0): diese Felder sind Korrekturen und fallen weg; die übrigen (KEEP_KEYS) sind Einstellungen und bleiben. Zusammen genau
 // die Felder, die der Server kennt (plans.MODEL_KEYS, tests/test_plans.py prüft es)
 export const FIX_KEYS = ["hide", "kinds", "heights", "walls", "blocks", "links", "thin", "areas", "scale", "ops", "flips", "cuts"];
-export const KEEP_KEYS = ["on", "h", "std", "cam", "crop"];
+export const KEEP_KEYS = ["on", "h", "std", "cam", "crop", "det"];
 const SET_KINDS = [...KINDS, NONE];
 export const OP_MIN = 6; // kleinste Seite einer von Hand gesetzten Öffnung (plans.MODEL_OP_MIN)
 export const SCALE_CM = [10, 10000]; // wirkliche Länge der Massstab-Strecke in cm (plans.MODEL_SCALE_CM)
@@ -134,6 +134,17 @@ export const M3 = {
   MERGE_FILL: 0.85, // zwei Stücke, die sich berühren, werden eines, wenn ihr gemeinsames Rechteck mindestens so voll Wand ist ...
   MERGE_JOG: 2, // ... höchstens so viele Zellen dicker wird als das dickere der beiden ...
   MERGE_PASSES: 6, // ... und keine Öffnung schneidet; so viele Durchgänge höchstens
+  // Erkennung 2 (2.36.0, Wunsch des Nutzers 2026-12-19: gerade Wandzüge statt kleiner Einzelteile)
+  RUN_CORE: 3, // eine Zelle gehört klar zu einer Richtung, wenn ihr Lauf dort mindestens so viel mal länger ist als quer
+  RUN_BUMP: 3, // dickere oder dünnere Stellen bis zu so vielen Wanddicken Länge (Pfeiler, Kamin, Kerbe) unterbrechen einen Zug nicht ...
+  RUN_BUMP_MIN: 6, // ... mindestens so viele Zellen ...
+  RUN_BUMP_MAX: 30, // ... und höchstens so viele
+  RUN_DRIFT: 4, // ein Zug bleibt ein Stück, solange seine Kanten höchstens um die Wanddicke durch diesen Wert wandern (mindestens eine Zelle): leicht schiefe Pläne
+  RUN_SNAP: 3, // das Ende eines Zugs rückt bis zu so viele Zellen an die Seite des Zugs, an den er stösst (keine Ritze, keine Überdeckung)
+  RUN_FILL: 0.6, // ein Zug muss mindestens so voll Wand sein, sonst bleibt es bei den alten Rechtecken (Kurven, Flächen)
+  RUN_GAP: 0.7, // eine Stelle einer Öffnung ist Lücke, wenn quer durch die Wand weniger als dieser Anteil Wand ist (Glaslinien zählen so nicht) ...
+  RUN_GAP_MIN: 3, // ... und eine Öffnung ist mindestens so viele Zellen lang, sonst ist sie Wand
+  RUN_JAMB: 4, // eine Öffnung nimmt die Tiefe der Wand an ihren Laibungen an, wenn diese höchstens das Vielfache der Wanddicke tief ist (plus 4 Zellen)
 };
 
 const median = (list) => {
@@ -397,6 +408,337 @@ function fuse(rects, solid, hole, gw, gh, o) {
     .map((r) => ({ ...r, n: fillOf(r.x, r.y, r.x + r.w, r.y + r.h) }));
 }
 
+// ----- Erkennung 2 (2.36.0, Wunsch des Nutzers 2026-12-19: "immer wieder kleine Teile innerhalb von einem Wandzug als Einzelteile", "schön flüssig",
+// "Unterbrüche höchstens bei Ecken") -----
+// Die alte Zerlegung (mesh, fuse) füllt die Wandzellen mit Rechtecken: jede Linie an der Wandfläche (Glaslinie, Fensterbank), jede Stufe und jeder Pfeiler
+// ergibt eigene Stücke, links und rechts einer Öffnung stehen zwei Stücke mit eigenem Querschnitt. Neu: zuerst gerade Wandzüge suchen (auf dem Raster mit
+// geschlossenen Öffnungen, damit ein Zug durch Türen und Fenster läuft), je Zug ein Querschnitt; die Öffnungen sind Abschnitte ihres Zugs und so tief wie
+// er, die Wandstücke sind der Zug ohne diese Abschnitte. Was kein gerader Zug ist (Kurven, Flächen, Pfeiler), geht den alten Weg.
+
+// Richtung je Wandzelle: 1 waagrecht, 2 senkrecht. Klar ist sie, wo der Lauf in einer Richtung RUN_CORE-mal länger ist als quer ("Kern"). An einer
+// Kreuzung sind beide Läufe lang: dort gehört die Zelle der Wand, die durchläuft (im selben Lauf liegt auf beiden Seiten eine Kernzelle), so behält an einem
+// T-Stoss die durchgehende Wand die Kreuzung und bleibt ein Stück; sonst (Ecke, Kreuz, Klotz) gewinnt der Kern, dann der längere Lauf
+function directions(S, gw, gh, o) {
+  const { h, v } = runsOf(S, gw, gh);
+  const n = gw * gh;
+  const hc = new Uint8Array(n), vc = new Uint8Array(n), hT = new Uint8Array(n), vT = new Uint8Array(n);
+  for (let i = 0; i < n; i += 1) {
+    if (!S[i]) continue;
+    if (h[i] >= o.RUN_CORE * v[i]) hc[i] = 1;
+    else if (v[i] >= o.RUN_CORE * h[i]) vc[i] = 1;
+  }
+  const sweep = (len, idx, core, out) => {
+    let k = 0;
+    while (k < len) {
+      if (!S[idx(k)]) { k += 1; continue; }
+      const a = k;
+      while (k < len && S[idx(k)]) k += 1;
+      let seen = false;
+      for (let j = a; j < k; j += 1) { if (seen) out[idx(j)] = 1; if (core[idx(j)]) seen = true; }
+      seen = false;
+      for (let j = k - 1; j >= a; j -= 1) { if (!seen) out[idx(j)] = 0; if (core[idx(j)]) seen = true; }
+    }
+  };
+  for (let y = 0; y < gh; y += 1) sweep(gw, (x) => y * gw + x, hc, hT);
+  for (let x = 0; x < gw; x += 1) sweep(gh, (y) => y * gw + x, vc, vT);
+  const dir = new Uint8Array(n);
+  for (let i = 0; i < n; i += 1) {
+    if (!S[i]) continue;
+    if (hT[i] !== vT[i]) dir[i] = hT[i] ? 1 : 2;
+    else if (hc[i]) dir[i] = 1;
+    else if (vc[i]) dir[i] = 2;
+    else dir[i] = h[i] >= v[i] ? 1 : 2;
+  }
+  return dir;
+}
+
+// Gleitender Median einer Zahlenreihe (Fenster 2 * r + 1, am Rand gekürzt): Ausreisser kürzer als r fallen weg, eine Stufe bleibt an ihrer Stelle
+function medianFilter(list, r) {
+  const n = list.length, out = new Int32Array(n);
+  for (let i = 0; i < n; i += 1) {
+    const w = [];
+    for (let k = Math.max(0, i - r); k <= Math.min(n - 1, i + r); k += 1) w.push(list[k]);
+    w.sort((a, b) => a - b);
+    out[i] = w[w.length >> 1];
+  }
+  return out;
+}
+
+// Gerade Züge einer Richtung (want: 1 waagrecht, 2 senkrecht): zusammenhängende Zellen dieser Richtung, je Stelle entlang des Zugs ihr Querschnitt
+// (erste und letzte Zelle quer). Pfeiler, Kerben und Rauschen (kürzer als RUN_BUMP Wanddicken) glättet der Median weg; wo der Querschnitt bleibend
+// wechselt (andere Dicke, Versatz) oder um mehr als RUN_DRIFT wandert, beginnt ein neuer Zug. Ergebnis: Rechtecke in Zellen { x, y, w, h, horiz }
+function straightRuns(S, dir, want, gw, gh, fillOf, o) {
+  const horiz = want === 1;
+  const LA = horiz ? gw : gh;
+  const idx = horiz ? (a, c) => c * gw + a : (a, c) => a * gw + c;
+  const seen = new Uint8Array(gw * gh);
+  const out = [];
+  const st = [];
+  for (let s0 = 0; s0 < dir.length; s0 += 1) {
+    if (dir[s0] !== want || seen[s0]) continue;
+    const cells = [];
+    st.push(s0);
+    seen[s0] = 1;
+    let a0 = LA, a1 = -1;
+    while (st.length) {
+      const i = st.pop();
+      cells.push(i);
+      const x = i % gw, y = (i / gw) | 0, a = horiz ? x : y;
+      if (a < a0) a0 = a;
+      if (a > a1) a1 = a;
+      for (const j of [x > 0 ? i - 1 : -1, x < gw - 1 ? i + 1 : -1, y > 0 ? i - gw : -1, y < gh - 1 ? i + gw : -1]) {
+        if (j >= 0 && dir[j] === want && !seen[j]) { seen[j] = 1; st.push(j); }
+      }
+    }
+    const len = a1 - a0 + 1;
+    const lo = new Int32Array(len).fill(1 << 30), hi = new Int32Array(len).fill(-1);
+    for (const i of cells) {
+      const x = i % gw, y = (i / gw) | 0, a = (horiz ? x : y) - a0, c = horiz ? y : x;
+      if (c < lo[a]) lo[a] = c;
+      if (c > hi[a]) hi[a] = c;
+    }
+    const thick = median(Array.from(lo, (v, k) => hi[k] - v + 1));
+    const r = Math.min(o.RUN_BUMP_MAX, Math.max(o.RUN_BUMP_MIN, o.RUN_BUMP * thick));
+    const flo = medianFilter(lo, r), fhi = medianFilter(hi, r);
+    const drift = Math.max(1, Math.round(thick / o.RUN_DRIFT));
+    // Abschnitte: solange beide Kanten in der Toleranz bleiben
+    const segs = [];
+    let k = 0;
+    while (k < len) {
+      const b = k;
+      let l0 = flo[k], l1 = flo[k], h0 = fhi[k], h1 = fhi[k];
+      k += 1;
+      while (k < len) {
+        const nl0 = Math.min(l0, flo[k]), nl1 = Math.max(l1, flo[k]), nh0 = Math.min(h0, fhi[k]), nh1 = Math.max(h1, fhi[k]);
+        if (nl1 - nl0 > drift || nh1 - nh0 > drift) break;
+        [l0, l1, h0, h1] = [nl0, nl1, nh0, nh1];
+        k += 1;
+      }
+      segs.push({ b, e: k, lo: median(Array.from(flo.subarray(b, k))), hi: median(Array.from(fhi.subarray(b, k))) + 1 });
+    }
+    // Ein dickerer Abschnitt zwischen zwei gleichen (ein Kamin, ein Block an der Wand): die Wand läuft darunter durch und bleibt ein Zug, der Block wird
+    // ein eigenes Stück. Ein Wechsel der Dicke bis ans Ende der Wand bleibt ein Bruch
+    for (let i = 0; i < segs.length - 2; i += 1) {
+      const A = segs[i];
+      let j = -1;
+      for (let z = i + 2; z < segs.length; z += 1) {
+        const B = segs[z - 1], Z = segs[z];
+        if (B.lo > A.lo || B.hi < A.hi || B.hi - B.lo <= A.hi - A.lo) break;
+        if (Math.abs(A.lo - Z.lo) <= drift && Math.abs(A.hi - Z.hi) <= drift) j = z;
+      }
+      if (j < 0) continue;
+      const Z = segs[j];
+      const [lo, hi] = A.e - A.b >= Z.e - Z.b ? [A.lo, A.hi] : [Z.lo, Z.hi];
+      segs.splice(i, j - i + 1, { b: A.b, e: Z.e, lo, hi });
+      i -= 1;
+    }
+    // Ein kurzer Abschnitt neben einem langen mit fast demselben Querschnitt (die Stufe eines leicht schiefen Plans fällt neben eine Laibung) gehört dazu
+    for (let i = 0; i < segs.length && segs.length > 1; i += 1) {
+      const B = segs[i];
+      if (B.e - B.b >= Math.max(o.RUN_BUMP_MIN, 2 * (B.hi - B.lo))) continue;
+      const near = [segs[i - 1], segs[i + 1]].filter((q) => q && q.e - q.b > B.e - B.b && Math.abs(q.lo - B.lo) <= drift + 1 && Math.abs(q.hi - B.hi) <= drift + 1).sort((p, q) => (q.e - q.b) - (p.e - p.b))[0];
+      if (!near) continue;
+      near.b = Math.min(near.b, B.b);
+      near.e = Math.max(near.e, B.e);
+      segs.splice(i, 1);
+      i -= 1;
+    }
+    for (const g of segs) {
+      if (g.hi <= g.lo) continue;
+      const rect = horiz ? { x: a0 + g.b, y: g.lo, w: g.e - g.b, h: g.hi - g.lo, horiz } : { x: g.lo, y: a0 + g.b, w: g.hi - g.lo, h: g.e - g.b, horiz };
+      // Nur, was wirklich Wand ist: eine Kurve oder eine Fläche mit Löchern bleibt bei den alten Rechtecken
+      if (fillOf(rect.x, rect.y, rect.x + rect.w, rect.y + rect.h) >= o.RUN_FILL * rect.w * rect.h) out.push(rect);
+    }
+  }
+  return out;
+}
+
+// Enden an die Seite des Zugs rücken, an den sie stossen: nach dem Begradigen bliebe sonst an einer Ecke eine Ritze oder eine Überdeckung von einer Zelle
+function snapRuns(runs, o) {
+  for (const r of runs) {
+    const [a0, a1, c0, c1] = r.horiz ? [r.x, r.x + r.w, r.y, r.y + r.h] : [r.y, r.y + r.h, r.x, r.x + r.w];
+    let n0 = a0, n1 = a1;
+    for (const q of runs) {
+      if (q === r || q.horiz === r.horiz) continue;
+      // q steht quer: seine Dicke liegt entlang von r, seine Länge quer zu r
+      const [qa0, qa1, qc0, qc1] = r.horiz ? [q.x, q.x + q.w, q.y, q.y + q.h] : [q.y, q.y + q.h, q.x, q.x + q.w];
+      if (Math.min(c1, qc1) - Math.max(c0, qc0) < (c1 - c0) / 2) continue;
+      if (Math.abs(qa1 - a0) <= o.RUN_SNAP && qa0 < a0) n0 = qa1;
+      if (Math.abs(qa0 - a1) <= o.RUN_SNAP && qa1 > a1) n1 = qa0;
+    }
+    if (n1 - n0 < 1) continue;
+    if (r.horiz) { r.x = n0; r.w = n1 - n0; } else { r.y = n0; r.h = n1 - n0; }
+  }
+  return runs;
+}
+
+// Die Tiefe einer Öffnung an ihren Laibungen: so weit die Wand links und rechts (oben und unten) der Lücke quer reicht. Ohne das wäre ein Fenster nur
+// so tief wie seine Lücke zwischen den Glaslinien, und die Linie an der Wandfläche bliebe als hauchdünne Wand quer durchs Fenster stehen
+function jambRange(base, gw, gh, c, horiz, limit) {
+  const at = (a, k) => (horiz ? (a >= 0 && a < gw && k >= 0 && k < gh && base[k * gw + a]) : (a >= 0 && a < gh && k >= 0 && k < gw && base[a * gw + k]));
+  const [a0, a1, c0, c1] = horiz ? [c.x0, c.x1, c.y0, c.y1] : [c.y0, c.y1, c.x0, c.x1];
+  const side = (a) => {
+    let s = -1;
+    for (let k = c0; k <= c1 && s < 0; k += 1) if (at(a, k)) s = k;
+    if (s < 0) return null;
+    let lo = s, hi = s;
+    while (at(a, lo - 1)) lo -= 1;
+    while (at(a, hi + 1)) hi += 1;
+    return hi - lo + 1 > limit ? null : [lo, hi];
+  };
+  const l = side(a0 - 1), r = side(a1 + 1);
+  let lo = c0, hi = c1;
+  if (l && r) { if (Math.max(l[0], r[0]) <= Math.min(l[1], r[1])) { lo = Math.min(lo, Math.max(l[0], r[0])); hi = Math.max(hi, Math.min(l[1], r[1])); } } else if (l || r) { const q = l || r; lo = Math.min(lo, q[0]); hi = Math.max(hi, q[1]); }
+  return [lo, hi];
+}
+
+// Wandstücke und Öffnungen der Erkennung 2. `open` Wände mit offenen Öffnungen, `mask` geschlossene Lücken, `comps` die Lücken als Rechtecke in Zellen
+// mit `ok` (eine Öffnung) oder nicht (zu klein: Wand; breiter Block in einer Ecke: frei). Ergebnis { pieces (Zellen, mit `run`), boxes (je Öffnung ihr
+// Rechteck in Zellen, `run` und die Stücke an ihren Enden) }
+function runPieces(open, mask, comps, gw, gh, t, canyon, o) {
+  const n = gw * gh;
+  const acc = new Uint8Array(n), rej = new Uint8Array(n), hole = new Uint8Array(n);
+  const mark = (c, m) => { for (let y = c.y0; y <= c.y1; y += 1) for (let x = c.x0; x <= c.x1; x += 1) if (mask[y * gw + x]) m[y * gw + x] = 1; };
+  // Die Wand ohne Öffnungen. Winzige Lücken (unter MIN_CELLS) sind Wand: bisher blieben sie als Loch im Zug stehen und teilten ihn für immer
+  const walls = () => {
+    acc.fill(0);
+    rej.fill(0);
+    for (const c of comps) if (c.ok) mark(c, acc);
+    for (const c of comps) if (c.wide) mark(c, rej);
+    const base = open.slice();
+    for (let i = 0; i < n; i += 1) {
+      if (acc[i]) rej[i] = 0;
+      if (mask[i] && !acc[i] && !rej[i]) base[i] = 1;
+      hole[i] = acc[i] || rej[i];
+    }
+    return solidify(base, hole, gw, gh, canyon, o);
+  };
+  const limit = o.RUN_JAMB * t + 4;
+  let solid = walls();
+  // Eine Öffnung ist nur, wo quer durch die Wand wirklich eine Lücke ist. An einer leicht schiefen oder gebogenen Linie schliesst planrooms die Stufen
+  // zwischen zwei Läufen einer Zeile: ein hauchdünner Streifen der Wand entlang, den mergeParts mit einer Tür daneben zu einer viel zu langen Öffnung
+  // verband. Darum zählt je Stelle entlang der Öffnung: in der Lücke ist kaum Wand (Glaslinien zählen so nicht), und direkt daneben hängt quer keine
+  // dicke Wand (höchstens eine Linie an der Wandfläche). Es bleibt der längste Abschnitt, der Lücke ist; ist er zu kurz, ist es keine Öffnung
+  let trimmed = false;
+  for (const c of comps) {
+    if (!c.ok) continue;
+    const [a0, a1, c0, c1] = c.horiz ? [c.x0, c.x1, c.y0, c.y1] : [c.y0, c.y1, c.x0, c.x1];
+    const LC = c.horiz ? gh : gw, M = c1 - c0 + 1, thin = Math.max(1, M >> 1);
+    const at = (a, k) => k >= 0 && k < LC && solid[c.horiz ? k * gw + a : a * gw + k] === 1;
+    let best = [0, -1], from = -1;
+    for (let a = a0; a <= a1 + 1; a += 1) {
+      let gap = false;
+      if (a <= a1) {
+        let wall = 0, u = 0, d = 0;
+        for (let k = c0; k <= c1; k += 1) wall += at(a, k) ? 1 : 0;
+        while (u <= thin && at(a, c0 - 1 - u)) u += 1;
+        while (d <= thin && at(a, c1 + 1 + d)) d += 1;
+        gap = wall < o.RUN_GAP * M && u <= thin && d <= thin;
+      }
+      if (gap && from < 0) from = a;
+      if (!gap && from >= 0) { if (a - from > best[1] - best[0] + 1) best = [from, a - 1]; from = -1; }
+    }
+    if (best[0] === a0 && best[1] === a1) continue;
+    trimmed = true;
+    if (best[1] - best[0] + 1 < o.RUN_GAP_MIN) c.ok = false;
+    else if (c.horiz) { c.x0 = best[0]; c.x1 = best[1]; } else { c.y0 = best[0]; c.y1 = best[1]; }
+  }
+  if (trimmed) solid = walls();
+  // Geschlossen: die Öffnungen sind Wand, so tief wie an ihren Laibungen; Schluchten (Doppellinien) auch in der Öffnung gefüllt
+  const closed = solid.slice();
+  for (const c of comps) {
+    if (!c.ok) continue;
+    const [lo, hi] = jambRange(solid, gw, gh, c, c.horiz, limit);
+    c.lo = lo; c.hi = hi;
+    for (let k = lo; k <= hi; k += 1) for (let a = c.horiz ? c.x0 : c.y0; a <= (c.horiz ? c.x1 : c.y1); a += 1) { const i = c.horiz ? k * gw + a : a * gw + k; if (!rej[i]) closed[i] = 1; }
+  }
+  const S = solidify(closed, rej, gw, gh, canyon, o);
+  const fillS = sums(S, gw, gh);
+  const dir = directions(S, gw, gh, o);
+  // Ein Zug ist länger als eine Kerbe: winzige Flecken (der Stumpf eines Türflügels an der Laibung) gehen mit dem Rest
+  const runs = snapRuns([...straightRuns(S, dir, 1, gw, gh, fillS, o), ...straightRuns(S, dir, 2, gw, gh, fillS, o)].filter((r) => Math.max(r.w, r.h) > o.NOTCH + 1), o);
+  // Jede Öffnung gehört dem Zug gleicher Richtung, der sie am meisten überdeckt, und bekommt seinen Querschnitt
+  const cuts = runs.map(() => []);
+  const boxes = comps.filter((c) => c.ok).map((c) => {
+    let best = -1, area = 0;
+    // Die Öffnung mit der Tiefe ihrer Laibungen
+    const [ox0, oy0, ox1, oy1] = c.horiz ? [c.x0, c.lo, c.x1 + 1, c.hi + 1] : [c.lo, c.y0, c.hi + 1, c.y1 + 1];
+    runs.forEach((r, k) => {
+      if (r.horiz !== c.horiz) return;
+      const w = Math.min(r.x + r.w, ox1) - Math.max(r.x, ox0), h = Math.min(r.y + r.h, oy1) - Math.max(r.y, oy0);
+      if (w > 0 && h > 0 && w * h > area) { area = w * h; best = k; }
+    });
+    const b = { c, run: best, x0: c.x0, y0: c.y0, x1: c.x1 + 1, y1: c.y1 + 1, sides: [-1, -1] };
+    if (best >= 0) {
+      const r = runs[best];
+      // Entlang: die Lücke, im Zug; quer: der Zug
+      if (c.horiz) { b.x0 = Math.max(r.x, c.x0); b.x1 = Math.min(r.x + r.w, c.x1 + 1); b.y0 = r.y; b.y1 = r.y + r.h; } else { b.y0 = Math.max(r.y, c.y0); b.y1 = Math.min(r.y + r.h, c.y1 + 1); b.x0 = r.x; b.x1 = r.x + r.w; }
+      cuts[best].push(b);
+    }
+    return b;
+  });
+  // Wandstücke: der Zug ohne seine Öffnungen
+  const fillOf = sums(solid, gw, gh);
+  const pieces = [];
+  const covered = new Uint8Array(n);
+  const cover = (x0, y0, x1, y1) => { for (let y = Math.max(0, y0); y < Math.min(gh, y1); y += 1) for (let x = Math.max(0, x0); x < Math.min(gw, x1); x += 1) covered[y * gw + x] = 1; };
+  runs.forEach((r, k) => {
+    const [a0, a1] = r.horiz ? [r.x, r.x + r.w] : [r.y, r.y + r.h];
+    // Zwei Lücken, die sich im selben Zug überdecken oder berühren (an einem leicht schiefen Fenster schliesst planrooms die Zeilen in zwei Teilen),
+    // sind eine Öffnung; es gilt die Art der wichtigeren (Tür vor Fenster vor Durchgang)
+    const rank = (b) => ["pass", "window", "door"].indexOf(b.c.kind);
+    const list = [];
+    for (const b of cuts[k].sort((p, q) => (r.horiz ? p.x0 - q.x0 : p.y0 - q.y0))) {
+      const prev = list[list.length - 1];
+      if (prev && (r.horiz ? b.x0 <= prev.x1 : b.y0 <= prev.y1)) {
+        if (r.horiz) prev.x1 = Math.max(prev.x1, b.x1); else prev.y1 = Math.max(prev.y1, b.y1);
+        if (rank(b) > rank(prev)) prev.c = b.c;
+        b.dead = true;
+      } else list.push(b);
+    }
+    cover(r.x, r.y, r.x + r.w, r.y + r.h);
+    let a = a0, prev = null;
+    const emit = (b0, b1, next) => {
+      let i = -1;
+      if (b1 > b0) {
+        const q = r.horiz ? { x: b0, y: r.y, w: b1 - b0, h: r.h } : { x: r.x, y: b0, w: r.w, h: b1 - b0 };
+        const wall = fillOf(q.x, q.y, q.x + q.w, q.y + q.h);
+        // Ein Abschnitt ohne Wand (zwei Öffnungen stossen aneinander) ist kein Stück
+        if (wall > 0) { i = pieces.length; pieces.push({ ...q, n: wall, run: k }); }
+      }
+      if (prev) prev.sides[1] = i;
+      if (next) next.sides[0] = i;
+    };
+    for (const b of list) {
+      const [b0, b1] = r.horiz ? [b.x0, b.x1] : [b.y0, b.y1];
+      emit(a, Math.max(a, b0), b);
+      a = Math.max(a, b1);
+      prev = b;
+    }
+    emit(a, a1, null);
+  });
+  const live = boxes.filter((b) => !b.dead);
+  for (const b of live) cover(b.x0, b.y0, b.x1, b.y1);
+  // Der Rest (Kurven, Flächen, Pfeiler, Möbelstriche): die alten Rechtecke. Ein schmaler Streifen direkt an der Längsseite eines Zugs (Fensterbank,
+  // Linie an der Wandfläche, Kantenrauschen) gehört zur Wand und fällt weg
+  const rest = new Uint8Array(n);
+  let any = false;
+  for (let i = 0; i < n; i += 1) if (solid[i] && !covered[i]) { rest[i] = 1; any = true; }
+  if (any) {
+    const sliver = (q) => runs.some((r) => {
+      const along = r.horiz ? [q.x, q.x + q.w, r.x, r.x + r.w] : [q.y, q.y + q.h, r.y, r.y + r.h];
+      const cross = r.horiz ? [q.y, q.y + q.h, r.y, r.y + r.h] : [q.x, q.x + q.w, r.x, r.x + r.w];
+      const th = cross[3] - cross[2];
+      return cross[1] - cross[0] <= Math.max(o.NOTCH + 1, Math.round(th / 2)) && along[0] >= along[2] - 2 && along[1] <= along[3] + 2 && (Math.abs(cross[0] - cross[3]) <= 1 || Math.abs(cross[1] - cross[2]) <= 1);
+    });
+    // Winzige Reste direkt an einem Zug oder einer Öffnung (der Stumpf eines Türflügels an der Laibung) ebenso
+    const near = (q, r) => q.x <= r.x1 + 1 && r.x0 <= q.x + q.w + 1 && q.y <= r.y1 + 1 && r.y0 <= q.y + q.h + 1;
+    const stub = (q) => Math.max(q.w, q.h) <= o.NOTCH + 1 && (runs.some((r) => near(q, { x0: r.x, y0: r.y, x1: r.x + r.w, y1: r.y + r.h })) || live.some((b) => near(q, b)));
+    for (const q of fuse(mesh(rest, gw, gh, 2 * t), rest, hole, gw, gh, o)) if (!sliver(q) && !stub(q)) pieces.push({ ...q, run: -1 });
+  }
+  return { pieces, boxes: live };
+}
+
 // Massstab: eine Tür ist im Mittel 0,9 m breit; ohne Tür ist der Plan PLAN_M breit. Nie ein Plan unter MIN_M oder über MAX_M
 function scaleFrom(doors, o) {
   const widths = doors.map((d) => d.r).filter((r) => r > 0);
@@ -407,7 +749,7 @@ function scaleFrom(doors, o) {
 // Modell aus dem Wandraster (planrooms.wallGrid): Wandstücke und Öffnungen in Planeinheiten, Massstab in Metern je Planeinheit.
 // Öffnung = geschlossen, aber nicht Wand. Ihre Art: eine erkannte Tür, deren Lücke dort liegt; sonst Glaslinien darin oder eine Lücke in der
 // Aussenwand (Fenster); sonst Durchgang. Was falsch erkannt ist, korrigiert der Nutzer im Editor (applyFixes).
-export function detectModel(grid, o = M3) {
+export function detectModel(grid, o = M3, det = 1) {
   if (!grid?.open || !grid.wall) return null;
   const { open, wall, raw, gw, gh } = grid;
   const t = Math.max(1, grid.thick || 1);
@@ -418,11 +760,14 @@ export function detectModel(grid, o = M3) {
   const openings = [];
   const outer = outside(wall, gw, gh);
   const isOut = (x, y) => x < 0 || y < 0 || x >= gw || y >= gh || outer[y * gw + x] === 1;
-  for (const c of mergeParts(components(mask, gw, gh), Math.max(10, t + 4))) {
+  const parts = mergeParts(components(mask, gw, gh), Math.max(10, t + 4));
+  for (const c of parts) {
     if (c.n < o.MIN_CELLS) continue;
     const horiz = c.horiz;
     // Eine Öffnung liegt in einer Wand und ist darum quer schmal; ein breiter Block (zwei Lücken, die sich in einer Ecke treffen) ist keine
-    if ((horiz ? c.y1 - c.y0 : c.x1 - c.x0) + 1 > Math.max(12, 3 * t + 4)) continue;
+    if ((horiz ? c.y1 - c.y0 : c.x1 - c.x0) + 1 > Math.max(12, 3 * t + 4)) { c.wide = true; continue; }
+    c.ok = true;
+    c.op = openings.length;
     const L = horiz ? c.x1 - c.x0 + 1 : c.y1 - c.y0 + 1;
     const box = { x0: c.x0 * C, y0: c.y0 * C, x1: (c.x1 + 1) * C, y1: (c.y1 + 1) * C };
     const pad = (t + 2) * C;
@@ -473,11 +818,22 @@ export function detectModel(grid, o = M3) {
     const [ix, iy, jx, jy] = horiz ? [(c.x0 + c.x1) >> 1, c.y0 - dd, (c.x0 + c.x1) >> 1, c.y1 + dd] : [c.x0 - dd, (c.y0 + c.y1) >> 1, c.x1 + dd, (c.y0 + c.y1) >> 1];
     const inSign = isOut(jx, jy) && !isOut(ix, iy) ? -1 : 1;
     const inn = horiz ? [0, inSign] : [inSign, 0];
+    c.kind = kind;
     openings.push({ ...box, horiz, inn, auto: kind, kind, len: L * C, ...(door ? { hinge: { x: door.x, y: door.y, ux: door.ux, uy: door.uy, nx: door.nx, ny: door.ny, r: door.r } } : {}) });
   }
   const { mpu, n: doorCount } = scaleFrom(doors, o);
   // Wände zusammenschmelzen (2.21.0): Kerben und Schluchten füllen, dann Stufen und Streifen verschmelzen; Öffnungen (`mask`) bleiben frei
   const canyon = Math.min(o.CANYON_MAX, Math.floor(o.CANYON_M / (mpu * C)));
+  if (det === 2) {
+    // Erkennung 2 (2.36.0): gerade Wandzüge; jede Öffnung ist ein Abschnitt ihres Zugs und so tief wie er (`run`), `sides` nennt die Stücke an ihren Enden
+    const found = runPieces(open, mask, parts, gw, gh, t, canyon, o);
+    const ops2 = found.boxes.map((b) => {
+      const op = openings[b.c.op];
+      return { ...op, x0: b.x0 * C, y0: b.y0 * C, x1: b.x1 * C, y1: b.y1 * C, len: (op.horiz ? b.x1 - b.x0 : b.y1 - b.y0) * C, run: b.run, sides: b.sides };
+    });
+    const pieces2 = found.pieces.map((r) => ({ x0: r.x * C, y0: r.y * C, x1: (r.x + r.w) * C, y1: (r.y + r.h) * C, a: r.n * C * C, run: r.run }));
+    return { pieces: pieces2, openings: ops2, mpu, doors: doorCount, thick: t * C, det: 2 };
+  }
   const solid = solidify(open, mask, gw, gh, canyon, o);
   // `a`: Wandfläche des Stücks in Planeinheiten im Quadrat (höchstens die Fläche des Rechtecks)
   const pieces = fuse(mesh(solid, gw, gh, 2 * t), solid, mask, gw, gh, o).map((r) => ({ x0: r.x * C, y0: r.y * C, x1: (r.x + r.w) * C, y1: (r.y + r.h) * C, a: r.n * C * C }));
@@ -520,14 +876,26 @@ export function chains(model) {
   const nb = P.map(() => []);
   for (let i = 0; i < n; i += 1) for (let j = i + 1; j < n; j += 1) if (touches(P[i], P[j])) { nb[i].push(j); nb[j].push(i); }
   const junction = P.map((a, i) => nb[i].some((j) => tee(a, P[j])));
+  // Erkennung 2 (2.36.0): die Stücke eines Zugs (dieselbe Wand links und rechts ihrer Türen und Fenster) gehören immer zusammen, auch wenn die Wand
+  // eine Kreuzung ist; "Ganzer Zug" meint so die ganze gerade Wand
+  const mates = P.map(() => []);
+  if (model.det === 2) {
+    const byRun = new Map();
+    P.forEach((p, i) => { if (p.run >= 0) byRun.set(p.run, [...(byRun.get(p.run) || []), i]); });
+    for (const list of byRun.values()) {
+      const cross = list.some((i) => junction[i]);
+      for (const i of list) { junction[i] = cross; mates[i] = list; }
+    }
+  }
   const id = new Array(n).fill(-1), groups = [];
   for (let s = 0; s < n; s += 1) {
     if (id[s] >= 0) continue;
-    const g = groups.length, list = [s];
-    id[s] = g;
+    const g = groups.length, list = [];
+    const add = (i) => { for (const j of mates[i].length ? mates[i] : [i]) if (id[j] < 0) { id[j] = g; list.push(j); } };
+    add(s);
     if (!junction[s]) {
       for (let k = 0; k < list.length; k += 1) {
-        for (const j of nb[list[k]]) if (id[j] < 0 && !junction[j]) { id[j] = g; list.push(j); }
+        for (const j of nb[list[k]]) if (id[j] < 0 && !junction[j]) add(j);
       }
     }
     groups.push(list);
@@ -637,6 +1005,112 @@ export function applyFixes(model, fix = {}) {
   if (sc) { out.mpu = sc; out.scaled = true; }
   if (model._chains) Object.defineProperty(out, "_chains", { value: model._chains, enumerable: false, configurable: true });
   return out;
+}
+
+// ----- Auf die Erkennung 2 umstellen (2.36.0) -----
+// Korrekturen sind Punkte auf dem Bild; ein Punkt meinte bisher ein kleines Stück der alten Zerlegung. Bei den langen Stücken der neuen träfe er eine ganze
+// Wand: ein ausgeblendeter Streifen an der Wandfläche blendete die Wand aus. Darum stellt ein gespeichertes Modell nie von selbst um, sondern der Nutzer
+// im Editor (ein Schritt für "Rückgängig"), und die Korrekturen werden umgerechnet: was mit der alten Erkennung zu sehen war, soll mit der neuen möglichst
+// gleich aussehen.
+// - Unverändert bleibt, was nicht an Wandstücken hängt: gezeichnete Wände, von Hand gesetzte Öffnungen, Treppen und Möbel, Ausschnitte, Massstab, Bereiche,
+//   Blöcke als Rechteck, dazu die Einstellungen (KEEP_KEYS).
+// - Art, Umdrehen und Verknüpfung einer erkannten Öffnung gehen an die neue Öffnung, die die Mitte der alten enthält; gibt es sie nicht mehr (ein Streifen,
+//   den die alte Erkennung für eine Öffnung hielt), fällt der Eintrag weg.
+// - Ausgeblendet, eigene Höhe und Block je neuem Stück nach der Fläche der alten Stücke darunter: fast ganz ausgeblendet (UPG_ALL) bleibt ausgeblendet;
+//   ein Teil wird genau dort ausgeschnitten (`cuts`), ausser er ist ein hauchdünner Streifen (UPG_SLIVER: den gibt es nicht mehr). Höhe und Block bekommt
+//   das neue Stück, wenn die Mehrheit (UPG_MOST) seiner sichtbaren Fläche sie hatte: die kleinen Teile eines Zugs, die bisher "höher als andere" blieben,
+//   gehen so mit ihrer Wand.
+// Ergebnis { model: das neue Feld floor.model mit det 2, lost: so viele Korrekturen passten nicht mehr und fielen weg }
+export const UPG_ALL = 0.9;
+export const UPG_MOST = 0.5;
+export const UPG_SLIVER = 4;
+export function upgradeFix(oldModel, newModel, fix = {}, limit = 200) {
+  const out = {};
+  for (const k of [...KEEP_KEYS, "walls", "ops", "cuts", "scale", "thin", "areas"]) if (k in fix && k !== "det") out[k] = fix[k];
+  out.det = 2;
+  let lost = 0;
+  // Öffnungen: der Punkt gehört einer erkannten (dann zur neuen) oder einer von Hand gesetzten (dann bleibt er)
+  const oldOps = applyFixes(oldModel, { ops: fix.ops }).openings;
+  const reopen = (x, y, all) => {
+    const i = ownerOf(all ? oldOps : oldModel.openings, x, y, 2);
+    if (i < 0 || Number.isInteger(oldOps[i].manual)) return [x, y];
+    const [cx, cy] = [(oldOps[i].x0 + oldOps[i].x1) / 2, (oldOps[i].y0 + oldOps[i].y1) / 2];
+    const q = newModel.openings.find((n) => n.horiz === oldOps[i].horiz && cx >= n.x0 && cx <= n.x1 && cy >= n.y0 && cy <= n.y1);
+    return q ? center(q) : null;
+  };
+  const move = (list, at, all) => arr(list).flatMap((q) => {
+    if (!Array.isArray(q) || q.length < at + 2) return [q];
+    const pt = reopen(q[at], q[at + 1], all);
+    if (!pt) { lost += 1; return []; }
+    const next = q.slice();
+    next[at] = pt[0];
+    next[at + 1] = pt[1];
+    return [next];
+  });
+  const kinds = move(fix.kinds, 0, false), flips = move(fix.flips, 0, true), links = move(fix.links, 1, true);
+  // Wandstücke: der Zustand der alten Stücke aus den Punkten (Bereiche und Blöcke als Rechteck gelten weiter für sich)
+  const rects = arr(fix.blocks).filter((q) => Array.isArray(q) && q.length === 4);
+  const f1 = applyFixes(oldModel, { hide: fix.hide, heights: fix.heights, blocks: arr(fix.blocks).filter((q) => Array.isArray(q) && q.length !== 4) });
+  const hide = [], heights = [], blocks = [...rects], cuts = arr(fix.cuts).slice(), seen = new Set(cuts.map((c) => c.slice(0, 4).join()));
+  const over = (a, b) => Math.max(0, Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0)) * Math.max(0, Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0));
+  const sliver = (p) => Math.min(p.x1 - p.x0, p.y1 - p.y0) <= UPG_SLIVER;
+  const touched = f1.pieces.filter((p) => p.hidden || Number.isFinite(p.hcm) || p.block);
+  const kept = new Set();
+  if (touched.length) {
+    for (const q of newModel.pieces) {
+      let all = 0, hid = 0, blk = 0;
+      const byH = new Map(), parts = [];
+      for (const p of f1.pieces) {
+        const a = over(p, q);
+        if (!a) continue;
+        all += a;
+        parts.push([p, a]);
+        if (p.hidden) { hid += a; continue; }
+        const key = Number.isFinite(p.hcm) ? p.hcm : -1;
+        byH.set(key, (byH.get(key) || 0) + a);
+        if (p.block) blk += a;
+      }
+      if (!all) continue;
+      const c = center(q);
+      if (hid >= UPG_ALL * all) {
+        hide.push(c);
+        for (const [p] of parts) kept.add(p);
+        continue;
+      }
+      const vis = all - hid;
+      let best = -1, most = 0;
+      for (const [k, a] of byH) if (a > most) { best = k; most = a; }
+      const high = most >= UPG_MOST * vis ? best : -1;
+      const block = blk >= UPG_MOST * vis;
+      if (high >= 0) heights.push([...c, high]);
+      if (block) blocks.push(c);
+      for (const [p] of parts) {
+        if (p.hidden) {
+          // Ein ausgeblendeter Teil der Wand: genau dort ausschneiden
+          if (!sliver(p)) {
+            const box = [p.x0, p.y0, p.x1, p.y1];
+            if (!seen.has(box.join())) { seen.add(box.join()); cuts.push(box); }
+          }
+          kept.add(p);
+        } else if ((Number.isFinite(p.hcm) ? p.hcm : -1) === high && Boolean(p.block) === block) kept.add(p);
+      }
+    }
+    // Was nirgends mehr gilt: Stücke mit eigener Höhe oder Block, deren neue Wand mehrheitlich anders ist. Ein Streifen oder ein Stück, das es nicht
+    // mehr gibt (ohne neues Stück darunter), zählt nicht als Verlust
+    for (const p of touched) if (!kept.has(p) && !p.hidden && !sliver(p) && newModel.pieces.some((q) => over(p, q) > 0)) lost += 1;
+  }
+  const put = (k, list) => {
+    if (list.length > limit) { lost += list.length - limit; list = list.slice(0, limit); }
+    if (list.length) out[k] = list; else delete out[k];
+  };
+  put("kinds", kinds);
+  put("flips", flips);
+  put("links", links);
+  put("hide", hide);
+  put("heights", heights);
+  put("blocks", blocks);
+  put("cuts", cuts);
+  return { model: out, lost };
 }
 
 // Meter je Planeinheit aus der Massstab-Strecke [x0, y0, x1, y1, cm]; null, wenn sie fehlt oder nicht taugt
@@ -1501,33 +1975,55 @@ export function boxes(model, wallCm = WALL_H_DEFAULT, o = M3, extra = {}) {
   const pieceKind = (x) => (x.block ? BLOCK : "wall");
   // Das neunte Feld nennt die Herkunft ({ p: Wandstück } oder { w: gezeichnete Wand }): ein aufgeschnittenes Stück ergibt mehrere Quader (2.11.0)
   model.pieces.forEach((p, i) => { if (!p.hidden) for (const q of p.parts || [p]) for (const r of cut(fat(q), p.block)) out.push([...r, 0, pieceH(p), pieceKind(p), undefined, { p: i }]); });
+  // Erkennung 2 (2.36.0, Meldung des Nutzers 2026-12-19: "kleine Teile ... sind höher als andere"): Sturz, Brüstung und eine zur Wand gemachte Öffnung
+  // sind so hoch wie die Wand, in der sie sitzen (bisher immer Raumhöhe: über jeder Tür einer niedrigen Wand stand ein Klotz bis zur Decke). Eine erkannte
+  // Öffnung kennt die Stücke an ihren Enden (`sides`), eine von Hand gesetzte sitzt im Stück oder in der gezeichneten Wand unter ihrer Mitte. Ist die Wand
+  // dort ausgeblendet, zeichnet die Öffnung nichts
+  const wallTop = (op) => {
+    if (model.det !== 2) return h.wall;
+    let list = [];
+    if (Number.isInteger(op.manual)) {
+      const [cx, cy] = [(op.x0 + op.x1) / 2, (op.y0 + op.y1) / 2];
+      const i = ownerOf(model.pieces, cx, cy, 1);
+      const w = i < 0 ? (model.drawn || []).find((d) => segDist(cx, cy, d.x0, d.y0, d.x1, d.y1) <= d.t / 2 + 1) : null;
+      list = i >= 0 ? [model.pieces[i]] : w ? [w] : [];
+    } else list = (op.sides || []).filter((i) => i >= 0).map((i) => model.pieces[i]);
+    if (!list.length) return h.wall;
+    const shown = list.filter((x) => !x.hidden);
+    return shown.length ? Math.max(...shown.map(pieceH)) : 0;
+  };
   model.openings.forEach((op, i) => {
     if (op.kind === NONE) return; // entfernt: weder Wand noch Sturz
     if (isStair(op.kind)) { out.push(...stairBoxes(op, h)); return; }
     if (isFurniture(op.kind)) { out.push(...furnitureBoxes(op, h)); return; }
     const r = fat(op);
-    if (op.kind === "wall") out.push([...r, 0, h.wall, "wall"]);
+    const top = wallTop(op);
+    if (top <= 0) return;
+    // Mit der alten Erkennung und in einer Wand in Raumhöhe ist das genau wie bisher: top = h.wall, hh = h
+    const hh = top < h.lintel ? { ...h, lintel: top } : h;
+    if (op.kind === "wall") out.push([...r, 0, top, "wall"]);
     else if (isWindow(op.kind) || op.kind === "balcony") {
       // Bodentiefes Fenster und Balkontür (2.24.0): Glas vom Boden bis zum Sturz, keine Brüstung
-      const sill = op.kind === "window" ? h.sill : 0;
+      const sill = Math.min(op.kind === "window" ? h.sill : 0, top);
       if (sill > 0) out.push([...r, 0, sill, "wall"]);
-      out.push([...r, h.lintel, h.wall, "wall"]);
-      out.push(...frameBoxes(op, r, h, sill, extra.paneless?.has(i)));
+      if (top > hh.lintel) out.push([...r, hh.lintel, top, "wall"]);
+      if (hh.lintel <= sill) return; // die Wand endet unter der Brüstung: kein Glas, kein Rahmen
+      out.push(...frameBoxes(op, r, hh, sill, extra.paneless?.has(i)));
       if (extra.paneless?.has(i)) return;
       const [x0, y0, x1, y1] = r;
       const g = 0.6;
-      out.push(op.horiz ? [x0, (y0 + y1) / 2 - g, x1, (y0 + y1) / 2 + g, sill, h.lintel, "glass"] : [(x0 + x1) / 2 - g, y0, (x0 + x1) / 2 + g, y1, sill, h.lintel, "glass"]);
+      out.push(op.horiz ? [x0, (y0 + y1) / 2 - g, x1, (y0 + y1) / 2 + g, sill, hh.lintel, "glass"] : [(x0 + x1) / 2 - g, y0, (x0 + x1) / 2 + g, y1, sill, hh.lintel, "glass"]);
     } else if (op.kind === "door" || op.kind === "slide" || op.kind === "garage") {
-      out.push([...r, h.lintel, h.wall, "wall"]);
-      out.push(...frameBoxes(op, r, h, 0, true));
+      if (top > hh.lintel) out.push([...r, hh.lintel, top, "wall"]);
+      out.push(...frameBoxes(op, r, hh, 0, true));
       // Türblatt (2.34.0): eine Tür ohne Sensor (mit Sensor zeichnet die Ansicht das bewegte Blatt) ist geschlossen, angelehnt oder offen, wie sie gewählt ist;
       // das Blatt gehört zum Rahmen (gleiche Art "frame"): es geht mit seiner Wand durchsichtig
       if (op.kind === "door" && !extra.paneless?.has(i)) {
-        const c = leafCorners(op, LEAF_DEG[leafOf(op.flip)], h);
+        const c = leafCorners(op, LEAF_DEG[leafOf(op.flip)], hh);
         const xs = c.map((q) => q[0]), ys = c.map((q) => q[1]);
-        out.push([Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys), 0, h.lintel, "frame", c]);
+        out.push([Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys), 0, hh.lintel, "frame", c]);
       }
-    } else if (op.len * model.mpu <= o.OPEN_LINTEL) out.push([...r, h.lintel, h.wall, "wall"]);
+    } else if (op.len * model.mpu <= o.OPEN_LINTEL && top > hh.lintel) out.push([...r, hh.lintel, top, "wall"]);
   });
   for (const w of model.drawn || []) {
     const xs = w.corners.map((c) => c[0]), ys = w.corners.map((c) => c[1]);

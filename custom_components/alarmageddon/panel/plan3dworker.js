@@ -4,11 +4,11 @@
 // Kein statischer Import: wie überall im Panel mit dem Cache-Buster (er steht an der Adresse dieses Workers), damit nach einem Update nie eine alte Datei rechnet.
 const V = new URL(self.location.href).search;
 self.onmessage = async (e) => {
-  const { id, gray, W, H, thin, crop } = e.data || {};
+  const { id, gray, W, H, thin, crop, det } = e.data || {};
   try {
     const [{ wallGrid, ROOMS }, p3] = await Promise.all([import(`./planrooms.js${V}`), import(`./plan3d.js${V}`)]);
     const img = p3.cropGray(gray, crop);
-    const model = p3.detectModel(wallGrid(img, W, H, thin ? { ...ROOMS, LONG: p3.M3.THIN_LONG } : ROOMS));
+    const model = p3.detectModel(wallGrid(img, W, H, thin ? { ...ROOMS, LONG: p3.M3.THIN_LONG } : ROOMS), p3.M3, det === 2 ? 2 : 1);
     self.postMessage({ id, model: model || null });
   } catch {
     // Nie der Text eines Fehlers: der Hauptthread rechnet dann selbst

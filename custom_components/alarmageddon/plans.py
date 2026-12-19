@@ -489,7 +489,11 @@ MODEL_WALL_H_DEFAULT = 250
 MODEL_CAM_DEFAULT = {"a": -30, "t": 50, "z": 1000}
 MODEL_CAM_RANGES = {"a": (-180, 180), "t": (15, 89), "z": (500, 3000)}
 MODEL_CAM_PAN = 1000  # Blickpunkt höchstens so weit neben der Mitte (Planeinheiten, seit 2.10.0)
-MODEL_KEYS = {"on", "h", "std", "cam", "hide", "kinds", "heights", "walls", "links", "thin", "areas", "crop", "scale", "ops", "flips", "cuts", "blocks"}
+MODEL_KEYS = {"on", "h", "std", "cam", "hide", "kinds", "heights", "walls", "links", "thin", "areas", "crop", "scale", "ops", "flips", "cuts", "blocks", "det"}
+# Erkennung (2.36.0, Wunsch des Nutzers 2026-12-19: Wände als durchgehende Züge): 2 = die neue Zerlegung des Panels (plan3d.js detectModel). Ohne Angabe
+# rechnet das Panel wie bisher: die Korrekturen eines gespeicherten Modells sind Punkte auf den Stücken der alten Zerlegung und träfen bei der neuen
+# ganze Wände; umgestellt wird im Editor (plan3d.upgradeFix), nie von selbst. Nur 2 wird gespeichert, jeder andere Wert abgelehnt
+MODEL_DET = 2
 # 2.6.0 (Wunsch des Nutzers 2026-12-11): Zuschnitt des Modells, kleinste Seite in Planeinheiten (wie plan3d.js CROP_MIN)
 MODEL_CROP_MIN = 60
 # 2.3.0 (Entscheide des Nutzers 2026-12-10): eigene Höhe eines Wandstücks, Zugs oder einer gezeichneten Wand in cm, Dicke gezeichneter Wände in
@@ -742,6 +746,10 @@ def _floor_model(raw: Any, height: int, path: str) -> dict[str, Any] | None:
     thin = raw.get("thin", False)
     if thin is not True and thin is not False:
         raise PlanError("invalid_plan", f"{path}.thin")
+    # Nur die ganze Zahl MODEL_DET; auch null ist kein Wert (ohne Angabe gilt die alte Erkennung)
+    has_det = "det" in raw
+    if has_det and (not _int(raw["det"]) or raw["det"] != MODEL_DET):
+        raise PlanError("invalid_plan", f"{path}.det")
     model: dict[str, Any] = {"on": raw["on"]}
     if wall_h != MODEL_WALL_H_DEFAULT:
         model["h"] = wall_h
@@ -754,6 +762,8 @@ def _floor_model(raw: Any, height: int, path: str) -> dict[str, Any] | None:
             model[key] = items
     if thin:
         model["thin"] = True
+    if has_det:
+        model["det"] = MODEL_DET
     if crop:
         model["crop"] = crop
     if scale:

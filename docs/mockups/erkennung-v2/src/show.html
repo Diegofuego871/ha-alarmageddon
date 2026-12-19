@@ -1,0 +1,31 @@
+<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;background:#fff}canvas.ag-pl-3dcv{width:1400px;height:900px;display:block}</style></head><body>
+<script type="module">
+const Q = new URLSearchParams(location.search);
+const P3 = await import(`/custom_components/alarmageddon/panel/plan3d.js?v=${Q.get("v")}`);
+const { wallGrid } = await import("/custom_components/alarmageddon/panel/planrooms.js");
+const RP = await import("/tests/panel/roomplans.mjs");
+const p = RP[Q.get("plan") || "architect"](2);
+const det = Number(Q.get("det") || 1);
+const g = P3.detectModel(wallGrid(p.img, p.W, p.H), P3.M3, det);
+const at = (x, y) => { let best = -1, a = 1e9; g.pieces.forEach((q, i) => { if (x >= q.x0 && x <= q.x1 && y >= q.y0 && y <= q.y1 && (q.x1 - q.x0) * (q.y1 - q.y0) < a && (q.y1 - q.y0) > 2) { best = i; a = (q.x1 - q.x0) * (q.y1 - q.y0); } }); return best; };
+let fix = {};
+// Wie der Nutzer: die Wand oben wählen, "Ganzer Zug", 1 m
+if (Q.get("fix") === "low") fix = { heights: P3.setHeight([], g, at(460, 108), true, 100) };
+const m = P3.applyFixes(g, fix);
+const wallCm = 250;
+const list = P3.boxes(m, wallCm, P3.M3, {});
+const sc = new P3.Scene3D();
+document.body.appendChild(sc.canvas);
+const H = p.H, tf = null;
+sc.setModel(list, tf, H, "s1", null);
+sc.setFloor(P3.floorCanvas({ H, tf, dark: false, paper: "#fbfaf6", shade: list }), "f1");
+const hs = P3.heights(m, wallCm);
+const { k } = P3.tfFwd(tf, H);
+window.__draw = (cam, walls = "full") => {
+  for (const b of sc.boxes) b.op = 1;
+  sc.draw({ cam, grow: 1, walls, cap: hs.low * k, top: hs.wall * k, box: null, instant: true, stems: [],
+    colors: { side: "rgb(238, 241, 245)", top: "rgb(74, 80, 89)", edge: "rgb(143, 152, 164)", glass: "rgb(30, 136, 229)", stem: "rgb(120, 120, 120)" } });
+  return [g.pieces.length, sc.boxes.length];
+};
+window.__ready = true;
+</script></body></html>
