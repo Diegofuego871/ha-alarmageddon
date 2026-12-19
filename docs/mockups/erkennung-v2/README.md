@@ -21,7 +21,7 @@ Die alte Zerlegung füllte die Wandzellen mit Rechtecken. Am Plan nach dem Vorbi
 | `userDoors` (wie beim Nutzer) | 24 | 13 | 130 von 400 / 8 von 300 |
 | `architect` | 35 | 21 | 130 von 400 / 15 von 400 |
 | `cadDouble` (Doppellinien) | 30 | 19 | 60 von 330 / 0 von 330 |
-| `architect`, 0,3° gedreht, verrauscht | 65 | 27 | Öffnungen: 12 (2 falsche) / 10 |
+| `architect`, 0,3° gedreht, verrauscht | 65 | 27 | 231 von 401 / 24 von 401; Öffnungen 12 (2 falsche) / 10 |
 | `garden` (gebogenes Gebüsch) | 89 | 42 | Öffnungen: 1 (falsch) / 0 |
 
 ## Bilder
@@ -40,7 +40,8 @@ Die alte Zerlegung füllte die Wandzellen mit Rechtecken. Am Plan nach dem Vorbi
 5. Sturz, Brüstung, Glas und Rahmen folgen der Höhe ihrer Wand; "Ganzer Zug" meint die ganze gerade Wand.
 
 Ein gespeichertes Modell stellt nie von selbst um (seine Korrekturen sind Punkte auf den alten Stücken): der Editor bietet "Umstellen" an und rechnet die
-Korrekturen um (`plan3d.upgradeFix`), ein Schritt für "Rückgängig".
+Korrekturen um (`plan3d.upgradeFix`), ein Schritt für "Rückgängig". Die Zellen "höher als die Wand", die nachher bleiben, sind Wände, die die Linie
+kreuzen (dort steht zu Recht etwas).
 
 ## Quelle
 

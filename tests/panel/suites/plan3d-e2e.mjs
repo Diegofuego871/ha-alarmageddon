@@ -919,6 +919,13 @@ const kinds = (m) => m.openings.map((o) => o.kind).sort().join(",");
   const count = (m, b) => m.pieces.filter((q) => inBox(q, b) > 0).length;
   const slivers = (m) => m.pieces.filter((q) => Math.min(q.x1 - q.x0, q.y1 - q.y0) <= 2 && Math.max(q.x1 - q.x0, q.y1 - q.y0) > 50).length;
   const overlap = (m) => m.openings.reduce((s, o) => s + m.pieces.reduce((t, q) => t + inBox(q, [o.x0, o.y0, o.x1, o.y1]), 0), 0);
+  // Die alte Erkennung bleibt Bit für Bit: Fingerabdruck (FNV-1a über Modell, Züge und Quader, Zahlen auf sechs Stellen) je Plan, gerechnet mit dem Stand
+  // vor 2.36.0. Gespeicherte Korrekturen sind Punkte auf diesen Stücken: wer hier etwas ändert, ändert die Modelle der Nutzer
+  const fnv = (t) => { let h = 0x811c9dc5; for (let i = 0; i < t.length; i += 1) { h ^= t.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; } return h.toString(16).padStart(8, "0"); };
+  const OLD = { userLike: "11aa6939", lineDrawing: "6490180f", cadDouble: "1597e74c", smallScale: "57bbdca5", patio: "18ce4894", corridor: "10abf669", lineArcs: "486ba383", userDoors: "28d6313b", garden: "a3e890be", scanned: "7080ea94", stairLines: "d01e98d5", architect: "123efe31" };
+  const print = (name) => { const m = model(name); return fnv(JSON.stringify([m, M.chains(m).groups, M.boxes(M.applyFixes(m, {}), 250)], (k, v) => (typeof v === "number" ? Math.round(v * 1e6) / 1e6 : v))); };
+  const changed = Object.keys(OLD).filter((name) => print(name) !== OLD[name]);
+  check("Kern 2.36: die alte Erkennung ist an allen zwölf Plänen unverändert (Fingerabdruck von vor 2.36.0: Modell, Züge, Quader)", changed.length === 0, J(changed.map((name) => [name, print(name)])));
   check("Kern 2.36: ohne Angabe rechnet detectModel wie bisher (kein `det`, keine Züge an den Stücken), mit 2 die neue Erkennung", A1.det === undefined && A1.pieces.every((q) => !("run" in q)) && J(A1) === J(M.detectModel(gridOf(arch), M.M3, 1)) && A.det === 2);
   check("Kern 2.36 Architektenplan: die Aussenwand oben ist zwischen ihren Fenstern je ein Stück in voller Dicke (alt: Streifen und Stücke übereinander)",
     rect(A.pieces[at(A, 140, 108)]) === "100,100,180,116" && rect(A.pieces[at(A, 460, 108)]) === "300,100,620,116" && rect(A.pieces[at(A, 830, 108)]) === "760,100,900,116" && count(A, [300, 100, 620, 116]) === 1 && count(A1, [300, 100, 620, 116]) > 1, J([count(A, [300, 100, 620, 116]), count(A1, [300, 100, 620, 116])]));
@@ -966,10 +973,14 @@ const kinds = (m) => m.openings.map((o) => o.kind).sort().join(",");
     check(`Kern 2.36 Bild in Auflösung ${nat}: dieselben Stücke und Öffnungen`, N.pieces.length === A.pieces.length && ks(N) === ks(A) && slivers(N) === 0 && overlap(N) === 0, J([N.pieces.length, ks(N)]));
   }
   // Umstellen (upgradeFix): Korrekturen wie ein Nutzer auf der alten Erkennung
-  const i0 = A1.pieces.findIndex((q) => rect(q) === "100,100,900,102"), i22 = at(A1, 354, 640), i14 = at(A1, 300, 694), i26 = A1.pieces.findIndex((q) => rect(q) === "548,400,560,408"), i19 = at(A1, 108, 360);
+  const byRect = (r) => A1.pieces.findIndex((q) => rect(q) === r);
+  const i0 = byRect("100,100,900,102"), i22 = at(A1, 354, 640), i14 = at(A1, 300, 694), i26 = byRect("548,400,560,408"), i25 = byRect("500,290,508,360"), i19 = at(A1, 108, 360);
   const w0 = A1.openings.find((o) => o.x0 === 180 && o.horiz), d3 = A1.openings.find((o) => o.kind === "door" && o.x0 === 500), w9 = A1.openings.find((o) => o.x0 === 530 && o.y0 > 600);
-  let fix = { on: true, h: 260, cam: { az: 30, tilt: 50, zoom: 100 }, ops: [[300, 300, 360, 340, "sofa"]], walls: [[200, 600, 300, 600, 8, 120]], scale: [100, 50, 900, 50, 960], areas: [[700, 440, 880, 580]] };
-  fix.hide = [i0, i22, i26].reduce((h, i) => M.toggleHide(h, A1, i), []);
+  // Möbel, eine gezeichnete Wand im Raum und eine über einem ausgeblendeten Bruchstück ("überzeichnet"), Massstab; ein Bereich zum Ausblenden über
+  // einem Teil der Innenwand (alt: die Mitte der beiden Stücke 248..500 liegt darin), ein Bereich mit Höhe und ein Block als Rechteck über einem Stück
+  let fix = { on: true, h: 260, cam: { az: 30, tilt: 50, zoom: 100 }, ops: [[300, 300, 360, 340, "sofa"]], walls: [[200, 600, 300, 600, 8, 120], [540, 404, 570, 404, 8]], scale: [100, 50, 900, 50, 960],
+    areas: [[240, 395, 420, 412], [100, 420, 116, 560, 120]], blocks: [[880, 110, 905, 205]] };
+  fix.hide = [i0, i22, i26, i25].reduce((h, i) => M.toggleHide(h, A1, i), []);
   fix.heights = M.setHeight(M.setHeight([], A1, i14, false, 100), A1, i19, false, 150);
   fix.kinds = M.setKind([], w0, "wall", A1.openings);
   // Umdrehen und Verknüpfung stehen an einem Punkt neben der Mitte der alten Öffnung: sie müssen an die Mitte der neuen gehen
@@ -977,18 +988,30 @@ const kinds = (m) => m.openings.map((o) => o.kind).sort().join(",");
   fix.links = [["binary_sensor.kueche_fenster", w9.x0 + 6, w9.y0 + 2]];
   const up = M.upgradeFix(A1, A, fix);
   const n = up.model;
-  check("Kern 2.36 Umstellen: Einstellungen, Möbel, gezeichnete Wände, Massstab und Bereiche bleiben, wie sie sind; das Modell trägt det 2", n.det === 2 && n.on === true && n.h === 260 && J(n.cam) === J(fix.cam) && J(n.ops) === J(fix.ops) && J(n.walls) === J(fix.walls) && J(n.scale) === J(fix.scale) && J(n.areas) === J(fix.areas) && !("det" in fix), J(n));
-  check("Kern 2.36 Umstellen: ein ganz ausgeblendetes Wandstück bleibt ausgeblendet, ein ausgeblendeter Teil einer jetzt längeren Wand wird genau dort ausgeschnitten, ein Streifen fällt weg",
-    J(n.hide) === J([[354, 637]]) && J(n.cuts) === J([[548, 400, 560, 408]]), J([n.hide, n.cuts]));
+  check("Kern 2.36 Umstellen: Einstellungen, Möbel, gezeichnete Wände und Massstab bleiben, wie sie sind; das Modell trägt det 2", n.det === 2 && n.on === true && n.h === 260 && J(n.cam) === J(fix.cam) && J(n.ops) === J(fix.ops) && J(n.walls) === J(fix.walls) && J(n.scale) === J(fix.scale) && !("det" in fix), J(n));
+  check("Kern 2.36 Umstellen: ein ganz ausgeblendetes Wandstück bleibt ausgeblendet; ein ausgeblendeter Teil einer jetzt längeren Wand wird dort über die ganze Tiefe ausgeschnitten (auch aus einem Bereich), ein Streifen allein nie, und nie unter einer gezeichneten Wand",
+    J(n.hide) === J([[354, 637]]) && J(n.cuts) === J([[250, 400, 500, 408], [500, 290, 508, 360]]), J([n.hide, n.cuts]));
   check("Kern 2.36 Umstellen: die Höhe geht an die Wand, deren Mehrheit sie hatte; eine Minderheit fällt weg und wird gezählt", J(n.heights) === J([[315, 692, 100]]) && up.lost === 1, J([n.heights, up.lost]));
+  check("Kern 2.36 Umstellen: ein Bereich bleibt als Rechteck nur, wenn er mit den neuen Stücken dasselbe meint (Höhe über der Aussenwand: ja; Ausblenden über einem Teil der Innenwand: nein, dort wird geschnitten); ebenso ein Block als Rechteck",
+    J(n.areas) === J([[100, 420, 116, 560, 120]]) && J(n.blocks) === J([[880, 110, 905, 205]]), J([n.areas, n.blocks]));
   check("Kern 2.36 Umstellen: Art, Umdrehen und Verknüpfung gehen an die neue Öffnung", J(n.kinds) === J([[240, 108, "wall"]]) && J(n.flips) === J([[504, 255, 3]]) && J(n.links) === J([["binary_sensor.kueche_fenster", 590, 692]]), J([n.kinds, n.flips, n.links]));
-  const F2 = M.applyFixes(A, n), naive = M.applyFixes(A, { ...fix, det: 2 });
-  const b2 = M.boxes(F2, 260), u2 = 1 / F2.mpu;
-  check("Kern 2.36 Umstellen: von oben gesehen wie vorher: die ausgeblendete Wand fehlt, der ausgeschnittene Teil fehlt und daneben steht die Wand, die Aussenwand oben steht (ohne Umrechnen wäre sie mit ihrem Streifen ausgeblendet)",
-    foot(b2, [351, 592, 357, 682]).length === 0 && foot(b2, [550, 401, 558, 407]).length === 0 && tops(b2, [520, 401, 540, 407]) > 2 * u2 && tops(b2, [310, 101, 610, 115]) > 2 * u2
-    && F2.pieces[at(A, 460, 108)].hidden === false && naive.pieces[at(A, 460, 108)].hidden === true, J([F2.pieces[at(A, 460, 108)].hidden, naive.pieces[at(A, 460, 108)].hidden]));
-  const b1 = M.boxes(M.applyFixes(A1, fix), 260);
-  check("Kern 2.36 Umstellen: die niedrige Aussenwand unten ist über ihre ganze Tiefe 1 m (alt blieb ihr Streifen an der Wandfläche in voller Höhe stehen)", Math.abs(tops(b2, [110, 685, 520, 699]) - u2) < 1e-6 && tops(b1, [110, 685, 520, 699]) > 2 * u2);
+  const F2 = M.applyFixes(A, n), naive = M.applyFixes(A, { ...fix, det: 2 }), F1 = M.applyFixes(A1, fix);
+  const b2 = M.boxes(F2, 260), b1 = M.boxes(F1, 260), u2 = 1 / F2.mpu;
+  // Von oben: je Zelle die Höhe der Wände (Blöcke zählen mit)
+  const raster = (bx) => { const t = new Float32Array(500 * 400); for (const x of bx) { if (x[6] !== "wall" && x[6] !== "block") continue; for (let cy = Math.max(0, Math.floor(x[1] / 2)); cy < Math.min(400, Math.ceil(x[3] / 2)); cy += 1) for (let cx = Math.max(0, Math.floor(x[0] / 2)); cx < Math.min(500, Math.ceil(x[2] / 2)); cx += 1) { const px = cx * 2 + 1, py = cy * 2 + 1; if (px > x[0] && px < x[2] && py > x[1] && py < x[3]) t[cy * 500 + cx] = Math.max(t[cy * 500 + cx], x[5]); } } return t; };
+  const r1 = raster(b1), r2 = raster(b2), rn = raster(M.boxes(naive, 260));
+  const zone = (r, b) => { let lo = Infinity, hi = 0; for (let cy = Math.floor(b[1] / 2); cy < Math.ceil(b[3] / 2); cy += 1) for (let cx = Math.floor(b[0] / 2); cx < Math.ceil(b[2] / 2); cx += 1) { lo = Math.min(lo, r[cy * 500 + cx]); hi = Math.max(hi, r[cy * 500 + cx]); } return [lo / u2, hi / u2]; };
+  const eq = (v, w) => Math.abs(v[0] - w[0]) < 1e-3 && Math.abs(v[1] - w[1]) < 1e-3;
+  check("Kern 2.36 Umstellen: von oben gesehen wie vorher: die ausgeblendete Wand fehlt, der Teil der Innenwand aus dem Bereich fehlt und daneben steht sie (ohne Umrechnen fehlte sie bis zur Tür), der ausgeblendete Teil der Wand zum Kamin fehlt",
+    eq(zone(r2, [351, 592, 357, 682]), [0, 0]) && eq(zone(r1, [351, 592, 357, 682]), [0, 0]) && eq(zone(r2, [252, 402, 498, 408]), [0, 0]) && eq(zone(r1, [252, 402, 498, 408]), [0, 0])
+    && eq(zone(r2, [510, 402, 546, 408]), [2.6, 2.6]) && eq(zone(r1, [510, 402, 546, 408]), [2.6, 2.6]) && eq(zone(rn, [510, 402, 536, 408]), [0, 0]) && eq(zone(r2, [501, 292, 507, 358]), [0, 0]) && eq(zone(r2, [501, 362, 507, 398]), [2.6, 2.6]),
+    J([zone(r2, [252, 402, 498, 408]), zone(r2, [510, 402, 546, 408]), zone(rn, [510, 402, 536, 408]), zone(r2, [501, 292, 507, 358]), zone(r2, [501, 362, 507, 398])]));
+  check("Kern 2.36 Umstellen: die Aussenwand oben steht in voller Höhe (ohne Umrechnen wäre sie mit ihrem ausgeblendeten Streifen ganz ausgeblendet)", eq(zone(r2, [310, 101, 610, 115]), [2.6, 2.6]) && F2.pieces[at(A, 460, 108)].hidden === false && naive.pieces[at(A, 460, 108)].hidden === true);
+  const dw = (bx) => bx.filter((x) => x[8]?.w === 1);
+  check("Kern 2.36 Umstellen: die gezeichnete Wand über dem ausgeblendeten Bruchstück bleibt ganz (ein Quader, kein Schnitt), darunter steht jetzt die erkannte Wand", dw(b2).length === 1 && dw(b1).length === 1 && J(dw(b2)[0].slice(0, 4)) === J(dw(b1)[0].slice(0, 4)) && eq(zone(r2, [549, 401, 559, 407]), [2.6, 2.6]), J(dw(b2).map((x) => x.slice(0, 6))));
+  check("Kern 2.36 Umstellen: die niedrige Aussenwand unten ist über ihre ganze Tiefe 1 m (alt blieb ihr Streifen an der Wandfläche in voller Höhe stehen); die Aussenwand links trägt weiter ihre Höhe aus dem Bereich, das Stück rechts oben bleibt ein Block",
+    eq(zone(r2, [110, 685, 520, 699]), [1, 1]) && zone(r1, [110, 685, 520, 699])[1] > 2 && eq(zone(r2, [101, 410, 115, 682]), [1.2, 1.2]) && eq(zone(r1, [101, 410, 115, 682]), [1.2, 1.2]) && F2.pieces[at(A, 892, 158)].block === true && F1.pieces[at(A1, 893, 158)].block === true,
+    J([zone(r2, [110, 685, 520, 699]), zone(r1, [110, 685, 520, 699]), zone(r2, [101, 410, 115, 682])]));
   check("Kern 2.36 Umstellen: das zur Wand gemachte Fenster ist Wand in voller Tiefe, die Tür ist umgedreht, der Sensor hängt am Fenster unten", F2.openings.find((o) => o.x0 === 180 && o.horiz).kind === "wall" && F2.openings.find((o) => o.kind === "door" && o.x0 === 500).flip === 3
     && M.linkMap(F2, [{ e: "binary_sensor.kueche_fenster", x: 100, y: 100 }], n.links).get("binary_sensor.kueche_fenster") === F2.openings.findIndex((o) => o.x0 === 530 && o.y0 > 600), J(F2.openings.map((o) => [o.kind, o.flip])));
   const none = M.upgradeFix(A1, A, { on: true });
@@ -1000,7 +1023,9 @@ const kinds = (m) => m.openings.map((o) => o.kind).sort().join(",");
 const browser = await launch(["--enable-unsafe-swiftshader"]);
 for (const mobile of [false, true]) {
   const tag = mobile ? "Handy" : "Computer";
-  const s = await open(browser, mobile ? { mobile: true, query: "&plan=sample&plan3d=1" } : { query: "&plan=sample&plan3d=1", size: { width: 1400, height: 950 } });
+  // P3D_DET=2 (nur von Hand, 2.36.0): dieselben Prüfungen an einem Modell mit der neuen Erkennung; was von der Zahl oder Lage alter Stücke abhängt, schlägt dann fehl
+  const DETQ = process.env.P3D_DET === "2" ? "&plan3ddet=2" : "";
+  const s = await open(browser, mobile ? { mobile: true, query: `&plan=sample&plan3d=1${DETQ}` } : { query: `&plan=sample&plan3d=1${DETQ}`, size: { width: 1400, height: 950 } });
   const cdp = mobile ? await s.ctx.newCDPSession(s.page) : null;
   // Ziehen beginnt an einer freien Stelle der Fläche (nie auf einem Sensor), die Fläche steht dafür im Bild
   const free = (sel) => s.ev(`const el=r.querySelector(${J(sel)}); el.scrollIntoView({block:'center'}); const b=el.getBoundingClientRect(); const o=frameElement?frameElement.getBoundingClientRect():{left:0,top:0};
@@ -1245,31 +1270,33 @@ for (const mobile of [false, true]) {
   check(`${tag}: Editor: ohne 3D-Modell trägt der Reiter kein Abzeichen, mit Modell wieder`, (b0.content === "none" || b0.content === "normal") && b2.content === '"3D"' && (await s.ev("return r.host.planEdit.undoStack.length")) === stack0, J([b0.content, b2.content]));
   // 2.36.0 (Wunsch des Nutzers 2026-12-19): ein Modell aus einer früheren Version rechnet mit der alten Erkennung; das Kapitel bietet "Umstellen" an.
   // Der Knopf geht, sobald auch das neue Modell gerechnet ist; er rechnet die Korrekturen um (ein Schritt für "Rückgängig"), gespeichert wird nichts
-  const upgReady = await s.waitFor("return r.querySelector('#ag-planedit [data-pe=m3-upgrade]')?.disabled === false", 12000);
-  const upg0 = await s.ev(`const pe=r.host.planEdit, p=r.host.plan, f=pe.floor(); const n=r.querySelector('#ag-planedit [data-pe-part=m3-upg]'), b=r.querySelector('#ag-planedit [data-pe=m3-upgrade]'), c=r.querySelector('#ag-planedit [data-pe-part=model3d] .ag-card');
-    const R=(e)=>e.getBoundingClientRect(); return { det: f.model.det ?? null, n: p.geo(f).pieces.length, det0: p.geo(f).det ?? null, undo: pe.undoStack.length, text: n?.textContent.trim().slice(0, 28), fits: !!n && R(n).left >= R(c).left - 1 && R(n).right <= R(c).right + 1 && R(b).right <= R(n).right + 1 && R(b).left >= R(n).left - 1 && R(b).height >= 36,
-      above: !!n && R(n).bottom <= R(r.querySelector('#ag-planedit [data-pe=m3-open]')).top + 1, wide: R(b).width, noteW: R(n).width }`);
-  check(`${tag}: Editor: ein Modell aus einer früheren Version zeigt "Bessere Erkennung verfügbar" mit dem Knopf "Umstellen" über "Neu erkennen" und "Bearbeiten", in der Karte${mobile ? ", am Handy der Knopf unter dem Text über die ganze Breite" : ""}`,
-    upgReady && upg0.det === null && upg0.det0 === null && upg0.text.startsWith("Bessere Erkennung verfügbar") && upg0.fits && upg0.above && (!mobile || upg0.wide >= upg0.noteW - 30), J(upg0));
-  await s.tap('[data-pe="m3-upgrade"]');
-  await s.waitFor("const pe=r.host.planEdit, f=pe.floor(); return f.model?.det === 2 && r.host.plan.geoState(f) === 'ready' && !r.querySelector('#ag-planedit [data-pe-part=m3-upg]')", 8000);
-  const upg1 = await s.ev(`const pe=r.host.planEdit, p=r.host.plan, f=pe.floor(), g=p.geo(f); return { det: f.model.det, model: f.model, n: g?.pieces.length, det2: g?.det, runs: g?.pieces.filter((q) => q.run >= 0).length, undo: pe.undoStack.length, note: !!r.querySelector('#ag-planedit [data-pe-part=m3-upg]'),
-    toast: r.querySelector('.ag-toast')?.textContent || '', canvas: !!r.querySelector('#ag-planedit [data-pe-m3prev] canvas'), dirty: pe.dirty?.() ?? null }`);
-  check(`${tag}: "Umstellen": das Modell trägt det 2 und rechnet mit der neuen Erkennung (weniger Stücke, gerade Züge), ein Schritt für "Rückgängig", der Hinweis ist weg, eine Meldung sagt es`,
-    upg1.det === 2 && upg1.det2 === 2 && upg1.n < upg0.n && upg1.runs >= 4 && upg1.undo === upg0.undo + 1 && !upg1.note && /neue Erkennung umgestellt/.test(upg1.toast) && upg1.canvas && J(upg1.model) === J({ on: true, det: 2 }), J([upg0.n, upg1]));
-  await s.ev("const pe=r.host.planEdit; pe.undo(); pe.redoStack.length = 0; return 1");
-  check(`${tag}: "Rückgängig" führt zurück zur alten Erkennung, der Hinweis steht wieder da`, await s.waitFor("const pe=r.host.planEdit, f=pe.floor(); return f.model.det === undefined && !!r.querySelector('#ag-planedit [data-pe-part=m3-upg]') && r.host.plan.geo(f)?.det === undefined", 6000)
-    && (await s.ev("return r.host.planEdit.undoStack.length")) === upg0.undo);
-  // Ein neu erstelltes Modell (Schalter aus und wieder an, ohne Korrekturen) rechnet gleich mit der neuen Erkennung; aus nimmt die Angabe wieder weg
-  await s.tap('[data-pe="m3-on"]');
-  await s.waitFor("return !r.querySelector('[data-pe=m3-on].on')", 4000);
-  const offModel = await s.ev("return r.host.planEdit.floor().model ?? null");
-  await s.tap('[data-pe="m3-on"]');
-  await s.waitFor("return !!r.querySelector('[data-pe=m3-on].on')", 4000);
-  const onModel = await s.ev("return r.host.planEdit.floor().model ?? null");
-  check(`${tag}: ein neu erstelltes Modell rechnet mit der neuen Erkennung (det 2), kein Hinweis; ausgeschaltet bleibt nichts zurück`, offModel === null && J(onModel) === J({ on: true, det: 2 }) && !(await s.ev("return !!r.querySelector('#ag-planedit [data-pe-part=m3-upg]')")), J([offModel, onModel]));
-  await s.ev("const pe=r.host.planEdit; pe.undo(); pe.undo(); pe.redoStack.length = 0; return 1");
-  await s.waitFor("const f=r.host.planEdit.floor(); return f.model?.on === true && f.model.det === undefined && r.host.plan.geoState(f) === 'ready'", 6000);
+  if (!DETQ) {
+    const upgReady = await s.waitFor("return r.querySelector('#ag-planedit [data-pe=m3-upgrade]')?.disabled === false", 12000);
+    const upg0 = await s.ev(`const pe=r.host.planEdit, p=r.host.plan, f=pe.floor(); const n=r.querySelector('#ag-planedit [data-pe-part=m3-upg]'), b=r.querySelector('#ag-planedit [data-pe=m3-upgrade]'), c=r.querySelector('#ag-planedit [data-pe-part=model3d] .ag-card');
+      const R=(e)=>e.getBoundingClientRect(); return { det: f.model.det ?? null, n: p.geo(f).pieces.length, det0: p.geo(f).det ?? null, undo: pe.undoStack.length, text: n?.textContent.trim().slice(0, 28), fits: !!n && R(n).left >= R(c).left - 1 && R(n).right <= R(c).right + 1 && R(b).right <= R(n).right + 1 && R(b).left >= R(n).left - 1 && R(b).height >= 36,
+        above: !!n && R(n).bottom <= R(r.querySelector('#ag-planedit [data-pe=m3-open]')).top + 1, wide: R(b).width, noteW: R(n).width }`);
+    check(`${tag}: Editor: ein Modell aus einer früheren Version zeigt "Bessere Erkennung verfügbar" mit dem Knopf "Umstellen" über "Neu erkennen" und "Bearbeiten", in der Karte${mobile ? ", am Handy der Knopf unter dem Text über die ganze Breite" : ""}`,
+      upgReady && upg0.det === null && upg0.det0 === null && upg0.text.startsWith("Bessere Erkennung verfügbar") && upg0.fits && upg0.above && (!mobile || upg0.wide >= upg0.noteW - 30), J(upg0));
+    await s.tap('[data-pe="m3-upgrade"]');
+    await s.waitFor("const pe=r.host.planEdit, f=pe.floor(); return f.model?.det === 2 && r.host.plan.geoState(f) === 'ready' && !r.querySelector('#ag-planedit [data-pe-part=m3-upg]')", 8000);
+    const upg1 = await s.ev(`const pe=r.host.planEdit, p=r.host.plan, f=pe.floor(), g=p.geo(f); return { det: f.model.det, model: f.model, n: g?.pieces.length, det2: g?.det, runs: g?.pieces.filter((q) => q.run >= 0).length, undo: pe.undoStack.length, note: !!r.querySelector('#ag-planedit [data-pe-part=m3-upg]'),
+      toast: r.querySelector('.ag-toast')?.textContent || '', canvas: !!r.querySelector('#ag-planedit [data-pe-m3prev] canvas'), dirty: pe.dirty?.() ?? null }`);
+    check(`${tag}: "Umstellen": das Modell trägt det 2 und rechnet mit der neuen Erkennung (weniger Stücke, gerade Züge), ein Schritt für "Rückgängig", der Hinweis ist weg, eine Meldung sagt es`,
+      upg1.det === 2 && upg1.det2 === 2 && upg1.n < upg0.n && upg1.runs >= 4 && upg1.undo === upg0.undo + 1 && !upg1.note && /neue Erkennung umgestellt/.test(upg1.toast) && upg1.canvas && J(upg1.model) === J({ on: true, det: 2 }), J([upg0.n, upg1]));
+    await s.ev("const pe=r.host.planEdit; pe.undo(); pe.redoStack.length = 0; return 1");
+    check(`${tag}: "Rückgängig" führt zurück zur alten Erkennung, der Hinweis steht wieder da`, await s.waitFor("const pe=r.host.planEdit, f=pe.floor(); return f.model.det === undefined && !!r.querySelector('#ag-planedit [data-pe-part=m3-upg]') && r.host.plan.geo(f)?.det === undefined", 6000)
+      && (await s.ev("return r.host.planEdit.undoStack.length")) === upg0.undo);
+    // Ein neu erstelltes Modell (Schalter aus und wieder an, ohne Korrekturen) rechnet gleich mit der neuen Erkennung; aus nimmt die Angabe wieder weg
+    await s.tap('[data-pe="m3-on"]');
+    await s.waitFor("return !r.querySelector('[data-pe=m3-on].on')", 4000);
+    const offModel = await s.ev("return r.host.planEdit.floor().model ?? null");
+    await s.tap('[data-pe="m3-on"]');
+    await s.waitFor("return !!r.querySelector('[data-pe=m3-on].on')", 4000);
+    const onModel = await s.ev("return r.host.planEdit.floor().model ?? null");
+    check(`${tag}: ein neu erstelltes Modell rechnet mit der neuen Erkennung (det 2), kein Hinweis; ausgeschaltet bleibt nichts zurück`, offModel === null && J(onModel) === J({ on: true, det: 2 }) && !(await s.ev("return !!r.querySelector('#ag-planedit [data-pe-part=m3-upg]')")), J([offModel, onModel]));
+    await s.ev("const pe=r.host.planEdit; pe.undo(); pe.undo(); pe.redoStack.length = 0; return 1");
+    await s.waitFor("const f=r.host.planEdit.floor(); return f.model?.on === true && f.model.det === undefined && r.host.plan.geoState(f) === 'ready'", 6000);
+  } else check(`${tag}: ein Modell mit der neuen Erkennung zeigt keinen Hinweis zum Umstellen`, !(await s.ev("return !!r.querySelector('#ag-planedit [data-pe-part=m3-upg]')")));
   // P3D-11 im Editor: verknüpfen die Programme der Vorschau nicht, zeigt das Kapitel den Hinweis statt einer leeren Fläche, 3D ist nicht wählbar
   const edBroken = await s.ev(`const pe=r.host.planEdit; const P=WebGLRenderingContext.prototype; const keep=P.getProgramParameter;
     P.getProgramParameter=function(p, n){ return n===this.LINK_STATUS ? false : keep.call(this, p, n); };
@@ -1630,6 +1657,43 @@ for (const mobile of [false, true]) {
   await dragAt(wallAt[0] + 60, wy + 80, wallAt[0] + 150, wy + 80);
   check(`${tag}: neben einer Wand wird nichts gesetzt (Meldung), der Modus bleibt`, await s.ev("const p=r.host.plan3dEdit; return !p.draft.ops && p.placing==='op' && !!r.querySelector('.ag-toast')"));
   await s.tap('#ag-pl3d [data-p3="tool"][data-v="select"]');
+  if (DETQ) {
+    // 2.36.0, nur an einem Modell mit der neuen Erkennung (Suite plan3ddet2-e2e.mjs): die drei Beschwerden des Nutzers vom 2026-12-19 durch die Oberfläche:
+    // kleine Teile im Wandzug, "höher als andere", Probleme beim Einsetzen von Fenstern
+    const keep2 = await s.ev("const p=r.host.plan3dEdit; return { draft: JSON.stringify(p.draft), undo: p.undo.length, redo: p.redo.length }");
+    const w2 = await s.ev(`const p=r.host.plan3dEdit, M=p.model(); const i=M.pieces.findIndex((x)=>x.run>=0&&x.horiz&&x.x1-x.x0>200&&x.y1-x.y0<30); const q=M.pieces[i]; const ov=(a,b)=>Math.max(0,Math.min(a.x1,b.x1)-Math.max(a.x0,b.x0))*Math.max(0,Math.min(a.y1,b.y1)-Math.max(a.y0,b.y0));
+      return { det: M.det, i, box: [q.x0, q.y0, q.x1, q.y1], chain: p.p3.chainOf(M, i).slice().sort((a,b)=>a-b), mates: M.pieces.map((x,k)=>k).filter((k)=>M.pieces[k].run===q.run),
+        slivers: M.pieces.filter((x)=>x.run>=0&&Math.min(x.x1-x.x0,x.y1-x.y0)<=2&&Math.max(x.x1-x.x0,x.y1-x.y0)>50).length, over: M.openings.reduce((t,o)=>t+M.pieces.reduce((u,x)=>u+ov(x,o),0),0),
+        deep: M.openings.filter((o)=>!Number.isInteger(o.manual)).every((o)=>o.run>=0&&o.sides.every((k)=>k<0||(o.horiz?M.pieces[k].y0===o.y0&&M.pieces[k].y1===o.y1:M.pieces[k].x0===o.x0&&M.pieces[k].x1===o.x1))) }`);
+    check(`${tag}: neue Erkennung im Fenster: das Modell rechnet mit det 2; kein Stück liegt in einer Öffnung, jede erkannte Öffnung ist so tief wie die Wand an ihren Enden, der Zug hält seine Stücke zusammen`,
+      w2.det === 2 && w2.i >= 0 && w2.over === 0 && w2.deep && w2.mates.every((k) => w2.chain.includes(k)), J(w2));
+    const my = (w2.box[1] + w2.box[3]) / 2;
+    await s.tap('#ag-pl3d [data-p3="tool"][data-v="op"]');
+    await dragAt(w2.box[0] + 60, my, w2.box[0] + 150, my);
+    await s.tap('#ag-pl3d [data-p3="kind"][data-v="window"]');
+    const win = await s.ev(`const p=r.host.plan3dEdit, M=p.model(), op=(p.draft.ops||[])[0], u=1/M.mpu; if (!op) return null; const hit=(x)=>x[0]<op[2]-1&&x[2]>op[0]+1&&x[1]<op[3]&&x[3]>op[1]; const bx=p.p3.boxes(M, p.draft.h||250).filter(hit);
+      return { op, glass: bx.filter((x)=>x[6]==='glass').length, top: Math.max(0,...bx.filter((x)=>x[6]==='wall').map((x)=>x[5]))/u, sill: Math.min(...bx.filter((x)=>x[6]==='glass').map((x)=>x[4]))/u, through: bx.filter((x)=>x[6]==='wall'&&x[4]===0&&x[5]>1.5*u).length }`);
+    check(`${tag}: neue Erkennung: ein von Hand in die lange Wand gezogenes Fenster sitzt quer durch die ganze Wand (ein Stück, kein Bruchstück daneben), mit Brüstung, Glas und Sturz; nichts steht in voller Höhe im Fenster`,
+      !!win && win.op[1] <= w2.box[1] && win.op[3] >= w2.box[3] && win.op[3] - win.op[1] <= w2.box[3] - w2.box[1] + 4 && win.glass === 1 && Math.abs(win.sill - 0.9) < 0.01 && win.through === 0 && win.top > 2.4, J([w2.box, win]));
+    // Die Wand wählen, "Ganzer Zug", 1 m: die ganze gerade Wand ist niedrig, mit ihrem Fenster
+    await s.tap('#ag-pl3d [data-p3="tool"][data-v="select"]');
+    await tapAt(w2.box[2] - 30, my);
+    const picked = await s.ev("const p=r.host.plan3dEdit; return p.sel");
+    await s.tap('[data-p3="sel-scope"]');
+    await s.tap('[data-p3="h-mode"][data-v="own"]');
+    await s.ev("const i=r.querySelector('input[type=number][data-p3=h-val]'); i.value='1.00'; i.dispatchEvent(new Event('input',{bubbles:true})); i.dispatchEvent(new Event('change',{bubbles:true})); return 1");
+    const low = await s.ev(`const p=r.host.plan3dEdit, M=p.model(), u=1/M.mpu, b=${J(w2.box)}; const bx=p.p3.boxes(M, p.draft.h||250).filter((x)=>['wall','glass','frame'].includes(x[6])&&x[0]<b[2]&&x[2]>b[0]&&x[1]<b[3]&&x[3]>b[1]);
+      return { heights: p.draft.heights, top: Math.max(0,...bx.map((x)=>x[5]))/u, n: bx.length, hcm: ${J(w2.chain)}.map((k)=>M.pieces[k].hcm) }`);
+    check(`${tag}: neue Erkennung: ein Tipp wählt den Wandabschnitt, "Ganzer Zug" und 1 m machen die ganze gerade Wand niedrig (ein Punkt), auch Brüstung, Glas und Rahmen des Fensters; nichts bleibt in Raumhöhe stehen`,
+      picked?.type === "piece" && picked.i === w2.i && low.heights?.length === 1 && low.heights[0][2] === 100 && low.heights[0][3] === 1 && low.hcm.every((v) => v === 100) && low.n > 2 && low.top <= 1.0001, J([picked, low]));
+    // "Entfernen" mit einem Tipp: der Wandabschnitt (ein Stück), nicht der Zug
+    await s.tap('#ag-pl3d [data-p3="tool"][data-v="erase"]');
+    await tapAt(w2.box[2] - 30, my);
+    const er = await s.ev("const p=r.host.plan3dEdit, M=p.model(); return { hidden: M.pieces.map((x,k)=>x.hidden?k:-1).filter((k)=>k>=0), hide: p.draft.hide }");
+    check(`${tag}: neue Erkennung: ein Tipp mit "Entfernen" nimmt genau den Wandabschnitt (ein Stück, ein Punkt ohne Zug)`, J(er.hidden) === J([w2.i]) && er.hide?.length === 1 && er.hide[0].length === 2, J(er));
+    await s.ev("const p=r.host.plan3dEdit; p.draft=JSON.parse(arg.draft); p.undo.length=arg.undo; p.redo.length=arg.redo; p.sel=null; p.placing=null; p.tool='select'; p.render(); return 1", keep2);
+    await s.page.waitForTimeout(200);
+  }
   // Massstab messen
   await s.ev("r.querySelector('#ag-pl3d [data-p3=scale-pick]').scrollIntoView({block:'center'}); return 1");
   const mpu0 = await s.ev("return r.host.plan3dEdit.model().mpu");

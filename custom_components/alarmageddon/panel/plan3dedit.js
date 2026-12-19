@@ -1507,7 +1507,8 @@ export class Plan3dEditUi {
     const ca = horiz ? (b[0] + b[2]) / 2 : (b[1] + b[3]) / 2, cc = horiz ? (b[1] + b[3]) / 2 : (b[0] + b[2]) / 2;
     let best = null;
     for (const p of M.pieces) {
-      if (p.hidden || p.block || (p.x1 - p.x0 >= p.y1 - p.y0) !== horiz) continue;
+      // Die Richtung eines Stücks ist die seines Zugs (Erkennung 2, 2.36.0: ein kurzer Stumpf neben einer Öffnung ist höher als lang), sonst die seiner Form
+      if (p.hidden || p.block || (p.horiz ?? p.x1 - p.x0 >= p.y1 - p.y0) !== horiz) continue;
       const [p0, p1] = horiz ? [p.x0, p.x1] : [p.y0, p.y1], [q0, q1] = horiz ? [p.y0, p.y1] : [p.x0, p.x1];
       if (ca < p0 - tol || ca > p1 + tol) continue;
       const d = Math.abs((q0 + q1) / 2 - cc);
@@ -1558,7 +1559,7 @@ export class Plan3dEditUi {
     const [c0, c1] = op.horiz ? [op.y0, op.y1] : [op.x0, op.x1];
     let lo = c0, hi = c1;
     for (const p of M.pieces) {
-      if (p.hidden || (p.x1 - p.x0 >= p.y1 - p.y0) !== Boolean(op.horiz)) continue;
+      if (p.hidden || (p.horiz ?? p.x1 - p.x0 >= p.y1 - p.y0) !== Boolean(op.horiz)) continue;
       const [p0, p1] = op.horiz ? [p.x0, p.x1] : [p.y0, p.y1];
       const [q0, q1] = op.horiz ? [p.y0, p.y1] : [p.x0, p.x1];
       if (p1 >= a0 - 4 && p0 <= a1 + 4 && q1 > c0 - 2 && q0 < c1 + 2) { lo = Math.min(lo, q0); hi = Math.max(hi, q1); }

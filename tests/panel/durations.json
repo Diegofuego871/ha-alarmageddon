@@ -82,6 +82,7 @@
  "pl3dswipe-e2e.mjs": 9.3,
  "plan-e2e.mjs": 150.5,
  "plan3d-e2e.mjs": 225.0,
+ "plan3ddet2-e2e.mjs": 225.0,
  "planalign-e2e.mjs": 24.1,
  "planareas-e2e.mjs": 27.0,
  "plancard-e2e.mjs": 34.4,

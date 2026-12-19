@@ -704,7 +704,7 @@ function runPieces(open, mask, comps, gw, gh, t, canyon, o) {
         const q = r.horiz ? { x: b0, y: r.y, w: b1 - b0, h: r.h } : { x: r.x, y: b0, w: r.w, h: b1 - b0 };
         const wall = fillOf(q.x, q.y, q.x + q.w, q.y + q.h);
         // Ein Abschnitt ohne Wand (zwei Öffnungen stossen aneinander) ist kein Stück
-        if (wall > 0) { i = pieces.length; pieces.push({ ...q, n: wall, run: k }); }
+        if (wall > 0) { i = pieces.length; pieces.push({ ...q, n: wall, run: k, horiz: r.horiz }); }
       }
       if (prev) prev.sides[1] = i;
       if (next) next.sides[0] = i;
@@ -831,7 +831,21 @@ export function detectModel(grid, o = M3, det = 1) {
       const op = openings[b.c.op];
       return { ...op, x0: b.x0 * C, y0: b.y0 * C, x1: b.x1 * C, y1: b.y1 * C, len: (op.horiz ? b.x1 - b.x0 : b.y1 - b.y0) * C, run: b.run, sides: b.sides };
     });
-    const pieces2 = found.pieces.map((r) => ({ x0: r.x * C, y0: r.y * C, x1: (r.x + r.w) * C, y1: (r.y + r.h) * C, a: r.n * C * C, run: r.run }));
+    // `horiz` am Stück eines Zugs: seine Richtung ist die des Zugs, nie die seiner Form (ein kurzer Stumpf neben einem Fenster ist höher als lang)
+    const pieces2 = found.pieces.map((r) => ({ x0: r.x * C, y0: r.y * C, x1: (r.x + r.w) * C, y1: (r.y + r.h) * C, a: r.n * C * C, run: r.run, ...(r.run >= 0 ? { horiz: r.horiz } : {}) }));
+    // Bricht ein Zug genau an einer Öffnung (ein leicht schiefer Plan: die Wand vor und hinter dem Fenster sind zwei Züge), steht an diesem Ende das
+    // Stück des anderen Zugs, das dort in derselben Flucht endet: die Öffnung folgt beiden Seiten, und der Zug läuft durch sie weiter (chains)
+    for (const op of ops2) {
+      const [a0, a1, c0, c1] = op.horiz ? [op.x0, op.x1, op.y0, op.y1] : [op.y0, op.y1, op.x0, op.x1];
+      op.sides = op.sides.map((side, end) => {
+        if (side >= 0) return side;
+        return pieces2.findIndex((p) => {
+          if (p.horiz !== op.horiz) return false;
+          const [b0, b1, d0, d1] = op.horiz ? [p.x0, p.x1, p.y0, p.y1] : [p.y0, p.y1, p.x0, p.x1];
+          return Math.abs(end ? b0 - a1 : b1 - a0) <= C && Math.min(c1, d1) - Math.max(c0, d0) >= 0.5 * Math.min(c1 - c0, d1 - d0);
+        });
+      });
+    }
     return { pieces: pieces2, openings: ops2, mpu, doors: doorCount, thick: t * C, det: 2 };
   }
   const solid = solidify(open, mask, gw, gh, canyon, o);
@@ -873,16 +887,39 @@ function tee(a, b) {
 export function chains(model) {
   if (model._chains) return model._chains;
   const P = model.pieces, n = P.length;
+  const o2 = M3.CELL; // "Ende an Ende": höchstens eine Zelle Abstand
   const nb = P.map(() => []);
   for (let i = 0; i < n; i += 1) for (let j = i + 1; j < n; j += 1) if (touches(P[i], P[j])) { nb[i].push(j); nb[j].push(i); }
   const junction = P.map((a, i) => nb[i].some((j) => tee(a, P[j])));
   // Erkennung 2 (2.36.0): die Stücke eines Zugs (dieselbe Wand links und rechts ihrer Türen und Fenster) gehören immer zusammen, auch wenn die Wand
   // eine Kreuzung ist; "Ganzer Zug" meint so die ganze gerade Wand
+  // Auch zwei Züge in einer Flucht, die Ende an Ende stossen (ein leicht schiefer Plan bricht eine Wand in zwei, drei Züge; ein Wechsel der Dicke), sind
+  // dieselbe Wand
   const mates = P.map(() => []);
   if (model.det === 2) {
-    const byRun = new Map();
-    P.forEach((p, i) => { if (p.run >= 0) byRun.set(p.run, [...(byRun.get(p.run) || []), i]); });
-    for (const list of byRun.values()) {
+    const root = P.map((p, i) => i);
+    const find = (i) => { while (root[i] !== i) { root[i] = root[root[i]]; i = root[i]; } return i; };
+    const first = new Map();
+    P.forEach((p, i) => {
+      if (!(p.run >= 0)) return;
+      if (first.has(p.run)) root[find(i)] = find(first.get(p.run)); else first.set(p.run, i);
+    });
+    for (let i = 0; i < n; i += 1) {
+      if (!(P[i].run >= 0)) continue;
+      for (const j of nb[i]) {
+        if (j < i || !(P[j].run >= 0) || P[j].run === P[i].run) continue;
+        const a = P[i], b = P[j], horiz = a.horiz;
+        if (horiz !== b.horiz) continue;
+        const [a0, a1, c0, c1, b0, b1, d0, d1] = horiz ? [a.x0, a.x1, a.y0, a.y1, b.x0, b.x1, b.y0, b.y1] : [a.y0, a.y1, a.x0, a.x1, b.y0, b.y1, b.x0, b.x1];
+        const end = Math.abs(a1 - b0) <= o2 || Math.abs(b1 - a0) <= o2;
+        if (end && Math.min(c1, d1) - Math.max(c0, d0) >= 0.5 * Math.min(c1 - c0, d1 - d0)) root[find(i)] = find(j);
+      }
+    }
+    // ... und die beiden Stücke an den Enden einer Öffnung
+    for (const op of model.openings) if (Array.isArray(op.sides) && op.sides[0] >= 0 && op.sides[1] >= 0 && op.sides[0] < n && op.sides[1] < n) root[find(op.sides[0])] = find(op.sides[1]);
+    const groupsOf = new Map();
+    P.forEach((p, i) => { if (p.run >= 0) groupsOf.set(find(i), [...(groupsOf.get(find(i)) || []), i]); });
+    for (const list of groupsOf.values()) {
       const cross = list.some((i) => junction[i]);
       for (const i of list) { junction[i] = cross; mates[i] = list; }
     }
@@ -1012,21 +1049,22 @@ export function applyFixes(model, fix = {}) {
 // Wand: ein ausgeblendeter Streifen an der Wandfläche blendete die Wand aus. Darum stellt ein gespeichertes Modell nie von selbst um, sondern der Nutzer
 // im Editor (ein Schritt für "Rückgängig"), und die Korrekturen werden umgerechnet: was mit der alten Erkennung zu sehen war, soll mit der neuen möglichst
 // gleich aussehen.
-// - Unverändert bleibt, was nicht an Wandstücken hängt: gezeichnete Wände, von Hand gesetzte Öffnungen, Treppen und Möbel, Ausschnitte, Massstab, Bereiche,
-//   Blöcke als Rechteck, dazu die Einstellungen (KEEP_KEYS).
+// - Unverändert bleibt, was nicht an Wandstücken hängt: gezeichnete Wände, von Hand gesetzte Öffnungen, Treppen und Möbel, Ausschnitte, Massstab, dazu
+//   die Einstellungen (KEEP_KEYS).
 // - Art, Umdrehen und Verknüpfung einer erkannten Öffnung gehen an die neue Öffnung, die die Mitte der alten enthält; gibt es sie nicht mehr (ein Streifen,
 //   den die alte Erkennung für eine Öffnung hielt), fällt der Eintrag weg.
 // - Ausgeblendet, eigene Höhe und Block je neuem Stück nach der Fläche der alten Stücke darunter: fast ganz ausgeblendet (UPG_ALL) bleibt ausgeblendet;
-//   ein Teil wird genau dort ausgeschnitten (`cuts`), ausser er ist ein hauchdünner Streifen (UPG_SLIVER: den gibt es nicht mehr). Höhe und Block bekommt
+//   ein Teil wird dort über die ganze Tiefe der Wand ausgeschnitten (`cuts`), ausser es ist nur ein Streifen an der Wandfläche. Höhe und Block bekommt
 //   das neue Stück, wenn die Mehrheit (UPG_MOST) seiner sichtbaren Fläche sie hatte: die kleinen Teile eines Zugs, die bisher "höher als andere" blieben,
-//   gehen so mit ihrer Wand.
+//   gehen so mit ihrer Wand. Bereiche und Blöcke als Rechteck zählen dabei mit (sie wirken über die Mitte eines Stücks) und bleiben als Rechteck nur,
+//   wenn sie mit den neuen Stücken noch dasselbe meinen. Unter einer gezeichneten Wand wird nie ausgeschnitten.
 // Ergebnis { model: das neue Feld floor.model mit det 2, lost: so viele Korrekturen passten nicht mehr und fielen weg }
 export const UPG_ALL = 0.9;
 export const UPG_MOST = 0.5;
 export const UPG_SLIVER = 4;
 export function upgradeFix(oldModel, newModel, fix = {}, limit = 200) {
   const out = {};
-  for (const k of [...KEEP_KEYS, "walls", "ops", "cuts", "scale", "thin", "areas"]) if (k in fix && k !== "det") out[k] = fix[k];
+  for (const k of [...KEEP_KEYS, "walls", "ops", "cuts", "scale", "thin"]) if (k in fix && k !== "det") out[k] = fix[k];
   out.det = 2;
   let lost = 0;
   // Öffnungen: der Punkt gehört einer erkannten (dann zur neuen) oder einer von Hand gesetzten (dann bleibt er)
@@ -1048,57 +1086,105 @@ export function upgradeFix(oldModel, newModel, fix = {}, limit = 200) {
     return [next];
   });
   const kinds = move(fix.kinds, 0, false), flips = move(fix.flips, 0, true), links = move(fix.links, 1, true);
-  // Wandstücke: der Zustand der alten Stücke aus den Punkten (Bereiche und Blöcke als Rechteck gelten weiter für sich)
-  const rects = arr(fix.blocks).filter((q) => Array.isArray(q) && q.length === 4);
-  const f1 = applyFixes(oldModel, { hide: fix.hide, heights: fix.heights, blocks: arr(fix.blocks).filter((q) => Array.isArray(q) && q.length !== 4) });
-  const hide = [], heights = [], blocks = [...rects], cuts = arr(fix.cuts).slice(), seen = new Set(cuts.map((c) => c.slice(0, 4).join()));
+  // Wandstücke: der Zustand jedes alten Stücks aus allen Korrekturen (Punkte, Bereiche, Blöcke als Rechteck). Bereiche und Rechtecke wirken über die
+  // Mitte eines Stücks: bei den langen Stücken der neuen Erkennung träfe ein Rechteck über einem Teil der Wand die ganze Wand oder nichts
+  const f1 = applyFixes(oldModel, { hide: fix.hide, heights: fix.heights, blocks: fix.blocks, areas: fix.areas });
+  const P2 = newModel.pieces;
+  const want = P2.map(() => ({ hidden: false, high: -1, block: false }));
+  const cuts = arr(fix.cuts).slice(), seen = new Set(cuts.map((c) => c.slice(0, 4).join()));
   const over = (a, b) => Math.max(0, Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0)) * Math.max(0, Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0));
   const sliver = (p) => Math.min(p.x1 - p.x0, p.y1 - p.y0) <= UPG_SLIVER;
+  // Unter einer gerade gezeichneten Wand wird nie ausgeschnitten: der Schnitt träfe auch sie (boxes), und wer ein Bruchstück ausblendete und die Wand
+  // von Hand darüber zeichnete, hätte danach ein Loch in beiden
+  const drawn = arr(fix.walls).filter((w) => Array.isArray(w) && w.length >= 5).map(([x0, y0, x1, y1, t]) => ({ x0: Math.min(x0, x1) - t / 2, y0: Math.min(y0, y1) - t / 2, x1: Math.max(x0, x1) + t / 2, y1: Math.max(y0, y1) + t / 2 }));
   const touched = f1.pieces.filter((p) => p.hidden || Number.isFinite(p.hcm) || p.block);
   const kept = new Set();
   if (touched.length) {
-    for (const q of newModel.pieces) {
+    P2.forEach((q, k) => {
       let all = 0, hid = 0, blk = 0;
       const byH = new Map(), parts = [];
       for (const p of f1.pieces) {
         const a = over(p, q);
         if (!a) continue;
         all += a;
-        parts.push([p, a]);
+        parts.push(p);
         if (p.hidden) { hid += a; continue; }
         const key = Number.isFinite(p.hcm) ? p.hcm : -1;
         byH.set(key, (byH.get(key) || 0) + a);
         if (p.block) blk += a;
       }
-      if (!all) continue;
-      const c = center(q);
+      if (!all) return;
       if (hid >= UPG_ALL * all) {
-        hide.push(c);
-        for (const [p] of parts) kept.add(p);
-        continue;
+        want[k].hidden = true;
+        for (const p of parts) kept.add(p);
+        return;
       }
       const vis = all - hid;
       let best = -1, most = 0;
-      for (const [k, a] of byH) if (a > most) { best = k; most = a; }
-      const high = most >= UPG_MOST * vis ? best : -1;
-      const block = blk >= UPG_MOST * vis;
-      if (high >= 0) heights.push([...c, high]);
-      if (block) blocks.push(c);
-      for (const [p] of parts) {
-        if (p.hidden) {
-          // Ein ausgeblendeter Teil der Wand: genau dort ausschneiden
-          if (!sliver(p)) {
-            const box = [p.x0, p.y0, p.x1, p.y1];
-            if (!seen.has(box.join())) { seen.add(box.join()); cuts.push(box); }
-          }
-          kept.add(p);
-        } else if ((Number.isFinite(p.hcm) ? p.hcm : -1) === high && Boolean(p.block) === block) kept.add(p);
+      for (const [h, a] of byH) if (a > most) { best = h; most = a; }
+      want[k].high = most >= UPG_MOST * vis ? best : -1;
+      want[k].block = blk >= UPG_MOST * vis;
+      for (const p of parts) if (p.hidden || ((Number.isFinite(p.hcm) ? p.hcm : -1) === want[k].high && Boolean(p.block) === want[k].block)) kept.add(p);
+      // Ein ausgeblendeter Teil der Wand wird ausgeschnitten, über die ganze Tiefe des neuen Stücks: entlang des Stücks jeder Abschnitt, in dem die
+      // ausgeblendeten alten Stücke quer die Mehrheit sind (ein Streifen an der Wandfläche allein ist es nie: ihn gibt es nicht mehr, und ein Schnitt
+      // nur neben ihm liesse wieder eine hauchdünne Wand stehen)
+      const hidden = parts.filter((p) => p.hidden);
+      if (!hidden.length) return;
+      const horiz = q.x1 - q.x0 >= q.y1 - q.y0;
+      const [a0, a1, c0, c1] = horiz ? [q.x0, q.x1, q.y0, q.y1] : [q.y0, q.y1, q.x0, q.x1];
+      const span = (p) => (horiz ? [Math.max(a0, p.x0), Math.min(a1, p.x1), Math.max(0, Math.min(c1, p.y1) - Math.max(c0, p.y0))] : [Math.max(a0, p.y0), Math.min(a1, p.y1), Math.max(0, Math.min(c1, p.x1) - Math.max(c0, p.x0))]);
+      const spans = hidden.map(span);
+      const marks = [...new Set(spans.flatMap(([b0, b1]) => [b0, b1]))].sort((x, y) => x - y);
+      let from = null;
+      const emit = (to) => {
+        if (from === null) return;
+        const box = horiz ? [from, c0, to, c1] : [c0, from, c1, to];
+        from = null;
+        if (drawn.some((w) => over({ x0: box[0], y0: box[1], x1: box[2], y1: box[3] }, w) > 0) || seen.has(box.join())) return;
+        seen.add(box.join());
+        cuts.push(box);
+      };
+      for (let m = 0; m < marks.length - 1; m += 1) {
+        const depth = spans.reduce((t, [b0, b1, d]) => t + (b0 <= marks[m] && b1 >= marks[m + 1] ? d : 0), 0);
+        if (depth >= UPG_MOST * (c1 - c0)) { if (from === null) from = marks[m]; } else emit(marks[m]);
       }
-    }
+      emit(marks[marks.length - 1]);
+    });
     // Was nirgends mehr gilt: Stücke mit eigener Höhe oder Block, deren neue Wand mehrheitlich anders ist. Ein Streifen oder ein Stück, das es nicht
     // mehr gibt (ohne neues Stück darunter), zählt nicht als Verlust
-    for (const p of touched) if (!kept.has(p) && !p.hidden && !sliver(p) && newModel.pieces.some((q) => over(p, q) > 0)) lost += 1;
+    for (const p of touched) if (!kept.has(p) && !p.hidden && !sliver(p) && P2.some((q) => over(p, q) > 0)) lost += 1;
   }
+  // Ein Bereich oder ein Block als Rechteck bleibt, wie er ist, wenn er mit den neuen Stücken noch dasselbe meint (jedes Stück mit der Mitte darin soll
+  // genau das haben): ein Eintrag statt eines Punkts je Stück (eine schraffierte Treppe sind Hunderte). Sonst gelten die Punkte je Stück
+  const done = P2.map(() => ({ hidden: false, high: false, block: false }));
+  const within = (a) => P2.map((q, k) => k).filter((k) => inArea(a, P2[k]));
+  const areas = arr(fix.areas).filter((a) => {
+    if (!validArea(a)) return false;
+    const list = within(a);
+    if (!list.length) return false;
+    if (a.length === 4) {
+      if (!list.every((k) => want[k].hidden)) return false;
+      for (const k of list) done[k].hidden = true;
+    } else {
+      if (!list.every((k) => want[k].hidden || want[k].high === a[4])) return false;
+      for (const k of list) done[k].high = true;
+    }
+    return true;
+  });
+  const blocks = arr(fix.blocks).filter((q) => {
+    if (!Array.isArray(q) || q.length !== 4 || !validArea(q)) return false;
+    const list = within(q);
+    if (!list.length || !list.every((k) => want[k].hidden || want[k].block)) return false;
+    for (const k of list) done[k].block = true;
+    return true;
+  });
+  const hide = [], heights = [];
+  P2.forEach((q, k) => {
+    const c = center(q);
+    if (want[k].hidden) { if (!done[k].hidden) hide.push(c); return; }
+    if (want[k].high >= 0 && !done[k].high) heights.push([...c, want[k].high]);
+    if (want[k].block && !done[k].block) blocks.push(c);
+  });
   const put = (k, list) => {
     if (list.length > limit) { lost += list.length - limit; list = list.slice(0, limit); }
     if (list.length) out[k] = list; else delete out[k];
@@ -1109,6 +1195,7 @@ export function upgradeFix(oldModel, newModel, fix = {}, limit = 200) {
   put("hide", hide);
   put("heights", heights);
   put("blocks", blocks);
+  put("areas", areas);
   put("cuts", cuts);
   return { model: out, lost };
 }

@@ -1695,7 +1695,8 @@
     // ?planlabel=manual (1.141.0): der Name der Küche steht an einem frei gewählten Punkt (oben rechts in der Küche)
     if (params.get("planlabel") === "manual") Object.assign(PL.floors[1].rooms[1], { label: "manual", lx: 500, ly: 80 });
     if (params.get("plan3d") === "1") {
-      PL.floors[1].model = { on: true };
+      // &plan3ddet=2 (2.36.0): das Modell rechnet mit der neuen Erkennung (wie ein neu erstelltes); ohne Angabe ist es ein Modell aus einer früheren Version
+      PL.floors[1].model = params.get("plan3ddet") === "2" ? { on: true, det: 2 } : { on: true };
       PL.floors[1].h = 781; // das Bild ist höher (Gebüsch vor dem Haus, 2.3.0)
       // 2.3.0: die Haustür liegt an der gezeichneten Tür des Grundrisses (Flügel dreht auf), das Küchenfenster am Fenster mit Glas (kippt)
       const door = PL.floors[1].marks.find((m) => m.e === "binary_sensor.haustuer");
