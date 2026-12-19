@@ -1131,9 +1131,29 @@ for (const mobile of [false, true]) {
   // ----- Editor: Kapitel "3D-Modell" (2.3.0: Schalter, Wandhöhe, Vorschau, Knopf zum Fenster) -----
   await s.tap('[data-pv="edit"]');
   await s.waitFor("return !!r.querySelector('#ag-planedit[open]')");
+  // Abzeichen "3D" am Reiter "Planbild" (2.35.0, Wunsch des Nutzers 2026-12-19): in der Ecke oben rechts, violett, nur mit 3D-Modell; kein eigener Knopf
+  const bdg = () => s.ev(`const tabs=[...r.querySelectorAll('#ag-planedit [data-pe=side-tab]')]; const b=tabs.find((x) => x.dataset.tab === 'image'); const cs=getComputedStyle(b, '::after'); const br=b.getBoundingClientRect();
+    return { n: tabs.length, text: b.textContent.trim(), others: tabs.filter((x) => x !== b).map((x) => getComputedStyle(x, '::after').content), content: cs.content, bg: cs.backgroundColor, w: parseFloat(cs.width), h: parseFloat(cs.height), top: parseFloat(cs.top), right: parseFloat(cs.right),
+      inside: parseFloat(cs.right) >= 0 && parseFloat(cs.top) >= 0 && parseFloat(cs.right) + parseFloat(cs.width) < br.width / 2, title: b.title,
+      clear: [...b.querySelectorAll('span, svg')].every((x) => { const q=x.getBoundingClientRect(); const bl=br.right - parseFloat(cs.right) - parseFloat(cs.width) - 2 * parseFloat(cs.paddingLeft), bb=br.top + parseFloat(cs.top) + parseFloat(cs.height); return q.right <= bl + 0.5 || q.top >= bb - 0.5; }), buttons: r.querySelectorAll('#ag-planedit .ag-pl-sidetabs button').length }`);
+  const b1 = await bdg();
+  const rgb = (c) => (c.match(/\d+/g) || []).slice(0, 3).map(Number);
+  check(`${tag}: Editor: der Reiter "Planbild" trägt das Abzeichen "3D" in der Ecke oben rechts (violett), es liegt nie auf Symbol oder Text, sein Text bleibt, kein weiterer Knopf`,
+    b1.content === '"3D"' && b1.n === 3 && b1.buttons === 3 && !/3D/.test(b1.text) && b1.others.every((c) => c === "none" || c === "normal") && b1.inside && b1.clear && b1.h >= 12 && b1.top <= 6 && b1.right <= 8
+    && (() => { const [R, G, B] = rgb(b1.bg); return R > 120 && B > 150 && G < 110; })(), J(b1));
   await s.tap('[data-pe="side-tab"][data-tab="image"]');
   const prev = await s.waitFor("return !!r.querySelector('[data-pe-m3prev] canvas')", 8000);
   check(`${tag}: Editor › Planbild: Kapitel "3D-Modell" mit Schalter, Wandhöhe, Vorschau und "3D-Modell bearbeiten"`, prev && (await s.ev("return !!r.querySelector('[data-pe=m3-on].on') && !!r.querySelector('input[type=range][data-pe=m3-h]') && !!r.querySelector('[data-pe=m3-open]') && !r.querySelector('canvas[data-pe=m3-map]')")));
+  // Ohne 3D-Modell kein Abzeichen: Schalter aus, das Abzeichen verschwindet; wieder an, es steht wieder da
+  const stack0 = await s.ev("return r.host.planEdit.undoStack.length");
+  await s.tap('[data-pe="m3-on"]');
+  await s.waitFor("return !r.querySelector('[data-pe=m3-on].on')", 4000);
+  const b0 = await bdg();
+  // Zurück mit "Rückgängig" (der Entwurf und sein Stapel sind danach wie vorher)
+  await s.ev("const p=r.host.planEdit; p.undo(); p.redoStack.length = 0; return 1");
+  await s.waitFor("return !!r.querySelector('[data-pe=m3-on].on')", 4000);
+  const b2 = await bdg();
+  check(`${tag}: Editor: ohne 3D-Modell trägt der Reiter kein Abzeichen, mit Modell wieder`, (b0.content === "none" || b0.content === "normal") && b2.content === '"3D"' && (await s.ev("return r.host.planEdit.undoStack.length")) === stack0, J([b0.content, b2.content]));
   // P3D-11 im Editor: verknüpfen die Programme der Vorschau nicht, zeigt das Kapitel den Hinweis statt einer leeren Fläche, 3D ist nicht wählbar
   const edBroken = await s.ev(`const pe=r.host.planEdit; const P=WebGLRenderingContext.prototype; const keep=P.getProgramParameter;
     P.getProgramParameter=function(p, n){ return n===this.LINK_STATUS ? false : keep.call(this, p, n); };

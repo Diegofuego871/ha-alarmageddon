@@ -7,6 +7,12 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [2.35.0] - 2026-12-19
+
+### Hinzugefügt
+
+- **Abzeichen "3D" am Reiter "Planbild"** (Wunsch des Nutzers): im Plan-Editor trägt der Reiter "Planbild" oben rechts in der Ecke ein kleines violettes Abzeichen "3D", sobald das Stockwerk ein 3D-Modell hat. So ist klar, wo die Einstellungen für 3D zu finden sind. Es ist nur eine Marke am vorhandenen Reiter, kein weiterer Knopf; ohne 3D-Modell fehlt das Abzeichen. Am Computer hält der Reiter etwas Platz dafür frei, das Abzeichen liegt nie auf dem Text.
+
 ## [2.34.0] - 2026-12-18
 
 ### Hinzugefügt
@@ -4621,6 +4627,7 @@ Erste Vorabversion: der Kern der Alarmanlage mit Unterstützung für Apple HomeK
 - **Neustart:** Zustand, Verzögerungen und Alarm laufen nach einem Neustart oder beim Ändern der Optionen weiter. Eine Eingangsverzögerung, die während des Neustarts abgelaufen ist, wird zum Alarm. Ein Sensor, der aus "nicht verfügbar" als offen zurückkommt, löst nicht aus.
 - **Sprachen:** Englisch und Deutsch.
 
+[2.35.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.35.0
 [2.34.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.34.0
 [2.33.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.33.0
 [2.32.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.32.0

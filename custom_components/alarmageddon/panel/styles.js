@@ -3373,6 +3373,12 @@ dialog.ag-dlg.ag-pl-dlg { width: min(1480px, calc(100vw - 32px)); }
 :host(:not([narrow])) .ag-pl-side > .ag-pl-sidetabs { position: sticky; top: 0; z-index: 4; box-shadow: 0 -12px 0 12px var(--ag-card), 0 6px 8px -4px rgba(0,0,0,.18); }
 .ag-pl-sidetabs > button { flex: 1 1 auto; justify-content: center; gap: 6px; padding: 0 8px; min-width: 0; }
 .ag-pl-sidetabs > button > svg { flex: none; }
+/* Abzeichen "3D" am Reiter "Planbild" (2.35.0): violett in der Ecke oben rechts, nur bei einem Stockwerk mit 3D-Modell */
+.ag-pl-sidetabs > button[data-badge]::after { content: attr(data-badge); position: absolute; top: 3px; right: 4px; height: 15px; padding: 0 5px; border-radius: 999px; background: #8e24aa; color: #fff;
+  font-size: 9.5px; font-weight: 700; line-height: 15px; letter-spacing: .3px; pointer-events: none; }
+:host([dark]) .ag-pl-sidetabs > button[data-badge]::after { background: #ab47bc; }
+/* Am Computer stehen Symbol und Text in einer Zeile: der Reiter hält rechts Platz frei, sonst läge das Abzeichen auf dem letzten Buchstaben */
+:host(:not([compact])) .ag-pl-sidetabs > button[data-badge] { padding-right: 34px; }
 .ag-pl-sidetabs > button > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ag-pl-work .ag-pl-box .ag-pl-btns { flex-wrap: wrap; }
 /* Knöpfe der gewählten Form und des gewählten Sensors (1.174.0, Meldung des Nutzers 2026-12-08: "nicht schön gleich gross"): alle gleich breit, in

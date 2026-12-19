@@ -7,6 +7,12 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.35.0] - 2026-12-19
+
+### Added
+
+- **"3D" badge on the tab "Plan image"** (wish of the user): in the plan editor, the tab "Plan image" carries a small violet "3D" badge in its top right corner as soon as the floor has a 3D model, so it is clear where the 3D settings are. It is only a mark on the existing tab, not another button; without a 3D model there is no badge. On the computer the tab keeps a little room for it, so the badge never covers the text.
+
 ## [2.34.0] - 2026-12-18
 
 ### Added
@@ -4621,6 +4627,7 @@ First pre-release: the alarm core with Apple HomeKit support. The graphical setu
 - **Restart:** state, delays and alarm continue after a restart or when the options change. An entry delay that ran out during the restart becomes an alarm. A sensor that comes back from "unavailable" as open does not trigger.
 - **Languages:** English and German.
 
+[2.35.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.35.0
 [2.34.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.34.0
 [2.33.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.33.0
 [2.32.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.32.0

@@ -2766,7 +2766,10 @@ export class PlanEditUi {
       const tabs = [["sensors", t("plTray"), "sensor"], ["rooms", t("plRoomsTab"), "poly"], ...(f.image ? [["image", t("plImgTab"), "plan"]] : [])];
       // Die Reiter stehen immer zuoberst und bleiben beim Rollen stehen (1.122.0, Wunsch des Nutzers 2026-12-03: mit einer gewählten Form oder
       // einem gewählten Sensor rutschten sie unter deren Karten und sprangen umher)
-      parts.unshift(`<div class="ag-seg small ag-pl-sidetabs ${stack ? "ag-pl-stack" : ""}" role="tablist" data-seg="plside">${tabs.map(([k, label, icon]) => `<button role="tab" data-pe="side-tab" data-tab="${k}" class="${tab === k ? "on" : ""}" aria-selected="${tab === k}">${ic(icon, 16)}<span>${label}</span></button>`).join("")}</div>`);
+      // Abzeichen "3D" in der Ecke des Reiters "Planbild" (2.35.0, Wunsch des Nutzers 2026-12-19: "dass klar ist, dass man dort die 3D-Einstellungen findet"), nur
+      // wenn das Stockwerk ein 3D-Modell hat. Als ::after aus einem Attribut: kein eigener Knopf, der Text des Reiters bleibt "Planbild"
+      const badge = (k) => (k === "image" && f.model?.on ? ` data-badge="${t("pl3d")}" title="${t("pl3dTitle")}"` : "");
+      parts.unshift(`<div class="ag-seg small ag-pl-sidetabs ${stack ? "ag-pl-stack" : ""}" role="tablist" data-seg="plside">${tabs.map(([k, label, icon]) => `<button role="tab" data-pe="side-tab" data-tab="${k}" class="${tab === k ? "on" : ""}" aria-selected="${tab === k}"${badge(k)}>${ic(icon, 16)}<span>${label}</span></button>`).join("")}</div>`);
       parts.push(tab === "rooms" ? this._roomsCard(f) : tab === "image" ? this._imageCard(f) : this._trayCard(f));
     }
     return parts.join("");
