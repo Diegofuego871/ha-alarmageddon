@@ -497,6 +497,7 @@ MODEL_CROP_MIN = 60
 MODEL_PIECE_H = (30, 400)
 # Möbel mit eigener Höhe (2.31.0, Wunsch des Nutzers 2026-12-17): ein sechster Wert in `ops`, Zentimeter in MODEL_PIECE_H; nur diese Arten
 MODEL_FURN_H_KINDS = ("wardrobe", "dresser", "sideboard", "fridge")
+MODEL_FLIP_MAX = 23  # umgedreht (2.9.0, Bits 1 bis 4) und Türblatt (2.34.0: 0, 8, 16 dazu)
 MODEL_STAIR_KINDS = ("stairup", "stairdown")
 MODEL_RAIL_MAX = 63  # Geländer einer Treppe (2.32.0): Art in Bit 0 und 1 (0 keins, 1 Stäbe, 2 Glas, 3 Mauer), darüber vier Bits für die Seiten (links, rechts, Ende, Anfang)
 # Dicke bis 200 (Wunsch des Nutzers 2026-12-15: Schränke mit einer gezeichneten Wand abdecken; bis dahin 40)
@@ -669,8 +670,9 @@ def _model_op(item: Any, height: int, path: str) -> list[Any]:
 
 def _model_flip(item: Any, height: int, path: str) -> list[int]:
     """Umgedrehte Öffnung (2.9.0): [x, y, n]; n = 1 Anschlag am anderen Ende, 2 öffnet zur anderen Seite, 3 beides; seit 2.28.0 Bit 4: die Richtung
-    steht quer zur längeren Seite (ein Möbel dreht sich beim Grösserziehen nicht mehr), also 1 bis 7."""
-    if not isinstance(item, list) or len(item) != 3 or not _int(item[2]) or not 1 <= item[2] <= 7:
+    steht quer zur längeren Seite (ein Möbel dreht sich beim Grösserziehen nicht mehr), also 1 bis 7; seit 2.34.0 Bit 8 und 16 das Türblatt einer Tür ohne
+    Sensor (8 angelehnt, 16 offen, beide zugleich gibt es nicht), also 1 bis 23."""
+    if not isinstance(item, list) or len(item) != 3 or not _int(item[2]) or not 1 <= item[2] <= MODEL_FLIP_MAX:
         raise PlanError("invalid_plan", path)
     _model_xy(item[0], item[1], height, path)
     return list(item)

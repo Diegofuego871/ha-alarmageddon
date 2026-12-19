@@ -338,6 +338,45 @@ const kinds = (m) => m.openings.map((o) => o.kind).sort().join(",");
     const moved = M.reshapeOp({ ops: [ops[0]] }, mw, wi, [320, 260, 420, 310], p.H);
     check("Kern 2.31 Möbel: die Höhe setzt nur bei den vier Arten, \"Standard\" nimmt sie weg, beim Verschieben bleibt sie; ein Sofa mit Höhe gilt nicht", ok && moved && J(moved.ops[0]) === J([320, 260, 420, 310, "wardrobe", 150]) && M.applyFixes(g, { ops: [[300, 250, 400, 300, "sofa", 120]] }).openings.every((o) => o.kind !== "sofa"), J(moved));
   }
+  // Türblatt (2.34.0, Wunsch des Nutzers 2026-12-18): eine Tür ohne Sensor trägt ein festes Blatt (Art "frame" mit Ecken, so hoch wie der Sturz): geschlossen
+  // liegt es in der Öffnung, angelehnt (35°) und offen (75°) schwingt es zur Seite, auf der die Tür aufgeht; eine Tür mit Sensor (paneless) zeichnet keins
+  {
+    const m0 = M.applyFixes(g, {});
+    const di = m0.openings.findIndex((o) => o.kind === "door");
+    const d0 = m0.openings[di], c = [(d0.x0 + d0.x1) / 2, (d0.y0 + d0.y1) / 2];
+    const others = new Set(m0.openings.map((o, i) => (o.kind === "door" && i !== di ? i : -1)).filter((i) => i >= 0)); // die übrigen Türen zeichnen kein Blatt: ein einziges bleibt
+    const leafIn = (fl, extra = {}) => {
+      const m = M.applyFixes(g, fl ? { flips: [[c[0], c[1], fl]] } : {});
+      extra = { paneless: new Set([...others, ...(extra.paneless || [])]) };
+      const hs = M.heights(m, 250);
+      const bx = M.boxes(m, 250, M.M3, extra).filter((x) => x[6] === "frame" && x[7] && Math.abs(x[5] - hs.lintel) < 1e-6 && x[4] === 0);
+      return { m, di, bx, op: m.openings[di] };
+    };
+    const away = (r, ref = r) => { const n = M.hingeOf(ref.op); if (!r.bx.length) return null; const v = r.bx[0][7].map((q) => (q[0] - n.x) * n.nx + (q[1] - n.y) * n.ny); return v.reduce((m, x) => (Math.abs(x) > Math.abs(m) ? x : m), 0); };
+    const c0 = leafIn(0), c1 = leafIn(8), c2 = leafIn(16), cs = leafIn(0, { paneless: new Set([di]) });
+    check("Kern 2.34 Türblatt: ohne Angabe zeichnet jede Tür ohne Sensor ihr Blatt (mehr als eines im Plan)", M.boxes(m0, 250).filter((x) => x[6] === "frame" && x[7] && x[4] === 0).length === m0.openings.filter((o) => o.kind === "door").length, J(m0.openings.filter((o) => o.kind === "door").length));
+    const len = M.hingeOf(c0.op).r;
+    check("Kern 2.34 Türblatt: eine Tür ohne Sensor hat ein geschlossenes Blatt in der Öffnung (flach, so lang wie die Tür), eine mit Sensor keins",
+      c0.bx.length === 1 && Math.abs(away(c0)) < 3 && c0.bx[0][7].length === 4 && cs.bx.length === 0, J([c0.bx.length, away(c0), cs.bx.length]));
+    const a1 = away(c1), a2 = away(c2);
+    check("Kern 2.34 Türblatt: angelehnt schwingt es um 35° zur Seite, offen um 75° (sin 35° und sin 75° der Türbreite)", Math.abs(a1 - len * Math.sin((35 * Math.PI) / 180)) < len * 0.08 && Math.abs(a2 - len * Math.sin((75 * Math.PI) / 180)) < len * 0.08 && a1 > 5 && a2 > a1, J([len, a1, a2]));
+    check("Kern 2.34 Türblatt: die Wahl steht im Öffnungsobjekt (leaf 0, 1, 2)", (c0.op.leaf ?? 0) === 0 && c1.op.leaf === 1 && c2.op.leaf === 2, J([c0.op.leaf, c1.op.leaf, c2.op.leaf]));
+    check("Kern 2.34 Türblatt: leafOf und validFlip: 0, 8 bis 15 = angelehnt, 16 bis 23 = offen, 24 und mehr ungültig",
+      M.leafOf(0) === 0 && M.leafOf(8) === 1 && M.leafOf(11) === 1 && M.leafOf(16) === 2 && M.leafOf(23) === 2 && M.validFlip(23) && !M.validFlip(24) && !M.validFlip(0) && !M.validFlip(7.5), J([M.leafOf(11), M.validFlip(24)]));
+    // Mit Anschlag am anderen Ende (Bit 1) und offen (16) steht das Blatt am anderen Ende, immer auf der Aufgehseite
+    const c3 = leafIn(17), c4 = leafIn(18);
+    check("Kern 2.34 Türblatt: Anschlag (Bit 1) und Seite (Bit 2) wirken weiter; offen mit Seite 2 schwingt auf die andere Seite",
+      c3.bx.length === 1 && c4.bx.length === 1 && Math.sign(away(c4, c0)) === -Math.sign(away(c2, c0)) && Math.abs(c3.bx[0][0] - c2.bx[0][0]) + Math.abs(c3.bx[0][1] - c2.bx[0][1]) + Math.abs(c3.bx[0][2] - c2.bx[0][2]) + Math.abs(c3.bx[0][3] - c2.bx[0][3]) > 1, J([away(c2, c0), away(c4, c0)]));
+    // Verschieben, Ziehen und Drehen einer von Hand gesetzten Tür behält das Blatt
+    const mo = M.applyFixes(g, { ops: [[300, 250, 300 + Math.round(0.9 / M.applyFixes(g, {}).mpu), 258, "door"]], flips: [[300 + Math.round(0.45 / M.applyFixes(g, {}).mpu), 254, 16]] });
+    const oi = mo.openings.findIndex((o) => o.manual === 0);
+    check("Kern 2.34 Türblatt: eine von Hand gesetzte Tür trägt das Blatt (offen) wie eine erkannte", oi >= 0 && mo.openings[oi].leaf === 2 && M.boxes(mo).some((x) => x[6] === "frame" && x[7] && x[4] === 0), J(mo.openings[oi]));
+    // Verschieben und Ziehen behält das Blatt (Bit 16), auch zusammen mit Anschlag und Seite (Bit 1, 2)
+    const u0 = Math.round(0.9 / M.applyFixes(g, {}).mpu), dop = [300, 250, 300 + u0, 258, "door"];
+    const fx = { ops: [dop], flips: [[300 + u0 / 2, 254, 19]] }, m19 = M.applyFixes(g, fx);
+    const mv = M.reshapeOp(fx, m19, m19.openings.findIndex((o) => o.manual === 0), [320, 262, 320 + u0 + 10, 270], p.H);
+    check("Kern 2.34 Türblatt: Verschieben und Ziehen einer gesetzten Tür behält das Blatt (offen, mit Anschlag und Seite = 19)", mv && mv.flips.length === 1 && mv.flips[0][2] === 19, J(mv?.flips));
+  }
   // L-Sofa (2.32.0, Wunsch des Nutzers 2026-12-18): Rücken über die ganze Länge, Liege am anderen Ende bis nach vorn; "Liege auf der anderen Seite" (Bit 1)
   // spiegelt die Länge, "Umdrehen" (Bit 3) dreht ganz; alle Teile bleiben im Rechteck und unter der Decke
   {
@@ -495,7 +534,7 @@ const kinds = (m) => m.openings.map((o) => o.kind).sort().join(",");
   {
     const m1 = M.applyFixes(g, {}), w1 = m1.openings[wi], d1 = m1.openings[di];
     const at1 = (o, kind) => M.boxes(m1).filter((x) => !x[8] && x[6] === kind && x[0] < o.x1 && x[2] > o.x0 && x[1] < o.y1 && x[3] > o.y0);
-    const wf = at1(w1, "frame"), df = at1(d1, "frame");
+    const wf = at1(w1, "frame"), df = at1(d1, "frame").filter((x) => !x[7]); // das Blatt der Tür (2.34.0, mit Ecken) gehört nicht zur Zarge
     const sill = wf.filter((x) => (w1.horiz ? x[1] < w1.y0 && x[3] > w1.y1 : x[0] < w1.x0 && x[2] > w1.x1));
     const zarge = df.every((x) => (d1.horiz ? x[1] < d1.y0 && x[3] > d1.y1 : x[0] < d1.x0 && x[2] > d1.x1));
     const mp = M.applyFixes(g, { kinds: [[Math.round((d1.x0 + d1.x1) / 2), Math.round((d1.y0 + d1.y1) / 2), "pass"]] });
@@ -734,8 +773,8 @@ const kinds = (m) => m.openings.map((o) => o.kind).sort().join(",");
   const fl = (n) => M.applyFixes(base, { flips: [[320, 305, n]] }).openings[0];
   check("Kern Umdrehen: 1 setzt den Anschlag ans andere Ende (Richtung kehrt)", fl(1).hinge.x === 340 && fl(1).hinge.ux === -1 && fl(1).hinge.ny === 1 && fl(1).flip === 1, J(fl(1).hinge));
   check("Kern Umdrehen: 2 lässt zur anderen Seite aufgehen (auch die Kipprichtung), 3 beides, ohne Eintrag wie erkannt", fl(2).hinge.x === 300 && fl(2).hinge.ny === -1 && fl(2).inn[1] === -1 && fl(3).hinge.x === 340 && fl(3).hinge.ny === -1 && !M.applyFixes(base, {}).openings[0].flip);
-  // Seit 2.28.0 sind 1 bis 7 gültig (Bit 4: quer zur längeren Seite); 8 ist ungültig
-  check("Kern Umdrehen: ein ungültiger Wert oder ein Punkt neben jeder Öffnung ändert nichts", !M.applyFixes(base, { flips: [[320, 305, 8], [900, 600, 1], "x"] }).openings[0].flip);
+  // Seit 2.28.0 sind 1 bis 7 gültig (Bit 4: quer zur längeren Seite), seit 2.34.0 bis 23 (Türblatt: 8 und 16); 24 ist ungültig
+  check("Kern Umdrehen: ein ungültiger Wert oder ein Punkt neben jeder Öffnung ändert nichts", !M.applyFixes(base, { flips: [[320, 305, 24], [900, 600, 1], "x"] }).openings[0].flip);
   check("Kern Umdrehen: setzen ersetzt den Eintrag der Öffnung, 0 nimmt ihn weg", J(M.setFlip([[320, 305, 1]], base.openings[0], 2)) === J([[320, 305, 2]]) && M.setFlip([[320, 305, 1]], base.openings[0], 0).length === 0);
   const fm = M.applyFixes(base, { ops: [[200, 100, 260, 110, "door"]], flips: [[230, 105, 1]] }).openings[1];
   check("Kern Umdrehen: gilt auch für eine gesetzte Öffnung", fm.manual === 0 && fm.hinge.x === 260 && fm.hinge.ux === -1, J(fm.hinge));
@@ -1413,6 +1452,37 @@ for (const mobile of [false, true]) {
   // Eine erkannte Öffnung bietet auch "Wand" (sechs Arten, seit 2.24.0 sieben mit der Balkontür; "Bodentief" ist ein Schalter beim Fenster)
   await s.ev("const p=r.host.plan3dEdit; p.sel={type:'opening', i:0}; p.render(); return 1");
   check(`${tag}: eine erkannte Öffnung bietet alle sieben Arten`, (await s.ev("return [...r.querySelectorAll('#ag-pl3d [data-seg=p3kind] [data-p3=kind]')].map((x)=>x.dataset.v).join()")) === "door,balcony,window,pass,wall,slide,garage");
+  // Türblatt (2.34.0, Wunsch des Nutzers 2026-12-18): eine Tür ohne Sensor bietet "Türblatt" mit Geschlossen, Angelehnt, Offen; mit Sensor nur den Hinweis
+  const keep = await s.ev("const p=r.host.plan3dEdit; return { draft: JSON.stringify(p.draft), undo: p.undo.length, redo: p.redo.length }");
+  await s.ev("const p=r.host.plan3dEdit; const q=p.model().pieces.filter((x)=>x.x1-x.x0>200&&x.y1-x.y0<30).sort((a,b)=>(b.x1-b.x0)-(a.x1-a.x0))[0]; const L=q.x1-q.x0; p.draft.ops=[...(p.draft.ops||[]), [q.x1-Math.min(90, L/3)-8, q.y0-2, q.x1-8, q.y1+2, 'door']]; p.render(); return 1");
+  const lf = await s.ev(`const p=r.host.plan3dEdit; const M=p.model(); const res={ free:null, linked:null }; M.openings.forEach((o,i)=>{ if (o.kind!=='door') return; p.sel={type:'opening', i}; p.render();
+    const seg=r.querySelector('#ag-pl3d [data-seg=p3leaf]'); if (seg && res.free===null) res.free=i; if (!seg && res.linked===null && /Sensor|sensor/.test(r.querySelector('#ag-pl3d [data-p3-part=sel]')?.textContent||'')) res.linked=i; }); return res`);
+  check(`${tag}: Fenster: eine erkannte Tür ohne Sensor bietet "Türblatt"`, lf.free !== null, J(lf));
+  if (lf.free !== null) {
+    await s.ev(`const p=r.host.plan3dEdit; p.sel={type:'opening', i:${lf.free}}; p.render(); return 1`);
+    const leafState = () => s.ev(`const p=r.host.plan3dEdit; const M=p.model(); const o=M.openings[p.sel.i]; const hs=p.p3.heights(M, p.draft.h||p.p3.WALL_H_DEFAULT);
+      const lv=p.p3.boxes(M, p.draft.h||p.p3.WALL_H_DEFAULT).filter((x)=>x[6]==='frame' && x[7] && x[4]===0 && Math.abs(x[5]-hs.lintel)<1e-6 && x[0]<=o.x1+hs.u && x[2]>=o.x0-hs.u && x[1]<=o.y1+hs.u && x[3]>=o.y0-hs.u);
+      return { tabs:[...r.querySelectorAll('#ag-pl3d [data-seg=p3leaf] [data-p3=leaf]')].map((b)=>[b.textContent.trim(), b.classList.contains('on')]), flips: p.draft.flips || null, leaf: o.leaf ?? 0, n: lv.length, fits: [...r.querySelectorAll('#ag-pl3d [data-seg=p3leaf] button')].every((b)=>b.scrollWidth<=b.clientWidth+1) }`);
+    let l0 = await leafState();
+    check(`${tag}: Fenster: "Türblatt": Geschlossen, Angelehnt, Offen (Geschlossen gewählt), ein Blatt in 3D, der Text passt`, J(l0.tabs.map((x) => x[1])) === J([true, false, false]) && l0.tabs.length === 3 && l0.n >= 1 && l0.fits && l0.flips === null, J(l0));
+    await s.tap('#ag-pl3d [data-p3="leaf"][data-v="2"]');
+    l0 = await leafState();
+    check(`${tag}: Fenster: "Offen" speichert den Wert 16 in flips (nur das Blatt), in 3D schwingt es (Eckpunkte ausserhalb der Öffnung)`, l0.leaf === 2 && l0.flips?.length === 1 && l0.flips[0][2] === 16 && l0.tabs[2][1] === true, J(l0));
+    await s.tap('#ag-pl3d [data-p3="leaf"][data-v="1"]');
+    l0 = await leafState();
+    check(`${tag}: Fenster: "Angelehnt" ersetzt den Wert (8)`, l0.leaf === 1 && l0.flips?.length === 1 && l0.flips[0][2] === 8, J(l0));
+    await s.tap('#ag-pl3d [data-p3="flip"][data-v="2"]');
+    l0 = await leafState();
+    check(`${tag}: Fenster: Seite wechseln lässt das Blatt, wie es ist (angelehnt + Seite = 10)`, l0.leaf === 1 && l0.flips?.[0]?.[2] === 10, J(l0));
+    await s.tap('#ag-pl3d [data-p3="flip"][data-v="2"]');
+    await s.tap('#ag-pl3d [data-p3="leaf"][data-v="0"]');
+    l0 = await leafState();
+    check(`${tag}: Fenster: wieder "Geschlossen": der Eintrag fällt weg`, l0.leaf === 0 && l0.flips === null && l0.tabs[0][1] === true, J(l0));
+  }
+  if (lf.linked !== null) check(`${tag}: Fenster: eine Tür mit Sensor bietet kein Türblatt, nur den Hinweis`, await s.ev(`const p=r.host.plan3dEdit; p.sel={type:'opening', i:${lf.linked}}; p.render(); return !r.querySelector('#ag-pl3d [data-seg=p3leaf]') && /Sensor|sensor/.test(r.querySelector('#ag-pl3d [data-p3-part=sel]').textContent)`));
+  // Zurück zum Ausgangszustand für die folgenden Prüfungen
+  await s.ev("const p=r.host.plan3dEdit; p.draft=JSON.parse(arg.draft); p.undo.length=arg.undo; p.redo.length=arg.redo; p.sel={type:'opening', i:0}; p.render(); return 1", keep);
+
   await s.tap('#ag-pl3d [data-p3="kind"][data-v="garage"]');
   check(`${tag}: "Garagentor" an einer erkannten Öffnung steht als Korrektur ihrer Art im Entwurf`, await s.ev("const p=r.host.plan3dEdit; return (p.draft.kinds||[]).some((q)=>q[2]==='garage') && p.model().openings[0].kind==='garage'"));
   // Löschen der gesetzten Öffnung

@@ -7,6 +7,13 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [2.34.0] - 2026-12-18
+
+### Hinzugefügt
+
+- **Türblatt an jeder Tür** (Wunsch des Nutzers): eine Tür ohne Sensor ist kein blosser Rahmen mehr, der wie ein offener Durchgang aussieht; in 3D trägt sie jetzt ein geschlossenes Türblatt. Eine Tür mit Sensor bewegt sich wie bisher mit dem Sensor.
+- **Türblatt je Tür: geschlossen, angelehnt oder offen** (Wunsch des Nutzers): eine gewählte Tür zeigt "Türblatt" mit "Geschlossen", "Angelehnt" und "Offen" (35° und 75°, zur Seite, auf der die Tür aufgeht). Die Wahl wird bei der Tür gespeichert und bleibt beim Verschieben, Ziehen und Drehen; "Anschlag wechseln" und "Andere Seite" gelten weiter. Eine Tür mit Sensor zeigt stattdessen einen Hinweis: das Türblatt folgt dem Sensor.
+
 ## [2.33.0] - 2026-12-18
 
 ### Hinzugefügt
@@ -4614,6 +4621,7 @@ Erste Vorabversion: der Kern der Alarmanlage mit Unterstützung für Apple HomeK
 - **Neustart:** Zustand, Verzögerungen und Alarm laufen nach einem Neustart oder beim Ändern der Optionen weiter. Eine Eingangsverzögerung, die während des Neustarts abgelaufen ist, wird zum Alarm. Ein Sensor, der aus "nicht verfügbar" als offen zurückkommt, löst nicht aus.
 - **Sprachen:** Englisch und Deutsch.
 
+[2.34.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.34.0
 [2.33.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.33.0
 [2.32.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.32.0
 [2.31.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.31.0

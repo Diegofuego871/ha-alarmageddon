@@ -1390,7 +1390,7 @@ def test_scale_openings_and_flips_of_2_9_are_kept_in_their_stored_form() -> None
         {"on": True, "ops": [[100, 30, 104, 38, "door"]]}, {"on": True, "ops": [[100, 30, 190, 33, "door"]]}, {"on": True, "ops": [[190, 30, 100, 38, "door"]]},
         {"on": True, "ops": [[100, 30, 190, 38, "wall"]]}, {"on": True, "ops": [[100, 30, 190, 38, "red"]]}, {"on": True, "ops": [[100, 30, 190, 38]]},
         {"on": True, "ops": [[100, 30, 1001, 38, "door"]]}, {"on": True, "ops": [[100, 30, 190, 701, "door"]]}, {"on": True, "ops": [[100.5, 30, 190, 38, "door"]]}, {"on": True, "ops": "door"},
-        {"on": True, "flips": [[10, 10, 0]]}, {"on": True, "flips": [[10, 10, 8]]}, {"on": True, "flips": [[10, 10]]}, {"on": True, "flips": [[10, 701, 1]]},
+        {"on": True, "flips": [[10, 10, 0]]}, {"on": True, "flips": [[10, 10, 24]]}, {"on": True, "flips": [[10, 10]]}, {"on": True, "flips": [[10, 701, 1]]},
         {"on": True, "flips": [[10, 10, True]]}, {"on": True, "flips": [[10, 10, "1"]]}, {"on": True, "kinds": [[10, 10, "gate"]]},
     ],
     ids=str,
@@ -2199,3 +2199,19 @@ def test_panel_and_server_agree_on_the_stair_railing_of_2_32() -> None:
     assert re.search(r'export const STAIRS = \["stairup", "stairdown"\];', source) and pl.MODEL_STAIR_KINDS == ("stairup", "stairdown")
     kinds = re.search(r"export const OP_KINDS = \[(.*?)\];", source).group(1)
     assert tuple(re.findall(r'"([a-z]+)"', kinds)) == pl.MODEL_OP_KINDS
+
+
+def test_door_leaf_of_2_34_is_a_pair_of_bits_in_the_flips() -> None:
+    """2.34.0 (Wunsch des Nutzers 2026-12-18: "geschlossenes Türblatt", "pro Tür wählbar"): in `flips` stehen die Bits 8 (angelehnt) und 16 (offen) neben den
+    Bits 1 bis 4; beide zugleich und alles über 23 gibt es nicht."""
+    model = {"on": True, "flips": [[145, 34, 8], [200, 34, 16], [250, 34, 23], [300, 34, 11]]}
+    assert pl.validate_floors([floor(model=model)], {})[0]["model"] == model
+    assert pl.MODEL_FLIP_MAX == 23
+    for bad in (24, 25, 31, 32, 0, -8):
+        with pytest.raises(pl.PlanError):
+            pl.validate_floors([floor(model={"on": True, "flips": [[10, 10, bad]]})], {})
+
+
+def test_panel_and_server_agree_on_the_flip_range_of_2_34() -> None:
+    source = (Path(pl.__file__).parent / "panel" / "plan3d.js").read_text(encoding="utf-8")
+    assert f"n <= {pl.MODEL_FLIP_MAX};" in re.search(r"export const validFlip = .*", source).group(0)

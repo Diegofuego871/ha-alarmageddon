@@ -1801,7 +1801,7 @@ export class PlanUi {
       else if (mk.kind === "water") anim.push({ type: "water", e: mk.e, x: mk.x, y: mk.y, on: kind === "alarm" });
     }
     for (const v of ops.values()) anim.push({ ...v, e: `op${v.i}` });
-    const paneless = new Set([...ops.values()].filter((v) => v.type === "window" || v.type === "balcony").map((v) => v.i));
+    const paneless = new Set([...ops.values()].filter((v) => v.type === "window" || v.type === "balcony" || v.type === "door").map((v) => v.i));
     this._d3 = {
       floor, H, at, rooms, boxes: p.boxes(fixed, wallCm, p.M3, { paneless }), cap: hs.low * k, top: hs.wall * k, hs, mpu: fixed.mpu, anim,
       sig: JSON.stringify([floor.image, H, floor.tf || null, wallCm, floor.model.hide || [], floor.model.kinds || [], floor.model.heights || [], floor.model.walls || [], floor.model.areas || [], PlanUi.crop3d(floor), floor.model.ops || [], floor.model.flips || [], floor.model.scale || null, [...paneless], Boolean(floor.model.thin), floor.model.cuts || []]),

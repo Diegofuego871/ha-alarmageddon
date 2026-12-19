@@ -352,6 +352,17 @@ export class Plan3dEditUi {
     return `<div class="ag-p3-row"><span class="ag-p3-lab">${t("p3Height")}</span>${seg}</div>${slider}`;
   }
 
+  // Türblatt einer Tür ohne Sensor (2.34.0, Wunsch des Nutzers 2026-12-18): geschlossen, angelehnt oder offen, je Tür gewählt (in `flips` Bit 8 und 16). Eine Tür
+  // mit Sensor folgt ihm und hat nichts zu wählen
+  _leafHtml(op, linked) {
+    const t = (k, v) => esc(this._t(k, v));
+    if (linked) return `<p class="ag-t2 ag-small">${t("p3LeafLinked")}</p>`;
+    const cur = this.p3.leafOf(op.flip);
+    const icon = { closed: "door", ajar: "doorAjar", open: "doorOpen" };
+    return `<div class="ag-p3-row"><span class="ag-p3-lab">${t("p3Leaf")}</span></div>
+      <div class="ag-seg small ag-pl-stack ag-p3-leaf" role="tablist" data-seg="p3leaf">${this.p3.LEAF_KEYS.map((k, i) => `<button role="tab" data-p3="leaf" data-v="${i}" class="${cur === i ? "on" : ""}" aria-selected="${cur === i}">${ic(icon[k], 18)}<span>${t(`p3Leaf_${k}`)}</span></button>`).join("")}</div>`;
+  }
+
   // Geländer einer Treppe (2.32.0, Wunsch des Nutzers 2026-12-18): Art als Reiterleiste (keines, Glas, normal, Mauer) und darunter die Seiten rund um ein
   // kleines Bild der Treppe, gesehen in Gehrichtung vom Anfang (unten) zum Ende (oben); jede Seite lässt sich an- und abwählen. Nach oben nur links und
   // rechts (oben endet die Treppe auf dem nächsten Stockwerk)
@@ -507,6 +518,7 @@ export class Plan3dEditUi {
         ${op.kind === this.p3.NONE ? `<p class="ag-t2 ag-small ag-p3-removed">${t("p3OpRemoved")}</p>` : ""}
         ${["door", "slide", "garage", "window", "windowfull", "balcony"].includes(op.kind) ? `<div class="ag-p3-btns">${this.p3.isWindow(op.kind) ? "" : `<button class="ag-btn" data-p3="flip" data-v="1">${ic("flowSide", 18)}${t("p3FlipHinge")}</button>`}<button class="ag-btn" data-p3="flip" data-v="2">${ic("repeat", 18)}${t("p3FlipSide")}</button></div>` : ""}
         ${["door", "slide", "garage", "window", "windowfull", "balcony", "pass"].includes(op.kind) ? `<div class="ag-p3-btns"><button class="ag-btn" data-p3="turn" data-v="90">${ic("rotateRight", 18)}${t("p3Turn90")}</button></div>` : ""}
+        ${op.kind === "door" ? this._leafHtml(op, who.length > 0) : ""}
         ${stair ? `<div class="ag-p3-btns"><button class="ag-btn" data-p3="turn" data-v="90">${ic("rotateRight", 18)}${t("p3Turn90")}</button><button class="ag-btn" data-p3="flip" data-v="1">${ic("flowSide", 18)}${t("p3StairFlip")}</button></div>${this._railHtml(op)}` : ""}${drag}
         ${manual ? `<div class="ag-p3-btns"><button class="ag-btn ag-p3-danger" data-p3="sel-del">${ic("trash", 18)}${t("p3Delete")}</button></div>` : ""}`;
     } else if (s.type === "mark") {
@@ -2688,6 +2700,20 @@ export class Plan3dEditUi {
           return true;
         }
         const n = (op.flip || 0) ^ Number(el.dataset.v);
+        this._edit((m) => { m.flips = this.p3.setFlip(m.flips, op, n); });
+        return true;
+      }
+      case "leaf": {
+        // Türblatt (2.34.0): geschlossen, angelehnt, offen; die Bits 1 und 2 (Anschlag, Seite) bleiben
+        const op = s?.type === "opening" ? M?.openings[s.i] : null;
+        if (!op || op.kind !== "door") return true;
+        const cur = op.flip || 0;
+        const n = (cur & 7) | (Math.min(2, Math.max(0, Number(el.dataset.v))) << 3);
+        if (n === cur) return true;
+        if ((this.draft.flips || []).length >= LIMIT && !cur) {
+          this.host._toast(this._t("p3Limit", { n: LIMIT }));
+          return true;
+        }
         this._edit((m) => { m.flips = this.p3.setFlip(m.flips, op, n); });
         return true;
       }

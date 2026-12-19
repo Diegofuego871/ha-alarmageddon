@@ -7,6 +7,13 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.34.0] - 2026-12-18
+
+### Added
+
+- **Door leaf on every door** (wish of the user): a door without a sensor is no longer a bare frame that looks like an open passage; in 3D it now carries a closed door leaf. A door with a sensor keeps moving with the sensor as before.
+- **Door leaf per door: closed, ajar or open** (wish of the user): a selected door shows "Door leaf" with "Closed", "Ajar" and "Open" (35° and 75°, towards the side the door opens). The choice is stored with the door and goes with it when you move, resize or turn it; "Swap hinge" and "Other side" still work. A door with a sensor shows a note instead: the leaf follows the sensor.
+
 ## [2.33.0] - 2026-12-18
 
 ### Added
@@ -4614,6 +4621,7 @@ First pre-release: the alarm core with Apple HomeKit support. The graphical setu
 - **Restart:** state, delays and alarm continue after a restart or when the options change. An entry delay that ran out during the restart becomes an alarm. A sensor that comes back from "unavailable" as open does not trigger.
 - **Languages:** English and German.
 
+[2.34.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.34.0
 [2.33.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.33.0
 [2.32.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.32.0
 [2.31.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.31.0

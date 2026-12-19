@@ -3171,6 +3171,7 @@ dialog.ag-dlg#ag-plmark { width: min(560px, calc(100vw - 24px)); }
 /* Wert der Raumhöhe im Reiter (2.32.0, Wunsch des Nutzers 2026-12-18: "dass man weiss, was das gerade ist") */
 .ag-p3-hval { font-size: inherit; color: var(--ag-text2); font-weight: 400; white-space: nowrap; }
 /* Geländer der Treppe (2.32.0): die vier Arten in einer Zeile mit Symbol über dem Text, darunter die Seiten rund um ein kleines Bild der Treppe, jede an- und abwählbar */
+.ag-seg.ag-p3-leaf { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); width: 100%; }
 .ag-seg.ag-p3-railtypes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); width: 100%; }
 .ag-p3-rail { display: grid; grid-template-columns: 1fr 64px 1fr; grid-template-rows: auto auto auto; gap: 6px 8px; align-items: center; justify-items: center; width: 100%; min-width: 0; }
 .ag-p3-rsvg { grid-column: 2; grid-row: 2; width: 64px; height: 76px; color: var(--ag-text2); }

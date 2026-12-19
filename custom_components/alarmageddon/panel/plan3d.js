@@ -628,7 +628,7 @@ export function applyFixes(model, fix = {}) {
   };
   // Umgedreht (2.9.0): [x, y, n]; 1 = Anschlag am anderen Ende, 2 = öffnet zur anderen Seite, 3 = beides. Gilt für erkannte und gesetzte Öffnungen
   for (const q of list(fix.flips)) {
-    if (!Array.isArray(q) || !Number.isInteger(q[2]) || q[2] < 1 || q[2] > 7) continue;
+    if (!Array.isArray(q) || !validFlip(q[2])) continue;
     const i = ownerOf(out.openings, q[0], q[1], 2);
     if (i >= 0) out.openings[i] = flipped(out.openings[i], q[2]);
   }
@@ -675,6 +675,13 @@ export function hingeOf(op) {
   return { x: horiz ? op.x0 : mid, y: horiz ? mid : op.y0, ux, uy, nx, ny, r: len };
 }
 
+// Türblatt einer Tür ohne Sensor (2.34.0, Wunsch des Nutzers 2026-12-18: "geschlossenes Türblatt", "pro Tür wählbar"): in `flips` die Bits 8 und 16 als Zahl
+// 0 geschlossen, 1 angelehnt, 2 offen (3 gibt es nicht); Winkel in LEAF_DEG. Eine Tür mit Sensor folgt ihm (Bewegung) und zeichnet nie ein festes Blatt
+export const LEAF_DEG = [0, 35, 75];
+export const LEAF_KEYS = ["closed", "ajar", "open"];
+export const leafOf = (n) => (Number.isInteger(n) ? Math.min(2, (n >> 3) & 3) : 0);
+export const validFlip = (n) => Number.isInteger(n) && n >= 1 && n <= 23;
+
 // Öffnung umdrehen: Bit 1 setzt den Anschlag ans andere Ende, Bit 2 lässt sie zur anderen Seite aufgehen (auch die Kipprichtung eines Fensters)
 function flipped(op, n) {
   // Bit 4 (2.28.0): eine gesetzte Öffnung steht quer zu ihrer längeren Seite; so bleibt die Richtung, wenn man sie grösser oder kleiner zieht
@@ -686,7 +693,7 @@ function flipped(op, n) {
   let inn = op.inn || (op.horiz ? [0, 1] : [1, 0]);
   if (n & 1) h = { ...h, x: h.x + h.ux * h.r, y: h.y + h.uy * h.r, ux: -h.ux, uy: -h.uy };
   if (n & 2) { h = { ...h, nx: -h.nx, ny: -h.ny }; inn = [-inn[0] || 0, -inn[1] || 0]; }
-  return { ...op, hinge: h, inn, flip: n };
+  return { ...op, hinge: h, inn, flip: n, leaf: leafOf(n) };
 }
 
 // Umdrehen ändern: n = 0 nimmt den Eintrag weg
@@ -719,7 +726,7 @@ export function reshapeOp(fix, model, i, box, H = Infinity, opts = {}) {
     // Die eigene Höhe eines Möbels (2.31.0) bleibt beim Verschieben, Ziehen und Drehen
     // (seit 2.32.0 auch das Geländer einer Treppe)
     ops[k] = [x0, y0, x1, y1, op.kind, ...(Number.isInteger(op.hcm) ? [op.hcm] : Number.isInteger(op.rail) ? [op.rail] : [])];
-    n = ((op.flip || 0) & 3) | quer;
+    n = ((op.flip || 0) & 3) | ((op.flip || 0) & 24) | quer; // das Türblatt (Bits 8 und 16, 2.34.0) bleibt
   } else {
     kinds = setKind(kinds, op, "wall", model.openings.filter((o) => !Number.isInteger(o.manual)));
     k = ops.length;
@@ -1513,6 +1520,13 @@ export function boxes(model, wallCm = WALL_H_DEFAULT, o = M3, extra = {}) {
     } else if (op.kind === "door" || op.kind === "slide" || op.kind === "garage") {
       out.push([...r, h.lintel, h.wall, "wall"]);
       out.push(...frameBoxes(op, r, h, 0, true));
+      // Türblatt (2.34.0): eine Tür ohne Sensor (mit Sensor zeichnet die Ansicht das bewegte Blatt) ist geschlossen, angelehnt oder offen, wie sie gewählt ist;
+      // das Blatt gehört zum Rahmen (gleiche Art "frame"): es geht mit seiner Wand durchsichtig
+      if (op.kind === "door" && !extra.paneless?.has(i)) {
+        const c = leafCorners(op, LEAF_DEG[leafOf(op.flip)], h);
+        const xs = c.map((q) => q[0]), ys = c.map((q) => q[1]);
+        out.push([Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys), 0, h.lintel, "frame", c]);
+      }
     } else if (op.len * model.mpu <= o.OPEN_LINTEL) out.push([...r, h.lintel, h.wall, "wall"]);
   });
   for (const w of model.drawn || []) {
@@ -1582,14 +1596,19 @@ export function prism(corners, z0, z1) {
 
 // Türflügel: dreht um das Scharnier um `deg` Grad (0 = zu, in der Lücke). Ohne erkanntes Scharnier liegt es am Anfang der Öffnung, der Flügel geht nach
 // innen auf
-export function doorLeaf(op, deg, hs) {
+// Die vier Ecken des Türblatts von oben (auch für das feste Blatt einer Tür ohne Sensor in `boxes`, gleiche Lage wie die Bewegung)
+export function leafCorners(op, deg, hs) {
   const { x: hx, y: hy, ux, uy, nx, ny, r: len } = hingeOf(op);
   const a = (deg * Math.PI) / 180;
   const dx = ux * Math.cos(a) + nx * Math.sin(a), dy = uy * Math.cos(a) + ny * Math.sin(a);
   const th = Math.max(1, 0.04 * hs.u) / 2;
   const ex = hx + dx * len, ey = hy + dy * len;
   const px = -dy * th, py = dx * th;
-  return prism([[hx - px, hy - py], [ex - px, ey - py], [ex + px, ey + py], [hx + px, hy + py]], 0, hs.lintel);
+  return [[hx - px, hy - py], [ex - px, ey - py], [ex + px, ey + py], [hx + px, hy + py]];
+}
+
+export function doorLeaf(op, deg, hs) {
+  return prism(leafCorners(op, deg, hs), 0, hs.lintel);
 }
 
 // Schiebetür (2.9.0): der Flügel gleitet um `frac` (0 = zu, 1 = offen) seiner Breite am Anschlag vorbei in die Wand
