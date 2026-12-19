@@ -7,6 +7,15 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [2.36.1] - 2026-12-19
+
+### Behoben
+
+- **Räume erkennen: eine frei stehende Treppe teilt ihren Raum nicht mehr** (der Nutzer hat zugestimmt, die bekannten Schwächen anzugehen): eine Treppe aus Strichen, ein Tisch oder eine Brüstung mitten im Raum machte den Raum zu einem Ring darum, und der Ring zerfiel an seinen schmalen Stellen in zwei Räume. Ein kleines Wandstück, das nirgends an den Aussenraum grenzt, zählt beim Suchen der Räume nicht mehr.
+- **Räume erkennen: leicht gedrehte oder gescannte Planbilder**: ein dünner Strich (Küchenzeile, Möbel, die Schraffur einer Treppe) wurde in einem solchen Bild ein Band von drei Zellen und galt als dicke Wand. Ein Raum endete dann an der Küchenzeile statt an der Wand, ein Möbelstück teilte einen Raum, und eine schraffierte Treppe wurde ein Block. Dick heisst jetzt auch dunkel gefüllt. Am Testplan eines verrauschten Scans findet die Erkennung wieder die vier Räume (vorher sechs).
+- **Räume erkennen: Plan in einem gezeichneten Blattrahmen**: der Streifen zwischen Rahmen und Haus galt als einziger Raum (das ganze Blatt), und jeder echte Raum fiel als "in einem grösseren Raum" weg. Die Räume werden jetzt gefunden wie ohne Rahmen.
+- **Räume erkennen: ein schmales zweites Zimmer** (Bad, Flur) neben einem grossen Raum fällt nicht mehr als Türtasche weg.
+
 ## [2.36.0] - 2026-12-19
 
 ### Hinzugefügt
@@ -4642,6 +4651,7 @@ Erste Vorabversion: der Kern der Alarmanlage mit Unterstützung für Apple HomeK
 - **Neustart:** Zustand, Verzögerungen und Alarm laufen nach einem Neustart oder beim Ändern der Optionen weiter. Eine Eingangsverzögerung, die während des Neustarts abgelaufen ist, wird zum Alarm. Ein Sensor, der aus "nicht verfügbar" als offen zurückkommt, löst nicht aus.
 - **Sprachen:** Englisch und Deutsch.
 
+[2.36.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.36.1
 [2.36.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.36.0
 [2.34.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.34.0
 [2.33.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.33.0

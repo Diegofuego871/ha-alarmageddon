@@ -250,7 +250,7 @@ export function architect(nat = 2, shift = 0) {
   for (const [x0, y0, x1, y1] of [[150, 470, 260, 640], [730, 470, 860, 560]]) { L(x0, y0, x1, y0); L(x0, y1, x1, y1); L(x0, y0, x0, y1); L(x1, y0, x1, y1); }
   for (const [x, y] of [[230, 250], [650, 260], [180, 560], [470, 560], [760, 620]]) for (let k = 0; k < 6; k += 1) { L(x + k * 9, y, x + k * 9 + 6, y); L(x + k * 9, y, x + k * 9, y + 12); }
   L(100, 60, 900, 60); for (const x of [100, 300, 500, 900]) L(x, 54, x, 66);
-  return { img: c.img(), W, H };
+  return { img: c.img(), W, H, expect: 5 };
 }
 // Ein Plan leicht gedreht und verrauscht (wie `scanned`, mit freiem Winkel): so sieht ein exportiertes oder gescanntes Bild aus
 export function turned(p, deg, noise = 0, seed = 7) {
@@ -266,4 +266,29 @@ export function turned(p, deg, noise = 0, seed = 7) {
   }
   return { ...p, img: { ...img, data: out } };
 }
-
+// 2.36.1 (Zonenerkennung): die Strichzeichnung `lineDrawing` in einem gezeichneten Blattrahmen mit Schriftfeld. Das Haus grenzt dann nirgends an den
+// Aussenraum (der Rahmen umschliesst es), ist aber keine Insel in einem Raum: es müssen dieselben fünf Räume herauskommen
+export function framed(nat = 2) {
+  const W = 1000, H = 800, c = canvas(W, H, nat, 255);
+  const L = (x0, y0, x1, y1) => c.line(x0, y0, x1, y1, 1.5, 20);
+  L(100, 100, 900, 100); L(100, 700, 900, 700); L(100, 100, 100, 700); L(900, 100, 900, 700);
+  L(500, 100, 500, 330); L(500, 400, 500, 700);
+  L(100, 400, 250, 400); L(320, 400, 500, 400);
+  L(500, 450, 720, 450); L(790, 450, 900, 450);
+  L(700, 100, 700, 450);
+  L(30, 30, 970, 30); L(30, 770, 970, 770); L(30, 30, 30, 770); L(970, 30, 970, 770); // Blattrahmen
+  L(700, 720, 970, 720); L(700, 720, 700, 770); // Schriftfeld
+  return { img: c.img(), W, H, expect: 5 };
+}
+// 2.36.1: Strichzeichnung mit zwei Zimmern (Wand mit Türlücke); im grossen steht frei eine Treppe aus Strichen, daneben ein Tisch. Der Raum läuft als
+// Ring um die Treppe: bisher zerfiel er an den schmalen Stellen darüber und darunter in zwei. Zwei Räume, die Inseln teilen keinen
+export function islands(nat = 2) {
+  const W = 1000, H = 800, c = canvas(W, H, nat, 255);
+  const L = (x0, y0, x1, y1) => c.line(x0, y0, x1, y1, 1.5, 20);
+  L(60, 100, 940, 100); L(60, 700, 940, 700); L(60, 100, 60, 700); L(940, 100, 940, 700);
+  L(780, 100, 780, 330); L(780, 400, 780, 700); // Wand mit Tür 330..400
+  for (let y = 280; y <= 520; y += 20) L(330, y, 510, y); // Stufen
+  L(330, 280, 330, 520); L(510, 280, 510, 520); // Wangen
+  L(600, 160, 700, 160); L(600, 220, 700, 220); L(600, 160, 600, 220); L(700, 160, 700, 220); // Tisch
+  return { img: c.img(), W, H, expect: 2 };
+}

@@ -3,7 +3,7 @@
 // über einen Plan mit gezeichneten Formen; was schon gezeichnet ist, bleibt und wird nie noch einmal vorgeschlagen.
 // Teil 1 prüft den Rechenkern (planrooms.js, ohne Browser) an nachgebauten Plänen, Teil 2 den Ablauf im Editor am Beispielplan des Nachbaus.
 import { check, done, launch, open } from "../lib.mjs";
-import { detectRooms, labelPoint, wallGrid } from "../../../custom_components/alarmageddon/panel/planrooms.js";
+import { detectRooms, labelPoint, roomGrid, wallGrid } from "../../../custom_components/alarmageddon/panel/planrooms.js";
 import * as P from "../roomplans.mjs";
 
 const J = JSON.stringify;
@@ -19,13 +19,45 @@ const box = (pts) => [Math.min(...pts.map((p) => p[0])), Math.min(...pts.map((p)
 const near = (a, b, tol) => a.length === b.length && a.every((v, i) => Math.abs(v - b[i]) <= tol);
 
 // ----- Teil 1: Rechenkern -----
-for (const name of ["userLike", "lineDrawing", "cadDouble", "smallScale", "patio", "corridor", "lineArcs", "userDoors"]) {
+// Seit 2.36.1 dazu: `stairLines` (eine frei stehende Treppe aus Strichen teilte den Raum in zwei), `scanned` (leicht gedreht und verrauscht: die
+// Schraffur der Treppe wurde ein Block, ein Möbelstück eine Wand; sechs statt vier Räume), `architect`, `framed` (ein Blattrahmen: bisher war das ganze
+// Blatt der einzige "Raum"), `islands` (Treppe und Tisch frei im Raum, daneben ein schmales Zimmer)
+for (const name of ["userLike", "lineDrawing", "cadDouble", "smallScale", "patio", "corridor", "lineArcs", "userDoors", "stairLines", "scanned", "architect", "framed", "islands"]) {
   const p = P[name](2);
   const t0 = performance.now();
   const res = detectRooms(p.img, p.W, p.H);
   const ms = Math.round(performance.now() - t0);
   check(`Kern ${name}: ${p.expect} Räume gefunden (${res.rooms.length}), keiner übersprungen, jede Form mit ganzen Zahlen im Plan`, res.rooms.length === p.expect && res.skipped === 0
     && res.rooms.every((r) => r.pts.length >= 3 && r.pts.every(([x, y]) => Number.isInteger(x) && Number.isInteger(y) && x >= 0 && x <= p.W && y >= 0 && y <= p.H)), `${ms} ms ${J(res.rooms.map((r) => r.pts))}`);
+}
+{
+  // 2.36.1 (Wunsch des Nutzers 2026-12-19, "Ja gerne" zu den drei Schwächen der Zonenerkennung): Inseln, blasse Striche, Blattrahmen
+  const rooms = (p) => detectRooms(p.img, p.W, p.H).rooms;
+  const area = (list) => list.reduce((s, r) => s + r.area, 0);
+  const arch = P.architect(2), flat = rooms(arch);
+  for (const deg of [0.3, -0.3]) {
+    const got = rooms(P.turned(arch, deg, 20, 7));
+    check(`Kern Architektenplan um ${deg}° gedreht und verrauscht: dieselben fünf Räume wie gerade, jeder reicht bis an seine Wände (Fläche wie gerade, auf 3 %); die Küchenzeile aus dünnen Strichen teilt keinen Raum ab`,
+      got.length === 5 && got.every((r, k) => Math.abs(r.area - flat[k].area) <= 0.03 * flat[k].area) && J(got.map((r) => r.pts.length)) === J(flat.map((r) => r.pts.length)) && box(got[1].pts)[1] <= 112, J(got.map((r, k) => [Math.round(r.area), Math.round(flat[k].area), r.pts.length])));
+  }
+  const st = P.stairLines(2), plain = wallGrid(st.img, st.W, st.H), zone = roomGrid(st.img, st.W, st.H);
+  const count = (g, b) => { let n = 0; for (let y = b[1] / 2; y < b[3] / 2; y += 1) for (let x = b[0] / 2; x < b[2] / 2; x += 1) n += g.wall[y * g.gw + x]; return n; };
+  check("Kern Treppe aus Strichen: im Raster der Räume fehlt die frei stehende Treppe (eine Insel), die Wände ringsum bleiben; das Wandraster für das 3D-Modell behält sie", count(plain, [390, 290, 610, 510]) > 500 && count(zone, [390, 290, 610, 510]) === 0
+    && count(zone, [90, 90, 910, 130]) === count(plain, [90, 90, 910, 130]) && J(Array.from(wallGrid(st.img, st.W, st.H).wall)) === J(Array.from(plain.wall)), J([count(plain, [390, 290, 610, 510]), count(zone, [390, 290, 610, 510])]));
+  const one = rooms(st)[0];
+  check("Kern Treppe aus Strichen: ein Raum, ein Rechteck über die ganze Fläche (bisher zwei, an den schmalen Stellen neben der Treppe getrennt)", rooms(st).length === 1 && one.pts.length === 4 && near(box(one.pts), [108, 108, 892, 692], 10), J(one.pts));
+  const isl = rooms(P.islands(2));
+  check("Kern Inseln: der grosse Raum ist ein Rechteck mit Treppe und Tisch darin, das schmale Zimmer daneben bleibt ein eigener Raum (es fiel sonst als Türtasche weg, sobald der grosse Raum ganz war)",
+    isl.length === 2 && isl[0].pts.length === 4 && near(box(isl[0].pts), [60, 100, 780, 700], 6) && near(box(isl[1].pts), [780, 100, 940, 700], 6), J(isl.map((r) => r.pts)));
+  check("Kern Blattrahmen: dieselben fünf Räume, Form für Form, wie ohne Rahmen (bisher ein einziger Raum: das ganze Blatt)", J(rooms(P.framed(2)).map((r) => r.pts)) === J(rooms(P.lineDrawing(2)).map((r) => r.pts)) && rooms(P.framed(1)).length === 5);
+  const sc = rooms(P.scanned(2)), ul = rooms(P.userLike(2));
+  check("Kern gescannter Plan (0,7° gedreht, verrauscht): vier Räume wie im geraden Plan, Flur und Wohnraum sind ein Raum (die Schraffur der Treppe und das Möbelstück teilen ihn nicht), Fläche auf 5 % wie gerade",
+    sc.length === 4 && Math.abs(area(sc) - area(ul)) <= 0.05 * area(ul) && sc[3].pts.length === 6, J([sc.map((r) => [r.pts.length, Math.round(r.area)]), Math.round(area(ul))]));
+  // Gerade, saubere Pläne: nichts ändert sich. Fingerabdruck (FNV-1a) der Formen in Auflösung 2 und 1, gerechnet mit dem Stand vor 2.36.1
+  const fnv = (t) => { let h = 0x811c9dc5; for (let i = 0; i < t.length; i += 1) { h ^= t.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; } return h.toString(16).padStart(8, "0"); };
+  const OLD = { userLike: "ca4b0abd", lineDrawing: "34e54a19", cadDouble: "1e6a75e5", smallScale: "0a7d4ca5", patio: "f554608d", corridor: "7b090a15", lineArcs: "34e54a19", userDoors: "e9c8fabd", garden: "933793bd", architect: "aab38c95" };
+  const changed = Object.keys(OLD).filter((name) => fnv(J([1, 2].map((nat) => rooms(P[name](nat)).map((r) => r.pts)))) !== OLD[name]);
+  check("Kern: an den zehn geraden, sauberen Plänen findet die Erkennung Form für Form dieselben Räume wie vor 2.36.1 (Fingerabdruck)", changed.length === 0, J(changed));
 }
 {
   // Strichzeichnung: die Kanten liegen genau auf den Linien (Innenwände in der Mitte), die Räume teilen sich die Linie

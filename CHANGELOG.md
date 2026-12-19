@@ -7,6 +7,15 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.36.1] - 2026-12-19
+
+### Fixed
+
+- **Detect rooms: a free-standing staircase no longer splits its room** (the user agreed to tackle the known weaknesses): a staircase drawn with lines, a table or a railing in the middle of a room made the room a ring around it, and the ring fell apart at its narrow places into two rooms. A small wall piece that touches the outside nowhere is now ignored when rooms are searched.
+- **Detect rooms: slightly rotated or scanned plan images**: a thin stroke (kitchen counter, furniture, the hatching of a staircase) became a band three cells wide in such an image and counted as a thick wall. A room then ended at the kitchen counter instead of at the wall, a piece of furniture cut a room in two, and a hatched staircase became a block. Thick now also means filled dark. On the test plan of a noisy scan the detection finds the four rooms again (before: six).
+- **Detect rooms: plan inside a drawn sheet frame**: the strip between the frame and the house counted as the only room (the whole sheet), and every real room was dropped as "inside a larger room". The rooms are now found as without the frame.
+- **Detect rooms: a narrow second room** (bathroom, hallway) next to one large room is no longer dropped as a door pocket.
+
 ## [2.36.0] - 2026-12-19
 
 ### Added
@@ -4642,6 +4651,7 @@ First pre-release: the alarm core with Apple HomeKit support. The graphical setu
 - **Restart:** state, delays and alarm continue after a restart or when the options change. An entry delay that ran out during the restart becomes an alarm. A sensor that comes back from "unavailable" as open does not trigger.
 - **Languages:** English and German.
 
+[2.36.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.36.1
 [2.36.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.36.0
 [2.34.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.34.0
 [2.33.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.33.0

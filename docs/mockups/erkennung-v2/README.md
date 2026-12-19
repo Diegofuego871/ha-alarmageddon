@@ -43,6 +43,15 @@ Ein gespeichertes Modell stellt nie von selbst um (seine Korrekturen sind Punkte
 Korrekturen um (`plan3d.upgradeFix`), ein Schritt für "Rückgängig". Die Zellen "höher als die Wand", die nachher bleiben, sind Wände, die die Linie
 kreuzen (dort steht zu Recht etwas).
 
+## Zonenerkennung im 2D-Plan (2.36.1)
+
+`zonen-vorher-nachher.png`: vier Fälle, in denen "Räume erkennen" danebenlag, vorher und nachher. An 22 Testplänen stimmte die Zahl der Räume vorher an
+20, nachher an allen (dazu die zwei neuen Pläne `framed` und `islands`); an den geraden, sauberen Plänen ändert sich keine Form.
+
+- Eine frei stehende Treppe aus Strichen teilte ihren Raum in zwei: kleine Wandstücke, die nirgends an den Aussenraum grenzen, zählen nicht mehr.
+- In leicht gedrehten oder gescannten Bildern galt ein dünner Strich als dicke Wand: dick heisst jetzt auch dunkel gefüllt.
+- Ein Plan in einem Blattrahmen ergab einen einzigen Raum (das ganze Blatt).
+
 ## Quelle
 
 `src/measure.mjs` (Zähler und Karten), `src/show.html` (3D-Bild im Browser, eingebunden wie die Suiten: Wurzel des Repos als Webserver). Alle Pläne sind

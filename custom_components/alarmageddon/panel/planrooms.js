@@ -44,6 +44,10 @@ export const ROOMS = {
   SIMPLIFY: 3, // Toleranz der Vereinfachung eines Umrisses (Planeinheiten)
   MAX_POINTS: 24, // höchstens so viele Ecken je Raum (sonst wird stärker vereinfacht)
   MAX_ROOMS: 40, // höchstens so viele Räume je Durchgang
+  // Nur für die Räume (2.36.1, nie für das Wandraster des 3D-Modells: dessen alte Erkennung bleibt Bit für Bit):
+  SOLID: 0.75, // dick ist eine Wand nur, wo eine Zelle mindestens zu diesem Anteil dunkel ist (ein unscharfer dünner Strich ist drei Zellen breit, aber blass)
+  HOLE: 1, // ein Becken, dessen Löcher zusammen grösser sind als dieser Anteil seiner eigenen Fläche, ist kein Raum: der Streifen zwischen Blattrahmen und Haus
+  ISLAND: 0.1, // ein frei stehendes Wandstück bis zu diesem Anteil des Plans (Rahmen) teilt keinen Raum: Treppe, Möbel, Brüstung; ein Haus in einem Blattrahmen ist grösser
 };
 
 // Schwelle zwischen Wand und Grund: Mitte zwischen den dunkelsten (0,5 %) und den hellen (90 %) Bildpunkten; null, wenn das Bild kaum Kontrast hat
@@ -68,16 +72,28 @@ function threshold(img) {
 }
 
 // Raster: 1 = Wand. Eine Zelle ist Wand, wenn ihr dunkelster Bildpunkt unter der Schwelle liegt (so bleibt auch ein Strich von einem Bildpunkt eine Wand)
-export function wallGrid(img, W, H, o = ROOMS) {
+// `zones` (2.36.1, nur detectRooms): dazu je Zelle der Anteil dunkler Bildpunkte (`ink`, 0 bis 255). Eine Zelle ist Wand, sobald ein Bildpunkt dunkel
+// ist; ein leicht gedrehtes oder gescanntes Bild macht so aus einem dünnen Strich (Küchenzeile, Möbel, Schraffur einer Treppe) ein Band von drei Zellen,
+// das als dicke Wand galt und Räume teilte. Mit `zones` zählt als dick nur, was auch dunkel gefüllt ist (SOLID). Ohne `zones` rechnet alles wie bisher:
+// das 3D-Modell liest dieses Raster, und seine alte Erkennung muss für gespeicherte Modelle Bit für Bit bleiben
+export function wallGrid(img, W, H, o = ROOMS, zones = false) {
   const thr = threshold(img);
   if (thr === null) return null;
   const gw = Math.ceil(W / o.CELL), gh = Math.ceil(H / o.CELL);
   const wall = new Uint8Array(gw * gh);
+  const ink = zones ? new Uint8Array(gw * gh) : null;
   const ps = img.s * o.CELL;
   for (let gy = 0; gy < gh; gy += 1) {
     const y0 = Math.floor(gy * ps), y1 = Math.min(img.h, Math.max(y0 + 1, Math.floor((gy + 1) * ps)));
     for (let gx = 0; gx < gw; gx += 1) {
       const x0 = Math.floor(gx * ps), x1 = Math.min(img.w, Math.max(x0 + 1, Math.floor((gx + 1) * ps)));
+      if (ink) {
+        let dark = 0;
+        for (let y = y0; y < y1; y += 1) for (let x = x0; x < x1; x += 1) if (img.data[y * img.w + x] < thr) dark += 1;
+        if (dark) wall[gy * gw + gx] = 1;
+        ink[gy * gw + gx] = Math.round((255 * dark) / Math.max(1, (y1 - y0) * (x1 - x0)));
+        continue;
+      }
       let min = 255;
       for (let y = y0; y < y1 && min >= thr; y += 1) for (let x = x0; x < x1; x += 1) if (img.data[y * img.w + x] < min) min = img.data[y * img.w + x];
       if (min < thr) wall[gy * gw + gx] = 1;
@@ -88,7 +104,7 @@ export function wallGrid(img, W, H, o = ROOMS) {
   // Dünne Striche: Schrift zuerst weg, sonst schlösse eine Zeile Text über eine Tür hinweg; ein kurzes Wandstück fällt dabei mit weg, die Lücke
   // links und rechts davon schliesst sich dann in einem Zug
   const small = Math.round(o.SMALL / o.CELL);
-  const thinned = t >= o.THICK ? thinOut(wall, gw, gh, Math.round(o.LONG / o.CELL)) : dropSmall(wall, gw, gh, small);
+  const thinned = t >= o.THICK ? thinOut(wall, gw, gh, Math.round(o.LONG / o.CELL), ink, Math.round(255 * (o.SOLID ?? 0.75))) : dropSmall(wall, gw, gh, small);
   const minRun = t >= o.THICK ? 2 * t : o.RUN_THIN;
   // Türflügel und Türbögen sind nie Wand (2.1.3, Meldung des Nutzers 2026-12-10: Türen wurden als runde Wand erkannt): gefunden im ganzen Raster, auch
   // wenn dünne Striche schon weg sind (dicke Wände), entfernt aus dem Raster ohne dünne Striche
@@ -296,13 +312,18 @@ function dropSmall(wall, gw, gh, small) {
 
 // Dünne Striche weg (Öffnen mit 3 × 3): was nicht mindestens drei Zellen dick ist, fällt weg, dicke Wände bleiben, wie sie sind. Lange gerade Striche
 // (waagrecht oder senkrecht, mindestens `long` Zellen) bleiben: das sind dünne Innenwände, keine Türbögen, Schraffuren oder Schrift
-function thinOut(wall, gw, gh, long) {
+// `ink` (nur für die Räume, 2.36.1): der Kern einer dicken Wand ist auch dunkel gefüllt (mindestens `solid`); ein blasses Band ist ein dünner Strich
+function thinOut(wall, gw, gh, long, ink = null, solid = 0) {
   const core = new Uint8Array(gw * gh);
   for (let y = 1; y < gh - 1; y += 1) {
     for (let x = 1; x < gw - 1; x += 1) {
       let all = 1;
       for (let dy = -1; dy <= 1 && all; dy += 1) for (let dx = -1; dx <= 1; dx += 1) if (!wall[(y + dy) * gw + x + dx]) { all = 0; break; }
-      core[y * gw + x] = all;
+      // Dunkel gefüllt heisst: drei Zellen in einer Reihe, waagrecht oder senkrecht (eine Wand ist ihrer Länge nach gefüllt; ein schräger Strich einer
+      // Schraffur und ein unscharfer dünner Strich sind es in keiner Richtung)
+      const i = y * gw + x;
+      const full = !ink || (ink[i] >= solid && ((ink[i - 1] >= solid && ink[i + 1] >= solid) || (ink[i - gw] >= solid && ink[i + gw] >= solid)));
+      core[i] = all && full ? 1 : 0;
     }
   }
   const out = new Uint8Array(gw * gh);
@@ -326,8 +347,32 @@ function thinOut(wall, gw, gh, long) {
     }
   };
   const lines = new Uint8Array(gw * gh);
-  for (let y = 0; y < gh; y += 1) keepRuns(gw, (x) => wall[y * gw + x], (x) => { lines[y * gw + x] = 1; });
-  for (let x = 0; x < gw; x += 1) keepRuns(gh, (y) => wall[y * gw + x], (y) => { lines[y * gw + x] = 1; });
+  // Für die Räume (`ink`) zählt nur die Länge des Strichs selbst: bisher zählte die Dicke der Wand mit, an der er hängt, und ein Strich von 60 Einheiten
+  // an einer Wand von 20 (die Seite einer Küchenzeile) galt als lange dünne Innenwand
+  // ... und ein Strich ist schmal: eine blasse Fläche (die Schraffur einer Treppe in einem Scan, grauer Grund mit Rauschen) ist Zeile für Zeile ein
+  // langer Lauf, aber keine Linie. Zellen in einem Block von BLOB × BLOB dünnen Zellen zählen darum nicht
+  let soft = null;
+  if (ink) {
+    const B = 4, W1 = gw + 1;
+    const sum = new Int32Array(W1 * (gh + 1));
+    for (let y = 0; y < gh; y += 1) {
+      let row = 0;
+      for (let x = 0; x < gw; x += 1) {
+        row += wall[y * gw + x] && !out[y * gw + x] ? 1 : 0;
+        sum[(y + 1) * W1 + x + 1] = sum[y * W1 + x + 1] + row;
+      }
+    }
+    soft = new Uint8Array(gw * gh);
+    for (let y = 0; y + B <= gh; y += 1) {
+      for (let x = 0; x + B <= gw; x += 1) {
+        if (sum[(y + B) * W1 + x + B] - sum[y * W1 + x + B] - sum[(y + B) * W1 + x] + sum[y * W1 + x] !== B * B) continue;
+        for (let dy = 0; dy < B; dy += 1) for (let dx = 0; dx < B; dx += 1) soft[(y + dy) * gw + x + dx] = 1;
+      }
+    }
+  }
+  const thin = ink ? (i) => wall[i] && !out[i] && !soft[i] : (i) => wall[i];
+  for (let y = 0; y < gh; y += 1) keepRuns(gw, (x) => thin(y * gw + x), (x) => { lines[y * gw + x] = 1; });
+  for (let x = 0; x < gw; x += 1) keepRuns(gh, (y) => thin(y * gw + x), (y) => { lines[y * gw + x] = 1; });
   // Eine dünne Innenwand hängt an den dicken Wänden; ein Möbelstück (Tisch, Bett, Sofa) steht frei und wäre sonst ein eigener Raum (2.1.3, Bildschirmfoto
   // des Nutzers 2026-12-10). Lange Linien bleiben darum nur, wenn ihr Stück eine dicke Wand berührt
   const seen = new Uint8Array(gw * gh);
@@ -767,10 +812,65 @@ function inPoly(x, y, pts) {
   return c;
 }
 
+// Inseln weg (2.36.1, nur für die Räume): ein kleines Wandstück (ISLAND), das nirgends an den Aussenraum grenzt, steht frei in einem Raum (eine Treppe aus Strichen, ein
+// Möbelstück, eine Brüstung, ein Pfeiler). Es kann keinen Raum begrenzen, teilte ihn aber: der Raum läuft als Ring darum und zerfiel an den schmalen
+// Stellen in zwei Becken. Die Hülle eines Hauses grenzt immer an den Aussenraum, und jede Innenwand hängt über geschlossene Türen an ihr
+function dropIslands(wall, gw, gh, share) {
+  const n = gw * gh;
+  const outer = new Uint8Array(n);
+  const st = [];
+  const push = (i) => { if (!wall[i] && !outer[i]) { outer[i] = 1; st.push(i); } };
+  for (let x = 0; x < gw; x += 1) { push(x); push((gh - 1) * gw + x); }
+  for (let y = 0; y < gh; y += 1) { push(y * gw); push(y * gw + gw - 1); }
+  while (st.length) {
+    const i = st.pop();
+    const x = i % gw, y = (i / gw) | 0;
+    if (x > 0) push(i - 1);
+    if (x < gw - 1) push(i + 1);
+    if (y > 0) push(i - gw);
+    if (y < gh - 1) push(i + gw);
+  }
+  const out = wall.slice();
+  const seen = new Uint8Array(n);
+  for (let s0 = 0; s0 < n; s0 += 1) {
+    if (!wall[s0] || seen[s0]) continue;
+    const part = [];
+    let open = false;
+    let [x0, y0, x1, y1] = [gw, gh, -1, -1];
+    st.push(s0);
+    seen[s0] = 1;
+    while (st.length) {
+      const i = st.pop();
+      part.push(i);
+      const x = i % gw, y = (i / gw) | 0;
+      if (x < x0) x0 = x;
+      if (x > x1) x1 = x;
+      if (y < y0) y0 = y;
+      if (y > y1) y1 = y;
+      if (!x || !y || x === gw - 1 || y === gh - 1) open = true;
+      for (let dy = -1; dy <= 1; dy += 1) for (let dx = -1; dx <= 1; dx += 1) {
+        const xx = x + dx, yy = y + dy;
+        if (xx < 0 || yy < 0 || xx >= gw || yy >= gh) continue;
+        const j = yy * gw + xx;
+        if (wall[j]) { if (!seen[j]) { seen[j] = 1; st.push(j); } } else if (outer[j]) open = true;
+      }
+    }
+    // Nicht, was gross ist: ein Haus in einem gezeichneten Blattrahmen grenzt auch nicht an den Aussenraum
+    if (!open && (x1 - x0 + 1) * (y1 - y0 + 1) <= share * n) for (const i of part) out[i] = 0;
+  }
+  return out;
+}
+
+// Das Raster, auf dem die Räume gesucht werden (2.36.1): das Wandraster mit `zones`, ohne Inseln. Nie für das 3D-Modell
+export function roomGrid(img, W, H, o = ROOMS) {
+  const grid = wallGrid(img, W, H, o, true);
+  return grid ? { ...grid, wall: dropIslands(grid.wall, grid.gw, grid.gh, o.ISLAND ?? 0.1) } : null;
+}
+
 // Alle Räume des Bildes. `taken` sind die Formen, die es schon gibt: ein Raum, der zur Hälfte in einer davon liegt, wird nicht vorgeschlagen.
 // Ergebnis: { rooms: Liste von { pts, area } in Planeinheiten, nach Lage geordnet (oben links zuerst, zeilenweise), skipped: Zahl der schon gezeichneten }
 export function detectRooms(img, W, H, taken = [], o = ROOMS) {
-  const grid = img ? wallGrid(img, W, H, o) : null;
+  const grid = img ? roomGrid(img, W, H, o) : null;
   if (!grid) return { rooms: [], skipped: 0 };
   let skipped = 0;
   const { wall, gw, gh } = grid;
@@ -799,7 +899,9 @@ export function detectRooms(img, W, H, taken = [], o = ROOMS) {
   list = list.filter(([, r]) => r.n >= o.MIN_SHARE * biggest);
   // Türtaschen und Reste: der grösste Kreis im Raum ist viel kleiner als im mittleren Raum
   const peaks = list.map(([, r]) => r.peak).sort((a, b) => a - b);
-  const midPeak = peaks.length ? peaks[peaks.length >> 1] : 0;
+  // Bei gerader Zahl der untere der beiden mittleren (2.36.1): mit zwei Räumen galt sonst der grössere als "mittlerer", und ein schmales zweites Zimmer
+  // (Bad, Flur) fiel als Türtasche weg
+  const midPeak = peaks.length ? peaks[(peaks.length - 1) >> 1] : 0;
   list = list.filter(([, r]) => r.peak >= o.PEAK_SHARE * midPeak);
   const owner = new Int32Array(gw * gh);
   const found = [];
@@ -822,6 +924,11 @@ export function detectRooms(img, W, H, taken = [], o = ROOMS) {
       if (y > 0) stack.push(i - bw);
       if (y < bh - 1) stack.push(i + bw);
     }
+    // Der Streifen zwischen einem gezeichneten Blattrahmen und dem Haus umschliesst das ganze Haus (2.36.1): mit gefüllten Löchern wäre er das ganze
+    // Blatt, und jeder echte Raum fiele als "Möbelstück in einem grösseren Raum" weg
+    let holes = 0;
+    for (let i = 0; i < cells.length; i += 1) if (!outside[i] && !cells[i]) holes += 1;
+    if (holes > (o.HOLE ?? 1) * r.n) continue;
     for (let i = 0; i < cells.length; i += 1) if (!outside[i]) cells[i] = 1;
     // Öffnen (erst schrumpfen, dann wachsen): schmale Zipfel durch Türöffnungen und Fenster fallen weg, der Raum selbst bleibt
     const open = opened(cells, bw, bh, o.OPEN);
