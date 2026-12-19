@@ -20,6 +20,11 @@ MIN_FRAGMENT = 40  # kürzere Stücke ("Tests in `x`.") träfen fast überall, s
 
 # Bewusst geänderte Sätze: Anfang des alten Satzes (nach dem Normalisieren) -> Kennung und Grund
 CHANGED: dict[str, str] = {
+    # 2026-12-19: jedes Release ist wieder eine Vorabversion (Vorgabe des Nutzers)
+    "Nach jedem Push, der die Integration ändert (Code, Manifest, CHANGELOG), liefert Claude die Release-Angaben für den a": "2026-12-19: Vorabversion ja",
+    'Früher galt "Vorabversion: ja" (Version 1.0.0 war die erste offizielle, Entscheid des Nutzers, 2026-11-10). Ve': "2026-12-19: Vorabversion ja",
+    "Widerruft der Nutzer, gilt wieder: vor dem Release nachfragen, standardmässig ja. - Release Notes im Chat **nu": "2026-12-19: Vorabversion ja",
+    'Seit 2026-11-22 sind alle Releases offiziell ("Vorabversion: nein"); die Notes fassen alles seit dem letzten T': "2026-12-19: Vorabversion ja",
     # 2.33.0: Ausnahmen der Wartungsmeldungen auch als Schalter am Sensor (Wunsch des Nutzers 2026-12-18)
     "Ausnahmen der Wartungsmeldungen (seit 1.146.0, Wunsch und Entscheide des Nutzers vom 2026-12-05, Mockup `wartung-ausschluss-v1`, Variante B)": "2.33.0: Schalter am Sensor",
     # 2.18.0: Regeln nachgeführt (Review 2026-12-14, Runde 2, und Entscheide des Nutzers 2026-12-15)

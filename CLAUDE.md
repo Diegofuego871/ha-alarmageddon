@@ -185,16 +185,16 @@ bei ihrem Titel (etwa "Ladeanzeige bei Grafiken"); `grep -rn "Titel" CLAUDE.md d
   liefert Claude die Release-Angaben für den aktuellen Stand von `main`:
   - Version (wie in `manifest.json`), Tag und Titel `vX.Y.Z`
   - Ziel: `main` mit Commit-Hash
-  - Vorabversion: **nein, jedes Release ist offiziell (Vorgabe des Nutzers, 2026-11-22, gilt bis auf Widerruf)**: kein
-    "Pre-release"-Haken, nicht mehr nachfragen. Grund damals: Alarmageddon war noch nicht im HACS-Marketplace und der Nutzer vermutlich der einzige
-    Anwender; seit 2.17.0 ist Alarmageddon im Standard-Marketplace, jedes Release geht an alle Nutzer, die Vorgabe gilt weiter. Früher galt "Vorabversion: ja" (Version 1.0.0 war die erste offizielle, Entscheid des Nutzers, 2026-11-10). Versionsnummern ohne
-    a/b/rc-Suffix. Widerruft der Nutzer, gilt wieder: vor dem Release nachfragen, standardmässig ja.
+  - Vorabversion: **ja, jedes Release ist eine Vorabversion (Vorgabe des Nutzers, 2026-12-19, ersetzt "nein" vom 2026-11-22, gilt bis auf Widerruf)**:
+    "Pre-release"-Haken setzen, nicht nachfragen, ausser der Nutzer sagt ausdrücklich, ein Release sei offiziell (dann gilt das für dieses). Die Release-Angaben
+    nennen "Vorabversion: ja". Früher galt "ja" (Version 1.0.0 war die erste offizielle, Entscheid des Nutzers, 2026-11-10), vom 2026-11-22 bis 2026-12-18 "nein"
+    (damals war Alarmageddon noch nicht im HACS-Marketplace; seit 2.17.0 ist es im Standard-Marketplace). Versionsnummern ohne a/b/rc-Suffix.
   - Release Notes im Chat **nur auf Englisch** (Entscheid des Nutzers,
     2026-11-08; CHANGELOG und README bleiben zweisprachig), als
     Markdown-Codeblock, beginnend mit `## X.Y.Z (JJJJ-MM-TT)`. Grundlage:
     `python3 .github/scripts/changelog_section.py X.Y.Z` (Englisch) und
     `python3 .github/scripts/changelog_section.py X.Y.Z de` (Deutsch).
-  - **Offizielles Release nach Vorabversionen** (nur, wenn der Nutzer die Vorgabe "Vorabversion: nein" widerrufen hat): Die Notes fassen alles seit
+  - **Offizielles Release nach Vorabversionen** (seit 2026-12-19 der Normalfall, wenn der Nutzer ein offizielles Release verlangt): Die Notes fassen alles seit
     dem letzten *offiziellen* Release zusammen, mit dem Satz "Includes the
     changes from X and Y" / "Enthält die Änderungen aus X und Y".
   - **Übersprungene Versionen:** Die Notes fassen alles seit dem letzten
@@ -203,8 +203,8 @@ bei ihrem Titel (etwa "Ladeanzeige bei Grafiken"); `grep -rn "Titel" CLAUDE.md d
   Claude auf den Nutzer wartet, gibt Claude die kompletten Release Notes
   (nur Englisch) seit dem letzten vom Nutzer veröffentlichten Tag
   aus, nicht nur die der letzten Version. Vorher auf GitHub prüfen, welches
-  der letzte veröffentlichte Tag ist. Seit 2026-11-22 sind alle Releases
-  offiziell ("Vorabversion: nein"); die Notes fassen alles seit dem letzten Tag zusammen, nicht nur die der letzten Version.
+  der letzte veröffentlichte Tag ist. Seit 2026-12-19 sind alle
+  Releases Vorabversionen ("Vorabversion: ja"); die Notes fassen alles seit dem letzten Tag zusammen, nicht nur die der letzten Version.
 - Im CHANGELOG (beide Sprachen) bleiben übersprungene Versionen mit eigenem
   Abschnitt stehen, mit dem Vermerk "Not released" / "Nicht veröffentlicht"
   und ohne Link-Fussnote.
