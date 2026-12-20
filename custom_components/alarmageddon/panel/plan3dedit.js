@@ -18,15 +18,15 @@ const HIT_PX = 10; // Toleranz beim Antippen (Bildschirmpunkte)
 const MARK_PX = 14;
 const ZOOM = [1, 10];
 const LIMIT = 200; // wie MAX_PLAN_MODEL_FIXES auf dem Server (je Liste)
-const KIND_ICON = { door: "door", window: "window", pass: "doorOpen", wall: "cube", slide: "flowSide", garage: "garage", none: "eyeOff", block: "block", stair: "stairs", stairup: "stairs", stairdown: "stairs", balcony: "doorGlass", windowfull: "windowFull", sofa: "sofa", sofal: "sofal", table: "table", bed: "bed", dresser: "dresser", wardrobe: "wardrobe", sideboard: "sideboard", desk: "desk", kitchen: "kitchen", toilet: "toilet", basin: "basin", dining: "dining", shower: "shower", bathtub: "bathtub", fridge: "fridge", chair: "chair" };
+const KIND_ICON = { door: "door", window: "window", pass: "doorOpen", wall: "cube", slide: "flowSide", garage: "garage", none: "eyeOff", block: "block", stair: "stairs", stairup: "stairs", stairdown: "stairs", balcony: "doorGlass", windowfull: "windowFull", sofa: "sofa", sofal: "sofal", table: "table", bed: "bed", dresser: "dresser", wardrobe: "wardrobe", sideboard: "sideboard", desk: "desk", kitchen: "kitchen", toilet: "toilet", basin: "basin", dining: "dining", shower: "shower", bathtub: "bathtub", fridge: "fridge", chair: "chair", tv: "tv", plant: "plant" };
 // Farben der Öffnungen auf der Karte. Türen braun wie Holz (seit 2.16.0, Wunsch des Nutzers 2026-12-14: das frühere Grün war bei der Akzentfarbe
 // Grün nicht von den Wänden zu unterscheiden, die in der Akzentfarbe stehen); Braun kommt in keiner Akzentfarbe vor (common.js ACCENTS)
 // Symbole der Kategorien der Möbel (2.30.0)
 const CAT_ICON = { living: "sofa", sleeping: "bed", kitchen: "kitchen", bath: "bathtub" };
-export const MAP_COL = { door: "#9a5b2c", window: "#0097b2", pass: "#8a5cd6", slide: "#a1887f", garage: "#b26a00", block: "#e8c98f", stair: "#546e7a", fabric: "#8e9ab0", ceramic: "#f4f6f8", balcony: "#00796b", windowfull: "#0097b2" }; // Block: heller Holzton (2026-12-15); Treppe Schiefergrau (2.22.0); Stoff von Sofa und Bett (2.23.0)
+export const MAP_COL = { door: "#9a5b2c", window: "#0097b2", pass: "#8a5cd6", slide: "#a1887f", garage: "#b26a00", block: "#e8c98f", stair: "#546e7a", fabric: "#8e9ab0", ceramic: "#f4f6f8", balcony: "#00796b", windowfull: "#0097b2", leaf: "#6a9a52" }; // Blätter der Pflanze (2.37.0) // Block: heller Holzton (2026-12-15); Treppe Schiefergrau (2.22.0); Stoff von Sofa und Bett (2.23.0)
 // Möbel auf der Karte (2.23.0): Holz oder Stoff, mit dunklerem Rand
-const FURN_FILL = { sofa: "fabric", sofal: "fabric", bed: "fabric", table: "block", dresser: "block", wardrobe: "block", sideboard: "block", desk: "block", kitchen: "block", toilet: "ceramic", basin: "ceramic", dining: "block", shower: "ceramic", bathtub: "ceramic", fridge: "ceramic", chair: "fabric" };
-const FURN_EDGE = { fabric: "#56627a", block: "#7a5a36", ceramic: "#7d8899" };
+const FURN_FILL = { sofa: "fabric", sofal: "fabric", bed: "fabric", table: "block", dresser: "block", wardrobe: "block", sideboard: "block", desk: "block", kitchen: "block", toilet: "ceramic", basin: "ceramic", dining: "block", shower: "ceramic", bathtub: "ceramic", fridge: "ceramic", chair: "fabric", tv: "block", plant: "leaf" };
+const FURN_EDGE = { fabric: "#56627a", block: "#7a5a36", ceramic: "#7d8899", leaf: "#3d6633" };
 // Symbole der Sensoren auf der Karte (2.22.0, Mockup karte-oeffnungen-v1, Variante B): Pfade im Raster 24 × 24, nur feste Werte
 const MARK_GLYPH = { door: "M7 3h10v18H7z M14 12h.5", window: "M5 4h14v16H5z M12 4v16 M5 12h14", lock: "M7 11h10v9H7z M9 11V8a3 3 0 0 1 6 0v3" };
 const MARK_COL = { door: "#9a5b2c", window: "#0097b2", lock: "#7c4dff" };
@@ -1255,7 +1255,7 @@ export class Plan3dEditUi {
     g.strokeStyle = edge;
     g.setLineDash([]);
     // Der Esstisch belegt nur einen Teil seines Platzes: dort nur ein feiner gestrichelter Umriss
-    if (op.kind === "dining" || op.kind === "sofal") {
+    if (op.kind === "dining" || op.kind === "sofal" || op.kind === "plant") {
       g.setLineDash([4 * px, 3 * px]);
       box(a0, a1, c0, c1, null, 1 * px);
       g.setLineDash([]);
@@ -1325,6 +1325,32 @@ export class Plan3dEditUi {
       // Stuhl (2.28.0): Sitz, hinten die Lehne
       const bk = Math.min(D * 0.2, 0.06 * u);
       box(a0, a1, ...(front ? [c0, c0 + bk] : [c1 - bk, c1]), MAP_COL.block, 1 * px);
+    } else if (op.kind === "tv") {
+      // Fernseher (2.37.0): das Lowboard, darauf der Bildschirm als dunkler Balken, der nach vorn schaut, und sein Fuss
+      const w = Math.min(L * 0.9, 1.45 * u), t = Math.max(1.5 * px, Math.min(D * 0.14, 0.06 * u)), qm = front ? c0 + D * 0.45 : c1 - D * 0.45;
+      g.fillStyle = "#2a3140";
+      g.fillRect(...rect(a0 + (L - w) / 2, a0 + (L + w) / 2, qm - t / 2, qm + t / 2));
+      box(a0 + L / 2 - Math.min(w * 0.18, 0.18 * u), a0 + L / 2 + Math.min(w * 0.18, 0.18 * u), qm - Math.min(D * 0.25, 0.1 * u), qm + Math.min(D * 0.25, 0.1 * u), null, 1 * px);
+    } else if (op.kind === "plant") {
+      // Pflanze (2.37.0): runder Topf, darüber Blätter als Kreise in Grün
+      const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, r = Math.min(x1 - x0, y1 - y0) / 2;
+      g.fillStyle = "#b86848";
+      g.beginPath();
+      g.arc(cx, cy, r * 0.62, 0, Math.PI * 2);
+      g.fill();
+      g.fillStyle = fill;
+      for (let k = 0; k < 6; k += 1) {
+        const a = (k * Math.PI) / 3;
+        g.beginPath();
+        g.arc(cx + Math.cos(a) * r * 0.42, cy + Math.sin(a) * r * 0.42, r * 0.42, 0, Math.PI * 2);
+        g.fill();
+      }
+      g.lineWidth = 1 * px;
+      g.beginPath();
+      g.arc(cx, cy, r * 0.3, 0, Math.PI * 2);
+      g.fillStyle = "#4a7a3e";
+      g.fill();
+      g.stroke();
     } else if (op.kind === "fridge") {
       // Kühlschrank (2.27.0): Front mit Tür, oben das Gefrierfach, Griff
       const fq = front ? c1 - D * 0.1 : c0 + D * 0.1;

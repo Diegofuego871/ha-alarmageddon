@@ -7,6 +7,12 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.37.0] - 2026-12-20
+
+### Added
+
+- **3D model: TV and plant** (wish of the user): two more pieces of furniture in the category "Living". The TV stands on a white lowboard with an oak top, fronts and feet; the screen sits on a stand and faces the front ("Flip" turns it to the other side), up to 1.45 m wide. The plant stands in a terracotta pot with soil and grows taller with its size (0.5 m wide about 1.1 m high, at most 1.9 m); its leaves are layered in two greens. On the map the TV shows its lowboard with the screen as a dark bar, the plant a round pot with leaves.
+
 ## [2.36.2] - 2026-12-20
 
 ### Fixed
@@ -4658,6 +4664,7 @@ First pre-release: the alarm core with Apple HomeKit support. The graphical setu
 - **Restart:** state, delays and alarm continue after a restart or when the options change. An entry delay that ran out during the restart becomes an alarm. A sensor that comes back from "unavailable" as open does not trigger.
 - **Languages:** English and German.
 
+[2.37.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.37.0
 [2.36.2]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.36.2
 [2.36.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.36.1
 [2.36.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.36.0

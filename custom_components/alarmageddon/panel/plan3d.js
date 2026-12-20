@@ -6,7 +6,7 @@
 
 // Wie auf dem Server (plans.MODEL_*; tests/test_plans.py vergleicht beide Seiten)
 export const KINDS = ["door", "window", "pass", "wall", "slide", "garage", "balcony", "windowfull"]; // seit 2.9.0 Schiebetür und Garagentor, seit 2.24.0 Balkontür und Fenster bodentief
-export const OP_KINDS = ["door", "window", "pass", "slide", "garage", "balcony", "windowfull", "stairup", "stairdown", "sofa", "sofal", "table", "bed", "dresser", "wardrobe", "sideboard", "desk", "kitchen", "toilet", "basin", "dining", "shower", "bathtub", "fridge", "chair"]; // von Hand gesetzte Öffnung: nie "wall"; Treppen seit 2.22.0, Möbel seit 2.23.0
+export const OP_KINDS = ["door", "window", "pass", "slide", "garage", "balcony", "windowfull", "stairup", "stairdown", "sofa", "sofal", "table", "bed", "dresser", "wardrobe", "sideboard", "desk", "kitchen", "toilet", "basin", "dining", "shower", "bathtub", "fridge", "chair", "tv", "plant"]; // von Hand gesetzte Öffnung: nie "wall"; Treppen seit 2.22.0, Möbel seit 2.23.0
 // Treppe (2.22.0, Wunsch des Nutzers 2026-12-17): gerade, nach oben oder nach unten; wird mit "Öffnung einsetzen" gesetzt, schneidet aber nie eine Wand
 export const STAIRS = ["stairup", "stairdown"];
 export const isStair = (k) => STAIRS.includes(k);
@@ -14,7 +14,7 @@ export const isStair = (k) => STAIRS.includes(k);
 export const isWindow = (k) => k === "window" || k === "windowfull";
 // Möbel (2.23.0, Wunsch des Nutzers 2026-12-17): mit "Einsetzen" gesetzt wie eine Öffnung, aber frei im Raum; Grösse und Lage beliebig, nie ein Schnitt
 // in eine Wand. Standardgrösse in Metern [entlang x, entlang y] beim Antippen
-export const FURNITURE = ["sofa", "sofal", "table", "bed", "dresser", "wardrobe", "sideboard", "desk", "kitchen", "toilet", "basin", "dining", "shower", "bathtub", "fridge", "chair"]; // seit 2.24.0 auch Sideboard, Pult, Küchenzeile, WC, Lavabo, seit 2.25.0 Esstisch mit sechs Stühlen, seit 2.26.0 Dusche und Badewanne, seit 2.27.0 Kühlschrank, seit 2.28.0 Stuhl
+export const FURNITURE = ["sofa", "sofal", "table", "bed", "dresser", "wardrobe", "sideboard", "desk", "kitchen", "toilet", "basin", "dining", "shower", "bathtub", "fridge", "chair", "tv", "plant"]; // seit 2.24.0 auch Sideboard, Pult, Küchenzeile, WC, Lavabo, seit 2.25.0 Esstisch mit sechs Stühlen, seit 2.26.0 Dusche und Badewanne, seit 2.27.0 Kühlschrank, seit 2.28.0 Stuhl, seit 2.37.0 Fernseher und Pflanze
 export const isFurniture = (k) => FURNITURE.includes(k);
 // Kategorien der Möbel (seit 2.30.0, Entscheid des Nutzers 2026-12-17: "dann haben wir etwas Ordnung"): im Fenster eine Reiterleiste über den Möbeln.
 // Jedes Möbel steht in genau einer Kategorie (Test Teil 1j)
@@ -22,9 +22,9 @@ export const isFurniture = (k) => FURNITURE.includes(k);
 // Wert in `ops`, cm in PIECE_H (plans.MODEL_FURN_H_KINDS, Nachbau gleich). Ohne ihn die Standardhöhe FURN_H_DEF; nie über die Decke
 export const FURN_H = ["wardrobe", "dresser", "sideboard", "fridge"];
 export const FURN_H_DEF = { wardrobe: 210, dresser: 87, sideboard: 77, fridge: 185 };
-export const FURN_CATS = { living: ["sofa", "sofal", "table", "dining", "chair", "sideboard", "desk"], sleeping: ["bed", "dresser", "wardrobe"], kitchen: ["kitchen", "fridge"], bath: ["toilet", "basin", "shower", "bathtub"] };
+export const FURN_CATS = { living: ["sofa", "sofal", "table", "dining", "chair", "sideboard", "desk", "tv", "plant"], sleeping: ["bed", "dresser", "wardrobe"], kitchen: ["kitchen", "fridge"], bath: ["toilet", "basin", "shower", "bathtub"] };
 export const furnCat = (kind) => Object.keys(FURN_CATS).find((c) => FURN_CATS[c].includes(kind)) || "living";
-export const FURN_SIZE = { sofa: [2.0, 0.9], sofal: [2.6, 1.6], table: [1.6, 0.9], bed: [1.6, 2.0], dresser: [1.2, 0.5], wardrobe: [2.0, 0.6], sideboard: [1.8, 0.45], desk: [1.4, 0.7], kitchen: [2.4, 0.6], toilet: [0.4, 0.65], basin: [0.6, 0.45], dining: [1.8, 1.8], shower: [0.9, 0.9], bathtub: [1.7, 0.75], fridge: [0.6, 0.65], chair: [0.45, 0.5] };
+export const FURN_SIZE = { sofa: [2.0, 0.9], sofal: [2.6, 1.6], table: [1.6, 0.9], bed: [1.6, 2.0], dresser: [1.2, 0.5], wardrobe: [2.0, 0.6], sideboard: [1.8, 0.45], desk: [1.4, 0.7], kitchen: [2.4, 0.6], toilet: [0.4, 0.65], basin: [0.6, 0.45], dining: [1.8, 1.8], shower: [0.9, 0.9], bathtub: [1.7, 0.75], fridge: [0.6, 0.65], chair: [0.45, 0.5], tv: [1.6, 0.45], plant: [0.5, 0.5] };
 // Frei im Raum: schneidet keine Wand, verschiebt sich in beide Richtungen
 export const isFree = (k) => isStair(k) || isFurniture(k);
 // Geländer der Treppe (2.32.0, Wunsch des Nutzers 2026-12-18: "kein Geländer, Glas, ein normales und Mauer", "auf welchen Seiten"): ein ganzer Wert an
@@ -104,6 +104,11 @@ export const MATS = {
   frame: ["rgb(244, 245, 246)", "rgb(252, 252, 252)"], // Rahmen von Fenstern und Türen, Fensterbank
   rail: ["rgb(70, 74, 82)", "rgb(96, 100, 108)"], // Geländer
   pane: ["rgb(208, 228, 238)", "rgb(208, 228, 238)"], // Glas der Dusche (durchsichtig, wie Fensterglas mit seiner Wand gezeichnet)
+  screen: ["rgb(36, 44, 58)", "rgb(52, 62, 80)"], // Bildschirm des Fernsehers (2.37.0), etwas bläulicher als sein schwarzes Gehäuse
+  pot: ["rgb(184, 104, 72)", "rgb(204, 124, 90)"], // Topf der Pflanze (2.37.0), Terrakotta
+  soil: ["rgb(86, 64, 48)", "rgb(98, 74, 56)"], // Erde
+  leaf: ["rgb(88, 142, 76)", "rgb(112, 168, 96)"], // Blätter
+  leafdark: ["rgb(62, 112, 60)", "rgb(80, 134, 74)"], // Blätter weiter innen
 };
 export const isDecor = (kind) => Object.hasOwn(MATS, kind);
 // Möbel durchsichtig (2.30.0): ab so viel verdecktem Boden hinter einem Stück (Anteil der Wandhöhe, rund 0,9 m bei 2,5 m) und so stark
@@ -1842,6 +1847,46 @@ function furnitureBoxes(op, h) {
     case "chair":
       chair(0, L, 0, D, true);
       break;
+    case "tv": {
+      // Fernseher (2.37.0, Wunsch des Nutzers 2026-12-20): Lowboard aus weissem Lack mit Eichenplatte, Fronten und Füssen; darauf auf einem Fuss der
+      // Bildschirm, der nach vorn schaut (q1). Seine Breite folgt dem Möbel bis 1,45 m, das Bild 16 : 9
+      const s = Math.min(m(0.04), L / 12, D / 6), zb = m(0.06), zt = m(0.44), zp = m(0.47);
+      legs(s, L - s, s, D - s, s, zb, "walnut");
+      add(0, L, 0, D - fd, zb, zt, "white");
+      fronts(0, L, L > m(1.2) ? 3 : 2, zb + m(0.02), zt - m(0.02));
+      add(0, L, 0, D, zt, zp, "oak");
+      const w = Math.min(L * 0.9, m(1.45)), sh = w * (9 / 16), t = Math.min(m(0.045), D * 0.12), qm = D * 0.45, p0 = (L - w) / 2;
+      const bw = Math.min(w * 0.35, m(0.36)), bd = Math.min(D * 0.55, m(0.22));
+      add(L / 2 - bw / 2, L / 2 + bw / 2, qm - bd / 2, qm + bd / 2, zp, zp + m(0.015), "black");
+      add(L / 2 - Math.min(m(0.03), w / 20), L / 2 + Math.min(m(0.03), w / 20), qm - t * 1.4, qm - t * 0.5, zp + m(0.015), zp + m(0.12), "black");
+      const z0 = zp + m(0.08);
+      add(p0, p0 + w, qm - t * 0.5, qm + t * 0.5, z0, z0 + sh, "black");
+      const b = Math.min(m(0.012), w / 40);
+      add(p0 + b, p0 + w - b, qm + t * 0.5, qm + t * 0.5 + Math.min(m(0.004), t * 0.2), z0 + b, z0 + sh - b, "screen");
+      break;
+    }
+    case "plant": {
+      // Pflanze (2.37.0, Wunsch des Nutzers 2026-12-20): Topf aus Terrakotta mit Rand und Erde, ein Stamm, darüber Blätter in Lagen, abwechselnd quer und
+      // längs und heller und dunkler, damit sie von allen Seiten buschig wirkt. Höhe mit der Grösse, nie über 1,9 m (der Schrank bleibt das Höchste)
+      const S = Math.min(L, D), pc = L / 2, qc = D / 2;
+      const ps = S * 0.62, ph = Math.min(m(0.42), S * 0.75), rim = Math.min(m(0.025), S * 0.05);
+      const H = Math.min(m(1.9), Math.max(ph * 1.6, Math.max(L, D) * 2.2));
+      add(pc - ps / 2, pc + ps / 2, qc - ps / 2, qc + ps / 2, 0, ph - rim, "pot");
+      add(pc - ps / 2 - rim, pc + ps / 2 + rim, qc - ps / 2 - rim, qc + ps / 2 + rim, ph - rim, ph, "pot");
+      add(pc - ps / 2 + rim, pc + ps / 2 - rim, qc - ps / 2 + rim, qc + ps / 2 - rim, ph - rim * 2, ph + Math.min(m(0.008), rim * 0.4), "soil");
+      const st = Math.min(m(0.025), S * 0.06), z1 = ph + (H - ph) * 0.25;
+      add(pc - st / 2, pc + st / 2, qc - st / 2, qc + st / 2, ph, z1 + m(0.02), "walnut");
+      // Lagen von unten nach oben: breit, dann schmaler; je Lage ein Blatt quer und eines längs in verschiedenen Längen (nie dieselbe Fläche)
+      const n = 4, lh = (H - z1) / n;
+      for (let k = 0; k < n; k += 1) {
+        const r = (L / 2) * (1 - k * 0.17), rq = (D / 2) * (1 - k * 0.17), th = 0.38 - k * 0.04;
+        const za = z1 + k * lh, zb = za + lh * (k === n - 1 ? 1 : 1.25);
+        const [ka, kb] = k % 2 ? ["leafdark", "leaf"] : ["leaf", "leafdark"];
+        add(pc - r, pc + r, qc - rq * th, qc + rq * th, za, zb, ka);
+        add(pc - r * th * 1.1, pc + r * th * 1.1, qc - rq * 0.93, qc + rq * 0.93, za + lh * 0.12, zb - lh * 0.08, kb);
+      }
+      break;
+    }
     case "bed": {
       // Füsse, Rahmen, Kopfteil mit Polster, Matratze, Decke mit umgeschlagenem Laken, Kissen
       const s = Math.min(m(0.06), L / 12, D / 10), hb = Math.min(m(0.07), L * 0.06), up = Math.min(m(0.05), L * 0.04), i = Math.min(m(0.03), D / 20);

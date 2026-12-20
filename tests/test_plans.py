@@ -2214,6 +2214,16 @@ def test_the_l_shaped_sofa_of_2_32_is_a_free_piece_of_furniture() -> None:
         pl.validate_floors([floor(model={"on": True, "ops": [[100, 100, 360, 260, "sofal", 90]]})], {})
 
 
+def test_tv_and_plant_of_2_37_are_free_pieces_of_furniture() -> None:
+    """2.37.0 (Wunsch des Nutzers 2026-12-20: "Füge noch eine Pflanze und einen TV hinzu"): `tv` und `plant` sind Möbel wie `sofa`, ohne eigene Höhe."""
+    assert pl.MODEL_OP_KINDS[-2:] == ("tv", "plant")
+    model = {"on": True, "ops": [[100, 100, 260, 145, "tv"], [300, 100, 350, 150, "plant"]], "flips": [[180, 120, 2]]}
+    assert pl.validate_floors([floor(model=model)], {})[0]["model"] == model
+    for bad in ([100, 100, 260, 145, "tv", 120], [300, 100, 350, 150, "plant", 150], [300, 100, 350, 150, "Plant"], [300, 100, 350, 150, "tree"]):
+        with pytest.raises(pl.PlanError):
+            pl.validate_floors([floor(model={"on": True, "ops": [bad]})], {})
+
+
 def test_panel_and_server_agree_on_the_stair_railing_of_2_32() -> None:
     source = (Path(pl.__file__).parent / "panel" / "plan3d.js").read_text(encoding="utf-8")
     assert int(re.search(r"export const RAIL_MAX = (\d+);", source).group(1)) == pl.MODEL_RAIL_MAX

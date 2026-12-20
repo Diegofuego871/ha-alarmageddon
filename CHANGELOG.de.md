@@ -7,6 +7,12 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [2.37.0] - 2026-12-20
+
+### Hinzugefügt
+
+- **3D-Modell: Fernseher und Pflanze** (Wunsch des Nutzers): zwei weitere Möbel in der Kategorie "Wohnen". Der Fernseher steht auf einem weissen Lowboard mit Eichenplatte, Fronten und Füssen; der Bildschirm sitzt auf einem Fuss und schaut nach vorn ("Umdrehen" dreht ihn zur anderen Seite), bis 1,45 m breit. Die Pflanze steht in einem Topf aus Terrakotta mit Erde und wird mit ihrer Grösse höher (0,5 m breit rund 1,1 m hoch, höchstens 1,9 m); ihre Blätter liegen in zwei Grüntönen übereinander. Auf der Karte zeigt der Fernseher sein Lowboard mit dem Bildschirm als dunklem Balken, die Pflanze einen runden Topf mit Blättern.
+
 ## [2.36.2] - 2026-12-20
 
 ### Behoben
@@ -4658,6 +4664,7 @@ Erste Vorabversion: der Kern der Alarmanlage mit Unterstützung für Apple HomeK
 - **Neustart:** Zustand, Verzögerungen und Alarm laufen nach einem Neustart oder beim Ändern der Optionen weiter. Eine Eingangsverzögerung, die während des Neustarts abgelaufen ist, wird zum Alarm. Ein Sensor, der aus "nicht verfügbar" als offen zurückkommt, löst nicht aus.
 - **Sprachen:** Englisch und Deutsch.
 
+[2.37.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.37.0
 [2.36.2]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.36.2
 [2.36.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.36.1
 [2.36.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.36.0
