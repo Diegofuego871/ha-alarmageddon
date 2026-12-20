@@ -7,6 +7,13 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [2.36.2] - 2026-12-20
+
+### Behoben
+
+- **Reiterleisten: ein Tipp direkt nach dem Ziehen der Kapsel ging verloren** (Meldung aus dem Schwesterprojekt UniFi Dynamic Clients, das denselben Baustein nutzt): nach dem Ziehen der Kapsel mit dem Finger überging die Leiste eine halbe Sekunde lang den nächsten Klick, weil sie den Klick erwartete, den der Browser nach einer Geste schickt. Nach einer Fingerbewegung schickt der Browser aber oft keinen, und ein echter Tipp auf einen anderen Reiter in dieser halben Sekunde tat nichts. Ein neuer Druck beginnt jetzt immer eine neue Geste.
+- **Reiterleisten in Karten fürs Dashboard: die Kapsel folgte nach dem Aus- und Einhängen der Karte keiner Breitenänderung mehr** (dieselbe Meldung): nahm das Dashboard eine Karte von der Seite und setzte sie wieder ein (etwa beim Wechsel der Ansicht), blieb ihre Reiterleiste beim alten Beobachter der Grösse angemeldet, und nach der nächsten Breitenänderung (Handy gedreht) stand die Kapsel neben ihrem Reiter. Die Leiste wird jetzt neu angemeldet und die Kapsel sofort ausgerichtet.
+
 ## [2.36.1] - 2026-12-19
 
 ### Behoben
@@ -4651,6 +4658,7 @@ Erste Vorabversion: der Kern der Alarmanlage mit Unterstützung für Apple HomeK
 - **Neustart:** Zustand, Verzögerungen und Alarm laufen nach einem Neustart oder beim Ändern der Optionen weiter. Eine Eingangsverzögerung, die während des Neustarts abgelaufen ist, wird zum Alarm. Ein Sensor, der aus "nicht verfügbar" als offen zurückkommt, löst nicht aus.
 - **Sprachen:** Englisch und Deutsch.
 
+[2.36.2]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.36.2
 [2.36.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.36.1
 [2.36.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.36.0
 [2.34.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.34.0

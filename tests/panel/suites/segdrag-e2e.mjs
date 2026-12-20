@@ -4,7 +4,7 @@
 // Übersicht, einer Leiste in einem Fenster und der Stockwerk-Leiste des Plan-Editors (das Plus ist nie Ziel). Mitten in der Geste folgt die Kapsel dem
 // Finger und der Reiter unter ihr leuchtet; Loslassen wählt ihn wie ein Tipp, die Kapsel federt an ihren Platz. Kurze, senkrechte und Maus-Gesten
 // wählen nichts. Je Sprache, Computer und Handy (Fingergesten als Pointer-Ereignisse).
-import { check, done, launch, open } from "../lib.mjs";
+import { check, done, launch, open, PORT } from "../lib.mjs";
 
 const J = JSON.stringify;
 const browser = await launch();
@@ -123,6 +123,20 @@ for (const lang of ["de", "en"]) {
       await m.ctx.close();
     }
 
+    // ----- 2.36.2 (Meldung aus UniFi Dynamic Clients 2026-12-19): nach dem Ziehen ohne Klick des Browsers wählt der nächste echte Tipp sofort -----
+    // Die Geste dieser Suite schickt nur Pointer-Ereignisse (wie ein Finger, nach dem der Browser keinen Klick schickt); der Tipp danach ist echt
+    await pillAtOn(s, TABS);
+    const from = await s.ev(`return r.querySelector('${TABS} > button.on').dataset.tab`);
+    const via = from === "log" ? "overview" : "log", back = from === "log" ? "config" : "overview";
+    await gesture(s, TABS, { to: `${TABS} > button[data-tab="${via}"]` });
+    const t0 = Date.now();
+    await s.waitFor(`return r.querySelector('${TABS} > button.on')?.dataset.tab === ${J(via)}`, 400);
+    await s.tap(`${TABS} > button[data-tab="${back}"]`);
+    const ms = Date.now() - t0;
+    check(`${tag}: nach dem Ziehen (ohne Klick des Browsers) wählt ein echter Tipp auf einen anderen Reiter innerhalb von 500 ms sofort, er wird nicht als Klick der Geste geschluckt`,
+      ms < 500 && (await s.waitFor(`return r.querySelector('${TABS} > button.on')?.dataset.tab === ${J(back)}`, 2000)), J({ ms, on: await s.ev(`return r.querySelector('${TABS} > button.on')?.dataset.tab`) }));
+    await pillAtOn(s, TABS);
+
     // ----- Stockwerk-Leiste im Plan-Editor: das Plus ist nie Ziel -----
     await s.ev("r.querySelector('[data-list-layout=\"plan\"]').click(); return 1");
     await s.waitFor("return !!r.querySelector('.ag-pl-card .ag-pl-stage')");
@@ -137,6 +151,61 @@ for (const lang of ["de", "en"]) {
     check(`${tag}: keine Fehler der Seite`, s.errors.length === 0, s.errors.join(" | "));
     await s.ctx.close();
   }
+}
+// ----- 2.36.2 (Meldung aus UniFi Dynamic Clients 2026-12-19): die Karte fürs Dashboard aus- und wieder eingehängt (stop, installSeg) -----
+// Danach muss die Kapsel ihrer Leiste weiter folgen, wenn sich die Breite ändert (bisher blieb die Leiste beim alten Beobachter angemeldet)
+{
+  const ctx = await browser.newContext({ viewport: { width: 1200, height: 800 } });
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.goto(`http://127.0.0.1:${PORT}/card-sim.html?lang=de`);
+  await page.waitForFunction(() => window.__ready, null, { timeout: 8000 });
+  const ev = (code) => page.evaluate(new Function(code));
+  const state = `const c=document.querySelector('#dash > alarmageddon-card'); const b=c.shadowRoot.querySelector('.ag-seg[data-seg="mode"]'); const p=b?.querySelector(':scope > .ag-pill'); const on=b?.querySelector(':scope > button.on');
+    if (!p || !on) return null; const m=new DOMMatrixReadOnly(getComputedStyle(p).transform); return { x: Math.round(m.m41), w: p.offsetWidth, ox: on.offsetLeft, ow: on.offsetWidth, bw: b.offsetWidth };`;
+  const at = (q) => q && Math.abs(q.x - q.ox) < 1.5 && Math.abs(q.w - q.ow) < 1.5;
+  const settle = () => page.waitForFunction(new Function(`const q=(() => { ${state} })(); return !!q && Math.abs(q.x - q.ox) < 1.5 && Math.abs(q.w - q.ow) < 1.5;`), null, { timeout: 5000 }).then(() => true, () => false);
+  await settle();
+  const a = await ev(state);
+  // Aus- und wieder einhängen: disconnectedCallback (stop) und connectedCallback (installSeg)
+  await ev("const c=document.querySelector('#dash > alarmageddon-card'); const parent=c.parentNode, next=c.nextSibling; c.remove(); parent.insertBefore(c, next); return 1");
+  await page.waitForTimeout(200);
+  await page.setViewportSize({ width: 420, height: 800 });
+  const ok = await settle();
+  const b = await ev(state);
+  check("Karte fürs Dashboard: nach dem Aus- und Einhängen folgt die Kapsel der Modusleiste einer neuen Breite (Breite und Lage des gewählten Reiters)", at(a) && ok && at(b) && Math.abs(b.bw - a.bw) > 10 && b.ow !== a.ow, J({ a, b }));
+  check("Karte fürs Dashboard: keine Fehler der Seite", errors.length === 0, errors.join(" | "));
+  await ctx.close();
+}
+// Die Karte "Plan" baut ihre Stockwerk-Leiste beim Wiedereinhängen nicht neu: dort blieb die Leiste beim alten Beobachter angemeldet (Gegenprobe
+// 2026-12-20: mit "if (!bar._segSeen)" schlägt diese Prüfung fehl, die der Karte "Bedienteil" nicht, weil jene ihre Leiste neu zeichnet)
+{
+  const ctx = await browser.newContext({ viewport: { width: 1200, height: 900 } });
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.goto(`http://127.0.0.1:${PORT}/ha-sim.html?lang=de&plan=sample&plancard=1&dash=plancard`);
+  await page.waitForFunction(() => window.__ready, null, { timeout: 10000 });
+  await page.waitForFunction(() => !!document.querySelector("alarmageddon-plan-card")?.shadowRoot?.querySelector(".ag-seg > button.on"), null, { timeout: 10000 });
+  const state = `const c=document.querySelector('alarmageddon-plan-card'); const b=c.shadowRoot.querySelector('.ag-seg'); const p=b?.querySelector(':scope > .ag-pill'); const on=b?.querySelector(':scope > button.on');
+    if (!p || !on) return null; const m=new DOMMatrixReadOnly(getComputedStyle(p).transform); return { x: Math.round(m.m41), w: p.offsetWidth, ox: on.offsetLeft, ow: on.offsetWidth, bw: b.offsetWidth, mark: b.dataset.segProbe || '' };`;
+  const settle = () => page.waitForFunction(new Function(`const q=(() => { ${state} })(); return !!q && Math.abs(q.x - q.ox) < 1.5 && Math.abs(q.w - q.ow) < 1.5;`), null, { timeout: 5000 }).then(() => true, () => false);
+  await settle();
+  // Die Leiste markieren: so zeigt sich, dass nach dem Wiedereinhängen dieselbe Leiste dasteht (nicht neu gezeichnet)
+  await page.evaluate(() => { document.querySelector("alarmageddon-plan-card").shadowRoot.querySelector(".ag-seg").dataset.segProbe = "1"; });
+  const a = await page.evaluate(new Function(state));
+  await page.evaluate(() => { const c = document.querySelector("alarmageddon-plan-card"); const parent = c.parentNode; c.remove(); parent.appendChild(c); });
+  await page.waitForTimeout(300);
+  // Breiter werden die Reiter ohne neues Zeichnen (die Grenze "schmal" bei 560 px zeichnete die Leiste neu): die Leiste bekommt eine feste Breite über
+  // ihr style-Attribut (der MutationObserver des Bausteins sieht nur Klassen und Kinder, er gleicht also nicht von selbst ab; so meldet nur der
+  // ResizeObserver die neue Breite, wie beim Drehen des Handys)
+  await page.evaluate(() => { document.querySelector("alarmageddon-plan-card").shadowRoot.querySelector(".ag-seg").style.width = "700px"; });
+  const ok = await settle();
+  const b = await page.evaluate(new Function(state));
+  check("Karte \"Plan\": nach dem Aus- und Einhängen folgt die Kapsel der Stockwerk-Leiste (dieselbe Leiste) einer neuen Breite", b?.mark === "1" && ok && Math.abs(b.x - b.ox) < 1.5 && Math.abs(b.w - b.ow) < 1.5 && (b.ow !== a.ow || b.ox !== a.ox), J({ a, b }));
+  check("Karte \"Plan\": keine Fehler der Seite", errors.length === 0, errors.join(" | "));
+  await ctx.close();
 }
 await browser.close();
 done();

@@ -162,8 +162,11 @@ export function installSeg(host, root) {
         host._segLast.delete(keyOf(bar));
       }
       if (!on || !bar.offsetWidth) continue; // unsichtbar (Fenster zu): die Lage wird beim Öffnen gesetzt
-      if (!bar._segSeen) {
-        bar._segSeen = true;
+      // Gemerkt wird der Beobachter, nicht nur "schon gesehen" (2.36.2, Meldung aus UniFi Dynamic Clients 2026-12-19): nach stop() und erneutem
+      // installSeg (die Karte fürs Dashboard beim Aus- und Einhängen) hat die Leiste einen neuen Beobachter, und sie muss bei ihm angemeldet werden;
+      // sonst folgte die Kapsel keiner Breitenänderung mehr
+      if (bar._segSeen !== host._segRO) {
+        bar._segSeen = host._segRO;
         host._segRO.observe(bar);
       }
       bar._segW = bar.offsetWidth;
@@ -239,7 +242,12 @@ export function installSeg(host, root) {
   host._segMO.observe(root, { childList: true, subtree: true, attributes: true, attributeFilter: ["class"] });
   host._segKeyOf = keyOf;
   // Kapsel greifen (1.163.0, Wunsch des Nutzers 2026-12-06): den gewählten Reiter mit dem Finger packen, hinüberziehen und loslassen
-  const onDown = (ev) => host._segGrab(ev);
+  // Ein neuer Druck ist eine neue Geste (2.36.2, Meldung aus UniFi Dynamic Clients 2026-12-19): nach einer Fingerbewegung schickt der Browser oft
+  // keinen Klick, und die Sperre aus _segDrop schluckte dann den nächsten echten Tipp in derselben Leiste
+  const onDown = (ev) => {
+    host._segNoClick = null;
+    host._segGrab(ev);
+  };
   const onMove = (ev) => host._segMove(ev);
   const onUp = (ev) => host._segDrop(ev, true);
   const onCancel = (ev) => host._segDrop(ev, false);
@@ -260,6 +268,9 @@ export function installSeg(host, root) {
   window.addEventListener("pointerup", onUp);
   window.addEventListener("pointercancel", onCancel);
   root.addEventListener("click", onClick, true);
+  // Sofort abgleichen (2.36.2): wird der Baustein neu eingerichtet und die Leisten stehen schon da (eine Karte fürs Dashboard, die aus- und wieder
+  // eingehängt wird und nichts neu zeichnet), meldete sonst erst die nächste Änderung im Inhalt sie beim neuen Beobachter an
+  host._segSync(true);
   // Die Karte fürs Dashboard kommt und geht mit ihrer Seite: dann hört der Baustein ganz auf (das Panel lebt so lange wie sein iframe)
   return {
     stop() {

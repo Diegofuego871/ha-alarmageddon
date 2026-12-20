@@ -7,6 +7,13 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.36.2] - 2026-12-20
+
+### Fixed
+
+- **Tab bars: a tap right after dragging the capsule was lost** (report from the sister project UniFi Dynamic Clients, which shares this building block): after dragging the capsule with a finger, the bar ignored the next click for half a second, expecting the click the browser sends after a gesture. After a finger movement the browser often sends none, so a real tap on another tab within that half second did nothing. A new touch now always starts a new gesture.
+- **Tab bars on dashboard cards: the capsule no longer followed a change of width after the card was removed and added again** (same report): when the dashboard took a card off the page and put it back (for example when switching views), its tab bar stayed registered with the old size observer, and the capsule sat next to its tab after the next change of width (turning the phone). The bar is now registered again, and the capsule is aligned right away.
+
 ## [2.36.1] - 2026-12-19
 
 ### Fixed
@@ -4651,6 +4658,7 @@ First pre-release: the alarm core with Apple HomeKit support. The graphical setu
 - **Restart:** state, delays and alarm continue after a restart or when the options change. An entry delay that ran out during the restart becomes an alarm. A sensor that comes back from "unavailable" as open does not trigger.
 - **Languages:** English and German.
 
+[2.36.2]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.36.2
 [2.36.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.36.1
 [2.36.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.36.0
 [2.34.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.34.0
