@@ -29,26 +29,72 @@ const settled = (s) => s.waitFor("return !r.host.plan._swOn() && !r.querySelecto
 for (const mobile of [true, false]) {
   const tag = mobile ? "Handy" : "Computer";
   // 2.37.1 (Meldung des Nutzers 2026-12-20: "nach dem Neuöffnen sehe ich beim Wischen zuerst kurz den 2D-Plan, beim zweiten Mal stimmt es"): zwei
-  // Stockwerke in 3D, frisch geöffnet; das Nachbarstockwerk war nie gewählt. Die Ansicht rechnet es im Leerlauf voraus, schon beim ersten Wischen
-  // gleitet es in 3D herein (Standbild), nie flach
-  {
-    const b = await open(browser, mobile ? { mobile: true, query: "&plan=sample&plan3d=1&plan3dboth=1" } : { query: "&plan=sample&plan3d=1&plan3dboth=1", size: { width: 1400, height: 950 } });
+  // Stockwerke in 3D, frisch geöffnet; das Nachbarstockwerk (Garage, eigenes Planbild) war nie gewählt. Die Ansicht rechnet es im Leerlauf voraus,
+  // schon beim ersten Wischen gleitet es in 3D herein (Standbild), nie flach. Mit 1 ist die Garage niedriger, mit 2 höher als das Erdgeschoss
+  for (const both of mobile ? ["1", "2"] : ["1"]) {
+    const t2 = `${tag}, Garage ${both === "1" ? "niedriger" : "höher"}`;
+    const q = `&plan=sample&plan3d=1&plan3dboth=${both}`;
+    const b = await open(browser, mobile ? { mobile: true, query: q } : { query: q, size: { width: 1400, height: 950 } });
     await b.tap('[data-list-layout="plan"]');
     await b.ev("const p=r.host.plan; p.pickFloor('fl_aaaaaaaa0002'); r.host._renderList(); return 1");
     const ready = await b.waitFor("return !!r.querySelector('.ag-pl-card [data-pl-3d] canvas') && r.host.plan.shown3d(r.host.plan.current())", 10000);
-    const top0 = await b.ev("return Math.round(r.querySelector('.ag-pl-card').getBoundingClientRect().top)");
-    const aspect0 = await b.ev("return r.querySelector('.ag-pl-card [data-pl-3d]').style.aspectRatio");
+    const t0 = await b.ev("return performance.now()");
     const pre = await b.waitFor("const s=r.host.plan._snaps.get('fl_aaaaaaaa0003'); return !!s && s.url.length > 2000", 10000);
-    const info = await b.ev("const p=r.host.plan; const s=p._snaps.get('fl_aaaaaaaa0003'); const im=p._imgEls.get(p.img('plan_aaaaaaaa0002')); return { cur: p.current().id, h: s?.h, img: !!im?.complete && im.naturalWidth > 0, shown: p.shown3d(p.current()), d3: p._d3?.floor?.id, aspect: r.querySelector('.ag-pl-card [data-pl-3d]').style.aspectRatio, top: Math.round(r.querySelector('.ag-pl-card').getBoundingClientRect().top) }");
-    check(`${tag}: zwei Stockwerke in 3D: das Nachbarstockwerk (nie gewählt, eigenes Planbild) hat nach kurzem schon sein Standbild in 3D, mit geladenem Grundriss; das gewählte steht unverändert in 3D, die Seite ist nicht gesprungen`,
-      ready && pre && info.cur === "fl_aaaaaaaa0002" && info.d3 === "fl_aaaaaaaa0002" && info.shown && info.h === 781 && info.img && info.top === top0 && info.aspect === aspect0, J({ ...info, aspect0 }));
+    const ms = Math.round((await b.ev("return performance.now()")) - t0);
+    const info = await b.ev("const p=r.host.plan; const s=p._snaps.get('fl_aaaaaaaa0003'); const im=p._imgEls.get(p.img('plan_aaaaaaaa0002')); return { cur: p.current().id, h: s?.h, img: !!im?.complete && im.naturalWidth > 0, shown: p.shown3d(p.current()), d3: p._d3?.floor?.id }");
+    // Zeit vom ersten Bild in 3D bis zum Standbild des Nachbarn (Erkennung im Hintergrund, Planbild, Zeichnen); im Nachbau mit Software-WebGL
+    check(`${t2}: das Nachbarstockwerk (nie gewählt, eigenes Planbild) hat nach kurzem (${ms} ms) sein Standbild in 3D, mit geladenem Grundriss, in seiner eigenen Höhe; das gewählte steht unverändert in 3D`,
+      ready && pre && ms < 4000 && info.cur === "fl_aaaaaaaa0002" && info.d3 === "fl_aaaaaaaa0002" && info.shown && info.h === (both === "1" ? 560 : 1000) && info.img, J({ ...info, ms }));
+    // Nichts springt: ans Ende der Seite gescrollt, das Standbild von Hand neu gezeichnet; Seite, Karte, Sensoren und das Bild des gewählten
+    // Stockwerks stehen danach genau wie vorher
+    const look = `const p=r.host.plan; const cv=p.scene.canvas; p._draw3d(true); const rect=(e)=>{ const q=e.getBoundingClientRect(); return [q.x,q.y,q.width,q.height].map((v)=>Math.round(v*10)/10).join(','); };
+      const sc=[document.scrollingElement, ...[...r.querySelectorAll('*')].filter((e)=>e.scrollHeight > e.clientHeight + 2 && /auto|scroll/.test(getComputedStyle(e).overflowY))];
+      return { scroll: sc.map((e)=>e.scrollTop).join(','), card: rect(r.querySelector('.ag-pl-card')), view: rect(r.querySelector('.ag-pl-card [data-pv-view]')), cv: rect(cv), cvStyle: cv.style.cssText,
+        marks: [...r.querySelectorAll('.ag-pl-card .ag-pl-3dmarks > *')].map(rect).join('|'), nmarks: r.querySelectorAll('.ag-pl-card .ag-pl-3dmarks > *').length, tex: p.scene.texSig, img: cv.toDataURL('image/png') };`;
+    await b.ev("const sc=[document.scrollingElement, ...[...r.querySelectorAll('*')].filter((e)=>e.scrollHeight > e.clientHeight + 2 && /auto|scroll/.test(getComputedStyle(e).overflowY))]; for (const e of sc) e.scrollTop = e.scrollHeight; return 1");
+    await b.page.waitForTimeout(300);
+    const before = await b.ev(look);
+    const redo = await b.ev("const p=r.host.plan; p._snaps.delete('fl_aaaaaaaa0003'); p._pre3d(); return !!p._snaps.get('fl_aaaaaaaa0003')");
+    const after = await b.ev(look);
+    const same = Object.keys(before).filter((k) => before[k] !== after[k]);
+    // Gegenprobe gegen ein frisch gezeichnetes gewähltes Stockwerk: das automatische Vorausrechnen lief schon vor "before", ein Fehler beim
+    // Zurückstellen stünde in beiden. Neu angehängt (mount3d) setzt die Ansicht Modell, Boden und Bild selbst; alles muss gleich sein
+    await b.ev("r.host._renderList(); return 1");
+    await b.page.waitForTimeout(150);
+    const ref = await b.ev(look);
+    const fresh0 = Object.keys(ref).filter((k) => k !== "scroll" && ref[k] !== after[k]);
+    check(`${t2}: ans Ende der Seite gescrollt springt nichts, wenn das Standbild des Nachbarn entsteht (Seite, Karte, Fläche, Sensoren, Bild des gewählten Stockwerks), und alles ist wie frisch gezeichnet`,
+      redo && same.length === 0 && fresh0.length === 0 && !/height/.test(after.cvStyle) && before.nmarks > 0 && before.scroll.split(",").some((v) => Number(v) > 0), J({ redo, changed: same, vsFresh: fresh0, cvStyle: after.cvStyle, scroll: [before.scroll, after.scroll], card: [before.card, after.card], cv: [before.cv, after.cv] }));
+    // Ändert sich ein Sensor des Nachbarn, zeichnet die Ansicht sein Standbild im nächsten Leerlauf neu
+    const key0 = await b.ev("return r.host.plan._snaps.get('fl_aaaaaaaa0003').key");
+    await b.page.evaluate(() => window.__setState("binary_sensor.bewegung_garage", window.hass.states["binary_sensor.bewegung_garage"]?.state === "on" ? "off" : "on", { device_class: "motion" }));
+    const fresh = await b.waitFor(`return r.host.plan._snaps.get('fl_aaaaaaaa0003')?.key !== ${J(key0)}`, 4000);
+    check(`${t2}: ein Sensor der Garage ändert sich: ihr Standbild wird neu gezeichnet`, fresh);
+    await b.ev("for (const e of [document.scrollingElement, ...r.querySelectorAll('*')]) if (e.scrollTop) e.scrollTop = 0; return 1");
+    await b.page.waitForTimeout(300);
     await gesture(b, { dx: -0.45, keep: true });
     const mid = await b.ev("const n=r.querySelector('.ag-pl-card .ag-pl-swpane[data-swd=\"1\"]'); return { pane: !!n, snap: !!n?.querySelector('.ag-pl-snap img'), flat: !!n?.querySelector('.ag-pl-stage:not(.ag-pl-stage3d)') }");
-    check(`${tag}: schon beim ersten Wischen gleitet das Nachbarstockwerk in 3D herein (Standbild), nicht als flacher Plan`, mid.pane && mid.snap && !mid.flat, J(mid));
+    check(`${t2}: schon beim ersten Wischen gleitet das Nachbarstockwerk in 3D herein (Standbild), nicht als flacher Plan`, mid.pane && mid.snap && !mid.flat, J(mid));
     await release(b);
     await settled(b);
-    check(`${tag}: angekommen steht das Nachbarstockwerk sofort in 3D (das Modell ist schon gerechnet)`, (await b.ev("return r.host.plan.current().id")) === "fl_aaaaaaaa0003" && (await b.waitFor("return !!r.querySelector('.ag-pl-card [data-pl-3d] canvas') && r.host.plan.shown3d(r.host.plan.current())", 1500)));
-    check(`${tag}: zwei Stockwerke in 3D: keine Fehler der Seite`, b.errors.length === 0, b.errors.join(" | "));
+    check(`${t2}: angekommen steht das Nachbarstockwerk sofort in 3D (das Modell ist schon gerechnet)`, (await b.ev("return r.host.plan.current().id")) === "fl_aaaaaaaa0003" && (await b.waitFor("return !!r.querySelector('.ag-pl-card [data-pl-3d] canvas') && r.host.plan.shown3d(r.host.plan.current())", 1500)));
+    check(`${t2}: keine Fehler der Seite`, b.errors.length === 0, b.errors.join(" | "));
+    await b.ctx.close();
+  }
+  // Steht das gewählte Stockwerk in 2D (eigene Wahl), gibt es keine Zeichenfläche für ein Standbild: der Nachbar gleitet flach herein, sein Modell
+  // ist aber schon gerechnet, angekommen steht er sofort in 3D
+  {
+    const q = "&plan=sample&plan3d=1&plan3dboth=1";
+    const b = await open(browser, mobile ? { mobile: true, query: q } : { query: q, size: { width: 1400, height: 950 } });
+    await b.tap('[data-list-layout="plan"]');
+    await b.ev("const p=r.host.plan; const f=p.floors.find((x)=>x.id==='fl_aaaaaaaa0002'); p.pickFloor(f.id); p._putOwn(f, { m: '2d' }); r.host._renderList(); return 1");
+    const flat = await b.waitFor("const p=r.host.plan; return p.mode(p.current()) === '2d' && !r.querySelector('.ag-pl-card [data-pl-3d]')", 5000);
+    const warm = await b.waitFor("const p=r.host.plan; return p._geos.get(p._geoKey(p.floors.find((x)=>x.id==='fl_aaaaaaaa0003')))?.state === 'ready'", 10000);
+    check(`${tag}: das gewählte Stockwerk in 2D: das Modell des Nachbarn in 3D ist trotzdem schon gerechnet`, flat && warm);
+    await gesture(b, { dx: -0.45 });
+    await settled(b);
+    check(`${tag}: angekommen steht der Nachbar sofort in 3D`, (await b.ev("return r.host.plan.current().id")) === "fl_aaaaaaaa0003" && (await b.waitFor("return !!r.querySelector('.ag-pl-card [data-pl-3d] canvas') && r.host.plan.shown3d(r.host.plan.current())", 1500)));
+    check(`${tag}: gewähltes in 2D: keine Fehler der Seite`, b.errors.length === 0, b.errors.join(" | "));
     await b.ctx.close();
   }
   const s = await open(browser, mobile ? { mobile: true, query: "&plan=sample&plan3d=1" } : { query: "&plan=sample&plan3d=1", size: { width: 1400, height: 950 } });
