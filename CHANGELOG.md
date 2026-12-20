@@ -7,6 +7,12 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.37.1] - 2026-12-20
+
+### Fixed
+
+- **Plan in 3D: the first swipe after opening showed the neighbouring floor flat** (report of the user): with two floors in 3D, the first swipe after opening the app showed the neighbouring floor briefly as a flat plan before it changed to 3D; only from the second swipe on did it slide in as 3D. A floor slides along as 3D with a still image of its model, and that image only existed after the floor had been shown in 3D once; its model was only computed when the floor was chosen. The overview now computes the models of the floors to the left and right that are shown in 3D, and their still images, as soon as it is idle (never while you swipe or turn, only once the plan image is loaded); the visible floor does not change. A neighbouring floor in 3D now slides in as 3D from the very first swipe; a floor in 2D still slides in flat.
+
 ## [2.37.0] - 2026-12-20
 
 ### Added
@@ -4664,6 +4670,7 @@ First pre-release: the alarm core with Apple HomeKit support. The graphical setu
 - **Restart:** state, delays and alarm continue after a restart or when the options change. An entry delay that ran out during the restart becomes an alarm. A sensor that comes back from "unavailable" as open does not trigger.
 - **Languages:** English and German.
 
+[2.37.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.37.1
 [2.37.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.37.0
 [2.36.2]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.36.2
 [2.36.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.36.1

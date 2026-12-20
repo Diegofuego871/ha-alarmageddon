@@ -7,6 +7,12 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [2.37.1] - 2026-12-20
+
+### Behoben
+
+- **Plan in 3D: das erste Wischen nach dem Öffnen zeigte das Nachbarstockwerk flach** (Meldung des Nutzers): mit zwei Stockwerken in 3D zeigte das erste Wischen nach dem Öffnen der App das Nachbarstockwerk kurz als flachen Plan, bevor es zu 3D wechselte; erst ab dem zweiten Wischen glitt es in 3D herein. Ein Stockwerk gleitet in 3D mit einem Standbild seines Modells mit, und dieses Bild gab es erst, nachdem das Stockwerk einmal in 3D gezeigt worden war; sein Modell wurde erst gerechnet, wenn man es wählte. Die Übersicht rechnet die Modelle der Stockwerke links und rechts, die in 3D gezeigt werden, und ihre Standbilder jetzt voraus, sobald sie nichts zu tun hat (nie während man wischt oder dreht, erst mit geladenem Planbild); das sichtbare Stockwerk ändert sich dabei nicht. Ein Nachbarstockwerk in 3D gleitet jetzt schon beim ersten Wischen in 3D herein; ein Stockwerk in 2D gleitet weiterhin flach.
+
 ## [2.37.0] - 2026-12-20
 
 ### Hinzugefügt
@@ -4664,6 +4670,7 @@ Erste Vorabversion: der Kern der Alarmanlage mit Unterstützung für Apple HomeK
 - **Neustart:** Zustand, Verzögerungen und Alarm laufen nach einem Neustart oder beim Ändern der Optionen weiter. Eine Eingangsverzögerung, die während des Neustarts abgelaufen ist, wird zum Alarm. Ein Sensor, der aus "nicht verfügbar" als offen zurückkommt, löst nicht aus.
 - **Sprachen:** Englisch und Deutsch.
 
+[2.37.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.37.1
 [2.37.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.37.0
 [2.36.2]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.36.2
 [2.36.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.36.1

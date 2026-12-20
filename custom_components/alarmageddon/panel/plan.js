@@ -45,6 +45,7 @@ const SWIPE_STALE = 3200; // ein Loslassen, das so lange nicht ankam, gilt als v
 const SWIPE_DEAD = 10; // so viele Pixel bewegt sich nichts
 const SWIPE_SOFT = 20; // danach läuft der Plan über so viele Pixel weich an
 const SWIPE_GAP = 0.06; // Abstand zwischen zwei Stockwerken (Anteil der Breite)
+const PRE3D_MS = 350; // so lange nach dem letzten Zeichnen rechnet die Ansicht die Nachbarn in 3D voraus (2.37.1)
 const SWIPE_EDGE = 0.12; // am ersten und letzten Stockwerk gibt der Plan höchstens so viel nach (Gummiband)
 const SWIPE_FLICK_SHARE = 0.1; // Schwung: ein schnelles Wischen wechselt schon ab so viel der Breite
 const SWIPE_FLICK_V = 0.5; // ab dieser Geschwindigkeit (Pixel je Millisekunde) am Ende der Geste
@@ -667,7 +668,7 @@ export class PlanUi {
       // Nur aus einer sichtbaren Zeichenfläche (beim Wischen ist sie schon aus dem Bild: dann bleibt das Standbild vom Beginn)
       if (!d || !this._d3live || !this.scene?.ok || !this.shown3d(d.floor) || !this.scene.canvas.isConnected || this.scene.canvas.clientWidth < 20) return;
       this._draw3d(true);
-      this._snaps.set(d.floor.id, { url: this.scene.canvas.toDataURL("image/png"), h: this._frame3d() });
+      this._snaps.set(d.floor.id, { url: this.scene.canvas.toDataURL("image/png"), h: this._frame3d(), key: this._snapKey(d.floor) });
     } catch {
       /* nur Zugabe: ohne Standbild gleitet der flache Plan mit */
     }
@@ -1488,6 +1489,8 @@ export class PlanUi {
     const empty = !viewer && !floor.marks.length && !floor.rooms.length ? `<div class="ag-pl-note">${ic("info", 18)}<span><b>${t("plFloorEmpty")}</b> ${t("plFloorEmptyText")}</span></div>` : "";
     // In 3D am Handy die Höhe des Modells (2.3.0); _stage3dHtml weiter unten rechnet sie, darum hier vorab
     const stage3d = d3 && !this._swOn() ? this._stage3dHtml(floor, model, d3) : "";
+    // Für das Vorausrechnen der Nachbarn in 3D (2.37.1): dieselben Daten wie die Ansicht
+    if (stage3d) this._model3d = model;
     const frameH = Number((d3 && !this._swOn() ? this._frame3d() : this._swFrameH(floor)).toFixed(2));
     // data-pv="card": ein Klick auf eine leere Stelle der Karte hebt die Auswahl eines Raums auf (Wunsch des Nutzers 2026-12-01)
     const main = `<div class="ag-card ag-pl-card" data-pv="card"><div class="ag-pl-head ${this.unlocked ? "unl" : ""}"><div class="ag-pl-floors"><span class="ag-oav on" aria-hidden="true">${ic("layers", 20)}</span>${strip}</div><span class="ag-wf-btns ag-pl-headbtns">${lock}</span></div>
@@ -1884,8 +1887,84 @@ export class PlanUi {
       if (this._focusWant) this._startFocus();
       this._draw3d(true);
       if (this._growAnim || this._busy3d) this._loop3d();
+      this._queuePre3d();
     } catch {
       /* nur Anzeige: ohne Zeichner bleiben die Sensoren auf heller Fläche stehen */
+    }
+  }
+
+  // Nachbarn in 3D vorausrechnen (2.37.1, Meldung des Nutzers 2026-12-20: "nach dem Neuöffnen sehe ich beim Wischen zuerst kurz den 2D-Plan, beim zweiten
+  // Mal stimmt es"). Ein Stockwerk gleitet beim Wischen nur in 3D mit, wenn es ein Standbild hat (_snaps), und das gab es bisher erst, nachdem man es
+  // einmal in 3D angesehen hatte; sein Modell rechnete die Erkennung erst, wenn es gewählt war. Jetzt rechnet die Ansicht im Leerlauf die Modelle der
+  // Stockwerke links und rechts, die in 3D gezeigt würden, und zeichnet ihr Standbild mit derselben Zeichenfläche: in einem einzigen Schritt ohne Bild
+  // dazwischen (Seitenverhältnis des Nachbarn, zeichnen, lesen, alles zurück), man sieht davon nichts. Nur, solange nicht gewischt, gezogen oder bewegt wird
+  _queuePre3d() {
+    if (this._pre3dTimer || !this.p3) return;
+    this._pre3dTimer = setTimeout(() => {
+      this._pre3dTimer = null;
+      this._pre3d();
+    }, PRE3D_MS);
+  }
+
+  // Merkmal eines Standbilds: was sein Aussehen bestimmt (ein anderes Merkmal: neu zeichnen)
+  _snapKey(f) {
+    const dark = Boolean(this.host.list.view.plan.dark && this.host.hasAttribute?.("dark"));
+    return JSON.stringify([f.image, f.h, f.tf || null, f.model, this.cam(f, true), this.walls3d, this.see3d, dark, this.host.list.view.plan.rooms]);
+  }
+
+  _pre3d() {
+    try {
+      const cur = this._d3, model = this._model3d;
+      if (!cur || !model || !this.scene?.ok || !this._d3live || !this.scene.canvas.isConnected) return;
+      // Läuft gerade eine Bewegung (Wischen, Drehen, Wachsen, Fokus), später nochmals: sonst bliebe der Nachbar bis zum nächsten Zeichnen flach
+      if (this._swOn() || this._busy3d || this._growAnim || this._focusBusy) {
+        this._queuePre3d();
+        return;
+      }
+      const box = this.scene.canvas.parentNode;
+      if (!box || this.scene.canvas.clientWidth < 20) return;
+      for (const f of [this._swNeighbor(-1), this._swNeighbor(1)]) {
+        if (!f || f.id === cur.floor.id || this.mode(f) !== "3d" || !this.can3d(f)) continue;
+        const key = this._snapKey(f);
+        if (this._snaps.get(f.id)?.key === key) continue;
+        const geo = this.geo(f); // startet die Erkennung; ist sie fertig, zeichnet die Übersicht neu und es geht hier weiter
+        if (!geo) continue;
+        // Erst mit geladenem Planbild zeichnen: ein Standbild ohne Grundriss bliebe sonst stehen, bis sich etwas ändert. Lädt es noch, zeichnet
+        // die Übersicht danach neu und es geht hier weiter
+        const url = this.img(f.image);
+        if (!url || url === "loading" || url === "error") continue;
+        let im = this._imgEls.get(url);
+        if (!im) {
+          im = new Image();
+          im.decoding = "async";
+          im.src = url;
+          this._imgEls.set(url, im);
+          im.decode().then(() => this._queuePre3d()).catch(() => {});
+          continue;
+        }
+        if (!im.complete || !im.naturalWidth) continue;
+        const keepAspect = box.style.aspectRatio;
+        try {
+          this._stage3dHtml(f, model, geo); // setzt this._d3 auf den Nachbarn
+          box.style.aspectRatio = `1000 / ${this._frame3d().toFixed(2)}`;
+          this.scene.setModel(this._d3.boxes, f.tf, this._d3.H, this._d3.sig, this._box3d(f));
+          this._paint3dFloor();
+          this._draw3d(true);
+          this._snaps.set(f.id, { url: this.scene.canvas.toDataURL("image/png"), h: this._frame3d(), key });
+        } finally {
+          // Alles zurück auf das gewählte Stockwerk, im selben Schritt
+          this._d3 = cur;
+          box.style.aspectRatio = keepAspect;
+          this.scene.setModel(cur.boxes, cur.floor.tf, cur.H, cur.sig, this._box3d(cur.floor));
+          this._paint3dFloor();
+          this._draw3d(true);
+        }
+        // Ein Nachbar je Schritt: das Panel bleibt flüssig, der nächste folgt im nächsten Leerlauf
+        this._queuePre3d();
+        return;
+      }
+    } catch {
+      /* nur Zugabe: ohne Standbild gleitet der flache Plan mit, wie bisher */
     }
   }
 

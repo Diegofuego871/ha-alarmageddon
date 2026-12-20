@@ -28,6 +28,29 @@ const settled = (s) => s.waitFor("return !r.host.plan._swOn() && !r.querySelecto
 
 for (const mobile of [true, false]) {
   const tag = mobile ? "Handy" : "Computer";
+  // 2.37.1 (Meldung des Nutzers 2026-12-20: "nach dem Neuöffnen sehe ich beim Wischen zuerst kurz den 2D-Plan, beim zweiten Mal stimmt es"): zwei
+  // Stockwerke in 3D, frisch geöffnet; das Nachbarstockwerk war nie gewählt. Die Ansicht rechnet es im Leerlauf voraus, schon beim ersten Wischen
+  // gleitet es in 3D herein (Standbild), nie flach
+  {
+    const b = await open(browser, mobile ? { mobile: true, query: "&plan=sample&plan3d=1&plan3dboth=1" } : { query: "&plan=sample&plan3d=1&plan3dboth=1", size: { width: 1400, height: 950 } });
+    await b.tap('[data-list-layout="plan"]');
+    await b.ev("const p=r.host.plan; p.pickFloor('fl_aaaaaaaa0002'); r.host._renderList(); return 1");
+    const ready = await b.waitFor("return !!r.querySelector('.ag-pl-card [data-pl-3d] canvas') && r.host.plan.shown3d(r.host.plan.current())", 10000);
+    const top0 = await b.ev("return Math.round(r.querySelector('.ag-pl-card').getBoundingClientRect().top)");
+    const aspect0 = await b.ev("return r.querySelector('.ag-pl-card [data-pl-3d]').style.aspectRatio");
+    const pre = await b.waitFor("const s=r.host.plan._snaps.get('fl_aaaaaaaa0003'); return !!s && s.url.length > 2000", 10000);
+    const info = await b.ev("const p=r.host.plan; const s=p._snaps.get('fl_aaaaaaaa0003'); const im=p._imgEls.get(p.img('plan_aaaaaaaa0002')); return { cur: p.current().id, h: s?.h, img: !!im?.complete && im.naturalWidth > 0, shown: p.shown3d(p.current()), d3: p._d3?.floor?.id, aspect: r.querySelector('.ag-pl-card [data-pl-3d]').style.aspectRatio, top: Math.round(r.querySelector('.ag-pl-card').getBoundingClientRect().top) }");
+    check(`${tag}: zwei Stockwerke in 3D: das Nachbarstockwerk (nie gewählt, eigenes Planbild) hat nach kurzem schon sein Standbild in 3D, mit geladenem Grundriss; das gewählte steht unverändert in 3D, die Seite ist nicht gesprungen`,
+      ready && pre && info.cur === "fl_aaaaaaaa0002" && info.d3 === "fl_aaaaaaaa0002" && info.shown && info.h === 781 && info.img && info.top === top0 && info.aspect === aspect0, J({ ...info, aspect0 }));
+    await gesture(b, { dx: -0.45, keep: true });
+    const mid = await b.ev("const n=r.querySelector('.ag-pl-card .ag-pl-swpane[data-swd=\"1\"]'); return { pane: !!n, snap: !!n?.querySelector('.ag-pl-snap img'), flat: !!n?.querySelector('.ag-pl-stage:not(.ag-pl-stage3d)') }");
+    check(`${tag}: schon beim ersten Wischen gleitet das Nachbarstockwerk in 3D herein (Standbild), nicht als flacher Plan`, mid.pane && mid.snap && !mid.flat, J(mid));
+    await release(b);
+    await settled(b);
+    check(`${tag}: angekommen steht das Nachbarstockwerk sofort in 3D (das Modell ist schon gerechnet)`, (await b.ev("return r.host.plan.current().id")) === "fl_aaaaaaaa0003" && (await b.waitFor("return !!r.querySelector('.ag-pl-card [data-pl-3d] canvas') && r.host.plan.shown3d(r.host.plan.current())", 1500)));
+    check(`${tag}: zwei Stockwerke in 3D: keine Fehler der Seite`, b.errors.length === 0, b.errors.join(" | "));
+    await b.ctx.close();
+  }
   const s = await open(browser, mobile ? { mobile: true, query: "&plan=sample&plan3d=1" } : { query: "&plan=sample&plan3d=1", size: { width: 1400, height: 950 } });
   await s.tap('[data-list-layout="plan"]');
   await s.ev("const p=r.host.plan; p.pickFloor(p.floors.find((f) => f.model?.on).id); r.host._renderList(); return 1");
