@@ -7,6 +7,20 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.38.0] - 2026-12-21
+
+### Added
+
+- **3D model: duplicate furniture** (wish of the user: "in exactly the same size"): a selected piece of furniture or staircase has "Duplicate" next to "Delete". The copy has the same size, direction, own height and railing, sits right next to the original (along its longer side first) and is selected, ready to be dragged or moved with the arrow keys. Ctrl+D (Cmd+D on a Mac) does the same.
+- **3D model: arrow keys** (wish of the user: "in the smallest possible steps"): on a computer the arrow keys move the selection (furniture, staircase, opening, drawn wall) by one plan unit, the smallest step there is, with Shift by ten. A series of key presses is one step for "Undo". A click on the map gives it the keyboard focus, so the keys (also Delete) now always reach it.
+- **3D model: right-click menu** (wish of the user: "in addition to the buttons, desktop only"): right-clicking a piece without dragging selects it and opens a small menu with the same actions as the buttons of the selection, "Duplicate" and "Delete" (on a wall piece "Remove"). Escape or a click elsewhere closes it; dragging with the right button still moves the map. Not on a phone.
+- **3D model: a plant can stand on furniture** (wish of the user): if the centre of a plant is on a piece of furniture, it stands on its top surface (for example a sideboard or the top shelf of the shelving), without its own shadow on the floor, and never grows past the ceiling. On the map the plant is drawn above the furniture.
+- **3D model: shelving and kitchen island** (wishes of the user: "cellar shelf", "an island without sink and hob"): "Shelving" in the category "Bedroom", an open rack of untreated pine with bays of about 85 cm, ladders with rungs and steel feet, 1.8 m high by default and with its own height like the wardrobe. "Kitchen island" in the category "Kitchen": base, cabinets with fronts and the stone worktop of the kitchen unit, without sink, hob and wall cabinets; the worktop overhangs at the back.
+
+### Changed
+
+- **Plan: the lock stays visible while scrolling** (wish of the user: "stick and slide down"): on a computer the lock of the plan sticks at the top of the page, level with "Active now", and slides along until the card ends. On a phone and on the dashboard card it stays in the head of the card.
+
 ## [2.37.1] - 2026-12-20
 
 ### Fixed
@@ -4670,6 +4684,7 @@ First pre-release: the alarm core with Apple HomeKit support. The graphical setu
 - **Restart:** state, delays and alarm continue after a restart or when the options change. An entry delay that ran out during the restart becomes an alarm. A sensor that comes back from "unavailable" as open does not trigger.
 - **Languages:** English and German.
 
+[2.38.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.38.0
 [2.37.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.37.1
 [2.37.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.37.0
 [2.36.2]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.36.2

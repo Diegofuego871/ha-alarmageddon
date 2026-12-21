@@ -479,7 +479,7 @@ def _floor_view(raw: Any, path: str) -> dict[str, int] | None:
 # Punkte auf dem Bild: ausgeblendete Wandstücke (`hide`) und Öffnungen mit anderer Art (`kinds`). Punkte statt Nummern, damit eine Korrektur eine neue
 # Erkennung übersteht. Nur ganze Zahlen in Grenzen und Arten aus der Liste, nie ein freier Wert; der Standard wird nie gespeichert.
 MODEL_KINDS = ("door", "window", "pass", "wall", "slide", "garage", "balcony", "windowfull", "none")  # seit 2.9.0 Schiebetür und Garagentor, seit 2.17.0 "none" (entfernte Öffnung)
-MODEL_OP_KINDS = ("door", "window", "pass", "slide", "garage", "balcony", "windowfull", "stairup", "stairdown", "sofa", "sofal", "table", "bed", "dresser", "wardrobe", "sideboard", "desk", "kitchen", "toilet", "basin", "dining", "shower", "bathtub", "fridge", "chair", "tv", "plant")  # von Hand gesetzte Öffnung (2.9.0): nie "wall"; Treppen seit 2.22.0, Möbel seit 2.23.0
+MODEL_OP_KINDS = ("door", "window", "pass", "slide", "garage", "balcony", "windowfull", "stairup", "stairdown", "sofa", "sofal", "table", "bed", "dresser", "wardrobe", "sideboard", "desk", "kitchen", "toilet", "basin", "dining", "shower", "bathtub", "fridge", "chair", "tv", "plant", "shelf", "island")  # von Hand gesetzte Öffnung (2.9.0): nie "wall"; Treppen seit 2.22.0, Möbel seit 2.23.0
 MODEL_OP_MIN = 6  # kleinste Seite einer von Hand gesetzten Öffnung (Planeinheiten)
 MODEL_SCALE_CM = (10, 10000)  # Länge der Massstab-Strecke in Wirklichkeit (cm)
 MODEL_SCALE_PLAN_M = (2, 200)  # so breit darf der ganze Plan mit dem Massstab sein (Meter)
@@ -500,7 +500,7 @@ MODEL_CROP_MIN = 60
 # Planeinheiten (wie plan3d.js PIECE_H, WALL_T; Test vergleicht beide Seiten)
 MODEL_PIECE_H = (30, 400)
 # Möbel mit eigener Höhe (2.31.0, Wunsch des Nutzers 2026-12-17): ein sechster Wert in `ops`, Zentimeter in MODEL_PIECE_H; nur diese Arten
-MODEL_FURN_H_KINDS = ("wardrobe", "dresser", "sideboard", "fridge")
+MODEL_FURN_H_KINDS = ("wardrobe", "dresser", "sideboard", "fridge", "shelf")
 MODEL_FLIP_MAX = 23  # umgedreht (2.9.0, Bits 1 bis 4) und Türblatt (2.34.0: 0, 8, 16 dazu)
 MODEL_STAIR_KINDS = ("stairup", "stairdown")
 MODEL_RAIL_MAX = 63  # Geländer einer Treppe (2.32.0): Art in Bit 0 und 1 (0 keins, 1 Stäbe, 2 Glas, 3 Mauer), darüber vier Bits für die Seiten (links, rechts, Ende, Anfang)

@@ -1688,10 +1688,10 @@ MUTATIONS = [
     ("Empfangsprüfung 2.15.0: die letzte Stufe wiederholt sich ohne Neubeginn nur bis zu ihrer Wartezeit statt bis zum Ausfall", "delivery.py",
      "            end = begin + (left() if last else waits[stage - 1])", "            end = begin + waits[stage - 1]", "tests/test_delivery.py -k until_the_limit_when_it_is_the_last"),
     ("Plan 3D 2.17.0: eine von Hand gesetzte Öffnung nimmt die Art \"entfernt\" an", "plans.py",
-     'MODEL_OP_KINDS = ("door", "window", "pass", "slide", "garage", "balcony", "windowfull", "stairup", "stairdown", "sofa", "sofal", "table", "bed", "dresser", "wardrobe", "sideboard", "desk", "kitchen", "toilet", "basin", "dining", "shower", "bathtub", "fridge", "chair", "tv", "plant")', 'MODEL_OP_KINDS = ("door", "window", "pass", "slide", "garage", "balcony", "windowfull", "stairup", "stairdown", "sofa", "sofal", "table", "bed", "dresser", "wardrobe", "sideboard", "desk", "kitchen", "toilet", "basin", "dining", "shower", "bathtub", "fridge", "chair", "none")', "tests/test_plans.py -k never_placed_as_removed"),
+     'MODEL_OP_KINDS = ("door", "window", "pass", "slide", "garage", "balcony", "windowfull", "stairup", "stairdown", "sofa", "sofal", "table", "bed", "dresser", "wardrobe", "sideboard", "desk", "kitchen", "toilet", "basin", "dining", "shower", "bathtub", "fridge", "chair", "tv", "plant", "shelf", "island")', 'MODEL_OP_KINDS = ("door", "window", "pass", "slide", "garage", "balcony", "windowfull", "stairup", "stairdown", "sofa", "sofal", "table", "bed", "dresser", "wardrobe", "sideboard", "desk", "kitchen", "toilet", "basin", "dining", "shower", "bathtub", "fridge", "chair", "none")', "tests/test_plans.py -k never_placed_as_removed"),
     # Treppen (2.22.0): nur unter ihren beiden Namen, nie als Art einer erkannten Öffnung
     ("Plan 3D 2.22.0: eine Treppe nimmt auch einen freien Namen an", "plans.py",
-     'MODEL_OP_KINDS = ("door", "window", "pass", "slide", "garage", "balcony", "windowfull", "stairup", "stairdown", "sofa", "sofal", "table", "bed", "dresser", "wardrobe", "sideboard", "desk", "kitchen", "toilet", "basin", "dining", "shower", "bathtub", "fridge", "chair", "tv", "plant")', 'MODEL_OP_KINDS = ("door", "window", "pass", "slide", "garage", "balcony", "windowfull", "stairup", "stairdown", "sofa", "sofal", "table", "bed", "dresser", "wardrobe", "sideboard", "desk", "kitchen", "toilet", "basin", "dining", "shower", "bathtub", "fridge", "chair", "stair")', "tests/test_plans.py -k stairs_of_2_22"),
+     'MODEL_OP_KINDS = ("door", "window", "pass", "slide", "garage", "balcony", "windowfull", "stairup", "stairdown", "sofa", "sofal", "table", "bed", "dresser", "wardrobe", "sideboard", "desk", "kitchen", "toilet", "basin", "dining", "shower", "bathtub", "fridge", "chair", "tv", "plant", "shelf", "island")', 'MODEL_OP_KINDS = ("door", "window", "pass", "slide", "garage", "balcony", "windowfull", "stairup", "stairdown", "sofa", "sofal", "table", "bed", "dresser", "wardrobe", "sideboard", "desk", "kitchen", "toilet", "basin", "dining", "shower", "bathtub", "fridge", "chair", "stair")', "tests/test_plans.py -k stairs_of_2_22"),
     ("Plan 3D 2.17.0: ein ausgeschnittenes Rechteck nimmt an fünfter Stelle jeden Wert an (etwa eine Höhe)", "plans.py",
      " or (len(item) == 5 and (not _int(item[4]) or item[4] != 1)):", ":", "tests/test_plans.py -k cut_out_rectangle"),
     # "Wieder erreichbar" im Protokoll (2.17.0, Wunsch des Nutzers 2026-12-14)
@@ -2090,7 +2090,11 @@ MUTATIONS = [
     ("Plan 3D 2.32.0: das L-Sofa ist keine Möbelart des Servers", "plans.py",
      '"stairdown", "sofa", "sofal", "table"', '"stairdown", "sofa", "table"', 'tests/test_plans.py -k "2_32"'),
     ("Plan 3D 2.37.0: Fernseher und Pflanze sind keine Möbelarten des Servers", "plans.py",
-     '"fridge", "chair", "tv", "plant")  # von Hand', '"fridge", "chair")  # von Hand', 'tests/test_plans.py -k "2_37"'),
+     '"fridge", "chair", "tv", "plant", "shelf", "island")  # von Hand', '"fridge", "chair", "shelf", "island")  # von Hand', 'tests/test_plans.py -k "2_37"'),
+    ("Plan 3D 2.38.0: Gestell und Kücheninsel sind keine Möbelarten des Servers", "plans.py",
+     '"tv", "plant", "shelf", "island")  # von Hand', '"tv", "plant")  # von Hand', 'tests/test_plans.py -k "2_38"'),
+    ("Plan 3D 2.38.0: das Gestell nimmt keine eigene Höhe an", "plans.py",
+     'MODEL_FURN_H_KINDS = ("wardrobe", "dresser", "sideboard", "fridge", "shelf")', 'MODEL_FURN_H_KINDS = ("wardrobe", "dresser", "sideboard", "fridge")', 'tests/test_plans.py -k "2_38"'),
     # Türblatt (2.34.0)
     ("Plan 3D 2.34.0: umgedreht erlaubt Werte bis 31 (beide Bits des Türblatts zugleich)", "plans.py",
      "MODEL_FLIP_MAX = 23 ", "MODEL_FLIP_MAX = 31 ", 'tests/test_plans.py -k "2_34"'),

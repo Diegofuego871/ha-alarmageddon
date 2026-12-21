@@ -124,7 +124,7 @@ for (const mobile of [false, true]) {
     check(`${tag}: gesperrt sieht die Kachel anders aus als wählbar`, tintOff !== tintOn, `${tintOn} / ${tintOff}`);
     // 1.185.0 (Mockup plan-steuerung-v1, Entscheide des Nutzers 2026-12-08): "Ansicht speichern" steht in der Zeile unter dem Plan (1.139.0 bis 1.184.x neben den
     // Stockwerken), eckig mit Kachel, 44 px hoch; oben rechts nur das Schloss, kein Info-Knopf. Lage und Texte der Zeile prüft planctl-e2e.mjs
-    const row = await s.ev(`const c=r.querySelector('.ag-pl-card'); const k=c.querySelector('[data-pv=view-keep]'); const kb=k.getBoundingClientRect(), lb=c.querySelector('.ag-pl-head [data-pv=lock]').getBoundingClientRect();
+    const row = await s.ev(`const c=r.querySelector('.ag-pl-card'); const k=c.querySelector('[data-pv=view-keep]'); const kb=k.getBoundingClientRect(), lb=c.querySelector('[data-pv=lock]').getBoundingClientRect();
       return { inCtl: !!k.closest('.ag-pl-ctl'), inHead: !!k.closest('.ag-pl-head'), tile: k.classList.contains('ag-toolbtn') && parseFloat(getComputedStyle(k).borderTopLeftRadius) === 12, info: !!c.querySelector('[data-pv=lock-info]'),
         btns: [...c.querySelectorAll('.ag-pl-headbtns > *')].map((x) => x.dataset.pv).join(), size: [Math.round(kb.height), Math.round(lb.width), Math.round(lb.height)].join() }`);
     check(`${tag}: "Ansicht speichern" in der Zeile unter dem Plan, eckig mit Kachel, 44 px hoch; oben rechts nur das Schloss (44 px), kein Info-Knopf`, row.inCtl && !row.inHead && row.tile && !row.info && row.btns === "lock" && row.size === "44,44,44", JSON.stringify(row));

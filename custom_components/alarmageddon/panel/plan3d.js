@@ -6,7 +6,7 @@
 
 // Wie auf dem Server (plans.MODEL_*; tests/test_plans.py vergleicht beide Seiten)
 export const KINDS = ["door", "window", "pass", "wall", "slide", "garage", "balcony", "windowfull"]; // seit 2.9.0 Schiebetür und Garagentor, seit 2.24.0 Balkontür und Fenster bodentief
-export const OP_KINDS = ["door", "window", "pass", "slide", "garage", "balcony", "windowfull", "stairup", "stairdown", "sofa", "sofal", "table", "bed", "dresser", "wardrobe", "sideboard", "desk", "kitchen", "toilet", "basin", "dining", "shower", "bathtub", "fridge", "chair", "tv", "plant"]; // von Hand gesetzte Öffnung: nie "wall"; Treppen seit 2.22.0, Möbel seit 2.23.0
+export const OP_KINDS = ["door", "window", "pass", "slide", "garage", "balcony", "windowfull", "stairup", "stairdown", "sofa", "sofal", "table", "bed", "dresser", "wardrobe", "sideboard", "desk", "kitchen", "toilet", "basin", "dining", "shower", "bathtub", "fridge", "chair", "tv", "plant", "shelf", "island"]; // von Hand gesetzte Öffnung: nie "wall"; Treppen seit 2.22.0, Möbel seit 2.23.0
 // Treppe (2.22.0, Wunsch des Nutzers 2026-12-17): gerade, nach oben oder nach unten; wird mit "Öffnung einsetzen" gesetzt, schneidet aber nie eine Wand
 export const STAIRS = ["stairup", "stairdown"];
 export const isStair = (k) => STAIRS.includes(k);
@@ -14,17 +14,17 @@ export const isStair = (k) => STAIRS.includes(k);
 export const isWindow = (k) => k === "window" || k === "windowfull";
 // Möbel (2.23.0, Wunsch des Nutzers 2026-12-17): mit "Einsetzen" gesetzt wie eine Öffnung, aber frei im Raum; Grösse und Lage beliebig, nie ein Schnitt
 // in eine Wand. Standardgrösse in Metern [entlang x, entlang y] beim Antippen
-export const FURNITURE = ["sofa", "sofal", "table", "bed", "dresser", "wardrobe", "sideboard", "desk", "kitchen", "toilet", "basin", "dining", "shower", "bathtub", "fridge", "chair", "tv", "plant"]; // seit 2.24.0 auch Sideboard, Pult, Küchenzeile, WC, Lavabo, seit 2.25.0 Esstisch mit sechs Stühlen, seit 2.26.0 Dusche und Badewanne, seit 2.27.0 Kühlschrank, seit 2.28.0 Stuhl, seit 2.37.0 Fernseher und Pflanze
+export const FURNITURE = ["sofa", "sofal", "table", "bed", "dresser", "wardrobe", "sideboard", "desk", "kitchen", "toilet", "basin", "dining", "shower", "bathtub", "fridge", "chair", "tv", "plant", "shelf", "island"]; // seit 2.24.0 auch Sideboard, Pult, Küchenzeile, WC, Lavabo, seit 2.25.0 Esstisch mit sechs Stühlen, seit 2.26.0 Dusche und Badewanne, seit 2.27.0 Kühlschrank, seit 2.28.0 Stuhl, seit 2.37.0 Fernseher und Pflanze, seit 2.38.0 Gestell und Kücheninsel
 export const isFurniture = (k) => FURNITURE.includes(k);
 // Kategorien der Möbel (seit 2.30.0, Entscheid des Nutzers 2026-12-17: "dann haben wir etwas Ordnung"): im Fenster eine Reiterleiste über den Möbeln.
 // Jedes Möbel steht in genau einer Kategorie (Test Teil 1j)
 // Eigene Höhe (2.31.0, Wunsch des Nutzers 2026-12-17: "Bei Schrank, Kommode, Sideboard, Kühlschrank möchte ich die Höhe definieren können"): ein sechster
 // Wert in `ops`, cm in PIECE_H (plans.MODEL_FURN_H_KINDS, Nachbau gleich). Ohne ihn die Standardhöhe FURN_H_DEF; nie über die Decke
-export const FURN_H = ["wardrobe", "dresser", "sideboard", "fridge"];
-export const FURN_H_DEF = { wardrobe: 210, dresser: 87, sideboard: 77, fridge: 185 };
-export const FURN_CATS = { living: ["sofa", "sofal", "table", "dining", "chair", "sideboard", "desk", "tv", "plant"], sleeping: ["bed", "dresser", "wardrobe"], kitchen: ["kitchen", "fridge"], bath: ["toilet", "basin", "shower", "bathtub"] };
+export const FURN_H = ["wardrobe", "dresser", "sideboard", "fridge", "shelf"];
+export const FURN_H_DEF = { wardrobe: 210, dresser: 87, sideboard: 77, fridge: 185, shelf: 180 };
+export const FURN_CATS = { living: ["sofa", "sofal", "table", "dining", "chair", "sideboard", "desk", "tv", "plant"], sleeping: ["bed", "dresser", "wardrobe", "shelf"], kitchen: ["kitchen", "island", "fridge"], bath: ["toilet", "basin", "shower", "bathtub"] };
 export const furnCat = (kind) => Object.keys(FURN_CATS).find((c) => FURN_CATS[c].includes(kind)) || "living";
-export const FURN_SIZE = { sofa: [2.0, 0.9], sofal: [2.6, 1.6], table: [1.6, 0.9], bed: [1.6, 2.0], dresser: [1.2, 0.5], wardrobe: [2.0, 0.6], sideboard: [1.8, 0.45], desk: [1.4, 0.7], kitchen: [2.4, 0.6], toilet: [0.4, 0.65], basin: [0.6, 0.45], dining: [1.8, 1.8], shower: [0.9, 0.9], bathtub: [1.7, 0.75], fridge: [0.6, 0.65], chair: [0.45, 0.5], tv: [1.6, 0.45], plant: [0.5, 0.5] };
+export const FURN_SIZE = { sofa: [2.0, 0.9], sofal: [2.6, 1.6], table: [1.6, 0.9], bed: [1.6, 2.0], dresser: [1.2, 0.5], wardrobe: [2.0, 0.6], sideboard: [1.8, 0.45], desk: [1.4, 0.7], kitchen: [2.4, 0.6], toilet: [0.4, 0.65], basin: [0.6, 0.45], dining: [1.8, 1.8], shower: [0.9, 0.9], bathtub: [1.7, 0.75], fridge: [0.6, 0.65], chair: [0.45, 0.5], tv: [1.6, 0.45], plant: [0.5, 0.5], shelf: [1.7, 0.5], island: [1.8, 0.9] };
 // Frei im Raum: schneidet keine Wand, verschiebt sich in beide Richtungen
 export const isFree = (k) => isStair(k) || isFurniture(k);
 // Geländer der Treppe (2.32.0, Wunsch des Nutzers 2026-12-18: "kein Geländer, Glas, ein normales und Mauer", "auf welchen Seiten"): ein ganzer Wert an
@@ -84,6 +84,7 @@ const CERAMIC_TOP = "rgb(250, 251, 252)";
 // werfen sie keinen eigenen Schatten, dafür liefert jedes Möbel einen weichen Schatten (Art "shadow")
 export const MATS = {
   oak: ["rgb(208, 168, 116)", "rgb(224, 190, 140)"], // Eiche
+  pine: ["rgb(226, 200, 152)", "rgb(240, 218, 174)"], // Kiefer, unbehandelt (Gestell, 2.38.0): heller und gelber als Eiche
   walnut: ["rgb(112, 80, 56)", "rgb(132, 96, 68)"], // Nussbaum (Füsse, Beine)
   white: ["rgb(234, 234, 230)", "rgb(246, 246, 243)"], // Korpus in weissem Lack
   front: ["rgb(246, 245, 241)", "rgb(252, 251, 248)"], // Fronten, heller als der Korpus
@@ -1319,6 +1320,23 @@ function pointIn(nb, old) {
   return [Math.round(p[0]), Math.round(p[1])];
 }
 
+// Möbel oder Treppe duplizieren (2.38.0, Wunsch des Nutzers 2026-12-21: "in genau der gleichen Grösse"): ein neuer Eintrag in `ops` mit allem, was
+// am Eintrag hängt (Art, eigene Höhe, Geländer), am Rechteck `box` (gleich gross wie das Original, das Fenster wählt den Platz daneben), und
+// derselbe Wert in `flips` (Richtung, Seite, Liege des L-Sofas) an der Mitte der Kopie. Die Kopie darf das Original nicht überdecken: ein Punkt
+// in `flips` gehört sonst womöglich dem falschen. Ergebnis { ops, flips, k } (k = Stelle in `ops`) oder null
+export function copyOp(fix, model, i, box, H = Infinity) {
+  const op = model?.openings?.[i];
+  const src = op && Number.isInteger(op.manual) ? arr(fix.ops)[op.manual] : null;
+  if (!Array.isArray(src) || !isFree(op.kind)) return null;
+  const [x0, y0, x1, y1] = box.map(Math.round);
+  if (x1 - x0 < OP_MIN || y1 - y0 < OP_MIN || x0 < 0 || y0 < 0 || x1 > 1000 || y1 > H) return null;
+  if (x0 < op.x1 + 2.5 && op.x0 - 2.5 < x1 && y0 < op.y1 + 2.5 && op.y0 - 2.5 < y1) return null;
+  const ops = [...arr(fix.ops), [x0, y0, x1, y1, ...src.slice(4)]];
+  const n = op.flip || 0;
+  const flips = n ? [...arr(fix.flips), [Math.round((x0 + x1) / 2), Math.round((y0 + y1) / 2), n]] : arr(fix.flips).slice();
+  return { ops, flips, k: ops.length - 1 };
+}
+
 // Öffnung von Hand setzen (ganze Zahlen im Bild), ihre Art ändern, sie entfernen
 export function addOp(ops, x0, y0, x1, y1, kind) {
   return [...arr(ops), [Math.round(Math.min(x0, x1)), Math.round(Math.min(y0, y1)), Math.round(Math.max(x0, x1)), Math.round(Math.max(y0, y1)), OP_KINDS.includes(kind) ? kind : "door"]];
@@ -1710,7 +1728,9 @@ export function diningParts(a0, a1, c0, c1, m) {
 // Kopfende (Anfang `u` aus hingeOf) entlang der Länge, q von hinten (Rücken, Wand) nach vorn (`n`), Höhen in Metern über m(). Küche und Esstisch rechnen
 // in der Länge wie ihre Karte vom Anfang des Rechtecks (diningParts). Jedes Teil bleibt im Rechteck des Möbels und unter der Decke; zuerst kommt ein weicher Schatten
 // (Art "shadow", nur im Boden gemalt, nie ein Quader)
-function furnitureBoxes(op, h) {
+// `base` (2.38.0, Wunsch des Nutzers 2026-12-21: "eine Pflanze auf ein Möbel stellen"): das Möbel steht so hoch (Planeinheiten), etwa die Pflanze auf
+// dem Sideboard; dann ohne eigenen Schatten auf dem Boden (das Möbel darunter wirft ihn)
+function furnitureBoxes(op, h, base = 0) {
   const m = (v) => v * h.u;
   const H = hingeOf(op);
   // Der Esstisch hat seine Stühle immer an den langen Kanten (seit 2.30.0, Entscheid des Nutzers 2026-12-17), unabhängig von der gespeicherten Richtung
@@ -1729,7 +1749,7 @@ function furnitureBoxes(op, h) {
   // Ein Teil: p0..p1 vom Kopfende, q0..q1 von hinten, z0..z1 in Planeinheiten; was über das Rechteck oder die Decke hinausragte, wird abgeschnitten
   const add = (p0, p1, q0, q1, z0, z1, kind) => {
     [p0, p1, q0, q1] = [Math.max(0, p0), Math.min(L, p1), Math.max(0, q0), Math.min(D, q1)];
-    [z0, z1] = [Math.max(0, z0), Math.min(ceil, z1)];
+    [z0, z1] = [Math.max(0, z0) + base, Math.min(ceil, z1 + base)];
     if (!(p1 - p0 > 1e-6 && q1 - q0 > 1e-6 && z1 - z0 > 1e-6)) return;
     const [x0, x1] = fwd ? [a0 + p0, a0 + p1] : [a1 - p1, a1 - p0];
     const [y0, y1] = front ? [c0 + q0, c0 + q1] : [c1 - q1, c1 - q0];
@@ -1776,7 +1796,7 @@ function furnitureBoxes(op, h) {
       }
     }
   };
-  out.push(horiz ? [op.x0 + L * 0.02, op.y0 + D * 0.02, op.x1 - L * 0.02, op.y1 - D * 0.02, 0, 0, "shadow"] : [op.x0 + D * 0.02, op.y0 + L * 0.02, op.x1 - D * 0.02, op.y1 - L * 0.02, 0, 0, "shadow"]);
+  if (!base) out.push(horiz ? [op.x0 + L * 0.02, op.y0 + D * 0.02, op.x1 - L * 0.02, op.y1 - D * 0.02, 0, 0, "shadow"] : [op.x0 + D * 0.02, op.y0 + L * 0.02, op.x1 - D * 0.02, op.y1 - L * 0.02, 0, 0, "shadow"]);
   switch (op.kind) {
     case "sofa": {
       // Füsse, Unterbau, Armlehnen, Rücken, Sitz- und Rückenkissen, zwei Zierkissen
@@ -1870,7 +1890,8 @@ function furnitureBoxes(op, h) {
       // längs und heller und dunkler, damit sie von allen Seiten buschig wirkt. Höhe mit der Grösse, nie über 1,9 m (der Schrank bleibt das Höchste)
       const S = Math.min(L, D), pc = L / 2, qc = D / 2;
       const ps = S * 0.62, ph = Math.min(m(0.42), S * 0.75), rim = Math.min(m(0.025), S * 0.05);
-      const H = Math.min(m(1.9), Math.max(ph * 1.6, Math.max(L, D) * 2.2));
+      // Auf einem Möbel (base) nie über die Decke: sie wird dann kleiner, der Topf bleibt
+      const H = Math.max(ph * 1.2, Math.min(m(1.9), ceil - base - m(0.03), Math.max(ph * 1.6, Math.max(L, D) * 2.2)));
       add(pc - ps / 2, pc + ps / 2, qc - ps / 2, qc + ps / 2, 0, ph - rim, "pot");
       add(pc - ps / 2 - rim, pc + ps / 2 + rim, qc - ps / 2 - rim, qc + ps / 2 + rim, ph - rim, ph, "pot");
       add(pc - ps / 2 + rim, pc + ps / 2 - rim, qc - ps / 2 + rim, qc + ps / 2 - rim, ph - rim * 2, ph + Math.min(m(0.008), rim * 0.4), "soil");
@@ -1911,6 +1932,39 @@ function furnitureBoxes(op, h) {
       // Schubladen etwa 25 cm hoch, eine bis sechs Reihen
       const n = Math.max(1, Math.min(4, Math.round(L / m(0.6)))), rows = Math.max(1, Math.min(6, Math.round((z1 - b) / m(0.25)))), rh = (z1 - b) / rows;
       for (let r = 0; r < rows; r += 1) fronts(0, L, n, b + r * rh, b + (r + 1) * rh);
+      break;
+    }
+    case "shelf": {
+      // Gestell (2.38.0, Wunsch des Nutzers 2026-12-21: "Kellergestell", Bild eines Holzregals): unbehandelte Kiefer, Felder von etwa 85 cm; an jedem
+      // Ende und zwischen den Feldern eine Leiter aus zwei Pfosten (vorn und hinten) mit Sprossen unter jedem Tablar, die Tablare liegen dazwischen.
+      // Füsse aus Stahl. Höhe wie beim Schrank (Standard 1,8 m, eigene Höhe möglich, nie über die Decke)
+      const hh = own ?? Math.min(top, m(1.8));
+      const s = Math.min(m(0.045), L / 8, D / 4), ft = m(0.015), bt = Math.min(m(0.022), hh / 40), rt = Math.min(m(0.028), hh / 30);
+      const bays = Math.max(1, Math.round(L / m(0.85)));
+      const posts = Array.from({ length: bays + 1 }, (_, k) => (k === 0 ? 0 : k === bays ? L - s : (k * L) / bays - s / 2));
+      const z0 = m(0.12), z1 = hh - bt, n = Math.max(3, Math.round((z1 - z0) / m(0.42)) + 1);
+      const levels = Array.from({ length: n }, (_, k) => z0 + ((z1 - z0) * k) / (n - 1));
+      for (const p of posts) {
+        for (const q of [0, D - s]) {
+          add(p + s * 0.15, p + s * 0.85, q + s * 0.15, q + s * 0.85, 0, ft, "steel");
+          add(p, p + s, q, q + s, ft, hh, "pine");
+        }
+        for (const z of levels) add(p + s * 0.2, p + s * 0.8, s, D - s, z - rt, z, "pine");
+      }
+      for (let k = 0; k < bays; k += 1) {
+        const p0 = posts[k] + s, p1 = posts[k + 1];
+        for (const z of levels) add(p0, p1, m(0.008), D - m(0.008), z, z + bt, "pine");
+      }
+      break;
+    }
+    case "island": {
+      // Kücheninsel (2.38.0, Wunsch des Nutzers 2026-12-21: "eine Erweiterung ohne Spülbecken und Herd"): wie die Küchenzeile Sockel, Unterschränke mit
+      // Fronten und die Arbeitsplatte aus Stein, ohne Spüle, Kochfeld und Oberschränke; die Platte steht hinten etwas über (Sitzplatz)
+      const over = Math.min(m(0.25), D * 0.28);
+      add(0, L, over + m(0.02), D - m(0.06), 0, m(0.1), "black");
+      add(0, L, over, D - m(0.02), m(0.1), m(0.86), "white");
+      fronts(0, L, Math.max(1, Math.round(L / m(0.6))), m(0.1), m(0.86));
+      add(0, L, 0, D, m(0.86), m(0.9), "stone");
       break;
     }
     case "wardrobe": {
@@ -2124,10 +2178,27 @@ export function boxes(model, wallCm = WALL_H_DEFAULT, o = M3, extra = {}) {
     const shown = list.filter((x) => !x.hidden);
     return shown.length ? Math.max(...shown.map(pieceH)) : 0;
   };
+  // Möbel einmal bauen; eine Pflanze steht auf dem Möbel unter ihrer Mitte (2.38.0): auf der obersten Fläche dort (Deckplatte, Sitz, Tischblatt),
+  // ohne Möbel darunter auf dem Boden. Nie auf einer anderen Pflanze
+  const fb = new Map();
+  const furnOf = (j) => {
+    if (!fb.has(j)) fb.set(j, furnitureBoxes(model.openings[j], h));
+    return fb.get(j);
+  };
+  const standOn = (op, i) => {
+    const cx = (op.x0 + op.x1) / 2, cy = (op.y0 + op.y1) / 2;
+    let z = 0;
+    model.openings.forEach((o, j) => {
+      if (j === i || o.kind === "plant" || !isFurniture(o.kind) || !inBox(o, cx, cy, 0)) return;
+      for (const b of furnOf(j)) if (b[6] !== "shadow" && cx >= b[0] && cx <= b[2] && cy >= b[1] && cy <= b[3]) z = Math.max(z, b[5]);
+    });
+    return z;
+  };
   model.openings.forEach((op, i) => {
     if (op.kind === NONE) return; // entfernt: weder Wand noch Sturz
     if (isStair(op.kind)) { out.push(...stairBoxes(op, h)); return; }
-    if (isFurniture(op.kind)) { out.push(...furnitureBoxes(op, h)); return; }
+    if (op.kind === "plant") { out.push(...furnitureBoxes(op, h, standOn(op, i))); return; }
+    if (isFurniture(op.kind)) { out.push(...furnOf(i)); return; }
     const r = fat(op);
     const top = wallTop(op);
     if (top <= 0) return;

@@ -2995,6 +2995,13 @@ svg .ag-dl-i { background: none; }
 /* 1.155.0 (Wunsch des Nutzers 2026-12-05): Schloss und Stift wie jeder runde Knopf, 44 px, Abstand 10 px (Handy 14 px) */
 .ag-pl-headbtns { gap: 10px; }
 .ag-pl-headbtns .ag-iconbtn { width: 44px; height: 44px; }
+/* Schloss am Computer (2.38.0): klebt beim Scrollen unter dem festen Kopf (wie "Jetzt aktiv") und gleitet mit; die Schiene hat keine Höhe, der Kopf hält
+   den Platz frei (.ag-pl-lockspace) */
+.ag-pl-lockrail { position: sticky; top: calc(var(--ag-th-top, 0px) + 12px); z-index: 7; height: 0; margin-bottom: -14px; display: flex; justify-content: flex-end; align-items: flex-start; pointer-events: none; }
+.ag-pl-lockrail > .ag-pl-headbtns { align-self: flex-start; pointer-events: auto; border-radius: 50%; box-shadow: 0 2px 10px rgba(0, 0, 0, 0.14); }
+.ag-pl-lockrail .ag-pl-lock { background: var(--ag-card); }
+.ag-pl-lockrail .ag-pl-lock.on { background: color-mix(in srgb, var(--ag-primary) 14%, var(--ag-card)); }
+.ag-pl-lockspace { flex: none; width: 44px; height: 44px; margin-left: auto; }
 :host([narrow]) .ag-pl-ed .ag-wf-btns, :host([narrow]) .ag-pl-headbtns, :host([narrow]) #ag-plfloors .ag-wf-btns { width: auto; margin-top: 0; gap: 8px; flex: none; }
 .ag-pl-note > .ag-btn { flex: none; margin-left: auto; }
 :host([narrow]) .ag-pl-note:has(> .ag-btn) { flex-wrap: wrap; }
@@ -3203,6 +3210,17 @@ dialog.ag-dlg#ag-plmark { width: min(560px, calc(100vw - 24px)); }
 .ag-p3-btns > .ag-btn > svg { flex: none; }
 .ag-p3-btns > .ag-btn.on { border-color: var(--ag-primary); color: var(--ag-primary); }
 .ag-p3-danger { color: var(--ag-error); }
+/* Menü der rechten Maustaste im Fenster "3D-Modell bearbeiten" (2.38.0, nur am Computer): dieselben Aktionen wie die Knöpfe der Auswahl */
+.ag-p3-ctx { position: fixed; left: 0; top: 0; z-index: 20; visibility: hidden; min-width: 190px; padding: 6px; display: grid; gap: 2px; border-radius: 12px;
+  background: var(--ag-card); border: 1px solid var(--ag-divider); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.22); }
+.ag-p3-ctx.on { visibility: visible; }
+.ag-p3-ctxitem { display: flex; align-items: center; gap: 10px; min-height: 38px; padding: 0 12px; border: 0; border-radius: 8px; background: none; color: var(--ag-text);
+  font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
+.ag-p3-ctxitem:hover, .ag-p3-ctxitem:focus-visible { background: var(--ag-primary-soft); outline: none; }
+.ag-p3-ctxitem.ag-p3-danger { color: var(--ag-error); }
+.ag-p3-ctxitem.ag-p3-danger:hover, .ag-p3-ctxitem.ag-p3-danger:focus-visible { background: color-mix(in srgb, var(--ag-error) 12%, transparent); }
+.ag-p3-map:focus { outline: none; }
+.ag-p3-map:focus-visible { outline: 2px solid var(--ag-primary); outline-offset: -2px; }
 .ag-p3-none { margin: 0; }
 .ag-p3-pane { display: grid; grid-template-columns: 1fr 1fr; margin-top: 10px; }
 .ag-p3-tbar { flex: none; display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; padding: 6px 10px; border-top: 1px solid var(--ag-divider); background: var(--ag-card); }

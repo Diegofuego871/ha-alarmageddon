@@ -15,17 +15,22 @@ const HOLD_MS = 450; // so lange gedrückt halten, dann markiert Ziehen in jedem
 const SNAP_PX = 12; // Enden einer neuen Wand rasten so nah an Wänden ein (Bildschirmpunkte, bei jedem Zoom gleich)
 const AXIS_DEG = 6; // eine fast gerade Wand wird genau waagrecht oder senkrecht
 const HIT_PX = 10; // Toleranz beim Antippen (Bildschirmpunkte)
+// Pfeiltasten (2.38.0, Wunsch des Nutzers 2026-12-21: "in den kleinst möglichen Schritten"): ein Schritt ist eine Planeinheit (die Lage ist eine ganze
+// Zahl, feiner geht es nicht), mit Umschalt NUDGE_BIG; Schritte kurz hintereinander am selben Teil sind ein Schritt für "Rückgängig"
+const NUDGE_BIG = 10;
+const NUDGE_MERGE_MS = 1200;
+const DUP_GAP_M = 0.1; // Abstand der Kopie beim Duplizieren (Meter)
 const MARK_PX = 14;
 const ZOOM = [1, 10];
 const LIMIT = 200; // wie MAX_PLAN_MODEL_FIXES auf dem Server (je Liste)
-const KIND_ICON = { door: "door", window: "window", pass: "doorOpen", wall: "cube", slide: "flowSide", garage: "garage", none: "eyeOff", block: "block", stair: "stairs", stairup: "stairs", stairdown: "stairs", balcony: "doorGlass", windowfull: "windowFull", sofa: "sofa", sofal: "sofal", table: "table", bed: "bed", dresser: "dresser", wardrobe: "wardrobe", sideboard: "sideboard", desk: "desk", kitchen: "kitchen", toilet: "toilet", basin: "basin", dining: "dining", shower: "shower", bathtub: "bathtub", fridge: "fridge", chair: "chair", tv: "tv", plant: "plant" };
+const KIND_ICON = { door: "door", window: "window", pass: "doorOpen", wall: "cube", slide: "flowSide", garage: "garage", none: "eyeOff", block: "block", stair: "stairs", stairup: "stairs", stairdown: "stairs", balcony: "doorGlass", windowfull: "windowFull", sofa: "sofa", sofal: "sofal", table: "table", bed: "bed", dresser: "dresser", wardrobe: "wardrobe", sideboard: "sideboard", desk: "desk", kitchen: "kitchen", toilet: "toilet", basin: "basin", dining: "dining", shower: "shower", bathtub: "bathtub", fridge: "fridge", chair: "chair", tv: "tv", plant: "plant", shelf: "shelf", island: "island" };
 // Farben der Öffnungen auf der Karte. Türen braun wie Holz (seit 2.16.0, Wunsch des Nutzers 2026-12-14: das frühere Grün war bei der Akzentfarbe
 // Grün nicht von den Wänden zu unterscheiden, die in der Akzentfarbe stehen); Braun kommt in keiner Akzentfarbe vor (common.js ACCENTS)
 // Symbole der Kategorien der Möbel (2.30.0)
 const CAT_ICON = { living: "sofa", sleeping: "bed", kitchen: "kitchen", bath: "bathtub" };
 export const MAP_COL = { door: "#9a5b2c", window: "#0097b2", pass: "#8a5cd6", slide: "#a1887f", garage: "#b26a00", block: "#e8c98f", stair: "#546e7a", fabric: "#8e9ab0", ceramic: "#f4f6f8", balcony: "#00796b", windowfull: "#0097b2", leaf: "#6a9a52" }; // Blätter der Pflanze (2.37.0) // Block: heller Holzton (2026-12-15); Treppe Schiefergrau (2.22.0); Stoff von Sofa und Bett (2.23.0)
 // Möbel auf der Karte (2.23.0): Holz oder Stoff, mit dunklerem Rand
-const FURN_FILL = { sofa: "fabric", sofal: "fabric", bed: "fabric", table: "block", dresser: "block", wardrobe: "block", sideboard: "block", desk: "block", kitchen: "block", toilet: "ceramic", basin: "ceramic", dining: "block", shower: "ceramic", bathtub: "ceramic", fridge: "ceramic", chair: "fabric", tv: "block", plant: "leaf" };
+const FURN_FILL = { sofa: "fabric", sofal: "fabric", bed: "fabric", table: "block", dresser: "block", wardrobe: "block", sideboard: "block", desk: "block", kitchen: "block", toilet: "ceramic", basin: "ceramic", dining: "block", shower: "ceramic", bathtub: "ceramic", fridge: "ceramic", chair: "fabric", tv: "block", plant: "leaf", shelf: "block", island: "block" };
 const FURN_EDGE = { fabric: "#56627a", block: "#7a5a36", ceramic: "#7d8899", leaf: "#3d6633" };
 // Symbole der Sensoren auf der Karte (2.22.0, Mockup karte-oeffnungen-v1, Variante B): Pfade im Raster 24 × 24, nur feste Werte
 const MARK_GLYPH = { door: "M7 3h10v18H7z M14 12h.5", window: "M5 4h14v16H5z M12 4v16 M5 12h14", lock: "M7 11h10v9H7z M9 11V8a3 3 0 0 1 6 0v3" };
@@ -161,6 +166,7 @@ export class Plan3dEditUi {
 
   // Eine Änderung am Entwurf: ein Schritt für "Rückgängig"; leere Listen und "thin" aus fallen weg (wie der Server)
   _edit(fn, render = true) {
+    this._nudged = null; // jede andere Änderung beendet eine Folge von Pfeiltasten
     const before = json(this.draft);
     fn(this.draft);
     this._tidy();
@@ -184,6 +190,7 @@ export class Plan3dEditUi {
     if (!from.length) return;
     to.push(json(this.draft));
     this.draft = JSON.parse(from.pop());
+    this._nudged = null;
     this.sel = null;
     this.linking = null;
     this.render();
@@ -287,6 +294,8 @@ export class Plan3dEditUi {
     const tbar = this.narrow ? `<div class="ag-p3-tbar" role="toolbar">${tools.map(([k, icon, label]) => `<button class="${toolOn(k) ? "on" : ""}" data-p3="tool" data-v="${k}" aria-pressed="${toolOn(k)}">${ic(icon, 22)}<span>${t(label === "p3ToolDraw" ? "p3ToolDrawShort" : label === "p3ToolOp" ? "p3ToolOpShort" : label)}</span></button>`).join("")}</div>` : "";
     const sideEl = dlg.querySelector("[data-p3-part=side]");
     const sideTop = sideEl?.scrollTop || 0, bodyTop = dlg.querySelector(".ag-dlg-body")?.scrollTop || 0;
+    // Hatte die Karte den Fokus (2.38.0: Pfeiltasten, Strg+D, Entf), behält sie ihn: das neue HTML nimmt sie kurz aus der Seite, der Fokus ginge verloren
+    const keepFocus = Boolean(this.cv) && this.host._root.activeElement === this.cv;
     this.host._setHtml(dlg, `<div class="ag-dlg-body ag-p3">${head}${this.narrow ? "" : `<div class="ag-pl-sub">${t("p3Sub")}</div>`}${body}</div>${tbar}<div class="ag-pl-foot ag-p3-foot" data-p3-part="foot">${this._footHtml()}</div>`);
     // Die Seitenleiste und der Inhalt behalten ihre Stelle (wie im Plan-Editor seit 2.2.1)
     const s2 = dlg.querySelector("[data-p3-part=side]");
@@ -294,6 +303,7 @@ export class Plan3dEditUi {
     const b2 = dlg.querySelector(".ag-dlg-body");
     if (b2 && bodyTop) b2.scrollTop = bodyTop;
     this._mount();
+    if (keepFocus && this.cv.isConnected && this.host._root.activeElement !== this.cv) this.cv.focus({ preventScroll: true });
   }
 
   // Zuschneiden am Handy: Anleitung und "Zurücksetzen" direkt unter der Karte, nie unterhalb des sichtbaren Bereichs (2.6.1)
@@ -520,7 +530,7 @@ export class Plan3dEditUi {
         ${["door", "slide", "garage", "window", "windowfull", "balcony", "pass"].includes(op.kind) ? `<div class="ag-p3-btns"><button class="ag-btn" data-p3="turn" data-v="90">${ic("rotateRight", 18)}${t("p3Turn90")}</button></div>` : ""}
         ${op.kind === "door" ? this._leafHtml(op, who.length > 0) : ""}
         ${stair ? `<div class="ag-p3-btns"><button class="ag-btn" data-p3="turn" data-v="90">${ic("rotateRight", 18)}${t("p3Turn90")}</button><button class="ag-btn" data-p3="flip" data-v="1">${ic("flowSide", 18)}${t("p3StairFlip")}</button></div>${this._railHtml(op)}` : ""}${drag}
-        ${manual ? `<div class="ag-p3-btns"><button class="ag-btn ag-p3-danger" data-p3="sel-del">${ic("trash", 18)}${t("p3Delete")}</button></div>` : ""}`;
+        ${manual ? `<div class="ag-p3-btns">${furn || stair ? `<button class="ag-btn" data-p3="dup">${ic("copy", 18)}${t("p3Duplicate")}</button>` : ""}<button class="ag-btn ag-p3-danger" data-p3="sel-del">${ic("trash", 18)}${t("p3Delete")}</button></div>` : ""}`;
     } else if (s.type === "mark") {
       const links = this._links(M);
       const manual = (this.draft.links || []).find((l) => l[0] === s.e);
@@ -568,7 +578,9 @@ export class Plan3dEditUi {
     if (!dlg) return;
     const label = { select: "p3ToolSelect", draw: "p3ToolDraw", erase: "p3ToolErase", crop: "p3ToolCrop" };
     const now = this.linking ? "p3InfoLink" : this.placing === "op" ? "p3ToolOp" : this.placing === "scale" ? "p3ScalePick" : label[this.tool] || "p3ToolSelect";
-    const how = chapter(this._t(now), `<div class="ag-card ag-p3-infocard"><p>${txt(this._t(this._hintKey()))}</p></div>`);
+    // Tasten und rechte Maustaste (2.38.0) nur am Computer und nur beim Auswählen
+    const keys = !this.narrow && this.tool === "select" && !this.linking && !this.placing ? `<p>${txt(this._t("p3HintKeys"))}</p>` : "";
+    const how = chapter(this._t(now), `<div class="ag-card ag-p3-infocard"><p>${txt(this._t(this._hintKey()))}</p>${keys}</div>`);
     this.host._setHtml(dlg, `<div class="ag-dlg-body ag-p3-legdlg">${iconTitle("info", "on", this._t("p3Info"))}${how}${this._legendHtml()}
       <div class="ag-dlg-btns"><button class="ag-btn primary" data-dlg-x>${ic("close", 18)}${esc(this._t("close"))}</button></div></div>`);
     if (!dlg.open) dlg.showModal();
@@ -646,6 +658,9 @@ export class Plan3dEditUi {
         this.cv.addEventListener("pointercancel", (e) => this._up(e, true));
         this.cv.addEventListener("wheel", (e) => this._wheel(e), { passive: false });
         this.cv.addEventListener("contextmenu", (e) => e.preventDefault());
+        // Fokus auf der Karte (2.38.0): die Tasten (Pfeile, Entf, Strg+D) kommen nur an, wenn der Fokus im Fenster liegt; ein Klick auf eine Zeichenfläche
+        // ohne tabindex gäbe ihn an die Seite ab
+        this.cv.tabIndex = 0;
       }
       slot.replaceWith(this.cv);
     }
@@ -1401,6 +1416,24 @@ export class Plan3dEditUi {
       g.setLineDash([4 * px, 3 * px]);
       line(a0 + L * 0.06, fq, a1 - L * 0.06, fq);
       g.setLineDash([]);
+    } else if (op.kind === "shelf") {
+      // Gestell (2.38.0): die Leitern an den Enden und zwischen den Feldern als Querstriche, die Pfosten als Quadrate, die Tablare dazwischen
+      const bays = Math.max(1, Math.round(L / (0.85 * u))), s = Math.min(0.045 * u, L / 8, D / 4);
+      g.lineWidth = 1 * px;
+      for (let k = 0; k <= bays; k += 1) {
+        const p = k === 0 ? a0 : k === bays ? a1 - s : a0 + (k * L) / bays - s / 2;
+        g.fillStyle = "#7a5a36";
+        g.fillRect(...rect(p, p + s, c0, c0 + s));
+        g.fillRect(...rect(p, p + s, c1 - s, c1));
+        line(p + s / 2, c0 + s, p + s / 2, c1 - s);
+      }
+    } else if (op.kind === "island") {
+      // Kücheninsel (2.38.0): Arbeitsplatte mit der Kante der Fronten und dem Überstand hinten
+      const fq = front ? c1 - D * 0.06 : c0 + D * 0.06, oq = front ? c0 + Math.min(0.25 * u, D * 0.28) : c1 - Math.min(0.25 * u, D * 0.28);
+      line(a0, fq, a1, fq);
+      g.setLineDash([4 * px, 3 * px]);
+      line(a0, oq, a1, oq);
+      g.setLineDash([]);
     } else if (op.kind === "kitchen") {
       // Arbeitsplatte mit Spüle und vier Kochstellen
       const fq = front ? c1 - D * 0.08 : c0 + D * 0.08;
@@ -1669,7 +1702,8 @@ export class Plan3dEditUi {
     const pt = this._toPlan(e);
     const pan = e.pointerType === "mouse" && e.button !== 0;
     this.boxMark = false;
-    this._g = { id: e.pointerId, x: e.clientX, y: e.clientY, pt, moved: false, cx: this.view.cx, cy: this.view.cy, shift: e.shiftKey, pan };
+    if (e.pointerType !== "touch") this.cv.focus({ preventScroll: true });
+    this._g = { id: e.pointerId, x: e.clientX, y: e.clientY, pt, moved: false, cx: this.view.cx, cy: this.view.cy, shift: e.shiftKey, pan, btn: e.button };
     if (pan) return;
     // Zuschneiden: an einem Griff ziehen, im Rahmen verschieben, ausserhalb einen neuen aufziehen
     if (this.tool === "crop") {
@@ -1911,7 +1945,11 @@ export class Plan3dEditUi {
       this._drawMap();
       return;
     }
-    if (g.pan) return;
+    if (g.pan) {
+      // Rechte Maustaste ohne Ziehen (2.38.0, nur am Computer): das Menü mit Duplizieren und Löschen; mit Ziehen verschiebt sie die Karte wie bisher
+      if (!g.moved && g.btn === 2 && e.pointerType === "mouse" && !this.narrow) this._ctxAt(e);
+      return;
+    }
     const pt = this._toPlan(e);
     if (g.hold) {
       const b = this.box;
@@ -2565,6 +2603,7 @@ export class Plan3dEditUi {
   onClick(el) {
     if (!this.active || !el.closest("#ag-pl3d")) return false;
     const act = el.dataset.p3;
+    if (this._ctxEl) this._ctxClose(Boolean(el.closest(".ag-p3-ctx")));
     const M = this.model();
     const G = this.geo();
     const s = this.sel;
@@ -2670,6 +2709,27 @@ export class Plan3dEditUi {
           this._edit((m) => { m.hide = this.p3.toggleHide(m.hide, G, s.i, s.whole); });
         }
         return true;
+      case "dup": {
+        // Möbel oder Treppe duplizieren (2.38.0, Wunsch des Nutzers 2026-12-21): gleich gross, gleiche Richtung, Höhe und Geländer, direkt daneben;
+        // danach ist die Kopie gewählt (ziehen oder mit den Pfeiltasten an ihren Platz)
+        const op = s?.type === "opening" ? M?.openings[s.i] : null;
+        if (!op || !Number.isInteger(op.manual) || !this.p3.isFree(op.kind)) return true;
+        if ((this.draft.ops || []).length >= LIMIT || (op.flip && (this.draft.flips || []).length >= LIMIT)) {
+          this.host._toast(this._t("p3Limit", { n: LIMIT }));
+          return true;
+        }
+        const box = this._dupBox(M, op);
+        const res = box && this.p3.copyOp(this.draft, M, s.i, box, this.floor()?.h || 750);
+        if (!res) {
+          this.host._toast(this._t("p3DupNoRoom"));
+          return true;
+        }
+        this._edit((m) => { m.ops = res.ops; m.flips = res.flips; }, false);
+        const i = this.model()?.openings.findIndex((o) => o.manual === res.k) ?? -1;
+        this.sel = i >= 0 ? { type: "opening", i } : null;
+        this.render();
+        return true;
+      }
       case "sel-del":
         if (s?.type === "drawn") {
           this.sel = null;
@@ -2996,6 +3056,36 @@ export class Plan3dEditUi {
 
   onKeyDown(ev) {
     if (!this.active || !ev.target?.closest?.("#ag-pl3d")) return false;
+    // Offenes Menü der rechten Maustaste: Escape schliesst es (das Fenster bleibt), Pfeile wandern durch die Einträge
+    if (this._ctxEl) {
+      if (ev.key === "Escape") {
+        ev.preventDefault();
+        this._ctxClose(true);
+        return true;
+      }
+      if (ev.key === "ArrowDown" || ev.key === "ArrowUp") {
+        ev.preventDefault();
+        const items = [...this._ctxEl.querySelectorAll("button")];
+        const at = items.indexOf(this._ctxEl.querySelector("button:focus"));
+        items[(at + (ev.key === "ArrowDown" ? 1 : -1) + items.length) % items.length]?.focus({ preventScroll: true });
+        return true;
+      }
+    }
+    const typing = /input|textarea|select/i.test(ev.target.tagName);
+    // Pfeiltasten verschieben die Auswahl um eine Planeinheit, mit Umschalt um NUDGE_BIG (2.38.0)
+    const arrows = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+    if (arrows[ev.key] && !typing && !ev.altKey && !ev.ctrlKey && !ev.metaKey && !this.drawing && !this.placing && !this.linking && !this._g) {
+      const k = ev.shiftKey ? NUDGE_BIG : 1;
+      if (this._nudge(arrows[ev.key][0] * k, arrows[ev.key][1] * k)) {
+        ev.preventDefault();
+        return true;
+      }
+    }
+    // Strg+D (am Mac Befehl+D): duplizieren wie der Knopf
+    if ((ev.ctrlKey || ev.metaKey) && !ev.altKey && !ev.shiftKey && ev.key.toLowerCase() === "d" && !typing && this.dlg?.querySelector('[data-p3-part="side"] [data-p3="dup"]')) {
+      ev.preventDefault();
+      return this._key("dup");
+    }
     if (ev.key === "Escape" && (this.drawing || this.box || this.linking || this.placing || this.scaleDraft)) {
       ev.preventDefault();
       this.placing = null;
@@ -3013,6 +3103,117 @@ export class Plan3dEditUi {
       if (s?.type === "piece" || s?.type === "multi") return this._key("sel-hide");
     }
     return false;
+  }
+
+  // Auswahl um dx, dy Planeinheiten verschieben (2.38.0): eine Öffnung, Treppe oder ein Möbel wie beim Ziehen in der Mitte (eine Öffnung in der Wand nur
+  // entlang, sie rastet quer wieder ein), eine gezeichnete Wand als Ganzes; nie aus dem Plan. Rückgabe: war die Taste für die Auswahl (auch am Rand)
+  _nudge(dx, dy) {
+    const M = this.model();
+    const s = this.sel;
+    if (!M || !s) return false;
+    const H = this.floor()?.h || 750;
+    let key = null, fn = null, res = null;
+    if (s.type === "opening") {
+      const op = M.openings[s.i];
+      if (!op || !this.p3.OP_KINDS.includes(op.kind) || !this._opFits(op)) return false;
+      const b0 = [op.x0, op.y0, op.x1, op.y1];
+      const box = this._opBox({ M0: M, i: s.i, grip: { type: "move" }, b0, pt0: [0, 0] }, [dx, dy]);
+      if (!box || box.every((v, j) => v === b0[j])) return true;
+      res = this.p3.reshapeOp(this.draft, M, s.i, box, H);
+      if (!res) return true;
+      key = Number.isInteger(op.manual) ? `op:${op.manual}` : null;
+      fn = (m) => { m.kinds = res.kinds; m.ops = res.ops; m.flips = res.flips; m.links = res.links; };
+    } else if (s.type === "drawn") {
+      const w = this.draft.walls?.[s.i];
+      if (!w) return false;
+      const mx = clamp(dx, -Math.min(w[0], w[2]), 1000 - Math.max(w[0], w[2]));
+      const my = clamp(dy, -Math.min(w[1], w[3]), H - Math.max(w[1], w[3]));
+      if (!mx && !my) return true;
+      key = `wall:${s.i}`;
+      fn = (m) => { m.walls = m.walls.map((q, i) => (i === s.i ? [q[0] + mx, q[1] + my, q[2] + mx, q[3] + my, ...q.slice(4)] : q)); };
+    } else return false;
+    const now = performance.now();
+    if (key && this._nudged?.key === key && now - this._nudged.t < NUDGE_MERGE_MS && this.undo.length) {
+      fn(this.draft);
+      this._tidy();
+      this.redo = [];
+    } else this._edit(fn, false);
+    if (res) {
+      // Eine erkannte Öffnung wird beim ersten Schritt eine gesetzte (reshapeOp): die Auswahl folgt ihr
+      const i = this.model()?.openings.findIndex((o) => o.manual === res.k) ?? -1;
+      this.sel = i >= 0 ? { type: "opening", i } : null;
+      key = `op:${res.k}`;
+    }
+    this._nudged = { key, t: now };
+    this.render();
+    return true;
+  }
+
+  // Platz der Kopie beim Duplizieren (2.38.0): direkt daneben mit DUP_GAP_M Abstand, zuerst in Richtung der längeren Seite (Stühle, Schränke und
+  // Küchenteile reihen sich so), dann quer, dann auf der anderen Seite; nie über eine andere Öffnung oder ein Möbel, wenn es anders geht; null ohne Platz
+  _dupBox(M, op) {
+    const H = this.floor()?.h || 750;
+    const w = op.x1 - op.x0, d = op.y1 - op.y0;
+    const gap = Math.max(4, Math.round(DUP_GAP_M / (M.mpu || 0.015)));
+    const right = [op.x1 + gap, op.y0], below = [op.x0, op.y1 + gap], left = [op.x0 - gap - w, op.y0], above = [op.x0, op.y0 - gap - d];
+    const cands = (w >= d ? [right, left, below, above] : [below, above, right, left])
+      .map(([x, y]) => [x, y, x + w, y + d])
+      .filter((b) => b[0] >= 0 && b[1] >= 0 && b[2] <= 1000 && b[3] <= H);
+    const free = (b) => !M.openings.some((o) => o !== op && o.kind !== this.p3.NONE && b[0] < o.x1 && o.x0 < b[2] && b[1] < o.y1 && o.y0 < b[3]);
+    return cands.find(free) || cands[0] || null;
+  }
+
+  // Menü der rechten Maustaste (2.38.0, Wunsch des Nutzers 2026-12-21: "zusätzlich zu den Buttons, nur Desktop"): wählt, was unter dem Zeiger liegt
+  // (die Auswahl bleibt, wenn es schon gewählt ist; ein Stück wird nie zum ganzen Zug), und zeigt genau die Knöpfe Duplizieren, Löschen und Entfernen
+  // der Karte "Auswahl" als Einträge; ein Eintrag löst denselben Knopf aus. Nur im Werkzeug "Auswählen"
+  _ctxAt(e) {
+    if (this.tool !== "select" || this.linking || this.placing || this.drawing) return;
+    const M = this.model();
+    if (!M) return;
+    const pt = this._toPlan(e);
+    const hit = this.p3.pickAt(M, pt[0], pt[1], HIT_PX / this._xf().s);
+    if (!hit) return;
+    const cur = this.sel;
+    if (!(cur && cur.type === hit.type && cur.i === hit.index)) {
+      this.sel = hit.type === "piece" ? { type: "piece", i: hit.index, whole: false } : { type: hit.type, i: hit.index };
+      this.render();
+      this._lookAtSel();
+    }
+    const acts = ["dup", "sel-del", "sel-hide"].map((a) => this.dlg?.querySelector(`[data-p3-part="side"] [data-p3="${a}"]`)).filter(Boolean);
+    if (acts.length) this._ctxOpen(e.clientX, e.clientY, acts);
+  }
+
+  _ctxOpen(x, y, acts) {
+    this._ctxClose();
+    const el = document.createElement("div");
+    el.className = "ag-p3-ctx";
+    el.setAttribute("role", "menu");
+    // Einträge aus den Knöpfen der Auswahl (dasselbe Symbol, derselbe Text, die rote Farbe beim Löschen); nie eigener Text
+    el.innerHTML = acts.map((b) => `<button type="button" role="menuitem" class="ag-p3-ctxitem${b.classList.contains("ag-p3-danger") ? " ag-p3-danger" : ""}" data-p3="${esc(b.dataset.p3)}">${b.innerHTML}</button>`).join("");
+    el.addEventListener("contextmenu", (ev) => ev.preventDefault());
+    this.dlg.appendChild(el);
+    const r = el.getBoundingClientRect();
+    el.style.left = `${Math.round(clamp(x, 8, Math.max(8, innerWidth - r.width - 8)))}px`;
+    el.style.top = `${Math.round(clamp(y, 8, Math.max(8, innerHeight - r.height - 8)))}px`;
+    el.classList.add("on");
+    this._ctxEl = el;
+    // Ein Klick oder Tipp irgendwo anders im Fenster schliesst es (auch eine neue rechte Maustaste: sie öffnet beim Loslassen ein neues)
+    this._ctxOff = (ev) => { if (!el.contains(ev.target)) this._ctxClose(); };
+    this.dlg.addEventListener("pointerdown", this._ctxOff, true);
+    this.dlg.addEventListener("close", this._ctxOff);
+    el.querySelector("button")?.focus({ preventScroll: true });
+  }
+
+  // refocus: der Fokus geht zurück auf die Karte (nach Escape oder einem Eintrag), damit die Pfeiltasten gleich weiter wirken
+  _ctxClose(refocus = false) {
+    const el = this._ctxEl;
+    if (!el) return;
+    this._ctxEl = null;
+    el.remove();
+    this.dlg?.removeEventListener("pointerdown", this._ctxOff, true);
+    this.dlg?.removeEventListener("close", this._ctxOff);
+    this._ctxOff = null;
+    if (refocus && this.dlg?.open) this.cv?.focus({ preventScroll: true });
   }
 
   _key(act) {

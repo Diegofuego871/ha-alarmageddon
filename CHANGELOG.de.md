@@ -7,6 +7,20 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [2.38.0] - 2026-12-21
+
+### Hinzugefügt
+
+- **3D-Modell: Möbel duplizieren** (Wunsch des Nutzers: "in genau der gleichen Grösse"): an einem gewählten Möbel oder einer Treppe steht "Duplizieren" neben "Löschen". Die Kopie hat dieselbe Grösse, Richtung, eigene Höhe und dasselbe Geländer, steht direkt neben dem Original (zuerst entlang der längeren Seite) und ist gewählt, bereit zum Ziehen oder für die Pfeiltasten. Strg+D (am Mac Befehl+D) tut dasselbe.
+- **3D-Modell: Pfeiltasten** (Wunsch des Nutzers: "in den kleinst möglichen Schritten"): am Computer verschieben die Pfeiltasten die Auswahl (Möbel, Treppe, Öffnung, gezeichnete Wand) um eine Planeinheit, den kleinsten Schritt, den es gibt, mit Umschalt um zehn. Eine Folge von Tastendrücken ist ein Schritt für "Rückgängig". Ein Klick auf die Karte gibt ihr den Fokus der Tastatur, damit die Tasten (auch Entf) jetzt immer ankommen.
+- **3D-Modell: Menü der rechten Maustaste** (Wunsch des Nutzers: "zusätzlich zu den Buttons, nur Desktop"): die rechte Maustaste ohne Ziehen wählt das Teil darunter und öffnet ein kleines Menü mit denselben Aktionen wie die Knöpfe der Auswahl, "Duplizieren" und "Löschen" (bei einem Wandstück "Entfernen"). Escape oder ein Klick daneben schliesst es; mit gedrückter rechter Maustaste ziehen verschiebt die Karte wie bisher. Nicht am Handy.
+- **3D-Modell: eine Pflanze kann auf einem Möbel stehen** (Wunsch des Nutzers): steht die Mitte einer Pflanze auf einem Möbel, steht sie auf dessen oberster Fläche (etwa auf dem Sideboard oder dem obersten Tablar des Gestells), ohne eigenen Schatten auf dem Boden, und wird nie höher als bis zur Decke. Auf der Karte liegt die Pflanze über dem Möbel.
+- **3D-Modell: Gestell und Kücheninsel** (Wünsche des Nutzers: "Kellergestell", "Insel ohne Spülbecken und Herd"): "Gestell" in der Kategorie "Schlafen", ein offenes Regal aus unbehandelter Kiefer mit Feldern von etwa 85 cm, Leitern mit Sprossen und Füssen aus Stahl, standardmässig 1,8 m hoch und mit eigener Höhe wie der Schrank. "Kücheninsel" in der Kategorie "Küche": Sockel, Unterschränke mit Fronten und die Arbeitsplatte aus Stein der Küchenzeile, ohne Spüle, Kochfeld und Oberschränke; die Platte steht hinten über.
+
+### Geändert
+
+- **Plan: das Schloss bleibt beim Scrollen sichtbar** (Wunsch des Nutzers: "fest kleben und runter rutschen"): am Computer klebt das Schloss des Plans oben auf der Höhe von "Jetzt aktiv" und gleitet mit, bis die Karte endet. Am Handy und in der Karte fürs Dashboard bleibt es im Kopf der Karte.
+
 ## [2.37.1] - 2026-12-20
 
 ### Behoben
@@ -4670,6 +4684,7 @@ Erste Vorabversion: der Kern der Alarmanlage mit Unterstützung für Apple HomeK
 - **Neustart:** Zustand, Verzögerungen und Alarm laufen nach einem Neustart oder beim Ändern der Optionen weiter. Eine Eingangsverzögerung, die während des Neustarts abgelaufen ist, wird zum Alarm. Ein Sensor, der aus "nicht verfügbar" als offen zurückkommt, löst nicht aus.
 - **Sprachen:** Englisch und Deutsch.
 
+[2.38.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.38.0
 [2.37.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.37.1
 [2.37.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.37.0
 [2.36.2]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.36.2

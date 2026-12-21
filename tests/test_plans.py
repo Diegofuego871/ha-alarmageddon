@@ -2216,10 +2216,22 @@ def test_the_l_shaped_sofa_of_2_32_is_a_free_piece_of_furniture() -> None:
 
 def test_tv_and_plant_of_2_37_are_free_pieces_of_furniture() -> None:
     """2.37.0 (Wunsch des Nutzers 2026-12-20: "Füge noch eine Pflanze und einen TV hinzu"): `tv` und `plant` sind Möbel wie `sofa`, ohne eigene Höhe."""
-    assert pl.MODEL_OP_KINDS[-2:] == ("tv", "plant")
+    assert {"tv", "plant"} <= set(pl.MODEL_OP_KINDS)
     model = {"on": True, "ops": [[100, 100, 260, 145, "tv"], [300, 100, 350, 150, "plant"]], "flips": [[180, 120, 2]]}
     assert pl.validate_floors([floor(model=model)], {})[0]["model"] == model
     for bad in ([100, 100, 260, 145, "tv", 120], [300, 100, 350, 150, "plant", 150], [300, 100, 350, 150, "Plant"], [300, 100, 350, 150, "tree"]):
+        with pytest.raises(pl.PlanError):
+            pl.validate_floors([floor(model={"on": True, "ops": [bad]})], {})
+
+
+def test_shelf_and_island_of_2_38_are_free_pieces_of_furniture() -> None:
+    """2.38.0 (Wünsche des Nutzers 2026-12-21: "Kellergestell", "Insel ohne Spülbecken und Herd"): `shelf` und `island` sind Möbel; das Gestell
+    trägt wie der Schrank eine eigene Höhe, die Insel nie."""
+    assert pl.MODEL_OP_KINDS[-2:] == ("shelf", "island")
+    assert "shelf" in pl.MODEL_FURN_H_KINDS and "island" not in pl.MODEL_FURN_H_KINDS
+    model = {"on": True, "ops": [[100, 100, 210, 135, "shelf", 120], [300, 100, 420, 160, "island"], [500, 100, 610, 135, "shelf"]]}
+    assert pl.validate_floors([floor(model=model)], {})[0]["model"] == model
+    for bad in ([300, 100, 420, 160, "island", 90], [100, 100, 210, 135, "shelf", 20], [100, 100, 210, 135, "Shelf"], [100, 100, 210, 135, "rack"]):
         with pytest.raises(pl.PlanError):
             pl.validate_floors([floor(model={"on": True, "ops": [bad]})], {})
 

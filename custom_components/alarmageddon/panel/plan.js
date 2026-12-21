@@ -1494,7 +1494,11 @@ export class PlanUi {
     if (!this._swOn()) this._warm3d(floor);
     const frameH = Number((d3 && !this._swOn() ? this._frame3d() : this._swFrameH(floor)).toFixed(2));
     // data-pv="card": ein Klick auf eine leere Stelle der Karte hebt die Auswahl eines Raums auf (Wunsch des Nutzers 2026-12-01)
-    const main = `<div class="ag-card ag-pl-card" data-pv="card"><div class="ag-pl-head ${this.unlocked ? "unl" : ""}"><div class="ag-pl-floors"><span class="ag-oav on" aria-hidden="true">${ic("layers", 20)}</span>${strip}</div><span class="ag-wf-btns ag-pl-headbtns">${lock}</span></div>
+    // Schloss am Computer (2.38.0, Wunsch des Nutzers 2026-12-21: "beim Scrollen fest kleben und runter rutschen"): in einer Schiene ohne Höhe als erstes
+    // Kind der Karte, klebrig unter dem festen Kopf wie "Jetzt aktiv"; es steht zuerst an seinem Platz oben rechts (der Kopf hält ihn frei) und gleitet
+    // beim Scrollen mit, bis die Karte endet. Am Handy und in der Karte fürs Dashboard bleibt es im Kopf
+    const rail = !narrow && !viewer;
+    const main = `<div class="ag-card ag-pl-card" data-pv="card">${rail ? `<div class="ag-pl-lockrail"><span class="ag-wf-btns ag-pl-headbtns">${lock}</span></div>` : ""}<div class="ag-pl-head ${this.unlocked ? "unl" : ""}"><div class="ag-pl-floors"><span class="ag-oav on" aria-hidden="true">${ic("layers", 20)}</span>${strip}</div>${rail ? `<span class="ag-pl-lockspace" aria-hidden="true"></span>` : `<span class="ag-wf-btns ag-pl-headbtns">${lock}</span>`}</div>
       <div class="ag-pl-viewbox ${this.unlocked ? "free" : ""}" style="--plh: ${frameH}"><div class="ag-pl-view ${this.unlocked ? "free" : ""} ${d3 ? "d3" : PlanUi.viewIsDefault(view) ? "" : "zoomed"} ${this._swOn() ? "swiping" : ""}" data-pv-view style="aspect-ratio: 1000 / ${frameH}">${this._swOn() ? this._swTrack(floor, model, view) : d3 ? stage3d : this.stageHtml(floor, { model, view })}${wait3d ? `<span class="ag-pl-load ag-pl-3dwait" aria-hidden="true">${ic("refresh", 22)}</span>` : ""}</div>${this._tipHtml(floor, model)}</div>${ctl}${ctl3d}${missing}${empty}${viewer && this.host.planLegend === false ? "" : this._legend()}</div>`;
     if (viewer) return main;
     return `<div class="ag-pl-grid">${main}<div class="ag-pl-side">${this._roomCard(floor, model)}${this._activeCard(rows, model)}</div></div>`;

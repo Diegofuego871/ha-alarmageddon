@@ -291,6 +291,29 @@ const kinds = (m) => m.openings.map((o) => o.kind).sort().join(",");
     const u = M.heights(M.applyFixes(g, {})).u, ptop = (w) => Math.max(...M.boxes(M.applyFixes(g, { ops: [[200, 200, 200 + w, 200 + w, "plant"]] })).filter((x) => !x[8] && M.isDecor(x[6]) && x[6] !== "frame" && x[0] >= 200 - 1e-6 && x[2] <= 200 + w + 1e-6 && x[1] >= 200 - 1e-6 && x[3] <= 200 + w + 1e-6).map((x) => x[5])) / u;
     check("Kern 2.37 Pflanze: sie wächst mit ihrer Grösse (0,5 m breit etwa 1,1 m hoch), nie über 1,9 m", Math.abs(ptop(0.5 * u) - 1.1) < 0.02 && ptop(2.5 * u) <= 1.9 + 1e-6 && ptop(0.9 * u) > ptop(0.5 * u), J([ptop(0.5 * u), ptop(0.9 * u), ptop(2.5 * u)]));
   }
+  // 2.38.0 (Wünsche des Nutzers 2026-12-21): Gestell ("Kellergestell") aus Kiefer, Kücheninsel ohne Spüle und Kochfeld, Pflanze auf einem Möbel, Duplizieren
+  {
+    const u = K.shelf.u, shelf = own(M.boxes(M.applyFixes(g, { ops: [[...b, "shelf"]] })));
+    const posts = shelf.filter((x) => x[6] === "pine" && x[5] - x[4] > u * 1.5), boards = shelf.filter((x) => x[6] === "pine" && x[5] - x[4] < u * 0.03 && x[5] - x[4] > u * 0.015);
+    check("Kern 2.38 Gestell: Pfosten aus Kiefer vorn und hinten an jedem Ende (je mit Fuss aus Stahl), Tablare in mindestens drei Höhen, Standardhöhe 1,8 m",
+      posts.length >= 4 && posts.length % 2 === 0 && K.shelf.n("steel") === posts.length && boards.length >= 3 && Math.abs(K.shelf.top / u - 1.8) < 0.01, J({ posts: posts.length, boards: boards.length, top: K.shelf.top / u }));
+    const isl = own(M.boxes(M.applyFixes(g, { ops: [[...b, "island"]] }))), st = isl.find((x) => x[6] === "stone"), body = isl.find((x) => x[6] === "white");
+    check("Kern 2.38 Kücheninsel: Sockel, Unterschränke mit Fronten und Griffen, Arbeitsplatte aus Stein, die hinten übersteht; keine Spüle, kein Kochfeld, keine Oberschränke",
+      K.island.n("stone") === 1 && K.island.n("white") === 1 && K.island.n("black") === 1 && K.island.n("front") >= 2 && K.island.n("steeldark") === 0 && K.island.top < u * 0.95
+      && (st[3] - st[1]) * (st[2] - st[0]) > (body[3] - body[1]) * (body[2] - body[0]) + 1e-6, J(isl));
+    // Pflanze auf einem Möbel: steht auf der obersten Fläche unter ihrer Mitte, ohne eigenen Schatten; daneben auf dem Boden
+    const sb = [200, 200, 200 + 1.8 * u, 200 + 0.45 * u], pl = (cx, under) => { const r = 0.12 * u; const bx = M.boxes(M.applyFixes(g, { ops: [[...sb, under], [cx - r, 205, cx + r, 205 + 2 * r, "plant"]] })).filter((x) => !x[8]);
+      const leaves = bx.filter((x) => ["pot", "soil", "leaf", "leafdark"].includes(x[6])); return { z0: Math.min(...leaves.map((x) => x[4])) / u, top: Math.max(...leaves.map((x) => x[5])) / u, shadows: bx.filter((x) => x[6] === "shadow").length, wall: M.heights(M.applyFixes(g, {})).wall / u }; };
+    const on = pl(sb[0] + 0.9 * u, "sideboard"), off = pl(sb[2] + 0.4 * u, "sideboard"), sh = pl(sb[0] + 0.4 * u, "shelf");
+    check("Kern 2.38 Pflanze auf einem Möbel: auf dem Sideboard steht sie auf seiner Platte (0,77 m) und wirft keinen eigenen Schatten; daneben auf dem Boden; auf dem Gestell auf dem obersten Tablar, nie über die Decke",
+      Math.abs(on.z0 - 0.765) < 0.005 && on.shadows === 1 && Math.abs(off.z0) < 1e-6 && off.shadows === 2 && Math.abs(sh.z0 - 1.8) < 0.005 && sh.top < sh.wall, J({ on, off, sh }));
+    // Duplizieren: derselbe Eintrag (Art, eigene Höhe) an einem anderen Ort, dasselbe Umdrehen; nie über dem Original
+    const fx = { ops: [[300, 300, 400, 340, "wardrobe", 150]], flips: [[350, 320, 3]] }, m0 = M.applyFixes(g, fx), i0 = m0.openings.findIndex((o) => o.manual === 0);
+    const cp = M.copyOp(fx, m0, i0, [420, 300, 520, 340], 1000), over = M.copyOp(fx, m0, i0, [380, 300, 480, 340], 1000), m1 = cp && M.applyFixes(g, { ...fx, ...cp });
+    const twin = m1 && m1.openings.find((o) => o.manual === 1), orig = m1 && m1.openings.find((o) => o.manual === 0);
+    check("Kern 2.38 Duplizieren: die Kopie trägt Art, eigene Höhe und Umdrehen des Originals, das Original bleibt; über dem Original oder ausserhalb des Plans nie",
+      cp && J(cp.ops[1]) === J([420, 300, 520, 340, "wardrobe", 150]) && twin.flip === 3 && orig.flip === 3 && twin.hcm === 150 && over === null && M.copyOp(fx, m0, i0, [950, 300, 1050, 340], 1000) === null, J({ cp, twin, orig }));
+  }
   check("Kern 2.23 Möbel: jedes bleibt unter der Decke, der Schrank ist das höchste", Object.values(kinds).every((v) => v.top < v.wallH) && M.FURNITURE.every((k) => kinds.wardrobe.top >= kinds[k].top), J(Object.fromEntries(Object.entries(K).map(([k, v]) => [k, v.top]))));
   // Jedes Teil bleibt im Rechteck des Möbels und zwischen Boden und Decke, in jeder Grösse, Richtung und Drehung; nie zwei Teile verschiedener Art in
   // derselben Fläche mit derselben Richtung (das Bild flimmerte dort)
@@ -2051,7 +2074,7 @@ for (const mobile of [false, true]) {
     check(`${tag}: Fenster: Kategorien Wohnen, Schlafen, Küche, Bad mit Symbol über den Möbeln, "Wohnen" gewählt`, J(cats.cats.map((c) => c[1])) === J(["Wohnen", "Schlafen", "Küche", "Bad"]) && cats.cats.every((c) => c[2]) && cats.on === "living" && cats.above, J(cats));
     const inCat = async (c) => { await s.tap(`#ag-pl3d [data-p3="fcat"][data-v="${c}"]`); return s.ev("return [...r.querySelectorAll('#ag-pl3d [data-seg=p3furn] [data-p3=place-kind]')].map((b)=>b.dataset.v)"); };
     const byCat = { sleeping: await inCat("sleeping"), kitchen: await inCat("kitchen"), bath: await inCat("bath") };
-    check(`${tag}: Fenster: jede Kategorie zeigt ihre Möbel (Schlafen: Bett, Kommode, Schrank; Küche: Küchenzeile, Kühlschrank; Bad: WC, Lavabo, Dusche, Badewanne)`, J(byCat) === J({ sleeping: ["bed", "dresser", "wardrobe"], kitchen: ["kitchen", "fridge"], bath: ["toilet", "basin", "shower", "bathtub"] }), J(byCat));
+    check(`${tag}: Fenster: jede Kategorie zeigt ihre Möbel (Schlafen: Bett, Kommode, Schrank, Gestell; Küche: Küchenzeile, Kücheninsel, Kühlschrank; Bad: WC, Lavabo, Dusche, Badewanne)`, J(byCat) === J({ sleeping: ["bed", "dresser", "wardrobe", "shelf"], kitchen: ["kitchen", "island", "fridge"], bath: ["toilet", "basin", "shower", "bathtub"] }), J(byCat));
     await inCat("living");
     await s.tap('[data-p3="place-kind"][data-v="sofa"]');
     const onTabs = await s.ev("return [...r.querySelectorAll('#ag-pl3d [data-p3=place-kind].on')].map((b)=>b.dataset.v)");
@@ -2089,7 +2112,7 @@ for (const mobile of [false, true]) {
     // Art wechseln über die Kategorie (2.30.0): "Schlafen" zeigt Bett, Kommode, Schrank; das Sofa bleibt, bis eine Art gewählt ist
     await s.tap('#ag-pl3d [data-p3="fcat"][data-v="sleeping"]');
     const sc = await s.ev("const p=r.host.plan3dEdit; return { kind: p.model().openings[p.sel.i].kind, tabs:[...r.querySelectorAll('#ag-pl3d [data-seg=p3kind] [data-p3=kind]')].map((b)=>b.dataset.v), on: r.querySelector('#ag-pl3d [data-seg=p3kind] .on')?.dataset.v || null }");
-    check(`${tag}: Fenster: am gewählten Möbel wechselt "Schlafen" nur die Liste, das Sofa bleibt (keine Kapsel)`, sc.kind === "sofa" && J(sc.tabs) === J(["bed", "dresser", "wardrobe"]) && sc.on === null, J(sc));
+    check(`${tag}: Fenster: am gewählten Möbel wechselt "Schlafen" nur die Liste, das Sofa bleibt (keine Kapsel)`, sc.kind === "sofa" && J(sc.tabs) === J(["bed", "dresser", "wardrobe", "shelf"]) && sc.on === null, J(sc));
     await s.tap('[data-p3="kind"][data-v="wardrobe"]');
     const f4 = await s.ev("const p=r.host.plan3dEdit; const M=p.model(); const o=M.openings[p.sel.i]; const b=p.p3.boxes(M, p.draft.h||p.p3.WALL_H_DEFAULT); const w=Math.max(...b.filter((x)=>!x[8] && p.p3.isDecor(x[6]) && x[6]!=='frame').map((x)=>x[5])); return { kind:o.kind, b:[o.x0,o.y0,o.x1,o.y1], top:w, wall:p.p3.heights(M, p.draft.h||p.p3.WALL_H_DEFAULT).wall }");
     check(`${tag}: Fenster: aus dem Sofa wird ein Schrank in derselben Grösse, in 3D unter der Decke`, f4.kind === "wardrobe" && J(f4.b) === J(f3.b) && f4.top < f4.wall && f4.top > f4.wall * 0.7, J(f4));
