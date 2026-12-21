@@ -7,6 +7,12 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.39.0] - 2026-12-21
+
+### Added
+
+- **3D model: TV set on the wall or on furniture** (wish of the user: "a TV, wall-mounted or on furniture"): "TV set" in the category "Living", the screen alone without the lowboard of "TV". Placed on a piece of furniture (its centre on it), it stands on its top on a foot and faces the same way as the furniture, also when that is flipped; elsewhere it hangs on the nearest wall on a bracket, the middle of the picture at 1.25 m, and faces into the room. The picture is 16 : 9 over almost the whole width and never reaches the ceiling. Like a plant it moves along with its furniture and never takes over the furniture's "Flip"; "Turn 90°" turns it, "Flip" is not needed.
+
 ## [2.38.0] - 2026-12-21
 
 ### Added
@@ -4685,6 +4691,7 @@ First pre-release: the alarm core with Apple HomeKit support. The graphical setu
 - **Restart:** state, delays and alarm continue after a restart or when the options change. An entry delay that ran out during the restart becomes an alarm. A sensor that comes back from "unavailable" as open does not trigger.
 - **Languages:** English and German.
 
+[2.39.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.39.0
 [2.38.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.38.0
 [2.37.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.37.1
 [2.37.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.37.0

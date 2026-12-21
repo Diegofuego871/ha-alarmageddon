@@ -23,14 +23,14 @@ const DUP_GAP_M = 0.1; // Abstand der Kopie beim Duplizieren (Meter)
 const MARK_PX = 14;
 const ZOOM = [1, 10];
 const LIMIT = 200; // wie MAX_PLAN_MODEL_FIXES auf dem Server (je Liste)
-const KIND_ICON = { door: "door", window: "window", pass: "doorOpen", wall: "cube", slide: "flowSide", garage: "garage", none: "eyeOff", block: "block", stair: "stairs", stairup: "stairs", stairdown: "stairs", balcony: "doorGlass", windowfull: "windowFull", sofa: "sofa", sofal: "sofal", table: "table", bed: "bed", dresser: "dresser", wardrobe: "wardrobe", sideboard: "sideboard", desk: "desk", kitchen: "kitchen", toilet: "toilet", basin: "basin", dining: "dining", shower: "shower", bathtub: "bathtub", fridge: "fridge", chair: "chair", tv: "tv", plant: "plant", shelf: "shelf", island: "island" };
+const KIND_ICON = { door: "door", window: "window", pass: "doorOpen", wall: "cube", slide: "flowSide", garage: "garage", none: "eyeOff", block: "block", stair: "stairs", stairup: "stairs", stairdown: "stairs", balcony: "doorGlass", windowfull: "windowFull", sofa: "sofa", sofal: "sofal", table: "table", bed: "bed", dresser: "dresser", wardrobe: "wardrobe", sideboard: "sideboard", desk: "desk", kitchen: "kitchen", toilet: "toilet", basin: "basin", dining: "dining", shower: "shower", bathtub: "bathtub", fridge: "fridge", chair: "chair", tv: "tv", plant: "plant", shelf: "shelf", island: "island", tvset: "tvset" };
 // Farben der Öffnungen auf der Karte. Türen braun wie Holz (seit 2.16.0, Wunsch des Nutzers 2026-12-14: das frühere Grün war bei der Akzentfarbe
 // Grün nicht von den Wänden zu unterscheiden, die in der Akzentfarbe stehen); Braun kommt in keiner Akzentfarbe vor (common.js ACCENTS)
 // Symbole der Kategorien der Möbel (2.30.0)
 const CAT_ICON = { living: "sofa", sleeping: "bed", kitchen: "kitchen", bath: "bathtub" };
 export const MAP_COL = { door: "#9a5b2c", window: "#0097b2", pass: "#8a5cd6", slide: "#a1887f", garage: "#b26a00", block: "#e8c98f", stair: "#546e7a", fabric: "#8e9ab0", ceramic: "#f4f6f8", balcony: "#00796b", windowfull: "#0097b2", leaf: "#6a9a52" }; // Blätter der Pflanze (2.37.0) // Block: heller Holzton (2026-12-15); Treppe Schiefergrau (2.22.0); Stoff von Sofa und Bett (2.23.0)
 // Möbel auf der Karte (2.23.0): Holz oder Stoff, mit dunklerem Rand
-const FURN_FILL = { sofa: "fabric", sofal: "fabric", bed: "fabric", table: "block", dresser: "block", wardrobe: "block", sideboard: "block", desk: "block", kitchen: "block", toilet: "ceramic", basin: "ceramic", dining: "block", shower: "ceramic", bathtub: "ceramic", fridge: "ceramic", chair: "fabric", tv: "block", plant: "leaf", shelf: "block", island: "block" };
+const FURN_FILL = { sofa: "fabric", sofal: "fabric", bed: "fabric", table: "block", dresser: "block", wardrobe: "block", sideboard: "block", desk: "block", kitchen: "block", toilet: "ceramic", basin: "ceramic", dining: "block", shower: "ceramic", bathtub: "ceramic", fridge: "ceramic", chair: "fabric", tv: "block", plant: "leaf", shelf: "block", island: "block", tvset: "block" };
 const FURN_EDGE = { fabric: "#56627a", block: "#7a5a36", ceramic: "#7d8899", leaf: "#3d6633" };
 // Symbole der Sensoren auf der Karte (2.22.0, Mockup karte-oeffnungen-v1, Variante B): Pfade im Raster 24 × 24, nur feste Werte
 const MARK_GLYPH = { door: "M7 3h10v18H7z M14 12h.5", window: "M5 4h14v16H5z M12 4v16 M5 12h14", lock: "M7 11h10v9H7z M9 11V8a3 3 0 0 1 6 0v3" };
@@ -524,7 +524,7 @@ export class Plan3dEditUi {
       // Möbel (2.23.0): Art unter den Möbeln, drehen um 90° oder 180°, löschen
       const fcat = furn ? this._furnCat(`sel:${s.i}`, op.kind) : "living";
       const furnTabs = `${this._catBar(fcat)}<div class="ag-seg small ag-pl-stack ag-p3-kinds" role="tablist" data-seg="p3kind" data-seg-rows>${this.p3.FURN_CATS[fcat].map((k) => `<button role="tab" data-p3="kind" data-v="${k}" class="${op.kind === k ? "on" : ""}" aria-selected="${op.kind === k}">${ic(KIND_ICON[k], 18)}<span>${t(`pl3dKind_${k}`)}</span></button>`).join("")}</div>${this.p3.FURN_H.includes(op.kind) ? this._furnHeightHtml(op) : ""}
-        ${op.kind === "plant" ? "" : `<div class="ag-p3-btns"><button class="ag-btn" data-p3="turn" data-v="90">${ic("rotateRight", 18)}${t("p3Turn90")}</button><button class="ag-btn" data-p3="flip" data-v="3">${ic("repeat", 18)}${t("p3Turn180")}</button>${op.kind === "sofal" ? `<button class="ag-btn" data-p3="flip" data-v="1">${ic("flowSide", 18)}${t("p3SofaSide")}</button>` : ""}</div>`}`;
+        ${op.kind === "plant" ? "" : `<div class="ag-p3-btns"><button class="ag-btn" data-p3="turn" data-v="90">${ic("rotateRight", 18)}${t("p3Turn90")}</button>${op.kind === "tvset" ? "" : `<button class="ag-btn" data-p3="flip" data-v="3">${ic("repeat", 18)}${t("p3Turn180")}</button>`}${op.kind === "sofal" ? `<button class="ag-btn" data-p3="flip" data-v="1">${ic("flowSide", 18)}${t("p3SofaSide")}</button>` : ""}</div>`}${op.kind === "tvset" ? `<p class="ag-t2 ag-small">${t("p3TvsetHint")}</p>` : ""}`;
       inner = `<div class="ag-p3-row ag-p3-title"><b>${ic(KIND_ICON[op.kind], 18)}${t(furn ? `pl3dKind_${op.kind}` : stair ? "pl3dKind_stair" : "p3Opening")}</b><span class="ag-p3-pill" data-p3-part="opsize">${t("p3OpSize", { w: this._m(wl), d: this._m(dp) })}</span></div>
         ${furn ? furnTabs : `<div class="ag-seg small ag-pl-stack ag-p3-kinds" role="tablist" data-seg="p3kind" data-seg-rows>${(manual ? OP_TABS : FOUND_TABS).map(kindTab).join("")}</div>${dir}${full}`}
         <p class="ag-t2 ag-small">${manual ? t("p3OpManual") : t("pl3dKindAuto", { kind: this._t(`pl3dKind_${op.auto}`) })}${who.length ? ` · ${t("p3LinkedWith", { names: who.join(", ") })}` : ""}</p>
@@ -877,8 +877,12 @@ export class Plan3dEditUi {
       }
       }
     }
-    // Pflanzen zuletzt (2.38.0): eine Pflanze auf einem Möbel liegt auf der Karte darüber, wie in 3D
-    M.openings.map((op, i) => [op, i]).sort((a, b) => (a[0].kind === "plant") - (b[0].kind === "plant")).forEach(([op, i]) => {
+    // Was auf einem Möbel stehen kann, zuletzt (2.38.0 Pflanze, 2.39.0 TV-Gerät): es liegt auf der Karte über dem Möbel, wie in 3D; dazu, wohin ein
+    // TV-Gerät schaut und ob es steht oder hängt (plan3d.topInfo, dieselbe Rechnung wie in 3D)
+    const tops = this.p3.topInfo(M, this.draft.h || this.p3.WALL_H_DEFAULT);
+    this._topOf = new Map([...tops].map(([i, v]) => [M.openings[i], v]));
+    const topper = (op) => this.p3.TOPPERS.includes(op.kind);
+    M.openings.map((op, i) => [op, i]).sort((a, b) => topper(a[0]) - topper(b[0])).forEach(([op, i]) => {
       const r = [op.x0, op.y0, Math.max(2 * px, op.x1 - op.x0), Math.max(2 * px, op.y1 - op.y0)];
       if (op.kind === this.p3.NONE) {
         // Entfernt (2.17.0): wie ein ausgeblendetes Stück, ein zweiter Tipp mit "Entfernen" holt die Öffnung zurück
@@ -1255,7 +1259,8 @@ export class Plan3dEditUi {
     const [a0, a1] = horiz ? [x0, x1] : [y0, y1], [c0, c1] = horiz ? [y0, y1] : [x0, x1];
     const L = a1 - a0, D = c1 - c0;
     const h = this.p3.hingeOf(op);
-    const front = (horiz ? h.ny : h.nx) >= 0;
+    const top = this._topOf?.get(op);
+    const front = typeof top?.face === "boolean" ? top.face : (horiz ? h.ny : h.nx) >= 0;
     const headStart = h.ux + h.uy > 0;
     const rect = (p0, p1, q0, q1) => (horiz ? [p0, q0, p1 - p0, q1 - q0] : [q0, p0, q1 - q0, p1 - p0]);
     const box = (p0, p1, q0, q1, f, w = 1.2 * px) => {
@@ -1274,7 +1279,7 @@ export class Plan3dEditUi {
     g.strokeStyle = edge;
     g.setLineDash([]);
     // Der Esstisch belegt nur einen Teil seines Platzes: dort nur ein feiner gestrichelter Umriss
-    if (op.kind === "dining" || op.kind === "sofal" || op.kind === "plant") {
+    if (op.kind === "dining" || op.kind === "sofal" || op.kind === "plant" || op.kind === "tvset") {
       g.setLineDash([4 * px, 3 * px]);
       box(a0, a1, c0, c1, null, 1 * px);
       g.setLineDash([]);
@@ -1350,6 +1355,15 @@ export class Plan3dEditUi {
       g.fillStyle = "#2a3140";
       g.fillRect(...rect(a0 + (L - w) / 2, a0 + (L + w) / 2, qm - t / 2, qm + t / 2));
       box(a0 + L / 2 - Math.min(w * 0.18, 0.18 * u), a0 + L / 2 + Math.min(w * 0.18, 0.18 * u), qm - Math.min(D * 0.25, 0.1 * u), qm + Math.min(D * 0.25, 0.1 * u), null, 1 * px);
+    } else if (op.kind === "tvset") {
+      // TV-Gerät (2.39.0): der Bildschirm als dunkler Balken, der nach vorn schaut; auf einem Möbel mit Fuss in der Mitte, an der Wand hinten mit Halterung
+      const w = L * 0.96, t = Math.max(1.5 * px, Math.min(D * 0.3, 0.045 * u));
+      const stand = top && top.under >= 0, gap = Math.min(0.03 * u, D * 0.2);
+      const qm = stand ? (front ? c0 + D * 0.45 : c1 - D * 0.45) : front ? c0 + gap + t / 2 : c1 - gap - t / 2;
+      g.fillStyle = "#2a3140";
+      g.fillRect(...rect(a0 + (L - w) / 2, a0 + (L + w) / 2, qm - t / 2, qm + t / 2));
+      if (stand) box(a0 + L / 2 - Math.min(w * 0.18, 0.18 * u), a0 + L / 2 + Math.min(w * 0.18, 0.18 * u), qm - Math.min(D * 0.4, 0.11 * u), qm + Math.min(D * 0.4, 0.11 * u), null, 1 * px);
+      else box(a0 + L / 2 - Math.min(0.15 * u, w / 4), a0 + L / 2 + Math.min(0.15 * u, w / 4), front ? c0 : c1 - gap, front ? c0 + gap : c1, "#8a9099", 1 * px);
     } else if (op.kind === "plant") {
       // Pflanze (2.37.0): runder Topf, darüber Blätter als Kreise in Grün
       const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, r = Math.min(x1 - x0, y1 - y0) / 2;

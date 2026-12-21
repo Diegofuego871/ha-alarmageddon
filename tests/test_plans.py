@@ -2227,11 +2227,22 @@ def test_tv_and_plant_of_2_37_are_free_pieces_of_furniture() -> None:
 def test_shelf_and_island_of_2_38_are_free_pieces_of_furniture() -> None:
     """2.38.0 (Wünsche des Nutzers 2026-12-21: "Kellergestell", "Insel ohne Spülbecken und Herd"): `shelf` und `island` sind Möbel; das Gestell
     trägt wie der Schrank eine eigene Höhe, die Insel nie."""
-    assert pl.MODEL_OP_KINDS[-2:] == ("shelf", "island")
+    assert {"shelf", "island"} <= set(pl.MODEL_OP_KINDS)
     assert "shelf" in pl.MODEL_FURN_H_KINDS and "island" not in pl.MODEL_FURN_H_KINDS
     model = {"on": True, "ops": [[100, 100, 210, 135, "shelf", 120], [300, 100, 420, 160, "island"], [500, 100, 610, 135, "shelf"]]}
     assert pl.validate_floors([floor(model=model)], {})[0]["model"] == model
     for bad in ([300, 100, 420, 160, "island", 90], [100, 100, 210, 135, "shelf", 20], [100, 100, 210, 135, "Shelf"], [100, 100, 210, 135, "rack"]):
+        with pytest.raises(pl.PlanError):
+            pl.validate_floors([floor(model={"on": True, "ops": [bad]})], {})
+
+
+def test_tv_set_of_2_39_is_a_free_piece_of_furniture() -> None:
+    """2.39.0 (Wunsch des Nutzers 2026-12-21: "ein TV, Wandmontage oder auf Möbel"): `tvset` ist ein Möbel ohne eigene Höhe; ob es hängt oder steht,
+    ergibt sich im Panel aus seiner Lage, gespeichert wird nur das Rechteck."""
+    assert pl.MODEL_OP_KINDS[-1] == "tvset" and "tvset" not in pl.MODEL_FURN_H_KINDS
+    model = {"on": True, "ops": [[100, 100, 180, 117, "tvset"]]}
+    assert pl.validate_floors([floor(model=model)], {})[0]["model"] == model
+    for bad in ([100, 100, 180, 117, "tvset", 120], [100, 100, 180, 117, "TVset"], [100, 100, 180, 117, "tvwall"]):
         with pytest.raises(pl.PlanError):
             pl.validate_floors([floor(model={"on": True, "ops": [bad]})], {})
 

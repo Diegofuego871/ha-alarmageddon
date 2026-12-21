@@ -7,6 +7,12 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [2.39.0] - 2026-12-21
+
+### Hinzugefügt
+
+- **3D-Modell: TV-Gerät an der Wand oder auf einem Möbel** (Wunsch des Nutzers: "ein TV, Wandmontage oder auf Möbel"): "TV-Gerät" in der Kategorie "Wohnen", der Bildschirm allein ohne das Lowboard von "Fernseher". Auf einem Möbel (seine Mitte darauf) steht es mit einem Fuss oben darauf und schaut wie das Möbel, auch wenn es umgedreht ist; sonst hängt es an der nächsten Wand auf einer Halterung, die Mitte des Bilds auf 1,25 m, und schaut in den Raum. Das Bild ist 16 : 9 über fast die ganze Breite und reicht nie bis zur Decke. Wie eine Pflanze wandert es mit seinem Möbel und übernimmt nie dessen "Umdrehen"; "90° drehen" dreht es, "Umdrehen" braucht es nicht.
+
 ## [2.38.0] - 2026-12-21
 
 ### Hinzugefügt
@@ -4685,6 +4691,7 @@ Erste Vorabversion: der Kern der Alarmanlage mit Unterstützung für Apple HomeK
 - **Neustart:** Zustand, Verzögerungen und Alarm laufen nach einem Neustart oder beim Ändern der Optionen weiter. Eine Eingangsverzögerung, die während des Neustarts abgelaufen ist, wird zum Alarm. Ein Sensor, der aus "nicht verfügbar" als offen zurückkommt, löst nicht aus.
 - **Sprachen:** Englisch und Deutsch.
 
+[2.39.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.39.0
 [2.38.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.38.0
 [2.37.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.37.1
 [2.37.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.37.0

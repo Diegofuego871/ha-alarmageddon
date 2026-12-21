@@ -279,7 +279,7 @@ const kinds = (m) => m.openings.map((o) => o.kind).sort().join(",");
     K.sofa.n("walnut") === 4 && K.sofa.n("fabric") === 4 && K.sofa.n("cushion") >= 4 && K.bed.n("oak") === 2 && K.bed.n("duvet") === 1 && K.bed.n("linen") >= 3 && K.table.n("oak") === 5 && K.table.n("walnut") === 4, J(Object.fromEntries(Object.entries(K).map(([k, v]) => [k, v.parts]))));
   check("Kern 2.29 Möbel: Kommode und Schrank mit Korpus, Fronten und Griffen; Küche mit Arbeitsplatte aus Stein, Spüle, Kochfeld und Fronten; Kühlschrank aus Edelstahl mit zwei Türen",
     ["dresser", "wardrobe", "kitchen"].every((k) => K[k].n("white") >= 1 && K[k].n("front") >= 2 && K[k].n("steel") >= 2) && K.kitchen.n("stone") === 1 && K.kitchen.n("black") >= 2 && K.kitchen.n("steeldark") >= 5 && K.fridge.n("inox") === 1 && K.fridge.n("inoxfront") === 2);
-  check("Kern 2.29 Möbel: jedes hat mindestens fünf Teile und genau einen weichen Schatten im Boden", Object.values(K).every((v) => v.parts >= 5 && v.shadow === 1), J(Object.fromEntries(Object.entries(K).map(([k, v]) => [k, [v.parts, v.shadow]]))));
+  check("Kern 2.29 Möbel: jedes hat mindestens fünf Teile (ein TV-Gerät an der Wand drei: Halterung, Gehäuse, Bildschirm) und genau einen weichen Schatten im Boden", Object.entries(K).every(([k, v]) => v.parts >= (k === "tvset" ? 3 : 5) && v.shadow === 1), J(Object.fromEntries(Object.entries(K).map(([k, v]) => [k, [v.parts, v.shadow]]))));
   // 2.37.0 (Wunsch des Nutzers 2026-12-20: "Füge noch eine Pflanze und einen TV hinzu"): Fernseher auf einem Lowboard, Bildschirm nach vorn; Pflanze im Topf
   check("Kern 2.37 Fernseher: Lowboard (Füsse, Korpus, Fronten mit Griffen, Eichenplatte), darauf Fuss und Gehäuse in Schwarz und genau ein Bildschirm; Pflanze: Topf mit Rand, Erde, Stamm und Blätter in zwei Grüntönen",
     K.tv.n("walnut") === 4 && K.tv.n("white") === 1 && K.tv.n("front") >= 2 && K.tv.n("oak") === 1 && K.tv.n("black") === 3 && K.tv.n("screen") === 1
@@ -332,6 +332,25 @@ const kinds = (m) => m.openings.map((o) => o.kind).sort().join(",");
         J(moved[1]) === J([fx.ops[1][0] + 30, fx.ops[1][1] - 12, fx.ops[1][2] + 30, fx.ops[1][3] - 12, "plant"]) && J(moved[2]) === J(fx.ops[2]) && J(grown[1]) === J(fx.ops[1]) && edge[1][0] >= 0 && edge[1][0] === fx.ops[1][0] - sbx[0],
         J({ moved, grown, edge }));
     }
+    // TV-Gerät (2.39.0, Wunsch des Nutzers 2026-12-21: "ein TV, Wandmontage oder auf Möbel"): auf dem Sideboard steht es auf seiner Platte und schaut
+    // wie das Sideboard (auch umgedreht), dessen Umdrehen bleibt seins; an einer Wand hängt es mit der Mitte auf 1,25 m und schaut von ihr weg
+    {
+      const sbx = [300, 300, 300 + Math.round(1.8 * u), 300 + Math.round(0.45 * u)], cx = Math.round((sbx[0] + sbx[2]) / 2), cy = Math.round((sbx[1] + sbx[3]) / 2);
+      const tw = Math.round(0.6 * u), td = Math.round(0.12 * u);
+      const tvOn = (flip) => { const fx = { ops: [[...sbx, "sideboard"], [cx - tw, cy - td, cx + tw, cy + td, "tvset"]], ...(flip ? { flips: [[cx, cy, flip]] } : {}) };
+        const m = M.applyFixes(g, fx), bx = M.boxes(m).filter((x) => !x[8]); const sc = bx.find((x) => x[6] === "screen"), body = bx.filter((x) => x[6] === "black").sort((a, c) => c[5] - c[4] - (a[5] - a[4]))[0];
+        const tvParts = bx.filter((x) => ["black", "screen"].includes(x[6])); return { sc, body, z0: Math.min(...tvParts.map((x) => x[4])) / u, sbFlip: m.openings.find((o) => o.manual === 0).flip || 0, shadows: bx.filter((x) => x[6] === "shadow").length }; };
+      const a = tvOn(0), b2 = tvOn(2);
+      check("Kern 2.39 TV-Gerät auf dem Sideboard: steht auf seiner Platte (0,77 m), ohne eigenen Schatten, der Bildschirm vorn wie die Fronten des Sideboards; ist das Sideboard umgedreht, schaut es mit, das Umdrehen bleibt beim Sideboard",
+        Math.abs(a.z0 - 0.765) < 0.005 && a.shadows === 1 && a.sc[1] >= a.body[3] - 1e-6 && b2.sc[3] <= b2.body[1] + 1e-6 && b2.sbFlip === 2, J({ a, b2 }));
+      const wp = g.pieces.find((p) => p.x1 - p.x0 > 6 * (p.y1 - p.y0) && p.x1 - p.x0 > tw * 2.5);
+      const wall = (above) => { const x0 = Math.round(wp.x0 + tw * 0.2), y = above ? Math.round(wp.y0 - 2 - 2 * td) : Math.round(wp.y1 + 2);
+        const m = M.applyFixes(g, { ops: [[x0, y, x0 + 2 * tw, y + 2 * td, "tvset"]] }); const bx = M.boxes(m).filter((x) => !x[8]); const sc = bx.find((x) => x[6] === "screen");
+        return { sc, y, mid: y + td, zc: (sc[4] + sc[5]) / 2 / u, sh: bx.filter((x) => x[6] === "shadow").map((x) => (x[2] - x[0]) * (x[3] - x[1])) }; };
+      const below = wall(false), above = wall(true);
+      check("Kern 2.39 TV-Gerät an der Wand: hängt nahe der Wand, die Mitte des Bilds auf 1,25 m, der Bildschirm schaut von der Wand weg (unter und über einer Wand); kein Schatten auf dem Boden",
+        below.sc[1] < below.mid && above.sc[3] > above.mid && Math.abs(below.zc - 1.25) < 0.01 && Math.abs(above.zc - 1.25) < 0.01 && J(below.sh) === J([0]), J({ below, above }));
+    }
     // Duplizieren: derselbe Eintrag (Art, eigene Höhe) an einem anderen Ort, dasselbe Umdrehen; nie über dem Original
     const fx = { ops: [[300, 300, 400, 340, "wardrobe", 150]], flips: [[350, 320, 3]] }, m0 = M.applyFixes(g, fx), i0 = m0.openings.findIndex((o) => o.manual === 0);
     const cp = M.copyOp(fx, m0, i0, [420, 300, 520, 340], 1000), over = M.copyOp(fx, m0, i0, [380, 300, 480, 340], 1000), m1 = cp && M.applyFixes(g, { ...fx, ...cp });
@@ -372,6 +391,7 @@ const kinds = (m) => m.openings.map((o) => o.kind).sort().join(",");
     const same = (a, b, mx, my) => J(a.map((x) => key(x, mx, my)).sort()) === J(b.map((x) => key(x, false, false)).sort());
     const mir = [];
     for (const k of M.FURNITURE) {
+      if (M.TOPPERS.includes(k)) continue; // Pflanze und TV-Gerät (2.39.0): ohne "Umdrehen", ihre Richtung folgt ihrer Lage (Teil "Kern 2.39")
       const s0 = shape(k, 0), s2 = shape(k, 2), s1 = shape(k, 1);
       if (!same(s0.list, s2.list, false, true)) mir.push([k, 2]);
       const len = !["kitchen", "dining"].includes(k);
@@ -2094,7 +2114,7 @@ for (const mobile of [false, true]) {
     await pickTool("op");
     const pc = await s.ev("return { furn:[...r.querySelectorAll('#ag-pl3d [data-seg=p3furn] [data-p3=place-kind]')].map((b)=>b.textContent.trim()), open:[...r.querySelectorAll('#ag-pl3d [data-seg=p3place] [data-p3=place-kind]')].map((b)=>b.dataset.v), first: (() => { const a=r.querySelector('#ag-pl3d [data-seg=p3furn]'), b=r.querySelector('#ag-pl3d [data-seg=p3place]'); return a && b && a.getBoundingClientRect().top < b.getBoundingClientRect().top; })() }");
     // Seit 2.30.0 (Entscheid des Nutzers 2026-12-17) in Kategorien: eine Reiterleiste darüber, Wohnen zuerst
-    check(`${tag}: Fenster: "Einsetzen" bietet oben die Möbel der Kategorie "Wohnen", darunter die Öffnungen "In der Wand" und "Treppe"`, J(pc.furn) === J(["Sofa", "Sofa L-Form", "Tisch", "Esstisch", "Stuhl", "Sideboard", "Pult", "Fernseher", "Pflanze"]) && J(pc.open) === J(["wall", "stair"]) && pc.first, J(pc));
+    check(`${tag}: Fenster: "Einsetzen" bietet oben die Möbel der Kategorie "Wohnen", darunter die Öffnungen "In der Wand" und "Treppe"`, J(pc.furn) === J(["Sofa", "Sofa L-Form", "Tisch", "Esstisch", "Stuhl", "Sideboard", "Pult", "Fernseher", "TV-Gerät", "Pflanze"]) && J(pc.open) === J(["wall", "stair"]) && pc.first, J(pc));
     const cats = await s.ev("return { cats:[...r.querySelectorAll('#ag-pl3d [data-seg=p3fcat] [data-p3=fcat]')].map((b)=>[b.dataset.v, b.textContent.trim(), !!b.querySelector('svg')]), on: r.querySelector('#ag-pl3d [data-seg=p3fcat] .on')?.dataset.v, above: r.querySelector('#ag-pl3d [data-seg=p3fcat]').getBoundingClientRect().bottom <= r.querySelector('#ag-pl3d [data-seg=p3furn]').getBoundingClientRect().top + 1 }");
     check(`${tag}: Fenster: Kategorien Wohnen, Schlafen, Küche, Bad mit Symbol über den Möbeln, "Wohnen" gewählt`, J(cats.cats.map((c) => c[1])) === J(["Wohnen", "Schlafen", "Küche", "Bad"]) && cats.cats.every((c) => c[2]) && cats.on === "living" && cats.above, J(cats));
     const inCat = async (c) => { await s.tap(`#ag-pl3d [data-p3="fcat"][data-v="${c}"]`); return s.ev("return [...r.querySelectorAll('#ag-pl3d [data-seg=p3furn] [data-p3=place-kind]')].map((b)=>b.dataset.v)"); };
@@ -2106,7 +2126,7 @@ for (const mobile of [false, true]) {
     check(`${tag}: Fenster: nur das gewählte Möbel ist markiert (die Leiste der Öffnungen zeigt keine Kapsel)`, J(onTabs) === J(["sofa"]), J(onTabs));
     await tapAt(640, 300);
     const so = await s.ev("const p=r.host.plan3dEdit; const M=p.model(); const o=p.sel?.type==='opening' ? M.openings[p.sel.i] : null; return o ? { kind:o.kind, b:[o.x0,o.y0,o.x1,o.y1], w:Math.round(2.0/M.mpu), d:Math.round(0.9/M.mpu), title:r.querySelector('#ag-pl3d [data-p3-part=sel] .ag-p3-title b')?.textContent.trim(), tabs:[...r.querySelectorAll('#ag-pl3d [data-seg=p3kind] [data-p3=kind]')].map((b)=>b.dataset.v) } : null");
-    check(`${tag}: Fenster: ein Tipp stellt ein Sofa in Standardgrösse (2,0 × 0,9 m) um den Punkt, die Auswahl nennt es und bietet die Möbel`, so && so.kind === "sofa" && Math.abs(so.b[2] - so.b[0] - so.w) <= 1 && Math.abs(so.b[3] - so.b[1] - so.d) <= 1 && Math.abs((so.b[0] + so.b[2]) / 2 - 640) <= 1 && so.title === "Sofa" && J(so.tabs) === J(["sofa", "sofal", "table", "dining", "chair", "sideboard", "desk", "tv", "plant"]), J(so));
+    check(`${tag}: Fenster: ein Tipp stellt ein Sofa in Standardgrösse (2,0 × 0,9 m) um den Punkt, die Auswahl nennt es und bietet die Möbel`, so && so.kind === "sofa" && Math.abs(so.b[2] - so.b[0] - so.w) <= 1 && Math.abs(so.b[3] - so.b[1] - so.d) <= 1 && Math.abs((so.b[0] + so.b[2]) / 2 - 640) <= 1 && so.title === "Sofa" && J(so.tabs) === J(["sofa", "sofal", "table", "dining", "chair", "sideboard", "desk", "tv", "tvset", "plant"]), J(so));
     // L-Sofa (2.32.0): im Möbel-Reiter "Sofa L-Form", dazu "Liege auf der anderen Seite"; die Karte zeichnet das L, 3D baut es
     await s.tap('#ag-pl3d [data-seg=p3kind] [data-p3="kind"][data-v="sofal"]');
     const sl = await s.ev("const p=r.host.plan3dEdit; const M=p.model(); const o=M.openings[p.sel.i]; const b=p.p3.boxes(M, p.draft.h||p.p3.WALL_H_DEFAULT); return { kind:o.kind, title:r.querySelector('#ag-pl3d [data-p3-part=sel] .ag-p3-title b')?.textContent.trim(), side:[...r.querySelectorAll('#ag-pl3d [data-p3=flip][data-v=\"1\"]')].map((x)=>x.textContent.trim()), turn: !!r.querySelector('#ag-pl3d [data-p3=flip][data-v=\"3\"]'), cushions: b.filter((x)=>x[6]==='cushion').length, icon: !!r.querySelector('#ag-pl3d [data-seg=p3kind] [data-v=sofal] svg') }");
