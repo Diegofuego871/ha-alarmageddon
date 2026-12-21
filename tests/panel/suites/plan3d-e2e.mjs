@@ -307,6 +307,20 @@ const kinds = (m) => m.openings.map((o) => o.kind).sort().join(",");
     const on = pl(sb[0] + 0.9 * u, "sideboard"), off = pl(sb[2] + 0.4 * u, "sideboard"), sh = pl(sb[0] + 0.4 * u, "shelf");
     check("Kern 2.38 Pflanze auf einem Möbel: auf dem Sideboard steht sie auf seiner Platte (0,77 m) und wirft keinen eigenen Schatten; daneben auf dem Boden; auf dem Gestell auf dem obersten Tablar, nie über die Decke",
       Math.abs(on.z0 - 0.765) < 0.005 && on.shadows === 1 && Math.abs(off.z0) < 1e-6 && off.shadows === 2 && Math.abs(sh.z0 - 1.8) < 0.005 && sh.top < sh.wall, J({ on, off, sh }));
+    // Umgedrehtes Sideboard mit Pflanze genau über seinem Punkt in `flips` (seine Mitte): der Punkt gehört dem Sideboard, auch nach Verschieben oder Löschen
+    // der Pflanze; die Teile der Pflanze folgen in boxes() direkt dem Sideboard (ein Stück mit ihm), auch wenn sie in `ops` vorher steht
+    {
+      const sbx = [300, 300, 300 + Math.round(1.8 * u), 300 + Math.round(0.45 * u)], cx = Math.round((sbx[0] + sbx[2]) / 2), cy = Math.round((sbx[1] + sbx[3]) / 2), r = Math.round(0.15 * u);
+      const fx = { ops: [[cx - r, cy - r, cx + r, cy + r, "plant"], [100, 100, 100 + Math.round(1.6 * u), 100 + Math.round(0.45 * u), "tv"], [...sbx, "sideboard"]], flips: [[cx, cy, 3]] };
+      const m = M.applyFixes(g, fx), ip = m.openings.findIndex((o) => o.manual === 0), is = m.openings.findIndex((o) => o.manual === 2);
+      const mv = M.reshapeOp(fx, m, ip, [cx - r + 5, cy - r, cx + r + 5, cy + r], 1000), dr = M.dropFlips(fx.flips, m, ip);
+      const after = M.applyFixes(g, { ...fx, ...mv });
+      const bx = M.boxes(m).filter((x) => !x[8]), kinds = bx.map((x) => x[6]);
+      const lastSb = kinds.lastIndexOf("oak"), firstPot = kinds.indexOf("pot"), tvAt = kinds.indexOf("screen");
+      check("Kern 2.38 Pflanze auf umgedrehtem Sideboard: das Umdrehen gehört dem Sideboard (nie der Pflanze), bleibt beim Verschieben und Löschen der Pflanze; ihre Teile folgen direkt dem Sideboard",
+        m.openings[is].flip === 3 && !m.openings[ip].flip && J(dr) === J(fx.flips) && after.openings.find((o) => o.manual === 2).flip === 3 && !after.openings.find((o) => o.manual === 0).flip
+        && firstPot > lastSb && firstPot > tvAt && kinds.slice(lastSb + 1, firstPot).every((k) => k !== "shadow"), J({ sb: m.openings[is].flip, plant: m.openings[ip].flip, dr, mv: mv?.flips, lastSb, firstPot, tvAt }));
+    }
     // Duplizieren: derselbe Eintrag (Art, eigene Höhe) an einem anderen Ort, dasselbe Umdrehen; nie über dem Original
     const fx = { ops: [[300, 300, 400, 340, "wardrobe", 150]], flips: [[350, 320, 3]] }, m0 = M.applyFixes(g, fx), i0 = m0.openings.findIndex((o) => o.manual === 0);
     const cp = M.copyOp(fx, m0, i0, [420, 300, 520, 340], 1000), over = M.copyOp(fx, m0, i0, [380, 300, 480, 340], 1000), m1 = cp && M.applyFixes(g, { ...fx, ...cp });

@@ -76,6 +76,7 @@
  "overview-e2e.mjs": 12.9,
  "ovsels-e2e.mjs": 7.9,
  "ownpanel-e2e.mjs": 9.4,
+ "p3keys-e2e.mjs": 11.0,
  "perf-e2e.mjs": 24.9,
  "phase-e2e.mjs": 9.3,
  "pick-e2e.mjs": 14.3,

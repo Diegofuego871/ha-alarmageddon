@@ -864,6 +864,10 @@ const inBox = (r, x, y, pad) => x >= r.x0 - pad && x <= r.x1 + pad && y >= r.y0 
 
 // Welches Stück trägt einen Punkt? Genau eines: wer ihn enthält (das kleinste), sonst das nächste in der Toleranz. Nie mehrere: ein dünnes Stück grenzt
 // an seine Nachbarn, mit der Toleranz allein blendete ein Tipp auch sie aus
+// Eine Pflanze trägt nie einen Punkt in `flips` (2.38.0): sie steht oft auf einem Möbel, und der Punkt eines umgedrehten Möbels (seine Mitte) läge dann
+// in beiden; als kleinere gewönne sonst die Pflanze ihn, Löschen oder Verschieben der Pflanze nähme ihn mit. Umdrehen ändert an einer Pflanze nichts
+const NOBOX = { x0: -1e9, y0: -1e9, x1: -1e9, y1: -1e9 };
+const flipOwners = (list) => list.map((o) => (o.kind === "plant" ? NOBOX : o));
 const ownerOf = (list, x, y, pad) => {
   let best = -1, bd = Infinity, ba = Infinity;
   list.forEach((r, i) => {
@@ -1040,7 +1044,7 @@ export function applyFixes(model, fix = {}) {
   // Umgedreht (2.9.0): [x, y, n]; 1 = Anschlag am anderen Ende, 2 = öffnet zur anderen Seite, 3 = beides. Gilt für erkannte und gesetzte Öffnungen
   for (const q of list(fix.flips)) {
     if (!Array.isArray(q) || !validFlip(q[2])) continue;
-    const i = ownerOf(out.openings, q[0], q[1], 2);
+    const i = ownerOf(flipOwners(out.openings), q[0], q[1], 2);
     if (i >= 0) out.openings[i] = flipped(out.openings[i], q[2]);
   }
   // Massstab von Hand (2.9.0): eine Strecke auf dem Bild und ihre wirkliche Länge schlagen die Schätzung aus der Türbreite
@@ -1286,14 +1290,15 @@ export function reshapeOp(fix, model, i, box, H = Infinity, opts = {}) {
   const quer = (x1 - x0 >= y1 - y0) !== horiz ? 4 : 0;
   const nb = { x0, y0, x1, y1 };
   const pt = pointIn(nb, op);
-  const mine = (x, y) => ownerOf(model.openings, x, y, 2) === i;
+  const owners = flipOwners(model.openings);
+  const mine = (x, y) => ownerOf(owners, x, y, 2) === i;
   let kinds = arr(fix.kinds), ops = arr(fix.ops).slice(), k, n;
   if (Number.isInteger(op.manual)) {
     k = op.manual;
     // Die eigene Höhe eines Möbels (2.31.0) bleibt beim Verschieben, Ziehen und Drehen
     // (seit 2.32.0 auch das Geländer einer Treppe)
     ops[k] = [x0, y0, x1, y1, op.kind, ...(Number.isInteger(op.hcm) ? [op.hcm] : Number.isInteger(op.rail) ? [op.rail] : [])];
-    n = ((op.flip || 0) & 3) | ((op.flip || 0) & 24) | quer; // das Türblatt (Bits 8 und 16, 2.34.0) bleibt
+    n = op.kind === "plant" ? 0 : ((op.flip || 0) & 3) | ((op.flip || 0) & 24) | quer; // das Türblatt (Bits 8 und 16, 2.34.0) bleibt
   } else {
     kinds = setKind(kinds, op, "wall", model.openings.filter((o) => !Number.isInteger(o.manual)));
     k = ops.length;
@@ -1324,6 +1329,13 @@ function pointIn(nb, old) {
 // am Eintrag hängt (Art, eigene Höhe, Geländer), am Rechteck `box` (gleich gross wie das Original, das Fenster wählt den Platz daneben), und
 // derselbe Wert in `flips` (Richtung, Seite, Liege des L-Sofas) an der Mitte der Kopie. Die Kopie darf das Original nicht überdecken: ein Punkt
 // in `flips` gehört sonst womöglich dem falschen. Ergebnis { ops, flips, k } (k = Stelle in `ops`) oder null
+// Die Punkte in `flips`, die der Öffnung i gehören, entfernen (2.38.0): nur ihre eigenen, nie die eines Möbels, auf dem eine Pflanze steht (setFlip nimmt
+// alles im Rechteck weg)
+export const dropFlips = (flips, model, i) => {
+  const owners = flipOwners(model?.openings || []);
+  return arr(flips).filter((q) => !(Array.isArray(q) && ownerOf(owners, q[0], q[1], 2) === i));
+};
+
 export function copyOp(fix, model, i, box, H = Infinity) {
   const op = model?.openings?.[i];
   const src = op && Number.isInteger(op.manual) ? arr(fix.ops)[op.manual] : null;
@@ -2187,18 +2199,28 @@ export function boxes(model, wallCm = WALL_H_DEFAULT, o = M3, extra = {}) {
   };
   const standOn = (op, i) => {
     const cx = (op.x0 + op.x1) / 2, cy = (op.y0 + op.y1) / 2;
-    let z = 0;
+    let z = 0, under = -1;
     model.openings.forEach((o, j) => {
       if (j === i || o.kind === "plant" || !isFurniture(o.kind) || !inBox(o, cx, cy, 0)) return;
-      for (const b of furnOf(j)) if (b[6] !== "shadow" && cx >= b[0] && cx <= b[2] && cy >= b[1] && cy <= b[3]) z = Math.max(z, b[5]);
+      for (const b of furnOf(j)) if (b[6] !== "shadow" && cx >= b[0] && cx <= b[2] && cy >= b[1] && cy <= b[3] && b[5] > z) { z = b[5]; under = j; }
     });
-    return z;
+    return [z, under];
   };
+  // Die Teile einer Pflanze auf einem Möbel folgen in der Liste direkt dem Möbel: ohne eigenen Schatten gehört sie so zu seinem Stück (Scene3D, pieceOf)
+  // und wird mit ihm durchsichtig, nie mit dem Stück, das zufällig vor ihr in `ops` steht
+  const onTop = new Map(), placed = new Set();
+  model.openings.forEach((op, i) => {
+    if (op.kind !== "plant") return;
+    const [z, under] = standOn(op, i);
+    if (under < 0) return;
+    onTop.set(under, [...(onTop.get(under) || []), ...furnitureBoxes(op, h, z)]);
+    placed.add(i);
+  });
   model.openings.forEach((op, i) => {
     if (op.kind === NONE) return; // entfernt: weder Wand noch Sturz
     if (isStair(op.kind)) { out.push(...stairBoxes(op, h)); return; }
-    if (op.kind === "plant") { out.push(...furnitureBoxes(op, h, standOn(op, i))); return; }
-    if (isFurniture(op.kind)) { out.push(...furnOf(i)); return; }
+    if (op.kind === "plant") { if (!placed.has(i)) out.push(...furnitureBoxes(op, h)); return; }
+    if (isFurniture(op.kind)) { out.push(...furnOf(i), ...(onTop.get(i) || [])); return; }
     const r = fat(op);
     const top = wallTop(op);
     if (top <= 0) return;

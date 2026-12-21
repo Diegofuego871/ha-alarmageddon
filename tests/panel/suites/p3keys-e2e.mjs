@@ -119,6 +119,24 @@ for (const mobile of [false, true]) {
     await s.page.waitForTimeout(150);
     const d5 = await draft();
     check(`${tag}: Strg+D dupliziert die Auswahl, Entf löscht danach die gewählte Kopie`, d4.ops.length === 2 && d4.sel === 1 && d5.ops.length === 1 && J(d5.ops[0]) === J([400, 400, 500, 440, "wardrobe", 150]), J({ d4, d5 }));
+    // Fokus nach einem Knopf: "Duplizieren" mit der Maus geklickt, danach gleich ArrowRight; die Kopie bewegt sich (der Knopf verschwindet beim Neuzeichnen)
+    await setup();
+    await s.tap('#ag-pl3d [data-p3-part="side"] [data-p3="dup"]');
+    await s.page.waitForTimeout(150);
+    const b0 = (await draft()).ops[1];
+    await s.page.keyboard.press("ArrowRight");
+    await s.page.waitForTimeout(100);
+    check(`${tag}: nach einem Klick auf "Duplizieren" kommen die Pfeiltasten gleich an (die Karte übernimmt den Fokus)`, (await draft()).ops[1]?.[0] === b0[0] + 1 && (await s.ev("return r.activeElement === r.host.plan3dEdit.cv")), J({ b0, now: (await draft()).ops[1] }));
+    // Pflanze auf dem Sideboard, in `ops` vor ihm: auf der Karte liegt sie oben (Mitte dunkelgrün), ein Klick wählt die Pflanze, ohne Knöpfe zum Drehen
+    await s.ev(`const p=r.host.plan3dEdit; p.draft.ops=[[430,402,446,418,'plant'],[400,400,500,420,'sideboard']]; p.draft.flips=[]; p.sel=null; p.view.cx=450; p.view.cy=410; p.view.z=Math.max(p.view.z, 3); p.render(); return 1`);
+    await s.page.waitForTimeout(200);
+    const [px, py] = await at(438, 410);
+    const pix = await s.ev("const p=r.host.plan3dEdit; const c=p.cv; const t=p._xf(); const k=c.width/c.clientWidth; const d=c.getContext('2d').getImageData(Math.round((t.ox+438*t.s)*k), Math.round((t.oy+410*t.s)*k), 1, 1).data; return [d[0],d[1],d[2]]");
+    await s.page.mouse.click(px, py);
+    await s.page.waitForTimeout(150);
+    const pk = await s.ev("const p=r.host.plan3dEdit; const op=p.sel && p.model().openings[p.sel.i]; return { kind: op?.kind, turn: !!r.querySelector('#ag-pl3d [data-p3-part=side] [data-p3=turn]'), flip: !!r.querySelector('#ag-pl3d [data-p3-part=side] [data-p3=flip]'), dup: !!r.querySelector('#ag-pl3d [data-p3-part=side] [data-p3=dup]') }");
+    check(`${tag}: eine Pflanze auf einem Möbel liegt auf der Karte darüber (auch wenn sie vorher eingesetzt wurde), ein Klick wählt sie; an der Pflanze kein Drehen und Umdrehen, aber Duplizieren`,
+      Math.abs(pix[0] - 74) < 12 && Math.abs(pix[1] - 122) < 12 && Math.abs(pix[2] - 62) < 12 && pk.kind === "plant" && !pk.turn && !pk.flip && pk.dup, J({ pix, pk }));
     // Die Anleitung im Fenster "i" nennt Tasten und rechte Maustaste
     await s.tap('#ag-pl3d [data-p3="info"]');
     check(`${tag}: die Anleitung zum Auswählen nennt die Pfeiltasten, Strg+D und die rechte Maustaste`, await s.waitFor("const d=r.getElementById('ag-p3legend'); return d?.open && /Pfeiltasten/.test(d.textContent) && /Strg\\+D/.test(d.textContent) && /rechte Maustaste/.test(d.textContent)", 3000));

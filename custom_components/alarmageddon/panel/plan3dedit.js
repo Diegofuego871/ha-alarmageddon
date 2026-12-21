@@ -295,7 +295,10 @@ export class Plan3dEditUi {
     const sideEl = dlg.querySelector("[data-p3-part=side]");
     const sideTop = sideEl?.scrollTop || 0, bodyTop = dlg.querySelector(".ag-dlg-body")?.scrollTop || 0;
     // Hatte die Karte den Fokus (2.38.0: Pfeiltasten, Strg+D, Entf), behält sie ihn: das neue HTML nimmt sie kurz aus der Seite, der Fokus ginge verloren
-    const keepFocus = Boolean(this.cv) && this.host._root.activeElement === this.cv;
+    const act = this.host._root.activeElement;
+    // Ebenso nach einem Knopf im Fenster (Duplizieren, Drehen): er verschwindet mit dem neuen HTML, der Fokus fiele aus dem Fenster und Pfeiltasten oder
+    // Strg+D gingen an den Browser; am Computer übernimmt dann die Karte
+    const keepFocus = Boolean(this.cv) && (act === this.cv || (!this.narrow && Boolean(act) && dlg.contains(act) && act.tagName === "BUTTON"));
     this.host._setHtml(dlg, `<div class="ag-dlg-body ag-p3">${head}${this.narrow ? "" : `<div class="ag-pl-sub">${t("p3Sub")}</div>`}${body}</div>${tbar}<div class="ag-pl-foot ag-p3-foot" data-p3-part="foot">${this._footHtml()}</div>`);
     // Die Seitenleiste und der Inhalt behalten ihre Stelle (wie im Plan-Editor seit 2.2.1)
     const s2 = dlg.querySelector("[data-p3-part=side]");
@@ -303,7 +306,7 @@ export class Plan3dEditUi {
     const b2 = dlg.querySelector(".ag-dlg-body");
     if (b2 && bodyTop) b2.scrollTop = bodyTop;
     this._mount();
-    if (keepFocus && this.cv.isConnected && this.host._root.activeElement !== this.cv) this.cv.focus({ preventScroll: true });
+    if (keepFocus && this.cv.isConnected && (act === this.cv || !act.isConnected) && this.host._root.activeElement !== this.cv) this.cv.focus({ preventScroll: true });
   }
 
   // Zuschneiden am Handy: Anleitung und "Zurücksetzen" direkt unter der Karte, nie unterhalb des sichtbaren Bereichs (2.6.1)
@@ -521,7 +524,7 @@ export class Plan3dEditUi {
       // Möbel (2.23.0): Art unter den Möbeln, drehen um 90° oder 180°, löschen
       const fcat = furn ? this._furnCat(`sel:${s.i}`, op.kind) : "living";
       const furnTabs = `${this._catBar(fcat)}<div class="ag-seg small ag-pl-stack ag-p3-kinds" role="tablist" data-seg="p3kind" data-seg-rows>${this.p3.FURN_CATS[fcat].map((k) => `<button role="tab" data-p3="kind" data-v="${k}" class="${op.kind === k ? "on" : ""}" aria-selected="${op.kind === k}">${ic(KIND_ICON[k], 18)}<span>${t(`pl3dKind_${k}`)}</span></button>`).join("")}</div>${this.p3.FURN_H.includes(op.kind) ? this._furnHeightHtml(op) : ""}
-        <div class="ag-p3-btns"><button class="ag-btn" data-p3="turn" data-v="90">${ic("rotateRight", 18)}${t("p3Turn90")}</button><button class="ag-btn" data-p3="flip" data-v="3">${ic("repeat", 18)}${t("p3Turn180")}</button>${op.kind === "sofal" ? `<button class="ag-btn" data-p3="flip" data-v="1">${ic("flowSide", 18)}${t("p3SofaSide")}</button>` : ""}</div>`;
+        ${op.kind === "plant" ? "" : `<div class="ag-p3-btns"><button class="ag-btn" data-p3="turn" data-v="90">${ic("rotateRight", 18)}${t("p3Turn90")}</button><button class="ag-btn" data-p3="flip" data-v="3">${ic("repeat", 18)}${t("p3Turn180")}</button>${op.kind === "sofal" ? `<button class="ag-btn" data-p3="flip" data-v="1">${ic("flowSide", 18)}${t("p3SofaSide")}</button>` : ""}</div>`}`;
       inner = `<div class="ag-p3-row ag-p3-title"><b>${ic(KIND_ICON[op.kind], 18)}${t(furn ? `pl3dKind_${op.kind}` : stair ? "pl3dKind_stair" : "p3Opening")}</b><span class="ag-p3-pill" data-p3-part="opsize">${t("p3OpSize", { w: this._m(wl), d: this._m(dp) })}</span></div>
         ${furn ? furnTabs : `<div class="ag-seg small ag-pl-stack ag-p3-kinds" role="tablist" data-seg="p3kind" data-seg-rows>${(manual ? OP_TABS : FOUND_TABS).map(kindTab).join("")}</div>${dir}${full}`}
         <p class="ag-t2 ag-small">${manual ? t("p3OpManual") : t("pl3dKindAuto", { kind: this._t(`pl3dKind_${op.auto}`) })}${who.length ? ` · ${t("p3LinkedWith", { names: who.join(", ") })}` : ""}</p>
@@ -874,7 +877,8 @@ export class Plan3dEditUi {
       }
       }
     }
-    M.openings.forEach((op, i) => {
+    // Pflanzen zuletzt (2.38.0): eine Pflanze auf einem Möbel liegt auf der Karte darüber, wie in 3D
+    M.openings.map((op, i) => [op, i]).sort((a, b) => (a[0].kind === "plant") - (b[0].kind === "plant")).forEach(([op, i]) => {
       const r = [op.x0, op.y0, Math.max(2 * px, op.x1 - op.x0), Math.max(2 * px, op.y1 - op.y0)];
       if (op.kind === this.p3.NONE) {
         // Entfernt (2.17.0): wie ein ausgeblendetes Stück, ein zweiter Tipp mit "Entfernen" holt die Öffnung zurück
@@ -2738,7 +2742,7 @@ export class Plan3dEditUi {
           // Eine von Hand gesetzte Öffnung: weg damit, samt ihrem Umdrehen
           const op = M.openings[s.i];
           this.sel = null;
-          this._edit((m) => { m.flips = this.p3.setFlip(m.flips, op, 0); m.ops = this.p3.removeOp(m.ops, op.manual); });
+          this._edit((m) => { m.flips = this.p3.dropFlips(m.flips, M, s.i); m.ops = this.p3.removeOp(m.ops, op.manual); }); // nur ihre eigenen Punkte (2.38.0)
         }
         return true;
       case "cut-floor":

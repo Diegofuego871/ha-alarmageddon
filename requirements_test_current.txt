@@ -4,6 +4,9 @@
 # Sicherungen, statt die Sicherung abzulehnen) und zwei Tests, die sich auf das alte Zeitverhalten verliessen.
 # Zum Aktualisieren die Nummern anheben (HomeKit-Versionen aus homekit/manifest.json der neuen Version) und die Tests laufen lassen.
 pytest-homeassistant-custom-component==0.13.375
+# habluetooth wie in package_constraints.txt von Home Assistant 2026.10.4 (2026-12-21: ohne Angabe kam 10.0.1, dort fehlt `recover_adapter`, das
+# pytest-homeassistant-custom-component in jedem Test ersetzt; jeder Test brach mit AttributeError ab)
+habluetooth==7.1.2
 pyflakes==4.1.0
 HAP-python==5.0.0
 fnv-hash-fast==2.0.3
