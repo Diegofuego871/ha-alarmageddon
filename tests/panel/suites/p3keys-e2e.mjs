@@ -137,6 +137,25 @@ for (const mobile of [false, true]) {
     const pk = await s.ev("const p=r.host.plan3dEdit; const op=p.sel && p.model().openings[p.sel.i]; return { kind: op?.kind, turn: !!r.querySelector('#ag-pl3d [data-p3-part=side] [data-p3=turn]'), flip: !!r.querySelector('#ag-pl3d [data-p3-part=side] [data-p3=flip]'), dup: !!r.querySelector('#ag-pl3d [data-p3-part=side] [data-p3=dup]') }");
     check(`${tag}: eine Pflanze auf einem Möbel liegt auf der Karte darüber (auch wenn sie vorher eingesetzt wurde), ein Klick wählt sie; an der Pflanze kein Drehen und Umdrehen, aber Duplizieren`,
       Math.abs(pix[0] - 74) < 12 && Math.abs(pix[1] - 122) < 12 && Math.abs(pix[2] - 62) < 12 && pk.kind === "plant" && !pk.turn && !pk.flip && pk.dup, J({ pix, pk }));
+    // Pflanze wandert mit: Sideboard gewählt, Pfeiltaste und Ziehen mit der Maus nehmen die Pflanze darauf mit, die daneben bleibt
+    await s.ev(`const p=r.host.plan3dEdit; p.draft.ops=[[400,400,500,420,'sideboard'],[430,402,446,418,'plant'],[520,402,536,418,'plant']]; p.draft.flips=[]; p.undo=[]; const M=p.model(); p.sel={ type:'opening', i:M.openings.findIndex((o)=>o.manual===0) }; p.view.cx=460; p.view.cy=410; p.render(); return 1`);
+    await s.page.waitForTimeout(150);
+    const [sx, sy] = await at(480, 410);
+    await s.page.mouse.click(sx, sy);
+    await s.page.keyboard.press("ArrowRight");
+    await s.page.keyboard.press("ArrowDown");
+    const k1 = await draft();
+    await s.page.mouse.move(sx, sy);
+    await s.page.mouse.down();
+    const p1 = await at(480 + 2 + 20, 410 + 1);
+    for (let k = 1; k <= 6; k += 1) await s.page.mouse.move(sx + ((p1[0] - sx) * k) / 6, sy + ((p1[1] - sy) * k) / 6);
+    await s.page.waitForTimeout(120);
+    await s.page.mouse.up();
+    await s.page.waitForTimeout(150);
+    const k2 = await draft();
+    const dx2 = k2.ops[0][0] - k1.ops[0][0], dy2 = k2.ops[0][1] - k1.ops[0][1];
+    check(`${tag}: verschiebt man das Sideboard (Pfeiltasten, Ziehen), wandert die Pflanze darauf mit, die daneben bleibt`,
+      J(k1.ops[1]) === J([431, 403, 447, 419, "plant"]) && J(k1.ops[2]) === J([520, 402, 536, 418, "plant"]) && dx2 > 10 && k2.ops[1][0] === 431 + dx2 && k2.ops[1][1] === 403 + dy2 && J(k2.ops[2]) === J([520, 402, 536, 418, "plant"]), J({ k1: k1.ops, k2: k2.ops }));
     // Die Anleitung im Fenster "i" nennt Tasten und rechte Maustaste
     await s.tap('#ag-pl3d [data-p3="info"]');
     check(`${tag}: die Anleitung zum Auswählen nennt die Pfeiltasten, Strg+D und die rechte Maustaste`, await s.waitFor("const d=r.getElementById('ag-p3legend'); return d?.open && /Pfeiltasten/.test(d.textContent) && /Strg\\+D/.test(d.textContent) && /rechte Maustaste/.test(d.textContent)", 3000));

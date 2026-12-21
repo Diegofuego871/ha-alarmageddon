@@ -2152,6 +2152,46 @@ function frameBoxes(op, r, h, sill, moving) {
   return out;
 }
 
+// Worauf jede Pflanze steht (2.38.0): Map Stelle der Pflanze in model.openings -> { z, under } (Höhe der obersten Fläche und Stelle des Möbels) für
+// jede Pflanze, deren Mitte auf einem anderen Möbel (nie einer Pflanze) liegt. `fb` nimmt die gebauten Möbel auf (boxes() braucht sie danach)
+function plantBases(model, h, fb = new Map()) {
+  const furnOf = (j) => {
+    if (!fb.has(j)) fb.set(j, furnitureBoxes(model.openings[j], h));
+    return fb.get(j);
+  };
+  const out = new Map();
+  model.openings.forEach((op, i) => {
+    if (op.kind !== "plant") return;
+    const cx = (op.x0 + op.x1) / 2, cy = (op.y0 + op.y1) / 2;
+    let z = 0, under = -1;
+    model.openings.forEach((o, j) => {
+      if (j === i || o.kind === "plant" || !isFurniture(o.kind) || !inBox(o, cx, cy, 0)) return;
+      for (const b of furnOf(j)) if (b[6] !== "shadow" && cx >= b[0] && cx <= b[2] && cy >= b[1] && cy <= b[3] && b[5] > z) { z = b[5]; under = j; }
+    });
+    if (under >= 0) out.set(i, { z, under });
+  });
+  return out;
+}
+
+// Pflanzen wandern mit (2.38.0, Wunsch des Nutzers 2026-12-21: "Pflanze soll mitwandern, wenn ich das Möbel verschiebe"): wird das Möbel an Stelle i
+// nur verschoben (gleich gross), gehen die Pflanzen, die darauf stehen, um denselben Weg mit. `ops` sind die neuen Einträge (etwa aus reshapeOp),
+// `box` das neue Rechteck des Möbels; Drehen oder Ziehen an einem Griff nimmt sie nicht mit
+export function carryPlants(ops, model, i, box, wallCm = WALL_H_DEFAULT, H = Infinity) {
+  const op = model?.openings?.[i];
+  if (!op || !isFurniture(op.kind) || op.kind === "plant" || !Array.isArray(ops)) return ops;
+  const [x0, y0, x1, y1] = box.map(Math.round);
+  const dx = x0 - op.x0, dy = y0 - op.y0;
+  if ((!dx && !dy) || x1 - x0 !== op.x1 - op.x0 || y1 - y0 !== op.y1 - op.y0) return ops;
+  const on = [...plantBases(model, heights(model, wallCm)).entries()].filter(([, b]) => b.under === i).map(([p]) => model.openings[p].manual).filter(Number.isInteger);
+  if (!on.length) return ops;
+  // Nie aus dem Plan (eine Pflanze darf über den Rand ihres Möbels ragen): am Rand bleibt sie stehen
+  const move = (q) => {
+    const mx = Math.min(Math.max(dx, -q[0]), 1000 - q[2]), my = Math.min(Math.max(dy, -q[1]), H - q[3]);
+    return [q[0] + mx, q[1] + my, q[2] + mx, q[3] + my, ...q.slice(4)];
+  };
+  return ops.map((q, k) => (on.includes(k) && Array.isArray(q) ? move(q) : q));
+}
+
 export function boxes(model, wallCm = WALL_H_DEFAULT, o = M3, extra = {}) {
   const h = heights(model, wallCm, o);
   const out = [];
@@ -2190,32 +2230,15 @@ export function boxes(model, wallCm = WALL_H_DEFAULT, o = M3, extra = {}) {
     const shown = list.filter((x) => !x.hidden);
     return shown.length ? Math.max(...shown.map(pieceH)) : 0;
   };
-  // Möbel einmal bauen; eine Pflanze steht auf dem Möbel unter ihrer Mitte (2.38.0): auf der obersten Fläche dort (Deckplatte, Sitz, Tischblatt),
-  // ohne Möbel darunter auf dem Boden. Nie auf einer anderen Pflanze
+  // Eine Pflanze steht auf dem Möbel unter ihrer Mitte (2.38.0, plantBases). Die Teile einer Pflanze auf einem Möbel folgen in der Liste direkt dem
+  // Möbel: ohne eigenen Schatten gehört sie so zu seinem Stück (Scene3D, pieceOf) und wird mit ihm durchsichtig, nie mit dem Stück, das zufällig vor
+  // ihr in `ops` steht
   const fb = new Map();
-  const furnOf = (j) => {
-    if (!fb.has(j)) fb.set(j, furnitureBoxes(model.openings[j], h));
-    return fb.get(j);
-  };
-  const standOn = (op, i) => {
-    const cx = (op.x0 + op.x1) / 2, cy = (op.y0 + op.y1) / 2;
-    let z = 0, under = -1;
-    model.openings.forEach((o, j) => {
-      if (j === i || o.kind === "plant" || !isFurniture(o.kind) || !inBox(o, cx, cy, 0)) return;
-      for (const b of furnOf(j)) if (b[6] !== "shadow" && cx >= b[0] && cx <= b[2] && cy >= b[1] && cy <= b[3] && b[5] > z) { z = b[5]; under = j; }
-    });
-    return [z, under];
-  };
-  // Die Teile einer Pflanze auf einem Möbel folgen in der Liste direkt dem Möbel: ohne eigenen Schatten gehört sie so zu seinem Stück (Scene3D, pieceOf)
-  // und wird mit ihm durchsichtig, nie mit dem Stück, das zufällig vor ihr in `ops` steht
-  const onTop = new Map(), placed = new Set();
-  model.openings.forEach((op, i) => {
-    if (op.kind !== "plant") return;
-    const [z, under] = standOn(op, i);
-    if (under < 0) return;
-    onTop.set(under, [...(onTop.get(under) || []), ...furnitureBoxes(op, h, z)]);
-    placed.add(i);
-  });
+  const bases = plantBases(model, h, fb);
+  const furnOf = (j) => fb.get(j) || furnitureBoxes(model.openings[j], h);
+  const onTop = new Map();
+  for (const [i, { z, under }] of bases) onTop.set(under, [...(onTop.get(under) || []), ...furnitureBoxes(model.openings[i], h, z)]);
+  const placed = new Set(bases.keys());
   model.openings.forEach((op, i) => {
     if (op.kind === NONE) return; // entfernt: weder Wand noch Sturz
     if (isStair(op.kind)) { out.push(...stairBoxes(op, h)); return; }

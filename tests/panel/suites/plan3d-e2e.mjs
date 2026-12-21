@@ -321,6 +321,17 @@ const kinds = (m) => m.openings.map((o) => o.kind).sort().join(",");
         m.openings[is].flip === 3 && !m.openings[ip].flip && J(dr) === J(fx.flips) && after.openings.find((o) => o.manual === 2).flip === 3 && !after.openings.find((o) => o.manual === 0).flip
         && firstPot > lastSb && firstPot > tvAt && kinds.slice(lastSb + 1, firstPot).every((k) => k !== "shadow"), J({ sb: m.openings[is].flip, plant: m.openings[ip].flip, dr, mv: mv?.flips, lastSb, firstPot, tvAt }));
     }
+    // Pflanzen wandern mit, wenn ihr Möbel verschoben wird (Wunsch des Nutzers 2026-12-21); eine daneben bleibt, Ziehen an einem Griff nimmt sie nicht mit
+    {
+      const sbx = [300, 300, 300 + Math.round(1.8 * u), 300 + Math.round(0.45 * u)], r = Math.round(0.12 * u), cy = Math.round((sbx[1] + sbx[3]) / 2);
+      const fx = { ops: [[...sbx, "sideboard"], [sbx[0] + 20 - r, cy - r, sbx[0] + 20 + r, cy + r, "plant"], [sbx[2] + 40, cy - r, sbx[2] + 40 + 2 * r, cy + r, "plant"]] };
+      const m = M.applyFixes(g, fx), is = m.openings.findIndex((o) => o.manual === 0);
+      const mv = (b) => M.carryPlants(M.reshapeOp(fx, m, is, b, 1000).ops, m, is, b);
+      const moved = mv([sbx[0] + 30, sbx[1] - 12, sbx[2] + 30, sbx[3] - 12]), grown = mv([sbx[0], sbx[1], sbx[2] + 30, sbx[3]]), edge = mv([0, sbx[1], sbx[2] - sbx[0], sbx[3]]);
+      check("Kern 2.38 Pflanze wandert mit: verschiebt man das Sideboard, geht die Pflanze darauf denselben Weg, die daneben bleibt; grösser gezogen bleibt alles; nie aus dem Plan",
+        J(moved[1]) === J([fx.ops[1][0] + 30, fx.ops[1][1] - 12, fx.ops[1][2] + 30, fx.ops[1][3] - 12, "plant"]) && J(moved[2]) === J(fx.ops[2]) && J(grown[1]) === J(fx.ops[1]) && edge[1][0] >= 0 && edge[1][0] === fx.ops[1][0] - sbx[0],
+        J({ moved, grown, edge }));
+    }
     // Duplizieren: derselbe Eintrag (Art, eigene Höhe) an einem anderen Ort, dasselbe Umdrehen; nie über dem Original
     const fx = { ops: [[300, 300, 400, 340, "wardrobe", 150]], flips: [[350, 320, 3]] }, m0 = M.applyFixes(g, fx), i0 = m0.openings.findIndex((o) => o.manual === 0);
     const cp = M.copyOp(fx, m0, i0, [420, 300, 520, 340], 1000), over = M.copyOp(fx, m0, i0, [380, 300, 480, 340], 1000), m1 = cp && M.applyFixes(g, { ...fx, ...cp });

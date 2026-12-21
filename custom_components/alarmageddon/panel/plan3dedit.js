@@ -1852,7 +1852,7 @@ export class Plan3dEditUi {
       if (!g.moved && Math.hypot(e.clientX - g.x, e.clientY - g.y) <= TAP_PX) return;
       g.moved = true;
       const box = this._opBox(g.op, pt);
-      const res = box && this.p3.reshapeOp(this.draft, g.op.M0, g.op.i, box, this.floor()?.h || 750);
+      const res = box && this._reshape(g.op.M0, g.op.i, box);
       if (!res) return;
       g.op.box = box;
       g.op.res = res;
@@ -3123,7 +3123,7 @@ export class Plan3dEditUi {
       const b0 = [op.x0, op.y0, op.x1, op.y1];
       const box = this._opBox({ M0: M, i: s.i, grip: { type: "move" }, b0, pt0: [0, 0] }, [dx, dy]);
       if (!box || box.every((v, j) => v === b0[j])) return true;
-      res = this.p3.reshapeOp(this.draft, M, s.i, box, H);
+      res = this._reshape(M, s.i, box);
       if (!res) return true;
       key = Number.isInteger(op.manual) ? `op:${op.manual}` : null;
       fn = (m) => { m.kinds = res.kinds; m.ops = res.ops; m.flips = res.flips; m.links = res.links; };
@@ -3151,6 +3151,15 @@ export class Plan3dEditUi {
     this._nudged = { key, t: now };
     this.render();
     return true;
+  }
+
+  // Öffnung, Treppe oder Möbel an ein neues Rechteck (reshapeOp); wird ein Möbel nur verschoben, wandern die Pflanzen darauf mit (2.38.0, carryPlants).
+  // Für Ziehen und Pfeiltasten; Drehen nimmt sie nicht mit
+  _reshape(M, i, box) {
+    const H = this.floor()?.h || 750;
+    const res = this.p3.reshapeOp(this.draft, M, i, box, H);
+    if (res) res.ops = this.p3.carryPlants(res.ops, M, i, box, this.draft.h || this.p3.WALL_H_DEFAULT, H);
+    return res;
   }
 
   // Platz der Kopie beim Duplizieren (2.38.0): direkt daneben mit DUP_GAP_M Abstand, zuerst in Richtung der längeren Seite (Stühle, Schränke und
