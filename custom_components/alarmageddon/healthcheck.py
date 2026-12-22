@@ -9,7 +9,7 @@ Alarmageddon selbst nicht melden.
 - Inhalt (Entscheid des Nutzers: "Lebenszeichen + Fehler"): im Abstand die URL des Eintrags ("in Ordnung"); hat der Selbsttest Probleme, statt
   dessen die URL mit dem Fehler-Zusatz des Eintrags (generisch, Entscheid des Nutzers 21:54: "/fail" für Healthchecks.io und Better Stack,
   "?state=fail" für Cronitor; ohne Zusatz nur das Lebenszeichen). Das Panel schlägt den Zusatz für bekannte Dienste vor, der Nutzer entscheidet.
-- Testknöpfe im Panel: "Fehler senden" und "OK senden" je Eintrag (nach einem Fehlertest bleibt der Dienst sonst bis zum nächsten Lebenszeichen rot). Wechselt das Ergebnis des Selbsttests, geht sofort ein Lebenszeichen
+- Testknöpfe im Panel: "Fehler senden" und "Lebenszeichen senden" je Eintrag (nach einem Fehlertest bleibt der Dienst sonst bis zum nächsten Lebenszeichen rot). Wechselt das Ergebnis des Selbsttests, geht sofort ein Lebenszeichen
   hinaus (höchstens alle HEALTHCHECK_MIN_GAP Sekunden je Eintrag). Ein gescheitertes Lebenszeichen selbst zählt dafür nicht: es lässt sich über
   denselben Weg ohnehin nicht melden.
 - Scheitert ein Lebenszeichen (Fehler, keine Antwort in HEALTHCHECK_TIMEOUT Sekunden, Antwort ausserhalb 2xx), hält der Selbsttest das fest

@@ -94,10 +94,10 @@ LEGACY_ROOM_LABELS = ("left", "right")
 # Symbol eines Stockwerks in der Leiste der Stockwerke (seit 1.119.0, Wunsch des Nutzers 2026-12-03): nur diese Schlüssel, nie ein freier Wert
 # (er käme als Symbol ins Panel); dieselbe Liste wie `FLOOR_ICONS` in panel/plan.js
 FLOOR_ICONS = ("home", "roof", "stairs", "arrowUp", "arrowDown", "garage", "car", "archive", "door", "window", "bed", "silverware", "laptop", "moon", "bulb", "water", "tree", "flower", "dumbbell", "palette", "wrench", "person", "peopleGroup", "key")
-ROOM_SIZES = ("s", "m", "l", "xl")
+ROOM_SIZES = ("s", "m", "l", "xl")  # Schriftgrösse des Raumnamens (seit 1.116.0); "m" ist der Standard
 # Name eines Sensors auf dem Plan (seit 1.120.0, Wunsch des Nutzers 2026-12-03): "on" zeigt ihn immer, "off" nie; ohne Angabe gilt die
 # Einstellung "Namen an den Sensoren" der Ansicht. Dazu ein freiwilliger Anzeigename (`name`), nur für den Plan
-MARK_LABELS = ("on", "off")  # Schriftgrösse des Raumnamens (seit 1.116.0); "m" ist der Standard
+MARK_LABELS = ("on", "off")
 EXTENSIONS = {"png": "image/png", "jpg": "image/jpeg", "webp": "image/webp"}
 # JPEG: Kennzeichen des Rahmens mit den Massen (alle Verfahren ausser der Tabelle DHT, dem Zähler und der Erweiterung)
 _JPEG_SOF = frozenset(range(0xC0, 0xD0)) - {0xC4, 0xC8, 0xCC}

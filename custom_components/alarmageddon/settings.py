@@ -1,6 +1,6 @@
 """
 Globale Einstellungen, für alle Anlagen gleich: Voreinstellungen je Sensorart
-(0.3.0), später auch Benachrichtigungen. Eine Ablage pro HA, nicht pro Anlage.
+(0.3.0), Benachrichtigungen, Anzeigenamen und mehr. Eine Ablage pro HA, nicht pro Anlage.
 """
 
 from __future__ import annotations
@@ -458,7 +458,7 @@ class Settings:
             # Namen der Sensoren (1.12.0): an (Standard) = "Gerät - Sensor", aus = nur der Name des Sensors. Gilt überall, wo ein
             # Sensor genannt wird (Panel, Protokoll, Meldungen), siehe devices.display_name
             "names_with_device": True,
-            # Anzeigenamen der Sensoren (1.126.0): ein Name je Sensor für Panel und Plan (nie für Meldungen); der Schalter gilt für das Panel ausser dem Plan
+            # Anzeigenamen der Sensoren (1.126.0): ein Name je Sensor für Panel, Plan und Meldungen; der Schalter gilt für das Panel ausser dem Plan und für Meldungen (seit 1.138.0)
             "display_names": {},
             "use_display_names": True,
             # Automatische Sicherung (1.47.0): an (Standard), wöchentlich; gilt für alle Anlagen, nicht Teil der Sicherung selbst
@@ -651,7 +651,7 @@ class Settings:
 
     @property
     def display_names(self) -> dict[str, str]:
-        """Anzeigenamen der Sensoren (1.126.0): Kennung -> Name. Nur fürs Panel und den Plan; Meldungen nennen weiter den Namen des Sensors."""
+        """Anzeigenamen der Sensoren (1.126.0): Kennung -> Name. Für Panel, Plan und (seit 1.138.0) Meldungen."""
         return self.data.get("display_names") or {}
 
     @property

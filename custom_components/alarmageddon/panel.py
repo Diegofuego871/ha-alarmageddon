@@ -134,8 +134,8 @@ def _accepts_gzip(header: str) -> bool:
 
 async def async_register_panel(hass: HomeAssistant) -> None:
     """
-    iframe-Panel statt Custom Panel (LEARNINGS aus ha-device-panel): HA rendert
-    Kopfzeile, Menü-Knopf und Safe-Area selbst, das iframe hat eine feste Höhe.
+    Panel, Töne, Plan und Symbol der Meldungen anmelden, einmal pro Lauf von HA. Seit 2.0.0 ein eigenes Panel, vor Home Assistant 2026.9 das
+    eingebaute iframe-Panel (siehe _register).
     """
     if hass.data.get(DATA_PANEL):
         return

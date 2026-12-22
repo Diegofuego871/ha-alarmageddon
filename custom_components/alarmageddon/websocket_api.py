@@ -382,7 +382,7 @@ async def _sensor_info(hass: HomeAssistant, extra: set[str], measures: bool = Tr
                           "kind": "value" if entity_id.startswith("sensor.") else "state", "unit": None, "area": None, "platform": None, "battery": None,
                           "signal": None, "signal_live": None, "manufacturer": None, "model": None, "sw_version": None, "device_id": None, "missing": True}
     # Anzeigenamen (1.126.0): `name` ist, was das Panel zeigt (mit eingeschaltetem Schalter der Anzeigename), `sensor_name` immer der Name des
-    # Sensors, `alias` der Anzeigename unabhängig vom Schalter (der Plan zeigt ihn immer). Meldungen nehmen weiter devices.display_name
+    # Sensors, `alias` der Anzeigename unabhängig vom Schalter (der Plan zeigt ihn immer). Meldungen nehmen devices.notify_name
     aliases = settings.display_names if settings is not None else {}
     use = settings.use_display_names if settings is not None else True
     for entity_id, info in out.items():
@@ -1516,7 +1516,8 @@ def _display(settings) -> dict[str, Any]:
 async def ws_save_display(hass: HomeAssistant, connection, msg: dict[str, Any]) -> None:
     """
     Namen der Sensoren. `names_with_device`: "Gerät - Sensor" (an) oder nur der Name des Sensors (aus), gilt für Panel, Protokoll und Meldungen.
-    `use_display_names` (1.126.0): das Panel zeigt den Anzeigenamen eines Sensors statt seines Namens (der Plan zeigt ihn immer, Meldungen nie).
+    `use_display_names` (1.126.0): das Panel zeigt den Anzeigenamen eines Sensors statt seines Namens (der Plan zeigt ihn immer).
+    Meldungen folgen dem Schalter ebenso (seit 1.138.0).
     """
     settings = await async_get_settings(hass)
     if "names_with_device" in msg:
@@ -1531,8 +1532,8 @@ async def ws_save_display(hass: HomeAssistant, connection, msg: dict[str, Any]) 
 @websocket_api.async_response
 async def ws_set_display_name(hass: HomeAssistant, connection, msg: dict[str, Any]) -> None:
     """
-    Anzeigename eines Sensors (1.126.0): ein Name je Sensor für das ganze Panel und den Plan; ein leerer Name entfernt ihn. Nur Anzeige: Meldungen
-    und Entitäten nennen weiter den Namen des Sensors. Der Name wird geprüft wie ein Name im Plan (Länge), die Kennung muss ein Sensor sein.
+    Anzeigename eines Sensors (1.126.0): ein Name je Sensor für das ganze Panel und den Plan; ein leerer Name entfernt ihn. Nur Anzeige: Entitäten
+    und Fehlertexte nennen weiter den Namen des Sensors, Meldungen seit 1.138.0 den Anzeigenamen. Der Name wird geprüft wie ein Name im Plan (Länge), die Kennung muss ein Sensor sein.
     """
     entity_id = msg["entity_id"]
     if not DISPLAY_ENTITY_RE.match(entity_id):
@@ -2634,7 +2635,7 @@ async def ws_backup_create(hass: HomeAssistant, connection, msg: dict[str, Any])
 @websocket_api.require_admin
 @websocket_api.async_response
 async def ws_backup_get(hass: HomeAssistant, connection, msg: dict[str, Any]) -> None:
-    """Inhalt einer Sicherung: zum Herunterladen und (über "import") zum Wiederherstellen."""
+    """Inhalt einer Sicherung: zum Herunterladen (wiederhergestellt wird über "restore_backup")."""
     data = await backup.async_get_backup(hass, msg["backup_id"])
     if data is None:
         connection.send_error(msg["id"], "not_found", "Unknown backup")

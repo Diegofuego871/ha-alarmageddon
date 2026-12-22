@@ -13,7 +13,8 @@ Je Dienst hält es jeden Aufruf fest: Zeit, Art, Ergebnis, HTTP-Status, Antwortz
 
 Art eines Aufrufs: "ok" (Lebenszeichen angekommen), "report" (Fehler-URL angekommen, weil der Selbsttest Probleme hat), "fail" (nicht angekommen:
 keine Antwort, keine Verbindung, Antwort ausserhalb 2xx), "test" (Testknopf, angekommen). Auslöser: "tick" (Takt), "selftest" (Wechsel des
-Selbsttests), "test", "start" (erstes nach dem Start von Home Assistant), "save" (neu oder geändert gespeichert).
+Selbsttests), "test", "start" (erstes nach dem Start von Home Assistant), "save" (neu oder geändert gespeichert), "action" (Aktion
+"HealthCheck melden"), "repeat" (ihre Wiederholung), "end" (deren Ende), "alarm" (nur ältere Einträge, bis 1.76.x).
 
 Eine Lücke ist eine Zeit ohne einen einzigen Aufruf, länger als zwei Intervalle (Home Assistant aus, Netz weg, bevor ein Aufruf hinausging). Bis 30
 Tage rechnet die Abfrage sie aus den Aufrufen und Stundenwerten; für die Tageswerte zählt `record` sie beim ersten Aufruf nach der Lücke (der letzte
