@@ -1124,7 +1124,6 @@ class AlarmageddonPanel extends HTMLElement {
         const small = mini?.querySelector(":scope > .ag-pill");
         if (small) small.style.borderRadius = "";
       }
-      this._miniDocked = false;
       this._miniChaseN = 0;
       return;
     }
@@ -1223,7 +1222,6 @@ class AlarmageddonPanel extends HTMLElement {
           });
         }
       }
-      this._miniDocked = false;
       return;
     }
     if (mini.hasAttribute("data-seg-hold")) {
@@ -1246,7 +1244,6 @@ class AlarmageddonPanel extends HTMLElement {
     this._miniChaseN = 0;
     // Kein Nachfedern beim Andocken (2.1.1, Bildschirmaufnahme des Nutzers 2026-12-10: Hintergrund und Reiter federten um verschiedene Punkte und
     // verschoben sich kurz gegeneinander): angedockt steht alles still
-    this._miniDocked = true;
     // Angedockt bleibt angedockt (2.1.3, Bildschirmaufnahme des Nutzers 2026-12-10: nach dem Wechsel eines Unterreiters fielen die Reiter heraus)
     if (!this._dockHold) {
       this._dockHold = true;
@@ -2095,7 +2092,6 @@ class AlarmageddonPanel extends HTMLElement {
       return;
     }
     const dlg = this._root.getElementById("ag-reset");
-    const li = (key) => `<li>${esc(this._t(key))}</li>`;
     dlg.innerHTML = `<form class="ag-dlg-body" data-form="reset" data-entry="${esc(s.entry_id)}" data-name="${esc(s.title)}">
       ${dangerTitle("restore", this._t("rsDialogTitle", { name: s.title }))}
       <div class="ag-resetplan"></div>

@@ -318,12 +318,12 @@ export class DeliveryView extends SensorView {
     const H = top + members.length * (rowH + gapY) + 22;
     const cw = (R - L) / edges.length;
     const cell = new Map();
-    for (const [at, m, result, stage, by] of d.points) {
+    for (const [at, m, result, stage] of d.points) {
       const ms = at * 1000;
       const i = edges.findIndex(([a, b]) => ms >= a && ms < b);
       if (i < 0) continue;
       const key = `${m}|${i}`;
-      const kind = kindOf(result, stage, by);
+      const kind = kindOf(result, stage);
       const cur = cell.get(key);
       if (!cur || RANK[kind] > RANK[cur.kind]) cell.set(key, { kind, n: (cur?.n || 0) + 1 });
       else cur.n += 1;
@@ -368,7 +368,7 @@ export class DeliveryView extends SensorView {
     for (const v of [0, max / 2, max]) s += `<line class="sv-grid" x1="${L}" y1="${y(v).toFixed(1)}" x2="${R}" y2="${y(v).toFixed(1)}"/>${this._txt(L - 6, y(v) + 4, v ? this._dur(v) : "0", "end")}`;
     const pts = rows.map((r) => [x(r.t * 1000), y(r.d), r]);
     if (pts.length > 1) s += `<path class="sv-line" d="${pts.map(([px, py], i) => `${i ? "L" : "M"}${px.toFixed(1)},${py.toFixed(1)}`).join(" ")}"/>`;
-    for (const [px, py, r] of pts) s += `<circle class="ag-dl-pt ${kindOf(r.r, r.s, r.b)}" cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="4.5"><title>${esc(`${short(r.m)} · ${this._edgeLabel(r.t * 1000, 24)} · ${this._dur(r.d)}`)}</title></circle>`;
+    for (const [px, py, r] of pts) s += `<circle class="ag-dl-pt ${kindOf(r.r, r.s)}" cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="4.5"><title>${esc(`${short(r.m)} · ${this._edgeLabel(r.t * 1000, 24)} · ${this._dur(r.d)}`)}</title></circle>`;
     for (const [ms, anchor, px] of [[start, "start", L], [(start + now) / 2, "middle", (L + R) / 2], [now, "end", R]]) s += this._txt(px, H - 6, this._edgeLabel(ms, d.hours), anchor);
     return this._svg(W, H, s, this._t("dlTab_time"));
   }

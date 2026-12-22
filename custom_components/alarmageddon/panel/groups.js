@@ -11,7 +11,7 @@
 // Mit dem Cache-Buster der Seite laden wie alle Module (LEARNINGS): ein gewöhnlicher `import ... from "./common.js"` holte eine zweite, unversionierte
 // Kopie, die die App bis zu 31 Tage zwischenspeichert; war sie älter, fehlten Symbole (leere Stelle statt Home-Assistant-Logo, Meldung des Nutzers 2026-11-29)
 const V = new URL(import.meta.url).search;
-const { bkAboutBody, chapter, dangerTitle, errText, esc, txt, fmtDur, iconTitle, ic, matchQuery, rowIcon, searchField, stickHead } = await import(`./common.js${V}`);
+const { bkAboutBody, chapter, errText, esc, txt, fmtDur, iconTitle, ic, matchQuery, rowIcon, searchField, stickHead } = await import(`./common.js${V}`);
 const { DeliveryView } = await import(`./delivery.js${V}`);
 
 const TINT = "ag-tint ag-tint-groups on";

@@ -241,12 +241,6 @@ export class LogUi {
     this.system = "all";
   }
 
-  dirtyCount() {
-    return 0;
-  }
-
-  reset() {}
-
   _t(key, vars) {
     return this.host._t(key, vars);
   }

@@ -134,11 +134,6 @@ export class SensorsUi {
     return this.system?.monitor_enabled === true;
   }
 
-  // Messwert-Sensor (Temperatur, Luftfeuchtigkeit, CO2 ...): nur für die Überwachung, ohne Zonen, "Immer aktiv" und Eingangsverzögerung
-  isValue(id) {
-    return this.host._sensor(id).kind === "value";
-  }
-
   // "Immer aktiv" insgesamt an (Anlage › Modi): sonst entfallen Reiter, Spalte und Option in der Ansicht, die Werte bleiben gespeichert
   get alwaysOn() {
     return this.system?.always_enabled !== false;

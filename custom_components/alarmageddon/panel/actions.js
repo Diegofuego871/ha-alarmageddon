@@ -2030,7 +2030,7 @@ export class ActionsUi {
     const dlg = this._dlg();
     dlg.querySelector('[data-wf="cs-go"]')?.setAttribute("disabled", "");
     try {
-      const sound = await uploadSound(this.host, dlg, ui, (k, v) => this._t(k, v));
+      const sound = await uploadSound(this.host, dlg, ui);
       form.sound = sound.id;
       this.edit.upload = null;
       // Der Ton selbst ist gespeichert, die Wahl im Schritt noch nicht: der Editor zeigt das, bis der Schritt gespeichert ist (_soundFields)

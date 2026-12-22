@@ -4,7 +4,7 @@
 // dem Optionsdialog auch hier. Einen Hauptcode gibt es seit 1.90.0 nicht mehr (Entscheid des Nutzers "Abschaffen"): nur noch Codes pro Person.
 
 const V = new URL(import.meta.url).search;
-const { soundSrc, dropSoundSrc, stopSound, ic, esc, txt, MODE_KEY, MODE_ICON, errText, chapter, iconTitle, dangerTitle, bkAboutBody, matchQuery, searchField, accentGrid, accentColor, accentPreview, ACC_PV, rowIcon, perModeIcon, stickHead } = await import(`./common.js${V}`);
+const { soundSrc, dropSoundSrc, stopSound, ic, esc, txt, MODE_KEY, MODE_ICON, errText, chapter, iconTitle, bkAboutBody, matchQuery, searchField, accentGrid, accentColor, accentPreview, ACC_PV, rowIcon, perModeIcon, stickHead } = await import(`./common.js${V}`);
 const { customList, uploadHtml, uploadError, uploadSound, usage, soundInfo, soundBadge, fmtSize, fmtSeconds } = await import(`./customsounds.js${V}`);
 const { RoutinesUi, normRoutines, canon } = await import(`./routines.js${V}`);
 
@@ -626,7 +626,7 @@ export class SystemUi {
     ui.error = "";
     this._csDlg()?.querySelector('[data-sys="cs-go"]')?.setAttribute("disabled", "");
     try {
-      const sound = await uploadSound(this.host, this.host._root, ui, (k, v) => this._t(k, v));
+      const sound = await uploadSound(this.host, this.host._root, ui);
       this.cs.upload = null;
       this.host._toast(this._t("upDone", { name: sound.name }));
     } catch (err) {
@@ -648,7 +648,6 @@ export class SystemUi {
       <select class="ag-input" data-sys="ab-every" aria-label="${esc(this._t("bkAutoEvery"))}" ${auto.enabled ? "" : "disabled"}>${every}</select></div>`;
     // Wie Routinen, eigene Töne und Codes (1.64.0, Wunsch des Nutzers): oben die Zeile mit "Letztes Backup", links "Backup erstellen", rechts
     // "Backups anzeigen"; der Hinweis steht über der Karte, darunter die automatischen Backups
-    const has = Boolean(this.backups?.length);
     return chapter(this._t("bkTitle"), `<div class="ag-card ag-setlist ag-codes">
       <div class="ag-setrow ag-rtsum ag-bklast"><span class="ag-oav ag-tint ag-tint-backup on">${ic("archive", 20)}</span><div class="ag-settx ag-bklast-tx">${this._bkLastHtml()}</div>
         <div class="ag-btnrow"><button class="ag-btn" data-sys="bk-create">${ic("plus", 18)}${esc(this._t("bkSave"))}</button>

@@ -6,7 +6,7 @@
 // "Weiter" speichert den Schritt; der Server merkt sich den Schritt, damit es nach "Später" genau dort weitergeht.
 
 const V = new URL(import.meta.url).search;
-const { ic, esc, txt, onceBtn, DC, DEFAULT_PRESETS, OPENINGS, MOTION, AIR, measureKind, MODE_KEY, MODE_ICON, errText, matchQuery, searchField, rowIcon, iconTitle, askHtml, chapter } = await import(`./common.js${V}`);
+const { ic, esc, txt, onceBtn, DC, DEFAULT_PRESETS, OPENINGS, MOTION, measureKind, MODE_KEY, MODE_ICON, errText, matchQuery, searchField, rowIcon, iconTitle, askHtml, chapter } = await import(`./common.js${V}`);
 const { NOTIFY_ICON, NOTIFY_TONE } = await import(`./notify.js${V}`);
 const { celebrate, chipSvg } = await import(`./celebrate.js${V}`);
 

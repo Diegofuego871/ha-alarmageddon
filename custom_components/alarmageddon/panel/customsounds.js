@@ -76,7 +76,7 @@ export function uploadError(t, code, status) {
 }
 
 // Die gewählte Datei hochladen. Wirft einen Fehler mit `code` (Schlüssel des Servers oder "upload_failed").
-export async function uploadSound(host, root, ui, t) {
+export async function uploadSound(host, root, ui) {
   const name = String(ui.name || "").trim();
   // Die Datei bleibt im Stand (ui.file), auch wenn das Formular nach einem Fehler neu gezeichnet wird: nur das Feld ändern, nicht neu wählen
   const file = root.querySelector('[data-cs="file"]')?.files?.[0] || ui.file;
