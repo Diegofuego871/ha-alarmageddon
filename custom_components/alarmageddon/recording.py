@@ -448,10 +448,10 @@ class AlarmRecorder:
         if job is not None:
             self.hass.async_create_task(self._async_write(*job), "alarmageddon alarm recording")
 
-    def _snapshot(self, everything: bool = False) -> tuple[list[dict[str, Any]] | None, bool, dict[str, Any] | None] | None:
+    def _snapshot(self, everything: bool = False) -> tuple[list[dict[str, Any]] | None, dict[str, Any] | None] | None:
         """
         Was zu schreiben ist, als eigene Kopie (der Store serialisiert sie im Executor, der Event-Loop ändert die Listen weiter): (abgeschlossene
-        Alarme oder None, ob die Ablage des laufenden zu schreiben ist, der laufende oder None). Flach genügt: ein Alarm ändert nach dem Anlegen nur
+        Alarme oder None, der laufende oder None: seine Ablage wird immer geschrieben oder gelöscht). Flach genügt: ein Alarm ändert nach dem Anlegen nur
         Schlüssel der obersten Ebene (`end`, `seen`, `pre`, `truncated`), und Einträge kommen nur beim laufenden dazu (die Liste wird mitkopiert); ein
         Eintrag selbst ändert sich nie. None: nichts zu tun.
         """
@@ -462,18 +462,17 @@ class AlarmRecorder:
         current = self.current
         done = [dict(r) for r in self.recordings if r is not current] if everything else None
         running = {**current, "entries": list(current["entries"])} if current is not None else None
-        return done, True, running
+        return done, running
 
-    async def _async_write(self, done: list[dict[str, Any]] | None, write_open: bool, running: dict[str, Any] | None) -> None:
+    async def _async_write(self, done: list[dict[str, Any]] | None, running: dict[str, Any] | None) -> None:
         async with self._write_lock:
             # Zuerst die abgeschlossenen: endet ein Alarm, steht er dort, bevor seine eigene Ablage verschwindet (ein Absturz dazwischen verliert nichts)
             if done is not None:
                 await self._store.async_save(done)
-            if write_open:
-                if running is not None:
-                    await self._open_store.async_save(running)
-                else:
-                    await self._open_store.async_remove()
+            if running is not None:
+                await self._open_store.async_save(running)
+            else:
+                await self._open_store.async_remove()
 
     async def _final_write(self, _event: Event) -> None:
         self._unsub_final = None  # hat schon gefeuert: nie mehr abmelden

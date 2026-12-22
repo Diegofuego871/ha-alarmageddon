@@ -87,7 +87,7 @@ def _log_of(entry: ConfigEntry) -> dict[str, Any] | None:
     }
 
 
-async def async_export(hass: HomeAssistant, integration_version: str | None, include_log: bool = True) -> dict[str, Any]:
+async def async_export(hass: HomeAssistant, integration_version: str | None) -> dict[str, Any]:
     settings = await async_get_settings(hass)
     systems = []
     for entry in sorted(loaded_entries(hass), key=lambda e: e.title.lower()):
@@ -96,7 +96,7 @@ async def async_export(hass: HomeAssistant, integration_version: str | None, inc
         # Tiefe Kopie (klein, 1.141.0): ein Backup wird im Executor weiterverarbeitet, während der Event-Loop die Einstellungen ändern kann
         options = copy.deepcopy(options)
         item: dict[str, Any] = {"title": entry.title, "options": options}
-        if include_log and (log := _log_of(entry)) is not None:
+        if (log := _log_of(entry)) is not None:
             item["log"] = log
         # Plan der Anlage (seit 1.137.0 je Anlage) mit seinen Bildern (Base64). Ohne Plan steht kein Schlüssel da: ein Wiederherstellen lässt dann den
         # Plan der Zielanlage, wie er ist
@@ -116,7 +116,7 @@ async def async_export(hass: HomeAssistant, integration_version: str | None, inc
         "systems": systems,
         # Verlauf (Statistik der Sensoren, Empfang, Protokoll der HealthCheck-Dienste), für alle Anlagen gemeinsam. Wie das Protokoll in jedem
         # Backup: eigene, heruntergeladene und automatische enthalten dasselbe (Vorgabe des Nutzers)
-        **({"history": await backup_history.async_collect(hass)} if include_log else {}),
+        "history": await backup_history.async_collect(hass),
     }
 
 
