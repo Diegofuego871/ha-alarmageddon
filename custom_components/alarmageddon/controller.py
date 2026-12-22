@@ -490,20 +490,19 @@ class AlarmController:
             plan = [self.mode]
         return plan or wanted[:1]
 
-    def always_sensors(self, mode: str | None = None) -> set[str]:  # noqa: ARG002 - "Immer aktiv" hängt an keinem Modus
+    def always_sensors(self) -> set[str]:
         """
         Immer aktiv sind alle Sensoren der Anlage, bei denen die Option wirkt: die einer Zone, die in der Liste der Konfiguration
         stehen und alle mit eigenen Werten. Der Wert kommt wie überall aus dem eigenen Wert oder der Voreinstellung der Sensorart,
         auch ein Rauchmelder ohne eigene Einstellung und ohne Zone ist also immer aktiv (bis 1.4.0 fehlte er dann). Die Option hängt
-        an keinem Modus: mit Einstellungen je Modus steht ihr Wert immer im Bereich "Immer aktiv" (SCOPE_ALWAYS), darum ist `mode`
-        hier ohne Wirkung.
+        an keinem Modus: mit Einstellungen je Modus steht ihr Wert immer im Bereich "Immer aktiv" (SCOPE_ALWAYS).
         """
         if not self.always_enabled:
             return set()
         known = {e for m in self.modes for e in self.zone(m)} | set(self.options.get(CONF_SENSORS) or []) | set(self.sensor_overrides)
         if self.options.get(CONF_PER_MODE_SENSORS):
             known |= {e for per in (self.options.get(CONF_SENSOR_MODES) or {}).values() if isinstance(per, dict) for e in per}
-        return {e for e in known if isinstance(e, str) and self.option(e, OPT_ALWAYS, mode)}
+        return {e for e in known if isinstance(e, str) and self.option(e, OPT_ALWAYS)}
 
     def is_always(self, entity_id: str) -> bool:
         """
