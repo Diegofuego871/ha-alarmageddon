@@ -407,9 +407,6 @@ class ReceptionLog:
         }
         self.prune(now)
 
-    def data(self) -> dict[str, Any]:
-        return {"kind": self._kind, "blocks": self._blocks, "hours": self._hours, "open": self._open, "open_hours": self._open_hour}
-
     def _snapshot(self) -> dict[str, Any]:
         """
         Eigene Kopie für das Schreiben im Executor: der Event-Loop zeichnet weiter auf. Ein abgeschlossener Block oder eine Stunde ändert sich nie,

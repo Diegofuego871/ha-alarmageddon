@@ -181,7 +181,7 @@ def test_the_log_survives_a_restart(hass: HomeAssistant) -> None:
     log = reception.ReceptionLog(hass)
     for i in range(10):
         log.record("dev", "dbm", -60.0 - i, 1_000_000.0 + i * 60)
-    saved = log.data()
+    saved = log._snapshot()
     other = reception.ReceptionLog(hass)
     other.load(saved, 1_000_000.0 + 700)
     assert other.kind("dev") == "dbm" and other.points("dev", 3, 1_000_000.0 + 700)
