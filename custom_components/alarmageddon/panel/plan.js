@@ -1250,12 +1250,12 @@ export class PlanUi {
     return b[2] - b[0] > 10 && b[3] - b[1] > 10 ? b : null;
   }
 
-  // Höhe des Rahmens der Ansicht (Breite 1000): mit Zuschnitt die des Ausschnitts
   // Gemerkte Wände und Durchsicht (2.30.0) aus "plwalls" und "plsee"; ohne "plsee" gilt der alte Wandmodus (bis 2.29.x): "front" hoch und durchsichtig
   static wallPrefs(walls, see) {
     return { walls3d: walls === "low" ? "low" : "full", see3d: see === "1" ? true : see === "0" ? false : walls !== "full" && walls !== "low" };
   }
 
+  // Höhe des Rahmens der Ansicht (Breite 1000): mit Zuschnitt die des Ausschnitts
   static viewH(floor) {
     const b = PlanUi.cropBox(floor);
     return b ? (1000 * (b[3] - b[1])) / (b[2] - b[0]) : floor?.h || 750;
@@ -1487,7 +1487,7 @@ export class PlanUi {
     }
     const missing = floor.image && this.img(floor.image) === "error" ? `<div class="ag-pl-note warn">${ic("alert", 18)}<span>${t("plMissingImage")}</span></div>` : "";
     const empty = !viewer && !floor.marks.length && !floor.rooms.length ? `<div class="ag-pl-note">${ic("info", 18)}<span><b>${t("plFloorEmpty")}</b> ${t("plFloorEmptyText")}</span></div>` : "";
-    // In 3D am Handy die Höhe des Modells (2.3.0); _stage3dHtml weiter unten rechnet sie, darum hier vorab
+    // _stage3dHtml setzt this._d3, und _frame3d weiter unten braucht es: darum hier vorab
     const stage3d = d3 && !this._swOn() ? this._stage3dHtml(floor, model, d3) : "";
     // Für das Vorausrechnen der Nachbarn in 3D (2.37.1): dieselben Daten wie die Ansicht
     if (stage3d) this._model3d = model;

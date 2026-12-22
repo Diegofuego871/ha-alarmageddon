@@ -16,12 +16,12 @@ export const isWindow = (k) => k === "window" || k === "windowfull";
 // in eine Wand. Standardgrösse in Metern [entlang x, entlang y] beim Antippen
 export const FURNITURE = ["sofa", "sofal", "table", "bed", "dresser", "wardrobe", "sideboard", "desk", "kitchen", "toilet", "basin", "dining", "shower", "bathtub", "fridge", "chair", "tv", "plant", "shelf", "island", "tvset"]; // seit 2.24.0 auch Sideboard, Pult, Küchenzeile, WC, Lavabo, seit 2.25.0 Esstisch mit sechs Stühlen, seit 2.26.0 Dusche und Badewanne, seit 2.27.0 Kühlschrank, seit 2.28.0 Stuhl, seit 2.37.0 Fernseher und Pflanze, seit 2.38.0 Gestell und Kücheninsel, seit 2.39.0 TV-Gerät
 export const isFurniture = (k) => FURNITURE.includes(k);
-// Kategorien der Möbel (seit 2.30.0, Entscheid des Nutzers 2026-12-17: "dann haben wir etwas Ordnung"): im Fenster eine Reiterleiste über den Möbeln.
-// Jedes Möbel steht in genau einer Kategorie (Test Teil 1j)
 // Eigene Höhe (2.31.0, Wunsch des Nutzers 2026-12-17: "Bei Schrank, Kommode, Sideboard, Kühlschrank möchte ich die Höhe definieren können"): ein sechster
 // Wert in `ops`, cm in PIECE_H (plans.MODEL_FURN_H_KINDS, Nachbau gleich). Ohne ihn die Standardhöhe FURN_H_DEF; nie über die Decke
 export const FURN_H = ["wardrobe", "dresser", "sideboard", "fridge", "shelf"];
 export const FURN_H_DEF = { wardrobe: 210, dresser: 87, sideboard: 77, fridge: 185, shelf: 180 };
+// Kategorien der Möbel (seit 2.30.0, Entscheid des Nutzers 2026-12-17: "dann haben wir etwas Ordnung"): im Fenster eine Reiterleiste über den Möbeln.
+// Jedes Möbel steht in genau einer Kategorie (Test Teil 1j)
 export const FURN_CATS = { living: ["sofa", "sofal", "table", "dining", "chair", "sideboard", "desk", "tv", "tvset", "plant"], sleeping: ["bed", "dresser", "wardrobe", "shelf"], kitchen: ["kitchen", "island", "fridge"], bath: ["toilet", "basin", "shower", "bathtub"] };
 export const furnCat = (kind) => Object.keys(FURN_CATS).find((c) => FURN_CATS[c].includes(kind)) || "living";
 export const FURN_SIZE = { sofa: [2.0, 0.9], sofal: [2.6, 1.6], table: [1.6, 0.9], bed: [1.6, 2.0], dresser: [1.2, 0.5], wardrobe: [2.0, 0.6], sideboard: [1.8, 0.45], desk: [1.4, 0.7], kitchen: [2.4, 0.6], toilet: [0.4, 0.65], basin: [0.6, 0.45], dining: [1.8, 1.8], shower: [0.9, 0.9], bathtub: [1.7, 0.75], fridge: [0.6, 0.65], chair: [0.45, 0.5], tv: [1.6, 0.45], plant: [0.5, 0.5], shelf: [1.7, 0.5], island: [1.8, 0.9], tvset: [1.2, 0.25] };
@@ -861,12 +861,12 @@ export function detectModel(grid, o = M3, det = 1) {
 
 const inBox = (r, x, y, pad) => x >= r.x0 - pad && x <= r.x1 + pad && y >= r.y0 - pad && y <= r.y1 + pad;
 
-// Welches Stück trägt einen Punkt? Genau eines: wer ihn enthält (das kleinste), sonst das nächste in der Toleranz. Nie mehrere: ein dünnes Stück grenzt
-// an seine Nachbarn, mit der Toleranz allein blendete ein Tipp auch sie aus
 // Eine Pflanze trägt nie einen Punkt in `flips` (2.38.0): sie steht oft auf einem Möbel, und der Punkt eines umgedrehten Möbels (seine Mitte) läge dann
 // in beiden; als kleinere gewönne sonst die Pflanze ihn, Löschen oder Verschieben der Pflanze nähme ihn mit. Umdrehen ändert an einer Pflanze nichts
 const NOBOX = { x0: -1e9, y0: -1e9, x1: -1e9, y1: -1e9 };
 const flipOwners = (list) => list.map((o) => (TOPPERS.includes(o.kind) ? NOBOX : o));
+// Welches Stück trägt einen Punkt? Genau eines: wer ihn enthält (das kleinste), sonst das nächste in der Toleranz. Nie mehrere: ein dünnes Stück grenzt
+// an seine Nachbarn, mit der Toleranz allein blendete ein Tipp auch sie aus
 const ownerOf = (list, x, y, pad) => {
   let best = -1, bd = Infinity, ba = Infinity;
   list.forEach((r, i) => {
@@ -3094,7 +3094,7 @@ export class Scene3D {
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
   }
 
-  // Ein Bild: cam (Blickwinkel), grow (Übergang), front ("front" = Vorne durchsichtig, "low" = Niedrig, "full" = Ganz), cap (Höhe "Niedrig"),
+  // Ein Bild: cam (Blickwinkel), grow (Übergang), walls ("low" = Niedrig, "full" = Ganz), see (vorne durchsichtig), cap (Höhe "Niedrig"),
   // Farben (CSS), stems: Linien der Sensoren zum Boden [[x, y, h]] in Planeinheiten der Ansicht. Liefert true, solange die Durchsicht noch gleitet
   draw(o) {
     if (!this.ok) return false;

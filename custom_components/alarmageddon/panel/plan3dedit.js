@@ -24,10 +24,10 @@ const MARK_PX = 14;
 const ZOOM = [1, 10];
 const LIMIT = 200; // wie MAX_PLAN_MODEL_FIXES auf dem Server (je Liste)
 const KIND_ICON = { door: "door", window: "window", pass: "doorOpen", wall: "cube", slide: "flowSide", garage: "garage", none: "eyeOff", block: "block", stair: "stairs", stairup: "stairs", stairdown: "stairs", balcony: "doorGlass", windowfull: "windowFull", sofa: "sofa", sofal: "sofal", table: "table", bed: "bed", dresser: "dresser", wardrobe: "wardrobe", sideboard: "sideboard", desk: "desk", kitchen: "kitchen", toilet: "toilet", basin: "basin", dining: "dining", shower: "shower", bathtub: "bathtub", fridge: "fridge", chair: "chair", tv: "tv", plant: "plant", shelf: "shelf", island: "island", tvset: "tvset" };
-// Farben der Öffnungen auf der Karte. Türen braun wie Holz (seit 2.16.0, Wunsch des Nutzers 2026-12-14: das frühere Grün war bei der Akzentfarbe
-// Grün nicht von den Wänden zu unterscheiden, die in der Akzentfarbe stehen); Braun kommt in keiner Akzentfarbe vor (common.js ACCENTS)
 // Symbole der Kategorien der Möbel (2.30.0)
 const CAT_ICON = { living: "sofa", sleeping: "bed", kitchen: "kitchen", bath: "bathtub" };
+// Farben der Öffnungen auf der Karte. Türen braun wie Holz (seit 2.16.0, Wunsch des Nutzers 2026-12-14: das frühere Grün war bei der Akzentfarbe
+// Grün nicht von den Wänden zu unterscheiden, die in der Akzentfarbe stehen); Braun kommt in keiner Akzentfarbe vor (common.js ACCENTS)
 export const MAP_COL = { door: "#9a5b2c", window: "#0097b2", pass: "#8a5cd6", slide: "#a1887f", garage: "#b26a00", block: "#e8c98f", stair: "#546e7a", fabric: "#8e9ab0", ceramic: "#f4f6f8", balcony: "#00796b", windowfull: "#0097b2", leaf: "#6a9a52" }; // Blätter der Pflanze (2.37.0) // Block: heller Holzton (2026-12-15); Treppe Schiefergrau (2.22.0); Stoff von Sofa und Bett (2.23.0)
 // Möbel auf der Karte (2.23.0): Holz oder Stoff, mit dunklerem Rand
 const FURN_FILL = { sofa: "fabric", sofal: "fabric", bed: "fabric", table: "block", dresser: "block", wardrobe: "block", sideboard: "block", desk: "block", kitchen: "block", toilet: "ceramic", basin: "ceramic", dining: "block", shower: "ceramic", bathtub: "ceramic", fridge: "ceramic", chair: "fabric", tv: "block", plant: "leaf", shelf: "block", island: "block", tvset: "block" };
@@ -2028,7 +2028,6 @@ export class Plan3dEditUi {
     return [c(r[0], 1000), c(r[1], f.h), c(r[2], 1000), c(r[3], f.h)];
   }
 
-  // Was "Einsetzen" setzt: "wall" (Öffnung in der Wand), "stair" oder ein Möbel
   // Kategorie der Möbel (2.30.0): die gewählte gilt für das Einsetzen ("place") oder das gewählte Möbel ("sel:i"); sonst die Kategorie der Art
   _furnCat(ctx, kind) {
     if (this.fcat?.ctx === ctx && this.p3.FURN_CATS[this.fcat.v]) return this.fcat.v;
@@ -2040,6 +2039,7 @@ export class Plan3dEditUi {
     return `<div class="ag-seg small ${this.narrow ? "ag-pl-stack" : ""} ag-p3-cats" role="tablist" data-seg="p3fcat">${Object.keys(this.p3.FURN_CATS).map((c) => `<button role="tab" data-p3="fcat" data-v="${c}" class="${cat === c ? "on" : ""}" aria-selected="${cat === c}">${ic(CAT_ICON[c], 18)}<span>${t(`p3Cat_${c}`)}</span></button>`).join("")}</div>`;
   }
 
+  // Was "Einsetzen" setzt: "wall" (Öffnung in der Wand), "stair" oder ein Möbel
   _placeKind() {
     return this.placeKind === "stair" || this.p3.isFurniture(this.placeKind) ? this.placeKind : "wall";
   }
@@ -2381,7 +2381,7 @@ export class Plan3dEditUi {
     this.render();
   }
 
-  // Auswählen: Sensor vor Öffnung vor Wand. Ein Tipp wählt den ganzen Zug, ein zweiter Tipp darin nur das Stück
+  // Auswählen: Sensor vor Öffnung vor Wand. Ein Tipp wählt das Stück, ein zweiter Tipp darauf den ganzen Zug (seit 2.30.0)
   _tap(pt) {
     const M = this.model();
     if (!M) return;
@@ -2445,7 +2445,7 @@ export class Plan3dEditUi {
     this._lookRaf = requestAnimationFrame(step);
   }
 
-  // Entfernen per Tipp: ein Zug (oder ein einzelnes Stück) wird ausgeblendet, ein ausgeblendeter kommt zurück, eine gezeichnete Wand wird gelöscht
+  // Entfernen per Tipp: ein Stück wird ausgeblendet, ein ausgeblendetes kommt zurück, eine gezeichnete Wand oder eine Öffnung wird entfernt
   _eraseAt(pt) {
     const M = this.model();
     if (!M) return;

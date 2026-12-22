@@ -2823,9 +2823,9 @@ export class PlanEditUi {
   }
 
   // ----- Kapitel "3D-Modell" (2.2.0, Wunsch und Entscheide des Nutzers 2026-12-10, Mockup plan-3d-v1) -----
-  // Je Stockwerk: Schalter, Wandhöhe, Kennzahlen, eine Vorschau zum Drehen (ihr Blickwinkel wird der Standard), eine flache Karte der erkannten Wände und
-  // Öffnungen: ein Tipp blendet ein Wandstück aus oder ein, eine gewählte Öffnung bekommt eine andere Art. Alles ist Entwurf und ein Schritt für
-  // "Rückgängig"; gespeichert wird mit dem Plan. Gerechnet wird im Browser (plan.geo), korrigiert wird auf der flachen Karte, nie im gedrehten Modell.
+  // Je Stockwerk: Schalter, Wandhöhe und eine Vorschau zum Drehen; Wände und Öffnungen korrigiert seit 2.3.0 ein eigenes Fenster (plan3dedit.js), auf
+  // seiner flachen Karte, nie im gedrehten Modell. Alles ist Entwurf und ein Schritt für "Rückgängig"; gespeichert wird mit dem Plan. Gerechnet wird
+  // im Browser (plan.geo).
   _model3dHtml(f) {
     if (!f?.image) return "";
     const t = (k, v) => esc(this._t(k, v));
@@ -2913,7 +2913,7 @@ export class PlanEditUi {
     this.render();
   }
 
-  // Nach dem Zeichnen: Vorschau (bleibende Zeichenfläche) und flache Karte
+  // Nach dem Zeichnen: Vorschau (bleibende Zeichenfläche)
   _mount3d() {
     try {
       const f = this.floor();
