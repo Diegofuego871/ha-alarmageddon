@@ -549,6 +549,7 @@ export class PlanEditUi {
 
   undo() {
     if (!this.undoStack.length) return;
+    this._nudgeKey = null; // der nächste Pfeil ist ein eigener Schritt (Review LOG-60): seiner ist gerade zurückgenommen
     this.redoStack.push(snapOf(this.draft.floors));
     this.draft.floors = JSON.parse(this.undoStack.pop());
     this._fixSel();
@@ -557,6 +558,7 @@ export class PlanEditUi {
 
   redo() {
     if (!this.redoStack.length) return;
+    this._nudgeKey = null;
     this.undoStack.push(snapOf(this.draft.floors));
     this.draft.floors = JSON.parse(this.redoStack.pop());
     this._fixSel();
