@@ -441,7 +441,6 @@ class DeliveryCheck:
         if entities:
             # Nur die Entitäten dieses Geräts, nie jede Änderung im Haus während der ganzen Frist; ohne Entität gibt es Stufe 1 nicht und keinen Zuhörer
             unsubs.append(async_track_state_change_event(self.hass, sorted(entities), on_state))
-        if entities:
             # "state_reported" verlangt in Home Assistant einen Filter (sonst ein Fehler): nur die Entitäten dieses Geräts
             unsubs.append(self.hass.bus.async_listen(EVENT_STATE_REPORTED, on_state, event_filter=callback(lambda data: data.get("entity_id") in entities)))
         unsubs.extend(self.hass.bus.async_listen(name, on_action) for name in ACTION_EVENTS)
