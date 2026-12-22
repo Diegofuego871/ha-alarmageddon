@@ -55,5 +55,20 @@ const editor = async (query = "", model = null) => {
   check("Zwischenspeichern: keine Fehler in der Konsole", s.errors.length === 0, s.errors.join(" | "));
   await s.ctx.close();
 }
+
+// ----- PERF-39: nach dem Schliessen hält der Editor nichts Grosses fest -----
+{
+  const s = await editor();
+  const before = await s.ev(`const e = r.host.planEdit;
+    e._edit(() => { e.floor().marks[0].label = "off"; }); e._edit(() => { e.floor().marks[0].label = "on"; }); e.undo(); const n = [e.undoStack.length, e.redoStack.length];
+    Object.assign(e, { _gray: { key: "x", img: { data: new Uint8Array(10) } }, found: [{}], align: {} }); e.close(); return n`);
+  await s.waitFor("return r.host.planEdit.active === false");
+  const left = await s.ev("const e = r.host.planEdit; return [e._gray, e.found, e.align, e.undoStack.length, e.redoStack.length]");
+  check("Editor geschlossen: Graubild, gefundene Räume, Ausrichtung und beide Stapel sind leer", J(before) === "[1,1]" && J(left) === "[null,null,null,0,0]", J([before, left]));
+  await s.tap("[data-pv=edit]");
+  check("danach öffnet er sich wieder", await s.waitFor("return !!r.querySelector('#ag-planedit[open]') && r.host.planEdit.active === true"));
+  check("Schliessen: keine Fehler in der Konsole", s.errors.length === 0, s.errors.join(" | "));
+  await s.ctx.close();
+}
 await browser.close();
 done();

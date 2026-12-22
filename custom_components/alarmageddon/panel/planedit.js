@@ -403,6 +403,12 @@ export class PlanEditUi {
     this.sel = null;
     this.pick = null;
     this.imgs = {};
+    // Nichts Grosses festhalten, bis man den Editor wieder öffnet (Review PERF-39): Graubild, Vorschläge und die Schnappschüsse für "Rückgängig"
+    this._gray = null;
+    this.found = null;
+    this.align = null;
+    this.undoStack = [];
+    this.redoStack = [];
     this.host._lastHtml.delete(this.dlg);
     this.plan.gc();
     this.host._renderList?.();
