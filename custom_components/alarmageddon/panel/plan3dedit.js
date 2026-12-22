@@ -896,7 +896,7 @@ export class Plan3dEditUi {
       } else if (op.kind === "wall" || (!MAP_COL[this.p3.isStair(op.kind) ? "stair" : op.kind] && !this.p3.isFurniture(op.kind))) {
         g.fillStyle = acc;
         g.fillRect(...r);
-      } else this._symbol(g, op, px);
+      } else this._symbol(g, op, px, M.mpu);
       if (selOps.has(i) || (this.linking && op.kind !== "wall")) {
         g.strokeStyle = selOps.has(i) ? "#111" : acc;
         g.setLineDash(this.linking ? [4 * px, 3 * px] : []);
@@ -1089,8 +1089,8 @@ export class Plan3dEditUi {
   // Symbol einer Öffnung auf der Karte (2.22.0, Meldung des Nutzers 2026-12-17: "man erkennt nicht, in welche Richtung die Türe öffnet"; Mockup
   // karte-oeffnungen-v1, Variante B): wie im Bauplan, in der Farbe der Art. Anschlag und Seite aus plan3d.hingeOf, dieselben wie beim Flügel in 3D.
   // Striche in Bildschirmpunkten (px), damit sie bei jedem Zoom gleich kräftig sind
-  _symbol(g, op, px) {
-    if (this.p3.isFurniture(op.kind)) return this._furniture(g, op, px);
+  _symbol(g, op, px, mpu) {
+    if (this.p3.isFurniture(op.kind)) return this._furniture(g, op, px, mpu);
     const stair = this.p3.isStair(op.kind);
     const c = MAP_COL[stair ? "stair" : op.kind];
     // (Fenster bodentief nimmt die Farbe des Fensters: MAP_COL.windowfull)
@@ -1251,7 +1251,7 @@ export class Plan3dEditUi {
 
   // Möbel auf der Karte (2.23.0, Wunsch des Nutzers 2026-12-17): wie im Einrichtungsplan, Holz oder Stoff. Vorn (Sitzseite, Front) zeigt wie der Flügel
   // einer Tür (hingeOf `n`), das Kopfende eines Betts liegt am Anfang (`u`); dieselbe Lage wie in 3D (plan3d.furnitureBoxes)
-  _furniture(g, op, px) {
+  _furniture(g, op, px, mpu) {
     const fill = MAP_COL[FURN_FILL[op.kind]], edge = FURN_EDGE[FURN_FILL[op.kind]];
     const { x0, y0, x1, y1 } = op;
     // Esstisch (2.30.0): Stühle immer an den langen Kanten, wie in 3D (plan3d.diningHoriz)
@@ -1284,7 +1284,7 @@ export class Plan3dEditUi {
       box(a0, a1, c0, c1, null, 1 * px);
       g.setLineDash([]);
     } else box(a0, a1, c0, c1, `${fill}8c`, 1.6 * px);
-    const u = 1 / (this.model()?.mpu || 0.015); // Planeinheiten je Meter
+    const u = 1 / (mpu || 0.015); // Planeinheiten je Meter; der Massstab kommt von _drawMap (Review PERF-32), nie das ganze Modell je Möbel
     if (op.kind === "sofa") {
       // Rücken hinten, Armlehnen an den Enden, Polster dazwischen
       const bt = Math.min(D * 0.35, 0.22 * u), arm = Math.min(L * 0.2, 0.2 * u);

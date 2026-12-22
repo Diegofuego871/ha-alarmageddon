@@ -120,5 +120,18 @@ const floorPaints = (s, where, sel, values) => s.ev(`const [where, sel, values] 
   check("Höhen: keine Fehler in der Konsole", s.errors.length === 0, s.errors.join(" | "));
   await s.ctx.close();
 }
+
+// ----- PERF-32: die Karte rechnet das Modell einmal, nicht je Möbel -----
+{
+  const kinds = ["sofa", "table", "bed", "desk", "chair", "sideboard"];
+  const ops = Array.from({ length: 30 }, (_v, i) => [60 + (i % 6) * 140, 60 + Math.floor(i / 6) * 110, 120 + (i % 6) * 140, 100 + Math.floor(i / 6) * 110, kinds[i % kinds.length]]);
+  const s = await editor("", { ops });
+  await s.ev("r.host.plan3dEdit.open(r.host.planEdit.floor().id); return 1");
+  await s.waitFor("return r.host.plan3dEdit.geoState() === 'ready'", 15000);
+  const calls = await s.ev("const e = r.host.plan3dEdit; let n = 0; const own = e.model; e.model = function (...a) { n += 1; return own.apply(this, a); }; e._drawMap(); delete e.model; return { n, furniture: e.model().openings.filter((o) => e.p3.isFurniture(o.kind)).length }");
+  check("Karte mit 30 Möbeln: das Modell wird höchstens viermal gerechnet, nicht je Möbel", calls.furniture === 30 && calls.n <= 4, J(calls));
+  check("Karte: keine Fehler in der Konsole", s.errors.length === 0, s.errors.join(" | "));
+  await s.ctx.close();
+}
 await browser.close();
 done();
