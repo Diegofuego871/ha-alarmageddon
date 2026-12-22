@@ -764,6 +764,19 @@ async def test_a_lost_file_plays_the_default_sound_of_the_step(hass: HomeAssista
     assert (await anonymous.get(sound_loop.loop_url(hass, "", sound_id, 5))).status == 404
 
 
+@pytest.mark.parametrize("size", [44, 45], ids=["nur der Kopf", "ein halber Wert"])
+async def test_a_cut_off_file_plays_the_default_sound_of_the_step(hass: HomeAssistant, hass_client, size: int) -> None:
+    """Review LOG-23: eine WAV-Datei ohne einen einzigen Wert ist beschädigt; der Lautsprecher bekommt den Standardton, nie einen Serverfehler."""
+    await setup_alarm(hass)
+    reg, client = hass.data[DATA_CUSTOM_SOUNDS], await hass_client()
+    sound = (await (await upload(client, "Haus", make_wav())).json())["sound"]
+    reg.path(sound["id"]).write_bytes(make_wav()[:size])
+    sound_loop.forget(hass, sound["id"])
+    reply = await client.get(f"{sound_loop.CUSTOM_LOOP_URL_PATH}/2000/{sound['id']}.wav?fallback=siren")
+    assert reply.status == 200 and await reply.read() == sound_loop.render("siren", 2000)
+    assert (await client.get(f"{sound_loop.CUSTOM_LOOP_URL_PATH}/2000/{sound['id']}.wav")).status == 404
+
+
 async def test_the_fallback_is_signed_and_only_a_built_in_sound(hass: HomeAssistant, hass_client_no_auth, hass_client) -> None:
     sound_id, _client = await _sound_with_lost_file(hass, hass_client)
     anonymous = await hass_client_no_auth()

@@ -3098,6 +3098,8 @@ MUTATIONS = [
     ("Review LOG-19: eine fehlende Bilddatei eines zugeschnittenen Stockwerks verwirft den ganzen Plan samt den anderen Bildern", "plans.py",
      '{k: v for k, v in f.items() if k != "tf" and k != "crop"} | {"image": None} if', '{**f, "image": None} if',
      "tests/test_plans.py -k leaves_the_floor_and_the_other_images"),
+    ("Review LOG-23: eine abgeschnittene Datei eines eigenen Tons ergibt einen Serverfehler oder Stille statt des Standardtons", "sound_loop.py",
+     "    if len(data) < 2:\n", "    if False:\n", "tests/test_custom_sounds.py -k cut_off_file"),
 ]
 
 

@@ -67,7 +67,10 @@ def _custom_unit(path: str, modified: float) -> tuple[int, bytes]:
     with wave.open(path) as source:
         if source.getnchannels() != 1 or source.getsampwidth() != 2:
             raise ValueError("unexpected format of a custom sound")
-        return source.getframerate(), source.readframes(source.getnframes())
+        rate, data = source.getframerate(), source.readframes(source.getnframes())
+    if len(data) < 2:
+        raise ValueError("a custom sound without any sample")  # abgeschnittene Datei: der Rückfall spielt (CustomSoundLoopView)
+    return rate, data
 
 
 def render(name: str, milliseconds: int, custom: Path | None = None) -> bytes:
