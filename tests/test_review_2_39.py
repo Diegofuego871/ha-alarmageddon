@@ -4,6 +4,8 @@ Code-Review 2026-12-22 (Stand 2.39.0): Rennen zwischen zwei Läufen und zwischen
 Zusagen, die hier gesichert sind:
 - LOG-02: Eine eigene Empfängergruppe bekommt die Alarmmeldung auch, wenn der Alarm beim Neuladen der einzigen Anlage oder beim Start beginnt.
 - LOG-04: Beginnt ein Alarm, während ein Moduswechsel den Ton des vorigen Modus beendet, bleibt der Alarmlauf der laufende Lauf.
+- LOG-05: Das Ende eines Tests schaltet die Sirene eines gleichzeitig beginnenden echten Alarms nie ab; steht die Anlage schon im Alarm
+  ("Alarmton stumm"), stellt ein Test sein Gerät am Ende wie bisher zurück.
 """
 
 from __future__ import annotations
@@ -122,3 +124,46 @@ async def test_a_mode_change_still_plays_the_tone_of_the_new_mode(hass: HomeAssi
     assert runner.running["phase"] == "armed" and runner.running["trigger"] == "away"
     assert len(player["play_media"]) == 2
     await runner.async_stop()
+
+
+# ----- LOG-05: Ende eines Tests und ein echter Alarm -----
+
+
+async def test_the_end_of_a_test_never_switches_off_the_siren_of_a_real_alarm(hass: HomeAssistant) -> None:
+    """Der Test stellt eine träge Sirene gerade zurück, da beginnt ein echter Alarm: sie bleibt an und geht erst beim Deaktivieren aus."""
+    _real_switch(hass, delay_off=0.4)
+    entry = await setup_alarm(hass, workflows={"home": [STEP]})
+    runner = entry.runtime_data.workflow
+    await call(hass, "alarm_arm_home")
+    assert await runner.async_run("home", test=True)
+    await asyncio.sleep(0.1)
+    ending = hass.async_create_task(runner.async_stop())
+    await asyncio.sleep(0.05)
+    hass.states.async_set(WINDOW, "on")
+    await asyncio.sleep(1.2)
+    await ending
+    assert state(hass) == AlarmControlPanelState.TRIGGERED
+    assert hass.states.get(SIREN).state == "on"
+    await call(hass, "alarm_disarm")
+    await asyncio.sleep(1)
+    assert hass.states.get(SIREN).state == "off"
+
+
+async def test_a_test_after_silencing_the_alarm_puts_its_device_back(hass: HomeAssistant) -> None:
+    """Alarmton stumm, Anlage noch im Alarm: ein Test stellt sein Gerät am Ende zurück wie bisher, statt es dem Alarm zu überlassen."""
+    _real_switch(hass)
+    entry = await setup_alarm(hass, workflows={"home": [STEP]})
+    runner = entry.runtime_data.workflow
+    await call(hass, "alarm_arm_home")
+    hass.states.async_set(WINDOW, "on")
+    await settle(hass)
+    assert await runner.async_silence()
+    await settle(hass)
+    assert state(hass) == AlarmControlPanelState.TRIGGERED
+    assert hass.states.get(SIREN).state == "off" and runner.running is None
+    assert await runner.async_run("home", test=True)
+    await asyncio.sleep(0.1)
+    assert hass.states.get(SIREN).state == "on"
+    await runner.async_stop()
+    await settle(hass)
+    assert hass.states.get(SIREN).state == "off"

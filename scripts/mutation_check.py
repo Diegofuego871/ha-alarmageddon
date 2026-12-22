@@ -3086,6 +3086,12 @@ MUTATIONS = [
     ("Review LOG-04: die Aktionen beim Scharfschalten überschreiben einen Alarmlauf, der beim Beenden des alten Tons begann", "workflow.py",
      "            if self._run is not None or self._ctl.state not in ARMED_STATES or self._ctl.mode != mode:\n                return False  # währenddessen begann",
      "            if False:\n                return False  # währenddessen begann", "tests/test_review_2_39.py -k never_overwrites_an_alarm"),
+    ("Review LOG-05: das Ende eines Tests schaltet die Sirene eines gleichzeitig beginnenden echten Alarms aus", "workflow.py",
+     '        if self._run is not None and self._run.get("test") and self._ctl.state != AlarmControlPanelState.TRIGGERED:\n', "        if False:\n",
+     "tests/test_review_2_39.py -k never_switches_off_the_siren"),
+    ("Review LOG-05: ein Test nach \"Alarmton stumm\" lässt sein Gerät dem Alarm, statt es zurückzustellen", "workflow.py",
+     '        if self._run is not None and self._run.get("test") and self._ctl.state != AlarmControlPanelState.TRIGGERED:\n',
+     '        if self._run is not None and self._run.get("test"):\n', "tests/test_review_2_39.py -k after_silencing"),
 ]
 
 

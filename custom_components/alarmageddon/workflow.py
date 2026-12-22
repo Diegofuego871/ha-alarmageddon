@@ -2300,7 +2300,12 @@ class WorkflowRunner:
         """
         Alle Schritte abbrechen und den Zustand vor dem Alarm wiederherstellen. `yield_to_alarm` (Ende eines Alarms): beginnt währenddessen
         ein neuer Alarm, gehen ihm dessen Geräte samt Zustand von vorher über, statt zurückgestellt zu werden (siehe _owned_by_alarm).
+        Das Ende eines Tests gibt ebenso ab, solange die Anlage nicht schon im Alarm steht.
         """
+        # Review LOG-05: ein echter Alarm, der während des Zurückstellens nach einem Test beginnt, übernimmt die Geräte (sonst schaltete der Test
+        # dessen Sirene aus). Steht die Anlage schon im Alarm (nach "Alarmton stumm"), stellt der Test wie bisher selbst zurück.
+        if self._run is not None and self._run.get("test") and self._ctl.state != AlarmControlPanelState.TRIGGERED:
+            yield_to_alarm = True
         self._cancel_timers()
         # Zuerst und ohne Warten: ab hier gehört ein neuer Lauf (echter Alarm, Start durch den Wächter) nicht mehr zu diesem Stopp
         run, self._run = self._run, None
