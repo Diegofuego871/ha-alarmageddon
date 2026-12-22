@@ -370,12 +370,6 @@ export class LogUi {
     return (this.systems || []).filter((s) => this.system === "all" || s.entry_id === this.system);
   }
 
-  _inWindow(t) {
-    const [lo, hi] = this.window();
-    const ms = new Date(t).getTime();
-    return (lo === null || ms >= lo) && (hi === null || ms < hi);
-  }
-
   // Ein Alarm, den der rote Kreis oder die Alarmmeldung öffnet, liegt vielleicht vor dem gewählten Zeitraum (seit 1.91.0 standardmässig 7 Tage): dann
   // zeigt die Liste diesmal "Alle", ohne die gemerkte Wahl zu ändern (beim nächsten Öffnen des Panels gilt sie wieder). Nie ein Alarm, den man
   // antippt und dann nicht findet.
@@ -770,9 +764,13 @@ export class LogUi {
   }
 
   events() {
+    const [lo, hi] = this.window(); // einmal für alle, nicht je Ereignis (Review PERF-17)
+    const inside = (t) => {
+      const ms = new Date(t).getTime();
+      return (lo === null || ms >= lo) && (hi === null || ms < hi);
+    };
     return this._sys()
-      .flatMap((s) => (s.events || []).map((e) => ({ ...e, system: s.title })))
-      .filter((e) => this._inWindow(e.t))
+      .flatMap((s) => (s.events || []).filter((e) => inside(e.t)).map((e) => ({ ...e, system: s.title })))
       .sort((a, b) => String(b.t).localeCompare(String(a.t)));
   }
 

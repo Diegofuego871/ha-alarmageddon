@@ -79,6 +79,15 @@ for (const mobile of [false, true]) {
   await s.tap('#ag-pick [data-sen="pick-add"]');
   check(`${tag}: der gewählte Messwert steht mit Namen in der Liste der Konfiguration (Überwachung), noch ungespeichert`, await s.waitFor("return !r.getElementById('ag-pick').open && r.host.sensors.draft.monitorSensors.has('sensor.raum_250_temperatur')")
     && await s.waitFor("return [...r.querySelectorAll('.ag-table tr, .ag-table-wrap tr')].some((tr) => tr.textContent.includes('Raum 250 Temperatur'))"), await s.ev("return r.host.sensors.draft ? [...r.host.sensors.draft.monitorSensors].length : -1"));
+  // ----- Protokoll: der Zeitraum gilt für den ganzen Durchlauf, nicht je Ereignis neu gerechnet (Review PERF-17) -----
+  const log = await s.ev(`const l = r.host.log; const own = l.window; const kept = [l.systems, l.range, l.system]; let n = 0;
+    l.window = function () { n += 1; return own.call(this); };
+    const at = (h) => new Date(Date.now() - h * 3600e3).toISOString();
+    l.systems = [{ entry_id: "a", title: "Haus", events: [...Array.from({ length: 500 }, (_v, i) => ({ t: at(i + 0.5), state: "armed_home" })), { t: "kaputt", state: "x" }] }];
+    l.range = "24h"; l.system = "all";
+    const e = l.events(); l.window = own; [l.systems, l.range, l.system] = kept;
+    return { n, count: e.length, title: e[0]?.system, sorted: e.every((x, i) => !i || x.t <= e[i - 1].t) }`);
+  check(`${tag}: Protokoll mit 501 Ereignissen: die Grenzen des Zeitraums werden einmal bestimmt, gezeigt sind die der letzten 24 Stunden, neueste zuerst`, log.n === 1 && log.count === 24 && log.title === "Haus" && log.sorted, JSON.stringify(log));
   check(`${tag}: keine Fehler im Browser`, s.errors.length === 0, s.errors.join(" | "));
   await s.ctx.close();
 }
