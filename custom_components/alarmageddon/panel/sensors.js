@@ -1163,8 +1163,6 @@ export class SensorsUi {
     this._renderApplyList();
   }
 
-  // ----- Ereignisse; true = erledigt -----
-
   // ----- Anzeigename eines Sensors (1.126.0): ein Name für das ganze Panel und den Plan, sofort gespeichert (kein Entwurf der Seite) -----
 
   openAlias(id) {
@@ -1232,6 +1230,8 @@ export class SensorsUi {
       this.renderAlias();
     }
   }
+
+  // ----- Ereignisse; true = erledigt -----
 
   onClick(el, ev) {
     if (ev.target.closest("[data-box]") && !el?.dataset.sen) {

@@ -1296,7 +1296,7 @@ export class WizardUi {
     await h.notify.test(null, null, group);
   }
 
-  // Überwachung ein/aus und ihre Sensoren gelten sofort: erst danach gibt es den Reiter der Regeln und die Sensoren darin
+  // Messwert-Sensor der Überwachung aufnehmen oder entfernen: gilt sofort, die Regeln im selben Schritt kennen ihn erst danach
   async _monitorSensor(id) {
     const h = this.host;
     if (this.busy) return;

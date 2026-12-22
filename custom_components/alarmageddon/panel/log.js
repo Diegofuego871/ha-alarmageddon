@@ -1020,9 +1020,9 @@ export class LogUi {
     if (!this.systems && !this.error) return `<div class="ag-log-wait">${loaderHtml(this._t("loading"))}</div>`;
     // Die Fehlermeldung nur, solange es nichts zu zeigen gibt: ein gescheitertes Nachladen ersetzt nie das geladene Protokoll (1.145.0)
     if (this.error && !this.systems) return `<div class="ag-card ag-empty"><span class="ag-t2">${esc(this._t("errGeneric", { message: this.error }))}</span></div>`;
-    // Zwei Reiter (1.13.0): "Alarme" und "Alle Ereignisse". Zu sehen ist nur der gewählte: mit einem Jahr Aufbewahrung wären beide
-    // Listen untereinander endlos, und die Ereignisse rutschten mit jedem Alarm weiter nach unten. Zeitraum und Anlage gelten für
-    // beide. Beide Listen stehen im Dokument (die nicht gewählte ist ausgeblendet): so bleiben aufgeklappte Alarme und Filter beim Wechsel.
+    // Drei Reiter (1.13.0, "Überwachung" seit 1.130.0): "Alarme", "Überwachung" und "Alle Ereignisse". Zu sehen ist nur der
+    // gewählte: mit einem Jahr Aufbewahrung wären die Listen untereinander endlos, und die Ereignisse rutschten mit jedem Alarm weiter nach unten.
+    // Zeitraum und Anlage gelten für alle. Alle Listen stehen im Dokument (die nicht gewählten sind ausgeblendet): so bleiben aufgeklappte Alarme und Filter beim Wechsel.
     this._applyReveal();
     const more = (kind, rest) => (rest > 0 ? `<button class="ag-btn ag-log-more" data-log="more" data-kind="${kind}">${esc(this._t("logShowMore", { count: Math.min(rest, kind === "events" ? SHOWN : SHOWN_ALARMS) }))}</button>` : "");
     const incidents = this.incidents();

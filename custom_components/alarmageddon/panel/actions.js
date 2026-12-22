@@ -72,7 +72,7 @@ const MAX_STEPS = 40;
 const GROUP_MAX_STEPS = 10;
 const GROUP_MAX_ROUNDS = 100;
 const GROUP_NO = ["acknowledge", "group"];
-// Eine Liste ist eine der sechs Listen der Aktionen ("main", "after", "armed" ...) oder die Liste in einer Gruppe: "<Liste>:<Stelle der
+// Eine Liste ist eine der sieben Listen der Aktionen ("main", "after", "armed" ...) oder die Liste in einer Gruppe: "<Liste>:<Stelle der
 // Gruppe>". So gelten Karten, Plus, Fenster, Test und Ziehen für die Schritte einer Gruppe genau wie für die der Liste selbst.
 export const baseZone = (zone) => String(zone || "main").split(":")[0];
 export const groupIndex = (zone) => (String(zone || "").includes(":") ? Number(String(zone).split(":")[1]) : null);
@@ -2529,7 +2529,7 @@ export class ActionsUi {
     return { zone, index, undo };
   }
 
-  // Das Element einer Liste: eine der sechs Listen oder die Liste in einer Gruppe
+  // Das Element einer Liste: eine der sieben Listen oder die Liste in einer Gruppe
   _lineEl(zone) {
     const line = this.host._view?.querySelector(ZONE_CLASS[baseZone(zone)] || ".ag-wf-main");
     const gi = groupIndex(zone);

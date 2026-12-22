@@ -1,4 +1,5 @@
-// Seitenpanel von Alarmageddon (Vanilla Web Component ohne Build, wie ha-device-panel; läuft als eingebautes iframe-Panel).
+// Seitenpanel von Alarmageddon (Vanilla Web Component ohne Build, wie ha-device-panel; läuft als eigenes Panel, vor Home Assistant
+// 2026.9 als eingebautes iframe-Panel).
 // Übersicht: oben die Steuerung der Anlagen und eine Kachel mit Warnungen, darunter die Liste der Sensoren (list.js) und
 // die letzten Ereignisse. Konfiguration: Reiter Sensoren (sensors.js) und Anlage (system.js).
 // Live-Zustände kommen aus hass.states, Konfiguration und Ereignisse über den WebSocket-Befehl alarmageddon/data.
@@ -16,7 +17,6 @@ const [
 const AWAY_MS = 10 * 60 * 1000; // nach so langer Abwesenheit gilt die Standardansicht (1.131.0; bis 1.130.0 eine halbe Stunde, immer zur Übersicht)
 const REKEEP_TRIES = 20; // so viele Abrufe bleibt eine Anlage, die kurz fehlt (Neuladen nach dem Speichern), gewählt (2.18.0)
 const REKEEP_MS = 500; // Abstand dieser Abrufe: zusammen rund 10 s
-// Knopf des Einrichtungsassistenten im Kopf (1.71.0): der Zauberstab schwingt einmal, so lange nach dem Erscheinen (Wunsch des Nutzers: "nach 5 Sekunden")
 // Hauptreiter in der Kopfleiste (2.1.0, Wunsch des Nutzers 2026-12-09, Mockup kopf-reiter-v1, Variante A "Einsaugen"): sobald die Reiter beim Scrollen
 // die Leiste mit dem Menüknopf erreichen, werden sie Pixel für Pixel verkleinert hineingezogen. MINI_LEAD: so viele Pixel vor der Leiste beginnt es,
 // MINI_SPAN: über diesen Anteil ihrer Höhe läuft es.
@@ -26,6 +26,7 @@ const MINI_SPAN = 0.95;
 // und Text auf gleiche Höhe (Verlauf v in _morphMini): die Teile berühren sich nie (Suite headtabs-e2e.mjs, jeder Scrollpixel).
 const MINI_SIDE = 0.42;
 const MINI_CHASE = 180; // so viele Bilder am Stück führt das Einsaugen einer noch gleitenden Kapsel der grossen Reiter höchstens nach (rund 3 s)
+// Knopf des Einrichtungsassistenten im Kopf (1.71.0): der Zauberstab schwingt einmal, so lange nach dem Erscheinen (Wunsch des Nutzers: "nach 5 Sekunden")
 const WAVE_MS = 5000; // erste Welle: so lange nach dem Erscheinen des Knopfes
 const AL_WAVE_MS = 400; // erste Welle, wenn der rote Kreis nach einem Alarm erscheint (nicht erst nach 5 s)
 const WAVE_PAUSE_MS = 30000; // Pause zwischen den Wellen (Wunsch des Nutzers 2026-11-20)
@@ -1408,7 +1409,6 @@ class AlarmageddonPanel extends HTMLElement {
     if (this._tab === "config" && this._sub === "actions") this.actions.render();
   }
 
-  // Meldung unten; mit `action` ({ label, run }) steht ein Knopf daneben (zum Beispiel "Rückgängig" nach dem Verschieben einer Aktion) und die Meldung bleibt länger
   // Fenster am Computer so breit wie der Inhalt des Panels dahinter und darüber ausgerichtet; auf dem Handy bleibt es, wie der Stil es setzt (nichts
   // gesetzt). Für "Voreinstellungen je Sensorart" (1.90.0) und "Plan bearbeiten" (1.181.0, Wunsch des Nutzers 2026-12-08: "gleich breit wie die Anlage dahinter")
   _fitToContent(dlg) {
@@ -1425,6 +1425,7 @@ class AlarmageddonPanel extends HTMLElement {
     Object.assign(dlg.style, { width: `${width}px`, maxWidth: `${width}px`, marginLeft: `${left}px`, marginRight: "auto" });
   }
 
+  // Meldung unten; mit `action` ({ label, run }) steht ein Knopf daneben (zum Beispiel "Rückgängig" nach dem Verschieben einer Aktion) und die Meldung bleibt länger
   _toast(text, action = null) {
     clearTimeout(this._toastTimer);
     this._toastKeep?.disconnect();
@@ -1770,8 +1771,7 @@ class AlarmageddonPanel extends HTMLElement {
     if (full || !focused || this._sub === "sensors") this._cfgUi.render();
   }
 
-  // Name der Anlage gross und fett (bei mehreren Anlagen als gleich grosses Dropdown), Stift zum Umbenennen, Sprung nach HA
-  // Kopfzeile in jedem Reiter gleich: Name der Anlage (bei mehreren ein Dropdown), Stift, Sprung nach HA
+  // Kopfzeile in jedem Reiter gleich: Name der Anlage (bei mehreren ein Dropdown), Knöpfe für Alarm, Überwachung und Assistent (_sysBar)
   _fillHeadSys() {
     const slot = this._content?.querySelector(".ag-headsys");
     if (!slot) return;
