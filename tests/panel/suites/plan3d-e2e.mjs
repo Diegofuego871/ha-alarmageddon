@@ -123,7 +123,7 @@ const kinds = (m) => m.openings.map((o) => o.kind).sort().join(",");
     ff = M.applyFixes(m, { areas: ar });
     check("Kern 2.5 Bereich: ein Eintrag blendet alle Stücke mit der Mitte darin aus", ar.length === 1 && hedge.every((i) => ff.pieces[i].hidden) && ff.pieces.filter((q) => q.hidden).length === all.pieces.length, J(ar));
     check("Kern 2.5 Bereich: derselbe Bereich zweimal bleibt ein Eintrag", M.addHideArea(ar, ab).length === 1);
-    check("Kern 2.5 Bereich: wieder zeigen nimmt den Bereich weg, der ein Stück enthält", M.showAreas(ar, m, [hedge[3]]).length === 0 && M.hiddenByArea(ar, m, hedge[3]));
+    check("Kern 2.5 Bereich: wieder zeigen nimmt den Bereich weg, der ein Stück enthält", M.showAreas(ar, m, [hedge[3]]).length === 0 && ff.pieces[hedge[3]].hidden && !M.applyFixes(m, { areas: M.showAreas(ar, m, [hedge[3]]) }).pieces[hedge[3]].hidden);
     ar = M.setAreaHeight([], m, ab, all.pieces, 80);
     ff = M.applyFixes(m, { areas: ar, heights: [[...[(m.pieces[hedge[0]].x0 + m.pieces[hedge[0]].x1) >> 1, (m.pieces[hedge[0]].y0 + m.pieces[hedge[0]].y1) >> 1], 150]] });
     check("Kern 2.5 Bereich mit Höhe: alle Stücke darin 0,80 m, ein eigener Punkt eines Stücks gilt vor dem Bereich", ff.pieces[hedge[0]].hcm === 150 && hedge.slice(1).every((i) => ff.pieces[i].hcm === 80), J(ar));

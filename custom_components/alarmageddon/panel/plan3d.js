@@ -1446,8 +1446,6 @@ export function setAreaHeight(areas, model, box, pieces, cm) {
 export function showAreas(areas, model, pieces) {
   return arr(areas).filter((a) => !(a.length === 4 && pieces.some((i) => inArea(a, model.pieces[i]))));
 }
-// Ist das Stück über einen Bereich ausgeblendet?
-export const hiddenByArea = (areas, model, i) => arr(areas).some((a) => validArea(a) && a.length === 4 && inArea(a, model.pieces[i]));
 const arr = (v) => (Array.isArray(v) ? v : []);
 
 // Trifft ein Punkt (der Liste hide oder heights) das Stück i? Ein Punkt mit Zug trifft jedes Stück seines Zugs
