@@ -76,9 +76,6 @@ const BLOCK_TOP = "rgb(201, 164, 106)";
 // Treppe (2.22.0): seit 2.29.0 Holztritte (oben) mit hellen Setzstufen (Seiten); Stufen müssen sich von Wänden und Blöcken unterscheiden
 const STAIR_SIDE = "rgb(236, 232, 224)";
 const STAIR_TOP = "rgb(196, 152, 98)";
-// Stoff von Sofa und Bett (2.23.0): kühles Grau, wie auf der Karte (plan3dedit MAP_COL.fabric)
-const FABRIC_SIDE = "rgb(142, 154, 176)";
-const FABRIC_TOP = "rgb(176, 186, 204)";
 // Keramik von WC und Lavabo (2.24.0): fast weiss
 const CERAMIC_SIDE = "rgb(232, 236, 241)";
 const CERAMIC_TOP = "rgb(250, 251, 252)";
@@ -479,7 +476,6 @@ function medianFilter(list, r) {
 function straightRuns(S, dir, want, gw, gh, fillOf, o) {
   const horiz = want === 1;
   const LA = horiz ? gw : gh;
-  const idx = horiz ? (a, c) => c * gw + a : (a, c) => a * gw + c;
   const seen = new Uint8Array(gw * gh);
   const out = [];
   const st = [];
@@ -2681,7 +2677,7 @@ export class Orbit {
   // gekippt ist die Tiefe verkürzt, darum geteilt durch den Sinus der Neigung. Massstab: der Rahmen (1000 Einheiten) füllt die Breite der Fläche
   _panBy(cam, dx, dy, zoom) {
     const [w] = this.o.size();
-    const wpp = (this.o.wpp ? this.o.wpp() : 1000 / Math.max(1, w)) / (Math.max(CAM_RANGE.z[0], zoom) / 1000);
+    const wpp = 1000 / Math.max(1, w) / (Math.max(CAM_RANGE.z[0], zoom) / 1000);
     const a = cam.a * DEG, s = Math.max(0.35, Math.sin(Math.min(CAM_RANGE.t[1], Math.max(CAM_RANGE.t[0], cam.t)) * DEG));
     // Begrenzt schon beim Zählen auf den Ausschnitt (o.box: [x0, z0, x1, z1]): wer über den Rand hinaus zieht und umkehrt, bewegt den Inhalt sofort wieder
     const b = this.o.box?.() || null;
@@ -3044,7 +3040,6 @@ export class Scene3D {
     // Möbel hinter den übrigen Quadern im Puffer: ihr Anfang verschiebt sich um deren Zahl
     const base = v.length / N;
     for (const b of all) if (b.decor) b.start += base;
-    this.decorStart = base;
     this.decorN = d.length / N;
     this.boxes = all;
     // Stücke mit ihrem Bereich im Puffer (hintereinander), Mitte, Höhe; die Wandhöhe als Massstab für "verdeckt etwas" (draw)
@@ -3190,14 +3185,14 @@ export class Scene3D {
     // Gewählte Wände (Vorschau im Fenster "3D-Modell bearbeiten", 2.3.0) in der Akzentfarbe
     const sel = o.colors.sel ? rgb(o.colors.sel) : glass, selTop = o.colors.selTop ? rgb(o.colors.selTop) : sel;
     // Block (2026-12-15): heller Holzton, oben etwas dunkler; dieselbe Farbe wie auf der Karte des Fensters (plan3dedit MAP_COL.block)
-    const wood = rgb(o.colors.block || BLOCK_SIDE), woodTop = rgb(o.colors.blockTop || BLOCK_TOP);
-    const stone = rgb(STAIR_SIDE), stoneTop = rgb(STAIR_TOP), cloth = rgb(FABRIC_SIDE), clothTop = rgb(FABRIC_TOP), clay = rgb(CERAMIC_SIDE), clayTop = rgb(CERAMIC_TOP);
+    const wood = rgb(BLOCK_SIDE), woodTop = rgb(BLOCK_TOP);
+    const stone = rgb(STAIR_SIDE), stoneTop = rgb(STAIR_TOP);
     // Unter dem Boden wird es nach unten dunkler (2.24.0): man sieht, dass die Treppe hinabführt
     const dim = (c, b) => (b.below ? c.map((v) => v * (1 - 0.6 * (b.kind === "shaft" ? 0.8 : b.deep))) : c);
     const one = (b) => {
-      const isGlass = b.kind === "glass", isSel = b.kind === "sel", isBlock = b.kind === BLOCK, isStairB = b.kind === "stair", isCloth = b.kind === "fabric", isClay = b.kind === "ceramic";
-      gl.uniform3fv(U("uSide"), dim(b.mat ? b.mat[0] : isGlass ? glass : isSel ? sel : isBlock ? wood : isStairB ? stone : isCloth ? cloth : isClay ? clay : side, b));
-      gl.uniform3fv(U("uTopC"), dim(b.mat ? b.mat[1] : isGlass ? glass : isSel ? selTop : isBlock ? woodTop : isStairB ? stoneTop : isCloth ? clothTop : isClay ? clayTop : topc, b));
+      const isGlass = b.kind === "glass", isSel = b.kind === "sel", isBlock = b.kind === BLOCK, isStairB = b.kind === "stair";
+      gl.uniform3fv(U("uSide"), dim(b.mat ? b.mat[0] : isGlass ? glass : isSel ? sel : isBlock ? wood : isStairB ? stone : side, b));
+      gl.uniform3fv(U("uTopC"), dim(b.mat ? b.mat[1] : isGlass ? glass : isSel ? selTop : isBlock ? woodTop : isStairB ? stoneTop : topc, b));
       gl.uniform1f(U("uAlpha"), isGlass ? 0.38 * b.op : b.kind === "pane" ? 0.3 * b.op : b.op);
       gl.drawArrays(gl.TRIANGLES, b.start, b.count);
     };
@@ -3225,7 +3220,6 @@ export class Scene3D {
         else { flush(); r0 = q.start; r1 = q.start + q.count; }
       }
       flush();
-      if (!this.pieces?.length) gl.drawArrays(gl.TRIANGLES, this.decorStart, this.decorN);
       ghosts.sort((a, b) => far(a) - far(b));
       for (const q of ghosts) {
         gl.colorMask(false, false, false, false);
