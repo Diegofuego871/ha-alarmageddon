@@ -2954,7 +2954,10 @@ export class PlanEditUi {
         im.decode().then(() => this._mount3d()).catch(() => {});
       }
       const ready = im && im.complete && im.naturalWidth ? im : null;
-      const floorSig = JSON.stringify([f.image, Boolean(ready), f.tf || null, f.model]);
+      // Der Boden hängt am Grundriss und an der Zahl der Stufen einer Treppe nach unten, nicht an Höhe, Kamera und Standard (Review PERF-30): der Regler
+      // der Wandhöhe malte ihn sonst bei jeder Eingabe neu (wie plan3dedit _drawPrev)
+      const { h: _h, cam: _c, std: _s, heights: _hh, links: _l, ...foot } = f.model;
+      const floorSig = JSON.stringify([f.image, Boolean(ready), f.tf || null, foot, p3.stairSteps((hs.wall / hs.u) * 100)]);
       if (floorSig !== sc.texSig) sc.setFloor(p3.floorCanvas({ img: ready, H: f.h, tf: f.tf, paper: "#fbfaf6", shade: m3boxes }), floorSig);
       if (!this._m3cam) this._m3cam = p3.clampCam(f.model.cam || p3.CAM_DEFAULT);
       if (!prev.__agOrbit) {

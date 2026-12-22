@@ -70,5 +70,30 @@ const editor = async (query = "", model = null) => {
   check("Schliessen: keine Fehler in der Konsole", s.errors.length === 0, s.errors.join(" | "));
   await s.ctx.close();
 }
+
+// Zählt, wie oft der Boden neu gemalt wird, während ein Regler diese Werte durchläuft; `stale`: Werte, bei denen der gezeigte Boden nicht der ist, der
+// mit diesem Stand frisch gemalt entstünde (nie ein veralteter Boden, nur weil seltener gemalt wird)
+const floorPaints = (s, where, sel, values) => s.ev(`const [where, sel, values] = arg; const p3 = r.host.plan.p3; const ed = r.host[where]; const main = where === "planEdit";
+  const sc = main ? ed._m3scene : ed.scene; const el = r.querySelector(sel); if (!el) return null;
+  const paint = () => { const f = ed.floor(), m = main ? f.model : ed.draft, im = main ? ed._m3img : ed._img; const M = p3.applyFixes(r.host.plan.geo({ ...f, model: m }), m);
+    return p3.floorCanvas({ img: im?.complete && im.naturalWidth ? im : null, H: f.h, tf: f.tf, paper: "#fbfaf6", shade: p3.boxes(M, m.h || p3.WALL_H_DEFAULT) }).toDataURL(); };
+  let n = 0, shown = paint(); const own = sc.setFloor; sc.setFloor = function (c, sig) { n += 1; shown = c.toDataURL(); return own.call(this, c, sig); };
+  const stale = []; for (const v of values) { el.value = String(v); el.dispatchEvent(new Event("input", { bubbles: true, composed: true })); if (paint() !== shown) stale.push(v); }
+  sc.setFloor = own; return { n, stale }`, [where, sel, values]);
+
+// ----- PERF-30: Regler der Wandhöhe im Editor -----
+{
+  const s = await editor("", { ops: [[70, 510, 130, 530, "stairdown"], [300, 300, 400, 360, "desk"]] });
+  await s.ev("const e = r.host.planEdit; e.sideTab = 'image'; e.render(); return 1");
+  await s.waitFor("return !!r.host.planEdit._m3scene?.texSig && !!r.querySelector('#ag-planedit input[type=range][data-pe=m3-h]') && r.host.planEdit._m3img?.complete", 15000);
+  await s.page.waitForTimeout(500);
+  const sel = "#ag-planedit input[type=range][data-pe=m3-h]";
+  const same = await floorPaints(s, "planEdit", sel, [2.45, 2.5, 2.45, 2.5, 2.45, 2.5]);
+  check("Regler der Wandhöhe, gleiche Zahl der Stufen: der Boden wird höchstens einmal gemalt und ist richtig", same && same.n <= 1 && same.stale.length === 0, J(same));
+  const other = await floorPaints(s, "planEdit", sel, [2.2, 3.2, 4]);
+  check("andere Zahl der Stufen (Treppe nach unten): der Boden wird neu gemalt, nie ein veralteter", other && other.n >= 2 && other.stale.length === 0, J(other));
+  check("Wandhöhe: keine Fehler in der Konsole", s.errors.length === 0, s.errors.join(" | "));
+  await s.ctx.close();
+}
 await browser.close();
 done();
