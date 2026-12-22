@@ -3095,6 +3095,9 @@ MUTATIONS = [
     ("Review LOG-13: zwei gleichzeitige Befehle mit Code beginnen die Ausgangsverzögerung neu", "controller.py",
      "            if self.mode == mode and self.state in (AlarmControlPanelState.ARMING, ARMED_STATE[mode]):\n", "            if False:\n",
      "tests/test_review_1_141_a.py -k twice_at_once"),
+    ("Review LOG-19: eine fehlende Bilddatei eines zugeschnittenen Stockwerks verwirft den ganzen Plan samt den anderen Bildern", "plans.py",
+     '{k: v for k, v in f.items() if k != "tf" and k != "crop"} | {"image": None} if', '{**f, "image": None} if',
+     "tests/test_plans.py -k leaves_the_floor_and_the_other_images"),
 ]
 
 

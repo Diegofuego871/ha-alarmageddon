@@ -41,7 +41,7 @@ from custom_components.alarmageddon.const import (
 )
 from custom_components.alarmageddon.diagnostics import async_get_config_entry_diagnostics
 
-from .conftest import setup_alarm
+from .conftest import FRONT_DOOR, WINDOW, setup_alarm
 
 _HASS: list[HomeAssistant] = []
 
@@ -762,6 +762,38 @@ async def test_a_backup_carries_the_plan_with_its_images_and_restores_it(hass: H
     assert [f["name"] for f in _floors(registry)] == ["Erdgeschoss", "Obergeschoss"]
     assert (registry.dir / f"{image['id']}.png").read_bytes() == png(2000, 1000, pad=50)
     assert (await client.get(image["url"])).status == 200 and entry.title == "Haus"
+
+
+@pytest.mark.parametrize(
+    "extra",
+    [{}, {"crop": [100, 100, 800, 600]}, {"tf": {"x": 10, "y": 0, "s": 1000, "r": 0}}, {"crop": [100, 100, 800, 600], "model": {"on": True, "crop": [200, 200, 600, 500]}}],
+    ids=["ohne Zusatz", "Zuschnitt", "Lage", "Zuschnitt auch im 3D-Modell"],
+)
+async def test_a_missing_image_file_leaves_the_floor_and_the_other_images(hass: HomeAssistant, extra: dict) -> None:
+    """Review LOG-19: fehlt die Datei eines zugeschnittenen Plans, verliert nur dieses Stockwerk Bild, Lage und Zuschnitt; nie der ganze Plan."""
+    entry = await setup_alarm(hass)
+    registry = hass.data[DATA_PLANS]
+    lost, kept = await registry.async_add_image(png(1000, 700)), await registry.async_add_image(png(900, 700))
+    floors = [
+        {"id": "fl_000000000001", "name": "EG", "image": lost["id"], "marks": [{"e": FRONT_DOOR, "x": 10, "y": 10}], "rooms": [], **extra},
+        {"id": "fl_000000000002", "name": "OG", "image": kept["id"], "marks": [{"e": WINDOW, "x": 10, "y": 10}], "rooms": []},
+    ]
+    await registry.async_save(entry.entry_id, floors, registry.rev_of(entry.entry_id))
+    for image in registry.images.values():
+        image["created"] = 1.0  # längst hochgeladen: das Aufräumen dürfte unbenutzte Dateien löschen
+    await registry._save()
+    (registry.dir / f"{lost['id']}.png").unlink()
+    loaded = pl.Plans(hass)
+    await loaded.async_load()
+    got = loaded.floors_of(entry.entry_id)
+    assert [f["name"] for f in got] == ["EG", "OG"] and (registry.dir / f"{kept['id']}.png").exists()
+    assert got[0]["image"] is None and "crop" not in got[0] and "tf" not in got[0] and got[1]["image"] == kept["id"]
+    assert [f["marks"][0]["e"] for f in got] == [FRONT_DOOR, WINDOW]
+    # Auch nach dem Speichern und dem nächsten Start gleich
+    await loaded._save()
+    again = pl.Plans(hass)
+    await again.async_load()
+    assert again.floors_of(entry.entry_id) == got
 
 
 async def test_a_missing_image_file_never_stops_a_backup(hass: HomeAssistant, hass_client, hass_ws_client, caplog) -> None:
