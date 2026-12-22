@@ -169,6 +169,12 @@ for (const lang of ["de", "en"]) {
     const count = (await requests()).length;
     await s.tap('#ag-hclog [data-sv="range"][data-hours="24"]');
     check(`${tag}: zurück auf "1 Tag" zeigt sofort den eben geholten Zeitraum (keine neue Abfrage)`, await s.waitFor("const d=r.getElementById('ag-hclog'); return !d.querySelector('.ag-sv[data-busy]') && d.querySelector('.ag-sv-range .on')?.dataset.hours === '24'", 300) && (await requests()).length === count);
+    // Review LOG-32: schnell auf "1 Jahr" und zurück, bevor die Antwort da ist: "1 Tag" kommt aus dem Zwischenspeicher, die späte Antwort gilt nicht mehr
+    await s.tap('#ag-hclog [data-sv="range"][data-hours="8760"]');
+    await s.tap('#ag-hclog [data-sv="range"][data-hours="24"]');
+    await s.page.waitForTimeout(900);
+    const late = await s.ev("const v = r.host.hcLog; return { range: v.range, shown: v.data?.hours, kept: v._cached(24)?.hours, busy: v.loading }");
+    check(`${tag}: schneller Wechsel zurück: die überholte Antwort ersetzt weder die Ansicht noch das Gemerkte`, late.range === 24 && late.shown === 24 && late.kept === 24 && late.busy === false, JSON.stringify(late));
     await s.sim("window.__hcLogDelay = 0; return 1");
     await s.tap("#ag-hclog .ag-dlg-x");
     check(`${tag}: X schliesst das Protokoll, die Liste der Dienste bleibt offen`, await s.waitFor("return !r.getElementById('ag-hclog').open && r.getElementById('ag-hclist').open"));

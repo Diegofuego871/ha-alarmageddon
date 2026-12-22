@@ -98,14 +98,15 @@ export class HealthLogView extends SensorView {
 
   async load(force = true) {
     if (!this.id) return;
+    const seq = ++this.seq; // vor dem Zwischenspeicher (Review LOG-32): eine noch laufende Antwort gilt nach jedem Wechsel als überholt
     const cached = force ? null : this._cached();
     if (cached) {
       this.data = cached;
+      this.loading = false;
       this.error = null;
       this.render();
       return;
     }
-    const seq = ++this.seq;
     this.loading = true;
     this.error = null;
     this.render();

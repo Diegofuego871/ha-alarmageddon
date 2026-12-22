@@ -286,6 +286,19 @@ for (const lang of ["de", "en"]) {
     check(`${tag}: Auswahl im Kopf: "${t.all}" und beide Geräte`, await s.ev("const m=r.getElementById('ag-dlview').querySelector('.ag-hl-menu'); return !m.hidden && m.querySelectorAll('.ag-hl-mi').length === 3"));
     await s.tap('#ag-dlview .ag-hl-mi[data-member=\"notify.mobile_app_leo\"]');
     check(`${tag}: ein Gerät gewählt: Titel zeigt es, nur eine Karte im Reiter Gerät`, await s.waitFor("const d=r.getElementById('ag-dlview'); return d.querySelector('.ag-sv-head .ag-hl-pick b').textContent.includes('leo') && d.querySelectorAll('.ag-sv-dcard').length === 1"));
+    // Review LOG-32: schnell das andere Gerät und zurück, bevor die Antwort da ist: die späte Antwort des anderen gilt nicht mehr
+    await s.waitFor("return r.host.groups.view.loading === false");
+    await s.sim("window.__delay = { 'alarmageddon/delivery_history': 600 }; return 1");
+    const pick = async (member) => {
+      await s.tap('#ag-dlview [data-sv="menu"]');
+      await s.tap(`#ag-dlview .ag-hl-mi[data-member="${member}"]`);
+    };
+    await pick("notify.mobile_app_partnerin");
+    await pick("notify.mobile_app_leo");
+    await s.page.waitForTimeout(900);
+    const late = await s.ev("const v = r.host.groups.view; return { member: v.member, shown: [...new Set((v.data?.calls || []).map((c) => c.m))], busy: v.loading }");
+    check(`${tag}: schneller Wechsel zurück: gezeigt werden die Prüfungen des gewählten Geräts, nicht die späte Antwort des anderen`, late.member === "notify.mobile_app_leo" && late.shown.join() === "notify.mobile_app_leo" && late.busy === false, JSON.stringify(late));
+    await s.sim("window.__delay = null; return 1");
     if (mobile) check(`${tag}: Handy: das Fenster füllt die Breite, nichts läuft seitlich über`, await s.ev("const d=r.getElementById('ag-dlview'); return d.getBoundingClientRect().width >= 380 && d.scrollWidth <= d.clientWidth + 1"));
     await s.tap("#ag-dlview .ag-dlg-x");
     check(`${tag}: keine Fehler der Seite`, s.errors.length === 0, s.errors.join(" | "));
