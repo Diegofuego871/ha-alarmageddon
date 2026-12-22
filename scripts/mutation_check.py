@@ -410,7 +410,7 @@ MUTATIONS = [
      "        except Exception:  # noqa: BLE001 - das Ende des Alarms selbst ist schon erledigt\n",
      "        except KeyError:  # noqa: BLE001 - das Ende des Alarms selbst ist schon erledigt\n", "tests/test_workflow_failsafes.py -k failing_actions_after_the_alarm"),
     ("Aktionen beim Scharfschalten ersetzen einen laufenden Test", "workflow.py",
-     '        if self._run is not None:\n            if not self._run.get("after"):\n                return False  # ein Alarm oder ein Test läuft\n            await self._stop_side_run()\n        run: dict[str, Any] = {"trigger": mode, "index": 0, "test": False, "after": True, "phase": "armed"',
+     '        if self._run is not None:\n            if not self._run.get("after"):\n                return False  # ein Alarm oder ein Test läuft\n            await self._stop_side_run()\n            if self._run is not None or self._ctl.state not in ARMED_STATES or self._ctl.mode != mode:\n                return False  # währenddessen begann ein Alarm oder ein anderer Lauf, oder der Modus gilt nicht mehr\n        run: dict[str, Any] = {"trigger": mode, "index": 0, "test": False, "after": True, "phase": "armed"',
      '        if self._run is not None:\n            await self._stop_side_run()\n        run: dict[str, Any] = {"trigger": mode, "index": 0, "test": False, "after": True, "phase": "armed"',
      "tests/test_workflow_failsafes.py -k replace_a_running_test"),
     ("Ein gescheiterter Start beim Deaktivieren lässt einen halben Lauf stehen", "workflow.py",
@@ -3083,6 +3083,9 @@ MUTATIONS = [
      '        await _isolated(entry, async_stop_delivery(hass), "stopping the delivery check")\n',
      '        async_stop_recipient_groups(hass)\n        await _isolated(entry, async_stop_delivery(hass), "stopping the delivery check")\n',
      "tests/test_review_2_39.py -k only_system_reloads"),
+    ("Review LOG-04: die Aktionen beim Scharfschalten überschreiben einen Alarmlauf, der beim Beenden des alten Tons begann", "workflow.py",
+     "            if self._run is not None or self._ctl.state not in ARMED_STATES or self._ctl.mode != mode:\n                return False  # währenddessen begann",
+     "            if False:\n                return False  # währenddessen begann", "tests/test_review_2_39.py -k never_overwrites_an_alarm"),
 ]
 
 

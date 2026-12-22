@@ -3,6 +3,7 @@ Code-Review 2026-12-22 (Stand 2.39.0): Rennen zwischen zwei Läufen und zwischen
 
 Zusagen, die hier gesichert sind:
 - LOG-02: Eine eigene Empfängergruppe bekommt die Alarmmeldung auch, wenn der Alarm beim Neuladen der einzigen Anlage oder beim Start beginnt.
+- LOG-04: Beginnt ein Alarm, während ein Moduswechsel den Ton des vorigen Modus beendet, bleibt der Alarmlauf der laufende Lauf.
 """
 
 from __future__ import annotations
@@ -22,6 +23,9 @@ from custom_components.alarmageddon.settings import async_get_settings
 
 from .conftest import ALARM, FRONT_DOOR, MOTION, WINDOW, setup_alarm
 from .test_alarm import call, settle, state
+from .test_review_1_87 import PLAYER, SIREN, _real_player, _real_switch
+
+STEP = {"type": "action", "action": "switch.turn_on", "target": [SIREN], "restore": True, "wait": False}
 
 
 # ----- LOG-02: Empfängergruppen beim Neuladen und beim Start -----
@@ -78,3 +82,43 @@ async def test_a_recipient_group_gets_the_alarm_of_an_entry_delay_that_ran_out_d
     await settle(hass)
     assert state(hass) == AlarmControlPanelState.TRIGGERED
     assert len(push) == 1
+
+
+# ----- LOG-04: Moduswechsel, während ein Ton endet -----
+
+
+async def _armed_home_with_a_tone(hass: HomeAssistant):
+    """Anwesend scharf, der Aktivierungston läuft noch; der Lautsprecher braucht für jeden Aufruf 0,3 Sekunden."""
+    await hass.config.async_update(internal_url="http://192.168.1.2:8123")
+    _real_switch(hass)
+    hass.states.async_set(PLAYER, "idle", {"volume_level": 0.3})
+    player = _real_player(hass, 0.3)
+    chime = {"type": "chime", "players": [PLAYER], "sound": "tone_pip", "duration": 30, "restore": False}
+    entry = await setup_alarm(hass, exit_delay_away=0, exit_delay_home=0, workflows_armed={"home": [chime], "away": [chime]}, workflows={"away": [STEP]})
+    await hass.services.async_call("alarm_control_panel", "alarm_arm_home", {"entity_id": ALARM}, blocking=True)
+    await asyncio.sleep(0.5)
+    return entry.runtime_data.workflow, player
+
+
+async def test_a_mode_change_never_overwrites_an_alarm_that_starts_meanwhile(hass: HomeAssistant) -> None:
+    """Der Moduswechsel wartet auf das Ende des alten Tons, währenddessen löst ein Sensor aus: der Alarmlauf bleibt, Deaktivieren stellt zurück."""
+    runner, _player = await _armed_home_with_a_tone(hass)
+    await hass.services.async_call("alarm_control_panel", "alarm_arm_away", {"entity_id": ALARM}, blocking=True)
+    await asyncio.sleep(0.05)
+    hass.states.async_set(WINDOW, "on")
+    await asyncio.sleep(0.8)
+    assert state(hass) == AlarmControlPanelState.TRIGGERED
+    assert runner.running and not runner.running.get("after")
+    await hass.services.async_call("alarm_control_panel", "alarm_disarm", {"entity_id": ALARM}, blocking=True)
+    await asyncio.sleep(1)
+    assert hass.states.get(SIREN).state == "off"
+
+
+async def test_a_mode_change_still_plays_the_tone_of_the_new_mode(hass: HomeAssistant) -> None:
+    """Ohne Alarm dazwischen ersetzt der Ton des neuen Modus den des alten wie bisher."""
+    runner, player = await _armed_home_with_a_tone(hass)
+    await hass.services.async_call("alarm_control_panel", "alarm_arm_away", {"entity_id": ALARM}, blocking=True)
+    await asyncio.sleep(1)
+    assert runner.running["phase"] == "armed" and runner.running["trigger"] == "away"
+    assert len(player["play_media"]) == 2
+    await runner.async_stop()

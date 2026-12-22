@@ -636,6 +636,8 @@ class WorkflowRunner:
             if not self._run.get("after"):
                 return False  # ein Alarm oder ein Test läuft
             await self._stop_side_run()
+            if self._run is not None or self._ctl.state not in ARMED_STATES or self._ctl.mode != mode:
+                return False  # währenddessen begann ein Alarm oder ein anderer Lauf, oder der Modus gilt nicht mehr
         run: dict[str, Any] = {"trigger": mode, "index": 0, "test": False, "after": True, "phase": "armed", "snapshot": {}, "sonos": [], "steps": steps}
         self._run = run
         self._begin(run)
