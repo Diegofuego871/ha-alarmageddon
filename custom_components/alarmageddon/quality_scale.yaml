@@ -137,7 +137,7 @@ rules:
     comment: Alle Fehler der Bedienung mit translation_key (strings.json, exceptions).
   icon-translations:
     status: done
-    comment: Symbol des Statussensors und des Dienstes "acknowledge" in icons.json (seit 1.183.1); die übrigen Entitäten nehmen das Symbol ihrer Geräteklasse.
+    comment: Symbol des Statussensors und des Dienstes "acknowledge" in icons.json (seit 1.183.1); Zonen und Selbsttest nehmen das Symbol ihrer Geräteklasse; "Bereit" hat keine passende Klasse und zeigt das Standardsymbol der Binärsensoren.
   reconfiguration-flow:
     status: todo
     comment: Entscheid des Nutzers 2026-12-08, nicht umsetzen. Alles lässt sich im Panel ändern, auch der Name; ein eigener Dialog wäre ein dritter Weg.
