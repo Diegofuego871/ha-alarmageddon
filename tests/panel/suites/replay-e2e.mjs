@@ -54,6 +54,13 @@ for (const mobile of [false, true]) {
     check(`${tag}: die Hinweise bleiben beim Wechsel der Zeit aufgeklappt`, await s.ev("return !!r.querySelector('#ag-replay .ag-rp-notes ul')"));
     await s.tap('#ag-replay [data-rp="notes"]');
     await seek("u.s.t1");
+    // Review PERF-34: beim Springen über mehrere Ereignisse bleibt das Planbild dasselbe Element (ein neues dekodiert neu und ist kurz leer)
+    await s.waitFor("return !!r.querySelector('#ag-replay .ag-pl-img')");
+    const pics = await s.ev(`const u = r.host.replay, i = r.querySelector('#ag-replay [data-rp=seek]'), seen = new Set(), src = new Set();
+      for (let n = 0; n <= 12; n++) { i.value = String(((u.s.t1 - u.s.trig) * n) / 12 + u.s.trig - u.s.t0); i.dispatchEvent(new Event('input', { bubbles: true })); const im = r.querySelector('#ag-replay .ag-pl-img'); if (im) { seen.add(im); src.add(im.getAttribute('src')); } }
+      return { elements: seen.size, addresses: src.size }`);
+    check(`${tag}: über mehrere Ereignisse gesprungen: das Planbild wird nicht neu eingesetzt`, pics.elements === pics.addresses && pics.elements >= 1, JSON.stringify(pics));
+    await seek("u.s.t1");
     // 1.123.0 (Wunsch des Nutzers 2026-12-03): ein Sensor des Alarms ohne eigenen Platz steht gestrichelt in seiner Form (hier über den Bereich von Home Assistant)
     const ghost = await s.ev("const g=r.querySelector('#ag-replay [data-rp-ghost]'); if (!g) return null; const b=g.getBoundingClientRect(); const room=[...r.querySelectorAll('#ag-replay .ag-pl-room')].find((p) => p.querySelector('title').textContent === 'Bad').getBoundingClientRect(); return { e: g.dataset.rpMark, n: g.querySelector('.ag-rp-n')?.textContent || '', dashed: getComputedStyle(g).borderStyle === 'dashed', warn: g.classList.contains('warn'), inside: b.left >= room.left && b.right <= room.right && b.top >= room.top && b.bottom <= room.bottom }");
     check(`${tag}: nicht platzierter Sensor: gestricheltes Symbol in seiner Form, aktiv, mit der Zahl 4`, ghost && ghost.e === "binary_sensor.fenster_bad" && ghost.n === "4" && ghost.dashed && ghost.warn && ghost.inside, JSON.stringify(ghost));

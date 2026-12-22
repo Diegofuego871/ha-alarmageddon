@@ -385,7 +385,8 @@ export class ReplayUi {
 
   _paintStage() {
     const part = this._part("stage");
-    if (part) part.innerHTML = this._stageHtml();
+    // Das Planbild bleibt dasselbe Element (Review PERF-34): ein neues dekodierte bei jedem Ereignis neu und wäre kurz leer
+    if (part) this.host.plan.keepImages(part, () => { part.innerHTML = this._stageHtml(); });
     const hints = this._part("hints");
     if (hints) hints.innerHTML = this._hintsHtml();
   }
