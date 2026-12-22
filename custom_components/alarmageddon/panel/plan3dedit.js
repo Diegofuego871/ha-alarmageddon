@@ -1044,18 +1044,7 @@ export class Plan3dEditUi {
       }
       const len = Math.hypot(p1[0] - d.p0[0], p1[1] - d.p0[1]) * M.mpu;
       if (len > 0.05) {
-        const text = `${this._m(len)} m`;
-        g.font = `700 ${13 * px}px system-ui, sans-serif`;
-        const tw = g.measureText(text).width;
-        const mx = (d.p0[0] + p1[0]) / 2, my = (d.p0[1] + p1[1]) / 2 + 20 * px;
-        g.fillStyle = dark;
-        g.beginPath();
-        g.roundRect?.(mx - tw / 2 - 9 * px, my - 12 * px, tw + 18 * px, 24 * px, 12 * px);
-        g.fill();
-        g.fillStyle = "#fff";
-        g.textAlign = "center";
-        g.textBaseline = "middle";
-        g.fillText(text, mx, my);
+        this._pill(g, `${this._m(len)} m`, (d.p0[0] + p1[0]) / 2, (d.p0[1] + p1[1]) / 2 + 20 * px, px, dark);
       }
     }
     this._drawPlace(g, px);
@@ -1148,7 +1137,7 @@ export class Plan3dEditUi {
       const [bx, by] = P(fwd ? a1 - 0.3 * L : a0 + 0.3 * L, 0);
       g.fillStyle = "#fff";
       g.beginPath();
-      g.arc(bx, by + (horiz ? 0 : 0), 8 * px, 0, 2 * Math.PI);
+      g.arc(bx, by, 8 * px, 0, 2 * Math.PI);
       g.fill();
       g.lineWidth = 1.6 * px;
       g.stroke();
@@ -2267,7 +2256,6 @@ export class Plan3dEditUi {
 
   // Raster und Rahmen des Zuschnitts auf der Karte: ausserhalb abgedunkelt, der Rahmen gestrichelt, im Werkzeug mit Griffen
   _drawCrop(g, acc, px) {
-    const f = this.floor();
     const editing = this.tool === "crop";
     const box = this.cropLive || this._crop();
     if (!box && !editing) return;
