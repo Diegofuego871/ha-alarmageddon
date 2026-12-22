@@ -3106,6 +3106,10 @@ MUTATIONS = [
     ("Review LOG-24: scheitert das Laden der eigenen Töne, fehlen Panel und Plan", "panel.py",
      "    except Exception:  # noqa: BLE001 - ein Fehler hier hält nie das Panel auf\n", "    except ZeroDivisionError:\n",
      "tests/test_custom_sounds.py -k failing_directory"),
+    ("Review SEC-03: die Diagnose zeigt freie Daten einer Aktion unter jedem Namen, der nicht auf der Liste steht", "diagnostics.py",
+     '_redact_data(v) if k == "data" else _redact(v)', "_redact(v)", "tests/test_review_1_87.py -k harmless_values"),
+    ("Review SEC-03: die Diagnose zeigt den Zusatz von \"HealthCheck melden\"", "diagnostics.py",
+     'TO_REDACT |= {"suffix"}\n', "", "tests/test_review_1_87.py -k harmless_values"),
 ]
 
 

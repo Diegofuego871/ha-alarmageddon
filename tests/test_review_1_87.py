@@ -861,6 +861,29 @@ async def test_diagnostics_never_contain_secrets_from_action_data(hass: HomeAssi
     assert '"brightness": 80' in text, "gewöhnliche Werte bleiben für die Fehlersuche lesbar"
 
 
+async def test_diagnostics_show_only_harmless_values_of_action_data(hass: HomeAssistant) -> None:
+    """
+    Review SEC-03, SEC-06, LOG-25: die Daten einer Aktion sind frei, ein Geheimnis kann unter jedem Namen stehen, auch verschachtelt, als Zahl oder in
+    einer Gruppe. Lesbar bleiben nur bekannte harmlose Angaben und die Namen der Schlüssel; der Zusatz von "HealthCheck melden" nie.
+    """
+    import json
+
+    data = {"pin": "GEHEIM1", "port": 4711, "headers": {"Authorization": "Bearer GEHEIM2"}, "Password": "GEHEIM3", "client_secret": "GEHEIM4",
+            "payload": '{"code":"GEHEIM5"}', "media_content_id": "http://u:GEHEIM6@kamera/x", "Token": "GEHEIM7", "freier_name": "GEHEIM8",
+            "transition": {"auth": "GEHEIM9"}, "brightness": 80}
+    group = {"type": "group", "mode": "count", "steps": [{"type": "action", "action": "rest_command.x", "data": {"auth": "GEHEIMA"}}]}
+    steps = [{"type": "action", "action": "rest_command.x", "target": [], "data": data}, group,
+             {"type": "action", "action": "rest_command.x", "data": "GEHEIMB"}, {"type": "healthcheck", "check_id": "a1", "suffix": "?token=GEHEIMC"}]
+    entry = await setup_alarm(hass, workflows={"away": steps})
+    result = await async_get_config_entry_diagnostics(hass, entry)
+    text = json.dumps(result, default=str)
+    assert [secret for secret in ("GEHEIM", "4711") if secret in text] == []
+    assert '"brightness": 80' in text and '"client_secret"' in text, "harmlose Werte und die Namen bleiben für die Fehlersuche lesbar"
+    # Ausserhalb der Aktionen bleibt alles, wie es war
+    assert set(result["options"]) == set(entry.options)
+    assert {key for key, value in result["options"].items() if value == "**REDACTED**"} <= {"codes"}
+
+
 async def test_acknowledge_service_exists_without_a_loaded_system(hass: HomeAssistant) -> None:
     entry = await setup_alarm(hass)
     assert hass.services.has_service(DOMAIN, "acknowledge")

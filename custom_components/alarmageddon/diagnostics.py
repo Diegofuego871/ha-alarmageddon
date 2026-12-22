@@ -19,15 +19,28 @@ TO_REDACT = {CONF_CODE_HASH, CONF_CODE_SALT, CONF_CODES, "hash", "salt", "code"}
 # Review 2026-12-14: Daten, die der Nutzer selbst in Aktionen einträgt (Dienstaufrufe mit Adressen, Passwörtern, Tokens; Klickziele
 # mit Abfrage), stehen in den Optionen; eine Diagnose landet oft öffentlich in einem Issue
 TO_REDACT |= {"password", "token", "access_token", "api_key", "apikey", "secret", "url", "username", "webhook_id", "click_path"}
+# Review SEC-03: der Zusatz von "HealthCheck melden" ist ein Stück Adresse, auch mit Abfrage
+TO_REDACT |= {"suffix"}
+# Die Daten einer Aktion ("data") sind frei, ein Geheimnis kann unter jedem Namen stehen: lesbar bleiben nur diese harmlosen Angaben, sonst nur
+# der Schlüssel (Review SEC-03, SEC-06, LOG-25; eine Liste verbotener Namen reicht dort nie)
+DATA_READABLE = {"entity_id", "brightness", "brightness_pct", "color_temp_kelvin", "transition", "flash", "volume_level", "is_volume_muted", "position",
+                 "tilt_position", "temperature", "hvac_mode", "preset_mode", "percentage", "duration"}
 
 
 def _redact(value: Any) -> Any:
     """Wie async_redact_data der Diagnose von HA, ohne die Integration "diagnostics" zu importieren (das Manifest bleibt ohne sie)."""
     if isinstance(value, dict):
-        return {k: ("**REDACTED**" if k in TO_REDACT else _redact(v)) for k, v in value.items()}
+        return {k: ("**REDACTED**" if k in TO_REDACT else _redact_data(v) if k == "data" else _redact(v)) for k, v in value.items()}
     if isinstance(value, list):
         return [_redact(v) for v in value]
     return value
+
+
+def _redact_data(data: Any) -> Any:
+    """Freie Daten einer Aktion: die Schlüssel zeigen, einen Wert nur, wenn er bekannt harmlos und nicht verschachtelt ist."""
+    if not isinstance(data, dict):
+        return "**REDACTED**"
+    return {k: (v if k in DATA_READABLE and not isinstance(v, (dict, list)) else "**REDACTED**") for k, v in data.items()}
 
 
 async def async_get_config_entry_diagnostics(hass: HomeAssistant, entry: ConfigEntry) -> dict[str, Any]:
