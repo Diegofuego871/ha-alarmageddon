@@ -14,6 +14,8 @@ import wave
 
 import pytest
 from homeassistant.core import HomeAssistant
+from homeassistant.util import dt as dt_util
+from pytest_homeassistant_custom_component.common import async_fire_time_changed
 
 from custom_components.alarmageddon import sound_loop
 from custom_components.alarmageddon.const import ALL_SOUNDS, SOUNDS
@@ -100,6 +102,31 @@ async def test_a_very_long_number_is_not_found_and_never_a_server_error(hass: Ho
         assert (await client.get(f"{sound_loop.LOOP_URL_PATH}/{digits}/siren.wav")).status == 404
     assert "Error handling request" not in caplog.text
     assert (await client.get(f"{sound_loop.LOOP_URL_PATH}/{sound_loop.LOOP_MAX_SECONDS * 1000}/siren.wav")).status == 200
+
+
+async def test_the_built_files_leave_the_memory_some_time_after_the_last_request(hass: HomeAssistant, hass_client_no_auth, freezer) -> None:
+    """Review PERF-12: bis zu vier Dateien zu je 8 MB blieben bis zum Neustart im Speicher; jeder Abruf schiebt das Leeren hinaus."""
+    await setup_alarm(hass)
+    client = await hass_client_no_auth()
+
+    async def fetch(milliseconds: int) -> int:
+        return (await client.get(f"{sound_loop.LOOP_URL_PATH}/{milliseconds}/siren.wav")).status
+
+    async def later(seconds: int) -> None:
+        freezer.tick(seconds)
+        async_fire_time_changed(hass, dt_util.utcnow())
+        await hass.async_block_till_done()
+
+    for milliseconds in range(1000, 1006):
+        assert await fetch(milliseconds) == 200
+    assert len(hass.data[sound_loop.DATA_LOOP_CACHE]) == sound_loop.CACHE_ENTRIES
+    await later(500)
+    assert await fetch(1005) == 200
+    await later(500)
+    assert len(hass.data[sound_loop.DATA_LOOP_CACHE]) == sound_loop.CACHE_ENTRIES
+    await later(200)
+    assert not hass.data.get(sound_loop.DATA_LOOP_CACHE)
+    assert await fetch(1005) == 200
 
 
 def test_the_longest_piece_stays_small() -> None:

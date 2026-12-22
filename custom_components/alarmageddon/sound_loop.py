@@ -23,12 +23,14 @@ import io
 import logging
 from pathlib import Path
 import sys
+from typing import Any
 import wave
 
 from aiohttp import web
 from homeassistant.components.http import HomeAssistantView
 from homeassistant.components.http.auth import async_sign_path
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HassJob, HomeAssistant, callback
+from homeassistant.helpers.event import async_call_later
 
 from .const import ALL_SOUNDS, DATA_CUSTOM_SOUNDS, DOMAIN
 
@@ -48,7 +50,9 @@ FADE_OUT_MS = 60
 DATA_LOOP_VIEW = f"{DOMAIN}_loop_view"
 DATA_LOOP_CACHE = f"{DOMAIN}_loop_cache"
 DATA_LOOP_LOCK = f"{DOMAIN}_loop_lock"
+DATA_LOOP_EXPIRE = f"{DOMAIN}_loop_expire"
 CACHE_ENTRIES = 4
+CACHE_SECONDS = 600  # nach dem letzten Abruf, länger als das längste Stück (LOOP_MAX_SECONDS)
 SOUND_DIR = Path(__file__).parent / "sounds"
 
 
@@ -139,7 +143,22 @@ async def _serve(hass: HomeAssistant, name: str, milliseconds: str, custom: Path
                 cache[key] = data
                 while len(cache) > CACHE_ENTRIES:
                     cache.pop(next(iter(cache)))
+    _forget_later(hass)
     return web.Response(body=data, content_type="audio/wav", headers={"Cache-Control": "no-store"})
+
+
+@callback
+def _forget_later(hass: HomeAssistant) -> None:
+    """Die gebauten Dateien CACHE_SECONDS nach dem letzten Abruf loslassen (Review PERF-12: je bis 8 MB blieben bis zum Neustart im Speicher)."""
+    if (cancel := hass.data.pop(DATA_LOOP_EXPIRE, None)) is not None:
+        cancel()
+
+    @callback
+    def drop(_now: Any) -> None:
+        hass.data.pop(DATA_LOOP_EXPIRE, None)
+        hass.data.pop(DATA_LOOP_CACHE, None)
+
+    hass.data[DATA_LOOP_EXPIRE] = async_call_later(hass, CACHE_SECONDS, HassJob(drop, "alarmageddon sound cache", cancel_on_shutdown=True))
 
 
 class SoundLoopView(HomeAssistantView):
