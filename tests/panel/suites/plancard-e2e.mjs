@@ -279,6 +279,20 @@ for (const lang of ["de", "en"]) {
       check(`${tag}: beim Nachladen keine Fehler in der Konsole`, s.errors.length === 0, s.errors.join(" | "));
       await s.ctx.close();
 
+      // Review PERF-28: scheitert das Laden eines Moduls einmal (Netz weg, Home Assistant startet neu), lädt der nächste Versuch es neu
+      {
+        const ctx = await browser.newContext(size);
+        const page = await ctx.newPage();
+        let blocked = true;
+        await page.route(/\/plan\.js/, (route) => (blocked ? route.abort() : route.continue()));
+        const o = await open("&admin=0&plancard=1", ctx);
+        await o.waitFor("return c._fails >= 1");
+        blocked = false;
+        await o.ev("return c._load().then(() => 1)");
+        check(`${tag}: ein einmal gescheitertes Laden der Module: der nächste Versuch zeichnet den Plan, ohne Fehlermeldung`, await o.waitFor(`${drawn} && !r.querySelector('.ag-plc-error')`), J(await o.ev("return { fails: c._fails, error: !!r.querySelector('.ag-plc-error') }")));
+        await ctx.close();
+      }
+
       // Beim ersten Laden ohne Verbindung: die Ladeanzeige (nie eine Fehlermeldung), danach der Plan
       const ctx = await browser.newContext(size);
       const page = await ctx.newPage();
