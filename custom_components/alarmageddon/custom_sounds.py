@@ -32,7 +32,7 @@ import wave
 from typing import Any
 
 from aiohttp import web
-from homeassistant.components.http import HomeAssistantView
+from homeassistant.components.http import KEY_HASS, HomeAssistantView
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.storage import Store
 
@@ -504,7 +504,7 @@ class CustomSoundView(HomeAssistantView):
     requires_auth = True
 
     async def get(self, request: web.Request, name: str) -> web.Response:
-        hass: HomeAssistant = request.app["hass"]
+        hass: HomeAssistant = request.app[KEY_HASS]
         reg: CustomSounds | None = hass.data.get(DATA_CUSTOM_SOUNDS)
         if reg is None or not reg.has(name):
             return web.Response(status=404)
@@ -520,7 +520,7 @@ class SoundUploadView(HomeAssistantView):
     requires_auth = True
 
     async def post(self, request: web.Request) -> web.Response:
-        hass: HomeAssistant = request.app["hass"]
+        hass: HomeAssistant = request.app[KEY_HASS]
         user = request.get("hass_user")
         if user is None or not user.is_admin:
             return web.json_response({"error": "unauthorized"}, status=401)

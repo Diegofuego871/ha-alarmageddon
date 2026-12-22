@@ -32,7 +32,7 @@ from typing import Any
 
 from aiohttp import web
 from homeassistant.const import EVENT_STATE_REPORTED
-from homeassistant.components.http import HomeAssistantView
+from homeassistant.components.http import KEY_HASS, HomeAssistantView
 from homeassistant.core import Event, HomeAssistant, callback
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.event import async_track_state_change_event, async_track_time_interval
@@ -650,7 +650,7 @@ class DeliveryProbeView(HomeAssistantView):
         self._png = png
 
     async def get(self, request: web.Request, token: str) -> web.Response:
-        hass: HomeAssistant = request.app["hass"]
+        hass: HomeAssistant = request.app[KEY_HASS]
         if (check := hass.data.get(DATA_DELIVERY)) is not None:
             check.hit(token)
         return web.Response(body=self._png, content_type="image/png", headers={"Cache-Control": "no-store"})

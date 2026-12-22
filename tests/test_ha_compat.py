@@ -9,6 +9,8 @@ neuen Registry nach und lassen den veralteten Zugriff scheitern.
 
 from __future__ import annotations
 
+from pathlib import Path
+import re
 from types import SimpleNamespace
 from typing import Any
 
@@ -19,6 +21,7 @@ from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
+import custom_components.alarmageddon as integration
 from custom_components.alarmageddon import reception
 from custom_components.alarmageddon.const import DOMAIN
 from custom_components.alarmageddon.devices import device_field, entry_ids, free_entity_id, main_device, system_device
@@ -171,3 +174,10 @@ def test_the_backup_schema_has_no_lenient_nested_maps() -> None:
 def test_a_backup_with_an_unknown_key_in_a_nested_map_is_rejected(options: dict[str, Any]) -> None:
     with pytest.raises(vol.Invalid):
         SYSTEM_OPTIONS_SCHEMA(options)
+
+
+def test_home_assistant_is_never_read_under_the_old_text_key() -> None:
+    """`app["hass"]` gibt es in Home Assistant nur noch "for backwards compatibility"; jede Adresse nimmt den typisierten Schlüssel (Review ALT-19)."""
+    package = Path(integration.__file__).parent
+    old = [f.name for f in sorted(package.glob("*.py")) if re.search(r"""app\[\s*["']hass["']\s*\]""", f.read_text(encoding="utf-8"))]
+    assert old == []

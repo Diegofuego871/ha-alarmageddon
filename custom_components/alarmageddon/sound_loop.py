@@ -27,7 +27,7 @@ from typing import Any
 import wave
 
 from aiohttp import web
-from homeassistant.components.http import HomeAssistantView
+from homeassistant.components.http import KEY_HASS, HomeAssistantView
 from homeassistant.components.http.auth import async_sign_path
 from homeassistant.core import HassJob, HomeAssistant, callback
 from homeassistant.helpers.event import async_call_later
@@ -171,7 +171,7 @@ class SoundLoopView(HomeAssistantView):
     async def get(self, request: web.Request, milliseconds: str, name: str) -> web.Response:
         if name not in ALL_SOUNDS:
             return web.Response(status=404)
-        return await _serve(request.app["hass"], name, milliseconds, None)
+        return await _serve(request.app[KEY_HASS], name, milliseconds, None)
 
 
 class CustomSoundLoopView(HomeAssistantView):
@@ -182,7 +182,7 @@ class CustomSoundLoopView(HomeAssistantView):
     requires_auth = True
 
     async def get(self, request: web.Request, milliseconds: str, name: str) -> web.Response:
-        hass: HomeAssistant = request.app["hass"]
+        hass: HomeAssistant = request.app[KEY_HASS]
         registry = hass.data.get(DATA_CUSTOM_SOUNDS)
         # Rückfall nur auf einen mitgelieferten Ton (feste Liste, nie ein freier Wert); er steht in der signierten Adresse
         fallback = request.query.get("fallback")

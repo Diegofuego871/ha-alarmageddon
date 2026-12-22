@@ -1803,8 +1803,8 @@ MUTATIONS = [
      "tests/test_delivery_api.py -k need_an_admin"),
     # Plan der Übersicht (1.112.0): Bilder sind Eingabe von aussen (nur Administratoren, Format am Inhalt, feste Grenzen), der Plan wird als Ganzes geprüft
     ("Plan: Hochladen eines Bildes auch für Nutzer ohne Administratorrechte", "plans.py",
-     '        if not _admin(request):\n            return web.json_response({"error": "unauthorized"}, status=401)\n        hass: HomeAssistant = request.app["hass"]\n        registry: Plans | None = hass.data.get(DATA_PLANS)\n        if registry is None:\n            return web.json_response({"error": "unavailable"}, status=503)',
-     '        hass: HomeAssistant = request.app["hass"]\n        registry: Plans | None = hass.data.get(DATA_PLANS)\n        if registry is None:\n            return web.json_response({"error": "unavailable"}, status=503)',
+     '        if not _admin(request):\n            return web.json_response({"error": "unauthorized"}, status=401)\n        hass: HomeAssistant = request.app[KEY_HASS]\n        registry: Plans | None = hass.data.get(DATA_PLANS)\n        if registry is None:\n            return web.json_response({"error": "unavailable"}, status=503)',
+     '        hass: HomeAssistant = request.app[KEY_HASS]\n        registry: Plans | None = hass.data.get(DATA_PLANS)\n        if registry is None:\n            return web.json_response({"error": "unavailable"}, status=503)',
      "tests/test_plans.py -k only_administrators"),
     ("Plan: Abrufen eines Bildes auch für Nutzer ohne Administratorrechte (ein Grundriss verrät, wo Sensoren fehlen)", "plans.py",
      # Seit 1.151.0 entscheidet `_may_view` (Administratoren immer, andere nur für einen freigegebenen Plan; siehe die Zeilen "Plan-Karte 1.151.0")

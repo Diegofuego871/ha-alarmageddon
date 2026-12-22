@@ -28,7 +28,7 @@ from typing import Any
 import uuid
 
 from aiohttp import web
-from homeassistant.components.http import HomeAssistantView
+from homeassistant.components.http import KEY_HASS, HomeAssistantView
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import Event, HomeAssistant, callback
 from homeassistant.helpers import area_registry as ar
@@ -1599,7 +1599,7 @@ class PlanImageView(HomeAssistantView):
     requires_auth = True
 
     async def get(self, request: web.Request, image_id: str) -> web.Response:
-        hass: HomeAssistant = request.app["hass"]
+        hass: HomeAssistant = request.app[KEY_HASS]
         registry: Plans | None = hass.data.get(DATA_PLANS)
         if not _may_view(request, registry, image_id):
             return web.json_response({"error": "unauthorized"}, status=401)
@@ -1627,7 +1627,7 @@ class PlanUploadView(HomeAssistantView):
     async def post(self, request: web.Request) -> web.Response:
         if not _admin(request):
             return web.json_response({"error": "unauthorized"}, status=401)
-        hass: HomeAssistant = request.app["hass"]
+        hass: HomeAssistant = request.app[KEY_HASS]
         registry: Plans | None = hass.data.get(DATA_PLANS)
         if registry is None:
             return web.json_response({"error": "unavailable"}, status=503)
