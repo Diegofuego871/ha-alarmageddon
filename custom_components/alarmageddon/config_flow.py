@@ -1,8 +1,8 @@
 """
 Einrichtung: Anlegen einer Anlage (Name, Nacht; seit 1.90.0 ohne Code) und Optionen.
 
-Die Optionen sind die Übergangslösung bis zum Panel (Phase 2): Das Panel
-schreibt später dieselben Schlüssel. Mehrere Anlagen pro HA sind erlaubt
+Der Optionsdialog ändert die wichtigsten Werte neben dem Panel; beide
+schreiben dieselben Schlüssel. Mehrere Anlagen pro HA sind erlaubt
 (Vorgabe des Nutzers), nur gleiche Namen nicht.
 """
 

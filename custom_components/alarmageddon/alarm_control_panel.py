@@ -77,7 +77,7 @@ class AlarmageddonAlarm(AlarmageddonEntity, AlarmControlPanelEntity, RestoreEnti
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
-        # Für Automationen und später die Szenarien: was ausgelöst hat und was umgangen wird
+        # Für Automationen und die Dashboard-Karte: was ausgelöst hat und was umgangen wird
         return {
             "arm_mode": self._ctl.mode,
             "triggered_by": self._ctl.triggered_by,

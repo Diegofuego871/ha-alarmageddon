@@ -8,7 +8,7 @@ Eine Regel hat:
 - eine **Dauer** (so lange muss die Bedingung gelten, bevor der Ablauf läuft),
 - eine **Rückkehr-Spanne** (ein Messwert gilt erst wieder als in Ordnung, wenn er so weit innerhalb der Grenze liegt),
 - zwei **Abläufe**: "ausserhalb der Grenzen" und "wieder in Ordnung" (Push-Meldung, Gerät schalten, Warten),
-- optional eine **Erinnerung** alle N Stunden, solange es anhält (wiederholt nur die Push-Schritte).
+- optional eine **Erinnerung** alle N Minuten, solange es anhält (wiederholt nur die Push-Schritte).
 
 Sicherheitsregeln:
 - Die Überwachung läuft immer, auch bei deaktivierter Anlage, und löst nie Sirene oder Alarm aus. Kritische Ereignisse (Feuer, Wasser) bleiben im

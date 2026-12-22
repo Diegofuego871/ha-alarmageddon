@@ -1,7 +1,7 @@
 """
 Empfang eines Geräts (dBm oder LQI) und sein Verlauf, unabhängig von der Funktechnik.
 
-Der Nutzer sieht nur einen Wert und den Verlauf, nicht, woher er kommt. Dahinter stehen drei Quellen, in dieser Reihenfolge:
+Der Nutzer sieht nur einen Wert und den Verlauf, nicht, woher er kommt. Dahinter stehen vier Quellen, in dieser Reihenfolge:
 
 1. **ZHA:** LQI oder RSSI direkt aus dem Geräteobjekt; die Sensoren dafür sind meist deaktiviert.
 2. **Bluetooth:** der RSSI des **stärksten** Empfängers (Adapter oder Proxy). Home Assistant behält die zuletzt gewählte Quelle, bis eine

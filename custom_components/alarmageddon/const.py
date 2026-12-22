@@ -15,7 +15,7 @@ MODES: Final = (MODE_HOME, MODE_AWAY, MODE_NIGHT)
 # Daten des Config Entry (beim Anlegen festgelegt)
 CONF_NAME: Final = "name"
 
-# Optionen (im Optionsdialog änderbar, später auch im Panel)
+# Optionen (im Panel änderbar, ein Teil auch im Optionsdialog)
 CONF_NIGHT_ENABLED: Final = "night_enabled"
 CONF_HOME_ENABLED: Final = "home_enabled"
 # "Immer aktiv" als Ganzes ein- oder ausschalten (1.6.0); Standard an. Aus: kein Sensor ist immer aktiv, Werte und Aktionen bleiben erhalten
@@ -84,7 +84,7 @@ CONF_SENSORS: Final = "sensors"  # vom Nutzer für diese Anlage ausgewählte Sen
 CONF_ENTRY_SENSORS: Final = "entry_sensors"  # Sensoren mit Eingangsverzögerung, alle anderen lösen sofort aus
 CONF_EXIT_DELAY_PREFIX: Final = "exit_delay_"  # exit_delay_home usw., Sekunden
 CONF_ENTRY_DELAY: Final = "entry_delay"
-CONF_TRIGGER_TIME: Final = "trigger_time"  # Dauer des Alarms in Sekunden, 0 = bis zum Deaktivieren
+CONF_TRIGGER_TIME: Final = "trigger_time"  # frühere Alarmdauer, seit 0.25.0 ohne Wirkung
 CONF_OPEN_SENSORS: Final = "open_sensors"  # Verhalten bei offenem Sensor beim Scharfschalten
 CONF_CODE_ARM_REQUIRED: Final = "code_arm_required"
 # Quittieren verlangt den Code (1.34.0): nur wirksam mit einem Code; Standard aus (Quittieren schaltet nichts ab)
@@ -122,7 +122,7 @@ CODE_LOCKOUT_STEPS: Final = (CODE_LOCKOUT_SECONDS, 120, 240, 480, 900)
 
 MANUFACTURER: Final = "Alarmageddon"
 
-# Panel (eingebautes iframe-Panel, siehe LEARNINGS)
+# Panel (seit 2.0.0 ein eigenes Panel, vor Home Assistant 2026.9 das eingebaute iframe-Panel, siehe panel.py)
 PANEL_VERSION: Final = 611  # Cache-Buster: bei jeder Änderung unter panel/ erhöhen
 PANEL_URL_PATH: Final = "alarmageddon"
 PANEL_STATIC_URL_PATH: Final = "/alarmageddon_panel"
@@ -658,7 +658,7 @@ DELIVERY_EVERY_MAX: Final = 365 * 86400  # ... höchstens 365 Tage
 DELIVERY_MONTH_STEP: Final = {"monthly": 1, "quarterly": 3}  # Monate zwischen zwei Prüfungen, ab Januar; "alle 6 Monate" und "jährlich" gibt es seit 1.104.0 nicht mehr (Wunsch des Nutzers 2026-11-29)
 DELIVERY_RETRY_MIN: Final = 30  # Die Wiederholungen verteilen sich gleichmässig über die Frist (Frist geteilt durch Anzahl + 1, Entscheid des Nutzers 2026-11-30), nie öfter als alle 30 Sekunden
 DELIVERY_REPEAT_MAX: Final = 500  # Wiederholungen: 1 bis 500 (Wunsch des Nutzers 2026-11-29: Schalter und Anzahl statt freiem Abstand; der Abstand ist immer automatisch und verteilt sie über die Frist, nie unter 30 Sekunden; 2026-11-30: 20 waren bei Fristen von Tagen zu wenig, 500 deckt stündlich über 14 Tage)
-DELIVERY_REPEAT_LEGACY: Final = 20  # Anzahl, die ein älteres freies "Wiederholen alle" (ohne Obergrenze) beim Übernehmen bekommt
+DELIVERY_REPEAT_LEGACY: Final = 20  # Anzahl ausserhalb des Expertenmodus (delivery_schedule.repeat_count) und beim Übernehmen eines älteren freien "Wiederholen alle"
 DELIVERY_MAX_LATE: Final = 12 * 3600  # war Home Assistant zur Zeit aus, läuft die Prüfung noch bis so viele Sekunden danach; später wird sie übersprungen
 DELIVERY_STAGE_SHARE: Final = (0.25, 0.25, 0.5)  # Anteil einer Runde (Abstand der Wiederholungen, ohne Wiederholung die Frist), den Stufe 1, 2 und 3 auf eine Antwort warten (Entscheid des Nutzers 2026-11-30)
 DELIVERY_MAX_GROUPS: Final = 40  # Gruppen mit eigenen Einstellungen der Prüfung

@@ -2,7 +2,7 @@
 Zeitplan der Empfangsprüfung (seit 1.102.0): reine Rechnung ohne Home Assistant, damit sie sich über die Zeitumstellung hinweg prüfen lässt.
 
 Eine Gruppe wird nach Zyklus geprüft: wöchentlich am gewählten Wochentag, sonst am ersten gewählten Wochentag des Monats, in den Monaten Januar, April, Juli,
-Oktober (alle 3 Monate), Januar und Juli (alle 6 Monate) oder nur im Januar (jährlich). Die Uhrzeit gilt in der Ortszeit von Home Assistant. Nie eine Prüfung beim
+Oktober (alle 3 Monate) oder in einem eigenen Abstand. Die Uhrzeit gilt in der Ortszeit von Home Assistant. Nie eine Prüfung beim
 Scharfschalten und nie eine nachgeholte Prüfung nach langem Ausfall: eine Stelle, die `DELIVERY_MAX_LATE` Sekunden zurückliegt, wird übersprungen.
 Wiederholt wird nicht nach Zeitplan, sondern innerhalb der Frist ("Ausfall gilt nach"): `retry_interval` (immer automatisch), höchstens `repeat_count` Mal.
 """

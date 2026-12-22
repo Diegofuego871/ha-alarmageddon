@@ -178,7 +178,7 @@ STEP_SCHEMAS = {
         vol.Optional("wait"): bool,
         vol.Optional("detach"): bool,
     }),
-    # Aktivierungston (1.14.0): kurzer Ton auf Lautsprechern, mit Dauer in Sekunden (nie endlos), ohne Zurückstellen
+    # Aktivierungston (1.14.0): kurzer Ton auf Lautsprechern, mit Dauer in Sekunden (nie endlos); stellt danach zurück (seit 1.26.0)
     "chime": vol.Schema({
         vol.Required("type"): "chime",
         vol.Required("players"): vol.All(ENTITY_LIST, vol.Length(min=1)),
@@ -270,7 +270,7 @@ def step_list(validator: Any) -> Any:
     return vol.All([validator], _total_steps)
 
 
-# Element "Alarm endet" (0.27.0): was Deaktivieren/Quittieren mit den Geräten macht und eine optionale eigene Meldung dazu
+# Element "Alarm endet" (0.27.0): eine optionale eigene Meldung beim Deaktivieren und Quittieren
 END_NOTIFY_SCHEMA = vol.Schema({
     vol.Optional("enabled", default=False): bool,
     vol.Optional("title"): vol.All(str, vol.Length(max=100)),

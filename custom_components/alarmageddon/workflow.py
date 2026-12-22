@@ -66,9 +66,10 @@ DELAY_PHASES = {
     str(AlarmControlPanelState.ARMING): ("arming", CONF_WORKFLOWS_ARMING),
     str(AlarmControlPanelState.PENDING): ("pending", CONF_WORKFLOWS_ENTRY),
 }
+# Läufe neben dem Alarm, die mit dem Deaktivieren sofort enden
 SIDE_PHASES = ("armed", "arming", "pending", "report")
 # Töne, die nach einem Neustart mitten im Alarm weiterspielen, wenn sie nebenher liefen (1.87.0, Code-Review H3)
-TONE_RESUME_TYPES = ("sound", "prealarm")  # Läufe neben dem Alarm, die mit dem Deaktivieren sofort enden
+TONE_RESUME_TYPES = ("sound", "prealarm")
 # Ein Gerät, das länger nicht antwortet, hält den Ablauf nie auf: nach dieser Zeit (Sekunden) läuft er mit dem nächsten Schritt weiter.
 # Der hängende Aufruf wird nicht abgebrochen (ein Skript soll weiterlaufen dürfen), nur nicht mehr abgewartet; Deaktivieren beendet ihn.
 SERVICE_TIMEOUT = 10
@@ -1829,7 +1830,7 @@ class WorkflowRunner:
     def _note_tone(self, trigger: str, index: int, step: dict[str, Any], test: bool) -> dict[str, Any] | None:
         """
         Ein Ton im Alarm beginnt nebenher (1.87.0, Code-Review H3): im Lauf ablegen, bis wann er spielt ("bis zum Deaktivieren" ohne Ende), und in
-        diesem Prozess merken. Nach einem Neustart mitten im Alarm spielt er den Rest (_resume_endless); bis 1.86.x blieb er still.
+        diesem Prozess merken. Nach einem Neustart mitten im Alarm spielt er den Rest (_resume_tones); bis 1.86.x blieb er still.
 
         Gibt den Schritt zurück, der jetzt zu spielen ist. Steht der Ablauf nach einem Neuladen oder Neustart wieder an diesem Ton (er war der
         gespeicherte Schritt und hat schon begonnen: sein Vermerk steht im Lauf), spielt er nur den Rest seiner Dauer, None wenn sie um ist
