@@ -143,6 +143,27 @@ async def test_an_administrator_always_gets_the_plan_and_only_what_the_card_draw
         assert secret not in text, secret
 
 
+async def test_the_3d_model_reaches_the_card_only_as_far_as_it_needs_it(hass: HomeAssistant, hass_ws_client, hass_read_only_access_token) -> None:
+    """
+    Review SEC-20: die Karte zeichnet nur 2D; vom 3D-Modell braucht sie, was die Kennung einer gemerkten Ansicht bildet (plan.js viewSig). Verknüpfungen
+    mit längst entfernten Sensoren, Korrekturen und Möbel gehen nie an einen Benutzer ohne Administratorrechte. Gespeichert bleibt alles.
+    """
+    entry = await setup_alarm(hass, **{CONF_PLAN_CARD: True})
+    await _plan(hass, entry, image=True)
+    registry = hass.data[DATA_PLANS]
+    needed = {"on": True, "std": "2d", "cam": {"a": 10, "t": 40, "z": 1000}}
+    floors = [dict(f) for f in registry.floors_of(entry.entry_id)]
+    floors[0]["model"] = {**needed, "links": [[STRANGER, 100, 100]], "scale": [0, 0, 500, 0, 600], "ops": [[100, 100, 200, 200, "bed"]]}
+    await registry.async_save(entry.entry_id, floors, registry.rev_of(entry.entry_id))
+    stored = json.dumps(registry.systems)
+    got = (await _view(await hass_ws_client(hass, hass_read_only_access_token)))["result"]["floors"][0]
+    assert got["model"] == needed and STRANGER not in json.dumps(got)
+    saved = registry.floors_of(entry.entry_id)[0]
+    assert {k: v for k, v in got.items() if k != "model"} == {k: v for k, v in saved.items() if k != "model"}
+    assert json.dumps(registry.systems) == stored and saved["model"]["links"] == [[STRANGER, 100, 100]]
+    assert registry.payload()["systems"][entry.entry_id]["floors"][0]["model"]["links"], "das Panel bekommt das ganze Modell"
+
+
 async def test_the_accent_is_only_ever_a_known_key(hass: HomeAssistant, hass_ws_client) -> None:
     """Ein Wert in den Optionen, den es nicht (mehr) gibt, käme sonst als Farbe in die Karte."""
     await setup_alarm(hass, accent="red; background: url(x)")

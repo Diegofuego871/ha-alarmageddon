@@ -1090,6 +1090,16 @@ def only_sensors(floors: list[dict[str, Any]], keep: set[str]) -> list[dict[str,
     return out
 
 
+# Vom 3D-Modell braucht die Dashboard-Karte (nur 2D) allein, was die Kennung einer gemerkten Ansicht bildet (panel/plan.js viewSig)
+_CARD_MODEL = ("on", "std", "cam")
+
+
+def _card_floor(floor: dict[str, Any]) -> dict[str, Any]:
+    """Ein Stockwerk für die Dashboard-Karte (Review SEC-20): ohne Verknüpfungen, Korrekturen und Möbel des 3D-Modells. Der Plan bleibt unberührt."""
+    model = floor.get("model")
+    return {**floor, "model": {key: model[key] for key in _CARD_MODEL if key in model}} if model else floor
+
+
 def _empty() -> dict[str, Any]:
     return {"rev": 0, "floors": []}
 
@@ -1327,14 +1337,14 @@ class Plans:
     def view(self, entry_id: str) -> dict[str, Any]:
         """
         Der Plan einer Anlage für die Dashboard-Karte: nur ihre Stockwerke und die Bilder, die sie nennen (Masse und Adresse). Nie die Pläne anderer
-        Anlagen, nie Bereiche, Grenzen oder Dateinamen. Ob der Aufrufer ihn sehen darf, entscheidet der Befehl (`ws_plan_view`).
+        Anlagen, nie Bereiche, Grenzen oder Dateinamen, vom 3D-Modell nur _CARD_MODEL. Ob der Aufrufer ihn sehen darf, entscheidet der Befehl (`ws_plan_view`).
         """
         item = self.systems.get(entry_id, _empty())
         used = {f["image"] for f in item["floors"] if f["image"]}
         return {
             "tag": self.tag,
             "rev": item["rev"],
-            "floors": item["floors"],
+            "floors": [_card_floor(floor) for floor in item["floors"]],
             "images": {key: {"w": image["w"], "h": image["h"], "url": f"{PLAN_IMAGES_URL}/{key}"} for key, image in self.images.items() if key in used},
         }
 

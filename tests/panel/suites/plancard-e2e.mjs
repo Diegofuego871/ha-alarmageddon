@@ -229,6 +229,30 @@ for (const lang of ["de", "en"]) {
       await s.ctx.close();
     }
 
+    // ----- Stockwerk mit 3D-Modell (Review SEC-20): die Karte bekommt davon nur, was sie braucht, und eine gemerkte Ansicht bleibt gültig -----
+    {
+      const s = await open("&admin=0&plancard=1");
+      await s.waitFor(drawn);
+      const base = "|2d|10,40,1000"; // plan.js viewSig: Darstellung und Blickwinkel des Modells
+      await s.page.evaluate(([key, b]) => {
+        localStorage.setItem(key, JSON.stringify({ fl_aaaaaaaa0002: { z: 1.5, x: -0.2, y: -0.2, b } }));
+        const f = window.__sampleFloors();
+        f[1].model = { on: true, std: "2d", cam: { a: 10, t: 40, z: 1000 }, links: [["binary_sensor.weg", 100, 100]], scale: [0, 0, 500, 0, 600] };
+        window.__setPlans(f);
+      }, [PREF, base]);
+      // Neue Karte auf derselben Seite: sie liest die gemerkte Ansicht beim ersten Laden
+      await s.page.evaluate(() => { const c = document.querySelector("alarmageddon-plan-card"); const n = document.createElement("alarmageddon-plan-card"); n.setConfig(c._config); n.hass = c._hass; c.replaceWith(n); });
+      await s.waitFor(drawn);
+      await s.ev("const b=[...r.querySelectorAll('[data-pv=\"floor\"]')].find((x) => x.dataset.id === 'fl_aaaaaaaa0002'); if (!b.classList.contains('on')) b.click(); return 1");
+      await s.waitFor("return r.querySelector('.ag-pl-strip [data-pv=\"floor\"].on')?.dataset.id === 'fl_aaaaaaaa0002'");
+      const model = await s.ev("return c._view.floors[1].model");
+      check(`${tag}: 3D-Modell: die Karte bekommt nur Schalter, Darstellung und Blickwinkel, nie Verknüpfungen oder Korrekturen`, J(model) === J({ on: true, std: "2d", cam: { a: 10, t: 40, z: 1000 } }), J(model));
+      const seen = await viewOf(s);
+      check(`${tag}: 3D-Modell: eine auf diesem Gerät gemerkte Ansicht gilt weiter`, Math.abs(seen.z - 1.5) < 0.02, J(seen));
+      check(`${tag}: 3D-Modell: keine Fehler in der Konsole`, s.errors.length === 0, s.errors.join(" | "));
+      await s.ctx.close();
+    }
+
     // ----- Nachladen und Verbindung: ein Fehler ersetzt nie, was schon geladen ist; ein geänderter Plan erscheint -----
     {
       const s = await open("&admin=0&plancard=1");

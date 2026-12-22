@@ -3114,6 +3114,8 @@ MUTATIONS = [
      "    if len(milliseconds) > 20:\n", "    if False:\n", "tests/test_sound_loop.py -k very_long_number"),
     ("Review PERF-12: die gebauten Tondateien bleiben bis zum Neustart im Arbeitsspeicher", "sound_loop.py",
      "    _forget_later(hass)\n    return web.Response(", "    return web.Response(", "tests/test_sound_loop.py -k leave_the_memory"),
+    ("Review SEC-20: die Dashboard-Karte bekommt das ganze 3D-Modell samt Verknüpfungen entfernter Sensoren", "plans.py",
+     '"floors": [_card_floor(floor) for floor in item["floors"]],', '"floors": item["floors"],', "tests/test_plan_card.py -k only_as_far_as"),
 ]
 
 

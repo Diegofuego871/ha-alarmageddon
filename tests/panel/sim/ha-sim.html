@@ -591,7 +591,8 @@
       return { ok: true, targets };
     }
     // Dashboard-Karte "Plan" (1.151.0) wie der Server (ws_plan_view): Administratoren immer, andere Benutzer nur mit dem Schalter der Anlage;
-    // sonst und für jede unbekannte Entität dieselbe Antwort. Nur der Plan dieser Anlage und was die Karte zum Zeichnen braucht.
+    // sonst und für jede unbekannte Entität dieselbe Antwort. Nur der Plan dieser Anlage und was die Karte zum Zeichnen braucht; vom 3D-Modell
+    // nur Schalter, Darstellung und Blickwinkel (plans._CARD_MODEL).
     if (msg.type === "alarmageddon/plan_view") {
       if (window.__planViewFail) { const f = window.__planViewFail; if (!f.keep) window.__planViewFail = null; throw f.error; }
       const sys = window.__systems.find((x) => x.entity_id === msg.entity_id);
@@ -606,7 +607,8 @@
         const alias = (window.__aliases || {})[id];
         sensors[id] = { name: alias && window.__useAliases !== false ? alias : SENSORS[id].name, device_class: SENSORS[id].device_class || null, unit: SENSORS[id].unit || null, battery: SENSORS[id].battery || null };
       }
-      return JSON.parse(JSON.stringify({ name: sys.title, accent: sys.accent || "ha", shared: sys.plan_card === true, tag: PLAN_TAG, rev: P.rev, floors: P.floors,
+      return JSON.parse(JSON.stringify({ name: sys.title, accent: sys.accent || "ha", shared: sys.plan_card === true, tag: PLAN_TAG, rev: P.rev,
+        floors: P.floors.map((f) => (f.model ? { ...f, model: { on: f.model.on, std: f.model.std, cam: f.model.cam } } : f)),
         images: Object.fromEntries(Object.entries(PL.images).filter(([id]) => usedHere.has(id)).map(([id, i]) => [id, { w: i.w, h: i.h, url: `/api/alarmageddon/plan_images/${id}` }])),
         sensors, battery_threshold: window.__notify.battery_threshold, battery_levels: window.__batteryLevels || {} }));
     }
