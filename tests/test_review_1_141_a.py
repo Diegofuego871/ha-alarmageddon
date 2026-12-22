@@ -296,6 +296,40 @@ async def test_arming_the_same_mode_when_armed_is_ignored(hass: HomeAssistant) -
     assert ctl.state_since == since and len(entry.runtime_data.events.events) == events and len(calls) == done
 
 
+@pytest.mark.parametrize("delay", [DELAY, 0], ids=["Ausgangsverzögerung", "sofort scharf"])
+async def test_arming_the_same_mode_twice_at_once_with_a_code_counts_once(hass: HomeAssistant, freezer, monkeypatch, delay: int) -> None:
+    """Doppeltipp mit Code (Review LOG-13): beide Befehle warten auf die Code-Prüfung, der zweite beginnt die Ausgangsverzögerung nie neu."""
+    code_hash, salt = hash_code("1357")
+    entry = await setup_alarm(hass, codes=[{"id": "a", "name": "Anna", "user_id": None, "hash": code_hash, "salt": salt}], code_arm_required=True, exit_delay_away=delay)
+    ctl = entry.runtime_data.controller
+    changes: list[str] = []
+    ctl.add_listener(lambda: changes.append(str(ctl.state)))
+    check, gates = ctl._async_check_code_now, [asyncio.Event(), asyncio.Event()]
+    waiting = iter(gates)
+
+    async def slow(code: str | None) -> str | None:
+        await next(waiting).wait()
+        return await check(code)
+
+    with monkeypatch.context() as patched:
+        patched.setattr(ctl, "_async_check_code_now", slow)
+        first, second = (asyncio.create_task(ctl.async_arm("away", "1357")) for _ in range(2))
+        await asyncio.sleep(0)
+        gates[0].set()
+        await first
+        deadline = ctl.deadline
+        assert (deadline is not None) is (delay > 0)
+        freezer.tick(5)
+        gates[1].set()
+        await second
+    assert ctl.deadline == deadline and changes == [AlarmControlPanelState.ARMING if delay else AlarmControlPanelState.ARMED_AWAY]
+    # Ein falscher Code wird weiter abgelehnt, ein anderer Modus weiter gewechselt
+    with pytest.raises(ServiceValidationError):
+        await ctl.async_arm("home", "0000")
+    await ctl.async_arm("home", "1357")
+    assert ctl.mode == "home"
+
+
 async def test_another_mode_still_changes(hass: HomeAssistant) -> None:
     await setup_alarm(hass, exit_delay_home=0, exit_delay_away=0)
     await call(hass, "alarm_arm_home")

@@ -3092,6 +3092,9 @@ MUTATIONS = [
     ("Review LOG-05: ein Test nach \"Alarmton stumm\" lässt sein Gerät dem Alarm, statt es zurückzustellen", "workflow.py",
      '        if self._run is not None and self._run.get("test") and self._ctl.state != AlarmControlPanelState.TRIGGERED:\n',
      '        if self._run is not None and self._run.get("test"):\n', "tests/test_review_2_39.py -k after_silencing"),
+    ("Review LOG-13: zwei gleichzeitige Befehle mit Code beginnen die Ausgangsverzögerung neu", "controller.py",
+     "            if self.mode == mode and self.state in (AlarmControlPanelState.ARMING, ARMED_STATE[mode]):\n", "            if False:\n",
+     "tests/test_review_1_141_a.py -k twice_at_once"),
 ]
 
 

@@ -1189,6 +1189,9 @@ class AlarmController:
             self._check_running()
             # Die Code-Prüfung läuft im Executor: löst währenddessen ein Sensor aus, darf das Scharfschalten die laufende
             # Eingangsverzögerung oder den Alarm nicht still beenden (Sicherheitsregel: im Zweifel alarmieren)
+            # Ein gleicher Befehl war schneller (Doppeltipp, Review LOG-13): ignorieren wie oben, die Ausgangsverzögerung beginnt nie neu
+            if self.mode == mode and self.state in (AlarmControlPanelState.ARMING, ARMED_STATE[mode]):
+                return
             if self.state in (AlarmControlPanelState.PENDING, AlarmControlPanelState.TRIGGERED):
                 raise _error("disarm_first")
         # Offen und nicht erlaubt: verhindert das Scharfschalten (mit "Trotzdem scharf schalten" bis zum Deaktivieren übergangen). Nicht erreichbar
