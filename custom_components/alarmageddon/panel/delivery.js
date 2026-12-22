@@ -284,11 +284,7 @@ export class DeliveryView extends SensorView {
     }
     const step = hours <= 3 ? HOUR / 12 : hours <= 12 ? HOUR / 4 : hours <= 24 ? HOUR / 2 : hours <= 168 ? HOUR : hours <= 720 ? 6 * HOUR : 7 * DAY;
     let last = end;
-    if (step >= DAY && hours < 4320) {
-      const mid = new Date(end);
-      mid.setHours(24, 0, 0, 0);
-      last = mid.getTime(); // Tage enden um Mitternacht, der letzte ist der heutige
-    } else if (step < DAY) last = Math.ceil(end / step) * step;
+    if (step < DAY) last = Math.ceil(end / step) * step;
     const n = Math.round((hours * HOUR) / step);
     return Array.from({ length: n }, (_v, i) => [last - (n - i) * step, last - (n - i - 1) * step]);
   }
