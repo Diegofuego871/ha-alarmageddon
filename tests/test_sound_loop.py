@@ -92,6 +92,16 @@ async def test_speakers_fetch_the_file_without_login(hass: HomeAssistant, hass_c
     assert len(hass.data[sound_loop.DATA_LOOP_CACHE]) == sound_loop.CACHE_ENTRIES
 
 
+async def test_a_very_long_number_is_not_found_and_never_a_server_error(hass: HomeAssistant, hass_client_no_auth, caplog) -> None:
+    """Review SEC-08: Python wandelt über 4300 Ziffern nicht um; die Adresse ohne Anmeldung antwortete mit 500 und einem Traceback im Log."""
+    await setup_alarm(hass)
+    client = await hass_client_no_auth()
+    for digits in ("9" * 5000, "0" * 5000 + "1"):
+        assert (await client.get(f"{sound_loop.LOOP_URL_PATH}/{digits}/siren.wav")).status == 404
+    assert "Error handling request" not in caplog.text
+    assert (await client.get(f"{sound_loop.LOOP_URL_PATH}/{sound_loop.LOOP_MAX_SECONDS * 1000}/siren.wav")).status == 200
+
+
 def test_the_longest_piece_stays_small() -> None:
     """Drei Minuten am Stück sind rund 8 MB: so viel hält Home Assistant je Abfrage kurz im Speicher, nicht mehr."""
     assert sound_loop.LOOP_MAX_SECONDS * RATE * 2 < 9_000_000 and all(seconds <= 4 for seconds in SOUNDS.values())

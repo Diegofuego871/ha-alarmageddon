@@ -3110,6 +3110,8 @@ MUTATIONS = [
      '_redact_data(v) if k == "data" else _redact(v)', "_redact(v)", "tests/test_review_1_87.py -k harmless_values"),
     ("Review SEC-03: die Diagnose zeigt den Zusatz von \"HealthCheck melden\"", "diagnostics.py",
      'TO_REDACT |= {"suffix"}\n', "", "tests/test_review_1_87.py -k harmless_values"),
+    ("Review SEC-08: eine sehr lange Ziffernfolge in der offenen Adresse der Töne ergibt einen Serverfehler", "sound_loop.py",
+     "    if len(milliseconds) > 20:\n", "    if False:\n", "tests/test_sound_loop.py -k very_long_number"),
 ]
 
 

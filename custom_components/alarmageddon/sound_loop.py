@@ -118,6 +118,9 @@ def loop_url(hass: HomeAssistant, base: str, name: str, seconds: float, fallback
 
 async def _serve(hass: HomeAssistant, name: str, milliseconds: str, custom: Path | None) -> web.Response:
     """Die Datei bauen oder aus dem Speicher nehmen. Mehrere Lautsprecher holen dieselbe Datei: die letzten bleiben kurz im Speicher."""
+    # Erst die Länge (Review SEC-08): bei mehr als 4300 Ziffern wirft int(), die Adresse ohne Anmeldung antwortete mit 500 und einem Traceback im Log
+    if len(milliseconds) > 20:
+        return web.Response(status=404)
     # Nur ASCII-Ziffern (Review 2026-12-14): isdigit() lässt auch "²" durch, int() wirft dann, die Adresse ohne Anmeldung antwortete mit 500
     if not (milliseconds.isascii() and milliseconds.isdigit()) or not 0 < int(milliseconds) <= LOOP_MAX_SECONDS * 1000:
         return web.Response(status=404)
