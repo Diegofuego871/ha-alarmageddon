@@ -5,7 +5,7 @@
 
 const V = new URL(import.meta.url).search;
 // Zugleich laden wie das Panel (Review PERF-20): nacheinander wartete jedes Modul eine ganze Anfrage auf das vorige
-const [{ pickLang, translate }, { CSS }, { ic, esc, txt, MODE_ICON, MODE_KEY, ARMED, GONE }, { installSeg }] = await Promise.all(
+const [{ pickLang, translate }, { CSS }, { ic, esc, txt, MODE_ICON, MODE_KEY, ARMED, GONE, relFormat }, { installSeg }] = await Promise.all(
   ["strings", "styles", "common", "seg"].map((name) => import(`./${name}.js${V}`)),
 );
 
@@ -440,7 +440,7 @@ class AlarmageddonStatusCard extends AlarmageddonCardBase {
   _ago(iso) {
     const ms = Date.now() - new Date(iso).getTime();
     if (!Number.isFinite(ms)) return "";
-    const rtf = new Intl.RelativeTimeFormat(this._hass?.locale?.language || this._lang, { numeric: "auto", style: "short" });
+    const rtf = relFormat(this._hass?.locale?.language || this._lang);
     const min = Math.round(ms / 60000);
     if (min < 60) return rtf.format(-Math.max(min, 0), "minute");
     const hours = Math.round(min / 60);

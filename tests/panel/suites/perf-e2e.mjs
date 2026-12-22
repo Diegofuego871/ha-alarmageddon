@@ -8,6 +8,15 @@
 // Mit ?realhass=1: hass kommt wie im echten Home Assistant nur über panel.html.
 import { check, done, launch, open } from "../lib.mjs";
 
+// Review PERF-15: ein gemeinsamer Formatierer für "vor 5 Minuten" je Sprache statt eines neuen je Zeile, mit genau demselben Text
+{
+  const { relFormat } = await import(new URL("../../../custom_components/alarmageddon/panel/common.js", import.meta.url).href);
+  const cases = [["minute", 0], ["minute", -1], ["minute", -45], ["hour", -1], ["hour", -23], ["day", -1], ["day", -2], ["day", -40]];
+  const langs = ["de", "de-CH", "en", "en-GB"];
+  const diff = langs.flatMap((l) => cases.filter(([u, n]) => relFormat(l).format(n, u) !== new Intl.RelativeTimeFormat(l, { numeric: "auto", style: "short" }).format(n, u)).map((c) => [l, ...c]));
+  check("Zeitangaben: der gemeinsame Formatierer schreibt in jeder Sprache dasselbe wie ein neuer und entsteht je Sprache nur einmal", diff.length === 0 && langs.every((l) => relFormat(l) === relFormat(l)) && relFormat("de") !== relFormat("en"), JSON.stringify(diff));
+}
+
 const browser = await launch();
 for (const mobile of [false, true]) {
   const tag = mobile ? "Handy" : "Desktop";

@@ -801,5 +801,12 @@ export function askHtml(icon, title, text, buttons, { danger = false, note = "",
     + `<div class="ag-cf-btns ${stack ? "stack" : ""}">${buttons}</div></div>`;
 }
 
+// Formatierer für "vor 5 Minuten", je Sprache einmal (Review PERF-15): ihn zu erzeugen kostet ein Vielfaches des Formatierens; er hängt nicht an der Zeitzone
+const REL = new Map();
+export function relFormat(locale) {
+  if (!REL.has(locale)) REL.set(locale, new Intl.RelativeTimeFormat(locale, { numeric: "auto", style: "short" }));
+  return REL.get(locale);
+}
+
 export const dangerTitle = (icon, text) => `<h3 class="ag-ttl ag-ttl-danger"><span class="ag-oav ag-ttl-av ag-oav-danger" aria-hidden="true">${ic(icon, 24)}</span><span>${esc(text)}</span></h3>`;
 export const chapter = (title, body, hint = "", extra = "") => `<section class="ag-chap ${extra}"><h3 class="ag-chap-t">${esc(title)}</h3>${hint ? `<p class="ag-chap-h">${esc(hint)}</p>` : ""}${body}</section>`;
