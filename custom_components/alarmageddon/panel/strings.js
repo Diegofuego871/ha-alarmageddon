@@ -3,7 +3,6 @@
 
 export const STRINGS = {
   en: {
-    title: "Alarmageddon",
     tabOverview: "Overview",
     haMenu: "Show the sidebar of Home Assistant",
     tabOverviewShort: "Overview",
@@ -337,7 +336,6 @@ export const STRINGS = {
     optConfirmShort: "2nd sensor",
     optEntryHint: "Triggers only after the entry delay, so there is time to disarm.",
     optEntryShort: "entry",
-    zones: "Zones",
     behaviour: "Behaviour",
     optOnlyMode: "Armed in {mode}: only {mode} counts",
     optOnlyModeOn: "If this sensor triggers while the alarm system is armed in {mode}, only the settings and actions of {mode} apply. \"Always active\" applies when disarmed and in modes that do not contain this sensor.",
@@ -363,7 +361,6 @@ export const STRINGS = {
     senDelayHint: "Time to disarm after this sensor triggers. Without an own value, the entry delay of the system applies.",
     originSystem: "Same as the system: {n}",
     resetToSystem: "back to the system value",
-    details: "Details",
     presets: "Defaults",
     presetsTitle: "Defaults per sensor type",
     presetsText: "Apply to all sensors of this type in all alarm systems, unless a sensor has its own value.",
@@ -1886,7 +1883,6 @@ export const STRINGS = {
     ntBatteryChecksUnit: "checks",
     ntBatteryChecksHint: "Maintenance checks every 15 minutes. The message goes out only when the battery is below the threshold that many times in a row; a value above it starts again. This keeps a single wrong value of a device from sending a message.",
     ntOfflineAfter: "Unreachable after",
-    minutes: "min",
     ntInvalid: "Check the numbers: battery threshold 5 to 50 %, 1 to 10 checks, unreachable after 5 to 1440 minutes, 1 to 10 failed attempts.",
     ntDisarmAction: "Action \"Disarm\"",
     ntDisarmActionHint: "Button under the message: disarms the alarm system and ends the alarm. iOS asks for Face ID or the passcode first, Android does not.",
@@ -3360,7 +3356,6 @@ export const STRINGS = {
     plRestoreLine: "Floor plan · floors: {floors} · sensors: {marks} · areas and zones: {rooms}",
   },
   de: {
-    title: "Alarmageddon",
     tabOverview: "Übersicht",
     haMenu: "Seitenleiste von Home Assistant anzeigen",
     tabOverviewShort: "Übersicht",
@@ -3694,7 +3689,6 @@ export const STRINGS = {
     optConfirmShort: "2. Sensor",
     optEntryHint: "Löst erst nach der Eingangsverzögerung aus, damit du Zeit zum Deaktivieren hast.",
     optEntryShort: "Eingang",
-    zones: "Zonen",
     behaviour: "Verhalten",
     optOnlyMode: "Scharf in {mode}: nur {mode} zählt",
     optOnlyModeOn: "Löst dieser Sensor aus, während die Anlage in {mode} scharf ist, gelten nur die Einstellungen und Aktionen von {mode}. \"Immer aktiv\" gilt bei deaktivierter Anlage und in Modi ohne diesen Sensor.",
@@ -3720,7 +3714,6 @@ export const STRINGS = {
     senDelayHint: "Zeit zum Deaktivieren, nachdem dieser Sensor auslöst. Ohne eigenen Wert gilt die Eingangsverzögerung der Anlage.",
     originSystem: "Wie die Anlage: {n}",
     resetToSystem: "zurück zum Wert der Anlage",
-    details: "Details",
     presets: "Voreinstellungen",
     presetsTitle: "Voreinstellungen je Sensorart",
     presetsText: "Gelten für alle Sensoren dieser Art in allen Anlagen, solange ein Sensor keinen eigenen Wert hat.",
@@ -5239,7 +5232,6 @@ export const STRINGS = {
     ntBatteryChecksUnit: "Prüfungen",
     ntBatteryChecksHint: "Die Wartung prüft alle 15 Minuten. Die Meldung geht erst hinaus, wenn die Batterie so oft hintereinander unter der Schwelle liegt; ein Wert darüber beginnt neu. So löst ein einzelner falscher Wert eines Geräts keine Meldung aus.",
     ntOfflineAfter: "Nicht erreichbar nach",
-    minutes: "Min.",
     ntInvalid: "Zahlen prüfen: Batterieschwelle 5 bis 50 %, 1 bis 10 Prüfungen, nicht erreichbar nach 5 bis 1440 Minuten, 1 bis 10 Fehlversuche.",
     ntDisarmAction: "Aktion \"Deaktivieren\"",
     ntDisarmActionHint: "Knopf unter der Meldung: deaktiviert die Alarmanlage und beendet den Alarm. iOS fragt vorher nach Face ID oder Code, Android nicht.",

@@ -1699,7 +1699,6 @@ button.ag-sv-tag.alarm { background: var(--ag-error-soft); color: var(--ag-error
 .ag-copy.fail { color: var(--ag-error); }
 .ag-sv-copy { margin: -4px -6px -4px -6px; }
 .ag-sv-chips { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
-.ag-sv-config { align-self: flex-start; margin-top: 8px; }
 /* Kapitel "Sensor-Konfiguration" und "Wartungsmeldungen" in der Sensoransicht (2.33.0): ein breiter Knopf mit Symbol, Text und Pfeil, darunter eine Karte mit zwei Schaltern */
 .ag-sv-device .ag-label { margin-top: 10px; }
 .ag-sv-cfgbtn { display: flex; align-items: center; gap: 14px; width: 100%; padding: 12px 16px 12px 12px; border-radius: 16px; border: 1px solid var(--ag-divider); background: var(--ag-card); color: var(--ag-text); font: inherit; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; }
