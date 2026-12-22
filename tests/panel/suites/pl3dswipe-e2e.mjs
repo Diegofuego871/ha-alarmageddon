@@ -97,6 +97,25 @@ for (const mobile of [true, false]) {
     check(`${tag}: gewähltes in 2D: keine Fehler der Seite`, b.errors.length === 0, b.errors.join(" | "));
     await b.ctx.close();
   }
+  // Review PERF-26: ein Messwert steht als Text über dem Plan, nie im Standbild. Sein neuer Wert zeichnet den Nachbarn nicht neu, eine Tür schon
+  if (!mobile) {
+    const v = await open(browser, { query: "&plan=sample&plan3d=1&plan3dboth=1&planmeasure=1&monitor=1", size: { width: 1400, height: 950 } });
+    const VALUE = "sensor.kuehlschrank_temperatur";
+    await v.tap('[data-list-layout="plan"]');
+    await v.ev(`const p=r.host.plan; const [eg, ga]=[p.floors[1], p.floors[2]]; const m=eg.marks.find((x) => x.e === ${J(VALUE)}); eg.marks=eg.marks.filter((x) => x !== m); ga.marks.push({ ...m, x: 300, y: 300 }); p.pickFloor(eg.id); r.host._renderList(); return 1`);
+    const there = await v.waitFor("return !!r.host.plan._snaps.get('fl_aaaaaaaa0003')", 20000);
+    await v.page.waitForTimeout(1500);
+    await v.ev("window.__shots = 0; const cv=r.host.plan.scene.canvas; const own=cv.toDataURL; cv.toDataURL=function (...a) { window.__shots += 1; return own.apply(this, a); }; return 1");
+    const key = await v.ev("return r.host.plan._snaps.get('fl_aaaaaaaa0003').key");
+    await v.page.evaluate((e) => window.__setState(e, "7.7", { device_class: "temperature", unit_of_measurement: "°C" }), VALUE);
+    await v.page.waitForTimeout(3500);
+    const measured = await v.ev("return { shots: window.__shots, key: r.host.plan._snaps.get('fl_aaaaaaaa0003').key }");
+    check(`${tag}: ein neuer Messwert auf dem Nachbarstockwerk zeichnet dessen Standbild nicht neu`, there && measured.shots === 0 && measured.key === key, J({ there, shots: measured.shots, same: measured.key === key }));
+    await v.ev("const g=r.host.plan.floors[2].marks.find((m) => m.e.startsWith('binary_sensor.')).e; window.parent.__setState(g, r.host._state(g)?.state === 'on' ? 'off' : 'on', { device_class: 'garage_door' }); return 1");
+    check(`${tag}: das Garagentor zeichnet es weiter neu`, await v.waitFor("return window.__shots > 0", 6000));
+    check(`${tag}: Messwert im Nachbarstockwerk: keine Fehler der Seite`, v.errors.length === 0, v.errors.join(" | "));
+    await v.ctx.close();
+  }
   const s = await open(browser, mobile ? { mobile: true, query: "&plan=sample&plan3d=1" } : { query: "&plan=sample&plan3d=1", size: { width: 1400, height: 950 } });
   await s.tap('[data-list-layout="plan"]');
   await s.ev("const p=r.host.plan; p.pickFloor(p.floors.find((f) => f.model?.on).id); r.host._renderList(); return 1");

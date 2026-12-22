@@ -1940,11 +1940,11 @@ export class PlanUi {
   }
 
   // Merkmal eines Standbilds: was sein Aussehen bestimmt, auch der Zustand der Sensoren und Zonen (offene Tür, Bewegung, Alarm); ein anderes
-  // Merkmal zeichnet im nächsten Leerlauf neu
+  // Merkmal zeichnet im nächsten Leerlauf neu. Der Wert eines Messwerts zählt nicht (Review PERF-26): er steht als Text über dem Plan, nie im Bild
   _snapKey(f, model = this._model3d) {
     const dark = Boolean(this.host.list.view.plan.dark && this.host.hasAttribute?.("dark"));
     const live = model
-      ? [(f.marks || []).map((mk) => [mk.e, mk.x, mk.y, this.host._state(mk.e)?.state ?? null, model.state?.get(mk.e)?.kind || "", model.state?.get(mk.e)?.glow || null]), (f.rooms || []).map((r) => [r.pts, model.roomKind(r) || ""])]
+      ? [(f.marks || []).map((mk) => [mk.e, mk.x, mk.y, PlanUi.isMeasure(mk.e) ? null : (this.host._state(mk.e)?.state ?? null), model.state?.get(mk.e)?.kind || "", model.state?.get(mk.e)?.glow || null]), (f.rooms || []).map((r) => [r.pts, model.roomKind(r) || ""])]
       : null;
     return JSON.stringify([f.image, f.h, f.tf || null, f.crop || null, f.model, this.cam(f, true), this.walls3d, this.see3d, dark, this.host.list.view.plan.rooms, live]);
   }
