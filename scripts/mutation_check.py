@@ -3075,6 +3075,14 @@ MUTATIONS = [
     ("SVC-6: der Test nur eines Handys gilt als bearbeitete Prüfzeit der Gruppe (die übrigen Handys bleiben ungeprüft)", "delivery.py",
      "            if only is None:\n                group[\"done_slot\"] = group[\"last_run\"]", "            if True:\n                group[\"done_slot\"] = group[\"last_run\"]",
      "tests/test_delivery.py -k never_counts_as_the_scheduled"),
+    # Code-Review 2026-12-22 (Stand 2.39.0), tests/test_review_2_39.py
+    ("Review LOG-02: der Dienst einer Empfängergruppe steht erst am Ende des Ladens (Alarmmeldung beim Start verloren)", "__init__.py",
+     "    if groups is not None:\n        groups.async_sync()\n", "    if groups is not None:\n        entry.async_on_state_change(groups.async_sync)\n",
+     "tests/test_review_2_39.py -k ran_out_during_the_restart"),
+    ("Review LOG-02: der Dienst einer Empfängergruppe endet beim Neuladen vor der Empfangsprüfung (Alarmmeldung verloren)", "__init__.py",
+     '        await _isolated(entry, async_stop_delivery(hass), "stopping the delivery check")\n',
+     '        async_stop_recipient_groups(hass)\n        await _isolated(entry, async_stop_delivery(hass), "stopping the delivery check")\n',
+     "tests/test_review_2_39.py -k only_system_reloads"),
 ]
 
 

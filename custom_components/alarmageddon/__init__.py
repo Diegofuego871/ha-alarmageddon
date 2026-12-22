@@ -312,6 +312,12 @@ async def async_setup_entry(hass: HomeAssistant, entry: AlarmageddonConfigEntry)
     entry.runtime_data = RuntimeData(controller, events, str(integration.version) if integration.version else None, notifier, workflow, recorder)
     _remove_unused_zones(hass, entry, controller)
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    # Empfängergruppen (1.100.0): eigene Dienste notify.<name>, für alle Anlagen einmal; Zusatz, ein Fehler hält die Anlage nie auf.
+    # Vor dem Start des Automaten (Review LOG-02): eine Verzögerung, die während des Neustarts abgelaufen ist, und ein Sensor, der beim Laden öffnet,
+    # lösen gleich danach aus; ohne den Dienst ginge die Alarmmeldung an eine Gruppe verloren
+    groups = await _isolated(entry, async_get_recipient_groups(hass, settings), "loading the recipient groups", "recipient_groups", hass)
+    if groups is not None:
+        groups.async_sync()
     # Erst nach dem Wiederherstellen des Zustands (in der Entität) auf Sensoren hören und protokollieren. Jedes Teil wird sofort
     # zum Abmelden vorgemerkt: scheitert ein späteres, bleibt nichts hängen, das weiter auf Sensoren hört.
     controller.async_start()
@@ -372,10 +378,6 @@ async def async_setup_entry(hass: HomeAssistant, entry: AlarmageddonConfigEntry)
             healthcheck.async_start()
         except Exception:  # noqa: BLE001 - die Lebenszeichen sind Zusatz
             _LOGGER.exception("%s: starting the health check failed; the alarm system runs without it", entry.title)
-    # Empfängergruppen (1.100.0): eigene Dienste notify.<name>, für alle Anlagen einmal; Zusatz, ein Fehler hält die Anlage nie auf
-    groups = await _isolated(entry, async_get_recipient_groups(hass, settings), "loading the recipient groups", "recipient_groups", hass)
-    if groups is not None:
-        groups.async_sync()
     # Empfangsprüfung (1.102.0): prüft je Gruppe, ob Meldungen ankommen; Zusatz, ein Fehler hält die Anlage nie auf
     delivery = await _isolated(entry, async_get_delivery(hass, settings), "loading the delivery check", "delivery", hass)
     if delivery is not None:
@@ -429,10 +431,11 @@ async def async_unload_entry(hass: HomeAssistant, entry: AlarmageddonConfigEntry
             cancel_cleanup()
         await _isolated(entry, async_stop_maintenance(hass), "stopping the maintenance check")
         await _isolated(entry, async_stop_healthcheck(hass), "stopping the health check")
-        async_stop_recipient_groups(hass)
         await _isolated(entry, async_stop_delivery(hass), "stopping the delivery check")
         await _isolated(entry, async_stop_selftest(hass), "stopping the self-test")
         async_stop_auto_backup(hass)
+        # Zuletzt, ohne ein Warten danach (Review LOG-02): löst beim Neuladen noch ein Sensor aus, findet die Alarmmeldung den Dienst der Gruppe
+        async_stop_recipient_groups(hass)
     return True
 
 
