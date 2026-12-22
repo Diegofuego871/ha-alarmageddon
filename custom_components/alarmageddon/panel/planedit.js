@@ -2295,6 +2295,7 @@ export class PlanEditUi {
       // Zwischenspeichern aus dem 3D-Fenster (2.20.0, Wunsch des Nutzers 2026-12-15): der Editor bleibt offen, der gespeicherte Stand ist die neue Grundlage
       if (stay) {
         this.baseRev = res.plans?.systems?.[this.entry]?.rev ?? this.baseRev;
+        this.conflict = false; // ein Abruf zwischen Speichern und Antwort sah die eigene neue Revision als fremde (Review LOG-56)
         this.undoStack = [];
         this.redoStack = [];
         this.render();

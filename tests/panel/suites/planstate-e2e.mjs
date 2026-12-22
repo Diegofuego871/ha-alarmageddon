@@ -37,5 +37,23 @@ const editor = async (query = "", model = null) => {
   check("Pfeiltasten: keine Fehler in der Konsole", s.errors.length === 0, s.errors.join(" | "));
   await s.ctx.close();
 }
+
+// ----- LOG-56: ein Abruf trifft ein, während das 3D-Fenster zwischenspeichert -----
+{
+  const s = await editor();
+  await s.ev("r.host.plan3dEdit.open(r.host.planEdit.floor().id); return 1");
+  await s.waitFor("return r.host.plan3dEdit.geoState() === 'ready'", 15000);
+  await s.ev(`const h = r.host, w = h.plan3dEdit, hs = h._hass, real = hs.callWS;
+    w._edit((m) => { m.ops = [...(m.ops || []), [300, 300, 400, 360, "desk"]]; });
+    // Der Server hat die neue Revision schon, die Antwort auf das Speichern ist noch unterwegs: der Abruf kommt zuerst an
+    hs.callWS = async (msg) => { const res = await real.call(hs, msg); if (msg.type !== "alarmageddon/save_plans") return res; const kept = JSON.parse(JSON.stringify(res)); await h._fetch(); return kept; };
+    return w.save().then(() => { hs.callWS = real; w._edit((m) => { m.ops = [...m.ops, [500, 300, 560, 360, "chair"]]; }); return 1; })`);
+  const after = await s.ev("return { conflict: r.host.planEdit.conflict, blocked: r.querySelector('#ag-pl3d [data-p3=save]').disabled }");
+  check("Zwischenspeichern mit einem Abruf vor der Antwort: kein falscher Konflikt, die nächste Änderung lässt sich speichern", after.conflict === false && after.blocked === false, J(after));
+  const foreign = await s.ev(`const e = r.host.planEdit, h = r.host; h.plan3dEdit.apply(); const d = JSON.parse(JSON.stringify(h._data.plans)); d.systems[e.entry].rev += 1; h._data.plans = d; e.onData(); return e.conflict`);
+  check("eine fremde Änderung danach meldet den Konflikt weiter", foreign === true);
+  check("Zwischenspeichern: keine Fehler in der Konsole", s.errors.length === 0, s.errors.join(" | "));
+  await s.ctx.close();
+}
 await browser.close();
 done();
