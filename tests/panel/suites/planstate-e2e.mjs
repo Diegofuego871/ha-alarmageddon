@@ -95,5 +95,30 @@ const floorPaints = (s, where, sel, values) => s.ev(`const [where, sel, values] 
   check("Wandhöhe: keine Fehler in der Konsole", s.errors.length === 0, s.errors.join(" | "));
   await s.ctx.close();
 }
+
+// ----- PERF-31: Höhenregler von Möbeln, gezeichneten Wänden und Markierungen im 3D-Fenster -----
+{
+  const s = await editor("", { ops: [[300, 300, 400, 330, "wardrobe", 150], [500, 300, 560, 360, "chair"]], walls: [[300, 600, 500, 600, 10, 180]] });
+  await s.ev("r.host.plan3dEdit.open(r.host.planEdit.floor().id); return 1");
+  await s.waitFor("const e = r.host.plan3dEdit; return e.geoState() === 'ready' && !!e.scene?.texSig && e._img?.complete", 15000);
+  await s.page.waitForTimeout(500);
+  const values = [1, 1.1, 1.2, 1.4, 1.6, 1.8];
+  await s.ev("const e = r.host.plan3dEdit; e.sel = { type: 'opening', i: e.model().openings.findIndex((o) => o.kind === 'wardrobe') }; e.render(); return 1");
+  const furn = await floorPaints(s, "plan3dEdit", "#ag-pl3d input[type=range][data-p3=fh-val]", values);
+  check("Höhe eines Schranks: sechs Eingaben am Regler malen den Boden höchstens einmal", furn && furn.n <= 1 && furn.stale.length === 0, J(furn));
+  await s.ev("const e = r.host.plan3dEdit; e.sel = { type: 'drawn', i: 0 }; e.render(); return 1");
+  const wall = await floorPaints(s, "plan3dEdit", "#ag-pl3d input[type=range][data-p3=h-val]", values);
+  check("Höhe einer gezeichneten Wand: ebenso", wall && wall.n <= 1 && wall.stale.length === 0, J(wall));
+  const multi = await s.ev(`const e = r.host.plan3dEdit, sc = e.scene; e.sel = { type: "multi", pieces: e.geo().pieces.map((_p, i) => i), walls: [0], openings: [], box: [0, 0, 1000, e.floor().h] };
+    let n = 0; const own = sc.setFloor; sc.setFloor = function (...a) { n += 1; return own.apply(this, a); }; for (const cm of [100, 110, 130, 160]) { e._setHeight(cm); e._drawPrev(true); }
+    const areas = (e.draft.areas || []).length; sc.setFloor = own; return { n, areas }`);
+  check("Höhe einer Markierung: ebenso", multi.n <= 1 && multi.areas > 0, J(multi));
+  // Gegenprobe: was den Grundriss ändert, malt den Boden neu
+  const moved = await s.ev(`const e = r.host.plan3dEdit, sc = e.scene; e._drawPrev(true); let n = 0; const own = sc.setFloor; sc.setFloor = function (...a) { n += 1; return own.apply(this, a); };
+    e._edit((m) => { m.ops = m.ops.map((o) => (o[4] === "wardrobe" ? [o[0] + 60, o[1], o[2] + 60, ...o.slice(3)] : o)); }); e._drawPrev(true); sc.setFloor = own; return n`);
+  check("ein verschobenes Möbel malt den Boden neu", moved >= 1, String(moved));
+  check("Höhen: keine Fehler in der Konsole", s.errors.length === 0, s.errors.join(" | "));
+  await s.ctx.close();
+}
 await browser.close();
 done();

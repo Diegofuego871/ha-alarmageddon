@@ -2603,8 +2603,11 @@ export class Plan3dEditUi {
     const im = this._img && this._img.src === url && this._img.complete && this._img.naturalWidth ? this._img : null;
     // Der Schatten im Boden hängt nur am Grundriss: Höhen, Arten und Verknüpfungen malen ihn nicht neu (der Regler der Höhe bleibt flüssig)
     // und nicht beim Ziehen eines Wandendes (this.live): erst der Entwurf nach dem Loslassen
-    const { heights: _h, links: _l, h: _wh, cam: _c, std: _s, flips: _f, scale: _sc, ...foot } = this.draft;
-    const floorSig = json([f.image, Boolean(im), f.tf || null, foot]);
+    const { heights: _h, links: _l, h: _wh, cam: _c, std: _s, flips: _f, scale: _sc, ops, walls, areas, ...foot } = this.draft;
+    // Eigene Höhen stehen auch in ops (nur FURN_H: bei einer Treppe ist der sechste Wert das Geländer), walls und areas (Review PERF-31). Wer dort ein
+    // Feld ergänzt, das den Grundriss ändert, nimmt es hier auf
+    const flat = [(ops || []).map((q) => (p3.FURN_H.includes(q[4]) ? q.slice(0, 5) : q)), (walls || []).map((w) => [...w.slice(0, 5), w[6]]), (areas || []).filter((a) => a.length === 4)];
+    const floorSig = json([f.image, Boolean(im), f.tf || null, foot, flat]);
     if (floorSig !== sc.texSig) sc.setFloor(p3.floorCanvas({ img: im, H: f.h, tf: f.tf, paper: "#fbfaf6", shade: list }), floorSig);
     const acc = this._css("--ag-primary", "rgb(30, 136, 229)");
     sc.draw({ cam: this.cam, grow: 1, walls: "front", cap: 0, top: hs.wall * k, box, instant, stems: [],
