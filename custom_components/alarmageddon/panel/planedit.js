@@ -5,7 +5,7 @@
 // Das Bild bereitet der Browser vor (Format, Grösse) und lädt es mit der Anmeldung von Home Assistant hoch; erst der gespeicherte Plan nennt es.
 
 const V = new URL(import.meta.url).search;
-const { ic, esc, txt, fitCtl, DC, iconTitle, steadyText, chapter, matchQuery, searchField, sensorKind, sensorArt, SENSOR_FILTERS, rowIcon } = await import(`./common.js${V}`);
+const { ic, esc, txt, fitCtl, iconTitle, steadyText, chapter, matchQuery, searchField, sensorKind, sensorArt, SENSOR_FILTERS, rowIcon } = await import(`./common.js${V}`);
 const { inPoly, labelSpot, FLOOR_ICONS, floorIcon } = await import(`./plan.js${V}`);
 
 const W = 1000; // Breite jedes Plans in Einheiten (wie auf dem Server)
@@ -3024,8 +3024,7 @@ export class PlanEditUi {
     if (this._tfBefore == null) this._tfBefore = snapOf(this.draft.floors);
     this._tfSet(f, k, v);
     for (const other of this.dlg?.querySelectorAll(`[data-pe=tf][data-k="${k}"]`) || []) {
-      if (other !== el && other.type === "range") other.value = String(v / TF_SCALE[k]);
-      else if (other !== el) other.value = String(v / TF_SCALE[k]);
+      if (other !== el) other.value = String(v / TF_SCALE[k]);
     }
     this._applyTf(f);
   }
