@@ -2598,12 +2598,6 @@ class AlarmageddonPanel extends HTMLElement {
       dlg.innerHTML = askHtml(danger ? "trash" : icon, title, text, `<button class="ag-btn" data-c="no">${esc(this._t("cancel"))}</button>${ok}`, { danger, note });
       let answer = false;
       dlg.onclick = (ev) => {
-        // Das X der Rückfrage hatte keine Wirkung (Meldung des Nutzers 2026-12-03): es schliesst wie "Abbrechen"
-        if (ev.target.closest("[data-dlg-x]")) {
-          answer = false;
-          dlg.close();
-          return;
-        }
         const b = ev.target.closest("[data-c]");
         if (!b) return;
         answer = b.dataset.c === "yes";
