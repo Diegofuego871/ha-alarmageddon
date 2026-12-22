@@ -38,6 +38,8 @@ const SOUND_KEY = {
 // Panel. Mit einem Vergleich Zeichen für Zeichen galt ein eben gespeicherter Ablauf nach dem nächsten Laden als geändert ("3 Änderungen",
 // obwohl nichts offen war). Verglichen wird darum, was das Panel aus beiden Seiten selbst schreiben würde, mit sortierten Feldern.
 const stable = (v) => (Array.isArray(v) ? v.map(stable) : v && typeof v === "object" ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, stable(v[k])])) : v);
+// Dieselbe Aktion wie vor einer Rückfrage? Ein Abruf dazwischen baut einen unberührten Entwurf neu auf: gleicher Inhalt, neue Objekte (Review LOG-37)
+const sameStep = (a, b) => a === b || (a !== undefined && JSON.stringify(a) === JSON.stringify(b));
 const canonStep = (step, zone) => {
   try {
     return stable(toStep(fromStep(step), zone));
@@ -2324,7 +2326,7 @@ export class ActionsUi {
     // Liste, 41 von 40 Schritten, und das Speichern scheiterte); innerhalb derselben Liste zählt nur die Grenze einer Gruppe
     const size = 1 + (step.type === "group" ? (step.steps || []).length : 0);
     if (baseZone(src) !== dstBase ? this._full(dst, size) : inGroup(dst) && src !== dst && this.steps(dst).length + 1 > GROUP_MAX_STEPS) return null;
-    if (!(await this._confirmGroupMove(f, baseZone(src), dstBase, () => this.steps(src)[from] === step))) return null;
+    if (!(await this._confirmGroupMove(f, baseZone(src), dstBase, () => sameStep(this.steps(src)[from], step)))) return null;
     if (DELAY_ZONES.includes(dst) && isShortTone(f.kind)) Object.assign(f, { delay: true, wait: false });
     // Zielgruppe vor dem Entfernen merken: liegt der Schritt in derselben Liste davor, rückt die Gruppe um eine Stelle nach vorn
     const group = inGroup(dst) ? this.steps(dstBase)[groupIndex(dst)] : null;
@@ -2473,7 +2475,7 @@ export class ActionsUi {
     if (!this._zoneKinds(to.zone).includes(f.kind)) return null;
     const srcBase = baseZone(from.zone);
     const dstBase = baseZone(to.zone);
-    if (!(await this._confirmGroupMove(f, srcBase, dstBase, () => this.steps(from.zone, from.trigger)[from.index] === step))) return null;
+    if (!(await this._confirmGroupMove(f, srcBase, dstBase, () => sameStep(this.steps(from.zone, from.trigger)[from.index], step)))) return null;
     if (DELAY_ZONES.includes(dstBase) && isShortTone(f.kind)) Object.assign(f, { delay: true, wait: false });
     const group = inGroup(to.zone) ? this.steps(dstBase, to.trigger)[groupIndex(to.zone)] : null;
     if (inGroup(to.zone) && group?.type !== "group") return null;
@@ -2683,7 +2685,7 @@ export class ActionsUi {
       const name = (() => { const c = el.closest(".ag-wf-step"); return (group ? c?.querySelector(":scope > .ag-wf-ghead .ag-wf-gpill > span") : c?.querySelector(":scope > .ag-wf-text > b"))?.textContent.trim(); })() || this._t(group ? "grpTitle" : "stepDelete");
       this.host._confirm(this._t(group ? "stepDelGroupTitle" : "stepDelTitle"), this._t(group ? "stepDelGroupText" : "stepDelText", { name }), this._t("deleteOk"), true).then((ok) => {
         const now = this.steps(zone);
-        if (!ok || now[i] !== step) return; // nur die Aktion, nach der gefragt wurde
+        if (!ok || !sameStep(now[i], step)) return; // nur die Aktion, nach der gefragt wurde
         this._setSteps(now.filter((_s, k) => k !== i), zone);
         this.saveState = null;
         this.render();
@@ -2886,7 +2888,7 @@ export class ActionsUi {
   // Alle Aktionen (Schritte, "Alarm endet", seit 1.62.0 auch die Aktionen bei einem stillen Alarm und die festen Meldungen) eines anderen
   // Modus in den Reiter übernehmen; gespeichert wird erst mit "Speichern"
   async _copyFrom(from) {
-    const d = this.ensureDraft();
+    let d = this.ensureDraft();
     const to = this.trigger;
     if (!d?.perMode || !from || from === to || !this.triggers().includes(from)) return;
     const name = (t) => (t === "always" ? this._t("wfAlways") : this._t(MODE_KEY[t]));
@@ -2903,8 +2905,11 @@ export class ActionsUi {
     if (same) return;
     // Rückfrage nur, wenn der Entwurf dieses Reiters wirklich ersetzt würde
     const hasOwn = lists(to).slice(0, -1).some((x) => (Array.isArray(x) ? x.length : Object.keys(x).length) > 0);
+    const before = JSON.stringify(d);
     if (hasOwn && !(await this.host._confirm(this._t("wfCopyTitle"), this._t("wfCopyText", { from: name(from), to: name(to) }), this._t("wfCopyOk")))) return;
-    if (this.trigger !== to || this.draft !== d) return; // während der Rückfrage gewechselt
+    const now = this.ensureDraft();
+    if (this.trigger !== to || !now || (now !== d && JSON.stringify(now) !== before)) return; // während der Rückfrage gewechselt oder geändert
+    d = now;
     const [wf, end, after, report, armed, arming, entry, disarmed] = copy;
     d.wf = { ...d.wf, [to]: wf };
     d.end = { ...(d.end || {}), [to]: end };
