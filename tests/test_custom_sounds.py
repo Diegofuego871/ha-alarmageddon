@@ -10,6 +10,7 @@ from __future__ import annotations
 import base64
 import importlib.util
 import io
+import json
 from pathlib import Path
 import shutil
 import sys
@@ -26,7 +27,11 @@ from custom_components.alarmageddon import backup, custom_sounds as cs, sound_lo
 from custom_components.alarmageddon import workflow as wf
 from custom_components.alarmageddon.const import (
     BACKUPS_STORE_KEY,
+    CUSTOM_SOUNDS_STORE_KEY,
     DATA_CUSTOM_SOUNDS,
+    DATA_PANEL,
+    DATA_PLANS,
+    DOMAIN,
     MAX_CUSTOM_SECONDS,
     MAX_CUSTOM_SOUNDS,
     MAX_UPLOAD_BYTES,
@@ -703,6 +708,42 @@ async def test_loading_forgets_entries_whose_file_is_gone(hass: HomeAssistant, h
     (reg.dir / f"{sound['id']}.wav").unlink()
     await reg.async_load()
     assert reg.items == {}
+
+
+@pytest.mark.parametrize(
+    "damaged",
+    [{"seconds": "abc", "size": 3}, {"seconds": 1.0, "size": [1]}, {"seconds": {}, "size": "x"}, {"seconds": "inf", "size": "inf"}],
+    ids=["Text", "Liste", "Wörterbuch", "unendlich"],
+)
+async def test_a_damaged_entry_takes_neither_the_panel_nor_the_other_sounds_with_it(hass: HomeAssistant, hass_storage, damaged: dict) -> None:
+    """Review LOG-24: eine unlesbare Zahl im Verzeichnis gilt wie eine fehlende; Panel, Plan und die übrigen Töne laden."""
+    bad, good = "custom_0123456789ab", "custom_0123456789ac"
+    hass_storage[CUSTOM_SOUNDS_STORE_KEY] = {"version": 1, "minor_version": 1, "key": CUSTOM_SOUNDS_STORE_KEY, "data": {"sounds": {
+        bad: {"name": "Beschädigt", **damaged}, good: {"name": "Gut", "seconds": 2.5, "size": 7},
+    }}}
+    folder = Path(hass.config.path("alarmageddon_sounds"))
+    folder.mkdir(exist_ok=True)
+    for key in (bad, good):
+        (folder / f"{key}.wav").write_bytes(b"x")
+    await setup_alarm(hass)
+    assert hass.data.get(DATA_PANEL) and hass.data.get(DATA_PLANS) is not None
+    reg = hass.data[DATA_CUSTOM_SOUNDS]
+    assert reg.length(good) == 2.5 and {item["name"] for item in reg.listing()} == {"Beschädigt", "Gut"}
+    json.dumps(reg.listing(), allow_nan=False)  # nie "Infinity": der Browser könnte die Antwort nicht lesen
+
+
+async def test_a_failing_directory_of_sounds_never_stops_the_panel(hass: HomeAssistant, hass_ws_client, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Review LOG-24: scheitert das Laden der eigenen Töne ganz, gibt es Panel, Übersicht, Backup und Selbsttest trotzdem."""
+    async def boom(self) -> None:
+        raise RuntimeError("kaputt")
+
+    monkeypatch.setattr(cs.CustomSounds, "async_load", boom)
+    await setup_alarm(hass)
+    assert hass.data.get(DATA_PANEL) and hass.data.get(DATA_PLANS) is not None
+    client = await hass_ws_client(hass)
+    for command in ("data", "export", "selftest_run"):
+        await client.send_json_auto_id({"type": f"{DOMAIN}/{command}"})
+        assert (await client.receive_json())["success"], command
 
 
 def test_forgetting_a_sound_clears_the_built_files(hass: HomeAssistant) -> None:

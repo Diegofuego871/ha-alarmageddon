@@ -18,6 +18,7 @@ import importlib.util
 import inspect
 import io
 import logging
+import math
 from pathlib import Path
 import re
 import shutil
@@ -284,6 +285,15 @@ def clean_name(name: Any) -> str:
     return text
 
 
+def _stored_number(value: Any) -> float:
+    """Zahl aus der Ablage; ein beschädigter Wert gilt wie ein fehlender (0): der Ton bleibt stehen, es spielt der Standardton (Review LOG-24)."""
+    try:
+        number = float(value or 0)
+    except (TypeError, ValueError, OverflowError):
+        return 0.0
+    return number if math.isfinite(number) else 0.0
+
+
 class CustomSounds:
     """Die eigenen Töne: Verzeichnis `alarmageddon_sounds` in der Konfiguration, dazu ein Verzeichnis der Namen in der Ablage von HA."""
 
@@ -311,11 +321,11 @@ class CustomSounds:
     async def async_load(self) -> None:
         data = await self._store.async_load()
         raw = data.get("sounds") if isinstance(data, dict) else None
-        valid = {key: item for key, item in (raw or {}).items()
+        valid = {key: item for key, item in (raw if isinstance(raw, dict) else {}).items()
                  if isinstance(key, str) and ID_RE.match(key) and isinstance(item, dict) and isinstance(item.get("name"), str)}
         # Ob die Dateien da sind, im Executor (1.63.0): bis dahin prüfte der Start das Dateisystem im Event-Loop
         present = await self.hass.async_add_executor_job(lambda: {key for key in valid if (self.dir / f"{key}.wav").exists()})
-        self.items = {key: {"name": item["name"], "seconds": float(item.get("seconds") or 0), "size": int(item.get("size") or 0), "created": item.get("created")}
+        self.items = {key: {"name": item["name"], "seconds": _stored_number(item.get("seconds")), "size": int(_stored_number(item.get("size"))), "created": item.get("created")}
                       for key, item in valid.items() if key in present}
 
     async def _save(self) -> None:

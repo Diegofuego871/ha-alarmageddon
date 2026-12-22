@@ -160,7 +160,11 @@ async def _register(hass: HomeAssistant) -> None:
         await hass.http.async_register_static_paths([StaticPathConfig(SOUNDS_URL_PATH, str(sounds_dir), True)])
         hass.data[DATA_SOUNDS] = True
     sound_loop.async_register(hass)
-    await custom_sounds.async_setup(hass)
+    # Eigene Töne sind Zusatz (Review LOG-24): ohne sie spielt der Standardton, Panel und Plan laden trotzdem
+    try:
+        await custom_sounds.async_setup(hass)
+    except Exception:  # noqa: BLE001 - ein Fehler hier hält nie das Panel auf
+        _LOGGER.exception("The custom sounds could not be loaded; the alarm system and the panel run without them")
     # Der Plan der Übersicht (1.112.0): ein Fehler hier darf die Anlage und das Panel nie aufhalten
     try:
         await plans.async_setup(hass)
