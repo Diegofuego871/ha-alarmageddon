@@ -63,6 +63,23 @@ async def test_a_display_name_replaces_the_name_in_the_panel_and_the_switch_turn
     assert hass_storage["alarmageddon.settings"]["data"]["use_display_names"] is False
 
 
+@pytest.mark.parametrize("command", ["monitor_entities", "routine_entities"])
+async def test_the_pick_lists_of_monitoring_and_routines_follow_the_switch(hass: HomeAssistant, hass_ws_client, command: str) -> None:
+    """Die Auswahllisten nennen den Anzeigenamen, solange "Anzeigenamen verwenden" an ist, sonst den Sensor, wie die Meldungen (Review ALT-20)."""
+    await _system(hass)
+    ws = await hass_ws_client(hass)
+    assert (await _set(ws, SENSOR, "Küche links"))["success"]
+
+    async def name() -> str:
+        await ws.send_json_auto_id({"type": f"alarmageddon/{command}"})
+        return next(e["name"] for e in (await ws.receive_json())["result"]["entities"] if e["entity_id"] == SENSOR)
+
+    assert await name() == "Küche links"
+    await ws.send_json_auto_id({"type": "alarmageddon/save_display", "use_display_names": False})
+    assert (await ws.receive_json())["success"]
+    assert await name() == "Fenster Küche"
+
+
 async def test_an_empty_name_removes_the_display_name(hass: HomeAssistant, hass_ws_client) -> None:
     await _system(hass)
     ws = await hass_ws_client(hass)

@@ -156,7 +156,7 @@ from .const import (
     WIZARD_STEPS,
 )
 from . import battery_guard
-from .devices import battery_of, device_field, device_sensors, display_name, free_entity_id, main_device, system_device
+from .devices import battery_of, device_field, device_sensors, display_name, free_entity_id, main_device, notify_name, system_device
 from .monitor import check_monitors, check_no_siren, no_siren_step, number
 from .routines import LEAF_STATES, check_routines
 from .delivery_schedule import expert_problem, valid_delivery_config
@@ -1506,14 +1506,6 @@ async def ws_save_auto_backup(hass: HomeAssistant, connection, msg: dict[str, An
     connection.send_result(msg["id"], {"auto_backup": settings.auto_backup})
 
 
-def _panel_name(hass: HomeAssistant, entity_id: str) -> str:
-    """Name eines Sensors, wie ihn das Panel zeigt: mit eingeschaltetem Schalter sein Anzeigename (1.126.0), sonst devices.display_name."""
-    settings = hass.data.get(DATA_SETTINGS)
-    if settings is not None and settings.use_display_names and (alias := settings.display_names.get(entity_id)):
-        return alias
-    return display_name(hass, entity_id)
-
-
 def _display(settings) -> dict[str, Any]:
     return {"names_with_device": settings.names_with_device, "use_display_names": settings.use_display_names}
 
@@ -2409,7 +2401,7 @@ async def ws_monitor_entities(hass: HomeAssistant, connection, msg: dict[str, An
         area = area_reg.async_get_area(area_id) if area_id else None
         out.append({
             "entity_id": state.entity_id,
-            "name": _panel_name(hass, state.entity_id),
+            "name": notify_name(hass, state.entity_id),
             "kind": "value" if numeric else "state",
             "area": area.name if area else "",
             "device_class": str(state.attributes.get("device_class") or ""),
@@ -2446,7 +2438,7 @@ async def ws_routine_entities(hass: HomeAssistant, connection, msg: dict[str, An
         area = area_reg.async_get_area(area_id) if area_id else None
         out.append({
             "entity_id": state.entity_id,
-            "name": _panel_name(hass, state.entity_id),
+            "name": notify_name(hass, state.entity_id),
             "domain": domain,
             "area": area.name if area else "",
             "device_class": str(state.attributes.get("device_class") or ""),

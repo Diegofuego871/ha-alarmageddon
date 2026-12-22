@@ -150,8 +150,9 @@ NAME_SEPARATOR = " - "
 def notify_name(hass: HomeAssistant, entity_id: str) -> str:
     """
     Name eines Sensors in Meldungen (Push, Wartung, Überwachung, Selbsttest; seit 1.138.0, Wunsch des Nutzers 2026-12-04): der Anzeigename,
-    den der Nutzer bewusst gewählt hat, solange "Anzeigenamen verwenden" an ist; sonst `display_name`. Fehlertexte der Anlage und Entitäten
-    nennen weiter `display_name`. Ein Fehler beim Lesen der Einstellungen ergibt nie eine Meldung ohne Namen.
+    den der Nutzer bewusst gewählt hat, solange "Anzeigenamen verwenden" an ist; sonst `display_name`. Ebenso nennen ihn auch die Auswahllisten der
+    Überwachung und der Routinen im Panel (websocket_api). Fehlertexte der Anlage und Entitäten nennen weiter `display_name`. Ein Fehler beim Lesen
+    der Einstellungen ergibt nie eine Meldung ohne Namen.
     """
     try:
         settings = hass.data.get(DATA_SETTINGS)
