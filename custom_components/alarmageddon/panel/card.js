@@ -4,10 +4,10 @@
 // die Karten nicht; ob ein Code nötig ist, entscheidet die Alarmanlage (HA prüft ihn), nie die Karte.
 
 const V = new URL(import.meta.url).search;
-const { pickLang, translate } = await import(`./strings.js${V}`);
-const { CSS } = await import(`./styles.js${V}`);
-const { ic, esc, txt, MODE_ICON, MODE_KEY, ARMED, GONE } = await import(`./common.js${V}`);
-const { installSeg } = await import(`./seg.js${V}`);
+// Zugleich laden wie das Panel (Review PERF-20): nacheinander wartete jedes Modul eine ganze Anfrage auf das vorige
+const [{ pickLang, translate }, { CSS }, { ic, esc, txt, MODE_ICON, MODE_KEY, ARMED, GONE }, { installSeg }] = await Promise.all(
+  ["strings", "styles", "common", "seg"].map((name) => import(`./${name}.js${V}`)),
+);
 
 const FEATURE = { home: 1, away: 2, night: 4 }; // AlarmControlPanelEntityFeature
 const ARM_SERVICE = { home: "alarm_arm_home", away: "alarm_arm_away", night: "alarm_arm_night" };

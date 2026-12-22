@@ -46,6 +46,13 @@ def test_the_panel_imports_its_modules_together() -> None:
     assert len(re.findall(r"^const .* = await import\(", source, re.M)) == 0
 
 
+def test_the_dashboard_cards_import_their_modules_together() -> None:
+    """card.js läuft bei jedem Laden der Oberfläche von Home Assistant: seine Module kommen zugleich, nicht eines nach dem anderen (Review PERF-20)."""
+    source = (PANEL / "card.js").read_text(encoding="utf-8")
+    assert "await Promise.all(" in source
+    assert len(re.findall(r"^const .* = await import\(", source, re.M)) == 0
+
+
 def test_panel_html_takes_new_states_several_times_a_second() -> None:
     """Zustände (Alarm, Eingangsverzögerung) kommen ohne Verzug an: das hass-Objekt wird mehrmals je Sekunde abgeholt, nicht alle 5 Sekunden."""
     html = (PANEL / "panel.html").read_text(encoding="utf-8")
