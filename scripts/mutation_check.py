@@ -3146,6 +3146,9 @@ MUTATIONS = [
     ("Review LOG-72: nach dem Abbruch des letzten Stopps gilt der Lauf für immer als endend", "workflow.py",
      "                await self._stop_players(players, run)\n            finally:\n                self._stopping = [old for old in self._stopping if old is not run]\n",
      "                await self._stop_players(players, run)\n            finally:\n                pass\n", "tests/test_review_2_39.py -k aborted_last_stop"),
+    ("Review LOG-02: dauert das Entladen einer Anlage länger als das Laden einer anderen, nimmt es deren Dienst der Gruppe für immer mit", "__init__.py",
+     "        if not any(e.entry_id != entry.entry_id and e.state is ConfigEntryState.LOADED for e in hass.config_entries.async_entries(DOMAIN)):\n            async_stop_recipient_groups(hass)",
+     "        if True:\n            async_stop_recipient_groups(hass)", "tests/test_review_2_39.py -k outlasts"),
 ]
 
 

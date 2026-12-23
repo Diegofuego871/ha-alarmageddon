@@ -121,6 +121,47 @@ async def test_a_recipient_group_survives_another_system_that_is_removed_while_t
     assert hass.services.has_service("notify", "familie") and len(push) == 1
 
 
+@pytest.mark.parametrize("part", ["async_stop_maintenance", "async_stop_healthcheck", "async_stop_delivery", "async_stop_selftest"])
+async def test_a_recipient_group_survives_another_system_whose_unloading_outlasts_the_loading_of_this_one(hass: HomeAssistant, monkeypatch, part: str) -> None:
+    """Umgekehrt: die andere Anlage wartet beim Entladen noch auf diesen Teil, da ist diese schon geladen; der Dienst der Gruppe bleibt trotzdem."""
+    push = await _alarm_goes_to_a_group(hass)
+    first, second = await setup_alarm(hass, "Anbau"), await setup_alarm(hass, "Garage")
+    start, stop = WorkflowRunner.async_start, getattr(integration, part)
+    loading, go_on, stopping, finish = (asyncio.Event() for _ in range(4))
+
+    async def no_selftest(*_args: Any) -> None:
+        """Wie oben: nur der Dienst der Gruppe zählt hier."""
+
+    async def slow_start(self) -> None:
+        await start(self)
+        loading.set()
+        await go_on.wait()
+
+    async def slow_stop(*args: Any) -> None:
+        await stop(*args)
+        stopping.set()
+        await finish.wait()  # die Ablage schreibt langsam
+
+    with monkeypatch.context() as patched:
+        patched.setattr(WorkflowRunner, "async_start", slow_start)
+        patched.setattr(integration, part, slow_stop)
+        patched.setattr(integration, "async_get_selftest", no_selftest)
+        reload = hass.async_create_task(hass.config_entries.async_reload(second.entry_id))
+        await loading.wait()
+        unload = hass.async_create_task(hass.config_entries.async_unload(first.entry_id))
+        await stopping.wait()
+        go_on.set()
+        assert await reload
+        finish.set()
+        assert await unload
+    await settle(hass)
+    await call(hass, "alarm_arm_home", "alarm_control_panel.garage")
+    hass.states.async_set(WINDOW, "on")
+    await settle(hass)
+    assert state(hass, "alarm_control_panel.garage") == AlarmControlPanelState.TRIGGERED
+    assert hass.services.has_service("notify", "familie") and len(push) == 1
+
+
 # ----- LOG-04: Moduswechsel, während ein Ton endet -----
 
 

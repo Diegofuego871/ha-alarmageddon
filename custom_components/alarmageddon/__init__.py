@@ -439,8 +439,10 @@ async def async_unload_entry(hass: HomeAssistant, entry: AlarmageddonConfigEntry
         await _isolated(entry, async_stop_delivery(hass), "stopping the delivery check")
         await _isolated(entry, async_stop_selftest(hass), "stopping the self-test")
         async_stop_auto_backup(hass)
-        # Zuletzt, ohne ein Warten danach (Review LOG-02): löst beim Neuladen noch ein Sensor aus, findet die Alarmmeldung den Dienst der Gruppe
-        async_stop_recipient_groups(hass)
+        # Zuletzt, ohne ein Warten danach (Review LOG-02): löst beim Neuladen noch ein Sensor aus, findet die Alarmmeldung den Dienst der Gruppe,
+        # und nur, wenn inzwischen keine andere Anlage fertig geladen ist: die Stopps oben warten auf Schreibzugriffe, `others` ist dann veraltet
+        if not any(e.entry_id != entry.entry_id and e.state is ConfigEntryState.LOADED for e in hass.config_entries.async_entries(DOMAIN)):
+            async_stop_recipient_groups(hass)
     return True
 
 
