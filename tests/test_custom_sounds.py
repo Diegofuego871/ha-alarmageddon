@@ -11,6 +11,7 @@ import base64
 import importlib.util
 import io
 import json
+import os
 from pathlib import Path
 import shutil
 import sys
@@ -246,22 +247,29 @@ def _encode(fmt: str, seconds: float) -> bytes:
     import av  # noqa: PLC0415
     import numpy as np  # noqa: PLC0415
 
-    codec, container = {"mp3": ("libmp3lame", "mp3"), "ogg": ("libvorbis", "ogg"), "flac": ("flac", "flac"), "m4a": ("aac", "ipod")}[fmt]
+    codec, container = {"mp3": ("libmp3lame", "mp3"), "ogg": ("libopus", "ogg"), "flac": ("flac", "flac"), "m4a": ("aac", "ipod")}[fmt]
+    rate = 48000  # Opus kennt 44100 nicht; libvorbis fehlt im Paket von PyAV 19
     buffer = io.BytesIO()
     with av.open(buffer, "w", format=container) as out:
-        stream = out.add_stream(codec, rate=44100)
+        stream = out.add_stream(codec, rate=rate)
         stream.layout = "mono"
-        total = int(44100 * seconds)
-        samples = (np.sin(np.arange(total) * 2 * np.pi * 800 / 44100) * 12000).astype("int16")
+        total = int(rate * seconds)
+        samples = (np.sin(np.arange(total) * 2 * np.pi * 800 / rate) * 12000).astype("int16")
         for start in range(0, total, 1024):
             frame = av.AudioFrame.from_ndarray(samples[start:start + 1024].reshape(1, -1), format="s16", layout="mono")
-            frame.sample_rate = 44100
+            frame.sample_rate = rate
             frame.pts = start
             for packet in stream.encode(frame):
                 out.mux(packet)
         for packet in stream.encode(None):
             out.mux(packet)
     return buffer.getvalue()
+
+
+@pytest.mark.skipif(not os.environ.get("GITHUB_ACTIONS"), reason="nur in der CI Pflicht")
+def test_the_ci_has_pyav() -> None:
+    """Ohne PyAV überspringen die nächsten Tests still (Review ALT-53); in der CI kommt es aus requirements_test.txt und requirements_test_current.txt."""
+    assert HAS_AV
 
 
 @pytest.mark.skipif(not HAS_AV, reason="PyAV fehlt")

@@ -9,3 +9,5 @@ PyQRCode==1.2.1
 base36==0.1.1
 PyTurboJPEG==1.8.0
 ha-ffmpeg==3.2.2
+# PyAV wandelt hochgeladene Töne um (tests/test_custom_sounds.py); Home Assistant bringt es mit, Version aus package_constraints.txt
+av==16.0.1
