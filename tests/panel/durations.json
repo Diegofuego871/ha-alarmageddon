@@ -39,6 +39,8 @@
  "dst-e2e.mjs": 2.7,
  "duration-e2e.mjs": 10.4,
  "egg-e2e.mjs": 33.1,
+ "escape-e2e.mjs": 14.0,
+ "escapecard-e2e.mjs": 4.0,
  "extchange-e2e.mjs": 19.6,
  "fullscreen-e2e.mjs": 9.9,
  "group-e2e.mjs": 46.7,

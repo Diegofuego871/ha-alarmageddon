@@ -1560,7 +1560,42 @@
 
   // ?admin=0: ein Benutzer ohne Administratorrechte (nur für die Dashboard-Karte "Plan"; das Panel gibt es für ihn nicht)
   const IS_ADMIN = params.get("admin") !== "0";
+  // ?taint=1 (Review SEC-14, Suite escape-e2e.mjs): an jeden Text, der von aussen kommt (Namen, Meldungen, Fehlertexte aus Zuständen, Diensten,
+  // Registrierung und jeder Antwort des Servers), hängt fremdes HTML. Landet es unmaskiert im Panel, gibt es dort ein Element mit data-xss, und
+  // `window.__xss` zählt die ausgeführten Skripte. Kennungen, Zeiten und Schlüssel bleiben, sonst funktionierte das Panel nicht.
+  const TAINT = params.get("taint") === "1";
+  const PAYLOAD = `"'><img src=x data-xss onerror="top.__xss=(top.__xss||0)+1">`;
+  // Felder, die ein Mensch schreibt oder liest; ein neues Textfeld in einer Antwort des Servers hier ergänzen
+  const HUMAN = new Set(("name title area manufacturer model sw_version message text sensor by label system device unit integration friendly_name description "
+    + "original_name unit_of_measurement changed_by armed_by user person error reason detail limit value value_end file url page_url fail_suffix upper routine "
+    + "action_name place where sub note role floor suffix service_name filename created_by from to state_text unit_text domain_name").split(" "));
+  const ENTITY = /^(binary_sensor|sensor|lock|notify|siren|light|media_player|cover|person|script|scene|alarm_control_panel|switch)\./;
+  const isId = (v) => /^[A-Za-z0-9_.:+\-]*$/.test(v);
+  const isKey = (v) => ENTITY.test(v) || /^[a-z_]+$/.test(v);
+  function taint(v, key = "") {
+    if (Array.isArray(v)) return v.map((x) => taint(x, key === "changes" ? "name" : ""));
+    if (v && typeof v === "object") return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, taint(x, k)]));
+    if (typeof v !== "string" || !v || v.startsWith("data:") || /^\d{4}-\d\d-\d\d/.test(v)) return v;
+    return (HUMAN.has(key) && !isKey(v)) || !isId(v) ? v + PAYLOAD : v;
+  }
   function makeHass() {
+    const hass = makeHass0();
+    if (!TAINT) return hass;
+    const send = hass.callWS;
+    hass.states = Object.fromEntries(Object.entries(hass.states).map(([id, st]) => [id, { ...st, attributes: taint(st.attributes) }]));
+    hass.services = taint(hass.services);
+    hass.entities = taint(hass.entities);
+    hass.callWS = async (msg) => {
+      try {
+        return taint(JSON.parse(JSON.stringify((await send(msg)) ?? null)));
+      } catch (e) {
+        if (!e || typeof e !== "object") throw e;
+        throw Object.assign(new Error(String(e.message || e.code) + PAYLOAD), { code: e.code });
+      }
+    };
+    return hass;
+  }
+  function makeHass0() {
     return { states: { ...states }, services: SERVICES, entities: { ...entities }, language: lang, locale: { language: lang }, user: { id: "u_leo", name: "Leo", is_admin: IS_ADMIN }, themes: { darkMode: params.get("theme") === "dark" }, callWS, fetchWithAuth: (path, init) => window.hass_fetchWithAuth(path, init),
       // Eigenes Panel (2.0.0): Seitenleiste von Home Assistant (?sidebar=always_hidden), Kioskmodus, Mitteilungen über die Verbindung (?notes=1)
       dockedSidebar: params.get("sidebar") || "docked", kioskMode: params.get("kiosk") === "1", connection: SIM_CONN };
