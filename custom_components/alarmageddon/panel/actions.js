@@ -593,15 +593,14 @@ export class ActionsUi {
   // Auslöser (Reiter), deren Entwurf vom gespeicherten Stand abweicht: Ablauf, "Alarm endet", Aktionen danach, beim Scharfschalten
   // und während der beiden Verzögerungen
   _changedTriggers(s, eff) {
-    const active = this.triggers(s);
-    const keys = new Set([...active, ...Object.keys(s.workflows || {}), ...Object.keys(eff.wf), ...Object.keys(s.workflows_after || {}), ...Object.keys(eff.after || {}),
-      ...Object.keys(s.workflows_arming || {}), ...Object.keys(eff.arming || {}), ...Object.keys(s.workflows_entry || {}), ...Object.keys(eff.entry || {}), ...Object.keys(s.workflows_disarmed || {}), ...Object.keys(eff.disarmed || {})]);
-    return [...keys].filter((k) => canon((s.workflows || {})[k]) !== canon(eff.wf[k]) || canonEnd((s.workflow_end || {})[k]) !== canonEnd((eff.end || {})[k])
+    // Nur die Auslöser, die es gerade gibt (Review LOG-35): der Server behält die Listen eines abgeschalteten Modus oder von "Immer aktiv", bearbeiten
+    // lassen sie sich hier nicht. Ohne "Einstellungen pro Modus" fehlen sie im Entwurf und galten sonst für immer als offene Änderung
+    return this.triggers(s).filter((k) => canon((s.workflows || {})[k]) !== canon(eff.wf[k]) || canonEnd((s.workflow_end || {})[k]) !== canonEnd((eff.end || {})[k])
       || canon((s.workflows_after || {})[k], "after") !== canon((eff.after || {})[k], "after") || canon((s.workflows_armed || {})[k], "armed") !== canon((eff.armed || {})[k], "armed")
       || canon((s.workflows_arming || {})[k], "arming") !== canon((eff.arming || {})[k], "arming") || canon((s.workflows_entry || {})[k], "entry") !== canon((eff.entry || {})[k], "entry")
       || canon((s.workflows_disarmed || {})[k], "disarmed") !== canon((eff.disarmed || {})[k], "disarmed")
-      // Stiller Alarm und feste Meldungen (1.62.0): nur für die Auslöser, die es gerade gibt (der Server nennt die Meldungen für alle)
-      || (active.includes(k) && (canon((s.workflows_report || {})[k], "report") !== canon((eff.report || {})[k], "report") || canonNotices((s.event_notify || {})[k], k) !== canonNotices((eff.notices || {})[k], k))));
+      // Stiller Alarm und feste Meldungen (1.62.0)
+      || canon((s.workflows_report || {})[k], "report") !== canon((eff.report || {})[k], "report") || canonNotices((s.event_notify || {})[k], k) !== canonNotices((eff.notices || {})[k], k));
   }
 
   // Ein Entwurf, den die Abfrage nicht verwerfen darf, auch wenn kein Inhalt abweicht: der Nutzer hat "Einstellungen pro Modus"

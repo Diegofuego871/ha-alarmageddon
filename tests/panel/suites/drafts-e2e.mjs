@@ -1,4 +1,5 @@
-// Entwürfe der Konfiguration (2.40.0): der Reiter "Aktionen" mit abgeschaltetem "Abwesend" (Review LOG-34). Je Sprache, Desktop und Handy.
+// Entwürfe der Konfiguration (2.40.0): der Reiter "Aktionen" mit abgeschaltetem "Abwesend" (Review LOG-34) und mit einem gespeicherten Ablauf eines
+// abgeschalteten Modus (Review LOG-35). Je Sprache, Desktop und Handy.
 import { check, done, launch, open } from "../lib.mjs";
 
 const J = JSON.stringify;
@@ -50,6 +51,27 @@ for (const lang of ["de", "en"]) {
       const s = await open(browser, { lang, mobile, tab: "config", prefs: { sub: "actions" } });
       await s.waitFor("return !!r.querySelector('.ag-wf-head [data-trigger].on')");
       check(`${tag}: mit "Abwesend" beginnt der Reiter weiter dort`, await s.ev("return r.host.actions.trigger === 'away'"));
+      await s.ctx.close();
+    }
+
+    // ----- LOG-35: alle Abläufe gleich, der abgeschaltete Modus hat noch einen gespeicherten Ablauf -----
+    {
+      const s = await without({ always_enabled: false, workflows: { away: notify }, workflows_armed: { away: notify }, workflows_after: { always: notify } });
+      const st = await s.ev("const a = r.host.actions; return { perMode: a.draft.perMode, dirty: a.dirtyCount(), dot: r.querySelector('[data-sub=\"actions\"]').classList.contains('has-edit'), main: r.querySelector('[data-tab=\"config\"]').classList.contains('has-edit'), save: r.querySelector('.ag-foot [data-wf=\"save\"]').disabled }");
+      check(`${tag}: ein gespeicherter Ablauf eines abgeschalteten Modus ist keine offene Änderung`, st.perMode === false && st.dirty === 0 && !st.dot && !st.main && st.save === true, J(st));
+      // Der unberührte Entwurf folgt dem Server (Änderung an einem anderen Gerät)
+      await s.sim("window.__systems.find((x) => x.entry_id === 'e_haus').workflows = { away: arg, home: arg, night: arg }; return 1", notify);
+      await s.ev("return r.host._fetch().then(() => 1)");
+      check(`${tag}: der unberührte Entwurf folgt einer Änderung von einem anderen Gerät`, await s.waitFor("return r.host.actions.ensureDraft().wf.home?.length === 1 && r.host.actions.dirtyCount() === 0"));
+      // Eine echte Änderung zählt weiter, und nach dem Speichern ist wieder nichts offen
+      await s.tap('.ag-wf [data-wf="end-on"]');
+      check(`${tag}: eine echte Änderung zählt weiter`, await s.waitFor("return r.host.actions.dirtyCount() === 2 && r.querySelector('[data-sub=\"actions\"]').classList.contains('has-edit')"), String(await s.ev("return r.host.actions.dirtyCount()")));
+      await s.tap('.ag-foot [data-wf="save"]');
+      await s.waitFor("return r.host.actions.saveState === 'saved'", 5000);
+      await s.ev("return r.host._fetch().then(() => 1)");
+      check(`${tag}: nach dem Speichern ist nichts mehr offen, der Ablauf des abgeschalteten Modus geht nicht mit`, await s.waitFor("return r.host.actions.dirtyCount() === 0 && !r.querySelector('[data-sub=\"actions\"]').classList.contains('has-edit')", 5000)
+        && !("away" in (await s.sim("return window.__calls.filter((c) => c.type === 'alarmageddon/save_workflows').slice(-1)[0].workflows"))));
+      check(`${tag}: LOG-35: keine Fehler in der Konsole`, s.errors.length === 0, s.errors.join(" | "));
       await s.ctx.close();
     }
   }
