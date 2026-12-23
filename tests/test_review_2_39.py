@@ -7,6 +7,7 @@ Zusagen, die hier gesichert sind:
   Wechselt der Modus, während der Ausgangston endet, laufen die Aktionen des neuen Modus zu Ende.
 - LOG-72: Ein endender Ton neben dem Alarm (Ausgangston, Aktivierungston beim Moduswechsel) schaltet den Alarmton auf demselben Lautsprecher nie aus
   und lässt ihm seine Lautstärke, auch wenn das Ende noch auf ein langsames oder hängendes Gerät wartet; ohne Alarm stellt er den Lautsprecher zurück wie bisher.
+- LOG-80: Beginnt der Alarm, während ein endender Ton einen Sonos stoppt oder zurückstellt, ist dieser nach dem Deaktivieren still und hat seine Lautstärke wieder.
 - LOG-05: Das Ende eines Tests schaltet die Sirene eines gleichzeitig beginnenden echten Alarms nie ab; steht die Anlage schon im Alarm
   ("Alarmton stumm"), stellt ein Test sein Gerät am Ende wie bisher zurück.
 """
@@ -16,6 +17,7 @@ from __future__ import annotations
 import asyncio
 from datetime import timedelta
 from typing import Any
+from unittest.mock import patch
 
 import pytest
 from homeassistant.components.alarm_control_panel import AlarmControlPanelState
@@ -350,10 +352,15 @@ async def _tone_ends(hass: HomeAssistant, how: str, before: str = "off"):
     return entry, player
 
 
+@pytest.mark.parametrize("wait", [False, True], ids=["nebenher", "abgewartet"])
 @pytest.mark.parametrize("step", [0.2, 1.2, 2.2, 3.2, 4.2])
 @pytest.mark.parametrize("how", ["exit", "mode"], ids=["Ausgangston", "Moduswechsel"])
-async def test_an_ending_tone_never_silences_the_alarm_on_the_same_speaker(hass: HomeAssistant, how: str, step: float) -> None:
-    """Der Sensor öffnet zu jedem Zeitpunkt, während der alte Ton endet: der Alarmton spielt weiter, mit seiner Lautstärke, nie aus."""
+async def test_an_ending_tone_never_silences_the_alarm_on_the_same_speaker(hass: HomeAssistant, monkeypatch, how: str, step: float, wait: bool) -> None:
+    """
+    Der Sensor öffnet zu jedem Zeitpunkt, während der alte Ton endet: der Alarmton spielt weiter, mit seiner Lautstärke, nie aus. Auch, wenn der
+    Ablauf auf den alten Ton wartet ("Warten, bis fertig"): sein Ende läuft dann in einer eigenen Aufgabe (LOG-80).
+    """
+    monkeypatch.setitem(TONE, "wait", wait)
     entry, _player = await _tone_ends(hass, how)
     await asyncio.sleep(step * ANSWER)
     hass.states.async_set(WINDOW, "on")
@@ -369,9 +376,11 @@ async def test_an_ending_tone_never_silences_the_alarm_on_the_same_speaker(hass:
     assert runner.running is None and not runner._stopping and not runner._handover["snapshot"]
 
 
+@pytest.mark.parametrize("wait", [False, True], ids=["nebenher", "abgewartet"])
 @pytest.mark.parametrize("before", ["off", "idle"])
-async def test_an_ending_tone_without_an_alarm_puts_the_speaker_back_as_before(hass: HomeAssistant, before: str) -> None:
+async def test_an_ending_tone_without_an_alarm_puts_the_speaker_back_as_before(hass: HomeAssistant, monkeypatch, before: str, wait: bool) -> None:
     """Der Normalfall bleibt: ohne Alarm steht der Lautsprecher nach dem Ton wie vorher, auch wieder aus, mit seiner Lautstärke."""
+    monkeypatch.setitem(TONE, "wait", wait)
     entry, player = await _tone_ends(hass, "exit", before)
     await asyncio.sleep(10 * ANSWER)
     speaker = hass.states.get(PLAYER)
@@ -464,10 +473,10 @@ async def _alarm_in_the_last_stop(hass: HomeAssistant, player) -> tuple[Any, Any
     return during, hass.states.get(PLAYER)
 
 
-async def test_a_sonos_speaker_gets_its_volume_back_after_an_alarm_that_began_in_the_last_stop(hass: HomeAssistant) -> None:
+def _sonos(hass: HomeAssistant) -> list[str]:
     """
-    Sonos verbraucht seinen Schnappschuss beim Zurückstellen (auch wenn es scheitert). Beginnt der Alarm im letzten Stopp, ist der des Tons schon
-    verbraucht: der Alarm braucht einen eigenen, sonst bliebe der Lautsprecher nach dem Deaktivieren auf der Lautstärke des Alarms.
+    Ein Sonos (1 Schnappschuss je Lautsprecher, das Zurückstellen verbraucht ihn und scheitert ohne; wie homeassistant/components/sonos/speaker.py).
+    Gibt die Reihenfolge der Aufrufe zurück.
     """
     er.async_get(hass).async_get_or_create("media_player", "sonos", "u1", suggested_object_id=PLAYER.split(".")[1])
     hass.states.async_set(PLAYER, "idle", {"volume_level": 0.3})
@@ -488,10 +497,77 @@ async def test_a_sonos_speaker_gets_its_volume_back_after_an_alarm_that_began_in
 
     hass.services.async_register("sonos", "snapshot", snapshot)
     hass.services.async_register("sonos", "restore", restore)
+    return order
+
+
+async def test_a_sonos_speaker_gets_its_volume_back_after_an_alarm_that_began_in_the_last_stop(hass: HomeAssistant) -> None:
+    """
+    Sonos verbraucht seinen Schnappschuss beim Zurückstellen (auch wenn es scheitert). Beginnt der Alarm im letzten Stopp, ist der des Tons schon
+    verbraucht: der Alarm braucht einen eigenen, sonst bliebe der Lautsprecher nach dem Deaktivieren auf der Lautstärke des Alarms.
+    """
+    order = _sonos(hass)
     during, after = await _alarm_in_the_last_stop(hass, _real_player(hass, ANSWER))
     assert (during.state, during.attributes["volume_level"]) == ("playing", 0.9)
     assert (after.state, after.attributes["volume_level"]) == ("idle", 0.3)
     assert order == ["snapshot", "restore"] * 2
+
+
+@pytest.mark.parametrize("wait", [False, True], ids=["nebenher", "abgewartet"])
+@pytest.mark.parametrize("tone", ["chime", "sound"], ids=["Aktivierungston", "Ton"])
+@pytest.mark.parametrize("begins", ["media_stop", "restore"], ids=["beim Stoppen", "beim Zurückstellen"])
+async def test_a_sonos_speaker_is_quiet_and_back_at_its_volume_after_an_alarm_that_began_while_a_tone_ends(
+    hass: HomeAssistant, begins: str, tone: str, wait: bool
+) -> None:
+    """
+    Der Alarm beginnt, während der endende Ton den Sonos stoppt oder zurückstellt (LOG-80). Beim Stoppen darf er keinen neuen Schnappschuss mitten im
+    Ton machen (der Sonos spielte ihn nach dem Deaktivieren weiter), beim Zurückstellen ist der Schnappschuss schon verbraucht (er bliebe laut).
+    """
+    order, player = _sonos(hass), _real_player(hass, ANSWER)
+    await hass.config.async_update(internal_url="http://192.168.1.2:8123")
+    entry = await setup_alarm(hass, exit_delay_away=60, workflows_arming={"away": [{**TONE, "type": tone, "wait": wait}]}, workflows={"away": [ALARM_TONE]})
+    await hass.services.async_call("alarm_control_panel", "alarm_arm_away", {"entity_id": ALARM}, blocking=True)
+    await asyncio.sleep(5 * ANSWER)
+    assert hass.states.get(PLAYER).state == "playing"
+    entry.runtime_data.controller._go_armed()
+    for _ in range(400):
+        await asyncio.sleep(ANSWER / 20)
+        if player.get("media_stop") if begins == "media_stop" else "restore" in order:
+            break
+    hass.states.async_set(WINDOW, "on")
+    await asyncio.sleep(10 * ANSWER)
+    during = hass.states.get(PLAYER)
+    assert state(hass) == AlarmControlPanelState.TRIGGERED and (during.state, during.attributes["volume_level"]) == ("playing", 0.9)
+    await hass.services.async_call("alarm_control_panel", "alarm_disarm", {"entity_id": ALARM}, blocking=True)
+    await asyncio.sleep(8 * ANSWER)
+    after, runner = hass.states.get(PLAYER), entry.runtime_data.workflow
+    assert (after.state, after.attributes["volume_level"]) == ("idle", 0.3)
+    assert order.count("snapshot") == 1, "nie ein Schnappschuss mitten im Ton"
+    assert runner.running is None and not runner._stopping and not runner._busy
+
+
+async def test_a_restored_sonos_speaker_gets_no_extra_volume_call(hass: HomeAssistant) -> None:
+    """Der Normalfall bleibt: hat Sonos sich selbst zurückgestellt, setzt niemand zusätzlich die Lautstärke."""
+    _sonos(hass)
+    player = _real_player(hass, ANSWER)
+    during, after = await _alarm_in_the_last_stop(hass, player)
+    assert during.attributes["volume_level"] == 0.9 and after.attributes["volume_level"] == 0.3
+    assert [c.data["volume_level"] for c in player["volume_set"]] == [0.2, 0.9]
+
+
+async def test_a_late_sonos_restore_never_turns_down_the_alarm_on_that_speaker(hass: HomeAssistant) -> None:
+    """Hängt das Zurückstellen und spielt inzwischen der Alarm auf diesem Sonos, bleibt seine Lautstärke die des Alarms."""
+    _sonos(hass)
+    player = _real_player(hass, 0)
+    entry = await setup_alarm(hass, workflows={"away": [ALARM_TONE]})
+    runner, saved = entry.runtime_data.workflow, {"state": "idle", "attributes": {"volume_level": 0.3}}
+    hass.states.async_set(PLAYER, "playing", {"volume_level": 0.9})
+    entry.runtime_data.controller.state = AlarmControlPanelState.TRIGGERED
+    with patch.object(runner, "_alarm_entities", return_value={PLAYER}):
+        await runner._restore_one(PLAYER, saved, True)
+    assert not player.get("volume_set")
+    with patch.object(runner, "_alarm_entities", return_value=set()):  # der Alarm benutzt einen anderen Lautsprecher: dieser geht zurück
+        await runner._restore_one(PLAYER, saved, True)
+    assert [c.data["volume_level"] for c in player["volume_set"]] == [0.3]
 
 
 @pytest.mark.parametrize("fails", [False, True], ids=["zurückgestellt", "Zurückstellen gescheitert"])
