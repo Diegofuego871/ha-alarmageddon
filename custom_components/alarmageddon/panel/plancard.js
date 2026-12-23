@@ -45,10 +45,19 @@ const PLAN_CARD_CSS = `
 `;
 
 let modules = null;
-const loadModules = () => (modules ||= Promise.all([import(`./plan.js${V}`), import(`./list.js${V}`)]).then(([plan, list]) => ({ PlanUi: plan.PlanUi, ListUi: list.ListUi }), (err) => {
-  modules = null; // ein gescheitertes Laden nie merken (Review PERF-28): der nächste Versuch lädt neu
-  throw err;
-}));
+let attempt = 0;
+const loadModules = () => {
+  if (modules) return modules;
+  // Ein gescheitertes Laden nie merken (Review PERF-28). Viele Browser merken es sich selbst je Adresse (Chrome 153: der zweite import() derselben
+  // Adresse scheitert ohne Anfrage), darum bekommt jeder weitere Versuch eine eigene; plan.js und list.js geben sie an ihre Module weiter
+  const again = attempt ? `${V ? "&" : "?"}r=${attempt}` : "";
+  modules = Promise.all([import(`./plan.js${V}${again}`), import(`./list.js${V}${again}`)]).then(([plan, list]) => ({ PlanUi: plan.PlanUi, ListUi: list.ListUi }), (err) => {
+    modules = null;
+    attempt += 1;
+    throw err;
+  });
+  return modules;
+};
 
 class AlarmageddonPlanCard extends HTMLElement {
   constructor() {

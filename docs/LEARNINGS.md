@@ -728,3 +728,11 @@ beginnt "vor 83 Minuten" und endet "vor 2 Minuten"; liegt Mitternacht dazwischen
 und stehen nebeneinander (gewollt, `log.js wtTicks`), die Prüfung verlangte aber jede Marke an ihrer Linie. Daten, die sich aus "jetzt" rechnen, mit
 `fixedTime` an den Grenzen prüfen (kurz nach Mitternacht, mitten am Tag), nie nur zur zufälligen Uhrzeit des Laufs. Fällt eine Suite durch, die die
 Änderung nicht berührt: zuerst im Stand davor laufen lassen (`git archive` in einen Ordner), dann die Uhrzeit ansehen.
+
+## Ein gescheitertes import() merkt sich mancher Browser für immer (2.39.1)
+
+Die Plan-Karte lud ihre Module nach einem Fehler neu, mit derselben Adresse. Lokal (Chrome 158) ging das, in der CI (Chrome 153, von `playwright-core`)
+nie: dort scheitert der zweite `import()` derselben Adresse ohne jede Anfrage. Gemessen mit beiden Versionen; eine neue Adresse (`&r=1`) lädt in beiden.
+Ein neuer Versuch braucht darum immer eine eigene Adresse, und sie muss an die Module weitergehen, die das Modul selbst lädt. Der lokale Browser ist nicht
+derselbe wie in der CI: fällt dort eine Suite wiederholt durch, die lokal besteht, die Version der CI holen
+(`storage.googleapis.com/chrome-for-testing-public/<Version>/linux64/chrome-headless-shell-linux64.zip`) und mit `CHROMIUM_PATH` laufen lassen.
