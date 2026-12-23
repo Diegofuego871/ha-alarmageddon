@@ -57,6 +57,7 @@ from .const import (
 from .controller import ARMED_STATE, AlarmController, _as_time
 from . import selftest
 from .sound_loop import LOOP_MAX_SECONDS, loop_url
+from .startup import STARTUP_POLL, async_get_startup, is_there
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -78,6 +79,8 @@ SNAPSHOT_TIMEOUT = 3
 # Ein Schritt des Alarms wartet höchstens so lange, bis ein endender voriger Lauf (quittiert, sofort wieder ausgelöst) seine Geräte nicht mehr
 # gerade schaltet (1.87.0, Code-Review K1): sonst käme dessen Zurückstellen nach dem Einschalten an
 HANDOVER_TIMEOUT = 3
+# Schritte, die beim Start von Home Assistant auf ihr Gerät warten (_miss): nach diesen Diensten zählt kein früherer Schritt für dasselbe Gerät mehr
+FINAL_SERVICES = frozenset({"turn_off", "media_stop", "close_cover", "close_valve"})
 # Wächter: Zuschlag (Sekunden) auf die erwartete Dauer, bevor er eingreift. Die erwartete Dauer eines Schritts steht in
 # step_budget, die der Vorbereitung in start_budget. Der Wächter ist die zweite Sicherung hinter den Grenzen oben: er
 # greift auch, wenn etwas aus einem Grund hängt, den niemand vorhergesehen hat.
@@ -256,6 +259,9 @@ class WorkflowRunner:
         self._ctl = controller
         self._notifier = notifier
         self._store = _store(hass, entry.entry_id)
+        self._startup = async_get_startup(hass)
+        # Schritte des Alarms, deren Gerät beim Start von Home Assistant noch fehlt, je Gerät in ihrer Reihenfolge (2.40.0, Review LOG-01, _miss)
+        self._missed: dict[str, list[dict[str, Any]]] = {}
         self._task: asyncio.Task | None = None
         self._side_tasks: set[asyncio.Task] = set()  # Schritte "nicht abwarten", laufen nebenher
         self._late: set[asyncio.Task] = set()  # Aufrufe, auf die nicht mehr gewartet wird (Zeit überschritten)
@@ -337,10 +343,11 @@ class WorkflowRunner:
                 # Gegendienst (1.141.1); die Schritte beginnen sofort (die Aufgaben starten ohne Umweg), er muss schon da sein
                 for entry in list(saved.get("undo") or []):
                     self._arm_undo(saved, entry)  # Restzeit; war die Zeit schon um, schaltet es sofort zurück
-                self._spawn(saved, int(saved.get("index", 0) or 0))
+                self._resume_missed(saved)  # vor den Schritten: läuft der gespeicherte Schritt noch einmal, ersetzt er seinen eigenen Rückstand
+                self._spawn(saved, self._resume_at(saved, str(saved["trigger"])))
                 also = saved.get("also")
                 if isinstance(also, dict) and also.get("trigger"):
-                    self._spawn(saved, int(also.get("index", 0) or 0), str(also["trigger"]))
+                    self._spawn(saved, self._resume_at(saved, str(also["trigger"])), str(also["trigger"]))
                 if saved.get("hc"):
                     self._hc_apply(list(saved["hc"]), now=True)  # Wiederholen und Pausieren gehen nach dem Neustart weiter (1.80.0)
             else:
@@ -383,6 +390,23 @@ class WorkflowRunner:
         if saved.get("test") or saved.get("after"):
             return False
         return self._same_alarm(saved)
+
+    def _resume_at(self, saved: dict[str, Any], trigger: str) -> int:
+        """
+        Schritt, bei dem ein Ablauf nach Neustart oder Neuladen weitermacht: der gespeicherte. War er durchgelaufen ("done", _on_flow_done), hinter dem letzten
+        (2.40.0, Review LOG-03): bis 2.39.x lief der letzte Schritt bei jedem Speichern im Panel noch einmal, die Sirene über ihre eingestellte Zeit hinaus.
+        Was nebenher noch läuft (Töne, Gruppen), geht auch dann mit seinem Rest weiter (_execute). Ohne Vermerk (Absturz mitten im letzten Schritt, Stand einer
+        früheren Version) läuft der Schritt wieder: im Zweifel alarmieren.
+        """
+        state = self._state(saved, trigger)
+        index = int(state.get("index", 0) or 0)
+        if state.get("done") is not True:
+            return index
+        try:
+            return len((saved.get("steps") if trigger == saved.get("trigger") else None) or self.steps(trigger))
+        except Exception:  # noqa: BLE001 - ohne lesbare Schritte wie ohne Vermerk
+            _LOGGER.exception("%s: the finished alarm actions cannot be read", self.entry.title)
+            return index
 
     def _same_alarm(self, saved: dict[str, Any]) -> bool:
         """
@@ -1243,6 +1267,13 @@ class WorkflowRunner:
             elif run.get("test") and self._sound_only(run):
                 # Test von Tönen: ist alles gespielt, endet der Test (der Stopp-Knopf im Panel verschwindet), nicht erst nach dem Zeitfenster
                 self._background(self._end_test_when_idle(run))
+            elif not run.get("test"):
+                # Durchgelaufen: nach Neuladen oder Neustart beginnt kein Schritt mehr (_resume_at). Erst nach dem Ende, nie vor dem letzten Schritt
+                try:
+                    self._state(run, trigger)["done"] = True
+                    self._store.async_delay_save(lambda: self._run or {}, 0)
+                except Exception:  # noqa: BLE001 - Mitschreiben ist Zusatz
+                    _LOGGER.exception("%s: noting that the alarm actions are finished failed", self.entry.title)
             return
         position = self._positions.get(trigger, 0)
         _LOGGER.error("%s: watchdog: the alarm actions (%s) stopped unexpectedly at step %s; continuing with the next step",
@@ -1556,21 +1587,34 @@ class WorkflowRunner:
             if not test:
                 self._ctl.acknowledge(self._notifier.text("by_step"))
 
-    async def _action(self, step: dict[str, Any], test: bool, resumable: bool) -> None:
+    async def _action(self, step: dict[str, Any], test: bool, resumable: bool, late: bool = False) -> None:
         """
         "Gerät schalten". Mit "Warten, bis zurückgeschaltet" (waits_for_undo, 1.141.1) wartet der Schritt danach, bis der vorgemerkte Gegendienst
         ausgeführt ist (oder der Lauf endet: Deaktivieren, Quittieren und das Ende eines Tests schalten sofort zurück). Die Zeit zählt ab dem Aufruf, auch
         über Neuladen und Neustart: steht der Ablauf danach wieder an diesem Schritt, ruft er das Gerät nicht noch einmal auf und wartet nur den Rest
         (nie länger als eingestellt). Die Grenze des Wächters liegt über der eingestellten Zeit (step_budget).
+
+        Fehlt ein Gerät beim Start von Home Assistant noch, holt _miss den Schritt für dieses Gerät nach, die übrigen schalten sofort; ein Schritt ohne
+        ein einziges Gerät hält den Ablauf nicht auf. `late`: dieser Aufruf ist das Nachholen.
         """
         domain, _, service = str(step.get("action", "")).partition(".")
         data = dict(step.get("data") or {})
         if step.get("target"):
             data["entity_id"] = list(step["target"])
-        hold = waits_for_undo(step)
+        hold = waits_for_undo(step) and not late
         if hold and resumable and self._begun_before():
             await self._await_undo(self._find_undo(domain, service, data))
             return
+        if not late:
+            targets = [t for t in data.get("entity_id") or [] if isinstance(t, str)]
+            missing = self._absent(domain, service, targets, test)
+            for key in missing:
+                self._miss(key, {"step": {**step, "target": [key]} if targets else dict(step)}, domain, service)
+            if missing:
+                ready = [t for t in targets if t not in missing]
+                if not ready:
+                    return
+                data["entity_id"] = ready
         if not test:
             await self._await_free([t for t in data.get("entity_id") or [] if isinstance(t, str)])
         try:
@@ -1965,6 +2009,150 @@ class WorkflowRunner:
             self._side_tasks.add(task)
             task.add_done_callback(self._side_tasks.discard)
 
+    # ----- Nachholen beim Start von Home Assistant (2.40.0, Review LOG-01) -----
+    #
+    # Startet Home Assistant mitten im Alarm (oder läuft die Eingangsverzögerung dabei ab), beginnen die Alarmaktionen, bevor alle Geräte geladen sind: der
+    # Aufruf ging bis 2.39.x ins Leere, die Sirene blieb still. Solange Home Assistant startet und kurz danach (startup.py), merkt sich der Lauf darum
+    # "Gerät schalten" und Töne für Geräte, die noch fehlen, und führt sie aus, sobald das Gerät da ist:
+    # - genau einmal, je Gerät in der Reihenfolge des Ablaufs, nebenher: der Ablauf geht sofort weiter,
+    # - ein späterer Schritt ersetzt, was für dasselbe Gerät nicht mehr zählt (_supersedes): "Sirene ein, 30 s warten, Sirene aus" schaltet sie danach nie ein,
+    # - "Rückgängig nach einer Zeit" zählt ab dem gelungenen Aufruf; ein Ton endet zur selben Zeit wie auf den übrigen Lautsprechern,
+    # - Deaktivieren, Quittieren und "Alarmton stumm" beenden es mit dem Lauf, ein Neuladen setzt es fort (run["missed"]),
+    # - nach der Frist folgt ein letzter Versuch wie im laufenden Betrieb: er steht als gescheitert auf der Zeitachse und im Selbsttest.
+    # Nie im Test und nie in einem Lauf neben dem Alarm.
+
+    def _absent(self, domain: str, service: str, targets: list[str], test: bool) -> list[str]:
+        """Geräte eines Schritts, die noch fehlen (ohne Ziel: der Dienst, sein Name steht dann für das Gerät). Nie ein Fehler: im Zweifel sofort aufrufen."""
+        try:
+            run = self._run
+            if run is None or test or run.get("after"):
+                return []
+            keys = targets or [f"{domain}.{service}"]
+            # Ein Gerät mit Rückstand reiht sich hinten ein, auch wenn es eben gekommen ist: die Schritte behalten ihre Reihenfolge
+            return [k for k in keys if k in self._missed or (self._startup.active and not is_there(self.hass, domain, service, k if targets else None))]
+        except Exception:  # noqa: BLE001 - das Nachholen ist Zusatz
+            _LOGGER.exception("%s: checking whether the devices of a step are ready failed", self.entry.title)
+            return []
+
+    def _miss(self, key: str, item: dict[str, Any], domain: str, service: str) -> None:
+        """Einen Schritt für ein fehlendes Gerät vormerken und auf das Gerät warten."""
+        run = self._run
+        if run is None:
+            return
+        item = {**item, "key": key, "domain": domain, "service": service, "lane": _LANE.get(), "group": _IN_GROUP.get()}
+        queue = self._missed.get(key)
+        if queue is None:
+            queue = self._missed[key] = []
+            _LOGGER.warning("%s: %s is not ready yet while Home Assistant starts; the alarm action follows as soon as it is", self.entry.title, key)
+            queue.append(item)
+            task = self._background(self._catch_up_device(run, key, queue))
+            self._side_tasks.add(task)
+            task.add_done_callback(self._side_tasks.discard)
+        else:
+            queue[:] = [old for old in queue if not self._supersedes(item, old)] + [item]
+        self._save_missed(run)
+
+    @staticmethod
+    def _supersedes(new: dict[str, Any], old: dict[str, Any]) -> bool:
+        """Zählt ein vorgemerkter Schritt nicht mehr, weil ein späterer für dasselbe Gerät folgt? Lautstärke oder Quelle vor einem Ton bleiben."""
+        after, before = new["service"], old.get("service")
+        return after == before or after in FINAL_SERVICES or (after in UNDO_SERVICES and before in UNDO_SERVICES)
+
+    def _save_missed(self, run: dict[str, Any]) -> None:
+        try:
+            run["missed"] = [item for queue in self._missed.values() for item in queue]
+            self._store.async_delay_save(lambda: self._run or {}, 0)
+        except Exception:  # noqa: BLE001 - Mitschreiben hält das Nachholen nie auf
+            _LOGGER.exception("%s: saving the missed alarm actions failed", self.entry.title)
+
+    def _resume_missed(self, run: dict[str, Any]) -> None:
+        """Nach einem Neuladen oder einem weiteren Neustart: was noch auf sein Gerät wartet, wartet weiter."""
+        try:
+            for item in [i for i in run.get("missed") or [] if isinstance(i, dict) and isinstance(i.get("step"), dict) and i.get("key")]:
+                self._missed.setdefault(str(item["key"]), []).append(item)
+            for key, queue in self._missed.items():
+                task = self._background(self._catch_up_device(run, key, queue))
+                self._side_tasks.add(task)
+                task.add_done_callback(self._side_tasks.discard)
+        except Exception:  # noqa: BLE001 - die Schritte des Ablaufs laufen in jedem Fall
+            _LOGGER.exception("%s: resuming the missed alarm actions failed", self.entry.title)
+
+    async def _catch_up_device(self, run: dict[str, Any], key: str, queue: list[dict[str, Any]]) -> None:
+        """Wartet auf ein Gerät und führt dann seine vorgemerkten Schritte der Reihe nach aus. Endet mit dem Lauf."""
+        try:
+            await self._sleep(STARTUP_POLL)  # nie im selben Zug: weitere Schritte für das Gerät (und ein Neuladen) kommen zuerst zum Zug
+            while queue and self._run is run and self._missed.get(key) is queue:
+                item = queue[0]
+                entity_id = None if key == f"{item.get('domain')}.{item.get('service')}" else key
+                if self._startup.active and not is_there(self.hass, str(item.get("domain")), str(item.get("service")), entity_id):
+                    await self._sleep(STARTUP_POLL)
+                    continue
+                queue.pop(0)  # vor dem Aufruf: nie zweimal, auch nicht nach einem Neuladen mitten darin
+                self._save_missed(run)
+                try:
+                    await self._do_missed(run, key, item)
+                except asyncio.CancelledError:
+                    raise
+                except Exception:  # noqa: BLE001 - Sicherheitsregel: ein fehlerhafter Schritt stoppt die anderen nicht
+                    _LOGGER.exception("%s: catching up an alarm action for %s failed", self.entry.title, key)
+        finally:
+            if self._missed.get(key) is queue:
+                del self._missed[key]
+
+    async def _do_missed(self, run: dict[str, Any], key: str, item: dict[str, Any]) -> None:
+        step = dict(item["step"])
+        _LANE.set(item.get("lane"))
+        _IN_GROUP.set(bool(item.get("group")))
+        rest = None
+        if item.get("until") is not None:
+            end = dt_util.parse_datetime(str(item["until"]))
+            rest = min(int(item.get("seconds") or 0), math.ceil((end - dt_util.utcnow()).total_seconds())) if end is not None else 0
+            if rest < 1:
+                return  # die Zeit des Tons ist um: nie länger als eingestellt
+        await self._late_snapshot(run, step, key)
+        if item.get("service") != "play_media" or item.get("tone") is not True:
+            await self._action(step, False, False, late=True)
+            return
+        # Der Ton läuft als eigene Aufgabe: spätere Schritte für diesen Lautsprecher (ausschalten) warten nicht auf sein Ende
+        task = self._background(self._late_tone(step if rest is None else {**step, "duration": rest}))
+        self._side_tasks.add(task)
+        task.add_done_callback(self._side_tasks.discard)
+
+    async def _late_tone(self, step: dict[str, Any]) -> None:
+        try:
+            await self._play(step, late=True)
+        except asyncio.CancelledError:
+            raise
+        except Exception:  # noqa: BLE001 - Sicherheitsregel: ein fehlerhafter Schritt stoppt die anderen nicht
+            _LOGGER.exception("%s: catching up a tone of the alarm actions failed", self.entry.title)
+
+    async def _late_snapshot(self, run: dict[str, Any], step: dict[str, Any], entity_id: str) -> None:
+        """Der Stand vor dem Alarm liess sich nicht merken, solange das Gerät fehlte: jetzt, vor dem Aufruf. Sonst bliebe die Sirene nach dem Deaktivieren an."""
+        if entity_id not in step_entities(step):
+            return
+        known = (run.get("snapshot") or {}).get(entity_id)
+        if isinstance(known, dict) and known.get("state") not in (None, "unavailable", "unknown"):
+            return
+        try:
+            run["snapshot"] = {**(run.get("snapshot") or {}), **self._snapshot([entity_id])}
+            run["sonos"] = sorted({*(run.get("sonos") or []), *await self._sonos_snapshot([entity_id])})
+            self._store.async_delay_save(lambda: self._run or {}, 0)
+        except Exception:  # noqa: BLE001 - das Merken ist Zusatz: die Sirene schaltet in jedem Fall
+            _LOGGER.exception("%s: remembering the state of %s failed", self.entry.title, entity_id)
+
+    def _miss_tone(self, step: dict[str, Any], resumable: bool, players: list[str], missing: list[str]) -> list[str]:
+        """Einen Ton für die fehlenden Lautsprecher vormerken, mit seinem Ende; gibt die übrigen zurück (sie spielen sofort)."""
+        duration = step.get("duration")
+        if duration is None:
+            return players  # ältere Form mit Wiederholungen: wenige Sekunden, wird nicht nachgeholt
+        until: dict[str, Any] = {}
+        if duration:
+            left = self._remaining(duration) if resumable else duration
+            until = {"until": (dt_util.utcnow() + timedelta(seconds=left)).isoformat(), "seconds": int(duration)}
+        for player in missing:
+            self._miss(player, {"step": {**step, "players": [player]}, "tone": True, **until}, "media_player", "play_media")
+        return [p for p in players if p not in missing]
+
     # ----- Rückgängig nach einer Zeit (1.37.0) -----
     #
     # "Gerät schalten" kann nach N Sekunden den Gegendienst aufrufen (Steckdose mit Sirene: ein, nach 120 s aus). Die Zeit bestimmt allein der
@@ -2022,6 +2210,7 @@ class WorkflowRunner:
             end = dt_util.parse_datetime(str(entry.get("at") or ""))
             left = max(0.0, (end - dt_util.utcnow()).total_seconds()) if end is not None else 0.0  # ohne lesbare Zeit: sofort zurück
             await self._sleep(left)
+            await self._undo_ready(run, entry)
             await self._undo_now(run, entry)
         except asyncio.CancelledError:
             # Vor der Zeit abgebrochen: der Eintrag bleibt im Lauf, Neuladen setzt ihn fort, Deaktivieren schaltet ihn zurück (_flush_undos). Hat der
@@ -2029,6 +2218,25 @@ class WorkflowRunner:
             raise
         except Exception:  # noqa: BLE001 - ein Fehler hier hält nichts auf
             _LOGGER.exception("%s: the undo of a step failed", self.entry.title)
+
+    async def _undo_ready(self, run: dict[str, Any], entry: dict[str, Any]) -> None:
+        """
+        Ein Gegendienst, der beim Start von Home Assistant fällig ist, wartet auf sein Gerät (2.40.0, Review LOG-01): der Aufruf ginge sonst ins Leere, und die
+        Sirene bliebe an. Der Eintrag bleibt so lange im Lauf: Deaktivieren schaltet wie immer sofort zurück. Die Geräte, die schon da sind, warten nicht.
+        """
+        domain, service = str(entry.get("domain")), str(entry.get("service"))
+        while self._startup.active:
+            targets = [str(t) for t in entry.get("target") or []]
+            missing = [t for t in targets if not is_there(self.hass, domain, service, t)]
+            if not missing:
+                return
+            if len(missing) < len(targets) and entry in (run.get("undo") or []):
+                entry["target"] = [t for t in targets if t not in missing]
+                rest = {**entry, "target": missing}
+                run["undo"].append(rest)
+                self._arm_undo(run, rest)
+                return
+            await self._sleep(STARTUP_POLL)
 
     async def _undo_now(self, run: dict[str, Any], entry: dict[str, Any]) -> None:
         """
@@ -2158,9 +2366,16 @@ class WorkflowRunner:
             _LOGGER.exception("%s: the address of the custom sound could not be signed; the default sound %s plays instead", self.entry.title, default)
             return loop_url(self.hass, base, default, seconds)
 
-    async def _play(self, step: dict[str, Any], resumable: bool = False) -> None:
+    async def _play(self, step: dict[str, Any], resumable: bool = False, late: bool = False) -> None:
         owner = self._run  # der Lauf dieses Tons: löst ihn ein neuer Alarm ab, übernimmt der den Lautsprecher (siehe _owned_by_alarm)
         players = list(step.get("players", []))
+        missing = [] if late or owner is None else self._absent("media_player", "play_media", players, bool(owner.get("test")))
+        if missing:
+            players = self._miss_tone(step, resumable, players, missing)
+            if not players:
+                if step.get("duration"):  # die Zeit des Tons gehört zum Ablauf: ein abgewarteter Ton hält den nächsten Schritt so lange auf wie sonst
+                    await self._sleep(self._remaining(step["duration"]) if resumable else step["duration"])
+                return
         if owner is not None and not owner.get("test"):
             await self._await_free(players)
         default = {"prealarm": "pre_beep", "chime": "tone_pip", "dechime": "off_fall"}.get(str(step.get("type")), "siren")
@@ -2399,6 +2614,7 @@ class WorkflowRunner:
         late, self._late = list(self._late), set()
         side, self._side_tasks = list(self._side_tasks), set()
         self._endless = set()  # mit den Aufgaben enden auch die Gruppen "bis deaktiviert" dieses Laufs
+        self._missed = {}  # und das Nachholen; im Lauf bleibt es für ein Neuladen stehen (run["missed"])
         # Ihre Aufgaben sind unter den Aufgaben nebenher (noch nicht fällige Einträge bleiben im Lauf: _flush_undos); ein begonnener Aufruf läuft zu
         # Ende (_undo_flights, nie hier abgebrochen)
         self._undo_tasks = {}

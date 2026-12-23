@@ -416,6 +416,7 @@ HEALTHLOG_RANGES: Final = (3, 12, 24, 168, 720, 4320, 8760)
 DATA_HEALTHCHECK: Final = f"{DOMAIN}_healthcheck"
 # Empfängergruppen (1.100.0): eigene Dienste notify.<name>, die an mehrere Benachrichtigungsdienste weitergeben
 DATA_RECIPIENT_GROUPS: Final = f"{DOMAIN}_recipient_groups"
+DATA_STARTUP: Final = f"{DOMAIN}_startup"  # Fenster des Starts von Home Assistant (startup.py)
 MAX_RECIPIENT_GROUPS: Final = 20
 MAX_GROUP_MEMBERS: Final = 20
 # Eigener Name (Review 2026-12-14, CORE-6): bis 2.17.2 hiess auch die Grenze der Aktions-Gruppe so, die zweite Zuweisung überschrieb die erste

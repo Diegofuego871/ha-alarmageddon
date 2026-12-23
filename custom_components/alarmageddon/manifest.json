@@ -5,6 +5,7 @@
     "bluetooth",
     "ffmpeg",
     "matter",
+    "mobile_app",
     "notify",
     "recorder",
     "zha"

@@ -19,6 +19,7 @@ from homeassistant.components import persistent_notification
 from homeassistant.components.alarm_control_panel import AlarmControlPanelState
 from homeassistant.core import Event, HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers.event import async_call_later
 from homeassistant.util import dt as dt_util, slugify
 
 from .const import (
@@ -44,6 +45,7 @@ from .const import (
 )
 from .controller import AlarmController
 from .devices import notify_name, sensor_info
+from .startup import STARTUP_POLL, async_get_startup
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -616,6 +618,8 @@ class Notifier:
         self.silence = None
         # Letzte Meldung "nicht erreichbar" je Sensor (1.87.0, Drosselung)
         self._offline_sent: dict[str, Any] = {}
+        self._startup = async_get_startup(hass)
+        self._late: set[asyncio.Task] = set()  # Alarmmeldungen, die auf ihren Dienst warten (_send_late)
 
     @property
     def cfg(self) -> dict[str, Any]:
@@ -647,6 +651,8 @@ class Notifier:
         for unsub in self._unsubs:
             unsub()
         self._unsubs.clear()
+        for task in list(self._late):
+            task.cancel()
 
     # ----- Auslöser -----
 
@@ -1095,4 +1101,46 @@ class Notifier:
             async_persist(self.hass, self.cfg, kind, title, message, tag or f"alarmageddon_{self.entry.entry_id}_{kind}", mode)
         except Exception:  # noqa: BLE001 - die Benachrichtigung in Home Assistant ist Zusatz: die Meldung aufs Handy geht trotzdem hinaus
             _LOGGER.exception("%s: persistent notification failed", self.entry.title)
-        async_send(self.hass, targets or self._targets(kind, mode), build_payload(self.cfg, kind, title, message, tag=tag, actions=actions, critical=critical, volume=volume, url=url, mode=mode))
+        recipients = targets or self._targets(kind, mode)
+        payload = build_payload(self.cfg, kind, title, message, tag=tag, actions=actions, critical=critical, volume=volume, url=url, mode=mode)
+        async_send(self.hass, recipients, payload)
+        if kind == "triggered" and self._startup.active and self._ctl.state == AlarmControlPanelState.TRIGGERED:
+            self._send_later(recipients, payload)
+
+    # ----- Alarmmeldung beim Start von Home Assistant (2.40.0, Review LOG-15) -----
+
+    @callback
+    def _send_later(self, recipients: list[str], payload: dict[str, Any]) -> None:
+        """
+        Der Dienst eines Handys (notify.mobile_app_*) entsteht beim Start in einer eigenen Aufgabe, oft erst nach dieser Anlage. Für Empfänger, die noch fehlen,
+        geht die Alarmmeldung hinaus, sobald es sie gibt, solange dieser Alarm läuft. Auch für ein fehlendes Mitglied einer Empfängergruppe. Nie ein Fehler.
+        """
+        try:
+            groups = self.hass.data.get(DATA_RECIPIENT_GROUPS)
+            members = groups.registered_members if groups is not None else {}
+            wanted: list[str] = []
+            for target in recipients:
+                domain, _, service = target.partition(".")
+                wanted += [f"{domain}.{m}" for m in members[service]] if domain == "notify" and service in members else [target]
+            for target in dict.fromkeys(wanted):
+                if not self.hass.services.has_service(*target.split(".", 1)):
+                    task = self.hass.async_create_background_task(self._send_late(target, payload), f"alarmageddon late notification {self.entry.entry_id}")
+                    self._late.add(task)
+                    task.add_done_callback(self._late.discard)
+        except Exception:  # noqa: BLE001 - Zusatz: die Meldung an alle übrigen ist hinaus
+            _LOGGER.exception("%s: preparing the alarm message for missing recipients failed", self.entry.title)
+
+    async def _send_late(self, target: str, payload: dict[str, Any]) -> None:
+        since = self._ctl.state_since
+        while self._startup.active:
+            done = asyncio.Event()
+            unsub = async_call_later(self.hass, STARTUP_POLL, callback(lambda _now, done=done: done.set()))
+            try:
+                await done.wait()
+            finally:
+                unsub()
+            if self._ctl.state != AlarmControlPanelState.TRIGGERED or self._ctl.state_since != since:
+                return  # deaktiviert, quittiert oder schon ein anderer Alarm
+            if self.hass.services.has_service(*target.split(".", 1)):
+                async_send(self.hass, [target], payload)
+                return

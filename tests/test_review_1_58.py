@@ -53,6 +53,11 @@ async def _boot(hass: HomeAssistant, **overrides: Any) -> MockConfigEntry:
     hass.set_state(CoreState.not_running)
     for entity in (FRONT_DOOR, WINDOW, MOTION):
         hass.states.async_set(entity, "off")
+    # Die Geräte der Aktionen sind schon da (seit 2.40.0 holt der Alarm nach, was beim Start noch fehlt: tests/test_restart_alarm.py)
+    for flow in (steps for name, flows in overrides.items() if name.startswith("workflows") for steps in flows.values()):
+        for entity in (t for step in flow for t in [*step.get("target", []), *step.get("players", [])]):
+            if hass.states.get(entity) is None:
+                hass.states.async_set(entity, "off")
     entry = MockConfigEntry(domain=DOMAIN, entry_id=ENTRY_ID, title="Haus", data={"name": "Haus"}, options=options(**overrides))
     entry.add_to_hass(hass)
     assert await hass.config_entries.async_setup(entry.entry_id)
