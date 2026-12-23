@@ -120,6 +120,22 @@ for (const lang of ["de", "en"]) {
     await s.tap('#ag-step [data-wf="pick"][data-ent="light.flur"]');
     check(`${tag}: Licht bietet Einstellungen an`, await s.waitFor("return !!r.querySelector('#ag-step [data-wf=\"opt-on\"][data-key=\"color_temp_kelvin\"]') && !!r.querySelector('#ag-step [data-wf=\"opt-on\"][data-key=\"brightness_pct\"]')"));
     check(`${tag}: kein JSON-Feld`, await s.ev("return !r.querySelector('#ag-step textarea') && !r.querySelector('#ag-step').innerText.includes('{')"));
+    // Licht und Rollladen in einem Schritt (2.40.0, LOG-33): der Hinweis steht bei "Einschalten" und "Ausschalten", nicht bei "Umschalten"
+    const mixedHint = () => s.ev("const p=r.querySelector('#ag-step .ag-actions'); const h=p?.parentElement.querySelector('.ag-small'); return h ? h.textContent.trim() : ''");
+    await s.tap('#ag-step [data-wf="eq"]');
+    await s.page.keyboard.type("rollladen_wohn");
+    await s.tap('#ag-step [data-wf="pick"][data-ent="cover.rollladen_wohnzimmer"]');
+    const act = (a) => s.tap(`#ag-step [data-wf="action"][data-value="${a}"]`);
+    const hintOn = await mixedHint();
+    await s.page.screenshot({ path: `${outDir}/actions-mixed-${lang}-${mobile ? "handy" : "desktop"}.png` });
+    await act("off");
+    const hintOff = await mixedHint();
+    await act("toggle");
+    const hintToggle = await mixedHint();
+    check(`${tag}: gemischte Geräte: Hinweis zu Rollläden und Schlössern bei Ein und Aus, nicht beim Umschalten`, hintOn.length > 40 && hintOn === hintOff && hintToggle === "", JSON.stringify([hintOn, hintOff, hintToggle]));
+    await act("on");
+    await s.tap('#ag-step [data-wf="unpick"][data-ent="cover.rollladen_wohnzimmer"]');
+    check(`${tag}: nur noch das Licht: seine Einstellungen sind wieder da, der Hinweis ist weg`, (await mixedHint()) === "" && await s.ev("return !!r.querySelector('#ag-step [data-wf=\"opt-on\"][data-key=\"color_temp_kelvin\"]')"));
     await s.tap('#ag-step [data-wf="opt-on"][data-key="color_temp_kelvin"]');
     check(`${tag}: Regler nach dem Einschalten`, await s.waitFor("return !!r.querySelector('#ag-step input[type=\"range\"][data-key=\"color_temp_kelvin\"]')"));
     await s.tap('#ag-step [data-wf="apply"]');

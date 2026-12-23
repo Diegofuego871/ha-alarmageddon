@@ -855,6 +855,7 @@ dialog.ag-sheetdlg > .ag-side-body:focus, .ag-sheet > .ag-side-body:focus { outl
 .ag-act { display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 14px; border-radius: 12px; border: 1px solid var(--ag-divider); background: var(--ag-card); color: var(--ag-text); font: inherit; cursor: pointer; }
 .ag-act.on { background: var(--ag-primary-soft); border-color: transparent; color: var(--ag-primary); font-weight: 500; }
 .ag-actions { display: flex; flex-direction: column; gap: 10px; }
+.ag-actions + .ag-small { margin-top: 12px; }
 .ag-log-tools { margin-bottom: 4px; flex-direction: column; align-items: stretch; gap: 10px; }
 .ag-lfields { display: flex; flex-wrap: wrap; gap: 12px 16px; }
 .ag-field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }

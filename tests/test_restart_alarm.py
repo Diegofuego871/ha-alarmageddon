@@ -285,18 +285,20 @@ async def test_a_tone_plays_its_rest_once_the_speaker_is_there(hass: HomeAssista
     assert levels == {PLAYER: 0.3, OTHER: 0.2}
 
 
-async def test_a_tone_whose_time_is_up_is_never_caught_up(hass: HomeAssistant, hass_storage, freezer) -> None:
+@pytest.mark.parametrize("later", [30, 40], ids=["genau um", "lange um"])
+async def test_a_tone_whose_time_is_up_is_never_caught_up(hass: HomeAssistant, hass_storage, freezer, later: int) -> None:
+    """Auch genau am Ende nicht: eine Dauer von 0 hiesse "bis deaktiviert"."""
     await hass.config.async_update(internal_url="http://192.168.1.2:8123")
     played = async_mock_service(hass, "media_player", "play_media")
-    for name in ("media_stop", "volume_set"):
-        async_mock_service(hass, "media_player", name)
+    level = async_mock_service(hass, "media_player", "volume_set")
+    async_mock_service(hass, "media_player", "media_stop")
     await start(hass, hass_storage, workflows={"home": [tone(30)]})
     await started(hass)
-    await advance(hass, freezer, 40)
+    await advance(hass, freezer, later)
     hass.states.async_set(PLAYER, "idle", {"volume_level": 0.3})
     await advance(hass, freezer, 2)
     await advance(hass, freezer, 200)
-    assert not played
+    assert not played and not level
 
 
 # ----- LOG-03: ein durchgelaufener Ablauf -----

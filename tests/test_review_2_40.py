@@ -23,6 +23,7 @@ import pytest
 from homeassistant.components.alarm_control_panel import AlarmControlPanelState
 from homeassistant.components.light import LIGHT_TURN_ON_SCHEMA
 from homeassistant.core import HomeAssistant, ServiceCall
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import config_validation as cv
 from pytest_homeassistant_custom_component.common import async_mock_service
 
@@ -267,6 +268,148 @@ async def test_a_hanging_speaker_delays_the_alarm_tone_only_once(hass: HomeAssis
     await entry.runtime_data.workflow.async_stop()
 
 
+async def test_a_reload_waits_for_an_undo_that_is_just_switching_off(hass: HomeAssistant) -> None:
+    """Dasselbe für ein "Rückgängig nach einer Zeit" am Ende der Ausgangsverzögerung (LOG-79): das alte Ausschalten trifft die Sirene des Alarms nicht."""
+    switch = _real_switch(hass, delay_off=5 * ANSWER)
+    entry = await setup_alarm(hass, exit_delay_away=60, workflows_arming={"away": [UNDO]}, workflows={"away": [STEP]})
+    await _arm(hass)
+    await asyncio.sleep(ANSWER)
+    entry.runtime_data.controller._go_armed()
+    await asyncio.sleep(ANSWER)
+    assert len(switch["turn_off"]) == 1, "das Ausschalten läuft"
+    await hass.config_entries.async_reload(entry.entry_id)
+    hass.states.async_set(WINDOW, "on")
+    await asyncio.sleep(8 * ANSWER)
+    assert state(hass) == AlarmControlPanelState.TRIGGERED and hass.states.get(SIREN).state == "on"
+    await _disarm(hass)
+    assert hass.states.get(SIREN).state == "off"
+    _idle(entry)
+
+
+@pytest.mark.parametrize("step", [0.2, 1.2, 2.2, 3.2])
+async def test_a_reload_waits_for_a_finished_tone_that_puts_the_speaker_back(hass: HomeAssistant, step: float) -> None:
+    """Dasselbe, wenn der Ton von selbst zu Ende ging: sein Lauf endet nicht, nur der Ton stellt noch zurück."""
+    entry, _player = await _tone_is_over(hass, exit_delay_away=0, workflows_armed={"away": [SHORT, {"type": "wait", "seconds": 60}]})
+    await asyncio.sleep(step * ANSWER)
+    await hass.config_entries.async_reload(entry.entry_id)
+    hass.states.async_set(WINDOW, "on")
+    await asyncio.sleep(15 * ANSWER)
+    assert state(hass) == AlarmControlPanelState.TRIGGERED and _speaker(hass) == ("playing", 0.9)
+    await _disarm(hass)
+    assert _speaker(hass) == ("off", 0.3)
+    _idle(entry)
+
+
+def _slow_stop(hass: HomeAssistant, wait: Any) -> None:
+    """Nur der Stopp des Lautsprechers braucht länger: `wait` läuft vor dem Stopp des Nachbaus."""
+    stop = hass.services.async_services_for_domain("media_player")["media_stop"].job.target
+
+    async def media_stop(call: ServiceCall) -> None:
+        await wait()
+        await stop(call)
+
+    hass.services.async_register("media_player", "media_stop", media_stop)
+
+
+async def test_the_alarm_tone_waits_for_a_stop_that_is_still_on_its_way(hass: HomeAssistant) -> None:
+    """Der Lautsprecher stoppt langsamer, als er Töne annimmt: der alte Stopp käme sonst nach dem Start des Alarmtons an."""
+    entry, _player = await _tone_ends(hass, "exit")
+    await asyncio.sleep(10 * ANSWER)
+    await _disarm(hass)
+    _slow_stop(hass, lambda: asyncio.sleep(6 * ANSWER))
+    await _arm(hass)
+    await asyncio.sleep(5 * ANSWER)
+    entry.runtime_data.controller._go_armed()
+    await asyncio.sleep(0.2 * ANSWER)
+    hass.states.async_set(WINDOW, "on")
+    await asyncio.sleep(20 * ANSWER)
+    assert state(hass) == AlarmControlPanelState.TRIGGERED and _speaker(hass) == ("playing", 0.9)
+    await _disarm(hass, 25 * ANSWER)
+    assert _speaker(hass)[1] == 0.3
+    _idle(entry)
+
+
+async def test_a_failed_restore_still_hands_over_the_state_before_the_tone(hass: HomeAssistant) -> None:
+    """Das Zurückstellen nach dem Ton scheiterte, der Alarm beginnt beim letzten Stopp: nach dem Deaktivieren gilt die Lautstärke vor dem Ton."""
+    entry, player = await _tone_ends(hass, "exit")
+    level = hass.services.async_services_for_domain("media_player")["volume_set"].job.target
+    failed: list[ServiceCall] = []
+
+    async def volume_set(call: ServiceCall) -> None:
+        if not failed:
+            failed.append(call)
+            raise HomeAssistantError("not reachable")
+        await level(call)
+
+    hass.services.async_register("media_player", "volume_set", volume_set)
+    for _ in range(400):
+        await asyncio.sleep(ANSWER / 20)
+        if len(player["media_stop"]) == 3:
+            break
+    assert failed and failed[0].data["volume_level"] == 0.3 and len(player["media_stop"]) == 3, "der letzte Stopp läuft"
+    hass.states.async_set(WINDOW, "on")
+    await asyncio.sleep(10 * ANSWER)
+    assert state(hass) == AlarmControlPanelState.TRIGGERED and _speaker(hass) == ("playing", 0.9)
+    await _disarm(hass)
+    assert _speaker(hass)[1] == 0.3
+    _idle(entry)
+
+
+async def test_a_finished_tone_on_a_hanging_speaker_delays_the_alarm_tone_only_once(hass: HomeAssistant, monkeypatch) -> None:
+    """
+    Der Ton ist zu Ende, sein Stopp hängt: der Alarm wartet einmal darauf, nicht beim Start und beim Alarmton noch einmal. Nach dem Deaktivieren gilt die
+    Lautstärke vor dem Ton, auch wenn der Stopp bis dahin nie zurückkam.
+    """
+    monkeypatch.setattr(workflow_module, "SNAPSHOT_TIMEOUT", 5 * ANSWER)
+    monkeypatch.setattr(workflow_module, "HANDOVER_TIMEOUT", 5 * ANSWER)
+    await hass.config.async_update(internal_url="http://192.168.1.2:8123")
+    hass.states.async_set(PLAYER, "idle", {"volume_level": 0.3})
+    player, back, asked = _real_player(hass, 0), asyncio.Event(), []
+
+    async def hangs(call: ServiceCall) -> None:
+        asked.append(call)
+        await back.wait()
+
+    hass.services.async_register("media_player", "media_stop", hangs)
+    entry = await setup_alarm(hass, exit_delay_away=0, workflows_armed={"away": [SHORT, {"type": "wait", "seconds": 60}]}, workflows={"away": [ALARM_TONE]})
+    await _arm(hass)
+    for _ in range(400):
+        await asyncio.sleep(ANSWER / 20)
+        if asked:
+            break
+    assert asked and _speaker(hass) == ("playing", 0.2), "der Ton ist zu Ende, sein Stopp hängt"
+    hass.states.async_set(WINDOW, "on")
+    await asyncio.sleep(9 * ANSWER)
+    assert state(hass) == AlarmControlPanelState.TRIGGERED and len(player["play_media"]) == 2 and _speaker(hass)[1] == 0.9
+    monkeypatch.setattr(workflow_module, "SERVICE_TIMEOUT", ANSWER)
+    await _disarm(hass)
+    assert _speaker(hass)[1] == 0.3
+    back.set()
+    await asyncio.sleep(3 * ANSWER)
+    _idle(entry)
+
+
+async def test_a_device_taken_over_in_the_middle_of_its_restore_is_never_left_on(hass: HomeAssistant) -> None:
+    """Der Test stellt die Sirene gerade zurück, da beginnt ein Alarm, der sie ohne "Rückgängig" schaltet: den Stand vor dem Test hat jetzt der Alarm."""
+    switch = _real_switch(hass, delay_off=5 * ANSWER)
+    entry = await setup_alarm(hass, exit_delay_away=0, workflows={"home": [STEP], "away": [{**STEP, "restore": False}]})
+    await _arm(hass)
+    runner = entry.runtime_data.workflow
+    assert await runner.async_run("home", test=True)
+    await asyncio.sleep(ANSWER)
+    assert hass.states.get(SIREN).state == "on"
+    stop = hass.async_create_task(runner.async_stop())
+    await asyncio.sleep(ANSWER)
+    assert len(switch["turn_off"]) == 1, "das Zurückstellen läuft"
+    hass.states.async_set(WINDOW, "on")
+    await asyncio.sleep(12 * ANSWER)
+    await stop
+    assert state(hass) == AlarmControlPanelState.TRIGGERED and hass.states.get(SIREN).state == "on"
+    await _disarm(hass)
+    assert hass.states.get(SIREN).state == "off"
+    _idle(entry)
+
+
 # ----- LOG-06: eine Lampe in einer Farbe -----
 
 COLOURS = {
@@ -298,6 +441,12 @@ async def test_a_light_returns_to_its_colour(hass: HomeAssistant, hass_storage, 
     wanted = COLOURS[mode] if mode == "white" else {**bright, **COLOURS[mode]}
     assert {k: tuple(v) if isinstance(v, (list, tuple)) else v for k, v in data.items()} == wanted
     cv.make_entity_service_schema(LIGHT_TURN_ON_SCHEMA)(dict(on[0].data))  # Home Assistant nimmt den Aufruf an
+
+
+async def test_the_remembered_state_never_holds_a_missing_value(hass: HomeAssistant) -> None:
+    hass.states.async_set("light.stube", "on", {"color_mode": "brightness", "brightness": 120, "color_temp_kelvin": None})
+    entry = await setup_alarm(hass)
+    assert entry.runtime_data.workflow._snapshot(["light.stube"]) == {"light.stube": {"state": "on", "attributes": {"brightness": 120}}}
 
 
 async def test_a_state_saved_by_an_older_version_is_still_restored(hass: HomeAssistant) -> None:

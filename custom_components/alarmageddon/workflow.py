@@ -1024,8 +1024,7 @@ class WorkflowRunner:
             # Lautsprecher): ihr Zustand von vorher geht an den Alarm (1.87.0, Code-Review K1)
             inherited["yield"] = True
             try:
-                if not await self._watched(self._end_test(), SNAPSHOT_TIMEOUT, "test"):
-                    self._busy.pop(id(inherited), None)  # auf ein hängendes Gerät ist damit genug gewartet: kein Schritt wartet noch einmal (_await_free)
+                await self._watched(self._end_test(), SNAPSHOT_TIMEOUT, "test")
             except asyncio.CancelledError:
                 raise
             except Exception:  # noqa: BLE001 - das Ende des Tests darf den echten Alarm nie verhindern

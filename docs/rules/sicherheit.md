@@ -74,6 +74,19 @@ Ausgelagert aus `CLAUDE.md` (Review 2026-12-14, DOCS-1), Wortlaut unverändert. 
   ein); an, gilt `realarm_scopes[auslöser]` des laufenden Alarms (`const.realarm_for`, Auslöser = `plan[0]`, "Immer aktiv" = `always`), fehlt er, der
   gemeinsame Wert. Beschädigte Werte bleiben im Bereich 1 bis 10, der Alarm läuft immer weiter. Panel, Backup und `save_system` prüfen streng
   (`schemas.REALARM_SCOPES`). Ein neuer Auslöser ergänzt `WORKFLOW_TRIGGERS`, `RA_SCOPES` (Panel) und die Tests `tests/test_realarm_per_mode.py`.
+- **Übergabe an den Alarm ohne Lücke (seit 2.40.0, Review 2026-12-23, LOG-74 bis LOG-77, LOG-79, LOG-81; ersetzt `_offer`):** Ein Lauf gilt bis zu seinem letzten Aufruf als endend
+  (`_stopping` bis `_ended`), auch während seine Gegendienste laufen. Das Ende eines Tons ist eine eigene Aufgabe, die nie mitten drin abbricht (`_end_tone`, `_put_down`); wer
+  einen Lauf beendet oder die Anlage entlädt, wartet mit Grenze darauf (`_await_ends`). Vor **jedem** Aufruf an ein Gerät fragt `_restore_one`, ob es inzwischen dem Alarm gehört.
+  Was ein Alarm sich als "Stand von vorher" merkt, ist der Stand vor dem Ton (`_tone_state`) und nach allen vorgemerkten Gegendiensten (`_settled`, `_undo_state`), nie ein halb
+  zurückgestellter. Löst ein Alarm ohne eigene Aktionen einen Test oder Lauf ab, endet dieser wie jeder andere (`_retire`). Ein neuer Aufruf an ein Gerät am Ende eines Laufs meldet sich mit
+  `_mark_busy`/`_mark_idle`. Tests `tests/test_review_2_40.py` (Alarm in jeder Phase eines langsamen Lautsprechers), Zeilen "Review LOG-74" bis "LOG-81" in `scripts/mutation_check.py`.
+- **Neustart mitten im Alarm (seit 2.40.0, LOG-01, LOG-03, LOG-15):** Fehlt beim Start von Home Assistant ein Gerät oder Dienst noch, laufen die übrigen Schritte sofort, der fehlende wird je Gerät
+  vorgemerkt und nachgeholt, sobald es da ist (`workflow._absent`, `_miss`, `_catch_up_device`; gespeichert in `run["missed"]`), höchstens bis `STARTUP_GRACE` nach dem Start (`startup.py`) und nur, solange derselbe
+  Alarm läuft; ein späterer Schritt für dasselbe Gerät ersetzt ihn. Im laufenden Betrieb gilt das nie. Ebenso die Alarmmeldung an ein Handy, dessen Dienst noch fehlt
+  (`notify._send_later`, auch Mitglieder einer Empfängergruppe), und ein fälliger Gegendienst (`_undo_ready`). Ein durchgelaufener Ablauf trägt `done` (`_on_flow_done`): nach Neuladen oder Neustart läuft
+  sein letzter Schritt nicht noch einmal (`_resume_at`); ohne Vermerk (Absturz mitten darin) schon, im Zweifel alarmieren. Tests `tests/test_restart_alarm.py`.
+- **Ausfall während des Alarms (seit 2.40.0, LOG-07):** fällt ein Sensor der Zone während des Alarms aus, meldet ihn die Anlage nach dem Quittieren wie nach der Ausgangsverzögerung (`_arming_gone`,
+  `_offline_after_arming`; mit "Ausfall gilt als Alarm" löst er einmal erneut aus), und offen zurück ist er ein Öffnen. Während des Alarms selbst keine Meldung.
 - Ausfall in der Ausgangsverzögerung (seit 1.89.0): ein Sensor der Zone, der in der Ausgangsverzögerung ausfällt und beim Scharfwerden nicht zurück
   ist, wird gemeldet wie ein Ausfall im scharfen Zustand (mit "Ausfall gilt als Alarm" der Alarm); zu → ausgefallen → offen nach dem Scharfwerden ist
   ein Öffnen. Nie still scharf werden. Tests `tests/test_exit_delay_offline.py`, Zeilen "Ausgangsverzögerung" in `scripts/mutation_check.py`.

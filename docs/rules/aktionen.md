@@ -18,6 +18,11 @@ Ausgelagert aus `CLAUDE.md` (Review 2026-12-14, DOCS-1), Wortlaut unverändert. 
   (`workflow._on_disarmed`, aus dem Alarm im Lauf der Aktionen nach dem Quittieren, `_end`), nie bei "Quittieren" und nie ohne scharfen
   Modus (`_mode_seen`). Sie sind Zusatz: Scharfschalten und Alarm beenden sie sofort, kein Gerät und kein Fehler hält den Alarm oder das
   Scharfschalten auf. Tests in `tests/test_disarmed_actions.py` und `tests/test_action_hang.py`, Zeilen in `scripts/mutation_check.py`.
+- **Verschiedene Gerätearten in einem Schritt (seit 2.40.0, Review LOG-33, Entscheid des Nutzers 2026-12-23 "Nur verriegeln"):** `homeassistant.turn_on`/`turn_off` überspringt Rollläden, Ventile und
+  Schlösser still. `schemas.split_mixed` gibt darum jeder Art ihren Dienst: "Einschalten" öffnet Rollläden und Ventile und verriegelt Schlösser, "Ausschalten" schliesst sie und lässt Schlösser, wie sie
+  sind. **Ein gemischter Schritt entriegelt nie ein Schloss**, auch nicht über "Rückgängig nach einer Zeit"; Entriegeln geht nur mit einem eigenen Schritt. Jeder Ort, der einen Schritt "Gerät schalten"
+  ausführt (`workflow._step`, `monitor._step`), geht über `split_mixed`; die Arten laufen nebeneinander. Hinweis im Panel: `optsMixed`. Tests `tests/test_mixed_devices.py`.
+- **Farbe einer Lampe (seit 2.40.0, LOG-06):** gemerkt wird die Farbe des aktiven Farbmodus (`COLOR_ATTRS`), nie ein Wert ohne Angabe (None): `light.turn_on` lehnte den Aufruf sonst ab.
 - Rückgängig nach einer Zeit (seit 1.37.0, Schritt "Gerät schalten", `undo_after`): die Zeit bestimmt allein der Nutzer und zählt ab dem Aufruf, auch über
   Neuladen und Neustart (`run["undo"]`, `workflow._arm_undo`); Deaktivieren, Quittieren und das Ende eines Tests schalten sofort zurück
   (`_flush_undos`), der Gegendienst ist wie jeder Aufruf begrenzt. **Seit 1.142.0 (Code-Review 1.141.0, Entscheide des Nutzers 2026-12-04):** ein begonnener Gegendienst wird nie abgebrochen
@@ -48,7 +53,7 @@ Ausgelagert aus `CLAUDE.md` (Review 2026-12-14, DOCS-1), Wortlaut unverändert. 
   (`run["group"]`); eine Gruppe nebenher mit Anzahl oder Dauer ebenso mit ihrem Rest (seit 1.145.0: Vermerk `run["groups"]` mit `round` oder `until`, `_note_group`,
   `_resume_groups`; ohne Vermerk oder mit geändertem Schritt startet nichts, "nicht raten"). **Der gespeicherte Schritt wird nach einem Neustart wieder ausgeführt:** was
   nebenher läuft und eine Dauer hat (Ton, Gruppe), behält darum seinen Vermerk und spielt nur den Rest (`_note_tone` gibt den Schritt mit der Restdauer zurück, None wenn
-  sie um ist; bis 1.144.0 spielte ein Ton am gespeicherten Schritt seine ganze Dauer noch einmal). Jeder neue Schritt mit Dauer, der nebenher laufen kann, braucht dafür einen Test. Wer Schritte einer Liste durchsucht (Meldung vorhanden, Empfänger, Lautsprecher, Geräte zum Zurückstellen), nimmt die Schritte der
+  sie um ist; bis 1.144.0 spielte ein Ton am gespeicherten Schritt seine ganze Dauer noch einmal). Jeder neue Schritt mit Dauer, der nebenher laufen kann, braucht dafür einen Test. Seit 2.40.0 läuft er nicht wieder, wenn der Ablauf schon durchgelaufen war (Vermerk `done`, siehe "Neustart mitten im Alarm" in `docs/rules/sicherheit.md`). Wer Schritte einer Liste durchsucht (Meldung vorhanden, Empfänger, Lautsprecher, Geräte zum Zurückstellen), nimmt die Schritte der
   Gruppen mit (`workflow.flat_steps`, `notify._with_groups`, `step_entities`). Panel: Variante B, Rahmen in der Farbe der Liste (`--z`), die Liste in einer
   Gruppe ist eine Liste wie die anderen (`data-zone="<Liste>:<Stelle>"`, `actions.js baseZone/groupIndex`); wandert eine Gruppe in einen anderen Bereich,
   fallen ungültige Aktionen erst nach einer Rückfrage weg (`_moveAcross`). Tests in `tests/test_group.py` und `tests/test_action_hang.py`, Suite
