@@ -948,3 +948,34 @@ async def test_a_test_of_the_whole_group_still_counts_as_its_check(hass: HomeAss
     await finish(hass, check)
     check._tick()
     assert GROUP not in check._runs
+
+
+async def test_a_check_switched_on_by_a_restored_backup_runs_from_now_on(hass: HomeAssistant, freezer, monkeypatch: pytest.MonkeyPatch) -> None:
+    """
+    2.40.0 (Review LOG-20): ein Backup bringt nur die Einstellung zurück, nicht den Beginn des Zeitplans. Bis 2.39.x stand die Prüfung danach auf "ein" und
+    lief nie, auch nicht "überfällig". Der Zeitplan beginnt jetzt beim nächsten Blick darauf: nie eine Prüfung für eine Zeit davor, ab da nach Plan.
+    """
+    await _zurich(hass, freezer, "2026-12-06T10:05:00+01:00")  # Sonntag, fünf Minuten nach der Prüfzeit
+    check, _phone = await build(hass)
+    started: list[tuple[str, str]] = []
+    monkeypatch.setattr(check, "_start", lambda service, by, only: started.append((service, by)))
+    check.groups.clear()  # so liegt die Ablage nach dem Wiederherstellen auf einem neuen Home Assistant
+    check._tick()
+    assert started == [] and check.overdue() == []
+    assert check._data()["groups"][GROUP]["armed_from"] == dt_util.utcnow().isoformat()
+    freezer.move_to("2026-12-20T09:00:00+00:00")
+    check._tick()
+    assert started == []  # monatlich: am dritten Sonntag ist nichts fällig
+    assert check.groups[GROUP]["armed_from"] == "2026-12-06T09:05:00+00:00"  # der Beginn wandert nicht mit
+    freezer.move_to("2027-01-03T09:00:10+00:00")
+    check._tick()
+    assert started == [(GROUP, "cycle")]
+    freezer.move_to("2027-02-09T09:00:00+00:00")
+    assert [g["group"] for g in check.overdue()] == [GROUP]  # eine verpasste Prüfzeit fällt wieder auf
+
+
+async def test_a_check_that_is_off_gets_no_schedule(hass: HomeAssistant) -> None:
+    check, _phone = await build(hass, enabled=False)
+    check.groups.clear()
+    check._tick()
+    assert check.groups[GROUP]["armed_from"] is None

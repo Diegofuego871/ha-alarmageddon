@@ -275,6 +275,11 @@ class DeliveryCheck:
                 group = self.groups.setdefault(service, _empty_group())
                 if service in self._runs or not cfg["enabled"]:
                     continue
+                if _parse(group.get("armed_from")) is None:
+                    # Eingeschaltet, aber ohne Beginn (Review LOG-20): ein Backup bringt nur die Einstellung zurück. Ohne Beginn wäre nie eine Zeit
+                    # fällig und nie eine überfällig; er gilt ab jetzt, wie beim Einschalten: nie eine Prüfung für eine Zeit davor
+                    group["armed_from"] = now.isoformat()
+                    self._save()
                 slot = due_slot(cfg, group, now, tz)
                 if slot is not None:
                     group["done_slot"] = slot.isoformat()  # sofort: nie zweimal für dieselbe Zeit
