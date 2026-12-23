@@ -20,11 +20,14 @@ from typing import Any
 import pytest
 from homeassistant.components.alarm_control_panel import AlarmControlPanelState
 from homeassistant.core import HomeAssistant, ServiceCall, State
+from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers import entity_registry as er
 from homeassistant.util import dt as dt_util
 from pytest_homeassistant_custom_component.common import async_mock_service, mock_restore_cache_with_extra_data
 
 import custom_components.alarmageddon as integration
 from custom_components.alarmageddon import workflow as workflow_module
+from custom_components.alarmageddon.delivery import DeliveryCheck
 from custom_components.alarmageddon.settings import async_get_settings
 from custom_components.alarmageddon.workflow import WorkflowRunner
 
@@ -154,6 +157,56 @@ async def test_a_recipient_group_survives_another_system_whose_unloading_outlast
         assert await reload
         finish.set()
         assert await unload
+    await settle(hass)
+    await call(hass, "alarm_arm_home", "alarm_control_panel.garage")
+    hass.states.async_set(WINDOW, "on")
+    await settle(hass)
+    assert state(hass, "alarm_control_panel.garage") == AlarmControlPanelState.TRIGGERED
+    assert hass.services.has_service("notify", "familie") and len(push) == 1
+
+
+async def test_a_recipient_group_survives_another_system_that_unloads_while_this_one_still_reads_the_delivery_check(hass: HomeAssistant, monkeypatch) -> None:
+    """
+    Dazwischen: die andere Anlage hat die Empfangsprüfung schon beendet, diese lädt sie neu und wartet auf die Ablage. Sie gilt noch nicht als
+    geladen, der Dienst der Gruppe wird darum abgemeldet; sie meldet ihn danach wieder an, weil der letzte Abgleich nach allem Warten kommt.
+    """
+    push = await _alarm_goes_to_a_group(hass)
+    first, second = await setup_alarm(hass, "Anbau"), await setup_alarm(hass, "Garage")
+    start, load = WorkflowRunner.async_start, DeliveryCheck.async_load
+    loading, go_on, stopping, finish, reading, read = (asyncio.Event() for _ in range(6))
+
+    async def no_selftest(*_args: Any) -> None:
+        """Wie oben: nur der Dienst der Gruppe zählt hier."""
+
+    async def slow_start(self) -> None:
+        await start(self)
+        loading.set()
+        await go_on.wait()
+
+    async def slow_stop(*_args: Any) -> None:
+        stopping.set()
+        await finish.wait()
+
+    async def slow_load(self) -> None:
+        reading.set()
+        await read.wait()  # die Ablage liest langsam
+        await load(self)
+
+    with monkeypatch.context() as patched:
+        patched.setattr(WorkflowRunner, "async_start", slow_start)
+        patched.setattr(DeliveryCheck, "async_load", slow_load)
+        patched.setattr(integration, "async_stop_selftest", slow_stop)  # der letzte der vier Stopps, nach dem der Empfangsprüfung
+        patched.setattr(integration, "async_get_selftest", no_selftest)
+        reload = hass.async_create_task(hass.config_entries.async_reload(second.entry_id))
+        await loading.wait()
+        unload = hass.async_create_task(hass.config_entries.async_unload(first.entry_id))
+        await stopping.wait()
+        go_on.set()
+        await reading.wait()
+        finish.set()
+        assert await unload and not hass.services.has_service("notify", "familie")
+        read.set()
+        assert await reload
     await settle(hass)
     await call(hass, "alarm_arm_home", "alarm_control_panel.garage")
     hass.states.async_set(WINDOW, "on")
@@ -386,6 +439,78 @@ async def test_the_last_stop_without_an_alarm_stays_as_it_was(hass: HomeAssistan
     assert [c.data["volume_level"] for c in player["volume_set"]] == [0.2, 0.3] and len(player["turn_off"]) == 1 and len(player["play_media"]) == 1
     assert hass.states.get(PLAYER).attributes["volume_level"] == 0.3
     assert runner.running is None and not runner._stopping and not runner._busy
+
+
+async def _alarm_in_the_last_stop(hass: HomeAssistant, player) -> tuple[Any, Any]:
+    """Aktivierungston, dann endet die Ausgangsverzögerung; der Alarm beginnt mitten im letzten Stopp und wird danach deaktiviert: Lautsprecher im Alarm, danach."""
+    await hass.config.async_update(internal_url="http://192.168.1.2:8123")
+    entry = await setup_alarm(hass, exit_delay_away=60, workflows_arming={"away": [TONE]}, workflows={"away": [ALARM_TONE]})
+    await hass.services.async_call("alarm_control_panel", "alarm_arm_away", {"entity_id": ALARM}, blocking=True)
+    await asyncio.sleep(5 * ANSWER)
+    entry.runtime_data.controller._go_armed()
+    for _ in range(400):
+        await asyncio.sleep(ANSWER / 20)
+        if len(player.get("media_stop", [])) == 3:
+            break
+    assert len(player["media_stop"]) == 3, "der letzte Stopp läuft"
+    await asyncio.sleep(ANSWER / 4)
+    hass.states.async_set(WINDOW, "on")
+    await asyncio.sleep(10 * ANSWER)
+    during = hass.states.get(PLAYER)
+    await hass.services.async_call("alarm_control_panel", "alarm_disarm", {"entity_id": ALARM}, blocking=True)
+    await asyncio.sleep(8 * ANSWER)
+    runner = entry.runtime_data.workflow
+    assert runner.running is None and not runner._stopping and not runner._busy
+    return during, hass.states.get(PLAYER)
+
+
+async def test_a_sonos_speaker_gets_its_volume_back_after_an_alarm_that_began_in_the_last_stop(hass: HomeAssistant) -> None:
+    """
+    Sonos verbraucht seinen Schnappschuss beim Zurückstellen (auch wenn es scheitert). Beginnt der Alarm im letzten Stopp, ist der des Tons schon
+    verbraucht: der Alarm braucht einen eigenen, sonst bliebe der Lautsprecher nach dem Deaktivieren auf der Lautstärke des Alarms.
+    """
+    er.async_get(hass).async_get_or_create("media_player", "sonos", "u1", suggested_object_id=PLAYER.split(".")[1])
+    hass.states.async_set(PLAYER, "idle", {"volume_level": 0.3})
+    saved: dict[str, State] = {}
+    order: list[str] = []
+
+    async def snapshot(call_: ServiceCall) -> None:
+        order.append("snapshot")
+        saved.update({e: hass.states.get(e) for e in _ids(call_)})
+
+    async def restore(call_: ServiceCall) -> None:
+        order.append("restore")
+        await asyncio.sleep(ANSWER)
+        for entity_id in _ids(call_):
+            if (before := saved.pop(entity_id, None)) is None:
+                raise HomeAssistantError("Restore failed, speakers are missing snapshots")
+            hass.states.async_set(entity_id, before.state, before.attributes)
+
+    hass.services.async_register("sonos", "snapshot", snapshot)
+    hass.services.async_register("sonos", "restore", restore)
+    during, after = await _alarm_in_the_last_stop(hass, _real_player(hass, ANSWER))
+    assert (during.state, during.attributes["volume_level"]) == ("playing", 0.9)
+    assert (after.state, after.attributes["volume_level"]) == ("idle", 0.3)
+    assert order == ["snapshot", "restore"] * 2
+
+
+@pytest.mark.parametrize("fails", [False, True], ids=["zurückgestellt", "Zurückstellen gescheitert"])
+async def test_another_speaker_gets_its_volume_back_after_an_alarm_that_began_in_the_last_stop(hass: HomeAssistant, fails: bool) -> None:
+    """Andere Lautsprecher: der gemerkte Stand gilt weiter, auch wenn das Zurückstellen nach dem Ton scheiterte."""
+    hass.states.async_set(PLAYER, "idle", {"volume_level": 0.3})
+    player = _real_player(hass, ANSWER)
+    works, tried = hass.services.async_services_for_domain("media_player")["volume_set"].job.target, []
+
+    async def volume_set(call_: ServiceCall) -> None:
+        tried.append(call_.data["volume_level"])
+        if fails and len(tried) == 2:
+            raise HomeAssistantError("unreachable")
+        await works(call_)
+
+    hass.services.async_register("media_player", "volume_set", volume_set)
+    during, after = await _alarm_in_the_last_stop(hass, player)
+    assert (during.state, during.attributes["volume_level"]) == ("playing", 0.9)
+    assert after.state == "idle" and after.attributes["volume_level"] == 0.3 and tried == [0.2, 0.3, 0.9, 0.3]
 
 
 async def test_an_aborted_last_stop_leaves_no_ending_run_behind(hass: HomeAssistant, monkeypatch) -> None:

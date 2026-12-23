@@ -622,6 +622,10 @@ class WorkflowRunner:
             return  # während ein Gerät langsam oder gar nicht antwortete, begann ein neuer Lauf (der Alarm): Lautsprecher und Ablage gehören ihm (Review LOG-72)
         players = sorted({p for step in run.get("steps") or [] if step.get("type") in ("sound", "chime", "dechime", "prealarm") for p in step.get("players", [])})
         if players:
+            # Den Schnappschuss von Sonos hat das Zurückstellen nach dem Ton verbraucht (auch wenn es scheiterte): ein Alarm, der jetzt beginnt, erbt ihn
+            # nicht, sondern macht einen eigenen. Der gemerkte Stand der übrigen Lautsprecher gilt weiter (Review LOG-72)
+            used = set(run.get("sonos") or [])
+            run["snapshot"], run["sonos"] = {e: saved for e, saved in (run.get("snapshot") or {}).items() if e not in used}, []
             # Wieder unter den endenden Läufen: beginnt der Alarm genau jetzt, wartet er auf diesen Stopp, statt von ihm still zu werden
             self._stopping.append(run)
             try:
