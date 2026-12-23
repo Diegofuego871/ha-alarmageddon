@@ -943,7 +943,9 @@ class Notifier:
         if buttons["open"]:
             actions.append({"action": PUSH_ACTION_OPEN, "title": self._t("action_open"), "uri": target})
         if buttons["silence"]:
-            actions.insert(0, {"action": f"{PUSH_ACTION_SILENCE}{self.entry.entry_id}", "title": self._t("action_silence")})
+            # Er stoppt wie das Quittieren alle Schritte und stellt die Geräte zurück: derselbe Schutz am gesperrten Handy (Review SEC-04)
+            actions.insert(0, {"action": f"{PUSH_ACTION_SILENCE}{self.entry.entry_id}", "title": self._t("action_silence"),
+                               **({"authenticationRequired": True} if self._ack_needs_unlock() else {})})
         if buttons["acknowledge"]:
             ack: dict[str, Any] = {"action": f"{PUSH_ACTION_ACK}{self.entry.entry_id}", "title": self._t("action_ack")}
             if self._ack_needs_unlock():

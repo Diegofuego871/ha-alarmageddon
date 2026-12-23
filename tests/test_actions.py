@@ -498,6 +498,22 @@ async def test_acknowledge_button_stays_as_it_was_without_the_code(hass: HomeAss
     assert "authenticationRequired" not in ack
 
 
+@pytest.mark.parametrize("needs_code", [True, False])
+async def test_silence_button_asks_to_unlock_like_acknowledging(hass: HomeAssistant, hass_ws_client, needs_code: bool) -> None:
+    """
+    2.40.0 (Review SEC-04): "Alarmton stumm" stoppt wie das Quittieren alle Schritte und stellt die Geräte zurück. Verlangt das Quittieren den Code,
+    trägt darum auch dieser Knopf authenticationRequired; sonst bleibt er wie bisher ohne Abfrage.
+    """
+    pushes = async_mock_service(hass, "notify", "handy")
+    code_hash, salt = hash_code("1234")
+    await setup_alarm(hass, code_hash=code_hash, code_salt=salt, code_ack_required=needs_code)
+    await _notify_settings(hass, hass_ws_client, silence_action=True)
+    await call(hass, "alarm_trigger")
+    await hass.async_block_till_done()
+    silence = next(a for a in pushes[-1].data["data"]["actions"] if a["action"].startswith("ALARMAGEDDON_SILENCE_"))
+    assert silence.get("authenticationRequired", False) is needs_code
+
+
 async def test_silence_from_push_stops_steps_keeps_alarm(hass: HomeAssistant, hass_ws_client, freezer) -> None:
     """Alarmton stumm: nur wenn eingeschaltet; stoppt die Schritte und stellt Geräte zurück, die Anlage bleibt im Alarm."""
     async_mock_service(hass, "notify", "handy")
