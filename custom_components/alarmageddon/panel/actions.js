@@ -486,9 +486,12 @@ export class ActionsUi {
     }
     // "Überwachung" ist ein eigener Reiter neben den Modi (nur bei eingeschalteter Überwachung, Anlage › Modi)
     if (this.trigger === "monitor" && s.monitor_enabled === true) return this.draft;
-    if (!this.triggers(s).includes(this.trigger)) this.trigger = "away";
+    // Rückfall auf "Abwesend", ist es abgeschaltet auf den ersten vorhandenen Modus (Review LOG-34): sonst bearbeitete man eine unsichtbare Liste, die
+    // beim Speichern nicht mitgeht
+    const keys = this.triggers(s);
+    if (!keys.includes(this.trigger)) this.trigger = keys.includes("away") ? "away" : keys[0];
     // Schalter aus: ein Ablauf für alles, bearbeitet wird der des ersten Reiters
-    if (!this.draft.perMode) this.trigger = this.triggers(s)[0];
+    if (!this.draft.perMode) this.trigger = keys[0];
     return this.draft;
   }
 
