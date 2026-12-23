@@ -1946,7 +1946,10 @@ export class PlanUi {
     const live = model
       ? [(f.marks || []).map((mk) => [mk.e, mk.x, mk.y, PlanUi.isMeasure(mk.e) ? null : (this.host._state(mk.e)?.state ?? null), model.state?.get(mk.e)?.kind || "", model.state?.get(mk.e)?.glow || null]), (f.rooms || []).map((r) => [r.pts, model.roomKind(r) || ""])]
       : null;
-    return JSON.stringify([f.image, f.h, f.tf || null, f.crop || null, f.model, this.cam(f, true), this.walls3d, this.see3d, dark, this.host.list.view.plan.rooms, live]);
+    // Breite der Zeichenfläche und Farben (Review PERF-26): ein anderes Fenster oder Theme ergibt ein anderes Bild. Die Wände folgen dem Attribut dark,
+    // der Boden zusätzlich der Einstellung der Ansicht
+    const look = [this.scene?.canvas.clientWidth || 0, Boolean(this.host.hasAttribute?.("dark")), ...["--ag-primary", "--ag-motion", "--ag-error", "--ag-text2"].map((name) => this._css(name, "rgb(0, 0, 0)"))];
+    return JSON.stringify([f.image, f.h, f.tf || null, f.crop || null, f.model, this.cam(f, true), this.walls3d, this.see3d, dark, look, this.host.list.view.plan.rooms, live]);
   }
 
   _pre3d() {

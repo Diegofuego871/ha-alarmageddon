@@ -113,6 +113,27 @@ for (const mobile of [true, false]) {
     check(`${tag}: ein neuer Messwert auf dem Nachbarstockwerk zeichnet dessen Standbild nicht neu`, there && measured.shots === 0 && measured.key === key, J({ there, shots: measured.shots, same: measured.key === key }));
     await v.ev("const g=r.host.plan.floors[2].marks.find((m) => m.e.startsWith('binary_sensor.')).e; window.parent.__setState(g, r.host._state(g)?.state === 'on' ? 'off' : 'on', { device_class: 'garage_door' }); return 1");
     check(`${tag}: das Garagentor zeichnet es weiter neu`, await v.waitFor("return window.__shots > 0", 6000));
+    // Ein Standbild gehört zu Breite und Farben, mit denen es entstand: nach einer Änderung entsteht es einmal neu, in Ruhe nie
+    const G = "fl_aaaaaaaa0003";
+    const shot = () => v.ev(`const s = r.host.plan._snaps.get('${G}'); const im = new Image(); im.src = s.url; return im.decode().then(() => ({ w: im.naturalWidth, cv: r.host.plan.scene.canvas.width, key: s.key, url: s.url, shots: window.__shots }))`);
+    const calm = async () => { for (let i = 0; i < 6; i++) { await v.ev("r.host._renderList(); return 1"); await v.page.waitForTimeout(500); } };
+    await v.page.waitForTimeout(1500);
+    const s0 = await shot();
+    await calm();
+    const s1 = await shot();
+    check(`${tag}: in Ruhe, auch bei mehrmaligem Neuzeichnen der Übersicht: kein neues Standbild`, s1.shots === s0.shots && s1.key === s0.key, J([s0.shots, s1.shots]));
+    await v.page.setViewportSize({ width: 1000, height: 950 });
+    await calm();
+    const s2 = await shot();
+    check(`${tag}: schmaleres Fenster: das Standbild entsteht einmal neu, in der Breite der Zeichenfläche`, s2.w === s2.cv && s2.w < s1.w && s2.shots === s1.shots + 1, J([s1.w, s2.w, s2.cv, s1.shots, s2.shots]));
+    await v.ev("for (const [k, c] of [['--ag-motion', 'rgb(255, 0, 255)'], ['--ag-primary', 'rgb(200, 0, 200)'], ['--ag-text2', 'rgb(255, 0, 0)']]) r.host.style.setProperty(k, c); return 1");
+    await calm();
+    const s3 = await shot();
+    check(`${tag}: andere Farben des Themes: das Standbild entsteht einmal neu`, s3.url !== s2.url && s3.shots === s2.shots + 1, J([s2.shots, s3.shots]));
+    await v.ev("r.host.toggleAttribute('dark'); return 1");
+    await calm();
+    const s4 = await shot();
+    check(`${tag}: dunkel statt hell: ebenso`, s4.url !== s3.url && s4.shots === s3.shots + 1, J([s3.shots, s4.shots]));
     check(`${tag}: Messwert im Nachbarstockwerk: keine Fehler der Seite`, v.errors.length === 0, v.errors.join(" | "));
     await v.ctx.close();
   }
