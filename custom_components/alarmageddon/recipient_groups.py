@@ -245,10 +245,18 @@ class RecipientGroups:
             _STACK.reset(token)
 
     async def _call(self, group: str, service: str, payload: dict[str, Any]) -> None:
+        # Selbsttest wie bei einem einzelnen Empfänger (notify._async_call, Review LOG-11): der Dienst der Gruppe endet ohne Fehler, auch wenn niemand
+        # die Meldung bekam. Hier importiert: der Selbsttest liest dieses Modul. Beide Aufrufe fangen alles ab und warten nie
+        from .selftest import async_note, async_resolve  # noqa: PLC0415
+
+        member = f"{NOTIFY}.{service}"
         try:
             await asyncio.wait_for(self.hass.services.async_call(NOTIFY, service, payload, blocking=True), GROUP_SEND_TIMEOUT)
         except Exception as err:  # noqa: BLE001 - ein Mitglied hält nie die übrigen auf; nie der Inhalt der Meldung ins Log
             _LOGGER.warning("Recipient group %s: notify.%s failed (%s)", group, service, type(err).__name__)
+            async_note(self.hass, None, "notify_failed", member, service=member, reason="timeout" if isinstance(err, TimeoutError) else "error")
+            return
+        async_resolve(self.hass, None, "notify_failed", member)
 
 
 async def async_get_recipient_groups(hass: HomeAssistant, settings: Any) -> RecipientGroups:

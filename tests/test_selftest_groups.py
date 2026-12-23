@@ -6,13 +6,16 @@ Nur lesen: der Selbsttest ruft nie einen Dienst auf.
 
 from __future__ import annotations
 
+import asyncio
 from typing import Any
 
 from homeassistant.core import HomeAssistant
 from pytest_homeassistant_custom_component.common import async_mock_service
 
+from custom_components.alarmageddon import recipient_groups as rg
 from custom_components.alarmageddon import selftest as st
 from custom_components.alarmageddon.const import DATA_RECIPIENT_GROUPS, DATA_SETTINGS
+from custom_components.alarmageddon.notify import async_send
 
 from .conftest import setup_alarm
 from .test_selftest import codes, find, notify_settings, selftest
@@ -169,3 +172,57 @@ async def test_a_group_inside_a_used_group_is_checked_too_and_loops_end(hass: Ho
     assert codes(hass) == {("group_member_missing", "notify.mobile_app_weg")}  # die innere Gruppe wurde mitgeprüft
     item = find(hass, "group_member_missing")
     assert item["places"] == [{"area": "recipient_group", "id": "", "name": "innen"}]
+
+
+async def test_a_member_that_does_not_get_the_message_is_found_until_the_same_service_works_again(hass: HomeAssistant, monkeypatch, caplog) -> None:
+    """
+    2.40.0 (Review LOG-11): der Dienst einer Gruppe endet ohne Fehler, auch wenn kein Mitglied die Meldung bekam. Bis 2.39.x blieb der Selbsttest
+    darum grün. Jedes Mitglied zählt jetzt wie ein einzelner Empfänger: gescheitert oder ohne Antwort ein Befund, behoben, sobald derselbe Dienst klappt.
+    """
+    await setup_alarm(hass)
+    good = async_mock_service(hass, "notify", "mobile_app_anna")
+    broken = {"on": True}
+
+    async def fails(_call: Any) -> None:
+        if broken["on"]:
+            raise RuntimeError("secret-detail-of-the-device")
+
+    async def hangs(_call: Any) -> None:
+        if broken["on"]:
+            await asyncio.sleep(3600)
+
+    hass.services.async_register("notify", "mobile_app_bert", fails)
+    hass.services.async_register("notify", "mobile_app_cleo", hangs)
+    monkeypatch.setattr(rg, "GROUP_SEND_TIMEOUT", 0.05)
+    await _group(hass, "Familie", ["notify.mobile_app_anna", "notify.mobile_app_bert", "notify.mobile_app_cleo"])
+    async_send(hass, ["notify.familie"], {"message": "Alarm"})
+    await hass.async_block_till_done()
+    assert len(good) == 1  # die übrigen bekommen sie wie bisher
+    assert {(c, s) for c, s in codes(hass) if c == "notify_failed"} == {("notify_failed", "notify.mobile_app_bert"), ("notify_failed", "notify.mobile_app_cleo")}
+    assert find(hass, "notify_failed", "notify.mobile_app_bert")["reason"] == "error" and find(hass, "notify_failed", "notify.mobile_app_cleo")["reason"] == "timeout"
+    assert "secret-detail" not in caplog.text and "secret-detail" not in str(selftest(hass)._data())
+    broken["on"] = False
+    async_send(hass, ["notify.familie"], {"message": "Alarm"})
+    await hass.async_block_till_done()
+    assert not [c for c, _s in codes(hass) if c == "notify_failed"]
+
+
+async def test_a_failing_self_test_never_stops_the_message_to_a_group(hass: HomeAssistant, monkeypatch) -> None:
+    await setup_alarm(hass)
+    good = async_mock_service(hass, "notify", "mobile_app_anna")
+
+    async def fails(_call: Any) -> None:
+        raise RuntimeError
+
+    hass.services.async_register("notify", "mobile_app_bert", fails)
+    await _group(hass, "Familie", ["notify.mobile_app_bert", "notify.mobile_app_anna"])
+
+    def broken(*_args: Any, **_kwargs: Any) -> None:
+        raise RuntimeError
+
+    monkeypatch.setattr(selftest(hass), "note", broken)
+    monkeypatch.setattr(selftest(hass), "resolve", broken)
+    selftest(hass).incidents["x"] = {"code": "notify_failed", "last": ""}
+    await hass.services.async_call("notify", "familie", {"message": "Alarm"}, blocking=True)
+    assert len(good) == 1
+    selftest(hass).incidents.clear()
