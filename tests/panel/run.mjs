@@ -88,6 +88,7 @@ const worker = async () => {
     // Nur bei mehreren gleichzeitig: ein Fehler kann vom geteilten Rechner kommen, darum einmal allein wiederholen
     if (r.bad && jobs > 1) {
       waiting.push(r.suite);
+      report(r, " (erster Lauf, wird allein wiederholt)"); // sonst ginge der Grund verloren (Review ALT-57)
       continue;
     }
     results.push(r);
@@ -106,6 +107,9 @@ if (process.env.PANEL_DURATIONS) {
   const out = Object.fromEntries(results.map((r) => [r.suite, Math.round(r.secs * 10) / 10]).sort((a, b) => a[0].localeCompare(b[0])));
   writeFileSync(process.env.PANEL_DURATIONS, JSON.stringify(out, null, 1) + "\n");
 }
+// Wackelnde Suiten am Ende nennen: in einem grünen Lauf gingen sie sonst unter
+const shaky = results.filter((r) => !r.bad && waiting.includes(r.suite)).map((r) => r.suite);
+if (shaky.length) console.log(`Allein wiederholt und bestanden: ${shaky.join(", ")}`);
 const failed = results.filter((r) => r.bad).length;
 console.log(failed ? `${failed} Suite(n) fehlgeschlagen` : `Alle ${suites.length} Suiten bestanden`);
 process.exit(failed ? 1 : 0);
