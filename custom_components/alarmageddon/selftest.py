@@ -105,12 +105,29 @@ LISTS = (
 SOUND_STEPS = ("sound", "chime", "dechime", "prealarm")
 ENTITY_ID = re.compile(r"^[a-z0-9_]+\.[a-z0-9_]+\Z")
 NOT_LOADED = (ConfigEntryState.SETUP_ERROR, ConfigEntryState.SETUP_RETRY, ConfigEntryState.MIGRATION_ERROR, ConfigEntryState.FAILED_UNLOAD)
+SETTLE_TIMEOUT = 10  # Sekunden, die eine Prüfung aus dem Panel höchstens wartet, bis eine neu ladende Anlage prüfbar ist
 # Felder, die ein Befund tragen darf (alles andere fällt beim Lesen der Ablage weg); nur Kennungen, Namen und Zeiten
 FIELDS = ("entity_id", "role", "reason", "since", "service", "sound", "name", "part", "label", "first", "last")
 PLACE_FIELDS = ("area", "list", "trigger", "step", "sub", "id", "name", "flow", "kind", "group", "type", "mode", "test", "monitor")
 MAX_TARGETS = 10
 ISSUE_LINES = 10  # so viele Zeilen in einer Meldung unter "Reparaturen" und in der Push-Meldung, der Rest als "… und N weitere"
 ISSUE_GLOBAL = "selftest_global"
+
+
+def in_transition(entry: ConfigEntry) -> bool:
+    """Die Anlage entlädt oder lädt gerade (jedes Speichern im Panel): weder prüfbar noch ausgefallen (Review LOG-21)."""
+    return entry.state is not ConfigEntryState.LOADED and entry.state not in NOT_LOADED and not entry.disabled_by
+
+
+async def async_settled(hass: HomeAssistant) -> None:
+    """
+    Warten, bis keine Anlage mehr im Übergang ist. Das Panel prüft gleich nach dem Speichern, während die Anlage neu lädt: ohne Warten bekäme es die
+    alten Befunde zurück und zeigte eine eben behobene Marke weiter. Begrenzt: hängt das Laden, antwortet die Prüfung mit dem, was sie weiss.
+    """
+    loop = asyncio.get_running_loop()
+    end = loop.time() + SETTLE_TIMEOUT
+    while loop.time() < end and any(in_transition(e) for e in hass.config_entries.async_entries(DOMAIN)):
+        await asyncio.sleep(0.1)
 
 
 def _issue_id(entry_id: str) -> str:
@@ -724,6 +741,18 @@ class SelfTest:
         known = {e.entry_id for e in entries}
         for key in [k for k, v in self.incidents.items() if v.get("entry_id") and v["entry_id"] not in known]:
             del self.incidents[key]
+        # Eine Anlage im Übergang wurde nicht geprüft: ihre Befunde sind nicht behoben, nur gerade nicht zu sehen (Review LOG-21). Gälten sie als behoben,
+        # bekämen die HealthCheck-Dienste "in Ordnung", und die nächste Prüfung meldete dasselbe noch einmal. Ebenso die Befunde für alle Anlagen, die
+        # von ihr abhängen können (eine Gruppe, die nur sie verwendet; "lädt nicht")
+        moving = {e.entry_id for e in entries if in_transition(e)}
+        if moving:
+            for key, item in self.config.items():
+                if item.get("entry_id") in moving or item.get("entry_id") is None:
+                    found.setdefault(key, item)
+            for item in self.checked:
+                if own := [e for e in item["entries"] if e in moving]:
+                    kept = checked.setdefault(f"{item['type']}|{item['id']}", {**item, "entries": []})
+                    kept["entries"] = [*kept["entries"], *own]
         self.config = found
         bad = {(kind, p["subject"]) for kind, codes in CHECKED_PROBLEMS.items() for p in found.values() if p.get("code") in codes}
         self.checked = [{**item, "ok": (item["type"], item["id"]) not in bad} for item in checked.values()]
@@ -862,7 +891,7 @@ class SelfTest:
         wanted: dict[str, tuple[str, dict[str, str]]] = {}
         for entry in self.hass.config_entries.async_entries(DOMAIN):
             own = [p for p in problems if p.get("entry_id") == entry.entry_id]
-            if own and entry.state is ConfigEntryState.LOADED:
+            if own and (entry.state is ConfigEntryState.LOADED or in_transition(entry)):
                 wanted[_issue_id(entry.entry_id)] = ("selftest", {"name": entry.title, "count": str(len(own)), "problems": self._lines(own)})
         common = [p for p in problems if p.get("entry_id") is None]
         if common:

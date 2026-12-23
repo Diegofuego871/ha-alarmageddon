@@ -164,7 +164,7 @@ from .schemas import step_list, REALARM_SCOPES, END_NOTIFY_SCHEMA, EVENT_NOTICE_
 from .sensor_history import BATTERY_HOURS, INCIDENT_HOURS, STATE_HOURS, async_battery_forecasts, async_get_stats, async_incident_history, async_measure_history, async_numeric_history, async_state_history
 from .recipient_groups import RESERVED as RECIPIENT_RESERVED, ha_groups, service_of as recipient_service, _member as recipient_member
 from .healthcheck import async_get_healthcheck
-from .selftest import async_get_selftest
+from .selftest import async_get_selftest, async_settled
 from .settings import DISPLAY_ENTITY_RE, EXCLUDE_ENTITY_RE, async_get_settings, clean_display_name, sensor_type, valid_fail_suffix, valid_healthcheck_name, valid_healthcheck_url
 
 # So lange wartet die Antwort von "data" höchstens auf den Verlauf für "Letzte Änderung" (Sekunden)
@@ -1340,7 +1340,8 @@ def loaded_selftest(hass: HomeAssistant) -> Any:
 @websocket_api.require_admin
 @websocket_api.async_response
 async def ws_selftest_run(hass: HomeAssistant, connection, msg: dict[str, Any]) -> None:
-    """Knopf "Jetzt prüfen": alle Anlagen sofort prüfen (nur lesen, schaltet nichts) und die Befunde zurückgeben."""
+    """Knopf "Jetzt prüfen" und nach dem Speichern: alle Anlagen prüfen, sobald keine mehr neu lädt (nur lesen, schaltet nichts), und die Befunde zurückgeben."""
+    await async_settled(hass)
     if (selftest := loaded_selftest(hass)) is None:
         connection.send_error(msg["id"], "not_found", "No alarm system")
         return
