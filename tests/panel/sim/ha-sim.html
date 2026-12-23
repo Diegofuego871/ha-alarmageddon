@@ -1847,10 +1847,16 @@
         // 2.36.0: Erkennung, nur 2 (plans.MODEL_DET)
         if (m.det !== undefined && m.det !== 2) throw err("invalid_plan");
       }
+      // Anzahl und Kennungen wie der Server (plans.validate_floors, plans._room; Review ALT-58); Marken zählen über alle Stockwerke
+      if (!Array.isArray(f.rooms) || f.rooms.length > PLAN_LIMITS.rooms) throw err("limit_reached");
+      if (!Array.isArray(f.marks) || marked.size + f.marks.length > PLAN_LIMITS.marks) throw err("limit_reached");
+      const idsOk = (list) => Array.isArray(list) && list.length <= PLAN_LIMITS.room_sensors && new Set(list).size === list.length
+        && list.every((e) => typeof e === "string" && /^(?:binary_sensor|sensor|lock)\.[a-z0-9_]+$/.test(e));
       const rn = new Set();
       for (const r of f.rooms) {
+        if (!idsOk(r.sensors ?? []) || !idsOk(r.out ?? [])) throw err("invalid_plan");
         if (!/^rm_[0-9a-f]{12}$/.test(r.id) || r.pts.length < 3 || r.pts.length > PLAN_LIMITS.points) throw err("invalid_room");
-        if (r.pts.some(([x, y]) => !(x >= 0 && x <= 1000 && y >= 0 && y <= h))) throw err("invalid_room");
+        if (r.pts.some(([x, y]) => !(Number.isInteger(x) && Number.isInteger(y) && x >= 0 && x <= 1000 && y >= 0 && y <= h))) throw err("invalid_room");
         if (r.size !== undefined && !["s", "m", "l", "xl"].includes(r.size)) throw err("invalid_room");
         if (r.shape !== undefined && !["rect", "free"].includes(r.shape)) throw err("invalid_room"); // wie der Server (plans.ROOM_SHAPES, seit 1.166.0)
         // Lage des Namens wie der Server (plans._room): "left"/"right" nimmt der Editor seit 1.141.0 nicht mehr an, "manual" braucht einen Punkt auf dem Plan
@@ -1865,7 +1871,7 @@
       }
       for (const m of f.marks) {
         if (!/^(?:binary_sensor|sensor|lock)\.[a-z0-9_]+$/.test(m.e) || marked.has(m.e)) throw err("invalid_plan");
-        if (!(m.x >= 0 && m.x <= 1000 && m.y >= 0 && m.y <= h)) throw err("invalid_plan");
+        if (!(Number.isInteger(m.x) && Number.isInteger(m.y) && m.x >= 0 && m.x <= 1000 && m.y >= 0 && m.y <= h)) throw err("invalid_plan");
         marked.add(m.e);
       }
     }

@@ -142,5 +142,30 @@ for (const lang of ["de", "en"]) {
     await s.ctx.close();
   }
 }
+
+// ----- Review ALT-58: der Nachbau lehnt beim Speichern ab, was der Server ablehnt (Ecken, Marken, Grenzen, Sensoren je Form); sonst bestünde eine Suite
+// mit einem Plan, den Home Assistant nie annimmt -----
+{
+  const s = await open(browser, { query: "&plan=sample" });
+  const codes = await s.sim(`const base = window.__planGet().floors; const hex = (i) => i.toString(16).padStart(12, "0");
+    const room = (i) => ({ id: "rm_" + hex(i), name: "Zone " + i, pts: [[10, 10], [60, 10], [60, 60]], sensors: [] });
+    const run = (change) => { const floors = JSON.parse(JSON.stringify(base)); change(floors[1], floors); try { window.__savePlans({ entry_id: "e_haus", base_rev: window.__planGet().rev, floors }); return "ok"; } catch (e) { return e.code; } };
+    const marks = (n) => Array.from({ length: n }, (_v, i) => ({ e: "binary_sensor.probe_" + i, x: 10, y: 10 }));
+    return {
+      cornerFraction: run((f) => { f.rooms = [{ ...room(1), pts: [[10.5, 10], [60, 10], [60, 60]] }]; }),
+      markFraction: run((f) => { f.marks[0].y = 20.25; }),
+      sixtyRooms: run((f) => { f.rooms = Array.from({ length: 60 }, (_v, i) => room(i + 1)); }),
+      tooManyRooms: run((f) => { f.rooms = Array.from({ length: 61 }, (_v, i) => room(i + 1)); }),
+      tooManyMarks: run((f, all) => { all[0].marks = marks(200); f.marks = marks(201).map((m) => ({ ...m, e: m.e + "_b" })); all[2].marks = []; }),
+      sensorTwice: run((f) => { f.rooms = [{ ...room(1), sensors: ["binary_sensor.a", "binary_sensor.a"] }]; }),
+      tooManySensors: run((f) => { f.rooms = [{ ...room(1), sensors: marks(101).map((m) => m.e) }]; }),
+      outForeign: run((f) => { f.rooms = [{ ...room(1), out: ["light.kueche"] }]; }),
+      outNoList: run((f) => { f.rooms = [{ ...room(1), out: "binary_sensor.a" }]; }),
+      plain: run(() => {}),
+    };`);
+  const want = { cornerFraction: "invalid_room", markFraction: "invalid_plan", sixtyRooms: "ok", tooManyRooms: "limit_reached", tooManyMarks: "limit_reached", sensorTwice: "invalid_plan", tooManySensors: "invalid_plan", outForeign: "invalid_plan", outNoList: "invalid_plan", plain: "ok" };
+  for (const [key, code] of Object.entries(want)) check(`Nachbau speichert wie der Server: ${key} ergibt "${code}"`, codes[key] === code, codes[key]);
+  await s.ctx.close();
+}
 await browser.close();
 done();
