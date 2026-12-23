@@ -1,5 +1,6 @@
-// Speichern im Plan-Editor und im Fenster "3D-Modell bearbeiten", während die Antwort des Servers noch aussteht (2.40.0, Review LOG-49,
-// LOG-50): was man nach dem Tipp auf "Speichern" noch ändert, bleibt eine offene Änderung und geht nie still verloren. Je Sprache, Desktop und Handy.
+// Speichern im Plan-Editor und im Fenster "3D-Modell bearbeiten", während die Antwort des Servers noch aussteht oder ausbleibt (2.40.0, Review LOG-49,
+// LOG-50, LOG-51): was man nach dem Tipp auf "Speichern" noch ändert, bleibt eine offene Änderung und geht nie still verloren; scheitert das Speichern,
+// steht im Plan-Editor nichts aus dem 3D-Fenster. Je Sprache, Desktop und Handy.
 import { check, done, launch, open } from "../lib.mjs";
 
 const J = JSON.stringify;
@@ -127,6 +128,59 @@ for (const lang of ["de", "en"]) {
       check(`${tag}: 3D-Fenster: "Abbrechen" fragt vor dem Verwerfen`, await s.waitFor("return !!r.querySelector('#ag-confirm[open]')", 2000));
       await s.tap('#ag-confirm [data-c="no"]').catch(() => {});
       check(`${tag}: 3D-Fenster: keine Fehler in der Konsole`, s.errors.length === 0, s.errors.join(" | "));
+      await s.ctx.close();
+    }
+
+    // ----- LOG-51: das Speichern scheitert -----
+    {
+      const s = await editor();
+      // Zwei eigene Schritte des Plan-Editors, einer davon zurückgenommen: beide Stapel müssen danach unverändert sein
+      await move(s, 7);
+      await move(s, 9);
+      await s.ev("r.host.planEdit.undo(); return 1");
+      const pe = () => s.ev("const e = r.host.planEdit; return JSON.stringify([e.draft.floors, e.undoStack, e.redoStack])");
+      const before = await pe();
+      await window3d(s);
+      await add(s, 300);
+      // Nur das nächste Speichern des Plans scheitert (nie ein anderer Aufruf, der gerade dazwischenkommt)
+      const fail = () => s.sim("const real = window.__savePlans; window.__savePlans = () => { window.__savePlans = real; throw { code: 'unknown_error', message: 'Fehler im Test' }; }; return 1");
+      await fail();
+      await s.tap('#ag-pl3d [data-p3="save"]');
+      await s.waitFor("return r.host.plan3dEdit.saving === false && !!r.querySelector('.ag-toast')", 5000);
+      check(`${tag}: Speichern gescheitert: im Plan-Editor steht nichts vom 3D-Fenster, seine eigenen Schritte bleiben`, (await pe()) === before);
+      const f = await foot(s);
+      check(`${tag}: Speichern gescheitert: im 3D-Fenster ist alles noch da und offen`, f.dirty && (await ops(s)) === 1 && f.save === false && f.apply === false, J(f));
+      await s.tap('#ag-pl3d [data-p3="cancel"]');
+      await s.waitFor("return !!r.querySelector('#ag-confirm[open]')", 2000);
+      await s.tap('#ag-confirm [data-c="yes"]');
+      await s.waitFor("return !r.querySelector('#ag-pl3d[open]')", 3000);
+      check(`${tag}: danach "Verwerfen": die Korrektur ist wirklich weg`, (await pe()) === before && (await s.ev("return !r.host.planEdit.floor().model.ops")));
+      // "Übernehmen", während das Speichern noch läuft und dann scheitert: übernommen bleibt übernommen
+      await window3d(s);
+      await add(s, 300);
+      await slow(s, WAIT);
+      await fail();
+      await s.ev("const w = r.host.plan3dEdit; w.save(); w.apply(); return 1");
+      await s.waitFor("return r.host.planEdit.busy === false && r.host.plan3dEdit.saving === false", 5000);
+      check(`${tag}: "Übernehmen" vor der Antwort, das Speichern scheitert: die Änderung bleibt im Plan-Editor`, await s.ev("const e = r.host.planEdit; return e.active && e.dirty() && e.floor().model.ops?.length === 1"));
+      await slow(s, 0);
+      // Das nächste Versuchen aus dem 3D-Fenster gelingt: gespeichert ist alles, der Plan-Editor hat nichts mehr offen
+      await window3d(s);
+      await fail();
+      await s.ev("return r.host.plan3dEdit.save().then(() => 1)");
+      await s.tap('#ag-pl3d [data-p3="save"]');
+      const again = await s.waitFor("const w = r.host.plan3dEdit; return !w.saving && !w.dirty() && !r.host.planEdit.dirty()", 5000);
+      check(`${tag}: nach dem gescheiterten Speichern gelingt der nächste Versuch mit demselben Knopf`, again && (await server(s)).model.ops?.length === 1);
+      // Während des Speicherns verworfen und das Fenster wieder geöffnet, dann scheitert es: auch dort steht nichts mehr davon
+      await add(s, 600);
+      await slow(s, WAIT);
+      await fail();
+      await s.ev("const w = r.host.plan3dEdit; w.save(); w.close(); return 1");
+      await s.waitFor("return !r.querySelector('#ag-pl3d[open]')");
+      await s.ev("r.host.plan3dEdit.open(r.host.planEdit.floor().id); return 1");
+      await s.waitFor("return r.host.planEdit.busy === false && r.host.plan3dEdit.saving === false", 5000);
+      check(`${tag}: während des Speicherns verworfen und wieder geöffnet, das Speichern scheitert: das Fenster zeigt den Stand des Plan-Editors`, await s.ev("const w = r.host.plan3dEdit, e = r.host.planEdit; return w.active && !w.dirty() && !e.dirty() && w.draft.ops.length === 1 && e.floor().model.ops.length === 1"));
+      check(`${tag}: Speichern gescheitert: keine Fehler in der Konsole`, s.errors.length === 0, s.errors.join(" | "));
       await s.ctx.close();
     }
   }

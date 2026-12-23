@@ -477,6 +477,22 @@ export class PlanEditUi {
     this.redoStack = [];
   }
 
+  // Stand des Entwurfs mit seinen Schritten, und zurück dorthin (2.40.0, Review LOG-51: das 3D-Fenster nimmt seinen Schritt zurück, wenn das Speichern
+  // scheitert). Nur, wenn seither nichts anderes dazukam: nie fällt eine fremde Änderung mit
+  stand() {
+    return { draft: this.draft, floors: snapOf(this.draft.floors), undo: [...this.undoStack], redo: [...this.redoStack] };
+  }
+
+  backTo(before, after) {
+    if (!this.draft || this.draft !== after.draft || before.floors === after.floors || snapOf(this.draft.floors) !== after.floors) return false;
+    this.draft.floors = JSON.parse(before.floors);
+    this.undoStack = before.undo;
+    this.redoStack = before.redo;
+    this._fixSel();
+    this.render();
+    return true;
+  }
+
   // ----- Zuschnitt des Planbilds (2.13.0, Wunsch und Entscheide des Nutzers 2026-12-12) -----
   // Der Zuschnitt liegt auf dem Bild (wie der des 3D-Modells); die Ansicht zeigt nur ihn, der Editor immer den ganzen Plan, ausserhalb abgedunkelt.
 

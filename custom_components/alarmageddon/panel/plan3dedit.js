@@ -123,6 +123,7 @@ export class Plan3dEditUi {
     if (!dlg.__agClose) {
       dlg.__agClose = true;
       dlg.addEventListener("close", () => {
+        if (dlg.open) return; // das Ereignis kommt verspätet: inzwischen wieder geöffnet, sonst reagierte das Fenster auf nichts mehr (wie im Plan-Editor)
         this.active = false;
         this.drawing = null;
       });
@@ -211,13 +212,15 @@ export class Plan3dEditUi {
 
   apply() {
     if (!this.floor()) return this.close();
+    this._handed = null; // übernommen bleibt übernommen, auch wenn ein Speichern, das noch läuft, scheitert
     this._handOver();
     this.close();
   }
 
   // Zwischenspeichern (2.20.0, Wunsch des Nutzers 2026-12-15): wie "Übernehmen" und dann "Speichern" des Plan-Editors, aber das Fenster bleibt offen
   // und arbeitet auf dem gespeicherten Stand weiter. Gespeichert ist der Stand beim Tippen (2.40.0, Review LOG-49): was man danach noch ändert, bleibt
-  // eine offene Änderung
+  // eine offene Änderung. Scheitert das Speichern, steht im Plan-Editor wieder genau, was vorher dort stand (Review LOG-51): sonst verwarf "Verwerfen" hier
+  // nur das Fenster, und das nächste Speichern des Plans nahm die Korrekturen doch mit
   async save() {
     const pe = this.host.planEdit;
     if (this.saving || !this.floor()) return;
@@ -227,9 +230,13 @@ export class Plan3dEditUi {
     this._nudged = null; // ein Pfeil danach ist ein eigener Schritt: "Rückgängig" führt so genau zum gesendeten Stand
     this._paintFoot();
     try {
+      const before = pe.stand();
       this._handOver();
+      const handed = (this._handed = { before, after: pe.stand() });
       const ok = await pe.save({ stay: true, changed: () => this._run === run && this.active && json(this.draft) !== sent });
-      if (this._run !== run) return; // inzwischen geschlossen und wieder geöffnet: das neue Öffnen hat seinen eigenen Stand
+      if (!ok && this._handed === handed && pe.backTo(handed.before, handed.after)) this._follow(run);
+      this._handed = null;
+      if (ok && this._run !== run) return; // inzwischen geschlossen und wieder geöffnet: das neue Öffnen hat seinen eigenen Stand
       if (ok) {
         this.base = sent;
         [this.undo, this.redo] = stepsSince(sent, json(this.draft), this.undo, this.redo);
@@ -242,8 +249,20 @@ export class Plan3dEditUi {
     }
   }
 
+  // Während des gescheiterten Speicherns geschlossen und wieder geöffnet: auch dieses Öffnen beginnt beim zurückgenommenen Stand
+  _follow(run) {
+    const f = this.floor();
+    if (this._run === run || !this.active || !f?.model) return;
+    const clean = !this.dirty();
+    this.base = json(f.model);
+    if (clean) this.draft = JSON.parse(this.base);
+  }
+
   _paintFoot() {
     const foot = this.dlg?.querySelector('[data-p3-part="foot"]');
+    // Das nächste ganze Zeichnen muss wirklich zeichnen: sein HTML gleicht oft dem letzten, die Fusszeile aber nicht mehr ("Speichern" blieb nach einem
+    // gescheiterten Speichern gesperrt)
+    this.host._lastHtml.delete(this.dlg);
     if (foot) foot.innerHTML = this._footHtml();
   }
 
