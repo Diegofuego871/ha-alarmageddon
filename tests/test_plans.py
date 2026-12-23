@@ -2169,6 +2169,21 @@ def test_redetect_drops_exactly_the_corrections_and_keeps_the_settings() -> None
     assert {"on", "h", "crop", "cam", "std", "det"} == set(keep)
 
 
+def test_the_prompts_before_dropping_corrections_name_everything_that_is_lost() -> None:
+    """Review ALT-42 (2.40.0): die Rückfragen vor "Korrekturen zurücksetzen" und "Neu erkennen" nennen alles, was wegfällt. Möbel und Treppen kamen
+    später dazu und fehlten in beiden; wer eine Wohnung eingerichtet hatte, verlor sie ohne Hinweis."""
+    src = (Path(__file__).parent.parent / "custom_components/alarmageddon/panel/strings.js").read_text(encoding="utf-8")
+    lost = {
+        0: ("furniture", "stairs", "openings set by hand", "kinds", "hidden and drawn walls", "heights", "blocks", "cut-outs", "links to sensors", "scale set by hand"),
+        1: ("Möbel", "Treppen", "von Hand gesetzte Öffnungen", "Arten", "ausgeblendete und gezeichnete Wände", "Höhen", "Blöcke", "Ausschnitte", "Verknüpfungen mit Sensoren", "Massstab von Hand"),
+    }
+    for key in ("p3ResetText", "p3RedetectText"):
+        texts = re.findall(rf'^    {key}: "((?:[^"\\]|\\.)*)"', src, re.M)
+        assert len(texts) == 2, key  # Englisch, dann Deutsch
+        for lang, words in lost.items():
+            assert [word for word in words if word not in texts[lang]] == [], (key, lang)
+
+
 def test_stairs_of_2_22_are_kept_but_only_as_manual_openings() -> None:
     """2.22.0 (Wunsch des Nutzers 2026-12-17): eine Treppe nach oben oder unten ist eine von Hand gesetzte Öffnung; nie als Art einer erkannten
     Öffnung (`kinds`) und nie unter einem anderen Namen."""
