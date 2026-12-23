@@ -102,9 +102,6 @@ async def test_a_recipient_group_survives_another_system_that_is_removed_while_t
     first, second = await setup_alarm(hass, "Anbau"), await setup_alarm(hass, "Garage")
     start, waiting, go_on = WorkflowRunner.async_start, asyncio.Event(), asyncio.Event()
 
-    async def no_selftest(*_args: Any) -> None:
-        """Ohne Selbsttest: die entfernte Anlage beendet auch ihn, und sein alter Takt liefe nach dem Test weiter; hier geht es nur um die Gruppe."""
-
     async def slow(self) -> None:
         await start(self)
         waiting.set()
@@ -112,7 +109,6 @@ async def test_a_recipient_group_survives_another_system_that_is_removed_while_t
 
     with monkeypatch.context() as patched:
         patched.setattr(WorkflowRunner, "async_start", slow)
-        patched.setattr(integration, "async_get_selftest", no_selftest)
         reload = hass.async_create_task(hass.config_entries.async_reload(second.entry_id))
         await waiting.wait()
         await hass.config_entries.async_remove(first.entry_id)
@@ -128,35 +124,26 @@ async def test_a_recipient_group_survives_another_system_that_is_removed_while_t
 
 @pytest.mark.parametrize("part", ["async_stop_maintenance", "async_stop_healthcheck", "async_stop_delivery", "async_stop_selftest"])
 async def test_a_recipient_group_survives_another_system_whose_unloading_outlasts_the_loading_of_this_one(hass: HomeAssistant, monkeypatch, part: str) -> None:
-    """Umgekehrt: die andere Anlage wartet beim Entladen noch auf diesen Teil, da ist diese schon geladen; der Dienst der Gruppe bleibt trotzdem."""
+    """
+    Umgekehrt: die andere Anlage wartet beim Entladen noch auf diesen Teil, da ist diese schon geladen; der Dienst der Gruppe bleibt trotzdem.
+    Seit 2.40.0 (Review LOG-73) beginnt das Entladen, solange diese noch nicht lädt: neben einer ladenden Anlage endet kein gemeinsamer Dienst mehr.
+    """
     push = await _alarm_goes_to_a_group(hass)
     first, second = await setup_alarm(hass, "Anbau"), await setup_alarm(hass, "Garage")
-    start, stop = WorkflowRunner.async_start, getattr(integration, part)
-    loading, go_on, stopping, finish = (asyncio.Event() for _ in range(4))
-
-    async def no_selftest(*_args: Any) -> None:
-        """Wie oben: nur der Dienst der Gruppe zählt hier."""
-
-    async def slow_start(self) -> None:
-        await start(self)
-        loading.set()
-        await go_on.wait()
+    stop = getattr(integration, part)
+    stopping, finish = asyncio.Event(), asyncio.Event()
 
     async def slow_stop(*args: Any) -> None:
         await stop(*args)
         stopping.set()
         await finish.wait()  # die Ablage schreibt langsam
 
+    assert await hass.config_entries.async_unload(second.entry_id)
     with monkeypatch.context() as patched:
-        patched.setattr(WorkflowRunner, "async_start", slow_start)
         patched.setattr(integration, part, slow_stop)
-        patched.setattr(integration, "async_get_selftest", no_selftest)
-        reload = hass.async_create_task(hass.config_entries.async_reload(second.entry_id))
-        await loading.wait()
         unload = hass.async_create_task(hass.config_entries.async_unload(first.entry_id))
         await stopping.wait()
-        go_on.set()
-        assert await reload
+        assert await hass.config_entries.async_setup(second.entry_id)
         finish.set()
         assert await unload
     await settle(hass)
@@ -170,22 +157,15 @@ async def test_a_recipient_group_survives_another_system_whose_unloading_outlast
 async def test_a_recipient_group_survives_another_system_that_unloads_while_this_one_still_reads_the_delivery_check(hass: HomeAssistant, monkeypatch) -> None:
     """
     Dazwischen: die andere Anlage hat die Empfangsprüfung schon beendet, diese lädt sie neu und wartet auf die Ablage. Sie gilt noch nicht als
-    geladen, der Dienst der Gruppe wird darum abgemeldet; sie meldet ihn danach wieder an, weil der letzte Abgleich nach allem Warten kommt.
+    geladen; seit 2.40.0 (Review LOG-73) zählt auch das Laden, und der Dienst der Gruppe endet nicht.
     """
     push = await _alarm_goes_to_a_group(hass)
     first, second = await setup_alarm(hass, "Anbau"), await setup_alarm(hass, "Garage")
-    start, load = WorkflowRunner.async_start, DeliveryCheck.async_load
-    loading, go_on, stopping, finish, reading, read = (asyncio.Event() for _ in range(6))
+    load, stop = DeliveryCheck.async_load, integration.async_stop_selftest
+    stopping, finish, reading, read = (asyncio.Event() for _ in range(4))
 
-    async def no_selftest(*_args: Any) -> None:
-        """Wie oben: nur der Dienst der Gruppe zählt hier."""
-
-    async def slow_start(self) -> None:
-        await start(self)
-        loading.set()
-        await go_on.wait()
-
-    async def slow_stop(*_args: Any) -> None:
+    async def slow_stop(*args: Any) -> None:
+        await stop(*args)
         stopping.set()
         await finish.wait()
 
@@ -194,21 +174,18 @@ async def test_a_recipient_group_survives_another_system_that_unloads_while_this
         await read.wait()  # die Ablage liest langsam
         await load(self)
 
+    assert await hass.config_entries.async_unload(second.entry_id)
     with monkeypatch.context() as patched:
-        patched.setattr(WorkflowRunner, "async_start", slow_start)
         patched.setattr(DeliveryCheck, "async_load", slow_load)
         patched.setattr(integration, "async_stop_selftest", slow_stop)  # der letzte der vier Stopps, nach dem der Empfangsprüfung
-        patched.setattr(integration, "async_get_selftest", no_selftest)
-        reload = hass.async_create_task(hass.config_entries.async_reload(second.entry_id))
-        await loading.wait()
         unload = hass.async_create_task(hass.config_entries.async_unload(first.entry_id))
         await stopping.wait()
-        go_on.set()
+        setup = hass.async_create_task(hass.config_entries.async_setup(second.entry_id))
         await reading.wait()
         finish.set()
         assert await unload
         read.set()
-        assert await reload
+        assert await setup
     await settle(hass)
     await call(hass, "alarm_arm_home", "alarm_control_panel.garage")
     hass.states.async_set(WINDOW, "on")

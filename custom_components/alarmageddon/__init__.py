@@ -282,7 +282,53 @@ def _async_schedule_cleanup(hass: HomeAssistant) -> None:
     hass.data[DATA_CLEANUP] = cancel
 
 
+def _other_active(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+    """
+    Eine andere Anlage ist geladen oder lädt gerade. Auch die ladende zählt (Review LOG-73): sie hat die gemeinsamen Dienste teils schon geholt und
+    startete sonst am Ende einen Selbsttest, den niemand mehr kennt.
+    """
+    return any(
+        e.entry_id != entry.entry_id and e.state in (ConfigEntryState.LOADED, ConfigEntryState.SETUP_IN_PROGRESS)
+        for e in hass.config_entries.async_entries(DOMAIN)
+    )
+
+
+async def _async_stop_shared(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    """
+    Die Dienste beenden, die es für alle Anlagen einmal gibt, wenn keine andere Anlage sie braucht. Vor jedem neu gefragt: die Stopps warten auf
+    Schreibzugriffe, und inzwischen kann eine andere Anlage mit dem Laden beginnen.
+    """
+    if _other_active(hass, entry):
+        return
+    if (cancel_cleanup := hass.data.pop(DATA_CLEANUP, None)) is not None:
+        cancel_cleanup()
+    for stop, what in (
+        (async_stop_maintenance, "stopping the maintenance check"),
+        (async_stop_healthcheck, "stopping the health check"),
+        (async_stop_delivery, "stopping the delivery check"),
+        (async_stop_selftest, "stopping the self-test"),
+    ):
+        if _other_active(hass, entry):
+            return
+        await _isolated(entry, stop(hass), what)
+    if _other_active(hass, entry):
+        return
+    async_stop_auto_backup(hass)
+    # Zuletzt, ohne ein Warten danach (Review LOG-02): löst beim Neuladen noch ein Sensor aus, findet die Alarmmeldung den Dienst der Gruppe
+    async_stop_recipient_groups(hass)
+
+
 async def async_setup_entry(hass: HomeAssistant, entry: AlarmageddonConfigEntry) -> bool:
+    try:
+        return await _async_setup_entry(hass, entry)
+    except BaseException:
+        # Ein gescheitertes Laden hat kein Entladen. Endete inzwischen die letzte andere Anlage, liess sie die gemeinsamen Dienste für diese hier
+        # laufen (`_other_active`): ohne Anlage enden sie jetzt
+        await _async_stop_shared(hass, entry)
+        raise
+
+
+async def _async_setup_entry(hass: HomeAssistant, entry: AlarmageddonConfigEntry) -> bool:
     # Vor dem Controller und vor dem Update-Listener: die Änderung der Optionen löst so kein zusätzliches Neuladen aus
     _migrate_open_sensors(hass, entry)
     _migrate_schedules(hass, entry)
@@ -295,7 +341,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: AlarmageddonConfigEntry)
     if (folded := fold_bypass(entry.options, {k: set(v) for k, v in settings.presets.items()}, lambda e: sensor_type(hass, e))) is not None:
         hass.config_entries.async_update_entry(entry, options=folded)
     # Selbsttest (1.65.0) zuerst: er hält fest, wenn ein Teil der Anlage nicht startet. Er ist Zusatz wie die Wartung.
-    selftest = await _isolated(entry, async_get_selftest(hass, settings), "loading the self-test")
+    await _isolated(entry, async_get_selftest(hass, settings), "loading the self-test")
     # Batterie-Wächter (1.188.0): vor Wartung, Statusentität und Panel, damit ein Ausreisser von vor dem Neustart weiter gehalten wird
     await _isolated(entry, battery_guard.async_get(hass), "loading the battery guard")
     controller = AlarmController(hass, entry, settings)
@@ -365,7 +411,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: AlarmageddonConfigEntry)
         _LOGGER.exception("%s: the panel could not be registered; the alarm system runs without it", entry.title)
     await _isolated(entry, async_start_maintenance(hass, settings), "starting the maintenance check", "maintenance", hass)
     await _isolated(entry, async_start_auto_backup(hass), "starting the automatic backup", "auto_backup", hass)
-    # Selbsttest: beim ersten Laden Takt und erste Prüfung; lädt eine Anlage neu (nach dem Speichern), prüft er kurz danach erneut
+    # Selbsttest: beim ersten Laden Takt und erste Prüfung; lädt eine Anlage neu (nach dem Speichern), prüft er kurz danach erneut. Frisch geholt
+    # (Review LOG-73): gestartet wird nur, was auch in hass.data steht, nie eine Instanz, die inzwischen jemand beendet hat
+    selftest = await _isolated(entry, async_get_selftest(hass, settings), "loading the self-test")
     if selftest is not None:
         try:
             selftest.async_start()
@@ -385,12 +433,6 @@ async def async_setup_entry(hass: HomeAssistant, entry: AlarmageddonConfigEntry)
             delivery.async_start()
         except Exception:  # noqa: BLE001 - die Empfangsprüfung ist Zusatz
             _LOGGER.exception("%s: starting the delivery check failed; the alarm system runs without it", entry.title)
-    # Noch einmal abgleichen: wurde eine andere Anlage entfernt oder ausgeschaltet, während diese lud, hat sie die Dienste der Gruppen abgemeldet
-    # (diese galt noch nicht als geladen). Sonst ohne Wirkung: angemeldete Dienste bleiben, wie sie sind.
-    # Nach allem, worauf das Laden wartet: danach gilt diese Anlage ohne Unterbruch als geladen, und keine andere meldet noch etwas ab (Review LOG-02)
-    groups = await _isolated(entry, async_get_recipient_groups(hass, settings), "loading the recipient groups", "recipient_groups", hass)
-    if groups is not None:
-        groups.async_sync()
     # Reste der früheren Update-Prüfung (bis 0.27.0): die Meldung unter "Reparaturen" verschwindet mit der Funktion
     ir.async_delete_issue(hass, DOMAIN, "update_available")
     # Erst nach gelungenem Start: scheitert das Laden, gibt es kein Entladen, das den Zeitgeber wieder abräumt
@@ -427,23 +469,9 @@ async def async_unload_entry(hass: HomeAssistant, entry: AlarmageddonConfigEntry
     ):
         if stop is not None:
             await _isolated(entry, stop(), what)
-    others = [
-        e for e in hass.config_entries.async_entries(DOMAIN) if e.entry_id != entry.entry_id and e.state is ConfigEntryState.LOADED
-    ]
     # Das Panel bleibt auch beim Neuladen einer Anlage stehen (Sensoren speichern lädt sie neu): würde es kurz entfernt, vergässe die
     # Oberfläche die Anlage und hinge. Es verschwindet erst, wenn die letzte Anlage entfernt wird (async_remove_entry).
-    if not others:
-        if (cancel_cleanup := hass.data.pop(DATA_CLEANUP, None)) is not None:
-            cancel_cleanup()
-        await _isolated(entry, async_stop_maintenance(hass), "stopping the maintenance check")
-        await _isolated(entry, async_stop_healthcheck(hass), "stopping the health check")
-        await _isolated(entry, async_stop_delivery(hass), "stopping the delivery check")
-        await _isolated(entry, async_stop_selftest(hass), "stopping the self-test")
-        async_stop_auto_backup(hass)
-        # Zuletzt, ohne ein Warten danach (Review LOG-02): löst beim Neuladen noch ein Sensor aus, findet die Alarmmeldung den Dienst der Gruppe,
-        # und nur, wenn inzwischen keine andere Anlage fertig geladen ist: die Stopps oben warten auf Schreibzugriffe, `others` ist dann veraltet
-        if not any(e.entry_id != entry.entry_id and e.state is ConfigEntryState.LOADED for e in hass.config_entries.async_entries(DOMAIN)):
-            async_stop_recipient_groups(hass)
+    await _async_stop_shared(hass, entry)
     return True
 
 
