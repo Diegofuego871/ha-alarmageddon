@@ -1186,11 +1186,11 @@ class AlarmController:
         if (self.code_arm_required or mode_code) and not skip_code:
             changed_by = await self._async_check_code(code) or changed_by
             self._check_running()
-            # Die Code-Prüfung läuft im Executor: löst währenddessen ein Sensor aus, darf das Scharfschalten die laufende
-            # Eingangsverzögerung oder den Alarm nicht still beenden (Sicherheitsregel: im Zweifel alarmieren)
-            # Ein gleicher Befehl war schneller (Doppeltipp, Review LOG-13): ignorieren wie oben, die Ausgangsverzögerung beginnt nie neu
+            # Während der Code-Prüfung (Executor) war ein gleicher Befehl schneller (Doppeltipp, Review LOG-13): ignorieren wie oben, die Ausgangsverzögerung beginnt nie neu
             if self.mode == mode and self.state in (AlarmControlPanelState.ARMING, ARMED_STATE[mode]):
                 return
+            # Die Code-Prüfung läuft im Executor: löst währenddessen ein Sensor aus, darf das Scharfschalten die laufende
+            # Eingangsverzögerung oder den Alarm nicht still beenden (Sicherheitsregel: im Zweifel alarmieren)
             if self.state in (AlarmControlPanelState.PENDING, AlarmControlPanelState.TRIGGERED):
                 raise _error("disarm_first")
         # Offen und nicht erlaubt: verhindert das Scharfschalten (mit "Trotzdem scharf schalten" bis zum Deaktivieren übergangen). Nicht erreichbar
