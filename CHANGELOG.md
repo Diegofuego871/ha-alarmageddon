@@ -7,7 +7,42 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.40.0] - 2026-12-23
+
+The second part of the fixes from the review of the code: the alarm during a restart and with devices that are still busy, the reception check, saving in the panel and less load.
+
+### Changed
+
+- **Different device types in one "Switch device" step:** "Turn on" now also opens covers and valves and locks locks, "Turn off" closes covers and valves and leaves locks as they are. Until now a mixed step skipped them without a message. A mixed step never unlocks a lock. **Please check if you have such steps:** their covers now move.
+- **"Arming not possible":** the same message for the same mode and the same sensors comes at most once a minute, also in the log. If the list of sensors changes, it comes at once.
+- **Reception check after a restart:** an interrupted check starts over if its check time is at most 12 hours ago, otherwise the self-test reports it as overdue. Until now it counted as done without a result.
+- **Statistics of the sensors:** they are written every 10 minutes instead of every 30 seconds, which is easier on the storage. After a power cut at most those minutes are missing from them.
+- **Less load:** during an alarm the open log transfers only that alarm, a running monitoring incident writes only itself, and previewing and restoring a large backup no longer blocks Home Assistant.
+
+### Fixed
+
+- **Restart in the middle of an alarm:** if a siren, a speaker or a phone is not ready yet while Home Assistant starts, its step or its alarm message follows as soon as it is there (up to 2 minutes after the start). Until now both were lost. A flow that was already finished no longer repeats its last step after a restart or after saving.
+- **Alarm while a device is still being switched back:** if a sound or an "undo after a time" is just ending, its end no longer switches off or turns down the siren or the speaker of the alarm, also with a slow speaker and when saving in the panel. After disarming, every device is as it was before the sound.
+- **Alarm without actions of its own:** it no longer leaves a device switched on that a test or another flow had switched on.
+- **Sensor drops out during the alarm:** it is reported after acknowledging; with "failure counts as alarm" it then triggers once more. Until now the failure went unnoticed.
+- **Coloured lights:** after the alarm they have their previous colour again; until now they stayed in the colour of the alarm.
+- **Reception check:** saving in the panel no longer cuts off a running check. After restoring a backup it follows its schedule again (until now it was shown as on but never ran). A phone you take out of the group no longer stays as "did not confirm".
+- **Self-test:** it now notices if a single member of a recipient group does not get a message. Saving in the panel no longer triggers a second message for the same problem, and the health check services no longer get a false "ok" meanwhile. With several alarm systems it no longer stops when one is removed while another is loading.
+- **Monitoring "outside" with a return margin that is too large:** such a rule never ended after it had triggered once. New ones can no longer be saved, existing ones end again.
+- **Own entities as a sensor:** "Ready to arm" and other entities of Alarmageddon can no longer be chosen as a sensor of an alarm system; this kept Home Assistant busy in an endless loop.
+- **Plan editor and 3D model window:** changes you make while it is still saving stay open instead of being lost. If saving in the 3D window fails, nothing of it stays behind in the plan editor, and you can tap "Save" again. The prompts before "Reset corrections" and "Detect again" now also name furniture and stairs.
+- **Missing plan image:** very narrow or flat plans keep their rooms and sensors too, an unreadable plan never costs its images any more, and a backup that lacks a plan image can still be restored (without that image).
+- **"Actions" tab without the "Away" mode:** it starts at the first available mode; until now you edited an invisible list and the changes were lost on saving. An old flow of a switched-off mode no longer counts as an unsaved change.
+- **Switching the alarm system:** the panel now also asks in the overview and the log before it discards unsaved changes of the configuration.
+
+### Security
+
+- **"Silence alarm sound" on a locked phone:** if acknowledging asks for the code, the iPhone now asks for Face ID or the passcode for this button too.
+- **Sounds:** they are sent to media players in small pieces; many requests at the same time no longer fill the memory of Home Assistant. The sound itself is unchanged.
+
 ## [2.39.1] - 2026-12-23
+
+Not released; included in 2.40.0.
 
 Fixes from a complete review of the code. Operation, texts, entities, services and settings are unchanged.
 
@@ -4717,7 +4752,7 @@ First pre-release: the alarm core with Apple HomeKit support. The graphical setu
 - **Restart:** state, delays and alarm continue after a restart or when the options change. An entry delay that ran out during the restart becomes an alarm. A sensor that comes back from "unavailable" as open does not trigger.
 - **Languages:** English and German.
 
-[2.39.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.39.1
+[2.40.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.40.0
 [2.39.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.39.0
 [2.38.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.38.0
 [2.37.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.37.1

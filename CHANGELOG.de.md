@@ -7,7 +7,42 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [2.40.0] - 2026-12-23
+
+Der zweite Teil der Korrekturen aus dem Review des Codes: der Alarm bei Neustart und Geräten, die gerade noch beschäftigt sind, die Empfangsprüfung, das Speichern im Panel und weniger Last.
+
+### Geändert
+
+- **Verschiedene Gerätearten in einem Schritt "Gerät schalten":** "Einschalten" öffnet jetzt auch Rollläden und Ventile und verriegelt Schlösser, "Ausschalten" schliesst Rollläden und Ventile und lässt Schlösser, wie sie sind. Bisher überging ein gemischter Schritt sie ohne Meldung. Ein gemischter Schritt entriegelt nie ein Schloss. **Bitte prüfen, wenn du solche Schritte hast:** ihre Rollläden bewegen sich jetzt.
+- **"Scharfschalten nicht möglich":** dieselbe Meldung für denselben Modus und dieselben Sensoren kommt höchstens einmal je Minute, auch im Protokoll. Ändert sich die Liste der Sensoren, kommt sie sofort.
+- **Empfangsprüfung nach einem Neustart:** eine unterbrochene Prüfung beginnt von vorn, wenn ihre Prüfzeit höchstens 12 Stunden zurückliegt, sonst meldet sie der Selbsttest als überfällig. Bisher zählte sie ohne Ergebnis als erledigt.
+- **Statistik der Sensoren:** sie wird alle 10 Minuten statt alle 30 Sekunden geschrieben, das schont die Speicherkarte. Nach einem Stromausfall fehlen in ihr höchstens diese Minuten.
+- **Weniger Last:** während eines Alarms überträgt das offene Protokoll nur noch diesen Alarm, ein laufender Vorfall der Überwachung schreibt nur noch sich selbst, und Vorschau und Wiederherstellen eines grossen Backups halten Home Assistant nicht mehr an.
+
+### Behoben
+
+- **Neustart mitten im Alarm:** ist eine Sirene, ein Lautsprecher oder ein Handy beim Start von Home Assistant noch nicht bereit, folgt sein Schritt oder seine Alarmmeldung, sobald es da ist (bis 2 Minuten nach dem Start). Bisher ging beides verloren. Ein schon durchgelaufener Ablauf wiederholt nach Neustart oder Speichern seinen letzten Schritt nicht mehr.
+- **Alarm, während ein Gerät noch zurückgestellt wird:** endet gerade ein Ton oder ein "Rückgängig nach einer Zeit", schaltet das alte Ende Sirene oder Lautsprecher des Alarms nicht mehr aus oder leiser, auch bei einem langsamen Lautsprecher und beim Speichern im Panel. Nach dem Deaktivieren steht jedes Gerät wie vor dem Ton.
+- **Alarm ohne eigene Aktionen:** er lässt kein Gerät mehr eingeschaltet zurück, das ein Test oder ein anderer Ablauf eingeschaltet hatte.
+- **Sensor fällt während des Alarms aus:** nach dem Quittieren wird er gemeldet; mit "Ausfall gilt als Alarm" löst er dann einmal erneut aus. Bisher blieb der Ausfall unbemerkt.
+- **Farbige Lampen:** nach dem Alarm haben sie wieder ihre Farbe von vorher; bisher blieben sie in der Farbe des Alarms.
+- **Empfangsprüfung:** Speichern im Panel bricht eine laufende Prüfung nicht mehr ab. Nach dem Wiederherstellen eines Backups läuft sie wieder nach Zeitplan (bisher stand sie auf "ein", lief aber nie). Ein Handy, das du aus der Gruppe nimmst, bleibt nicht mehr als "hat nicht bestätigt" stehen.
+- **Selbsttest:** er bemerkt jetzt, wenn ein einzelnes Mitglied einer Empfängergruppe eine Meldung nicht bekommt. Speichern im Panel löst keine doppelte Meldung mehr aus, und die HealthCheck-Dienste bekommen währenddessen kein falsches "in Ordnung". Bei mehreren Alarmanlagen bleibt er nicht mehr stehen, wenn eine entfernt wird, während eine andere lädt.
+- **Überwachung "ausserhalb" mit zu grosser Rückkehr-Spanne:** eine solche Regel endete nach dem ersten Auslösen nie. Neue lassen sich nicht mehr speichern, bestehende enden wieder.
+- **Eigene Entitäten als Sensor:** "Bereit zum Scharfschalten" und andere Entitäten von Alarmageddon lassen sich nicht mehr als Sensor einer Anlage wählen; das belastete Home Assistant mit einer Endlosschleife.
+- **Plan-Editor und Fenster des 3D-Modells:** Änderungen, die du machst, während noch gespeichert wird, bleiben offen statt verloren zu gehen. Scheitert das Speichern im 3D-Fenster, bleibt im Plan-Editor nichts davon zurück, und "Speichern" lässt sich noch einmal tippen. Die Rückfragen vor "Korrekturen zurücksetzen" und "Neu erkennen" nennen jetzt auch Möbel und Treppen.
+- **Fehlendes Planbild:** auch bei sehr schmalen oder flachen Plänen bleiben Räume und Sensoren erhalten, ein unlesbarer Plan kostet nie mehr seine Bilder, und ein Backup, dem ein Planbild fehlt, lässt sich trotzdem wiederherstellen (ohne dieses Bild).
+- **Reiter "Aktionen" ohne den Modus "Abwesend":** er beginnt beim ersten vorhandenen Modus; bisher bearbeitete man eine unsichtbare Liste, und die Änderungen gingen beim Speichern verloren. Ein alter Ablauf eines abgeschalteten Modus gilt nicht mehr als offene Änderung.
+- **Wechsel der Alarmanlage:** auch in Übersicht und Protokoll fragt das Panel jetzt, bevor es ungespeicherte Änderungen der Konfiguration verwirft.
+
+### Sicherheit
+
+- **"Alarmton stumm" am gesperrten Handy:** verlangt das Quittieren den Code, fragt das iPhone jetzt auch bei diesem Knopf nach Face ID oder dem Gerätecode.
+- **Töne:** sie gehen in kleinen Stücken an die Medienplayer; viele gleichzeitige Abfragen füllen den Arbeitsspeicher von Home Assistant nicht mehr. Der Ton selbst ist unverändert.
+
 ## [2.39.1] - 2026-12-23
+
+Nicht veröffentlicht; enthalten in 2.40.0.
 
 Korrekturen aus einem vollständigen Review des Codes. Bedienung, Texte, Entitäten, Dienste und Einstellungen sind unverändert.
 
@@ -4717,7 +4752,7 @@ Erste Vorabversion: der Kern der Alarmanlage mit Unterstützung für Apple HomeK
 - **Neustart:** Zustand, Verzögerungen und Alarm laufen nach einem Neustart oder beim Ändern der Optionen weiter. Eine Eingangsverzögerung, die während des Neustarts abgelaufen ist, wird zum Alarm. Ein Sensor, der aus "nicht verfügbar" als offen zurückkommt, löst nicht aus.
 - **Sprachen:** Englisch und Deutsch.
 
-[2.39.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.39.1
+[2.40.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.40.0
 [2.39.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.39.0
 [2.38.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.38.0
 [2.37.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.37.1

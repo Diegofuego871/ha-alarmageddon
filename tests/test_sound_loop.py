@@ -183,13 +183,17 @@ def test_an_own_sound_of_any_length_gives_the_same_bytes_as_before(tmp_path: Pat
 
 
 async def _raw(port: int, request: str) -> tuple[list[bytes], bytes]:
-    """Eine Antwort, wie sie über die Leitung kommt: Kopfzeilen (ohne die Uhrzeit) und Körper bis zum Ende der Verbindung."""
+    """
+    Eine Antwort, wie sie über die Leitung kommt: Statuszeile, Kopfzeilen (ohne die Uhrzeit, sortiert: ihre Reihenfolge hat in HTTP keine Bedeutung,
+    die Länge steht jetzt weiter vorne) und Körper bis zum Ende der Verbindung.
+    """
     reader, writer = await asyncio.open_connection("127.0.0.1", port)
     writer.write(request.encode())
     answer = await asyncio.wait_for(reader.read(), 20)
     writer.close()
     head, _, body = answer.partition(b"\r\n\r\n")
-    return [line for line in head.split(b"\r\n") if not re.match(rb"date:", line, re.I)], body
+    status, *lines = head.split(b"\r\n")
+    return [status, *sorted(line for line in lines if not re.match(rb"date:", line, re.I))], body
 
 
 @pytest.mark.parametrize("own", [False, True], ids=["mitgeliefert", "eigener Ton"])
@@ -223,7 +227,8 @@ async def test_the_answer_on_the_wire_is_the_same_as_before(hass: HomeAssistant,
     now = [await _raw(port, request) for request in requests]
     monkeypatch.setattr(sound_loop, "_serve", before)
     then = [await _raw(port, request) for request in requests]
-    assert now == then and len(asked) == 5, "die fünf GET kamen beim früheren Senden an (HEAD beantwortet Home Assistant selbst)"
+    assert len(asked) == 5, "die fünf GET kamen beim früheren Senden an (HEAD beantwortet Home Assistant selbst)"
+    assert now == then
     assert {head[0] for head, _body in then[-2:]} == {b"HTTP/1.1 405 Method Not Allowed", b"HTTP/1.0 405 Method Not Allowed"}
     head, body = now[0]
     assert head[0] == b"HTTP/1.1 200 OK" and body == whole and f"content-length: {len(whole)}".encode() in [line.lower() for line in head]
