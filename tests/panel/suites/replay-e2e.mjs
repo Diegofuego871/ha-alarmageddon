@@ -60,13 +60,16 @@ for (const mobile of [false, true]) {
       for (let n = 0; n <= 12; n++) { i.value = String(((u.s.t1 - u.s.trig) * n) / 12 + u.s.trig - u.s.t0); i.dispatchEvent(new Event('input', { bubbles: true })); const im = r.querySelector('#ag-replay .ag-pl-img'); if (im) { seen.add(im); src.add(im.getAttribute('src')); } }
       return { elements: seen.size, addresses: src.size }`);
     check(`${tag}: über mehrere Ereignisse gesprungen: das Planbild wird nicht neu eingesetzt`, pics.elements === pics.addresses && pics.elements >= 1, JSON.stringify(pics));
-    // Ein anderes Stockwerk zeigt nie das Bild des vorigen (die Garage hat keines), zurück steht wieder das eigene da
+    // Ein anderes Stockwerk zeigt sein eigenes Bild, nie das übernommene des vorigen: die Garage bekommt dafür eines
     const pic = () => s.ev("return r.querySelector('#ag-replay .ag-pl-img')?.getAttribute('src') || ''");
     const own = await pic();
+    const garage = await s.ev(`const u = r.host.replay; r.host.plan.setBlob("plan_probe", new Blob(['<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="750"><rect width="1000" height="750" fill="#dde"/></svg>'], { type: "image/svg+xml" }));
+      u.s.floors.find((f) => f.id === "fl_aaaaaaaa0003").image = "plan_probe"; return r.host.plan.img("plan_probe")`);
     await s.tap('#ag-replay [data-rp="floor"][data-id="fl_aaaaaaaa0003"]');
-    const garage = await pic();
+    const there = await pic();
     await s.tap('#ag-replay [data-rp="floor"][data-id="fl_aaaaaaaa0002"]');
-    check(`${tag}: Wechsel des Stockwerks: das Planbild gehört immer zum gewählten Stockwerk`, own.startsWith("blob:") && garage === "" && (await pic()) === own, JSON.stringify([own, garage]));
+    check(`${tag}: Wechsel des Stockwerks: jedes zeigt sein eigenes Planbild`, own.startsWith("blob:") && garage.startsWith("blob:") && own !== garage && there === garage && (await pic()) === own, JSON.stringify([own, garage, there]));
+    await s.ev("r.host.replay.s.floors.find((f) => f.id === 'fl_aaaaaaaa0003').image = null; return 1");
     await seek("u.s.t1");
     // 1.123.0 (Wunsch des Nutzers 2026-12-03): ein Sensor des Alarms ohne eigenen Platz steht gestrichelt in seiner Form (hier über den Bereich von Home Assistant)
     const ghost = await s.ev("const g=r.querySelector('#ag-replay [data-rp-ghost]'); if (!g) return null; const b=g.getBoundingClientRect(); const room=[...r.querySelectorAll('#ag-replay .ag-pl-room')].find((p) => p.querySelector('title').textContent === 'Bad').getBoundingClientRect(); return { e: g.dataset.rpMark, n: g.querySelector('.ag-rp-n')?.textContent || '', dashed: getComputedStyle(g).borderStyle === 'dashed', warn: g.classList.contains('warn'), inside: b.left >= room.left && b.right <= room.right && b.top >= room.top && b.bottom <= room.bottom }");
