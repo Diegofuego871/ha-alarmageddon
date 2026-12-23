@@ -685,8 +685,9 @@
       if (window.__failLog?.length) throw window.__failLog.shift();
       // Tests: window.__logDelay = Antwortzeit in ms (Review 2026-12-14, PVIEW-3: langsame Antworten bei vielen Zustandswechseln)
       if (window.__logDelay) await new Promise((res) => setTimeout(res, window.__logDelay));
+      if (window.__oldLog && "done" in msg) throw err("invalid_format", "extra keys not allowed @ data['done']");
       // Wie der Server (0.40.0): mit dem Stand der letzten Antwort kommt nur "unverändert", solange kein Ereignis dazukam
-      const rev = window.__systems.map((s) => `${s.entry_id}:${s.events.length}`).join("|") + `|${(window.__deleted || []).length}:${(window.__moreRecordings || []).length}`;
+      const rev = window.__systems.map((s) => `${s.entry_id}:${s.events.length}`).join("|") + `|${(window.__deleted || []).length}:${(window.__moreRecordings || []).length}:${(window.__runningMore || []).length}`;
       if (msg.rev && msg.rev === rev) return { unchanged: true, rev };
       // Erfundene Alarme: einer quittiert (Fenster, Bewegung, Fenster wieder zu), optional ein laufender (?alarm=open)
       const ago = (min) => (off) => iso(min * 60e3 - off * 1000);
@@ -706,6 +707,7 @@
         { t: r(60), kind: "state", state: "triggered", sensor: "binary_sensor.garagentor" },
         { t: r(61), kind: "notified", type: "triggered" },
         { t: r(61), kind: "step", step: "action", action: "siren.turn_on", targets: ["siren.flur"], test: false },
+        ...(window.__runningMore || []), // Tests: weitere Einträge des laufenden Alarms
       ] };
       // Wiedergabe auf dem Plan (1.121.0, ?replay=sample): ein Alarm mit Abbild des Plans und Vorlauf, über zwei Stockwerke
       const p = ago(200);
@@ -740,8 +742,15 @@
         const all = { events: s.events, recordings: s.entry_id === "e_haus" ? list : [], incidents: s.entry_id === "e_haus" ? window.__watch || [] : [] };
         const hash = (text) => { let h = 5381; for (let i = 0; i < text.length; i++) h = (h * 33 + text.charCodeAt(i)) >>> 0; return `${text.length}:${h}`; };
         const parts = Object.fromEntries(Object.entries(all).map(([k, v]) => [k, hash(JSON.stringify(v))]));
-        const item = { entry_id: s.entry_id, title: s.title, recording: s.entry_id === "e_haus" && open, parts };
-        for (const [k, v] of Object.entries(all)) if (known[s.entry_id]?.[k] !== parts[k]) item[k] = v;
+        // Stand der abgeschlossenen (2.40.0): stimmt er, kommt nur der laufende Alarm (`running`). window.__oldLog: ein Server von vorher ohne `done`
+        const current = all.recordings[0] && !all.recordings[0].end ? all.recordings[0] : null;
+        const done = hash(JSON.stringify(current ? all.recordings.slice(1) : all.recordings));
+        const item = { entry_id: s.entry_id, title: s.title, recording: s.entry_id === "e_haus" && open, parts, ...(window.__oldLog ? {} : { done }) };
+        for (const [k, v] of Object.entries(all)) {
+          if (known[s.entry_id]?.[k] === parts[k]) continue;
+          if (k === "recordings" && current && !window.__oldLog && msg.done?.[s.entry_id] === done) item.running = current;
+          else item[k] = v;
+        }
         return item;
       }) };
     }

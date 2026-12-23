@@ -191,14 +191,21 @@ const LOG_PARTS = ["events", "recordings", "incidents"];
 // Antwort des Servers mit dem bisherigen Stand zusammenführen: ein fehlender Teil kommt aus dem bisherigen Stand derselben Anlage, aber nur,
 // wenn dessen Stand genau dem entspricht, den der Server nennt. Sonst null (nie ein Teil von einem anderen Stand zeigen). Eine Antwort ohne
 // Stand je Teil (Server vor 1.141.0) enthält immer alles.
+// `running` (2.40.0, Review PERF-09): nur der laufende Alarm hat sich geändert. Er ersetzt den laufenden im bisherigen Stand oder kommt davor; die
+// abgeschlossenen bleiben, wenn ihr Stand (`done`) derselbe ist. Der Rest des Panels kennt nur die ganze Liste `recordings`.
 export function mergeLog(base, systems) {
   const old = new Map((base || []).map((s) => [s.entry_id, s]));
   const out = [];
   for (const s of systems) {
     const prev = old.get(s.entry_id);
-    const item = { ...s };
+    const { running, ...item } = s;
+    if (running) {
+      if (!prev?.recordings || !s.done || prev.done !== s.done) return null;
+      const first = prev.recordings[0];
+      item.recordings = [running, ...(first && !first.end ? prev.recordings.slice(1) : prev.recordings)];
+    }
     for (const key of LOG_PARTS) {
-      if (key in s) continue;
+      if (key in item) continue;
       if (!prev || !(key in prev) || !s.parts || prev.parts?.[key] !== s.parts[key]) return null;
       item[key] = prev[key];
     }
@@ -277,7 +284,11 @@ export class LogUi {
       // Anlage, die sich geändert haben (`parts`). Der Stand der Teile gehört zu genau diesen Daten: er wird mit ihnen gemerkt und verglichen.
       const base = this.rev && this.systems ? this.systems : null;
       const parts = base ? Object.fromEntries(base.filter((s) => s.parts).map((s) => [s.entry_id, s.parts])) : null;
-      const res = await this.host._hass.callWS({ type: "alarmageddon/log", ...(base ? { rev: this.rev, parts } : {}) });
+      // Stand der abgeschlossenen Aufzeichnungen (2.40.0): nur nennen, wenn der Server ihn kennt, ein Server von vorher lehnt das Feld ab (nach einem
+      // Update liegen die neuen Dateien schon da, bevor Home Assistant neu gestartet ist)
+      const known = (base || []).filter((s) => s.done).map((s) => [s.entry_id, s.done]);
+      const done = known.length ? { done: Object.fromEntries(known) } : {};
+      const res = await this.host._hass.callWS({ type: "alarmageddon/log", ...(base ? { rev: this.rev, parts, ...done } : {}) });
       if (seq !== this.seq) return;
       if (!res?.unchanged) {
         const merged = mergeLog(base, res?.systems || []);

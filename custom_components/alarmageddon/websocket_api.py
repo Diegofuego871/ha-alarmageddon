@@ -2746,7 +2746,7 @@ def _log_part_revs(entry: ConfigEntry) -> dict[str, str]:
     }
 
 
-@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/log", vol.Optional("rev"): str, vol.Optional("parts"): {str: {vol.In(LOG_PARTS): str}}})
+@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/log", vol.Optional("rev"): str, vol.Optional("parts"): {str: {vol.In(LOG_PARTS): str}}, vol.Optional("done"): {str: str}})
 @websocket_api.require_admin
 @websocket_api.async_response
 async def ws_log(hass: HomeAssistant, connection, msg: dict[str, Any]) -> None:
@@ -2761,6 +2761,11 @@ async def ws_log(hass: HomeAssistant, connection, msg: dict[str, Any]) -> None:
     Panel behält seinen. Bis 1.140.x ging bei jeder Änderung alles aller Anlagen hinaus, während eines Alarms (jeder Eintrag zählt) und eines
     Vorfalls (jeder Messwert zählt) also alle 5 Sekunden bis zu 5000 Ereignisse je Anlage. Ohne `parts` (ein Panel von vorher, das noch offen ist)
     kommt wie bisher alles.
+
+    `done` (2.40.0, Review PERF-09): der Stand der abgeschlossenen Aufzeichnungen je Anlage. Hat sich nur der laufende Alarm geändert, steht er allein in
+    `running`, sonst wie bisher alle in `recordings`: vorher schickte jeder Eintrag eines Alarms alle Aufzeichnungen der Anlage noch einmal, bei
+    offenem Protokoll jede Sekunde. Eigenes Feld und kein vierter Teil in `parts`: ein Panel von vorher schickt `parts` so zurück, wie es sie bekam, und
+    bekäme sonst einen Teil, den es nicht kennt. Das Panel nennt `done` nur, wenn die letzte Antwort es genannt hat (Server von vorher lehnen es ab).
     """
     loaded = [e for e in hass.config_entries.async_entries(DOMAIN) if e.state is ConfigEntryState.LOADED]
     # Stand aller Anlagen: Kennung des Laufs (ändert sich beim Neuladen) und die Zähler von Ereignissen und Aufzeichnungen
@@ -2772,22 +2777,29 @@ async def ws_log(hass: HomeAssistant, connection, msg: dict[str, Any]) -> None:
         connection.send_result(msg["id"], {"unchanged": True, "rev": rev})
         return
     known = msg.get("parts") or {}
+    known_done = msg.get("done") or {}
     systems = []
     for entry in loaded:
         rt = entry.runtime_data
         revs = _log_part_revs(entry)
+        done = f"{rt.controller.instance}:{rt.recorder.rev_done if rt.recorder else 0}"
         have = known.get(entry.entry_id) or {}
         item: dict[str, Any] = {
             "entry_id": entry.entry_id,
             "title": entry.title,
             "recording": bool(rt.recorder and rt.recorder.current),
             "parts": revs,
+            "done": done,
         }
         # Nur was sich seit dem Stand des Panels geändert hat; eine Anlage, die das Panel noch nicht kennt, bekommt alles
         if have.get("events") != revs["events"]:
             item["events"] = rt.events.events
         if have.get("recordings") != revs["recordings"]:
-            item["recordings"] = rt.recorder.public() if rt.recorder else []
+            running = rt.recorder.public_running() if rt.recorder and known_done.get(entry.entry_id) == done else None
+            if running is not None:
+                item["running"] = running
+            else:
+                item["recordings"] = rt.recorder.public() if rt.recorder else []
         if have.get("incidents") != revs["incidents"]:
             item["incidents"] = rt.incidents.public() if rt.incidents else []
         systems.append(item)

@@ -81,6 +81,10 @@ def _merge_open(recordings: list[dict[str, Any]], running: Any) -> list[dict[str
     return [running, *recordings[:same], *recordings[same + 1:]]
 
 
+def _public_record(r: dict[str, Any]) -> dict[str, Any]:
+    return {**{k: v for k, v in r.items() if k not in _REPLAY_KEYS}, "replay": {"plan": isinstance(r.get("plan"), dict), "pre": isinstance(r.get("pre"), dict)}}
+
+
 class AlarmRecorder:
     def __init__(self, hass: HomeAssistant, entry_id: str, controller: AlarmController) -> None:
         self.hass = hass
@@ -92,6 +96,9 @@ class AlarmRecorder:
         self.recordings: list[dict[str, Any]] = []
         # Zähler der Änderungen (wie im Ereignisprotokoll): spart dem Panel die ganze Antwort, solange nichts dazukam
         self.rev = 0
+        # Zähler nur der abgeschlossenen Alarme (Review PERF-09): steht er still, hat das Panel sie schon und braucht nur den laufenden (ws_log).
+        # Wer eine abgeschlossene Aufzeichnung ändert, dazunimmt oder entfernt, zählt beide hoch (_done_changed); ein Eintrag des laufenden nur `rev`
+        self.rev_done = 0
         self._last_state: str | None = None
         self._ack_by: str | None = None  # von wem der laufende Alarm quittiert wurde (None: nicht quittiert)
         self._unsubs: list[CALLBACK_TYPE] = []
@@ -144,12 +151,18 @@ class AlarmRecorder:
         ist. Je Stand nur einmal gebaut: die Antwort läuft bei offenem Panel laufend.
         """
         if self._public_rev != self.rev:
-            self._public = [
-                {**{k: v for k, v in r.items() if k not in _REPLAY_KEYS}, "replay": {"plan": isinstance(r.get("plan"), dict), "pre": isinstance(r.get("pre"), dict)}}
-                for r in self.recordings
-            ]
+            self._public = [_public_record(r) for r in self.recordings]
             self._public_rev = self.rev
         return self._public
+
+    def public_running(self) -> dict[str, Any] | None:
+        """Nur der laufende Alarm, genau so wie in `public` (None: keiner läuft)."""
+        return _public_record(self.current) if self.current is not None else None
+
+    @callback
+    def _done_changed(self) -> None:
+        self.rev += 1
+        self.rev_done += 1
 
     def replay_data(self, record_id: str) -> dict[str, Any] | None:
         """Abbild des Plans und Vorlauf eines Alarms (None: den Alarm gibt es nicht)."""
@@ -172,7 +185,7 @@ class AlarmRecorder:
         # Neueste zuerst; ein laufender Alarm bleibt an erster Stelle (`current`)
         self.recordings = sorted([*self.recordings, *new], key=lambda r: (r.get("end") is None, str(r.get("start") or "")), reverse=True)
         self._prune()
-        self.rev += 1
+        self._done_changed()
         self._save()
         return len(new)
 
@@ -188,7 +201,7 @@ class AlarmRecorder:
             if record.get("end") is None:
                 return "running"
             del self.recordings[index]
-            self.rev += 1
+            self._done_changed()
             self._save()
             return "ok"
         return "not_found"
@@ -217,7 +230,7 @@ class AlarmRecorder:
                 record["seen"] = False
                 changed = True
         if changed:
-            self.rev += 1
+            self._done_changed()
             self._save()
         return "ok"
 
@@ -269,6 +282,7 @@ class AlarmRecorder:
         count = len(self.recordings)
         self._prune()
         if len(self.recordings) != count:
+            self._done_changed()
             self._save()  # ein alter Alarm fiel weg: auch die Hauptablage
         self.rev += 1
         # Der erste Sensor hat schon angesprochen, bevor wir zuhören: mit dem echten Zeitpunkt nachtragen
@@ -332,9 +346,13 @@ class AlarmRecorder:
             if record not in self.recordings:
                 return  # inzwischen gelöscht
             record["pre"] = {"from": begin.isoformat(), "entries": entries}
-            self.rev += 1
-            # Der Alarm läuft meist noch: dann nur seine eigene Ablage
-            self._save_open() if record is self.current else self._save()
+            # Der Alarm läuft meist noch: dann nur er und seine eigene Ablage
+            if record is self.current:
+                self.rev += 1
+                self._save_open()
+            else:
+                self._done_changed()
+                self._save()
         except asyncio.CancelledError:
             raise
         except Exception:  # noqa: BLE001 - der Vorlauf ist Zusatz
@@ -413,7 +431,7 @@ class AlarmRecorder:
         record["ended_by"] = by
         if reason:
             record["reason"] = reason
-        self.rev += 1
+        self._done_changed()
         self._unwatch()
         self._save()
 
