@@ -717,8 +717,11 @@ class Notifier:
 
     @callback
     def _on_repeat(self, kind: str, data: dict[str, Any]) -> None:
-        """Derselbe Fehlschlag noch einmal innert einer Minute (Review SEC-01): keine neue Meldung, aber die Knöpfe der letzten gelten ab jetzt."""
-        if kind == "arm_failed" and self._on("arm_failed"):
+        """
+        Derselbe Fehlschlag noch einmal innert einer Minute (Review SEC-01): keine neue Meldung, aber die Knöpfe der letzten gelten ab jetzt.
+        Nur für den Modus, den die letzte Meldung nennt: sonst schalteten ihre Knöpfe einen anderen scharf, als auf dem Handy steht.
+        """
+        if kind == "arm_failed" and self._on("arm_failed") and (self._arm_attempts().get(self.entry.entry_id) or {}).get("mode") == data.get("mode"):
             self._remember_attempt(data.get("mode"))
 
     @callback
@@ -855,10 +858,9 @@ class Notifier:
 
     async def _arm_by_push(self, mode: str, force: bool) -> None:
         try:
-            await self._ctl.async_arm(mode, None, self._t("by_push"), skip_code=True, force=force)
+            await self._ctl.async_arm(mode, None, self._t("by_push"), skip_code=True, force=force, by_button=True)
         except HomeAssistantError:
-            # "Erneut versuchen" bei immer noch offenem Sensor: der Automat hat es schon gemeldet (neue Meldung mit Knöpfen; für dieselben Sensoren
-            # höchstens eine je Minute, die Knöpfe der letzten gelten weiter)
+            # "Erneut versuchen" bei immer noch offenem Sensor: der Automat hat es schon gemeldet (neue Meldung mit Knöpfen)
             _LOGGER.debug("%s: arming by push action was not possible", self.entry.title)
 
     def _alarm_steps(self) -> list[dict[str, Any]]:

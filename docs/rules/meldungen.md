@@ -20,3 +20,4 @@ Ausgelagert aus `CLAUDE.md` (Review 2026-12-14, DOCS-1), Wortlaut unverändert. 
   Aufruf desselben Dienstes). Gruppen aus der YAML von Home Assistant ruft Alarmageddon nur als Ganzes auf. Tests `tests/test_selftest_groups.py`.
 - **"Alarmton stumm" am gesperrten Handy (seit 2.40.0, Review SEC-04):** der Knopf stoppt wie das Quittieren alle Schritte und trägt darum `authenticationRequired`, sobald das Quittieren den Code verlangt (`_ack_needs_unlock`). Ein neuer
   Knopf, der einen laufenden Alarm beendet oder dessen Aktionen stoppt, bekommt denselben Schutz.
+- **"Scharfschalten nicht möglich" ist gedrosselt (seit 2.40.0):** Regel in `docs/rules/sicherheit.md`, "Gescheitertes Scharfschalten".

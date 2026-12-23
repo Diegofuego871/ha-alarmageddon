@@ -78,7 +78,7 @@ from .const import (
 _LOGGER = logging.getLogger(__name__)
 IMAGE_ID = re.compile(PLAN_IMAGE_ID_RE)
 # Dieselbe Kennung irgendwo in einem Text (Bilder, die ein unlesbarer Plan nennt)
-IMAGE_ID_ANYWHERE = re.compile(PLAN_IMAGE_ID_RE.strip("^$"))
+IMAGE_ID_ANYWHERE = re.compile(PLAN_IMAGE_ID_RE[1:-1])
 FLOOR_ID = re.compile(PLAN_FLOOR_ID_RE)
 ROOM_ID = re.compile(PLAN_ROOM_ID_RE)
 SENSOR = re.compile(PLAN_SENSOR_RE)

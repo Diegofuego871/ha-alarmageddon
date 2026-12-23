@@ -117,3 +117,8 @@ Alarmageddon ist ein Sicherheitsprodukt: Tests sichern Zusagen, nicht Zeilen. Ve
   `test_codes_and_hashes_never_leave_the_server` um jede neue Antwort und Ablage erweitern.
 - Fehlertests zuerst rot sehen (LEARNINGS); Panel-Änderungen bekommen eine Prüfung in einer Suite unter `tests/panel`
   (`review-e2e.mjs` für Logik, die Server und Panel gleich rechnen müssen).
+- **Gescheitertes Scharfschalten (seit 2.40.0):** läuft immer über `controller._arm_failed`: Meldung und Protokoll je Modus, offenen und nicht erreichbaren Sensoren höchstens einmal in `ARM_FAILED_THROTTLE` Sekunden, eine noch
+  nicht gemeldete Zusammenstellung sofort; der Aufrufer bekommt den Fehler jedes Mal. Trotz Drossel gemeldet werden ein Tipp auf einen Knopf der Meldung (`by_button`, sonst hielte man die Anlage für
+  scharf) und der erste Fehlschlag nach einem Scharfschalten (die alten Knöpfe sind verbraucht), zusammen höchstens `ARM_FAILED_EXTRA` in `ARM_FAILED_EXTRA_WINDOW` Sekunden: auch ein Empfänger ist meist ein normaler Benutzer.
+  Die Knöpfe gelten ab dem letzten Versuch, schalten aber nie einen anderen Modus scharf als den der neuesten Meldung.
+  Was ein normaler Benutzer beliebig oft auslösen kann, sendet und protokolliert nie ungedrosselt. Tests `tests/test_arm_failed_throttle.py`, eigene Zeilen in `scripts/mutation_check.py`.

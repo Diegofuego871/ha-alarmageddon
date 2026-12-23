@@ -14,7 +14,7 @@ The second part of the fixes from the review of the code: the alarm during a res
 ### Changed
 
 - **Different device types in one "Switch device" step:** "Turn on" now also opens covers and valves and locks locks, "Turn off" closes covers and valves and leaves locks as they are. Until now a mixed step skipped them without a message. A mixed step never unlocks a lock. **Please check if you have such steps:** their covers now move.
-- **"Arming not possible":** the same message for the same mode and the same sensors comes at most once a minute, also in the log. If the list of sensors changes, it comes at once.
+- **"Arming not possible":** the same message for the same mode and the same sensors comes at most once a minute, also in the log. Another open sensor and a tap on "Try again" are reported at once.
 - **Reception check after a restart:** an interrupted check starts over if its check time is at most 12 hours ago, otherwise the self-test reports it as overdue. Until now it counted as done without a result.
 - **Statistics of the sensors:** they are written every 10 minutes instead of every 30 seconds, which is easier on the storage. After a power cut at most those minutes are missing from them.
 - **Less load:** during an alarm the open log transfers only that alarm, a running monitoring incident writes only itself, and previewing and restoring a large backup no longer blocks Home Assistant.
@@ -28,8 +28,8 @@ The second part of the fixes from the review of the code: the alarm during a res
 - **Coloured lights:** after the alarm they have their previous colour again; until now they stayed in the colour of the alarm.
 - **Reception check:** saving in the panel no longer cuts off a running check. After restoring a backup it follows its schedule again (until now it was shown as on but never ran). A phone you take out of the group no longer stays as "did not confirm".
 - **Self-test:** it now notices if a single member of a recipient group does not get a message. Saving in the panel no longer triggers a second message for the same problem, and the health check services no longer get a false "ok" meanwhile. With several alarm systems it no longer stops when one is removed while another is loading.
-- **Monitoring "outside" with a return margin that is too large:** such a rule never ended after it had triggered once. New ones can no longer be saved, existing ones end again.
-- **Own entities as a sensor:** "Ready to arm" and other entities of Alarmageddon can no longer be chosen as a sensor of an alarm system; this kept Home Assistant busy in an endless loop.
+- **Monitoring "outside" with a return margin that is too large:** such a rule never ended after it had triggered once. New ones can no longer be saved, existing ones end once the value is in the middle half of the range.
+- **Own entities as a sensor:** "Ready to arm" and other entities of Alarmageddon can no longer be chosen as a sensor of an alarm system; this kept Home Assistant busy in an endless loop. They are removed from existing setups at the next start.
 - **Plan editor and 3D model window:** changes you make while it is still saving stay open instead of being lost. If saving in the 3D window fails, nothing of it stays behind in the plan editor, and you can tap "Save" again. The prompts before "Reset corrections" and "Detect again" now also name furniture and stairs.
 - **Missing plan image:** very narrow or flat plans keep their rooms and sensors too, an unreadable plan never costs its images any more, and a backup that lacks a plan image can still be restored (without that image).
 - **"Actions" tab without the "Away" mode:** it starts at the first available mode; until now you edited an invisible list and the changes were lost on saving. An old flow of a switched-off mode no longer counts as an unsaved change.

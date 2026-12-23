@@ -42,3 +42,6 @@ Ausgelagert aus `CLAUDE.md` (Review 2026-12-14, DOCS-1), Wortlaut unverändert. 
   Panel und Karte rechnen gleich (`common.js credibleBattery`, `BATTERY_JUMP` = `JUMP_POINTS`, Test): jeder neue Leser eines Batteriestands nutzt `battery_guard.credible`
   (Server) oder `host._battery` (Panel), nie den rohen Zustand. Ältere Tests laufen ohne Wächter (`conftest.battery_guard_only_where_tested`), seine Tests tragen die Marke
   `battery_guard` (`tests/test_battery_guard.py`), Suite `batguard-e2e.mjs`, Zeilen "Batterie-Wächter 1.188.0" in `scripts/mutation_check.py`.
+- **Eigene Entitäten (seit 2.40.0, Review LOG-08):** eine Entität von Alarmageddon steht nie in einer Zone, bei den Eingangssensoren oder in den Sensor-Einstellungen (`systems.own_sensors`), sie hinge sonst von sich selbst ab. Der
+  Optionsdialog bietet sie nicht an, `save_zones` lehnt neue ab, und `_drop_own_sensors` nimmt ältere beim Laden heraus, vor und nach dem Anlegen der Entitäten (nach dem Wiederherstellen auf einem neuen Home Assistant gibt es sie erst
+  dann). Ein neues Feld mit Sensoren einer Anlage gehört auch in `without_own`. Tests `tests/test_own_entities.py`.

@@ -60,7 +60,7 @@ def _actions(hass: HomeAssistant, calls: list) -> list[dict]:
     return list(calls[-1].data["data"].get("actions") or [])
 
 
-async def test_the_message_carries_both_buttons_and_retry_arms_once_the_sensor_is_closed(hass: HomeAssistant, hass_ws_client, freezer) -> None:
+async def test_the_message_carries_both_buttons_and_retry_arms_once_the_sensor_is_closed(hass: HomeAssistant, hass_ws_client) -> None:
     phone = await _phone(hass)
     from pytest_homeassistant_custom_component.common import async_mock_service
 
@@ -73,8 +73,7 @@ async def test_the_message_carries_both_buttons_and_retry_arms_once_the_sensor_i
     assert [a["action"] for a in actions] == [f"ALARMAGEDDON_RETRY_{entry.entry_id}", f"ALARMAGEDDON_FORCE_{entry.entry_id}"]
     assert [a["title"] for a in actions] == ["Try again", "Arm anyway"]
     count = len(pushes)
-    # Noch offen: der neue Versuch scheitert wieder, eine neue Meldung mit denselben Knöpfen kommt (seit 2.40.0 höchstens eine je Minute)
-    freezer.tick(61)
+    # Noch offen: der neue Versuch scheitert wieder, eine neue Meldung mit denselben Knöpfen kommt, ein Tipp auf den Knopf wird trotz der Drossel von 2.40.0 beantwortet
     await _press(hass, entry, "RETRY", phone)
     assert state(hass) == AlarmControlPanelState.DISARMED and len(pushes) == count + 1 and len(_actions(hass, pushes)) == 2
     hass.states.async_set(WINDOW, "off")

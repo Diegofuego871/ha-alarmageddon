@@ -206,6 +206,10 @@ REPORT_THROTTLE: Final = 60  # höchstens eine Meldung pro Sensor und Minute
 ALARM_AGAIN_THROTTLE: Final = 300
 # "Scharfschalten nicht möglich" (2.40.0): Meldung und Protokoll für denselben Modus und dieselben Sensoren höchstens einmal in dieser Zeit (Sekunden)
 ARM_FAILED_THROTTLE: Final = 60
+# Darüber hinaus sofort beantwortet (ein Tipp auf den Knopf der Meldung, der erste Fehlschlag nach einem Scharfschalten): höchstens so viele in so vielen
+# Sekunden, sonst hebelte eine Schleife über den Knopf die Drossel aus
+ARM_FAILED_EXTRA: Final = 5
+ARM_FAILED_EXTRA_WINDOW: Final = 600
 # Meldung "Sensor im scharfen Zustand nicht erreichbar" (1.87.0, Code-Review M6): je Sensor höchstens einmal in dieser Zeit (Sekunden); das
 # Protokoll bleibt vollständig. Ein flatternder Sensor löste bis 1.86.x bei jedem Abriss eine kritische Meldung aus.
 OFFLINE_NOTIFY_GAP: Final = 600

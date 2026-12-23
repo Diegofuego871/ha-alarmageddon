@@ -37,6 +37,8 @@ from .devices import display_name
 from .last_change import is_real_change, lock_state
 from .const import (
     ALARM_AGAIN_THROTTLE,
+    ARM_FAILED_EXTRA,
+    ARM_FAILED_EXTRA_WINDOW,
     ARM_FAILED_THROTTLE,
     ARM_ON_CLOSE_SETTLE,
     CODE_LOCKOUT_STEPS,
@@ -238,6 +240,9 @@ class AlarmController:
         self._last_again: dict[str, datetime] = {}
         # "Scharfschalten nicht möglich": wann zuletzt gemeldet, je Modus, offenen und nicht erreichbaren Sensoren (_arm_failed)
         self._arm_failed_at: dict[tuple[str, frozenset[str], frozenset[str]], datetime] = {}
+        # Wann trotz Drossel gemeldet (höchstens ARM_FAILED_EXTRA), und ob seit der letzten Meldung scharf geschaltet wurde
+        self._arm_failed_extra: list[datetime] = []
+        self._armed_since_failed = False
         # Sperren nach falschen Codes seit dem letzten richtigen (1.87.0, Code-Review M2): bestimmt die Dauer der nächsten Sperre
         self._lockouts = 0
 
@@ -1175,26 +1180,35 @@ class AlarmController:
             raise _error("system_reloading")
 
     @callback
-    def _arm_failed(self, mode: str, sensors: list[str], unreachable: list[str]) -> None:
+    def _arm_failed(self, mode: str, sensors: list[str], unreachable: list[str], by_button: bool = False) -> None:
         """
         Gescheitertes Scharfschalten melden (Review SEC-01): jeder Benutzer darf scharf schalten, eine Schleife füllte sonst Handy und Protokoll. Jede
         gemeldete Zusammenstellung hat ihre eigene Zeit, damit Hin- und Herwechseln nichts umgeht; abgelaufene fallen weg, die Liste wächst nicht.
         Eine Wiederholung geht nur an die Zuhörer der Zeitachse: die Knöpfe der Meldung gelten ab dem letzten Versuch (notify.py).
+        Trotz Drossel gemeldet werden ein Tipp auf einen Knopf der Meldung (by_button: er hat keine andere Antwort, man hielte die Anlage für scharf) und
+        der erste Fehlschlag nach einem Scharfschalten (die alten Knöpfe sind verbraucht, notify.py). Beides nur mit Kontingent: auch ein Empfänger ist
+        meist ein normaler Benutzer und könnte den Knopf in einer Schleife auslösen. Ist es aufgebraucht, gilt die gewöhnliche Drossel.
         """
         now = dt_util.utcnow()
         # Eine Zeit in der Zukunft (zurückgestellte Uhr) zählt als abgelaufen, sonst bliebe die Meldung stundenlang aus
         self._arm_failed_at = {key: at for key, at in self._arm_failed_at.items() if 0 <= (now - at).total_seconds() < ARM_FAILED_THROTTLE}
         key = (mode, frozenset(sensors), frozenset(unreachable))
         if key in self._arm_failed_at:
-            self.record("arm_failed", mode=mode)
-            return
+            self._arm_failed_extra = [at for at in self._arm_failed_extra if 0 <= (now - at).total_seconds() < ARM_FAILED_EXTRA_WINDOW]
+            if not (by_button or self._armed_since_failed) or len(self._arm_failed_extra) >= ARM_FAILED_EXTRA:
+                self.record("arm_failed", mode=mode)
+                return
+            self._arm_failed_extra.append(now)
+        self._armed_since_failed = False
         self._arm_failed_at[key] = now
         self._emit("arm_failed", mode=mode, sensors=list(sensors), unreachable=list(unreachable))
 
-    async def async_arm(self, mode: str, code: str | None, changed_by: str | None = None, skip_code: bool = False, force: bool = False) -> None:
+    async def async_arm(self, mode: str, code: str | None, changed_by: str | None = None, skip_code: bool = False, force: bool = False,
+                        by_button: bool = False) -> None:
         # skip_code nur für den Zeitplan, den ein Administrator eingerichtet hat, und für die Knöpfe der Meldung "Scharfschalten
         # nicht möglich". force (nur dieser Knopf, 1.18.0): offene Sensoren verhindern das Scharfschalten nicht, sie werden bis
         # zum Deaktivieren übergangen (bis 1.91.x auch mit der Option "Umgehen", die es seit 1.92.0 nicht mehr gibt).
+        # by_button: ein Knopf dieser Meldung, sein Fehlschlag wird trotz Drossel gemeldet (_arm_failed).
         self._check_running()
         if mode not in self.modes:
             raise _error("mode_not_enabled", mode=mode)
@@ -1227,12 +1241,13 @@ class AlarmController:
         open_now = [] if force else self.blocking_sensors(mode)
         offline_now = [] if force else self.blocking_unreachable(mode)
         if open_now or offline_now:
-            self._arm_failed(mode, open_now, offline_now)
+            self._arm_failed(mode, open_now, offline_now, by_button=by_button)
             if offline_now:
                 raise _error("sensors_not_ready", unreachable=", ".join(self._name(e) for e in offline_now),
                              open=", ".join(self._name(e) for e in open_now) or "-")
             raise _error("open_sensors", sensors=", ".join(self._name(e) for e in open_now))
         bypassed = {e for e in self.bypassable_sensors(mode)}
+        self._armed_since_failed = True
         self._cancel_timer()
         self.mode = mode
         self._arming_deadline = None
