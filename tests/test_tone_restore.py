@@ -135,6 +135,7 @@ async def test_a_prealarm_in_the_alarm_flow_puts_the_speaker_back_before_the_sir
     await open_sensor(hass, WINDOW)
     assert state(hass) == AlarmControlPanelState.TRIGGERED and not on and log.volumes() == [0.3]
     await advance(hass, freezer, 6)
+    await settle(hass)  # das Ende des Tons läuft seit 2.40.0 als eigene Aufgabe: ein paar Umläufe mehr, bis die Sirene folgt
     assert log.volumes()[:2] == [0.3, 0.2] and "media_player.turn_off" in log.names()
     assert len(on) == 1 and on[0].data["entity_id"] == [SIREN]
 

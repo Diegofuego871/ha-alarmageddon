@@ -82,6 +82,9 @@ HANDOVER_TIMEOUT = 3
 # step_budget, die der Vorbereitung in start_budget. Der Wächter ist die zweite Sicherung hinter den Grenzen oben: er
 # greift auch, wenn etwas aus einem Grund hängt, den niemand vorhergesehen hat.
 WATCHDOG_GRACE = 2
+# Zustand, in dem ein Gegendienst ein Gerät hinterlässt (_undo_state); bei "Umschalten" der andere als jetzt
+UNDO_STATE = {"turn_on": "on", "turn_off": "off", "open_cover": "open", "close_cover": "closed"}
+TOGGLED = {"on": "off", "off": "on", "open": "closed", "closed": "open"}
 # Was vom Zustand eines Geräts für die Wiederherstellung zählt
 KEEP_ATTRS = ("brightness", "color_temp_kelvin", "current_position", "volume_level", "is_volume_muted", "source")
 
@@ -256,7 +259,11 @@ class WorkflowRunner:
         self._task: asyncio.Task | None = None
         self._side_tasks: set[asyncio.Task] = set()  # Schritte "nicht abwarten", laufen nebenher
         self._late: set[asyncio.Task] = set()  # Aufrufe, auf die nicht mehr gewartet wird (Zeit überschritten)
-        self._unwinding: set[asyncio.Task] = set()  # abgebrochene abgewartete Schritte, die noch aufräumen (ein Ton stellt den Lautsprecher zurück)
+        self._unwinding: set[asyncio.Task] = set()  # abgebrochene abgewartete Schritte, die noch aufräumen
+        # Töne neben oder im Alarm (2.40.0, Review LOG-75): der Stand ihrer Lautsprecher vor dem Ton, vom Merken bis nach dem Zurückstellen (je Ton der
+        # Lauf und der Stand), und das Ende jedes Tons (stoppen, zurückstellen) als eigene Aufgabe, die nie mitten drin abbricht (_end_tone)
+        self._tones: list[tuple[dict[str, Any] | None, dict[str, Any]]] = []
+        self._tone_ends: dict[asyncio.Task, dict[str, Any] | None] = {}
         self._run: dict[str, Any] | None = None  # laufender Ablauf: Auslöser, Schritt, Schnappschuss, Test
         self._last_state: str | None = None
         self._mode_seen: str | None = None  # Modus der Anlage, solange sie nicht deaktiviert ist (beim Deaktivieren ist er schon gelöscht)
@@ -276,6 +283,8 @@ class WorkflowRunner:
         self._undo_tasks: dict[int, asyncio.Task] = {}  # Aufgabe je vorgemerktem Gegendienst (Schlüssel: der Eintrag), um ihn ersetzen zu können
         # Gegendienste, deren Aufruf begonnen hat: sie laufen zu Ende, auch wenn ihr Lauf währenddessen endet (1.141.1, Code-Review W1, _undo_now)
         self._undo_flights: set[asyncio.Task] = set()
+        # Stand, den ein laufender Gegendienst gerade herstellt (Gerät -> Stand): beginnt ein Alarm, gilt er als Zustand von vorher (2.40.0, LOG-76)
+        self._settling: dict[str, dict[str, Any]] = {}
         # Übergabe an einen neuen Alarm (1.87.0, Code-Review K1): Läufe, die gerade enden, während schon ein neuer Alarm beginnen kann (nach dem
         # Quittieren, Voralarm vor dem Alarm), und der Zustand vor dem alten Lauf für Geräte, die der neue Alarm übernommen hat. Bis 1.86.x stellte
         # der alte Lauf diese Geräte noch zurück, nachdem der neue Alarm sie geschaltet hatte (Sirene aus im Alarm, danach dauerhaft an).
@@ -444,7 +453,7 @@ class WorkflowRunner:
             await self._flush_undos(old)
             await self._restore(old)
         finally:
-            self._stopping = [run for run in self._stopping if run is not old]
+            self._ended(old)
         # Hat inzwischen ein Lauf begonnen, gehört die Ablage ihm (jeder Lauf schreibt sie spätestens mit seinem ersten Schritt, _execute)
         if self._run is None:
             await self._store.async_remove()
@@ -498,9 +507,7 @@ class WorkflowRunner:
         andere Lauf (neben dem Alarm, Test) schaltet sie sofort zurück, wie wenn er den Lauf abgelöst hätte (_stop_side_run).
         """
         if not current.get("test") and not current.get("after"):
-            for entry in pending:
-                current.setdefault("undo", []).append(entry)
-                self._arm_undo(current, entry)
+            self._take_undos(current, pending)
             self._store.async_delay_save(lambda: self._run or {}, 0)
             return
         self._background(self._flush_undos({"undo": list(pending)}))
@@ -513,7 +520,14 @@ class WorkflowRunner:
         self._cancel_timers()
         self._cancel_guard()
         self._hc_release(False)  # ein Neuladen beendet den Alarm nicht: die Pause bleibt nicht hängen, nach dem Start gilt sie wieder
+        earlier, until = set(self._unwinding), self.hass.loop.time() + SERVICE_TIMEOUT
         await self._cancel_task()
+        await self._await_ends(None, earlier, until)
+        # Ein Lauf, der gerade endet, schaltet noch Geräte zurück. Die neue Instanz kennt ihn nicht: löste sie gleich danach Alarm aus, schaltete das alte Ende
+        # ihren Lautsprecher aus (2.40.0, Review LOG-77). Kurz warten, nie ohne Grenze: ein hängendes Gerät hält das Neuladen nicht auf.
+        until = self.hass.loop.time() + HANDOVER_TIMEOUT
+        while self._stopping and (left := until - self.hass.loop.time()) > 0:
+            await asyncio.wait({self.hass.async_create_background_task(self._busy_event.wait(), "alarmageddon workflow unload")}, timeout=left)
         if self._run is not None and not self._run.get("test"):
             # Stand des laufenden Alarms sofort schreiben (nicht erst verzögert): nach dem Neuladen geht es beim richtigen Schritt
             # weiter, kein Schritt läuft doppelt. Unter Aufsicht: eine hängende Ablage hält das Neuladen nicht auf.
@@ -600,46 +614,39 @@ class WorkflowRunner:
         if run is None or not run.get("after"):
             return
         pending = list(run.get("undo") or [])
-        # Beginnt währenddessen ein Alarm, gibt der endende Lauf ihm die Lautsprecher samt Zustand von vorher ab, statt sie zurückzustellen, und der
-        # Alarm wartet kurz auf einen, den er gerade noch schaltet (K1, _owned_by_alarm, _await_free; Review LOG-72): bis 2.39.0 schaltete ein
-        # endender Aktivierungs- oder Ausgangston den Alarmton auf demselben Lautsprecher aus. Ohne Alarm ändert die Marke nichts.
+        # Beginnt währenddessen ein Alarm, gibt der endende Lauf ihm die Geräte samt Zustand von vorher ab, statt sie zurückzustellen, und der
+        # Alarm wartet kurz auf eines, das er gerade noch schaltet (K1, _owned_by_alarm, _await_free; Review LOG-72): bis 2.39.0 schaltete ein
+        # endender Aktivierungs- oder Ausgangston den Alarmton auf demselben Lautsprecher aus. Ohne Alarm ändert die Marke nichts. Der Lauf zählt bis zu
+        # seinem letzten Aufruf als endend, auch während seine Gegendienste laufen (LOG-79: sonst schaltete einer die Sirene mitten im Alarm aus).
         earlier = set(self._unwinding)
         run["yield"] = True
         self._stopping.append(run)
         try:
-            await self._end_test()
-            # Ein Ton mit "Bis der Ton endet" räumt nach dem Abbruch für sich auf (_watched wartet nicht auf ihn): der Lauf endet erst mit ihm, wie bei
-            # einem Ton nebenher. Sonst gälte er als beendet, während der Ton den Lautsprecher noch zurückstellt, und ein Alarm wartete nicht (LOG-80)
-            # In einer Gruppe meldet erst der abgebrochene äussere Schritt den inneren: darum wiederholt, alles zusammen höchstens SERVICE_TIMEOUT
             until = self.hass.loop.time() + SERVICE_TIMEOUT
-            while (rest := self._unwinding - earlier) and (left := until - self.hass.loop.time()) > 0:
-                await asyncio.wait(rest, timeout=left)
-        finally:
-            self._stopping = [old for old in self._stopping if old is not run]
-        if self._run is not None:
-            # Währenddessen hat ein neuer Lauf begonnen (der Alarm): ab hier gehören Lautsprecher und Ablage ihm. Ein Stopp
-            # jetzt brächte seine Sirene zum Schweigen, das Löschen nähme ihm den Stand für den Neustart (1.18.0). Vorgemerkte
-            # Gegendienste gehen mit ihrer Zeit an den Alarm.
-            for entry in pending:
-                self._run.setdefault("undo", []).append(entry)
-                self._arm_undo(self._run, entry)
-            return
-        run["undo"] = pending
-        await self._flush_undos(run)  # der Lauf endet vor der Zeit: die Geräte sofort zurück
-        if self._run is not None:
-            return  # während ein Gerät langsam oder gar nicht antwortete, begann ein neuer Lauf (der Alarm): Lautsprecher und Ablage gehören ihm (Review LOG-72)
-        players = sorted({p for step in run.get("steps") or [] if step.get("type") in ("sound", "chime", "dechime", "prealarm") for p in step.get("players", [])})
-        if players:
-            # Den Schnappschuss von Sonos hat das Zurückstellen nach dem Ton verbraucht (auch wenn es scheiterte, nur nicht, wenn es noch hängt): ein Alarm, der jetzt beginnt, erbt ihn
-            # nicht, sondern macht einen eigenen. Der gemerkte Stand der übrigen Lautsprecher gilt weiter (Review LOG-72)
+            await self._end_test()
+            # Ein Ton räumt nach dem Abbruch für sich auf: der Lauf endet erst mit ihm. Sonst gälte er als beendet, während der Ton den Lautsprecher noch
+            # zurückstellt, und ein Alarm wartete nicht (LOG-80)
+            await self._await_ends(run, earlier, until)
+            if self._run is not None:
+                # Währenddessen hat ein neuer Lauf begonnen (der Alarm): ab hier gehören Lautsprecher und Ablage ihm. Ein Stopp
+                # jetzt brächte seine Sirene zum Schweigen, das Löschen nähme ihm den Stand für den Neustart (1.18.0). Vorgemerkte
+                # Gegendienste gehen mit ihrer Zeit an den Alarm.
+                run["undo"] = []
+                self._take_undos(self._run, pending)
+                return
+            # Den Schnappschuss von Sonos hat das Zurückstellen nach dem Ton verbraucht (auch wenn es scheiterte, nur nicht, wenn es noch hängt): ein Alarm, der
+            # ab jetzt beginnt, erbt ihn nicht, sondern macht einen eigenen. Der gemerkte Stand der übrigen Lautsprecher gilt weiter (Review LOG-72)
             used = set(run.get("sonos") or [])
             run["snapshot"], run["sonos"] = {e: saved for e, saved in (run.get("snapshot") or {}).items() if e not in used}, []
-            # Wieder unter den endenden Läufen: beginnt der Alarm genau jetzt, wartet er auf diesen Stopp, statt von ihm still zu werden
-            self._stopping.append(run)
-            try:
+            run["undo"] = pending
+            await self._flush_undos(run)  # der Lauf endet vor der Zeit: die Geräte sofort zurück
+            if self._run is not None:
+                return  # während ein Gerät langsam oder gar nicht antwortete, begann ein neuer Lauf (der Alarm): Lautsprecher und Ablage gehören ihm (Review LOG-72)
+            players = sorted({p for step in run.get("steps") or [] if step.get("type") in ("sound", "chime", "dechime", "prealarm") for p in step.get("players", [])})
+            if players:
                 await self._stop_players(players, run)
-            finally:
-                self._stopping = [old for old in self._stopping if old is not run]
+        finally:
+            self._ended(run)
         if self._run is None:
             self.hass.async_create_task(self._store.async_remove())
 
@@ -717,9 +724,7 @@ class WorkflowRunner:
         if self._run is not None:
             if held:
                 # Der Alarm hat begonnen: er übernimmt die Gegendienste mit ihrer Zeit, wie die eines laufenden Laufs neben ihm (_prepare)
-                for entry in held:
-                    self._run.setdefault("undo", []).append(entry)
-                    self._arm_undo(self._run, entry)
+                self._take_undos(self._run, held)
             return False  # währenddessen hat der Alarm begonnen: er hat Vorrang
         run: dict[str, Any] = {"trigger": mode, "index": 0, "test": False, "after": True, "phase": phase, "snapshot": {}, "sonos": [], "steps": steps}
         self._run = run
@@ -992,7 +997,8 @@ class WorkflowRunner:
             # Lautsprecher): ihr Zustand von vorher geht an den Alarm (1.87.0, Code-Review K1)
             inherited["yield"] = True
             try:
-                await self._watched(self._end_test(), SNAPSHOT_TIMEOUT, "test")
+                if not await self._watched(self._end_test(), SNAPSHOT_TIMEOUT, "test"):
+                    self._busy.pop(id(inherited), None)  # auf ein hängendes Gerät ist damit genug gewartet: kein Schritt wartet noch einmal (_await_free)
             except asyncio.CancelledError:
                 raise
             except Exception:  # noqa: BLE001 - das Ende des Tests darf den echten Alarm nie verhindern
@@ -1013,6 +1019,10 @@ class WorkflowRunner:
         override = steps if test and steps else None
         steps = override or self.steps(trigger)
         if not steps:
+            if inherited is not None:
+                # Ein Alarm ohne eigene Aktionen löst einen Test oder einen Lauf neben dem Alarm ab: niemand stellte dessen Geräte je zurück (2.40.0, Review
+                # LOG-74: die Sirene des Tests blieb an, auch nach dem Deaktivieren). Er endet wie jedes Ende eines Laufs, im Hintergrund.
+                self.hass.async_create_task(self._retire(inherited))
             return False
         run: dict[str, Any] = {"trigger": trigger, "index": 0, "test": test, "snapshot": {}, "sonos": [], "steps": override}
         if not test:
@@ -1052,13 +1062,19 @@ class WorkflowRunner:
         (für den Neustart). Alles hier ist Zusatz: scheitert oder hängt es, starten die Schritte trotzdem (Wächter).
         """
         entities = sorted({e for s in steps for e in step_entities(s)})
-        before = (inherited or {}).get("snapshot") or {}
-        sonos_before = [e for e in (inherited or {}).get("sonos") or [] if isinstance(e, str)]
+        # Ein Ton des abgelösten Laufs, der noch spielt oder seinen Lautsprecher gerade zurückstellt: es gilt dessen Stand vor dem Ton (2.40.0, LOG-75).
+        # Nur für Geräte dieses Alarms, die übrigen stellt der Ton selbst zurück
+        tones, tones_sonos = self._tone_state(inherited)
+        before = {**{e: saved for e, saved in tones.items() if e in entities}, **((inherited or {}).get("snapshot") or {})}
+        sonos_before = [e for e in (inherited or {}).get("sonos") or [] if isinstance(e, str)] + [e for e in tones_sonos if e in entities]
         # Geräte, die ein endender Lauf (voriger Alarm, Voralarm) noch zurückstellen wollte: es gilt ihr Zustand vor jenem Lauf, nicht der
         # jetzige (der ist noch der Alarmzustand). Ihr Schnappschuss bei Sonos ist schon gemacht: nicht mit dem Alarmzustand überschreiben.
         taken, taken_sonos = self._taken_over(entities)
         # Nach einem abgebrochenen Test gilt dessen Schnappschuss: er zeigt die Geräte vor dem Test, nicht mitten im Test
-        run["snapshot"] = {**self._snapshot(entities), **before, **taken}
+        # Ein Gerät, das ein Lauf daneben mit "Rückgängig nach einer Zeit" geschaltet hat, stünde ohne den Alarm bald wieder zurück: dieser Stand gilt, nicht
+        # der jetzige (2.40.0, LOG-76: der Gegendienst schaltete beim Deaktivieren aus, das Zurückstellen danach wieder ein)
+        settled = {e: saved for e, saved in self._settled(inherited).items() if e in entities}
+        run["snapshot"] = {**self._snapshot(entities), **settled, **before, **taken}
         known = {*sonos_before, *taken_sonos}
         run["sonos"] = sorted({*known, *await self._sonos_snapshot([e for e in entities if e not in known and e not in taken])})
         run["prepared"] = True
@@ -2031,19 +2047,62 @@ class WorkflowRunner:
             self._store.async_delay_save(lambda: self._run or {}, 0)
         # Geräte, die inzwischen ein neuer Alarm schaltet, schaltet der alte Lauf nicht mehr zurück (1.87.0, Code-Review K1)
         targets = [str(t) for t in entry.get("target") or [] if not self._owned_by_alarm(run, str(t))]
+        kept = {t: saved for t, saved in self._undo_state(entry).items() if t not in targets and t not in (run.get("snapshot") or {})}
+        self._hand_over(kept, [])  # der Alarm stellt sie beim Deaktivieren so, wie der Gegendienst sie hinterlassen hätte (2.40.0, LOG-76)
         if targets:
-            flight = self._background(self._undo_call(run, str(entry.get("domain")), str(entry.get("service")), targets))
+            settling = {t: saved for t, saved in self._undo_state(entry).items() if t in targets}
+            flight = self._background(self._undo_call(run, str(entry.get("domain")), str(entry.get("service")), targets, settling))
             self._undo_flights.add(flight)
             flight.add_done_callback(self._undo_flights.discard)
             await asyncio.shield(flight)
 
-    async def _undo_call(self, run: dict[str, Any], domain: str, service: str, targets: list[str]) -> None:
+    async def _undo_call(self, run: dict[str, Any], domain: str, service: str, targets: list[str], settling: dict[str, dict[str, Any]]) -> None:
         """Der Aufruf eines Gegendienstes. Bis er endet, gilt das Gerät als geschaltet (ein neuer Alarm wartet kurz darauf, _await_free)."""
         self._mark_busy(run, targets)
+        self._settling.update(settling)
         try:
             await self._call(domain, service, {"entity_id": targets})
         finally:
+            for entity_id, saved in settling.items():
+                if self._settling.get(entity_id) is saved:
+                    del self._settling[entity_id]
             self._mark_idle(run, targets)
+
+    def _undo_state(self, entry: dict[str, Any]) -> dict[str, dict[str, Any]]:
+        """Stand, in dem ein Gegendienst seine Geräte hinterlässt (nur, was sich beim Deaktivieren zurückstellen lässt). Nie ein Fehler: ohne Angabe gilt nichts."""
+        out: dict[str, dict[str, Any]] = {}
+        try:
+            service = str(entry.get("service"))
+            for target in entry.get("target") or []:
+                entity_id = str(target)
+                if entity_id.split(".")[0] not in RESTORABLE_DOMAINS:
+                    continue
+                state = UNDO_STATE.get(service)
+                if service == "toggle":
+                    now = self.hass.states.get(entity_id)
+                    state = TOGGLED.get(now.state) if now is not None else None
+                if state is not None:
+                    out[entity_id] = {"state": state, "attributes": {}}
+        except Exception:  # noqa: BLE001 - Zusatz: der Gegendienst selbst läuft in jedem Fall
+            _LOGGER.exception("%s: the state after the undo of a step cannot be determined", self.entry.title)
+        return out
+
+    def _settled(self, inherited: dict[str, Any] | None) -> dict[str, dict[str, Any]]:
+        """Stand nach allen Gegendiensten, die ein neuer Alarm übernimmt oder die gerade laufen (abgelöster Lauf, endende Läufe)."""
+        out = dict(self._settling)
+        for run in (inherited, *self._stopping):
+            for entry in (run or {}).get("undo") or []:
+                if isinstance(entry, dict):
+                    out.update(self._undo_state(entry))
+        return out
+
+    def _take_undos(self, run: dict[str, Any], entries: list[dict[str, Any]]) -> None:
+        """Vorgemerkte Gegendienste eines beendeten Laufs mit ihrer Zeit in einen anderen Lauf übernehmen (meist den Alarm), samt dem Stand danach (LOG-76)."""
+        for entry in entries:
+            known = run.get("snapshot") or {}
+            run["snapshot"] = {**known, **{e: saved for e, saved in self._undo_state(entry).items() if e in known}}
+            run.setdefault("undo", []).append(entry)
+            self._arm_undo(run, entry)
 
     async def _flush_undos(self, run: dict[str, Any]) -> None:
         """
@@ -2112,7 +2171,11 @@ class WorkflowRunner:
         if (base := self._base_url("alarm sound")) is None:
             return
         remembered = await self._remember(step, players)
-        await self._set_volumes(step, players)
+        try:
+            await self._set_volumes(step, players)
+        except asyncio.CancelledError:
+            await self._end_tone(players, remembered, owner)  # der Lauf endet beim Einstellen der Lautstärke: sie bliebe sonst auf der des Tons
+            raise
         duration = step.get("duration")
         if duration is None:  # ältere Form (Wiederholungen): so lang wie die Wiederholungen zusammen
             duration = max(1, int(step.get("repeat", 1))) * length
@@ -2136,9 +2199,7 @@ class WorkflowRunner:
         finally:
             # Zeit um, deaktiviert oder "Alarmton stumm": der Ton darf nicht ausklingen oder weiterlaufen. Lautsprecher, die ein neuer Alarm
             # übernommen hat, stoppt und stellt der abgelöste Ton nicht mehr (1.87.0, Code-Review K1)
-            self._offer(remembered, owner)
-            await self._stop_players(players, owner)
-            await self._put_back(remembered, owner)
+            await self._end_tone(players, remembered, owner)
 
     def _restores_itself(self, step: dict[str, Any]) -> bool:
         """
@@ -2160,23 +2221,74 @@ class WorkflowRunner:
         """
         if not self._restores_itself(step):
             return None
+        owner = self._run
         try:
-            return {"snapshot": self._snapshot(players), "sonos": await self._sonos_snapshot(players)}
+            remembered = {"snapshot": self._snapshot(players), "sonos": await self._sonos_snapshot(players)}
+            self._tones.append((owner, remembered))
+            return remembered
         except asyncio.CancelledError:
             raise
         except Exception:  # noqa: BLE001 - das Merken ist Zusatz: der Ton läuft in jedem Fall
             _LOGGER.exception("%s: remembering the state of the speakers failed; the tone plays without it", self.entry.title)
             return None
 
-    def _offer(self, remembered: dict[str, Any] | None, owner: dict[str, Any] | None) -> None:
+    def _tone_state(self, run: dict[str, Any] | None) -> tuple[dict[str, Any], set[str]]:
         """
-        Stand der Lautsprecher vor dem Ton im endenden Lauf ablegen, bevor er sie stoppt und zurückstellt: Beginnt ein Alarm währenddessen, merkt er
-        sich diesen Stand, nicht den halb zurückgestellten (_taken_over, Review LOG-72), und macht bei Sonos keinen Schnappschuss mitten im Ton
-        (LOG-80: der Lautsprecher spielte den Ton nach dem Deaktivieren weiter).
+        Stand der Lautsprecher vor den Tönen eines Laufs, die noch spielen oder gerade zurückstellen (der früheste gewinnt), und welche davon einen
+        Schnappschuss bei Sonos haben. Beginnt ein Alarm, merkt er sich diesen Stand, nicht den halb zurückgestellten (_prepare, _taken_over; Review
+        LOG-72, LOG-75), und macht bei Sonos keinen Schnappschuss mitten im Ton (LOG-80: der Lautsprecher spielte ihn nach dem Deaktivieren weiter).
         """
-        if remembered and owner is not None and owner.get("after") and any(run is owner for run in self._stopping):
-            owner["snapshot"] = {**remembered["snapshot"], **(owner.get("snapshot") or {})}
-            owner["sonos"] = sorted({*(owner.get("sonos") or []), *remembered["sonos"]})
+        snapshot: dict[str, Any] = {}
+        sonos: set[str] = set()
+        if run is not None:
+            for owner, remembered in self._tones:
+                if owner is run:
+                    snapshot = {**remembered["snapshot"], **snapshot}
+                    sonos |= set(remembered["sonos"])
+        return snapshot, sonos
+
+    async def _end_tone(self, players: list[str], remembered: dict[str, Any] | None, owner: dict[str, Any] | None) -> None:
+        """
+        Ein Ton endet (Zeit um, deaktiviert, "Alarmton stumm", sein Lauf endet): Lautsprecher stoppen und zurückstellen, in einer eigenen Aufgabe, die nie
+        mitten drin abbricht (2.40.0, Review LOG-75). Bis 2.39.x brach das Ende des Laufs ein laufendes Zurückstellen ab: der Lautsprecher blieb leiser oder
+        an. Bricht das Warten hier ab, läuft sie weiter: wer den Lauf beendet, wartet auf sie mit seiner Grenze (_await_ends), ein Alarm nur mit dem Schritt,
+        der denselben Lautsprecher braucht (_await_free).
+        """
+        flight = self._background(self._put_down(players, remembered, owner))
+        self._tone_ends[flight] = owner
+        flight.add_done_callback(lambda task: self._tone_ends.pop(task, None))
+        flight.add_done_callback(_retrieve)
+        await asyncio.shield(flight)
+
+    async def _put_down(self, players: list[str], remembered: dict[str, Any] | None, owner: dict[str, Any] | None) -> None:
+        """Das Ende eines Tons. Bis es fertig ist, gilt der Stand vor dem Ton als Stand von vorher (_tone_state)."""
+        try:
+            await self._stop_players(players, owner)
+            await self._put_back(remembered, owner)
+        finally:
+            if remembered is not None:
+                self._tones = [item for item in self._tones if item[1] is not remembered]
+                if owner is not None and any(run is owner for run in self._stopping):
+                    # Sein Lauf endet noch (Gegendienste, letzter Stopp): beginnt der Alarm jetzt, gilt weiter der Stand vor dem Ton, auch wenn das
+                    # Zurückstellen scheiterte (LOG-72)
+                    owner["snapshot"] = {**remembered["snapshot"], **(owner.get("snapshot") or {})}
+                    owner["sonos"] = sorted({*(owner.get("sonos") or []), *remembered["sonos"]})
+
+    async def _await_ends(self, run: dict[str, Any] | None, earlier: set[asyncio.Task], until: float) -> None:
+        """
+        Warten, bis die Töne eines endenden Laufs (None: alle) ihre Lautsprecher gestoppt und zurückgestellt haben, höchstens bis `until`. In einer Gruppe
+        meldet erst der abgebrochene äussere Schritt den inneren (_unwinding), und der erst sein Ende: darum wiederholt.
+        """
+        while (left := until - self.hass.loop.time()) > 0:
+            rest = (self._unwinding - earlier) | {task for task, owner in self._tone_ends.items() if run is None or owner is run}
+            if not rest:
+                return
+            await asyncio.wait(rest, timeout=left)
+
+    def _ended(self, run: dict[str, Any] | None) -> None:
+        """Ein Lauf hat sein Ende hinter sich: er zählt nicht mehr als endend. Wer darauf wartet (async_unload), sieht es sofort."""
+        self._stopping = [old for old in self._stopping if old is not run]
+        self._wake()
 
     async def _put_back(self, remembered: dict[str, Any] | None, owner: dict[str, Any] | None = None) -> None:
         """
@@ -2227,16 +2339,18 @@ class WorkflowRunner:
         if (base := self._base_url("arming tone")) is None:
             return
         remembered = await self._remember(step, players)
-        await self._set_volumes(step, players)
+        try:
+            await self._set_volumes(step, players)
+        except asyncio.CancelledError:
+            await self._end_tone(players, remembered, owner)  # der Lauf endet beim Einstellen der Lautstärke: sie bliebe sonst auf der des Tons
+            raise
         # Ganze Wiederholungen in einer einzigen Datei (1.17.0): der Lautsprecher wird einmal gestartet
         total = max(1, int(int(step.get("duration") or 3) // length)) * length
         try:
             await self._call("media_player", "play_media", {"entity_id": players, "media_content_id": self._loop(base, sound, total, default), "media_content_type": "music"})
             await self._sleep(total)
         finally:
-            self._offer(remembered, owner)
-            await self._stop_players(players, owner)
-            await self._put_back(remembered, owner)
+            await self._end_tone(players, remembered, owner)
 
     async def _bounded(self, coro: Any, label: str, timeout: float | None = None, targets: Any = None) -> None:
         """
@@ -2360,13 +2474,16 @@ class WorkflowRunner:
         if run is not None and yield_to_alarm:
             run["yield"] = True  # vor dem Abbruch: die Töne des Laufs fragen es in ihrem `finally`
             self._stopping.append(run)
+        earlier, until = set(self._unwinding), self.hass.loop.time() + SERVICE_TIMEOUT
         try:
             await self._cancel_task()
             if run:
+                # Erst wenn die Töne des Laufs zu Ende gestoppt und zurückgestellt haben, auf den Stand vor dem Lauf zurück (nie beides durcheinander)
+                await self._await_ends(run, earlier, until)
                 await self._flush_undos(run)
                 await self._restore(run)
         finally:
-            self._stopping = [old for old in self._stopping if old is not run]
+            self._ended(run)
         if self._run is None:
             await self._store.async_remove()
             if self._ctl.state != AlarmControlPanelState.TRIGGERED:
@@ -2428,11 +2545,12 @@ class WorkflowRunner:
         snapshot: dict[str, Any] = {}
         sonos: set[str] = set()
         for old in self._stopping:
-            saved = old.get("snapshot") or {}
+            tones, tones_sonos = self._tone_state(old)
+            saved = {**tones, **(old.get("snapshot") or {})}
             for entity_id in entities:
                 if entity_id in saved and entity_id not in snapshot:
                     snapshot[entity_id] = saved[entity_id]
-                    if entity_id in (old.get("sonos") or []):
+                    if entity_id in tones_sonos or entity_id in (old.get("sonos") or []):
                         sonos.add(entity_id)
         for entity_id, saved in self._handover["snapshot"].items():
             snapshot.setdefault(entity_id, saved)
@@ -2473,45 +2591,56 @@ class WorkflowRunner:
                 continue
             self._mark_busy(owner, [entity_id])
             try:
-                await self._restore_one(entity_id, saved, entity_id in sonos)
+                await self._restore_one(entity_id, saved, entity_id in sonos, owner)
             finally:
                 self._mark_idle(owner, [entity_id])
+            if self._owned_by_alarm(owner, entity_id):
+                self._hand_over({entity_id: saved}, [entity_id] if entity_id in sonos else [])  # der Alarm begann mitten darin: der Stand geht an ihn
 
-    async def _restore_one(self, entity_id: str, saved: dict[str, Any], sonos: bool) -> None:
+    async def _restore_one(self, entity_id: str, saved: dict[str, Any], sonos: bool, owner: dict[str, Any] | None = None) -> None:
+        """
+        Ein Gerät auf den gemerkten Stand zurück. Vor jedem Aufruf gefragt, nicht nur vor dem ersten (2.40.0, Review LOG-77, LOG-81): übernimmt ein Alarm das Gerät
+        (`owner` gibt es ab), folgt kein weiterer; ein langsamer Lautsprecher wurde sonst mitten im Alarm leise gestellt und ausgeschaltet.
+        """
         domain = entity_id.split(".")[0]
         state, attrs = saved.get("state"), saved.get("attributes", {})
         data = {"entity_id": entity_id}
+
+        async def call(call_domain: str, service: str, call_data: dict[str, Any]) -> None:
+            if not self._owned_by_alarm(owner, entity_id):
+                await self._call(call_domain, service, call_data)
+
         if domain == "media_player":
-            await self._call("media_player", "media_stop", data)
+            await call("media_player", "media_stop", data)
             if sonos and self.hass.services.has_service("sonos", "restore"):
-                await self._call("sonos", "restore", {**data, "with_group": True})
+                await call("sonos", "restore", {**data, "with_group": True})
                 # Fehlte der Schnappschuss (das Zurückstellen nach einem Ton hatte ihn schon verbraucht, als der Alarm begann), bliebe der Lautsprecher
                 # auf Alarmlautstärke (LOG-80). Nie, wenn inzwischen ein Alarm auf ihm spielt: ein hängendes Zurückstellen machte ihn sonst leise.
                 now = self.hass.states.get(entity_id)
                 level = attrs.get("volume_level")
                 if level is not None and now is not None and now.attributes.get("volume_level") != level and not self._owned_by_alarm({"yield": True}, entity_id):
-                    await self._call("media_player", "volume_set", {**data, "volume_level": level})
+                    await call("media_player", "volume_set", {**data, "volume_level": level})
                 return
             if "volume_level" in attrs:
-                await self._call("media_player", "volume_set", {**data, "volume_level": attrs["volume_level"]})
+                await call("media_player", "volume_set", {**data, "volume_level": attrs["volume_level"]})
             if "is_volume_muted" in attrs:
-                await self._call("media_player", "volume_mute", {**data, "is_volume_muted": attrs["is_volume_muted"]})
+                await call("media_player", "volume_mute", {**data, "is_volume_muted": attrs["is_volume_muted"]})
             if state == "off":
                 # Er war vorher aus (der Ton hat ihn eingeschaltet): wieder ausschalten
-                await self._call("media_player", "turn_off", data)
+                await call("media_player", "turn_off", data)
         elif domain == "cover":
             if "current_position" in attrs:
-                await self._call("cover", "set_cover_position", {**data, "position": attrs["current_position"]})
+                await call("cover", "set_cover_position", {**data, "position": attrs["current_position"]})
             elif state in ("open", "closed"):
-                await self._call("cover", "open_cover" if state == "open" else "close_cover", data)
+                await call("cover", "open_cover" if state == "open" else "close_cover", data)
         elif domain == "light":
             if state == "on":
                 extra = {k: attrs[k] for k in ("brightness", "color_temp_kelvin") if k in attrs}
-                await self._call("light", "turn_on", {**data, **extra})
+                await call("light", "turn_on", {**data, **extra})
             elif state == "off":
-                await self._call("light", "turn_off", data)
+                await call("light", "turn_off", data)
         elif state in ("on", "off"):
-            await self._call(domain, f"turn_{state}", data)
+            await call(domain, f"turn_{state}", data)
 
     # Aufrufe, die ein endender Lauf gerade an ein Gerät richtet (je Lauf, Schlüssel id(Lauf)): ein neuer Alarm wartet kurz auf sie, bevor er
     # dieselben Geräte schaltet; sonst käme das Zurückstellen des alten Laufs nach seinem Einschalten an (Sirene aus mitten im Alarm)
@@ -2528,6 +2657,9 @@ class WorkflowRunner:
             busy.difference_update(entities)
             if not busy:
                 self._busy.pop(id(owner), None)
+        self._wake()
+
+    def _wake(self) -> None:
         event, self._busy_event = self._busy_event, asyncio.Event()
         event.set()
 
@@ -2537,10 +2669,11 @@ class WorkflowRunner:
         _owned_by_alarm). Höchstens HANDOVER_TIMEOUT, nur dieser Schritt wartet, die übrigen laufen (step_budget rechnet die Zeit ein).
         """
         wanted = set(entities)
-        if not wanted or not self._stopping:
+        if not wanted:
             return
         deadline = self.hass.loop.time() + HANDOVER_TIMEOUT
-        while any(self._busy.get(id(run), set()) & wanted for run in self._stopping):
+        # Jeder andere Lauf zählt, auch einer, den der Alarm eben abgelöst hat (LOG-75, LOG-79: ein Ton oder ein "Rückgängig", dessen Zeit gerade um war)
+        while any(busy & wanted for key, busy in self._busy.items() if key != id(self._run)):
             left = deadline - self.hass.loop.time()
             if left <= 0:
                 _LOGGER.warning("%s: the end of the previous alarm still switches %s; the new alarm goes on", self.entry.title, ", ".join(sorted(wanted)))
