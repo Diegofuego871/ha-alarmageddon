@@ -3133,6 +3133,19 @@ MUTATIONS = [
     ("Review LOG-24: eigene Töne, die sich beim Start nicht lesen liessen, fehlen bis zum Neustart", "panel.py",
      "            if hass.data.get(DATA_CUSTOM_SOUNDS) is None:\n                await _load_custom_sounds(hass)\n", "            pass\n",
      "tests/test_custom_sounds.py -k could_not_be_read_once"),
+    ("Review LOG-72: der letzte Stopp eines endenden Laufs schaltet den Ton eines Laufs aus, der währenddessen begann", "workflow.py",
+     "        if self._run is not None:\n            return  # während ein Gerät langsam oder gar nicht antwortete", "        if False:\n            return  # während ein Gerät langsam oder gar nicht antwortete",
+     "tests/test_review_2_39.py -k tone_on_disarming"),
+    ("Review LOG-72: der letzte Stopp eines endenden Laufs schaltet einen Alarmton aus, der währenddessen begann", "workflow.py",
+     '        if self._run is not None:\n            return  # während ein Gerät langsam oder gar nicht antwortete, begann ein neuer Lauf (der Alarm): Lautsprecher und Ablage gehören ihm (Review LOG-72)\n        players = sorted({p for step in run.get("steps") or [] if step.get("type") in ("sound", "chime", "dechime", "prealarm") for p in step.get("players", [])})\n        if players:\n            # Wieder unter den endenden Läufen: beginnt der Alarm genau jetzt, wartet er auf diesen Stopp, statt von ihm still zu werden\n            self._stopping.append(run)\n            try:\n                await self._stop_players(players, run)\n',
+     '        players = sorted({p for step in run.get("steps") or [] if step.get("type") in ("sound", "chime", "dechime", "prealarm") for p in step.get("players", [])})\n        if players:\n            # Wieder unter den endenden Läufen: beginnt der Alarm genau jetzt, wartet er auf diesen Stopp, statt von ihm still zu werden\n            self._stopping.append(run)\n            try:\n                await self._call("media_player", "media_stop", {"entity_id": players})\n',
+     "tests/test_review_2_39.py -k last_stop_of_an_ending_run"),
+    ("Review LOG-72: ein Alarm wartet nicht auf den letzten Stopp eines endenden Laufs", "workflow.py",
+     "            self._stopping.append(run)\n            try:\n                await self._stop_players(players, run)\n", "            try:\n                await self._stop_players(players, run)\n",
+     "tests/test_review_2_39.py -k aborted_last_stop"),
+    ("Review LOG-72: nach dem Abbruch des letzten Stopps gilt der Lauf für immer als endend", "workflow.py",
+     "                await self._stop_players(players, run)\n            finally:\n                self._stopping = [old for old in self._stopping if old is not run]\n",
+     "                await self._stop_players(players, run)\n            finally:\n                pass\n", "tests/test_review_2_39.py -k aborted_last_stop"),
 ]
 
 

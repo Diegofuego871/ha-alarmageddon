@@ -6,7 +6,7 @@ Zusagen, die hier gesichert sind:
 - LOG-04: Beginnt ein Alarm, während ein Moduswechsel den Ton des vorigen Modus beendet, bleibt der Alarmlauf der laufende Lauf.
   Wechselt der Modus, während der Ausgangston endet, laufen die Aktionen des neuen Modus zu Ende.
 - LOG-72: Ein endender Ton neben dem Alarm (Ausgangston, Aktivierungston beim Moduswechsel) schaltet den Alarmton auf demselben Lautsprecher nie aus
-  und lässt ihm seine Lautstärke; ohne Alarm stellt er den Lautsprecher zurück wie bisher.
+  und lässt ihm seine Lautstärke, auch wenn das Ende noch auf ein langsames oder hängendes Gerät wartet; ohne Alarm stellt er den Lautsprecher zurück wie bisher.
 - LOG-05: Das Ende eines Tests schaltet die Sirene eines gleichzeitig beginnenden echten Alarms nie ab; steht die Anlage schon im Alarm
   ("Alarmton stumm"), stellt ein Test sein Gerät am Ende wie bisher zurück.
 """
@@ -24,12 +24,13 @@ from homeassistant.util import dt as dt_util
 from pytest_homeassistant_custom_component.common import async_mock_service, mock_restore_cache_with_extra_data
 
 import custom_components.alarmageddon as integration
+from custom_components.alarmageddon import workflow as workflow_module
 from custom_components.alarmageddon.settings import async_get_settings
 from custom_components.alarmageddon.workflow import WorkflowRunner
 
 from .conftest import ALARM, FRONT_DOOR, MOTION, WINDOW, setup_alarm
 from .test_alarm import call, settle, state
-from .test_review_1_87 import PLAYER, SIREN, _real_player, _real_switch
+from .test_review_1_87 import PLAYER, SIREN, _ids, _real_player, _real_switch
 
 STEP = {"type": "action", "action": "switch.turn_on", "target": [SIREN], "restore": True, "wait": False}
 
@@ -286,3 +287,82 @@ async def test_an_ending_tone_without_an_alarm_puts_the_speaker_back_as_before(h
     # Stopp des Tons, Stopp beim Zurückstellen und der letzte Stopp am Ende des Laufs, dazwischen nur aus, wenn er vorher aus war
     assert len(player["media_stop"]) == 3 and len(player.get("turn_off", [])) == (before == "off")
     assert entry.runtime_data.workflow.running is None and not entry.runtime_data.workflow._stopping
+
+
+UNDO = {"type": "action", "action": "switch.turn_on", "target": [SIREN], "wait": False, "undo_after": 60}
+
+
+async def _tone_and_undo_end(hass: HomeAssistant, monkeypatch, answers: bool, **options: Any):
+    """
+    Während der Ausgangsverzögerung laufen ein Ton und ein Gerät mit "Rückgängig nach einer Zeit"; sie ist gerade um, der Ton ist still, und das Gerät
+    schaltet noch zurück: es antwortet erst nach acht Aufrufen des Lautsprechers oder (`answers` False) gar nicht (dann bis zur Zeitgrenze).
+    """
+    await hass.config.async_update(internal_url="http://192.168.1.2:8123")
+    monkeypatch.setattr(workflow_module, "SERVICE_TIMEOUT", 8 * ANSWER)
+    hass.states.async_set(PLAYER, "off", {"volume_level": 0.3})
+    player, switch = _real_player(hass, ANSWER), _real_switch(hass, delay_off=8 * ANSWER if answers else 60)
+    entry = await setup_alarm(hass, exit_delay_away=60, workflows_arming={"away": [TONE, UNDO]}, workflows={"away": [ALARM_TONE]}, **options)
+    await hass.services.async_call("alarm_control_panel", "alarm_arm_away", {"entity_id": ALARM}, blocking=True)
+    await asyncio.sleep(5 * ANSWER)
+    entry.runtime_data.controller._go_armed()
+    await asyncio.sleep(6 * ANSWER)
+    assert len(switch["turn_off"]) == 1 and len(player["media_stop"]) == 2, "der Ton ist zu Ende, das Gerät schaltet noch"
+    return entry.runtime_data.workflow, player
+
+
+@pytest.mark.parametrize("answers", [True, False], ids=["langsames Gerät", "hängendes Gerät"])
+async def test_the_last_stop_of_an_ending_run_never_silences_an_alarm_that_began_meanwhile(hass: HomeAssistant, monkeypatch, answers: bool) -> None:
+    """Der endende Lauf wartet noch auf ein Gerät, da beginnt der Alarm: der letzte Stopp der alten Lautsprecher trifft den Alarmton nicht."""
+    runner, _player = await _tone_and_undo_end(hass, monkeypatch, answers)
+    hass.states.async_set(WINDOW, "on")
+    await asyncio.sleep(12 * ANSWER)
+    speaker = hass.states.get(PLAYER)
+    assert state(hass) == AlarmControlPanelState.TRIGGERED
+    assert (speaker.state, speaker.attributes["volume_level"]) == ("playing", 0.9)
+    await hass.services.async_call("alarm_control_panel", "alarm_disarm", {"entity_id": ALARM}, blocking=True)
+    await asyncio.sleep(12 * ANSWER)
+    assert hass.states.get(PLAYER).state != "playing" and runner.running is None and not runner._stopping
+
+
+async def test_the_last_stop_never_silences_the_tone_on_disarming_that_began_meanwhile(hass: HomeAssistant, monkeypatch) -> None:
+    """Ebenso, wenn währenddessen kein Alarm, sondern ein anderer Lauf beginnt: der Ton beim Deaktivieren spielt weiter."""
+    goodbye = {"type": "dechime", "players": [PLAYER], "sound": "off_fall", "duration": 10, "volume": 0.4}
+    runner, _player = await _tone_and_undo_end(hass, monkeypatch, True, workflows_disarmed={"away": [goodbye]})
+    await hass.services.async_call("alarm_control_panel", "alarm_disarm", {"entity_id": ALARM}, blocking=True)
+    await asyncio.sleep(10 * ANSWER)
+    speaker = hass.states.get(PLAYER)
+    assert runner.running["phase"] == "disarmed" and (speaker.state, speaker.attributes["volume_level"]) == ("playing", 0.4)
+    await runner.async_stop()
+
+
+@pytest.mark.parametrize("answers", [True, False], ids=["langsames Gerät", "hängendes Gerät"])
+async def test_the_last_stop_without_an_alarm_stays_as_it_was(hass: HomeAssistant, monkeypatch, answers: bool) -> None:
+    """Der Normalfall bleibt: ohne Alarm bekommt der Lautsprecher am Ende des Laufs denselben letzten Stopp, die Lautstärke ist die von vorher."""
+    runner, player = await _tone_and_undo_end(hass, monkeypatch, answers)
+    await asyncio.sleep(8 * ANSWER)
+    assert state(hass) == AlarmControlPanelState.ARMED_AWAY
+    assert [_ids(c) for c in player["media_stop"]] == [[PLAYER]] * 3
+    assert [c.data["volume_level"] for c in player["volume_set"]] == [0.2, 0.3] and len(player["turn_off"]) == 1 and len(player["play_media"]) == 1
+    assert hass.states.get(PLAYER).attributes["volume_level"] == 0.3
+    assert runner.running is None and not runner._stopping and not runner._busy
+
+
+async def test_an_aborted_last_stop_leaves_no_ending_run_behind(hass: HomeAssistant, monkeypatch) -> None:
+    """Wird das Ende beim letzten Stopp abgebrochen, bleibt der Lauf nicht unter den endenden stehen: kein Alarm wartete je auf ihn."""
+    entry = await setup_alarm(hass)
+    runner = entry.runtime_data.workflow
+    runner._run = {"trigger": "away", "index": 0, "test": False, "after": True, "phase": "armed", "snapshot": {}, "sonos": [], "steps": [TONE]}
+    inside = asyncio.Event()
+
+    async def hangs(call: ServiceCall) -> None:
+        inside.set()
+        await asyncio.sleep(60)
+
+    hass.services.async_register("media_player", "media_stop", hangs)
+    ending = asyncio.create_task(runner._stop_side_run())
+    await inside.wait()
+    assert len(runner._stopping) == 1, "solange der Stopp läuft, wartet ein Alarm auf diesen Lautsprecher"
+    ending.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await ending
+    assert not runner._stopping and not runner._busy

@@ -618,9 +618,16 @@ class WorkflowRunner:
             return
         run["undo"] = pending
         await self._flush_undos(run)  # der Lauf endet vor der Zeit: die Geräte sofort zurück
+        if self._run is not None:
+            return  # während ein Gerät langsam oder gar nicht antwortete, begann ein neuer Lauf (der Alarm): Lautsprecher und Ablage gehören ihm (Review LOG-72)
         players = sorted({p for step in run.get("steps") or [] if step.get("type") in ("sound", "chime", "dechime", "prealarm") for p in step.get("players", [])})
         if players:
-            await self._call("media_player", "media_stop", {"entity_id": players})
+            # Wieder unter den endenden Läufen: beginnt der Alarm genau jetzt, wartet er auf diesen Stopp, statt von ihm still zu werden
+            self._stopping.append(run)
+            try:
+                await self._stop_players(players, run)
+            finally:
+                self._stopping = [old for old in self._stopping if old is not run]
         if self._run is None:
             self.hass.async_create_task(self._store.async_remove())
 
