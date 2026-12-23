@@ -21,8 +21,9 @@ import logging
 import re
 from typing import Any
 
-from homeassistant.const import STATE_OFF, STATE_ON
-from homeassistant.core import HomeAssistant, callback
+from homeassistant.const import EVENT_HOMEASSISTANT_FINAL_WRITE, STATE_OFF, STATE_ON
+from homeassistant.core import CALLBACK_TYPE, Event, HassJob, HomeAssistant, callback
+from homeassistant.helpers.event import async_call_later
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
@@ -37,6 +38,9 @@ DATA_STATS = f"{DOMAIN}_sensor_stats"
 DATA_STATS_LOCK = f"{DOMAIN}_sensor_stats_lock"
 STATS_STORE_KEY = f"{DOMAIN}.sensor_stats"
 STATS_KEEP_HOURS = 30 * 24
+# Sekunden, so spät steht eine Änderung höchstens auf der Platte (Review PERF-01; bis 2.39.1 30): die Ablage enthält 30 Tage aller Sensoren, und im
+# Normalbetrieb ändert sich laufend etwas. Nach einem Absturz fehlen in der Statistik höchstens diese Minuten, der Alarm hängt nie an ihr
+STATS_SAVE_DELAY = 600
 EVENTS_MAX = 300  # Zeilen der Liste je Abfrage (neueste zuerst)
 POINTS_MAX = 240  # Punkte einer Linie (Batterie, Empfang)
 LIVE_POINT_GAP = 60  # Sekunden: ist der letzte Punkt älter, endet die Linie mit dem aktuellen Wert bei "jetzt"
@@ -141,14 +145,18 @@ class SensorStats:
 
     def __init__(self, hass: HomeAssistant) -> None:
         self.hass = hass
-        self._store: Store[dict[str, Any]] = Store(hass, 1, STATS_STORE_KEY)
+        # Serialisiert im Executor: er bekommt immer eine eigene Kopie (_snapshot)
+        self._store: Store[dict[str, Any]] = Store(hass, 1, STATS_STORE_KEY, serialize_in_event_loop=False)
         self.data: dict[str, dict[str, list[int]]] = {}
         self.backfilled: set[str] = set()
         # Seit wann ein Sensor offen ist (für die Sekunden) und sein letzter gemeldeter Wechsel (zwei Anlagen mit demselben Sensor
         # melden denselben Wechsel: er zählt einmal)
         self._since: dict[str, datetime] = {}
         self._last: dict[str, tuple[str, str]] = {}
-        self._save_pending = False
+        self._unsub_save: CALLBACK_TYPE | None = None
+        self._unsub_final: CALLBACK_TYPE | None = None
+        self._write_lock = asyncio.Lock()  # das Entfernen wartet auf ein laufendes Schreiben, sonst legte es die Ablage wieder an
+        self._removed = False
         self._purged: datetime | None = None
 
     async def async_load(self) -> None:
@@ -162,7 +170,11 @@ class SensorStats:
         self.purge()
 
     def _bucket(self, entity_id: str, hour: datetime) -> list[int]:
-        return self.data.setdefault(entity_id, {}).setdefault(hour.isoformat(), [0, 0])
+        """Die Stunde zum Ändern, jedes Mal eine neue Liste: eine Zeile, die der Store gerade serialisiert, ändert sich nie mehr (_snapshot)."""
+        hours = self.data.setdefault(entity_id, {})
+        key = hour.isoformat()
+        row = hours[key] = list(hours.get(key) or (0, 0))
+        return row
 
     @callback
     def note(self, entity_id: str, old: str | None, new: str | None, when: datetime) -> None:
@@ -189,18 +201,51 @@ class SensorStats:
         self._save_soon()
 
     def _save_soon(self) -> None:
-        """Verzögert schreiben, ohne den Termin hinauszuschieben (wie Settings._save_soon); dabei einmal je Stunde Altes verwerfen."""
+        """
+        Verzögert schreiben, ohne den Termin hinauszuschieben (wie Settings._save_soon); dabei einmal je Stunde Altes verwerfen. Eigener Zeitgeber statt
+        Store.async_delay_save (wie recording._schedule): dort riefe der Store die Datenfunktion im Executor auf, während der Event-Loop weiter zählt.
+        """
         now = dt_util.utcnow()
         if self._purged is None or now - self._purged >= timedelta(hours=1):
             self.purge()
-        if self._save_pending:
+        if self._removed:
             return
-        self._save_pending = True
-        self._store.async_delay_save(self._data_for_save, 30)
+        if self._unsub_save is None:
+            self._unsub_save = async_call_later(self.hass, STATS_SAVE_DELAY, HassJob(self._write_due, "alarmageddon sensor statistics", cancel_on_shutdown=True))
+        if self._unsub_final is None:
+            self._unsub_final = self.hass.bus.async_listen_once(EVENT_HOMEASSISTANT_FINAL_WRITE, self._final_write)
 
-    def _data_for_save(self) -> dict[str, Any]:
-        self._save_pending = False
-        return {**self.data, BACKFILLED: sorted(self.backfilled)}
+    @callback
+    def _write_due(self, _now: Any = None) -> None:
+        self._unsub_save = None
+        self.hass.async_create_task(self._async_write(self._snapshot()), "alarmageddon sensor statistics")
+
+    async def _final_write(self, _event: Event) -> None:
+        """Home Assistant wird beendet: schreiben, was noch nicht auf der Platte steht."""
+        self._unsub_final = None  # hat schon gefeuert: nie mehr abmelden
+        if self._unsub_save is not None:
+            self._unsub_save()
+            self._unsub_save = None
+            await self._async_write(self._snapshot())
+
+    def _snapshot(self) -> dict[str, Any]:
+        """Eigene Kopie für den Store. Flach je Sensor genügt: eine Zeile ändert sich nie an Ort und Stelle (_bucket)."""
+        return {**{entity_id: dict(hours) for entity_id, hours in self.data.items()}, BACKFILLED: sorted(self.backfilled)}
+
+    async def _async_write(self, data: dict[str, Any]) -> None:
+        async with self._write_lock:
+            if not self._removed:
+                await self._store.async_save(data)
+
+    async def async_remove(self) -> None:
+        """Die Statistik samt Ablage löschen. Wer diese Instanz noch hält, schreibt nichts mehr."""
+        self._removed = True
+        for unsub in (self._unsub_save, self._unsub_final):
+            if unsub is not None:
+                unsub()
+        self._unsub_save = self._unsub_final = None
+        async with self._write_lock:
+            await self._store.async_remove()
 
     @callback
     def purge(self) -> None:

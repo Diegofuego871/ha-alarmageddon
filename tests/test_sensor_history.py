@@ -8,11 +8,15 @@ test_sensor_history_recorder.py, weil der Recorder vor hass stehen muss.
 from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
+import json
 
 from homeassistant.components.alarm_control_panel import AlarmControlPanelState
+from homeassistant.const import EVENT_HOMEASSISTANT_FINAL_WRITE
 from homeassistant.core import HomeAssistant
 from homeassistant.util import dt as dt_util
+from pytest_homeassistant_custom_component.common import async_fire_time_changed
 
+from custom_components.alarmageddon import sensor_history
 from custom_components.alarmageddon.sensor_history import (
     BACKFILLED,
     STATS_STORE_KEY,
@@ -84,7 +88,7 @@ async def test_stats_drop_hours_older_than_30_days_and_survive_a_restart(hass: H
     assert stats.data == {WINDOW: {recent: [1, 240]}}  # älter als 30 Tage: weg, ein Sensor ohne Werte ganz
     stats.note(WINDOW, "off", "on", at(0))
     stats.note(WINDOW, "on", "off", at(1))
-    await advance(hass, freezer, 31)
+    await advance(hass, freezer, sensor_history.STATS_SAVE_DELAY + 1)
     stored = hass_storage[STATS_STORE_KEY]["data"]
     assert stored[WINDOW][recent] == [1, 240] and stored[WINDOW][at(0).replace(minute=0).isoformat()] == [1, 60] and stored[BACKFILLED] == []
     again = SensorStats(hass)
@@ -184,6 +188,82 @@ async def test_arming_still_works_with_statistics(hass: HomeAssistant) -> None:
     await call(hass, "alarm_arm_home")
     await open_sensor(hass, WINDOW)
     assert state(hass) == AlarmControlPanelState.TRIGGERED
+
+
+def _days(sensors: int, hours: int) -> dict[str, dict[str, list[int]]]:
+    start = dt_util.utcnow().replace(minute=0, second=0, microsecond=0)
+    return {f"binary_sensor.s{i}": {(start - timedelta(hours=h)).isoformat(): [1, 60] for h in range(hours)} for i in range(sensors)}
+
+
+async def test_the_statistics_are_written_rarely_and_when_home_assistant_stops(hass: HomeAssistant, hass_storage, freezer) -> None:
+    """
+    Review PERF-01: bis 2.39.1 schrieb jeder Wechsel eines Sensors die ganze Statistik nach höchstens 30 Sekunden, im Normalbetrieb zweimal je Minute.
+    Jetzt gesammelt nach STATS_SAVE_DELAY, der Termin verschiebt sich nie; beim sauberen Beenden wird sofort geschrieben.
+    """
+    freezer.move_to("2026-11-10T10:00:00+00:00")
+    stats = SensorStats(hass)
+    writes: list[int] = []
+    real = stats._store.async_save
+
+    async def save(data):
+        writes.append(1)
+        await real(data)
+
+    stats._store.async_save = save  # type: ignore[method-assign]
+    waited = 0
+    while waited < sensor_history.STATS_SAVE_DELAY - 20:
+        stats.note(WINDOW, "off" if waited % 40 == 0 else "on", "on" if waited % 40 == 0 else "off", dt_util.utcnow())
+        freezer.tick(20)
+        waited += 20
+        async_fire_time_changed(hass, dt_util.utcnow())
+        await hass.async_block_till_done()
+    assert not writes and sensor_history.STATS_SAVE_DELAY >= 300
+    freezer.tick(21)
+    async_fire_time_changed(hass, dt_util.utcnow())
+    await hass.async_block_till_done()
+    assert len(writes) == 1 and hass_storage[sensor_history.STATS_STORE_KEY]["data"][WINDOW] == stats.data[WINDOW]
+    # Beenden von Home Assistant: was noch nicht geschrieben ist, geht auf die Platte
+    stats.note(WINDOW, "off", "on", dt_util.utcnow())
+    hass.bus.async_fire(EVENT_HOMEASSISTANT_FINAL_WRITE)
+    await hass.async_block_till_done()
+    assert len(writes) == 2 and hass_storage[sensor_history.STATS_STORE_KEY]["data"][WINDOW] == stats.data[WINDOW]
+    # Danach ist nichts mehr geplant
+    freezer.tick(sensor_history.STATS_SAVE_DELAY + 1)
+    async_fire_time_changed(hass, dt_util.utcnow())
+    await hass.async_block_till_done()
+    assert len(writes) == 2
+
+
+async def test_what_the_store_gets_never_changes_while_it_is_written(hass: HomeAssistant, freezer) -> None:
+    """Der Store serialisiert im Executor: die Statistik zählt weiter, die übergebene Kopie bleibt, wie sie war."""
+    freezer.move_to("2026-11-10T10:00:00+00:00")
+    stats = SensorStats(hass)
+    stats.data = _days(3, 5)
+    first = "binary_sensor.s0"
+    assert stats._store._serialize_in_event_loop is False
+    handed = stats._snapshot()
+    text = json.dumps(handed, sort_keys=True)
+    now = dt_util.utcnow()
+    stats.note(first, "off", "on", now)
+    stats.note(first, "on", "off", now + timedelta(minutes=5))
+    stats.note("binary_sensor.neu", "off", "on", now)
+    stats.backfill("binary_sensor.s1", [{"kind": "on", "start": now - timedelta(hours=9), "end": now - timedelta(hours=8)}], now)
+    await stats.async_merge({"binary_sensor.s2": {(now.replace(minute=0) - timedelta(hours=7)).isoformat(): [3, 3]}})
+    stats.purge()
+    assert json.dumps(handed, sort_keys=True) == text and stats.data[first] != handed[first]
+
+
+async def test_removed_statistics_never_come_back(hass: HomeAssistant, hass_storage, freezer) -> None:
+    """Entfernen verwirft den geplanten Termin, und wer die alte Instanz noch hält, schreibt nichts mehr."""
+    stats = SensorStats(hass)
+    stats.note(WINDOW, "off", "on", dt_util.utcnow())
+    await stats.async_remove()
+    stats.note(WINDOW, "on", "off", dt_util.utcnow() + timedelta(seconds=5))
+    freezer.tick(sensor_history.STATS_SAVE_DELAY + 1)
+    async_fire_time_changed(hass, dt_util.utcnow())
+    hass.bus.async_fire(EVENT_HOMEASSISTANT_FINAL_WRITE)
+    await hass.async_block_till_done()
+    assert sensor_history.STATS_STORE_KEY not in hass_storage
 
 
 async def test_a_damaged_hour_in_the_stored_statistics_is_skipped(hass: HomeAssistant, hass_storage) -> None:

@@ -30,7 +30,7 @@ from custom_components.alarmageddon.const import (
 )
 from custom_components.alarmageddon.reception import STORE_KEY as RECEPTION_STORE_KEY
 from custom_components.alarmageddon.battery_guard import BATTERY_GUARD_STORE_KEY, DATA_BATTERY_GUARD
-from custom_components.alarmageddon.sensor_history import STATS_STORE_KEY, async_get_stats
+from custom_components.alarmageddon.sensor_history import STATS_SAVE_DELAY, STATS_STORE_KEY, async_get_stats
 from custom_components.alarmageddon.settings import async_get_settings
 
 from .conftest import FRONT_DOOR, MOTION, WINDOW, setup_alarm
@@ -79,7 +79,7 @@ async def test_removing_the_last_system_drops_the_shared_histories_but_keeps_bac
 
 async def test_a_pending_write_never_brings_a_shared_store_back(hass: HomeAssistant, hass_storage, freezer, monkeypatch) -> None:
     """
-    Sensorstatistik und Batterie-Wächter schreiben verzögert (30 s, 60 s). Ein noch geplantes Schreiben legte die Ablage nach dem Entfernen der
+    Sensorstatistik und Batterie-Wächter schreiben verzögert (10 Minuten, 60 s). Ein noch geplantes Schreiben legte die Ablage nach dem Entfernen der
     letzten Anlage wieder an (Review 2026-12-14, SVC-2): gelöscht wurde über eine neue Instanz, deren Termin der lebenden nichts abbricht.
     """
     # Die Attrappe der Tests räumt den Termin nicht ab wie das echte Store.async_remove: das echte Verhalten nachbauen
@@ -96,7 +96,7 @@ async def test_a_pending_write_never_brings_a_shared_store_back(hass: HomeAssist
     (await battery_guard.async_get(hass))._save()
     assert await hass.config_entries.async_remove(entry.entry_id)
     await hass.async_block_till_done()
-    freezer.tick(timedelta(seconds=120))
+    freezer.tick(timedelta(seconds=STATS_SAVE_DELAY + 60))
     async_fire_time_changed(hass)
     await hass.async_block_till_done()
     assert STATS_STORE_KEY not in hass_storage

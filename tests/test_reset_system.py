@@ -11,6 +11,7 @@ from homeassistant.core import HomeAssistant
 
 from custom_components.alarmageddon.config_flow import default_options
 from custom_components.alarmageddon.const import CONF_ACCENT, CONF_CODES, DOMAIN
+from custom_components.alarmageddon.sensor_history import async_get_stats
 from custom_components.alarmageddon.settings import async_get_settings
 
 from .conftest import setup_alarm
@@ -160,6 +161,8 @@ async def test_reset_can_reset_shared_settings_for_the_only_system(hass: HomeAss
     assert settings.recipient_groups == [] and not hass.services.has_service("notify", "familie")
     assert entry.state is ConfigEntryState.LOADED and dict(entry.options) == default_options()
     assert settings.names_with_device is True
+    # Die neue Statistik der Sensoren zählt weiter: die gelöschte Instanz schreibt nie mehr
+    assert entry.runtime_data.controller.stats is await async_get_stats(hass) and not entry.runtime_data.controller.stats._removed
     assert settings.data["presets"]["door"] == DEFAULT_PRESETS["door"]
     # Backups bleiben immer, auch das eben angelegte
     backups = (await _ws(client, type=f"{DOMAIN}/backups"))["result"]["backups"]
