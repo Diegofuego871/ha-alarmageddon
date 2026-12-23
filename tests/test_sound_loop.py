@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from array import array
 import asyncio
+import hashlib
 import io
 import logging
 from pathlib import Path
@@ -101,7 +102,7 @@ async def test_speakers_fetch_the_file_without_login(hass: HomeAssistant, hass_c
     assert int(response.headers["Content-Length"]) == len(data)
     rate, values = _samples(data)
     assert rate == RATE and len(values) == RATE * 2500 // 1000
-    assert (await (await client.get(f"{sound_loop.LOOP_URL_PATH}/2500/tone_rise.wav")).read()) == data  # zweiter Lautsprecher: dieselbe Datei
+    assert _print(await (await client.get(f"{sound_loop.LOOP_URL_PATH}/2500/tone_rise.wav")).read()) == _print(data)  # zweiter Lautsprecher: dieselbe Datei
     for path in ("/1000/gibt_es_nicht.wav", "/0/siren.wav", f"/{sound_loop.LOOP_MAX_SECONDS * 1000 + 1}/siren.wav", "/abc/siren.wav", "/-5/siren.wav", "/%C2%B2/siren.wav", "/1%C2%B2/siren.wav"):
         assert (await client.get(f"{sound_loop.LOOP_URL_PATH}{path}")).status == 404, path
 
@@ -160,7 +161,7 @@ def _lengths(unit: bytes, rate: int) -> list[int]:
 def test_every_byte_is_the_same_as_when_the_file_was_built_whole(name: str) -> None:
     rate, unit = sound_loop._unit(name)
     for milliseconds in _lengths(unit, rate):
-        assert render(name, milliseconds) == _render_until_2_39_1(unit, rate, milliseconds), milliseconds
+        assert _print(render(name, milliseconds)) == _print(_render_until_2_39_1(unit, rate, milliseconds)), milliseconds
 
 
 @pytest.mark.parametrize("size", [2, 3, 10, 1001, sound_loop.BLOCK_BYTES - 1, sound_loop.BLOCK_BYTES, sound_loop.BLOCK_BYTES + 3, 70_000])
@@ -177,9 +178,17 @@ def test_an_own_sound_of_any_length_gives_the_same_bytes_as_before(tmp_path: Pat
     with wave.open(str(path)) as source:
         unit = source.readframes(source.getnframes())
     for milliseconds in _lengths(unit, rate)[:-2]:
-        assert render("custom_aaaaaaaaaaaa", milliseconds, path) == _render_until_2_39_1(unit, rate, milliseconds), milliseconds
+        assert _print(render("custom_aaaaaaaaaaaa", milliseconds, path)) == _print(_render_until_2_39_1(unit, rate, milliseconds)), milliseconds
     blocks = list(sound_loop.prepare("custom_aaaaaaaaaaaa", 60_000, path).blocks())
     assert len(blocks) <= 2 * 60 * rate * 2 // sound_loop.BLOCK_BYTES + 3 and max(map(len, blocks)) <= max(sound_loop.BLOCK_BYTES, 44 + rate * 2 * 30 // 1000)
+
+
+def _print(body: bytes) -> tuple[int, str]:
+    """
+    Länge und Prüfsumme statt des Tons: scheitert ein Vergleich ganzer Töne, rechnet pytest in der CI (Variable `CI`, dort ungekürzt) minutenlang an der
+    Darstellung des Unterschieds; die Mutationsprobe blieb so bis zur Zeitgrenze stehen (2.40.0).
+    """
+    return len(body), hashlib.sha256(body).hexdigest()
 
 
 async def _raw(port: int, request: str) -> tuple[list[bytes], bytes]:
@@ -228,10 +237,11 @@ async def test_the_answer_on_the_wire_is_the_same_as_before(hass: HomeAssistant,
     monkeypatch.setattr(sound_loop, "_serve", before)
     then = [await _raw(port, request) for request in requests]
     assert len(asked) == 5, "die fünf GET kamen beim früheren Senden an (HEAD beantwortet Home Assistant selbst)"
-    assert now == then
+    assert [head for head, _body in now] == [head for head, _body in then]
+    assert [_print(body) for _head, body in now] == [_print(body) for _head, body in then]
     assert {head[0] for head, _body in then[-2:]} == {b"HTTP/1.1 405 Method Not Allowed", b"HTTP/1.0 405 Method Not Allowed"}
     head, body = now[0]
-    assert head[0] == b"HTTP/1.1 200 OK" and body == whole and f"content-length: {len(whole)}".encode() in [line.lower() for line in head]
+    assert head[0] == b"HTTP/1.1 200 OK" and _print(body) == _print(whole) and f"content-length: {len(whole)}".encode() in [line.lower() for line in head]
     assert not any(b"transfer-encoding" in line.lower() for line in head)
 
 
@@ -244,7 +254,7 @@ async def test_a_connection_is_usable_again_after_the_sound(hass: HomeAssistant,
         writer.write(f"GET {sound_loop.LOOP_URL_PATH}/{milliseconds}/siren.wav HTTP/1.1\r\nHost: x\r\n\r\n".encode())
         head = await asyncio.wait_for(reader.readuntil(b"\r\n\r\n"), 10)
         length = int(re.search(rb"content-length: (\d+)", head, re.I)[1])
-        assert await asyncio.wait_for(reader.readexactly(length), 10) == render("siren", milliseconds)
+        assert _print(await asyncio.wait_for(reader.readexactly(length), 10)) == _print(render("siren", milliseconds))
     writer.close()
 
 
@@ -276,7 +286,7 @@ async def test_many_slow_speakers_never_hold_a_whole_file_each(hass: HomeAssista
         parts = [received]
         while part := await asyncio.wait_for(loop.sock_recv(sock, 1 << 20), 20):
             parts.append(part)
-        assert b"".join(parts).partition(b"\r\n\r\n")[2] == render("siren", 170_000 + count - 1)
+        assert _print(b"".join(parts).partition(b"\r\n\r\n")[2]) == _print(render("siren", 170_000 + count - 1))
     finally:
         tracemalloc.stop()
         for sock in socks:
