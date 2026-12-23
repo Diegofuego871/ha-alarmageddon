@@ -936,6 +936,63 @@ async def test_a_missing_image_file_never_stops_a_backup(hass: HomeAssistant, ha
     backup.validate(data, hass)  # wirft nicht: das Backup lässt sich zurückholen
 
 
+@pytest.mark.parametrize("where", ["systems", "settings"])
+async def test_a_stored_backup_without_an_image_file_comes_back_without_that_image(hass: HomeAssistant, hass_client, hass_ws_client, hass_storage, caplog, where: str) -> None:
+    """
+    Review LOG-29: fehlt die gemeinsame Datei eines Planbilds, war bis 2.39.1 das ganze abgelegte Backup unerreichbar. Jetzt kommt alles zurück ausser
+    dem Bild: das Stockwerk steht ohne Bild, Lage und Zuschnitt da (wie im Backup einer Anlage ohne Bilddatei), Sensoren und Räume bleiben.
+    `settings`: der gemeinsame Plan der Backups von 1.112.0 bis 1.136.0.
+    """
+    entry = await setup_alarm(hass)
+    client, ws, lost = await _with_plan(hass, hass_client, hass_ws_client)
+    registry = hass.data[DATA_PLANS]
+    kept = (await (await upload(client, png(900, 700, pad=30))).json())["image"]
+    floors = [
+        {**floor(image=lost["id"], marks=[{"e": SENSOR, "x": 100, "y": 200}], rooms=[room(sensors=[SENSOR])]), "tf": {"x": 40, "y": -10, "s": 1100, "r": 25}, "crop": [100, 100, 900, 400]},
+        floor("fl_000000000002", name="Obergeschoss", short="OG", image=kept["id"]),
+    ]
+    assert (await _save(ws, floors, _rev(registry)))["success"]
+    made = await backup.async_create_backup(hass, "1", "mit Bild")
+    stored = hass_storage[f"alarmageddon.backup.{made['id']}"]["data"]["data"]
+    if where == "settings":
+        stored["settings"]["plans"] = stored["systems"][0].pop("plan")
+    before = json.dumps(stored)
+    plan = stored["settings"]["plans"] if where == "settings" else stored["systems"][0]["plan"]
+    digest = next(i["sha256"] for i in plan["images"] if i["id"] == lost["id"])
+    del hass_storage[f"alarmageddon.backup_blob.{digest}"]
+    assert (await _save(ws, [floor("fl_000000000009", name="Anderes")], _rev(registry)))["success"]
+    await ws.send_json_auto_id({"type": "alarmageddon/restore_backup", "backup_id": made["id"], "dry_run": True})
+    preview = await ws.receive_json()
+    assert preview["success"] and preview["result"]["plans"] == {"floors": 2, "marks": 1, "rooms": 1}
+    await ws.send_json_auto_id({"type": "alarmageddon/restore_backup", "backup_id": made["id"], "mapping": [{"index": 0, "target": entry.entry_id}]})
+    assert (await ws.receive_json())["success"]
+    first, second = _floors(registry)
+    assert first["image"] is None and "tf" not in first and "crop" not in first and first["h"] == 500
+    assert [r["name"] for r in first["rooms"]] == ["Wohnzimmer"] and second["image"] == kept["id"] and (registry.dir / f"{kept['id']}.png").exists()
+    if where == "systems":
+        assert first["marks"] == [{"e": SENSOR, "x": 100, "y": 200}]
+    assert "image" in caplog.text and lost["id"] in caplog.text and json.dumps(stored) == before, "das abgelegte Backup selbst bleibt, wie es ist"
+
+
+@pytest.mark.parametrize("damage", ["Bild nirgends genannt", "Bild ohne Prüfsumme", "Bild beschädigt", "Stockwerk"])
+async def test_a_stored_backup_with_a_plan_damaged_otherwise_stays_refused(hass: HomeAssistant, hass_client, hass_ws_client, hass_storage, damage: str) -> None:
+    await setup_alarm(hass)
+    _client, ws, _image = await _with_plan(hass, hass_client, hass_ws_client)
+    made = await backup.async_create_backup(hass, "1", "mit Bild")
+    plan = hass_storage[f"alarmageddon.backup.{made['id']}"]["data"]["data"]["systems"][0]["plan"]
+    if damage == "Bild nirgends genannt":
+        plan["images"] = []
+    elif damage == "Bild ohne Prüfsumme":
+        plan["images"][0]["sha256"] = "x"
+    elif damage == "Bild beschädigt":
+        hass_storage[f"alarmageddon.backup_blob.{plan['images'][0]['sha256']}"]["data"]["data"] = base64.b64encode(b"kein Bild").decode()
+    else:
+        plan["floors"][0]["name"] = 5
+    await ws.send_json_auto_id({"type": "alarmageddon/restore_backup", "backup_id": made["id"], "dry_run": True})
+    answer = await ws.receive_json()
+    assert not answer["success"] and answer["error"]["code"] == "invalid_backup"
+
+
 async def test_a_backup_carries_the_position_of_the_room_name(hass: HomeAssistant, hass_client, hass_ws_client) -> None:
     """Lage des Raumnamens (1.114.0): gehört zum Plan, also ins Backup und von dort zurück."""
     await setup_alarm(hass)

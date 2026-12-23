@@ -43,7 +43,7 @@ from .const import AUTO_BACKUP_DAYS, AUTO_BACKUP_START_DELAY, BACKUPS_STORE_KEY,
 from .custom_sounds import valid_backup_sounds
 from .events import valid_backup_events
 from .recording import valid_backup_recordings
-from .plans import PlanError, counts as plan_counts, options_sensors, valid_backup_plans
+from .plans import PlanError, counts as plan_counts, options_sensors, valid_backup_plans, without_image
 from .monitor import check_monitors
 from .routines import check_routines, migrate_options
 from .schemas import SYSTEM_OPTIONS_SCHEMA
@@ -1008,8 +1008,15 @@ def _with_blobs(data: dict[str, Any], blobs: dict[str, str]) -> dict[str, Any]:
     def plan_with_images(plans: dict[str, Any]) -> dict[str, Any]:
         if not isinstance(plans.get("images"), list):
             return plans
-        # Bilder der Pläne zurückholen; fehlt eines, fehlt es im Backup (das Zurückholen meldet es als ungültig)
-        return {**plans, "images": [{"id": i.get("id"), "mime": i.get("mime"), "data": blob} for i in _images_in(plans) if (blob := i.get("data") or blobs.get(str(i.get("sha256"))))]}
+        # Bilder der Pläne zurückholen; fehlt die gemeinsame Datei eines Bilds, steht sein Stockwerk ohne Bild da und alles andere kommt zurück (Review
+        # LOG-29, Entscheid des Nutzers). Jeder andere Schaden bleibt, wie er ist: das Zurückholen lehnt das Backup dann ab
+        images = [{"id": i.get("id"), "mime": i.get("mime"), "data": blob} for i in _images_in(plans) if (blob := i.get("data") or blobs.get(str(i.get("sha256"))))]
+        missing = {i["id"] for i in _images_in(plans) if isinstance(i.get("id"), str) and not i.get("data") and BLOB_DIGEST.match(str(i.get("sha256"))) and not blobs.get(i["sha256"])}
+        out = {**plans, "images": images}
+        if missing and isinstance(plans.get("floors"), list):
+            _LOGGER.warning("The stored file of floor plan image %s is missing; the backup has the floor without it", ", ".join(sorted(missing)))
+            out["floors"] = [without_image(f) if isinstance(f, dict) and isinstance(f.get("image"), str) and f["image"] in missing else f for f in plans["floors"]]
+        return out
 
     out = dict(data)
     settings = data.get("settings")

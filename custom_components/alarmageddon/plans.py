@@ -1036,6 +1036,11 @@ def _decode_images(items: Any) -> dict[str, tuple[bytes, str, int, int]]:
     return decoded
 
 
+def without_image(floor: dict[str, Any]) -> dict[str, Any]:
+    """Dasselbe Stockwerk ohne sein Bild: Lage und Zuschnitt gelten nur mit Bild und fallen mit weg, alles Übrige bleibt."""
+    return {k: v for k, v in floor.items() if k not in ("tf", "crop")} | {"image": None}
+
+
 def valid_backup_plans(raw: Any) -> dict[str, Any] | None:
     """
     Der Plan eines Backups, ganz geprüft (Bilder gelesen, Stockwerke wie beim Speichern). Fehlt der Schlüssel (ältere Backups, oder es gab keinen Plan),
@@ -1552,7 +1557,7 @@ class Plans:
             _LOGGER.warning("The file of floor plan image %s is missing; the backup has the floor without it", ", ".join(sorted(missing)))
             # Wie beim Laden einer Ablage ohne Bilddatei: das Stockwerk ohne Bild, Lage und Zuschnitt gehören zum Bild. Sonst lehnte das
             # Wiederherstellen das ganze Backup ab (image_missing).
-            floors = [{k: v for k, v in f.items() if k not in ("tf", "crop")} | {"image": None} if f["image"] in missing else f for f in floors]
+            floors = [without_image(f) if f["image"] in missing else f for f in floors]
             try:
                 floors = validate_floors(floors, self.images, legacy=True)
             except PlanError as err:
