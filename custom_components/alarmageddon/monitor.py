@@ -161,7 +161,7 @@ def check_margin(monitors: list[dict[str, Any]], known: Any = None) -> list[dict
     """
     Neue und geänderte Regeln (save_monitors) brauchen eine Rückkehr-Spanne, die zwischen den beiden Grenzen Platz hat; wirft vol.Invalid (Review
     LOG-09). Sonst gäbe es keinen Wert, bei dem die Regel wieder in Ordnung wäre. Wie `check_no_siren`: eine Regel, deren Grenzen und Spanne schon so
-    gespeichert sind (known), bleibt; sonst liesse sich die Seite ihretwegen nicht mehr speichern. `value_met` begrenzt sie.
+    gespeichert sind (known), bleibt; sonst liesse sich die Seite ihretwegen nicht mehr speichern. `value_met` ersetzt ihre Spanne.
     """
     saved = {r.get("id"): r for r in known or [] if isinstance(r, dict)}
     for monitor in monitors:
@@ -223,9 +223,12 @@ def value_met(leaf: dict[str, Any], value: float, active: bool, margin: float) -
     if leaf["op"] == "below":
         return value < limit + shift
     upper = float(leaf["upper"])
-    if 2 * shift >= upper - limit - 1e-6:
-        # Höchstens bis zur Mitte (Review LOG-09): mit einer grösseren Spanne gälte die Grenze bei jedem Wert, und die Regel endete nie. Neue Regeln
-        # lehnt `check_margin` ab, ältere enden so in der Mitte. Gerundet, sonst verfehlte die Mitte sich selbst (Kommazahlen)
+    if 2 * shift > upper - limit + 1e-6:
+        # Zu grosse Spanne (Review LOG-09): die Grenze gälte bei jedem Wert, und die Regel endete nie. Neue Regeln lehnt `check_margin` ab; bei älteren
+        # gilt ein Viertel der Breite, in Ordnung ist also die mittlere Hälfte: nur die Mitte zu treffen, gelänge einem springenden Messwert kaum
+        shift = (upper - limit) / 4
+    elif 2 * shift >= upper - limit - 1e-6:
+        # Genau die halbe Breite ist erlaubt: in Ordnung ist nur die Mitte. Gerundet, sonst verfehlte sie sich selbst (Kommazahlen)
         return round(value, 6) != round((limit + upper) / 2, 6)
     return value < limit + shift or value > upper - shift
 

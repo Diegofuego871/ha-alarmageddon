@@ -93,10 +93,16 @@ async def _setup(hass: HomeAssistant, monitors: list[dict], *, enabled: bool = T
     (_value(op="outside", limit=2, upper=8), 7.5, True, 1, True),
     (_value(op="outside", limit=2, upper=8), 2.5, True, 1, True),
     (_value(op="outside", limit=2, upper=8), 5, True, 1, False),
-    # Spanne grösser als die halbe Breite (Review LOG-09): höchstens bis zur Mitte, sonst wäre die Regel bei jedem Wert erfüllt und endete nie
+    # Spanne grösser als die halbe Breite (Review LOG-09): dann gilt ein Viertel der Breite, sonst wäre die Regel bei jedem Wert erfüllt und endete nie
     (_value(op="outside", limit=18, upper=24), 21, True, 5, False),
-    (_value(op="outside", limit=18, upper=24), 20.9, True, 5, True),
-    (_value(op="outside", limit=0.1, upper=0.4), 0.25, True, 1, False),  # die Mitte trotz Rundung der Kommazahlen
+    (_value(op="outside", limit=18, upper=24), 19.5, True, 5, False),
+    (_value(op="outside", limit=18, upper=24), 22.5, True, 5, False),
+    (_value(op="outside", limit=18, upper=24), 19.4, True, 5, True),
+    (_value(op="outside", limit=18, upper=24), 22.6, True, 5, True),
+    (_value(op="outside", limit=18, upper=24), 21, True, 3, False),  # genau die halbe Breite ist erlaubt: in Ordnung ist nur die Mitte
+    (_value(op="outside", limit=18, upper=24), 20.9, True, 3, True),
+    (_value(op="outside", limit=0.1, upper=0.4), 0.25, True, 0.15, False),
+    (_value(op="outside", limit=-30, upper=-29.8), -29.9, True, 0.1, False),  # die Mitte trotz Rundung der Kommazahlen
     (_value(op="outside", limit=18, upper=24), 19, False, 5, False),  # nicht ausgelöst: die Spanne gilt nicht
 ])
 def test_value_met(leaf, value, active, margin, expected) -> None:
@@ -788,12 +794,14 @@ async def test_saved_rule_with_a_siren_step_can_be_saved_again_but_no_new_siren_
     assert (await _ws(client, **_save(entry, [_rule(_value(), out=[siren, PUSH], ok=[siren])])))["success"] is False
 
 
-async def test_an_older_rule_with_too_wide_a_margin_ends_in_the_middle(hass: HomeAssistant) -> None:
+async def test_an_older_rule_with_too_wide_a_margin_ends_when_the_value_jumps_over_the_middle(hass: HomeAssistant) -> None:
     """2.40.0 (Review LOG-09): 18 bis 24 Grad mit Rückkehr-Spanne 5: bis 2.39.x blieb die Regel nach dem ersten Auslösen für immer aktiv."""
     _entry, pushes = await _setup(hass, [_rule(_value(op="outside", limit=18, upper=24), hold=0, margin=5)], start="21")
     await set_temp(hass, "25")
     assert len(pushes) == 1
-    await set_temp(hass, "21")
+    await set_temp(hass, "23")  # im erlaubten Bereich, aber noch nah an der Grenze: die Regel flattert nicht
+    assert len(pushes) == 1
+    await set_temp(hass, "21.06")  # die Mitte selbst (21) kommt nie vor
     assert len(pushes) == 2 and pushes[1].data["title"].startswith("✅")
 
 
