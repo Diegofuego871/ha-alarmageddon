@@ -401,8 +401,8 @@ MUTATIONS = [
     ("Jeder Wechsel auf offen löst aus", "controller.py", "went_on = old_state == STATE_OFF and new_state == STATE_ON", "went_on = new_state == STATE_ON", "tests/test_security.py -k real_change"),
     # Ausfallsicherungen im Ablauf der Alarmaktionen (Code-Review 1.33.1): Zweige, die nur bei einem Fehler oder einer Berührung zweier Läufe laufen
     ("Stopp eines Nebenlaufs beendet auch einen echten Alarm", "workflow.py",
-     '        if run is None or not run.get("after"):\n            return\n        pending = list(run.get("undo") or [])\n        await self._end_test()\n',
-     '        if run is None:\n            return\n        pending = list(run.get("undo") or [])\n        await self._end_test()\n', "tests/test_workflow_failsafes.py -k side_run_never_touches"),
+     '        if run is None or not run.get("after"):\n            return\n        pending = list(run.get("undo") or [])\n',
+     '        if run is None:\n            return\n        pending = list(run.get("undo") or [])\n', "tests/test_workflow_failsafes.py -k side_run_never_touches"),
     ("Ein Fehler beim Beenden des Tests hält den echten Alarm auf", "workflow.py",
      "            except Exception:  # noqa: BLE001 - das Ende des Tests darf den echten Alarm nie verhindern\n",
      "            except KeyError:  # noqa: BLE001 - das Ende des Tests darf den echten Alarm nie verhindern\n", "tests/test_workflow_failsafes.py -k failing_end_of_the_test"),
@@ -3119,6 +3119,15 @@ MUTATIONS = [
     ("Review LOG-04: wechselt der Modus, während der Ausgangston endet, brechen die Aktionen des neuen Modus ab", "workflow.py",
      "        if not steps or self._ctl.state not in ARMED_STATES or self._ctl.mode != mode:\n", "        if not steps or self._ctl.state not in ARMED_STATES:\n",
      "tests/test_review_2_39.py -k survive_a_mode_change"),
+    ("Review LOG-72: ein endender Ton neben dem Alarm stellt den Lautsprecher zurück, auf dem der Alarmton spielt", "workflow.py",
+     '        run["yield"] = True\n        self._stopping.append(run)\n        try:\n            await self._end_test()\n',
+     '        self._stopping.append(run)\n        try:\n            await self._end_test()\n', "tests/test_review_2_39.py -k never_silences_the_alarm"),
+    ("Review LOG-72: der Alarmton wartet nicht auf einen Lautsprecher, den ein endender Ton gerade noch zurückstellt", "workflow.py",
+     '        run["yield"] = True\n        self._stopping.append(run)\n        try:\n            await self._end_test()\n',
+     '        run["yield"] = True\n        try:\n            await self._end_test()\n', "tests/test_review_2_39.py -k never_silences_the_alarm"),
+    ("Review LOG-72: beginnt der Alarm mitten im Zurückstellen eines Tons, gilt der halb zurückgestellte Lautsprecher als Zustand von vorher", "workflow.py",
+     '            if owner is not None and owner.get("after") and any(run is owner for run in self._stopping):\n', "            if False:\n",
+     "tests/test_review_2_39.py -k never_silences_the_alarm"),
 ]
 
 

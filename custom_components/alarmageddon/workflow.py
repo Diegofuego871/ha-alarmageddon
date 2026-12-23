@@ -599,7 +599,15 @@ class WorkflowRunner:
         if run is None or not run.get("after"):
             return
         pending = list(run.get("undo") or [])
-        await self._end_test()
+        # Beginnt währenddessen ein Alarm, gibt der endende Lauf ihm die Lautsprecher samt Zustand von vorher ab, statt sie zurückzustellen, und der
+        # Alarm wartet kurz auf einen, den er gerade noch schaltet (K1, _owned_by_alarm, _await_free; Review LOG-72): bis 2.39.0 schaltete ein
+        # endender Aktivierungs- oder Ausgangston den Alarmton auf demselben Lautsprecher aus. Ohne Alarm ändert die Marke nichts.
+        run["yield"] = True
+        self._stopping.append(run)
+        try:
+            await self._end_test()
+        finally:
+            self._stopping = [old for old in self._stopping if old is not run]
         if self._run is not None:
             # Währenddessen hat ein neuer Lauf begonnen (der Alarm): ab hier gehören Lautsprecher und Ablage ihm. Ein Stopp
             # jetzt brächte seine Sirene zum Schweigen, das Löschen nähme ihm den Stand für den Neustart (1.18.0). Vorgemerkte
@@ -2143,6 +2151,10 @@ class WorkflowRunner:
         einen Lautsprecher übernommen, geht sein Zustand von vorher an den Alarm (`owner`: der Lauf des Tons).
         """
         if remembered:
+            if owner is not None and owner.get("after") and any(run is owner for run in self._stopping):
+                # Beginnt ein Alarm mitten im Zurückstellen, merkt er sich diesen Stand, nicht den halb zurückgestellten (_taken_over, Review LOG-72)
+                owner["snapshot"] = {**remembered["snapshot"], **(owner.get("snapshot") or {})}
+                owner["sonos"] = sorted({*(owner.get("sonos") or []), *remembered["sonos"]})
             await self._restore(remembered, owner if owner is not None else {})
 
     async def _stop_players(self, players: list[str], owner: dict[str, Any] | None) -> None:
