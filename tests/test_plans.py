@@ -770,7 +770,8 @@ async def test_a_backup_carries_the_plan_with_its_images_and_restores_it(hass: H
     ids=["ohne Zusatz", "Zuschnitt", "Lage", "Zuschnitt auch im 3D-Modell"],
 )
 async def test_a_missing_image_file_leaves_the_floor_and_the_other_images(hass: HomeAssistant, extra: dict) -> None:
-    """Review LOG-19: fehlt die Datei eines zugeschnittenen Plans, verliert nur dieses Stockwerk Bild, Lage und Zuschnitt; nie der ganze Plan."""
+    """Review LOG-19: fehlt die Datei eines zugeschnittenen Plans, verliert nur dieses Stockwerk Bild, Lage und Zuschnitt, nicht der ganze Plan.
+    Nicht gelöst und hier nicht geprüft: ein Bild, dessen Höhe ausserhalb 100 bis 4000 liegt (sehr schmal oder flach)."""
     entry = await setup_alarm(hass)
     registry = hass.data[DATA_PLANS]
     lost, kept = await registry.async_add_image(png(1000, 700)), await registry.async_add_image(png(900, 700))

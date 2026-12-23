@@ -1171,7 +1171,9 @@ class Plans:
     def _clean_floors(self, raw_floors: Any, where: str) -> list[dict[str, Any]]:
         if isinstance(raw_floors, list):
             # Ein Stockwerk, dessen Bilddatei fehlt, bleibt ohne Bild stehen (Raster), statt den ganzen Plan zu sperren. Lage und Zuschnitt gelten nur
-            # mit Bild und fallen mit weg (Review LOG-19): sonst lehnte die Prüfung alle Stockwerke ab, und ihre Bilder galten als unbenutzt
+            # mit Bild und fallen mit weg (Review LOG-19): sonst lehnte die Prüfung alle Stockwerke ab, und ihre Bilder galten als unbenutzt.
+            # NICHT gelöst: ein sehr schmales oder flaches Bild (gespeicherte Höhe ausserhalb 100 bis 4000). Ohne Bild lehnt die Prüfung diese Höhe
+            # weiter ab, der ganze Plan bleibt dann leer, und die Bilder der übrigen Stockwerke werden gelöscht
             raw_floors = [
                 {k: v for k, v in f.items() if k != "tf" and k != "crop"} | {"image": None} if isinstance(f, dict) and isinstance(f.get("image"), str) and IMAGE_ID.match(f["image"]) and f["image"] not in self.images else f
                 for f in raw_floors
