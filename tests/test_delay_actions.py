@@ -8,11 +8,13 @@ der Verzögerung oder beim Deaktivieren; der Alarm hat immer Vorrang (dass er ni
 
 from __future__ import annotations
 
+from datetime import timedelta
 from typing import Any
 
 import pytest
 from homeassistant.components.alarm_control_panel import AlarmControlPanelState
 from homeassistant.core import HomeAssistant, ServiceCall
+from homeassistant.util import dt as dt_util
 from pytest_homeassistant_custom_component.common import async_mock_service
 
 from custom_components.alarmageddon.const import MAX_STEPS
@@ -273,6 +275,7 @@ async def test_stopping_a_delay_run_never_touches_an_alarm_that_started_meanwhil
     """
     Das Beenden eines Laufs neben dem Alarm stoppt danach seine Lautsprecher und löscht seinen Stand. Hat währenddessen der
     Alarm begonnen, gehören Lautsprecher und Ablage ihm: kein Stopp (das brächte seine Sirene zum Schweigen), kein Löschen.
+    Ein vorgemerkter Gegendienst ("Rückgängig nach einer Zeit") geht mit seiner Zeit an ihn, statt sofort zurückzuschalten.
     """
     entry, _played, stopped, _on = await _setup(hass, workflows_entry={"home": [tone("prealarm")]})
     runner = entry.runtime_data.workflow
@@ -281,6 +284,9 @@ async def test_stopping_a_delay_run_never_touches_an_alarm_that_started_meanwhil
     await settle(hass)
     assert runner.running.get("phase") == "pending"
     alarm = {"trigger": "home", "index": 0, "test": False, "snapshot": {}, "sonos": [], "steps": None}
+    off = async_mock_service(hass, "switch", "turn_off")
+    undo = {"domain": "switch", "service": "turn_off", "target": [LIGHT], "at": (dt_util.utcnow() + timedelta(minutes=5)).isoformat()}
+    runner.running["undo"] = [undo]
     removed: list[bool] = []
 
     async def end_and_alarm_starts() -> None:
@@ -295,6 +301,9 @@ async def test_stopping_a_delay_run_never_touches_an_alarm_that_started_meanwhil
     await runner._stop_side_run()
     await settle(hass)
     assert runner.running is alarm and len(stopped) == before and not removed
+    assert alarm.get("undo") == [undo] and not off, "das Licht bleibt an, bis seine Zeit um ist"
+    for task in list(runner._undo_tasks.values()):
+        task.cancel()
     runner._run = None
 
 
