@@ -317,6 +317,44 @@ async def test_alarm_switches_a_device_on_only_after_its_restore_is_done(hass: H
     assert order == ["off", "on"]
 
 
+async def test_alarm_disarmed_during_a_slow_restore_never_switches_the_siren_on(hass: HomeAssistant, hass_storage) -> None:
+    """
+    Die Sirene des gespeicherten Laufs ist noch an, als der Alarm beginnt, und das Ausschalten antwortet erst nach dem Deaktivieren. Als Zustand von
+    vorher gilt "aus" (vor dem gespeicherten Lauf), nicht "an": das Ende des Alarms schaltet sie sonst wieder ein.
+    """
+    switched_on: list[str] = []
+    started, release = asyncio.Event(), asyncio.Event()
+
+    async def turn_off(_call: ServiceCall) -> None:
+        started.set()
+        await release.wait()
+        hass.states.async_set(SIREN, "off")
+
+    async def turn_on(_call: ServiceCall) -> None:
+        switched_on.append(str(_now_state(hass)))
+        hass.states.async_set(SIREN, "on")
+
+    hass.states.async_set(SIREN, "on")
+    hass.services.async_register("switch", "turn_off", turn_off)
+    hass.services.async_register("switch", "turn_on", turn_on)
+    _players(hass)
+    _stored_run(hass_storage, siren="first")
+    _restore_cache(hass, "pending", mode="home", triggered_by=FRONT_DOOR, deadline=_in(1))
+    boot = asyncio.create_task(_boot(hass, workflows={"home": [{**step, "restore": True} for step in SIREN_ON]}))
+    try:
+        await asyncio.wait_for(started.wait(), 5)
+        await _until(lambda: _now_state(hass) == AlarmControlPanelState.TRIGGERED)
+        await asyncio.sleep(0.3)
+        await hass.services.async_call("alarm_control_panel", "alarm_disarm", {"entity_id": ALARM}, blocking=True)
+        await asyncio.sleep(0.3)
+    finally:
+        release.set()
+        await asyncio.wait_for(boot, 30)
+        await settle(hass)
+    assert AlarmControlPanelState.DISARMED not in switched_on
+    assert hass.states.get(SIREN).state == "off"
+
+
 # ----- W5: nur der Alarmlauf des laufenden Alarms geht weiter -----
 
 

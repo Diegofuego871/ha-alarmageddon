@@ -14,7 +14,8 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry, async_
 
 from custom_components.alarmageddon import monitor as monitor_module
 from custom_components.alarmageddon.const import DATA_MONITOR, DATA_SETTINGS, DOMAIN, MONITOR_STORE_KEY
-from custom_components.alarmageddon.monitor import value_met
+from custom_components.alarmageddon.monitor import check_monitors, value_met
+from custom_components.alarmageddon.schemas import MONITORS
 
 from .conftest import FRONT_DOOR, MOTION, WINDOW, options, setup_alarm
 from .test_alarm import call, state
@@ -661,6 +662,14 @@ async def test_save_monitors_rejects_invalid(hass: HomeAssistant, hass_ws_client
     reply = await _ws(client, **_save(entry, [BAD_RULES[name]]))
     assert reply["success"] is False, reply
     assert "monitors" not in entry.options
+
+
+@pytest.mark.parametrize("name", ["outside without upper", "outside upper below lower"])
+async def test_the_limits_of_outside_are_checked_without_the_margin(hass: HomeAssistant, name: str) -> None:
+    """`check_margin` lehnt solche Grenzen beim Speichern auch ab, ein Backup prüft aber nur `check_monitors`."""
+    hass.states.async_set(TEMP, "5")
+    with pytest.raises(vol.Invalid, match="a lower and a higher limit"):
+        check_monitors(hass, MONITORS([BAD_RULES[name]]))
 
 
 async def test_rule_colour_is_saved_and_part_of_the_backup(hass: HomeAssistant, hass_ws_client) -> None:
