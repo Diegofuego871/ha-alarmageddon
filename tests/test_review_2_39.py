@@ -4,6 +4,7 @@ Code-Review 2026-12-22 (Stand 2.39.0): Rennen zwischen zwei Läufen und zwischen
 Zusagen, die hier gesichert sind:
 - LOG-02: Eine eigene Empfängergruppe bekommt die Alarmmeldung auch, wenn der Alarm beim Neuladen der einzigen Anlage oder beim Start beginnt.
 - LOG-04: Beginnt ein Alarm, während ein Moduswechsel den Ton des vorigen Modus beendet, bleibt der Alarmlauf der laufende Lauf.
+  Wechselt der Modus, während der Ausgangston endet, laufen die Aktionen des neuen Modus zu Ende.
 - LOG-05: Das Ende eines Tests schaltet die Sirene eines gleichzeitig beginnenden echten Alarms nie ab; steht die Anlage schon im Alarm
   ("Alarmton stumm"), stellt ein Test sein Gerät am Ende wie bisher zurück.
 """
@@ -167,3 +168,29 @@ async def test_a_test_after_silencing_the_alarm_puts_its_device_back(hass: HomeA
     await runner.async_stop()
     await settle(hass)
     assert hass.states.get(SIREN).state == "off"
+
+
+# ----- LOG-04, zweiter Teil: Moduswechsel, während der Ausgangston endet -----
+
+
+async def test_the_actions_of_the_new_mode_survive_a_mode_change_while_the_exit_tone_ends(hass: HomeAssistant) -> None:
+    """Der Ton der Ausgangsverzögerung endet noch, da wechselt der Modus: der veraltete Start für den alten Modus bricht die Aktionen des neuen nie ab."""
+    await hass.config.async_update(internal_url="http://192.168.1.2:8123")
+    calls = _real_switch(hass)
+    hass.states.async_set(PLAYER, "idle", {"volume_level": 0.3})
+    _real_player(hass, 0.2)
+    tone = {"type": "chime", "players": [PLAYER], "sound": "tone_pip", "duration": 30, "restore": False}
+
+    def actions(name: str) -> list[dict[str, Any]]:
+        """Zwei Geräte mit einer Wartezeit dazwischen: das zweite schaltet nur, wenn der Lauf nicht abbricht."""
+        first, second = ({"type": "action", "action": "switch.turn_on", "target": [f"switch.{name}_{n}"], "wait": False} for n in (1, 2))
+        return [first, {"type": "wait", "seconds": 1}, second]
+
+    entry = await setup_alarm(hass, exit_delay_away=60, exit_delay_home=0, workflows_arming={"away": [tone]}, workflows_armed={"home": actions("home"), "away": actions("away")})
+    await hass.services.async_call("alarm_control_panel", "alarm_arm_away", {"entity_id": ALARM}, blocking=True)
+    await asyncio.sleep(0.5)
+    entry.runtime_data.controller._go_armed()  # die Ausgangsverzögerung ist um, der Ton endet
+    await asyncio.sleep(0.05)
+    await hass.services.async_call("alarm_control_panel", "alarm_arm_home", {"entity_id": ALARM}, blocking=True)
+    await asyncio.sleep(2)
+    assert [t for c in calls["turn_on"] for t in c.data["entity_id"]] == ["switch.home_1", "switch.home_2"]

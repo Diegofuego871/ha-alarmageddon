@@ -631,8 +631,8 @@ class WorkflowRunner:
             # Deaktivieren, der noch läuft, wenn wieder scharf geschaltet wird (1.27.0)
             await self._stop_side_run()
         steps = self.steps_armed(mode)
-        if not steps or self._ctl.state not in ARMED_STATES:
-            return False
+        if not steps or self._ctl.state not in ARMED_STATES or self._ctl.mode != mode:
+            return False  # auch wenn der Modus während des Wartens wechselte: dessen Aktionen laufen schon (Review LOG-04)
         if self._run is not None:
             if not self._run.get("after"):
                 return False  # ein Alarm oder ein Test läuft

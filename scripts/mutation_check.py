@@ -3116,6 +3116,9 @@ MUTATIONS = [
      "    _forget_later(hass)\n    return web.Response(", "    return web.Response(", "tests/test_sound_loop.py -k leave_the_memory"),
     ("Review SEC-20: die Dashboard-Karte bekommt das ganze 3D-Modell samt Verknüpfungen entfernter Sensoren", "plans.py",
      '"floors": [_card_floor(floor) for floor in item["floors"]],', '"floors": item["floors"],', "tests/test_plan_card.py -k only_as_far_as"),
+    ("Review LOG-04: wechselt der Modus, während der Ausgangston endet, brechen die Aktionen des neuen Modus ab", "workflow.py",
+     "        if not steps or self._ctl.state not in ARMED_STATES or self._ctl.mode != mode:\n", "        if not steps or self._ctl.state not in ARMED_STATES:\n",
+     "tests/test_review_2_39.py -k survive_a_mode_change"),
 ]
 
 
