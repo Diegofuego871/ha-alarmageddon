@@ -96,6 +96,9 @@ async def test_a_recipient_group_survives_another_system_that_is_removed_while_t
     first, second = await setup_alarm(hass, "Anbau"), await setup_alarm(hass, "Garage")
     start, waiting, go_on = WorkflowRunner.async_start, asyncio.Event(), asyncio.Event()
 
+    async def no_selftest(*_args: Any) -> None:
+        """Ohne Selbsttest: die entfernte Anlage beendet auch ihn, und sein alter Takt liefe nach dem Test weiter; hier geht es nur um die Gruppe."""
+
     async def slow(self) -> None:
         await start(self)
         waiting.set()
@@ -103,6 +106,7 @@ async def test_a_recipient_group_survives_another_system_that_is_removed_while_t
 
     with monkeypatch.context() as patched:
         patched.setattr(WorkflowRunner, "async_start", slow)
+        patched.setattr(integration, "async_get_selftest", no_selftest)
         reload = hass.async_create_task(hass.config_entries.async_reload(second.entry_id))
         await waiting.wait()
         await hass.config_entries.async_remove(first.entry_id)
