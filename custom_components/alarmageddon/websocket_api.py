@@ -2504,7 +2504,8 @@ async def ws_import(hass: HomeAssistant, connection, msg: dict[str, Any]) -> Non
 async def _restore_flow(hass: HomeAssistant, connection, msg: dict[str, Any], raw: Any, on_done: Any = None) -> None:
     """Gemeinsamer Weg von "import", "restore_backup": prüfen, Vorschau oder wiederherstellen. `on_done` läuft nach dem Wiederherstellen."""
     try:
-        data = backup.validate(raw, hass)
+        # Ab hier bis zum ersten Schritt des Wiederherstellens ohne weiteres `await`: geprüft und ausgeführt wird derselbe Stand
+        data = await backup.async_validate(hass, raw)
     except vol.Invalid as err:
         connection.send_error(msg["id"], str(err.msg), "Invalid backup")
         return

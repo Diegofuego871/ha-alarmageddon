@@ -121,11 +121,51 @@ async def async_export(hass: HomeAssistant, integration_version: str | None) -> 
 
 
 def validate(data: Any, hass: HomeAssistant) -> dict[str, Any]:
-    """Prüft eine Sicherung; wirft vol.Invalid mit einem Schlüssel als Meldung."""
+    """Prüft eine Sicherung; wirft vol.Invalid mit einem Schlüssel als Meldung. Alles im Event-Loop: für den Betrieb gilt `async_validate`."""
+    _check_format(data)
+    return _check_options(data, hass, _check_content(data))
+
+
+async def async_validate(hass: HomeAssistant, data: Any) -> dict[str, Any]:
+    """
+    Wie `validate`, aber die grossen Teile im Executor (Review PERF-10): bei vielen Alarmen mit Abbild des Plans stand Home Assistant bis 2.39.1
+    beim Prüfen still, auch ein Sensor löste in dieser Zeit nichts aus. Was vom Stand von Home Assistant abhängt, kommt danach: zwischen dieser
+    Prüfung und dem, was der Aufrufer ohne weiteres `await` tut, ändert sich nichts.
+    """
+    _check_format(data)
+    content = await hass.async_add_executor_job(_check_content, data)
+    return _check_options(data, hass, content)
+
+
+def _check_format(data: Any) -> None:
     if not isinstance(data, dict) or data.get("format") != FORMAT:
         raise vol.Invalid("not_a_backup")
     if not isinstance(data.get("version"), int) or data["version"] > VERSION:
         raise vol.Invalid("newer_version")
+
+
+def _check_content(data: dict[str, Any]) -> dict[str, Any]:
+    """Die grossen Teile eines Backups, ohne Home Assistant geprüft: Protokoll, Alarme, Vorfälle, Pläne mit Bildern, eigene Töne. Läuft im Executor."""
+    systems: list[dict[str, Any]] = []
+    for item in data.get("systems") or []:
+        system: dict[str, Any] = {}
+        systems.append(system)
+        if not isinstance(item, dict):
+            continue  # das ganze Backup wird abgelehnt (_check_options)
+        # Protokoll und Alarme (1.121.0): Zusatz. Ungültige Einträge fallen weg, das Backup bleibt gültig; ältere Backups kennen sie nicht
+        if isinstance(item.get("log"), dict):
+            system["log"] = {"events": valid_backup_events(item["log"].get("events")), "recordings": valid_backup_recordings(item["log"].get("recordings")),
+                             "incidents": valid_backup_incidents(item["log"].get("incidents"))}
+        # Plan der Anlage (1.137.0): ganz geprüft wie beim Speichern; ein beschädigter Plan lehnt das ganze Backup ab, nie ein halber Plan
+        if item.get("plan") is not None:
+            system["plan"] = _valid_plans(item["plan"])
+    settings = data.get("settings") if isinstance(data.get("settings"), dict) else {}
+    # Gemeinsamer Plan der Backups von 1.112.0 bis 1.136.0: beim Wiederherstellen bekommt jede Anlage ihn mit ihren eigenen Sensoren
+    return {"systems": systems, "plans": _valid_plans(settings.get("plans")), "custom_sounds": valid_backup_sounds(settings.get("custom_sounds"))}
+
+
+def _check_options(data: dict[str, Any], hass: HomeAssistant, content: dict[str, Any]) -> dict[str, Any]:
+    """Einstellungen und Optionen der Anlagen: sie hängen vom Stand von Home Assistant ab (Voreinstellungen, Entitäten). `content`: die geprüften grossen Teile."""
     systems = []
     settings = data.get("settings") if isinstance(data.get("settings"), dict) else {}
     _check_shared(settings)
@@ -133,7 +173,7 @@ def validate(data: Any, hass: HomeAssistant) -> dict[str, Any]:
     # des Backups (ohne sie mit den heutigen, die "Umgehen" nicht mehr kennen)
     current = hass.data.get(DATA_SETTINGS)
     before = stored_presets(settings["presets"]) if "presets" in settings else {k: set(v) for k, v in (current.presets if current else DEFAULT_PRESETS).items()}
-    for item in data.get("systems") or []:
+    for item, large in zip(data.get("systems") or [], content["systems"], strict=True):
         if not isinstance(item, dict) or not isinstance(item.get("title"), str):
             raise vol.Invalid("invalid_backup")
         try:
@@ -151,15 +191,7 @@ def validate(data: Any, hass: HomeAssistant) -> dict[str, Any]:
                 check_monitors(hass, options[CONF_MONITORS])
         except vol.Invalid as err:
             raise vol.Invalid("invalid_backup") from err
-        system: dict[str, Any] = {"title": item["title"], "options": options}
-        # Protokoll und Alarme (1.121.0): Zusatz. Ungültige Einträge fallen weg, das Backup bleibt gültig; ältere Backups kennen sie nicht
-        if isinstance(item.get("log"), dict):
-            system["log"] = {"events": valid_backup_events(item["log"].get("events")), "recordings": valid_backup_recordings(item["log"].get("recordings")),
-                             "incidents": valid_backup_incidents(item["log"].get("incidents"))}
-        # Plan der Anlage (1.137.0): ganz geprüft wie beim Speichern; ein beschädigter Plan lehnt das ganze Backup ab, nie ein halber Plan
-        if item.get("plan") is not None:
-            system["plan"] = _valid_plans(item["plan"])
-        systems.append(system)
+        systems.append({"title": item["title"], "options": options, **large})
     return {
         "systems": systems,
         # Backups vor 1.87.0 kennen "Muss erreichbar sein" nicht: wie beim Laden der Einstellungen ergänzt (settings.with_reachable)
@@ -171,14 +203,13 @@ def validate(data: Any, hass: HomeAssistant) -> dict[str, Any]:
         # Anzeigenamen der Sensoren (1.126.0); ältere Backups kennen sie nicht, dann bleiben sie, wie sie sind (Namen aus dem Plan des Backups kommen dazu)
         "display_names": valid_display_names(settings["display_names"]) if isinstance(settings.get("display_names"), dict) else None,
         "use_display_names": settings["use_display_names"] if isinstance(settings.get("use_display_names"), bool) else None,
-        "custom_sounds": valid_backup_sounds(settings.get("custom_sounds")),
+        "custom_sounds": content["custom_sounds"],
         # HealthCheck (1.65.0); ältere Backups kennen sie nicht, dann bleiben die Einträge, wie sie sind
         "healthchecks": valid_healthchecks(settings["healthchecks"]) if isinstance(settings.get("healthchecks"), list) else None,
         # Empfängergruppen (1.100.0); ältere Backups kennen sie nicht, dann bleiben die Gruppen, wie sie sind
         "recipient_groups": valid_recipient_groups(settings["recipient_groups"]) if isinstance(settings.get("recipient_groups"), list) else None,
         "delivery": valid_delivery_map(settings["delivery"]) if isinstance(settings.get("delivery"), dict) else None,
-        # Gemeinsamer Plan der Backups von 1.112.0 bis 1.136.0: beim Wiederherstellen bekommt jede Anlage ihn mit ihren eigenen Sensoren
-        "plans": _valid_plans(settings.get("plans")),
+        "plans": content["plans"],
         # Verlauf: Zusatz und noch ungeprüft. Er kann viele tausend Zeilen haben; geprüft wird jeder Wert einzeln erst beim Wiederherstellen und im
         # Executor (backup_history.async_restore). Niemand sonst darf diesen Schlüssel lesen
         "history_unchecked": data["history"] if isinstance(data.get("history"), dict) else None,

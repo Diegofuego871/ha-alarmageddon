@@ -1041,7 +1041,16 @@ def without_image(floor: dict[str, Any]) -> dict[str, Any]:
     return {k: v for k, v in floor.items() if k not in ("tf", "crop")} | {"image": None}
 
 
-def valid_backup_plans(raw: Any) -> dict[str, Any] | None:
+class CheckedPlan(dict[str, Any]):
+    """
+    Der geprüfte Plan eines Backups samt seinen gelesenen Bildern (Kennung -> Bytes, Endung, Breite, Höhe): das Zurückholen prüft und dekodiert ihn
+    nicht noch einmal (Review PERF-10). Eine eigene Klasse, kein Schlüssel: eine Datei kann nie von sich behaupten, geprüft zu sein.
+    """
+
+    decoded: dict[str, tuple[bytes, str, int, int]]
+
+
+def valid_backup_plans(raw: Any) -> CheckedPlan | None:
     """
     Der Plan eines Backups, ganz geprüft (Bilder gelesen, Stockwerke wie beim Speichern). Fehlt der Schlüssel (ältere Backups, oder es gab keinen Plan),
     bleibt der vorhandene Plan, wie er ist (None). Ein beschädigter Plan lehnt das ganze Backup ab (PlanError), nie ein halber Plan.
@@ -1055,7 +1064,9 @@ def valid_backup_plans(raw: Any) -> dict[str, Any] | None:
     floors = validate_floors(raw.get("floors", []), sizes, legacy=True)
     if raw.get("layout") != PLAN_LAYOUT:  # Backup bis 1.117.0: Koordinaten einmal umrechnen (siehe PLAN_LAYOUT)
         floors = content_onto_image(floors, sizes)
-    return {"layout": PLAN_LAYOUT, "floors": floors, "images": [{"id": item["id"], "data": item["data"]} for item in raw.get("images", [])]}
+    checked = CheckedPlan({"layout": PLAN_LAYOUT, "floors": floors, "images": [{"id": item["id"], "data": item["data"]} for item in raw.get("images", [])]})
+    checked.decoded = decoded
+    return checked
 
 
 # ----- Plan je Anlage (seit 1.137.0) -----
@@ -1567,15 +1578,14 @@ class Plans:
 
     async def async_import(self, entry_id: str, plan: dict[str, Any], keep: set[str] | None = None) -> None:
         """
-        Den Plan einer Anlage aus einem Backup zurückholen: er ersetzt ihren Plan. Erst wird alles geprüft (jedes Bild gelesen, dann die Stockwerke),
-        erst danach wird etwas geschrieben: ein beschädigtes Backup ändert nichts. `keep`: nur diese Sensoren (gemeinsamer Plan eines Backups bis
-        1.136.0). Wirft PlanError.
+        Den Plan einer Anlage aus einem Backup zurückholen: er ersetzt ihren Plan. Geschrieben wird nur ein ganz geprüfter Plan (`CheckedPlan`; jeder
+        andere wird hier geprüft, jedes Bild gelesen, dann die Stockwerke): ein beschädigtes Backup ändert nichts. `keep`: nur diese Sensoren
+        (gemeinsamer Plan eines Backups bis 1.136.0). Wirft PlanError.
         """
-        decoded = _decode_images(plan.get("images", []))
-        sizes = {key: {"w": width, "h": height} for key, (_raw, _ext, width, height) in decoded.items()}
-        floors = validate_floors(plan.get("floors", []), sizes, legacy=True)
-        if plan.get("layout") != PLAN_LAYOUT:
-            floors = content_onto_image(floors, sizes)
+        checked = plan if isinstance(plan, CheckedPlan) else await self.hass.async_add_executor_job(valid_backup_plans, plan)
+        decoded = checked.decoded
+        # Eigene Kopie: der Plan der Anlage ändert sich weiter (Namen), das geprüfte Backup gehört dem Aufrufer
+        floors = await self.hass.async_add_executor_job(copy.deepcopy, checked["floors"])
         if keep is not None:
             floors = only_sensors(floors, keep)
         # Ein Backup von einem anderen Home Assistant nennt Bereiche, die es hier nicht gibt: sie werden Zonen mit ihrem gespeicherten Namen
