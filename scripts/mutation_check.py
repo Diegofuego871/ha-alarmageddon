@@ -3121,7 +3121,7 @@ MUTATIONS = [
      "tests/test_review_2_39.py -k survive_a_mode_change"),
     ("Review LOG-72: ein endender Ton neben dem Alarm stellt den Lautsprecher zurück, auf dem der Alarmton spielt", "workflow.py",
      '        run["yield"] = True\n        self._stopping.append(run)\n        try:\n            await self._end_test()\n',
-     '        self._stopping.append(run)\n        try:\n            await self._end_test()\n', "tests/test_review_2_39.py -k never_silences_the_alarm"),
+     '        self._stopping.append(run)\n        try:\n            await self._end_test()\n', "tests/test_review_2_39.py -k slow_speaker_never_silences"),
     ("Review LOG-72: der Alarmton wartet nicht auf einen Lautsprecher, den ein endender Ton gerade noch zurückstellt", "workflow.py",
      '        run["yield"] = True\n        self._stopping.append(run)\n        try:\n            await self._end_test()\n',
      '        run["yield"] = True\n        try:\n            await self._end_test()\n', "tests/test_review_2_39.py -k never_silences_the_alarm"),

@@ -377,6 +377,26 @@ async def test_an_ending_tone_never_silences_the_alarm_on_the_same_speaker(hass:
     assert runner.running is None and not runner._stopping and not runner._handover["snapshot"]
 
 
+@pytest.mark.parametrize("wait", [False, True], ids=["nebenher", "abgewartet"])
+async def test_a_slow_speaker_never_silences_the_alarm_that_stopped_waiting_for_it(hass: HomeAssistant, monkeypatch, wait: bool) -> None:
+    """
+    Antwortet der Lautsprecher langsamer, als der Alarm auf ihn wartet (HANDOVER_TIMEOUT), lässt der endende Ton ihn dem Alarm, statt ihn danach
+    zurückzustellen. Hat das Zurückstellen schon begonnen, läuft es heute noch zu Ende (offen: LOG-81).
+    """
+    monkeypatch.setattr(workflow_module, "HANDOVER_TIMEOUT", 0.5 * ANSWER)
+    entry, _player = await _tone_ends(hass, "exit", tone={**TONE, "wait": wait})
+    await asyncio.sleep(0.2 * ANSWER)
+    hass.states.async_set(WINDOW, "on")
+    await asyncio.sleep(15 * ANSWER)
+    speaker = hass.states.get(PLAYER)
+    assert (state(hass), speaker.state, speaker.attributes["volume_level"]) == (AlarmControlPanelState.TRIGGERED, "playing", 0.9)
+    await hass.services.async_call("alarm_control_panel", "alarm_disarm", {"entity_id": ALARM}, blocking=True)
+    await asyncio.sleep(10 * ANSWER)
+    after = hass.states.get(PLAYER)
+    assert (after.state, after.attributes["volume_level"]) == ("off", 0.3)
+    assert not entry.runtime_data.workflow._stopping
+
+
 @pytest.mark.parametrize("group_wait", [False, True], ids=["Gruppe nebenher", "Gruppe abgewartet"])
 @pytest.mark.parametrize("step", [1.2, 3.2])
 async def test_an_ending_tone_in_a_group_never_silences_the_alarm_on_the_same_speaker(hass: HomeAssistant, step: float, group_wait: bool) -> None:
