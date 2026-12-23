@@ -329,6 +329,36 @@ def valid_event_notify(value: Any) -> dict[str, dict[str, Any]]:
     return out
 
 
+# Gerätearten, die homeassistant.turn_on und turn_off still überspringen, und ihr Dienst dafür. Entscheid des Nutzers (2026-12-23): "Einschalten" öffnet
+# Rollläden und Ventile und verriegelt Schlösser, "Ausschalten" schliesst sie und lässt Schlösser, wie sie sind (nie aus Versehen entriegeln)
+MIXED_SERVICES = {"cover": {"turn_on": "open_cover", "turn_off": "close_cover"}, "valve": {"turn_on": "open_valve", "turn_off": "close_valve"},
+                  "lock": {"turn_on": "lock"}}
+
+
+def split_mixed(step: dict[str, Any]) -> list[dict[str, Any]]:
+    """
+    Ein Schritt "Gerät schalten" mit verschiedenen Gerätearten (homeassistant.turn_on, turn_off) als Schritte, die jede Art wirklich schalten (2.40.0,
+    Review LOG-33). Jeder andere Schritt bleibt, wie er ist ("Umschalten" kennen Rollläden und Ventile selbst). Ein Schloss aus einem gemischten Schritt
+    wird nach einer Zeit nie zurückgeschaltet: das wäre Entriegeln.
+    """
+    domain, _, service = str(step.get("action", "")).partition(".")
+    targets = [t for t in step.get("target") or [] if isinstance(t, str)]
+    special = [t for t in targets if t.partition(".")[0] in MIXED_SERVICES]
+    if domain != "homeassistant" or service not in ("turn_on", "turn_off") or not special:
+        return [step]
+    out = []
+    if rest := [t for t in targets if t not in special]:
+        out.append({**step, "target": rest})
+    for kind, services in MIXED_SERVICES.items():
+        ids = [t for t in special if t.partition(".")[0] == kind]
+        if ids and service in services:
+            part = {**step, "action": f"{kind}.{services[service]}", "target": ids, "data": {}}
+            if kind == "lock":
+                part = {k: v for k, v in part.items() if k not in ("undo_after", "wait_undo")}
+            out.append(part)
+    return out
+
+
 def valid_step(value: Any, delay: bool = False) -> dict[str, Any]:
     """Ein Schritt. `delay`: Liste einer Verzögerung; nur dort bleibt die Angabe "so lange wie die Verzögerung" erhalten."""
     # Erst die Art als Text: eine Liste als Art warf beim Nachschlagen einen Serverfehler statt der Ablehnung (Review 2026-12-14, FILES-5)

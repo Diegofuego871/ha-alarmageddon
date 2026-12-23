@@ -18,7 +18,7 @@ const DEVICE = {
   valve: { on: "open_valve", off: "close_valve", toggle: "toggle" },
   lock: { on: "lock", off: "unlock" },
 };
-const MIXED = { on: "turn_on", off: "turn_off", toggle: "toggle" }; // gemischte Geräte: homeassistant.turn_on usw.
+const MIXED = { on: "turn_on", off: "turn_off", toggle: "toggle" }; // gemischte Geräte: homeassistant.turn_on usw.; der Server gibt jeder Art ihren Dienst (schemas.split_mixed)
 const ACTION_LABEL = {
   cover: { on: "actOpen", off: "actClose", toggle: "actToggle" },
   valve: { on: "actOpen", off: "actClose", toggle: "actToggle" },
@@ -1572,7 +1572,7 @@ export class ActionsUi {
       ? `<div class="ag-actions">${actions.map((a) => `<button class="ag-act ${f.action === a ? "on" : ""}" data-wf="action" data-value="${a}" aria-pressed="${f.action === a}">${ic(ACTION_ICON[a], 18)}${esc(this._t(cap(single || "", a)))}</button>`).join("")}</div>`
       : `<div class="ag-t2 ag-small">${txt(this._t("fldChooseFirst"))}</div>`;
     let options = "";
-    if (f.action === "on" && domains.length > 1) options = `<div class="ag-t2 ag-small">${txt(this._t("optsMixed"))}</div>`;
+    const mixed = f.action !== "toggle" && domains.length > 1 ? `<div class="ag-t2 ag-small">${txt(this._t("optsMixed"))}</div>` : "";
     if (f.action === "on" && single) {
       options = deviceOptions(this.states, f.targets).map((sp) => {
         const on = !!f.optsOn[sp.key];
@@ -1587,7 +1587,7 @@ export class ActionsUi {
       }).join("");
     }
     return this._field("fldDevices", this._combo(Object.keys(DEVICE), f, "fldSearchDevice"))
-      + this._field("fldAction", picker)
+      + this._field("fldAction", picker + mixed)
       + (options ? this._field("optsTitle", options) : "")
       + this._restoreRow(f);
   }

@@ -436,3 +436,16 @@ async def test_a_missing_member_of_a_recipient_group_gets_the_message_later(hass
     await advance(hass, freezer, 2)
     await advance(hass, freezer, 60)
     assert len(first) == 1 and len(second) == 1
+
+
+async def test_waiting_until_switched_back_finds_the_undo_of_the_devices_that_were_ready(hass: HomeAssistant) -> None:
+    """Fehlte beim Start ein Gerät des Schritts, nennt der vorgemerkte Gegendienst nur die übrigen; nach einem Neuladen wartet der Schritt trotzdem auf ihn."""
+    entry = await setup_alarm(hass)
+    workflow = entry.runtime_data.workflow
+    other = {"domain": "switch", "service": "turn_off", "target": ["switch.c"], "at": 0}
+    partly = {"domain": "switch", "service": "turn_off", "target": ["switch.a"], "at": 0}
+    workflow._run = {"undo": [other, partly]}
+    assert workflow._find_undo("switch", "turn_on", {"entity_id": ["switch.a", "switch.b"]}) is partly
+    assert workflow._find_undo("switch", "turn_on", {"entity_id": ["switch.b"]}) is None
+    assert workflow._find_undo("switch", "turn_off", {"entity_id": ["switch.a", "switch.b"]}) is None
+    workflow._run = None

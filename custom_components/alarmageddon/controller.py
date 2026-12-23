@@ -225,7 +225,7 @@ class AlarmController:
         self._gone: dict[str, str] = {}
         self._return_checks: dict[str, CALLBACK_TYPE] = {}
         # Sensoren der Zone, die während der Ausgangsverzögerung ausfielen (1.89.0, Entscheid des Nutzers 2026-11-25): sie zählen, als wäre die
-        # Anlage schon scharf gewesen, und werden gemeldet, sobald sie scharf ist (_offline_after_arming)
+        # Anlage schon scharf gewesen, und werden gemeldet, sobald sie scharf ist (_offline_after_arming); ebenso Ausfälle während eines Alarms (LOG-07)
         self._arming_gone: set[str] = set()
         # Sensoren, deren Ausfall im scharfen Zustand gemeldet wurde ("sensor_offline"), mit dem Beginn des Ausfalls (2.17.0, Wunsch des Nutzers
         # 2026-12-14): kommt einer zurück, steht "wieder erreichbar" mit der Dauer im Protokoll (_note_back). Nur Anzeige, nie ein Alarm.
@@ -744,9 +744,11 @@ class AlarmController:
         if (self.state != AlarmControlPanelState.TRIGGERED or self.armed_at is None) and not self._restoring:
             self.armed_at = dt_util.utcnow()
             self.armed_by = self.changed_by
+        from_alarm = self.state == AlarmControlPanelState.TRIGGERED
         self._set(ARMED_STATE[self.mode])
         if from_arming:
             self._open_after_arming()
+        if from_arming or from_alarm:
             self._offline_after_arming()
 
     @callback
@@ -769,7 +771,7 @@ class AlarmController:
         Ende der Ausgangsverzögerung (1.89.0, Entscheid des Nutzers 2026-11-25): ein Sensor der Zone, der während der Verzögerung ausfiel und noch
         nicht zurück ist, gilt wie ein Ausfall im scharfen Zustand: Meldung "Sensor im scharfen Zustand nicht erreichbar" und mit "Bei Ausfall
         Alarm" ein Alarm. Bis 1.88.0 wurde die Anlage still scharf, ohne Meldung und ohne Eintrag. Alle Sensoren werden gemeldet, ausgelöst wird
-        einmal, mit dem ersten.
+        einmal, mit dem ersten. Ebenso nach dem Quittieren eines Alarms für einen Sensor, der während des Alarms ausfiel (2.40.0, Review LOG-07).
         """
         gone, self._arming_gone = self._arming_gone, set()
         if self.mode is None:
@@ -878,6 +880,12 @@ class AlarmController:
             self._on_arming_change(entity, went_on, went_off)
             return
 
+        if went_away and self.state == AlarmControlPanelState.TRIGGERED and self.mode and entity in self.zone(self.mode) and entity not in self.bypassed:
+            # Ausfall während des Alarms (2.40.0, Review LOG-07): jetzt geht der Alarm vor. Wird er quittiert, bleibt die Anlage scharf, und der Ausfall zählt
+            # dann wie einer aus der Ausgangsverzögerung (_offline_after_arming); bis 2.39.x blieb er ohne Spur, ein blinder Fleck
+            self._arming_gone.add(entity)
+            return
+
         if self.state not in WATCHING or self.mode is None:
             return
         if entity not in self.zone(self.mode) or entity in self.bypassed:
@@ -959,9 +967,10 @@ class AlarmController:
     def _arming_watch(self, entity: str) -> str | None:
         """
         Während der Ausgangsverzögerung (1.89.0): ein Sensor der Zone des kommenden Modus zählt beim Ausfall, als wäre die Anlage schon scharf.
-        Kommt er offen zurück, nachdem sie scharf ist, ist das nach RETURN_CONFIRM ein Öffnen (bis 1.88.0 nur ein Eintrag im Protokoll).
+        Kommt er offen zurück, nachdem sie scharf ist, ist das nach RETURN_CONFIRM ein Öffnen (bis 1.88.0 nur ein Eintrag im Protokoll). Ebenso während
+        eines Alarms (2.40.0, Review LOG-07): nach dem Quittieren bleibt die Anlage scharf.
         """
-        if self.state == AlarmControlPanelState.ARMING and self.mode and entity in self.zone(self.mode) and entity not in self.bypassed:
+        if self.state in (AlarmControlPanelState.ARMING, AlarmControlPanelState.TRIGGERED) and self.mode and entity in self.zone(self.mode) and entity not in self.bypassed:
             return "zone"
         return None
 
@@ -1047,7 +1056,7 @@ class AlarmController:
         for entity, value in (item.get("offline_since") or {}).items():
             if entity in watched and isinstance(value, str) and (at := dt_util.parse_datetime(value)) is not None:
                 self._offline_since.setdefault(entity, at)
-        if self.state == AlarmControlPanelState.ARMING:
+        if self.state in (AlarmControlPanelState.ARMING, AlarmControlPanelState.TRIGGERED):
             self._arming_gone |= {e for e in item.get("arming_gone") or [] if e in watched}
         for entity, value in (item.get("last_valid") or {}).items():
             if entity in watched and entity not in self._last_valid:

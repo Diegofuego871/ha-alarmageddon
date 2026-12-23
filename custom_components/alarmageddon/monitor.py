@@ -52,6 +52,7 @@ from .controller import AlarmController
 from .devices import notify_name
 from .notify import TEXTS, async_send, build_payload, language, text
 from .routines import INVALID, LEAF_STATES, combine, state_name, time_met, tree_leaves
+from .schemas import split_mixed
 from .workflow import SERVICE_TIMEOUT
 
 _LOGGER = logging.getLogger(__name__)
@@ -602,6 +603,11 @@ class MonitorEngine:
             if touches_siren(step):
                 # Ältere Regeln (bis 2.17.x) und Backups dürfen einen solchen Schritt noch tragen: er läuft nie, die übrigen Schritte laufen weiter
                 _LOGGER.warning("%s: rule %s: a step that switches a siren is skipped (the monitoring never switches a siren)", self.entry.title, rule.get("id"))
+                return
+            parts = split_mixed(step)
+            if parts != [step]:
+                # Verschiedene Gerätearten (2.40.0, LOG-33): jede mit ihrem Dienst, nebeneinander, keine hält die andere auf
+                await asyncio.gather(*(self._step(rule, part, kind, since, entity, test) for part in parts))
                 return
             domain, _, service = str(step.get("action", "")).partition(".")
             data = dict(step.get("data") or {})

@@ -8,21 +8,28 @@ Zusagen, die hier gesichert sind:
 - LOG-74: Ein Alarm ohne eigene Aktionen lässt weder das Gerät eines Tests noch ein vorgemerktes "Rückgängig" liegen.
 - LOG-81, LOG-77: Übernimmt der Alarm einen langsamen Lautsprecher mitten im Zurückstellen, richtet das alte Ende keinen weiteren Aufruf an ihn; ein Neuladen
   wartet kurz auf ein Ende, das noch läuft.
+- LOG-06: Eine Lampe in einer Farbe leuchtet nach dem Alarm wieder in dieser Farbe.
+- LOG-07: Fällt ein Sensor während des Alarms aus, meldet ihn die Anlage nach dem Quittieren wie einen Ausfall im scharfen Zustand; kommt er offen zurück, ist
+  das ein Öffnen.
 """
 
 from __future__ import annotations
 
 import asyncio
+import json
 from typing import Any
 
 import pytest
 from homeassistant.components.alarm_control_panel import AlarmControlPanelState
+from homeassistant.components.light import LIGHT_TURN_ON_SCHEMA
 from homeassistant.core import HomeAssistant, ServiceCall
+from homeassistant.helpers import config_validation as cv
+from pytest_homeassistant_custom_component.common import async_mock_service
 
 from custom_components.alarmageddon import workflow as workflow_module
 
-from .conftest import ALARM, WINDOW, setup_alarm
-from .test_alarm import state
+from .conftest import ALARM, MOTION, WINDOW, setup_alarm
+from .test_alarm import advance, state
 from .test_review_1_87 import PLAYER, SIREN, _real_player, _real_switch
 from .test_review_2_39 import ALARM_TONE, ANSWER, STEP, TONE, UNDO, _tone_ends
 
@@ -258,3 +265,116 @@ async def test_a_hanging_speaker_delays_the_alarm_tone_only_once(hass: HomeAssis
     assert [c.data["volume_level"] for c in player["volume_set"]] == [0.2, 0.9] and len(player["play_media"]) == 2
     monkeypatch.setattr(workflow_module, "SERVICE_TIMEOUT", ANSWER)
     await entry.runtime_data.workflow.async_stop()
+
+
+# ----- LOG-06: eine Lampe in einer Farbe -----
+
+COLOURS = {
+    "hs": {"hs_color": (240.0, 80.0)}, "xy": {"xy_color": (0.2, 0.3)}, "rgb": {"rgb_color": (10, 20, 200)}, "rgbw": {"rgbw_color": (10, 20, 200, 5)},
+    "rgbww": {"rgbww_color": (10, 20, 200, 5, 6)}, "color_temp": {"color_temp_kelvin": 3000}, "white": {"white": 120}, "brightness": {}, "onoff": {},
+}
+
+
+@pytest.mark.parametrize("mode", list(COLOURS))
+async def test_a_light_returns_to_its_colour(hass: HomeAssistant, hass_storage, mode: str) -> None:
+    """Wie Home Assistant den Zustand führt: im Farbmodus steht color_temp_kelvin auf None, und alle drei Umrechnungen der Farbe stehen dabei."""
+    lamp, on = "light.stube", async_mock_service(hass, "light", "turn_on")
+    given = {"hs_color": (1.0, 1.0), "xy_color": (0.1, 0.1), "rgb_color": (1, 1, 1), **COLOURS[mode]} if mode in ("hs", "xy", "rgb", "rgbw", "rgbww") else COLOURS[mode]
+    given = {k: v for k, v in given.items() if k != "white"}
+    bright = {} if mode == "onoff" else {"brightness": 120}
+    hass.states.async_set(lamp, "on", {"color_mode": mode, "color_temp_kelvin": None, **bright, **given})
+    red = {"type": "action", "action": "light.turn_on", "target": [lamp], "data": {"rgb_color": [255, 0, 0]}, "restore": True}
+    entry = await setup_alarm(hass, exit_delay_away=0, workflows={"away": [red]})
+    await _arm(hass)
+    hass.states.async_set(WINDOW, "on")
+    await hass.async_block_till_done()
+    # Der gespeicherte Stand übersteht die Ablage (Listen statt Tupel)
+    entry.runtime_data.workflow._run["snapshot"] = json.loads(json.dumps(entry.runtime_data.workflow._run["snapshot"]))
+    on.clear()
+    await _disarm(hass, 0)
+    await hass.async_block_till_done()
+    assert len(on) == 1
+    data = {k: v for k, v in on[0].data.items() if k != "entity_id"}
+    wanted = COLOURS[mode] if mode == "white" else {**bright, **COLOURS[mode]}
+    assert {k: tuple(v) if isinstance(v, (list, tuple)) else v for k, v in data.items()} == wanted
+    cv.make_entity_service_schema(LIGHT_TURN_ON_SCHEMA)(dict(on[0].data))  # Home Assistant nimmt den Aufruf an
+
+
+async def test_a_state_saved_by_an_older_version_is_still_restored(hass: HomeAssistant) -> None:
+    """Ein Stand von vor 2.40.0 trägt None: der Wert entfällt, der Rest gilt."""
+    on = async_mock_service(hass, "light", "turn_on")
+    level = async_mock_service(hass, "media_player", "volume_set")
+    async_mock_service(hass, "media_player", "media_stop")
+    entry = await setup_alarm(hass)
+    await entry.runtime_data.workflow._restore({"snapshot": {
+        "light.stube": {"state": "on", "attributes": {"brightness": 120, "color_temp_kelvin": None}},
+        PLAYER: {"state": "idle", "attributes": {"volume_level": None}}}})
+    assert dict(on[0].data) == {"entity_id": "light.stube", "brightness": 120} and not level
+
+
+# ----- LOG-07: ein Sensor fällt während des Alarms aus -----
+
+
+async def _alarm_then_offline(hass: HomeAssistant, **options: Any) -> tuple[Any, list[tuple[str, dict[str, Any]]]]:
+    """Alarm durch die Bewegung im Modus Abwesend; das geschlossene Fenster fällt währenddessen aus."""
+    entry = await setup_alarm(hass, exit_delay_away=0, **options)
+    events: list[tuple[str, dict[str, Any]]] = []
+    entry.runtime_data.controller.add_event_listener(lambda kind, data: events.append((kind, data)))
+    await _arm(hass)
+    hass.states.async_set(MOTION, "on")
+    await hass.async_block_till_done()
+    assert state(hass) == AlarmControlPanelState.TRIGGERED
+    hass.states.async_set(WINDOW, "unavailable")
+    await hass.async_block_till_done()
+    return entry, events
+
+
+async def _acknowledge(hass: HomeAssistant) -> None:
+    await hass.services.async_call("alarmageddon", "acknowledge", {"entity_id": ALARM}, blocking=True)
+    await hass.async_block_till_done()
+
+
+def _offline(events: list[tuple[str, dict[str, Any]]]) -> list[str]:
+    return [data["sensor"] for kind, data in events if kind == "sensor_offline"]
+
+
+@pytest.mark.parametrize("reload", [False, True], ids=["ohne", "Neuladen dazwischen"])
+async def test_a_sensor_that_failed_during_the_alarm_is_reported_after_acknowledging(hass: HomeAssistant, freezer, reload: bool) -> None:
+    entry, events = await _alarm_then_offline(hass)
+    assert _offline(events) == [], "während des Alarms keine weitere Meldung"
+    if reload:
+        assert await hass.config_entries.async_reload(entry.entry_id)
+        await hass.async_block_till_done()
+        entry.runtime_data.controller.add_event_listener(lambda kind, data: events.append((kind, data)))
+    await _acknowledge(hass)
+    assert state(hass) == AlarmControlPanelState.ARMED_AWAY and _offline(events) == [WINDOW]
+    hass.states.async_set(WINDOW, "on")
+    await hass.async_block_till_done()
+    await advance(hass, freezer, 30)
+    assert state(hass) == AlarmControlPanelState.TRIGGERED, "zu, ausgefallen, offen zurück ist ein Öffnen"
+
+
+async def test_with_the_offline_option_acknowledging_alarms_again(hass: HomeAssistant) -> None:
+    entry, events = await _alarm_then_offline(hass, sensor_options={WINDOW: {"offline_alarm": True}})
+    await _acknowledge(hass)
+    assert state(hass) == AlarmControlPanelState.TRIGGERED and entry.runtime_data.controller.triggered_by == WINDOW
+    await _acknowledge(hass)
+    assert state(hass) == AlarmControlPanelState.ARMED_AWAY and _offline(events) == [WINDOW], "derselbe Ausfall löst nur einmal aus"
+
+
+async def test_a_sensor_that_is_back_before_acknowledging_is_not_reported(hass: HomeAssistant, freezer) -> None:
+    _entry, events = await _alarm_then_offline(hass, sensor_options={WINDOW: {"offline_alarm": True}})
+    hass.states.async_set(WINDOW, "off")
+    await hass.async_block_till_done()
+    await _acknowledge(hass)
+    await advance(hass, freezer, 30)
+    assert state(hass) == AlarmControlPanelState.ARMED_AWAY and _offline(events) == []
+
+
+async def test_a_failure_during_the_alarm_is_forgotten_after_disarming(hass: HomeAssistant) -> None:
+    _entry, events = await _alarm_then_offline(hass, sensor_options={WINDOW: {"offline_alarm": True}})
+    await _disarm(hass, 0)
+    hass.states.async_set(MOTION, "off")
+    await _arm(hass)
+    await hass.async_block_till_done()
+    assert state(hass) == AlarmControlPanelState.ARMED_AWAY and _offline(events) == []

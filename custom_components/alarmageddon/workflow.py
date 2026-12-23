@@ -55,6 +55,7 @@ from .const import (
     WORKFLOW_STORE_KEY,
 )
 from .controller import ARMED_STATE, AlarmController, _as_time
+from .schemas import split_mixed
 from . import selftest
 from .sound_loop import LOOP_MAX_SECONDS, loop_url
 from .startup import STARTUP_POLL, async_get_startup, is_there
@@ -90,6 +91,8 @@ UNDO_STATE = {"turn_on": "on", "turn_off": "off", "open_cover": "open", "close_c
 TOGGLED = {"on": "off", "off": "on", "open": "closed", "closed": "open"}
 # Was vom Zustand eines Geräts für die Wiederherstellung zählt
 KEEP_ATTRS = ("brightness", "color_temp_kelvin", "current_position", "volume_level", "is_volume_muted", "source")
+# Farbe einer Lampe je Farbmodus: nur die ihres Modus zählt, die übrigen sind Umrechnungen von Home Assistant (2.40.0, Review LOG-06)
+COLOR_ATTRS = {"hs": "hs_color", "xy": "xy_color", "rgb": "rgb_color", "rgbw": "rgbw_color", "rgbww": "rgbww_color"}
 
 
 def step_budget(step: dict[str, Any]) -> float:
@@ -1570,7 +1573,16 @@ class WorkflowRunner:
         elif kind == "healthcheck":
             self._healthcheck(step, test)
         elif kind == "action":
-            await self._action(step, test, resumable)
+            parts = split_mixed(step)
+            if parts == [step]:
+                await self._action(step, test, resumable)
+            else:
+                # Verschiedene Gerätearten (2.40.0, Review LOG-33): jede mit ihrem Dienst, nebeneinander. Eine Art, die hängt oder scheitert, hält die
+                # übrigen nie auf; der Schritt gilt danach als gescheitert wie bisher
+                results = await asyncio.gather(*(self._action(part, test, resumable) for part in parts), return_exceptions=True)
+                for error in results:
+                    if isinstance(error, BaseException):
+                        raise error
         elif kind == "sound":
             await self._play(step, resumable)
         elif kind == "chime" and step.get("delay"):
@@ -1651,7 +1663,12 @@ class WorkflowRunner:
         targets = data.get("entity_id")
         wanted = {"domain": domain, "service": UNDO_SERVICES.get(service),
                   "target": list(targets) if isinstance(targets, (list, tuple)) else [targets]}
-        return next((e for e in (self._run or {}).get("undo") or [] if self._same_undo(e, wanted)), None)
+        entries = (self._run or {}).get("undo") or []
+        exact = next((e for e in entries if self._same_undo(e, wanted)), None)
+        if exact is not None:
+            return exact
+        # Fehlte beim Start ein Teil der Geräte, nennt der Eintrag nur die übrigen (_absent): auch auf ihn wartet der Schritt (2.40.0)
+        return next((e for e in entries if e.get("target") and self._same_undo({**e, "target": wanted["target"]}, wanted) and set(e["target"]) <= set(wanted["target"])), None)
 
     async def _await_undo(self, entry: dict[str, Any] | None) -> None:
         """
@@ -2711,7 +2728,15 @@ class WorkflowRunner:
         out = {}
         for entity_id in entities:
             if state := self.hass.states.get(entity_id):
-                out[entity_id] = {"state": state.state, "attributes": {k: state.attributes[k] for k in KEEP_ATTRS if k in state.attributes}}
+                # Ohne Wert (None) nicht merken: eine Lampe in einer Farbe führt color_temp_kelvin so, und light.turn_on lehnte den Aufruf damit ab
+                kept = {k: state.attributes[k] for k in KEEP_ATTRS if state.attributes.get(k) is not None}
+                if entity_id.startswith("light."):
+                    mode = str(state.attributes.get("color_mode"))
+                    if mode == "white" and "brightness" in kept:
+                        kept = {"white": kept["brightness"]}
+                    elif (colour := state.attributes.get(COLOR_ATTRS.get(mode, ""))) is not None:
+                        kept = {**{k: v for k, v in kept.items() if k != "color_temp_kelvin"}, COLOR_ATTRS[mode]: list(colour)}
+                out[entity_id] = {"state": state.state, "attributes": kept}
         return out
 
     async def _sonos_snapshot(self, entities: list[str]) -> list[str]:
@@ -2819,7 +2844,7 @@ class WorkflowRunner:
         (`owner` gibt es ab), folgt kein weiterer; ein langsamer Lautsprecher wurde sonst mitten im Alarm leise gestellt und ausgeschaltet.
         """
         domain = entity_id.split(".")[0]
-        state, attrs = saved.get("state"), saved.get("attributes", {})
+        state, attrs = saved.get("state"), {k: v for k, v in (saved.get("attributes") or {}).items() if v is not None}  # None: Stand von vor 2.40.0
         data = {"entity_id": entity_id}
 
         async def call(call_domain: str, service: str, call_data: dict[str, Any]) -> None:
@@ -2851,7 +2876,7 @@ class WorkflowRunner:
                 await call("cover", "open_cover" if state == "open" else "close_cover", data)
         elif domain == "light":
             if state == "on":
-                extra = {k: attrs[k] for k in ("brightness", "color_temp_kelvin") if k in attrs}
+                extra = {k: attrs[k] for k in ("brightness", "color_temp_kelvin", "white", *COLOR_ATTRS.values()) if k in attrs}
                 await call("light", "turn_on", {**data, **extra})
             elif state == "off":
                 await call("light", "turn_off", data)
