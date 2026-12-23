@@ -13,6 +13,7 @@ Fixes from a complete review of the code. Operation, texts, entities, services a
 
 ### Fixed
 
+- **A switched-off mode keeps its sensors:** if you switched off a mode (such as "Night") and then saved the sensors, its sensor list was emptied; switched on again, it could be armed but monitored nothing. Lists that are already empty do not come back: if you have switched a mode off and on again, please check its sensors. In addition, the sensors could no longer be saved if one with an entry delay was only in the switched-off mode.
 - **Alarm sound on a speaker that is just ending another tone:** if the alarm triggered exactly while an exit tone or an arming tone ended, the old tone could switch off the shared speaker or turn it down in the middle of the alarm. The alarm sound now keeps its speaker and its volume, also if the flow waits for the old tone ("Until the sound ends") and when another device answers slowly. After disarming, the speaker is back as it was before the tone.
 - **Alarm message to a recipient group:** it was lost if the alarm began while the system was reloading or Home Assistant was starting, or if another system was being removed at the same time.
 - **Test and real alarm at once:** the end of a test no longer switches off the siren of an alarm that begins at that moment.

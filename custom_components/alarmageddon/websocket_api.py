@@ -495,6 +495,9 @@ async def ws_data(hass: HomeAssistant, connection, msg: dict[str, Any]) -> None:
                 "instance": ctl.instance,
                 "modes": list(ctl.modes),
                 "zones": zones,
+                # Zonen abgeschalteter Modi (Review LOG-31), nur damit das Panel sie unverändert mitspeichert: ohne sie sendete es diese Modi leer,
+                # und ein wieder eingeschalteter Modus überwachte nichts mehr. Nie in "zones": sie überwachen gerade nichts.
+                "zones_off": {mode: list(entry.options.get(f"{CONF_ZONE_PREFIX}{mode}") or []) for mode in MODES if mode not in ctl.modes},
                 "entry_sensors": sorted(ctl.entry_sensors),
                 "sensors": list(entry.options.get(CONF_SENSORS) or []),
                 # Messwert-Sensoren der Überwachung (1.48.0): eigene Liste, der Alarm sieht sie nie
@@ -641,9 +644,8 @@ async def ws_save_zones(hass: HomeAssistant, connection, msg: dict[str, Any]) ->
     """Zonen und Eingangssensoren speichern. Dieselben Schlüssel wie der Optionsdialog."""
     if (entry := _entry(hass, connection, msg)) is None:
         return
-    ctl = entry.runtime_data.controller
     # Ein Modus, der in der Anfrage fehlt, behält seine Zone (1.63.0, wie die Abläufe in save_workflows); bis 1.62.0 wurde sie geleert.
-    # Das Panel sendet immer alle Modi.
+    # Das Panel sendet immer alle Modi, die abgeschalteten mit dem Stand aus "zones_off" (Review LOG-31).
     zones = {mode: list(dict.fromkeys(msg["zones"][mode] if mode in msg["zones"] else entry.options.get(f"{CONF_ZONE_PREFIX}{mode}") or [])) for mode in MODES}
     every = {e for members in zones.values() for e in members} | set(msg["entry_sensors"])
     if any(not e.startswith("binary_sensor.") for e in every):
@@ -656,9 +658,10 @@ async def ws_save_zones(hass: HomeAssistant, connection, msg: dict[str, Any]) ->
     if not _entity_ids_ok(named):
         connection.send_error(msg["id"], "invalid_entity", "Not an entity ID")
         return
-    active = {e for mode in ctl.modes for e in zones[mode]}
-    if set(msg["entry_sensors"]) - active:
-        connection.send_error(msg["id"], "entry_not_in_zone", "Every entry sensor must be in an active zone")
+    # Auch die Zone eines abgeschalteten Modus zählt (Review LOG-31): er behält seine Sensoren samt Eingangsverzögerung. Bis 2.39.0 liess sich nach dem
+    # Abschalten nichts mehr speichern, solange ein Eingangssensor nur in diesem Modus stand.
+    if set(msg["entry_sensors"]) - {e for members in zones.values() for e in members}:
+        connection.send_error(msg["id"], "entry_not_in_zone", "Every entry sensor must be in a zone")
         return
     options = dict(entry.options)
     for mode in MODES:

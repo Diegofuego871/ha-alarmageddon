@@ -316,6 +316,26 @@ async def test_several_systems_load_together_at_startup(hass: HomeAssistant) -> 
     assert _panel_registered(hass)
 
 
+async def test_a_switched_off_mode_keeps_its_zone_when_the_sensors_are_saved(hass: HomeAssistant, hass_ws_client) -> None:
+    """
+    Review LOG-31: das Panel bekommt die Zonen der abgeschalteten Modi (zones_off) und speichert sie mit. Bis 2.39.0 kannte es sie nicht, sendete sie
+    leer, und der Modus überwachte nach dem Einschalten nichts mehr. Ein Eingangssensor, der nur in einem abgeschalteten Modus steht, hindert das
+    Speichern nicht und behält seine Eingangsverzögerung.
+    """
+    entry = await setup_alarm(hass, night_enabled=False, zone_night=[FRONT_DOOR, WINDOW], zone_home=[WINDOW], zone_away=[WINDOW, MOTION], entry_sensors=[FRONT_DOOR])
+    system = (await _ws(hass, hass_ws_client, type="alarmageddon/data"))["result"]["systems"][0]
+    assert set(system["zones"]) == {"home", "away"} and system["zones_off"] == {"night": [FRONT_DOOR, WINDOW]}
+    # Wie das Panel: alle Modi, aus zones und zones_off
+    zones = {**system["zones"], **system["zones_off"], "home": []}
+    result = await _ws(hass, hass_ws_client, type="alarmageddon/save_zones", entry_id=entry.entry_id, zones=zones, entry_sensors=system["entry_sensors"])
+    assert result["success"], result
+    await hass.async_block_till_done()
+    assert (entry.options["zone_home"], entry.options["zone_night"], entry.options["entry_sensors"]) == ([], [FRONT_DOOR, WINDOW], [FRONT_DOOR])
+    # In keiner Zone: weiter abgelehnt
+    result = await _ws(hass, hass_ws_client, type="alarmageddon/save_zones", entry_id=entry.entry_id, zones={**zones, "night": []}, entry_sensors=[FRONT_DOOR])
+    assert not result["success"] and result["error"]["code"] == "entry_not_in_zone"
+
+
 async def test_save_zones_keeps_the_zone_of_a_mode_missing_in_the_request(hass: HomeAssistant, hass_ws_client) -> None:
     """
     Code-Review 1.63.0: Ein Modus, der in der Anfrage fehlt, behält seine Zone (wie fehlende Auslöser in save_workflows). Bis 1.62.0 wurde sie

@@ -9,6 +9,10 @@ Ausgelagert aus `CLAUDE.md` (Review 2026-12-14, DOCS-1), Wortlaut unverändert. 
   zählt der stärkste Empfänger, der bisherige bleibt bis `BLE_KEEP_DB` dB Unterschied (kein Hin und Her); ungültige Werte (0 dBm) und veraltete Empfänger
   zählen nie. Interne Schnittstellen von HA und ZHA sind mit `try` gelesen: fehlt etwas, bleibt der Wert leer, nie ein Fehler in der Liste. Ausgefallene
   Geräte werden nicht aufgezeichnet. Thread (seit 1.42.0): stärkster Nachbar der Matter-Nachbartabelle, nicht erreichbares Gerät ohne Wert. **Ein Gerät ohne Wert oder mit einer werfenden Schnittstelle hält nie die Übersicht auf** (Vorfall im Device Panel, Issue 6, 2026-11-25: ein Vergleich mit `None` liess die Aktualisierung aller Sensoren scheitern; wir vergleichen Empfangswerte nirgends mit Grenzen, jeder Wert wird vorher auf `None` geprüft, das Panel rechnet mit `?? NaN`). Tests in `tests/test_reception.py` (`-k one_device_without`, `-k failing_zha`), Zeilen in `scripts/mutation_check.py`.
+- Abgeschaltete Modi behalten ihre Zone (seit 2.39.1, Review LOG-31, Entscheid des Nutzers 2026-12-23): `data` nennt in `zones` nur die eingeschalteten Modi, die übrigen in
+  `zones_off`; der Entwurf der Sensoren (`sensors.ensureDraft`) nimmt beide und sendet immer alle Modi mit ihrem echten Stand. Was `zones` liest, um etwas zu zeigen oder zu zählen, nimmt nie
+  `zones_off`. Ein entfernter Sensor verschwindet auch aus dem abgeschalteten Modus; ein Eingangssensor darf nur in einem solchen Modus stehen. Test `test_websocket.py -k switched_off_mode`,
+  Suite `modezones-e2e.mjs`.
 - Sensoransicht (seit 1.60.0): ein Messwert hat Werteverlauf, Batterie und Empfang, ein Binärsensor Verlauf, Batterie und Empfang
   (`ws_sensor_history`; bis 1.59.0 waren Batterie und Empfang für Messwerte abgelehnt). Test `test_measure_history.py -k battery_and_signal`.
   **"Seit" der Kachel "Verlauf" (seit 1.66.2, Wunsch des Nutzers 2026-11-19):** nie `last_changed` von Home Assistant (springt bei jedem

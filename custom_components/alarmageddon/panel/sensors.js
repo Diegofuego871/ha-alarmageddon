@@ -58,7 +58,8 @@ export class SensorsUi {
     if (!this.draft || this.draft.entry !== s.entry_id) {
       this.draft = {
         entry: s.entry_id,
-        zones: Object.fromEntries(ALL_MODES.map((m) => [m, new Set(s.zones?.[m] || [])])),
+        // Abgeschaltete Modi mit ihrem gespeicherten Stand (zones_off): sie gehen beim Speichern unverändert mit (Review LOG-31)
+        zones: Object.fromEntries(ALL_MODES.map((m) => [m, new Set(s.zones?.[m] || s.zones_off?.[m] || [])])),
         entrySensors: new Set(s.entry_sensors || []),
         // Liste der Konfiguration: Auswahl des Nutzers plus alles, was schon in einer Zone steht oder eigene Werte hat
         sensors: new Set(this.baseSensors(s)),
@@ -634,14 +635,19 @@ export class SensorsUi {
     const d = this.draft;
     if (!s || !d || this.saving) return;
     // Bisherige Reihenfolge behalten, neue Sensoren hinten anfügen
-    const order = (m) => [...(s.zones?.[m] || []).filter((id) => d.zones[m].has(id)), ...[...d.zones[m]].filter((id) => !(s.zones?.[m] || []).includes(id)).sort()];
+    const order = (m) => {
+      const base = s.zones?.[m] || s.zones_off?.[m] || [];
+      return [...base.filter((id) => d.zones[m].has(id)), ...[...d.zones[m]].filter((id) => !base.includes(id)).sort()];
+    };
     const zones = Object.fromEntries(ALL_MODES.map((m) => [m, order(m)]));
     this.saving = true;
     this.renderFoot();
     try {
       const saved = await h._hass.callWS({ type: "alarmageddon/save_zones", entry_id: s.entry_id, zones, entry_sensors: [...d.entrySensors].sort(), sensor_options: d.opts, sensors: [...d.sensors].sort(), monitor_sensors: [...d.monitorSensors].sort(), locks: [...d.locks].sort(), per_mode_sensors: d.perMode, sensor_modes: d.modeOpts });
       // Sofort als gespeichert zeigen; die Anlage lädt neu, die Daten kommen gleich nach
-      s.zones = zones;
+      const active = this.modes(s);
+      s.zones = Object.fromEntries(active.map((m) => [m, zones[m]]));
+      s.zones_off = Object.fromEntries(ALL_MODES.filter((m) => !active.includes(m)).map((m) => [m, zones[m]]));
       s.entry_sensors = [...d.entrySensors].sort();
       s.sensor_options = JSON.parse(JSON.stringify(d.opts));
       s.per_mode_sensors = d.perMode;

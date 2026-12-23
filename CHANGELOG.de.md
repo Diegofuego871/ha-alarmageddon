@@ -13,6 +13,7 @@ Korrekturen aus einem vollständigen Review des Codes. Bedienung, Texte, Entitä
 
 ### Behoben
 
+- **Ein abgeschalteter Modus behält seine Sensoren:** schaltete man einen Modus (etwa "Nacht") ab und speicherte danach die Sensoren, wurde seine Sensorliste geleert; wieder eingeschaltet, liess er sich scharf schalten, überwachte aber nichts. Bereits geleerte Listen kommen nicht zurück: wer einen Modus ab- und wieder eingeschaltet hat, prüft bitte dessen Sensoren. Ausserdem liessen sich die Sensoren nicht mehr speichern, wenn einer mit Eingangsverzögerung nur im abgeschalteten Modus stand.
 - **Alarmton auf einem Lautsprecher, der gerade einen anderen Ton beendet:** löste der Alarm genau dann aus, wenn ein Ausgangston oder ein Aktivierungston endete, konnte der alte Ton den gemeinsamen Lautsprecher mitten im Alarm ausschalten oder leise stellen. Der Alarmton behält jetzt Lautsprecher und Lautstärke, auch wenn der Ablauf auf den alten Ton wartet ("Bis der Ton endet") und wenn ein anderes Gerät langsam antwortet. Nach dem Deaktivieren steht der Lautsprecher wieder wie vor dem Ton.
 - **Alarmmeldung an eine Empfängergruppe:** sie ging verloren, wenn der Alarm begann, während die Anlage neu geladen wurde oder Home Assistant startete, oder wenn gleichzeitig eine andere Anlage entfernt wurde.
 - **Test und echter Alarm zugleich:** das Ende eines Tests schaltet die Sirene eines Alarms, der in diesem Augenblick beginnt, nicht mehr aus.

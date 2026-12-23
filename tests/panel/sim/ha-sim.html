@@ -615,7 +615,7 @@
     if (msg.type === "alarmageddon/data" || msg.type === "alarmageddon/sensor_candidates") {
       // Wie der Server (seit 1.60.0): "data" nennt nur die Sensoren der Anlagen (Zonen, Liste, eigene Werte, Überwachung), die Kandidaten
       // des ganzen Hauses kommen erst mit "sensor_candidates" (Fenster "Sensoren hinzufügen")
-      const chosen = new Set(window.__systems.flatMap((sys) => [...Object.values(sys.zones || {}).flat(), ...(sys.sensors || []), ...(sys.monitor_sensors || []), ...(sys.locks || []), ...Object.keys(sys.sensor_options || {})]));
+      const chosen = new Set(window.__systems.flatMap((sys) => [...sys.modes.flatMap((m) => sys.zones?.[m] || []), ...(sys.sensors || []), ...(sys.monitor_sensors || []), ...(sys.locks || []), ...Object.keys(sys.sensor_options || {})]));
       const all = msg.type === "alarmageddon/sensor_candidates";
       const sensors = {};
       for (const [id, info] of Object.entries(SENSORS)) {
@@ -634,7 +634,10 @@
       return JSON.parse(JSON.stringify({
         // Nach dem Speichern lädt HA die Anlage neu: sie fehlt kurz in der Antwort und hat danach eine neue Kennung (instance)
         version: "1.20.0",
-        systems: window.__systems.filter((s) => !(window.__reload && window.__reload.id === s.entry_id && Date.now() < window.__reload.until)).map(({ code, pcodes, instance, event_notify_own, ...s }) => ({ ...s, instance: instance || "i0", event_notify: eventNotify(event_notify_own), wizard: wzPayload(s.wizard) })), sensors,
+        systems: window.__systems.filter((s) => !(window.__reload && window.__reload.id === s.entry_id && Date.now() < window.__reload.until)).map(({ code, pcodes, instance, event_notify_own, ...s }) => ({ ...s,
+          // Wie der Server (Review LOG-31): Zonen nur der eingeschalteten Modi, die übrigen in zones_off
+          zones: Object.fromEntries(s.modes.map((m) => [m, s.zones?.[m] || []])), zones_off: Object.fromEntries(["home", "away", "night"].filter((m) => !s.modes.includes(m)).map((m) => [m, s.zones?.[m] || []])),
+          instance: instance || "i0", event_notify: eventNotify(event_notify_own), wizard: wzPayload(s.wizard) })), sensors,
         users: [{ id: "u_anna", name: "Anna" }, { id: "u_leo", name: "Leo" }, { id: "u_gast", name: "Gast" }], presets: window.__presets, notify: window.__notify, display: { names_with_device: window.__namesWithDevice !== false, use_display_names: window.__useAliases !== false }, auto_backup: window.__autoBackup || { enabled: true, every: "weekly" },
         selftest: window.__systems.length ? selftestPayload() : null,
         healthchecks: window.__systems.length ? window.__healthchecks.map((i) => ({ ...i, log: window.__hcLogBrief(i) })) : [], healthcheck_max: 5,
@@ -1310,7 +1313,7 @@
     };
     if (["alarmageddon/save_zones", "alarmageddon/save_system"].includes(msg.type)) reloadNow();
     if (msg.type === "alarmageddon/save_zones") {
-      const active = new Set(sys.modes.flatMap((m) => msg.zones[m] || []));
+      const active = new Set(Object.values(msg.zones).flat()); // auch die Zone eines abgeschalteten Modus (Review LOG-31)
       if (msg.entry_sensors.some((e) => !active.has(e))) throw err("entry_not_in_zone");
       for (const m of ["home", "away", "night"]) sys.zones[m] = [...new Set(msg.zones[m] || [])];
       sys.entry_sensors = [...msg.entry_sensors];
