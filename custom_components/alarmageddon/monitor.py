@@ -149,6 +149,33 @@ def check_no_siren(monitors: list[dict[str, Any]], known: Any = None) -> list[di
     return monitors
 
 
+def _too_wide(monitor: dict[str, Any]) -> set[tuple[float, float, float]]:
+    """Grenzen "ausserhalb", deren Rückkehr-Spanne grösser ist als ihre halbe Breite (Untergrenze, Obergrenze, Spanne)."""
+    margin = float(monitor.get("margin") or 0)
+    ranges = {(float(x["limit"]), float(x["upper"])) for x in tree_leaves(monitor["tree"]) if x["kind"] == "value" and x["op"] == "outside"}
+    # Ein Hauch Spielraum: 0,1 + 0,3 und 0,7 - 0,3 sind als Kommazahlen nicht genau gleich; das Panel rechnet ebenso
+    return {(lower, upper, margin) for lower, upper in ranges if lower + margin > upper - margin + 1e-6}
+
+
+def check_margin(monitors: list[dict[str, Any]], known: Any = None) -> list[dict[str, Any]]:
+    """
+    Neue und geänderte Regeln (save_monitors) brauchen eine Rückkehr-Spanne, die zwischen den beiden Grenzen Platz hat; wirft vol.Invalid (Review
+    LOG-09). Sonst gäbe es keinen Wert, bei dem die Regel wieder in Ordnung wäre. Wie `check_no_siren`: eine Regel, deren Grenzen und Spanne schon so
+    gespeichert sind (known), bleibt; sonst liesse sich die Seite ihretwegen nicht mehr speichern. `value_met` begrenzt sie.
+    """
+    saved = {r.get("id"): r for r in known or [] if isinstance(r, dict)}
+    for monitor in monitors:
+        if not (wide := _too_wide(monitor)):
+            continue
+        try:
+            before = _too_wide(saved.get(monitor["id"]) or {"tree": {"items": []}})
+        except (KeyError, TypeError, ValueError):  # eine beschädigte gespeicherte Regel
+            before = set()
+        if wide - before:
+            raise vol.Invalid("the return margin of a rule is wider than half the range between its limits")
+    return monitors
+
+
 def no_siren_step(step: dict[str, Any]) -> dict[str, Any]:
     """Prüfung des Test-Knopfs (test_monitor_step): auch ein Test schaltet nie eine Sirene."""
     if touches_siren(step):
@@ -196,6 +223,10 @@ def value_met(leaf: dict[str, Any], value: float, active: bool, margin: float) -
     if leaf["op"] == "below":
         return value < limit + shift
     upper = float(leaf["upper"])
+    if 2 * shift >= upper - limit - 1e-6:
+        # Höchstens bis zur Mitte (Review LOG-09): mit einer grösseren Spanne gälte die Grenze bei jedem Wert, und die Regel endete nie. Neue Regeln
+        # lehnt `check_margin` ab, ältere enden so in der Mitte. Gerundet, sonst verfehlte die Mitte sich selbst (Kommazahlen)
+        return round(value, 6) != round((limit + upper) / 2, 6)
     return value < limit + shift or value > upper - shift
 
 

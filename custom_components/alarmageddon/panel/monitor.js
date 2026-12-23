@@ -54,6 +54,8 @@ const COLORS = [["#ef5350", "red"], ["#ff8a65", "orange"], ["#ffca28", "yellow"]
 const clone = (x) => JSON.parse(JSON.stringify(x));
 const newId = () => `m${Math.random().toString(36).slice(2, 10)}`;
 const num = (v) => (v === "" || v === null || v === undefined ? NaN : Number(v));
+// "Ausserhalb" mit einer Rückkehr-Spanne über der halben Breite: kein Wert wäre je wieder in Ordnung (Review LOG-09). Gleiche Rechnung wie monitor.check_margin im Server
+const tooWide = (l, margin) => l.op === "outside" && num(l.limit) + margin > num(l.upper) - margin + 1e-6;
 const fmt = (n) => String(Math.round(Number(n) * 100) / 100);
 
 // ----- Vergleichbare Form: der Server ergänzt Vorgaben und ordnet Schlüssel anders; verglichen wird nur diese Form -----
@@ -254,7 +256,7 @@ export class MonitorUi {
     if (l.op === "above") return this._t("monBackShort", { text: this._t("monMarginOk_above", { value: n(lo - margin) }) });
     if (l.op === "below") return this._t("monBackShort", { text: this._t("monMarginOk_below", { value: n(lo + margin) }) });
     const up = num(l.upper);
-    return Number.isFinite(up) && lo + margin <= up - margin ? this._t("monBackShort", { text: this._t("monMarginOk_outside", { from: n(lo + margin), to: n(up - margin) }) }) : "";
+    return Number.isFinite(up) && !tooWide(l, margin) ? this._t("monBackShort", { text: this._t("monMarginOk_outside", { from: n(lo + margin), to: n(up - margin) }) }) : "";
   }
 
   ruleSub(m) {
@@ -564,6 +566,7 @@ export class MonitorUi {
     if (!Number.isInteger(hold) || hold < 0 || hold > HOLD_MAX) bad.push("hold");
     const margin = num(f.margin);
     if (!(margin >= 0) || margin > 100000) bad.push("margin");
+    else if (leaves.some((l) => l.kind === "value" && tooWide(l, margin))) bad.push("marginWide");
     if (f.remindOn) {
       const rm = this.remindMinutes();
       if (!Number.isInteger(rm) || rm < 1 || rm > REMIND_MAX_MIN) bad.push("remind");
@@ -699,7 +702,7 @@ export class MonitorUi {
       } else {
         outText = this._t("monMarginOut_outside", { from: n(lo), to: n(up) });
         okText = this._t("monMarginOk_outside", { from: n(lo + margin), to: n(up - margin) });
-        zones = lo + margin > up - margin ? null : [["out", `< ${n(lo)}`, (v) => v < lo], ...(margin > 0 ? [["keep", `${n(lo)} – ${n(lo + margin)}`, (v) => v >= lo && v < lo + margin]] : []),
+        zones = tooWide(l, margin) ? null : [["out", `< ${n(lo)}`, (v) => v < lo], ...(margin > 0 ? [["keep", `${n(lo)} – ${n(lo + margin)}`, (v) => v >= lo && v < lo + margin]] : []),
           ["ok", `${n(lo + margin)} – ${n(up - margin)}`, (v) => v >= lo + margin && v <= up - margin], ...(margin > 0 ? [["keep", `${n(up - margin)} – ${n(up)}`, (v) => v > up - margin && v <= up]] : []), ["out", `> ${n(up)}`, (v) => v > up]];
       }
       const title = leaves.length > 1 ? `<b class="ag-mon-mname">${esc(this.deviceName(l.entity_id))}</b>` : "";
@@ -722,7 +725,7 @@ export class MonitorUi {
     const f = this.form;
     const bad = new Set(this.problems());
     const message = bad.has("name") ? this._t("monErrName") : bad.has("nameTaken") ? this._t("monErrNameTaken") : bad.has("noDevice") ? this._t("monErrNoDevice") : bad.has("emptyGroup") ? this._t("monEmptyGroup")
-      : bad.has("window") ? this._t("monErrWindow") : bad.has("tooMany") ? this._t("monErrTooMany") : bad.has("hold") ? this._t("monErrHold") : bad.has("margin") ? this._t("monErrMargin")
+      : bad.has("window") ? this._t("monErrWindow") : bad.has("tooMany") ? this._t("monErrTooMany") : bad.has("hold") ? this._t("monErrHold") : bad.has("margin") ? this._t("monErrMargin") : bad.has("marginWide") ? this._t("monMarginTooBig")
       : bad.has("remind") ? this._t("monErrRemind") : bad.has("siren") ? this._t("monErrSiren") : "";
     const nameField = `<input class="ag-input ag-rtname ${bad.has("name") || bad.has("nameTaken") ? "bad" : ""}" data-wf="mon-name" maxlength="${NAME_MAX}" value="${esc(f.name)}" placeholder="${esc(this._t("monNamePh"))}" aria-label="${esc(this._t("monName"))}">`;
     const unitSel = `<select class="ag-input ag-unit" data-wf="mon-holdunit" aria-label="${esc(this._t("monHoldUnit"))}">${[["s", "monUnitSeconds"], ["m", "monUnitMinutes"], ["h", "monUnitHours"]].map(([k, l]) => `<option value="${k}" ${f.holdUnit === k ? "selected" : ""}>${esc(this._t(l))}</option>`).join("")}</select>`;
@@ -730,7 +733,7 @@ export class MonitorUi {
     const rows = `<div class="ag-card ag-setlist">
       <div class="ag-setrow"><div class="ag-settx"><b>${esc(this._t("monHold"))}</b><small>${txt(this._t("monHoldHint"))}</small></div>
         <span class="ag-num ${bad.has("hold") ? "bad" : ""}"><input type="number" min="0" step="any" inputmode="decimal" data-wf="mon-field" data-field="holdN" value="${esc(f.holdN)}" aria-label="${esc(this._t("monHold"))}">${unitSel}</span></div>
-      ${this._hasValue() ? `<div class="ag-setrow"><div class="ag-settx"><b>${esc(this._t("monMargin"))}</b><small>${txt(this._t("monMarginHint"))}</small></div>${this._num("margin", f.margin, this._marginUnit(), bad.has("margin"))}</div>
+      ${this._hasValue() ? `<div class="ag-setrow"><div class="ag-settx"><b>${esc(this._t("monMargin"))}</b><small>${txt(this._t("monMarginHint"))}</small></div>${this._num("margin", f.margin, this._marginUnit(), bad.has("margin") || bad.has("marginWide"))}</div>
       <div class="ag-setrow ag-mon-marginrow"><div class="ag-mon-margin">${this._marginHtml()}</div></div>` : ""}
       <div class="ag-setrow ag-mon-remindrow"><div class="ag-settx"><b>${esc(this._t("monRemind"))}</b><small>${txt(this._t("monRemindHint"))}</small></div>
         <button type="button" class="ag-toggle ${f.remindOn ? "on" : ""}" data-wf="mon-remind-on" role="switch" aria-checked="${!!f.remindOn}" aria-label="${esc(this._t("monRemind"))}"></button></div>

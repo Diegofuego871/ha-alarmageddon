@@ -93,6 +93,11 @@ async def _setup(hass: HomeAssistant, monitors: list[dict], *, enabled: bool = T
     (_value(op="outside", limit=2, upper=8), 7.5, True, 1, True),
     (_value(op="outside", limit=2, upper=8), 2.5, True, 1, True),
     (_value(op="outside", limit=2, upper=8), 5, True, 1, False),
+    # Spanne grösser als die halbe Breite (Review LOG-09): höchstens bis zur Mitte, sonst wäre die Regel bei jedem Wert erfüllt und endete nie
+    (_value(op="outside", limit=18, upper=24), 21, True, 5, False),
+    (_value(op="outside", limit=18, upper=24), 20.9, True, 5, True),
+    (_value(op="outside", limit=0.1, upper=0.4), 0.25, True, 1, False),  # die Mitte trotz Rundung der Kommazahlen
+    (_value(op="outside", limit=18, upper=24), 19, False, 5, False),  # nicht ausgelöst: die Spanne gilt nicht
 ])
 def test_value_met(leaf, value, active, margin, expected) -> None:
     assert value_met(leaf, value, active, margin) is expected
@@ -781,6 +786,46 @@ async def test_saved_rule_with_a_siren_step_can_be_saved_again_but_no_new_siren_
     other = _rule(_value(), rid="m2", name="Keller", out=[siren])
     assert (await _ws(client, **_save(entry, [_rule(_value(), out=[siren, PUSH]), other])))["success"] is False
     assert (await _ws(client, **_save(entry, [_rule(_value(), out=[siren, PUSH], ok=[siren])])))["success"] is False
+
+
+async def test_an_older_rule_with_too_wide_a_margin_ends_in_the_middle(hass: HomeAssistant) -> None:
+    """2.40.0 (Review LOG-09): 18 bis 24 Grad mit Rückkehr-Spanne 5: bis 2.39.x blieb die Regel nach dem ersten Auslösen für immer aktiv."""
+    _entry, pushes = await _setup(hass, [_rule(_value(op="outside", limit=18, upper=24), hold=0, margin=5)], start="21")
+    await set_temp(hass, "25")
+    assert len(pushes) == 1
+    await set_temp(hass, "21")
+    assert len(pushes) == 2 and pushes[1].data["title"].startswith("✅")
+
+
+async def test_a_new_margin_wider_than_half_the_range_is_rejected_but_an_older_rule_stays_savable(hass: HomeAssistant, hass_ws_client) -> None:
+    """2.40.0 (Review LOG-09): wie beim Schritt mit Sirene: Neues und Geändertes abgelehnt, die unveränderte ältere Regel hält die Seite nie auf."""
+    from custom_components.alarmageddon import backup
+
+    def rule(limit: float = 18, upper: float = 24, margin: float = 5, **more) -> dict:
+        return _rule(_value(op="outside", limit=limit, upper=upper), margin=margin, **more)
+
+    entry, _pushes = await _setup(hass, [rule()], start="21")
+    client = await hass_ws_client(hass)
+
+    async def saves(*monitors: dict) -> bool:
+        reply = await _ws(client, **_save(entry, list(monitors)))
+        assert reply["success"] or (reply["error"]["code"] == "invalid_monitors" and "margin" in reply["error"]["message"]), reply
+        return reply["success"]
+
+    fine = rule(margin=3, rid="m2", name="Keller")  # genau die halbe Breite geht noch
+    assert await saves(rule(), fine)
+    assert await saves(rule(name="Anderer Name", enabled=False, hold=60), fine)  # nur die Spanne zählt: umbenennen und ausschalten geht
+    assert not await saves(rule(margin=4), fine)  # geändert, aber immer noch zu gross
+    assert not await saves(rule(limit=19), fine)
+    assert not await saves(rule(), rule(margin=3.01, rid="m2", name="Keller"))
+    assert not await saves(rule(), fine, rule(rid="m3", name="Bad"))
+    inner = _rule(_value(limit=30), {"op": "or", "items": [_value(op="outside", limit=1, upper=2)]}, margin=1, rid="m3", name="Bad")
+    assert not await saves(rule(), fine, inner)  # auch in einer Gruppe
+    assert await saves(rule(limit=0.1, upper=0.7, margin=0.3))  # halbe Breite trotz Rundung der Kommazahlen
+    # Ein Backup mit einer älteren Regel bleibt gültig
+    data = await backup.async_export(hass, "2.39.0")
+    data["systems"][0]["options"]["monitors"] = [rule()]
+    assert backup.validate(data, hass)["systems"][0]["options"]["monitors"][0]["margin"] == 5
 
 
 # ----- Test eines Schritts (1.57.0: Knopf "Test" an jedem Schritt einer Regel) -----

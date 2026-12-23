@@ -157,7 +157,7 @@ from .const import (
 )
 from . import battery_guard
 from .devices import battery_of, device_field, device_sensors, display_name, free_entity_id, main_device, notify_name, system_device
-from .monitor import check_monitors, check_no_siren, no_siren_step, number
+from .monitor import check_margin, check_monitors, check_no_siren, no_siren_step, number
 from .routines import LEAF_STATES, check_routines
 from .delivery_schedule import expert_problem, valid_delivery_config
 from .schemas import step_list, REALARM_SCOPES, END_NOTIFY_SCHEMA, EVENT_NOTICE_SCHEMA, valid_event_notify, valid_report_step, NOTIFY_TARGETS, MONITOR_STEP, MONITORS, ROUTINES, SENSOR_VALUES, SECONDS as _SECONDS, valid_after_step, valid_armed_step, valid_arming_step, valid_disarmed_step, valid_end, valid_entry_step, valid_step
@@ -2338,7 +2338,8 @@ async def ws_save_monitors(hass: HomeAssistant, connection, msg: dict[str, Any])
     if (entry := _entry(hass, connection, msg)) is None:
         return
     try:
-        monitors = check_no_siren(check_monitors(hass, msg["monitors"]), entry.options.get(CONF_MONITORS))
+        known = entry.options.get(CONF_MONITORS)
+        monitors = check_margin(check_no_siren(check_monitors(hass, msg["monitors"]), known), known)
     except vol.Invalid as err:
         connection.send_error(msg["id"], "invalid_monitors", str(err))
         return
