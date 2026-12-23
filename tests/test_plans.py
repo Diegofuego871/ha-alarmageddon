@@ -11,6 +11,7 @@ from __future__ import annotations
 import base64
 import copy
 import json
+import os
 from pathlib import Path
 import re
 import struct
@@ -413,8 +414,8 @@ def test_the_same_room_name_on_two_floors_is_fine() -> None:
         (lambda f: f.update(image="plan_000000000009"), "image_missing", "floors[0].image"),
         (lambda f: f.update(image="../plan"), "invalid_plan", "floors[0].image"),
         (lambda f: f.update(image=5), "invalid_plan", "floors[0].image"),
-        (lambda f: f.update(h=50), "invalid_plan", "floors[0].h"),
-        (lambda f: f.update(h=4001), "invalid_plan", "floors[0].h"),
+        (lambda f: f.update(h=15), "invalid_plan", "floors[0].h"),
+        (lambda f: f.update(h=64001), "invalid_plan", "floors[0].h"),
         (lambda f: f.update(h=700.5), "invalid_plan", "floors[0].h"),
         (lambda f: f.update(h=True), "invalid_plan", "floors[0].h"),
         (lambda f: f.update(marks="x"), "limit_reached", "floors[0].marks"),
@@ -706,7 +707,6 @@ async def test_loading_forgets_entries_whose_file_is_gone_and_removes_old_strays
     stray_old, stray_new = registry.dir / "plan_aaaaaaaaaaaa.png", registry.dir / "plan_bbbbbbbbbbbb.png"
     stray_old.write_bytes(b"x")
     stray_new.write_bytes(b"x")
-    import os
 
     old = time.time() - PLAN_IMAGE_GRACE - 60
     os.utime(stray_old, (old, old))
@@ -770,8 +770,7 @@ async def test_a_backup_carries_the_plan_with_its_images_and_restores_it(hass: H
     ids=["ohne Zusatz", "Zuschnitt", "Lage", "Zuschnitt auch im 3D-Modell"],
 )
 async def test_a_missing_image_file_leaves_the_floor_and_the_other_images(hass: HomeAssistant, extra: dict) -> None:
-    """Review LOG-19: fehlt die Datei eines zugeschnittenen Plans, verliert nur dieses Stockwerk Bild, Lage und Zuschnitt, nicht der ganze Plan.
-    Nicht gelöst und hier nicht geprüft: ein Bild, dessen Höhe ausserhalb 100 bis 4000 liegt (sehr schmal oder flach)."""
+    """Review LOG-19: fehlt die Datei eines zugeschnittenen Plans, verliert nur dieses Stockwerk Bild, Lage und Zuschnitt, nicht der ganze Plan."""
     entry = await setup_alarm(hass)
     registry = hass.data[DATA_PLANS]
     lost, kept = await registry.async_add_image(png(1000, 700)), await registry.async_add_image(png(900, 700))
@@ -795,6 +794,122 @@ async def test_a_missing_image_file_leaves_the_floor_and_the_other_images(hass: 
     again = pl.Plans(hass)
     await again.async_load()
     assert again.floors_of(entry.entry_id) == got
+
+
+@pytest.mark.parametrize(("size", "height"), [((4096, 64), 16), ((1000, 90), 90), ((64, 4096), 64000), ((200, 1000), 5000)], ids=["flachstes", "flach", "schmalstes", "schmal"])
+async def test_a_missing_file_of_a_very_flat_or_narrow_image_keeps_the_whole_plan(hass: HomeAssistant, size: tuple[int, int], height: int) -> None:
+    """
+    Review LOG-19: die Höhe eines Stockwerks folgt seinem Bild. Fehlt die Datei, bleibt sie, wie sie ist (die Koordinaten bleiben), auch wenn sie nur mit
+    einem sehr flachen oder schmalen Bild vorkommt; bis 2.39.1 war danach der ganze Plan leer, und die Bilder der übrigen Stockwerke gingen verloren.
+    """
+    entry = await setup_alarm(hass)
+    registry = hass.data[DATA_PLANS]
+    lost, kept = await registry.async_add_image(png(*size)), await registry.async_add_image(png(900, 700))
+    floors = [
+        {"id": "fl_000000000001", "name": "EG", "image": lost["id"], "marks": [{"e": FRONT_DOOR, "x": 10, "y": height}], "rooms": []},
+        {"id": "fl_000000000002", "name": "OG", "image": kept["id"], "marks": [{"e": WINDOW, "x": 10, "y": 10}], "rooms": []},
+    ]
+    await registry.async_save(entry.entry_id, floors, registry.rev_of(entry.entry_id))
+    for image in registry.images.values():
+        image["created"] = 1.0
+    await registry._save()
+    (registry.dir / f"{lost['id']}.png").unlink()
+    loaded = pl.Plans(hass)
+    await loaded.async_load()
+    got = loaded.floors_of(entry.entry_id)
+    assert [f["name"] for f in got] == ["EG", "OG"] and (registry.dir / f"{kept['id']}.png").exists()
+    assert got[0]["image"] is None and got[0]["h"] == height and got[0]["marks"] == [{"e": FRONT_DOOR, "x": 10, "y": height}]
+    # Speichern aus dem Panel und Backup nehmen dieselbe Höhe an
+    await loaded.async_save(entry.entry_id, [{**got[0], "name": "Parterre"}, got[1]], loaded.rev_of(entry.entry_id))
+    assert loaded.floors_of(entry.entry_id)[0]["h"] == height
+    checked = pl.valid_backup_plans(json.loads(json.dumps(await loaded.async_export(entry.entry_id))))
+    assert checked is not None and checked["floors"] == loaded.floors_of(entry.entry_id)
+    assert pl.valid_snapshot({"floors": loaded.floors_of(entry.entry_id)}) is not None
+
+
+@pytest.mark.parametrize("height", [15, 64001, 0, -5, True, "750", 750.5])
+def test_a_floor_without_an_image_never_has_a_height_no_image_can_give(height) -> None:
+    with pytest.raises(pl.PlanError):
+        pl.validate_floors([floor(h=height)], {})
+
+
+async def test_an_unreadable_stored_plan_keeps_its_images_until_it_is_replaced(hass: HomeAssistant, hass_ws_client) -> None:
+    """
+    Review LOG-19: ein einziges beschädigtes Stockwerk macht den gespeicherten Plan unlesbar. Er bleibt dann leer, aber nichts von ihm geht verloren:
+    das Aufräumen löscht keines seiner Bilder, auch nicht nach weiterem Speichern und einem Neustart. Erst ein neuer Plan ersetzt ihn.
+    """
+    entry = await setup_alarm(hass)
+    ws = await hass_ws_client(hass)
+    registry = hass.data[DATA_PLANS]
+    kept, unused = await registry.async_add_image(png(900, 700)), await registry.async_add_image(png(800, 700))
+    floors = [floor(), floor("fl_000000000002", name="OG", short="OG", image=kept["id"], marks=[{"e": SENSOR, "x": 5, "y": 5}])]
+    await registry.async_save(entry.entry_id, floors, 0)
+    for image in registry.images.values():
+        image["created"] = 1.0
+    registry.systems[entry.entry_id]["floors"][0]["h"] = "kaputt"
+    broken = copy.deepcopy(registry.floors_of(entry.entry_id))
+    await registry._save()
+    file, waste = registry.dir / f"{kept['id']}.png", registry.dir / f"{unused['id']}.png"
+    for _start in range(2):
+        registry = pl.Plans(hass)
+        await registry.async_load()
+        assert registry.floors_of(entry.entry_id) == [] and file.exists() and not waste.exists()
+        # Weiteres Speichern (ein Bild wird hochgeladen, ein Bereich ändert sich) schreibt nie einen leeren Plan über den unlesbaren
+        await registry.async_add_image(png(300, 300))
+        assert file.exists() and (await registry._store.async_load())["systems"][entry.entry_id]["floors"] == broken
+    # Seine Bilder zählen nicht als noch nicht gespeicherte Uploads
+    assert [key for key in registry.images if key not in registry.referenced()] and kept["id"] in registry.referenced()
+    # Ein neuer Plan ersetzt ihn, erst dann gehen seine Bilder
+    hass.data[DATA_PLANS] = registry
+    assert (await _save(ws, [floor("fl_000000000009", name="Neu")], _rev(registry)))["success"]
+    assert not file.exists() and kept["id"] not in registry.images
+    assert (await registry._store.async_load())["systems"][entry.entry_id]["floors"][0]["name"] == "Neu"
+
+
+@pytest.mark.parametrize("how", ["reset", "forget"])
+async def test_an_unreadable_stored_plan_goes_with_reset_and_removal(hass: HomeAssistant, how: str) -> None:
+    entry = await setup_alarm(hass)
+    registry = hass.data[DATA_PLANS]
+    image = await registry.async_add_image(png(900, 700))
+    await registry.async_save(entry.entry_id, [floor(image=image["id"])], 0)
+    registry.systems[entry.entry_id]["floors"][0]["name"] = 5
+    await registry._save()
+    registry = pl.Plans(hass)
+    await registry.async_load()
+    assert registry.floors_of(entry.entry_id) == [] and image["id"] in registry.images
+    await (registry.async_reset(entry.entry_id) if how == "reset" else registry.async_forget(entry.entry_id))
+    assert image["id"] not in registry.images and not (registry.dir / f"{image['id']}.png").exists()
+    stored = (await registry._store.async_load())["systems"]
+    assert stored == ({entry.entry_id: {"rev": 2, "floors": []}} if how == "reset" else {})
+
+
+@pytest.mark.parametrize("damage", ["Eintrag der Anlage", "ganze Ablage"])
+async def test_a_store_damaged_beyond_the_floors_never_costs_an_image(hass: HomeAssistant, damage: str) -> None:
+    entry = await setup_alarm(hass)
+    registry = hass.data[DATA_PLANS]
+    image = await registry.async_add_image(png(900, 700))
+    registry.images[image["id"]]["created"] = 1.0
+    file = registry.dir / f"{image['id']}.png"
+    os.utime(file, (1.0, 1.0))
+    # Eine Ablage, die sich gar nicht lesen lässt, legt Home Assistant beiseite und meldet, es gebe keine
+    await registry._store.async_save(None if damage == "ganze Ablage" else {"layout": pl.PLAN_LAYOUT, "systems": {entry.entry_id: [floor(image=image["id"])]}, "images": registry.images})
+    for _start in range(2):
+        registry = pl.Plans(hass)
+        await registry.async_load()
+        assert registry.floors_of(entry.entry_id) == [] and file.exists()
+
+
+async def test_an_unreadable_shared_plan_of_an_older_version_keeps_its_images(hass: HomeAssistant) -> None:
+    """Dieselbe Zusage bei der Umstellung einer Ablage bis 1.136.0 (ein Plan für alle Anlagen)."""
+    entry = await setup_alarm(hass)
+    registry = hass.data[DATA_PLANS]
+    image = await registry.async_add_image(png(900, 700))
+    registry.images[image["id"]]["created"] = 1.0
+    await registry._store.async_save({"rev": 4, "floors": [floor(image=image["id"]), {"id": "kaputt"}], "images": registry.images})
+    for _start in range(2):
+        registry = pl.Plans(hass)
+        await registry.async_load()
+        assert registry.floors_of(entry.entry_id) == [] and (registry.dir / f"{image['id']}.png").exists()
 
 
 async def test_a_missing_image_file_never_stops_a_backup(hass: HomeAssistant, hass_client, hass_ws_client, caplog) -> None:

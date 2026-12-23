@@ -67,8 +67,6 @@ from .const import (
     PLAN_IMAGE_GRACE,
     PLAN_IMAGE_ID_RE,
     PLAN_IMAGES_URL,
-    PLAN_MAX_HEIGHT,
-    PLAN_MIN_HEIGHT,
     PLAN_ROOM_ID_RE,
     PLAN_AREA_RE,
     PLAN_BINARY_RE,
@@ -79,6 +77,8 @@ from .const import (
 
 _LOGGER = logging.getLogger(__name__)
 IMAGE_ID = re.compile(PLAN_IMAGE_ID_RE)
+# Dieselbe Kennung irgendwo in einem Text (Bilder, die ein unlesbarer Plan nennt)
+IMAGE_ID_ANYWHERE = re.compile(PLAN_IMAGE_ID_RE.strip("^$"))
 FLOOR_ID = re.compile(PLAN_FLOOR_ID_RE)
 ROOM_ID = re.compile(PLAN_ROOM_ID_RE)
 SENSOR = re.compile(PLAN_SENSOR_RE)
@@ -771,6 +771,10 @@ def _floor_model(raw: Any, height: int, path: str) -> dict[str, Any] | None:
     return model if model != {"on": False} else None
 
 
+# Höhen, die ein erlaubtes Planbild ergeben kann (Breite immer PLAN_WIDTH): vom flachsten bis zum schmalsten Bild. Sie gelten auch ohne Bild
+SNAPSHOT_IMAGE_HEIGHT: tuple[int, int] = (round(PLAN_WIDTH * MIN_PLAN_SIDE / MAX_PLAN_SIDE), round(PLAN_WIDTH * MAX_PLAN_SIDE / MIN_PLAN_SIDE))
+
+
 def validate_floors(raw: Any, images: dict[str, dict[str, Any]], legacy: bool = False) -> list[dict[str, Any]]:
     """
     Stockwerke prüfen und in die gespeicherte Form bringen (Reihenfolge der Schlüssel fest, Höhe aus dem Bild). `images`: die bekannten Bilder mit
@@ -809,8 +813,10 @@ def validate_floors(raw: Any, images: dict[str, dict[str, Any]], legacy: bool = 
                 raise PlanError("image_missing", f"{path}.image")
             height = round(PLAN_WIDTH * images[image]["h"] / images[image]["w"])
         else:
+            # Jede Höhe, die ein Bild ergeben kann (Review LOG-19): fehlt die Bilddatei oder nimmt der Editor das Bild weg, behält das Stockwerk seine
+            # Höhe, damit Sensoren, Räume und 3D-Modell bleiben, wo sie sind
             height = item.get("h", PLAN_DEFAULT_HEIGHT)
-            if not _int(height) or not PLAN_MIN_HEIGHT <= height <= PLAN_MAX_HEIGHT:
+            if not _int(height) or not SNAPSHOT_IMAGE_HEIGHT[0] <= height <= SNAPSHOT_IMAGE_HEIGHT[1]:
                 raise PlanError("invalid_plan", f"{path}.h")
         tf = _image_tf(item.get("tf"), image is not None, f"{path}.tf")
         view = _floor_view(item.get("view"), f"{path}.view")
@@ -979,10 +985,6 @@ def sync_areas(floors: list[dict[str, Any]], areas: dict[str, str]) -> list[dict
     return out if changed else floors
 
 
-# Höhen, die ein erlaubtes Planbild ergeben kann (Breite immer PLAN_WIDTH): vom schmalsten bis zum flachsten Bild
-SNAPSHOT_IMAGE_HEIGHT: tuple[int, int] = (round(PLAN_WIDTH * MIN_PLAN_SIDE / MAX_PLAN_SIDE), round(PLAN_WIDTH * MAX_PLAN_SIDE / MIN_PLAN_SIDE))
-
-
 def valid_snapshot(raw: Any) -> dict[str, Any] | None:
     """
     Abbild des Plans in einer Alarm-Aufzeichnung aus einem Backup (1.121.0): geprüft wie ein Plan (nie ein freier Wert, der als CSS ins Panel käme).
@@ -992,8 +994,8 @@ def valid_snapshot(raw: Any) -> dict[str, Any] | None:
     floors = raw.get("floors") if isinstance(raw, dict) else None
     if not isinstance(floors, list):
         return None
-    # Die Höhe eines Stockwerks mit Bild folgt dem Bild und ist nicht auf PLAN_MIN_HEIGHT..PLAN_MAX_HEIGHT begrenzt (validate_floors): erlaubt ist,
-    # was ein erlaubtes Bild ergeben kann (Review 2026-12-14, FILES-12; sonst verlor ein Alarm mit einem schmalen Planbild beim Zurückholen sein Abbild)
+    # Die Höhe eines Stockwerks mit Bild folgt dem Bild: erlaubt ist, was ein erlaubtes Bild ergeben kann (Review 2026-12-14, FILES-12; sonst verlor
+    # ein Alarm mit einem schmalen Planbild beim Zurückholen sein Abbild)
     images = {
         f["image"]: {"w": PLAN_WIDTH, "h": f["h"]}
         for f in floors
@@ -1121,6 +1123,9 @@ class Plans:
         self.systems: dict[str, dict[str, Any]] = {}
         # Alle bekannten Bilder (auch noch nicht gespeicherte): Kennung -> {ext, w, h, size, created}
         self.images: dict[str, dict[str, Any]] = {}
+        # Anlagen, deren gespeicherter Plan sich nicht lesen lässt (Review LOG-19): Kennung -> (Eintrag der Ablage, Bilder, die er nennt). Der Plan gilt
+        # als leer, aber die Ablage behält den Eintrag, wie er ist, und seine Bilder zählen als benutzt, bis ein neuer Plan ihn ersetzt
+        self._unreadable: dict[str, tuple[Any, set[str]]] = {}
         self._lock = asyncio.Lock()
         # Abbild für die Aufzeichnung eines Alarms (1.141.0): Kennung der Anlage -> (Revision, Stockwerke, Länge als JSON, tiefe Kopie oder None).
         # Bereitgelegt beim Laden und Speichern, damit beim Auslösen weder `json.dumps` noch eine tiefe Kopie vor den Alarmaktionen läuft
@@ -1171,9 +1176,7 @@ class Plans:
     def _clean_floors(self, raw_floors: Any, where: str) -> list[dict[str, Any]]:
         if isinstance(raw_floors, list):
             # Ein Stockwerk, dessen Bilddatei fehlt, bleibt ohne Bild stehen (Raster), statt den ganzen Plan zu sperren. Lage und Zuschnitt gelten nur
-            # mit Bild und fallen mit weg (Review LOG-19): sonst lehnte die Prüfung alle Stockwerke ab, und ihre Bilder galten als unbenutzt.
-            # NICHT gelöst: ein sehr schmales oder flaches Bild (gespeicherte Höhe ausserhalb 100 bis 4000). Ohne Bild lehnt die Prüfung diese Höhe
-            # weiter ab, der ganze Plan bleibt dann leer, und die Bilder der übrigen Stockwerke werden gelöscht
+            # mit Bild und fallen mit weg (Review LOG-19): sonst lehnte die Prüfung alle Stockwerke ab
             raw_floors = [
                 {k: v for k, v in f.items() if k != "tf" and k != "crop"} | {"image": None} if isinstance(f, dict) and isinstance(f.get("image"), str) and IMAGE_ID.match(f["image"]) and f["image"] not in self.images else f
                 for f in raw_floors
@@ -1184,6 +1187,10 @@ class Plans:
             # Eine beschädigte Ablage lässt den Plan leer: der Alarm läuft immer weiter
             _LOGGER.warning("The stored floor plan%s is invalid (%s at %s) and is ignored", where, err.code, err.path or "-")
             return []
+
+    def _keep_unreadable(self, entry_id: str, raw: Any) -> None:
+        """Einen unlesbaren Plan festhalten. Die Bilder kommen aus dem Text des ganzen Eintrags: wo genau er beschädigt ist, spielt keine Rolle."""
+        self._unreadable[entry_id] = (raw, set(IMAGE_ID_ANYWHERE.findall(json.dumps(raw))))
 
     async def async_load(self) -> None:
         data = await self._store.async_load()
@@ -1198,16 +1205,23 @@ class Plans:
         present, stray = await self.hass.async_add_executor_job(self._scan, valid)
         self.images = {key: {"ext": item["ext"], "w": item["w"], "h": item["h"], "size": item["size"], "created": float(item.get("created") or 0)} for key, item in valid.items() if key in present}
         entries = self._entries()
+        self._unreadable = {}
         dirty = False
         if isinstance(data.get("systems"), dict):
             for entry_id, raw in data["systems"].items():
-                if not isinstance(entry_id, str) or not isinstance(raw, dict):
+                if not isinstance(entry_id, str):
                     continue
                 if entry_id not in entries:
                     dirty = True  # die Anlage gibt es nicht mehr (entfernt, während der Plan nicht geladen war): ihr Plan geht mit
                     continue
+                if not isinstance(raw, dict):
+                    self._keep_unreadable(entry_id, raw)
+                    self.systems[entry_id] = _empty()
+                    continue
                 rev = raw["rev"] if _int(raw.get("rev")) and raw["rev"] >= 0 else 0
                 floors = self._clean_floors(raw.get("floors", []), "")
+                if raw.get("floors") and not floors:
+                    self._keep_unreadable(entry_id, raw)
                 if floors and has_legacy_labels(raw.get("floors")):
                     # Lage "left"/"right" bis 1.141.x: einmal zu "manual" umgerechnet und sofort geschrieben. Die Revision zählt weiter: ein
                     # offener Entwurf eines alten Panels läuft in den Konflikt, statt die alte Lage zurückzuschreiben
@@ -1219,6 +1233,9 @@ class Plans:
             # ihren eigenen Sensoren (Entscheid des Nutzers 2026-12-04). Die Revision zählt weiter: ein offener Entwurf läuft in den Konflikt
             old_rev = data["rev"] if _int(data.get("rev")) and data["rev"] >= 0 else 0
             floors = self._clean_floors(data["floors"], "")
+            if not floors:
+                for entry_id in entries:
+                    self._keep_unreadable(entry_id, {"floors": data["floors"], "rev": old_rev + 1})
             if data.get("layout") != PLAN_LAYOUT:  # Ablage bis 1.117.0: Koordinaten einmal umrechnen (siehe PLAN_LAYOUT)
                 floors = content_onto_image(floors, self.images)
             for entry_id, options in entries.items():
@@ -1232,7 +1249,9 @@ class Plans:
             dirty = True
         if dirty:
             await self._save()
-        if stray:
+        if stray and raw_images:
+            # Ohne Verzeichnis der Bilder (Ablage beschädigt, Home Assistant hat sie beiseitegelegt) ist nicht bekannt, welche Dateien ein Plan braucht: sie
+            # bleiben, bis wieder ein Bild abgelegt ist (Review LOG-19)
             await self.hass.async_add_executor_job(self._delete_files, stray)
         await self._gc_unused(set())
         self._prepare_snapshots()
@@ -1296,14 +1315,20 @@ class Plans:
         return self.dir / f"{image_id}.{ext}"
 
     async def _save(self) -> None:
-        await self._store.async_save({"layout": PLAN_LAYOUT, "systems": self.systems, "images": self.images})
+        # Ein unlesbarer Plan bleibt in der Ablage, wie er ist, statt leer geschrieben zu werden: sonst nannte nach dem nächsten Start niemand mehr seine Bilder
+        systems = {**self.systems, **{entry_id: raw for entry_id, (raw, _images) in self._unreadable.items()}}
+        await self._store.async_save({"layout": PLAN_LAYOUT, "systems": systems, "images": self.images})
         self._prepare_snapshots()
 
     # ----- Abfragen -----
 
     def referenced(self) -> set[str]:
-        """Bilder, die irgendein Plan nennt (die Bilder sind gemeinsam)."""
-        return {f["image"] for item in self.systems.values() for f in item["floors"] if f["image"]}
+        """Bilder, die irgendein Plan nennt (die Bilder sind gemeinsam), auch ein unlesbarer."""
+        return {f["image"] for item in self.systems.values() for f in item["floors"] if f["image"]} | self._unreadable_images()
+
+    def _unreadable_images(self, without: str | None = None) -> set[str]:
+        """Bilder der unlesbaren Pläne, auf Wunsch ohne den einer Anlage."""
+        return {image for entry_id, (_raw, images) in self._unreadable.items() if entry_id != without for image in images}
 
     def total_bytes(self) -> int:
         return sum(int(item.get("size") or 0) for item in self.images.values())
@@ -1415,6 +1440,7 @@ class Plans:
     def _put(self, entry_id: str, floors: list[dict[str, Any]]) -> set[str]:
         """Den Plan einer Anlage ersetzen (Revision weiter); gibt die Bilder zurück, die nur der alte Stand nannte."""
         before = self.referenced()
+        self._unreadable.pop(entry_id, None)
         item = self.systems.setdefault(entry_id, _empty())
         item["floors"] = floors
         item["rev"] += 1
@@ -1480,7 +1506,7 @@ class Plans:
         Konflikt; Bilder, die kein anderer Plan nennt, gehen mit.
         """
         async with self._lock:
-            if not self.floors_of(entry_id):
+            if not self.floors_of(entry_id) and entry_id not in self._unreadable:
                 return
             gone = self._put(entry_id, [])
             await self._gc_unused(set(), gone)
@@ -1493,6 +1519,7 @@ class Plans:
                 return
             before = self.referenced()
             del self.systems[entry_id]
+            self._unreadable.pop(entry_id, None)
             await self._gc_unused(set(), before - self.referenced())
             await self._save()
 
@@ -1552,7 +1579,7 @@ class Plans:
             # Gesamtgrenze der Bilder (Review 2026-12-14, FILES-11), geprüft vor dem Schreiben: was die Pläne der anderen Anlagen nennen, plus die Bilder
             # des Backups. Bilder, die nur der ersetzte Plan nannte, gehen danach weg; gleiche Kennungen zählen einmal (sie werden ersetzt). Sonst wuchs
             # der Bestand mit mehreren Anlagen über die Grenze, und danach lehnte das Hochladen jedes neue Bild ab
-            others = {f["image"] for key, item in self.systems.items() if key != entry_id for f in item["floors"] if f["image"]}
+            others = {f["image"] for key, item in self.systems.items() if key != entry_id for f in item["floors"] if f["image"]} | self._unreadable_images(entry_id)
             kept = sum(int(self.images[key].get("size") or 0) for key in others - set(decoded) if key in self.images)
             if kept + sum(len(raw) for raw, *_ in decoded.values()) > MAX_PLAN_TOTAL_BYTES:
                 raise PlanError("no_space", "plans.images")

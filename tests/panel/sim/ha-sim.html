@@ -1840,7 +1840,7 @@
       const info = f.image ? (PL.images[f.image] || pending[f.image]) : null;
       // wie der Server: halbe Werte zur geraden Zahl (Python round)
       const h = info ? planHeight(info) : f.h;
-      if (!info && !(h >= 100 && h <= 4000)) throw err("invalid_plan"); // mit Bild folgt die Höhe dem Bild, ohne Grenze (wie der Server)
+      if (!info && !(h >= 16 && h <= 64000)) throw err("invalid_plan"); // mit Bild folgt die Höhe dem Bild, ohne Grenze; ohne Bild gilt jede Höhe, die ein Bild ergeben kann (wie der Server)
       if (f.tf !== undefined) {
         const R = { x: [-2000, 2000], y: [-2000, 2000], s: [200, 5000], r: [-1800, 1800] };
         if (!f.image || !f.tf || typeof f.tf !== "object" || Object.keys(f.tf).some((k) => !R[k] || !Number.isInteger(f.tf[k]) || f.tf[k] < R[k][0] || f.tf[k] > R[k][1])) throw err("invalid_plan");
