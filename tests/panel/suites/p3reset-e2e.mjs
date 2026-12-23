@@ -6,8 +6,8 @@ const J = JSON.stringify;
 const EG = "fl_aaaaaaaa0002";
 // Was beide Rückfragen nennen müssen, und was nur eine nennt ("Korrekturen zurücksetzen" lässt "Auch dünne Linien" stehen)
 const LOST = {
-  de: ["Möbel", "Treppen", "von Hand gesetzte Öffnungen", "Arten", "ausgeblendete", "gezeichnete Wände", "Höhen", "Blöcke", "Ausschnitte", "Verknüpfungen", "Massstab"],
-  en: ["furniture", "stairs", "openings set by hand", "kinds", "hidden", "drawn walls", "heights", "blocks", "cut-outs", "links", "scale"],
+  de: ["Möbel", "Treppen", "von Hand gesetzte Öffnungen", "Arten", "ausgeblendete", "gezeichnete Wände", "Höhen", "markierte Bereiche", "Anschlag", "Blöcke", "Ausschnitte", "Verknüpfungen", "Massstab"],
+  en: ["furniture", "stairs", "openings set by hand", "kinds", "hidden", "drawn walls", "heights", "marked areas", "hinges", "blocks", "cut-outs", "links", "scale"],
 };
 const KEPT = { de: ["Wandhöhe", "Zuschnitt", "Blickwinkel"], en: ["wall height", "crop", "viewing angle"] };
 const THIN = { de: "Auch dünne Linien", en: "Also thin lines" };

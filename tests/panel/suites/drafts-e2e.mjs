@@ -123,6 +123,32 @@ for (const lang of ["de", "en"]) {
       // Rückkehr zur Standardansicht: verwirft nichts und fragt nichts; mit offenen Änderungen bleibt das Panel, wo es ist
       await s.ev("const h = r.host; h.list.view.home = { mode: 'overview', layout: 'last' }; h._goHome(true); return 1");
       check(`${tag}: die Standardansicht wartet mit offenen Änderungen und fragt nicht`, !(await asked()) && (await s.ev("return r.host._tab === 'config' && r.host.actions.dirtyCount() > 0")));
+      await s.ev("r.host._resetConfig(); r.host._tab = 'overview'; r.host._render(); return 1");
+      // Eben gespeichert, die neuen Daten sind noch unterwegs: nichts ist offen, also fragt auch nichts (jede Seite der Konfiguration)
+      for (const [sub, ui, change1, save] of [
+        ["sensors", "sensors", '[data-sen="permode"]', '[data-sen="save"]'],
+        ["system", "systemUi", '[data-sys="permode"]', '[data-sys="save"]'],
+        ["actions", "actions", '.ag-wf [data-wf="end-on"]', '[data-wf="save"]'],
+        ["notify", "notify", '[data-nt="permode"]', '[data-nt="save"]'],
+      ]) {
+        await s.tap('[data-tab="config"]');
+        await s.tap(`[data-sub="${sub}"]`);
+        await s.waitFor(`return !!r.querySelector('${change1}')`);
+        await s.ev(`r.querySelector('${change1}').click(); return 1`);
+        const open1 = await s.waitFor(`return r.host.${ui}.dirtyCount() > 0`, 2000);
+        await s.sim("window.__delay = { ...(window.__delay || {}), 'alarmageddon/data': 1500 }; return 1");
+        await s.ev(`r.querySelector('${save}').click(); return 1`);
+        const saved = await s.waitFor(`return !r.host.${ui}.saving && r.host.${ui}.saveState === 'saved'`, 6000);
+        await s.tap('[data-tab="overview"]');
+        await pick("e_garage");
+        check(`${tag}: eben gespeichert (${sub}), neue Daten unterwegs: der Wechsel der Anlage fragt nicht`, open1 && saved && !(await asked()) && (await s.ev("return r.host._sel === 'e_garage'")), J([open1, saved, await asked(), await s.ev("return r.host._sel")]));
+        if (await asked()) await s.tap('#ag-discard [data-act="discard"]');
+        await s.sim("window.__delay = {}; return 1");
+        await s.page.waitForTimeout(1700); // die verspäteten Daten sind da
+        check(`${tag}: auch danach ist nichts offen (${sub})`, !(await s.ev("return r.host._dirty()")));
+        await pick("e_haus");
+        if (await asked()) await s.tap('#ag-discard [data-act="discard"]');
+      }
       check(`${tag}: LOG-36: keine Fehler in der Konsole`, s.errors.length === 0, s.errors.join(" | "));
       await s.ctx.close();
     }

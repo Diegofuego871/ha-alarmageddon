@@ -2346,8 +2346,8 @@ def test_the_prompts_before_dropping_corrections_name_everything_that_is_lost() 
     später dazu und fehlten in beiden; wer eine Wohnung eingerichtet hatte, verlor sie ohne Hinweis."""
     src = (Path(__file__).parent.parent / "custom_components/alarmageddon/panel/strings.js").read_text(encoding="utf-8")
     lost = {
-        0: ("furniture", "stairs", "openings set by hand", "kinds", "hidden and drawn walls", "heights", "blocks", "cut-outs", "links to sensors", "scale set by hand"),
-        1: ("Möbel", "Treppen", "von Hand gesetzte Öffnungen", "Arten", "ausgeblendete und gezeichnete Wände", "Höhen", "Blöcke", "Ausschnitte", "Verknüpfungen mit Sensoren", "Massstab von Hand"),
+        0: ("furniture", "stairs", "openings set by hand", "kinds", "hidden and drawn walls", "heights", "marked areas", "hinges", "blocks", "cut-outs", "links to sensors", "scale set by hand"),
+        1: ("Möbel", "Treppen", "von Hand gesetzte Öffnungen", "Arten", "ausgeblendete und gezeichnete Wände", "Höhen", "markierte Bereiche", "Anschlag", "Blöcke", "Ausschnitte", "Verknüpfungen mit Sensoren", "Massstab von Hand"),
     }
     for key in ("p3ResetText", "p3RedetectText"):
         texts = re.findall(rf'^    {key}: "((?:[^"\\]|\\.)*)"', src, re.M)
