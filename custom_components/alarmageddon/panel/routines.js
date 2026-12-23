@@ -727,9 +727,10 @@ export class RoutinesUi {
       // Kennung, nie über den Index oder das Objekt)
       const routine = d.routines[i];
       if (!routine) return true;
+      const entry = d.entry; // die gewählte Anlage kann bis zur Antwort anderswo entfernt sein, dann ist die nächste gewählt
       this.host._confirm(this._t("rtDelTitle"), this._t("rtDelText", { name: routine.name || this._t("rtDelete") }), this._t("deleteOk"), true).then((ok) => {
         const at = this.draft?.routines?.findIndex((x) => x.id === routine.id) ?? -1;
-        if (!ok || at < 0) return;
+        if (!ok || at < 0 || this.draft.entry !== entry) return;
         this.draft.routines.splice(at, 1);
         this.ui.saveState = null;
         this.ui.render();

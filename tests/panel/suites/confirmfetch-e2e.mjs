@@ -8,6 +8,13 @@ const J = JSON.stringify;
 const GROUP = { type: "group", mode: "until_disarmed", count: 3, steps: [{ type: "wait", seconds: 5 }] };
 
 const browser = await launch();
+// Die gewählte Anlage wird anderswo entfernt: das Panel behält sie noch eine Weile (REKEEP_TRIES Abrufe) und wählt dann die nächste. `prepare` macht deren
+// Inhalt gleich (`first`: die gewählte, `next`: die nächste)
+const gone = async (s, prepare) => {
+  await s.sim(`const [first, next] = window.__systems; next.modes = [...first.modes]; ${prepare}; window.__systems.splice(0, 1); return 1`);
+  await s.ev("const h = r.host; return (async () => { for (let i = 0; i < 25; i++) await h._fetch(); return 1; })()");
+  await s.waitFor("return r.host._sel === 'e_garage'");
+};
 for (const [lang, mobile] of [["de", false], ["en", true]]) {
   for (const fetch of [false, true]) {
     const tag = `${lang}/${mobile ? "Handy" : "Computer"}, ${fetch ? "mit Abruf während der Rückfrage" : "ohne Abruf"}`;
@@ -64,6 +71,38 @@ for (const [lang, mobile] of [["de", false], ["en", true]]) {
     check(`${tag}: Aktionen: keine Fehler in der Konsole`, s.errors.length === 0, s.errors.join(" | "));
     await s.ctx.close();
 
+    // Gegenproben: gleicher Inhalt genügt nicht, es muss dieselbe Anlage und dieselbe Liste sein
+    if (fetch) {
+      const ways = {
+        "Löschen": (x) => x.tap('.ag-wf-main .ag-wf-step[data-index="0"] [data-wf="delete"]'),
+        "Ziehen": (x) => x.ev("r.host.actions._moveAcross(0, 'main', 'after', 0); return 1"),
+        "Verschieben": (x) => x.ev("r.host.actions._relocate({ trigger: 'away', zone: 'main', index: 0 }, { trigger: 'away', zone: 'after', at: 0 }, false); return 1"),
+      };
+      const lists = (x) => x.ev("const a = r.host.actions; const d = a.ensureDraft(); return JSON.stringify([d.entry, a.steps('main', 'away'), a.steps('after', 'away'), a.dirtyCount()])");
+      for (const [way, start] of Object.entries(ways)) {
+        const first = way === "Löschen" ? { type: "wait", seconds: 5 } : GROUP; // nur eine Gruppe fragt beim Verschieben nach
+        for (const [what, change] of [
+          ["die gewählte Anlage verschwindet, die nächste hat dieselben Aktionen", (x) => gone(x, "next.workflows = JSON.parse(JSON.stringify(first.workflows))")],
+          ["ein anderes Gerät löscht eine von zwei gleichen Aktionen", async (x) => { await x.sim("window.__systems[0].workflows.away.shift(); return 1"); await x.ev("return r.host._fetch().then(() => 1)"); }],
+        ]) {
+          const x = await open(browser, { lang, mobile, tab: "config", prefs: { sub: "actions", trigger: "away" } });
+          await x.sim("window.__systems[0].workflows.away = [arg, arg, { type: 'wait', seconds: 9 }]; return 1", first);
+          await x.ev("const a = r.host.actions; a.reset(); return r.host._fetch().then(() => { a.render(); return 1; })");
+          await x.waitFor("return r.host.actions.steps('main', 'away').length === 3 && r.querySelectorAll('.ag-wf-main .ag-wf-step').length >= 3");
+          await start(x);
+          await x.waitFor("return r.getElementById('ag-confirm').open");
+          await change(x);
+          const now = await lists(x);
+          await x.tap('#ag-confirm [data-c="yes"]');
+          await x.waitFor("return !r.getElementById('ag-confirm').open");
+          await x.page.waitForTimeout(150);
+          const then = await lists(x);
+          check(`${tag}: ${way}: ${what}: nichts wird entfernt`, now === then && JSON.parse(now)[1].length >= 2, J([now, then]));
+          await x.ctx.close();
+        }
+      }
+    }
+
     const q = await open(browser, { lang, mobile, tab: "config", prefs: { sub: "system" } });
     await q.tap('[data-sys="rt-open"]');
     await q.waitFor("return r.getElementById('ag-rtlist').open && r.querySelectorAll('#ag-rtlist .ag-rtrow').length > 1");
@@ -72,6 +111,19 @@ for (const [lang, mobile] of [["de", false], ["en", true]]) {
     await q.tap('#ag-rtlist [data-sys="rt-del"][data-index="0"]');
     check(`${tag}: Löschen einer Routine fragt nach`, await confirm(q));
     check(`${tag}: die bestätigte Routine ist weg, die übrigen bleiben`, await q.waitFor(`return JSON.stringify(r.host.systemUi.ensureDraft().routines.map((x) => x.id)) === ${J(J(rest))}`), J([first, await ids()]));
+    // Gegenprobe: während der Rückfrage verschwindet die Anlage, die nächste hat eine Routine mit derselben Kennung: sie bleibt
+    if (fetch) {
+      const last = rest[0];
+      await q.tap('#ag-rtlist [data-sys="rt-del"][data-index="0"]');
+      await q.waitFor("return r.getElementById('ag-confirm').open");
+      await gone(q, "next.routines = JSON.parse(JSON.stringify(first.routines))");
+      const kept = await q.ev("const d = r.host.systemUi.ensureDraft(); return [d.entry, d.routines.map((x) => x.id)]");
+      await q.tap('#ag-confirm [data-c="yes"]');
+      await q.waitFor("return !r.getElementById('ag-confirm').open");
+      await q.page.waitForTimeout(150);
+      const left = await q.ev("const d = r.host.systemUi.ensureDraft(); return [d.entry, d.routines.map((x) => x.id)]");
+      check(`${tag}: die gewählte Anlage ist weg: die gleiche Routine der nächsten Anlage bleibt`, kept[0] === "e_garage" && kept[1].includes(last) && J(left) === J(kept), J([kept, left]));
+    }
     check(`${tag}: Routinen: keine Fehler in der Konsole`, q.errors.length === 0, q.errors.join(" | "));
     await q.ctx.close();
   }

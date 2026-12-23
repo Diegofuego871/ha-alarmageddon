@@ -38,8 +38,6 @@ const SOUND_KEY = {
 // Panel. Mit einem Vergleich Zeichen für Zeichen galt ein eben gespeicherter Ablauf nach dem nächsten Laden als geändert ("3 Änderungen",
 // obwohl nichts offen war). Verglichen wird darum, was das Panel aus beiden Seiten selbst schreiben würde, mit sortierten Feldern.
 const stable = (v) => (Array.isArray(v) ? v.map(stable) : v && typeof v === "object" ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, stable(v[k])])) : v);
-// Dieselbe Aktion wie vor einer Rückfrage? Ein Abruf dazwischen baut einen unberührten Entwurf neu auf: gleicher Inhalt, neue Objekte (Review LOG-37)
-const sameStep = (a, b) => a === b || (a !== undefined && JSON.stringify(a) === JSON.stringify(b));
 const canonStep = (step, zone) => {
   try {
     return stable(toStep(fromStep(step), zone));
@@ -538,6 +536,15 @@ export class ActionsUi {
     const gi = groupIndex(zone);
     if (gi === null) return list;
     return list[gi]?.type === "group" && Array.isArray(list[gi].steps) ? list[gi].steps : [];
+  }
+
+  // Woran eine Rückfrage danach erkennt, dass sich nichts geändert hat (Review LOG-37): Anlage, Auslöser und die ganze Liste als Text (bei einer Gruppe
+  // die äussere). Als Text, weil ein Abruf dazwischen einen unberührten Entwurf neu aufbaut (gleicher Inhalt, neue Objekte); die ganze Liste, weil zwei
+  // Aktionen gleich sein können; die Anlage, weil die gewählte inzwischen anderswo entfernt und die nächste gewählt sein kann.
+  _stamp(zone, trigger = null) {
+    const entry = this.ensureDraft()?.entry;
+    const of = trigger ?? this.trigger;
+    return JSON.stringify([entry, of, this.steps(baseZone(zone), of)]);
   }
 
   // Schritte einer Liste samt denen ihrer Gruppen: die Grenze des Servers zählt beides (MAX_STEPS)
@@ -2326,7 +2333,8 @@ export class ActionsUi {
     // Liste, 41 von 40 Schritten, und das Speichern scheiterte); innerhalb derselben Liste zählt nur die Grenze einer Gruppe
     const size = 1 + (step.type === "group" ? (step.steps || []).length : 0);
     if (baseZone(src) !== dstBase ? this._full(dst, size) : inGroup(dst) && src !== dst && this.steps(dst).length + 1 > GROUP_MAX_STEPS) return null;
-    if (!(await this._confirmGroupMove(f, baseZone(src), dstBase, () => sameStep(this.steps(src)[from], step)))) return null;
+    const asked = this._stamp(src);
+    if (!(await this._confirmGroupMove(f, baseZone(src), dstBase, () => this._stamp(src) === asked))) return null;
     if (DELAY_ZONES.includes(dst) && isShortTone(f.kind)) Object.assign(f, { delay: true, wait: false });
     // Zielgruppe vor dem Entfernen merken: liegt der Schritt in derselben Liste davor, rückt die Gruppe um eine Stelle nach vorn
     const group = inGroup(dst) ? this.steps(dstBase)[groupIndex(dst)] : null;
@@ -2475,7 +2483,8 @@ export class ActionsUi {
     if (!this._zoneKinds(to.zone).includes(f.kind)) return null;
     const srcBase = baseZone(from.zone);
     const dstBase = baseZone(to.zone);
-    if (!(await this._confirmGroupMove(f, srcBase, dstBase, () => sameStep(this.steps(from.zone, from.trigger)[from.index], step)))) return null;
+    const asked = this._stamp(from.zone, from.trigger);
+    if (!(await this._confirmGroupMove(f, srcBase, dstBase, () => this._stamp(from.zone, from.trigger) === asked))) return null;
     if (DELAY_ZONES.includes(dstBase) && isShortTone(f.kind)) Object.assign(f, { delay: true, wait: false });
     const group = inGroup(to.zone) ? this.steps(dstBase, to.trigger)[groupIndex(to.zone)] : null;
     if (inGroup(to.zone) && group?.type !== "group") return null;
@@ -2682,11 +2691,11 @@ export class ActionsUi {
       const step = list[i];
       if (!step) return true;
       const group = step.type === "group";
+      const asked = this._stamp(zone);
       const name = (() => { const c = el.closest(".ag-wf-step"); return (group ? c?.querySelector(":scope > .ag-wf-ghead .ag-wf-gpill > span") : c?.querySelector(":scope > .ag-wf-text > b"))?.textContent.trim(); })() || this._t(group ? "grpTitle" : "stepDelete");
       this.host._confirm(this._t(group ? "stepDelGroupTitle" : "stepDelTitle"), this._t(group ? "stepDelGroupText" : "stepDelText", { name }), this._t("deleteOk"), true).then((ok) => {
-        const now = this.steps(zone);
-        if (!ok || !sameStep(now[i], step)) return; // nur die Aktion, nach der gefragt wurde
-        this._setSteps(now.filter((_s, k) => k !== i), zone);
+        if (!ok || this._stamp(zone) !== asked) return; // nur die Aktion, nach der gefragt wurde
+        this._setSteps(this.steps(zone).filter((_s, k) => k !== i), zone);
         this.saveState = null;
         this.render();
       });
