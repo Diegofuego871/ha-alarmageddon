@@ -92,6 +92,8 @@ const floorPaints = (s, where, sel, values) => s.ev(`const [where, sel, values] 
   check("Regler der Wandhöhe, gleiche Zahl der Stufen: der Boden wird höchstens einmal gemalt und ist richtig", same && same.n <= 1 && same.stale.length === 0, J(same));
   const other = await floorPaints(s, "planEdit", sel, [2.2, 3.2, 4]);
   check("andere Zahl der Stufen (Treppe nach unten): der Boden wird neu gemalt, nie ein veralteter", other && other.n >= 2 && other.stale.length === 0, J(other));
+  const sweep = await floorPaints(s, "planEdit", sel, Array.from({ length: 41 }, (_v, i) => 2 + i * 0.05));
+  check("jede Stellung des Reglers von 2 bis 4 m: der gezeigte Boden ist der, der frisch gemalt entstünde", sweep && sweep.n < 41 && sweep.stale.length === 0, J(sweep));
   check("Wandhöhe: keine Fehler in der Konsole", s.errors.length === 0, s.errors.join(" | "));
   await s.ctx.close();
 }

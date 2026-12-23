@@ -101,7 +101,7 @@
  "planoverflow-e2e.mjs": 5.6,
  "planshape-e2e.mjs": 10.8,
  "planslow-e2e.mjs": 64.0,
- "planstate-e2e.mjs": 16.0,
+ "planstate-e2e.mjs": 28.0,
  "planswipe-e2e.mjs": 94.6,
  "plansystem-e2e.mjs": 4.2,
  "planview-e2e.mjs": 41.8,
