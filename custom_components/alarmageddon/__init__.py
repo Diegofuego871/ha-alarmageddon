@@ -58,6 +58,7 @@ from .const import (
 )
 from .controller import AlarmController
 from .plans import options_sensors
+from .systems import without_own
 from .events import EventLog, async_remove_events
 from .recording import AlarmRecorder, async_remove_recordings
 from .backup import async_start_auto_backup, async_stop_auto_backup
@@ -162,6 +163,17 @@ def _migrate_accent(hass: HomeAssistant, entry: ConfigEntry) -> None:
     if entry.options.get(CONF_ACCENT) in RETIRED_ACCENTS:
         options = dict(entry.options)
         options.pop(CONF_ACCENT)
+        hass.config_entries.async_update_entry(entry, options=options)
+
+
+def _drop_own_sensors(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    """
+    Eigene Entitäten aus den Zonen nehmen (Review LOG-08): bis 2.39.x liessen sie sich im Optionsdialog wählen. Eine solche Einrichtung und ein Backup
+    davon laden so ohne die Schleife; mehr als ein Eintrag im Log ist nicht nötig, der Sensor konnte nie sinnvoll überwachen.
+    """
+    options = without_own(hass, entry.options)
+    if options != dict(entry.options):
+        _LOGGER.info("%s: entities of Alarmageddon itself were removed from the zones", entry.title)
         hass.config_entries.async_update_entry(entry, options=options)
 
 
@@ -336,6 +348,7 @@ async def _async_setup_entry(hass: HomeAssistant, entry: AlarmageddonConfigEntry
     _migrate_schedules(hass, entry)
     _migrate_main_code(hass, entry)
     _migrate_accent(hass, entry)
+    _drop_own_sensors(hass, entry)
     integration = await async_get_integration(hass, DOMAIN)
     settings = await async_get_settings(hass)
     # "Umgehen" gibt es seit 1.92.0 nicht mehr: das Laden der Einstellungen stellt beim Update alle Anlagen um; was danach noch kommt (die
@@ -360,6 +373,9 @@ async def _async_setup_entry(hass: HomeAssistant, entry: AlarmageddonConfigEntry
     entry.runtime_data = RuntimeData(controller, events, str(integration.version) if integration.version else None, notifier, workflow, recorder)
     _remove_unused_zones(hass, entry, controller)
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    # Noch einmal: nach dem Wiederherstellen auf einem neuen Home Assistant gibt es die eigenen Entitäten erst jetzt. Vor dem Start des Automaten und
+    # vor dem Update-Listener, wie die Umstellungen oben
+    _drop_own_sensors(hass, entry)
     # Empfängergruppen (1.100.0): eigene Dienste notify.<name>, für alle Anlagen einmal; Zusatz, ein Fehler hält die Anlage nie auf.
     # Vor dem Start des Automaten (Review LOG-02): eine Verzögerung, die während des Neustarts abgelaufen ist, und ein Sensor, der beim Laden öffnet,
     # lösen gleich danach aus; ohne den Dienst ginge die Alarmmeldung an eine Gruppe verloren

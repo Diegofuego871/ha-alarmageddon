@@ -39,7 +39,7 @@ _LOGGER = logging.getLogger(__name__)
 
 from . import backup, backup_upload, custom_sounds, display_names, last_change, plans, reception
 from .code import hash_code, match_code
-from .systems import async_create_system, new_system_name
+from .systems import async_create_system, new_system_name, own_sensors, without_own
 from .const import (
     BACKUP_UPLOAD_CHUNK_MAX,
     CONF_REALARM_COUNT,
@@ -658,6 +658,11 @@ async def ws_save_zones(hass: HomeAssistant, connection, msg: dict[str, Any]) ->
     if not _entity_ids_ok(named):
         connection.send_error(msg["id"], "invalid_entity", "Not an entity ID")
         return
+    # Eigene Entitäten hängen von der Zone ab, in der sie stünden (Review LOG-08). Ein älterer Eintrag, den das Panel nicht zeigt, hält das Speichern
+    # nicht auf: er fällt unten still weg
+    if (named & own_sensors(hass)) - plans.options_sensors(entry.options):
+        connection.send_error(msg["id"], "invalid_entity", "An entity of Alarmageddon itself cannot be in a zone")
+        return
     # Auch die Zone eines abgeschalteten Modus zählt (Review LOG-31): er behält seine Sensoren samt Eingangsverzögerung. Bis 2.39.0 liess sich nach dem
     # Abschalten nichts mehr speichern, solange ein Eingangssensor nur in diesem Modus stand.
     if set(msg["entry_sensors"]) - {e for members in zones.values() for e in members}:
@@ -699,7 +704,7 @@ async def ws_save_zones(hass: HomeAssistant, connection, msg: dict[str, Any]) ->
             return
         options[CONF_SENSOR_MODES] = {m: {e: dict(o) for e, o in per.items() if o} for m, per in msg["sensor_modes"].items() if any(per.values())}
     # Neuladen übernimmt der Update-Listener; der Zustand der Anlage übersteht es (RestoreEntity)
-    changed = hass.config_entries.async_update_entry(entry, options=options)
+    changed = hass.config_entries.async_update_entry(entry, options=without_own(hass, options))
     # "reload": lädt die Anlage neu? Home Assistant lädt nur neu, wenn sich die Optionen wirklich geändert haben. Ohne diese Angabe
     # wartete das Panel mit der Ladeanzeige 25 Sekunden auf eine neue Kennung, die nie kam.
     connection.send_result(msg["id"], {"ok": True, "reload": bool(changed)})

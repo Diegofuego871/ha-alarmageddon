@@ -18,7 +18,7 @@ from homeassistant.core import callback
 from homeassistant.data_entry_flow import section
 from homeassistant.helpers import selector
 
-from .systems import new_system_name
+from .systems import new_system_name, own_sensors, without_own
 from .const import (
     CONF_CODE_ACK_REQUIRED,
     CONF_CODE_MODE_REQUIRED,
@@ -44,7 +44,6 @@ SECTION_ZONES = "zones"
 SECTION_DELAYS = "delays"
 SECTION_BEHAVIOUR = "behaviour"
 
-_SENSORS = selector.EntitySelector(selector.EntitySelectorConfig(domain="binary_sensor", multiple=True))
 _SECONDS = selector.NumberSelector(
     selector.NumberSelectorConfig(min=0, max=MAX_DELAY, step=1, unit_of_measurement="s", mode=selector.NumberSelectorMode.BOX)
 )
@@ -106,7 +105,8 @@ class AlarmageddonOptionsFlow(OptionsFlow):
     """Zonen, Verzögerungen und Verhalten einer Anlage (die Codes stehen seit 1.90.0 nur im Panel)."""
 
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        current = {**default_options(), **self.config_entry.options}
+        # Ohne eigene Entitäten (Review LOG-08): die Auswahl unten lehnt sie ab, auch als Vorgabe, und der Dialog liesse sich sonst nie speichern
+        current = {**default_options(), **without_own(self.hass, self.config_entry.options)}
         errors: dict[str, str] = {}
         if user_input is not None:
             zones = user_input.get(SECTION_ZONES, {})
@@ -148,16 +148,19 @@ class AlarmageddonOptionsFlow(OptionsFlow):
 
         return self.async_show_form(step_id="init", data_schema=self._schema(current), errors=errors)
 
-    @staticmethod
-    def _schema(o: dict[str, Any]) -> vol.Schema:
+    def _schema(self, o: dict[str, Any]) -> vol.Schema:
+        # Je Aufruf gebaut: die eigenen Entitäten aller Anlagen fehlen in der Auswahl, und Home Assistant lehnt sie auch beim Absenden ab
+        sensors = selector.EntitySelector(
+            selector.EntitySelectorConfig(domain="binary_sensor", multiple=True, exclude_entities=sorted(own_sensors(self.hass)))
+        )
         zones = vol.Schema(
-            {vol.Optional(f"{CONF_ZONE_PREFIX}{m}", default=o[f"{CONF_ZONE_PREFIX}{m}"]): _SENSORS for m in MODES}
+            {vol.Optional(f"{CONF_ZONE_PREFIX}{m}", default=o[f"{CONF_ZONE_PREFIX}{m}"]): sensors for m in MODES}
         )
         delays = vol.Schema(
             {
                 **{vol.Required(f"{CONF_EXIT_DELAY_PREFIX}{m}", default=o[f"{CONF_EXIT_DELAY_PREFIX}{m}"]): _SECONDS for m in MODES},
                 vol.Required(CONF_ENTRY_DELAY, default=o[CONF_ENTRY_DELAY]): _SECONDS,
-                vol.Optional(CONF_ENTRY_SENSORS, default=o[CONF_ENTRY_SENSORS]): _SENSORS,
+                vol.Optional(CONF_ENTRY_SENSORS, default=o[CONF_ENTRY_SENSORS]): sensors,
             }
         )
         behaviour = vol.Schema(
