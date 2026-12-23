@@ -1,0 +1,6 @@
+# HACS lädt je Installation und Update das ganze Archiv des Tags, nutzt daraus aber nur custom_components: grosse Ordner der Doku bleiben draussen.
+# Wirkt nur auf `git archive` (die Archive von GitHub), nie auf einen Checkout. Nur feste Ordner unter /docs (tests/test_archive.py)
+/docs/mockups export-ignore
+/docs/archive export-ignore
+/docs/review-2026-12-14 export-ignore
+/docs/img export-ignore
