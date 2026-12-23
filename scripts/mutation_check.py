@@ -3077,7 +3077,7 @@ MUTATIONS = [
      "tests/test_delivery.py -k never_counts_as_the_scheduled"),
     # Code-Review 2026-12-22 (Stand 2.39.0), tests/test_review_2_39.py
     ("Review LOG-02: der Dienst einer Empfängergruppe steht erst am Ende des Ladens (Alarmmeldung beim Start verloren)", "__init__.py",
-     "    if groups is not None:\n        groups.async_sync()\n", "    if groups is not None:\n        entry.async_on_state_change(groups.async_sync)\n",
+     "        groups.async_sync()\n    # Erst nach dem Wiederherstellen", "        entry.async_on_state_change(groups.async_sync)\n    # Erst nach dem Wiederherstellen",
      "tests/test_review_2_39.py -k ran_out_during_the_restart"),
     ("Review LOG-02: der Dienst einer Empfängergruppe endet beim Neuladen vor der Empfangsprüfung (Alarmmeldung verloren)", "__init__.py",
      '        await _isolated(entry, async_stop_delivery(hass), "stopping the delivery check")\n',
@@ -3128,6 +3128,8 @@ MUTATIONS = [
     ("Review LOG-72: beginnt der Alarm mitten im Zurückstellen eines Tons, gilt der halb zurückgestellte Lautsprecher als Zustand von vorher", "workflow.py",
      '            if owner is not None and owner.get("after") and any(run is owner for run in self._stopping):\n', "            if False:\n",
      "tests/test_review_2_39.py -k never_silences_the_alarm"),
+    ("Review LOG-02: eine andere Anlage, die während des Ladens entfernt wird, nimmt den Dienst der Gruppe für immer mit", "__init__.py",
+     "        groups.async_sync()\n    # Empfangsprüfung", "        pass\n    # Empfangsprüfung", "tests/test_review_2_39.py -k another_system_that_is_removed"),
 ]
 
 

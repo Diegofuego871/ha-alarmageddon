@@ -25,6 +25,7 @@ from pytest_homeassistant_custom_component.common import async_mock_service, moc
 
 import custom_components.alarmageddon as integration
 from custom_components.alarmageddon.settings import async_get_settings
+from custom_components.alarmageddon.workflow import WorkflowRunner
 
 from .conftest import ALARM, FRONT_DOOR, MOTION, WINDOW, setup_alarm
 from .test_alarm import call, settle, state
@@ -87,6 +88,32 @@ async def test_a_recipient_group_gets_the_alarm_of_an_entry_delay_that_ran_out_d
     await settle(hass)
     assert state(hass) == AlarmControlPanelState.TRIGGERED
     assert len(push) == 1
+
+
+async def test_a_recipient_group_survives_another_system_that_is_removed_while_this_one_loads(hass: HomeAssistant, monkeypatch) -> None:
+    """Zwei Anlagen: die eine wird entfernt, während die andere beim Neuladen noch auf Geräte wartet; ihr Alarm erreicht die Gruppe trotzdem, einmal."""
+    push = await _alarm_goes_to_a_group(hass)
+    first, second = await setup_alarm(hass, "Anbau"), await setup_alarm(hass, "Garage")
+    start, waiting, go_on = WorkflowRunner.async_start, asyncio.Event(), asyncio.Event()
+
+    async def slow(self) -> None:
+        await start(self)
+        waiting.set()
+        await go_on.wait()  # ein gespeicherter Lauf wird zurückgestellt, die Geräte antworten langsam
+
+    with monkeypatch.context() as patched:
+        patched.setattr(WorkflowRunner, "async_start", slow)
+        reload = hass.async_create_task(hass.config_entries.async_reload(second.entry_id))
+        await waiting.wait()
+        await hass.config_entries.async_remove(first.entry_id)
+        go_on.set()
+        await reload
+    await settle(hass)
+    await call(hass, "alarm_arm_home", "alarm_control_panel.garage")
+    hass.states.async_set(WINDOW, "on")
+    await settle(hass)
+    assert state(hass, "alarm_control_panel.garage") == AlarmControlPanelState.TRIGGERED
+    assert hass.services.has_service("notify", "familie") and len(push) == 1
 
 
 # ----- LOG-04: Moduswechsel, während ein Ton endet -----
