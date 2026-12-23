@@ -7,6 +7,31 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [2.39.1] - 2026-12-23
+
+Korrekturen aus einem vollständigen Review des Codes. Bedienung, Texte, Entitäten, Dienste und Einstellungen sind unverändert.
+
+### Behoben
+
+- **Alarmton auf einem Lautsprecher, der gerade einen anderen Ton beendet:** löste der Alarm genau dann aus, wenn ein Ausgangston oder ein Aktivierungston endete, konnte der alte Ton den gemeinsamen Lautsprecher mitten im Alarm ausschalten oder leise stellen. Der Alarmton behält jetzt Lautsprecher und Lautstärke, auch wenn der Ablauf auf den alten Ton wartet ("Bis der Ton endet") und wenn ein anderes Gerät langsam antwortet. Nach dem Deaktivieren steht der Lautsprecher wieder wie vor dem Ton.
+- **Alarmmeldung an eine Empfängergruppe:** sie ging verloren, wenn der Alarm begann, während die Anlage neu geladen wurde oder Home Assistant startete, oder wenn gleichzeitig eine andere Anlage entfernt wurde.
+- **Test und echter Alarm zugleich:** das Ende eines Tests schaltet die Sirene eines Alarms, der in diesem Augenblick beginnt, nicht mehr aus.
+- **Wechsel des Modus, während ein Ton endet:** die Aktionen beim Scharfschalten überschreiben einen gerade begonnenen Alarm nicht mehr, und die Aktionen des neuen Modus laufen zu Ende. Zwei gleichzeitige Befehle zum Scharfschalten starten die Ausgangsverzögerung nicht mehr neu.
+- **Eigene Töne:** ein beschädigter Eintrag nimmt Panel und Plan nicht mehr mit, eine leere WAV-Datei spielt den Standardton, und gebaute Tondateien verlassen den Arbeitsspeicher wieder.
+- **Plan:** fehlt die Datei eines Planbilds, gehen die übrigen Stockwerke nicht mehr verloren (Ausnahme: sehr schmale oder flache Pläne). Die Karte fürs Dashboard erholt sich von einem gescheiterten Laden, "Rückgängig" gibt der nächsten Pfeiltaste einen eigenen Schritt, und Zwischenspeichern im 3D-Fenster hinterlässt keinen falschen Konflikt mehr.
+- **Panel:** Löschen und Verschieben wirken auch, wenn während der Rückfrage neue Daten eintreffen, und treffen nie eine andere Aktion. Die Protokolle von HealthCheck und Empfangsprüfung zeigen nach schnellem Wechsel nicht mehr die Daten des falschen Eintrags.
+
+### Geändert
+
+- **Kleinerer Download in HACS:** Bilder der Doku und Mockups sind nicht mehr Teil des Archivs (rund 5 statt 168 MB).
+- **Weniger Arbeit im Browser:** 3D-Boden, Standbild des Nachbarstockwerks, Wiedergabe und Protokoll zeichnen nur neu, wenn sich etwas geändert hat; die Dashboard-Karten laden ihre Module zugleich.
+
+### Sicherheit
+
+- **Diagnose:** Zugangsdaten in den Daten einer Aktion werden auch bei Schlüsselnamen geschwärzt, die vorher nicht erkannt wurden.
+- **Karte fürs Dashboard:** normale Benutzer bekommen vom 3D-Modell nur noch, was die Karte zeichnet.
+- **Tondateien ohne Anmeldung:** eine unsinnig lange Zahl in der Adresse ergibt keinen Fehler auf dem Server mehr.
+
 ## [2.39.0] - 2026-12-21
 
 ### Hinzugefügt
@@ -4691,6 +4716,7 @@ Erste Vorabversion: der Kern der Alarmanlage mit Unterstützung für Apple HomeK
 - **Neustart:** Zustand, Verzögerungen und Alarm laufen nach einem Neustart oder beim Ändern der Optionen weiter. Eine Eingangsverzögerung, die während des Neustarts abgelaufen ist, wird zum Alarm. Ein Sensor, der aus "nicht verfügbar" als offen zurückkommt, löst nicht aus.
 - **Sprachen:** Englisch und Deutsch.
 
+[2.39.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.39.1
 [2.39.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.39.0
 [2.38.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.38.0
 [2.37.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.37.1

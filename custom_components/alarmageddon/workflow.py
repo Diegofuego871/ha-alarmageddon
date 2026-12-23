@@ -608,10 +608,12 @@ class WorkflowRunner:
         self._stopping.append(run)
         try:
             await self._end_test()
-            # Ein Ton mit "Warten, bis fertig" räumt nach dem Abbruch für sich auf (_watched wartet nicht auf ihn): der Lauf endet erst mit ihm, wie bei
+            # Ein Ton mit "Bis der Ton endet" räumt nach dem Abbruch für sich auf (_watched wartet nicht auf ihn): der Lauf endet erst mit ihm, wie bei
             # einem Ton nebenher. Sonst gälte er als beendet, während der Ton den Lautsprecher noch zurückstellt, und ein Alarm wartete nicht (LOG-80)
-            if rest := self._unwinding - earlier:
-                await asyncio.wait(rest, timeout=SERVICE_TIMEOUT)
+            # In einer Gruppe meldet erst der abgebrochene äussere Schritt den inneren: darum wiederholt, alles zusammen höchstens SERVICE_TIMEOUT
+            until = self.hass.loop.time() + SERVICE_TIMEOUT
+            while (rest := self._unwinding - earlier) and (left := until - self.hass.loop.time()) > 0:
+                await asyncio.wait(rest, timeout=left)
         finally:
             self._stopping = [old for old in self._stopping if old is not run]
         if self._run is not None:

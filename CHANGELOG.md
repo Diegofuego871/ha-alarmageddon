@@ -7,6 +7,31 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.39.1] - 2026-12-23
+
+Fixes from a complete review of the code. Operation, texts, entities, services and settings are unchanged.
+
+### Fixed
+
+- **Alarm sound on a speaker that is just ending another tone:** if the alarm triggered exactly while an exit tone or an arming tone ended, the old tone could switch off the shared speaker or turn it down in the middle of the alarm. The alarm sound now keeps its speaker and its volume, also if the flow waits for the old tone ("Until the sound ends") and when another device answers slowly. After disarming, the speaker is back as it was before the tone.
+- **Alarm message to a recipient group:** it was lost if the alarm began while the system was reloading or Home Assistant was starting, or if another system was being removed at the same time.
+- **Test and real alarm at once:** the end of a test no longer switches off the siren of an alarm that begins at that moment.
+- **Changing the mode while a tone ends:** the arming actions no longer overwrite an alarm that has just begun, and the actions of the new mode run to the end. Two arming commands at the same time no longer restart the exit delay.
+- **Custom sounds:** a damaged entry no longer takes the panel and the plan down with it, an empty WAV file plays the default sound, and built sound files leave memory again.
+- **Plan:** if the file of a plan image is missing, the other floors are no longer lost (exception: very narrow or flat plans). The dashboard card recovers from a failed load, "Undo" gives the next arrow key a step of its own, and saving in between in the 3D window no longer leaves a false conflict behind.
+- **Panel:** deleting and moving also work if new data arrives while the question is open, and never hit another action. The logs of HealthCheck and the delivery check no longer show the data of the wrong entry after switching quickly.
+
+### Changed
+
+- **Smaller download in HACS:** documentation images and mockups are no longer part of the archive (about 5 instead of 168 MB).
+- **Less work in the browser:** the 3D floor, the still image of the neighbouring floor, the replay and the log only redraw when something changed; the dashboard cards load their modules at the same time.
+
+### Security
+
+- **Diagnostics:** credentials in the data of an action are now also redacted for key names that were not recognised before.
+- **Dashboard card:** normal users only receive the parts of the 3D model that the card draws.
+- **Sound files without sign-in:** an absurdly long number in the address no longer causes a server error.
+
 ## [2.39.0] - 2026-12-21
 
 ### Added
@@ -4691,6 +4716,7 @@ First pre-release: the alarm core with Apple HomeKit support. The graphical setu
 - **Restart:** state, delays and alarm continue after a restart or when the options change. An entry delay that ran out during the restart becomes an alarm. A sensor that comes back from "unavailable" as open does not trigger.
 - **Languages:** English and German.
 
+[2.39.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.39.1
 [2.39.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.39.0
 [2.38.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.38.0
 [2.37.1]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.37.1

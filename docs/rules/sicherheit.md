@@ -47,7 +47,11 @@ Ausgelagert aus `CLAUDE.md` (Review 2026-12-14, DOCS-1), Wortlaut unverändert. 
   **Übergabe zwischen Läufen (K1):** ein endender Lauf (quittierter Alarm, Voralarm, Test) stellt Geräte, die ein neuer Alarm schon schaltet, nie zurück,
   sondern gibt ihren Zustand von vorher weiter (`workflow._owned_by_alarm`, `_hand_over`, `_taken_over`); ein Schritt des Alarms wartet höchstens
   `HANDOVER_TIMEOUT`, bis der alte Lauf ein Gerät freigibt (`_await_free`, in `step_budget` eingerechnet). Jeder neue Schritt, der Geräte schaltet, ruft
-  `_await_free` und stellt über `_restore(run, owner)` zurück. **Sensorgedächtnis (H1, M1):** zu → ausgefallen (während überwacht) → offen zählt nach
+  `_await_free` und stellt über `_restore(run, owner)` zurück. **Seit 2.39.1 (Review 2026-12-23, LOG-72 und LOG-80)** gilt das auch für einen endenden
+  Ton neben dem Alarm (`_stop_side_run`: `yield`, in `_stopping`, auch beim letzten Stopp): der Stand vor dem Ton liegt schon vor dem Stoppen im Lauf (`_offer`, sonst
+  machte Sonos einen Schnappschuss mitten im Ton), der Lauf wartet auch auf einen Ton mit "Bis der Ton endet" (`wait`, `_unwinding`), und ein Sonos ohne Schnappschuss
+  bekommt danach seine Lautstärke gesetzt (nie, solange ein Alarm auf ihm spielt). Tests `tests/test_review_2_39.py`, immer mit abgewartetem und mit
+  nebenher laufendem Ton. **Sensorgedächtnis (H1, M1):** zu → ausgefallen (während überwacht) → offen zählt nach
   `RETURN_CONFIRM` als Öffnen; Wechsel während des Neuladens reicht `_replay_handover` nach (gemerkt in `_take_handover`); nie ein Alarm aus "nicht verfügbar → offen" ohne vorheriges
   "zu" unter Überwachung. **"Muss beim Scharfschalten erreichbar sein" (M4):** Option `reachable` (Voreinstellung Tür, Fenster, Bewegung; einmalige
   Migration über `presets_reachable` in Einstellungen und Backups, danach entscheidet der Nutzer); `open_ok` wird im Panel umgekehrt als "Muss

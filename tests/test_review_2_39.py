@@ -333,18 +333,19 @@ TONE = {"type": "chime", "players": [PLAYER], "sound": "tone_pip", "duration": 3
 ALARM_TONE = {"type": "sound", "players": [PLAYER], "sound": "siren", "duration": 0, "volume": 0.9}
 
 
-async def _tone_ends(hass: HomeAssistant, how: str, before: str = "off"):
+async def _tone_ends(hass: HomeAssistant, how: str, before: str = "off", tone: dict[str, Any] | None = None):
     """Ein Ton neben dem Alarm läuft auf dem Lautsprecher (vorher `before`, Lautstärke 0,3) und beginnt gerade zu enden."""
+    tone = tone or TONE
     await hass.config.async_update(internal_url="http://192.168.1.2:8123")
     hass.states.async_set(PLAYER, before, {"volume_level": 0.3})
     player = _real_player(hass, ANSWER)
     if how == "exit":
-        entry = await setup_alarm(hass, exit_delay_away=60, workflows_arming={"away": [TONE]}, workflows={"away": [ALARM_TONE]})
+        entry = await setup_alarm(hass, exit_delay_away=60, workflows_arming={"away": [tone]}, workflows={"away": [ALARM_TONE]})
         await hass.services.async_call("alarm_control_panel", "alarm_arm_away", {"entity_id": ALARM}, blocking=True)
         await asyncio.sleep(5 * ANSWER)
         entry.runtime_data.controller._go_armed()
     else:
-        entry = await setup_alarm(hass, exit_delay_away=0, exit_delay_home=0, workflows_armed={"home": [TONE], "away": [TONE]}, workflows={"away": [ALARM_TONE]})
+        entry = await setup_alarm(hass, exit_delay_away=0, exit_delay_home=0, workflows_armed={"home": [tone], "away": [tone]}, workflows={"away": [ALARM_TONE]})
         await hass.services.async_call("alarm_control_panel", "alarm_arm_home", {"entity_id": ALARM}, blocking=True)
         await asyncio.sleep(5 * ANSWER)
         await hass.services.async_call("alarm_control_panel", "alarm_arm_away", {"entity_id": ALARM}, blocking=True)
@@ -358,7 +359,7 @@ async def _tone_ends(hass: HomeAssistant, how: str, before: str = "off"):
 async def test_an_ending_tone_never_silences_the_alarm_on_the_same_speaker(hass: HomeAssistant, monkeypatch, how: str, step: float, wait: bool) -> None:
     """
     Der Sensor öffnet zu jedem Zeitpunkt, während der alte Ton endet: der Alarmton spielt weiter, mit seiner Lautstärke, nie aus. Auch, wenn der
-    Ablauf auf den alten Ton wartet ("Warten, bis fertig"): sein Ende läuft dann in einer eigenen Aufgabe (LOG-80).
+    Ablauf auf den alten Ton wartet ("Bis der Ton endet"): sein Ende läuft dann in einer eigenen Aufgabe (LOG-80).
     """
     monkeypatch.setitem(TONE, "wait", wait)
     entry, _player = await _tone_ends(hass, how)
@@ -374,6 +375,24 @@ async def test_an_ending_tone_never_silences_the_alarm_on_the_same_speaker(hass:
     assert (after.state, after.attributes["volume_level"]) == ("off", 0.3), "nach dem Deaktivieren wie vor dem Ton, auch wenn der Alarm mitten im Zurückstellen begann"
     runner = entry.runtime_data.workflow
     assert runner.running is None and not runner._stopping and not runner._handover["snapshot"]
+
+
+@pytest.mark.parametrize("group_wait", [False, True], ids=["Gruppe nebenher", "Gruppe abgewartet"])
+@pytest.mark.parametrize("step", [1.2, 3.2])
+async def test_an_ending_tone_in_a_group_never_silences_the_alarm_on_the_same_speaker(hass: HomeAssistant, step: float, group_wait: bool) -> None:
+    """Dasselbe für einen abgewarteten Ton in einer Gruppe: der Lauf wartet auch auf den inneren Schritt, den erst die abgebrochene Gruppe freigibt (LOG-80)."""
+    group = {"type": "group", "mode": "count", "count": 2, "steps": [{**TONE, "wait": True}], "wait": group_wait}
+    entry, _player = await _tone_ends(hass, "exit", tone=group)
+    await asyncio.sleep(step * ANSWER)
+    hass.states.async_set(WINDOW, "on")
+    await asyncio.sleep(15 * ANSWER)
+    speaker = hass.states.get(PLAYER)
+    assert (state(hass), speaker.state, speaker.attributes["volume_level"]) == (AlarmControlPanelState.TRIGGERED, "playing", 0.9)
+    await hass.services.async_call("alarm_control_panel", "alarm_disarm", {"entity_id": ALARM}, blocking=True)
+    await asyncio.sleep(10 * ANSWER)
+    after = hass.states.get(PLAYER)
+    assert (after.state, after.attributes["volume_level"]) == ("off", 0.3)
+    assert not entry.runtime_data.workflow._stopping
 
 
 @pytest.mark.parametrize("wait", [False, True], ids=["nebenher", "abgewartet"])
