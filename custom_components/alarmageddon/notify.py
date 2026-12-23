@@ -644,6 +644,7 @@ class Notifier:
             self._alarm_sensor = self._ctl.triggered_by
         self._unsubs.append(self._ctl.add_listener(self._on_change))
         self._unsubs.append(self._ctl.add_event_listener(self._on_event))
+        self._unsubs.append(self._ctl.add_record_listener(self._on_repeat))
         self._unsubs.append(self.hass.bus.async_listen("mobile_app_notification_action", self._on_action))
 
     @callback
@@ -707,14 +708,26 @@ class Notifier:
                 self.send_event("disarmed", was_mode, person=by)
 
     @callback
+    def _remember_attempt(self, mode: str | None) -> bool:
+        """Der gescheiterte Versuch wird gemerkt: die Knöpfe schalten genau diesen Modus scharf, und nur eine Zeit lang."""
+        if mode not in self._ctl.modes:
+            return False
+        self._arm_attempts()[self.entry.entry_id] = {"mode": mode, "at": dt_util.utcnow()}
+        return True
+
+    @callback
+    def _on_repeat(self, kind: str, data: dict[str, Any]) -> None:
+        """Derselbe Fehlschlag noch einmal innert einer Minute (Review SEC-01): keine neue Meldung, aber die Knöpfe der letzten gelten ab jetzt."""
+        if kind == "arm_failed" and self._on("arm_failed"):
+            self._remember_attempt(data.get("mode"))
+
+    @callback
     def _on_event(self, kind: str, data: dict[str, Any]) -> None:
         name = self.entry.title
         if kind == "arm_failed" and self._on("arm_failed"):
             sensors = ", ".join(self._name(e) for e in data.get("sensors", []))
             actions = []
-            if data.get("mode") in self._ctl.modes:
-                # Der gescheiterte Versuch wird gemerkt: die Knöpfe schalten genau diesen Modus scharf, und nur eine Zeit lang
-                self._arm_attempts()[self.entry.entry_id] = {"mode": data["mode"], "at": dt_util.utcnow()}
+            if self._remember_attempt(data.get("mode")):
                 actions = [{"action": f"{prefix}{self.entry.entry_id}", "title": self._t(f"action_{key}")}
                            for key, prefix in (("retry", PUSH_ACTION_RETRY), ("force", PUSH_ACTION_FORCE)) if self.cfg.get(f"arm_{key}_action")]
             # Nicht erreichbare Sensoren (1.87.0, "Muss beim Scharfschalten erreichbar sein") stehen in einem eigenen Satz
@@ -844,7 +857,8 @@ class Notifier:
         try:
             await self._ctl.async_arm(mode, None, self._t("by_push"), skip_code=True, force=force)
         except HomeAssistantError:
-            # "Erneut versuchen" bei immer noch offenem Sensor: der Automat hat es schon gemeldet (neue Meldung mit Knöpfen)
+            # "Erneut versuchen" bei immer noch offenem Sensor: der Automat hat es schon gemeldet (neue Meldung mit Knöpfen; für dieselben Sensoren
+            # höchstens eine je Minute, die Knöpfe der letzten gelten weiter)
             _LOGGER.debug("%s: arming by push action was not possible", self.entry.title)
 
     def _alarm_steps(self) -> list[dict[str, Any]]:

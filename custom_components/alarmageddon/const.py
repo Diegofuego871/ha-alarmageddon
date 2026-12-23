@@ -204,6 +204,8 @@ OPT_REPORT_ONLY: Final = "report_only"
 REPORT_THROTTLE: Final = 60  # höchstens eine Meldung pro Sensor und Minute
 # Weiterer Sensor im Zustand "Alarm" (1.87.0, Code-Review H2): Protokoll und Meldung höchstens einmal je Sensor in dieser Zeit (Sekunden)
 ALARM_AGAIN_THROTTLE: Final = 300
+# "Scharfschalten nicht möglich" (2.40.0): Meldung und Protokoll für denselben Modus und dieselben Sensoren höchstens einmal in dieser Zeit (Sekunden)
+ARM_FAILED_THROTTLE: Final = 60
 # Meldung "Sensor im scharfen Zustand nicht erreichbar" (1.87.0, Code-Review M6): je Sensor höchstens einmal in dieser Zeit (Sekunden); das
 # Protokoll bleibt vollständig. Ein flatternder Sensor löste bis 1.86.x bei jedem Abriss eine kritische Meldung aus.
 OFFLINE_NOTIFY_GAP: Final = 600

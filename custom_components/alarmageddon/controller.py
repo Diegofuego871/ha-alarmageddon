@@ -37,6 +37,7 @@ from .devices import display_name
 from .last_change import is_real_change, lock_state
 from .const import (
     ALARM_AGAIN_THROTTLE,
+    ARM_FAILED_THROTTLE,
     ARM_ON_CLOSE_SETTLE,
     CODE_LOCKOUT_STEPS,
     DATA_SENSOR_HANDOVER,
@@ -235,6 +236,8 @@ class AlarmController:
         self._alarm_in_arming = False
         # Weiterer Sensor im Zustand "Alarm" (1.87.0, Code-Review H2): wann je Sensor zuletzt gemeldet
         self._last_again: dict[str, datetime] = {}
+        # "Scharfschalten nicht möglich": wann zuletzt gemeldet, je Modus, offenen und nicht erreichbaren Sensoren (_arm_failed)
+        self._arm_failed_at: dict[tuple[str, frozenset[str], frozenset[str]], datetime] = {}
         # Sperren nach falschen Codes seit dem letzten richtigen (1.87.0, Code-Review M2): bestimmt die Dauer der nächsten Sperre
         self._lockouts = 0
 
@@ -1171,6 +1174,23 @@ class AlarmController:
         if self._stopped:
             raise _error("system_reloading")
 
+    @callback
+    def _arm_failed(self, mode: str, sensors: list[str], unreachable: list[str]) -> None:
+        """
+        Gescheitertes Scharfschalten melden (Review SEC-01): jeder Benutzer darf scharf schalten, eine Schleife füllte sonst Handy und Protokoll. Jede
+        gemeldete Zusammenstellung hat ihre eigene Zeit, damit Hin- und Herwechseln nichts umgeht; abgelaufene fallen weg, die Liste wächst nicht.
+        Eine Wiederholung geht nur an die Zuhörer der Zeitachse: die Knöpfe der Meldung gelten ab dem letzten Versuch (notify.py).
+        """
+        now = dt_util.utcnow()
+        # Eine Zeit in der Zukunft (zurückgestellte Uhr) zählt als abgelaufen, sonst bliebe die Meldung stundenlang aus
+        self._arm_failed_at = {key: at for key, at in self._arm_failed_at.items() if 0 <= (now - at).total_seconds() < ARM_FAILED_THROTTLE}
+        key = (mode, frozenset(sensors), frozenset(unreachable))
+        if key in self._arm_failed_at:
+            self.record("arm_failed", mode=mode)
+            return
+        self._arm_failed_at[key] = now
+        self._emit("arm_failed", mode=mode, sensors=list(sensors), unreachable=list(unreachable))
+
     async def async_arm(self, mode: str, code: str | None, changed_by: str | None = None, skip_code: bool = False, force: bool = False) -> None:
         # skip_code nur für den Zeitplan, den ein Administrator eingerichtet hat, und für die Knöpfe der Meldung "Scharfschalten
         # nicht möglich". force (nur dieser Knopf, 1.18.0): offene Sensoren verhindern das Scharfschalten nicht, sie werden bis
@@ -1207,7 +1227,7 @@ class AlarmController:
         open_now = [] if force else self.blocking_sensors(mode)
         offline_now = [] if force else self.blocking_unreachable(mode)
         if open_now or offline_now:
-            self._emit("arm_failed", mode=mode, sensors=list(open_now), unreachable=list(offline_now))
+            self._arm_failed(mode, open_now, offline_now)
             if offline_now:
                 raise _error("sensors_not_ready", unreachable=", ".join(self._name(e) for e in offline_now),
                              open=", ".join(self._name(e) for e in open_now) or "-")
