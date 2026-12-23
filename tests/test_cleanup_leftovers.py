@@ -19,6 +19,8 @@ from custom_components.alarmageddon.const import (
     DOMAIN,
     EVENTS_STORE_KEY,
     HEALTHLOG_STORE_KEY,
+    INCIDENTS_OPEN_STORE_KEY,
+    INCIDENTS_STORE_KEY,
     MONITOR_STORE_KEY,
     RECORDINGS_STORE_KEY,
     SETTINGS_STORE_KEY,
@@ -33,7 +35,7 @@ GONE = "01ORPHANORPHANORPHANORPH01"
 # Je Backup eine eigene Datei, gemeinsame Dateien daneben: sie gelten nie als Reste (Backups bleiben immer), auch mit einer Kennung, die wie die
 # einer Anlage aussieht
 BACKUP_FILES = ("alarmageddon.backup.0123456789ab", "alarmageddon.backup_blob." + "c" * 64, "alarmageddon.backups_index")
-KINDS = (EVENTS_STORE_KEY, RECORDINGS_STORE_KEY, WORKFLOW_STORE_KEY, MONITOR_STORE_KEY, STATE_STORE_KEY)
+KINDS = (EVENTS_STORE_KEY, INCIDENTS_STORE_KEY, INCIDENTS_OPEN_STORE_KEY, RECORDINGS_STORE_KEY, WORKFLOW_STORE_KEY, MONITOR_STORE_KEY, STATE_STORE_KEY)
 
 
 def _store(hass_storage, key: str, data=None) -> None:

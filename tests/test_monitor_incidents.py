@@ -7,14 +7,21 @@ Vorfall ist nie ein Alarm, und das Festhalten hält nie eine Regel auf.
 
 from __future__ import annotations
 
+import copy
+from datetime import timedelta
 import json
 
 import pytest
+from homeassistant.const import EVENT_HOMEASSISTANT_FINAL_WRITE
 from homeassistant.core import HomeAssistant
+from homeassistant.util import dt as dt_util
+from pytest_homeassistant_custom_component.common import async_fire_time_changed
 
+import custom_components.alarmageddon as integration
 from custom_components.alarmageddon import backup
-from custom_components.alarmageddon.const import INCIDENT_LIMITS_MAX, INCIDENT_SAMPLES_MAX, INCIDENTS_KEEP, INCIDENTS_STORE_KEY
-from custom_components.alarmageddon.monitor_incidents import MonitorIncidents, valid_backup_incidents, valid_incident
+from custom_components.alarmageddon.const import INCIDENT_LIMITS_MAX, INCIDENT_SAMPLES_MAX, INCIDENTS_KEEP, INCIDENTS_OPEN_STORE_KEY, INCIDENTS_STORE_KEY
+from custom_components.alarmageddon import monitor_incidents
+from custom_components.alarmageddon.monitor_incidents import SAVE_DELAY, MonitorIncidents, valid_backup_incidents, valid_incident
 
 from .test_alarm import state
 from .test_monitor import DOOR, TEMP, _is, _rule, _setup, _value, set_temp, settle
@@ -400,3 +407,153 @@ async def test_the_limit_history_is_part_of_the_backup(hass: HomeAssistant) -> N
     entry = hass.config_entries.async_get_entry(entry.entry_id)
     (back,) = _incidents(entry).incidents
     assert back["limits"] == exported["limits"] and back["limit"] == "10"
+
+
+# ----- Laufende Vorfälle in eigener Ablage (Review PERF-02) -----
+
+
+def _keys(entry_id: str) -> tuple[str, str]:
+    return f"{INCIDENTS_STORE_KEY}.{entry_id}", f"{INCIDENTS_OPEN_STORE_KEY}.{entry_id}"
+
+
+def _stored(hass_storage, key: str, data) -> None:
+    hass_storage[key] = {"version": 1, "minor_version": 1, "key": key, "data": copy.deepcopy(data)}
+
+
+def _incident(minute: int, rule: str, end: bool = True, **extra) -> dict:
+    return valid_incident({"id": f"i{minute}", "rule_id": rule, "start": f"2026-12-03T10:{minute:02d}:00+00:00", "end": "2026-12-03T11:00:00+00:00" if end else None, "seen": True, **extra})
+
+
+async def _tick(hass: HomeAssistant, freezer, seconds: float = SAVE_DELAY + 1) -> None:
+    freezer.tick(timedelta(seconds=seconds))
+    async_fire_time_changed(hass, dt_util.utcnow())
+    await hass.async_block_till_done()
+
+
+async def test_a_value_of_a_running_incident_never_rewrites_the_finished_ones(hass: HomeAssistant, hass_storage, freezer) -> None:
+    """Bis 2.39.1 schrieb jeder Messwert alle 200 Vorfälle der Anlage mit allen Werten, alle zwei Sekunden, solange ein Vorfall lief."""
+    freezer.move_to("2026-12-03T12:00:00+00:00")
+    main, running = _keys("inc240")
+    _stored(hass_storage, main, [_incident(2, "alt"), _incident(1, "alt")])
+    incidents = MonitorIncidents(hass, "inc240")
+    await incidents.async_load()
+    before = hass_storage.pop(main)
+    incidents.begin({"id": "r1", "name": "Regel"}, {"number": 9, "kind": "value"}, dt_util.utcnow().isoformat())
+    incidents.begin({"id": "r2", "name": "Zwei"}, {"number": 1, "kind": "value"}, dt_util.utcnow().isoformat())
+    for value in (10, 11):
+        await _tick(hass, freezer)
+        incidents.sample("r1", value, dt_util.utcnow().isoformat())
+    await _tick(hass, freezer)
+    assert main not in hass_storage, "die beendeten haben sich nicht geändert"
+    assert sorted(len(i["samples"]) for i in hass_storage[running]["data"]) == [1, 3]
+    # Ende: der Vorfall kommt zu den beendeten, der andere läuft in der eigenen Ablage weiter; nach dem letzten verschwindet sie
+    incidents.end("r1", {"number": 5, "value": "5"}, dt_util.utcnow().isoformat())
+    await _tick(hass, freezer)
+    assert [i["rule_id"] for i in hass_storage[main]["data"]] == ["r1", "alt", "alt"] and hass_storage[main]["data"][1:] == before["data"]
+    assert [i["rule_id"] for i in hass_storage[running]["data"]] == ["r2"]
+    incidents.end("r2", None, dt_util.utcnow().isoformat())
+    await _tick(hass, freezer)
+    assert running not in hass_storage and len(hass_storage[main]["data"]) == 4
+
+
+async def test_running_incidents_continue_after_a_restart(hass: HomeAssistant, hass_storage, freezer) -> None:
+    freezer.move_to("2026-12-03T12:00:00+00:00")
+    main, running = _keys("inc240")
+    _stored(hass_storage, main, [_incident(30, "alt"), _incident(10, "alt")])
+    _stored(hass_storage, running, [_incident(20, "r1", end=False, samples=[["2026-12-03T10:20:00+00:00", 9]])])
+    incidents = MonitorIncidents(hass, "inc240")
+    await incidents.async_load()
+    assert [i["id"] for i in incidents.incidents] == ["i30", "i20", "i10"], "neueste zuerst"
+    incidents.begin({"id": "r1"}, {"number": 9}, "2026-12-03T12:00:00+00:00")
+    assert len(incidents.incidents) == 3 and incidents.open_for("r1")["samples"] == [["2026-12-03T10:20:00+00:00", 9.0]], "derselbe Vorfall geht weiter"
+
+
+@pytest.mark.parametrize("own", [None, "neuer", "beendet"])
+async def test_a_running_incident_in_the_store_of_an_older_version_keeps_working(hass: HomeAssistant, hass_storage, freezer, own: str | None) -> None:
+    """Bis 2.39.1 standen alle Vorfälle in einer Ablage. `own`: was die eigene Ablage zum selben Vorfall sagt; ein beendeter gilt immer."""
+    freezer.move_to("2026-12-03T12:00:00+00:00")
+    main, running = _keys("inc240")
+    _stored(hass_storage, main, [_incident(20, "r1", end=own == "beendet"), _incident(10, "alt")])
+    if own:
+        _stored(hass_storage, running, [_incident(20, "r1", end=False, samples=[["2026-12-03T10:21:00+00:00", 7]])])
+    incidents = MonitorIncidents(hass, "inc240")
+    await incidents.async_load()
+    assert [i["id"] for i in incidents.incidents] == ["i20", "i10"]
+    assert (incidents.open_for("r1") is None) == (own == "beendet")
+    if own == "beendet":
+        await _tick(hass, freezer)
+        assert running not in hass_storage, "die veraltete Kopie verschwindet"
+        return
+    assert len(incidents.open_for("r1")["samples"]) == (1 if own == "neuer" else 0)
+    incidents.end("r1", None, "2026-12-03T12:00:00+00:00")
+    await _tick(hass, freezer)
+    assert [i["end"] is not None for i in hass_storage[main]["data"]] == [True, True] and running not in hass_storage
+
+
+async def test_a_rule_never_has_two_running_incidents_after_loading(hass: HomeAssistant, hass_storage) -> None:
+    main, running = _keys("inc240")
+    _stored(hass_storage, main, [_incident(20, "r1", end=False)])
+    _stored(hass_storage, running, [_incident(10, "r1", end=False), _incident(15, "r2", end=False)])
+    incidents = MonitorIncidents(hass, "inc240")
+    await incidents.async_load()
+    assert [i["id"] for i in incidents.incidents] == ["i20", "i15"]
+    await incidents.async_flush()
+
+
+@pytest.mark.parametrize("damage", ["kein Verzeichnis", "Text", "ungültig"])
+async def test_a_damaged_store_of_the_running_incidents_never_costs_the_others(hass: HomeAssistant, hass_storage, freezer, monkeypatch, damage: str) -> None:
+    freezer.move_to("2026-12-03T12:00:00+00:00")
+    main, running = _keys("inc240")
+    _stored(hass_storage, main, [_incident(10, "alt")])
+    _stored(hass_storage, running, "x" if damage == "Text" else [{"id": 5}, "x"])
+    incidents = MonitorIncidents(hass, "inc240")
+    if damage == "kein Verzeichnis":
+
+        async def boom():
+            raise OSError("Platte")
+
+        monkeypatch.setattr(incidents._open_store, "async_load", boom)
+    await incidents.async_load()
+    assert [i["id"] for i in incidents.incidents] == ["i10"]
+    await _tick(hass, freezer)
+    assert (running in hass_storage) == (damage == "kein Verzeichnis") and len(hass_storage[main]["data"]) == 1
+
+
+async def test_running_incidents_are_written_when_home_assistant_stops(hass: HomeAssistant, hass_storage) -> None:
+    _main, running = _keys("inc240")
+    incidents = MonitorIncidents(hass, "inc240")
+    incidents.begin({"id": "r1"}, {"number": 9, "kind": "value"}, dt_util.utcnow().isoformat())
+    assert running not in hass_storage
+    hass.bus.async_fire(EVENT_HOMEASSISTANT_FINAL_WRITE)
+    await hass.async_block_till_done()
+    assert len(hass_storage[running]["data"]) == 1
+
+
+async def test_what_the_stores_get_never_changes_while_it_is_written(hass: HomeAssistant) -> None:
+    """Beide Ablagen serialisieren im Executor, während der Event-Loop weiter aufzeichnet."""
+    incidents = MonitorIncidents(hass, "inc240")
+    assert incidents._store._serialize_in_event_loop is False and incidents._open_store._serialize_in_event_loop is False
+    incidents.incidents = [_incident(10, "alt")]
+    incidents.begin({"id": "r1"}, {"number": 9, "kind": "value", "limit": "8"}, dt_util.utcnow().isoformat())
+    incidents.update("r1", {"kind": "value", "limit": "7"}, dt_util.utcnow().isoformat())
+    incidents._dirty_all = True
+    handed = incidents._snapshot()
+    text = json.dumps(handed)
+    incidents.update("r1", {"kind": "value", "limit": "6"}, dt_util.utcnow().isoformat())
+    incidents.sample("r1", 12, dt_util.utcnow().isoformat())
+    incidents.end("r1", {"number": 5}, dt_util.utcnow().isoformat())
+    incidents.async_mark_seen(incidents.incidents[0]["id"])
+    assert json.dumps(handed) == text
+    await incidents.async_flush()
+
+
+async def test_the_running_incidents_go_with_the_system_and_with_leftovers(hass: HomeAssistant, hass_storage, monkeypatch) -> None:
+    _main, running = _keys("gone240")
+    _stored(hass_storage, running, [])
+    await monitor_incidents.async_remove_incidents(hass, "gone240")
+    assert running not in hass_storage
+    await _setup(hass, [])
+    _stored(hass_storage, running, [])
+    monkeypatch.setattr(integration, "_storage_names", lambda _path: list(hass_storage))
+    await integration._async_cleanup_leftovers(hass)
+    assert running not in hass_storage

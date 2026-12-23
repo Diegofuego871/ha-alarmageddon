@@ -11,29 +11,39 @@ nie eine Regel, einen Schritt oder eine Meldung auf.
 
 from __future__ import annotations
 
+import asyncio
 from datetime import timedelta
 import logging
 from typing import Any
 
-from homeassistant.core import HomeAssistant, callback
+from homeassistant.const import EVENT_HOMEASSISTANT_FINAL_WRITE
+from homeassistant.core import CALLBACK_TYPE, Event, HassJob, HomeAssistant, callback
+from homeassistant.helpers.event import async_call_later
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
-from .const import INCIDENT_LIMITS_MAX, INCIDENT_SAMPLES_MAX, INCIDENTS_KEEP, INCIDENTS_STORE_KEY, KEEP_DAYS, LOG_BACKUP_TEXT_MAX
+from .const import INCIDENT_LIMITS_MAX, INCIDENT_SAMPLES_MAX, INCIDENTS_KEEP, INCIDENTS_OPEN_STORE_KEY, INCIDENTS_STORE_KEY, KEEP_DAYS, LOG_BACKUP_TEXT_MAX
 
 _LOGGER = logging.getLogger(__name__)
 
-SAVE_DELAY = 2
+SAVE_DELAY = 2  # Sekunden: so spät steht eine Änderung höchstens auf der Platte
 END_REASONS = ("ok", "removed", "lost")
 KINDS = ("value", "state")
 
 
 def _store(hass: HomeAssistant, entry_id: str) -> Store:
-    return Store(hass, 1, f"{INCIDENTS_STORE_KEY}.{entry_id}")
+    # Serialisiert im Executor, wie die Ablage der laufenden: beide bekommen eine eigene Kopie (_snapshot)
+    return Store(hass, 1, f"{INCIDENTS_STORE_KEY}.{entry_id}", serialize_in_event_loop=False)
+
+
+def _open_store(hass: HomeAssistant, entry_id: str) -> Store:
+    """Die laufenden Vorfälle allein (siehe INCIDENTS_OPEN_STORE_KEY)."""
+    return Store(hass, 1, f"{INCIDENTS_OPEN_STORE_KEY}.{entry_id}", serialize_in_event_loop=False)
 
 
 async def async_remove_incidents(hass: HomeAssistant, entry_id: str) -> None:
     await _store(hass, entry_id).async_remove()
+    await _open_store(hass, entry_id).async_remove()
 
 
 def _iso(value: Any) -> bool:
@@ -127,44 +137,115 @@ def valid_backup_incidents(raw: Any) -> list[dict[str, Any]]:
     return out
 
 
+def _merge_open(incidents: list[dict[str, Any]], running: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """
+    Die laufenden Vorfälle aus ihrer eigenen Ablage zu den übrigen legen (wie recording._merge_open). Steht derselbe Vorfall dort schon beendet, gilt
+    der beendete: die Hauptablage geht beim Beenden zuerst auf die Platte. Ein offener Stand in der Hauptablage (Versionen bis 2.39.1 schrieben den
+    laufenden dorthin) ist älter als der aus der eigenen Ablage. Je Regel läuft höchstens ein Vorfall.
+    """
+    out = list(incidents)
+    for incident in running:
+        same = next((index for index, i in enumerate(out) if i["id"] == incident["id"]), None)
+        if same is not None:
+            if out[same]["end"] is None:
+                out[same] = incident
+        elif not any(i["end"] is None and i["rule_id"] == incident["rule_id"] for i in out):
+            out.append(incident)
+    return sorted(out, key=lambda i: _neg(i["start"]))
+
+
 class MonitorIncidents:
     """Die Vorfälle der Überwachung einer Anlage, neueste zuerst."""
 
     def __init__(self, hass: HomeAssistant, entry_id: str) -> None:
         self.hass = hass
         self._store = _store(hass, entry_id)
+        self._open_store = _open_store(hass, entry_id)
         self.incidents: list[dict[str, Any]] = []
         self.rev = 0  # Zähler der Änderungen: spart dem Panel die ganze Antwort, solange nichts dazukam
-        self._save_pending = False  # ein verzögertes Schreiben steht aus (siehe _changed)
+        # Schreiben wie bei den Alarmen (recording._schedule): ein Termin SAVE_DELAY nach der ersten ungeschriebenen Änderung. `_dirty_all`: auch die
+        # beendeten Vorfälle (Hauptablage), sonst nur die laufenden
+        self._dirty_all = False
+        self._unsub_save: CALLBACK_TYPE | None = None
+        self._unsub_final: CALLBACK_TYPE | None = None
+        self._write_lock = asyncio.Lock()  # nie ein älterer Stand nach einem neueren
 
     async def async_load(self) -> None:
         data = await self._store.async_load()
-        if isinstance(data, list):
-            self.incidents = [item for item in (valid_incident(raw) for raw in data) if item is not None]
-            self._prune()
+        incidents = [item for item in (valid_incident(raw) for raw in data) if item is not None] if isinstance(data, list) else []
+        try:
+            stored = await self._open_store.async_load()
+        except Exception:  # noqa: BLE001 - eine beschädigte Ablage der laufenden Vorfälle lässt die übrigen, wie sie sind
+            _LOGGER.warning("The stored running monitoring incidents could not be read and are ignored")
+            stored = None
+        if stored is not None:
+            running = [item for item in (valid_incident(raw) for raw in (stored if isinstance(stored, list) else [])) if item is not None and item["end"] is None]
+            incidents = _merge_open(incidents, running)
+            if not running or any(all(i is not own for i in incidents) for own in running):
+                self._schedule()  # sie nennt einen beendeten oder ungültigen Vorfall: beim nächsten Schreiben stimmt sie wieder
+        self.incidents = incidents
+        self._prune()
 
     def _prune(self) -> None:
         """Vorfälle, die vor mehr als einem Jahr begannen, verwerfen; ein laufender bleibt immer."""
         limit = (dt_util.utcnow() - timedelta(days=KEEP_DAYS)).isoformat()
         self.incidents[:] = [i for i in self.incidents if i["end"] is None or i["start"] >= limit][:INCIDENTS_KEEP]
 
-    def _changed(self) -> None:
+    def _changed(self, running_only: bool = False) -> None:
+        """`running_only`: nur ein laufender Vorfall hat sich geändert (Review PERF-02); geschrieben wird nur er, nie alle Vorfälle der Anlage."""
         self.rev += 1
-        # Nur einen Termin planen (1.141.0, wie recording._save): Store.async_delay_save verschiebt ihn bei jedem Aufruf, und ein Sensor, der jede
-        # Sekunde einen neuen Wert liefert, schöbe das Schreiben eines laufenden Vorfalls sonst bis zu seinem Ende hinaus (Strom weg: verloren)
-        if self._save_pending:
-            return
-        self._save_pending = True
-        self._store.async_delay_save(self._data_for_save, SAVE_DELAY)
+        self._dirty_all = self._dirty_all or not running_only
+        self._schedule()
 
-    def _data_for_save(self) -> list[dict[str, Any]]:
-        self._save_pending = False
-        return [dict(i) for i in self.incidents]
+    @callback
+    def _schedule(self) -> None:
+        # Nur einen Termin planen (1.141.0, wie recording._schedule): verschöbe ihn jede Änderung, schöbe ein Sensor, der jede Sekunde einen neuen Wert
+        # liefert, das Schreiben eines laufenden Vorfalls bis zu seinem Ende hinaus (Strom weg: verloren)
+        if self._unsub_save is None:
+            self._unsub_save = async_call_later(self.hass, SAVE_DELAY, HassJob(self._write_due, "alarmageddon monitoring incidents", cancel_on_shutdown=True))
+        if self._unsub_final is None:
+            self._unsub_final = self.hass.bus.async_listen_once(EVENT_HOMEASSISTANT_FINAL_WRITE, self._final_write)
+
+    @callback
+    def _write_due(self, _now: Any = None) -> None:
+        self._unsub_save = None
+        self.hass.async_create_task(self._async_write(*self._snapshot()), "alarmageddon monitoring incidents")
+
+    def _snapshot(self) -> tuple[list[dict[str, Any]] | None, list[dict[str, Any]]]:
+        """
+        Eigene Kopien für die Ablagen: (die beendeten oder None: unverändert, die laufenden). Ein beendeter Vorfall ändert nur noch Schlüssel der
+        obersten Ebene; beim laufenden kommen Werte dazu, seine Liste wird mitkopiert.
+        """
+        everything, self._dirty_all = self._dirty_all, False
+        done = [dict(i) for i in self.incidents if i["end"] is not None] if everything else None
+        return done, [{**i, "samples": list(i["samples"])} for i in self.incidents if i["end"] is None]
+
+    async def _async_write(self, done: list[dict[str, Any]] | None, running: list[dict[str, Any]]) -> None:
+        async with self._write_lock:
+            # Zuerst die beendeten: endet ein Vorfall, steht er dort, bevor er aus der Ablage der laufenden verschwindet
+            if done is not None:
+                await self._store.async_save(done)
+            if running:
+                await self._open_store.async_save(running)
+            else:
+                await self._open_store.async_remove()
+
+    async def _final_write(self, _event: Event) -> None:
+        """Home Assistant wird beendet: schreiben, was noch nicht auf der Platte steht."""
+        self._unsub_final = None  # hat schon gefeuert: nie mehr abmelden
+        if self._unsub_save is not None:
+            self._unsub_save()
+            self._unsub_save = None
+            await self._async_write(*self._snapshot())
 
     async def async_flush(self) -> None:
-        """Beim Entladen der Anlage sofort schreiben."""
-        self._save_pending = False  # sofort schreiben verwirft den geplanten Termin
-        await self._store.async_save([dict(i) for i in self.incidents])
+        """Beim Entladen der Anlage sofort alles schreiben; ein geplanter Termin und das Schreiben beim Beenden entfallen damit."""
+        for unsub in (self._unsub_save, self._unsub_final):
+            if unsub is not None:
+                unsub()
+        self._unsub_save = self._unsub_final = None
+        self._dirty_all = True
+        await self._async_write(*self._snapshot())
 
     # ----- Abfragen -----
 
@@ -204,8 +285,9 @@ class MonitorIncidents:
                 "limit": _text(values.get("limit"), 64), "op": values.get("op") if values.get("op") in OPS else "", "margin": _margin(values.get("margin")), "start": now, "end": None, "reason": None, "value": _text(values.get("value"), 64), "value_end": "",
                 "high": first, "low": first, "samples": [[now, first]] if first is not None else [], "seen": False,
             })
+            count = len(self.incidents)
             self._prune()
-            self._changed()
+            self._changed(running_only=len(self.incidents) == count)  # fiel ein alter Vorfall weg, auch die Hauptablage
         except Exception:  # noqa: BLE001 - Zusatz: die Regel läuft immer weiter
             _LOGGER.exception("Recording a monitoring incident failed")
 
@@ -235,7 +317,7 @@ class MonitorIncidents:
             limits = incident.get("limits") if isinstance(incident.get("limits"), list) and incident.get("limits") else [[incident["start"], incident["limit"], incident["op"], incident["margin"]]]
             incident["limits"] = _trim_limits([*limits, [now, limit, op, margin]])
             incident["limit"], incident["op"], incident["margin"] = limit, op, margin
-            self._changed()
+            self._changed(running_only=True)
         except Exception:  # noqa: BLE001 - Zusatz: die Regel läuft mit der neuen Grenze weiter
             _LOGGER.exception("Updating the limit of a monitoring incident failed")
 
@@ -258,7 +340,7 @@ class MonitorIncidents:
             if len(samples) > INCIDENT_SAMPLES_MAX:
                 # Jeden zweiten Punkt behalten (Anfang und Ende immer): ein langer Vorfall wächst nie ohne Grenze
                 incident["samples"] = [*samples[:-1:2], samples[-1]]
-            self._changed()
+            self._changed(running_only=True)
         except Exception:  # noqa: BLE001
             _LOGGER.exception("Recording a value of a monitoring incident failed")
 

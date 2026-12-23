@@ -32,7 +32,7 @@ from custom_components import alarmageddon as integration
 from custom_components.alarmageddon import backup, last_change, plans as plans_module, reception, recording, sensor_history
 from custom_components.alarmageddon.const import (
     DATA_PLANS,
-    INCIDENTS_STORE_KEY,
+    INCIDENTS_OPEN_STORE_KEY,
     RECORDING_OPEN_STORE_KEY,
     RECORDING_SAVE_DELAY,
     RECORDINGS_STORE_KEY,
@@ -308,8 +308,9 @@ async def test_hashing_and_copying_a_backup_run_in_the_executor(hass: HomeAssist
 
 
 async def test_a_running_incident_reaches_the_disk_while_values_keep_coming(hass: HomeAssistant, hass_storage, freezer) -> None:
+    """Seit 2.40.0 in der eigenen Ablage der laufenden Vorfälle; die Zusage bleibt: spätestens SAVE_DELAY nach der ersten Änderung auf der Platte."""
     entry, _pushes = await _setup(hass, [_rule(_value(), hold=0)])
-    key = f"{INCIDENTS_STORE_KEY}.{entry.entry_id}"
+    key = f"{INCIDENTS_OPEN_STORE_KEY}.{entry.entry_id}"
     await set_temp(hass, "9.5")
     hass_storage.pop(key, None)
     for index in range(3 * SAVE_DELAY + 1):

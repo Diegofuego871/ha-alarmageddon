@@ -632,6 +632,8 @@ MONITOR_REMIND_MAX_MIN: Final = 7 * 24 * 60  # seit 2.7.0: Erinnerung alle N Min
 MONITOR_STORE_KEY: Final = f"{DOMAIN}.monitor"
 # Vorfälle der Überwachung (1.130.0): je Anlage eine Ablage, höchstens so viele Vorfälle und so viele Punkte der Grafik je Vorfall
 INCIDENTS_STORE_KEY: Final = f"{DOMAIN}.incidents"
+# Die laufenden Vorfälle in eigener Ablage (Review PERF-02, wie RECORDING_OPEN_STORE_KEY): ein Messwert schreibt nur sie, nie alle Vorfälle der Anlage
+INCIDENTS_OPEN_STORE_KEY: Final = f"{DOMAIN}.incidents_open"
 INCIDENTS_KEEP: Final = 200
 INCIDENT_SAMPLES_MAX: Final = 240
 # Verlauf der Grenze eines Vorfalls (1.156.0): Anfang und Änderungen während des Vorfalls; darüber fallen die ältesten mittleren weg

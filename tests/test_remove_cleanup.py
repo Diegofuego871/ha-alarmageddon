@@ -23,6 +23,8 @@ from custom_components.alarmageddon.const import (
     EVENTS_STORE_KEY,
     HEALTHCHECK_STORE_KEY,
     HEALTHLOG_STORE_KEY,
+    INCIDENTS_OPEN_STORE_KEY,
+    INCIDENTS_STORE_KEY,
     MAINTENANCE_STORE_KEY,
     RECORDINGS_STORE_KEY,
     SELFTEST_STORE_KEY,
@@ -62,7 +64,8 @@ async def test_removing_the_last_system_drops_the_shared_histories_but_keeps_bac
     settings.note_change(WINDOW, "2026-01-01T00:00:00+00:00")
     keep = {BACKUPS_STORE_KEY: {"backups": []}, CUSTOM_SOUNDS_STORE_KEY: {"sounds": []}, SETTINGS_STORE_KEY: {"presets": {}}}
     gone = {HEALTHLOG_STORE_KEY: {"calls": {}}, MAINTENANCE_STORE_KEY: {"battery": {}}, STATS_STORE_KEY: {"x": {}}, RECEPTION_STORE_KEY: {"y": {}}, BATTERY_GUARD_STORE_KEY: {"entries": {}},
-            DELIVERY_STORE_KEY: {}, DELIVERY_LOG_STORE_KEY: {}, SELFTEST_STORE_KEY: {}, HEALTHCHECK_STORE_KEY: {}, f"{RECORDINGS_STORE_KEY}.{entry.entry_id}": []}
+            DELIVERY_STORE_KEY: {}, DELIVERY_LOG_STORE_KEY: {}, SELFTEST_STORE_KEY: {}, HEALTHCHECK_STORE_KEY: {}, f"{RECORDINGS_STORE_KEY}.{entry.entry_id}": [],
+            f"{INCIDENTS_STORE_KEY}.{entry.entry_id}": [], f"{INCIDENTS_OPEN_STORE_KEY}.{entry.entry_id}": []}
     for key, data in {**keep, **gone}.items():
         _store(hass_storage, key, data)
     assert DATA_RECEPTION in hass.data
