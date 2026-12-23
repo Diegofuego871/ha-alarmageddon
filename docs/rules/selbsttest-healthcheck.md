@@ -94,3 +94,7 @@ Ausgelagert aus `CLAUDE.md` (Review 2026-12-14, DOCS-1), Wortlaut unverändert. 
   `tests/test_healthcheck_notify.py`, Suiten `hcnotify-e2e.mjs`, `play-e2e.mjs`, Zeilen "Meldung HealthCheck" in `scripts/mutation_check.py`. Tests
   `tests/test_healthcheck_log.py`, Suite `hclog-e2e.mjs`, Zeilen "Protokoll HealthCheck" in `scripts/mutation_check.py`. Der Nachbau rechnet wie der
   Server (`__hcLogHistory`, `?hclog=empty`).
+- **Gemeinsame Dienste (seit 2.40.0, Review LOG-73):** Dienste, die es einmal für alle Anlagen gibt, enden nur in `_async_stop_shared` und nur, wenn keine andere Anlage geladen ist oder lädt (`_other_active`); ein neuer gemeinsamer Dienst
+  kommt dort und in `tests/test_shared_services.py` (`SHARED`) dazu.
+- **Anlage im Übergang (seit 2.40.0, Review LOG-21):** eine Anlage, die gerade neu lädt (`in_transition`), gilt nie als geprüft: ihre Befunde bleiben, bis sie geladen, gescheitert oder deaktiviert ist. Eine Prüfung aus dem Panel wartet mit
+  `async_settled` auf das Ende des Neuladens. Tests `tests/test_selftest_reload.py`.

@@ -27,3 +27,8 @@ Ausgelagert aus `CLAUDE.md` (Review 2026-12-14, DOCS-1), Wortlaut unverändert. 
   für Sensoren, die zu sehen sind (`_shownSensors`), Zustände sofort, Messwerte, Batterie und Empfang gesammelt höchstens alle `SOFT_MS` (`_stateSigs`: zwei
   Signaturen). Wer eine Ansicht um laufend wechselnde Werte erweitert, legt sie in die zweite Signatur. Suite `perf-e2e.mjs` (grosses Haus im Nachbau:
   `?house=`, `?housechosen=`, `?churn=`), Tests `test_websocket.py::test_data`, `test_review_1_58.py -k data_lists`, `test_ha_compat.py -k once_per_device`.
+- **Protokoll im Alarm (seit 2.40.0, Review PERF-09):** während eines Alarms geht nur er über die Leitung (`running`), die abgeschlossenen Aufzeichnungen nur, wenn sich eine geändert hat (`done`). Wer eine abgeschlossene
+  Aufzeichnung ändert, ruft `AlarmRecorder._done_changed()` (zählt `rev` und `rev_done`); nur ein Eintrag des laufenden zählt allein `rev`. Neue Felder der Anfrage `alarmageddon/log` nie in `parts` und nur, wenn die letzte
+  Antwort sie genannt hat (ein alter Server lehnt unbekannte Felder ab). Tests `tests/test_log_running.py`, Suite `logrun-e2e.mjs`.
+- **Schreiben grosser Ablagen (seit 2.40.0, Review PERF-01):** eine Ablage mit viel Inhalt, die sich im Normalbetrieb laufend ändert, schreibt gesammelt (Minuten), mit eigenem Zeitgeber, der sich nie verschiebt, FINAL_WRITE und einer
+  eigenen Kopie für den Executor (Vorbild `sensor_history.py`, `recording.py`); eine Zeile der Statistik ändert sich nie an Ort und Stelle (`_bucket`). Tests `tests/test_sensor_history.py`.

@@ -18,3 +18,5 @@ Ausgelagert aus `CLAUDE.md` (Review 2026-12-14, DOCS-1), Wortlaut unverändert. 
   `CustomSounds.async_probe` einmal beim Start im Executor; `converter_available` und `ffmpeg_binary` lesen nie das Dateisystem (nie `find_spec` oder `which`
   im Event-Loop). Tests `test_custom_sounds.py -k "authentication or short_lived or cannot_be_signed or event_loop or never_stops_the_setup"`, Zeilen
   "Eigener Ton 2.16.0" in `scripts/mutation_check.py`.
+- **Senden eines Tons (seit 2.40.0, Review SEC-05):** ein Ton geht immer in Blöcken mit fester `Content-Length` hinaus (`sound_loop.Loop`), nie als ganze Datei im Speicher und nie "chunked"; nie eine Obergrenze, die im Alarm einen
+  Lautsprecher abweist; Dateifehler müssen vor der Antwort auffallen (Rückfall auf den Standardton). `tests/test_sound_loop.py` vergleicht Bytes und Kopfzeilen mit der früheren Funktion.

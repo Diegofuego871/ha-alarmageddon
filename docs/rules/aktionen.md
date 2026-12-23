@@ -84,3 +84,5 @@ Ausgelagert aus `CLAUDE.md` (Review 2026-12-14, DOCS-1), Wortlaut unverändert. 
   `tests/test_action_hang.py` (hängt, scheitert), Zeilen "Aktionen bei einem stillen Alarm" in `scripts/mutation_check.py`.
 - Zeichen der Wiederholung in einer Gruppe (seit 1.62.0): `.ag-wf-loop` ist reine Zierde (`aria-hidden`, `pointer-events: none`), nur bei Gruppen
   mit Schritten; es darf nie Klicks oder das Ziehen stören (Suite `notices-e2e.mjs`, `group-e2e.mjs`).
+- **Gewählter Auslöser und offene Änderungen (seit 2.40.0, Review LOG-34 und LOG-35):** `actions.trigger` ist nach `ensureDraft` immer einer aus `triggers(s)`; Rückfall "Abwesend", sonst der erste. `_changedTriggers` vergleicht nur
+  `triggers(s)`, nie die gespeicherten Listen abgeschalteter Auslöser (sie bleiben beim Server liegen und kommen mit dem Modus zurück). Suite `drafts-e2e.mjs`.

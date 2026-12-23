@@ -99,3 +99,5 @@ Ausgelagert aus `CLAUDE.md` (Review 2026-12-14, DOCS-1), Wortlaut unverändert. 
   deckend, **vom Panel ist dahinter nichts zu sehen**; Breite wie der Inhalt des Panels (höchstens 1680 px, mittig). Der Inhalt des Panels ist
   solange leer und `inert`. Alles, was über dem Panel erscheinen muss (Meldungen `.ag-toast`, Ladeanzeige `.ag-ld`), braucht einen z-index über 40;
   Dialoge (`<dialog>`) liegen ohnehin darüber. Auf dem Handy bleibt der Assistent im Inhalt. Suite `wizard-e2e.mjs`.
+- **Offene Änderungen beim Wechsel der Anlage (seit 2.40.0, Review LOG-36):** `_dirty` gilt in jedem Reiter; `_guard` steht vor allem, was `_resetConfig` ruft, nie vor einem Wechsel des Reiters oder einem Sprung in derselben Anlage.
+  Suite `drafts-e2e.mjs`.
