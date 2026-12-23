@@ -2432,8 +2432,10 @@ class AlarmageddonPanel extends HTMLElement {
     for (const ui of [this.sensors, this.systemUi, this.actions, this.notify]) ui.reset();
   }
 
+  // Offene Änderungen der Konfiguration, in jedem Reiter des Panels (Review LOG-36): Übersicht und Protokoll behalten den Entwurf, erst eine andere Anlage
+  // ersetzt ihn. Bis 2.39.1 galt er dort als leer und war beim Wechsel der Anlage ohne Rückfrage weg
   _dirty() {
-    return this._tab === "config" && [this.sensors, this.systemUi, this.actions, this.notify].some((ui) => ui.dirtyCount() > 0);
+    return [this.sensors, this.systemUi, this.actions, this.notify].some((ui) => ui.dirtyCount() > 0);
   }
 
   // Rückfrage vor dem Verlassen mit offenen Änderungen (Einheitlich speichern)
