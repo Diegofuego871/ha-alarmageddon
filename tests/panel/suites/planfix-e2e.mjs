@@ -161,9 +161,12 @@ for (const lang of ["de", "en"]) {
       tooManySensors: run((f) => { f.rooms = [{ ...room(1), sensors: marks(101).map((m) => m.e) }]; }),
       outForeign: run((f) => { f.rooms = [{ ...room(1), out: ["light.kueche"] }]; }),
       outNoList: run((f) => { f.rooms = [{ ...room(1), out: "binary_sensor.a" }]; }),
+      sensorsNull: run((f) => { f.rooms = [{ ...room(1), sensors: null }]; }),
+      outNull: run((f) => { f.rooms = [{ ...room(1), out: null }]; }),
+      sensorsMissing: run((f) => { const { sensors: _s, ...rest } = room(1); f.rooms = [rest]; }),
       plain: run(() => {}),
     };`);
-  const want = { cornerFraction: "invalid_room", markFraction: "invalid_plan", sixtyRooms: "ok", tooManyRooms: "limit_reached", tooManyMarks: "limit_reached", sensorTwice: "invalid_plan", tooManySensors: "invalid_plan", outForeign: "invalid_plan", outNoList: "invalid_plan", plain: "ok" };
+  const want = { cornerFraction: "invalid_room", markFraction: "invalid_plan", sixtyRooms: "ok", tooManyRooms: "limit_reached", tooManyMarks: "limit_reached", sensorTwice: "invalid_plan", tooManySensors: "invalid_plan", outForeign: "invalid_plan", outNoList: "invalid_plan", sensorsNull: "invalid_plan", outNull: "invalid_plan", sensorsMissing: "ok", plain: "ok" };
   for (const [key, code] of Object.entries(want)) check(`Nachbau speichert wie der Server: ${key} ergibt "${code}"`, codes[key] === code, codes[key]);
   await s.ctx.close();
 }
