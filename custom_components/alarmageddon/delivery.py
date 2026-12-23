@@ -186,6 +186,42 @@ class DeliveryCheck:
                 out.append(member)
         return out
 
+    def _members_now(self, service: str) -> list[str] | None:
+        """Die heutigen Geräte einer Gruppe; None, wenn es die Gruppe gerade nicht gibt. Nur diese eine: `status` fragt je Gruppe bei jedem Abruf des Panels."""
+        own = self.hass.data.get(DATA_RECIPIENT_GROUPS)
+        ha = {g["service"]: g for g in ha_groups(self.hass)}
+        group = next((g for g in (own.groups if own is not None else []) if f"notify.{service_of(g['name'])}" == service), ha.get(service))
+        return None if group is None else self._flatten(list(group["members"]), ha)
+
+    @callback
+    def _drop_removed(self, service: str) -> bool:
+        """
+        Geräte, die nicht mehr in der Gruppe sind, samt ihrem Protokoll vergessen (Review ALT-01). Sie zählen schon vorher nicht mehr (`status`,
+        `problems`); gelöscht wird nur, wenn die Mitglieder sicher bekannt sind: beim Start und beim Neuladen der YAML-Gruppen fehlt eine Gruppe kurz,
+        auch als Mitglied einer anderen, und ihre Handys sähen aus wie entfernt.
+        """
+        group, members = self.groups.get(service), None
+        if group is None or not group["members"] or (members := self._members_now(service)) is None:
+            return False
+        if any(not m.startswith(COMPANION) and not self.hass.services.has_service("notify", m.partition(".")[2]) for m in members):
+            return False
+        gone = [m for m in group["members"] if m not in members]
+        for member in gone:
+            del group["members"][member]
+            self.log.forget(group=service, member=member)
+        if gone:
+            self._save()
+        return bool(gone)
+
+    @callback
+    def async_members_changed(self, service: str) -> None:
+        """Die Mitglieder einer Gruppe wurden geändert: entfernte Geräte nehmen Stand und Protokoll mit, der Selbsttest liest den neuen Stand. Nie ein Fehler."""
+        try:
+            self._drop_removed(service)
+        except Exception:  # noqa: BLE001 - das Speichern der Gruppe hängt nie daran
+            _LOGGER.exception("The delivery check could not forget a removed device")
+        self._changed()
+
     def config(self, service: str) -> dict[str, Any]:
         return valid_delivery_config(self.settings.delivery.get(service))
 
@@ -225,6 +261,8 @@ class DeliveryCheck:
         running = service in self._runs
         for member in self._pending.get(service, ()):
             members[member] = {**members.get(member, {}), "state": "pending"}
+        if members and (current := self._members_now(service)) is not None:
+            members = {m: s for m, s in members.items() if m in current}  # ein entferntes Gerät zählt sofort nicht mehr (Review ALT-01)
         tz = dt_util.get_default_time_zone()
         upcoming = next_run(cfg, dt_util.now(), tz)
         counts = {name: sum(1 for s in members.values() if s.get("state") == name) for name in STATES}
@@ -238,7 +276,7 @@ class DeliveryCheck:
             if not self.config(service)["enabled"] or service not in names:
                 continue
             for member, state in group["members"].items():
-                if state.get("state") == "failed":
+                if state.get("state") == "failed" and member in names[service]["members"]:
                     found.append({"group": service, "name": names[service]["name"], "own": names[service]["own"], "member": member, "since": state.get("since")})
         return found
 
@@ -275,6 +313,8 @@ class DeliveryCheck:
                 group = self.groups.setdefault(service, _empty_group())
                 if service in self._runs or not cfg["enabled"]:
                     continue
+                if self._drop_removed(service):
+                    self._changed()  # eine Gruppe aus der YAML von Home Assistant meldet ihre Änderung nicht: hier fällt sie auf
                 if _parse(group.get("armed_from")) is None:
                     # Eingeschaltet, aber ohne Beginn (Review LOG-20): ein Backup bringt nur die Einstellung zurück. Ohne Beginn wäre nie eine Zeit
                     # fällig und nie eine überfällig; er gilt ab jetzt, wie beim Einschalten: nie eine Prüfung für eine Zeit davor
@@ -341,6 +381,7 @@ class DeliveryCheck:
             # SVC-6). Lief er über eine Prüfzeit, holt der Zeitplan die Prüfung der ganzen Gruppe danach nach (höchstens DELIVERY_MAX_LATE später)
             if only is None:
                 group["done_slot"] = group["last_run"]
+            self._drop_removed(service)  # auch, wer während der Prüfung aus der Gruppe genommen wurde
             self._save()
             self._changed()
 

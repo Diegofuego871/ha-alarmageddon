@@ -2001,6 +2001,8 @@ async def ws_update_group(hass: HomeAssistant, connection, msg: dict[str, Any]) 
     items[index]["members"] = members
     await settings.async_set_recipient_groups(items)
     groups.async_sync()
+    if (delivery := hass.data.get(DATA_DELIVERY)) is not None:
+        delivery.async_members_changed(f"notify.{recipient_service(items[index]['name'])}")  # ein entferntes Gerät nimmt Stand und Protokoll mit
     connection.send_result(msg["id"], {"ok": True})
 
 

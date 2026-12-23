@@ -18,7 +18,7 @@ from homeassistant.util import dt as dt_util
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.alarmageddon import delivery as dv
-from custom_components.alarmageddon.const import DATA_DELIVERY, DATA_HEALTHCHECK, ICON_URL_PATH
+from custom_components.alarmageddon.const import DATA_DELIVERY, DATA_HEALTHCHECK, DATA_RECIPIENT_GROUPS, ICON_URL_PATH
 
 from .conftest import setup_alarm
 from .test_selftest_groups import _group
@@ -979,3 +979,96 @@ async def test_a_check_that_is_off_gets_no_schedule(hass: HomeAssistant) -> None
     check.groups.clear()
     check._tick()
     assert check.groups[GROUP]["armed_from"] is None
+
+
+# ----- Entferntes Gerät (2.40.0, Review ALT-01): sein Stand und sein Protokoll gehen mit -----
+
+BERT = "notify.mobile_app_bert"
+
+
+async def _two_failed(hass: HomeAssistant) -> dv.DeliveryCheck:
+    """Eine Gruppe mit zwei Handys, die beide nicht bestätigt haben."""
+    check, _phone = await build(hass, members=[PHONE, BERT])
+    Phone(hass, "bert")
+    check.async_run(GROUP)
+    await finish(hass, check)
+    assert {p["member"] for p in check.problems()} == {PHONE, BERT}
+    return check
+
+
+async def test_a_phone_taken_out_of_the_group_no_longer_counts_and_takes_its_log_along(hass: HomeAssistant, hass_ws_client) -> None:
+    from .test_reset_system import _ws as ws
+
+    check = await _two_failed(hass)
+    client = await hass_ws_client(hass)
+    gid = hass.data[DATA_RECIPIENT_GROUPS].groups[0]["id"]
+    assert (await ws(client, type="alarmageddon/update_group", group_id=gid, members=[PHONE]))["success"]
+    assert [p["member"] for p in check.problems()] == [PHONE]
+    status = check.status(GROUP)
+    assert set(status["members"]) == {PHONE} and status["counts"]["failed"] == 1
+    assert set(check._data()["groups"][GROUP]["members"]) == {PHONE}
+    assert {e["m"] for e in check.log.entries} == {PHONE}  # nur sein Protokoll, nicht das der übrigen
+    selftest(hass).async_run()
+    assert ("delivery_failed", PHONE) in codes(hass) and ("delivery_failed", BERT) not in codes(hass)
+
+
+def _ha_group(hass: HomeAssistant, name: str, *members: str) -> None:
+    """Eine Gruppe aus der Konfiguration von Home Assistant (`notify: platform: group`), wie `ha_groups` sie liest."""
+    from types import SimpleNamespace
+
+    from homeassistant.components.notify import legacy
+
+    hass.data.setdefault(legacy.NOTIFY_SERVICES, {})["group"] = [SimpleNamespace(_service_name=name, entities=[{"action": m.partition(".")[2]} for m in members])]
+
+
+async def test_a_phone_taken_out_of_a_group_of_home_assistant_no_longer_counts_either(hass: HomeAssistant) -> None:
+    check, _phone = await build(hass)
+    Phone(hass, "bert")
+    _ha_group(hass, "alle", PHONE, BERT)
+    await check.async_set_config("notify.alle", {**MONTHLY})
+    check.async_run("notify.alle")
+    for _ in range(200):
+        if "notify.alle" not in check._runs:
+            break
+        await asyncio.sleep(0.05)
+    assert {p["member"] for p in check.problems()} == {PHONE, BERT}
+    _ha_group(hass, "alle", PHONE)  # in der YAML entfernt, Gruppe neu geladen
+    assert [p["member"] for p in check.problems()] == [PHONE] and set(check.status("notify.alle")["members"]) == {PHONE}  # sofort
+    check._tick()
+    assert {e["m"] for e in check.log.entries if e["g"] == "notify.alle"} == {PHONE}
+    assert set(check.groups["notify.alle"]["members"]) == {PHONE}
+
+
+async def test_a_group_that_is_not_readable_right_now_loses_nothing(hass: HomeAssistant) -> None:
+    """Beim Start und beim Neuladen kennt Home Assistant eine Gruppe kurz nicht: nie deswegen Stand oder Protokoll löschen, auch nicht verschachtelt."""
+    from homeassistant.components.notify import legacy
+
+    check, _phone = await build(hass, members=["notify.alle"])
+    Phone(hass, "bert")
+    _ha_group(hass, "alle", PHONE, BERT)
+    hass.services.async_register("notify", "alle", lambda _call: None)
+    await check.async_set_config("notify.alle", {**MONTHLY})
+    for service in (GROUP, "notify.alle"):
+        check.groups[service]["members"] = {PHONE: {"state": "failed"}, BERT: {"state": "failed"}}
+        for member in (PHONE, BERT):
+            check.log.record(service, member, "failed", 0, "cycle", 1_790_000_000.0)
+    hass.data[legacy.NOTIFY_SERVICES].pop("group")
+    hass.services.async_remove("notify", "alle")
+    check._tick()
+    check.async_members_changed(GROUP)
+    assert all(set(check.groups[s]["members"]) == {PHONE, BERT} for s in (GROUP, "notify.alle")) and len(check.log.entries) == 4
+
+
+async def test_a_phone_taken_out_while_it_is_checked_leaves_nothing_behind(hass: HomeAssistant, hass_ws_client) -> None:
+    from .test_reset_system import _ws as ws
+
+    check, phone = await build(hass, members=[PHONE, BERT])
+    Phone(hass, "bert")
+    client = await hass_ws_client(hass)
+    gid = hass.data[DATA_RECIPIENT_GROUPS].groups[0]["id"]
+    check.async_run(GROUP)
+    await asyncio.sleep(0)
+    assert (await ws(client, type="alarmageddon/update_group", group_id=gid, members=[PHONE]))["success"]
+    assert GROUP in check._runs and set(check.status(GROUP)["members"]) == {PHONE}  # auch "läuft" zählt nur noch für die heutigen Geräte
+    await finish(hass, check)
+    assert set(check.groups[GROUP]["members"]) == {PHONE} and {e["m"] for e in check.log.entries} == {PHONE}
