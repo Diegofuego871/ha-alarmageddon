@@ -63,10 +63,10 @@ async def test_a_recipient_group_gets_the_alarm_while_the_only_system_reloads(ha
     await call(hass, "alarm_arm_home")
     original = getattr(integration, part)
 
-    async def opens_meanwhile(*args: Any) -> Any:
+    async def opens_meanwhile(*args: Any, **kwargs: Any) -> Any:
         hass.states.async_set(WINDOW, "on")
         await asyncio.sleep(0)
-        return await original(*args)
+        return await original(*args, **kwargs)
 
     with monkeypatch.context() as patched:
         patched.setattr(integration, part, opens_meanwhile)
@@ -133,8 +133,8 @@ async def test_a_recipient_group_survives_another_system_whose_unloading_outlast
     stop = getattr(integration, part)
     stopping, finish = asyncio.Event(), asyncio.Event()
 
-    async def slow_stop(*args: Any) -> None:
-        await stop(*args)
+    async def slow_stop(*args: Any, **kwargs: Any) -> None:
+        await stop(*args, **kwargs)
         stopping.set()
         await finish.wait()  # die Ablage schreibt langsam
 
@@ -164,8 +164,8 @@ async def test_a_recipient_group_survives_another_system_that_unloads_while_this
     load, stop = DeliveryCheck.async_load, integration.async_stop_selftest
     stopping, finish, reading, read = (asyncio.Event() for _ in range(4))
 
-    async def slow_stop(*args: Any) -> None:
-        await stop(*args)
+    async def slow_stop(*args: Any, **kwargs: Any) -> None:
+        await stop(*args, **kwargs)
         stopping.set()
         await finish.wait()
 

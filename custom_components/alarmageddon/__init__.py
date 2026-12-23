@@ -10,6 +10,7 @@ import secrets
 from collections.abc import Awaitable
 from dataclasses import dataclass
 from datetime import timedelta
+from functools import partial
 from typing import Any
 
 from homeassistant.config_entries import ConfigEntry, ConfigEntryState
@@ -293,10 +294,11 @@ def _other_active(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     )
 
 
-async def _async_stop_shared(hass: HomeAssistant, entry: ConfigEntry) -> None:
+async def _async_stop_shared(hass: HomeAssistant, entry: ConfigEntry, unloading: bool = True) -> None:
     """
     Die Dienste beenden, die es für alle Anlagen einmal gibt, wenn keine andere Anlage sie braucht. Vor jedem neu gefragt: die Stopps warten auf
-    Schreibzugriffe, und inzwischen kann eine andere Anlage mit dem Laden beginnen.
+    Schreibzugriffe, und inzwischen kann eine andere Anlage mit dem Laden beginnen. Beim Entladen (`unloading`) kommt die Anlage meist gleich wieder
+    (Neuladen): eine laufende Empfangsprüfung läuft dann weiter; nach einem gescheiterten Laden endet auch sie.
     """
     if _other_active(hass, entry):
         return
@@ -305,7 +307,7 @@ async def _async_stop_shared(hass: HomeAssistant, entry: ConfigEntry) -> None:
     for stop, what in (
         (async_stop_maintenance, "stopping the maintenance check"),
         (async_stop_healthcheck, "stopping the health check"),
-        (async_stop_delivery, "stopping the delivery check"),
+        (partial(async_stop_delivery, unloading=entry if unloading else None), "stopping the delivery check"),
         (async_stop_selftest, "stopping the self-test"),
     ):
         if _other_active(hass, entry):
@@ -324,7 +326,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: AlarmageddonConfigEntry)
     except BaseException:
         # Ein gescheitertes Laden hat kein Entladen. Endete inzwischen die letzte andere Anlage, liess sie die gemeinsamen Dienste für diese hier
         # laufen (`_other_active`): ohne Anlage enden sie jetzt
-        await _async_stop_shared(hass, entry)
+        await _async_stop_shared(hass, entry, unloading=False)
         raise
 
 
@@ -504,6 +506,9 @@ async def async_erase_shared_history(hass: HomeAssistant) -> None:
     await Store(hass, 1, HEALTHCHECK_STORE_KEY).async_remove()
     if (delivery := hass.data.pop(DATA_DELIVERY, None)) is not None:
         delivery.async_discard()  # die Empfangsprüfung: Instanz zuerst weg, dann ihre Ablagen
+        # Über die lebende Instanz, wie die Sensorstatistik unten: das bricht auch ein geplantes Schreiben ab (eine Prüfung kann bis hierher gelaufen sein)
+        await delivery._store.async_remove()
+        await delivery.log._store.async_remove()
     for key in (DELIVERY_STORE_KEY, DELIVERY_LOG_STORE_KEY):
         await Store(hass, 1, key).async_remove()
     if (log := hass.data.pop(DATA_RECEPTION, None)) is not None:

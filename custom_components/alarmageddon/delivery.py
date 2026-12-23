@@ -31,17 +31,18 @@ from datetime import timedelta
 from typing import Any
 
 from aiohttp import web
+from homeassistant.config_entries import ConfigEntry, ConfigEntryState
 from homeassistant.const import EVENT_STATE_REPORTED
 from homeassistant.components.http import KEY_HASS, HomeAssistantView
-from homeassistant.core import Event, HomeAssistant, callback
+from homeassistant.core import Event, HassJob, HomeAssistant, callback
 from homeassistant.helpers import entity_registry as er
-from homeassistant.helpers.event import async_track_state_change_event, async_track_time_interval
+from homeassistant.helpers.event import async_call_later, async_track_state_change_event, async_track_time_interval
 from homeassistant.helpers.network import NoURLAvailableError, get_url
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 from homeassistant.util import slugify
 
-from .const import DATA_DELIVERY, DATA_RECIPIENT_GROUPS, DELIVERY_STORE_KEY, ICON_URL_PATH
+from .const import DATA_DELIVERY, DATA_RECIPIENT_GROUPS, DELIVERY_STORE_KEY, DOMAIN, ICON_URL_PATH
 from .delivery_log import DeliveryLog
 from .delivery_schedule import DELIVERY_MAX_LATE, due_slot, fail_after_seconds, next_run, repeat_count, retry_interval, slots, stage_again, stage_waits, valid_delivery_config
 from .recipient_groups import ha_groups, service_of
@@ -52,6 +53,7 @@ _LOGGER = logging.getLogger(__name__)
 SCHEDULE_KEYS = ("rhythm", "weekday", "time", "every")
 
 TICK = 30  # Sekunden zwischen zwei Blicken auf den Zeitplan
+RELOAD_GRACE = 60  # Sekunden, die eine laufende Prüfung auf die Rückkehr der einzigen Anlage wartet (Neuladen)
 SEND_TIMEOUT = 10  # ein hängender Dienst hält die Prüfung nie länger auf
 # Aufrufe der Benachrichtigungsdienste, die zugleich laufen (über alle Prüfungen). Seit 1.141.0 begrenzt das nur das Senden: alle Handys einer Gruppe werden zugleich
 # geprüft (Entscheid des Nutzers); vorher umfasste die Grenze die ganze Prüfung eines Geräts samt Warten bis zur Frist, das sechste Handy begann erst nach ihr.
@@ -91,6 +93,10 @@ class DeliveryCheck:
         self._later_for: dict[str, asyncio.Task[Any]] = {}  # je Gruppe und Gerät das laufende spätere Abräumen: eine neue Prüfung beendet es
         self._pending: dict[str, set[str]] = {}  # Dienst der Gruppe -> Geräte, die gerade geprüft werden
         self._send_slots: asyncio.Semaphore | None = None  # begrenzt gleichzeitige Sendungen auf MAX_PARALLEL (erst im Lauf angelegt: Tests ändern die Zahl)
+        self._stopped: set[str] = set()  # Dienst der Gruppe -> mit dem Stopp-Knopf beendet: zählt als erledigt, jeder andere Abbruch nicht
+        self._slot_before: dict[str, Any] = {}  # Dienst der Gruppe -> `done_slot` vor der laufenden Prüfung nach Zeitplan; gilt wieder bei einem Abbruch
+        self._grace: Callable[[], None] | None = None  # Schonfrist beim Neuladen der einzigen Anlage (`async_pause`)
+        self._discarded = False
         self.started = False
 
     # ----- Laden, Starten, Beenden -----
@@ -115,12 +121,52 @@ class DeliveryCheck:
     def async_start(self) -> None:
         if self.started:
             return
+        if self._grace is not None:
+            self._end_grace()
+            for service in list(self._runs):
+                # Das Wiederherstellen eines Backups und "Gemeinsame Daten zurücksetzen" ändern die Einstellung nicht über `async_set_config`
+                if not self.config(service)["enabled"]:
+                    self.async_stop_run(service)
         self.started = True
         self._unsubs.append(async_track_time_interval(self.hass, self._tick, timedelta(seconds=TICK)))
 
     @callback
+    def async_pause(self) -> bool:
+        """
+        Die einzige Anlage entlädt. Beim Neuladen (jedes Speichern im Panel) kommt sie gleich wieder: eine laufende Prüfung läuft darum weiter, nur der
+        Takt hält an (Review LOG-10). Nachholen statt weiterlaufen schickte jede Meldung ein zweites Mal, auch die mit Ton, und eine lange Frist
+        begänne mit jedem Speichern neu. Kommt die Anlage nicht wieder, endet sie nach `RELOAD_GRACE`. False: es läuft nichts, also ganz beenden.
+        """
+        if not self._runs:
+            return False
+        self.started = False
+        for unsub in self._unsubs:
+            unsub()
+        self._unsubs.clear()
+        self._end_grace()
+
+        @callback
+        def over(_now: Any) -> None:
+            self._grace = None
+            if any(e.state in (ConfigEntryState.SETUP_IN_PROGRESS, ConfigEntryState.UNLOAD_IN_PROGRESS) for e in self.hass.config_entries.async_entries(DOMAIN)):
+                self.async_pause()  # das Laden wartet noch auf ein Gerät
+                return
+            self.hass.async_create_task(async_stop_delivery(self.hass), "alarmageddon delivery check stop")
+
+        self._grace = async_call_later(self.hass, RELOAD_GRACE, HassJob(over, cancel_on_shutdown=True))
+        return True
+
+    @callback
+    def _end_grace(self) -> None:
+        if self._grace is not None:
+            self._grace()
+            self._grace = None
+
+    @callback
     def async_discard(self) -> None:
         """Beenden ohne zu schreiben (Gemeinsame Daten zurücksetzen: der Stand soll gelöscht bleiben)."""
+        self._discarded = True  # eine abgebrochene Prüfung schriebe sonst an ihrem Ende noch einmal
+        self._end_grace()
         self.started = False
         for unsub in self._unsubs:
             unsub()
@@ -133,6 +179,7 @@ class DeliveryCheck:
         self._tokens.clear()
 
     async def async_stop(self) -> None:
+        self._end_grace()
         self.started = False
         for unsub in self._unsubs:
             unsub()
@@ -149,10 +196,16 @@ class DeliveryCheck:
         await self._store.async_save(self._data())
 
     def _data(self) -> dict[str, Any]:
-        return {"groups": self.groups}
+        """
+        Was in die Ablage kommt. Die Prüfzeit einer laufenden Prüfung steht dort noch als offen: beim Beenden wartet Home Assistant nicht auf den
+        Abbruch der Prüfung, und nach einem Stromausfall schreibt niemand mehr. Beides soll sie nicht als erledigt hinterlassen (Review LOG-10).
+        """
+        return {"groups": {s: {**g, "done_slot": self._slot_before[s]} if s in self._slot_before else g for s, g in self.groups.items()}}
 
     @callback
     def _save(self) -> None:
+        if self._discarded:
+            return
         self._store.async_delay_save(self._data, 5)
 
     # ----- Gruppen und Einstellungen -----
@@ -322,6 +375,7 @@ class DeliveryCheck:
                     self._save()
                 slot = due_slot(cfg, group, now, tz)
                 if slot is not None:
+                    self._slot_before[service] = group["done_slot"]
                     group["done_slot"] = slot.isoformat()  # sofort: nie zweimal für dieselbe Zeit
                     self._save()
                     self._start(service, "cycle", None)
@@ -342,10 +396,13 @@ class DeliveryCheck:
 
     @callback
     def async_stop_run(self, service: str) -> None:
+        """Die laufende Prüfung einer Gruppe beenden (Stopp-Knopf, Ausschalten, Entfernen der Gruppe): sie zählt als erledigt."""
         if (task := self._runs.get(service)) is not None:
+            self._stopped.add(service)
             task.cancel()
 
     def _start(self, service: str, by: str, only: str | None) -> None:
+        self._stopped.discard(service)
         task = self.hass.async_create_background_task(self._run(service, by, only), f"alarmageddon delivery check {service}")
         self._runs[service] = task
         task.add_done_callback(lambda _t, s=service: self._runs.pop(s, None) if self._runs.get(s) is _t else None)
@@ -355,6 +412,7 @@ class DeliveryCheck:
         group = self.groups.setdefault(service, _empty_group())
         known = self.known_groups().get(service)
         if known is None:
+            self._slot_before.pop(service, None)
             return
         members = [m for m in known["members"] if only is None or m == only]
         self._pending[service] = {m for m in members if m.startswith(COMPANION)}
@@ -372,18 +430,34 @@ class DeliveryCheck:
 
         try:
             await asyncio.gather(*(one(m) for m in members))
-        finally:
-            self._pending.pop(service, None)
-            group["last_run"] = dt_util.utcnow().isoformat()
-            # Die Zeiten, die während der Prüfung verstrichen, gelten als bearbeitet: nie eine Prüfung gleich hinter der anderen. Seit 1.189.0 bei jedem Rhythmus (vorher nur beim
-            # eigenen Abstand): mit einer Frist länger als der Abstand (bis 365 Tage) meldete der Selbsttest nach einer langen Prüfung sonst die übersprungenen Zeiten als überfällig
-            # Der Test nur eines Geräts prüft die übrigen nicht: er bearbeitet nie eine Prüfzeit der Gruppe (2.18.2, Entscheid des Nutzers 2026-12-15, Review
-            # SVC-6). Lief er über eine Prüfzeit, holt der Zeitplan die Prüfung der ganzen Gruppe danach nach (höchstens DELIVERY_MAX_LATE später)
-            if only is None:
-                group["done_slot"] = group["last_run"]
-            self._drop_removed(service)  # auch, wer während der Prüfung aus der Gruppe genommen wurde
-            self._save()
-            self._changed()
+        except asyncio.CancelledError:
+            if service in self._stopped:
+                self._ended(service, group, only)
+            else:
+                # Abgebrochen, aber nicht mit dem Stopp-Knopf (Anlage entladen, Home Assistant startet neu): nie als erledigt zählen (Review LOG-10).
+                # Die Prüfzeit ist wieder offen: innert DELIVERY_MAX_LATE holt der Zeitplan sie nach, später heisst sie "überfällig"
+                self._pending.pop(service, None)
+                if service in self._slot_before:
+                    group["done_slot"] = self._slot_before.pop(service)
+                self._save()
+            raise
+        self._ended(service, group, only)
+
+    @callback
+    def _ended(self, service: str, group: dict[str, Any], only: str | None) -> None:
+        """Eine Prüfung ist zu Ende (oder mit dem Stopp-Knopf beendet)."""
+        self._pending.pop(service, None)
+        self._slot_before.pop(service, None)
+        group["last_run"] = dt_util.utcnow().isoformat()
+        # Die Zeiten, die während der Prüfung verstrichen, gelten als bearbeitet: nie eine Prüfung gleich hinter der anderen. Seit 1.189.0 bei jedem Rhythmus (vorher nur beim
+        # eigenen Abstand): mit einer Frist länger als der Abstand (bis 365 Tage) meldete der Selbsttest nach einer langen Prüfung sonst die übersprungenen Zeiten als überfällig
+        # Der Test nur eines Geräts prüft die übrigen nicht: er bearbeitet nie eine Prüfzeit der Gruppe (2.18.2, Entscheid des Nutzers 2026-12-15, Review
+        # SVC-6). Lief er über eine Prüfzeit, holt der Zeitplan die Prüfung der ganzen Gruppe danach nach (höchstens DELIVERY_MAX_LATE später)
+        if only is None:
+            group["done_slot"] = group["last_run"]
+        self._drop_removed(service)  # auch, wer während der Prüfung aus der Gruppe genommen wurde
+        self._save()
+        self._changed()
 
     @callback
     def _changed(self) -> None:
@@ -718,6 +792,12 @@ async def async_get_delivery(hass: HomeAssistant, settings: Any) -> DeliveryChec
     return check
 
 
-async def async_stop_delivery(hass: HomeAssistant) -> None:
+async def async_stop_delivery(hass: HomeAssistant, unloading: ConfigEntry | None = None) -> None:
+    """
+    Die Empfangsprüfung beenden. `unloading`: die letzte aktive Anlage entlädt; beim Neuladen läuft eine laufende Prüfung weiter (`async_pause`). Beim
+    Deaktivieren steht der Grund schon jetzt in der Anlage, dann endet alles sofort.
+    """
+    if unloading is not None and unloading.disabled_by is None and (check := hass.data.get(DATA_DELIVERY)) is not None and check.async_pause():
+        return
     if (check := hass.data.pop(DATA_DELIVERY, None)) is not None:
         await check.async_stop()
