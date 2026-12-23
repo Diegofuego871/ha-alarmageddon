@@ -7,6 +7,7 @@ Administratoren dürfen hochladen, und ein Alarm klingt auch dann, wenn die Date
 
 from __future__ import annotations
 
+import asyncio
 import base64
 import importlib.util
 import io
@@ -37,6 +38,7 @@ from custom_components.alarmageddon.const import (
     MAX_CUSTOM_SOUNDS,
     MAX_UPLOAD_BYTES,
 )
+from custom_components.alarmageddon.panel import async_register_panel
 from custom_components.alarmageddon.schemas import STEP_SCHEMAS
 
 from .conftest import setup_alarm
@@ -752,6 +754,34 @@ async def test_a_failing_directory_of_sounds_never_stops_the_panel(hass: HomeAss
     for command in ("data", "export", "selftest_run"):
         await client.send_json_auto_id({"type": f"{DOMAIN}/{command}"})
         assert (await client.receive_json())["success"], command
+
+
+async def test_sounds_that_could_not_be_read_once_come_back_with_the_next_reload(hass: HomeAssistant, hass_client, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Review LOG-24: ein vorübergehender Lesefehler beim Start kostet die eigenen Töne nur bis zum nächsten Neuladen, nie bis zum Neustart."""
+    load, tries, views = cs.CustomSounds.async_load, [], []
+
+    async def fails_twice(self) -> None:
+        tries.append(1)
+        if len(tries) <= 2:
+            raise OSError("kurz nicht lesbar")
+        await load(self)
+
+    monkeypatch.setattr(cs.CustomSounds, "async_load", fails_twice)
+    entry = await setup_alarm(hass)
+    assert hass.data.get(DATA_PANEL) and hass.data.get(DATA_CUSTOM_SOUNDS) is None
+    assert await hass.config_entries.async_reload(entry.entry_id)  # die Datei ist noch nicht lesbar: kein Fehler, der nächste versucht es wieder
+    await hass.async_block_till_done()
+    assert hass.data.get(DATA_PANEL) and hass.data.get(DATA_CUSTOM_SOUNDS) is None and len(tries) == 2
+    register = hass.http.register_view
+    monkeypatch.setattr(hass.http, "register_view", lambda view: (views.append(type(view).__name__), register(view)))
+    # Zwei Anlagen laden zugleich: die Adressen der Töne werden trotzdem nur einmal angemeldet
+    await asyncio.gather(async_register_panel(hass), async_register_panel(hass))
+    assert hass.data.get(DATA_CUSTOM_SOUNDS) is not None and len(tries) == 3
+    assert sorted(views) == ["CustomSoundView", "SoundUploadView"]
+    assert (await upload(await hass_client(), "Haus", make_wav())).status == 200
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    assert len(tries) == 3 and len(views) == 2, "geladen ist geladen: kein weiterer Versuch"
 
 
 def test_forgetting_a_sound_clears_the_built_files(hass: HomeAssistant) -> None:

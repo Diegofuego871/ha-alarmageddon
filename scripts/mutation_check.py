@@ -3130,6 +3130,9 @@ MUTATIONS = [
      "tests/test_review_2_39.py -k never_silences_the_alarm"),
     ("Review LOG-02: eine andere Anlage, die während des Ladens entfernt wird, nimmt den Dienst der Gruppe für immer mit", "__init__.py",
      "        groups.async_sync()\n    # Empfangsprüfung", "        pass\n    # Empfangsprüfung", "tests/test_review_2_39.py -k another_system_that_is_removed"),
+    ("Review LOG-24: eigene Töne, die sich beim Start nicht lesen liessen, fehlen bis zum Neustart", "panel.py",
+     "            if hass.data.get(DATA_CUSTOM_SOUNDS) is None:\n                await _load_custom_sounds(hass)\n", "            pass\n",
+     "tests/test_custom_sounds.py -k could_not_be_read_once"),
 ]
 
 

@@ -21,6 +21,7 @@ from homeassistant.core import HomeAssistant
 from . import custom_sounds, display_names, plans, sound_loop
 from .const import (
     DATA_CARDS,
+    DATA_CUSTOM_SOUNDS,
     DATA_PANEL,
     DATA_PANEL_LOCK,
     DATA_ICON,
@@ -137,15 +138,28 @@ async def async_register_panel(hass: HomeAssistant) -> None:
     Panel, Töne, Plan und Symbol der Meldungen anmelden, einmal pro Lauf von HA. Seit 2.0.0 ein eigenes Panel, vor Home Assistant 2026.9 das
     eingebaute iframe-Panel (siehe _register).
     """
-    if hass.data.get(DATA_PANEL):
-        return
     # Beim Start lädt HA alle Anlagen zugleich: ohne Sperre registrieren zwei das Panel, und die zweite scheitert
     # mit "Overwriting panel alarmageddon" (die Anlage wäre dann nicht geladen)
     lock = hass.data.setdefault(DATA_PANEL_LOCK, asyncio.Lock())
+    if hass.data.get(DATA_PANEL):
+        # Liessen sich die eigenen Töne beim Start nicht lesen, versucht es jedes Laden einer Anlage noch einmal (Review LOG-24): sonst fehlten sie
+        # bis zum Neustart. Unter derselben Sperre: ihre Adressen dürfen nie zweimal angemeldet werden
+        async with lock:
+            if hass.data.get(DATA_CUSTOM_SOUNDS) is None:
+                await _load_custom_sounds(hass)
+        return
     async with lock:
         if hass.data.get(DATA_PANEL):
             return
         await _register(hass)
+
+
+async def _load_custom_sounds(hass: HomeAssistant) -> None:
+    """Eigene Töne sind Zusatz (Review LOG-24): ohne sie spielt der Standardton, Panel und Plan laden trotzdem."""
+    try:
+        await custom_sounds.async_setup(hass)
+    except Exception:  # noqa: BLE001 - ein Fehler hier hält nie das Panel auf
+        _LOGGER.exception("The custom sounds could not be loaded; the alarm system and the panel run without them")
 
 
 async def _register(hass: HomeAssistant) -> None:
@@ -160,11 +174,7 @@ async def _register(hass: HomeAssistant) -> None:
         await hass.http.async_register_static_paths([StaticPathConfig(SOUNDS_URL_PATH, str(sounds_dir), True)])
         hass.data[DATA_SOUNDS] = True
     sound_loop.async_register(hass)
-    # Eigene Töne sind Zusatz (Review LOG-24): ohne sie spielt der Standardton, Panel und Plan laden trotzdem
-    try:
-        await custom_sounds.async_setup(hass)
-    except Exception:  # noqa: BLE001 - ein Fehler hier hält nie das Panel auf
-        _LOGGER.exception("The custom sounds could not be loaded; the alarm system and the panel run without them")
+    await _load_custom_sounds(hass)
     # Der Plan der Übersicht (1.112.0): ein Fehler hier darf die Anlage und das Panel nie aufhalten
     try:
         await plans.async_setup(hass)
