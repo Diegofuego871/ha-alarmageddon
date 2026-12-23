@@ -22,7 +22,10 @@ from homeassistant.util import dt as dt_util
 from custom_components.alarmageddon import delivery as dv
 from custom_components.alarmageddon.const import DATA_DELIVERY, DOMAIN
 
-from .test_delivery import GROUP, PHONE, Phone, build, fast, finish  # noqa: F401 - `fast` gilt auch hier
+from . import test_delivery
+from .test_delivery import GROUP, PHONE, Phone, build, finish
+
+fast = test_delivery.fast  # die kurzen Fristen (autouse) gelten auch hier
 
 
 async def _due(hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch) -> tuple[dv.DeliveryCheck, Phone, Any, str]:
