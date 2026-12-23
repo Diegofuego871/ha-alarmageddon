@@ -807,3 +807,10 @@ export function relFormat(locale) {
 
 export const dangerTitle = (icon, text) => `<h3 class="ag-ttl ag-ttl-danger"><span class="ag-oav ag-ttl-av ag-oav-danger" aria-hidden="true">${ic(icon, 24)}</span><span>${esc(text)}</span></h3>`;
 export const chapter = (title, body, hint = "", extra = "") => `<section class="ag-chap ${extra}"><h3 class="ag-chap-t">${esc(title)}</h3>${hint ? `<p class="ag-chap-h">${esc(hint)}</p>` : ""}${body}</section>`;
+
+// Plan-Editor und 3D-Fenster: Rückgängig und Wiederholen nach dem Speichern (2.40.0). Beide leer, wenn seither nichts dazukam; sonst bleiben die Schritte seit dem gesendeten Stand
+// (`undo` hält je Schritt den Stand davor). Führt keiner dorthin, weil man während des Speicherns zurückging, bleibt alles
+export function stepsSince(sent, now, undo, redo) {
+  if (now === sent) return [[], []];
+  return [undo.slice(Math.max(0, undo.lastIndexOf(sent))), redo];
+}

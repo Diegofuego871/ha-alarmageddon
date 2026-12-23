@@ -1,5 +1,5 @@
-// Speichern im Plan-Editor, während die Antwort des Servers noch aussteht (2.40.0, Review LOG-50): was man nach dem Tipp auf "Speichern" noch ändert,
-// bleibt eine offene Änderung und geht nie still verloren. Je Sprache, Desktop und Handy.
+// Speichern im Plan-Editor und im Fenster "3D-Modell bearbeiten", während die Antwort des Servers noch aussteht (2.40.0, Review LOG-49,
+// LOG-50): was man nach dem Tipp auf "Speichern" noch ändert, bleibt eine offene Änderung und geht nie still verloren. Je Sprache, Desktop und Handy.
 import { check, done, launch, open } from "../lib.mjs";
 
 const J = JSON.stringify;
@@ -30,7 +30,6 @@ for (const lang of ["de", "en"]) {
     // ----- LOG-50: im Plan-Editor weiterarbeiten, während gespeichert wird -----
     {
       const s = await editor();
-      await s.sim("return 1");
       const first = await move(s, 7);
       await slow(s, WAIT);
       await s.tap('#ag-planedit [data-pe="save"]');
@@ -89,6 +88,45 @@ for (const lang of ["de", "en"]) {
       const re = await s.ev("const e = r.host.planEdit; return { active: e.active, dirty: e.dirty(), x: e.floor().marks[0].x, error: e.error, conflict: e.conflict }");
       check(`${tag}: Plan-Editor: während des Speicherns geschlossen und wieder geöffnet: er zeigt den gespeicherten Plan ohne offene Änderung`, re.active && !re.dirty && re.x === x2 && !re.error && !re.conflict, J([x2, re]));
       check(`${tag}: Plan-Editor (Rennen): keine Fehler in der Konsole`, s.errors.length === 0, s.errors.join(" | "));
+      await s.ctx.close();
+    }
+
+    // ----- LOG-49: im 3D-Fenster weiterarbeiten, während gespeichert wird -----
+    const ops = (s) => s.ev("return r.host.plan3dEdit.draft.ops?.length || 0");
+    const add = (s, x) => s.ev("const w = r.host.plan3dEdit; w._edit((m) => { m.ops = [...(m.ops || []), [arg, 300, arg + 40, 340, 'chair']]; }); return w.undo.length", x);
+    const window3d = async (s) => {
+      await s.ev("r.host.plan3dEdit.open(r.host.planEdit.floor().id); return 1");
+      await s.waitFor("return r.host.plan3dEdit.geoState() === 'ready'", 15000);
+    };
+    const foot = (s) => s.ev("const q = (k) => r.querySelector(`#ag-pl3d [data-p3=${k}]`)?.disabled; return { dirty: r.host.plan3dEdit.dirty(), txt: r.querySelector('#ag-pl3d [data-p3-part=foot] .ag-pl-cnt.dirty')?.textContent.trim() || '', save: q('save'), apply: q('apply'), undo: q('undo') }");
+    {
+      const s = await editor();
+      await window3d(s);
+      await add(s, 300);
+      await slow(s, WAIT);
+      await s.tap('#ag-pl3d [data-p3="save"]');
+      await s.waitFor("return r.host.plan3dEdit.saving === true");
+      await add(s, 500);
+      await s.waitFor("return r.host.plan3dEdit.saving === false", 5000);
+      const f = await foot(s);
+      check(`${tag}: 3D-Fenster: eine Änderung während des Speicherns bleibt offen: gezählt, "Speichern" und "Übernehmen" frei`, f.dirty && /1/.test(f.txt) && f.save === false && f.apply === false && f.undo === false, J(f));
+      check(`${tag}: 3D-Fenster: gespeichert ist der Stand beim Tippen`, (await server(s)).model.ops?.length === 1 && (await ops(s)) === 2, J([(await server(s)).model.ops, await ops(s)]));
+      check(`${tag}: 3D-Fenster: die Meldung sagt es`, (await toast(s)) === OPEN[lang], await toast(s));
+      // Zurück bis vor den gespeicherten Stand gibt es nicht: ein Rückgängig führt genau dorthin
+      await s.ev("r.host.plan3dEdit._undo(-1); return 1");
+      const u = await foot(s);
+      check(`${tag}: 3D-Fenster: ein "Rückgängig" führt genau zum gespeicherten Stand`, !u.dirty && u.txt === "" && u.undo === true && (await ops(s)) === 1, J(u));
+      await s.ev("r.host.plan3dEdit._undo(1); return 1");
+      // Während des Speicherns zurückgenommen: das ist ebenso eine offene Änderung
+      await s.ev("const w = r.host.plan3dEdit; w.save(); w._undo(-1); return 1");
+      await s.waitFor("return r.host.plan3dEdit.saving === false", 5000);
+      const b = await foot(s);
+      check(`${tag}: 3D-Fenster: während des Speicherns zurückgenommen: gilt als eine offene Änderung`, b.dirty && /1/.test(b.txt) && b.save === false && (await server(s)).model.ops?.length === 2, J([b, (await server(s)).model.ops]));
+      // Schliessen fragt nach, wie bei jeder offenen Änderung
+      await s.tap('#ag-pl3d [data-p3="cancel"]');
+      check(`${tag}: 3D-Fenster: "Abbrechen" fragt vor dem Verwerfen`, await s.waitFor("return !!r.querySelector('#ag-confirm[open]')", 2000));
+      await s.tap('#ag-confirm [data-c="no"]').catch(() => {});
+      check(`${tag}: 3D-Fenster: keine Fehler in der Konsole`, s.errors.length === 0, s.errors.join(" | "));
       await s.ctx.close();
     }
   }

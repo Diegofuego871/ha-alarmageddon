@@ -4,7 +4,7 @@
 // Wiederholen darin); "Übernehmen" legt ihn als einen Schritt in den Entwurf des Plan-Editors, gespeichert wird wie bisher mit dem Plan. Gerechnet wird
 // im Browser (plan3d.js), der Server prüft nur, was gespeichert wird (plans._floor_model). Das Modell zeigt nur an: nie hängt der Alarm daran.
 const V = new URL(import.meta.url).search;
-const { ic, esc, txt, rowIcon, iconTitle, steadyText, chapter } = await import(`./common.js${V}`);
+const { ic, esc, txt, rowIcon, iconTitle, steadyText, chapter, stepsSince } = await import(`./common.js${V}`);
 
 const UNDO_MAX = 100;
 const TAP_PX = 6; // ab dieser Bewegung (Bildschirmpunkte) ist ein Tippen ein Ziehen
@@ -97,6 +97,7 @@ export class Plan3dEditUi {
   open(floorId) {
     const f = this.host.planEdit.draft?.floors.find((x) => x.id === floorId);
     if (!f?.image || !f.model?.on || !this.p3) return false;
+    this._run = (this._run || 0) + 1; // dieses Öffnen: die Antwort auf ein Speichern von vorher gehört nicht dazu
     this.floorId = floorId;
     this.base = json(f.model);
     this.draft = JSON.parse(this.base);
@@ -215,23 +216,29 @@ export class Plan3dEditUi {
   }
 
   // Zwischenspeichern (2.20.0, Wunsch des Nutzers 2026-12-15): wie "Übernehmen" und dann "Speichern" des Plan-Editors, aber das Fenster bleibt offen
-  // und arbeitet auf dem gespeicherten Stand weiter. Scheitert das Speichern, bleibt alles, wie es war; den Grund nennt der Plan-Editor
+  // und arbeitet auf dem gespeicherten Stand weiter. Gespeichert ist der Stand beim Tippen (2.40.0, Review LOG-49): was man danach noch ändert, bleibt
+  // eine offene Änderung
   async save() {
     const pe = this.host.planEdit;
     if (this.saving || !this.floor()) return;
+    const run = this._run;
+    const sent = json(this.draft);
     this.saving = true;
+    this._nudged = null; // ein Pfeil danach ist ein eigener Schritt: "Rückgängig" führt so genau zum gesendeten Stand
     this._paintFoot();
     try {
       this._handOver();
-      const ok = await pe.save({ stay: true });
+      const ok = await pe.save({ stay: true, changed: () => this._run === run && this.active && json(this.draft) !== sent });
+      if (this._run !== run) return; // inzwischen geschlossen und wieder geöffnet: das neue Öffnen hat seinen eigenen Stand
       if (ok) {
-        this.base = json(this.draft);
-        this.undo = [];
-        this.redo = [];
+        this.base = sent;
+        [this.undo, this.redo] = stepsSince(sent, json(this.draft), this.undo, this.redo);
       } else if (pe.error || pe.conflict) this.host._toast(pe.conflict ? this._t("plConflictTitle") : pe.error);
     } finally {
       this.saving = false;
-      this.render();
+      // Mitten in einer Geste oder am Regler nur die Fusszeile: ein neues Fenster risse sie ab
+      if (this._g || this._hBefore != null) this._paintFoot();
+      else this.render();
     }
   }
 
@@ -323,7 +330,8 @@ export class Plan3dEditUi {
 
   _footHtml() {
     const t = (k, v) => esc(this._t(k, v));
-    const n = this.undo.length;
+    // Ohne Schritt und doch geändert: während des Speicherns zurückgenommen (2.40.0)
+    const n = this.undo.length || (this.dirty() ? 1 : 0);
     const left = steadyText(n ? `<span class="ag-pl-cnt dirty">${t(n === 1 ? "plChanges1" : "plChangesN", { count: n })}</span>` : `<span class="ag-pl-cnt ag-t2">${t("plNoChanges")}</span>`,
       [["ag-pl-cnt ag-t2", this._t("plNoChanges")], ["ag-pl-cnt dirty", this._t("plChanges1")], ["ag-pl-cnt dirty", this._t("plChangesN", { count: 88 })]]);
     const undo = `<button class="ag-btn ag-undobtn" data-p3="undo" title="${t("plUndo")}" aria-label="${t("plUndo")}" ${this.undo.length ? "" : "disabled"}>${ic("undo", 18)}${this.narrow ? "" : t("plUndo")}</button>

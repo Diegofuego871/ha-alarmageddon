@@ -5,7 +5,7 @@
 // Das Bild bereitet der Browser vor (Format, Grösse) und lädt es mit der Anmeldung von Home Assistant hoch; erst der gespeicherte Plan nennt es.
 
 const V = new URL(import.meta.url).search;
-const { ic, esc, txt, fitCtl, iconTitle, steadyText, chapter, matchQuery, searchField, sensorKind, sensorArt, SENSOR_FILTERS, rowIcon } = await import(`./common.js${V}`);
+const { ic, esc, txt, fitCtl, iconTitle, steadyText, chapter, matchQuery, searchField, sensorKind, sensorArt, SENSOR_FILTERS, rowIcon, stepsSince } = await import(`./common.js${V}`);
 const { inPoly, labelSpot, FLOOR_ICONS, floorIcon } = await import(`./plan.js${V}`);
 
 const W = 1000; // Breite jedes Plans in Einheiten (wie auf dem Server)
@@ -88,13 +88,6 @@ const pruneOut = (f, room) => {
 };
 const clone = (x) => JSON.parse(JSON.stringify(x));
 const snapOf = (floors) => JSON.stringify(floors);
-
-// Rückgängig und Wiederholen nach dem Speichern (2.40.0): beide leer, wenn seither nichts dazukam; sonst bleiben die Schritte seit dem gesendeten Stand
-// (`undo` hält je Schritt den Stand davor). Führt keiner dorthin, weil man während des Speicherns zurückging, bleibt alles
-export function stepsSince(sent, now, undo, redo) {
-  if (now === sent) return [[], []];
-  return [undo.slice(Math.max(0, undo.lastIndexOf(sent))), redo];
-}
 const newId = (kind) => `${kind}_${[...crypto.getRandomValues(new Uint8Array(6))].map((b) => b.toString(16).padStart(2, "0")).join("")}`;
 const rectPts = ([ax, ay], [bx, by]) => [[Math.min(ax, bx), Math.min(ay, by)], [Math.max(ax, bx), Math.min(ay, by)], [Math.max(ax, bx), Math.max(ay, by)], [Math.min(ax, bx), Math.max(ay, by)]];
 const areaOf = (pts) => Math.abs(pts.reduce((s, p, i) => s + p[0] * pts[(i + 1) % pts.length][1] - pts[(i + 1) % pts.length][0] * p[1], 0));
@@ -2297,7 +2290,7 @@ export class PlanEditUi {
 
   // Gespeichert ist genau der Stand beim Tippen auf "Speichern" (2.40.0, Review LOG-50): gearbeitet werden darf weiter, während die Antwort aussteht.
   // Was seither dazukam, ist danach eine offene Änderung und der Editor bleibt offen; bis 2.39.1 galt es als gespeichert und war weg
-  async save({ stay = false } = {}) {
+  async save({ stay = false, changed = null } = {}) {
     if (this.busy || !this.dirty()) return false;
     const h = this.host;
     const draft = this.draft;
@@ -2325,7 +2318,7 @@ export class PlanEditUi {
       [this.undoStack, this.redoStack] = stepsSince(sent, now, this.undoStack, this.redoStack);
       // Auch Eingaben in einem Fenster darüber und eine eben begonnene Form gingen beim Schliessen verloren
       const above = ["ag-plfloor", "ag-plroom", "ag-plmark", ...(stay ? [] : ["ag-pl3d"])].map((id) => h._root.getElementById(id));
-      const open = now !== sent || above.some((dlg) => dlg?.open && h._dlgDirty(dlg)) || Boolean(this.drawing && this.drawing !== drawing);
+      const open = now !== sent || Boolean(changed?.()) || above.some((dlg) => dlg?.open && h._dlgDirty(dlg)) || Boolean(this.drawing && this.drawing !== drawing);
       // Zwischenspeichern aus dem 3D-Fenster (2.20.0, Wunsch des Nutzers 2026-12-15): der Editor bleibt offen, der gespeicherte Stand ist die neue Grundlage
       if (stay) this.render();
       else if (open || h.plan3dEdit?.active) this.renderFoot(); // nur die Fusszeile: vielleicht zieht der Finger gerade etwas
