@@ -88,6 +88,13 @@ const pruneOut = (f, room) => {
 };
 const clone = (x) => JSON.parse(JSON.stringify(x));
 const snapOf = (floors) => JSON.stringify(floors);
+
+// Rückgängig und Wiederholen nach dem Speichern (2.40.0): beide leer, wenn seither nichts dazukam; sonst bleiben die Schritte seit dem gesendeten Stand
+// (`undo` hält je Schritt den Stand davor). Führt keiner dorthin, weil man während des Speicherns zurückging, bleibt alles
+export function stepsSince(sent, now, undo, redo) {
+  if (now === sent) return [[], []];
+  return [undo.slice(Math.max(0, undo.lastIndexOf(sent))), redo];
+}
 const newId = (kind) => `${kind}_${[...crypto.getRandomValues(new Uint8Array(6))].map((b) => b.toString(16).padStart(2, "0")).join("")}`;
 const rectPts = ([ax, ay], [bx, by]) => [[Math.min(ax, bx), Math.min(ay, by)], [Math.max(ax, bx), Math.min(ay, by)], [Math.max(ax, bx), Math.max(ay, by)], [Math.min(ax, bx), Math.max(ay, by)]];
 const areaOf = (pts) => Math.abs(pts.reduce((s, p, i) => s + p[0] * pts[(i + 1) % pts.length][1] - pts[(i + 1) % pts.length][0] * p[1], 0));
@@ -432,7 +439,8 @@ export class PlanEditUi {
 
   // Neue Daten vom Server (1.91.0): ein unberührter Entwurf folgt ihnen, ein veränderter meldet den Konflikt (der Server lehnt das Speichern ohnehin ab)
   onData() {
-    if (!this.active) return;
+    // Während des Speicherns warten (2.40.0): die neue Revision ist meist die eigene, und ein inzwischen zurückgenommener Entwurf gälte als unberührt
+    if (!this.active || this.busy) return;
     const now = this.data;
     if (now.rev === this.baseRev) return;
     if (!this.dirty()) {
@@ -2287,28 +2295,45 @@ export class PlanEditUi {
 
   // ----- Speichern -----
 
+  // Gespeichert ist genau der Stand beim Tippen auf "Speichern" (2.40.0, Review LOG-50): gearbeitet werden darf weiter, während die Antwort aussteht.
+  // Was seither dazukam, ist danach eine offene Änderung und der Editor bleibt offen; bis 2.39.1 galt es als gespeichert und war weg
   async save({ stay = false } = {}) {
     if (this.busy || !this.dirty()) return false;
     const h = this.host;
+    const draft = this.draft;
+    const sent = snapOf(draft.floors);
+    const drawing = this.drawing;
     this.busy = true;
     this.error = "";
+    this._nudgeKey = null; // ein Pfeil danach ist ein eigener Schritt, auch wenn man die Taste hält: "Rückgängig" führt so genau zum gesendeten Stand
     this.renderFoot();
     try {
-      const res = await h._hass.callWS({ type: "alarmageddon/save_plans", entry_id: this.entry, floors: this.draft.floors, base_rev: this.baseRev });
+      // Eine eigene Kopie: ist die Verbindung gerade unterbrochen, verschickt Home Assistant das Objekt erst später
+      const res = await h._hass.callWS({ type: "alarmageddon/save_plans", entry_id: this.entry, floors: JSON.parse(sent), base_rev: this.baseRev });
       h._data.plans = res.plans;
+      if (this.draft !== draft) {
+        // Inzwischen geschlossen (und vielleicht wieder geöffnet): ein neuer Entwurf folgt den Daten wie nach jedem Abruf
+        h._toast(this._t("plSaved"));
+        this.onData();
+        return true;
+      }
       this.busy = false;
-      this.base = snapOf(this.draft.floors);
+      this.base = sent;
+      this.baseRev = res.plans?.systems?.[this.entry]?.rev ?? this.baseRev;
+      this.conflict = false; // ein Abruf zwischen Speichern und Antwort sah die eigene neue Revision als fremde (Review LOG-56)
+      const now = snapOf(draft.floors);
+      [this.undoStack, this.redoStack] = stepsSince(sent, now, this.undoStack, this.redoStack);
+      // Auch Eingaben in einem Fenster darüber und eine eben begonnene Form gingen beim Schliessen verloren
+      const above = ["ag-plfloor", "ag-plroom", "ag-plmark", ...(stay ? [] : ["ag-pl3d"])].map((id) => h._root.getElementById(id));
+      const open = now !== sent || above.some((dlg) => dlg?.open && h._dlgDirty(dlg)) || Boolean(this.drawing && this.drawing !== drawing);
       // Zwischenspeichern aus dem 3D-Fenster (2.20.0, Wunsch des Nutzers 2026-12-15): der Editor bleibt offen, der gespeicherte Stand ist die neue Grundlage
-      if (stay) {
-        this.baseRev = res.plans?.systems?.[this.entry]?.rev ?? this.baseRev;
-        this.conflict = false; // ein Abruf zwischen Speichern und Antwort sah die eigene neue Revision als fremde (Review LOG-56)
-        this.undoStack = [];
-        this.redoStack = [];
-        this.render();
-      } else this.close();
-      h._toast(this._t("plSaved"));
+      if (stay) this.render();
+      else if (open || h.plan3dEdit?.active) this.renderFoot(); // nur die Fusszeile: vielleicht zieht der Finger gerade etwas
+      else this.close();
+      h._toast(this._t(open ? "plSavedOpen" : "plSaved"));
       return true;
     } catch (err) {
+      if (this.draft !== draft) return false;
       this.busy = false;
       if (err?.code === "rev_conflict") this.conflict = true;
       else {
@@ -2316,6 +2341,7 @@ export class PlanEditUi {
         const text = this._t(key);
         this.error = text !== key ? text : this._t("plSaveFailed", { message: String(err?.message || err?.code || err) });
       }
+      this.onData(); // neue Daten, die während des Speicherns kamen (dort warten sie)
       this.renderFoot();
       return false;
     }

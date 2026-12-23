@@ -553,6 +553,9 @@
   const ARM_STATE = { home: "armed_home", away: "armed_away", night: "armed_night" };
 
   async function callWS(msg) {
+    // Wie die Verbindung von Home Assistant: verschickt wird der Stand beim Aufruf. Ändert das Panel sein Objekt, während die Antwort noch aussteht
+    // (__delay), sieht der "Server" davon nichts
+    msg = JSON.parse(JSON.stringify(msg));
     // Tests können Antworten verzögern, um die Ladeanzeige zu sehen: window.__delay = { "alarmageddon/sensor_history": 600, … }
     const wait = window.__delay?.[msg.type];
     if (wait) await new Promise((done) => setTimeout(done, wait));
