@@ -784,10 +784,17 @@ async def test_sounds_that_could_not_be_read_once_come_back_with_the_next_reload
     assert len(tries) == 3 and len(views) == 2, "geladen ist geladen: kein weiterer Versuch"
 
 
-def test_forgetting_a_sound_clears_the_built_files(hass: HomeAssistant) -> None:
-    hass.data[sound_loop.DATA_LOOP_CACHE] = {("custom_aaaaaaaaaaaa", 1000): b"x", ("siren", 1000): b"y"}
+def test_forgetting_a_sound_clears_its_data(hass: HomeAssistant, tmp_path) -> None:
+    """Dieselbe Datei mit anderem Inhalt und gleichem Zeitstempel: ohne das Vergessen käme der alte Ton."""
+    path = tmp_path / "custom_aaaaaaaaaaaa.wav"
+    path.write_bytes(make_wav(1.0))
+    stamp = path.stat()
+    first = b"".join(sound_loop.prepare("custom_aaaaaaaaaaaa", 1000, path).blocks())
+    path.write_bytes(make_wav(1.0).replace(b"\x00\x20" * 100, b"\x00\x10" * 100))
+    os.utime(path, ns=(stamp.st_atime_ns, stamp.st_mtime_ns))
+    assert b"".join(sound_loop.prepare("custom_aaaaaaaaaaaa", 1000, path).blocks()) == first
     sound_loop.forget(hass, "custom_aaaaaaaaaaaa")
-    assert list(hass.data[sound_loop.DATA_LOOP_CACHE]) == [("siren", 1000)]
+    assert b"".join(sound_loop.prepare("custom_aaaaaaaaaaaa", 1000, path).blocks()) != first
 
 
 async def test_two_uploads_at_the_same_time_never_share_a_name_or_exceed_the_limit(hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -852,7 +859,7 @@ async def test_a_cut_off_file_plays_the_default_sound_of_the_step(hass: HomeAssi
     reg.path(sound["id"]).write_bytes(make_wav()[:size])
     sound_loop.forget(hass, sound["id"])
     reply = await client.get(f"{sound_loop.CUSTOM_LOOP_URL_PATH}/2000/{sound['id']}.wav?fallback=siren")
-    assert reply.status == 200 and await reply.read() == sound_loop.render("siren", 2000)
+    assert reply.status == 200 and await reply.read() == b"".join(sound_loop.prepare("siren", 2000).blocks())
     assert (await client.get(f"{sound_loop.CUSTOM_LOOP_URL_PATH}/2000/{sound['id']}.wav")).status == 404
 
 

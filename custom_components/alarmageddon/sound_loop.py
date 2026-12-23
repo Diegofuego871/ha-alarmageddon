@@ -6,8 +6,8 @@ braucht auf einem Medienplayer einen Moment und schneidet den laufenden Ton ab: 
 (Rückmeldung des Nutzers, 2026-11-11). Jetzt bekommt der Lautsprecher für die ganze Dauer eine Datei: die Wiederholungen
 nahtlos aneinandergereiht, am Anfang kurz ein- und am Ende ausgeblendet. Er wird nur einmal gestartet.
 
-Die Datei entsteht bei der Abfrage aus der mitgelieferten Wiederholung (Bytes vervielfachen, kein Rechnen von Klang) und kommt
-über eine eigene Adresse. Mitgelieferte Töne ohne Anmeldung wie die Tondateien selbst: Lautsprecher melden sich nicht an.
+Die Datei entsteht beim Senden aus der mitgelieferten Wiederholung (Bytes wiederholen, kein Rechnen von Klang), in Blöcken und nie
+als Ganzes im Speicher, und kommt über eine eigene Adresse. Mitgelieferte Töne ohne Anmeldung wie die Tondateien selbst: Lautsprecher melden sich nicht an.
 Eigene Töne (seit 2.16.0, Prüfung der Einreichung bei HACS) nur mit Anmeldung: der Lautsprecher bekommt eine signierte Adresse
 (`async_sign_path` mit dem Inhaltsbenutzer von Home Assistant), die kurz nach dem Ende des Stücks abläuft, wie Home Assistant
 es für Medien selbst macht. Angenommen werden nur bekannte Töne und eine begrenzte Länge.
@@ -15,22 +15,20 @@ es für Medien selbst macht. Angenommen werden nur bekannte Töne und eine begre
 
 from __future__ import annotations
 
-import asyncio
 from array import array
+from collections.abc import AsyncIterator, Iterator
 from datetime import timedelta
 from functools import lru_cache
 import io
 import logging
 from pathlib import Path
 import sys
-from typing import Any
 import wave
 
 from aiohttp import web
 from homeassistant.components.http import KEY_HASS, HomeAssistantView
 from homeassistant.components.http.auth import async_sign_path
-from homeassistant.core import HassJob, HomeAssistant, callback
-from homeassistant.helpers.event import async_call_later
+from homeassistant.core import HomeAssistant
 
 from .const import ALL_SOUNDS, DATA_CUSTOM_SOUNDS, DOMAIN
 
@@ -48,11 +46,7 @@ LOOP_MAX_SECONDS = 180
 FADE_IN_MS = 30
 FADE_OUT_MS = 60
 DATA_LOOP_VIEW = f"{DOMAIN}_loop_view"
-DATA_LOOP_CACHE = f"{DOMAIN}_loop_cache"
-DATA_LOOP_LOCK = f"{DOMAIN}_loop_lock"
-DATA_LOOP_EXPIRE = f"{DOMAIN}_loop_expire"
-CACHE_ENTRIES = 4
-CACHE_SECONDS = 600  # nach dem letzten Abruf, länger als das längste Stück (LOOP_MAX_SECONDS)
+BLOCK_BYTES = 16 * 1024  # so viel bekommt eine Verbindung am Stück
 SOUND_DIR = Path(__file__).parent / "sounds"
 
 
@@ -74,34 +68,69 @@ def _custom_unit(path: str, modified: float) -> tuple[int, bytes]:
         rate, data = source.getframerate(), source.readframes(source.getnframes())
     if len(data) < 2:
         raise ValueError("a custom sound without any sample")  # abgeschnittene Datei: der Rückfall spielt (CustomSoundLoopView)
-    return rate, data
+    # Ein sehr kurzer Ton mehrfach: sonst ginge er in winzigen Blöcken hinaus (Loop.blocks)
+    return rate, data * -(-BLOCK_BYTES // len(data))
 
 
-def render(name: str, milliseconds: int, custom: Path | None = None) -> bytes:
-    """WAV mit dem Ton in dieser Länge: Wiederholungen nahtlos aneinander, Anfang und Ende geblendet. Blockierend (Datei lesen)."""
+class Loop:
+    """
+    Ein Ton in einer Länge, als WAV in Blöcken (Review SEC-05). Eigene Daten sind nur der Kopf und die geblendeten Ränder (wenige KB); die Mitte sind
+    Ausschnitte aus der einen Wiederholung, die sich alle Abfragen teilen. Eine ganze Datei (bis 8 MB) entsteht nie.
+    """
+
+    def __init__(self, unit: bytes, start: bytes, middle: range, end: bytes) -> None:
+        self._unit = unit
+        self._start = start  # Kopf der Datei und Einblenden
+        self._middle = middle  # Bytes der ungeblendeten Mitte, gezählt ab dem ersten Wert des Tons
+        self._end = end  # Ausblenden
+        self.size = len(start) + len(middle) + len(end)
+
+    def blocks(self) -> Iterator[bytes | memoryview]:
+        yield self._start
+        unit, position = memoryview(self._unit), self._middle.start
+        while position < self._middle.stop:
+            offset = position % len(unit)
+            block = unit[offset : offset + min(BLOCK_BYTES, self._middle.stop - position)]
+            yield block
+            position += len(block)
+        yield self._end
+
+
+def _cut(unit: bytes, start: int, size: int) -> bytes:
+    """Ein Stück des endlos wiederholten Tons (Bytes)."""
+    offset = start % len(unit)
+    return (unit * -(-(offset + size) // len(unit)))[offset : offset + size]
+
+
+def prepare(name: str, milliseconds: int, custom: Path | None = None) -> Loop:
+    """Der Ton in dieser Länge: Wiederholungen nahtlos aneinander, Anfang und Ende geblendet. Blockierend (Datei lesen); wirft bei einer kaputten Datei."""
     if (custom is None and name not in ALL_SOUNDS) or not 0 < milliseconds <= LOOP_MAX_SECONDS * 1000:
         raise ValueError("unknown sound or length")
     rate, unit = _unit(name) if custom is None else _custom_unit(str(custom), custom.stat().st_mtime)
     wanted = max(1, rate * milliseconds // 1000)
+    fade_in = min(wanted // 2, rate * FADE_IN_MS // 1000)
+    fade_out = min(wanted // 2, rate * FADE_OUT_MS // 1000)
+    # Nur die beiden Ränder, aneinandergehängt: sie überlappen nie (jeder ist höchstens die Hälfte des Tons)
     samples = array("h")
-    samples.frombytes((unit * (-(-wanted * 2 // len(unit))))[: wanted * 2])
+    samples.frombytes(_cut(unit, 0, fade_in * 2) + _cut(unit, (wanted - fade_out) * 2, fade_out * 2))
     if sys.byteorder == "big":
         samples.byteswap()
-    fade_in = min(len(samples) // 2, rate * FADE_IN_MS // 1000)
-    fade_out = min(len(samples) // 2, rate * FADE_OUT_MS // 1000)
     for i in range(fade_in):
         samples[i] = samples[i] * i // fade_in
     for i in range(fade_out):
         samples[-1 - i] = samples[-1 - i] * i // fade_out
     if sys.byteorder == "big":
         samples.byteswap()
+    edges = samples.tobytes()
     out = io.BytesIO()
     with wave.open(out, "wb") as target:
         target.setnchannels(1)
         target.setsampwidth(2)
         target.setframerate(rate)
-        target.writeframes(samples.tobytes())
-    return out.getvalue()
+        target.setnframes(wanted)
+        target.writeframesraw(b"")
+        header = out.getvalue()  # vor dem Schliessen: dabei trüge wave die Länge der hier geschriebenen Werte (keine) ein
+    return Loop(unit, header + edges[: fade_in * 2], range(fade_in * 2, (wanted - fade_out) * 2), edges[fade_in * 2 :])
 
 
 def loop_url(hass: HomeAssistant, base: str, name: str, seconds: float, fallback: str | None = None) -> str:
@@ -121,44 +150,23 @@ def loop_url(hass: HomeAssistant, base: str, name: str, seconds: float, fallback
 
 
 async def _serve(hass: HomeAssistant, name: str, milliseconds: str, custom: Path | None) -> web.Response:
-    """Die Datei bauen oder aus dem Speicher nehmen. Mehrere Lautsprecher holen dieselbe Datei: die letzten bleiben kurz im Speicher."""
+    """Den Ton in dieser Länge senden. Eine kaputte Datei wirft hier, bevor die Antwort beginnt (Rückfall in CustomSoundLoopView)."""
     # Erst die Länge (Review SEC-08): bei mehr als 4300 Ziffern wirft int(), die Adresse ohne Anmeldung antwortete mit 500 und einem Traceback im Log
     if len(milliseconds) > 20:
         return web.Response(status=404)
     # Nur ASCII-Ziffern (Review 2026-12-14): isdigit() lässt auch "²" durch, int() wirft dann, die Adresse ohne Anmeldung antwortete mit 500
     if not (milliseconds.isascii() and milliseconds.isdigit()) or not 0 < int(milliseconds) <= LOOP_MAX_SECONDS * 1000:
         return web.Response(status=404)
-    key = (name, int(milliseconds))
-    cache: dict[tuple[str, int], bytes] = hass.data.setdefault(DATA_LOOP_CACHE, {})
-    data = cache.get(key)
-    if data is None:
-        # Immer nur eine Datei zugleich bauen (1.58.0): mehrere Lautsprecher holen dieselbe Datei im selben Augenblick, sie entstand
-        # dann je Lautsprecher neu. Und die Adresse der mitgelieferten Töne braucht keine Anmeldung: viele gleichzeitige Abfragen
-        # verschiedener Längen (je bis 8 MB) dürfen den Arbeitsspeicher von Home Assistant nicht füllen.
-        lock: asyncio.Lock = hass.data.setdefault(DATA_LOOP_LOCK, asyncio.Lock())
-        async with lock:
-            data = cache.get(key)
-            if data is None:
-                data = await hass.async_add_executor_job(render, name, int(milliseconds), custom)
-                cache[key] = data
-                while len(cache) > CACHE_ENTRIES:
-                    cache.pop(next(iter(cache)))
-    _forget_later(hass)
-    return web.Response(body=data, content_type="audio/wav", headers={"Cache-Control": "no-store"})
+    loop = await hass.async_add_executor_job(prepare, name, int(milliseconds), custom)
+    # In Blöcken (Review SEC-05): der nächste entsteht erst, wenn die Verbindung den vorigen abgenommen hat. Bis 2.39.1 hielt jede Verbindung ihre
+    # ganze Datei (bis 8 MB) im Speicher, und die Adresse der mitgelieferten Töne braucht keine Anmeldung. Die Länge steht wie bisher im Kopf der
+    # Antwort (nie "chunked"): manche Lautsprecher brauchen sie. Bewusst ohne Obergrenze für Verbindungen: sie wiese im Alarm einen Lautsprecher ab.
+    return web.Response(body=_body(loop), content_type="audio/wav", headers={"Cache-Control": "no-store", "Content-Length": str(loop.size)})
 
 
-@callback
-def _forget_later(hass: HomeAssistant) -> None:
-    """Die gebauten Dateien CACHE_SECONDS nach dem letzten Abruf loslassen (Review PERF-12: je bis 8 MB blieben bis zum Neustart im Speicher)."""
-    if (cancel := hass.data.pop(DATA_LOOP_EXPIRE, None)) is not None:
-        cancel()
-
-    @callback
-    def drop(_now: Any) -> None:
-        hass.data.pop(DATA_LOOP_EXPIRE, None)
-        hass.data.pop(DATA_LOOP_CACHE, None)
-
-    hass.data[DATA_LOOP_EXPIRE] = async_call_later(hass, CACHE_SECONDS, HassJob(drop, "alarmageddon sound cache", cancel_on_shutdown=True))
+async def _body(loop: Loop) -> AsyncIterator[bytes | memoryview]:
+    for block in loop.blocks():
+        yield block
 
 
 class SoundLoopView(HomeAssistantView):
@@ -200,10 +208,7 @@ class CustomSoundLoopView(HomeAssistantView):
 
 
 def forget(hass: HomeAssistant, name: str) -> None:
-    """Ein gelöschter eigener Ton verschwindet auch aus den Speichern: ein neuer Ton mit anderem Inhalt bekäme sonst alte Daten."""
-    cache: dict[tuple[str, int], bytes] = hass.data.get(DATA_LOOP_CACHE) or {}
-    for key in [k for k in cache if k[0] == name]:
-        cache.pop(key, None)
+    """Ein gelöschter eigener Ton verschwindet auch aus dem Speicher: ein neuer Ton mit anderem Inhalt bekäme sonst alte Daten."""
     _custom_unit.cache_clear()
 
 
