@@ -130,10 +130,15 @@ for (const mobile of [true, false]) {
     await calm();
     const s3 = await shot();
     check(`${tag}: andere Farben des Themes: das Standbild entsteht einmal neu`, s3.url !== s2.url && s3.shots === s2.shots + 1, J([s2.shots, s3.shots]));
-    await v.ev("r.host.toggleAttribute('dark'); return 1");
+    // Dunkel statt hell mit hellem Planbild ("Plan dunkel" aus): der Boden bleibt, nur die Wände wechseln die Farbe; mit der Einstellung an stünde
+    // dark schon über den Boden im Merkmal, und die Prüfung sähe nichts
+    await v.ev("r.host.list.view.plan.dark = false; return 1");
     await calm();
     const s4 = await shot();
-    check(`${tag}: dunkel statt hell: ebenso`, s4.url !== s3.url && s4.shots === s3.shots + 1, J([s3.shots, s4.shots]));
+    await v.ev("r.host.toggleAttribute('dark'); return 1");
+    await calm();
+    const s5 = await shot();
+    check(`${tag}: dunkel statt hell: ebenso, auch wenn der Plan selbst hell bleibt`, s5.url !== s4.url && s5.shots === s4.shots + 1, J([s4.shots, s5.shots]));
     check(`${tag}: Messwert im Nachbarstockwerk: keine Fehler der Seite`, v.errors.length === 0, v.errors.join(" | "));
     await v.ctx.close();
   }
