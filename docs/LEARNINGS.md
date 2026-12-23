@@ -729,6 +729,12 @@ und stehen nebeneinander (gewollt, `log.js wtTicks`), die Prüfung verlangte abe
 `fixedTime` an den Grenzen prüfen (kurz nach Mitternacht, mitten am Tag), nie nur zur zufälligen Uhrzeit des Laufs. Fällt eine Suite durch, die die
 Änderung nicht berührt: zuerst im Stand davor laufen lassen (`git archive` in einen Ordner), dann die Uhrzeit ansehen.
 
+Dasselbe in den Python-Tests (2.40.0): die Testumgebung rechnet in `US/Pacific`, 11:17 UTC ist dort 03:17, und dann läuft das tägliche Backup. Ein Test, der
+um diese Minute die Uhr vorstellte, bekam es mit und war einmal am Tag rot. Ein Test mit einem Zeitsprung setzt zuerst eine feste Uhrzeit (`freezer.move_to`).
+
+Vor dem Push nach einer grösseren Änderung an `controller.py` oder `workflow.py` die Mutationsprobe lokal **ganz** laufen lassen, nicht nur die neuen Zeilen
+(2.40.0): ein altes Muster kann noch passen und trotzdem ungültigen Code ergeben oder übersehen werden, weil ein neuer Schutz denselben Fall schon abfängt.
+
 ## Ein gescheitertes import() merkt sich mancher Browser für immer (2.39.1)
 
 Die Plan-Karte lud ihre Module nach einem Fehler neu, mit derselben Adresse. Lokal (Chrome 158) ging das, in der CI (Chrome 153, von `playwright-core`)

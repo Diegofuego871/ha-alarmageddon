@@ -497,6 +497,8 @@ async def test_the_notification_can_be_switched_off_and_has_its_own_recipients(h
 
 
 async def test_new_runtime_problems_are_reported_after_a_short_wait(hass: HomeAssistant, freezer) -> None:
+    # Feste Uhrzeit: um 03:17 läuft das tägliche Backup, und gelingt es während des Wartens, ist der Befund behoben und es kommt zu Recht keine Meldung
+    freezer.move_to("2026-12-23T20:00:00+00:00")
     pushes = async_mock_service(hass, "notify", "tablet")
     await setup_alarm(hass)
     await notify_settings(hass, maintenance_targets=["notify.tablet"])
