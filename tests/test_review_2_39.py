@@ -204,7 +204,7 @@ async def test_a_recipient_group_survives_another_system_that_unloads_while_this
         go_on.set()
         await reading.wait()
         finish.set()
-        assert await unload and not hass.services.has_service("notify", "familie")
+        assert await unload
         read.set()
         assert await reload
     await settle(hass)

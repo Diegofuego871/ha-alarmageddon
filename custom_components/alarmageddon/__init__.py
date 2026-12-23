@@ -378,11 +378,6 @@ async def async_setup_entry(hass: HomeAssistant, entry: AlarmageddonConfigEntry)
             healthcheck.async_start()
         except Exception:  # noqa: BLE001 - die Lebenszeichen sind Zusatz
             _LOGGER.exception("%s: starting the health check failed; the alarm system runs without it", entry.title)
-    # Noch einmal abgleichen: wurde eine andere Anlage entfernt oder ausgeschaltet, während diese lud, hat sie die Dienste der Gruppen abgemeldet
-    # (diese galt noch nicht als geladen). Sonst ohne Wirkung: angemeldete Dienste bleiben, wie sie sind (Review LOG-02)
-    groups = await _isolated(entry, async_get_recipient_groups(hass, settings), "loading the recipient groups", "recipient_groups", hass)
-    if groups is not None:
-        groups.async_sync()
     # Empfangsprüfung (1.102.0): prüft je Gruppe, ob Meldungen ankommen; Zusatz, ein Fehler hält die Anlage nie auf
     delivery = await _isolated(entry, async_get_delivery(hass, settings), "loading the delivery check", "delivery", hass)
     if delivery is not None:
@@ -390,6 +385,12 @@ async def async_setup_entry(hass: HomeAssistant, entry: AlarmageddonConfigEntry)
             delivery.async_start()
         except Exception:  # noqa: BLE001 - die Empfangsprüfung ist Zusatz
             _LOGGER.exception("%s: starting the delivery check failed; the alarm system runs without it", entry.title)
+    # Noch einmal abgleichen: wurde eine andere Anlage entfernt oder ausgeschaltet, während diese lud, hat sie die Dienste der Gruppen abgemeldet
+    # (diese galt noch nicht als geladen). Sonst ohne Wirkung: angemeldete Dienste bleiben, wie sie sind.
+    # Nach allem, worauf das Laden wartet: danach gilt diese Anlage ohne Unterbruch als geladen, und keine andere meldet noch etwas ab (Review LOG-02)
+    groups = await _isolated(entry, async_get_recipient_groups(hass, settings), "loading the recipient groups", "recipient_groups", hass)
+    if groups is not None:
+        groups.async_sync()
     # Reste der früheren Update-Prüfung (bis 0.27.0): die Meldung unter "Reparaturen" verschwindet mit der Funktion
     ir.async_delete_issue(hass, DOMAIN, "update_available")
     # Erst nach gelungenem Start: scheitert das Laden, gibt es kein Entladen, das den Zeitgeber wieder abräumt
