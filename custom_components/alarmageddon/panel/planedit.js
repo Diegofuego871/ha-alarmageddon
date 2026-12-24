@@ -2551,7 +2551,7 @@ export class PlanEditUi {
   }
 
   _fmtPct(v, base) {
-    return ((v / base) * 100).toLocaleString(this.host._hass?.locale?.language || this.host._lang, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+    return ((v / base) * 100).toLocaleString(this.host._locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
   }
 
   _html() {

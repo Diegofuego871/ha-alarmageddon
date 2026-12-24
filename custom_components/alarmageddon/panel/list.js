@@ -392,7 +392,7 @@ export class ListUi {
   // Messwert: der Wert mit Einheit (eine Nachkommastelle, ohne überflüssige Null), nie ein Zustandswort
   _valueText(r) {
     if (r.value === null) return "–";
-    const num = r.value.toLocaleString(this.host._hass?.locale?.language || this.host._lang, { maximumFractionDigits: Math.abs(r.value) >= 100 ? 0 : 1 });
+    const num = r.value.toLocaleString(this.host._locale, { maximumFractionDigits: Math.abs(r.value) >= 100 ? 0 : 1 });
     return `${num}${r.unit ? ` ${r.unit}` : ""}`;
   }
 

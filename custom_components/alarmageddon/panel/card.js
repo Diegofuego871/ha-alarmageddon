@@ -5,7 +5,7 @@
 
 const V = new URL(import.meta.url).search;
 // Zugleich laden wie das Panel (Review PERF-20): nacheinander wartete jedes Modul eine ganze Anfrage auf das vorige
-const [{ pickLang, translate, ensureLang }, { CSS }, { ic, esc, txt, MODE_ICON, MODE_KEY, ARMED, GONE, relFormat }, { installSeg }] = await Promise.all(
+const [{ pickLang, pickLocale, translate, ensureLang }, { CSS }, { ic, esc, txt, MODE_ICON, MODE_KEY, ARMED, GONE, relFormat }, { installSeg }] = await Promise.all(
   ["strings", "styles", "common", "seg"].map((name) => import(`./${name}.js${V}`)),
 );
 
@@ -66,7 +66,11 @@ class AlarmageddonCardBase extends HTMLElement {
   set hass(hass) {
     const first = !this._hass;
     this._hass = hass;
-    this._lang = pickLang(hass);
+    // Im Panel gewählte Sprache (2.42.0): sie steht als Attribut an der Alarmanlage; ist diese gerade nicht erreichbar, bleibt die letzte
+    const alarm = hass.states?.[this._config?.entity];
+    if (alarm && alarm.state !== "unavailable") this._langChoice = alarm.attributes?.language || "auto";
+    this._lang = pickLang(hass, this._langChoice);
+    this._locale = pickLocale(hass, this._langChoice);
     ensureLang(this._lang, (this._onLang ||= () => this._render()));
     // Das Stylesheet des Panels kennt dunkel nur über das Attribut (Alarmband); Home Assistant meldet es im Thema
     this.toggleAttribute("dark", Boolean(hass.themes?.darkMode));
@@ -123,7 +127,7 @@ class AlarmageddonCardBase extends HTMLElement {
   _fmtTime(iso) {
     const d = new Date(iso);
     if (Number.isNaN(d.getTime())) return "";
-    const locale = this._hass?.locale?.language || this._lang;
+    const locale = this._locale;
     const now = new Date();
     const time = d.toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" });
     if (d.toDateString() === now.toDateString()) return time;
@@ -441,7 +445,7 @@ class AlarmageddonStatusCard extends AlarmageddonCardBase {
   _ago(iso) {
     const ms = Date.now() - new Date(iso).getTime();
     if (!Number.isFinite(ms)) return "";
-    const rtf = relFormat(this._hass?.locale?.language || this._lang);
+    const rtf = relFormat(this._locale);
     const min = Math.round(ms / 60000);
     if (min < 60) return rtf.format(-Math.max(min, 0), "minute");
     const hours = Math.round(min / 60);

@@ -77,6 +77,7 @@ from .const import (
     CONF_NIGHT_ENABLED,
     CONF_MONITOR_ENABLED,
     CONF_ACCENT,
+    LANGUAGES,
     ACCENTS,
     CONF_LOCKS,
     CONF_PLAN_CARD,
@@ -1516,10 +1517,11 @@ async def ws_save_auto_backup(hass: HomeAssistant, connection, msg: dict[str, An
 
 
 def _display(settings) -> dict[str, Any]:
-    return {"names_with_device": settings.names_with_device, "use_display_names": settings.use_display_names}
+    return {"names_with_device": settings.names_with_device, "use_display_names": settings.use_display_names, "language": settings.language}
 
 
-@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/save_display", vol.Optional("names_with_device"): bool, vol.Optional("use_display_names"): bool})
+@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/save_display", vol.Optional("names_with_device"): bool, vol.Optional("use_display_names"): bool,
+                                  vol.Optional("language"): vol.In(LANGUAGES)})
 @websocket_api.require_admin
 @websocket_api.async_response
 async def ws_save_display(hass: HomeAssistant, connection, msg: dict[str, Any]) -> None:
@@ -1527,12 +1529,15 @@ async def ws_save_display(hass: HomeAssistant, connection, msg: dict[str, Any]) 
     Namen der Sensoren. `names_with_device`: "Gerät - Sensor" (an) oder nur der Name des Sensors (aus), gilt für Panel, Protokoll und Meldungen.
     `use_display_names` (1.126.0): das Panel zeigt den Anzeigenamen eines Sensors statt seines Namens (der Plan zeigt ihn immer).
     Meldungen folgen dem Schalter ebenso (seit 1.138.0).
+    `language` (2.42.0): Sprache von Panel, Karten und Meldungen für alle Anlagen; "auto" folgt Home Assistant.
     """
     settings = await async_get_settings(hass)
     if "names_with_device" in msg:
         await settings.async_set_names_with_device(msg["names_with_device"])
     if "use_display_names" in msg:
         await settings.async_set_use_display_names(msg["use_display_names"])
+    if "language" in msg:
+        await settings.async_set_language(msg["language"])
     connection.send_result(msg["id"], {"display": _display(settings)})
 
 

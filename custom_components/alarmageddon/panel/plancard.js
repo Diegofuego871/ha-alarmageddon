@@ -9,7 +9,7 @@
 // plan.js und list.js lädt sie erst, wenn ein Dashboard sie zeigt: card.js läuft auf jeder Seite von Home Assistant.
 
 const V = new URL(import.meta.url).search;
-const { pickLang, translate, ensureLang } = await import(`./strings.js${V}`);
+const { pickLang, pickLocale, translate, ensureLang } = await import(`./strings.js${V}`);
 const { CSS } = await import(`./styles.js${V}`);
 const { ic, esc, fitCtl, keepAboveKeyboard, credibleBattery, LOW_BATTERY, fmtStamp, accentColor, motionColor, MOTION_FALLBACK, isConnectionError } = await import(`./common.js${V}`);
 const { installSeg } = await import(`./seg.js${V}`);
@@ -145,7 +145,11 @@ class AlarmageddonPlanCard extends HTMLElement {
   set hass(hass) {
     const first = !this._hass;
     this._hass = hass;
-    this._lang = pickLang(hass);
+    // Im Panel gewählte Sprache (2.42.0): sie steht als Attribut an der Alarmanlage; ist diese gerade nicht erreichbar, bleibt die letzte
+    const alarm = hass.states?.[this._config?.entity];
+    if (alarm && alarm.state !== "unavailable") this._langChoice = alarm.attributes?.language || "auto";
+    this._lang = pickLang(hass, this._langChoice);
+    this._locale = pickLocale(hass, this._langChoice);
     ensureLang(this._lang, (this._onLang ||= () => this._render()));
     this.toggleAttribute("dark", Boolean(hass.themes?.darkMode));
     if (first && this.isConnected) this._load();
@@ -279,7 +283,7 @@ class AlarmageddonPlanCard extends HTMLElement {
   }
 
   _fmtTime(iso) {
-    return fmtStamp(iso, this._hass?.locale?.language || this._lang);
+    return fmtStamp(iso, this._locale);
   }
 
   _toast(text) {
@@ -390,7 +394,7 @@ class AlarmageddonPlanCard extends HTMLElement {
     const hass = this._hass;
     if (!hass || !this._config) return "";
     const alarm = hass.states[this._config.entity];
-    const parts = [`${alarm?.state}|${alarm?.attributes?.triggered_by}`, hass.locale?.language, hass.themes?.darkMode, hass.user?.is_admin];
+    const parts = [`${alarm?.state}|${alarm?.attributes?.triggered_by}`, this._lang, this._locale, hass.themes?.darkMode, hass.user?.is_admin];
     for (const [id, info] of Object.entries(this._view?.sensors || {})) {
       const st = hass.states[id];
       parts.push(st ? `${st.state}${this.plan?.tip === id ? `|${st.last_reported || st.last_updated || ""}` : ""}` : "-");

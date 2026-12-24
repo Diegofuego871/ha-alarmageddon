@@ -57,7 +57,7 @@ async def test_a_display_name_replaces_the_name_in_the_panel_and_the_switch_turn
     assert hass_storage["alarmageddon.settings"]["data"]["display_names"] == {SENSOR: "Küche links"}
     # Schalter der Ansicht aus: das Panel nennt wieder den Sensor, der Anzeigename bleibt gespeichert (der Plan zeigt ihn weiter)
     await ws.send_json_auto_id({"type": "alarmageddon/save_display", "use_display_names": False})
-    assert (await ws.receive_json())["result"] == {"display": {"names_with_device": True, "use_display_names": False}}
+    assert (await ws.receive_json())["result"] == {"display": {"names_with_device": True, "use_display_names": False, "language": "auto"}}
     data = await _data(ws)
     assert data["sensors"][SENSOR]["name"] == "Fenster Küche" and data["sensors"][SENSOR]["alias"] == "Küche links"
     assert hass_storage["alarmageddon.settings"]["data"]["use_display_names"] is False

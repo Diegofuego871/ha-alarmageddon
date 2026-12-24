@@ -1302,7 +1302,9 @@ export class ActionsUi {
   // Übersetzungen der Dienste: HA liefert in hass.services nur Rohdaten; Namen, Beschreibungen und Feldnamen holt das Panel
   // wie die HA-Oberfläche über frontend/get_translations (einmal je Sprache, danach im Speicher)
   async loadTranslations() {
-    const lang = this.host._hass?.locale?.language || this.host._lang;
+    // Home Assistant kennt nur seine eigenen Kennungen: die eingestellte ("es-419") oder die im Panel gewählte ohne Land ("fr", nie "fr-CH")
+    const { _hass, _lang, _locale = "en" } = this.host;
+    const lang = _locale === _hass?.locale?.language || _locale.split("-")[0] !== _lang ? _locale : _lang;
     if (this._trLang === lang || this._trLoading) return;
     this._trLoading = true;
     const res = {};
@@ -1734,7 +1736,7 @@ export class ActionsUi {
       "{sensor}": sensorId ? this.host._name(sensorId) : "",
       "{type}": this._t(typeKey) === typeKey ? "" : this._t(typeKey),
       "{area}": info.area || "",
-      "{time}": new Date().toLocaleTimeString(this.host._hass?.locale?.language || this.host._lang, { hour: "2-digit", minute: "2-digit" }),
+      "{time}": new Date().toLocaleTimeString(this.host._locale, { hour: "2-digit", minute: "2-digit" }),
       "{mode}": this._t(MODE_KEY[this.trigger] || "modeAway"),
       "{alarm}": this._t(`ntAlarm_${ALARM_KINDS[dc] || "alarm"}`),
       // Nur in den festen Meldungen (1.62.0): wer geschaltet hat (hier der angemeldete Benutzer) und die Zeit der Eingangsverzögerung

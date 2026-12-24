@@ -5,6 +5,7 @@
 
 const V = new URL(import.meta.url).search;
 const { soundSrc, dropSoundSrc, stopSound, ic, esc, txt, MODE_KEY, MODE_ICON, errText, chapter, iconTitle, bkAboutBody, matchQuery, searchField, accentGrid, accentColor, accentPreview, ACC_PV, rowIcon, perModeIcon, stickHead } = await import(`./common.js${V}`);
+const { LANG_NAMES, rememberLang } = await import(`./strings.js${V}`);
 const { customList, uploadHtml, uploadError, uploadSound, usage, soundInfo, soundBadge, fmtSize, fmtSeconds } = await import(`./customsounds.js${V}`);
 const { RoutinesUi, normRoutines, canon } = await import(`./routines.js${V}`);
 
@@ -147,6 +148,7 @@ export class SystemUi {
         return [k, { on: own ? own.enabled === true : s.realarm_enabled === true, count: Number.isInteger(own?.count) ? own.count : Number.isInteger(s.realarm_count) ? s.realarm_count : 3 }];
       })),
       accent: s.accent || "ha", // Akzentfarbe der Anlage (1.75.0)
+      lang: this.host._data?.display?.language || "auto", // Sprache (2.42.0), für alle Anlagen
       planCard: s.plan_card === true, // Plan auf dem Dashboard für alle Benutzer (1.152.0, Standard aus; nur True gibt frei)
       armCode: Boolean(s.code_arm_required) && Boolean(s.has_code), // Scharfschalten verlangt den Code (im Panel seit 1.89.0, nur mit einem Code)
       ackCode: Boolean(s.code_ack_required) && Boolean(s.has_code), // Quittieren verlangt den Code (nur mit einem Code)
@@ -224,6 +226,7 @@ export class SystemUi {
     else if (a.realarm !== d.realarm || (d.realarm && a.realarmCount !== d.realarmCount)) n += 1;
     if (a.accent !== d.accent) n += 1;
     if (a.planCard !== d.planCard) n += 1;
+    if (a.lang !== d.lang) n += 1;
     for (const k of CODE_KEYS) if (a[k] !== d[k]) n += 1;
     if (JSON.stringify(a.auto) !== JSON.stringify(d.auto)) n += 1;
     // Zählt der Abstand, nicht die Einheit (6 Stunden und 360 Minuten sind dasselbe)
@@ -708,8 +711,12 @@ export class SystemUi {
     // Freigabe des Plans für die Dashboard-Karte (1.152.0, Ort mit dem Nutzer abgesprochen 2026-12-05): wie jeder Schalter der Seite ein Entwurf
     const planRow = `<div class="ag-setrow ag-plancardrow">${rowIcon("plan", d.planCard)}<div class="ag-settx"><b>${esc(t("genPlanCard"))}</b><small>${txt(t("genPlanCardHint"))}</small>${d.planCard !== this.base().planCard ? `<small class="ag-t2 ag-unsaved">${txt(t("unsavedOne"))}</small>` : ""}</div>
       <button class="ag-toggle ${d.planCard ? "on" : ""}" data-sys="plan-card" role="switch" aria-checked="${d.planCard}" aria-label="${esc(t("genPlanCard"))}"></button></div>`;
+    // Sprache (2.42.0, Wunsch des Nutzers 2026-12-24): gilt für alle Anlagen und Benutzer; jede Sprache steht mit ihrem eigenen Namen da
+    const langs = [["auto", t("genLangAuto")], ...Object.entries(LANG_NAMES)].map(([k, name]) => `<option value="${k}" ${d.lang === k ? "selected" : ""}>${esc(name)}</option>`).join("");
+    const langRow = `<div class="ag-setrow ag-langrow"><span class="ag-oav ag-tint ag-tint-lang on">${ic("translate", 20)}</span><div class="ag-settx"><b>${esc(t("genLang"))}</b><small>${txt(t("genLangHint"))}</small>${d.lang !== this.base().lang ? `<small class="ag-t2 ag-unsaved">${txt(t("unsavedOne"))}</small>` : ""}</div>
+      <select class="ag-input" data-sys="lang" aria-label="${esc(t("genLang"))}">${langs}</select></div>`;
     return chapter(t("genTitle"), `<div class="ag-card ag-setlist ag-codes">${nameRow}<div class="ag-setrow ag-rtsum ag-accrow"><span class="ag-oav ag-tint ag-tint-neutral on">${ic("paletteDots", 20)}</span>
-      <div class="ag-settx"><b class="ag-accname"><span class="ag-accdot ag-accdot-s ag-accdot-ring" style="background:${hex || "var(--primary-color, #03a9f4)"}"></span>${esc(t(`acc_${d.accent}`))}</b>${d.accent !== this.base().accent ? `<small class="ag-t2 ag-unsaved">${txt(t("unsavedOne"))}</small>` : ""}</div><div class="ag-btnrow"><button class="ag-btn" data-sys="acc-open">${ic("palette", 18)}${esc(t("accChange"))}</button></div></div>${planRow}</div>`, t("genHint"));
+      <div class="ag-settx"><b class="ag-accname"><span class="ag-accdot ag-accdot-s ag-accdot-ring" style="background:${hex || "var(--primary-color, #03a9f4)"}"></span>${esc(t(`acc_${d.accent}`))}</b>${d.accent !== this.base().accent ? `<small class="ag-t2 ag-unsaved">${txt(t("unsavedOne"))}</small>` : ""}</div><div class="ag-btnrow"><button class="ag-btn" data-sys="acc-open">${ic("palette", 18)}${esc(t("accChange"))}</button></div></div>${planRow}${langRow}</div>`, t("genHint"));
   }
 
   accentDlg() {
@@ -749,7 +756,7 @@ export class SystemUi {
     const wz = this.host.wizard;
     const n = wz.number(w.step);
     const stepName = this._t(`wzS_${w.step}`);
-    const date = w.until ? new Date(`${w.until}T00:00:00`).toLocaleDateString(this.host._hass?.locale?.language || undefined) : "";
+    const date = w.until ? new Date(`${w.until}T00:00:00`).toLocaleDateString(this.host._locale) : "";
     const status = w.state === "done" ? this._t("wzState_done") : w.state === "later" ? this._t("wzState_later", { date, n }) : w.state === "hidden" ? this._t("wzState_hidden", { n })
       : this._t("wzState_open", { n, step: stepName });
     const resume = w.state !== "done" && w.step !== "welcome";
@@ -1352,6 +1359,13 @@ export class SystemUi {
           if (h._data.selftest) Object.assign(h._data.selftest, { minutes_disarmed: off, minutes_armed: on });
         }
       }
+      // Sprache (2.42.0): das Panel wechselt gleich, die Karten folgen über das Attribut der Alarmanlage
+      if (d.lang !== stBase.lang) {
+        const res = await h._hass.callWS({ type: "alarmageddon/save_display", language: d.lang });
+        if (h._data) h._data.display = res.display;
+        rememberLang(d.lang);
+        h._syncLang();
+      }
       if (autoChanged) {
         const res = await h._hass.callWS({ type: "alarmageddon/save_auto_backup", enabled: d.auto.enabled, every: d.auto.every, keep: d.auto.keep });
         if (h._data) h._data.auto_backup = res.auto_backup;
@@ -1704,6 +1718,17 @@ export class SystemUi {
       const small = el.closest(".ag-bkauto")?.querySelector(".ag-settx small");
       if (small && ok) small.textContent = this._t("bkAutoHint", { max: n });
       this.saveState = null;
+      this.renderFoot();
+      return true;
+    }
+    if (el.dataset.sys === "lang") {
+      const d = this.ensureDraft();
+      d.lang = el.value;
+      this.saveState = null;
+      // Nur die Marke, nicht die ganze Seite neu zeichnen: die Auswahl behält den Fokus (Tastatur)
+      const tx = el.closest(".ag-langrow").querySelector(".ag-settx");
+      tx.querySelector(".ag-unsaved")?.remove();
+      if (d.lang !== this.base().lang) tx.insertAdjacentHTML("beforeend", `<small class="ag-t2 ag-unsaved">${txt(this._t("unsavedOne"))}</small>`);
       this.renderFoot();
       return true;
     }

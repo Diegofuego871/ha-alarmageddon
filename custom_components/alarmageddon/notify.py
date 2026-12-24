@@ -23,6 +23,7 @@ from homeassistant.helpers.event import async_call_later
 from homeassistant.util import dt as dt_util, slugify
 
 from .const import (
+    DATA_SETTINGS,
     ARM_BUTTONS_VALID,
     CODE_MAX_ATTEMPTS,
     CONF_EVENT_NOTIFY,
@@ -366,7 +367,13 @@ TEXTS |= {_code: _filled(_own) for _code, _own in MORE_TEXTS.items()}
 
 
 def language(hass: HomeAssistant) -> str:
-    """Sprache der Meldungen: die von Home Assistant ohne Region ("fr-BE" ist Französisch, "dev" kein Deutsch), sonst Englisch."""
+    """
+    Sprache der Meldungen: die im Panel gewählte (2.42.0), sonst die von Home Assistant ohne Region ("fr-BE" ist Französisch, "dev" kein Deutsch),
+    sonst Englisch.
+    """
+    settings = hass.data.get(DATA_SETTINGS)
+    if settings is not None and settings.language in TEXTS:
+        return settings.language
     lang = (hass.config.language or "").lower().split("-")[0]
     return lang if lang in TEXTS else "en"
 

@@ -590,6 +590,7 @@ h3.ag-ttl.ag-cf-t { display: block; margin: 12px 0 0; font-size: 18px; font-weig
 .ag-tint-backup { --ag-tint: #8d6e63; }
 .ag-tint-name { --ag-tint: #039be5; }
 .ag-tint-neutral { --ag-tint: #78909c; }
+.ag-tint-lang { --ag-tint: #3f51b5; } /* Sprache (2.42.0) */
 .ag-tint-exit { --ag-tint: #ef6c00; } /* Zeiten: Ausgangsverzögerung orange, Eingangsverzögerung blau, Bestätigungsfenster grün (1.95.0) */
 .ag-tint-entry { --ag-tint: #039be5; }
 .ag-tint-confirm { --ag-tint: #2e9d57; }
@@ -605,6 +606,7 @@ h3.ag-ttl.ag-cf-t { display: block; margin: 12px 0 0; font-size: 18px; font-weig
 :host([dark]) .ag-tint-backup { --ag-tint: #bcaaa4; }
 :host([dark]) .ag-tint-name { --ag-tint: #4fc3f7; }
 :host([dark]) .ag-tint-neutral { --ag-tint: #b0bec5; }
+:host([dark]) .ag-tint-lang { --ag-tint: #9fa8da; }
 :host([dark]) .ag-tint-exit { --ag-tint: #ffb74d; }
 :host([dark]) .ag-tint-entry { --ag-tint: #4fc3f7; }
 :host([dark]) .ag-tint-confirm { --ag-tint: #66bb6a; }
@@ -1967,6 +1969,7 @@ h3.ag-ttl .ag-ttl-sub { display: block; margin-top: 2px; font-size: 14px; font-w
 :host([narrow]) .ag-accrow .ag-btnrow > .ag-btn, :host([narrow]) .ag-namerow .ag-btnrow > .ag-btn { flex: 0 0 auto; }
 /* "Umbenennen" und "Akzentfarbe ändern" untereinander gleich gross, linksbündig (Wunsch des Nutzers 2026-11-28); die Breite deckt beide Sprachen */
 :host([narrow]) .ag-namerow .ag-btnrow > .ag-btn, :host([narrow]) .ag-accrow .ag-btnrow > .ag-btn { min-width: 220px; justify-content: center; }
+:host([narrow]) .ag-langrow > select { min-width: 220px; }
 :host([narrow]) .ag-wzrow .ag-btnrow > .ag-btn > svg { width: 16px; height: 16px; flex: none; }
 :host([narrow]) .ag-wzrow .ag-btnrow:has(> .ag-btn:only-child) { justify-content: flex-start; }
 :host([narrow]) .ag-wzrow .ag-btnrow > .ag-btn:not(:only-child) { white-space: normal; text-align: center; line-height: 1.2; padding-top: 6px; padding-bottom: 6px; } /* breite Schrift (CI): der Text bricht um, statt über den Knopf zu ragen; beide Knöpfe bleiben gleich hoch (Zeile streckt) */

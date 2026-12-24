@@ -334,10 +334,10 @@ for (const lang of ["en", "de"]) {
     await page.waitForTimeout(800);
     await toElement(frame, '.ag-chap:has([data-sys="modecode"])', 0, 18);
   } });
-  // Konfiguration › Anlage (1.94.0): Kapitel "Allgemein" (Name, Akzentfarbe) mit der Karte des Einrichtungsassistenten ("Fortsetzen", "Nicht mehr anzeigen").
+  // Konfiguration › Anlage (1.94.0): Kapitel "Allgemein" (Name, Akzentfarbe, Plan, Sprache) mit der Karte des Einrichtungsassistenten ("Fortsetzen", "Nicht mehr anzeigen").
   // Die übrigen Kapitel sind ausgeblendet, damit die feste Fusszeile nichts Halbes abschneidet; "verschoben bis" steht auf morgen (ein erfundener Zeitpunkt, den die Karte so zeigt)
   const tomorrow = new Date(Date.now() + 86400e3).toISOString().slice(0, 10);
-  await shot(lang, "general", { tab: "config", height: 790, query: `&wizard=later&wzstep=notify&wzuntil=${tomorrow}`, prepare: async ({ page, frame }) => {
+  await shot(lang, "general", { tab: "config", height: 860, query: `&wizard=later&wzstep=notify&wzuntil=${tomorrow}`, prepare: async ({ page, frame }) => {
     await click('[data-sub="system"]')({ frame });
     await page.waitForTimeout(800);
     await frame.evaluate(() => {

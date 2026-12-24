@@ -8,6 +8,11 @@ Neu mit 2.41.0 (Entscheid des Nutzers 2026-12-24, "Vier Sprachen einbauen"). Vor
 - **Wo die Texte stehen:** Panel und Karten `panel/strings-<Sprache>.js`, Meldungen `notify_langs.py`, Texte von Home Assistant
   `translations/<Sprache>.json`. Eine neue Sprache braucht alle drei und einen Eintrag in `MORE_LANGS` (`strings.js`) und `MORE` (`tests/test_translations.py`):
   nie ein übersetztes Panel mit englischen Meldungen im Alarm.
+- **Sprache wählen (seit 2.42.0, Wunsch des Nutzers 2026-12-24, "default automatisch"):** eine gemeinsame Einstellung `language` (`settings.py`, `const.LANGUAGES`,
+  Befehl `save_display`) für alle Anlagen und Benutzer, Zeile "Sprache" unter Konfiguration › Anlage › Allgemein, Teil des Backups, mit den gemeinsamen Daten
+  zurückgesetzt. Gelesen wird sie nur über `notify.language(hass)` (Server), `pickLang` und `pickLocale` (Panel und Karten; `host._lang` für Texte, `host._locale`
+  für Datum, Uhrzeit und Zahlen, nie wieder `hass.locale.language` direkt). Die Karten kennen sie über das Attribut `language` der Alarmanlage (nur solange eine
+  gewählt ist): nie ein weiterer Befehl ohne `require_admin` dafür. Suite `langpick-e2e.mjs`, Tests `tests/test_language.py`.
 - **Eine Datei je Sprache, nur auf Abruf:** eine Sprache wiegt rund 200 KB; sie lädt nur, wer sie braucht (`ensureLang`), nie steht sie in `MODULES` oder in
   `strings.js`. Scheitert das Laden, läuft das Panel auf Englisch weiter; eine Übersetzung hält nie das Panel, eine Karte oder eine Meldung auf.
 - **Neue und geänderte Texte:** Claude übersetzt sie in derselben Lieferung in alle vier Sprachen (Sinn aus Englisch und Deutsch, Fachwörter unten). Fehlt

@@ -641,7 +641,7 @@
           // Wie der Server (Review LOG-31): Zonen nur der eingeschalteten Modi, die übrigen in zones_off
           zones: Object.fromEntries(s.modes.map((m) => [m, s.zones?.[m] || []])), zones_off: Object.fromEntries(["home", "away", "night"].filter((m) => !s.modes.includes(m)).map((m) => [m, s.zones?.[m] || []])),
           instance: instance || "i0", event_notify: eventNotify(event_notify_own), wizard: wzPayload(s.wizard) })), sensors,
-        users: [{ id: "u_anna", name: "Anna" }, { id: "u_leo", name: "Leo" }, { id: "u_gast", name: "Gast" }], presets: window.__presets, notify: window.__notify, display: { names_with_device: window.__namesWithDevice !== false, use_display_names: window.__useAliases !== false }, auto_backup: window.__autoBackup || { enabled: true, every: "weekly" },
+        users: [{ id: "u_anna", name: "Anna" }, { id: "u_leo", name: "Leo" }, { id: "u_gast", name: "Gast" }], presets: window.__presets, notify: window.__notify, display: { names_with_device: window.__namesWithDevice !== false, use_display_names: window.__useAliases !== false, language: window.__language || "auto" }, auto_backup: window.__autoBackup || { enabled: true, every: "weekly" },
         selftest: window.__systems.length ? selftestPayload() : null,
         healthchecks: window.__systems.length ? window.__healthchecks.map((i) => ({ ...i, log: window.__hcLogBrief(i) })) : [], healthcheck_max: 5,
         plans: window.__planPayload(msg.plan_revs, msg.plan_tag),
@@ -941,8 +941,9 @@
       if (window.__failDisplay) throw err("unknown_error", "kaputt");
       if ("names_with_device" in msg) window.__namesWithDevice = msg.names_with_device;
       if ("use_display_names" in msg) window.__useAliases = msg.use_display_names;
+      if ("language" in msg) window.__language = msg.language; // Sprache (2.42.0), für alle Anlagen
       (window.__displayCalls = window.__displayCalls || []).push(msg);
-      return { display: { names_with_device: window.__namesWithDevice !== false, use_display_names: window.__useAliases !== false } };
+      return { display: { names_with_device: window.__namesWithDevice !== false, use_display_names: window.__useAliases !== false, language: window.__language || "auto" } };
     }
     if (msg.type === "alarmageddon/set_display_name") {
       // Anzeigename eines Sensors (1.126.0): geprüft wie der Server, die Marke des Plans folgt und die Revision zählt weiter
@@ -1611,7 +1612,7 @@
     return hass;
   }
   function makeHass0() {
-    return { states: { ...states }, services: SERVICES, entities: { ...entities }, language: lang, locale: { language: lang }, user: { id: "u_leo", name: "Leo", is_admin: IS_ADMIN }, themes: { darkMode: params.get("theme") === "dark" }, callWS, fetchWithAuth: (path, init) => window.hass_fetchWithAuth(path, init),
+    return { states: { ...states }, services: SERVICES, entities: { ...entities }, language: lang, locale: { language: lang }, config: { country: "CH" }, user: { id: "u_leo", name: "Leo", is_admin: IS_ADMIN }, themes: { darkMode: params.get("theme") === "dark" }, callWS, fetchWithAuth: (path, init) => window.hass_fetchWithAuth(path, init),
       // Eigenes Panel (2.0.0): Seitenleiste von Home Assistant (?sidebar=always_hidden), Kioskmodus, Mitteilungen über die Verbindung (?notes=1)
       dockedSidebar: params.get("sidebar") || "docked", kioskMode: params.get("kiosk") === "1", connection: SIM_CONN };
   }

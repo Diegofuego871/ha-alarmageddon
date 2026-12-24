@@ -131,7 +131,7 @@ Keypad, status and floor plan as cards for any dashboard ("Add card" › "Alarma
 - **Modes to choose:** "Home", "Away" and "Night", each one switchable, with its own delays and zones.
 - **Your own sounds** next to the built-in ones.
 - **Backups** of everything you set up, weekly by default, never with codes.
-- **Six languages**, following Home Assistant: English, German and, since 2.41.0, French, Italian, Spanish and Russian. The four new ones are not proofread by native speakers and may have small flaws, in the wording or where a text is too long for its place. [Corrections are welcome](https://github.com/Diegofuego871/ha-alarmageddon/issues). The manual is in English and German.
+- **Six languages**, following Home Assistant or chosen by you: English, German and, since 2.41.0, French, Italian, Spanish and Russian. The four new ones are not proofread by native speakers and may have small flaws, in the wording or where a text is too long for its place. [Corrections are welcome](https://github.com/Diegofuego871/ha-alarmageddon/issues). The manual is in English and German.
 
 ## Honest limits
 

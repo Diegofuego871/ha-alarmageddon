@@ -128,7 +128,7 @@ def test_a_missing_notification_text_comes_in_english() -> None:
     ("IT", "it"), ("ru", "ru"), ("pl", "en"), ("", "en"), (None, "en"),
 ])
 def test_the_language_of_the_notifications(code: str | None, lang: str) -> None:
-    assert notify.language(SimpleNamespace(config=SimpleNamespace(language=code))) == lang
+    assert notify.language(SimpleNamespace(data={}, config=SimpleNamespace(language=code))) == lang
 
 
 def test_every_option_and_error_is_translated() -> None:

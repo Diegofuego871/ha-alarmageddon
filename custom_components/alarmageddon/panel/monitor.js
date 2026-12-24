@@ -313,7 +313,7 @@ export class MonitorUi {
   _rule(m, i) {
     const on = m.enabled !== false;
     const active = this.system?.monitor_active?.[m.id];
-    const since = active?.since ? new Date(active.since).toLocaleString(this.host._hass?.locale?.language || undefined, { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit" }) : "";
+    const since = active?.since ? new Date(active.since).toLocaleString(this.host._locale, { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit" }) : "";
     const tag = active ? `<span class="ag-tag warn">${ic("alert", 13)}${esc(this._t("monActive", { since }))}</span>` : "";
     const full = this.draft.monitors.length >= MAX_MONITORS;
     const flow = (zone, steps, icon, cls, title) => {
@@ -676,7 +676,7 @@ export class MonitorUi {
   // Erklärung der Rückkehr-Spanne mit den Werten dieser Regel, live beim Tippen: wann die Regel auslöst, ab welchem Wert sie wieder in Ordnung ist,
   // die Pufferzone dazwischen (dort bleibt sie, wie sie ist) und der aktuelle Wert des Sensors. Gleiche Rechnung wie monitor.value_met im Server.
   _marginHtml() {
-    const lang = this.host._hass?.locale?.language || this.host._lang;
+    const lang = this.host._locale;
     const m = Number(this.form.margin);
     const margin = Number.isFinite(m) && m >= 0 ? m : 0;
     const leaves = this._leaves().filter((l) => l.kind === "value" && l.entity_id && Number.isFinite(num(l.limit)) && (l.op !== "outside" || Number.isFinite(num(l.upper))));
@@ -885,7 +885,7 @@ export class MonitorUi {
     const unit = leaf?.kind === "value" ? this.unitOf(leaf.entity_id) : "";
     const num = Number(st?.state);
     const limit = !leaf ? "" : leaf.kind === "value" ? (leaf.op === "outside" ? `${fmt(leaf.limit)}–${fmt(leaf.upper)}` : fmt(leaf.limit)) : leaf.state;
-    const when = new Date().toLocaleString(this.host._hass?.locale?.language || undefined, { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+    const when = new Date().toLocaleString(this.host._locale, { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
     return { rule: rule?.name || "…", sensor: leaf ? this.deviceName(leaf.entity_id) : "…", value: bad ? "–" : leaf.kind === "value" && Number.isFinite(num) ? fmt(num) : leaf ? this.stateText(leaf.entity_id, st.state) : "", unit, limit, since: when, name: this.system?.title || "", kind: leaf?.kind || "" };
   }
 

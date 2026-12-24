@@ -1106,7 +1106,7 @@ export const STRINGS = {
     bkTitle: "Backup (all alarm systems)",
     bkHint: "Your own backups of the configuration: up to 10, the oldest one is dropped. Automatic backups do not count towards this. Codes are never included. Restore, export and import: under \"Show backups\".",
     bkAbout: "What is in the backup?",
-    bkAboutText: "# Per alarm system\n- Name and modes\n- Sensors and zones\n- Options per sensor\n- Delays and behaviour\n- All actions\n- Routines\n- Monitoring rules\n- Notifications per event\n- The log and the alarms with their recordings (at most one year)\n- Floor plan (floors, areas and zones, sensors and the plan images)\n# For all alarm systems\n- Presets per sensor type\n- Notifications (recipients, message types, intervals of the self-test)\n- Recipient groups (the members; the services are created again)\n- How names are shown\n- Custom sounds (the files themselves)\n- HealthCheck services with their full URLs\n- Statistics of the sensors and the reception history (about 30 days)\n- The log of the HealthCheck services (up to one year)\n# Not included\n- Codes (a restore keeps the codes of the target alarm system)\n- The state of the alarm systems\n- Results of the self-test\n- The automatic backup setting\n- The view settings of your browser\nThe backup of Home Assistant itself saves everything, including the codes.",
+    bkAboutText: "# Per alarm system\n- Name and modes\n- Sensors and zones\n- Options per sensor\n- Delays and behaviour\n- All actions\n- Routines\n- Monitoring rules\n- Notifications per event\n- The log and the alarms with their recordings (at most one year)\n- Floor plan (floors, areas and zones, sensors and the plan images)\n# For all alarm systems\n- Presets per sensor type\n- Notifications (recipients, message types, intervals of the self-test)\n- Recipient groups (the members; the services are created again)\n- How names are shown, and the language\n- Custom sounds (the files themselves)\n- HealthCheck services with their full URLs\n- Statistics of the sensors and the reception history (about 30 days)\n- The log of the HealthCheck services (up to one year)\n# Not included\n- Codes (a restore keeps the codes of the target alarm system)\n- The state of the alarm systems\n- Results of the self-test\n- The automatic backup setting\n- The view settings of your browser\nThe backup of Home Assistant itself saves everything, including the codes.",
     bkSave: "Create backup",
     bkNameTitle: "Create backup",
     bkNameLabel: "Name",
@@ -2697,6 +2697,9 @@ export const STRINGS = {
     genHint: "Name, colour and floor plan sharing of this alarm system. The colour applies to everyone who opens the panel.",
     genPlanCard: "Show the floor plan on the dashboard to all users",
     genPlanCardHint: "With the card \"Alarmageddon: Plan\", people without administrator rights also see the plan of this alarm system, for viewing only. Off: only administrators see it.",
+    genLang: "Language",
+    genLangAuto: "Automatic",
+    genLangHint: "For the panel, the dashboard cards and the notifications, for all alarm systems and users. \"Automatic\" follows the language of Home Assistant. The names of the entities always follow it.",
     genNameHint: "The name of this alarm system; its device and entities follow.",
     accTitle: "Accent colour",
     accChange: "Change accent colour",
@@ -4458,7 +4461,7 @@ export const STRINGS = {
     bkTitle: "Backup (alle Anlagen)",
     bkHint: "Deine eigenen Backups der Konfiguration: höchstens 10, das älteste fällt weg. Automatische Backups zählen nicht dazu. Codes sind nie enthalten. Wiederherstellen, Exportieren und Importieren: unter \"Backups anzeigen\".",
     bkAbout: "Was ist im Backup?",
-    bkAboutText: "# Je Anlage\n- Name und Modi\n- Sensoren und Zonen\n- Optionen je Sensor\n- Verzögerungen und Verhalten\n- Alle Aktionen\n- Routinen\n- Regeln der Überwachung\n- Meldungen je Ereignis\n- Protokoll und Alarme mit ihren Aufzeichnungen (höchstens ein Jahr)\n- Plan (Stockwerke, Bereiche und Zonen, Sensoren und die Planbilder)\n# Für alle Anlagen\n- Voreinstellungen je Sensorart\n- Benachrichtigungen (Empfänger, Meldungsarten, Abstände des Selbsttests)\n- Empfängergruppen (die Mitglieder; die Dienste entstehen neu)\n- Anzeige der Namen\n- Eigene Töne (die Dateien selbst)\n- HealthCheck-Dienste mit ihren ganzen URLs\n- Statistik der Sensoren und Empfangsverlauf (rund 30 Tage)\n- Protokoll der HealthCheck-Dienste (bis ein Jahr)\n# Nicht enthalten\n- Codes (beim Wiederherstellen bleiben die Codes der Zielanlage, wie sie sind)\n- Der Zustand der Anlagen\n- Ergebnisse des Selbsttests\n- Die Einstellung des automatischen Backups\n- Die Ansicht in deinem Browser\nDas Backup von Home Assistant selbst enthält alles, auch die Codes.",
+    bkAboutText: "# Je Anlage\n- Name und Modi\n- Sensoren und Zonen\n- Optionen je Sensor\n- Verzögerungen und Verhalten\n- Alle Aktionen\n- Routinen\n- Regeln der Überwachung\n- Meldungen je Ereignis\n- Protokoll und Alarme mit ihren Aufzeichnungen (höchstens ein Jahr)\n- Plan (Stockwerke, Bereiche und Zonen, Sensoren und die Planbilder)\n# Für alle Anlagen\n- Voreinstellungen je Sensorart\n- Benachrichtigungen (Empfänger, Meldungsarten, Abstände des Selbsttests)\n- Empfängergruppen (die Mitglieder; die Dienste entstehen neu)\n- Anzeige der Namen und Sprache\n- Eigene Töne (die Dateien selbst)\n- HealthCheck-Dienste mit ihren ganzen URLs\n- Statistik der Sensoren und Empfangsverlauf (rund 30 Tage)\n- Protokoll der HealthCheck-Dienste (bis ein Jahr)\n# Nicht enthalten\n- Codes (beim Wiederherstellen bleiben die Codes der Zielanlage, wie sie sind)\n- Der Zustand der Anlagen\n- Ergebnisse des Selbsttests\n- Die Einstellung des automatischen Backups\n- Die Ansicht in deinem Browser\nDas Backup von Home Assistant selbst enthält alles, auch die Codes.",
     bkSave: "Backup erstellen",
     bkNameTitle: "Backup erstellen",
     bkNameLabel: "Name",
@@ -6047,6 +6050,9 @@ export const STRINGS = {
     genHint: "Name, Farbe und Freigabe des Plans dieser Alarmanlage. Die Farbe gilt für alle, die das Panel öffnen.",
     genPlanCard: "Plan auf dem Dashboard für alle Benutzer zeigen",
     genPlanCardHint: "Mit der Karte \"Alarmageddon: Plan\" sehen auch Personen ohne Administratorrechte den Plan dieser Anlage, nur zum Ansehen. Aus: nur Administratoren sehen ihn.",
+    genLang: "Sprache",
+    genLangAuto: "Automatisch",
+    genLangHint: "Für Panel, Dashboard-Karten und Meldungen, für alle Alarmanlagen und Benutzer. \"Automatisch\" folgt der Sprache von Home Assistant. Die Namen der Entitäten folgen ihr immer.",
     genNameHint: "Der Name dieser Alarmanlage; Gerät und Entitäten folgen.",
     accTitle: "Akzentfarbe",
     accChange: "Akzentfarbe ändern",
@@ -6715,8 +6721,41 @@ export const MORE_LANGS = ["es", "fr", "it", "ru"];
 const RETRY_MS = 30000; // so lange nach einem gescheiterten Laden fragt niemand noch einmal
 const V = new URL(import.meta.url).search;
 
-// Sprache von Home Assistant ohne Region ("fr-BE" ist Französisch, "dev" ist kein Deutsch), sonst Englisch. Nimmt hass oder ein Objekt mit language.
-export function pickLang(hass) {
+// Sprachen zur Wahl im Panel (2.42.0), jede mit ihrem eigenen Namen. Alles andere (auch "auto") folgt Home Assistant
+export const LANG_NAMES = { de: "Deutsch", en: "English", es: "Español", fr: "Français", it: "Italiano", ru: "Русский" };
+const chosen = (choice) => (Object.hasOwn(LANG_NAMES, String(choice)) ? choice : null);
+
+// Zuletzt gewählte Sprache in diesem Browser: so steht das Panel schon vor der ersten Antwort des Servers in ihr da. Massgebend bleibt der Server
+const LANG_KEY = "alarmageddon.language";
+export function rememberedLang() {
+  try {
+    return chosen(window.localStorage.getItem(LANG_KEY)) || "auto";
+  } catch {
+    return "auto";
+  }
+}
+export function rememberLang(choice) {
+  try {
+    if (chosen(choice)) window.localStorage.setItem(LANG_KEY, choice);
+    else window.localStorage.removeItem(LANG_KEY);
+  } catch {
+    // Ohne Speicher im Browser kommt die Wahl mit der Antwort des Servers
+  }
+}
+
+// Region für Datum, Uhrzeit und Zahlen: die von Home Assistant. Ist eine andere Sprache gewählt, diese mit dem Land von Home Assistant ("en-CH": 24 Stunden)
+export function pickLocale(hass, choice) {
+  const own = String(hass?.locale?.language || hass?.language || "en");
+  const want = chosen(choice);
+  if (!want || own.toLowerCase().split("-")[0] === want) return own;
+  const country = String(hass?.config?.country || "");
+  return /^[A-Z]{2}$/.test(country) ? `${want}-${country}` : want;
+}
+
+// Die gewählte Sprache, sonst die von Home Assistant ohne Region ("fr-BE" ist Französisch, "dev" ist kein Deutsch), sonst Englisch. Nimmt hass oder ein
+// Objekt mit language.
+export function pickLang(hass, choice = "auto") {
+  if (chosen(choice)) return choice;
   const lang = String(hass?.locale?.language || hass?.language || "").toLowerCase().split("-")[0];
   return lang === "de" || MORE_LANGS.includes(lang) ? lang : "en";
 }
@@ -6747,7 +6786,7 @@ export function ensureLang(lang, done) {
 if (typeof window !== "undefined") {
   try {
     const ha = window.document.querySelector("home-assistant") || window.parent.document.querySelector("home-assistant");
-    if (ha?.hass) ensureLang(pickLang(ha.hass));
+    if (ha?.hass) ensureLang(pickLang(ha.hass, rememberedLang()));
   } catch {
     // Ohne Zugriff aufs Elternfenster lädt die Sprache mit dem ersten hass
   }

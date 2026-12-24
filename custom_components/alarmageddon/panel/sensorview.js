@@ -254,7 +254,7 @@ export class SensorView {
   // ----- Formate -----
 
   _locale() {
-    return this.host._hass?.locale?.language || this.host._lang;
+    return this.host._locale;
   }
 
   _clock(iso) {

@@ -29,6 +29,9 @@ from .const import (
     CONF_SENSOR_MODES,
     CONF_SENSOR_OPTIONS,
     DATA_SETTINGS,
+    LANGUAGE_AUTO,
+    LANGUAGES,
+    SIGNAL_LANGUAGE,
     MAX_DISPLAY_NAMES,
     MAX_DISPLAY_NAME,
     DATA_SETTINGS_LOCK,
@@ -417,6 +420,11 @@ def valid_healthchecks(value: Any) -> list[dict[str, Any]]:
     return out
 
 
+def valid_language(value: Any) -> str:
+    """Eine der Sprachen aus LANGUAGES; alles andere (auch aus einem fremden Backup) ist "auto"."""
+    return value if isinstance(value, str) and value in LANGUAGES else LANGUAGE_AUTO
+
+
 def valid_auto_backup(value: Any) -> dict[str, Any]:
     """Aus der Ablage gelesen oder vom Panel gesendet: unbekannte Werte fallen auf die Vorgabe (an, wöchentlich) zurück."""
     raw = value if isinstance(value, dict) else {}
@@ -461,6 +469,8 @@ class Settings:
             # Anzeigenamen der Sensoren (1.126.0): ein Name je Sensor für Panel, Plan und Meldungen; der Schalter gilt für das Panel ausser dem Plan und für Meldungen (seit 1.138.0)
             "display_names": {},
             "use_display_names": True,
+            # Sprache von Panel, Karten und Meldungen (2.42.0): "auto" folgt Home Assistant; für alle Anlagen, Teil des Backups
+            "language": LANGUAGE_AUTO,
             # Automatische Sicherung (1.47.0): an (Standard), wöchentlich; gilt für alle Anlagen, nicht Teil der Sicherung selbst
             "auto_backup": dict(AUTO_BACKUP_DEFAULT),
             # HealthCheck (1.65.0): Lebenszeichen an externe Dienste, für alle Anlagen; Teil des Backups (Entscheid des Nutzers)
@@ -528,6 +538,7 @@ class Settings:
         self.data["names_with_device"] = self.data.get("names_with_device") is not False
         self.data["display_names"] = valid_display_names(self.data.get("display_names"))
         self.data["use_display_names"] = self.data.get("use_display_names") is not False
+        self.data["language"] = valid_language(self.data.get("language"))
         self.data["auto_backup"] = valid_auto_backup(self.data.get("auto_backup"))
         self.data["healthchecks"] = valid_healthchecks(self.data.get("healthchecks"))
         self.data["recipient_groups"] = valid_recipient_groups(self.data.get("recipient_groups"))
@@ -687,6 +698,16 @@ class Settings:
         self.data["names_with_device"] = bool(value)
         await self._async_write()
 
+    @property
+    def language(self) -> str:
+        return self.data["language"]
+
+    async def async_set_language(self, value: str) -> None:
+        """Gewählte Sprache ("auto" = wie Home Assistant). Lädt keine Anlage neu; die Alarm-Entitäten schreiben ihren Stand, damit die Karten folgen."""
+        self.data["language"] = valid_language(value)
+        await self._async_write()
+        async_dispatcher_send(self.hass, SIGNAL_LANGUAGE)
+
     async def async_set_notify(self, notify: dict[str, Any]) -> None:
         # Benachrichtigungen ändern nichts an Zonen oder Entitäten: speichern ohne die Anlagen neu zu laden
         self.data["notify"] = valid_notify(notify)
@@ -715,7 +736,7 @@ class Settings:
     async def async_reset_shared(self) -> None:
         """
         Die gemeinsamen Einstellungen auf Werkseinstellungen zurücksetzen (1.94.0, Zurücksetzen der einzigen Anlage mit "Gemeinsame Daten zurücksetzen"):
-        Voreinstellungen je Sensorart, Benachrichtigungen, Anzeige der Namen, die HealthCheck-Dienste und die Empfängergruppen. Die automatische Sicherung, der Stand des
+        Voreinstellungen je Sensorart, Benachrichtigungen, Anzeige der Namen, die Sprache, die HealthCheck-Dienste und die Empfängergruppen. Die automatische Sicherung, der Stand des
         Einrichtungsassistenten und die gemerkten Änderungen bleiben (eigene Töne und Backups verwaltet der Aufrufer bzw. nie).
         """
         self.data["presets"] = valid_presets(copy.deepcopy(DEFAULT_PRESETS))
@@ -723,10 +744,12 @@ class Settings:
         self.data["names_with_device"] = True
         self.data["display_names"] = {}
         self.data["use_display_names"] = True
+        self.data["language"] = LANGUAGE_AUTO
         self.data["healthchecks"] = []
         self.data["recipient_groups"] = []
         self.data["delivery"] = {}
         await self._async_write()
+        async_dispatcher_send(self.hass, SIGNAL_LANGUAGE)
 
     @callback
     def async_notify_listeners(self, skip: set[str] | frozenset[str] = frozenset()) -> None:

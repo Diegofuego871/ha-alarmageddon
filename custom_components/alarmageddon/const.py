@@ -123,7 +123,7 @@ CODE_LOCKOUT_STEPS: Final = (CODE_LOCKOUT_SECONDS, 120, 240, 480, 900)
 MANUFACTURER: Final = "Alarmageddon"
 
 # Panel (seit 2.0.0 ein eigenes Panel, vor Home Assistant 2026.9 das eingebaute iframe-Panel, siehe panel.py)
-PANEL_VERSION: Final = 615  # Cache-Buster: bei jeder Änderung unter panel/ erhöhen
+PANEL_VERSION: Final = 616  # Cache-Buster: bei jeder Änderung unter panel/ erhöhen
 PANEL_URL_PATH: Final = "alarmageddon"
 PANEL_STATIC_URL_PATH: Final = "/alarmageddon_panel"
 PANEL_DIR: Final = "panel"
@@ -276,6 +276,10 @@ WIZARD_STEPS: Final = ("welcome", "modes", "sensors", "presets", "zones", "code"
 WIZARD_STATES: Final = ("open", "later", "hidden", "done")
 WIZARD_ACTIONS: Final = ("start", "step", "later", "hide", "done")
 DATA_SETTINGS: Final = f"{DOMAIN}_settings"
+# Sprache von Panel, Karten und Meldungen (2.42.0, Wunsch des Nutzers 2026-12-24): "auto" folgt Home Assistant (Standard), sonst fest für alle
+LANGUAGE_AUTO: Final = "auto"
+LANGUAGES: Final = (LANGUAGE_AUTO, "de", "en", "es", "fr", "it", "ru")
+SIGNAL_LANGUAGE: Final = f"{DOMAIN}_language"
 DATA_SETTINGS_LOCK: Final = f"{DOMAIN}_settings_lock"
 
 # Benachrichtigungen (global). Empfänger als Dienste "notify.<name>", getrennt für Alarm und Wartung. Seit 0.9.0 je Meldungsart:

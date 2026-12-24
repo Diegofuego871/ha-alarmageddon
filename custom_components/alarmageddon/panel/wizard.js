@@ -835,7 +835,7 @@ export class WizardUi {
     const n = st && st.state !== "" ? Number(st.state) : NaN;
     if (!Number.isFinite(n)) return "–";
     const unit = st.attributes?.unit_of_measurement || this._monInfo(id).unit || "";
-    return `${n.toLocaleString(h._hass?.locale?.language || h._lang, { maximumFractionDigits: 1 })}${unit ? ` ${unit}` : ""}`;
+    return `${n.toLocaleString(h._locale, { maximumFractionDigits: 1 })}${unit ? ` ${unit}` : ""}`;
   }
 
   // Zeilen nach Bereich, wie "Sensoren hinzufügen": im Fenster mit Kästchen, in der Liste der gewählten mit Papierkorb

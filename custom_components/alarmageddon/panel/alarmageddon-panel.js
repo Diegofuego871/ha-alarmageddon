@@ -9,7 +9,7 @@ const V = new URL(import.meta.url).search;
 // Alle Module zugleich laden statt eines nach dem anderen (1.58.0): jedes `await import` in Folge wartete auf das vorige, die Übersicht
 // erschien erst nach einem Dutzend Anfragen hintereinander. panel.html meldet die Dateien zusätzlich vorab an (modulepreload).
 const [
-  { pickLang, translate, ensureLang }, { CSS },
+  { pickLang, pickLocale, translate, ensureLang, rememberedLang, rememberLang }, { CSS },
   { ic, esc, txt, fmtDur, fitCtl, keepAboveKeyboard, credibleBattery, MODE_ICON, MODE_KEY, ARMED, DC, GONE, POLL_MS, SOFT_MS, WS_TIMEOUT_MS, errText, isConnectionError, LOW_BATTERY, copyBtn, copyValue, chapter, iconTitle, dangerTitle, askHtml, bkAboutBody, accentColor, motionColor, MOTION_FALLBACK, accentGrid, volumeClamp, volumePaint, relFormat },
   { ListUi }, { SensorsUi }, { SystemUi }, { ActionsUi }, { NotifyUi }, { LogUi }, { SensorView }, { loaderHtml, loaderStart }, { filePicked }, { SelfTestUi }, { HealthCheckUi }, { HealthLogView }, { WizardUi }, { GroupsUi }, { PlanUi }, { PlanEditUi }, { ReplayUi }, { installSeg }, { Plan3dEditUi }, { installWindows },
 ] = await Promise.all(["strings", "styles", "common", "list", "sensors", "system", "actions", "notify", "log", "sensorview", "loader", "customsounds", "selftest", "healthcheck", "healthlog", "wizard", "groups", "plan", "planedit", "replay", "seg", "plan3dedit", "windows"].map((name) => import(`./${name}.js${V}`)));
@@ -98,10 +98,7 @@ class AlarmageddonPanel extends HTMLElement {
   set hass(hass) {
     const first = !this._hass;
     this._hass = hass;
-    const was = this._lang;
-    this._lang = pickLang(hass);
-    // Texte einer weiteren Sprache kommen in einer eigenen Datei (2.41.0): bis sie da ist, steht Englisch
-    if (ensureLang(this._lang, (this._onLang ||= () => this._relang())) && !first && was !== this._lang) this._relang();
+    this._syncLang(!first);
     if (hass.themes !== this._themes) {
       // Design gewechselt (oder erster Aufruf): hell oder dunkel aus der Farbe, die wirklich gezeichnet wird
       this._themes = hass.themes;
@@ -136,6 +133,17 @@ class AlarmageddonPanel extends HTMLElement {
   }
 
   // Andere Sprache (Texte eben geladen oder in Home Assistant umgestellt): alles einmal neu zeichnen, Entwürfe bleiben
+  // Sprache und Region: die im Panel gewählte (2.42.0, für alle Anlagen und Benutzer), sonst die von Home Assistant. Bis zur ersten Antwort des Servers
+  // gilt die in diesem Browser zuletzt gewählte
+  _syncLang(redraw = true) {
+    const choice = this._data ? this._data.display?.language || "auto" : rememberedLang();
+    const was = `${this._lang}|${this._locale}`;
+    this._lang = pickLang(this._hass, choice);
+    this._locale = pickLocale(this._hass, choice);
+    // Texte einer weiteren Sprache kommen in einer eigenen Datei (2.41.0): bis sie da ist, steht Englisch
+    if (ensureLang(this._lang, (this._onLang ||= () => this._relang())) && redraw && was !== `${this._lang}|${this._locale}`) this._relang();
+  }
+
   _relang() {
     if (!this._content) return;
     this._labelMenu();
@@ -588,6 +596,8 @@ class AlarmageddonPanel extends HTMLElement {
       this.healthcheck.renderList(); // und das Fenster der Lebenszeichen mit dem letzten Ergebnis
       this.groups.refresh(); // und das Fenster der Empfängergruppen
       this.groups.syncRun(); // und der offene Verlauf der Empfangsprüfung (auch bei einer Prüfung nach Zeitplan)
+      rememberLang(data.display?.language);
+      this._syncLang();
       // Erstes Laden: alles; danach nur die Ansicht, damit Suchfeld und Fokus bleiben
       if (!this._loaded || !this._view) {
         this._loaded = true;
@@ -1498,7 +1508,7 @@ class AlarmageddonPanel extends HTMLElement {
   _fmtTime(iso) {
     const d = new Date(iso);
     if (Number.isNaN(d.getTime())) return "";
-    const locale = this._hass?.locale?.language || this._lang;
+    const locale = this._locale;
     const now = new Date();
     const time = d.toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" });
     if (d.toDateString() === now.toDateString()) return time;
@@ -1511,7 +1521,7 @@ class AlarmageddonPanel extends HTMLElement {
   _fmtAgo(iso) {
     const ms = Date.now() - new Date(iso).getTime();
     if (!Number.isFinite(ms)) return "";
-    const rtf = relFormat(this._hass?.locale?.language || this._lang);
+    const rtf = relFormat(this._locale);
     const min = Math.round(ms / 60000);
     if (min < 60) return rtf.format(-Math.max(min, 0), "minute");
     const hours = Math.round(min / 60);

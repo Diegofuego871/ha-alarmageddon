@@ -221,7 +221,7 @@ export class HealthCheckUi {
   _when(iso) {
     const d = new Date(iso);
     if (Number.isNaN(d.getTime())) return "–";
-    const locale = this.host._hass?.locale?.language || this.host._lang;
+    const locale = this.host._locale;
     const time = d.toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit", second: "2-digit" });
     return d.toDateString() === new Date().toDateString() ? time : `${d.toLocaleDateString(locale, { day: "numeric", month: "short" })} ${time}`;
   }

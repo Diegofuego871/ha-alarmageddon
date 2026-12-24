@@ -837,7 +837,7 @@ export class PlanUi {
     if (r.battery !== null && r.battery !== undefined) rows.push(line(t("colBattery"), h.list._batteryHtml(r)));
     if (r.signal) rows.push(line(t("colSignal"), h.list._signalHtml(r)));
     // Zeitpunkte (1.151.0): von heute nur die Uhrzeit, sonst Datum und Uhrzeit (fmtStamp)
-    const when = (iso) => esc(fmtStamp(iso, h._hass?.locale?.language || h._lang));
+    const when = (iso) => esc(fmtStamp(iso, h._locale));
     if (r.measure) rows.push(line(t("plTipUpdated"), updated ? `<span data-pl-tipupd>${when(updated)}</span>` : "–"));
     else if (!viewer) rows.push(line(t("colChanged"), r.changed ? `<span data-pl-tipchg>${when(r.changed)}</span>` : "–"));
     // Lage im Rahmen (der Ausschnitt verschiebt und vergrössert die Fläche): das Fenster steht neben dem Sensor und klappt zur Mitte hin
@@ -1191,7 +1191,7 @@ export class PlanUi {
     const num = st && !["unavailable", "unknown", ""].includes(st.state) ? Number(st.state) : NaN;
     if (!Number.isFinite(num)) return "–";
     const unit = h._sensor(id).unit || st.attributes?.unit_of_measurement || "";
-    const text = num.toLocaleString(h._hass?.locale?.language || h._lang, { maximumFractionDigits: Math.abs(num) >= 100 ? 0 : 1 });
+    const text = num.toLocaleString(h._locale, { maximumFractionDigits: Math.abs(num) >= 100 ? 0 : 1 });
     return `${text}${unit ? ` ${unit}` : ""}`;
   }
 

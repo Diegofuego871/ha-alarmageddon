@@ -522,7 +522,7 @@ export class LogUi {
 
   _num(v, unit) {
     if (!Number.isFinite(v)) return "–";
-    const text = v.toLocaleString(this.host._hass?.locale?.language || this.host._lang, { maximumFractionDigits: Math.abs(v) >= 100 ? 0 : 1 });
+    const text = v.toLocaleString(this.host._locale, { maximumFractionDigits: Math.abs(v) >= 100 ? 0 : 1 });
     return `${text}${unit ? ` ${unit}` : ""}`;
   }
 
@@ -559,7 +559,7 @@ export class LogUi {
     else body = `<div class="ag-wt-plot ag-wt-empty"><span class="ag-t2">${t(range === "inc" ? "wtNoValues" : hist?.failed ? "wtHistFailed" : "wtNoHistory")}</span></div>`;
     // Wechsel der Grenze (1.156.0): die Zeitachse trägt nur die Uhrzeit, die Legende den ganzen Text
     const limitHist = this._watchHistory(w);
-    const lang = this.host._hass?.locale?.language || this.host._lang;
+    const lang = this.host._locale;
     const changes = limitHist.slice(1).map((e) => `<span class="ag-wt-lchg"><i class="chg"></i>${t("wtLimitChanged", { time: new Date(e.at).toLocaleTimeString(lang, { hour: "2-digit", minute: "2-digit" }) })}</span>`).join("");
     const withMargin = [w.margin, ...limitHist.map((e) => e.margin)].some((m) => Number(m) > 0);
     const legend = `<div class="ag-wt-legend"><span><i></i>${esc(w.unit ? this._t("wtLegendValue", { unit: w.unit }) : this._t("wtLegendValuePlain"))}</span><span><i class="out"></i>${t("wtLegendOut")}</span><span><i class="limit"></i>${t("wtLegendLimit")}</span>${withMargin ? `<span><i class="okl"></i>${t("wtLegendOk")}</span><span><i class="buf"></i>${t("wtLegendBuf")}</span>` : `<span><i class="band"></i>${t("wtLegendBand")}</span>`}${changes}</div>`;
@@ -577,7 +577,7 @@ export class LogUi {
 
   _watchPlot(w, view, range) {
     const t = (k, v) => esc(this._t(k, v));
-    const lang = this.host._hass?.locale?.language || this.host._lang;
+    const lang = this.host._locale;
     const narrow = this.host.hasAttribute("narrow");
     const { pts, t0, t1 } = view;
     // Grenze abschnittsweise (1.156.0): ohne Änderung während des Vorfalls ein einziger Abschnitt über die ganze Grafik, wie bisher. Schilder,
@@ -705,7 +705,7 @@ export class LogUi {
     const fact = (label, text) => `<div class="ag-wt-fact"><span class="ag-t2">${t(label)}</span><b>${esc(text)}</b></div>`;
     // Die geltende Grenze; wurde sie während des Vorfalls geändert (1.156.0), dahinter klein die Uhrzeit der letzten Änderung
     const lastChange = this._watchHistory(w).slice(-1)[0];
-    const changedAt = lastChange ? new Date(lastChange.at).toLocaleTimeString(this.host._hass?.locale?.language || this.host._lang, { hour: "2-digit", minute: "2-digit" }) : "";
+    const changedAt = lastChange ? new Date(lastChange.at).toLocaleTimeString(this.host._locale, { hour: "2-digit", minute: "2-digit" }) : "";
     const limitFact = `<div class="ag-wt-fact"><span class="ag-t2">${t("wtLimit")}</span><b>${esc(value(w.limit))}${changedAt ? ` <span class="ag-wt-chg">${t("wtLimitChangedAt", { time: changedAt })}</span>` : ""}</b></div>`;
     const facts = [
       fact("wtStart", `${this._day(w.start)}`), fact("wtEnd", open ? this._t("logRunning") : this._day(w.end)), fact("wtDuration", dur),
@@ -784,7 +784,7 @@ export class LogUi {
   _clock(iso) {
     const d = new Date(iso);
     if (Number.isNaN(d.getTime())) return "";
-    return d.toLocaleTimeString(this.host._hass?.locale?.language || this.host._lang, { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+    return d.toLocaleTimeString(this.host._locale, { hour: "2-digit", minute: "2-digit", second: "2-digit" });
   }
 
   _day(iso) {

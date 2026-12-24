@@ -3501,6 +3501,16 @@ MUTATIONS = [
      '  cancel: "', '  cancel: "<img src=x>', "tests/test_translations.py -k fits_the_english"),
     ("Sprachen: ein falscher Platzhalter in einer übersetzten Meldung (sie scheitert beim Senden)", "notify_langs.py",
      '"🚨 Alarme\u00a0: {name}"', '"🚨 Alarme\u00a0: {nom}"', "tests/test_translations.py -k can_be_filled"),
+    # 2.42.0: Sprache wählen
+    ("Sprache wählen: eine unbekannte Sprache aus Ablage oder Backup gilt (jede Meldung im Alarm scheitert oder kommt falsch)", "settings.py",
+     "    return value if isinstance(value, str) and value in LANGUAGES else LANGUAGE_AUTO", "    return value", "tests/test_language.py -k 'unknown or broken'"),
+    ("Sprache wählen: die Meldungen vertrauen der Einstellung ohne Prüfung (\"auto\" hat keine Texte, jede Meldung scheitert)", "notify.py",
+     "    if settings is not None and settings.language in TEXTS:", "    if settings is not None:", "tests/test_language.py -k automatic_by_default"),
+    ("Sprache wählen: die Karten erfahren die Wahl erst mit der nächsten Änderung der Anlage", "settings.py",
+     '        self.data["language"] = valid_language(value)\n        await self._async_write()\n        async_dispatcher_send(self.hass, SIGNAL_LANGUAGE)',
+     '        self.data["language"] = valid_language(value)\n        await self._async_write()', "tests/test_language.py -k at_once"),
+    ("Sprache wählen: ein Backup ohne Sprache stellt sie zurück", "backup.py",
+     '        "language": settings["language"] if settings.get("language") in LANGUAGES else None,', '        "language": settings.get("language", "auto"),', "tests/test_language.py -k backup"),
 ]
 
 

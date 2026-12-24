@@ -225,7 +225,7 @@ export class DeliveryView extends SensorView {
     const next = g.delivery?.config?.enabled ? g.delivery.next_run : null;
     const at = next ? new Date(next) : null;
     if (!at || Number.isNaN(at.getTime())) return "";
-    const locale = this.host._hass?.locale?.language || this.host._lang || "en";
+    const locale = this.host._locale;
     const time = at.toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" });
     const midnight = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
     const days = Math.round((midnight(at) - midnight(new Date())) / 86400000);

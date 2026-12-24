@@ -13,10 +13,11 @@ from homeassistant.components.alarm_control_panel import (
 )
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.restore_state import ExtraStoredData, RestoreEntity
 
-from .const import MODE_AWAY, MODE_HOME, MODE_NIGHT
+from .const import DATA_SETTINGS, LANGUAGE_AUTO, MODE_AWAY, MODE_HOME, MODE_NIGHT, SIGNAL_LANGUAGE
 from .controller import AlarmController
 from .entity import AlarmageddonEntity
 
@@ -42,6 +43,7 @@ class AlarmageddonAlarm(AlarmageddonEntity, AlarmControlPanelEntity, RestoreEnti
     """Ohne eigenen Namen: Die Entität heisst wie das Gerät, also wie die Anlage."""
 
     _attr_name = None
+    _unrecorded_attributes = frozenset({"language"})
 
     def __init__(self, entry: ConfigEntry, controller: AlarmController) -> None:
         super().__init__(entry, "alarm")
@@ -78,7 +80,12 @@ class AlarmageddonAlarm(AlarmageddonEntity, AlarmControlPanelEntity, RestoreEnti
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
         # Für Automationen und die Dashboard-Karte: was ausgelöst hat und was umgangen wird
+        settings = self.hass.data.get(DATA_SETTINGS)
+        chosen = settings.language if settings is not None else LANGUAGE_AUTO
         return {
+            # Im Panel gewählte Sprache (2.42.0): so folgen ihr die Dashboard-Karten auch bei Benutzern ohne Administratorrechte, ohne eigenen Befehl.
+            # Folgt sie Home Assistant (Standard), fehlt das Attribut
+            **({"language": chosen} if chosen != LANGUAGE_AUTO else {}),
             "arm_mode": self._ctl.mode,
             "triggered_by": self._ctl.triggered_by,
             "bypassed_sensors": sorted(self._ctl.bypassed),
@@ -107,6 +114,7 @@ class AlarmageddonAlarm(AlarmageddonEntity, AlarmControlPanelEntity, RestoreEnti
         state, data = self._ctl.newer_state(await self._ctl.async_load_state(), last.state if last else None, extra.as_dict() if extra else None)
         self._ctl.async_restore(state, data)
         self.async_on_remove(self._ctl.add_listener(self.async_write_ha_state))
+        self.async_on_remove(async_dispatcher_connect(self.hass, SIGNAL_LANGUAGE, self.async_write_ha_state))
 
     async def _user_name(self) -> str | None:
         """Name des Benutzers aus dem Aufruf, für "geändert von" (später auch in Push-Meldungen)."""

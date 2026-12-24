@@ -7,6 +7,16 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [2.42.0] - 2026-12-24
+
+Wähle die Sprache von Alarmageddon selbst.
+
+### Hinzugefügt
+
+- **Sprache:** unter Konfiguration › Anlage › Allgemein wählst du die Sprache: "Automatisch" (Standard, folgt wie bisher Home Assistant), Deutsch, Englisch, Französisch, Italienisch, Spanisch oder Russisch. Sie gilt für Panel, Dashboard-Karten und Meldungen, für alle Alarmanlagen und alle Benutzer, sobald du speicherst. Datum und Uhrzeit folgen ihr ebenfalls, mit dem in Home Assistant eingestellten Land. Die Namen der Entitäten und die Dialoge von Home Assistant folgen weiter Home Assistant.
+- **Backup:** die gewählte Sprache ist Teil davon. Ein Backup ohne Sprache lässt die Einstellung, wie sie ist.
+- **Attribut `language`** an der Alarmanlage, nur solange eine Sprache gewählt ist: so folgen ihr die Karten auch bei Benutzern ohne Administratorrechte.
+
 ## [2.41.0] - 2026-12-24
 
 Alarmageddon spricht vier weitere Sprachen: Französisch, Italienisch, Spanisch und Russisch.
@@ -4770,6 +4780,7 @@ Erste Vorabversion: der Kern der Alarmanlage mit Unterstützung für Apple HomeK
 - **Neustart:** Zustand, Verzögerungen und Alarm laufen nach einem Neustart oder beim Ändern der Optionen weiter. Eine Eingangsverzögerung, die während des Neustarts abgelaufen ist, wird zum Alarm. Ein Sensor, der aus "nicht verfügbar" als offen zurückkommt, löst nicht aus.
 - **Sprachen:** Englisch und Deutsch.
 
+[2.42.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.42.0
 [2.41.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.41.0
 [2.40.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.40.0
 [2.39.0]: https://github.com/Diegofuego871/ha-alarmageddon/releases/tag/v2.39.0
